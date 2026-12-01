@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
+import { formatLengthMm, formatVolume } from "../lib/format";
 import { synthesizeSemanticSelector, useCadStore } from "../store/cadStore";
 
 export const Viewport3D: React.FC = () => {
@@ -363,16 +364,15 @@ export const Viewport3D: React.FC = () => {
           </div>
           <div className="text-slate-300">
             Z-Height:{" "}
-            {(
-              (activeStep.bbox_max_mm[2] - activeStep.bbox_min_mm[2]) *
-              growthProgress
-            ).toFixed(1)}{" "}
-            mm | Vol: {activeStep.volume_after_mm3.toFixed(0)} mm³
+            {formatLengthMm(
+              (activeStep.bbox_max_mm[2] - activeStep.bbox_min_mm[2]) * growthProgress
+            )}{" "}
+            | Vol: {formatVolume(activeStep.volume_after_mm3)}
           </div>
           {activeStep.healing_warning && (
             <div className="mt-1 text-amber-400">
-              ⚠ Self-Healed: {activeStep.healing_warning.requested_value_mm}mm →{" "}
-              {activeStep.healing_warning.fallback_value_mm}mm
+              ⚠ Self-Healed: {formatLengthMm(activeStep.healing_warning.requested_value_mm)} →{" "}
+              {formatLengthMm(activeStep.healing_warning.fallback_value_mm)}
             </div>
           )}
         </div>

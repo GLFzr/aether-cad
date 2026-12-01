@@ -1,25 +1,115 @@
 import { create } from "zustand";
 import {
-  ConstructiveStepSnapshot,
-  SpatialAnchorContract,
-  UiParameterContract,
-} from "../types/contracts";
+  BackendError,
+  createBackendClient,
+  type ManufacturingExportKind,
+} from "../api/backendClient";
+import { BACKEND_URL, IS_MOCK_MODE } from "../config/runtime";
+import { clamp } from "../lib/format";
+import { rewriteParamInSource } from "../lib/params";
 import {
   buildMockSnapshots,
-  DEFAULT_BACKEND_URL,
   DEFAULT_SERVO_VALVE_AETHER,
   generateMockIges53,
   generateMockLaserDxf,
   generateMockStepAp242,
   parseMockParams,
-  rewriteParamInSource,
   synthesizeSemanticSelector,
 } from "../providers/aerospaceValveMockProvider";
+import type {
+  ConstructiveStepSnapshot,
+  SpatialAnchorContract,
+  UiParameterContract,
+} from "../types/contracts";
 
 export { synthesizeSemanticSelector };
+export type { ManufacturingExportKind };
 
-export type BackendStatus = "mock" | "syncing" | "live" | "error";
-export type ManufacturingExportKind = "stp" | "igs" | "dxf" | "hlr_dxf" | "hlr_svg" | "stl";
+export type BackendStatus = "mock" | "offline" | "syncing" | "live" | "error";
+
+/** Patch accepted by `updateFeature`; the step index is managed by the store. */
+export type FeaturePatch = Partial<Omit<ConstructiveStepSnapshot, "step_index">>;
+
+export interface MockWorkbenchData {
+  sourceCode: string;
+  parameters: UiParameterContract[];
+  steps: ConstructiveStepSnapshot[];
+}
+
+/**
+ * Deterministic offline scenario. Everything here is fabricated placeholder
+ * geometry from `providers/aerospaceValveMockProvider.ts` and must only be
+ * presented to the user while `VITE_USE_MOCK=1` is active (the UI shows a
+ * "MOCK DATA" badge in that mode).
+ */
+export function createMockWorkbenchData(): MockWorkbenchData {
+  const parameters = parseMockParams(DEFAULT_SERVO_VALVE_AETHER);
+  const steps = buildMockSnapshots(parameters);
+  return { sourceCode: DEFAULT_SERVO_VALVE_AETHER, parameters, steps };
+}
+
+interface InitialSlice {
+  sourceCode: string;
+  parameters: UiParameterContract[];
+  steps: ConstructiveStepSnapshot[];
+  activeStepIndex: number;
+  mockMode: boolean;
+  backendStatus: BackendStatus;
+}
+
+function createInitialSlice(): InitialSlice {
+  if (IS_MOCK_MODE) {
+    const data = createMockWorkbenchData();
+    return {
+      sourceCode: data.sourceCode,
+      parameters: data.parameters,
+      steps: data.steps,
+      activeStepIndex: Math.max(0, data.steps.length - 1),
+      mockMode: true,
+      backendStatus: "mock",
+    };
+  }
+  // Live mode starts empty: geometry only ever comes from the kernel.
+  return {
+    sourceCode: "",
+    parameters: [],
+    steps: [],
+    activeStepIndex: 0,
+    mockMode: false,
+    backendStatus: "offline",
+  };
+}
+
+function describeError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function createMockExport(
+  kind: ManufacturingExportKind,
+  parameters: UiParameterContract[]
+): { filename: string; content: string } {
+  switch (kind) {
+    case "stp":
+      return {
+        filename: "MOCK_AetherServoValve_AP242.stp",
+        content: generateMockStepAp242("MOCK_AetherServoValve_AP242", parameters),
+      };
+    case "igs":
+      return {
+        filename: "MOCK_AetherServoValve.igs",
+        content: generateMockIges53("MOCK_AetherServoValve"),
+      };
+    case "dxf":
+      return {
+        filename: "MOCK_AetherServoValve_LaserFlat.dxf",
+        content: generateMockLaserDxf(parameters),
+      };
+    default:
+      throw new BackendError(
+        `Mock mode does not implement the '${kind}' exporter. Disable VITE_USE_MOCK and run the live kernel (crates/aether-app) to export it.`
+      );
+  }
+}
 
 export interface CadStoreState {
   sourceCode: string;
@@ -40,9 +130,19 @@ export interface CadStoreState {
   backendUrl: string;
   backendStatus: BackendStatus;
   sketchMode: boolean;
+  /** True while fabricated mock geometry is in use (requires VITE_USE_MOCK=1). */
+  mockMode: boolean;
+  /** Monotonic counter bumped whenever geometry is rebuilt/replaced. */
+  geometryRevision: number;
+  /** True when local edits are waiting for a backend rebuild confirmation. */
+  pendingBackendSync: boolean;
+  lastError: string | null;
 
   setSourceCode: (code: string) => void;
   updateParameterValue: (paramName: string, newValue: number) => void;
+  addFeature: (snapshot: ConstructiveStepSnapshot) => void;
+  updateFeature: (stepIndex: number, patch: FeaturePatch) => void;
+  removeFeature: (stepIndex: number) => void;
   setActiveStepIndex: (idx: number) => void;
   setGrowthProgress: (p: number) => void;
   togglePlayback: () => void;
@@ -51,6 +151,7 @@ export interface CadStoreState {
   toggleZebraStripes: () => void;
   toggleSketchMode: () => void;
   setBackendUrl: (url: string) => void;
+  connectBackend: () => Promise<boolean>;
   syncWithBackend: (overrideSource?: string) => Promise<void>;
   setSectionCutZ: (z: number) => void;
   setHoveredFaceId: (id: number | null) => void;
@@ -58,20 +159,19 @@ export interface CadStoreState {
   addSpatialAnchor: (anchor: SpatialAnchorContract) => void;
   toggleGitDiffMode: () => void;
   triggerVlmAudit: () => void;
-  exportManufacturingFile: (kind: "stp" | "igs" | "dxf") => { filename: string; content: string };
+  clearLastError: () => void;
   exportManufacturingFileAsync: (
     kind: ManufacturingExportKind
   ) => Promise<{ filename: string; content: string }>;
 }
 
-const initParams = parseMockParams(DEFAULT_SERVO_VALVE_AETHER);
-const initSteps = buildMockSnapshots(initParams);
+const initial = createInitialSlice();
 
 export const useCadStore = create<CadStoreState>((set, get) => ({
-  sourceCode: DEFAULT_SERVO_VALVE_AETHER,
-  parameters: initParams,
-  steps: initSteps,
-  activeStepIndex: initSteps.length - 1,
+  sourceCode: initial.sourceCode,
+  parameters: initial.parameters,
+  steps: initial.steps,
+  activeStepIndex: initial.activeStepIndex,
   growthProgress: 1.0,
   isPlaying: false,
   playbackSpeed: 1.0,
@@ -83,89 +183,190 @@ export const useCadStore = create<CadStoreState>((set, get) => ({
   spatialAnchors: [],
   gitDiffMode: false,
   vlmReportMessage: null,
-  backendUrl: DEFAULT_BACKEND_URL,
-  backendStatus: "mock",
+  backendUrl: BACKEND_URL,
+  backendStatus: initial.backendStatus,
   sketchMode: false,
+  mockMode: initial.mockMode,
+  geometryRevision: 0,
+  pendingBackendSync: false,
+  lastError: null,
 
   setSourceCode: (code) => {
-    const params = parseMockParams(code);
-    const steps = buildMockSnapshots(params);
-    set((st) => ({
-      sourceCode: code,
-      parameters: params,
-      steps,
-      activeStepIndex: Math.min(st.activeStepIndex, Math.max(0, steps.length - 1)),
-    }));
-    if (get().backendStatus === "live") {
+    const state = get();
+    if (state.mockMode) {
+      const parameters = parseMockParams(code);
+      const steps = buildMockSnapshots(parameters);
+      set({
+        sourceCode: code,
+        parameters,
+        steps,
+        activeStepIndex: Math.min(state.activeStepIndex, Math.max(0, steps.length - 1)),
+        geometryRevision: state.geometryRevision + 1,
+        pendingBackendSync: false,
+      });
+      return;
+    }
+    set({ sourceCode: code, pendingBackendSync: true });
+    if (state.backendStatus === "live") {
       void get().syncWithBackend(code);
     }
   },
 
   updateParameterValue: (paramName, newValue) => {
-    const st = get();
-    const param = st.parameters.find((p) => p.name === paramName);
-    if (!param) return;
-    const updatedSrc = rewriteParamInSource(st.sourceCode, param, newValue);
-    const params = parseMockParams(updatedSrc);
-    const steps = buildMockSnapshots(params);
-    set({
-      sourceCode: updatedSrc,
-      parameters: params,
-      steps,
-    });
-    if (st.backendStatus === "live") {
-      void get().syncWithBackend(updatedSrc);
+    const state = get();
+    const parameter = state.parameters.find((p) => p.name === paramName);
+    if (!parameter) return;
+    const sourceCode = rewriteParamInSource(state.sourceCode, parameter, newValue);
+    const clamped = clamp(newValue, parameter.min, parameter.max);
+
+    if (state.mockMode) {
+      const parameters = parseMockParams(sourceCode);
+      const steps = buildMockSnapshots(parameters);
+      set({
+        sourceCode,
+        parameters,
+        steps,
+        activeStepIndex: Math.min(state.activeStepIndex, Math.max(0, steps.length - 1)),
+        geometryRevision: state.geometryRevision + 1,
+        pendingBackendSync: false,
+      });
+      return;
     }
+
+    set({
+      sourceCode,
+      parameters: state.parameters.map((p) =>
+        p.name === paramName ? { ...p, value: clamped } : p
+      ),
+      pendingBackendSync: true,
+    });
+    void get().syncWithBackend(sourceCode);
+  },
+
+  addFeature: (snapshot) => {
+    const state = get();
+    const stepIndex = state.steps.length;
+    const nextStep: ConstructiveStepSnapshot = { ...snapshot, step_index: stepIndex };
+    set({
+      steps: [...state.steps, nextStep],
+      activeStepIndex: stepIndex,
+      geometryRevision: state.geometryRevision + 1,
+    });
+  },
+
+  updateFeature: (stepIndex, patch) => {
+    const state = get();
+    if (!state.steps.some((step) => step.step_index === stepIndex)) return;
+    set({
+      steps: state.steps.map((step) =>
+        step.step_index === stepIndex ? { ...step, ...patch, step_index: step.step_index } : step
+      ),
+      geometryRevision: state.geometryRevision + 1,
+    });
+  },
+
+  removeFeature: (stepIndex) => {
+    const state = get();
+    const remaining = state.steps
+      .filter((step) => step.step_index !== stepIndex)
+      .map((step, index) => ({ ...step, step_index: index }));
+    set({
+      steps: remaining,
+      activeStepIndex: Math.min(state.activeStepIndex, Math.max(0, remaining.length - 1)),
+      geometryRevision: state.geometryRevision + 1,
+    });
   },
 
   setActiveStepIndex: (idx) => {
     const maxIdx = Math.max(0, get().steps.length - 1);
-    set({ activeStepIndex: Math.max(0, Math.min(maxIdx, idx)) });
+    set({ activeStepIndex: clamp(Math.trunc(idx), 0, maxIdx) });
   },
 
-  setGrowthProgress: (p) => set({ growthProgress: Math.max(0, Math.min(1, p)) }),
+  setGrowthProgress: (p) => set({ growthProgress: clamp(p, 0, 1) }),
   togglePlayback: () => set((s) => ({ isPlaying: !s.isPlaying })),
   setPlaybackSpeed: (s) => set({ playbackSpeed: s }),
   toggleGhostVolumes: () => set((s) => ({ showGhostVolumes: !s.showGhostVolumes })),
   toggleZebraStripes: () => set((s) => ({ showZebraStripes: !s.showZebraStripes })),
   toggleSketchMode: () => set((s) => ({ sketchMode: !s.sketchMode })),
-  setBackendUrl: (url) => set({ backendUrl: url }),
-  syncWithBackend: async (overrideSource) => {
-    const { backendUrl, sourceCode, activeStepIndex } = get();
-    const src = overrideSource ?? sourceCode;
-    set({ backendStatus: "syncing" });
-    try {
-      const res = await fetch(`${backendUrl}/api/evaluate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ source_code: src }),
-      });
-      if (!res.ok) {
-        set({ backendStatus: "error" });
-        return;
-      }
-      const data = (await res.json()) as {
-        snapshots?: ConstructiveStepSnapshot[];
-        parameters?: UiParameterContract[];
-      };
-      const snapshots = data.snapshots ?? [];
-      if (snapshots.length > 0) {
-        set({
-          steps: snapshots,
-          parameters:
-            data.parameters && data.parameters.length > 0
-              ? data.parameters
-              : parseMockParams(src),
-          activeStepIndex: Math.min(activeStepIndex, snapshots.length - 1),
-          backendStatus: "live",
-        });
-      } else {
-        set({ backendStatus: "live" });
-      }
-    } catch {
-      set({ backendStatus: "mock" });
+
+  setBackendUrl: (url) => {
+    const normalized = url.trim().replace(/\/+$/, "") || BACKEND_URL;
+    set({ backendUrl: normalized });
+    if (!get().mockMode) {
+      set({ backendStatus: "offline", lastError: null });
     }
   },
+
+  connectBackend: async () => {
+    const state = get();
+    if (state.mockMode) {
+      set({ backendStatus: "mock", lastError: null });
+      return true;
+    }
+    set({ backendStatus: "syncing", lastError: null });
+    try {
+      const health = await createBackendClient(state.backendUrl).health();
+      if (health.status !== "ok") {
+        throw new BackendError(`Kernel reported status '${health.status}'.`);
+      }
+      set({ backendStatus: "live" });
+      return true;
+    } catch (error) {
+      set({ backendStatus: "error", lastError: describeError(error) });
+      return false;
+    }
+  },
+
+  syncWithBackend: async (overrideSource) => {
+    const state = get();
+    const source = overrideSource ?? state.sourceCode;
+
+    if (state.mockMode) {
+      // Offline mode: rebuild the deterministic placeholder geometry locally.
+      const parameters = parseMockParams(source);
+      const steps = buildMockSnapshots(parameters);
+      set({
+        parameters,
+        steps,
+        activeStepIndex: Math.min(state.activeStepIndex, Math.max(0, steps.length - 1)),
+        backendStatus: "mock",
+        geometryRevision: state.geometryRevision + 1,
+        pendingBackendSync: false,
+        lastError: null,
+      });
+      return;
+    }
+
+    if (source.trim().length === 0) {
+      // Nothing to evaluate yet; just probe the kernel.
+      await get().connectBackend();
+      return;
+    }
+
+    set({ backendStatus: "syncing", pendingBackendSync: true });
+    try {
+      const result = await createBackendClient(state.backendUrl).evaluate(source);
+      set((current) => ({
+        steps: result.snapshots,
+        parameters: result.parameters,
+        activeStepIndex: Math.min(
+          current.activeStepIndex,
+          Math.max(0, result.snapshots.length - 1)
+        ),
+        backendStatus: "live",
+        pendingBackendSync: false,
+        geometryRevision: current.geometryRevision + 1,
+        lastError: null,
+      }));
+    } catch (error) {
+      set({
+        backendStatus: "error",
+        pendingBackendSync: false,
+        lastError: describeError(error),
+      });
+    }
+  },
+
   setSectionCutZ: (z) => set({ sectionCutZ: z }),
   setHoveredFaceId: (id) => set({ hoveredFaceId: id }),
   toggleSelectedFaceId: (id) =>
@@ -177,55 +378,42 @@ export const useCadStore = create<CadStoreState>((set, get) => ({
   addSpatialAnchor: (anchor) =>
     set((s) => ({ spatialAnchors: [...s.spatialAnchors, anchor] })),
   toggleGitDiffMode: () => set((s) => ({ gitDiffMode: !s.gitDiffMode })),
+
   triggerVlmAudit: () => {
-    const active = get().steps[get().activeStepIndex];
+    const state = get();
+    if (!state.mockMode) {
+      set({
+        vlmReportMessage:
+          "VLM audit is not exposed by the live kernel (no /api/vlm endpoint). No inspection was produced.",
+      });
+      return;
+    }
+    const active = state.steps[state.activeStepIndex];
     set({
       vlmReportMessage: active
-        ? `VLM 4-Quad Inspection OK: ${active.feature_name} | Vol=${active.volume_after_mm3.toFixed(1)}mm³ | Watertight=${active.is_watertight}`
+        ? `[MOCK] VLM 4-Quad Inspection: ${active.feature_name} | Vol=${active.volume_after_mm3.toFixed(1)}mm³ | Watertight=${active.is_watertight}`
         : "No active snapshot",
     });
   },
-  exportManufacturingFile: (kind) => {
-    const params = get().parameters;
-    if (kind === "stp") {
-      return {
-        filename: "AerospaceServoValve_AP242.stp",
-        content: generateMockStepAp242("AerospaceServoValve_AP242", params),
-      };
-    }
-    if (kind === "igs") {
-      return {
-        filename: "AerospaceServoValve.igs",
-        content: generateMockIges53("AerospaceServoValve"),
-      };
-    }
-    return {
-      filename: "AerospaceServoValve_LaserFlat.dxf",
-      content: generateMockLaserDxf(params),
-    };
-  },
+
+  clearLastError: () => set({ lastError: null }),
+
   exportManufacturingFileAsync: async (kind) => {
-    const { backendUrl, backendStatus, exportManufacturingFile } = get();
-    if (backendStatus === "live") {
-      try {
-        const res = await fetch(`${backendUrl}/api/export/${kind}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ part_name: "AerospaceServoValve_L6" }),
-        });
-        if (res.ok) {
-          const content = await res.text();
-          const ext = kind === "hlr_svg" ? "svg" : kind === "hlr_dxf" ? "dxf" : kind;
-          return {
-            filename: `AerospaceServoValve_${kind}.${ext}`,
-            content,
-          };
-        }
-      } catch {
-        // Fallback smoothly to offline generator
-      }
+    const state = get();
+    if (state.mockMode) {
+      set({ lastError: null });
+      return createMockExport(kind, state.parameters);
     }
-    const fallbackKind = kind === "hlr_dxf" || kind === "hlr_svg" || kind === "stl" ? "dxf" : kind;
-    return exportManufacturingFile(fallbackKind);
+    try {
+      const exported = await createBackendClient(state.backendUrl).exportManufacturing(
+        kind,
+        "AetherPart"
+      );
+      set({ lastError: null });
+      return { filename: exported.filename, content: exported.content };
+    } catch (error) {
+      set({ lastError: describeError(error) });
+      throw error;
+    }
   },
 }));

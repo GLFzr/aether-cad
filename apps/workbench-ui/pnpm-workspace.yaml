@@ -1,0 +1,4 @@
+# pnpm 11 project settings (the package.json "pnpm" field is no longer read; settings live here).
+# esbuild's install script only verifies/downloads its platform binary; approving it keeps installs clean.
+allowBuilds:
+  esbuild: true

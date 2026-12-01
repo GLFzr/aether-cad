@@ -1,5 +1,6 @@
 import React, { useEffect } from "react";
 import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
+import { formatVolumeDelta } from "../lib/format";
 import { useCadStore } from "../store/cadStore";
 
 export const ConstructiveTimeline: React.FC = () => {
@@ -106,8 +107,7 @@ export const ConstructiveTimeline: React.FC = () => {
               <div className="mt-0.5 flex items-center justify-between font-mono text-[11px] text-slate-400">
                 <span>{s.op_kind}</span>
                 <span className={s.volume_delta_mm3 < 0 ? "text-rose-400" : "text-emerald-400"}>
-                  {s.volume_delta_mm3 >= 0 ? "+" : ""}
-                  {s.volume_delta_mm3.toFixed(0)} mm³
+                  {formatVolumeDelta(s.volume_delta_mm3)}
                 </span>
               </div>
               {s.healing_warning && (

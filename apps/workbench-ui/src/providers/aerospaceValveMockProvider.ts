@@ -113,20 +113,6 @@ export function parseMockParams(src: string): UiParameterContract[] {
   return params;
 }
 
-export function rewriteParamInSource(
-  src: string,
-  param: UiParameterContract,
-  newValue: number
-): string {
-  const clamped = Math.max(param.min, Math.min(param.max, newValue));
-  const rep = `${clamped.toFixed(3)}mm`;
-  return (
-    src.slice(0, param.literal_span.start_byte) +
-    rep +
-    src.slice(param.literal_span.end_byte)
-  );
-}
-
 export function buildMockSnapshots(params: UiParameterContract[]): ConstructiveStepSnapshot[] {
   const getP = (name: string, def: number) =>
     params.find((p) => p.name === name)?.value ?? def;
@@ -324,8 +310,6 @@ export function generateMockLaserDxf(params: UiParameterContract[]): string {
     "0", "ENDSEC", "0", "EOF",
   ].join("\n");
 }
-
-export const DEFAULT_BACKEND_URL = "http://127.0.0.1:7878";
 
 export interface BinaryMeshHeader {
   magic: number;

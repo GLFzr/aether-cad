@@ -1,12 +1,13 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { Download, Eye, Layers } from "lucide-react";
 import { AstCodeEditor } from "./components/AstCodeEditor";
 import { AutoParamPanel } from "./components/AutoParamPanel";
 import { ConstructiveTimeline } from "./components/ConstructiveTimeline";
 import { Git3DDiffView } from "./components/Git3DDiffView";
+import { MockDataBadge } from "./components/MockDataBadge";
 import { SpatialChatBox } from "./components/SpatialChatBox";
 import { Viewport3D } from "./components/Viewport3D";
-import { useCadStore } from "./store/cadStore";
+import { useCadStore, type ManufacturingExportKind } from "./store/cadStore";
 
 export const App: React.FC = () => {
   const {
@@ -14,27 +15,57 @@ export const App: React.FC = () => {
     showZebraStripes,
     sectionCutZ,
     backendStatus,
+    backendUrl,
+    mockMode,
+    lastError,
     sketchMode,
     toggleGhostVolumes,
     toggleZebraStripes,
     toggleSketchMode,
     syncWithBackend,
+    connectBackend,
     setSectionCutZ,
+    clearLastError,
     exportManufacturingFileAsync,
   } = useCadStore();
 
-  const triggerDownload = async (
-    kind: "stp" | "igs" | "dxf" | "hlr_svg"
-  ) => {
-    const { filename, content } = await exportManufacturingFileAsync(kind);
-    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
+  // Live mode: probe the Rust kernel on startup. Mock mode never touches the network.
+  useEffect(() => {
+    if (!mockMode) {
+      void connectBackend();
+    }
+  }, [mockMode, connectBackend]);
+
+  const triggerDownload = async (kind: ManufacturingExportKind) => {
+    try {
+      const { filename, content } = await exportManufacturingFileAsync(kind);
+      const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      // The store already recorded `lastError`; the header banner shows it.
+    }
   };
+
+  const endpoint = backendUrl.replace(/^https?:\/\//, "");
+  const backendButtonLabel = mockMode
+    ? "MOCK MODE — LOCAL DATA"
+    : backendStatus === "live"
+    ? `LIVE KERNEL ${endpoint}`
+    : backendStatus === "syncing"
+    ? "SYNCING..."
+    : "CONNECT BACKEND";
+  const backendButtonClass = mockMode
+    ? "bg-amber-600/80 text-white"
+    : backendStatus === "live"
+    ? "bg-emerald-600/80 text-white"
+    : backendStatus === "syncing"
+    ? "bg-amber-600/80 text-white"
+    : "bg-slate-800 text-slate-300 hover:bg-slate-700";
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-slate-950 text-slate-100">
@@ -43,25 +74,25 @@ export const App: React.FC = () => {
           <span className="font-mono text-sm font-bold tracking-wider text-cyan-400">
             AETHER-CAD L6
           </span>
+          <MockDataBadge />
           <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-300">
             ISO 10303-21 AP242 Exact B-Rep Kernel
           </span>
           <button
             onClick={() => void syncWithBackend()}
-            className={`rounded px-2 py-0.5 font-mono text-[11px] font-semibold ${
-              backendStatus === "live"
-                ? "bg-emerald-600/80 text-white"
-                : backendStatus === "syncing"
-                ? "bg-amber-600/80 text-white"
-                : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-            }`}
+            className={`rounded px-2 py-0.5 font-mono text-[11px] font-semibold ${backendButtonClass}`}
           >
-            {backendStatus === "live"
-              ? "LIVE KERNEL :7878"
-              : backendStatus === "syncing"
-              ? "SYNCING..."
-              : "CONNECT :7878 (MOCK FALLBACK)"}
+            {backendButtonLabel}
           </button>
+          {lastError && (
+            <button
+              onClick={clearLastError}
+              title={`${lastError} (click to dismiss)`}
+              className="max-w-[360px] truncate rounded bg-rose-950/80 px-2 py-0.5 font-mono text-[11px] text-rose-300"
+            >
+              ⚠ {lastError}
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
@@ -109,14 +140,14 @@ export const App: React.FC = () => {
             />
           </div>
           <button
-            onClick={() => triggerDownload("stp")}
+            onClick={() => void triggerDownload("stp")}
             className="flex items-center gap-1 rounded bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-500"
           >
             <Download className="h-3.5 w-3.5" />
             Export .STP (AP242)
           </button>
           <button
-            onClick={() => triggerDownload("igs")}
+            onClick={() => void triggerDownload("igs")}
             className="rounded bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-slate-700"
           >
             .IGS
