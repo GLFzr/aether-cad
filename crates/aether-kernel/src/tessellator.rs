@@ -1,0 +1,434 @@
+use aether_contracts::{
+    ConstructiveOpKind, ConstructiveStepSnapshot, GeometryKernelTrait, SelfHealingWarningContract,
+    SemanticSelectorContract, SourceSpanContract,
+};
+use std::collections::HashMap;
+use std::sync::{Arc, RwLock};
+use std::time::Instant;
+
+use crate::brep::{
+    boolean_brep, extrude_polygon_brep, make_box_brep, make_cylinder_brep, tessellate_brep_solid,
+    to_edge_metadata, to_face_metadata, BRepSolid,
+};
+use crate::exact_boolean::{boolean_exact_brep, extrude_polygon_exact};
+use crate::exact_features::{
+    loft_sections_brep, mirror_brep_solid, revolve_profile_brep, sweep_profile_brep,
+    translate_brep_solid,
+};
+use crate::exact_tessellator::tessellate_exact_brep_to_solid;
+use crate::healing::{
+    apply_chamfer_geometry, apply_fillet_with_self_healing, apply_shell_with_self_healing,
+};
+use crate::selector::evaluate_selector;
+
+#[derive(Debug, Clone)]
+pub struct StoredSolidState {
+    pub solid: BRepSolid,
+    pub ghost: Option<BRepSolid>,
+    pub volume_before_mm3: f64,
+    pub execution_time_ms: f64,
+    pub warning: Option<SelfHealingWarningContract>,
+}
+
+/// Pure-Rust Dual-Domain Exact B-Rep + BSP + SDF Hybrid Geometry Kernel implementing `GeometryKernelTrait`.
+#[derive(Default)]
+pub struct HybridGeometryKernel {
+    next_handle: RwLock<u64>,
+    solids: RwLock<HashMap<u64, Arc<StoredSolidState>>>,
+}
+
+impl HybridGeometryKernel {
+    pub fn new() -> Self {
+        Self {
+            next_handle: RwLock::new(1),
+            solids: RwLock::new(HashMap::new()),
+        }
+    }
+
+    pub fn alloc_solid(&self, state: StoredSolidState) -> u64 {
+        let mut h_guard = self.next_handle.write().unwrap();
+        let h = *h_guard;
+        *h_guard += 1;
+        drop(h_guard);
+        self.solids.write().unwrap().insert(h, Arc::new(state));
+        h
+    }
+
+    pub fn get_solid(&self, handle: u64) -> Result<Arc<StoredSolidState>, String> {
+        self.solids
+            .read()
+            .unwrap()
+            .get(&handle)
+            .cloned()
+            .ok_or_else(|| format!("Invalid solid handle {}", handle))
+    }
+
+    pub fn revolve_profile(
+        &self,
+        profile_rz: &[[f64; 2]],
+        axis_origin: [f64; 3],
+        axis_dir: [f64; 3],
+        angle_deg: f64,
+        feature_tag: &str,
+    ) -> Result<u64, String> {
+        let t0 = Instant::now();
+        let solid = revolve_profile_brep(profile_rz, axis_origin, axis_dir, angle_deg, feature_tag)?;
+        Ok(self.alloc_solid(StoredSolidState {
+            solid,
+            ghost: None,
+            volume_before_mm3: 0.0,
+            execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
+            warning: None,
+        }))
+    }
+
+    pub fn sweep_profile(
+        &self,
+        profile_2d: &[[f64; 2]],
+        path_3d: &[[f64; 3]],
+        feature_tag: &str,
+    ) -> Result<u64, String> {
+        let t0 = Instant::now();
+        let solid = sweep_profile_brep(profile_2d, path_3d, feature_tag)?;
+        Ok(self.alloc_solid(StoredSolidState {
+            solid,
+            ghost: None,
+            volume_before_mm3: 0.0,
+            execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
+            warning: None,
+        }))
+    }
+
+    pub fn loft_sections(
+        &self,
+        sections: &[Vec<[f64; 3]>],
+        feature_tag: &str,
+    ) -> Result<u64, String> {
+        let t0 = Instant::now();
+        let solid = loft_sections_brep(sections, feature_tag)?;
+        Ok(self.alloc_solid(StoredSolidState {
+            solid,
+            ghost: None,
+            volume_before_mm3: 0.0,
+            execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
+            warning: None,
+        }))
+    }
+
+    pub fn mirror_solid(
+        &self,
+        base_handle: u64,
+        plane_origin: [f64; 3],
+        plane_normal: [f64; 3],
+        merge_union: bool,
+        feature_tag: &str,
+    ) -> Result<u64, String> {
+        let t0 = Instant::now();
+        let base = self.get_solid(base_handle)?;
+        let mirrored = mirror_brep_solid(&base.solid, plane_origin, plane_normal, feature_tag);
+        let solid = if merge_union {
+            let (u, _) = boolean_brep(&base.solid, &mirrored, ConstructiveOpKind::BooleanUnion, feature_tag)?;
+            u
+        } else {
+            mirrored
+        };
+        Ok(self.alloc_solid(StoredSolidState {
+            solid,
+            ghost: None,
+            volume_before_mm3: base.solid.volume_mm3,
+            execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
+            warning: None,
+        }))
+    }
+
+    pub fn translate_solid(&self, base_handle: u64, delta: [f64; 3], feature_tag: &str) -> Result<u64, String> {
+        let t0 = Instant::now();
+        let base = self.get_solid(base_handle)?;
+        let moved = translate_brep_solid(&base.solid, delta, feature_tag);
+        Ok(self.alloc_solid(StoredSolidState {
+            solid: moved,
+            ghost: None,
+            volume_before_mm3: base.solid.volume_mm3,
+            execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
+            warning: None,
+        }))
+    }
+}
+
+impl GeometryKernelTrait for HybridGeometryKernel {
+    fn create_box(&self, dx: f64, dy: f64, dz: f64, feature_tag: &str) -> Result<u64, String> {
+        let t0 = Instant::now();
+        let solid = make_box_brep(dx, dy, dz, feature_tag);
+        Ok(self.alloc_solid(StoredSolidState {
+            solid,
+            ghost: None,
+            volume_before_mm3: 0.0,
+            execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
+            warning: None,
+        }))
+    }
+
+    fn create_cylinder(
+        &self,
+        radius: f64,
+        height: f64,
+        center: [f64; 3],
+        axis: [f64; 3],
+        feature_tag: &str,
+    ) -> Result<u64, String> {
+        let t0 = Instant::now();
+        let solid = make_cylinder_brep(radius, height, center, axis, feature_tag);
+        Ok(self.alloc_solid(StoredSolidState {
+            solid,
+            ghost: None,
+            volume_before_mm3: 0.0,
+            execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
+            warning: None,
+        }))
+    }
+
+    fn extrude_polygon(
+        &self,
+        pts_2d: &[[f64; 2]],
+        plane_origin: [f64; 3],
+        plane_normal: [f64; 3],
+        distance: f64,
+        draft_deg: f64,
+        feature_tag: &str,
+    ) -> Result<u64, String> {
+        let t0 = Instant::now();
+        let mut solid = extrude_polygon_brep(
+            pts_2d,
+            plane_origin,
+            plane_normal,
+            distance,
+            draft_deg,
+            feature_tag,
+        )?;
+        if let Ok(exact) = extrude_polygon_exact(
+            pts_2d,
+            plane_origin,
+            plane_normal,
+            distance,
+            draft_deg,
+            feature_tag,
+        ) {
+            solid.exact_brep = Some(exact);
+        }
+        Ok(self.alloc_solid(StoredSolidState {
+            solid,
+            ghost: None,
+            volume_before_mm3: 0.0,
+            execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
+            warning: None,
+        }))
+    }
+
+    fn boolean_op(
+        &self,
+        base_handle: u64,
+        tool_handle: u64,
+        op: ConstructiveOpKind,
+        feature_tag: &str,
+    ) -> Result<u64, String> {
+        let t0 = Instant::now();
+        let base_st = self.get_solid(base_handle)?;
+        let tool_st = self.get_solid(tool_handle)?;
+
+        // Try Exact Dual-Domain B-Rep Boolean first so analytical surfaces & PCurve loops survive!
+        let exact_attempt = match (&base_st.solid.exact_brep, &tool_st.solid.exact_brep) {
+            (Some(ea), Some(eb)) => boolean_exact_brep(ea, eb, op, feature_tag).ok(),
+            _ => None,
+        };
+
+        let (solid, ghost) = if let Some((exact_res, exact_ghost)) = exact_attempt {
+            let exact_solid = tessellate_exact_brep_to_solid(&exact_res);
+            if exact_solid.is_watertight && exact_solid.volume_mm3 > 1e-6 {
+                let ghost_solid = exact_ghost.map(|eg| tessellate_exact_brep_to_solid(&eg));
+                (exact_solid, ghost_solid)
+            } else {
+                boolean_brep(&base_st.solid, &tool_st.solid, op, feature_tag)?
+            }
+        } else {
+            boolean_brep(&base_st.solid, &tool_st.solid, op, feature_tag)?
+        };
+
+        Ok(self.alloc_solid(StoredSolidState {
+            solid,
+            ghost,
+            volume_before_mm3: base_st.solid.volume_mm3,
+            execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
+            warning: None,
+        }))
+    }
+
+    fn apply_fillet(
+        &self,
+        base_handle: u64,
+        selector: &SemanticSelectorContract,
+        radius_mm: f64,
+        feature_tag: &str,
+    ) -> Result<(u64, Option<SelfHealingWarningContract>), String> {
+        let t0 = Instant::now();
+        let base_st = self.get_solid(base_handle)?;
+        let (solid, warn) =
+            apply_fillet_with_self_healing(&base_st.solid, selector, radius_mm, feature_tag)?;
+        let h = self.alloc_solid(StoredSolidState {
+            solid,
+            ghost: None,
+            volume_before_mm3: base_st.solid.volume_mm3,
+            execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
+            warning: warn.clone(),
+        });
+        Ok((h, warn))
+    }
+
+    fn apply_chamfer(
+        &self,
+        base_handle: u64,
+        selector: &SemanticSelectorContract,
+        distance_mm: f64,
+        feature_tag: &str,
+    ) -> Result<u64, String> {
+        let t0 = Instant::now();
+        let base_st = self.get_solid(base_handle)?;
+        let solid = apply_chamfer_geometry(&base_st.solid, selector, distance_mm, feature_tag)?;
+        Ok(self.alloc_solid(StoredSolidState {
+            solid,
+            ghost: None,
+            volume_before_mm3: base_st.solid.volume_mm3,
+            execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
+            warning: None,
+        }))
+    }
+
+    fn revolve_profile(
+        &self,
+        profile_rz: &[[f64; 2]],
+        axis_origin: [f64; 3],
+        axis_dir: [f64; 3],
+        angle_deg: f64,
+        feature_tag: &str,
+    ) -> Result<u64, String> {
+        HybridGeometryKernel::revolve_profile(
+            self,
+            profile_rz,
+            axis_origin,
+            axis_dir,
+            angle_deg,
+            feature_tag,
+        )
+    }
+
+    fn sweep_profile(
+        &self,
+        profile_2d: &[[f64; 2]],
+        path_3d: &[[f64; 3]],
+        feature_tag: &str,
+    ) -> Result<u64, String> {
+        HybridGeometryKernel::sweep_profile(self, profile_2d, path_3d, feature_tag)
+    }
+
+    fn loft_sections(
+        &self,
+        sections: &[Vec<[f64; 3]>],
+        feature_tag: &str,
+    ) -> Result<u64, String> {
+        HybridGeometryKernel::loft_sections(self, sections, feature_tag)
+    }
+
+    fn mirror_solid(
+        &self,
+        base_handle: u64,
+        plane_origin: [f64; 3],
+        plane_normal: [f64; 3],
+        merge_union: bool,
+        feature_tag: &str,
+    ) -> Result<u64, String> {
+        HybridGeometryKernel::mirror_solid(
+            self,
+            base_handle,
+            plane_origin,
+            plane_normal,
+            merge_union,
+            feature_tag,
+        )
+    }
+
+    fn translate_solid(
+        &self,
+        base_handle: u64,
+        delta: [f64; 3],
+        feature_tag: &str,
+    ) -> Result<u64, String> {
+        HybridGeometryKernel::translate_solid(self, base_handle, delta, feature_tag)
+    }
+
+    fn apply_shell(
+        &self,
+        base_handle: u64,
+        open_faces: &SemanticSelectorContract,
+        thickness_mm: f64,
+        feature_tag: &str,
+    ) -> Result<u64, String> {
+        let t0 = Instant::now();
+        let base_st = self.get_solid(base_handle)?;
+        let mut solid =
+            apply_shell_with_self_healing(&base_st.solid, open_faces, thickness_mm, feature_tag)?;
+        if solid.exact_brep.is_none() {
+            solid.exact_brep = base_st.solid.exact_brep.clone();
+        }
+        Ok(self.alloc_solid(StoredSolidState {
+            solid,
+            ghost: None,
+            volume_before_mm3: base_st.solid.volume_mm3,
+            execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
+            warning: None,
+        }))
+    }
+
+    fn query_selector(
+        &self,
+        handle: u64,
+        selector: &SemanticSelectorContract,
+    ) -> Result<Vec<u32>, String> {
+        let st = self.get_solid(handle)?;
+        evaluate_selector(&st.solid, selector)
+    }
+
+    fn export_snapshot(
+        &self,
+        handle: u64,
+        step_index: usize,
+        feature_name: &str,
+        op_kind: ConstructiveOpKind,
+        span: SourceSpanContract,
+    ) -> Result<ConstructiveStepSnapshot, String> {
+        let st = self.get_solid(handle)?;
+        let main_mesh = tessellate_brep_solid(&st.solid);
+        let ghost_mesh = st.ghost.as_ref().map(tessellate_brep_solid);
+        let faces = to_face_metadata(&st.solid.faces);
+        let edges = to_edge_metadata(&st.solid.edges);
+
+        Ok(ConstructiveStepSnapshot {
+            step_index,
+            feature_name: feature_name.to_string(),
+            op_kind,
+            source_span: span,
+            volume_before_mm3: st.volume_before_mm3,
+            volume_after_mm3: st.solid.volume_mm3,
+            volume_delta_mm3: st.solid.volume_mm3 - st.volume_before_mm3,
+            surface_area_mm2: st.solid.surface_area_mm2,
+            center_of_mass_mm: st.solid.center_of_mass,
+            bbox_min_mm: st.solid.bbox_min,
+            bbox_max_mm: st.solid.bbox_max,
+            is_watertight: st.solid.is_watertight,
+            execution_time_ms: st.execution_time_ms,
+            main_solid_mesh: main_mesh,
+            ghost_tool_mesh: ghost_mesh,
+            faces,
+            edges,
+            healing_warning: st.warning.clone(),
+        })
+    }
+}

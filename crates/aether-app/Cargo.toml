@@ -1,0 +1,22 @@
+[package]
+name = "aether-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "CLI, HTTP/binary IPC server, and assembly verification apps for AETHER-CAD"
+
+[dependencies]
+aether-contracts = { path = "../aether-contracts" }
+aether-math = { path = "../aether-math" }
+aether-kernel = { path = "../aether-kernel" }
+aether-decompiler = { path = "../aether-decompiler" }
+aether-assembly = { path = "../aether-assembly" }
+aether-lang = { path = "../aether-lang" }
+aether-render = { path = "../aether-render" }
+aether-mcp = { path = "../aether-mcp" }
+bytemuck.workspace = true
+nalgebra.workspace = true
+serde.workspace = true
+serde_json.workspace = true

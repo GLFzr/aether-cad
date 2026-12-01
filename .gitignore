@@ -1,0 +1,18 @@
+# Rust build artifacts
+/target/
+**/*.rs.bk
+
+# Generated CAD deliverables (large binary/STEP artifacts; regenerate via `cargo run -p aether-app -- --build-*`)
+/exports/
+
+# Node / Frontend
+/apps/workbench-ui/node_modules/
+/apps/workbench-ui/dist/
+/apps/workbench-ui/.vite/
+
+# OS / Editor / Temp
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak
+*.log

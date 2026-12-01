@@ -1,0 +1,21 @@
+[package]
+name = "aether-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "JSON-RPC 2.0 MCP server, geometry health auditor, and self-healing loop"
+
+[dependencies]
+aether-contracts = { path = "../aether-contracts" }
+aether-math = { path = "../aether-math" }
+aether-kernel = { path = "../aether-kernel" }
+aether-lang = { path = "../aether-lang" }
+aether-render = { path = "../aether-render" }
+aether-decompiler = { path = "../aether-decompiler" }
+aether-assembly = { path = "../aether-assembly" }
+nalgebra.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+base64.workspace = true

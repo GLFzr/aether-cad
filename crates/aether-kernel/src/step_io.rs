@@ -1,0 +1,881 @@
+use crate::exact_brep::{
+    Axis2Placement3D, ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D, StepPmiAnnotation,
+};
+use nalgebra::{Point3, Vector3};
+use std::collections::BTreeMap;
+use std::fmt::Write;
+
+/// ISO 10303-21 (.stp / .step) Industrial Part 21 Physical File Compiler (AP214 & AP242).
+pub struct StepPart21Writer {
+    next_id: u32,
+    entities: Vec<(u32, String)>,
+    schema_ap242: bool,
+}
+
+impl StepPart21Writer {
+    pub fn new(use_ap242_pmi: bool) -> Self {
+        Self {
+            next_id: 1,
+            entities: Vec::with_capacity(4096),
+            schema_ap242: use_ap242_pmi,
+        }
+    }
+
+    #[inline]
+    fn alloc_id(&mut self) -> u32 {
+        let id = self.next_id;
+        self.next_id += 1;
+        id
+    }
+
+    #[inline]
+    fn push_entity(&mut self, body: String) -> u32 {
+        let id = self.alloc_id();
+        self.entities.push((id, body));
+        id
+    }
+
+    #[inline]
+    fn fmt_real(val: f64) -> String {
+        let clean = if val.abs() < 1e-14 { 0.0 } else { val };
+        format!("{:.7E}", clean)
+    }
+
+    pub fn write_cartesian_point(&mut self, name: &str, pt: Point3<f64>) -> u32 {
+        let s = format!(
+            "CARTESIAN_POINT('{}',({}, {}, {}))",
+            name,
+            Self::fmt_real(pt.x),
+            Self::fmt_real(pt.y),
+            Self::fmt_real(pt.z)
+        );
+        self.push_entity(s)
+    }
+
+    pub fn write_direction(&mut self, name: &str, dir: Vector3<f64>) -> u32 {
+        let u = if dir.norm_squared() > 1e-16 {
+            dir.normalize()
+        } else {
+            Vector3::z()
+        };
+        let s = format!(
+            "DIRECTION('{}',({}, {}, {}))",
+            name,
+            Self::fmt_real(u.x),
+            Self::fmt_real(u.y),
+            Self::fmt_real(u.z)
+        );
+        self.push_entity(s)
+    }
+
+    pub fn write_vector(&mut self, name: &str, vec: Vector3<f64>) -> u32 {
+        let mag = vec.norm();
+        let dir_id = self.write_direction("", if mag > 1e-12 { vec / mag } else { Vector3::x() });
+        let s = format!("VECTOR('{}',#{}, {})", name, dir_id, Self::fmt_real(mag));
+        self.push_entity(s)
+    }
+
+    pub fn write_axis2_placement_3d(&mut self, name: &str, p: &Axis2Placement3D) -> u32 {
+        let loc_id = self.write_cartesian_point("", p.location);
+        let z_id = self.write_direction("", p.axis_z);
+        let x_id = self.write_direction("", p.ref_direction_x);
+        let s = format!(
+            "AXIS2_PLACEMENT_3D('{}',#{},#{},#{})",
+            name, loc_id, z_id, x_id
+        );
+        self.push_entity(s)
+    }
+
+    pub fn write_curve_3d(&mut self, curve: &ExactCurve3D) -> u32 {
+        match curve {
+            ExactCurve3D::Line { origin, dir } => {
+                let pt_id = self.write_cartesian_point("", *origin);
+                let vec_id = self.write_vector("", *dir);
+                self.push_entity(format!("LINE('',#{},#{})", pt_id, vec_id))
+            }
+            ExactCurve3D::Circle { placement, radius } => {
+                let ax_id = self.write_axis2_placement_3d("", placement);
+                self.push_entity(format!("CIRCLE('',#{},{})", ax_id, Self::fmt_real(*radius)))
+            }
+            ExactCurve3D::Ellipse {
+                placement,
+                semi_axis_1,
+                semi_axis_2,
+            } => {
+                let ax_id = self.write_axis2_placement_3d("", placement);
+                self.push_entity(format!(
+                    "ELLIPSE('',#{},{},{})",
+                    ax_id,
+                    Self::fmt_real(*semi_axis_1),
+                    Self::fmt_real(*semi_axis_2)
+                ))
+            }
+            ExactCurve3D::BSplineWithKnots {
+                degree,
+                control_points,
+                weights,
+                unique_knots,
+                knot_multiplicities,
+                is_closed,
+            } => {
+                let cp_ids: Vec<String> = control_points
+                    .iter()
+                    .map(|pt| format!("#{}", self.write_cartesian_point("", *pt)))
+                    .collect();
+                let cp_list = cp_ids.join(",");
+                let mult_list: Vec<String> =
+                    knot_multiplicities.iter().map(|m| m.to_string()).collect();
+                let knot_list: Vec<String> =
+                    unique_knots.iter().map(|k| Self::fmt_real(*k)).collect();
+                let closed_flag = if *is_closed { ".T." } else { ".F." };
+
+                if let Some(ws) = weights {
+                    let w_list: Vec<String> = ws.iter().map(|w| Self::fmt_real(*w)).collect();
+                    let complex = format!(
+                        "(BOUNDED_CURVE() B_SPLINE_CURVE({},({}),.UNSPECIFIED.,{},.F.) B_SPLINE_CURVE_WITH_KNOTS(({}),({}),.UNSPECIFIED.) CURVE() GEOMETRIC_REPRESENTATION_ITEM() RATIONAL_B_SPLINE_CURVE(({})) REPRESENTATION_ITEM(''))",
+                        degree,
+                        cp_list,
+                        closed_flag,
+                        mult_list.join(","),
+                        knot_list.join(","),
+                        w_list.join(",")
+                    );
+                    self.push_entity(complex)
+                } else {
+                    self.push_entity(format!(
+                        "B_SPLINE_CURVE_WITH_KNOTS('',{},({}),.UNSPECIFIED.,{},.F.,({}),({}),.UNSPECIFIED.)",
+                        degree,
+                        cp_list,
+                        closed_flag,
+                        mult_list.join(","),
+                        knot_list.join(",")
+                    ))
+                }
+            }
+        }
+    }
+
+    pub fn write_surface_3d(&mut self, surf: &ExactSurface3D) -> u32 {
+        match surf {
+            ExactSurface3D::Plane { placement } => {
+                let ax_id = self.write_axis2_placement_3d("", placement);
+                self.push_entity(format!("PLANE('',#{})", ax_id))
+            }
+            ExactSurface3D::Cylindrical { placement, radius } => {
+                let ax_id = self.write_axis2_placement_3d("", placement);
+                self.push_entity(format!(
+                    "CYLINDRICAL_SURFACE('',#{},{})",
+                    ax_id,
+                    Self::fmt_real(*radius)
+                ))
+            }
+            ExactSurface3D::Conical {
+                placement,
+                radius,
+                semi_angle_rad,
+            } => {
+                let ax_id = self.write_axis2_placement_3d("", placement);
+                self.push_entity(format!(
+                    "CONICAL_SURFACE('',#{},{},{})",
+                    ax_id,
+                    Self::fmt_real(*radius),
+                    Self::fmt_real(*semi_angle_rad)
+                ))
+            }
+            ExactSurface3D::Spherical { placement, radius } => {
+                let ax_id = self.write_axis2_placement_3d("", placement);
+                self.push_entity(format!(
+                    "SPHERICAL_SURFACE('',#{},{})",
+                    ax_id,
+                    Self::fmt_real(*radius)
+                ))
+            }
+            ExactSurface3D::Toroidal {
+                placement,
+                major_radius,
+                minor_radius,
+            } => {
+                let ax_id = self.write_axis2_placement_3d("", placement);
+                self.push_entity(format!(
+                    "TOROIDAL_SURFACE('',#{},{},{})",
+                    ax_id,
+                    Self::fmt_real(*major_radius),
+                    Self::fmt_real(*minor_radius)
+                ))
+            }
+            ExactSurface3D::BSplineSurfaceWithKnots {
+                u_degree,
+                v_degree,
+                control_points,
+                weights,
+                u_unique_knots,
+                v_unique_knots,
+                u_multiplicities,
+                v_multiplicities,
+                u_closed,
+                v_closed,
+            } => {
+                let mut rows_str = Vec::with_capacity(control_points.len());
+                for row in control_points {
+                    let row_ids: Vec<String> = row
+                        .iter()
+                        .map(|pt| format!("#{}", self.write_cartesian_point("", *pt)))
+                        .collect();
+                    rows_str.push(format!("({})", row_ids.join(",")));
+                }
+                let cp_grid = rows_str.join(",");
+                let u_mults: Vec<String> = u_multiplicities.iter().map(|m| m.to_string()).collect();
+                let v_mults: Vec<String> = v_multiplicities.iter().map(|m| m.to_string()).collect();
+                let u_knots: Vec<String> = u_unique_knots.iter().map(|k| Self::fmt_real(*k)).collect();
+                let v_knots: Vec<String> = v_unique_knots.iter().map(|k| Self::fmt_real(*k)).collect();
+                let uc = if *u_closed { ".T." } else { ".F." };
+                let vc = if *v_closed { ".T." } else { ".F." };
+
+                if let Some(w_grid) = weights {
+                    let mut w_rows = Vec::with_capacity(w_grid.len());
+                    for w_row in w_grid {
+                        let wr: Vec<String> = w_row.iter().map(|w| Self::fmt_real(*w)).collect();
+                        w_rows.push(format!("({})", wr.join(",")));
+                    }
+                    let complex = format!(
+                        "(BOUNDED_SURFACE() B_SPLINE_SURFACE({},{},({}),.UNSPECIFIED.,{},{},.F.) B_SPLINE_SURFACE_WITH_KNOTS(({}),({}),({}),({}),.UNSPECIFIED.) GEOMETRIC_REPRESENTATION_ITEM() RATIONAL_B_SPLINE_SURFACE(({})) REPRESENTATION_ITEM('') SURFACE())",
+                        u_degree,
+                        v_degree,
+                        cp_grid,
+                        uc,
+                        vc,
+                        u_mults.join(","),
+                        v_mults.join(","),
+                        u_knots.join(","),
+                        v_knots.join(","),
+                        w_rows.join(",")
+                    );
+                    self.push_entity(complex)
+                } else {
+                    self.push_entity(format!(
+                        "B_SPLINE_SURFACE_WITH_KNOTS('',{},{},({}),.UNSPECIFIED.,{},{},.F.,({}),({}),({}),({}),.UNSPECIFIED.)",
+                        u_degree,
+                        v_degree,
+                        cp_grid,
+                        uc,
+                        vc,
+                        u_mults.join(","),
+                        v_mults.join(","),
+                        u_knots.join(","),
+                        v_knots.join(",")
+                    ))
+                }
+            }
+        }
+    }
+
+    pub fn compile_solid_to_stp_string(&mut self, solid: &ExactManifoldSolidBRep) -> String {
+        let app_ctx = self.push_entity(
+            "APPLICATION_CONTEXT('core data for automotive mechanical design processes')".into(),
+        );
+        let schema_name = if self.schema_ap242 {
+            "ap242_managed_model_based_3d_engineering"
+        } else {
+            "automotive_design"
+        };
+        let _proto_def = self.push_entity(format!(
+            "APPLICATION_PROTOCOL_DEFINITION('international standard','{}',2014,#{})",
+            schema_name, app_ctx
+        ));
+        let prod_ctx = self.push_entity(format!("PRODUCT_CONTEXT('',#{},'mechanical')", app_ctx));
+        let product = self.push_entity(format!(
+            "PRODUCT('{}','{}','',(#{}))",
+            solid.name, solid.name, prod_ctx
+        ));
+        let pdf = self.push_entity(format!("PRODUCT_DEFINITION_FORMATION('','',#{})", product));
+        let pd_ctx = self.push_entity(format!(
+            "PRODUCT_DEFINITION_CONTEXT('part definition',#{},'design')",
+            app_ctx
+        ));
+        let pd = self.push_entity(format!("PRODUCT_DEFINITION('design','',#{},#{})", pdf, pd_ctx));
+        let pds = self.push_entity(format!("PRODUCT_DEFINITION_SHAPE('','',#{})", pd));
+
+        let len_unit =
+            self.push_entity("(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))".into());
+        let ang_unit =
+            self.push_entity("(NAMED_UNIT(*) PLANE_ANGLE_UNIT() SI_UNIT($,.RADIAN.))".into());
+        let solid_ang_unit =
+            self.push_entity("(NAMED_UNIT(*) SI_UNIT($,.STERADIAN.) SOLID_ANGLE_UNIT())".into());
+        let uncertainty = self.push_entity(format!(
+            "UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.0E-07),#{},'distance_accuracy_value','confusion accuracy')",
+            len_unit
+        ));
+        let geom_ctx = self.push_entity(format!(
+            "(GEOMETRIC_REPRESENTATION_CONTEXT(3) GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((#{})) GLOBAL_UNIT_ASSIGNED_CONTEXT((#{},#{},#{})) REPRESENTATION_CONTEXT('Context #1','3D Context with UNIT and UNCERTAINTY'))",
+            uncertainty, len_unit, ang_unit, solid_ang_unit
+        ));
+
+        let mut vertex_step_map = BTreeMap::new();
+        for (&vid, vtx) in &solid.vertices {
+            let cp_id = self.write_cartesian_point("", vtx.point);
+            let vp_id = self.push_entity(format!("VERTEX_POINT('',#{})", cp_id));
+            vertex_step_map.insert(vid, vp_id);
+        }
+
+        let mut edge_step_map = BTreeMap::new();
+        for (&eid, edge) in &solid.edges {
+            let v_start = vertex_step_map[&edge.start_vertex_id];
+            let v_end = vertex_step_map[&edge.end_vertex_id];
+            let curve_id = self.write_curve_3d(&edge.curve_3d);
+            let sense = if edge.same_sense { ".T." } else { ".F." };
+            let ec_id = self.push_entity(format!(
+                "EDGE_CURVE('{}',#{},#{},#{},{})",
+                edge.provenance_feature, v_start, v_end, curve_id, sense
+            ));
+            edge_step_map.insert(eid, ec_id);
+        }
+
+        let mut face_step_ids = Vec::with_capacity(solid.faces.len());
+        let mut face_step_map = BTreeMap::new();
+        for (&fid, face) in &solid.faces {
+            let surf_id = self.write_surface_3d(&face.surface);
+            let mut bound_ids = Vec::with_capacity(face.bounds.len());
+            for lp in &face.bounds {
+                let mut oe_ids = Vec::with_capacity(lp.coedges.len());
+                for coedge in &lp.coedges {
+                    let ec_id = edge_step_map[&coedge.edge_id];
+                    let ori = if coedge.orientation { ".T." } else { ".F." };
+                    let oe_id =
+                        self.push_entity(format!("ORIENTED_EDGE('',*,*,#{},{})", ec_id, ori));
+                    oe_ids.push(format!("#{}", oe_id));
+                }
+                let el_id = self.push_entity(format!("EDGE_LOOP('',({}))", oe_ids.join(",")));
+                let lp_ori = if lp.orientation { ".T." } else { ".F." };
+                let b_id = if lp.is_outer_bound {
+                    self.push_entity(format!("FACE_OUTER_BOUND('',#{},{})", el_id, lp_ori))
+                } else {
+                    self.push_entity(format!("FACE_BOUND('',#{},{})", el_id, lp_ori))
+                };
+                bound_ids.push(format!("#{}", b_id));
+            }
+            let face_sense = if face.same_sense { ".T." } else { ".F." };
+            let af_id = self.push_entity(format!(
+                "ADVANCED_FACE('{}',({}),#{},{})",
+                face.provenance_feature,
+                bound_ids.join(","),
+                surf_id,
+                face_sense
+            ));
+            face_step_ids.push(format!("#{}", af_id));
+            face_step_map.insert(fid, af_id);
+        }
+
+        let shell_id = self.push_entity(format!("CLOSED_SHELL('',({}))", face_step_ids.join(",")));
+        let brep_id = self.push_entity(format!(
+            "MANIFOLD_SOLID_BREP('{}',#{})",
+            solid.name, shell_id
+        ));
+        let world_ax = self.write_axis2_placement_3d(
+            "WorldOrigin",
+            &Axis2Placement3D::new(Point3::origin(), Vector3::z(), Vector3::x()),
+        );
+        let shape_rep = self.push_entity(format!(
+            "ADVANCED_BREP_SHAPE_REPRESENTATION('{}',(#{},#{}),#{})",
+            solid.name, brep_id, world_ax, geom_ctx
+        ));
+        let _sdr = self.push_entity(format!(
+            "SHAPE_DEFINITION_REPRESENTATION(#{},#{})",
+            pds, shape_rep
+        ));
+        let first_rgb = solid.faces.values().find_map(|f| f.rgb_color);
+        if let Some(rgb) = first_rgb {
+            self.write_rgb_style(brep_id, geom_ctx, rgb);
+        }
+
+        if self.schema_ap242 {
+            for pmi in &solid.pmi_annotations {
+                match pmi {
+                    StepPmiAnnotation::DatumFeature { label, .. } => {
+                        self.push_entity(format!("DATUM_FEATURE('{}',#{},.T.)", label, pds));
+                    }
+                    StepPmiAnnotation::GeometricTolerance {
+                        kind,
+                        tolerance_zone_mm,
+                        ..
+                    } => {
+                        let tol_val = self.push_entity(format!(
+                            "LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE({}),#{})",
+                            Self::fmt_real(*tolerance_zone_mm),
+                            len_unit
+                        ));
+                        self.push_entity(format!(
+                            "GEOMETRIC_TOLERANCE('{}','{}',#{},#{})",
+                            kind, kind, tol_val, pds
+                        ));
+                    }
+                    StepPmiAnnotation::DimensionalSizeWithTolerance {
+                        name,
+                        nominal_mm,
+                        upper_dev_mm,
+                        lower_dev_mm,
+                        ..
+                    } => {
+                        self.push_entity(format!(
+                            "DIMENSIONAL_SIZE_WITH_PATH('{}','plus_minus_bounds:{}/{}/{}',#{})",
+                            name,
+                            Self::fmt_real(*nominal_mm),
+                            Self::fmt_real(*upper_dev_mm),
+                            Self::fmt_real(*lower_dev_mm),
+                            pds
+                        ));
+                    }
+                }
+            }
+        }
+
+        let schema_header = if self.schema_ap242 {
+            "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }"
+        } else {
+            "AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }"
+        };
+
+        let mut out = String::with_capacity(self.entities.len() * 96 + 1024);
+        writeln!(out, "ISO-10303-21;").unwrap();
+        writeln!(out, "HEADER;").unwrap();
+        writeln!(
+            out,
+            "FILE_DESCRIPTION(('AETHER-CAD Industrial Exact B-Rep Export'),'2;1');"
+        )
+        .unwrap();
+        writeln!(
+            out,
+            "FILE_NAME('{}.stp','2026-11-26T00:00:00',('AETHER-CAD AI Engine'),('AETHER Industrial Kernel'),'AETHER-KERNEL-1.0','AETHER-CAD','');",
+            solid.name
+        )
+        .unwrap();
+        writeln!(out, "FILE_SCHEMA(('{}'));", schema_header).unwrap();
+        writeln!(out, "ENDSEC;").unwrap();
+        writeln!(out, "DATA;").unwrap();
+        for (id, body) in &self.entities {
+            writeln!(out, "#{} = {};", id, body).unwrap();
+        }
+        writeln!(out, "ENDSEC;").unwrap();
+        writeln!(out, "END-ISO-10303-21;").unwrap();
+        out
+    }
+
+    fn write_rgb_style(&mut self, item_id: u32, geom_ctx: u32, rgb: [f64; 3]) {
+        let col = self.push_entity(format!(
+            "COLOUR_RGB('',{},{},{})",
+            Self::fmt_real(rgb[0].clamp(0.0, 1.0)),
+            Self::fmt_real(rgb[1].clamp(0.0, 1.0)),
+            Self::fmt_real(rgb[2].clamp(0.0, 1.0))
+        ));
+        let fill_col = self.push_entity(format!("FILL_AREA_STYLE_COLOUR('',#{})", col));
+        let fill_style = self.push_entity(format!("FILL_AREA_STYLE('',(#{}))", fill_col));
+        let s_fill = self.push_entity(format!("SURFACE_STYLE_FILL_AREA(#{})", fill_style));
+        let s_side = self.push_entity(format!("SURFACE_SIDE_STYLE('',(#{}))", s_fill));
+        let s_usage = self.push_entity(format!("SURFACE_STYLE_USAGE(.BOTH.,#{})", s_side));
+        let psa = self.push_entity(format!("PRESENTATION_STYLE_ASSIGNMENT((#{}))", s_usage));
+        let styled = self.push_entity(format!("STYLED_ITEM('',(#{}),#{})", psa, item_id));
+        self.push_entity(format!(
+            "MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRESENTATION('',(#{}),#{})",
+            styled, geom_ctx
+        ));
+    }
+
+    fn brep_solid_to_exact_synthesized(solid: &crate::brep::BRepSolid) -> ExactManifoldSolidBRep {
+        if let Some(ref exact) = solid.exact_brep {
+            return exact.clone();
+        }
+        if solid
+            .faces
+            .iter()
+            .all(|f| matches!(f.surface, crate::brep::AnalyticalSurface::Plane { .. }))
+        {
+            if let Some(coalesced) =
+                crate::exact_boolean::coalesce_solid_to_exact_brep(solid, &solid.name)
+            {
+                return coalesced;
+            }
+        }
+        let mut vertices = BTreeMap::new();
+        for (idx, v) in solid.vertices.iter().enumerate() {
+            let vid = (idx + 1) as u32;
+            vertices.insert(
+                vid,
+                crate::exact_brep::TopoVertex {
+                    id: vid,
+                    point: Point3::new(v[0], v[1], v[2]),
+                    tolerance: 1e-6,
+                },
+            );
+        }
+
+        let mut edge_map: std::collections::HashMap<(usize, usize), u32> =
+            std::collections::HashMap::new();
+        let mut edges = BTreeMap::new();
+        let mut next_eid = 1u32;
+        let mut faces = BTreeMap::new();
+        let mut next_fid = 1u32;
+        let mut next_lid = 1u32;
+        let mut face_ids = Vec::new();
+
+        for f in &solid.faces {
+            for tri in &f.triangles {
+                let [a, b, c] = *tri;
+                if a == b || b == c || c == a {
+                    continue;
+                }
+                let p0 = Vector3::from(solid.vertices[a]);
+                let p1 = Vector3::from(solid.vertices[b]);
+                let p2 = Vector3::from(solid.vertices[c]);
+                let cross = (p1 - p0).cross(&(p2 - p0));
+                if cross.norm_squared() < 1e-24 {
+                    continue;
+                }
+                let n = cross.normalize();
+                let x_dir = (p1 - p0).normalize();
+
+                let mut coedges = Vec::with_capacity(3);
+                for &(u, v) in &[(a, b), (b, c), (c, a)] {
+                    let (lo, hi, ori) = if u < v { (u, v, true) } else { (v, u, false) };
+                    let eid = *edge_map.entry((lo, hi)).or_insert_with(|| {
+                        let id = next_eid;
+                        next_eid += 1;
+                        let pu = Point3::from(solid.vertices[lo]);
+                        let pv = Point3::from(solid.vertices[hi]);
+                        let dvec = pv - pu;
+                        let len = dvec.norm().max(1e-9);
+                        edges.insert(
+                            id,
+                            crate::exact_brep::TopoEdge {
+                                id,
+                                start_vertex_id: (lo + 1) as u32,
+                                end_vertex_id: (hi + 1) as u32,
+                                curve_3d: ExactCurve3D::Line {
+                                    origin: pu,
+                                    dir: dvec / len,
+                                },
+                                t_start: 0.0,
+                                t_end: len,
+                                same_sense: true,
+                                tolerance: 1e-6,
+                                provenance_feature: f.provenance_feature.clone(),
+                            },
+                        );
+                        id
+                    });
+                    coedges.push(crate::exact_brep::TopoOrientedCoEdge {
+                        edge_id: eid,
+                        orientation: ori,
+                        pcurve_uv: None,
+                    });
+                }
+
+                let fid = next_fid;
+                next_fid += 1;
+                let lid = next_lid;
+                next_lid += 1;
+                faces.insert(
+                    fid,
+                    crate::exact_brep::TopoAdvancedFace {
+                        id: fid,
+                        surface: ExactSurface3D::Plane {
+                            placement: Axis2Placement3D::new(Point3::from(p0), n, x_dir),
+                        },
+                        same_sense: true,
+                        bounds: vec![crate::exact_brep::TopoLoop {
+                            id: lid,
+                            is_outer_bound: true,
+                            coedges,
+                            orientation: true,
+                        }],
+                        provenance_feature: f.provenance_feature.clone(),
+                        rgb_color: None,
+                    },
+                );
+                face_ids.push(fid);
+            }
+        }
+
+        ExactManifoldSolidBRep {
+            name: solid.name.clone(),
+            outer_shell: crate::exact_brep::TopoShell {
+                id: 1,
+                is_closed: solid.is_watertight,
+                face_ids,
+            },
+            void_shells: vec![],
+            vertices,
+            edges,
+            faces,
+            pmi_annotations: vec![],
+        }
+    }
+
+    /// Compile any watertight `BRepSolid` (exact analytical when available, otherwise closed planar
+    /// `MANIFOLD_SOLID_BREP` with shared oriented `EDGE_CURVE`s) into ISO 10303-21 STEP for CATIA/CAD import.
+    pub fn compile_brep_solid_to_stp_string(&mut self, solid: &crate::brep::BRepSolid) -> String {
+        self.compile_brep_solid_to_stp_string_colored(solid, None)
+    }
+
+    /// Colored variant of `compile_brep_solid_to_stp_string` attaching AP242 RGB presentation style.
+    pub fn compile_brep_solid_to_stp_string_colored(
+        &mut self,
+        solid: &crate::brep::BRepSolid,
+        rgb: Option<[f64; 3]>,
+    ) -> String {
+        let mut exact = Self::brep_solid_to_exact_synthesized(solid);
+        if let Some(col) = rgb {
+            for f in exact.faces.values_mut() {
+                f.rgb_color = Some(col);
+            }
+        }
+        self.compile_solid_to_stp_string(&exact)
+    }
+
+    fn write_exact_shape_into_context(
+        &mut self,
+        solid: &ExactManifoldSolidBRep,
+        prod_ctx: u32,
+        pd_ctx: u32,
+        geom_ctx: u32,
+        rgb: Option<[f64; 3]>,
+    ) -> (u32, u32, u32) {
+        let product = self.push_entity(format!(
+            "PRODUCT('{}','{}','',(#{}))",
+            solid.name, solid.name, prod_ctx
+        ));
+        let pdf = self.push_entity(format!("PRODUCT_DEFINITION_FORMATION('','',#{})", product));
+        let pd = self.push_entity(format!("PRODUCT_DEFINITION('design','',#{},#{})", pdf, pd_ctx));
+        let pds = self.push_entity(format!("PRODUCT_DEFINITION_SHAPE('','',#{})", pd));
+
+        let mut vertex_step_map = BTreeMap::new();
+        for (&vid, vtx) in &solid.vertices {
+            let cp_id = self.write_cartesian_point("", vtx.point);
+            let vp_id = self.push_entity(format!("VERTEX_POINT('',#{})", cp_id));
+            vertex_step_map.insert(vid, vp_id);
+        }
+
+        let mut edge_step_map = BTreeMap::new();
+        for (&eid, edge) in &solid.edges {
+            let v_start = vertex_step_map[&edge.start_vertex_id];
+            let v_end = vertex_step_map[&edge.end_vertex_id];
+            let curve_id = self.write_curve_3d(&edge.curve_3d);
+            let sense = if edge.same_sense { ".T." } else { ".F." };
+            let ec_id = self.push_entity(format!(
+                "EDGE_CURVE('{}',#{},#{},#{},{})",
+                edge.provenance_feature, v_start, v_end, curve_id, sense
+            ));
+            edge_step_map.insert(eid, ec_id);
+        }
+
+        let mut face_step_ids = Vec::with_capacity(solid.faces.len());
+        for face in solid.faces.values() {
+            let surf_id = self.write_surface_3d(&face.surface);
+            let mut bound_ids = Vec::with_capacity(face.bounds.len());
+            for lp in &face.bounds {
+                let mut oe_ids = Vec::with_capacity(lp.coedges.len());
+                for coedge in &lp.coedges {
+                    let ec_id = edge_step_map[&coedge.edge_id];
+                    let ori = if coedge.orientation { ".T." } else { ".F." };
+                    let oe_id =
+                        self.push_entity(format!("ORIENTED_EDGE('',*,*,#{},{})", ec_id, ori));
+                    oe_ids.push(format!("#{}", oe_id));
+                }
+                let el_id = self.push_entity(format!("EDGE_LOOP('',({}))", oe_ids.join(",")));
+                let lp_ori = if lp.orientation { ".T." } else { ".F." };
+                let b_id = if lp.is_outer_bound {
+                    self.push_entity(format!("FACE_OUTER_BOUND('',#{},{})", el_id, lp_ori))
+                } else {
+                    self.push_entity(format!("FACE_BOUND('',#{},{})", el_id, lp_ori))
+                };
+                bound_ids.push(format!("#{}", b_id));
+            }
+            let face_sense = if face.same_sense { ".T." } else { ".F." };
+            let af_id = self.push_entity(format!(
+                "ADVANCED_FACE('{}',({}),#{},{})",
+                face.provenance_feature,
+                bound_ids.join(","),
+                surf_id,
+                face_sense
+            ));
+            face_step_ids.push(format!("#{}", af_id));
+        }
+
+        let shell_id = self.push_entity(format!("CLOSED_SHELL('',({}))", face_step_ids.join(",")));
+        let brep_id = self.push_entity(format!(
+            "MANIFOLD_SOLID_BREP('{}',#{})",
+            solid.name, shell_id
+        ));
+        let world_ax = self.write_axis2_placement_3d(
+            "WorldOrigin",
+            &Axis2Placement3D::new(Point3::origin(), Vector3::z(), Vector3::x()),
+        );
+        let shape_rep = self.push_entity(format!(
+            "ADVANCED_BREP_SHAPE_REPRESENTATION('{}',(#{},#{}),#{})",
+            solid.name, brep_id, world_ax, geom_ctx
+        ));
+        self.push_entity(format!(
+            "SHAPE_DEFINITION_REPRESENTATION(#{},#{})",
+            pds, shape_rep
+        ));
+        if let Some(col) = rgb {
+            self.write_rgb_style(brep_id, geom_ctx, col);
+        }
+        (pd, shape_rep, brep_id)
+    }
+
+    /// Compile a multi-part hierarchical AP242 STEP assembly (`NEXT_ASSEMBLY_USAGE_OCCURRENCE`
+    /// + `ITEM_DEFINED_TRANSFORMATION` + RGB styles) so CAD tools open all positioned parts in one `.stp`.
+    pub fn compile_assembly_to_stp_string(
+        &mut self,
+        assembly_name: &str,
+        instances: &[StepAssemblyInstance<'_>],
+    ) -> String {
+        let app_ctx = self.push_entity(
+            "APPLICATION_CONTEXT('core data for automotive mechanical design processes')".into(),
+        );
+        let schema_name = if self.schema_ap242 {
+            "ap242_managed_model_based_3d_engineering"
+        } else {
+            "automotive_design"
+        };
+        self.push_entity(format!(
+            "APPLICATION_PROTOCOL_DEFINITION('international standard','{}',2014,#{})",
+            schema_name, app_ctx
+        ));
+        let prod_ctx = self.push_entity(format!("PRODUCT_CONTEXT('',#{},'mechanical')", app_ctx));
+        let pd_ctx = self.push_entity(format!(
+            "PRODUCT_DEFINITION_CONTEXT('part definition',#{},'design')",
+            app_ctx
+        ));
+
+        let len_unit =
+            self.push_entity("(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))".into());
+        let ang_unit =
+            self.push_entity("(NAMED_UNIT(*) PLANE_ANGLE_UNIT() SI_UNIT($,.RADIAN.))".into());
+        let solid_ang_unit =
+            self.push_entity("(NAMED_UNIT(*) SI_UNIT($,.STERADIAN.) SOLID_ANGLE_UNIT())".into());
+        let uncertainty = self.push_entity(format!(
+            "UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.0E-07),#{},'distance_accuracy_value','confusion accuracy')",
+            len_unit
+        ));
+        let geom_ctx = self.push_entity(format!(
+            "(GEOMETRIC_REPRESENTATION_CONTEXT(3) GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((#{})) GLOBAL_UNIT_ASSIGNED_CONTEXT((#{},#{},#{})) REPRESENTATION_CONTEXT('Context #1','3D Context with UNIT and UNCERTAINTY'))",
+            uncertainty, len_unit, ang_unit, solid_ang_unit
+        ));
+
+        // Root assembly product
+        let root_prod = self.push_entity(format!(
+            "PRODUCT('{}','{}','',(#{}))",
+            assembly_name, assembly_name, prod_ctx
+        ));
+        let root_pdf =
+            self.push_entity(format!("PRODUCT_DEFINITION_FORMATION('','',#{})", root_prod));
+        let root_pd = self.push_entity(format!(
+            "PRODUCT_DEFINITION('design','',#{},#{})",
+            root_pdf, pd_ctx
+        ));
+        let root_pds = self.push_entity(format!("PRODUCT_DEFINITION_SHAPE('','',#{})", root_pd));
+        let root_origin_ax = self.write_axis2_placement_3d(
+            "AsmOrigin",
+            &Axis2Placement3D::new(Point3::origin(), Vector3::z(), Vector3::x()),
+        );
+        let root_shape_rep = self.push_entity(format!(
+            "SHAPE_REPRESENTATION('{}',(#{}),#{})",
+            assembly_name, root_origin_ax, geom_ctx
+        ));
+        self.push_entity(format!(
+            "SHAPE_DEFINITION_REPRESENTATION(#{},#{})",
+            root_pds, root_shape_rep
+        ));
+
+        // Emit unique master component solids once, then instantiate N occurrences with transforms
+        let mut master_cache: std::collections::HashMap<String, (u32, u32)> =
+            std::collections::HashMap::new();
+        for (idx, inst) in instances.iter().enumerate() {
+            let (child_pd, child_rep) = if let Some(&cached) = master_cache.get(inst.part_number) {
+                cached
+            } else {
+                let exact = Self::brep_solid_to_exact_synthesized(inst.solid);
+                let (pd, rep, _brep) = self.write_exact_shape_into_context(
+                    &exact,
+                    prod_ctx,
+                    pd_ctx,
+                    geom_ctx,
+                    inst.rgb,
+                );
+                master_cache.insert(inst.part_number.to_string(), (pd, rep));
+                (pd, rep)
+            };
+
+            let nauo = self.push_entity(format!(
+                "NEXT_ASSEMBLY_USAGE_OCCURRENCE('NAUO_{}','{}','',#{},#{},$)",
+                idx + 1,
+                inst.instance_name,
+                root_pd,
+                child_pd
+            ));
+            let nauo_pds = self.push_entity(format!("PRODUCT_DEFINITION_SHAPE('','',#{})", nauo));
+
+            let rx = inst.rotation_deg[0].to_radians();
+            let ry = inst.rotation_deg[1].to_radians();
+            let rz = inst.rotation_deg[2].to_radians();
+            let rot = nalgebra::Rotation3::from_euler_angles(rx, ry, rz);
+            let z_ax = rot * Vector3::z();
+            let x_ax = rot * Vector3::x();
+            let dst_ax = self.write_axis2_placement_3d(
+                inst.instance_name,
+                &Axis2Placement3D::new(Point3::from(inst.translation_mm), z_ax, x_ax),
+            );
+            let idt = self.push_entity(format!(
+                "ITEM_DEFINED_TRANSFORMATION('','',#{},#{})",
+                root_origin_ax, dst_ax
+            ));
+            let rep_rel = self.push_entity(format!(
+                "(REPRESENTATION_RELATIONSHIP('','',#{},#{}) REPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION(#{}) SHAPE_REPRESENTATION_RELATIONSHIP())",
+                child_rep, root_shape_rep, idt
+            ));
+            self.push_entity(format!(
+                "CONTEXT_DEPENDENT_SHAPE_REPRESENTATION(#{},#{})",
+                rep_rel, nauo_pds
+            ));
+        }
+
+        let schema_header = if self.schema_ap242 {
+            "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }"
+        } else {
+            "AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }"
+        };
+
+        let mut out = String::with_capacity(self.entities.len() * 96 + 1024);
+        writeln!(out, "ISO-10303-21;").unwrap();
+        writeln!(out, "HEADER;").unwrap();
+        writeln!(
+            out,
+            "FILE_DESCRIPTION(('AETHER-CAD Industrial Multi-Part Assembly Export'),'2;1');"
+        )
+        .unwrap();
+        writeln!(
+            out,
+            "FILE_NAME('{}.stp','2026-11-29T00:00:00',('AETHER-CAD AI Engine'),('AETHER Industrial Kernel'),'AETHER-KERNEL-1.0','AETHER-CAD','');",
+            assembly_name
+        )
+        .unwrap();
+        writeln!(out, "FILE_SCHEMA(('{}'));", schema_header).unwrap();
+        writeln!(out, "ENDSEC;").unwrap();
+        writeln!(out, "DATA;").unwrap();
+        for (id, body) in &self.entities {
+            writeln!(out, "#{} = {};", id, body).unwrap();
+        }
+        writeln!(out, "ENDSEC;").unwrap();
+        writeln!(out, "END-ISO-10303-21;").unwrap();
+        out
+    }
+}
+
+pub struct StepAssemblyInstance<'a> {
+    pub instance_name: &'a str,
+    pub part_number: &'a str,
+    pub solid: &'a crate::brep::BRepSolid,
+    pub translation_mm: [f64; 3],
+    pub rotation_deg: [f64; 3],
+    pub rgb: Option<[f64; 3]>,
+}

@@ -1,0 +1,14 @@
+[package]
+name = "aether-lang"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Parametric .aether DSL lexer, parser, AST, DAG evaluator, and rewriter"
+
+[dependencies]
+aether-contracts = { path = "../aether-contracts" }
+aether-math = { path = "../aether-math" }
+aether-kernel = { path = "../aether-kernel" }
+serde.workspace = true
