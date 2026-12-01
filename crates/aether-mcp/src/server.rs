@@ -115,49 +115,596 @@ impl AetherMcpServer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use aether_contracts::{ConstructiveOpKind, ConstructiveStepSnapshot, SourceSpanContract, TessellatedSolidContract};
+    use aether_contracts::{
+        ConstructiveOpKind, ConstructiveStepSnapshot, SourceSpanContract, TessellatedSolidContract,
+    };
+    use serde_json::{json, Value};
 
-    #[test]
-    fn test_mcp_24_tools_schema_and_dispatch() {
-        let mut srv = AetherMcpServer::new();
-        let list_resp = srv
-            .handle_jsonrpc_request(&json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}))
-            .unwrap();
-        let tools = list_resp["result"]["tools"].as_array().unwrap();
-        assert_eq!(tools.len(), 24, "Must expose exactly 24 MCP tools");
+    /// The seven tools the audit flagged as fabricated. On an empty workspace each must return an
+    /// explicit `supported: false` result instead of invented geometry.
+    const FORMER_STUB_TOOLS: [&str; 7] = [
+        "aether_render_section_cut",
+        "aether_fit_nurbs_from_point_cloud",
+        "aether_evaluate_surface_continuity",
+        "aether_run_fast_fea_static",
+        "aether_search_standard_parts",
+        "aether_get_spatial_anchors",
+        "aether_check_dfm_manufacturability",
+    ];
 
-        // Apply a valid script first
-        let apply = srv
+    const VALVE_SOURCE: &str = "@param(group = \"Body\", min = 40mm, max = 250mm)\n\
+param length = 100.0mm;\n\
+let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
+|> drill_hole(center = [50.0mm, 40.0mm, 0.0mm], diameter = 24.0mm, depth = 50.0mm);";
+
+    fn flag(value: &Value) -> bool {
+        value.as_bool() == Some(true)
+    }
+
+    fn list_tools(srv: &mut AetherMcpServer) -> Vec<Value> {
+        srv.handle_jsonrpc_request(&json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}))
+            .unwrap()["result"]["tools"]
+            .as_array()
+            .cloned()
+            .unwrap()
+    }
+
+    fn call_tool(srv: &mut AetherMcpServer, name: &str, args: Value) -> Value {
+        let resp = srv
             .handle_jsonrpc_request(&json!({
                 "jsonrpc": "2.0",
-                "id": 2,
+                "id": 9,
                 "method": "tools/call",
-                "params": {
-                    "name": "aether_apply_code_patch",
-                    "arguments": {
-                        "source_code": "@param(group=\"B\", min=10mm, max=200mm)\nparam w = 100.0mm;\nlet p = box(dx = w, dy = 80.0mm, dz = 50.0mm);"
-                    }
-                }
+                "params": { "name": name, "arguments": args }
             }))
             .unwrap();
-        assert!(apply.get("result").is_some());
+        assert!(
+            resp.get("error").is_none(),
+            "{} returned a JSON-RPC error: {}",
+            name,
+            resp
+        );
+        resp["result"].clone()
+    }
 
-        for (idx, t) in tools.iter().enumerate() {
-            let tname = t["name"].as_str().unwrap();
-            assert!(t["inputSchema"]["type"] == "object");
-            let call = srv
-                .handle_jsonrpc_request(&json!({
-                    "jsonrpc": "2.0",
-                    "id": 100 + idx,
-                    "method": "tools/call",
-                    "params": { "name": tname, "arguments": {} }
-                }))
-                .unwrap();
+    fn apply_valve_source(srv: &mut AetherMcpServer) {
+        let result = call_tool(
+            srv,
+            "aether_apply_code_patch",
+            json!({ "source_code": VALVE_SOURCE }),
+        );
+        assert!(flag(&result["supported"]), "apply failed: {}", result);
+        assert_eq!(result["source"], "kernel");
+        assert!(
+            result["step_count"].as_u64().unwrap() >= 2,
+            "expected a 2-step pipeline, got {}",
+            result["step_count"]
+        );
+        assert!(result["health_issues"].is_array());
+    }
+
+    fn assert_unsupported(result: &Value, tool: &str) {
+        assert_eq!(result["tool"], tool, "result must name its tool");
+        assert!(
+            !flag(&result["supported"]),
+            "{} must be unsupported: {}",
+            tool,
+            result
+        );
+        assert_eq!(result["status"], "unsupported", "{} status", tool);
+        assert!(
+            result["reason"].as_str().map(|s| !s.is_empty()) == Some(true),
+            "{} must explain why it is unsupported: {}",
+            tool,
+            result
+        );
+        assert!(
+            result["hint"].as_str().map(|s| !s.is_empty()) == Some(true),
+            "{} must carry an actionable hint: {}",
+            tool,
+            result
+        );
+        assert!(
+            result.get("source").is_none(),
+            "{} unsupported result must not claim a data source: {}",
+            tool,
+            result
+        );
+        assert_eq!(result["content"][0]["type"], "text");
+    }
+
+    #[test]
+    fn test_mcp_tool_list_is_stable_and_structurally_valid() {
+        let mut srv = AetherMcpServer::new();
+        let tools = list_tools(&mut srv);
+        assert_eq!(tools.len(), 24, "must expose exactly 24 MCP tools");
+        let names: Vec<&str> = tools
+            .iter()
+            .map(|t| t["name"].as_str().expect("tool name"))
+            .collect();
+        let unique: std::collections::HashSet<&str> = names.iter().copied().collect();
+        assert_eq!(unique.len(), 24, "tool names must be unique");
+        for tool in &tools {
             assert!(
-                call.get("result").is_some(),
-                "Tool {} failed: {:?}",
-                tname,
-                call
+                tool["description"].as_str().map(|d| !d.is_empty()) == Some(true),
+                "tool {} has no description",
+                tool["name"]
+            );
+            assert_eq!(tool["inputSchema"]["type"], "object");
+            assert!(tool["inputSchema"]["properties"].is_object());
+        }
+        // Names are part of the public MCP contract and must not drift.
+        let expected = [
+            "aether_apply_code_patch",
+            "aether_inspect_ast_and_params",
+            "aether_rollback_to_feature",
+            "aether_query_topology_selector",
+            "aether_measure_spatial_distance",
+            "aether_get_spatial_anchors",
+            "aether_render_multiview_vlm_sheet",
+            "aether_render_section_cut",
+            "aether_audit_geometry_health",
+            "aether_evaluate_surface_continuity",
+            "aether_render_zebra_and_curvature",
+            "aether_fit_nurbs_from_point_cloud",
+            "aether_check_dfm_manufacturability",
+            "aether_run_fast_fea_static",
+            "aether_optimize_topology_sdf",
+            "aether_assemble_kinematic_joint",
+            "aether_simulate_mechanism_motion",
+            "aether_search_standard_parts",
+            "aether_decompile_step_to_dsl",
+            "aether_export_manufacturing_bundle",
+            "aether_play_constructive_animation",
+            "aether_git_commit_3d_snapshot",
+            "aether_git_visual_diff_branches",
+            "aether_trigger_self_healing_loop",
+        ];
+        let expected_set: std::collections::HashSet<&str> = expected.iter().copied().collect();
+        assert_eq!(unique, expected_set, "24 tool names must stay stable");
+    }
+
+    #[test]
+    fn test_dispatch_17_real_tools_structure() {
+        let mut srv = AetherMcpServer::new();
+        apply_valve_source(&mut srv);
+
+        // (tool, meaningful payload) for the 17 tools that carry a real implementation.
+        let real_calls: Vec<(&str, Value)> = vec![
+            ("aether_apply_code_patch", json!({ "source_code": VALVE_SOURCE })),
+            ("aether_inspect_ast_and_params", json!({})),
+            ("aether_rollback_to_feature", json!({ "step_index": 9999 })),
+            ("aether_query_topology_selector", json!({ "feature_name": "valve" })),
+            (
+                "aether_measure_spatial_distance",
+                json!({ "point_a": [0.0, 0.0, 0.0], "point_b": [0.0, 5.0, 0.0] }),
+            ),
+            ("aether_render_multiview_vlm_sheet", json!({ "width": 256, "height": 256 })),
+            ("aether_audit_geometry_health", json!({})),
+            ("aether_render_zebra_and_curvature", json!({})),
+            ("aether_optimize_topology_sdf", json!({ "cell_size_mm": 12.0 })),
+            (
+                "aether_assemble_kinematic_joint",
+                json!({ "joint_kind": "Revolute", "body_name": "Link" }),
+            ),
+            (
+                "aether_simulate_mechanism_motion",
+                json!({ "steps": 12, "crank_len_mm": 40.0, "rod_len_mm": 120.0 }),
+            ),
+            ("aether_decompile_step_to_dsl", json!({ "part_name": "Valve" })),
+            ("aether_export_manufacturing_bundle", json!({ "part_name": "Valve" })),
+            (
+                "aether_play_constructive_animation",
+                json!({ "is_playing": false, "speed": 2.0 }),
+            ),
+            ("aether_git_commit_3d_snapshot", json!({ "branch": "main" })),
+            ("aether_git_commit_3d_snapshot", json!({ "branch": "feature" })),
+            (
+                "aether_git_visual_diff_branches",
+                json!({ "base_branch": "main", "head_branch": "feature" }),
+            ),
+            ("aether_trigger_self_healing_loop", json!({})),
+        ];
+
+        for (tool, args) in real_calls {
+            let result = call_tool(&mut srv, tool, args);
+            assert_eq!(result["tool"], tool);
+            assert!(
+                flag(&result["supported"]),
+                "{} must be supported: {}",
+                tool,
+                result
+            );
+            assert_eq!(result["status"], "ok", "{} status", tool);
+            assert!(
+                result["source"].as_str().map(|s| !s.is_empty()) == Some(true),
+                "{} must name its data source",
+                tool
+            );
+            assert!(
+                matches!(
+                    result["content"][0]["type"].as_str(),
+                    Some("text") | Some("image")
+                ),
+                "{} returned malformed MCP content: {}",
+                tool,
+                result
+            );
+
+            match tool {
+                "aether_apply_code_patch" => {
+                    assert!(result["step_count"].as_u64().unwrap() >= 2);
+                    assert!(result["kernel_calls"].as_u64().is_some());
+                    assert!(result["health_issues"].is_array());
+                }
+                "aether_inspect_ast_and_params" => {
+                    let params = result["params"].as_array().expect("params array");
+                    assert!(!params.is_empty(), "the source declares a @param");
+                    assert!(params[0]["name"].is_string());
+                    assert!(result["feature_count"].as_u64().unwrap() >= 1);
+                }
+                "aether_rollback_to_feature" => {
+                    assert_eq!(result["requested_step_index"], 9999);
+                    let active = result["active_step_index"].as_u64().unwrap();
+                    assert_eq!(result["step_count"].as_u64().unwrap(), active + 1);
+                    assert!(flag(&result["clamped"]));
+                }
+                "aether_query_topology_selector" => {
+                    let ids = result["matched_ids"].as_array().expect("ids array");
+                    assert_eq!(ids.len() as u64, result["matched_count"].as_u64().unwrap());
+                }
+                "aether_measure_spatial_distance" => {
+                    let distance = result["distance_mm"].as_f64().unwrap();
+                    assert!(
+                        (distance - 5.0).abs() < 1e-12,
+                        "axis-aligned 5 mm segment, got {}",
+                        distance
+                    );
+                    assert!(flag(&result["axis_aligned"]));
+                    assert_eq!(result["dominant_axis"], "y");
+                }
+                "aether_render_multiview_vlm_sheet" => {
+                    assert_eq!(result["content"][0]["type"], "image");
+                    assert_eq!(result["content"][0]["mimeType"], "image/png");
+                    assert!(result["png_bytes"].as_u64().unwrap() > 500);
+                }
+                "aether_audit_geometry_health" => {
+                    assert!(result["issues"].is_array());
+                    assert!(result["snapshots_audited"].as_u64().unwrap() >= 1);
+                }
+                "aether_render_zebra_and_curvature" => {
+                    assert!(result["nurbs_patches"].is_array());
+                    assert!(!result["analytic_faces"].as_array().unwrap().is_empty());
+                    assert!(!flag(&result["zebra"]["rasterized"]));
+                    assert!(result["zebra"]["reason"].is_string());
+                }
+                "aether_optimize_topology_sdf" => {
+                    assert_eq!(result["lattice_kind"], "Gyroid");
+                    assert!(result["triangle_count"].as_u64().unwrap() > 0);
+                    assert_eq!(result["cell_size_mm"].as_f64().unwrap(), 12.0);
+                }
+                "aether_assemble_kinematic_joint" => {
+                    assert!(result["body_id"].as_u64().is_some());
+                    assert_eq!(result["joint_kind"], "Revolute");
+                    assert!(result["dof_spatial"].as_i64().is_some());
+                    assert!(result["joint_count"].as_u64().unwrap() >= 1);
+                }
+                "aether_simulate_mechanism_motion" => {
+                    let sim = &result["simulation"];
+                    assert!(sim.is_object());
+                    assert!(sim["slider_stroke_mm"].as_f64().is_some());
+                    assert!(sim["clashes"].is_array());
+                    assert_eq!(result["crank_len_mm"], 40.0);
+                }
+                "aether_decompile_step_to_dsl" => {
+                    let dsl = result["dsl"].as_str().expect("dsl string");
+                    assert!(dsl.contains("let "), "DSL should declare a feature: {}", dsl);
+                    assert!(result["recognized_feature_count"].as_u64().is_some());
+                }
+                "aether_export_manufacturing_bundle" => {
+                    let bundle = &result["bundle"];
+                    let stp = bundle["stp"].as_str().expect("STEP string");
+                    assert!(stp.contains("ISO-10303-21"), "STEP header missing");
+                    assert!(bundle["hlr_svg"].as_str().unwrap().contains("<svg"));
+                    assert!(bundle["top_view_dxf"].as_str().unwrap().contains("LINE"));
+                    assert!(bundle["stl"].as_str().unwrap().starts_with("solid "));
+                    assert!(!bundle["three_mf_base64"].as_str().unwrap().is_empty());
+                    assert!(bundle["sheetmetal_dxf"].is_null());
+                    assert!(result["unavailable"]["sheetmetal_dxf"].is_string());
+                    assert!(bundle["igs"].is_null(), "box+hole has no NURBS faces");
+                    assert!(result["unavailable"]["igs"].is_string());
+                }
+                "aether_play_constructive_animation" => {
+                    assert!(!flag(&result["is_playing"]));
+                    assert_eq!(result["playback_speed"].as_f64().unwrap(), 2.0);
+                }
+                "aether_git_commit_3d_snapshot" => {
+                    assert!(result["branch_count"].as_u64().unwrap() >= 1);
+                    assert!(result["volume_after_mm3"].as_f64().unwrap() > 0.0);
+                }
+                "aether_git_visual_diff_branches" => {
+                    assert!(result["diff"].is_object());
+                    assert_eq!(result["base_branch"], "main");
+                    assert_eq!(result["head_branch"], "feature");
+                }
+                "aether_trigger_self_healing_loop" => {
+                    assert_eq!(result["patches_applied"], 0, "clean source needs no patch");
+                    assert!(result["patched_source"].as_str().unwrap().contains("box("));
+                }
+                other => panic!("unasserted real tool {}", other),
+            }
+        }
+    }
+
+    #[test]
+    fn test_former_stub_tools_are_unsupported_on_empty_workspace() {
+        let mut srv = AetherMcpServer::new();
+        let all_tools = list_tools(&mut srv);
+        let all_names: std::collections::HashSet<String> = all_tools
+            .iter()
+            .map(|t| t["name"].as_str().unwrap().to_string())
+            .collect();
+
+        // Every tool must answer on an empty workspace without a JSON-RPC error.
+        let mut answered = std::collections::HashSet::new();
+        for tool in &all_tools {
+            let name = tool["name"].as_str().unwrap();
+            let result = call_tool(&mut srv, name, json!({}));
+            assert_eq!(result["tool"], name);
+            assert!(result["supported"].is_boolean());
+            assert!(result["content"][0]["text"].is_string());
+            answered.insert(name.to_string());
+        }
+        assert_eq!(answered, all_names, "every advertised tool must dispatch");
+
+        // The seven audited stubs must be explicitly unsupported, with no invented geometry.
+        for tool in FORMER_STUB_TOOLS {
+            let result = call_tool(&mut srv, tool, json!({}));
+            assert_unsupported(&result, tool);
+            for fabricated in [
+                "area_mm2",
+                "perimeter_mm",
+                "control_points_mm",
+                "max_residual_mm",
+                "max_g1_deg",
+                "max_von_mises_mpa",
+                "min_safety_factor",
+                "parts",
+                "violations",
+                "anchors",
+            ] {
+                assert!(
+                    result.get(fabricated).is_none(),
+                    "{} fabricated '{}' on an empty workspace: {}",
+                    tool,
+                    fabricated,
+                    result
+                );
+            }
+        }
+
+        // Former deterministic-mock fallback call sites must not silently succeed.
+        for tool in [
+            "aether_render_multiview_vlm_sheet",
+            "aether_check_dfm_manufacturability",
+            "aether_decompile_step_to_dsl",
+            "aether_export_manufacturing_bundle",
+            "aether_git_commit_3d_snapshot",
+            "aether_git_visual_diff_branches",
+        ] {
+            let result = call_tool(&mut srv, tool, json!({}));
+            assert_unsupported(&result, tool);
+            assert!(
+                result.get("bundle").is_none() && result.get("diff").is_none(),
+                "{} returned mock-derived output: {}",
+                tool,
+                result
+            );
+        }
+    }
+
+    #[test]
+    fn test_former_stub_tools_compute_real_geometry_when_inputs_exist() {
+        let mut srv = AetherMcpServer::new();
+        apply_valve_source(&mut srv);
+
+        // --- Section cut: box 100x80x50 with a 24 mm bore -> area = 8000 - pi*12^2.
+        let cut = call_tool(
+            &mut srv,
+            "aether_render_section_cut",
+            json!({ "section_z_mm": 25.0 }),
+        );
+        assert!(flag(&cut["supported"]), "{}", cut);
+        assert_eq!(cut["source"], "kernel");
+        let area = cut["area_mm2"].as_f64().unwrap();
+        let expected = 8000.0 - std::f64::consts::PI * 144.0;
+        assert!(
+            (area - expected).abs() / expected < 0.03,
+            "section area {} is not the real box-minus-bore area {}",
+            area,
+            expected
+        );
+        assert_eq!(cut["contour_count"], 2);
+        assert_eq!(cut["section_z_source"], "argument");
+        assert!(cut["svg"].as_str().unwrap().contains("<path"));
+        assert!(cut["perimeter_mm"].as_f64().unwrap() > 0.0);
+
+        // A plane outside the solid must be refused, not answered with a placeholder.
+        let miss = call_tool(
+            &mut srv,
+            "aether_render_section_cut",
+            json!({ "section_z_mm": 500.0 }),
+        );
+        assert_unsupported(&miss, "aether_render_section_cut");
+        assert!(miss.get("area_mm2").is_none());
+
+        // --- Surface continuity: real adjacent-face seams of the evaluated solid.
+        let continuity = call_tool(&mut srv, "aether_evaluate_surface_continuity", json!({}));
+        assert!(flag(&continuity["supported"]), "{}", continuity);
+        let g1 = continuity["max_g1_deg"].as_f64().unwrap();
+        assert!(
+            (g1 - 90.0).abs() < 5.0,
+            "flange-to-bore seam must be a real 90 degree crease, got {}",
+            g1
+        );
+        assert!(continuity["max_g0_mm"].as_f64().unwrap() < 1e-6);
+        assert!(!flag(&continuity["g1_continuous"]));
+        assert!(!flag(&continuity["g3"]["evaluated"]));
+        assert!(continuity["analytic"]["pairs_evaluated"].as_u64().unwrap() > 0);
+
+        // --- Least-squares B-spline fit of a sampled helix.
+        let points: Vec<Value> = (0..48)
+            .map(|i| {
+                let t = std::f64::consts::TAU * (i as f64) / 47.0;
+                json!([50.0 * t.cos(), 50.0 * t.sin(), 5.0 * (2.0 * t).sin()])
+            })
+            .collect();
+        let fit = call_tool(
+            &mut srv,
+            "aether_fit_nurbs_from_point_cloud",
+            json!({ "points": points, "control_points": 12 }),
+        );
+        assert!(flag(&fit["supported"]), "{}", fit);
+        assert_eq!(fit["fit_kind"], "least_squares");
+        assert_eq!(fit["n_ctrl"], 12);
+        assert_eq!(fit["control_points_mm"].as_array().unwrap().len(), 12);
+        let residual = fit["max_residual_mm"].as_f64().unwrap();
+        assert!(
+            residual < 1.0,
+            "fit residual {} is too large to be a real fit",
+            residual
+        );
+        // degree 3 + 12 control points => at least 16 knots in a clamped vector.
+        assert!(fit["knots"].as_array().unwrap().len() > 15);
+
+        // Invalid point clouds must be refused.
+        let bad_fit = call_tool(
+            &mut srv,
+            "aether_fit_nurbs_from_point_cloud",
+            json!({ "points": [[0.0, 0.0, 0.0]] }),
+        );
+        assert_unsupported(&bad_fit, "aether_fit_nurbs_from_point_cloud");
+
+        // --- FEA: real solve on the part envelope with caller-supplied material data.
+        let fea = call_tool(
+            &mut srv,
+            "aether_run_fast_fea_static",
+            json!({ "force_n": -1000.0, "youngs_modulus_mpa": 71700.0, "yield_strength_mpa": 503.0 }),
+        );
+        assert!(flag(&fea["supported"]), "{}", fea);
+        assert!(fea.get("idealization").is_some());
+        let grid = fea["voxel_grid"].as_array().unwrap();
+        assert_eq!(grid.len(), 3);
+        assert!(grid.iter().all(|v| v.as_u64().unwrap() >= 2));
+        let vm = fea["max_von_mises_mpa"].as_f64().unwrap();
+        let sf = fea["min_safety_factor"].as_f64().unwrap();
+        assert!(vm > 0.0 && vm.is_finite());
+        assert!(
+            (sf - 503.0 / vm).abs() < 1e-6,
+            "safety factor must be yield/stress, got {} vs {}",
+            sf,
+            503.0 / vm
+        );
+        assert_eq!(fea["inputs"]["force_n"], -1000.0);
+        let missing = call_tool(
+            &mut srv,
+            "aether_run_fast_fea_static",
+            json!({ "force_n": -10.0 }),
+        );
+        assert_unsupported(&missing, "aether_run_fast_fea_static");
+
+        // --- Standard parts: real catalogue rows with provenance and usable snippets.
+        let parts = call_tool(
+            &mut srv,
+            "aether_search_standard_parts",
+            json!({ "query": "M6" }),
+        );
+        assert!(flag(&parts["supported"]), "{}", parts);
+        assert_eq!(parts["source"], "catalog");
+        let rows = parts["parts"].as_array().unwrap();
+        assert!(!rows.is_empty());
+        assert!(rows.iter().all(|r| r["provenance"].as_str().is_some()));
+        assert!(rows.iter().all(|r| r["dimensions_mm"].is_object()));
+        assert!(rows.iter().all(|r| r["aether_code"].as_str().is_some()));
+        assert!(
+            rows.iter().any(|r| r["designation"]
+                .as_str()
+                .unwrap()
+                .contains("4762")),
+            "M6 must match the ISO 4762 screw row"
+        );
+        let unknown = call_tool(
+            &mut srv,
+            "aether_search_standard_parts",
+            json!({ "query": "zzz-not-a-part" }),
+        );
+        assert_unsupported(&unknown, "aether_search_standard_parts");
+
+        // --- DFM: real audit of the evaluated snapshot.
+        let dfm = call_tool(
+            &mut srv,
+            "aether_check_dfm_manufacturability",
+            json!({ "process": "Cnc3Axis" }),
+        );
+        assert!(flag(&dfm["supported"]), "{}", dfm);
+        assert_eq!(dfm["process"], "Cnc3Axis");
+        assert!(dfm["violations"].is_array());
+        let bad_process = call_tool(
+            &mut srv,
+            "aether_check_dfm_manufacturability",
+            json!({ "process": "Teleportation" }),
+        );
+        assert_unsupported(&bad_process, "aether_check_dfm_manufacturability");
+
+        // --- Spatial anchors: still unsupported even with geometry (no producer exists).
+        let anchors = call_tool(&mut srv, "aether_get_spatial_anchors", json!({}));
+        assert_unsupported(&anchors, "aether_get_spatial_anchors");
+    }
+
+    #[test]
+    fn test_mock_derived_results_are_always_marked() {
+        let mut srv = AetherMcpServer::new();
+
+        // Silent fallback must be gone: no snapshot => explicit unsupported.
+        let silent = call_tool(&mut srv, "aether_render_multiview_vlm_sheet", json!({}));
+        assert_unsupported(&silent, "aether_render_multiview_vlm_sheet");
+
+        // Explicit opt-in placeholder render is allowed, but must be marked.
+        let mock = call_tool(
+            &mut srv,
+            "aether_render_multiview_vlm_sheet",
+            json!({ "allow_mock": true, "width": 128, "height": 128 }),
+        );
+        assert!(flag(&mock["supported"]));
+        assert_eq!(mock["source"], "mock");
+        assert!(flag(&mock["degraded"]));
+        assert_eq!(mock["status"], "degraded");
+        assert!(
+            mock["reason"].as_str().map(|s| !s.is_empty()) == Some(true),
+            "mock result must explain itself: {}",
+            mock
+        );
+        assert_eq!(mock["content"][0]["type"], "image");
+        assert_eq!(mock["mock_kernel"], "DeterministicMockKernel");
+
+        // Sweep every tool on an empty workspace: mock provenance is never silent, and no result
+        // mixes `source: "mock"` with a clean `status: "ok"`.
+        let tools = list_tools(&mut srv);
+        for tool in &tools {
+            let name = tool["name"].as_str().unwrap();
+            let result = call_tool(&mut srv, name, json!({}));
+            if result["source"].as_str() == Some("mock") {
+                assert!(flag(&result["degraded"]), "{} leaked an unmarked mock", name);
+                assert_eq!(result["status"], "degraded", "{}", name);
+                assert!(result["reason"].as_str().is_some(), "{}", name);
+            }
+            assert!(
+                !(flag(&result["supported"])
+                    && result["source"] == "mock"
+                    && !flag(&result["degraded"])),
+                "{} reported an unmarked mock success: {}",
+                name,
+                result
             );
         }
     }
@@ -186,17 +733,13 @@ mod tests {
             edges: vec![],
             healing_warning: None,
         }];
-        let audit = srv
-            .handle_jsonrpc_request(&json!({
-                "jsonrpc": "2.0",
-                "id": 1,
-                "method": "tools/call",
-                "params": { "name": "aether_audit_geometry_health", "arguments": {} }
-            }))
-            .unwrap();
-        let issues = audit["result"]["issues"].as_array().unwrap();
+        let audit = call_tool(&mut srv, "aether_audit_geometry_health", json!({}));
+        let issues = audit["issues"].as_array().unwrap();
         assert!(issues.iter().any(|i| i["code"] == "ERR_NO_OP_BOOLEAN"));
-        assert!(issues[0]["suggested_fix"].as_str().unwrap().contains("25.0 mm"));
+        assert!(issues[0]["suggested_fix"]
+            .as_str()
+            .unwrap()
+            .contains("25.0 mm"));
 
         // 2. Test fillet degradation + self-healing loop
         let src = "let plate = box(dx = 100.0mm, dy = 80.0mm, dz = 6.0mm)\n    |> fillet(target = edges(convex), radius = 12.0mm);";
@@ -208,15 +751,44 @@ mod tests {
         }));
         assert!(srv.state.snapshots[1].healing_warning.is_some());
 
-        let heal = srv
-            .handle_jsonrpc_request(&json!({
-                "jsonrpc": "2.0",
-                "id": 3,
-                "method": "tools/call",
-                "params": { "name": "aether_trigger_self_healing_loop", "arguments": {} }
-            }))
-            .unwrap();
-        assert_eq!(heal["result"]["patches_applied"].as_u64().unwrap(), 1);
+        let heal = call_tool(&mut srv, "aether_trigger_self_healing_loop", json!({}));
+        assert_eq!(heal["patches_applied"].as_u64().unwrap(), 1);
         assert!(srv.state.snapshots[1].healing_warning.is_none());
+    }
+
+    #[test]
+    fn test_loft_nurbs_continuity_and_curvature_are_real() {
+        let mut srv = AetherMcpServer::new();
+        let source = "let blended = loft_g3(width = 100.0mm, depth = 60.0mm, height = 40.0mm, taper = 0.65);";
+        let applied = call_tool(
+            &mut srv,
+            "aether_apply_code_patch",
+            json!({ "source_code": source }),
+        );
+        assert!(flag(&applied["supported"]), "loft apply failed: {}", applied);
+        assert!(applied["step_count"].as_u64().unwrap() >= 1);
+
+        // A NURBS loft has only free-form faces, so analytic seam sampling reports nothing and the
+        // geometric NURBS-patch seam path must carry the result instead.
+        let continuity = call_tool(&mut srv, "aether_evaluate_surface_continuity", json!({}));
+        assert!(flag(&continuity["supported"]), "{}", continuity);
+        assert_eq!(continuity["analytic"]["pairs_evaluated"], 0);
+        assert!(continuity["nurbs"]["patch_count"].as_u64().unwrap() >= 4);
+        assert!(continuity["nurbs"]["seam_count"].as_u64().unwrap() >= 1);
+        let seam = &continuity["nurbs"]["seams"][0];
+        assert!(seam["g0_mm"].as_f64().unwrap() < 1e-6);
+        assert!(seam["matched_samples"].as_u64().unwrap() >= 3);
+        assert!(continuity["max_g1_deg"].as_f64().unwrap() > 1.0);
+
+        // Curvature audit must sample the real NURBS patches, not report an empty list.
+        let zebra = call_tool(&mut srv, "aether_render_zebra_and_curvature", json!({}));
+        assert!(flag(&zebra["supported"]), "{}", zebra);
+        assert!(zebra["nurbs_patch_count"].as_u64().unwrap() >= 4);
+        let patch = &zebra["nurbs_patches"][0];
+        assert!(patch["gaussian_curvature_min_per_mm2"].as_f64().is_some());
+        assert!(
+            patch["principal_curvature_max_per_mm"].as_f64().unwrap() > 0.0,
+            "a curved patch must report a non-zero principal curvature"
+        );
     }
 }

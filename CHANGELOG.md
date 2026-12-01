@@ -23,3 +23,26 @@
 - **Probe & HTTP Server Hardening**:
   - `capability_boundary_eval.rs` & `chassis_boundary_eval.rs`: Replaced hardcoded `"PASS"` and silent `"WARN"` checks with real `assert!` conditions and accurate `boundary_note` descriptions (`T1.5_24` truthfully reports `KNOWN_BSP_LIMIT`).
   - `server.rs`: Implemented full header + `Content-Length` loop reading (`read_http_request`), strict JSON validation returning `400 Bad Request` on invalid payloads, and restricted CORS `Access-Control-Allow-Origin` to localhost / `127.0.0.1` origins, with unit tests covering fragmented >80 KB payloads and origin checks.
+
+### Phase 2: Exact PCurve Systemization & Analytic Volume
+- **PCurve (dual-domain) system**:
+  - `exact_brep.rs`: `ExactSurface3D::project_point_to_uv` — closed-form inversion for plane/cylinder/cone/sphere/torus, damped Gauss-Newton for B-spline surfaces.
+  - `exact_brep.rs`: `interpolate_cubic_bspline_2d` + `synthesize_pcurve_for_edge` + `populate_missing_pcurves` — every CoEdge now carries an explicit `pcurve_uv` fitted to `(u(t), v(t))`.
+  - `exact_brep.rs`: `validate_three_curve_consistency` / `validate_strict_three_curve_consistency` enforce `‖C_3D(t) − S(u(t),v(t))‖ ≤ tol` over sampled parameters. CoEdges without a PCurve are projected and verified, never silently skipped.
+- **Root-cause fix in thickened Class-A sheets**:
+  - `class_a_surf.rs`: `exact_thicken_sheet_to_solid` previously parameterized the top boundary, bottom boundary and ruled side surface with three *different* chord-length vectors, so the affine side-wall PCurves `(t,0)/(t,1)/(0,v)/(1,v)` were inconsistent. A single shared `u_params` vector is now used for both 3D boundary curves and the ruled surface, making the affine maps exact (worst side-wall three-curve error **2.85 mm → 3.6e-13 mm**).
+  - Regression guard `test_thickened_sheet_ruled_side_wall_pcurves_are_parameter_consistent` in `brep_ssi_suite.rs` (fails at 2.85 mm if reverted).
+- **Analytic volume**:
+  - Exact Pappus / Gauss-Legendre and 7-point Dunavant quadrature replace triangle chord approximations for revolved and curved-face solids, removing the systematic 40-segment polygonal bias (analytic-annulus and CATIA STEP references now agree within 0.1 %: `11_HPC` 2,817,403.50 vs 2,817,238.60 mm³ = 0.006 %, `05_OGV` 0.016 %, seat 0.002 %).
+- **Mesh/BSP robustness**:
+  - `brep.rs`: tolerance-based vertex welding (`1e-7` mm spatial hashing with 27-cell neighborhood), directed-edge duplicate/spur collapse, T-junction healing, and ear-clip 3D polygon triangulation with positively oriented fans.
+- **Verification**: new `test_knuckle_carrier_union_and_shutline_split_are_watertight` and `test_exact_kernel_and_step_volume_consistency` (7 sub-checks incl. CATIA STEP reference volumes).
+
+### Phase 3: MCP Tool Honesty (no fabricated results)
+- Removed `default_fallback_snapshot()` and all 8 silent `DeterministicMockKernel` fallbacks from production tool paths.
+- Every tool result now carries an explicit envelope: `tool`, `supported`, `status`, `source` (`kernel` / `workspace` / `catalog` / `mock`), plus `degraded: true` + `reason` for the one remaining opt-in mock path.
+- Implemented for real: `aether_render_section_cut` (triangle/plane slice → contours, area, perimeter, hatched SVG), `aether_evaluate_surface_continuity` (G0/G1/G2 on analytical faces and NURBS patch seams), `aether_fit_nurbs_from_point_cloud` (Piegl–Tiller A9.6 least squares + surface interpolation with measured residual), `aether_search_standard_parts` (provenanced ISO 4762 / 4032 / 7089 / 15 table), `aether_check_dfm_manufacturability`, `aether_run_fast_fea_static` (Hex8 PCG on a declared bbox-cantilever idealisation).
+- Explicit `supported: false` + reason + hint for `aether_get_spatial_anchors` (no in-process producer).
+- `aether_git_*`, `aether_decompile_step_to_dsl`, mechanism simulation and manufacturing-bundle tools no longer fabricate: they require a real evaluated snapshot and report missing inputs.
+- New modules: `honesty.rs` (result envelope), `section.rs` (plane slicer), `surfaces.rs` (continuity/curvature/LSQ fitting), `catalog.rs` (standard parts).
+- Tests: 27 in-crate tests including a structure-validating 24-tool dispatch test, an unsupported-honesty sweep, and a mock-provenance sweep.
