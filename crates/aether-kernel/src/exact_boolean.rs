@@ -205,41 +205,54 @@ fn subtract_cylinder_from_exact_brep(
         _ => unreachable!(),
     };
 
+    let for_each_sample = |brep: &ExactManifoldSolidBRep, f: &mut dyn FnMut(Point3<f64>)| {
+        for v in brep.vertices.values() {
+            f(v.point);
+        }
+        for edge in brep.edges.values() {
+            if !matches!(edge.curve_3d, ExactCurve3D::Line { .. }) {
+                for s in 1..16 {
+                    let t = edge.t_start + (edge.t_end - edge.t_start) * (s as f64 / 16.0);
+                    let (pt, _) = edge.curve_3d.evaluate_d1(t);
+                    f(pt);
+                }
+            }
+        }
+    };
+
     // Determine tool axial extent [z_min, z_max] along cyl_place_raw.axis_z
     let mut tool_z_min = f64::INFINITY;
     let mut tool_z_max = f64::NEG_INFINITY;
-    for v in tool.vertices.values() {
-        let t = (v.point - cyl_place_raw.location).dot(&cyl_place_raw.axis_z);
+    for_each_sample(tool, &mut |pt| {
+        let t = (pt - cyl_place_raw.location).dot(&cyl_place_raw.axis_z);
         tool_z_min = tool_z_min.min(t);
         tool_z_max = tool_z_max.max(t);
-    }
+    });
 
-    // Determine base bounding box along cyl_place_raw.axis_z
+    // Determine base bounding box along cyl_place_raw.axis_z and transverse plane
     let mut base_z_min = f64::INFINITY;
     let mut base_z_max = f64::NEG_INFINITY;
-    for v in base.vertices.values() {
-        let t = (v.point - cyl_place_raw.location).dot(&cyl_place_raw.axis_z);
-        base_z_min = base_z_min.min(t);
-        base_z_max = base_z_max.max(t);
-    }
-
-    let mut z_lo = tool_z_min.max(base_z_min);
-    let mut z_hi = tool_z_max.min(base_z_max);
-    if z_hi <= z_lo + 1e-6 {
-        return Ok((base.clone(), None));
-    }
     let cyl_x = cyl_place_raw.ref_direction_x;
     let cyl_y = cyl_place_raw.axis_y();
     let (mut bx_min, mut bx_max) = (f64::INFINITY, f64::NEG_INFINITY);
     let (mut by_min, mut by_max) = (f64::INFINITY, f64::NEG_INFINITY);
-    for v in base.vertices.values() {
-        let d = v.point - cyl_place_raw.location;
+    for_each_sample(base, &mut |pt| {
+        let d = pt - cyl_place_raw.location;
+        let t = d.dot(&cyl_place_raw.axis_z);
+        base_z_min = base_z_min.min(t);
+        base_z_max = base_z_max.max(t);
         let dx = d.dot(&cyl_x);
         let dy = d.dot(&cyl_y);
         bx_min = bx_min.min(dx);
         bx_max = bx_max.max(dx);
         by_min = by_min.min(dy);
         by_max = by_max.max(dy);
+    });
+
+    let mut z_lo = tool_z_min.max(base_z_min);
+    let mut z_hi = tool_z_max.min(base_z_max);
+    if z_hi <= z_lo + 1e-6 {
+        return Ok((base.clone(), None));
     }
     if bx_max < -radius - 1e-5
         || bx_min > radius + 1e-5
@@ -732,6 +745,7 @@ fn subtract_cylinder_from_exact_brep(
         feature_tag,
     );
 
+    out.populate_missing_pcurves();
     Ok((out, Some(ghost)))
 }
 
@@ -967,6 +981,8 @@ fn try_cross_cylinder_exact_trim(
         }
 
         // Add trimmed Left & Right X-bore Cylindrical Sleeve Faces
+        let v_lo_z = (out.edges[&e_seam_l].curve_3d.evaluate_d1(0.0).0 - cyl2.location).dot(&d2);
+        let v_r0_z = (out.edges[&e_seam_r].curve_3d.evaluate_d1(0.0).0 - cyl2.location).dot(&d2);
         let fid_l = *next_fid; *next_fid += 1;
         let lid_l = *next_lid; *next_lid += 1;
         out.faces.insert(
@@ -980,10 +996,24 @@ fn try_cross_cylinder_exact_trim(
                     is_outer_bound: true,
                     coedges: vec![
                         TopoOrientedCoEdge { edge_id: eid_lo, orientation: true, pcurve_uv: None },
-                        TopoOrientedCoEdge { edge_id: e_seam_l, orientation: true, pcurve_uv: None },
+                        TopoOrientedCoEdge {
+                            edge_id: e_seam_l,
+                            orientation: true,
+                            pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                origin: Point2::new(std::f64::consts::TAU, v_lo_z),
+                                dir: Vector2::new(0.0, 1.0),
+                            }),
+                        },
                         TopoOrientedCoEdge { edge_id: e_l2, orientation: false, pcurve_uv: None },
                         TopoOrientedCoEdge { edge_id: e_l1, orientation: false, pcurve_uv: None },
-                        TopoOrientedCoEdge { edge_id: e_seam_l, orientation: false, pcurve_uv: None },
+                        TopoOrientedCoEdge {
+                            edge_id: e_seam_l,
+                            orientation: false,
+                            pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                origin: Point2::new(0.0, v_lo_z),
+                                dir: Vector2::new(0.0, 1.0),
+                            }),
+                        },
                     ],
                     orientation: true,
                 }],
@@ -1007,9 +1037,23 @@ fn try_cross_cylinder_exact_trim(
                     coedges: vec![
                         TopoOrientedCoEdge { edge_id: e_r1, orientation: true, pcurve_uv: None },
                         TopoOrientedCoEdge { edge_id: e_r2, orientation: true, pcurve_uv: None },
-                        TopoOrientedCoEdge { edge_id: e_seam_r, orientation: true, pcurve_uv: None },
+                        TopoOrientedCoEdge {
+                            edge_id: e_seam_r,
+                            orientation: true,
+                            pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                origin: Point2::new(std::f64::consts::TAU, v_r0_z),
+                                dir: Vector2::new(0.0, 1.0),
+                            }),
+                        },
                         TopoOrientedCoEdge { edge_id: eid_hi, orientation: false, pcurve_uv: None },
-                        TopoOrientedCoEdge { edge_id: e_seam_r, orientation: false, pcurve_uv: None },
+                        TopoOrientedCoEdge {
+                            edge_id: e_seam_r,
+                            orientation: false,
+                            pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                origin: Point2::new(0.0, v_r0_z),
+                                dir: Vector2::new(0.0, 1.0),
+                            }),
+                        },
                     ],
                     orientation: true,
                 }],
@@ -1154,6 +1198,8 @@ fn try_cross_cylinder_exact_trim(
 
         let fid_l = *next_fid; *next_fid += 1;
         let lid_l = *next_lid; *next_lid += 1;
+        let v_lo_z = (out.edges[&e_seam_l].curve_3d.evaluate_d1(0.0).0 - cyl2.location).dot(&d2);
+        let v_r0_z = (out.edges[&e_seam_r].curve_3d.evaluate_d1(0.0).0 - cyl2.location).dot(&d2);
         out.faces.insert(
             fid_l,
             TopoAdvancedFace {
@@ -1165,9 +1211,23 @@ fn try_cross_cylinder_exact_trim(
                     is_outer_bound: true,
                     coedges: vec![
                         TopoOrientedCoEdge { edge_id: eid_lo, orientation: true, pcurve_uv: None },
-                        TopoOrientedCoEdge { edge_id: e_seam_l, orientation: true, pcurve_uv: None },
+                        TopoOrientedCoEdge {
+                            edge_id: e_seam_l,
+                            orientation: true,
+                            pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                origin: Point2::new(std::f64::consts::TAU, v_lo_z),
+                                dir: Vector2::new(0.0, 1.0),
+                            }),
+                        },
                         TopoOrientedCoEdge { edge_id: es_l, orientation: false, pcurve_uv: None },
-                        TopoOrientedCoEdge { edge_id: e_seam_l, orientation: false, pcurve_uv: None },
+                        TopoOrientedCoEdge {
+                            edge_id: e_seam_l,
+                            orientation: false,
+                            pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                origin: Point2::new(0.0, v_lo_z),
+                                dir: Vector2::new(0.0, 1.0),
+                            }),
+                        },
                     ],
                     orientation: true,
                 }],
@@ -1190,9 +1250,23 @@ fn try_cross_cylinder_exact_trim(
                     is_outer_bound: true,
                     coedges: vec![
                         TopoOrientedCoEdge { edge_id: es_r, orientation: true, pcurve_uv: None },
-                        TopoOrientedCoEdge { edge_id: e_seam_r, orientation: true, pcurve_uv: None },
+                        TopoOrientedCoEdge {
+                            edge_id: e_seam_r,
+                            orientation: true,
+                            pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                origin: Point2::new(std::f64::consts::TAU, v_r0_z),
+                                dir: Vector2::new(0.0, 1.0),
+                            }),
+                        },
                         TopoOrientedCoEdge { edge_id: eid_hi, orientation: false, pcurve_uv: None },
-                        TopoOrientedCoEdge { edge_id: e_seam_r, orientation: false, pcurve_uv: None },
+                        TopoOrientedCoEdge {
+                            edge_id: e_seam_r,
+                            orientation: false,
+                            pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                origin: Point2::new(0.0, v_r0_z),
+                                dir: Vector2::new(0.0, 1.0),
+                            }),
+                        },
                     ],
                     orientation: true,
                 }],
@@ -1203,6 +1277,7 @@ fn try_cross_cylinder_exact_trim(
         out.outer_shell.face_ids.push(fid_r);
     }
 
+    out.populate_missing_pcurves();
     Some(())
 }
 
@@ -1850,7 +1925,7 @@ pub fn coalesce_solid_to_exact_brep_result(
         }
     }
 
-    let exact = ExactManifoldSolidBRep {
+    let mut exact = ExactManifoldSolidBRep {
         name: name.to_string(),
         outer_shell: TopoShell {
             id: 1,
@@ -1864,6 +1939,7 @@ pub fn coalesce_solid_to_exact_brep_result(
         pmi_annotations: vec![],
     };
 
+    exact.populate_missing_pcurves();
     exact.validate_closed_manifold()?;
     Ok(exact)
 }

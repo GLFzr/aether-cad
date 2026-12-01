@@ -181,12 +181,21 @@ fn sample_coedge_uv(
     let segs = match (&edge.curve_3d, pcurve) {
         (_, Some(ParametricCurve2D::Line2D { .. })) | (ExactCurve3D::Line { .. }, None) => 1usize,
         (_, Some(ParametricCurve2D::Circle2D { .. }))
+        | (_, Some(ParametricCurve2D::Ellipse2D { .. }))
         | (ExactCurve3D::Circle { .. }, _)
         | (ExactCurve3D::Ellipse { .. }, _) => 40usize,
-        _ => 24usize,
+        _ => 36usize,
     };
 
-    let mut pts = Vec::with_capacity(segs + 1);
+    let (u_periodic, v_periodic) = match &face.surface {
+        ExactSurface3D::Cylindrical { .. }
+        | ExactSurface3D::Conical { .. }
+        | ExactSurface3D::Spherical { .. } => (true, false),
+        ExactSurface3D::Toroidal { .. } => (true, true),
+        _ => (false, false),
+    };
+
+    let mut pts: Vec<Point2<f64>> = Vec::with_capacity(segs + 1);
     for k in 0..=segs {
         let s = k as f64 / segs as f64;
         let t = if orientation == edge.same_sense {
@@ -194,12 +203,32 @@ fn sample_coedge_uv(
         } else {
             edge.t_end - s * (edge.t_end - edge.t_start)
         };
-        let uv = if let Some(pc) = pcurve {
+        let mut uv = if let Some(pc) = pcurve {
             pc.evaluate(t)
         } else {
             let (p3, _) = edge.curve_3d.evaluate_d1(t);
             project_point_to_uv(&face.surface, p3)
         };
+        if pcurve.is_none() {
+            if let Some(&prev) = pts.last() {
+                if u_periodic {
+                    while uv.x - prev.x > std::f64::consts::PI {
+                        uv.x -= std::f64::consts::TAU;
+                    }
+                    while uv.x - prev.x < -std::f64::consts::PI {
+                        uv.x += std::f64::consts::TAU;
+                    }
+                }
+                if v_periodic {
+                    while uv.y - prev.y > std::f64::consts::PI {
+                        uv.y -= std::f64::consts::TAU;
+                    }
+                    while uv.y - prev.y < -std::f64::consts::PI {
+                        uv.y += std::f64::consts::TAU;
+                    }
+                }
+            }
+        }
         pts.push(uv);
     }
     pts
@@ -208,11 +237,52 @@ fn sample_coedge_uv(
 fn sample_loop_uv(face: &TopoAdvancedFace, edges: &std::collections::BTreeMap<u32, TopoEdge>, loop_idx: usize) -> Vec<Point2<f64>> {
     let lp = &face.bounds[loop_idx];
     let mut ring: Vec<Point2<f64>> = Vec::new();
+    let (u_periodic, v_periodic) = match &face.surface {
+        ExactSurface3D::Cylindrical { .. }
+        | ExactSurface3D::Conical { .. }
+        | ExactSurface3D::Spherical { .. } => (true, false),
+        ExactSurface3D::Toroidal { .. } => (true, true),
+        _ => (false, false),
+    };
     for ce in &lp.coedges {
         if let Some(edge) = edges.get(&ce.edge_id) {
             let mut seg = sample_coedge_uv(face, edge, ce.orientation, ce.pcurve_uv.as_ref());
             if !lp.orientation {
                 seg.reverse();
+            }
+            if ce.pcurve_uv.is_none() {
+                if let (Some(&last), Some(&first)) = (ring.last(), seg.first()) {
+                    let mut su = 0.0;
+                    let mut sv = 0.0;
+                    if u_periodic {
+                        let mut dx = first.x - last.x;
+                        while dx > std::f64::consts::PI {
+                            dx -= std::f64::consts::TAU;
+                            su -= std::f64::consts::TAU;
+                        }
+                        while dx < -std::f64::consts::PI {
+                            dx += std::f64::consts::TAU;
+                            su += std::f64::consts::TAU;
+                        }
+                    }
+                    if v_periodic {
+                        let mut dy = first.y - last.y;
+                        while dy > std::f64::consts::PI {
+                            dy -= std::f64::consts::TAU;
+                            sv -= std::f64::consts::TAU;
+                        }
+                        while dy < -std::f64::consts::PI {
+                            dy += std::f64::consts::TAU;
+                            sv += std::f64::consts::TAU;
+                        }
+                    }
+                    if su != 0.0 || sv != 0.0 {
+                        for p in &mut seg {
+                            p.x += su;
+                            p.y += sv;
+                        }
+                    }
+                }
             }
             for pt in seg {
                 if let Some(last) = ring.last() {
@@ -439,30 +509,176 @@ struct QPt(i64, i64, i64);
 
 impl QPt {
     fn from_p3(p: Point3<f64>) -> Self {
-        const S: f64 = 100_000.0; // 1e-5 mm
-        Self((p.x * S).round() as i64, (p.y * S).round() as i64, (p.z * S).round() as i64)
+        const S: f64 = 100_000.0; // 1e-5 mm grid for boundary-free spatial welding
+        Self(
+            (p.x * S).floor() as i64,
+            (p.y * S).floor() as i64,
+            (p.z * S).floor() as i64,
+        )
+    }
+}
+
+fn plane_loop_signed_area_exact(
+    placement: &crate::exact_brep::Axis2Placement3D,
+    lp: &crate::exact_brep::TopoLoop,
+    edges: &std::collections::BTreeMap<u32, TopoEdge>,
+) -> f64 {
+    // 3-point Gauss-Legendre on [-1, 1]
+    const GL_X: [f64; 3] = [-0.7745966692414834, 0.0, 0.7745966692414834];
+    const GL_W: [f64; 3] = [5.0 / 9.0, 8.0 / 9.0, 5.0 / 9.0];
+    let ax_x = placement.ref_direction_x;
+    let ax_y = placement.axis_y();
+    let origin = placement.location.coords;
+    let mut area2 = 0.0_f64;
+
+    for ce in &lp.coedges {
+        let Some(edge) = edges.get(&ce.edge_id) else {
+            continue;
+        };
+        let forward = (ce.orientation == edge.same_sense) == lp.orientation;
+        let (t0, t1) = if forward {
+            (edge.t_start, edge.t_end)
+        } else {
+            (edge.t_end, edge.t_start)
+        };
+        let n_sub = match edge.curve_3d {
+            ExactCurve3D::Line { .. } => 1usize,
+            _ => 16usize,
+        };
+        let dt_sub = (t1 - t0) / (n_sub as f64);
+        for s in 0..n_sub {
+            let a = t0 + (s as f64) * dt_sub;
+            let b = a + dt_sub;
+            let mid = 0.5 * (a + b);
+            let half = 0.5 * (b - a);
+            for gp in 0..3 {
+                let t = mid + half * GL_X[gp];
+                let (p, d) = edge.curve_3d.evaluate_d1(t);
+                let rel = p.coords - origin;
+                let u = rel.dot(&ax_x);
+                let v = rel.dot(&ax_y);
+                let du = d.dot(&ax_x);
+                let dv = d.dot(&ax_y);
+                area2 += half * GL_W[gp] * (u * dv - v * du);
+            }
+        }
+    }
+    0.5 * area2
+}
+
+fn gauss_curved_uv_tri_volume(
+    surf: &ExactSurface3D,
+    uv0: Point2<f64>,
+    uv1: Point2<f64>,
+    uv2: Point2<f64>,
+) -> f64 {
+    // 7-point degree-5 Dunavant/Gauss quadrature on reference triangle
+    const A1: f64 = 0.10128650732345633; // (6 - sqrt(15)) / 21
+    const B1: f64 = 0.7974269853530873; // (9 + 2*sqrt(15)) / 21
+    const A2: f64 = 0.47014206410511505; // (6 + sqrt(15)) / 21
+    const B2: f64 = 0.05971587178976989; // (9 - 2*sqrt(15)) / 21
+    const W1: f64 = 0.12593918054482717; // (155 - sqrt(15)) / 1200
+    const W2: f64 = 0.13239415278850616; // (155 + sqrt(15)) / 1200
+    const QP: [([f64; 3], f64); 7] = [
+        ([1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0], 0.225),
+        ([B1, A1, A1], W1),
+        ([A1, B1, A1], W1),
+        ([A1, A1, B1], W1),
+        ([B2, A2, A2], W2),
+        ([A2, B2, A2], W2),
+        ([A2, A2, B2], W2),
+    ];
+
+    let uv_det = (uv1.x - uv0.x) * (uv2.y - uv0.y) - (uv1.y - uv0.y) * (uv2.x - uv0.x);
+    if uv_det.abs() < 1e-18 {
+        return 0.0;
+    }
+    let mut sum = 0.0;
+    for ([l0, l1, l2], w) in QP {
+        let u = l0 * uv0.x + l1 * uv1.x + l2 * uv2.x;
+        let v = l0 * uv0.y + l1 * uv1.y + l2 * uv2.y;
+        let (p, su, sv, _) = surf.evaluate_d1(u, v);
+        sum += w * p.coords.dot(&su.cross(&sv));
+    }
+    (1.0 / 6.0) * uv_det * sum
+}
+
+fn rect_grid_dims_for_surface(surf: &ExactSurface3D, poly_uv: &[Point2<f64>]) -> (usize, usize) {
+    let (mut u0, mut u1) = (f64::INFINITY, f64::NEG_INFINITY);
+    let (mut v0, mut v1) = (f64::INFINITY, f64::NEG_INFINITY);
+    for p in poly_uv {
+        u0 = u0.min(p.x);
+        u1 = u1.max(p.x);
+        v0 = v0.min(p.y);
+        v1 = v1.max(p.y);
+    }
+    let du = (u1 - u0).abs();
+    let dv = (v1 - v0).abs();
+    match surf {
+        ExactSurface3D::BSplineSurfaceWithKnots {
+            u_unique_knots,
+            v_unique_knots,
+            ..
+        } => {
+            let nu = (u_unique_knots.len() * 3).clamp(24, 48);
+            let nv = (v_unique_knots.len() * 2).clamp(36, 48);
+            (nu, nv)
+        }
+        ExactSurface3D::Toroidal { .. } => {
+            let nu = ((du / std::f64::consts::FRAC_PI_4) * 12.0)
+                .ceil()
+                .clamp(16.0, 48.0) as usize;
+            let nv = ((dv / std::f64::consts::TAU) * 40.0)
+                .ceil()
+                .clamp(24.0, 48.0) as usize;
+            (nu, nv)
+        }
+        ExactSurface3D::Spherical { .. } => (40, 24),
+        ExactSurface3D::Cylindrical { .. } | ExactSurface3D::Conical { .. } => {
+            let nu = ((du / std::f64::consts::TAU) * 40.0)
+                .round()
+                .clamp(12.0, 40.0) as usize;
+            (nu, 4)
+        }
+        ExactSurface3D::Plane { .. } => (8, 8),
     }
 }
 
 /// Tessellate an `ExactManifoldSolidBRep` directly from its Dual-Domain `(u, v)` trim loops
 /// into a `BRepSolid` that carries `exact_brep: Some(exact)` and exact mass properties.
 pub fn tessellate_exact_brep_to_solid(exact: &ExactManifoldSolidBRep) -> BRepSolid {
-    let mut vert_map: HashMap<QPt, usize> = HashMap::new();
+    const WELD_TOL_SQ: f64 = 1e-10; // 1e-5 mm squared
+    let mut vert_map: HashMap<QPt, Vec<usize>> = HashMap::new();
     let mut vertices: Vec<[f64; 3]> = Vec::new();
     let mut intern = |p: Point3<f64>| -> usize {
         let q = QPt::from_p3(p);
-        if let Some(&id) = vert_map.get(&q) {
-            id
-        } else {
-            let id = vertices.len();
-            vertices.push([p.x, p.y, p.z]);
-            vert_map.insert(q, id);
-            id
+        for dx in -1..=1 {
+            for dy in -1..=1 {
+                for dz in -1..=1 {
+                    let nq = QPt(q.0 + dx, q.1 + dy, q.2 + dz);
+                    if let Some(bucket) = vert_map.get(&nq) {
+                        for &id in bucket {
+                            let ex = vertices[id];
+                            let ddx = ex[0] - p.x;
+                            let ddy = ex[1] - p.y;
+                            let ddz = ex[2] - p.z;
+                            if ddx * ddx + ddy * ddy + ddz * ddz <= WELD_TOL_SQ {
+                                return id;
+                            }
+                        }
+                    }
+                }
+            }
         }
+        let id = vertices.len();
+        vertices.push([p.x, p.y, p.z]);
+        vert_map.entry(q).or_default().push(id);
+        id
     };
 
     let mut faces = Vec::with_capacity(exact.faces.len());
     let mut edge_to_faces: HashMap<u32, Vec<(u32, Vector3<f64>)>> = HashMap::new();
+    let mut exact_signed_vol = 0.0_f64;
 
     for (&fid, face) in &exact.faces {
         let mut outer_uv: Option<Vec<Point2<f64>>> = None;
@@ -483,17 +699,18 @@ pub fn tessellate_exact_brep_to_solid(exact: &ExactManifoldSolidBRep) -> BRepSol
         };
 
         // For curved parametric surfaces with high-aspect boundary polygons (like Cylindrical or BSpline),
-        // refine simple 4-vertex rectangles into a grid or sample along u/v cleanly.
+        // refine simple rectangles into a resolution-matched UV grid.
         let tri_uvs = match &face.surface {
             ExactSurface3D::BSplineSurfaceWithKnots { .. }
             | ExactSurface3D::Spherical { .. }
             | ExactSurface3D::Toroidal { .. }
             | ExactSurface3D::Cylindrical { .. }
             | ExactSurface3D::Conical { .. } => {
-                if inner_uvs_empty(&face.bounds) && poly_uv.len() == 4 {
-                    triangulate_uv_quad_grid(&poly_uv, 8, 8)
-                } else if inner_uvs_empty(&face.bounds) && is_axis_aligned_rect_uv(&poly_uv) {
-                    triangulate_axis_aligned_rect_uv(&poly_uv, 40, 4)
+                if inner_uvs_empty(&face.bounds) && is_axis_aligned_rect_uv(&poly_uv) {
+                    let (nu, nv) = rect_grid_dims_for_surface(&face.surface, &poly_uv);
+                    triangulate_axis_aligned_rect_uv(&poly_uv, nu, nv)
+                } else if inner_uvs_empty(&face.bounds) && poly_uv.len() == 4 {
+                    triangulate_uv_quad_grid(&poly_uv, 16, 16)
                 } else {
                     let tris = ear_clip_2d(&poly_uv);
                     (poly_uv.clone(), tris)
@@ -525,9 +742,10 @@ pub fn tessellate_exact_brep_to_solid(exact: &ExactManifoldSolidBRep) -> BRepSol
         let mut area_sum = 0.0;
         let mut centroid_acc = Vector3::zeros();
         let mut normal_acc = Vector3::zeros();
+        let mut face_exact_vol = 0.0_f64;
 
         for [a, b, c] in tri_idx_2d {
-            let (ia, ib, ic, v0, v1, v2) = if face.same_sense {
+            let (ia, ib, ic, v0, v1, v2, uv0, uv1, uv2) = if face.same_sense {
                 (
                     vert_indices[a],
                     vert_indices[b],
@@ -535,6 +753,9 @@ pub fn tessellate_exact_brep_to_solid(exact: &ExactManifoldSolidBRep) -> BRepSol
                     pts_3d[a].coords,
                     pts_3d[b].coords,
                     pts_3d[c].coords,
+                    poly_uv[a],
+                    poly_uv[b],
+                    poly_uv[c],
                 )
             } else {
                 (
@@ -544,8 +765,14 @@ pub fn tessellate_exact_brep_to_solid(exact: &ExactManifoldSolidBRep) -> BRepSol
                     pts_3d[a].coords,
                     pts_3d[c].coords,
                     pts_3d[b].coords,
+                    poly_uv[a],
+                    poly_uv[c],
+                    poly_uv[b],
                 )
             };
+            if !matches!(face.surface, ExactSurface3D::Plane { .. }) {
+                face_exact_vol += gauss_curved_uv_tri_volume(&face.surface, uv0, uv1, uv2);
+            }
             if ia == ib || ib == ic || ic == ia {
                 continue;
             }
@@ -558,6 +785,30 @@ pub fn tessellate_exact_brep_to_solid(exact: &ExactManifoldSolidBRep) -> BRepSol
             area_sum += ta;
             centroid_acc += ((v0 + v1 + v2) / 3.0) * ta;
             normal_acc += cross;
+        }
+
+        if let ExactSurface3D::Plane { placement } = &face.surface {
+            let mut outer_a = 0.0;
+            let mut inner_a = 0.0;
+            let mut have_outer = false;
+            for lp in &face.bounds {
+                let a = plane_loop_signed_area_exact(placement, lp, &exact.edges).abs();
+                if lp.is_outer_bound && !have_outer {
+                    outer_a = a;
+                    have_outer = true;
+                } else {
+                    inner_a += a;
+                }
+            }
+            let face_a = (outer_a - inner_a).max(0.0);
+            let n_out = if face.same_sense {
+                placement.axis_z
+            } else {
+                -placement.axis_z
+            };
+            exact_signed_vol += (1.0 / 3.0) * placement.location.coords.dot(&n_out) * face_a;
+        } else {
+            exact_signed_vol += face_exact_vol;
         }
 
         if tris.is_empty() {
@@ -664,11 +915,14 @@ pub fn tessellate_exact_brep_to_solid(exact: &ExactManifoldSolidBRep) -> BRepSol
         });
     }
 
-    let (vol, area, com, bmin, bmax) = compute_mass_properties(&vertices, &faces);
-    let is_watertight = !faces.is_empty()
-        && exact.outer_shell.is_closed
-        && exact.validate_closed_manifold().is_ok()
-        && vol > 0.0;
+    let (mesh_vol, area, com, bmin, bmax) = compute_mass_properties(&vertices, &faces);
+    let closed_exact = exact.outer_shell.is_closed && exact.validate_closed_manifold().is_ok();
+    let vol = if !faces.is_empty() && closed_exact && exact_signed_vol > 0.0 {
+        exact_signed_vol
+    } else {
+        mesh_vol
+    };
+    let is_watertight = !faces.is_empty() && closed_exact && vol > 0.0;
 
     BRepSolid {
         name: exact.name.clone(),

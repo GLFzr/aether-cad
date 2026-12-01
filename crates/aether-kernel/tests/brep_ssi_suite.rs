@@ -12,7 +12,7 @@ use nalgebra::{Point3, Vector3, Vector4};
 fn test_exact_brep_euler_poincare_and_three_curve_consistency() {
     let box_brep = ExactManifoldSolidBRep::make_exact_box(100.0, 80.0, 50.0, "Box100", "base");
     box_brep.validate_euler_poincare(0).unwrap();
-    let box_err = box_brep.validate_three_curve_consistency(1e-7).unwrap();
+    let box_err = box_brep.validate_strict_three_curve_consistency(1e-7).unwrap();
     assert!(box_err <= 1e-7);
 
     let cyl_brep = ExactManifoldSolidBRep::make_exact_cylinder(
@@ -23,8 +23,28 @@ fn test_exact_brep_euler_poincare_and_three_curve_consistency() {
         "bore",
     );
     cyl_brep.validate_euler_poincare(0).unwrap();
-    let cyl_err = cyl_brep.validate_three_curve_consistency(1e-7).unwrap();
+    let cyl_err = cyl_brep.validate_strict_three_curve_consistency(1e-7).unwrap();
     assert!(cyl_err <= 1e-7);
+
+    // Verify missing pcurve_uv is NEVER silently skipped by validate_three_curve_consistency:
+    // displacing a vertex/edge off its surface must be caught even when pcurve_uv is None.
+    let mut bad_cyl = cyl_brep.clone();
+    for face in bad_cyl.faces.values_mut() {
+        for lp in &mut face.bounds {
+            for ce in &mut lp.coedges {
+                ce.pcurve_uv = None;
+            }
+        }
+    }
+    assert!(bad_cyl.validate_three_curve_consistency(1e-7).unwrap() <= 1e-7);
+    assert!(bad_cyl.validate_strict_three_curve_consistency(1e-7).is_err());
+    if let Some(edge) = bad_cyl.edges.get_mut(&1) {
+        edge.curve_3d = aether_kernel::exact_brep::ExactCurve3D::Circle {
+            placement: Axis2Placement3D::new(Point3::new(50.0, 40.0, 0.0), Vector3::z(), Vector3::x()),
+            radius: 15.0,
+        };
+    }
+    assert!(bad_cyl.validate_three_curve_consistency(1e-5).is_err());
 }
 
 #[test]
@@ -663,9 +683,11 @@ fn test_rigid_transform_planar_annular_exact_boolean_and_ybc_spring_upgrades() {
     // 2. Pure planar boolean_brep_fast preserves exact Plane B-Rep + subsequent interior Cylinder hole
     let (u, _) = boolean_brep_fast(&b1, &b2, ConstructiveOpKind::BooleanUnion, "PlnUnion", false).unwrap();
     assert!(u.is_watertight && u.exact_brep.is_some());
+    u.exact_brep.as_ref().unwrap().validate_strict_three_curve_consistency(1e-5).unwrap();
     let bore = make_cylinder_brep(8.0, 60.0, [40.0, 25.0, -5.0], [0.0, 0.0, 1.0], "Hole");
     let (u_holed, _) = boolean_brep_fast(&u, &bore, ConstructiveOpKind::BooleanSubtract, "PlnUnionHole", false).unwrap();
     assert!(u_holed.is_watertight && u_holed.exact_brep.is_some());
+    u_holed.exact_brep.as_ref().unwrap().validate_strict_three_curve_consistency(1e-5).unwrap();
 
     // 3. Annular disk revolve + vent hole preserves exact B-Rep (Circle outer + inner loop check)
     let rotor = revolve_profile_brep(
@@ -676,13 +698,16 @@ fn test_rigid_transform_planar_annular_exact_boolean_and_ybc_spring_upgrades() {
         "AnnularRotor",
     )
     .unwrap();
+    rotor.exact_brep.as_ref().unwrap().validate_strict_three_curve_consistency(1e-5).unwrap();
     let vent = make_cylinder_brep(7.5, 30.0, [110.0, -15.0, 0.0], [0.0, 1.0, 0.0], "Vent");
     let (rotor_holed, _) = boolean_brep_fast(&rotor, &vent, ConstructiveOpKind::BooleanSubtract, "RotorVent", false).unwrap();
     assert!(rotor_holed.is_watertight && rotor_holed.exact_brep.is_some());
+    rotor_holed.exact_brep.as_ref().unwrap().validate_strict_three_curve_consistency(1e-5).unwrap();
 
     // 4. Closed-and-Ground Spring & DFM-SPRING-001 guard
     let spr = helix_spring_closed_ground_brep(40.5, 6.0, 96.0, 3.5, 24, "CGSpring").unwrap();
     assert!(spr.is_watertight && spr.exact_brep.is_some());
+    spr.exact_brep.as_ref().unwrap().validate_strict_three_curve_consistency(1e-4).unwrap();
     assert!(helix_spring_brep(10.0, 6.5, 11.0, 4.0, 16, "Bind").is_err());
 
     // 5. Analytical Cylinder+Torus YBC tube & DFM-TUBE-002 guard
@@ -700,6 +725,7 @@ fn test_rigid_transform_planar_annular_exact_boolean_and_ybc_spring_upgrades() {
     .unwrap();
     assert!(ybc.is_watertight && ybc.exact_brep.is_some());
     ybc.exact_brep.as_ref().unwrap().validate_closed_manifold().unwrap();
+    ybc.exact_brep.as_ref().unwrap().validate_strict_three_curve_consistency(1e-5).unwrap();
     let stp_ybc = StepPart21Writer::new(true).compile_brep_solid_to_stp_string(&ybc);
     assert!(stp_ybc.contains("TOROIDAL_SURFACE") && stp_ybc.contains("CYLINDRICAL_SURFACE"));
     assert!(sweep_ybc_tube_brep(
@@ -709,4 +735,99 @@ fn test_rigid_transform_planar_annular_exact_boolean_and_ybc_spring_upgrades() {
         "TightYbc",
     )
     .is_err());
+}
+
+/// Regression guard for the Phase-2 P2.2/P2.3 ruled side-wall PCurve construction.
+///
+/// `exact_thicken_sheet_to_solid` builds each ruled side wall from two sampled 3D boundary
+/// curves plus a degree-1-in-`v` NURBS surface, and attaches *affine* PCurves `(t, 0)`,
+/// `(t, 1)`, `(0, v)` and `(1, v)` to its four CoEdges. Those affine PCurves are exact only
+/// when the side-surface `u` parameter and the 3D edge `t` parameter are the same quantity.
+/// Independent chord-length parameterizations produced a purely *tangential* 1.3-2.9 mm
+/// three-curve violation on the long, strongly curved Class-A seat runs, which the coarse
+/// 1e-2 seat tolerance would not have caught after a partial regression.
+#[test]
+fn test_thickened_sheet_ruled_side_wall_pcurves_are_parameter_consistent() {
+    use aether_kernel::class_a_surf::{exact_thicken_sheet_to_solid, GsdSurfaceSheet};
+
+    let seat_u_secs = vec![
+        vec![
+            [0.0, -210.0, 35.0],
+            [0.0, -135.0, 5.0],
+            [0.0, 0.0, 0.0],
+            [0.0, 135.0, 5.0],
+            [0.0, 210.0, 35.0],
+        ],
+        vec![
+            [220.0, -205.0, 45.0],
+            [220.0, -135.0, 12.0],
+            [220.0, 0.0, 8.0],
+            [220.0, 135.0, 12.0],
+            [220.0, 205.0, 45.0],
+        ],
+        vec![
+            [420.0, -200.0, 85.0],
+            [420.0, -135.0, 45.0],
+            [420.0, 0.0, 40.0],
+            [420.0, 135.0, 45.0],
+            [420.0, 200.0, 85.0],
+        ],
+        vec![
+            [505.0, -195.0, 310.0],
+            [495.0, -125.0, 310.0],
+            [490.0, 0.0, 310.0],
+            [495.0, 125.0, 310.0],
+            [505.0, 195.0, 310.0],
+        ],
+        vec![
+            [580.0, -145.0, 585.0],
+            [575.0, -85.0, 585.0],
+            [570.0, 0.0, 585.0],
+            [575.0, 85.0, 585.0],
+            [580.0, 145.0, 585.0],
+        ],
+    ];
+    let seat_sheet = GsdSurfaceSheet::from_loft_sections("Seat", &seat_u_secs, 3, 3).unwrap();
+    let seat = exact_thicken_sheet_to_solid(&seat_sheet, 28.0, 18, 18, "seat").unwrap();
+    let brep = seat.exact_brep.as_ref().expect("thickened sheet keeps exact_brep");
+
+    let mut ruled_coedges = 0usize;
+    let mut worst = 0.0f64;
+    for face in brep.faces.values() {
+        // Ruled side walls are the only B-spline faces of degree 1 in v.
+        let is_ruled = matches!(
+            &face.surface,
+            ExactSurface3D::BSplineSurfaceWithKnots { v_degree, .. } if *v_degree == 1
+        );
+        if !is_ruled {
+            continue;
+        }
+        for lp in &face.bounds {
+            for ce in &lp.coedges {
+                let pcurve = ce
+                    .pcurve_uv
+                    .as_ref()
+                    .expect("ruled side wall must carry an explicit PCurve");
+                let edge = brep.edges.get(&ce.edge_id).expect("coedge edge exists");
+                for k in 0..=64 {
+                    let t = edge.t_start + (k as f64 / 64.0) * (edge.t_end - edge.t_start);
+                    let (p3, _) = edge.curve_3d.evaluate_d1(t);
+                    let uv = pcurve.evaluate(t);
+                    let (ps, _, _, _) = face.surface.evaluate_d1(uv.x, uv.y);
+                    worst = worst.max((p3 - ps).norm());
+                }
+                ruled_coedges += 1;
+            }
+        }
+    }
+    assert!(
+        ruled_coedges >= 8,
+        "expected the thickened seat to have ruled side-wall CoEdges, found {}",
+        ruled_coedges
+    );
+    assert!(
+        worst < 1e-6,
+        "ruled side-wall three-curve consistency regressed: worst error {:.6e} mm >= 1e-6",
+        worst
+    );
 }

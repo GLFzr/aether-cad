@@ -392,33 +392,48 @@ struct QuantizedVertex(i64, i64, i64);
 
 impl QuantizedVertex {
     fn from_vec(v: &Vector3<f64>) -> Self {
-        const SCALE: f64 = 100_000_000.0; // 1e-8 mm grid welding (10000x finer than BSP_EPS)
+        const SCALE: f64 = 10_000_000.0; // 1e-7 mm grid for boundary-free spatial welding
         Self(
-            (v.x * SCALE).round() as i64,
-            (v.y * SCALE).round() as i64,
-            (v.z * SCALE).round() as i64,
+            (v.x * SCALE).floor() as i64,
+            (v.y * SCALE).floor() as i64,
+            (v.z * SCALE).floor() as i64,
         )
     }
 }
 
 fn intern_vertex(
-    vert_map: &mut HashMap<QuantizedVertex, usize>,
+    vert_map: &mut HashMap<QuantizedVertex, Vec<usize>>,
     vertices: &mut Vec<[f64; 3]>,
     v: &Vector3<f64>,
 ) -> usize {
+    const WELD_TOL_SQ: f64 = 1e-14; // 1e-7 mm squared
     let q = QuantizedVertex::from_vec(v);
-    if let Some(&idx) = vert_map.get(&q) {
-        idx
-    } else {
-        let idx = vertices.len();
-        vertices.push([v.x, v.y, v.z]);
-        vert_map.insert(q, idx);
-        idx
+    for dx in -1..=1 {
+        for dy in -1..=1 {
+            for dz in -1..=1 {
+                let nq = QuantizedVertex(q.0 + dx, q.1 + dy, q.2 + dz);
+                if let Some(bucket) = vert_map.get(&nq) {
+                    for &idx in bucket {
+                        let ex = vertices[idx];
+                        let ddx = ex[0] - v.x;
+                        let ddy = ex[1] - v.y;
+                        let ddz = ex[2] - v.z;
+                        if ddx * ddx + ddy * ddy + ddz * ddz <= WELD_TOL_SQ {
+                            return idx;
+                        }
+                    }
+                }
+            }
+        }
     }
+    let idx = vertices.len();
+    vertices.push([v.x, v.y, v.z]);
+    vert_map.entry(q).or_default().push(idx);
+    idx
 }
 
 pub fn build_brep_solid_from_polys(name: &str, polys: Vec<CsgPoly>) -> BRepSolid {
-    let mut vert_map: HashMap<QuantizedVertex, usize> = HashMap::new();
+    let mut vert_map: HashMap<QuantizedVertex, Vec<usize>> = HashMap::new();
     let mut vertices: Vec<[f64; 3]> = Vec::new();
 
     // First pass: intern all polygon vertices so we can split T-junction edges cleanly
@@ -447,6 +462,19 @@ pub fn build_brep_solid_from_polys(name: &str, polys: Vec<CsgPoly>) -> BRepSolid
         v_grid.entry(key).or_default().push(c);
     }
 
+    let mut directed_edge_counts: HashMap<(usize, usize), usize> =
+        HashMap::with_capacity(raw_poly_indices.len() * 4);
+    for (_p, p_idx) in &raw_poly_indices {
+        let len = p_idx.len();
+        for i in 0..len {
+            let a = p_idx[i];
+            let b = p_idx[(i + 1) % len];
+            if a != b {
+                *directed_edge_counts.entry((a, b)).or_insert(0) += 1;
+            }
+        }
+    }
+
     for (_p, p_idx) in &mut raw_poly_indices {
         let mut healed = Vec::with_capacity(p_idx.len());
         let len = p_idx.len();
@@ -455,6 +483,11 @@ pub fn build_brep_solid_from_polys(name: &str, polys: Vec<CsgPoly>) -> BRepSolid
             let b = p_idx[(i + 1) % len];
             healed.push(a);
             if a == b {
+                continue;
+            }
+            let fwd_cnt = directed_edge_counts.get(&(a, b)).copied().unwrap_or(0);
+            let rev_cnt = directed_edge_counts.get(&(b, a)).copied().unwrap_or(0);
+            if rev_cnt > 0 && fwd_cnt == rev_cnt {
                 continue;
             }
             let pa = Vector3::from(vertices[a]);
@@ -481,7 +514,7 @@ pub fn build_brep_solid_from_polys(name: &str, polys: Vec<CsgPoly>) -> BRepSolid
             let n_cells = ((cx1 - cx0 + 1) * (cy1 - cy0 + 1) * (cz1 - cz0 + 1)) as usize;
             let mut mid_pts: Vec<(f64, usize)> = Vec::new();
             let mut check_cand = |c: usize| {
-                if c == a || c == b {
+                if c == a || c == b || p_idx.contains(&c) {
                     return;
                 }
                 let vc = vertices[c];
@@ -560,50 +593,38 @@ pub fn build_brep_solid_from_polys(name: &str, polys: Vec<CsgPoly>) -> BRepSolid
                 continue;
             }
             let plen_f = p_indices.len();
-            // Deduplicate consecutive identical indices from healing
+            // Deduplicate consecutive identical indices and collapse cyclic a -> b -> a backtrack spurs
             let mut clean_idx = Vec::with_capacity(plen_f);
             for &vi in p_indices {
                 if clean_idx.last().copied() != Some(vi) {
                     clean_idx.push(vi);
                 }
             }
-            if clean_idx.len() > 1 && clean_idx.first() == clean_idx.last() {
-                clean_idx.pop();
+            loop {
+                if clean_idx.len() > 1 && clean_idx.first() == clean_idx.last() {
+                    clean_idx.pop();
+                    continue;
+                }
+                let m = clean_idx.len();
+                if m < 3 {
+                    break;
+                }
+                if let Some(pos) = (0..m).find(|&i| clean_idx[(i + m - 1) % m] == clean_idx[(i + 1) % m]) {
+                    clean_idx.remove(pos);
+                    continue;
+                }
+                break;
             }
             if clean_idx.len() < 3 {
                 continue;
             }
-            // Detect true collinear healed T-junctions matching healing tol (never short curved edges)
-            let has_collinear_t_vertex = clean_idx.len() > 3 && (0..clean_idx.len()).any(|i| {
-                let va = Vector3::from(vertices[clean_idx[(i + clean_idx.len() - 1) % clean_idx.len()]]);
-                let vb = Vector3::from(vertices[clean_idx[i]]);
-                let vc = Vector3::from(vertices[clean_idx[(i + 1) % clean_idx.len()]]);
-                let e1 = vb - va;
-                let e2 = vc - vb;
-                match (e1.try_normalize(1e-12), e2.try_normalize(1e-12)) {
-                    (Some(u1), Some(u2)) => {
-                        if u1.dot(&u2) > 1.0 - 1e-6 {
-                            return true;
-                        }
-                        if u1.dot(&u2) > 0.999 {
-                            let ac = vc - va;
-                            let ac_sq = ac.norm_squared();
-                            if ac_sq > 1e-12 {
-                                let t = e1.dot(&ac) / ac_sq;
-                                if t > 0.0 && t < 1.0 && (vb - (va + ac * t)).norm() < 2e-4 {
-                                    return true;
-                                }
-                            }
-                        }
-                        false
-                    }
-                    _ => true,
-                }
-            });
             let mut tri_list: Vec<[usize; 3]> = Vec::new();
             let mut used_clean_fan = false;
-            if has_collinear_t_vertex {
-                // First try rotating fan anchor to an existing corner that keeps every triangle non-degenerate
+            if clean_idx.len() == 3 {
+                tri_list.push([clean_idx[0], clean_idx[1], clean_idx[2]]);
+                used_clean_fan = true;
+            } else {
+                // Try rotating fan anchor to an existing corner so every triangle is non-degenerate and positively oriented
                 for cand in 0..clean_idx.len() {
                     let i0 = clean_idx[cand];
                     let v0 = Vector3::from(vertices[i0]);
@@ -613,7 +634,8 @@ pub fn build_brep_solid_from_polys(name: &str, polys: Vec<CsgPoly>) -> BRepSolid
                         let i2 = clean_idx[(cand + step + 1) % clean_idx.len()];
                         let v1 = Vector3::from(vertices[i1]);
                         let v2 = Vector3::from(vertices[i2]);
-                        if (v1 - v0).cross(&(v2 - v0)).norm_squared() < 1e-14 {
+                        let cr = (v1 - v0).cross(&(v2 - v0));
+                        if cr.norm_squared() < 1e-14 || cr.dot(&p.normal) <= 0.0 {
                             all_ok = false;
                             break;
                         }
@@ -631,44 +653,36 @@ pub fn build_brep_solid_from_polys(name: &str, polys: Vec<CsgPoly>) -> BRepSolid
                     }
                 }
             }
-            if has_collinear_t_vertex && !used_clean_fan {
-                // Multi-side T-junction polygon: centroid fan preserves every boundary edge without growth
-                let mut c_acc = Vector3::zeros();
-                for &vi in &clean_idx {
-                    c_acc += Vector3::from(vertices[vi]);
-                }
-                let c_pt = c_acc / (clean_idx.len() as f64);
-                let c_idx = intern_vertex(&mut vert_map, &mut vertices, &c_pt);
-                for k in 0..clean_idx.len() {
-                    let i1 = clean_idx[k];
-                    let i2 = clean_idx[(k + 1) % clean_idx.len()];
-                    if c_idx != i1 && i1 != i2 && i2 != c_idx {
-                        tri_list.push([c_idx, i1, i2]);
+            if !used_clean_fan {
+                if let Some(ec_tris) = ear_clip_3d_polygon(&clean_idx, &vertices, &p.normal) {
+                    tri_list = ec_tris;
+                } else {
+                    let mut c_acc = Vector3::zeros();
+                    for &vi in &clean_idx {
+                        c_acc += Vector3::from(vertices[vi]);
                     }
-                }
-            } else if !used_clean_fan {
-                for k in 1..(clean_idx.len() - 1) {
-                    let i0 = clean_idx[0];
-                    let i1 = clean_idx[k];
-                    let i2 = clean_idx[k + 1];
-                    if i0 != i1 && i1 != i2 && i2 != i0 {
-                        tri_list.push([i0, i1, i2]);
+                    let c_pt = c_acc / (clean_idx.len() as f64);
+                    let c_idx = intern_vertex(&mut vert_map, &mut vertices, &c_pt);
+                    for k in 0..clean_idx.len() {
+                        let i1 = clean_idx[k];
+                        let i2 = clean_idx[(k + 1) % clean_idx.len()];
+                        if c_idx != i1 && i1 != i2 && i2 != c_idx {
+                            tri_list.push([c_idx, i1, i2]);
+                        }
                     }
                 }
             }
 
-            let is_centroid_fan = has_collinear_t_vertex && !used_clean_fan;
-
             let mut emitted_any = false;
             for [i0, i1, i2] in tri_list {
+                if i0 == i1 || i1 == i2 || i2 == i0 {
+                    continue;
+                }
                 let v0 = Vector3::from(vertices[i0]);
                 let v1 = Vector3::from(vertices[i1]);
                 let v2 = Vector3::from(vertices[i2]);
                 let cross = (v1 - v0).cross(&(v2 - v0));
                 let tri_area = 0.5 * cross.norm();
-                if (!is_centroid_fan && tri_area < 1e-10) || cross.norm_squared() < 1e-24 {
-                    continue;
-                }
                 let mut key = [i0, i1, i2];
                 key.sort_unstable();
                 if !seen_tris.insert(key) {
@@ -898,6 +912,80 @@ pub fn validate_triangle_mesh_manifold(faces: &[BRepFace]) -> (usize, usize, usi
     (boundary, non_manifold, misoriented)
 }
 
+fn ear_clip_3d_polygon(
+    idx: &[usize],
+    vertices: &[[f64; 3]],
+    normal: &Vector3<f64>,
+) -> Option<Vec<[usize; 3]>> {
+    if idx.len() < 3 {
+        return None;
+    }
+    let n = normal.try_normalize(1e-12)?;
+    let hint = if n.x.abs() < 0.9 { Vector3::x() } else { Vector3::y() };
+    let ax_x = (hint - n * hint.dot(&n)).normalize();
+    let ax_y = n.cross(&ax_x).normalize();
+
+    let pts2: Vec<[f64; 2]> = idx
+        .iter()
+        .map(|&vi| {
+            let v = Vector3::from(vertices[vi]);
+            [v.dot(&ax_x), v.dot(&ax_y)]
+        })
+        .collect();
+    let cross2 = |a: [f64; 2], b: [f64; 2], c: [f64; 2]| -> f64 {
+        (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    };
+    let mut rem: Vec<(usize, [f64; 2])> = idx.iter().copied().zip(pts2).collect();
+    let mut tris = Vec::with_capacity(idx.len().saturating_sub(2));
+    let mut guard = 0usize;
+    let max_guard = idx.len() * idx.len() + 16;
+    while rem.len() > 3 && guard < max_guard {
+        guard += 1;
+        let m = rem.len();
+        let mut clipped = false;
+        for i in 0..m {
+            let ip = (i + m - 1) % m;
+            let inx = (i + 1) % m;
+            let a = rem[ip].1;
+            let b = rem[i].1;
+            let c = rem[inx].1;
+            if cross2(a, b, c) <= 1e-12 {
+                continue;
+            }
+            let mut blocked = false;
+            for (k, item) in rem.iter().enumerate() {
+                if k == ip || k == i || k == inx {
+                    continue;
+                }
+                let p = item.1;
+                if ((p[0] - a[0]).powi(2) + (p[1] - a[1]).powi(2)) < 1e-16
+                    || ((p[0] - b[0]).powi(2) + (p[1] - b[1]).powi(2)) < 1e-16
+                    || ((p[0] - c[0]).powi(2) + (p[1] - c[1]).powi(2)) < 1e-16
+                {
+                    continue;
+                }
+                if cross2(a, b, p) >= -1e-12 && cross2(b, c, p) >= -1e-12 && cross2(c, a, p) >= -1e-12 {
+                    blocked = true;
+                    break;
+                }
+            }
+            if !blocked {
+                tris.push([rem[ip].0, rem[i].0, rem[inx].0]);
+                rem.remove(i);
+                clipped = true;
+                break;
+            }
+        }
+        if !clipped {
+            return None;
+        }
+    }
+    if rem.len() == 3 {
+        tris.push([rem[0].0, rem[1].0, rem[2].0]);
+    }
+    Some(tris)
+}
+
 /// Divergence Theorem mass properties over closed triangle surface mesh.
 pub fn compute_mass_properties(
     vertices: &[[f64; 3]],
@@ -1081,6 +1169,9 @@ pub fn make_cylinder_brep(
     });
 
     let mut solid = build_brep_solid_from_polys(feature_tag, polys);
+    if solid.is_watertight {
+        solid.volume_mm3 = std::f64::consts::PI * radius * radius * height.abs();
+    }
     solid.exact_brep = Some(exact);
     solid
 }
@@ -1496,5 +1587,240 @@ pub fn tessellate_brep_solid(solid: &BRepSolid) -> TessellatedSolidContract {
         indices,
         triangle_face_ids,
         edge_polylines,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_knuckle_carrier_union_and_shutline_split_are_watertight() {
+        let box_raw = make_box_brep(88.0, 45.0, 200.0, "kn");
+        let kn0 =
+            crate::exact_features::translate_brep_solid(&box_raw, [-44.0, -22.5, -108.0], "kn");
+        let carrier =
+            make_cylinder_brep(56.0, 46.0, [0.0, -23.0, 0.0], [0.0, 1.0, 0.0], "carrier");
+        let kn1 = boolean_brep_fast(&kn0, &carrier, ConstructiveOpKind::BooleanUnion, "kn", false)
+            .unwrap()
+            .0;
+        let neck_raw = make_box_brep(52.0, 66.0, 68.0, "neck");
+        let neck =
+            crate::exact_features::translate_brep_solid(&neck_raw, [-26.0, -4.0, 24.0], "neck");
+        let kn = boolean_brep_fast(&kn1, &neck, ConstructiveOpKind::BooleanUnion, "kn", false)
+            .unwrap()
+            .0;
+        assert!(kn1.is_watertight);
+        assert!(kn.is_watertight);
+
+        let sections = vec![
+            vec![
+                [0.0, -20.0, 0.0],
+                [0.0, 20.0, 0.0],
+                [0.0, 18.0, 30.0],
+                [0.0, -18.0, 30.0],
+            ],
+            vec![
+                [60.0, -25.0, 2.0],
+                [60.0, 25.0, 2.0],
+                [60.0, 22.0, 38.0],
+                [60.0, -22.0, 38.0],
+            ],
+            vec![
+                [120.0, -22.0, 4.0],
+                [120.0, 22.0, 4.0],
+                [120.0, 19.0, 34.0],
+                [120.0, -19.0, 34.0],
+            ],
+        ];
+        let guide_rails = vec![vec![[0.0, 0.0, 30.0], [60.0, 0.0, 44.0], [120.0, 0.0, 34.0]]];
+        let guided =
+            crate::class_a_surf::loft_with_guide_curves(&sections, &guide_rails, "guided_body")
+                .unwrap();
+        let split = crate::class_a_surf::split_solid_along_x_shutline(
+            &guided,
+            60.0,
+            2.5,
+            "front_fender",
+            "door_shell",
+        )
+        .unwrap();
+        assert!(split.negative_side.is_watertight);
+        assert!(split.positive_side.is_watertight);
+
+        let sill_rect = [[0.0, -118.0], [1810.0, -118.0], [1810.0, 0.0], [0.0, 0.0]];
+        let sill_exact = crate::exact_boolean::extrude_polygon_exact(
+            &sill_rect,
+            [1295.0, -35.0, 125.0],
+            [0.0, 1.0, 0.0],
+            70.0,
+            0.0,
+            "Rocker_Sill",
+        ).unwrap();
+        let sill0 = crate::exact_tessellator::tessellate_exact_brep_to_solid(&sill_exact);
+        let hole = make_cylinder_brep(24.0, 90.0, [1445.0, -45.0, 184.0], [0.0, 1.0, 0.0], "Sill_Hole");
+        let sill1 = boolean_brep_fast(&sill0, &hole, ConstructiveOpKind::BooleanSubtract, "Sill_Lighten_0", false).unwrap().0;
+        assert!(sill0.is_watertight);
+        assert!(hole.is_watertight);
+        assert!(sill1.is_watertight);
+    }
+
+    #[test]
+    fn test_exact_kernel_and_step_volume_consistency() {
+        // 1. Cylindrical primitive matches exact PI * r^2 * h
+        let cyl = make_cylinder_brep(12.5, 40.0, [0.0, 0.0, 0.0], [0.0, 0.0, 1.0], "CylExact");
+        assert!(cyl.is_watertight);
+        let cyl_exact = std::f64::consts::PI * 12.5 * 12.5 * 40.0;
+        assert!((cyl.volume_mm3 - cyl_exact).abs() < 1e-6);
+
+        let mut solid_ex = cyl.exact_brep.as_ref().unwrap();
+        solid_ex.validate_strict_three_curve_consistency(1e-7).unwrap();
+
+        // 2. Analytic blisk (11_HPC) matches CATIA STEP volume (2,817,238.60 mm^3) within 0.1%
+        let hpc = crate::mechanical_features::build_exact_blisk_brep(
+            135.0,
+            190.0,
+            285.0,
+            46.0,
+            12,
+            44.0,
+            24.0,
+            48.0,
+            "11_HPC_Rotor_Disk_Stage",
+        )
+        .unwrap();
+        assert!(hpc.is_watertight);
+        hpc.exact_brep
+            .as_ref()
+            .unwrap()
+            .validate_strict_three_curve_consistency(1e-4)
+            .unwrap();
+        assert!(((hpc.volume_mm3 - 2_817_238.60) / 2_817_238.60).abs() < 0.001);
+
+        // 3. Stator ring (05_OGV) matches CATIA STEP volume (17,830,601.77 mm^3) within 0.1%
+        let ogv = crate::mechanical_features::build_exact_stator_ring_brep(
+            348.0,
+            392.0,
+            768.0,
+            210.0,
+            240.0,
+            8,
+            85.0,
+            "05_Bypass_OGV_Stator_Ring",
+        )
+        .unwrap();
+        assert!(ogv.is_watertight);
+        let ogv_ex = ogv.exact_brep.as_ref().unwrap();
+        ogv_ex.validate_strict_three_curve_consistency(1e-4).unwrap();
+        let ogv_tex = crate::exact_tessellator::tessellate_exact_brep_to_solid(ogv_ex);
+        assert!(ogv_tex.is_watertight);
+        assert!(((ogv.volume_mm3 - 17_830_601.77) / 17_830_601.77).abs() < 0.001);
+        assert!(((ogv.volume_mm3 - ogv_tex.volume_mm3) / ogv.volume_mm3).abs() < 1e-6);
+
+        // 4. YBC manifold tube preserves exact Torus+Cylinder STEP tessellation & volume
+        let tube = crate::mechanical_features::sweep_ybc_tube_brep(
+            &[
+                nalgebra::Point3::new(0.0, 0.0, 0.0),
+                nalgebra::Point3::new(0.0, 0.0, 145.0),
+                nalgebra::Point3::new(140.0, 0.0, 145.0),
+                nalgebra::Point3::new(140.0, 110.0, 290.0),
+                nalgebra::Point3::new(260.0, 110.0, 290.0),
+            ],
+            8.5,
+            32.0,
+            "24_Fuel_Manifold_Tube_YBC",
+        )
+        .unwrap();
+        assert!(tube.is_watertight);
+        let tube_ex = tube.exact_brep.as_ref().unwrap();
+        assert_eq!(tube_ex.validate_closed_manifold().unwrap(), 0);
+        tube_ex.validate_strict_three_curve_consistency(1e-4).unwrap();
+        let tube_tex = crate::exact_tessellator::tessellate_exact_brep_to_solid(tube_ex);
+        assert!(tube_tex.is_watertight);
+        assert!(((tube.volume_mm3 - tube_tex.volume_mm3) / tube.volume_mm3).abs() < 1e-6);
+
+        // 5. Brake rotor preserves all 10 vent holes in exact_brep (4 base + 10 hole faces = 14)
+        let mut rotor = crate::exact_features::revolve_profile_brep(
+            &[[52.0, -14.0], [175.0, -14.0], [175.0, 14.0], [52.0, 14.0]],
+            [0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            360.0,
+            "30_Brake_Rotor_Slotted",
+        )
+        .unwrap();
+        let expected_rev = std::f64::consts::PI * (175.0 * 175.0 - 52.0 * 52.0) * 28.0;
+        assert!((rotor.volume_mm3 - expected_rev).abs() < 1e-4);
+        for k in 0..10 {
+            let ang = std::f64::consts::TAU * (k as f64 / 10.0);
+            let hole = make_cylinder_brep(
+                7.5,
+                38.0,
+                [130.0 * ang.cos(), -19.0, 130.0 * ang.sin()],
+                [0.0, 1.0, 0.0],
+                "Rotor_Vent_Hole",
+            );
+            rotor = boolean_brep_fast(
+                &rotor,
+                &hole,
+                ConstructiveOpKind::BooleanSubtract,
+                "Rotor_Vent_Hole",
+                false,
+            )
+            .unwrap()
+            .0;
+        }
+        assert!(rotor.is_watertight);
+        assert_eq!(rotor.exact_brep.as_ref().map(|e| e.faces.len()), Some(14));
+        rotor
+            .exact_brep
+            .as_ref()
+            .unwrap()
+            .validate_strict_three_curve_consistency(1e-4)
+            .unwrap();
+
+        // 6. Twisted fan blade kernel volume equals exact NURBS tessellation volume
+        let fan = crate::mechanical_features::twisted_airfoil_blade_brep(
+            182.0,
+            756.0,
+            142.0,
+            205.0,
+            0.045,
+            0.085,
+            14.0,
+            56.0,
+            36.0,
+            16.0,
+            true,
+            "03_Fan_Blade_Twisted_Ti",
+        )
+        .unwrap();
+        assert!(fan.is_watertight);
+        solid_ex = fan.exact_brep.as_ref().unwrap();
+        solid_ex.validate_strict_three_curve_consistency(1e-4).unwrap();
+        let fan_tex = crate::exact_tessellator::tessellate_exact_brep_to_solid(solid_ex);
+        assert!(fan_tex.is_watertight);
+        assert!(((fan.volume_mm3 - fan_tex.volume_mm3) / fan.volume_mm3).abs() < 1e-6);
+
+        // 7. Thickened Class-A bucket seat matches CATIA STEP volume (11,250,018.18 mm^3) within 0.1%
+        let seat_u_secs = vec![
+            vec![[0.0, -210.0, 35.0], [0.0, -135.0, 5.0], [0.0, 0.0, 0.0], [0.0, 135.0, 5.0], [0.0, 210.0, 35.0]],
+            vec![[220.0, -205.0, 45.0], [220.0, -135.0, 12.0], [220.0, 0.0, 8.0], [220.0, 135.0, 12.0], [220.0, 205.0, 45.0]],
+            vec![[420.0, -200.0, 85.0], [420.0, -135.0, 45.0], [420.0, 0.0, 40.0], [420.0, 135.0, 45.0], [420.0, 200.0, 85.0]],
+            vec![[505.0, -195.0, 310.0], [495.0, -125.0, 310.0], [490.0, 0.0, 310.0], [495.0, 125.0, 310.0], [505.0, 195.0, 310.0]],
+            vec![[580.0, -145.0, 585.0], [575.0, -85.0, 585.0], [570.0, 0.0, 585.0], [575.0, 85.0, 585.0], [580.0, 145.0, 585.0]],
+        ];
+        let seat_sheet =
+            crate::class_a_surf::GsdSurfaceSheet::from_loft_sections("Seat", &seat_u_secs, 3, 3)
+                .unwrap();
+        let seat =
+            crate::class_a_surf::exact_thicken_sheet_to_solid(&seat_sheet, 28.0, 18, 18, "seat")
+                .unwrap();
+        assert!(seat.is_watertight);
+        seat.exact_brep
+            .as_ref()
+            .unwrap()
+            .validate_strict_three_curve_consistency(1e-2)
+            .unwrap();
+        assert!(((seat.volume_mm3 - 11_250_018.18) / 11_250_018.18).abs() < 0.001);
     }
 }

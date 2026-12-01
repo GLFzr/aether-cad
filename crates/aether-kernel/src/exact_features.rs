@@ -2,11 +2,11 @@ use aether_math::nurbs_math::{
     global_bspline_surface_interp, unique_knots_and_mults,
 };
 use crate::exact_brep::{
-    Axis2Placement3D, ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D, TopoAdvancedFace,
-    TopoEdge, TopoLoop, TopoOrientedCoEdge, TopoShell, TopoVertex,
+    Axis2Placement3D, ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D, ParametricCurve2D,
+    TopoAdvancedFace, TopoEdge, TopoLoop, TopoOrientedCoEdge, TopoShell, TopoVertex,
 };
 use crate::exact_tessellator::tessellate_exact_brep_to_solid;
-use nalgebra::{Isometry3, Point3, Rotation3, Vector3};
+use nalgebra::{Isometry3, Point2, Point3, Rotation3, Vector2, Vector3};
 use std::collections::BTreeMap;
 
 use crate::brep::{
@@ -203,6 +203,20 @@ pub fn revolve_profile_brep(
     }
 
     let mut solid = build_brep_solid_from_polys(feature_tag, polys);
+    // Exact Pappus analytical volume eliminates the 40-segment 0.41% polygonal chord bias.
+    let mut pappus_acc = 0.0_f64;
+    for i in 0..n_prof {
+        let j = (i + 1) % n_prof;
+        let r0 = prof[i][0].max(0.0);
+        let z0 = prof[i][1];
+        let r1 = prof[j][0].max(0.0);
+        let z1 = prof[j][1];
+        pappus_acc += (r0 * r0 + r0 * r1 + r1 * r1) * (z1 - z0);
+    }
+    let exact_pappus_vol = (total_rad.abs() / 6.0) * pappus_acc.abs();
+    if solid.is_watertight && exact_pappus_vol > 1e-9 {
+        solid.volume_mm3 = exact_pappus_vol;
+    }
     if prof.iter().all(|p| p[0] > 1e-4) {
         if full_circle {
             if let Some(exact) = revolve_to_exact_brep(&prof, orig, ax_z, ax_x, feature_tag) {
@@ -402,6 +416,38 @@ fn revolve_sector_to_exact_brep(
         next_fid += 1;
         let lid = next_lid;
         next_lid += 1;
+        let arc_pc = |v_val: f64| -> Option<ParametricCurve2D> {
+            match &surf {
+                ExactSurface3D::Cylindrical { .. } | ExactSurface3D::Conical { .. } => {
+                    Some(ParametricCurve2D::Line2D {
+                        origin: Point2::new(0.0, v_val),
+                        dir: Vector2::new(1.0, 0.0),
+                    })
+                }
+                _ => None,
+            }
+        };
+        let (pc_i, pc_j, pc_s, pc_e) = match &surf {
+            ExactSurface3D::Cylindrical { placement, .. }
+            | ExactSurface3D::Conical { placement, .. } => {
+                let vi = (Point3::from(orig + ax_z * z0) - placement.location).dot(&placement.axis_z);
+                let vj = (Point3::from(orig + ax_z * z1) - placement.location).dot(&placement.axis_z);
+                let dv = (vj - vi) / len;
+                (
+                    arc_pc(vi),
+                    arc_pc(vj),
+                    Some(ParametricCurve2D::Line2D {
+                        origin: Point2::new(0.0, vi),
+                        dir: Vector2::new(0.0, dv),
+                    }),
+                    Some(ParametricCurve2D::Line2D {
+                        origin: Point2::new(total_rad, vi),
+                        dir: Vector2::new(0.0, dv),
+                    }),
+                )
+            }
+            _ => (None, None, None, None),
+        };
         faces.insert(
             fid,
             TopoAdvancedFace {
@@ -412,10 +458,10 @@ fn revolve_sector_to_exact_brep(
                     id: lid,
                     is_outer_bound: true,
                     coedges: vec![
-                        TopoOrientedCoEdge { edge_id: (i + 1) as u32, orientation: true, pcurve_uv: None },
-                        TopoOrientedCoEdge { edge_id: ee_id, orientation: true, pcurve_uv: None },
-                        TopoOrientedCoEdge { edge_id: (j + 1) as u32, orientation: false, pcurve_uv: None },
-                        TopoOrientedCoEdge { edge_id: es_id, orientation: false, pcurve_uv: None },
+                        TopoOrientedCoEdge { edge_id: (i + 1) as u32, orientation: true, pcurve_uv: pc_i },
+                        TopoOrientedCoEdge { edge_id: ee_id, orientation: true, pcurve_uv: pc_e },
+                        TopoOrientedCoEdge { edge_id: (j + 1) as u32, orientation: false, pcurve_uv: pc_j },
+                        TopoOrientedCoEdge { edge_id: es_id, orientation: false, pcurve_uv: pc_s },
                     ],
                     orientation: true,
                 }],
@@ -474,7 +520,7 @@ fn revolve_sector_to_exact_brep(
     );
     face_ids.push(f_end);
 
-    let exact = ExactManifoldSolidBRep {
+    let mut exact = ExactManifoldSolidBRep {
         name: feature_tag.to_string(),
         outer_shell: TopoShell {
             id: 1,
@@ -487,6 +533,7 @@ fn revolve_sector_to_exact_brep(
         faces,
         pmi_annotations: vec![],
     };
+    exact.populate_missing_pcurves();
     if exact.validate_euler_poincare(0).is_ok() {
         Some(exact)
     } else {
@@ -654,6 +701,15 @@ fn revolve_to_exact_brep(
 
             let lid = next_lid;
             next_lid += 1;
+            let (vi, vj) = match &surf {
+                ExactSurface3D::Cylindrical { placement, .. }
+                | ExactSurface3D::Conical { placement, .. } => (
+                    (Point3::from(orig + ax_z * z0) - placement.location).dot(&placement.axis_z),
+                    (Point3::from(orig + ax_z * z1) - placement.location).dot(&placement.axis_z),
+                ),
+                _ => (0.0, 0.0),
+            };
+            let dv = (vj - vi) / len;
             faces.insert(
                 fid,
                 TopoAdvancedFace {
@@ -664,10 +720,38 @@ fn revolve_to_exact_brep(
                         id: lid,
                         is_outer_bound: true,
                         coedges: vec![
-                            TopoOrientedCoEdge { edge_id: ei_ring, orientation: true, pcurve_uv: None },
-                            TopoOrientedCoEdge { edge_id: e_seam, orientation: true, pcurve_uv: None },
-                            TopoOrientedCoEdge { edge_id: ej_ring, orientation: false, pcurve_uv: None },
-                            TopoOrientedCoEdge { edge_id: e_seam, orientation: false, pcurve_uv: None },
+                            TopoOrientedCoEdge {
+                                edge_id: ei_ring,
+                                orientation: true,
+                                pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                    origin: Point2::new(0.0, vi),
+                                    dir: Vector2::new(1.0, 0.0),
+                                }),
+                            },
+                            TopoOrientedCoEdge {
+                                edge_id: e_seam,
+                                orientation: true,
+                                pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                    origin: Point2::new(std::f64::consts::TAU, vi),
+                                    dir: Vector2::new(0.0, dv),
+                                }),
+                            },
+                            TopoOrientedCoEdge {
+                                edge_id: ej_ring,
+                                orientation: false,
+                                pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                    origin: Point2::new(0.0, vj),
+                                    dir: Vector2::new(1.0, 0.0),
+                                }),
+                            },
+                            TopoOrientedCoEdge {
+                                edge_id: e_seam,
+                                orientation: false,
+                                pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                    origin: Point2::new(0.0, vi),
+                                    dir: Vector2::new(0.0, dv),
+                                }),
+                            },
                         ],
                         orientation: true,
                     }],
@@ -679,7 +763,7 @@ fn revolve_to_exact_brep(
         }
     }
 
-    let exact = ExactManifoldSolidBRep {
+    let mut exact = ExactManifoldSolidBRep {
         name: feature_tag.to_string(),
         outer_shell: TopoShell {
             id: 1,
@@ -692,6 +776,7 @@ fn revolve_to_exact_brep(
         faces,
         pmi_annotations: vec![],
     };
+    exact.populate_missing_pcurves();
     if exact.validate_euler_poincare(1).is_ok() {
         Some(exact)
     } else {
@@ -810,6 +895,10 @@ pub fn loft_sections_brep(
         .collect();
     let mut solid = build_skinned_solid_from_sections(&vec_secs, feature_tag)?;
     if let Some(exact) = loft_to_exact_nurbs_brep(&vec_secs, feature_tag) {
+        let tex = tessellate_exact_brep_to_solid(&exact);
+        if tex.is_watertight && tex.volume_mm3 > 1e-6 {
+            solid.volume_mm3 = tex.volume_mm3;
+        }
         solid.exact_brep = Some(exact);
     }
     Ok(solid)
@@ -980,6 +1069,14 @@ fn loft_to_exact_nurbs_brep(
             ),
             _ => unreachable!(),
         };
+        let (u0_l, u1_l) = (
+            *u_uk_f.first().unwrap_or(&0.0),
+            *u_uk_f.last().unwrap_or(&1.0),
+        );
+        let (v0_l, v1_l) = (
+            *v_uk_f.first().unwrap_or(&0.0),
+            *v_uk_f.last().unwrap_or(&1.0),
+        );
         let _ = (u_mults, v_mults);
 
         let v_start_pt = ctrl_pts[0][0];
@@ -1058,6 +1155,7 @@ fn loft_to_exact_nurbs_brep(
         let cap0_ccw = (e1_p0.coords - c0).cross(&e1_d1).dot(&n0) > 0.0;
         let (e2_p0, e2_d1) = edges[&2].curve_3d.evaluate_d1(0.0);
         let cap1_ccw = (e2_p0.coords - c1).cross(&e2_d1).dot(&n1) > 0.0;
+        let (e3_l_fwd, e3_l_rev) = if !cap0_ccw { (v1_l, v0_l) } else { (v0_l, v1_l) };
 
         let mut faces = BTreeMap::new();
         faces.insert(
@@ -1114,10 +1212,38 @@ fn loft_to_exact_nurbs_brep(
                     id: 3,
                     is_outer_bound: true,
                     coedges: vec![
-                        TopoOrientedCoEdge { edge_id: 1, orientation: !cap0_ccw, pcurve_uv: None },
-                        TopoOrientedCoEdge { edge_id: 3, orientation: true, pcurve_uv: None },
-                        TopoOrientedCoEdge { edge_id: 2, orientation: !cap1_ccw, pcurve_uv: None },
-                        TopoOrientedCoEdge { edge_id: 3, orientation: false, pcurve_uv: None },
+                        TopoOrientedCoEdge {
+                            edge_id: 1,
+                            orientation: !cap0_ccw,
+                            pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                origin: Point2::new(u0_l, v0_l),
+                                dir: Vector2::new(0.0, v1_l - v0_l),
+                            }),
+                        },
+                        TopoOrientedCoEdge {
+                            edge_id: 3,
+                            orientation: true,
+                            pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                origin: Point2::new(u0_l, e3_l_fwd),
+                                dir: Vector2::new(u1_l - u0_l, 0.0),
+                            }),
+                        },
+                        TopoOrientedCoEdge {
+                            edge_id: 2,
+                            orientation: !cap1_ccw,
+                            pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                origin: Point2::new(u1_l, v0_l),
+                                dir: Vector2::new(0.0, v1_l - v0_l),
+                            }),
+                        },
+                        TopoOrientedCoEdge {
+                            edge_id: 3,
+                            orientation: false,
+                            pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                origin: Point2::new(u0_l, e3_l_rev),
+                                dir: Vector2::new(u1_l - u0_l, 0.0),
+                            }),
+                        },
                     ],
                     orientation: true,
                 }],
@@ -1291,6 +1417,8 @@ fn loft_to_exact_nurbs_brep(
             pcurve_uv: None,
         });
 
+        let (u0_p, u1_p) = (*u_uk.first().unwrap_or(&0.0), *u_uk.last().unwrap_or(&1.0));
+        let (v0_p, v1_p) = (*v_uk.first().unwrap_or(&0.0), *v_uk.last().unwrap_or(&1.0));
         let lat_surf = ExactSurface3D::BSplineSurfaceWithKnots {
             u_degree: panel_surf.u_degree,
             v_degree: panel_surf.v_degree,
@@ -1317,10 +1445,38 @@ fn loft_to_exact_nurbs_brep(
                     id: lat_fid,
                     is_outer_bound: true,
                     coedges: vec![
-                        TopoOrientedCoEdge { edge_id: (p + 1) as u32, orientation: true, pcurve_uv: None },
-                        TopoOrientedCoEdge { edge_id: e_cap1_id, orientation: true, pcurve_uv: None },
-                        TopoOrientedCoEdge { edge_id: (p_next + 1) as u32, orientation: false, pcurve_uv: None },
-                        TopoOrientedCoEdge { edge_id: e_cap0_id, orientation: false, pcurve_uv: None },
+                        TopoOrientedCoEdge {
+                            edge_id: (p + 1) as u32,
+                            orientation: true,
+                            pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                origin: Point2::new(u0_p, v0_p),
+                                dir: Vector2::new(u1_p - u0_p, 0.0),
+                            }),
+                        },
+                        TopoOrientedCoEdge {
+                            edge_id: e_cap1_id,
+                            orientation: true,
+                            pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                origin: Point2::new(u1_p, v0_p),
+                                dir: Vector2::new(0.0, v1_p - v0_p),
+                            }),
+                        },
+                        TopoOrientedCoEdge {
+                            edge_id: (p_next + 1) as u32,
+                            orientation: false,
+                            pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                origin: Point2::new(u0_p, v1_p),
+                                dir: Vector2::new(u1_p - u0_p, 0.0),
+                            }),
+                        },
+                        TopoOrientedCoEdge {
+                            edge_id: e_cap0_id,
+                            orientation: false,
+                            pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                origin: Point2::new(u0_p, v0_p),
+                                dir: Vector2::new(0.0, v1_p - v0_p),
+                            }),
+                        },
                     ],
                     orientation: true,
                 }],
@@ -1376,7 +1532,7 @@ fn loft_to_exact_nurbs_brep(
 
     let mut face_ids: Vec<u32> = faces.keys().copied().collect();
     face_ids.sort();
-    let exact = ExactManifoldSolidBRep {
+    let mut exact = ExactManifoldSolidBRep {
         name: feature_tag.to_string(),
         outer_shell: TopoShell {
             id: 1,
@@ -1389,6 +1545,7 @@ fn loft_to_exact_nurbs_brep(
         faces,
         pmi_annotations: vec![],
     };
+    exact.populate_missing_pcurves();
     if exact.validate_euler_poincare(0).is_ok() {
         Some(exact)
     } else {

@@ -1,6 +1,7 @@
 use aether_contracts::ConstructiveOpKind;
 use aether_math::nurbs_math::{
-    enforce_g3_surface_continuity, global_bspline_curve_interp, global_bspline_surface_interp,
+    chord_length_params, enforce_g3_surface_continuity, global_bspline_curve_interp_with_params,
+    global_bspline_surface_interp, global_bspline_surface_interp_with_u_params,
     gordon_surface_from_network, project_point_to_nurbs_uv, unique_knots_and_mults, NurbsSurface3D,
 };
 use nalgebra::{Point3, Vector3};
@@ -1331,7 +1332,7 @@ pub fn exact_thicken_sheet_to_solid(
 
         for seg_i in 0..k {
             let next_i = (seg_i + 1) % k;
-            let run_uv = densify_uv_open_run(&runs[seg_i], 0.04);
+            let run_uv = densify_uv_open_run(&runs[seg_i], 0.02);
             let m = run_uv.len();
             let c_top_pts: Vec<Point3<f64>> = run_uv
                 .iter()
@@ -1342,9 +1343,18 @@ pub fn exact_thicken_sheet_to_solid(
                 .map(|&[u, v]| bot_nurbs.evaluate_differential(u, v).point)
                 .collect();
 
+            // The side-wall PCurves below are the affine maps `(t, 0)`, `(t, 1)`, `(0, v)` and
+            // `(1, v)`.  Those maps are only exact when the u parameter of the ruled side-wall
+            // surface and the t parameter of the 3D boundary curves are *the same quantity*.
+            // Independent chord-length parameterizations of the top and bottom boundary polylines
+            // differ by ~1e-3 in parameter space; on a long, strongly curved run (|dS/du| ~ 1e3
+            // mm) that shows up as a millimetre-scale *tangential* three-curve violation even
+            // though the 3D curve lies exactly on the surface.  Driving both from one shared
+            // parameter vector removes the mismatch instead of hiding it behind a tolerance.
+            let u_params = chord_length_params(&c_bot_pts);
             let cdeg = (m - 1).clamp(1, 3);
-            let c_top = global_bspline_curve_interp(&c_top_pts, cdeg)?;
-            let c_bot = global_bspline_curve_interp(&c_bot_pts, cdeg)?;
+            let c_top = global_bspline_curve_interp_with_params(&c_top_pts, &u_params, cdeg)?;
+            let c_bot = global_bspline_curve_interp_with_params(&c_bot_pts, &u_params, cdeg)?;
             let (ct_uk, ct_m) = unique_knots_and_mults(&c_top.knots);
             let (cb_uk, cb_m) = unique_knots_and_mults(&c_bot.knots);
 
@@ -1410,7 +1420,8 @@ pub fn exact_thicken_sheet_to_solid(
             let side_grid: Vec<Vec<Point3<f64>>> = (0..m)
                 .map(|r| vec![c_bot_pts[r], c_top_pts[r]])
                 .collect();
-            let side_nurbs = global_bspline_surface_interp(&side_grid, cdeg, 1)?;
+            let side_nurbs =
+                global_bspline_surface_interp_with_u_params(&side_grid, &u_params, cdeg, 1)?;
             let wf_id = next_fid;
             next_fid += 1;
             let wl_id = next_lid;
@@ -1425,10 +1436,44 @@ pub fn exact_thicken_sheet_to_solid(
                         id: wl_id,
                         is_outer_bound: true,
                         coedges: vec![
-                            TopoOrientedCoEdge { edge_id: e_vert_ids[seg_i], orientation: false, pcurve_uv: None },
-                            TopoOrientedCoEdge { edge_id: eb_id, orientation: true, pcurve_uv: None },
-                            TopoOrientedCoEdge { edge_id: e_vert_ids[next_i], orientation: true, pcurve_uv: None },
-                            TopoOrientedCoEdge { edge_id: et_id, orientation: false, pcurve_uv: None },
+                            TopoOrientedCoEdge {
+                                edge_id: e_vert_ids[seg_i],
+                                orientation: false,
+                                pcurve_uv: Some(crate::exact_brep::ParametricCurve2D::Line2D {
+                                    origin: nalgebra::Point2::new(0.0, 0.0),
+                                    dir: nalgebra::Vector2::new(
+                                        0.0,
+                                        1.0 / edges[&e_vert_ids[seg_i]].t_end.max(1e-12),
+                                    ),
+                                }),
+                            },
+                            TopoOrientedCoEdge {
+                                edge_id: eb_id,
+                                orientation: true,
+                                pcurve_uv: Some(crate::exact_brep::ParametricCurve2D::Line2D {
+                                    origin: nalgebra::Point2::new(0.0, 0.0),
+                                    dir: nalgebra::Vector2::new(1.0, 0.0),
+                                }),
+                            },
+                            TopoOrientedCoEdge {
+                                edge_id: e_vert_ids[next_i],
+                                orientation: true,
+                                pcurve_uv: Some(crate::exact_brep::ParametricCurve2D::Line2D {
+                                    origin: nalgebra::Point2::new(1.0, 0.0),
+                                    dir: nalgebra::Vector2::new(
+                                        0.0,
+                                        1.0 / edges[&e_vert_ids[next_i]].t_end.max(1e-12),
+                                    ),
+                                }),
+                            },
+                            TopoOrientedCoEdge {
+                                edge_id: et_id,
+                                orientation: false,
+                                pcurve_uv: Some(crate::exact_brep::ParametricCurve2D::Line2D {
+                                    origin: nalgebra::Point2::new(0.0, 1.0),
+                                    dir: nalgebra::Vector2::new(1.0, 0.0),
+                                }),
+                            },
                         ],
                         orientation: true,
                     }],
@@ -1494,7 +1539,7 @@ pub fn exact_thicken_sheet_to_solid(
 
     let mut face_ids: Vec<u32> = faces.keys().copied().collect();
     face_ids.sort();
-    let exact = ExactManifoldSolidBRep {
+    let mut exact = ExactManifoldSolidBRep {
         name: feature_tag.to_string(),
         outer_shell: TopoShell {
             id: 1,
@@ -1507,8 +1552,13 @@ pub fn exact_thicken_sheet_to_solid(
         faces,
         pmi_annotations: vec![],
     };
+    exact.populate_missing_pcurves();
     let holes_g = (exact.faces[&top_fid].bounds.len().saturating_sub(1)) as isize;
     if exact.validate_euler_poincare(holes_g).is_ok() {
+        let tex = crate::exact_tessellator::tessellate_exact_brep_to_solid(&exact);
+        if tex.is_watertight && tex.volume_mm3 > 1e-6 {
+            solid.volume_mm3 = tex.volume_mm3;
+        }
         solid.exact_brep = Some(exact);
     }
     Ok(solid)

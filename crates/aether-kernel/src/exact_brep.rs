@@ -68,6 +68,11 @@ pub enum ParametricCurve2D {
         center: Point2<f64>,
         radius: f64,
     },
+    Ellipse2D {
+        center: Point2<f64>,
+        axis_u: Vector2<f64>,
+        axis_v: Vector2<f64>,
+    },
     BSplineCurve2D {
         degree: usize,
         control_points: Vec<Point2<f64>>,
@@ -85,6 +90,14 @@ impl ParametricCurve2D {
             Self::Circle2D { center, radius } => {
                 let (s, c) = t.sin_cos();
                 Point2::new(center.x + radius * c, center.y + radius * s)
+            }
+            Self::Ellipse2D {
+                center,
+                axis_u,
+                axis_v,
+            } => {
+                let (s, c) = t.sin_cos();
+                *center + *axis_u * c + *axis_v * s
             }
             Self::BSplineCurve2D {
                 degree,
@@ -371,6 +384,435 @@ pub fn flatten_knot_vector(unique_knots: &[f64], mults: &[usize]) -> Vec<f64> {
         }
     }
     flat
+}
+
+fn wrap_near_angle(u: f64, ref_u: f64) -> f64 {
+    let mut out = u;
+    while out - ref_u > std::f64::consts::PI {
+        out -= std::f64::consts::TAU;
+    }
+    while out - ref_u < -std::f64::consts::PI {
+        out += std::f64::consts::TAU;
+    }
+    out
+}
+
+impl ExactSurface3D {
+    /// Project a 3D point onto `(u, v)` surface parameters using closed-form inversion for
+    /// analytical surfaces and damped Gauss-Newton inversion for NURBS surfaces.
+    pub fn project_point_to_uv(&self, pt: Point3<f64>) -> (f64, f64) {
+        match self {
+            Self::Plane { placement } => {
+                let rel = pt - placement.location;
+                (
+                    rel.dot(&placement.ref_direction_x),
+                    rel.dot(&placement.axis_y()),
+                )
+            }
+            Self::Cylindrical { placement, .. } | Self::Conical { placement, .. } => {
+                let rel = pt - placement.location;
+                let v = rel.dot(&placement.axis_z);
+                let mut u = rel
+                    .dot(&placement.axis_y())
+                    .atan2(rel.dot(&placement.ref_direction_x));
+                if u < -1e-12 {
+                    u += std::f64::consts::TAU;
+                } else if u < 0.0 {
+                    u = 0.0;
+                }
+                (u, v)
+            }
+            Self::Spherical { placement, .. } => {
+                let rel = pt - placement.location;
+                let x = rel.dot(&placement.ref_direction_x);
+                let y = rel.dot(&placement.axis_y());
+                let z = rel.dot(&placement.axis_z);
+                let mut u = y.atan2(x);
+                if u < -1e-12 {
+                    u += std::f64::consts::TAU;
+                } else if u < 0.0 {
+                    u = 0.0;
+                }
+                let v = z.atan2(x.hypot(y));
+                (u, v)
+            }
+            Self::Toroidal {
+                placement,
+                major_radius,
+                ..
+            } => {
+                let rel = pt - placement.location;
+                let x = rel.dot(&placement.ref_direction_x);
+                let y = rel.dot(&placement.axis_y());
+                let z = rel.dot(&placement.axis_z);
+                let mut u = y.atan2(x);
+                if u < -1e-12 {
+                    u += std::f64::consts::TAU;
+                } else if u < 0.0 {
+                    u = 0.0;
+                }
+                let mut v = z.atan2(x.hypot(y) - *major_radius);
+                if v < -1e-12 {
+                    v += std::f64::consts::TAU;
+                } else if v < 0.0 {
+                    v = 0.0;
+                }
+                (u, v)
+            }
+            Self::BSplineSurfaceWithKnots {
+                u_unique_knots,
+                v_unique_knots,
+                ..
+            } => {
+                let u_min = *u_unique_knots.first().unwrap_or(&0.0);
+                let u_max = *u_unique_knots.last().unwrap_or(&1.0);
+                let v_min = *v_unique_knots.first().unwrap_or(&0.0);
+                let v_max = *v_unique_knots.last().unwrap_or(&1.0);
+                let grid = 16usize;
+                let mut best_u = 0.5 * (u_min + u_max);
+                let mut best_v = 0.5 * (v_min + v_max);
+                let mut best_d2 = f64::MAX;
+                for iu in 0..=grid {
+                    let u = u_min + (iu as f64 / grid as f64) * (u_max - u_min);
+                    for iv in 0..=grid {
+                        let v = v_min + (iv as f64 / grid as f64) * (v_max - v_min);
+                        let (ps, _, _, _) = self.evaluate_d1(u, v);
+                        let d2 = (pt - ps).norm_squared();
+                        if d2 < best_d2 {
+                            best_d2 = d2;
+                            best_u = u;
+                            best_v = v;
+                        }
+                    }
+                }
+                let mut u = best_u;
+                let mut v = best_v;
+                for _ in 0..14 {
+                    let (ps, su, sv, _) = self.evaluate_d1(u, v);
+                    let r = pt - ps;
+                    let r2 = r.norm_squared();
+                    if r2 < 1e-20 {
+                        break;
+                    }
+                    let e = su.dot(&su);
+                    let f = su.dot(&sv);
+                    let g = sv.dot(&sv);
+                    let det = e * g - f * f;
+                    if det.abs() < 1e-22 {
+                        break;
+                    }
+                    let rhs_u = su.dot(&r);
+                    let rhs_v = sv.dot(&r);
+                    let du = (g * rhs_u - f * rhs_v) / det;
+                    let dv = (e * rhs_v - f * rhs_u) / det;
+                    let mut alpha = 1.0;
+                    let mut accepted = false;
+                    while alpha >= 1.0 / 32.0 {
+                        let nu = (u + alpha * du).clamp(u_min, u_max);
+                        let nv = (v + alpha * dv).clamp(v_min, v_max);
+                        let (np, _, _, _) = self.evaluate_d1(nu, nv);
+                        if (pt - np).norm_squared() <= r2 + 1e-18 {
+                            u = nu;
+                            v = nv;
+                            accepted = true;
+                            break;
+                        }
+                        alpha *= 0.5;
+                    }
+                    if !accepted || (du * du + dv * dv).sqrt() < 1e-11 {
+                        break;
+                    }
+                }
+                (u, v)
+            }
+        }
+    }
+}
+
+fn solve_linear_system(mut a: Vec<Vec<f64>>, mut b: Vec<f64>) -> Option<Vec<f64>> {
+    let n = b.len();
+    for col in 0..n {
+        let mut piv = col;
+        let mut max_v = a[col][col].abs();
+        for (offset, row) in a[(col + 1)..].iter().enumerate() {
+            let v = row[col].abs();
+            if v > max_v {
+                max_v = v;
+                piv = col + 1 + offset;
+            }
+        }
+        if max_v < 1e-16 {
+            return None;
+        }
+        if piv != col {
+            a.swap(col, piv);
+            b.swap(col, piv);
+        }
+        let inv = 1.0 / a[col][col];
+        for val in a[col][col..].iter_mut() {
+            *val *= inv;
+        }
+        b[col] *= inv;
+        let pivot_row = a[col].clone();
+        let b_col = b[col];
+        for (row_idx, row) in a.iter_mut().enumerate() {
+            if row_idx == col {
+                continue;
+            }
+            let factor = row[col];
+            if factor.abs() > 1e-18 {
+                for (val, pv) in row[col..].iter_mut().zip(pivot_row[col..].iter()) {
+                    *val -= factor * pv;
+                }
+                b[row_idx] -= factor * b_col;
+            }
+        }
+    }
+    Some(b)
+}
+
+/// Interpolate a smooth clamped cubic `BSplineCurve2D` over parameters `ts[0..n]` -> `uvs[0..n]`.
+pub fn interpolate_cubic_bspline_2d(ts: &[f64], uvs: &[Point2<f64>]) -> ParametricCurve2D {
+    let n = ts.len().min(uvs.len());
+    if n < 2 {
+        return ParametricCurve2D::Line2D {
+            origin: uvs.first().copied().unwrap_or_else(Point2::origin),
+            dir: Vector2::zeros(),
+        };
+    }
+    if n == 2 {
+        let dt = (ts[1] - ts[0]).abs().max(1e-12);
+        let dir = (uvs[1] - uvs[0]) / dt;
+        return ParametricCurve2D::Line2D {
+            origin: uvs[0] - dir * ts[0],
+            dir,
+        };
+    }
+    let deg = if n >= 4 { 3 } else { n - 1 };
+    let t0 = ts[0];
+    let t1 = ts[n - 1];
+    let mut unique_knots = Vec::new();
+    let mut mults = Vec::new();
+    unique_knots.push(t0);
+    mults.push(deg + 1);
+    if n > deg + 1 {
+        for j in 1..=(n - deg - 1) {
+            let mut sum = 0.0;
+            for k in 0..deg {
+                sum += ts[j + k];
+            }
+            unique_knots.push(sum / deg as f64);
+            mults.push(1);
+        }
+    }
+    unique_knots.push(t1);
+    mults.push(deg + 1);
+    let flat = flatten_knot_vector(&unique_knots, &mults);
+    let mut mat = vec![vec![0.0; n]; n];
+    for (row, &t) in ts.iter().take(n).enumerate() {
+        let tc = t.clamp(flat[deg], flat[n]);
+        let span = find_span(n - 1, deg, tc, &flat);
+        let ders = ders_basis_funs(span, tc, deg, &flat, 0);
+        for (j, &val) in ders[0].iter().enumerate().take(deg + 1) {
+            mat[row][span - deg + j] = val;
+        }
+    }
+    let rhs_u: Vec<f64> = uvs.iter().take(n).map(|p| p.x).collect();
+    let rhs_v: Vec<f64> = uvs.iter().take(n).map(|p| p.y).collect();
+    if let (Some(cu), Some(cv)) = (
+        solve_linear_system(mat.clone(), rhs_u),
+        solve_linear_system(mat, rhs_v),
+    ) {
+        let control_points = (0..n).map(|i| Point2::new(cu[i], cv[i])).collect();
+        return ParametricCurve2D::BSplineCurve2D {
+            degree: deg,
+            control_points,
+            weights: None,
+            knots: unique_knots,
+            multiplicities: mults,
+        };
+    }
+    ParametricCurve2D::BSplineCurve2D {
+        degree: 1,
+        control_points: uvs[..n].to_vec(),
+        weights: None,
+        knots: ts[..n].to_vec(),
+        multiplicities: {
+            let mut m = vec![1; n];
+            m[0] = 2;
+            m[n - 1] = 2;
+            m
+        },
+    }
+}
+
+/// Synthesize a parametric 2D UV trim curve for `edge` lying on `surface`, preserving
+/// exact `[edge.t_start, edge.t_end]` parameterization.
+pub fn synthesize_pcurve_for_edge(surf: &ExactSurface3D, edge: &TopoEdge) -> ParametricCurve2D {
+    let t0 = edge.t_start;
+    let t1 = edge.t_end;
+    match (surf, &edge.curve_3d) {
+        (ExactSurface3D::Plane { placement }, ExactCurve3D::Line { origin, dir }) => {
+            let rel = *origin - placement.location;
+            let x_ax = placement.ref_direction_x;
+            let y_ax = placement.axis_y();
+            ParametricCurve2D::Line2D {
+                origin: Point2::new(rel.dot(&x_ax), rel.dot(&y_ax)),
+                dir: Vector2::new(dir.dot(&x_ax), dir.dot(&y_ax)),
+            }
+        }
+        (ExactSurface3D::Plane { placement }, ExactCurve3D::Circle { placement: cp, radius }) => {
+            let x_ax = placement.ref_direction_x;
+            let y_ax = placement.axis_y();
+            let rel = cp.location - placement.location;
+            let center = Point2::new(rel.dot(&x_ax), rel.dot(&y_ax));
+            let cx = cp.ref_direction_x;
+            let cy = cp.axis_y();
+            let axis_u = Vector2::new(cx.dot(&x_ax) * (*radius), cx.dot(&y_ax) * (*radius));
+            let axis_v = Vector2::new(cy.dot(&x_ax) * (*radius), cy.dot(&y_ax) * (*radius));
+            if (axis_u.x - *radius).abs() < 1e-9
+                && axis_u.y.abs() < 1e-9
+                && axis_v.x.abs() < 1e-9
+                && (axis_v.y - *radius).abs() < 1e-9
+            {
+                ParametricCurve2D::Circle2D {
+                    center,
+                    radius: *radius,
+                }
+            } else {
+                ParametricCurve2D::Ellipse2D {
+                    center,
+                    axis_u,
+                    axis_v,
+                }
+            }
+        }
+        (
+            ExactSurface3D::Plane { placement },
+            ExactCurve3D::Ellipse {
+                placement: ep,
+                semi_axis_1,
+                semi_axis_2,
+            },
+        ) => {
+            let x_ax = placement.ref_direction_x;
+            let y_ax = placement.axis_y();
+            let rel = ep.location - placement.location;
+            let center = Point2::new(rel.dot(&x_ax), rel.dot(&y_ax));
+            let ex = ep.ref_direction_x;
+            let ey = ep.axis_y();
+            ParametricCurve2D::Ellipse2D {
+                center,
+                axis_u: Vector2::new(ex.dot(&x_ax) * (*semi_axis_1), ex.dot(&y_ax) * (*semi_axis_1)),
+                axis_v: Vector2::new(ey.dot(&x_ax) * (*semi_axis_2), ey.dot(&y_ax) * (*semi_axis_2)),
+            }
+        }
+        (
+            ExactSurface3D::Plane { placement },
+            ExactCurve3D::BSplineWithKnots {
+                degree,
+                control_points,
+                weights,
+                unique_knots,
+                knot_multiplicities,
+                ..
+            },
+        ) => {
+            let x_ax = placement.ref_direction_x;
+            let y_ax = placement.axis_y();
+            let pts_2d = control_points
+                .iter()
+                .map(|p| {
+                    let rel = *p - placement.location;
+                    Point2::new(rel.dot(&x_ax), rel.dot(&y_ax))
+                })
+                .collect();
+            ParametricCurve2D::BSplineCurve2D {
+                degree: *degree,
+                control_points: pts_2d,
+                weights: weights.clone(),
+                knots: unique_knots.clone(),
+                multiplicities: knot_multiplicities.clone(),
+            }
+        }
+        (
+            ExactSurface3D::Cylindrical { placement: sp, .. }
+            | ExactSurface3D::Conical { placement: sp, .. },
+            ExactCurve3D::Line { origin, dir },
+        ) => {
+            let t_mid = 0.5 * (t0 + t1);
+            let (p_mid, _) = edge.curve_3d.evaluate_d1(t_mid);
+            let rel_m = p_mid - sp.location;
+            let mut u0 = rel_m.dot(&sp.axis_y()).atan2(rel_m.dot(&sp.ref_direction_x));
+            if u0 < -1e-12 {
+                u0 += std::f64::consts::TAU;
+            } else if u0 < 0.0 {
+                u0 = 0.0;
+            }
+            let v0 = (*origin - sp.location).dot(&sp.axis_z);
+            let dv = dir.dot(&sp.axis_z);
+            ParametricCurve2D::Line2D {
+                origin: Point2::new(u0, v0),
+                dir: Vector2::new(0.0, dv),
+            }
+        }
+        (
+            ExactSurface3D::Cylindrical { placement: sp, .. }
+            | ExactSurface3D::Conical { placement: sp, .. },
+            ExactCurve3D::Circle { placement: cp, .. },
+        ) if cp.axis_z.dot(&sp.axis_z).abs() > 1.0 - 1e-6 => {
+            let s = if cp.axis_z.dot(&sp.axis_z) >= 0.0 {
+                1.0
+            } else {
+                -1.0
+            };
+            let mut u0 = cp
+                .ref_direction_x
+                .dot(&sp.axis_y())
+                .atan2(cp.ref_direction_x.dot(&sp.ref_direction_x));
+            if u0 < -1e-12 {
+                u0 += std::f64::consts::TAU;
+            } else if u0 < 0.0 {
+                u0 = 0.0;
+            }
+            let v0 = (cp.location - sp.location).dot(&sp.axis_z);
+            ParametricCurve2D::Line2D {
+                origin: Point2::new(u0, v0),
+                dir: Vector2::new(s, 0.0),
+            }
+        }
+        _ => {
+            let (u_per, v_per) = match surf {
+                ExactSurface3D::Cylindrical { .. } | ExactSurface3D::Conical { .. } => (true, false),
+                ExactSurface3D::Spherical { .. } => (true, false),
+                ExactSurface3D::Toroidal { .. } => (true, true),
+                ExactSurface3D::BSplineSurfaceWithKnots {
+                    u_closed, v_closed, ..
+                } => (*u_closed, *v_closed),
+                _ => (false, false),
+            };
+            let samples = 49usize;
+            let mut ts = Vec::with_capacity(samples);
+            let mut uvs: Vec<Point2<f64>> = Vec::with_capacity(samples);
+            for k in 0..samples {
+                let s = k as f64 / (samples - 1) as f64;
+                let t = t0 + s * (t1 - t0);
+                let (p3, _) = edge.curve_3d.evaluate_d1(t);
+                let (mut u, mut v) = surf.project_point_to_uv(p3);
+                if let Some(&prev) = uvs.last() {
+                    if u_per {
+                        u = wrap_near_angle(u, prev.x);
+                    }
+                    if v_per {
+                        v = wrap_near_angle(v, prev.y);
+                    }
+                }
+                ts.push(t);
+                uvs.push(Point2::new(u, v));
+            }
+            interpolate_cubic_bspline_2d(&ts, &uvs)
+        }
+    }
 }
 
 pub fn eval_rational_bspline_curve_d1(
@@ -743,8 +1185,26 @@ impl ExactManifoldSolidBRep {
         Ok(genus)
     }
 
-    /// Verify Three-Curve Consistency invariant for every CoEdge carrying a PCurve2D:
-    /// ||C_3D(t) - S(u(t), v(t))||_2 <= tol.
+    /// Populate `pcurve_uv` on any CoEdge currently holding `None` by synthesizing an
+    /// exact analytical or high-order spline 2D PCurve matching the face surface and 3D curve.
+    pub fn populate_missing_pcurves(&mut self) {
+        for face in self.faces.values_mut() {
+            for lp in &mut face.bounds {
+                for ce in &mut lp.coedges {
+                    if ce.pcurve_uv.is_none() {
+                        if let Some(edge) = self.edges.get(&ce.edge_id) {
+                            ce.pcurve_uv = Some(synthesize_pcurve_for_edge(&face.surface, edge));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Verify Three-Curve Consistency invariant for every CoEdge:
+    /// `||C_3D(t) - S(u(t), v(t))||_2 <= tol`.
+    /// CoEdges with `pcurve_uv: None` are NOT silently skipped: the 3D curve is projected onto the
+    /// face's underlying surface by surface type and verified to lie on the surface within `max_tol_mm`.
     pub fn validate_three_curve_consistency(&self, max_tol_mm: f64) -> Result<f64, String> {
         let mut worst = 0.0f64;
         for face in self.faces.values() {
@@ -754,28 +1214,55 @@ impl ExactManifoldSolidBRep {
                         .edges
                         .get(&ce.edge_id)
                         .ok_or_else(|| format!("Missing edge {}", ce.edge_id))?;
-                    if let Some(pc) = &ce.pcurve_uv {
-                        let samples = 16;
-                        for k in 0..=samples {
-                            let s = k as f64 / samples as f64;
-                            let t = edge.t_start + s * (edge.t_end - edge.t_start);
-                            let (p3, _) = edge.curve_3d.evaluate_d1(t);
-                            let uv = pc.evaluate(t);
-                            let (ps, _, _, _) = face.surface.evaluate_d1(uv.x, uv.y);
-                            let err = (p3 - ps).norm();
-                            worst = worst.max(err);
-                            if err > max_tol_mm {
-                                return Err(format!(
-                                    "Three-curve consistency violation on face {} edge {} at t={}: err={} > tol={}",
-                                    face.id, edge.id, t, err, max_tol_mm
-                                ));
+                    let samples = 16;
+                    for k in 0..=samples {
+                        let s = k as f64 / samples as f64;
+                        let t = edge.t_start + s * (edge.t_end - edge.t_start);
+                        let (p3, _) = edge.curve_3d.evaluate_d1(t);
+                        let (u, v) = match &ce.pcurve_uv {
+                            Some(pc) => {
+                                let uv = pc.evaluate(t);
+                                (uv.x, uv.y)
                             }
+                            None => face.surface.project_point_to_uv(p3),
+                        };
+                        let (ps, _, _, _) = face.surface.evaluate_d1(u, v);
+                        let err = (p3 - ps).norm();
+                        worst = worst.max(err);
+                        if err > max_tol_mm {
+                            return Err(format!(
+                                "Three-curve consistency violation on face {} edge {} (pcurve={}) at t={}: err={} > tol={}",
+                                face.id,
+                                edge.id,
+                                ce.pcurve_uv.is_some(),
+                                t,
+                                err,
+                                max_tol_mm
+                            ));
                         }
                     }
                 }
             }
         }
         Ok(worst)
+    }
+
+    /// Strict dual-domain validation: every CoEdge MUST carry an explicit `Some(pcurve_uv)` AND
+    /// pass `validate_three_curve_consistency(max_tol_mm)`.
+    pub fn validate_strict_three_curve_consistency(&self, max_tol_mm: f64) -> Result<f64, String> {
+        for face in self.faces.values() {
+            for lp in &face.bounds {
+                for ce in &lp.coedges {
+                    if ce.pcurve_uv.is_none() {
+                        return Err(format!(
+                            "Missing explicit pcurve_uv on face {} edge {}",
+                            face.id, ce.edge_id
+                        ));
+                    }
+                }
+            }
+        }
+        self.validate_three_curve_consistency(max_tol_mm)
     }
 
     /// Build a canonical exact Dual-Domain B-Rep rectangular prism [0..dx] x [0..dy] x [0..dz]
