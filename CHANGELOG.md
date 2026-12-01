@@ -46,3 +46,15 @@
 - `aether_git_*`, `aether_decompile_step_to_dsl`, mechanism simulation and manufacturing-bundle tools no longer fabricate: they require a real evaluated snapshot and report missing inputs.
 - New modules: `honesty.rs` (result envelope), `section.rs` (plane slicer), `surfaces.rs` (continuity/curvature/LSQ fitting), `catalog.rs` (standard parts).
 - Tests: 27 in-crate tests including a structure-validating 24-tool dispatch test, an unsupported-honesty sweep, and a mock-provenance sweep.
+
+### Phase 4: Assembly Solver, Real Interference, Geometry-driven FEA/DFM
+- **Mate solver (`mates.rs`)**: reworked as explicit Gauss–Seidel `mate_pass(apply)` iterations.
+  - Convergence is honest: `converged = iterations > 0 && max_residual <= tol`; `solve_mates(0, tol)` now reports `converged: false` with a `reason` instead of pseudo-converging on a zero residual.
+  - Three new mate types: `CoincidentPlanes`, `DistancePoints`, `AngleBetweenPlanes`.
+  - DOF accounting and over-constraint detection: `MateSolveReport` now exposes `dof_remaining`, `over_constrained`, `per_mate_residuals`, `unsolved_parts`, `reason`.
+  - Grounded parts never move; a single free part absorbs the full correction; two free parts split 50/50; mate order is deterministic (repeat solves are bit-identical).
+  - Clash detection gained **containment** (ray-parity point-in-mesh, catches a part swallowed by another) and coplanar face-overlap for touching axis-aligned boxes.
+- **Kinematics (`kinematics.rs`)**: the crank-slider sweep built the slider AABB in crank-local coordinates and ignored the body `world_origin` and prismatic axis, making interference with world obstacles geometrically impossible. The slider is now placed at `world_origin + axis · offset`; `min_clearance_mm` is reported over the sweep.
+- **FEA (`fea_lite.rs`)**: new `voxelize_triangles` (ray-parity occupancy from real triangles, uniform voxels, dims scale linearly with part size) and `FastVoxelFeaSolver::solve_voxel_static` (26-neighbour spring lattice, Jacobi-preconditioned CG on the actual occupied voxels).
+- **DFM (`dfm.rs`)**: CNC bore depth is measured along the cylinder's real axis (`cylinder_axis_index`) instead of bbox Z; new `DFM-CNC-004` thin-wall / break-out check from true opposite-face distance.
+- Tests: 28 in-crate tests (was 7); every new test fails on the old behaviour it guards (zero-iteration convergence, X-axis deep bore, world-origin-ignoring sweep, containment without piercing).

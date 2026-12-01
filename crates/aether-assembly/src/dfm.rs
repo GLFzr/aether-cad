@@ -1,7 +1,15 @@
 use aether_contracts::{
-    ConstructiveStepSnapshot, EdgeConvexityTag, SurfaceTypeTag,
+    ConstructiveStepSnapshot, EdgeConvexityTag, FaceMetadataContract, SurfaceTypeTag,
 };
 use serde::{Deserialize, Serialize};
+
+/// Maximum drillable depth-to-diameter ratio for a straight 3-axis bore before
+/// chip evacuation and drill wander become a problem.
+const MAX_BORE_ASPECT_RATIO: f64 = 6.0;
+
+/// Minimum recommended wall between a machined bore and the nearest parallel
+/// outer face.
+const MIN_WALL_THICKNESS_MM: f64 = 1.5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ManufacturingProcess {
@@ -54,29 +62,80 @@ impl DfmAuditor {
                     });
                 }
 
-                // DFM-CNC-002: Deep narrow pocket / hole aspect ratio > 6:1
+                // DFM-CNC-002: Deep narrow pocket / hole aspect ratio > 6:1.
+                // The depth is measured along the bore's ACTUAL axis (inferred from
+                // the cylinder bbox + representative normal); using the raw bbox Z
+                // extent missed every bore that was not drilled along Z.
                 for f in &snap.faces {
                     if f.surface_kind == SurfaceTypeTag::Cylinder && f.is_inner_cavity {
                         if let Some(r) = f.cylinder_radius_mm {
-                            let depth = (f.bbox_max_mm[2] - f.bbox_min_mm[2]).abs();
+                            let axis = cylinder_axis_index(f);
+                            let depth = (f.bbox_max_mm[axis] - f.bbox_min_mm[axis]).abs();
                             let diam = (r * 2.0).max(0.1);
-                            if depth / diam > 6.0 {
+                            if depth / diam > MAX_BORE_ASPECT_RATIO {
                                 violations.push(DfmViolation {
                                     code: "DFM-CNC-002".into(),
                                     severity: "WARNING".into(),
                                     message: format!(
-                                        "Deep bore face #{} has aspect ratio {:.1}:1 (> 6:1).",
+                                        "Deep bore face #{} has aspect ratio {:.1}:1 (> {:.0}:1) along {}.",
                                         f.face_id,
-                                        depth / diam
+                                        depth / diam,
+                                        MAX_BORE_ASPECT_RATIO,
+                                        ["X", "Y", "Z"][axis]
                                     ),
                                     affected_ids: vec![f.face_id],
                                     auto_fix_dsl_snippet: format!(
                                         "// Consider increasing bore diameter above {:.1}mm or stepping drill",
-                                        depth / 6.0
+                                        depth / MAX_BORE_ASPECT_RATIO
                                     ),
                                 });
                             }
                         }
+                    }
+                }
+
+                // DFM-CNC-004: Thin wall / break-out between a bore and the nearest
+                // parallel outer face. The wall is the true opposite-face distance
+                // (plane equation) minus the bore radius, not an AABB extent.
+                for f in &snap.faces {
+                    if f.surface_kind != SurfaceTypeTag::Cylinder || !f.is_inner_cavity {
+                        continue;
+                    }
+                    let Some(radius) = f.cylinder_radius_mm else {
+                        continue;
+                    };
+                    let axis = cylinder_axis_index(f);
+                    let mut min_wall = f64::INFINITY;
+                    for wall_face in &snap.faces {
+                        if wall_face.surface_kind != SurfaceTypeTag::Plane {
+                            continue;
+                        }
+                        let normal = unit3(wall_face.normal);
+                        // Only faces parallel to the bore axis bound the wall.
+                        if normal[axis].abs() > 0.3 {
+                            continue;
+                        }
+                        let signed = (f.centroid_mm[0] - wall_face.centroid_mm[0]) * normal[0]
+                            + (f.centroid_mm[1] - wall_face.centroid_mm[1]) * normal[1]
+                            + (f.centroid_mm[2] - wall_face.centroid_mm[2]) * normal[2];
+                        min_wall = min_wall.min(signed.abs() - radius);
+                    }
+                    if min_wall.is_finite() && min_wall < MIN_WALL_THICKNESS_MM {
+                        let breaches = min_wall <= 0.0;
+                        violations.push(DfmViolation {
+                            code: "DFM-CNC-004".into(),
+                            severity: if breaches { "ERROR" } else { "WARNING" }.into(),
+                            message: format!(
+                                "Bore face #{} leaves only {:.2}mm of wall to the nearest parallel outer face (< {:.1}mm).",
+                                f.face_id, min_wall, MIN_WALL_THICKNESS_MM
+                            ),
+                            affected_ids: vec![f.face_id],
+                            auto_fix_dsl_snippet: format!(
+                                "// Move the bore or shrink its radius by {:.2}mm to keep >= {:.1}mm wall",
+                                MIN_WALL_THICKNESS_MM - min_wall,
+                                MIN_WALL_THICKNESS_MM
+                            ),
+                        });
                     }
                 }
 
@@ -135,5 +194,230 @@ impl DfmAuditor {
             }
         }
         violations
+    }
+}
+
+fn unit3(v: [f64; 3]) -> [f64; 3] {
+    let n = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+    if n > 1e-12 {
+        [v[0] / n, v[1] / n, v[2] / n]
+    } else {
+        [0.0, 0.0, 1.0]
+    }
+}
+
+/// Infer the axis of a cylindrical face from its bounding box and representative
+/// normal.
+///
+/// A cylindrical side face spans exactly `2 * radius` across every axis
+/// perpendicular to the bore axis, while along the bore axis it spans the hole
+/// depth. The axis is therefore the bbox dimension whose extent deviates most
+/// from `2r`; directions aligned with the face normal are penalised because a
+/// cylinder's normal is perpendicular to its axis (this disambiguates partial
+/// and quarter cylinders).
+pub fn cylinder_axis_index(face: &FaceMetadataContract) -> usize {
+    let radius = face.cylinder_radius_mm.unwrap_or(0.0).abs();
+    let diameter = 2.0 * radius;
+    let normal = unit3(face.normal);
+    let extent = [
+        (face.bbox_max_mm[0] - face.bbox_min_mm[0]).abs(),
+        (face.bbox_max_mm[1] - face.bbox_min_mm[1]).abs(),
+        (face.bbox_max_mm[2] - face.bbox_min_mm[2]).abs(),
+    ];
+    let mut best_axis = 0usize;
+    let mut best_score = f64::NEG_INFINITY;
+    for axis in 0..3 {
+        let score = (extent[axis] - diameter).abs() - 10.0 * normal[axis].abs();
+        if score > best_score {
+            best_score = score;
+            best_axis = axis;
+        }
+    }
+    best_axis
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use aether_contracts::{
+        ConstructiveOpKind, FaceMetadataContract, SourceSpanContract, SurfaceTypeTag,
+        TessellatedSolidContract,
+    };
+
+    #[allow(clippy::too_many_arguments)]
+    fn face(
+        face_id: u32,
+        surface_kind: SurfaceTypeTag,
+        centroid: [f64; 3],
+        normal: [f64; 3],
+        bbox_min: [f64; 3],
+        bbox_max: [f64; 3],
+        is_inner_cavity: bool,
+        cylinder_radius_mm: Option<f64>,
+    ) -> FaceMetadataContract {
+        FaceMetadataContract {
+            face_id,
+            surface_kind,
+            area_mm2: 100.0,
+            centroid_mm: centroid,
+            normal,
+            bbox_min_mm: bbox_min,
+            bbox_max_mm: bbox_max,
+            provenance_feature: "dfm-test".into(),
+            is_inner_cavity,
+            cylinder_radius_mm,
+        }
+    }
+
+    fn snapshot(faces: Vec<FaceMetadataContract>) -> ConstructiveStepSnapshot {
+        ConstructiveStepSnapshot {
+            step_index: 0,
+            feature_name: "dfm-test".into(),
+            op_kind: ConstructiveOpKind::BooleanSubtract,
+            source_span: SourceSpanContract::default(),
+            volume_before_mm3: 1000.0,
+            volume_after_mm3: 800.0,
+            volume_delta_mm3: -200.0,
+            surface_area_mm2: 500.0,
+            center_of_mass_mm: [0.0; 3],
+            bbox_min_mm: [0.0; 3],
+            bbox_max_mm: [100.0, 40.0, 20.0],
+            is_watertight: true,
+            execution_time_ms: 1.0,
+            main_solid_mesh: TessellatedSolidContract::default(),
+            ghost_tool_mesh: None,
+            faces,
+            edges: vec![],
+            healing_warning: None,
+        }
+    }
+
+    fn codes(violations: &[DfmViolation]) -> Vec<&str> {
+        violations.iter().map(|v| v.code.as_str()).collect()
+    }
+
+    #[test]
+    fn test_deep_narrow_bore_along_x_axis_is_flagged() {
+        // Bore drilled along X: depth = X extent = 40mm, diameter = 6mm.
+        // The old bbox-Z heuristic measured only 6mm and reported 1:1.
+        let faces = vec![face(
+            1,
+            SurfaceTypeTag::Cylinder,
+            [20.0, 13.0, 13.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 10.0, 10.0],
+            [40.0, 16.0, 16.0],
+            true,
+            Some(3.0),
+        )];
+        let violations = DfmAuditor::audit_snapshot(&snapshot(faces), ManufacturingProcess::Cnc3Axis);
+        assert!(
+            violations.iter().any(|v| v.code == "DFM-CNC-002"),
+            "6.7:1 X-axis bore must be flagged, got {:?}",
+            codes(&violations)
+        );
+    }
+
+    #[test]
+    fn test_short_large_bore_along_x_axis_passes() {
+        // Bore along X: depth 25mm, diameter 10mm -> 2.5:1, comfortably drillable.
+        let faces = vec![face(
+            1,
+            SurfaceTypeTag::Cylinder,
+            [12.5, 5.0, 5.0],
+            [0.0, 0.0, 1.0],
+            [0.0, 0.0, 0.0],
+            [25.0, 10.0, 10.0],
+            true,
+            Some(5.0),
+        )];
+        let violations = DfmAuditor::audit_snapshot(&snapshot(faces), ManufacturingProcess::Cnc3Axis);
+        assert!(
+            !violations.iter().any(|v| v.code == "DFM-CNC-002"),
+            "2.5:1 bore must not be flagged, got {:?}",
+            codes(&violations)
+        );
+    }
+
+    #[test]
+    fn test_thin_wall_between_bore_and_outer_face_is_flagged() {
+        // 40 x 40 x 10 block, Z-axis bore radius 4 centred at x = 5: the bore
+        // wall is only 5 - 4 = 1mm from the x = 0 outer face.
+        let faces = vec![
+            face(
+                1,
+                SurfaceTypeTag::Cylinder,
+                [5.0, 20.0, 5.0],
+                [1.0, 0.0, 0.0],
+                [1.0, 16.0, 0.0],
+                [9.0, 24.0, 10.0],
+                true,
+                Some(4.0),
+            ),
+            face(
+                2,
+                SurfaceTypeTag::Plane,
+                [0.0, 20.0, 5.0],
+                [-1.0, 0.0, 0.0],
+                [0.0, 0.0, 0.0],
+                [0.0, 40.0, 10.0],
+                false,
+                None,
+            ),
+            face(
+                3,
+                SurfaceTypeTag::Plane,
+                [40.0, 20.0, 5.0],
+                [1.0, 0.0, 0.0],
+                [40.0, 0.0, 0.0],
+                [40.0, 40.0, 10.0],
+                false,
+                None,
+            ),
+        ];
+        let violations = DfmAuditor::audit_snapshot(&snapshot(faces), ManufacturingProcess::Cnc3Axis);
+        assert!(
+            violations.iter().any(|v| v.code == "DFM-CNC-004"),
+            "1mm bore wall must be flagged, got {:?}",
+            codes(&violations)
+        );
+        assert!(
+            !violations.iter().any(|v| v.code == "DFM-CNC-002"),
+            "shallow bore must not be flagged as deep, got {:?}",
+            codes(&violations)
+        );
+    }
+
+    #[test]
+    fn test_thick_wall_bore_passes() {
+        // Same block, bore radius 4 centred at x = 20 -> 16mm of wall.
+        let faces = vec![
+            face(
+                1,
+                SurfaceTypeTag::Cylinder,
+                [20.0, 20.0, 5.0],
+                [1.0, 0.0, 0.0],
+                [16.0, 16.0, 0.0],
+                [24.0, 24.0, 10.0],
+                true,
+                Some(4.0),
+            ),
+            face(
+                2,
+                SurfaceTypeTag::Plane,
+                [0.0, 20.0, 5.0],
+                [-1.0, 0.0, 0.0],
+                [0.0, 0.0, 0.0],
+                [0.0, 40.0, 10.0],
+                false,
+                None,
+            ),
+        ];
+        let violations = DfmAuditor::audit_snapshot(&snapshot(faces), ManufacturingProcess::Cnc3Axis);
+        assert!(
+            !violations.iter().any(|v| v.code == "DFM-CNC-004"),
+            "16mm bore wall must not be flagged, got {:?}",
+            codes(&violations)
+        );
     }
 }
