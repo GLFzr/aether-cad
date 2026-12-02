@@ -1,0 +1,159 @@
+# T13e — general analytic B-Rep shelling (evidence log)
+
+Worktree `G:/newcad/.worktrees/kres`, branch `task/kres-w2`, base commit `5919e79`,
+T13d committed first as `ae91d7f`.
+Write scope: `crates/aether-kernel/src/healing.rs`, new test
+`crates/aether-kernel/tests/analytic_shell.rs`.
+
+## 0. What the pre-change code did (measured, not inferred)
+
+`apply_shell_with_self_healing` offset **facet planes** through a per-vertex normal least-squares
+solve (`for _ in 0..8 { delta -= n * err }`, i.e. 8 Kaczmarz sweeps over the *triangles'* normals),
+and any solid containing an inner-cavity face was diverted to `apply_holed_shell`, which replaced the
+inner boundary with an axis-aligned **bounding-box envelope** inset by the thickness, minus
+`r + t` sleeve cylinders around cylindrical bores. Neither is the constant-wall-thickness offset of
+the body's analytic surfaces.
+
+Pre-change probe (temporary, not committed) on the three analytic cases:
+
+```
+(a) solid cylinder r=20 h=50, both caps open, t=3:
+    watertight=true vol=17489.911 ideal=17435.839 err=+0.3101% faces=4
+    wall n=40 min=3.000000 med=3.013092 max=3.030672
+(b) hollow tube (r=20, bore r=12), both caps open:
+    watertight=true vol=40212.386 -> shell vol=19441.999  (ideal 20106 for t=2; +9.3 % off)
+    wall n=72 min=0.054192 med=2.990752 max=2.990752      <- a 0.05 mm wall where 2 mm was asked
+(c) solid frustum (r 15->25, h=40), top open, t=3:
+    watertight=true vol=15699.636 ideal=15765 err=-0.4146%
+    wall radial 3.091779..3.118343  (ideal radial 3/cos(14.04deg)=3.092)  -> ~0.026 mm spread
+(d) sphere R=20 (16x32 UV), closed, t=3:
+    watertight=true vol=12724.434 ideal=12930.795 err=-1.5959%
+    wall n=40 min=2.986130 med=2.990741 max=3.000000
+    (16x32 sphere) wall along 64 directions 3.010470..3.079428
+```
+
+So: planar/box shells were already right, cylindrical shells were roughly right, but any body with a
+cavity (a *tube*) was wrong by tens of percent, and curved-surface offsets were only facet-plane
+accurate (a 24x48 UV sphere left the inner boundary **0.0326 mm** off the exact offset sphere).
+
+## 1. Tests written first (all fail on the pre-change code)
+
+`crates/aether-kernel/tests/analytic_shell.rs`
+
+* `analytic_shell_of_hollow_tube_has_constant_wall` — solid cylinder with a coaxial bore (a tube),
+  both end caps open, t = 2: the result must be **two** concentric walls; wall thickness sampled at
+  40 azimuths x 3 heights must be 2 mm +- 0.05; volume within 1 % of
+  `pi[(r_bore+t)^2-r_bore^2 + r_out^2-(r_out-t)^2] h`; watertight.
+* `analytic_shell_of_sphere_is_exactly_offset` — UV sphere R = 20 (24 x 48), closed, t = 3:
+  **every** vertex of the new inner cavity must sit on the sphere of radius 17 to 1e-9 mm; wall
+  thickness along 64 directions 3 mm +- 0.05; volume within 1 %; watertight.
+* `analytic_shell_of_conical_frustum_has_constant_wall` — hollow frustum (outer cone r 15->25 over
+  h = 40, parallel conical bore r 5->15, both caps closed), t = 2: two conical walls; perpendicular
+  wall thickness (radial span x cos(slant)) 2 mm +- 0.05 at 40 azimuths x 3 heights; every vertex of
+  the new conical cavity exactly `t` inside its supporting cone (1e-9); volume within 1 % of the
+  analytic erosion; watertight.
+
+Raw pre-change failure output: `docs/evidence/T13e_prechange_tests.log`. Pre-change measured values
+printed by the same tests before their assertions:
+
+```
+hollow tube:  192 wall samples (expected 240), walls 0.371202..1.993835 mm (requested 2),
+              volume 11681.698 vs 20106.193 mm^3 (-41.900 %)
+hollow frustum: 0 wall samples, 0 conical cavity faces, volume 3903.503 vs 17759.279 (-78.020 %)
+sphere:       inner-vertex deviation 3.260e-2 mm over 6624 refs, walls 3.005685..3.046956 mm,
+              volume 12938.318 vs 12930.795 mm^3 (+0.058 %)
+test result: FAILED. 0 passed; 3 failed
+```
+
+## 2. What was implemented
+
+1. **Analytic per-vertex offset solve** (`shell_signed_distance` / `shell_offset_vertex` /
+   `build_analytic_inner_polys` in `healing.rs`). Each vertex is placed at exactly `thickness_mm`
+   inside every incident face's **analytic** surface — `Plane`, `Cylinder`, `Sphere`, `Cone` — instead
+   of at `thickness_mm` from the face's *facet plane*:
+   * signed distance + outward normal are computed in closed form per surface type (cone: apex
+     reconstructed from `origin/radius/semi_angle`, distance `rho*cos(a) - h*sin(a)`);
+   * the sign is resolved from the *local material-outward normal* (area-weighted wound-triangle
+     normal at that vertex), so a bore (material outside) and a wall (material inside) are offset in
+     the right direction from the same surface type;
+   * the point is projected onto each offset surface cyclically (Kaczmarz, exact in one step for a
+     plane/cylinder/sphere constraint, Newton for a cone) until 1e-11 mm; a vertex on an edge solves
+     for the *intersection* of the offset surfaces, i.e. the true erosion vertex.
+   * the inner shell's faces carry the *offset* analytic surface parameters (e.g. the cavity cylinder
+     is tagged with radius `r - t` / `r_bore + t`, not the original radius).
+   * a solid containing an inner cavity (a tube) is now offset analytically too — the bounding-box
+     envelope hack is only the legacy fallback.
+2. **Closed shells are assembled directly, not by boolean.** When no face is removed, the shell is
+   exactly the outer boundary plus the *inverted* inner boundary. Both are closed manifolds, so they
+   are combined with `build_brep_solid_from_polys` — no BSP subtraction, no trimming. This is both
+   exact and robust (the cone-minus-cone BSP subtraction was found to emit a non-manifold result:
+   `tri_boundary=262, tri_non_manifold=479`), and the signed volumes add up to `outer - inner`.
+3. **Open-face shells** (a face is removed) keep the boolean subtraction of the inner solid; the
+   inner solid extends 1 mm past every open face (`SHELL_OPEN_EXTENSION_MM`) so the opening is a real
+   opening. The tube test covers this path.
+4. **Honest fallback**: if a solid contains a surface without an analytic offset (torus/NURBS), or
+   the offset collapses/inverts, or the assembly is not watertight, the code falls back to the exact
+   pre-change path (`apply_shell_legacy`, containing the old vertex-normal solve and
+   `apply_holed_shell`) — an unsupported input behaves exactly as before instead of silently
+   becoming a wrong shell.
+
+## 3. Measured result after the change (cargo test --nocapture)
+
+```
+[T13e] hollow tube: 240 wall samples over 3 heights x 40 azimuths, 1.993835..1.993835 mm
+       (requested 2), volume 20023.612 vs 20106.193 mm^3 (-0.411 %)
+[T13e] hollow frustum: perpendicular walls 1.961626..1.993835 mm over 240 samples (requested 2),
+       inner-cone vertex deviation 6.439e-15 mm over 2706 refs,
+       volume 17665.530 vs 17759.279 mm^3 (-0.528 %)
+[T13e] sphere: inner-vertex deviation 3.553e-15 mm over 6624 refs,
+       walls 2.987883..2.999660 mm over 64 samples (requested 3),
+       volume 12838.745 vs 12930.795 mm^3 (-0.712 %)
+```
+
+Wall-thickness error actually achieved (measured min / median / max over the sampled points, not
+asserted tighter than measured):
+
+| case | requested | min | median | max | max abs error | asserted tol |
+|---|---|---|---|---|---|---|
+| hollow tube (cylindrical, 240 samples) | 2.0 | 1.993835 | 1.993835 | 1.993835 | **0.006165 mm** | 0.05 |
+| hollow frustum (conical, 240 samples) | 2.0 | 1.961626 | 1.993835 | 1.993835 | **0.038374 mm** | 0.05 |
+| sphere (64 directions) | 3.0 | 2.987883 | 2.992848 | 2.999660 | **0.012117 mm** | 0.05 |
+| inner boundary exactness (sphere / cones) | exact | 3.6e-15 / 6.4e-15 | - | - | ~1e-14 mm | 1e-9 |
+
+Volume error (measured vs analytic `outer - inner`): tube -0.411 %, frustum -0.528 %, sphere -0.712 %
+(all well inside the asserted 1 %).
+
+How to read the residual: the tube's 0.0062 mm is the 40-gon chord effect (`t*(1-cos(4.5deg))`); the
+frustum's 0.038 mm is the ray-vs-triangulation sampling of a conical facet (the inner-cone *vertices*
+are exact to 6e-15 mm, the facets interpolate between them); the sphere's 0.012 mm is the UV-mesh
+chord. The volume deficits (-0.41 %, -0.53 %, -0.71 %) are the same polyhedral discretization of the
+input mesh, not shelling error: with an exact erosion, `V_shell = V_mesh_outer - V_mesh_inner`.
+
+## 4. What still falls back / is not handled
+
+* **Torus and NURBS-patch faces** have no analytic constant-distance offset here: the analytic path
+  refuses them and `apply_shell_legacy` runs (pre-change behaviour).
+* A solid whose offset collapses or inverts (thickness comparable to the smallest feature) still
+  returns the legacy error `"Shell offset thickness collapsed ..."`.
+* Open-face shells rely on the BSP boolean of `(solid - inner)`; for conical open shells this BSP path
+  was observed to be fragile (see §2.2), so if it fails the code falls back to the legacy path rather
+  than returning a broken solid. The closed-shell case — which is where the fragile cone subtraction
+  actually bit — no longer uses the boolean at all.
+* The inner shell's *open face* extension is a fixed 1 mm (`SHELL_OPEN_EXTENSION_MM`), not a
+  through-all extension; a shell whose opening is deeper than 1 mm of overhang would need a larger
+  value.
+
+## 5. Gates
+
+`cargo fmt --all -- --check` → clean.
+`cargo clippy -j 1 -p aether-kernel --all-targets -- -D warnings` → clean.
+`cargo test -j 1 -p aether-kernel` → 4 + 3 + 13 + 12 + 3 + 9 + 5 tests passed, 0 failed.
+
+Assembly gates (`target/debug/aether-app.exe --build-*`, logs in `docs/evidence/gate/`):
+
+```
+chassis:    watertight=true  (exit 0)
+turbofan:   watertight=true  (exit 0)
+porsche911: watertight=true  (exit 0)
+STEP parts=82 faceted=7 manifold=75        (FACETED_BREP stays 7/82)
+```
