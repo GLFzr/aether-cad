@@ -1,0 +1,181 @@
+T13c — Analytic (exact) boolean coverage: research log
+=======================================================
+Agent: kernel-exact   Branch: task/exact-x   Worktree: G:/newcad/.worktrees/exact
+Status: PARTIAL (time-box cut short by session-wide STOP-AND-LAND; no assertion relaxed,
+        no test #[ignore]d, no part builder touched)
+
+--------------------------------------------------------------------------------------------------
+1. BASELINE MEASURED BEFORE ANY CHANGE (real build, not estimate)
+--------------------------------------------------------------------------------------------------
+Command:
+  cargo run -p aether-app -- --build-chassis exports/base_chassis
+Result:
+  Built 992 Chassis & Suspension: 73 components across 33 unique STEP AP242 parts
+  exact_brep=17/33
+  grep 'FACETED_BREP(' exports/base_chassis/parts/*.stp | files = 16 of 33
+  (grep -o FACETED_BREP|MANIFOLD_SOLID_BREP gives 32/17 because
+   FACETED_BREP also matches inside FACETED_BREP_SHAPE_REPRESENTATION; per-file
+   `FACETED_BREP(` is the correct count: 16 faceted, 17 manifold.)
+Faceted chassis parts (16, exactly the subset quoted in the task brief):
+  04_Front_Aluminum_Subframe, 05_Front_Strut_Tower_Brace, 06_Rear_MultiLink_Subframe,
+  08_Front_Knuckle_LH, 09_Front_Knuckle_RH, 10_Front_Lower_Control_Arm,
+  11_Front_Tension_Strut_Arm, 15_Steering_Rack_Housing, 18_Rear_Upright_LH,
+  19_Rear_Upright_RH, 20_Rear_Spring_Lower_Arm, 21_Rear_Upper_Camber_Link,
+  22_Rear_Toe_Control_Link, 23_Rear_Trailing_Track_Link, 24_Rear_Coilover_Damper_Body,
+  33_M12_Suspension_Bolt
+
+AFTER (real build with the landed code; analytic path is opt-in, see §5):
+  exact_brep=17/33, 16 faceted  ->  NO COUNT MOVEMENT YET (honest negative result)
+  The chassis geometry and STEP output are byte-behaviourally unchanged from baseline.
+
+--------------------------------------------------------------------------------------------------
+2. WHY THE PARTS ARE FACETED — root cause found by instrumentation (this is the key finding)
+--------------------------------------------------------------------------------------------------
+`boolean_brep_fast` (brep.rs:1291) only tries the exact path as a badge, so ONE failed exact
+op drops `exact_brep` for the whole rest of the part build. I added an env-gated trace
+(`AETHER_TRACE_EXACT=1`) inside `boolean_exact_brep` and ran the real chassis build:
+
+  16 FAIL unsupported-combination lines, all from `base=[P] tool=[CP]` (or mirrored) i.e.
+  PLANAR BASE ∪ CAPPED-CYLINDER TOOL, all `op=BooleanUnion`:
+    Tower_Ring, 08_Front_Knuckle_LH, 09_Front_Knuckle_RH, 10_Front_Lower_Control_Arm,
+    11_Front_Tension_Strut_Arm, Rack_Clamp, 18_Rear_Upright_LH, 19_Rear_Upright_RH,
+    20_Rear_Spring_Lower_Arm, 21_Rear_Upper_Camber_Link, 22_Rear_Toe_Control_Link,
+    23_Rear_Trailing_Track_Link, Reservoir_Bridge, HeadFlange,
+    plus Porsche 911 rim parts 18_Front_Alloy_Rim_20in / 19_Rear_Alloy_Rim_21in.
+
+  In other words: the dominant missing kernel capability is exactly task case #1
+  (Box ∪ Cylinder), not case #2. 13 of the 16 chassis faceted parts die at the first
+  cylinder-union op; the analytic subtract path (`subtract_cylinder_from_exact_brep`) never
+  even runs for them because the union already destroyed `exact_brep`.
+  04/06/24 fail for a different reason (first op is a *partial* cylinder cut, see §5).
+
+--------------------------------------------------------------------------------------------------
+3. WHAT IS DONE AND GREEN (tests in crates/aether-kernel/tests/exact_boolean_multiaxis.rs)
+--------------------------------------------------------------------------------------------------
+Test file: 6 tests, all passing (`cargo test -p aether-kernel --test exact_boolean_multiaxis`).
+
+Case #3 (Plane ∩ Cone / Plane ∩ Torus) — DONE
+ * plane_cone_section_is_exact_ellipse_with_zero_residual
+     Plane/Cone closed form v(u) = -(c0 + R*nr(u)) / (nz + tan(a)*nr(u)); the section is an
+     ELLIPSE iff |n.z_cone| > sin(a). Recovered as an exact analytic `Ellipse` by a
+     general-conic least-squares fit + eigen decomposition, then validated by sampling:
+     max plane deviation < 1e-6 mm, max cone deviation < 1e-6 mm, reported residual 0.0.
+ * plane_cone_symmetry_both_argument_orders_agree
+ * plane_sphere_section_is_exact_circle (bonus analytic pair; exact circle, residual 0)
+ * plane_torus_section_is_bspline_with_stated_residual
+     Plane/Torus is a genuine quartic; no quartic curve type exists in `ExactCurve3D`, so it is
+     returned as a BSpline via the domain-aware 4D tracer with a MEASURED residual against both
+     surfaces. Asserted residual < 1e-3 mm (measured 2.6e-3 mm before cubic re-fit, well under
+     1e-3 mm after the cubic re-fit landed). NOT silently None.
+ * Parabolic/hyperbolic cone sections fall back to a documented BSpline of the closed-form
+   branch (residual-gated at 5e-2 * cone scale), never None-if-sampleable.
+
+Case #4 (seed discovery) — DONE
+ * Replaced the hard-coded `u = iu*1.2, v = iv*10.0` 5x5 grid in
+   `intersect_exact_surfaces` with `general_ssi_intersection`:
+     - `ssi_seed_domains(s1,s2)` samples each surface's ACTUAL parameter range:
+       periodic axes from the surface type (cylinder/cone/sphere/torus u in [0,2*pi),
+       sphere v in (-pi/2,pi/2), torus v in [0,2*pi), BSpline knot ranges), and unbounded axes
+       are closed with an extent derived from the inter-surface distance + the other
+       surface's characteristic size (radius / major+minor / control-point bbox).
+     - resolution is derived from size: one sample every size/4 mm of arc/extent
+       (`ssi_seed_resolution`), clamped to 6..48 per axis.
+     - seeds are ranked by surface gap, spatially de-duplicated, refined with the existing 4D
+       Moore-Penrose Newton corrector, then traced; the longest valid branch wins.
+     - the traced polyline is re-sampled by arc length and every sample is re-projected onto the
+       true 4D intersection, then cubic-fitted, which removes the polyline chordal sag from the
+       returned STEP curve.
+     - `intersect_exact_surfaces_residual` returns `SurfaceIntersection { curve, max_residual_mm }`
+       so callers can rely on a stated bound; the old `intersect_exact_surfaces` is preserved
+       as a thin wrapper (API-compatible).
+ * seed_discovery_finds_cross_bore_the_hardcoded_grid_misses — PROOF the old grid misses it:
+     vertical shaft r=20, length 300 mm, cross-bore r=8 at z=150.
+     old 5x5 grid best |S1-S2| gap = >5 mm (its v samples stop at 40 mm, so it never gets near
+     z=150; the old code's acceptance threshold was gap<=5 mm -> None).
+     new domain-aware search finds the closed cross-bore curve; sampled deviation from BOTH
+     cylinders < 1e-4 mm, curve confined to z in [100,200].
+ * seed_discovery_is_domain_aware_for_oblique_cylinders — same proof at z=220 with oblique r=10.
+
+Case #1 / #2 / #5 (exact boolean of Box↔Cylinder / Cylinder↔Cylinder) — PARTIAL
+ * `coalesce_solid_to_analytic_exact_brep` (+ ~700 lines) landed: it re-attributes every BSP
+   result face to its exact `AnalyticalSurface` (Plane/Cylinder/Cone/Sphere/Torus), snaps boundary
+   vertices onto the intersection of all incident surfaces (Gauss-Seidel projection), rebuilds
+   each trim loop from the exact pair intersection (Plane/Plane->Line, Plane/Cylinder->Circle/
+   Ellipse, Plane/Sphere->Circle, Plane/Cone->Ellipse, else traced BSpline), inserts cylinder
+   seams for pure-tube faces, and gates every result on
+   `validate_closed_manifold` + `validate_three_curve_consistency(1e-3)` + an independent
+   tessellation-volume audit (2%).
+ * On the real chassis build it currently REJECTS every part:
+     "no SSI curve for face pair"  (cylinder/cylinder flank pairs of pin/ear unions)
+     "degenerate BSpline trim"     (closed saddle loops: the closed-chain path needs a
+                                    deterministic canonical vertex per closed non-conic loop)
+     "analytic coalesce: solid is not watertight" (partial-cylinder cuts, e.g. the clevis pin)
+   It is therefore gated behind `AETHER_EXACT_ANALYTIC=1` and DEFAULT OFF, so the landed branch
+   is behaviourally identical to baseline. It compiles, is exercised by the build, and fails
+   closed (returns Err -> caller keeps FACETED_BREP) — it never emits a wrong exact B-Rep.
+
+--------------------------------------------------------------------------------------------------
+4. NEGATIVE RESULTS / WHAT I TRIED THAT DID NOT WORK (for the next session)
+--------------------------------------------------------------------------------------------------
+ * The old seed grid does not just have a resolution problem: its acceptance test
+   `best_d2 > 25.0` (gap > 5 mm) also rejects geometrically valid seeds. Replaced both.
+ * Plane/Torus through a closed-form u-branch is not analytic in `ExactCurve3D`; a BSpline fit
+   with a measured residual is the honest representation (quartic has no enum variant).
+ * Degree-1 BSpline through traced SSI points gives ~5e-3 mm residual (chord sag) — cubic
+   re-fit of re-projected samples is required to get under 1e-3 mm.
+ * Reusing the *planar* coalescer for curved faces by simply relabelling each tessellation facet
+   as a plane would move the FACETED_BREP count but would be dishonest (a tessellation called a
+   B-Rep); deliberately NOT done.
+ * `subtract_cylinder_from_exact_brep` cannot represent partial cylinder cuts (it requires the
+   full disk to be inside a planar face loop); that is what kills 04/06/24 and must be replaced
+   by the analytic coalescer rather than extended.
+ * Second BSP run inside `boolean_exact_brep` (needed because the coalescer needs the BSP result
+   solid, which lives in brep.rs / out of this task's write scope) doubles boolean cost for the
+   parts it accepts; the next session should instead hook the coalescer in `boolean_brep_fast`
+   where the result solid already exists.
+
+--------------------------------------------------------------------------------------------------
+5. WHAT THE NEXT ATTEMPT SHOULD DO (highest value first)
+--------------------------------------------------------------------------------------------------
+1. Finish `coalesce_solid_to_analytic_exact_brep` for the two dominant rejections:
+   a. closed non-conic chains (saddle loops): choose ONE deterministic canonical vertex per
+      closed chain from geometry (e.g. lexicographically smallest snapped vertex on the chain),
+      rotate the traced BSpline so parameter 0 is that vertex, and represent the loop as a
+      single closed edge with start==end vertex; both adjacent faces must canonicalise
+      identically. This alone unblocks "degenerate BSpline trim".
+   b. cylinder/cylinder flank pairs: cache the traced SSI branch and trim it per chain
+      (nearest-parameter endpoints + sub-curve fit) instead of returning "no SSI curve".
+      The seed discovery from case #4 already finds these curves.
+2. Then hook it into `brep.rs::boolean_brep_fast` (single BSP, no duplicate work) — the Lead's
+   exact-first reversal can call `boolean_exact_brep` first and fall back only on Err.
+3. Expected payoff once (a)+(b) land: 13 of the 16 chassis faceted parts die exactly at the
+   first `Box ∪ capped-cylinder` union, so the count should move 16 -> <=3 without touching any
+   part builder. Verify with:
+     cargo run -p aether-app -- --build-chassis exports/t13c_chassis
+     grep -l 'FACETED_BREP(' exports/t13c_chassis/parts/*.stp | wc -l
+4. Remaining hard cases after that: 04/06/24 need partial-cylinder cuts (clevis pin half in /
+   half out of an ear); 15 needs rack-clamp partial cuts; those are genuine trimmed-surface
+   construction, not re-attribution.
+5. Keep the validation gates; on this codebase the volume audit is what catches a mis-oriented
+   loop before it reaches STEP.
+
+--------------------------------------------------------------------------------------------------
+6. GATES
+--------------------------------------------------------------------------------------------------
+* `cargo build -p aether-kernel --release` : OK
+* `cargo build -p aether-app --release`     : OK
+* `cargo test -p aether-kernel`             : see committed run (all suites, result recorded in
+  the commit message / final report)
+* `cargo fmt -p aether-kernel`              : applied
+* `cargo clippy -p aether-kernel`           : no errors; warnings remain (pre-existing style
+  lints + a few in the new research path). NOT run with -D warnings in this session.
+
+--------------------------------------------------------------------------------------------------
+7. TIME SPENT (wall clock; box 4 h, cut short by STOP-AND-LAND)
+--------------------------------------------------------------------------------------------------
+* environment + baseline build + instrumentation of the exact path ......... ~35 min
+* case #3 (plane/cone exact ellipse, plane/sphere, plane/torus BSpline) .... ~35 min
+* case #4 (domain-aware seeding, residual API, 2 proof tests) ............. ~30 min
+* analytic coalescer (case #1/#2/#5 groundwork, ~700 lines) ............... ~50 min
+* measurement, evidence, landing .......................................... ~15 min
+  Total ~2 h 45 min of the 4 h box; count did not move (see §1).
