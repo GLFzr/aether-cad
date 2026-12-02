@@ -627,6 +627,59 @@ fn in_circle_2d_ccw(a: Point2<f64>, b: Point2<f64>, c: Point2<f64>, d: Point2<f6
     ap * (bx * cy - cx * by) - bp * (ax * cy - cx * ay) + cp * (ax * by - bx * ay)
 }
 
+/// Insert interior Steiner grid points strictly inside existing CCW 2D triangles so curved
+/// trimmed patches resolve surface curvature without splitting any boundary edge.
+fn insert_interior_steiner_grid_2d(
+    unique_pts: &mut Vec<Point2<f64>>,
+    tris: &mut Vec<[usize; 3]>,
+    nu: usize,
+    nv: usize,
+) {
+    if nu == 0 || nv == 0 || tris.is_empty() {
+        return;
+    }
+    let (mut xmin, mut xmax) = (f64::INFINITY, f64::NEG_INFINITY);
+    let (mut ymin, mut ymax) = (f64::INFINITY, f64::NEG_INFINITY);
+    for pt in unique_pts.iter() {
+        xmin = xmin.min(pt.x);
+        xmax = xmax.max(pt.x);
+        ymin = ymin.min(pt.y);
+        ymax = ymax.max(pt.y);
+    }
+    let span_x = xmax - xmin;
+    let span_y = ymax - ymin;
+    if span_x <= 1e-6 || span_y <= 1e-6 {
+        return;
+    }
+    for ix in 1..=nu {
+        let px = xmin + span_x * (ix as f64) / ((nu + 1) as f64);
+        for iy in 1..=nv {
+            let py = ymin + span_y * (iy as f64) / ((nv + 1) as f64);
+            let p = Point2::new(px, py);
+            let hit_ti = tris.iter().position(|&[a, b, c]| {
+                let (pa, pb, pc) = (unique_pts[a], unique_pts[b], unique_pts[c]);
+                let la = (pb - pa).norm();
+                let lb = (pc - pb).norm();
+                let lc = (pa - pc).norm();
+                la > 1e-9
+                    && lb > 1e-9
+                    && lc > 1e-9
+                    && orient_2d(pa, pb, p) / la > (0.02 * la).clamp(1e-5, 0.1)
+                    && orient_2d(pb, pc, p) / lb > (0.02 * lb).clamp(1e-5, 0.1)
+                    && orient_2d(pc, pa, p) / lc > (0.02 * lc).clamp(1e-5, 0.1)
+            });
+            if let Some(ti) = hit_ti {
+                let [a, b, c] = tris[ti];
+                let ip = unique_pts.len();
+                unique_pts.push(p);
+                tris[ti] = [a, b, ip];
+                tris.push([b, c, ip]);
+                tris.push([c, a, ip]);
+            }
+        }
+    }
+}
+
 /// Deduplicate bridge endpoints in `poly` and apply Lawson constrained Delaunay edge flips
 /// on non-boundary (bridge & interior) edges so curved patches and narrow corridors avoid
 /// long chord slivers.
@@ -694,55 +747,7 @@ fn constrained_delaunay_flip_2d(
         .collect();
 
     if let Some((nu, nv)) = interior_grid {
-        if nu >= 1 && nv >= 1 && !tris.is_empty() {
-            let (mut xmin, mut xmax) = (f64::INFINITY, f64::NEG_INFINITY);
-            let (mut ymin, mut ymax) = (f64::INFINITY, f64::NEG_INFINITY);
-            for pt in &unique_pts {
-                xmin = xmin.min(pt.x);
-                xmax = xmax.max(pt.x);
-                ymin = ymin.min(pt.y);
-                ymax = ymax.max(pt.y);
-            }
-            let span_x = xmax - xmin;
-            let span_y = ymax - ymin;
-            if span_x > 1e-6 && span_y > 1e-6 {
-                for ix in 1..=nu {
-                    let px = xmin + span_x * (ix as f64) / ((nu + 1) as f64);
-                    for iy in 1..=nv {
-                        let py = ymin + span_y * (iy as f64) / ((nv + 1) as f64);
-                        let p = Point2::new(px, py);
-                        let mut hit_ti: Option<usize> = None;
-                        for (ti, &[a, b, c]) in tris.iter().enumerate() {
-                            let (pa, pb, pc) = (unique_pts[a], unique_pts[b], unique_pts[c]);
-                            let la = (pb - pa).norm();
-                            let lb = (pc - pb).norm();
-                            let lc = (pa - pc).norm();
-                            if la < 1e-9 || lb < 1e-9 || lc < 1e-9 {
-                                continue;
-                            }
-                            let ta = (0.02 * la).clamp(1e-5, 0.1);
-                            let tb = (0.02 * lb).clamp(1e-5, 0.1);
-                            let tc = (0.02 * lc).clamp(1e-5, 0.1);
-                            if orient_2d(pa, pb, p) / la > ta
-                                && orient_2d(pb, pc, p) / lb > tb
-                                && orient_2d(pc, pa, p) / lc > tc
-                            {
-                                hit_ti = Some(ti);
-                                break;
-                            }
-                        }
-                        if let Some(ti) = hit_ti {
-                            let [a, b, c] = tris[ti];
-                            let ip = unique_pts.len();
-                            unique_pts.push(p);
-                            tris[ti] = [a, b, ip];
-                            tris.push([b, c, ip]);
-                            tris.push([c, a, ip]);
-                        }
-                    }
-                }
-            }
-        }
+        insert_interior_steiner_grid_2d(&mut unique_pts, &mut tris, nu, nv);
     }
 
     let max_passes = tris.len().clamp(8, 64);
@@ -939,6 +944,75 @@ fn rect_grid_dims_for_surface(surf: &ExactSurface3D, poly_uv: &[Point2<f64>]) ->
     }
 }
 
+/// Choose interior Steiner grid dimensions `(nu, nv)` for trimmed curved surfaces.
+fn compute_interior_steiner_dims(surface: &ExactSurface3D, outer_in: &[Point2<f64>]) -> Option<(usize, usize)> {
+    if matches!(surface, ExactSurface3D::Plane { .. }) || outer_in.is_empty() {
+        return None;
+    }
+    let (mut umin, mut umax) = (f64::INFINITY, f64::NEG_INFINITY);
+    let (mut vmin, mut vmax) = (f64::INFINITY, f64::NEG_INFINITY);
+    for p in outer_in {
+        umin = umin.min(p.x);
+        umax = umax.max(p.x);
+        vmin = vmin.min(p.y);
+        vmax = vmax.max(p.y);
+    }
+    let du = (umax - umin).abs();
+    let dv = (vmax - vmin).abs();
+    match surface {
+        ExactSurface3D::Cylindrical { .. } | ExactSurface3D::Conical { .. } => {
+            if du > 0.25 {
+                let nu = ((du / std::f64::consts::TAU) * 32.0).ceil().clamp(4.0, 48.0) as usize;
+                let nv = (dv / 60.0).ceil().clamp(3.0, 8.0) as usize;
+                Some((nu, nv))
+            } else {
+                None
+            }
+        }
+        ExactSurface3D::Spherical { .. } | ExactSurface3D::Toroidal { .. } => Some((16, 8)),
+        ExactSurface3D::BSplineSurfaceWithKnots { .. } => Some((16, 12)),
+        ExactSurface3D::Plane { .. } => None,
+    }
+}
+
+/// Build a quantized `(u, v) -> Point3` lookup from exact boundary edge curves and vertices.
+fn build_boundary_p3_map(
+    outer_uv: &[Point2<f64>],
+    outer_p3: &[Point3<f64>],
+    inner_uvs: &[Vec<Point2<f64>>],
+    inner_p3s: &[Vec<Point3<f64>>],
+) -> HashMap<(i64, i64), (Point2<f64>, Point3<f64>)> {
+    let mut map = HashMap::new();
+    let mut insert_loop = |uvs: &[Point2<f64>], p3s: &[Point3<f64>]| {
+        for (&uv, &p3) in uvs.iter().zip(p3s.iter()) {
+            let qx = (uv.x * 1e7).round() as i64;
+            let qy = (uv.y * 1e7).round() as i64;
+            map.entry((qx, qy)).or_insert((uv, p3));
+        }
+    };
+    insert_loop(outer_uv, outer_p3);
+    for (h_uv, h_p3) in inner_uvs.iter().zip(inner_p3s.iter()) {
+        insert_loop(h_uv, h_p3);
+    }
+    map
+}
+
+/// Look up an exact boundary 3D point matching `uv` within `1e-8` in UV space.
+fn lookup_boundary_p3(map: &HashMap<(i64, i64), (Point2<f64>, Point3<f64>)>, uv: Point2<f64>) -> Option<Point3<f64>> {
+    let qx = (uv.x * 1e7).round() as i64;
+    let qy = (uv.y * 1e7).round() as i64;
+    for dx in -1..=1 {
+        for dy in -1..=1 {
+            if let Some(&(buv, bp3)) = map.get(&(qx + dx, qy + dy)) {
+                if (uv - buv).norm_squared() < 1e-16 {
+                    return Some(bp3);
+                }
+            }
+        }
+    }
+    None
+}
+
 /// Tessellate an `ExactManifoldSolidBRep` directly from its Dual-Domain `(u, v)` trim loops
 /// into a `BRepSolid` that carries `exact_brep: Some(exact)` and exact mass properties.
 pub fn tessellate_exact_brep_to_solid(exact: &ExactManifoldSolidBRep) -> BRepSolid {
@@ -1055,34 +1129,7 @@ pub fn tessellate_exact_brep_to_solid(exact: &ExactManifoldSolidBRep) -> BRepSol
         let aligned_inners = align_inners(&outer_raw, inner_uvs);
         let ear_clip_del_2d =
             |outer_in: Vec<Point2<f64>>, inners_in: Vec<Vec<Point2<f64>>>| -> (Vec<Point2<f64>>, Vec<[usize; 3]>) {
-                let interior_grid = if !matches!(face.surface, ExactSurface3D::Plane { .. }) && !outer_in.is_empty() {
-                    let (mut umin, mut umax) = (f64::INFINITY, f64::NEG_INFINITY);
-                    let (mut vmin, mut vmax) = (f64::INFINITY, f64::NEG_INFINITY);
-                    for p in &outer_in {
-                        umin = umin.min(p.x);
-                        umax = umax.max(p.x);
-                        vmin = vmin.min(p.y);
-                        vmax = vmax.max(p.y);
-                    }
-                    let du = (umax - umin).abs();
-                    let dv = (vmax - vmin).abs();
-                    match &face.surface {
-                        ExactSurface3D::Cylindrical { .. } | ExactSurface3D::Conical { .. } => {
-                            if du > 0.25 {
-                                let nu = ((du / std::f64::consts::TAU) * 32.0).ceil().clamp(4.0, 48.0) as usize;
-                                let nv = (dv / 60.0).ceil().clamp(3.0, 8.0) as usize;
-                                Some((nu, nv))
-                            } else {
-                                None
-                            }
-                        }
-                        ExactSurface3D::Spherical { .. } | ExactSurface3D::Toroidal { .. } => Some((16, 8)),
-                        ExactSurface3D::BSplineSurfaceWithKnots { .. } => Some((16, 12)),
-                        ExactSurface3D::Plane { .. } => None,
-                    }
-                } else {
-                    None
-                };
+                let interior_grid = compute_interior_steiner_dims(&face.surface, &outer_in);
                 // Metric scaling so periodic angular parameters (radians) match linear mm scale during
                 // hole bridging, ear selection, and constrained Delaunay edge flipping.
                 let (su, sv) = match &face.surface {
@@ -1132,22 +1179,7 @@ pub fn tessellate_exact_brep_to_solid(exact: &ExactManifoldSolidBRep) -> BRepSol
                 (pts_out, tris_out)
             };
 
-        // Map boundary UV samples to their shared 3D edge curve / vertex points so BSpline
-        // and curvilinear SSI seams evaluate identically on both adjacent faces.
-        let mut uv_to_p3: HashMap<(i64, i64), (Point2<f64>, Point3<f64>)> = HashMap::new();
-        {
-            let mut register_loop = |uvs: &[Point2<f64>], p3s: &[Point3<f64>]| {
-                for (&uv, &p3) in uvs.iter().zip(p3s.iter()) {
-                    let qx = (uv.x * 1e7).round() as i64;
-                    let qy = (uv.y * 1e7).round() as i64;
-                    uv_to_p3.entry((qx, qy)).or_insert((uv, p3));
-                }
-            };
-            register_loop(&outer_raw, &outer_p3);
-            for (h_uv, h_p3) in aligned_inners.iter().zip(inner_p3s.iter()) {
-                register_loop(h_uv, h_p3);
-            }
-        }
+        let uv_to_p3 = build_boundary_p3_map(&outer_raw, &outer_p3, &aligned_inners, &inner_p3s);
 
         let tri_uvs = match &face.surface {
             ExactSurface3D::BSplineSurfaceWithKnots { .. }
@@ -1177,21 +1209,8 @@ pub fn tessellate_exact_brep_to_solid(exact: &ExactManifoldSolidBRep) -> BRepSol
         let mut vert_indices = Vec::with_capacity(poly_uv.len());
         let mut f_min = [f64::INFINITY; 3];
         let mut f_max = [f64::NEG_INFINITY; 3];
-        for uv in &poly_uv {
-            let qx = (uv.x * 1e7).round() as i64;
-            let qy = (uv.y * 1e7).round() as i64;
-            let mut exact_p3 = None;
-            'lookup: for dx in -1..=1 {
-                for dy in -1..=1 {
-                    if let Some(&(buv, bp3)) = uv_to_p3.get(&(qx + dx, qy + dy)) {
-                        if (*uv - buv).norm_squared() < 1e-16 {
-                            exact_p3 = Some(bp3);
-                            break 'lookup;
-                        }
-                    }
-                }
-            }
-            let p3 = exact_p3.unwrap_or_else(|| face.surface.evaluate_d1(uv.x, uv.y).0);
+        for &uv in &poly_uv {
+            let p3 = lookup_boundary_p3(&uv_to_p3, uv).unwrap_or_else(|| face.surface.evaluate_d1(uv.x, uv.y).0);
             for ax in 0..3 {
                 f_min[ax] = f_min[ax].min(p3[ax]);
                 f_max[ax] = f_max[ax].max(p3[ax]);

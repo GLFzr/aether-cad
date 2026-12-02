@@ -4802,204 +4802,16 @@ pub fn coalesce_solid_to_analytic_exact_brep(solid: &BRepSolid, name: &str) -> R
                     None
                 };
 
-                // Compute unwrapped u-span when walking `first_cyc` starting at `start_idx`.
-                let cycle_u_span = |start_idx: usize| -> f64 {
-                    let m = first_cyc.verts.len();
-                    if m == 0 {
-                        return 0.0;
-                    }
-                    let u0 = face_surf.project_point_to_uv(snapped[&first_cyc.verts[start_idx]]).0;
-                    let mut prev_u = u0;
-                    let mut umin = u0;
-                    let mut umax = u0;
-                    for step in 1..=m {
-                        let vi = first_cyc.verts[(start_idx + step) % m];
-                        let u = unwrap_near(face_surf.project_point_to_uv(snapped[&vi]).0, prev_u);
-                        umin = umin.min(u);
-                        umax = umax.max(u);
-                        prev_u = u;
-                    }
-                    umax - umin
-                };
-
-                let ang_dist = |a: f64, b: f64| -> f64 {
-                    let d = (a - b).abs().rem_euclid(std::f64::consts::TAU);
-                    d.min(std::f64::consts::TAU - d)
-                };
-                let mut break_corner_us: Vec<f64> = first_ch
-                    .iter()
-                    .map(|&(s, _)| {
-                        face_surf
-                            .project_point_to_uv(snapped[&first_cyc.verts[s]])
-                            .0
-                            .rem_euclid(std::f64::consts::TAU)
-                    })
-                    .collect();
-                if second_ch.len() > 1 {
-                    for &(s, _) in &second_ch {
-                        break_corner_us.push(
-                            face_surf
-                                .project_point_to_uv(snapped[&second_cyc.verts[s]])
-                                .0
-                                .rem_euclid(std::f64::consts::TAU),
-                        );
-                    }
-                }
-                let hole_clearance = |u: f64| -> f64 {
-                    let mut min_clr = f64::INFINITY;
-                    for &(lo, hi) in &patch_u_ranges {
-                        let uu = unwrap_near(u, 0.5 * (lo + hi));
-                        let clr = if uu < lo {
-                            lo - uu
-                        } else if uu > hi {
-                            uu - hi
-                        } else {
-                            0.0
-                        };
-                        min_clr = min_clr.min(clr);
-                    }
-                    min_clr
-                };
-                let second_match_for_u = |target_u: f64| -> Option<(usize, f64)> {
-                    if second_ch.len() <= 1 {
-                        return Some((usize::MAX, 0.0));
-                    }
-                    let k2 = second_cyc.verts.len();
-                    let mut best_interior: Option<(usize, f64)> = None;
-                    for (idx, &mv) in second_cyc.verts.iter().enumerate() {
-                        let nb = second_cyc.neighbors[idx];
-                        let prev_nb = second_cyc.neighbors[(idx + k2 - 1) % k2];
-                        if nb != prev_nb || processed_faces.contains(&nb) {
-                            continue;
-                        }
-                        let u2 = unwrap_near(face_surf.project_point_to_uv(snapped[&mv]).0, target_u);
-                        let du = (u2 - target_u).abs();
-                        if du <= 0.25 && best_interior.is_none_or(|(_, bd)| du < bd) {
-                            best_interior = Some((mv, du));
-                        }
-                    }
-                    if best_interior.is_some() {
-                        return best_interior;
-                    }
-                    let mut best_corner: Option<(usize, f64)> = None;
-                    for &(s, _) in &second_ch {
-                        let mv = second_cyc.verts[s];
-                        let u2 = unwrap_near(face_surf.project_point_to_uv(snapped[&mv]).0, target_u);
-                        let du = (u2 - target_u).abs();
-                        if du <= 0.25 && best_corner.is_none_or(|(_, bd)| du < bd) {
-                            best_corner = Some((mv, du));
-                        }
-                    }
-                    best_corner
-                };
-
-                // Choose deterministic seam vertex outside patch holes whose cycle walk stays
-                // within a single 2*pi period. For multi-chain rings, prefer strictly-interior
-                // vertices with maximum angular clearance from break corners and holes so seams
-                // never hug notch walls.
-                let mut preferred_first_mv: Option<usize> = None;
-                if first_ch.len() > 1 {
-                    let n_cyc = first_cyc.verts.len();
-                    let mut best_interior_key: Option<(bool, i64, f64, f64)> = None;
-                    for idx in 0..n_cyc {
-                        let nb = first_cyc.neighbors[idx];
-                        let prev_nb = first_cyc.neighbors[(idx + n_cyc - 1) % n_cyc];
-                        if nb != prev_nb || processed_faces.contains(&nb) {
-                            continue;
-                        }
-                        let mv = first_cyc.verts[idx];
-                        let u = face_surf
-                            .project_point_to_uv(snapped[&mv])
-                            .0
-                            .rem_euclid(std::f64::consts::TAU);
-                        let corner_clr = break_corner_us
-                            .iter()
-                            .map(|&cu| ang_dist(u, cu))
-                            .fold(f64::INFINITY, f64::min);
-                        if corner_clr < 0.03 {
-                            continue;
-                        }
-                        let h_clr = hole_clearance(u);
-                        if h_clr < 0.05 {
-                            continue;
-                        }
-                        let span = cycle_u_span(idx);
-                        if span > std::f64::consts::TAU + 0.02 {
-                            continue;
-                        }
-                        let has_sec = second_match_for_u(u).is_some();
-                        let clr_bucket = (corner_clr.min(h_clr) * 1e4).round() as i64;
-                        let better = match best_interior_key {
-                            None => true,
-                            Some((b_sec, b_clr, b_span, b_u)) => {
-                                (has_sec && !b_sec)
-                                    || (has_sec == b_sec
-                                        && (clr_bucket > b_clr
-                                            || (clr_bucket == b_clr
-                                                && (span + 1e-4 < b_span
-                                                    || ((span - b_span).abs() <= 1e-4 && u < b_u)))))
-                            }
-                        };
-                        if better {
-                            best_interior_key = Some((has_sec, clr_bucket, span, u));
-                            preferred_first_mv = Some(mv);
-                        }
-                    }
-                }
-                if preferred_first_mv.is_none() {
-                    let mut best_span = f64::INFINITY;
-                    let mut best_u = f64::INFINITY;
-                    let consider = |v_idx: usize,
-                                    is_corner: bool,
-                                    best_span: &mut f64,
-                                    best_u: &mut f64,
-                                    preferred: &mut Option<usize>| {
-                        let n_cyc = first_cyc.verts.len();
-                        if !is_corner {
-                            let nb = first_cyc.neighbors[v_idx];
-                            let prev_nb = first_cyc.neighbors[(v_idx + n_cyc - 1) % n_cyc];
-                            if nb != prev_nb || processed_faces.contains(&nb) {
-                                return;
-                            }
-                        }
-                        let mv = first_cyc.verts[v_idx];
-                        let u = face_surf
-                            .project_point_to_uv(snapped[&mv])
-                            .0
-                            .rem_euclid(std::f64::consts::TAU);
-                        let inside_hole = patch_u_ranges.iter().any(|&(lo, hi)| {
-                            let uu = unwrap_near(u, 0.5 * (lo + hi));
-                            uu >= lo - 0.05 && uu <= hi + 0.05
-                        });
-                        if inside_hole {
-                            return;
-                        }
-                        let span = cycle_u_span(v_idx);
-                        let fits_2pi = span <= std::f64::consts::TAU + 0.02;
-                        let best_fits_2pi = *best_span <= std::f64::consts::TAU + 0.02;
-                        if (fits_2pi && !best_fits_2pi)
-                            || (fits_2pi == best_fits_2pi
-                                && (span + 1e-4 < *best_span || ((span - *best_span).abs() <= 1e-4 && u < *best_u)))
-                        {
-                            *best_span = span;
-                            *best_u = u;
-                            *preferred = Some(mv);
-                        }
-                    };
-                    if first_ch.len() > 1 {
-                        for &(s, _) in &first_ch {
-                            consider(s, true, &mut best_span, &mut best_u, &mut preferred_first_mv);
-                        }
-                    }
-                    if best_span > std::f64::consts::TAU + 0.02 {
-                        for idx in 0..first_cyc.verts.len() {
-                            consider(idx, false, &mut best_span, &mut best_u, &mut preferred_first_mv);
-                        }
-                    }
-                    if preferred_first_mv.is_none() && first_ch.len() > 1 {
-                        preferred_first_mv = Some(first_cyc.verts[first_ch[0].0]);
-                    }
-                }
+                let preferred_first_mv = choose_first_ring_seam_mv(
+                    &face_surf,
+                    &snapped,
+                    &processed_faces,
+                    &patch_u_ranges,
+                    first_cyc,
+                    &first_ch,
+                    second_cyc,
+                    &second_ch,
+                );
 
                 let (coedges_1, _uv1, vid_1, pt_1, _) = build_cycle_coedges(
                     &mut ctx,
@@ -5075,7 +4887,14 @@ pub fn coalesce_solid_to_analytic_exact_brep(solid: &BRepSolid, name: &str) -> R
                         rotate_second_mv = Some(best_mv);
                     }
                 } else {
-                    let Some((mv, _)) = second_match_for_u(seam_u) else {
+                    let Some((mv, _)) = select_second_ring_match(
+                        &face_surf,
+                        &snapped,
+                        &processed_faces,
+                        second_cyc,
+                        &second_ch,
+                        seam_u,
+                    ) else {
                         pair_failed = true;
                         break;
                     };
@@ -5417,6 +5236,226 @@ pub fn coalesce_solid_to_analytic_exact_brep(solid: &BRepSolid, name: &str) -> R
         ));
     }
     Ok(topology)
+}
+
+/// Circular angular distance between `a` and `b` modulo `2*pi`.
+fn ang_dist_mod_tau(a: f64, b: f64) -> f64 {
+    let d = (a - b).abs().rem_euclid(std::f64::consts::TAU);
+    d.min(std::f64::consts::TAU - d)
+}
+
+/// Compute the unwrapped `u`-parameter span when walking `cyc` starting at `start_idx`.
+fn cycle_unwrapped_u_span(
+    surf: &ExactSurface3D,
+    snapped: &HashMap<usize, Point3<f64>>,
+    cyc: &FaceCycle,
+    start_idx: usize,
+) -> f64 {
+    let m = cyc.verts.len();
+    if m == 0 {
+        return 0.0;
+    }
+    let u0 = surf.project_point_to_uv(snapped[&cyc.verts[start_idx]]).0;
+    let mut prev_u = u0;
+    let mut umin = u0;
+    let mut umax = u0;
+    for step in 1..=m {
+        let vi = cyc.verts[(start_idx + step) % m];
+        let u = unwrap_near(surf.project_point_to_uv(snapped[&vi]).0, prev_u);
+        umin = umin.min(u);
+        umax = umax.max(u);
+        prev_u = u;
+    }
+    umax - umin
+}
+
+/// Minimum angular distance from `u` to any hole `[lo, hi]` interval in `patch_u_ranges`.
+fn hole_u_clearance(u: f64, patch_u_ranges: &[(f64, f64)]) -> f64 {
+    let mut min_clr = f64::INFINITY;
+    for &(lo, hi) in patch_u_ranges {
+        let uu = unwrap_near(u, 0.5 * (lo + hi));
+        let clr = if uu < lo {
+            lo - uu
+        } else if uu > hi {
+            uu - hi
+        } else {
+            0.0
+        };
+        min_clr = min_clr.min(clr);
+    }
+    min_clr
+}
+
+/// Check whether cycle vertex `v_idx` is a splittable interior vertex on an unprocessed neighbor.
+fn is_splittable_interior_vertex(
+    cyc: &FaceCycle,
+    v_idx: usize,
+    processed_faces: &std::collections::HashSet<usize>,
+) -> bool {
+    let n = cyc.verts.len();
+    let nb = cyc.neighbors[v_idx];
+    let prev_nb = cyc.neighbors[(v_idx + n - 1) % n];
+    nb == prev_nb && !processed_faces.contains(&nb)
+}
+
+/// Select the closest eligible seam junction vertex on `second_cyc` within `0.25 rad` of
+/// `target_u`, preferring interior vertices on unprocessed neighbors over chain corners.
+fn select_second_ring_match(
+    surf: &ExactSurface3D,
+    snapped: &HashMap<usize, Point3<f64>>,
+    processed_faces: &std::collections::HashSet<usize>,
+    second_cyc: &FaceCycle,
+    second_ch: &[(usize, usize)],
+    target_u: f64,
+) -> Option<(usize, f64)> {
+    if second_ch.len() <= 1 {
+        return Some((usize::MAX, 0.0));
+    }
+    let mut best_interior: Option<(usize, f64)> = None;
+    for (idx, &mv) in second_cyc.verts.iter().enumerate() {
+        if !is_splittable_interior_vertex(second_cyc, idx, processed_faces) {
+            continue;
+        }
+        let u2 = unwrap_near(surf.project_point_to_uv(snapped[&mv]).0, target_u);
+        let du = (u2 - target_u).abs();
+        if du <= 0.25 && best_interior.is_none_or(|(_, bd)| du < bd) {
+            best_interior = Some((mv, du));
+        }
+    }
+    if best_interior.is_some() {
+        return best_interior;
+    }
+    let mut best_corner: Option<(usize, f64)> = None;
+    for &(s, _) in second_ch {
+        let mv = second_cyc.verts[s];
+        let u2 = unwrap_near(surf.project_point_to_uv(snapped[&mv]).0, target_u);
+        let du = (u2 - target_u).abs();
+        if du <= 0.25 && best_corner.is_none_or(|(_, bd)| du < bd) {
+            best_corner = Some((mv, du));
+        }
+    }
+    best_corner
+}
+
+/// Choose a deterministic seam start vertex on `first_cyc` outside patch holes whose cycle
+/// walk stays within `2*pi`. On multi-chain rings, strictly-interior high-clearance vertices
+/// are preferred over break corners so vertical seams never hug notch walls.
+#[allow(clippy::too_many_arguments)]
+fn choose_first_ring_seam_mv(
+    surf: &ExactSurface3D,
+    snapped: &HashMap<usize, Point3<f64>>,
+    processed_faces: &std::collections::HashSet<usize>,
+    patch_u_ranges: &[(f64, f64)],
+    first_cyc: &FaceCycle,
+    first_ch: &[(usize, usize)],
+    second_cyc: &FaceCycle,
+    second_ch: &[(usize, usize)],
+) -> Option<usize> {
+    if first_ch.len() > 1 {
+        let mut break_corner_us: Vec<f64> = first_ch
+            .iter()
+            .map(|&(s, _)| {
+                surf.project_point_to_uv(snapped[&first_cyc.verts[s]])
+                    .0
+                    .rem_euclid(std::f64::consts::TAU)
+            })
+            .collect();
+        if second_ch.len() > 1 {
+            for &(s, _) in second_ch {
+                break_corner_us.push(
+                    surf.project_point_to_uv(snapped[&second_cyc.verts[s]])
+                        .0
+                        .rem_euclid(std::f64::consts::TAU),
+                );
+            }
+        }
+        let mut best_key: Option<(bool, i64, f64, f64)> = None;
+        let mut best_mv: Option<usize> = None;
+        for idx in 0..first_cyc.verts.len() {
+            if !is_splittable_interior_vertex(first_cyc, idx, processed_faces) {
+                continue;
+            }
+            let mv = first_cyc.verts[idx];
+            let u = surf
+                .project_point_to_uv(snapped[&mv])
+                .0
+                .rem_euclid(std::f64::consts::TAU);
+            let corner_clr = break_corner_us
+                .iter()
+                .map(|&cu| ang_dist_mod_tau(u, cu))
+                .fold(f64::INFINITY, f64::min);
+            let h_clr = hole_u_clearance(u, patch_u_ranges);
+            if corner_clr < 0.03 || h_clr < 0.05 {
+                continue;
+            }
+            let span = cycle_unwrapped_u_span(surf, snapped, first_cyc, idx);
+            if span > std::f64::consts::TAU + 0.02 {
+                continue;
+            }
+            let has_sec = select_second_ring_match(surf, snapped, processed_faces, second_cyc, second_ch, u).is_some();
+            let clr_bucket = (corner_clr.min(h_clr) * 1e4).round() as i64;
+            let better = best_key.is_none_or(|(b_sec, b_clr, b_span, b_u)| {
+                (has_sec && !b_sec)
+                    || (has_sec == b_sec
+                        && (clr_bucket > b_clr
+                            || (clr_bucket == b_clr
+                                && (span + 1e-4 < b_span || ((span - b_span).abs() <= 1e-4 && u < b_u)))))
+            });
+            if better {
+                best_key = Some((has_sec, clr_bucket, span, u));
+                best_mv = Some(mv);
+            }
+        }
+        if best_mv.is_some() {
+            return best_mv;
+        }
+    }
+
+    let mut preferred: Option<usize> = None;
+    let mut best_span = f64::INFINITY;
+    let mut best_u = f64::INFINITY;
+    let consider =
+        |v_idx: usize, is_corner: bool, best_span: &mut f64, best_u: &mut f64, preferred: &mut Option<usize>| {
+            if !is_corner && !is_splittable_interior_vertex(first_cyc, v_idx, processed_faces) {
+                return;
+            }
+            let mv = first_cyc.verts[v_idx];
+            let u = surf
+                .project_point_to_uv(snapped[&mv])
+                .0
+                .rem_euclid(std::f64::consts::TAU);
+            if patch_u_ranges.iter().any(|&(lo, hi)| {
+                let uu = unwrap_near(u, 0.5 * (lo + hi));
+                uu >= lo - 0.05 && uu <= hi + 0.05
+            }) {
+                return;
+            }
+            let span = cycle_unwrapped_u_span(surf, snapped, first_cyc, v_idx);
+            let fits_2pi = span <= std::f64::consts::TAU + 0.02;
+            let best_fits_2pi = *best_span <= std::f64::consts::TAU + 0.02;
+            if (fits_2pi && !best_fits_2pi)
+                || (fits_2pi == best_fits_2pi
+                    && (span + 1e-4 < *best_span || ((span - *best_span).abs() <= 1e-4 && u < *best_u)))
+            {
+                *best_span = span;
+                *best_u = u;
+                *preferred = Some(mv);
+            }
+        };
+    if first_ch.len() > 1 {
+        for &(s, _) in first_ch {
+            consider(s, true, &mut best_span, &mut best_u, &mut preferred);
+        }
+    }
+    if best_span > std::f64::consts::TAU + 0.02 {
+        for idx in 0..first_cyc.verts.len() {
+            consider(idx, false, &mut best_span, &mut best_u, &mut preferred);
+        }
+    }
+    if preferred.is_none() && first_ch.len() > 1 {
+        preferred = Some(first_cyc.verts[first_ch[0].0]);
+    }
+    preferred
 }
 
 /// Shift all `u` coordinates of a 2D pcurve by `shift`.

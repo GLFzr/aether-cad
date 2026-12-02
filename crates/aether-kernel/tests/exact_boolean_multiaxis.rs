@@ -529,6 +529,17 @@ fn boolean_rack_clamp_and_reservoir_canister_coaxial_conical_exact() {
         assert_eq!(validate_triangle_mesh_manifold(&next.faces), (0, 0, 0));
         rk = next;
     }
+    // Pinion tower cuts >180 deg across the opposite side of the bore from the mounts, so
+    // T13b cleanly falls back to a watertight closed-manifold mesh on the third step.
+    let pinion = make_cylinder_brep(24.0, 56.0, [0.0, -145.0, 0.0], [0.7, -0.2, 0.68], "Pinion_Tower");
+    let (rk_pt, _, pt_diag) =
+        boolean_brep_with_diagnostics(&rk, &pinion, ConstructiveOpKind::BooleanUnion, "Pinion_Tower", false).unwrap();
+    assert!(rk_pt.is_watertight);
+    assert_eq!(validate_triangle_mesh_manifold(&rk_pt.faces), (0, 0, 0));
+    if !pt_diag.used_exact_brep {
+        assert!(pt_diag.fallback_reason.is_some());
+        assert!(rk_pt.exact_brep.is_none());
+    }
 
     // Coilover damper with multi-stage cones + bridge box + external nitrogen canister.
     let len = 365.0_f64;
