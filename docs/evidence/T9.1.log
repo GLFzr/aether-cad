@@ -186,8 +186,12 @@ watertightness reporting - escalated from advisory to failing
     `--build-porsche911` exit 1 when `all_watertight` is false - that covers all 82 unique
     parts (33 + 23 + 26) in the CLI build.
   * tests/chassis_boundary_eval.rs: C2 now also asserts that no boundary finding has ERROR
-    severity, so a non-watertight chassis part fails the suite with the part name and the
-    open-edge detail (this is the assertion that would have caught this bug).
+    severity, so a finished chassis part that is not a closed 2-manifold fails the suite with
+    the part name and the open-edge detail. This consumes the finding list that used to be an
+    unconsumed "WARN". Note it would NOT have caught the original defect by itself: the
+    finished 18_Rear_Upright_LH solid was already watertight, the open edges were in an
+    *intermediate* boolean solid. That class is caught by the step audit in the unit test
+    above, which does fail on the pre-fix kernel.
 
 
 6. GATES (this worktree, after the fix)

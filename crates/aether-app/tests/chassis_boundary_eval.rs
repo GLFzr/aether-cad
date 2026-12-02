@@ -80,8 +80,10 @@ fn run_chassis_and_suspension_boundary_evaluation() {
     );
 
     // Every one of the 33 unique chassis parts must be a closed 2-manifold solid. A non-watertight
-    // part is escalated to an ERROR boundary finding by the builder, so this assertion (not just
-    // the `all_watertight` flag) is what makes `18_Rear_Upright_LH`-class regressions fail the suite.
+    // part is escalated to an ERROR boundary finding by the builder, so this consumes the finding
+    // list that used to be an ignored "WARN": a finished part with open edges fails the suite with
+    // its name and open-edge detail. (The 18_Rear_Upright_LH defect itself lived in an *intermediate*
+    // boolean solid, which is covered by the `watertight_regression` unit test in chassis.rs.)
     let error_findings: Vec<String> = report
         .boundary_findings
         .iter()
