@@ -1,9 +1,7 @@
-use aether_assembly::mates::{
-    AssemblyGraph, AssemblyPartInstance, BomItem, MateConstraint, MateSolveReport,
-};
+use crate::pose_export::{step_instances_from_solved_poses, PoseExportAudit, SolvedInstanceSpec};
+use aether_assembly::mates::{AssemblyGraph, AssemblyPartInstance, BomItem, MateConstraint, MateSolveReport};
 use aether_contracts::{
-    ConstructiveOpKind, EdgeConvexityTag, SemanticPredicateContract, SemanticSelectorContract,
-    TopologyDomain,
+    ConstructiveOpKind, EdgeConvexityTag, SemanticPredicateContract, SemanticSelectorContract, TopologyDomain,
 };
 use aether_kernel::brep::{boolean_brep_fast, make_box_brep, make_cylinder_brep, BRepSolid};
 use aether_kernel::class_a_surf::{exact_thicken_sheet_to_solid, GsdSurfaceSheet};
@@ -12,7 +10,7 @@ use aether_kernel::exact_features::{
 };
 use aether_kernel::healing::{apply_chamfer_geometry, apply_fillet_with_self_healing};
 use aether_kernel::hlr_drafting::AnalyticalHlrEngine;
-use aether_kernel::step_io::{StepAssemblyInstance, StepPart21Writer};
+use aether_kernel::step_io::StepPart21Writer;
 use nalgebra::Isometry3;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -45,9 +43,74 @@ pub struct PorscheModelingIssue {
     pub detail: String,
 }
 
+/// Parametric packaging spec for the 992 Carrera assembly.
+///
+/// The three parameters are threaded into the occurrence placement layer:
+/// `wheelbase_mm` moves the rear axle (and every rear-mounted occurrence derived
+/// from it), `track_mm` sets the front hub |Y| (the rear axle is built 10 mm
+/// narrower, matching the staggered 992 track), and `ride_height_mm` raises /
+/// lowers every body-mounted occurrence relative to the wheel/brake corner group
+/// while the tyres stay on the ground plane.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct PorscheSpec {
+    pub wheelbase_mm: f64,
+    pub track_mm: f64,
+    pub ride_height_mm: f64,
+}
+
+impl Default for PorscheSpec {
+    fn default() -> Self {
+        Self {
+            wheelbase_mm: 2450.0,
+            track_mm: 1580.0,
+            ride_height_mm: Self::NOMINAL_RIDE_HEIGHT_MM,
+        }
+    }
+}
+
+impl PorscheSpec {
+    /// Front axle X of the GSD master body (fixed by the monocoque / front bulkhead).
+    pub const FRONT_AXLE_X_MM: f64 = 1020.0;
+    /// Ride height of the as-built master body (sill bottom at Z = 125 mm).
+    pub const NOMINAL_RIDE_HEIGHT_MM: f64 = 125.0;
+    /// Rear axle track narrowing versus the front track (staggered 992 axles).
+    pub const REAR_TRACK_NARROWING_MM: f64 = 10.0;
+    /// Front tyre Z centre: tyre radius 340 mm rolling on the Z = 0 ground plane.
+    pub const FRONT_WHEEL_Z_MM: f64 = 340.0;
+    /// Rear tyre Z centre: tyre radius 355 mm rolling on the Z = 0 ground plane.
+    pub const REAR_WHEEL_Z_MM: f64 = 355.0;
+
+    pub fn rear_axle_x_mm(&self) -> f64 {
+        Self::FRONT_AXLE_X_MM + self.wheelbase_mm
+    }
+
+    pub fn front_hub_y_mm(&self) -> f64 {
+        0.5 * self.track_mm
+    }
+
+    pub fn rear_hub_y_mm(&self) -> f64 {
+        0.5 * self.track_mm - 0.5 * Self::REAR_TRACK_NARROWING_MM
+    }
+
+    /// Z offset applied to body-mounted occurrences for a non-nominal ride height.
+    pub fn body_height_offset_mm(&self) -> f64 {
+        self.ride_height_mm - Self::NOMINAL_RIDE_HEIGHT_MM
+    }
+}
+
+/// One occurrence of the Porsche 992 assembly placement table.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PorschePlacement {
+    pub instance_name: String,
+    pub part_number: &'static str,
+    pub translation_mm: [f64; 3],
+    pub rotation_deg: [f64; 3],
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Porsche911BuildReport {
     pub vehicle_spec: String,
+    pub spec: PorscheSpec,
     pub total_components: usize,
     pub unique_step_files: usize,
     pub all_watertight: bool,
@@ -55,6 +118,12 @@ pub struct Porsche911BuildReport {
     pub overall_bbox_min_mm: [f64; 3],
     pub overall_bbox_max_mm: [f64; 3],
     pub mate_report: MateSolveReport,
+    pub mate_converged: bool,
+    pub mate_iterations: usize,
+    pub mate_max_residual_mm: f64,
+    pub dof_remaining: isize,
+    pub over_constrained: bool,
+    pub pose_export_audit: PoseExportAudit,
     pub bom: Vec<BomItem>,
     pub parts: Vec<PorschePartExportRecord>,
     pub observed_limitations: Vec<PorscheModelingIssue>,
@@ -64,14 +133,14 @@ pub struct Porsche911BuildReport {
 
 fn part_rgb(pn: &str) -> [f64; 3] {
     match pn {
-        "992-CHS-001" | "992-ENG-F6" => [0.32, 0.35, 0.39],         // Gunmetal Chassis / Flat-6 Engine
-        "992-CAB-008" | "992-INT-SET23" => [0.12, 0.15, 0.19],      // Smoked Tinted Glass / Carbon Buckets
-        "992-TIR-F20" | "992-TIR-R21" => [0.09, 0.10, 0.11],        // Satin Michelin Rubber
+        "992-CHS-001" | "992-ENG-F6" => [0.32, 0.35, 0.39], // Gunmetal Chassis / Flat-6 Engine
+        "992-CAB-008" | "992-INT-SET23" => [0.12, 0.15, 0.19], // Smoked Tinted Glass / Carbon Buckets
+        "992-TIR-F20" | "992-TIR-R21" => [0.09, 0.10, 0.11], // Satin Michelin Rubber
         "992-RIM-F20" | "992-RIM-R21" | "992-EXH-014" | "992-BRK-ROT20" => [0.68, 0.71, 0.74], // Forged Alloy / Inconel
-        "992-BRK-CAL21" => [0.85, 0.11, 0.11],                      // Guards Red 6-Piston Calipers
-        "992-RLB-013" => [0.90, 0.07, 0.17],                        // Ruby LED Lightbar
-        "992-HDL-012" => [0.86, 0.92, 0.99],                        // Matrix PDLS+ Headlight Bezels
-        _ => [0.76, 0.78, 0.82],                                    // GT Silver Metallic Exterior
+        "992-BRK-CAL21" => [0.85, 0.11, 0.11],              // Guards Red 6-Piston Calipers
+        "992-RLB-013" => [0.90, 0.07, 0.17],                // Ruby LED Lightbar
+        "992-HDL-012" => [0.86, 0.92, 0.99],                // Matrix PDLS+ Headlight Bezels
+        _ => [0.76, 0.78, 0.82],                            // GT Silver Metallic Exterior
     }
 }
 
@@ -79,11 +148,7 @@ fn solid_local_triangles(solid: &BRepSolid) -> Vec<[[f64; 3]; 3]> {
     let mut out = Vec::new();
     for f in &solid.faces {
         for tri in &f.triangles {
-            out.push([
-                solid.vertices[tri[0]],
-                solid.vertices[tri[1]],
-                solid.vertices[tri[2]],
-            ]);
+            out.push([solid.vertices[tri[0]], solid.vertices[tri[1]], solid.vertices[tri[2]]]);
         }
     }
     out
@@ -97,33 +162,18 @@ struct BuiltMasterPart {
     build_ms: f64,
 }
 
-fn make_translated_box(
-    dx: f64,
-    dy: f64,
-    dz: f64,
-    delta: [f64; 3],
-    tag: &str,
-) -> Result<BRepSolid, String> {
+fn make_translated_box(dx: f64, dy: f64, dz: f64, delta: [f64; 3], tag: &str) -> Result<BRepSolid, String> {
     let b = make_box_brep(dx, dy, dz, tag);
     Ok(translate_brep_solid(&b, delta, tag))
 }
 
-fn k_boolean(
-    base: BRepSolid,
-    tool: BRepSolid,
-    op: ConstructiveOpKind,
-    tag: &str,
-) -> Result<BRepSolid, String> {
+fn k_boolean(base: BRepSolid, tool: BRepSolid, op: ConstructiveOpKind, tag: &str) -> Result<BRepSolid, String> {
     let v_before = base.volume_mm3;
     let (res, _) = boolean_brep_fast(&base, &tool, op, tag, false)?;
     let dv = res.volume_mm3 - v_before;
     if op == ConstructiveOpKind::BooleanSubtract {
         if dv.abs() < 1e-3 {
-            return Err(format!(
-                "ERR_NO_OP_BOOLEAN on '{}': |dV|={:.6} mm^3",
-                tag,
-                dv.abs()
-            ));
+            return Err(format!("ERR_NO_OP_BOOLEAN on '{}': |dV|={:.6} mm^3", tag, dv.abs()));
         }
         if v_before > 1e-3 && (-dv) > 0.95 * v_before {
             return Err(format!(
@@ -163,12 +213,7 @@ fn sample_rear_quarter_arch(
 }
 
 /// Sample wrap-around U-station for sculpted Front Bumper Fascia (Left Corner -> Center Nose -> Right Corner).
-fn sample_front_bumper_wrap(
-    z_pos: f64,
-    x_nose: f64,
-    x_corner: f64,
-    half_w: f64,
-) -> Vec<[f64; 3]> {
+fn sample_front_bumper_wrap(z_pos: f64, x_nose: f64, x_corner: f64, half_w: f64) -> Vec<[f64; 3]> {
     let n = 11usize;
     (0..n)
         .map(|k| {
@@ -182,9 +227,7 @@ fn sample_front_bumper_wrap(
 }
 
 /// Build the 23 Porsche 911 master B-Rep parts (without writing STEP files) for assembly or chassis fit-checking.
-fn build_porsche911_masters(
-    _issues: &mut Vec<PorscheModelingIssue>,
-) -> Result<Vec<BuiltMasterPart>, String> {
+fn build_porsche911_masters(_issues: &mut Vec<PorscheModelingIssue>) -> Result<Vec<BuiltMasterPart>, String> {
     let mut masters: Vec<BuiltMasterPart> = Vec::new();
 
     // =========================================================================
@@ -241,16 +284,11 @@ fn build_porsche911_masters(
         [142.0, 0.0, 455.0],
         [225.0, 0.0, 520.0],
     ];
-    let bumper_sheet = GsdSurfaceSheet::from_gordon_network(
-        "FrontBumperSkin",
-        &bumper_u_secs,
-        &[nose_center_guide],
-        3,
-        3,
-    )?
-    // Symmetric radiator intake cutouts trimmed cleanly inside UV domain (smooth NURBS body preserved!)
-    .trim_box_cutout([-10.0, -640.0, 165.0], [160.0, -210.0, 295.0])
-    .trim_box_cutout([-10.0, 210.0, 165.0], [160.0, 640.0, 295.0]);
+    let bumper_sheet =
+        GsdSurfaceSheet::from_gordon_network("FrontBumperSkin", &bumper_u_secs, &[nose_center_guide], 3, 3)?
+            // Symmetric radiator intake cutouts trimmed cleanly inside UV domain (smooth NURBS body preserved!)
+            .trim_box_cutout([-10.0, -640.0, 165.0], [160.0, -210.0, 295.0])
+            .trim_box_cutout([-10.0, 210.0, 165.0], [160.0, 640.0, 295.0]);
     let mut front_bumper = exact_thicken_sheet_to_solid(&bumper_sheet, 12.0, 20, 24, "Front_Bumper_Body")?;
     front_bumper.name = "02_Front_Bumper_Apron".into();
     masters.push(BuiltMasterPart {
@@ -300,13 +338,7 @@ fn build_porsche911_masters(
         [1020.0, 0.0, 746.0],
         [1380.0, 0.0, 824.0],
     ];
-    let hood_sheet = GsdSurfaceSheet::from_gordon_network(
-        "FrunkHoodSkin",
-        &hood_u_secs,
-        &[hood_spine_rail],
-        3,
-        3,
-    )?;
+    let hood_sheet = GsdSurfaceSheet::from_gordon_network("FrunkHoodSkin", &hood_u_secs, &[hood_spine_rail], 3, 3)?;
     let mut frunk_hood = exact_thicken_sheet_to_solid(&hood_sheet, 8.0, 16, 16, "Frunk_Hood_Lid")?;
     frunk_hood.name = "03_Frunk_Hood_Lid".into();
     masters.push(BuiltMasterPart {
@@ -357,16 +389,11 @@ fn build_porsche911_masters(
         [1110.0, -720.0, 800.0],
         [1435.0, -715.0, 838.0],
     ];
-    let fender_l_sheet = GsdSurfaceSheet::from_gordon_network(
-        "LeftFrontFenderSkin",
-        &fender_u_secs,
-        &[fender_brow_guide],
-        3,
-        3,
-    )?
-    // Front wheel arch + frog-eye headlight bezel recess trimmed smoothly in NURBS UV space
-    .trim_wheel_arch_cylinder([1020.0, -790.0, 340.0], [0.0, 1.0, 0.0], 378.0, true)
-    .trim_wheel_arch_cylinder([555.0, -685.0, 645.0], [-0.78, 0.0, 0.62], 74.0, true);
+    let fender_l_sheet =
+        GsdSurfaceSheet::from_gordon_network("LeftFrontFenderSkin", &fender_u_secs, &[fender_brow_guide], 3, 3)?
+            // Front wheel arch + frog-eye headlight bezel recess trimmed smoothly in NURBS UV space
+            .trim_wheel_arch_cylinder([1020.0, -790.0, 340.0], [0.0, 1.0, 0.0], 378.0, true)
+            .trim_wheel_arch_cylinder([555.0, -685.0, 645.0], [-0.78, 0.0, 0.62], 74.0, true);
 
     let fender_r_sheet = fender_l_sheet.mirror_y("RightFrontFenderSkin");
     let mut fender_l = exact_thicken_sheet_to_solid(&fender_l_sheet, 10.0, 22, 22, "04_Left_Front_Fender")?;
@@ -424,15 +451,9 @@ fn build_porsche911_masters(
         [2220.0, -710.0, 855.0],
         [2605.0, -718.0, 868.0],
     ];
-    let door_l_sheet = GsdSurfaceSheet::from_gordon_network(
-        "LeftDoorSkin",
-        &door_u_secs,
-        &[door_belt_guide],
-        3,
-        3,
-    )?
-    // Flush door handle pocket trim cutout
-    .trim_box_cutout([2310.0, -910.0, 710.0], [2475.0, -790.0, 745.0]);
+    let door_l_sheet = GsdSurfaceSheet::from_gordon_network("LeftDoorSkin", &door_u_secs, &[door_belt_guide], 3, 3)?
+        // Flush door handle pocket trim cutout
+        .trim_box_cutout([2310.0, -910.0, 710.0], [2475.0, -790.0, 745.0]);
     let door_r_sheet = door_l_sheet.mirror_y("RightDoorSkin");
     let mut door_l = exact_thicken_sheet_to_solid(&door_l_sheet, 10.0, 14, 14, "06_Left_Door_Shell")?;
     door_l.name = "06_Left_Door_Shell".into();
@@ -509,13 +530,8 @@ fn build_porsche911_masters(
         [3280.0, 0.0, 1105.0],
         [3660.0, 0.0, 952.0],
     ];
-    let cabin_sheet = GsdSurfaceSheet::from_gordon_network(
-        "CabinFlylineCanopy",
-        &cabin_u_secs,
-        &[flyline_spine],
-        3,
-        3,
-    )?;
+    let cabin_sheet =
+        GsdSurfaceSheet::from_gordon_network("CabinFlylineCanopy", &cabin_u_secs, &[flyline_spine], 3, 3)?;
     let mut cabin = exact_thicken_sheet_to_solid(&cabin_sheet, 14.0, 20, 22, "08_Cabin_Greenhouse_Roof")?;
     cabin.name = "08_Cabin_Greenhouse_Roof".into();
     masters.push(BuiltMasterPart {
@@ -544,10 +560,7 @@ fn build_porsche911_masters(
         [3880.0, -720.0, 854.0],
         [4230.0, -675.0, 805.0],
     ];
-    let r_q_right_shoulder: Vec<[f64; 3]> = r_q_left_shoulder
-        .iter()
-        .map(|p| [p[0], -p[1], p[2]])
-        .collect();
+    let r_q_right_shoulder: Vec<[f64; 3]> = r_q_left_shoulder.iter().map(|p| [p[0], -p[1], p[2]]).collect();
 
     let rear_q_sheet = GsdSurfaceSheet::from_gordon_network(
         "RearQuarterWideBodySkin",
@@ -585,16 +598,11 @@ fn build_porsche911_masters(
         [4520.0, 0.0, 555.0],
         [4485.0, 0.0, 745.0],
     ];
-    let r_bmp_sheet = GsdSurfaceSheet::from_gordon_network(
-        "RearBumperValenceSkin",
-        &r_bmp_u_secs,
-        &[r_bmp_center],
-        3,
-        3,
-    )?
-    // Clean trimmed twin sport exhaust exit ports inside rear valence
-    .trim_wheel_arch_cylinder([4350.0, -370.0, 265.0], [1.0, 0.0, 0.0], 72.0, true)
-    .trim_wheel_arch_cylinder([4350.0, 370.0, 265.0], [1.0, 0.0, 0.0], 72.0, true);
+    let r_bmp_sheet =
+        GsdSurfaceSheet::from_gordon_network("RearBumperValenceSkin", &r_bmp_u_secs, &[r_bmp_center], 3, 3)?
+            // Clean trimmed twin sport exhaust exit ports inside rear valence
+            .trim_wheel_arch_cylinder([4350.0, -370.0, 265.0], [1.0, 0.0, 0.0], 72.0, true)
+            .trim_wheel_arch_cylinder([4350.0, 370.0, 265.0], [1.0, 0.0, 0.0], 72.0, true);
     let mut rear_bumper = exact_thicken_sheet_to_solid(&r_bmp_sheet, 12.0, 20, 22, "10_Rear_Bumper_Diffuser")?;
     rear_bumper.name = "10_Rear_Bumper_Diffuser".into();
     masters.push(BuiltMasterPart {
@@ -610,11 +618,36 @@ fn build_porsche911_masters(
     let t0 = Instant::now();
     // Cambered single open airfoil sheet -> thickened cleanly via NURBS ThickSurface
     let wing_u_secs = vec![
-        vec![[0.0, -710.0, 0.0], [95.0, -710.0, 14.0], [195.0, -710.0, 12.0], [265.0, -710.0, 0.0]],
-        vec![[-28.0, -355.0, 8.0], [90.0, -355.0, 26.0], [205.0, -355.0, 22.0], [285.0, -355.0, 6.0]],
-        vec![[-38.0, 0.0, 12.0], [88.0, 0.0, 32.0], [210.0, 0.0, 26.0], [295.0, 0.0, 8.0]],
-        vec![[-28.0, 355.0, 8.0], [90.0, 355.0, 26.0], [205.0, 355.0, 22.0], [285.0, 355.0, 6.0]],
-        vec![[0.0, 710.0, 0.0], [95.0, 710.0, 14.0], [195.0, 710.0, 12.0], [265.0, 710.0, 0.0]],
+        vec![
+            [0.0, -710.0, 0.0],
+            [95.0, -710.0, 14.0],
+            [195.0, -710.0, 12.0],
+            [265.0, -710.0, 0.0],
+        ],
+        vec![
+            [-28.0, -355.0, 8.0],
+            [90.0, -355.0, 26.0],
+            [205.0, -355.0, 22.0],
+            [285.0, -355.0, 6.0],
+        ],
+        vec![
+            [-38.0, 0.0, 12.0],
+            [88.0, 0.0, 32.0],
+            [210.0, 0.0, 26.0],
+            [295.0, 0.0, 8.0],
+        ],
+        vec![
+            [-28.0, 355.0, 8.0],
+            [90.0, 355.0, 26.0],
+            [205.0, 355.0, 22.0],
+            [285.0, 355.0, 6.0],
+        ],
+        vec![
+            [0.0, 710.0, 0.0],
+            [95.0, 710.0, 14.0],
+            [195.0, 710.0, 12.0],
+            [265.0, 710.0, 0.0],
+        ],
     ];
     let wing_sheet = GsdSurfaceSheet::from_loft_sections("ActiveRearWing", &wing_u_secs, 3, 3)?;
     let mut spoiler = exact_thicken_sheet_to_solid(&wing_sheet, 18.0, 12, 10, "11_Active_Rear_Spoiler_Wing")?;
@@ -650,11 +683,31 @@ fn build_porsche911_masters(
     // =========================================================================
     let t0 = Instant::now();
     let lb_secs = vec![
-        vec![[-55.0, -710.0, 0.0], [0.0, -710.0, 0.0], [0.0, -710.0, 30.0], [-55.0, -710.0, 30.0]],
-        vec![[-22.0, -355.0, 0.0], [22.0, -355.0, 0.0], [22.0, -355.0, 30.0], [-22.0, -355.0, 30.0]],
+        vec![
+            [-55.0, -710.0, 0.0],
+            [0.0, -710.0, 0.0],
+            [0.0, -710.0, 30.0],
+            [-55.0, -710.0, 30.0],
+        ],
+        vec![
+            [-22.0, -355.0, 0.0],
+            [22.0, -355.0, 0.0],
+            [22.0, -355.0, 30.0],
+            [-22.0, -355.0, 30.0],
+        ],
         vec![[0.0, 0.0, 0.0], [36.0, 0.0, 0.0], [36.0, 0.0, 30.0], [0.0, 0.0, 30.0]],
-        vec![[-22.0, 355.0, 0.0], [22.0, 355.0, 0.0], [22.0, 355.0, 30.0], [-22.0, 355.0, 30.0]],
-        vec![[-55.0, 710.0, 0.0], [0.0, 710.0, 0.0], [0.0, 710.0, 30.0], [-55.0, 710.0, 30.0]],
+        vec![
+            [-22.0, 355.0, 0.0],
+            [22.0, 355.0, 0.0],
+            [22.0, 355.0, 30.0],
+            [-22.0, 355.0, 30.0],
+        ],
+        vec![
+            [-55.0, 710.0, 0.0],
+            [0.0, 710.0, 0.0],
+            [0.0, 710.0, 30.0],
+            [-55.0, 710.0, 30.0],
+        ],
     ];
     let mut lightbar = loft_sections_brep(&lb_secs, "Rear_LED_Lightbar")?;
     lightbar.name = "13_Rear_LED_Lightbar".into();
@@ -751,13 +804,7 @@ fn build_porsche911_masters(
             360.0,
             name,
         )?;
-        let mut web = make_cylinder_brep(
-            r_outer - 8.0,
-            36.0,
-            [0.0, -hw * 0.65, 0.0],
-            [0.0, 1.0, 0.0],
-            "Rim_Web",
-        );
+        let mut web = make_cylinder_brep(r_outer - 8.0, 36.0, [0.0, -hw * 0.65, 0.0], [0.0, 1.0, 0.0], "Rim_Web");
         let c_bore = make_cylinder_brep(36.0, 90.0, [0.0, -hw * 0.90, 0.0], [0.0, 1.0, 0.0], "Center_Bore");
         web = k_boolean(web, c_bore, ConstructiveOpKind::BooleanSubtract, "Center_Bore")?;
         for k in 0..8 {
@@ -868,11 +915,41 @@ fn build_porsche911_masters(
     let t0 = Instant::now();
     // Contoured Porsche 992 carbon-fiber bucket seat shell (bolstered cushion -> reclined lumbar -> headrest)
     let seat_u_secs = vec![
-        vec![[0.0, -210.0, 35.0], [0.0, -135.0, 5.0], [0.0, 0.0, 0.0], [0.0, 135.0, 5.0], [0.0, 210.0, 35.0]],
-        vec![[220.0, -205.0, 45.0], [220.0, -135.0, 12.0], [220.0, 0.0, 8.0], [220.0, 135.0, 12.0], [220.0, 205.0, 45.0]],
-        vec![[420.0, -200.0, 85.0], [420.0, -135.0, 45.0], [420.0, 0.0, 40.0], [420.0, 135.0, 45.0], [420.0, 200.0, 85.0]],
-        vec![[505.0, -195.0, 310.0], [495.0, -125.0, 310.0], [490.0, 0.0, 310.0], [495.0, 125.0, 310.0], [505.0, 195.0, 310.0]],
-        vec![[580.0, -145.0, 585.0], [575.0, -85.0, 585.0], [570.0, 0.0, 585.0], [575.0, 85.0, 585.0], [580.0, 145.0, 585.0]],
+        vec![
+            [0.0, -210.0, 35.0],
+            [0.0, -135.0, 5.0],
+            [0.0, 0.0, 0.0],
+            [0.0, 135.0, 5.0],
+            [0.0, 210.0, 35.0],
+        ],
+        vec![
+            [220.0, -205.0, 45.0],
+            [220.0, -135.0, 12.0],
+            [220.0, 0.0, 8.0],
+            [220.0, 135.0, 12.0],
+            [220.0, 205.0, 45.0],
+        ],
+        vec![
+            [420.0, -200.0, 85.0],
+            [420.0, -135.0, 45.0],
+            [420.0, 0.0, 40.0],
+            [420.0, 135.0, 45.0],
+            [420.0, 200.0, 85.0],
+        ],
+        vec![
+            [505.0, -195.0, 310.0],
+            [495.0, -125.0, 310.0],
+            [490.0, 0.0, 310.0],
+            [495.0, 125.0, 310.0],
+            [505.0, 195.0, 310.0],
+        ],
+        vec![
+            [580.0, -145.0, 585.0],
+            [575.0, -85.0, 585.0],
+            [570.0, 0.0, 585.0],
+            [575.0, 85.0, 585.0],
+            [580.0, 145.0, 585.0],
+        ],
     ];
     let seat_sheet = GsdSurfaceSheet::from_loft_sections("CarbonBucketSeatShell", &seat_u_secs, 3, 3)?;
     let mut seat = exact_thicken_sheet_to_solid(&seat_sheet, 28.0, 18, 18, "23_Carbon_Bucket_Seat")?;
@@ -892,8 +969,7 @@ fn build_porsche911_masters(
 pub fn build_porsche911_exterior_bodies() -> Result<Vec<(String, BRepSolid, Isometry3<f64>)>, String> {
     let mut dummy_issues = Vec::new();
     let masters = build_porsche911_masters(&mut dummy_issues)?;
-    let map: HashMap<String, &BuiltMasterPart> =
-        masters.iter().map(|m| (m.part_number.clone(), m)).collect();
+    let map: HashMap<String, &BuiltMasterPart> = masters.iter().map(|m| (m.part_number.clone(), m)).collect();
     let ext_placements: [(&str, &str, [f64; 3], [f64; 3]); 14] = [
         ("Car_Front_Bumper", "992-BMP-F02", [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),
         ("Car_Frunk_Hood", "992-HOD-003", [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),
@@ -927,9 +1003,186 @@ pub fn build_porsche911_exterior_bodies() -> Result<Vec<(String, BRepSolid, Isom
     Ok(out)
 }
 
+/// Build the 37-occurrence placement table of the unified Porsche 992 assembly.
+///
+/// Wheel/brake corner occurrences derive from [`PorscheSpec::wheelbase_mm`] and
+/// [`PorscheSpec::track_mm`]; body-mounted occurrences (panels, engine, seats,
+/// wing, lightbar, exhausts) derive from the resulting axle stations and receive
+/// the [`PorscheSpec::ride_height_mm`] Z offset, while the tyre/rim/rotor/caliper
+/// corner group stays on the ground plane.
+///
+/// `Rim_FL_20in` is deliberately seeded 15/-10/+10 mm off its brake-rotor mate:
+/// the placement table is only a *rough* pose, the mate solver owns the final
+/// position, and the STEP export must carry the solved pose (not this seed).
+pub fn porsche_placements(spec: &PorscheSpec) -> Vec<PorschePlacement> {
+    let front_axle_x = PorscheSpec::FRONT_AXLE_X_MM;
+    let rear_axle_x = spec.rear_axle_x_mm();
+    let front_y = spec.front_hub_y_mm();
+    let rear_y = spec.rear_hub_y_mm();
+    let dz = spec.body_height_offset_mm();
+    let front_z = PorscheSpec::FRONT_WHEEL_Z_MM;
+    let rear_z = PorscheSpec::REAR_WHEEL_Z_MM;
+    let rotor_inset = 50.0;
+
+    let body = |name: &str, pn: &'static str, x: f64, y: f64, z: f64| PorschePlacement {
+        instance_name: name.to_string(),
+        part_number: pn,
+        translation_mm: [x, y, z + dz],
+        rotation_deg: [0.0, 0.0, 0.0],
+    };
+    let body_rot = |name: &str, pn: &'static str, x: f64, y: f64, z: f64, rot: [f64; 3]| PorschePlacement {
+        instance_name: name.to_string(),
+        part_number: pn,
+        translation_mm: [x, y, z + dz],
+        rotation_deg: rot,
+    };
+    let wheel_end = |name: &str, pn: &'static str, x: f64, y: f64, z: f64, rot: [f64; 3]| PorschePlacement {
+        instance_name: name.to_string(),
+        part_number: pn,
+        translation_mm: [x, y, z],
+        rotation_deg: rot,
+    };
+    let flipped = [0.0, 0.0, 180.0];
+
+    vec![
+        body("Chassis_Monocoque", "992-CHS-001", 0.0, 0.0, 0.0),
+        body("Front_Bumper_Apron", "992-BMP-F02", 0.0, 0.0, 0.0),
+        body("Frunk_Hood_Lid", "992-HOD-003", 0.0, 0.0, 0.0),
+        body("Left_Front_Fender", "992-FND-L04", 0.0, 0.0, 0.0),
+        body("Right_Front_Fender", "992-FND-R05", 0.0, 0.0, 0.0),
+        body("Left_Door_Shell", "992-DOR-L06", 0.0, 0.0, 0.0),
+        body("Right_Door_Shell", "992-DOR-R07", 0.0, 0.0, 0.0),
+        body("Cabin_Greenhouse_Roof", "992-CAB-008", 0.0, 0.0, 0.0),
+        body("Rear_Quarter_Body_Shell", "992-RQT-009", 0.0, 0.0, 0.0),
+        body("Rear_Bumper_Diffuser", "992-BMP-R10", 0.0, 0.0, 0.0),
+        body(
+            "Active_Rear_Spoiler_Wing",
+            "992-WNG-011",
+            rear_axle_x + 625.0,
+            0.0,
+            888.0,
+        ),
+        body("Left_Headlight_Pod", "992-HDL-012", 550.0, -685.0, 650.0),
+        body("Right_Headlight_Pod", "992-HDL-012", 550.0, 685.0, 650.0),
+        body("Rear_LED_Lightbar", "992-RLB-013", rear_axle_x + 1028.0, 0.0, 772.0),
+        body("Left_Exhaust_Tip", "992-EXH-014", rear_axle_x + 920.0, -370.0, 265.0),
+        body("Right_Exhaust_Tip", "992-EXH-014", rear_axle_x + 920.0, 370.0, 265.0),
+        body("Left_Side_Mirror", "992-MIR-015", 1645.0, -830.0, 848.0),
+        body_rot("Right_Side_Mirror", "992-MIR-015", 1645.0, 830.0, 848.0, flipped),
+        // ---- Wheel / brake corner group (ground-referenced, ride-height independent)
+        wheel_end("Tire_FL_20in", "992-TIR-F20", front_axle_x, -front_y, front_z, [0.0; 3]),
+        wheel_end("Tire_FR_20in", "992-TIR-F20", front_axle_x, front_y, front_z, flipped),
+        wheel_end("Tire_RL_21in", "992-TIR-R21", rear_axle_x, -rear_y, rear_z, [0.0; 3]),
+        wheel_end("Tire_RR_21in", "992-TIR-R21", rear_axle_x, rear_y, rear_z, flipped),
+        // Rim FL is the mated occurrence: nominal here, the build seeds it off-nominal
+        // and lets the mate solver drive it onto the brake rotor before export.
+        wheel_end("Rim_FL_20in", "992-RIM-F20", front_axle_x, -front_y, front_z, [0.0; 3]),
+        wheel_end("Rim_FR_20in", "992-RIM-F20", front_axle_x, front_y, front_z, flipped),
+        wheel_end("Rim_RL_21in", "992-RIM-R21", rear_axle_x, -rear_y, rear_z, [0.0; 3]),
+        wheel_end("Rim_RR_21in", "992-RIM-R21", rear_axle_x, rear_y, rear_z, flipped),
+        wheel_end(
+            "Brake_Rotor_FL",
+            "992-BRK-ROT20",
+            front_axle_x,
+            -(front_y - rotor_inset),
+            front_z,
+            [0.0; 3],
+        ),
+        wheel_end(
+            "Brake_Rotor_FR",
+            "992-BRK-ROT20",
+            front_axle_x,
+            front_y - rotor_inset,
+            front_z,
+            flipped,
+        ),
+        wheel_end(
+            "Brake_Rotor_RL",
+            "992-BRK-ROT20",
+            rear_axle_x,
+            -(rear_y - rotor_inset),
+            rear_z,
+            [0.0; 3],
+        ),
+        wheel_end(
+            "Brake_Rotor_RR",
+            "992-BRK-ROT20",
+            rear_axle_x,
+            rear_y - rotor_inset,
+            rear_z,
+            flipped,
+        ),
+        wheel_end(
+            "Brake_Caliper_FL",
+            "992-BRK-CAL21",
+            front_axle_x,
+            -(front_y - rotor_inset),
+            front_z + 140.0,
+            [0.0; 3],
+        ),
+        wheel_end(
+            "Brake_Caliper_FR",
+            "992-BRK-CAL21",
+            front_axle_x,
+            front_y - rotor_inset,
+            front_z + 140.0,
+            flipped,
+        ),
+        wheel_end(
+            "Brake_Caliper_RL",
+            "992-BRK-CAL21",
+            rear_axle_x,
+            -(rear_y - rotor_inset),
+            rear_z + 140.0,
+            [0.0; 3],
+        ),
+        wheel_end(
+            "Brake_Caliper_RR",
+            "992-BRK-CAL21",
+            rear_axle_x,
+            rear_y - rotor_inset,
+            rear_z + 140.0,
+            flipped,
+        ),
+        // ---- Powertrain & interior (body mounted, ride-height dependent)
+        body("Flat6_Boxer_Engine", "992-ENG-F6", rear_axle_x + 210.0, 0.0, 295.0),
+        body(
+            "Bucket_Seat_Driver_L",
+            "992-INT-SET23",
+            front_axle_x + 740.0,
+            -335.0,
+            200.0,
+        ),
+        body(
+            "Bucket_Seat_Passenger_R",
+            "992-INT-SET23",
+            front_axle_x + 740.0,
+            335.0,
+            200.0,
+        ),
+    ]
+}
+
 /// Build the full modular 37-component Porsche 911 (992 Carrera) assembly using CATIA GSD
 /// Wireframe -> Gordon Master Skin -> UV Trim (Wheel Arches / Shutlines / Cutouts) -> Exact NURBS ThickSurface.
 pub fn build_and_export_porsche_911(out_dir: &Path) -> Result<Porsche911BuildReport, String> {
+    build_and_export_porsche_911_with_spec(out_dir, &PorscheSpec::default())
+}
+
+/// Build & export the Porsche 911 (992) assembly driven by an explicit [`PorscheSpec`].
+pub fn build_and_export_porsche_911_with_spec(
+    out_dir: &Path,
+    spec: &PorscheSpec,
+) -> Result<Porsche911BuildReport, String> {
+    if !(spec.wheelbase_mm.is_finite() && spec.track_mm.is_finite() && spec.ride_height_mm.is_finite())
+        || spec.wheelbase_mm <= 0.0
+        || spec.track_mm <= 0.0
+    {
+        return Err(format!(
+            "invalid PorscheSpec: wheelbase={} track={} ride_height={}",
+            spec.wheelbase_mm, spec.track_mm, spec.ride_height_mm
+        ));
+    }
     let parts_dir = out_dir.join("parts");
     fs::create_dir_all(&parts_dir).map_err(|e| format!("mkdir parts: {}", e))?;
 
@@ -943,8 +1196,7 @@ pub fn build_and_export_porsche_911(out_dir: &Path) -> Result<Porsche911BuildRep
     let mut master_map: HashMap<String, &BuiltMasterPart> = HashMap::new();
     for m in &masters {
         let mut writer = StepPart21Writer::new(true);
-        let stp_text =
-            writer.compile_brep_solid_to_stp_string_colored(&m.solid, Some(part_rgb(&m.part_number)));
+        let stp_text = writer.compile_brep_solid_to_stp_string_colored(&m.solid, Some(part_rgb(&m.part_number)));
         let p = parts_dir.join(&m.file_name);
         fs::write(&p, stp_text.as_bytes()).map_err(|e| format!("write {}: {}", m.file_name, e))?;
         step_sizes.insert(m.part_number.clone(), stp_text.len());
@@ -971,78 +1223,202 @@ pub fn build_and_export_porsche_911(out_dir: &Path) -> Result<Porsche911BuildRep
     .ok();
 
     // All GSD exterior panels are sculpted in true world-aligned Master Body coordinates (0,0,0) for flush panel fit!
-    let placements: Vec<(&str, &str, [f64; 3], [f64; 3])> = vec![
-        ("Chassis_Monocoque", "992-CHS-001", [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),
-        ("Front_Bumper_Apron", "992-BMP-F02", [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),
-        ("Frunk_Hood_Lid", "992-HOD-003", [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),
-        ("Left_Front_Fender", "992-FND-L04", [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),
-        ("Right_Front_Fender", "992-FND-R05", [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),
-        ("Left_Door_Shell", "992-DOR-L06", [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),
-        ("Right_Door_Shell", "992-DOR-R07", [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),
-        ("Cabin_Greenhouse_Roof", "992-CAB-008", [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),
-        ("Rear_Quarter_Body_Shell", "992-RQT-009", [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),
-        ("Rear_Bumper_Diffuser", "992-BMP-R10", [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),
-        ("Active_Rear_Spoiler_Wing", "992-WNG-011", [4095.0, 0.0, 888.0], [0.0, 0.0, 0.0]),
-        ("Left_Headlight_Pod", "992-HDL-012", [550.0, -685.0, 650.0], [0.0, 0.0, 0.0]),
-        ("Right_Headlight_Pod", "992-HDL-012", [550.0, 685.0, 650.0], [0.0, 0.0, 0.0]),
-        ("Rear_LED_Lightbar", "992-RLB-013", [4498.0, 0.0, 772.0], [0.0, 0.0, 0.0]),
-        ("Left_Exhaust_Tip", "992-EXH-014", [4390.0, -370.0, 265.0], [0.0, 0.0, 0.0]),
-        ("Right_Exhaust_Tip", "992-EXH-014", [4390.0, 370.0, 265.0], [0.0, 0.0, 0.0]),
-        ("Left_Side_Mirror", "992-MIR-015", [1645.0, -830.0, 848.0], [0.0, 0.0, 0.0]),
-        ("Right_Side_Mirror", "992-MIR-015", [1645.0, 830.0, 848.0], [0.0, 0.0, 180.0]),
-        ("Tire_FL_20in", "992-TIR-F20", [1020.0, -790.0, 340.0], [0.0, 0.0, 0.0]),
-        ("Tire_FR_20in", "992-TIR-F20", [1020.0, 790.0, 340.0], [0.0, 0.0, 180.0]),
-        ("Tire_RL_21in", "992-TIR-R21", [3470.0, -785.0, 355.0], [0.0, 0.0, 0.0]),
-        ("Tire_RR_21in", "992-TIR-R21", [3470.0, 785.0, 355.0], [0.0, 0.0, 180.0]),
-        ("Rim_FL_20in", "992-RIM-F20", [1020.0, -790.0, 340.0], [0.0, 0.0, 0.0]),
-        ("Rim_FR_20in", "992-RIM-F20", [1020.0, 790.0, 340.0], [0.0, 0.0, 180.0]),
-        ("Rim_RL_21in", "992-RIM-R21", [3470.0, -785.0, 355.0], [0.0, 0.0, 0.0]),
-        ("Rim_RR_21in", "992-RIM-R21", [3470.0, 785.0, 355.0], [0.0, 0.0, 180.0]),
-        ("Brake_Rotor_FL", "992-BRK-ROT20", [1020.0, -740.0, 340.0], [0.0, 0.0, 0.0]),
-        ("Brake_Rotor_FR", "992-BRK-ROT20", [1020.0, 740.0, 340.0], [0.0, 0.0, 180.0]),
-        ("Brake_Rotor_RL", "992-BRK-ROT20", [3470.0, -735.0, 355.0], [0.0, 0.0, 0.0]),
-        ("Brake_Rotor_RR", "992-BRK-ROT20", [3470.0, 735.0, 355.0], [0.0, 0.0, 180.0]),
-        ("Brake_Caliper_FL", "992-BRK-CAL21", [1020.0, -740.0, 480.0], [0.0, 0.0, 0.0]),
-        ("Brake_Caliper_FR", "992-BRK-CAL21", [1020.0, 740.0, 480.0], [0.0, 0.0, 180.0]),
-        ("Brake_Caliper_RL", "992-BRK-CAL21", [3470.0, -735.0, 495.0], [0.0, 0.0, 0.0]),
-        ("Brake_Caliper_RR", "992-BRK-CAL21", [3470.0, 735.0, 495.0], [0.0, 0.0, 180.0]),
-        ("Flat6_Boxer_Engine", "992-ENG-F6", [3680.0, 0.0, 295.0], [0.0, 0.0, 0.0]),
-        ("Bucket_Seat_Driver_L", "992-INT-SET23", [1760.0, -335.0, 200.0], [0.0, 0.0, 0.0]),
-        ("Bucket_Seat_Passenger_R", "992-INT-SET23", [1760.0, 335.0, 200.0], [0.0, 0.0, 0.0]),
-    ];
+    // Wheel/brake corner occurrences and body ride height are derived from the parametric spec.
+    let mut placements = porsche_placements(spec);
 
     let mut asm = AssemblyGraph::default();
     let mut part_records = Vec::new();
+    let mut input_poses: Vec<Isometry3<f64>> = Vec::with_capacity(placements.len());
     let mut total_vol = 0.0;
-    let mut ov_min = [f64::INFINITY; 3];
-    let mut ov_max = [f64::NEG_INFINITY; 3];
     let mut all_wt = true;
 
-    for (idx, (inst_name, pn, trans, rot_deg)) in placements.iter().enumerate() {
-        let m = master_map[*pn];
-        let rad = [
-            rot_deg[0].to_radians(),
-            rot_deg[1].to_radians(),
-            rot_deg[2].to_radians(),
-        ];
-        let pose = Isometry3::new(
-            nalgebra::Vector3::from(*trans),
-            nalgebra::Vector3::new(rad[0], rad[1], rad[2]),
+    for (idx, placement) in placements.iter().enumerate() {
+        let m = master_map[placement.part_number];
+        let pose = Isometry3::from_parts(
+            nalgebra::Translation3::from(placement.translation_mm),
+            nalgebra::UnitQuaternion::from_euler_angles(
+                placement.rotation_deg[0].to_radians(),
+                placement.rotation_deg[1].to_radians(),
+                placement.rotation_deg[2].to_radians(),
+            ),
         );
+        input_poses.push(pose);
         asm.add_part(AssemblyPartInstance {
             id: idx,
-            name: (*inst_name).to_string(),
-            part_number: (*pn).to_string(),
+            name: placement.instance_name.clone(),
+            part_number: placement.part_number.to_string(),
             is_grounded: true,
             pose,
             local_bbox_min: m.solid.bbox_min,
             local_bbox_max: m.solid.bbox_max,
             local_triangles: solid_local_triangles(&m.solid),
         });
+        total_vol += m.solid.volume_mm3;
+        all_wt &= m.solid.is_watertight;
+
+        part_records.push(PorschePartExportRecord {
+            instance_name: placement.instance_name.clone(),
+            part_number: placement.part_number.to_string(),
+            step_file: m.file_name.clone(),
+            translation_mm: placement.translation_mm,
+            rotation_deg: placement.rotation_deg,
+            volume_mm3: m.solid.volume_mm3,
+            bbox_min_mm: m.solid.bbox_min,
+            bbox_max_mm: m.solid.bbox_max,
+            vertex_count: m.solid.vertices.len(),
+            face_count: m.solid.faces.len(),
+            is_watertight: m.solid.is_watertight,
+            step_bytes: step_sizes[placement.part_number],
+            build_ms: m.build_ms,
+        });
+    }
+
+    // Mate all 4 wheels onto their grounded brake rotors plus a 2-level chain for Tire_FL_20in
+    // -> Rim_FL_20in -> Brake_Rotor_FL. The placement table is only a rough seed and the
+    // iterative mate solver owns the final exported poses.
+    let name_to_idx: std::collections::HashMap<String, usize> = placements
+        .iter()
+        .enumerate()
+        .map(|(i, p)| (p.instance_name.clone(), i))
+        .collect();
+    let idx_of = |name: &str| -> Result<usize, String> {
+        name_to_idx
+            .get(name)
+            .copied()
+            .ok_or_else(|| format!("{name} missing from the Porsche placement table"))
+    };
+    const RIM_FL_MATE_SEED_OFFSET_MM: [f64; 3] = [15.0, -10.0, 10.0];
+    const TIRE_FL_MATE_SEED_OFFSET_MM: [f64; 3] = [-6.0, 8.0, -4.0];
+    fn apply_seed_offset(
+        idx: usize,
+        offset: [f64; 3],
+        placements: &mut [PorschePlacement],
+        input_poses: &mut [Isometry3<f64>],
+        asm: &mut AssemblyGraph,
+    ) {
+        let seed = &mut placements[idx];
+        for (slot, delta) in seed.translation_mm.iter_mut().zip(offset.iter()) {
+            *slot += delta;
+        }
+        let pose = Isometry3::from_parts(
+            nalgebra::Translation3::from(seed.translation_mm),
+            nalgebra::UnitQuaternion::from_euler_angles(
+                seed.rotation_deg[0].to_radians(),
+                seed.rotation_deg[1].to_radians(),
+                seed.rotation_deg[2].to_radians(),
+            ),
+        );
+        input_poses[idx] = pose;
+        asm.parts[idx].pose = pose;
+    }
+
+    let mut ungrounded_count = 0usize;
+    for (rotor_name, rim_name, tire_name) in [
+        ("Brake_Rotor_FL", "Rim_FL_20in", Some("Tire_FL_20in")),
+        ("Brake_Rotor_FR", "Rim_FR_20in", Some("Tire_FR_20in")),
+        ("Brake_Rotor_RL", "Rim_RL_21in", Some("Tire_RL_21in")),
+        ("Brake_Rotor_RR", "Rim_RR_21in", Some("Tire_RR_21in")),
+    ] {
+        let rotor_idx = idx_of(rotor_name)?;
+        let rim_idx = idx_of(rim_name)?;
+        if rim_name == "Rim_FL_20in" {
+            apply_seed_offset(
+                rim_idx,
+                RIM_FL_MATE_SEED_OFFSET_MM,
+                &mut placements,
+                &mut input_poses,
+                &mut asm,
+            );
+        }
+        asm.parts[rim_idx].is_grounded = false;
+        ungrounded_count += 1;
+        asm.add_mate(MateConstraint::ConcentricAxes {
+            part_a: rotor_idx,
+            local_origin_a: [0.0, 0.0, 0.0],
+            local_axis_a: [0.0, 1.0, 0.0],
+            part_b: rim_idx,
+            local_origin_b: [0.0, 50.0, 0.0],
+            local_axis_b: [0.0, 1.0, 0.0],
+        });
+        asm.add_mate(MateConstraint::CoincidentPoints {
+            part_a: rotor_idx,
+            local_pt_a: [0.0, -50.0, 0.0],
+            part_b: rim_idx,
+            local_pt_b: [0.0, 0.0, 0.0],
+        });
+
+        if let Some(t_name) = tire_name {
+            let tire_idx = idx_of(t_name)?;
+            if t_name == "Tire_FL_20in" {
+                apply_seed_offset(
+                    tire_idx,
+                    TIRE_FL_MATE_SEED_OFFSET_MM,
+                    &mut placements,
+                    &mut input_poses,
+                    &mut asm,
+                );
+            }
+            asm.parts[tire_idx].is_grounded = false;
+            ungrounded_count += 1;
+            asm.add_mate(MateConstraint::ConcentricAxes {
+                part_a: rim_idx,
+                local_origin_a: [0.0, 0.0, 0.0],
+                local_axis_a: [0.0, 1.0, 0.0],
+                part_b: tire_idx,
+                local_origin_b: [0.0, 0.0, 0.0],
+                local_axis_b: [0.0, 1.0, 0.0],
+            });
+            asm.add_mate(MateConstraint::CoincidentPoints {
+                part_a: rim_idx,
+                local_pt_a: [0.0, 0.0, 0.0],
+                part_b: tire_idx,
+                local_pt_b: [0.0, 0.0, 0.0],
+            });
+        }
+    }
+    let mate_report = asm.solve_mates(60, 1e-3);
+    let bom = asm.generate_bom();
+    let (mate_converged, mate_iterations) = (mate_report.converged, mate_report.iterations);
+    let (mate_max_residual_mm, dof_remaining) = (mate_report.max_residual_mm, mate_report.dof_remaining);
+    let over_constrained = mate_report.over_constrained;
+    if !mate_report.converged || !mate_report.max_residual_mm.is_finite() {
+        return Err(format!(
+            "Porsche 992 mate solve failed: converged={}, residual={:?} mm after {} iteration(s): {:?}",
+            mate_report.converged, mate_report.max_residual_mm, mate_report.iterations, mate_report.reason
+        ));
+    }
+
+    // The unified STEP must carry the SOLVED poses, never the raw placement seed.
+    let instance_specs: Vec<SolvedInstanceSpec<'_>> = placements
+        .iter()
+        .map(|p| SolvedInstanceSpec {
+            instance_name: p.instance_name.as_str(),
+            part_number: p.part_number,
+            solid: &master_map[p.part_number].solid,
+            rgb: Some(part_rgb(p.part_number)),
+        })
+        .collect();
+    let (step_instances, pose_export_audit) = step_instances_from_solved_poses(&asm, &input_poses, &instance_specs)?;
+    if !pose_export_audit.is_exact() {
+        return Err(format!(
+            "Porsche 992 STEP pose export does not reconstruct the solved poses: {:?}",
+            pose_export_audit
+        ));
+    }
+
+    // Refresh the per-part export records and the overall envelope from the solved poses.
+    let mut ov_min = [f64::INFINITY; 3];
+    let mut ov_max = [f64::NEG_INFINITY; 3];
+    for (idx, rec) in part_records.iter_mut().enumerate() {
+        rec.translation_mm = step_instances[idx].translation_mm;
+        rec.rotation_deg = step_instances[idx].rotation_deg;
+        let m = master_map[rec.part_number.as_str()];
         for corner_x in [m.solid.bbox_min[0], m.solid.bbox_max[0]] {
             for corner_y in [m.solid.bbox_min[1], m.solid.bbox_max[1]] {
                 for corner_z in [m.solid.bbox_min[2], m.solid.bbox_max[2]] {
-                    let wp = pose.transform_point(&nalgebra::Point3::new(corner_x, corner_y, corner_z));
+                    let wp = asm.parts[idx]
+                        .pose
+                        .transform_point(&nalgebra::Point3::new(corner_x, corner_y, corner_z));
                     for k in 0..3 {
                         ov_min[k] = ov_min[k].min(wp[k]);
                         ov_max[k] = ov_max[k].max(wp[k]);
@@ -1050,59 +1426,10 @@ pub fn build_and_export_porsche_911(out_dir: &Path) -> Result<Porsche911BuildRep
                 }
             }
         }
-        total_vol += m.solid.volume_mm3;
-        all_wt &= m.solid.is_watertight;
-
-        part_records.push(PorschePartExportRecord {
-            instance_name: (*inst_name).to_string(),
-            part_number: (*pn).to_string(),
-            step_file: m.file_name.clone(),
-            translation_mm: *trans,
-            rotation_deg: *rot_deg,
-            volume_mm3: m.solid.volume_mm3,
-            bbox_min_mm: m.solid.bbox_min,
-            bbox_max_mm: m.solid.bbox_max,
-            vertex_count: m.solid.vertices.len(),
-            face_count: m.solid.faces.len(),
-            is_watertight: m.solid.is_watertight,
-            step_bytes: step_sizes[*pn],
-            build_ms: m.build_ms,
-        });
     }
 
-    asm.parts[22].is_grounded = false;
-    asm.parts[22].pose.translation.vector += nalgebra::Vector3::new(15.0, -20.0, 10.0);
-    asm.add_mate(MateConstraint::ConcentricAxes {
-        part_a: 26,
-        local_origin_a: [0.0, 0.0, 0.0],
-        local_axis_a: [0.0, 1.0, 0.0],
-        part_b: 22,
-        local_origin_b: [0.0, 50.0, 0.0],
-        local_axis_b: [0.0, 1.0, 0.0],
-    });
-    asm.add_mate(MateConstraint::CoincidentPoints {
-        part_a: 26,
-        local_pt_a: [0.0, -50.0, 0.0],
-        part_b: 22,
-        local_pt_b: [0.0, 0.0, 0.0],
-    });
-    let mate_report = asm.solve_mates(30, 1e-3);
-    let bom = asm.generate_bom();
-
-    let step_instances: Vec<StepAssemblyInstance<'_>> = placements
-        .iter()
-        .map(|(inst_name, pn, trans, rot_deg)| StepAssemblyInstance {
-            instance_name: inst_name,
-            part_number: pn,
-            solid: &master_map[*pn].solid,
-            translation_mm: *trans,
-            rotation_deg: *rot_deg,
-            rgb: Some(part_rgb(pn)),
-        })
-        .collect();
     let mut asm_writer = StepPart21Writer::new(true);
-    let unified_stp =
-        asm_writer.compile_assembly_to_stp_string("PORSCHE_911_992_CARRERA", &step_instances);
+    let unified_stp = asm_writer.compile_assembly_to_stp_string("PORSCHE_911_992_CARRERA", &step_instances);
     let unified_step_bytes = unified_stp.len();
     fs::write(
         out_dir.join("Porsche911_992_Unified_Assembly.stp"),
@@ -1116,9 +1443,27 @@ pub fn build_and_export_porsche_911(out_dir: &Path) -> Result<Porsche911BuildRep
         severity: "INFO".into(),
         detail: "All 10 exterior body panels (02_Bumper, 03_Hood, 04/05_Fenders, 06/07_Doors, 08_Cabin, 09_RearQuarter, 10_RearBumper, 11_Spoiler) are built via Gordon bi-directional NURBS networks, trimmed in UV space for wheel arches & intakes, and solidified with exact trimmed B_SPLINE_SURFACE_WITH_KNOTS ThickSurface (zero triangle BSP degradation).".into(),
     });
+    if mate_report.over_constrained {
+        issues.push(PorscheModelingIssue {
+            component: "4-corner brake rotor -> wheel rim -> tire mate chains".into(),
+            category: "Over-constrained mates (reported, not fatal)".into(),
+            severity: "WARN".into(),
+            detail: format!(
+                "ConcentricAxes (4 DOF) + CoincidentPoints (3 DOF) across {} ungrounded wheel bodies remove 7 DOF per 6-DOF body (dof_remaining={}), but each redundant pair is geometrically consistent so the solver converges in {} iteration(s) with residual {:.3e} mm.",
+                ungrounded_count,
+                mate_report.dof_remaining,
+                mate_report.iterations,
+                mate_report.max_residual_mm
+            ),
+        });
+    }
 
     let report = Porsche911BuildReport {
-        vehicle_spec: "Porsche 911 Carrera (992) GSD Master Body — 4520mm x 1852mm x 1300mm, WB 2450mm".into(),
+        vehicle_spec: format!(
+            "Porsche 911 Carrera (992) GSD Master Body — 4520mm x 1852mm x 1300mm, WB {:.0}mm, track {:.0}mm, ride height {:.0}mm",
+            spec.wheelbase_mm, spec.track_mm, spec.ride_height_mm
+        ),
+        spec: *spec,
         total_components: part_records.len(),
         unique_step_files: masters.len(),
         all_watertight: all_wt,
@@ -1126,6 +1471,12 @@ pub fn build_and_export_porsche_911(out_dir: &Path) -> Result<Porsche911BuildRep
         overall_bbox_min_mm: ov_min,
         overall_bbox_max_mm: ov_max,
         mate_report,
+        mate_converged,
+        mate_iterations,
+        mate_max_residual_mm,
+        dof_remaining,
+        over_constrained,
+        pose_export_audit,
         bom,
         parts: part_records,
         observed_limitations: issues,

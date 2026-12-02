@@ -1,18 +1,15 @@
+use crate::pose_export::{step_instances_from_solved_poses, SolvedInstanceSpec};
 use aether_assembly::kinematics::{AssemblyJoint, JointKind, MechanismAssembly, RigidBodyPart};
-use aether_assembly::mates::{
-    AssemblyGraph, AssemblyPartInstance, BomItem, MateConstraint, MateSolveReport,
-};
+use aether_assembly::mates::{AssemblyGraph, AssemblyPartInstance, BomItem, MateConstraint, MateSolveReport};
 use aether_contracts::ConstructiveOpKind;
 use aether_kernel::brep::{boolean_brep_fast, make_box_brep, make_cylinder_brep, BRepSolid};
 use aether_kernel::exact_boolean::extrude_polygon_exact;
-use aether_kernel::exact_features::{
-    revolve_profile_brep, solid_from_exact_brep, translate_brep_solid,
-};
+use aether_kernel::exact_features::{revolve_profile_brep, solid_from_exact_brep, translate_brep_solid};
 use aether_kernel::hlr_drafting::AnalyticalHlrEngine;
 use aether_kernel::mechanical_features::{
     helix_spring_closed_ground_brep, hex_bolt_threaded_brep, sweep_ybc_tube_brep,
 };
-use aether_kernel::step_io::{StepAssemblyInstance, StepPart21Writer};
+use aether_kernel::step_io::StepPart21Writer;
 use nalgebra::{Isometry3, Matrix3, Point3, Rotation3, Translation3, UnitQuaternion, Vector3};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -47,9 +44,105 @@ pub struct ChassisBoundaryNote {
     pub detail: String,
 }
 
+/// Parametric spec for the 992 Carrera chassis & suspension assembly.
+///
+/// * `sill_length_mm`, `sill_hole_count`, `sill_hole_radius_mm` are threaded into
+///   the exact extruded rocker-sill B-Rep (length of the extrusion + the number
+///   and radius of the cylindrical lightening bores punched through it).
+/// * `wheelbase_mm` places the rear axle station (`front_axle_x + wheelbase`) and
+///   therefore every rear wheel-end occurrence.
+/// * `track_front_mm` / `track_rear_mm` place the hub |Y| of the front/rear wheel-end
+///   occurrences (`track/2`), with the upright/hub/rotor/caliper/half-shaft
+///   inboard offsets preserved.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct ChassisSpec {
+    pub wheelbase_mm: f64,
+    pub track_front_mm: f64,
+    pub track_rear_mm: f64,
+    pub sill_length_mm: f64,
+    pub sill_hole_count: usize,
+    pub sill_hole_radius_mm: f64,
+}
+
+impl Default for ChassisSpec {
+    fn default() -> Self {
+        Self {
+            wheelbase_mm: 2450.0,
+            track_front_mm: 1580.0,
+            track_rear_mm: 1570.0,
+            sill_length_mm: 1810.0,
+            sill_hole_count: 6,
+            sill_hole_radius_mm: 24.0,
+        }
+    }
+}
+
+impl ChassisSpec {
+    /// Front axle X of the 992 monocoque master (fixed by the front bulkhead).
+    pub const FRONT_AXLE_X_MM: f64 = 1020.0;
+    /// Default rocker-sill extrusion length used to normalise the bore pattern.
+    pub const NOMINAL_SILL_LENGTH_MM: f64 = 1810.0;
+    /// Bore pattern end margins of the nominal sill (150 mm in from each end).
+    pub const SILL_HOLE_START_MM: f64 = 150.0;
+    pub const SILL_HOLE_END_MM: f64 = 1650.0;
+
+    pub fn rear_axle_x_mm(&self) -> f64 {
+        Self::FRONT_AXLE_X_MM + self.wheelbase_mm
+    }
+
+    pub fn front_hub_y_mm(&self) -> f64 {
+        0.5 * self.track_front_mm
+    }
+
+    pub fn rear_hub_y_mm(&self) -> f64 {
+        0.5 * self.track_rear_mm
+    }
+
+    /// Longitudinal X position (local to the sill extrusion origin) of bore `k`.
+    pub fn sill_bore_x_mm(&self, k: usize) -> f64 {
+        let scale = self.sill_length_mm / Self::NOMINAL_SILL_LENGTH_MM;
+        let start = Self::SILL_HOLE_START_MM * scale;
+        let end = Self::SILL_HOLE_END_MM * scale;
+        if self.sill_hole_count <= 1 {
+            0.5 * (start + end)
+        } else {
+            start + (end - start) * (k as f64) / ((self.sill_hole_count - 1) as f64)
+        }
+    }
+}
+
+/// One occurrence of the chassis assembly placement table.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChassisPlacement {
+    pub instance_name: String,
+    pub part_number: &'static str,
+    pub translation_mm: [f64; 3],
+    pub rotation_deg: [f64; 3],
+}
+
+/// Result of the front-suspension jounce clearance sweep.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct JounceClearanceSweep {
+    pub dof_planar: isize,
+    pub dof_spatial: isize,
+    pub stroke_mm: f64,
+    pub clashes: usize,
+    pub min_clearance_mm: f64,
+    /// World Z extent covered by the jounced wheel envelope over the whole sweep.
+    pub swept_z_mm: [f64; 2],
+    /// World Z extent of the wheel-house liner obstacle.
+    pub obstacle_z_mm: [f64; 2],
+    /// True when the sweep traverses the obstacle's full Z coordinate range.
+    pub traverses_obstacle_z: bool,
+    pub obstacle_name: String,
+    /// Every grounded obstacle considered by the sweep (subframe, liner, extras).
+    pub obstacles: Vec<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ChassisBuildReport {
     pub chassis_spec: String,
+    pub spec: ChassisSpec,
     pub wheelbase_mm: f64,
     pub front_track_mm: f64,
     pub rear_track_mm: f64,
@@ -61,9 +154,17 @@ pub struct ChassisBuildReport {
     pub overall_bbox_min_mm: [f64; 3],
     pub overall_bbox_max_mm: [f64; 3],
     pub mate_report: MateSolveReport,
+    pub mate_converged: bool,
+    pub mate_iterations: usize,
+    pub mate_max_residual_mm: f64,
+    pub dof_remaining: isize,
+    pub over_constrained: bool,
     pub jounce_kinematic_clashes: usize,
+    pub jounce_min_clearance_mm: f64,
+    pub jounce_sweep: JounceClearanceSweep,
     pub steer_kinematic_clashes: usize,
     pub car_body_fit_clashes: usize,
+    pub pose_export_audit: crate::pose_export::PoseExportAudit,
     pub bom: Vec<BomItem>,
     pub parts: Vec<ChassisPartRecord>,
     pub boundary_findings: Vec<ChassisBoundaryNote>,
@@ -84,17 +185,18 @@ fn chassis_rgb(pn: &str) -> [f64; 3] {
         "CHS-FSB-04" | "CHS-RSB-06" => [0.62, 0.65, 0.70],                // Cast Hydroformed Al Subframes
         "CHS-FTB-05" | "CHS-RTB-07" => [0.80, 0.82, 0.86],                // Billet Brushed Al Tower Braces
         "SUS-FKNL-08" | "SUS-FKNR-09" | "SUS-RKNL-18" | "SUS-RKNR-19" => [0.74, 0.76, 0.80], // Forged Uprights
-        "SUS-FLCA-10" | "SUS-FTEN-11" | "SUS-RLCA-20" | "SUS-RUC-21" | "SUS-RTOE-22"
-        | "SUS-RTRL-23" => [0.46, 0.50, 0.56], // Dark Gunmetal Forged Al Links
-        "SUS-FDMP-12" | "SUS-RDMP-24" => [0.86, 0.64, 0.14], // Ohlins/Bilstein Gold Coilover Bodies
-        "SUS-FTOP-13" => [0.16, 0.42, 0.76],                 // Anodized Blue Camber Plate & Chrome Rod
-        "SUS-FSPR-14" | "SUS-RSPR-25" => [0.85, 0.14, 0.12], // Guards Red Coil Springs
+        "SUS-FLCA-10" | "SUS-FTEN-11" | "SUS-RLCA-20" | "SUS-RUC-21" | "SUS-RTOE-22" | "SUS-RTRL-23" => {
+            [0.46, 0.50, 0.56]
+        } // Dark Gunmetal Forged Al Links
+        "SUS-FDMP-12" | "SUS-RDMP-24" => [0.86, 0.64, 0.14],              // Ohlins/Bilstein Gold Coilover Bodies
+        "SUS-FTOP-13" => [0.16, 0.42, 0.76],                              // Anodized Blue Camber Plate & Chrome Rod
+        "SUS-FSPR-14" | "SUS-RSPR-25" => [0.85, 0.14, 0.12],              // Guards Red Coil Springs
         "STR-RCK-15" | "STR-TIE-16" | "STR-COL-17" => [0.35, 0.39, 0.44], // EPS Rack & Steering Column
-        "ARB-FRT-26" | "ARB-RER-27" => [0.18, 0.52, 0.78],   // Spring-Steel Anti-Roll Bars
-        "ARB-LNK-28" | "FST-M12-33" => [0.76, 0.78, 0.81],   // Stainless Drop Links & Bolts
-        "WHL-HUB-29" | "BRK-ROT-30" => [0.65, 0.67, 0.71],   // Steel Hub Flange & Vented Rotor
-        "BRK-CAL-31" => [0.86, 0.10, 0.10],                  // Monoblock 6-Piston Red Caliper
-        "DRV-AXL-32" => [0.22, 0.24, 0.28],                  // High-Strength CV Half-Shafts
+        "ARB-FRT-26" | "ARB-RER-27" => [0.18, 0.52, 0.78],                // Spring-Steel Anti-Roll Bars
+        "ARB-LNK-28" | "FST-M12-33" => [0.76, 0.78, 0.81],                // Stainless Drop Links & Bolts
+        "WHL-HUB-29" | "BRK-ROT-30" => [0.65, 0.67, 0.71],                // Steel Hub Flange & Vented Rotor
+        "BRK-CAL-31" => [0.86, 0.10, 0.10],                               // Monoblock 6-Piston Red Caliper
+        "DRV-AXL-32" => [0.22, 0.24, 0.28],                               // High-Strength CV Half-Shafts
         _ => [0.65, 0.68, 0.72],
     }
 }
@@ -103,11 +205,7 @@ fn solid_local_triangles(solid: &BRepSolid) -> Vec<[[f64; 3]; 3]> {
     let mut out = Vec::new();
     for f in &solid.faces {
         for tri in &f.triangles {
-            out.push([
-                solid.vertices[tri[0]],
-                solid.vertices[tri[1]],
-                solid.vertices[tri[2]],
-            ]);
+            out.push([solid.vertices[tri[0]], solid.vertices[tri[1]], solid.vertices[tri[2]]]);
         }
     }
     out
@@ -118,12 +216,7 @@ fn make_box_at(dx: f64, dy: f64, dz: f64, origin: [f64; 3], tag: &str) -> BRepSo
     translate_brep_solid(&b, origin, tag)
 }
 
-fn k_bool(
-    base: BRepSolid,
-    tool: BRepSolid,
-    op: ConstructiveOpKind,
-    tag: &str,
-) -> Result<BRepSolid, String> {
+fn k_bool(base: BRepSolid, tool: BRepSolid, op: ConstructiveOpKind, tag: &str) -> Result<BRepSolid, String> {
     let v_before = base.volume_mm3;
     let (res, _) = boolean_brep_fast(&base, &tool, op, tag, false)?;
     let dv = res.volume_mm3 - v_before;
@@ -158,11 +251,7 @@ fn align_z_segment(from: [f64; 3], to: [f64; 3], hint_x: [f64; 3]) -> ([f64; 3],
     let h = Vector3::from(hint_x);
     let x_proj = h - z * h.dot(&z);
     let x = x_proj.try_normalize(1e-9).unwrap_or_else(|| {
-        let alt = if z.x.abs() < 0.8 {
-            Vector3::x()
-        } else {
-            Vector3::y()
-        };
+        let alt = if z.x.abs() < 0.8 { Vector3::x() } else { Vector3::y() };
         (alt - z * alt.dot(&z)).normalize()
     });
     let y = z.cross(&x).normalize();
@@ -209,13 +298,7 @@ fn build_forged_link_z(
 ) -> Result<BRepSolid, String> {
     let z0 = eye_outer_r * 0.65;
     let z1 = (len_mm - eye_outer_r * 0.65).max(z0 + 10.0);
-    let mut arm = make_box_at(
-        shank_w,
-        shank_h,
-        z1 - z0,
-        [-shank_w * 0.5, -shank_h * 0.5, z0],
-        tag,
-    );
+    let mut arm = make_box_at(shank_w, shank_h, z1 - z0, [-shank_w * 0.5, -shank_h * 0.5, z0], tag);
     if pocket_cut && (z1 - z0) > 65.0 && shank_w > 18.0 {
         let p_len = (z1 - z0) - 36.0;
         let p_w = shank_w - 10.0;
@@ -298,13 +381,7 @@ fn build_front_steering_knuckle(is_right: bool, tag: &str) -> Result<BRepSolid, 
     kn = k_bool(kn, clamp_col, ConstructiveOpKind::BooleanUnion, tag)?;
 
     // 3. Brake Caliper Dual Mounting Ears (rising toward upper rotor Z = 90..158)
-    let cal_ears = make_box_at(
-        106.0,
-        24.0,
-        84.0,
-        [-53.0, -12.0, 74.0],
-        "Caliper_Ear_Web",
-    );
+    let cal_ears = make_box_at(106.0, 24.0, 84.0, [-53.0, -12.0, 74.0], "Caliper_Ear_Web");
     kn = k_bool(kn, cal_ears, ConstructiveOpKind::BooleanUnion, tag)?;
     let ear_slot = make_box_at(44.0, 34.0, 62.0, [-22.0, -17.0, 98.0], "Caliper_Ear_Gap");
     kn = k_bool(kn, ear_slot, ConstructiveOpKind::BooleanSubtract, tag)?;
@@ -336,13 +413,7 @@ fn build_front_steering_knuckle(is_right: bool, tag: &str) -> Result<BRepSolid, 
         "Ackermann_Steer_Arm",
     );
     kn = k_bool(kn, str_arm, ConstructiveOpKind::BooleanUnion, tag)?;
-    let str_eye = make_cylinder_brep(
-        20.0,
-        26.0,
-        [108.0, 38.0 * ys, -63.0],
-        [0.0, 0.0, 1.0],
-        "TieRod_Boss",
-    );
+    let str_eye = make_cylinder_brep(20.0, 26.0, [108.0, 38.0 * ys, -63.0], [0.0, 0.0, 1.0], "TieRod_Boss");
     kn = k_bool(kn, str_eye, ConstructiveOpKind::BooleanUnion, tag)?;
 
     // 6. Multi-Axis Bores: Center Wheel Bearing Bore, Strut Pinch Bore, Lower Ball Joint, Tie-Rod, Caliper M12 Holes
@@ -423,20 +494,548 @@ fn build_rear_upright(is_right: bool, tag: &str) -> Result<BRepSolid, String> {
         kn = k_bool(kn, p_bore, ConstructiveOpKind::BooleanSubtract, tag)?;
     }
 
-    let shock_bore = make_cylinder_brep(
-        11.0,
-        62.0,
-        [70.0, 52.0 * ys, -98.0],
-        [1.0, 0.0, 0.0],
-        "Shock_Lug_Bore",
-    );
+    let shock_bore = make_cylinder_brep(11.0, 62.0, [70.0, 52.0 * ys, -98.0], [1.0, 0.0, 0.0], "Shock_Lug_Bore");
     kn = k_bool(kn, shock_bore, ConstructiveOpKind::BooleanSubtract, tag)?;
 
     Ok(kn)
 }
 
+/// Build the exact extruded rocker-sill B-Rep for the parametric spec.
+///
+/// The sill is an `extrude_polygon_exact` box (EXACT B-Rep) of length
+/// `spec.sill_length_mm`, perforated by `spec.sill_hole_count` cylindrical
+/// lightening bores of radius `spec.sill_hole_radius_mm` (each one contributes a
+/// `CYLINDRICAL_SURFACE` face in both the tessellated and exact B-Rep).
+pub fn build_rocker_sill(spec: &ChassisSpec) -> Result<BRepSolid, String> {
+    let sill_rect = [
+        [0.0, -118.0],
+        [spec.sill_length_mm, -118.0],
+        [spec.sill_length_mm, 0.0],
+        [0.0, 0.0],
+    ];
+    let sill_exact = extrude_polygon_exact(
+        &sill_rect,
+        [1295.0, -35.0, 125.0],
+        [0.0, 1.0, 0.0],
+        70.0,
+        0.0,
+        "Rocker_Sill",
+    )?;
+    let mut sill = solid_from_exact_brep(&sill_exact);
+    for k in 0..spec.sill_hole_count {
+        let hx = 1295.0 + spec.sill_bore_x_mm(k);
+        let hole = make_cylinder_brep(
+            spec.sill_hole_radius_mm,
+            90.0,
+            [hx, -45.0, 184.0],
+            [0.0, 1.0, 0.0],
+            "Sill_Hole",
+        );
+        sill = k_bool(
+            sill,
+            hole,
+            ConstructiveOpKind::BooleanSubtract,
+            &format!("Sill_Lighten_{}", k),
+        )?;
+    }
+    Ok(sill)
+}
+
+/// Endpoints of the two rear CV half-shafts derived from the parametric spec:
+/// `(in_l, out_l, in_r, out_r)` in world millimetres.
+pub fn rear_half_shaft_endpoints(spec: &ChassisSpec) -> ([f64; 3], [f64; 3], [f64; 3], [f64; 3]) {
+    let rear_axle_x = spec.rear_axle_x_mm();
+    let rear_hub_y = spec.rear_hub_y_mm();
+    let inboard_y = 162.0; // differential output flange |Y|
+    let outboard_inset = 169.0; // hub |Y| minus the outboard CV bell radius
+    (
+        [rear_axle_x, -inboard_y, 345.0],
+        [rear_axle_x, -(rear_hub_y - outboard_inset), 355.0],
+        [rear_axle_x, inboard_y, 345.0],
+        [rear_axle_x, rear_hub_y - outboard_inset, 355.0],
+    )
+}
+
+/// Wheel-end occurrence placement table derived from the parametric spec.
+///
+/// Covers the four knuckle/upright castings, four hub bearings, four brake
+/// rotors, four calipers and the two rear half-shafts. Every inboard offset is
+/// preserved relative to the spec hub |Y| / axle station, so a wheelbase or
+/// track change moves the corner group as a rigid unit.
+pub fn chassis_wheel_end_placements(spec: &ChassisSpec) -> Vec<ChassisPlacement> {
+    let front_axle_x = ChassisSpec::FRONT_AXLE_X_MM;
+    let rear_axle_x = spec.rear_axle_x_mm();
+    let front_hub_y = spec.front_hub_y_mm();
+    let rear_hub_y = spec.rear_hub_y_mm();
+    let flipped = [0.0, 0.0, 180.0];
+
+    let mut out = Vec::with_capacity(18);
+    let mut push = |name: &str, pn: &'static str, translation_mm: [f64; 3], rotation_deg: [f64; 3]| {
+        out.push(ChassisPlacement {
+            instance_name: name.to_string(),
+            part_number: pn,
+            translation_mm,
+            rotation_deg,
+        });
+    };
+
+    push(
+        "Front_Knuckle_LH",
+        "SUS-FKNL-08",
+        [front_axle_x, -(front_hub_y - 130.0), 340.0],
+        [0.0; 3],
+    );
+    push(
+        "Front_Knuckle_RH",
+        "SUS-FKNR-09",
+        [front_axle_x, front_hub_y - 130.0, 340.0],
+        [0.0; 3],
+    );
+    push(
+        "Rear_Upright_LH",
+        "SUS-RKNL-18",
+        [rear_axle_x, -(rear_hub_y - 145.0), 355.0],
+        [0.0; 3],
+    );
+    push(
+        "Rear_Upright_RH",
+        "SUS-RKNR-19",
+        [rear_axle_x, rear_hub_y - 145.0, 355.0],
+        [0.0; 3],
+    );
+
+    for (name, pn, hub_y, hub_x, hub_z, rot) in [
+        (
+            "Hub_Bearing_FL",
+            "WHL-HUB-29",
+            front_hub_y,
+            front_axle_x,
+            340.0,
+            [0.0; 3],
+        ),
+        (
+            "Hub_Bearing_FR",
+            "WHL-HUB-29",
+            front_hub_y,
+            front_axle_x,
+            340.0,
+            flipped,
+        ),
+        ("Hub_Bearing_RL", "WHL-HUB-29", rear_hub_y, rear_axle_x, 355.0, [0.0; 3]),
+        ("Hub_Bearing_RR", "WHL-HUB-29", rear_hub_y, rear_axle_x, 355.0, flipped),
+    ] {
+        let y = if rot == flipped { hub_y - 76.0 } else { -(hub_y - 76.0) };
+        push(name, pn, [hub_x, y, hub_z], rot);
+    }
+    for (name, pn, hub_y, hub_x, hub_z, rot) in [
+        (
+            "Brake_Rotor_FL",
+            "BRK-ROT-30",
+            front_hub_y,
+            front_axle_x,
+            340.0,
+            [0.0; 3],
+        ),
+        (
+            "Brake_Rotor_FR",
+            "BRK-ROT-30",
+            front_hub_y,
+            front_axle_x,
+            340.0,
+            flipped,
+        ),
+        ("Brake_Rotor_RL", "BRK-ROT-30", rear_hub_y, rear_axle_x, 355.0, [0.0; 3]),
+        ("Brake_Rotor_RR", "BRK-ROT-30", rear_hub_y, rear_axle_x, 355.0, flipped),
+    ] {
+        let y = if rot == flipped { hub_y - 50.0 } else { -(hub_y - 50.0) };
+        push(name, pn, [hub_x, y, hub_z], rot);
+    }
+    for (name, pn, hub_y, hub_x, hub_z, rot) in [
+        (
+            "Brake_Caliper_FL",
+            "BRK-CAL-31",
+            front_hub_y,
+            front_axle_x,
+            480.0,
+            [0.0; 3],
+        ),
+        (
+            "Brake_Caliper_FR",
+            "BRK-CAL-31",
+            front_hub_y,
+            front_axle_x,
+            480.0,
+            flipped,
+        ),
+        (
+            "Brake_Caliper_RL",
+            "BRK-CAL-31",
+            rear_hub_y,
+            rear_axle_x,
+            495.0,
+            [0.0; 3],
+        ),
+        (
+            "Brake_Caliper_RR",
+            "BRK-CAL-31",
+            rear_hub_y,
+            rear_axle_x,
+            495.0,
+            flipped,
+        ),
+    ] {
+        let y = if rot == flipped { hub_y - 50.0 } else { -(hub_y - 50.0) };
+        push(name, pn, [hub_x, y, hub_z], rot);
+    }
+
+    let (in_l, out_l, _, _) = rear_half_shaft_endpoints(spec);
+    let (axl_rot_l, _) = align_z_segment(in_l, out_l, [1.0, 0.0, 0.0]);
+    let (_, _, in_r, out_r) = rear_half_shaft_endpoints(spec);
+    let (axl_rot_r, _) = align_z_segment(in_r, out_r, [1.0, 0.0, 0.0]);
+    push("Half_Shaft_CV_RL", "DRV-AXL-32", in_l, axl_rot_l);
+    push("Half_Shaft_CV_RR", "DRV-AXL-32", in_r, axl_rot_r);
+
+    out
+}
+
+// =========================================================================
+// FRONT SUSPENSION JOUNCE CLEARANCE SWEEP
+// =========================================================================
+
+/// Static front wheel centre of the 992 front corner (LH side, -Y).
+pub const FRONT_WHEEL_CENTER_LH_MM: [f64; 3] = [1020.0, -790.0, 340.0];
+/// 992 front tyre outer radius (track tyre master, R340).
+pub const FRONT_TYRE_RADIUS_MM: f64 = 340.0;
+/// 992 front tyre half width (245 mm section width).
+pub const FRONT_TYRE_HALF_WIDTH_MM: f64 = 122.5;
+/// Jounce travel covered by the crank-slider (crank 45 mm x 2 = 90 mm).
+pub const FRONT_JOUNCE_STROKE_MM: f64 = 90.0;
+/// Maximum distance an extra obstacle may sit from the swept envelope and still
+/// count as a meaningful jounce clearance participant.
+pub const JOUNCE_OBSTACLE_PROXIMITY_LIMIT_MM: f64 = 100.0;
+
+/// Lower eye of the LH front MacPherson strut (damper body origin, matches the
+/// `SUS-FDMP-12` placement in the chassis assembly).
+pub const FRONT_STRUT_BOT_L_MM: [f64; 3] = [1022.0, -605.0, 402.0];
+/// Upper strut mount of the LH front MacPherson strut.
+pub const FRONT_STRUT_TOP_L_MM: [f64; 3] = [1045.0, -490.0, 715.0];
+/// Local bounding box of the `SUS-FDMP-12` damper master solid (R48.5 lower perch
+/// collar, 198 mm tube length along the local +Z strut axis).
+pub const FRONT_DAMPER_BODY_LOCAL_BBOX_MIN_MM: [f64; 3] = [-48.5, -48.5, 0.0];
+pub const FRONT_DAMPER_BODY_LOCAL_BBOX_MAX_MM: [f64; 3] = [48.5, 48.5, 198.0];
+
+/// Aft section of the front wheel-house / inner-fender liner: a body-in-white
+/// panel that wraps behind the front wheel opening. Derived from the 992
+/// packaging geometry: it lies inside the jounced tyre's Z band and is 30 mm aft
+/// of the tyre's rearmost extent, i.e. it is the closest body panel to the
+/// fully-jounced wheel envelope.
+pub const FRONT_WHEEL_HOUSE_LINER_MIN_MM: [f64; 3] = [1390.0, -930.0, 640.0];
+pub const FRONT_WHEEL_HOUSE_LINER_MAX_MM: [f64; 3] = [1560.0, -650.0, 760.0];
+
+/// A grounded axis-aligned obstacle box for the front jounce clearance sweep.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct JounceObstacle {
+    pub name: String,
+    pub bbox_min: [f64; 3],
+    pub bbox_max: [f64; 3],
+}
+
+/// World-space AABB of a master solid placed at `pose`, using the same
+/// corner-transform convention as the assembly clash detector.
+pub fn world_aabb_obstacle(name: &str, solid: &BRepSolid, pose: &Isometry3<f64>) -> JounceObstacle {
+    let mut lo = [f64::INFINITY; 3];
+    let mut hi = [f64::NEG_INFINITY; 3];
+    for x in [solid.bbox_min[0], solid.bbox_max[0]] {
+        for y in [solid.bbox_min[1], solid.bbox_max[1]] {
+            for z in [solid.bbox_min[2], solid.bbox_max[2]] {
+                let wp = pose.transform_point(&Point3::new(x, y, z));
+                for k in 0..3 {
+                    lo[k] = lo[k].min(wp[k]);
+                    hi[k] = hi[k].max(wp[k]);
+                }
+            }
+        }
+    }
+    JounceObstacle {
+        name: name.to_string(),
+        bbox_min: lo,
+        bbox_max: hi,
+    }
+}
+
+/// Wheel-house / inner-fender liner aft section obstacle.
+pub fn front_wheel_house_liner_obstacle() -> JounceObstacle {
+    JounceObstacle {
+        name: "Front_Wheel_House_Liner_LH".into(),
+        bbox_min: FRONT_WHEEL_HOUSE_LINER_MIN_MM,
+        bbox_max: FRONT_WHEEL_HOUSE_LINER_MAX_MM,
+    }
+}
+
+/// Placement pose of the LH front damper body (lower eye + strut axis).
+pub fn front_strut_lower_pose() -> Isometry3<f64> {
+    let (rot_deg, _len) = align_z_segment(FRONT_STRUT_BOT_L_MM, FRONT_STRUT_TOP_L_MM, [1.0, 0.0, 0.0]);
+    Isometry3::from_parts(
+        Translation3::from(FRONT_STRUT_BOT_L_MM),
+        UnitQuaternion::from_euler_angles(
+            rot_deg[0].to_radians(),
+            rot_deg[1].to_radians(),
+            rot_deg[2].to_radians(),
+        ),
+    )
+}
+
+/// World AABB of the LH front damper body (real coilover tube + lower spring
+/// perch collar) at its actual strut placement, as a jounce clearance obstacle.
+pub fn front_damper_body_lh_obstacle() -> JounceObstacle {
+    let size = [
+        FRONT_DAMPER_BODY_LOCAL_BBOX_MAX_MM[0] - FRONT_DAMPER_BODY_LOCAL_BBOX_MIN_MM[0],
+        FRONT_DAMPER_BODY_LOCAL_BBOX_MAX_MM[1] - FRONT_DAMPER_BODY_LOCAL_BBOX_MIN_MM[1],
+        FRONT_DAMPER_BODY_LOCAL_BBOX_MAX_MM[2] - FRONT_DAMPER_BODY_LOCAL_BBOX_MIN_MM[2],
+    ];
+    let envelope = translate_brep_solid(
+        &make_box_brep(size[0], size[1], size[2], "FDmp_JounceEnvelope"),
+        FRONT_DAMPER_BODY_LOCAL_BBOX_MIN_MM,
+        "FDmp_JounceEnvelope_Pos",
+    );
+    world_aabb_obstacle("Front_Damper_Body_LH", &envelope, &front_strut_lower_pose())
+}
+
+fn aabb_separation_mm(a_min: [f64; 3], a_max: [f64; 3], b_min: [f64; 3], b_max: [f64; 3]) -> f64 {
+    let mut sum = 0.0;
+    for k in 0..3 {
+        let gap = (b_min[k] - a_max[k]).max(a_min[k] - b_max[k]).max(0.0);
+        sum += gap * gap;
+    }
+    sum.sqrt()
+}
+
+/// Build the front-corner jounce mechanism used for suspension clearance checks.
+///
+/// The slider is the front tyre + upright envelope (R340 x 245 wide) centred on
+/// the static wheel centre; the crank-slider drives it 90 mm upward (`-Z`
+/// prismatic axis) through the full jounce travel. Grounded obstacles: the front
+/// subframe (historical reference, 227.5 mm clear of the wheel envelope in Y),
+/// the wheel-house liner aft section, plus any extra obstacles supplied by the
+/// caller (the chassis build passes the actual front damper body envelope).
+pub fn build_front_jounce_mechanism() -> (MechanismAssembly, usize) {
+    build_front_jounce_mechanism_with_obstacles(&[])
+}
+
+/// [`build_front_jounce_mechanism`] with extra grounded obstacles.
+pub fn build_front_jounce_mechanism_with_obstacles(extra_obstacles: &[JounceObstacle]) -> (MechanismAssembly, usize) {
+    let mut mech = MechanismAssembly {
+        crank_len_mm: 45.0,
+        rod_len_mm: 150.0,
+        ..Default::default()
+    };
+    let ground = mech.add_body(RigidBodyPart {
+        id: 0,
+        name: "Subframe_Ground".into(),
+        is_ground: true,
+        bbox_local_min: [830.0, -440.0, 150.0],
+        bbox_local_max: [1210.0, 440.0, 212.0],
+        world_origin: [0.0; 3],
+    });
+    let lca = mech.add_body(RigidBodyPart {
+        id: 1,
+        name: "Front_LCA_Arc".into(),
+        is_ground: false,
+        bbox_local_min: [-20.0, -160.0, -12.0],
+        bbox_local_max: [20.0, 0.0, 12.0],
+        world_origin: [1020.0, -472.0, 182.0],
+    });
+    let knuckle = mech.add_body(RigidBodyPart {
+        id: 2,
+        name: "Front_Knuckle_Carrier".into(),
+        is_ground: false,
+        bbox_local_min: [-45.0, -25.0, -60.0],
+        bbox_local_max: [45.0, 25.0, 60.0],
+        world_origin: [1020.0, -660.0, 340.0],
+    });
+    let wheel = mech.add_body(RigidBodyPart {
+        id: 3,
+        name: "Jounce_Wheel_Envelope".into(),
+        is_ground: false,
+        bbox_local_min: [-FRONT_TYRE_RADIUS_MM, -FRONT_TYRE_HALF_WIDTH_MM, -FRONT_TYRE_RADIUS_MM],
+        bbox_local_max: [FRONT_TYRE_RADIUS_MM, FRONT_TYRE_HALF_WIDTH_MM, FRONT_TYRE_RADIUS_MM],
+        world_origin: FRONT_WHEEL_CENTER_LH_MM,
+    });
+    // Realistic body-side obstacles occupying the jounced wheel's Z band.
+    for obstacle in std::iter::once(front_wheel_house_liner_obstacle()).chain(extra_obstacles.iter().cloned()) {
+        mech.add_body(RigidBodyPart {
+            id: 0,
+            name: obstacle.name,
+            is_ground: true,
+            bbox_local_min: obstacle.bbox_min,
+            bbox_local_max: obstacle.bbox_max,
+            world_origin: [0.0; 3],
+        });
+    }
+    mech.add_joint(AssemblyJoint {
+        id: 0,
+        kind: JointKind::Revolute,
+        body_a: ground,
+        body_b: lca,
+        anchor_local: [0.0; 3],
+        axis: [1.0, 0.0, 0.0],
+    });
+    mech.add_joint(AssemblyJoint {
+        id: 0,
+        kind: JointKind::Revolute,
+        body_a: lca,
+        body_b: knuckle,
+        anchor_local: [0.0; 3],
+        axis: [1.0, 0.0, 0.0],
+    });
+    mech.add_joint(AssemblyJoint {
+        id: 0,
+        kind: JointKind::Prismatic,
+        body_a: ground,
+        body_b: wheel,
+        anchor_local: [0.0; 3],
+        axis: [0.0, 0.0, -1.0],
+    });
+    (mech, wheel)
+}
+
+/// Run the front jounce sweep and evaluate the real wheel-envelope vs.
+/// wheel-house liner clearance, asserting that the sweep actually traverses the
+/// obstacle's coordinate range (otherwise the clearance number would be vacuous).
+pub fn run_front_jounce_clearance_sweep() -> Result<JounceClearanceSweep, String> {
+    run_front_jounce_clearance_sweep_with_obstacles(&[])
+}
+
+/// [`run_front_jounce_clearance_sweep`] with extra real suspension obstacles
+/// (the chassis build passes the actual front damper body envelope).
+pub fn run_front_jounce_clearance_sweep_with_obstacles(
+    extra_obstacles: &[JounceObstacle],
+) -> Result<JounceClearanceSweep, String> {
+    let (mech, wheel) = build_front_jounce_mechanism_with_obstacles(extra_obstacles);
+    let steps = 180usize;
+    let sim = mech.step_crank_slider_and_detect_clash(steps, wheel);
+
+    // Reconstruct the swept slider envelope from the solved crank-slider positions.
+    let slider = &mech.bodies[wheel];
+    let home = mech.crank_len_mm + mech.rod_len_mm;
+    let slide_axis = mech
+        .joints
+        .iter()
+        .filter(|j| j.kind == JointKind::Prismatic)
+        .find(|j| j.body_a == wheel || j.body_b == wheel)
+        .map(|j| {
+            let axis = Vector3::from(j.axis);
+            axis.try_normalize(1e-12).unwrap_or_else(Vector3::z)
+        })
+        .ok_or("front jounce mechanism is missing the wheel prismatic joint")?;
+    let slider_origin = Vector3::from(slider.world_origin);
+    let mut swept_min = [f64::INFINITY; 3];
+    let mut swept_max = [f64::NEG_INFINITY; 3];
+    for (_, x_s) in &sim.slider_positions_mm {
+        let center = slider_origin + slide_axis * (x_s - home);
+        for k in 0..3 {
+            swept_min[k] = swept_min[k].min(center[k] + slider.bbox_local_min[k]);
+            swept_max[k] = swept_max[k].max(center[k] + slider.bbox_local_max[k]);
+        }
+    }
+
+    // Every extra obstacle must genuinely participate in the jounce envelope:
+    // it has to share the swept travel Z band and sit close to the wheel envelope.
+    for obstacle in extra_obstacles {
+        let z_overlap = obstacle.bbox_min[2] <= swept_max[2] && obstacle.bbox_max[2] >= swept_min[2];
+        let separation = aabb_separation_mm(swept_min, swept_max, obstacle.bbox_min, obstacle.bbox_max);
+        if !z_overlap || separation > JOUNCE_OBSTACLE_PROXIMITY_LIMIT_MM {
+            return Err(format!(
+                "jounce obstacle '{}' is not in the swept wheel path (z_overlap={}, separation={:.2} mm > {:.0} mm limit)",
+                obstacle.name, z_overlap, separation, JOUNCE_OBSTACLE_PROXIMITY_LIMIT_MM
+            ));
+        }
+    }
+
+    let liner = front_wheel_house_liner_obstacle();
+    let obstacle_z = [liner.bbox_min[2], liner.bbox_max[2]];
+    let traverses_obstacle_z = swept_min[2] <= obstacle_z[0] && swept_max[2] >= obstacle_z[1];
+    let liner_clash = sim.clashes.iter().filter(|c| c.body_b_name == liner.name).count();
+    if (sim.slider_stroke_mm - FRONT_JOUNCE_STROKE_MM).abs() > 1e-6 {
+        return Err(format!(
+            "front jounce stroke {:.3} mm does not match the {:.1} mm crank-slider travel",
+            sim.slider_stroke_mm, FRONT_JOUNCE_STROKE_MM
+        ));
+    }
+    let obstacles: Vec<String> = mech
+        .bodies
+        .iter()
+        .filter(|b| {
+            b.is_ground
+                && b.bbox_local_max
+                    .iter()
+                    .zip(b.bbox_local_min.iter())
+                    .any(|(hi, lo)| hi - lo > 1e-9)
+        })
+        .map(|b| b.name.clone())
+        .collect();
+    let sweep = JounceClearanceSweep {
+        dof_planar: sim.dof_planar,
+        dof_spatial: sim.dof_spatial,
+        stroke_mm: sim.slider_stroke_mm,
+        clashes: sim.clashes.len(),
+        min_clearance_mm: sim.min_clearance_mm,
+        swept_z_mm: [swept_min[2], swept_max[2]],
+        obstacle_z_mm: obstacle_z,
+        traverses_obstacle_z,
+        obstacle_name: liner.name.clone(),
+        obstacles,
+    };
+    if !sweep.traverses_obstacle_z {
+        return Err(format!(
+            "jounce sweep z-range [{:.1}, {:.1}] does not traverse the {} z-range [{:.1}, {:.1}]: clearance result would be vacuous",
+            swept_min[2], swept_max[2], liner.name, obstacle_z[0], obstacle_z[1]
+        ));
+    }
+    if sweep.clashes > 0 {
+        return Err(format!(
+            "front jounce sweep reports {} real clash(es) with a body obstacle (liner clashes={}): {:?}",
+            sweep.clashes, liner_clash, sim.clashes
+        ));
+    }
+    if !(sweep.min_clearance_mm.is_finite() && sweep.min_clearance_mm > 0.0) {
+        return Err(format!(
+            "front jounce clearance must be a positive, finite number, got {}",
+            sweep.min_clearance_mm
+        ));
+    }
+    Ok(sweep)
+}
+
 /// Build the complete 31-part (~73-instance) Porsche 911 (992) Compatible Chassis & Suspension assembly.
 pub fn build_and_export_chassis(out_dir: &Path) -> Result<ChassisBuildReport, String> {
+    build_and_export_chassis_with_spec(out_dir, &ChassisSpec::default())
+}
+
+/// Build & export the 992 chassis & suspension driven by an explicit [`ChassisSpec`].
+pub fn build_and_export_chassis_with_spec(out_dir: &Path, spec: &ChassisSpec) -> Result<ChassisBuildReport, String> {
+    if !(spec.wheelbase_mm.is_finite()
+        && spec.track_front_mm.is_finite()
+        && spec.track_rear_mm.is_finite()
+        && spec.sill_length_mm.is_finite()
+        && spec.sill_hole_radius_mm.is_finite())
+        || spec.wheelbase_mm <= 0.0
+        || spec.track_front_mm <= 0.0
+        || spec.track_rear_mm <= 0.0
+        || !(600.0..=4000.0).contains(&spec.sill_length_mm)
+        || spec.sill_hole_count > 24
+        || !(2.0..=60.0).contains(&spec.sill_hole_radius_mm)
+    {
+        return Err(format!(
+            "invalid ChassisSpec: wheelbase={} front_track={} rear_track={} sill_length={} sill_holes={} sill_hole_r={}",
+            spec.wheelbase_mm,
+            spec.track_front_mm,
+            spec.track_rear_mm,
+            spec.sill_length_mm,
+            spec.sill_hole_count,
+            spec.sill_hole_radius_mm
+        ));
+    }
     let parts_dir = out_dir.join("parts");
     fs::create_dir_all(&parts_dir).map_err(|e| format!("mkdir chassis parts: {}", e))?;
 
@@ -449,7 +1048,7 @@ pub fn build_and_export_chassis(out_dir: &Path) -> Result<ChassisBuildReport, St
 
     // 01. Main Monocoque Floorpan + Central Tunnel + Crossmembers + Bulkheads
     let t0 = Instant::now();
-    let mut floor = make_box_at(1810.0, 1056.0, 28.0, [1295.0, -528.0, 125.0], "Main_Floor") ;
+    let mut floor = make_box_at(1810.0, 1056.0, 28.0, [1295.0, -528.0, 125.0], "Main_Floor");
     let tunnel = make_box_at(1750.0, 184.0, 122.0, [1325.0, -92.0, 152.0], "Central_Tunnel");
     floor = k_bool(floor, tunnel, ConstructiveOpKind::BooleanUnion, "Floor_Tunnel")?;
     for xm in [1620.0, 2080.0] {
@@ -472,30 +1071,11 @@ pub fn build_and_export_chassis(out_dir: &Path) -> Result<ChassisBuildReport, St
         build_ms: t0.elapsed().as_secs_f64() * 1000.0,
     });
 
-    // 02. Extruded Aluminum Side Rocker Sill Beam (Exact B-Rep Box + 6 Clean Lightening Bores)
+    // 02. Extruded Aluminum Side Rocker Sill Beam (Exact B-Rep Box + N Clean Lightening Bores)
     // Note: extrude_polygon_exact with plane_normal=[0,1,0] uses local y = z x x = (0,0,-1),
-    // so local y_2d in [-118, 0] maps to Z in [125, 243], aligned with the 6 bores at Z=184.
+    // so local y_2d in [-118, 0] maps to Z in [125, 243], aligned with the bores at Z=184.
     let t0 = Instant::now();
-    let sill_rect = [
-        [0.0, -118.0],
-        [1810.0, -118.0],
-        [1810.0, 0.0],
-        [0.0, 0.0],
-    ];
-    let sill_exact = extrude_polygon_exact(
-        &sill_rect,
-        [1295.0, -35.0, 125.0],
-        [0.0, 1.0, 0.0],
-        70.0,
-        0.0,
-        "Rocker_Sill",
-    )?;
-    let mut sill = solid_from_exact_brep(&sill_exact);
-    for k in 0..6 {
-        let hx = 1445.0 + k as f64 * 300.0;
-        let hole = make_cylinder_brep(24.0, 90.0, [hx, -45.0, 184.0], [0.0, 1.0, 0.0], "Sill_Hole");
-        sill = k_bool(sill, hole, ConstructiveOpKind::BooleanSubtract, &format!("Sill_Lighten_{}", k))?;
-    }
+    let mut sill = build_rocker_sill(spec)?;
     if sill.bbox_min[2] < 124.5 || sill.bbox_max[2] > 243.5 {
         return Err(format!(
             "CHS-SIL-02 bbox Z=[{:.1}, {:.1}] outside expected [125, 243]",
@@ -517,10 +1097,10 @@ pub fn build_and_export_chassis(out_dir: &Path) -> Result<ChassisBuildReport, St
                 .count()
         })
         .unwrap_or(0);
-    if sill_cyl_faces < 6 || sill_exact_cyl_faces < 6 {
+    if sill_cyl_faces < spec.sill_hole_count || sill_exact_cyl_faces < spec.sill_hole_count {
         return Err(format!(
-            "CHS-SIL-02 expected >= 6 cylindrical lightening bores (mesh={}, exact={})",
-            sill_cyl_faces, sill_exact_cyl_faces
+            "CHS-SIL-02 expected >= {} cylindrical lightening bores (mesh={}, exact={})",
+            spec.sill_hole_count, sill_cyl_faces, sill_exact_cyl_faces
         ));
     }
     sill.name = "02_Side_Rocker_Sill_Beam".into();
@@ -553,15 +1133,13 @@ pub fn build_and_export_chassis(out_dir: &Path) -> Result<ChassisBuildReport, St
         "Crash_Rail_Octagon",
     )?;
     let mut crash_rail = solid_from_exact_brep(&rail_exact);
-    let end_flange = make_plate_with_bores(
-        20.0,
-        118.0,
-        118.0,
-        [430.0, -59.0, 325.0],
-        &[],
-        "Crash_Flange",
+    let end_flange = make_plate_with_bores(20.0, 118.0, 118.0, [430.0, -59.0, 325.0], &[], "Crash_Flange")?;
+    crash_rail = k_bool(
+        crash_rail,
+        end_flange,
+        ConstructiveOpKind::BooleanUnion,
+        "Crash_Rail_Flange",
     )?;
-    crash_rail = k_bool(crash_rail, end_flange, ConstructiveOpKind::BooleanUnion, "Crash_Rail_Flange")?;
     for (dy, dz) in [(-40.0, -40.0), (-40.0, 40.0), (40.0, -40.0), (40.0, 40.0)] {
         let fb = make_cylinder_brep(7.0, 32.0, [424.0, dy, 384.0 + dz], [1.0, 0.0, 0.0], "Flange_Bolt");
         crash_rail = k_bool(crash_rail, fb, ConstructiveOpKind::BooleanSubtract, "Crash_Flange_Bolt")?;
@@ -616,7 +1194,12 @@ pub fn build_and_export_chassis(out_dir: &Path) -> Result<ChassisBuildReport, St
         let ring = make_cylinder_brep(72.0, 14.0, [1045.0, sy, 682.0], [0.0, 0.0, 1.0], "Tower_Ring");
         f_brace = k_bool(f_brace, ring, ConstructiveOpKind::BooleanUnion, "Tower_Ring")?;
         let center_bore = make_cylinder_brep(38.0, 26.0, [1045.0, sy, 676.0], [0.0, 0.0, 1.0], "Tower_Center");
-        f_brace = k_bool(f_brace, center_bore, ConstructiveOpKind::BooleanSubtract, "Tower_Center")?;
+        f_brace = k_bool(
+            f_brace,
+            center_bore,
+            ConstructiveOpKind::BooleanSubtract,
+            "Tower_Center",
+        )?;
         for k in 0..3 {
             let ang = std::f64::consts::TAU * (k as f64 / 3.0) + 0.35;
             let sb = make_cylinder_brep(
@@ -822,6 +1405,32 @@ pub fn build_and_export_chassis(out_dir: &Path) -> Result<ChassisBuildReport, St
         "12_Front_Damper_Housing_Tube",
     )?;
     f_dmp.name = "12_Front_Damper_Housing_Tube".into();
+    // The jounce clearance sweep models the damper body with its documented local
+    // envelope; keep that envelope tied to the real master solid so drift fails loudly.
+    for (axis, (lo, hi)) in [
+        (
+            FRONT_DAMPER_BODY_LOCAL_BBOX_MIN_MM[0],
+            FRONT_DAMPER_BODY_LOCAL_BBOX_MAX_MM[0],
+        ),
+        (
+            FRONT_DAMPER_BODY_LOCAL_BBOX_MIN_MM[1],
+            FRONT_DAMPER_BODY_LOCAL_BBOX_MAX_MM[1],
+        ),
+        (
+            FRONT_DAMPER_BODY_LOCAL_BBOX_MIN_MM[2],
+            FRONT_DAMPER_BODY_LOCAL_BBOX_MAX_MM[2],
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        if (f_dmp.bbox_min[axis] - lo).abs() > 1e-6 || (f_dmp.bbox_max[axis] - hi).abs() > 1e-6 {
+            return Err(format!(
+                "SUS-FDMP-12 bbox axis {axis} [{:.3}, {:.3}] drifted from the documented jounce envelope [{lo:.3}, {hi:.3}]",
+                f_dmp.bbox_min[axis], f_dmp.bbox_max[axis]
+            ));
+        }
+    }
     masters.push(BuiltChassisPart {
         part_number: "SUS-FDMP-12".into(),
         subsystem: "Front MacPherson".into(),
@@ -1019,8 +1628,7 @@ pub fn build_and_export_chassis(out_dir: &Path) -> Result<ChassisBuildReport, St
     let r_lca_in_l = [3470.0, -490.0, 222.0];
     let r_lca_out_l = [3470.0, -594.0, 238.0];
     let (r_lca_rot_l, r_lca_len) = align_z_segment(r_lca_in_l, r_lca_out_l, [1.0, 0.0, 0.0]);
-    let (r_lca_rot_r, _) =
-        align_z_segment([3470.0, 490.0, 222.0], [3470.0, 594.0, 238.0], [1.0, 0.0, 0.0]);
+    let (r_lca_rot_r, _) = align_z_segment([3470.0, 490.0, 222.0], [3470.0, 594.0, 238.0], [1.0, 0.0, 0.0]);
 
     let t0 = Instant::now();
     let mut r_lca = build_forged_link_z(
@@ -1047,8 +1655,7 @@ pub fn build_and_export_chassis(out_dir: &Path) -> Result<ChassisBuildReport, St
     let r_uc_in_l = [3455.0, -486.0, 442.0];
     let r_uc_out_l = [3458.0, -598.0, 461.0];
     let (r_uc_rot_l, r_uc_len) = align_z_segment(r_uc_in_l, r_uc_out_l, [1.0, 0.0, 0.0]);
-    let (r_uc_rot_r, _) =
-        align_z_segment([3455.0, 486.0, 442.0], [3458.0, 598.0, 461.0], [1.0, 0.0, 0.0]);
+    let (r_uc_rot_r, _) = align_z_segment([3455.0, 486.0, 442.0], [3458.0, 598.0, 461.0], [1.0, 0.0, 0.0]);
     let t0 = Instant::now();
     let mut r_uc = build_forged_link_z(
         r_uc_len,
@@ -1074,8 +1681,7 @@ pub fn build_and_export_chassis(out_dir: &Path) -> Result<ChassisBuildReport, St
     let r_toe_in_l = [3645.0, -486.0, 265.0];
     let r_toe_out_l = [3596.0, -598.0, 307.0];
     let (r_toe_rot_l, r_toe_len) = align_z_segment(r_toe_in_l, r_toe_out_l, [1.0, 0.0, 0.0]);
-    let (r_toe_rot_r, _) =
-        align_z_segment([3645.0, 486.0, 265.0], [3596.0, 598.0, 307.0], [1.0, 0.0, 0.0]);
+    let (r_toe_rot_r, _) = align_z_segment([3645.0, 486.0, 265.0], [3596.0, 598.0, 307.0], [1.0, 0.0, 0.0]);
     let t0 = Instant::now();
     let mut r_toe = build_forged_link_z(
         r_toe_len,
@@ -1101,13 +1707,11 @@ pub fn build_and_export_chassis(out_dir: &Path) -> Result<ChassisBuildReport, St
     let r_trl_uf_in_l = [3280.0, -486.0, 405.0];
     let r_trl_uf_out_l = [3405.0, -596.0, 446.0];
     let (r_trl_uf_rot_l, r_trl_len) = align_z_segment(r_trl_uf_in_l, r_trl_uf_out_l, [0.0, 0.0, 1.0]);
-    let (r_trl_uf_rot_r, _) =
-        align_z_segment([3280.0, 486.0, 405.0], [3405.0, 596.0, 446.0], [0.0, 0.0, 1.0]);
+    let (r_trl_uf_rot_r, _) = align_z_segment([3280.0, 486.0, 405.0], [3405.0, 596.0, 446.0], [0.0, 0.0, 1.0]);
     let r_trl_lf_in_l = [3260.0, -486.0, 240.0];
     let r_trl_lf_out_l = [3390.0, -596.0, 243.0];
     let (r_trl_lf_rot_l, _) = align_z_segment(r_trl_lf_in_l, r_trl_lf_out_l, [0.0, 0.0, 1.0]);
-    let (r_trl_lf_rot_r, _) =
-        align_z_segment([3260.0, 486.0, 240.0], [3390.0, 596.0, 243.0], [0.0, 0.0, 1.0]);
+    let (r_trl_lf_rot_r, _) = align_z_segment([3260.0, 486.0, 240.0], [3390.0, 596.0, 243.0], [0.0, 0.0, 1.0]);
     let t0 = Instant::now();
     let mut r_trl = build_forged_link_z(
         r_trl_len,
@@ -1287,7 +1891,7 @@ pub fn build_and_export_chassis(out_dir: &Path) -> Result<ChassisBuildReport, St
             [24.0, -10.0],
             [72.0, -10.0], // Outward wheel/rotor bolt flange
             [72.0, 4.0],
-            [37.0, 6.0],   // Press-fit bearing barrel inside upright R=39/41
+            [37.0, 6.0], // Press-fit bearing barrel inside upright R=39/41
             [37.0, 62.0],
             [24.0, 62.0],
         ],
@@ -1338,7 +1942,12 @@ pub fn build_and_export_chassis(out_dir: &Path) -> Result<ChassisBuildReport, St
     let t0 = Instant::now();
     let cal_body = make_box_at(152.0, 86.0, 74.0, [-76.0, -43.0, 0.0], "Caliper_Block");
     let cal_slot = make_box_at(168.0, 36.0, 60.0, [-84.0, -18.0, -4.0], "Caliper_Slot");
-    let mut caliper = k_bool(cal_body, cal_slot, ConstructiveOpKind::BooleanSubtract, "31_Brake_Caliper_Monoblock")?;
+    let mut caliper = k_bool(
+        cal_body,
+        cal_slot,
+        ConstructiveOpKind::BooleanSubtract,
+        "31_Brake_Caliper_Monoblock",
+    )?;
     caliper.name = "31_Brake_Caliper_Monoblock".into();
     masters.push(BuiltChassisPart {
         part_number: "BRK-CAL-31".into(),
@@ -1348,12 +1957,10 @@ pub fn build_and_export_chassis(out_dir: &Path) -> Result<ChassisBuildReport, St
         build_ms: t0.elapsed().as_secs_f64() * 1000.0,
     });
 
-    // 32. Rear CV Half-Shaft Drive Axle (Gun-Drilled Hollow Exact B-Rep: Diff [3470, +-165, 345] -> Hub [3470, +-616, 355])
-    let axl_in_l = [3470.0, -162.0, 345.0];
-    let axl_out_l = [3470.0, -616.0, 355.0];
-    let (axl_rot_l, axl_len) = align_z_segment(axl_in_l, axl_out_l, [1.0, 0.0, 0.0]);
-    let (axl_rot_r, _) =
-        align_z_segment([3470.0, 162.0, 345.0], [3470.0, 616.0, 355.0], [1.0, 0.0, 0.0]);
+    // 32. Rear CV Half-Shaft Drive Axle (Gun-Drilled Hollow Exact B-Rep: Diff -> Hub, endpoints from spec)
+    let (axl_in, axl_out, axl_in_r, axl_out_r) = rear_half_shaft_endpoints(spec);
+    let (_axl_rot_l, axl_len) = align_z_segment(axl_in, axl_out, [1.0, 0.0, 0.0]);
+    let (_axl_rot_r, _) = align_z_segment(axl_in_r, axl_out_r, [1.0, 0.0, 0.0]);
     let t0 = Instant::now();
     let mut half_shaft = revolve_profile_brep(
         &[
@@ -1400,8 +2007,7 @@ pub fn build_and_export_chassis(out_dir: &Path) -> Result<ChassisBuildReport, St
     let mut exact_brep_parts = 0usize;
     for m in &masters {
         let mut writer = StepPart21Writer::new(true);
-        let stp_text =
-            writer.compile_brep_solid_to_stp_string_colored(&m.solid, Some(chassis_rgb(&m.part_number)));
+        let stp_text = writer.compile_brep_solid_to_stp_string_colored(&m.solid, Some(chassis_rgb(&m.part_number)));
         let p = parts_dir.join(&m.file_name);
         fs::write(&p, stp_text.as_bytes()).map_err(|e| format!("write {}: {}", m.file_name, e))?;
         step_sizes.insert(m.part_number.clone(), stp_text.len());
@@ -1431,20 +2037,78 @@ pub fn build_and_export_chassis(out_dir: &Path) -> Result<ChassisBuildReport, St
     )
     .ok();
 
+    // Wheel-end occurrences (knuckles, uprights, hubs, rotors, calipers, half-shafts)
+    // are derived from the parametric spec so wheelbase / track changes move the
+    // corner group as a rigid unit. Their relative order keeps the historical
+    // part indices used by the mate solver (Front_Knuckle_LH = 9, Hub_Bearing_FL = 47).
+    let corner_placements = chassis_wheel_end_placements(spec);
+    let corner_entry = |name: &str| -> (String, &'static str, [f64; 3], [f64; 3]) {
+        let p = corner_placements
+            .iter()
+            .find(|p| p.instance_name == name)
+            .unwrap_or_else(|| panic!("chassis wheel-end placement table is missing '{name}'"));
+        (p.instance_name.clone(), p.part_number, p.translation_mm, p.rotation_deg)
+    };
+
     let mut placements: Vec<(String, &str, [f64; 3], [f64; 3])> = vec![
         // Body-in-white & Subframes
-        ("Main_Floorpan_Tunnel".into(), "CHS-FLR-01", [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),
-        ("Rocker_Sill_LH".into(), "CHS-SIL-02", [0.0, -567.0, 0.0], [0.0, 0.0, 0.0]),
-        ("Rocker_Sill_RH".into(), "CHS-SIL-02", [0.0, 567.0, 0.0], [0.0, 0.0, 0.0]),
-        ("Front_Crash_Rail_LH".into(), "CHS-CRH-03", [0.0, -400.0, 0.0], [0.0, 0.0, 0.0]),
-        ("Front_Crash_Rail_RH".into(), "CHS-CRH-03", [0.0, 400.0, 0.0], [0.0, 0.0, 0.0]),
-        ("Front_Aluminum_Subframe".into(), "CHS-FSB-04", [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),
-        ("Front_Strut_Tower_Brace".into(), "CHS-FTB-05", [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),
-        ("Rear_MultiLink_Subframe".into(), "CHS-RSB-06", [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),
-        ("Rear_Cross_Strut_Bridge".into(), "CHS-RTB-07", [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),
+        (
+            "Main_Floorpan_Tunnel".into(),
+            "CHS-FLR-01",
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0],
+        ),
+        (
+            "Rocker_Sill_LH".into(),
+            "CHS-SIL-02",
+            [0.0, -567.0, 0.0],
+            [0.0, 0.0, 0.0],
+        ),
+        (
+            "Rocker_Sill_RH".into(),
+            "CHS-SIL-02",
+            [0.0, 567.0, 0.0],
+            [0.0, 0.0, 0.0],
+        ),
+        (
+            "Front_Crash_Rail_LH".into(),
+            "CHS-CRH-03",
+            [0.0, -400.0, 0.0],
+            [0.0, 0.0, 0.0],
+        ),
+        (
+            "Front_Crash_Rail_RH".into(),
+            "CHS-CRH-03",
+            [0.0, 400.0, 0.0],
+            [0.0, 0.0, 0.0],
+        ),
+        (
+            "Front_Aluminum_Subframe".into(),
+            "CHS-FSB-04",
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0],
+        ),
+        (
+            "Front_Strut_Tower_Brace".into(),
+            "CHS-FTB-05",
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0],
+        ),
+        (
+            "Rear_MultiLink_Subframe".into(),
+            "CHS-RSB-06",
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0],
+        ),
+        (
+            "Rear_Cross_Strut_Bridge".into(),
+            "CHS-RTB-07",
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0],
+        ),
         // Front MacPherson Suspension
-        ("Front_Knuckle_LH".into(), "SUS-FKNL-08", [1020.0, -660.0, 340.0], [0.0, 0.0, 0.0]),
-        ("Front_Knuckle_RH".into(), "SUS-FKNR-09", [1020.0, 660.0, 340.0], [0.0, 0.0, 0.0]),
+        corner_entry("Front_Knuckle_LH"),
+        corner_entry("Front_Knuckle_RH"),
         ("Front_LCA_LH".into(), "SUS-FLCA-10", f_lca_in_l, f_lca_rot_l),
         ("Front_LCA_RH".into(), "SUS-FLCA-10", f_lca_in_r, f_lca_rot_r),
         ("Front_Tension_Strut_LH".into(), "SUS-FTEN-11", f_ten_in_l, f_ten_rot_l),
@@ -1456,49 +2120,119 @@ pub fn build_and_export_chassis(out_dir: &Path) -> Result<ChassisBuildReport, St
         ("Front_Coil_Spring_LH".into(), "SUS-FSPR-14", f_spr_origin_l, f_rot_l),
         ("Front_Coil_Spring_RH".into(), "SUS-FSPR-14", f_spr_origin_r, f_rot_r),
         // Steering System
-        ("Steering_Rack_Housing".into(), "STR-RCK-15", [925.0, 0.0, 245.0], [0.0, 0.0, 0.0]),
+        (
+            "Steering_Rack_Housing".into(),
+            "STR-RCK-15",
+            [925.0, 0.0, 245.0],
+            [0.0, 0.0, 0.0],
+        ),
         ("Steering_Tie_Rod_LH".into(), "STR-TIE-16", tie_in_l, tie_rot_l),
         ("Steering_Tie_Rod_RH".into(), "STR-TIE-16", tie_in_r, tie_rot_r),
         ("Steering_Column_Shaft".into(), "STR-COL-17", col_p0, col_rot),
         // Rear 5-Link Suspension & Coilovers
-        ("Rear_Upright_LH".into(), "SUS-RKNL-18", [3470.0, -640.0, 355.0], [0.0, 0.0, 0.0]),
-        ("Rear_Upright_RH".into(), "SUS-RKNR-19", [3470.0, 640.0, 355.0], [0.0, 0.0, 0.0]),
+        corner_entry("Rear_Upright_LH"),
+        corner_entry("Rear_Upright_RH"),
         ("Rear_Spring_Arm_LH".into(), "SUS-RLCA-20", r_lca_in_l, r_lca_rot_l),
-        ("Rear_Spring_Arm_RH".into(), "SUS-RLCA-20", [3470.0, 490.0, 222.0], r_lca_rot_r),
+        (
+            "Rear_Spring_Arm_RH".into(),
+            "SUS-RLCA-20",
+            [3470.0, 490.0, 222.0],
+            r_lca_rot_r,
+        ),
         ("Rear_Upper_Camber_LH".into(), "SUS-RUC-21", r_uc_in_l, r_uc_rot_l),
-        ("Rear_Upper_Camber_RH".into(), "SUS-RUC-21", [3455.0, 486.0, 442.0], r_uc_rot_r),
+        (
+            "Rear_Upper_Camber_RH".into(),
+            "SUS-RUC-21",
+            [3455.0, 486.0, 442.0],
+            r_uc_rot_r,
+        ),
         ("Rear_Toe_Link_LH".into(), "SUS-RTOE-22", r_toe_in_l, r_toe_rot_l),
-        ("Rear_Toe_Link_RH".into(), "SUS-RTOE-22", [3645.0, 486.0, 265.0], r_toe_rot_r),
-        ("Rear_Upper_Guide_Link_LH".into(), "SUS-RTRL-23", r_trl_uf_in_l, r_trl_uf_rot_l),
-        ("Rear_Upper_Guide_Link_RH".into(), "SUS-RTRL-23", [3280.0, 486.0, 405.0], r_trl_uf_rot_r),
-        ("Rear_Lower_Thrust_Link_LH".into(), "SUS-RTRL-23", r_trl_lf_in_l, r_trl_lf_rot_l),
-        ("Rear_Lower_Thrust_Link_RH".into(), "SUS-RTRL-23", [3260.0, 486.0, 240.0], r_trl_lf_rot_r),
-        ("Rear_Coilover_Damper_LH".into(), "SUS-RDMP-24", r_dmp_bot_l, r_dmp_rot_l),
-        ("Rear_Coilover_Damper_RH".into(), "SUS-RDMP-24", r_dmp_bot_r, r_dmp_rot_r),
+        (
+            "Rear_Toe_Link_RH".into(),
+            "SUS-RTOE-22",
+            [3645.0, 486.0, 265.0],
+            r_toe_rot_r,
+        ),
+        (
+            "Rear_Upper_Guide_Link_LH".into(),
+            "SUS-RTRL-23",
+            r_trl_uf_in_l,
+            r_trl_uf_rot_l,
+        ),
+        (
+            "Rear_Upper_Guide_Link_RH".into(),
+            "SUS-RTRL-23",
+            [3280.0, 486.0, 405.0],
+            r_trl_uf_rot_r,
+        ),
+        (
+            "Rear_Lower_Thrust_Link_LH".into(),
+            "SUS-RTRL-23",
+            r_trl_lf_in_l,
+            r_trl_lf_rot_l,
+        ),
+        (
+            "Rear_Lower_Thrust_Link_RH".into(),
+            "SUS-RTRL-23",
+            [3260.0, 486.0, 240.0],
+            r_trl_lf_rot_r,
+        ),
+        (
+            "Rear_Coilover_Damper_LH".into(),
+            "SUS-RDMP-24",
+            r_dmp_bot_l,
+            r_dmp_rot_l,
+        ),
+        (
+            "Rear_Coilover_Damper_RH".into(),
+            "SUS-RDMP-24",
+            r_dmp_bot_r,
+            r_dmp_rot_r,
+        ),
         ("Rear_Coil_Spring_LH".into(), "SUS-RSPR-25", r_spr_origin_l, r_dmp_rot_l),
         ("Rear_Coil_Spring_RH".into(), "SUS-RSPR-25", r_spr_origin_r, r_dmp_rot_r),
         // Anti-Roll Bars & Drop Links
         ("Front_Sway_Bar".into(), "ARB-FRT-26", [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),
         ("Rear_Sway_Bar".into(), "ARB-RER-27", [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),
-        ("Front_Sway_Drop_Link_LH".into(), "ARB-LNK-28", [1018.0, -552.0, 248.0], [0.0, 0.0, 0.0]),
-        ("Front_Sway_Drop_Link_RH".into(), "ARB-LNK-28", [1018.0, 552.0, 248.0], [0.0, 0.0, 0.0]),
-        ("Rear_Sway_Drop_Link_LH".into(), "ARB-LNK-28", [3516.0, -545.0, 220.0], [0.0, 0.0, 0.0]),
-        ("Rear_Sway_Drop_Link_RH".into(), "ARB-LNK-28", [3516.0, 545.0, 220.0], [0.0, 0.0, 0.0]),
+        (
+            "Front_Sway_Drop_Link_LH".into(),
+            "ARB-LNK-28",
+            [1018.0, -552.0, 248.0],
+            [0.0, 0.0, 0.0],
+        ),
+        (
+            "Front_Sway_Drop_Link_RH".into(),
+            "ARB-LNK-28",
+            [1018.0, 552.0, 248.0],
+            [0.0, 0.0, 0.0],
+        ),
+        (
+            "Rear_Sway_Drop_Link_LH".into(),
+            "ARB-LNK-28",
+            [3516.0, -545.0, 220.0],
+            [0.0, 0.0, 0.0],
+        ),
+        (
+            "Rear_Sway_Drop_Link_RH".into(),
+            "ARB-LNK-28",
+            [3516.0, 545.0, 220.0],
+            [0.0, 0.0, 0.0],
+        ),
         // Hubs, Rotors, Calipers & Half-Shafts
-        ("Hub_Bearing_FL".into(), "WHL-HUB-29", [1020.0, -714.0, 340.0], [0.0, 0.0, 0.0]),
-        ("Hub_Bearing_FR".into(), "WHL-HUB-29", [1020.0, 714.0, 340.0], [0.0, 0.0, 180.0]),
-        ("Hub_Bearing_RL".into(), "WHL-HUB-29", [3470.0, -708.0, 355.0], [0.0, 0.0, 0.0]),
-        ("Hub_Bearing_RR".into(), "WHL-HUB-29", [3470.0, 708.0, 355.0], [0.0, 0.0, 180.0]),
-        ("Brake_Rotor_FL".into(), "BRK-ROT-30", [1020.0, -740.0, 340.0], [0.0, 0.0, 0.0]),
-        ("Brake_Rotor_FR".into(), "BRK-ROT-30", [1020.0, 740.0, 340.0], [0.0, 0.0, 180.0]),
-        ("Brake_Rotor_RL".into(), "BRK-ROT-30", [3470.0, -735.0, 355.0], [0.0, 0.0, 0.0]),
-        ("Brake_Rotor_RR".into(), "BRK-ROT-30", [3470.0, 735.0, 355.0], [0.0, 0.0, 180.0]),
-        ("Brake_Caliper_FL".into(), "BRK-CAL-31", [1020.0, -740.0, 480.0], [0.0, 0.0, 0.0]),
-        ("Brake_Caliper_FR".into(), "BRK-CAL-31", [1020.0, 740.0, 480.0], [0.0, 0.0, 180.0]),
-        ("Brake_Caliper_RL".into(), "BRK-CAL-31", [3470.0, -735.0, 495.0], [0.0, 0.0, 0.0]),
-        ("Brake_Caliper_RR".into(), "BRK-CAL-31", [3470.0, 735.0, 495.0], [0.0, 0.0, 180.0]),
-        ("Half_Shaft_CV_RL".into(), "DRV-AXL-32", axl_in_l, axl_rot_l),
-        ("Half_Shaft_CV_RR".into(), "DRV-AXL-32", [3470.0, 162.0, 345.0], axl_rot_r),
+        corner_entry("Hub_Bearing_FL"),
+        corner_entry("Hub_Bearing_FR"),
+        corner_entry("Hub_Bearing_RL"),
+        corner_entry("Hub_Bearing_RR"),
+        corner_entry("Brake_Rotor_FL"),
+        corner_entry("Brake_Rotor_FR"),
+        corner_entry("Brake_Rotor_RL"),
+        corner_entry("Brake_Rotor_RR"),
+        corner_entry("Brake_Caliper_FL"),
+        corner_entry("Brake_Caliper_FR"),
+        corner_entry("Brake_Caliper_RL"),
+        corner_entry("Brake_Caliper_RR"),
+        corner_entry("Half_Shaft_CV_RL"),
+        corner_entry("Half_Shaft_CV_RR"),
     ];
 
     // Add 12 M12 Threaded Fasteners at Subframe & Tower Anchor Flanges (shank pointing downward into tower/subframe bosses, heads clear above!)
@@ -1519,7 +2253,11 @@ pub fn build_and_export_chassis(out_dir: &Path) -> Result<ChassisBuildReport, St
     .into_iter()
     .enumerate()
     {
-        let rot_deg = if idx == 8 || idx == 9 { [180.0, 0.0, 0.0] } else { [0.0, 0.0, 0.0] };
+        let rot_deg = if idx == 8 || idx == 9 {
+            [180.0, 0.0, 0.0]
+        } else {
+            [0.0, 0.0, 0.0]
+        };
         placements.push((
             format!("M12_Chassis_Bolt_{:02}", idx + 1),
             "FST-M12-33",
@@ -1530,9 +2268,8 @@ pub fn build_and_export_chassis(out_dir: &Path) -> Result<ChassisBuildReport, St
 
     let mut asm = AssemblyGraph::default();
     let mut part_records = Vec::new();
+    let mut input_poses: Vec<Isometry3<f64>> = Vec::with_capacity(placements.len());
     let mut total_vol = 0.0;
-    let mut ov_min = [f64::INFINITY; 3];
-    let mut ov_max = [f64::NEG_INFINITY; 3];
     let mut all_wt = true;
 
     for (idx, (inst_name, pn, trans, rot_deg)) in placements.iter().enumerate() {
@@ -1545,6 +2282,7 @@ pub fn build_and_export_chassis(out_dir: &Path) -> Result<ChassisBuildReport, St
                 rot_deg[2].to_radians(),
             ),
         );
+        input_poses.push(pose);
         asm.add_part(AssemblyPartInstance {
             id: idx,
             name: inst_name.clone(),
@@ -1555,17 +2293,6 @@ pub fn build_and_export_chassis(out_dir: &Path) -> Result<ChassisBuildReport, St
             local_bbox_max: m.solid.bbox_max,
             local_triangles: solid_local_triangles(&m.solid),
         });
-        for cx in [m.solid.bbox_min[0], m.solid.bbox_max[0]] {
-            for cy in [m.solid.bbox_min[1], m.solid.bbox_max[1]] {
-                for cz in [m.solid.bbox_min[2], m.solid.bbox_max[2]] {
-                    let wp = pose.transform_point(&Point3::new(cx, cy, cz));
-                    for k in 0..3 {
-                        ov_min[k] = ov_min[k].min(wp[k]);
-                        ov_max[k] = ov_max[k].max(wp[k]);
-                    }
-                }
-            }
-        }
         total_vol += m.solid.volume_mm3;
         all_wt &= m.solid.is_watertight;
         part_records.push(ChassisPartRecord {
@@ -1587,90 +2314,161 @@ pub fn build_and_export_chassis(out_dir: &Path) -> Result<ChassisBuildReport, St
         });
     }
 
-    // Solve kinematic mates aligning Front Hub FL -> Steering Knuckle LH & Rear Hub RL -> Rear Upright LH
-    asm.parts[47].is_grounded = false; // Hub_Bearing_FL
-    asm.parts[47].pose.translation.vector += Vector3::new(8.0, -12.0, 6.0);
-    asm.add_mate(MateConstraint::ConcentricAxes {
-        part_a: 9,
-        local_origin_a: [0.0, 0.0, 0.0],
-        local_axis_a: [0.0, 1.0, 0.0],
-        part_b: 47,
-        local_origin_b: [0.0, 0.0, 0.0],
-        local_axis_b: [0.0, 1.0, 0.0],
-    });
-    asm.add_mate(MateConstraint::CoincidentPoints {
-        part_a: 9,
-        local_pt_a: [0.0, -54.0, 0.0],
-        part_b: 47,
-        local_pt_b: [0.0, 0.0, 0.0],
-    });
-    let mate_report = asm.solve_mates(30, 1e-3);
-    let bom = asm.generate_bom();
-
-    // Suspension Jounce (+/-45 mm) & Steering Lock (+/-32 deg) Kinematic Sweep Validation
-    let mut kin_jounce = MechanismAssembly {
-        crank_len_mm: 45.0,
-        rod_len_mm: 150.0,
-        ..Default::default()
+    // Solve multi-body kinematic mate chains across all 4 wheel corners:
+    // Front_Knuckle_LH/RH -> Hub_Bearing_FL/FR -> Brake_Rotor_FL/FR
+    // Rear_Upright_LH/RH  -> Hub_Bearing_RL/RR -> Brake_Rotor_RL/RR
+    // The placement table is only the rough seed for the mated occurrences: start
+    // Hub_Bearing_FL (16/-12/+6 mm) and Brake_Rotor_FL (4/-5/+3 mm) off-bore and let
+    // the iterative mate solver drive all 8 ungrounded bodies onto their axes. The
+    // exported STEP must carry the solved poses, not these seeds.
+    const HUB_BEARING_FL_MATE_SEED_OFFSET_MM: [f64; 3] = [16.0, -12.0, 6.0];
+    const BRAKE_ROTOR_FL_MATE_SEED_OFFSET_MM: [f64; 3] = [4.0, -5.0, 3.0];
+    let name_to_idx: std::collections::HashMap<String, usize> = placements
+        .iter()
+        .enumerate()
+        .map(|(i, (n, _, _, _))| (n.clone(), i))
+        .collect();
+    let idx_of = |name: &str| -> Result<usize, String> {
+        name_to_idx
+            .get(name)
+            .copied()
+            .ok_or_else(|| format!("{name} missing from the chassis placement table"))
     };
-    let k_subframe = kin_jounce.add_body(RigidBodyPart {
-        id: 0,
-        name: "Subframe_Ground".into(),
-        is_ground: true,
-        bbox_local_min: [830.0, -440.0, 150.0],
-        bbox_local_max: [1210.0, 440.0, 212.0],
-        world_origin: [0.0; 3],
+    let apply_seed_offset = |idx: usize,
+                             offset: [f64; 3],
+                             placements: &mut [(String, &str, [f64; 3], [f64; 3])],
+                             input_poses: &mut [Isometry3<f64>],
+                             asm: &mut AssemblyGraph| {
+        let seed = &mut placements[idx];
+        for (slot, delta) in seed.2.iter_mut().zip(offset.iter()) {
+            *slot += delta;
+        }
+        let pose = Isometry3::from_parts(
+            Translation3::from(seed.2),
+            UnitQuaternion::from_euler_angles(seed.3[0].to_radians(), seed.3[1].to_radians(), seed.3[2].to_radians()),
+        );
+        input_poses[idx] = pose;
+        asm.parts[idx].pose = pose;
+    };
+
+    let mut ungrounded_count = 0usize;
+    let corner_chains: [(&str, &str, &str, f64, f64); 4] = [
+        ("Front_Knuckle_LH", "Hub_Bearing_FL", "Brake_Rotor_FL", -54.0, 1.0),
+        ("Front_Knuckle_RH", "Hub_Bearing_FR", "Brake_Rotor_FR", 54.0, -1.0),
+        ("Rear_Upright_LH", "Hub_Bearing_RL", "Brake_Rotor_RL", -69.0, 1.0),
+        ("Rear_Upright_RH", "Hub_Bearing_RR", "Brake_Rotor_RR", 69.0, -1.0),
+    ];
+    for (carrier_name, hub_name, rotor_name, hub_offset_y, hub_axis_sign_y) in corner_chains {
+        let carrier_idx = idx_of(carrier_name)?;
+        let hub_idx = idx_of(hub_name)?;
+        let rotor_idx = idx_of(rotor_name)?;
+        if hub_name == "Hub_Bearing_FL" {
+            apply_seed_offset(
+                hub_idx,
+                HUB_BEARING_FL_MATE_SEED_OFFSET_MM,
+                &mut placements,
+                &mut input_poses,
+                &mut asm,
+            );
+        }
+        if rotor_name == "Brake_Rotor_FL" {
+            apply_seed_offset(
+                rotor_idx,
+                BRAKE_ROTOR_FL_MATE_SEED_OFFSET_MM,
+                &mut placements,
+                &mut input_poses,
+                &mut asm,
+            );
+        }
+        asm.parts[hub_idx].is_grounded = false;
+        asm.parts[rotor_idx].is_grounded = false;
+        ungrounded_count += 2;
+
+        // Corner carrier -> Hub_Bearing (Note RH hubs are rotated 180 deg around Z, so
+        // their local +Y points along world -Y while carriers have identity rotation).
+        asm.add_mate(MateConstraint::ConcentricAxes {
+            part_a: carrier_idx,
+            local_origin_a: [0.0, 0.0, 0.0],
+            local_axis_a: [0.0, 1.0, 0.0],
+            part_b: hub_idx,
+            local_origin_b: [0.0, 0.0, 0.0],
+            local_axis_b: [0.0, hub_axis_sign_y, 0.0],
+        });
+        asm.add_mate(MateConstraint::CoincidentPoints {
+            part_a: carrier_idx,
+            local_pt_a: [0.0, hub_offset_y, 0.0],
+            part_b: hub_idx,
+            local_pt_b: [0.0, 0.0, 0.0],
+        });
+
+        // Hub_Bearing -> Brake_Rotor (2-level chain; both share the same corner orientation,
+        // so -26 mm along the hub's local Y always moves outboard onto the rotor hat).
+        asm.add_mate(MateConstraint::ConcentricAxes {
+            part_a: hub_idx,
+            local_origin_a: [0.0, 0.0, 0.0],
+            local_axis_a: [0.0, 1.0, 0.0],
+            part_b: rotor_idx,
+            local_origin_b: [0.0, 0.0, 0.0],
+            local_axis_b: [0.0, 1.0, 0.0],
+        });
+        asm.add_mate(MateConstraint::CoincidentPoints {
+            part_a: hub_idx,
+            local_pt_a: [0.0, -26.0, 0.0],
+            part_b: rotor_idx,
+            local_pt_b: [0.0, 0.0, 0.0],
+        });
+    }
+    let mate_report = asm.solve_mates(60, 1e-3);
+    let bom = asm.generate_bom();
+    let (mate_converged, mate_iterations) = (mate_report.converged, mate_report.iterations);
+    let (mate_max_residual_mm, dof_remaining) = (mate_report.max_residual_mm, mate_report.dof_remaining);
+    let over_constrained = mate_report.over_constrained;
+    if !mate_converged || !mate_max_residual_mm.is_finite() {
+        return Err(format!(
+            "992 chassis mate solve failed: converged={}, residual={:?} mm after {} iteration(s): {:?}",
+            mate_converged, mate_max_residual_mm, mate_iterations, mate_report.reason
+        ));
+    }
+    if over_constrained {
+        notes.push(ChassisBoundaryNote {
+            component: "4-corner knuckle/upright -> hub bearing -> brake rotor mate chains".into(),
+            category: "Over-constrained mates (reported, not fatal)".into(),
+            severity: "WARN".into(),
+            detail: format!(
+                "ConcentricAxes (4 DOF) + CoincidentPoints (3 DOF) across {} ungrounded wheel-end bodies remove 7 DOF per 6-DOF body (dof_remaining={}), but each redundant pair is geometrically consistent so the solver converges in {} iteration(s) with residual {:.3e} mm.",
+                ungrounded_count, dof_remaining, mate_iterations, mate_max_residual_mm
+            ),
+        });
+    }
+
+    // Front suspension jounce clearance sweep against the real wheel-house liner and
+    // the actual front damper body (master solid AABB at its strut placement pose).
+    let damper_obstacle = front_damper_body_lh_obstacle();
+    let jounce_sweep = run_front_jounce_clearance_sweep_with_obstacles(std::slice::from_ref(&damper_obstacle))?;
+    let jounce_kinematic_clashes = jounce_sweep.clashes;
+    notes.push(ChassisBoundaryNote {
+        component: "Front wheel envelope vs wheel-house liner + damper body (jounce)".into(),
+        category: "Suspension Jounce Clearance".into(),
+        severity: "INFO".into(),
+        detail: format!(
+            "180-step crank-slider jounce sweep ({:.0} mm travel) of the front tyre envelope (R{:.0} mm) vs [{}]: min clearance {:.2} mm, clashes {}, swept Z [{:.1}, {:.1}] mm traverses liner Z [{:.1}, {:.1}] mm; damper body world AABB X[{:.1}, {:.1}] Y[{:.1}, {:.1}] Z[{:.1}, {:.1}] mm.",
+            jounce_sweep.stroke_mm,
+            FRONT_TYRE_RADIUS_MM,
+            jounce_sweep.obstacles.join(", "),
+            jounce_sweep.min_clearance_mm,
+            jounce_sweep.clashes,
+            jounce_sweep.swept_z_mm[0],
+            jounce_sweep.swept_z_mm[1],
+            jounce_sweep.obstacle_z_mm[0],
+            jounce_sweep.obstacle_z_mm[1],
+            damper_obstacle.bbox_min[0],
+            damper_obstacle.bbox_max[0],
+            damper_obstacle.bbox_min[1],
+            damper_obstacle.bbox_max[1],
+            damper_obstacle.bbox_min[2],
+            damper_obstacle.bbox_max[2]
+        ),
     });
-    let k_lca = kin_jounce.add_body(RigidBodyPart {
-        id: 1,
-        name: "Front_LCA_Arc".into(),
-        is_ground: false,
-        bbox_local_min: [-20.0, -160.0, -12.0],
-        bbox_local_max: [20.0, 0.0, 12.0],
-        world_origin: [1020.0, -472.0, 182.0],
-    });
-    let k_knuckle = kin_jounce.add_body(RigidBodyPart {
-        id: 2,
-        name: "Front_Knuckle_Carrier".into(),
-        is_ground: false,
-        bbox_local_min: [-45.0, -25.0, -60.0],
-        bbox_local_max: [45.0, 25.0, 60.0],
-        world_origin: [1020.0, -660.0, 340.0],
-    });
-    let k_wheel = kin_jounce.add_body(RigidBodyPart {
-        id: 3,
-        name: "Jounce_Travel_Piston".into(),
-        is_ground: false,
-        bbox_local_min: [-10.0, -10.0, -10.0],
-        bbox_local_max: [10.0, 10.0, 10.0],
-        world_origin: [1020.0, -660.0, 340.0],
-    });
-    kin_jounce.add_joint(AssemblyJoint {
-        id: 0,
-        kind: JointKind::Revolute,
-        body_a: k_subframe,
-        body_b: k_lca,
-        anchor_local: [0.0; 3],
-        axis: [1.0, 0.0, 0.0],
-    });
-    kin_jounce.add_joint(AssemblyJoint {
-        id: 1,
-        kind: JointKind::Revolute,
-        body_a: k_lca,
-        body_b: k_knuckle,
-        anchor_local: [0.0; 3],
-        axis: [1.0, 0.0, 0.0],
-    });
-    kin_jounce.add_joint(AssemblyJoint {
-        id: 2,
-        kind: JointKind::Prismatic,
-        body_a: k_subframe,
-        body_b: k_wheel,
-        anchor_local: [0.0; 3],
-        axis: [0.0, 0.0, 1.0],
-    });
-    let jounce_sim = kin_jounce.step_crank_slider_and_detect_clash(180, k_wheel);
-    let jounce_kinematic_clashes = jounce_sim.clashes.len();
 
     // Real Steering Lock Sweep (+/-32 deg around FL inclined Kingpin axis vs Front Frame/Subframe/Arms)
     let kingpin_axis = nalgebra::Unit::new_normalize(f_u_strut);
@@ -1734,21 +2532,46 @@ pub fn build_and_export_chassis(out_dir: &Path) -> Result<ChassisBuildReport, St
         }
     }
 
-    // Export Unified AP242 RGB Assembly STEP
-    let step_instances: Vec<StepAssemblyInstance<'_>> = placements
+    // Export Unified AP242 RGB Assembly STEP from the SOLVED poses (never the seeds).
+    let instance_specs: Vec<SolvedInstanceSpec<'_>> = placements
         .iter()
-        .map(|(inst_name, pn, trans, rot_deg)| StepAssemblyInstance {
-            instance_name: inst_name,
+        .map(|(inst_name, pn, _, _)| SolvedInstanceSpec {
+            instance_name: inst_name.as_str(),
             part_number: pn,
             solid: &master_map[*pn].solid,
-            translation_mm: *trans,
-            rotation_deg: *rot_deg,
             rgb: Some(chassis_rgb(pn)),
         })
         .collect();
+    let (step_instances, pose_export_audit) = step_instances_from_solved_poses(&asm, &input_poses, &instance_specs)?;
+    if !pose_export_audit.is_exact() {
+        return Err(format!(
+            "992 chassis STEP pose export does not reconstruct the solved poses: {:?}",
+            pose_export_audit
+        ));
+    }
+
+    // Refresh the per-part export records and the overall envelope from the solved poses.
+    let mut ov_min = [f64::INFINITY; 3];
+    let mut ov_max = [f64::NEG_INFINITY; 3];
+    for (idx, rec) in part_records.iter_mut().enumerate() {
+        rec.translation_mm = step_instances[idx].translation_mm;
+        rec.rotation_deg = step_instances[idx].rotation_deg;
+        let m = master_map[rec.part_number.as_str()];
+        for cx in [m.solid.bbox_min[0], m.solid.bbox_max[0]] {
+            for cy in [m.solid.bbox_min[1], m.solid.bbox_max[1]] {
+                for cz in [m.solid.bbox_min[2], m.solid.bbox_max[2]] {
+                    let wp = asm.parts[idx].pose.transform_point(&Point3::new(cx, cy, cz));
+                    for k in 0..3 {
+                        ov_min[k] = ov_min[k].min(wp[k]);
+                        ov_max[k] = ov_max[k].max(wp[k]);
+                    }
+                }
+            }
+        }
+    }
+
     let mut asm_writer = StepPart21Writer::new(true);
-    let unified_stp =
-        asm_writer.compile_assembly_to_stp_string("PORSCHE_992_CHASSIS_SUSPENSION", &step_instances);
+    let unified_stp = asm_writer.compile_assembly_to_stp_string("PORSCHE_992_CHASSIS_SUSPENSION", &step_instances);
     let unified_step_bytes = unified_stp.len();
     fs::write(
         out_dir.join("Chassis_Suspension_Unified_Assembly.stp"),
@@ -1769,9 +2592,10 @@ pub fn build_and_export_chassis(out_dir: &Path) -> Result<ChassisBuildReport, St
 
     let report = ChassisBuildReport {
         chassis_spec: "992 Carrera Platform Chassis & Suspension (MacPherson Front + 5-Link Rear, EPS Rack, Coilovers & CNC YBC Sway Bars)".into(),
-        wheelbase_mm: 2450.0,
-        front_track_mm: 1580.0,
-        rear_track_mm: 1570.0,
+        spec: *spec,
+        wheelbase_mm: spec.wheelbase_mm,
+        front_track_mm: spec.track_front_mm,
+        rear_track_mm: spec.track_rear_mm,
         total_components: part_records.len(),
         unique_step_files: masters.len(),
         all_watertight: all_wt,
@@ -1780,9 +2604,17 @@ pub fn build_and_export_chassis(out_dir: &Path) -> Result<ChassisBuildReport, St
         overall_bbox_min_mm: ov_min,
         overall_bbox_max_mm: ov_max,
         mate_report,
+        mate_converged,
+        mate_iterations,
+        mate_max_residual_mm,
+        dof_remaining,
+        over_constrained,
         jounce_kinematic_clashes,
+        jounce_min_clearance_mm: jounce_sweep.min_clearance_mm,
+        jounce_sweep,
         steer_kinematic_clashes,
         car_body_fit_clashes,
+        pose_export_audit,
         bom,
         parts: part_records,
         boundary_findings: notes,

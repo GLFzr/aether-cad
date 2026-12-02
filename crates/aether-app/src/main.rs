@@ -21,16 +21,40 @@ fn main() {
         match aether_app::chassis::build_and_export_chassis(&out_dir) {
             Ok(rep) => {
                 println!(
-                    "Built 992 Chassis & Suspension: {} components across {} unique STEP AP242 parts | exact_brep={}/{} | watertight={} | mate_conv={} | clashes={} | steer_clashes={} | unified={}B",
+                    "Built 992 Chassis & Suspension: {} components across {} unique STEP AP242 parts | exact_brep={}/{} | watertight={} | unified={}B",
                     rep.total_components,
                     rep.unique_step_files,
                     rep.exact_brep_parts,
                     rep.unique_step_files,
                     rep.all_watertight,
-                    rep.mate_report.converged,
-                    rep.mate_report.clashes.len(),
-                    rep.steer_kinematic_clashes,
                     rep.unified_step_bytes,
+                );
+                println!(
+                    "  mate: converged={} iterations={} max_residual={:.3e}mm dof_remaining={} over_constrained={} (redundant-but-consistent pair reported)",
+                    rep.mate_converged,
+                    rep.mate_iterations,
+                    rep.mate_max_residual_mm,
+                    rep.dof_remaining,
+                    rep.over_constrained,
+                );
+                println!(
+                    "  sweeps: jounce_30deg={} clashes | jounce min_clearance={:.2}mm (swept Z [{:.1}..{:.1}]mm vs {} Z [{:.1}..{:.1}]mm, traversed={}) | steer_lock_32deg clashes={} | porsche992_body_fit clashes={}",
+                    rep.jounce_kinematic_clashes,
+                    rep.jounce_min_clearance_mm,
+                    rep.jounce_sweep.swept_z_mm[0],
+                    rep.jounce_sweep.swept_z_mm[1],
+                    rep.jounce_sweep.obstacle_name,
+                    rep.jounce_sweep.obstacle_z_mm[0],
+                    rep.jounce_sweep.obstacle_z_mm[1],
+                    rep.jounce_sweep.traverses_obstacle_z,
+                    rep.steer_kinematic_clashes,
+                    rep.car_body_fit_clashes,
+                );
+                println!(
+                    "  pose export (solved, not seed): max_translation_err={:.3e}mm max_rotation_err={:.3e}rad max_solver_correction={:.3}mm",
+                    rep.pose_export_audit.max_translation_error_mm,
+                    rep.pose_export_audit.max_rotation_error_rad,
+                    rep.pose_export_audit.max_solved_correction_mm,
                 );
             }
             Err(e) => {
@@ -49,15 +73,39 @@ fn main() {
         match aether_app::turbofan_engine::build_and_export_turbofan(&out_dir) {
             Ok(rep) => {
                 println!(
-                    "Built CFM56-7B Turbofan: {} components across {} unique STEP AP242 parts | exact_brep={}/{} | watertight={} | mate_conv={} | clashes={} | unified={}B",
+                    "Built CFM56-7B Turbofan: {} components across {} unique STEP AP242 parts | exact_brep={}/{} | watertight={} | unified={}B",
                     rep.total_components,
                     rep.unique_step_files,
                     rep.exact_brep_parts,
                     rep.unique_step_files,
                     rep.all_watertight,
-                    rep.mate_report.converged,
-                    rep.mate_report.clashes.len(),
                     rep.unified_step_bytes,
+                );
+                println!(
+                    "  mate: converged={} iterations={} max_residual={:.3e}mm dof_remaining={} over_constrained={} (redundant-but-consistent pair reported)",
+                    rep.mate_converged,
+                    rep.mate_iterations,
+                    rep.mate_max_residual_mm,
+                    rep.dof_remaining,
+                    rep.over_constrained,
+                );
+                println!(
+                    "  fan N1 tip clearance: 72-step min_clearance={:.2}mm at {:.1}deg | clashes={} | tip_R={:.2}mm growth={:.3}mm tolerance_stack={:.2}mm barrel_R={:.2}mm (fan D={:.0}mm, {} blades)",
+                    rep.min_tip_clearance_mm,
+                    rep.tip_clearance_sweep.min_clearance_azimuth_deg,
+                    rep.n1_kinematic_sweep_clashes,
+                    rep.tip_clearance_sweep.blade_tip_radius_mm,
+                    rep.tip_clearance_sweep.centrifugal_growth_mm,
+                    rep.tip_clearance_sweep.tolerance_stack_mm,
+                    rep.tip_clearance_sweep.nacelle_inner_radius_mm,
+                    rep.spec.fan_diameter_mm,
+                    rep.spec.blade_count,
+                );
+                println!(
+                    "  pose export (solved, not seed): max_translation_err={:.3e}mm max_rotation_err={:.3e}rad max_solver_correction={:.3}mm",
+                    rep.pose_export_audit.max_translation_error_mm,
+                    rep.pose_export_audit.max_rotation_error_rad,
+                    rep.pose_export_audit.max_solved_correction_mm,
                 );
             }
             Err(e) => {
@@ -76,14 +124,27 @@ fn main() {
         match aether_app::porsche911::build_and_export_porsche_911(&out_dir) {
             Ok(rep) => {
                 println!(
-                    "Built Porsche 911 (992): {} components across {} unique STEP AP242 parts | watertight={} | mate_conv={} | bbox=[{:.1}..{:.1}, {:.1}..{:.1}, {:.1}..{:.1}]",
+                    "Built Porsche 911 (992): {} components across {} unique STEP AP242 parts | watertight={} | bbox=[{:.1}..{:.1}, {:.1}..{:.1}, {:.1}..{:.1}]",
                     rep.total_components,
                     rep.unique_step_files,
                     rep.all_watertight,
-                    rep.mate_report.converged,
                     rep.overall_bbox_min_mm[0], rep.overall_bbox_max_mm[0],
                     rep.overall_bbox_min_mm[1], rep.overall_bbox_max_mm[1],
                     rep.overall_bbox_min_mm[2], rep.overall_bbox_max_mm[2],
+                );
+                println!(
+                    "  mate: converged={} iterations={} max_residual={:.3e}mm dof_remaining={} over_constrained={} (redundant-but-consistent pair reported)",
+                    rep.mate_converged,
+                    rep.mate_iterations,
+                    rep.mate_max_residual_mm,
+                    rep.dof_remaining,
+                    rep.over_constrained,
+                );
+                println!(
+                    "  pose export (solved, not seed): max_translation_err={:.3e}mm max_rotation_err={:.3e}rad max_solver_correction={:.3}mm",
+                    rep.pose_export_audit.max_translation_error_mm,
+                    rep.pose_export_audit.max_rotation_error_rad,
+                    rep.pose_export_audit.max_solved_correction_mm,
                 );
             }
             Err(e) => {
@@ -95,10 +156,7 @@ fn main() {
     }
 
     if let Some(pos) = args.iter().position(|a| a == "--serve") {
-        let port = args
-            .get(pos + 1)
-            .and_then(|s| s.parse::<u16>().ok())
-            .unwrap_or(7878);
+        let port = args.get(pos + 1).and_then(|s| s.parse::<u16>().ok()).unwrap_or(7878);
         let backend = LiveAppBackend::new();
         if let Err(e) = backend.serve_blocking(&format!("127.0.0.1:{}", port)) {
             eprintln!("HTTP server error: {}", e);
