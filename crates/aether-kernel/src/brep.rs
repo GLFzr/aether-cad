@@ -379,12 +379,25 @@ fn stable_group_key(tag: &str, surf: &AnalyticalSurface, fallback: u64) -> u64 {
     h ^ kind_byte
 }
 
+/// Spatial welding tolerance for vertex interning, in millimetres.
+///
+/// The BSP boolean computes one and the same topological corner from several different
+/// polygon/plane pairs; on mm-scale parts those results can disagree by ~1e-5 mm (observed on
+/// `18_Rear_Upright_LH`, where a plane/bore-wall seam corner came out twice, 5.0e-5 mm apart).
+/// Interning such a pair as two vertices leaves the seam topologically open (unpaired triangle
+/// half-edges) even though the surface is geometrically closed, so the tolerance must sit well
+/// above that disagreement and well below any real feature: 1e-4 mm = 0.1 um is five orders of
+/// magnitude below the smallest bore radius (10 mm) in this project.
+const VERTEX_WELD_TOL_MM: f64 = 1e-4;
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct QuantizedVertex(i64, i64, i64);
 
 impl QuantizedVertex {
     fn from_vec(v: &Vector3<f64>) -> Self {
-        const SCALE: f64 = 10_000_000.0; // 1e-7 mm grid for boundary-free spatial welding
+        // One bucket per weld tolerance, so a +-1 bucket sweep finds every candidate that can
+        // possibly be within VERTEX_WELD_TOL_MM.
+        const SCALE: f64 = 1.0 / VERTEX_WELD_TOL_MM;
         Self(
             (v.x * SCALE).floor() as i64,
             (v.y * SCALE).floor() as i64,
@@ -398,7 +411,7 @@ fn intern_vertex(
     vertices: &mut Vec<[f64; 3]>,
     v: &Vector3<f64>,
 ) -> usize {
-    const WELD_TOL_SQ: f64 = 1e-14; // 1e-7 mm squared
+    let weld_tol_sq = VERTEX_WELD_TOL_MM * VERTEX_WELD_TOL_MM;
     let q = QuantizedVertex::from_vec(v);
     for dx in -1..=1 {
         for dy in -1..=1 {
@@ -410,7 +423,7 @@ fn intern_vertex(
                         let ddx = ex[0] - v.x;
                         let ddy = ex[1] - v.y;
                         let ddz = ex[2] - v.z;
-                        if ddx * ddx + ddy * ddy + ddz * ddz <= WELD_TOL_SQ {
+                        if ddx * ddx + ddy * ddy + ddz * ddz <= weld_tol_sq {
                             return idx;
                         }
                     }
@@ -857,10 +870,100 @@ pub fn build_brep_solid_from_polys(name: &str, polys: Vec<CsgPoly>) -> BRepSolid
     }
 }
 
-/// Validate closed oriented 2-manifold invariants directly on emitted triangle faces:
-/// every undirected triangle edge must appear exactly twice with opposite half-edge directions.
-pub fn validate_triangle_mesh_manifold(faces: &[BRepFace]) -> (usize, usize, usize) {
-    let mut tri_edges: HashMap<(usize, usize), Vec<(usize, usize)>> = HashMap::new();
+/// One defective triangle-mesh edge, reported by [`diagnose_triangle_mesh_open_edges`].
+///
+/// The counters returned by [`validate_triangle_mesh_manifold`] are exactly the number of
+/// diagnostics this struct enumerates; both are produced by the same adjacency walk, so they
+/// cannot drift apart.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OpenEdgeDiagnostic {
+    /// `"boundary"` (1 half-edge), `"non_manifold"` (>2 half-edges) or `"misoriented"`
+    /// (exactly 2 half-edges that run in the same direction).
+    pub kind: String,
+    /// Orientation of the first observed half-edge (`start -> end`).
+    pub start: [f64; 3],
+    pub end: [f64; 3],
+    pub start_vertex: usize,
+    pub end_vertex: usize,
+    /// Number of half-edges found on this undirected edge.
+    pub adjacency_count: usize,
+    /// One entry per half-edge occurrence, in face-iteration order.
+    pub face_ids: Vec<u32>,
+    /// `provenance_feature` of each owning face, aligned with `face_ids`.
+    pub provenance_features: Vec<String>,
+    /// Analytic surface of each owning face, aligned with `face_ids`.
+    pub surface_kinds: Vec<String>,
+}
+
+/// Compact analytic-surface label for an open-edge diagnostic.
+fn open_edge_surface_label(face: &BRepFace) -> String {
+    match &face.surface {
+        AnalyticalSurface::Plane { normal, .. } => {
+            format!("plane(n=[{:.4}, {:.4}, {:.4}])", normal[0], normal[1], normal[2])
+        }
+        AnalyticalSurface::Cylinder { axis, radius, .. } => format!(
+            "cylinder(r={:.4}, axis=[{:.4}, {:.4}, {:.4}])",
+            radius, axis[0], axis[1], axis[2]
+        ),
+        AnalyticalSurface::Cone { semi_angle_deg, .. } => format!("cone(semi_angle={:.4}deg)", semi_angle_deg),
+        AnalyticalSurface::Sphere { radius, .. } => format!("sphere(r={:.4})", radius),
+        _ => format!("{:?}", face.surface.kind_tag()),
+    }
+}
+
+impl std::fmt::Display for OpenEdgeDiagnostic {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{} edge v{} [{:.6}, {:.6}, {:.6}] -> v{} [{:.6}, {:.6}, {:.6}] ({:.6} mm): {} half-edge(s), faces {:?} {:?}, provenance {:?}",
+            self.kind,
+            self.start_vertex,
+            self.start[0],
+            self.start[1],
+            self.start[2],
+            self.end_vertex,
+            self.end[0],
+            self.end[1],
+            self.end[2],
+            (Vector3::from(self.end) - Vector3::from(self.start)).norm(),
+            self.adjacency_count,
+            self.face_ids,
+            self.surface_kinds,
+            self.provenance_features
+        )
+    }
+}
+
+/// A single observed triangle half-edge: the owning face id plus its directed endpoint pair.
+#[derive(Debug, Clone, Copy)]
+struct TriHalfEdge {
+    face_id: u32,
+    a: usize,
+    b: usize,
+}
+
+/// Topological defect class of one undirected triangle edge.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TriEdgeDefect {
+    Boundary,
+    NonManifold,
+    Misoriented,
+}
+
+impl TriEdgeDefect {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Boundary => "boundary",
+            Self::NonManifold => "non_manifold",
+            Self::Misoriented => "misoriented",
+        }
+    }
+}
+
+/// Bucket every non-degenerate triangle half-edge by its undirected vertex pair.
+/// Degenerate edges (`a == b`) are ignored, matching the historical validator behaviour.
+fn triangle_edge_adjacency(faces: &[BRepFace]) -> HashMap<(usize, usize), Vec<TriHalfEdge>> {
+    let mut tri_edges: HashMap<(usize, usize), Vec<TriHalfEdge>> = HashMap::new();
     for face in faces {
         for tri in &face.triangles {
             for k in 0..3 {
@@ -870,23 +973,105 @@ pub fn validate_triangle_mesh_manifold(faces: &[BRepFace]) -> (usize, usize, usi
                     continue;
                 }
                 let key = if a < b { (a, b) } else { (b, a) };
-                tri_edges.entry(key).or_default().push((a, b));
+                tri_edges.entry(key).or_default().push(TriHalfEdge {
+                    face_id: face.face_id,
+                    a,
+                    b,
+                });
             }
         }
     }
+    tri_edges
+}
+
+/// The one classification rule shared by the validator and the diagnostic reporter.
+fn classify_tri_edge(adj: &[TriHalfEdge]) -> Option<TriEdgeDefect> {
+    if adj.len() == 1 {
+        Some(TriEdgeDefect::Boundary)
+    } else if adj.len() > 2 {
+        Some(TriEdgeDefect::NonManifold)
+    } else if adj[0].a != adj[1].b || adj[0].b != adj[1].a {
+        Some(TriEdgeDefect::Misoriented)
+    } else {
+        None
+    }
+}
+
+/// Validate closed oriented 2-manifold invariants directly on emitted triangle faces:
+/// every undirected triangle edge must appear exactly twice with opposite half-edge directions.
+pub fn validate_triangle_mesh_manifold(faces: &[BRepFace]) -> (usize, usize, usize) {
+    let tri_edges = triangle_edge_adjacency(faces);
     let mut boundary = 0usize;
     let mut non_manifold = 0usize;
     let mut misoriented = 0usize;
     for adj in tri_edges.values() {
-        if adj.len() == 1 {
-            boundary += 1;
-        } else if adj.len() > 2 {
-            non_manifold += 1;
-        } else if adj[0].0 != adj[1].1 || adj[0].1 != adj[1].0 {
-            misoriented += 1;
+        match classify_tri_edge(adj) {
+            Some(TriEdgeDefect::Boundary) => boundary += 1,
+            Some(TriEdgeDefect::NonManifold) => non_manifold += 1,
+            Some(TriEdgeDefect::Misoriented) => misoriented += 1,
+            None => {}
         }
     }
     (boundary, non_manifold, misoriented)
+}
+
+/// Enumerate every defective triangle-mesh edge of `solid` with world coordinates and the
+/// faces/provenance features that produced it.
+///
+/// The returned vector covers exactly the union of the three counters reported by
+/// [`validate_triangle_mesh_manifold`]: `diagnose(..).len() == boundary + non_manifold +
+/// misoriented`. Diagnostics are sorted by `(start_vertex, end_vertex)` for reproducible output.
+pub fn diagnose_triangle_mesh_open_edges(solid: &BRepSolid) -> Vec<OpenEdgeDiagnostic> {
+    let tri_edges = triangle_edge_adjacency(&solid.faces);
+    let mut face_by_id: HashMap<u32, &BRepFace> = HashMap::with_capacity(solid.faces.len());
+    for face in &solid.faces {
+        face_by_id.entry(face.face_id).or_insert(face);
+    }
+
+    let mut keys: Vec<(usize, usize)> = tri_edges.keys().copied().collect();
+    keys.sort_unstable();
+
+    let mut out = Vec::new();
+    for key in keys {
+        let adj = &tri_edges[&key];
+        let Some(defect) = classify_tri_edge(adj) else {
+            continue;
+        };
+        let first = adj[0];
+        let start = solid.vertices.get(first.a).copied().unwrap_or([f64::NAN; 3]);
+        let end = solid.vertices.get(first.b).copied().unwrap_or([f64::NAN; 3]);
+        let face_ids: Vec<u32> = adj.iter().map(|h| h.face_id).collect();
+        let provenance_features: Vec<String> = adj
+            .iter()
+            .map(|h| {
+                face_by_id
+                    .get(&h.face_id)
+                    .map(|f| f.provenance_feature.clone())
+                    .unwrap_or_default()
+            })
+            .collect();
+        let surface_kinds: Vec<String> = adj
+            .iter()
+            .map(|h| {
+                face_by_id
+                    .get(&h.face_id)
+                    .map(|f| open_edge_surface_label(f))
+                    .unwrap_or_default()
+            })
+            .collect();
+        out.push(OpenEdgeDiagnostic {
+            kind: defect.as_str().to_string(),
+            start,
+            end,
+            start_vertex: first.a,
+            end_vertex: first.b,
+            adjacency_count: adj.len(),
+            face_ids,
+            provenance_features,
+            surface_kinds,
+        });
+    }
+    out
 }
 
 fn ear_clip_3d_polygon(idx: &[usize], vertices: &[[f64; 3]], normal: &Vector3<f64>) -> Option<Vec<[usize; 3]>> {
@@ -1785,5 +1970,79 @@ mod tests {
             .validate_strict_three_curve_consistency(1e-2)
             .unwrap();
         assert!(((seat.volume_mm3 - 11_250_018.18) / 11_250_018.18).abs() < 0.001);
+    }
+
+    /// `diagnose_triangle_mesh_open_edges` must enumerate exactly the defects the three
+    /// manifold counters count - on an intact solid, a solid with a hole and a solid with a
+    /// flipped triangle. This is the drift guard between the two public functions.
+    #[test]
+    fn test_diagnose_open_edges_matches_manifold_counters() {
+        let cube = make_box_brep(10.0, 20.0, 30.0, "diagnose_cube");
+
+        // Intact cube: no defects, diagnostics empty.
+        let (b, nm, mo) = validate_triangle_mesh_manifold(&cube.faces);
+        assert_eq!((b, nm, mo), (0, 0, 0), "intact cube must be a closed 2-manifold");
+        assert!(cube.is_watertight);
+        assert!(diagnose_triangle_mesh_open_edges(&cube).is_empty());
+
+        // Deliberately broken: remove one triangle -> exactly three boundary edges.
+        let mut holed = cube.clone();
+        let face_idx = holed
+            .faces
+            .iter()
+            .position(|f| f.triangles.len() >= 2)
+            .expect("cube face with at least two triangles");
+        holed.faces[face_idx].triangles.remove(0);
+        let (b, nm, mo) = validate_triangle_mesh_manifold(&holed.faces);
+        assert_eq!(
+            (b, nm, mo),
+            (3, 0, 0),
+            "dropping one triangle must leave exactly three boundary edges"
+        );
+        let diags = diagnose_triangle_mesh_open_edges(&holed);
+        assert_eq!(
+            diags.len(),
+            b + nm + mo,
+            "diagnostics must enumerate exactly the validator counters"
+        );
+        assert_eq!(diags.len(), 3);
+        for d in &diags {
+            assert_eq!(d.kind, "boundary");
+            assert_eq!(d.adjacency_count, 1);
+            // A surviving half-edge is owned by the face that lost its partner triangle.
+            assert_eq!(d.face_ids.len(), 1);
+            let owner = holed
+                .faces
+                .iter()
+                .find(|f| f.face_id == d.face_ids[0])
+                .expect("diagnostic face id must exist in the solid");
+            assert_eq!(d.provenance_features, vec![owner.provenance_feature.clone()]);
+            // Auto-deref to &BRepFace for the surface label comparison.
+            assert_eq!(d.surface_kinds.len(), 1);
+            assert_eq!(d.surface_kinds[0], open_edge_surface_label(owner));
+            assert_ne!(d.start, d.end, "diagnostic endpoints must be distinct");
+            assert!(d.start.iter().chain(d.end.iter()).all(|c| c.is_finite()));
+        }
+
+        // Deliberately broken in a second way: flip one triangle in place -> misoriented edges.
+        let mut flipped = cube.clone();
+        flipped.faces[face_idx].triangles[0].swap(1, 2);
+        let (b, nm, mo) = validate_triangle_mesh_manifold(&flipped.faces);
+        assert_eq!((b, nm), (0, 0), "flipping a triangle must not change edge counts");
+        assert!(mo > 0, "flipping a triangle must be reported as misoriented");
+        let diags = diagnose_triangle_mesh_open_edges(&flipped);
+        assert_eq!(
+            diags.len(),
+            b + nm + mo,
+            "diagnostics must enumerate exactly the validator counters"
+        );
+        assert_eq!(diags.iter().filter(|d| d.kind == "misoriented").count(), mo);
+        for d in diags.iter().filter(|d| d.kind == "misoriented") {
+            assert_eq!(d.adjacency_count, 2);
+            assert_eq!(d.face_ids.len(), 2);
+            assert_eq!(d.provenance_features.len(), 2);
+            assert_eq!(d.surface_kinds.len(), 2);
+            assert!(d.surface_kinds.iter().all(|s| !s.is_empty()));
+        }
     }
 }
