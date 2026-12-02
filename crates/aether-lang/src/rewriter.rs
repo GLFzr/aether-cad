@@ -148,6 +148,7 @@ mod tests {
     use super::*;
     use crate::evaluator::{eval_expr_scalar, IncrementalDagEvaluator};
     use crate::parser::parse_aether_module;
+    use aether_contracts::ConstructiveOpKind;
     use aether_kernel::tessellator::HybridGeometryKernel;
 
     const SERVO_VALVE_SCRIPT: &str = r#"
@@ -323,5 +324,194 @@ let part = extrude(sketch = cam_profile, distance = 15.0mm);
         assert_eq!(rep.snapshots.len(), 1);
         assert!(rep.snapshots[0].is_watertight);
         assert!(rep.snapshots[0].volume_after_mm3 > 1_000.0);
+    }
+
+    // ========================================================================
+    // T12.1 — cross-entity references: one pipeline's resulting solid is
+    // addressable by name from a later pipeline (`base = Housing`,
+    // `tool = Boss`). Names are resolved scalar-env first, then solid-env.
+    // ========================================================================
+
+    /// Pipeline 1 emits `Housing`; pipeline 2 cuts a bore into that *same* solid.
+    const CROSS_ENTITY_SUBTRACT: &str = r#"
+@param(group = "Body", min = 40mm, max = 300mm)
+param plate_len = 120.0mm;
+@param(group = "Bore", min = 5mm, max = 60mm)
+param bore_diam = 24.0mm;
+
+let Housing = extrude(width = plate_len, depth = 90.0mm, distance = 20.0mm);
+
+let Pocket = boolean_subtract(base = Housing, center = [60.0mm, 45.0mm, 0.0mm], diameter = bore_diam, depth = 20.0mm);
+"#;
+
+    /// Three pipelines: two named solids, then a boolean that consumes both.
+    const CROSS_ENTITY_UNION: &str = r#"
+let Base = extrude(width = 120.0mm, depth = 90.0mm, distance = 12.0mm);
+let Boss = extrude(width = 30.0mm, depth = 30.0mm, distance = 40.0mm);
+let Body = boolean_union(base = Base, tool = Boss);
+"#;
+
+    #[test]
+    fn test_cross_entity_subtract_uses_parent_solid() {
+        let ast = parse_aether_module(CROSS_ENTITY_SUBTRACT).unwrap();
+        assert_eq!(ast.features.len(), 2, "the module must declare two sibling pipelines");
+        assert_eq!(ast.features[0].var_name, "Housing");
+        assert_eq!(ast.features[1].var_name, "Pocket");
+
+        let kernel = HybridGeometryKernel::new();
+        let mut eval = IncrementalDagEvaluator::new();
+        let report = eval
+            .evaluate(&ast, &kernel)
+            .expect("boolean_subtract(base = Housing, ...) must resolve the solid emitted by the earlier pipeline");
+
+        assert_eq!(report.snapshots.len(), 2);
+        assert_eq!(report.cache_hits, 0);
+        assert_eq!(report.kernel_calls, 2);
+        assert_eq!(report.snapshots[1].op_kind, ConstructiveOpKind::BooleanSubtract);
+
+        // The boolean must cut the *Housing* body, not a fresh default solid:
+        // the kernel records the base volume of every boolean.
+        let housing_vol = report.snapshots[0].volume_after_mm3;
+        assert!(housing_vol > 0.0);
+        assert!(
+            (report.snapshots[1].volume_before_mm3 - housing_vol).abs() < 1e-6,
+            "boolean base volume before = {} must equal the Housing solid volume {}",
+            report.snapshots[1].volume_before_mm3,
+            housing_vol
+        );
+        assert!(
+            report.snapshots[1].volume_after_mm3 < housing_vol,
+            "subtracting a bore must remove material: before = {}, after = {}",
+            housing_vol,
+            report.snapshots[1].volume_after_mm3
+        );
+        assert!(report.snapshots[1].is_watertight);
+    }
+
+    #[test]
+    fn test_cross_entity_union_of_two_named_solids() {
+        let ast = parse_aether_module(CROSS_ENTITY_UNION).unwrap();
+        assert_eq!(ast.features.len(), 3);
+
+        let kernel = HybridGeometryKernel::new();
+        let mut eval = IncrementalDagEvaluator::new();
+        let report = eval
+            .evaluate(&ast, &kernel)
+            .expect("boolean_union(base = Base, tool = Boss) must resolve both named solids");
+
+        assert_eq!(report.snapshots.len(), 3);
+        assert_eq!(report.cache_hits, 0);
+        assert_eq!(report.kernel_calls, 3);
+        assert_eq!(report.snapshots[2].op_kind, ConstructiveOpKind::BooleanUnion);
+        assert!(report.final_handle.is_some());
+
+        let base_vol = report.snapshots[0].volume_after_mm3;
+        let boss_vol = report.snapshots[1].volume_after_mm3;
+        // Base is the first union operand.
+        assert!(
+            (report.snapshots[2].volume_before_mm3 - base_vol).abs() < 1e-6,
+            "union base volume before = {} must equal the Base solid volume {}",
+            report.snapshots[2].volume_before_mm3,
+            base_vol
+        );
+        // The second operand must be the 30x30x40 `Boss` solid: it adds
+        // 30*30*(40-12) = 25_200 mm^3 above the 12 mm plate. An implementation
+        // that ignored `tool` and fell back to the built-in 30x30x20 tool box
+        // would only add 30*30*(20-12) = 7_200 mm^3.
+        let added = report.snapshots[2].volume_after_mm3 - base_vol;
+        assert!(
+            added > 20_000.0,
+            "union added {added} mm^3; expected the Boss solid (>=25_200), not a default tool box"
+        );
+        assert!(report.snapshots[2].volume_after_mm3 > boss_vol);
+        assert!(report.snapshots[2].is_watertight);
+    }
+
+    #[test]
+    fn test_undefined_entity_still_errors() {
+        // A solid name that was never emitted must be an error, never a silent
+        // scalar 0 / default solid.
+        let undefined = r#"
+let Housing = extrude(width = 100.0mm, depth = 80.0mm, distance = 20.0mm);
+let Pocket = boolean_subtract(base = GhostPart, center = [50.0mm, 40.0mm, 0.0mm], diameter = 10.0mm, depth = 20.0mm);
+"#;
+        let ast = parse_aether_module(undefined).unwrap();
+        let kernel = HybridGeometryKernel::new();
+        let mut eval = IncrementalDagEvaluator::new();
+        let err = eval
+            .evaluate(&ast, &kernel)
+            .expect_err("`base = GhostPart` names no parameter and no emitted solid, so evaluation must fail");
+        assert!(
+            err.contains("GhostPart"),
+            "the diagnostic must name the unresolved entity, got: {err}"
+        );
+
+        // Guard against the trivial "reject everything" fix: a *defined* solid
+        // reference must resolve in the same shape of module.
+        let ok_ast = parse_aether_module(CROSS_ENTITY_SUBTRACT).unwrap();
+        let mut ok_eval = IncrementalDagEvaluator::new();
+        assert!(
+            ok_eval.evaluate(&ok_ast, &kernel).is_ok(),
+            "a defined solid reference (base = Housing) must resolve"
+        );
+    }
+
+    /// Incremental cache: mutating an upstream feature parameter must invalidate
+    /// every downstream step that transitively consumes that solid. The step hash
+    /// folds the `EvalVal::Solid(handle)` operands, so a recomputed upstream body
+    /// (new handle) forces the boolean that references it to re-run instead of
+    /// being served stale from the cache.
+    #[test]
+    fn test_upstream_parameter_change_invalidates_downstream_hashes() {
+        let cascade = r#"
+@param(group = "Body", min = 4mm, max = 60mm)
+param wall_t = 12.0mm;
+
+let Base = extrude(width = 120.0mm, depth = 90.0mm, distance = wall_t);
+let Boss = extrude(width = 30.0mm, depth = 30.0mm, distance = 40.0mm);
+let Body = boolean_union(base = Base, tool = Boss);
+"#;
+        let ast1 = parse_aether_module(cascade).unwrap();
+        let kernel = HybridGeometryKernel::new();
+        let mut eval = IncrementalDagEvaluator::new();
+
+        let r1 = eval.evaluate(&ast1, &kernel).expect("cold evaluation must succeed");
+        assert_eq!(r1.snapshots.len(), 3);
+        assert_eq!(r1.cache_hits, 0, "cold cache");
+        assert_eq!(r1.kernel_calls, 3, "cold cache executes every step");
+        let handle1 = r1.final_handle.expect("the module emits a final solid");
+        let vol1 = r1.snapshots[2].volume_after_mm3;
+
+        // Mutate step 1's parameter (wall thickness 12mm -> 20mm).
+        let mutated = BidirectionalAstRewriter::rewrite_param_value(cascade, &ast1, "wall_t", 20.0).unwrap();
+        let ast2 = parse_aether_module(&mutated).unwrap();
+        let r2 = eval.evaluate(&ast2, &kernel).expect("warm evaluation must succeed");
+
+        assert_eq!(r2.snapshots.len(), 3);
+        assert_eq!(
+            r2.cache_hits, 0,
+            "steps 2 and 3 reference the mutated upstream solid, so nothing may be served from cache"
+        );
+        assert_eq!(
+            r2.kernel_calls, 3,
+            "all three steps (upstream + both downstream consumers) must be recomputed"
+        );
+        let handle2 = r2.final_handle.expect("the module emits a final solid");
+        assert_ne!(
+            handle2, handle1,
+            "the downstream boolean must be executed against the mutated parent, not reused"
+        );
+        assert!(
+            r2.snapshots[2].volume_after_mm3 > vol1,
+            "the union volume must grow with the thicker plate: {vol1} -> {}",
+            r2.snapshots[2].volume_after_mm3
+        );
+
+        // Re-evaluating the unchanged mutated module must hit the cache again:
+        // folding solid handles into the hash must stay deterministic.
+        let r3 = eval.evaluate(&ast2, &kernel).expect("repeat evaluation must succeed");
+        assert_eq!(r3.cache_hits, 3, "an unchanged module must be fully cache-served");
+        assert_eq!(r3.kernel_calls, 0, "an unchanged module must not touch the kernel");
+        assert_eq!(r3.snapshots[2].volume_after_mm3, r2.snapshots[2].volume_after_mm3);
     }
 }

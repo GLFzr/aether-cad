@@ -1,0 +1,155 @@
+=== T12.1 cross-entity references in the DSL — evidence log ===
+branch: task/t12.1-dsl   worktree: G:/newcad/.worktrees/dsl
+date: 2026-12-02T12:39:04+08:00
+
+### PHASE 1 — RED: 4 new tests written BEFORE implementation, run on pre-fix code
+$ cargo test -p aether-lang
+running 9 tests
+test rewriter::tests::test_three_level_bidirectional_ast_rewriter ... ok
+test rewriter::tests::test_cross_entity_subtract_uses_parent_solid ... FAILED
+test rewriter::tests::test_upstream_parameter_change_invalidates_downstream_hashes ... FAILED
+test rewriter::tests::test_undefined_entity_still_errors ... FAILED
+test rewriter::tests::test_cross_entity_union_of_two_named_solids ... FAILED
+test rewriter::tests::test_sketch_dsl_circle_tangent_symmetric_and_dist_line ... ok
+test rewriter::tests::test_constrained_sketch_extrude_revolve_mirror_rib_hole_wizard ... ok
+test rewriter::tests::test_parse_and_eval_aerospace_servo_valve ... ok
+test rewriter::tests::test_incremental_dag_cache_hit_ratio ... ok
+
+failures:
+
+---- rewriter::tests::test_cross_entity_subtract_uses_parent_solid stdout ----
+
+thread 'rewriter::tests::test_cross_entity_subtract_uses_parent_solid' (91192) panicked at crates\aether-lang\src\rewriter.rs:363:51:
+boolean_subtract(base = Housing, ...) must resolve the solid emitted by the earlier pipeline: "Undefined parameter 'Housing'"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- rewriter::tests::test_upstream_parameter_change_invalidates_downstream_hashes stdout ----
+
+thread 'rewriter::tests::test_upstream_parameter_change_invalidates_downstream_hashes' (25588) panicked at crates\aether-lang\src\rewriter.rs:478:48:
+cold evaluation must succeed: "Undefined parameter 'Base'"
+
+---- rewriter::tests::test_undefined_entity_still_errors stdout ----
+
+thread 'rewriter::tests::test_undefined_entity_still_errors' (85672) panicked at crates\aether-lang\src\rewriter.rs:453:9:
+a defined solid reference (base = Housing) must resolve
+
+---- rewriter::tests::test_cross_entity_union_of_two_named_solids stdout ----
+
+thread 'rewriter::tests::test_cross_entity_union_of_two_named_solids' (80724) panicked at crates\aether-lang\src\rewriter.rs:400:14:
+boolean_union(base = Base, tool = Boss) must resolve both named solids: "Undefined parameter 'Base'"
+
+
+failures:
+    rewriter::tests::test_cross_entity_subtract_uses_parent_solid
+    rewriter::tests::test_cross_entity_union_of_two_named_solids
+    rewriter::tests::test_undefined_entity_still_errors
+    rewriter::tests::test_upstream_parameter_change_invalidates_downstream_hashes
+
+test result: FAILED. 5 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.57s
+
+error: test failed, to rerun pass `-p aether-lang --lib`
+
+### PHASE 2 — GREEN: same 4 tests after implementation (plus 2 hash-level unit tests)
+$ cargo test -p aether-lang
+running 11 tests
+test evaluator::tests::test_solid_reference_is_not_coerced_to_scalar ... ok
+test evaluator::tests::test_solid_reference_participates_in_step_hash ... ok
+test rewriter::tests::test_three_level_bidirectional_ast_rewriter ... ok
+test rewriter::tests::test_sketch_dsl_circle_tangent_symmetric_and_dist_line ... ok
+test rewriter::tests::test_cross_entity_union_of_two_named_solids ... ok
+test rewriter::tests::test_upstream_parameter_change_invalidates_downstream_hashes ... ok
+test rewriter::tests::test_cross_entity_subtract_uses_parent_solid ... ok
+test rewriter::tests::test_undefined_entity_still_errors ... ok
+test rewriter::tests::test_constrained_sketch_extrude_revolve_mirror_rib_hole_wizard ... ok
+test rewriter::tests::test_parse_and_eval_aerospace_servo_valve ... ok
+test rewriter::tests::test_incremental_dag_cache_hit_ratio ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.61s
+
+   Doc-tests aether_lang
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+### PHASE 3 — gates
+$ cargo fmt --all -- --check
+OK (no diff)
+
+$ cargo clippy -p aether-lang --all-targets -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.22s
+
+$ cargo test --workspace --no-fail-fast   (TMP/TEMP redirected to a private dir, see NOTE 4)
+targets: 26
+total passed: 124
+total failed: 0
+all-ok targets: 26
+
+### WHAT CHANGED (crates/aether-lang/src/ only)
+
+evaluator.rs:
+  - `EvalVal::Solid(u64)` added; `EvalVal::type_name()` is an exhaustive match (no
+    catch-all) used by every type-mismatch diagnostic.
+  - `eval_expr` now takes `solid_env: &HashMap<String, u64>`; `Expr::Ident` resolves
+    scalar env -> solid env -> hard error ("Undefined parameter or solid reference '<name>'").
+  - `evaluate()` maintains `solid_env`: after each `let <name> = ...` pipeline it
+    registers `<name> -> final solid handle`, so later pipelines can reference it.
+  - Argument readers (`get_scalar` / `get_vec3` / `get_text` / `get_selector`) are now
+    fallible and return an explicit type error when the argument carries a different
+    value kind, so a solid reference can never be silently read as a scalar default.
+    New `get_solid(args, key) -> Result<Option<u64>, String>`.
+  - Three boolean dispatches accept cross-entity operands:
+      `boolean_subtract` / `boolean_union` / `boolean_intersect`
+      first operand: `base = <entity>` (canonical, per AETHER_CAD_NEXT_PHASE_PLAN.md),
+      also accepts `target = <entity>` as alias; absent -> the pipeline's current solid.
+      second operand: `tool = <entity>`; absent -> the historical primitive tool
+      (drill cylinder / box / cylinder), so the old single-pipeline path is unchanged.
+    `drill_hole` / `hole_wizard` keep the old behaviour (current solid + cylindrical tool);
+    their tool construction is factored into `build_drill_tool`.
+  - `compute_step_hash` folds `EvalVal::Solid(handle)` via `handle.hash(h)`.
+  - `#[cfg(test)] mod tests` added with 2 hash/type-safety unit tests.
+
+rewriter.rs (test module only): 4 evaluator-level cross-entity tests.
+
+RESOLUTION ORDER (settled):
+  `Expr::Ident(name)` -> scalar parameter env -> solid env (solids emitted by earlier
+  pipelines) -> Err.  Scalar wins on a name collision; there are no forward references.
+
+HASH CASCADE — how it is proved:
+  1) Precise unit test `evaluator::tests::test_solid_reference_participates_in_step_hash`:
+     same prev_hash/op/scalars, `base = Solid(7)` vs `Solid(8)` -> different step hash,
+     identical input -> identical hash. If Solid were folded as a constant or skipped
+     (the bug this guards), the two hashes would be equal and the test fails.
+  2) End-to-end `test_upstream_parameter_change_invalidates_downstream_hashes`:
+     module = `let Base = extrude(distance = wall_t); let Boss = extrude(...);
+               let Body = boolean_union(base = Base, tool = Boss);`
+     cold eval:            cache_hits=0, kernel_calls=3, final_handle=H1, union vol=V1
+     mutate wall_t 12->20: cache_hits=0, kernel_calls=3 (steps 2 AND 3 recomputed),
+                           final_handle=H2 != H1 (a new boolean really ran against the
+                           mutated parent), union volume V2 > V1,
+     re-eval unchanged:    cache_hits=3, kernel_calls=0 (hash fold is deterministic).
+  3) `test_cross_entity_subtract_uses_parent_solid` additionally proves the *identity* of
+     the base solid: the kernel records `volume_before_mm3` of a boolean, asserted equal
+     to the Housing snapshot volume, and the result loses material.
+
+NOTES / CAVEATS
+  1. Red-first for `test_undefined_entity_still_errors`: the pure "undefined name errors"
+     half already passed on pre-fix code (it had no solid concept at all and failed with
+     "Undefined parameter"). To keep the test honest it asserts BOTH halves: a defined
+     cross-entity reference must resolve (that is the part that fails before the fix, see
+     PHASE 1) and an undefined solid name must still be a hard error naming the entity.
+  2. `base` is the canonical first-operand name because the project design doc
+     (AETHER_CAD_NEXT_PHASE_PLAN.md:176-177, `boolean_union(base = a, tool = b)`) already
+     specifies it; `target` is accepted as an alias because the T12.1 brief uses it.
+     No new parallel syntax was introduced for the second operand (`tool`).
+  3. Solid handles are folded into the step hash by identity. This is sound because
+     HybridGeometryKernel allocates monotonically increasing handles that are never
+     reused, so any recomputed upstream feature necessarily yields a new handle, which
+     changes the hash of every downstream step consuming it. Cached (hit) steps restore
+     their stored handle, so an unchanged module keeps hashing identically.
+  4. Windows `%TEMP%` is shared by every agent on this machine. The first workspace run
+     hit `write 01_Main_Floorpan_Tunnel.stp: 拒绝访问。 (os error 5)` in
+     aether-app/tests/chassis_boundary_eval.rs because another agent's concurrent run
+     held the same `%TEMP%\aether_cad_chassis_test_eval` file open. Re-running that test
+     with TMP/TEMP redirected to a private directory passes (and the full workspace run
+     above used the same isolation). Not related to this change.
