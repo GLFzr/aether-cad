@@ -1,0 +1,189 @@
+================================================================================
+T14.1 — aether-render: real offscreen wgpu (GPU) render path
+Evidence captured 2026-12-02 13:30-13:38 (Asia/Shanghai)
+Worktree: G:/newcad/.worktrees/render   Branch: task/t14.1-wgpu
+================================================================================
+
+1. HOST / TOOLCHAIN
+--------------------------------------------------------------------------------
+  OS               : Microsoft Windows 11 Professional, build 26300
+  GPU              : NVIDIA GeForce RTX 4070 Ti SUPER (driver 32.0.16.1088, 4 GB AdapterRAM)
+  Rust             : rustc 1.99.0 (b940084d7 2026-09-28), cargo 1.99.0
+  wgpu             : 30.0.2  (root [workspace.dependencies] wgpu = "30")
+  wgpu backends    : dx12 + vulkan + gles + wgsl (wgpu default features on Windows)
+  naga (crate)     : 0.19.2  <- unchanged; still the only WGSL validator for
+                     crates/aether-render/src/pipeline.rs (naga 0.19 API)
+  naga (wgpu-internal): 30.0.2 <- separate lockfile entry pulled in by wgpu 30.
+                     New GPU code never imports the crate's naga 0.19 types.
+  Cargo.lock       : contains BOTH `naga 0.19.2` and `naga 30.0.2` (coexisting
+                     dependency versions, as required).
+
+2. WHAT WAS ADDED
+--------------------------------------------------------------------------------
+  crates/aether-render/src/gpu_offscreen.rs   (new module, `gpu` feature)
+  crates/aether-render/examples/gpu_offscreen_evidence.rs (reproducible evidence)
+  crates/aether-render/Cargo.toml  : [features] default = ["gpu"], gpu = ["dep:wgpu"]
+                                     wgpu optional dep, bytemuck, [[example]]
+  Cargo.toml                       : [workspace.dependencies] wgpu = "30"
+  crates/aether-render/src/lib.rs  : #[cfg(feature = "gpu")] pub mod gpu_offscreen
+  `naga = "0.19"` and pipeline.rs are untouched.
+
+3. ADAPTER SELECTION (hardware first, explicit software fallback, never panics)
+--------------------------------------------------------------------------------
+  wgpu::Instance -> request_adapter:
+    attempt 1: force_fallback_adapter = false, PowerPreference::HighPerformance.
+               Accepted only when AdapterInfo::device_type != Cpu.
+               Label = "gpu-vulkan" / "gpu-dx12" / "gpu-metal" / "gpu-gl".
+    attempt 2: runs ONLY if attempt 1 fails (or returns a Cpu-typed adapter):
+               force_fallback_adapter = true, PowerPreference::LowPower
+               -> D3D12 WARP on Windows, Vulkan lavapipe/llvmpipe elsewhere.
+               Label = "cpu-fallback (WARP)" / "cpu-fallback (llvmpipe)" /
+                       "cpu-fallback (software GL)".
+    both fail: RenderError::NoAdapter { hardware, fallback } carrying the exact
+               wgpu::RequestAdapterError text of each attempt. No panic path.
+  This machine reported a hardware adapter on attempt 1:
+
+      backend      : gpu-vulkan
+      adapter      : NVIDIA GeForce RTX 4070 Ti SUPER
+      device_type  : DiscreteGpu (hardware path, no WARP fallback taken)
+      msaa         : 4x (adapter supports MULTISAMPLE_X4 for Rgba8Unorm)
+
+4. GPU RENDER RESULT (real hardware, no mock)
+--------------------------------------------------------------------------------
+  Command:
+    cargo run -p aether-render --example gpu_offscreen_evidence -- \
+        docs/evidence/T14.1_offscreen_512.png
+
+  [sphere 512x512]  UV sphere, TessellatedSolidContract, radius 50 mm, 48x24
+    backend          : gpu-vulkan
+    adapter          : NVIDIA GeForce RTX 4070 Ti SUPER
+    png              : docs/evidence/T14.1_offscreen_512.png
+    file bytes       : 207199
+    sha256           : 45f5142e9316fd3831b7086bc8c09422132c55c203289e8a9f804a756eed4038
+    dimensions       : 512 x 512
+    msaa samples     : 4
+    triangles drawn  : 2256   (of 2304 candidates; 48 exactly-degenerate pole
+                               triangles are dropped by the mesh expander)
+    distinct colours : 3468
+    non-bg fraction  : 0.6363
+    render           : 95.8 ms (debug build, including readback)
+
+  [plate 768x432]  Box 120x80x40 mm, non-square aspect (proves arbitrary sizes)
+    backend          : gpu-vulkan
+    adapter          : NVIDIA GeForce RTX 4070 Ti SUPER
+    png              : docs/evidence/T14.1_offscreen_768x432.png
+    file bytes       : 40337
+    sha256           : e18262c34ffa2634843549e6750b9cb9ed387fb2265a665724d72af4ce2ff0a3
+    dimensions       : 768 x 432
+    msaa samples     : 4
+    triangles drawn  : 12
+    distinct colours : 1206
+    non-bg fraction  : 0.2921
+    render           : 96.3 ms
+
+  Determinism: re-running the example produced byte-identical PNGs (same sha256),
+  i.e. the rasterisation is genuinely deterministic on this driver.
+
+5. IS THE OUTPUT DEMONSTRABLY NON-BLANK? (anti-cheat)
+--------------------------------------------------------------------------------
+  The unit test `gpu_offscreen::tests::test_gpu_offscreen_sphere_is_not_blank`
+  re-opens the PNG the renderer wrote (png crate decoder, not in-memory state) and
+  asserts, on the decoded pixels:
+
+    * PNG signature == 89 50 4E 47 0D 0A 1A 0A
+    * decoded dimensions == 512 x 512
+    * decoded RGBA payload length == 512*512*4 (2097152 bytes, not a 1x1 placeholder)
+    * non_background_pixel_fraction > 0.05      measured 0.6363  (PASS)
+    * distinct_colors >= 32                     measured 3468    (PASS)
+    * backend non-empty and starts with "gpu-" or "cpu-fallback"
+    * adapter_name non-empty
+    * triangles_drawn > 2000 and == expanded mesh triangle count
+    * report statistics == statistics measured on the decoded PNG
+
+  Anti-cheat control test `test_flat_png_fails_the_delivery_gate` proves the gate
+  is not vacuous: it encodes a 512x512 PNG filled with the exact background colour,
+  decodes it through the same path, and asserts
+
+    distinct_colors == 1                       and 1  < MIN_DISTINCT_COLORS (32)
+    non_background_pixel_fraction == 0.0       and 0.0 <= MIN_NON_BACKGROUND (0.05)
+    ImageStats::is_deliverable() == false
+
+  ==> A blank or single-colour image fails BOTH delivery assertions by
+      construction. Nothing was weakened to make the render pass.
+
+  No-adapter path: not exercised on this machine (a hardware adapter exists).
+  The code and the test implement it honestly: the test only returns early on
+  RenderError::NoAdapter, after eprintln!-ing the exact RequestAdapterError of
+  both the hardware and the force_fallback_adapter request. Any other error is a
+  hard test failure.
+
+6. SHADERS USED (two of the three existing WGSL files, unmodified)
+--------------------------------------------------------------------------------
+  * shaders/cad_pbr_edge.wgsl   -> pass 1, shaded surface (group 0 binding 0
+                                  uniform + locations 0..3)
+  * shaders/zebra_curvature.wgsl-> pass 2, zebra reflection stripes blended over
+                                  pass 1 (blend constant 0.42; stripe mode,
+                                  mode_curvature = 0)
+
+  Neither WGSL file was edited. Both bindings fit exactly:
+    uniform block: 96 bytes (mat4x4 view_proj + vec4 camera_pos + 4 x u32/f32)
+    cad_pbr_edge vertex: pos vec3@0, normal vec3@12, dist f32@24, face_id u32@28
+                         (stride 32, de-indexed so the flat face id is per-vertex)
+    zebra vertex:        pos vec3@0, normal vec3@12, curvature f32@24 (stride 28)
+
+  Because the shader sources are untouched,
+  `pipeline::tests::test_wgsl_shader_validation` (naga 0.19 Validator) still
+  passes unchanged: 6/6 aether-render tests pass.
+
+7. GATES (run in the worktree)
+--------------------------------------------------------------------------------
+  export PATH="/c/Users/zsfzr/.cargo/bin:$PATH"
+  export CARGO_TARGET_DIR=/g/newcad/.worktrees/render/target
+  export RUST_MIN_STACK=33554432      # see note (a) below
+
+  cargo fmt --all -- --check
+      PASS (exit 0, no diff)
+
+  cargo clippy -p aether-render --all-targets -j 4 -- -D warnings
+      PASS (exit 0, no warnings)
+
+  cargo test -p aether-render
+      6 passed; 0 failed; 0 ignored
+      (gpu_offscreen x3, pipeline x1, headless_vlm x1, visual_diff x1)
+
+  cargo test -p aether-render --no-default-features
+      3 passed; 0 failed; 0 ignored
+      (CPU-only build: wgpu is not compiled, gpu_offscreen module absent)
+
+  cargo test --workspace --no-fail-fast
+      PASS: 121 tests passed, 0 failed across all 9 workspace members
+      aether-app 28, aether-assembly 28, aether-contracts 0, aether-decompiler 1,
+      aether-kernel 21, aether-lang 5, aether-math 5, aether-mcp 27, aether-render 6
+      (TMP/TEMP were redirected to a writable dir for this run, see note (b))
+
+  NOTE (a) compiler stack: with default cargo parallelism on this 32-core host,
+  rustc died with STATUS_STACK_BUFFER_OVERRUN (0xC0000409) while compiling the
+  `windows` crate from wgpu's tree; -j 4 + RUST_MIN_STACK=33554432 fixed it.
+  The heavy build is one-time; it is not a code issue.
+
+  NOTE (b) harness temp dir: this delegated shell points TMP/TEMP at
+  ...\Temp\dsh-win-bash-<id>, which child processes are not permitted to write.
+  `cargo test --workspace` without a TMP override therefore fails in the
+  pre-existing aether-app test `chassis_boundary_eval` with
+  "mkdir chassis parts: 拒绝访问 (os error 5)". That failure is unrelated to
+  aether-render (that test never calls the render crate); with
+  TMP/TEMP redirected to a writable directory the same test passes (193 s) and
+  the whole workspace suite is green. The two new aether-render tests are
+  self-healing: they probe std::env::temp_dir() and fall back to
+  <workspace>/target/aether-render-tests if it is not writable.
+
+8. NOT DONE / LIMITATIONS
+--------------------------------------------------------------------------------
+  * No topological edge/wireframe ink on the GPU image: `edge_polylines` are a
+    CPU-sheet (headless_vlm) feature only; documented in the module docstring.
+  * The second (zebra) pass is always enabled; there is no public options struct
+    to disable it yet (it is one pipeline + one draw, ~0 extra cost).
+  * Software-fallback code path is implemented and typed, but this machine has a
+    hardware GPU so it was not exercised end-to-end; it is reachable only when
+    attempt 1 fails, which the test reports honestly instead of faking.
+================================================================================

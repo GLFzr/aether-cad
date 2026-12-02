@@ -7,10 +7,24 @@ authors.workspace = true
 repository.workspace = true
 description = "Headless CPU VLM renderer, constructive player, visual diff, and WGSL validation"
 
+[features]
+# The true offscreen GPU rasteriser (wgpu). On by default; switch it off with
+# `--no-default-features` to build a pure-CPU crate that never links wgpu.
+default = ["gpu"]
+gpu = ["dep:wgpu"]
+
 [dependencies]
 aether-contracts = { path = "../aether-contracts" }
 nalgebra.workspace = true
+# NOTE: `naga 0.19` is the crate's WGSL *validator* and is deliberately decoupled
+# from wgpu's own (newer) internal naga. Never route GPU code through this `naga`.
 naga.workspace = true
 png.workspace = true
 rayon.workspace = true
 serde.workspace = true
+bytemuck.workspace = true
+wgpu = { workspace = true, optional = true }
+
+[[example]]
+name = "gpu_offscreen_evidence"
+required-features = ["gpu"]
