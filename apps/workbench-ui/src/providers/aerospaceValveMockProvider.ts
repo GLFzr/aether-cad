@@ -1,4 +1,5 @@
-import {
+import { BackendError, type ManufacturingExportKind } from "../api/backendClient";
+import type {
   ConstructiveStepSnapshot,
   TessellatedSolidContract,
   UiParameterContract,
@@ -279,23 +280,6 @@ export function generateMockIges53(name: string): string {
   ].join("\n");
 }
 
-export function synthesizeSemanticSelector(
-  _faceId: number,
-  normal: [number, number, number],
-  provenanceFeature: string
-): string {
-  const [nx, ny, nz] = normal;
-  let axisStr = "+Z";
-  if (Math.abs(nx) >= Math.abs(ny) && Math.abs(nx) >= Math.abs(nz)) {
-    axisStr = nx >= 0 ? "+X" : "-X";
-  } else if (Math.abs(ny) >= Math.abs(nx) && Math.abs(ny) >= Math.abs(nz)) {
-    axisStr = ny >= 0 ? "+Y" : "-Y";
-  } else {
-    axisStr = nz >= 0 ? "+Z" : "-Z";
-  }
-  return `faces(normal ~ ${axisStr} && from_feature("${provenanceFeature}"))`;
-}
-
 export function generateMockLaserDxf(params: UiParameterContract[]): string {
   const L = params.find((p) => p.name === "body_length")?.value ?? 120;
   const W = params.find((p) => p.name === "body_width")?.value ?? 80;
@@ -345,4 +329,65 @@ export function parseBinaryMeshPacketHeader(buf: ArrayBuffer): BinaryMeshHeader 
     volumeAfterMm3: view.getFloat64(40, true),
     volumeDeltaMm3: view.getFloat64(48, true),
   };
+}
+
+// ===========================================================================
+// Offline workbench scenario
+//
+// Everything below fabricates geometry/export data for the deterministic
+// offline demo. It lives in this module (and only this module) so that a
+// production build — which never enables `VITE_USE_MOCK=1` — can replace the
+// whole file with a stub and ship none of it.
+// ===========================================================================
+
+export interface MockWorkbenchData {
+  sourceCode: string;
+  parameters: UiParameterContract[];
+  steps: ConstructiveStepSnapshot[];
+}
+
+/** The complete deterministic offline scenario. */
+export function createMockWorkbenchData(): MockWorkbenchData {
+  const parameters = parseMockParams(DEFAULT_SERVO_VALVE_AETHER);
+  const steps = buildMockSnapshots(parameters);
+  return { sourceCode: DEFAULT_SERVO_VALVE_AETHER, parameters, steps };
+}
+
+/**
+ * Fabricated manufacturing exports for mock mode. The `MOCK_` filename prefix is
+ * deliberate: a user must never mistake these for kernel output.
+ */
+export function createMockExport(
+  kind: ManufacturingExportKind,
+  parameters: UiParameterContract[]
+): { filename: string; content: string } {
+  switch (kind) {
+    case "stp":
+      return {
+        filename: "MOCK_AetherServoValve_AP242.stp",
+        content: generateMockStepAp242("MOCK_AetherServoValve_AP242", parameters),
+      };
+    case "igs":
+      return {
+        filename: "MOCK_AetherServoValve.igs",
+        content: generateMockIges53("MOCK_AetherServoValve"),
+      };
+    case "dxf":
+      return {
+        filename: "MOCK_AetherServoValve_LaserFlat.dxf",
+        content: generateMockLaserDxf(parameters),
+      };
+    default:
+      throw new BackendError(
+        `Mock mode does not implement the '${kind}' exporter. Disable VITE_USE_MOCK and run the live kernel (crates/aether-app) to export it.`
+      );
+  }
+}
+
+/** Fabricated VLM 4-quadrant inspection report shown only in mock mode. */
+export function createMockVlmReport(
+  activeStep: ConstructiveStepSnapshot | undefined
+): string {
+  if (!activeStep) return "No active snapshot";
+  return `[MOCK] VLM 4-Quad Inspection: ${activeStep.feature_name} | Vol=${activeStep.volume_after_mm3.toFixed(1)}mm³ | Watertight=${activeStep.is_watertight}`;
 }

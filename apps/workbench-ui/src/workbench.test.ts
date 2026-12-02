@@ -45,9 +45,11 @@ import {
   DEFAULT_SERVO_VALVE_AETHER,
   parseMockParams,
 } from "./providers/aerospaceValveMockProvider";
-import { createMockWorkbenchData, useCadStore } from "./store/cadStore";
+import * as mockProviderModule from "./providers/aerospaceValveMockProvider";
+import { setMockProviderModule, useCadStore } from "./store/cadStore";
 import type { SpatialAnchorContract } from "./types/contracts";
 import {
+  createMockWorkbenchData,
   makeFeatureSnapshot,
   seedLiveWorkbenchStore,
   seedMockWorkbenchStore,
@@ -57,6 +59,7 @@ import {
 // provider is only wired in when VITE_USE_MOCK=1 (the test runner leaves it unset).
 const INITIAL_MOCK_MODE = useCadStore.getState().mockMode;
 const INITIAL_STEP_COUNT = useCadStore.getState().steps.length;
+const INITIAL_MOCK_READY = useCadStore.getState().mockDataReady;
 
 // ---------------------------------------------------------------------------
 // Fixtures / helpers
@@ -198,7 +201,55 @@ describe("mock provider gating", () => {
   it("initializes the store from the mock provider only when the flag is set", () => {
     expect(IS_MOCK_MODE).toBe(import.meta.env.VITE_USE_MOCK === "1");
     expect(INITIAL_MOCK_MODE).toBe(IS_MOCK_MODE);
-    expect(INITIAL_STEP_COUNT).toBe(IS_MOCK_MODE ? 4 : 0);
+    // The fabricated offline scenario is imported on demand (so it never lands in
+    // a production bundle), which means the store always boots with an empty
+    // timeline; live mode has nothing to load, mock mode waits for the import.
+    expect(INITIAL_STEP_COUNT).toBe(0);
+    expect(INITIAL_MOCK_READY).toBe(!IS_MOCK_MODE);
+  });
+
+  it("loads the full mock workbench data on demand", async () => {
+    // Simulate a fresh `VITE_USE_MOCK=1` boot: lazy state, provider not imported yet.
+    vi.stubEnv("VITE_USE_MOCK", "1");
+    setMockProviderModule(null);
+    useCadStore.setState({
+      sourceCode: "",
+      parameters: [],
+      steps: [],
+      activeStepIndex: 0,
+      mockMode: true,
+      mockDataReady: false,
+      backendStatus: "mock",
+    });
+
+    await useCadStore.getState().ensureMockDataLoaded();
+
+    const state = useCadStore.getState();
+    expect(state.mockDataReady).toBe(true);
+    // Same observable scenario the synchronous `createInitialSlice()` used to
+    // produce: four fabricated steps, five parameters, the servo-valve source.
+    expect(state.steps).toHaveLength(4);
+    expect(state.steps.map((s) => s.feature_name)).toEqual([
+      "valve_housing_base",
+      "main_servo_bore",
+      "bolt_circle_6xM6",
+      "top_edge_fillet",
+    ]);
+    expect(state.parameters).toHaveLength(5);
+    expect(state.sourceCode).toContain("body_length");
+    expect(state.activeStepIndex).toBe(3);
+    expect(state.backendStatus).toBe("mock");
+    expect(state.lastError).toBeNull();
+  });
+
+  it("is a no-op when the mock scenario is already loaded", async () => {
+    seedMockWorkbenchStore();
+    const before = useCadStore.getState();
+    await useCadStore.getState().ensureMockDataLoaded();
+    const after = useCadStore.getState();
+    expect(after.steps).toBe(before.steps);
+    expect(after.geometryRevision).toBe(before.geometryRevision);
+    expect(after.mockDataReady).toBe(true);
   });
 });
 

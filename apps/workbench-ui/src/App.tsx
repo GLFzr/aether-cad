@@ -17,6 +17,7 @@ export const App: React.FC = () => {
     backendStatus,
     backendUrl,
     mockMode,
+    mockDataReady,
     lastError,
     sketchMode,
     toggleGhostVolumes,
@@ -24,17 +25,22 @@ export const App: React.FC = () => {
     toggleSketchMode,
     syncWithBackend,
     connectBackend,
+    ensureMockDataLoaded,
     setSectionCutZ,
     clearLastError,
     exportManufacturingFileAsync,
   } = useCadStore();
 
-  // Live mode: probe the Rust kernel on startup. Mock mode never touches the network.
+  // Live mode: probe the Rust kernel on startup. Mock mode never touches the
+  // network: it lazily imports the fabricated scenario so production bundles
+  // never contain it.
   useEffect(() => {
-    if (!mockMode) {
+    if (mockMode) {
+      void ensureMockDataLoaded();
+    } else {
       void connectBackend();
     }
-  }, [mockMode, connectBackend]);
+  }, [mockMode, ensureMockDataLoaded, connectBackend]);
 
   const triggerDownload = async (kind: ManufacturingExportKind) => {
     try {
@@ -66,6 +72,23 @@ export const App: React.FC = () => {
     : backendStatus === "syncing"
     ? "bg-amber-600/80 text-white"
     : "bg-slate-800 text-slate-300 hover:bg-slate-700";
+
+  // The offline scenario is imported on demand (so it is never part of a
+  // production bundle); show an explicit state instead of an empty workbench.
+  if (mockMode && !mockDataReady) {
+    return (
+      <div className="flex h-screen w-screen items-center justify-center bg-slate-950 font-mono text-sm text-slate-300">
+        <div className="flex flex-col items-center gap-2">
+          <span className="text-base font-bold tracking-wider text-cyan-400">
+            AETHER-CAD L6
+          </span>
+          <span data-testid="mock-data-loading">
+            Loading offline mock workbench data…
+          </span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-slate-950 text-slate-100">

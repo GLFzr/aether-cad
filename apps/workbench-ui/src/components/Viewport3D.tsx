@@ -7,7 +7,8 @@ import {
   scalePositionsForGrowth,
   type RenderMeshArrays,
 } from "../lib/meshSource";
-import { synthesizeSemanticSelector, useCadStore } from "../store/cadStore";
+import { synthesizeSemanticSelector } from "../lib/semanticSelector";
+import { useCadStore } from "../store/cadStore";
 
 /** Upload a decoded typed array straight into three.js (zero per-vertex JS objects). */
 function toBufferAttribute(
