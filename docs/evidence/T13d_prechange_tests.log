@@ -1,0 +1,34 @@
+     Running tests\fillet_rolling_ball.rs (target\debug\deps\fillet_rolling_ball-3bf39a1fe4987887.exe)
+
+running 3 tests
+test rolling_ball_fillet_face_is_certified_cylinder ... FAILED
+test rolling_ball_fillet_on_block_edge_is_a_true_cylinder ... FAILED
+test rolling_ball_fillet_on_oblique_edge_uses_general_tangent_offset ... FAILED
+
+failures:
+
+---- rolling_ball_fillet_face_is_certified_cylinder stdout ----
+
+thread 'rolling_ball_fillet_face_is_certified_cylinder' (60564) panicked at crates\aether-kernel\tests\fillet_rolling_ball.rs:317:5:
+tagged cylinder axis misses the rolling-ball spine by 5.656854 mm (origin=[60.0, 40.0, 0.0], spine=(56.0, 36.0))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- rolling_ball_fillet_on_block_edge_is_a_true_cylinder stdout ----
+
+thread 'rolling_ball_fillet_on_block_edge_is_a_true_cylinder' (55956) panicked at crates\aether-kernel\tests\fillet_rolling_ball.rs:230:5:
+fillet profile deviates 0.304289 mm inside the ideal rolling-ball arc of radius 4 mm (allowed 0.01 mm chordal tessellation error); a bevel/chordal approximation fails this
+
+---- rolling_ball_fillet_on_oblique_edge_uses_general_tangent_offset stdout ----
+
+thread 'rolling_ball_fillet_on_oblique_edge_uses_general_tangent_offset' (55344) panicked at crates\aether-kernel\tests\fillet_rolling_ball.rs:389:5:
+arc must be sampled densely, got 12
+
+
+failures:
+    rolling_ball_fillet_face_is_certified_cylinder
+    rolling_ball_fillet_on_block_edge_is_a_true_cylinder
+    rolling_ball_fillet_on_oblique_edge_uses_general_tangent_offset
+
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-kernel --test fillet_rolling_ball`

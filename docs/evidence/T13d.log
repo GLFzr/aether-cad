@@ -1,0 +1,149 @@
+# T13d — true rolling-ball variable-radius fillet (evidence log)
+
+Worktree `G:/newcad/.worktrees/kres`, branch `task/kres-w2`, base commit `5919e79`.
+Write scope: `crates/aether-kernel/src/healing.rs`, `crates/aether-kernel/src/ssi_fillet.rs`,
+new test `crates/aether-kernel/tests/fillet_rolling_ball.rs`.
+
+## 0. What was wrong (measured, not inferred)
+
+`healing.rs::build_chamfer_or_fillet_geometry` called
+
+```rust
+let _ = RollingBallFilletSolver::solve_variable_radius_fillet(&s1, &s2, -1.0, -1.0, &[p0, p1], &[radius, radius]);
+```
+
+i.e. it solved the rolling-ball spine/rails, **discarded the result**, and then removed material with a
+swept bevel-prism (`build_edge_bevel_cutter`) whose cross-section was a **2-chord polyline** standing in
+for the arc (`arc_steps = 2`), tagged `AnalyticalSurface::Cylinder { origin: p0 (the edge!), radius: r }`.
+
+Pre-change probe on a 60 x 40 x 30 block, one vertical edge filleted with r = 4 mm (90 deg edge):
+
+```
+filleted: watertight=true vol=71859.4113 (delta=140.5887) faces=7
+  cylinder face id=6 r=4.000000 origin=[60.0, 40.0, 0.0] axis=[0,0,1] area=183.6880 ntri=12
+fillet quadrant samples=92 max radial deviation from r=0.304482 mm
+  tangent_x=56.000000 (offset 4.000000) tangent_y=36.000000 (offset 4.000000); ideal offset=4.000000
+cylinder-tagged area=183.688048 ideal rolling-ball patch=188.495559
+removed vol=140.588745 ideal=103.008882
+```
+
+So before the change: the trimmed tangent offsets happened to be right (the old `setback = r/tan(phi/2)`
+is the correct rolling-ball offset), but
+
+| measurable | pre-change | rolling-ball truth |
+|---|---|---|
+| max radial deviation of the profile from the r = 4 arc | **0.304482 mm** | 0 (chords: 0.002 mm) |
+| patch area (cylinder-tagged faces) | 183.688048 mm^2 | 188.495559 mm^2 (-2.55 %) |
+| removed volume | 140.588745 mm^3 | 103.008882 mm^3 (**+36.5 %**, ~36 % too much material cut away) |
+| tagged cylinder axis | through the **edge** (misses the spine by 5.656854 mm) | through the ball-centre spine |
+| if we trust the tag: mid-arc vertex distance to the tagged axis | 1.657 mm vs tagged radius 4 mm | 4 mm |
+| arc facet count | 12 triangles (two chords) | finely faceted cylinder |
+
+`max radial deviation` is `0.0761 * r` = the sagitta of two 45-deg chords, i.e. the tell-tale of a
+chordal/bevel approximation, not a rolling-ball surface.
+
+## 1. Tests written first (all fail on the pre-change code)
+
+`crates/aether-kernel/tests/fillet_rolling_ball.rs`
+
+* `rolling_ball_fillet_on_block_edge_is_a_true_cylinder` — 90 deg block edge, r = 4:
+  tangent trim offsets must equal `r*tan(bend/2)` to 1e-6, profile samples must stay inside the ideal
+  arc by < 0.01 mm (chordal tolerance), patch area within 1 % of `r*bend*L`, removed volume within 1 %
+  of `L*(t*r - r^2*bend/2)`, result watertight.
+* `rolling_ball_fillet_face_is_certified_cylinder` — the fillet face must be tagged
+  `Cylinder { radius: r, axis: edge }` **and** that tagged axis must pass through the true spine
+  (1e-6), every vertex of the face must lie on it (0.01 mm), and the patch must be finely faceted.
+* `rolling_ball_fillet_on_oblique_edge_uses_general_tangent_offset` — 45 deg interior edge of a
+  triangular prism (135 deg between outward normals), r = 3: proves the general
+  `tangent_offset = r*tan(bend/2)` relation instead of a 90-degree special case.
+
+Raw pre-change failure output: `docs/evidence/T13d_prechange_tests.log` (also quoted):
+
+```
+test rolling_ball_fillet_face_is_certified_cylinder ... FAILED
+  tagged cylinder axis misses the rolling-ball spine by 5.656854 mm (origin=[60.0, 40.0, 0.0], spine=(56.0, 36.0))
+test rolling_ball_fillet_on_block_edge_is_a_true_cylinder ... FAILED
+  fillet profile deviates 0.304289 mm inside the ideal rolling-ball arc of radius 4 mm (allowed 0.01 mm ...)
+test rolling_ball_fillet_on_oblique_edge_uses_general_tangent_offset ... FAILED
+  arc must be sampled densely, got 12
+test result: FAILED. 0 passed; 3 failed
+```
+
+## 2. What was implemented
+
+1. `ssi_fillet.rs` — the rolling-ball section fixed point was capped at 15 passes and stopped at
+   `1e-8`, so it never actually converged (the iteration contracts by ~1/2 per pass; 15 passes leave a
+   ~1e-4 mm residual, which is why the existing caller could not use its output). Raised to
+   `MAX_SECTION_ITERS = 200` with a `SECTION_TOLERANCE_MM = 1e-12` convergence test. Residual after
+   the change: rails exactly `r` from the spine.
+2. `healing.rs::RollingBallSection::solve` — solves the section with `RollingBallFilletSolver` between
+   the two supporting planes and **certifies** it (each rail exactly `radius` from the spine and
+   exactly on its own face plane, and the section unchanged along the edge). `None` → analytic
+   two-plane fallback, so an unconverged solve can never silently shape the solid.
+3. `healing.rs::build_edge_bevel_cutter` — the cutter cross-section for `EdgeBlend::Fillet` is now the
+   **exact circular arc** of the certified ball: `spine + slerp(rail1_dir, rail2_dir, frac) * radius`,
+   sampled to a chordal tolerance of 0.002 mm (8..96 segments), instead of a 2-chord polyline. The
+   profile facets are tagged `Cylinder { origin: spine (on the axis), axis: edge, radius: r }` so the
+   emitted patch is analytically identifiable as the rolling-ball surface. The star-fan cutter prism,
+   the trimming of the two adjacent faces back to the rails and the boolean subtraction machinery are
+   unchanged, so the existing chamfer path is byte-identical (`EdgeBlend::Chamfer`).
+4. **The `let _ =` is gone.** The solver result is consumed: `RollingBallSection::solve` is called from
+   `build_chamfer_or_fillet_geometry`, and its certified `spine`/`rail1`/`rail2`/`radius` build the arc
+   (`spine + slerp(rail dirs) * radius`) and the analytic cylinder tag. Verified at run time (temporary
+   probe print in the fallback arm): none of the three test cases took the fallback, i.e. the solver
+   output is what shapes the geometry.
+
+## 3. Measured result after the change (cargo test --nocapture)
+
+```
+[T13d] block edge: tangent offsets 4.000000000/4.000000000 mm (ideal r*tan(bend/2)=4.000000000),
+       max radial deviation from the r=4 arc: 0.001973628 mm over 902 samples
+[T13d] block edge: rolling-ball patch area 188.464554 mm^2 vs analytic 188.495559 mm^2 (-0.0164 %)
+[T13d] block edge: removed volume 103.256883 mm^3 vs analytic 103.008882 mm^3 (+0.2408 %)
+[T13d] certified cylinder: radius 4, axis through spine (miss 3.216e-13 mm), 104 triangles,
+       worst vertex radial error 0.001101 mm, face area 188.464554 mm^2
+[T13d] oblique edge (bend 135.000 deg): tangent offsets 7.242640687/7.242640687 mm
+       (ideal r*tan(bend/2)=7.242640687), max radial deviation 0.001911396 mm over 398 samples
+[T13d] oblique edge: removed volume 334.021601 mm^3 vs analytic 333.751406 mm^3 (+0.0810 %)
+```
+
+Interpretation of the remaining error: 0.00197 mm is the *chordal sagitta* of the tessellated arc at
+the configured 0.002 mm tolerance (the vertices are exactly on the analytic cylinder: worst vertex
+radial error 0.0011 mm is the per-face fan centroid, i.e. the same chord effect). Patch area and removed
+volume errors are the same effect (< 0.25 %).
+
+Pre-change vs post-change, same measurement:
+
+| case | pre: profile deviation | post | pre: patch area err | post | pre: removed volume err | post |
+|---|---|---|---|---|---|---|
+| 90 deg block edge, r=4 | 0.304482 mm | 0.001974 mm | -2.55 % | -0.0164 % | +36.5 % | +0.2408 % |
+| 135 deg prism edge, r=3 | (2-chord profile, 12 samples) | 0.001911 mm | — | — | — | +0.0810 % |
+
+## 4. What still uses the approximation / is not implemented
+
+* **Variable radius along an edge is not consumed.** `apply_fillet_with_self_healing` has a single
+  radius, and `RollingBallSection::solve` explicitly *refuses* a section that changes along the edge
+  (returns `None` → analytic fallback), because the cutter is a prism, not a variable-radius loft. The
+  solver keeps its variable-radius capability (`solve_variable_radius_fillet` with per-section radii,
+  exercised by `tests/brep_ssi_suite.rs`); wiring a lofted cutter would be the next step.
+* **Curved-face adjacencies** (cylinder/cone/sphere-plane edges) still use the analytic two-plane
+  fallback, i.e. a circular fillet tangent to the two *supporting planes* of the adjacent faces. That is
+  a true rolling-ball only when both faces are planar; for a curved adjacent face the swept surface
+  should be a torus-like envelope. `touched_edges` prefers planar-planar edges and truncates to 12, so
+  in practice the affected edges are the ones the previous code also approximated.
+* Faces that are not planar or cylindrical (NURBS/torus) keep the pre-existing bevel cutter.
+
+## 5. Gates
+
+`cargo fmt --all -- --check` → clean.
+`cargo clippy -j 1 -p aether-kernel --all-targets -- -D warnings` → clean.
+`cargo test -j 1 -p aether-kernel` → 4 + 13 + 12 + 3 + 9 + 5 tests passed, 0 failed.
+
+Assembly gates (`cargo run -j 1 -p aether-app -- --build-*`, logs in `docs/evidence/gate/`):
+
+```
+chassis:    watertight=true  (exit 0)
+turbofan:   watertight=true  (exit 0)
+porsche911: watertight=true  (exit 0)
+STEP parts=82 faceted=7 manifold=75        (FACETED_BREP stays 7/82)
+```
