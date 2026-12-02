@@ -1,0 +1,119 @@
+# T11.1b — consume the binary mesh stream in the workbench UI
+
+- Branch: `task/t11-frontend`
+- Files: `apps/workbench-ui/src/lib/meshSource.ts` (new),
+  `apps/workbench-ui/src/store/cadStore.ts`,
+  `apps/workbench-ui/src/components/Viewport3D.tsx`,
+  `apps/workbench-ui/src/test/fixtures.ts`, `apps/workbench-ui/src/workbench.test.ts`
+- Date: 2026-12-02
+
+## Scope
+
+`src/api/backendClient.ts` already shipped the full 64-byte-header
+`decodeMeshPacket` / `fetchSnapshotMesh` implementation; what was missing was the
+store action and the viewport wiring.
+
+### Store (`cadStore.ts`)
+
+New state:
+
+| field | meaning |
+| --- | --- |
+| `activeDecodedMesh: DecodedMeshPacket \| null` | decoded zero-copy packet for the visible step |
+| `activeDecodedMeshStepIndex: number \| null` | index the packet belongs to (guards out-of-order responses) |
+| `meshLoading: boolean` | a binary fetch is in flight |
+| `meshLoadError: string \| null` | last binary failure, so the UI can explain the JSON fallback |
+
+New action `loadBinaryMeshForStep(index)`:
+
+- **no-op in mock mode** (no kernel to ask, deterministic mock geometry stays authoritative);
+- validates the index, bumps a monotonic request token, so a slower response for a
+  step the user already left can never overwrite the current one;
+- `GET /api/snapshot/:i/binary` -> `decodeMeshPacket` -> `activeDecodedMesh`;
+- on failure clears the packet, records `meshLoadError` and leaves the JSON path alive.
+
+`syncWithBackend` success (new timeline) and the local `addFeature` / `updateFeature`
+/ `removeFeature` edits invalidate the decoded packet, because the geometry it was
+decoded from no longer exists.
+
+### Viewport (`Viewport3D.tsx`)
+
+- `resolveMeshSource(activeStep, decodedForActiveStep)` picks the binary packet when
+  it belongs to the visible step, otherwise the JSON tessellation of the
+  `/api/evaluate` snapshot (documented fallback — nothing regresses visually).
+- Typed arrays go straight into `THREE.BufferGeometry`:
+  `geometry.setAttribute("position", new THREE.BufferAttribute(decoded.positions, 3))`
+  and `geometry.setIndex(new THREE.BufferAttribute(decoded.indices, 1))`. The decoded
+  `Float32Array`/`Uint32Array` are views over the received `ArrayBuffer`, so nothing is
+  copied and no per-vertex JS objects are allocated.
+- The ghost tool mesh is rendered translucent (`opacity 0.45`, `depthWrite:false`)
+  from `activeDecodedMesh.ghost` exactly like the JSON ghost was.
+- Timeline growth (`growthProgress`) still works: `scalePositionsForGrowth` copies the
+  positions **only** when growth != 1 (the network buffer is never mutated), and at the
+  end state returns the original typed array — still zero-copy.
+- Every geometry/material created for a scene generation is tracked in
+  `createDisposalRegistry()`; the effect cleanup calls `disposeAll()` (idempotent)
+  plus `renderer.dispose()`, so switching steps releases the previous GPU buffers.
+- Face picking uses the triangle->face map of the geometry actually rendered
+  (`meshFaceIdsRef`), so hover/select keeps working on the binary path.
+- A small transport indicator shows "Streaming binary mesh…" while loading and
+  "Binary mesh unavailable — rendering JSON fallback" when the fetch fails.
+
+## New tests (6, added; the 2 required by the task are the first two)
+
+```
+$ node pnpm.cjs exec vitest run --reporter=verbose
+ ✓ src/workbench.test.ts > binary mesh streaming > fetches, decodes and stores the packet for the requested step
+ ✓ src/workbench.test.ts > binary mesh streaming > falls back to the JSON tessellation when the binary fetch fails
+ ✓ src/workbench.test.ts > binary mesh streaming > prefers the decoded binary arrays over the JSON payload once loaded
+ ✓ src/workbench.test.ts > binary mesh streaming > never touches the network for binary meshes in mock mode
+ ✓ src/workbench.test.ts > binary mesh streaming > scales growth without mutating the received zero-copy buffers
+ ✓ src/workbench.test.ts > binary mesh streaming > releases previous-step three.js resources exactly once
+```
+
+1. **decode through the store action** — jsdom has no real `fetch`, so the test stubs
+   the global with a `Uint8Array`/`ArrayBuffer` response built by the independent
+   `buildMeshPacket()` encoder in the test file. Asserts the request URL/method, the
+   decoded header, positions, triangle face ids, the ghost arrays, and
+   `decoded.positions.buffer === packet` (zero-copy). Fails on the old code because
+   `loadBinaryMeshForStep` did not exist.
+2. **fallback when the binary fetch fails** — fetch rejects with ECONNREFUSED; asserts
+   `activeDecodedMesh === null`, `meshLoadError` contains ECONNREFUSED, `meshLoading`
+   false, and that `resolveMeshSource(step, null)` returns `origin: "json"` with the
+   exact JSON arrays of the active step (non-empty positions) — i.e. the viewport
+   keeps rendering the JSON mesh instead of going blank.
+3. binary arrays win over the JSON payload once loaded (`origin: "binary"`, same array identity);
+4. mock mode never touches the network and still resolves the JSON source;
+5. growth scaling does not mutate the received zero-copy buffer and is identity at growth 1;
+6. disposal registry disposes each resource exactly once and is idempotent on a
+   second cleanup (React strict-mode double invoke).
+
+Baseline was 45 tests; now 51.
+
+Note on scope honesty: Viewport3D itself cannot be mounted in jsdom (no WebGL
+context), so the two viewport-facing behaviours are covered through the store action
+plus the pure `resolveMeshSource` / disposal-registry units that the component uses;
+the component code is a thin wrapper over exactly those functions.
+
+## Gates
+
+```
+$ node pnpm.cjs typecheck        # tsc --noEmit
+$ tsc --noEmit
+(clean, no output)
+
+$ node pnpm.cjs test
+ ✓ src/App.test.tsx (2 tests) 61ms
+ ✓ src/workbench.test.ts (49 tests) 114ms
+ Test Files  2 passed (2)
+      Tests  51 passed (51)
+
+$ node pnpm.cjs build
+dist/assets/index-62rsYxWU.css   13.47 kB │ gzip:   3.43 kB
+dist/assets/index-CH-meNW_.js   741.37 kB │ gzip: 203.84 kB
+✓ built in 2.94s
+```
+
+The single-chunk size is unchanged in shape (741.37 kB vs the 738.44 kB baseline;
+the +3 kB is the new mesh-source/viewport code). Splitting the mock payload out of
+the production bundle is T11.2.

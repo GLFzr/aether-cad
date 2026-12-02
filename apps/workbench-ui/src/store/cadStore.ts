@@ -2,27 +2,18 @@ import { create } from "zustand";
 import {
   BackendError,
   createBackendClient,
+  type DecodedMeshPacket,
   type ManufacturingExportKind,
 } from "../api/backendClient";
 import { BACKEND_URL, IS_MOCK_MODE } from "../config/runtime";
 import { clamp } from "../lib/format";
 import { rewriteParamInSource } from "../lib/params";
-import {
-  buildMockSnapshots,
-  DEFAULT_SERVO_VALVE_AETHER,
-  generateMockIges53,
-  generateMockLaserDxf,
-  generateMockStepAp242,
-  parseMockParams,
-  synthesizeSemanticSelector,
-} from "../providers/aerospaceValveMockProvider";
 import type {
   ConstructiveStepSnapshot,
   SpatialAnchorContract,
   UiParameterContract,
 } from "../types/contracts";
 
-export { synthesizeSemanticSelector };
 export type { ManufacturingExportKind };
 
 export type BackendStatus = "mock" | "offline" | "syncing" | "live" | "error";
@@ -30,22 +21,52 @@ export type BackendStatus = "mock" | "offline" | "syncing" | "live" | "error";
 /** Patch accepted by `updateFeature`; the step index is managed by the store. */
 export type FeaturePatch = Partial<Omit<ConstructiveStepSnapshot, "step_index">>;
 
-export interface MockWorkbenchData {
-  sourceCode: string;
-  parameters: UiParameterContract[];
-  steps: ConstructiveStepSnapshot[];
+/**
+ * The offline mock provider is a *separate module* (`providers/aerospaceValveMockProvider.ts`)
+ * so production builds can strip it entirely (see `vite.config.ts`). It is only
+ * loaded through the dynamic `import()` below, and only when `VITE_USE_MOCK=1`,
+ * which is a build-time constant.
+ *
+ * `typeof import(...)` is a type-only construct: it creates no runtime import
+ * edge, so referencing the provider types here does not bundle the module.
+ */
+type MockProviderModule = typeof import("../providers/aerospaceValveMockProvider");
+
+/**
+ * Resolved mock provider module.
+ *
+ * It is cached because two call sites need it synchronously after boot: the
+ * local parameter/source rebuilds and the mock exporters. `ensureMockDataLoaded()`
+ * (called from the app bootstrap) is what populates it.
+ */
+let mockProviderModule: MockProviderModule | null = null;
+
+/**
+ * Install the mock provider module. This is the seam `ensureMockDataLoaded()`
+ * uses after its dynamic import; it also lets the test fixtures supply the real
+ * provider synchronously without weakening the production gate.
+ */
+export function setMockProviderModule(provider: MockProviderModule | null): void {
+  mockProviderModule = provider;
+}
+
+/** Current provider module (null until `ensureMockDataLoaded` has run). */
+export function getMockProviderModule(): MockProviderModule | null {
+  return mockProviderModule;
 }
 
 /**
- * Deterministic offline scenario. Everything here is fabricated placeholder
- * geometry from `providers/aerospaceValveMockProvider.ts` and must only be
- * presented to the user while `VITE_USE_MOCK=1` is active (the UI shows a
- * "MOCK DATA" badge in that mode).
+ * Load the offline mock provider on demand.
+ *
+ * Returns `null` when this build has no mock provider (production), which is the
+ * normal case: `VITE_USE_MOCK` is inlined at build time so a production bundle
+ * never even reaches the dynamic import.
  */
-export function createMockWorkbenchData(): MockWorkbenchData {
-  const parameters = parseMockParams(DEFAULT_SERVO_VALVE_AETHER);
-  const steps = buildMockSnapshots(parameters);
-  return { sourceCode: DEFAULT_SERVO_VALVE_AETHER, parameters, steps };
+async function loadMockProviderModule(): Promise<MockProviderModule | null> {
+  if (mockProviderModule) return mockProviderModule;
+  if (import.meta.env.VITE_USE_MOCK !== "1") return null;
+  mockProviderModule = await import("../providers/aerospaceValveMockProvider");
+  return mockProviderModule;
 }
 
 interface InitialSlice {
@@ -55,60 +76,25 @@ interface InitialSlice {
   activeStepIndex: number;
   mockMode: boolean;
   backendStatus: BackendStatus;
+  mockDataReady: boolean;
 }
 
 function createInitialSlice(): InitialSlice {
-  if (IS_MOCK_MODE) {
-    const data = createMockWorkbenchData();
-    return {
-      sourceCode: data.sourceCode,
-      parameters: data.parameters,
-      steps: data.steps,
-      activeStepIndex: Math.max(0, data.steps.length - 1),
-      mockMode: true,
-      backendStatus: "mock",
-    };
-  }
-  // Live mode starts empty: geometry only ever comes from the kernel.
+  // The offline scenario is loaded *asynchronously* (dynamic import), so the
+  // store always starts empty and `ensureMockDataLoaded()` fills it in.
   return {
     sourceCode: "",
     parameters: [],
     steps: [],
     activeStepIndex: 0,
-    mockMode: false,
-    backendStatus: "offline",
+    mockMode: IS_MOCK_MODE,
+    backendStatus: IS_MOCK_MODE ? "mock" : "offline",
+    mockDataReady: !IS_MOCK_MODE,
   };
 }
 
 function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-function createMockExport(
-  kind: ManufacturingExportKind,
-  parameters: UiParameterContract[]
-): { filename: string; content: string } {
-  switch (kind) {
-    case "stp":
-      return {
-        filename: "MOCK_AetherServoValve_AP242.stp",
-        content: generateMockStepAp242("MOCK_AetherServoValve_AP242", parameters),
-      };
-    case "igs":
-      return {
-        filename: "MOCK_AetherServoValve.igs",
-        content: generateMockIges53("MOCK_AetherServoValve"),
-      };
-    case "dxf":
-      return {
-        filename: "MOCK_AetherServoValve_LaserFlat.dxf",
-        content: generateMockLaserDxf(parameters),
-      };
-    default:
-      throw new BackendError(
-        `Mock mode does not implement the '${kind}' exporter. Disable VITE_USE_MOCK and run the live kernel (crates/aether-app) to export it.`
-      );
-  }
 }
 
 export interface CadStoreState {
@@ -137,7 +123,29 @@ export interface CadStoreState {
   /** True when local edits are waiting for a backend rebuild confirmation. */
   pendingBackendSync: boolean;
   lastError: string | null;
+  /**
+   * Zero-copy mesh packet for the step the user is looking at, streamed from
+   * `GET /api/snapshot/:i/binary`. `null` means the viewport renders the JSON
+   * tessellation embedded in the `/api/evaluate` snapshot instead (the fallback).
+   */
+  activeDecodedMesh: DecodedMeshPacket | null;
+  /** Index the decoded packet belongs to; guards against out-of-order responses. */
+  activeDecodedMeshStepIndex: number | null;
+  /** True while a binary mesh fetch is in flight. */
+  meshLoading: boolean;
+  /** Last binary-mesh failure, surfaced so the UI can explain the JSON fallback. */
+  meshLoadError: string | null;
+  /**
+   * False while the offline mock scenario is still being imported. Always true
+   * outside mock mode (there is nothing to load).
+   */
+  mockDataReady: boolean;
 
+  /**
+   * Import + install the offline mock scenario. Called from the app bootstrap
+   * when `mockMode` is on; a no-op once loaded or outside mock mode.
+   */
+  ensureMockDataLoaded: () => Promise<void>;
   setSourceCode: (code: string) => void;
   updateParameterValue: (paramName: string, newValue: number) => void;
   addFeature: (snapshot: ConstructiveStepSnapshot) => void;
@@ -153,6 +161,11 @@ export interface CadStoreState {
   setBackendUrl: (url: string) => void;
   connectBackend: () => Promise<boolean>;
   syncWithBackend: (overrideSource?: string) => Promise<void>;
+  /**
+   * Fetch + decode `/api/snapshot/:index/binary` into `activeDecodedMesh`.
+   * No-op in mock mode (there is no kernel to ask).
+   */
+  loadBinaryMeshForStep: (index: number) => Promise<void>;
   setSectionCutZ: (z: number) => void;
   setHoveredFaceId: (id: number | null) => void;
   toggleSelectedFaceId: (id: number) => void;
@@ -166,6 +179,12 @@ export interface CadStoreState {
 }
 
 const initial = createInitialSlice();
+
+/**
+ * Monotonic token for binary-mesh requests. Rapid step switching can leave more
+ * than one fetch in flight; only the newest request is allowed to write state.
+ */
+let meshRequestToken = 0;
 
 export const useCadStore = create<CadStoreState>((set, get) => ({
   sourceCode: initial.sourceCode,
@@ -190,12 +209,50 @@ export const useCadStore = create<CadStoreState>((set, get) => ({
   geometryRevision: 0,
   pendingBackendSync: false,
   lastError: null,
+  activeDecodedMesh: null,
+  activeDecodedMeshStepIndex: null,
+  meshLoading: false,
+  meshLoadError: null,
+  mockDataReady: initial.mockDataReady,
+
+  ensureMockDataLoaded: async () => {
+    const state = get();
+    if (!state.mockMode || state.mockDataReady) return;
+    try {
+      const provider = await loadMockProviderModule();
+      if (!provider) {
+        throw new Error(
+          "This build has no offline mock provider. Rebuild with VITE_USE_MOCK=1 or connect the live kernel."
+        );
+      }
+      const data = provider.createMockWorkbenchData();
+      set({
+        sourceCode: data.sourceCode,
+        parameters: data.parameters,
+        steps: data.steps,
+        activeStepIndex: Math.max(0, data.steps.length - 1),
+        mockDataReady: true,
+        backendStatus: "mock",
+        geometryRevision: get().geometryRevision + 1,
+        lastError: null,
+        activeDecodedMesh: null,
+        activeDecodedMeshStepIndex: null,
+      });
+    } catch (error) {
+      set({ mockDataReady: false, backendStatus: "error", lastError: describeError(error) });
+    }
+  },
 
   setSourceCode: (code) => {
     const state = get();
     if (state.mockMode) {
-      const parameters = parseMockParams(code);
-      const steps = buildMockSnapshots(parameters);
+      const provider = getMockProviderModule();
+      if (!provider) {
+        set({ sourceCode: code, pendingBackendSync: false });
+        return;
+      }
+      const parameters = provider.parseMockParams(code);
+      const steps = provider.buildMockSnapshots(parameters);
       set({
         sourceCode: code,
         parameters,
@@ -220,8 +277,10 @@ export const useCadStore = create<CadStoreState>((set, get) => ({
     const clamped = clamp(newValue, parameter.min, parameter.max);
 
     if (state.mockMode) {
-      const parameters = parseMockParams(sourceCode);
-      const steps = buildMockSnapshots(parameters);
+      const provider = getMockProviderModule();
+      if (!provider) return;
+      const parameters = provider.parseMockParams(sourceCode);
+      const steps = provider.buildMockSnapshots(parameters);
       set({
         sourceCode,
         parameters,
@@ -251,6 +310,9 @@ export const useCadStore = create<CadStoreState>((set, get) => ({
       steps: [...state.steps, nextStep],
       activeStepIndex: stepIndex,
       geometryRevision: state.geometryRevision + 1,
+      // The locally edited timeline no longer matches any decoded binary packet.
+      activeDecodedMesh: null,
+      activeDecodedMeshStepIndex: null,
     });
   },
 
@@ -262,6 +324,8 @@ export const useCadStore = create<CadStoreState>((set, get) => ({
         step.step_index === stepIndex ? { ...step, ...patch, step_index: step.step_index } : step
       ),
       geometryRevision: state.geometryRevision + 1,
+      activeDecodedMesh: null,
+      activeDecodedMeshStepIndex: null,
     });
   },
 
@@ -274,6 +338,8 @@ export const useCadStore = create<CadStoreState>((set, get) => ({
       steps: remaining,
       activeStepIndex: Math.min(state.activeStepIndex, Math.max(0, remaining.length - 1)),
       geometryRevision: state.geometryRevision + 1,
+      activeDecodedMesh: null,
+      activeDecodedMeshStepIndex: null,
     });
   },
 
@@ -323,8 +389,10 @@ export const useCadStore = create<CadStoreState>((set, get) => ({
 
     if (state.mockMode) {
       // Offline mode: rebuild the deterministic placeholder geometry locally.
-      const parameters = parseMockParams(source);
-      const steps = buildMockSnapshots(parameters);
+      const provider = getMockProviderModule();
+      if (!provider) return;
+      const parameters = provider.parseMockParams(source);
+      const steps = provider.buildMockSnapshots(parameters);
       set({
         parameters,
         steps,
@@ -346,6 +414,8 @@ export const useCadStore = create<CadStoreState>((set, get) => ({
     set({ backendStatus: "syncing", pendingBackendSync: true });
     try {
       const result = await createBackendClient(state.backendUrl).evaluate(source);
+      // Any binary packet loaded for the previous timeline is now stale.
+      meshRequestToken += 1;
       set((current) => ({
         steps: result.snapshots,
         parameters: result.parameters,
@@ -357,12 +427,54 @@ export const useCadStore = create<CadStoreState>((set, get) => ({
         pendingBackendSync: false,
         geometryRevision: current.geometryRevision + 1,
         lastError: null,
+        activeDecodedMesh: null,
+        activeDecodedMeshStepIndex: null,
+        meshLoading: false,
+        meshLoadError: null,
       }));
     } catch (error) {
       set({
         backendStatus: "error",
         pendingBackendSync: false,
         lastError: describeError(error),
+      });
+    }
+  },
+
+  loadBinaryMeshForStep: async (index) => {
+    const state = get();
+    // No kernel to ask in mock mode: the deterministic mock geometry is the source of truth.
+    if (state.mockMode) return;
+    if (!Number.isInteger(index) || index < 0) {
+      set({
+        activeDecodedMesh: null,
+        activeDecodedMeshStepIndex: null,
+        meshLoading: false,
+        meshLoadError: `Snapshot index must be a non-negative integer, got ${index}.`,
+      });
+      return;
+    }
+
+    meshRequestToken += 1;
+    const token = meshRequestToken;
+    set({ meshLoading: true, meshLoadError: null });
+    try {
+      const mesh = await createBackendClient(state.backendUrl).fetchSnapshotMesh(index);
+      if (get().mockMode || token !== meshRequestToken) return; // superseded by a newer step
+      set({
+        activeDecodedMesh: mesh,
+        activeDecodedMeshStepIndex: index,
+        meshLoading: false,
+        meshLoadError: null,
+      });
+    } catch (error) {
+      if (token !== meshRequestToken) return;
+      // Keep the JSON tessellation path alive: the viewport falls back to it.
+      set({
+        activeDecodedMesh: null,
+        activeDecodedMeshStepIndex: null,
+        meshLoading: false,
+        meshLoadError: describeError(error),
       });
     }
   },
@@ -388,11 +500,12 @@ export const useCadStore = create<CadStoreState>((set, get) => ({
       });
       return;
     }
+    const provider = getMockProviderModule();
     const active = state.steps[state.activeStepIndex];
     set({
-      vlmReportMessage: active
-        ? `[MOCK] VLM 4-Quad Inspection: ${active.feature_name} | Vol=${active.volume_after_mm3.toFixed(1)}mm³ | Watertight=${active.is_watertight}`
-        : "No active snapshot",
+      vlmReportMessage: provider
+        ? provider.createMockVlmReport(active)
+        : "The offline mock provider is unavailable in this build; no inspection was produced.",
     });
   },
 
@@ -402,7 +515,13 @@ export const useCadStore = create<CadStoreState>((set, get) => ({
     const state = get();
     if (state.mockMode) {
       set({ lastError: null });
-      return createMockExport(kind, state.parameters);
+      const provider = await loadMockProviderModule();
+      if (!provider) {
+        throw new BackendError(
+          "This build has no offline mock provider. Rebuild with VITE_USE_MOCK=1 or connect the live kernel to export."
+        );
+      }
+      return provider.createMockExport(kind, state.parameters);
     }
     try {
       const exported = await createBackendClient(state.backendUrl).exportManufacturing(

@@ -1,0 +1,174 @@
+# T11.2 — strip the offline mock payload from the production bundle
+
+- Branch: `task/t11-frontend`
+- Files: `apps/workbench-ui/vite.config.ts`, `apps/workbench-ui/src/store/cadStore.ts`,
+  `apps/workbench-ui/src/App.tsx`, `apps/workbench-ui/src/components/Viewport3D.tsx`,
+  `apps/workbench-ui/src/providers/aerospaceValveMockProvider.ts`,
+  `apps/workbench-ui/src/providers/aerospaceValveMockProvider.stub.ts` (new),
+  `apps/workbench-ui/src/lib/semanticSelector.ts` (new),
+  `apps/workbench-ui/src/test/fixtures.ts`, `apps/workbench-ui/src/workbench.test.ts`
+- Date: 2026-12-02
+
+## Baseline (before this task)
+
+Measured at the T11.1b commit with `pnpm build`:
+
+```
+dist/assets/index-CH-meNW_.js   741.37 kB │ gzip: 203.84 kB
+$ grep -rIl 'MOCK_' dist/
+dist/assets/index-CH-meNW_.js            <-- mock payload shipped to users
+$ wc -c dist/assets/index-CH-meNW_.js
+741374 dist/assets/index-CH-meNW_.js
+```
+
+Root cause: `store/cadStore.ts` statically imported
+`providers/aerospaceValveMockProvider` (fabricated geometry + export generators)
+and owned the `MOCK_*` export filenames itself, so Rollup had to put all of it in
+the single entry chunk.
+
+## Approach
+
+1. **All mock-only code moved into the mock provider module** — nothing else in
+   `src/` fabricates geometry any more:
+   - `createMockWorkbenchData()`, `MockWorkbenchData`, `createMockExport()`
+     (owner of the `MOCK_*` filenames), `createMockVlmReport()`.
+   - `synthesizeSemanticSelector()` is *not* mock data (it is the real spatial-anchor
+     selector synthesis), so it moved the other way: to `src/lib/semanticSelector.ts`.
+2. **`cadStore.ts` only references the provider through a type-only construct and a
+   dynamic import**:
+   - `type MockProviderModule = typeof import("../providers/aerospaceValveMockProvider")`
+     creates no runtime import edge;
+   - `loadMockProviderModule()` returns `null` unless
+     `import.meta.env.VITE_USE_MOCK === "1"` (a build-time constant Vite inlines),
+     otherwise `await import("../providers/aerospaceValveMockProvider")`.
+3. **Explicit async bootstrap + loading state**:
+   - `createInitialSlice()` no longer calls `createMockWorkbenchData()`; the store
+     always boots empty with `mockDataReady: false` in mock mode (true otherwise).
+   - new state `mockDataReady` and action `ensureMockDataLoaded()` (dynamic import ->
+     `createMockWorkbenchData()` -> store), called from the `App` bootstrap.
+   - `App` renders an explicit "Loading offline mock workbench data…" state
+     (`data-testid="mock-data-loading"`) while `mockMode && !mockDataReady`.
+   - the synchronous local rebuild actions (`setSourceCode`, `updateParameterValue`,
+     `syncWithBackend`, mock exports, mock VLM audit) read the cached module through
+     `getMockProviderModule()` / `loadMockProviderModule()`.
+4. **Hard guarantee via Vite alias** (`vite.config.ts`, production build only):
+   `resolve.alias` maps the exact dynamic-import specifier
+   `../providers/aerospaceValveMockProvider` to
+   `src/providers/aerospaceValveMockProvider.stub.ts`, a ~0.95 kB module whose
+   exports all throw:
+
+   > The offline mock provider is not part of this production build (…). Build with
+   > VITE_USE_MOCK=1 for the deterministic offline scenario, or run the live kernel.
+
+   Vitest runs with `mode === "test"`, so tests and dev keep the real provider.
+
+## Result
+
+### `grep -rIl 'MOCK_' apps/workbench-ui/dist/` — empty
+
+```
+$ cd apps/workbench-ui && rm -rf dist && pnpm build
+$ tsc --noEmit && vite build
+vite v6.4.6 building for production...
+dist/index.html                   0.55 kB │ gzip:   0.38 kB
+dist/assets/index-BFSWj1hd.css   13.55 kB │ gzip:   3.45 kB
+dist/assets/index-pzhkhVZH.js   735.15 kB │ gzip: 201.35 kB
+✓ built in 3.37s
+
+$ grep -rIl 'MOCK_' dist/
+(no output — exit code 1)
+
+$ find dist -type f
+dist/assets/index-BFSWj1hd.css
+dist/assets/index-pzhkhVZH.js
+dist/index.html
+
+$ wc -c dist/assets/* dist/index.html
+ 13551 dist/assets/index-BFSWj1hd.css
+735149 dist/assets/index-pzhkhVZH.js
+   551 dist/index.html
+```
+
+Before/after: **741 374 B -> 735 149 B** (-6 225 B, -0.84 %). The mock payload is
+small compared to three.js; the point is that it is *gone*, not that the bundle
+got dramatically smaller. No extra chunk is emitted: because
+`import.meta.env.VITE_USE_MOCK` is inlined as `undefined`, Rollup constant-folds
+`VITE_USE_MOCK !== "1"` to `true` and removes the dynamic import entirely —
+`dist/assets/index-pzhkhVZH.js` contains no `import(` at all.
+
+Additional marker check on the production chunk (all must be absent):
+
+```
+MOCK_AetherServoValve                              : absent
+valve_housing_base                                 : absent
+main_servo_bore                                    : absent
+AETHER-CAD Aerospace Hydraulic Servo Valve Housing : absent
+aether_apply_code_patch                            : absent
+```
+
+`MOCK DATA` **is** still present, and correctly so: it is the visible
+`MockDataBadge` label that warns the user, not fabricated payload.
+
+### Alias verification (forced mock production build)
+
+To prove the alias is wired (not just that DCE happened to work), the same
+production build was forced with `VITE_USE_MOCK=1`. The dynamic import is then
+kept, and the alias replaces it with the stub:
+
+```
+$ rm -rf dist && VITE_USE_MOCK=1 pnpm build
+dist/assets/aerospaceValveMockProvider.stub-BRSUlTpH.js    0.95 kB │ gzip: 0.44 kB
+dist/assets/index-BDPMmUdq.js                            736.35 kB │ gzip: 201.89 kB
+$ grep -rl "mock provider is not part of this production build" dist/
+dist/assets/aerospaceValveMockProvider.stub-BRSUlTpH.js
+```
+
+So even a misconfigured mock production build ships the throwing stub instead of
+the fabricated valve scenario.
+
+## Test-suite consequences (no assertion was weakened, no test skipped/deleted)
+
+The async bootstrap did force two test changes, both rewritten to assert *more*,
+not less:
+
+1. `mock provider gating > initializes the store from the mock provider only when the flag is set`
+   - old: `expect(INITIAL_STEP_COUNT).toBe(IS_MOCK_MODE ? 4 : 0)` — asserted the
+     synchronous import-time seeding that no longer exists;
+   - new: `expect(INITIAL_STEP_COUNT).toBe(0)` plus
+     `expect(INITIAL_MOCK_READY).toBe(!IS_MOCK_MODE)`, i.e. the store always boots
+     with an empty timeline and only mock mode has data to fetch.
+2. new test `mock provider gating > loads the full mock workbench data on demand`
+   restores the *same observable behaviour* the old synchronous seeding provided,
+   and asserts it explicitly: after `ensureMockDataLoaded()` there are 4 steps with
+   the exact feature names (`valve_housing_base`, `main_servo_bore`,
+   `bolt_circle_6xM6`, `top_edge_fillet`), 5 parameters, the servo-valve source,
+   `activeStepIndex === 3`, `backendStatus === "mock"`, no error.
+   It exercises the real dynamic-import path (it clears the cached module and stubs
+   `VITE_USE_MOCK=1`).
+3. new test `mock provider gating > is a no-op when the mock scenario is already loaded`
+   proves bootstrapping twice does not re-import or bump `geometryRevision`.
+
+All pre-existing mock-mode tests keep asserting the same observable behaviour and
+were only touched where the mock-data factory moved module
+(`createMockWorkbenchData` now comes from `test/fixtures.ts` -> provider):
+`updates a parameter …`, `adds a constructive feature …`, `rebuilds locally in mock
+mode …`, `labels mock-mode exports as MOCK_ …`, `only claims a VLM audit result in
+mock mode`, `renders a visible MOCK DATA marker in mock mode`, plus both `App` shell
+tests.
+
+## Gates
+
+```
+$ node pnpm.cjs typecheck      # tsc --noEmit  (also runs inside `build`)
+$ tsc --noEmit
+(clean)
+
+$ node pnpm.cjs test
+ ✓ src/App.test.tsx (2 tests) 142ms
+ ✓ src/workbench.test.ts (51 tests) 179ms
+ Test Files  2 passed (2)
+      Tests  53 passed (53)          # 45 baseline + 6 (T11.1b) + 2 (T11.2)
+
+$ node pnpm.cjs build
+(tsc --noEmit clean, vite build green, see chunk list above)
+```

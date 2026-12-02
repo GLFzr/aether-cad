@@ -1,11 +1,20 @@
 import { DEFAULT_BACKEND_URL } from "../config/runtime";
-import { createMockWorkbenchData, useCadStore } from "../store/cadStore";
+import { setMockProviderModule, useCadStore } from "../store/cadStore";
+import * as mockProvider from "../providers/aerospaceValveMockProvider";
 import type { ConstructiveStepSnapshot } from "../types/contracts";
 
 /**
  * Deterministic store fixtures for tests. The workbench store is a singleton,
  * so every test seeds the full mutable state it depends on.
+ *
+ * The offline mock provider is normally loaded by `ensureMockDataLoaded()` via a
+ * dynamic `import()`. Tests need it synchronously in `beforeEach`, so the mock
+ * fixture installs the module through the same seam the loader uses.
  */
+export function createMockWorkbenchData(): mockProvider.MockWorkbenchData {
+  return mockProvider.createMockWorkbenchData();
+}
+
 function resetCommonState(): void {
   useCadStore.setState({
     growthProgress: 1,
@@ -23,12 +32,17 @@ function resetCommonState(): void {
     geometryRevision: 0,
     pendingBackendSync: false,
     lastError: null,
+    activeDecodedMesh: null,
+    activeDecodedMeshStepIndex: null,
+    meshLoading: false,
+    meshLoadError: null,
   });
 }
 
 /** Seed the store with the offline mock scenario (mock mode ON). */
 export function seedMockWorkbenchStore(): void {
-  const data = createMockWorkbenchData();
+  setMockProviderModule(mockProvider);
+  const data = mockProvider.createMockWorkbenchData();
   resetCommonState();
   useCadStore.setState({
     sourceCode: data.sourceCode,
@@ -36,6 +50,7 @@ export function seedMockWorkbenchStore(): void {
     steps: data.steps,
     activeStepIndex: Math.max(0, data.steps.length - 1),
     mockMode: true,
+    mockDataReady: true,
     backendStatus: "mock",
     backendUrl: DEFAULT_BACKEND_URL,
   });
@@ -47,7 +62,7 @@ export function seedMockWorkbenchStore(): void {
  * snapshots exist until the (mocked) kernel answers.
  */
 export function seedLiveWorkbenchStore(): void {
-  const data = createMockWorkbenchData();
+  const data = mockProvider.createMockWorkbenchData();
   resetCommonState();
   useCadStore.setState({
     sourceCode: data.sourceCode,
@@ -55,6 +70,7 @@ export function seedLiveWorkbenchStore(): void {
     steps: [],
     activeStepIndex: 0,
     mockMode: false,
+    mockDataReady: true,
     backendStatus: "offline",
     backendUrl: DEFAULT_BACKEND_URL,
   });
@@ -64,7 +80,7 @@ export function seedLiveWorkbenchStore(): void {
 export function makeFeatureSnapshot(
   overrides: Partial<ConstructiveStepSnapshot> = {}
 ): ConstructiveStepSnapshot {
-  const base = createMockWorkbenchData().steps[0];
+  const base = mockProvider.createMockWorkbenchData().steps[0];
   return {
     ...base,
     feature_name: "user_added_feature",

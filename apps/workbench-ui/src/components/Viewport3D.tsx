@@ -1,7 +1,53 @@
 import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { formatLengthMm, formatVolume } from "../lib/format";
-import { synthesizeSemanticSelector, useCadStore } from "../store/cadStore";
+import {
+  createDisposalRegistry,
+  resolveMeshSource,
+  scalePositionsForGrowth,
+  type RenderMeshArrays,
+} from "../lib/meshSource";
+import { synthesizeSemanticSelector } from "../lib/semanticSelector";
+import { useCadStore } from "../store/cadStore";
+
+/** Upload a decoded typed array straight into three.js (zero per-vertex JS objects). */
+function toBufferAttribute(
+  values: Float32Array | number[],
+  itemSize: number
+): THREE.BufferAttribute {
+  if (values instanceof Float32Array) {
+    return new THREE.BufferAttribute(values, itemSize);
+  }
+  return new THREE.Float32BufferAttribute(values, itemSize);
+}
+
+/** Index buffers keep their native `Uint32Array` so nothing is copied per triangle. */
+function toIndexAttribute(
+  values: Float32Array | number[] | Uint32Array
+): THREE.BufferAttribute {
+  if (values instanceof Uint32Array) {
+    return new THREE.BufferAttribute(values, 1);
+  }
+  return new THREE.Uint32BufferAttribute(Array.from(values), 1);
+}
+
+/** Build a `BufferGeometry` from either the binary packet or the JSON fallback arrays. */
+function buildSolidGeometry(
+  arrays: RenderMeshArrays,
+  growthProgress: number
+): THREE.BufferGeometry {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    toBufferAttribute(scalePositionsForGrowth(arrays.positions, growthProgress), 3)
+  );
+  geometry.setAttribute("normal", toBufferAttribute(arrays.normals, 3));
+  geometry.setIndex(toIndexAttribute(arrays.indices));
+  // The kernel already ships normals, but recomputing keeps the historical shading
+  // identical for both geometry paths (binary and JSON).
+  geometry.computeVertexNormals();
+  return geometry;
+}
 
 export const Viewport3D: React.FC = () => {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -16,6 +62,11 @@ export const Viewport3D: React.FC = () => {
     selectedFaceIds,
     spatialAnchors,
     sketchMode,
+    activeDecodedMesh,
+    activeDecodedMeshStepIndex,
+    meshLoading,
+    meshLoadError,
+    loadBinaryMeshForStep,
     setHoveredFaceId,
     toggleSelectedFaceId,
     addSpatialAnchor,
@@ -44,8 +95,20 @@ export const Viewport3D: React.FC = () => {
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const mainMeshRef = useRef<THREE.Mesh | null>(null);
   const raycasterRef = useRef(new THREE.Raycaster());
+  /** Per-triangle face ids of the geometry currently in `mainMeshRef`. */
+  const meshFaceIdsRef = useRef<Float32Array | number[] | Uint32Array | null>(null);
 
   const activeStep = steps[activeStepIndex];
+  // Only reuse the decoded packet when it belongs to the step currently on screen.
+  const decodedForActiveStep =
+    activeDecodedMeshStepIndex === activeStepIndex ? activeDecodedMesh : null;
+
+  // Pull the zero-copy packet for the step the user selected. No-op in mock mode,
+  // and the viewport keeps rendering the JSON tessellation until it arrives.
+  useEffect(() => {
+    if (!activeStep) return;
+    void loadBinaryMeshForStep(activeStepIndex);
+  }, [activeStep, activeStepIndex, loadBinaryMeshForStep]);
 
   const syncCamera = () => {
     const cam = cameraRef.current;
@@ -106,82 +169,70 @@ export const Viewport3D: React.FC = () => {
 
     const clipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), sectionCutZ);
     mainMeshRef.current = null;
+    meshFaceIdsRef.current = null;
 
-    if (activeStep) {
-      const m = activeStep.main_solid_mesh;
-      const geom = new THREE.BufferGeometry();
-      const scaledPositions = [...m.positions];
-      for (let i = 2; i < scaledPositions.length; i += 3) {
-        scaledPositions[i] *= Math.max(0.1, growthProgress);
-      }
-      geom.setAttribute(
-        "position",
-        new THREE.Float32BufferAttribute(scaledPositions, 3)
-      );
-      geom.setAttribute(
-        "normal",
-        new THREE.Float32BufferAttribute(m.normals, 3)
-      );
-      geom.setIndex(m.indices);
-      geom.computeVertexNormals();
+    // Resolve once per rebuild: the binary packet when it matches this step,
+    // otherwise the JSON tessellation from `/api/evaluate` (the fallback).
+    const meshSource = resolveMeshSource(activeStep, decodedForActiveStep);
 
-      const mat = new THREE.MeshStandardMaterial({
-        color: showZebraStripes
-          ? 0xe2e8f0
-          : hoveredFaceId !== null
-          ? 0x22d3ee
-          : selectedFaceIds.length > 0
-          ? 0xf59e0b
-          : 0x94a3b8,
-        metalness: showZebraStripes ? 0.9 : 0.45,
-        roughness: showZebraStripes ? 0.1 : 0.35,
-        wireframe: showZebraStripes,
-        clippingPlanes: [clipPlane],
-      });
+    // Every GPU resource created for this scene generation is tracked so the
+    // cleanup below can release it on the next step switch (no leak per switch).
+    const resources = createDisposalRegistry();
+
+    if (meshSource) {
+      const geom = resources.track(buildSolidGeometry(meshSource.main, growthProgress));
+      meshFaceIdsRef.current = meshSource.main.triangleFaceIds;
+
+      const mat = resources.track(
+        new THREE.MeshStandardMaterial({
+          color: showZebraStripes
+            ? 0xe2e8f0
+            : hoveredFaceId !== null
+            ? 0x22d3ee
+            : selectedFaceIds.length > 0
+            ? 0xf59e0b
+            : 0x94a3b8,
+          metalness: showZebraStripes ? 0.9 : 0.45,
+          roughness: showZebraStripes ? 0.1 : 0.35,
+          wireframe: showZebraStripes,
+          clippingPlanes: [clipPlane],
+        })
+      );
       const mesh = new THREE.Mesh(geom, mat);
       mainMeshRef.current = mesh;
       scene.add(mesh);
 
-      const ep = m.edge_polylines;
+      const ep = meshSource.main.edgePolylines;
       if (ep.length >= 7) {
-        const linePts: number[] = [];
-        for (let i = 0; i + 6 < ep.length; i += 7) {
-          linePts.push(
-            ep[i],
-            ep[i + 1],
-            ep[i + 2] * growthProgress,
-            ep[i + 3],
-            ep[i + 4],
-            ep[i + 5] * growthProgress
-          );
+        const segmentCount = Math.floor(ep.length / 7);
+        const linePts = new Float32Array(segmentCount * 6);
+        for (let i = 0, o = 0; o < linePts.length; i += 7, o += 6) {
+          linePts[o] = ep[i];
+          linePts[o + 1] = ep[i + 1];
+          linePts[o + 2] = ep[i + 2] * Math.max(0.1, growthProgress);
+          linePts[o + 3] = ep[i + 3];
+          linePts[o + 4] = ep[i + 4];
+          linePts[o + 5] = ep[i + 5] * Math.max(0.1, growthProgress);
         }
-        const lg = new THREE.BufferGeometry();
-        lg.setAttribute("position", new THREE.Float32BufferAttribute(linePts, 3));
+        const lg = resources.track(new THREE.BufferGeometry());
+        lg.setAttribute("position", new THREE.BufferAttribute(linePts, 3));
         const lines = new THREE.LineSegments(
           lg,
-          new THREE.LineBasicMaterial({ color: 0x0f172a })
+          resources.track(new THREE.LineBasicMaterial({ color: 0x0f172a }))
         );
         scene.add(lines);
       }
 
-      if (showGhostVolumes && activeStep.ghost_tool_mesh) {
-        const g = activeStep.ghost_tool_mesh;
-        const gGeom = new THREE.BufferGeometry();
-        gGeom.setAttribute(
-          "position",
-          new THREE.Float32BufferAttribute(g.positions, 3)
+      if (showGhostVolumes && meshSource.ghost) {
+        const gGeom = resources.track(buildSolidGeometry(meshSource.ghost, growthProgress));
+        const gMat = resources.track(
+          new THREE.MeshStandardMaterial({
+            color: 0xf43f5e,
+            transparent: true,
+            opacity: 0.45,
+            depthWrite: false,
+          })
         );
-        gGeom.setAttribute(
-          "normal",
-          new THREE.Float32BufferAttribute(g.normals, 3)
-        );
-        gGeom.setIndex(g.indices);
-        const gMat = new THREE.MeshStandardMaterial({
-          color: 0xf43f5e,
-          transparent: true,
-          opacity: 0.45,
-          depthWrite: false,
-        });
         scene.add(new THREE.Mesh(gGeom, gMat));
       }
     }
@@ -189,10 +240,14 @@ export const Viewport3D: React.FC = () => {
     syncCamera();
     return () => {
       mainMeshRef.current = null;
+      meshFaceIdsRef.current = null;
+      // Release the previous step's buffers before the renderer goes away.
+      resources.disposeAll();
       renderer.dispose();
     };
   }, [
     activeStep,
+    decodedForActiveStep,
     growthProgress,
     showGhostVolumes,
     showZebraStripes,
@@ -223,7 +278,8 @@ export const Viewport3D: React.FC = () => {
     }
     const hit = hits[0];
     const triIdx = hit.faceIndex ?? -1;
-    const triMap = activeStep.main_solid_mesh.triangle_face_ids;
+    // Face ids come from whichever geometry path actually built this mesh.
+    const triMap = meshFaceIdsRef.current ?? activeStep.main_solid_mesh.triangle_face_ids;
     const faceId =
       triIdx >= 0 && triIdx < triMap.length
         ? triMap[triIdx]
@@ -382,6 +438,24 @@ export const Viewport3D: React.FC = () => {
           ? "2D Sketch View | Shift+Drag: Pan | Wheel: Zoom"
           : "Drag: Orbit | Shift+Drag: Pan | Wheel: Zoom | Alt+Drag: Laser Brush | Click: Pick Face"}
       </div>
+      {/* Binary-mesh transport state; the JSON tessellation remains the fallback. */}
+      {meshLoading && (
+        <div
+          data-testid="mesh-loading"
+          className="pointer-events-none absolute bottom-3 left-3 rounded bg-slate-900/70 px-2.5 py-1 font-mono text-[11px] text-cyan-300"
+        >
+          Streaming binary mesh…
+        </div>
+      )}
+      {!meshLoading && meshLoadError && (
+        <div
+          data-testid="mesh-fallback-warning"
+          className="pointer-events-none absolute bottom-3 left-3 max-w-[60%] truncate rounded bg-slate-900/70 px-2.5 py-1 font-mono text-[11px] text-amber-400"
+          title={meshLoadError}
+        >
+          Binary mesh unavailable — rendering JSON fallback
+        </div>
+      )}
     </div>
   );
 };

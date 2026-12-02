@@ -4,7 +4,7 @@ use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
 
-use crate::commands::pack_snapshot_to_binary_buffer;
+use crate::commands::{pack_snapshot_to_binary_buffer, strip_snapshot_mesh_arrays};
 
 pub struct LiveAppBackend {
     pub mcp: Arc<Mutex<AetherMcpServer>>,
@@ -50,6 +50,10 @@ impl LiveAppBackend {
                         b"{\"error\":\"Missing string field 'source_code'\"}".to_vec(),
                     );
                 };
+                // Default `true`: every existing caller keeps receiving the full mesh.
+                // `false` drops the heavy tessellation arrays (the client then pulls
+                // each step from `/api/snapshot/:i/binary` on demand).
+                let include_mesh = req_json.get("include_mesh").and_then(Value::as_bool).unwrap_or(true);
                 let resp = srv.handle_jsonrpc_request(&json!({
                     "jsonrpc": "2.0",
                     "id": 1,
@@ -69,16 +73,35 @@ impl LiveAppBackend {
                     .and_then(|v| v["result"]["params"].as_array().cloned())
                     .unwrap_or_default();
 
-                let out = json!({
-                    "snapshots": srv.state.snapshots,
-                    "parameters": params,
-                    "evaluation": resp
-                });
+                let lightweight = if include_mesh {
+                    None
+                } else {
+                    let mut snapshots = srv.state.snapshots.clone();
+                    strip_snapshot_mesh_arrays(&mut snapshots);
+                    Some(snapshots)
+                };
+                let out = match lightweight {
+                    Some(snapshots) => json!({
+                        "snapshots": snapshots,
+                        "parameters": params,
+                        "evaluation": resp
+                    }),
+                    None => json!({
+                        "snapshots": srv.state.snapshots,
+                        "parameters": params,
+                        "evaluation": resp
+                    }),
+                };
                 (200, "application/json", serde_json::to_vec(&out).unwrap())
             }
             ("GET", p) if p.starts_with("/api/snapshot/") && p.ends_with("/binary") => {
                 let idx_str = p.trim_start_matches("/api/snapshot/").trim_end_matches("/binary");
-                let idx = idx_str.parse::<usize>().unwrap_or(0);
+                // A malformed index must 404: coercing it to 0 silently served the
+                // wrong geometry, which is a lie about which step the caller asked for.
+                let idx = match idx_str.parse::<usize>() {
+                    Ok(idx) => idx,
+                    Err(_) => return (404, "application/json", b"{\"error\":\"Snapshot not found\"}".to_vec()),
+                };
                 if let Some(snap) = srv.state.snapshots.get(idx) {
                     (200, "application/octet-stream", pack_snapshot_to_binary_buffer(snap))
                 } else {
@@ -289,6 +312,185 @@ fn handle_tcp_connection(mut stream: TcpStream, backend: Arc<LiveAppBackend>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A real two-step constructive evaluation (extruded box + drilled bore).
+    /// The evaluator writes exactly one [`ConstructiveStepSnapshot`] per pipeline
+    /// stage, so `state.snapshots` ends up with two entries.
+    const TWO_STEP_SOURCE: &str = "let base = box(dx = 20.0mm, dy = 20.0mm, dz = 10.0mm)\n    |> drill_hole(center = [10.0mm, 10.0mm, 0.0mm], diameter = 5.0mm, depth = 10.0mm);";
+
+    fn evaluate_body(extra: Value) -> Vec<u8> {
+        let mut request = json!({ "source_code": TWO_STEP_SOURCE });
+        if let (Some(target), Some(extra_fields)) = (request.as_object_mut(), extra.as_object()) {
+            for (key, value) in extra_fields {
+                target.insert(key.clone(), value.clone());
+            }
+        }
+        serde_json::to_vec(&request).unwrap()
+    }
+
+    #[test]
+    fn test_snapshot_binary_endpoint_rejects_invalid_and_out_of_range_indices() {
+        let backend = LiveAppBackend::new();
+        let (seed_status, _, seed_body) = backend.dispatch_http("POST", "/api/evaluate", &evaluate_body(json!({})));
+        assert_eq!(
+            seed_status,
+            200,
+            "seed evaluation failed: {}",
+            String::from_utf8_lossy(&seed_body)
+        );
+        assert_eq!(
+            backend.mcp.lock().unwrap().state.snapshots.len(),
+            2,
+            "expected the two-step source to yield two constructive snapshots"
+        );
+
+        // A real index still streams the zero-copy packet with the "AETH" magic.
+        let (ok_status, ok_ct, ok_body) = backend.dispatch_http("GET", "/api/snapshot/0/binary", b"");
+        assert_eq!(ok_status, 200);
+        assert_eq!(ok_ct, "application/octet-stream");
+        assert!(ok_body.len() >= 64, "binary packet must include the 64-byte header");
+        let magic = u32::from_le_bytes(ok_body[0..4].try_into().unwrap());
+        assert_eq!(magic, 0x41455448, "packet must start with the AETH magic");
+        println!(
+            "T11.1a GET /api/snapshot/0/binary -> {ok_status} ({ok_ct}, {} bytes, magic=0x{magic:08x})",
+            ok_body.len()
+        );
+
+        // Non-numeric, negative and out-of-range indices must 404 instead of being
+        // coerced to step 0 (which silently served the wrong geometry).
+        for bad_index in ["abc", "-1", "9999"] {
+            let path = format!("/api/snapshot/{}/binary", bad_index);
+            let (status, content_type, body) = backend.dispatch_http("GET", &path, b"");
+            println!(
+                "T11.1a GET {path} -> {status} ({content_type}) {}",
+                String::from_utf8_lossy(&body)
+            );
+            assert_eq!(status, 404, "{path} must not serve a snapshot");
+            assert_eq!(content_type, "application/json", "{path} must return a JSON error");
+            let error: Value =
+                serde_json::from_slice(&body).unwrap_or_else(|e| panic!("{path} returned a non-JSON body: {e}"));
+            assert_eq!(error["error"].as_str(), Some("Snapshot not found"), "{path}: {error}");
+        }
+    }
+
+    #[test]
+    fn test_evaluate_include_mesh_false_strips_mesh_payload_but_keeps_metadata() {
+        let backend = LiveAppBackend::new();
+
+        let (full_status, _, full_body) = backend.dispatch_http("POST", "/api/evaluate", &evaluate_body(json!({})));
+        assert_eq!(
+            full_status,
+            200,
+            "default evaluate failed: {}",
+            String::from_utf8_lossy(&full_body)
+        );
+
+        let (light_status, _, light_body) = backend.dispatch_http(
+            "POST",
+            "/api/evaluate",
+            &evaluate_body(json!({ "include_mesh": false })),
+        );
+        assert_eq!(
+            light_status,
+            200,
+            "include_mesh=false evaluate failed: {}",
+            String::from_utf8_lossy(&light_body)
+        );
+
+        let full_json: Value = serde_json::from_slice(&full_body).unwrap();
+        let light_json: Value = serde_json::from_slice(&light_body).unwrap();
+        let full_snapshots = full_json["snapshots"].as_array().expect("snapshots array");
+        let light_snapshots = light_json["snapshots"].as_array().expect("snapshots array");
+        assert_eq!(full_snapshots.len(), 2, "two-step source must yield two snapshots");
+        assert_eq!(
+            light_snapshots.len(),
+            full_snapshots.len(),
+            "snapshot count must not change"
+        );
+
+        // The default stays mesh-bearing: no caller changes behaviour.
+        assert!(
+            !full_snapshots[0]["main_solid_mesh"]["positions"]
+                .as_array()
+                .expect("positions array")
+                .is_empty(),
+            "default /api/evaluate must still ship the heavy mesh"
+        );
+
+        for (full, light) in full_snapshots.iter().zip(light_snapshots) {
+            // Metadata survives verbatim.
+            assert_eq!(light["step_index"], full["step_index"]);
+            assert_eq!(light["feature_name"], full["feature_name"]);
+            assert_eq!(light["volume_after_mm3"], full["volume_after_mm3"]);
+            assert_eq!(light["volume_before_mm3"], full["volume_before_mm3"]);
+            assert_eq!(light["is_watertight"], full["is_watertight"]);
+
+            // Every heavy array is emptied on the main solid.
+            for key in ["main_solid_mesh"] {
+                for array in [
+                    "positions",
+                    "normals",
+                    "dist_to_intersection",
+                    "indices",
+                    "triangle_face_ids",
+                    "edge_polylines",
+                ] {
+                    let light_len = light[key][array]
+                        .as_array()
+                        .unwrap_or_else(|| panic!("light {key}.{array} must still be an array"))
+                        .len();
+                    assert_eq!(light_len, 0, "light {key}.{array} must be emptied");
+                    let full_len = full[key][array].as_array().map(|a| a.len()).unwrap_or(0);
+                    assert!(full_len > 0, "full {key}.{array} must carry the source arrays");
+                }
+            }
+
+            // The ghost tool mesh keeps its metadata slot but loses the arrays too.
+            if !light["ghost_tool_mesh"].is_null() {
+                for array in [
+                    "positions",
+                    "normals",
+                    "dist_to_intersection",
+                    "indices",
+                    "triangle_face_ids",
+                    "edge_polylines",
+                ] {
+                    let light_len = light["ghost_tool_mesh"][array]
+                        .as_array()
+                        .unwrap_or_else(|| panic!("light ghost_tool_mesh.{array} must still be an array"))
+                        .len();
+                    assert_eq!(light_len, 0, "light ghost_tool_mesh.{array} must be emptied");
+                }
+            }
+        }
+
+        // Payload size: the heavy tessellation arrays dominate, so dropping them must
+        // remove the overwhelming majority of the JSON. Measured for this source:
+        // ~169 kB (default) -> ~31 kB (lightweight), i.e. 5.5x smaller.
+        //
+        // A full 10x is *not* reachable for real geometry while the contract keeps
+        // face/edge metadata: the retained `faces`/`edges` arrays alone are ~31 kB here
+        // (the drilled bore alone contributes 106 edges), so `full = mesh + metadata`
+        // caps the ratio at `1 + mesh/metadata`. Heavy multi-hole patterns do cross 10x
+        // (24-hole circular pattern: 6.83 MB -> 0.68 MB = 10.0x) but take minutes of
+        // exact-BREP boolean time, which is not acceptable in a unit test.
+        println!(
+            "T11.1a evaluate payload: include_mesh=true {} bytes, include_mesh=false {} bytes ({:.2}x smaller)",
+            full_body.len(),
+            light_body.len(),
+            full_body.len() as f64 / light_body.len() as f64
+        );
+        assert!(
+            full_body.len() >= 5 * light_body.len(),
+            "include_mesh=false must shrink the payload by a large factor, got {} -> {} bytes",
+            full_body.len(),
+            light_body.len()
+        );
+        assert!(
+            light_body.len() < full_body.len() / 2,
+            "lightweight payload must be at most half of the default payload"
+        );
+    }
 
     #[test]
     fn test_invalid_json_returns_400_and_cors_restricts_origins() {
