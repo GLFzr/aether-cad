@@ -24,6 +24,11 @@ use nalgebra::{Isometry3, Point2, Point3};
 use serde_json::json;
 use std::time::Instant;
 
+#[path = "support/mod.rs"]
+mod support;
+
+use support::ScratchDir;
+
 fn emit_probe(id: &str, domain: &str, status: &str, metric: &str, boundary_note: &str) {
     let payload = json!({
         "id": id,
@@ -151,10 +156,13 @@ fn run_capability_and_boundary_evaluation() {
     let t1_4_ok =
         st_cross.solid.is_watertight && cross_exact_faces >= 9 && cross_stp.contains("B_SPLINE_CURVE_WITH_KNOTS");
     assert!(t1_4_ok, "T1.4 failed");
-    let probe_dir = std::env::temp_dir().join("aether_cad_ssi_probes");
-    if std::fs::create_dir_all(&probe_dir).is_ok() {
-        let _ = std::fs::write(probe_dir.join("T1.3_oblique.stp"), obl_stp.as_bytes());
-        let _ = std::fs::write(probe_dir.join("T1.4_crossbore.stp"), cross_stp.as_bytes());
+    // Unique, self-cleaning probe directory: a fixed `%TEMP%/aether_cad_ssi_probes`
+    // let two concurrent `cargo test` processes overwrite each other's probes (see
+    // `tests/support/mod.rs`).
+    let probe_dir = ScratchDir::new("aether_cad_ssi_probes");
+    if std::fs::create_dir_all(probe_dir.path()).is_ok() {
+        let _ = std::fs::write(probe_dir.path().join("T1.3_oblique.stp"), obl_stp.as_bytes());
+        let _ = std::fs::write(probe_dir.path().join("T1.4_crossbore.stp"), cross_stp.as_bytes());
     }
     emit_probe(
         "T1.4",

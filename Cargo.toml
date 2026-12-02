@@ -30,3 +30,40 @@ png = "0.17"
 naga = { version = "0.19", features = ["wgsl-in"] }
 base64 = "0.22"
 crc32fast = "1.4"
+
+# >>> T9.3-PROFILE-BEGIN
+
+# ---------------------------------------------------------------------------
+# Test-suite throughput (T9.3).
+#
+# The integration suites in `crates/aether-app/tests/` drive the geometry kernel
+# (BSP booleans, exact B-Rep construction, hidden-line removal, STEP formatting)
+# and the assembly mate/clash solver over real solids. In the default
+# unoptimized `dev`/`test` profile those numeric hot loops run ~12x slower than
+# at `opt-level = 2`, which made a single integration test take >200 s (measured
+# phase breakdown in docs/evidence/T9.3.log).
+#
+# Only the crates on that hot path are optimised, so the rest of the dev
+# workspace keeps compiling at full speed. This is a code-generation setting
+# only: it changes no test, assertion, tolerance or geometry resolution.
+# `debug-assertions` and `overflow-checks` stay enabled, Rust never enables
+# fast-math or FP contraction, and the exported volumes/bboxes/clearances were
+# verified bit-identical between the two profiles (docs/evidence/T9.3.log).
+# Tradeoff: first compile of the packages below costs more wall time.
+
+[profile.dev.package.aether-kernel]
+opt-level = 2
+
+[profile.dev.package.aether-app]
+opt-level = 2
+
+[profile.dev.package.aether-assembly]
+opt-level = 2
+
+[profile.dev.package.aether-math]
+opt-level = 2
+
+[profile.dev.package.nalgebra]
+opt-level = 2
+
+# <<< T9.3-PROFILE-END
