@@ -8,9 +8,11 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
 
 jobs:
   rust-check:
+    name: rust (fmt / clippy / test)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,9 +20,63 @@ jobs:
         with:
           toolchain: 1.99.0
           components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Clippy lints
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Run workspace tests
-        run: cargo test --workspace
+        run: cargo test --workspace --no-fail-fast
+
+  frontend-check:
+    name: frontend (lockfile / tsc / vitest / build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/workbench-ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.28.5
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+          cache-dependency-path: apps/workbench-ui/pnpm-lock.yaml
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+      - name: Type check
+        run: pnpm run typecheck
+      - name: Unit tests
+        run: pnpm run test
+      - name: Production build
+        run: pnpm run build
+      - name: Assert production bundle carries no mock payload
+        run: |
+          if grep -rIl 'MOCK_' dist/; then
+            echo "::error::production bundle still contains MOCK_ payload (VITE_USE_MOCK must strip mocks)"
+            exit 1
+          fi
+          echo "OK: no MOCK_ strings in dist/"
+
+  scripts-check:
+    name: scripts (py_compile / audit unit tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Byte-compile every helper script
+        run: python -m py_compile scripts/*.py
+      - name: Audit helper unit tests
+        run: python -m unittest discover -s scripts/tests -v
+      - name: Assert CATIA scripts never call Quit()
+        run: |
+          if grep -nE '\.Quit\(|app\.Quit\(' scripts/*.py; then
+            echo "::error::scripts must never call Quit() on a running CATIA (see G:/catia/AGENTS.md)"
+            exit 1
+          fi
+          echo "OK: no Quit() calls in scripts/"
