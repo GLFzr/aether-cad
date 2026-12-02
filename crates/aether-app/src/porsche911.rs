@@ -45,17 +45,37 @@ pub struct PorscheModelingIssue {
 
 /// Parametric packaging spec for the 992 Carrera assembly.
 ///
-/// The three parameters are threaded into the occurrence placement layer:
+/// **Level 1 — packaging** (moves occurrence groups): the three original
+/// parameters are threaded into the occurrence placement layer.
 /// `wheelbase_mm` moves the rear axle (and every rear-mounted occurrence derived
 /// from it), `track_mm` sets the front hub |Y| (the rear axle is built 10 mm
 /// narrower, matching the staggered 992 track), and `ride_height_mm` raises /
 /// lowers every body-mounted occurrence relative to the wheel/brake corner group
 /// while the tyres stay on the ground plane.
+///
+/// **Level 2 — wheel-end / brake engineering parameters** (change the solids):
+/// * `front_tyre_radius_mm` / `rear_tyre_radius_mm` set the tyre outer radius, the
+///   matching wheel-centre Z (so the tyres still roll on the Z = 0 ground plane)
+///   and the front/rear wheel-arch trim radius of the body-in-white panels.
+/// * `front_tyre_width_mm` / `rear_tyre_width_mm` set the tyre section width.
+/// * `brake_rotor_thickness_mm` sets the vented disc thickness (the caliper slot is
+///   sized around it) and `brake_rotor_drill_count` /
+///   `brake_rotor_drill_radius_mm` set the cross-drilled cooling pattern.
+///
+/// Default values reproduce the as-built 992 masters bit-for-bit (asserted by the
+/// `spec_parameterization_eval` regression tests).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct PorscheSpec {
     pub wheelbase_mm: f64,
     pub track_mm: f64,
     pub ride_height_mm: f64,
+    pub front_tyre_radius_mm: f64,
+    pub rear_tyre_radius_mm: f64,
+    pub front_tyre_width_mm: f64,
+    pub rear_tyre_width_mm: f64,
+    pub brake_rotor_thickness_mm: f64,
+    pub brake_rotor_drill_count: usize,
+    pub brake_rotor_drill_radius_mm: f64,
 }
 
 impl Default for PorscheSpec {
@@ -64,6 +84,13 @@ impl Default for PorscheSpec {
             wheelbase_mm: 2450.0,
             track_mm: 1580.0,
             ride_height_mm: Self::NOMINAL_RIDE_HEIGHT_MM,
+            front_tyre_radius_mm: 340.0,
+            rear_tyre_radius_mm: 355.0,
+            front_tyre_width_mm: 245.0,
+            rear_tyre_width_mm: 305.0,
+            brake_rotor_thickness_mm: 28.0,
+            brake_rotor_drill_count: 10,
+            brake_rotor_drill_radius_mm: 8.0,
         }
     }
 }
@@ -75,10 +102,35 @@ impl PorscheSpec {
     pub const NOMINAL_RIDE_HEIGHT_MM: f64 = 125.0;
     /// Rear axle track narrowing versus the front track (staggered 992 axles).
     pub const REAR_TRACK_NARROWING_MM: f64 = 10.0;
-    /// Front tyre Z centre: tyre radius 340 mm rolling on the Z = 0 ground plane.
+    /// Front tyre Z centre at the nominal spec: tyre radius 340 mm rolling on the
+    /// Z = 0 ground plane. Superseded by [`PorscheSpec::front_wheel_z_mm`].
     pub const FRONT_WHEEL_Z_MM: f64 = 340.0;
-    /// Rear tyre Z centre: tyre radius 355 mm rolling on the Z = 0 ground plane.
+    /// Rear tyre Z centre at the nominal spec: tyre radius 355 mm rolling on the
+    /// Z = 0 ground plane. Superseded by [`PorscheSpec::rear_wheel_z_mm`].
     pub const REAR_WHEEL_Z_MM: f64 = 355.0;
+    /// Tyre bead (rim seat) radius of the 20" front rim.
+    pub const FRONT_TYRE_BEAD_RADIUS_MM: f64 = 254.0;
+    /// Tyre bead (rim seat) radius of the 21" rear rim.
+    pub const REAR_TYRE_BEAD_RADIUS_MM: f64 = 267.0;
+    /// Rim/tyre radial gap kept in the wheel-arch trim (nominal front 378 - 340).
+    pub const FRONT_ARCH_CLEARANCE_MM: f64 = 38.0;
+    /// Rim/tyre radial gap kept in the rear wheel-arch trim (nominal 392 - 355).
+    pub const REAR_ARCH_CLEARANCE_MM: f64 = 37.0;
+    /// Minimum tyre section height (outer radius - bead radius).
+    pub const MIN_TYRE_SECTION_MM: f64 = 12.0;
+    /// Width of the caliper rotor slot the disc must still pass through.
+    pub const CALIPER_ROTOR_SLOT_MM: f64 = 36.0;
+    /// Minimum axial air gap between a brake disc face and the caliper slot wall.
+    pub const CALIPER_SLOT_MIN_GAP_MM: f64 = 3.0;
+    /// Radial centre of the cross-drilled rotor cooling holes.
+    pub const ROTOR_DRILL_CIRCLE_MM: f64 = 135.0;
+    /// Rotor hat bore radius / outer radius (the drill pattern must stay between them).
+    pub const ROTOR_BORE_RADIUS_MM: f64 = 44.0;
+    pub const ROTOR_OUTER_RADIUS_MM: f64 = 188.0;
+    /// Radial web left between a cooling hole and the rotor bore / outer edge.
+    pub const ROTOR_DRILL_WEB_MM: f64 = 6.0;
+    /// Minimum circumferential ligament between two adjacent cooling holes.
+    pub const ROTOR_DRILL_LIGAMENT_MM: f64 = 3.0;
 
     pub fn rear_axle_x_mm(&self) -> f64 {
         Self::FRONT_AXLE_X_MM + self.wheelbase_mm
@@ -95,6 +147,135 @@ impl PorscheSpec {
     /// Z offset applied to body-mounted occurrences for a non-nominal ride height.
     pub fn body_height_offset_mm(&self) -> f64 {
         self.ride_height_mm - Self::NOMINAL_RIDE_HEIGHT_MM
+    }
+
+    /// Front wheel-centre Z: the tyre rolls on the Z = 0 ground plane.
+    pub fn front_wheel_z_mm(&self) -> f64 {
+        self.front_tyre_radius_mm
+    }
+
+    /// Rear wheel-centre Z: the tyre rolls on the Z = 0 ground plane.
+    pub fn rear_wheel_z_mm(&self) -> f64 {
+        self.rear_tyre_radius_mm
+    }
+
+    /// Front wheel-arch trim radius on the fender / monocoque panels.
+    pub fn front_arch_radius_mm(&self) -> f64 {
+        self.front_tyre_radius_mm + Self::FRONT_ARCH_CLEARANCE_MM
+    }
+
+    /// Rear wheel-arch trim radius on the rear-quarter panel.
+    pub fn rear_arch_radius_mm(&self) -> f64 {
+        self.rear_tyre_radius_mm + Self::REAR_ARCH_CLEARANCE_MM
+    }
+
+    /// Half of the vented brake disc thickness (the revolve profile uses +/- this).
+    pub fn brake_rotor_half_thickness_mm(&self) -> f64 {
+        0.5 * self.brake_rotor_thickness_mm
+    }
+
+    /// Validate the spec before any geometry is built.
+    pub fn validate(&self) -> Result<(), String> {
+        for (name, value) in [
+            ("wheelbase_mm", self.wheelbase_mm),
+            ("track_mm", self.track_mm),
+            ("ride_height_mm", self.ride_height_mm),
+            ("front_tyre_radius_mm", self.front_tyre_radius_mm),
+            ("rear_tyre_radius_mm", self.rear_tyre_radius_mm),
+            ("front_tyre_width_mm", self.front_tyre_width_mm),
+            ("rear_tyre_width_mm", self.rear_tyre_width_mm),
+            ("brake_rotor_thickness_mm", self.brake_rotor_thickness_mm),
+            ("brake_rotor_drill_radius_mm", self.brake_rotor_drill_radius_mm),
+        ] {
+            if !value.is_finite() {
+                return Err(format!("invalid PorscheSpec.{name}: {value} is not finite"));
+            }
+        }
+        if !(1200.0..=3600.0).contains(&self.wheelbase_mm) {
+            return Err(format!(
+                "invalid PorscheSpec.wheelbase_mm={:.1} (supported 1200..3600 mm)",
+                self.wheelbase_mm
+            ));
+        }
+        if !(800.0..=2200.0).contains(&self.track_mm) {
+            return Err(format!(
+                "invalid PorscheSpec.track_mm={:.1} (supported 800..2200 mm)",
+                self.track_mm
+            ));
+        }
+        if !(60.0..=300.0).contains(&self.ride_height_mm) {
+            return Err(format!(
+                "invalid PorscheSpec.ride_height_mm={:.1} (supported 60..300 mm)",
+                self.ride_height_mm
+            ));
+        }
+        for (name, radius, bead) in [
+            (
+                "front_tyre_radius_mm",
+                self.front_tyre_radius_mm,
+                Self::FRONT_TYRE_BEAD_RADIUS_MM,
+            ),
+            (
+                "rear_tyre_radius_mm",
+                self.rear_tyre_radius_mm,
+                Self::REAR_TYRE_BEAD_RADIUS_MM,
+            ),
+        ] {
+            let min_radius = bead + Self::MIN_TYRE_SECTION_MM;
+            if !(min_radius..=600.0).contains(&radius) {
+                return Err(format!(
+                    "invalid PorscheSpec.{name}={radius:.1}: a tyre on a {bead:.0} mm bead needs at least a {:.0} mm section, so radius is in {min_radius:.1}..600 mm",
+                    Self::MIN_TYRE_SECTION_MM
+                ));
+            }
+        }
+        for (name, width) in [
+            ("front_tyre_width_mm", self.front_tyre_width_mm),
+            ("rear_tyre_width_mm", self.rear_tyre_width_mm),
+        ] {
+            if !(120.0..=450.0).contains(&width) {
+                return Err(format!("invalid PorscheSpec.{name}={width:.1} (supported 120..450 mm)"));
+            }
+        }
+        let max_rotor_t = Self::CALIPER_ROTOR_SLOT_MM - 2.0 * Self::CALIPER_SLOT_MIN_GAP_MM;
+        if !(10.0..=max_rotor_t).contains(&self.brake_rotor_thickness_mm) {
+            return Err(format!(
+                "invalid PorscheSpec.brake_rotor_thickness_mm={:.1}: the disc must fit the {:.0} mm caliper slot with a {:.0} mm air gap each side, so thickness is in 10..{max_rotor_t:.1} mm",
+                self.brake_rotor_thickness_mm,
+                Self::CALIPER_ROTOR_SLOT_MM,
+                Self::CALIPER_SLOT_MIN_GAP_MM
+            ));
+        }
+        if !(4..=20).contains(&self.brake_rotor_drill_count) {
+            return Err(format!(
+                "invalid PorscheSpec.brake_rotor_drill_count={} (supported 4..=20 holes)",
+                self.brake_rotor_drill_count
+            ));
+        }
+        // A cooling hole must not break through the rotor bore or its outer edge.
+        let max_drill_r = Self::ROTOR_DRILL_CIRCLE_MM - Self::ROTOR_BORE_RADIUS_MM - Self::ROTOR_DRILL_WEB_MM;
+        let outer_limit = Self::ROTOR_OUTER_RADIUS_MM - Self::ROTOR_DRILL_CIRCLE_MM - Self::ROTOR_DRILL_WEB_MM;
+        let max_drill_r = max_drill_r.min(outer_limit);
+        if !(1.0..=max_drill_r).contains(&self.brake_rotor_drill_radius_mm) {
+            return Err(format!(
+                "invalid PorscheSpec.brake_rotor_drill_radius_mm={:.2}: a hole on the {:.0} mm drill circle must leave a {:.0} mm web to the {:.0} mm bore and the {:.0} mm outer edge, so radius is in 1..{max_drill_r:.1} mm",
+                self.brake_rotor_drill_radius_mm,
+                Self::ROTOR_DRILL_CIRCLE_MM,
+                Self::ROTOR_DRILL_WEB_MM,
+                Self::ROTOR_BORE_RADIUS_MM,
+                Self::ROTOR_OUTER_RADIUS_MM
+            ));
+        }
+        // Adjacent cooling holes must not merge into a slot.
+        let arc_pitch = std::f64::consts::TAU * Self::ROTOR_DRILL_CIRCLE_MM / (self.brake_rotor_drill_count as f64);
+        let required = 2.0 * self.brake_rotor_drill_radius_mm + Self::ROTOR_DRILL_LIGAMENT_MM;
+        if arc_pitch <= required {
+            return Err(format!(
+                "invalid PorscheSpec.brake_rotor_drill_count={} with drill radius {:.2}: {:.2} mm circumferential pitch < {:.2} mm = 2r + ligament, adjacent holes would merge",
+                self.brake_rotor_drill_count, self.brake_rotor_drill_radius_mm, arc_pitch, required
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -227,7 +408,10 @@ fn sample_front_bumper_wrap(z_pos: f64, x_nose: f64, x_corner: f64, half_w: f64)
 }
 
 /// Build the 23 Porsche 911 master B-Rep parts (without writing STEP files) for assembly or chassis fit-checking.
-fn build_porsche911_masters(_issues: &mut Vec<PorscheModelingIssue>) -> Result<Vec<BuiltMasterPart>, String> {
+fn build_porsche911_masters(
+    _issues: &mut Vec<PorscheModelingIssue>,
+    spec: &PorscheSpec,
+) -> Result<Vec<BuiltMasterPart>, String> {
     let mut masters: Vec<BuiltMasterPart> = Vec::new();
 
     // =========================================================================
@@ -392,7 +576,12 @@ fn build_porsche911_masters(_issues: &mut Vec<PorscheModelingIssue>) -> Result<V
     let fender_l_sheet =
         GsdSurfaceSheet::from_gordon_network("LeftFrontFenderSkin", &fender_u_secs, &[fender_brow_guide], 3, 3)?
             // Front wheel arch + frog-eye headlight bezel recess trimmed smoothly in NURBS UV space
-            .trim_wheel_arch_cylinder([1020.0, -790.0, 340.0], [0.0, 1.0, 0.0], 378.0, true)
+            .trim_wheel_arch_cylinder(
+                [1020.0, -790.0, spec.front_wheel_z_mm()],
+                [0.0, 1.0, 0.0],
+                spec.front_arch_radius_mm(),
+                true,
+            )
             .trim_wheel_arch_cylinder([555.0, -685.0, 645.0], [-0.78, 0.0, 0.62], 74.0, true);
 
     let fender_r_sheet = fender_l_sheet.mirror_y("RightFrontFenderSkin");
@@ -570,7 +759,12 @@ fn build_porsche911_masters(_issues: &mut Vec<PorscheModelingIssue>) -> Result<V
         3,
     )?
     // Symmetric cylinder trim cuts BOTH left & right rear wheel arches cleanly without touching upper Z>840 deck!
-    .trim_wheel_arch_cylinder([3470.0, 0.0, 355.0], [0.0, 1.0, 0.0], 392.0, true);
+    .trim_wheel_arch_cylinder(
+        [3470.0, 0.0, spec.rear_wheel_z_mm()],
+        [0.0, 1.0, 0.0],
+        spec.rear_arch_radius_mm(),
+        true,
+    );
 
     let mut rear_q = exact_thicken_sheet_to_solid(&rear_q_sheet, 12.0, 24, 28, "09_Rear_Quarter_Body_Shell")?;
     rear_q.name = "09_Rear_Quarter_Body_Shell".into();
@@ -755,23 +949,7 @@ fn build_porsche911_masters(_issues: &mut Vec<PorscheModelingIssue>) -> Result<V
     // 16 & 17. STAGGERED 20" FRONT & 21" REAR TIRES (EXACT ANALYTICAL REVOLVE)
     // =========================================================================
     let t0 = Instant::now();
-    let build_tire = |r_rim: f64, r_outer: f64, width: f64, name: &str| -> Result<BRepSolid, String> {
-        let hw = width * 0.5;
-        let shoulder = r_outer - 18.0;
-        let prof = [
-            [r_rim, -hw * 0.88],
-            [shoulder, -hw],
-            [r_outer, -hw * 0.85],
-            [r_outer, hw * 0.85],
-            [shoulder, hw],
-            [r_rim, hw * 0.88],
-        ];
-        revolve_profile_brep(&prof, [0.0, 0.0, 0.0], [0.0, 1.0, 0.0], 360.0, name)
-    };
-    let mut tire_f = build_tire(254.0, 340.0, 245.0, "16_Front_Tire_20in")?;
-    tire_f.name = "16_Front_Tire_20in".into();
-    let mut tire_r = build_tire(267.0, 355.0, 305.0, "17_Rear_Tire_21in")?;
-    tire_r.name = "17_Rear_Tire_21in".into();
+    let (tire_f, tire_r) = build_porsche911_tyre_pair(spec)?;
     let dt_tires = t0.elapsed().as_secs_f64() * 1000.0;
     masters.push(BuiltMasterPart {
         part_number: "992-TIR-F20".into(),
@@ -839,24 +1017,7 @@ fn build_porsche911_masters(_issues: &mut Vec<PorscheModelingIssue>) -> Result<V
     // 20 & 21. CROSS-DRILLED BRAKE ROTOR + CLEARANCED 6-PISTON CALIPER
     // =========================================================================
     let t0 = Instant::now();
-    let mut rotor = revolve_profile_brep(
-        &[[44.0, -14.0], [188.0, -14.0], [188.0, 14.0], [44.0, 14.0]],
-        [0.0, 0.0, 0.0],
-        [0.0, 1.0, 0.0],
-        360.0,
-        "20_Brake_Rotor_Drilled",
-    )?;
-    for k in 0..10 {
-        let ang = std::f64::consts::TAU * (k as f64 / 10.0);
-        let hole = make_cylinder_brep(
-            8.0,
-            40.0,
-            [135.0 * ang.cos(), -20.0, 135.0 * ang.sin()],
-            [0.0, 1.0, 0.0],
-            "Rotor_Drill",
-        );
-        rotor = k_boolean(rotor, hole, ConstructiveOpKind::BooleanSubtract, "Rotor_Cool_Drill")?;
-    }
+    let mut rotor = build_porsche911_brake_rotor(spec)?;
     rotor.name = "20_Brake_Rotor_Drilled".into();
     masters.push(BuiltMasterPart {
         part_number: "992-BRK-ROT20".into(),
@@ -964,11 +1125,97 @@ fn build_porsche911_masters(_issues: &mut Vec<PorscheModelingIssue>) -> Result<V
     Ok(masters)
 }
 
+/// Build the staggered front/rear tyre pair (`992-TIR-F20` / `992-TIR-R21`).
+///
+/// The outer radius comes from [`PorscheSpec::front_tyre_radius_mm`] /
+/// [`PorscheSpec::rear_tyre_radius_mm`] (the tyre still rolls on the Z = 0 ground
+/// plane) and the section width from [`PorscheSpec::front_tyre_width_mm`] /
+/// [`PorscheSpec::rear_tyre_width_mm`]; the bead radius stays at the 20"/21" rim seat.
+pub fn build_porsche911_tyre_pair(spec: &PorscheSpec) -> Result<(BRepSolid, BRepSolid), String> {
+    spec.validate()?;
+    let build_tire = |r_rim: f64, r_outer: f64, width: f64, name: &str| -> Result<BRepSolid, String> {
+        let hw = width * 0.5;
+        let shoulder = r_outer - 18.0;
+        let prof = [
+            [r_rim, -hw * 0.88],
+            [shoulder, -hw],
+            [r_outer, -hw * 0.85],
+            [r_outer, hw * 0.85],
+            [shoulder, hw],
+            [r_rim, hw * 0.88],
+        ];
+        revolve_profile_brep(&prof, [0.0, 0.0, 0.0], [0.0, 1.0, 0.0], 360.0, name)
+    };
+    let mut tire_f = build_tire(
+        PorscheSpec::FRONT_TYRE_BEAD_RADIUS_MM,
+        spec.front_tyre_radius_mm,
+        spec.front_tyre_width_mm,
+        "16_Front_Tire_20in",
+    )?;
+    tire_f.name = "16_Front_Tire_20in".into();
+    let mut tire_r = build_tire(
+        PorscheSpec::REAR_TYRE_BEAD_RADIUS_MM,
+        spec.rear_tyre_radius_mm,
+        spec.rear_tyre_width_mm,
+        "17_Rear_Tire_21in",
+    )?;
+    tire_r.name = "17_Rear_Tire_21in".into();
+    Ok((tire_f, tire_r))
+}
+
+/// Build the cross-drilled vented brake rotor (`992-BRK-ROT20`).
+///
+/// Disc thickness comes from [`PorscheSpec::brake_rotor_thickness_mm`] and the
+/// cross-drill pattern from [`PorscheSpec::brake_rotor_drill_count`] /
+/// [`PorscheSpec::brake_rotor_drill_radius_mm`].
+pub fn build_porsche911_brake_rotor(spec: &PorscheSpec) -> Result<BRepSolid, String> {
+    spec.validate()?;
+    let rotor_half_t = spec.brake_rotor_half_thickness_mm();
+    let mut rotor = revolve_profile_brep(
+        &[
+            [PorscheSpec::ROTOR_BORE_RADIUS_MM, -rotor_half_t],
+            [PorscheSpec::ROTOR_OUTER_RADIUS_MM, -rotor_half_t],
+            [PorscheSpec::ROTOR_OUTER_RADIUS_MM, rotor_half_t],
+            [PorscheSpec::ROTOR_BORE_RADIUS_MM, rotor_half_t],
+        ],
+        [0.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        360.0,
+        "20_Brake_Rotor_Drilled",
+    )?;
+    for k in 0..spec.brake_rotor_drill_count {
+        let ang = std::f64::consts::TAU * (k as f64 / spec.brake_rotor_drill_count as f64);
+        let hole = make_cylinder_brep(
+            spec.brake_rotor_drill_radius_mm,
+            40.0,
+            [
+                PorscheSpec::ROTOR_DRILL_CIRCLE_MM * ang.cos(),
+                -20.0,
+                PorscheSpec::ROTOR_DRILL_CIRCLE_MM * ang.sin(),
+            ],
+            [0.0, 1.0, 0.0],
+            "Rotor_Drill",
+        );
+        rotor = k_boolean(rotor, hole, ConstructiveOpKind::BooleanSubtract, "Rotor_Cool_Drill")?;
+    }
+    Ok(rotor)
+}
+
 /// Return world-positioned Porsche 911 exterior body panels, lights, mirrors & tires (`02..17`)
 /// for real-car chassis clearance & fit verification.
 pub fn build_porsche911_exterior_bodies() -> Result<Vec<(String, BRepSolid, Isometry3<f64>)>, String> {
+    build_porsche911_exterior_bodies_with_spec(&PorscheSpec::default())
+}
+
+/// [`build_porsche911_exterior_bodies`] driven by an explicit [`PorscheSpec`], so the
+/// tyre/arch/brake dimensions used by the fit checks follow the same parameters as the
+/// exported assembly.
+pub fn build_porsche911_exterior_bodies_with_spec(
+    spec: &PorscheSpec,
+) -> Result<Vec<(String, BRepSolid, Isometry3<f64>)>, String> {
+    spec.validate()?;
     let mut dummy_issues = Vec::new();
-    let masters = build_porsche911_masters(&mut dummy_issues)?;
+    let masters = build_porsche911_masters(&mut dummy_issues, spec)?;
     let map: HashMap<String, &BuiltMasterPart> = masters.iter().map(|m| (m.part_number.clone(), m)).collect();
     let ext_placements: [(&str, &str, [f64; 3], [f64; 3]); 14] = [
         ("Car_Front_Bumper", "992-BMP-F02", [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),
@@ -1020,8 +1267,8 @@ pub fn porsche_placements(spec: &PorscheSpec) -> Vec<PorschePlacement> {
     let front_y = spec.front_hub_y_mm();
     let rear_y = spec.rear_hub_y_mm();
     let dz = spec.body_height_offset_mm();
-    let front_z = PorscheSpec::FRONT_WHEEL_Z_MM;
-    let rear_z = PorscheSpec::REAR_WHEEL_Z_MM;
+    let front_z = spec.front_wheel_z_mm();
+    let rear_z = spec.rear_wheel_z_mm();
     let rotor_inset = 50.0;
 
     let body = |name: &str, pn: &'static str, x: f64, y: f64, z: f64| PorschePlacement {
@@ -1174,20 +1421,12 @@ pub fn build_and_export_porsche_911_with_spec(
     out_dir: &Path,
     spec: &PorscheSpec,
 ) -> Result<Porsche911BuildReport, String> {
-    if !(spec.wheelbase_mm.is_finite() && spec.track_mm.is_finite() && spec.ride_height_mm.is_finite())
-        || spec.wheelbase_mm <= 0.0
-        || spec.track_mm <= 0.0
-    {
-        return Err(format!(
-            "invalid PorscheSpec: wheelbase={} track={} ride_height={}",
-            spec.wheelbase_mm, spec.track_mm, spec.ride_height_mm
-        ));
-    }
+    spec.validate()?;
     let parts_dir = out_dir.join("parts");
     fs::create_dir_all(&parts_dir).map_err(|e| format!("mkdir parts: {}", e))?;
 
     let mut issues: Vec<PorscheModelingIssue> = Vec::new();
-    let masters = build_porsche911_masters(&mut issues)?;
+    let masters = build_porsche911_masters(&mut issues, spec)?;
 
     // =========================================================================
     // WRITE INDIVIDUAL STEP AP242 FILES & ASSEMBLE FULL 37-COMPONENT VEHICLE
