@@ -49,6 +49,8 @@ impl IncrementalDagEvaluator {
             let qty = Quantity::from_contract_unit(p.default_value, p.unit);
             env.insert(p.name.clone(), qty.value);
         }
+        // Solids emitted by earlier pipelines, addressable by their `let` name.
+        let mut solid_env: HashMap<String, u64> = HashMap::new();
         let solved_sketches = solve_module_sketches(&module.sketches)?;
 
         let mut snapshots = Vec::new();
@@ -61,7 +63,7 @@ impl IncrementalDagEvaluator {
         for pipeline in &module.features {
             current_handle = None;
             for call in &pipeline.steps {
-                let eval_args = eval_call_args(call, &env, &solved_sketches)?;
+                let eval_args = eval_call_args(call, &env, &solid_env, &solved_sketches)?;
                 let step_hash = compute_step_hash(prev_hash, &call.op_name, &eval_args);
 
                 if let Some(cached) = self.cache.get(&step_index) {
@@ -104,6 +106,11 @@ impl IncrementalDagEvaluator {
                 prev_hash = step_hash;
                 step_index += 1;
             }
+            // A `let <name> = ...` pipeline publishes the solid it emits, so
+            // later pipelines can reference it by that name.
+            if let Some(handle) = current_handle {
+                solid_env.insert(pipeline.var_name.clone(), handle);
+            }
         }
 
         Ok(EvaluationReport {
@@ -121,11 +128,30 @@ enum EvalVal {
     Vec3([f64; 3]),
     Text(String),
     Selector(SemanticSelectorContract),
+    /// Handle to a solid produced earlier in this evaluation, addressable by
+    /// the name of the `let` pipeline that emitted it (T12.1).
+    Solid(u64),
+}
+
+impl EvalVal {
+    /// Value kind used by type-mismatch diagnostics. Exhaustive on purpose:
+    /// every variant is named, so a new variant cannot slide through a
+    /// catch-all arm unnoticed.
+    fn type_name(&self) -> &'static str {
+        match self {
+            Self::Scalar(_) => "a scalar",
+            Self::Vec3(_) => "a 3-vector",
+            Self::Text(_) => "a string",
+            Self::Selector(_) => "a topology selector",
+            Self::Solid(_) => "a solid reference",
+        }
+    }
 }
 
 fn eval_call_args(
     call: &PipelineCall,
     env: &HashMap<String, f64>,
+    solid_env: &HashMap<String, u64>,
     solved_sketches: &HashMap<String, Vec<[f64; 2]>>,
 ) -> Result<Vec<(String, EvalVal)>, String> {
     let mut out = Vec::with_capacity(call.args.len());
@@ -138,19 +164,31 @@ fn eval_call_args(
                 }
             }
         }
-        out.push((a.name.clone(), eval_expr(&a.value, env)?));
+        out.push((a.name.clone(), eval_expr(&a.value, env, solid_env)?));
     }
     Ok(out)
 }
 
+/// Single-environment scalar evaluation used by the bidirectional rewriter,
+/// where only module parameters (no solids) can appear.
 pub fn eval_expr_scalar(expr: &Expr, env: &HashMap<String, f64>) -> Result<f64, String> {
-    match eval_expr(expr, env)? {
+    eval_scalar_expr(expr, env, &HashMap::new())
+}
+
+fn eval_scalar_expr(expr: &Expr, env: &HashMap<String, f64>, solid_env: &HashMap<String, u64>) -> Result<f64, String> {
+    match eval_expr(expr, env, solid_env)? {
         EvalVal::Scalar(v) => Ok(v),
-        _ => Err("Expected scalar expression".into()),
+        EvalVal::Vec3(_) => Err("Expected a scalar expression, found a 3-vector".into()),
+        EvalVal::Text(_) => Err("Expected a scalar expression, found a string".into()),
+        EvalVal::Selector(_) => Err("Expected a scalar expression, found a topology selector".into()),
+        EvalVal::Solid(h) => Err(format!(
+            "Expected a scalar expression, found a solid reference (handle {})",
+            h
+        )),
     }
 }
 
-fn eval_expr(expr: &Expr, env: &HashMap<String, f64>) -> Result<EvalVal, String> {
+fn eval_expr(expr: &Expr, env: &HashMap<String, f64>, solid_env: &HashMap<String, u64>) -> Result<EvalVal, String> {
     match expr {
         Expr::Number { value, unit, .. } => {
             if *unit == PhysicalUnit::Degree {
@@ -160,23 +198,30 @@ fn eval_expr(expr: &Expr, env: &HashMap<String, f64>) -> Result<EvalVal, String>
             }
         }
         Expr::String(s, _) => Ok(EvalVal::Text(s.clone())),
-        Expr::Ident(name, _) => env
-            .get(name)
-            .copied()
-            .map(EvalVal::Scalar)
-            .ok_or_else(|| format!("Undefined parameter '{}'", name)),
+        Expr::Ident(name, _) => {
+            // Resolution order is fixed: scalar parameter environment first,
+            // then the solids emitted by earlier pipelines, then a hard error.
+            // A solid name is never silently treated as 0 / a default solid.
+            if let Some(value) = env.get(name) {
+                return Ok(EvalVal::Scalar(*value));
+            }
+            if let Some(handle) = solid_env.get(name) {
+                return Ok(EvalVal::Solid(*handle));
+            }
+            Err(format!("Undefined parameter or solid reference '{}'", name))
+        }
         Expr::VecLit(items, _) => {
             let mut v = [0.0; 3];
             for (i, it) in items.iter().take(3).enumerate() {
-                v[i] = eval_expr_scalar(it, env)?;
+                v[i] = eval_scalar_expr(it, env, solid_env)?;
             }
             Ok(EvalVal::Vec3(v))
         }
         Expr::Selector(sel, _) => Ok(EvalVal::Selector(sel.clone())),
-        Expr::UnaryNeg(inner, _) => Ok(EvalVal::Scalar(-eval_expr_scalar(inner, env)?)),
+        Expr::UnaryNeg(inner, _) => Ok(EvalVal::Scalar(-eval_scalar_expr(inner, env, solid_env)?)),
         Expr::Binary { op, left, right, .. } => {
-            let l = eval_expr_scalar(left, env)?;
-            let r = eval_expr_scalar(right, env)?;
+            let l = eval_scalar_expr(left, env, solid_env)?;
+            let r = eval_scalar_expr(right, env, solid_env)?;
             let res = match op {
                 BinaryOp::Add => l + r,
                 BinaryOp::Sub => l - r,
@@ -193,51 +238,116 @@ fn eval_expr(expr: &Expr, env: &HashMap<String, f64>) -> Result<EvalVal, String>
     }
 }
 
-fn get_scalar(args: &[(String, EvalVal)], key: &str, default: f64) -> f64 {
-    for (k, v) in args {
-        if k == key {
-            if let EvalVal::Scalar(val) = v {
-                return *val;
-            }
-        }
-    }
-    default
+// ---------------------------------------------------------------------------
+// Typed argument readers (T12.1). Each returns `Err` when the argument is
+// present but carries another value kind, so a solid reference can never be
+// silently read as a scalar / vector / selector default.
+// ---------------------------------------------------------------------------
+
+fn arg_type_error(key: &str, expected: &str, actual: &EvalVal) -> String {
+    format!("Argument '{}' expects {}, got {}", key, expected, actual.type_name())
 }
 
-fn get_vec3(args: &[(String, EvalVal)], key: &str, default: [f64; 3]) -> [f64; 3] {
+fn get_scalar(args: &[(String, EvalVal)], key: &str, default: f64) -> Result<f64, String> {
     for (k, v) in args {
         if k == key {
-            if let EvalVal::Vec3(val) = v {
-                return *val;
-            }
+            return match v {
+                EvalVal::Scalar(val) => Ok(*val),
+                other => Err(arg_type_error(key, "a scalar", other)),
+            };
         }
     }
-    default
+    Ok(default)
 }
 
-fn get_text(args: &[(String, EvalVal)], key: &str, default: &str) -> String {
+fn get_vec3(args: &[(String, EvalVal)], key: &str, default: [f64; 3]) -> Result<[f64; 3], String> {
     for (k, v) in args {
         if k == key {
-            if let EvalVal::Text(val) = v {
-                return val.clone();
-            }
+            return match v {
+                EvalVal::Vec3(val) => Ok(*val),
+                other => Err(arg_type_error(key, "a 3-vector", other)),
+            };
         }
     }
-    default.to_string()
+    Ok(default)
 }
 
-fn get_selector(args: &[(String, EvalVal)], key: &str) -> SemanticSelectorContract {
+fn get_text(args: &[(String, EvalVal)], key: &str, default: &str) -> Result<String, String> {
     for (k, v) in args {
         if k == key {
-            if let EvalVal::Selector(sel) = v {
-                return sel.clone();
-            }
+            return match v {
+                EvalVal::Text(val) => Ok(val.clone()),
+                other => Err(arg_type_error(key, "a string", other)),
+            };
         }
     }
-    SemanticSelectorContract {
+    Ok(default.to_string())
+}
+
+fn get_selector(args: &[(String, EvalVal)], key: &str) -> Result<SemanticSelectorContract, String> {
+    for (k, v) in args {
+        if k == key {
+            return match v {
+                EvalVal::Selector(sel) => Ok(sel.clone()),
+                other => Err(arg_type_error(key, "a topology selector", other)),
+            };
+        }
+    }
+    Ok(SemanticSelectorContract {
         domain: TopologyDomain::Edges,
         predicate: SemanticPredicateContract::EdgeConvexity(aether_contracts::EdgeConvexityTag::Convex),
+    })
+}
+
+/// Read an argument that must carry a solid emitted earlier in the evaluation.
+/// `Ok(None)` means the argument is absent, so the caller applies its default.
+fn get_solid(args: &[(String, EvalVal)], key: &str) -> Result<Option<u64>, String> {
+    for (k, v) in args {
+        if k == key {
+            return match v {
+                EvalVal::Solid(handle) => Ok(Some(*handle)),
+                other => Err(arg_type_error(key, "a solid reference", other)),
+            };
+        }
     }
+    Ok(None)
+}
+
+/// Primary operand of a boolean: an explicit named solid (`base = <entity>`,
+/// or `target = <entity>` as the legacy alias), else the pipeline's current
+/// solid, else a diagnostic.
+fn resolve_boolean_base(args: &[(String, EvalVal)], cur_handle: Option<u64>, op_name: &str) -> Result<u64, String> {
+    if let Some(handle) = get_solid(args, "base")? {
+        return Ok(handle);
+    }
+    if let Some(handle) = get_solid(args, "target")? {
+        return Ok(handle);
+    }
+    cur_handle.ok_or_else(|| {
+        format!(
+            "{} requires an existing base solid: bind `base = <entity>` to an earlier pipeline or chain it after a solid-producing step",
+            op_name
+        )
+    })
+}
+
+/// Cylindrical cutting tool used by `drill_hole` / `hole_wizard` / the
+/// primitive-tool form of `boolean_subtract`.
+fn build_drill_tool(kernel: &dyn GeometryKernelTrait, args: &[(String, EvalVal)], tag: &str) -> Result<u64, String> {
+    let default_d = match get_text(args, "thread", "")?.as_str() {
+        "M4" => 4.5,
+        "M6" => 6.6,
+        "M8" => 9.0,
+        "M10" => 11.0,
+        "M12" => 13.5,
+        _ => 20.0,
+    };
+    let r = get_scalar(args, "diameter", default_d)? * 0.5;
+    let r = get_scalar(args, "radius", r)?;
+    let depth = get_scalar(args, "depth", 60.0)?;
+    let center = get_vec3(args, "center", [50.0, 40.0, 0.0])?;
+    let axis = get_vec3(args, "axis", [0.0, 0.0, 1.0])?;
+    kernel.create_cylinder(r, depth, center, axis, tag)
 }
 
 fn solve_module_sketches(sketches: &[SketchDecl]) -> Result<HashMap<String, Vec<[f64; 2]>>, String> {
@@ -428,26 +538,26 @@ fn execute_call_on_kernel(
     var_name: &str,
     solved_sketches: &HashMap<String, Vec<[f64; 2]>>,
 ) -> Result<(u64, ConstructiveOpKind, String), String> {
-    let tag = get_text(args, "tag", call.op_name.as_str());
+    let tag = get_text(args, "tag", call.op_name.as_str())?;
     match call.op_name.as_str() {
         "box" => {
-            let dx = get_scalar(args, "dx", 100.0);
-            let dy = get_scalar(args, "dy", 80.0);
-            let dz = get_scalar(args, "dz", 50.0);
+            let dx = get_scalar(args, "dx", 100.0)?;
+            let dy = get_scalar(args, "dy", 80.0)?;
+            let dz = get_scalar(args, "dz", 50.0)?;
             let h = kernel.create_box(dx, dy, dz, var_name)?;
             Ok((h, ConstructiveOpKind::Extrude, var_name.to_string()))
         }
         "extrude" => {
-            let sk_name = get_text(args, "sketch", "");
-            let dist = get_scalar(args, "distance", 50.0);
-            let draft = get_scalar(args, "draft", 0.0);
-            let origin = get_vec3(args, "origin", [0.0, 0.0, 0.0]);
-            let normal = get_vec3(args, "normal", [0.0, 0.0, 1.0]);
+            let sk_name = get_text(args, "sketch", "")?;
+            let dist = get_scalar(args, "distance", 50.0)?;
+            let draft = get_scalar(args, "draft", 0.0)?;
+            let origin = get_vec3(args, "origin", [0.0, 0.0, 0.0])?;
+            let normal = get_vec3(args, "normal", [0.0, 0.0, 1.0])?;
             let pts_owned: Vec<[f64; 2]> = if let Some(sk) = solved_sketches.get(&sk_name) {
                 sk.clone()
             } else {
-                let w = get_scalar(args, "width", 100.0);
-                let d = get_scalar(args, "depth", 80.0);
+                let w = get_scalar(args, "width", 100.0)?;
+                let d = get_scalar(args, "depth", 80.0)?;
                 vec![[0.0, 0.0], [w, 0.0], [w, d], [0.0, d]]
             };
             let h = kernel.extrude_polygon(&pts_owned, origin, normal, dist, draft, &tag)?;
@@ -459,16 +569,16 @@ fn execute_call_on_kernel(
             }
         }
         "revolve" => {
-            let sk_name = get_text(args, "sketch", "");
-            let angle = get_scalar(args, "angle", 360.0);
-            let axis_origin = get_vec3(args, "axis_origin", [0.0, 0.0, 0.0]);
-            let axis_dir = get_vec3(args, "axis", [0.0, 0.0, 1.0]);
+            let sk_name = get_text(args, "sketch", "")?;
+            let angle = get_scalar(args, "angle", 360.0)?;
+            let axis_origin = get_vec3(args, "axis_origin", [0.0, 0.0, 0.0])?;
+            let axis_dir = get_vec3(args, "axis", [0.0, 0.0, 1.0])?;
             let profile: Vec<[f64; 2]> = if let Some(sk) = solved_sketches.get(&sk_name) {
                 sk.clone()
             } else {
-                let r_in = get_scalar(args, "inner_radius", 10.0);
-                let r_out = get_scalar(args, "outer_radius", 30.0);
-                let h = get_scalar(args, "height", 40.0);
+                let r_in = get_scalar(args, "inner_radius", 10.0)?;
+                let r_out = get_scalar(args, "outer_radius", 30.0)?;
+                let h = get_scalar(args, "height", 40.0)?;
                 vec![[r_in, 0.0], [r_out, 0.0], [r_out, h], [r_in, h]]
             };
             let h = kernel.revolve_profile(&profile, axis_origin, axis_dir, angle, &tag)?;
@@ -480,12 +590,12 @@ fn execute_call_on_kernel(
             }
         }
         "sweep" => {
-            let sk_name = get_text(args, "sketch", "");
+            let sk_name = get_text(args, "sketch", "")?;
             let profile: Vec<[f64; 2]> = if let Some(sk) = solved_sketches.get(&sk_name) {
                 sk.clone()
             } else {
-                let w = get_scalar(args, "width", 12.0);
-                let h = get_scalar(args, "height", 8.0);
+                let w = get_scalar(args, "width", 12.0)?;
+                let h = get_scalar(args, "height", 8.0)?;
                 vec![
                     [-w * 0.5, -h * 0.5],
                     [w * 0.5, -h * 0.5],
@@ -493,71 +603,80 @@ fn execute_call_on_kernel(
                     [-w * 0.5, h * 0.5],
                 ]
             };
-            let len = get_scalar(args, "length", 80.0);
-            let bend = get_scalar(args, "bend_offset", 25.0);
+            let len = get_scalar(args, "length", 80.0)?;
+            let bend = get_scalar(args, "bend_offset", 25.0)?;
             let path = [[0.0, 0.0, 0.0], [len * 0.5, 0.0, 0.0], [len, bend, 0.0]];
             let h = kernel.sweep_profile(&profile, &path, &tag)?;
             Ok((h, ConstructiveOpKind::SweepG2, tag))
         }
         "cylinder" => {
-            let r = get_scalar(args, "radius", 10.0);
-            let height = get_scalar(args, "height", 50.0);
-            let center = get_vec3(args, "center", [0.0, 0.0, 0.0]);
-            let axis = get_vec3(args, "axis", [0.0, 0.0, 1.0]);
+            let r = get_scalar(args, "radius", 10.0)?;
+            let height = get_scalar(args, "height", 50.0)?;
+            let center = get_vec3(args, "center", [0.0, 0.0, 0.0])?;
+            let axis = get_vec3(args, "axis", [0.0, 0.0, 1.0])?;
             let h = kernel.create_cylinder(r, height, center, axis, &tag)?;
             Ok((h, ConstructiveOpKind::Extrude, tag))
         }
+        // ---- Cross-entity booleans (T12.1) -------------------------------
+        // `base` (alias `target`) and `tool` may name solids emitted by
+        // earlier pipelines; when absent the historical behaviour (current
+        // pipeline solid + primitive tool) is preserved unchanged.
         "boolean_union" => {
-            let base = cur_handle.ok_or("boolean_union requires a base solid")?;
-            let dx = get_scalar(args, "dx", 30.0);
-            let dy = get_scalar(args, "dy", 30.0);
-            let dz = get_scalar(args, "dz", 20.0);
-            let center = get_vec3(args, "center", [0.0, 0.0, 0.0]);
-            let pts = [
-                [center[0], center[1]],
-                [center[0] + dx, center[1]],
-                [center[0] + dx, center[1] + dy],
-                [center[0], center[1] + dy],
-            ];
-            let tool = kernel.extrude_polygon(&pts, [0.0, 0.0, center[2]], [0.0, 0.0, 1.0], dz, 0.0, &tag)?;
+            let base = resolve_boolean_base(args, cur_handle, "boolean_union")?;
+            let tool = if let Some(handle) = get_solid(args, "tool")? {
+                handle
+            } else {
+                let dx = get_scalar(args, "dx", 30.0)?;
+                let dy = get_scalar(args, "dy", 30.0)?;
+                let dz = get_scalar(args, "dz", 20.0)?;
+                let center = get_vec3(args, "center", [0.0, 0.0, 0.0])?;
+                let pts = [
+                    [center[0], center[1]],
+                    [center[0] + dx, center[1]],
+                    [center[0] + dx, center[1] + dy],
+                    [center[0], center[1] + dy],
+                ];
+                kernel.extrude_polygon(&pts, [0.0, 0.0, center[2]], [0.0, 0.0, 1.0], dz, 0.0, &tag)?
+            };
             let h = kernel.boolean_op(base, tool, ConstructiveOpKind::BooleanUnion, &tag)?;
             Ok((h, ConstructiveOpKind::BooleanUnion, tag))
         }
         "boolean_intersect" => {
-            let base = cur_handle.ok_or("boolean_intersect requires a base solid")?;
-            let r = get_scalar(args, "radius", 40.0);
-            let depth = get_scalar(args, "depth", 80.0);
-            let center = get_vec3(args, "center", [50.0, 40.0, -10.0]);
-            let tool = kernel.create_cylinder(r, depth, center, [0.0, 0.0, 1.0], &tag)?;
+            let base = resolve_boolean_base(args, cur_handle, "boolean_intersect")?;
+            let tool = if let Some(handle) = get_solid(args, "tool")? {
+                handle
+            } else {
+                let r = get_scalar(args, "radius", 40.0)?;
+                let depth = get_scalar(args, "depth", 80.0)?;
+                let center = get_vec3(args, "center", [50.0, 40.0, -10.0])?;
+                kernel.create_cylinder(r, depth, center, [0.0, 0.0, 1.0], &tag)?
+            };
             let h = kernel.boolean_op(base, tool, ConstructiveOpKind::BooleanIntersect, &tag)?;
             Ok((h, ConstructiveOpKind::BooleanIntersect, tag))
         }
-        "drill_hole" | "boolean_subtract" | "hole_wizard" => {
-            let base = cur_handle.ok_or("drill_hole requires an existing base solid")?;
-            let default_d = match get_text(args, "thread", "").as_str() {
-                "M4" => 4.5,
-                "M6" => 6.6,
-                "M8" => 9.0,
-                "M10" => 11.0,
-                "M12" => 13.5,
-                _ => 20.0,
+        "boolean_subtract" => {
+            let base = resolve_boolean_base(args, cur_handle, "boolean_subtract")?;
+            let tool = if let Some(handle) = get_solid(args, "tool")? {
+                handle
+            } else {
+                build_drill_tool(kernel, args, &tag)?
             };
-            let r = get_scalar(args, "diameter", default_d) * 0.5;
-            let r = get_scalar(args, "radius", r);
-            let depth = get_scalar(args, "depth", 60.0);
-            let center = get_vec3(args, "center", [50.0, 40.0, 0.0]);
-            let axis = get_vec3(args, "axis", [0.0, 0.0, 1.0]);
-            let tool = kernel.create_cylinder(r, depth, center, axis, &tag)?;
+            let h = kernel.boolean_op(base, tool, ConstructiveOpKind::BooleanSubtract, &tag)?;
+            Ok((h, ConstructiveOpKind::BooleanSubtract, tag))
+        }
+        "drill_hole" | "hole_wizard" => {
+            let base = cur_handle.ok_or("drill_hole requires an existing base solid")?;
+            let tool = build_drill_tool(kernel, args, &tag)?;
             let h = kernel.boolean_op(base, tool, ConstructiveOpKind::BooleanSubtract, &tag)?;
             Ok((h, ConstructiveOpKind::BooleanSubtract, tag))
         }
         "counterbore" => {
             let base = cur_handle.ok_or("counterbore requires an existing base solid")?;
-            let center = get_vec3(args, "center", [50.0, 40.0, 0.0]);
-            let cb_r = get_scalar(args, "cbore_diam", 20.0) * 0.5;
-            let cb_d = get_scalar(args, "cbore_depth", 8.0);
-            let b_r = get_scalar(args, "bore_diam", 10.0) * 0.5;
-            let b_d = get_scalar(args, "bore_depth", 50.0);
+            let center = get_vec3(args, "center", [50.0, 40.0, 0.0])?;
+            let cb_r = get_scalar(args, "cbore_diam", 20.0)? * 0.5;
+            let cb_d = get_scalar(args, "cbore_depth", 8.0)?;
+            let b_r = get_scalar(args, "bore_diam", 10.0)? * 0.5;
+            let b_d = get_scalar(args, "bore_depth", 50.0)?;
             let t1 = kernel.create_cylinder(b_r, b_d, center, [0.0, 0.0, 1.0], "cbore_through")?;
             let h1 = kernel.boolean_op(base, t1, ConstructiveOpKind::BooleanSubtract, "cbore_through")?;
             let t2 = kernel.create_cylinder(
@@ -572,11 +691,11 @@ fn execute_call_on_kernel(
         }
         "pattern_circular" => {
             let mut base = cur_handle.ok_or("pattern_circular requires an existing base solid")?;
-            let count = (get_scalar(args, "count", 6.0).round() as usize).clamp(1, 32);
-            let pcd_r = get_scalar(args, "pcd", 80.0) * 0.5;
-            let r = get_scalar(args, "hole_diam", 8.0) * 0.5;
-            let center = get_vec3(args, "center", [50.0, 40.0, 0.0]);
-            let depth = get_scalar(args, "depth", 55.0);
+            let count = (get_scalar(args, "count", 6.0)?.round() as usize).clamp(1, 32);
+            let pcd_r = get_scalar(args, "pcd", 80.0)? * 0.5;
+            let r = get_scalar(args, "hole_diam", 8.0)? * 0.5;
+            let center = get_vec3(args, "center", [50.0, 40.0, 0.0])?;
+            let depth = get_scalar(args, "depth", 55.0)?;
             for k in 0..count {
                 let ang = std::f64::consts::TAU * (k as f64) / (count as f64);
                 let cx = center[0] + pcd_r * ang.cos();
@@ -599,13 +718,13 @@ fn execute_call_on_kernel(
         }
         "linear_pattern" => {
             let mut base = cur_handle.ok_or("linear_pattern requires an existing base solid")?;
-            let cx = (get_scalar(args, "count_x", 3.0).round() as usize).clamp(1, 16);
-            let cy = (get_scalar(args, "count_y", 1.0).round() as usize).clamp(1, 16);
-            let sx = get_scalar(args, "spacing_x", 25.0);
-            let sy = get_scalar(args, "spacing_y", 25.0);
-            let r = get_scalar(args, "hole_diam", 6.0) * 0.5;
-            let origin = get_vec3(args, "origin", [20.0, 20.0, 0.0]);
-            let depth = get_scalar(args, "depth", 55.0);
+            let cx = (get_scalar(args, "count_x", 3.0)?.round() as usize).clamp(1, 16);
+            let cy = (get_scalar(args, "count_y", 1.0)?.round() as usize).clamp(1, 16);
+            let sx = get_scalar(args, "spacing_x", 25.0)?;
+            let sy = get_scalar(args, "spacing_y", 25.0)?;
+            let r = get_scalar(args, "hole_diam", 6.0)? * 0.5;
+            let origin = get_vec3(args, "origin", [20.0, 20.0, 0.0])?;
+            let depth = get_scalar(args, "depth", 55.0)?;
             for ix in 0..cx {
                 for iy in 0..cy {
                     let pt = [origin[0] + ix as f64 * sx, origin[1] + iy as f64 * sy, origin[2]];
@@ -623,17 +742,17 @@ fn execute_call_on_kernel(
         }
         "mirror" => {
             let base = cur_handle.ok_or("mirror requires an existing solid")?;
-            let plane_origin = get_vec3(args, "plane_origin", [0.0, 0.0, 0.0]);
-            let plane_normal = get_vec3(args, "plane_normal", [1.0, 0.0, 0.0]);
+            let plane_origin = get_vec3(args, "plane_origin", [0.0, 0.0, 0.0])?;
+            let plane_normal = get_vec3(args, "plane_normal", [1.0, 0.0, 0.0])?;
             let h = kernel.mirror_solid(base, plane_origin, plane_normal, true, &tag)?;
             Ok((h, ConstructiveOpKind::BooleanUnion, tag))
         }
         "rib" => {
             let base = cur_handle.ok_or("rib requires an existing base solid")?;
-            let w = get_scalar(args, "thickness", 6.0);
-            let len = get_scalar(args, "length", 40.0);
-            let h_rib = get_scalar(args, "height", 25.0);
-            let origin = get_vec3(args, "origin", [20.0, 37.0, 50.0]);
+            let w = get_scalar(args, "thickness", 6.0)?;
+            let len = get_scalar(args, "length", 40.0)?;
+            let h_rib = get_scalar(args, "height", 25.0)?;
+            let origin = get_vec3(args, "origin", [20.0, 37.0, 50.0])?;
             let pts = [
                 [origin[0], origin[1]],
                 [origin[0] + len, origin[1]],
@@ -646,37 +765,37 @@ fn execute_call_on_kernel(
         }
         "fillet" => {
             let base = cur_handle.ok_or("fillet requires an existing base solid")?;
-            let sel = get_selector(args, "target");
-            let r = get_scalar(args, "radius", 2.0);
+            let sel = get_selector(args, "target")?;
+            let r = get_scalar(args, "radius", 2.0)?;
             let (h, _) = kernel.apply_fillet(base, &sel, r, &tag)?;
             Ok((h, ConstructiveOpKind::Fillet, tag))
         }
         "chamfer" => {
             let base = cur_handle.ok_or("chamfer requires an existing base solid")?;
-            let sel = get_selector(args, "target");
-            let d = get_scalar(args, "distance", 1.5);
+            let sel = get_selector(args, "target")?;
+            let d = get_scalar(args, "distance", 1.5)?;
             let h = kernel.apply_chamfer(base, &sel, d, &tag)?;
             Ok((h, ConstructiveOpKind::Chamfer, tag))
         }
         "shell" => {
             let base = cur_handle.ok_or("shell requires an existing base solid")?;
-            let sel = get_selector(args, "open_faces");
-            let t = get_scalar(args, "thickness", 2.0);
+            let sel = get_selector(args, "open_faces")?;
+            let t = get_scalar(args, "thickness", 2.0)?;
             let h = kernel.apply_shell(base, &sel, t, &tag)?;
             Ok((h, ConstructiveOpKind::ShellHollow, tag))
         }
         "sheetmetal_flange" => {
-            let dx = get_scalar(args, "length", 120.0);
-            let dy = get_scalar(args, "width", 80.0);
-            let t = get_scalar(args, "thickness", 2.0);
+            let dx = get_scalar(args, "length", 120.0)?;
+            let dy = get_scalar(args, "width", 80.0)?;
+            let t = get_scalar(args, "thickness", 2.0)?;
             let h = kernel.create_box(dx, dy, t, "sheetmetal_flange")?;
             Ok((h, ConstructiveOpKind::SheetMetalFlange, "sheetmetal_flange".into()))
         }
         "loft_g3" | "blend_surface" => {
-            let w0 = get_scalar(args, "width", 100.0);
-            let d0 = get_scalar(args, "depth", 60.0);
-            let h = get_scalar(args, "height", 40.0);
-            let taper = get_scalar(args, "taper", 0.65);
+            let w0 = get_scalar(args, "width", 100.0)?;
+            let d0 = get_scalar(args, "depth", 60.0)?;
+            let h = get_scalar(args, "height", 40.0)?;
+            let taper = get_scalar(args, "taper", 0.65)?;
             let s0 = vec![[0.0, 0.0, 0.0], [w0, 0.0, 0.0], [w0, d0, 0.0], [0.0, d0, 0.0]];
             let s1 = vec![
                 [w0 * (1.0 - taper) * 0.5, d0 * (1.0 - taper) * 0.5, h * 0.5],
@@ -721,7 +840,58 @@ fn compute_step_hash(prev: u64, op_name: &str, args: &[(String, EvalVal)]) -> u6
             }
             EvalVal::Text(s) => s.hash(&mut h),
             EvalVal::Selector(sel) => format!("{:?}", sel).hash(&mut h),
+            // Cross-entity references (T12.1): the identity of the referenced
+            // solid takes part in the hash. The kernel allocates a fresh,
+            // monotonically increasing handle on every recomputation, so a
+            // changed upstream feature yields a different handle and thereby
+            // a different hash for every downstream step that consumes it —
+            // the incremental cache can never serve a stale boolean.
+            EvalVal::Solid(handle) => handle.hash(&mut h),
         }
     }
     h.finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The step hash must depend on solid-reference identity. If `Solid` were
+    /// folded as a constant (or skipped), a downstream boolean consuming a
+    /// mutated parent would hash identically and be served stale from the
+    /// incremental cache.
+    #[test]
+    fn test_solid_reference_participates_in_step_hash() {
+        let args = |handle: u64| {
+            vec![
+                ("base".to_string(), EvalVal::Solid(handle)),
+                ("tool".to_string(), EvalVal::Solid(90)),
+                ("depth".to_string(), EvalVal::Scalar(12.0)),
+            ]
+        };
+        let h_a = compute_step_hash(0x5EED, "boolean_subtract", &args(7));
+        let h_b = compute_step_hash(0x5EED, "boolean_subtract", &args(8));
+        assert_ne!(
+            h_a, h_b,
+            "distinct solid handles must produce distinct step hashes (Solid must not hash as a constant)"
+        );
+        assert_eq!(
+            h_a,
+            compute_step_hash(0x5EED, "boolean_subtract", &args(7)),
+            "hashing must be deterministic so an unchanged module still hits the cache"
+        );
+    }
+
+    /// A solid reference must never be silently read as a scalar default.
+    #[test]
+    fn test_solid_reference_is_not_coerced_to_scalar() {
+        let args = vec![("radius".to_string(), EvalVal::Solid(3))];
+        let err = get_scalar(&args, "radius", 2.0).expect_err("a solid reference is not a scalar");
+        assert!(
+            err.contains("radius") && err.contains("solid reference"),
+            "type mismatch must be explicit, got: {err}"
+        );
+        // An absent argument still falls back to the documented default.
+        assert_eq!(get_scalar(&args, "depth", 60.0).expect("absent arg uses default"), 60.0);
+    }
 }
