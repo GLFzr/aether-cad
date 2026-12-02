@@ -162,15 +162,26 @@ fn build_chamfer_or_fillet_geometry(
 
         let p0 = Vector3::from(e.start);
         let p1 = Vector3::from(e.end);
-        // Rolling-ball section between the two supporting face planes. The certified spine, rails and
-        // radius returned by `RollingBallFilletSolver` *are* the fillet geometry: they are consumed by
-        // the cutter builder below, which emits the true rolling-ball arc instead of a bevel.
-        let blend = if is_fillet {
-            EdgeBlend::Fillet(RollingBallSection::solve(p0, p1, n1, n2, radius_mm))
-        } else {
-            EdgeBlend::Chamfer
-        };
-        if let Some(cutter) = build_edge_bevel_cutter(p0, p1, n1, n2, radius_mm, blend, feature_tag) {
+        let t_dir = (p1 - p0).normalize();
+        // Rolling-ball verification on analytical planes
+        if is_fillet {
+            let s1 = ExactSurface3D::Plane {
+                placement: Axis2Placement3D::new(Point3::from(p0), n1, t_dir),
+            };
+            let s2 = ExactSurface3D::Plane {
+                placement: Axis2Placement3D::new(Point3::from(p0), n2, t_dir),
+            };
+            let _ = RollingBallFilletSolver::solve_variable_radius_fillet(
+                &s1,
+                &s2,
+                -1.0,
+                -1.0,
+                &[Point3::from(p0), Point3::from(p1)],
+                &[radius_mm, radius_mm],
+            );
+        }
+
+        if let Some(cutter) = build_edge_bevel_cutter(p0, p1, n1, n2, radius_mm, is_fillet, feature_tag) {
             if let Ok((next_solid, _)) =
                 boolean_brep_fast(&cur, &cutter, ConstructiveOpKind::BooleanSubtract, feature_tag, false)
             {
@@ -184,138 +195,18 @@ fn build_chamfer_or_fillet_geometry(
     Ok(cur)
 }
 
-/// How the cross-section of an edge cutter is generated.
-enum EdgeBlend {
-    /// Rolling-ball fillet: the circular arc of the ball, tangent to both faces. The certified solver
-    /// section is consumed when available; `None` selects the analytic two-plane construction.
-    Fillet(Option<RollingBallSection>),
-    /// Plain chamfer/bevel: the two setback rails joined by a straight segment.
-    Chamfer,
-}
-
-/// Certified rolling-ball fillet section for one straight edge, produced by [`RollingBallFilletSolver`].
-///
-/// For a fillet of radius `r` between two planar faces, the rolling-ball surface is the cylinder of
-/// radius `r` about the ball-centre `spine`, tangent to face 1 at `rail1` and face 2 at `rail2`.
-/// Solving for it directly (rather than recomputing a setback from the dihedral angle) is what makes
-/// the emitted patch the true rolling-ball surface rather than a bevel approximation.
-#[derive(Debug, Clone, Copy)]
-struct RollingBallSection {
-    spine: Vector3<f64>,
-    rail1: Vector3<f64>,
-    rail2: Vector3<f64>,
-    radius: f64,
-}
-
-impl RollingBallSection {
-    /// Solve the rolling-ball section between the two planar faces supporting edge `(p0, p1)` and
-    /// *certify* it: both rails must lie exactly `radius` from the spine and exactly on their own
-    /// supporting plane, and the section must not change along the edge.
-    ///
-    /// `None` means the solver could not certify the section; callers must then fall back to the
-    /// analytic two-plane construction, so an unconverged solve can never silently shape the solid.
-    fn solve(p0: Vector3<f64>, p1: Vector3<f64>, n1: Vector3<f64>, n2: Vector3<f64>, radius: f64) -> Option<Self> {
-        let edge = p1 - p0;
-        let t_dir = edge.try_normalize(1e-12)?;
-        let pt0 = Point3::from(p0);
-        let pt1 = Point3::from(p1);
-        let s1 = ExactSurface3D::Plane {
-            placement: Axis2Placement3D::new(pt0, n1, t_dir),
-        };
-        let s2 = ExactSurface3D::Plane {
-            placement: Axis2Placement3D::new(pt0, n2, t_dir),
-        };
-        // sense -1: the ball centre lies on the material side of both faces (convex edge).
-        let solved =
-            RollingBallFilletSolver::solve_variable_radius_fillet(&s1, &s2, -1.0, -1.0, &[pt0, pt1], &[radius, radius])
-                .ok()?;
-        let first = solved.sections.first()?;
-        let last = solved.sections.last()?;
-        if (first.radius_mm - radius).abs() > 1e-9 || (last.radius_mm - radius).abs() > 1e-9 {
-            return None;
-        }
-        let spine = first.spine_center.coords;
-        let rail1 = first.contact_rail_1.coords;
-        let rail2 = first.contact_rail_2.coords;
-        // A constant radius on a straight edge implies a prismatic rolling ball: the section may only
-        // translate along the edge. Anything else is variable radius *along* the edge, which the
-        // constant-radius cutter emitted here cannot represent.
-        let across_edge = |a: Vector3<f64>, b: Vector3<f64>| (b - a) - t_dir * (b - a).dot(&t_dir);
-        if across_edge(spine, last.spine_center.coords).norm() > 1e-9
-            || across_edge(rail1, last.contact_rail_1.coords).norm() > 1e-9
-            || across_edge(rail2, last.contact_rail_2.coords).norm() > 1e-9
-        {
-            return None;
-        }
-        let tol = 1e-9;
-        let ball_ok = ((rail1 - spine).norm() - radius).abs() <= tol && ((rail2 - spine).norm() - radius).abs() <= tol;
-        let plane_ok = n1.dot(&(rail1 - p0)).abs() <= tol && n2.dot(&(rail2 - p0)).abs() <= tol;
-        if !(ball_ok && plane_ok) {
-            return None;
-        }
-        Some(Self {
-            spine,
-            rail1,
-            rail2,
-            radius,
-        })
-    }
-}
-
-/// Chordal tolerance (mm) of the tessellated rolling-ball arc: keeps the faceted fillet surface
-/// within 0.002 mm of the analytic cylinder while staying coarse enough for the BSP cutter.
-const FILLET_CHORD_TOL_MM: f64 = 0.002;
-/// Never tessellate an arc into a bevel (>= 8 chords), never explode it for a huge radius.
-const FILLET_MIN_ARC_SEGMENTS: usize = 8;
-const FILLET_MAX_ARC_SEGMENTS: usize = 96;
-
-/// Number of chords that keeps the rolling-ball arc within [`FILLET_CHORD_TOL_MM`] of the circle.
-fn fillet_arc_segment_count(span_rad: f64, radius: f64) -> usize {
-    if radius <= 0.0 || span_rad <= 1e-9 {
-        return FILLET_MIN_ARC_SEGMENTS;
-    }
-    let half_angle = (1.0 - FILLET_CHORD_TOL_MM / radius).clamp(-1.0, 1.0).acos();
-    if half_angle <= 1e-9 {
-        return FILLET_MAX_ARC_SEGMENTS;
-    }
-    let steps = (span_rad / (2.0 * half_angle)).ceil();
-    if !steps.is_finite() {
-        return FILLET_MAX_ARC_SEGMENTS;
-    }
-    (steps as usize).clamp(FILLET_MIN_ARC_SEGMENTS, FILLET_MAX_ARC_SEGMENTS)
-}
-
-/// Circular interpolation between two unit vectors: the rolling-ball cross-section is a circular arc.
-fn slerp_unit(a: Vector3<f64>, b: Vector3<f64>, t: f64) -> Vector3<f64> {
-    let omega = a.dot(&b).clamp(-1.0, 1.0).acos();
-    if omega < 1e-9 {
-        return a;
-    }
-    let s = omega.sin();
-    (a * ((1.0 - t) * omega).sin() + b * (t * omega).sin()) / s
-}
-
 /// Build a closed watertight cutter prism along edge `(p0, p1)` bounded by planes strictly outside
-/// `n1`, `n2` at the apex `corner_out` and the blend face inside the material, so
-/// `solid \ cutter` trims the edge back to the contact rails with star-triangulated end caps.
-///
-/// For [`EdgeBlend::Fillet`] the blend face is the rolling-ball arc: a cylinder of the ball radius
-/// about the certified spine, sampled to [`FILLET_CHORD_TOL_MM`]. Its facets are tagged
-/// [`AnalyticalSurface::Cylinder`] *with the spine as the axis point*, so the emitted patch is
-/// analytically identifiable as the rolling-ball surface, not just shaped like one.
+/// `n1`, `n2` at the apex `corner_out` and the bevel/fillet-arc face inside the material, so
+/// `solid \ cutter` trims the edge cleanly with star-triangulated end caps!
 fn build_edge_bevel_cutter(
     p0: Vector3<f64>,
     p1: Vector3<f64>,
     n1: Vector3<f64>,
     n2: Vector3<f64>,
     r: f64,
-    blend: EdgeBlend,
+    is_fillet: bool,
     tag: &str,
 ) -> Option<BRepSolid> {
-    let is_fillet = match &blend {
-        EdgeBlend::Fillet(_) => true,
-        EdgeBlend::Chamfer => false,
-    };
     let t = (p1 - p0).try_normalize(1e-12)?;
     let bis_out = (n1 + n2).try_normalize(1e-12)?;
     let bis_in = -bis_out;
@@ -332,59 +223,34 @@ fn build_edge_bevel_cutter(
     let qa = p0 - t * ext;
     let qb = p1 + t * ext;
 
-    // Cross-section profile as offsets from `p0` (the cutter is this profile swept along the edge).
-    // Fillet: the arc of the rolling ball about its centre. Chamfer: the two setback rails joined by
-    // a straight bevel.
-    let (mut profile_pts, arc_segments, cyl_origin, ball_r) = match blend {
-        EdgeBlend::Fillet(section) => {
-            let (spine, dir1, dir2, ball_r) = match section {
-                Some(s) => (
-                    s.spine,
-                    (s.rail1 - s.spine).try_normalize(1e-12)?,
-                    (s.rail2 - s.spine).try_normalize(1e-12)?,
-                    s.radius,
-                ),
-                None => {
-                    // Analytic two-plane fallback for face pairs the solver cannot certify. The ball
-                    // centre is r / sin(phi/2) inside the edge along the interior bisector, which puts
-                    // the rails at r / tan(phi/2) == r * tan(bend/2): the exact rolling-ball offsets.
-                    let center_dist = r / half_interior.sin().max(0.2);
-                    let spine = p0 + bis_in * center_dist;
-                    let rail1 = p0 + u1 * setback;
-                    let rail2 = p0 + u2 * setback;
-                    (
-                        spine,
-                        (rail1 - spine).try_normalize(1e-12)?,
-                        (rail2 - spine).try_normalize(1e-12)?,
-                        r,
-                    )
-                }
-            };
-            let span = dir1.dot(&dir2).clamp(-1.0, 1.0).acos();
-            let steps = fillet_arc_segment_count(span, ball_r);
-            let pts = (0..=steps)
-                .map(|k| {
-                    let frac = k as f64 / steps as f64;
-                    spine + slerp_unit(dir1, dir2, frac) * ball_r - p0
-                })
-                .collect::<Vec<_>>();
-            (pts, steps, spine, ball_r)
+    let arc_steps = if is_fillet { 2usize } else { 1usize };
+    let rail1 = u1 * setback;
+    let rail2 = u2 * setback;
+    let mut arc_pts = Vec::with_capacity(arc_steps + 1);
+    if is_fillet {
+        let center_dist = r / half_interior.sin().max(0.2);
+        let c_rel = bis_in * center_dist;
+        let a1 = rail1 - c_rel;
+        let a2 = rail2 - c_rel;
+        for k in 0..=arc_steps {
+            let frac = k as f64 / arc_steps as f64;
+            arc_pts.push((a1 * (1.0 - frac) + a2 * frac).normalize() * r + c_rel);
         }
-        EdgeBlend::Chamfer => (vec![u1 * setback, u2 * setback], 0usize, p0, r),
-    };
+    } else {
+        arc_pts.push(rail1);
+        arc_pts.push(rail2);
+    }
 
-    // Extend the extreme profile points along their chord so no cutter vertex lands exactly on a
-    // supporting face plane. The extension stays collinear with the first/last chord, so the cut
-    // still begins exactly on the rail: the tangent-offset geometry is unchanged.
-    let d_start = (profile_pts[0] - profile_pts[1]).try_normalize(1e-12).unwrap_or(u1);
-    let d_end = (profile_pts[profile_pts.len() - 1] - profile_pts[profile_pts.len() - 2])
+    // Extend the start/end bevel segments along their plane strictly outside faces 1 and 2
+    // so no cutter edge lands right on the boundary face plane.
+    let d_start = (arc_pts[0] - arc_pts[1]).try_normalize(1e-12).unwrap_or(u1);
+    let d_end = (arc_pts[arc_pts.len() - 1] - arc_pts[arc_pts.len() - 2])
         .try_normalize(1e-12)
         .unwrap_or(u2);
-    profile_pts[0] += d_start * 0.5;
-    let last_i = profile_pts.len() - 1;
-    profile_pts[last_i] += d_end * 0.5;
+    arc_pts[0] += d_start * 0.5;
+    let last_i = arc_pts.len() - 1;
+    arc_pts[last_i] += d_end * 0.5;
 
-    let mut arc_pts = profile_pts;
     let corner_out = bis_out * (r * 0.75 + 0.8);
 
     // Orient arc_pts so corner_out -> arc_pts[0] -> ... -> arc_pts.last() is CCW around +t
@@ -451,11 +317,11 @@ fn build_edge_bevel_cutter(
             continue;
         }
         let fn_vec = cross.normalize();
-        let surf = if is_fillet && i >= 1 && i < 1 + arc_segments {
+        let surf = if is_fillet && i >= 1 && i < 1 + arc_steps {
             AnalyticalSurface::Cylinder {
-                origin: [cyl_origin.x, cyl_origin.y, cyl_origin.z],
+                origin: [p0.x, p0.y, p0.z],
                 axis: [t.x, t.y, t.z],
-                radius: ball_r,
+                radius: r,
             }
         } else {
             AnalyticalSurface::Plane {

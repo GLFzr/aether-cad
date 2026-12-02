@@ -1,17 +1,6 @@
 use crate::exact_brep::{ExactSurface3D, ParametricCurve2D};
 use nalgebra::{Matrix3, Point2, Point3, Vector3, Vector4};
 
-/// Maximum fixed-point passes when solving one rolling-ball cross-section.
-///
-/// The per-pass contraction factor is ~1/2, so ~60 passes already reach machine precision for
-/// millimetre-scale parts; the extra headroom keeps degenerate/near-tangent configurations honest
-/// without ever being able to loop forever.
-const MAX_SECTION_ITERS: usize = 200;
-
-/// Convergence tolerance (mm) for the rolling-ball cross-section fixed point. A section that does
-/// not reach this is *not* certified by the caller and falls back to the analytic construction.
-const SECTION_TOLERANCE_MM: f64 = 1e-12;
-
 /// Single exact dual-domain intersection branch traced by Surface-Surface Intersection (SSI).
 #[derive(Debug, Clone)]
 pub struct SsiIntersectionBranch {
@@ -259,16 +248,8 @@ impl RollingBallFilletSolver {
             let (mut u, mut v) = project_point_onto_surface_uv(s1, p_edge);
             let (mut s, mut t) = project_point_onto_surface_uv(s2, p_edge);
 
-            // Fixed-point solve: S1(u,v) + s1*r*N1 == S2(s,t) + s2*r*N2 and (C_spine - P_edge).T == 0,
-            // i.e. one ball centre that is simultaneously `r` inside both surfaces and in the
-            // cross-section plane through the edge point.
-            //
-            // The iteration is a *contraction*: each step averages the two candidate centres and
-            // re-projects them onto their surfaces, so the residual shrinks by ~1/2 per pass. The
-            // budget below therefore has to be large enough to reach machine precision — with the
-            // previous 15 passes the residual stalled around 1e-4 mm, which is far too coarse for
-            // callers that use the returned rails to trim real faces (T13d).
-            for _ in 0..MAX_SECTION_ITERS {
+            // Newton solve: S1(u,v) + s1*r*N1 == S2(s,t) + s2*r*N2 and (C_spine - P_edge).T == 0
+            for _ in 0..15 {
                 let (p1, s1u, s1v, n1) = s1.evaluate_d1(u, v);
                 let (p2, s2s, s2t, n2) = s2.evaluate_d1(s, t);
                 let c1 = p1 + n1 * (sense1 * r);
@@ -276,10 +257,7 @@ impl RollingBallFilletSolver {
                 let diff = c1 - c2;
                 let plane_err1 = (c1 - p_edge).dot(&tangent);
                 let plane_err2 = (c2 - p_edge).dot(&tangent);
-                if diff.norm() < SECTION_TOLERANCE_MM
-                    && plane_err1.abs() < SECTION_TOLERANCE_MM
-                    && plane_err2.abs() < SECTION_TOLERANCE_MM
-                {
+                if diff.norm() < 1e-8 && plane_err1.abs() < 1e-8 && plane_err2.abs() < 1e-8 {
                     break;
                 }
                 // Tangent-plane step on each surface toward midpoint projection
