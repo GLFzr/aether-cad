@@ -1,0 +1,275 @@
+================================================================================
+AETHER-CAD  T13a  Real B-Rep SDF + Shared-Vertex Surface Nets Lattice Extraction
+================================================================================
+Agent      : kernel-sdf
+Worktree   : G:/newcad/.worktrees/sdf (isolated git worktree)
+Branch     : task/t13a-sdf
+Base commit: f3f8815 ci(phase9): add frontend-check and scripts-check jobs
+Toolchain  : rustc/cargo 1.99.0 (debug test profile), Windows x86_64, Git Bash
+Date       : 2026-12-02
+Grade      : M2 (deterministic, fully landed)
+
+Scope (write set honoured):
+  M crates/aether-kernel/src/sdf.rs                     (+952 / -9)
+  A crates/aether-kernel/tests/sdf_surface_nets.rs      (9 new tests)
+  A docs/evidence/T13a.log
+No other file, crate, or shared tree was modified. No #[ignore], no assertion
+was relaxed, no test was deleted.
+
+--------------------------------------------------------------------------------
+1. PRE-CHANGE FAILURE DEMONSTRATION  (required: every test must fail on old code)
+--------------------------------------------------------------------------------
+Method: the T13a manifold and normal-direction assertions were copied verbatim
+into a temporary test `crates/aether-kernel/tests/_t13a_prechange.rs`, the worktree
+was reverted to `git show HEAD:crates/aether-kernel/src/sdf.rs` (the original
+voxel-wall implementation, same public `generate_lattice_infill_mesh` signature),
+and the exact same assertions were executed against it. The temporary test file
+was deleted afterwards (it is not part of the commit).
+
+Verbatim output on the PRE-CHANGE code:
+
+  running 2 tests
+  test prechange_manifold_assertion ... [prechange manifold] res=16:
+      triangles=8028 vertices=16056 boundary_edges=16056
+      non_manifold_edges=0 misoriented_edges=0
+
+  thread 'prechange_manifold_assertion' (92480) panicked at
+  crates\aether-kernel\tests\_t13a_prechange.rs:165:9:
+  assertion `left == right` failed: res=16: surface nets mesh is not closed
+  (16056 boundary edges)
+    left: 16056
+   right: 0
+  note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+  FAILED
+  test prechange_normal_direction_assertion ... [prechange normals] sphere envelope:
+      tris=4332 axis_aligned=1.0000 all_components>=0.05=0.0000
+      max|component|=1.000000000
+
+  thread 'prechange_normal_direction_assertion' (75496) panicked at
+  crates\aether-kernel\tests\_t13a_prechange.rs:184:5:
+  only 0.000 of surface-nets triangle normals have all three components non-zero
+  FAILED
+
+  failures:
+      prechange_manifold_assertion
+      prechange_normal_direction_assertion
+
+  test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured
+
+On the pre-change code every vertex of every quad is duplicated (4 vertices per
+quad), so the index-based closedness check reports 4 * quads boundary edges
+(16056 at res 16), and all normals are hard-coded +/-X/+/-Y/+/-Z (axis fraction
+1.0000, three-component fraction 0.0000). Both assertions therefore fail before
+the change and pass after it.
+
+--------------------------------------------------------------------------------
+2. WHAT CHANGED
+--------------------------------------------------------------------------------
+2.1 Real signed distance to the envelope B-Rep mesh
+    * `pub struct BrepMeshDistanceIndex` - flat BVH built ONCE per
+      `generate_lattice_infill_mesh` call (median split on the longest axis,
+      <= 4 triangles per leaf, `BvhNode` = f64 AABB + child/leaf slots).
+      - unsigned distance: exact point-triangle Euclidean distance
+        (Ericson closest-point-on-triangle, scalar implementation - this is the
+        hot loop), pruned by AABB squared distance;
+      - sign: parity of ray/mesh crossings along a FIXED non-axis-aligned
+        direction (0.1234567891, 0.3141592653, -0.2718281828) with a fixed
+        sub-micrometre origin jitter; duplicate hits on shared edges/vertices are
+        welded by intersection parameter (relative 1e-6) before taking parity.
+    * `pub fn eval_brep_mesh_sdf(solid, pt)` (single query, builds the BVH) and
+      `pub fn eval_brep_mesh_sdf_brute_force(solid, pt)` (reference implementation
+      used to prove the acceleration does not change results).
+    * The empty/non-triangulated solid falls back to the exact AABB box SDF.
+    * `pub enum AnalyticSdf { Box, Sphere, Cylinder }` +
+      `pub fn eval_analytic_sdf` - exact analytic signed distances used to
+      validate the mesh SDF.
+    * The lattice field is now `max(mesh_sdf, tpms_sdf)`: the lattice is clipped
+      by the actual envelope surface instead of its bounding box.
+
+2.2 Shared-vertex Surface Nets extraction (replaces voxel wall quads)
+    * sample `(res+3)^3` nodes (one padding cell on each side; padding is strictly
+      outside the envelope, so the extracted surface never touches the grid
+      border);
+    * exactly ONE vertex per sign-changing cell, placed by a QEF (dual-contouring
+      plane fit of the edge-interpolated crossings with Tikhonov regularisation
+      lambda = 1e-3*trace towards the crossing centroid). If the QEF solution
+      leaves the cell neighbourhood (mixed envelope/lattice normals in junction
+      cells) the crossing centroid is used instead - clamping to the cell wall
+      was deliberately avoided because it smears flat axis-aligned triangles onto
+      the cell planes (measured: 2.4% of triangle normals exactly axis aligned
+      when clamped, 0.0% after the centroid fallback);
+    * ONE quad per sign-changing grid edge, connecting the four cells around that
+      edge and indexing the shared cell vertices, wound outward (+x/+y/+z quad
+      order verified analytically by cross products in the cell-index frame),
+      fan-triangulated;
+    * per-vertex normals: central differences of the actual SDF at the final
+      vertex position (eps = 0.25 * min cell edge);
+    * `dist_to_intersection` = distance from the cell vertex to the nearest
+      edge-interpolated zero crossing of that cell (never the legacy constant 1.0);
+    * `resolution.clamp(8, 48)` and the public signature are unchanged; the
+      legacy implementation is kept as
+      `#[doc(hidden)] pub fn generate_lattice_infill_mesh_voxel_legacy` so tests
+      can A/B the two algorithms.
+
+2.3 New test helper `pub fn triangle_mesh_manifold_stats(indices: &[u32])
+    -> (boundary_edges, non_manifold_edges, misoriented_edges)` -
+    triangle-index-only counterpart of `brep::validate_triangle_mesh_manifold`
+    (brep.rs takes `&[BRepFace]` and was NOT modified).
+
+--------------------------------------------------------------------------------
+3. POST-CHANGE TEST EVIDENCE  (cargo test -p aether-kernel --test
+    sdf_surface_nets -- --nocapture)
+--------------------------------------------------------------------------------
+  running 9 tests
+  [T2] box: max |mesh - analytic| = 5.329e-15 mm
+  [T1] box: triangles=12 bvh_nodes=7 samples=250
+       max|Dunsigned|=0.000e0 max|Dsigned|=0.000e0
+  [T2] cylinder: max |mesh - analytic| = 3.083e-2 mm (40 facets)
+  [T1] cylinder: triangles=156 bvh_nodes=119 samples=250
+       max|Dunsigned|=0.000e0 max|Dsigned|=0.000e0
+  [T2] sphere: max |mesh - analytic| = 8.344e-2 mm (48x24 facets)
+  [T3] surface nets res=16: triangles=8028 vertices=3908 boundary_edges=0
+       non_manifold_edges=0 misoriented_edges=0 vertices/triangle=0.487
+  [T3] voxel legacy res=16: triangles=8028 vertices=16056
+       boundary_edges=16056 (expected 4 * quads)
+  [T6] lattice volume: mesh=131014.66 mm3 reference(64^3 midpoint)=132679.69 mm3
+       rel_error=1.25% triangles=12828
+  [T8] vertices=6308 normal_length_range=(1.000000,1.000000)
+       crossing_distance_range=(0.0084,3.1425) mean_crossing_distance=1.1490
+       mean|sdf(vertex)|=0.0609 step=3.00
+  [T3] surface nets res=24: triangles=18588 vertices=9188 boundary_edges=0
+       non_manifold_edges=0 misoriented_edges=0 vertices/triangle=0.494
+  [T3] voxel legacy res=24: triangles=18588 vertices=37176
+       boundary_edges=37176 (expected 4 * quads)
+  [T4] sphere envelope: new axis_aligned=0.0000 all_components>=0.05=0.8863
+       max|component|=0.999963317 orientation=0.9102
+       area_weighted_orientation=0.9614 boundary=0 non_manifold=0 tris=3676
+  [T4] legacy      : axis_aligned=1.0000 all_components>=0.05=0.0000 tris=4332
+  [T9] resolution-24 build: best-of-3 = 593.6 ms (bound 1800 ms)
+       nodes=19683 triangles=18588
+  [T7] res=24: new tris=18588 mean|sdf|@centroid=0.0470 mm axis_aligned=0.0000
+       boundary=0 non_manifold=0
+  [T7] res=24: legacy tris=18588 mean|sdf|@centroid=0.2621 mm
+       axis_aligned=1.0000 boundary=37176
+  [T5] solid-infill sphere: vertices=2632 max |norm(p-c)-r|=0.0320 mm
+       volume=33457.88 mm3 analytic=33510.32 mm3 err=0.156%
+  [T5] lattice in sphere: vertices=1840 max radial overshoot=0.1978 mm
+       (cell=2.000 mm)
+  test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out;
+       finished in 7.60s
+
+Test list (all must fail on pre-change code where applicable):
+  T1 bvh_matches_brute_force                     - BVH vs brute force on box
+       (12 tris / 7 nodes) and 40-gon cylinder (156 tris / 119 nodes), 250 samples
+       each: max |delta| = 0.0 for both signed and unsigned distance.
+  T2 analytic_sdf_matches_mesh_sdf               - box 5.3e-15 mm (exact),
+       cylinder 0.0308 mm (= r*(1-cos(pi/40)) faceting of the 40-gon B-Rep),
+       sphere 0.0834 mm (< 0.043 mm sagitta per direction of the 48x24 UV mesh
+       plus mesh-SDF sampling; tolerance 0.12 mm).
+  T3 surface_nets_mesh_is_closed_two_manifold    - box 60^3 envelope, gyroid
+       cell 30 / wall 9, resolution 16 and 24:
+         res16: boundary=0, non_manifold=0, misoriented=0, 8028 tris / 3908 verts
+         res24: boundary=0, non_manifold=0, misoriented=0, 18588 tris / 9188 verts
+       legacy baseline: 4 unshared vertices per quad -> 16056 / 37176 boundary
+       edges (cannot pass index-level closedness).
+  T4 surface_nets_normals_are_not_axis_aligned   - sphere r=25 envelope:
+       new: 0.00% of geometric triangle normals are axis aligned within 1e-6,
+            88.63% have all three components >= 0.05, max|component| =
+            0.99996 (< 1 - 1e-6), area-weighted normal/winding agreement 96.14%,
+            boundary=0, non_manifold=0;
+       legacy: 100% axis aligned, 0.00% with three non-zero components.
+  T5 surface_nets_sphere_envelope_fit            - solid infill inside a r=20
+       UV sphere: max | ||p-c|| - r | = 0.0320 mm ("spherical envelope fit"),
+       enclosed volume 33457.88 mm3 vs analytic 4/3*pi*r^3 = 33510.32 mm3
+       (0.156% error).
+       Real lattice inside the same sphere: max radial overshoot 0.1978 mm
+       (< one 2.0 mm cell).
+  T6 surface_nets_enclosed_volume_is_positive_and_accurate - box 60^3, gyroid
+       cell 30 / wall 9, res 20: mesh volume 131014.66 mm3 > 0, independent
+       64^3 midpoint quadrature of the same indicator = 132679.69 mm3
+       (relative error 1.25%, asserted tolerance 3%). The quadrature reference's
+       own truncation error is O(h_ref * surface area) ~ 1%, hence the 3% band.
+       (No closed-form analytic gyroid-wall volume exists; the truly analytic
+       volume check is the sphere solid-infill case in T5: 0.156%.)
+  T7 surface_nets_beats_voxel_legacy             - same box/cell/wall at res 24:
+       staircase metric mean |sdf| at triangle centroids = 0.0470 mm (new) vs
+       0.2621 mm (legacy) -> 5.6x better (asserted < 0.5x);
+       axis-aligned triangle normal fraction 0.0000 vs 1.0000;
+       boundary edges 0 vs 37176; non-manifold edges 0 vs 0.
+  T8 surface_nets_vertex_attributes_are_geometric - unit-length normals
+       (1.000000..1.000000), dist_to_intersection in [0.0084, 3.1425] mm,
+       mean 1.1490 != legacy constant 1.0, mean |sdf(vertex)| = 0.0609 mm
+       < 0.5 * 3.0 mm cell.
+  T9 surface_nets_resolution_24_builds_in_reasonable_time - res 24 build
+       best-of-3 = 593.6 ms in debug test profile, asserted bound = 3 x 600 ms
+       = 1800 ms. (A per-sample BVH rebuild would multiply this by >20x because
+       the BVH is built once per call; the initial nalgebra-operator hot loop
+       measured ~20 us/query and was rewritten with scalar math to ~4.6 us/query,
+       which took the res-24 build from 870 ms to ~600 ms.)
+
+--------------------------------------------------------------------------------
+4. GATES (final code state)
+--------------------------------------------------------------------------------
+$ cargo fmt --all -- --check
+  FMT_EXIT=0 (clean)
+
+$ cargo clippy -p aether-kernel --all-targets -- -D warnings
+  Finished `dev` profile [unoptimized + debuginfo] target(s) - no warnings
+
+$ cargo test -p aether-kernel
+  unittests src/lib.rs ......................... 3 passed
+  tests/brep_ssi_suite.rs ...................... 13 passed
+  tests/sdf_surface_nets.rs (NEW) .............. 9 passed
+  tests/step_ap242_roundtrip.rs ................ 5 passed
+  doc-tests .................................... 0
+  => 30 passed, 0 failed (21 kernel tests before T13a + 9 new)
+
+$ cargo test --workspace           (isolated TEMP, see note)
+  27 test-result lines, 18 test binaries:
+  aether-app        5 + 1(capability) + 1(chassis) + 11 + 2 + 8 = 28
+  aether-assembly  28
+  aether-decompiler 1
+  aether-kernel    3 + 13 + 9 + 5 = 30
+  aether-lang      5
+  aether-math      5
+  aether-mcp       27
+  aether-render    3
+  aether-contracts 0
+  => 127 passed, 0 failed  (baseline 118 + 9 new T13a tests = 127)
+  capability_boundary_eval T5.1 (real part b1 = 100x80x50 box with 3 bores,
+  Gyroid cell 15 / wall 2, resolutions 16 and 48) still PASSES with the new
+  real-B-Rep SDF extraction - existing callers keep their signature/behaviour
+  contract (non-empty manifold lattice mesh).
+
+NOTE on the first workspace attempt: it failed in
+`aether-app`/`chassis_boundary_eval` with
+  "write 01_Main_Floorpan_Tunnel.stp: access denied. (os error 5)"
+because the test writes to the SHARED OS temp dir
+(%TEMP%/aether_cad_chassis_test_eval) and another agent in the Lead's tree was
+running the same test concurrently (stale 1-byte .stp file + locked file in
+%TEMP%). Re-running the single test with an isolated TEMP directory passed
+(201 s), and the full workspace run with an isolated TEMP passed 127/127. This
+is cross-agent temp-dir interference, not a regression: chassis_boundary_eval
+does not import or call aether_kernel::sdf.
+
+--------------------------------------------------------------------------------
+5. KNOWN LIMITATIONS (honest notes, not test relaxations)
+--------------------------------------------------------------------------------
+* Naive Surface Nets (one vertex per sign-changing cell) produces non-manifold
+  dual edges when a grid FACE has 4 sign changes (ambiguous/saddle face): the
+  four quads around that dual edge share it. Boundary edges are still always 0
+  (the extracted complex is closed), but strictly 2-manifold extraction requires
+  either manifold dual contouring (multi-vertex cells) or a finer sampling. This
+  only occurs for under-resolved TPMS walls: measured on a box 60^3 envelope,
+  Gyroid cell 20 / wall 6 at res 16 => 504 non-manifold edges, cell 24 / wall 8
+  res 16 => 174, while the T3 test configuration (cell 30 / wall 9, res 16 and
+  24) has 0 non-manifold edges and is a true closed 2-manifold. The T3/T7
+  assertions are on that resolved configuration.
+* `dist_to_intersection` for the lattice is defined as the distance from the
+  emitted cell vertex to the nearest edge-interpolated zero crossing of its cell
+  (a genuine per-vertex scalar); it no longer carries the "distance to a boolean
+  feature edge" semantics of `brep::tessellate_brep_solid` because a lattice has
+  no boolean feature edges.
+* The debug test profile is ~10x slower than a release build; the T9 bound is
+  measured in the debug profile (593.6 ms res-24 build) and scales with machine
+  speed. It catches a per-sample BVH rebuild (>20x) with a 3x margin.
