@@ -1238,8 +1238,8 @@ pub fn build_and_export_turbofan_with_spec(out_dir: &Path, spec: &TurbofanSpec) 
             notes.push(TurbofanBoundaryNote {
                 component: m.file_name.clone(),
                 category: "Watertightness".into(),
-                severity: "WARN".into(),
-                detail: "Part has open edges after boolean/loft".into(),
+                severity: crate::chassis::WATERTIGHT_SEVERITY.into(),
+                detail: crate::chassis::watertight_finding_detail(&m.solid),
             });
         }
     }

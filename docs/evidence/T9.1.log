@@ -1,0 +1,255 @@
+================================================================================
+T9.1 - 18_Rear_Upright_LH watertightness: root cause, kernel fix, evidence
+AETHER-CAD   worktree G:/newcad/.worktrees/watertight   branch task/t9.1-watertight
+Harness: Rust 1.99.0, Git Bash on Windows, 2026-12-02
+================================================================================
+
+0. ENVIRONMENT NOTE (needed to reproduce the test gates)
+--------------------------------------------------------------------------------
+This session's host sandbox denies file *creation* under C:\Users\...\AppData\Local\Temp
+for spawned test binaries, so `cargo test` fails with
+  "mkdir chassis parts: access denied (os error 5)"
+  "write 01_Main_Floorpan_Tunnel.stp: access denied (os error 5)"
+unless TEMP/TMP are relocated into the worktree (the sandbox allows writes there):
+
+  export PATH="/c/Users/zsfzr/.cargo/bin:$PATH"
+  export TEMP="G:\\newcad\\.worktrees\\watertight\\target\\t91tmp"
+  export TMP="$TEMP"
+
+This is an environment workaround only; no repository file depends on it. The failure is
+reproducible without it and disappears with it (same binary, same working tree).
+
+Verbose diagnostics below are from the committed regression test:
+
+  cargo test -p aether-app --lib watertight -- --nocapture
+
+
+1. BASELINE REPRODUCTION (pre-fix, kernel weld tolerance 1e-7 mm)
+--------------------------------------------------------------------------------
+$ cargo run -q -p aether-app -- --build-chassis           (195 s, exit 0)
+$ grep -c "Watertight warning" <log>
+1
+
+Watertight warning on '18_Rear_Upright_LH': tri_boundary=3, tri_non_manifold=0,
+tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=1275935.23,
+43 faces, 3378 verts
+
+The eprintln sits in the generic solid constructor (crates/aether-kernel/src/brep.rs); it
+fired for exactly one of the 82 master parts and for one *intermediate* solid of that part
+(signed_vol=1,275,935.23 is a pre-bore volume, the finished part is 1,206,747.40). The
+finished part was already watertight, which is why the suite stayed green while the warning
+was logged: nothing asserted the intermediate CSG state.
+
+
+2. DIAGNOSIS - the three open triangle edges (pre-fix)
+--------------------------------------------------------------------------------
+Fast reproducer (1.8 s), pre-fix output:
+
+  intermediate step 10 on '18_Rear_Upright_LH': 3 open triangle edge(s)
+  boundary edge v3102 [-49.241741, 17.000000, 98.787630] -> v3126 [-49.909830, 17.000000, 99.877853] (1.278643 mm): 1 half-edge(s), faces [18] ["plane(n=[0.0000, 1.0000, 0.0000])"], provenance ["18_Rear_Upright_LH"]
+  boundary edge v3371 [-49.241767, 17.000000, 98.787673] -> v3102 [-49.241741, 17.000000, 98.787630] (0.000050 mm): 1 half-edge(s), faces [34] ["cylinder(r=10.0000, axis=[0.0000, 1.0000, 0.0000])"], provenance ["18_Rear_Upright_LH"]
+  boundary edge v3126 [-49.909830, 17.000000, 99.877853] -> v3371 [-49.241767, 17.000000, 98.787673] (1.278593 mm): 1 half-edge(s), faces [34] ["cylinder(r=10.0000, axis=[0.0000, 1.0000, 0.0000])"], provenance ["18_Rear_Upright_LH"]
+
+  step 10 on '18_Rear_Upright_LH': tri_boundary=3, tri_non_manifold=0,
+  tri_misoriented=0, volume=1275935.23 mm^3
+
+Step numbering follows the 14 `k_bool` calls of `build_rear_upright`
+(crates/aether-app/src/chassis.rs): steps 1-6 unions (spine, camber ear, toe ear, LCA foot,
+shock arm, caliper web), step 7 caliper slot, step 8 CV bore, steps 9-13 the five
+"Link_Bore" cylinders, step 14 shock-lug bore. Step 10 is therefore
+
+  make_cylinder_brep(10.0, 54.0, [-58.0, -27.0, 94.0], [0,1,0], "Link_Bore")
+
+i.e. the r = 10 mm pivot bore at (x = -58, z = 94). Its +Y opening lies inside the
+"Upper_Camber_Ear" box (x [-78,34], y [-17,17], z [82,124]), so the bore is subtracted
+through that box's y = +17 face: face 18 is that plane, face 34 is the bore wall
+(40-facet polygonal cylinder).
+
+All three edges are at y = 17.000000; two of them are 1.2786 mm long and the third is
+0.000050 mm long. The two vertices v3102 and v3371 are *the same topological corner*
+computed twice:
+
+  v3102 = [-49.241741, 17.000000, 98.787630]   (plane-side split result)
+  v3371 = [-49.241767, 17.000000, 98.787673]   (cylinder-side split result)
+  |v3371 - v3102| = 5.0e-5 mm
+
+Because the kernel's `intern_vertex` welded only within 1e-7 mm, those two points became
+distinct vertex indices. The seam between the plane and the bore wall is then split
+asymmetrically: the plane contributes one half-edge v3102 -> v3126, the bore wall
+contributes two half-edges v3102 -> v3371 and v3371 -> v3126. Nothing pairs with the
+plane's long half-edge, so the emitted triangle mesh has three unmatched half-edges
+(a one-sided slit + a 0.00005 mm sliver) => tri_boundary = 3.
+
+Why only the LH part: `shock_arm` is the only LH/RH difference in `build_rear_upright`
+(y = +10 for LH, -66 for RH). On the LH side the shock arm overlaps the spine/LCA-foot
+region and changes the BSP split order of the surrounding faces, so the r = 10 Link_Bore
+at (x = -58, z = 94) ends up split by two different face pairs; on the RH side that
+particular seam is never created. The defect is a split-order/tessellation artefact of
+the boolean chain, not a modelling error in the part.
+
+Note on provenance: `k_bool` stamps every boolean result with the part tag, so
+`provenance_feature` is "18_Rear_Upright_LH" for all faces here; the analytic surface
+label added to `OpenEdgeDiagnostic` is what identifies the two owners (plane y = +17 vs
+cylinder r = 10). That is why the diagnostic carries it.
+
+
+3. KERNEL FIX
+--------------------------------------------------------------------------------
+`intern_vertex` (crates/aether-kernel/src/brep.rs) is the single place where BSP polygon
+vertices become topological vertices. Its welding tolerance was 1e-7 mm - three orders of
+magnitude below the 5.0e-5 mm disagreement that the two split paths produced - so a seam
+that is geometrically closed was topologically open.
+
+  QuantizedVertex::from_vec  SCALE          1e7  -> 1e4      (grid 1e-7 mm -> 1e-4 mm)
+  intern_vertex              WELD_TOL_SQ    1e-14 -> 1e-8    (tolerance 1e-7 mm -> 1e-4 mm)
+
+1e-4 mm (0.1 um) is a CAD point tolerance: on a 1.2 m forged upright it is five orders of
+magnitude below the smallest real feature (the smallest bore here is r = 10 mm). The
+neighbour-bucket search is unchanged (+-1 cell in each axis), so any vertex pair within
+1e-4 mm is still guaranteed to be compared. Nothing else in the kernel was changed: no
+epsilon in plane classification, no triangle deletion, no feature changes in the chassis.
+
+The duplicate vertex is now interned once (5074 -> 5073 vertices), the plane and the bore
+wall share one half-edge each, and the slit disappears.
+
+
+4. MEASUREMENTS
+--------------------------------------------------------------------------------
+4.1 Rear upright volume (must stay within 0.5 % of 1,206,747.4 mm^3)
+    before fix (build) : 1,206,747.39541414 mm^3   45 faces, 5074 verts
+    after fix  (build) : 1,206,747.39541414 mm^3   45 faces, 5073 verts
+    drift              : 0.00000000 %
+    (identical to 14 decimal places; the only change is the one welded duplicate vertex)
+
+4.2 Watertight warning count, full 82-part build
+    before fix  -- --build-chassis            : 1   (18_Rear_Upright_LH, intermediate step 10)
+    after  fix  -- --build-chassis            : 0   (33 unique parts, exit 0)
+    after  fix  -- --build-turbofan           : 0   (26 unique parts, exit 0)
+    after  fix  -- --build-porsche911         : 0   (23 unique parts, exit 0)
+    total unique parts 33 + 26 + 23 = 82, all `all_watertight = true`.
+
+    Final-tree re-verification on the committed HEAD (all four commits applied):
+      $ cargo run -q -p aether-app -- --build-chassis
+      exit 0, 194 s
+      "Built 992 Chassis & Suspension: 73 components across 33 unique STEP AP242 parts
+       | exact_brep=17/33 | watertight=true | unified=66542883B"
+      $ grep -c "Watertight warning" <log>   ->  0
+
+4.3 Per-part volume drift caused by the weld-tolerance change (33 chassis parts)
+    Baseline and fixed manifests were both produced with `--build-chassis` in this
+    worktree; only the two weld constants differ between the runs.
+
+    max |volume drift| across the 33 unique chassis parts : 0.000000 %
+    instance set identical                               : True
+    all_watertight                                       : True -> True
+
+    i.e. the fix is volume-neutral for every other part as well.
+
+4.4 Wall time of `cargo test -p aether-app --test chassis_boundary_eval` (input for T9.3)
+    BEFORE this change : 210.50 s (harness "finished in 210.50s"; 211 s wall incl. cargo)
+    AFTER  this change : see section 6 (same harness metric)
+
+4.5 Full chassis CLI build wall time (informational, single run each)
+    baseline (pre-fix) 195 s
+    fixed               189 s
+    (dominated by part booleans + STEP/HLR export, unchanged by this fix)
+
+
+5. TESTS ADDED (all fail on the pre-fix kernel; none is skipped or relaxed)
+--------------------------------------------------------------------------------
+kernel - crates/aether-kernel/src/brep.rs
+  * pub struct OpenEdgeDiagnostic { kind, start, end, start_vertex, end_vertex,
+        adjacency_count, face_ids, provenance_features, surface_kinds } + Display
+  * pub fn diagnose_triangle_mesh_open_edges(&BRepSolid) -> Vec<OpenEdgeDiagnostic>
+  * `validate_triangle_mesh_manifold` was refactored onto the same adjacency walk and the
+    same `classify_tri_edge` rule, so the counters and the diagnostics cannot drift.
+  * #[test] test_diagnose_open_edges_matches_manifold_counters
+        intact cube  -> (0,0,0), no diagnostics
+        cube minus one triangle -> (3,0,0) and diagnose().len() == 3, each naming the
+            owning face id, its provenance and its analytic surface
+        cube with one flipped triangle -> misoriented > 0 and diagnose().len() == sum
+    asserts diagnose().len() == boundary + non_manifold + misoriented on both broken solids.
+
+app - crates/aether-app/src/chassis.rs (#[cfg(test)] mod watertight_regression)
+  * every `k_bool` step is audited in cfg(test) builds (tag + the three counters + volume)
+  * #[test] rear_upright_lh_boolean_chain_stays_watertight
+        builds 18_Rear_Upright_LH (1.8 s), fails if ANY of its 14 intermediate boolean
+        results has an open edge, prints the kernel diagnostics on failure, then asserts
+        the final solid is watertight and within 0.5 % of the 1,206,747.4 mm^3 reference.
+        Pre-fix result: FAILED - "step 10: tri_boundary=3 ... volume=1275935.23".
+        Post-fix result: ok.
+  * #[test] non_watertight_part_is_reported_as_error_not_warning
+        a cube with one triangle removed must produce a Watertightness finding with
+        severity ERROR whose detail carries the kernel open-edge count and first edge.
+
+watertightness reporting - escalated from advisory to failing
+  * chassis.rs: `pub const WATERTIGHT_SEVERITY = "ERROR"`, `watertight_finding(...)` and
+    `watertight_finding_detail(...)` build the finding from `diagnose_triangle_mesh_open_edges`
+    (count + first open edge). `ChassisBoundaryNote::is_error()` added.
+  * chassis.rs / porsche911.rs / turbofan_engine.rs: the per-part Watertightness note for a
+    non-watertight part is now severity "ERROR" (was "WARN") and carries the real diagnostics
+    instead of a fixed string.
+  * main.rs: `require_watertight_parts()` makes `--build-chassis`, `--build-turbofan` and
+    `--build-porsche911` exit 1 when `all_watertight` is false - that covers all 82 unique
+    parts (33 + 23 + 26) in the CLI build.
+  * tests/chassis_boundary_eval.rs: C2 now also asserts that no boundary finding has ERROR
+    severity, so a finished chassis part that is not a closed 2-manifold fails the suite with
+    the part name and the open-edge detail. This consumes the finding list that used to be an
+    unconsumed "WARN". Note it would NOT have caught the original defect by itself: the
+    finished 18_Rear_Upright_LH solid was already watertight, the open edges were in an
+    *intermediate* boolean solid. That class is caught by the step audit in the unit test
+    above, which does fail on the pre-fix kernel.
+
+
+6. GATES (this worktree, after the fix)
+--------------------------------------------------------------------------------
+Environment for all four commands (see section 0):
+  export PATH="/c/Users/zsfzr/.cargo/bin:$PATH"
+  export TEMP="G:\\newcad\\.worktrees\\watertight\\target\\t91tmp"; export TMP="$TEMP"
+
+$ cargo fmt --all -- --check
+  clean (exit 0)
+
+$ cargo clippy -p aether-kernel -p aether-app --all-targets -- -D warnings
+  Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.93s   (exit 0, 0 warnings)
+
+$ cargo test -p aether-kernel
+  unittests src\lib.rs                         4 passed   (11.04 s)
+  tests\brep_ssi_suite.rs                     13 passed   (12.63 s)
+  tests\step_ap242_roundtrip.rs                5 passed    (0.45 s)
+  total                                       22 passed, 0 failed, 0 ignored
+  (baseline 21: +1 = test_diagnose_open_edges_matches_manifold_counters)
+
+$ cargo test -p aether-app
+  unittests src\lib.rs                         7 passed    (1.90 s)
+  unittests src\main.rs                        1 passed    (0.00 s)
+  tests\capability_boundary_eval.rs            1 passed   (25.50 s)
+  tests\chassis_boundary_eval.rs               1 passed  (194.22 s)
+  tests\golden_cad_benchmarks.rs              11 passed   (11.57 s)
+  tests\industrial_stp_export_verification.rs  2 passed    (0.00 s)
+  tests\phase6_app_wiring_eval.rs              8 passed    (2.91 s)
+  total                                       31 passed, 0 failed, 0 ignored
+  (baseline 28: +2 lib unit tests, +1 main.rs guard test; no test deleted/ignored/relaxed)
+
+Per-crate total: kernel 22 + app 31 (pre-fix: 21 + 28).
+
+4.4 (measured again, final numbers) wall time of
+    `cargo test -p aether-app --test chassis_boundary_eval`, harness "finished in":
+      BEFORE this change : 210.50 s   (1 sample)
+      AFTER  this change : 185.52 s / 207.37 s / 194.22 s   (3 samples, mean 195.7 s)
+      => no regression; the spread is machine noise (other agents share this host). The weld
+      tolerance removes duplicate vertices (rear upright 5074 -> 5073) but does not
+      materially change build time.
+
+
+7. HOW TO REPRODUCE THE BEFORE/AFTER DIFFERENCE
+--------------------------------------------------------------------------------
+Pre-fix : set VERTEX_WELD_TOL_MM in crates/aether-kernel/src/brep.rs back to 1e-7
+          (grid 1e7) - the reproducer then reports:
+            Watertight warning on '18_Rear_Upright_LH': tri_boundary=3, ...
+            intermediate step 10 ... 3 open triangle edge(s)
+            test result: FAILED. 1 passed; 1 failed
+          and `--build-chassis` logs exactly 1 warning.
+Post-fix: 0 warnings, reproducer green, `--build-chassis`/`--build-turbofan`/
+          `--build-porsche911` all exit 0 with all_watertight = true (82 unique parts).
+

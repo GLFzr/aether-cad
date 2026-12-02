@@ -1205,8 +1205,8 @@ pub fn build_and_export_porsche_911_with_spec(
             issues.push(PorscheModelingIssue {
                 component: m.file_name.clone(),
                 category: "Watertightness".into(),
-                severity: "WARN".into(),
-                detail: "Component mesh reported open boundary edges".into(),
+                severity: crate::chassis::WATERTIGHT_SEVERITY.into(),
+                detail: crate::chassis::watertight_finding_detail(&m.solid),
             });
         }
     }
