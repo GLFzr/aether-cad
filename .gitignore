@@ -16,3 +16,13 @@ Thumbs.db
 *.tmp
 *.bak
 *.log
+
+# Task evidence is intentionally committed: see AETHER_CAD_EXECUTION_PLAN.md §5.3
+!docs/evidence/
+!docs/evidence/*.log
+!docs/evidence/*.json
+!docs/evidence/*.txt
+
+# Python bytecode from scripts/
+__pycache__/
+*.pyc
