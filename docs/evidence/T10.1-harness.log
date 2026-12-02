@@ -1,0 +1,147 @@
+T10.1 — crash-safe CATIA verification harness (per-part hard timeout + incremental report)
+Worktree: /g/newcad/.worktrees/catia
+Branch:   task/t10.1-harness
+Base:     f3f8815  (before this task's commit)
+Date:     2026-12-02T13:12:26+08:00
+Python:   Python 3.12.14 (main, Sep  1 2026, 14:17:39) [MSC v.1944 64 bit (AMD64)]
+Host note: no CATIA was launched and win32com was never imported by these tests.
+           The watchdog is proven with real child processes (see GATE 2 below):
+           - a child sleeping 5 s inside part_guard(timeout=1) is killed in ~1.1 s;
+           - a child whose fake CATIA COM call hangs on part 3/3 is killed in ~1.2 s
+             and leaves a valid partial report (run_complete=false, orphaned_parts=[P3]).
+
+================================================================================
+GATE 1  $PY -m py_compile scripts/*.py
+================================================================================
+py_compile: OK — every file in scripts/ compiles (Python 3.12).
+
+================================================================================
+GATE 2  $PY -m unittest discover -s scripts/tests -v
+================================================================================
+test_faceted_step_is_reported_as_faceted (test_catia_audit_common.AuditStepFileTests.test_faceted_step_is_reported_as_faceted) ... ok
+test_manifold_step_counts_entities_and_pcurves (test_catia_audit_common.AuditStepFileTests.test_manifold_step_counts_entities_and_pcurves) ... ok
+test_step_without_solid_is_unknown_repr (test_catia_audit_common.AuditStepFileTests.test_step_without_solid_is_unknown_repr) ... ok
+test_analytic_body_fails_beyond_half_percent (test_catia_audit_common.VolumeGateTests.test_analytic_body_fails_beyond_half_percent) ... ok
+test_analytic_body_uses_half_percent_tolerance (test_catia_audit_common.VolumeGateTests.test_analytic_body_uses_half_percent_tolerance) ... ok
+test_faceted_or_freeform_body_uses_one_percent_tolerance (test_catia_audit_common.VolumeGateTests.test_faceted_or_freeform_body_uses_one_percent_tolerance) ... ok
+test_non_positive_volumes_never_pass (test_catia_audit_common.VolumeGateTests.test_non_positive_volumes_never_pass) ... ok
+test_replaces_existing_file_atomically (test_catia_run_guard.AtomicJsonTests.test_replaces_existing_file_atomically) ... ok
+test_writes_valid_json_without_leaving_tmp_file (test_catia_run_guard.AtomicJsonTests.test_writes_valid_json_without_leaving_tmp_file) ... ok
+test_hung_child_is_hard_exited_by_the_watchdog (test_catia_run_guard.HardTimeoutChildProcessTests.test_hung_child_is_hard_exited_by_the_watchdog) ... ok
+test_default_invocation_is_unchanged (test_catia_run_guard.ImportScriptCliTests.test_default_invocation_is_unchanged) ... ok
+test_help_renders_for_every_script (test_catia_run_guard.ImportScriptCliTests.test_help_renders_for_every_script) ... ok
+test_new_harness_flags_parse (test_catia_run_guard.ImportScriptCliTests.test_new_harness_flags_parse) ... ok
+test_positional_export_directory_still_works (test_catia_run_guard.ImportScriptCliTests.test_positional_export_directory_still_works) ... ok
+test_failed_part_becomes_fail_and_loop_continues (test_catia_run_guard.ImportScriptHarnessIntegrationTests.test_failed_part_becomes_fail_and_loop_continues) ... ok
+test_full_run_writes_green_report_and_journal_for_all_assemblies (test_catia_run_guard.ImportScriptHarnessIntegrationTests.test_full_run_writes_green_report_and_journal_for_all_assemblies) ... ok
+test_resume_replays_finished_parts_and_retries_failed_one (test_catia_run_guard.ImportScriptHarnessIntegrationTests.test_resume_replays_finished_parts_and_retries_failed_one) ... ok
+test_resume_retries_a_timed_out_part_even_with_a_stale_catpart (test_catia_run_guard.ImportScriptHarnessIntegrationTests.test_resume_retries_a_timed_out_part_even_with_a_stale_catpart) ... ok
+test_skip_parts_reports_timeout_and_never_opens_that_step (test_catia_run_guard.ImportScriptHarnessIntegrationTests.test_skip_parts_reports_timeout_and_never_opens_that_step) ... ok
+test_empty_step_audit_matches_audit_step_file_shape (test_catia_run_guard.ImportScriptStaticTests.test_empty_step_audit_matches_audit_step_file_shape) ... ok
+test_run_guard_has_no_win32com_dependency (test_catia_run_guard.ImportScriptStaticTests.test_run_guard_has_no_win32com_dependency) ... ok
+test_scripts_byte_compile_and_never_quit_catia (test_catia_run_guard.ImportScriptStaticTests.test_scripts_byte_compile_and_never_quit_catia) ... ok
+test_empty_and_none (test_catia_run_guard.ParseSkipPartsTests.test_empty_and_none) ... ok
+test_parses_comma_list_and_strips (test_catia_run_guard.ParseSkipPartsTests.test_parses_comma_list_and_strips) ... ok
+test_exception_still_writes_finish_and_is_not_suppressed (test_catia_run_guard.PartGuardTests.test_exception_still_writes_finish_and_is_not_suppressed) ... ok
+test_success_cancels_the_watchdog (test_catia_run_guard.PartGuardTests.test_success_cancels_the_watchdog)
+If the watchdog were not cancelled this test process would die ~1 s later. ... ok
+test_success_writes_start_and_finish (test_catia_run_guard.PartGuardTests.test_success_writes_start_and_finish) ... ok
+test_timeout_le_zero_disables_the_watchdog (test_catia_run_guard.PartGuardTests.test_timeout_le_zero_disables_the_watchdog) ... ok
+test_kill_during_part_leaves_valid_partial_report (test_catia_run_guard.PartialReportAfterHardKillTests.test_kill_during_part_leaves_valid_partial_report) ... ok
+test_append_flush_completed_and_orphaned_round_trip (test_catia_run_guard.ProgressJournalTests.test_append_flush_completed_and_orphaned_round_trip) ... ok
+test_finished_part_is_not_orphaned_even_with_duplicate_events (test_catia_run_guard.ProgressJournalTests.test_finished_part_is_not_orphaned_even_with_duplicate_events) ... ok
+test_missing_journal_reads_as_empty (test_catia_run_guard.ProgressJournalTests.test_missing_journal_reads_as_empty) ... ok
+test_truncated_last_line_does_not_break_the_journal (test_catia_run_guard.ProgressJournalTests.test_truncated_last_line_does_not_break_the_journal) ... ok
+test_final_report_sets_run_complete_and_empty_orphans (test_catia_run_guard.ReportAccumulatorTests.test_final_report_sets_run_complete_and_empty_orphans) ... ok
+test_in_flight_part_appears_as_orphaned_in_partial_report (test_catia_run_guard.ReportAccumulatorTests.test_in_flight_part_appears_as_orphaned_in_partial_report) ... ok
+test_partial_report_is_valid_and_flags_incomplete_run (test_catia_run_guard.ReportAccumulatorTests.test_partial_report_is_valid_and_flags_incomplete_run) ... ok
+test_skipped_parts_are_named_in_the_report (test_catia_run_guard.ReportAccumulatorTests.test_skipped_parts_are_named_in_the_report) ... ok
+test_timeout_record_names_the_timeout (test_catia_run_guard.ReportAccumulatorTests.test_timeout_record_names_the_timeout) ... ok
+test_dry_run_passes_the_initial_skip_list (test_catia_run_guard.RunAllDryRunTests.test_dry_run_passes_the_initial_skip_list) ... ok
+test_dry_run_prints_commands_and_launches_nothing (test_catia_run_guard.RunAllDryRunTests.test_dry_run_prints_commands_and_launches_nothing) ... ok
+test_help_documents_exit_codes (test_catia_run_guard.RunAllDryRunTests.test_help_documents_exit_codes) ... ok
+test_all_green_report_exits_zero (test_catia_run_guard.RunAllLogicTests.test_all_green_report_exits_zero) ... ok
+test_ensure_timeout_records_is_idempotent_when_already_present (test_catia_run_guard.RunAllLogicTests.test_ensure_timeout_records_is_idempotent_when_already_present) ... ok
+test_ensure_timeout_records_materialises_missing_skipped_part (test_catia_run_guard.RunAllLogicTests.test_ensure_timeout_records_materialises_missing_skipped_part) ... ok
+test_non_ok_part_without_skip_is_hard_failure (test_catia_run_guard.RunAllLogicTests.test_non_ok_part_without_skip_is_hard_failure) ... ok
+test_skipped_part_is_partial_exit_two (test_catia_run_guard.RunAllLogicTests.test_skipped_part_is_partial_exit_two) ... ok
+test_unfinished_run_is_hard_failure (test_catia_run_guard.RunAllLogicTests.test_unfinished_run_is_hard_failure) ... ok
+test_restarts_once_per_orphan_batch_and_reports_timeout (test_catia_run_guard.RunAllRestartLoopTests.test_restarts_once_per_orphan_batch_and_reports_timeout) ... ok
+test_arm_then_disarm_cancels_the_timer (test_catia_run_guard.WatchdogArmTests.test_arm_then_disarm_cancels_the_timer) ... ok
+test_disabled_timeout_does_not_arm (test_catia_run_guard.WatchdogArmTests.test_disabled_timeout_does_not_arm) ... ok
+test_hard_timeout_context_manager_arms_and_disarms (test_catia_run_guard.WatchdogArmTests.test_hard_timeout_context_manager_arms_and_disarms) ... ok
+
+----------------------------------------------------------------------
+Ran 51 tests in 6.654s
+
+OK
+
+[hard-timeout] child exited rc=1 after 1.09s (watchdog was set to 1.0s, sleep was 5.0s)
+
+[partial-report] child killed rc=1 after 1.28s while part P3 hung (watchdog set to 1.0s)
+
+================================================================================
+GATE 3  grep -nE '\.Quit\(|app\.Quit\(' scripts/*.py   # must find nothing
+================================================================================
+no matches: no .Quit( / app.Quit( calls anywhere in scripts/ — OK
+
+================================================================================
+SUPERVISOR DRY-RUN  $PY scripts/catia_run_all.py --assembly chassis --part-timeout 90 --max-restarts 3 --dry-run
+================================================================================
+[dry-run] assembly=chassis base_dir=G:\newcad\.worktrees\catia\exports\chassis part_timeout=90s phase_timeout=600s max_restarts=3
+[dry-run] would run: C:\Users\zsfzr\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe G:\newcad\.worktrees\catia\scripts\catia_import_chassis.py G:\newcad\.worktrees\catia\exports\chassis --part-timeout 90 --phase-timeout 600 --resume
+[dry-run] on a non-zero exit the supervisor would read G:\newcad\.worktrees\catia\exports\chassis\catia_progress.jsonl, append the orphaned part ids to --skip-parts and restart (up to 3 times); no child process was launched and no files were written.
+
+================================================================================
+CHANGE STAT  (tracked files; catia_run_guard.py / catia_run_all.py / new tests are new files)
+================================================================================
+ scripts/catia_audit_common.py      |  26 +++
+ scripts/catia_import_chassis.py    | 328 ++++++++++++++++++++++++++---------
+ scripts/catia_import_porsche911.py | 285 ++++++++++++++++++++++++------
+ scripts/catia_import_turbofan.py   | 347 +++++++++++++++++++++++++++----------
+ 4 files changed, 764 insertions(+), 222 deletions(-)
+
+New files:
+  docs/
+  scripts/catia_run_all.py
+  scripts/catia_run_guard.py
+  scripts/tests/test_catia_run_guard.py
+
+Watchdog mechanism (excerpt from scripts/catia_run_guard.py module docstring):
+----------------------------------------------------------------
+The import scripts drive a live CATIA V5 session over COM (``win32com``).  A COM
+call can block *forever*: CATIA pops a modal dialog (file-alert, unresolved
+import option, licence prompt, "document modified" prompt) or the RPC channel
+wedges.  Such a call cannot be interrupted from the same thread: no exception is
+raised, no Python bytecode runs, and a ``try/except``/``signal.alarm`` around the
+call is useless because the thread is parked inside a C-level COM wait.
+
+``faulthandler.dump_traceback_later(timeout_s, exit=True)`` is the only stdlib
+mechanism that can break that deadlock.  It starts a *C-level* watchdog thread
+which, after ``timeout_s`` wall-clock seconds, dumps every thread's Python stack
+to stderr and then calls ``_exit(1)``.  The watchdog thread does not need the GIL
+to fire, so it terminates the wedged interpreter even while the main thread is
+stuck inside a COM call.  That is exactly what a supervisor needs:
+
+* the stuck import process dies within ``timeout_s`` seconds (no more infinite
+  hang that eats a 20-40 minute CATIA session);
+* the stack dump names the exact COM call/STEP file that wedged CATIA, so the
+  operator can see the poison part;
+* CATIA itself is left running - we never call ``Quit()`` and killing the Python
+  client does not close the CATIA process (the instance is shared).
+
+The price is that the *whole* process dies, so in-memory state of the remaining
+parts is lost.  This module therefore also provides a crash-safe append-only
+progress journal and an incremental atomic report writer.  A restarted run can
+replay the parts that already finished (``--resume``) and skip the poison part
+(``--skip-parts``), which a supervisor (``catia_run_all.py``) automates.
+
+CLI convention shared by the three import scripts and by ``catia_run_all.py``
+------------------------------------------------------------------------------
+``--part-timeout SECONDS``
+    Per-part hard timeout (default 90).  ``<= 0`` disables the watchdog (not
+    recommended: a blocked COM call then hangs forever).
+``--phase-timeout SECONDS``
+    Hard timeout for the assembly / screenshot / unified-STEP phases
+    (default 600).  ``<= 0`` disables it.
+``--skip-parts ID,ID,...``

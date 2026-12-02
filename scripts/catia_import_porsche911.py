@@ -4,6 +4,7 @@ inspect each part's solid volume & bounding box in CATIA, save individual .CATPa
 assemble all 37 detachable components into a Porsche911_992.CATProduct, and capture screenshots."""
 from __future__ import annotations
 
+import argparse
 import json
 import math
 import os
@@ -12,7 +13,8 @@ import time
 
 import pythoncom
 import win32com.client
-from catia_audit_common import audit_step_file, evaluate_volume_gate
+import catia_run_guard as guard
+from catia_audit_common import audit_step_file, empty_step_audit, evaluate_volume_gate
 
 
 def connect_catia():
@@ -76,9 +78,111 @@ def measure_active_part(app, doc):
     }
 
 
-def main():
+def parse_args(argv=None):
+    """Parse the optional CLI.  With no flags the script behaves as it always did."""
+    parser = argparse.ArgumentParser(
+        prog="catia_import_porsche911.py",
+        description=(
+            "Import modular Porsche 911 STEP AP242 parts into CATIA V5, measure each "
+            "solid volume, save CATParts, assemble the CATProduct and capture screenshots."
+        ),
+        epilog=(
+            "The run is crash-safe: catia_progress.jsonl is appended (and flushed) per "
+            "STEP file, catia_import_report.json is rewritten atomically after every part, "
+            "and a blocked CATIA COM call is killed by the per-part watchdog.  Part ids "
+            "used by --skip-parts/--resume are STEP file names (the import unit).  With no "
+            "flags the script behaves exactly as before.  CATIA is never quit."
+        ),
+    )
+    parser.add_argument(
+        "base_dir",
+        nargs="?",
+        default=None,
+        help="export directory (default: <repo>/exports/porsche911)",
+    )
+    parser.add_argument(
+        "--part-timeout",
+        type=float,
+        default=guard.DEFAULT_PART_TIMEOUT_S,
+        metavar="SECONDS",
+        help="per-part hard timeout; a blocked COM call hard-exits after this "
+             "(default: %(default)s; <=0 disables the watchdog)",
+    )
+    parser.add_argument(
+        "--phase-timeout",
+        type=float,
+        default=guard.DEFAULT_PHASE_TIMEOUT_S,
+        metavar="SECONDS",
+        help="assembly/unified-STEP phase hard timeout "
+             "(default: %(default)s; <=0 disables)",
+    )
+    parser.add_argument(
+        "--skip-parts",
+        default="",
+        metavar="STEP,STEP,...",
+        help="comma-separated STEP file names that timed out on a previous attempt; "
+             "they are reported with status TIMEOUT and never retried",
+    )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="replay finished parts from catia_progress.jsonl instead of re-importing them",
+    )
+    return parser.parse_args(argv)
+
+
+def _base_part_record(stp_name, catpart_name, aether_vol):
+    """Per-part record with the historical porsche911 shape (consumers rely on it)."""
+    return {
+        "step_file": stp_name,
+        "catpart_file": catpart_name,
+        "aether_volume_mm3": aether_vol,
+        "status": "FAIL",
+        "bodies": 0,
+        "shapes": 0,
+        "catia_volume_mm3": 0.0,
+        "elapsed_s": 0.0,
+        "error": None,
+    }
+
+
+def _apply_step_audit(rec, stp_path, catia_vol_mm3, aether_vol_mm3):
+    """Merge STEP audit + volume-gate fields into ``rec`` without ever raising."""
+    try:
+        step_audit = audit_step_file(stp_path)
+    except Exception as exc:  # missing/unreadable STEP must not abort the run
+        step_audit = empty_step_audit()
+        previous = rec.get("error")
+        rec["error"] = f"{previous}; STEP audit failed: {exc}" if previous else f"STEP audit failed: {exc}"
+    rec.update(step_audit)
+    rec.update(evaluate_volume_gate(catia_vol_mm3, aether_vol_mm3, step_audit))
+    return rec
+
+
+def _summary_from_parts(parts):
+    """Part-derived summary counters, recomputed on every incremental report write."""
+    vol_deltas = [r["volume_delta_pct"] for r in parts if r.get("volume_delta_pct") is not None]
+    return {
+        "unique_parts_solid_ok": sum(1 for r in parts if r.get("status") == "OK"),
+        "volume_mismatch_count": sum(1 for r in parts if r.get("status") == "VOLUME_MISMATCH"),
+        "max_volume_delta_pct": max(vol_deltas) if vol_deltas else None,
+        "exact_step_parts": sum(
+            1 for r in parts if r.get("step_repr_kind") == "MANIFOLD_SOLID_BREP"
+        ),
+        "faceted_step_parts": sum(
+            1 for r in parts if r.get("step_repr_kind") == "FACETED_BREP"
+        ),
+    }
+
+
+def main(argv=None):
+    args = parse_args(argv)
     repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    base_dir = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(repo_root, "exports", "porsche911")
+    base_dir = (
+        os.path.abspath(args.base_dir)
+        if args.base_dir
+        else os.path.join(repo_root, "exports", "porsche911")
+    )
     manifest_path = os.path.join(base_dir, "porsche_911_assembly_manifest.json")
     parts_dir = os.path.join(base_dir, "parts")
     catparts_dir = os.path.join(base_dir, "catparts")
@@ -89,16 +193,47 @@ def main():
     with open(manifest_path, "r", encoding="utf-8") as f:
         manifest = json.load(f)
 
-    app, _launched = connect_catia()
-
     aether_vol_by_step = {}
     for p in manifest["parts"]:
         if p["step_file"] not in aether_vol_by_step and "volume_mm3" in p:
             aether_vol_by_step[p["step_file"]] = float(p["volume_mm3"])
 
     unique_steps = sorted(set(p["step_file"] for p in manifest["parts"]))
+
+    journal = guard.ProgressJournal(base_dir)
+    skip_parts = guard.parse_skip_parts(args.skip_parts)
+    accumulator = guard.ReportAccumulator(
+        os.path.abspath(os.path.join(base_dir, "catia_import_report.json")),
+        fields={
+            "unique_parts_total": len(unique_steps),
+            "part_timeout_s": args.part_timeout,
+            "phase_timeout_s": args.phase_timeout,
+            "assembled_count": 0,
+            "failed_count": 0,
+            "asm_failed": [],
+            "catproduct_path": os.path.abspath(
+                os.path.join(base_dir, "Porsche911_992_Assembled.CATProduct")
+            ),
+            "unified_assembly": {
+                "path": os.path.abspath(
+                    os.path.join(base_dir, "Porsche911_992_Unified_Assembly.stp")
+                )
+            },
+            "screenshots": {},
+        },
+        journal=journal,
+        parts_key="catpart_imports",
+        summary_fn=_summary_from_parts,
+        skipped_parts=skip_parts,
+    )
+    if not os.path.exists(accumulator.path):
+        # On a resumed run keep the previous partial report (with its finished
+        # parts) on disk until replay rewrites it record by record.
+        accumulator.write_partial()
+    resumed_records = journal.finish_records() if args.resume else {}
+
+    app, _launched = connect_catia()
     catpart_map = {}
-    import_results = []
 
     print(f"Importing {len(unique_steps)} unique STEP files into CATIA V5-6R2022...")
     for stp_name in unique_steps:
@@ -108,40 +243,88 @@ def main():
 
         t0 = time.time()
         aether_vol = aether_vol_by_step.get(stp_name, 0.0)
-        rec = {"step_file": stp_name, "catpart_file": catpart_name, "aether_volume_mm3": aether_vol}
-        try:
-            _opened = app.Documents.Open(stp_path)
-            doc = app.ActiveDocument
-            stats = measure_active_part(app, doc)
-            rec.update(stats)
-            step_audit = audit_step_file(stp_path)
-            vol_gate = evaluate_volume_gate(stats["catia_volume_mm3"], aether_vol, step_audit)
-            rec.update(step_audit)
-            rec.update(vol_gate)
-            doc.SaveAs(catpart_path)
-            doc.Close()
-            catpart_map[stp_name] = catpart_path
-            rec["status"] = "OK" if vol_gate["volume_pass"] else "VOLUME_MISMATCH"
-            rec["elapsed_s"] = round(time.time() - t0, 2)
+        rec = _base_part_record(stp_name, catpart_name, aether_vol)
+
+        if stp_name in skip_parts:
+            # Killed by the watchdog on a previous attempt: report it, never retry it.
+            rec = guard.skipped_record(rec, args.part_timeout)
+            _apply_step_audit(rec, stp_path, rec["catia_volume_mm3"], aether_vol)
+            journal.part_finish(stp_name, guard.TIMEOUT_STATUS, rec, 0.0)
+            accumulator.add_part(rec)
             print(
-                f"  [{rec['status']}] {stp_name:<32} | repr={rec['step_repr_kind']} "
-                f"vol={stats['catia_volume_mm3']:.1f} vs {aether_vol:.1f}mm3 "
-                f"(delta={rec['volume_delta_pct']}%) ({rec['elapsed_s']}s)"
+                f"  [TIMEOUT] {stp_name:<32} | skipped after a previous watchdog kill"
             )
-        except Exception as e:
+            continue
+
+        resumed = resumed_records.get(stp_name)
+        if (
+            args.resume
+            and isinstance(resumed, dict)
+            and resumed.get("status") != guard.TIMEOUT_STATUS
+            and os.path.exists(catpart_path)
+        ):
+            # Finished on a previous attempt: replay the journaled record, no CATIA work.
+            rec = dict(resumed)
+            catpart_map[stp_name] = catpart_path
+            accumulator.add_part(rec)
+            print(f"  [{rec.get('status')}] {stp_name:<32} | resumed from journal")
+            continue
+
+        try:
+            with guard.part_guard(journal, stp_name, args.part_timeout) as part:
+                accumulator.write_partial()  # journal now lists this part as in-flight
+                doc = None
+                com_failed = False
+                try:
+                    _opened = app.Documents.Open(stp_path)
+                    doc = app.ActiveDocument
+                    stats = measure_active_part(app, doc)
+                    rec.update(stats)
+                    if os.path.exists(catpart_path):
+                        os.remove(catpart_path)
+                    doc.SaveAs(catpart_path)
+                    catpart_map[stp_name] = catpart_path
+                except Exception as exc:
+                    # A bad STEP must never abort the run: record FAIL and continue.
+                    com_failed = True
+                    rec["status"] = "FAIL"
+                    rec["error"] = str(exc)[:200]
+                finally:
+                    if doc is not None:
+                        try:
+                            doc.Close()
+                        except Exception:
+                            pass
+                    rec["elapsed_s"] = round(time.time() - t0, 2)
+                _apply_step_audit(
+                    rec,
+                    stp_path,
+                    rec["catia_volume_mm3"],
+                    aether_vol,
+                )
+                if not com_failed:
+                    rec["status"] = "OK" if rec["volume_pass"] else "VOLUME_MISMATCH"
+                part.set_record(rec)
+        except Exception as exc:  # journal/report I/O failures: keep the loop alive
             rec["status"] = "FAIL"
-            rec["error"] = str(e)[:200]
+            rec["error"] = str(exc)[:200]
             rec["elapsed_s"] = round(time.time() - t0, 2)
-            print(f"  [FAIL] {stp_name}: {rec['error']}")
             try:
                 if app.Documents.Count > 0:
                     app.ActiveDocument.Close()
             except Exception:
                 pass
-        import_results.append(rec)
+        accumulator.add_part(rec)
+        print(
+            f"  [{rec['status']}] {stp_name:<32} | repr={rec.get('step_repr_kind')} "
+            f"vol={rec['catia_volume_mm3']:.1f} vs {rec['aether_volume_mm3']:.1f}mm3 "
+            f"(delta={rec.get('volume_delta_pct')}%) ({rec['elapsed_s']}s)"
+        )
 
     # Assemble full Porsche 911 Product in CATIA V5
     prod_path = os.path.abspath(os.path.join(base_dir, "Porsche911_992_Assembled.CATProduct"))
+    journal.phase(guard.PHASE_ASSEMBLY)
+    asm_watchdog_armed = guard.arm_hard_timeout(args.phase_timeout, journal)
     prod_doc = app.Documents.Add("Product")
     root_prod = prod_doc.Product
     root_prod.PartNumber = "PORSCHE_911_992_CARRERA"
@@ -217,12 +400,16 @@ def main():
         prod_doc.Close()
     except Exception:
         pass
+    if asm_watchdog_armed:
+        guard.disarm_hard_timeout()
 
     # Verify opening unified multi-part AP242 RGB STEP assembly directly in CATIA V5
     unified_stp = os.path.abspath(os.path.join(base_dir, "Porsche911_992_Unified_Assembly.stp"))
     unified_res = {"path": unified_stp}
     if os.path.exists(unified_stp):
         t0 = time.time()
+        journal.phase(guard.PHASE_UNIFIED_STEP)
+        unified_watchdog_armed = guard.arm_hard_timeout(args.phase_timeout, journal)
         try:
             _opened = app.Documents.Open(unified_stp)
             udoc = app.ActiveDocument
@@ -254,29 +441,29 @@ def main():
             unified_res["error"] = str(e)[:200]
             unified_res["elapsed_s"] = round(time.time() - t0, 2)
             print(f"Unified Assembly STEP [FAIL]: {unified_res['error']}")
+        finally:
+            if unified_watchdog_armed:
+                guard.disarm_hard_timeout()
 
-    vol_deltas = [r["volume_delta_pct"] for r in import_results if r.get("volume_delta_pct") is not None]
-    vol_mismatches = sum(1 for r in import_results if r.get("status") == "VOLUME_MISMATCH")
-    summary = {
-        "unique_parts_total": len(unique_steps),
-        "unique_parts_solid_ok": sum(1 for r in import_results if r.get("status") == "OK"),
-        "volume_mismatch_count": vol_mismatches,
-        "max_volume_delta_pct": max(vol_deltas) if vol_deltas else None,
-        "exact_step_parts": sum(1 for r in import_results if r.get("step_repr_kind") == "MANIFOLD_SOLID_BREP"),
-        "faceted_step_parts": sum(1 for r in import_results if r.get("step_repr_kind") == "FACETED_BREP"),
-        "catpart_imports": import_results,
-        "assembled_count": len(asm_added),
-        "failed_count": len(asm_failed),
-        "asm_failed": asm_failed,
-        "catproduct_path": prod_path,
-        "unified_assembly": unified_res,
-        "screenshots": shots,
-    }
-    out_summary = os.path.join(base_dir, "catia_import_report.json")
-    with open(out_summary, "w", encoding="utf-8") as f:
-        json.dump(summary, f, indent=2, ensure_ascii=False)
+    journal.phase(guard.PHASE_REPORT)
+    accumulator.fields.update(
+        {
+            "assembled_count": len(asm_added),
+            "failed_count": len(asm_failed),
+            "asm_failed": asm_failed,
+            "catproduct_path": prod_path,
+            "unified_assembly": unified_res,
+            "screenshots": shots,
+        }
+    )
+    summary = accumulator.write_final()
+    journal.close()
+    out_summary = accumulator.path
     print(f"Wrote CATIA report: {out_summary}")
-    if summary["unique_parts_solid_ok"] != summary["unique_parts_total"] or vol_mismatches > 0:
+    if (
+        summary["unique_parts_solid_ok"] != summary["unique_parts_total"]
+        or summary["volume_mismatch_count"] > 0
+    ):
         sys.exit(1)
 
 
