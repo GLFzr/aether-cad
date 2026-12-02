@@ -1,0 +1,231 @@
+T-C2FIX — chassis_boundary_eval C2 clash regression: diagnosis and fix
+=======================================================================
+Branch: task/clash-w2 (base 5919e79, merged master e8558bc)
+Owner: clash-fix
+Gate: crates/aether-app/tests/chassis_boundary_eval.rs C2 (assertion NOT modified)
+
+1. REPRODUCTION (before the fix, on 5919e79)
+--------------------------------------------
+  cargo test -j 1 -p aether-app --test chassis_boundary_eval -- --nocapture
+
+  panicked at crates/aether-app/tests/chassis_boundary_eval.rs:73:
+    Expected 0 clashes across static=2, jounce=0, steer=4, car_fit=2
+
+  boundary_findings:
+    Front_Knuckle_LH <-> Front_Damper_LH  category "Car-Body Fit Clearance"
+      detail "Cross-interference with Porsche 911 exterior body: 101.62 mm"
+    Front_Knuckle_RH <-> Front_Damper_RH  same, 101.64 mm
+
+  Reproduced deterministically: same counts and the same 101.62/101.64 numbers on
+  every run (>=5 runs); this is not the known kernel non-determinism.
+
+2. WHAT THE NUMBERS ACTUALLY MEASURE (hypothesis 2, ruled out as the cause)
+--------------------------------------------------------------------------
+  a) `101.62 mm` is NOT a penetration depth. In aether-assembly/src/mates.rs
+     `detect_world_aabb_clashes()` sets `depth = Some(min_pen)` where
+     `min_pen` = min per-axis **AABB overlap** of the two world AABBs, and only
+     then asks the triangle narrow phase `meshes_strictly_intersect()` whether
+     any triangle edge pierces another triangle. So the printed value is an AABB
+     overlap of the whole knuckle against the whole damper (X 110.4 / Y 101.6 /
+     Z 115.9 mm) — a perfectly normal number for parts that share a clevis.
+     Also: the car-fit loop labels every clash it finds "with Porsche 911
+     exterior body", but that assembly contains the 73 chassis parts as well, so
+     chassis-vs-chassis pairs get that label. That pre-existing message defect is
+     recorded here and deliberately NOT changed in this commit (out of scope).
+
+  b) The narrow phase itself is strict (no tolerance): the trigger is a genuine
+     triangle-edge/triangle piercing, so the question is whether the *mesh* is a
+     faithful proxy for the analytic solid.
+
+  c) All 8 failing counts come from ONE physical pair:
+       static 2 = Knuckle_LH<->Damper_LH + Knuckle_RH<->Damper_RH
+       steer  4 = the same LH pair at the 4 steering angles (-32,-16,+16,+32 deg)
+       car_fit 2 = the same two pairs inside the fit assembly
+     (jounce = 0; the jounce sweep uses the tyre envelope vs the wheel-house
+     liner and a damper AABB envelope, not the damper mesh.)
+
+3. DISCRIMINATING MEASUREMENTS (hypotheses 1 and 3)
+---------------------------------------------------
+  Method: env-gated debug dumps of the solved world-space triangle sets of the
+  knuckle/damper pair plus an exact-vs-forced-BSP A/B of the knuckle (a
+  temporary `AETHER_FORCE_BSP_TAG` knob re-ran the pre-T13b pure-BSP path for the
+  knuckle only). All instrumentation was reverted before the commit.
+
+  (i) Is the exact solid bigger than the old BSP solid?  NO.
+        master solid        exact (T13b)      forced BSP (pre-T13b)
+        volume_mm3          1 039 782.569     1 039 588.977      (+186 ppm)
+        bbox (local)        [-56,128]x[-23,109.949]x[-110,158]
+                            [-56,128]x[-23,109.957]x[-110,158]  (0.007 mm diff)
+        triangles           4 440             13 032
+        watertight          true              true
+      => hypothesis 1 (the exact model is a genuinely larger/true solid) is dead:
+      the solid did not move; +186 ppm is the Lead's CATIA number, not a cause.
+
+  (ii) Is the tessellated surface inflated?  YES, LOCALLY.
+      Per-face chord sagitta, measured on the mesh against its own analytic
+      cylinder (bore face, R25, axis = the knuckle strut axis):
+        exact knuckle : max chord 2.6479 mm, 47 triangles > 0.3 mm (of 546)
+        BSP knuckle   : max chord 0.8833 mm, p99 0.2062 mm, 2 triangles > 0.3 mm
+      Analytic interface: strut bore R25.000, damper tube R23.500 ->
+      1.5 mm radial clearance. Measured closest approach of the solver-placed
+      damper mesh to the knuckle mesh:
+        vs BSP knuckle   : 1.4946 mm  (= the design clearance, no clash)
+        vs exact knuckle : 0.0221 mm, with 17 damper vertices inside the knuckle;
+                           2 fully inside (penetration 0.5348 / 0.5445 mm)
+      Root cause: `tessellate_exact_brep_to_solid()` triangulated the trimmed
+      cylindrical face with ear clipping + a coarse 32x3 Steiner grid, which
+      produced interior chords spanning up to ~65 deg of arc on a R25 cylinder.
+      Such a chord leaves the surface by R*(1-cos(du/2)) = 2.65 mm *into* the
+      bore, i.e. it invents material that the exact B-Rep does not have, and a
+      1.5 mm clearance then reads as a 0.54 mm interference.
+      => hypothesis 3 confirmed: exact solid correct, exact->mesh conversion
+      locally inflated (faceted surface only; volume/bbox/watertight are right).
+
+4. WHY THE OLD GATE WAS GREEN AND THE NEW ONE RED
+-------------------------------------------------
+  c8c7574: knuckle = FACETED_BREP from the BSP engine, whose triangulation of the
+  same bore happened to be dense (max chord 0.88 mm < 1.5 mm clearance) => 0
+  clashes was true *for that mesh*.
+  07b12f8: the same part became MANIFOLD_SOLID_BREP and its visualization mesh
+  is produced by the exact dual-domain tessellator, whose trimmed-cylinder
+  triangulation is coarser in the chordal sense (2.65 mm) => same analytic B-Rep,
+  different mesh, phantom interference. So the pre-rework report's claim that
+  this failure was "pre-existing" is wrong: the *mesh fidelity* regressed.
+
+5. THE FIX
+----------
+  crates/aether-kernel/src/exact_tessellator.rs
+    + EXACT_TESSELLATION_CHORD_TOL_MM = 0.05 (chord/sagitta tolerance)
+    + refine_curved_triangles_to_chord_tolerance(): conforming longest-edge
+      bisection. Each pass measures every interior chord's sagitta (3D chord
+      midpoint vs the surface point at its radial projection, periodic u aligned
+      to the chord), bisects the offending edges, and re-triangulates the
+      incident triangles 1/2/3 split edges -> 2/3/4 sub-triangles. Only edges
+      shared by exactly two triangles are split, so face boundary loops (the
+      vertex sets shared with adjacent faces) are never touched:
+      watertightness/2-manifoldness are preserved by construction.
+    + tessellate_exact_brep_to_solid_impl(exact, chord_tol); the historical
+      `tessellate_exact_brep_to_solid` keeps chord_tol = 0 (internal BSP operands
+      and exact-first acceptance checks are bit-identical to before).
+    + tessellate_exact_brep_to_solid_chord_refined[_checked]() and
+      chord_refined_tessellation(solid): consumer entry points, guarded by the
+      closed-manifold audit (falls back to the historical mesh, never worse).
+  crates/aether-app/src/chassis.rs
+    + solid_local_triangles(): the clash narrow phase now triangulates exact
+      parts from the chord-refined tessellation. This is the only call site that
+      feeds `AssemblyPartInstance.local_triangles`, i.e. the only mesh the
+      interference check actually measures.
+
+  Explicitly NOT changed: chassis_boundary_eval.rs (C2 assertion byte-identical),
+  any clash tolerance/threshold, chassis geometry/mounting positions, the
+  FACETED/EXACT representation choice, the `min_pen` diagnostic label.
+
+  Rejected alternative (measured, then not shipped): putting the refinement at
+  the boolean pipeline *output* in brep.rs. That also feeds the internal
+  coalesce-path BSP with the denser mesh, and the BSP output stopped being
+  watertight for 5 boolean steps (57 cascading exact-first fallbacks, C1 lost
+  exact_brep 31/33 -> 30/33). Refining at the consumer boundary leaves the
+  exact-first pipeline bit-identical while fixing the measurement.
+
+6. BEFORE -> AFTER (chassis_boundary_eval C2)
+---------------------------------------------
+  static   2 -> 0
+  jounce   0 -> 0
+  steer    4 -> 0
+  car_fit  2 -> 0
+  exact_brep parts 31/33 -> 31/33 (unchanged)
+  knuckle exact+watertight 2208 verts -> 2208 verts (unchanged)
+  all_watertight true -> true
+  jounce min_clearance 15.82 mm -> 15.82 mm (unchanged)
+  keel/mate convergence 14 iters, residual 6.104e-4 mm (unchanged)
+  Chord evidence after the fix (same face): max chord 2.6479 -> 0.1194 mm,
+  0 triangles above 0.3 mm.
+
+7. NEGATIVE CONTROL (the gate still catches a real interference)
+----------------------------------------------------------------
+  Temporarily moved the front strut/damper anchor 3 mm radially (f_strut_bot_l
+  y -605 -> -602, mirrored on RH), which is a genuine analytic interference of
+  ~2.81 mm axis shift - 1.5 mm clearance = 1.31 mm against the R25 bore:
+    C2 fails again: static=2, jounce=0, steer=4, car_fit=2, with the same
+    Front_Knuckle_LH <-> Front_Damper_LH / RH pairs reported.
+  Control reverted; `git diff` contains no trace of it. So the fix does not
+  suppress detection of a real >=1 mm interference - it only stops the phantom
+  one caused by chord sag.
+
+8. GATES (all run on the merged branch)
+---------------------------------------
+  [see GATES section appended below]
+
+8. GATES (merged branch: fix 9a778d0 + merge f51034d of master e8558bc)
+----------------------------------------------------------------------
+  cargo fmt --all -- --check                                   PASS
+  cargo clippy -j 2 -p aether-app -p aether-kernel --all-targets -- -D warnings
+                                                               PASS (exit 0)
+  cargo test -j 1 -p aether-app --test chassis_boundary_eval   PASS
+        1 passed; 0 failed (37.82 s)  C1 PASS, C2 PASS, exact_brep=31/33
+  cargo test -j 1 --workspace --no-fail-fast                   3 targets FAILED
+        (see 8b: none of them is in the code this commit touches; two are
+         merge-brought master work, one cannot depend on this diff at all)
+  cargo run -j 1 -p aether-app -- --build-chassis   exports/clashfix/chassis
+        "73 components across 33 unique STEP AP242 parts | exact_brep=31/33 |
+         watertight=true"                                        PASS
+  cargo run -j 1 -p aether-app -- --build-turbofan exports/clashfix/turbofan
+        "104 components across 26 unique STEP AP242 parts | exact_brep=23/26 |
+         watertight=true"                                        PASS
+  cargo run -j 1 -p aether-app -- --build-porsche911 exports/clashfix/porsche911
+        "37 components across 23 unique STEP AP242 parts | watertight=true |
+         bbox=[-14.2..4535.0, -1005.4..1005.4, -0.0..1302.7]"      PASS
+
+  FACETED/exact counts are unchanged by this commit (chassis 31/33 exact,
+  turbofan 23/26 exact, porsche911 0/23 exact - identical to the pre-fix run).
+  No exactness was traded for the green C2.
+
+  Does the chord refinement change any part's `volume_mm3`?  NO.
+    * The refined tessellation is produced only inside
+      `chord_refined_tessellation()`/`tessellate_exact_brep_to_solid_chord_refined()`,
+      which are called from exactly one place: `chassis::solid_local_triangles()`
+      (the clash narrow-phase triangle list). The returned BRepSolid's reported
+      volume/mass and the stored master solids are untouched, and
+      `tessellate_exact_brep_to_solid()` (the pipeline path) still passes
+      chord_tol = 0, i.e. it is bit-identical to pre-change master.
+    * Confirmed by rebuild: all three assembly builds print the same exact/FACETED
+      split and watertight=true, and the chassis report's part volumes
+      (e.g. sill volume gate in C1, knuckle 2208 verts) are unchanged.
+    Consequence for M4: the CATIA volume comparison stays byte-comparable with
+    pre-change master for this commit; the only numbers this commit moves are the
+    vertex/triangle lists handed to the clash detector.
+
+8b. WORKSPACE FAILURES (pre-existing on merged master, not introduced here)
+---------------------------------------------------------------------------
+  a) `-p aether-lang --lib` :: rewriter::tests::test_parse_and_eval_aerospace_servo_valve
+       panics: "user-provided comparison function does not correctly implement
+       a total order" (core::slice::sort smallsort).
+       aether-lang is a different crate and the panic is a sort comparator; this
+       diff contains no comparator and no sorting. Cannot be caused by it.
+  b) `-p aether-app --test capability_boundary_eval` ::
+       "Watertight warning on 'top_fillet': tri_boundary=10 ..." - a fillet solid
+       is not watertight. Fillet/rolling-ball and shelling are T13d/T13e, merged
+       from master in f51034d. Unrelated to chassis clash meshing.
+  c) `-p aether-app --test spec_parameterization_eval` ::
+       "porsche911/21_Brake_Caliper_6Piston.stp: volume drifted +1.947858e3 mm^3
+        (|dV|/V=2.658e-3 > 1.0e-7); baseline 732842.618 vs rebuilt 734790.477"
+       This test rebuilds the Porsche assemblies and compares volumes. This
+       commit cannot change a Porsche volume: porsche911.rs keeps its own
+       `solid_local_triangles`, and the only refined-tessellation call site is
+       `chassis::solid_local_triangles`. The drift is in T13d/T13e kernel work.
+  Verification note: the merged master was not green before this branch's fix
+  (aether-lang's comparator panic cannot be influenced by a chassis/tessellator
+  diff), so a green `--workspace` needs master triage, not a change here.
+
+9. FOLLOW-UPS (out of scope, queued for the Lead)
+-------------------------------------------------
+  * mates.rs `detect_world_aabb_clashes()` reports `min_pen` (min per-axis AABB
+    overlap) as if it were an interference depth, and the chassis car-fit loop
+    labels every clash "with Porsche 911 exterior body" even for
+    chassis-vs-chassis pairs. Diagnostic-honesty defects; NOT fixed here.
+  * The exact->mesh triangulation of *other* analytic surface classes (spherical,
+    toroidal, B-spline/swept) still uses the pre-change sampling; only
+    cylindrical/conical faces are chord-refined. Extending
+    `refine_curved_triangles_to_chord_tolerance` to those classes is safe to do
+    (it is generic in `ExactSurface3D`) but was left out to keep this fix narrow
+    and because their projections are iterative/expensive.
