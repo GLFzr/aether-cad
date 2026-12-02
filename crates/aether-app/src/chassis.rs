@@ -2,7 +2,9 @@ use crate::pose_export::{step_instances_from_solved_poses, SolvedInstanceSpec};
 use aether_assembly::kinematics::{AssemblyJoint, JointKind, MechanismAssembly, RigidBodyPart};
 use aether_assembly::mates::{AssemblyGraph, AssemblyPartInstance, BomItem, MateConstraint, MateSolveReport};
 use aether_contracts::ConstructiveOpKind;
-use aether_kernel::brep::{boolean_brep_fast, make_box_brep, make_cylinder_brep, BRepSolid};
+use aether_kernel::brep::{
+    boolean_brep_fast, diagnose_triangle_mesh_open_edges, make_box_brep, make_cylinder_brep, BRepSolid,
+};
 use aether_kernel::exact_boolean::extrude_polygon_exact;
 use aether_kernel::exact_features::{revolve_profile_brep, solid_from_exact_brep, translate_brep_solid};
 use aether_kernel::hlr_drafting::AnalyticalHlrEngine;
@@ -42,6 +44,45 @@ pub struct ChassisBoundaryNote {
     pub category: String,
     pub severity: String,
     pub detail: String,
+}
+
+impl ChassisBoundaryNote {
+    /// `true` when this finding must fail validation rather than being reported and ignored.
+    pub fn is_error(&self) -> bool {
+        self.severity.eq_ignore_ascii_case("ERROR")
+    }
+}
+
+/// Severity used by every builder for a part whose emitted triangle mesh is not a closed
+/// 2-manifold. A non-watertight STEP part is a build failure, not an advisory: `WARN` let the
+/// `18_Rear_Upright_LH` regression ship silently, `ERROR` fails the build-report assertions and
+/// the `--build-*` CLI exit status.
+pub const WATERTIGHT_SEVERITY: &str = "ERROR";
+
+/// Human-readable detail for a non-watertight part, built from the kernel's open-edge diagnostic
+/// so the failing build names the offending coordinates, owning faces and feature provenance.
+pub fn watertight_finding_detail(solid: &BRepSolid) -> String {
+    let open_edges = diagnose_triangle_mesh_open_edges(solid);
+    let mut detail = format!(
+        "Triangle mesh is not a closed 2-manifold: {} open edge(s) across {} faces, volume={:.1} mm^3",
+        open_edges.len(),
+        solid.faces.len(),
+        solid.volume_mm3
+    );
+    if let Some(first) = open_edges.first() {
+        detail.push_str(&format!("; first: {}", first));
+    }
+    detail
+}
+
+/// Boundary note for one non-watertight chassis part (escalated to [`WATERTIGHT_SEVERITY`]).
+pub fn watertight_finding(component: &str, solid: &BRepSolid) -> ChassisBoundaryNote {
+    ChassisBoundaryNote {
+        component: component.to_string(),
+        category: "Watertightness".into(),
+        severity: WATERTIGHT_SEVERITY.into(),
+        detail: watertight_finding_detail(solid),
+    }
 }
 
 /// Parametric spec for the 992 Carrera chassis & suspension assembly.
@@ -219,6 +260,8 @@ fn make_box_at(dx: f64, dy: f64, dz: f64, origin: [f64; 3], tag: &str) -> BRepSo
 fn k_bool(base: BRepSolid, tool: BRepSolid, op: ConstructiveOpKind, tag: &str) -> Result<BRepSolid, String> {
     let v_before = base.volume_mm3;
     let (res, _) = boolean_brep_fast(&base, &tool, op, tag, false)?;
+    #[cfg(test)]
+    watertight_regression::record_boolean_step(tag, &res);
     let dv = res.volume_mm3 - v_before;
     if op == ConstructiveOpKind::BooleanSubtract {
         if dv.abs() < 1e-3 {
@@ -2016,12 +2059,7 @@ pub fn build_and_export_chassis_with_spec(out_dir: &Path, spec: &ChassisSpec) ->
             exact_brep_parts += 1;
         }
         if !m.solid.is_watertight {
-            notes.push(ChassisBoundaryNote {
-                component: m.file_name.clone(),
-                category: "Watertightness".into(),
-                severity: "WARN".into(),
-                detail: "Mesh reported non-watertight edges".into(),
-            });
+            notes.push(watertight_finding(&m.file_name, &m.solid));
         }
     }
 
@@ -2626,4 +2664,181 @@ pub fn build_and_export_chassis_with_spec(out_dir: &Path, spec: &ChassisSpec) ->
         .map_err(|e| format!("write chassis manifest: {}", e))?;
 
     Ok(report)
+}
+
+/// Fast regression harness for the watertightness invariant of the BSP boolean chain.
+///
+/// Every `k_bool` step is audited in `#[cfg(test)]` builds; the tests below assert that no
+/// intermediate boolean result and no final chassis part is a non-manifold triangle mesh.
+/// This is the executable replacement for the `Watertight warning` eprintln: a build step that
+/// leaks open triangle edges now fails `cargo test -p aether-app` instead of printing a warning.
+#[cfg(test)]
+mod watertight_regression {
+    use super::*;
+    use aether_kernel::brep::{diagnose_triangle_mesh_open_edges, validate_triangle_mesh_manifold, OpenEdgeDiagnostic};
+    use std::cell::RefCell;
+
+    /// Reference volume of `18_Rear_Upright_LH` recorded in
+    /// `aether_cad_capability_test_report.html` before the T9.1 kernel fix. The volume is the
+    /// guard that the watertightness fix did not buy closure by deleting features.
+    const REAR_UPRIGHT_LH_REFERENCE_VOLUME_MM3: f64 = 1_206_747.4;
+    /// Maximum allowed volume drift against the reference (0.5 %).
+    const REAR_UPRIGHT_LH_VOLUME_TOLERANCE: f64 = 0.005;
+
+    /// Audit record of one `k_bool` boolean step.
+    pub(super) struct BooleanStepAudit {
+        pub tag: String,
+        pub tri_boundary: usize,
+        pub tri_non_manifold: usize,
+        pub tri_misoriented: usize,
+        pub volume_mm3: f64,
+        /// Retained only for a defective step so the regression test can print per-edge detail.
+        pub defective_solid: Option<BRepSolid>,
+    }
+
+    impl BooleanStepAudit {
+        fn defects(&self) -> usize {
+            self.tri_boundary + self.tri_non_manifold + self.tri_misoriented
+        }
+    }
+
+    thread_local! {
+        static BOOLEAN_STEP_TRACE: RefCell<Vec<BooleanStepAudit>> = const { RefCell::new(Vec::new()) };
+    }
+
+    /// Called from `k_bool` for every boolean step; classifies the emitted triangle mesh.
+    pub(super) fn record_boolean_step(tag: &str, res: &BRepSolid) {
+        let (tri_boundary, tri_non_manifold, tri_misoriented) = validate_triangle_mesh_manifold(&res.faces);
+        let defective_solid = if tri_boundary + tri_non_manifold + tri_misoriented > 0 {
+            Some(res.clone())
+        } else {
+            None
+        };
+        BOOLEAN_STEP_TRACE.with(|trace| {
+            trace.borrow_mut().push(BooleanStepAudit {
+                tag: tag.to_string(),
+                tri_boundary,
+                tri_non_manifold,
+                tri_misoriented,
+                volume_mm3: res.volume_mm3,
+                defective_solid,
+            });
+        });
+    }
+
+    fn take_boolean_step_trace() -> Vec<BooleanStepAudit> {
+        BOOLEAN_STEP_TRACE.with(|trace| std::mem::take(&mut *trace.borrow_mut()))
+    }
+
+    fn print_diagnostics(label: &str, solid: &BRepSolid) {
+        let diags: Vec<OpenEdgeDiagnostic> = diagnose_triangle_mesh_open_edges(solid);
+        eprintln!("{label}: {} open triangle edge(s)", diags.len());
+        for d in &diags {
+            eprintln!("  {d}");
+        }
+    }
+
+    /// Root-cause reproducer: the rear-left upright is the only part of the chassis whose
+    /// boolean chain produced open triangle edges (`tri_boundary=3`). It must be a closed
+    /// 2-manifold at *every* intermediate step, not just after the final bore subtraction.
+    #[test]
+    fn rear_upright_lh_boolean_chain_stays_watertight() {
+        let _ = take_boolean_step_trace(); // isolate this build from any other test's steps
+        let solid = build_rear_upright(false, "18_Rear_Upright_LH").expect("build 18_Rear_Upright_LH");
+        let trace = take_boolean_step_trace();
+        assert_eq!(trace.len(), 14, "build_rear_upright must run 14 boolean steps");
+
+        let mut failures: Vec<String> = Vec::new();
+        for (idx, step) in trace.iter().enumerate() {
+            if step.defects() == 0 {
+                continue;
+            }
+            failures.push(format!(
+                "step {} on '{}': tri_boundary={}, tri_non_manifold={}, tri_misoriented={}, volume={:.2} mm^3",
+                idx + 1,
+                step.tag,
+                step.tri_boundary,
+                step.tri_non_manifold,
+                step.tri_misoriented,
+                step.volume_mm3
+            ));
+            if let Some(bad) = &step.defective_solid {
+                print_diagnostics(&format!("intermediate step {} on '{}'", idx + 1, step.tag), bad);
+            }
+        }
+        assert!(
+            failures.is_empty(),
+            "18_Rear_Upright_LH produced non-manifold intermediate solids:\n{}",
+            failures.join("\n")
+        );
+
+        let (tri_boundary, tri_non_manifold, tri_misoriented) = validate_triangle_mesh_manifold(&solid.faces);
+        if tri_boundary + tri_non_manifold + tri_misoriented > 0 {
+            print_diagnostics("18_Rear_Upright_LH final solid", &solid);
+        }
+        assert_eq!(
+            (tri_boundary, tri_non_manifold, tri_misoriented),
+            (0, 0, 0),
+            "18_Rear_Upright_LH final solid must be a closed 2-manifold"
+        );
+        assert!(solid.is_watertight, "18_Rear_Upright_LH final solid must be watertight");
+
+        let drift =
+            (solid.volume_mm3 - REAR_UPRIGHT_LH_REFERENCE_VOLUME_MM3).abs() / REAR_UPRIGHT_LH_REFERENCE_VOLUME_MM3;
+        eprintln!(
+            "18_Rear_Upright_LH: {} faces, {} verts, volume={:.4} mm^3 (reference {:.1}, drift {:.4}%), watertight={}",
+            solid.faces.len(),
+            solid.vertices.len(),
+            solid.volume_mm3,
+            REAR_UPRIGHT_LH_REFERENCE_VOLUME_MM3,
+            drift * 100.0,
+            solid.is_watertight
+        );
+        assert!(
+            drift < REAR_UPRIGHT_LH_VOLUME_TOLERANCE,
+            "18_Rear_Upright_LH volume drifted {:.3}% from the {:.1} mm^3 reference (got {:.1} mm^3); \
+             a watertightness fix must not delete features",
+            drift * 100.0,
+            REAR_UPRIGHT_LH_REFERENCE_VOLUME_MM3,
+            solid.volume_mm3
+        );
+    }
+
+    /// The build report must fail (not warn) on a non-watertight part, and the finding detail must
+    /// come from the kernel open-edge diagnostics so the offending geometry is identifiable.
+    #[test]
+    fn non_watertight_part_is_reported_as_error_not_warning() {
+        let intact = make_box_brep(10.0, 20.0, 30.0, "T9.1_cube_ok");
+        assert!(intact.is_watertight);
+        assert!(diagnose_triangle_mesh_open_edges(&intact).is_empty());
+
+        let mut holed = make_box_brep(10.0, 20.0, 30.0, "T9.1_cube_holed");
+        holed.faces[0].triangles.remove(0);
+        holed.is_watertight = false;
+
+        let note = watertight_finding("T9.1_cube_holed.stp", &holed);
+        assert_eq!(note.category, "Watertightness");
+        assert_eq!(note.severity, WATERTIGHT_SEVERITY);
+        assert!(note.is_error(), "a non-watertight part must not be a WARN finding");
+        assert_eq!(note.component, "T9.1_cube_holed.stp");
+        assert!(
+            note.detail.contains("3 open edge"),
+            "finding detail must carry the open-edge count, got: {}",
+            note.detail
+        );
+        assert!(
+            note.detail.contains("boundary edge"),
+            "finding detail must carry the first open-edge diagnostic, got: {}",
+            note.detail
+        );
+
+        // The pre-fix advisory severity must no longer be considered an error.
+        let advisory = ChassisBoundaryNote {
+            component: "x.stp".into(),
+            category: "Watertightness".into(),
+            severity: "WARN".into(),
+            detail: String::new(),
+        };
+        assert!(!advisory.is_error());
+    }
 }

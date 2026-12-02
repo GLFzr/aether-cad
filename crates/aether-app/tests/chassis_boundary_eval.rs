@@ -78,6 +78,22 @@ fn run_chassis_and_suspension_boundary_evaluation() {
         report.car_body_fit_clashes,
         report.boundary_findings
     );
+
+    // Every one of the 33 unique chassis parts must be a closed 2-manifold solid. A non-watertight
+    // part is escalated to an ERROR boundary finding by the builder, so this assertion (not just
+    // the `all_watertight` flag) is what makes `18_Rear_Upright_LH`-class regressions fail the suite.
+    let error_findings: Vec<String> = report
+        .boundary_findings
+        .iter()
+        .filter(|n| n.is_error())
+        .map(|n| format!("{} [{}]: {}", n.component, n.category, n.detail))
+        .collect();
+    assert!(
+        error_findings.is_empty(),
+        "{} non-watertight part(s) reported as ERROR (a watertight STEP part must be a closed 2-manifold):\n{}",
+        error_findings.len(),
+        error_findings.join("\n")
+    );
     // Phase 6 honest assembly reporting: the report must carry the solver's own
     // convergence data, and the redundant-but-consistent 7>6 DOF hub/knuckle pair
     // must be reported as over-constrained rather than silently ignored.

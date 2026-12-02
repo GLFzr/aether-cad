@@ -2,6 +2,28 @@ use aether_app::server::LiveAppBackend;
 use aether_mcp::server::AetherMcpServer;
 use serde_json::json;
 
+/// Fail the CLI build (non-zero exit status) when any exported part is not a closed 2-manifold
+/// solid. Each `--build-*` path covers one assembly: chassis 33, turbofan 26, porsche911 23 -
+/// 82 unique STEP parts in total. `all_watertight` is the conjunction of every part's
+/// `is_watertight`, so a single open-edge part turns the whole build command into an error.
+fn require_watertight_parts(label: &str, all_watertight: bool, part_count: usize) {
+    if let Err(message) = watertight_build_failure(label, all_watertight, part_count) {
+        eprintln!("{message}");
+        std::process::exit(1);
+    }
+}
+
+/// Testable core of [`require_watertight_parts`]: `Err` means the build must fail.
+fn watertight_build_failure(label: &str, all_watertight: bool, part_count: usize) -> Result<(), String> {
+    if all_watertight {
+        return Ok(());
+    }
+    Err(format!(
+        "BUILD FAILED: {label} exported at least one non-watertight part ({part_count} unique parts checked). \
+         Every STEP part must be a closed 2-manifold; run `cargo test -p aether-app --lib watertight` for the open-edge diagnostics."
+    ))
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|a| a == "--mcp-stdio") {
@@ -56,6 +78,7 @@ fn main() {
                     rep.pose_export_audit.max_rotation_error_rad,
                     rep.pose_export_audit.max_solved_correction_mm,
                 );
+                require_watertight_parts("992 Chassis & Suspension", rep.all_watertight, rep.unique_step_files);
             }
             Err(e) => {
                 eprintln!("Failed to build Chassis & Suspension: {}", e);
@@ -107,6 +130,7 @@ fn main() {
                     rep.pose_export_audit.max_rotation_error_rad,
                     rep.pose_export_audit.max_solved_correction_mm,
                 );
+                require_watertight_parts("CFM56-7B Turbofan", rep.all_watertight, rep.unique_step_files);
             }
             Err(e) => {
                 eprintln!("Failed to build CFM56-7B Turbofan: {}", e);
@@ -146,6 +170,7 @@ fn main() {
                     rep.pose_export_audit.max_rotation_error_rad,
                     rep.pose_export_audit.max_solved_correction_mm,
                 );
+                require_watertight_parts("Porsche 911 (992)", rep.all_watertight, rep.unique_step_files);
             }
             Err(e) => {
                 eprintln!("Failed to build Porsche 911: {}", e);
@@ -194,4 +219,36 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)
             .and_then(|v| v["result"]["content"][0]["text"].as_str())
             .unwrap_or("ok")
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::watertight_build_failure;
+
+    /// The `--build-*` CLI paths must fail on any non-watertight part, and the three builders
+    /// together cover all 82 unique STEP parts of the deliverable.
+    #[test]
+    fn non_watertight_build_fails_for_all_82_parts() {
+        const BUILDERS: [(&str, usize); 3] = [
+            ("992 Chassis & Suspension", 33),
+            ("CFM56-7B Turbofan", 26),
+            ("Porsche 911 (992)", 23),
+        ];
+        assert_eq!(BUILDERS.iter().map(|(_, n)| *n).sum::<usize>(), 82);
+
+        for (label, part_count) in BUILDERS {
+            assert!(
+                watertight_build_failure(label, true, part_count).is_ok(),
+                "an all-watertight {label} build must pass"
+            );
+            let message = watertight_build_failure(label, false, part_count)
+                .expect_err("a non-watertight build must be a hard failure");
+            assert!(message.starts_with("BUILD FAILED"), "message={message}");
+            assert!(message.contains(label), "message must name the builder: {message}");
+            assert!(
+                message.contains(&part_count.to_string()),
+                "message must report how many parts were checked: {message}"
+            );
+        }
+    }
 }
