@@ -12,6 +12,7 @@ import time
 
 import pythoncom
 import win32com.client
+from catia_audit_common import audit_step_file, evaluate_volume_gate
 
 
 def connect_catia():
@@ -90,6 +91,11 @@ def main():
 
     app, _launched = connect_catia()
 
+    aether_vol_by_step = {}
+    for p in manifest["parts"]:
+        if p["step_file"] not in aether_vol_by_step and "volume_mm3" in p:
+            aether_vol_by_step[p["step_file"]] = float(p["volume_mm3"])
+
     unique_steps = sorted(set(p["step_file"] for p in manifest["parts"]))
     catpart_map = {}
     import_results = []
@@ -101,18 +107,27 @@ def main():
         catpart_path = os.path.abspath(os.path.join(catparts_dir, catpart_name))
 
         t0 = time.time()
-        rec = {"step_file": stp_name, "catpart_file": catpart_name}
+        aether_vol = aether_vol_by_step.get(stp_name, 0.0)
+        rec = {"step_file": stp_name, "catpart_file": catpart_name, "aether_volume_mm3": aether_vol}
         try:
             _opened = app.Documents.Open(stp_path)
             doc = app.ActiveDocument
             stats = measure_active_part(app, doc)
             rec.update(stats)
+            step_audit = audit_step_file(stp_path)
+            vol_gate = evaluate_volume_gate(stats["catia_volume_mm3"], aether_vol, step_audit)
+            rec.update(step_audit)
+            rec.update(vol_gate)
             doc.SaveAs(catpart_path)
             doc.Close()
             catpart_map[stp_name] = catpart_path
-            rec["status"] = "OK"
+            rec["status"] = "OK" if vol_gate["volume_pass"] else "VOLUME_MISMATCH"
             rec["elapsed_s"] = round(time.time() - t0, 2)
-            print(f"  [OK] {stp_name:<32} -> {catpart_name} | bodies={stats['bodies']} vol={stats['catia_volume_mm3']:.1f}mm3 ({rec['elapsed_s']}s)")
+            print(
+                f"  [{rec['status']}] {stp_name:<32} | repr={rec['step_repr_kind']} "
+                f"vol={stats['catia_volume_mm3']:.1f} vs {aether_vol:.1f}mm3 "
+                f"(delta={rec['volume_delta_pct']}%) ({rec['elapsed_s']}s)"
+            )
         except Exception as e:
             rec["status"] = "FAIL"
             rec["error"] = str(e)[:200]
@@ -240,7 +255,15 @@ def main():
             unified_res["elapsed_s"] = round(time.time() - t0, 2)
             print(f"Unified Assembly STEP [FAIL]: {unified_res['error']}")
 
+    vol_deltas = [r["volume_delta_pct"] for r in import_results if r.get("volume_delta_pct") is not None]
+    vol_mismatches = sum(1 for r in import_results if r.get("status") == "VOLUME_MISMATCH")
     summary = {
+        "unique_parts_total": len(unique_steps),
+        "unique_parts_solid_ok": sum(1 for r in import_results if r.get("status") == "OK"),
+        "volume_mismatch_count": vol_mismatches,
+        "max_volume_delta_pct": max(vol_deltas) if vol_deltas else None,
+        "exact_step_parts": sum(1 for r in import_results if r.get("step_repr_kind") == "MANIFOLD_SOLID_BREP"),
+        "faceted_step_parts": sum(1 for r in import_results if r.get("step_repr_kind") == "FACETED_BREP"),
         "catpart_imports": import_results,
         "assembled_count": len(asm_added),
         "failed_count": len(asm_failed),
@@ -253,6 +276,8 @@ def main():
     with open(out_summary, "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2, ensure_ascii=False)
     print(f"Wrote CATIA report: {out_summary}")
+    if summary["unique_parts_solid_ok"] != summary["unique_parts_total"] or vol_mismatches > 0:
+        sys.exit(1)
 
 
 if __name__ == "__main__":
