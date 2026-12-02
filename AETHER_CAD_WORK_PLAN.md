@@ -5,7 +5,7 @@
 
 ## 0. 交接说明（重要）
 
-上一顺位 Agent 的"交接文档"**未在工作区/仓库/会话存储中找到**（已核查：仓库全文件树、`git log`/`git stash`/`git notes`、`~/.dsh` 会话与 token 记录、Codex/Claude 会话库、`%TEMP%`）。可恢复的交接事实只有三处硬证据：
+上一顺位 Agent 的"交接文档"**当时未在工作区/仓库/会话存储中找到**（已核查：仓库全文件树、`git log`/`git stash`/`git notes`、`~/.dsh` 会话与 token 记录、Codex/Claude 会话库、`%TEMP%`）。**后续补记（2026-12-02 11:00）**：该文档实际为 `C:\Users\zsfzr\.gemini\antigravity\brain\c42991fb-5b8d-4f6f-a9d6-ef051bd1ef85\optimization_plan.md`（257 行，Antigravity 会话目录内，不在仓库中）。可恢复的交接事实（当时可用的）是三处硬证据：
 
 1. **Git 提交** `f0148eb`（2026-12-01 22:53）：`chore(phase0-phase1): establish git baseline, fix clippy/paths, harden watertightness and CHS-SIL-02 bores`
 2. **`CHANGELOG.md`**：Phase 0 / Phase 1 已完成事项清单
@@ -98,9 +98,11 @@
 | Phase 3 MCP 去伪 | ✅ 完成 | `0e2a630` | 24 工具全部带 `source/supported`，7 桩→4 真实现 + 1 显式 unsupported + 2 需真快照；27 测试 |
 | Phase 4 装配/干涉/FEA/DFM | ✅ 完成 | `5272b6b` | 迭代 0 不再伪收敛、containment 检测、world_origin 运动学、体素 FEA；28 测试 |
 | Phase 7 前端 | ✅ 完成 | `9f3b996` | 45 测试 / 255 断言、Tailwind 编译、mock 需 `VITE_USE_MOCK=1` |
-| Phase 6 应用层接线 + 参数化 | ✅ 完成 | 见本次提交 | `Spec` 线程化参数、多体非固定配合链求解后导出、`PoseExportAudit`、实障碍跳动与 72 步叶片扫掠 |
+| Phase 6 应用层接线 + 参数化 | ✅ 完成 | `2573a19` | `Spec` 线程化参数、多体非固定配合链求解后导出、`PoseExportAudit`、实障碍跳动与 72 步叶片扫掠 |
 | Phase 5 FEA/DFM（并入 Phase 4） | ✅ 完成 | `5272b6b` | 真实几何体素化、真实孔轴深 |
-| Phase 8 文档/格式化/最终验收 | ✅ 完成 | 见本次提交 | `cargo fmt`、`clippy`、`cargo test --workspace` (118/118)、`vitest` (45/45)、STEP AP242/HLR/CATIA 门禁与 [AETHER_CAD_REMEDIATION_REPORT.md](./AETHER_CAD_REMEDIATION_REPORT.md) |
+| Phase 8 文档/格式化/最终验收 | ✅ 完成 | `f2c756f` | `cargo fmt`、`clippy`、`cargo test --workspace` (118/118)、`vitest` (45/45)、STEP AP242/HLR/CATIA 门禁与 [AETHER_CAD_REMEDIATION_REPORT.md](./AETHER_CAD_REMEDIATION_REPORT.md) |
+
+> 全过程工作报告（含审计→计划→整改→交叉检测→最终验收的完整链路与实测数据）：[AETHER_CAD_WORK_REPORT.md](./AETHER_CAD_WORK_REPORT.md)。
 
 ## 4. 执行规则
 
