@@ -1,0 +1,34 @@
+     Running tests\analytic_shell.rs (target\debug\deps\analytic_shell-4b1b2dbe5ee56e8c.exe)
+
+running 3 tests
+test analytic_shell_of_conical_frustum_has_constant_wall ... [T13e] hollow frustum: perpendicular walls inf..-inf mm over 0 samples (requested 2), inner-cone vertex deviation 0.000e0 mm over 0 refs, volume 3903.503 vs 17759.279 mm^3 (-78.020 %)
+
+thread 'analytic_shell_of_conical_frustum_has_constant_wall' (4264) panicked at crates\aether-kernel\tests\analytic_shell.rs:421:5:
+assertion `left == right` failed: expected two conical walls at each of 40 azimuths x 3 heights
+  left: 0
+ right: 240
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test analytic_shell_of_hollow_tube_has_constant_wall ... [T13e] hollow tube: 192 wall samples over 3 heights x 40 azimuths, 0.371202..1.993835 mm (requested 2), volume 11681.698 vs 20106.193 mm^3 (-41.900 %)
+
+thread 'analytic_shell_of_hollow_tube_has_constant_wall' (98952) panicked at crates\aether-kernel\tests\analytic_shell.rs:232:5:
+assertion `left == right` failed: expected two walls at each of 40 azimuths x 3 heights
+  left: 192
+ right: 240
+FAILED
+test analytic_shell_of_sphere_is_exactly_offset ... [T13e] sphere: inner-vertex deviation 3.260e-2 mm over 6624 refs, walls 3.005685..3.046956 mm over 64 samples (requested 3), volume 12938.318 vs 12930.795 mm^3 (+0.058 %)
+
+thread 'analytic_shell_of_sphere_is_exactly_offset' (28144) panicked at crates\aether-kernel\tests\analytic_shell.rs:295:5:
+inner cavity deviates 3.260e-2 mm from the exact offset sphere of radius 17 (6624 vertex refs)
+FAILED
+
+failures:
+
+failures:
+    analytic_shell_of_conical_frustum_has_constant_wall
+    analytic_shell_of_hollow_tube_has_constant_wall
+    analytic_shell_of_sphere_is_exactly_offset
+
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.84s
+
+error: test failed, to rerun pass `-p aether-kernel --test analytic_shell`

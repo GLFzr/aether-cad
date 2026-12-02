@@ -2,7 +2,9 @@ use aether_contracts::{ConstructiveOpKind, EdgeConvexityTag, SelfHealingWarningC
 use nalgebra::{Point3, Vector3};
 use std::collections::HashSet;
 
-use crate::brep::{boolean_brep_fast, build_brep_solid_from_polys, AnalyticalSurface, BRepEdge, BRepSolid, CsgPoly};
+use crate::brep::{
+    boolean_brep_fast, build_brep_solid_from_polys, solid_to_csg_polys, AnalyticalSurface, BRepEdge, BRepSolid, CsgPoly,
+};
 use crate::exact_brep::{Axis2Placement3D, ExactSurface3D};
 use crate::selector::evaluate_selector;
 use crate::ssi_fillet::RollingBallFilletSolver;
@@ -488,10 +490,319 @@ pub fn apply_shell_with_self_healing(
     }
     let open_ids: HashSet<u32> = evaluate_selector(solid, open_faces)?.into_iter().collect();
 
+    // Preferred path: analytic constant-wall-thickness offset. Every vertex is placed at exactly
+    // `thickness_mm` inside its incident analytic surfaces (plane / cylinder / sphere / cone), so the
+    // wall thickness is exact rather than a facet-plane approximation, and inner cavities (bores) are
+    // offset outwards by the same amount instead of being approximated by a bounding envelope.
+    if let Some(core_polys) = build_analytic_inner_polys(solid, &open_ids, thickness_mm, feature_tag) {
+        if open_ids.is_empty() {
+            // Closed shell (no face removed): the result is the outer boundary plus the *inverted*
+            // inner boundary. Both are closed manifolds, so the shell can be assembled directly --
+            // no boolean, no trimming, and therefore none of the BSP robustness limits that a
+            // cone-minus-cone subtraction hits. Signed volume adds up to outer - inner.
+            let mut polys = solid_to_csg_polys(solid);
+            polys.extend(core_polys.iter().map(|p| {
+                let mut inner = p.flipped();
+                inner.is_inner_cavity = true;
+                inner.provenance_feature = feature_tag.to_string();
+                inner
+            }));
+            let shelled = build_brep_solid_from_polys(feature_tag, polys);
+            if shelled.is_watertight && shelled.volume_mm3 > 1.0 {
+                return Ok(shelled);
+            }
+        }
+        let core = build_brep_solid_from_polys(&format!("{}_core", feature_tag), core_polys);
+        if core.is_watertight && core.volume_mm3 > 1.0 {
+            if let Ok((shelled, _)) =
+                boolean_brep_fast(solid, &core, ConstructiveOpKind::BooleanSubtract, feature_tag, false)
+            {
+                if shelled.is_watertight && shelled.volume_mm3 > 1.0 {
+                    return Ok(shelled);
+                }
+            }
+        }
+    }
+
+    // Honest fallback for surfaces without an analytic offset (torus / NURBS) and for inputs the
+    // analytic offset cannot certify; this is the historical behaviour, unchanged.
+    apply_shell_legacy(solid, &open_ids, thickness_mm, feature_tag)
+}
+
+/// Distance (mm) by which the cavity is extended through an *open* face.
+///
+/// The open face is not part of the wall: the inner cavity has to reach past it so the subtraction
+/// actually opens the shell. One millimetre is far more than any tessellation/boolean tolerance and
+/// is only ever used to extend, never to trim.
+const SHELL_OPEN_EXTENSION_MM: f64 = 1.0;
+
+/// Fixed-point passes for the per-vertex analytic offset solve (Kaczmarz over the incident offset
+/// surfaces). One pass is exact for a single planar/cylindrical/spherical constraint; the budget
+/// covers the rotational couplings of cones and multi-surface rim vertices.
+const SHELL_OFFSET_ITERS: usize = 64;
+
+/// Convergence tolerance (mm) of the per-vertex analytic offset solve.
+const SHELL_OFFSET_TOL_MM: f64 = 1e-11;
+
+/// One analytic offset constraint on a shell vertex: the vertex must end up at signed distance
+/// `shift` from `surface`, positive on the material-outward side of that surface.
+struct ShellOffsetConstraint {
+    surface: AnalyticalSurface,
+    shift: f64,
+    /// Local material-outward normal (area-weighted triangle normal at this vertex, from the face's
+    /// consistently wound triangles). It is what makes the sign of every analytic surface
+    /// unambiguous: bores and outer walls share the same surface *type* but not the same side.
+    normal_hint: Vector3<f64>,
+}
+
+/// Signed distance (mm) from `p` to an analytic surface plus the outward unit normal there, with
+/// the sign positive on the side `normal_hint` points to (the material-outward side).
+///
+/// Only the surfaces this kernel can offset *analytically* are supported; anything else makes the
+/// analytic shell fail and the caller fall back to the legacy path, honestly.
+fn shell_signed_distance(
+    surface: &AnalyticalSurface,
+    normal_hint: &Vector3<f64>,
+    p: Vector3<f64>,
+) -> Option<(f64, Vector3<f64>)> {
+    let orient = |n: Vector3<f64>| -> (f64, Vector3<f64>) {
+        if n.dot(normal_hint) >= 0.0 {
+            (1.0, n)
+        } else {
+            (-1.0, -n)
+        }
+    };
+    match surface {
+        AnalyticalSurface::Plane { origin, normal } => {
+            let n = Vector3::from(*normal).try_normalize(1e-12)?;
+            let (sign, n) = orient(n);
+            Some((sign * (p - Vector3::from(*origin)).dot(&n), n))
+        }
+        AnalyticalSurface::Cylinder { origin, axis, radius } => {
+            let ax = Vector3::from(*axis).try_normalize(1e-12)?;
+            let d = p - Vector3::from(*origin);
+            let perp = d - ax * d.dot(&ax);
+            let rho = perp.norm();
+            if rho < 1e-9 {
+                return None;
+            }
+            let (sign, n) = orient(perp / rho);
+            Some((sign * (rho - *radius), n))
+        }
+        AnalyticalSurface::Sphere { center, radius } => {
+            let d = p - Vector3::from(*center);
+            let len = d.norm();
+            if len < 1e-9 {
+                return None;
+            }
+            let (sign, n) = orient(d / len);
+            Some((sign * (len - *radius), n))
+        }
+        AnalyticalSurface::Cone {
+            origin,
+            axis,
+            radius,
+            semi_angle_deg,
+        } => {
+            let u = Vector3::from(*axis).try_normalize(1e-12)?;
+            let alpha = semi_angle_deg.to_radians();
+            let tan_a = alpha.tan();
+            if tan_a.abs() < 1e-9 {
+                return None;
+            }
+            // Cone through `origin` with the given radius at that axial station: shift the apex back
+            // along the axis so the surface expands along +axis at `tan(alpha)` per unit.
+            let apex = Vector3::from(*origin) - u * (*radius / tan_a);
+            let d = p - apex;
+            let h = d.dot(&u);
+            let perp = d - u * h;
+            let rho = perp.norm();
+            if rho < 1e-9 {
+                return None;
+            }
+            // Outward normal of the cone as a surface (pointing away from the axis and back along it).
+            let n_geom = (perp / rho) * alpha.cos() - u * alpha.sin();
+            let (sign, n) = orient(n_geom);
+            Some((sign * (rho * alpha.cos() - h * alpha.sin()), n))
+        }
+        // Torus / NURBS patches have no analytic constant-distance offset here.
+        _ => None,
+    }
+}
+
+/// Analytic parameters of the surface at signed distance `shift` from `surface`, with `sign` the
+/// orientation of `surface` relative to the material (see [`shell_signed_distance`]).
+fn shell_offset_surface(surface: &AnalyticalSurface, sign: f64, shift: f64) -> AnalyticalSurface {
+    match surface {
+        AnalyticalSurface::Plane { origin, normal } => {
+            let n = Vector3::from(*normal).try_normalize(1e-12).unwrap_or(Vector3::z());
+            let o = Vector3::from(*origin) + n * (sign * shift);
+            AnalyticalSurface::Plane {
+                origin: [o.x, o.y, o.z],
+                normal: *normal,
+            }
+        }
+        AnalyticalSurface::Cylinder { origin, axis, radius } => AnalyticalSurface::Cylinder {
+            origin: *origin,
+            axis: *axis,
+            radius: radius + sign * shift,
+        },
+        AnalyticalSurface::Sphere { center, radius } => AnalyticalSurface::Sphere {
+            center: *center,
+            radius: radius + sign * shift,
+        },
+        AnalyticalSurface::Cone {
+            origin,
+            axis,
+            radius,
+            semi_angle_deg,
+        } => {
+            let cos_a = semi_angle_deg.to_radians().cos().max(1e-9);
+            AnalyticalSurface::Cone {
+                origin: *origin,
+                axis: *axis,
+                radius: radius + sign * shift / cos_a,
+                semi_angle_deg: *semi_angle_deg,
+            }
+        }
+        other => other.clone(),
+    }
+}
+
+/// Solve one shell vertex: move it until every incident offset surface constraint is satisfied.
+///
+/// Each pass projects the point exactly onto one offset surface (plane/cylinder/sphere in one step,
+/// cone by Newton); cyclic projection converges to the intersection of the offset surfaces, i.e. to
+/// the vertex of the constant-wall-thickness inner shell.
+fn shell_offset_vertex(start: Vector3<f64>, constraints: &[ShellOffsetConstraint]) -> Option<Vector3<f64>> {
+    let mut q = start;
+    for _ in 0..SHELL_OFFSET_ITERS {
+        let mut worst = 0.0f64;
+        for c in constraints {
+            let (s, n) = shell_signed_distance(&c.surface, &c.normal_hint, q)?;
+            let residual = s - c.shift;
+            q -= n * residual;
+            worst = worst.max(residual.abs());
+        }
+        if worst < SHELL_OFFSET_TOL_MM {
+            break;
+        }
+    }
+    Some(q)
+}
+
+/// Build the inner shell of `solid` analytically: every vertex is placed at distance `thickness_mm`
+/// inside its incident faces, using the faces' *analytic* surfaces (plane / cylinder / sphere /
+/// cone) instead of their facet planes. Returns the inner solid, to be subtracted from `solid`.
+///
+/// Fails (returns `None`) when the solid contains a surface this kernel cannot offset analytically,
+/// or when the offset collapses/inverts — the caller then falls back to the legacy path.
+fn build_analytic_inner_polys(
+    solid: &BRepSolid,
+    open_ids: &HashSet<u32>,
+    thickness_mm: f64,
+    feature_tag: &str,
+) -> Option<Vec<CsgPoly>> {
+    // Material-outward normal hint per (vertex, face), accumulated from the faces' wound triangles.
+    let mut hints: Vec<Vec<(usize, Vector3<f64>)>> = vec![Vec::new(); solid.vertices.len()];
+    for (fi, face) in solid.faces.iter().enumerate() {
+        for tri in &face.triangles {
+            let p0 = Vector3::from(solid.vertices[tri[0]]);
+            let p1 = Vector3::from(solid.vertices[tri[1]]);
+            let p2 = Vector3::from(solid.vertices[tri[2]]);
+            let cross = (p1 - p0).cross(&(p2 - p0));
+            if cross.norm_squared() < 1e-18 {
+                continue;
+            }
+            for &vi in tri {
+                match hints[vi].iter_mut().find(|(f, _)| *f == fi) {
+                    Some((_, acc)) => *acc += cross,
+                    None => hints[vi].push((fi, cross)),
+                }
+            }
+        }
+    }
+
+    // Offset surface tag per face (the inner shell's faces really are the offset surfaces).
+    let mut offset_surfaces: Vec<Option<AnalyticalSurface>> = vec![None; solid.faces.len()];
+    let mut offset_verts = Vec::with_capacity(solid.vertices.len());
+    for (vi, v) in solid.vertices.iter().enumerate() {
+        let mut constraints = Vec::with_capacity(hints[vi].len());
+        for (fi, acc) in &hints[vi] {
+            let face = &solid.faces[*fi];
+            let normal_hint = acc.try_normalize(1e-12)?;
+            let shift = if open_ids.contains(&face.face_id) {
+                SHELL_OPEN_EXTENSION_MM
+            } else {
+                -thickness_mm
+            };
+            if offset_surfaces[*fi].is_none() {
+                let (_, n) = shell_signed_distance(&face.surface, &normal_hint, Vector3::from(*v))?;
+                let sign = if n.dot(&normal_hint) >= 0.0 { 1.0 } else { -1.0 };
+                offset_surfaces[*fi] = Some(shell_offset_surface(&face.surface, sign, shift));
+            }
+            constraints.push(ShellOffsetConstraint {
+                surface: face.surface.clone(),
+                shift,
+                normal_hint,
+            });
+        }
+        offset_verts.push(shell_offset_vertex(Vector3::from(*v), &constraints)?);
+    }
+
+    let mut core_polys = Vec::new();
+    let mut orig_area = 0.0;
+    let mut flipped_area = 0.0;
+    for (fi, face) in solid.faces.iter().enumerate() {
+        let surface = offset_surfaces[fi].clone().unwrap_or_else(|| face.surface.clone());
+        for tri in &face.triangles {
+            let p0 = Vector3::from(solid.vertices[tri[0]]);
+            let p1 = Vector3::from(solid.vertices[tri[1]]);
+            let p2 = Vector3::from(solid.vertices[tri[2]]);
+            let orig_cross = (p1 - p0).cross(&(p2 - p0));
+            let area = orig_cross.norm();
+            if area < 1e-12 {
+                continue;
+            }
+            orig_area += area;
+            let v0 = offset_verts[tri[0]];
+            let v1 = offset_verts[tri[1]];
+            let v2 = offset_verts[tri[2]];
+            let cross = (v1 - v0).cross(&(v2 - v0));
+            if cross.norm_squared() < 1e-16 {
+                continue;
+            }
+            if cross.dot(&orig_cross) <= 0.0 {
+                flipped_area += area;
+            }
+            core_polys.push(CsgPoly {
+                verts: vec![v0, v1, v2],
+                normal: cross.normalize(),
+                surface: surface.clone(),
+                provenance_feature: format!("{}_core", feature_tag),
+                is_inner_cavity: false,
+                group_key: face.face_id as u64,
+            });
+        }
+    }
+    if orig_area <= 1e-9 || flipped_area > orig_area * 0.05 {
+        return None;
+    }
+    Some(core_polys)
+}
+
+/// Legacy vertex-normal offset shell (fallback for surfaces without an analytic offset) and the
+/// holed/cavity envelope path. Kept verbatim so unsupported inputs behave exactly as before.
+fn apply_shell_legacy(
+    solid: &BRepSolid,
+    open_ids: &HashSet<u32>,
+    thickness_mm: f64,
+    feature_tag: &str,
+) -> Result<BRepSolid, String> {
     // Check if solid contains internal bore/cavity faces; if so, offset outer envelope & protect sleeves
     let has_cavities = solid.faces.iter().any(|f| f.is_inner_cavity);
     if has_cavities {
-        return apply_holed_shell(solid, &open_ids, thickness_mm, feature_tag);
+        return apply_holed_shell(solid, open_ids, thickness_mm, feature_tag);
     }
 
     let mut vert_normals: Vec<Vec<(Vector3<f64>, f64)>> = vec![Vec::new(); solid.vertices.len()];
