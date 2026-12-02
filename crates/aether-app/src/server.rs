@@ -1,3 +1,4 @@
+use aether_contracts::SpatialAnchorContract;
 use aether_mcp::server::AetherMcpServer;
 use serde_json::{json, Value};
 use std::io::{Read, Write};
@@ -94,6 +95,78 @@ impl LiveAppBackend {
                 };
                 (200, "application/json", serde_json::to_vec(&out).unwrap())
             }
+            // ------------------------------------------------------------------
+            // T11.3 spatial-anchor channel.
+            //
+            // `McpWorkspaceState.spatial_anchors` is the one canonical anchor list: the
+            // workbench viewport writes it over HTTP, and the MCP tool
+            // `aether_get_spatial_anchors` reads the very same vector. There is deliberately
+            // no second store anywhere in this process.
+            // ------------------------------------------------------------------
+            ("GET", "/api/anchors") => {
+                let payload = json!({
+                    "anchors": srv.state.spatial_anchors,
+                    "count": srv.state.spatial_anchors.len(),
+                });
+                (200, "application/json", json_bytes(&payload))
+            }
+            ("POST", "/api/anchors") => {
+                let value: Value = match serde_json::from_slice(body) {
+                    Ok(value) => value,
+                    Err(error) => {
+                        return (
+                            400,
+                            "application/json",
+                            json_bytes(&json!({ "error": format!("Invalid JSON body: {}", error) })),
+                        );
+                    }
+                };
+                let anchor = match parse_spatial_anchor(&value) {
+                    Ok(anchor) => anchor,
+                    Err(message) => {
+                        return (400, "application/json", json_bytes(&json!({ "error": message })));
+                    }
+                };
+                // `anchor_id` is the identity: a duplicate is a conflict, never an overwrite.
+                if let Some(existing) = srv
+                    .state
+                    .spatial_anchors
+                    .iter()
+                    .find(|candidate| candidate.anchor_id == anchor.anchor_id)
+                {
+                    let payload = json!({
+                        "error": format!("Anchor '{}' already exists", existing.anchor_id),
+                        "anchor_id": existing.anchor_id,
+                    });
+                    return (409, "application/json", json_bytes(&payload));
+                }
+                srv.state.spatial_anchors.push(anchor.clone());
+                let payload = json!({
+                    "anchor": anchor,
+                    "count": srv.state.spatial_anchors.len(),
+                });
+                (201, "application/json", json_bytes(&payload))
+            }
+            ("DELETE", p) if p.starts_with("/api/anchors/") => {
+                // `encodeURIComponent` writes '%40' for the '@' of `@SpatialAnchor_NN`, so the
+                // path segment is percent-decoded before it is matched against the identity.
+                let anchor_id = percent_decode_path_segment(p.trim_start_matches("/api/anchors/")).unwrap_or_default();
+                let before = srv.state.spatial_anchors.len();
+                srv.state.spatial_anchors.retain(|anchor| anchor.anchor_id != anchor_id);
+                if srv.state.spatial_anchors.len() == before {
+                    (
+                        404,
+                        "application/json",
+                        json_bytes(&json!({ "error": "Anchor not found" })),
+                    )
+                } else {
+                    let payload = json!({
+                        "deleted": anchor_id,
+                        "count": srv.state.spatial_anchors.len(),
+                    });
+                    (200, "application/json", json_bytes(&payload))
+                }
+            }
             ("GET", p) if p.starts_with("/api/snapshot/") && p.ends_with("/binary") => {
                 let idx_str = p.trim_start_matches("/api/snapshot/").trim_end_matches("/binary");
                 // A malformed index must 404: coercing it to 0 silently served the
@@ -179,6 +252,59 @@ impl LiveAppBackend {
         }
         Ok(())
     }
+}
+
+/// Encode a JSON payload as an HTTP response body.
+fn json_bytes(payload: &Value) -> Vec<u8> {
+    serde_json::to_vec(payload)
+        .unwrap_or_else(|error| format!("{{\"error\":\"Failed to encode JSON response: {}\"}}", error).into_bytes())
+}
+
+/// Decode one percent-encoded path segment (the subset `encodeURIComponent` emits).
+fn percent_decode_path_segment(segment: &str) -> Option<String> {
+    let bytes = segment.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'%' {
+            let high = (bytes.get(index + 1).copied()? as char).to_digit(16)?;
+            let low = (bytes.get(index + 2).copied()? as char).to_digit(16)?;
+            decoded.push((high * 16 + low) as u8);
+            index += 3;
+        } else {
+            decoded.push(bytes[index]);
+            index += 1;
+        }
+    }
+    String::from_utf8(decoded).ok()
+}
+
+/// Validate one wire anchor from the viewport before it enters the canonical store.
+///
+/// `SpatialAnchorContract` is the authority for the full shape; the explicit checks exist to
+/// return an actionable 400 message (and to reject identities that are technically decodable
+/// but meaningless) instead of serde's generic "missing field" text.
+fn parse_spatial_anchor(value: &Value) -> Result<SpatialAnchorContract, String> {
+    let object = value
+        .as_object()
+        .ok_or_else(|| "Anchor body must be a JSON object".to_string())?;
+    let anchor_id = object.get("anchor_id").and_then(Value::as_str).unwrap_or("");
+    if anchor_id.trim().is_empty() {
+        return Err("Anchor 'anchor_id' must be a non-empty string".to_string());
+    }
+    let target_feature = object.get("target_feature_name").and_then(Value::as_str).unwrap_or("");
+    if target_feature.trim().is_empty() {
+        return Err("Anchor 'target_feature_name' must be a non-empty string".to_string());
+    }
+    for field in ["picked_face_ids", "picked_edge_ids"] {
+        match object.get(field) {
+            Some(Value::Array(_)) => {}
+            Some(_) => return Err(format!("Anchor '{}' must be an array", field)),
+            None => return Err(format!("Anchor '{}' is required", field)),
+        }
+    }
+    serde_json::from_value::<SpatialAnchorContract>(value.clone())
+        .map_err(|error| format!("Anchor body does not match SpatialAnchorContract: {}", error))
 }
 
 const MAX_HEADER_BYTES: usize = 65536;
@@ -271,7 +397,7 @@ fn read_http_request<R: Read>(
 fn format_cors_headers(origin: Option<&str>) -> String {
     match origin {
         Some(orig) if is_allowed_local_origin(orig) => format!(
-            "Access-Control-Allow-Origin: {}\r\nVary: Origin\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\n",
+            "Access-Control-Allow-Origin: {}\r\nVary: Origin\r\nAccess-Control-Allow-Methods: GET, POST, DELETE, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\n",
             orig
         ),
         _ => "Vary: Origin\r\n".to_string(),
@@ -288,9 +414,11 @@ fn handle_tcp_connection(mut stream: TcpStream, backend: Arc<LiveAppBackend>) {
     };
     let status_text = match status {
         200 => "OK",
+        201 => "Created",
         204 => "No Content",
         400 => "Bad Request",
         404 => "Not Found",
+        409 => "Conflict",
         413 => "Payload Too Large",
         431 => "Request Header Fields Too Large",
         _ => "Error",
@@ -558,5 +686,264 @@ mod tests {
         assert!(String::from_utf8_lossy(&resp_body).contains("\"snapshots\":[{"));
         let cors = format_cors_headers(origin.as_deref());
         assert!(cors.contains("Access-Control-Allow-Origin: http://localhost:5173"));
+    }
+
+    // ------------------------------------------------------------------
+    // T11.3 spatial-anchor channel: viewport -> HTTP -> MCP workspace state
+    // ------------------------------------------------------------------
+
+    /// One complete `SpatialAnchorContract` exactly as the workbench viewport sends it.
+    fn anchor_json(anchor_id: &str, target_feature_name: &str) -> Value {
+        json!({
+            "anchor_id": anchor_id,
+            "target_feature_name": target_feature_name,
+            "picked_face_ids": [7],
+            "picked_edge_ids": [],
+            "brush_stroke_world_pts": [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]],
+            "local_normal": [0.0, 0.0, 1.0],
+            "inferred_semantic_selector": "faces(normal ~ +Z && from_feature(\"main_servo_bore\"))",
+            "user_prompt_note": "3D Laser Brush Selection"
+        })
+    }
+
+    fn anchor_body(anchor_id: &str) -> Vec<u8> {
+        json_body_of(&anchor_json(anchor_id, "main_servo_bore"))
+    }
+
+    fn json_body_of(payload: &Value) -> Vec<u8> {
+        serde_json::to_vec(payload).unwrap()
+    }
+
+    #[test]
+    fn test_anchor_channel_post_get_round_trip_feeds_the_mcp_tool() {
+        let backend = LiveAppBackend::new();
+
+        // Negative control first: with no POSTed anchor the HTTP surface must report an
+        // honest empty list (not a 404 and not a fabricated entry).
+        let (empty_status, empty_ct, empty_body) = backend.dispatch_http("GET", "/api/anchors", b"");
+        assert_eq!(empty_status, 200, "GET /api/anchors on an empty workspace");
+        assert_eq!(empty_ct, "application/json");
+        let empty: Value = serde_json::from_slice(&empty_body).expect("GET /api/anchors must return JSON");
+        assert_eq!(empty["count"], 0);
+        assert_eq!(empty["anchors"].as_array().map(Vec::len), Some(0));
+
+        // POST the viewport anchor.
+        let (post_status, post_ct, post_body) =
+            backend.dispatch_http("POST", "/api/anchors", &anchor_body("@SpatialAnchor_01"));
+        assert_eq!(
+            post_status,
+            201,
+            "POST /api/anchors must create the anchor: {}",
+            String::from_utf8_lossy(&post_body)
+        );
+        assert_eq!(post_ct, "application/json");
+        let stored: Value = serde_json::from_slice(&post_body).expect("POST must echo JSON");
+        assert_eq!(stored["count"], 1);
+        assert_eq!(stored["anchor"]["anchor_id"], "@SpatialAnchor_01");
+        assert_eq!(stored["anchor"]["target_feature_name"], "main_servo_bore");
+        assert_eq!(stored["anchor"]["picked_face_ids"], json!([7]));
+        println!(
+            "T11.3 POST /api/anchors -> {post_status} {}",
+            String::from_utf8_lossy(&post_body)
+        );
+
+        // GET returns exactly what was stored.
+        let (get_status, _, get_body) = backend.dispatch_http("GET", "/api/anchors", b"");
+        assert_eq!(get_status, 200);
+        let listed: Value = serde_json::from_slice(&get_body).expect("GET must return JSON");
+        assert_eq!(listed["count"], 1);
+        assert_eq!(listed["anchors"].as_array().map(Vec::len), Some(1));
+        assert_eq!(listed["anchors"][0]["anchor_id"], "@SpatialAnchor_01");
+        assert_eq!(
+            listed["anchors"][0]["inferred_semantic_selector"],
+            "faces(normal ~ +Z && from_feature(\"main_servo_bore\"))"
+        );
+
+        // Same canonical store, second consumer: the MCP tool must now be supported and
+        // must return the POSTed anchor. This fails if the HTTP channel writes anywhere else.
+        let mcp = backend
+            .mcp
+            .lock()
+            .unwrap()
+            .handle_jsonrpc_request(&json!({
+                "jsonrpc": "2.0",
+                "id": 11,
+                "method": "tools/call",
+                "params": { "name": "aether_get_spatial_anchors", "arguments": {} }
+            }))
+            .expect("tools/call must answer");
+        let result = &mcp["result"];
+        assert_eq!(
+            result["supported"], true,
+            "a POSTed anchor must make aether_get_spatial_anchors supported: {result}"
+        );
+        assert_eq!(result["status"], "ok");
+        assert_eq!(
+            result["source"], "workspace",
+            "anchors must come from the workspace store"
+        );
+        assert_eq!(result["anchor_count"], 1);
+        assert_eq!(result["anchors"][0]["anchor_id"], "@SpatialAnchor_01");
+        assert_eq!(result["anchors"][0]["picked_face_ids"], json!([7]));
+        println!(
+            "T11.3 aether_get_spatial_anchors after POST -> supported={} anchor_count={}",
+            result["supported"], result["anchor_count"]
+        );
+    }
+
+    #[test]
+    fn test_anchor_channel_rejects_malformed_bodies_with_400_and_appends_nothing() {
+        let backend = LiveAppBackend::new();
+        let base = anchor_json("@SpatialAnchor_01", "main_servo_bore");
+        let without = |key: &str| {
+            let mut value = base.clone();
+            value.as_object_mut().unwrap().remove(key);
+            value
+        };
+        let mutate = |key: &str, replacement: Value| {
+            let mut value = base.clone();
+            value[key] = replacement;
+            value
+        };
+
+        let cases: Vec<(&str, Vec<u8>)> = vec![
+            ("truncated JSON", b"{truncated".to_vec()),
+            ("non-object JSON", b"[]".to_vec()),
+            ("missing anchor_id", json_body_of(&without("anchor_id"))),
+            ("empty anchor_id", json_body_of(&mutate("anchor_id", json!("")))),
+            (
+                "missing target_feature_name",
+                json_body_of(&without("target_feature_name")),
+            ),
+            (
+                "blank target_feature_name",
+                json_body_of(&mutate("target_feature_name", json!("   "))),
+            ),
+            ("missing picked_face_ids", json_body_of(&without("picked_face_ids"))),
+            (
+                "non-array picked_edge_ids",
+                json_body_of(&mutate("picked_edge_ids", json!("none"))),
+            ),
+            (
+                "non-numeric face id",
+                json_body_of(&mutate("picked_face_ids", json!(["seven"]))),
+            ),
+            (
+                "missing brush_stroke_world_pts",
+                json_body_of(&without("brush_stroke_world_pts")),
+            ),
+            ("missing local_normal", json_body_of(&without("local_normal"))),
+        ];
+
+        for (label, body) in cases {
+            let (status, content_type, response) = backend.dispatch_http("POST", "/api/anchors", &body);
+            assert_eq!(
+                status,
+                400,
+                "{label} must be a 400 client error: {}",
+                String::from_utf8_lossy(&response)
+            );
+            assert_eq!(content_type, "application/json", "{label}");
+            let error: Value =
+                serde_json::from_slice(&response).unwrap_or_else(|e| panic!("{label} returned non-JSON: {e}"));
+            assert!(
+                error["error"].as_str().map(|e| !e.is_empty()) == Some(true),
+                "{label} must explain the rejection: {error}"
+            );
+        }
+
+        // Rejected requests must not have grown the canonical store.
+        assert!(
+            backend.mcp.lock().unwrap().state.spatial_anchors.is_empty(),
+            "malformed bodies must never be appended"
+        );
+    }
+
+    #[test]
+    fn test_anchor_channel_duplicate_id_returns_409_and_never_overwrites() {
+        let backend = LiveAppBackend::new();
+        let (first_status, _, first_body) =
+            backend.dispatch_http("POST", "/api/anchors", &anchor_body("@SpatialAnchor_01"));
+        assert_eq!(first_status, 201, "{}", String::from_utf8_lossy(&first_body));
+
+        // Same identity, different payload: a conflict, and the stored anchor stays intact.
+        let conflicting = anchor_json("@SpatialAnchor_01", "IMPOSTOR_FEATURE");
+        let (status, content_type, body) = backend.dispatch_http("POST", "/api/anchors", &json_body_of(&conflicting));
+        assert_eq!(
+            status,
+            409,
+            "a duplicate anchor_id must be a conflict, not a silent overwrite: {}",
+            String::from_utf8_lossy(&body)
+        );
+        assert_eq!(content_type, "application/json");
+        let error: Value = serde_json::from_slice(&body).expect("409 must carry JSON");
+        assert!(
+            error["error"].as_str().map(|e| e.contains("@SpatialAnchor_01")) == Some(true),
+            "409 must name the conflicting anchor: {error}"
+        );
+
+        let state = backend.mcp.lock().unwrap();
+        assert_eq!(state.state.spatial_anchors.len(), 1, "duplicate must not append");
+        assert_eq!(
+            state.state.spatial_anchors[0].target_feature_name, "main_servo_bore",
+            "the original anchor must not be overwritten"
+        );
+    }
+
+    #[test]
+    fn test_anchor_channel_delete_removes_one_and_404s_when_absent() {
+        let backend = LiveAppBackend::new();
+        assert_eq!(
+            backend
+                .dispatch_http("POST", "/api/anchors", &anchor_body("@SpatialAnchor_01"))
+                .0,
+            201
+        );
+        assert_eq!(
+            backend
+                .dispatch_http("POST", "/api/anchors", &anchor_body("@SpatialAnchor_02"))
+                .0,
+            201
+        );
+
+        let (status, content_type, body) = backend.dispatch_http("DELETE", "/api/anchors/@SpatialAnchor_01", b"");
+        assert_eq!(status, 200, "{}", String::from_utf8_lossy(&body));
+        assert_eq!(content_type, "application/json");
+        let deleted: Value = serde_json::from_slice(&body).expect("DELETE must return JSON");
+        assert_eq!(deleted["deleted"], "@SpatialAnchor_01");
+        assert_eq!(deleted["count"], 1);
+
+        // The UI encodes the id with encodeURIComponent: %40 must decode back to '@'.
+        let (encoded_status, _, encoded_body) =
+            backend.dispatch_http("DELETE", "/api/anchors/%40SpatialAnchor_02", b"");
+        assert_eq!(encoded_status, 200, "{}", String::from_utf8_lossy(&encoded_body));
+        assert_eq!(backend.mcp.lock().unwrap().state.spatial_anchors.len(), 0);
+
+        // Deleting again is a 404: the channel must not pretend it deleted something.
+        for path in ["/api/anchors/@SpatialAnchor_01", "/api/anchors/"] {
+            let (missing_status, missing_ct, missing_body) = backend.dispatch_http("DELETE", path, b"");
+            assert_eq!(missing_status, 404, "DELETE {path}");
+            assert_eq!(missing_ct, "application/json");
+            let error: Value = serde_json::from_slice(&missing_body).expect("404 must return JSON");
+            assert_eq!(error["error"], "Anchor not found", "DELETE {path}");
+        }
+
+        // The MCP consumer sees the deletion; an empty list is honest, not a stale success.
+        let mcp = backend
+            .mcp
+            .lock()
+            .unwrap()
+            .handle_jsonrpc_request(&json!({
+                "jsonrpc": "2.0",
+                "id": 12,
+                "method": "tools/call",
+                "params": { "name": "aether_get_spatial_anchors", "arguments": {} }
+            }))
+            .expect("tools/call must answer");
+        assert_eq!(mcp["result"]["supported"], true);
+        assert_eq!(mcp["result"]["anchor_count"], 0);
+
+        // Unknown routes stay 404 rather than being swallowed by the anchor prefix.
+        assert_eq!(backend.dispatch_http("DELETE", "/api/not-anchors", b"").0, 404);
     }
 }

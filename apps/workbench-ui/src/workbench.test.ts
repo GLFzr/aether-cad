@@ -688,6 +688,109 @@ describe("live backend integration", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Spatial-anchor channel (T11.3): viewport producer -> HTTP -> MCP workspace state
+// ---------------------------------------------------------------------------
+
+describe("spatial-anchor channel", () => {
+  beforeEach(() => {
+    seedLiveWorkbenchStore();
+  });
+
+  it("POSTs the full anchor contract and stores only the server-confirmed anchor", async () => {
+    const stored: SpatialAnchorContract = { ...SPATIAL_ANCHOR, anchor_id: "@SpatialAnchor_02" };
+    const fetchMock = vi.fn<FetchLike>(async () =>
+      jsonResponse({ anchor: stored, count: 1 }, 201)
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await useCadStore.getState().addSpatialAnchor(SPATIAL_ANCHOR);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe(`${DEFAULT_BACKEND_URL}/api/anchors`);
+    expect(fetchMock.mock.calls[0][1]?.method).toBe("POST");
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual(SPATIAL_ANCHOR);
+
+    const state = useCadStore.getState();
+    // The stored value is the one the kernel echoed back, not the optimistic local copy.
+    expect(state.spatialAnchors).toEqual([stored]);
+    expect(state.anchorsSyncError).toBeNull();
+    expect(state.lastError).toBeNull();
+  });
+
+  it("surfaces a 409 conflict without appending a phantom local anchor", async () => {
+    useCadStore.setState({ spatialAnchors: [SPATIAL_ANCHOR] });
+    const fetchMock = vi.fn<FetchLike>(async () =>
+      jsonResponse({ error: "Anchor '@SpatialAnchor_01' already exists" }, 409)
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await useCadStore.getState().addSpatialAnchor(SPATIAL_ANCHOR);
+
+    const state = useCadStore.getState();
+    expect(state.spatialAnchors).toHaveLength(1);
+    expect(state.spatialAnchors[0].anchor_id).toBe("@SpatialAnchor_01");
+    expect(state.anchorsSyncError).toContain("409");
+    expect(state.anchorsSyncError).toContain("@SpatialAnchor_01");
+  });
+
+  it("GETs anchors on refresh and merges idempotently by anchor_id", async () => {
+    const second: SpatialAnchorContract = { ...SPATIAL_ANCHOR, anchor_id: "@SpatialAnchor_02" };
+    const fetchMock = vi.fn<FetchLike>(async () =>
+      jsonResponse({ anchors: [SPATIAL_ANCHOR, second], count: 2 })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await useCadStore.getState().refreshSpatialAnchors();
+    let state = useCadStore.getState();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe(`${DEFAULT_BACKEND_URL}/api/anchors`);
+    expect(fetchMock.mock.calls[0][1]?.method ?? "GET").toBe("GET");
+    expect(state.spatialAnchors.map((a) => a.anchor_id)).toEqual([
+      "@SpatialAnchor_01",
+      "@SpatialAnchor_02",
+    ]);
+    expect(state.anchorsSyncError).toBeNull();
+
+    // A second refresh must not duplicate by identity.
+    await useCadStore.getState().refreshSpatialAnchors();
+    state = useCadStore.getState();
+    expect(state.spatialAnchors.map((a) => a.anchor_id)).toEqual([
+      "@SpatialAnchor_01",
+      "@SpatialAnchor_02",
+    ]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("never touches the network for anchors in mock mode", async () => {
+    seedMockWorkbenchStore();
+    const fetchSpy = vi.fn<FetchLike>();
+    vi.stubGlobal("fetch", fetchSpy);
+
+    await useCadStore.getState().addSpatialAnchor(SPATIAL_ANCHOR);
+    await useCadStore.getState().refreshSpatialAnchors();
+    await useCadStore.getState().removeSpatialAnchor(SPATIAL_ANCHOR.anchor_id);
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    const state = useCadStore.getState();
+    expect(state.anchorsSyncError).toBeNull();
+    expect(state.spatialAnchors).toHaveLength(0);
+  });
+
+  it("surfaces refresh failures instead of pretending the list is current", async () => {
+    const fetchMock = vi.fn<FetchLike>(async () => {
+      throw new Error("ECONNREFUSED 127.0.0.1:7878");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await useCadStore.getState().refreshSpatialAnchors();
+
+    const state = useCadStore.getState();
+    expect(state.anchorsSyncError).toContain("ECONNREFUSED");
+    expect(state.spatialAnchors).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // AutoParamPanel component
 // ---------------------------------------------------------------------------
 

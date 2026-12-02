@@ -26,6 +26,8 @@ function resetCommonState(): void {
     hoveredFaceId: null,
     selectedFaceIds: [],
     spatialAnchors: [],
+    anchorsSyncError: null,
+    anchorsSyncing: false,
     gitDiffMode: false,
     vlmReportMessage: null,
     sketchMode: false,

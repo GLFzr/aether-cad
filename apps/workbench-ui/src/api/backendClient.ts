@@ -1,4 +1,8 @@
-import type { ConstructiveStepSnapshot, UiParameterContract } from "../types/contracts";
+import type {
+  ConstructiveStepSnapshot,
+  SpatialAnchorContract,
+  UiParameterContract,
+} from "../types/contracts";
 import { BACKEND_URL } from "../config/runtime";
 
 /**
@@ -10,6 +14,7 @@ import { BACKEND_URL } from "../config/runtime";
  *   - POST /api/evaluate            { source_code }
  *   - GET  /api/snapshot/:i/binary  64-byte header + zero-copy mesh arrays
  *   - POST /api/export/:kind        { part_name }
+ *   - GET/POST /api/anchors, DELETE /api/anchors/:id  (spatial-anchor channel)
  *   - POST /api/mcp                 JSON-RPC (not used by this client yet)
  */
 
@@ -38,6 +43,18 @@ export interface ExportResponse {
   filename: string;
   contentType: string;
   content: string;
+}
+
+/** `GET /api/anchors` payload: the kernel workspace's canonical anchor list. */
+export interface SpatialAnchorsResponse {
+  anchors: SpatialAnchorContract[];
+  count: number;
+}
+
+/** `POST /api/anchors` payload: the stored anchor plus the resulting list size. */
+export interface CreateSpatialAnchorResponse {
+  anchor: SpatialAnchorContract;
+  count: number;
 }
 
 export interface BinaryMeshHeader {
@@ -273,6 +290,44 @@ export class BackendClient {
     }
     const response = await this.request(`/api/snapshot/${stepIndex}/binary`, { method: "GET" });
     return decodeMeshPacket(await response.arrayBuffer());
+  }
+
+  /** GET /api/anchors — read the canonical anchor list owned by the kernel workspace. */
+  async fetchSpatialAnchors(): Promise<SpatialAnchorsResponse> {
+    const response = await this.request("/api/anchors", { method: "GET" });
+    const body = (await response.json()) as Partial<SpatialAnchorsResponse> | null;
+    if (!body || !Array.isArray(body.anchors)) {
+      throw new BackendError(
+        "/api/anchors returned an invalid payload (missing 'anchors' array)."
+      );
+    }
+    return {
+      anchors: body.anchors,
+      count: typeof body.count === "number" ? body.count : body.anchors.length,
+    };
+  }
+
+  /** POST /api/anchors — register one viewport anchor. A 409 means the identity exists. */
+  async createSpatialAnchor(anchor: SpatialAnchorContract): Promise<SpatialAnchorContract> {
+    const response = await this.request("/api/anchors", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(anchor),
+    });
+    const body = (await response.json()) as Partial<CreateSpatialAnchorResponse> | null;
+    const stored = body?.anchor;
+    if (!stored || typeof stored.anchor_id !== "string") {
+      throw new BackendError("/api/anchors returned an invalid payload (missing 'anchor').");
+    }
+    return stored;
+  }
+
+  /** DELETE /api/anchors/:id — drop one anchor; a 404 means it was already gone. */
+  async deleteSpatialAnchor(anchorId: string): Promise<void> {
+    if (anchorId.trim().length === 0) {
+      throw new RangeError("anchor_id must be a non-empty string.");
+    }
+    await this.request(`/api/anchors/${encodeURIComponent(anchorId)}`, { method: "DELETE" });
   }
 
   /** POST /api/export/:kind — export a manufacturing file from the live kernel. */

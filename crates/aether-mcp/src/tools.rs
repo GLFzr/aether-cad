@@ -122,7 +122,7 @@ pub fn list_24_mcp_tools() -> Vec<McpToolSpec> {
         },
         McpToolSpec {
             name: "aether_get_spatial_anchors",
-            description: "Retrieve host-registered @SpatialAnchor selections. This server has no viewport pick channel: without a host that injects anchors the tool returns an explicit unsupported result.",
+            description: "Retrieve host-registered @SpatialAnchor selections. Anchors are registered by the workbench viewport through the HTTP channel (POST /api/anchors) into the same workspace state; with no anchors registered the tool returns an honest empty list.",
             input_schema: empty_obj(),
         },
         McpToolSpec {
@@ -596,21 +596,23 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
             ))
         }
         "aether_get_spatial_anchors" => {
-            if state.spatial_anchors.is_empty() {
-                Ok(tool_unsupported(
-                    name,
-                    "no spatial-anchor producer exists in this process: the MCP server has no viewport pick channel and no tool writes SpatialAnchorContract, so the anchor list can only be empty",
-                    "paint anchors in the workbench viewport (kept client-side) and inject them into the host workspace, or add an anchor-registration tool to the protocol",
-                ))
+            // Anchors are written into this same state by the HTTP channel
+            // (`POST /api/anchors`, `crates/aether-app/src/server.rs`). An empty list is a
+            // real, honest answer — the tool retrieved the host-registered anchors and found
+            // none — so it stays `supported: true` and never invents an anchor.
+            let count = state.spatial_anchors.len();
+            let content_text = if count == 0 {
+                "No spatial anchors are registered on this host: register one from the workbench viewport (POST /api/anchors)."
+                    .to_string()
             } else {
-                let count = state.spatial_anchors.len();
-                Ok(tool_ok(
-                    name,
-                    SOURCE_WORKSPACE,
-                    json!({ "anchor_count": count, "anchors": state.spatial_anchors }),
-                    Some(format!("{} host-registered spatial anchor(s).", count)),
-                ))
-            }
+                format!("{} host-registered spatial anchor(s).", count)
+            };
+            Ok(tool_ok(
+                name,
+                SOURCE_WORKSPACE,
+                json!({ "anchor_count": count, "anchors": state.spatial_anchors }),
+                Some(content_text),
+            ))
         }
         // ------------------------------------------------------------------
         // 3. Rendering
@@ -1752,7 +1754,6 @@ mod tests {
             "aether_evaluate_surface_continuity",
             "aether_run_fast_fea_static",
             "aether_search_standard_parts",
-            "aether_get_spatial_anchors",
             "aether_check_dfm_manufacturability",
         ] {
             let result = dispatch_mcp_tool(&mut state, tool, &json!({})).unwrap();
@@ -1765,5 +1766,51 @@ mod tests {
             );
             assert_eq!(result["tool"], tool);
         }
+    }
+
+    #[test]
+    fn spatial_anchors_report_an_honest_list_instead_of_unsupported() {
+        let mut state = McpWorkspaceState::default();
+
+        // Negative control: zero anchors is a real answer (an empty list), not an
+        // unsupported capability and not a fabricated success.
+        let empty = dispatch_mcp_tool(&mut state, "aether_get_spatial_anchors", &json!({})).unwrap();
+        assert_eq!(empty["supported"], true, "{}", empty);
+        assert_eq!(empty["status"], "ok");
+        assert_eq!(empty["source"], "workspace");
+        assert_eq!(empty["tool"], "aether_get_spatial_anchors");
+        assert_eq!(empty["anchor_count"], 0);
+        assert_eq!(empty["anchors"].as_array().map(Vec::len), Some(0));
+        assert!(
+            empty.get("reason").is_none(),
+            "a supported result must not carry an unsupported reason: {}",
+            empty
+        );
+        assert!(
+            empty["content"][0]["text"]
+                .as_str()
+                .unwrap()
+                .contains("No spatial anchors"),
+            "the empty state must say it is empty: {}",
+            empty
+        );
+
+        // The HTTP channel writes this same store; a registered anchor must surface verbatim.
+        state.spatial_anchors.push(SpatialAnchorContract {
+            anchor_id: "@SpatialAnchor_01".into(),
+            target_feature_name: "main_servo_bore".into(),
+            picked_face_ids: vec![7],
+            picked_edge_ids: vec![],
+            brush_stroke_world_pts: vec![[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]],
+            local_normal: [0.0, 0.0, 1.0],
+            inferred_semantic_selector: "faces(normal ~ +Z)".into(),
+            user_prompt_note: "brush".into(),
+        });
+        let listed = dispatch_mcp_tool(&mut state, "aether_get_spatial_anchors", &json!({})).unwrap();
+        assert_eq!(listed["supported"], true);
+        assert_eq!(listed["anchor_count"], 1);
+        assert_eq!(listed["anchors"].as_array().map(Vec::len), Some(1));
+        assert_eq!(listed["anchors"][0]["anchor_id"], "@SpatialAnchor_01");
+        assert_eq!(listed["anchors"][0]["picked_face_ids"], json!([7]));
     }
 }
