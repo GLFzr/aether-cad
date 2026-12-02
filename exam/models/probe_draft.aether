@@ -1,0 +1,2 @@
+// draft probe: 100 x 80 rectangular boss extruded 40 mm with 1.5 deg draft
+let b = extrude(width = 100.0mm, depth = 80.0mm, distance = 40.0mm, draft = 1.5, origin = [0mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);

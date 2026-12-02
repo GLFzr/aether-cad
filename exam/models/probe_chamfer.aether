@@ -1,0 +1,3 @@
+// chamfer probe: 100 x 80 x 50 box, C2 on convex edges
+let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)
+    |> chamfer(target = edges(convex), distance = 2.0mm);

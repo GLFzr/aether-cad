@@ -1,0 +1,46 @@
+[
+ {
+  "op": "evaluate",
+  "file": "exam/models/gbx45_housing.aether",
+  "label": "housing"
+ },
+ {
+  "op": "export",
+  "kind": "stp",
+  "out": "exam/out/gbx45_housing.stp"
+ },
+ {
+  "op": "export",
+  "kind": "stl",
+  "out": "exam/out/gbx45_housing.stl"
+ },
+ {
+  "op": "export",
+  "kind": "hlr_svg",
+  "out": "exam/out/gbx45_housing_hlr.svg"
+ },
+ {
+  "op": "export",
+  "kind": "hlr_dxf",
+  "out": "exam/out/gbx45_housing_hlr.dxf"
+ },
+ {
+  "op": "mcp",
+  "name": "aether_audit_geometry_health",
+  "arguments": {}
+ },
+ {
+  "op": "mcp",
+  "name": "aether_check_dfm_manufacturability",
+  "arguments": {
+   "process": "Cnc3Axis"
+  }
+ },
+ {
+  "op": "mcp",
+  "name": "aether_render_section_cut",
+  "arguments": {
+   "section_z_mm": 60.0
+  }
+ }
+]

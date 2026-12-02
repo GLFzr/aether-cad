@@ -1,0 +1,42 @@
+// =============================================================================
+// GBX-45 output shaft  (exam part 3/3)
+// -----------------------------------------------------------------------------
+// Stepped shaft, axis +Z, five exact cylindrical lengths.  A real designer would
+// draw this as one revolved profile with fillets/undercuts at every step; the
+// AetherScript revolve profile is a *non-parametric* sketch (raw numbers only)
+// and carries no arcs, so the shaft is expressed as a stack of cylinders here
+// and the step fillets are tested separately in exam/models/probe_edges.aether.
+// =============================================================================
+
+@param(group = "Shaft", min = 30mm, max = 60mm)
+param j1_r = 40.0mm;                 // bearing A journal D80 k6
+@param(group = "Shaft", min = 40mm, max = 90mm)
+param body_r = 35.0mm;               // D70 body
+@param(group = "Shaft", min = 30mm, max = 60mm)
+param gear_r = 42.0mm;               // D84 gear seat
+@param(group = "Shaft", min = 30mm, max = 55mm)
+param j2_r = 36.0mm;                 // bearing B journal D72 k6
+@param(group = "Shaft", min = 20mm, max = 45mm)
+param end_r = 30.0mm;                // D60 input / spline end
+
+@param(group = "Lengths", min = 10mm, max = 30mm)
+param l1 = 18.0mm;
+@param(group = "Lengths", min = 20mm, max = 60mm)
+param l2 = 32.0mm;
+@param(group = "Lengths", min = 20mm, max = 60mm)
+param l3 = 40.0mm;
+@param(group = "Lengths", min = 10mm, max = 30mm)
+param l4 = 18.0mm;
+@param(group = "Lengths", min = 20mm, max = 60mm)
+param l5 = 32.0mm;
+
+let s1 = cylinder(radius = j1_r, height = l1, center = [0mm, 0mm, 0mm], axis = [0mm, 0mm, 1mm]);
+let s2 = cylinder(radius = body_r, height = l2, center = [0mm, 0mm, l1], axis = [0mm, 0mm, 1mm]);
+let s3 = cylinder(radius = gear_r, height = l3, center = [0mm, 0mm, l1 + l2], axis = [0mm, 0mm, 1mm]);
+let s4 = cylinder(radius = j2_r, height = l4, center = [0mm, 0mm, l1 + l2 + l3], axis = [0mm, 0mm, 1mm]);
+let s5 = cylinder(radius = end_r, height = l5, center = [0mm, 0mm, l1 + l2 + l3 + l4], axis = [0mm, 0mm, 1mm]);
+
+let shaft = boolean_union(base = s1, tool = s2)
+    |> boolean_union(tool = s3)
+    |> boolean_union(tool = s4)
+    |> boolean_union(tool = s5);

@@ -1,0 +1,20 @@
+[
+ {"op":"evaluate","file":"exam/models/gbx45_housing.aether","label":"housing"},
+ {"op":"export","kind":"stp","out":"exam/out/housing.stp"},
+ {"op":"export","kind":"stl","out":"exam/out/housing.stl"},
+ {"op":"export","kind":"hlr_svg","out":"exam/out/housing_3view.svg"},
+ {"op":"export","kind":"hlr_dxf","out":"exam/out/housing_3view.dxf"},
+ {"op":"export","kind":"dxf","out":"exam/out/housing_flatpattern.dxf"},
+ {"op":"mcp","name":"aether_audit_geometry_health","arguments":{}},
+ {"op":"mcp","name":"aether_check_dfm_manufacturability","arguments":{"process":"Cnc3Axis"}},
+ {"op":"mcp","name":"aether_check_dfm_manufacturability","arguments":{"process":"InjectionMolding"}},
+ {"op":"mcp","name":"aether_render_section_cut","arguments":{"section_z_mm":60.0}},
+ {"op":"mcp","name":"aether_render_section_cut","arguments":{"section_z_mm":150.0}},
+ {"op":"mcp","name":"aether_query_topology_selector","arguments":{"feature_name":"drill_hole"}},
+ {"op":"evaluate","file":"exam/models/gbx45_cover.aether","label":"cover"},
+ {"op":"export","kind":"stp","out":"exam/out/cover.stp"},
+ {"op":"export","kind":"stl","out":"exam/out/cover.stl"},
+ {"op":"evaluate","file":"exam/models/gbx45_shaft.aether","label":"shaft"},
+ {"op":"export","kind":"stp","out":"exam/out/shaft.stp"},
+ {"op":"export","kind":"stl","out":"exam/out/shaft.stl"}
+]

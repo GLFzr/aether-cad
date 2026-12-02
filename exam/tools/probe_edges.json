@@ -1,0 +1,14 @@
+[
+ {"op":"evaluate","file":"exam/models/probe_fillet.aether","label":"fillet_box"},
+ {"op":"mcp","name":"aether_render_section_cut","arguments":{"section_z_mm":25.0}},
+ {"op":"export","kind":"stp","out":"exam/out/probe_fillet.stp"},
+ {"op":"export","kind":"stl","out":"exam/out/probe_fillet.stl"},
+ {"op":"evaluate","file":"exam/models/probe_chamfer.aether","label":"chamfer_box"},
+ {"op":"mcp","name":"aether_render_section_cut","arguments":{"section_z_mm":25.0}},
+ {"op":"evaluate","file":"exam/models/probe_shell.aether","label":"shell_box"},
+ {"op":"mcp","name":"aether_render_section_cut","arguments":{"section_z_mm":25.0}},
+ {"op":"evaluate","file":"exam/models/probe_draft.aether","label":"draft_boss"},
+ {"op":"mcp","name":"aether_render_section_cut","arguments":{"section_z_mm":20.0}},
+ {"op":"evaluate","file":"exam/models/probe_fillet_fail.aether","label":"fillet_fail"},
+ {"op":"mcp","name":"aether_render_section_cut","arguments":{"section_z_mm":25.0}}
+]

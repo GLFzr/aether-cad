@@ -1,0 +1,5 @@
+[
+ {"op":"mcp","name":"aether_search_standard_parts","arguments":{"query":"M8","limit":3}},
+ {"op":"mcp","name":"aether_search_standard_parts","arguments":{"query":"6208","limit":3}},
+ {"op":"mcp","name":"aether_search_standard_parts","arguments":{"query":"iso4762 m8x25","limit":2}}
+]

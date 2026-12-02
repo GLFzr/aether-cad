@@ -1,0 +1,13 @@
+[
+ {"op":"evaluate","file":"exam/models/gbx45_housing.aether","label":"housing"},
+ {"op":"export","kind":"stp","out":"exam/out/housing.stp"},
+ {"op":"export","kind":"stl","out":"exam/out/housing.stl"},
+ {"op":"export","kind":"hlr_svg","out":"exam/out/housing_3view.svg"},
+ {"op":"export","kind":"hlr_dxf","out":"exam/out/housing_3view.dxf"},
+ {"op":"evaluate","file":"exam/models/gbx45_cover.aether","label":"cover"},
+ {"op":"export","kind":"stp","out":"exam/out/cover.stp"},
+ {"op":"export","kind":"stl","out":"exam/out/cover.stl"},
+ {"op":"evaluate","file":"exam/models/gbx45_shaft.aether","label":"shaft"},
+ {"op":"export","kind":"stp","out":"exam/out/shaft.stp"},
+ {"op":"export","kind":"stl","out":"exam/out/shaft.stl"}
+]

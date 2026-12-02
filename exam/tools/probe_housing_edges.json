@@ -1,0 +1,9 @@
+[
+ {"op":"evaluate","file":"exam/models/probe_housing_fillet.aether","label":"housing_fillet"},
+ {"op":"mcp","name":"aether_audit_geometry_health","arguments":{}},
+ {"op":"export","kind":"stp","out":"exam/out/probe_housing_fillet.stp"},
+ {"op":"export","kind":"stl","out":"exam/out/probe_housing_fillet.stl"},
+ {"op":"evaluate","file":"exam/models/probe_housing_chamfer.aether","label":"housing_chamfer"},
+ {"op":"export","kind":"stp","out":"exam/out/probe_housing_chamfer.stp"},
+ {"op":"export","kind":"stl","out":"exam/out/probe_housing_chamfer.stl"}
+]

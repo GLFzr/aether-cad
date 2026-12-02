@@ -1,0 +1,3 @@
+// does fillet hit a circular convex edge (disc top rim)?  D100 x 40 disc, R3
+let d = cylinder(radius = 50.0mm, height = 40.0mm, center = [0mm, 0mm, 0mm], axis = [0mm, 0mm, 1mm])
+    |> fillet(target = edges(convex), radius = 3.0mm);

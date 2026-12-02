@@ -1,0 +1,6 @@
+[
+ {"op":"evaluate","file":"exam/models/probe_cyl_fillet.aether","label":"cyl_fillet"},
+ {"op":"mcp","name":"aether_render_section_cut","arguments":{"section_z_mm":38.6}},
+ {"op":"mcp","name":"aether_render_section_cut","arguments":{"section_z_mm":20.0}},
+ {"op":"mcp","name":"aether_query_topology_selector","arguments":{"feature_name":"fillet"}}
+]

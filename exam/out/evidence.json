@@ -1,0 +1,698 @@
+{
+ "parts": {
+  "housing": {
+   "kernel": {
+    "volume_mm3": 3170530.9264406813,
+    "surface_area_mm2": 377385.97888886114,
+    "com_mm": [
+     -0.09359965926511277,
+     0.005387331196229747,
+     55.558482243465164
+    ],
+    "bbox_mm": [
+     [
+      -140.0,
+      -140.0,
+      -20.0
+     ],
+     [
+      140.0,
+      140.0,
+      160.0
+     ]
+    ],
+    "faces": 67,
+    "edges": 207,
+    "triangles": 8252,
+    "watertight": true,
+    "steps": 29
+   },
+   "mesh": {
+    "volume_mm3": 3155050.979773384,
+    "surface_area_mm2": 377385.9857268659,
+    "centroid_mm": [
+     -0.09360013727851098,
+     0.0053876037333216355,
+     55.55848186137801
+    ],
+    "non_manifold_edges": 0,
+    "triangles": 8252,
+    "inertia_principal_mm5": [
+     28169144056.961376,
+     28203558153.101513,
+     34960654507.5568
+    ]
+   },
+   "step": {
+    "MANIFOLD_SOLID_BREP": 1,
+    "FACETED_BREP": 0,
+    "ADVANCED_FACE": 67,
+    "FACE_SURFACE": 0,
+    "POLY_LOOP": 0,
+    "PCURVE": 414,
+    "SURFACE_CURVE": 178,
+    "SEAM_CURVE": 29,
+    "LINE": 457,
+    "CIRCLE": 164,
+    "ELLIPSE": 0,
+    "B_SPLINE_CURVE_WITH_KNOTS": 128,
+    "CYLINDRICAL_SURFACE": 35,
+    "CONICAL_SURFACE": 0,
+    "TOROIDAL_SURFACE": 0,
+    "SPHERICAL_SURFACE": 0,
+    "B_SPLINE_SURFACE_WITH_KNOTS": 0,
+    "PLANE": 33,
+    "EDGE_CURVE": 207,
+    "ORIENTED_EDGE": 414,
+    "CLOSED_SHELL": 1,
+    "ADVANCED_BREP_SHAPE_REPRESENTATION": 1,
+    "FACETED_BREP_SHAPE_REPRESENTATION": 0,
+    "DIMENSIONAL_SIZE": 0,
+    "DIMENSIONAL_SIZE_WITH_PATH": 0,
+    "GEOMETRIC_TOLERANCE": 0,
+    "SHAPE_DIMENSION_REPRESENTATION": 0,
+    "DRAUGHTING": 0,
+    "PRODUCT(": 1,
+    "_file_schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+    "_file_name": "drill_hole.stp",
+    "_length_unit": "UNKNOWN",
+    "_entities_total": 0,
+    "_bytes": 726242
+   },
+   "material": {
+    "material": "HT250",
+    "density_kg_per_mm3": 7.2e-06,
+    "mass_kg": 22.827822670372903,
+    "inertia_principal_kg_mm2": [
+     202817.8372101219,
+     203065.6187023309,
+     251716.71245440896
+    ],
+    "inertia_about_centroid_kg_mm2": [
+     [
+      203005.41239772586,
+      106.46709770083712,
+      66.00948739441372
+     ],
+     [
+      106.46709770083712,
+      202878.36378696797,
+      106.02962292490665
+     ],
+     [
+      66.00948739441372,
+      106.02962292490665,
+      251716.39218216797
+     ]
+    ]
+   },
+   "volume_error_pct": -0.48824461979544415
+  },
+  "cover": {
+   "kernel": {
+    "volume_mm3": 1019912.4472450414,
+    "surface_area_mm2": 135631.41069955993,
+    "com_mm": [
+     3.4049675303847565e-15,
+     2.027818145286995e-15,
+     7.013569611032743
+    ],
+    "bbox_mm": [
+     [
+      -131.0,
+      -131.0,
+      -6.0
+     ],
+     [
+      131.0,
+      131.0,
+      18.0
+     ]
+    ],
+    "faces": 50,
+    "edges": 96,
+    "triangles": 5176,
+    "watertight": true,
+    "steps": 27
+   },
+   "mesh": {
+    "volume_mm3": 1015723.3993516186,
+    "surface_area_mm2": 135631.41233967768,
+    "centroid_mm": [
+     1.0195800363365174e-15,
+     -1.1888136079415543e-15,
+     7.013569678127942
+    ],
+    "non_manifold_edges": 0,
+    "triangles": 5176,
+    "inertia_principal_mm5": [
+     4344097393.871541,
+     4369617300.117591,
+     8628397156.491367
+    ]
+   },
+   "step": {
+    "MANIFOLD_SOLID_BREP": 1,
+    "FACETED_BREP": 0,
+    "ADVANCED_FACE": 50,
+    "FACE_SURFACE": 0,
+    "POLY_LOOP": 0,
+    "PCURVE": 192,
+    "SURFACE_CURVE": 64,
+    "SEAM_CURVE": 32,
+    "LINE": 160,
+    "CIRCLE": 128,
+    "ELLIPSE": 0,
+    "B_SPLINE_CURVE_WITH_KNOTS": 64,
+    "CYLINDRICAL_SURFACE": 32,
+    "CONICAL_SURFACE": 0,
+    "TOROIDAL_SURFACE": 0,
+    "SPHERICAL_SURFACE": 0,
+    "B_SPLINE_SURFACE_WITH_KNOTS": 0,
+    "PLANE": 19,
+    "EDGE_CURVE": 96,
+    "ORIENTED_EDGE": 192,
+    "CLOSED_SHELL": 1,
+    "ADVANCED_BREP_SHAPE_REPRESENTATION": 1,
+    "FACETED_BREP_SHAPE_REPRESENTATION": 0,
+    "DIMENSIONAL_SIZE": 0,
+    "DIMENSIONAL_SIZE_WITH_PATH": 0,
+    "GEOMETRIC_TOLERANCE": 0,
+    "SHAPE_DIMENSION_REPRESENTATION": 0,
+    "DRAUGHTING": 0,
+    "PRODUCT(": 1,
+    "_file_schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+    "_file_name": "counterbore.stp",
+    "_length_unit": "UNKNOWN",
+    "_entities_total": 0,
+    "_bytes": 359524
+   },
+   "material": {
+    "material": "HT250",
+    "density_kg_per_mm3": 7.2e-06,
+    "mass_kg": 7.343369620164298,
+    "inertia_principal_kg_mm2": [
+     31277.501235875094,
+     31461.24456084665,
+     62124.45952673784
+    ],
+    "inertia_about_centroid_kg_mm2": [
+     [
+      31448.936011226528,
+      45.935971080405174,
+      -3.4306790471494956e-13
+     ],
+     [
+      45.935971080405174,
+      31289.80978549521,
+      -8.096841635702787e-14
+     ],
+     [
+      -3.4306790471494956e-13,
+      -8.096841635702787e-14,
+      62124.45952673784
+     ]
+    ]
+   },
+   "volume_error_pct": -0.4107262250537396
+  },
+  "shaft": {
+   "kernel": {
+    "volume_mm3": 599064.0199277306,
+    "surface_area_mm2": 45571.59226023326,
+    "com_mm": [
+     2.2765182275547727e-16,
+     -9.222947729937304e-17,
+     65.08994797784933
+    ],
+    "bbox_mm": [
+     [
+      -42.0,
+      -42.0,
+      0.0
+     ],
+     [
+      42.0,
+      42.0,
+      140.0
+     ]
+    ],
+    "faces": 11,
+    "edges": 15,
+    "triangles": 796,
+    "watertight": true,
+    "steps": 9
+   },
+   "mesh": {
+    "volume_mm3": 596603.5142596129,
+    "surface_area_mm2": 45571.59252694884,
+    "centroid_mm": [
+     -8.740203779449611e-17,
+     1.0925254724312014e-17,
+     65.08994796545056
+    ],
+    "non_manifold_edges": 0,
+    "triangles": 796,
+    "inertia_principal_mm5": [
+     427994547.5606775,
+     1069970846.7426896,
+     1069970846.7426896
+    ]
+   },
+   "step": {
+    "MANIFOLD_SOLID_BREP": 1,
+    "FACETED_BREP": 0,
+    "ADVANCED_FACE": 11,
+    "FACE_SURFACE": 0,
+    "POLY_LOOP": 0,
+    "PCURVE": 30,
+    "SURFACE_CURVE": 10,
+    "SEAM_CURVE": 5,
+    "LINE": 25,
+    "CIRCLE": 20,
+    "ELLIPSE": 0,
+    "B_SPLINE_CURVE_WITH_KNOTS": 10,
+    "CYLINDRICAL_SURFACE": 5,
+    "CONICAL_SURFACE": 0,
+    "TOROIDAL_SURFACE": 0,
+    "SPHERICAL_SURFACE": 0,
+    "B_SPLINE_SURFACE_WITH_KNOTS": 0,
+    "PLANE": 7,
+    "EDGE_CURVE": 15,
+    "ORIENTED_EDGE": 30,
+    "CLOSED_SHELL": 1,
+    "ADVANCED_BREP_SHAPE_REPRESENTATION": 1,
+    "FACETED_BREP_SHAPE_REPRESENTATION": 0,
+    "DIMENSIONAL_SIZE": 0,
+    "DIMENSIONAL_SIZE_WITH_PATH": 0,
+    "GEOMETRIC_TOLERANCE": 0,
+    "SHAPE_DIMENSION_REPRESENTATION": 0,
+    "DRAUGHTING": 0,
+    "PRODUCT(": 1,
+    "_file_schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+    "_file_name": "boolean_union.stp",
+    "_length_unit": "UNKNOWN",
+    "_entities_total": 0,
+    "_bytes": 56762
+   },
+   "material": {
+    "material": "42CrMo4",
+    "density_kg_per_mm3": 7.85e-06,
+    "mass_kg": 4.702652556432684,
+    "inertia_principal_kg_mm2": [
+     3359.7571983513185,
+     8399.271146930112,
+     8399.271146930112
+    ],
+    "inertia_about_centroid_kg_mm2": [
+     [
+      8399.271146930112,
+      -2.573087840573862e-14,
+      -2.752134750283559e-13
+     ],
+     [
+      -2.573087840573862e-14,
+      8399.271146930112,
+      -1.198122372540732e-13
+     ],
+     [
+      -2.752134750283559e-13,
+      -1.198122372540732e-13,
+      3359.7571983513185
+     ]
+    ]
+   },
+   "volume_error_pct": -0.41072499537102786
+  }
+ },
+ "tables": {
+  "interference_injected_mesh": {
+   "triangles": 640,
+   "unique_edges": 960,
+   "non_manifold_edges": 0,
+   "volume_mm3": 1229.5732054903349,
+   "surface_area_mm2": 6163.081155482548,
+   "centroid_mm": [
+    -1.893589113801649e-13,
+    -4.043601753430605e-14,
+    157.25000000001592
+   ],
+   "inertia_about_centroid_mm5": [
+    [
+     5915354.581984449,
+     1.1641532182694422e-10,
+     -1.7054844647649656e-08
+    ],
+    [
+     1.1641532182694422e-10,
+     5915354.58198439,
+     7.728128063414788e-08
+    ],
+    [
+     -1.7054844647649656e-08,
+     7.728128063414788e-08,
+     11820513.952809714
+    ]
+   ],
+   "inertia_principal_mm5": [
+    5915354.581984418,
+    5915354.58198442,
+    11820513.952809714
+   ]
+  },
+  "sections": {
+   "60.0": {
+    "area_mm2": 13979.799852433513,
+    "perimeter_mm": 1338.7309808265802,
+    "contours": 2,
+    "segments": 205
+   },
+   "150.0": {
+    "area_mm2": 22855.355011364103,
+    "perimeter_mm": 1817.6478224067087,
+    "contours": 16,
+    "segments": 1277
+   }
+  },
+  "dfm": {
+   "Cnc3Axis": {
+    "violation_count": 19,
+    "violations": [
+     {
+      "affected_ids": [
+       4,
+       9,
+       37,
+       44,
+       51,
+       58,
+       65,
+       72,
+       79,
+       85,
+       152,
+       156,
+       174,
+       185,
+       192,
+       204
+      ],
+      "auto_fix_dsl_snippet": "|> fillet(target = edges(concave && parallel(+Z)), radius = 3.0mm)",
+      "code": "DFM-CNC-001",
+      "message": "Detected 16 sharp internal vertical concave corner(s) unreachable by cylindrical end-mill.",
+      "severity": "ERROR"
+     },
+     {
+      "affected_ids": [
+       1
+      ],
+      "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 4.92mm to keep >= 1.5mm wall",
+      "code": "DFM-CNC-004",
+      "message": "Bore face #1 leaves only -3.42mm of wall to the nearest parallel outer face (< 1.5mm).",
+      "severity": "ERROR"
+     },
+     {
+      "affected_ids": [
+       8
+      ],
+      "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 4.99mm to keep >= 1.5mm wall",
+      "code": "DFM-CNC-004",
+      "message": "Bore face #8 leaves only -3.49mm of wall to the nearest parallel outer face (< 1.5mm).",
+      "severity": "ERROR"
+     },
+     {
+      "affected_ids": [
+       9
+      ],
+      "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 4.99mm to keep >= 1.5mm wall",
+      "code": "DFM-CNC-004",
+      "message": "Bore face #9 leaves only -3.49mm of wall to the nearest parallel outer face (< 1.5mm).",
+      "severity": "ERROR"
+     },
+     {
+      "affected_ids": [
+       10
+      ],
+      "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 4.97mm to keep >= 1.5mm wall",
+      "code": "DFM-CNC-004",
+      "message": "Bore face #10 leaves only -3.47mm of wall to the nearest parallel outer face (< 1.5mm).",
+      "severity": "ERROR"
+     },
+     {
+      "affected_ids": [
+       11
+      ],
+      "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 4.97mm to keep >= 1.5mm wall",
+      "code": "DFM-CNC-004",
+      "message": "Bore face #11 leaves only -3.47mm of wall to the nearest parallel outer face (< 1.5mm).",
+      "severity": "ERROR"
+     },
+     {
+      "affected_ids": [
+       12
+      ],
+      "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 4.99mm to keep >= 1.5mm wall",
+      "code": "DFM-CNC-004",
+      "message": "Bore face #12 leaves only -3.49mm of wall to the nearest parallel outer face (< 1.5mm).",
+      "severity": "ERROR"
+     },
+     {
+      "affected_ids": [
+       13
+      ],
+      "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 4.98mm to keep >= 1.5mm wall",
+      "code": "DFM-CNC-004",
+      "message": "Bore face #13 leaves only -3.48mm of wall to the nearest parallel outer face (< 1.5mm).",
+      "severity": "ERROR"
+     },
+     {
+      "affected_ids": [
+       14
+      ],
+      "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 4.97mm to keep >= 1.5mm wall",
+      "code": "DFM-CNC-004",
+      "message": "Bore face #14 leaves only -3.47mm of wall to the nearest parallel outer face (< 1.5mm).",
+      "severity": "ERROR"
+     },
+     {
+      "affected_ids": [
+       17
+      ],
+      "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 85.72mm to keep >= 1.5mm wall",
+      "code": "DFM-CNC-004",
+      "message": "Bore face #17 leaves only -84.22mm of wall to the nearest parallel outer face (< 1.5mm).",
+      "severity": "ERROR"
+     },
+     {
+      "affected_ids": [
+       19
+      ],
+      "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 4.91mm to keep >= 1.5mm wall",
+      "code": "DFM-CNC-004",
+      "message": "Bore face #19 leaves only -3.41mm of wall to the nearest parallel outer face (< 1.5mm).",
+      "severity": "ERROR"
+     },
+     {
+      "affected_ids": [
+       21
+      ],
+      "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 2.45mm to keep >= 1.5mm wall",
+      "code": "DFM-CNC-004",
+      "message": "Bore face #21 leaves only -0.95mm of wall to the nearest parallel outer face (< 1.5mm).",
+      "severity": "ERROR"
+     },
+     {
+      "affected_ids": [
+       23
+      ],
+      "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 95.50mm to keep >= 1.5mm wall",
+      "code": "DFM-CNC-004",
+      "message": "Bore face #23 leaves only -94.00mm of wall to the nearest parallel outer face (< 1.5mm).",
+      "severity": "ERROR"
+     },
+     {
+      "affected_ids": [
+       24
+      ],
+      "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 4.91mm to keep >= 1.5mm wall",
+      "code": "DFM-CNC-004",
+      "message": "Bore face #24 leaves only -3.41mm of wall to the nearest parallel outer face (< 1.5mm).",
+      "severity": "ERROR"
+     },
+     {
+      "affected_ids": [
+       26
+      ],
+      "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 4.91mm to keep >= 1.5mm wall",
+      "code": "DFM-CNC-004",
+      "message": "Bore face #26 leaves only -3.41mm of wall to the nearest parallel outer face (< 1.5mm).",
+      "severity": "ERROR"
+     },
+     {
+      "affected_ids": [
+       29
+      ],
+      "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 2.45mm to keep >= 1.5mm wall",
+      "code": "DFM-CNC-004",
+      "message": "Bore face #29 leaves only -0.95mm of wall to the nearest parallel outer face (< 1.5mm).",
+      "severity": "ERROR"
+     },
+     {
+      "affected_ids": [
+       31
+      ],
+      "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 4.91mm to keep >= 1.5mm wall",
+      "code": "DFM-CNC-004",
+      "message": "Bore face #31 leaves only -3.41mm of wall to the nearest parallel outer face (< 1.5mm).",
+      "severity": "ERROR"
+     },
+     {
+      "affected_ids": [
+       33
+      ],
+      "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 67.50mm to keep >= 1.5mm wall",
+      "code": "DFM-CNC-004",
+      "message": "Bore face #33 leaves only -66.00mm of wall to the nearest parallel outer face (< 1.5mm).",
+      "severity": "ERROR"
+     },
+     {
+      "affected_ids": [
+       41,
+       51,
+       57,
+       66
+      ],
+      "auto_fix_dsl_snippet": "// Requires 5-axis indexing or T-slot cutter",
+      "code": "DFM-CNC-003",
+      "message": "Detected 3-axis vertical undercut face(s) occluded from +Z spindle.",
+      "severity": "ERROR"
+     }
+    ]
+   },
+   "InjectionMolding": {
+    "violation_count": 1,
+    "violations": [
+     {
+      "affected_ids": [
+       36,
+       37,
+       38,
+       39,
+       42,
+       43,
+       44,
+       46,
+       47,
+       49,
+       50,
+       55,
+       56,
+       59,
+       60,
+       61,
+       62,
+       67
+      ],
+      "auto_fix_dsl_snippet": "|> extrude(draft = 1.5deg)",
+      "code": "DFM-MOLD-001",
+      "message": "18 vertical wall face(s) have < 1.0 deg draft angle along pull axis.",
+      "severity": "WARNING"
+     }
+    ]
+   }
+  },
+  "selector_drill_hole_faces": {
+   "content": [
+    {
+     "text": "Selector matched 4 face(s).",
+     "type": "text"
+    }
+   ],
+   "feature_name": "drill_hole",
+   "matched_count": 4,
+   "matched_ids": [
+    15,
+    16,
+    21,
+    29
+   ],
+   "selector_domain": "faces",
+   "solid": "drill_hole",
+   "source": "kernel",
+   "status": "ok",
+   "supported": true,
+   "tool": "aether_query_topology_selector"
+  },
+  "health_audit": {
+   "content": [
+    {
+     "text": "Audited 29 snapshot(s): 0 issue(s).",
+     "type": "text"
+    }
+   ],
+   "issue_count": 0,
+   "issues": [],
+   "snapshots_audited": 29,
+   "source": "workspace",
+   "status": "ok",
+   "supported": true,
+   "tool": "aether_audit_geometry_health"
+  },
+  "param_sweep": [
+   {
+    "param": "main_bore_r",
+    "value": 79.2,
+    "steps": 29,
+    "volume_mm3": 3713099.646257405,
+    "watertight": true,
+    "non_watertight_steps": 0,
+    "faces": 67
+   },
+   {
+    "param": "main_bore_r",
+    "value": 96.8,
+    "steps": 29,
+    "volume_mm3": 2570546.442998861,
+    "watertight": true,
+    "non_watertight_steps": 0,
+    "faces": 67
+   },
+   {
+    "param": "flange_r",
+    "value": 126.0,
+    "steps": 29,
+    "volume_mm3": 2936545.105579909,
+    "watertight": true,
+    "non_watertight_steps": 0,
+    "faces": 67
+   },
+   {
+    "param": "flange_r",
+    "value": 154.0,
+    "steps": 29,
+    "volume_mm3": 3429146.833685292,
+    "watertight": true,
+    "non_watertight_steps": 0,
+    "faces": 67
+   },
+   {
+    "param": "barrel_r",
+    "value": 99.0,
+    "steps": 29,
+    "volume_mm3": 2161993.6367813046,
+    "watertight": true,
+    "non_watertight_steps": 0,
+    "faces": 68
+   },
+   {
+    "param": "barrel_h",
+    "value": 127.8,
+    "steps": 29,
+    "volume_mm3": 3053713.5207648803,
+    "watertight": true,
+    "non_watertight_steps": 0,
+    "faces": 67
+   }
+  ]
+ }
+}
