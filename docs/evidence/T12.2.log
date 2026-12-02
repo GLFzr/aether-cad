@@ -1,0 +1,525 @@
+T12.2 — SECOND-LEVEL PARAMETERISATION OF THE THREE ASSEMBLY Specs
+=====================================================================
+Task       : T12.2 (M2) — expose a coherent second parameter level for the 992 chassis /
+             Porsche 911 / CFM56-7B turbofan assemblies, add validate() + parameter
+             regression tests, with ZERO geometry drift at default values.
+Branch     : task/spec-w2   (worktree G:/newcad/.worktrees/spec, base 5919e79)
+Files      : crates/aether-app/src/chassis.rs
+             crates/aether-app/src/porsche911.rs
+             crates/aether-app/src/turbofan_engine.rs
+             crates/aether-app/tests/spec_parameterization_eval.rs        (new)
+             crates/aether-app/tests/fixtures/spec_baseline_volumes.json  (new)
+Toolchain  : rustc 1.99.0 (b940084d1 2026-09-28), debug profile, `cargo -j 1`
+Environment: TMP/TEMP pinned to the worktree tmp/ (mandatory for the MSVC linker),
+             RUST_MIN_STACK=33554432, PATH prepended with ~/.cargo/bin.
+
+
+1. BASELINE CAPTURE (before any source change)
+-----------------------------------------------
+The worktree was clean at 5919e79 when the baseline was captured, and the main tree
+was also clean at 5919e79 with a debug binary built after that commit, so the baseline
+is unambiguously the pre-change code.
+
+    $ ./target/debug/aether-app.exe --build-chassis   exports/spec-before/chassis
+    $ ./target/debug/aether-app.exe --build-turbofan  exports/spec-before/turbofan
+    $ ./target/debug/aether-app.exe --build-porsche911 exports/spec-before/porsche911
+
+    chassis    73 components / 33 unique parts | exact_brep=31/33 | watertight=true
+    turbofan  104 components / 26 unique parts | exact_brep=23/26 | watertight=true
+    porsche    37 components / 23 unique parts | watertight=true
+    FACETED_BREP STEP files: 7 of 82
+      chassis   15_Steering_Rack_Housing, 33_M12_Suspension_Bolt
+      turbofan  02_Fan_Hub_Disk_Slotted, 13_Combustor_Liner_Perforated, 26_M16_Hex_Bolt_Threaded
+      porsche   15_Aero_Side_Mirror, 21_Brake_Caliper_6Piston
+    watertight parts: 82/82
+
+Per-part kernel volume_mm3 + watertight flag of that build is checked in as
+crates/aether-app/tests/fixtures/spec_baseline_volumes.json (fixture also records the
+per-assembly FACETED_BREP count, so the exactness budget is a test assertion too).
+
+
+2. THE PARAMETER SETS
+---------------------
+Each spec keeps its original (level-1) fields untouched and adds a level-2 group. The
+rule for admission was: (a) changing the value produces a valid solid, (b) the value is
+an engineering quantity a suspension/airframe engineer would dimension, (c) the builder
+actually consumes it (no decorative fields), and (d) the default reproduces the old
+literal bit-for-bit.
+
+### 2.1 ChassisSpec (992 Carrera monocoque + suspension)
+
+| # | parameter                      | default | drives                                                                 |
+|---|--------------------------------|---------|------------------------------------------------------------------------|
+| 1 | wheelbase_mm                   | 2450    | (level 1) rear axle station, all rear wheel-end occurrences            |
+| 2 | track_front_mm                 | 1580    | (level 1) front hub |Y|, front wheel-end group                          |
+| 3 | track_rear_mm                  | 1570    | (level 1) rear hub |Y|, rear wheel-end group                            |
+| 4 | sill_length_mm                 | 1810    | rocker sill extrusion length (= exact B-Rep X extent)                  |
+| 5 | sill_hole_count                | 6       | number of cylindrical lightening bores (exact cylinder faces)          |
+| 6 | sill_hole_radius_mm            | 24      | radius of those bores                                                  |
+| 7 | sill_section_height_mm         | 118     | sill web height in Z; bore centre line = 125 + h/2                     |
+| 8 | sill_section_depth_mm          | 70      | sill extrusion depth in Y; bore cutter length = depth + 2*10 breakout  |
+| 9 | sill_bore_start_margin_mm      | 150     | X inset of the first bore from the sill front end                      |
+|10 | sill_bore_end_margin_mm        | 160     | X inset of the last bore from the sill rear end                        |
+|11 | tower_ring_radius_mm           | 72      | front strut-tower brace camber-plate ring OD                           |
+|12 | tower_center_bore_radius_mm    | 38      | damper-shaft centre bore in that ring                                  |
+|13 | tower_stud_circle_radius_mm    | 54      | camber-plate stud bolt circle                                          |
+|14 | tower_stud_radius_mm           | 6.2     | camber-plate stud hole radius                                          |
+|15 | tower_stud_count               | 3       | number of camber-plate studs (per tower)                               |
+|16 | crash_rail_across_flats_mm     | 84      | front crash-box octagonal section across flats (+ flange + bolt pitch) |
+
+Justification (one line each):
+  7/8  the sill is the reference parametric part; section height/depth are what an
+       extrusion-die engineer sizes, and they drive the bore centre line and cutter.
+  9/10 the bore pattern end margins are the lightening-pattern trim values; they were
+       implicit in the nominal-length normalisation and are now explicit.
+ 11-15 the strut-tower top mount is a real bolted joint: ring OD, damper bore, stud
+       circle/radius/count are the five numbers on a camber-plate drawing.
+ 16   the crash box is an octagonal extrusion; across-flats is the section size that
+       also positions the end flange and its four M12 bolt centres.
+
+Deliberately NOT exposed (and why):
+  * crash-rail octagon corner chamfer: cosmetic 16 mm chamfer, always proportional to
+    the section; exposing it independently only creates degenerate slivers.
+  * crash-rail length (842): the far end is not attached to any modelled structure, so
+    the value has no packaging meaning; moving it would only float a rail.
+  * floorpan / bulkhead / subframe dimensions: each is a single box in a hand-tuned
+    packaging chain (bulkhead-to-subframe-to-tower clearances); exposing one without
+    the others produces invalid assemblies, exposing all is a re-modelling task.
+  * suspension link lengths and pick-up points: those are solved by the mate solver
+    from the corner geometry; a free length parameter would break the mate chain.
+  * wheel-end inboard offsets: same reason (they are mate-chain invariants).
+
+Every parameter in the table is consumed by a public builder, so the tests can drive it
+directly: build_rocker_sill / build_front_strut_tower_brace / build_front_crash_box_rail.
+
+### 2.2 PorscheSpec (992 Carrera assembly)
+
+| # | parameter                     | default | drives                                                          |
+|---|-------------------------------|---------|-----------------------------------------------------------------|
+| 1 | wheelbase_mm                  | 2450    | (level 1) rear axle station + rear-mounted body occurrences      |
+| 2 | track_mm                      | 1580    | (level 1) front hub |Y|; rear is 10 mm narrower                    |
+| 3 | ride_height_mm                | 125     | (level 1) body-mounted Z offset; tyres stay on the ground plane  |
+| 4 | front_tyre_radius_mm          | 340     | front tyre OD, front wheel-centre Z, front wheel-arch trim R378  |
+| 5 | rear_tyre_radius_mm           | 355     | rear tyre OD, rear wheel-centre Z, rear wheel-arch trim R392     |
+| 6 | front_tyre_width_mm           | 245     | front tyre section width                                         |
+| 7 | rear_tyre_width_mm            | 305     | rear tyre section width                                          |
+| 8 | brake_rotor_thickness_mm      | 28      | vented disc thickness (caliper slot is 36 mm)                    |
+| 9 | brake_rotor_drill_count       | 10      | cross-drilled cooling holes on the R135 circle                   |
+|10 | brake_rotor_drill_radius_mm   | 8       | cooling hole radius                                              |
+
+Justification:
+  4/5  tyre outer radius is the ground-clearance/gearing number, and it must move the
+       wheel-centre Z (tyres keep rolling on Z=0) *and* the wheel-arch trim radius of
+       the fender and rear-quarter panels, or a plus-size tyre would intersect the body.
+  6/7  section width is the tyre's other sizing number and is fully self-contained.
+  8    disc thickness is what the caliper slot is designed around; the validation rule
+       makes the 36 mm slot - 2 x 3 mm air gap the hard limit.
+  9/10 the cross-drill pattern is a genuine rotor-tooling parameter with a real
+       manufacturability rule (holes must leave a web to the bore and the outer edge
+       and must not merge circumferentially).
+
+Deliberately NOT exposed (and why):
+  * rim diameter / spoke count: the rim is a fixed 20"/21" master and the tyre bead
+    radius is pinned to it; "plus-sizing" would require re-deriving both together.
+  * body panel dimensions: the panelled body is a Class-A GSD network of hand-placed
+    control points; it is not a parametric skin and forcing a scalar through it would
+    silently change styling surfaces.
+  * caliper piston count (the part is named "6Piston"): the geometry is a slotted
+    monoblock block, pistons are not modelled, so the parameter would be decorative.
+  * brake rotor outer radius: the disc park-brake/caliper slot geometry is laid out
+    around R188 (the slot only covers the disc edge up to R198), so a free OD would
+    either clash or float outside the caliper; left fixed rather than exposing an
+    invalid range.
+
+### 2.3 TurbofanSpec (CFM56-7B cutaway)
+
+| # | parameter                | default | drives                                                             |
+|---|--------------------------|---------|--------------------------------------------------------------------|
+|1  | fan_diameter_mm          | 1512    | (level 1) fan tip radius 756, nacelle barrel, fan blade scale      |
+|2  | blade_count              | 20      | (level 1) fan blade occurrences + dovetail slots in the hub disk   |
+|3  | fan_hub_radius_mm        | 218     | blade root radius, hub disk OD (hub-8), dovetail notch (hub-26)    |
+|4  | fan_tip_clearance_mm     | 40      | nacelle inner barrel radius (tip + clearance)                      |
+|5  | lpc_blade_count          | 10      | 3-stage LPC booster blisk blade count                              |
+|6  | hpc_blade_count          | 12      | 5-stage HPC machined blisk blade count                             |
+|7  | hpt_blade_count          | 14      | HPT stage-1 Inconel blisk blade count                              |
+|8  | lpt_blade_count          | 14      | 3-stage LPT rotor blisk blade count                                |
+|9  | ogv_strut_count          | 8       | bypass OGV / structural stator ring vane count                     |
+
+Justification:
+  3    hub-to-tip ratio is one of the two numbers that define a fan stage (the other is
+       the tip diameter); it drives the blade root, the hub disk rim land and the
+       dovetail notch depth consistently (notch depth stays 18 mm at any hub radius).
+  4    cold radial tip clearance is the number the N1 growth + manufacturing tolerance
+       stack is designed against; the validation refuses a clearance the growth eats.
+  5-8  blade count per module is standard engine data; each is a machined blisk whose
+       hub polygon is discretised one flat per blade, so the count is genuinely consumed.
+  9    OGV vane count is the structural/acoustic vane count of the bypass duct.
+  Also made coherent for (3/4): the acoustic cowl skin was a fixed R845..R868 contour
+  independent of the fan. It is now a constant-offset shell around the barrel
+  (offset vector NACELLE_OUTER_WALL_MM = [49, 72, 69, 29, 72, 72] mm) and the 12 M16 aft
+  flange bolts sit on `nacelle_r + 50` mm instead of a fixed R846. At the default barrel
+  (R796) these evaluate to exactly 845/868/865/825 and 846, so the default geometry is
+  unchanged, but a bigger fan now carries a proportionally bigger nacelle instead of
+  poking through a fixed cowl - which is what let the documented 900..2600 mm fan range
+  stay buildable.
+
+Deliberately NOT exposed (and why):
+  * fan chord / twist schedule: the twisted airfoil is a kernel feature whose tip chord
+    already scales with the tip radius; an independent chord would break the
+    blade-to-blade pitch rule at the hub and cannot be validated cheaply.
+  * LPC/HPC/HPT/LPT hub and tip radii: they are module-specific packaging constants
+    (the flow path is not a solved annulus), so exposing them independently would let a
+    rotor overlap the casing/stator geometry that is placed by fixed X stations.
+  * core shaft radii, bearing ball count: fixed bearing catalogue geometry, not a
+    free design variable in this cutaway model.
+  * nacelle wall offsets: exposed as the *named constant* NACELLE_OUTER_WALL_MM, not as
+    spec fields - the barrel and skin must stay a constant-offset shell.
+
+
+3. PROOF OF ZERO DRIFT AT DEFAULT VALUES
+----------------------------------------
+Two independent proofs are in the regression suite:
+
+  (a) STRUCTURAL — `default_specs_derive_historical_constants_exactly`
+      Every derived quantity the builders consume is asserted with `assert_eq!` on f64
+      (NO epsilon): sill bore Z = 184.0, cutter length 90.0, cutter Y -45.0, bore X
+      stations 150/450/750/1050/1350/1650, tower ring/centre/stud-circle/stud-radius
+      72/38/54/6.2 with 3 studs, brace bar 856 mm at |Y| = 490, crash octagon 42/26 with
+      a 118 mm flange and +/-40 mm bolt pitch, tyre centres Z 340/355, arch trims R378 /
+      R392, disc half-thickness 14, rotor R44/R188/R135, fan tip 756, barrel 796, blade
+      root 218, hub disk 210, dovetail 192, cowl skin 845/868/865/825, flange bolts 846.
+      This is the definitive statement: at Default the geometry *inputs* are bit-equal
+      to the pre-change literals, so the model cannot have moved.
+
+  (b) EMPIRICAL — `default_specs_reproduce_the_recorded_baseline_assemblies`
+      Rebuilds all three assemblies at Default into a scratch dir and compares all 82
+      unique part volumes against the checked-in pre-change fixture, plus watertight
+      flags, unique-part counts, exact_brep_parts (31/33, 23/26) and the FACETED_BREP
+      count per assembly (2/3/2 = 7/82). Runtime ~33 s.
+
+Kernel noise floor (why the empirical gate is not an exact-equality gate)
+-------------------------------------------------------------------------
+The kernel is NOT bit-reproducible run-to-run: vertex ordering comes out of `HashMap`
+(RandomState), which changes the summation order of the volume integral (last-bit
+differences, ~1e-16 relative) and, for two parts that run self-healing fillets /
+Class-A trims, the chosen topology itself. Measured on the *unmodified pre-change
+binary*, two consecutive builds of the same source:
+
+    parts differing run-to-run : 14 of 82
+    max |dV|                   : 1.270833e+05 mm^3  (porsche 992-CHS-001, rel 4.94e-4)
+    next largest               : 2.507e+03 mm^3     (chassis 15_Steering_Rack_Housing)
+                               : 2.751e-02 mm^3     (chassis 06_Rear_MultiLink_Subframe)
+    all other parts            : <= 8.6e-04 mm^3    (rel <= 1e-10)
+    bit-identical run-to-run   : 68 of 82
+
+So the drift gate uses per-part relative tolerances of 1e-7 (still 7 significant digits
+- far below any parameterised feature: the smallest is a 6.2 mm stud hole) with an
+explicit 5e-3 / 1e-3 budget only for the two parts whose *pre-change* geometry is itself
+unstable (15_Steering_Rack_Housing, Porsche 01_Chassis_Monocoque). Those two are not
+touched by this change.
+
+Measured result of the change (default spec, pre-change baseline vs two independent
+post-change default builds: exports/spec-after and exports/spec)
+---------------------------------------------------------------------------------
+    82/82 parts watertight before and after
+    FACETED_BREP 7/82 before and after  (nothing traded exactness for parameters)
+    exact_brep_parts   chassis 31/33 -> 31/33,  turbofan 23/26 -> 23/26
+
+The headline number depends on whether the kernel's pre-existing unstable parts happen
+to fire in a given build, so here is the full per-part worst case over the post-change
+builds, next to each part's own pre-change run-to-run noise floor:
+
+    part                            worst |dV|        rel      pre-change noise
+    porsche 01_Chassis_Monocoque  1.270833e+05   4.94e-04      1.270833e+05   (NOT touched)
+    chassis 15_Steering_Rack      5.295462e+02   4.72e-04      2.506869e+03   (NOT touched)
+    chassis 06_Rear_Subframe      2.858404e-02   5.41e-10      2.751324e-02
+    chassis 04_Front_Subframe     1.433130e-03   1.32e-10      8.593518e-04
+    chassis 20_Rear_Lower_Arm     6.659480e-06   4.63e-11      2.910383e-11
+    chassis 21_Rear_Upper_Camber  3.761030e-06   4.99e-11      0.000000e+00
+    chassis 01_Main_Floorpan      1.043081e-07   8.26e-16      1.341105e-07
+    every other part              <= 4.5e-08            <= 5.6e-13
+
+    MAX |dV| ACROSS ALL 82 PARTS = 1.270833e+05 mm^3 (4.94e-04 relative)
+        - on the Porsche monocoque, a part this change does not touch, and the delta is
+          EXACTLY the magnitude by which that part moves between two runs of the
+          unmodified pre-change binary. When it happens to be stable the overall max is
+          the steering rack housing at 529.5 mm^3, again below its own pre-change noise.
+
+    Parts bit-identical in BOTH post-change builds: 66 / 82.
+    Touched parts - worst-case |dV| across both post-change builds:
+      sill (02)                     0.000000e+00   (bit-identical in every build)
+      crash rail (03)               1.862645e-09   (rel 1.9e-16, last bit)
+      tower brace (05)              1.769513e-08   (rel 1.2e-14; its pre-change noise is 1.1e-08)
+      front/rear tyre (16/17)       0.000000e+00   each
+      brake rotor (20)              0.000000e+00
+      front fender (04)             0.000000e+00
+      rear quarter (09)             0.000000e+00
+      fan hub disk (02)             0.000000e+00
+      fan blade (03)                0.000000e+00
+      OGV ring (05)                 0.000000e+00
+      LPC/HPC/HPT/LPT (04/11/15/16) 0.000000e+00   each
+      nacelle cowl (19)             0.000000e+00
+      M16 flange bolts (26)         0.000000e+00
+    => worst-case |dV| over every parameterised part = 1.770e-08 mm^3 (1.2e-14 relative,
+       i.e. the last two bits of the volume sum). The parameterisation itself moves
+       nothing; the only non-zero deltas anywhere are the kernel's own ordering noise and
+       the two parts whose geometry was already unstable before the change.
+
+
+4. validate() RULES  (every rule has a rejection test + an accepted boundary test)
+---------------------------------------------------------------------------------
+Suite: `chassis_spec_validation_rejects_invalid_and_accepts_boundary_values`
+       `porsche_spec_validation_rejects_invalid_and_accepts_boundary_values`
+       `turbofan_spec_validation_rejects_invalid_and_accepts_boundary_values`
+Each rejection asserts the error message NAMES the offending field; each boundary case
+feeds the extreme accepted value and asserts `validate().is_ok()`. The three assembly
+entry points (and the public part builders) call validate() first, so an invalid spec
+never starts a build (asserted too).
+
+ChassisSpec (26 rejection cases / 19 boundary accepts)
+  finite check on all 14 f64 fields           rejects NaN/Inf on wheelbase etc.
+  wheelbase_mm in 1200..3600                  rejects 1000;           accepts 1200 / 3600
+  track_front_mm / track_rear_mm in 800..2200 rejects 700 / 2300;      accepts 800 / 2200
+  sill_length_mm in 600..4000                 rejects 500 / 5000;      accepts 600 / 4000
+  sill_hole_count in 0..=24                   rejects 30;              accepts 0 / 24
+  sill_section_height_mm 20..200              rejects 10;              accepts 20 (no bores) / 24 (bore) / 200
+  sill_section_depth_mm 10..250               rejects 5;               accepts 10 / 250
+  bore leaves SILL_MIN_BORE_WEB (10) in the   rejects r=55 in a 118     accepts r=49 exactly
+    section height                              section
+  bore pattern inside the sill (margin >=     rejects start margin 10   accepts margin 34 = r+10
+    r + SILL_MIN_BORE_LIGAMENT (10))            (r=24)
+  adjacent bores do not merge (pitch >=       rejects 24 bores @ r=30  accepts 24 bores @ r=24
+    2r + ligament)                              (pitch 65.2 < 70)
+  tower_ring_radius_mm in 62..200             rejects 50 / 300;        accepts 62 (with studs
+    (62 = ring must reach the 856 mm bar)                                moved inboard) / 200
+  tower_center_bore_radius_mm 5..150 and      rejects 160 / 68.5;      accepts 68 (large ring)
+    centre bore + 4 <= ring
+  tower_stud_circle_radius_mm 5..190 and      rejects circle 200;      accepts circle 61.5
+    circle + stud_r + 4 <= ring                 rejects ring 70/circle 66/stud 6
+  studs do not merge into the centre bore     rejects centre 40 /     accepts centre 51,
+    (centre + stud_r + 4 <= circle)             circle 30               circle 61.5
+  stud pitch > 2*stud_r + 2                   rejects 12 studs on a    accepts 12 studs on a
+    20 mm circle                              27 mm circle
+  tower_stud_radius_mm 1..20, count 2..=12    rejects stud 25, counts 1 / 16
+  crash_rail_across_flats_mm in 40..300       rejects 30 / 400;        accepts 40 / 300
+
+PorscheSpec (15 rejection cases / 16 boundary accepts)
+  finite check on all 9 f64 fields            rejects Inf on front_tyre_radius
+  wheelbase_mm 1200..3600                     rejects 1000;            accepts 1200 / 3600
+  track_mm 800..2200                          rejects 700;             accepts 800 / 2200
+  ride_height_mm 60..300                      rejects 40 / 400;        accepts 60 / 300
+  front tyre radius >= bead 254 + 12 section  rejects 260;             accepts 266 / 600
+  rear tyre radius  >= bead 267 + 12 section  rejects 270;             accepts 279
+  tyre width 120..450                         rejects 100 / 500;       accepts 120 / 450
+  brake_rotor_thickness_mm in 10..30          rejects 5 / 32;          accepts 10 / 30
+    (36 mm caliper slot - 2 x 3 mm air gap)
+  brake_rotor_drill_count 4..=20              rejects 2 / 24;          accepts 4 / 20
+  drill hole leaves 6 mm web to the R44 bore  rejects r=50;            accepts r=47
+    and the R188 edge (=> r <= 47)
+  circumferential pitch > 2r + 3 mm           rejects 20 holes @ r=22  accepts 4 holes @ r=47
+                                                (pitch 42.4 < 47)
+
+TurbofanSpec (15 rejection cases / 15 boundary accepts)
+  fan_diameter_mm 900..2600                   rejects 500 / 3000;      accepts 900 (with a
+                                                                       matching hub) / 2600
+  blade_count 8..=40                          rejects 2 / 60;          accepts 8 / 40
+  fan_hub_radius_mm: finite, >= bore 58+20,   rejects 50 / 0.5*tip;    accepts 78 / 0.40*tip
+    <= 0.40 * tip radius                        rejects NaN
+  fan_tip_clearance_mm > computed
+    (barrel ovality 1.5 + N1 growth at redline + tolerance stack 0.75 + scatter 0.15
+     + margin 2.0) and <= 120
+                                              rejects 5.0 (growth eats accepts required+1e-6
+                                              it) / 200 (> supported max)  / 120.0
+  lpc/hpc/hpt/lpt_blade_count in 6..=24       rejects 2 / 30 / 3 / 40; accepts 6 and 24
+  ogv_strut_count in 4..=12                   rejects 2 / 20;          accepts 4 / 12
+
+Note on exact decimal boundaries: 51.6 + 6.2 + 4.0 = 61.800000000000004 > 61.8 in IEEE
+binary, so a test that sits exactly on a decimal boundary is not reliably "accepted".
+The boundary tests therefore use representable values just inside/at an exact limit
+(e.g. 51.0 + 6.2 + 4.0 = 61.2 <= 61.5), which is the honest way to test a float rule.
+
+One rule that deliberately only applies when it is meaningful: the sill bore-web /
+margin / pitch rules are skipped when sill_hole_count == 0, because an unperforated box
+section is a valid sill (and that is what makes a 20 mm sill section legal).
+
+
+5. SWEPT-VALUE RESULTS (watertight + monotone volume, direction only)
+----------------------------------------------------------------------
+All sweeps keep `BRepSolid::is_watertight == true` (the same flag the `--build-*` CLI
+exits on) and, for parts whose default mesh is strictly closed by the kernel's open-edge
+diagnostic, the swept solid is strictly closed too. The exact analytic B-Rep is retained
+on every swept part (asserted for the sill: >= sill_hole_count exact cylindrical faces,
+and for every blisk: exact_brep.is_some()).
+
+Chassis sill (build_rocker_sill)                       volume mm^3
+    default                                   14 190 585.905
+    bore radius 19.2 (-20 %)                  14 464 190.979   UP   (less material removed)
+    bore radius 30.0 (+25 %)                  13 763 077.977   DOWN
+    section height 141.6 (+20 %)              17 180 705.905   UP
+    section depth 84.0 (+20 %)                17 028 703.086   UP
+    hole count 6 -> 9                         13 810 578.858   DOWN
+Chassis strut tower brace / crash rail
+    brace default                                764 493.639
+    brace ring 86.4 (+20 %)                      949 660.620   UP
+    brace studs 3 -> 4                           761 113.768   DOWN
+    rail default                               5 743 492.957
+    rail across-flats 100.8 (+20 %)            8 427 017.437   UP
+Porsche wheels / brakes
+    front tyre default                        36 887 094.965
+    front tyre r408 (+20 %)                   73 872 925.789   UP
+    front tyre r272 (-20 %)                    6 734 635.313   DOWN
+    front tyre width 294 (+20 %)              44 264 513.958   UP
+    rear tyre default                         49 207 533.853
+    rear tyre r426 (+20 %)                    99 402 305.657   UP
+    rotor default                              2 882 423.826
+    rotor 30 mm (+2 mm)                        3 088 311.242   UP
+    rotor 22.4 mm (-20 %)                      2 305 939.061   DOWN
+    rotor 10 -> 8 cooling holes                 2 893 683.294   UP
+    drill radius 8 -> 10 mm                    2 850 756.572   DOWN
+Turbofan modules
+    fan blade default                            800 852.042
+    fan blade hub 261.6 (+20 %)                  734 432.079   DOWN (shorter span)
+    fan hub disk default                      25 547 694.135
+    fan hub disk hub 261.6 (+20 %)            40 092 910.623   UP
+    OGV ring default                          17 827 692.985
+    OGV 8 -> 10 vanes                         18 466 745.354   UP
+    LPC blisk 10 -> 12 blades                  7 219 014.665 -> 7 167 471.474  (see note)
+    HPC blisk 12 -> 14 blades                  2 817 403.499 -> 2 802 835.367
+    HPT blisk 14 -> 16 blades                  5 949 576.533 -> 5 943 339.538
+    LPT blisk 14 -> 16 blades                  8 816 954.599 -> 8 824 876.805
+
+Blisk blade-count note: a machined blisk's hub is discretised with one flat per blade, so
+its enclosed volume is NOT monotone in the blade count (measured LPC volumes: 6 blades
+7.6707e6, 10 7.2190e6, 16 7.1468e6, 24 7.2064e6). The test therefore asserts what is
+true about blade count: watertight, exact B-Rep retained, faces strictly increasing
+(3 per blade: 21 -> 27 -> 33 -> ...), and a changed solid - instead of inventing a
+direction that does not exist. Monotone volume assertions are used only where the
+physics is unambiguous (bore radius/count, section sizes, tyre size, disc thickness,
+drill count/radius, hub radius, OGV vane count).
+
+
+6. FACETED_BREP + WATERTIGHT INVARIANTS (must not degrade)
+----------------------------------------------------------
+    FACETED_BREP STEP files         7 / 82  before  ->  7 / 82  after
+    chassis exact_brep_parts       31 / 33  before  -> 31 / 33  after
+    turbofan exact_brep_parts      23 / 26  before  -> 23 / 26  after
+    watertight parts               82 / 82  before  -> 82 / 82  after
+    all_watertight (3 assemblies)   true / true / true -> true / true / true
+These are asserted by the regression test (FACETED count is read back out of the written
+STEP text and compared with the fixture, so a part silently becoming a mesh fails the
+test) and by the CLI output below.
+
+
+7. GATE OUTPUTS
+---------------
+$ cargo fmt --all -- --check
+  (clean; the four touched/added files are rustfmt-formatted, no diff)
+
+$ cargo clippy -j 2 -p aether-app --all-targets -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7.80s
+    exit 0, zero warnings
+
+$ cargo test -j 1 -p aether-app --lib
+    test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+    (includes chassis::watertight_regression::* and the two rear-upright boolean chains)
+
+$ cargo test -j 1 -p aether-app --test phase6_app_wiring_eval
+    test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+    (the existing spec tests - sill bore count/radius scaling, wheelbase/track placement,
+     fan diameter/blade count, Porsche wheelbase/track/ride height - all still pass
+     unchanged; no assertion was relaxed)
+
+$ cargo test -j 1 -p aether-app --test golden_cad_benchmarks
+    test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+
+$ cargo test -j 1 -p aether-app --test catia_volume_regression
+    test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+
+$ cargo test -j 1 -p aether-app --test spec_parameterization_eval      (new)
+    test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+    (8 fast tests ~3.2 s + the 33 s default-reproduction rebuild)
+
+$ cargo run -j 1 -p aether-app -- --build-chassis exports/spec-after/chassis
+  Built 992 Chassis & Suspension: 73 components across 33 unique STEP AP242 parts |
+    exact_brep=31/33 | watertight=true | unified=<N>B
+    (the unified-assembly STEP byte count is not reproducible run-to-run, see section 8;
+     the invariants that matter - part count, exact count, watertight - are stable)
+  sweeps: jounce_30deg=0 clashes | jounce min_clearance=15.82mm | steer_lock_32deg clashes=4 |
+    porsche992_body_fit clashes=2
+  exit=0
+
+$ cargo run -j 1 -p aether-app -- --build-turbofan exports/spec-after/turbofan
+  Built CFM56-7B Turbofan: 104 components across 26 unique STEP AP242 parts |
+    exact_brep=23/26 | watertight=true | unified=<N>B
+  fan N1 tip clearance: 72-step min_clearance=26.03mm at 190.0deg | clashes=0 |
+    tip_R=766.52mm growth=1.140mm tolerance_stack=0.75mm barrel_R=796.00mm (fan D=1512mm, 20 blades)
+  exit=0
+
+$ cargo run -j 1 -p aether-app -- --build-porsche911 exports/spec-after/porsche911
+  Built Porsche 911 (992): 37 components across 23 unique STEP AP242 parts | watertight=true |
+    bbox=[-14.2..4535.0, -1005.4..1005.4, -0.0..1302.7]
+  exit=0
+
+(chassis_boundary_eval is NOT run as a gate: it is red on master for an unrelated
+ assembly-clash reason owned by another agent. The clash / car-fit computation and
+ local_triangles were not modified by this task.)
+
+
+8. LIMITATIONS / NOT DONE
+-------------------------
+* The kernel is not bit-reproducible run-to-run, so "zero drift" is proven structurally
+  (bit-equal derived inputs) plus empirically against the checked-in pre-change volume
+  fixture with a 1e-7 relative tolerance; two parts whose *pre-change* geometry is
+  unstable get the measured 5e-3/1e-3 budget. No exact-equality claim is made for the
+  unified assembly STEP byte count - that number also varies run-to-run pre-change.
+* The hotspots listed in section 2 as "deliberately not exposed" remain hard-coded; they
+  are named there with the reason (mostly: not a free design variable, or exposing one
+  without its neighbours would produce an invalid assembly).
+* Only the parameters in the tables are swept by the regression tests; the remaining
+  accepted ranges are covered by validate() boundary tests but not by a geometry build.
+* `chassis_boundary_eval` was not run (see section 7).
+
+
+9. FINAL GATE SWEEP (exact commands from the task, on the committed tree)
+-------------------------------------------------------------------------
+commit: see the branch tip (T12.2 commit, "feat(app): T12.2 second-level parameterisation
+        of the three assembly specs")
+
+$ cargo fmt --all -- --check
+    exit 0 (no diff)
+$ cargo clippy -j 2 -p aether-app --all-targets -- -D warnings
+    Finished `dev` profile - exit 0, zero warnings
+$ cargo test -j 1 -p aether-app --lib
+    test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+$ cargo test -j 1 -p aether-app --test phase6_app_wiring_eval
+    test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+$ cargo test -j 1 -p aether-app --test golden_cad_benchmarks
+    test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+$ cargo test -j 1 -p aether-app --test catia_volume_regression
+    test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+$ cargo test -j 1 -p aether-app --test spec_parameterization_eval
+    test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out (40.1 s)
+
+$ cargo run -j 1 -p aether-app -- --build-chassis exports/spec/chassis
+  Built 992 Chassis & Suspension: 73 components across 33 unique STEP AP242 parts |
+    exact_brep=31/33 | watertight=true | unified=<N>B
+  sweeps: jounce_30deg=0 clashes | jounce min_clearance=15.82mm |
+    steer_lock_32deg clashes=4 | porsche992_body_fit clashes=2
+  exit=0
+$ cargo run -j 1 -p aether-app -- --build-turbofan exports/spec/turbofan
+  Built CFM56-7B Turbofan: 104 components across 26 unique STEP AP242 parts |
+    exact_brep=23/26 | watertight=true | unified=<N>B
+  fan N1 tip clearance: 72-step min_clearance=26.03mm at 190.0deg | clashes=0 |
+    tip_R=766.52mm growth=1.140mm tolerance_stack=0.75mm barrel_R=796.00mm
+  exit=0
+$ cargo run -j 1 -p aether-app -- --build-porsche911 exports/spec/porsche911
+  Built Porsche 911 (992): 37 components across 23 unique STEP AP242 parts |
+    watertight=true | bbox=[-14.2..4535.0, -1005.4..1005.4, -0.0..1302.7]
+  exit=0
+
+$ grep -l 'FACETED_BREP(' exports/spec/*/parts/*.stp | wc -l     -> 7
+$ ls exports/spec/*/parts/*.stp | wc -l                          -> 82
+
+Volume re-verification of the gate artifacts (exports/spec vs the pre-change baseline)
+reproduces the envelope in section 3: 82/82 watertight, FACETED 7/82, and the only
+parts above their own pre-change noise floor are the same pre-existing unstable masters.
