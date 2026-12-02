@@ -12,7 +12,7 @@
 //! Two kinds of regression are possible, so the gate has two layers:
 //!
 //! 1. **Fixture integrity + CATIA-vs-kernel tolerance (cheap, pure JSON, always runs).**
-//!    Row count, duplicate ids, positive volumes, the 57 exact / 25 faceted representation split, the
+//!    Row count, duplicate ids, positive volumes, the 75 exact / 7 faceted representation split, the
 //!    stored `volume_delta_pct <= volume_tol_pct` gate for every passing part, plus derived-field and
 //!    counter self-consistency so a hand-edited fixture is caught. The one known defect (Porsche 911
 //!    `09_Rear_Quarter_Body_Shell.stp`) is an explicit, numerically pinned allow-list entry — never a
@@ -61,9 +61,9 @@ const FIXTURE_RELATIVE_PATH: &str = "tests/fixtures/catia_volume_baselines.json"
 /// The baseline library was captured with exactly this many parts; a smaller/larger fixture is incomplete.
 const EXPECTED_PART_COUNT: usize = 82;
 /// `MANIFOLD_SOLID_BREP` rows expected in the baseline (analytic tolerance 0.5 %).
-const EXPECTED_EXACT_PARTS: usize = 57;
+const EXPECTED_EXACT_PARTS: usize = 75;
 /// `FACETED_BREP` rows expected in the baseline (1.0 % tolerance).
-const EXPECTED_FACETED_PARTS: usize = 25;
+const EXPECTED_FACETED_PARTS: usize = 7;
 /// Per-assembly capture counts; the three add up to [`EXPECTED_PART_COUNT`].
 const EXPECTED_ASSEMBLY_COUNTS: [(&str, usize); 3] = [("chassis", 33), ("turbofan", 26), ("porsche911", 23)];
 
@@ -90,14 +90,19 @@ const REBUILD_RELATIVE_TOLERANCE: f64 = 1e-9;
 /// The one tracked, allow-listed volume defect of the baseline (T10.2).
 ///
 /// Porsche 911 `09_Rear_Quarter_Body_Shell.stp` is produced by `exact_thicken_sheet_to_solid(...)` in
-/// `crates/aether-app/src/porsche911.rs`: the class-A thicken approximates the rear quarter shell, so the
-/// kernel volume is 53,837,366.0 mm^3 against CATIA's 48,106,342.1 mm^3 — an 11.9132 % delta against the
-/// 1.0 % freeform/faceted tolerance. This is a known defect carried explicitly, NOT a widened tolerance:
-/// the delta is pinned to the measured value, the representation kind is pinned, and the entry disappears
-/// only when the geometry is genuinely fixed and the fixture regenerated.
+/// `crates/aether-app/src/porsche911.rs`: the class-A thicken still approximates the rear quarter shell,
+/// so the kernel volume is 49,344,737.56 mm^3 against CATIA's 48,106,342.1 mm^3 — a 2.5743 % delta
+/// against the 1.0 % freeform/faceted tolerance. This is a known defect carried explicitly, NOT a
+/// widened tolerance: the delta is pinned to the measured value, the representation kind is pinned, and
+/// the entry disappears only when the geometry is genuinely fixed and the fixture regenerated.
+///
+/// History: at the first capture (pre-T13b/T13c) this part was 53,837,366.0 mm^3 and the delta was
+/// 11.9132 %. The exact-first boolean rework cut it to 2.5743 % — still failing, still pinned, and the
+/// pin moved only because the geometry was re-measured, which is exactly what the drift bound below
+/// exists to force a human to acknowledge.
 const KNOWN_FAILURE_PART_ID: &str = "porsche911/09_Rear_Quarter_Body_Shell.stp";
 /// Measured CATIA-vs-kernel delta of the allow-listed part, from the committed capture.
-const KNOWN_FAILURE_MEASURED_DELTA_PCT: f64 = 11.9132;
+const KNOWN_FAILURE_MEASURED_DELTA_PCT: f64 = 2.5743;
 /// How far the allow-listed delta may move before the pin fails. Generous enough for a CATIA re-measure at
 /// 4-decimal rounding, tight enough that a real geometry change (or a "fix") cannot slip through.
 const KNOWN_FAILURE_DELTA_DRIFT_PCT: f64 = 0.9;

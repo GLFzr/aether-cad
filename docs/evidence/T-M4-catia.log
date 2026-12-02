@@ -1,0 +1,11 @@
+########## chassis
+[CATIA] SUMMARY: solids=33/33, vol_mismatches=0, max_delta=0.0019%, exact=31, faceted=2, CATProduct=73/73 (ok=True), Unified=73 (ok=True)
+[guard] child rc=0 elapsed=194.1s report=yes run_complete=True orphaned=-
+[guard] RESULT: all parts OK and all volume gates passed (exit 0)
+########## turbofan
+[CATIA] SUMMARY: solids=26/26, vol_mismatches=0, max_delta=0.0163%, exact=23, faceted=3, CATProduct=104/104 (ok=True), Unified=104 (ok=True)
+[guard] child rc=0 elapsed=196.1s report=yes run_complete=True orphaned=-
+[guard] RESULT: all parts OK and all volume gates passed (exit 0)
+########## porsche911
+[guard] child rc=1 elapsed=149.7s report=yes run_complete=True orphaned=-
+[guard] RESULT: hard failure: 1 part(s) are not OK or failed the volume gate (see G:\newcad\exports\m4\porsche911\catia_import_report.json) (exit 1)

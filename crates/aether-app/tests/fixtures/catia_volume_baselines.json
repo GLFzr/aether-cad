@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-02T13:12:15+08:00",
+  "generated_at": "2026-12-03T00:36:13+08:00",
   "source": "CATIA V5 SPAWorkbench Volume, measured through scripts/catia_import_*.py",
   "tolerance_policy": {
     "analytic": "0.5% for MANIFOLD_SOLID_BREP without freeform (B_SPLINE) surfaces",
@@ -17,19 +17,19 @@
     "expected_part_count": 82,
     "missing_by_assembly": {},
     "volume_failures": 1,
-    "exact_parts": 57,
-    "faceted_parts": 25
+    "exact_parts": 75,
+    "faceted_parts": 7
   },
   "assemblies": {
     "chassis": {
       "report_path": "exports/chassis/catia_import_report.json",
-      "report_sha256": "5b255be4409f3e738dd820550b5b814e58178245a483b05b80f4a30a61a9ecd3",
+      "report_sha256": "5329c3d76757a6073d23ef88082819d57f247647d283cd8da841e2cc6632bbbc",
       "part_count": 33,
       "solid_ok": 33,
       "volume_mismatch_count": 0,
-      "max_volume_delta_pct": 0.4107,
-      "exact_step_parts": 17,
-      "faceted_step_parts": 16,
+      "max_volume_delta_pct": 0.0019,
+      "exact_step_parts": 31,
+      "faceted_step_parts": 2,
       "catproduct_assembled": true,
       "catproduct_children": 73,
       "unified_step_ok": true,
@@ -39,13 +39,13 @@
     },
     "turbofan": {
       "report_path": "exports/turbofan/catia_import_report.json",
-      "report_sha256": "775463708d342d3b1bfc35a988ccecce733a319475bd1843e1728b167b67dd4e",
+      "report_sha256": "6795f90baeaab26bc632085e4a0a50cf62d8a9ae7fb4cd96ba4c968941fcbc23",
       "part_count": 26,
       "solid_ok": 26,
       "volume_mismatch_count": 0,
       "max_volume_delta_pct": 0.0163,
-      "exact_step_parts": 22,
-      "faceted_step_parts": 4,
+      "exact_step_parts": 23,
+      "faceted_step_parts": 3,
       "catproduct_assembled": true,
       "catproduct_children": 104,
       "unified_step_ok": true,
@@ -55,13 +55,13 @@
     },
     "porsche911": {
       "report_path": "exports/porsche911/catia_import_report.json",
-      "report_sha256": "d5cda3dcd8208f84279c396e14b44d36fea478c8fa695789cda5edc0d89d431f",
+      "report_sha256": "40c9e6ced0535b3289d1a5ce04725dcff5c07ab1c019903072e2e4e8615f723d",
       "part_count": 23,
       "solid_ok": 22,
       "volume_mismatch_count": 1,
-      "max_volume_delta_pct": 11.9132,
-      "exact_step_parts": 18,
-      "faceted_step_parts": 5,
+      "max_volume_delta_pct": 2.5743,
+      "exact_step_parts": 21,
+      "faceted_step_parts": 2,
       "catproduct_assembled": null,
       "catproduct_children": null,
       "unified_step_ok": null,
@@ -80,12 +80,12 @@
       "status": "OK",
       "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 126306681.53895453,
-      "aether_volume_mm3": 126307501.93425465,
-      "volume_delta_pct": 0.0006,
+      "catia_volume_mm3": 126306681.53908473,
+      "aether_volume_mm3": 126306681.5390847,
+      "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 11565.83390000742,
+      "import_ms": 4602.137299953029,
       "error": null
     },
     {
@@ -97,12 +97,12 @@
       "status": "OK",
       "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 14190586.116647277,
-      "aether_volume_mm3": 14193707.484349335,
-      "volume_delta_pct": 0.022,
+      "catia_volume_mm3": 14190585.905243564,
+      "aether_volume_mm3": 14190585.905243559,
+      "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3162.9943000152707,
+      "import_ms": 4607.886400073767,
       "error": null
     },
     {
@@ -114,12 +114,12 @@
       "status": "OK",
       "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 5743492.95681367,
-      "aether_volume_mm3": 5743543.537940887,
-      "volume_delta_pct": 0.0009,
+      "catia_volume_mm3": 5743492.956812293,
+      "aether_volume_mm3": 5743492.95679793,
+      "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3861.0055999597535,
+      "import_ms": 4502.632800024003,
       "error": null
     },
     {
@@ -129,14 +129,14 @@
       "part_number": "CHS-FSB-04",
       "subsystem": "Subframes & Towers",
       "status": "OK",
-      "step_repr_kind": "FACETED_BREP",
+      "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 10844497.659924613,
-      "aether_volume_mm3": 10844497.659753444,
+      "catia_volume_mm3": 10843824.45188786,
+      "aether_volume_mm3": 10843824.448076945,
       "volume_delta_pct": 0.0,
-      "volume_tol_pct": 1.0,
+      "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 7381.656200042926,
+      "import_ms": 4444.573599961586,
       "error": null
     },
     {
@@ -146,14 +146,14 @@
       "part_number": "CHS-FTB-05",
       "subsystem": "Subframes & Towers",
       "status": "OK",
-      "step_repr_kind": "FACETED_BREP",
+      "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 763351.9428396557,
-      "aether_volume_mm3": 763351.9142781995,
+      "catia_volume_mm3": 764493.9717198785,
+      "aether_volume_mm3": 764493.6391760409,
       "volume_delta_pct": 0.0,
-      "volume_tol_pct": 1.0,
+      "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 13077.894999994896,
+      "import_ms": 4522.242500097491,
       "error": null
     },
     {
@@ -163,14 +163,14 @@
       "part_number": "CHS-RSB-06",
       "subsystem": "Subframes & Towers",
       "status": "OK",
-      "step_repr_kind": "FACETED_BREP",
+      "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 52797563.15508424,
-      "aether_volume_mm3": 52797565.59188497,
+      "catia_volume_mm3": 52787637.54459231,
+      "aether_volume_mm3": 52787637.5276631,
       "volume_delta_pct": 0.0,
-      "volume_tol_pct": 1.0,
+      "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 13068.397099967115,
+      "import_ms": 4589.502300019376,
       "error": null
     },
     {
@@ -182,12 +182,12 @@
       "status": "OK",
       "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 1456421.958778102,
-      "aether_volume_mm3": 1456622.6239934617,
-      "volume_delta_pct": 0.0138,
+      "catia_volume_mm3": 1456421.9510513714,
+      "aether_volume_mm3": 1456421.951051373,
+      "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3158.8130000745878,
+      "import_ms": 4409.049900015816,
       "error": null
     },
     {
@@ -197,14 +197,14 @@
       "part_number": "SUS-FKNL-08",
       "subsystem": "Front MacPherson",
       "status": "OK",
-      "step_repr_kind": "FACETED_BREP",
+      "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 1039589.3611661575,
-      "aether_volume_mm3": 1039588.9769233299,
+      "catia_volume_mm3": 1039782.9404517252,
+      "aether_volume_mm3": 1039782.5689376771,
       "volume_delta_pct": 0.0,
-      "volume_tol_pct": 1.0,
+      "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 17244.2783000879,
+      "import_ms": 4521.869600052014,
       "error": null
     },
     {
@@ -214,14 +214,14 @@
       "part_number": "SUS-FKNR-09",
       "subsystem": "Front MacPherson",
       "status": "OK",
-      "step_repr_kind": "FACETED_BREP",
+      "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 1039589.1805451808,
-      "aether_volume_mm3": 1039588.9769233317,
+      "catia_volume_mm3": 1039782.9388613343,
+      "aether_volume_mm3": 1039782.5689350714,
       "volume_delta_pct": 0.0,
-      "volume_tol_pct": 1.0,
+      "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 12837.75159996003,
+      "import_ms": 4614.1357000451535,
       "error": null
     },
     {
@@ -231,14 +231,14 @@
       "part_number": "SUS-FLCA-10",
       "subsystem": "Front MacPherson",
       "status": "OK",
-      "step_repr_kind": "FACETED_BREP",
+      "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 108416.6990621605,
-      "aether_volume_mm3": 108416.81601577596,
-      "volume_delta_pct": 0.0001,
-      "volume_tol_pct": 1.0,
+      "catia_volume_mm3": 108621.03648895599,
+      "aether_volume_mm3": 108621.03467522994,
+      "volume_delta_pct": 0.0,
+      "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 7057.299099978991,
+      "import_ms": 4493.048600037582,
       "error": null
     },
     {
@@ -248,14 +248,14 @@
       "part_number": "SUS-FTEN-11",
       "subsystem": "Front MacPherson",
       "status": "OK",
-      "step_repr_kind": "FACETED_BREP",
+      "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 80583.51679835102,
-      "aether_volume_mm3": 80583.52769643109,
+      "catia_volume_mm3": 80691.98871202362,
+      "aether_volume_mm3": 80691.98974686545,
       "volume_delta_pct": 0.0,
-      "volume_tol_pct": 1.0,
+      "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 7112.283000024036,
+      "import_ms": 4505.275600007735,
       "error": null
     },
     {
@@ -272,7 +272,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3136.6175999864936,
+      "import_ms": 4551.866100053303,
       "error": null
     },
     {
@@ -289,7 +289,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3371.7508000554517,
+      "import_ms": 4657.706800033338,
       "error": null
     },
     {
@@ -306,7 +306,7 @@
       "volume_delta_pct": 0.0002,
       "volume_tol_pct": 1.0,
       "volume_pass": true,
-      "import_ms": 3244.068800006062,
+      "import_ms": 4673.921299981885,
       "error": null
     },
     {
@@ -318,12 +318,12 @@
       "status": "OK",
       "step_repr_kind": "FACETED_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 1153474.6679336415,
-      "aether_volume_mm3": 1153482.1308078866,
-      "volume_delta_pct": 0.0006,
+      "catia_volume_mm3": 1124611.1204092645,
+      "aether_volume_mm3": 1124611.126991597,
+      "volume_delta_pct": 0.0,
       "volume_tol_pct": 1.0,
       "volume_pass": true,
-      "import_ms": 9504.003400099464,
+      "import_ms": 9105.201400001533,
       "error": null
     },
     {
@@ -340,7 +340,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3462.992599932477,
+      "import_ms": 4564.683199976571,
       "error": null
     },
     {
@@ -357,7 +357,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3171.090899966657,
+      "import_ms": 4563.764699967578,
       "error": null
     },
     {
@@ -367,14 +367,14 @@
       "part_number": "SUS-RKNL-18",
       "subsystem": "Rear 5-Link",
       "status": "OK",
-      "step_repr_kind": "FACETED_BREP",
+      "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 1206747.3730654297,
-      "aether_volume_mm3": 1206747.39541414,
+      "catia_volume_mm3": 1206308.686040567,
+      "aether_volume_mm3": 1206308.690247092,
       "volume_delta_pct": 0.0,
-      "volume_tol_pct": 1.0,
+      "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 9411.447599995881,
+      "import_ms": 4655.1591999595985,
       "error": null
     },
     {
@@ -384,14 +384,14 @@
       "part_number": "SUS-RKNR-19",
       "subsystem": "Rear 5-Link",
       "status": "OK",
-      "step_repr_kind": "FACETED_BREP",
+      "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 1206746.8657455873,
-      "aether_volume_mm3": 1206747.3954141552,
+      "catia_volume_mm3": 1206308.686040567,
+      "aether_volume_mm3": 1206308.6907291347,
       "volume_delta_pct": 0.0,
-      "volume_tol_pct": 1.0,
+      "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 8229.557000100613,
+      "import_ms": 4621.364700025879,
       "error": null
     },
     {
@@ -401,14 +401,14 @@
       "part_number": "SUS-RLCA-20",
       "subsystem": "Rear 5-Link",
       "status": "OK",
-      "step_repr_kind": "FACETED_BREP",
+      "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 143560.08783887714,
-      "aether_volume_mm3": 143560.0866418126,
+      "catia_volume_mm3": 143785.98633990352,
+      "aether_volume_mm3": 143785.986824541,
       "volume_delta_pct": 0.0,
-      "volume_tol_pct": 1.0,
+      "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 6137.215099995956,
+      "import_ms": 4684.265800053254,
       "error": null
     },
     {
@@ -418,14 +418,14 @@
       "part_number": "SUS-RUC-21",
       "subsystem": "Rear 5-Link",
       "status": "OK",
-      "step_repr_kind": "FACETED_BREP",
+      "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 75320.90523615795,
-      "aether_volume_mm3": 75320.80045081612,
-      "volume_delta_pct": 0.0001,
-      "volume_tol_pct": 1.0,
+      "catia_volume_mm3": 75437.6048020926,
+      "aether_volume_mm3": 75437.60572854409,
+      "volume_delta_pct": 0.0,
+      "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 7000.352100003511,
+      "import_ms": 4622.8332000318915,
       "error": null
     },
     {
@@ -435,14 +435,14 @@
       "part_number": "SUS-RTOE-22",
       "subsystem": "Rear 5-Link",
       "status": "OK",
-      "step_repr_kind": "FACETED_BREP",
+      "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 68259.84414804407,
-      "aether_volume_mm3": 68259.84374188441,
+      "catia_volume_mm3": 68353.52160376773,
+      "aether_volume_mm3": 68353.52046370029,
       "volume_delta_pct": 0.0,
-      "volume_tol_pct": 1.0,
+      "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 6211.585400043987,
+      "import_ms": 4661.416499991901,
       "error": null
     },
     {
@@ -452,14 +452,14 @@
       "part_number": "SUS-RTRL-23",
       "subsystem": "Rear 5-Link",
       "status": "OK",
-      "step_repr_kind": "FACETED_BREP",
+      "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 82360.39253826474,
-      "aether_volume_mm3": 82360.39676508943,
+      "catia_volume_mm3": 82474.89498196912,
+      "aether_volume_mm3": 82474.89425506291,
       "volume_delta_pct": 0.0,
-      "volume_tol_pct": 1.0,
+      "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 7014.428199967369,
+      "import_ms": 4581.462800037116,
       "error": null
     },
     {
@@ -469,14 +469,14 @@
       "part_number": "SUS-RDMP-24",
       "subsystem": "Rear 5-Link",
       "status": "OK",
-      "step_repr_kind": "FACETED_BREP",
+      "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 765567.513228635,
-      "aether_volume_mm3": 765567.5173749224,
-      "volume_delta_pct": 0.0,
-      "volume_tol_pct": 1.0,
+      "catia_volume_mm3": 768597.2792296148,
+      "aether_volume_mm3": 768585.6925147652,
+      "volume_delta_pct": 0.0015,
+      "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 4557.963600032963,
+      "import_ms": 4776.57139999792,
       "error": null
     },
     {
@@ -493,7 +493,7 @@
       "volume_delta_pct": 0.0019,
       "volume_tol_pct": 1.0,
       "volume_pass": true,
-      "import_ms": 3522.131099947728,
+      "import_ms": 4758.266300079413,
       "error": null
     },
     {
@@ -506,11 +506,11 @@
       "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": false,
       "catia_volume_mm3": 672208.3593452089,
-      "aether_volume_mm3": 672208.3629169549,
+      "aether_volume_mm3": 672208.3629169597,
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3376.2726000277326,
+      "import_ms": 4681.825999985449,
       "error": null
     },
     {
@@ -523,11 +523,11 @@
       "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": false,
       "catia_volume_mm3": 619780.8029421517,
-      "aether_volume_mm3": 619780.7907228967,
+      "aether_volume_mm3": 619780.7907228848,
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3559.2950000427663,
+      "import_ms": 4709.827399929054,
       "error": null
     },
     {
@@ -544,7 +544,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3355.7125000515953,
+      "import_ms": 4632.845400017686,
       "error": null
     },
     {
@@ -561,7 +561,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3705.5987999774516,
+      "import_ms": 4741.61190004088,
       "error": null
     },
     {
@@ -573,12 +573,12 @@
       "status": "OK",
       "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 2406578.9847368114,
-      "aether_volume_mm3": 2396694.8946097596,
-      "volume_delta_pct": 0.4107,
+      "catia_volume_mm3": 2406579.3531706133,
+      "aether_volume_mm3": 2406579.353170619,
+      "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3596.6202000854537,
+      "import_ms": 4650.291500031017,
       "error": null
     },
     {
@@ -595,7 +595,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3274.767499999143,
+      "import_ms": 4719.244500040077,
       "error": null
     },
     {
@@ -612,7 +612,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3412.8086999990046,
+      "import_ms": 4884.8357000388205,
       "error": null
     },
     {
@@ -624,12 +624,12 @@
       "status": "OK",
       "step_repr_kind": "FACETED_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 6711.17861300165,
-      "aether_volume_mm3": 6711.408503120106,
-      "volume_delta_pct": 0.0034,
+      "catia_volume_mm3": 6711.408306935919,
+      "aether_volume_mm3": 6711.4085030242895,
+      "volume_delta_pct": 0.0,
       "volume_tol_pct": 1.0,
       "volume_pass": true,
-      "import_ms": 28574.78969998192,
+      "import_ms": 11791.303600068204,
       "error": null
     },
     {
@@ -639,14 +639,14 @@
       "part_number": null,
       "subsystem": null,
       "status": "OK",
-      "step_repr_kind": "FACETED_BREP",
+      "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 257147233.15,
-      "aether_volume_mm3": 257147233.33333328,
+      "catia_volume_mm3": 257327599.93,
+      "aether_volume_mm3": 257327600.00000015,
       "volume_delta_pct": 0.0,
-      "volume_tol_pct": 1.0,
+      "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3.48,
+      "import_ms": 4.42,
       "error": null
     },
     {
@@ -659,11 +659,11 @@
       "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": true,
       "catia_volume_mm3": 9625480.55,
-      "aether_volume_mm3": 9639908.34810622,
-      "volume_delta_pct": 0.1499,
+      "aether_volume_mm3": 9626054.894666523,
+      "volume_delta_pct": 0.006,
       "volume_tol_pct": 1.0,
       "volume_pass": true,
-      "import_ms": 4.73,
+      "import_ms": 5.61,
       "error": null
     },
     {
@@ -676,11 +676,11 @@
       "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": true,
       "catia_volume_mm3": 9774871.22,
-      "aether_volume_mm3": 9774664.900015047,
+      "aether_volume_mm3": 9774664.896733543,
       "volume_delta_pct": 0.0021,
       "volume_tol_pct": 1.0,
       "volume_pass": true,
-      "import_ms": 3.79,
+      "import_ms": 5.84,
       "error": null
     },
     {
@@ -693,11 +693,11 @@
       "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": true,
       "catia_volume_mm3": 4399714.4,
-      "aether_volume_mm3": 4375393.291356809,
-      "volume_delta_pct": 0.5528,
+      "aether_volume_mm3": 4413040.226252399,
+      "volume_delta_pct": 0.3029,
       "volume_tol_pct": 1.0,
       "volume_pass": true,
-      "import_ms": 3.9,
+      "import_ms": 5.98,
       "error": null
     },
     {
@@ -710,11 +710,11 @@
       "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": true,
       "catia_volume_mm3": 4403029.31,
-      "aether_volume_mm3": 4424029.719737931,
-      "volume_delta_pct": 0.477,
+      "aether_volume_mm3": 4416168.502172916,
+      "volume_delta_pct": 0.2984,
       "volume_tol_pct": 1.0,
       "volume_pass": true,
-      "import_ms": 3.81,
+      "import_ms": 5.87,
       "error": null
     },
     {
@@ -727,11 +727,11 @@
       "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": true,
       "catia_volume_mm3": 8752304.22,
-      "aether_volume_mm3": 8778216.436894733,
-      "volume_delta_pct": 0.2961,
+      "aether_volume_mm3": 8752200.6029328,
+      "volume_delta_pct": 0.0012,
       "volume_tol_pct": 1.0,
       "volume_pass": true,
-      "import_ms": 3.85,
+      "import_ms": 5.82,
       "error": null
     },
     {
@@ -744,11 +744,11 @@
       "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": true,
       "catia_volume_mm3": 8752481.37,
-      "aether_volume_mm3": 8739049.969933528,
-      "volume_delta_pct": 0.1535,
+      "aether_volume_mm3": 8752081.542438228,
+      "volume_delta_pct": 0.0046,
       "volume_tol_pct": 1.0,
       "volume_pass": true,
-      "import_ms": 3.94,
+      "import_ms": 5.75,
       "error": null
     },
     {
@@ -761,11 +761,11 @@
       "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": true,
       "catia_volume_mm3": 52441904.14,
-      "aether_volume_mm3": 52441418.72681137,
-      "volume_delta_pct": 0.0009,
+      "aether_volume_mm3": 52441909.01180311,
+      "volume_delta_pct": 0.0,
       "volume_tol_pct": 1.0,
       "volume_pass": true,
-      "import_ms": 4.13,
+      "import_ms": 5.85,
       "error": null
     },
     {
@@ -778,11 +778,11 @@
       "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": true,
       "catia_volume_mm3": 48106342.1,
-      "aether_volume_mm3": 53837366.0251576,
-      "volume_delta_pct": 11.9132,
+      "aether_volume_mm3": 49344737.56365624,
+      "volume_delta_pct": 2.5743,
       "volume_tol_pct": 1.0,
       "volume_pass": false,
-      "import_ms": 4.2,
+      "import_ms": 6.05,
       "error": null
     },
     {
@@ -795,11 +795,11 @@
       "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": true,
       "catia_volume_mm3": 10985710.43,
-      "aether_volume_mm3": 11076036.594307216,
-      "volume_delta_pct": 0.8222,
+      "aether_volume_mm3": 10987397.16796759,
+      "volume_delta_pct": 0.0154,
       "volume_tol_pct": 1.0,
       "volume_pass": true,
-      "import_ms": 3.79,
+      "import_ms": 5.94,
       "error": null
     },
     {
@@ -812,11 +812,11 @@
       "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": true,
       "catia_volume_mm3": 7969613.11,
-      "aether_volume_mm3": 7969613.1277046045,
+      "aether_volume_mm3": 7969613.125424699,
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 1.0,
       "volume_pass": true,
-      "import_ms": 4.1,
+      "import_ms": 5.81,
       "error": null
     },
     {
@@ -833,7 +833,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 4.23,
+      "import_ms": 5.99,
       "error": null
     },
     {
@@ -850,7 +850,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 1.0,
       "volume_pass": true,
-      "import_ms": 3.81,
+      "import_ms": 5.87,
       "error": null
     },
     {
@@ -867,7 +867,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 4.26,
+      "import_ms": 5.97,
       "error": null
     },
     {
@@ -884,7 +884,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 1.0,
       "volume_pass": true,
-      "import_ms": 4.65,
+      "import_ms": 5.96,
       "error": null
     },
     {
@@ -901,7 +901,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 4.19,
+      "import_ms": 5.99,
       "error": null
     },
     {
@@ -918,7 +918,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3.97,
+      "import_ms": 6.04,
       "error": null
     },
     {
@@ -928,14 +928,14 @@
       "part_number": null,
       "subsystem": null,
       "status": "OK",
-      "step_repr_kind": "FACETED_BREP",
+      "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 9620181.74,
-      "aether_volume_mm3": 9620180.464233842,
+      "catia_volume_mm3": 9659856.05,
+      "aether_volume_mm3": 9659856.050542558,
       "volume_delta_pct": 0.0,
-      "volume_tol_pct": 1.0,
+      "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 28.1,
+      "import_ms": 5.97,
       "error": null
     },
     {
@@ -945,14 +945,14 @@
       "part_number": null,
       "subsystem": null,
       "status": "OK",
-      "step_repr_kind": "FACETED_BREP",
+      "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 11785435.59,
-      "aether_volume_mm3": 11785441.205360271,
+      "catia_volume_mm3": 11834046.77,
+      "aether_volume_mm3": 11834046.768578842,
       "volume_delta_pct": 0.0,
-      "volume_tol_pct": 1.0,
+      "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 31.64,
+      "import_ms": 6.01,
       "error": null
     },
     {
@@ -964,12 +964,12 @@
       "status": "OK",
       "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 2882423.37,
-      "aether_volume_mm3": 2870584.9482454523,
-      "volume_delta_pct": 0.4107,
+      "catia_volume_mm3": 2882423.83,
+      "aether_volume_mm3": 2882423.826039248,
+      "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 4.21,
+      "import_ms": 5.95,
       "error": null
     },
     {
@@ -981,12 +981,12 @@
       "status": "OK",
       "step_repr_kind": "FACETED_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 729032.9,
-      "aether_volume_mm3": 729032.9003975632,
-      "volume_delta_pct": 0.0,
+      "catia_volume_mm3": 732842.22,
+      "aether_volume_mm3": 732842.6184250963,
+      "volume_delta_pct": 0.0001,
       "volume_tol_pct": 1.0,
       "volume_pass": true,
-      "import_ms": 4.75,
+      "import_ms": 6.17,
       "error": null
     },
     {
@@ -999,11 +999,11 @@
       "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": false,
       "catia_volume_mm3": 61171000.0,
-      "aether_volume_mm3": 61171000.0,
+      "aether_volume_mm3": 61170999.99999998,
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 5.7,
+      "import_ms": 5.96,
       "error": null
     },
     {
@@ -1016,11 +1016,11 @@
       "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": true,
       "catia_volume_mm3": 11250113.09,
-      "aether_volume_mm3": 11250213.753631568,
+      "aether_volume_mm3": 11250212.460183384,
       "volume_delta_pct": 0.0009,
       "volume_tol_pct": 1.0,
       "volume_pass": true,
-      "import_ms": 4.58,
+      "import_ms": 5.96,
       "error": null
     },
     {
@@ -1037,7 +1037,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 2639.4153999863192,
+      "import_ms": 4039.0428999671713,
       "error": null
     },
     {
@@ -1049,12 +1049,12 @@
       "status": "OK",
       "step_repr_kind": "FACETED_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 25547694.03016977,
-      "aether_volume_mm3": 25547694.134645212,
+      "catia_volume_mm3": 25547694.062936686,
+      "aether_volume_mm3": 25547694.134645153,
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 1.0,
       "volume_pass": true,
-      "import_ms": 3978.3176999771968,
+      "import_ms": 6005.7405999396,
       "error": null
     },
     {
@@ -1071,7 +1071,7 @@
       "volume_delta_pct": 0.0004,
       "volume_tol_pct": 1.0,
       "volume_pass": true,
-      "import_ms": 3267.6786999218166,
+      "import_ms": 5544.664400047623,
       "error": null
     },
     {
@@ -1084,11 +1084,11 @@
       "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": true,
       "catia_volume_mm3": 7218883.785599345,
-      "aether_volume_mm3": 7219014.664633345,
+      "aether_volume_mm3": 7219014.664633347,
       "volume_delta_pct": 0.0018,
       "volume_tol_pct": 1.0,
       "volume_pass": true,
-      "import_ms": 3688.6900999816135,
+      "import_ms": 5590.882999938913,
       "error": null
     },
     {
@@ -1101,11 +1101,11 @@
       "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": true,
       "catia_volume_mm3": 17830601.77162082,
-      "aether_volume_mm3": 17827692.984611597,
+      "aether_volume_mm3": 17827692.98461156,
       "volume_delta_pct": 0.0163,
       "volume_tol_pct": 1.0,
       "volume_pass": true,
-      "import_ms": 3968.191899941303,
+      "import_ms": 5553.517899941653,
       "error": null
     },
     {
@@ -1122,7 +1122,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3652.0199000369757,
+      "import_ms": 5359.327899990603,
       "error": null
     },
     {
@@ -1139,7 +1139,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3494.2032999824733,
+      "import_ms": 5642.192200059071,
       "error": null
     },
     {
@@ -1156,7 +1156,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3568.5638999566436,
+      "import_ms": 5633.3195000188425,
       "error": null
     },
     {
@@ -1173,7 +1173,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3256.066699977964,
+      "import_ms": 5403.351799934171,
       "error": null
     },
     {
@@ -1190,7 +1190,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3261.3263999810442,
+      "import_ms": 5624.549000058323,
       "error": null
     },
     {
@@ -1203,11 +1203,11 @@
       "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": true,
       "catia_volume_mm3": 2817238.602441091,
-      "aether_volume_mm3": 2817403.499062688,
+      "aether_volume_mm3": 2817403.499062677,
       "volume_delta_pct": 0.0059,
       "volume_tol_pct": 1.0,
       "volume_pass": true,
-      "import_ms": 3750.1653000945225,
+      "import_ms": 5706.918700016104,
       "error": null
     },
     {
@@ -1224,7 +1224,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3202.585600083694,
+      "import_ms": 5709.240600001067,
       "error": null
     },
     {
@@ -1236,12 +1236,12 @@
       "status": "OK",
       "step_repr_kind": "FACETED_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 9004301.827486368,
-      "aether_volume_mm3": 9004301.515533304,
+      "catia_volume_mm3": 9004301.835787212,
+      "aether_volume_mm3": 9004301.515533285,
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 1.0,
       "volume_pass": true,
-      "import_ms": 11584.319100016728,
+      "import_ms": 14860.735399997793,
       "error": null
     },
     {
@@ -1258,7 +1258,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3164.2103999620304,
+      "import_ms": 5588.372200028971,
       "error": null
     },
     {
@@ -1271,11 +1271,11 @@
       "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": true,
       "catia_volume_mm3": 5949245.916778551,
-      "aether_volume_mm3": 5949576.533042315,
+      "aether_volume_mm3": 5949576.533042308,
       "volume_delta_pct": 0.0056,
       "volume_tol_pct": 1.0,
       "volume_pass": true,
-      "import_ms": 3421.678700018674,
+      "import_ms": 5646.304700057954,
       "error": null
     },
     {
@@ -1288,11 +1288,11 @@
       "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": true,
       "catia_volume_mm3": 8816665.404249448,
-      "aether_volume_mm3": 8816954.599257667,
+      "aether_volume_mm3": 8816954.599257665,
       "volume_delta_pct": 0.0033,
       "volume_tol_pct": 1.0,
       "volume_pass": true,
-      "import_ms": 3577.6307000778615,
+      "import_ms": 5804.933200008236,
       "error": null
     },
     {
@@ -1309,7 +1309,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3149.195700068958,
+      "import_ms": 5569.558199960738,
       "error": null
     },
     {
@@ -1326,7 +1326,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3415.3069000458345,
+      "import_ms": 5734.348200028762,
       "error": null
     },
     {
@@ -1343,7 +1343,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3580.365299945697,
+      "import_ms": 5708.750399993733,
       "error": null
     },
     {
@@ -1360,7 +1360,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3422.5619001081213,
+      "import_ms": 5633.705499931239,
       "error": null
     },
     {
@@ -1377,7 +1377,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3651.8257999559864,
+      "import_ms": 5923.45249990467,
       "error": null
     },
     {
@@ -1394,7 +1394,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 3728.724699933082,
+      "import_ms": 6114.432399976067,
       "error": null
     },
     {
@@ -1404,14 +1404,14 @@
       "part_number": "CFM-AGB-23",
       "subsystem": null,
       "status": "OK",
-      "step_repr_kind": "FACETED_BREP",
+      "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 2060654.889375799,
-      "aether_volume_mm3": 2060654.9023416752,
-      "volume_delta_pct": 0.0,
-      "volume_tol_pct": 1.0,
+      "catia_volume_mm3": 2057529.083847882,
+      "aether_volume_mm3": 2057527.9145451006,
+      "volume_delta_pct": 0.0001,
+      "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 4037.935100030154,
+      "import_ms": 5581.987599958666,
       "error": null
     },
     {
@@ -1424,11 +1424,11 @@
       "step_repr_kind": "MANIFOLD_SOLID_BREP",
       "is_freeform": false,
       "catia_volume_mm3": 123885.53922165534,
-      "aether_volume_mm3": 123885.53897252599,
-      "volume_delta_pct": 0.0,
+      "aether_volume_mm3": 123873.1860097426,
+      "volume_delta_pct": 0.01,
       "volume_tol_pct": 0.5,
       "volume_pass": true,
-      "import_ms": 4212.004999979399,
+      "import_ms": 5657.455600099638,
       "error": null
     },
     {
@@ -1445,7 +1445,7 @@
       "volume_delta_pct": 0.0,
       "volume_tol_pct": 1.0,
       "volume_pass": true,
-      "import_ms": 3468.4178999159485,
+      "import_ms": 5857.605000026524,
       "error": null
     },
     {
@@ -1457,12 +1457,12 @@
       "status": "OK",
       "step_repr_kind": "FACETED_BREP",
       "is_freeform": false,
-      "catia_volume_mm3": 11716.673195143032,
-      "aether_volume_mm3": 11716.881681681449,
-      "volume_delta_pct": 0.0018,
+      "catia_volume_mm3": 11716.854007657419,
+      "aether_volume_mm3": 11716.881681681485,
+      "volume_delta_pct": 0.0002,
       "volume_tol_pct": 1.0,
       "volume_pass": true,
-      "import_ms": 16869.26730000414,
+      "import_ms": 9543.770100106485,
       "error": null
     }
   ]

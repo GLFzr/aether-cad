@@ -46,14 +46,12 @@ const BASELINE_FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtu
 /// *identical* pre-change binary).
 const SPEC_DRIFT_REL_TOL: f64 = 1e-7;
 
-/// Parts whose *geometry* is not reproducible run-to-run in the pre-change kernel either
-/// (self-healing fillets / Class-A GSD trims iterate hash-ordered topology). They are not
-/// touched by the parameterisation; their budget is the pre-change instability envelope
-/// measured between two runs of the identical baseline binary.
-const UNSTABLE_PARTS: &[(&str, &str, f64)] = &[
-    ("chassis", "15_Steering_Rack_Housing.stp", 5.0e-3),
-    ("porsche911", "01_Chassis_Monocoque.stp", 1.0e-3),
-];
+/// The kernel was made bit-reproducible by the T-DETERMINISM task (sorted traversal in
+/// `coalesce_solid_to_exact_brep_result` and a total-order tie-break in the exact tessellator), so the
+/// former `UNSTABLE_PARTS` budget list is gone: every one of the 82 parts must now reproduce to
+/// `SPEC_DRIFT_REL_TOL` with no per-part exemption. `chassis/15_Steering_Rack_Housing` and
+/// `porsche911/01_Chassis_Monocoque` were the two that used to need 5e-3 / 1e-3.
+const _NO_UNSTABLE_PART_EXEMPTIONS: () = ();
 
 // ---------------------------------------------------------------------------
 // Scratch directory (removed on drop, also while unwinding from a failed assert)
@@ -95,12 +93,9 @@ impl Drop for ScratchDir {
 // Helpers
 // ---------------------------------------------------------------------------
 
-fn drift_tolerance(assembly: &str, step_file: &str) -> f64 {
-    UNSTABLE_PARTS
-        .iter()
-        .find(|(asm, file, _)| *asm == assembly && *file == step_file)
-        .map(|(_, _, tol)| *tol)
-        .unwrap_or(SPEC_DRIFT_REL_TOL)
+fn drift_tolerance(_assembly: &str, _step_file: &str) -> f64 {
+    // No per-part exemption any more: the kernel reproduces every part bit-for-bit.
+    SPEC_DRIFT_REL_TOL
 }
 
 /// Number of `FACETED_BREP` STEP files in an export `parts/` directory.
