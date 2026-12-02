@@ -105,10 +105,15 @@ pub fn revolve_profile_brep(
                     normal: [n.x, n.y, n.z],
                 }
             } else {
+                let (r0, z0) = (prof[i][0].max(0.0), prof[i][1]);
+                let (r1, z1) = (prof[j][0].max(0.0), prof[j][1]);
+                let (r_small, z_small, z_big) = if r0 < r1 { (r0, z0, z1) } else { (r1, z1, z0) };
+                let cone_ax = if z_big > z_small { ax_z } else { -ax_z };
+                let orig_v = Vector3::from(axis_origin) + ax_z * z_small;
                 AnalyticalSurface::Cone {
-                    origin: axis_origin,
-                    axis: [ax_z.x, ax_z.y, ax_z.z],
-                    radius: prof[i][0].max(0.0),
+                    origin: [orig_v.x, orig_v.y, orig_v.z],
+                    axis: [cone_ax.x, cone_ax.y, cone_ax.z],
+                    radius: r_small,
                     semi_angle_deg: dr.atan2(dz).to_degrees(),
                 }
             };

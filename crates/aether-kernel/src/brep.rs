@@ -347,10 +347,17 @@ pub fn stable_group_key_pub(tag: &str, surf: &AnalyticalSurface, fallback: u64) 
 
 fn stable_group_key(tag: &str, surf: &AnalyticalSurface, fallback: u64) -> u64 {
     let mut h: u64 = 14695981039346656037;
+    let mix_u64 = |h: &mut u64, v: u64| {
+        for b in v.to_le_bytes() {
+            *h ^= b as u64;
+            *h = h.wrapping_mul(1099511628211);
+        }
+    };
     for b in tag.as_bytes() {
         h ^= *b as u64;
         h = h.wrapping_mul(1099511628211);
     }
+    mix_u64(&mut h, 0xFF);
     let kind_byte = match surf {
         AnalyticalSurface::Plane { normal, origin } => {
             let d = normal[0] * origin[0] + normal[1] * origin[1] + normal[2] * origin[2];
@@ -361,22 +368,57 @@ fn stable_group_key(tag: &str, surf: &AnalyticalSurface, fallback: u64) -> u64 {
                 (d * 1000.0).round() as i64,
             ];
             for val in qn {
-                h ^= val as u64;
-                h = h.wrapping_mul(1099511628211);
+                mix_u64(&mut h, val as u64);
             }
             1u64
         }
-        AnalyticalSurface::Cylinder { radius, .. } => {
-            h ^= (radius * 1000.0).round() as u64;
-            h = h.wrapping_mul(1099511628211);
+        AnalyticalSurface::Cylinder { origin, axis, radius } => {
+            for val in [
+                (origin[0] * 1000.0).round() as i64,
+                (origin[1] * 1000.0).round() as i64,
+                (origin[2] * 1000.0).round() as i64,
+                (axis[0] * 1000.0).round() as i64,
+                (axis[1] * 1000.0).round() as i64,
+                (axis[2] * 1000.0).round() as i64,
+                (radius * 1000.0).round() as i64,
+            ] {
+                mix_u64(&mut h, val as u64);
+            }
             2u64
         }
+        AnalyticalSurface::Cone {
+            origin,
+            axis,
+            radius,
+            semi_angle_deg,
+        } => {
+            for val in [
+                (origin[0] * 1000.0).round() as i64,
+                (origin[1] * 1000.0).round() as i64,
+                (origin[2] * 1000.0).round() as i64,
+                (axis[0] * 1000.0).round() as i64,
+                (axis[1] * 1000.0).round() as i64,
+                (axis[2] * 1000.0).round() as i64,
+                (radius * 1000.0).round() as i64,
+                (semi_angle_deg * 1000.0).round() as i64,
+            ] {
+                mix_u64(&mut h, val as u64);
+            }
+            4u64
+        }
         _ => {
-            h ^= fallback;
+            mix_u64(&mut h, fallback);
             3u64
         }
     };
-    h ^ kind_byte
+    h ^= kind_byte;
+    // SplitMix64 finalizer to eliminate structured symmetry collisions
+    h ^= h >> 30;
+    h = h.wrapping_mul(0xbf58476d1ce4e5b9);
+    h ^= h >> 27;
+    h = h.wrapping_mul(0x94d049bb133111eb);
+    h ^= h >> 31;
+    h
 }
 
 /// Spatial welding tolerance for vertex interning, in millimetres.
@@ -1464,6 +1506,13 @@ pub fn boolean_brep(
     boolean_brep_fast(base, tool, op, feature_tag, true)
 }
 
+/// Diagnostic provenance of a CSG boolean operation (T13b Exact-First pipeline).
+#[derive(Debug, Clone)]
+pub struct BooleanDiagnostics {
+    pub used_exact_brep: bool,
+    pub fallback_reason: Option<String>,
+}
+
 /// Fast CSG Boolean variant preserving `ExactManifoldSolidBRep` when exact B-Rep rules apply,
 /// allowing internal callers (fillet/chamfer/shell) to skip computing the visualization ghost solid.
 pub fn boolean_brep_fast(
@@ -1473,17 +1522,147 @@ pub fn boolean_brep_fast(
     feature_tag: &str,
     with_ghost: bool,
 ) -> Result<(BRepSolid, Option<BRepSolid>), String> {
-    let (mut res_solid, ghost) = boolean_brep_bsp(base, tool, op, feature_tag, with_ghost)?;
+    let (solid, ghost, _diag) = boolean_brep_with_diagnostics(base, tool, op, feature_tag, with_ghost)?;
+    Ok((solid, ghost))
+}
+
+/// Exact-First CSG Boolean (T13b):
+/// 1. Attempts direct analytical exact boolean without BSP when supported;
+/// 2. Otherwise runs BSP once and attempts exact dual-domain re-attribution (`coalesce_solid_to_exact_brep_result`
+///    for pure planar operands, `coalesce_solid_to_analytic_exact_brep` for curved/multi-axis operands);
+/// 3. When exact B-Rep succeeds and its tessellation is closed-manifold watertight, replaces the BSP
+///    mesh/volume with the exact tessellation so geometry and volume are single-source;
+/// 4. On fallback, explicitly clears `exact_brep = None` and returns a structured `fallback_reason`.
+pub fn boolean_brep_with_diagnostics(
+    base: &BRepSolid,
+    tool: &BRepSolid,
+    op: ConstructiveOpKind,
+    feature_tag: &str,
+    with_ghost: bool,
+) -> Result<(BRepSolid, Option<BRepSolid>, BooleanDiagnostics), String> {
+    let trace = std::env::var("AETHER_TRACE_EXACT").is_ok();
+    let mut direct_err: Option<String> = None;
+
     if let (Some(ea), Some(eb)) = (&base.exact_brep, &tool.exact_brep) {
-        if crate::exact_boolean::is_pure_planar_exact_brep(ea) && crate::exact_boolean::is_pure_planar_exact_brep(eb) {
-            res_solid.exact_brep = crate::exact_boolean::coalesce_solid_to_exact_brep(&res_solid, feature_tag);
-        } else if let Ok((exact_res, _)) = crate::exact_boolean::boolean_exact_brep(ea, eb, op, feature_tag) {
-            if !exact_res.faces.is_empty() {
-                res_solid.exact_brep = Some(exact_res);
+        match crate::exact_boolean::try_direct_analytic_exact_boolean(ea, eb, op, feature_tag) {
+            Ok((exact_res, exact_ghost)) if !exact_res.faces.is_empty() => {
+                let exact_solid = crate::exact_tessellator::tessellate_exact_brep_to_solid(&exact_res);
+                let (b_cnt, nm_cnt, mo_cnt) = validate_triangle_mesh_manifold(&exact_solid.faces);
+                if exact_solid.is_watertight && b_cnt == 0 && nm_cnt == 0 && mo_cnt == 0 {
+                    let ghost = if with_ghost {
+                        if let Some(eg) = exact_ghost {
+                            Some(crate::exact_tessellator::tessellate_exact_brep_to_solid(&eg))
+                        } else {
+                            boolean_brep_bsp(base, tool, op, feature_tag, true)?.1
+                        }
+                    } else {
+                        None
+                    };
+                    if trace {
+                        eprintln!("[exact-first] tag={} op={:?} -> direct_exact OK", feature_tag, op);
+                    }
+                    return Ok((
+                        exact_solid,
+                        ghost,
+                        BooleanDiagnostics {
+                            used_exact_brep: true,
+                            fallback_reason: None,
+                        },
+                    ));
+                }
+                direct_err = Some(format!(
+                    "ERR_DIRECT_EXACT_TESSELLATION_NON_MANIFOLD: tri=({},{},{})",
+                    b_cnt, nm_cnt, mo_cnt
+                ));
+            }
+            Ok(_) => {
+                direct_err = Some("ERR_DIRECT_EXACT_EMPTY_FACES".into());
+            }
+            Err(e) => {
+                direct_err = Some(e);
             }
         }
     }
-    Ok((res_solid, ghost))
+
+    let (mut res_solid, ghost) = boolean_brep_bsp(base, tool, op, feature_tag, with_ghost)?;
+    let fallback_reason = if let (Some(ea), Some(eb)) = (&base.exact_brep, &tool.exact_brep) {
+        let exact_attempt = if crate::exact_boolean::is_pure_planar_exact_brep(ea)
+            && crate::exact_boolean::is_pure_planar_exact_brep(eb)
+        {
+            match crate::exact_boolean::coalesce_solid_to_exact_brep_result(&res_solid, feature_tag) {
+                Ok(ex) if !ex.faces.is_empty() => {
+                    let es = crate::exact_tessellator::tessellate_exact_brep_to_solid(&ex);
+                    let (b, nm, mo) = validate_triangle_mesh_manifold(&es.faces);
+                    if es.is_watertight && b == 0 && nm == 0 && mo == 0 {
+                        Ok(ex)
+                    } else {
+                        crate::exact_boolean::coalesce_solid_to_analytic_exact_brep(&res_solid, feature_tag)
+                    }
+                }
+                _ => crate::exact_boolean::coalesce_solid_to_analytic_exact_brep(&res_solid, feature_tag),
+            }
+        } else {
+            crate::exact_boolean::coalesce_solid_to_analytic_exact_brep(&res_solid, feature_tag)
+        };
+        match exact_attempt {
+            Ok(exact_res) if !exact_res.faces.is_empty() => {
+                let exact_solid = crate::exact_tessellator::tessellate_exact_brep_to_solid(&exact_res);
+                let (b_cnt, nm_cnt, mo_cnt) = validate_triangle_mesh_manifold(&exact_solid.faces);
+                if exact_solid.is_watertight && b_cnt == 0 && nm_cnt == 0 && mo_cnt == 0 {
+                    if trace {
+                        eprintln!(
+                            "[exact-first] tag={} op={:?} -> coalesce OK ({} faces)",
+                            feature_tag,
+                            op,
+                            exact_res.faces.len()
+                        );
+                    }
+                    return Ok((
+                        exact_solid,
+                        ghost,
+                        BooleanDiagnostics {
+                            used_exact_brep: true,
+                            fallback_reason: None,
+                        },
+                    ));
+                }
+                res_solid.exact_brep = None;
+                Some(format!(
+                    "ERR_EXACT_TESSELLATION_NON_MANIFOLD: tri=({},{},{})",
+                    b_cnt, nm_cnt, mo_cnt
+                ))
+            }
+            Ok(_) => {
+                res_solid.exact_brep = None;
+                Some("ERR_EXACT_COALESCE_EMPTY_FACES".into())
+            }
+            Err(e) => {
+                res_solid.exact_brep = None;
+                Some(format!("ERR_EXACT_COALESCE_FALLBACK: {e}"))
+            }
+        }
+    } else {
+        res_solid.exact_brep = None;
+        let _ = direct_err;
+        Some("ERR_OPERAND_MISSING_EXACT_BREP: base or tool lacks exact_brep".into())
+    };
+
+    if trace {
+        eprintln!(
+            "[exact-first] tag={} op={:?} -> FALLBACK: {}",
+            feature_tag,
+            op,
+            fallback_reason.as_deref().unwrap_or("unknown")
+        );
+    }
+    Ok((
+        res_solid,
+        ghost,
+        BooleanDiagnostics {
+            used_exact_brep: false,
+            fallback_reason,
+        },
+    ))
 }
 
 /// Pure BSP CSG Boolean engine (never recurses into `exact_boolean`).

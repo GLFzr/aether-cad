@@ -753,7 +753,7 @@ pub fn synthesize_pcurve_for_edge(surf: &ExactSurface3D, edge: &TopoEdge) -> Par
                 ExactSurface3D::BSplineSurfaceWithKnots { u_closed, v_closed, .. } => (*u_closed, *v_closed),
                 _ => (false, false),
             };
-            let samples = 49usize;
+            let samples = 65usize;
             let mut ts = Vec::with_capacity(samples);
             let mut uvs: Vec<Point2<f64>> = Vec::with_capacity(samples);
             for k in 0..samples {
@@ -1128,11 +1128,44 @@ impl ExactManifoldSolidBRep {
                 self.edges.len()
             ));
         }
+        // Count connected shell components via shared edge adjacency.
+        let mut edge_to_fids: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+        for (&fid, face) in &self.faces {
+            for lp in &face.bounds {
+                for ce in &lp.coedges {
+                    edge_to_fids.entry(ce.edge_id).or_default().push(fid);
+                }
+            }
+        }
+        let mut visited: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
+        let mut comp_count: isize = 0;
+        for &start_fid in self.faces.keys() {
+            if !visited.insert(start_fid) {
+                continue;
+            }
+            comp_count += 1;
+            let mut stack = vec![start_fid];
+            while let Some(fid) = stack.pop() {
+                if let Some(fc) = self.faces.get(&fid) {
+                    for lp in &fc.bounds {
+                        for ce in &lp.coedges {
+                            if let Some(nbrs) = edge_to_fids.get(&ce.edge_id) {
+                                for &nfid in nbrs {
+                                    if visited.insert(nfid) {
+                                        stack.push(nfid);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         let v = self.vertices.len() as isize;
         let e = self.edges.len() as isize;
         let f = self.faces.len() as isize;
         let l: isize = self.faces.values().map(|fc| fc.bounds.len() as isize).sum();
-        let s = 1 + self.void_shells.len() as isize;
+        let s = comp_count.max(1 + self.void_shells.len() as isize);
         let lhs = v - e + f - (l - f);
         if lhs % 2 != 0 {
             return Err(format!("Odd Euler characteristic {}", lhs));

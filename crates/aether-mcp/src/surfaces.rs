@@ -910,9 +910,9 @@ mod tests {
         assert!(
             report
                 .max_seam_surface_deviation_mm
-                .map(|v| v > 0.0 && v < 0.1)
+                .map(|v| (0.0..0.1).contains(&v))
                 .unwrap_or(false),
-            "polygonised bore must report a small positive chord deviation: {:?}",
+            "exact or polygonised bore seam must report chord deviation in [0, 0.1) mm: {:?}",
             report.max_seam_surface_deviation_mm
         );
         assert!(!report.g1_continuous, "a box is not G1 continuous");
