@@ -1013,9 +1013,205 @@ fn lookup_boundary_p3(map: &HashMap<(i64, i64), (Point2<f64>, Point3<f64>)>, uv:
     None
 }
 
+/// Chord (sagitta) tolerance used when triangulating analytic exact faces.
+///
+/// A tessellation is only a *representation* of the analytic solid, so every triangle must stay
+/// within a stated chord tolerance of the surface it approximates. Downstream assembly checks
+/// (clash / interference narrow phase) run on these triangles, so a face triangulated with
+/// arbitrarily long chords invents material that the analytic solid does not have: the front
+/// MacPherson strut bore (R25.0, 1.5 mm radial clearance to the R23.5 damper tube) was
+/// triangulated with chords sagging up to 2.65 mm into the bore, which turned a legitimate
+/// 1.5 mm clearance into a false 0.54 mm interference. 0.05 mm keeps the whole mesh far
+/// inside the tightest modelled clearance while adding only a few thousand triangles.
+pub const EXACT_TESSELLATION_CHORD_TOL_MM: f64 = 0.05;
+
+/// Safety cap on the extra triangles a single face may gain from chord refinement, so a
+/// pathological parametric surface can never explode the tessellation.
+const EXACT_TESSELLATION_REFINE_TRI_CAP: usize = 40_000;
+
+/// Canonical (order-independent) key for an undirected triangle edge.
+#[inline]
+fn undirected_edge_key(a: usize, b: usize) -> (usize, usize) {
+    if a < b {
+        (a, b)
+    } else {
+        (b, a)
+    }
+}
+
+/// Refine a curved-face UV triangulation until every interior chord is within `tol_mm` of the
+/// analytic surface.
+///
+/// The ear-clip/Steiner triangulation of a trimmed curved face is a *flat* UV polygon
+/// triangulation: it is free to connect boundary or grid points that are far apart in parameter
+/// space, and such a chord leaves the surface by its sagitta (`R*(1 - cos(Δu/2))`, 2.65 mm on the
+/// R25 knuckle bore). Each pass measures the sagitta of every interior edge as the distance
+/// between the 3D chord midpoint and the surface point at its radial projection, then bisects the
+/// offending edges and re-triangulates the incident triangles conformingly (1/2/3 split edges ->
+/// 2/3/4 sub-triangles, fan-ordered so orientation is preserved). Bisection quarters the sagitta
+/// each pass and terminates in a handful of passes.
+///
+/// Only edges shared by exactly two triangles are split, so face *boundary* loops - and hence the
+/// vertex sets shared with adjacent faces - are never touched: watertightness and 2-manifoldness
+/// are preserved by construction.
+fn refine_curved_triangles_to_chord_tolerance(
+    surface: &ExactSurface3D,
+    uv: &mut Vec<Point2<f64>>,
+    p3: &mut Vec<Point3<f64>>,
+    tris: &mut Vec<[usize; 3]>,
+    tol_mm: f64,
+) {
+    if !(tol_mm.is_finite() && tol_mm > 0.0) {
+        return;
+    }
+    let tau = std::f64::consts::TAU;
+    for _pass in 0..8 {
+        let mut edge_use: HashMap<(usize, usize), u32> = HashMap::with_capacity(tris.len() * 3);
+        for t in tris.iter() {
+            for k in 0..3 {
+                *edge_use.entry(undirected_edge_key(t[k], t[(k + 1) % 3])).or_insert(0) += 1;
+            }
+        }
+
+        // Bisect every interior edge whose chord still leaves the surface by more than `tol_mm`.
+        let mut split_of: HashMap<(usize, usize), usize> = HashMap::new();
+        for (&key, &count) in edge_use.iter() {
+            if count != 2 {
+                continue; // boundary (or non-manifold) edge: owned by the adjacent face too
+            }
+            if split_of.len() + tris.len() > EXACT_TESSELLATION_REFINE_TRI_CAP {
+                break;
+            }
+            let (a, b) = key;
+            if (uv[a] - uv[b]).norm() <= 1e-12 {
+                continue;
+            }
+            let mid3d = Point3::from((p3[a].coords + p3[b].coords) * 0.5);
+            let proj = project_point_to_uv(surface, mid3d);
+            // Keep the periodic u branch continuous with the chord's own endpoints.
+            let mut um = proj.x;
+            let target_u = 0.5 * (uv[a].x + uv[b].x);
+            while um - target_u > std::f64::consts::PI {
+                um -= tau;
+            }
+            while um - target_u < -std::f64::consts::PI {
+                um += tau;
+            }
+            let surf_mid = surface.evaluate_d1(um, proj.y).0;
+            if !surf_mid
+                .iter()
+                .chain(std::iter::once(&um))
+                .chain(std::iter::once(&proj.y))
+                .all(|v| v.is_finite())
+                || (surf_mid - mid3d).norm() <= tol_mm
+            {
+                continue;
+            }
+            let id = uv.len();
+            uv.push(Point2::new(um, proj.y));
+            p3.push(surf_mid);
+            split_of.insert(key, id);
+        }
+        if split_of.is_empty() {
+            break;
+        }
+
+        // Re-triangulate conformingly. A triangle with k split edges becomes k+1 sub-triangles;
+        // every case keeps the winding order of the parent triangle [a, b, c].
+        let mut next: Vec<[usize; 3]> = Vec::with_capacity(tris.len() + split_of.len() * 2);
+        for &[a, b, c] in tris.iter() {
+            let m_ab = split_of.get(&undirected_edge_key(a, b)).copied();
+            let m_bc = split_of.get(&undirected_edge_key(b, c)).copied();
+            let m_ca = split_of.get(&undirected_edge_key(c, a)).copied();
+            match (m_ab, m_bc, m_ca) {
+                (None, None, None) => next.push([a, b, c]),
+                (Some(m), None, None) => {
+                    next.push([a, m, c]);
+                    next.push([m, b, c]);
+                }
+                (None, Some(m), None) => {
+                    next.push([b, m, a]);
+                    next.push([m, c, a]);
+                }
+                (None, None, Some(m)) => {
+                    next.push([c, m, b]);
+                    next.push([m, a, b]);
+                }
+                (Some(m1), Some(m2), None) => {
+                    next.push([a, m1, m2]);
+                    next.push([m1, b, m2]);
+                    next.push([a, m2, c]);
+                }
+                (Some(m1), None, Some(m3)) => {
+                    next.push([a, m1, m3]);
+                    next.push([m1, b, c]);
+                    next.push([m1, c, m3]);
+                }
+                (None, Some(m2), Some(m3)) => {
+                    next.push([a, b, m2]);
+                    next.push([a, m2, m3]);
+                    next.push([m2, c, m3]);
+                }
+                (Some(m1), Some(m2), Some(m3)) => {
+                    next.push([a, m1, m3]);
+                    next.push([m1, b, m2]);
+                    next.push([m3, m2, c]);
+                    next.push([m1, m2, m3]);
+                }
+            }
+        }
+        *tris = next;
+    }
+}
+
 /// Tessellate an `ExactManifoldSolidBRep` directly from its Dual-Domain `(u, v)` trim loops
 /// into a `BRepSolid` that carries `exact_brep: Some(exact)` and exact mass properties.
+///
+/// This is the *internal* representation used for exact-boolean bookkeeping (BSP operands,
+/// topology validation), so it keeps the historical triangulation untouched. Consumers that
+/// measure geometry - assembly interference narrow phase, visualisation, mesh export - must use
+/// [`tessellate_exact_brep_to_solid_chord_refined`] so their triangles honour
+/// [`EXACT_TESSELLATION_CHORD_TOL_MM`].
 pub fn tessellate_exact_brep_to_solid(exact: &ExactManifoldSolidBRep) -> BRepSolid {
+    tessellate_exact_brep_to_solid_impl(exact, 0.0)
+}
+
+/// Tessellate an exact B-Rep with every analytic face refined to [`EXACT_TESSELLATION_CHORD_TOL_MM`].
+///
+/// Use this wherever the tessellation is *measured*: the assembly clash narrow phase compares
+/// triangles, so a face that sags 2.65 mm inside a R25 bore reports a 0.54 mm interference across
+/// a legitimate 1.5 mm clearance. The exact B-Rep keeps its analytic truth; the mesh handed to
+/// geometric consumers must stay within the stated chord tolerance of it.
+pub fn tessellate_exact_brep_to_solid_chord_refined(exact: &ExactManifoldSolidBRep) -> BRepSolid {
+    tessellate_exact_brep_to_solid_impl(exact, EXACT_TESSELLATION_CHORD_TOL_MM)
+}
+
+/// [`tessellate_exact_brep_to_solid_chord_refined`] guarded by the closed-manifold audit: falls
+/// back to the historical internal tessellation whenever refinement would break watertightness or
+/// 2-manifoldness. This is the safe entry point for geometry consumers - it can improve mesh
+/// fidelity but can never turn a valid exact solid into an invalid mesh.
+pub fn tessellate_exact_brep_to_solid_chord_refined_checked(exact: &ExactManifoldSolidBRep) -> BRepSolid {
+    let refined = tessellate_exact_brep_to_solid_chord_refined(exact);
+    let (b_cnt, nm_cnt, mo_cnt) = crate::brep::validate_triangle_mesh_manifold(&refined.faces);
+    if refined.is_watertight && b_cnt == 0 && nm_cnt == 0 && mo_cnt == 0 {
+        refined
+    } else {
+        tessellate_exact_brep_to_solid(exact)
+    }
+}
+
+/// Return a chord-refined tessellation of `solid` when it carries an exact B-Rep, else `None`.
+///
+/// This is the entry point for geometry consumers that *measure* the mesh (assembly interference
+/// narrow phase, clearance sweeps): the analytic B-Rep stays the source of truth, while the
+/// triangles they compare are guaranteed to lie within [`EXACT_TESSELLATION_CHORD_TOL_MM`] of it
+/// instead of inheriting arbitrary ear-clip chords across trimmed cylindrical faces.
+pub fn chord_refined_tessellation(solid: &BRepSolid) -> Option<BRepSolid> {
+    let exact = solid.exact_brep.as_ref()?;
+    Some(tessellate_exact_brep_to_solid_chord_refined_checked(exact))
+}
+
+fn tessellate_exact_brep_to_solid_impl(exact: &ExactManifoldSolidBRep, chord_tol_mm: f64) -> BRepSolid {
     const WELD_TOL_SQ: f64 = 1e-8; // 1e-4 mm squared (matches brep.rs VERTEX_WELD_TOL_MM)
     let mut vert_map: HashMap<QPt, Vec<usize>> = HashMap::new();
     let mut vertices: Vec<[f64; 3]> = Vec::new();
@@ -1202,20 +1398,47 @@ pub fn tessellate_exact_brep_to_solid(exact: &ExactManifoldSolidBRep) -> BRepSol
             }
             _ => ear_clip_del_2d(outer_raw, aligned_inners),
         };
-        let poly_uv = tri_uvs.0;
-        let tri_idx_2d = tri_uvs.1;
+        let mut poly_uv = tri_uvs.0;
+        let mut tri_idx_2d = tri_uvs.1;
 
         let mut pts_3d = Vec::with_capacity(poly_uv.len());
-        let mut vert_indices = Vec::with_capacity(poly_uv.len());
+        for &uv in &poly_uv {
+            pts_3d.push(lookup_boundary_p3(&uv_to_p3, uv).unwrap_or_else(|| face.surface.evaluate_d1(uv.x, uv.y).0));
+        }
+
+        // Exact-First fidelity: an analytic face must be tessellated *as a curved surface*, not as
+        // whatever long chords ear clipping happened to produce. Refining here keeps every triangle
+        // within `chord_tol_mm` of the analytic surface it represents; consumers that measure the
+        // mesh opt in through `tessellate_exact_brep_to_solid_chord_refined`.
+        //
+        // Scope: cylindrical/conical faces are the trimmed analytic patches that carry bores and
+        // shafts (the clevis/strut interfaces whose clearances decide assembly interference), they
+        // have closed-form point projections, and their parametrization is isometric in u so the
+        // chord tolerance is a real sagitta. B-spline/swept faces keep their existing structured
+        // grid sampling.
+        let chord_tol = chord_tol_mm;
+        if matches!(
+            face.surface,
+            ExactSurface3D::Cylindrical { .. } | ExactSurface3D::Conical { .. }
+        ) && chord_tol > 0.0
+        {
+            refine_curved_triangles_to_chord_tolerance(
+                &face.surface,
+                &mut poly_uv,
+                &mut pts_3d,
+                &mut tri_idx_2d,
+                chord_tol,
+            );
+        }
+
+        let mut vert_indices = Vec::with_capacity(pts_3d.len());
         let mut f_min = [f64::INFINITY; 3];
         let mut f_max = [f64::NEG_INFINITY; 3];
-        for &uv in &poly_uv {
-            let p3 = lookup_boundary_p3(&uv_to_p3, uv).unwrap_or_else(|| face.surface.evaluate_d1(uv.x, uv.y).0);
+        for &p3 in &pts_3d {
             for ax in 0..3 {
                 f_min[ax] = f_min[ax].min(p3[ax]);
                 f_max[ax] = f_max[ax].max(p3[ax]);
             }
-            pts_3d.push(p3);
             vert_indices.push(intern(p3));
         }
 

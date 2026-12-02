@@ -243,10 +243,22 @@ fn chassis_rgb(pn: &str) -> [f64; 3] {
 }
 
 fn solid_local_triangles(solid: &BRepSolid) -> Vec<[[f64; 3]; 3]> {
+    // The assembly clash narrow phase compares *triangles*, so an exact part must be measured from
+    // a chord-refined tessellation of its analytic B-Rep: the raw exact-to-mesh triangulation of a
+    // trimmed cylindrical face can sag several mm across a bore (measured 2.65 mm on the R25 front
+    // strut bore, which has 1.5 mm radial clearance to the R23.5 damper tube), which reports a
+    // phantom interference that the analytic solids do not have. Faceted (BSP) parts are their own
+    // mesh and are unaffected.
+    let refined = aether_kernel::exact_tessellator::chord_refined_tessellation(solid);
+    let source = refined.as_ref().unwrap_or(solid);
     let mut out = Vec::new();
-    for f in &solid.faces {
+    for f in &source.faces {
         for tri in &f.triangles {
-            out.push([solid.vertices[tri[0]], solid.vertices[tri[1]], solid.vertices[tri[2]]]);
+            out.push([
+                source.vertices[tri[0]],
+                source.vertices[tri[1]],
+                source.vertices[tri[2]],
+            ]);
         }
     }
     out
