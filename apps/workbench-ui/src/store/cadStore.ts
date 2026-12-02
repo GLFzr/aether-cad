@@ -2,6 +2,7 @@ import { create } from "zustand";
 import {
   BackendError,
   createBackendClient,
+  type DecodedMeshPacket,
   type ManufacturingExportKind,
 } from "../api/backendClient";
 import { BACKEND_URL, IS_MOCK_MODE } from "../config/runtime";
@@ -137,6 +138,18 @@ export interface CadStoreState {
   /** True when local edits are waiting for a backend rebuild confirmation. */
   pendingBackendSync: boolean;
   lastError: string | null;
+  /**
+   * Zero-copy mesh packet for the step the user is looking at, streamed from
+   * `GET /api/snapshot/:i/binary`. `null` means the viewport renders the JSON
+   * tessellation embedded in the `/api/evaluate` snapshot instead (the fallback).
+   */
+  activeDecodedMesh: DecodedMeshPacket | null;
+  /** Index the decoded packet belongs to; guards against out-of-order responses. */
+  activeDecodedMeshStepIndex: number | null;
+  /** True while a binary mesh fetch is in flight. */
+  meshLoading: boolean;
+  /** Last binary-mesh failure, surfaced so the UI can explain the JSON fallback. */
+  meshLoadError: string | null;
 
   setSourceCode: (code: string) => void;
   updateParameterValue: (paramName: string, newValue: number) => void;
@@ -153,6 +166,11 @@ export interface CadStoreState {
   setBackendUrl: (url: string) => void;
   connectBackend: () => Promise<boolean>;
   syncWithBackend: (overrideSource?: string) => Promise<void>;
+  /**
+   * Fetch + decode `/api/snapshot/:index/binary` into `activeDecodedMesh`.
+   * No-op in mock mode (there is no kernel to ask).
+   */
+  loadBinaryMeshForStep: (index: number) => Promise<void>;
   setSectionCutZ: (z: number) => void;
   setHoveredFaceId: (id: number | null) => void;
   toggleSelectedFaceId: (id: number) => void;
@@ -166,6 +184,12 @@ export interface CadStoreState {
 }
 
 const initial = createInitialSlice();
+
+/**
+ * Monotonic token for binary-mesh requests. Rapid step switching can leave more
+ * than one fetch in flight; only the newest request is allowed to write state.
+ */
+let meshRequestToken = 0;
 
 export const useCadStore = create<CadStoreState>((set, get) => ({
   sourceCode: initial.sourceCode,
@@ -190,6 +214,10 @@ export const useCadStore = create<CadStoreState>((set, get) => ({
   geometryRevision: 0,
   pendingBackendSync: false,
   lastError: null,
+  activeDecodedMesh: null,
+  activeDecodedMeshStepIndex: null,
+  meshLoading: false,
+  meshLoadError: null,
 
   setSourceCode: (code) => {
     const state = get();
@@ -251,6 +279,9 @@ export const useCadStore = create<CadStoreState>((set, get) => ({
       steps: [...state.steps, nextStep],
       activeStepIndex: stepIndex,
       geometryRevision: state.geometryRevision + 1,
+      // The locally edited timeline no longer matches any decoded binary packet.
+      activeDecodedMesh: null,
+      activeDecodedMeshStepIndex: null,
     });
   },
 
@@ -262,6 +293,8 @@ export const useCadStore = create<CadStoreState>((set, get) => ({
         step.step_index === stepIndex ? { ...step, ...patch, step_index: step.step_index } : step
       ),
       geometryRevision: state.geometryRevision + 1,
+      activeDecodedMesh: null,
+      activeDecodedMeshStepIndex: null,
     });
   },
 
@@ -274,6 +307,8 @@ export const useCadStore = create<CadStoreState>((set, get) => ({
       steps: remaining,
       activeStepIndex: Math.min(state.activeStepIndex, Math.max(0, remaining.length - 1)),
       geometryRevision: state.geometryRevision + 1,
+      activeDecodedMesh: null,
+      activeDecodedMeshStepIndex: null,
     });
   },
 
@@ -346,6 +381,8 @@ export const useCadStore = create<CadStoreState>((set, get) => ({
     set({ backendStatus: "syncing", pendingBackendSync: true });
     try {
       const result = await createBackendClient(state.backendUrl).evaluate(source);
+      // Any binary packet loaded for the previous timeline is now stale.
+      meshRequestToken += 1;
       set((current) => ({
         steps: result.snapshots,
         parameters: result.parameters,
@@ -357,12 +394,54 @@ export const useCadStore = create<CadStoreState>((set, get) => ({
         pendingBackendSync: false,
         geometryRevision: current.geometryRevision + 1,
         lastError: null,
+        activeDecodedMesh: null,
+        activeDecodedMeshStepIndex: null,
+        meshLoading: false,
+        meshLoadError: null,
       }));
     } catch (error) {
       set({
         backendStatus: "error",
         pendingBackendSync: false,
         lastError: describeError(error),
+      });
+    }
+  },
+
+  loadBinaryMeshForStep: async (index) => {
+    const state = get();
+    // No kernel to ask in mock mode: the deterministic mock geometry is the source of truth.
+    if (state.mockMode) return;
+    if (!Number.isInteger(index) || index < 0) {
+      set({
+        activeDecodedMesh: null,
+        activeDecodedMeshStepIndex: null,
+        meshLoading: false,
+        meshLoadError: `Snapshot index must be a non-negative integer, got ${index}.`,
+      });
+      return;
+    }
+
+    meshRequestToken += 1;
+    const token = meshRequestToken;
+    set({ meshLoading: true, meshLoadError: null });
+    try {
+      const mesh = await createBackendClient(state.backendUrl).fetchSnapshotMesh(index);
+      if (get().mockMode || token !== meshRequestToken) return; // superseded by a newer step
+      set({
+        activeDecodedMesh: mesh,
+        activeDecodedMeshStepIndex: index,
+        meshLoading: false,
+        meshLoadError: null,
+      });
+    } catch (error) {
+      if (token !== meshRequestToken) return;
+      // Keep the JSON tessellation path alive: the viewport falls back to it.
+      set({
+        activeDecodedMesh: null,
+        activeDecodedMeshStepIndex: null,
+        meshLoading: false,
+        meshLoadError: describeError(error),
       });
     }
   },

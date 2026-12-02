@@ -23,6 +23,10 @@ function resetCommonState(): void {
     geometryRevision: 0,
     pendingBackendSync: false,
     lastError: null,
+    activeDecodedMesh: null,
+    activeDecodedMeshStepIndex: null,
+    meshLoading: false,
+    meshLoadError: null,
   });
 }
 

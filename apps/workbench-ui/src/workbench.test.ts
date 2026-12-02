@@ -37,6 +37,11 @@ import {
 } from "./lib/format";
 import { formatParameterLiteral, rewriteParamInSource } from "./lib/params";
 import {
+  createDisposalRegistry,
+  resolveMeshSource,
+  scalePositionsForGrowth,
+} from "./lib/meshSource";
+import {
   DEFAULT_SERVO_VALVE_AETHER,
   parseMockParams,
 } from "./providers/aerospaceValveMockProvider";
@@ -766,6 +771,118 @@ describe("backendClient mesh IPC", () => {
     expect(fetchMock.mock.calls[0][0]).toBe(`${DEFAULT_BACKEND_URL}/api/snapshot/3/binary`);
     expect(mesh.header.stepIndex).toBe(2);
     await expect(client.fetchSnapshotMesh(-1)).rejects.toBeInstanceOf(RangeError);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Binary mesh streaming into the viewport
+// ---------------------------------------------------------------------------
+
+describe("binary mesh streaming", () => {
+  it("fetches, decodes and stores the packet for the requested step", async () => {
+    seedLiveWorkbenchStore();
+    const packet = buildMeshPacket({ ghost: true });
+    const fetchMock = vi.fn<FetchLike>(async () => binaryResponse(packet));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await useCadStore.getState().loadBinaryMeshForStep(1);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe(`${DEFAULT_BACKEND_URL}/api/snapshot/1/binary`);
+    expect(fetchMock.mock.calls[0][1]).toEqual({ method: "GET" });
+
+    const state = useCadStore.getState();
+    expect(state.meshLoading).toBe(false);
+    expect(state.meshLoadError).toBeNull();
+    expect(state.activeDecodedMeshStepIndex).toBe(1);
+    const decoded = state.activeDecodedMesh;
+    expect(decoded).not.toBeNull();
+    expect(decoded?.header.stepIndex).toBe(2);
+    expect(Array.from(decoded?.positions ?? [])).toEqual([0, 0, 0, 10, 0, 0, 0, 10, 0]);
+    expect(Array.from(decoded?.triangleFaceIds ?? [])).toEqual([42]);
+    expect(decoded?.ghost).not.toBeNull();
+    expect(Array.from(decoded?.ghost?.positions ?? [])).toEqual([0, 0, 0, 1, 0, 0]);
+    // Zero-copy: the decoded arrays still alias the received network buffer.
+    expect(decoded?.positions.buffer).toBe(packet);
+  });
+
+  it("falls back to the JSON tessellation when the binary fetch fails", async () => {
+    seedLiveWorkbenchStore();
+    const fixture = createMockWorkbenchData();
+    useCadStore.setState({ steps: fixture.steps.slice(0, 2), activeStepIndex: 0 });
+    const fetchMock = vi.fn<FetchLike>(async () => {
+      throw new Error("ECONNREFUSED 127.0.0.1:7878");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await useCadStore.getState().loadBinaryMeshForStep(0);
+
+    const state = useCadStore.getState();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(state.meshLoading).toBe(false);
+    expect(state.activeDecodedMesh).toBeNull();
+    expect(state.activeDecodedMeshStepIndex).toBeNull();
+    expect(state.meshLoadError).toContain("ECONNREFUSED");
+
+    // The viewport resolves the render source from what is actually available:
+    // no binary packet -> the JSON payload of the active step is still rendered.
+    const source = resolveMeshSource(state.steps[0], state.activeDecodedMesh);
+    expect(source).not.toBeNull();
+    expect(source?.origin).toBe("json");
+    expect(source?.main.positions).toBe(state.steps[0].main_solid_mesh.positions);
+    expect((source?.main.positions ?? []).length).toBeGreaterThan(0);
+    expect(source?.main.indices).toBe(state.steps[0].main_solid_mesh.indices);
+  });
+
+  it("prefers the decoded binary arrays over the JSON payload once loaded", async () => {
+    const fixture = createMockWorkbenchData();
+    const decoded = decodeMeshPacket(buildMeshPacket());
+    const source = resolveMeshSource(fixture.steps[0], decoded);
+
+    expect(source?.origin).toBe("binary");
+    expect(source?.main.positions).toBe(decoded.positions);
+    expect(source?.ghost).toBeNull();
+  });
+
+  it("never touches the network for binary meshes in mock mode", async () => {
+    seedMockWorkbenchStore();
+    const fetchSpy = vi.fn<FetchLike>();
+    vi.stubGlobal("fetch", fetchSpy);
+
+    await useCadStore.getState().loadBinaryMeshForStep(0);
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    const state = useCadStore.getState();
+    expect(state.activeDecodedMesh).toBeNull();
+    expect(state.meshLoading).toBe(false);
+    expect(state.meshLoadError).toBeNull();
+    // Mock mode still renders the deterministic JSON tessellation.
+    expect(resolveMeshSource(state.steps[0], null)?.origin).toBe("json");
+  });
+
+  it("scales growth without mutating the received zero-copy buffers", () => {
+    const positions = new Float32Array([1, 2, 3, 4, 5, 6]);
+    const scaled = scalePositionsForGrowth(positions, 0.5);
+    expect(Array.from(scaled as Float32Array)).toEqual([1, 2, 1.5, 4, 5, 3]);
+    // The array owned by the binary packet must stay untouched.
+    expect(Array.from(positions)).toEqual([1, 2, 3, 4, 5, 6]);
+    // At the end state no copy is made at all.
+    expect(scalePositionsForGrowth(positions, 1)).toBe(positions);
+  });
+
+  it("releases previous-step three.js resources exactly once", () => {
+    const registry = createDisposalRegistry();
+    const geometry = { dispose: vi.fn() };
+    const material = { dispose: vi.fn() };
+    registry.track(geometry);
+    registry.track(material);
+
+    expect(registry.disposeAll()).toBe(2);
+    expect(geometry.dispose).toHaveBeenCalledTimes(1);
+    expect(material.dispose).toHaveBeenCalledTimes(1);
+    // A second cleanup (React strict-mode double invoke) must not double-dispose.
+    expect(registry.disposeAll()).toBe(0);
+    expect(geometry.dispose).toHaveBeenCalledTimes(1);
   });
 });
 
