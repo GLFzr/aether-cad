@@ -26,3 +26,6 @@ Thumbs.db
 # Python bytecode from scripts/
 __pycache__/
 *.pyc
+
+# Parallel subagent git worktrees (AETHER_CAD_EXECUTION_PLAN.md section 4)
+/.worktrees/
