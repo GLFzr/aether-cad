@@ -42,6 +42,32 @@ def audit_step_file(stp_path: str) -> dict:
     }
 
 
+def empty_step_audit() -> dict:
+    """Return a zeroed audit record with the same shape as :func:`audit_step_file`.
+
+    Used when the STEP file cannot be audited (missing file after a CATIA failure)
+    or for a part that the timeout watchdog killed before the audit ran: keeping
+    the record shape stable means downstream consumers never hit a ``KeyError``.
+    """
+    return {
+        "step_repr_kind": "UNKNOWN",
+        "manifold_brep_count": 0,
+        "faceted_brep_count": 0,
+        "pcurve_count": 0,
+        "surface_curve_count": 0,
+        "seam_curve_count": 0,
+        "analytical_surfaces": {
+            "plane": 0,
+            "cylinder": 0,
+            "cone": 0,
+            "sphere": 0,
+            "torus": 0,
+            "bspline": 0,
+        },
+        "is_freeform": False,
+    }
+
+
 def evaluate_volume_gate(
     catia_vol_mm3: float,
     aether_vol_mm3: float,
