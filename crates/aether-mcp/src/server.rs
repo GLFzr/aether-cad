@@ -116,19 +116,23 @@ impl AetherMcpServer {
 mod tests {
     use super::*;
     use aether_contracts::{
-        ConstructiveOpKind, ConstructiveStepSnapshot, SourceSpanContract, TessellatedSolidContract,
+        ConstructiveOpKind, ConstructiveStepSnapshot, SourceSpanContract, SpatialAnchorContract,
+        TessellatedSolidContract,
     };
     use serde_json::{json, Value};
 
-    /// The seven tools the audit flagged as fabricated. On an empty workspace each must return an
+    /// The six tools the audit flagged as fabricated. On an empty workspace each must return an
     /// explicit `supported: false` result instead of invented geometry.
-    const FORMER_STUB_TOOLS: [&str; 7] = [
+    ///
+    /// `aether_get_spatial_anchors` used to be here; it is not a stub anymore. The workbench
+    /// viewport now registers anchors through the HTTP channel (`POST /api/anchors`) into this
+    /// server's state, so an empty list is a real answer (see the negative control below).
+    const FORMER_STUB_TOOLS: [&str; 6] = [
         "aether_render_section_cut",
         "aether_fit_nurbs_from_point_cloud",
         "aether_evaluate_surface_continuity",
         "aether_run_fast_fea_static",
         "aether_search_standard_parts",
-        "aether_get_spatial_anchors",
         "aether_check_dfm_manufacturability",
     ];
 
@@ -454,7 +458,6 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
                 "min_safety_factor",
                 "parts",
                 "violations",
-                "anchors",
             ] {
                 assert!(
                     result.get(fabricated).is_none(),
@@ -465,6 +468,21 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
                 );
             }
         }
+
+        // Spatial anchors are no longer an unsupported stub: the workbench viewport registers
+        // anchors through `POST /api/anchors` into this server's state. With nothing registered
+        // the honest answer is an empty, *supported* list — the negative control is that it
+        // reports zero anchors and invents none.
+        let anchors = call_tool(&mut srv, "aether_get_spatial_anchors", json!({}));
+        assert!(
+            flag(&anchors["supported"]),
+            "anchors must answer honestly instead of being unsupported: {}",
+            anchors
+        );
+        assert_eq!(anchors["status"], "ok");
+        assert_eq!(anchors["source"], "workspace");
+        assert_eq!(anchors["anchor_count"], 0);
+        assert_eq!(anchors["anchors"].as_array().map(Vec::len), Some(0));
 
         // Former deterministic-mock fallback call sites must not silently succeed.
         for tool in [
@@ -620,9 +638,43 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
         );
         assert_unsupported(&bad_process, "aether_check_dfm_manufacturability");
 
-        // --- Spatial anchors: still unsupported even with geometry (no producer exists).
+        // --- Spatial anchors: geometry alone must not fabricate anchors. The honest empty list
+        // is supported because the producer channel exists (HTTP POST /api/anchors), and a
+        // registered anchor must surface verbatim — this fails if the tool fakes support.
+        let empty_anchors = call_tool(&mut srv, "aether_get_spatial_anchors", json!({}));
+        assert!(flag(&empty_anchors["supported"]), "{}", empty_anchors);
+        assert_eq!(empty_anchors["source"], "workspace");
+        assert_eq!(empty_anchors["anchor_count"], 0);
+        assert_eq!(empty_anchors["anchors"].as_array().map(Vec::len), Some(0));
+        assert!(
+            empty_anchors["content"][0]["text"]
+                .as_str()
+                .map(|text| text.contains("No spatial anchors"))
+                == Some(true),
+            "the empty state must say it is empty: {}",
+            empty_anchors
+        );
+
+        srv.state.spatial_anchors.push(SpatialAnchorContract {
+            anchor_id: "@SpatialAnchor_01".into(),
+            target_feature_name: "main_servo_bore".into(),
+            picked_face_ids: vec![7],
+            picked_edge_ids: vec![],
+            brush_stroke_world_pts: vec![[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]],
+            local_normal: [0.0, 0.0, 1.0],
+            inferred_semantic_selector: "faces(normal ~ +Z && from_feature(\"main_servo_bore\"))".into(),
+            user_prompt_note: "3D Laser Brush Selection".into(),
+        });
         let anchors = call_tool(&mut srv, "aether_get_spatial_anchors", json!({}));
-        assert_unsupported(&anchors, "aether_get_spatial_anchors");
+        assert!(flag(&anchors["supported"]), "{}", anchors);
+        assert_eq!(anchors["source"], "workspace");
+        assert_eq!(anchors["anchor_count"], 1);
+        assert_eq!(anchors["anchors"][0]["anchor_id"], "@SpatialAnchor_01");
+        assert_eq!(anchors["anchors"][0]["picked_face_ids"], json!([7]));
+        assert_eq!(
+            anchors["anchors"][0]["inferred_semantic_selector"],
+            "faces(normal ~ +Z && from_feature(\"main_servo_bore\"))"
+        );
     }
 
     #[test]

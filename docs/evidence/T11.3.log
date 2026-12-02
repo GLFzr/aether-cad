@@ -1,0 +1,332 @@
+# T11.3 — Spatial-anchor channel (viewport producer -> HTTP -> MCP consumer)
+
+Branch `task/anchors-w2`, worktree `G:/newcad/.worktrees/anchors`, based on `5919e79`.
+All commands run with `TMP`/`TEMP` pinned to `G:\newcad\.worktrees\anchors\tmp`,
+`RUST_MIN_STACK=33554432`, cargo `-j 1` (commit charge on this box is ~2.9 GB).
+Node/pnpm are off PATH by default and were invoked explicitly.
+
+---
+
+## 0. The gap this closes
+
+Before this task the two halves existed but were disconnected:
+
+* `SpatialAnchorContract` (`crates/aether-contracts/src/lib.rs:222`) and the canonical
+  store `McpWorkspaceState.spatial_anchors` (`crates/aether-mcp/src/tools.rs:45`) existed.
+* The UI produced anchors **only locally** (`apps/workbench-ui/src/store/cadStore.ts`,
+  called from `Viewport3D.tsx`), so they never left the browser tab.
+* `aether_get_spatial_anchors` therefore answered **explicitly unsupported**:
+  *"no spatial-anchor producer exists in this process: the MCP server has no viewport pick
+  channel and no tool writes SpatialAnchorContract, so the anchor list can only be empty"*
+  (`crates/aether-mcp/src/tools.rs:598-604`), pinned by
+  `crates/aether-mcp/src/server.rs:623-625` (`assert_unsupported("aether_get_spatial_anchors")`).
+
+The deliverable is the missing channel: **one canonical list** (`McpWorkspaceState.spatial_anchors`),
+written by the viewport through `POST /api/anchors` and read by both `GET /api/anchors` and
+the MCP tool. No second store was created.
+
+| endpoint | owner |
+|---|---|
+| `POST /api/anchors` | `LiveAppBackend::dispatch_http` (`crates/aether-app/src/server.rs`) |
+| `GET /api/anchors` | same handler, same `srv.state.spatial_anchors` |
+| `DELETE /api/anchors/:id` | same handler, same `srv.state.spatial_anchors` |
+| `aether_get_spatial_anchors` | `dispatch_mcp_tool` (`crates/aether-mcp/src/tools.rs`) reads the same vector |
+| UI | `cadStore.addSpatialAnchor` / `refreshSpatialAnchors` / `removeSpatialAnchor` |
+
+---
+
+## 1. RED — tests written first, watched fail
+
+### 1.1 Backend (`crates/aether-app/src/server.rs` test module)
+
+`cargo test -j 1 -p aether-app --lib server::tests::test_anchor`
+
+```
+test server::tests::test_anchor_channel_post_get_round_trip_feeds_the_mcp_tool ... FAILED
+test server::tests::test_anchor_channel_duplicate_id_returns_409_and_never_overwrites ... FAILED
+test server::tests::test_anchor_channel_rejects_malformed_bodies_with_400_and_appends_nothing ... FAILED
+test server::tests::test_anchor_channel_delete_removes_one_and_404s_when_absent ... FAILED
+
+assertion `left == right` failed: GET /api/anchors on an empty workspace
+  left: 404
+ right: 200
+
+assertion `left == right` failed: {"error":"Not found"}
+  left: 404
+ right: 201
+
+assertion `left == right` failed: truncated JSON must be a 400 client error: {"error":"Not found"}
+  left: 404
+ right: 400
+
+assertion `left == right` failed
+  left: 404
+ right: 201
+
+test result: FAILED. 0 passed; 4 failed; 0 ignored; 0 measured; 9 filtered out
+```
+
+All four failed **because the routes did not exist** (404), not because of a typo.
+
+### 1.2 MCP (`crates/aether-mcp/src/{tools,server}.rs`)
+
+The obsolete `assert_unsupported` assertion was replaced with the new expected behaviour
+*before* the tool was changed. I temporarily reverted the one implementation hunk to make the
+RED run real, then re-applied it (the run below is with the old `tool_unsupported` branch):
+
+`cargo test -j 1 -p aether-mcp`
+
+```
+test tools::tests::spatial_anchors_report_an_honest_list_instead_of_unsupported ... FAILED
+test server::tests::test_former_stub_tools_are_unsupported_on_empty_workspace ... FAILED
+test server::tests::test_former_stub_tools_compute_real_geometry_when_inputs_exist ... FAILED
+test result: FAILED. 25 passed; 3 failed
+
+assertion `left == right` failed: {"content":[{"text":"aether_get_spatial_anchors is unsupported here:
+no spatial-anchor producer exists in this process: ...","type":"text"}], ...,
+"status":"unsupported","supported":false,"tool":"aether_get_spatial_anchors"}
+  left: Bool(false)
+ right: Bool(true)
+```
+
+### 1.3 Frontend (`apps/workbench-ui/src/workbench.test.ts`)
+
+`vitest run src/workbench.test.ts -t "spatial-anchor channel"`
+
+```
+× spatial-anchor channel > POSTs the full anchor contract and stores only the server-confirmed anchor
+    → expected "spy" to be called 1 times, but got 0 times
+× spatial-anchor channel > surfaces a 409 conflict without appending a phantom local anchor
+    → expected [ { …(8) }, { …(8) } ] to have a length of 1 but got 2
+× spatial-anchor channel > GETs anchors on refresh and merges idempotently by anchor_id
+    → TypeError: useCadStore.getState(...).refreshSpatialAnchors is not a function
+× spatial-anchor channel > never touches the network for anchors in mock mode
+    → TypeError: useCadStore.getState(...).refreshSpatialAnchors is not a function
+× spatial-anchor channel > surfaces refresh failures instead of pretending the list is current
+    → TypeError: useCadStore.getState(...).refreshSpatialAnchors is not a function
+
+Tests  5 failed | 51 skipped (56)
+```
+
+The 409 case demonstrated the old handler's optimistic lie: it appended the anchor locally
+before knowing the kernel had rejected it (length 2 where 1 was expected).
+
+---
+
+## 2. HTTP channel against the real server (`./target/debug/aether-app.exe --serve 7879`)
+
+Raw transcript (`curl`, ANSI-free). This is the exact wire traffic the workbench now sends.
+
+### 2.1 Empty workspace
+
+```
+GET /api/anchors
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"anchors":[],"count":0}
+```
+
+### 2.2 MCP tool BEFORE any POST — honest empty, `supported: true` (not a fake success)
+
+```
+POST /api/mcp {"method":"tools/call","params":{"name":"aether_get_spatial_anchors","arguments":{}}}
+{
+  "result": {
+    "anchor_count": 0,
+    "anchors": [],
+    "content": [{ "text": "No spatial anchors are registered on this host: register one from the workbench viewport (POST /api/anchors).", "type": "text" }],
+    "source": "workspace",
+    "status": "ok",
+    "supported": true,
+    "tool": "aether_get_spatial_anchors"
+  }
+}
+```
+
+### 2.3 POST the viewport anchor
+
+```
+POST /api/anchors
+{"anchor_id":"@SpatialAnchor_01","target_feature_name":"main_servo_bore","picked_face_ids":[7],
+ "picked_edge_ids":[],"brush_stroke_world_pts":[[1,2,3],[4,5,6]],"local_normal":[0,0,1],
+ "inferred_semantic_selector":"faces(normal ~ +Z && from_feature(\"main_servo_bore\"))",
+ "user_prompt_note":"3D Laser Brush Selection"}
+
+HTTP/1.1 201 Created
+Content-Type: application/json
+
+{"anchor":{"anchor_id":"@SpatialAnchor_01","brush_stroke_world_pts":[[1.0,2.0,3.0],[4.0,5.0,6.0]],
+ "inferred_semantic_selector":"faces(normal ~ +Z && from_feature(\"main_servo_bore\"))",
+ "local_normal":[0.0,0.0,1.0],"picked_edge_ids":[],"picked_face_ids":[7],
+ "target_feature_name":"main_servo_bore","user_prompt_note":"3D Laser Brush Selection"},"count":1}
+```
+
+### 2.4 GET after POST — same canonical store
+
+```
+GET /api/anchors
+HTTP/1.1 200 OK
+
+{"anchors":[{"anchor_id":"@SpatialAnchor_01", ... "picked_face_ids":[7], ...}],"count":1}
+```
+
+### 2.5 Duplicate identity — 409, never overwrite
+
+```
+POST /api/anchors  (same anchor_id)
+HTTP/1.1 409 Conflict
+
+{"anchor_id":"@SpatialAnchor_01","error":"Anchor '@SpatialAnchor_01' already exists"}
+```
+
+### 2.6 Malformed body — 400 with an actionable reason
+
+```
+POST /api/anchors  (missing picked_face_ids)
+HTTP/1.1 400 Bad Request
+
+{"error":"Anchor 'picked_face_ids' is required"}
+```
+
+### 2.7 MCP tool AFTER POST — same vector, `supported: true`, anchor surfaced verbatim
+
+```
+{
+  "result": {
+    "anchor_count": 1,
+    "anchors": [{ "anchor_id": "@SpatialAnchor_01", "picked_face_ids": [7], ... }],
+    "content": [{ "text": "1 host-registered spatial anchor(s).", "type": "text" }],
+    "source": "workspace",
+    "status": "ok",
+    "supported": true,
+    "tool": "aether_get_spatial_anchors"
+  }
+}
+```
+
+### 2.8 DELETE with `encodeURIComponent` id (`%40` = `@`), then 404, then MCP
+
+```
+DELETE /api/anchors/%40SpatialAnchor_01   -> HTTP/1.1 200 OK   {"count":0,"deleted":"@SpatialAnchor_01"}
+DELETE /api/anchors/%40SpatialAnchor_01   -> HTTP/1.1 404 Not Found   {"error":"Anchor not found"}
+
+POST /api/mcp aether_get_spatial_anchors  -> supported=true, anchor_count=0,
+                                             "No spatial anchors are registered on this host: ..."
+```
+
+`DELETE /api/anchors/` (empty id) and unknown routes (`DELETE /api/not-anchors`) also return
+404 `{"error":"Anchor not found"}` / `{"error":"Not found"}` respectively — the anchor prefix
+does not swallow unrelated paths.
+
+---
+
+## 3. Negative control (the tool is not faking support)
+
+* Before any POST the tool returns `supported: true` **and** `anchor_count: 0`, `anchors: []`,
+  with a text body that says the list is empty. It cannot be mistaken for a fabricated anchor.
+* `aether_get_spatial_anchors` reads `state.spatial_anchors` directly; the backend test
+  `test_anchor_channel_post_get_round_trip_feeds_the_mcp_tool` fails unless the POST lands in
+  that exact vector (its assertion on `anchors[0].picked_face_ids == [7]` cannot pass from a
+  stub).
+* After DELETE the tool goes back to `anchor_count: 0` and the empty-state message — it tracks
+  the store, it does not pin a success payload.
+
+---
+
+## 4. Frontend behaviour verified by vitest
+
+`pnpm --dir apps/workbench-ui test` (jsdom, mocked `fetch`):
+
+| # | test | asserts |
+|---|---|---|
+| 1 | `POSTs the full anchor contract and stores only the server-confirmed anchor` | fetch called once, URL = `/api/anchors`, method POST, body deep-equals the contract, local list holds the **echoed** anchor, `anchorsSyncError === null` |
+| 2 | `surfaces a 409 conflict without appending a phantom local anchor` | no duplicate appended, `anchorsSyncError` contains `409` and the anchor id |
+| 3 | `GETs anchors on refresh and merges idempotently by anchor_id` | GET URL/method, merged order `[@..01, @..02]`, second refresh still 2 entries (no duplication) |
+| 4 | `never touches the network for anchors in mock mode` | `addSpatialAnchor` + `refreshSpatialAnchors` + `removeSpatialAnchor` make **zero** fetch calls, local list updated, no error |
+| 5 | `surfaces refresh failures instead of pretending the list is current` | transport failure sets `anchorsSyncError` (`ECONNREFUSED`), list untouched |
+
+The pre-existing test `tracks hover/selection state and spatial anchors` (calls
+`addSpatialAnchor` synchronously in mock mode) still passes unchanged.
+
+UI surfacing: `SpatialChatBox` renders `anchorsSyncError` as `Anchor sync failed: …`, has a
+`↻ Anchors` refresh button, and a `×` per chip that calls `removeSpatialAnchor` (DELETE).
+`Viewport3D` additionally calls `refreshSpatialAnchors()` once on mount (the "on load" half of
+the consumer requirement; the store method is a no-op in mock mode, so mock mode still makes
+zero network calls).
+
+---
+
+## 5. GREEN — gate results
+
+| gate | command | result |
+|---|---|---|
+| fmt | `cargo fmt --all -- --check` | PASS |
+| clippy | `cargo clippy -j 1 -p aether-app -p aether-mcp --all-targets -- -D warnings` | PASS (`Finished dev profile in 1m 06s`) |
+| rust tests | `cargo test -j 1 -p aether-app -p aether-mcp --no-fail-fast` | all green **except** the pre-existing red `chassis_boundary_eval` (see below) |
+| vitest | `pnpm --dir apps/workbench-ui test` | `Test Files 2 passed (2)` — `Tests 58 passed (58)` (baseline was 53; +5 new) |
+| typecheck | `pnpm --dir apps/workbench-ui typecheck` | PASS (`tsc --noEmit`, no output) |
+
+`cargo test` inventory:
+
+```
+aether-app --lib ...................... 13 passed (was 9; +4 new anchor tests)
+aether-app main ....................... 1 passed
+capability_boundary_eval .............. 1 passed
+catia_volume_regression ............... 2 passed
+chassis_boundary_eval ................. 1 FAILED  <-- pre-existing, unrelated
+golden_cad_benchmarks ................. 11 passed
+industrial_stp_export_verification .... 2 passed
+phase6_app_wiring_eval ................ 8 passed
+aether-mcp --lib ...................... 28 passed (was 27; +1 new test, 4 updated)
+```
+
+### Known-red `chassis_boundary_eval` (not touched, not caused by this task)
+
+The same test failed on the untouched baseline checkout before any edit:
+`test run_chassis_and_suspension_boundary_evaluation ... FAILED`
+(`Expected 0 clashes across static=2, jounce=0, steer=4, car_fit=2`). Another agent owns the
+assembly-clash regression; the task brief explicitly says not to "fix" it. `--no-fail-fast` was
+used so every other crate/test target could still be verified; all of them passed.
+
+Baseline (before this task, same box):
+```
+Running unittests src/lib.rs (aether-app) .... test result: ok. 9 passed; 0 failed
+Running tests/chassis_boundary_eval.rs ....... test result: FAILED. 0 passed; 1 failed
+EXIT:101
+```
+
+---
+
+## 6. Files changed
+
+```
+crates/aether-app/src/server.rs        + POST/GET /api/anchors, DELETE /api/anchors/:id,
+                                         validation + percent-decode helpers, CORS DELETE,
+                                         201/409 status text, 4 integration tests
+crates/aether-mcp/src/tools.rs         tool description + honest supported implementation,
+                                         new test, stub list updated
+crates/aether-mcp/src/server.rs        obsolete assert_unsupported replaced by real-behaviour
+                                         assertions + negative control, stub list 7 -> 6
+apps/workbench-ui/src/api/backendClient.ts    fetchSpatialAnchors / createSpatialAnchor /
+                                               deleteSpatialAnchor + payload types
+apps/workbench-ui/src/store/cadStore.ts       server-first add/refresh/remove, merge-by-id,
+                                               anchorsSyncError / anchorsSyncing
+apps/workbench-ui/src/components/Viewport3D.tsx   void addSpatialAnchor (POST in live mode) +
+                                                   refreshSpatialAnchors() on mount
+apps/workbench-ui/src/components/SpatialChatBox.tsx  refresh button, error banner, delete chip
+apps/workbench-ui/src/test/fixtures.ts        reset the new anchor fields
+apps/workbench-ui/src/workbench.test.ts       5 new vitest cases
+docs/evidence/T11.3.log                       this file
+```
+
+No file from `crates/aether-kernel/`, `crates/aether-lang/`, `Cargo.toml`, CI, or the
+`chassis.rs` family was modified.
+
+---
+
+## 7. Commit
+
+Branch `task/anchors-w2`, tip commit: `feat(anchors): T11.3 spatial-anchor HTTP channel feeding the
+MCP workspace store` (10 files, +1163/−38; the exact hash is `git log -1 --format=%H` on this
+branch — a hash cannot be embedded here without changing it by amending this file).

@@ -64,14 +64,36 @@ pub const CASE_OVALITY_MM: f64 = 1.5;
 
 /// Parametric spec for the CFM56-7B turbofan cutaway assembly.
 ///
+/// **Level 1 — fan / nacelle flow-path sizing** (the original parameters):
 /// * `fan_diameter_mm` sets the fan blade tip radius (`diameter/2`) and, with the
-///   documented [`FAN_TIP_CLEARANCE_NOMINAL_MM`], the nacelle inner barrel radius;
+///   nominal tip clearance, the nacelle inner barrel radius;
 /// * `blade_count` sets the number of twisted fan blade occurrences and the
 ///   matching dovetail retention slots machined into the fan hub disk.
+///
+/// **Level 2 — per-module engineering parameters** (change the solids):
+/// * `fan_hub_radius_mm` — fan hub-to-tip ratio: the blade root radius, the fan hub
+///   disk OD (`hub - 8`) and the dovetail slot notch depth (`hub - 26`) all follow it.
+/// * `fan_tip_clearance_mm` — nominal cold radial tip clearance to the acoustic
+///   nacelle inner barrel (`nacelle_r = tip_r + clearance`). Validation refuses a
+///   clearance that the N1 centrifugal growth + tolerance stack would eat up.
+/// * `lpc_blade_count` / `hpc_blade_count` / `hpt_blade_count` / `lpt_blade_count`
+///   — blade count of the four machined blisks (LPC booster, 5-stage HPC rotor,
+///   HPT stage 1 and the LPT rotor).
+/// * `ogv_strut_count` — structural vane count of the bypass OGV/stator ring.
+///
+/// Default values reproduce the as-built masters bit-for-bit (asserted by the
+/// `spec_parameterization_eval` regression tests).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct TurbofanSpec {
     pub fan_diameter_mm: f64,
     pub blade_count: usize,
+    pub fan_hub_radius_mm: f64,
+    pub fan_tip_clearance_mm: f64,
+    pub lpc_blade_count: usize,
+    pub hpc_blade_count: usize,
+    pub hpt_blade_count: usize,
+    pub lpt_blade_count: usize,
+    pub ogv_strut_count: usize,
 }
 
 impl Default for TurbofanSpec {
@@ -79,18 +101,86 @@ impl Default for TurbofanSpec {
         Self {
             fan_diameter_mm: 1512.0,
             blade_count: 20,
+            fan_hub_radius_mm: 218.0,
+            fan_tip_clearance_mm: FAN_TIP_CLEARANCE_NOMINAL_MM,
+            lpc_blade_count: 10,
+            hpc_blade_count: 12,
+            hpt_blade_count: 14,
+            lpt_blade_count: 14,
+            ogv_strut_count: 8,
         }
     }
 }
 
 impl TurbofanSpec {
+    /// Fan hub disk OD offset below the blade root radius (the slot rim land).
+    pub const FAN_HUB_DISK_INSET_MM: f64 = 8.0;
+    /// Dovetail retention slot root radius offset below the blade root radius.
+    pub const FAN_DOVETAIL_INSET_MM: f64 = 26.0;
+    /// Fan hub disk bore radius (N1 shaft fit).
+    pub const FAN_HUB_BORE_RADIUS_MM: f64 = 58.0;
+    /// Supported band for the four machined blisk blade counts.
+    pub const BLISK_BLADE_COUNT_MIN: usize = 6;
+    pub const BLISK_BLADE_COUNT_MAX: usize = 24;
+    /// Supported band for the bypass OGV structural vane count.
+    pub const OGV_STRUT_COUNT_MIN: usize = 4;
+    pub const OGV_STRUT_COUNT_MAX: usize = 12;
+    /// Minimum cold tip clearance kept above the N1 growth + tolerance stack.
+    pub const FAN_TIP_CLEARANCE_MARGIN_MM: f64 = 2.0;
+    /// Cowl skin offsets above the nacelle inner barrel, as fractions of the barrel radius:
+    /// the cutaway cowl profile is a constant-offset shell around the acoustic inner barrel,
+    /// so a bigger fan carries a proportionally bigger nacelle instead of a fixed R868 skin.
+    pub const NACELLE_OUTER_WALL_MM: [f64; 6] = [49.0, 72.0, 69.0, 29.0, 72.0, 72.0];
+    /// Aft flange bolt-circle offset above the nacelle inner barrel (nominal 796 + 50 = 846).
+    pub const NACELLE_FLANGE_BOLT_OFFSET_MM: f64 = 50.0;
+    /// Largest supported cold radial fan-tip clearance.
+    pub const FAN_TIP_CLEARANCE_MAX_MM: f64 = 120.0;
+
     pub fn fan_tip_radius_mm(&self) -> f64 {
         0.5 * self.fan_diameter_mm
     }
 
-    /// Nacelle inner barrel radius = fan tip radius + documented nominal clearance.
+    /// Fan blade root / hub radius.
+    pub fn fan_blade_root_radius_mm(&self) -> f64 {
+        self.fan_hub_radius_mm
+    }
+
+    /// Forged fan hub disk outer radius (blade root radius minus the rim land).
+    pub fn fan_hub_disk_radius_mm(&self) -> f64 {
+        self.fan_hub_radius_mm - Self::FAN_HUB_DISK_INSET_MM
+    }
+
+    /// Radial position of the dovetail retention slot inner face.
+    pub fn fan_dovetail_slot_radius_mm(&self) -> f64 {
+        self.fan_hub_radius_mm - Self::FAN_DOVETAIL_INSET_MM
+    }
+
+    /// Nacelle inner barrel radius = fan tip radius + configured nominal clearance.
     pub fn nacelle_inner_radius_mm(&self) -> f64 {
-        self.fan_tip_radius_mm() + FAN_TIP_CLEARANCE_NOMINAL_MM
+        self.fan_tip_radius_mm() + self.fan_tip_clearance_mm
+    }
+
+    /// Worst-case N1 tip growth the cold clearance has to absorb (Ti-6Al-4V at redline).
+    pub fn worst_case_tip_growth_mm(&self) -> f64 {
+        centrifugal_tip_growth_mm(
+            self.fan_hub_radius_mm,
+            self.fan_tip_radius_mm(),
+            N1_MAX_RPM,
+            TI6AL4V_DENSITY_KG_M3,
+            TI6AL4V_YOUNG_MODULUS_PA,
+        )
+    }
+
+    /// Minimum radial tip clearance that still keeps the blade off the acoustic barrel
+    /// (barrel ovality + centrifugal growth + tolerance stack + scatter + margin).
+    pub fn min_tip_clearance_mm(&self) -> f64 {
+        CASE_OVALITY_MM
+            + self.worst_case_tip_growth_mm()
+            + BLADE_PROFILE_TOL_MM
+            + CASE_ROUNDNESS_TOL_MM
+            + THERMAL_GROWTH_ALLOWANCE_MM
+            + BLADE_TO_BLADE_SCATTER_MM
+            + Self::FAN_TIP_CLEARANCE_MARGIN_MM
     }
 
     pub fn validate(&self) -> Result<(), String> {
@@ -104,6 +194,69 @@ impl TurbofanSpec {
             return Err(format!(
                 "invalid TurbofanSpec.blade_count={} (supported 8..40)",
                 self.blade_count
+            ));
+        }
+        if !self.fan_hub_radius_mm.is_finite() {
+            return Err(format!(
+                "invalid TurbofanSpec.fan_hub_radius_mm={} is not finite",
+                self.fan_hub_radius_mm
+            ));
+        }
+        let tip_r = self.fan_tip_radius_mm();
+        let min_hub = Self::FAN_HUB_BORE_RADIUS_MM + 20.0;
+        let max_hub = 0.40 * tip_r;
+        if !(min_hub..=max_hub).contains(&self.fan_hub_radius_mm) {
+            return Err(format!(
+                "invalid TurbofanSpec.fan_hub_radius_mm={:.2}: a {:.1} mm fan needs a hub-to-tip ratio in {:.2}..0.40, i.e. hub radius {min_hub:.1}..{max_hub:.1} mm",
+                self.fan_hub_radius_mm, self.fan_diameter_mm, min_hub / tip_r
+            ));
+        }
+        if !self.fan_tip_clearance_mm.is_finite() {
+            return Err(format!(
+                "invalid TurbofanSpec.fan_tip_clearance_mm={} is not finite",
+                self.fan_tip_clearance_mm
+            ));
+        }
+        let required = self.min_tip_clearance_mm();
+        if self.fan_tip_clearance_mm <= required {
+            return Err(format!(
+                "invalid TurbofanSpec.fan_tip_clearance_mm={:.2}: N1 growth {:.2} mm + barrel ovality {:.1} mm + tolerance {:.2} mm + margin {:.1} mm needs > {:.2} mm",
+                self.fan_tip_clearance_mm,
+                self.worst_case_tip_growth_mm(),
+                CASE_OVALITY_MM,
+                BLADE_PROFILE_TOL_MM + CASE_ROUNDNESS_TOL_MM + THERMAL_GROWTH_ALLOWANCE_MM + BLADE_TO_BLADE_SCATTER_MM,
+                Self::FAN_TIP_CLEARANCE_MARGIN_MM,
+                required
+            ));
+        }
+        if self.fan_tip_clearance_mm > Self::FAN_TIP_CLEARANCE_MAX_MM {
+            return Err(format!(
+                "invalid TurbofanSpec.fan_tip_clearance_mm={:.2} (supported cold radial clearance {:.2}..{:.0} mm)",
+                self.fan_tip_clearance_mm,
+                required,
+                Self::FAN_TIP_CLEARANCE_MAX_MM
+            ));
+        }
+        for (name, count) in [
+            ("lpc_blade_count", self.lpc_blade_count),
+            ("hpc_blade_count", self.hpc_blade_count),
+            ("hpt_blade_count", self.hpt_blade_count),
+            ("lpt_blade_count", self.lpt_blade_count),
+        ] {
+            if !(Self::BLISK_BLADE_COUNT_MIN..=Self::BLISK_BLADE_COUNT_MAX).contains(&count) {
+                return Err(format!(
+                    "invalid TurbofanSpec.{name}={count} (supported {}..={} blades: fewer self-intersects the hub, more overlaps at the root pitch)",
+                    Self::BLISK_BLADE_COUNT_MIN,
+                    Self::BLISK_BLADE_COUNT_MAX
+                ));
+            }
+        }
+        if !(Self::OGV_STRUT_COUNT_MIN..=Self::OGV_STRUT_COUNT_MAX).contains(&self.ogv_strut_count) {
+            return Err(format!(
+                "invalid TurbofanSpec.ogv_strut_count={} (supported {}..={} vanes)",
+                self.ogv_strut_count,
+                Self::OGV_STRUT_COUNT_MIN,
+                Self::OGV_STRUT_COUNT_MAX
             ));
         }
         Ok(())
@@ -275,7 +428,7 @@ struct BuiltMaster {
 /// its aspect ratio when the fan diameter changes.
 pub fn build_fan_blade(spec: &TurbofanSpec) -> Result<BRepSolid, String> {
     spec.validate()?;
-    let r_hub = 218.0;
+    let r_hub = spec.fan_blade_root_radius_mm();
     let r_tip = spec.fan_tip_radius_mm();
     let scale = r_tip / 756.0;
     let mut blade = twisted_airfoil_blade_brep(
@@ -451,6 +604,128 @@ pub fn verify_fan_blade_vs_cowl_3d_overlap(
         }
     }
     (min_radial_gap_mm, overlap_steps)
+}
+
+/// Build the forged fan hub disk (`CFM-FHB-02`) with one dovetail retention slot per blade.
+///
+/// The disk OD follows [`TurbofanSpec::fan_hub_disk_radius_mm`] and the slot notch depth
+/// follows [`TurbofanSpec::fan_dovetail_slot_radius_mm`], so the rim land stays constant
+/// when the hub-to-tip ratio changes.
+pub fn build_fan_hub_disk(spec: &TurbofanSpec) -> Result<BRepSolid, String> {
+    spec.validate()?;
+    let hub_r = spec.fan_hub_disk_radius_mm();
+    let mut fan_hub = revolve_profile_brep(
+        &[
+            [TurbofanSpec::FAN_HUB_BORE_RADIUS_MM, -115.0],
+            [hub_r, -115.0],
+            [hub_r, 115.0],
+            [TurbofanSpec::FAN_HUB_BORE_RADIUS_MM, 115.0],
+        ],
+        [0.0; 3],
+        [1.0, 0.0, 0.0],
+        360.0,
+        "02_Fan_Hub_Disk_Slotted",
+    )?;
+    // Cut dovetail axial retention pockets around perimeter (one per fan blade, clears blade roots cleanly)
+    let slot0 = aether_kernel::brep::make_box_brep(240.0, 48.0, 28.0, "DovetailSlot");
+    let slot0_t = translate_brep_solid(
+        &slot0,
+        [-120.0, -24.0, spec.fan_dovetail_slot_radius_mm()],
+        "DovetailSlotPos",
+    );
+    for k in 0..spec.blade_count {
+        let ang = 360.0 * (k as f64 / spec.blade_count as f64);
+        let rs = rotate_solid_around_x(&slot0_t, ang, "FanSlotCut");
+        fan_hub = k_boolean(
+            fan_hub,
+            rs,
+            ConstructiveOpKind::BooleanSubtract,
+            "02_Fan_Hub_Disk_Slotted",
+        )?;
+    }
+    Ok(fan_hub)
+}
+
+/// Build the 240° cutaway bypass OGV / structural stator ring (`CFM-OGV-05`).
+///
+/// The structural vane count follows [`TurbofanSpec::ogv_strut_count`].
+pub fn build_bypass_ogv_ring(spec: &TurbofanSpec) -> Result<BRepSolid, String> {
+    spec.validate()?;
+    let ogv = build_exact_stator_ring_brep(
+        348.0,
+        392.0,
+        768.0,
+        210.0,
+        240.0,
+        spec.ogv_strut_count,
+        85.0,
+        "05_Bypass_OGV_Stator_Ring",
+    )?;
+    Ok(ogv)
+}
+
+/// Machined 3-stage LPC booster blisk (`CFM-LPC-04`); blade count from the spec.
+pub fn build_lpc_booster_blisk(spec: &TurbofanSpec) -> Result<BRepSolid, String> {
+    spec.validate()?;
+    build_machined_blisk(
+        58.0,
+        202.0,
+        335.0,
+        58.0,
+        spec.lpc_blade_count,
+        46.0,
+        24.0,
+        46.0,
+        "04_LPC_Booster_Rotor_Disk",
+    )
+}
+
+/// 5-stage HPC machined blisk rotor (`CFM-HPC-11`); blade count from the spec.
+pub fn build_hpc_rotor_blisk(spec: &TurbofanSpec) -> Result<BRepSolid, String> {
+    spec.validate()?;
+    build_machined_blisk(
+        135.0,
+        190.0,
+        285.0,
+        46.0,
+        spec.hpc_blade_count,
+        44.0,
+        24.0,
+        48.0,
+        "11_HPC_Rotor_Disk_Stage",
+    )
+}
+
+/// HPT stage 1 Inconel blisk (`CFM-HPT-15`); blade count from the spec.
+pub fn build_hpt_rotor_blisk(spec: &TurbofanSpec) -> Result<BRepSolid, String> {
+    spec.validate()?;
+    build_machined_blisk(
+        118.0,
+        220.0,
+        315.0,
+        52.0,
+        spec.hpt_blade_count,
+        52.0,
+        -28.0,
+        -46.0,
+        "15_HPT_Rotor_Stage_Inconel",
+    )
+}
+
+/// 3-stage LPT rotor blisk (`CFM-LPT-16`); blade count from the spec.
+pub fn build_lpt_rotor_blisk(spec: &TurbofanSpec) -> Result<BRepSolid, String> {
+    spec.validate()?;
+    build_machined_blisk(
+        56.0,
+        225.0,
+        375.0,
+        56.0,
+        spec.lpt_blade_count,
+        54.0,
+        -22.0,
+        -42.0,
+        "16_LPT_Rotor_Stage_Multi",
+    )
 }
 
 /// Build the complete 117-occurrence turbofan placement table for the parametric spec.
@@ -660,7 +935,7 @@ pub fn turbofan_placements(spec: &TurbofanSpec) -> Vec<TurbofanPlacement> {
     for k in 0..12 {
         let ang_deg = 205.0 + 218.0 * (k as f64 / 11.0);
         let rad = ang_deg.to_radians();
-        let r_bolt_pc = 846.0;
+        let r_bolt_pc = spec.nacelle_inner_radius_mm() + TurbofanSpec::NACELLE_FLANGE_BOLT_OFFSET_MM;
         place!(
             format!("M16_Flange_Bolt_{:02}", k + 1),
             "CFM-BLT-26",
@@ -714,26 +989,7 @@ pub fn build_and_export_turbofan_with_spec(out_dir: &Path, spec: &TurbofanSpec) 
 
     // 2. Forged Fan Hub Disk with 20 Axial Dovetail Blade Retention Slots (X = 320..560)
     let t0 = Instant::now();
-    let mut fan_hub = revolve_profile_brep(
-        &[[58.0, -115.0], [210.0, -115.0], [210.0, 115.0], [58.0, 115.0]],
-        [0.0; 3],
-        [1.0, 0.0, 0.0],
-        360.0,
-        "02_Fan_Hub_Disk_Slotted",
-    )?;
-    // Cut dovetail axial retention pockets around perimeter (one per fan blade, clears blade roots cleanly)
-    let slot0 = aether_kernel::brep::make_box_brep(240.0, 48.0, 28.0, "DovetailSlot");
-    let slot0_t = translate_brep_solid(&slot0, [-120.0, -24.0, 192.0], "DovetailSlotPos");
-    for k in 0..spec.blade_count {
-        let ang = 360.0 * (k as f64 / spec.blade_count as f64);
-        let rs = rotate_solid_around_x(&slot0_t, ang, "FanSlotCut");
-        fan_hub = k_boolean(
-            fan_hub,
-            rs,
-            ConstructiveOpKind::BooleanSubtract,
-            "02_Fan_Hub_Disk_Slotted",
-        )?;
-    }
+    let mut fan_hub = build_fan_hub_disk(spec)?;
     fan_hub.name = "02_Fan_Hub_Disk_Slotted".into();
     masters.push(BuiltMaster {
         part_number: "CFM-FHB-02".into(),
@@ -754,17 +1010,7 @@ pub fn build_and_export_turbofan_with_spec(out_dir: &Path, spec: &TurbofanSpec) 
 
     // 4. Machined 3-Stage LPC Booster Blisk (10 twisted blades unioned onto Titanium hub!)
     let t0 = Instant::now();
-    let lpc_blisk = build_machined_blisk(
-        58.0,
-        202.0,
-        335.0,
-        58.0,
-        10,
-        46.0,
-        24.0,
-        46.0,
-        "04_LPC_Booster_Rotor_Disk",
-    )?;
+    let lpc_blisk = build_lpc_booster_blisk(spec)?;
     masters.push(BuiltMaster {
         part_number: "CFM-LPC-04".into(),
         file_name: "04_LPC_Booster_Rotor_Disk.stp".into(),
@@ -774,7 +1020,7 @@ pub fn build_and_export_turbofan_with_spec(out_dir: &Path, spec: &TurbofanSpec) 
 
     // 5. Cutaway Bypass OGV Structural Splitter & Stator Ring (240° Cutaway Exact NURBS Stator Vanes)
     let t0 = Instant::now();
-    let ogv = build_exact_stator_ring_brep(348.0, 392.0, 768.0, 210.0, 240.0, 8, 85.0, "05_Bypass_OGV_Stator_Ring")?;
+    let ogv = build_bypass_ogv_ring(spec)?;
     masters.push(BuiltMaster {
         part_number: "CFM-OGV-05".into(),
         file_name: "05_Bypass_OGV_Stator_Ring.stp".into(),
@@ -897,17 +1143,7 @@ pub fn build_and_export_turbofan_with_spec(out_dir: &Path, spec: &TurbofanSpec) 
 
     // 11. 5-Stage HPC Machined Blisk Rotor (R_bore = 135, R_hub = 190, R_tip = 285, 12 blades)
     let t0 = Instant::now();
-    let hpc = build_machined_blisk(
-        135.0,
-        190.0,
-        285.0,
-        46.0,
-        12,
-        44.0,
-        24.0,
-        48.0,
-        "11_HPC_Rotor_Disk_Stage",
-    )?;
+    let hpc = build_hpc_rotor_blisk(spec)?;
     masters.push(BuiltMaster {
         part_number: "CFM-HPC-11".into(),
         file_name: "11_HPC_Rotor_Disk_Stage.stp".into(),
@@ -1004,17 +1240,7 @@ pub fn build_and_export_turbofan_with_spec(out_dir: &Path, spec: &TurbofanSpec) 
 
     // 15. HPT Inconel 718 Turbine Stage Rotor (R_bore = 118, R_hub = 220, R_tip = 315, 14 impulse blades)
     let t0 = Instant::now();
-    let hpt = build_machined_blisk(
-        118.0,
-        220.0,
-        315.0,
-        52.0,
-        14,
-        52.0,
-        -28.0,
-        -46.0,
-        "15_HPT_Rotor_Stage_Inconel",
-    )?;
+    let hpt = build_hpt_rotor_blisk(spec)?;
     masters.push(BuiltMaster {
         part_number: "CFM-HPT-15".into(),
         file_name: "15_HPT_Rotor_Stage_Inconel.stp".into(),
@@ -1024,17 +1250,7 @@ pub fn build_and_export_turbofan_with_spec(out_dir: &Path, spec: &TurbofanSpec) 
 
     // 16. 3-Stage LPT Rotor Blisk (R_bore = 56, R_hub = 225, R_tip = 375, 14 blades)
     let t0 = Instant::now();
-    let lpt = build_machined_blisk(
-        56.0,
-        225.0,
-        375.0,
-        56.0,
-        14,
-        54.0,
-        -22.0,
-        -42.0,
-        "16_LPT_Rotor_Stage_Multi",
-    )?;
+    let lpt = build_lpt_rotor_blisk(spec)?;
     masters.push(BuiltMaster {
         part_number: "CFM-LPT-16".into(),
         file_name: "16_LPT_Rotor_Stage_Multi.stp".into(),
@@ -1092,15 +1308,17 @@ pub fn build_and_export_turbofan_with_spec(out_dir: &Path, spec: &TurbofanSpec) 
     // 19. 240° Cutaway Acoustic Outer Fan Nacelle Cowl (R_in = fan tip + nominal clearance)
     let t0 = Instant::now();
     let cowl_r_in = spec.nacelle_inner_radius_mm();
+    let [wall_fwd, wall_mid, wall_aft, wall_waist, wall_flange_lo, wall_flange_hi] =
+        TurbofanSpec::NACELLE_OUTER_WALL_MM;
     let fan_cowl = revolve_profile_brep(
         &[
             [cowl_r_in, 0.0],
-            [845.0, 0.0],
-            [868.0, 140.0],
-            [865.0, 560.0],
-            [825.0, 920.0],
-            [868.0, 920.0],
-            [868.0, 965.0],
+            [cowl_r_in + wall_fwd, 0.0],
+            [cowl_r_in + wall_mid, 140.0],
+            [cowl_r_in + wall_aft, 560.0],
+            [cowl_r_in + wall_waist, 920.0],
+            [cowl_r_in + wall_flange_lo, 920.0],
+            [cowl_r_in + wall_flange_hi, 965.0],
             [cowl_r_in, 965.0],
             [cowl_r_in, 920.0],
             [cowl_r_in, 520.0],

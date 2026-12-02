@@ -2,8 +2,17 @@ import React, { useState } from "react";
 import { useCadStore } from "../store/cadStore";
 
 export const SpatialChatBox: React.FC = () => {
-  const { spatialAnchors, vlmReportMessage, triggerVlmAudit, toggleGitDiffMode, gitDiffMode } =
-    useCadStore();
+  const {
+    spatialAnchors,
+    anchorsSyncError,
+    anchorsSyncing,
+    vlmReportMessage,
+    triggerVlmAudit,
+    refreshSpatialAnchors,
+    removeSpatialAnchor,
+    toggleGitDiffMode,
+    gitDiffMode,
+  } = useCadStore();
   const [prompt, setPrompt] = useState("");
 
   return (
@@ -13,6 +22,13 @@ export const SpatialChatBox: React.FC = () => {
           AI Spatial Co-Pilot
         </span>
         <div className="flex gap-1.5">
+          <button
+            onClick={() => void refreshSpatialAnchors()}
+            title="Reload @SpatialAnchor registrations from the kernel workspace"
+            className="rounded bg-slate-800 px-2 py-1 text-[11px] font-medium text-slate-300 hover:bg-slate-700"
+          >
+            {anchorsSyncing ? "Syncing…" : "↻ Anchors"}
+          </button>
           <button
             onClick={triggerVlmAudit}
             className="rounded bg-indigo-600 px-2 py-1 text-[11px] font-medium text-white hover:bg-indigo-500"
@@ -32,18 +48,37 @@ export const SpatialChatBox: React.FC = () => {
         </div>
       </div>
 
+      {anchorsSyncError && (
+        <div
+          data-testid="anchors-sync-error"
+          className="rounded border border-rose-500/40 bg-rose-950/40 p-2 font-mono text-[11px] text-rose-200"
+        >
+          Anchor sync failed: {anchorsSyncError}
+        </div>
+      )}
+
       {spatialAnchors.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {spatialAnchors.map((a) => (
-            <button
+            <span
               key={a.anchor_id}
-              onClick={() =>
-                setPrompt((prev) => `${prev} ${a.anchor_id} [${a.inferred_semantic_selector}]`.trim())
-              }
-              className="rounded border border-cyan-500/40 bg-cyan-950/60 px-2 py-0.5 font-mono text-[11px] text-cyan-300 hover:bg-cyan-900/60"
+              className="flex items-center gap-1 rounded border border-cyan-500/40 bg-cyan-950/60 px-2 py-0.5 font-mono text-[11px] text-cyan-300 hover:bg-cyan-900/60"
             >
-              {a.anchor_id}
-            </button>
+              <button
+                onClick={() =>
+                  setPrompt((prev) => `${prev} ${a.anchor_id} [${a.inferred_semantic_selector}]`.trim())
+                }
+              >
+                {a.anchor_id}
+              </button>
+              <button
+                onClick={() => void removeSpatialAnchor(a.anchor_id)}
+                title={`Remove ${a.anchor_id} from the kernel workspace`}
+                className="text-rose-300 hover:text-rose-200"
+              >
+                ×
+              </button>
+            </span>
           ))}
         </div>
       )}

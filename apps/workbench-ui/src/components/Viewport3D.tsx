@@ -67,6 +67,7 @@ export const Viewport3D: React.FC = () => {
     meshLoading,
     meshLoadError,
     loadBinaryMeshForStep,
+    refreshSpatialAnchors,
     setHoveredFaceId,
     toggleSelectedFaceId,
     addSpatialAnchor,
@@ -102,6 +103,13 @@ export const Viewport3D: React.FC = () => {
   // Only reuse the decoded packet when it belongs to the step currently on screen.
   const decodedForActiveStep =
     activeDecodedMeshStepIndex === activeStepIndex ? activeDecodedMesh : null;
+
+  // Pull the kernel-owned @SpatialAnchor list once when the viewport loads, so anchors
+  // registered by an earlier session show up merged (by anchor_id) instead of a fresh empty
+  // list. No-op in mock mode: the store never touches the network there.
+  useEffect(() => {
+    void refreshSpatialAnchors();
+  }, [refreshSpatialAnchors]);
 
   // Pull the zero-copy packet for the step the user selected. No-op in mock mode,
   // and the viewport keeps rendering the JSON tessellation until it arrives.
@@ -375,7 +383,9 @@ export const Viewport3D: React.FC = () => {
         f.normal,
         f.provenance_feature
       );
-      addSpatialAnchor({
+      // Server-first in live mode: the store POSTs to /api/anchors and only keeps the
+      // anchor the kernel confirms. Mock mode stays local and network-free.
+      void addSpatialAnchor({
         anchor_id: `@SpatialAnchor_${String(anchorIdx).padStart(2, "0")}`,
         target_feature_name: f.provenance_feature,
         picked_face_ids: [f.face_id],

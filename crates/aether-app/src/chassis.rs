@@ -87,14 +87,31 @@ pub fn watertight_finding(component: &str, solid: &BRepSolid) -> ChassisBoundary
 
 /// Parametric spec for the 992 Carrera chassis & suspension assembly.
 ///
-/// * `sill_length_mm`, `sill_hole_count`, `sill_hole_radius_mm` are threaded into
-///   the exact extruded rocker-sill B-Rep (length of the extrusion + the number
-///   and radius of the cylindrical lightening bores punched through it).
+/// The spec is deliberately two-levelled:
+///
+/// **Level 1 — packaging / assembly layout** (moves whole occurrence groups):
 /// * `wheelbase_mm` places the rear axle station (`front_axle_x + wheelbase`) and
 ///   therefore every rear wheel-end occurrence.
 /// * `track_front_mm` / `track_rear_mm` place the hub |Y| of the front/rear wheel-end
 ///   occurrences (`track/2`), with the upright/hub/rotor/caliper/half-shaft
 ///   inboard offsets preserved.
+///
+/// **Level 2 — per-part engineering parameters** (change the solids themselves):
+/// * Rocker sill (`CHS-SIL-02`, the reference parametric part): `sill_length_mm`,
+///   `sill_hole_count`, `sill_hole_radius_mm` plus the second-level section and bore
+///   pattern dimensions `sill_section_height_mm`, `sill_section_depth_mm`,
+///   `sill_bore_start_margin_mm`, `sill_bore_end_margin_mm`. Every one of them is
+///   threaded into the `extrude_polygon_exact` B-Rep or into the real cylindrical
+///   lightening bores punched through it.
+/// * Front strut tower brace (`CHS-FTB-05`): the camber-plate mount is fully
+///   parametric — `tower_ring_radius_mm`, `tower_center_bore_radius_mm`,
+///   `tower_stud_circle_radius_mm`, `tower_stud_radius_mm`, `tower_stud_count`.
+/// * Front crash box rail (`CHS-CRH-03`): `crash_rail_across_flats_mm` sizes the
+///   octagonal crash box section and the matching end flange / bolt pattern.
+///
+/// Default values reproduce the as-built 992 masters bit-for-bit: every method below
+/// evaluates to the historical literal at [`ChassisSpec::default`] (asserted by the
+/// `spec_parameterization_eval` regression tests).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct ChassisSpec {
     pub wheelbase_mm: f64,
@@ -103,6 +120,16 @@ pub struct ChassisSpec {
     pub sill_length_mm: f64,
     pub sill_hole_count: usize,
     pub sill_hole_radius_mm: f64,
+    pub sill_section_height_mm: f64,
+    pub sill_section_depth_mm: f64,
+    pub sill_bore_start_margin_mm: f64,
+    pub sill_bore_end_margin_mm: f64,
+    pub tower_ring_radius_mm: f64,
+    pub tower_center_bore_radius_mm: f64,
+    pub tower_stud_circle_radius_mm: f64,
+    pub tower_stud_radius_mm: f64,
+    pub tower_stud_count: usize,
+    pub crash_rail_across_flats_mm: f64,
 }
 
 impl Default for ChassisSpec {
@@ -114,6 +141,16 @@ impl Default for ChassisSpec {
             sill_length_mm: 1810.0,
             sill_hole_count: 6,
             sill_hole_radius_mm: 24.0,
+            sill_section_height_mm: 118.0,
+            sill_section_depth_mm: 70.0,
+            sill_bore_start_margin_mm: 150.0,
+            sill_bore_end_margin_mm: 160.0,
+            tower_ring_radius_mm: 72.0,
+            tower_center_bore_radius_mm: 38.0,
+            tower_stud_circle_radius_mm: 54.0,
+            tower_stud_radius_mm: 6.2,
+            tower_stud_count: 3,
+            crash_rail_across_flats_mm: 84.0,
         }
     }
 }
@@ -126,6 +163,29 @@ impl ChassisSpec {
     /// Bore pattern end margins of the nominal sill (150 mm in from each end).
     pub const SILL_HOLE_START_MM: f64 = 150.0;
     pub const SILL_HOLE_END_MM: f64 = 1650.0;
+    /// Bottom Z of the rocker-sill extrusion (the sill B-Rep is extruded from here).
+    pub const SILL_BASE_Z_MM: f64 = 125.0;
+    /// Minimum radial web left between a sill lightening bore and the sill skin.
+    pub const SILL_MIN_BORE_WEB_MM: f64 = 10.0;
+    /// Minimum ligament between two adjacent sill lightening bores.
+    pub const SILL_MIN_BORE_LIGAMENT_MM: f64 = 10.0;
+    /// Axial (|Y|) reach of the sill bore cutter beyond the sill skin.
+    pub const SILL_BORE_BREAKOUT_MM: f64 = 10.0;
+    /// Corner chamfer of the octagonal front crash-box section (across-flats inset).
+    pub const CRASH_RAIL_CORNER_CUT_MM: f64 = 16.0;
+    /// Flange plate overhang past the crash-box across-flats.
+    pub const CRASH_RAIL_FLANGE_OVERHANG_MM: f64 = 17.0;
+    /// Radial inset of the M12 flange bolts from the crash-box across-flats edge.
+    pub const CRASH_RAIL_BOLT_INSET_MM: f64 = 2.0;
+    /// Radial wall kept between the tower centre bore and the three stud holes.
+    pub const TOWER_MIN_STUD_WEB_MM: f64 = 4.0;
+    /// Radial wall kept between the tower stud holes and the tower ring OD.
+    pub const TOWER_MIN_RING_WEB_MM: f64 = 4.0;
+    /// The tower ring must reach the transverse brace bar (`|Y| = 428`, ring centre 490).
+    pub const TOWER_MIN_RING_TO_BAR_MM: f64 = 62.0;
+    /// Half length (X) of the strut-tower brace crossbar; the ring centre sits 490 mm out.
+    pub const TOWER_BAR_HALF_SPAN_MM: f64 = 428.0;
+    pub const TOWER_BAR_RING_CENTRE_MM: f64 = 490.0;
 
     pub fn rear_axle_x_mm(&self) -> f64 {
         Self::FRONT_AXLE_X_MM + self.wheelbase_mm
@@ -142,13 +202,249 @@ impl ChassisSpec {
     /// Longitudinal X position (local to the sill extrusion origin) of bore `k`.
     pub fn sill_bore_x_mm(&self, k: usize) -> f64 {
         let scale = self.sill_length_mm / Self::NOMINAL_SILL_LENGTH_MM;
-        let start = Self::SILL_HOLE_START_MM * scale;
-        let end = Self::SILL_HOLE_END_MM * scale;
+        let start = self.sill_bore_start_margin_mm * scale;
+        let end = (Self::NOMINAL_SILL_LENGTH_MM - self.sill_bore_end_margin_mm) * scale;
         if self.sill_hole_count <= 1 {
             0.5 * (start + end)
         } else {
             start + (end - start) * (k as f64) / ((self.sill_hole_count - 1) as f64)
         }
+    }
+
+    /// Z centre of the sill lightening bores: mid-height of the sill section.
+    pub fn sill_bore_z_mm(&self) -> f64 {
+        Self::SILL_BASE_Z_MM + 0.5 * self.sill_section_height_mm
+    }
+
+    /// Length of the bore cutter along Y: the sill depth plus a full breakout each side.
+    pub fn sill_bore_cutter_length_mm(&self) -> f64 {
+        self.sill_section_depth_mm + 2.0 * Self::SILL_BORE_BREAKOUT_MM
+    }
+
+    /// Base Y of the bore cutter (it is centred on the sill mid-plane Y = 0).
+    pub fn sill_bore_cutter_y0_mm(&self) -> f64 {
+        -0.5 * self.sill_bore_cutter_length_mm()
+    }
+
+    /// Axial span (mm) between the first and the last sill bore.
+    pub fn sill_bore_span_mm(&self) -> f64 {
+        self.sill_length_mm
+            * (1.0 - (self.sill_bore_start_margin_mm + self.sill_bore_end_margin_mm) / Self::NOMINAL_SILL_LENGTH_MM)
+    }
+
+    /// Half of the crash-box across-flats dimension.
+    pub fn crash_rail_half_flats_mm(&self) -> f64 {
+        0.5 * self.crash_rail_across_flats_mm
+    }
+
+    /// Octagon corner-cut coordinate: `half_flats - 16 mm` chamfer leg.
+    pub fn crash_rail_inset_mm(&self) -> f64 {
+        self.crash_rail_half_flats_mm() - Self::CRASH_RAIL_CORNER_CUT_MM
+    }
+
+    /// Half-width of the square end flange welded onto the crash box.
+    pub fn crash_rail_flange_half_mm(&self) -> f64 {
+        self.crash_rail_half_flats_mm() + Self::CRASH_RAIL_FLANGE_OVERHANG_MM
+    }
+
+    /// |Y| / |Z| offset of the four M12 flange bolts from the rail axis.
+    pub fn crash_rail_bolt_offset_mm(&self) -> f64 {
+        self.crash_rail_half_flats_mm() - Self::CRASH_RAIL_BOLT_INSET_MM
+    }
+
+    /// Validate the spec before any geometry is built.
+    ///
+    /// Every rule is a real manufacturability / packaging constraint, not a smoke
+    /// test: bore break-out, minimum ligaments, ring wall thickness and stud pitch
+    /// are all rejected with the offending field and the allowed range named.
+    pub fn validate(&self) -> Result<(), String> {
+        let finite = [
+            ("wheelbase_mm", self.wheelbase_mm),
+            ("track_front_mm", self.track_front_mm),
+            ("track_rear_mm", self.track_rear_mm),
+            ("sill_length_mm", self.sill_length_mm),
+            ("sill_hole_radius_mm", self.sill_hole_radius_mm),
+            ("sill_section_height_mm", self.sill_section_height_mm),
+            ("sill_section_depth_mm", self.sill_section_depth_mm),
+            ("sill_bore_start_margin_mm", self.sill_bore_start_margin_mm),
+            ("sill_bore_end_margin_mm", self.sill_bore_end_margin_mm),
+            ("tower_ring_radius_mm", self.tower_ring_radius_mm),
+            ("tower_center_bore_radius_mm", self.tower_center_bore_radius_mm),
+            ("tower_stud_circle_radius_mm", self.tower_stud_circle_radius_mm),
+            ("tower_stud_radius_mm", self.tower_stud_radius_mm),
+            ("crash_rail_across_flats_mm", self.crash_rail_across_flats_mm),
+        ];
+        for (name, value) in finite {
+            if !value.is_finite() {
+                return Err(format!("invalid ChassisSpec.{name}: {value} is not finite"));
+            }
+        }
+
+        // ---- level 1: packaging layout -------------------------------------------------
+        if !(1200.0..=3600.0).contains(&self.wheelbase_mm) {
+            return Err(format!(
+                "invalid ChassisSpec.wheelbase_mm={:.1} (supported 1200..3600 mm)",
+                self.wheelbase_mm
+            ));
+        }
+        for (name, value) in [
+            ("track_front_mm", self.track_front_mm),
+            ("track_rear_mm", self.track_rear_mm),
+        ] {
+            if !(800.0..=2200.0).contains(&value) {
+                return Err(format!(
+                    "invalid ChassisSpec.{name}={value:.1} (supported 800..2200 mm)"
+                ));
+            }
+        }
+
+        // ---- level 2: rocker sill ------------------------------------------------------
+        if !(600.0..=4000.0).contains(&self.sill_length_mm) {
+            return Err(format!(
+                "invalid ChassisSpec.sill_length_mm={:.1} (supported 600..4000 mm)",
+                self.sill_length_mm
+            ));
+        }
+        if self.sill_hole_count > 24 {
+            return Err(format!(
+                "invalid ChassisSpec.sill_hole_count={} (supported 0..=24 bores)",
+                self.sill_hole_count
+            ));
+        }
+        if !(20.0..=200.0).contains(&self.sill_section_height_mm) {
+            return Err(format!(
+                "invalid ChassisSpec.sill_section_height_mm={:.1} (supported 20..200 mm)",
+                self.sill_section_height_mm
+            ));
+        }
+        if !(10.0..=250.0).contains(&self.sill_section_depth_mm) {
+            return Err(format!(
+                "invalid ChassisSpec.sill_section_depth_mm={:.1} (supported 10..250 mm)",
+                self.sill_section_depth_mm
+            ));
+        }
+        // Lightening-bore rules only apply when the spec actually asks for a bore pattern;
+        // an unperforated sill (`sill_hole_count == 0`) is a valid solid box section.
+        if self.sill_hole_count > 0 {
+            // A lightening bore must not break out of the sill web in Z.
+            let max_bore_r = 0.5 * self.sill_section_height_mm - Self::SILL_MIN_BORE_WEB_MM;
+            if !(self.sill_hole_radius_mm > 0.0 && self.sill_hole_radius_mm <= max_bore_r) {
+                return Err(format!(
+                    "invalid ChassisSpec.sill_hole_radius_mm={:.2}: a bore must leave a {:.1} mm web in the {:.1} mm sill section, so radius must be in (0, {:.2}] mm",
+                    self.sill_hole_radius_mm,
+                    Self::SILL_MIN_BORE_WEB_MM,
+                    self.sill_section_height_mm,
+                    max_bore_r
+                ));
+            }
+            // The bore pattern must stay inside the extrusion in X.
+            for (name, margin) in [
+                ("sill_bore_start_margin_mm", self.sill_bore_start_margin_mm),
+                ("sill_bore_end_margin_mm", self.sill_bore_end_margin_mm),
+            ] {
+                if margin < self.sill_hole_radius_mm + Self::SILL_MIN_BORE_LIGAMENT_MM {
+                    return Err(format!(
+                        "invalid ChassisSpec.{name}={margin:.2}: the bore pattern would break out of the {:.1} mm sill end (needs >= r + {:.1} = {:.2} mm)",
+                        self.sill_length_mm,
+                        Self::SILL_MIN_BORE_LIGAMENT_MM,
+                        self.sill_hole_radius_mm + Self::SILL_MIN_BORE_LIGAMENT_MM
+                    ));
+                }
+            }
+            if self.sill_hole_count >= 2 {
+                let pitch = self.sill_bore_span_mm() / ((self.sill_hole_count - 1) as f64);
+                let required = 2.0 * self.sill_hole_radius_mm + Self::SILL_MIN_BORE_LIGAMENT_MM;
+                if pitch < required {
+                    return Err(format!(
+                        "invalid ChassisSpec.sill_hole_count={} over a {:.1} mm pattern (pitch {:.2} mm < {:.2} mm = 2r + ligament): adjacent bores would merge",
+                        self.sill_hole_count,
+                        self.sill_bore_span_mm(),
+                        pitch,
+                        required
+                    ));
+                }
+            }
+        }
+
+        // ---- level 2: front strut tower mount ------------------------------------------
+        if !(1.0..=20.0).contains(&self.tower_stud_radius_mm) {
+            return Err(format!(
+                "invalid ChassisSpec.tower_stud_radius_mm={:.2} (supported 1..20 mm)",
+                self.tower_stud_radius_mm
+            ));
+        }
+        if !(2..=12).contains(&self.tower_stud_count) {
+            return Err(format!(
+                "invalid ChassisSpec.tower_stud_count={} (supported 2..=12 studs)",
+                self.tower_stud_count
+            ));
+        }
+        if !(5.0..=150.0).contains(&self.tower_center_bore_radius_mm) {
+            return Err(format!(
+                "invalid ChassisSpec.tower_center_bore_radius_mm={:.2} (supported 5..150 mm)",
+                self.tower_center_bore_radius_mm
+            ));
+        }
+        if !(5.0..=190.0).contains(&self.tower_stud_circle_radius_mm) {
+            return Err(format!(
+                "invalid ChassisSpec.tower_stud_circle_radius_mm={:.2} (supported 5..190 mm)",
+                self.tower_stud_circle_radius_mm
+            ));
+        }
+        if self.tower_ring_radius_mm < Self::TOWER_MIN_RING_TO_BAR_MM || self.tower_ring_radius_mm > 200.0 {
+            return Err(format!(
+                "invalid ChassisSpec.tower_ring_radius_mm={:.2}: the ring must reach the {} mm-out brace bar, so radius is in {:.0}..200 mm",
+                self.tower_ring_radius_mm,
+                (Self::TOWER_BAR_RING_CENTRE_MM - Self::TOWER_BAR_HALF_SPAN_MM) as i64,
+                Self::TOWER_MIN_RING_TO_BAR_MM
+            ));
+        }
+        if self.tower_center_bore_radius_mm + Self::TOWER_MIN_RING_WEB_MM > self.tower_ring_radius_mm {
+            return Err(format!(
+                "invalid ChassisSpec.tower_center_bore_radius_mm={:.2}: the centre bore must leave a {:.1} mm wall inside the {:.2} mm ring",
+                self.tower_center_bore_radius_mm,
+                Self::TOWER_MIN_RING_WEB_MM,
+                self.tower_ring_radius_mm
+            ));
+        }
+        if self.tower_stud_circle_radius_mm + self.tower_stud_radius_mm + Self::TOWER_MIN_RING_WEB_MM
+            > self.tower_ring_radius_mm
+        {
+            return Err(format!(
+                "invalid ChassisSpec.tower_stud_circle_radius_mm={:.2} with tower_stud_radius_mm={:.2}: stud holes would break out of the {:.2} mm ring",
+                self.tower_stud_circle_radius_mm, self.tower_stud_radius_mm, self.tower_ring_radius_mm
+            ));
+        }
+        if self.tower_center_bore_radius_mm + self.tower_stud_radius_mm + Self::TOWER_MIN_STUD_WEB_MM
+            > self.tower_stud_circle_radius_mm
+        {
+            return Err(format!(
+                "invalid ChassisSpec.tower_center_bore_radius_mm={:.2}: the stud holes would merge into the centre bore",
+                self.tower_center_bore_radius_mm
+            ));
+        }
+        let stud_pitch = std::f64::consts::TAU * self.tower_stud_circle_radius_mm / (self.tower_stud_count as f64);
+        if stud_pitch <= 2.0 * self.tower_stud_radius_mm + 2.0 {
+            return Err(format!(
+                "invalid ChassisSpec.tower_stud_count={} on a {:.2} mm circle: {:.2} mm pitch leaves no web between {:.2} mm-radius stud holes",
+                self.tower_stud_count,
+                self.tower_stud_circle_radius_mm,
+                stud_pitch,
+                self.tower_stud_radius_mm
+            ));
+        }
+
+        // ---- level 2: front crash box --------------------------------------------------
+        let min_across_flats = 2.0 * (Self::CRASH_RAIL_CORNER_CUT_MM + 4.0);
+        if !(min_across_flats..=300.0).contains(&self.crash_rail_across_flats_mm) {
+            return Err(format!(
+                "invalid ChassisSpec.crash_rail_across_flats_mm={:.1} (supported {:.0}..300 mm: the {:.0} mm octagon corner chamfer must leave a section wall)",
+                self.crash_rail_across_flats_mm,
+                min_across_flats,
+                Self::CRASH_RAIL_CORNER_CUT_MM
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -558,31 +854,40 @@ fn build_rear_upright(is_right: bool, tag: &str) -> Result<BRepSolid, String> {
 /// Build the exact extruded rocker-sill B-Rep for the parametric spec.
 ///
 /// The sill is an `extrude_polygon_exact` box (EXACT B-Rep) of length
-/// `spec.sill_length_mm`, perforated by `spec.sill_hole_count` cylindrical
+/// `spec.sill_length_mm` and section `spec.sill_section_height_mm` x
+/// `spec.sill_section_depth_mm`, perforated by `spec.sill_hole_count` cylindrical
 /// lightening bores of radius `spec.sill_hole_radius_mm` (each one contributes a
-/// `CYLINDRICAL_SURFACE` face in both the tessellated and exact B-Rep).
+/// `CYLINDRICAL_SURFACE` face in both the tessellated and exact B-Rep). The bores
+/// are centred on the sill mid-height and break out of the section on both sides by
+/// [`ChassisSpec::SILL_BORE_BREAKOUT_MM`], so the pattern never leaves a blind wall.
 pub fn build_rocker_sill(spec: &ChassisSpec) -> Result<BRepSolid, String> {
+    spec.validate()?;
+    let height = spec.sill_section_height_mm;
+    let depth = spec.sill_section_depth_mm;
     let sill_rect = [
-        [0.0, -118.0],
-        [spec.sill_length_mm, -118.0],
+        [0.0, -height],
+        [spec.sill_length_mm, -height],
         [spec.sill_length_mm, 0.0],
         [0.0, 0.0],
     ];
     let sill_exact = extrude_polygon_exact(
         &sill_rect,
-        [1295.0, -35.0, 125.0],
+        [1295.0, -0.5 * depth, ChassisSpec::SILL_BASE_Z_MM],
         [0.0, 1.0, 0.0],
-        70.0,
+        depth,
         0.0,
         "Rocker_Sill",
     )?;
     let mut sill = solid_from_exact_brep(&sill_exact);
+    let bore_z = spec.sill_bore_z_mm();
+    let bore_y0 = spec.sill_bore_cutter_y0_mm();
+    let bore_len = spec.sill_bore_cutter_length_mm();
     for k in 0..spec.sill_hole_count {
         let hx = 1295.0 + spec.sill_bore_x_mm(k);
         let hole = make_cylinder_brep(
             spec.sill_hole_radius_mm,
-            90.0,
-            [hx, -45.0, 184.0],
+            bore_len,
+            [hx, bore_y0, bore_z],
             [0.0, 1.0, 0.0],
             "Sill_Hole",
         );
@@ -1062,6 +1367,119 @@ pub fn run_front_jounce_clearance_sweep_with_obstacles(
     Ok(sweep)
 }
 
+/// Build the exact-octagon front crash box rail (`CHS-CRH-03`) for the parametric spec.
+///
+/// `spec.crash_rail_across_flats_mm` sizes the octagonal crash-box extrusion and, with
+/// it, the square end flange and the four M12 flange-bolt centres.
+pub fn build_front_crash_box_rail(spec: &ChassisSpec) -> Result<BRepSolid, String> {
+    spec.validate()?;
+    let crash_half = spec.crash_rail_half_flats_mm();
+    let crash_inset = spec.crash_rail_inset_mm();
+    let crash_oct = [
+        [-crash_half, -crash_inset],
+        [-crash_inset, -crash_half],
+        [crash_inset, -crash_half],
+        [crash_half, -crash_inset],
+        [crash_half, crash_inset],
+        [crash_inset, crash_half],
+        [-crash_inset, crash_half],
+        [-crash_half, crash_inset],
+    ];
+    let rail_exact = extrude_polygon_exact(
+        &crash_oct,
+        [445.0, 0.0, 384.0],
+        [1.0, 0.0, 0.0],
+        842.0,
+        0.0,
+        "Crash_Rail_Octagon",
+    )?;
+    let mut crash_rail = solid_from_exact_brep(&rail_exact);
+    let flange_half = spec.crash_rail_flange_half_mm();
+    let end_flange = make_plate_with_bores(
+        20.0,
+        2.0 * flange_half,
+        2.0 * flange_half,
+        [430.0, -flange_half, 384.0 - flange_half],
+        &[],
+        "Crash_Flange",
+    )?;
+    crash_rail = k_bool(
+        crash_rail,
+        end_flange,
+        ConstructiveOpKind::BooleanUnion,
+        "Crash_Rail_Flange",
+    )?;
+    let bolt_offset = spec.crash_rail_bolt_offset_mm();
+    for (dy, dz) in [
+        (-bolt_offset, -bolt_offset),
+        (-bolt_offset, bolt_offset),
+        (bolt_offset, -bolt_offset),
+        (bolt_offset, bolt_offset),
+    ] {
+        let fb = make_cylinder_brep(7.0, 32.0, [424.0, dy, 384.0 + dz], [1.0, 0.0, 0.0], "Flange_Bolt");
+        crash_rail = k_bool(crash_rail, fb, ConstructiveOpKind::BooleanSubtract, "Crash_Flange_Bolt")?;
+    }
+    Ok(crash_rail)
+}
+
+/// Build the front strut tower brace (`CHS-FTB-05`) for the parametric spec.
+///
+/// `spec.tower_ring_radius_mm`, `tower_center_bore_radius_mm`,
+/// `tower_stud_circle_radius_mm`, `tower_stud_radius_mm` and `tower_stud_count` size
+/// the camber-plate ring, the damper centre bore and the stud pattern on both towers.
+pub fn build_front_strut_tower_brace(spec: &ChassisSpec) -> Result<BRepSolid, String> {
+    spec.validate()?;
+    let mut f_brace = make_box_at(
+        38.0,
+        2.0 * ChassisSpec::TOWER_BAR_HALF_SPAN_MM,
+        14.0,
+        [1026.0, -ChassisSpec::TOWER_BAR_HALF_SPAN_MM, 682.0],
+        "FBrace_CrossBar",
+    );
+    for sy in [
+        -ChassisSpec::TOWER_BAR_RING_CENTRE_MM,
+        ChassisSpec::TOWER_BAR_RING_CENTRE_MM,
+    ] {
+        let ring = make_cylinder_brep(
+            spec.tower_ring_radius_mm,
+            14.0,
+            [1045.0, sy, 682.0],
+            [0.0, 0.0, 1.0],
+            "Tower_Ring",
+        );
+        f_brace = k_bool(f_brace, ring, ConstructiveOpKind::BooleanUnion, "Tower_Ring")?;
+        let center_bore = make_cylinder_brep(
+            spec.tower_center_bore_radius_mm,
+            26.0,
+            [1045.0, sy, 676.0],
+            [0.0, 0.0, 1.0],
+            "Tower_Center",
+        );
+        f_brace = k_bool(
+            f_brace,
+            center_bore,
+            ConstructiveOpKind::BooleanSubtract,
+            "Tower_Center",
+        )?;
+        for k in 0..spec.tower_stud_count {
+            let ang = std::f64::consts::TAU * (k as f64 / spec.tower_stud_count as f64) + 0.35;
+            let sb = make_cylinder_brep(
+                spec.tower_stud_radius_mm,
+                26.0,
+                [
+                    1045.0 + spec.tower_stud_circle_radius_mm * ang.cos(),
+                    sy + spec.tower_stud_circle_radius_mm * ang.sin(),
+                    676.0,
+                ],
+                [0.0, 0.0, 1.0],
+                "Tower_StudHole",
+            );
+            f_brace = k_bool(f_brace, sb, ConstructiveOpKind::BooleanSubtract, "Tower_Stud")?;
+        }
+    }
+    Ok(f_brace)
+}
+
 /// Build the complete 31-part (~73-instance) Porsche 911 (992) Compatible Chassis & Suspension assembly.
 pub fn build_and_export_chassis(out_dir: &Path) -> Result<ChassisBuildReport, String> {
     build_and_export_chassis_with_spec(out_dir, &ChassisSpec::default())
@@ -1069,28 +1487,7 @@ pub fn build_and_export_chassis(out_dir: &Path) -> Result<ChassisBuildReport, St
 
 /// Build & export the 992 chassis & suspension driven by an explicit [`ChassisSpec`].
 pub fn build_and_export_chassis_with_spec(out_dir: &Path, spec: &ChassisSpec) -> Result<ChassisBuildReport, String> {
-    if !(spec.wheelbase_mm.is_finite()
-        && spec.track_front_mm.is_finite()
-        && spec.track_rear_mm.is_finite()
-        && spec.sill_length_mm.is_finite()
-        && spec.sill_hole_radius_mm.is_finite())
-        || spec.wheelbase_mm <= 0.0
-        || spec.track_front_mm <= 0.0
-        || spec.track_rear_mm <= 0.0
-        || !(600.0..=4000.0).contains(&spec.sill_length_mm)
-        || spec.sill_hole_count > 24
-        || !(2.0..=60.0).contains(&spec.sill_hole_radius_mm)
-    {
-        return Err(format!(
-            "invalid ChassisSpec: wheelbase={} front_track={} rear_track={} sill_length={} sill_holes={} sill_hole_r={}",
-            spec.wheelbase_mm,
-            spec.track_front_mm,
-            spec.track_rear_mm,
-            spec.sill_length_mm,
-            spec.sill_hole_count,
-            spec.sill_hole_radius_mm
-        ));
-    }
+    spec.validate()?;
     let parts_dir = out_dir.join("parts");
     fs::create_dir_all(&parts_dir).map_err(|e| format!("mkdir chassis parts: {}", e))?;
 
@@ -1131,10 +1528,12 @@ pub fn build_and_export_chassis_with_spec(out_dir: &Path, spec: &ChassisSpec) ->
     // so local y_2d in [-118, 0] maps to Z in [125, 243], aligned with the bores at Z=184.
     let t0 = Instant::now();
     let mut sill = build_rocker_sill(spec)?;
-    if sill.bbox_min[2] < 124.5 || sill.bbox_max[2] > 243.5 {
+    let sill_z_min = ChassisSpec::SILL_BASE_Z_MM;
+    let sill_z_max = ChassisSpec::SILL_BASE_Z_MM + spec.sill_section_height_mm;
+    if (sill.bbox_min[2] - sill_z_min).abs() > 0.5 || (sill.bbox_max[2] - sill_z_max).abs() > 0.5 {
         return Err(format!(
-            "CHS-SIL-02 bbox Z=[{:.1}, {:.1}] outside expected [125, 243]",
-            sill.bbox_min[2], sill.bbox_max[2]
+            "CHS-SIL-02 bbox Z=[{:.1}, {:.1}] outside expected [{:.1}, {:.1}]",
+            sill.bbox_min[2], sill.bbox_max[2], sill_z_min, sill_z_max
         ));
     }
     let sill_cyl_faces = sill
@@ -1169,36 +1568,7 @@ pub fn build_and_export_chassis_with_spec(out_dir: &Path, spec: &ChassisSpec) ->
 
     // 03. Front Crash Box Longitudinal Rail (Raised Z=342..426 cleanly above Tie-Rods, Sway Bar & Bolts)
     let t0 = Instant::now();
-    let crash_oct = [
-        [-42.0, -26.0],
-        [-26.0, -42.0],
-        [26.0, -42.0],
-        [42.0, -26.0],
-        [42.0, 26.0],
-        [26.0, 42.0],
-        [-26.0, 42.0],
-        [-42.0, 26.0],
-    ];
-    let rail_exact = extrude_polygon_exact(
-        &crash_oct,
-        [445.0, 0.0, 384.0],
-        [1.0, 0.0, 0.0],
-        842.0,
-        0.0,
-        "Crash_Rail_Octagon",
-    )?;
-    let mut crash_rail = solid_from_exact_brep(&rail_exact);
-    let end_flange = make_plate_with_bores(20.0, 118.0, 118.0, [430.0, -59.0, 325.0], &[], "Crash_Flange")?;
-    crash_rail = k_bool(
-        crash_rail,
-        end_flange,
-        ConstructiveOpKind::BooleanUnion,
-        "Crash_Rail_Flange",
-    )?;
-    for (dy, dz) in [(-40.0, -40.0), (-40.0, 40.0), (40.0, -40.0), (40.0, 40.0)] {
-        let fb = make_cylinder_brep(7.0, 32.0, [424.0, dy, 384.0 + dz], [1.0, 0.0, 0.0], "Flange_Bolt");
-        crash_rail = k_bool(crash_rail, fb, ConstructiveOpKind::BooleanSubtract, "Crash_Flange_Bolt")?;
-    }
+    let mut crash_rail = build_front_crash_box_rail(spec)?;
     crash_rail.name = "03_Front_Crash_Box_Rail".into();
     masters.push(BuiltChassisPart {
         part_number: "CHS-CRH-03".into(),
@@ -1244,29 +1614,7 @@ pub fn build_and_export_chassis_with_spec(out_dir: &Path, spec: &ChassisSpec) ->
 
     // 05. Front Strut Tower Brace (Z=682..696 clears tilted Camber Plate & stays >= 35mm safely under closed Porsche 992 Hood!)
     let t0 = Instant::now();
-    let mut f_brace = make_box_at(38.0, 856.0, 14.0, [1026.0, -428.0, 682.0], "FBrace_CrossBar");
-    for sy in [-490.0, 490.0] {
-        let ring = make_cylinder_brep(72.0, 14.0, [1045.0, sy, 682.0], [0.0, 0.0, 1.0], "Tower_Ring");
-        f_brace = k_bool(f_brace, ring, ConstructiveOpKind::BooleanUnion, "Tower_Ring")?;
-        let center_bore = make_cylinder_brep(38.0, 26.0, [1045.0, sy, 676.0], [0.0, 0.0, 1.0], "Tower_Center");
-        f_brace = k_bool(
-            f_brace,
-            center_bore,
-            ConstructiveOpKind::BooleanSubtract,
-            "Tower_Center",
-        )?;
-        for k in 0..3 {
-            let ang = std::f64::consts::TAU * (k as f64 / 3.0) + 0.35;
-            let sb = make_cylinder_brep(
-                6.2,
-                26.0,
-                [1045.0 + 54.0 * ang.cos(), sy + 54.0 * ang.sin(), 676.0],
-                [0.0, 0.0, 1.0],
-                "Tower_StudHole",
-            );
-            f_brace = k_bool(f_brace, sb, ConstructiveOpKind::BooleanSubtract, "Tower_Stud")?;
-        }
-    }
+    let mut f_brace = build_front_strut_tower_brace(spec)?;
     f_brace.name = "05_Front_Strut_Tower_Brace".into();
     masters.push(BuiltChassisPart {
         part_number: "CHS-FTB-05".into(),

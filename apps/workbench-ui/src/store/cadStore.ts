@@ -97,6 +97,28 @@ function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/**
+ * Merge anchor lists by `anchor_id`, the identity shared with the kernel.
+ *
+ * Incoming entries replace same-id entries in place and new ids append, so a
+ * repeated GET refresh is idempotent and never duplicates an anchor.
+ */
+function mergeSpatialAnchors(
+  current: SpatialAnchorContract[],
+  incoming: SpatialAnchorContract[]
+): SpatialAnchorContract[] {
+  const merged = [...current];
+  for (const anchor of incoming) {
+    const index = merged.findIndex((candidate) => candidate.anchor_id === anchor.anchor_id);
+    if (index >= 0) {
+      merged[index] = anchor;
+    } else {
+      merged.push(anchor);
+    }
+  }
+  return merged;
+}
+
 export interface CadStoreState {
   sourceCode: string;
   parameters: UiParameterContract[];
@@ -111,6 +133,10 @@ export interface CadStoreState {
   hoveredFaceId: number | null;
   selectedFaceIds: number[];
   spatialAnchors: SpatialAnchorContract[];
+  /** Last spatial-anchor sync failure (POST/GET/DELETE); null means the list is in sync. */
+  anchorsSyncError: string | null;
+  /** True while an anchor request is in flight. */
+  anchorsSyncing: boolean;
   gitDiffMode: boolean;
   vlmReportMessage: string | null;
   backendUrl: string;
@@ -169,7 +195,17 @@ export interface CadStoreState {
   setSectionCutZ: (z: number) => void;
   setHoveredFaceId: (id: number | null) => void;
   toggleSelectedFaceId: (id: number) => void;
-  addSpatialAnchor: (anchor: SpatialAnchorContract) => void;
+  /**
+   * Register a viewport anchor. In live mode the anchor is POSTed to
+   * `/api/anchors` and only the server-confirmed contract is stored (no optimistic
+   * lie); failures are surfaced through `anchorsSyncError`. Mock mode stays local
+   * and never touches the network.
+   */
+  addSpatialAnchor: (anchor: SpatialAnchorContract) => Promise<void>;
+  /** GET `/api/anchors` and merge by `anchor_id` (idempotent refresh). No-op in mock mode. */
+  refreshSpatialAnchors: () => Promise<void>;
+  /** DELETE `/api/anchors/:id`; the local entry is removed only after the kernel confirms. */
+  removeSpatialAnchor: (anchorId: string) => Promise<void>;
   toggleGitDiffMode: () => void;
   triggerVlmAudit: () => void;
   clearLastError: () => void;
@@ -200,6 +236,8 @@ export const useCadStore = create<CadStoreState>((set, get) => ({
   hoveredFaceId: null,
   selectedFaceIds: [],
   spatialAnchors: [],
+  anchorsSyncError: null,
+  anchorsSyncing: false,
   gitDiffMode: false,
   vlmReportMessage: null,
   backendUrl: BACKEND_URL,
@@ -487,8 +525,72 @@ export const useCadStore = create<CadStoreState>((set, get) => ({
         ? s.selectedFaceIds.filter((x) => x !== id)
         : [...s.selectedFaceIds, id],
     })),
-  addSpatialAnchor: (anchor) =>
-    set((s) => ({ spatialAnchors: [...s.spatialAnchors, anchor] })),
+  addSpatialAnchor: async (anchor) => {
+    const state = get();
+    if (state.mockMode) {
+      // Offline mode: the fabricated scenario owns the state, so the local list is
+      // authoritative and no network is touched.
+      set({
+        spatialAnchors: mergeSpatialAnchors(state.spatialAnchors, [anchor]),
+        anchorsSyncError: null,
+      });
+      return;
+    }
+    set({ anchorsSyncing: true, anchorsSyncError: null });
+    try {
+      // Store only what the kernel confirmed: a rejected POST must not leave a
+      // phantom anchor (or a "saved" claim) in the local list.
+      const stored = await createBackendClient(state.backendUrl).createSpatialAnchor(anchor);
+      set((current) => ({
+        spatialAnchors: mergeSpatialAnchors(current.spatialAnchors, [stored]),
+        anchorsSyncing: false,
+        anchorsSyncError: null,
+      }));
+    } catch (error) {
+      set({ anchorsSyncing: false, anchorsSyncError: describeError(error) });
+    }
+  },
+
+  refreshSpatialAnchors: async () => {
+    const state = get();
+    // No kernel to ask in mock mode; the deterministic mock geometry is the source of truth.
+    if (state.mockMode) return;
+    set({ anchorsSyncing: true, anchorsSyncError: null });
+    try {
+      const response = await createBackendClient(state.backendUrl).fetchSpatialAnchors();
+      set((current) => ({
+        spatialAnchors: mergeSpatialAnchors(current.spatialAnchors, response.anchors),
+        anchorsSyncing: false,
+        anchorsSyncError: null,
+      }));
+    } catch (error) {
+      // Keep whatever is already known; only the error is new. The list is not
+      // silently cleared and the failure is not swallowed.
+      set({ anchorsSyncing: false, anchorsSyncError: describeError(error) });
+    }
+  },
+
+  removeSpatialAnchor: async (anchorId) => {
+    const state = get();
+    if (state.mockMode) {
+      set((current) => ({
+        spatialAnchors: current.spatialAnchors.filter((anchor) => anchor.anchor_id !== anchorId),
+        anchorsSyncError: null,
+      }));
+      return;
+    }
+    set({ anchorsSyncing: true, anchorsSyncError: null });
+    try {
+      await createBackendClient(state.backendUrl).deleteSpatialAnchor(anchorId);
+      set((current) => ({
+        spatialAnchors: current.spatialAnchors.filter((anchor) => anchor.anchor_id !== anchorId),
+        anchorsSyncing: false,
+        anchorsSyncError: null,
+      }));
+    } catch (error) {
+      set({ anchorsSyncing: false, anchorsSyncError: describeError(error) });
+    }
+  },
   toggleGitDiffMode: () => set((s) => ({ gitDiffMode: !s.gitDiffMode })),
 
   triggerVlmAudit: () => {
