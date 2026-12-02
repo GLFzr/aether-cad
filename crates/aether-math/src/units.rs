@@ -142,10 +142,7 @@ impl Quantity {
 
     pub fn sqrt_qty(self) -> Result<Self, String> {
         if self.value < 0.0 {
-            return Err(format!(
-                "Cannot take square root of negative quantity {}",
-                self.value
-            ));
+            return Err(format!("Cannot take square root of negative quantity {}", self.value));
         }
         if self.dim.length % 2 != 0 || self.dim.angle % 2 != 0 || self.dim.force % 2 != 0 {
             return Err(format!(

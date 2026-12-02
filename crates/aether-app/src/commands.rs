@@ -5,19 +5,19 @@ use bytemuck::{Pod, Zeroable};
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
 pub struct BinaryMeshPacketHeader {
-    pub magic: u32,                    // 0x41455448 ("AETH")
-    pub version: u32,                  // 1
+    pub magic: u32,   // 0x41455448 ("AETH")
+    pub version: u32, // 1
     pub step_index: u32,
     pub vertex_count: u32,
     pub index_count: u32,
     pub triangle_count: u32,
     pub edge_polyline_float_count: u32,
-    pub has_ghost_mesh: u32,           // 0 or 1
+    pub has_ghost_mesh: u32, // 0 or 1
     pub ghost_vertex_count: u32,
     pub ghost_index_count: u32,
     pub volume_after_mm3: f64,
     pub volume_delta_mm3: f64,
-    pub reserved_padding: [u32; 2],    // Exact 64-byte alignment
+    pub reserved_padding: [u32; 2], // Exact 64-byte alignment
 }
 
 const _: () = assert!(std::mem::size_of::<BinaryMeshPacketHeader>() == 64);

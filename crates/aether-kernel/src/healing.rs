@@ -1,13 +1,9 @@
-use aether_contracts::{
-    ConstructiveOpKind, EdgeConvexityTag, SelfHealingWarningContract, SemanticSelectorContract,
-};
+use aether_contracts::{ConstructiveOpKind, EdgeConvexityTag, SelfHealingWarningContract, SemanticSelectorContract};
 use nalgebra::{Point3, Vector3};
 use std::collections::HashSet;
 
-use crate::brep::{
-    boolean_brep_fast, build_brep_solid_from_polys, AnalyticalSurface, BRepEdge, BRepSolid, CsgPoly,
-};
-use crate::exact_brep::{ExactSurface3D, Axis2Placement3D};
+use crate::brep::{boolean_brep_fast, build_brep_solid_from_polys, AnalyticalSurface, BRepEdge, BRepSolid, CsgPoly};
+use crate::exact_brep::{Axis2Placement3D, ExactSurface3D};
 use crate::selector::evaluate_selector;
 use crate::ssi_fillet::RollingBallFilletSolver;
 
@@ -184,13 +180,9 @@ fn build_chamfer_or_fillet_geometry(
         }
 
         if let Some(cutter) = build_edge_bevel_cutter(p0, p1, n1, n2, radius_mm, is_fillet, feature_tag) {
-            if let Ok((next_solid, _)) = boolean_brep_fast(
-                &cur,
-                &cutter,
-                ConstructiveOpKind::BooleanSubtract,
-                feature_tag,
-                false,
-            ) {
+            if let Ok((next_solid, _)) =
+                boolean_brep_fast(&cur, &cutter, ConstructiveOpKind::BooleanSubtract, feature_tag, false)
+            {
                 if next_solid.is_watertight && next_solid.volume_mm3 > 1.0 {
                     cur = next_solid;
                 }
@@ -249,9 +241,7 @@ fn build_edge_bevel_cutter(
 
     // Extend the start/end bevel segments along their plane strictly outside faces 1 and 2
     // so no cutter edge lands right on the boundary face plane.
-    let d_start = (arc_pts[0] - arc_pts[1])
-        .try_normalize(1e-12)
-        .unwrap_or(u1);
+    let d_start = (arc_pts[0] - arc_pts[1]).try_normalize(1e-12).unwrap_or(u1);
     let d_end = (arc_pts[arc_pts.len() - 1] - arc_pts[arc_pts.len() - 2])
         .try_normalize(1e-12)
         .unwrap_or(u2);
@@ -382,10 +372,7 @@ pub fn apply_shell_with_self_healing(
                 continue;
             };
             for &vi in tri {
-                if !vert_normals[vi]
-                    .iter()
-                    .any(|(pn, _)| (pn.dot(&n) - 1.0).abs() < 1e-4)
-                {
+                if !vert_normals[vi].iter().any(|(pn, _)| (pn.dot(&n) - 1.0).abs() < 1e-4) {
                     vert_normals[vi].push((n, shift));
                 }
             }
@@ -479,12 +466,24 @@ fn apply_holed_shell(
             continue;
         }
         let n = Vector3::from(face.normal);
-        if n.x < -0.8 { open_axes[0] = true; }
-        if n.x > 0.8 { open_axes[1] = true; }
-        if n.y < -0.8 { open_axes[2] = true; }
-        if n.y > 0.8 { open_axes[3] = true; }
-        if n.z < -0.8 { open_axes[4] = true; }
-        if n.z > 0.8 { open_axes[5] = true; }
+        if n.x < -0.8 {
+            open_axes[0] = true;
+        }
+        if n.x > 0.8 {
+            open_axes[1] = true;
+        }
+        if n.y < -0.8 {
+            open_axes[2] = true;
+        }
+        if n.y > 0.8 {
+            open_axes[3] = true;
+        }
+        if n.z < -0.8 {
+            open_axes[4] = true;
+        }
+        if n.z > 0.8 {
+            open_axes[5] = true;
+        }
     }
     bmin[0] += if open_axes[0] { -1.0 } else { thickness_mm };
     bmax[0] -= if open_axes[1] { -1.0 } else { thickness_mm };
@@ -550,12 +549,6 @@ fn apply_holed_shell(
         return Err("Holed shell core collapsed after bore sleeve subtraction".into());
     }
 
-    let (shelled, _) = boolean_brep_fast(
-        solid,
-        &core,
-        ConstructiveOpKind::BooleanSubtract,
-        feature_tag,
-        false,
-    )?;
+    let (shelled, _) = boolean_brep_fast(solid, &core, ConstructiveOpKind::BooleanSubtract, feature_tag, false)?;
     Ok(shelled)
 }

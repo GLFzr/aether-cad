@@ -1,6 +1,4 @@
-use aether_contracts::{
-    ConstructiveStepSnapshot, EdgeConvexityTag, FaceMetadataContract, SurfaceTypeTag,
-};
+use aether_contracts::{ConstructiveStepSnapshot, EdgeConvexityTag, FaceMetadataContract, SurfaceTypeTag};
 use serde::{Deserialize, Serialize};
 
 /// Maximum drillable depth-to-diameter ratio for a straight 3-axis bore before
@@ -29,10 +27,7 @@ pub struct DfmViolation {
 pub struct DfmAuditor;
 
 impl DfmAuditor {
-    pub fn audit_snapshot(
-        snap: &ConstructiveStepSnapshot,
-        process: ManufacturingProcess,
-    ) -> Vec<DfmViolation> {
+    pub fn audit_snapshot(snap: &ConstructiveStepSnapshot, process: ManufacturingProcess) -> Vec<DfmViolation> {
         let mut violations = Vec::new();
         match process {
             ManufacturingProcess::Cnc3Axis => {
@@ -170,10 +165,7 @@ impl DfmAuditor {
                     .iter()
                     .filter(|f| f.surface_kind == SurfaceTypeTag::Plane)
                     .filter(|f| {
-                        let dot = (f.normal[0] * pull[0]
-                            + f.normal[1] * pull[1]
-                            + f.normal[2] * pull[2])
-                            / pull_len;
+                        let dot = (f.normal[0] * pull[0] + f.normal[1] * pull[1] + f.normal[2] * pull[2]) / pull_len;
                         // Perpendicular to pull direction => draft angle < 1.0 deg
                         dot.abs() < 1.0_f64.to_radians().sin()
                     })
@@ -240,8 +232,7 @@ pub fn cylinder_axis_index(face: &FaceMetadataContract) -> usize {
 mod tests {
     use super::*;
     use aether_contracts::{
-        ConstructiveOpKind, FaceMetadataContract, SourceSpanContract, SurfaceTypeTag,
-        TessellatedSolidContract,
+        ConstructiveOpKind, FaceMetadataContract, SourceSpanContract, SurfaceTypeTag, TessellatedSolidContract,
     };
 
     #[allow(clippy::too_many_arguments)]

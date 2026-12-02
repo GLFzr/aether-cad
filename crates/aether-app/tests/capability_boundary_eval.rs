@@ -5,8 +5,8 @@ use aether_assembly::mates::{AssemblyGraph, AssemblyPartInstance, MateConstraint
 use aether_assembly::sheetmetal_3d::{EdgeFlangeSpec, SheetMetal3DPart};
 use aether_assembly::sheetmetal_dxf::SheetMetalRule;
 use aether_contracts::{
-    ConstructiveOpKind, EdgeConvexityTag, GeometryKernelTrait, SemanticPredicateContract,
-    SemanticSelectorContract, TopologyDomain,
+    ConstructiveOpKind, EdgeConvexityTag, GeometryKernelTrait, SemanticPredicateContract, SemanticSelectorContract,
+    TopologyDomain,
 };
 use aether_decompiler::aag::AttributedAdjacencyGraph;
 use aether_decompiler::recognizer::{FeatureRecognizer, RecognizedFeature};
@@ -52,11 +52,11 @@ fn run_capability_and_boundary_evaluation() {
     let st_vert = kernel.get_solid(h_vert).unwrap();
     let exact_vol = 400_000.0 - std::f64::consts::PI * 144.0 * 50.0;
     let err_pct = ((st_vert.solid.volume_mm3 - exact_vol).abs() / exact_vol) * 100.0;
-    let has_exact_cyl = st_vert
-        .solid
-        .exact_brep
-        .as_ref()
-        .is_some_and(|eb| eb.faces.values().any(|f| matches!(f.surface, ExactSurface3D::Cylindrical { .. })));
+    let has_exact_cyl = st_vert.solid.exact_brep.as_ref().is_some_and(|eb| {
+        eb.faces
+            .values()
+            .any(|f| matches!(f.surface, ExactSurface3D::Cylindrical { .. }))
+    });
     let t1_1_ok = st_vert.solid.is_watertight && has_exact_cyl && err_pct < 0.1;
     assert!(
         t1_1_ok,
@@ -148,9 +148,8 @@ fn run_capability_and_boundary_evaluation() {
     let cross_exact = st_cross.solid.exact_brep.as_ref().unwrap();
     let cross_exact_faces = cross_exact.faces.len();
     let cross_stp = StepPart21Writer::new(true).compile_solid_to_stp_string(cross_exact);
-    let t1_4_ok = st_cross.solid.is_watertight
-        && cross_exact_faces >= 9
-        && cross_stp.contains("B_SPLINE_CURVE_WITH_KNOTS");
+    let t1_4_ok =
+        st_cross.solid.is_watertight && cross_exact_faces >= 9 && cross_stp.contains("B_SPLINE_CURVE_WITH_KNOTS");
     assert!(t1_4_ok, "T1.4 failed");
     let probe_dir = std::env::temp_dir().join("aether_cad_ssi_probes");
     if std::fs::create_dir_all(&probe_dir).is_ok() {
@@ -196,7 +195,9 @@ fn run_capability_and_boundary_evaluation() {
         assert!(
             exact_cnt == 6 + n_holes && vol_err_pct < 0.5,
             "T1.5_{} failed: exact_cnt={}, vol_err_pct={:.4}%",
-            n_holes, exact_cnt, vol_err_pct
+            n_holes,
+            exact_cnt,
+            vol_err_pct
         );
         if n_holes == 12 {
             assert!(st_p.solid.is_watertight, "T1.5_12 must stay watertight");
@@ -223,9 +224,12 @@ fn run_capability_and_boundary_evaluation() {
         .unwrap();
     let st_micro = kernel.get_solid(micro_res).unwrap();
     let micro_exact_vol = 100.0 - std::f64::consts::PI * 0.05 * 0.05 * 1.0;
-    let t1_6_ok = st_micro.solid.is_watertight
-        && (st_micro.solid.volume_mm3 - micro_exact_vol).abs() < 0.01;
-    assert!(t1_6_ok, "T1.6 failed: wt={}, vol={}", st_micro.solid.is_watertight, st_micro.solid.volume_mm3);
+    let t1_6_ok = st_micro.solid.is_watertight && (st_micro.solid.volume_mm3 - micro_exact_vol).abs() < 0.01;
+    assert!(
+        t1_6_ok,
+        "T1.6 failed: wt={}, vol={}",
+        st_micro.solid.is_watertight, st_micro.solid.volume_mm3
+    );
     emit_probe(
         "T1.6",
         "Exact B-Rep & Booleans",
@@ -252,8 +256,13 @@ fn run_capability_and_boundary_evaluation() {
     let (h_fil, w_fil) = kernel.apply_fillet(b1, &top_edges, 3.0, "top_fillet").unwrap();
     let dt_fil = t_fil.elapsed().as_secs_f64() * 1000.0;
     let st_fil = kernel.get_solid(h_fil).unwrap();
-    let t2_1_ok = st_fil.solid.is_watertight && st_fil.solid.volume_mm3 < 400_000.0 && st_fil.solid.volume_mm3 > 390_000.0;
-    assert!(t2_1_ok, "T2.1 failed: wt={}, vol={}", st_fil.solid.is_watertight, st_fil.solid.volume_mm3);
+    let t2_1_ok =
+        st_fil.solid.is_watertight && st_fil.solid.volume_mm3 < 400_000.0 && st_fil.solid.volume_mm3 > 390_000.0;
+    assert!(
+        t2_1_ok,
+        "T2.1 failed: wt={}, vol={}",
+        st_fil.solid.is_watertight, st_fil.solid.volume_mm3
+    );
     emit_probe(
         "T2.1",
         "Fillet, Chamfer & Shell",
@@ -279,15 +288,18 @@ fn run_capability_and_boundary_evaluation() {
     let st_heal = kernel.get_solid(h_heal).unwrap();
     let fallback_r = warn_opt.as_ref().map(|w| w.fallback_value_mm).unwrap_or(-1.0);
     let t2_2_ok = warn_opt.is_some() && st_heal.solid.is_watertight && fallback_r > 0.0 && fallback_r < 6.0;
-    assert!(t2_2_ok, "T2.2 failed: wt={}, fallback_r={}", st_heal.solid.is_watertight, fallback_r);
+    assert!(
+        t2_2_ok,
+        "T2.2 failed: wt={}, fallback_r={}",
+        st_heal.solid.is_watertight, fallback_r
+    );
     emit_probe(
         "T2.2",
         "Fillet, Chamfer & Shell",
         "PASS",
         &format!(
             "requested=15mm -> fallback={:.2}mm, watertight={}",
-            fallback_r,
-            st_heal.solid.is_watertight
+            fallback_r, st_heal.solid.is_watertight
         ),
         "12-step binary search caps radius below min adjacent face span (<6mm) with SelfHealingWarningContract",
     );
@@ -332,13 +344,25 @@ fn run_capability_and_boundary_evaluation() {
 
     // ---------------- DOMAIN 3: Revolve, Sweep, Loft, Mirror ----------------
     let rev_full = kernel
-        .revolve_profile(&[[10.0, 0.0], [20.0, 0.0], [20.0, 30.0], [10.0, 30.0]], [0.0; 3], [0.0, 0.0, 1.0], 360.0, "rev360")
+        .revolve_profile(
+            &[[10.0, 0.0], [20.0, 0.0], [20.0, 30.0], [10.0, 30.0]],
+            [0.0; 3],
+            [0.0, 0.0, 1.0],
+            360.0,
+            "rev360",
+        )
         .unwrap();
     let st_rev = kernel.get_solid(rev_full).unwrap();
     let exact_rev_vol = std::f64::consts::PI * (400.0 - 100.0) * 30.0;
     let rev_err_pct = ((st_rev.solid.volume_mm3 - exact_rev_vol).abs() / exact_rev_vol) * 100.0;
     let rev_120 = kernel
-        .revolve_profile(&[[10.0, 0.0], [20.0, 0.0], [20.0, 30.0], [10.0, 30.0]], [0.0; 3], [0.0, 0.0, 1.0], 120.0, "rev120")
+        .revolve_profile(
+            &[[10.0, 0.0], [20.0, 0.0], [20.0, 30.0], [10.0, 30.0]],
+            [0.0; 3],
+            [0.0, 0.0, 1.0],
+            120.0,
+            "rev120",
+        )
         .unwrap();
     let st_rev120 = kernel.get_solid(rev_120).unwrap();
     let t3_1_ok = st_rev.solid.is_watertight
@@ -426,12 +450,20 @@ fn run_capability_and_boundary_evaluation() {
     sk_ok.add_constraint(SketchConstraint::Vertical { line: l1 });
     sk_ok.add_constraint(SketchConstraint::Horizontal { line: l2 });
     sk_ok.add_constraint(SketchConstraint::Vertical { line: l3 });
-    sk_ok.add_constraint(SketchConstraint::DistancePointPoint { p1: p0, p2: p1, dist: 100.0 });
+    sk_ok.add_constraint(SketchConstraint::DistancePointPoint {
+        p1: p0,
+        p2: p1,
+        dist: 100.0,
+    });
     sk_ok.add_constraint(SketchConstraint::DistancePointPoint { p1, p2, dist: 50.0 });
     let res_ok = sk_ok.solve(30, 1e-9);
 
     let mut sk_over = sk_ok.clone();
-    sk_over.add_constraint(SketchConstraint::DistancePointPoint { p1: p0, p2: p1, dist: 125.0 });
+    sk_over.add_constraint(SketchConstraint::DistancePointPoint {
+        p1: p0,
+        p2: p1,
+        dist: 125.0,
+    });
     let res_over = sk_over.solve(30, 1e-9);
 
     let mut sk_under = PlanarSketchSolver::default();
@@ -448,7 +480,10 @@ fn run_capability_and_boundary_evaluation() {
     let tp1 = sk_tan.add_point(100.0, 32.0, false);
     let tline = sk_tan.add_line(tp0, tp1);
     sk_tan.add_constraint(SketchConstraint::Horizontal { line: tline });
-    sk_tan.add_constraint(SketchConstraint::TangentLineCircle { line: tline, circle: circ });
+    sk_tan.add_constraint(SketchConstraint::TangentLineCircle {
+        line: tline,
+        circle: circ,
+    });
     let res_tan = sk_tan.solve(30, 1e-9);
 
     let t4_1_ok = res_ok.status == SketchSolveStatus::Converged
@@ -479,7 +514,11 @@ fn run_capability_and_boundary_evaluation() {
         u_degree: 3,
         v_degree: 3,
         control_points: (0..4)
-            .map(|i| (0..4).map(|j| Point3::new(i as f64 * 25.0, j as f64 * 25.0, (i as f64).sin() * 4.0)).collect())
+            .map(|i| {
+                (0..4)
+                    .map(|j| Point3::new(i as f64 * 25.0, j as f64 * 25.0, (i as f64).sin() * 4.0))
+                    .collect()
+            })
             .collect(),
         weights: vec![vec![1.0; 4]; 4],
         u_knots: vec![0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0],
@@ -502,19 +541,19 @@ fn run_capability_and_boundary_evaluation() {
         u_degree: 3,
         v_degree: 3,
         control_points: (0..4)
-            .map(|i| (0..4).map(|j| Point3::new(75.0, j as f64 * 25.0, -(i as f64) * 15.0)).collect())
+            .map(|i| {
+                (0..4)
+                    .map(|j| Point3::new(75.0, j as f64 * 25.0, -(i as f64) * 15.0))
+                    .collect()
+            })
             .collect(),
         weights: vec![vec![1.0; 4]; 4],
         u_knots: vec![0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0],
         v_knots: vec![0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0],
     };
-    let fillet_strip = aether_kernel::class_a_surf::rolling_ball_fillet_strip(
-        &master, &corner_b, 8.0, -1.0, -1.0, 7, 9,
-    )
-    .unwrap();
-    let zebra = aether_kernel::class_a_surf::evaluate_surface_zebra_continuity(
-        &master, 1.0, &slave, 0.0, 9, 4.0,
-    );
+    let fillet_strip =
+        aether_kernel::class_a_surf::rolling_ball_fillet_strip(&master, &corner_b, 8.0, -1.0, -1.0, 7, 9).unwrap();
+    let zebra = aether_kernel::class_a_surf::evaluate_surface_zebra_continuity(&master, 1.0, &slave, 0.0, 9, 4.0);
     let st_b1 = kernel.get_solid(b1).unwrap();
     let t_lat = Instant::now();
     let lat16 = generate_lattice_infill_mesh(&st_b1.solid, LatticeKind::Gyroid, 15.0, 2.0, 16);
@@ -693,14 +732,41 @@ fn run_capability_and_boundary_evaluation() {
         bbox_local_max: [5.0, 5.0, 5.0],
         world_origin: [0.0; 3],
     });
-    kin.add_joint(AssemblyJoint { id: 0, kind: JointKind::Revolute, body_a: g, body_b: c, anchor_local: [0.0; 3], axis: [0.0, 0.0, 1.0] });
-    kin.add_joint(AssemblyJoint { id: 0, kind: JointKind::Revolute, body_a: c, body_b: r, anchor_local: [0.0; 3], axis: [0.0, 0.0, 1.0] });
-    kin.add_joint(AssemblyJoint { id: 0, kind: JointKind::Revolute, body_a: r, body_b: s, anchor_local: [0.0; 3], axis: [0.0, 0.0, 1.0] });
-    kin.add_joint(AssemblyJoint { id: 0, kind: JointKind::Prismatic, body_a: g, body_b: s, anchor_local: [0.0; 3], axis: [1.0, 0.0, 0.0] });
+    kin.add_joint(AssemblyJoint {
+        id: 0,
+        kind: JointKind::Revolute,
+        body_a: g,
+        body_b: c,
+        anchor_local: [0.0; 3],
+        axis: [0.0, 0.0, 1.0],
+    });
+    kin.add_joint(AssemblyJoint {
+        id: 0,
+        kind: JointKind::Revolute,
+        body_a: c,
+        body_b: r,
+        anchor_local: [0.0; 3],
+        axis: [0.0, 0.0, 1.0],
+    });
+    kin.add_joint(AssemblyJoint {
+        id: 0,
+        kind: JointKind::Revolute,
+        body_a: r,
+        body_b: s,
+        anchor_local: [0.0; 3],
+        axis: [0.0, 0.0, 1.0],
+    });
+    kin.add_joint(AssemblyJoint {
+        id: 0,
+        kind: JointKind::Prismatic,
+        body_a: g,
+        body_b: s,
+        anchor_local: [0.0; 3],
+        axis: [1.0, 0.0, 0.0],
+    });
     let kin_sim = kin.step_crank_slider_and_detect_clash(360, s);
-    let t6_2_ok = kin_sim.dof_planar == 1
-        && (kin_sim.slider_stroke_mm - 80.0).abs() < 0.01
-        && kin_sim.clashes.is_empty();
+    let t6_2_ok =
+        kin_sim.dof_planar == 1 && (kin_sim.slider_stroke_mm - 80.0).abs() < 0.01 && kin_sim.clashes.is_empty();
     assert!(t6_2_ok, "T6.2 failed");
     emit_probe(
         "T6.2",
@@ -739,10 +805,7 @@ let valve = extrude(width = body_length, depth = 80.0mm, distance = 50.0mm)
     let dt_warm = t_warm.elapsed().as_secs_f64() * 1000.0;
 
     // Decompiler AAG test
-    let mut aag = AttributedAdjacencyGraph::from_contracts(
-        &rep_cold.snapshots[1].faces,
-        &rep_cold.snapshots[1].edges,
-    );
+    let mut aag = AttributedAdjacencyGraph::from_contracts(&rep_cold.snapshots[1].faces, &rep_cold.snapshots[1].edges);
     let recognized = FeatureRecognizer::recognize_features(&mut aag);
     let has_hole = recognized
         .iter()
@@ -766,10 +829,7 @@ let valve = extrude(width = body_length, depth = 80.0mm, distance = 50.0mm)
     let (_, _, stp_bore_bytes) = backend.dispatch_http("POST", "/api/export/stp", br#"{"part_name":"Bench"}"#);
     let _ = stp_bore_bytes;
 
-    let t7_1_ok = rep_warm.cache_hits == 2
-        && has_hole
-        && hdr.magic == 0x41455448
-        && !stp_str.is_empty();
+    let t7_1_ok = rep_warm.cache_hits == 2 && has_hole && hdr.magic == 0x41455448 && !stp_str.is_empty();
     assert!(t7_1_ok, "T7.1 failed");
     emit_probe(
         "T7.1",

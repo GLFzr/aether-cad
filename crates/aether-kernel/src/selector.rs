@@ -1,6 +1,4 @@
-use aether_contracts::{
-    SemanticPredicateContract, SemanticSelectorContract, TopologyDomain,
-};
+use aether_contracts::{SemanticPredicateContract, SemanticSelectorContract, TopologyDomain};
 use nalgebra::Vector3;
 use std::collections::{HashMap, HashSet};
 
@@ -9,10 +7,7 @@ use crate::brep::{BRepEdge, BRepFace, BRepSolid};
 /// Zero-TNP spatial semantic selector evaluator.
 /// Dynamically evaluates spatial vectors, convexity, surface types, and provenance tags
 /// with zero reliance on brittle array indices.
-pub fn evaluate_selector(
-    solid: &BRepSolid,
-    selector: &SemanticSelectorContract,
-) -> Result<Vec<u32>, String> {
+pub fn evaluate_selector(solid: &BRepSolid, selector: &SemanticSelectorContract) -> Result<Vec<u32>, String> {
     let extreme = find_axis_extreme(&selector.predicate);
     match selector.domain {
         TopologyDomain::Faces => {
@@ -41,8 +36,7 @@ pub fn evaluate_selector(
             Ok(matched.into_iter().map(|(id, _, _)| id).collect())
         }
         TopologyDomain::Edges => {
-            let face_map: HashMap<u32, &BRepFace> =
-                solid.faces.iter().map(|f| (f.face_id, f)).collect();
+            let face_map: HashMap<u32, &BRepFace> = solid.faces.iter().map(|f| (f.face_id, f)).collect();
             let mut matched: Vec<(u32, f64, f64)> = Vec::new();
             for edge in &solid.edges {
                 if eval_edge_pred(solid, &face_map, edge, &selector.predicate)? {
@@ -87,11 +81,7 @@ fn find_axis_extreme(pred: &SemanticPredicateContract) -> Option<([f64; 3], usiz
     }
 }
 
-fn eval_face_pred(
-    solid: &BRepSolid,
-    face: &BRepFace,
-    pred: &SemanticPredicateContract,
-) -> Result<bool, String> {
+fn eval_face_pred(solid: &BRepSolid, face: &BRepFace, pred: &SemanticPredicateContract) -> Result<bool, String> {
     match pred {
         SemanticPredicateContract::NormalParallel {
             dir,
@@ -113,9 +103,7 @@ fn eval_face_pred(
         SemanticPredicateContract::SurfaceKind(tag) => {
             Ok(*tag == aether_contracts::SurfaceTypeTag::Any || face.surface.kind_tag() == *tag)
         }
-        SemanticPredicateContract::FromFeature { feature_name } => {
-            Ok(face.provenance_feature == *feature_name)
-        }
+        SemanticPredicateContract::FromFeature { feature_name } => Ok(face.provenance_feature == *feature_name),
         SemanticPredicateContract::AreaRange { min_mm2, max_mm2 } => {
             Ok(face.area_mm2 >= *min_mm2 && face.area_mm2 <= *max_mm2)
         }
@@ -150,9 +138,7 @@ fn eval_face_pred(
             Ok(false)
         }
         SemanticPredicateContract::Not(inner) => Ok(!eval_face_pred(solid, face, inner)?),
-        SemanticPredicateContract::EdgeConvexity(_) | SemanticPredicateContract::EdgeParallel { .. } => {
-            Ok(false)
-        }
+        SemanticPredicateContract::EdgeConvexity(_) | SemanticPredicateContract::EdgeParallel { .. } => Ok(false),
     }
 }
 
@@ -183,10 +169,7 @@ fn eval_edge_pred(
             .any(|f| f.provenance_feature == *feature_name)),
         SemanticPredicateContract::AdjacentToFaces(sub) => {
             let target_faces: HashSet<u32> = evaluate_selector(solid, sub)?.into_iter().collect();
-            Ok(edge
-                .adjacent_face_ids
-                .iter()
-                .any(|fid| target_faces.contains(fid)))
+            Ok(edge.adjacent_face_ids.iter().any(|fid| target_faces.contains(fid)))
         }
         SemanticPredicateContract::AxisExtreme { .. } => Ok(true),
         SemanticPredicateContract::And(list) => {

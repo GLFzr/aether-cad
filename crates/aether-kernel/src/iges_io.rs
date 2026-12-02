@@ -32,7 +32,8 @@ impl Iges53Exporter {
 
     fn push_s_line(&mut self, text: &str) {
         let idx = self.s_lines.len() + 1;
-        self.s_lines.push(format!("{:<72}S{:07}", &text[..text.len().min(72)], idx));
+        self.s_lines
+            .push(format!("{:<72}S{:07}", &text[..text.len().min(72)], idx));
     }
 
     fn push_g_line(&mut self, raw: &str) {
@@ -157,8 +158,7 @@ impl Iges53Exporter {
         for chunk in params.as_bytes().chunks(64) {
             let s = std::str::from_utf8(chunk).unwrap();
             let p_idx = self.p_lines.len() + 1;
-            self.p_lines
-                .push(format!("{:<64} {:7}P{:07}", s, de_pointer, p_idx));
+            self.p_lines.push(format!("{:<64} {:7}P{:07}", s, de_pointer, p_idx));
             count += 1;
         }
         count

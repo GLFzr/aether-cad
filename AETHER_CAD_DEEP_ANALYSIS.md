@@ -5,6 +5,8 @@
 > 分析方式：全量代码静态审计（4 条并行深读线）+ **实际编译运行验证** + 对 `exports/` 全部交付物做独立数值复核
 > 与项目自带 `AETHER_CAD_HANDOVER_REPORT.md` 的关系：本报告不引用其结论，所有数字均从磁盘产物或我实际运行的命令重新取得
 
+> **后续状态（2026-12-02）**：本报告 §8 的 P0/P1/P2 整改已由后续 Agent 团队执行，进度见 [AETHER_CAD_WORK_PLAN.md](./AETHER_CAD_WORK_PLAN.md)，最终验证见 [AETHER_CAD_REMEDIATION_REPORT.md](./AETHER_CAD_REMEDIATION_REPORT.md)。**本报告正文保持 2026-12-01 审计当时的原始结论，未按整改结果改写**（保留证据可追溯性）。
+
 ---
 
 ## 0. 结论摘要

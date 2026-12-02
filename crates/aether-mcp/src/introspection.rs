@@ -18,9 +18,7 @@ impl GeometryHealthAuditor {
         let mut issues = Vec::new();
         for snap in snapshots {
             // 1. ERR_NO_OP_BOOLEAN
-            if snap.op_kind == ConstructiveOpKind::BooleanSubtract
-                && snap.volume_delta_mm3.abs() < 1e-3
-            {
+            if snap.op_kind == ConstructiveOpKind::BooleanSubtract && snap.volume_delta_mm3.abs() < 1e-3 {
                 let z_mid = 0.5 * (snap.bbox_min_mm[2] + snap.bbox_max_mm[2]);
                 issues.push(GeometryDiagnosticIssue {
                     code: "ERR_NO_OP_BOOLEAN".into(),

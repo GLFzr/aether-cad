@@ -151,8 +151,7 @@ pub fn generate_aether_dsl(part_name: &str, features: &[RecognizedFeature]) -> S
                 .unwrap();
             }
             RecognizedFeature::FilletChain {
-                estimated_radius_mm,
-                ..
+                estimated_radius_mm, ..
             } => {
                 fillet_idx += 1;
                 writeln!(
@@ -173,7 +172,10 @@ pub fn generate_aether_dsl(part_name: &str, features: &[RecognizedFeature]) -> S
     }
 
     writeln!(pipes, ";").unwrap();
-    format!("// Decompiled from STEP B-Rep via AETHER AAG Engine\n{}\n{}", params, pipes)
+    format!(
+        "// Decompiled from STEP B-Rep via AETHER AAG Engine\n{}\n{}",
+        params, pipes
+    )
 }
 
 #[cfg(test)]
@@ -181,9 +183,7 @@ mod tests {
     use super::*;
     use crate::aag::AttributedAdjacencyGraph;
     use crate::recognizer::FeatureRecognizer;
-    use aether_contracts::{
-        EdgeConvexityTag, EdgeMetadataContract, FaceMetadataContract, SurfaceTypeTag,
-    };
+    use aether_contracts::{EdgeConvexityTag, EdgeMetadataContract, FaceMetadataContract, SurfaceTypeTag};
 
     #[test]
     fn test_aag_decompile_flange_with_circular_holes() {

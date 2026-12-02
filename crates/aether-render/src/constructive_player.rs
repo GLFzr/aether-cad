@@ -53,10 +53,7 @@ impl ConstructiveTimelinePlayer {
         }
     }
 
-    pub fn compute_dimension_leader(
-        &self,
-        snapshot: &ConstructiveStepSnapshot,
-    ) -> AnimatedDimensionLeader {
+    pub fn compute_dimension_leader(&self, snapshot: &ConstructiveStepSnapshot) -> AnimatedDimensionLeader {
         let eased = Self::ease_out_back(self.growth_progress).max(0.0);
         let bmin = snapshot.bbox_min_mm;
         let bmax = snapshot.bbox_max_mm;
@@ -64,11 +61,7 @@ impl ConstructiveTimelinePlayer {
         let cur_h = full_h * (eased as f64);
         AnimatedDimensionLeader {
             start_mm: [bmax[0] as f32 + 5.0, bmin[1] as f32, bmin[2] as f32],
-            end_mm: [
-                bmax[0] as f32 + 5.0,
-                bmin[1] as f32,
-                (bmin[2] + cur_h) as f32,
-            ],
+            end_mm: [bmax[0] as f32 + 5.0, bmin[1] as f32, (bmin[2] + cur_h) as f32],
             label: format!("{:.1} mm", cur_h),
             axis_color_rgb: [0.0, 0.88, 0.95],
         }

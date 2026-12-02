@@ -1,6 +1,6 @@
 use aether_contracts::{
-    ConstructiveOpKind, EdgeConvexityTag, EdgeMetadataContract, FaceMetadataContract,
-    SurfaceTypeTag, TessellatedSolidContract,
+    ConstructiveOpKind, EdgeConvexityTag, EdgeMetadataContract, FaceMetadataContract, SurfaceTypeTag,
+    TessellatedSolidContract,
 };
 use nalgebra::{Point3, Vector3};
 use serde::{Deserialize, Serialize};
@@ -269,15 +269,7 @@ impl BspNode {
 
         for p in polys {
             let mut coplanar_opp = Vec::new();
-            split_polygon(
-                &normal,
-                d,
-                &p,
-                &mut coplanar,
-                &mut coplanar_opp,
-                &mut front,
-                &mut back,
-            );
+            split_polygon(&normal, d, &p, &mut coplanar, &mut coplanar_opp, &mut front, &mut back);
             coplanar.extend(coplanar_opp);
         }
 
@@ -462,8 +454,7 @@ pub fn build_brep_solid_from_polys(name: &str, polys: Vec<CsgPoly>) -> BRepSolid
         v_grid.entry(key).or_default().push(c);
     }
 
-    let mut directed_edge_counts: HashMap<(usize, usize), usize> =
-        HashMap::with_capacity(raw_poly_indices.len() * 4);
+    let mut directed_edge_counts: HashMap<(usize, usize), usize> = HashMap::with_capacity(raw_poly_indices.len() * 4);
     for (_p, p_idx) in &raw_poly_indices {
         let len = p_idx.len();
         for i in 0..len {
@@ -518,13 +509,7 @@ pub fn build_brep_solid_from_polys(name: &str, polys: Vec<CsgPoly>) -> BRepSolid
                     return;
                 }
                 let vc = vertices[c];
-                if vc[0] < min_x
-                    || vc[0] > max_x
-                    || vc[1] < min_y
-                    || vc[1] > max_y
-                    || vc[2] < min_z
-                    || vc[2] > max_z
-                {
+                if vc[0] < min_x || vc[0] > max_x || vc[1] < min_y || vc[1] > max_y || vc[2] < min_z || vc[2] > max_z {
                     return;
                 }
                 let pc = Vector3::from(vc);
@@ -573,8 +558,7 @@ pub fn build_brep_solid_from_polys(name: &str, polys: Vec<CsgPoly>) -> BRepSolid
     }
 
     let mut faces = Vec::new();
-    let mut edge_adj: HashMap<(usize, usize), Vec<(u32, Vector3<f64>, usize, usize)>> =
-        HashMap::new();
+    let mut edge_adj: HashMap<(usize, usize), Vec<(u32, Vector3<f64>, usize, usize)>> = HashMap::new();
     let mut seen_tris: std::collections::HashSet<[usize; 3]> =
         std::collections::HashSet::with_capacity(vertices.len() * 2);
 
@@ -714,10 +698,7 @@ pub fn build_brep_solid_from_polys(name: &str, polys: Vec<CsgPoly>) -> BRepSolid
                     continue;
                 }
                 let key = if a < b { (a, b) } else { (b, a) };
-                edge_adj
-                    .entry(key)
-                    .or_default()
-                    .push((face_id, p.normal, a, b));
+                edge_adj.entry(key).or_default().push((face_id, p.normal, a, b));
             }
         }
 
@@ -843,8 +824,7 @@ pub fn build_brep_solid_from_polys(name: &str, polys: Vec<CsgPoly>) -> BRepSolid
     }
 
     let (vol, area, com, bmin, bmax) = compute_mass_properties(&vertices, &faces);
-    let (tri_boundary, tri_non_manifold, tri_misoriented) =
-        validate_triangle_mesh_manifold(&faces);
+    let (tri_boundary, tri_non_manifold, tri_misoriented) = validate_triangle_mesh_manifold(&faces);
     if tri_boundary > 0 || tri_non_manifold > 0 || tri_misoriented > 0 || vol <= 0.0 {
         eprintln!(
             "Watertight warning on '{}': tri_boundary={}, tri_non_manifold={}, tri_misoriented={}, poly_boundary={}, poly_non_manifold={}, signed_vol={:.2}, {} faces, {} verts",
@@ -859,11 +839,8 @@ pub fn build_brep_solid_from_polys(name: &str, polys: Vec<CsgPoly>) -> BRepSolid
             vertices.len()
         );
     }
-    let is_watertight = tri_boundary == 0
-        && tri_non_manifold == 0
-        && tri_misoriented == 0
-        && !faces.is_empty()
-        && vol > 0.0;
+    let is_watertight =
+        tri_boundary == 0 && tri_non_manifold == 0 && tri_misoriented == 0 && !faces.is_empty() && vol > 0.0;
 
     BRepSolid {
         name: name.to_string(),
@@ -912,11 +889,7 @@ pub fn validate_triangle_mesh_manifold(faces: &[BRepFace]) -> (usize, usize, usi
     (boundary, non_manifold, misoriented)
 }
 
-fn ear_clip_3d_polygon(
-    idx: &[usize],
-    vertices: &[[f64; 3]],
-    normal: &Vector3<f64>,
-) -> Option<Vec<[usize; 3]>> {
+fn ear_clip_3d_polygon(idx: &[usize], vertices: &[[f64; 3]], normal: &Vector3<f64>) -> Option<Vec<[usize; 3]>> {
     if idx.len() < 3 {
         return None;
     }
@@ -987,10 +960,7 @@ fn ear_clip_3d_polygon(
 }
 
 /// Divergence Theorem mass properties over closed triangle surface mesh.
-pub fn compute_mass_properties(
-    vertices: &[[f64; 3]],
-    faces: &[BRepFace],
-) -> (f64, f64, [f64; 3], [f64; 3], [f64; 3]) {
+pub fn compute_mass_properties(vertices: &[[f64; 3]], faces: &[BRepFace]) -> (f64, f64, [f64; 3], [f64; 3], [f64; 3]) {
     let mut vol6 = 0.0;
     let mut area_sum = 0.0;
     let mut weighted_com = Vector3::zeros();
@@ -1071,36 +1041,20 @@ pub fn make_box_brep(dx: f64, dy: f64, dz: f64, feature_tag: &str) -> BRepSolid 
     solid
 }
 
-pub fn make_cylinder_brep(
-    radius: f64,
-    height: f64,
-    center: [f64; 3],
-    axis: [f64; 3],
-    feature_tag: &str,
-) -> BRepSolid {
+pub fn make_cylinder_brep(radius: f64, height: f64, center: [f64; 3], axis: [f64; 3], feature_tag: &str) -> BRepSolid {
     let ax_raw = Vector3::from(axis);
     let z = if ax_raw.norm_squared() > 1e-16 {
         ax_raw.normalize()
     } else {
         Vector3::z()
     };
-    let hint = if z.x.abs() < 0.9 {
-        Vector3::x()
-    } else {
-        Vector3::y()
-    };
+    let hint = if z.x.abs() < 0.9 { Vector3::x() } else { Vector3::y() };
     let x = (hint - z * hint.dot(&z)).normalize();
     let y = z.cross(&x).normalize();
     let base = Vector3::from(center);
 
     let placement = crate::exact_brep::Axis2Placement3D::new(Point3::from(base), z, x);
-    let exact = ExactManifoldSolidBRep::make_exact_cylinder(
-        radius,
-        height,
-        placement,
-        feature_tag,
-        feature_tag,
-    );
+    let exact = ExactManifoldSolidBRep::make_exact_cylinder(radius, height, placement, feature_tag, feature_tag);
 
     let segs = 40usize;
     let mut bot_ring = Vec::with_capacity(segs);
@@ -1190,11 +1144,7 @@ pub fn extrude_polygon_brep(
         return Err("Extrude polygon requires at least 3 points".into());
     }
     let z = Vector3::from(plane_normal).normalize();
-    let hint = if z.x.abs() < 0.9 {
-        Vector3::x()
-    } else {
-        Vector3::y()
-    };
+    let hint = if z.x.abs() < 0.9 { Vector3::x() } else { Vector3::y() };
     let x = (hint - z * hint.dot(&z)).normalize();
     let y = z.cross(&x).normalize();
     let orig = Vector3::from(plane_origin);
@@ -1223,16 +1173,12 @@ pub fn extrude_polygon_brep(
         let e2 = nalgebra::Vector2::new(p_next[0] - p[0], p_next[1] - p[1]);
         let out1 = nalgebra::Vector2::new(e1.y, -e1.x);
         let out2 = nalgebra::Vector2::new(e2.y, -e2.x);
-        let bis = (out1.try_normalize(1e-12).unwrap_or_default()
-            + out2.try_normalize(1e-12).unwrap_or_default())
-        .try_normalize(1e-12)
-        .unwrap_or_default();
+        let bis = (out1.try_normalize(1e-12).unwrap_or_default() + out2.try_normalize(1e-12).unwrap_or_default())
+            .try_normalize(1e-12)
+            .unwrap_or_default();
 
         let b = orig + x * p[0] + y * p[1];
-        let t = orig
-            + x * (p[0] - bis.x * draft_offset)
-            + y * (p[1] - bis.y * draft_offset)
-            + z * distance;
+        let t = orig + x * (p[0] - bis.x * draft_offset) + y * (p[1] - bis.y * draft_offset) + z * distance;
         bot_3d.push(b);
         top_3d.push(t);
     }
@@ -1344,14 +1290,9 @@ pub fn boolean_brep_fast(
 ) -> Result<(BRepSolid, Option<BRepSolid>), String> {
     let (mut res_solid, ghost) = boolean_brep_bsp(base, tool, op, feature_tag, with_ghost)?;
     if let (Some(ea), Some(eb)) = (&base.exact_brep, &tool.exact_brep) {
-        if crate::exact_boolean::is_pure_planar_exact_brep(ea)
-            && crate::exact_boolean::is_pure_planar_exact_brep(eb)
-        {
-            res_solid.exact_brep =
-                crate::exact_boolean::coalesce_solid_to_exact_brep(&res_solid, feature_tag);
-        } else if let Ok((exact_res, _)) =
-            crate::exact_boolean::boolean_exact_brep(ea, eb, op, feature_tag)
-        {
+        if crate::exact_boolean::is_pure_planar_exact_brep(ea) && crate::exact_boolean::is_pure_planar_exact_brep(eb) {
+            res_solid.exact_brep = crate::exact_boolean::coalesce_solid_to_exact_brep(&res_solid, feature_tag);
+        } else if let Ok((exact_res, _)) = crate::exact_boolean::boolean_exact_brep(ea, eb, op, feature_tag) {
             if !exact_res.faces.is_empty() {
                 res_solid.exact_brep = Some(exact_res);
             }
@@ -1416,8 +1357,7 @@ pub(crate) fn boolean_brep_bsp(
                     .map(|u| invert_polys(&u))
                     .unwrap_or_default();
                 if !ghost_polys.is_empty() {
-                    let gs =
-                        build_brep_solid_from_polys(&format!("{}_ghost", feature_tag), ghost_polys);
+                    let gs = build_brep_solid_from_polys(&format!("{}_ghost", feature_tag), ghost_polys);
                     if gs.volume_mm3 > 1e-6 {
                         Some(gs)
                     } else {
@@ -1447,8 +1387,7 @@ pub(crate) fn boolean_brep_bsp(
                 let mut res_polys = a_far;
                 res_polys.extend(b_polys.clone());
                 let res_solid = build_brep_solid_from_polys(feature_tag, res_polys);
-                let ghost =
-                    build_brep_solid_from_polys(&format!("{}_ghost", feature_tag), b_polys);
+                let ghost = build_brep_solid_from_polys(&format!("{}_ghost", feature_tag), b_polys);
                 return Ok((res_solid, Some(ghost)));
             }
             let bsp_a_full = BspNode::build(a_polys.clone()).ok_or("Base solid empty")?;
@@ -1597,16 +1536,13 @@ mod tests {
     #[test]
     fn test_knuckle_carrier_union_and_shutline_split_are_watertight() {
         let box_raw = make_box_brep(88.0, 45.0, 200.0, "kn");
-        let kn0 =
-            crate::exact_features::translate_brep_solid(&box_raw, [-44.0, -22.5, -108.0], "kn");
-        let carrier =
-            make_cylinder_brep(56.0, 46.0, [0.0, -23.0, 0.0], [0.0, 1.0, 0.0], "carrier");
+        let kn0 = crate::exact_features::translate_brep_solid(&box_raw, [-44.0, -22.5, -108.0], "kn");
+        let carrier = make_cylinder_brep(56.0, 46.0, [0.0, -23.0, 0.0], [0.0, 1.0, 0.0], "carrier");
         let kn1 = boolean_brep_fast(&kn0, &carrier, ConstructiveOpKind::BooleanUnion, "kn", false)
             .unwrap()
             .0;
         let neck_raw = make_box_brep(52.0, 66.0, 68.0, "neck");
-        let neck =
-            crate::exact_features::translate_brep_solid(&neck_raw, [-26.0, -4.0, 24.0], "neck");
+        let neck = crate::exact_features::translate_brep_solid(&neck_raw, [-26.0, -4.0, 24.0], "neck");
         let kn = boolean_brep_fast(&kn1, &neck, ConstructiveOpKind::BooleanUnion, "kn", false)
             .unwrap()
             .0;
@@ -1634,17 +1570,9 @@ mod tests {
             ],
         ];
         let guide_rails = vec![vec![[0.0, 0.0, 30.0], [60.0, 0.0, 44.0], [120.0, 0.0, 34.0]]];
-        let guided =
-            crate::class_a_surf::loft_with_guide_curves(&sections, &guide_rails, "guided_body")
-                .unwrap();
-        let split = crate::class_a_surf::split_solid_along_x_shutline(
-            &guided,
-            60.0,
-            2.5,
-            "front_fender",
-            "door_shell",
-        )
-        .unwrap();
+        let guided = crate::class_a_surf::loft_with_guide_curves(&sections, &guide_rails, "guided_body").unwrap();
+        let split = crate::class_a_surf::split_solid_along_x_shutline(&guided, 60.0, 2.5, "front_fender", "door_shell")
+            .unwrap();
         assert!(split.negative_side.is_watertight);
         assert!(split.positive_side.is_watertight);
 
@@ -1656,10 +1584,19 @@ mod tests {
             70.0,
             0.0,
             "Rocker_Sill",
-        ).unwrap();
+        )
+        .unwrap();
         let sill0 = crate::exact_tessellator::tessellate_exact_brep_to_solid(&sill_exact);
         let hole = make_cylinder_brep(24.0, 90.0, [1445.0, -45.0, 184.0], [0.0, 1.0, 0.0], "Sill_Hole");
-        let sill1 = boolean_brep_fast(&sill0, &hole, ConstructiveOpKind::BooleanSubtract, "Sill_Lighten_0", false).unwrap().0;
+        let sill1 = boolean_brep_fast(
+            &sill0,
+            &hole,
+            ConstructiveOpKind::BooleanSubtract,
+            "Sill_Lighten_0",
+            false,
+        )
+        .unwrap()
+        .0;
         assert!(sill0.is_watertight);
         assert!(hole.is_watertight);
         assert!(sill1.is_watertight);
@@ -1803,18 +1740,44 @@ mod tests {
 
         // 7. Thickened Class-A bucket seat matches CATIA STEP volume (11,250,018.18 mm^3) within 0.1%
         let seat_u_secs = vec![
-            vec![[0.0, -210.0, 35.0], [0.0, -135.0, 5.0], [0.0, 0.0, 0.0], [0.0, 135.0, 5.0], [0.0, 210.0, 35.0]],
-            vec![[220.0, -205.0, 45.0], [220.0, -135.0, 12.0], [220.0, 0.0, 8.0], [220.0, 135.0, 12.0], [220.0, 205.0, 45.0]],
-            vec![[420.0, -200.0, 85.0], [420.0, -135.0, 45.0], [420.0, 0.0, 40.0], [420.0, 135.0, 45.0], [420.0, 200.0, 85.0]],
-            vec![[505.0, -195.0, 310.0], [495.0, -125.0, 310.0], [490.0, 0.0, 310.0], [495.0, 125.0, 310.0], [505.0, 195.0, 310.0]],
-            vec![[580.0, -145.0, 585.0], [575.0, -85.0, 585.0], [570.0, 0.0, 585.0], [575.0, 85.0, 585.0], [580.0, 145.0, 585.0]],
+            vec![
+                [0.0, -210.0, 35.0],
+                [0.0, -135.0, 5.0],
+                [0.0, 0.0, 0.0],
+                [0.0, 135.0, 5.0],
+                [0.0, 210.0, 35.0],
+            ],
+            vec![
+                [220.0, -205.0, 45.0],
+                [220.0, -135.0, 12.0],
+                [220.0, 0.0, 8.0],
+                [220.0, 135.0, 12.0],
+                [220.0, 205.0, 45.0],
+            ],
+            vec![
+                [420.0, -200.0, 85.0],
+                [420.0, -135.0, 45.0],
+                [420.0, 0.0, 40.0],
+                [420.0, 135.0, 45.0],
+                [420.0, 200.0, 85.0],
+            ],
+            vec![
+                [505.0, -195.0, 310.0],
+                [495.0, -125.0, 310.0],
+                [490.0, 0.0, 310.0],
+                [495.0, 125.0, 310.0],
+                [505.0, 195.0, 310.0],
+            ],
+            vec![
+                [580.0, -145.0, 585.0],
+                [575.0, -85.0, 585.0],
+                [570.0, 0.0, 585.0],
+                [575.0, 85.0, 585.0],
+                [580.0, 145.0, 585.0],
+            ],
         ];
-        let seat_sheet =
-            crate::class_a_surf::GsdSurfaceSheet::from_loft_sections("Seat", &seat_u_secs, 3, 3)
-                .unwrap();
-        let seat =
-            crate::class_a_surf::exact_thicken_sheet_to_solid(&seat_sheet, 28.0, 18, 18, "seat")
-                .unwrap();
+        let seat_sheet = crate::class_a_surf::GsdSurfaceSheet::from_loft_sections("Seat", &seat_u_secs, 3, 3).unwrap();
+        let seat = crate::class_a_surf::exact_thicken_sheet_to_solid(&seat_sheet, 28.0, 18, 18, "seat").unwrap();
         assert!(seat.is_watertight);
         seat.exact_brep
             .as_ref()

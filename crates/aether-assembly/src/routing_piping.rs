@@ -1,6 +1,6 @@
 use aether_kernel::exact_brep::{
-    Axis2Placement3D, ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D, TopoAdvancedFace,
-    TopoEdge, TopoLoop, TopoOrientedCoEdge, TopoShell, TopoVertex,
+    Axis2Placement3D, ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D, TopoAdvancedFace, TopoEdge, TopoLoop,
+    TopoOrientedCoEdge, TopoShell, TopoVertex,
 };
 use nalgebra::{Point3, Vector3};
 use serde::{Deserialize, Serialize};

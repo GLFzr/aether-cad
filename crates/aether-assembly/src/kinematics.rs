@@ -135,11 +135,7 @@ impl MechanismAssembly {
             .map(|b| b.name.clone())
             .unwrap_or_else(|| "Slider".to_string());
         let (local_min, local_max, slider_origin) = match slider_body {
-            Some(b) => (
-                b.bbox_local_min,
-                b.bbox_local_max,
-                Vector3::from(b.world_origin),
-            ),
+            Some(b) => (b.bbox_local_min, b.bbox_local_max, Vector3::from(b.world_origin)),
             None => ([-5.0; 3], [5.0; 3], Vector3::zeros()),
         };
         // Direction of travel comes from the slider's prismatic joint, not from the
@@ -217,8 +213,7 @@ impl MechanismAssembly {
                     });
                     min_clearance = min_clearance.min(0.0);
                 } else {
-                    min_clearance =
-                        min_clearance.min(aabb_separation_distance(s_min, s_max, o_min, o_max));
+                    min_clearance = min_clearance.min(aabb_separation_distance(s_min, s_max, o_min, o_max));
                 }
             }
         }
@@ -251,12 +246,7 @@ impl MechanismAssembly {
     }
 }
 
-fn aabb_overlap_depth(
-    a_min: [f64; 3],
-    a_max: [f64; 3],
-    b_min: [f64; 3],
-    b_max: [f64; 3],
-) -> Option<f64> {
+fn aabb_overlap_depth(a_min: [f64; 3], a_max: [f64; 3], b_min: [f64; 3], b_max: [f64; 3]) -> Option<f64> {
     let mut min_pen = f64::INFINITY;
     for i in 0..3 {
         let overlap = a_max[i].min(b_max[i]) - a_min[i].max(b_min[i]);
@@ -270,17 +260,10 @@ fn aabb_overlap_depth(
 
 /// Euclidean distance between two disjoint axis-aligned boxes (0 when they touch
 /// or overlap).
-fn aabb_separation_distance(
-    a_min: [f64; 3],
-    a_max: [f64; 3],
-    b_min: [f64; 3],
-    b_max: [f64; 3],
-) -> f64 {
+fn aabb_separation_distance(a_min: [f64; 3], a_max: [f64; 3], b_min: [f64; 3], b_max: [f64; 3]) -> f64 {
     let mut sum = 0.0;
     for i in 0..3 {
-        let gap = (b_min[i] - a_max[i])
-            .max(a_min[i] - b_max[i])
-            .max(0.0);
+        let gap = (b_min[i] - a_max[i]).max(a_min[i] - b_max[i]).max(0.0);
         sum += gap * gap;
     }
     sum.sqrt()
@@ -388,10 +371,7 @@ mod tests {
             sim.clashes
         );
     }
-    fn crank_slider_with(
-        slider_origin: [f64; 3],
-        slide_axis: [f64; 3],
-    ) -> (MechanismAssembly, usize) {
+    fn crank_slider_with(slider_origin: [f64; 3], slide_axis: [f64; 3]) -> (MechanismAssembly, usize) {
         let mut asm = MechanismAssembly {
             crank_len_mm: 40.0,
             rod_len_mm: 120.0,
@@ -464,12 +444,7 @@ mod tests {
         (asm, slider)
     }
 
-    fn add_obstacle(
-        asm: &mut MechanismAssembly,
-        name: &str,
-        min: [f64; 3],
-        max: [f64; 3],
-    ) -> usize {
+    fn add_obstacle(asm: &mut MechanismAssembly, name: &str, min: [f64; 3], max: [f64; 3]) -> usize {
         asm.add_body(RigidBodyPart {
             id: 0,
             name: name.into(),
@@ -541,5 +516,4 @@ mod tests {
         // and could never touch the obstacle at Z in [-88..-84].
         assert_eq!(sim.min_clearance_mm, 0.0);
     }
-
 }

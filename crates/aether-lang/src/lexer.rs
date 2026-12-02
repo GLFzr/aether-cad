@@ -7,26 +7,26 @@ pub enum TokenKind {
     Number { value: f64, unit: PhysicalUnit },
     Tolerance { value: f64, unit: PhysicalUnit },
     At,
-    Pipe,       // |>
-    Arrow,      // ->
-    Plus,       // +
-    Minus,      // -
-    Star,       // *
-    Slash,      // /
-    Eq,         // =
-    Tilde,      // ~
-    AndAnd,     // &&
-    OrOr,       // ||
-    Bang,       // !
-    Comma,      // ,
-    Semi,       // ;
-    Colon,      // :
-    LParen,     // (
-    RParen,     // )
-    LBrace,     // {
-    RBrace,     // }
-    LBracket,   // [
-    RBracket,   // ]
+    Pipe,     // |>
+    Arrow,    // ->
+    Plus,     // +
+    Minus,    // -
+    Star,     // *
+    Slash,    // /
+    Eq,       // =
+    Tilde,    // ~
+    AndAnd,   // &&
+    OrOr,     // ||
+    Bang,     // !
+    Comma,    // ,
+    Semi,     // ;
+    Colon,    // :
+    LParen,   // (
+    RParen,   // )
+    LBrace,   // {
+    RBrace,   // }
+    LBracket, // [
+    RBracket, // ]
     Eof,
 }
 

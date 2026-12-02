@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, HashMap};
 
 use crate::brep::{boolean_brep_bsp, BRepSolid};
 use crate::exact_brep::{
-    Axis2Placement3D, ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D, ParametricCurve2D,
-    TopoAdvancedFace, TopoEdge, TopoLoop, TopoOrientedCoEdge, TopoShell, TopoVertex,
+    Axis2Placement3D, ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D, ParametricCurve2D, TopoAdvancedFace,
+    TopoEdge, TopoLoop, TopoOrientedCoEdge, TopoShell, TopoVertex,
 };
 use crate::exact_tessellator::{project_point_to_uv, tessellate_exact_brep_to_solid};
 use crate::ssi_fillet::SurfaceSurfaceIntersector;
@@ -34,10 +34,7 @@ pub enum SurfaceIntersectionCurve {
 }
 
 /// Compute exact analytical or 4D SSI intersection curve between two `ExactSurface3D` surfaces.
-pub fn intersect_exact_surfaces(
-    s1: &ExactSurface3D,
-    s2: &ExactSurface3D,
-) -> Option<SurfaceIntersectionCurve> {
+pub fn intersect_exact_surfaces(s1: &ExactSurface3D, s2: &ExactSurface3D) -> Option<SurfaceIntersectionCurve> {
     match (s1, s2) {
         (ExactSurface3D::Plane { placement: p1 }, ExactSurface3D::Plane { placement: p2 }) => {
             let n1 = p1.axis_z;
@@ -58,14 +55,8 @@ pub fn intersect_exact_surfaces(
                 p1: pt + dir_u * 1000.0,
             })
         }
-        (
-            ExactSurface3D::Plane { placement: pl },
-            ExactSurface3D::Cylindrical { placement: cyl, radius },
-        )
-        | (
-            ExactSurface3D::Cylindrical { placement: cyl, radius },
-            ExactSurface3D::Plane { placement: pl },
-        ) => {
+        (ExactSurface3D::Plane { placement: pl }, ExactSurface3D::Cylindrical { placement: cyl, radius })
+        | (ExactSurface3D::Cylindrical { placement: cyl, radius }, ExactSurface3D::Plane { placement: pl }) => {
             let cos_ang = pl.axis_z.dot(&cyl.axis_z).abs();
             if cos_ang > 1.0 - 1e-7 {
                 // Perpendicular cut -> exact Circle
@@ -166,8 +157,7 @@ pub fn boolean_exact_brep(
         let tool_s = tessellate_exact_brep_to_solid(tool);
         let (res_s, ghost_s) = boolean_brep_bsp(&base_s, &tool_s, op, feature_tag, true)?;
         if let Some(exact_res) = coalesce_solid_to_exact_brep(&res_s, feature_tag) {
-            let exact_ghost =
-                ghost_s.and_then(|g| coalesce_solid_to_exact_brep(&g, &format!("{}_ghost", feature_tag)));
+            let exact_ghost = ghost_s.and_then(|g| coalesce_solid_to_exact_brep(&g, &format!("{}_ghost", feature_tag)));
             return Ok((exact_res, exact_ghost));
         }
     }
@@ -254,11 +244,7 @@ fn subtract_cylinder_from_exact_brep(
     if z_hi <= z_lo + 1e-6 {
         return Ok((base.clone(), None));
     }
-    if bx_max < -radius - 1e-5
-        || bx_min > radius + 1e-5
-        || by_max < -radius - 1e-5
-        || by_min > radius + 1e-5
-    {
+    if bx_max < -radius - 1e-5 || bx_min > radius + 1e-5 || by_max < -radius - 1e-5 || by_min > radius + 1e-5 {
         return Ok((base.clone(), None));
     }
 
@@ -311,11 +297,8 @@ fn subtract_cylinder_from_exact_brep(
                 if !point_and_disk_inside_plane_outer_loop(&face, &out.edges, uv_center, radius) {
                     continue;
                 }
-                let curve_place = Axis2Placement3D::new(
-                    center_on_plane,
-                    cyl_place_raw.axis_z,
-                    cyl_place_raw.ref_direction_x,
-                );
+                let curve_place =
+                    Axis2Placement3D::new(center_on_plane, cyl_place_raw.axis_z, cyl_place_raw.ref_direction_x);
                 let seam_pt = center_on_plane + cyl_place_raw.ref_direction_x * radius;
                 plane_cuts.push(PlaneCut {
                     fid,
@@ -438,7 +421,12 @@ fn subtract_cylinder_from_exact_brep(
             && (cut.plane_place.ref_direction_x - cyl_place.ref_direction_x).norm() < 1e-6
         {
             Some(ParametricCurve2D::Circle2D {
-                center: project_point_to_uv(&ExactSurface3D::Plane { placement: cut.plane_place }, cut.center),
+                center: project_point_to_uv(
+                    &ExactSurface3D::Plane {
+                        placement: cut.plane_place,
+                    },
+                    cut.center,
+                ),
                 radius,
             })
         } else {
@@ -498,7 +486,9 @@ fn subtract_cylinder_from_exact_brep(
             &mut next_fid,
             &mut next_lid,
             feature_tag,
-        ).is_some() {
+        )
+        .is_some()
+        {
             let ghost = ExactManifoldSolidBRep::make_exact_cylinder(
                 radius,
                 z_hi - z_lo,
@@ -557,11 +547,7 @@ fn subtract_cylinder_from_exact_brep(
             TopoAdvancedFace {
                 id: floor_fid,
                 surface: ExactSurface3D::Plane {
-                    placement: Axis2Placement3D::new(
-                        p_bot,
-                        cyl_place.axis_z,
-                        cyl_place.ref_direction_x,
-                    ),
+                    placement: Axis2Placement3D::new(p_bot, cyl_place.axis_z, cyl_place.ref_direction_x),
                 },
                 same_sense: true,
                 bounds: vec![TopoLoop {
@@ -626,11 +612,7 @@ fn subtract_cylinder_from_exact_brep(
             TopoAdvancedFace {
                 id: ceil_fid,
                 surface: ExactSurface3D::Plane {
-                    placement: Axis2Placement3D::new(
-                        p_top,
-                        cyl_place.axis_z,
-                        cyl_place.ref_direction_x,
-                    ),
+                    placement: Axis2Placement3D::new(p_top, cyl_place.axis_z, cyl_place.ref_direction_x),
                 },
                 same_sense: false,
                 bounds: vec![TopoLoop {
@@ -786,7 +768,11 @@ fn try_cross_cylinder_exact_trim(
     let mut target_cyl1: Option<(u32, Axis2Placement3D, f64)> = None;
 
     for (&fid, face) in &out.faces {
-        if let ExactSurface3D::Cylindrical { placement: c1, radius: r1 } = face.surface {
+        if let ExactSurface3D::Cylindrical {
+            placement: c1,
+            radius: r1,
+        } = face.surface
+        {
             let d1 = c1.axis_z.normalize();
             if d1.dot(&d2).abs() > 0.25 {
                 continue;
@@ -862,8 +848,22 @@ fn try_cross_cylinder_exact_trim(
         *next_vid += 1;
         let vb = *next_vid;
         *next_vid += 1;
-        out.vertices.insert(va, TopoVertex { id: va, point: p_la, tolerance: 1e-6 });
-        out.vertices.insert(vb, TopoVertex { id: vb, point: p_lb, tolerance: 1e-6 });
+        out.vertices.insert(
+            va,
+            TopoVertex {
+                id: va,
+                point: p_la,
+                tolerance: 1e-6,
+            },
+        );
+        out.vertices.insert(
+            vb,
+            TopoVertex {
+                id: vb,
+                point: p_lb,
+                tolerance: 1e-6,
+            },
+        );
 
         let n_arc = 17usize;
         let mut pts_l1 = Vec::with_capacity(n_arc);
@@ -880,15 +880,23 @@ fn try_cross_cylinder_exact_trim(
             pts_l2.push(pl2);
             pts_r2.push(pr2);
         }
-        pts_l1[0] = p_la; pts_l1[n_arc - 1] = p_lb;
-        pts_r1[0] = p_la; pts_r1[n_arc - 1] = p_lb;
-        pts_l2[0] = p_lb; pts_l2[n_arc - 1] = p_la;
-        pts_r2[0] = p_lb; pts_r2[n_arc - 1] = p_la;
+        pts_l1[0] = p_la;
+        pts_l1[n_arc - 1] = p_lb;
+        pts_r1[0] = p_la;
+        pts_r1[n_arc - 1] = p_lb;
+        pts_l2[0] = p_lb;
+        pts_l2[n_arc - 1] = p_la;
+        pts_r2[0] = p_lb;
+        pts_r2[n_arc - 1] = p_la;
 
-        let e_l1 = *next_eid; *next_eid += 1;
-        let e_l2 = *next_eid; *next_eid += 1;
-        let e_r1 = *next_eid; *next_eid += 1;
-        let e_r2 = *next_eid; *next_eid += 1;
+        let e_l1 = *next_eid;
+        *next_eid += 1;
+        let e_l2 = *next_eid;
+        *next_eid += 1;
+        let e_r1 = *next_eid;
+        *next_eid += 1;
+        let e_r2 = *next_eid;
+        *next_eid += 1;
         for (eid, sv, ev, pts) in [
             (e_l1, va, vb, &pts_l1),
             (e_l2, vb, va, &pts_l2),
@@ -912,7 +920,8 @@ fn try_cross_cylinder_exact_trim(
         }
 
         // Connect outer aperture vertices (v_lo / v_hi) along cylinder rulings to saddle seams
-        let e_seam_l = *next_eid; *next_eid += 1;
+        let e_seam_l = *next_eid;
+        *next_eid += 1;
         let (v_saddle_l, v_saddle_r) = if (cyl2.ref_direction_x - u2).norm() < 1e-5 {
             (va, va)
         } else {
@@ -936,7 +945,8 @@ fn try_cross_cylinder_exact_trim(
                 provenance_feature: feature_tag.to_string(),
             },
         );
-        let e_seam_r = *next_eid; *next_eid += 1;
+        let e_seam_r = *next_eid;
+        *next_eid += 1;
         let len_r = (out.vertices[&v_hi].point - out.vertices[&v_saddle_r].point).norm();
         out.edges.insert(
             e_seam_r,
@@ -957,15 +967,25 @@ fn try_cross_cylinder_exact_trim(
         );
 
         // Insert 2 exact inner saddle loops onto existing bore cyl1
-        let lid_c1_l = *next_lid; *next_lid += 1;
-        let lid_c1_r = *next_lid; *next_lid += 1;
+        let lid_c1_l = *next_lid;
+        *next_lid += 1;
+        let lid_c1_r = *next_lid;
+        *next_lid += 1;
         if let Some(fc1) = out.faces.get_mut(&fid_c1) {
             fc1.bounds.push(TopoLoop {
                 id: lid_c1_l,
                 is_outer_bound: false,
                 coedges: vec![
-                    TopoOrientedCoEdge { edge_id: e_l1, orientation: true, pcurve_uv: None },
-                    TopoOrientedCoEdge { edge_id: e_l2, orientation: true, pcurve_uv: None },
+                    TopoOrientedCoEdge {
+                        edge_id: e_l1,
+                        orientation: true,
+                        pcurve_uv: None,
+                    },
+                    TopoOrientedCoEdge {
+                        edge_id: e_l2,
+                        orientation: true,
+                        pcurve_uv: None,
+                    },
                 ],
                 orientation: true,
             });
@@ -973,8 +993,16 @@ fn try_cross_cylinder_exact_trim(
                 id: lid_c1_r,
                 is_outer_bound: false,
                 coedges: vec![
-                    TopoOrientedCoEdge { edge_id: e_r2, orientation: false, pcurve_uv: None },
-                    TopoOrientedCoEdge { edge_id: e_r1, orientation: false, pcurve_uv: None },
+                    TopoOrientedCoEdge {
+                        edge_id: e_r2,
+                        orientation: false,
+                        pcurve_uv: None,
+                    },
+                    TopoOrientedCoEdge {
+                        edge_id: e_r1,
+                        orientation: false,
+                        pcurve_uv: None,
+                    },
                 ],
                 orientation: true,
             });
@@ -983,19 +1011,28 @@ fn try_cross_cylinder_exact_trim(
         // Add trimmed Left & Right X-bore Cylindrical Sleeve Faces
         let v_lo_z = (out.edges[&e_seam_l].curve_3d.evaluate_d1(0.0).0 - cyl2.location).dot(&d2);
         let v_r0_z = (out.edges[&e_seam_r].curve_3d.evaluate_d1(0.0).0 - cyl2.location).dot(&d2);
-        let fid_l = *next_fid; *next_fid += 1;
-        let lid_l = *next_lid; *next_lid += 1;
+        let fid_l = *next_fid;
+        *next_fid += 1;
+        let lid_l = *next_lid;
+        *next_lid += 1;
         out.faces.insert(
             fid_l,
             TopoAdvancedFace {
                 id: fid_l,
-                surface: ExactSurface3D::Cylindrical { placement: cyl2, radius: r2 },
+                surface: ExactSurface3D::Cylindrical {
+                    placement: cyl2,
+                    radius: r2,
+                },
                 same_sense: false,
                 bounds: vec![TopoLoop {
                     id: lid_l,
                     is_outer_bound: true,
                     coedges: vec![
-                        TopoOrientedCoEdge { edge_id: eid_lo, orientation: true, pcurve_uv: None },
+                        TopoOrientedCoEdge {
+                            edge_id: eid_lo,
+                            orientation: true,
+                            pcurve_uv: None,
+                        },
                         TopoOrientedCoEdge {
                             edge_id: e_seam_l,
                             orientation: true,
@@ -1004,8 +1041,16 @@ fn try_cross_cylinder_exact_trim(
                                 dir: Vector2::new(0.0, 1.0),
                             }),
                         },
-                        TopoOrientedCoEdge { edge_id: e_l2, orientation: false, pcurve_uv: None },
-                        TopoOrientedCoEdge { edge_id: e_l1, orientation: false, pcurve_uv: None },
+                        TopoOrientedCoEdge {
+                            edge_id: e_l2,
+                            orientation: false,
+                            pcurve_uv: None,
+                        },
+                        TopoOrientedCoEdge {
+                            edge_id: e_l1,
+                            orientation: false,
+                            pcurve_uv: None,
+                        },
                         TopoOrientedCoEdge {
                             edge_id: e_seam_l,
                             orientation: false,
@@ -1023,20 +1068,33 @@ fn try_cross_cylinder_exact_trim(
         );
         out.outer_shell.face_ids.push(fid_l);
 
-        let fid_r = *next_fid; *next_fid += 1;
-        let lid_r = *next_lid; *next_lid += 1;
+        let fid_r = *next_fid;
+        *next_fid += 1;
+        let lid_r = *next_lid;
+        *next_lid += 1;
         out.faces.insert(
             fid_r,
             TopoAdvancedFace {
                 id: fid_r,
-                surface: ExactSurface3D::Cylindrical { placement: cyl2, radius: r2 },
+                surface: ExactSurface3D::Cylindrical {
+                    placement: cyl2,
+                    radius: r2,
+                },
                 same_sense: false,
                 bounds: vec![TopoLoop {
                     id: lid_r,
                     is_outer_bound: true,
                     coedges: vec![
-                        TopoOrientedCoEdge { edge_id: e_r1, orientation: true, pcurve_uv: None },
-                        TopoOrientedCoEdge { edge_id: e_r2, orientation: true, pcurve_uv: None },
+                        TopoOrientedCoEdge {
+                            edge_id: e_r1,
+                            orientation: true,
+                            pcurve_uv: None,
+                        },
+                        TopoOrientedCoEdge {
+                            edge_id: e_r2,
+                            orientation: true,
+                            pcurve_uv: None,
+                        },
                         TopoOrientedCoEdge {
                             edge_id: e_seam_r,
                             orientation: true,
@@ -1045,7 +1103,11 @@ fn try_cross_cylinder_exact_trim(
                                 dir: Vector2::new(0.0, 1.0),
                             }),
                         },
-                        TopoOrientedCoEdge { edge_id: eid_hi, orientation: false, pcurve_uv: None },
+                        TopoOrientedCoEdge {
+                            edge_id: eid_hi,
+                            orientation: false,
+                            pcurve_uv: None,
+                        },
                         TopoOrientedCoEdge {
                             edge_id: e_seam_r,
                             orientation: false,
@@ -1064,10 +1126,26 @@ fn try_cross_cylinder_exact_trim(
         out.outer_shell.face_ids.push(fid_r);
     } else {
         // Strictly smaller cross-bore (r2 < r1): two disjoint closed B-spline saddle loops
-        let vl0 = *next_vid; *next_vid += 1;
-        let vr0 = *next_vid; *next_vid += 1;
-        out.vertices.insert(vl0, TopoVertex { id: vl0, point: p_l0, tolerance: 1e-6 });
-        out.vertices.insert(vr0, TopoVertex { id: vr0, point: p_r0, tolerance: 1e-6 });
+        let vl0 = *next_vid;
+        *next_vid += 1;
+        let vr0 = *next_vid;
+        *next_vid += 1;
+        out.vertices.insert(
+            vl0,
+            TopoVertex {
+                id: vl0,
+                point: p_l0,
+                tolerance: 1e-6,
+            },
+        );
+        out.vertices.insert(
+            vr0,
+            TopoVertex {
+                id: vr0,
+                point: p_r0,
+                tolerance: 1e-6,
+            },
+        );
 
         let n_loop = 37usize;
         let mut pts_l = Vec::with_capacity(n_loop);
@@ -1078,11 +1156,15 @@ fn try_cross_cylinder_exact_trim(
             pts_l.push(pl);
             pts_r.push(pr);
         }
-        pts_l[0] = p_l0; pts_l[n_loop - 1] = p_l0;
-        pts_r[0] = p_r0; pts_r[n_loop - 1] = p_r0;
+        pts_l[0] = p_l0;
+        pts_l[n_loop - 1] = p_l0;
+        pts_r[0] = p_r0;
+        pts_r[n_loop - 1] = p_r0;
 
-        let es_l = *next_eid; *next_eid += 1;
-        let es_r = *next_eid; *next_eid += 1;
+        let es_l = *next_eid;
+        *next_eid += 1;
+        let es_r = *next_eid;
+        *next_eid += 1;
         out.edges.insert(
             es_l,
             TopoEdge {
@@ -1112,14 +1194,18 @@ fn try_cross_cylinder_exact_trim(
             },
         );
 
-        let e_seam_l = *next_eid; *next_eid += 1;
+        let e_seam_l = *next_eid;
+        *next_eid += 1;
         out.edges.insert(
             e_seam_l,
             TopoEdge {
                 id: e_seam_l,
                 start_vertex_id: v_lo,
                 end_vertex_id: vl0,
-                curve_3d: ExactCurve3D::Line { origin: out.vertices[&v_lo].point, dir: d2 },
+                curve_3d: ExactCurve3D::Line {
+                    origin: out.vertices[&v_lo].point,
+                    dir: d2,
+                },
                 t_start: 0.0,
                 t_end: (p_l0 - out.vertices[&v_lo].point).norm(),
                 same_sense: true,
@@ -1127,7 +1213,8 @@ fn try_cross_cylinder_exact_trim(
                 provenance_feature: feature_tag.to_string(),
             },
         );
-        let e_seam_r = *next_eid; *next_eid += 1;
+        let e_seam_r = *next_eid;
+        *next_eid += 1;
         out.edges.insert(
             e_seam_r,
             TopoEdge {
@@ -1143,8 +1230,10 @@ fn try_cross_cylinder_exact_trim(
             },
         );
 
-        let lid_c1_l = *next_lid; *next_lid += 1;
-        let lid_c1_r = *next_lid; *next_lid += 1;
+        let lid_c1_l = *next_lid;
+        *next_lid += 1;
+        let lid_c1_r = *next_lid;
+        *next_lid += 1;
         // Rotate fc1's cylindrical seam away from d2 onto u2 = d1 x d2 so saddle inner loops never cross the periodic u=0 seam!
         let mut fc1_outer_eids: Vec<u32> = Vec::new();
         if let Some(fc1) = out.faces.get_mut(&fid_c1) {
@@ -1157,13 +1246,21 @@ fn try_cross_cylinder_exact_trim(
             fc1.bounds.push(TopoLoop {
                 id: lid_c1_l,
                 is_outer_bound: false,
-                coedges: vec![TopoOrientedCoEdge { edge_id: es_l, orientation: true, pcurve_uv: None }],
+                coedges: vec![TopoOrientedCoEdge {
+                    edge_id: es_l,
+                    orientation: true,
+                    pcurve_uv: None,
+                }],
                 orientation: true,
             });
             fc1.bounds.push(TopoLoop {
                 id: lid_c1_r,
                 is_outer_bound: false,
-                coedges: vec![TopoOrientedCoEdge { edge_id: es_r, orientation: false, pcurve_uv: None }],
+                coedges: vec![TopoOrientedCoEdge {
+                    edge_id: es_r,
+                    orientation: false,
+                    pcurve_uv: None,
+                }],
                 orientation: true,
             });
         }
@@ -1196,21 +1293,30 @@ fn try_cross_cylinder_exact_trim(
             }
         }
 
-        let fid_l = *next_fid; *next_fid += 1;
-        let lid_l = *next_lid; *next_lid += 1;
+        let fid_l = *next_fid;
+        *next_fid += 1;
+        let lid_l = *next_lid;
+        *next_lid += 1;
         let v_lo_z = (out.edges[&e_seam_l].curve_3d.evaluate_d1(0.0).0 - cyl2.location).dot(&d2);
         let v_r0_z = (out.edges[&e_seam_r].curve_3d.evaluate_d1(0.0).0 - cyl2.location).dot(&d2);
         out.faces.insert(
             fid_l,
             TopoAdvancedFace {
                 id: fid_l,
-                surface: ExactSurface3D::Cylindrical { placement: cyl2, radius: r2 },
+                surface: ExactSurface3D::Cylindrical {
+                    placement: cyl2,
+                    radius: r2,
+                },
                 same_sense: false,
                 bounds: vec![TopoLoop {
                     id: lid_l,
                     is_outer_bound: true,
                     coedges: vec![
-                        TopoOrientedCoEdge { edge_id: eid_lo, orientation: true, pcurve_uv: None },
+                        TopoOrientedCoEdge {
+                            edge_id: eid_lo,
+                            orientation: true,
+                            pcurve_uv: None,
+                        },
                         TopoOrientedCoEdge {
                             edge_id: e_seam_l,
                             orientation: true,
@@ -1219,7 +1325,11 @@ fn try_cross_cylinder_exact_trim(
                                 dir: Vector2::new(0.0, 1.0),
                             }),
                         },
-                        TopoOrientedCoEdge { edge_id: es_l, orientation: false, pcurve_uv: None },
+                        TopoOrientedCoEdge {
+                            edge_id: es_l,
+                            orientation: false,
+                            pcurve_uv: None,
+                        },
                         TopoOrientedCoEdge {
                             edge_id: e_seam_l,
                             orientation: false,
@@ -1237,19 +1347,28 @@ fn try_cross_cylinder_exact_trim(
         );
         out.outer_shell.face_ids.push(fid_l);
 
-        let fid_r = *next_fid; *next_fid += 1;
-        let lid_r = *next_lid; *next_lid += 1;
+        let fid_r = *next_fid;
+        *next_fid += 1;
+        let lid_r = *next_lid;
+        *next_lid += 1;
         out.faces.insert(
             fid_r,
             TopoAdvancedFace {
                 id: fid_r,
-                surface: ExactSurface3D::Cylindrical { placement: cyl2, radius: r2 },
+                surface: ExactSurface3D::Cylindrical {
+                    placement: cyl2,
+                    radius: r2,
+                },
                 same_sense: false,
                 bounds: vec![TopoLoop {
                     id: lid_r,
                     is_outer_bound: true,
                     coedges: vec![
-                        TopoOrientedCoEdge { edge_id: es_r, orientation: true, pcurve_uv: None },
+                        TopoOrientedCoEdge {
+                            edge_id: es_r,
+                            orientation: true,
+                            pcurve_uv: None,
+                        },
                         TopoOrientedCoEdge {
                             edge_id: e_seam_r,
                             orientation: true,
@@ -1258,7 +1377,11 @@ fn try_cross_cylinder_exact_trim(
                                 dir: Vector2::new(0.0, 1.0),
                             }),
                         },
-                        TopoOrientedCoEdge { edge_id: eid_hi, orientation: false, pcurve_uv: None },
+                        TopoOrientedCoEdge {
+                            edge_id: eid_hi,
+                            orientation: false,
+                            pcurve_uv: None,
+                        },
                         TopoOrientedCoEdge {
                             edge_id: e_seam_r,
                             orientation: false,
@@ -1281,11 +1404,7 @@ fn try_cross_cylinder_exact_trim(
     Some(())
 }
 
-fn sample_loop_uv_on_face(
-    face: &TopoAdvancedFace,
-    lp: &TopoLoop,
-    edges: &BTreeMap<u32, TopoEdge>,
-) -> Vec<Point2<f64>> {
+fn sample_loop_uv_on_face(face: &TopoAdvancedFace, lp: &TopoLoop, edges: &BTreeMap<u32, TopoEdge>) -> Vec<Point2<f64>> {
     let mut ring = Vec::new();
     for ce in &lp.coedges {
         let Some(edge) = edges.get(&ce.edge_id) else {
@@ -1393,10 +1512,7 @@ fn point_and_disk_inside_plane_outer_loop(
     let mut rim_uvs = Vec::with_capacity(8);
     for k in 0..8 {
         let ang = std::f64::consts::TAU * (k as f64 / 8.0);
-        let rim = Point2::new(
-            uv_center.x + radius * ang.cos(),
-            uv_center.y + radius * ang.sin(),
-        );
+        let rim = Point2::new(uv_center.x + radius * ang.cos(), uv_center.y + radius * ang.sin());
         if !point_in_poly_2d(rim, &ring) {
             return false;
         }
@@ -1412,10 +1528,7 @@ pub fn coalesce_solid_to_exact_brep(solid: &BRepSolid, name: &str) -> Option<Exa
     coalesce_solid_to_exact_brep_result(solid, name).ok()
 }
 
-pub fn coalesce_solid_to_exact_brep_result(
-    solid: &BRepSolid,
-    name: &str,
-) -> Result<ExactManifoldSolidBRep, String> {
+pub fn coalesce_solid_to_exact_brep_result(solid: &BRepSolid, name: &str) -> Result<ExactManifoldSolidBRep, String> {
     if !solid.is_watertight || solid.faces.is_empty() || solid.vertices.is_empty() {
         return Err("solid not watertight or empty".into());
     }
@@ -1478,7 +1591,11 @@ pub fn coalesce_solid_to_exact_brep_result(
         let d = tr.plane_d;
         let qn = |v: f64| -> i64 {
             let r = (v * 500.0).round() as i64;
-            if r == 0 { 0 } else { r }
+            if r == 0 {
+                0
+            } else {
+                r
+            }
         };
         let qd = ((d * 50.0).round() as i64).clamp(i64::MIN + 2, i64::MAX - 2);
         let kx = qn(n.x);
@@ -1490,12 +1607,10 @@ pub fn coalesce_solid_to_exact_brep_result(
             for dy in -1..=1 {
                 for dz in -1..=1 {
                     for dd in -1..=1 {
-                        if let Some(cands) = bucket_map.get(&(kx + dx, ky + dy, kz + dz, qd + dd))
-                        {
+                        if let Some(cands) = bucket_map.get(&(kx + dx, ky + dy, kz + dz, qd + dd)) {
                             for &cid in cands {
                                 let cl = &clusters[cid];
-                                if cl.normal.dot(&n) > 1.0 - 1e-8 && (cl.plane_d - d).abs() < 1e-4
-                                {
+                                if cl.normal.dot(&n) > 1.0 - 1e-8 && (cl.plane_d - d).abs() < 1e-4 {
                                     // Verify all 3 vertices lie strictly on cluster's exact plane within 1e-4 mm
                                     let on_plane = tr.verts.iter().all(|&vi| {
                                         let pt = Point3::from(solid.vertices[vi]);
@@ -1568,7 +1683,12 @@ pub fn coalesce_solid_to_exact_brep_result(
             let cba = dir_counts.get(&(b, a)).copied().unwrap_or(0);
             if cab > cba {
                 if cab - cba != 1 {
-                    return Err(format!("non-manifold cluster boundary ({}->{}) diff={}", a, b, cab - cba));
+                    return Err(format!(
+                        "non-manifold cluster boundary ({}->{}) diff={}",
+                        a,
+                        b,
+                        cab - cba
+                    ));
                 }
                 boundary_edges.push((a, b));
                 if seen_bverts.insert(a) {
@@ -1630,13 +1750,7 @@ pub fn coalesce_solid_to_exact_brep_result(
                     return;
                 }
                 let vc = solid.vertices[c];
-                if vc[0] < min_x
-                    || vc[0] > max_x
-                    || vc[1] < min_y
-                    || vc[1] > max_y
-                    || vc[2] < min_z
-                    || vc[2] > max_z
-                {
+                if vc[0] < min_x || vc[0] > max_x || vc[1] < min_y || vc[1] > max_y || vc[2] < min_z || vc[2] > max_z {
                     return;
                 }
                 let pc = Vector3::from(vc);
@@ -1951,9 +2065,7 @@ fn point_in_poly_2d(pt: Point2<f64>, poly: &[Point2<f64>]) -> bool {
     for i in 0..n {
         let pi = poly[i];
         let pj = poly[j];
-        if ((pi.y > pt.y) != (pj.y > pt.y))
-            && (pt.x < (pj.x - pi.x) * (pt.y - pi.y) / (pj.y - pi.y + 1e-18) + pi.x)
-        {
+        if ((pi.y > pt.y) != (pj.y > pt.y)) && (pt.x < (pj.x - pi.x) * (pt.y - pi.y) / (pj.y - pi.y + 1e-18) + pi.x) {
             inside = !inside;
         }
         j = i;
@@ -1979,11 +2091,7 @@ pub fn extrude_polygon_exact(
         return Err("Extrude requires >= 3 polygon points".into());
     }
     let z = Vector3::from(plane_normal).normalize();
-    let hint = if z.x.abs() < 0.9 {
-        Vector3::x()
-    } else {
-        Vector3::y()
-    };
+    let hint = if z.x.abs() < 0.9 { Vector3::x() } else { Vector3::y() };
     let x = (hint - z * hint.dot(&z)).normalize();
     let y = z.cross(&x).normalize();
     let orig = Vector3::from(plane_origin);
@@ -2008,17 +2116,13 @@ pub fn extrude_polygon_exact(
         let e2 = Vector2::new(p_next[0] - p[0], p_next[1] - p[1]);
         let out1 = Vector2::new(e1.y, -e1.x);
         let out2 = Vector2::new(e2.y, -e2.x);
-        let bis = (out1.try_normalize(1e-12).unwrap_or_default()
-            + out2.try_normalize(1e-12).unwrap_or_default())
-        .try_normalize(1e-12)
-        .unwrap_or_default();
+        let bis = (out1.try_normalize(1e-12).unwrap_or_default() + out2.try_normalize(1e-12).unwrap_or_default())
+            .try_normalize(1e-12)
+            .unwrap_or_default();
 
         let b = Point3::from(orig + x * p[0] + y * p[1]);
-        let t = Point3::from(
-            orig + x * (p[0] - bis.x * draft_offset)
-                + y * (p[1] - bis.y * draft_offset)
-                + z * distance,
-        );
+        let t =
+            Point3::from(orig + x * (p[0] - bis.x * draft_offset) + y * (p[1] - bis.y * draft_offset) + z * distance);
         vertices.insert(
             (i + 1) as u32,
             TopoVertex {

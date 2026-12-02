@@ -15,8 +15,8 @@
 use aether_kernel::brep::{AnalyticalSurface, BRepFace, BRepSolid};
 use aether_kernel::exact_brep::{ExactManifoldSolidBRep, ExactSurface3D};
 use aether_math::nurbs_math::{
-    chord_length_params, ders_basis_funs, find_span, global_bspline_curve_interp,
-    global_bspline_surface_interp, project_point_to_nurbs_uv, NurbsCurve3D, NurbsSurface3D,
+    chord_length_params, ders_basis_funs, find_span, global_bspline_curve_interp, global_bspline_surface_interp,
+    project_point_to_nurbs_uv, NurbsCurve3D, NurbsSurface3D,
 };
 use nalgebra::{DMatrix, DVector, Point3, Vector3};
 
@@ -170,11 +170,7 @@ fn analytic_distance(face: &BRepFace, p: Vector3<f64>) -> Option<f64> {
             }
             Some((p - Vector3::from(*origin)).dot(&n.normalize()).abs())
         }
-        AnalyticalSurface::Cylinder {
-            origin,
-            axis,
-            radius,
-        } => {
+        AnalyticalSurface::Cylinder { origin, axis, radius } => {
             let ax = Vector3::from(*axis);
             if ax.norm() < 1e-12 {
                 return None;
@@ -184,9 +180,7 @@ fn analytic_distance(face: &BRepFace, p: Vector3<f64>) -> Option<f64> {
             let radial = (v - ax * v.dot(&ax)).norm();
             Some((radial - radius).abs())
         }
-        AnalyticalSurface::Sphere { center, radius } => {
-            Some(((p - Vector3::from(*center)).norm() - radius).abs())
-        }
+        AnalyticalSurface::Sphere { center, radius } => Some(((p - Vector3::from(*center)).norm() - radius).abs()),
         _ => None,
     }
 }
@@ -333,8 +327,7 @@ fn convexity_name(edge: &aether_kernel::brep::BRepEdge) -> String {
 /// The analytic-surface deviation of the seam (tessellation chord error) is reported separately and
 /// never mixed into the G0 claim.
 pub fn evaluate_analytic_continuity(solid: &BRepSolid) -> ContinuityReport {
-    let face_index: std::collections::HashMap<u32, &BRepFace> =
-        solid.faces.iter().map(|f| (f.face_id, f)).collect();
+    let face_index: std::collections::HashMap<u32, &BRepFace> = solid.faces.iter().map(|f| (f.face_id, f)).collect();
 
     let mut report = ContinuityReport::default();
     let mut g0_max: f64 = 0.0;
@@ -429,11 +422,7 @@ pub fn evaluate_analytic_continuity(solid: &BRepSolid) -> ContinuityReport {
     }
 
     report.max_g0_mm = g0_max;
-    report.max_seam_surface_deviation_mm = if deviation_any {
-        Some(deviation_max)
-    } else {
-        None
-    };
+    report.max_seam_surface_deviation_mm = if deviation_any { Some(deviation_max) } else { None };
     report.max_g2_per_mm = if g2_any { Some(g2_max) } else { None };
     report.g0_continuous = report.max_g0_mm < 1e-6;
     report.g1_continuous = report.max_g1_deg < 0.5;
@@ -442,11 +431,7 @@ pub fn evaluate_analytic_continuity(solid: &BRepSolid) -> ContinuityReport {
         r.g1_deg
             .partial_cmp(&l.g1_deg)
             .unwrap_or(std::cmp::Ordering::Equal)
-            .then_with(|| {
-                r.g0_mm
-                    .partial_cmp(&l.g0_mm)
-                    .unwrap_or(std::cmp::Ordering::Equal)
-            })
+            .then_with(|| r.g0_mm.partial_cmp(&l.g0_mm).unwrap_or(std::cmp::Ordering::Equal))
     });
     report.worst_pairs.truncate(24);
     report
@@ -527,10 +512,7 @@ pub fn evaluate_nurbs_seam_continuity(
     for (idx, (face_id, _)) in patches.iter().enumerate() {
         for (kind, range) in [("closed_v", 0usize), ("closed_u", 1usize)] {
             let (a, b): (Vec<&BoundarySample>, Vec<&BoundarySample>) = if range == 0 {
-                (
-                    samples[idx][..9].iter().collect(),
-                    samples[idx][9..18].iter().collect(),
-                )
+                (samples[idx][..9].iter().collect(), samples[idx][9..18].iter().collect())
             } else {
                 (
                     samples[idx][18..27].iter().collect(),
@@ -550,9 +532,7 @@ pub fn evaluate_nurbs_seam_continuity(
         for j in (i + 1)..patches.len() {
             let a: Vec<&BoundarySample> = samples[i].iter().collect();
             let b: Vec<&BoundarySample> = samples[j].iter().collect();
-            if let Some(seam) =
-                match_samples(patches[i].0, patches[j].0, "shared", &a, &b, tolerance_mm)
-            {
+            if let Some(seam) = match_samples(patches[i].0, patches[j].0, "shared", &a, &b, tolerance_mm) {
                 if seam.matched_samples >= 3 {
                     seams.push(seam);
                 }
@@ -560,11 +540,7 @@ pub fn evaluate_nurbs_seam_continuity(
         }
     }
 
-    seams.sort_by(|l, r| {
-        r.g1_deg
-            .partial_cmp(&l.g1_deg)
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
+    seams.sort_by(|l, r| r.g1_deg.partial_cmp(&l.g1_deg).unwrap_or(std::cmp::Ordering::Equal));
     seams.truncate(max_pairs.max(1));
     seams
 }
@@ -597,12 +573,7 @@ fn match_samples(
         }
         matched += 1;
         g0_max = g0_max.max(dist);
-        let angle = sample
-            .normal
-            .dot(&other.normal)
-            .clamp(-1.0, 1.0)
-            .acos()
-            .to_degrees();
+        let angle = sample.normal.dot(&other.normal).clamp(-1.0, 1.0).acos().to_degrees();
         g1_max = g1_max.max(angle);
         g2_max = g2_max.max((sample.kappa_max - other.kappa_max).abs());
     }
@@ -637,10 +608,7 @@ pub struct PatchCurvature {
 }
 
 /// Sample the real Gaussian / mean / principal curvatures of every NURBS patch of `solid`.
-pub fn sample_nurbs_patch_curvatures(
-    solid: &BRepSolid,
-    samples_per_axis: usize,
-) -> Vec<PatchCurvature> {
+pub fn sample_nurbs_patch_curvatures(solid: &BRepSolid, samples_per_axis: usize) -> Vec<PatchCurvature> {
     let Some(exact) = &solid.exact_brep else {
         return Vec::new();
     };
@@ -665,9 +633,7 @@ pub fn sample_nurbs_patch_curvatures(
                 gauss_max = gauss_max.max(dg.gaussian_curvature);
                 mean_min = mean_min.min(dg.mean_curvature);
                 mean_max = mean_max.max(dg.mean_curvature);
-                principal_max = principal_max
-                    .max(dg.kappa_1.abs())
-                    .max(dg.kappa_2.abs());
+                principal_max = principal_max.max(dg.kappa_1.abs()).max(dg.kappa_2.abs());
                 count += 1;
             }
         }
@@ -738,10 +704,7 @@ fn approximation_knots(params: &[f64], degree: usize, n_ctrl: usize) -> Vec<f64>
 ///
 /// The returned residuals are measured against the *input points*, so they are a genuine quality
 /// metric rather than a fabricated success value.
-pub fn fit_bspline_curve_lsq(
-    points: &[Point3<f64>],
-    requested_ctrl: Option<usize>,
-) -> Result<CurveFit, String> {
+pub fn fit_bspline_curve_lsq(points: &[Point3<f64>], requested_ctrl: Option<usize>) -> Result<CurveFit, String> {
     if points.len() < 2 {
         return Err("at least 2 points are required to fit a B-spline curve".to_string());
     }
@@ -878,9 +841,7 @@ pub fn fit_bspline_curve_lsq(
 ///
 /// Returns the surface plus the maximum measured distance from the input grid nodes to the fitted
 /// surface (genuine residual, not an assumed zero).
-pub fn fit_bspline_surface_interp(
-    grid: &[Vec<Point3<f64>>],
-) -> Result<(NurbsSurface3D, f64, f64), String> {
+pub fn fit_bspline_surface_interp(grid: &[Vec<Point3<f64>>]) -> Result<(NurbsSurface3D, f64, f64), String> {
     if grid.len() < 2 || grid[0].len() < 2 {
         return Err("surface fit requires at least a 2x2 point grid".to_string());
     }
@@ -909,11 +870,7 @@ pub fn fit_bspline_surface_interp(
             count += 1;
         }
     }
-    let rms = if count > 0 {
-        (sum_sq / count as f64).sqrt()
-    } else {
-        0.0
-    };
+    let rms = if count > 0 { (sum_sq / count as f64).sqrt() } else { 0.0 };
     Ok((surface, max_residual, rms))
 }
 
@@ -1076,7 +1033,11 @@ mod tests {
             ((dx * dx + dy * dy + dz * dz).sqrt() * 1.0e-3).max(1.0e-6)
         };
         let seams = evaluate_nurbs_seam_continuity(exact, tolerance, 24);
-        assert!(seams.len() >= 4, "expected the four loft corner seams, got {}", seams.len());
+        assert!(
+            seams.len() >= 4,
+            "expected the four loft corner seams, got {}",
+            seams.len()
+        );
         for seam in &seams {
             assert!(seam.g0_mm < 1e-6, "coincident patch boundaries, got {}", seam.g0_mm);
             assert!(

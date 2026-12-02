@@ -57,11 +57,7 @@ impl Frame3D {
     }
 
     pub fn rotate_local_euler(&self, rx_deg: f64, ry_deg: f64, rz_deg: f64) -> Self {
-        let q = UnitQuaternion::from_euler_angles(
-            rx_deg.to_radians(),
-            ry_deg.to_radians(),
-            rz_deg.to_radians(),
-        );
+        let q = UnitQuaternion::from_euler_angles(rx_deg.to_radians(), ry_deg.to_radians(), rz_deg.to_radians());
         let local_r = Isometry3::from_parts(Translation3::identity(), q);
         Self {
             isometry: self.isometry * local_r,
@@ -74,16 +70,12 @@ impl Frame3D {
     }
 
     pub fn point_world_to_local(&self, pt: [f64; 3]) -> [f64; 3] {
-        let l = self
-            .isometry
-            .inverse_transform_point(&Point3::new(pt[0], pt[1], pt[2]));
+        let l = self.isometry.inverse_transform_point(&Point3::new(pt[0], pt[1], pt[2]));
         [l.x, l.y, l.z]
     }
 
     pub fn vector_local_to_world(&self, v: [f64; 3]) -> [f64; 3] {
-        let w = self
-            .isometry
-            .transform_vector(&Vector3::new(v[0], v[1], v[2]));
+        let w = self.isometry.transform_vector(&Vector3::new(v[0], v[1], v[2]));
         [w.x, w.y, w.z]
     }
 

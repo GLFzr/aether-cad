@@ -160,16 +160,11 @@ mod tests {
 
     fn make_box_snap(dx: f64, dy: f64, dz: f64) -> ConstructiveStepSnapshot {
         let p = vec![
-            0., 0., 0., dx as f32, 0., 0., dx as f32, dy as f32, 0., 0., dy as f32, 0.,
-            0., 0., dz as f32, dx as f32, 0., dz as f32, dx as f32, dy as f32, dz as f32, 0., dy as f32, dz as f32,
+            0., 0., 0., dx as f32, 0., 0., dx as f32, dy as f32, 0., 0., dy as f32, 0., 0., 0., dz as f32, dx as f32,
+            0., dz as f32, dx as f32, dy as f32, dz as f32, 0., dy as f32, dz as f32,
         ];
         let idx = vec![
-            0, 2, 1, 0, 3, 2,
-            4, 5, 6, 4, 6, 7,
-            0, 1, 5, 0, 5, 4,
-            1, 2, 6, 1, 6, 5,
-            2, 3, 7, 2, 7, 6,
-            3, 0, 4, 3, 4, 7,
+            0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7,
         ];
         ConstructiveStepSnapshot {
             step_index: 0,

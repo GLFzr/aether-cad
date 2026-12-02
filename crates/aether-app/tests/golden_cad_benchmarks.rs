@@ -2,9 +2,8 @@ use aether_app::commands::{pack_snapshot_to_binary_buffer, BinaryMeshPacketHeade
 use aether_assembly::dfm::{DfmAuditor, ManufacturingProcess};
 use aether_assembly::kinematics::{AssemblyJoint, JointKind, MechanismAssembly, RigidBodyPart};
 use aether_contracts::{
-    ConstructiveOpKind, EdgeConvexityTag, EdgeMetadataContract, FaceMetadataContract,
-    GeometryKernelTrait, SemanticPredicateContract, SemanticSelectorContract, SourceSpanContract,
-    SurfaceTypeTag, TopologyDomain,
+    ConstructiveOpKind, EdgeConvexityTag, EdgeMetadataContract, FaceMetadataContract, GeometryKernelTrait,
+    SemanticPredicateContract, SemanticSelectorContract, SourceSpanContract, SurfaceTypeTag, TopologyDomain,
 };
 use aether_decompiler::aag::AttributedAdjacencyGraph;
 use aether_decompiler::codegen::generate_aether_dsl;
@@ -181,7 +180,13 @@ fn gold_05_headless_4view_vlm_sheet() {
         .boolean_op(b, c, ConstructiveOpKind::BooleanSubtract, "bore")
         .unwrap();
     let snap = kernel
-        .export_snapshot(h, 1, "bore", ConstructiveOpKind::BooleanSubtract, SourceSpanContract::default())
+        .export_snapshot(
+            h,
+            1,
+            "bore",
+            ConstructiveOpKind::BooleanSubtract,
+            SourceSpanContract::default(),
+        )
         .unwrap();
     let png = HeadlessVlmSheetRenderer::render_4quad_png(&snap, 512, 512).unwrap();
     assert_eq!(&png[0..4], &[0x89, 0x50, 0x4E, 0x47]);
@@ -360,7 +365,13 @@ fn gold_10_3d_git_volumetric_diff_and_zero_copy_binary_ipc() {
     let kernel = HybridGeometryKernel::new();
     let b1 = kernel.create_box(100.0, 80.0, 50.0, "main_body").unwrap();
     let s1 = kernel
-        .export_snapshot(b1, 0, "main", ConstructiveOpKind::Extrude, SourceSpanContract::default())
+        .export_snapshot(
+            b1,
+            0,
+            "main",
+            ConstructiveOpKind::Extrude,
+            SourceSpanContract::default(),
+        )
         .unwrap();
 
     let b2 = kernel.create_box(100.0, 80.0, 50.0, "branch_body").unwrap();
@@ -371,7 +382,13 @@ fn gold_10_3d_git_volumetric_diff_and_zero_copy_binary_ipc() {
         .boolean_op(b2, hole, ConstructiveOpKind::BooleanSubtract, "weight_cut")
         .unwrap();
     let s2 = kernel
-        .export_snapshot(h2, 1, "weight_cut", ConstructiveOpKind::BooleanSubtract, SourceSpanContract::default())
+        .export_snapshot(
+            h2,
+            1,
+            "weight_cut",
+            ConstructiveOpKind::BooleanSubtract,
+            SourceSpanContract::default(),
+        )
         .unwrap();
 
     let diff = compute_3d_git_visual_diff(&s1, &s2);
@@ -397,8 +414,7 @@ let body = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)
     |> drill_hole(center = [50.0mm, 40.0mm, 0.0mm], diameter = 24.0mm, depth = 50.0mm);
 "#
     });
-    let (st_eval, _, body_eval) =
-        backend.dispatch_http("POST", "/api/evaluate", req.to_string().as_bytes());
+    let (st_eval, _, body_eval) = backend.dispatch_http("POST", "/api/evaluate", req.to_string().as_bytes());
     assert_eq!(st_eval, 200);
     let eval_json: serde_json::Value = serde_json::from_slice(&body_eval).unwrap();
     assert_eq!(eval_json["snapshots"].as_array().unwrap().len(), 2);
@@ -410,8 +426,7 @@ let body = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)
     assert_eq!(hdr.magic, 0x41455448);
     assert!(hdr.vertex_count > 10);
 
-    let (st_stp, _, body_stp) =
-        backend.dispatch_http("POST", "/api/export/stp", br#"{"part_name":"LiveValve"}"#);
+    let (st_stp, _, body_stp) = backend.dispatch_http("POST", "/api/export/stp", br#"{"part_name":"LiveValve"}"#);
     assert_eq!(st_stp, 200);
     let stp_text = String::from_utf8_lossy(&body_stp);
     assert!(stp_text.contains("CYLINDRICAL_SURFACE"));

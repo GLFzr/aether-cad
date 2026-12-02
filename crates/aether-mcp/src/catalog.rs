@@ -24,13 +24,7 @@ pub struct StandardPart {
     pub aether_code: String,
 }
 
-fn screw(
-    size: &str,
-    length_mm: f64,
-    dk: f64,
-    k: f64,
-    socket: f64,
-) -> StandardPart {
+fn screw(size: &str, length_mm: f64, dk: f64, k: f64, socket: f64) -> StandardPart {
     let nominal = size.trim_start_matches('M').parse::<f64>().unwrap_or(0.0);
     let code = format!(
         "// ISO 4762 {size}x{length} socket head cap screw (head dk={dk:.1}mm x k={k:.1}mm; shank d={nominal:.1}mm x L={length:.1}mm)\n\
@@ -91,19 +85,15 @@ fn nut(size: &str, s: f64, m: f64, e: f64) -> StandardPart {
         designation: format!("ISO 4032 {size}"),
         standard: "ISO 4032:2023".to_string(),
         category: "hex_nut".to_string(),
-        keywords: vec![
-            size.to_lowercase(),
-            "nut".into(),
-            "hex".into(),
-            "iso4032".into(),
-        ],
+        keywords: vec![size.to_lowercase(), "nut".into(), "hex".into(), "iso4032".into()],
         dimensions_mm: vec![
             ("thread_d_mm", nominal),
             ("width_across_flats_s_mm", s),
             ("nut_height_m_mm", m),
             ("width_across_corners_e_mm", e),
         ],
-        provenance: "ISO 4032:2023 hexagon nuts, style 1 (s = width across flats, m = nut height, e = width across corners)",
+        provenance:
+            "ISO 4032:2023 hexagon nuts, style 1 (s = width across flats, m = nut height, e = width across corners)",
         aether_code: code,
     }
 }
@@ -125,12 +115,7 @@ fn washer(size: &str, d1: f64, d2: f64, h: f64) -> StandardPart {
         designation: format!("ISO 7089 {size}"),
         standard: "ISO 7089:2000".to_string(),
         category: "plain_washer".to_string(),
-        keywords: vec![
-            size.to_lowercase(),
-            "washer".into(),
-            "plain".into(),
-            "iso7089".into(),
-        ],
+        keywords: vec![size.to_lowercase(), "washer".into(), "plain".into(), "iso7089".into()],
         dimensions_mm: vec![
             ("inner_diameter_d1_mm", d1),
             ("outer_diameter_d2_mm", d2),
@@ -165,11 +150,7 @@ fn bearing(designation: &str, d: f64, big_d: f64, width: f64) -> StandardPart {
             "ball".into(),
             "iso15".into(),
         ],
-        dimensions_mm: vec![
-            ("bore_d_mm", d),
-            ("outer_diameter_D_mm", big_d),
-            ("width_B_mm", width),
-        ],
+        dimensions_mm: vec![("bore_d_mm", d), ("outer_diameter_D_mm", big_d), ("width_B_mm", width)],
         provenance: "ISO 15:2017 rolling bearings — boundary dimensions (d x D x B); internal geometry not represented",
         aether_code: code,
     }
@@ -246,9 +227,7 @@ pub fn search(query: &str, limit: usize) -> Vec<StandardPart> {
                 part.keywords.join(" ")
             )
             .replace(' ', "");
-            tokens
-                .iter()
-                .all(|token| haystack.contains(&token.replace(' ', "")))
+            tokens.iter().all(|token| haystack.contains(&token.replace(' ', "")))
         })
         .take(limit.max(1))
         .collect()
@@ -273,7 +252,11 @@ mod tests {
                 "{} has a non-physical dimension",
                 part.designation
             );
-            assert!(seen.insert(part.designation.clone()), "duplicate row {}", part.designation);
+            assert!(
+                seen.insert(part.designation.clone()),
+                "duplicate row {}",
+                part.designation
+            );
         }
     }
 
@@ -292,12 +275,8 @@ mod tests {
     #[test]
     fn search_matches_real_rows_and_rejects_unknown_queries() {
         assert!(search("M6", 10).iter().any(|p| p.designation.contains("M6")));
-        assert!(search("6202", 10)
-            .iter()
-            .any(|p| p.designation.contains("6202")));
-        assert!(search("iso 4762", 10)
-            .iter()
-            .all(|p| p.standard.contains("4762")));
+        assert!(search("6202", 10).iter().any(|p| p.designation.contains("6202")));
+        assert!(search("iso 4762", 10).iter().all(|p| p.standard.contains("4762")));
         assert!(search("not-a-real-part-xyz", 10).is_empty());
         assert!(search("   ", 10).is_empty());
     }

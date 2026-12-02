@@ -201,13 +201,8 @@ let valve = extrude(width = body_length, depth = body_width, distance = 50.0mm)
         assert_eq!(r1.kernel_calls, 7);
 
         // Modify step 6 (index 5: fillet_r = 2.0mm -> 3.0mm)
-        let modified = BidirectionalAstRewriter::rewrite_param_value(
-            SERVO_VALVE_SCRIPT,
-            &ast1,
-            "fillet_r",
-            3.0,
-        )
-        .unwrap();
+        let modified =
+            BidirectionalAstRewriter::rewrite_param_value(SERVO_VALVE_SCRIPT, &ast1, "fillet_r", 3.0).unwrap();
         let ast2 = parse_aether_module(&modified).unwrap();
         let r2 = eval.evaluate(&ast2, &kernel).unwrap();
         assert_eq!(r2.cache_hits, 5, "first 5 steps must hit cache");
@@ -226,8 +221,7 @@ let part = extrude(width = body_len * 0.5 + 10.0mm, depth = body_len, distance =
 "#;
         let ast1 = parse_aether_module(src).unwrap();
         // Level 1: DirectLiteral (`distance = 30.0mm` -> 42.5mm)
-        let s1 = BidirectionalAstRewriter::rewrite_step_argument(src, &ast1, 0, "distance", 42.5)
-            .unwrap();
+        let s1 = BidirectionalAstRewriter::rewrite_step_argument(src, &ast1, 0, "distance", 42.5).unwrap();
         let ast2 = parse_aether_module(&s1).unwrap();
         assert_eq!(
             eval_expr_scalar(&ast2.features[0].steps[0].args[2].value, &HashMap::new()).unwrap(),
@@ -235,14 +229,12 @@ let part = extrude(width = body_len * 0.5 + 10.0mm, depth = body_len, distance =
         );
 
         // Level 2: SingleParamRef (`depth = body_len` -> 120.0mm modifies top param)
-        let s2 =
-            BidirectionalAstRewriter::rewrite_step_argument(&s1, &ast2, 0, "depth", 120.0).unwrap();
+        let s2 = BidirectionalAstRewriter::rewrite_step_argument(&s1, &ast2, 0, "depth", 120.0).unwrap();
         let ast3 = parse_aether_module(&s2).unwrap();
         assert!((ast3.params[0].default_value - 120.0).abs() < 1e-6);
 
         // Level 3: CompoundExpression (`width = body_len * 0.5 + 10.0mm`, now = 70.0 -> drag to 85.0)
-        let s3 =
-            BidirectionalAstRewriter::rewrite_step_argument(&s2, &ast3, 0, "width", 85.0).unwrap();
+        let s3 = BidirectionalAstRewriter::rewrite_step_argument(&s2, &ast3, 0, "width", 85.0).unwrap();
         assert!(s3.contains("/* @gui_delta */"));
         let ast4 = parse_aether_module(&s3).unwrap();
         let mut env = HashMap::new();
@@ -321,7 +313,10 @@ sketch cam_profile {
 let part = extrude(sketch = cam_profile, distance = 15.0mm);
 "#;
         let ast = parse_aether_module(script).unwrap();
-        assert!(ast.sketches[0].items.iter().any(|it| matches!(it, crate::ast::SketchItemAst::Circle { .. })));
+        assert!(ast.sketches[0]
+            .items
+            .iter()
+            .any(|it| matches!(it, crate::ast::SketchItemAst::Circle { .. })));
         let kernel = HybridGeometryKernel::new();
         let mut eval = IncrementalDagEvaluator::new();
         let rep = eval.evaluate(&ast, &kernel).unwrap();

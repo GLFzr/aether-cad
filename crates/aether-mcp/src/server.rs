@@ -168,11 +168,7 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
     }
 
     fn apply_valve_source(srv: &mut AetherMcpServer) {
-        let result = call_tool(
-            srv,
-            "aether_apply_code_patch",
-            json!({ "source_code": VALVE_SOURCE }),
-        );
+        let result = call_tool(srv, "aether_apply_code_patch", json!({ "source_code": VALVE_SOURCE }));
         assert!(flag(&result["supported"]), "apply failed: {}", result);
         assert_eq!(result["source"], "kernel");
         assert!(
@@ -185,12 +181,7 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
 
     fn assert_unsupported(result: &Value, tool: &str) {
         assert_eq!(result["tool"], tool, "result must name its tool");
-        assert!(
-            !flag(&result["supported"]),
-            "{} must be unsupported: {}",
-            tool,
-            result
-        );
+        assert!(!flag(&result["supported"]), "{} must be unsupported: {}", tool, result);
         assert_eq!(result["status"], "unsupported", "{} status", tool);
         assert!(
             result["reason"].as_str().map(|s| !s.is_empty()) == Some(true),
@@ -218,10 +209,7 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
         let mut srv = AetherMcpServer::new();
         let tools = list_tools(&mut srv);
         assert_eq!(tools.len(), 24, "must expose exactly 24 MCP tools");
-        let names: Vec<&str> = tools
-            .iter()
-            .map(|t| t["name"].as_str().expect("tool name"))
-            .collect();
+        let names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().expect("tool name")).collect();
         let unique: std::collections::HashSet<&str> = names.iter().copied().collect();
         assert_eq!(unique.len(), 24, "tool names must be unique");
         for tool in &tools {
@@ -279,7 +267,10 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
                 "aether_measure_spatial_distance",
                 json!({ "point_a": [0.0, 0.0, 0.0], "point_b": [0.0, 5.0, 0.0] }),
             ),
-            ("aether_render_multiview_vlm_sheet", json!({ "width": 256, "height": 256 })),
+            (
+                "aether_render_multiview_vlm_sheet",
+                json!({ "width": 256, "height": 256 }),
+            ),
             ("aether_audit_geometry_health", json!({})),
             ("aether_render_zebra_and_curvature", json!({})),
             ("aether_optimize_topology_sdf", json!({ "cell_size_mm": 12.0 })),
@@ -309,12 +300,7 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
         for (tool, args) in real_calls {
             let result = call_tool(&mut srv, tool, args);
             assert_eq!(result["tool"], tool);
-            assert!(
-                flag(&result["supported"]),
-                "{} must be supported: {}",
-                tool,
-                result
-            );
+            assert!(flag(&result["supported"]), "{} must be supported: {}", tool, result);
             assert_eq!(result["status"], "ok", "{} status", tool);
             assert!(
                 result["source"].as_str().map(|s| !s.is_empty()) == Some(true),
@@ -322,10 +308,7 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
                 tool
             );
             assert!(
-                matches!(
-                    result["content"][0]["type"].as_str(),
-                    Some("text") | Some("image")
-                ),
+                matches!(result["content"][0]["type"].as_str(), Some("text") | Some("image")),
                 "{} returned malformed MCP content: {}",
                 tool,
                 result
@@ -509,11 +492,7 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
         apply_valve_source(&mut srv);
 
         // --- Section cut: box 100x80x50 with a 24 mm bore -> area = 8000 - pi*12^2.
-        let cut = call_tool(
-            &mut srv,
-            "aether_render_section_cut",
-            json!({ "section_z_mm": 25.0 }),
-        );
+        let cut = call_tool(&mut srv, "aether_render_section_cut", json!({ "section_z_mm": 25.0 }));
         assert!(flag(&cut["supported"]), "{}", cut);
         assert_eq!(cut["source"], "kernel");
         let area = cut["area_mm2"].as_f64().unwrap();
@@ -530,11 +509,7 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
         assert!(cut["perimeter_mm"].as_f64().unwrap() > 0.0);
 
         // A plane outside the solid must be refused, not answered with a placeholder.
-        let miss = call_tool(
-            &mut srv,
-            "aether_render_section_cut",
-            json!({ "section_z_mm": 500.0 }),
-        );
+        let miss = call_tool(&mut srv, "aether_render_section_cut", json!({ "section_z_mm": 500.0 }));
         assert_unsupported(&miss, "aether_render_section_cut");
         assert!(miss.get("area_mm2").is_none());
 
@@ -606,19 +581,11 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
             503.0 / vm
         );
         assert_eq!(fea["inputs"]["force_n"], -1000.0);
-        let missing = call_tool(
-            &mut srv,
-            "aether_run_fast_fea_static",
-            json!({ "force_n": -10.0 }),
-        );
+        let missing = call_tool(&mut srv, "aether_run_fast_fea_static", json!({ "force_n": -10.0 }));
         assert_unsupported(&missing, "aether_run_fast_fea_static");
 
         // --- Standard parts: real catalogue rows with provenance and usable snippets.
-        let parts = call_tool(
-            &mut srv,
-            "aether_search_standard_parts",
-            json!({ "query": "M6" }),
-        );
+        let parts = call_tool(&mut srv, "aether_search_standard_parts", json!({ "query": "M6" }));
         assert!(flag(&parts["supported"]), "{}", parts);
         assert_eq!(parts["source"], "catalog");
         let rows = parts["parts"].as_array().unwrap();
@@ -627,10 +594,7 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
         assert!(rows.iter().all(|r| r["dimensions_mm"].is_object()));
         assert!(rows.iter().all(|r| r["aether_code"].as_str().is_some()));
         assert!(
-            rows.iter().any(|r| r["designation"]
-                .as_str()
-                .unwrap()
-                .contains("4762")),
+            rows.iter().any(|r| r["designation"].as_str().unwrap().contains("4762")),
             "M6 must match the ISO 4762 screw row"
         );
         let unknown = call_tool(
@@ -699,9 +663,7 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
                 assert!(result["reason"].as_str().is_some(), "{}", name);
             }
             assert!(
-                !(flag(&result["supported"])
-                    && result["source"] == "mock"
-                    && !flag(&result["degraded"])),
+                !(flag(&result["supported"]) && result["source"] == "mock" && !flag(&result["degraded"])),
                 "{} reported an unmarked mock success: {}",
                 name,
                 result
@@ -736,10 +698,7 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
         let audit = call_tool(&mut srv, "aether_audit_geometry_health", json!({}));
         let issues = audit["issues"].as_array().unwrap();
         assert!(issues.iter().any(|i| i["code"] == "ERR_NO_OP_BOOLEAN"));
-        assert!(issues[0]["suggested_fix"]
-            .as_str()
-            .unwrap()
-            .contains("25.0 mm"));
+        assert!(issues[0]["suggested_fix"].as_str().unwrap().contains("25.0 mm"));
 
         // 2. Test fillet degradation + self-healing loop
         let src = "let plate = box(dx = 100.0mm, dy = 80.0mm, dz = 6.0mm)\n    |> fillet(target = edges(convex), radius = 12.0mm);";
@@ -760,11 +719,7 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
     fn test_loft_nurbs_continuity_and_curvature_are_real() {
         let mut srv = AetherMcpServer::new();
         let source = "let blended = loft_g3(width = 100.0mm, depth = 60.0mm, height = 40.0mm, taper = 0.65);";
-        let applied = call_tool(
-            &mut srv,
-            "aether_apply_code_patch",
-            json!({ "source_code": source }),
-        );
+        let applied = call_tool(&mut srv, "aether_apply_code_patch", json!({ "source_code": source }));
         assert!(flag(&applied["supported"]), "loft apply failed: {}", applied);
         assert!(applied["step_count"].as_u64().unwrap() >= 1);
 

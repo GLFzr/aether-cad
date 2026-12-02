@@ -58,3 +58,20 @@
 - **FEA (`fea_lite.rs`)**: new `voxelize_triangles` (ray-parity occupancy from real triangles, uniform voxels, dims scale linearly with part size) and `FastVoxelFeaSolver::solve_voxel_static` (26-neighbour spring lattice, Jacobi-preconditioned CG on the actual occupied voxels).
 - **DFM (`dfm.rs`)**: CNC bore depth is measured along the cylinder's real axis (`cylinder_axis_index`) instead of bbox Z; new `DFM-CNC-004` thin-wall / break-out check from true opposite-face distance.
 - Tests: 28 in-crate tests (was 7); every new test fails on the old behaviour it guards (zero-iteration convergence, X-axis deep bore, world-origin-ignoring sweep, containment without piercing).
+
+### Phase 5/6/8: AP242 PCURVE/FACETED STEP I/O, HLR Slicing, Multi-Body App Wiring & CATIA Gate
+- **STEP AP242 Export (`step_io.rs`)**:
+  - Added 2D parameter-space entity emitters (`CARTESIAN_POINT`, `DIRECTION`, `LINE`, `CIRCLE`, `ELLIPSE`, rational/non-rational `B_SPLINE_CURVE_WITH_KNOTS`), `PCURVE`, `DEFINITIONAL_REPRESENTATION`, `SURFACE_CURVE`, and periodic `SEAM_CURVE` on `EDGE_CURVE`s.
+  - Solids without `exact_brep` now honestly export `FACETED_BREP` + `FACETED_BREP_SHAPE_REPRESENTATION` + `POLY_LOOP` instead of mislabeling polyhedra as `MANIFOLD_SOLID_BREP`. Across the 82 regenerated standalone parts, 57 emit `MANIFOLD_SOLID_BREP` (with 7,352 `PCURVE`s, 3,437 `SURFACE_CURVE`s, 239 `SEAM_CURVE`s) and 25 emit `FACETED_BREP`.
+- **STEP AP242 Parser (`step_parser.rs` + `step_ap242_roundtrip.rs`)**:
+  - Added quote-aware `/* ... */` comment stripping, `FACETED_BREP` / `FACE_SURFACE` / `POLY_LOOP` reconstruction, ISO 10303-42 `$` omitted Z/X placement defaults, partial arc `[t_start, t_end]` parameterization, and `SURFACE_CURVE` / `SEAM_CURVE` / `PCURVE` extraction (`5/5` AP242 & FACETED roundtrip tests pass).
+- **HLR Section Slicing (`hlr_drafting.rs`)**:
+  - Replaced the bounding-box placeholder rectangle in `AnalyticalHlrEngine::export_section_cut_svg` with true triangle-mesh plane intersection loops (`fill-rule="evenodd"`, `url(#ansi31)`) and open-segment fallback.
+- **CATIA COM Verification Scripts (`scripts/catia_audit_common.py`, `scripts/catia_import_*.py`)**:
+  - Added shared STEP representation auditing and enforced hard non-zero exit gates on import failures or volume deviations (`<= 0.5%` analytical, `<= 1.0%` freeform/faceted).
+- **App Parameterization & Multi-Body Mates (`crates/aether-app`)**:
+  - Threaded `ChassisSpec`, `PorscheSpec`, and `TurbofanSpec` into geometry, placements, and manifests; added `pose_export.rs` (`step_instances_from_solved_poses`, `PoseExportAudit`).
+  - Wired multi-body ungrounded mate chains across all three assemblies (8 wheel-end parts across 4 2-level corner chains in `chassis.rs`; 4 rims + `Tire_FL_20in` in `porsche911.rs`; 3 bearing races + fan hub + nose spinner 2-level chain in `turbofan_engine.rs`).
+  - Upgraded front jounce clearance to traverse real obstacle Z bands (`Front_Damper_Body_LH` binding at `15.82 mm`) and fan tip clearance to sweep 72 azimuths with centrifugal growth + ovality + 36-step 3D rotated blade vertex verification (`verify_fan_blade_vs_cowl_3d_overlap`).
+- **Workbench UI (`apps/workbench-ui`)**:
+  - Added `postcss.config.js`, `src/providers/backendClient.ts`, explicit `VITE_USE_MOCK=1` opt-in gating with UI mock badge, and real Vitest (`45/45`) + Vite production build (`tsc --noEmit && vite build`).

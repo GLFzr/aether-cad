@@ -28,13 +28,7 @@ pub fn find_span(n: usize, degree: usize, u: f64, knots: &[f64]) -> usize {
 
 /// Piegl & Tiller Algorithm A2.3: compute nonzero B-spline basis functions and derivatives up to `n_ders` (<= degree).
 /// Returns `ders[k][j]` for derivative order `k in 0..=n_ders` and local basis index `j in 0..=degree`.
-pub fn ders_basis_funs(
-    span: usize,
-    u: f64,
-    degree: usize,
-    knots: &[f64],
-    n_ders: usize,
-) -> Vec<Vec<f64>> {
+pub fn ders_basis_funs(span: usize, u: f64, degree: usize, knots: &[f64], n_ders: usize) -> Vec<Vec<f64>> {
     let p = degree;
     let mut ders = vec![vec![0.0; p + 1]; n_ders + 1];
     let mut ndu = vec![vec![0.0; p + 1]; p + 1];
@@ -73,14 +67,9 @@ pub fn ders_basis_funs(
                 d = a[s2][0] * ndu[rk as usize][pk as usize];
             }
             let j1 = if rk >= -1 { 1 } else { (-rk) as usize };
-            let j2 = if (r as isize - 1) <= pk {
-                k - 1
-            } else {
-                p - r
-            };
+            let j2 = if (r as isize - 1) <= pk { k - 1 } else { p - r };
             for j in j1..=j2 {
-                a[s2][j] = (a[s1][j] - a[s1][j - 1])
-                    / ndu[(pk + 1) as usize][(rk + j as isize) as usize];
+                a[s2][j] = (a[s1][j] - a[s1][j - 1]) / ndu[(pk + 1) as usize][(rk + j as isize) as usize];
                 d += a[s2][j] * ndu[(rk + j as isize) as usize][pk as usize];
             }
             if (r as isize) <= pk {
@@ -132,7 +121,12 @@ impl NurbsCurve3D {
         }
 
         let mut ck = vec![Vector3::zeros(); d_max + 1];
-        let binom = [[1.0, 0.0, 0.0, 0.0], [1.0, 1.0, 0.0, 0.0], [1.0, 2.0, 1.0, 0.0], [1.0, 3.0, 3.0, 1.0]];
+        let binom = [
+            [1.0, 0.0, 0.0, 0.0],
+            [1.0, 1.0, 0.0, 0.0],
+            [1.0, 2.0, 1.0, 0.0],
+            [1.0, 3.0, 3.0, 1.0],
+        ];
         for k in 0..=d_max {
             let mut v = aw[k];
             for i in 1..=k {
@@ -305,7 +299,12 @@ impl NurbsSurface3D {
             }
         }
         let mut ck = [Vector3::zeros(); 4];
-        let binom = [[1.0, 0.0, 0.0, 0.0], [1.0, 1.0, 0.0, 0.0], [1.0, 2.0, 1.0, 0.0], [1.0, 3.0, 3.0, 1.0]];
+        let binom = [
+            [1.0, 0.0, 0.0, 0.0],
+            [1.0, 1.0, 0.0, 0.0],
+            [1.0, 2.0, 1.0, 0.0],
+            [1.0, 3.0, 3.0, 1.0],
+        ];
         for k in 0..=max_k {
             let mut sum = aw[k];
             for i in 1..=k {
@@ -319,10 +318,7 @@ impl NurbsSurface3D {
 
 /// Enforce G0, G1, G2, G3 continuity across the seam between `master` (u = u_max) and `slave` (u = u_min)
 /// by adjusting the first 4 u-rows of `slave` control points to match the boundary derivatives up to 3rd order.
-pub fn enforce_g3_surface_continuity(
-    master: &NurbsSurface3D,
-    slave: &mut NurbsSurface3D,
-) -> Result<(), String> {
+pub fn enforce_g3_surface_continuity(master: &NurbsSurface3D, slave: &mut NurbsSurface3D) -> Result<(), String> {
     if master.control_points[0].len() != slave.control_points[0].len() {
         return Err("Master and slave v-control point counts must match for G3 seam".into());
     }
@@ -478,9 +474,7 @@ pub fn global_bspline_curve_interp_with_params(
     let sol_y = lu.solve(&rhs_y).ok_or("Singular B-spline interp matrix (Y)")?;
     let sol_z = lu.solve(&rhs_z).ok_or("Singular B-spline interp matrix (Z)")?;
 
-    let ctrl_pts = (0..sz)
-        .map(|i| Point3::new(sol_x[i], sol_y[i], sol_z[i]))
-        .collect();
+    let ctrl_pts = (0..sz).map(|i| Point3::new(sol_x[i], sol_y[i], sol_z[i])).collect();
     Ok(NurbsCurve3D {
         degree: p,
         control_points: ctrl_pts,
@@ -490,10 +484,7 @@ pub fn global_bspline_curve_interp_with_params(
 }
 
 /// Global B-spline curve interpolation using chord-length parameterization.
-pub fn global_bspline_curve_interp(
-    points: &[Point3<f64>],
-    degree: usize,
-) -> Result<NurbsCurve3D, String> {
+pub fn global_bspline_curve_interp(points: &[Point3<f64>], degree: usize) -> Result<NurbsCurve3D, String> {
     let params = chord_length_params(points);
     global_bspline_curve_interp_with_params(points, &params, degree)
 }
@@ -653,11 +644,7 @@ pub fn gordon_surface_from_network(
     for (g_idx, guide) in v_guides.iter().enumerate() {
         let g_curve = global_bspline_curve_interp(guide, u_degree.min(guide.len() - 1).max(1))?;
         let mid_pt = Point3::from(g_curve.evaluate_ders(0.5, 0)[0]);
-        let mut best_v = if ng > 1 {
-            g_idx as f64 / (ng - 1) as f64
-        } else {
-            0.5
-        };
+        let mut best_v = if ng > 1 { g_idx as f64 / (ng - 1) as f64 } else { 0.5 };
         let mut best_d2 = f64::INFINITY;
         for step in 0..=40 {
             let v_cand = step as f64 / 40.0;
@@ -674,7 +661,11 @@ pub fn gordon_surface_from_network(
 
     // Sort rails by increasing V station and interpolate transverse Gordon correction delta(u, v)
     let mut order: Vec<usize> = (0..ng).collect();
-    order.sort_by(|&a, &b| v_stations[a].partial_cmp(&v_stations[b]).unwrap_or(std::cmp::Ordering::Equal));
+    order.sort_by(|&a, &b| {
+        v_stations[a]
+            .partial_cmp(&v_stations[b])
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
 
     let m_out = m_u.max(9);
     let n_out = n_v_samp.max(11);
@@ -802,22 +793,14 @@ mod tests {
                 Point3::new(r, 0.0, r),
                 Point3::new(0.0, 0.0, r),
             ],
-            vec![
-                Point3::new(r, r, 0.0),
-                Point3::new(r, r, r),
-                Point3::new(0.0, 0.0, r),
-            ],
+            vec![Point3::new(r, r, 0.0), Point3::new(r, r, r), Point3::new(0.0, 0.0, r)],
             vec![
                 Point3::new(0.0, r, 0.0),
                 Point3::new(0.0, r, r),
                 Point3::new(0.0, 0.0, r),
             ],
         ];
-        let weights = vec![
-            vec![1.0, w, 1.0],
-            vec![w, w * w, w],
-            vec![1.0, w, 1.0],
-        ];
+        let weights = vec![vec![1.0, w, 1.0], vec![w, w * w, w], vec![1.0, w, 1.0]];
         let sphere = NurbsSurface3D {
             u_degree: 2,
             v_degree: 2,
@@ -926,6 +909,10 @@ mod tests {
             assert!(dist < 0.05, "Gordon guide curve miss distance={}", dist);
         }
         let d_mid = surf.evaluate_differential(0.5, 0.5);
-        assert!(d_mid.point.z > 39.0, "Midspan crown lifted by Gordon rail: z={}", d_mid.point.z);
+        assert!(
+            d_mid.point.z > 39.0,
+            "Midspan crown lifted by Gordon rail: z={}",
+            d_mid.point.z
+        );
     }
 }

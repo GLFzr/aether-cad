@@ -33,14 +33,7 @@ impl SheetMetal3DPart {
         let l = self.base_length_mm;
         let w = self.base_width_mm;
         let pts = [[0.0, 0.0], [l, 0.0], [l, w], [0.0, w]];
-        let mut solid = extrude_polygon_brep(
-            &pts,
-            [0.0, 0.0, 0.0],
-            [0.0, 0.0, 1.0],
-            t,
-            0.0,
-            &self.name,
-        )?;
+        let mut solid = extrude_polygon_brep(&pts, [0.0, 0.0, 0.0], [0.0, 0.0, 1.0], t, 0.0, &self.name)?;
 
         // Subtract all punched holes through base sheet
         for (hi, &(center, diam)) in self.holes.iter().enumerate() {
@@ -51,12 +44,7 @@ impl SheetMetal3DPart {
                 [0.0, 0.0, 1.0],
                 &format!("{}_hole_{}", self.name, hi),
             );
-            if let Ok((cut, _)) = boolean_brep(
-                &solid,
-                &hole_cyl,
-                ConstructiveOpKind::BooleanSubtract,
-                &self.name,
-            ) {
+            if let Ok((cut, _)) = boolean_brep(&solid, &hole_cyl, ConstructiveOpKind::BooleanSubtract, &self.name) {
                 if cut.is_watertight {
                     solid = cut;
                 }
@@ -122,12 +110,9 @@ impl SheetMetal3DPart {
             if let Ok(flange_solid) =
                 loft_sections_brep(&sweep_sections, &format!("{}_flange_{}", self.name, fl.edge_index))
             {
-                if let Ok((merged, _)) = boolean_brep(
-                    &solid,
-                    &flange_solid,
-                    ConstructiveOpKind::BooleanUnion,
-                    &self.name,
-                ) {
+                if let Ok((merged, _)) =
+                    boolean_brep(&solid, &flange_solid, ConstructiveOpKind::BooleanUnion, &self.name)
+                {
                     if merged.is_watertight {
                         solid = merged;
                     }
@@ -242,6 +227,11 @@ mod tests {
         let flat = part.unfold_to_flat_pattern();
         assert_eq!(flat.bend_lines.len(), 2);
         let dxf = flat.export_to_laser_dxf();
-        assert!(dxf.contains("CUT_OUTER") && dxf.contains("CUT_INNER") && dxf.contains("BEND_UP") && dxf.contains("BEND_DOWN"));
+        assert!(
+            dxf.contains("CUT_OUTER")
+                && dxf.contains("CUT_INNER")
+                && dxf.contains("BEND_UP")
+                && dxf.contains("BEND_DOWN")
+        );
     }
 }

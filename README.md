@@ -2,7 +2,14 @@
 
 A pure-Rust hybrid geometric kernel, parametric `.aether` DSL, assembly/simulation toolkit, and AI-native CAD workbench (MCP + HTTP/Binary IPC).
 
-> **Project Status**: Active engineering hardening & verification phase (see [AETHER_CAD_DEEP_ANALYSIS.md](./AETHER_CAD_DEEP_ANALYSIS.md)). Core NURBS math, 2D LM+SVD sketch solver, analytical B-Rep primitives, and AP242 STEP export are functional; boolean exactness, PCurve completeness, assembly solver integration, and workbench UI are under active iteration.
+> **Project Status**: Remediation complete across Phases 0–4 & 6–8 (2026-12-02). Following the independent audit ([AETHER_CAD_DEEP_ANALYSIS.md](./AETHER_CAD_DEEP_ANALYSIS.md)), the fixes tracked in [AETHER_CAD_WORK_PLAN.md](./AETHER_CAD_WORK_PLAN.md) and documented in [AETHER_CAD_REMEDIATION_REPORT.md](./AETHER_CAD_REMEDIATION_REPORT.md) have landed:
+> - **STEP AP242 & Geometry Kernel** — CoEdges carry `PCURVE` / `SURFACE_CURVE` / `SEAM_CURVE` entities (`‖C₃D − S(u,v)‖` validated), polyhedral BSP fallbacks emit honest `FACETED_BREP` + `POLY_LOOP` (25/82 standalone `.stp` parts vs 57/82 exact `MANIFOLD_SOLID_BREP`), `step_parser.rs` supports comments / `$` default placements / partial arcs / `PCURVE`, `hlr_drafting.rs` slices actual triangle meshes into closed SVG section loops, and volumes use Pappus/Gauss quadrature.
+> - **MCP & Assembly/CAE** — all 24 MCP tools carry explicit `source`/`supported` envelopes; mate solving is Gauss-Seidel without zero-iter pseudo-convergence; containment + coplanar interference, world-origin crank-slider kinematics, 26-neighbor voxel FEA, and axial-depth DFM are tested.
+> - **App Parameterization & Multi-Body Mates** — `ChassisSpec`, `PorscheSpec`, `TurbofanSpec` thread dimensions/hole counts/blade counts cleanly; exported STEP assemblies carry solved multi-body poses (`PoseExportAudit`); front jounce and N1 tip clearance sweeps evaluate against real obstacle bounds & 3D rotated blade vertices.
+> - **Workbench UI & CATIA Gate** — `apps/workbench-ui` builds with Tailwind + Vitest (`45/45`) and gated mock mode (`VITE_USE_MOCK=1`); `scripts/catia_import_*.py` enforce volume-delta gates (`<= 0.5%` analytical, `<= 1.0%` freeform/faceted).
+>
+> **Known / Remaining Boundaries**: `18_Rear_Upright_LH` logs a 3-edge polyhedral watertight warning (`tri_boundary=3`); `healing.rs` lacks full rolling-ball UV surface trimming; `sdf.rs` uses voxel cell boundary quads rather than Marching Cubes / Surface Nets; `aether-lang` evaluator evaluates scalar/vec parameters cleanly without cross-solid `Expr::Ident` DAG entity resolution; `aether-render` remains a CPU rasterizer.
+
 
 ## Workspace Architecture (9 Crates)
 

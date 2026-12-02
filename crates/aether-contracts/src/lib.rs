@@ -295,11 +295,7 @@ pub trait GeometryKernelTrait: Send + Sync {
     ) -> Result<u64, String> {
         Err("sweep_profile not implemented for this kernel".into())
     }
-    fn loft_sections(
-        &self,
-        _sections: &[Vec<[f64; 3]>],
-        _feature_tag: &str,
-    ) -> Result<u64, String> {
+    fn loft_sections(&self, _sections: &[Vec<[f64; 3]>], _feature_tag: &str) -> Result<u64, String> {
         Err("loft_sections not implemented for this kernel".into())
     }
     fn mirror_solid(
@@ -312,12 +308,7 @@ pub trait GeometryKernelTrait: Send + Sync {
     ) -> Result<u64, String> {
         Ok(base_handle)
     }
-    fn translate_solid(
-        &self,
-        base_handle: u64,
-        _delta: [f64; 3],
-        _feature_tag: &str,
-    ) -> Result<u64, String> {
+    fn translate_solid(&self, base_handle: u64, _delta: [f64; 3], _feature_tag: &str) -> Result<u64, String> {
         Ok(base_handle)
     }
     fn apply_shell(
@@ -327,11 +318,7 @@ pub trait GeometryKernelTrait: Send + Sync {
         thickness_mm: f64,
         feature_tag: &str,
     ) -> Result<u64, String>;
-    fn query_selector(
-        &self,
-        handle: u64,
-        selector: &SemanticSelectorContract,
-    ) -> Result<Vec<u32>, String>;
+    fn query_selector(&self, handle: u64, selector: &SemanticSelectorContract) -> Result<Vec<u32>, String>;
     fn export_snapshot(
         &self,
         handle: u64,
@@ -348,14 +335,7 @@ impl GeometryKernelTrait for DeterministicMockKernel {
     fn create_box(&self, _dx: f64, _dy: f64, _dz: f64, _tag: &str) -> Result<u64, String> {
         Ok(1)
     }
-    fn create_cylinder(
-        &self,
-        _r: f64,
-        _h: f64,
-        _c: [f64; 3],
-        _a: [f64; 3],
-        _tag: &str,
-    ) -> Result<u64, String> {
+    fn create_cylinder(&self, _r: f64, _h: f64, _c: [f64; 3], _a: [f64; 3], _tag: &str) -> Result<u64, String> {
         Ok(2)
     }
     fn extrude_polygon(
@@ -369,13 +349,7 @@ impl GeometryKernelTrait for DeterministicMockKernel {
     ) -> Result<u64, String> {
         Ok(3)
     }
-    fn boolean_op(
-        &self,
-        base: u64,
-        _tool: u64,
-        _op: ConstructiveOpKind,
-        _tag: &str,
-    ) -> Result<u64, String> {
+    fn boolean_op(&self, base: u64, _tool: u64, _op: ConstructiveOpKind, _tag: &str) -> Result<u64, String> {
         Ok(base + 10)
     }
     fn apply_fillet(
@@ -399,20 +373,10 @@ impl GeometryKernelTrait for DeterministicMockKernel {
         };
         Ok((base + 100, warn))
     }
-    fn apply_shell(
-        &self,
-        base: u64,
-        _open: &SemanticSelectorContract,
-        _t: f64,
-        _tag: &str,
-    ) -> Result<u64, String> {
+    fn apply_shell(&self, base: u64, _open: &SemanticSelectorContract, _t: f64, _tag: &str) -> Result<u64, String> {
         Ok(base + 200)
     }
-    fn query_selector(
-        &self,
-        _handle: u64,
-        _selector: &SemanticSelectorContract,
-    ) -> Result<Vec<u32>, String> {
+    fn query_selector(&self, _handle: u64, _selector: &SemanticSelectorContract) -> Result<Vec<u32>, String> {
         Ok(vec![1, 2, 3, 4])
     }
     fn export_snapshot(
@@ -439,9 +403,7 @@ impl GeometryKernelTrait for DeterministicMockKernel {
             is_watertight: true,
             execution_time_ms: 4.2,
             main_solid_mesh: TessellatedSolidContract {
-                positions: vec![
-                    -60.0, -35.0, 0.0, 60.0, -35.0, 0.0, 60.0, 35.0, 0.0, -60.0, 35.0, 55.0,
-                ],
+                positions: vec![-60.0, -35.0, 0.0, 60.0, -35.0, 0.0, 60.0, 35.0, 0.0, -60.0, 35.0, 55.0],
                 normals: vec![0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0],
                 dist_to_intersection: vec![0.5, 1.2, 2.0, 0.1],
                 indices: vec![0, 1, 2, 0, 2, 3],

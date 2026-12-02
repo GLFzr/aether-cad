@@ -53,11 +53,7 @@ pub fn slice_solid_at_z(solid: &BRepSolid, z_mm: f64) -> Result<SectionCut, Stri
             if tri.iter().any(|&idx| idx >= solid.vertices.len()) {
                 continue;
             }
-            let pts = [
-                solid.vertices[tri[0]],
-                solid.vertices[tri[1]],
-                solid.vertices[tri[2]],
-            ];
+            let pts = [solid.vertices[tri[0]], solid.vertices[tri[1]], solid.vertices[tri[2]]];
             if let Some(seg) = slice_triangle(&pts, z_mm) {
                 match seg {
                     TriangleSlice::Segment(a, b) => segments.push((a, b)),
@@ -87,10 +83,7 @@ pub fn slice_solid_at_z(solid: &BRepSolid, z_mm: f64) -> Result<SectionCut, Stri
 
     // Net area from loop nesting (even depth = material, odd depth = hole), independent of the
     // arbitrary winding direction produced by stitching triangle segments.
-    let ring_areas: Vec<f64> = contours
-        .iter()
-        .map(|ring| signed_ring_area(ring).abs())
-        .collect();
+    let ring_areas: Vec<f64> = contours.iter().map(|ring| signed_ring_area(ring).abs()).collect();
     let mut net_area = 0.0;
     for (i, area) in ring_areas.iter().enumerate() {
         if *area <= 1e-12 || contours[i].len() < 3 {
@@ -137,15 +130,7 @@ pub fn slice_solid_at_z(solid: &BRepSolid, z_mm: f64) -> Result<SectionCut, Stri
         bmax = [0.0, 0.0];
     }
 
-    let svg = render_section_svg(
-        z_mm,
-        &contours,
-        &polylines,
-        area_mm2,
-        perimeter_mm,
-        bmin,
-        bmax,
-    );
+    let svg = render_section_svg(z_mm, &contours, &polylines, area_mm2, perimeter_mm, bmin, bmax);
 
     Ok(SectionCut {
         z_mm,
@@ -169,11 +154,7 @@ enum TriangleSlice {
 
 /// Intersect one triangle with the plane `z = z_mm`.
 fn slice_triangle(pts: &[[f64; 3]; 3], z_mm: f64) -> Option<TriangleSlice> {
-    let d = [
-        pts[0][2] - z_mm,
-        pts[1][2] - z_mm,
-        pts[2][2] - z_mm,
-    ];
+    let d = [pts[0][2] - z_mm, pts[1][2] - z_mm, pts[2][2] - z_mm];
     let scale = (pts[0][2].abs() + pts[1][2].abs() + pts[2][2].abs() + z_mm.abs()).max(1.0);
     let eps = 1.0e-9 * scale;
 
@@ -221,9 +202,7 @@ fn quantize(p: [f64; 2]) -> PointKey {
 }
 
 /// Chain unordered segments into closed loops (and report any open chains).
-fn stitch_contours(
-    segments: &[([f64; 2], [f64; 2])],
-) -> (Vec<Vec<[f64; 2]>>, usize, Vec<Vec<[f64; 2]>>) {
+fn stitch_contours(segments: &[([f64; 2], [f64; 2])]) -> (Vec<Vec<[f64; 2]>>, usize, Vec<Vec<[f64; 2]>>) {
     let mut adjacency: HashMap<PointKey, Vec<usize>> = HashMap::new();
     for (idx, (a, b)) in segments.iter().enumerate() {
         let ka = quantize(*a);
@@ -302,9 +281,7 @@ fn simplify_ring(points: &[[f64; 2]]) -> Vec<[f64; 2]> {
     let mut out: Vec<[f64; 2]> = Vec::with_capacity(points.len());
     for p in points {
         match out.last() {
-            Some(last)
-                if (last[0] - p[0]).abs() <= MERGE_TOL_MM
-                    && (last[1] - p[1]).abs() <= MERGE_TOL_MM => {}
+            Some(last) if (last[0] - p[0]).abs() <= MERGE_TOL_MM && (last[1] - p[1]).abs() <= MERGE_TOL_MM => {}
             _ => out.push(*p),
         }
     }
@@ -435,9 +412,9 @@ fn render_section_svg(
 mod tests {
     use super::*;
     use aether_contracts::ConstructiveOpKind;
+    use aether_contracts::GeometryKernelTrait;
     use aether_kernel::brep::make_box_brep;
     use aether_kernel::tessellator::HybridGeometryKernel;
-    use aether_contracts::GeometryKernelTrait;
 
     #[test]
     fn box_mid_section_is_exact() {

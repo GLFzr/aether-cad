@@ -1,9 +1,7 @@
-use aether_assembly::sheetmetal_dxf::{
-    FlatPatternBendLine, SheetMetalFlatPattern, SheetMetalRule,
-};
+use aether_assembly::sheetmetal_dxf::{FlatPatternBendLine, SheetMetalFlatPattern, SheetMetalRule};
 use aether_kernel::exact_brep::{
-    Axis2Placement3D, ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D, StepPmiAnnotation,
-    TopoAdvancedFace, TopoEdge, TopoLoop, TopoOrientedCoEdge, TopoShell, TopoVertex,
+    Axis2Placement3D, ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D, StepPmiAnnotation, TopoAdvancedFace,
+    TopoEdge, TopoLoop, TopoOrientedCoEdge, TopoShell, TopoVertex,
 };
 use aether_kernel::iges_io::Iges53Exporter;
 use aether_kernel::step_io::StepPart21Writer;
@@ -83,11 +81,7 @@ fn test_export_iso10303_step_ap242_with_exact_analytical_surfaces_and_pmi() {
         TopoAdvancedFace {
             id: 100,
             surface: ExactSurface3D::Plane {
-                placement: Axis2Placement3D::new(
-                    Point3::new(0.0, 0.0, 50.0),
-                    Vector3::z(),
-                    Vector3::x(),
-                ),
+                placement: Axis2Placement3D::new(Point3::new(0.0, 0.0, 50.0), Vector3::z(), Vector3::x()),
             },
             same_sense: true,
             bounds: vec![
@@ -216,10 +210,7 @@ fn test_export_sheetmetal_flat_pattern_laser_dxf_and_iges_128() {
             Point2::new(0.0, 80.0),
         ],
         inner_cutouts_cw: vec![],
-        inner_circles: vec![
-            (Point2::new(25.0, 40.0), 3.25),
-            (Point2::new(125.0, 40.0), 3.25),
-        ],
+        inner_circles: vec![(Point2::new(25.0, 40.0), 3.25), (Point2::new(125.0, 40.0), 3.25)],
         bend_lines: vec![FlatPatternBendLine {
             start: Point2::new(45.0, 0.0),
             end: Point2::new(45.0, 80.0),
@@ -237,13 +228,7 @@ fn test_export_sheetmetal_flat_pattern_laser_dxf_and_iges_128() {
         vec![Point3::new(0.0, 0.0, 0.0), Point3::new(0.0, 50.0, 12.0)],
         vec![Point3::new(100.0, 0.0, 5.0), Point3::new(100.0, 50.0, 18.0)],
     ];
-    iges.add_nurbs_surface_128(
-        1,
-        1,
-        &ctrl_grid,
-        &[0.0, 0.0, 1.0, 1.0],
-        &[0.0, 0.0, 1.0, 1.0],
-    );
+    iges.add_nurbs_surface_128(1, 1, &ctrl_grid, &[0.0, 0.0, 1.0, 1.0], &[0.0, 0.0, 1.0, 1.0]);
     let iges_str = iges.finish();
     for line in iges_str.lines() {
         assert_eq!(

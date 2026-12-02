@@ -91,11 +91,7 @@ impl SheetMetalFlatPattern {
         }
 
         for bl in &self.bend_lines {
-            let layer = if bl.angle_deg >= 0.0 {
-                "BEND_UP"
-            } else {
-                "BEND_DOWN"
-            };
+            let layer = if bl.angle_deg >= 0.0 { "BEND_UP" } else { "BEND_DOWN" };
             Self::write_dxf_line(&mut dxf, layer, bl.start, bl.end);
             let mid = Point2::new((bl.start.x + bl.end.x) * 0.5, (bl.start.y + bl.end.y) * 0.5);
             let dir_tag = if bl.angle_deg >= 0.0 { "UP" } else { "DOWN" };

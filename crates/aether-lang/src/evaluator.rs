@@ -1,6 +1,6 @@
 use aether_contracts::{
-    ConstructiveOpKind, ConstructiveStepSnapshot, GeometryKernelTrait, PhysicalUnit,
-    SemanticPredicateContract, SemanticSelectorContract, TopologyDomain,
+    ConstructiveOpKind, ConstructiveStepSnapshot, GeometryKernelTrait, PhysicalUnit, SemanticPredicateContract,
+    SemanticSelectorContract, TopologyDomain,
 };
 use aether_math::sketch_solver::{PlanarSketchSolver, SketchConstraint};
 use aether_math::units::Quantity;
@@ -85,13 +85,7 @@ impl IncrementalDagEvaluator {
                     &pipeline.var_name,
                     &solved_sketches,
                 )?;
-                let mut snap = kernel.export_snapshot(
-                    new_handle,
-                    step_index,
-                    &feat_name,
-                    op_kind,
-                    call.span,
-                )?;
+                let mut snap = kernel.export_snapshot(new_handle, step_index, &feat_name, op_kind, call.span)?;
                 snap.feature_name = feat_name;
 
                 self.cache.insert(
@@ -180,9 +174,7 @@ fn eval_expr(expr: &Expr, env: &HashMap<String, f64>) -> Result<EvalVal, String>
         }
         Expr::Selector(sel, _) => Ok(EvalVal::Selector(sel.clone())),
         Expr::UnaryNeg(inner, _) => Ok(EvalVal::Scalar(-eval_expr_scalar(inner, env)?)),
-        Expr::Binary {
-            op, left, right, ..
-        } => {
+        Expr::Binary { op, left, right, .. } => {
             let l = eval_expr_scalar(left, env)?;
             let r = eval_expr_scalar(right, env)?;
             let res = match op {
@@ -244,9 +236,7 @@ fn get_selector(args: &[(String, EvalVal)], key: &str) -> SemanticSelectorContra
     }
     SemanticSelectorContract {
         domain: TopologyDomain::Edges,
-        predicate: SemanticPredicateContract::EdgeConvexity(
-            aether_contracts::EdgeConvexityTag::Convex,
-        ),
+        predicate: SemanticPredicateContract::EdgeConvexity(aether_contracts::EdgeConvexityTag::Convex),
     }
 }
 
@@ -277,7 +267,12 @@ fn solve_module_sketches(sketches: &[SketchDecl]) -> Result<HashMap<String, Vec<
                         line_pairs.push((i1, i2));
                     }
                 }
-                SketchItemAst::Circle { name, center, radius, fixed_radius } => {
+                SketchItemAst::Circle {
+                    name,
+                    center,
+                    radius,
+                    fixed_radius,
+                } => {
                     if let Some(&cid) = pt_ids.get(center) {
                         let id = solver.add_circle(cid, *radius, *fixed_radius);
                         circle_ids.insert(name.clone(), id);
@@ -324,11 +319,7 @@ fn solve_module_sketches(sketches: &[SketchDecl]) -> Result<HashMap<String, Vec<
                             args.get(1).and_then(|a| pt_ids.get(a)),
                             *scalar,
                         ) {
-                            solver.add_constraint(SketchConstraint::DistancePointPoint {
-                                p1,
-                                p2,
-                                dist: d,
-                            });
+                            solver.add_constraint(SketchConstraint::DistancePointPoint { p1, p2, dist: d });
                         }
                     }
                     "tangent" => {
@@ -345,11 +336,7 @@ fn solve_module_sketches(sketches: &[SketchDecl]) -> Result<HashMap<String, Vec<
                             args.get(1).and_then(|a| pt_ids.get(a)),
                             args.get(2).and_then(|a| line_ids.get(a)),
                         ) {
-                            solver.add_constraint(SketchConstraint::SymmetricPointsAboutAxis {
-                                p1,
-                                p2,
-                                axis_line: ax,
-                            });
+                            solver.add_constraint(SketchConstraint::SymmetricPointsAboutAxis { p1, p2, axis_line: ax });
                         }
                     }
                     "dist_line" => {
@@ -499,15 +486,16 @@ fn execute_call_on_kernel(
             } else {
                 let w = get_scalar(args, "width", 12.0);
                 let h = get_scalar(args, "height", 8.0);
-                vec![[-w * 0.5, -h * 0.5], [w * 0.5, -h * 0.5], [w * 0.5, h * 0.5], [-w * 0.5, h * 0.5]]
+                vec![
+                    [-w * 0.5, -h * 0.5],
+                    [w * 0.5, -h * 0.5],
+                    [w * 0.5, h * 0.5],
+                    [-w * 0.5, h * 0.5],
+                ]
             };
             let len = get_scalar(args, "length", 80.0);
             let bend = get_scalar(args, "bend_offset", 25.0);
-            let path = [
-                [0.0, 0.0, 0.0],
-                [len * 0.5, 0.0, 0.0],
-                [len, bend, 0.0],
-            ];
+            let path = [[0.0, 0.0, 0.0], [len * 0.5, 0.0, 0.0], [len, bend, 0.0]];
             let h = kernel.sweep_profile(&profile, &path, &tag)?;
             Ok((h, ConstructiveOpKind::SweepG2, tag))
         }
@@ -572,7 +560,13 @@ fn execute_call_on_kernel(
             let b_d = get_scalar(args, "bore_depth", 50.0);
             let t1 = kernel.create_cylinder(b_r, b_d, center, [0.0, 0.0, 1.0], "cbore_through")?;
             let h1 = kernel.boolean_op(base, t1, ConstructiveOpKind::BooleanSubtract, "cbore_through")?;
-            let t2 = kernel.create_cylinder(cb_r, cb_d, [center[0], center[1], b_d - cb_d], [0.0, 0.0, 1.0], "cbore_pocket")?;
+            let t2 = kernel.create_cylinder(
+                cb_r,
+                cb_d,
+                [center[0], center[1], b_d - cb_d],
+                [0.0, 0.0, 1.0],
+                "cbore_pocket",
+            )?;
             let h2 = kernel.boolean_op(h1, t2, ConstructiveOpKind::BooleanSubtract, "counterbore")?;
             Ok((h2, ConstructiveOpKind::BooleanSubtract, "counterbore".into()))
         }
@@ -587,8 +581,19 @@ fn execute_call_on_kernel(
                 let ang = std::f64::consts::TAU * (k as f64) / (count as f64);
                 let cx = center[0] + pcd_r * ang.cos();
                 let cy = center[1] + pcd_r * ang.sin();
-                let tool = kernel.create_cylinder(r, depth, [cx, cy, center[2]], [0.0, 0.0, 1.0], &format!("pat_hole_{}", k))?;
-                base = kernel.boolean_op(base, tool, ConstructiveOpKind::BooleanSubtract, &format!("pat_hole_{}", k))?;
+                let tool = kernel.create_cylinder(
+                    r,
+                    depth,
+                    [cx, cy, center[2]],
+                    [0.0, 0.0, 1.0],
+                    &format!("pat_hole_{}", k),
+                )?;
+                base = kernel.boolean_op(
+                    base,
+                    tool,
+                    ConstructiveOpKind::BooleanSubtract,
+                    &format!("pat_hole_{}", k),
+                )?;
             }
             Ok((base, ConstructiveOpKind::CircularPattern, "pattern_circular".into()))
         }
@@ -604,8 +609,14 @@ fn execute_call_on_kernel(
             for ix in 0..cx {
                 for iy in 0..cy {
                     let pt = [origin[0] + ix as f64 * sx, origin[1] + iy as f64 * sy, origin[2]];
-                    let tool = kernel.create_cylinder(r, depth, pt, [0.0, 0.0, 1.0], &format!("lin_hole_{}_{}", ix, iy))?;
-                    base = kernel.boolean_op(base, tool, ConstructiveOpKind::BooleanSubtract, &format!("lin_hole_{}_{}", ix, iy))?;
+                    let tool =
+                        kernel.create_cylinder(r, depth, pt, [0.0, 0.0, 1.0], &format!("lin_hole_{}_{}", ix, iy))?;
+                    base = kernel.boolean_op(
+                        base,
+                        tool,
+                        ConstructiveOpKind::BooleanSubtract,
+                        &format!("lin_hole_{}_{}", ix, iy),
+                    )?;
                 }
             }
             Ok((base, ConstructiveOpKind::LinearPattern, "linear_pattern".into()))
@@ -623,7 +634,12 @@ fn execute_call_on_kernel(
             let len = get_scalar(args, "length", 40.0);
             let h_rib = get_scalar(args, "height", 25.0);
             let origin = get_vec3(args, "origin", [20.0, 37.0, 50.0]);
-            let pts = [[origin[0], origin[1]], [origin[0] + len, origin[1]], [origin[0] + len, origin[1] + w], [origin[0], origin[1] + w]];
+            let pts = [
+                [origin[0], origin[1]],
+                [origin[0] + len, origin[1]],
+                [origin[0] + len, origin[1] + w],
+                [origin[0], origin[1] + w],
+            ];
             let rib_solid = kernel.extrude_polygon(&pts, [0.0, 0.0, origin[2]], [0.0, 0.0, 1.0], h_rib, 0.0, &tag)?;
             let merged = kernel.boolean_op(base, rib_solid, ConstructiveOpKind::BooleanUnion, &tag)?;
             Ok((merged, ConstructiveOpKind::BooleanUnion, tag))

@@ -1,5 +1,14 @@
 # AETHER-CAD 工程交接与全量能力汇总报告
 
+> ⚠️ **历史文档 · 请勿作为事实来源**
+> 本报告是项目**自述**（2026-12-01），独立审计已证伪其中若干表述，例如：
+> - §1.1 称 BSP 兜底输出 `FACETED_BREP` —— 实测 82 个 STEP 中 `FACETED_BREP` 出现 **0 次**；
+> - "CATIA 体积误差参考 0.000%–2.828%" —— 实测 19/82 件偏差 >1%，最大 **60.5%**；
+> - 协议端口写作 8787 —— 代码默认 **7878**；
+> - "33/33 全链路闭环通过" —— 其中 CHS-SIL-02 当时实际丢失了全部 6 个减重孔。
+>
+> 请以独立审计 [AETHER_CAD_DEEP_ANALYSIS.md](./AETHER_CAD_DEEP_ANALYSIS.md)、整改计划 [AETHER_CAD_WORK_PLAN.md](./AETHER_CAD_WORK_PLAN.md) 与最终验收报告 [AETHER_CAD_REMEDIATION_REPORT.md](./AETHER_CAD_REMEDIATION_REPORT.md) 为准。
+
 > **报告用途**：供后续接手的 AI Agent 与研发工程师快速建立全局上下文，包含项目架构、精确文件路径、CLI/HTTP/MCP/CATIA V5 COM 实操规范、各阶段核心缺陷修复、三大工业级总装实测台账、诚实边界清单及 P0/P1/P2 演进路线图。  
 > **报告日期**：2026-12-01  
 > **工作区根目录**：`g:\newcad`  

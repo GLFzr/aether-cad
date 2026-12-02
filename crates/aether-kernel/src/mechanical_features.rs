@@ -1,17 +1,15 @@
 use aether_contracts::ConstructiveOpKind;
-use aether_math::nurbs_math::{
-    global_bspline_surface_interp, unique_knots_and_mults,
-};
+use aether_math::nurbs_math::{global_bspline_surface_interp, unique_knots_and_mults};
 use nalgebra::{Point2, Point3, Vector2, Vector3};
 use std::collections::BTreeMap;
 
 use crate::brep::{
-    boolean_brep_fast, build_brep_solid_from_polys, make_cylinder_brep, stable_group_key_pub,
-    AnalyticalSurface, BRepSolid, CsgPoly,
+    boolean_brep_fast, build_brep_solid_from_polys, make_cylinder_brep, stable_group_key_pub, AnalyticalSurface,
+    BRepSolid, CsgPoly,
 };
 use crate::exact_brep::{
-    Axis2Placement3D, ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D, ParametricCurve2D,
-    TopoAdvancedFace, TopoEdge, TopoLoop, TopoOrientedCoEdge, TopoShell, TopoVertex,
+    Axis2Placement3D, ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D, ParametricCurve2D, TopoAdvancedFace,
+    TopoEdge, TopoLoop, TopoOrientedCoEdge, TopoShell, TopoVertex,
 };
 use crate::exact_features::{loft_sections_brep, revolve_profile_brep};
 
@@ -34,9 +32,7 @@ fn pt_in_ring2d(p: [f64; 2], ring: &[[f64; 2]]) -> bool {
     for i in 0..n {
         let a = ring[i];
         let b = ring[(i + 1) % n];
-        if ((a[1] > p[1]) != (b[1] > p[1]))
-            && (p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1] + 1e-18) + a[0])
-        {
+        if ((a[1] > p[1]) != (b[1] > p[1])) && (p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1] + 1e-18) + a[0]) {
             inside = !inside;
         }
     }
@@ -73,10 +69,7 @@ fn ear_clip_simple_2d(poly: &[(usize, [f64; 2])]) -> Vec<[usize; 3]> {
                 {
                     continue;
                 }
-                if cross2d(a, b, p) >= -1e-11
-                    && cross2d(b, c, p) >= -1e-11
-                    && cross2d(c, a, p) >= -1e-11
-                {
+                if cross2d(a, b, p) >= -1e-11 && cross2d(b, c, p) >= -1e-11 && cross2d(c, a, p) >= -1e-11 {
                     blocked = true;
                     break;
                 }
@@ -290,8 +283,22 @@ fn build_exact_extrude_brep(
             next_vid += 1;
             let pb = Point3::new(x, y, 0.0);
             let pt = Point3::new(x, y, height_mm);
-            vertices.insert(v_b, TopoVertex { id: v_b, point: pb, tolerance: 1e-7 });
-            vertices.insert(v_t, TopoVertex { id: v_t, point: pt, tolerance: 1e-7 });
+            vertices.insert(
+                v_b,
+                TopoVertex {
+                    id: v_b,
+                    point: pb,
+                    tolerance: 1e-7,
+                },
+            );
+            vertices.insert(
+                v_t,
+                TopoVertex {
+                    id: v_t,
+                    point: pt,
+                    tolerance: 1e-7,
+                },
+            );
             vb.push(v_b);
             vt.push(v_t);
 
@@ -385,10 +392,26 @@ fn build_exact_extrude_brep(
                         id: wl_id,
                         is_outer_bound: true,
                         coedges: vec![
-                            TopoOrientedCoEdge { edge_id: eb_id, orientation: true, pcurve_uv: None },
-                            TopoOrientedCoEdge { edge_id: ev[j], orientation: true, pcurve_uv: None },
-                            TopoOrientedCoEdge { edge_id: et_id, orientation: false, pcurve_uv: None },
-                            TopoOrientedCoEdge { edge_id: ev[i], orientation: false, pcurve_uv: None },
+                            TopoOrientedCoEdge {
+                                edge_id: eb_id,
+                                orientation: true,
+                                pcurve_uv: None,
+                            },
+                            TopoOrientedCoEdge {
+                                edge_id: ev[j],
+                                orientation: true,
+                                pcurve_uv: None,
+                            },
+                            TopoOrientedCoEdge {
+                                edge_id: et_id,
+                                orientation: false,
+                                pcurve_uv: None,
+                            },
+                            TopoOrientedCoEdge {
+                                edge_id: ev[i],
+                                orientation: false,
+                                pcurve_uv: None,
+                            },
                         ],
                         orientation: true,
                     }],
@@ -397,8 +420,16 @@ fn build_exact_extrude_brep(
                 },
             );
 
-            top_co.push(TopoOrientedCoEdge { edge_id: et_id, orientation: true, pcurve_uv: None });
-            bot_co.push(TopoOrientedCoEdge { edge_id: eb_id, orientation: false, pcurve_uv: None });
+            top_co.push(TopoOrientedCoEdge {
+                edge_id: et_id,
+                orientation: true,
+                pcurve_uv: None,
+            });
+            bot_co.push(TopoOrientedCoEdge {
+                edge_id: eb_id,
+                orientation: false,
+                pcurve_uv: None,
+            });
         }
 
         bot_co.reverse();
@@ -811,10 +842,7 @@ fn sweep_rings_to_tube_solid(rings: Vec<Vec<Vector3<f64>>>, feature_tag: &str) -
     solid
 }
 
-fn build_smooth_tube_exact_brep(
-    rings: &[Vec<Vector3<f64>>],
-    feature_tag: &str,
-) -> Option<ExactManifoldSolidBRep> {
+fn build_smooth_tube_exact_brep(rings: &[Vec<Vector3<f64>>], feature_tag: &str) -> Option<ExactManifoldSolidBRep> {
     let n_sec = rings.len();
     if n_sec < 2 || rings[0].len() < 4 {
         return None;
@@ -849,8 +877,22 @@ fn build_smooth_tube_exact_brep(
     let n1 = (r1[1] - r1[0]).cross(&(r1[2] - r1[0])).try_normalize(1e-10)?;
 
     let mut vertices = BTreeMap::new();
-    vertices.insert(1, TopoVertex { id: 1, point: grid[0][0], tolerance: 1e-6 });
-    vertices.insert(2, TopoVertex { id: 2, point: grid[grid.len() - 1][0], tolerance: 1e-6 });
+    vertices.insert(
+        1,
+        TopoVertex {
+            id: 1,
+            point: grid[0][0],
+            tolerance: 1e-6,
+        },
+    );
+    vertices.insert(
+        2,
+        TopoVertex {
+            id: 2,
+            point: grid[grid.len() - 1][0],
+            tolerance: 1e-6,
+        },
+    );
 
     let seam_cps: Vec<Point3<f64>> = nurbs.control_points.iter().map(|r| r[0]).collect();
 
@@ -924,14 +966,8 @@ fn build_smooth_tube_exact_brep(
     let (e2_p0, e2_d1) = edges[&2].curve_3d.evaluate_d1(0.0);
     let cap1_ccw = (e2_p0.coords - c1).cross(&e2_d1).dot(&n1) > 0.0;
 
-    let (u0_n, u1_n) = (
-        *u_uk.first().unwrap_or(&0.0),
-        *u_uk.last().unwrap_or(&1.0),
-    );
-    let (v0_n, v1_n) = (
-        *v_uk.first().unwrap_or(&0.0),
-        *v_uk.last().unwrap_or(&1.0),
-    );
+    let (u0_n, u1_n) = (*u_uk.first().unwrap_or(&0.0), *u_uk.last().unwrap_or(&1.0));
+    let (v0_n, v1_n) = (*v_uk.first().unwrap_or(&0.0), *v_uk.last().unwrap_or(&1.0));
     let (e3_fwd_v, e3_rev_v) = if !cap0_ccw { (v1_n, v0_n) } else { (v0_n, v1_n) };
     let surf = ExactSurface3D::BSplineSurfaceWithKnots {
         u_degree: nurbs.u_degree,
@@ -965,7 +1001,11 @@ fn build_smooth_tube_exact_brep(
             bounds: vec![TopoLoop {
                 id: 1,
                 is_outer_bound: true,
-                coedges: vec![TopoOrientedCoEdge { edge_id: 1, orientation: cap0_ccw, pcurve_uv: None }],
+                coedges: vec![TopoOrientedCoEdge {
+                    edge_id: 1,
+                    orientation: cap0_ccw,
+                    pcurve_uv: None,
+                }],
                 orientation: true,
             }],
             provenance_feature: feature_tag.to_string(),
@@ -983,7 +1023,11 @@ fn build_smooth_tube_exact_brep(
             bounds: vec![TopoLoop {
                 id: 2,
                 is_outer_bound: true,
-                coedges: vec![TopoOrientedCoEdge { edge_id: 2, orientation: cap1_ccw, pcurve_uv: None }],
+                coedges: vec![TopoOrientedCoEdge {
+                    edge_id: 2,
+                    orientation: cap1_ccw,
+                    pcurve_uv: None,
+                }],
                 orientation: true,
             }],
             provenance_feature: feature_tag.to_string(),
@@ -1082,12 +1126,24 @@ pub fn hex_bolt_threaded_brep(
     let head = extrude_2d_profile_with_hole(&hex_xy, None, head_height_mm, "HexHead")?;
 
     let r_flange = across_flats_mm * 0.62;
-    let flange = make_cylinder_brep(r_flange, 2.5, [0.0, 0.0, head_height_mm - 0.5], [0.0, 0.0, 1.0], "WasherFlange");
+    let flange = make_cylinder_brep(
+        r_flange,
+        2.5,
+        [0.0, 0.0, head_height_mm - 0.5],
+        [0.0, 0.0, 1.0],
+        "WasherFlange",
+    );
     let (mut bolt, _) = boolean_brep_fast(&head, &flange, ConstructiveOpKind::BooleanUnion, "HeadFlange", false)?;
 
     let r_major = nominal_dia_mm * 0.5;
     let r_minor = (r_major - 0.54 * pitch_mm).max(r_major * 0.72);
-    let shank = make_cylinder_brep(r_minor, shank_len_mm, [0.0, 0.0, head_height_mm + 1.5], [0.0, 0.0, 1.0], "BoltShank");
+    let shank = make_cylinder_brep(
+        r_minor,
+        shank_len_mm,
+        [0.0, 0.0, head_height_mm + 1.5],
+        [0.0, 0.0, 1.0],
+        "BoltShank",
+    );
     let (u1, _) = boolean_brep_fast(&bolt, &shank, ConstructiveOpKind::BooleanUnion, "BoltBody", false)?;
     bolt = u1;
 
@@ -1149,7 +1205,10 @@ pub fn hex_bolt_threaded_brep(
         t_polys.push(CsgPoly {
             verts: tc0,
             normal: tn0,
-            surface: AnalyticalSurface::Plane { origin: [0.0; 3], normal: [tn0.x, tn0.y, tn0.z] },
+            surface: AnalyticalSurface::Plane {
+                origin: [0.0; 3],
+                normal: [tn0.x, tn0.y, tn0.z],
+            },
             provenance_feature: "ThreadHelix".into(),
             is_inner_cavity: false,
             group_key: 9001,
@@ -1159,7 +1218,10 @@ pub fn hex_bolt_threaded_brep(
         t_polys.push(CsgPoly {
             verts: tc1,
             normal: tn1,
-            surface: AnalyticalSurface::Plane { origin: [0.0; 3], normal: [tn1.x, tn1.y, tn1.z] },
+            surface: AnalyticalSurface::Plane {
+                origin: [0.0; 3],
+                normal: [tn1.x, tn1.y, tn1.z],
+            },
             provenance_feature: "ThreadHelix".into(),
             is_inner_cavity: false,
             group_key: 9002,
@@ -1202,8 +1264,7 @@ fn sample_naca_section_at_z(
         let xc = 0.5 * (1.0 - beta.cos());
         let yt = 5.0
             * thick_ratio
-            * (0.2969 * xc.sqrt() - 0.1260 * xc - 0.3516 * xc.powi(2) + 0.2843 * xc.powi(3)
-                - 0.1015 * xc.powi(4));
+            * (0.2969 * xc.sqrt() - 0.1260 * xc - 0.3516 * xc.powi(2) + 0.2843 * xc.powi(3) - 0.1015 * xc.powi(4));
         let yt = yt.max(0.008 * thick_ratio); // Keep finite non-zero trailing edge thickness for watertight manifold
 
         let (yc, dyc_dx) = if camber_m.abs() < 1e-6 || camber_p < 0.05 || camber_p > 0.95 {
@@ -1213,8 +1274,7 @@ fn sample_naca_section_at_z(
             let dy = (2.0 * camber_m / (camber_p * camber_p)) * (camber_p - xc);
             (y, dy)
         } else {
-            let y = (camber_m / ((1.0 - camber_p).powi(2)))
-                * ((1.0 - 2.0 * camber_p) + 2.0 * camber_p * xc - xc * xc);
+            let y = (camber_m / ((1.0 - camber_p).powi(2))) * ((1.0 - 2.0 * camber_p) + 2.0 * camber_p * xc - xc * xc);
             let dy = (2.0 * camber_m / ((1.0 - camber_p).powi(2))) * (camber_p - xc);
             (y, dy)
         };
@@ -1444,7 +1504,11 @@ pub fn sweep_ybc_tube_brep(
     let n_prof = 24usize;
     let mut rings: Vec<Vec<Vector3<f64>>> = Vec::with_capacity(dense_pts.len());
     let mut t_prev = (dense_pts[1] - dense_pts[0]).normalize();
-    let up_hint = if t_prev.z.abs() < 0.9 { Vector3::z() } else { Vector3::x() };
+    let up_hint = if t_prev.z.abs() < 0.9 {
+        Vector3::z()
+    } else {
+        Vector3::x()
+    };
     let mut e1 = (up_hint - t_prev * up_hint.dot(&t_prev)).normalize();
     let mut e2 = t_prev.cross(&e1).normalize();
 
@@ -1454,7 +1518,9 @@ pub fn sweep_ybc_tube_brep(
         } else if i + 1 == dense_pts.len() {
             (dense_pts[i] - dense_pts[i - 1]).normalize()
         } else {
-            (dense_pts[i + 1] - dense_pts[i - 1]).try_normalize(1e-10).unwrap_or(t_prev)
+            (dense_pts[i + 1] - dense_pts[i - 1])
+                .try_normalize(1e-10)
+                .unwrap_or(t_prev)
         };
         if i > 0 {
             let axis = t_prev.cross(&t_cur);
@@ -1502,7 +1568,9 @@ pub fn sweep_ybc_tube_brep(
         let mut seg_ref_out: Vec<Vector3<f64>> = Vec::with_capacity(n_seg);
         for (k, seg) in ybc_segs.iter().enumerate() {
             match seg {
-                YbcSeg::Torus { ref_x_start, ref_x_end, .. } => {
+                YbcSeg::Torus {
+                    ref_x_start, ref_x_end, ..
+                } => {
                     seg_ref_in.push(*ref_x_start);
                     seg_ref_out.push(*ref_x_end);
                 }
@@ -1532,7 +1600,11 @@ pub fn sweep_ybc_tube_brep(
         }
         impl StationEdges {
             fn vid_for(&self, is_v1: bool) -> u32 {
-                if is_v1 { self.v1.map(|x| x.0).unwrap_or(self.v0) } else { self.v0 }
+                if is_v1 {
+                    self.v1.map(|x| x.0).unwrap_or(self.v0)
+                } else {
+                    self.v0
+                }
             }
             fn fwd_from_uv(&self, start_is_v1: bool, fixed: f64, is_torus: bool) -> Vec<TopoOrientedCoEdge> {
                 let pc_0 = |dt_opt: Option<f64>, is_e01: bool| -> Option<ParametricCurve2D> {
@@ -1566,17 +1638,37 @@ pub fn sweep_ybc_tube_brep(
                     if start_is_v1 {
                         let dt = self.v1.map(|x| x.1);
                         vec![
-                            TopoOrientedCoEdge { edge_id: e_second, orientation: true, pcurve_uv: pc_0(dt, false) },
-                            TopoOrientedCoEdge { edge_id: self.e01, orientation: true, pcurve_uv: pc_0(dt, true) },
+                            TopoOrientedCoEdge {
+                                edge_id: e_second,
+                                orientation: true,
+                                pcurve_uv: pc_0(dt, false),
+                            },
+                            TopoOrientedCoEdge {
+                                edge_id: self.e01,
+                                orientation: true,
+                                pcurve_uv: pc_0(dt, true),
+                            },
                         ]
                     } else {
                         vec![
-                            TopoOrientedCoEdge { edge_id: self.e01, orientation: true, pcurve_uv: pc_0(None, true) },
-                            TopoOrientedCoEdge { edge_id: e_second, orientation: true, pcurve_uv: pc_0(None, false) },
+                            TopoOrientedCoEdge {
+                                edge_id: self.e01,
+                                orientation: true,
+                                pcurve_uv: pc_0(None, true),
+                            },
+                            TopoOrientedCoEdge {
+                                edge_id: e_second,
+                                orientation: true,
+                                pcurve_uv: pc_0(None, false),
+                            },
                         ]
                     }
                 } else {
-                    vec![TopoOrientedCoEdge { edge_id: self.e01, orientation: true, pcurve_uv: pc_0(None, true) }]
+                    vec![TopoOrientedCoEdge {
+                        edge_id: self.e01,
+                        orientation: true,
+                        pcurve_uv: pc_0(None, true),
+                    }]
                 }
             }
             fn rev_to_uv(&self, end_is_v1: bool, fixed: f64, is_torus: bool) -> Vec<TopoOrientedCoEdge> {
@@ -1611,37 +1703,81 @@ pub fn sweep_ybc_tube_brep(
                     if end_is_v1 {
                         let dt = self.v1.map(|x| x.1);
                         vec![
-                            TopoOrientedCoEdge { edge_id: self.e01, orientation: false, pcurve_uv: pc_0(dt, true) },
-                            TopoOrientedCoEdge { edge_id: e_second, orientation: false, pcurve_uv: pc_0(dt, false) },
+                            TopoOrientedCoEdge {
+                                edge_id: self.e01,
+                                orientation: false,
+                                pcurve_uv: pc_0(dt, true),
+                            },
+                            TopoOrientedCoEdge {
+                                edge_id: e_second,
+                                orientation: false,
+                                pcurve_uv: pc_0(dt, false),
+                            },
                         ]
                     } else {
                         vec![
-                            TopoOrientedCoEdge { edge_id: e_second, orientation: false, pcurve_uv: pc_0(None, false) },
-                            TopoOrientedCoEdge { edge_id: self.e01, orientation: false, pcurve_uv: pc_0(None, true) },
+                            TopoOrientedCoEdge {
+                                edge_id: e_second,
+                                orientation: false,
+                                pcurve_uv: pc_0(None, false),
+                            },
+                            TopoOrientedCoEdge {
+                                edge_id: self.e01,
+                                orientation: false,
+                                pcurve_uv: pc_0(None, true),
+                            },
                         ]
                     }
                 } else {
-                    vec![TopoOrientedCoEdge { edge_id: self.e01, orientation: false, pcurve_uv: pc_0(None, true) }]
+                    vec![TopoOrientedCoEdge {
+                        edge_id: self.e01,
+                        orientation: false,
+                        pcurve_uv: pc_0(None, true),
+                    }]
                 }
             }
             fn fwd_from_cap(&self) -> Vec<TopoOrientedCoEdge> {
                 if let Some(e_second) = self.e10 {
                     vec![
-                        TopoOrientedCoEdge { edge_id: self.e01, orientation: true, pcurve_uv: None },
-                        TopoOrientedCoEdge { edge_id: e_second, orientation: true, pcurve_uv: None },
+                        TopoOrientedCoEdge {
+                            edge_id: self.e01,
+                            orientation: true,
+                            pcurve_uv: None,
+                        },
+                        TopoOrientedCoEdge {
+                            edge_id: e_second,
+                            orientation: true,
+                            pcurve_uv: None,
+                        },
                     ]
                 } else {
-                    vec![TopoOrientedCoEdge { edge_id: self.e01, orientation: true, pcurve_uv: None }]
+                    vec![TopoOrientedCoEdge {
+                        edge_id: self.e01,
+                        orientation: true,
+                        pcurve_uv: None,
+                    }]
                 }
             }
             fn rev_to_cap(&self) -> Vec<TopoOrientedCoEdge> {
                 if let Some(e_second) = self.e10 {
                     vec![
-                        TopoOrientedCoEdge { edge_id: e_second, orientation: false, pcurve_uv: None },
-                        TopoOrientedCoEdge { edge_id: self.e01, orientation: false, pcurve_uv: None },
+                        TopoOrientedCoEdge {
+                            edge_id: e_second,
+                            orientation: false,
+                            pcurve_uv: None,
+                        },
+                        TopoOrientedCoEdge {
+                            edge_id: self.e01,
+                            orientation: false,
+                            pcurve_uv: None,
+                        },
                     ]
                 } else {
-                    vec![TopoOrientedCoEdge { edge_id: self.e01, orientation: false, pcurve_uv: None }]
+                    vec![TopoOrientedCoEdge {
+                        edge_id: self.e01,
+                        orientation: false,
+                        pcurve_uv: None,
+                    }]
                 }
             }
         }
@@ -1727,7 +1863,10 @@ pub fn sweep_ybc_tube_brep(
                         id: e01,
                         start_vertex_id: v0,
                         end_vertex_id: v1,
-                        curve_3d: ExactCurve3D::Circle { placement: pl, radius: outer_radius_mm },
+                        curve_3d: ExactCurve3D::Circle {
+                            placement: pl,
+                            radius: outer_radius_mm,
+                        },
                         t_start: 0.0,
                         t_end: dt,
                         same_sense: true,
@@ -1743,7 +1882,10 @@ pub fn sweep_ybc_tube_brep(
                         id: e10,
                         start_vertex_id: v1,
                         end_vertex_id: v0,
-                        curve_3d: ExactCurve3D::Circle { placement: pl, radius: outer_radius_mm },
+                        curve_3d: ExactCurve3D::Circle {
+                            placement: pl,
+                            radius: outer_radius_mm,
+                        },
                         t_start: dt,
                         t_end: std::f64::consts::TAU,
                         same_sense: true,
@@ -1772,7 +1914,10 @@ pub fn sweep_ybc_tube_brep(
                         id: e01,
                         start_vertex_id: v0,
                         end_vertex_id: v0,
-                        curve_3d: ExactCurve3D::Circle { placement: pl, radius: outer_radius_mm },
+                        curve_3d: ExactCurve3D::Circle {
+                            placement: pl,
+                            radius: outer_radius_mm,
+                        },
                         t_start: 0.0,
                         t_end: std::f64::consts::TAU,
                         same_sense: true,
@@ -1875,9 +2020,17 @@ pub fn sweep_ybc_tube_brep(
                         fid,
                         TopoAdvancedFace {
                             id: fid,
-                            surface: ExactSurface3D::Cylindrical { placement: cyl_pl, radius: outer_radius_mm },
+                            surface: ExactSurface3D::Cylindrical {
+                                placement: cyl_pl,
+                                radius: outer_radius_mm,
+                            },
                             same_sense: true,
-                            bounds: vec![TopoLoop { id: lid, is_outer_bound: true, coedges, orientation: true }],
+                            bounds: vec![TopoLoop {
+                                id: lid,
+                                is_outer_bound: true,
+                                coedges,
+                                orientation: true,
+                            }],
                             provenance_feature: format!("{}_Straight_{}", feature_tag, k),
                             rgb_color: None,
                         },
@@ -1945,7 +2098,12 @@ pub fn sweep_ybc_tube_brep(
                                 minor_radius: outer_radius_mm,
                             },
                             same_sense: true,
-                            bounds: vec![TopoLoop { id: lid, is_outer_bound: true, coedges, orientation: true }],
+                            bounds: vec![TopoLoop {
+                                id: lid,
+                                is_outer_bound: true,
+                                coedges,
+                                orientation: true,
+                            }],
                             provenance_feature: format!("{}_Elbow_{}", feature_tag, k),
                             rgb_color: None,
                         },
@@ -2039,19 +2197,45 @@ pub fn build_exact_blisk_brep(
     let mut face_ids = Vec::new();
 
     // 1..=K: front rim corners (-half_w), (K+1)..=2K: back rim corners (+half_w)
-    let pt_x_ang = |x: f64, ang: f64, r: f64| -> Point3<f64> {
-        Point3::new(x, -r * ang.sin(), r * ang.cos())
-    };
+    let pt_x_ang = |x: f64, ang: f64, r: f64| -> Point3<f64> { Point3::new(x, -r * ang.sin(), r * ang.cos()) };
     for i in 0..k {
         let ang_c = std::f64::consts::TAU * (i as f64 / k as f64) - half_dth;
-        vertices.insert((i + 1) as u32, TopoVertex { id: (i + 1) as u32, point: pt_x_ang(-half_w, ang_c, r_corner), tolerance: 1e-7 });
-        vertices.insert((k + i + 1) as u32, TopoVertex { id: (k + i + 1) as u32, point: pt_x_ang(half_w, ang_c, r_corner), tolerance: 1e-7 });
+        vertices.insert(
+            (i + 1) as u32,
+            TopoVertex {
+                id: (i + 1) as u32,
+                point: pt_x_ang(-half_w, ang_c, r_corner),
+                tolerance: 1e-7,
+            },
+        );
+        vertices.insert(
+            (k + i + 1) as u32,
+            TopoVertex {
+                id: (k + i + 1) as u32,
+                point: pt_x_ang(half_w, ang_c, r_corner),
+                tolerance: 1e-7,
+            },
+        );
     }
     // 2K+1, 2K+2: bore seam vertices
     let v_bf = (2 * k + 1) as u32;
     let v_bb = (2 * k + 2) as u32;
-    vertices.insert(v_bf, TopoVertex { id: v_bf, point: Point3::new(-half_w, 0.0, r_bore_mm), tolerance: 1e-7 });
-    vertices.insert(v_bb, TopoVertex { id: v_bb, point: Point3::new(half_w, 0.0, r_bore_mm), tolerance: 1e-7 });
+    vertices.insert(
+        v_bf,
+        TopoVertex {
+            id: v_bf,
+            point: Point3::new(-half_w, 0.0, r_bore_mm),
+            tolerance: 1e-7,
+        },
+    );
+    vertices.insert(
+        v_bb,
+        TopoVertex {
+            id: v_bb,
+            point: Point3::new(half_w, 0.0, r_bore_mm),
+            tolerance: 1e-7,
+        },
+    );
 
     // Edges: 1..=K front rim, K+1..=2K back rim, 2K+1..=3K axial corners
     for i in 0..k {
@@ -2059,155 +2243,272 @@ pub fn build_exact_blisk_brep(
         let pf0 = vertices[&((i + 1) as u32)].point;
         let pf1 = vertices[&((j + 1) as u32)].point;
         let df = pf1 - pf0;
-        edges.insert((i + 1) as u32, TopoEdge {
-            id: (i + 1) as u32,
-            start_vertex_id: (i + 1) as u32,
-            end_vertex_id: (j + 1) as u32,
-            curve_3d: ExactCurve3D::Line { origin: pf0, dir: df.normalize() },
-            t_start: 0.0,
-            t_end: df.norm(),
-            same_sense: true,
-            tolerance: 1e-7,
-            provenance_feature: feature_tag.to_string(),
-        });
+        edges.insert(
+            (i + 1) as u32,
+            TopoEdge {
+                id: (i + 1) as u32,
+                start_vertex_id: (i + 1) as u32,
+                end_vertex_id: (j + 1) as u32,
+                curve_3d: ExactCurve3D::Line {
+                    origin: pf0,
+                    dir: df.normalize(),
+                },
+                t_start: 0.0,
+                t_end: df.norm(),
+                same_sense: true,
+                tolerance: 1e-7,
+                provenance_feature: feature_tag.to_string(),
+            },
+        );
 
         let pb0 = vertices[&((k + i + 1) as u32)].point;
         let pb1 = vertices[&((k + j + 1) as u32)].point;
         let db = pb1 - pb0;
-        edges.insert((k + i + 1) as u32, TopoEdge {
-            id: (k + i + 1) as u32,
-            start_vertex_id: (k + i + 1) as u32,
-            end_vertex_id: (k + j + 1) as u32,
-            curve_3d: ExactCurve3D::Line { origin: pb0, dir: db.normalize() },
-            t_start: 0.0,
-            t_end: db.norm(),
-            same_sense: true,
-            tolerance: 1e-7,
-            provenance_feature: feature_tag.to_string(),
-        });
+        edges.insert(
+            (k + i + 1) as u32,
+            TopoEdge {
+                id: (k + i + 1) as u32,
+                start_vertex_id: (k + i + 1) as u32,
+                end_vertex_id: (k + j + 1) as u32,
+                curve_3d: ExactCurve3D::Line {
+                    origin: pb0,
+                    dir: db.normalize(),
+                },
+                t_start: 0.0,
+                t_end: db.norm(),
+                same_sense: true,
+                tolerance: 1e-7,
+                provenance_feature: feature_tag.to_string(),
+            },
+        );
 
-        edges.insert((2 * k + i + 1) as u32, TopoEdge {
-            id: (2 * k + i + 1) as u32,
-            start_vertex_id: (i + 1) as u32,
-            end_vertex_id: (k + i + 1) as u32,
-            curve_3d: ExactCurve3D::Line { origin: pf0, dir: Vector3::x() },
-            t_start: 0.0,
-            t_end: hub_width_mm,
-            same_sense: true,
-            tolerance: 1e-7,
-            provenance_feature: feature_tag.to_string(),
-        });
+        edges.insert(
+            (2 * k + i + 1) as u32,
+            TopoEdge {
+                id: (2 * k + i + 1) as u32,
+                start_vertex_id: (i + 1) as u32,
+                end_vertex_id: (k + i + 1) as u32,
+                curve_3d: ExactCurve3D::Line {
+                    origin: pf0,
+                    dir: Vector3::x(),
+                },
+                t_start: 0.0,
+                t_end: hub_width_mm,
+                same_sense: true,
+                tolerance: 1e-7,
+                provenance_feature: feature_tag.to_string(),
+            },
+        );
     }
 
     // Bore edges: front circle (3K+1), back circle (3K+2), bore seam (3K+3)
     let e_bf = (3 * k + 1) as u32;
     let e_bb = (3 * k + 2) as u32;
     let e_bs = (3 * k + 3) as u32;
-    edges.insert(e_bf, TopoEdge {
-        id: e_bf, start_vertex_id: v_bf, end_vertex_id: v_bf,
-        curve_3d: ExactCurve3D::Circle {
-            placement: Axis2Placement3D::new(Point3::new(-half_w, 0.0, 0.0), Vector3::x(), Vector3::z()),
-            radius: r_bore_mm,
+    edges.insert(
+        e_bf,
+        TopoEdge {
+            id: e_bf,
+            start_vertex_id: v_bf,
+            end_vertex_id: v_bf,
+            curve_3d: ExactCurve3D::Circle {
+                placement: Axis2Placement3D::new(Point3::new(-half_w, 0.0, 0.0), Vector3::x(), Vector3::z()),
+                radius: r_bore_mm,
+            },
+            t_start: 0.0,
+            t_end: std::f64::consts::TAU,
+            same_sense: true,
+            tolerance: 1e-7,
+            provenance_feature: feature_tag.to_string(),
         },
-        t_start: 0.0, t_end: std::f64::consts::TAU, same_sense: true, tolerance: 1e-7, provenance_feature: feature_tag.to_string(),
-    });
-    edges.insert(e_bb, TopoEdge {
-        id: e_bb, start_vertex_id: v_bb, end_vertex_id: v_bb,
-        curve_3d: ExactCurve3D::Circle {
-            placement: Axis2Placement3D::new(Point3::new(half_w, 0.0, 0.0), Vector3::x(), Vector3::z()),
-            radius: r_bore_mm,
+    );
+    edges.insert(
+        e_bb,
+        TopoEdge {
+            id: e_bb,
+            start_vertex_id: v_bb,
+            end_vertex_id: v_bb,
+            curve_3d: ExactCurve3D::Circle {
+                placement: Axis2Placement3D::new(Point3::new(half_w, 0.0, 0.0), Vector3::x(), Vector3::z()),
+                radius: r_bore_mm,
+            },
+            t_start: 0.0,
+            t_end: std::f64::consts::TAU,
+            same_sense: true,
+            tolerance: 1e-7,
+            provenance_feature: feature_tag.to_string(),
         },
-        t_start: 0.0, t_end: std::f64::consts::TAU, same_sense: true, tolerance: 1e-7, provenance_feature: feature_tag.to_string(),
-    });
-    edges.insert(e_bs, TopoEdge {
-        id: e_bs, start_vertex_id: v_bf, end_vertex_id: v_bb,
-        curve_3d: ExactCurve3D::Line { origin: Point3::new(-half_w, 0.0, r_bore_mm), dir: Vector3::x() },
-        t_start: 0.0, t_end: hub_width_mm, same_sense: true, tolerance: 1e-7, provenance_feature: feature_tag.to_string(),
-    });
+    );
+    edges.insert(
+        e_bs,
+        TopoEdge {
+            id: e_bs,
+            start_vertex_id: v_bf,
+            end_vertex_id: v_bb,
+            curve_3d: ExactCurve3D::Line {
+                origin: Point3::new(-half_w, 0.0, r_bore_mm),
+                dir: Vector3::x(),
+            },
+            t_start: 0.0,
+            t_end: hub_width_mm,
+            same_sense: true,
+            tolerance: 1e-7,
+            provenance_feature: feature_tag.to_string(),
+        },
+    );
 
     // Base cap & bore faces (1: Front -X, 2: Back +X, 3: Bore Cylinder)
     let mut next_lid = 1u32;
     let mut front_outer = Vec::with_capacity(k);
     let mut back_outer = Vec::with_capacity(k);
     for i in 0..k {
-        front_outer.push(TopoOrientedCoEdge { edge_id: (k - i) as u32, orientation: false, pcurve_uv: None });
-        back_outer.push(TopoOrientedCoEdge { edge_id: (k + i + 1) as u32, orientation: true, pcurve_uv: None });
+        front_outer.push(TopoOrientedCoEdge {
+            edge_id: (k - i) as u32,
+            orientation: false,
+            pcurve_uv: None,
+        });
+        back_outer.push(TopoOrientedCoEdge {
+            edge_id: (k + i + 1) as u32,
+            orientation: true,
+            pcurve_uv: None,
+        });
     }
-    faces.insert(1, TopoAdvancedFace {
-        id: 1,
-        surface: ExactSurface3D::Plane { placement: Axis2Placement3D::new(Point3::new(-half_w, 0.0, 0.0), -Vector3::x(), Vector3::z()) },
-        same_sense: true,
-        bounds: vec![
-            TopoLoop { id: { let l = next_lid; next_lid += 1; l }, is_outer_bound: true, coedges: front_outer, orientation: true },
-            TopoLoop { id: { let l = next_lid; next_lid += 1; l }, is_outer_bound: false, coedges: vec![TopoOrientedCoEdge { edge_id: e_bf, orientation: true, pcurve_uv: None }], orientation: true },
-        ],
-        provenance_feature: feature_tag.to_string(),
-        rgb_color: None,
-    });
-    face_ids.push(1);
-
-    faces.insert(2, TopoAdvancedFace {
-        id: 2,
-        surface: ExactSurface3D::Plane { placement: Axis2Placement3D::new(Point3::new(half_w, 0.0, 0.0), Vector3::x(), Vector3::z()) },
-        same_sense: true,
-        bounds: vec![
-            TopoLoop { id: { let l = next_lid; next_lid += 1; l }, is_outer_bound: true, coedges: back_outer, orientation: true },
-            TopoLoop { id: { let l = next_lid; next_lid += 1; l }, is_outer_bound: false, coedges: vec![TopoOrientedCoEdge { edge_id: e_bb, orientation: false, pcurve_uv: None }], orientation: true },
-        ],
-        provenance_feature: feature_tag.to_string(),
-        rgb_color: None,
-    });
-    face_ids.push(2);
-
-    faces.insert(3, TopoAdvancedFace {
-        id: 3,
-        surface: ExactSurface3D::Cylindrical {
-            placement: Axis2Placement3D::new(Point3::new(-half_w, 0.0, 0.0), Vector3::x(), Vector3::z()),
-            radius: r_bore_mm,
-        },
-        same_sense: false,
-        bounds: vec![TopoLoop {
-            id: { let l = next_lid; next_lid += 1; l },
-            is_outer_bound: true,
-            coedges: vec![
-                TopoOrientedCoEdge {
-                    edge_id: e_bf,
-                    orientation: false,
-                    pcurve_uv: Some(ParametricCurve2D::Line2D {
-                        origin: Point2::new(0.0, 0.0),
-                        dir: Vector2::new(1.0, 0.0),
-                    }),
-                },
-                TopoOrientedCoEdge {
-                    edge_id: e_bs,
+    faces.insert(
+        1,
+        TopoAdvancedFace {
+            id: 1,
+            surface: ExactSurface3D::Plane {
+                placement: Axis2Placement3D::new(Point3::new(-half_w, 0.0, 0.0), -Vector3::x(), Vector3::z()),
+            },
+            same_sense: true,
+            bounds: vec![
+                TopoLoop {
+                    id: {
+                        let l = next_lid;
+                        next_lid += 1;
+                        l
+                    },
+                    is_outer_bound: true,
+                    coedges: front_outer,
                     orientation: true,
-                    pcurve_uv: Some(ParametricCurve2D::Line2D {
-                        origin: Point2::new(0.0, 0.0),
-                        dir: Vector2::new(0.0, 1.0),
-                    }),
                 },
-                TopoOrientedCoEdge {
-                    edge_id: e_bb,
+                TopoLoop {
+                    id: {
+                        let l = next_lid;
+                        next_lid += 1;
+                        l
+                    },
+                    is_outer_bound: false,
+                    coedges: vec![TopoOrientedCoEdge {
+                        edge_id: e_bf,
+                        orientation: true,
+                        pcurve_uv: None,
+                    }],
                     orientation: true,
-                    pcurve_uv: Some(ParametricCurve2D::Line2D {
-                        origin: Point2::new(0.0, hub_width_mm),
-                        dir: Vector2::new(1.0, 0.0),
-                    }),
-                },
-                TopoOrientedCoEdge {
-                    edge_id: e_bs,
-                    orientation: false,
-                    pcurve_uv: Some(ParametricCurve2D::Line2D {
-                        origin: Point2::new(std::f64::consts::TAU, 0.0),
-                        dir: Vector2::new(0.0, 1.0),
-                    }),
                 },
             ],
-            orientation: true,
-        }],
-        provenance_feature: feature_tag.to_string(),
-        rgb_color: None,
-    });
+            provenance_feature: feature_tag.to_string(),
+            rgb_color: None,
+        },
+    );
+    face_ids.push(1);
+
+    faces.insert(
+        2,
+        TopoAdvancedFace {
+            id: 2,
+            surface: ExactSurface3D::Plane {
+                placement: Axis2Placement3D::new(Point3::new(half_w, 0.0, 0.0), Vector3::x(), Vector3::z()),
+            },
+            same_sense: true,
+            bounds: vec![
+                TopoLoop {
+                    id: {
+                        let l = next_lid;
+                        next_lid += 1;
+                        l
+                    },
+                    is_outer_bound: true,
+                    coedges: back_outer,
+                    orientation: true,
+                },
+                TopoLoop {
+                    id: {
+                        let l = next_lid;
+                        next_lid += 1;
+                        l
+                    },
+                    is_outer_bound: false,
+                    coedges: vec![TopoOrientedCoEdge {
+                        edge_id: e_bb,
+                        orientation: false,
+                        pcurve_uv: None,
+                    }],
+                    orientation: true,
+                },
+            ],
+            provenance_feature: feature_tag.to_string(),
+            rgb_color: None,
+        },
+    );
+    face_ids.push(2);
+
+    faces.insert(
+        3,
+        TopoAdvancedFace {
+            id: 3,
+            surface: ExactSurface3D::Cylindrical {
+                placement: Axis2Placement3D::new(Point3::new(-half_w, 0.0, 0.0), Vector3::x(), Vector3::z()),
+                radius: r_bore_mm,
+            },
+            same_sense: false,
+            bounds: vec![TopoLoop {
+                id: {
+                    let l = next_lid;
+                    next_lid += 1;
+                    l
+                },
+                is_outer_bound: true,
+                coedges: vec![
+                    TopoOrientedCoEdge {
+                        edge_id: e_bf,
+                        orientation: false,
+                        pcurve_uv: Some(ParametricCurve2D::Line2D {
+                            origin: Point2::new(0.0, 0.0),
+                            dir: Vector2::new(1.0, 0.0),
+                        }),
+                    },
+                    TopoOrientedCoEdge {
+                        edge_id: e_bs,
+                        orientation: true,
+                        pcurve_uv: Some(ParametricCurve2D::Line2D {
+                            origin: Point2::new(0.0, 0.0),
+                            dir: Vector2::new(0.0, 1.0),
+                        }),
+                    },
+                    TopoOrientedCoEdge {
+                        edge_id: e_bb,
+                        orientation: true,
+                        pcurve_uv: Some(ParametricCurve2D::Line2D {
+                            origin: Point2::new(0.0, hub_width_mm),
+                            dir: Vector2::new(1.0, 0.0),
+                        }),
+                    },
+                    TopoOrientedCoEdge {
+                        edge_id: e_bs,
+                        orientation: false,
+                        pcurve_uv: Some(ParametricCurve2D::Line2D {
+                            origin: Point2::new(std::f64::consts::TAU, 0.0),
+                            dir: Vector2::new(0.0, 1.0),
+                        }),
+                    },
+                ],
+                orientation: true,
+            }],
+            provenance_feature: feature_tag.to_string(),
+            rgb_color: None,
+        },
+    );
     face_ids.push(3);
 
     // Master template blade NURBS grid (`u`: r_hub -> r_tip, `v`: closed smooth NACA ring wrapping to TE)
@@ -2233,7 +2534,11 @@ pub fn build_exact_blisk_brep(
     let c0_raw: Vector3<f64> = blade_secs[0].iter().sum::<Vector3<f64>>() / (m_ring as f64);
     let c1_raw: Vector3<f64> = blade_secs[n_span].iter().sum::<Vector3<f64>>() / (m_ring as f64);
     let n_up = Vector3::z();
-    if (blade_secs[0][1] - blade_secs[0][0]).cross(&(blade_secs[0][2] - blade_secs[0][0])).dot(&n_up) > 0.0 {
+    if (blade_secs[0][1] - blade_secs[0][0])
+        .cross(&(blade_secs[0][2] - blade_secs[0][0]))
+        .dot(&n_up)
+        > 0.0
+    {
         for r in &mut blade_grid {
             r.reverse();
         }
@@ -2293,38 +2598,96 @@ pub fn build_exact_blisk_brep(
         let tip_cps = cp_rot[cp_rot.len() - 1].clone();
         let seam_cps: Vec<Point3<f64>> = cp_rot.iter().map(|r| r[0]).collect();
 
-        let vr = next_vid; next_vid += 1;
-        let vt = next_vid; next_vid += 1;
-        vertices.insert(vr, TopoVertex { id: vr, point: root_cps[0], tolerance: 1e-6 });
-        vertices.insert(vt, TopoVertex { id: vt, point: tip_cps[0], tolerance: 1e-6 });
+        let vr = next_vid;
+        next_vid += 1;
+        let vt = next_vid;
+        next_vid += 1;
+        vertices.insert(
+            vr,
+            TopoVertex {
+                id: vr,
+                point: root_cps[0],
+                tolerance: 1e-6,
+            },
+        );
+        vertices.insert(
+            vt,
+            TopoVertex {
+                id: vt,
+                point: tip_cps[0],
+                tolerance: 1e-6,
+            },
+        );
 
-        let er = next_eid; next_eid += 1;
-        let et = next_eid; next_eid += 1;
-        let es = next_eid; next_eid += 1;
-        edges.insert(er, TopoEdge {
-            id: er, start_vertex_id: vr, end_vertex_id: vr,
-            curve_3d: ExactCurve3D::BSplineWithKnots {
-                degree: nurbs0.v_degree, control_points: root_cps, weights: None,
-                unique_knots: v_uk.clone(), knot_multiplicities: v_m.clone(), is_closed: false,
+        let er = next_eid;
+        next_eid += 1;
+        let et = next_eid;
+        next_eid += 1;
+        let es = next_eid;
+        next_eid += 1;
+        edges.insert(
+            er,
+            TopoEdge {
+                id: er,
+                start_vertex_id: vr,
+                end_vertex_id: vr,
+                curve_3d: ExactCurve3D::BSplineWithKnots {
+                    degree: nurbs0.v_degree,
+                    control_points: root_cps,
+                    weights: None,
+                    unique_knots: v_uk.clone(),
+                    knot_multiplicities: v_m.clone(),
+                    is_closed: false,
+                },
+                t_start: 0.0,
+                t_end: 1.0,
+                same_sense: true,
+                tolerance: 1e-6,
+                provenance_feature: feature_tag.to_string(),
             },
-            t_start: 0.0, t_end: 1.0, same_sense: true, tolerance: 1e-6, provenance_feature: feature_tag.to_string(),
-        });
-        edges.insert(et, TopoEdge {
-            id: et, start_vertex_id: vt, end_vertex_id: vt,
-            curve_3d: ExactCurve3D::BSplineWithKnots {
-                degree: nurbs0.v_degree, control_points: tip_cps, weights: None,
-                unique_knots: v_uk.clone(), knot_multiplicities: v_m.clone(), is_closed: false,
+        );
+        edges.insert(
+            et,
+            TopoEdge {
+                id: et,
+                start_vertex_id: vt,
+                end_vertex_id: vt,
+                curve_3d: ExactCurve3D::BSplineWithKnots {
+                    degree: nurbs0.v_degree,
+                    control_points: tip_cps,
+                    weights: None,
+                    unique_knots: v_uk.clone(),
+                    knot_multiplicities: v_m.clone(),
+                    is_closed: false,
+                },
+                t_start: 0.0,
+                t_end: 1.0,
+                same_sense: true,
+                tolerance: 1e-6,
+                provenance_feature: feature_tag.to_string(),
             },
-            t_start: 0.0, t_end: 1.0, same_sense: true, tolerance: 1e-6, provenance_feature: feature_tag.to_string(),
-        });
-        edges.insert(es, TopoEdge {
-            id: es, start_vertex_id: vr, end_vertex_id: vt,
-            curve_3d: ExactCurve3D::BSplineWithKnots {
-                degree: nurbs0.u_degree, control_points: seam_cps, weights: None,
-                unique_knots: u_uk.clone(), knot_multiplicities: u_m.clone(), is_closed: false,
+        );
+        edges.insert(
+            es,
+            TopoEdge {
+                id: es,
+                start_vertex_id: vr,
+                end_vertex_id: vt,
+                curve_3d: ExactCurve3D::BSplineWithKnots {
+                    degree: nurbs0.u_degree,
+                    control_points: seam_cps,
+                    weights: None,
+                    unique_knots: u_uk.clone(),
+                    knot_multiplicities: u_m.clone(),
+                    is_closed: false,
+                },
+                t_start: 0.0,
+                t_end: 1.0,
+                same_sense: true,
+                tolerance: 1e-6,
+                provenance_feature: feature_tag.to_string(),
             },
-            t_start: 0.0, t_end: 1.0, same_sense: true, tolerance: 1e-6, provenance_feature: feature_tag.to_string(),
-        });
+        );
 
         let n_rad = rot_vec_x(Vector3::z(), ang);
         let c_root = rot_pt_x(Point3::from(c0_raw), ang);
@@ -2336,34 +2699,68 @@ pub fn build_exact_blisk_brep(
         let tip_ccw_outward = (et_p.coords - c_tip.coords).cross(&et_d).dot(&n_rad) > 0.0;
 
         // Platform Face i (PLANE at r_hub with inner hole e_root!)
-        let f_plat = next_fid; next_fid += 1;
+        let f_plat = next_fid;
+        next_fid += 1;
         let plat_orig = rot_pt_x(Point3::new(0.0, 0.0, r_hub_mm), ang);
-        faces.insert(f_plat, TopoAdvancedFace {
-            id: f_plat,
-            surface: ExactSurface3D::Plane { placement: Axis2Placement3D::new(plat_orig, n_rad, Vector3::x()) },
-            same_sense: true,
-            bounds: vec![
-                TopoLoop {
-                    id: { let l = next_lid; next_lid += 1; l },
-                    is_outer_bound: true,
-                    coedges: vec![
-                        TopoOrientedCoEdge { edge_id: (i + 1) as u32, orientation: true, pcurve_uv: None },
-                        TopoOrientedCoEdge { edge_id: (2 * k + j + 1) as u32, orientation: true, pcurve_uv: None },
-                        TopoOrientedCoEdge { edge_id: (k + i + 1) as u32, orientation: false, pcurve_uv: None },
-                        TopoOrientedCoEdge { edge_id: (2 * k + i + 1) as u32, orientation: false, pcurve_uv: None },
-                    ],
-                    orientation: true,
+        faces.insert(
+            f_plat,
+            TopoAdvancedFace {
+                id: f_plat,
+                surface: ExactSurface3D::Plane {
+                    placement: Axis2Placement3D::new(plat_orig, n_rad, Vector3::x()),
                 },
-                TopoLoop {
-                    id: { let l = next_lid; next_lid += 1; l },
-                    is_outer_bound: false,
-                    coedges: vec![TopoOrientedCoEdge { edge_id: er, orientation: root_cw_on_plat, pcurve_uv: None }],
-                    orientation: true,
-                },
-            ],
-            provenance_feature: feature_tag.to_string(),
-            rgb_color: None,
-        });
+                same_sense: true,
+                bounds: vec![
+                    TopoLoop {
+                        id: {
+                            let l = next_lid;
+                            next_lid += 1;
+                            l
+                        },
+                        is_outer_bound: true,
+                        coedges: vec![
+                            TopoOrientedCoEdge {
+                                edge_id: (i + 1) as u32,
+                                orientation: true,
+                                pcurve_uv: None,
+                            },
+                            TopoOrientedCoEdge {
+                                edge_id: (2 * k + j + 1) as u32,
+                                orientation: true,
+                                pcurve_uv: None,
+                            },
+                            TopoOrientedCoEdge {
+                                edge_id: (k + i + 1) as u32,
+                                orientation: false,
+                                pcurve_uv: None,
+                            },
+                            TopoOrientedCoEdge {
+                                edge_id: (2 * k + i + 1) as u32,
+                                orientation: false,
+                                pcurve_uv: None,
+                            },
+                        ],
+                        orientation: true,
+                    },
+                    TopoLoop {
+                        id: {
+                            let l = next_lid;
+                            next_lid += 1;
+                            l
+                        },
+                        is_outer_bound: false,
+                        coedges: vec![TopoOrientedCoEdge {
+                            edge_id: er,
+                            orientation: root_cw_on_plat,
+                            pcurve_uv: None,
+                        }],
+                        orientation: true,
+                    },
+                ],
+                provenance_feature: feature_tag.to_string(),
+                rgb_color: None,
+            },
+        );
         face_ids.push(f_plat);
 
         // Blade NURBS Skin Face
@@ -2389,77 +2786,103 @@ pub fn build_exact_blisk_brep(
         let v1_b = *v_uk.last().unwrap_or(&1.0);
         let (es_b_fwd, es_b_rev) = if !root_cw_on_plat { (v1_b, v0_b) } else { (v0_b, v1_b) };
 
-        let f_blade = next_fid; next_fid += 1;
-        faces.insert(f_blade, TopoAdvancedFace {
-            id: f_blade,
-            surface: blade_surf,
-            same_sense: blade_same_sense,
-            bounds: vec![TopoLoop {
-                id: { let l = next_lid; next_lid += 1; l },
-                is_outer_bound: true,
-                coedges: vec![
-                    TopoOrientedCoEdge {
-                        edge_id: er,
-                        orientation: !root_cw_on_plat,
-                        pcurve_uv: Some(ParametricCurve2D::Line2D {
-                            origin: Point2::new(u0_b, v0_b),
-                            dir: Vector2::new(0.0, v1_b - v0_b),
-                        }),
+        let f_blade = next_fid;
+        next_fid += 1;
+        faces.insert(
+            f_blade,
+            TopoAdvancedFace {
+                id: f_blade,
+                surface: blade_surf,
+                same_sense: blade_same_sense,
+                bounds: vec![TopoLoop {
+                    id: {
+                        let l = next_lid;
+                        next_lid += 1;
+                        l
                     },
-                    TopoOrientedCoEdge {
-                        edge_id: es,
-                        orientation: true,
-                        pcurve_uv: Some(ParametricCurve2D::Line2D {
-                            origin: Point2::new(u0_b, es_b_fwd),
-                            dir: Vector2::new(u1_b - u0_b, 0.0),
-                        }),
-                    },
-                    TopoOrientedCoEdge {
-                        edge_id: et,
-                        orientation: !tip_ccw_outward,
-                        pcurve_uv: Some(ParametricCurve2D::Line2D {
-                            origin: Point2::new(u1_b, v0_b),
-                            dir: Vector2::new(0.0, v1_b - v0_b),
-                        }),
-                    },
-                    TopoOrientedCoEdge {
-                        edge_id: es,
-                        orientation: false,
-                        pcurve_uv: Some(ParametricCurve2D::Line2D {
-                            origin: Point2::new(u0_b, es_b_rev),
-                            dir: Vector2::new(u1_b - u0_b, 0.0),
-                        }),
-                    },
-                ],
-                orientation: true,
-            }],
-            provenance_feature: feature_tag.to_string(),
-            rgb_color: None,
-        });
+                    is_outer_bound: true,
+                    coedges: vec![
+                        TopoOrientedCoEdge {
+                            edge_id: er,
+                            orientation: !root_cw_on_plat,
+                            pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                origin: Point2::new(u0_b, v0_b),
+                                dir: Vector2::new(0.0, v1_b - v0_b),
+                            }),
+                        },
+                        TopoOrientedCoEdge {
+                            edge_id: es,
+                            orientation: true,
+                            pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                origin: Point2::new(u0_b, es_b_fwd),
+                                dir: Vector2::new(u1_b - u0_b, 0.0),
+                            }),
+                        },
+                        TopoOrientedCoEdge {
+                            edge_id: et,
+                            orientation: !tip_ccw_outward,
+                            pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                origin: Point2::new(u1_b, v0_b),
+                                dir: Vector2::new(0.0, v1_b - v0_b),
+                            }),
+                        },
+                        TopoOrientedCoEdge {
+                            edge_id: es,
+                            orientation: false,
+                            pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                origin: Point2::new(u0_b, es_b_rev),
+                                dir: Vector2::new(u1_b - u0_b, 0.0),
+                            }),
+                        },
+                    ],
+                    orientation: true,
+                }],
+                provenance_feature: feature_tag.to_string(),
+                rgb_color: None,
+            },
+        );
         face_ids.push(f_blade);
 
         // Blade Tip Cap Face
-        let f_tip = next_fid; next_fid += 1;
+        let f_tip = next_fid;
+        next_fid += 1;
         let tip_orig = rot_pt_x(Point3::new(0.0, 0.0, r_tip_mm), ang);
-        faces.insert(f_tip, TopoAdvancedFace {
-            id: f_tip,
-            surface: ExactSurface3D::Plane { placement: Axis2Placement3D::new(tip_orig, n_rad, Vector3::x()) },
-            same_sense: true,
-            bounds: vec![TopoLoop {
-                id: { let l = next_lid; next_lid += 1; l },
-                is_outer_bound: true,
-                coedges: vec![TopoOrientedCoEdge { edge_id: et, orientation: tip_ccw_outward, pcurve_uv: None }],
-                orientation: true,
-            }],
-            provenance_feature: feature_tag.to_string(),
-            rgb_color: None,
-        });
+        faces.insert(
+            f_tip,
+            TopoAdvancedFace {
+                id: f_tip,
+                surface: ExactSurface3D::Plane {
+                    placement: Axis2Placement3D::new(tip_orig, n_rad, Vector3::x()),
+                },
+                same_sense: true,
+                bounds: vec![TopoLoop {
+                    id: {
+                        let l = next_lid;
+                        next_lid += 1;
+                        l
+                    },
+                    is_outer_bound: true,
+                    coedges: vec![TopoOrientedCoEdge {
+                        edge_id: et,
+                        orientation: tip_ccw_outward,
+                        pcurve_uv: None,
+                    }],
+                    orientation: true,
+                }],
+                provenance_feature: feature_tag.to_string(),
+                rgb_color: None,
+            },
+        );
         face_ids.push(f_tip);
     }
 
     let mut exact = ExactManifoldSolidBRep {
         name: feature_tag.to_string(),
-        outer_shell: TopoShell { id: 1, is_closed: true, face_ids },
+        outer_shell: TopoShell {
+            id: 1,
+            is_closed: true,
+            face_ids,
+        },
         void_shells: vec![],
         vertices,
         edges,
@@ -2502,9 +2925,7 @@ pub fn build_exact_stator_ring_brep(
     let mut next_fid = 1u32;
     let mut next_lid = 1u32;
 
-    let pt_x_ang = |x: f64, ang: f64, r: f64| -> Point3<f64> {
-        Point3::new(x, -r * ang.sin(), r * ang.cos())
-    };
+    let pt_x_ang = |x: f64, ang: f64, r: f64| -> Point3<f64> { Point3::new(x, -r * ang.sin(), r * ang.cos()) };
     let rot_vec_x = |v: Vector3<f64>, ang: f64| -> Vector3<f64> {
         let (s, c) = ang.sin_cos();
         Vector3::new(v.x, v.y * c - v.z * s, v.y * s + v.z * c)
@@ -2519,22 +2940,70 @@ pub fn build_exact_stator_ring_brep(
     let mut vb_out = Vec::with_capacity(k + 1);
     for i in 0..=k {
         let ang = total_rad * (i as f64 / k as f64);
-        let id_f = next_vid; next_vid += 1;
-        let id_b = next_vid; next_vid += 1;
-        vertices.insert(id_f, TopoVertex { id: id_f, point: pt_x_ang(0.0, ang, r_corner), tolerance: 1e-7 });
-        vertices.insert(id_b, TopoVertex { id: id_b, point: pt_x_ang(axial_len_mm, ang, r_corner), tolerance: 1e-7 });
+        let id_f = next_vid;
+        next_vid += 1;
+        let id_b = next_vid;
+        next_vid += 1;
+        vertices.insert(
+            id_f,
+            TopoVertex {
+                id: id_f,
+                point: pt_x_ang(0.0, ang, r_corner),
+                tolerance: 1e-7,
+            },
+        );
+        vertices.insert(
+            id_b,
+            TopoVertex {
+                id: id_b,
+                point: pt_x_ang(axial_len_mm, ang, r_corner),
+                tolerance: 1e-7,
+            },
+        );
         vf_out.push(id_f);
         vb_out.push(id_b);
     }
     // Inner arc endpoints: front/back at theta=0 and theta=total_rad
-    let vi_f0 = next_vid; next_vid += 1;
-    let vi_f1 = next_vid; next_vid += 1;
-    let vi_b0 = next_vid; next_vid += 1;
-    let vi_b1 = next_vid; next_vid += 1;
-    vertices.insert(vi_f0, TopoVertex { id: vi_f0, point: pt_x_ang(0.0, 0.0, r_in_mm), tolerance: 1e-7 });
-    vertices.insert(vi_f1, TopoVertex { id: vi_f1, point: pt_x_ang(0.0, total_rad, r_in_mm), tolerance: 1e-7 });
-    vertices.insert(vi_b0, TopoVertex { id: vi_b0, point: pt_x_ang(axial_len_mm, 0.0, r_in_mm), tolerance: 1e-7 });
-    vertices.insert(vi_b1, TopoVertex { id: vi_b1, point: pt_x_ang(axial_len_mm, total_rad, r_in_mm), tolerance: 1e-7 });
+    let vi_f0 = next_vid;
+    next_vid += 1;
+    let vi_f1 = next_vid;
+    next_vid += 1;
+    let vi_b0 = next_vid;
+    next_vid += 1;
+    let vi_b1 = next_vid;
+    next_vid += 1;
+    vertices.insert(
+        vi_f0,
+        TopoVertex {
+            id: vi_f0,
+            point: pt_x_ang(0.0, 0.0, r_in_mm),
+            tolerance: 1e-7,
+        },
+    );
+    vertices.insert(
+        vi_f1,
+        TopoVertex {
+            id: vi_f1,
+            point: pt_x_ang(0.0, total_rad, r_in_mm),
+            tolerance: 1e-7,
+        },
+    );
+    vertices.insert(
+        vi_b0,
+        TopoVertex {
+            id: vi_b0,
+            point: pt_x_ang(axial_len_mm, 0.0, r_in_mm),
+            tolerance: 1e-7,
+        },
+    );
+    vertices.insert(
+        vi_b1,
+        TopoVertex {
+            id: vi_b1,
+            point: pt_x_ang(axial_len_mm, total_rad, r_in_mm),
+            tolerance: 1e-7,
+        },
+    );
 
     // Outer perimeter edges
     let mut ef_out = Vec::with_capacity(k);
@@ -2543,220 +3012,484 @@ pub fn build_exact_stator_ring_brep(
     for i in 0..k {
         let pf0 = vertices[&vf_out[i]].point;
         let pf1 = vertices[&vf_out[i + 1]].point;
-        let eid_f = next_eid; next_eid += 1;
-        edges.insert(eid_f, TopoEdge {
-            id: eid_f, start_vertex_id: vf_out[i], end_vertex_id: vf_out[i + 1],
-            curve_3d: ExactCurve3D::Line { origin: pf0, dir: (pf1 - pf0).normalize() },
-            t_start: 0.0, t_end: (pf1 - pf0).norm(), same_sense: true, tolerance: 1e-7, provenance_feature: feature_tag.to_string(),
-        });
+        let eid_f = next_eid;
+        next_eid += 1;
+        edges.insert(
+            eid_f,
+            TopoEdge {
+                id: eid_f,
+                start_vertex_id: vf_out[i],
+                end_vertex_id: vf_out[i + 1],
+                curve_3d: ExactCurve3D::Line {
+                    origin: pf0,
+                    dir: (pf1 - pf0).normalize(),
+                },
+                t_start: 0.0,
+                t_end: (pf1 - pf0).norm(),
+                same_sense: true,
+                tolerance: 1e-7,
+                provenance_feature: feature_tag.to_string(),
+            },
+        );
         ef_out.push(eid_f);
 
         let pb0 = vertices[&vb_out[i]].point;
         let pb1 = vertices[&vb_out[i + 1]].point;
-        let eid_b = next_eid; next_eid += 1;
-        edges.insert(eid_b, TopoEdge {
-            id: eid_b, start_vertex_id: vb_out[i], end_vertex_id: vb_out[i + 1],
-            curve_3d: ExactCurve3D::Line { origin: pb0, dir: (pb1 - pb0).normalize() },
-            t_start: 0.0, t_end: (pb1 - pb0).norm(), same_sense: true, tolerance: 1e-7, provenance_feature: feature_tag.to_string(),
-        });
+        let eid_b = next_eid;
+        next_eid += 1;
+        edges.insert(
+            eid_b,
+            TopoEdge {
+                id: eid_b,
+                start_vertex_id: vb_out[i],
+                end_vertex_id: vb_out[i + 1],
+                curve_3d: ExactCurve3D::Line {
+                    origin: pb0,
+                    dir: (pb1 - pb0).normalize(),
+                },
+                t_start: 0.0,
+                t_end: (pb1 - pb0).norm(),
+                same_sense: true,
+                tolerance: 1e-7,
+                provenance_feature: feature_tag.to_string(),
+            },
+        );
         eb_out.push(eid_b);
     }
     for i in 0..=k {
         let pf = vertices[&vf_out[i]].point;
-        let eid_ax = next_eid; next_eid += 1;
-        edges.insert(eid_ax, TopoEdge {
-            id: eid_ax, start_vertex_id: vf_out[i], end_vertex_id: vb_out[i],
-            curve_3d: ExactCurve3D::Line { origin: pf, dir: Vector3::x() },
-            t_start: 0.0, t_end: axial_len_mm, same_sense: true, tolerance: 1e-7, provenance_feature: feature_tag.to_string(),
-        });
+        let eid_ax = next_eid;
+        next_eid += 1;
+        edges.insert(
+            eid_ax,
+            TopoEdge {
+                id: eid_ax,
+                start_vertex_id: vf_out[i],
+                end_vertex_id: vb_out[i],
+                curve_3d: ExactCurve3D::Line {
+                    origin: pf,
+                    dir: Vector3::x(),
+                },
+                t_start: 0.0,
+                t_end: axial_len_mm,
+                same_sense: true,
+                tolerance: 1e-7,
+                provenance_feature: feature_tag.to_string(),
+            },
+        );
         eax_out.push(eid_ax);
     }
 
     // Inner cylinder arcs & axial seams
-    let ei_f_arc = next_eid; next_eid += 1;
-    edges.insert(ei_f_arc, TopoEdge {
-        id: ei_f_arc, start_vertex_id: vi_f0, end_vertex_id: vi_f1,
-        curve_3d: ExactCurve3D::Circle {
-            placement: Axis2Placement3D::new(Point3::new(0.0, 0.0, 0.0), Vector3::x(), Vector3::z()),
-            radius: r_in_mm,
+    let ei_f_arc = next_eid;
+    next_eid += 1;
+    edges.insert(
+        ei_f_arc,
+        TopoEdge {
+            id: ei_f_arc,
+            start_vertex_id: vi_f0,
+            end_vertex_id: vi_f1,
+            curve_3d: ExactCurve3D::Circle {
+                placement: Axis2Placement3D::new(Point3::new(0.0, 0.0, 0.0), Vector3::x(), Vector3::z()),
+                radius: r_in_mm,
+            },
+            t_start: 0.0,
+            t_end: total_rad,
+            same_sense: true,
+            tolerance: 1e-7,
+            provenance_feature: feature_tag.to_string(),
         },
-        t_start: 0.0, t_end: total_rad, same_sense: true, tolerance: 1e-7, provenance_feature: feature_tag.to_string(),
-    });
-    let ei_b_arc = next_eid; next_eid += 1;
-    edges.insert(ei_b_arc, TopoEdge {
-        id: ei_b_arc, start_vertex_id: vi_b0, end_vertex_id: vi_b1,
-        curve_3d: ExactCurve3D::Circle {
-            placement: Axis2Placement3D::new(Point3::new(axial_len_mm, 0.0, 0.0), Vector3::x(), Vector3::z()),
-            radius: r_in_mm,
+    );
+    let ei_b_arc = next_eid;
+    next_eid += 1;
+    edges.insert(
+        ei_b_arc,
+        TopoEdge {
+            id: ei_b_arc,
+            start_vertex_id: vi_b0,
+            end_vertex_id: vi_b1,
+            curve_3d: ExactCurve3D::Circle {
+                placement: Axis2Placement3D::new(Point3::new(axial_len_mm, 0.0, 0.0), Vector3::x(), Vector3::z()),
+                radius: r_in_mm,
+            },
+            t_start: 0.0,
+            t_end: total_rad,
+            same_sense: true,
+            tolerance: 1e-7,
+            provenance_feature: feature_tag.to_string(),
         },
-        t_start: 0.0, t_end: total_rad, same_sense: true, tolerance: 1e-7, provenance_feature: feature_tag.to_string(),
-    });
-    let ei_ax0 = next_eid; next_eid += 1;
-    edges.insert(ei_ax0, TopoEdge {
-        id: ei_ax0, start_vertex_id: vi_f0, end_vertex_id: vi_b0,
-        curve_3d: ExactCurve3D::Line { origin: vertices[&vi_f0].point, dir: Vector3::x() },
-        t_start: 0.0, t_end: axial_len_mm, same_sense: true, tolerance: 1e-7, provenance_feature: feature_tag.to_string(),
-    });
-    let ei_ax1 = next_eid; next_eid += 1;
-    edges.insert(ei_ax1, TopoEdge {
-        id: ei_ax1, start_vertex_id: vi_f1, end_vertex_id: vi_b1,
-        curve_3d: ExactCurve3D::Line { origin: vertices[&vi_f1].point, dir: Vector3::x() },
-        t_start: 0.0, t_end: axial_len_mm, same_sense: true, tolerance: 1e-7, provenance_feature: feature_tag.to_string(),
-    });
+    );
+    let ei_ax0 = next_eid;
+    next_eid += 1;
+    edges.insert(
+        ei_ax0,
+        TopoEdge {
+            id: ei_ax0,
+            start_vertex_id: vi_f0,
+            end_vertex_id: vi_b0,
+            curve_3d: ExactCurve3D::Line {
+                origin: vertices[&vi_f0].point,
+                dir: Vector3::x(),
+            },
+            t_start: 0.0,
+            t_end: axial_len_mm,
+            same_sense: true,
+            tolerance: 1e-7,
+            provenance_feature: feature_tag.to_string(),
+        },
+    );
+    let ei_ax1 = next_eid;
+    next_eid += 1;
+    edges.insert(
+        ei_ax1,
+        TopoEdge {
+            id: ei_ax1,
+            start_vertex_id: vi_f1,
+            end_vertex_id: vi_b1,
+            curve_3d: ExactCurve3D::Line {
+                origin: vertices[&vi_f1].point,
+                dir: Vector3::x(),
+            },
+            t_start: 0.0,
+            t_end: axial_len_mm,
+            same_sense: true,
+            tolerance: 1e-7,
+            provenance_feature: feature_tag.to_string(),
+        },
+    );
     // End-cut radial edges (theta=0 & theta=total_rad on front & back)
-    let er_f0 = next_eid; next_eid += 1;
-    edges.insert(er_f0, TopoEdge {
-        id: er_f0, start_vertex_id: vi_f0, end_vertex_id: vf_out[0],
-        curve_3d: ExactCurve3D::Line { origin: vertices[&vi_f0].point, dir: (vertices[&vf_out[0]].point - vertices[&vi_f0].point).normalize() },
-        t_start: 0.0, t_end: (vertices[&vf_out[0]].point - vertices[&vi_f0].point).norm(), same_sense: true, tolerance: 1e-7, provenance_feature: feature_tag.to_string(),
-    });
-    let er_f1 = next_eid; next_eid += 1;
-    edges.insert(er_f1, TopoEdge {
-        id: er_f1, start_vertex_id: vf_out[k], end_vertex_id: vi_f1,
-        curve_3d: ExactCurve3D::Line { origin: vertices[&vf_out[k]].point, dir: (vertices[&vi_f1].point - vertices[&vf_out[k]].point).normalize() },
-        t_start: 0.0, t_end: (vertices[&vi_f1].point - vertices[&vf_out[k]].point).norm(), same_sense: true, tolerance: 1e-7, provenance_feature: feature_tag.to_string(),
-    });
-    let er_b0 = next_eid; next_eid += 1;
-    edges.insert(er_b0, TopoEdge {
-        id: er_b0, start_vertex_id: vi_b0, end_vertex_id: vb_out[0],
-        curve_3d: ExactCurve3D::Line { origin: vertices[&vi_b0].point, dir: (vertices[&vb_out[0]].point - vertices[&vi_b0].point).normalize() },
-        t_start: 0.0, t_end: (vertices[&vb_out[0]].point - vertices[&vi_b0].point).norm(), same_sense: true, tolerance: 1e-7, provenance_feature: feature_tag.to_string(),
-    });
-    let er_b1 = next_eid; next_eid += 1;
-    edges.insert(er_b1, TopoEdge {
-        id: er_b1, start_vertex_id: vb_out[k], end_vertex_id: vi_b1,
-        curve_3d: ExactCurve3D::Line { origin: vertices[&vb_out[k]].point, dir: (vertices[&vi_b1].point - vertices[&vb_out[k]].point).normalize() },
-        t_start: 0.0, t_end: (vertices[&vi_b1].point - vertices[&vb_out[k]].point).norm(), same_sense: true, tolerance: 1e-7, provenance_feature: feature_tag.to_string(),
-    });
+    let er_f0 = next_eid;
+    next_eid += 1;
+    edges.insert(
+        er_f0,
+        TopoEdge {
+            id: er_f0,
+            start_vertex_id: vi_f0,
+            end_vertex_id: vf_out[0],
+            curve_3d: ExactCurve3D::Line {
+                origin: vertices[&vi_f0].point,
+                dir: (vertices[&vf_out[0]].point - vertices[&vi_f0].point).normalize(),
+            },
+            t_start: 0.0,
+            t_end: (vertices[&vf_out[0]].point - vertices[&vi_f0].point).norm(),
+            same_sense: true,
+            tolerance: 1e-7,
+            provenance_feature: feature_tag.to_string(),
+        },
+    );
+    let er_f1 = next_eid;
+    next_eid += 1;
+    edges.insert(
+        er_f1,
+        TopoEdge {
+            id: er_f1,
+            start_vertex_id: vf_out[k],
+            end_vertex_id: vi_f1,
+            curve_3d: ExactCurve3D::Line {
+                origin: vertices[&vf_out[k]].point,
+                dir: (vertices[&vi_f1].point - vertices[&vf_out[k]].point).normalize(),
+            },
+            t_start: 0.0,
+            t_end: (vertices[&vi_f1].point - vertices[&vf_out[k]].point).norm(),
+            same_sense: true,
+            tolerance: 1e-7,
+            provenance_feature: feature_tag.to_string(),
+        },
+    );
+    let er_b0 = next_eid;
+    next_eid += 1;
+    edges.insert(
+        er_b0,
+        TopoEdge {
+            id: er_b0,
+            start_vertex_id: vi_b0,
+            end_vertex_id: vb_out[0],
+            curve_3d: ExactCurve3D::Line {
+                origin: vertices[&vi_b0].point,
+                dir: (vertices[&vb_out[0]].point - vertices[&vi_b0].point).normalize(),
+            },
+            t_start: 0.0,
+            t_end: (vertices[&vb_out[0]].point - vertices[&vi_b0].point).norm(),
+            same_sense: true,
+            tolerance: 1e-7,
+            provenance_feature: feature_tag.to_string(),
+        },
+    );
+    let er_b1 = next_eid;
+    next_eid += 1;
+    edges.insert(
+        er_b1,
+        TopoEdge {
+            id: er_b1,
+            start_vertex_id: vb_out[k],
+            end_vertex_id: vi_b1,
+            curve_3d: ExactCurve3D::Line {
+                origin: vertices[&vb_out[k]].point,
+                dir: (vertices[&vi_b1].point - vertices[&vb_out[k]].point).normalize(),
+            },
+            t_start: 0.0,
+            t_end: (vertices[&vi_b1].point - vertices[&vb_out[k]].point).norm(),
+            same_sense: true,
+            tolerance: 1e-7,
+            provenance_feature: feature_tag.to_string(),
+        },
+    );
 
     // Front C-cap (X=0, normal=-X -> CW in +X) & Back C-cap (X=axial_len, normal=+X -> CCW in +X)
     let mut front_ce = Vec::new();
-    front_ce.push(TopoOrientedCoEdge { edge_id: er_f1, orientation: false, pcurve_uv: None });
-    for i in (0..k).rev() {
-        front_ce.push(TopoOrientedCoEdge { edge_id: ef_out[i], orientation: false, pcurve_uv: None });
-    }
-    front_ce.push(TopoOrientedCoEdge { edge_id: er_f0, orientation: false, pcurve_uv: None });
-    front_ce.push(TopoOrientedCoEdge { edge_id: ei_f_arc, orientation: true, pcurve_uv: None });
-    let f_front = next_fid; next_fid += 1;
-    faces.insert(f_front, TopoAdvancedFace {
-        id: f_front,
-        surface: ExactSurface3D::Plane { placement: Axis2Placement3D::new(Point3::origin(), -Vector3::x(), Vector3::z()) },
-        same_sense: true,
-        bounds: vec![TopoLoop { id: { let l = next_lid; next_lid += 1; l }, is_outer_bound: true, coedges: front_ce, orientation: true }],
-        provenance_feature: feature_tag.to_string(), rgb_color: None,
+    front_ce.push(TopoOrientedCoEdge {
+        edge_id: er_f1,
+        orientation: false,
+        pcurve_uv: None,
     });
+    for i in (0..k).rev() {
+        front_ce.push(TopoOrientedCoEdge {
+            edge_id: ef_out[i],
+            orientation: false,
+            pcurve_uv: None,
+        });
+    }
+    front_ce.push(TopoOrientedCoEdge {
+        edge_id: er_f0,
+        orientation: false,
+        pcurve_uv: None,
+    });
+    front_ce.push(TopoOrientedCoEdge {
+        edge_id: ei_f_arc,
+        orientation: true,
+        pcurve_uv: None,
+    });
+    let f_front = next_fid;
+    next_fid += 1;
+    faces.insert(
+        f_front,
+        TopoAdvancedFace {
+            id: f_front,
+            surface: ExactSurface3D::Plane {
+                placement: Axis2Placement3D::new(Point3::origin(), -Vector3::x(), Vector3::z()),
+            },
+            same_sense: true,
+            bounds: vec![TopoLoop {
+                id: {
+                    let l = next_lid;
+                    next_lid += 1;
+                    l
+                },
+                is_outer_bound: true,
+                coedges: front_ce,
+                orientation: true,
+            }],
+            provenance_feature: feature_tag.to_string(),
+            rgb_color: None,
+        },
+    );
     face_ids.push(f_front);
 
     let mut back_ce = Vec::new();
-    back_ce.push(TopoOrientedCoEdge { edge_id: er_b0, orientation: true, pcurve_uv: None });
-    for &eb in eb_out.iter().take(k) {
-        back_ce.push(TopoOrientedCoEdge { edge_id: eb, orientation: true, pcurve_uv: None });
-    }
-    back_ce.push(TopoOrientedCoEdge { edge_id: er_b1, orientation: true, pcurve_uv: None });
-    back_ce.push(TopoOrientedCoEdge { edge_id: ei_b_arc, orientation: false, pcurve_uv: None });
-    let f_back = next_fid; next_fid += 1;
-    faces.insert(f_back, TopoAdvancedFace {
-        id: f_back,
-        surface: ExactSurface3D::Plane { placement: Axis2Placement3D::new(Point3::new(axial_len_mm, 0.0, 0.0), Vector3::x(), Vector3::z()) },
-        same_sense: true,
-        bounds: vec![TopoLoop { id: { let l = next_lid; next_lid += 1; l }, is_outer_bound: true, coedges: back_ce, orientation: true }],
-        provenance_feature: feature_tag.to_string(), rgb_color: None,
+    back_ce.push(TopoOrientedCoEdge {
+        edge_id: er_b0,
+        orientation: true,
+        pcurve_uv: None,
     });
+    for &eb in eb_out.iter().take(k) {
+        back_ce.push(TopoOrientedCoEdge {
+            edge_id: eb,
+            orientation: true,
+            pcurve_uv: None,
+        });
+    }
+    back_ce.push(TopoOrientedCoEdge {
+        edge_id: er_b1,
+        orientation: true,
+        pcurve_uv: None,
+    });
+    back_ce.push(TopoOrientedCoEdge {
+        edge_id: ei_b_arc,
+        orientation: false,
+        pcurve_uv: None,
+    });
+    let f_back = next_fid;
+    next_fid += 1;
+    faces.insert(
+        f_back,
+        TopoAdvancedFace {
+            id: f_back,
+            surface: ExactSurface3D::Plane {
+                placement: Axis2Placement3D::new(Point3::new(axial_len_mm, 0.0, 0.0), Vector3::x(), Vector3::z()),
+            },
+            same_sense: true,
+            bounds: vec![TopoLoop {
+                id: {
+                    let l = next_lid;
+                    next_lid += 1;
+                    l
+                },
+                is_outer_bound: true,
+                coedges: back_ce,
+                orientation: true,
+            }],
+            provenance_feature: feature_tag.to_string(),
+            rgb_color: None,
+        },
+    );
     face_ids.push(f_back);
 
     // Inner bore cylinder wall (same_sense = false)
-    let f_inner = next_fid; next_fid += 1;
-    faces.insert(f_inner, TopoAdvancedFace {
-        id: f_inner,
-        surface: ExactSurface3D::Cylindrical {
-            placement: Axis2Placement3D::new(Point3::origin(), Vector3::x(), Vector3::z()),
-            radius: r_in_mm,
+    let f_inner = next_fid;
+    next_fid += 1;
+    faces.insert(
+        f_inner,
+        TopoAdvancedFace {
+            id: f_inner,
+            surface: ExactSurface3D::Cylindrical {
+                placement: Axis2Placement3D::new(Point3::origin(), Vector3::x(), Vector3::z()),
+                radius: r_in_mm,
+            },
+            same_sense: false,
+            bounds: vec![TopoLoop {
+                id: {
+                    let l = next_lid;
+                    next_lid += 1;
+                    l
+                },
+                is_outer_bound: true,
+                coedges: vec![
+                    TopoOrientedCoEdge {
+                        edge_id: ei_f_arc,
+                        orientation: false,
+                        pcurve_uv: Some(ParametricCurve2D::Line2D {
+                            origin: Point2::new(0.0, 0.0),
+                            dir: Vector2::new(1.0, 0.0),
+                        }),
+                    },
+                    TopoOrientedCoEdge {
+                        edge_id: ei_ax0,
+                        orientation: true,
+                        pcurve_uv: Some(ParametricCurve2D::Line2D {
+                            origin: Point2::new(0.0, 0.0),
+                            dir: Vector2::new(0.0, 1.0),
+                        }),
+                    },
+                    TopoOrientedCoEdge {
+                        edge_id: ei_b_arc,
+                        orientation: true,
+                        pcurve_uv: Some(ParametricCurve2D::Line2D {
+                            origin: Point2::new(0.0, axial_len_mm),
+                            dir: Vector2::new(1.0, 0.0),
+                        }),
+                    },
+                    TopoOrientedCoEdge {
+                        edge_id: ei_ax1,
+                        orientation: false,
+                        pcurve_uv: Some(ParametricCurve2D::Line2D {
+                            origin: Point2::new(total_rad, 0.0),
+                            dir: Vector2::new(0.0, 1.0),
+                        }),
+                    },
+                ],
+                orientation: true,
+            }],
+            provenance_feature: feature_tag.to_string(),
+            rgb_color: None,
         },
-        same_sense: false,
-        bounds: vec![TopoLoop {
-            id: { let l = next_lid; next_lid += 1; l },
-            is_outer_bound: true,
-            coedges: vec![
-                TopoOrientedCoEdge {
-                    edge_id: ei_f_arc,
-                    orientation: false,
-                    pcurve_uv: Some(ParametricCurve2D::Line2D {
-                        origin: Point2::new(0.0, 0.0),
-                        dir: Vector2::new(1.0, 0.0),
-                    }),
-                },
-                TopoOrientedCoEdge {
-                    edge_id: ei_ax0,
-                    orientation: true,
-                    pcurve_uv: Some(ParametricCurve2D::Line2D {
-                        origin: Point2::new(0.0, 0.0),
-                        dir: Vector2::new(0.0, 1.0),
-                    }),
-                },
-                TopoOrientedCoEdge {
-                    edge_id: ei_b_arc,
-                    orientation: true,
-                    pcurve_uv: Some(ParametricCurve2D::Line2D {
-                        origin: Point2::new(0.0, axial_len_mm),
-                        dir: Vector2::new(1.0, 0.0),
-                    }),
-                },
-                TopoOrientedCoEdge {
-                    edge_id: ei_ax1,
-                    orientation: false,
-                    pcurve_uv: Some(ParametricCurve2D::Line2D {
-                        origin: Point2::new(total_rad, 0.0),
-                        dir: Vector2::new(0.0, 1.0),
-                    }),
-                },
-            ],
-            orientation: true,
-        }],
-        provenance_feature: feature_tag.to_string(), rgb_color: None,
-    });
+    );
     face_ids.push(f_inner);
 
     // 2 sector end-cut planar faces (theta = 0 & theta = total_rad)
-    let f_cut0 = next_fid; next_fid += 1;
-    faces.insert(f_cut0, TopoAdvancedFace {
-        id: f_cut0,
-        surface: ExactSurface3D::Plane { placement: Axis2Placement3D::new(Point3::new(0.0, 0.0, r_in_mm), Vector3::y(), Vector3::z()) },
-        same_sense: true,
-        bounds: vec![TopoLoop {
-            id: { let l = next_lid; next_lid += 1; l },
-            is_outer_bound: true,
-            coedges: vec![
-                TopoOrientedCoEdge { edge_id: er_f0, orientation: true, pcurve_uv: None },
-                TopoOrientedCoEdge { edge_id: eax_out[0], orientation: true, pcurve_uv: None },
-                TopoOrientedCoEdge { edge_id: er_b0, orientation: false, pcurve_uv: None },
-                TopoOrientedCoEdge { edge_id: ei_ax0, orientation: false, pcurve_uv: None },
-            ],
-            orientation: true,
-        }],
-        provenance_feature: feature_tag.to_string(), rgb_color: None,
-    });
+    let f_cut0 = next_fid;
+    next_fid += 1;
+    faces.insert(
+        f_cut0,
+        TopoAdvancedFace {
+            id: f_cut0,
+            surface: ExactSurface3D::Plane {
+                placement: Axis2Placement3D::new(Point3::new(0.0, 0.0, r_in_mm), Vector3::y(), Vector3::z()),
+            },
+            same_sense: true,
+            bounds: vec![TopoLoop {
+                id: {
+                    let l = next_lid;
+                    next_lid += 1;
+                    l
+                },
+                is_outer_bound: true,
+                coedges: vec![
+                    TopoOrientedCoEdge {
+                        edge_id: er_f0,
+                        orientation: true,
+                        pcurve_uv: None,
+                    },
+                    TopoOrientedCoEdge {
+                        edge_id: eax_out[0],
+                        orientation: true,
+                        pcurve_uv: None,
+                    },
+                    TopoOrientedCoEdge {
+                        edge_id: er_b0,
+                        orientation: false,
+                        pcurve_uv: None,
+                    },
+                    TopoOrientedCoEdge {
+                        edge_id: ei_ax0,
+                        orientation: false,
+                        pcurve_uv: None,
+                    },
+                ],
+                orientation: true,
+            }],
+            provenance_feature: feature_tag.to_string(),
+            rgb_color: None,
+        },
+    );
     face_ids.push(f_cut0);
 
     let n_cut1 = rot_vec_x(-Vector3::y(), total_rad);
     let r_cut1 = rot_vec_x(Vector3::z(), total_rad);
-    let f_cut1 = next_fid; next_fid += 1;
-    faces.insert(f_cut1, TopoAdvancedFace {
-        id: f_cut1,
-        surface: ExactSurface3D::Plane { placement: Axis2Placement3D::new(vertices[&vi_f1].point, n_cut1, r_cut1) },
-        same_sense: true,
-        bounds: vec![TopoLoop {
-            id: { let l = next_lid; next_lid += 1; l },
-            is_outer_bound: true,
-            coedges: vec![
-                TopoOrientedCoEdge { edge_id: er_f1, orientation: true, pcurve_uv: None },
-                TopoOrientedCoEdge { edge_id: ei_ax1, orientation: true, pcurve_uv: None },
-                TopoOrientedCoEdge { edge_id: er_b1, orientation: false, pcurve_uv: None },
-                TopoOrientedCoEdge { edge_id: eax_out[k], orientation: false, pcurve_uv: None },
-            ],
-            orientation: true,
-        }],
-        provenance_feature: feature_tag.to_string(), rgb_color: None,
-    });
+    let f_cut1 = next_fid;
+    next_fid += 1;
+    faces.insert(
+        f_cut1,
+        TopoAdvancedFace {
+            id: f_cut1,
+            surface: ExactSurface3D::Plane {
+                placement: Axis2Placement3D::new(vertices[&vi_f1].point, n_cut1, r_cut1),
+            },
+            same_sense: true,
+            bounds: vec![TopoLoop {
+                id: {
+                    let l = next_lid;
+                    next_lid += 1;
+                    l
+                },
+                is_outer_bound: true,
+                coedges: vec![
+                    TopoOrientedCoEdge {
+                        edge_id: er_f1,
+                        orientation: true,
+                        pcurve_uv: None,
+                    },
+                    TopoOrientedCoEdge {
+                        edge_id: ei_ax1,
+                        orientation: true,
+                        pcurve_uv: None,
+                    },
+                    TopoOrientedCoEdge {
+                        edge_id: er_b1,
+                        orientation: false,
+                        pcurve_uv: None,
+                    },
+                    TopoOrientedCoEdge {
+                        edge_id: eax_out[k],
+                        orientation: false,
+                        pcurve_uv: None,
+                    },
+                ],
+                orientation: true,
+            }],
+            provenance_feature: feature_tag.to_string(),
+            rgb_color: None,
+        },
+    );
     face_ids.push(f_cut1);
 
     // Master OGV aerodynamic strut template (centered at X = axial_len_mm * 0.5, span R_out -> R_tip)
@@ -2784,9 +3517,16 @@ pub fn build_exact_stator_ring_brep(
     let (u_uk0, u_m0) = unique_knots_and_mults(&nurbs0.u_knots);
     let (v_uk0, v_m0) = unique_knots_and_mults(&nurbs0.v_knots);
     let chk = ExactSurface3D::BSplineSurfaceWithKnots {
-        u_degree: nurbs0.u_degree, v_degree: nurbs0.v_degree, control_points: nurbs0.control_points.clone(),
-        weights: None, u_unique_knots: u_uk0, v_unique_knots: v_uk0, u_multiplicities: u_m0, v_multiplicities: v_m0,
-        u_closed: false, v_closed: false,
+        u_degree: nurbs0.u_degree,
+        v_degree: nurbs0.v_degree,
+        control_points: nurbs0.control_points.clone(),
+        weights: None,
+        u_unique_knots: u_uk0,
+        v_unique_knots: v_uk0,
+        u_multiplicities: u_m0,
+        v_multiplicities: v_m0,
+        u_closed: false,
+        v_closed: false,
     };
     let (pm, _, _, nm) = chk.evaluate_d1(0.5, 0.25);
     if nm.dot(&(pm.coords - c_mid)) < 0.0 {
@@ -2803,13 +3543,33 @@ pub fn build_exact_stator_ring_brep(
         let n_rad = rot_vec_x(Vector3::z(), ang);
         let plat_orig = rot_pt_x(Point3::new(0.0, 0.0, r_out_mm), ang);
         let mut bounds = vec![TopoLoop {
-            id: { let l = next_lid; next_lid += 1; l },
+            id: {
+                let l = next_lid;
+                next_lid += 1;
+                l
+            },
             is_outer_bound: true,
             coedges: vec![
-                TopoOrientedCoEdge { edge_id: ef_out[i], orientation: true, pcurve_uv: None },
-                TopoOrientedCoEdge { edge_id: eax_out[i + 1], orientation: true, pcurve_uv: None },
-                TopoOrientedCoEdge { edge_id: eb_out[i], orientation: false, pcurve_uv: None },
-                TopoOrientedCoEdge { edge_id: eax_out[i], orientation: false, pcurve_uv: None },
+                TopoOrientedCoEdge {
+                    edge_id: ef_out[i],
+                    orientation: true,
+                    pcurve_uv: None,
+                },
+                TopoOrientedCoEdge {
+                    edge_id: eax_out[i + 1],
+                    orientation: true,
+                    pcurve_uv: None,
+                },
+                TopoOrientedCoEdge {
+                    edge_id: eb_out[i],
+                    orientation: false,
+                    pcurve_uv: None,
+                },
+                TopoOrientedCoEdge {
+                    edge_id: eax_out[i],
+                    orientation: false,
+                    pcurve_uv: None,
+                },
             ],
             orientation: true,
         }];
@@ -2825,38 +3585,96 @@ pub fn build_exact_stator_ring_brep(
             let tip_cps = cp_rot[cp_rot.len() - 1].clone();
             let seam_cps: Vec<Point3<f64>> = cp_rot.iter().map(|r| r[0]).collect();
 
-            let vr = next_vid; next_vid += 1;
-            let vt = next_vid; next_vid += 1;
-            vertices.insert(vr, TopoVertex { id: vr, point: root_cps[0], tolerance: 1e-6 });
-            vertices.insert(vt, TopoVertex { id: vt, point: tip_cps[0], tolerance: 1e-6 });
+            let vr = next_vid;
+            next_vid += 1;
+            let vt = next_vid;
+            next_vid += 1;
+            vertices.insert(
+                vr,
+                TopoVertex {
+                    id: vr,
+                    point: root_cps[0],
+                    tolerance: 1e-6,
+                },
+            );
+            vertices.insert(
+                vt,
+                TopoVertex {
+                    id: vt,
+                    point: tip_cps[0],
+                    tolerance: 1e-6,
+                },
+            );
 
-            let er = next_eid; next_eid += 1;
-            let et = next_eid; next_eid += 1;
-            let es = next_eid; next_eid += 1;
-            edges.insert(er, TopoEdge {
-                id: er, start_vertex_id: vr, end_vertex_id: vr,
-                curve_3d: ExactCurve3D::BSplineWithKnots {
-                    degree: nurbs0.v_degree, control_points: root_cps, weights: None,
-                    unique_knots: v_uk.clone(), knot_multiplicities: v_m.clone(), is_closed: false,
+            let er = next_eid;
+            next_eid += 1;
+            let et = next_eid;
+            next_eid += 1;
+            let es = next_eid;
+            next_eid += 1;
+            edges.insert(
+                er,
+                TopoEdge {
+                    id: er,
+                    start_vertex_id: vr,
+                    end_vertex_id: vr,
+                    curve_3d: ExactCurve3D::BSplineWithKnots {
+                        degree: nurbs0.v_degree,
+                        control_points: root_cps,
+                        weights: None,
+                        unique_knots: v_uk.clone(),
+                        knot_multiplicities: v_m.clone(),
+                        is_closed: false,
+                    },
+                    t_start: 0.0,
+                    t_end: 1.0,
+                    same_sense: true,
+                    tolerance: 1e-6,
+                    provenance_feature: feature_tag.to_string(),
                 },
-                t_start: 0.0, t_end: 1.0, same_sense: true, tolerance: 1e-6, provenance_feature: feature_tag.to_string(),
-            });
-            edges.insert(et, TopoEdge {
-                id: et, start_vertex_id: vt, end_vertex_id: vt,
-                curve_3d: ExactCurve3D::BSplineWithKnots {
-                    degree: nurbs0.v_degree, control_points: tip_cps, weights: None,
-                    unique_knots: v_uk.clone(), knot_multiplicities: v_m.clone(), is_closed: false,
+            );
+            edges.insert(
+                et,
+                TopoEdge {
+                    id: et,
+                    start_vertex_id: vt,
+                    end_vertex_id: vt,
+                    curve_3d: ExactCurve3D::BSplineWithKnots {
+                        degree: nurbs0.v_degree,
+                        control_points: tip_cps,
+                        weights: None,
+                        unique_knots: v_uk.clone(),
+                        knot_multiplicities: v_m.clone(),
+                        is_closed: false,
+                    },
+                    t_start: 0.0,
+                    t_end: 1.0,
+                    same_sense: true,
+                    tolerance: 1e-6,
+                    provenance_feature: feature_tag.to_string(),
                 },
-                t_start: 0.0, t_end: 1.0, same_sense: true, tolerance: 1e-6, provenance_feature: feature_tag.to_string(),
-            });
-            edges.insert(es, TopoEdge {
-                id: es, start_vertex_id: vr, end_vertex_id: vt,
-                curve_3d: ExactCurve3D::BSplineWithKnots {
-                    degree: nurbs0.u_degree, control_points: seam_cps, weights: None,
-                    unique_knots: u_uk.clone(), knot_multiplicities: u_m.clone(), is_closed: false,
+            );
+            edges.insert(
+                es,
+                TopoEdge {
+                    id: es,
+                    start_vertex_id: vr,
+                    end_vertex_id: vt,
+                    curve_3d: ExactCurve3D::BSplineWithKnots {
+                        degree: nurbs0.u_degree,
+                        control_points: seam_cps,
+                        weights: None,
+                        unique_knots: u_uk.clone(),
+                        knot_multiplicities: u_m.clone(),
+                        is_closed: false,
+                    },
+                    t_start: 0.0,
+                    t_end: 1.0,
+                    same_sense: true,
+                    tolerance: 1e-6,
+                    provenance_feature: feature_tag.to_string(),
                 },
-                t_start: 0.0, t_end: 1.0, same_sense: true, tolerance: 1e-6, provenance_feature: feature_tag.to_string(),
-            });
+            );
 
             let c_root = rot_pt_x(Point3::from(c0_raw), ang);
             let c_tip = rot_pt_x(Point3::from(c1_raw), ang);
@@ -2866,16 +3684,31 @@ pub fn build_exact_stator_ring_brep(
             let tip_ccw_outward = (et_p.coords - c_tip.coords).cross(&et_d).dot(&n_rad) > 0.0;
 
             bounds.push(TopoLoop {
-                id: { let l = next_lid; next_lid += 1; l },
+                id: {
+                    let l = next_lid;
+                    next_lid += 1;
+                    l
+                },
                 is_outer_bound: false,
-                coedges: vec![TopoOrientedCoEdge { edge_id: er, orientation: root_cw_on_plat, pcurve_uv: None }],
+                coedges: vec![TopoOrientedCoEdge {
+                    edge_id: er,
+                    orientation: root_cw_on_plat,
+                    pcurve_uv: None,
+                }],
                 orientation: true,
             });
 
             let strut_surf = ExactSurface3D::BSplineSurfaceWithKnots {
-                u_degree: nurbs0.u_degree, v_degree: nurbs0.v_degree, control_points: cp_rot,
-                weights: None, u_unique_knots: u_uk.clone(), v_unique_knots: v_uk.clone(),
-                u_multiplicities: u_m.clone(), v_multiplicities: v_m.clone(), u_closed: false, v_closed: false,
+                u_degree: nurbs0.u_degree,
+                v_degree: nurbs0.v_degree,
+                control_points: cp_rot,
+                weights: None,
+                u_unique_knots: u_uk.clone(),
+                v_unique_knots: v_uk.clone(),
+                u_multiplicities: u_m.clone(),
+                v_multiplicities: v_m.clone(),
+                u_closed: false,
+                v_closed: false,
             };
             let c_mid_rot = rot_pt_x(Point3::from(c_mid), ang);
             let (pm, _, _, nm) = strut_surf.evaluate_d1(0.5, 0.25);
@@ -2887,87 +3720,123 @@ pub fn build_exact_stator_ring_brep(
             let v1_s = *v_uk.last().unwrap_or(&1.0);
             let (es_s_fwd, es_s_rev) = if !root_cw_on_plat { (v1_s, v0_s) } else { (v0_s, v1_s) };
 
-            let f_strut = next_fid; next_fid += 1;
-            faces.insert(f_strut, TopoAdvancedFace {
-                id: f_strut,
-                surface: strut_surf,
-                same_sense: strut_ss,
-                bounds: vec![TopoLoop {
-                    id: { let l = next_lid; next_lid += 1; l },
-                    is_outer_bound: true,
-                    coedges: vec![
-                        TopoOrientedCoEdge {
-                            edge_id: er,
-                            orientation: !root_cw_on_plat,
-                            pcurve_uv: Some(ParametricCurve2D::Line2D {
-                                origin: Point2::new(u0_s, v0_s),
-                                dir: Vector2::new(0.0, v1_s - v0_s),
-                            }),
+            let f_strut = next_fid;
+            next_fid += 1;
+            faces.insert(
+                f_strut,
+                TopoAdvancedFace {
+                    id: f_strut,
+                    surface: strut_surf,
+                    same_sense: strut_ss,
+                    bounds: vec![TopoLoop {
+                        id: {
+                            let l = next_lid;
+                            next_lid += 1;
+                            l
                         },
-                        TopoOrientedCoEdge {
-                            edge_id: es,
-                            orientation: true,
-                            pcurve_uv: Some(ParametricCurve2D::Line2D {
-                                origin: Point2::new(u0_s, es_s_fwd),
-                                dir: Vector2::new(u1_s - u0_s, 0.0),
-                            }),
-                        },
-                        TopoOrientedCoEdge {
-                            edge_id: et,
-                            orientation: !tip_ccw_outward,
-                            pcurve_uv: Some(ParametricCurve2D::Line2D {
-                                origin: Point2::new(u1_s, v0_s),
-                                dir: Vector2::new(0.0, v1_s - v0_s),
-                            }),
-                        },
-                        TopoOrientedCoEdge {
-                            edge_id: es,
-                            orientation: false,
-                            pcurve_uv: Some(ParametricCurve2D::Line2D {
-                                origin: Point2::new(u0_s, es_s_rev),
-                                dir: Vector2::new(u1_s - u0_s, 0.0),
-                            }),
-                        },
-                    ],
-                    orientation: true,
-                }],
-                provenance_feature: feature_tag.to_string(),
-                rgb_color: None,
-            });
+                        is_outer_bound: true,
+                        coedges: vec![
+                            TopoOrientedCoEdge {
+                                edge_id: er,
+                                orientation: !root_cw_on_plat,
+                                pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                    origin: Point2::new(u0_s, v0_s),
+                                    dir: Vector2::new(0.0, v1_s - v0_s),
+                                }),
+                            },
+                            TopoOrientedCoEdge {
+                                edge_id: es,
+                                orientation: true,
+                                pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                    origin: Point2::new(u0_s, es_s_fwd),
+                                    dir: Vector2::new(u1_s - u0_s, 0.0),
+                                }),
+                            },
+                            TopoOrientedCoEdge {
+                                edge_id: et,
+                                orientation: !tip_ccw_outward,
+                                pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                    origin: Point2::new(u1_s, v0_s),
+                                    dir: Vector2::new(0.0, v1_s - v0_s),
+                                }),
+                            },
+                            TopoOrientedCoEdge {
+                                edge_id: es,
+                                orientation: false,
+                                pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                    origin: Point2::new(u0_s, es_s_rev),
+                                    dir: Vector2::new(u1_s - u0_s, 0.0),
+                                }),
+                            },
+                        ],
+                        orientation: true,
+                    }],
+                    provenance_feature: feature_tag.to_string(),
+                    rgb_color: None,
+                },
+            );
             face_ids.push(f_strut);
 
-            let f_tip = next_fid; next_fid += 1;
-            faces.insert(f_tip, TopoAdvancedFace {
-                id: f_tip,
-                surface: ExactSurface3D::Plane { placement: Axis2Placement3D::new(rot_pt_x(Point3::new(0.0, 0.0, r_tip_mm), ang), n_rad, Vector3::x()) },
-                same_sense: true,
-                bounds: vec![TopoLoop {
-                    id: { let l = next_lid; next_lid += 1; l },
-                    is_outer_bound: true,
-                    coedges: vec![TopoOrientedCoEdge { edge_id: et, orientation: tip_ccw_outward, pcurve_uv: None }],
-                    orientation: true,
-                }],
-                provenance_feature: feature_tag.to_string(),
-                rgb_color: None,
-            });
+            let f_tip = next_fid;
+            next_fid += 1;
+            faces.insert(
+                f_tip,
+                TopoAdvancedFace {
+                    id: f_tip,
+                    surface: ExactSurface3D::Plane {
+                        placement: Axis2Placement3D::new(
+                            rot_pt_x(Point3::new(0.0, 0.0, r_tip_mm), ang),
+                            n_rad,
+                            Vector3::x(),
+                        ),
+                    },
+                    same_sense: true,
+                    bounds: vec![TopoLoop {
+                        id: {
+                            let l = next_lid;
+                            next_lid += 1;
+                            l
+                        },
+                        is_outer_bound: true,
+                        coedges: vec![TopoOrientedCoEdge {
+                            edge_id: et,
+                            orientation: tip_ccw_outward,
+                            pcurve_uv: None,
+                        }],
+                        orientation: true,
+                    }],
+                    provenance_feature: feature_tag.to_string(),
+                    rgb_color: None,
+                },
+            );
             face_ids.push(f_tip);
         }
 
-        let f_plat = next_fid; next_fid += 1;
-        faces.insert(f_plat, TopoAdvancedFace {
-            id: f_plat,
-            surface: ExactSurface3D::Plane { placement: Axis2Placement3D::new(plat_orig, n_rad, Vector3::x()) },
-            same_sense: true,
-            bounds,
-            provenance_feature: feature_tag.to_string(),
-            rgb_color: None,
-        });
+        let f_plat = next_fid;
+        next_fid += 1;
+        faces.insert(
+            f_plat,
+            TopoAdvancedFace {
+                id: f_plat,
+                surface: ExactSurface3D::Plane {
+                    placement: Axis2Placement3D::new(plat_orig, n_rad, Vector3::x()),
+                },
+                same_sense: true,
+                bounds,
+                provenance_feature: feature_tag.to_string(),
+                rgb_color: None,
+            },
+        );
         face_ids.push(f_plat);
     }
 
     let mut exact = ExactManifoldSolidBRep {
         name: feature_tag.to_string(),
-        outer_shell: TopoShell { id: 1, is_closed: true, face_ids },
+        outer_shell: TopoShell {
+            id: 1,
+            is_closed: true,
+            face_ids,
+        },
         void_shells: vec![],
         vertices,
         edges,

@@ -1,17 +1,14 @@
-use aether_math::nurbs_math::{
-    global_bspline_surface_interp, unique_knots_and_mults,
-};
 use crate::exact_brep::{
-    Axis2Placement3D, ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D, ParametricCurve2D,
-    TopoAdvancedFace, TopoEdge, TopoLoop, TopoOrientedCoEdge, TopoShell, TopoVertex,
+    Axis2Placement3D, ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D, ParametricCurve2D, TopoAdvancedFace,
+    TopoEdge, TopoLoop, TopoOrientedCoEdge, TopoShell, TopoVertex,
 };
 use crate::exact_tessellator::tessellate_exact_brep_to_solid;
+use aether_math::nurbs_math::{global_bspline_surface_interp, unique_knots_and_mults};
 use nalgebra::{Isometry3, Point2, Point3, Rotation3, Vector2, Vector3};
 use std::collections::BTreeMap;
 
 use crate::brep::{
-    build_brep_solid_from_polys, solid_to_csg_polys, stable_group_key_pub, AnalyticalSurface,
-    BRepSolid, CsgPoly,
+    build_brep_solid_from_polys, solid_to_csg_polys, stable_group_key_pub, AnalyticalSurface, BRepSolid, CsgPoly,
 };
 
 /// Build an exact revolved solid (`Revolve`) around `axis_origin + t * axis_dir` by `angle_deg`.
@@ -223,15 +220,7 @@ pub fn revolve_profile_brep(
                 solid.exact_brep = Some(exact);
             }
         } else if total_rad > 1e-3 {
-            if let Some(exact) = revolve_sector_to_exact_brep(
-                &prof,
-                orig,
-                ax_z,
-                ax_x,
-                ax_y,
-                total_rad,
-                feature_tag,
-            ) {
+            if let Some(exact) = revolve_sector_to_exact_brep(&prof, orig, ax_z, ax_x, ax_y, total_rad, feature_tag) {
                 solid.exact_brep = Some(exact);
             }
         }
@@ -386,11 +375,7 @@ fn revolve_sector_to_exact_brep(
             )
         } else if dr.abs() < 1e-4 {
             let s = ExactSurface3D::Cylindrical {
-                placement: Axis2Placement3D::new(
-                    Point3::from(orig + ax_z * z0.min(z1)),
-                    ax_z,
-                    ax_x,
-                ),
+                placement: Axis2Placement3D::new(Point3::from(orig + ax_z * z0.min(z1)), ax_z, ax_x),
                 radius: 0.5 * (r0 + r1),
             };
             let (_, _, _, sn) = s.evaluate_d1(0.0, 0.0);
@@ -400,11 +385,7 @@ fn revolve_sector_to_exact_brep(
             let cone_ax = if z_big > z_small { ax_z } else { -ax_z };
             let alpha = (r0.max(r1) - r_small).atan2((z_big - z_small).abs());
             let s = ExactSurface3D::Conical {
-                placement: Axis2Placement3D::new(
-                    Point3::from(orig + ax_z * z_small),
-                    cone_ax,
-                    ax_x,
-                ),
+                placement: Axis2Placement3D::new(Point3::from(orig + ax_z * z_small), cone_ax, ax_x),
                 radius: r_small,
                 semi_angle_rad: alpha,
             };
@@ -428,8 +409,7 @@ fn revolve_sector_to_exact_brep(
             }
         };
         let (pc_i, pc_j, pc_s, pc_e) = match &surf {
-            ExactSurface3D::Cylindrical { placement, .. }
-            | ExactSurface3D::Conical { placement, .. } => {
+            ExactSurface3D::Cylindrical { placement, .. } | ExactSurface3D::Conical { placement, .. } => {
                 let vi = (Point3::from(orig + ax_z * z0) - placement.location).dot(&placement.axis_z);
                 let vj = (Point3::from(orig + ax_z * z1) - placement.location).dot(&placement.axis_z);
                 let dv = (vj - vi) / len;
@@ -458,10 +438,26 @@ fn revolve_sector_to_exact_brep(
                     id: lid,
                     is_outer_bound: true,
                     coedges: vec![
-                        TopoOrientedCoEdge { edge_id: (i + 1) as u32, orientation: true, pcurve_uv: pc_i },
-                        TopoOrientedCoEdge { edge_id: ee_id, orientation: true, pcurve_uv: pc_e },
-                        TopoOrientedCoEdge { edge_id: (j + 1) as u32, orientation: false, pcurve_uv: pc_j },
-                        TopoOrientedCoEdge { edge_id: es_id, orientation: false, pcurve_uv: pc_s },
+                        TopoOrientedCoEdge {
+                            edge_id: (i + 1) as u32,
+                            orientation: true,
+                            pcurve_uv: pc_i,
+                        },
+                        TopoOrientedCoEdge {
+                            edge_id: ee_id,
+                            orientation: true,
+                            pcurve_uv: pc_e,
+                        },
+                        TopoOrientedCoEdge {
+                            edge_id: (j + 1) as u32,
+                            orientation: false,
+                            pcurve_uv: pc_j,
+                        },
+                        TopoOrientedCoEdge {
+                            edge_id: es_id,
+                            orientation: false,
+                            pcurve_uv: pc_s,
+                        },
                     ],
                     orientation: true,
                 }],
@@ -604,7 +600,11 @@ fn revolve_to_exact_brep(
         if dz.abs() < 1e-4 {
             // Planar annular washer face (no meridian seam needed)
             let norm = if dr < 0.0 { ax_z } else { -ax_z };
-            let (outer_eid, inner_eid) = if r0 > r1 { (ei_ring, ej_ring) } else { (ej_ring, ei_ring) };
+            let (outer_eid, inner_eid) = if r0 > r1 {
+                (ei_ring, ej_ring)
+            } else {
+                (ej_ring, ei_ring)
+            };
             let outer_ori = dr < 0.0;
             let inner_ori = !outer_ori;
             let l1 = next_lid;
@@ -686,11 +686,7 @@ fn revolve_to_exact_brep(
                 let cone_ax = if z_big > z_small { ax_z } else { -ax_z };
                 let alpha = (r0.max(r1) - r_small).atan2((z_big - z_small).abs());
                 let s = ExactSurface3D::Conical {
-                    placement: Axis2Placement3D::new(
-                        Point3::from(orig + ax_z * z_small),
-                        cone_ax,
-                        ax_x,
-                    ),
+                    placement: Axis2Placement3D::new(Point3::from(orig + ax_z * z_small), cone_ax, ax_x),
                     radius: r_small,
                     semi_angle_rad: alpha,
                 };
@@ -702,8 +698,7 @@ fn revolve_to_exact_brep(
             let lid = next_lid;
             next_lid += 1;
             let (vi, vj) = match &surf {
-                ExactSurface3D::Cylindrical { placement, .. }
-                | ExactSurface3D::Conical { placement, .. } => (
+                ExactSurface3D::Cylindrical { placement, .. } | ExactSurface3D::Conical { placement, .. } => (
                     (Point3::from(orig + ax_z * z0) - placement.location).dot(&placement.axis_z),
                     (Point3::from(orig + ax_z * z1) - placement.location).dot(&placement.axis_z),
                 ),
@@ -826,15 +821,11 @@ pub fn sweep_profile_brep(
     let mut sections = Vec::with_capacity(pts.len());
     for i in 0..pts.len() {
         if i > 0 {
-            let rot = Rotation3::rotation_between(&tangents[i - 1], &tangents[i])
-                .unwrap_or_else(Rotation3::identity);
+            let rot = Rotation3::rotation_between(&tangents[i - 1], &tangents[i]).unwrap_or_else(Rotation3::identity);
             cur_x = (rot * cur_x).normalize();
             cur_y = tangents[i].cross(&cur_x).normalize();
         }
-        let sec: Vec<Vector3<f64>> = ordered
-            .iter()
-            .map(|&[u, v]| pts[i] + cur_x * u + cur_y * v)
-            .collect();
+        let sec: Vec<Vector3<f64>> = ordered.iter().map(|&[u, v]| pts[i] + cur_x * u + cur_y * v).collect();
         sections.push(sec);
     }
 
@@ -875,10 +866,7 @@ fn resample_closed_ring(ring: &[[f64; 3]], target_count: usize) -> Vec<Vector3<f
 
 /// Build a closed watertight lofted solid across multiple 3D closed cross-section rings,
 /// automatically resampling dissimilar section point counts when needed.
-pub fn loft_sections_brep(
-    sections: &[Vec<[f64; 3]>],
-    feature_tag: &str,
-) -> Result<BRepSolid, String> {
+pub fn loft_sections_brep(sections: &[Vec<[f64; 3]>], feature_tag: &str) -> Result<BRepSolid, String> {
     if sections.len() < 2 {
         return Err("Loft requires at least 2 cross-sections".into());
     }
@@ -889,10 +877,7 @@ pub fn loft_sections_brep(
     let uniform = sections.iter().all(|s| s.len() == max_pts);
     let target_pts = if uniform { max_pts } else { max_pts.max(16) };
 
-    let vec_secs: Vec<Vec<Vector3<f64>>> = sections
-        .iter()
-        .map(|s| resample_closed_ring(s, target_pts))
-        .collect();
+    let vec_secs: Vec<Vec<Vector3<f64>>> = sections.iter().map(|s| resample_closed_ring(s, target_pts)).collect();
     let mut solid = build_skinned_solid_from_sections(&vec_secs, feature_tag)?;
     if let Some(exact) = loft_to_exact_nurbs_brep(&vec_secs, feature_tag) {
         let tex = tessellate_exact_brep_to_solid(&exact);
@@ -918,26 +903,22 @@ fn is_ring_planar(ring: &[Vector3<f64>]) -> Option<(Point3<f64>, Vector3<f64>, V
     }
     let unit_n = n.try_normalize(1e-10)?;
     let p0 = ring[0];
-    let max_dev = ring
-        .iter()
-        .map(|p| (p - p0).dot(&unit_n).abs())
-        .fold(0.0_f64, f64::max);
+    let max_dev = ring.iter().map(|p| (p - p0).dot(&unit_n).abs()).fold(0.0_f64, f64::max);
     if max_dev > 0.2 {
         return None;
     }
-    let x_dir = (ring[1] - p0)
-        .try_normalize(1e-10)
-        .unwrap_or_else(|| {
-            if unit_n.x.abs() < 0.9 { Vector3::x() } else { Vector3::y() }
-        });
+    let x_dir = (ring[1] - p0).try_normalize(1e-10).unwrap_or_else(|| {
+        if unit_n.x.abs() < 0.9 {
+            Vector3::x()
+        } else {
+            Vector3::y()
+        }
+    });
     let x_ortho = (x_dir - unit_n * x_dir.dot(&unit_n)).try_normalize(1e-10)?;
     Some((Point3::from(p0), unit_n, x_ortho))
 }
 
-fn loft_to_exact_nurbs_brep(
-    sections: &[Vec<Vector3<f64>>],
-    feature_tag: &str,
-) -> Option<ExactManifoldSolidBRep> {
+fn loft_to_exact_nurbs_brep(sections: &[Vec<Vector3<f64>>], feature_tag: &str) -> Option<ExactManifoldSolidBRep> {
     let n_sec = sections.len();
     if n_sec < 2 || sections[0].len() < 3 {
         return None;
@@ -948,8 +929,7 @@ fn loft_to_exact_nurbs_brep(
     }
 
     let c0: Vector3<f64> = sections[0].iter().sum::<Vector3<f64>>() / (m_ring as f64);
-    let c1: Vector3<f64> =
-        sections[n_sec - 1].iter().sum::<Vector3<f64>>() / (m_ring as f64);
+    let c1: Vector3<f64> = sections[n_sec - 1].iter().sum::<Vector3<f64>>() / (m_ring as f64);
     let spine_dir = (c1 - c0).try_normalize(1e-12)?;
     let tang0 = (sections[1].iter().sum::<Vector3<f64>>() / (m_ring as f64) - c0)
         .try_normalize(1e-12)
@@ -1027,8 +1007,7 @@ fn loft_to_exact_nurbs_brep(
             v_closed: false,
         };
         let mid_u_pt = surf.evaluate_d1(0.5, 0.0);
-        let c_mid: Vector3<f64> =
-            norm_secs[n_sec / 2].iter().sum::<Vector3<f64>>() / (m_ring as f64);
+        let c_mid: Vector3<f64> = norm_secs[n_sec / 2].iter().sum::<Vector3<f64>>() / (m_ring as f64);
         if mid_u_pt.3.dot(&(mid_u_pt.0.coords - c_mid)) < 0.0 {
             for row in &mut pts_grid {
                 row.reverse();
@@ -1069,21 +1048,29 @@ fn loft_to_exact_nurbs_brep(
             ),
             _ => unreachable!(),
         };
-        let (u0_l, u1_l) = (
-            *u_uk_f.first().unwrap_or(&0.0),
-            *u_uk_f.last().unwrap_or(&1.0),
-        );
-        let (v0_l, v1_l) = (
-            *v_uk_f.first().unwrap_or(&0.0),
-            *v_uk_f.last().unwrap_or(&1.0),
-        );
+        let (u0_l, u1_l) = (*u_uk_f.first().unwrap_or(&0.0), *u_uk_f.last().unwrap_or(&1.0));
+        let (v0_l, v1_l) = (*v_uk_f.first().unwrap_or(&0.0), *v_uk_f.last().unwrap_or(&1.0));
         let _ = (u_mults, v_mults);
 
         let v_start_pt = ctrl_pts[0][0];
         let v_end_pt = ctrl_pts[n_sec - 1][0];
         let mut vertices = BTreeMap::new();
-        vertices.insert(1, TopoVertex { id: 1, point: v_start_pt, tolerance: 1e-6 });
-        vertices.insert(2, TopoVertex { id: 2, point: v_end_pt, tolerance: 1e-6 });
+        vertices.insert(
+            1,
+            TopoVertex {
+                id: 1,
+                point: v_start_pt,
+                tolerance: 1e-6,
+            },
+        );
+        vertices.insert(
+            2,
+            TopoVertex {
+                id: 2,
+                point: v_end_pt,
+                tolerance: 1e-6,
+            },
+        );
 
         let seam_cps: Vec<Point3<f64>> = ctrl_pts.iter().map(|r| r[0]).collect();
         let mut edges = BTreeMap::new();
@@ -1307,8 +1294,7 @@ fn loft_to_exact_nurbs_brep(
     let mut faces = BTreeMap::new();
     let mut cap0_coedges = Vec::with_capacity(k);
     let mut cap1_coedges = Vec::with_capacity(k);
-    let mid_sec_c: Vector3<f64> =
-        norm_secs[n_sec / 2].iter().sum::<Vector3<f64>>() / (m_ring as f64);
+    let mid_sec_c: Vector3<f64> = norm_secs[n_sec / 2].iter().sum::<Vector3<f64>>() / (m_ring as f64);
 
     for p in 0..k {
         let i0 = corners[p];
@@ -1329,13 +1315,8 @@ fn loft_to_exact_nurbs_brep(
             .map(|row| span_indices.iter().map(|&idx| Point3::from(row[idx])).collect())
             .collect();
         let panel_surf =
-            aether_math::nurbs_math::global_bspline_surface_interp_with_u_params(
-                &grid,
-                &shared_uk,
-                u_deg,
-                v_deg,
-            )
-            .ok()?;
+            aether_math::nurbs_math::global_bspline_surface_interp_with_u_params(&grid, &shared_uk, u_deg, v_deg)
+                .ok()?;
         let (u_uk, u_m) = unique_knots_and_mults(&panel_surf.u_knots);
         let (v_uk, v_m) = unique_knots_and_mults(&panel_surf.v_knots);
 
@@ -1553,10 +1534,7 @@ fn loft_to_exact_nurbs_brep(
     }
 }
 
-fn build_skinned_solid_from_sections(
-    sections: &[Vec<Vector3<f64>>],
-    feature_tag: &str,
-) -> Result<BRepSolid, String> {
+fn build_skinned_solid_from_sections(sections: &[Vec<Vector3<f64>>], feature_tag: &str) -> Result<BRepSolid, String> {
     let n_sec = sections.len();
     let n_pts = sections[0].len();
     // Ensure cross-section rings wind CCW around +tang0 (matching loft_to_exact_nurbs_brep)
@@ -1651,9 +1629,7 @@ fn build_skinned_solid_from_sections(
 }
 
 fn ear_clip_rz_2d(pts: &[[f64; 2]]) -> Vec<[usize; 3]> {
-    let cross = |a: [f64; 2], b: [f64; 2], c: [f64; 2]| {
-        (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-    };
+    let cross = |a: [f64; 2], b: [f64; 2], c: [f64; 2]| (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
     let mut rem: Vec<(usize, [f64; 2])> = pts.iter().enumerate().map(|(i, &p)| (i, p)).collect();
     let mut tris = Vec::new();
     let max_iters = rem.len() * 2 + 32;
@@ -1677,8 +1653,7 @@ fn ear_clip_rz_2d(pts: &[[f64; 2]]) -> Vec<[usize; 3]> {
                     continue;
                 }
                 let p = item.1;
-                if cross(a, b, p) >= -1e-11 && cross(b, c, p) >= -1e-11 && cross(c, a, p) >= -1e-11
-                {
+                if cross(a, b, p) >= -1e-11 && cross(b, c, p) >= -1e-11 && cross(c, a, p) >= -1e-11 {
                     blocked = true;
                     break;
                 }
@@ -1842,10 +1817,7 @@ pub fn transform_brep_solid(solid: &BRepSolid, iso: &Isometry3<f64>, feature_tag
         })
         .collect();
     let mut out = build_brep_solid_from_polys(feature_tag, polys);
-    out.exact_brep = solid
-        .exact_brep
-        .as_ref()
-        .map(|eb| eb.transformed_isometry(iso));
+    out.exact_brep = solid.exact_brep.as_ref().map(|eb| eb.transformed_isometry(iso));
     out
 }
 

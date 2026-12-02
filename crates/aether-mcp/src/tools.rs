@@ -28,16 +28,14 @@ use std::fmt::Write as FmtWrite;
 use std::sync::{Arc, Mutex};
 
 use crate::catalog;
-use crate::honesty::{
-    tool_mock, tool_ok, tool_unsupported, SOURCE_CATALOG, SOURCE_KERNEL, SOURCE_WORKSPACE,
-};
+use crate::honesty::{tool_mock, tool_ok, tool_unsupported, SOURCE_CATALOG, SOURCE_KERNEL, SOURCE_WORKSPACE};
 use crate::introspection::GeometryHealthAuditor;
 use crate::section::slice_solid_at_z;
 use crate::self_healing::SelfHealingOrchestrator;
 use crate::surfaces::{
     analytic_gaussian_curvature, analytic_principal_curvatures, evaluate_analytic_continuity,
-    evaluate_nurbs_seam_continuity, exact_nurbs_patches, fit_bspline_curve_lsq,
-    fit_bspline_surface_interp, sample_nurbs_patch_curvatures,
+    evaluate_nurbs_seam_continuity, exact_nurbs_patches, fit_bspline_curve_lsq, fit_bspline_surface_interp,
+    sample_nurbs_patch_curvatures,
 };
 
 pub struct McpWorkspaceState {
@@ -385,11 +383,7 @@ fn derive_voxel_grid(extents: [f64; 3], element_size: f64) -> Option<([usize; 3]
         grid[i] = ((extent / element_size).round() as usize).clamp(2, 12);
     }
     while grid.iter().product::<usize>() > 800 {
-        let (idx, _) = grid
-            .iter()
-            .enumerate()
-            .max_by_key(|(_, &n)| n)
-            .unwrap_or((0, &grid[0]));
+        let (idx, _) = grid.iter().enumerate().max_by_key(|(_, &n)| n).unwrap_or((0, &grid[0]));
         if grid[idx] <= 2 {
             break;
         }
@@ -420,11 +414,7 @@ fn surface_kind_name(kind: aether_contracts::SurfaceTypeTag) -> String {
 // Dispatch
 // ---------------------------------------------------------------------------
 
-pub fn dispatch_mcp_tool(
-    state: &mut McpWorkspaceState,
-    name: &str,
-    args: &Value,
-) -> Result<Value, String> {
+pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value) -> Result<Value, String> {
     match name {
         // ------------------------------------------------------------------
         // 1. Source evaluation
@@ -549,9 +539,7 @@ pub fn dispatch_mcp_tool(
             let sel = SemanticSelectorContract {
                 domain: TopologyDomain::Faces,
                 predicate: if feat.is_empty() {
-                    SemanticPredicateContract::SurfaceKind(
-                        aether_contracts::SurfaceTypeTag::Any,
-                    )
+                    SemanticPredicateContract::SurfaceKind(aether_contracts::SurfaceTypeTag::Any)
                 } else {
                     SemanticPredicateContract::FromFeature {
                         feature_name: feat.to_string(),
@@ -576,8 +564,7 @@ pub fn dispatch_mcp_tool(
             ))
         }
         "aether_measure_spatial_distance" => {
-            let (Some(a), Some(b)) = (parse_point3(&args["point_a"]), parse_point3(&args["point_b"]))
-            else {
+            let (Some(a), Some(b)) = (parse_point3(&args["point_a"]), parse_point3(&args["point_b"])) else {
                 return Ok(tool_unsupported(
                     name,
                     "point_a and point_b must both be finite 3-element [x, y, z] arrays",
@@ -590,18 +577,10 @@ pub fn dispatch_mcp_tool(
             let dominant = ["x", "y", "z"]
                 .into_iter()
                 .zip(axis_delta)
-                .max_by(|l, r| {
-                    l.1.abs()
-                        .partial_cmp(&r.1.abs())
-                        .unwrap_or(std::cmp::Ordering::Equal)
-                })
+                .max_by(|l, r| l.1.abs().partial_cmp(&r.1.abs()).unwrap_or(std::cmp::Ordering::Equal))
                 .map(|(label, _)| label)
                 .unwrap_or("x");
-            let axis_aligned = axis_delta
-                .iter()
-                .filter(|v| v.abs() > 1e-9)
-                .count()
-                <= 1;
+            let axis_aligned = axis_delta.iter().filter(|v| v.abs() > 1e-9).count() <= 1;
             Ok(tool_ok(
                 name,
                 SOURCE_KERNEL,
@@ -712,10 +691,7 @@ pub fn dispatch_mcp_tool(
                         "pass section_z_mm within the solid's Z range",
                     ))
                 }
-                None => (
-                    (solid.bbox_min[2] + solid.bbox_max[2]) * 0.5,
-                    "solid_bbox_midpoint",
-                ),
+                None => ((solid.bbox_min[2] + solid.bbox_max[2]) * 0.5, "solid_bbox_midpoint"),
             };
             match slice_solid_at_z(solid, z) {
                 Ok(cut) => {
@@ -768,11 +744,7 @@ pub fn dispatch_mcp_tool(
                     "issue_count": issues.len(),
                     "snapshots_audited": audited,
                 }),
-                Some(format!(
-                    "Audited {} snapshot(s): {} issue(s).",
-                    audited,
-                    issues.len()
-                )),
+                Some(format!("Audited {} snapshot(s): {} issue(s).", audited, issues.len())),
             ))
         }
         "aether_evaluate_surface_continuity" => {
@@ -807,10 +779,7 @@ pub fn dispatch_mcp_tool(
                     "use a solid built from analytical faces (box / cylinder / drill / fillet) or a multi-patch NURBS loft",
                 ));
             }
-            let seam_g1_max = seams
-                .iter()
-                .map(|s| s.g1_deg)
-                .fold(0.0_f64, f64::max);
+            let seam_g1_max = seams.iter().map(|s| s.g1_deg).fold(0.0_f64, f64::max);
             let seam_g0_max = seams.iter().map(|s| s.g0_mm).fold(0.0_f64, f64::max);
             let seam_g2_max = seams.iter().map(|s| s.g2_per_mm).fold(0.0_f64, f64::max);
             let max_g1 = analytic.max_g1_deg.max(seam_g1_max);
@@ -1016,7 +985,11 @@ pub fn dispatch_mcp_tool(
                             )),
                         ))
                     }
-                    Err(reason) => Ok(tool_unsupported(name, reason, "supply a non-degenerate rectangular grid of 3D points")),
+                    Err(reason) => Ok(tool_unsupported(
+                        name,
+                        reason,
+                        "supply a non-degenerate rectangular grid of 3D points",
+                    )),
                 };
             }
 
@@ -1045,17 +1018,11 @@ pub fn dispatch_mcp_tool(
                     "pass at least 2 points; 4 or more for the least-squares approximation",
                 ));
             }
-            let requested_ctrl = args["control_points"]
-                .as_u64()
-                .map(|v| v.max(2) as usize);
+            let requested_ctrl = args["control_points"].as_u64().map(|v| v.max(2) as usize);
             match fit_bspline_curve_lsq(&points, requested_ctrl) {
                 Ok(fit) => {
-                    let control_points: Vec<[f64; 3]> = fit
-                        .curve
-                        .control_points
-                        .iter()
-                        .map(|p| [p.x, p.y, p.z])
-                        .collect();
+                    let control_points: Vec<[f64; 3]> =
+                        fit.curve.control_points.iter().map(|p| [p.x, p.y, p.z]).collect();
                     let n_ctrl = fit.curve.control_points.len();
                     Ok(tool_ok(
                         name,
@@ -1098,14 +1065,10 @@ pub fn dispatch_mcp_tool(
             };
             let process_text = args["process"].as_str().unwrap_or("Cnc3Axis");
             let process = match process_text.trim().to_ascii_lowercase().as_str() {
-                "cnc3axis" | "cnc3axis_" | "cnc" | "3axis" | "milling" => {
-                    ManufacturingProcess::Cnc3Axis
-                }
-                "injectionmolding" | "injection_molding" | "molding" => {
-                    ManufacturingProcess::InjectionMolding {
-                        pull_direction: [0, 0, 1],
-                    }
-                }
+                "cnc3axis" | "cnc3axis_" | "cnc" | "3axis" | "milling" => ManufacturingProcess::Cnc3Axis,
+                "injectionmolding" | "injection_molding" | "molding" => ManufacturingProcess::InjectionMolding {
+                    pull_direction: [0, 0, 1],
+                },
                 other => {
                     return Ok(tool_unsupported(
                         name,
@@ -1157,11 +1120,7 @@ pub fn dispatch_mcp_tool(
                     "pass all three positive finite numbers",
                 ));
             };
-            if !force_n.is_finite()
-                || !e_mpa.is_finite()
-                || !yield_mpa.is_finite()
-                || e_mpa <= 0.0
-                || yield_mpa <= 0.0
+            if !force_n.is_finite() || !e_mpa.is_finite() || !yield_mpa.is_finite() || e_mpa <= 0.0 || yield_mpa <= 0.0
             {
                 return Ok(tool_unsupported(
                     name,
@@ -1173,7 +1132,10 @@ pub fn dispatch_mcp_tool(
             if !(poissons_ratio > -1.0 && poissons_ratio < 0.5) {
                 return Ok(tool_unsupported(
                     name,
-                    format!("poissons_ratio {} is outside the physically valid (-1, 0.5) range", poissons_ratio),
+                    format!(
+                        "poissons_ratio {} is outside the physically valid (-1, 0.5) range",
+                        poissons_ratio
+                    ),
                     "use e.g. 0.33 for aluminium or 0.29 for steel",
                 ));
             }
@@ -1196,15 +1158,8 @@ pub fn dispatch_mcp_tool(
                 poissons_ratio,
                 yield_strength_mpa: yield_mpa,
             };
-            let result = solver.solve_cantilever_beam(
-                extents[0],
-                extents[1],
-                extents[2],
-                grid[0],
-                grid[1],
-                grid[2],
-                force_n,
-            );
+            let result =
+                solver.solve_cantilever_beam(extents[0], extents[1], extents[2], grid[0], grid[1], grid[2], force_n);
             Ok(tool_ok(
                 name,
                 SOURCE_KERNEL,
@@ -1303,12 +1258,7 @@ pub fn dispatch_mcp_tool(
             let axis = parse_vec3_arg(&args["axis"], [0.0, 0.0, 1.0]);
             let anchor_local = parse_vec3_arg(&args["anchor_local"], [0.0, 0.0, 0.0]);
 
-            let ground_id = state
-                .mechanism
-                .bodies
-                .iter()
-                .find(|b| b.is_ground)
-                .map(|b| b.id);
+            let ground_id = state.mechanism.bodies.iter().find(|b| b.is_ground).map(|b| b.id);
             let ground_id = match ground_id {
                 Some(id) => id,
                 None => state.mechanism.add_body(RigidBodyPart {
@@ -1419,7 +1369,9 @@ pub fn dispatch_mcp_tool(
                 }),
                 Some(format!(
                     "Simulated {} crank-slider step(s): stroke {:.3} mm, {} clash(es).",
-                    steps, simulation.slider_stroke_mm, simulation.clashes.len()
+                    steps,
+                    simulation.slider_stroke_mm,
+                    simulation.clashes.len()
                 )),
             ))
         }
@@ -1534,46 +1486,31 @@ pub fn dispatch_mcp_tool(
             let stp_content = step_writer.compile_brep_solid_to_stp_string(solid);
 
             // IGES: only exact NURBS faces are representable by the kernel's type-128 writer.
-            let nurbs_patches = solid
-                .exact_brep
-                .as_ref()
-                .map(exact_nurbs_patches)
-                .unwrap_or_default();
-            let (igs_content, igs_surface_count, igs_rational_count, igs_unavailable) =
-                if nurbs_patches.is_empty() {
-                    (
+            let nurbs_patches = solid.exact_brep.as_ref().map(exact_nurbs_patches).unwrap_or_default();
+            let (igs_content, igs_surface_count, igs_rational_count, igs_unavailable) = if nurbs_patches.is_empty() {
+                (
                         Value::Null,
                         0usize,
                         0usize,
                         Some("the kernel's IGES writer supports only NURBS surface entities (type 128); the active solid has no exact NURBS faces".to_string()),
                     )
-                } else {
-                    let mut iges = Iges53Exporter::new(part_name);
-                    let mut rational = 0usize;
-                    for (_face_id, patch) in &nurbs_patches {
-                        if patch
-                            .weights
-                            .iter()
-                            .flatten()
-                            .any(|w| (*w - 1.0).abs() > 1e-9)
-                        {
-                            rational += 1;
-                        }
-                        iges.add_nurbs_surface_128(
-                            patch.u_degree,
-                            patch.v_degree,
-                            &patch.control_points,
-                            &patch.u_knots,
-                            &patch.v_knots,
-                        );
+            } else {
+                let mut iges = Iges53Exporter::new(part_name);
+                let mut rational = 0usize;
+                for (_face_id, patch) in &nurbs_patches {
+                    if patch.weights.iter().flatten().any(|w| (*w - 1.0).abs() > 1e-9) {
+                        rational += 1;
                     }
-                    (
-                        json!(iges.finish()),
-                        nurbs_patches.len(),
-                        rational,
-                        None,
-                    )
-                };
+                    iges.add_nurbs_surface_128(
+                        patch.u_degree,
+                        patch.v_degree,
+                        &patch.control_points,
+                        &patch.u_knots,
+                        &patch.v_knots,
+                    );
+                }
+                (json!(iges.finish()), nurbs_patches.len(), rational, None)
+            };
 
             let hlr_svg = AnalyticalHlrEngine::export_three_view_svg(solid);
             let hlr_dxf = AnalyticalHlrEngine::export_three_view_dxf(solid);
@@ -1582,8 +1519,7 @@ pub fn dispatch_mcp_tool(
 
             let mesh = tessellate_brep_solid(solid);
             let stl_str = export_ascii_stl(part_name, &mesh);
-            let three_mf = base64::engine::general_purpose::STANDARD
-                .encode(export_3mf_bytes(part_name, &mesh));
+            let three_mf = base64::engine::general_purpose::STANDARD.encode(export_3mf_bytes(part_name, &mesh));
 
             let mut unavailable = Map::new();
             if let Some(reason) = igs_unavailable {
@@ -1716,14 +1652,8 @@ pub fn dispatch_mcp_tool(
                 let existing: Vec<&String> = state.git_branches.keys().collect();
                 return Ok(tool_unsupported(
                     name,
-                    format!(
-                        "branch(es) '{}' / '{}' are not committed in this workspace",
-                        base, head
-                    ),
-                    format!(
-                        "commit both branches first; existing branches: {:?}",
-                        existing
-                    ),
+                    format!("branch(es) '{}' / '{}' are not committed in this workspace", base, head),
+                    format!("commit both branches first; existing branches: {:?}", existing),
                 ));
             };
             let report = compute_3d_git_visual_diff(&base_snap, &head_snap);
@@ -1737,10 +1667,7 @@ pub fn dispatch_mcp_tool(
                     "head_step_index": head_snap.step_index,
                     "diff": report,
                 }),
-                Some(format!(
-                    "Computed 3D visual diff between '{}' and '{}'.",
-                    base, head
-                )),
+                Some(format!("Computed 3D visual diff between '{}' and '{}'.", base, head)),
             ))
         }
         "aether_trigger_self_healing_loop" => {

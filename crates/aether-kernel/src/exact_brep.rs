@@ -20,11 +20,7 @@ impl Axis2Placement3D {
         };
         let mut x = ref_x_hint - z * ref_x_hint.dot(&z);
         if x.norm_squared() < 1e-12 {
-            let fallback = if z.x.abs() < 0.9 {
-                Vector3::x()
-            } else {
-                Vector3::y()
-            };
+            let fallback = if z.x.abs() < 0.9 { Vector3::x() } else { Vector3::y() };
             x = fallback - z * fallback.dot(&z);
         }
         Self {
@@ -41,10 +37,7 @@ impl Axis2Placement3D {
 
     #[inline]
     pub fn local_to_world(&self, local_pt: Point3<f64>) -> Point3<f64> {
-        self.location
-            + self.ref_direction_x * local_pt.x
-            + self.axis_y() * local_pt.y
-            + self.axis_z * local_pt.z
+        self.location + self.ref_direction_x * local_pt.x + self.axis_y() * local_pt.y + self.axis_z * local_pt.z
     }
 
     #[inline]
@@ -91,11 +84,7 @@ impl ParametricCurve2D {
                 let (s, c) = t.sin_cos();
                 Point2::new(center.x + radius * c, center.y + radius * s)
             }
-            Self::Ellipse2D {
-                center,
-                axis_u,
-                axis_v,
-            } => {
+            Self::Ellipse2D { center, axis_u, axis_v } => {
                 let (s, c) = t.sin_cos();
                 *center + *axis_u * c + *axis_v * s
             }
@@ -174,8 +163,7 @@ impl ExactCurve3D {
                 let (s, c) = t.sin_cos();
                 let x_axis = placement.ref_direction_x;
                 let y_axis = placement.axis_y();
-                let pt =
-                    placement.location + x_axis * (*semi_axis_1 * c) + y_axis * (*semi_axis_2 * s);
+                let pt = placement.location + x_axis * (*semi_axis_1 * c) + y_axis * (*semi_axis_2 * s);
                 let deriv = x_axis * (-*semi_axis_1 * s) + y_axis * (*semi_axis_2 * c);
                 (pt, deriv)
             }
@@ -188,13 +176,7 @@ impl ExactCurve3D {
                 ..
             } => {
                 let flat_knots = flatten_knot_vector(unique_knots, knot_multiplicities);
-                eval_rational_bspline_curve_d1(
-                    *degree,
-                    control_points,
-                    weights.as_deref(),
-                    &flat_knots,
-                    t,
-                )
+                eval_rational_bspline_curve_d1(*degree, control_points, weights.as_deref(), &flat_knots, t)
             }
         }
     }
@@ -404,17 +386,12 @@ impl ExactSurface3D {
         match self {
             Self::Plane { placement } => {
                 let rel = pt - placement.location;
-                (
-                    rel.dot(&placement.ref_direction_x),
-                    rel.dot(&placement.axis_y()),
-                )
+                (rel.dot(&placement.ref_direction_x), rel.dot(&placement.axis_y()))
             }
             Self::Cylindrical { placement, .. } | Self::Conical { placement, .. } => {
                 let rel = pt - placement.location;
                 let v = rel.dot(&placement.axis_z);
-                let mut u = rel
-                    .dot(&placement.axis_y())
-                    .atan2(rel.dot(&placement.ref_direction_x));
+                let mut u = rel.dot(&placement.axis_y()).atan2(rel.dot(&placement.ref_direction_x));
                 if u < -1e-12 {
                     u += std::f64::consts::TAU;
                 } else if u < 0.0 {
@@ -619,10 +596,7 @@ pub fn interpolate_cubic_bspline_2d(ts: &[f64], uvs: &[Point2<f64>]) -> Parametr
     }
     let rhs_u: Vec<f64> = uvs.iter().take(n).map(|p| p.x).collect();
     let rhs_v: Vec<f64> = uvs.iter().take(n).map(|p| p.y).collect();
-    if let (Some(cu), Some(cv)) = (
-        solve_linear_system(mat.clone(), rhs_u),
-        solve_linear_system(mat, rhs_v),
-    ) {
+    if let (Some(cu), Some(cv)) = (solve_linear_system(mat.clone(), rhs_u), solve_linear_system(mat, rhs_v)) {
         let control_points = (0..n).map(|i| Point2::new(cu[i], cv[i])).collect();
         return ParametricCurve2D::BSplineCurve2D {
             degree: deg,
@@ -680,11 +654,7 @@ pub fn synthesize_pcurve_for_edge(surf: &ExactSurface3D, edge: &TopoEdge) -> Par
                     radius: *radius,
                 }
             } else {
-                ParametricCurve2D::Ellipse2D {
-                    center,
-                    axis_u,
-                    axis_v,
-                }
+                ParametricCurve2D::Ellipse2D { center, axis_u, axis_v }
             }
         }
         (
@@ -736,8 +706,7 @@ pub fn synthesize_pcurve_for_edge(surf: &ExactSurface3D, edge: &TopoEdge) -> Par
             }
         }
         (
-            ExactSurface3D::Cylindrical { placement: sp, .. }
-            | ExactSurface3D::Conical { placement: sp, .. },
+            ExactSurface3D::Cylindrical { placement: sp, .. } | ExactSurface3D::Conical { placement: sp, .. },
             ExactCurve3D::Line { origin, dir },
         ) => {
             let t_mid = 0.5 * (t0 + t1);
@@ -757,15 +726,10 @@ pub fn synthesize_pcurve_for_edge(surf: &ExactSurface3D, edge: &TopoEdge) -> Par
             }
         }
         (
-            ExactSurface3D::Cylindrical { placement: sp, .. }
-            | ExactSurface3D::Conical { placement: sp, .. },
+            ExactSurface3D::Cylindrical { placement: sp, .. } | ExactSurface3D::Conical { placement: sp, .. },
             ExactCurve3D::Circle { placement: cp, .. },
         ) if cp.axis_z.dot(&sp.axis_z).abs() > 1.0 - 1e-6 => {
-            let s = if cp.axis_z.dot(&sp.axis_z) >= 0.0 {
-                1.0
-            } else {
-                -1.0
-            };
+            let s = if cp.axis_z.dot(&sp.axis_z) >= 0.0 { 1.0 } else { -1.0 };
             let mut u0 = cp
                 .ref_direction_x
                 .dot(&sp.axis_y())
@@ -786,9 +750,7 @@ pub fn synthesize_pcurve_for_edge(surf: &ExactSurface3D, edge: &TopoEdge) -> Par
                 ExactSurface3D::Cylindrical { .. } | ExactSurface3D::Conical { .. } => (true, false),
                 ExactSurface3D::Spherical { .. } => (true, false),
                 ExactSurface3D::Toroidal { .. } => (true, true),
-                ExactSurface3D::BSplineSurfaceWithKnots {
-                    u_closed, v_closed, ..
-                } => (*u_closed, *v_closed),
+                ExactSurface3D::BSplineSurfaceWithKnots { u_closed, v_closed, .. } => (*u_closed, *v_closed),
                 _ => (false, false),
             };
             let samples = 49usize;
@@ -970,10 +932,7 @@ impl ExactManifoldSolidBRep {
                     is_closed,
                 } => ExactCurve3D::BSplineWithKnots {
                     degree: *degree,
-                    control_points: control_points
-                        .iter()
-                        .map(|pt| iso.transform_point(pt))
-                        .collect(),
+                    control_points: control_points.iter().map(|pt| iso.transform_point(pt)).collect(),
                     weights: weights.clone(),
                     unique_knots: unique_knots.clone(),
                     knot_multiplicities: knot_multiplicities.clone(),

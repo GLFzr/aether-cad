@@ -1,12 +1,12 @@
 use aether_contracts::{
-    EdgeConvexityTag, SemanticPredicateContract, SemanticSelectorContract,
-    SourceSpanContract, SurfaceTypeTag, TopologyDomain,
+    EdgeConvexityTag, SemanticPredicateContract, SemanticSelectorContract, SourceSpanContract, SurfaceTypeTag,
+    TopologyDomain,
 };
 use serde::{Deserialize, Serialize};
 
 use crate::ast::{
-    BinaryOp, Expr, FeaturePipeline, ModuleAst, NamedArg, ParamDecl, PipelineCall,
-    PmiAnnotationDecl, SketchDecl, SketchItemAst, SurfaceDecl,
+    BinaryOp, Expr, FeaturePipeline, ModuleAst, NamedArg, ParamDecl, PipelineCall, PmiAnnotationDecl, SketchDecl,
+    SketchItemAst, SurfaceDecl,
 };
 use crate::lexer::{tokenize, Token, TokenKind};
 
@@ -44,11 +44,7 @@ pub fn parse_aether_module(src: &str) -> Result<ModuleAst, CompilerDiagnostic> {
         suggestion: "Check lexical tokens and physical unit suffixes (mm, deg, MPa).".into(),
     })?;
 
-    let mut p = Parser {
-        src,
-        tokens,
-        pos: 0,
-    };
+    let mut p = Parser { src, tokens, pos: 0 };
     p.parse_module()
 }
 
@@ -225,12 +221,7 @@ impl<'a> Parser<'a> {
                     let val_tok = self.advance();
                     let (default_val, unit, lit_span) = match val_tok.kind {
                         TokenKind::Number { value, unit } => (value, unit, val_tok.span),
-                        _ => {
-                            return Err(self.diag(
-                                "Expected numeric literal for param",
-                                "Use a literal like `50.0mm`",
-                            ))
-                        }
+                        _ => return Err(self.diag("Expected numeric literal for param", "Use a literal like `50.0mm`")),
                     };
                     if self.peek().kind == TokenKind::Semi {
                         self.advance();
@@ -339,7 +330,12 @@ impl<'a> Parser<'a> {
                             fixed,
                         });
                     }
-                    "line" if self.tokens.get(self.pos + 1).is_some_and(|t| matches!(t.kind, TokenKind::Ident(_))) => {
+                    "line"
+                        if self
+                            .tokens
+                            .get(self.pos + 1)
+                            .is_some_and(|t| matches!(t.kind, TokenKind::Ident(_))) =>
+                    {
                         self.advance();
                         let lname = self.expect_ident(None)?.lexeme;
                         self.expect_kind(&TokenKind::LParen, "(")?;
@@ -353,7 +349,12 @@ impl<'a> Parser<'a> {
                         entities.push(lname.clone());
                         items.push(SketchItemAst::Line { name: lname, p1, p2 });
                     }
-                    "circle" if self.tokens.get(self.pos + 1).is_some_and(|t| matches!(t.kind, TokenKind::Ident(_))) => {
+                    "circle"
+                        if self
+                            .tokens
+                            .get(self.pos + 1)
+                            .is_some_and(|t| matches!(t.kind, TokenKind::Ident(_))) =>
+                    {
                         self.advance();
                         let cname = self.expect_ident(None)?.lexeme;
                         self.expect_kind(&TokenKind::LParen, "(")?;
@@ -380,8 +381,11 @@ impl<'a> Parser<'a> {
                         });
                     }
                     "horizontal" | "vertical" | "parallel" | "perpendicular" | "distance" | "coincident"
-                        | "tangent" | "symmetric" | "dist_line"
-                        if self.tokens.get(self.pos + 1).is_some_and(|t| t.kind == TokenKind::LParen) =>
+                    | "tangent" | "symmetric" | "dist_line"
+                        if self
+                            .tokens
+                            .get(self.pos + 1)
+                            .is_some_and(|t| t.kind == TokenKind::LParen) =>
                     {
                         let ckind = self.advance().lexeme;
                         self.expect_kind(&TokenKind::LParen, "(")?;
@@ -488,10 +492,7 @@ impl<'a> Parser<'a> {
         while self.peek().kind != TokenKind::RParen && self.peek().kind != TokenKind::Eof {
             // Support named `k = expr` or positional `expr`
             let is_named = matches!(self.peek().kind, TokenKind::Ident(_))
-                && self
-                    .tokens
-                    .get(self.pos + 1)
-                    .is_some_and(|t| t.kind == TokenKind::Eq);
+                && self.tokens.get(self.pos + 1).is_some_and(|t| t.kind == TokenKind::Eq);
 
             if is_named {
                 let name = self.expect_ident(None)?;
@@ -606,8 +607,7 @@ impl<'a> Parser<'a> {
             TokenKind::LBracket => {
                 self.advance();
                 let mut items = Vec::new();
-                while self.peek().kind != TokenKind::RBracket && self.peek().kind != TokenKind::Eof
-                {
+                while self.peek().kind != TokenKind::RBracket && self.peek().kind != TokenKind::Eof {
                     items.push(self.parse_expr()?);
                     if self.peek().kind == TokenKind::Comma {
                         self.advance();
@@ -684,21 +684,13 @@ impl<'a> Parser<'a> {
         }
         let kw = self.expect_ident(None)?;
         match kw.lexeme.as_str() {
-            "convex" => Ok(SemanticPredicateContract::EdgeConvexity(
-                EdgeConvexityTag::Convex,
-            )),
-            "concave" => Ok(SemanticPredicateContract::EdgeConvexity(
-                EdgeConvexityTag::Concave,
-            )),
+            "convex" => Ok(SemanticPredicateContract::EdgeConvexity(EdgeConvexityTag::Convex)),
+            "concave" => Ok(SemanticPredicateContract::EdgeConvexity(EdgeConvexityTag::Concave)),
             "smooth" => Ok(SemanticPredicateContract::EdgeConvexity(
                 EdgeConvexityTag::SmoothTangent,
             )),
-            "cylinder" => Ok(SemanticPredicateContract::SurfaceKind(
-                SurfaceTypeTag::Cylinder,
-            )),
-            "plane" => Ok(SemanticPredicateContract::SurfaceKind(
-                SurfaceTypeTag::Plane,
-            )),
+            "cylinder" => Ok(SemanticPredicateContract::SurfaceKind(SurfaceTypeTag::Cylinder)),
+            "plane" => Ok(SemanticPredicateContract::SurfaceKind(SurfaceTypeTag::Plane)),
             "normal" => {
                 self.expect_kind(&TokenKind::Tilde, "~")?;
                 let dir = self.parse_axis_vec()?;

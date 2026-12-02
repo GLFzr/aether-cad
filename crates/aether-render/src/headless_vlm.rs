@@ -15,11 +15,7 @@ enum QuadMode {
 
 impl HeadlessVlmSheetRenderer {
     /// Render a 4-quadrant PNG (Top, Front, Right X-Ray, Isometric World-Normal + Ghost + Warning Boxes).
-    pub fn render_4quad_png(
-        snapshot: &ConstructiveStepSnapshot,
-        width: u32,
-        height: u32,
-    ) -> Result<Vec<u8>, String> {
+    pub fn render_4quad_png(snapshot: &ConstructiveStepSnapshot, width: u32, height: u32) -> Result<Vec<u8>, String> {
         let w = width.max(64) as usize;
         let h = height.max(64) as usize;
         let qw = w / 2;
@@ -119,22 +115,12 @@ fn render_quadrant(
         QuadMode::TopGrid => (center + Vector3::new(0.0, 0.0, diag * 1.5), Vector3::y()),
         QuadMode::Front => (center + Vector3::new(0.0, -diag * 1.5, 0.0), Vector3::z()),
         QuadMode::RightXray => (center + Vector3::new(diag * 1.5, 0.0, 0.0), Vector3::z()),
-        QuadMode::IsometricNormalAndGhost => (
-            center + Vector3::new(diag * 1.1, -diag * 1.1, diag * 0.9),
-            Vector3::z(),
-        ),
+        QuadMode::IsometricNormalAndGhost => (center + Vector3::new(diag * 1.1, -diag * 1.1, diag * 0.9), Vector3::z()),
     };
 
     let view = Matrix4::look_at_rh(&Point3::from(eye), &Point3::from(center), &up);
     let half_ext = diag * 0.72;
-    let proj = Matrix4::new_orthographic(
-        -half_ext,
-        half_ext,
-        -half_ext,
-        half_ext,
-        0.1,
-        diag * 5.0,
-    );
+    let proj = Matrix4::new_orthographic(-half_ext, half_ext, -half_ext, half_ext, 0.1, diag * 5.0);
     let vp = proj * view;
 
     rasterize_mesh(
@@ -169,7 +155,11 @@ fn render_quadrant(
                 if warn.offending_edge_ids.contains(&e.edge_id) {
                     let p0 = project_point(
                         &vp,
-                        [e.midpoint_mm[0] as f32, e.midpoint_mm[1] as f32, e.midpoint_mm[2] as f32],
+                        [
+                            e.midpoint_mm[0] as f32,
+                            e.midpoint_mm[1] as f32,
+                            e.midpoint_mm[2] as f32,
+                        ],
                         qw,
                         qh,
                     );
@@ -225,11 +215,7 @@ fn rasterize_mesh(
             mesh.positions[i2 * 3 + 1],
             mesh.positions[i2 * 3 + 2],
         ];
-        let n0 = [
-            mesh.normals[i0 * 3],
-            mesh.normals[i0 * 3 + 1],
-            mesh.normals[i0 * 3 + 2],
-        ];
+        let n0 = [mesh.normals[i0 * 3], mesh.normals[i0 * 3 + 1], mesh.normals[i0 * 3 + 2]];
 
         let (x0, y0, z0) = project_point(vp, p0, qw, qh);
         let (x1, y1, z1) = project_point(vp, p1, qw, qh);
@@ -259,8 +245,7 @@ fn rasterize_mesh(
                     [(140.0 * lam) as u8, (185.0 * lam) as u8, (220.0 * lam) as u8, 255]
                 }
                 _ => {
-                    let lam = ((n0[0] * 0.4 + n0[1] * 0.5 + n0[2] * 0.7).abs() * 0.65 + 0.35)
-                        .clamp(0.0, 1.0);
+                    let lam = ((n0[0] * 0.4 + n0[1] * 0.5 + n0[2] * 0.7).abs() * 0.65 + 0.35).clamp(0.0, 1.0);
                     [(195.0 * lam) as u8, (205.0 * lam) as u8, (220.0 * lam) as u8, 255]
                 }
             }
@@ -268,12 +253,8 @@ fn rasterize_mesh(
 
         for py in min_y..=max_y {
             for px in min_x..=max_x {
-                let w0 = ((x1 - px as i32) * (y2 - py as i32)
-                    - (y1 - py as i32) * (x2 - px as i32)) as f32
-                    / area;
-                let w1 = ((x2 - px as i32) * (y0 - py as i32)
-                    - (y2 - py as i32) * (x0 - px as i32)) as f32
-                    / area;
+                let w0 = ((x1 - px as i32) * (y2 - py as i32) - (y1 - py as i32) * (x2 - px as i32)) as f32 / area;
+                let w1 = ((x2 - px as i32) * (y0 - py as i32) - (y2 - py as i32) * (x0 - px as i32)) as f32 / area;
                 let w2 = 1.0 - w0 - w1;
                 if w0 >= 0.0 && w1 >= 0.0 && w2 >= 0.0 {
                     let z = w0 * z0 + w1 * z1 + w2 * z2;
@@ -298,14 +279,7 @@ fn rasterize_mesh(
     }
 }
 
-fn draw_line(
-    color: &mut [[u8; 4]],
-    qw: usize,
-    qh: usize,
-    p0: (i32, i32, f32),
-    p1: (i32, i32, f32),
-    rgba: [u8; 4],
-) {
+fn draw_line(color: &mut [[u8; 4]], qw: usize, qh: usize, p0: (i32, i32, f32), p1: (i32, i32, f32), rgba: [u8; 4]) {
     let mut x0 = p0.0;
     let mut y0 = p0.1;
     let x1 = p1.0;
@@ -334,15 +308,7 @@ fn draw_line(
     }
 }
 
-fn draw_box(
-    color: &mut [[u8; 4]],
-    qw: usize,
-    qh: usize,
-    cx: i32,
-    cy: i32,
-    half: i32,
-    rgba: [u8; 4],
-) {
+fn draw_box(color: &mut [[u8; 4]], qw: usize, qh: usize, cx: i32, cy: i32, half: i32, rgba: [u8; 4]) {
     let x0 = cx - half;
     let x1 = cx + half;
     let y0 = cy - half;
@@ -356,7 +322,9 @@ fn draw_box(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use aether_contracts::{ConstructiveOpKind, EdgeConvexityTag, EdgeMetadataContract, SelfHealingWarningContract, SourceSpanContract};
+    use aether_contracts::{
+        ConstructiveOpKind, EdgeConvexityTag, EdgeMetadataContract, SelfHealingWarningContract, SourceSpanContract,
+    };
     use std::time::Instant;
 
     #[test]
@@ -364,12 +332,12 @@ mod tests {
         // Simple box + ghost cylinder mesh
         let main_mesh = TessellatedSolidContract {
             positions: vec![
-                0., 0., 0., 100., 0., 0., 100., 80., 0., 0., 80., 0.,
-                0., 0., 50., 100., 0., 50., 100., 80., 50., 0., 80., 50.,
+                0., 0., 0., 100., 0., 0., 100., 80., 0., 0., 80., 0., 0., 0., 50., 100., 0., 50., 100., 80., 50., 0.,
+                80., 50.,
             ],
             normals: vec![
-                -0.5, -0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, -0.5,
-                -0.5, -0.5, 0.5, 0.5, -0.5, 0.5, 0.5, 0.5, 0.5, -0.5, 0.5, 0.5,
+                -0.5, -0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, -0.5, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5,
+                0.5, 0.5, 0.5, -0.5, 0.5, 0.5,
             ],
             dist_to_intersection: vec![1.0; 8],
             indices: vec![
@@ -386,8 +354,8 @@ mod tests {
 
         let ghost_mesh = TessellatedSolidContract {
             positions: vec![
-                40., 30., 0., 60., 30., 0., 60., 50., 0., 40., 50., 0.,
-                40., 30., 55., 60., 30., 55., 60., 50., 55., 40., 50., 55.,
+                40., 30., 0., 60., 30., 0., 60., 50., 0., 40., 50., 0., 40., 30., 55., 60., 30., 55., 60., 50., 55.,
+                40., 50., 55.,
             ],
             normals: [0.0f32, 0.0, 1.0].repeat(8),
             dist_to_intersection: vec![0.2; 8],

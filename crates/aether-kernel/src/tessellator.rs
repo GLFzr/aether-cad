@@ -7,18 +7,15 @@ use std::sync::{Arc, RwLock};
 use std::time::Instant;
 
 use crate::brep::{
-    boolean_brep, extrude_polygon_brep, make_box_brep, make_cylinder_brep, tessellate_brep_solid,
-    to_edge_metadata, to_face_metadata, BRepSolid,
+    boolean_brep, extrude_polygon_brep, make_box_brep, make_cylinder_brep, tessellate_brep_solid, to_edge_metadata,
+    to_face_metadata, BRepSolid,
 };
 use crate::exact_boolean::{boolean_exact_brep, extrude_polygon_exact};
 use crate::exact_features::{
-    loft_sections_brep, mirror_brep_solid, revolve_profile_brep, sweep_profile_brep,
-    translate_brep_solid,
+    loft_sections_brep, mirror_brep_solid, revolve_profile_brep, sweep_profile_brep, translate_brep_solid,
 };
 use crate::exact_tessellator::tessellate_exact_brep_to_solid;
-use crate::healing::{
-    apply_chamfer_geometry, apply_fillet_with_self_healing, apply_shell_with_self_healing,
-};
+use crate::healing::{apply_chamfer_geometry, apply_fillet_with_self_healing, apply_shell_with_self_healing};
 use crate::selector::evaluate_selector;
 
 #[derive(Debug, Clone)]
@@ -99,11 +96,7 @@ impl HybridGeometryKernel {
         }))
     }
 
-    pub fn loft_sections(
-        &self,
-        sections: &[Vec<[f64; 3]>],
-        feature_tag: &str,
-    ) -> Result<u64, String> {
+    pub fn loft_sections(&self, sections: &[Vec<[f64; 3]>], feature_tag: &str) -> Result<u64, String> {
         let t0 = Instant::now();
         let solid = loft_sections_brep(sections, feature_tag)?;
         Ok(self.alloc_solid(StoredSolidState {
@@ -197,22 +190,8 @@ impl GeometryKernelTrait for HybridGeometryKernel {
         feature_tag: &str,
     ) -> Result<u64, String> {
         let t0 = Instant::now();
-        let mut solid = extrude_polygon_brep(
-            pts_2d,
-            plane_origin,
-            plane_normal,
-            distance,
-            draft_deg,
-            feature_tag,
-        )?;
-        if let Ok(exact) = extrude_polygon_exact(
-            pts_2d,
-            plane_origin,
-            plane_normal,
-            distance,
-            draft_deg,
-            feature_tag,
-        ) {
+        let mut solid = extrude_polygon_brep(pts_2d, plane_origin, plane_normal, distance, draft_deg, feature_tag)?;
+        if let Ok(exact) = extrude_polygon_exact(pts_2d, plane_origin, plane_normal, distance, draft_deg, feature_tag) {
             solid.exact_brep = Some(exact);
         }
         Ok(self.alloc_solid(StoredSolidState {
@@ -271,8 +250,7 @@ impl GeometryKernelTrait for HybridGeometryKernel {
     ) -> Result<(u64, Option<SelfHealingWarningContract>), String> {
         let t0 = Instant::now();
         let base_st = self.get_solid(base_handle)?;
-        let (solid, warn) =
-            apply_fillet_with_self_healing(&base_st.solid, selector, radius_mm, feature_tag)?;
+        let (solid, warn) = apply_fillet_with_self_healing(&base_st.solid, selector, radius_mm, feature_tag)?;
         let h = self.alloc_solid(StoredSolidState {
             solid,
             ghost: None,
@@ -310,30 +288,14 @@ impl GeometryKernelTrait for HybridGeometryKernel {
         angle_deg: f64,
         feature_tag: &str,
     ) -> Result<u64, String> {
-        HybridGeometryKernel::revolve_profile(
-            self,
-            profile_rz,
-            axis_origin,
-            axis_dir,
-            angle_deg,
-            feature_tag,
-        )
+        HybridGeometryKernel::revolve_profile(self, profile_rz, axis_origin, axis_dir, angle_deg, feature_tag)
     }
 
-    fn sweep_profile(
-        &self,
-        profile_2d: &[[f64; 2]],
-        path_3d: &[[f64; 3]],
-        feature_tag: &str,
-    ) -> Result<u64, String> {
+    fn sweep_profile(&self, profile_2d: &[[f64; 2]], path_3d: &[[f64; 3]], feature_tag: &str) -> Result<u64, String> {
         HybridGeometryKernel::sweep_profile(self, profile_2d, path_3d, feature_tag)
     }
 
-    fn loft_sections(
-        &self,
-        sections: &[Vec<[f64; 3]>],
-        feature_tag: &str,
-    ) -> Result<u64, String> {
+    fn loft_sections(&self, sections: &[Vec<[f64; 3]>], feature_tag: &str) -> Result<u64, String> {
         HybridGeometryKernel::loft_sections(self, sections, feature_tag)
     }
 
@@ -345,22 +307,10 @@ impl GeometryKernelTrait for HybridGeometryKernel {
         merge_union: bool,
         feature_tag: &str,
     ) -> Result<u64, String> {
-        HybridGeometryKernel::mirror_solid(
-            self,
-            base_handle,
-            plane_origin,
-            plane_normal,
-            merge_union,
-            feature_tag,
-        )
+        HybridGeometryKernel::mirror_solid(self, base_handle, plane_origin, plane_normal, merge_union, feature_tag)
     }
 
-    fn translate_solid(
-        &self,
-        base_handle: u64,
-        delta: [f64; 3],
-        feature_tag: &str,
-    ) -> Result<u64, String> {
+    fn translate_solid(&self, base_handle: u64, delta: [f64; 3], feature_tag: &str) -> Result<u64, String> {
         HybridGeometryKernel::translate_solid(self, base_handle, delta, feature_tag)
     }
 
@@ -373,8 +323,7 @@ impl GeometryKernelTrait for HybridGeometryKernel {
     ) -> Result<u64, String> {
         let t0 = Instant::now();
         let base_st = self.get_solid(base_handle)?;
-        let mut solid =
-            apply_shell_with_self_healing(&base_st.solid, open_faces, thickness_mm, feature_tag)?;
+        let mut solid = apply_shell_with_self_healing(&base_st.solid, open_faces, thickness_mm, feature_tag)?;
         if solid.exact_brep.is_none() {
             solid.exact_brep = base_st.solid.exact_brep.clone();
         }
@@ -387,11 +336,7 @@ impl GeometryKernelTrait for HybridGeometryKernel {
         }))
     }
 
-    fn query_selector(
-        &self,
-        handle: u64,
-        selector: &SemanticSelectorContract,
-    ) -> Result<Vec<u32>, String> {
+    fn query_selector(&self, handle: u64, selector: &SemanticSelectorContract) -> Result<Vec<u32>, String> {
         let st = self.get_solid(handle)?;
         evaluate_selector(&st.solid, selector)
     }

@@ -427,9 +427,7 @@ impl AssemblyGraph {
                     local_normal_b,
                     angle_deg,
                 } => {
-                    let target = angle_deg
-                        .to_radians()
-                        .clamp(0.0, std::f64::consts::PI);
+                    let target = angle_deg.to_radians().clamp(0.0, std::f64::consts::PI);
                     let na = self.world_dir(part_a, local_normal_a);
                     let nb = self.world_dir(part_b, local_normal_b);
                     let angle = na.dot(&nb).clamp(-1.0, 1.0).acos();
@@ -464,17 +462,12 @@ impl AssemblyGraph {
     }
 
     fn world_point(&self, part: usize, local: [f64; 3]) -> Vector3<f64> {
-        self.parts[part]
-            .pose
-            .transform_point(&Point3::from(local))
-            .coords
+        self.parts[part].pose.transform_point(&Point3::from(local)).coords
     }
 
     fn world_dir(&self, part: usize, local: [f64; 3]) -> Vector3<f64> {
         unit_or(
-            self.parts[part]
-                .pose
-                .transform_vector(&Vector3::from(local)),
+            self.parts[part].pose.transform_vector(&Vector3::from(local)),
             Vector3::z(),
         )
     }
@@ -608,8 +601,7 @@ impl AssemblyGraph {
                     continue;
                 }
                 let min_pen = axis_overlap.iter().copied().fold(f64::INFINITY, f64::min);
-                let has_tris = !self.parts[i].local_triangles.is_empty()
-                    && !self.parts[j].local_triangles.is_empty();
+                let has_tris = !self.parts[i].local_triangles.is_empty() && !self.parts[j].local_triangles.is_empty();
 
                 if min_pen > AABB_TOUCH_EPS_MM {
                     if has_tris {
@@ -621,18 +613,10 @@ impl AssemblyGraph {
                             containment_depth(ta, &tb, &a0, &a1, &b0, &b1)
                         };
                         if let Some(depth) = depth {
-                            clashes.push((
-                                self.parts[i].name.clone(),
-                                self.parts[j].name.clone(),
-                                depth,
-                            ));
+                            clashes.push((self.parts[i].name.clone(), self.parts[j].name.clone(), depth));
                         }
                     } else {
-                        clashes.push((
-                            self.parts[i].name.clone(),
-                            self.parts[j].name.clone(),
-                            min_pen,
-                        ));
+                        clashes.push((self.parts[i].name.clone(), self.parts[j].name.clone(), min_pen));
                     }
                     continue;
                 }
@@ -650,11 +634,7 @@ impl AssemblyGraph {
                         }
                     }
                     if coplanar_axes == 1 && face_area > AABB_TOUCH_EPS_MM {
-                        clashes.push((
-                            self.parts[i].name.clone(),
-                            self.parts[j].name.clone(),
-                            0.0,
-                        ));
+                        clashes.push((self.parts[i].name.clone(), self.parts[j].name.clone(), 0.0));
                     }
                 }
             }
@@ -677,16 +657,8 @@ impl AssemblyGraph {
     }
 }
 
-fn aabb_contains(
-    outer_min: &[f64; 3],
-    outer_max: &[f64; 3],
-    inner_min: &[f64; 3],
-    inner_max: &[f64; 3],
-) -> bool {
-    (0..3).all(|k| {
-        inner_min[k] >= outer_min[k] - AABB_TOUCH_EPS_MM
-            && inner_max[k] <= outer_max[k] + AABB_TOUCH_EPS_MM
-    })
+fn aabb_contains(outer_min: &[f64; 3], outer_max: &[f64; 3], inner_min: &[f64; 3], inner_max: &[f64; 3]) -> bool {
+    (0..3).all(|k| inner_min[k] >= outer_min[k] - AABB_TOUCH_EPS_MM && inner_max[k] <= outer_max[k] + AABB_TOUCH_EPS_MM)
 }
 
 /// True when the part is a pure-translation placement of exactly the 12
@@ -710,21 +682,13 @@ fn is_axis_aligned_box(p: &AssemblyPartInstance) -> bool {
         }
     }
     p.local_triangles.iter().all(|tri| {
-        tri.iter().all(|v| {
-            corners
-                .iter()
-                .any(|c| (0..3).all(|k| (v[k] - c[k]).abs() <= 1e-9))
-        })
+        tri.iter()
+            .all(|v| corners.iter().any(|c| (0..3).all(|k| (v[k] - c[k]).abs() <= 1e-9)))
     })
 }
 
 /// Depth by which the inner AABB is enclosed by the outer AABB (>= 0).
-fn containment_margin(
-    outer_min: &[f64; 3],
-    outer_max: &[f64; 3],
-    inner_min: &[f64; 3],
-    inner_max: &[f64; 3],
-) -> f64 {
+fn containment_margin(outer_min: &[f64; 3], outer_max: &[f64; 3], inner_min: &[f64; 3], inner_max: &[f64; 3]) -> f64 {
     (0..3)
         .map(|k| (inner_min[k] - outer_min[k]).min(outer_max[k] - inner_max[k]))
         .fold(f64::INFINITY, f64::min)
@@ -818,11 +782,7 @@ fn rotation_aligning(from: &Vector3<f64>, to: &Vector3<f64>) -> UnitQuaternion<f
 }
 
 /// Ray/triangle crossing test (Moeller-Trumbore, both face orientations count).
-fn ray_crosses_triangle(
-    origin: &Vector3<f64>,
-    dir: &Vector3<f64>,
-    tri: &[Vector3<f64>; 3],
-) -> bool {
+fn ray_crosses_triangle(origin: &Vector3<f64>, dir: &Vector3<f64>, tri: &[Vector3<f64>; 3]) -> bool {
     let e1 = tri[1] - tri[0];
     let e2 = tri[2] - tri[0];
     let h = dir.cross(&e2);
@@ -895,9 +855,7 @@ fn seg_strictly_pierces_tri(seg0: Vector3<f64>, seg1: Vector3<f64>, t: &[Vector3
 
 fn tris_strictly_intersect(a: &[Vector3<f64>; 3], b: &[Vector3<f64>; 3]) -> bool {
     for i in 0..3 {
-        if seg_strictly_pierces_tri(a[i], a[(i + 1) % 3], b)
-            || seg_strictly_pierces_tri(b[i], b[(i + 1) % 3], a)
-        {
+        if seg_strictly_pierces_tri(a[i], a[(i + 1) % 3], b) || seg_strictly_pierces_tri(b[i], b[(i + 1) % 3], a) {
             return true;
         }
     }
@@ -984,16 +942,28 @@ mod tests {
         let [x0, y0, z0] = min;
         let [x1, y1, z1] = max;
         let v = [
-            [x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
-            [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1],
+            [x0, y0, z0],
+            [x1, y0, z0],
+            [x1, y1, z0],
+            [x0, y1, z0],
+            [x0, y0, z1],
+            [x1, y0, z1],
+            [x1, y1, z1],
+            [x0, y1, z1],
         ];
         vec![
-            [v[0], v[2], v[1]], [v[0], v[3], v[2]],
-            [v[4], v[5], v[6]], [v[4], v[6], v[7]],
-            [v[0], v[1], v[5]], [v[0], v[5], v[4]],
-            [v[1], v[2], v[6]], [v[1], v[6], v[5]],
-            [v[2], v[3], v[7]], [v[2], v[7], v[6]],
-            [v[3], v[0], v[4]], [v[3], v[4], v[7]],
+            [v[0], v[2], v[1]],
+            [v[0], v[3], v[2]],
+            [v[4], v[5], v[6]],
+            [v[4], v[6], v[7]],
+            [v[0], v[1], v[5]],
+            [v[0], v[5], v[4]],
+            [v[1], v[2], v[6]],
+            [v[1], v[6], v[5]],
+            [v[2], v[3], v[7]],
+            [v[2], v[7], v[6]],
+            [v[3], v[0], v[4]],
+            [v[3], v[4], v[7]],
         ]
     }
 
@@ -1012,10 +982,14 @@ mod tests {
             let i01 = [r_in * c0, y1, r_in * s0];
             let i11 = [r_in * c1, y1, r_in * s1];
             tris.extend_from_slice(&[
-                [o00, o10, o11], [o00, o11, o01],
-                [i10, i00, i01], [i10, i01, i11],
-                [o00, i00, i10], [o00, i10, o10],
-                [i01, o01, o11], [i01, o11, i11],
+                [o00, o10, o11],
+                [o00, o11, o01],
+                [i10, i00, i01],
+                [i10, i01, i11],
+                [o00, i00, i10],
+                [o00, i10, o10],
+                [i01, o01, o11],
+                [i01, o11, i11],
             ]);
         }
         tris
@@ -1129,13 +1103,7 @@ mod tests {
     #[test]
     fn test_coincident_planes_mate_flips_and_flushes() {
         let mut asm = AssemblyGraph::default();
-        let base = asm.add_part(simple_part(
-            "Base",
-            true,
-            [0.0; 3],
-            [0.0; 3],
-            [40.0, 40.0, 20.0],
-        ));
+        let base = asm.add_part(simple_part("Base", true, [0.0; 3], [0.0; 3], [40.0, 40.0, 20.0]));
         let mut tilted = Isometry3::translation(5.0, 7.0, 60.0);
         tilted.rotation = UnitQuaternion::from_axis_angle(&Vector3::x_axis(), 0.4);
         let plate = asm.add_part(AssemblyPartInstance {
@@ -1183,13 +1151,7 @@ mod tests {
     fn test_distance_points_mate_hits_target_separation() {
         let mut asm = AssemblyGraph::default();
         let anchor = asm.add_part(simple_part("Anchor", true, [0.0; 3], [-2.0; 3], [2.0; 3]));
-        let slider = asm.add_part(simple_part(
-            "Slider",
-            false,
-            [10.0, 0.0, 0.0],
-            [-2.0; 3],
-            [2.0; 3],
-        ));
+        let slider = asm.add_part(simple_part("Slider", false, [10.0, 0.0, 0.0], [-2.0; 3], [2.0; 3]));
         asm.add_mate(MateConstraint::DistancePoints {
             part_a: anchor,
             local_pt_a: [0.0; 3],
@@ -1199,9 +1161,7 @@ mod tests {
         });
         let report = asm.solve_mates(20, 1e-6);
         assert!(report.converged, "residual={}", report.max_residual_mm);
-        let d = (asm.parts[slider].pose.translation.vector
-            - asm.parts[anchor].pose.translation.vector)
-            .norm();
+        let d = (asm.parts[slider].pose.translation.vector - asm.parts[anchor].pose.translation.vector).norm();
         assert!((d - 35.0).abs() < 1e-6, "separation={d}");
         assert!(
             asm.parts[anchor].pose.translation.vector.norm() < 1e-12,
@@ -1259,13 +1219,7 @@ mod tests {
         let mut grounded = simple_part("Grounded", true, [0.0; 3], [-5.0; 3], [5.0; 3]);
         grounded.pose = fixed_pose;
         let g = asm.add_part(grounded);
-        let f = asm.add_part(simple_part(
-            "Free",
-            false,
-            [40.0, 10.0, -5.0],
-            [-5.0; 3],
-            [5.0; 3],
-        ));
+        let f = asm.add_part(simple_part("Free", false, [40.0, 10.0, -5.0], [-5.0; 3], [5.0; 3]));
         asm.add_mate(MateConstraint::CoincidentPoints {
             part_a: g,
             local_pt_a: [0.0; 3],
@@ -1275,8 +1229,7 @@ mod tests {
         let report = asm.solve_mates(30, 1e-9);
         assert!(report.converged, "residual={}", report.max_residual_mm);
         assert_eq!(
-            asm.parts[g].pose.translation.vector,
-            fixed_pose.translation.vector,
+            asm.parts[g].pose.translation.vector, fixed_pose.translation.vector,
             "grounded part translation must be untouched"
         );
         assert_eq!(
@@ -1354,11 +1307,7 @@ mod tests {
         }
         let report = asm.solve_mates(30, 1e-6);
         assert!(report.over_constrained, "over-constraint must be detected");
-        assert!(
-            report.dof_remaining < 0,
-            "dof_remaining={}",
-            report.dof_remaining
-        );
+        assert!(report.dof_remaining < 0, "dof_remaining={}", report.dof_remaining);
         assert!(!report.converged, "conflicting mates cannot converge");
         let reason = report.reason.expect("reason required");
         assert!(reason.contains("over-constrained"), "reason={reason}");
@@ -1397,10 +1346,7 @@ mod tests {
             1,
             "coplanar face overlap on x=10 must be reported: {clashes:?}"
         );
-        assert_eq!(
-            clashes[0].2, 0.0,
-            "a coplanar contact has zero penetration depth"
-        );
+        assert_eq!(clashes[0].2, 0.0, "a coplanar contact has zero penetration depth");
     }
 
     #[test]
@@ -1412,5 +1358,4 @@ mod tests {
         assert_eq!(clashes.len(), 1, "piercing boxes must clash: {clashes:?}");
         assert!(clashes[0].2 > 1.0, "piercing depth={}", clashes[0].2);
     }
-
 }

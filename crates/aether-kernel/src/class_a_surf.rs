@@ -1,19 +1,18 @@
 use aether_contracts::ConstructiveOpKind;
 use aether_math::nurbs_math::{
     chord_length_params, enforce_g3_surface_continuity, global_bspline_curve_interp_with_params,
-    global_bspline_surface_interp, global_bspline_surface_interp_with_u_params,
-    gordon_surface_from_network, project_point_to_nurbs_uv, unique_knots_and_mults, NurbsSurface3D,
+    global_bspline_surface_interp, global_bspline_surface_interp_with_u_params, gordon_surface_from_network,
+    project_point_to_nurbs_uv, unique_knots_and_mults, NurbsSurface3D,
 };
 use nalgebra::{Point3, Vector3};
 use std::collections::{BTreeMap, HashMap};
 
 use crate::brep::{
-    boolean_brep_fast, build_brep_solid_from_polys, make_box_brep, AnalyticalSurface, BRepSolid,
-    CsgPoly,
+    boolean_brep_fast, build_brep_solid_from_polys, make_box_brep, AnalyticalSurface, BRepSolid, CsgPoly,
 };
 use crate::exact_brep::{
-    ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D, TopoAdvancedFace, TopoEdge, TopoLoop,
-    TopoOrientedCoEdge, TopoShell, TopoVertex,
+    ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D, TopoAdvancedFace, TopoEdge, TopoLoop, TopoOrientedCoEdge,
+    TopoShell, TopoVertex,
 };
 use crate::exact_features::{loft_sections_brep, translate_brep_solid};
 
@@ -193,10 +192,7 @@ impl GsdSurfaceSheet {
             .control_points
             .iter()
             .map(|row| {
-                let mut mrow: Vec<Point3<f64>> = row
-                    .iter()
-                    .map(|p| Point3::new(p.x, -p.y, p.z))
-                    .collect();
+                let mut mrow: Vec<Point3<f64>> = row.iter().map(|p| Point3::new(p.x, -p.y, p.z)).collect();
                 mrow.reverse();
                 mrow
             })
@@ -206,13 +202,7 @@ impl GsdSurfaceSheet {
             r.reverse();
         }
         // Reversed V knots: 1 - v_k reversed
-        let v_knots: Vec<f64> = self
-            .surface
-            .v_knots
-            .iter()
-            .rev()
-            .map(|&k| 1.0 - k)
-            .collect();
+        let v_knots: Vec<f64> = self.surface.v_knots.iter().rev().map(|&k| 1.0 - k).collect();
         let mut surf = self.surface.clone();
         surf.control_points = std::mem::take(&mut cps);
         surf.weights = wts;
@@ -369,13 +359,7 @@ fn uv_signed_area(pts: &[[f64; 2]]) -> f64 {
     0.5 * a
 }
 
-fn bisect_uv_zero(
-    sheet: &GsdSurfaceSheet,
-    p_in: [f64; 2],
-    v_in: f64,
-    p_out: [f64; 2],
-    v_out: f64,
-) -> [f64; 2] {
+fn bisect_uv_zero(sheet: &GsdSurfaceSheet, p_in: [f64; 2], v_in: f64, p_out: [f64; 2], v_out: f64) -> [f64; 2] {
     let mut a = p_in;
     let mut b = p_out;
     let mut fa = v_in;
@@ -450,8 +434,7 @@ fn simplify_uv_loop(pts: &[[f64; 2]], tol_uv: f64) -> Vec<[f64; 2]> {
             let area2 = ((cur[0] - prev[0]) * ab[1] - (cur[1] - prev[1]) * ab[0]).abs();
             let dist = area2 / len_ab;
             // Always preserve unit-square corners cleanly
-            let is_box_corner = (cur[0] < 1e-5 || cur[0] > 1.0 - 1e-5)
-                && (cur[1] < 1e-5 || cur[1] > 1.0 - 1e-5);
+            let is_box_corner = (cur[0] < 1e-5 || cur[0] > 1.0 - 1e-5) && (cur[1] < 1e-5 || cur[1] > 1.0 - 1e-5);
             if !is_box_corner && dist < tol_uv {
                 continue;
             }
@@ -470,10 +453,7 @@ fn extract_uv_trim_loops(
     grid_n: usize,
 ) -> Result<(Vec<[f64; 2]>, Vec<Vec<[f64; 2]>>), String> {
     if sheet.trims.is_empty() {
-        return Ok((
-            vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
-            vec![],
-        ));
+        return Ok((vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]], vec![]));
     }
 
     type SegCountKey = ((i64, i64), (i64, i64));
@@ -676,9 +656,7 @@ fn point_in_uv_ring(p: [f64; 2], ring: &[[f64; 2]]) -> bool {
     for i in 0..n {
         let a = ring[i];
         let b = ring[(i + 1) % n];
-        if ((a[1] > p[1]) != (b[1] > p[1]))
-            && (p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1] + 1e-18) + a[0])
-        {
+        if ((a[1] > p[1]) != (b[1] > p[1])) && (p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1] + 1e-18) + a[0]) {
             inside = !inside;
         }
     }
@@ -737,11 +715,7 @@ fn segs_strictly_cross(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> bo
 fn bridge_holes_into_outer(outer: &[[f64; 2]], holes: &[Vec<[f64; 2]>]) -> Vec<(usize, [f64; 2])> {
     // Track original vertex IDs so boundary vertices match side walls verbatim!
     // Vertices: outer[0..outer.len()], then each hole consecutively.
-    let mut ring: Vec<(usize, [f64; 2])> = outer
-        .iter()
-        .enumerate()
-        .map(|(i, &p)| (i, p))
-        .collect();
+    let mut ring: Vec<(usize, [f64; 2])> = outer.iter().enumerate().map(|(i, &p)| (i, p)).collect();
     let mut offset = outer.len();
 
     let mut hole_list: Vec<(usize, Vec<[f64; 2]>)> = Vec::with_capacity(holes.len());
@@ -753,9 +727,7 @@ fn bridge_holes_into_outer(outer: &[[f64; 2]], holes: &[Vec<[f64; 2]>]) -> Vec<(
     hole_list.sort_by(|a, b| {
         let max_a = a.1.iter().map(|p| p[0]).fold(f64::NEG_INFINITY, f64::max);
         let max_b = b.1.iter().map(|p| p[0]).fold(f64::NEG_INFINITY, f64::max);
-        max_b
-            .partial_cmp(&max_a)
-            .unwrap_or(std::cmp::Ordering::Equal)
+        max_b.partial_cmp(&max_a).unwrap_or(std::cmp::Ordering::Equal)
     });
 
     for (h_off, h) in hole_list {
@@ -890,8 +862,7 @@ fn circumcircle_contains(p: [f64; 2], a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> 
     let by = b[1] - p[1];
     let cx = c[0] - p[0];
     let cy = c[1] - p[1];
-    let det = (ax * ax + ay * ay) * (bx * cy - by * cx)
-        - (bx * bx + by * by) * (ax * cy - ay * cx)
+    let det = (ax * ax + ay * ay) * (bx * cy - by * cx) - (bx * bx + by * by) * (ax * cy - ay * cx)
         + (cx * cx + cy * cy) * (ax * by - ay * bx);
     det > 1e-12
 }
@@ -936,9 +907,10 @@ fn triangulate_uv_trimmed_domain(
             if !point_in_trimmed_uv(p, outer, holes, margin) {
                 continue;
             }
-            if let Some(ti) = tris.iter().position(|t| {
-                barycentric_inside(p, all_uv[t[0]], all_uv[t[1]], all_uv[t[2]])
-            }) {
+            if let Some(ti) = tris
+                .iter()
+                .position(|t| barycentric_inside(p, all_uv[t[0]], all_uv[t[1]], all_uv[t[2]]))
+            {
                 let p_idx = all_uv.len();
                 all_uv.push(p);
                 let [t0, t1, t2] = tris.swap_remove(ti);
@@ -1136,23 +1108,16 @@ pub fn exact_thicken_sheet_to_solid(
             bot_fit[i][j] = Point3::from(dg.point.coords - dg.normal * half_t);
         }
     }
-    let top_nurbs = global_bspline_surface_interp(
-        &top_fit,
-        sheet.surface.u_degree.min(3),
-        sheet.surface.v_degree.min(3),
-    )?;
-    let bot_nurbs = global_bspline_surface_interp(
-        &bot_fit,
-        sheet.surface.u_degree.min(3),
-        sheet.surface.v_degree.min(3),
-    )?;
+    let top_nurbs =
+        global_bspline_surface_interp(&top_fit, sheet.surface.u_degree.min(3), sheet.surface.v_degree.min(3))?;
+    let bot_nurbs =
+        global_bspline_surface_interp(&bot_fit, sheet.surface.u_degree.min(3), sheet.surface.v_degree.min(3))?;
 
     // 2. Extract trimmed UV loops (outer CCW + optional inner CW holes)
     let (outer_uv, inner_uvs) = extract_uv_trim_loops(sheet, 44)?;
 
     // 3. Build exact watertight triangulated BRepSolid using constrained UV triangulation
-    let (uv_verts, uv_tris, refined_wall_loops) =
-        triangulate_uv_trimmed_domain(&outer_uv, &inner_uvs, nu, nv);
+    let (uv_verts, uv_tris, refined_wall_loops) = triangulate_uv_trimmed_domain(&outer_uv, &inner_uvs, nu, nv);
     let top_pts: Vec<Vector3<f64>> = uv_verts
         .iter()
         .map(|&[u, v]| top_nurbs.evaluate_differential(u, v).point.coords)
@@ -1417,11 +1382,8 @@ pub fn exact_thicken_sheet_to_solid(
             );
 
             // Ruled NURBS side wall connecting edge_bot[seg_i] -> edge_top[seg_i]
-            let side_grid: Vec<Vec<Point3<f64>>> = (0..m)
-                .map(|r| vec![c_bot_pts[r], c_top_pts[r]])
-                .collect();
-            let side_nurbs =
-                global_bspline_surface_interp_with_u_params(&side_grid, &u_params, cdeg, 1)?;
+            let side_grid: Vec<Vec<Point3<f64>>> = (0..m).map(|r| vec![c_bot_pts[r], c_top_pts[r]]).collect();
+            let side_nurbs = global_bspline_surface_interp_with_u_params(&side_grid, &u_params, cdeg, 1)?;
             let wf_id = next_fid;
             next_fid += 1;
             let wl_id = next_lid;
@@ -1441,10 +1403,7 @@ pub fn exact_thicken_sheet_to_solid(
                                 orientation: false,
                                 pcurve_uv: Some(crate::exact_brep::ParametricCurve2D::Line2D {
                                     origin: nalgebra::Point2::new(0.0, 0.0),
-                                    dir: nalgebra::Vector2::new(
-                                        0.0,
-                                        1.0 / edges[&e_vert_ids[seg_i]].t_end.max(1e-12),
-                                    ),
+                                    dir: nalgebra::Vector2::new(0.0, 1.0 / edges[&e_vert_ids[seg_i]].t_end.max(1e-12)),
                                 }),
                             },
                             TopoOrientedCoEdge {
@@ -1460,10 +1419,7 @@ pub fn exact_thicken_sheet_to_solid(
                                 orientation: true,
                                 pcurve_uv: Some(crate::exact_brep::ParametricCurve2D::Line2D {
                                     origin: nalgebra::Point2::new(1.0, 0.0),
-                                    dir: nalgebra::Vector2::new(
-                                        0.0,
-                                        1.0 / edges[&e_vert_ids[next_i]].t_end.max(1e-12),
-                                    ),
+                                    dir: nalgebra::Vector2::new(0.0, 1.0 / edges[&e_vert_ids[next_i]].t_end.max(1e-12)),
                                 }),
                             },
                             TopoOrientedCoEdge {
@@ -1612,26 +1568,24 @@ pub fn split_solid_along_x_shutline(
     let z0 = bmin[2] - pad;
 
     let half_gap = gap_mm.max(0.1) * 0.5;
-    let keep_neg_box = make_box_brep((split_x - half_gap - (bmin[0] - pad)).max(1.0), dy, dz, "Shutline_Keep_Neg");
+    let keep_neg_box = make_box_brep(
+        (split_x - half_gap - (bmin[0] - pad)).max(1.0),
+        dy,
+        dz,
+        "Shutline_Keep_Neg",
+    );
     let keep_neg = translate_brep_solid(&keep_neg_box, [bmin[0] - pad, y0, z0], "Shutline_Keep_Neg");
 
-    let keep_pos_box = make_box_brep(((bmax[0] + pad) - (split_x + half_gap)).max(1.0), dy, dz, "Shutline_Keep_Pos");
+    let keep_pos_box = make_box_brep(
+        ((bmax[0] + pad) - (split_x + half_gap)).max(1.0),
+        dy,
+        dz,
+        "Shutline_Keep_Pos",
+    );
     let keep_pos = translate_brep_solid(&keep_pos_box, [split_x + half_gap, y0, z0], "Shutline_Keep_Pos");
 
-    let (neg_panel, _) = boolean_brep_fast(
-        solid,
-        &keep_neg,
-        ConstructiveOpKind::BooleanIntersect,
-        front_tag,
-        false,
-    )?;
-    let (pos_panel, _) = boolean_brep_fast(
-        solid,
-        &keep_pos,
-        ConstructiveOpKind::BooleanIntersect,
-        rear_tag,
-        false,
-    )?;
+    let (neg_panel, _) = boolean_brep_fast(solid, &keep_neg, ConstructiveOpKind::BooleanIntersect, front_tag, false)?;
+    let (pos_panel, _) = boolean_brep_fast(solid, &keep_pos, ConstructiveOpKind::BooleanIntersect, rear_tag, false)?;
     Ok(ShutlineSplitResult {
         negative_side: neg_panel,
         positive_side: pos_panel,
@@ -1764,15 +1718,10 @@ pub fn rolling_ball_fillet_strip(
 
         let da = surf_a.evaluate_differential(ua1, va);
         let db = surf_b.evaluate_differential(ub0, vb);
-        let t_seam = ((da.sv + db.sv) * 0.5)
-            .try_normalize(1e-9)
-            .unwrap_or_else(Vector3::y);
+        let t_seam = ((da.sv + db.sv) * 0.5).try_normalize(1e-9).unwrap_or_else(Vector3::y);
 
-        let proj_perp = |v: Vector3<f64>| -> Vector3<f64> {
-            (v - t_seam * v.dot(&t_seam))
-                .try_normalize(1e-9)
-                .unwrap_or(v)
-        };
+        let proj_perp =
+            |v: Vector3<f64>| -> Vector3<f64> { (v - t_seam * v.dot(&t_seam)).try_normalize(1e-9).unwrap_or(v) };
         let na = proj_perp(da.normal * sa);
         let nb = proj_perp(db.normal * sb);
         let c = na.dot(&nb);

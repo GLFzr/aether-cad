@@ -73,9 +73,7 @@ impl FeatureRecognizer {
                 .filter(|a| a.convexity == EdgeConvexityTag::SmoothTangent)
                 .count();
             if face.surface_kind == SurfaceTypeTag::Torus
-                || (face.surface_kind == SurfaceTypeTag::Cylinder
-                    && !face.is_inner_cavity
-                    && smooth_count >= 2)
+                || (face.surface_kind == SurfaceTypeTag::Cylinder && !face.is_inner_cavity && smooth_count >= 2)
             {
                 fillet_faces.push(fid);
                 if let Some(r) = face.cylinder_radius_mm {
@@ -233,8 +231,7 @@ impl FeatureRecognizer {
         // 4. CircularHolePattern clustering using Kasa Least-Squares Circle Fit
         let mut used_in_pattern = HashSet::new();
         // Group by quantized diameter (0.01 mm)
-        let mut by_diam: std::collections::BTreeMap<i64, Vec<usize>> =
-            std::collections::BTreeMap::new();
+        let mut by_diam: std::collections::BTreeMap<i64, Vec<usize>> = std::collections::BTreeMap::new();
         for (idx, h) in standalone_through_holes.iter().enumerate() {
             let key = (h.3 * 100.0).round() as i64;
             by_diam.entry(key).or_default().push(idx);
@@ -252,10 +249,7 @@ impl FeatureRecognizer {
                 if let Some((cx, cy, pcd_radius, max_fit_err)) = kasa_circle_fit(&pts_xy) {
                     if max_fit_err < 1e-4 && pcd_radius > 1.0 {
                         let first = &standalone_through_holes[indices[0]];
-                        let z_avg = indices
-                            .iter()
-                            .map(|&i| standalone_through_holes[i].1[2])
-                            .sum::<f64>()
+                        let z_avg = indices.iter().map(|&i| standalone_through_holes[i].1[2]).sum::<f64>()
                             / indices.len() as f64;
                         features.push(RecognizedFeature::CircularHolePattern {
                             count: indices.len(),

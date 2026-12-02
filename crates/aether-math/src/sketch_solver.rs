@@ -95,13 +95,7 @@ impl PlanarSketchSolver {
         id
     }
 
-    pub fn add_arc(
-        &mut self,
-        center_id: usize,
-        radius: f64,
-        start_angle: f64,
-        end_angle: f64,
-    ) -> usize {
+    pub fn add_arc(&mut self, center_id: usize, radius: f64, start_angle: f64, end_angle: f64) -> usize {
         let id = self.arcs.len();
         self.arcs.push(Arc2D {
             id,
@@ -572,11 +566,7 @@ mod tests {
             p2: p1,
             dist: 100.0,
         }); // 5
-        solver.add_constraint(SketchConstraint::DistancePointPoint {
-            p1,
-            p2,
-            dist: 60.0,
-        }); // 6
+        solver.add_constraint(SketchConstraint::DistancePointPoint { p1, p2, dist: 60.0 }); // 6
         solver.add_constraint(SketchConstraint::DistancePointPoint {
             p1: p0,
             p2: p7,

@@ -138,10 +138,7 @@ mod tests {
         assert_eq!(result["reason"], "requires X");
         assert_eq!(result["hint"], "do Y");
         assert!(result.get("source").is_none());
-        assert!(result["content"][0]["text"]
-            .as_str()
-            .unwrap()
-            .contains("unsupported"));
+        assert!(result["content"][0]["text"].as_str().unwrap().contains("unsupported"));
     }
 
     #[test]

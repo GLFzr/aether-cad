@@ -53,12 +53,7 @@ pub fn export_3mf_bytes(name: &str, mesh: &TessellatedSolidContract) -> Vec<u8> 
     )
     .unwrap();
     writeln!(model_xml, r#"  <resources>"#).unwrap();
-    writeln!(
-        model_xml,
-        r#"    <object id="1" name="{}" type="model">"#,
-        name
-    )
-    .unwrap();
+    writeln!(model_xml, r#"    <object id="1" name="{}" type="model">"#, name).unwrap();
     writeln!(model_xml, r#"      <mesh>"#).unwrap();
     writeln!(model_xml, r#"        <vertices>"#).unwrap();
     for v in mesh.positions.as_chunks::<3>().0 {

@@ -24,12 +24,7 @@ impl LiveAppBackend {
     }
 
     /// Handle an HTTP request in-memory (testable without opening a socket) and return `(status, content_type, body)`.
-    pub fn dispatch_http(
-        &self,
-        method: &str,
-        path: &str,
-        body: &[u8],
-    ) -> (u16, &'static str, Vec<u8>) {
+    pub fn dispatch_http(&self, method: &str, path: &str, body: &[u8]) -> (u16, &'static str, Vec<u8>) {
         if method == "OPTIONS" {
             return (204, "text/plain", Vec::new());
         }
@@ -82,9 +77,7 @@ impl LiveAppBackend {
                 (200, "application/json", serde_json::to_vec(&out).unwrap())
             }
             ("GET", p) if p.starts_with("/api/snapshot/") && p.ends_with("/binary") => {
-                let idx_str = p
-                    .trim_start_matches("/api/snapshot/")
-                    .trim_end_matches("/binary");
+                let idx_str = p.trim_start_matches("/api/snapshot/").trim_end_matches("/binary");
                 let idx = idx_str.parse::<usize>().unwrap_or(0);
                 if let Some(snap) = srv.state.snapshots.get(idx) {
                     (200, "application/octet-stream", pack_snapshot_to_binary_buffer(snap))
@@ -121,9 +114,18 @@ impl LiveAppBackend {
                 let (ct, data) = match kind {
                     "stp" | "step" => ("text/plain", bundle["stp"].as_str().unwrap_or("").as_bytes().to_vec()),
                     "igs" | "iges" => ("text/plain", bundle["igs"].as_str().unwrap_or("").as_bytes().to_vec()),
-                    "dxf" => ("text/plain", bundle["sheetmetal_dxf"].as_str().unwrap_or("").as_bytes().to_vec()),
-                    "hlr_dxf" => ("text/plain", bundle["hlr_dxf"].as_str().unwrap_or("").as_bytes().to_vec()),
-                    "hlr_svg" => ("image/svg+xml", bundle["hlr_svg"].as_str().unwrap_or("").as_bytes().to_vec()),
+                    "dxf" => (
+                        "text/plain",
+                        bundle["sheetmetal_dxf"].as_str().unwrap_or("").as_bytes().to_vec(),
+                    ),
+                    "hlr_dxf" => (
+                        "text/plain",
+                        bundle["hlr_dxf"].as_str().unwrap_or("").as_bytes().to_vec(),
+                    ),
+                    "hlr_svg" => (
+                        "image/svg+xml",
+                        bundle["hlr_svg"].as_str().unwrap_or("").as_bytes().to_vec(),
+                    ),
                     "stl" => ("text/plain", bundle["stl"].as_str().unwrap_or("").as_bytes().to_vec()),
                     _ => return (400, "application/json", b"{\"error\":\"Unknown export kind\"}".to_vec()),
                 };
@@ -137,9 +139,7 @@ impl LiveAppBackend {
                         return (400, "application/json", serde_json::to_vec(&msg).unwrap());
                     }
                 };
-                let resp = srv
-                    .handle_jsonrpc_request(&req_json)
-                    .unwrap_or_else(|| json!({}));
+                let resp = srv.handle_jsonrpc_request(&req_json).unwrap_or_else(|| json!({}));
                 (200, "application/json", serde_json::to_vec(&resp).unwrap())
             }
             _ => (404, "application/json", b"{\"error\":\"Not found\"}".to_vec()),
@@ -178,7 +178,9 @@ fn find_header_end(buf: &[u8]) -> Option<usize> {
     buf.windows(4).position(|w| w == b"\r\n\r\n")
 }
 
-fn read_http_request<R: Read>(stream: &mut R) -> Result<(String, String, Option<String>, Vec<u8>), (u16, &'static str)> {
+fn read_http_request<R: Read>(
+    stream: &mut R,
+) -> Result<(String, String, Option<String>, Vec<u8>), (u16, &'static str)> {
     let mut raw = Vec::with_capacity(8192);
     let mut tmp = [0u8; 8192];
     let header_end = loop {
@@ -188,7 +190,9 @@ fn read_http_request<R: Read>(stream: &mut R) -> Result<(String, String, Option<
         if raw.len() >= MAX_HEADER_BYTES {
             return Err((431, "{\"error\":\"Request headers too large\"}"));
         }
-        let n = stream.read(&mut tmp).map_err(|_| (400, "{\"error\":\"Read failed\"}"))?;
+        let n = stream
+            .read(&mut tmp)
+            .map_err(|_| (400, "{\"error\":\"Read failed\"}"))?;
         if n == 0 {
             return Err((400, "{\"error\":\"Incomplete HTTP request\"}"));
         }
@@ -229,7 +233,9 @@ fn read_http_request<R: Read>(stream: &mut R) -> Result<(String, String, Option<
     }
     while body.len() < content_length {
         let need = (content_length - body.len()).min(tmp.len());
-        let n = stream.read(&mut tmp[..need]).map_err(|_| (400, "{\"error\":\"Body read failed\"}"))?;
+        let n = stream
+            .read(&mut tmp[..need])
+            .map_err(|_| (400, "{\"error\":\"Body read failed\"}"))?;
         if n == 0 {
             return Err((400, "{\"error\":\"Truncated HTTP body\"}"));
         }

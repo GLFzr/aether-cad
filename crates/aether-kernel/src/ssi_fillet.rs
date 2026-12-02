@@ -58,9 +58,7 @@ impl SurfaceSurfaceIntersector {
                 + Matrix3::identity() * 1e-12;
 
             let Some(inv_j_jt) = j_jt.try_inverse() else {
-                return Err(
-                    "SSI 4D Newton failed: Jacobian J*J^T is singular at tangency point.".into(),
-                );
+                return Err("SSI 4D Newton failed: Jacobian J*J^T is singular at tangency point.".into());
             };
 
             let lambda_vec: Vector3<f64> = inv_j_jt * f_residual;
@@ -91,8 +89,7 @@ impl SurfaceSurfaceIntersector {
         let mut uv_s1 = Vec::new();
         let mut st_s2 = Vec::new();
 
-        let (first_pt, first_tan, mut cur_q) =
-            self.refine_intersection_point_4d(s1, s2, seed_uvst)?;
+        let (first_pt, first_tan, mut cur_q) = self.refine_intersection_point_4d(s1, s2, seed_uvst)?;
         pts_3d.push(first_pt);
         tans_3d.push(first_tan);
         uv_s1.push(Point2::new(cur_q[0], cur_q[1]));
@@ -121,9 +118,7 @@ impl SurfaceSurfaceIntersector {
             let (ds, dt) = solve_surface_param_step(&s2_s, &s2_t, &(t_3d * step_len));
 
             let predicted_q = cur_q + Vector4::new(du, dv, ds, dt);
-            let Ok((next_pt, mut next_tan, refined_q)) =
-                self.refine_intersection_point_4d(s1, s2, predicted_q)
-            else {
+            let Ok((next_pt, mut next_tan, refined_q)) = self.refine_intersection_point_4d(s1, s2, predicted_q) else {
                 break;
             };
             if next_tan.dot(&t_3d) < 0.0 {
@@ -190,11 +185,7 @@ impl SurfaceSurfaceIntersector {
     }
 }
 
-fn solve_surface_param_step(
-    su: &Vector3<f64>,
-    sv: &Vector3<f64>,
-    dx_3d: &Vector3<f64>,
-) -> (f64, f64) {
+fn solve_surface_param_step(su: &Vector3<f64>, sv: &Vector3<f64>, dx_3d: &Vector3<f64>) -> (f64, f64) {
     let e = su.dot(su);
     let f = su.dot(sv);
     let g = sv.dot(sv);
@@ -284,9 +275,7 @@ impl RollingBallFilletSolver {
 
             let (r1, _, _, n1) = s1.evaluate_d1(u, v);
             let (r2, _, _, n2) = s2.evaluate_d1(s, t);
-            let spine = Point3::from(
-                ((r1 + n1 * (sense1 * r)).coords + (r2 + n2 * (sense2 * r)).coords) * 0.5,
-            );
+            let spine = Point3::from(((r1 + n1 * (sense1 * r)).coords + (r2 + n2 * (sense2 * r)).coords) * 0.5);
             let d1_vec = (r1 - spine).normalize();
             let d2_vec = (r2 - spine).normalize();
             let cos_theta = d1_vec.dot(&d2_vec).clamp(-0.999, 0.999);
@@ -347,9 +336,7 @@ impl RollingBallFilletSolver {
         setback_pts: [Point3<f64>; 3],
         normals: [Vector3<f64>; 3],
     ) -> ExactSurface3D {
-        let centroid = Point3::from(
-            (setback_pts[0].coords + setback_pts[1].coords + setback_pts[2].coords) / 3.0,
-        );
+        let centroid = Point3::from((setback_pts[0].coords + setback_pts[1].coords + setback_pts[2].coords) / 3.0);
         let avg_n = (normals[0] + normals[1] + normals[2]).normalize();
         let lift = (corner_vertex - centroid).dot(&avg_n) * 0.5;
         let center_ctrl = centroid + avg_n * lift;
@@ -366,11 +353,7 @@ impl RollingBallFilletSolver {
         ExactSurface3D::BSplineSurfaceWithKnots {
             u_degree: 2,
             v_degree: 2,
-            control_points: vec![
-                vec![p00, p01, p02],
-                vec![p10, center_ctrl, p12],
-                vec![p20, p21, p22],
-            ],
+            control_points: vec![vec![p00, p01, p02], vec![p10, center_ctrl, p12], vec![p20, p21, p22]],
             weights: None,
             u_unique_knots: vec![0.0, 1.0],
             v_unique_knots: vec![0.0, 1.0],

@@ -1,6 +1,6 @@
 use aether_contracts::{
-    ConstructiveOpKind, EdgeConvexityTag, GeometryKernelTrait, SemanticPredicateContract,
-    SemanticSelectorContract, SourceSpanContract, TopologyDomain,
+    ConstructiveOpKind, EdgeConvexityTag, GeometryKernelTrait, SemanticPredicateContract, SemanticSelectorContract,
+    SourceSpanContract, TopologyDomain,
 };
 use aether_kernel::exact_brep::{Axis2Placement3D, ExactManifoldSolidBRep, ExactSurface3D};
 use aether_kernel::hlr_drafting::{AnalyticalHlrEngine, HlrLineLayer, OrthoProjectionView};
@@ -95,8 +95,7 @@ fn test_orthogonal_and_oblique_cylinder_ssi_4d_saddle_curve() {
     ];
     let radii = vec![2.0, 4.0, 6.0, 8.0];
     let fillet =
-        RollingBallFilletSolver::solve_variable_radius_fillet(&p_top, &p_front, -1.0, -1.0, &edge_pts, &radii)
-            .unwrap();
+        RollingBallFilletSolver::solve_variable_radius_fillet(&p_top, &p_front, -1.0, -1.0, &edge_pts, &radii).unwrap();
     assert_eq!(fillet.sections.len(), 4);
     let (pt_mid, _, _, _) = fillet.surface.evaluate_d1(0.5, 0.5);
     assert!(pt_mid.z < 50.0 && pt_mid.y > 0.0);
@@ -161,7 +160,13 @@ fn test_zero_tnp_under_topology_mutation() {
         .boolean_op(box1, bore1, ConstructiveOpKind::BooleanSubtract, "main_bore")
         .unwrap();
     let snap1 = kernel
-        .export_snapshot(h1, 0, "main_bore", ConstructiveOpKind::BooleanSubtract, SourceSpanContract::default())
+        .export_snapshot(
+            h1,
+            0,
+            "main_bore",
+            ConstructiveOpKind::BooleanSubtract,
+            SourceSpanContract::default(),
+        )
         .unwrap();
     assert_eq!(snap1.faces.len(), 7);
     let edges1 = kernel.query_selector(h1, &selector).unwrap();
@@ -204,7 +209,13 @@ fn test_zero_tnp_under_topology_mutation() {
         .boolean_op(base_mut, bore2, ConstructiveOpKind::BooleanSubtract, "main_bore")
         .unwrap();
     let snap2 = kernel
-        .export_snapshot(h2, 1, "main_bore", ConstructiveOpKind::BooleanSubtract, SourceSpanContract::default())
+        .export_snapshot(
+            h2,
+            1,
+            "main_bore",
+            ConstructiveOpKind::BooleanSubtract,
+            SourceSpanContract::default(),
+        )
         .unwrap();
     assert!(snap2.faces.len() >= 19, "faces={}", snap2.faces.len());
     let edges2 = kernel.query_selector(h2, &selector).unwrap();
@@ -235,9 +246,19 @@ fn test_fillet_binary_search_self_healing() {
     };
     let (res_h, warn) = kernel.apply_fillet(plate, &sel, 12.0, "edge_round").unwrap();
     let w = warn.expect("must emit self-healing warning when R=12 > thickness=6");
-    assert!(w.fallback_value_mm >= 5.7 && w.fallback_value_mm <= 5.95, "fallback={}", w.fallback_value_mm);
+    assert!(
+        w.fallback_value_mm >= 5.7 && w.fallback_value_mm <= 5.95,
+        "fallback={}",
+        w.fallback_value_mm
+    );
     let snap = kernel
-        .export_snapshot(res_h, 1, "edge_round", ConstructiveOpKind::Fillet, SourceSpanContract::default())
+        .export_snapshot(
+            res_h,
+            1,
+            "edge_round",
+            ConstructiveOpKind::Fillet,
+            SourceSpanContract::default(),
+        )
         .unwrap();
     assert!(snap.is_watertight);
 }
@@ -270,11 +291,7 @@ fn test_analytical_hlr_projection() {
             && dxf.contains("\nCIRCLE\n")
     );
     let sec_svg = AnalyticalHlrEngine::export_section_cut_svg(&st.solid, 25.0);
-    assert!(
-        sec_svg.contains("<svg")
-            && sec_svg.contains("SECTION A-A (Z = 25.00 mm)")
-            && sec_svg.contains("ansi31")
-    );
+    assert!(sec_svg.contains("<svg") && sec_svg.contains("SECTION A-A (Z = 25.00 mm)") && sec_svg.contains("ansi31"));
 }
 
 #[test]
@@ -339,7 +356,13 @@ fn test_exact_boolean_step_ap242_cylinder_preservation_and_features() {
 
     // Revolve, sweep, loft, mirror
     let rev = kernel
-        .revolve_profile(&[[10.0, 0.0], [20.0, 0.0], [20.0, 30.0], [10.0, 30.0]], [0.0; 3], [0.0, 0.0, 1.0], 360.0, "bushing")
+        .revolve_profile(
+            &[[10.0, 0.0], [20.0, 0.0], [20.0, 30.0], [10.0, 30.0]],
+            [0.0; 3],
+            [0.0, 0.0, 1.0],
+            360.0,
+            "bushing",
+        )
         .unwrap();
     assert!(kernel.get_solid(rev).unwrap().solid.volume_mm3 > 20_000.0);
 
@@ -355,8 +378,18 @@ fn test_exact_boolean_step_ap242_cylinder_preservation_and_features() {
     let loft = kernel
         .loft_sections(
             &[
-                vec![[-10.0, -10.0, 0.0], [10.0, -10.0, 0.0], [10.0, 10.0, 0.0], [-10.0, 10.0, 0.0]],
-                vec![[-5.0, -5.0, 25.0], [5.0, -5.0, 25.0], [5.0, 5.0, 25.0], [-5.0, 5.0, 25.0]],
+                vec![
+                    [-10.0, -10.0, 0.0],
+                    [10.0, -10.0, 0.0],
+                    [10.0, 10.0, 0.0],
+                    [-10.0, 10.0, 0.0],
+                ],
+                vec![
+                    [-5.0, -5.0, 25.0],
+                    [5.0, -5.0, 25.0],
+                    [5.0, 5.0, 25.0],
+                    [-5.0, 5.0, 25.0],
+                ],
             ],
             "wing_loft",
         )
@@ -372,8 +405,7 @@ fn test_exact_boolean_step_ap242_cylinder_preservation_and_features() {
 #[test]
 fn test_class_a_surfacing_and_exact_nurbs_step_assembly() {
     use aether_kernel::class_a_surf::{
-        blend_surface_fillet_g2, loft_with_guide_curves, split_solid_along_x_shutline,
-        thicken_nurbs_surface_to_solid,
+        blend_surface_fillet_g2, loft_with_guide_curves, split_solid_along_x_shutline, thicken_nurbs_surface_to_solid,
     };
     use aether_kernel::step_io::{StepAssemblyInstance, StepPart21Writer};
     use aether_math::nurbs_math::NurbsSurface3D;
@@ -415,9 +447,24 @@ fn test_class_a_surfacing_and_exact_nurbs_step_assembly() {
     assert!(thick.volume_mm3 > 10_000.0);
 
     let sections = vec![
-        vec![[0.0, -20.0, 0.0], [0.0, 20.0, 0.0], [0.0, 18.0, 30.0], [0.0, -18.0, 30.0]],
-        vec![[60.0, -25.0, 2.0], [60.0, 25.0, 2.0], [60.0, 22.0, 38.0], [60.0, -22.0, 38.0]],
-        vec![[120.0, -22.0, 4.0], [120.0, 22.0, 4.0], [120.0, 19.0, 34.0], [120.0, -19.0, 34.0]],
+        vec![
+            [0.0, -20.0, 0.0],
+            [0.0, 20.0, 0.0],
+            [0.0, 18.0, 30.0],
+            [0.0, -18.0, 30.0],
+        ],
+        vec![
+            [60.0, -25.0, 2.0],
+            [60.0, 25.0, 2.0],
+            [60.0, 22.0, 38.0],
+            [60.0, -22.0, 38.0],
+        ],
+        vec![
+            [120.0, -22.0, 4.0],
+            [120.0, 22.0, 4.0],
+            [120.0, 19.0, 34.0],
+            [120.0, -19.0, 34.0],
+        ],
     ];
     let guide_rails = vec![vec![[0.0, 0.0, 30.0], [60.0, 0.0, 44.0], [120.0, 0.0, 34.0]]];
     let guided = loft_with_guide_curves(&sections, &guide_rails, "guided_body").unwrap();
@@ -458,8 +505,8 @@ fn test_class_a_surfacing_and_exact_nurbs_step_assembly() {
         .validate_euler_poincare(0)
         .unwrap();
 
-    let stp_colored = StepPart21Writer::new(true)
-        .compile_brep_solid_to_stp_string_colored(&hood_solid, Some([0.82, 0.85, 0.89]));
+    let stp_colored =
+        StepPart21Writer::new(true).compile_brep_solid_to_stp_string_colored(&hood_solid, Some([0.82, 0.85, 0.89]));
     assert!(stp_colored.contains("B_SPLINE_SURFACE_WITH_KNOTS"));
     assert!(stp_colored.contains("COLOUR_RGB"));
     assert!(stp_colored.contains("STYLED_ITEM"));
@@ -501,7 +548,11 @@ fn test_gsd_sheet_wheel_arch_trim_hole_and_exact_thicken_step() {
         vec![[0.0, -900.0, 200.0], [0.0, -840.0, 420.0], [0.0, -760.0, 620.0]],
         vec![[350.0, -920.0, 120.0], [350.0, -860.0, 460.0], [350.0, -770.0, 650.0]],
         vec![[700.0, -925.0, 120.0], [700.0, -865.0, 470.0], [700.0, -775.0, 665.0]],
-        vec![[1050.0, -910.0, 150.0], [1050.0, -850.0, 465.0], [1050.0, -765.0, 680.0]],
+        vec![
+            [1050.0, -910.0, 150.0],
+            [1050.0, -850.0, 465.0],
+            [1050.0, -765.0, 680.0],
+        ],
     ];
     let crown_guide = vec![
         [0.0, -760.0, 620.0],
@@ -509,24 +560,13 @@ fn test_gsd_sheet_wheel_arch_trim_hole_and_exact_thicken_step() {
         [700.0, -775.0, 680.0],
         [1050.0, -765.0, 680.0],
     ];
-    let fender_sheet = GsdSurfaceSheet::from_gordon_network(
-        "FenderSkin",
-        &u_secs,
-        &[crown_guide],
-        3,
-        2,
-    )
-    .unwrap()
-    .trim_wheel_arch_cylinder([525.0, -860.0, 180.0], [0.0, 1.0, 0.0], 260.0, true)
-    .trim_box_cutout([140.0, -1000.0, 390.0], [230.0, -700.0, 460.0]);
+    let fender_sheet = GsdSurfaceSheet::from_gordon_network("FenderSkin", &u_secs, &[crown_guide], 3, 2)
+        .unwrap()
+        .trim_wheel_arch_cylinder([525.0, -860.0, 180.0], [0.0, 1.0, 0.0], 260.0, true)
+        .trim_box_cutout([140.0, -1000.0, 390.0], [230.0, -700.0, 460.0]);
 
-    let (front_seg, rear_seg) = fender_sheet.split_by_plane_gap(
-        [860.0, 0.0, 0.0],
-        [1.0, 0.0, 0.0],
-        3.0,
-        "FenderTrimmed",
-        "DoorLead",
-    );
+    let (front_seg, rear_seg) =
+        fender_sheet.split_by_plane_gap([860.0, 0.0, 0.0], [1.0, 0.0, 0.0], 3.0, "FenderTrimmed", "DoorLead");
     let right_mirror = front_seg.mirror_y("FenderRight");
 
     let left_solid = exact_thicken_sheet_to_solid(&front_seg, 5.0, 14, 14, "FenderTrimmed").unwrap();
@@ -536,10 +576,14 @@ fn test_gsd_sheet_wheel_arch_trim_hole_and_exact_thicken_step() {
     assert!(left_solid.is_watertight);
     assert!(right_solid.is_watertight);
     assert!(door_solid.is_watertight);
-    let exact_l = left_solid.exact_brep.as_ref().expect("trimmed NURBS ThickSurface keeps exact_brep");
+    let exact_l = left_solid
+        .exact_brep
+        .as_ref()
+        .expect("trimmed NURBS ThickSurface keeps exact_brep");
     assert!(exact_l.faces.len() >= 6);
 
-    let stp = StepPart21Writer::new(true).compile_brep_solid_to_stp_string_colored(&left_solid, Some([0.74, 0.76, 0.79]));
+    let stp =
+        StepPart21Writer::new(true).compile_brep_solid_to_stp_string_colored(&left_solid, Some([0.74, 0.76, 0.79]));
     assert!(stp.contains("B_SPLINE_SURFACE_WITH_KNOTS"));
     assert!(stp.contains("B_SPLINE_CURVE_WITH_KNOTS"));
     assert!(stp.contains("FACE_BOUND"));
@@ -549,8 +593,7 @@ fn test_gsd_sheet_wheel_arch_trim_hole_and_exact_thicken_step() {
 fn test_mechanical_involute_gear_helix_bolt_airfoil_tube_and_sector_revolve() {
     use aether_kernel::exact_features::revolve_profile_brep;
     use aether_kernel::mechanical_features::{
-        helix_spring_brep, hex_bolt_threaded_brep, involute_gear_brep, sweep_ybc_tube_brep,
-        twisted_airfoil_blade_brep,
+        helix_spring_brep, hex_bolt_threaded_brep, involute_gear_brep, sweep_ybc_tube_brep, twisted_airfoil_blade_brep,
     };
     use aether_kernel::step_io::StepPart21Writer;
 
@@ -567,12 +610,26 @@ fn test_mechanical_involute_gear_helix_bolt_airfoil_tube_and_sector_revolve() {
 
     // 3. M16 Hex Flange Bolt with true 3D Helical Thread Ridge unioned on cylinder core
     let bolt = hex_bolt_threaded_brep(24.0, 10.0, 16.0, 48.0, 24.0, 3.0, "M16_Bolt").unwrap();
-    assert!(bolt.is_watertight, "Threaded bolt must stay watertight after helix boolean union");
+    assert!(
+        bolt.is_watertight,
+        "Threaded bolt must stay watertight after helix boolean union"
+    );
     assert!(bolt.volume_mm3 > 10_000.0);
 
     // 4. NACA 4-Digit Twisted Swept Titanium Fan Blade
     let blade = twisted_airfoil_blade_brep(
-        215.0, 765.0, 155.0, 210.0, 0.04, 0.09, 14.0, 56.0, 42.0, 18.0, true, "FanBladeTi",
+        215.0,
+        765.0,
+        155.0,
+        210.0,
+        0.04,
+        0.09,
+        14.0,
+        56.0,
+        42.0,
+        18.0,
+        true,
+        "FanBladeTi",
     )
     .unwrap();
     assert!(blade.is_watertight);
@@ -604,7 +661,10 @@ fn test_mechanical_involute_gear_helix_bolt_airfoil_tube_and_sector_revolve() {
     )
     .unwrap();
     assert!(casing.is_watertight);
-    assert!(casing.exact_brep.is_some(), "Sectoral revolve must retain ExactManifoldSolidBRep");
+    assert!(
+        casing.exact_brep.is_some(),
+        "Sectoral revolve must retain ExactManifoldSolidBRep"
+    );
     let stp = StepPart21Writer::new(true).compile_brep_solid_to_stp_string(&casing);
     assert!(stp.contains("CYLINDRICAL_SURFACE") && stp.contains("CONICAL_SURFACE"));
 }
@@ -661,15 +721,17 @@ fn test_rigid_transform_planar_annular_exact_boolean_and_ybc_spring_upgrades() {
     use aether_contracts::ConstructiveOpKind;
     use aether_kernel::brep::{boolean_brep_fast, make_box_brep, make_cylinder_brep};
     use aether_kernel::exact_features::{revolve_profile_brep, transform_brep_solid, translate_brep_solid};
-    use aether_kernel::mechanical_features::{
-        helix_spring_brep, helix_spring_closed_ground_brep, sweep_ybc_tube_brep,
-    };
+    use aether_kernel::mechanical_features::{helix_spring_brep, helix_spring_closed_ground_brep, sweep_ybc_tube_brep};
     use aether_kernel::step_io::StepPart21Writer;
     use nalgebra::{Isometry3, Translation3, UnitQuaternion, Vector3};
 
     // 1. translate_brep_solid & transform_brep_solid preserve ExactManifoldSolidBRep invariants
     let b1 = make_box_brep(100.0, 50.0, 20.0, "BaseBox");
-    let b2 = translate_brep_solid(&make_box_brep(40.0, 30.0, 40.0, "Tower"), [20.0, 10.0, 10.0], "TowerTrans");
+    let b2 = translate_brep_solid(
+        &make_box_brep(40.0, 30.0, 40.0, "Tower"),
+        [20.0, 10.0, 10.0],
+        "TowerTrans",
+    );
     assert!(b2.exact_brep.is_some());
     let iso = Isometry3::from_parts(
         Translation3::new(15.0, -25.0, 30.0),
@@ -683,11 +745,21 @@ fn test_rigid_transform_planar_annular_exact_boolean_and_ybc_spring_upgrades() {
     // 2. Pure planar boolean_brep_fast preserves exact Plane B-Rep + subsequent interior Cylinder hole
     let (u, _) = boolean_brep_fast(&b1, &b2, ConstructiveOpKind::BooleanUnion, "PlnUnion", false).unwrap();
     assert!(u.is_watertight && u.exact_brep.is_some());
-    u.exact_brep.as_ref().unwrap().validate_strict_three_curve_consistency(1e-5).unwrap();
+    u.exact_brep
+        .as_ref()
+        .unwrap()
+        .validate_strict_three_curve_consistency(1e-5)
+        .unwrap();
     let bore = make_cylinder_brep(8.0, 60.0, [40.0, 25.0, -5.0], [0.0, 0.0, 1.0], "Hole");
-    let (u_holed, _) = boolean_brep_fast(&u, &bore, ConstructiveOpKind::BooleanSubtract, "PlnUnionHole", false).unwrap();
+    let (u_holed, _) =
+        boolean_brep_fast(&u, &bore, ConstructiveOpKind::BooleanSubtract, "PlnUnionHole", false).unwrap();
     assert!(u_holed.is_watertight && u_holed.exact_brep.is_some());
-    u_holed.exact_brep.as_ref().unwrap().validate_strict_three_curve_consistency(1e-5).unwrap();
+    u_holed
+        .exact_brep
+        .as_ref()
+        .unwrap()
+        .validate_strict_three_curve_consistency(1e-5)
+        .unwrap();
 
     // 3. Annular disk revolve + vent hole preserves exact B-Rep (Circle outer + inner loop check)
     let rotor = revolve_profile_brep(
@@ -698,16 +770,31 @@ fn test_rigid_transform_planar_annular_exact_boolean_and_ybc_spring_upgrades() {
         "AnnularRotor",
     )
     .unwrap();
-    rotor.exact_brep.as_ref().unwrap().validate_strict_three_curve_consistency(1e-5).unwrap();
+    rotor
+        .exact_brep
+        .as_ref()
+        .unwrap()
+        .validate_strict_three_curve_consistency(1e-5)
+        .unwrap();
     let vent = make_cylinder_brep(7.5, 30.0, [110.0, -15.0, 0.0], [0.0, 1.0, 0.0], "Vent");
-    let (rotor_holed, _) = boolean_brep_fast(&rotor, &vent, ConstructiveOpKind::BooleanSubtract, "RotorVent", false).unwrap();
+    let (rotor_holed, _) =
+        boolean_brep_fast(&rotor, &vent, ConstructiveOpKind::BooleanSubtract, "RotorVent", false).unwrap();
     assert!(rotor_holed.is_watertight && rotor_holed.exact_brep.is_some());
-    rotor_holed.exact_brep.as_ref().unwrap().validate_strict_three_curve_consistency(1e-5).unwrap();
+    rotor_holed
+        .exact_brep
+        .as_ref()
+        .unwrap()
+        .validate_strict_three_curve_consistency(1e-5)
+        .unwrap();
 
     // 4. Closed-and-Ground Spring & DFM-SPRING-001 guard
     let spr = helix_spring_closed_ground_brep(40.5, 6.0, 96.0, 3.5, 24, "CGSpring").unwrap();
     assert!(spr.is_watertight && spr.exact_brep.is_some());
-    spr.exact_brep.as_ref().unwrap().validate_strict_three_curve_consistency(1e-4).unwrap();
+    spr.exact_brep
+        .as_ref()
+        .unwrap()
+        .validate_strict_three_curve_consistency(1e-4)
+        .unwrap();
     assert!(helix_spring_brep(10.0, 6.5, 11.0, 4.0, 16, "Bind").is_err());
 
     // 5. Analytical Cylinder+Torus YBC tube & DFM-TUBE-002 guard
@@ -725,11 +812,19 @@ fn test_rigid_transform_planar_annular_exact_boolean_and_ybc_spring_upgrades() {
     .unwrap();
     assert!(ybc.is_watertight && ybc.exact_brep.is_some());
     ybc.exact_brep.as_ref().unwrap().validate_closed_manifold().unwrap();
-    ybc.exact_brep.as_ref().unwrap().validate_strict_three_curve_consistency(1e-5).unwrap();
+    ybc.exact_brep
+        .as_ref()
+        .unwrap()
+        .validate_strict_three_curve_consistency(1e-5)
+        .unwrap();
     let stp_ybc = StepPart21Writer::new(true).compile_brep_solid_to_stp_string(&ybc);
     assert!(stp_ybc.contains("TOROIDAL_SURFACE") && stp_ybc.contains("CYLINDRICAL_SURFACE"));
     assert!(sweep_ybc_tube_brep(
-        &[Point3::new(0.0, 0.0, 0.0), Point3::new(120.0, 0.0, 0.0), Point3::new(120.0, 120.0, 0.0)],
+        &[
+            Point3::new(0.0, 0.0, 0.0),
+            Point3::new(120.0, 0.0, 0.0),
+            Point3::new(120.0, 120.0, 0.0)
+        ],
         12.5,
         10.0,
         "TightYbc",

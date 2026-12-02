@@ -2,31 +2,20 @@ use aether_contracts::EdgeConvexityTag;
 use nalgebra::{Point2, Point3, Vector3};
 use std::collections::HashMap;
 
-use crate::brep::{
-    compute_mass_properties, AnalyticalSurface, BRepEdge, BRepFace, BRepSolid,
-};
+use crate::brep::{compute_mass_properties, AnalyticalSurface, BRepEdge, BRepFace, BRepSolid};
 use crate::exact_brep::{
-    ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D, ParametricCurve2D, TopoAdvancedFace,
-    TopoEdge,
+    ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D, ParametricCurve2D, TopoAdvancedFace, TopoEdge,
 };
 
 /// Convert an `ExactSurface3D` into its `AnalyticalSurface` metadata descriptor.
 pub fn to_analytical_surface(surf: &ExactSurface3D) -> AnalyticalSurface {
     match surf {
         ExactSurface3D::Plane { placement } => AnalyticalSurface::Plane {
-            origin: [
-                placement.location.x,
-                placement.location.y,
-                placement.location.z,
-            ],
+            origin: [placement.location.x, placement.location.y, placement.location.z],
             normal: [placement.axis_z.x, placement.axis_z.y, placement.axis_z.z],
         },
         ExactSurface3D::Cylindrical { placement, radius } => AnalyticalSurface::Cylinder {
-            origin: [
-                placement.location.x,
-                placement.location.y,
-                placement.location.z,
-            ],
+            origin: [placement.location.x, placement.location.y, placement.location.z],
             axis: [placement.axis_z.x, placement.axis_z.y, placement.axis_z.z],
             radius: *radius,
         },
@@ -35,21 +24,13 @@ pub fn to_analytical_surface(surf: &ExactSurface3D) -> AnalyticalSurface {
             radius,
             semi_angle_rad,
         } => AnalyticalSurface::Cone {
-            origin: [
-                placement.location.x,
-                placement.location.y,
-                placement.location.z,
-            ],
+            origin: [placement.location.x, placement.location.y, placement.location.z],
             axis: [placement.axis_z.x, placement.axis_z.y, placement.axis_z.z],
             radius: *radius,
             semi_angle_deg: semi_angle_rad.to_degrees(),
         },
         ExactSurface3D::Spherical { placement, radius } => AnalyticalSurface::Sphere {
-            center: [
-                placement.location.x,
-                placement.location.y,
-                placement.location.z,
-            ],
+            center: [placement.location.x, placement.location.y, placement.location.z],
             radius: *radius,
         },
         ExactSurface3D::Toroidal {
@@ -57,11 +38,7 @@ pub fn to_analytical_surface(surf: &ExactSurface3D) -> AnalyticalSurface {
             major_radius,
             minor_radius,
         } => AnalyticalSurface::Torus {
-            center: [
-                placement.location.x,
-                placement.location.y,
-                placement.location.z,
-            ],
+            center: [placement.location.x, placement.location.y, placement.location.z],
             axis: [placement.axis_z.x, placement.axis_z.y, placement.axis_z.z],
             major_radius: *major_radius,
             minor_radius: *minor_radius,
@@ -99,9 +76,7 @@ pub fn project_point_to_uv(surf: &ExactSurface3D, pt: Point3<f64>) -> Point2<f64
             }
             Point2::new(u, z)
         }
-        ExactSurface3D::Spherical {
-            placement, radius, ..
-        } => {
+        ExactSurface3D::Spherical { placement, radius, .. } => {
             let d = (pt - placement.location) / (*radius).max(1e-9);
             let x = d.dot(&placement.ref_direction_x);
             let y = d.dot(&placement.axis_y());
@@ -188,9 +163,9 @@ fn sample_coedge_uv(
     };
 
     let (u_periodic, v_periodic) = match &face.surface {
-        ExactSurface3D::Cylindrical { .. }
-        | ExactSurface3D::Conical { .. }
-        | ExactSurface3D::Spherical { .. } => (true, false),
+        ExactSurface3D::Cylindrical { .. } | ExactSurface3D::Conical { .. } | ExactSurface3D::Spherical { .. } => {
+            (true, false)
+        }
         ExactSurface3D::Toroidal { .. } => (true, true),
         _ => (false, false),
     };
@@ -234,13 +209,17 @@ fn sample_coedge_uv(
     pts
 }
 
-fn sample_loop_uv(face: &TopoAdvancedFace, edges: &std::collections::BTreeMap<u32, TopoEdge>, loop_idx: usize) -> Vec<Point2<f64>> {
+fn sample_loop_uv(
+    face: &TopoAdvancedFace,
+    edges: &std::collections::BTreeMap<u32, TopoEdge>,
+    loop_idx: usize,
+) -> Vec<Point2<f64>> {
     let lp = &face.bounds[loop_idx];
     let mut ring: Vec<Point2<f64>> = Vec::new();
     let (u_periodic, v_periodic) = match &face.surface {
-        ExactSurface3D::Cylindrical { .. }
-        | ExactSurface3D::Conical { .. }
-        | ExactSurface3D::Spherical { .. } => (true, false),
+        ExactSurface3D::Cylindrical { .. } | ExactSurface3D::Conical { .. } | ExactSurface3D::Spherical { .. } => {
+            (true, false)
+        }
         ExactSurface3D::Toroidal { .. } => (true, true),
         _ => (false, false),
     };
@@ -314,10 +293,7 @@ fn signed_area_2d(poly: &[Point2<f64>]) -> f64 {
 }
 
 /// Bridge inner hole polygon(s) into outer polygon in 2D `(u, v)` space so ear-clipping handles holes cleanly.
-fn merge_outer_and_holes_2d(
-    mut outer: Vec<Point2<f64>>,
-    holes: Vec<Vec<Point2<f64>>>,
-) -> Vec<Point2<f64>> {
+fn merge_outer_and_holes_2d(mut outer: Vec<Point2<f64>>, holes: Vec<Vec<Point2<f64>>>) -> Vec<Point2<f64>> {
     if signed_area_2d(&outer) < 0.0 {
         outer.reverse();
     }
@@ -349,9 +325,8 @@ fn merge_outer_and_holes_2d(
 
         // Find closest mutually visible vertex on outer polygon (preferring x >= m_pt.x)
         let segs_cross = |a1: Point2<f64>, a2: Point2<f64>, b1: Point2<f64>, b2: Point2<f64>| -> bool {
-            let orient = |p: Point2<f64>, q: Point2<f64>, r: Point2<f64>| {
-                (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x)
-            };
+            let orient =
+                |p: Point2<f64>, q: Point2<f64>, r: Point2<f64>| (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
             let o1 = orient(a1, a2, b1);
             let o2 = orient(a1, a2, b2);
             let o3 = orient(b1, b2, a1);
@@ -566,12 +541,7 @@ fn plane_loop_signed_area_exact(
     0.5 * area2
 }
 
-fn gauss_curved_uv_tri_volume(
-    surf: &ExactSurface3D,
-    uv0: Point2<f64>,
-    uv1: Point2<f64>,
-    uv2: Point2<f64>,
-) -> f64 {
+fn gauss_curved_uv_tri_volume(surf: &ExactSurface3D, uv0: Point2<f64>, uv1: Point2<f64>, uv2: Point2<f64>) -> f64 {
     // 7-point degree-5 Dunavant/Gauss quadrature on reference triangle
     const A1: f64 = 0.10128650732345633; // (6 - sqrt(15)) / 21
     const B1: f64 = 0.7974269853530873; // (9 + 2*sqrt(15)) / 21
@@ -625,19 +595,13 @@ fn rect_grid_dims_for_surface(surf: &ExactSurface3D, poly_uv: &[Point2<f64>]) ->
             (nu, nv)
         }
         ExactSurface3D::Toroidal { .. } => {
-            let nu = ((du / std::f64::consts::FRAC_PI_4) * 12.0)
-                .ceil()
-                .clamp(16.0, 48.0) as usize;
-            let nv = ((dv / std::f64::consts::TAU) * 40.0)
-                .ceil()
-                .clamp(24.0, 48.0) as usize;
+            let nu = ((du / std::f64::consts::FRAC_PI_4) * 12.0).ceil().clamp(16.0, 48.0) as usize;
+            let nv = ((dv / std::f64::consts::TAU) * 40.0).ceil().clamp(24.0, 48.0) as usize;
             (nu, nv)
         }
         ExactSurface3D::Spherical { .. } => (40, 24),
         ExactSurface3D::Cylindrical { .. } | ExactSurface3D::Conical { .. } => {
-            let nu = ((du / std::f64::consts::TAU) * 40.0)
-                .round()
-                .clamp(12.0, 40.0) as usize;
+            let nu = ((du / std::f64::consts::TAU) * 40.0).round().clamp(12.0, 40.0) as usize;
             (nu, 4)
         }
         ExactSurface3D::Plane { .. } => (8, 8),
@@ -820,15 +784,16 @@ pub fn tessellate_exact_brep_to_solid(exact: &ExactManifoldSolidBRep) -> BRepSol
         } else {
             let uv0 = poly_uv[0];
             let (_, _, _, n) = face.surface.evaluate_d1(uv0.x, uv0.y);
-            if face.same_sense { n } else { -n }
+            if face.same_sense {
+                n
+            } else {
+                -n
+            }
         };
 
         for lp in &face.bounds {
             for ce in &lp.coedges {
-                edge_to_faces
-                    .entry(ce.edge_id)
-                    .or_default()
-                    .push((fid, normal));
+                edge_to_faces.entry(ce.edge_id).or_default().push((fid, normal));
             }
         }
 
@@ -860,9 +825,7 @@ pub fn tessellate_exact_brep_to_solid(exact: &ExactManifoldSolidBRep) -> BRepSol
         let (pm, dm) = edge.curve_3d.evaluate_d1(t_mid);
         let length_mm = match &edge.curve_3d {
             ExactCurve3D::Line { .. } => (p1 - p0).norm(),
-            ExactCurve3D::Circle { radius, .. } => {
-                (*radius) * (edge.t_end - edge.t_start).abs()
-            }
+            ExactCurve3D::Circle { radius, .. } => (*radius) * (edge.t_end - edge.t_start).abs(),
             _ => {
                 // Arc-length integration
                 let mut len = 0.0;
@@ -964,11 +927,7 @@ fn is_axis_aligned_rect_uv(poly: &[Point2<f64>]) -> bool {
     (area - du * dv).abs() <= 1e-3 * du * dv
 }
 
-fn triangulate_axis_aligned_rect_uv(
-    poly: &[Point2<f64>],
-    nu: usize,
-    nv: usize,
-) -> (Vec<Point2<f64>>, Vec<[usize; 3]>) {
+fn triangulate_axis_aligned_rect_uv(poly: &[Point2<f64>], nu: usize, nv: usize) -> (Vec<Point2<f64>>, Vec<[usize; 3]>) {
     let (mut u0, mut u1) = (f64::INFINITY, f64::NEG_INFINITY);
     let (mut v0, mut v1) = (f64::INFINITY, f64::NEG_INFINITY);
     for p in poly {
@@ -987,11 +946,7 @@ fn triangulate_axis_aligned_rect_uv(
     triangulate_uv_quad_grid(&corners, nu, nv)
 }
 
-fn triangulate_uv_quad_grid(
-    corners: &[Point2<f64>],
-    nu: usize,
-    nv: usize,
-) -> (Vec<Point2<f64>>, Vec<[usize; 3]>) {
+fn triangulate_uv_quad_grid(corners: &[Point2<f64>], nu: usize, nv: usize) -> (Vec<Point2<f64>>, Vec<[usize; 3]>) {
     let p0 = corners[0];
     let p1 = corners[1];
     let p2 = corners[2];

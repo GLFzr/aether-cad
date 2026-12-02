@@ -44,9 +44,7 @@ impl FastVoxelFeaSolver {
         let total_nodes = n_nodes_x * n_nodes_y * n_nodes_z;
         let total_dof = total_nodes * 3;
 
-        let node_id = |ix: usize, iy: usize, iz: usize| -> usize {
-            (ix * n_nodes_y + iy) * n_nodes_z + iz
-        };
+        let node_id = |ix: usize, iy: usize, iz: usize| -> usize { (ix * n_nodes_y + iy) * n_nodes_z + iz };
 
         // Build 24x24 single-element stiffness matrix using Selective Reduced Integration (SRI)
         // to eliminate shear locking in bending.
@@ -69,11 +67,7 @@ impl FastVoxelFeaSolver {
                     let n6 = node_id(ix + 1, iy + 1, iz + 1);
                     let n7 = node_id(ix, iy + 1, iz + 1);
                     elements.push([n0, n1, n2, n3, n4, n5, n6, n7]);
-                    elem_centers.push([
-                        (ix as f64 + 0.5) * dx,
-                        (iy as f64 + 0.5) * dy,
-                        (iz as f64 + 0.5) * dz,
-                    ]);
+                    elem_centers.push([(ix as f64 + 0.5) * dx, (iy as f64 + 0.5) * dy, (iz as f64 + 0.5) * dz]);
                 }
             }
         }
@@ -358,11 +352,7 @@ impl FastVoxelFeaSolver {
                 if other == usize::MAX || other <= nid {
                     continue;
                 }
-                let d = [
-                    off[0] as f64 * h,
-                    off[1] as f64 * h,
-                    off[2] as f64 * h,
-                ];
+                let d = [off[0] as f64 * h, off[1] as f64 * h, off[2] as f64 * h];
                 let len = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
                 let dir = [d[0] / len, d[1] / len, d[2] / len];
                 let stiffness = self.youngs_modulus_mpa * h * h / len;
@@ -478,8 +468,8 @@ impl FastVoxelFeaSolver {
             if vm > max_vm {
                 max_vm = vm;
                 for axis in 0..3 {
-                    hotspot[axis] = grid.bbox_min[axis]
-                        + ((cells[a][axis] as f64 + cells[b][axis] as f64) * 0.5 + 0.5) * h;
+                    hotspot[axis] =
+                        grid.bbox_min[axis] + ((cells[a][axis] as f64 + cells[b][axis] as f64) * 0.5 + 0.5) * h;
                 }
             }
         }
@@ -506,12 +496,8 @@ fn isotropic_elasticity_matrix(e: f64, nu: f64) -> Matrix6<f64> {
     let m = c * (1.0 - 2.0 * nu) * 0.5;
     let d1 = c * (1.0 - nu);
     Matrix6::new(
-        d1, l, l, 0.0, 0.0, 0.0,
-        l, d1, l, 0.0, 0.0, 0.0,
-        l, l, d1, 0.0, 0.0, 0.0,
-        0.0, 0.0, 0.0, m, 0.0, 0.0,
-        0.0, 0.0, 0.0, 0.0, m, 0.0,
-        0.0, 0.0, 0.0, 0.0, 0.0, m,
+        d1, l, l, 0.0, 0.0, 0.0, l, d1, l, 0.0, 0.0, 0.0, l, l, d1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, m, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, m, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, m,
     )
 }
 
@@ -608,7 +594,6 @@ fn build_hex8_sri_stiffness(dx: f64, dy: f64, dz: f64, e: f64, nu: f64) -> DMatr
     k_uu - &k_ua * k_aa_inv * k_ua.transpose()
 }
 
-
 /// Occupancy grid produced by [`voxelize_triangles`].
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VoxelGrid {
@@ -654,21 +639,9 @@ const MAX_VOXEL_COUNT: usize = 2_000_000;
 const VOXEL_PARITY_RAY: [f64; 3] = [0.312_529_1, 0.540_237_7, 0.781_831_4];
 
 /// Ray/triangle crossing (Moeller-Trumbore, both face orientations count).
-fn voxel_ray_crosses_triangle(
-    origin: &[f64; 3],
-    dir: &[f64; 3],
-    tri: &[[f64; 3]; 3],
-) -> bool {
-    let e1 = [
-        tri[1][0] - tri[0][0],
-        tri[1][1] - tri[0][1],
-        tri[1][2] - tri[0][2],
-    ];
-    let e2 = [
-        tri[2][0] - tri[0][0],
-        tri[2][1] - tri[0][1],
-        tri[2][2] - tri[0][2],
-    ];
+fn voxel_ray_crosses_triangle(origin: &[f64; 3], dir: &[f64; 3], tri: &[[f64; 3]; 3]) -> bool {
+    let e1 = [tri[1][0] - tri[0][0], tri[1][1] - tri[0][1], tri[1][2] - tri[0][2]];
+    let e2 = [tri[2][0] - tri[0][0], tri[2][1] - tri[0][1], tri[2][2] - tri[0][2]];
     let h = [
         dir[1] * e2[2] - dir[2] * e2[1],
         dir[2] * e2[0] - dir[0] * e2[2],
@@ -679,11 +652,7 @@ fn voxel_ray_crosses_triangle(
         return false;
     }
     let inv_det = 1.0 / det;
-    let s = [
-        origin[0] - tri[0][0],
-        origin[1] - tri[0][1],
-        origin[2] - tri[0][2],
-    ];
+    let s = [origin[0] - tri[0][0], origin[1] - tri[0][1], origin[2] - tri[0][2]];
     let u = inv_det * (s[0] * h[0] + s[1] * h[1] + s[2] * h[2]);
     if !(-1e-12..=1.0 + 1e-12).contains(&u) {
         return false;
@@ -742,11 +711,7 @@ pub fn voxelize_triangles(
             bbox_max,
         };
     }
-    let min_ext = ext
-        .iter()
-        .copied()
-        .filter(|e| *e > 1e-9)
-        .fold(f64::INFINITY, f64::min);
+    let min_ext = ext.iter().copied().filter(|e| *e > 1e-9).fold(f64::INFINITY, f64::min);
     let mut voxel_size = min_ext / res as f64;
     let dims;
     let mut guard = 0usize;
@@ -756,9 +721,7 @@ pub fn voxelize_triangles(
             ((ext[1] / voxel_size).ceil() as usize).max(1),
             ((ext[2] / voxel_size).ceil() as usize).max(1),
         ];
-        let total = candidate[0]
-            .saturating_mul(candidate[1])
-            .saturating_mul(candidate[2]);
+        let total = candidate[0].saturating_mul(candidate[1]).saturating_mul(candidate[2]);
         if total <= MAX_VOXEL_COUNT || guard >= 64 {
             dims = candidate;
             break;
@@ -794,7 +757,10 @@ pub fn voxelize_triangles(
 mod tests {
     use super::*;
     use crate::dfm::{DfmAuditor, ManufacturingProcess};
-    use aether_contracts::{ConstructiveOpKind, EdgeConvexityTag, EdgeMetadataContract, ConstructiveStepSnapshot, SourceSpanContract, TessellatedSolidContract};
+    use aether_contracts::{
+        ConstructiveOpKind, ConstructiveStepSnapshot, EdgeConvexityTag, EdgeMetadataContract, SourceSpanContract,
+        TessellatedSolidContract,
+    };
 
     #[test]
     fn test_dfm_and_voxel_fea_cantilever() {
@@ -815,7 +781,11 @@ mod tests {
         );
         assert!(res.solve_time_ms < 500.0, "solve_time={}ms", res.solve_time_ms);
         // Root region x < 10mm must be hotspot
-        assert!(res.hotspot_centroid_mm[0] < 10.0, "hotspot={:?}", res.hotspot_centroid_mm);
+        assert!(
+            res.hotspot_centroid_mm[0] < 10.0,
+            "hotspot={:?}",
+            res.hotspot_centroid_mm
+        );
 
         // DFM test: vertical concave corner must trigger DFM-CNC-001
         let snap = ConstructiveStepSnapshot {
@@ -908,12 +878,7 @@ mod tests {
 
     #[test]
     fn test_voxel_hollow_geometry_reduces_occupied_count() {
-        let solid = voxelize_triangles(
-            &unit_box_tris([0.0; 3], [20.0; 3]),
-            [0.0; 3],
-            [20.0; 3],
-            10,
-        );
+        let solid = voxelize_triangles(&unit_box_tris([0.0; 3], [20.0; 3]), [0.0; 3], [20.0; 3], 10);
         let mut hollow_tris = unit_box_tris([0.0; 3], [20.0; 3]);
         hollow_tris.extend(unit_box_tris([4.0; 3], [16.0; 3]));
         let hollow = voxelize_triangles(&hollow_tris, [0.0; 3], [20.0; 3], 10);
@@ -1010,5 +975,4 @@ mod tests {
             res_hollow.max_von_mises_mpa
         );
     }
-
 }

@@ -1,6 +1,5 @@
 use aether_contracts::{
-    ParamMutabilityKind, PhysicalUnit, SemanticSelectorContract, SourceSpanContract,
-    UiParameterContract,
+    ParamMutabilityKind, PhysicalUnit, SemanticSelectorContract, SourceSpanContract, UiParameterContract,
 };
 use serde::{Deserialize, Serialize};
 
@@ -140,9 +139,7 @@ impl Expr {
     pub fn mutability_kind(&self) -> ParamMutabilityKind {
         match self {
             Self::Number { .. } => ParamMutabilityKind::DirectLiteral,
-            Self::UnaryNeg(inner, _) if matches!(**inner, Self::Number { .. }) => {
-                ParamMutabilityKind::DirectLiteral
-            }
+            Self::UnaryNeg(inner, _) if matches!(**inner, Self::Number { .. }) => ParamMutabilityKind::DirectLiteral,
             Self::Ident(_, _) => ParamMutabilityKind::SingleParamRef,
             _ => ParamMutabilityKind::CompoundExpression,
         }
