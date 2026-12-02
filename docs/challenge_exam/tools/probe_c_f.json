@@ -1,0 +1,7 @@
+[
+ {"op":"evaluate","file":"exam/models/probe_cyl_fillet.aether","label":"cyl_fillet"},
+ {"op":"mcp","name":"aether_audit_geometry_health","arguments":{}},
+ {"op":"evaluate","file":"exam/models/probe_shell_housing.aether","label":"housing_shell"},
+ {"op":"mcp","name":"aether_audit_geometry_health","arguments":{}},
+ {"op":"export","kind":"stp","out":"exam/out/probe_shell_housing.stp"}
+]

@@ -1,0 +1,8 @@
+[
+ {"op":"evaluate","file":"exam/models/asm_interference_nominal.aether","label":"asm_nominal"},
+ {"op":"evaluate","file":"exam/models/asm_interference_injected.aether","label":"asm_injected"},
+ {"op":"export","kind":"stl","out":"exam/out/asm_interference_injected.stl"},
+ {"op":"evaluate","file":"exam/models/gbx45_cover.aether","label":"cover_after_basez"},
+ {"op":"export","kind":"stp","out":"exam/out/cover.stp"},
+ {"op":"export","kind":"stl","out":"exam/out/cover.stl"}
+]

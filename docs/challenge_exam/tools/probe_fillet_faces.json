@@ -1,0 +1,5 @@
+[
+ {"op":"evaluate","file":"exam/models/probe_fillet.aether","label":"fillet_box"},
+ {"op":"mcp","name":"aether_render_zebra_and_curvature","arguments":{}},
+ {"op":"mcp","name":"aether_evaluate_surface_continuity","arguments":{}}
+]

@@ -1,0 +1,4 @@
+[
+ {"op":"evaluate","file":"exam/models/probe_fillet.aether","label":"fillet_box"},
+ {"op":"mcp","name":"aether_render_section_cut","arguments":{"section_z_mm":25.0}}
+]

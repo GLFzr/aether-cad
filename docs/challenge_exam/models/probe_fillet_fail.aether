@@ -1,0 +1,3 @@
+// fillet probe with a radius larger than the wall (self-healing test)
+let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)
+    |> fillet(target = edges(convex), radius = 40.0mm);

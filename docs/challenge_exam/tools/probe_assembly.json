@@ -1,0 +1,11 @@
+[
+ {"op":"evaluate","file":"exam/models/gbx45_housing.aether","label":"housing"},
+ {"op":"mcp","name":"aether_assemble_kinematic_joint","arguments":{"joint_kind":"RigidWeld","body_name":"housing"}},
+ {"op":"mcp","name":"aether_assemble_kinematic_joint","arguments":{"joint_kind":"Revolute","body_name":"cover","axis":[0,0,1],"anchor_local":[0,0,160]}},
+ {"op":"mcp","name":"aether_simulate_mechanism_motion","arguments":{"steps":72}},
+ {"op":"mcp","name":"aether_simulate_mechanism_motion","arguments":{"steps":72,"crank_len_mm":60.0,"rod_len_mm":140.0}},
+ {"op":"mcp","name":"aether_search_standard_parts","arguments":{"query":"M8x30"}},
+ {"op":"mcp","name":"aether_search_standard_parts","arguments":{"query":"bearing 6208"}},
+ {"op":"mcp","name":"aether_inspect_ast_and_params","arguments":{}},
+ {"op":"mcp","name":"aether_check_dfm_manufacturability","arguments":{"process":"InjectionMolding"}}
+]

@@ -324,9 +324,14 @@ impl GeometryKernelTrait for HybridGeometryKernel {
         let t0 = Instant::now();
         let base_st = self.get_solid(base_handle)?;
         let mut solid = apply_shell_with_self_healing(&base_st.solid, open_faces, thickness_mm, feature_tag)?;
-        if solid.exact_brep.is_none() {
-            solid.exact_brep = base_st.solid.exact_brep.clone();
-        }
+        // The shell is currently produced as a mesh: `apply_shell_with_self_healing` never emits an
+        // `ExactManifoldSolidBRep`, so any `exact_brep` on this solid would be the *parent's* pre-shell
+        // B-Rep, i.e. the un-hollowed block. Inheriting it here made STEP export write the original
+        // solid (a 100x80x50 box shelled 2 mm measured 400,000 mm^3 after export vs 49,792 mm^3 in
+        // memory, still labelled MANIFOLD_SOLID_BREP). Declaring no analytic B-Rep is the honest
+        // outcome: the STEP writer then emits FACETED_BREP + POLY_LOOP for the real shelled mesh.
+        // When analytic offset shelling learns to emit an ExactManifoldSolidBRep, set it here instead.
+        solid.exact_brep = None;
         Ok(self.alloc_solid(StoredSolidState {
             solid,
             ghost: None,

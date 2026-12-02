@@ -1,0 +1,108 @@
+// =============================================================================
+// GBX-45 planetary gearbox COVER  (exam part 2/3)
+// -----------------------------------------------------------------------------
+// Joint face at z = 0 (mates with the housing joint flange at z = 160).
+// Spigot D195.9 h7 enters the housing seat D196 H8 -> 0.10 mm diametral clearance.
+// 12 x M8 clearance holes on PCD 238, counterbored D15 x 9 deep,
+// 2 x D8 H7 dowel holes at 15 / 195 deg, O-ring groove in the spigot OD,
+// D80 H7 input bearing seat, D62 shaft clearance bore.
+// =============================================================================
+
+@param(group = "Body", min = 100mm, max = 170mm)
+param cover_r = 131.0mm;
+@param(group = "Body", min = 6mm, max = 30mm)
+param cover_t = 18.0mm;
+// base_z places the cover joint face in world Z (0 = stand-alone part,
+// 160 = mounted on the GBX-45 housing joint face).  Every Z below is relative
+// to this datum, so the part is assembly-positionable from one parameter.
+@param(group = "Placement", min = 0mm, max = 400mm)
+param base_z = 0.0mm;
+@param(group = "Spigot", min = 80mm, max = 110mm)
+param spigot_r = 97.95mm;            // D195.9 h7 -> 0.10 clearance in the D196 H8 seat
+@param(group = "Spigot", min = 2mm, max = 15mm)
+param spigot_t = 6.0mm;
+
+@param(group = "Bores", min = 20mm, max = 60mm)
+param shaft_bore_r = 31.0mm;         // D62 shaft clearance
+@param(group = "Bores", min = 30mm, max = 60mm)
+param bearing_r = 40.0mm;            // D80 H7 bearing seat
+@param(group = "Bores", min = 4mm, max = 16mm)
+param bearing_t = 14.0mm;
+
+@param(group = "Pattern", min = 180mm, max = 300mm)
+param joint_pcd = 238.0mm;
+@param(group = "Pattern", min = 6mm, max = 14mm)
+param joint_hole_d = 9.0mm;
+@param(group = "Pattern", min = 10mm, max = 24mm)
+param cbore_d = 15.0mm;
+@param(group = "Pattern", min = 4mm, max = 16mm)
+param cbore_t = 9.0mm;
+@param(group = "Pattern", min = 4mm, max = 12mm)
+param dowel_d = 8.0mm;
+
+@param(group = "Seal", min = 1mm, max = 6mm)
+param groove_depth = 2.5mm;
+@param(group = "Seal", min = 1mm, max = 6mm)
+param groove_w = 2.0mm;
+@param(group = "Seal", min = 0mm, max = 5mm)
+param groove_inset = 1.5mm;          // groove floor height above the spigot end
+
+// ---------------------------------------------------------------------------
+// 1. blank: cover disc + spigot
+// ---------------------------------------------------------------------------
+let c_disc = cylinder(radius = cover_r, height = cover_t,
+                      center = [0mm, 0mm, base_z], axis = [0mm, 0mm, 1mm]);
+let c_spigot = cylinder(radius = spigot_r, height = spigot_t,
+                        center = [0mm, 0mm, base_z - spigot_t], axis = [0mm, 0mm, 1mm]);
+let c_blank = boolean_union(base = c_disc, tool = c_spigot);
+
+// ---------------------------------------------------------------------------
+// 2. O-ring groove as a separate toroidal-ring solid, then subtracted.
+//    (The DSL has no groove/undercut primitive, so a ring = tube difference.)
+// ---------------------------------------------------------------------------
+let groove_od = cylinder(radius = spigot_r, height = groove_w,
+                         center = [0mm, 0mm, base_z - spigot_t + groove_inset], axis = [0mm, 0mm, 1mm]);
+let groove_id = cylinder(radius = spigot_r - groove_depth, height = groove_w,
+                         center = [0mm, 0mm, base_z - spigot_t + groove_inset], axis = [0mm, 0mm, 1mm]);
+let groove_ring = boolean_subtract(base = groove_od, tool = groove_id);
+
+// ---------------------------------------------------------------------------
+// 3. bores: D62 through, D80 bearing seat from the top face
+// ---------------------------------------------------------------------------
+let c_bore = cylinder(radius = shaft_bore_r, height = cover_t + spigot_t + 4mm,
+                      center = [0mm, 0mm, base_z - spigot_t - 2mm], axis = [0mm, 0mm, 1mm]);
+let c_seat = cylinder(radius = bearing_r, height = bearing_t + 2mm,
+                      center = [0mm, 0mm, base_z + cover_t - bearing_t], axis = [0mm, 0mm, 1mm]);
+
+// ---------------------------------------------------------------------------
+// 4. dowel holes (2) - one drill_hole each; no trig in the DSL, so the 15 deg
+//    cosine/sine are pre-evaluated constants.
+// ---------------------------------------------------------------------------
+let c_body = boolean_subtract(base = c_blank, tool = c_bore)
+    |> boolean_subtract(tool = c_seat)
+    |> boolean_subtract(tool = groove_ring)
+    |> pattern_circular(count = 12, pcd = joint_pcd, hole_diam = joint_hole_d,
+                        center = [0mm, 0mm, base_z - 2mm], depth = cover_t + 4mm)
+    |> drill_hole(center = [joint_pcd * 0.482963, joint_pcd * 0.129410, base_z - spigot_t - 2mm],
+                  diameter = dowel_d, depth = cover_t + spigot_t + 4mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [0mm - joint_pcd * 0.482963, 0mm - joint_pcd * 0.129410, base_z - spigot_t - 2mm],
+                  diameter = dowel_d, depth = cover_t + spigot_t + 4mm, axis = [0mm, 0mm, 1mm]);
+
+// ---------------------------------------------------------------------------
+// 5. counterbored bolt holes: the counterbore op takes ONE centre, so the
+//    12 counterbores are 12 explicit calls (no feature pattern, no trig).
+//    PCD/2 = 119 at 30 deg steps.
+// ---------------------------------------------------------------------------
+let cover = boolean_subtract(base = c_body, tool = c_bore)
+    |> counterbore(center = [joint_pcd * 0.500000, 0mm, base_z], cbore_diam = cbore_d, cbore_depth = cbore_t, bore_diam = joint_hole_d, bore_depth = cover_t)
+    |> counterbore(center = [joint_pcd * 0.433013, joint_pcd * 0.250000, base_z], cbore_diam = cbore_d, cbore_depth = cbore_t, bore_diam = joint_hole_d, bore_depth = cover_t)
+    |> counterbore(center = [joint_pcd * 0.250000, joint_pcd * 0.433013, base_z], cbore_diam = cbore_d, cbore_depth = cbore_t, bore_diam = joint_hole_d, bore_depth = cover_t)
+    |> counterbore(center = [0mm, joint_pcd * 0.500000, base_z], cbore_diam = cbore_d, cbore_depth = cbore_t, bore_diam = joint_hole_d, bore_depth = cover_t)
+    |> counterbore(center = [0mm - joint_pcd * 0.250000, joint_pcd * 0.433013, base_z], cbore_diam = cbore_d, cbore_depth = cbore_t, bore_diam = joint_hole_d, bore_depth = cover_t)
+    |> counterbore(center = [0mm - joint_pcd * 0.433013, joint_pcd * 0.250000, base_z], cbore_diam = cbore_d, cbore_depth = cbore_t, bore_diam = joint_hole_d, bore_depth = cover_t)
+    |> counterbore(center = [0mm - joint_pcd * 0.500000, 0mm, base_z], cbore_diam = cbore_d, cbore_depth = cbore_t, bore_diam = joint_hole_d, bore_depth = cover_t)
+    |> counterbore(center = [0mm - joint_pcd * 0.433013, 0mm - joint_pcd * 0.250000, base_z], cbore_diam = cbore_d, cbore_depth = cbore_t, bore_diam = joint_hole_d, bore_depth = cover_t)
+    |> counterbore(center = [0mm - joint_pcd * 0.250000, 0mm - joint_pcd * 0.433013, base_z], cbore_diam = cbore_d, cbore_depth = cbore_t, bore_diam = joint_hole_d, bore_depth = cover_t)
+    |> counterbore(center = [0mm, 0mm - joint_pcd * 0.500000, base_z], cbore_diam = cbore_d, cbore_depth = cbore_t, bore_diam = joint_hole_d, bore_depth = cover_t)
+    |> counterbore(center = [joint_pcd * 0.250000, 0mm - joint_pcd * 0.433013, base_z], cbore_diam = cbore_d, cbore_depth = cbore_t, bore_diam = joint_hole_d, bore_depth = cover_t)
+    |> counterbore(center = [joint_pcd * 0.433013, 0mm - joint_pcd * 0.250000, base_z], cbore_diam = cbore_d, cbore_depth = cbore_t, bore_diam = joint_hole_d, bore_depth = cover_t);

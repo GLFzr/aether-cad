@@ -1,0 +1,148 @@
+// =============================================================================
+// GBX-45 planetary gearbox HOUSING  (exam part 1/3)
+// -----------------------------------------------------------------------------
+// All geometry is driven from @param declarations below.  Nothing here is a
+// private kernel call: every step is a documented AetherScript pipeline op.
+//
+// Frame: +Z = gearbox axis (cover joint face at +Z, mounting face at -Z)
+//
+//   z = -20 ..   0  mounting flange  r 70 .. 140   (8 x M10 clearance on PCD 240)
+//   z =   0 .. 120  barrel wall      r 88 .. 110   (bore D176)
+//   z = 120 .. 160  bearing/ring-gear seat r 98 .. 131 (bore D196, joint flange D262)
+//
+// 6 radial ribs (8 thick) r 108..118, 2 dowel holes D8 on PCD 238 at 15/195 deg,
+// oil-level hole D12 radial at z=40, drain hole D16 inclined 20 deg through the
+// barrel wall at z=45.
+// =============================================================================
+
+@param(group = "Mounting", min = 100mm, max = 180mm)
+param flange_r = 140.0mm;            // mounting flange outer radius (D280)
+@param(group = "Mounting", min = 8mm, max = 40mm)
+param flange_t = 20.0mm;             // mounting flange thickness
+@param(group = "Barrel", min = 90mm, max = 140mm)
+param barrel_r = 110.0mm;            // cast barrel outer radius (D220)
+@param(group = "Barrel", min = 100mm, max = 200mm)
+param barrel_h = 142.0mm;            // barrel height, flange top to joint flange
+@param(group = "Joint", min = 110mm, max = 170mm)
+param joint_r = 131.0mm;             // cover joint flange radius (D262)
+@param(group = "Joint", min = 8mm, max = 30mm)
+param joint_t = 18.0mm;              // joint flange thickness
+@param(group = "Bores", min = 50mm, max = 85mm)  // lower output bore D140 H7
+param lower_bore_r = 70.0mm;
+@param(group = "Bores", min = 60mm, max = 110mm) // main bore D176 H8
+param main_bore_r = 88.0mm +-0.05mm;
+@param(group = "Bores", min = 70mm, max = 120mm) // upper seat D196 H7
+param seat_bore_r = 98.0mm +-0.023mm;
+@param(group = "Bores", min = 30mm, max = 130mm)
+param seat_z = 120.0mm;              // shoulder height between main bore and seat
+
+@param(group = "Pattern", min = 180mm, max = 300mm)
+param mount_pcd = 240.0mm;           // mounting bolt circle
+@param(group = "Pattern", min = 180mm, max = 300mm)
+param joint_pcd = 238.0mm;           // cover bolt circle
+@param(group = "Pattern", min = 6mm, max = 14mm)
+param mount_hole_d = 11.0mm;         // M10 clearance
+@param(group = "Pattern", min = 6mm, max = 14mm)
+param joint_hole_d = 9.0mm;          // M8 clearance
+@param(group = "Pattern", min = 4mm, max = 12mm)
+param dowel_d = 8.0mm;               // H7 dowel
+
+@param(group = "Oil", min = 20mm, max = 100mm)
+param oil_z = 40.0mm;                // oil-level hole height
+@param(group = "Oil", min = 6mm, max = 20mm)
+param oil_d = 12.0mm;
+@param(group = "Oil", min = 6mm, max = 24mm)
+param drain_d = 16.0mm;
+@param(group = "Oil", min = 10mm, max = 90mm)
+param drain_z = 45.0mm;
+
+@param(group = "Ribs", min = 90mm, max = 130mm)
+param rib_r_in = 108.0mm;            // rib root (2 mm into the barrel wall)
+@param(group = "Ribs", min = 100mm, max = 150mm)
+param rib_r_out = 118.0mm;
+@param(group = "Ribs", min = 3mm, max = 14mm)
+param rib_t = 8.0mm;
+
+// ---------------------------------------------------------------------------
+// 1. Axisymmetric blank = 3 exact cylinders (mounting flange + barrel + joint flange)
+// ---------------------------------------------------------------------------
+let blank_mount = cylinder(radius = flange_r, height = flange_t,
+                           center = [0mm, 0mm, 0mm - flange_t], axis = [0mm, 0mm, 1mm]);
+let blank_barrel = cylinder(radius = barrel_r, height = barrel_h,
+                            center = [0mm, 0mm, 0mm], axis = [0mm, 0mm, 1mm]);
+let blank_joint = cylinder(radius = joint_r, height = joint_t,
+                           center = [0mm, 0mm, barrel_h], axis = [0mm, 0mm, 1mm]);
+let blank_a = boolean_union(base = blank_mount, tool = blank_barrel);
+let blank = boolean_union(base = blank_a, tool = blank_joint);
+
+// ---------------------------------------------------------------------------
+// 2. Bores: stepped through-bore D140 -> D176 -> D196 (bearing seats)
+// ---------------------------------------------------------------------------
+let bore_lower = cylinder(radius = lower_bore_r, height = flange_t + 4mm,
+                          center = [0mm, 0mm, 0mm - flange_t - 2mm], axis = [0mm, 0mm, 1mm]);
+let bore_main = cylinder(radius = main_bore_r, height = seat_z,
+                         center = [0mm, 0mm, 0mm], axis = [0mm, 0mm, 1mm]);
+let bore_seat = cylinder(radius = seat_bore_r, height = joint_t + barrel_h - seat_z + 4mm,
+                         center = [0mm, 0mm, seat_z - 2mm], axis = [0mm, 0mm, 1mm]);
+
+// ---------------------------------------------------------------------------
+// 3. Six cast radial ribs, 60 deg apart.  The DSL has no rotate/transform and
+//    no trig, so each rib is one rectangle extrude with hand-derived placement.
+//    For an angle phi the extrude frame is  x = sign(cos phi)*radial,
+//    y = -sign(cos phi)*Z, so the local rectangle (0,0)-(w,d) maps back to the
+//    radial/axial plane.  Origins below are that mapping solved for r_in..r_out,
+//    z = -10 .. 142 (10 mm into the mounting flange).
+// ---------------------------------------------------------------------------
+
+// phi = 0 deg : +X radial, extrude along +Y
+let rib_0 = extrude(width = rib_r_out - rib_r_in, depth = barrel_h + 10mm, distance = rib_t,
+                    origin = [rib_r_in, 0mm - rib_t * 0.5, barrel_h],
+                    normal = [0mm, 1mm, 0mm]);
+// phi = 60 deg
+let rib_60 = extrude(width = rib_r_out - rib_r_in, depth = barrel_h + 10mm, distance = rib_t,
+                     origin = [rib_r_in * 0.5 + rib_t * 0.433013, rib_r_in * 0.866025 - rib_t * 0.25, barrel_h],
+                     normal = [0mm - 0.866025, 0.5, 0mm]);
+// phi = 120 deg  (cos<0 -> local x runs inward, local y = +Z)
+let rib_120 = extrude(width = rib_r_out - rib_r_in, depth = barrel_h + 10mm, distance = rib_t,
+                      origin = [0mm - rib_r_out * 0.5 + rib_t * 0.433013, rib_r_out * 0.866025 + rib_t * 0.25, 0mm - 10mm],
+                      normal = [0mm - 0.866025, 0mm - 0.5, 0mm]);
+// phi = 180 deg
+let rib_180 = extrude(width = rib_r_out - rib_r_in, depth = barrel_h + 10mm, distance = rib_t,
+                      origin = [0mm - rib_r_out, rib_t * 0.5, 0mm - 10mm],
+                      normal = [0mm, 0mm - 1mm, 0mm]);
+// phi = 240 deg
+let rib_240 = extrude(width = rib_r_out - rib_r_in, depth = barrel_h + 10mm, distance = rib_t,
+                      origin = [0mm - rib_r_out * 0.5 - rib_t * 0.433013, 0mm - rib_r_out * 0.866025 + rib_t * 0.25, 0mm - 10mm],
+                      normal = [0.866025, 0mm - 0.5, 0mm]);
+// phi = 300 deg
+let rib_300 = extrude(width = rib_r_out - rib_r_in, depth = barrel_h + 10mm, distance = rib_t,
+                      origin = [rib_r_in * 0.5 - rib_t * 0.433013, 0mm - rib_r_in * 0.866025 - rib_t * 0.25, barrel_h],
+                      normal = [0.866025, 0.5, 0mm]);
+
+// ---------------------------------------------------------------------------
+// 4. Housing = blank - bores + ribs - bolt patterns - dowels - oil ports
+// ---------------------------------------------------------------------------
+let housing_core = boolean_subtract(base = blank, tool = bore_lower)
+    |> boolean_subtract(tool = bore_main)
+    |> boolean_subtract(tool = bore_seat)
+    |> boolean_union(tool = rib_0)
+    |> boolean_union(tool = rib_60)
+    |> boolean_union(tool = rib_120)
+    |> boolean_union(tool = rib_180)
+    |> boolean_union(tool = rib_240);
+
+let housing = boolean_union(base = housing_core, tool = rib_300)
+    |> pattern_circular(count = 8, pcd = mount_pcd, hole_diam = mount_hole_d,
+                        center = [0mm, 0mm, 0mm - flange_t - 1mm], depth = flange_t + 2mm)
+    |> pattern_circular(count = 12, pcd = joint_pcd, hole_diam = joint_hole_d,
+                        center = [0mm, 0mm, barrel_h - 1mm], depth = joint_t + 2mm)
+    |> drill_hole(center = [joint_pcd * 0.482963, joint_pcd * 0.129410, barrel_h - 1mm], diameter = dowel_d, depth = joint_t + 2mm,
+                  axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [0mm - joint_pcd * 0.482963, 0mm - joint_pcd * 0.129410, barrel_h - 1mm], diameter = dowel_d, depth = joint_t + 2mm,
+                  axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [barrel_r * 0.866025 + 8.660254mm, barrel_r * 0.5 + 5.0mm, oil_z], diameter = oil_d,
+                  depth = barrel_r + 10mm - main_bore_r + 2mm,
+                  axis = [0mm - 0.866025, 0mm - 0.5, 0mm])
+    |> drill_hole(center = [0mm, 0mm - (barrel_r + 8mm), drain_z], diameter = drain_d,
+                  depth = 45.0mm, axis = [0mm, 0.939693, 0mm - 0.342020])
+    |> fillet(target = edges(convex), radius = 4.0mm);

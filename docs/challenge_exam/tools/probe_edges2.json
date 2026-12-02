@@ -1,0 +1,7 @@
+[
+ {"op":"evaluate","file":"exam/models/probe_fillet_fail.aether","label":"fillet_fail"},
+ {"op":"export","kind":"stp","out":"exam/out/probe_fillet_fail.stp"},
+ {"op":"export","kind":"stl","out":"exam/out/probe_fillet_fail.stl"},
+ {"op":"mcp","name":"aether_audit_geometry_health","arguments":{}},
+ {"op":"mcp","name":"aether_export_manufacturing_bundle","arguments":{"part_name":"FilletFail","use_ap242":true}}
+]
