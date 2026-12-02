@@ -1,0 +1,155 @@
+=== T10.2 CATIA volume baseline library + kernel drift gate — evidence log ===
+branch: task/baselines-x   worktree: G:/newcad/.worktrees/baselines
+date: 2026-12-02T13:1x+08:00   host: Windows, Rust 1.99.0 (5f94df478 2026-08-27)
+scope: new test binary crates/aether-app/tests/catia_volume_regression.rs
+       + new fixture crates/aether-app/tests/fixtures/catia_volume_baselines.json
+(no src/, kernel, scripts, apps or CI file was modified; no Cargo.toml edit was needed — serde_json and
+ serde are already regular dependencies of aether-app and therefore available to its integration tests)
+
+### PHASE 0 — capture inputs copied from the Lead's main tree (exports/ is gitignored)
+$ mkdir -p exports/{chassis,turbofan,porsche911}
+$ for a in chassis turbofan porsche911; do cp /g/newcad/exports/$a/catia_import_report.json exports/$a/; done
+  chassis/catia_import_report.json    29574 B
+  turbofan/catia_import_report.json   22473 B
+  porsche911/catia_import_report.json 19260 B
+
+### PHASE 1 — fixture regeneration (Lead's committed normaliser, unmodified)
+$ python scripts/catia_volume_baselines.py --allow-failures
+[baselines] 82/82 parts (57 exact / 25 faceted), volume failures=1, run_complete=False
+  FAIL porsche911/09_Rear_Quarter_Body_Shell.stp: catia=48106342.1 aether=53837366.0251576 delta=11.9132% (tol 1.0%) status=VOLUME_MISMATCH
+[baselines] written -> G:\newcad\.worktrees\baselines\crates\aether-app\tests\fixtures\catia_volume_baselines.json
+
+fixture: crates/aether-app/tests/fixtures/catia_volume_baselines.json
+  worktree  48247 B  sha256 1f004c9142539bf0e0e6dd08688e26dc1e50c7a3ef1a4d0c803fb70cdf37e93a  (CRLF)
+  git blob  46778 B  sha256 45e4a40364b4958a39627264a5dddacb3fbf5d262767988ee20c2d752b4f8318  (LF)
+  (`core.autocrlf=true` and no .gitattributes: the Python normaliser writes CRLF on Windows, git stores
+   the LF-normalised blob; both parse to the identical document and serde_json accepts either)
+
+document contents (asserted by the test, not just printed):
+  totals.part_count        = 82          expected_part_count = 82   missing_by_assembly = {}
+  totals.exact_parts       = 57          (MANIFOLD_SOLID_BREP)
+  totals.faceted_parts     = 25          (FACETED_BREP)
+  totals.volume_failures   = 1           run_complete = false
+  per assembly: chassis 33 (17 exact / 16 faceted), turbofan 26 (22 / 4), porsche911 23 (18 / 5)
+  source report sha256: chassis 5b255be4..., turbofan 77546370..., porsche911 d5cda3dc...
+
+### PHASE 2 — the regression test
+crates/aether-app/tests/catia_volume_regression.rs (2 #[test] fns)
+
+cheap path (always runs, pure JSON):
+  * exactly 82 rows, totals.expected_part_count == 82, no duplicate part_id, part_id == assembly/step_file
+  * every row: finite positive aether_volume_mm3 and catia_volume_mm3, non-empty step_repr_kind
+  * per-assembly counts 33/26/23 and the 57 MANIFOLD_SOLID_BREP / 25 FACETED_BREP split match the rows
+  * every volume_pass row: volume_delta_pct <= volume_tol_pct
+  * exactly ONE failing row, allow-listed + numerically pinned (see PHASE 3)
+  * second test recomputes every derived field from the two raw volumes and every counter from the rows
+    (delta formula |catia-aether|/catia*100 rounded to 4 dp, tolerance 0.5 % analytic / 1.0 % faceted or
+    freeform, status, exact/faceted/mismatch/max-delta per assembly, totals, run_complete, report sha) —
+    so a hand-edited fixture is caught even if the regeneration script is never re-run
+
+expensive path (AETHER_VOLUME_BASELINE=1 only):
+  * rebuilds chassis + turbofan + porsche911 from the current public kernel API
+    (build_and_export_chassis / build_and_export_turbofan / build_and_export_porsche_911)
+    into a unique per-run temp directory (PID + ns timestamp) removed on success AND on panic
+  * every occurrence of a master part must agree on volume; unique-part counts must equal the build
+    report's own unique_step_files (33 / 26 / 23) and the fixture row set must match exactly
+  * drift gate: |rebuilt - fixture| / fixture <= 1e-9 for every one of the 82 parts
+  * failure message names the part, old volume, new volume and delta in ppm, and states that an
+    intentional geometry change must regenerate the fixture (never widen the tolerance)
+
+### PHASE 3 — known-failure allow-list entry (explicit, pinned — not a skip)
+porsche911/09_Rear_Quarter_Body_Shell.stp   built by exact_thicken_sheet_to_solid(...) in
+crates/aether-app/src/porsche911.rs (class-A thicken of the rear quarter shell)
+  CATIA  48,106,342.1 mm^3      AETHER 53,837,366.0251576 mm^3
+  volume_delta_pct  11.9132 %   volume_tol_pct 1.0 %   volume_pass = false
+asserted:
+  * the pinned part is the only failing row, status == VOLUME_MISMATCH, volume_delta_pct > volume_tol_pct
+  * step_repr_kind == MANIFOLD_SOLID_BREP  (cannot be "fixed" by reclassifying it as faceted)
+  * |volume_delta_pct - 11.9132| < 0.9     (the delta cannot silently move or be "fixed" unnoticed)
+  * volume_tol_pct == 1.0                  (the exception must describe the recorded defect)
+  * the expensive path additionally requires its aether_volume_mm3 to stay bit-identical at 1e-9
+
+### PHASE 4 — cheap path (gate command exactly as specified)
+$ cargo test -p aether-app --test catia_volume_regression
+running 2 tests
+test catia_volume_baseline_gate ... ok
+test fixture_totals_and_derived_gates_are_self_consistent ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  (wall: ~1.0 s including cargo; the binary itself is 0.00 s)
+
+$ cargo test -p aether-app --test catia_volume_regression -- --nocapture
+[catia_volume_regression] SKIPPED the kernel rebuild comparison: AETHER_VOLUME_BASELINE is unset.
+Rebuilding all 82 parts from the current kernel takes minutes of CPU, so it is opt-in; the
+fixture-integrity and CATIA-tolerance assertions above still ran. Set AETHER_VOLUME_BASELINE=1 to enable it.
+test result: ok. 2 passed; 0 failed; ... finished in 0.00s
+
+=> `cargo test --workspace` (var unset) stays fast: this binary contributes 0.00 s and never rebuilds.
+
+### PHASE 5 — expensive path, GREEN (AETHER_VOLUME_BASELINE=1)
+$ AETHER_VOLUME_BASELINE=1 cargo test -p aether-app --test catia_volume_regression -- --nocapture
+[catia_volume_regression] AETHER_VOLUME_BASELINE=1: rebuilding the chassis, turbofan and porsche911
+    assemblies from the current kernel into ...\tmp\aether_cad_catia_volume_baseline_<pid>_<ns>
+  (kernel log) Watertight warning on '18_Rear_Upright_LH': tri_boundary=3, ... signed_vol=1275935.23
+[catia_volume_regression]   chassis:   73 occurrences / 33 unique parts rebuilt in 197.8 s
+[catia_volume_regression]   turbofan:  104 occurrences / 26 unique parts rebuilt in  82.4 s
+[catia_volume_regression]   porsche911: 37 occurrences / 23 unique parts rebuilt in  55.9 s
+[catia_volume_regression] rebuild finished: 82 unique parts in 336.1 s
+[catia_volume_regression] drift gate PASSED: 82 parts reproduced within 1e-9 relative drift
+    (max |delta| = 0.000000 ppm) in 336.1 s
+test catia_volume_baseline_gate ... ok
+test fixture_totals_and_derived_gates_are_self_consistent ... ok
+test result: ok. 2 passed; 0 failed; ... finished in 336.11s
+real 5m36.432s
+
+=> the kernel is deterministic: every one of the 82 volumes is reproduced exactly (0.000000 ppm), so the
+   committed fixture is a true anchor for the current kernel. Temp scratch directory (~177 MB) was
+   removed by its Drop guard; nothing was left in %TEMP%.
+
+### PHASE 6 — negative control: the gate must FAIL on a sub-tolerance drift
+To prove the gate is not vacuous, the fixture was transiently edited to move ONE part's
+aether_volume_mm3 by exactly +0.001 % (chassis/01_Main_Floorpan_Tunnel.stp, 126307501.93425465 ->
+126308765.00927399), then the expensive path was re-run; the fixture was afterwards restored
+byte-identically (sha256 verified: 1f004c91... OK).
+
+$ AETHER_VOLUME_BASELINE=1 cargo test -p aether-app --test catia_volume_regression -- --nocapture
+test fixture_totals_and_derived_gates_are_self_consistent ... FAILED
+  chassis/01_Main_Floorpan_Tunnel.stp: stored volume_delta_pct 0.0006% but |catia-aether|/catia
+  recomputes to 0.0016495329416418372% (tolerance 0.0001%); the fixture was edited by hand or the
+  normaliser changed
+[catia_volume_regression]   chassis:   73 occurrences / 33 unique parts rebuilt in 197.7 s
+[catia_volume_regression]   turbofan:  104 occurrences / 26 unique parts rebuilt in  72.4 s
+[catia_volume_regression]   porsche911: 37 occurrences / 23 unique parts rebuilt in  54.8 s
+[catia_volume_regression] rebuild finished: 82 unique parts in 324.9 s
+test catia_volume_baseline_gate ... FAILED
+  KERNEL VOLUME DRIFT: 1/82 parts no longer reproduce the committed baseline (allowed relative drift is 1e-9):
+    chassis/01_Main_Floorpan_Tunnel.stp: fixture=126308765.009274006 mm^3,
+    rebuilt=126307501.934254646 mm^3, delta=-9.999900 ppm (1.000e-5 relative)
+  The fixture is a regression anchor: if this geometry change is intentional, regenerate it — re-export
+  the assemblies, re-run `scripts/catia_import_*.py`, then
+  `scripts/catia_volume_baselines.py --allow-failures` — and commit the new
+  crates/aether-app/tests/fixtures/catia_volume_baselines.json in the same change. Do not widen the
+  tolerance and do not skip this comparison.
+test result: FAILED. 0 passed; 2 failed; ... finished in 324.94s      exit code 101
+
+=> a 0.001 % volume move — 2 orders of magnitude below the tightest CATIA tolerance (0.5 %) — is caught by
+   both layers, and the message reports part + old volume + new volume + delta in ppm. The fixture was then
+   restored and PHASE 4 re-run green.
+
+### PHASE 7 — gates
+$ cargo fmt --all -- --check
+OK (no diff)
+
+$ cargo clippy -p aether-app --all-targets -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.29s
+exit 0 (no warnings; --all-targets includes the new test binary)
+
+### PHASE 8 — integration notes / residual work
+1. CI wiring is NOT done by this task (CI files are outside the T10.2 write scope). `.github/workflows/ci.yml`
+   currently runs `cargo test --workspace --no-fail-fast` with AETHER_VOLUME_BASELINE unset, i.e. the cheap
+   path only. To enforce the drift gate in CI, the baseline job must set `AETHER_VOLUME_BASELINE: "1"`
+   (expect ~6 min of CPU for the three rebuilds); recommend a separate `baseline-drift` job so the main
+   rust-check job stays fast.
+2. `run_complete: false` in the fixture is correct and asserted (one known failure). The fixture must not be
+   "cleaned" to true without fixing porsche911/09_Rear_Quarter_Body_Shell.stp.
+3. No src/ or kernel change was made to make any number match; the pinned 11.9132 % defect is carried
+   explicitly.
