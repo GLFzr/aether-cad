@@ -1,0 +1,189 @@
+# T9.3 — `chassis_boundary_eval` speed-up and concurrency fix
+
+Branch `task/testspeed-x`, worktree `G:/newcad/.worktrees/testspeed`.
+Base commit after rebase: `6ae0f38` (master with T9.1 + T11 + T12.1 + T13a merged).
+
+All numbers below are wall-clock measurements taken on this box (28 logical CPUs,
+32 GB RAM) with `TMP`/`TEMP` pinned to a private Windows path, `cargo` 1.99.0,
+`-j 6` for builds. The box was carrying 8 other agent worktrees compiling and
+testing concurrently during most runs, so absolute numbers are pessimistic and
+vary a few percent run to run.
+
+---
+
+## 1. Where the 192.99 s actually goes
+
+Method (no `src/` change, tests-only instrumentation):
+
+* `ChassisBuildReport` already records `build_ms` per master part — summed and
+  ranked below.
+* `build_and_export_chassis` writes its artefacts in a fixed code order, so the
+  NTFS last-write timestamps of the output tree give exact phase boundaries
+  (first `parts/*.stp` write = end of master construction, `*.svg` writes = end of
+  the HLR phase, unified `.stp` + manifest = end of the run).
+* Public sub-pipelines (`build_porsche911_exterior_bodies`,
+  `run_front_jounce_clearance_sweep`, `AnalyticalHlrEngine`,
+  `StepPart21Writer`) were timed in isolation to calibrate the remainder.
+
+Measured run: full pipeline **202.9 s** (single `#[test]`, one call to
+`build_and_export_chassis`).
+
+| phase (code order) | measured | needed by any assertion? |
+|---|---|---|
+| 33 master part constructions | **22.8 s** (11 %) | yes (C1 part metadata, C2 watertight) |
+| 33 per-part STEP compiles + writes (60 MiB) | ~1–3 s | **no** |
+| HLR drafts SVG (knuckle three-view + subframe section), ~57 s | **≈ 57 s** | **no — nothing reads the SVGs** |
+| assembly graph + mate solve + clash detection + 4 steer sweeps | **≈ 66 s** | yes (C2) |
+| Porsche 911 (992) exterior body construction (14 parts) | **53.4 s** | yes (C2 `car_body_fit_clashes == 0`) |
+| front jounce sweep (180-step crank-slider) | 0.2 ms | yes (C2) |
+| unified assembly STEP string (63.9 MiB) | ~3 s | **no — only `unified_step_bytes` is stored** |
+| manifest JSON | 0.06 s | no |
+
+Filesystem timeline from the same run (`ms after build start`):
+
+```
+first_write_s            =   22.80   (first parts/*.stp)
+parts_dir_last_write_s   =   23.89   (last of the 33 part STEP files)
+08_Front_Knuckle_ThreeView.svg   at 80.67   <-- 56.8 s spent here (HLR)
+04_Front_Subframe_SectionZ180.svg at 80.67
+Chassis_Suspension_Unified_Assembly.stp at 202.88   (63.9 MiB)
+chassis_assembly_manifest.json          at 202.88
+```
+
+Per-master-part `build_ms` (top of the ranking; all 33 sum to 22 800.6 ms):
+
+```
+CHS-RSB-06  3966.3   SUS-FKNL-08 2453.6   SUS-FKNR-09 2453.6
+SUS-RKNL-18 1847.0   SUS-RKNR-19 1847.0   CHS-FTB-05  1157.6
+BRK-ROT-30   987.9   CHS-FSB-04   877.4   SUS-FSPR-14  806.9
+SUS-RSPR-25  800.3   ARB-FRT-26   772.1   ARB-RER-27   658.2
+FST-M12-33   587.6   CHS-SIL-02   539.0   STR-RCK-15   409.7
+...  (every remaining master is < 400 ms)
+```
+
+**Conclusion of the profile:** the suite is not badly structured — it pays once
+for one monolithic library call, and ~60 s of that call (HLR SVG + unified STEP
+string + the 33 individual STEP writes) is work **no assertion consumes**. The
+remaining 140 s is unoptimised numeric code (BSP booleans, exact B-Rep, triangle
+clash tests, STEP float formatting) running in the default `dev` profile.
+
+### Product finding (routed to the Lead, not fixed here — it is `src/` work)
+
+`aether-app/src/chassis.rs` unconditionally does ~57 s of HLR/SVG drafting and
+~3 s of unified-STEP string compilation whose outputs no test asserts on. Making
+those two steps conditional (or moving them behind a reporting flag) would cut
+the *debug* suite by ~60 s with no assertion loss. This task did not touch
+`src/` — it is recorded here for a separate `src/` owner.
+
+---
+
+## 2. Root cause and the fix: unoptimized `dev` profile for the hot crates
+
+Experiment first (no file changed): `CARGO_PROFILE_DEV_OPT_LEVEL=2`
+(overrides the whole dev profile) →
+
+```
+cargo test -p aether-app --test chassis_boundary_eval
+test result: ok. 1 passed; ...; finished in 16.44s      (was 202.9 s)
+```
+
+So the gap is compiler optimisation, not test structure. Landed the narrowest
+version that keeps the win — package-scoped `opt-level = 2` in the root
+`Cargo.toml` (the `[profile.dev.package.*]` block at the end of that file):
+
+| package | why |
+|---|---|
+| `aether-kernel` | BSP booleans, exact B-Rep, HLR, STEP writer, springs/ARB (part construction + the wasted SVG phase) |
+| `aether-app` | chassis orchestration + Porsche 911 exterior bodies (53.4 s) |
+| `aether-assembly` | mate solver + triangle clash detection |
+| `aether-math` | NURBS/B-Rep math behind the kernel |
+| `nalgebra` | dense geometric kernels used by the mate/clash loops |
+
+Note: `nalgebra` is generic, so most of its code is monomorphised into the
+downstream crates; it is kept for the non-generic parts. It is the most
+expensive package to recompile, so it is the first candidate to drop if the
+cost/benefit is revisited.
+
+**Semantics:** `opt-level` is a code-generation setting. `debug-assertions` and
+`overflow-checks` remain enabled, and Rust never enables fast-math or FP
+contraction, so f64 arithmetic is IEEE-identical. Evidence that no number moved:
+the four `CHASSIS_PROBE_JSON` metric payloads (volumes, clearance, mate residual,
+vertex counts) printed by the suite are byte-identical between the two profiles,
+and every assertion (including T9.1's `error_findings.is_empty()` gate) passes in
+both. A full per-part `volume_mm3` dump-and-diff was prepared but not completed
+before the session pause — see §6.
+
+---
+
+## 3. Fixed `%TEMP%` concurrency defect (two instances)
+
+Both suites wrote into a *fixed* directory under `%TEMP%`, so two concurrent
+`cargo test` processes on one machine (two worktrees, or a second run started
+before the first finished) raced on the same files. That is the exact failure
+another agent hit: `write 01_Main_Floorpan_Tunnel.stp: 拒绝访问 (os error 5)`.
+
+| file | before | after |
+|---|---|---|
+| `tests/chassis_boundary_eval.rs` | `%TEMP%/aether_cad_chassis_test_eval` | `%TEMP%/aether_cad_chassis_test_eval-<pid>-<nanos>-<seq>` |
+| `tests/capability_boundary_eval.rs` | `%TEMP%/aether_cad_ssi_probes` | `%TEMP%/aether_cad_ssi_probes-<pid>-<nanos>-<seq>` |
+
+Both are now the shared `tests/support/mod.rs::ScratchDir` helper: a RAII guard
+that removes the whole tree on drop (also while unwinding out of a failed
+assertion), so nothing is left behind in `%TEMP%` and no two processes can
+collide.
+
+---
+
+## 4. Measured before → after (same commit `6ae0f38`, same box)
+
+| measurement | before (dev profile) | after (profile block) |
+|---|---|---|
+| `cargo test -p aether-app --test chassis_boundary_eval` | **192.99 s** | **15.12 s** (12.8×) |
+| `cargo test --workspace --no-fail-fast` wall | **290 s** | **41 s** (7.1×) |
+| tests passed / failed | 139 / 0 | 139 / 0 |
+| assertions removed / weakened / ignored | 0 | 0 |
+
+The 139-test count is identical in both profiles (T9.1 + T11 + T12.1 + T13a tests
+included; the T9.1 `error_findings.is_empty()` ERROR gate in
+`chassis_boundary_eval.rs` is preserved verbatim and still fires).
+
+First-compile cost of the change: switching the profile recompiles the five
+listed packages once — measured as the full rebuild of the chassis test target
+after the profile edit: **17.76 s** (`Finished test profile in 17.76s`, -j 6).
+A cold build from an empty target dir measured 20.3 s before the change; the
+added first-compile cost is in the low tens of seconds per worktree, paid once.
+`cargo build` of the apps benefits from the same optimisation.
+
+Numeric equivalence evidence available before the session pause: the four
+`CHASSIS_PROBE_JSON` payloads carry every profile-sensitive number the suite
+prints and are unchanged — e.g. `closed_ground_vol=152481.0 mm3`,
+`min_clearance=15.82 mm`, `mate residual=6.104e-04 mm`, `iters=14`,
+`dof_remaining=-8`, `solved_pose_correction=20.88 mm`,
+`porsche911_body_fit_clashes=0`. (Vertex counts differ from the pre-rebase run
+only because master's T9.1 seam welding changed them; that change is unrelated
+to this profile edit.) A full per-part dump/diff was prepared but not completed
+(§6).
+
+---
+
+## 5. Gates
+
+```
+cargo fmt --all -- --check                                  clean
+cargo clippy -p aether-app --all-targets -- -D warnings     clean
+cargo test -p aether-app --test chassis_boundary_eval       ok, 1 passed, 15.12 s
+cargo test --workspace --no-fail-fast                       ok, 139 passed / 0 failed, 41 s wall
+```
+
+Test names are unchanged (no test was renamed, moved or gated), and the test
+count is 139 in both profiles.
+
+## 6. Not completed at session pause
+
+* Per-part `volume_mm3` bit-exact dump/diff between the two profiles (harness was
+  written: `AETHER_DUMP_JSON` JSON dump of every part record + raw export tree
+  copy; not run to completion). Partial equivalence evidence in §2.
+* Per-package narrowing matrix (assembly / math / nalgebra marginals): the
+  landed set is the full measured-safe set, not the minimal set.
+* `--release`-only split and release-split CI job: intentionally not added —
+  the ≤ 90 s target was met in the normal debug `cargo test` run.

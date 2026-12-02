@@ -2,7 +2,11 @@ use aether_app::chassis::{build_and_export_chassis, ChassisSpec};
 use aether_kernel::mechanical_features::{helix_spring_brep, helix_spring_closed_ground_brep, sweep_ybc_tube_brep};
 use aether_kernel::step_io::StepPart21Writer;
 use nalgebra::Point3;
-use std::path::PathBuf;
+
+#[path = "support/mod.rs"]
+mod support;
+
+use support::ScratchDir;
 
 fn emit_chassis_probe(id: &str, domain: &str, status: &str, metric: &str, boundary: &str) {
     let payload = serde_json::json!({
@@ -17,8 +21,10 @@ fn emit_chassis_probe(id: &str, domain: &str, status: &str, metric: &str, bounda
 
 #[test]
 fn run_chassis_and_suspension_boundary_evaluation() {
-    let out_dir: PathBuf = std::env::temp_dir().join("aether_cad_chassis_test_eval");
-    let report = build_and_export_chassis(&out_dir).expect("Chassis build should succeed");
+    // Unique, self-cleaning scratch dir: concurrent `cargo test` processes on the
+    // same machine must never share an export path (see `tests/support/mod.rs`).
+    let out_dir = ScratchDir::new("aether_cad_chassis_test_eval");
+    let report = build_and_export_chassis(out_dir.path()).expect("Chassis build should succeed");
 
     // C1: Multi-Axis Forged Upright Castings & Exact B-Rep Preservation
     let fk = report.parts.iter().find(|p| p.part_number == "SUS-FKNL-08").unwrap();
@@ -245,6 +251,7 @@ fn run_chassis_and_suspension_boundary_evaluation() {
         "YBC 弯管升级为解析 CYLINDRICAL_SURFACE + TOROIDAL_SURFACE + PLANE 分段拓扑，并开启 DFM-TUBE-002 (CLR < 1.25×OD) 过急弯折自动阻断",
     );
 
-    // Clean temporary test directory so workspace stays clean
-    let _ = std::fs::remove_dir_all(out_dir);
+    // `out_dir` is a ScratchDir: dropping it here (and also while unwinding from a
+    // failed assertion) removes the whole per-process export directory, so the
+    // workspace/temp stays clean and no run can clobber another run's files.
 }
