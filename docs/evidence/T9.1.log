@@ -19,7 +19,7 @@ unless TEMP/TMP are relocated into the worktree (the sandbox allows writes there
 This is an environment workaround only; no repository file depends on it. The failure is
 reproducible without it and disappears with it (same binary, same working tree).
 
-Verbose diagnostics above are from the committed regression test:
+Verbose diagnostics below are from the committed regression test:
 
   cargo test -p aether-app --lib watertight -- --nocapture
 
@@ -127,6 +127,13 @@ wall share one half-edge each, and the slit disappears.
     after  fix  -- --build-turbofan           : 0   (26 unique parts, exit 0)
     after  fix  -- --build-porsche911         : 0   (23 unique parts, exit 0)
     total unique parts 33 + 26 + 23 = 82, all `all_watertight = true`.
+
+    Final-tree re-verification on the committed HEAD (all four commits applied):
+      $ cargo run -q -p aether-app -- --build-chassis
+      exit 0, 194 s
+      "Built 992 Chassis & Suspension: 73 components across 33 unique STEP AP242 parts
+       | exact_brep=17/33 | watertight=true | unified=66542883B"
+      $ grep -c "Watertight warning" <log>   ->  0
 
 4.3 Per-part volume drift caused by the weld-tolerance change (33 chassis parts)
     Baseline and fixed manifests were both produced with `--build-chassis` in this
