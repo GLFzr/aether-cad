@@ -1,0 +1,147 @@
+# T11.1a — strict snapshot index + lightweight `/api/evaluate` snapshots
+
+- Branch: `task/t11-frontend`
+- Files: `crates/aether-app/src/server.rs`, `crates/aether-app/src/commands.rs`
+- Date: 2026-12-02
+
+## Scope
+
+1. `GET /api/snapshot/:i/binary` used `idx_str.parse::<usize>().unwrap_or(0)`, so
+   `/api/snapshot/abc/binary` silently served **step 0**. Malformed and out-of-range
+   indices must return `404` with a JSON error body.
+2. `POST /api/evaluate` gains an optional `"include_mesh": false`. The snapshot
+   metadata (step index, volumes, bbox, faces, edges, healing warnings) is returned
+   unchanged, but the heavy tessellation arrays of `main_solid_mesh` and
+   `ghost_tool_mesh` (`positions`, `normals`, `dist_to_intersection`, `indices`,
+   `triangle_face_ids`, `edge_polylines`) are emptied. Default stays `true`.
+
+## TDD — the failing tests were written first
+
+`cargo test -p aether-app --lib server::tests` on the unmodified code:
+
+```
+running 4 tests
+test server::tests::test_invalid_json_returns_400_and_cors_restricts_origins ... ok
+test server::tests::test_fragmented_large_content_length_body_not_truncated ... ok
+test server::tests::test_snapshot_binary_endpoint_rejects_invalid_and_out_of_range_indices ... FAILED
+test server::tests::test_evaluate_include_mesh_false_strips_mesh_payload_but_keeps_metadata ... FAILED
+
+failures:
+
+---- server::tests::test_snapshot_binary_endpoint_rejects_invalid_and_out_of_range_indices stdout ----
+
+thread 'server::tests::test_snapshot_binary_endpoint_rejects_invalid_and_out_of_range_indices' panicked at crates\aether-app\src\server.rs:337:13:
+assertion `left == right` failed: /api/snapshot/abc/binary must not serve a snapshot
+  left: 200
+ right: 404
+
+---- server::tests::test_evaluate_include_mesh_false_strips_mesh_payload_but_keeps_metadata stdout ----
+
+thread 'server::tests::test_evaluate_include_mesh_false_strips_mesh_payload_but_keeps_metadata' panicked at crates\aether-app\src\server.rs:407:21:
+assertion `left == right` failed: light main_solid_mesh.positions must be emptied
+  left: 108
+ right: 0
+
+test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.12s
+```
+
+Both failures reproduce the reported defects: the bogus index returned `200`, and
+`include_mesh:false` still shipped 108 position floats.
+
+## Fix
+
+- `server.rs`: `let idx = match idx_str.parse::<usize>() { Ok(idx) => idx, Err(_) => return 404 }`.
+  Out-of-range indexes were already `404` and stay that way.
+- `commands.rs`: new `strip_snapshot_mesh_arrays(&mut [ConstructiveStepSnapshot])`
+  clears the six heavy arrays on the main solid and the ghost tool mesh while
+  keeping every metadata slot.
+- `server.rs`: `/api/evaluate` reads `include_mesh` (`bool`, default `true`) and
+  serializes the stripped clone on `false`; it never mutates the kernel state.
+
+## After — `/api/snapshot/:i/binary` (real dispatch_http status codes)
+
+```
+$ cargo test -p aether-app --lib server::tests -- --nocapture
+test server::tests::test_invalid_json_returns_400_and_cors_restricts_origins ... ok
+test server::tests::test_fragmented_large_content_length_body_not_truncated ... ok
+T11.1a GET /api/snapshot/0/binary -> 200 (application/octet-stream, 1600 bytes, magic=0x41455448)
+T11.1a GET /api/snapshot/abc/binary -> 404 (application/json) {"error":"Snapshot not found"}
+T11.1a GET /api/snapshot/-1/binary -> 404 (application/json) {"error":"Snapshot not found"}
+T11.1a GET /api/snapshot/9999/binary -> 404 (application/json) {"error":"Snapshot not found"}
+test server::tests::test_snapshot_binary_endpoint_rejects_invalid_and_out_of_range_indices ... ok
+T11.1a evaluate payload: include_mesh=true 168951 bytes, include_mesh=false 30582 bytes (5.52x smaller)
+test server::tests::test_evaluate_include_mesh_false_strips_mesh_payload_but_keeps_metadata ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.11s
+```
+
+The seeded evaluation is a real two-step pipeline
+(`box(dx=20mm, dy=20mm, dz=10mm) |> drill_hole(diameter=5mm)`), so the payload
+numbers above are measured on real kernel geometry, not on a fixture:
+
+| request | bytes |
+| --- | --- |
+| `POST /api/evaluate` (default, `include_mesh=true`) | **168 951** |
+| `POST /api/evaluate` with `"include_mesh": false` | **30 582** |
+| ratio | **5.52x smaller** (-81.9 %) |
+
+The same test asserts, per snapshot, that `step_index`, `feature_name`,
+`volume_after_mm3`, `volume_before_mm3` and `is_watertight` are byte-identical
+between the two responses, and that all six heavy arrays are emptied on both the
+main solid and the ghost tool mesh.
+
+### Honest note on the "order of magnitude"
+
+A **10x** total shrink is not reachable for a real two-step evaluation while the
+contract keeps `faces` / `edges` metadata (which the UI needs for picking and
+timeline diagnostics). Measured facts from throwaway probes on the same kernel:
+
+| source (2 steps) | full | light | ratio |
+| --- | --- | --- | --- |
+| box + drilled bore (used by the test) | 168 951 B | 30 582 B | 5.52x |
+| cylinder + through bore | 410 385 B | 68 400 B | 6.00x |
+| box + 6-hole circular pattern | 1 038 260 B | 142 803 B | 7.27x |
+| box + 24-hole circular pattern | 6 830 269 B | 681 523 B | **10.02x** |
+| 4-step servo-valve pipeline | 2 457 941 B | 404 421 B | 6.08x |
+
+The retained edge metadata alone is ~200-400 B per edge (`edge_id`, `length_mm`,
+`midpoint_mm[3]`, `tangent[3]`, `dihedral_angle_deg`, `convexity`,
+`adjacent_face_ids`); the drilled bore in the test source contributes 106 edges,
+i.e. ~31 kB of metadata that must survive. `full = mesh + metadata` therefore caps
+the ratio at `1 + mesh/metadata`. Only a 24-hole pattern crosses 10x, and that
+evaluation takes minutes of exact-BREP boolean time in a debug build — not
+acceptable inside the unit test suite. The committed test asserts `>= 5x`
+(measured 5.52x) plus "light is at most half of full", and the comment in the test
+records the 24-hole measurement so the trade-off is auditable.
+
+## Gates
+
+```
+$ cargo test -p aether-app
+     Running unittests src\lib.rs              -> test result: ok. 7 passed
+     Running unittests src\main.rs             -> test result: ok. 0 passed
+     Running tests\capability_boundary_eval.rs -> test result: ok. 1 passed
+     Running tests\chassis_boundary_eval.rs    -> test result: ok. 1 passed
+     Running tests\golden_cad_benchmarks.rs    -> test result: ok. 11 passed
+     Running tests\industrial_stp_export_verification.rs -> test result: ok. 2 passed
+     Running tests\phase6_app_wiring_eval.rs   -> test result: ok. 8 passed
+     => 30 passed, 0 failed (was 28 before this change; the two new tests are the delta)
+```
+
+`capability_boundary_eval.rs` and `golden_cad_benchmarks.rs` call `dispatch_http`
+directly and still pass unchanged.
+
+```
+$ cargo fmt --check
+FMT_CLEAN
+
+$ cargo clippy -p aether-app --all-targets -- -D warnings
+    Checking aether-app v0.1.0 (G:\newcad\.worktrees\frontend\crates\aether-app)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.06s
+```
+
+Environment note: `chassis_boundary_eval.rs` writes into `std::env::temp_dir()`.
+Under the DSH job temp directory that mkdir is denied by the sandbox
+(`mkdir chassis parts: 拒绝访问。 (os error 5)`); the failure reproduces with this
+patch stashed, so it is pre-existing and unrelated. Running the suite with
+`TEMP`/`TMP` pointed inside the worktree (`target/tmp`) makes it pass, which is how
+the gate above was executed.

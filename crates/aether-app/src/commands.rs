@@ -1,4 +1,4 @@
-use aether_contracts::ConstructiveStepSnapshot;
+use aether_contracts::{ConstructiveStepSnapshot, TessellatedSolidContract};
 use bytemuck::{Pod, Zeroable};
 
 /// 64-byte aligned Zero-Copy Binary Mesh Header for Tauri / WebSocket IPC.
@@ -21,6 +21,32 @@ pub struct BinaryMeshPacketHeader {
 }
 
 const _: () = assert!(std::mem::size_of::<BinaryMeshPacketHeader>() == 64);
+
+/// Clear every heavy tessellation array of one solid while keeping its metadata slot.
+fn clear_mesh_arrays(mesh: &mut TessellatedSolidContract) {
+    mesh.positions.clear();
+    mesh.normals.clear();
+    mesh.dist_to_intersection.clear();
+    mesh.indices.clear();
+    mesh.triangle_face_ids.clear();
+    mesh.edge_polylines.clear();
+}
+
+/// Strip the heavy `TessellatedSolidContract` arrays from a snapshot timeline.
+///
+/// Used by `POST /api/evaluate` when the caller passes `"include_mesh": false`:
+/// the constructive metadata (step index, volumes, bbox, faces, edges, healing
+/// warnings) stays intact so the timeline UI still works, while the bulk mesh
+/// payload is dropped because the client pulls each step on demand from
+/// `GET /api/snapshot/:i/binary`.
+pub fn strip_snapshot_mesh_arrays(snapshots: &mut [ConstructiveStepSnapshot]) {
+    for snap in snapshots.iter_mut() {
+        clear_mesh_arrays(&mut snap.main_solid_mesh);
+        if let Some(ghost) = snap.ghost_tool_mesh.as_mut() {
+            clear_mesh_arrays(ghost);
+        }
+    }
+}
 
 pub fn pack_snapshot_to_binary_buffer(snap: &ConstructiveStepSnapshot) -> Vec<u8> {
     let m = &snap.main_solid_mesh;
