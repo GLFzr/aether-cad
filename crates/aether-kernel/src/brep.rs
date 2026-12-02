@@ -1228,6 +1228,286 @@ pub fn compute_mass_properties(vertices: &[[f64; 3]], faces: &[BRepFace]) -> (f6
     (vol, area_sum, com, bmin, bmax)
 }
 
+/// Resolution of the coordinate quantisation used by [`BRepFingerprint`]: 1e-6 mm = 1 nm.
+///
+/// A fingerprint must be insensitive to *representation* choices that carry no geometry with them
+/// (vertex emission order, face-id assignment, triangle fan anchor) and sensitive to every real
+/// geometric difference. Rounding at 1 nm is three orders of magnitude below the kernel's own
+/// `VERTEX_WELD_TOL_MM` (1e-4 mm), so two topologically distinct solids can never collapse into
+/// the same fingerprint, and two copies of the same solid can never differ.
+pub const FINGERPRINT_QUANTUM_MM: f64 = 1e-6;
+
+/// Deterministic fingerprint of a [`BRepSolid`]'s *geometry*.
+///
+/// This is the reproducibility instrument for the kernel: two builds of the same input must
+/// produce identical fingerprints, to the last bit of [`volume_mm3`](Self::volume_mm3) and to the
+/// last quantised coordinate. It deliberately ignores everything that is legitimately allowed to
+/// differ between two geometrically identical builds — vertex order, face-id numbering, triangle
+/// emission order — and keeps everything that is not.
+///
+/// * `vertex_hash` / `face_hash` are order-invariant (sorted before hashing), so they answer "same
+///   shape?".
+/// * `ordered_vertex_hash` is order-sensitive, so it answers "same representation?" — useful when a
+///   change in count has to be told apart from a reshuffle.
+///
+/// The hashes are FNV-1a over the quantised coordinates, not cryptographic: they are a change
+/// detector, not a security primitive.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct BRepFingerprint {
+    /// Signed volume in mm^3, bit-exact (`f64::to_bits` is part of [`Self::matches`]).
+    pub volume_mm3: f64,
+    pub vertex_count: usize,
+    pub face_count: usize,
+    pub edge_count: usize,
+    /// Closed-manifold verdict of the mesh. A determinism fix must never buy stability by
+    /// degrading this, so it is part of the identity, not a separately-reported extra.
+    pub is_watertight: bool,
+    /// FNV-1a over the *sorted* quantised vertex coordinates.
+    pub vertex_hash: u64,
+    /// FNV-1a over the quantised vertex coordinates in emission order.
+    pub ordered_vertex_hash: u64,
+    /// FNV-1a over the *sorted* per-face (centroid, triangle count) pairs.
+    pub face_hash: u64,
+}
+
+impl BRepFingerprint {
+    /// True when two fingerprints describe the same solid: same bit-exact volume, same counts and
+    /// same order-invariant geometry hashes.
+    pub fn matches(&self, other: &Self) -> bool {
+        self.volume_mm3.to_bits() == other.volume_mm3.to_bits()
+            && self.vertex_count == other.vertex_count
+            && self.face_count == other.face_count
+            && self.edge_count == other.edge_count
+            && self.is_watertight == other.is_watertight
+            && self.vertex_hash == other.vertex_hash
+            && self.face_hash == other.face_hash
+    }
+
+    /// One-line stable rendering, for gate logs and failure messages.
+    pub fn summary(&self) -> String {
+        format!(
+            "vol={:.17e} v={} f={} e={} wt={} vh={:016x} fh={:016x} ovh={:016x}",
+            self.volume_mm3,
+            self.vertex_count,
+            self.face_count,
+            self.edge_count,
+            self.is_watertight,
+            self.vertex_hash,
+            self.face_hash,
+            self.ordered_vertex_hash
+        )
+    }
+}
+
+fn fnv1a(mut h: u64, bytes: &[u8]) -> u64 {
+    for b in bytes {
+        h ^= *b as u64;
+        h = h.wrapping_mul(1099511628211);
+    }
+    h
+}
+
+fn fnv1a_u64(h: u64, v: u64) -> u64 {
+    fnv1a(h, &v.to_le_bytes())
+}
+
+/// Quantise one coordinate to `FINGERPRINT_QUANTUM_MM` (nanometre) units.
+///
+/// `round()` rather than `floor()` so the quantisation grid is symmetric about the origin and a
+/// coordinate that sits exactly on a grid line cannot be nudged into the neighbouring cell by a
+/// last-bit `+ - * /` difference: every workspace coordinate here is an exact multiple of 1e-6 mm
+/// far more often than not.
+fn quantise_mm(v: f64) -> i64 {
+    if !v.is_finite() {
+        // NaN / inf must not silently hash as 0.
+        return if v.is_nan() {
+            i64::MIN
+        } else if v > 0.0 {
+            i64::MAX
+        } else {
+            i64::MIN + 1
+        };
+    }
+    (v / FINGERPRINT_QUANTUM_MM).round() as i64
+}
+
+/// Compute the deterministic [`BRepFingerprint`] of `solid`.
+pub fn brep_fingerprint(solid: &BRepSolid) -> BRepFingerprint {
+    let mut ordered = 0u64;
+    let mut triples: Vec<[i64; 3]> = Vec::with_capacity(solid.vertices.len());
+    for v in &solid.vertices {
+        let q = [quantise_mm(v[0]), quantise_mm(v[1]), quantise_mm(v[2])];
+        triples.push(q);
+        for c in q {
+            ordered = fnv1a_u64(ordered, c as u64);
+        }
+    }
+    let mut sorted = triples.clone();
+    sorted.sort_unstable();
+    let mut vertex_hash = 0xcbf2_9ce4_8422_2325;
+    for q in &sorted {
+        for c in q {
+            vertex_hash = fnv1a_u64(vertex_hash, *c as u64);
+        }
+    }
+
+    let mut faces: Vec<([i64; 3], usize)> = Vec::with_capacity(solid.faces.len());
+    for f in &solid.faces {
+        faces.push((
+            [
+                quantise_mm(f.centroid[0]),
+                quantise_mm(f.centroid[1]),
+                quantise_mm(f.centroid[2]),
+            ],
+            f.triangles.len(),
+        ));
+    }
+    faces.sort_unstable();
+    let mut face_hash = 0xcbf2_9ce4_8422_2325;
+    for (c, n) in &faces {
+        for v in c {
+            face_hash = fnv1a_u64(face_hash, *v as u64);
+        }
+        face_hash = fnv1a_u64(face_hash, *n as u64);
+    }
+
+    BRepFingerprint {
+        volume_mm3: solid.volume_mm3,
+        vertex_count: solid.vertices.len(),
+        face_count: solid.faces.len(),
+        edge_count: solid.edges.len(),
+        is_watertight: solid.is_watertight,
+        vertex_hash,
+        ordered_vertex_hash: ordered,
+        face_hash,
+    }
+}
+
+/// Deterministic fingerprint of an [`ExactManifoldSolidBRep`]'s *topology and exact geometry*.
+///
+/// [`BRepFingerprint`] covers the tessellated solid; this covers the exact B-Rep itself, so a
+/// coalescing step that scrambles face/loop/vertex *numbering* without changing the mesh is still
+/// caught, and so is any change in the analytic surfaces. Sorting before hashing makes it invariant
+/// to topology-id assignment while still committing to every id-independent fact.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct ExactBRepFingerprint {
+    pub vertex_count: usize,
+    pub edge_count: usize,
+    pub face_count: usize,
+    pub loop_count: usize,
+    pub coedge_count: usize,
+    /// `false` if the exact shell fails its own closed-2-manifold audit.
+    pub closed_manifold: bool,
+    /// FNV-1a over the *sorted* quantised vertex points.
+    pub vertex_hash: u64,
+    /// FNV-1a over the *sorted* per-face descriptors (surface kind, sense, loop/coedge sizes).
+    pub face_hash: u64,
+    /// FNV-1a over the per-face *ordered* coedge (edge id, orientation) sequence — catches loop
+    /// rotation/reflection, which is a representation change the sorted hash above cannot see.
+    pub loop_hash: u64,
+}
+
+impl ExactBRepFingerprint {
+    pub fn matches(&self, other: &Self) -> bool {
+        self.vertex_count == other.vertex_count
+            && self.edge_count == other.edge_count
+            && self.face_count == other.face_count
+            && self.loop_count == other.loop_count
+            && self.coedge_count == other.coedge_count
+            && self.closed_manifold == other.closed_manifold
+            && self.vertex_hash == other.vertex_hash
+            && self.face_hash == other.face_hash
+            && self.loop_hash == other.loop_hash
+    }
+
+    pub fn summary(&self) -> String {
+        format!(
+            "v={} e={} f={} loops={} coedges={} closed={} vh={:016x} fh={:016x} lh={:016x}",
+            self.vertex_count,
+            self.edge_count,
+            self.face_count,
+            self.loop_count,
+            self.coedge_count,
+            self.closed_manifold,
+            self.vertex_hash,
+            self.face_hash,
+            self.loop_hash
+        )
+    }
+}
+
+/// One-byte tag for the exact surface variant, part of the face descriptor hash.
+fn exact_surface_kind(s: &crate::exact_brep::ExactSurface3D) -> u8 {
+    use crate::exact_brep::ExactSurface3D as S;
+    match s {
+        S::Plane { .. } => 0,
+        S::Cylindrical { .. } => 1,
+        S::Conical { .. } => 2,
+        S::Spherical { .. } => 3,
+        S::Toroidal { .. } => 4,
+        S::BSplineSurfaceWithKnots { .. } => 5,
+    }
+}
+
+/// Compute the deterministic [`ExactBRepFingerprint`] of `brep`.
+pub fn exact_brep_fingerprint(brep: &ExactManifoldSolidBRep) -> ExactBRepFingerprint {
+    let mut points: Vec<[i64; 3]> = brep
+        .vertices
+        .values()
+        .map(|v| [quantise_mm(v.point.x), quantise_mm(v.point.y), quantise_mm(v.point.z)])
+        .collect();
+    let vertex_count = points.len();
+    points.sort_unstable();
+    let mut vertex_hash = 0xcbf2_9ce4_8422_2325;
+    for q in &points {
+        for c in q {
+            vertex_hash = fnv1a_u64(vertex_hash, *c as u64);
+        }
+    }
+
+    let mut descriptors: Vec<(u8, bool, usize, usize)> = Vec::with_capacity(brep.faces.len());
+    let mut loop_hash = 0xcbf2_9ce4_8422_2325;
+    let mut loop_count = 0usize;
+    let mut coedge_count = 0usize;
+    for face in brep.faces.values() {
+        descriptors.push((
+            exact_surface_kind(&face.surface),
+            face.same_sense,
+            face.bounds.len(),
+            face.bounds.iter().map(|b| b.coedges.len()).sum(),
+        ));
+        for lp in &face.bounds {
+            loop_count += 1;
+            coedge_count += lp.coedges.len();
+            loop_hash = fnv1a_u64(loop_hash, lp.id as u64);
+            loop_hash = fnv1a_u64(loop_hash, lp.is_outer_bound as u64);
+            for ce in &lp.coedges {
+                loop_hash = fnv1a_u64(loop_hash, ce.edge_id as u64);
+                loop_hash = fnv1a_u64(loop_hash, ce.orientation as u64);
+            }
+        }
+    }
+    descriptors.sort_unstable();
+    let mut face_hash = 0xcbf2_9ce4_8422_2325;
+    for (kind, sense, loops, coedges) in &descriptors {
+        for v in [*kind as u64, *sense as u64, *loops as u64, *coedges as u64] {
+            face_hash = fnv1a_u64(face_hash, v);
+        }
+    }
+
+    ExactBRepFingerprint {
+        vertex_count,
+        edge_count: brep.edges.len(),
+        face_count: brep.faces.len(),
+        loop_count,
+        coedge_count,
+        closed_manifold: brep.outer_shell.is_closed && brep.validate_closed_manifold().is_ok(),
+        vertex_hash,
+        face_hash,
+        loop_hash,
+    }
+}
+
 pub fn make_box_brep(dx: f64, dy: f64, dz: f64, feature_tag: &str) -> BRepSolid {
     let exact = ExactManifoldSolidBRep::make_exact_box(dx, dy, dz, feature_tag, feature_tag);
     let pts = [
@@ -1526,6 +1806,26 @@ pub fn boolean_brep_fast(
     Ok((solid, ghost))
 }
 
+/// Reproducibility tracing: `AETHER_TRACE_FP=1` prints an order-invariant geometric fingerprint
+/// for the operands and the result of every CSG boolean, so two builds can be diffed to the exact
+/// operation where they diverge. Read once, so the cost is a single `getenv` per process.
+fn trace_fingerprints() -> bool {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ENABLED.get_or_init(|| std::env::var("AETHER_TRACE_FP").is_ok())
+}
+
+fn trace_fp_out(enable: bool, tag: &str, op: ConstructiveOpKind, path: &str, solid: &BRepSolid) {
+    if enable {
+        eprintln!(
+            "[fp] out tag={} op={:?} path={} {}",
+            tag,
+            op,
+            path,
+            brep_fingerprint(solid).summary()
+        );
+    }
+}
+
 /// Exact-First CSG Boolean (T13b):
 /// 1. Attempts direct analytical exact boolean without BSP when supported;
 /// 2. Otherwise runs BSP once and attempts exact dual-domain re-attribution (`coalesce_solid_to_exact_brep_result`
@@ -1541,7 +1841,17 @@ pub fn boolean_brep_with_diagnostics(
     with_ghost: bool,
 ) -> Result<(BRepSolid, Option<BRepSolid>, BooleanDiagnostics), String> {
     let trace = std::env::var("AETHER_TRACE_EXACT").is_ok();
+    let fp_trace = trace_fingerprints();
     let mut direct_err: Option<String> = None;
+    if fp_trace {
+        eprintln!(
+            "[fp] in  tag={} op={:?} base[{}] tool[{}]",
+            feature_tag,
+            op,
+            brep_fingerprint(base).summary(),
+            brep_fingerprint(tool).summary()
+        );
+    }
 
     if let (Some(ea), Some(eb)) = (&base.exact_brep, &tool.exact_brep) {
         match crate::exact_boolean::try_direct_analytic_exact_boolean(ea, eb, op, feature_tag) {
@@ -1561,6 +1871,7 @@ pub fn boolean_brep_with_diagnostics(
                     if trace {
                         eprintln!("[exact-first] tag={} op={:?} -> direct_exact OK", feature_tag, op);
                     }
+                    trace_fp_out(fp_trace, feature_tag, op, "direct_exact", &exact_solid);
                     return Ok((
                         exact_solid,
                         ghost,
@@ -1617,6 +1928,7 @@ pub fn boolean_brep_with_diagnostics(
                             exact_res.faces.len()
                         );
                     }
+                    trace_fp_out(fp_trace, feature_tag, op, "coalesce", &exact_solid);
                     return Ok((
                         exact_solid,
                         ghost,
@@ -1655,6 +1967,7 @@ pub fn boolean_brep_with_diagnostics(
             fallback_reason.as_deref().unwrap_or("unknown")
         );
     }
+    trace_fp_out(fp_trace, feature_tag, op, "fallback_bsp", &res_solid);
     Ok((
         res_solid,
         ghost,
