@@ -1074,8 +1074,17 @@ fn refine_curved_triangles_to_chord_tolerance(
         }
 
         // Bisect every interior edge whose chord still leaves the surface by more than `tol_mm`.
+        //
+        // The edge set comes from a `HashMap`, whose iteration order is randomised per instance.
+        // Two things downstream depend on that order and neither may: the order in which the new
+        // midpoint vertices are appended (i.e. the vertex numbering of the face) and, once
+        // `EXACT_TESSELLATION_REFINE_TRI_CAP` is reached, *which* edges are still refined at all.
+        // Sorting the keys by (a, b) makes the refinement a pure function of the triangulation.
         let mut split_of: HashMap<(usize, usize), usize> = HashMap::new();
-        for (&key, &count) in edge_use.iter() {
+        let mut edge_keys: Vec<(usize, usize)> = edge_use.keys().copied().collect();
+        edge_keys.sort_unstable();
+        for key in edge_keys {
+            let count = edge_use[&key];
             if count != 2 {
                 continue; // boundary (or non-manifold) edge: owned by the adjacent face too
             }

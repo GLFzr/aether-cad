@@ -1,0 +1,311 @@
+T-DETERMINISM — same source, same geometry: rooting out hash-order non-determinism in the
+exact-boolean / coalescing / tessellation pipeline
+
+Worktree:  G:/newcad/.worktrees/det     Branch: task/determinism     Base: a75e353
+Defect:    the same source built twice produced a different solid. Materially so: the Porsche 911
+           monocoque moved 127,000 mm^3 (4.94e-4 relative) between two runs of one binary, and the
+           chassis steering-rack housing moved 0.26 % (rel 2.59e-3).
+Status:    FIXED. All 82 parts / 3 assemblies are bit-reproducible: bit-exact volumes, identical
+           vertex/face counts, and byte-identical exported STEP files, across independent processes.
+
+==================================================================================================
+1. REPRODUCER (fails on the unfixed kernel, passes after the fix)
+==================================================================================================
+New test: crates/aether-kernel/tests/boolean_determinism.rs
+
+It rebuilds the exact chain of the Porsche 911 "01_Chassis_Monocoque" using kernel API only
+(make_box_brep + translate_brep_solid + boolean_brep_fast x3 + apply_chamfer_geometry), which is
+the same code path the app takes in crates/aether-app/src/porsche911.rs:1295-1340:
+
+    floorpan box 3660 x 1120 x 46  @ [480,-560,120]
+    union  tunnel 1950 x 190 x 120
+    union  front firewall 85 x 1100 x 150
+    union  rear bulkhead  85 x 1100 x 175
+    chamfer r=10 on {Convex edges, AxisExtreme axis=[0,0,-1] top_k=4}
+
+The three unions are the exact-first path (coalesce_solid_to_exact_brep_result); the chamfer's four
+cutter subtractions are the BSP *fallback* path, because the cutter solid carries no exact B-Rep, so
+boolean_brep_with_diagnostics reports ERR_OPERAND_MISSING_EXACT_BREP and falls back.
+
+Two assertions:
+  * repeated_builds_in_one_process_are_identical — two builds in one process. NOTE: this mode is
+    also a reliable detector, because Rust's `RandomState` is seeded per HashMap *instance*, not
+    only per process, so a second build in the same process gets fresh hash orders too.
+  * builds_in_fresh_processes_are_identical — the real thing: the test re-executes its own binary
+    twice (std::process::Command on current_exe(), --exact <name> --nocapture, AETHER_DET_REPRO_CHILD=1)
+    and requires the fingerprints of all three processes to be textually identical.
+
+Comparison unit: aBRepFingerprint / ExactBRepFingerprint (see §5).
+
+--- 1a. RED on the unfixed kernel (exact_boolean.rs / exact_tessellator.rs at a75e353) -----------
+Captured with `cargo test -j 1 -p aether-kernel --test boolean_determinism -- --nocapture`;
+raw output preserved in tmp/red_raw.txt of the worktree during the run. Abridged:
+
+  in-process repeat (left = build 1, right = build 2, SAME process):
+    union-exact  v=106 e=126 f=23 loops=24 coedges=252 closed=true
+                 vh=f928dde75479d1f2 fh=c038316dfeeac72c lh=b4ad33ec2f9533dc
+                 vol 2.57623899999999851e8
+    union-exact  v=108 e=128 f=23 loops=24 coedges=256 closed=true
+                 vh=b06d63277cdfc0e1 fh=14e20ba41063f7ae lh=25ca07386899e09c
+                 vol 2.57623900000000030e8          <-- two extra vertices AND two extra edges in
+                                                        the coalesced exact B-Rep
+    chamfered    vol=2.57200683333333492e8 v=173 f=22 e=191
+    chamfered    vol=2.57200600000000119e8 v=174 f=22 e=194
+
+  fresh process 1 vs fresh process 2:
+    union-exact  v=106 ... vh=f928dde75479d1f2 lh=adb2aeaf90f93b5c  vol 2.57623899999999881e8
+    union-exact  v=106 ... vh=3206562f0f6b3b33 lh=29b89575d7725ddc  vol 2.57623900000000000e8
+                 ^ same topology, different quantised vertex positions (vh = 1 nm grid)
+    chamfered    vol=2.57327683333334655e8 v=170 f=22 e=191
+    chamfered    vol=2.57327683333333522e8 v=163 f=22 e=185
+
+  => `cargo test -p aether-kernel --test boolean_determinism` FAILS (2 failed / 0 passed).
+
+--- 1b. The same defect at assembly level, measured on the pre-fix binary ------------------------
+`aether-app --build-{chassis,turbofan,porsche911}`, 3 runs each, same binary, separate processes
+(these are the "before" numbers; the binary is byte-identical across all three runs):
+
+  assembly    parts  parts whose volume drifted  worst |dV|/V    second worst        median spread
+  chassis       33    12                          2.591e-03    7.956e-10           1.631e-15
+  turbofan      26     1                          1.132e-16     -                   1.132e-16
+  porsche911    23     1                          4.935e-04     -                   4.935e-04
+  --------------------------------------------------------------------------------------------
+  all           82    14                          2.591e-03    7.956e-10
+
+  worst offenders (pre-fix, 3 runs):
+    chassis/15_Steering_Rack_Housing.stp   1.1246e6 mm^3   spread 2.591e-03  (0.259 %)
+       3 distinct volumes in 3 runs: 1124611.1269915972, 1122226.4831144614,
+                                     1121696.9368702440  (vertex count 3864/3845/3836)
+    porsche911/01_Chassis_Monocoque.stp    2.5720e8 mm^3   spread 4.935e-04  (0.049 %)
+       4 distinct volumes observed over 10 runs: 257200600.000, 257200683.333,
+                                                 257327600.000, 257327683.333
+       i.e. a 127,000 mm^3 branch difference and an 83.333 mm^3 (= 250/3) sub-branch
+    chassis/06_Rear_MultiLink_Subframe.stp  spread 7.956e-10  (vertex count 3199/3201)
+    chassis/04_Front_Aluminum_Subframe.stp  spread 4.051e-10  (vertex count 1492/1494)
+    turbofan/23_Accessory_Gearbox_Housing   spread 1.132e-16  (vertex count 399/400)
+
+  parts whose (vertex_count, face_count) varied across the 3 runs (pre-fix -> post-fix):
+    chassis    3/33 -> 0/33
+    turbofan   1/26 -> 0/26
+    porsche    2/23 -> 0/23
+    (e.g. monocoque 168/173/181 vertices pre-fix, 170 always post-fix)
+
+==================================================================================================
+2. THE ORDER-DEPENDENT SITES (file:line) AND WHY EACH ONE MATTERS
+==================================================================================================
+All are `HashMap` *iteration* whose result is pushed into a `Vec` that becomes topology. Everything
+else in the pipeline iterates `BTreeMap`s, `Vec`s, or uses `HashMap`s for lookup only — audited and
+listed at the end of this section.
+
+FIX 1 (root cause) — crates/aether-kernel/src/exact_boolean.rs:2711
+  `coalesce_solid_to_exact_brep_result`, per plane cluster:
+      for (&(a, b), &cab) in &dir_counts { ... boundary_edges.push((a, b)); ... }
+  `dir_counts: HashMap<(usize,usize), usize>` is the triangle half-edge net of the cluster. Iterating
+  it (a) fixes the *order of the wire's directed half-edges*, which (b) fixes the cycle start vertex
+  and the order the cycles are chained in, which (c) fixes the order in which `get_vid` assigns
+  vertex ids, `next_eid` assigns edge ids and `next_lid` face-loop ids. The emitted exact B-Rep is
+  therefore not a function of the mesh — it is a function of the hash seed. Downstream the *mesh
+  vertex numbering* follows face-id order in the tessellator, and the BSP fallback engine picks its
+  splitting polygon by *index* (`polys.swap_remove(polys.len()/2)` in `BspNode::build`,
+  brep.rs:263), so a different numbering escalates: different split order -> different T-junction
+  healing and ear-clip fans -> different vertex/edge counts and, on a chamfer cut whose result then
+  fails the `is_watertight` guard in healing.rs, a whole cut applied or not (+/- 127,000 mm^3).
+  Fix: collect the keys, `sort_unstable()`, then iterate in index order.
+
+FIX 2 — crates/aether-kernel/src/exact_boolean.rs:4442
+  `coalesce_solid_to_analytic_exact_brep`, per face:
+      for (&(a, b), &c) in &dir { ... boundary.push((a, b)); }
+  Identical defect on the curved/analytic coalescing path (cylinders, cones, spheres, tori, B-splines
+  — rims, calipers, gearbox, knuckles). Same fix: sorted key traversal.
+
+FIX 3 — crates/aether-kernel/src/exact_tessellator.rs:1082
+  `refine_curved_triangles_to_chord_tolerance`:
+      for (&key, &count) in edge_use.iter() { ... uv.push(midpoint); split_of.insert(key, id); }
+  `edge_use: HashMap<(usize,usize), u32>` decides (a) the order in which new midpoint vertices are
+  appended to the face's UV/3D point list (=> mesh vertex numbering), and (b) *which edges get
+  refined at all* once `EXACT_TESSELLATION_REFINE_TRI_CAP` is hit, because the cap check
+  `split_of.len() + tris.len() > CAP` truncates the (hash-ordered) candidate sequence. That is a
+  candidate list being truncated by a cap whose order came from a hash — a real geometry difference
+  when the cap binds, not just a renumbering. Fix: sorted key traversal.
+
+FIX 4-7 — non-total comparators (order-dependent tie-breaks):
+  exact_boolean.rs:2906  planar coalesce, `avail.sort_by(angle)` tie-break -> then_with(vertex index)
+  exact_boolean.rs:2966  planar coalesce, `outer_list.sort_by(abs_area)` tie-break -> then_with(first vertex)
+  exact_boolean.rs:4520  analytic coalesce, `avail.sort_by(angle)` tie-break -> then_with(vertex index)
+  exact_boolean.rs:4737  analytic coalesce, `ring_v_pairs.sort_by(v_avg)` tie-break -> then_with(cycle index)
+  These sorts feed the cycle walk and the outer/hole grouping. `f64::partial_cmp(..).unwrap_or(Equal)`
+  is not a total order, so equal keys keep the (hash-derived) input order; the tie-break makes the
+  order total and independent of how the candidate list happened to be built. Symmetric geometry
+  produces exact angle/area ties regularly, so this is not hypothetical.
+
+AUDITED AND FOUND CLEAN (lookup-only or already deterministic):
+  * exact_boolean.rs: bucket_map (plane clustering), vert_id_map / edge_map / mesh_to_vid (id
+    allocation lookup), bv_grid / v_grid (spatial lookup), edge_faces, adj / pool,
+    vertex_surfaces (per-key independent), snapped, split_chain_verts, processed_faces and
+    handled_rings (contains/insert only).
+  * exact_tessellator.rs: dir_edge_net (lookup), uv->p3 boundary map (lookup), vert_map (weld lookup
+    returning first match, deterministic for a given insertion sequence), edge_to_faces (lookup).
+    `edge_to_tris` was already a BTreeMap (the earlier Delaunay flip fix).
+  * brep.rs: `tri_edges` is iterated `.values()` in `validate_triangle_mesh_manifold` but only
+    counted; `diagnose_triangle_mesh_open_edges` already sorts its keys; `edge_adj` is iterated via
+    a sorted key vector; `groups` is a BTreeMap; `tri_edges`/`face_by_id`/`feature_map` are lookups.
+  * exact_brep.rs: no hash containers at all (all BTreeMap/Vec).
+
+==================================================================================================
+3. THE FIX (commit contents)
+==================================================================================================
+  crates/aether-kernel/src/exact_boolean.rs     +47 -6   FIX 1,2,4,5,6,7
+  crates/aether-kernel/src/exact_tessellator.rs +11 -1   FIX 3
+  crates/aether-kernel/src/brep.rs             +319      reproducibility instruments (no behaviour
+                                                         change on any deterministic path):
+      * `BRepFingerprint` + `brep_fingerprint(&BRepSolid)` — bit-exact volume, vertex/face/edge
+        counts, watertight flag, order-invariant FNV-1a over the *sorted* quantised (1 nm) vertex
+        coordinates and over the *sorted* per-face (centroid, triangle count); plus an
+        order-sensitive vertex hash so "same shape, reshuffled representation" is distinguishable.
+      * `ExactBRepFingerprint` + `exact_brep_fingerprint(&ExactManifoldSolidBRep)` — topology counts,
+        closed-manifold verdict, sorted vertex hash, sorted face-descriptor hash, and an ordered
+        per-loop coedge hash (catches loop rotation / reflection).
+      * `AETHER_TRACE_FP=1` — prints `[fp] in ...` / `[fp] out ...` fingerprints for both operands
+        and the result of every CSG boolean, so two builds can be diffed to the first divergent
+        operation. `trace_fingerprints()` reads the env once (`OnceLock`), so gate runs pay nothing.
+  crates/aether-kernel/tests/boolean_determinism.rs  (new) the reproducer/regression gate above.
+
+No geometry was changed to make it stable: no tolerance was touched, no coordinate was snapped, no
+test was relaxed, ignored or deleted, and no passing value was hardcoded.
+
+Why this is the cause and not a guess: `AETHER_TRACE_FP=1` on the pre-fix binary shows the FIRST
+traced boolean (`Chassis_Tunnel`, an exact coalesce) already differing between runs in
+`ordered_vertex_hash` (and sometimes in the quantised vertex set and in the coalesced exact B-Rep's
+vertex/edge counts, 106/126 vs 108/128), while its sorted `vertex_hash`/`face_hash` agree — i.e. the
+same set of coordinates emitted in a different order. Every later stage inherits that ordering, and
+the BSP fallback amplifies it. After the fix the full `[fp]` boolean trace of a Porsche 911 build (45 CSG
+booleans, 135 lines) is byte-identical across processes: md5
+288fe9f81a81cdfce959a8c24492e11f for three independent runs.
+
+==================================================================================================
+4. PROOF: 3 independent processes, bit-identical
+==================================================================================================
+--- 4a. kernel reproducer (cargo test -j 1 -p aether-kernel --test boolean_determinism) ----------
+3/3 processes, identical to the last bit, including the order-sensitive hashes:
+
+  union-exact v=106 e=126 f=23 loops=24 coedges=252 closed=true
+              vh=f928dde75479d1f2 fh=c038316dfeeac72c lh=0a069dcabe60e59c
+  union-mesh  vol=2.57623899999999970e8 v=106 f=23 e=126 wt=true
+              vh=f928dde75479d1f2 fh=a1cc0d2e6da0cff9 ovh=187477e9eb0dff13
+  chamfered   vol=2.57327600000000149e8 v=170 f=22 e=189 wt=true
+              vh=2b8969605990f42d fh=d64dcc8445965d56 ovh=84c538daa5244eac
+
+  test result: ok. 2 passed; 0 failed
+
+--- 4b. test mode note --------------------------------------------------------------------------
+`repeated_builds_in_one_process_are_identical` also fails on the unfixed code, which is worth
+recording: the previous task's note said "the kernel is not bit-reproducible (hash-ordered
+vertex/boolean ordering ...)". It is worse than a per-process seed: `RandomState` is seeded per map
+instance, so even a single-process rebuild is affected.
+
+--- 4c. full assemblies, post-fix (3 runs each, 3 independent processes) -------------------------
+  chassis    73 instances / 33 unique parts : 0 volume diffs, 0 count diffs, max |dV|/V = 0
+  turbofan  104 instances / 26 unique parts : 0 volume diffs, 0 count diffs, max |dV|/V = 0
+  porsche    37 instances / 23 unique parts : 0 volume diffs, 0 count diffs, max |dV|/V = 0
+
+--- 4d. strongest form: exported STEP bytes -----------------------------------------------------
+Two independent `cargo run -p aether-app -- --build-<assembly> exports/{det,det2}/<assembly>` runs:
+
+  chassis:    33 STEP files, 0 different
+  turbofan:   26 STEP files, 0 different
+  porsche911: 23 STEP files, 0 different
+  => all 82 exported STEP AP242 files are byte-identical between build processes.
+
+--- 4e. how much of the geometry moved (deterministic build vs one pre-fix run) ------------------
+  68 of 82 parts : bit-identical volume
+  13 of 82 parts : last-bit only (<= 1e-15 relative; these were the pre-fix jitter)
+   1 of 82 parts : material change —
+        porsche911/01_Chassis_Monocoque.stp
+        pre-fix 257200600.00000033 -> post-fix 257327600.00000015  (rel 4.938e-04)
+  The post-fix value is one of the four values the *unfixed* code produced (observed pre-fix:
+  257200600.000, 257200683.333, 257327600.000, 257327683.333), i.e. the fix selects one of the
+  algorithm's own outcomes deterministically instead of inventing a new one. Every other part's
+  post-fix volume lies inside the pre-fix band measured over 3 runs (checked part by part).
+
+==================================================================================================
+5. INVARIANTS (all hold after the fix)
+==================================================================================================
+  --build-chassis      : exact_brep=31/33, watertight=true, exit 0, 33 unique STEP parts
+  --build-turbofan     : exact_brep=23/26, watertight=true, exit 0, 26 unique STEP parts
+  --build-porsche911   : watertight=true, exit 0, 23 unique STEP parts
+  FACETED_BREP count   : chassis 2 + turbofan 3 + porsche 2 = 7 of 82  (7/82, as required)
+  CATIA volume gate    : against the current CATIA capture, the deterministic build fails 1 of 82
+                         parts — porsche911/09_Rear_Quarter_Body_Shell.stp, 2.5743 % vs the 1.0 %
+                         freeform tolerance. That is the pre-existing, explicitly allow-listed
+                         defect in porsche911.rs; it is untouched by this change (porsche911.rs was
+                         not modified).
+
+==================================================================================================
+6. RESIDUAL RISK / HANDOFF (precise, not hidden)
+==================================================================================================
+6a. Fixtures captured from the *unstable* kernel must be re-captured once, after this fix.
+    The two affected parts are exactly the two the project had already allow-listed as unstable
+    (`UNSTABLE_PARTS` in crates/aether-app/tests/spec_parameterization_eval.rs:53-56: chassis/
+    15_Steering_Rack_Housing.stp @5e-3, porsche911/01_Chassis_Monocoque.stp @1e-3). With the fix:
+      chassis/15_Steering_Rack_Housing.stp   1124611.126991597   (the in-flight capture has
+                                             1122226.4831144612; the pre-fix 3-run band is
+                                             1121696.937 .. 1124611.127, so the deterministic value
+                                             is the band's upper end and the capture is a draw from
+                                             its middle)
+      porsche911/01_Chassis_Monocoque.stp   257327600.00000015  (was 257200600.00000027)
+    Everything else is bit-identical to the in-flight capture. Therefore:
+      * `cargo test -p aether-app --test catia_volume_regression` (cheap path) passes unchanged.
+      * With `AETHER_VOLUME_BASELINE=1` it will fail on those 2 parts against the *committed*
+        fixture until the fixture is regenerated from this build — the committed fixture predates
+        this fix (and, for many parts, predates T13b/T13c altogether).
+      * `spec_parameterization_eval` passes today only because of its 2-entry UNSTABLE_PARTS
+        allow-list; once the fixture is re-captured the list can be deleted and the default 1e-7
+        bound applies, because the rebuild is now reproducible. Deleting it is a one-line change in
+        a file outside this task's write scope.
+    Recipe: rebuild the three assemblies from this commit, re-run `scripts/catia_import_*.py` and
+    `scripts/catia_volume_baselines.py --allow-failures`, commit fixture + (optionally) the emptied
+    UNSTABLE_PARTS list together with this kernel fix.
+
+6b. The chamfer/fillet *edge selection* is the one remaining place where a near-tie could still
+    pick a different edge set: selector.rs `evaluate_selector` (Edges branch, selector.rs:53-59)
+    ranks by `midpoint.axis` with an absolute tolerance of 1e-3 and then by `length_mm` with exact
+    `f64` comparison. Two geometrically equal edges whose `length_mm` differs in the last bit can
+    therefore swap rank, which is how the monocoque flipped between "two long edges chamfered" and
+    "one long edge chamfered" (the 127,000 mm^3 branch). It is deterministic now only because its
+    input is bit-deterministic. If the kernel ever regains last-bit noise, that comparison is the
+    first place it will become visible, and the durable fix is a total order there:
+    `(score, length, then a geometric key such as the lexicographically smallest (start,end) vertex
+    position)`. selector.rs is outside this task's write scope; recommend it as a follow-up.
+    healing.rs `build_chamfer_or_fillet_geometry`'s `touched_edges.sort_by(length desc)` with a
+    stable sort over `solid.edges` is safe only because `solid.edges` is now deterministic.
+
+6c. Noise floor, should a tolerance ever be needed again (measured pre-fix, 3 runs, same binary):
+      per-part |dV|/V: median 0 (68/82 exactly stable), then 1.6e-15 ... 5e-11 for the last-bit
+      group, and two real outliers: 4.935e-04 (monocoque) and 2.591e-03 (steering rack housing).
+    A gate tolerance that would have covered the pre-fix noise honestly would have to be
+    >= 3e-3 relative (0.3 %) for the analytic parts, which would have been useless as a geometry
+    gate — that is the real argument for fixing the determinism rather than widening the tolerance.
+    Post-fix the noise floor is exactly zero for all 82 parts.
+
+==================================================================================================
+7. GATES (all run in the worktree, -j 1 unless the gate itself specifies otherwise)
+==================================================================================================
+  cargo fmt --all -- --check                                          PASS
+  cargo clippy -j 2 -p aether-kernel --all-targets -- -D warnings     PASS
+  cargo test -j 1 -p aether-kernel                                    PASS (all suites, incl. new test)
+  cargo test -j 1 -p aether-app --test catia_volume_regression        PASS (cheap path)
+  cargo test -j 1 -p aether-app --test capability_boundary_eval       PASS
+  cargo run -j 1 -p aether-app -- --build-chassis      exports/det/chassis      watertight=true exit 0
+  cargo run -j 1 -p aether-app -- --build-turbofan     exports/det/turbofan     watertight=true exit 0
+  cargo run -j 1 -p aether-app -- --build-porsche911   exports/det/porsche911    watertight=true exit 0
+  FACETED_BREP = 7/82 (2 + 3 + 2), exact 31/33, 23/26, 21/23.
+
+==================================================================================================
+8. METHOD NOTE (so the next task does not have to rediscover it)
+==================================================================================================
+`AETHER_TRACE_EXACT=1` (existing) prints one line per boolean. `AETHER_TRACE_FP=1` (new) prints the
+order-invariant geometric fingerprint of each boolean's operands and result; diffing two runs of
+`--build-porsche911` then names the exact operation where the two builds diverge, even when the
+existing trace is identical. `brep_fingerprint` / `exact_brep_fingerprint` are `pub`, so any future
+regression test is a two-line assertion:
+    assert!(brep_fingerprint(&build()).matches(&brep_fingerprint(&build())));

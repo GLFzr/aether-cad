@@ -2708,7 +2708,15 @@ pub fn coalesce_solid_to_exact_brep_result(solid: &BRepSolid, name: &str) -> Res
         }
 
         let mut boundary_edges: Vec<(usize, usize)> = Vec::new();
-        for (&(a, b), &cab) in &dir_counts {
+        // Deterministic traversal: `dir_counts` is a `HashMap`, and its iteration order is
+        // randomised per instance. This loop decides the order of the wire's half-edges, which in
+        // turn decides the cycle start vertex, the vertex/edge/loop numbering and (through the BSP
+        // fallback's index-based splitter choice) the final triangulation. Sorting the keys by mesh
+        // vertex index makes the emitted B-Rep a pure function of the mesh, not of the hash seed.
+        let mut dir_keys: Vec<(usize, usize)> = dir_counts.keys().copied().collect();
+        dir_keys.sort_unstable();
+        for (a, b) in dir_keys {
+            let cab = dir_counts[&(a, b)];
             let cba = dir_counts.get(&(b, a)).copied().unwrap_or(0);
             if cab > cba {
                 if cab - cba != 1 {
@@ -2890,7 +2898,12 @@ pub fn coalesce_solid_to_exact_brep_result(solid: &BRepSolid, name: &str) -> Res
                             }
                             a
                         };
-                        ang(n1).partial_cmp(&ang(n2)).unwrap_or(std::cmp::Ordering::Equal)
+                        // Total order: on an exact angle tie fall back to the mesh vertex index so
+                        // the choice cannot depend on how `avail` happened to be ordered.
+                        ang(n1)
+                            .partial_cmp(&ang(n2))
+                            .unwrap_or(std::cmp::Ordering::Equal)
+                            .then_with(|| n1.cmp(&n2))
                     });
                     avail[0]
                 };
@@ -2943,7 +2956,15 @@ pub fn coalesce_solid_to_exact_brep_result(solid: &BRepSolid, name: &str) -> Res
         if outer_list.is_empty() {
             return Err("empty outer_list in plane cluster".into());
         }
-        outer_list.sort_by(|a, b| a.abs_area.partial_cmp(&b.abs_area).unwrap_or(std::cmp::Ordering::Equal));
+        // Deterministic face order: largest outer loop first, ties broken by the canonical loop
+        // start vertex. A stable sort would already preserve cycle order, but the tie-break makes
+        // the intent explicit and keeps the order total if the cycle order ever changes.
+        outer_list.sort_by(|a, b| {
+            a.abs_area
+                .partial_cmp(&b.abs_area)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| a.verts.first().cmp(&b.verts.first()))
+        });
 
         let mut face_loop_groups: Vec<Vec<CycleInfo>> = outer_list.into_iter().map(|o| vec![o]).collect();
         for hole in inner_list {
@@ -4418,7 +4439,13 @@ pub fn coalesce_solid_to_analytic_exact_brep(solid: &BRepSolid, name: &str) -> R
             }
         }
         let mut boundary: Vec<(usize, usize)> = Vec::new();
-        for (&(a, b), &c) in &dir {
+        // Deterministic traversal (see `coalesce_solid_to_exact_brep_result`): a `HashMap`'s
+        // iteration order is randomised per instance, and this loop fixes the wire, cycle, loop and
+        // edge numbering of every face below.
+        let mut dir_keys: Vec<(usize, usize)> = dir.keys().copied().collect();
+        dir_keys.sort_unstable();
+        for (a, b) in dir_keys {
+            let c = dir[&(a, b)];
             let rev = dir.get(&(b, a)).copied().unwrap_or(0);
             if c > rev {
                 if c - rev != 1 {
@@ -4486,7 +4513,11 @@ pub fn coalesce_solid_to_analytic_exact_brep(solid: &BRepSolid, name: &str) -> R
                             }
                             a
                         };
-                        ang(n1).partial_cmp(&ang(n2)).unwrap_or(std::cmp::Ordering::Equal)
+                        // Total order: exact angle ties fall back to the mesh vertex index.
+                        ang(n1)
+                            .partial_cmp(&ang(n2))
+                            .unwrap_or(std::cmp::Ordering::Equal)
+                            .then_with(|| n1.cmp(&n2))
                     });
                     avail[0]
                 };
@@ -4700,7 +4731,11 @@ pub fn coalesce_solid_to_analytic_exact_brep(solid: &BRepSolid, name: &str) -> R
                     (v_avg, ri)
                 })
                 .collect();
-            ring_v_pairs.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+            ring_v_pairs.sort_by(|a, b| {
+                a.0.partial_cmp(&b.0)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+                    .then_with(|| a.1.cmp(&b.1))
+            });
 
             let mut patch_u_ranges: Vec<(f64, f64)> = Vec::new();
             let ring_set: std::collections::HashSet<usize> = ring_indices.iter().copied().collect();
