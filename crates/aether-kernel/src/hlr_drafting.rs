@@ -76,12 +76,7 @@ impl AnalyticalHlrEngine {
         // Extract exact cylindrical silhouette lines and centerlines
         let mut center_axes: Vec<(Point3<f64>, Point3<f64>)> = Vec::new();
         for f in &solid.faces {
-            if let crate::brep::AnalyticalSurface::Cylinder {
-                origin,
-                axis,
-                radius,
-            } = f.surface
-            {
+            if let crate::brep::AnalyticalSurface::Cylinder { origin, axis, radius } = f.surface {
                 let ax = Vector3::from(axis).normalize();
                 let o = Point3::from(origin);
                 // Project face bbox extents along axis to determine cylinder segment endpoints
@@ -216,7 +211,9 @@ impl AnalyticalHlrEngine {
             writeln!(
                 out,
                 r##"<text x="{:.1}" y="{:.1}" fill="#94a3b8" font-size="13" font-family="monospace">{}</text>"##,
-                ox, oy - 12.0, title
+                ox,
+                oy - 12.0,
+                title
             )
             .unwrap();
             let dx = (vp.bbox_max.x - vp.bbox_min.x).max(1.0);
@@ -294,12 +291,7 @@ impl AnalyticalHlrEngine {
 
         // Emit native DXF CIRCLE entities in TOP view for exact cylindrical holes
         for f in &solid.faces {
-            if let crate::brep::AnalyticalSurface::Cylinder {
-                origin,
-                axis,
-                radius,
-            } = f.surface
-            {
+            if let crate::brep::AnalyticalSurface::Cylinder { origin, axis, radius } = f.surface {
                 if axis[2].abs() > 0.99 {
                     write!(
                         dxf,
@@ -315,8 +307,117 @@ impl AnalyticalHlrEngine {
         dxf
     }
 
-    /// Generate an ANSI/ISO hatched cross-section view SVG sliced at plane `Z = section_z_mm`.
+    /// Generate an ANSI/ISO hatched cross-section view SVG sliced at plane `Z = section_z_mm`
+    /// by intersecting every triangle across the solid mesh and chaining closed 2D loops.
     pub fn export_section_cut_svg(solid: &BRepSolid, section_z_mm: f64) -> String {
+        let mut raw_segments: Vec<([f64; 2], [f64; 2])> = Vec::new();
+        for f in &solid.faces {
+            for tri in &f.triangles {
+                let pts = [solid.vertices[tri[0]], solid.vertices[tri[1]], solid.vertices[tri[2]]];
+                let d = [
+                    pts[0][2] - section_z_mm,
+                    pts[1][2] - section_z_mm,
+                    pts[2][2] - section_z_mm,
+                ];
+                // Offset vertices sitting exactly on the slice plane consistently to +eps
+                let ds = [
+                    if d[0].abs() < 1e-7 { 1e-7 } else { d[0] },
+                    if d[1].abs() < 1e-7 { 1e-7 } else { d[1] },
+                    if d[2].abs() < 1e-7 { 1e-7 } else { d[2] },
+                ];
+                let mut hits: Vec<[f64; 2]> = Vec::with_capacity(2);
+                for &(i, j) in &[(0usize, 1usize), (1, 2), (2, 0)] {
+                    if (ds[i] > 0.0) != (ds[j] > 0.0) {
+                        let t = ds[i] / (ds[i] - ds[j]);
+                        let x = pts[i][0] + t * (pts[j][0] - pts[i][0]);
+                        let y = pts[i][1] + t * (pts[j][1] - pts[i][1]);
+                        hits.push([x, y]);
+                    }
+                }
+                if hits.len() == 2 {
+                    let dx = hits[1][0] - hits[0][0];
+                    let dy = hits[1][1] - hits[0][1];
+                    if dx * dx + dy * dy > 1e-10 {
+                        raw_segments.push((hits[0], hits[1]));
+                    }
+                }
+            }
+        }
+
+        let mut min_x = solid.bbox_min[0];
+        let mut max_x = solid.bbox_max[0];
+        let mut min_y = solid.bbox_min[1];
+        let mut max_y = solid.bbox_max[1];
+        if !raw_segments.is_empty() {
+            min_x = f64::INFINITY;
+            max_x = f64::NEG_INFINITY;
+            min_y = f64::INFINITY;
+            max_y = f64::NEG_INFINITY;
+            for &(a, b) in &raw_segments {
+                min_x = min_x.min(a[0]).min(b[0]);
+                max_x = max_x.max(a[0]).max(b[0]);
+                min_y = min_y.min(a[1]).min(b[1]);
+                max_y = max_y.max(a[1]).max(b[1]);
+            }
+        }
+
+        let dx = (max_x - min_x).max(1.0);
+        let dy = (max_y - min_y).max(1.0);
+        let scale = (480.0 / dx).min(300.0 / dy);
+        let ox = 60.0 + (480.0 - dx * scale) * 0.5;
+        let oy = 60.0 + (300.0 - dy * scale) * 0.5;
+        let to_svg = |p: [f64; 2]| -> (f64, f64) { (ox + (p[0] - min_x) * scale, oy + (max_y - p[1]) * scale) };
+
+        // Chain unordered 2D intersection segments into closed contours for even-odd hatching.
+        let tol_sq = 1e-4;
+        let mut used = vec![false; raw_segments.len()];
+        let mut loops: Vec<Vec<[f64; 2]>> = Vec::new();
+        let mut open_segs: Vec<([f64; 2], [f64; 2])> = Vec::new();
+        for start_idx in 0..raw_segments.len() {
+            if used[start_idx] {
+                continue;
+            }
+            used[start_idx] = true;
+            let (s0, s1) = raw_segments[start_idx];
+            let mut chain = vec![s0, s1];
+            loop {
+                let tail = *chain.last().unwrap();
+                let head = chain[0];
+                if chain.len() >= 3 && dist2_2d(tail, head) <= tol_sq {
+                    break;
+                }
+                let mut found: Option<(usize, [f64; 2])> = None;
+                for idx in 0..raw_segments.len() {
+                    if used[idx] {
+                        continue;
+                    }
+                    let (a, b) = raw_segments[idx];
+                    if dist2_2d(tail, a) <= tol_sq {
+                        found = Some((idx, b));
+                        break;
+                    }
+                    if dist2_2d(tail, b) <= tol_sq {
+                        found = Some((idx, a));
+                        break;
+                    }
+                }
+                if let Some((idx, next_pt)) = found {
+                    used[idx] = true;
+                    chain.push(next_pt);
+                } else {
+                    break;
+                }
+            }
+            if chain.len() >= 3 && dist2_2d(*chain.last().unwrap(), chain[0]) <= tol_sq {
+                chain.pop();
+                loops.push(chain);
+            } else {
+                for w in chain.windows(2) {
+                    open_segs.push((w[0], w[1]));
+                }
+            }
+        }
+
         let mut svg = String::with_capacity(4096);
         writeln!(
             svg,
@@ -330,58 +431,54 @@ impl AnalyticalHlrEngine {
         .unwrap();
         writeln!(
             svg,
-            r##"<text x="20" y="28" fill="#e2e8f0" font-size="14" font-family="monospace">SECTION A-A (Z = {:.2} mm)</text>"##,
-            section_z_mm
+            r##"<text x="20" y="28" fill="#e2e8f0" font-size="14" font-family="monospace">SECTION A-A (Z = {:.2} mm) [{} loops]</text>"##,
+            section_z_mm,
+            loops.len()
         )
         .unwrap();
 
-        let dx = (solid.bbox_max[0] - solid.bbox_min[0]).max(1.0);
-        let dy = (solid.bbox_max[1] - solid.bbox_min[1]).max(1.0);
-        let scale = (480.0 / dx).min(300.0 / dy);
-        let ox = 60.0;
-        let oy = 60.0;
-
-        // Outer section boundary
-        let w = (solid.bbox_max[0] - solid.bbox_min[0]) * scale;
-        let h = (solid.bbox_max[1] - solid.bbox_min[1]) * scale;
-        writeln!(
-            svg,
-            r##"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" fill="url(#ansi31)" stroke="#f8fafc" stroke-width="2"/>"##,
-            ox, oy, w, h
-        )
-        .unwrap();
-
-        // Cut internal cylindrical holes intersected by Z = section_z_mm
-        for f in &solid.faces {
-            if let crate::brep::AnalyticalSurface::Cylinder { origin, axis, radius } = f.surface {
-                if f.is_inner_cavity
-                    && axis[2].abs() > 0.99
-                    && section_z_mm >= f.bbox_min[2] - 1e-4
-                    && section_z_mm <= f.bbox_max[2] + 1e-4
-                {
-                    let cx = ox + (origin[0] - solid.bbox_min[0]) * scale;
-                    let cy = oy + (solid.bbox_max[1] - origin[1]) * scale;
-                    let r = radius * scale;
-                    writeln!(
-                        svg,
-                        r##"<circle cx="{:.1}" cy="{:.1}" r="{:.1}" fill="#0f172a" stroke="#f8fafc" stroke-width="1.8"/>"##,
-                        cx, cy, r
-                    )
-                    .unwrap();
+        if !loops.is_empty() {
+            let mut d_attr = String::new();
+            for lp in &loops {
+                for (k, &pt) in lp.iter().enumerate() {
+                    let (sx, sy) = to_svg(pt);
+                    if k == 0 {
+                        write!(d_attr, "M{:.2},{:.2} ", sx, sy).unwrap();
+                    } else {
+                        write!(d_attr, "L{:.2},{:.2} ", sx, sy).unwrap();
+                    }
                 }
+                d_attr.push_str("Z ");
             }
+            writeln!(
+                svg,
+                r##"<path d="{}" fill="url(#ansi31)" fill-rule="evenodd" stroke="#f8fafc" stroke-width="2"/>"##,
+                d_attr.trim_end()
+            )
+            .unwrap();
+        }
+        for (a, b) in open_segs {
+            let (x1, y1) = to_svg(a);
+            let (x2, y2) = to_svg(b);
+            writeln!(
+                svg,
+                r##"<line x1="{:.2}" y1="{:.2}" x2="{:.2}" y2="{:.2}" stroke="#f8fafc" stroke-width="1.8"/>"##,
+                x1, y1, x2, y2
+            )
+            .unwrap();
         }
         writeln!(svg, "</svg>").unwrap();
         svg
     }
 }
 
-fn segment_2d_intersection_param(
-    a0: Point2<f64>,
-    a1: Point2<f64>,
-    b0: Point2<f64>,
-    b1: Point2<f64>,
-) -> Option<f64> {
+fn dist2_2d(a: [f64; 2], b: [f64; 2]) -> f64 {
+    let dx = a[0] - b[0];
+    let dy = a[1] - b[1];
+    dx * dx + dy * dy
+}
+
+fn segment_2d_intersection_param(a0: Point2<f64>, a1: Point2<f64>, b0: Point2<f64>, b1: Point2<f64>) -> Option<f64> {
     let r = a1 - a0;
     let s = b1 - b0;
     let denom = r.x * s.y - r.y * s.x;
@@ -453,4 +550,44 @@ fn ray_triangle_intersect(
     }
     let t = f * e2.dot(&q);
     t > 1e-3
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::brep::extrude_polygon_brep;
+
+    #[test]
+    fn test_export_section_cut_svg_slices_actual_non_rect_mesh_loops() {
+        // L-shaped profile in XY extruded along Z in [0, 30]
+        let l_pts = vec![
+            [0.0, 0.0],
+            [100.0, 0.0],
+            [100.0, 30.0],
+            [30.0, 30.0],
+            [30.0, 80.0],
+            [0.0, 80.0],
+        ];
+        let l_solid = extrude_polygon_brep(&l_pts, [0.0, 0.0, 0.0], [0.0, 0.0, 1.0], 30.0, 0.0, "L_Bracket").unwrap();
+        let svg_hit = AnalyticalHlrEngine::export_section_cut_svg(&l_solid, 15.0);
+        assert!(
+            svg_hit.contains("1 loops"),
+            "expected 1 closed loop in L-bracket cut: {}",
+            svg_hit
+        );
+        assert!(
+            svg_hit.contains("<path d=\"M"),
+            "expected sliced contour <path>, got: {}",
+            svg_hit
+        );
+        assert!(!svg_hit.contains("<rect "), "must NOT emit fake bbox <rect>");
+
+        let svg_miss = AnalyticalHlrEngine::export_section_cut_svg(&l_solid, 50.0);
+        assert!(
+            svg_miss.contains("0 loops"),
+            "miss plane Z=50 must produce 0 loops: {}",
+            svg_miss
+        );
+        assert!(!svg_miss.contains("<path "));
+    }
 }

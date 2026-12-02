@@ -1,8 +1,9 @@
 use crate::exact_brep::{
-    Axis2Placement3D, ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D, StepPmiAnnotation,
+    interpolate_cubic_bspline_2d, Axis2Placement3D, ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D,
+    ParametricCurve2D, StepPmiAnnotation,
 };
-use nalgebra::{Point3, Vector3};
-use std::collections::BTreeMap;
+use nalgebra::{Point2, Point3, Vector2, Vector3};
+use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
 
 /// ISO 10303-21 (.stp / .step) Industrial Part 21 Physical File Compiler (AP214 & AP242).
@@ -10,6 +11,7 @@ pub struct StepPart21Writer {
     next_id: u32,
     entities: Vec<(u32, String)>,
     schema_ap242: bool,
+    pcurve_ctx_id: Option<u32>,
 }
 
 impl StepPart21Writer {
@@ -18,6 +20,7 @@ impl StepPart21Writer {
             next_id: 1,
             entities: Vec::with_capacity(4096),
             schema_ap242: use_ap242_pmi,
+            pcurve_ctx_id: None,
         }
     }
 
@@ -79,11 +82,137 @@ impl StepPart21Writer {
         let loc_id = self.write_cartesian_point("", p.location);
         let z_id = self.write_direction("", p.axis_z);
         let x_id = self.write_direction("", p.ref_direction_x);
+        let s = format!("AXIS2_PLACEMENT_3D('{}',#{},#{},#{})", name, loc_id, z_id, x_id);
+        self.push_entity(s)
+    }
+
+    fn write_cartesian_point_2d(&mut self, name: &str, pt: Point2<f64>) -> u32 {
         let s = format!(
-            "AXIS2_PLACEMENT_3D('{}',#{},#{},#{})",
-            name, loc_id, z_id, x_id
+            "CARTESIAN_POINT('{}',({}, {}))",
+            name,
+            Self::fmt_real(pt.x),
+            Self::fmt_real(pt.y),
         );
         self.push_entity(s)
+    }
+
+    fn write_direction_2d(&mut self, name: &str, dir: Vector2<f64>) -> u32 {
+        let u = if dir.norm_squared() > 1e-16 {
+            dir.normalize()
+        } else {
+            Vector2::x()
+        };
+        let s = format!(
+            "DIRECTION('{}',({}, {}))",
+            name,
+            Self::fmt_real(u.x),
+            Self::fmt_real(u.y),
+        );
+        self.push_entity(s)
+    }
+
+    fn ensure_pcurve_ctx(&mut self) -> u32 {
+        if let Some(id) = self.pcurve_ctx_id {
+            return id;
+        }
+        let id = self.push_entity(
+            "(GEOMETRIC_REPRESENTATION_CONTEXT(2) PARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''))".into(),
+        );
+        self.pcurve_ctx_id = Some(id);
+        id
+    }
+
+    /// Write a 2D parametric trim curve entity inside a 2D `(u, v)` surface domain.
+    pub fn write_curve_2d(&mut self, curve: &ParametricCurve2D) -> u32 {
+        match curve {
+            ParametricCurve2D::Line2D { origin, dir } => {
+                let pt_id = self.write_cartesian_point_2d("", *origin);
+                let mag = dir.norm();
+                let d = if mag > 1e-12 { *dir / mag } else { Vector2::x() };
+                let dir_id = self.write_direction_2d("", d);
+                let vec_id = self.push_entity(format!("VECTOR('',#{}, {})", dir_id, Self::fmt_real(mag.max(1e-12))));
+                self.push_entity(format!("LINE('',#{},#{})", pt_id, vec_id))
+            }
+            ParametricCurve2D::Circle2D { center, radius } => {
+                let c_id = self.write_cartesian_point_2d("", *center);
+                let d_id = self.write_direction_2d("", Vector2::x());
+                let ax_id = self.push_entity(format!("AXIS2_PLACEMENT_2D('',#{},#{})", c_id, d_id));
+                self.push_entity(format!("CIRCLE('',#{},{})", ax_id, Self::fmt_real(*radius)))
+            }
+            ParametricCurve2D::Ellipse2D { center, axis_u, axis_v } => {
+                let det = axis_u.x * axis_v.y - axis_u.y * axis_v.x;
+                let ru = axis_u.norm();
+                let rv = axis_v.norm();
+                if axis_u.dot(axis_v).abs() < 1e-8 && det > 0.0 && ru > 1e-12 && rv > 1e-12 {
+                    let c_id = self.write_cartesian_point_2d("", *center);
+                    let d_id = self.write_direction_2d("", *axis_u);
+                    let ax_id = self.push_entity(format!("AXIS2_PLACEMENT_2D('',#{},#{})", c_id, d_id));
+                    if (ru - rv).abs() < 1e-9 {
+                        self.push_entity(format!("CIRCLE('',#{},{})", ax_id, Self::fmt_real(ru)))
+                    } else {
+                        self.push_entity(format!(
+                            "ELLIPSE('',#{},{},{})",
+                            ax_id,
+                            Self::fmt_real(ru),
+                            Self::fmt_real(rv)
+                        ))
+                    }
+                } else {
+                    let n = 17usize;
+                    let mut ts = Vec::with_capacity(n);
+                    let mut uvs = Vec::with_capacity(n);
+                    for i in 0..n {
+                        let t = std::f64::consts::TAU * (i as f64 / (n - 1) as f64);
+                        ts.push(t);
+                        uvs.push(curve.evaluate(t));
+                    }
+                    let bsp = interpolate_cubic_bspline_2d(&ts, &uvs);
+                    self.write_curve_2d(&bsp)
+                }
+            }
+            ParametricCurve2D::BSplineCurve2D {
+                degree,
+                control_points,
+                weights,
+                knots,
+                multiplicities,
+            } => {
+                let cp_refs: Vec<String> = control_points
+                    .iter()
+                    .map(|pt| format!("#{}", self.write_cartesian_point_2d("", *pt)))
+                    .collect();
+                let mults_str: Vec<String> = multiplicities.iter().map(|m| m.to_string()).collect();
+                let knots_str: Vec<String> = knots.iter().map(|k| Self::fmt_real(*k)).collect();
+                if let Some(ws) = weights {
+                    let w_str: Vec<String> = ws.iter().map(|w| Self::fmt_real(*w)).collect();
+                    let body = format!(
+                        "(BOUNDED_CURVE() B_SPLINE_CURVE({},({}),.UNSPECIFIED.,.F.,.F.) B_SPLINE_CURVE_WITH_KNOTS(({}),({}),.UNSPECIFIED.) CURVE() GEOMETRIC_REPRESENTATION_ITEM() RATIONAL_B_SPLINE_CURVE(({})) REPRESENTATION_ITEM(''))",
+                        degree,
+                        cp_refs.join(","),
+                        mults_str.join(","),
+                        knots_str.join(","),
+                        w_str.join(",")
+                    );
+                    self.push_entity(body)
+                } else {
+                    let body = format!(
+                        "B_SPLINE_CURVE_WITH_KNOTS('',{},({}),.UNSPECIFIED.,.F.,.F.,({}),({}),.UNSPECIFIED.)",
+                        degree,
+                        cp_refs.join(","),
+                        mults_str.join(","),
+                        knots_str.join(","),
+                    );
+                    self.push_entity(body)
+                }
+            }
+        }
+    }
+
+    fn write_pcurve(&mut self, surf_step_id: u32, pc: &ParametricCurve2D) -> u32 {
+        let c2d = self.write_curve_2d(pc);
+        let pcurve_ctx = self.ensure_pcurve_ctx();
+        let def_rep = self.push_entity(format!("DEFINITIONAL_REPRESENTATION('',(#{}),#{})", c2d, pcurve_ctx));
+        self.push_entity(format!("PCURVE('',#{},#{})", surf_step_id, def_rep))
     }
 
     pub fn write_curve_3d(&mut self, curve: &ExactCurve3D) -> u32 {
@@ -123,10 +252,8 @@ impl StepPart21Writer {
                     .map(|pt| format!("#{}", self.write_cartesian_point("", *pt)))
                     .collect();
                 let cp_list = cp_ids.join(",");
-                let mult_list: Vec<String> =
-                    knot_multiplicities.iter().map(|m| m.to_string()).collect();
-                let knot_list: Vec<String> =
-                    unique_knots.iter().map(|k| Self::fmt_real(*k)).collect();
+                let mult_list: Vec<String> = knot_multiplicities.iter().map(|m| m.to_string()).collect();
+                let knot_list: Vec<String> = unique_knots.iter().map(|k| Self::fmt_real(*k)).collect();
                 let closed_flag = if *is_closed { ".T." } else { ".F." };
 
                 if let Some(ws) = weights {
@@ -184,11 +311,7 @@ impl StepPart21Writer {
             }
             ExactSurface3D::Spherical { placement, radius } => {
                 let ax_id = self.write_axis2_placement_3d("", placement);
-                self.push_entity(format!(
-                    "SPHERICAL_SURFACE('',#{},{})",
-                    ax_id,
-                    Self::fmt_real(*radius)
-                ))
+                self.push_entity(format!("SPHERICAL_SURFACE('',#{},{})", ax_id, Self::fmt_real(*radius)))
             }
             ExactSurface3D::Toroidal {
                 placement,
@@ -269,38 +392,30 @@ impl StepPart21Writer {
         }
     }
 
-    pub fn compile_solid_to_stp_string(&mut self, solid: &ExactManifoldSolidBRep) -> String {
-        let app_ctx = self.push_entity(
-            "APPLICATION_CONTEXT('core data for automotive mechanical design processes')".into(),
-        );
+    fn init_step_contexts(&mut self) -> (u32, u32, u32, u32) {
+        self.next_id = 1;
+        self.entities.clear();
+        self.pcurve_ctx_id = None;
+        let app_ctx =
+            self.push_entity("APPLICATION_CONTEXT('core data for automotive mechanical design processes')".into());
         let schema_name = if self.schema_ap242 {
             "ap242_managed_model_based_3d_engineering"
         } else {
             "automotive_design"
         };
-        let _proto_def = self.push_entity(format!(
+        self.push_entity(format!(
             "APPLICATION_PROTOCOL_DEFINITION('international standard','{}',2014,#{})",
             schema_name, app_ctx
         ));
         let prod_ctx = self.push_entity(format!("PRODUCT_CONTEXT('',#{},'mechanical')", app_ctx));
-        let product = self.push_entity(format!(
-            "PRODUCT('{}','{}','',(#{}))",
-            solid.name, solid.name, prod_ctx
-        ));
-        let pdf = self.push_entity(format!("PRODUCT_DEFINITION_FORMATION('','',#{})", product));
         let pd_ctx = self.push_entity(format!(
             "PRODUCT_DEFINITION_CONTEXT('part definition',#{},'design')",
             app_ctx
         ));
-        let pd = self.push_entity(format!("PRODUCT_DEFINITION('design','',#{},#{})", pdf, pd_ctx));
-        let pds = self.push_entity(format!("PRODUCT_DEFINITION_SHAPE('','',#{})", pd));
 
-        let len_unit =
-            self.push_entity("(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))".into());
-        let ang_unit =
-            self.push_entity("(NAMED_UNIT(*) PLANE_ANGLE_UNIT() SI_UNIT($,.RADIAN.))".into());
-        let solid_ang_unit =
-            self.push_entity("(NAMED_UNIT(*) SI_UNIT($,.STERADIAN.) SOLID_ANGLE_UNIT())".into());
+        let len_unit = self.push_entity("(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))".into());
+        let ang_unit = self.push_entity("(NAMED_UNIT(*) PLANE_ANGLE_UNIT() SI_UNIT($,.RADIAN.))".into());
+        let solid_ang_unit = self.push_entity("(NAMED_UNIT(*) SI_UNIT($,.STERADIAN.) SOLID_ANGLE_UNIT())".into());
         let uncertainty = self.push_entity(format!(
             "UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.0E-07),#{},'distance_accuracy_value','confusion accuracy')",
             len_unit
@@ -309,83 +424,41 @@ impl StepPart21Writer {
             "(GEOMETRIC_REPRESENTATION_CONTEXT(3) GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((#{})) GLOBAL_UNIT_ASSIGNED_CONTEXT((#{},#{},#{})) REPRESENTATION_CONTEXT('Context #1','3D Context with UNIT and UNCERTAINTY'))",
             uncertainty, len_unit, ang_unit, solid_ang_unit
         ));
+        (prod_ctx, pd_ctx, geom_ctx, len_unit)
+    }
 
-        let mut vertex_step_map = BTreeMap::new();
-        for (&vid, vtx) in &solid.vertices {
-            let cp_id = self.write_cartesian_point("", vtx.point);
-            let vp_id = self.push_entity(format!("VERTEX_POINT('',#{})", cp_id));
-            vertex_step_map.insert(vid, vp_id);
-        }
+    fn render_part21_document(&self, description: &str, file_stem: &str, author_ts: &str) -> String {
+        let schema_header = if self.schema_ap242 {
+            "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }"
+        } else {
+            "AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }"
+        };
 
-        let mut edge_step_map = BTreeMap::new();
-        for (&eid, edge) in &solid.edges {
-            let v_start = vertex_step_map[&edge.start_vertex_id];
-            let v_end = vertex_step_map[&edge.end_vertex_id];
-            let curve_id = self.write_curve_3d(&edge.curve_3d);
-            let sense = if edge.same_sense { ".T." } else { ".F." };
-            let ec_id = self.push_entity(format!(
-                "EDGE_CURVE('{}',#{},#{},#{},{})",
-                edge.provenance_feature, v_start, v_end, curve_id, sense
-            ));
-            edge_step_map.insert(eid, ec_id);
+        let mut out = String::with_capacity(self.entities.len() * 96 + 1024);
+        writeln!(out, "ISO-10303-21;").unwrap();
+        writeln!(out, "HEADER;").unwrap();
+        writeln!(out, "FILE_DESCRIPTION(('{}'),'2;1');", description).unwrap();
+        writeln!(
+            out,
+            "FILE_NAME('{}.stp','{}',('AETHER-CAD AI Engine'),('AETHER Industrial Kernel'),'AETHER-KERNEL-1.0','AETHER-CAD','');",
+            file_stem, author_ts
+        )
+        .unwrap();
+        writeln!(out, "FILE_SCHEMA(('{}'));", schema_header).unwrap();
+        writeln!(out, "ENDSEC;").unwrap();
+        writeln!(out, "DATA;").unwrap();
+        for (id, body) in &self.entities {
+            writeln!(out, "#{} = {};", id, body).unwrap();
         }
+        writeln!(out, "ENDSEC;").unwrap();
+        writeln!(out, "END-ISO-10303-21;").unwrap();
+        out
+    }
 
-        let mut face_step_ids = Vec::with_capacity(solid.faces.len());
-        let mut face_step_map = BTreeMap::new();
-        for (&fid, face) in &solid.faces {
-            let surf_id = self.write_surface_3d(&face.surface);
-            let mut bound_ids = Vec::with_capacity(face.bounds.len());
-            for lp in &face.bounds {
-                let mut oe_ids = Vec::with_capacity(lp.coedges.len());
-                for coedge in &lp.coedges {
-                    let ec_id = edge_step_map[&coedge.edge_id];
-                    let ori = if coedge.orientation { ".T." } else { ".F." };
-                    let oe_id =
-                        self.push_entity(format!("ORIENTED_EDGE('',*,*,#{},{})", ec_id, ori));
-                    oe_ids.push(format!("#{}", oe_id));
-                }
-                let el_id = self.push_entity(format!("EDGE_LOOP('',({}))", oe_ids.join(",")));
-                let lp_ori = if lp.orientation { ".T." } else { ".F." };
-                let b_id = if lp.is_outer_bound {
-                    self.push_entity(format!("FACE_OUTER_BOUND('',#{},{})", el_id, lp_ori))
-                } else {
-                    self.push_entity(format!("FACE_BOUND('',#{},{})", el_id, lp_ori))
-                };
-                bound_ids.push(format!("#{}", b_id));
-            }
-            let face_sense = if face.same_sense { ".T." } else { ".F." };
-            let af_id = self.push_entity(format!(
-                "ADVANCED_FACE('{}',({}),#{},{})",
-                face.provenance_feature,
-                bound_ids.join(","),
-                surf_id,
-                face_sense
-            ));
-            face_step_ids.push(format!("#{}", af_id));
-            face_step_map.insert(fid, af_id);
-        }
-
-        let shell_id = self.push_entity(format!("CLOSED_SHELL('',({}))", face_step_ids.join(",")));
-        let brep_id = self.push_entity(format!(
-            "MANIFOLD_SOLID_BREP('{}',#{})",
-            solid.name, shell_id
-        ));
-        let world_ax = self.write_axis2_placement_3d(
-            "WorldOrigin",
-            &Axis2Placement3D::new(Point3::origin(), Vector3::z(), Vector3::x()),
-        );
-        let shape_rep = self.push_entity(format!(
-            "ADVANCED_BREP_SHAPE_REPRESENTATION('{}',(#{},#{}),#{})",
-            solid.name, brep_id, world_ax, geom_ctx
-        ));
-        let _sdr = self.push_entity(format!(
-            "SHAPE_DEFINITION_REPRESENTATION(#{},#{})",
-            pds, shape_rep
-        ));
-        let first_rgb = solid.faces.values().find_map(|f| f.rgb_color);
-        if let Some(rgb) = first_rgb {
-            self.write_rgb_style(brep_id, geom_ctx, rgb);
-        }
+    pub fn compile_solid_to_stp_string(&mut self, solid: &ExactManifoldSolidBRep) -> String {
+        let (prod_ctx, pd_ctx, geom_ctx, len_unit) = self.init_step_contexts();
+        let (_pd, pds, _shape_rep, _brep_id) =
+            self.write_exact_shape_into_context(solid, prod_ctx, pd_ctx, geom_ctx, None);
 
         if self.schema_ap242 {
             for pmi in &solid.pmi_annotations {
@@ -428,35 +501,11 @@ impl StepPart21Writer {
             }
         }
 
-        let schema_header = if self.schema_ap242 {
-            "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }"
-        } else {
-            "AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }"
-        };
-
-        let mut out = String::with_capacity(self.entities.len() * 96 + 1024);
-        writeln!(out, "ISO-10303-21;").unwrap();
-        writeln!(out, "HEADER;").unwrap();
-        writeln!(
-            out,
-            "FILE_DESCRIPTION(('AETHER-CAD Industrial Exact B-Rep Export'),'2;1');"
+        self.render_part21_document(
+            "AETHER-CAD Industrial Exact B-Rep Export",
+            &solid.name,
+            "2026-11-26T00:00:00",
         )
-        .unwrap();
-        writeln!(
-            out,
-            "FILE_NAME('{}.stp','2026-11-26T00:00:00',('AETHER-CAD AI Engine'),('AETHER Industrial Kernel'),'AETHER-KERNEL-1.0','AETHER-CAD','');",
-            solid.name
-        )
-        .unwrap();
-        writeln!(out, "FILE_SCHEMA(('{}'));", schema_header).unwrap();
-        writeln!(out, "ENDSEC;").unwrap();
-        writeln!(out, "DATA;").unwrap();
-        for (id, body) in &self.entities {
-            writeln!(out, "#{} = {};", id, body).unwrap();
-        }
-        writeln!(out, "ENDSEC;").unwrap();
-        writeln!(out, "END-ISO-10303-21;").unwrap();
-        out
     }
 
     fn write_rgb_style(&mut self, item_id: u32, geom_ctx: u32, rgb: [f64; 3]) {
@@ -479,43 +528,69 @@ impl StepPart21Writer {
         ));
     }
 
-    fn brep_solid_to_exact_synthesized(solid: &crate::brep::BRepSolid) -> ExactManifoldSolidBRep {
+    fn try_extract_exact_brep(solid: &crate::brep::BRepSolid) -> Option<ExactManifoldSolidBRep> {
         if let Some(ref exact) = solid.exact_brep {
-            return exact.clone();
+            return Some(exact.clone());
         }
         if solid
             .faces
             .iter()
             .all(|f| matches!(f.surface, crate::brep::AnalyticalSurface::Plane { .. }))
         {
-            if let Some(coalesced) =
-                crate::exact_boolean::coalesce_solid_to_exact_brep(solid, &solid.name)
-            {
-                return coalesced;
+            if let Some(coalesced) = crate::exact_boolean::coalesce_solid_to_exact_brep(solid, &solid.name) {
+                return Some(coalesced);
             }
         }
-        let mut vertices = BTreeMap::new();
-        for (idx, v) in solid.vertices.iter().enumerate() {
-            let vid = (idx + 1) as u32;
-            vertices.insert(
-                vid,
-                crate::exact_brep::TopoVertex {
-                    id: vid,
-                    point: Point3::new(v[0], v[1], v[2]),
-                    tolerance: 1e-6,
-                },
-            );
+        None
+    }
+
+    /// Compile any `BRepSolid` into ISO 10303-21 STEP: true exact `MANIFOLD_SOLID_BREP` with
+    /// `SURFACE_CURVE`/`SEAM_CURVE`/`PCURVE` when exact/coalesced topology exists, otherwise an
+    /// honest `FACETED_BREP` (`POLY_LOOP` + `FACE_SURFACE`).
+    pub fn compile_brep_solid_to_stp_string(&mut self, solid: &crate::brep::BRepSolid) -> String {
+        self.compile_brep_solid_to_stp_string_colored(solid, None)
+    }
+
+    /// Colored variant of `compile_brep_solid_to_stp_string` attaching AP242 RGB presentation style.
+    pub fn compile_brep_solid_to_stp_string_colored(
+        &mut self,
+        solid: &crate::brep::BRepSolid,
+        rgb: Option<[f64; 3]>,
+    ) -> String {
+        if let Some(mut exact) = Self::try_extract_exact_brep(solid) {
+            if let Some(col) = rgb {
+                for f in exact.faces.values_mut() {
+                    f.rgb_color = Some(col);
+                }
+            }
+            return self.compile_solid_to_stp_string(&exact);
         }
 
-        let mut edge_map: std::collections::HashMap<(usize, usize), u32> =
-            std::collections::HashMap::new();
-        let mut edges = BTreeMap::new();
-        let mut next_eid = 1u32;
-        let mut faces = BTreeMap::new();
-        let mut next_fid = 1u32;
-        let mut next_lid = 1u32;
-        let mut face_ids = Vec::new();
+        let (prod_ctx, pd_ctx, geom_ctx, _len_unit) = self.init_step_contexts();
+        self.write_faceted_brep_into_context(solid, prod_ctx, pd_ctx, geom_ctx, rgb);
+        self.render_part21_document("AETHER-CAD Faceted B-Rep Export", &solid.name, "2026-11-26T00:00:00")
+    }
 
+    fn write_faceted_brep_into_context(
+        &mut self,
+        solid: &crate::brep::BRepSolid,
+        prod_ctx: u32,
+        pd_ctx: u32,
+        geom_ctx: u32,
+        rgb: Option<[f64; 3]>,
+    ) -> (u32, u32, u32) {
+        let product = self.push_entity(format!("PRODUCT('{}','{}','',(#{}))", solid.name, solid.name, prod_ctx));
+        let pdf = self.push_entity(format!("PRODUCT_DEFINITION_FORMATION('','',#{})", product));
+        let pd = self.push_entity(format!("PRODUCT_DEFINITION('design','',#{},#{})", pdf, pd_ctx));
+        let pds = self.push_entity(format!("PRODUCT_DEFINITION_SHAPE('','',#{})", pd));
+
+        let cp_ids: Vec<u32> = solid
+            .vertices
+            .iter()
+            .map(|v| self.write_cartesian_point("", Point3::new(v[0], v[1], v[2])))
+            .collect();
+
+        let mut face_step_ids = Vec::new();
         for f in &solid.faces {
             for tri in &f.triangles {
                 let [a, b, c] = *tri;
@@ -531,103 +606,33 @@ impl StepPart21Writer {
                 }
                 let n = cross.normalize();
                 let x_dir = (p1 - p0).normalize();
-
-                let mut coedges = Vec::with_capacity(3);
-                for &(u, v) in &[(a, b), (b, c), (c, a)] {
-                    let (lo, hi, ori) = if u < v { (u, v, true) } else { (v, u, false) };
-                    let eid = *edge_map.entry((lo, hi)).or_insert_with(|| {
-                        let id = next_eid;
-                        next_eid += 1;
-                        let pu = Point3::from(solid.vertices[lo]);
-                        let pv = Point3::from(solid.vertices[hi]);
-                        let dvec = pv - pu;
-                        let len = dvec.norm().max(1e-9);
-                        edges.insert(
-                            id,
-                            crate::exact_brep::TopoEdge {
-                                id,
-                                start_vertex_id: (lo + 1) as u32,
-                                end_vertex_id: (hi + 1) as u32,
-                                curve_3d: ExactCurve3D::Line {
-                                    origin: pu,
-                                    dir: dvec / len,
-                                },
-                                t_start: 0.0,
-                                t_end: len,
-                                same_sense: true,
-                                tolerance: 1e-6,
-                                provenance_feature: f.provenance_feature.clone(),
-                            },
-                        );
-                        id
-                    });
-                    coedges.push(crate::exact_brep::TopoOrientedCoEdge {
-                        edge_id: eid,
-                        orientation: ori,
-                        pcurve_uv: None,
-                    });
-                }
-
-                let fid = next_fid;
-                next_fid += 1;
-                let lid = next_lid;
-                next_lid += 1;
-                faces.insert(
-                    fid,
-                    crate::exact_brep::TopoAdvancedFace {
-                        id: fid,
-                        surface: ExactSurface3D::Plane {
-                            placement: Axis2Placement3D::new(Point3::from(p0), n, x_dir),
-                        },
-                        same_sense: true,
-                        bounds: vec![crate::exact_brep::TopoLoop {
-                            id: lid,
-                            is_outer_bound: true,
-                            coedges,
-                            orientation: true,
-                        }],
-                        provenance_feature: f.provenance_feature.clone(),
-                        rgb_color: None,
-                    },
-                );
-                face_ids.push(fid);
+                let ax_id = self.write_axis2_placement_3d("", &Axis2Placement3D::new(Point3::from(p0), n, x_dir));
+                let plane_id = self.push_entity(format!("PLANE('',#{})", ax_id));
+                let pl_id = self.push_entity(format!("POLY_LOOP('',(#{},#{},#{}))", cp_ids[a], cp_ids[b], cp_ids[c]));
+                let fb_id = self.push_entity(format!("FACE_OUTER_BOUND('',#{},.T.)", pl_id));
+                let fs_id = self.push_entity(format!(
+                    "FACE_SURFACE('{}',(#{}),#{},.T.)",
+                    f.provenance_feature, fb_id, plane_id
+                ));
+                face_step_ids.push(format!("#{}", fs_id));
             }
         }
 
-        ExactManifoldSolidBRep {
-            name: solid.name.clone(),
-            outer_shell: crate::exact_brep::TopoShell {
-                id: 1,
-                is_closed: solid.is_watertight,
-                face_ids,
-            },
-            void_shells: vec![],
-            vertices,
-            edges,
-            faces,
-            pmi_annotations: vec![],
-        }
-    }
-
-    /// Compile any watertight `BRepSolid` (exact analytical when available, otherwise closed planar
-    /// `MANIFOLD_SOLID_BREP` with shared oriented `EDGE_CURVE`s) into ISO 10303-21 STEP for CATIA/CAD import.
-    pub fn compile_brep_solid_to_stp_string(&mut self, solid: &crate::brep::BRepSolid) -> String {
-        self.compile_brep_solid_to_stp_string_colored(solid, None)
-    }
-
-    /// Colored variant of `compile_brep_solid_to_stp_string` attaching AP242 RGB presentation style.
-    pub fn compile_brep_solid_to_stp_string_colored(
-        &mut self,
-        solid: &crate::brep::BRepSolid,
-        rgb: Option<[f64; 3]>,
-    ) -> String {
-        let mut exact = Self::brep_solid_to_exact_synthesized(solid);
+        let shell_id = self.push_entity(format!("CLOSED_SHELL('',({}))", face_step_ids.join(",")));
+        let fbrep_id = self.push_entity(format!("FACETED_BREP('{}',#{})", solid.name, shell_id));
+        let world_ax = self.write_axis2_placement_3d(
+            "WorldOrigin",
+            &Axis2Placement3D::new(Point3::origin(), Vector3::z(), Vector3::x()),
+        );
+        let shape_rep = self.push_entity(format!(
+            "FACETED_BREP_SHAPE_REPRESENTATION('{}',(#{},#{}),#{})",
+            solid.name, fbrep_id, world_ax, geom_ctx
+        ));
+        self.push_entity(format!("SHAPE_DEFINITION_REPRESENTATION(#{},#{})", pds, shape_rep));
         if let Some(col) = rgb {
-            for f in exact.faces.values_mut() {
-                f.rgb_color = Some(col);
-            }
+            self.write_rgb_style(fbrep_id, geom_ctx, col);
         }
-        self.compile_solid_to_stp_string(&exact)
+        (pd, shape_rep, fbrep_id)
     }
 
     fn write_exact_shape_into_context(
@@ -637,14 +642,31 @@ impl StepPart21Writer {
         pd_ctx: u32,
         geom_ctx: u32,
         rgb: Option<[f64; 3]>,
-    ) -> (u32, u32, u32) {
-        let product = self.push_entity(format!(
-            "PRODUCT('{}','{}','',(#{}))",
-            solid.name, solid.name, prod_ctx
-        ));
+    ) -> (u32, u32, u32, u32) {
+        let product = self.push_entity(format!("PRODUCT('{}','{}','',(#{}))", solid.name, solid.name, prod_ctx));
         let pdf = self.push_entity(format!("PRODUCT_DEFINITION_FORMATION('','',#{})", product));
         let pd = self.push_entity(format!("PRODUCT_DEFINITION('design','',#{},#{})", pdf, pd_ctx));
         let pds = self.push_entity(format!("PRODUCT_DEFINITION_SHAPE('','',#{})", pd));
+
+        let mut face_surf_map = BTreeMap::new();
+        for (&fid, face) in &solid.faces {
+            face_surf_map.insert(fid, self.write_surface_3d(&face.surface));
+        }
+
+        let mut edge_pcurves: HashMap<u32, Vec<(u32, u32, &ParametricCurve2D)>> = HashMap::new();
+        for (&fid, face) in &solid.faces {
+            let surf_step_id = face_surf_map[&fid];
+            for lp in &face.bounds {
+                for ce in &lp.coedges {
+                    if let Some(ref pc) = ce.pcurve_uv {
+                        edge_pcurves
+                            .entry(ce.edge_id)
+                            .or_default()
+                            .push((fid, surf_step_id, pc));
+                    }
+                }
+            }
+        }
 
         let mut vertex_step_map = BTreeMap::new();
         for (&vid, vtx) in &solid.vertices {
@@ -657,7 +679,27 @@ impl StepPart21Writer {
         for (&eid, edge) in &solid.edges {
             let v_start = vertex_step_map[&edge.start_vertex_id];
             let v_end = vertex_step_map[&edge.end_vertex_id];
-            let curve_id = self.write_curve_3d(&edge.curve_3d);
+            let raw_c3d = self.write_curve_3d(&edge.curve_3d);
+            let curve_id = match edge_pcurves.get(&eid) {
+                Some(pcs) if pcs.len() == 2 && pcs[0].0 == pcs[1].0 => {
+                    let pc1 = self.write_pcurve(pcs[0].1, pcs[0].2);
+                    let pc2 = self.write_pcurve(pcs[1].1, pcs[1].2);
+                    self.push_entity(format!("SEAM_CURVE('',#{},(#{},#{}),.CURVE_3D.)", raw_c3d, pc1, pc2))
+                }
+                Some(pcs) if !pcs.is_empty() => {
+                    let pc_refs: Vec<String> = pcs
+                        .iter()
+                        .take(2)
+                        .map(|&(_fid, surf_step_id, pc)| format!("#{}", self.write_pcurve(surf_step_id, pc)))
+                        .collect();
+                    self.push_entity(format!(
+                        "SURFACE_CURVE('',#{},({}),.CURVE_3D.)",
+                        raw_c3d,
+                        pc_refs.join(",")
+                    ))
+                }
+                _ => raw_c3d,
+            };
             let sense = if edge.same_sense { ".T." } else { ".F." };
             let ec_id = self.push_entity(format!(
                 "EDGE_CURVE('{}',#{},#{},#{},{})",
@@ -667,16 +709,15 @@ impl StepPart21Writer {
         }
 
         let mut face_step_ids = Vec::with_capacity(solid.faces.len());
-        for face in solid.faces.values() {
-            let surf_id = self.write_surface_3d(&face.surface);
+        for (&fid, face) in &solid.faces {
+            let surf_id = face_surf_map[&fid];
             let mut bound_ids = Vec::with_capacity(face.bounds.len());
             for lp in &face.bounds {
                 let mut oe_ids = Vec::with_capacity(lp.coedges.len());
                 for coedge in &lp.coedges {
                     let ec_id = edge_step_map[&coedge.edge_id];
                     let ori = if coedge.orientation { ".T." } else { ".F." };
-                    let oe_id =
-                        self.push_entity(format!("ORIENTED_EDGE('',*,*,#{},{})", ec_id, ori));
+                    let oe_id = self.push_entity(format!("ORIENTED_EDGE('',*,*,#{},{})", ec_id, ori));
                     oe_ids.push(format!("#{}", oe_id));
                 }
                 let el_id = self.push_entity(format!("EDGE_LOOP('',({}))", oe_ids.join(",")));
@@ -700,10 +741,7 @@ impl StepPart21Writer {
         }
 
         let shell_id = self.push_entity(format!("CLOSED_SHELL('',({}))", face_step_ids.join(",")));
-        let brep_id = self.push_entity(format!(
-            "MANIFOLD_SOLID_BREP('{}',#{})",
-            solid.name, shell_id
-        ));
+        let brep_id = self.push_entity(format!("MANIFOLD_SOLID_BREP('{}',#{})", solid.name, shell_id));
         let world_ax = self.write_axis2_placement_3d(
             "WorldOrigin",
             &Axis2Placement3D::new(Point3::origin(), Vector3::z(), Vector3::x()),
@@ -712,14 +750,11 @@ impl StepPart21Writer {
             "ADVANCED_BREP_SHAPE_REPRESENTATION('{}',(#{},#{}),#{})",
             solid.name, brep_id, world_ax, geom_ctx
         ));
-        self.push_entity(format!(
-            "SHAPE_DEFINITION_REPRESENTATION(#{},#{})",
-            pds, shape_rep
-        ));
-        if let Some(col) = rgb {
+        self.push_entity(format!("SHAPE_DEFINITION_REPRESENTATION(#{},#{})", pds, shape_rep));
+        if let Some(col) = rgb.or_else(|| solid.faces.values().find_map(|f| f.rgb_color)) {
             self.write_rgb_style(brep_id, geom_ctx, col);
         }
-        (pd, shape_rep, brep_id)
+        (pd, pds, shape_rep, brep_id)
     }
 
     /// Compile a multi-part hierarchical AP242 STEP assembly (`NEXT_ASSEMBLY_USAGE_OCCURRENCE`
@@ -729,50 +764,15 @@ impl StepPart21Writer {
         assembly_name: &str,
         instances: &[StepAssemblyInstance<'_>],
     ) -> String {
-        let app_ctx = self.push_entity(
-            "APPLICATION_CONTEXT('core data for automotive mechanical design processes')".into(),
-        );
-        let schema_name = if self.schema_ap242 {
-            "ap242_managed_model_based_3d_engineering"
-        } else {
-            "automotive_design"
-        };
-        self.push_entity(format!(
-            "APPLICATION_PROTOCOL_DEFINITION('international standard','{}',2014,#{})",
-            schema_name, app_ctx
-        ));
-        let prod_ctx = self.push_entity(format!("PRODUCT_CONTEXT('',#{},'mechanical')", app_ctx));
-        let pd_ctx = self.push_entity(format!(
-            "PRODUCT_DEFINITION_CONTEXT('part definition',#{},'design')",
-            app_ctx
-        ));
-
-        let len_unit =
-            self.push_entity("(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))".into());
-        let ang_unit =
-            self.push_entity("(NAMED_UNIT(*) PLANE_ANGLE_UNIT() SI_UNIT($,.RADIAN.))".into());
-        let solid_ang_unit =
-            self.push_entity("(NAMED_UNIT(*) SI_UNIT($,.STERADIAN.) SOLID_ANGLE_UNIT())".into());
-        let uncertainty = self.push_entity(format!(
-            "UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.0E-07),#{},'distance_accuracy_value','confusion accuracy')",
-            len_unit
-        ));
-        let geom_ctx = self.push_entity(format!(
-            "(GEOMETRIC_REPRESENTATION_CONTEXT(3) GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((#{})) GLOBAL_UNIT_ASSIGNED_CONTEXT((#{},#{},#{})) REPRESENTATION_CONTEXT('Context #1','3D Context with UNIT and UNCERTAINTY'))",
-            uncertainty, len_unit, ang_unit, solid_ang_unit
-        ));
+        let (prod_ctx, pd_ctx, geom_ctx, _len_unit) = self.init_step_contexts();
 
         // Root assembly product
         let root_prod = self.push_entity(format!(
             "PRODUCT('{}','{}','',(#{}))",
             assembly_name, assembly_name, prod_ctx
         ));
-        let root_pdf =
-            self.push_entity(format!("PRODUCT_DEFINITION_FORMATION('','',#{})", root_prod));
-        let root_pd = self.push_entity(format!(
-            "PRODUCT_DEFINITION('design','',#{},#{})",
-            root_pdf, pd_ctx
-        ));
+        let root_pdf = self.push_entity(format!("PRODUCT_DEFINITION_FORMATION('','',#{})", root_prod));
+        let root_pd = self.push_entity(format!("PRODUCT_DEFINITION('design','',#{},#{})", root_pdf, pd_ctx));
         let root_pds = self.push_entity(format!("PRODUCT_DEFINITION_SHAPE('','',#{})", root_pd));
         let root_origin_ax = self.write_axis2_placement_3d(
             "AsmOrigin",
@@ -788,20 +788,20 @@ impl StepPart21Writer {
         ));
 
         // Emit unique master component solids once, then instantiate N occurrences with transforms
-        let mut master_cache: std::collections::HashMap<String, (u32, u32)> =
-            std::collections::HashMap::new();
+        let mut master_cache: HashMap<String, (u32, u32)> = HashMap::new();
         for (idx, inst) in instances.iter().enumerate() {
             let (child_pd, child_rep) = if let Some(&cached) = master_cache.get(inst.part_number) {
                 cached
             } else {
-                let exact = Self::brep_solid_to_exact_synthesized(inst.solid);
-                let (pd, rep, _brep) = self.write_exact_shape_into_context(
-                    &exact,
-                    prod_ctx,
-                    pd_ctx,
-                    geom_ctx,
-                    inst.rgb,
-                );
+                let (pd, rep) = if let Some(exact) = Self::try_extract_exact_brep(inst.solid) {
+                    let (pd, _pds, rep, _brep) =
+                        self.write_exact_shape_into_context(&exact, prod_ctx, pd_ctx, geom_ctx, inst.rgb);
+                    (pd, rep)
+                } else {
+                    let (pd, rep, _fbrep) =
+                        self.write_faceted_brep_into_context(inst.solid, prod_ctx, pd_ctx, geom_ctx, inst.rgb);
+                    (pd, rep)
+                };
                 master_cache.insert(inst.part_number.to_string(), (pd, rep));
                 (pd, rep)
             };
@@ -839,35 +839,11 @@ impl StepPart21Writer {
             ));
         }
 
-        let schema_header = if self.schema_ap242 {
-            "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }"
-        } else {
-            "AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }"
-        };
-
-        let mut out = String::with_capacity(self.entities.len() * 96 + 1024);
-        writeln!(out, "ISO-10303-21;").unwrap();
-        writeln!(out, "HEADER;").unwrap();
-        writeln!(
-            out,
-            "FILE_DESCRIPTION(('AETHER-CAD Industrial Multi-Part Assembly Export'),'2;1');"
+        self.render_part21_document(
+            "AETHER-CAD Industrial Multi-Part Assembly Export",
+            assembly_name,
+            "2026-11-29T00:00:00",
         )
-        .unwrap();
-        writeln!(
-            out,
-            "FILE_NAME('{}.stp','2026-11-29T00:00:00',('AETHER-CAD AI Engine'),('AETHER Industrial Kernel'),'AETHER-KERNEL-1.0','AETHER-CAD','');",
-            assembly_name
-        )
-        .unwrap();
-        writeln!(out, "FILE_SCHEMA(('{}'));", schema_header).unwrap();
-        writeln!(out, "ENDSEC;").unwrap();
-        writeln!(out, "DATA;").unwrap();
-        for (id, body) in &self.entities {
-            writeln!(out, "#{} = {};", id, body).unwrap();
-        }
-        writeln!(out, "ENDSEC;").unwrap();
-        writeln!(out, "END-ISO-10303-21;").unwrap();
-        out
     }
 }
 

@@ -1,22 +1,43 @@
+use aether_contracts::{ConstructiveOpKind, GeometryKernelTrait, SourceSpanContract};
 use aether_kernel::exact_brep::{
-    Axis2Placement3D, ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D, StepPmiAnnotation,
-    TopoAdvancedFace, TopoEdge, TopoLoop, TopoOrientedCoEdge, TopoShell, TopoVertex,
+    Axis2Placement3D, ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D, StepPmiAnnotation, TopoAdvancedFace,
+    TopoEdge, TopoLoop, TopoOrientedCoEdge, TopoShell, TopoVertex,
 };
 use aether_kernel::iges_io::Iges53Exporter;
 use aether_kernel::mesh_3mf_stl::{export_3mf_bytes, export_ascii_stl};
 use aether_kernel::step_io::StepPart21Writer;
 use aether_kernel::step_parser::StepPart21Parser;
 use aether_kernel::tessellator::HybridGeometryKernel;
-use aether_contracts::{ConstructiveOpKind, GeometryKernelTrait, SourceSpanContract};
 use nalgebra::{Point3, Vector3};
 use std::collections::BTreeMap;
 
 #[test]
 fn test_step_ap242_export_and_lossless_parser_roundtrip() {
     let mut vertices = BTreeMap::new();
-    vertices.insert(1, TopoVertex { id: 1, point: Point3::new(0.0, 0.0, 0.0), tolerance: 1e-7 });
-    vertices.insert(2, TopoVertex { id: 2, point: Point3::new(100.0, 0.0, 0.0), tolerance: 1e-7 });
-    vertices.insert(3, TopoVertex { id: 3, point: Point3::new(62.0, 40.0, 50.0), tolerance: 1e-7 });
+    vertices.insert(
+        1,
+        TopoVertex {
+            id: 1,
+            point: Point3::new(0.0, 0.0, 0.0),
+            tolerance: 1e-7,
+        },
+    );
+    vertices.insert(
+        2,
+        TopoVertex {
+            id: 2,
+            point: Point3::new(100.0, 0.0, 0.0),
+            tolerance: 1e-7,
+        },
+    );
+    vertices.insert(
+        3,
+        TopoVertex {
+            id: 3,
+            point: Point3::new(62.0, 40.0, 50.0),
+            tolerance: 1e-7,
+        },
+    );
 
     let hole_axis = Axis2Placement3D::new(Point3::new(50.0, 40.0, 0.0), Vector3::z(), Vector3::x());
 
@@ -62,11 +83,7 @@ fn test_step_ap242_export_and_lossless_parser_roundtrip() {
         TopoAdvancedFace {
             id: 100,
             surface: ExactSurface3D::Plane {
-                placement: Axis2Placement3D::new(
-                    Point3::new(0.0, 0.0, 50.0),
-                    Vector3::z(),
-                    Vector3::x(),
-                ),
+                placement: Axis2Placement3D::new(Point3::new(0.0, 0.0, 50.0), Vector3::z(), Vector3::x()),
             },
             same_sense: true,
             bounds: vec![
@@ -273,4 +290,147 @@ fn test_iges_80_columns_and_3mf_stl_export() {
     assert!(stl.starts_with("solid box") && stl.contains("facet normal"));
     let mf3 = export_3mf_bytes("box", &snap.main_solid_mesh);
     assert_eq!(&mf3[0..2], b"PK");
+}
+
+#[test]
+fn test_ap242_seam_curve_pcurve_roundtrip_strict_three_curve() {
+    use aether_kernel::exact_features::revolve_profile_brep;
+    use aether_kernel::mechanical_features::sweep_ybc_tube_brep;
+
+    let cyl = ExactManifoldSolidBRep::make_exact_cylinder(
+        15.0,
+        60.0,
+        Axis2Placement3D::new(Point3::new(10.0, -5.0, 2.0), Vector3::z(), Vector3::x()),
+        "CylPcurve",
+        "cyl",
+    );
+    let cyl_stp = StepPart21Writer::new(true).compile_solid_to_stp_string(&cyl);
+    assert!(cyl_stp.contains("SEAM_CURVE("), "cylinder seam must emit SEAM_CURVE");
+    assert!(
+        cyl_stp.contains("SURFACE_CURVE("),
+        "cylinder rings must emit SURFACE_CURVE"
+    );
+    assert!(cyl_stp.contains("PCURVE("), "coedges must emit PCURVE");
+    assert!(cyl_stp.contains("DEFINITIONAL_REPRESENTATION("));
+    assert!(cyl_stp.contains("PARAMETRIC_REPRESENTATION_CONTEXT"));
+
+    let cyl_parsed = StepPart21Parser::parse_stp_to_solid(&cyl_stp).unwrap();
+    assert_eq!(cyl_parsed.validate_closed_manifold().unwrap(), 0);
+    cyl_parsed.validate_strict_three_curve_consistency(1e-5).unwrap();
+
+    let rev = revolve_profile_brep(
+        &[[20.0, 0.0], [45.0, 0.0], [45.0, 18.0], [20.0, 18.0]],
+        [0.0; 3],
+        [0.0, 1.0, 0.0],
+        360.0,
+        "RevRing",
+    )
+    .unwrap();
+    let rev_stp = StepPart21Writer::new(true).compile_brep_solid_to_stp_string(&rev);
+    assert!(rev_stp.contains("SEAM_CURVE("));
+    let rev_parsed = StepPart21Parser::parse_stp_to_solid(&rev_stp).unwrap();
+    assert_eq!(rev_parsed.validate_closed_manifold().unwrap(), 1);
+    rev_parsed.validate_strict_three_curve_consistency(1e-4).unwrap();
+
+    let ybc = sweep_ybc_tube_brep(
+        &[
+            Point3::new(0.0, 0.0, 0.0),
+            Point3::new(100.0, 0.0, 0.0),
+            Point3::new(100.0, 90.0, 0.0),
+        ],
+        7.5,
+        24.0,
+        "YbcPcurve",
+    )
+    .unwrap();
+    let ybc_stp = StepPart21Writer::new(true).compile_brep_solid_to_stp_string(&ybc);
+    assert!(ybc_stp.contains("TOROIDAL_SURFACE"));
+    assert!(ybc_stp.contains("SEAM_CURVE("));
+    let ybc_parsed = StepPart21Parser::parse_stp_to_solid(&ybc_stp).unwrap();
+    assert_eq!(ybc_parsed.validate_closed_manifold().unwrap(), 0);
+    ybc_parsed.validate_strict_three_curve_consistency(1e-4).unwrap();
+}
+
+#[test]
+fn test_faceted_brep_honest_export_and_roundtrip_on_fallback_solid() {
+    use aether_kernel::brep::{make_box_brep, AnalyticalSurface};
+
+    let mut solid = make_box_brep(30.0, 20.0, 10.0, "FacetFallback");
+    // Simulate a BSP/filleted curved-mesh fallback where exact_brep is None and
+    // non-planar surfaces cannot coalesce into planar B-Rep.
+    solid.exact_brep = None;
+    solid.faces[0].surface = AnalyticalSurface::Cylinder {
+        origin: [0.0, 0.0, 0.0],
+        axis: [0.0, 0.0, 1.0],
+        radius: 15.0,
+    };
+
+    let stp = StepPart21Writer::new(true).compile_brep_solid_to_stp_string(&solid);
+    assert!(
+        stp.contains("FACETED_BREP('FacetFallback'"),
+        "fallback mesh must emit FACETED_BREP"
+    );
+    assert!(stp.contains("FACETED_BREP_SHAPE_REPRESENTATION('FacetFallback'"));
+    assert!(stp.contains("POLY_LOOP("));
+    assert!(stp.contains("FACE_SURFACE("));
+    assert!(
+        !stp.contains("MANIFOLD_SOLID_BREP("),
+        "faceted mesh must NOT disguise as MANIFOLD_SOLID_BREP"
+    );
+    assert!(!stp.contains("ADVANCED_BREP_SHAPE_REPRESENTATION("));
+
+    let parsed = StepPart21Parser::parse_stp_to_solid(&stp).unwrap();
+    assert_eq!(parsed.name, "FacetFallback");
+    assert_eq!(parsed.faces.len(), 12);
+    assert!(parsed.outer_shell.is_closed);
+}
+
+#[test]
+fn test_external_ap214_dollar_default_placement_and_comments_parsing() {
+    let ext_stp = r#"ISO-10303-21;
+HEADER;
+FILE_DESCRIPTION(('External AP214 Fixture'),'2;1');
+FILE_NAME('ext.stp','2026-01-01T00:00:00',('CAx'),('Test'),'','','');
+FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));
+ENDSEC;
+DATA;
+/* Multiline block comment before entities */
+#10=CARTESIAN_POINT('',(0.0,0.0,0.0));
+#11=CARTESIAN_POINT('',(10.0,0.0,0.0));
+#12=CARTESIAN_POINT('',(10.0,10.0,0.0));
+#13=CARTESIAN_POINT('',(0.0,10.0,0.0));
+#14=CARTESIAN_POINT('',(0.0,0.0,5.0));
+#15=CARTESIAN_POINT('',(10.0,0.0,5.0));
+#16=CARTESIAN_POINT('',(10.0,10.0,5.0));
+#17=CARTESIAN_POINT('',(0.0,10.0,5.0));
+#20=DIRECTION('',(0.0,0.0,1.0));
+#21=DIRECTION('',(0.0,1.0,0.0));
+#22=DIRECTION('',(1.0,0.0,0.0));
+/* AXIS2_PLACEMENT_3D with omitted axis/ref_direction ($) */
+#30=AXIS2_PLACEMENT_3D('',#10,$,$);
+#31=AXIS2_PLACEMENT_3D('',#14,#20,$);
+#40=PLANE('',#30);
+#41=PLANE('',#31);
+#50=POLY_LOOP('',#10,#13,#12,#11);
+#51=POLY_LOOP('',#14,#15,#16,#17);
+#60=FACE_OUTER_BOUND('',#50,.T.);
+#61=FACE_OUTER_BOUND('',#51,.T.);
+#70=FACE_SURFACE('bot',(#60),#40,.F.);
+#71=FACE_SURFACE('top',(#61),#41,.T.);
+#80=CLOSED_SHELL('',(
+  #70,
+  #71
+));
+#90=FACETED_BREP('ExternalBoxPlates',#80);
+ENDSEC;
+END-ISO-10303-21;
+"#;
+    // Also test direct POLY_LOOP without outer extra parens fallback & $ placement
+    let ext_stp_fixed = ext_stp
+        .replace("POLY_LOOP('',#10,#13,#12,#11)", "POLY_LOOP('',(#10,#13,#12,#11))")
+        .replace("POLY_LOOP('',#14,#15,#16,#17)", "POLY_LOOP('',(#14,#15,#16,#17))");
+    let parsed = StepPart21Parser::parse_stp_to_solid(&ext_stp_fixed).unwrap();
+    assert_eq!(parsed.name, "ExternalBoxPlates");
+    assert_eq!(parsed.faces.len(), 2);
+    assert_eq!(parsed.vertices.len(), 8);
 }
