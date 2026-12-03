@@ -77,10 +77,10 @@
 
 ### 2.3 本机环境约束（必须写进计划的 Global Constraints）
 
-- **无 cmake、无 ninja、无 `cl`**：只能走预编译静态库路径，**不能**启用 `source`/`builtin` feature
-- **commit 余量 ~1.8 GB**：`cargo test`/`build` 必须 `-j 1`；OCCT 首次构建 18 分钟
-- 首次构建下载预编译 OCCT（约 100–200 MB），之后走 cargo 缓存
-- 磁盘：OCCT 静态库 + 构建产物约 2–3 GB
+- **无 cmake、无 ninja**：只能走预编译静态库路径，**不能**启用 `source` feature。`cl.exe` 不需要手动配置（`cc` crate 自行定位 MSVC，`CC/CXX/INCLUDE/LIB` 全不设也能编）
+- **commit 余量随机器状态波动**（实测 1.8–8.9 GB）：`cargo build`/`test` 必须 `-j 1`，同一时刻最多 3 个 cargo 进程
+- **冷构建**：预置 `OCCT_ROOT` 指向已解压目录 → **1m54s**；不预置则从 GitHub 下载压缩包约 **37 MiB**、解压后 **473 MB**，本机实测约 20–24 min（慢，不是挂死）。CI 必须缓存该目录或用 `CADRUM_PREBUILT_URL`
+- 磁盘：OCCT 解压目录 473 MB + 构建产物
 
 ---
 
@@ -97,19 +97,17 @@ aether-kernel    ─┐
 aether-kernel-analytic ─→ 既有 aether-kernel 退化为解析 fast path
 ```
 
-- **`GeometryKernelTrait` 保留并扩展**：现有 ~15 个方法已覆盖图元/布尔/圆角/倒角/抽壳/选择器/导出。需要新增 `inertia`、`fillet_variable`、`shell_with_faces`、`draft`、`sew`、`read_step`。
+- **`GeometryKernelTrait` 保留并扩展**：现有 14 个方法 + **新增 6 个**（`solid_metrics`、`solid_mesh`、`face_metadata`、`edge_metadata`、`write_step`、`read_step`，全部带默认 `Err` 实现）= **20 个**。`fillet_variable`/`draft`/`sew` 经可行性审查**不新增**（cadrum 无对应 API；拔模用显式 `Err` + 回退解析，圆角只用等半径）。
 - **两个后端共存**：`aether-kernel`（解析，快，精确到 1e-16，但只覆盖 4 类求交）+ `aether-kernel-occt`（通用，鲁棒，慢一些）。
-- **调度策略**：`AutoKernel` 先试解析 fast path（体积/质心/剖切这类高频只读计算确实更快更准），失败或遇到不支持的特征时 fallback 到 OCCT。**每次 fallback 必须记录原因**，否则又会变成"静默降级"。
+- **调度策略（已被契约 D16 取代，见 §7 第 14 条）**：~~先试解析 fast path，失败再 fallback OCCT~~ —— 这对圆角/倒角/抽壳是反的（解析的 `apply_fillet` 会"成功"地给出 2 段折面）。正确规则是**句柄归属优先 + 按能力路由**：图元/布尔/扫掠/变换走解析，圆角/倒角/抽壳/导出/指标走 OCCT；只有全部操作数是解析句柄时才允许 OCCT→解析 回退。**每次 fallback 必须记录原因**。
 
 ### 3.2 表示桥接（最关键的技术风险）
 
 两套后端有两种几何表示，必须能互相传递。**不能**用网格桥接（丢精确性）。方案：
 
-- **OCCT 是唯一权威存储**（`Solid`），解析后端只在 fast path 内临时构造、计算完即弃。
-- 需要解析 fast path 的结果回灌时，走 **STEP 字符串往返**（实测 2.9e-16 精度）或 OCCT 的 BRep 序列化（`write_brep`/`read_brep`，更快）。
-- 解析后端的 `BRepSolid` 继续服务于"网格/渲染/剖切"这类只读用途，但**不再作为导出权威**。
-
-这条决策的代价：解析 fast path 的价值被压缩到"体积/质心/剖切/网格"这几类计算。审计也说了它确实比通用内核快且准，值得保留。
+- **每个句柄在自己的后端里是权威**：`AutoKernel` 记录每个句柄的归属（`BackendRef`）。解析建出的体留在解析句柄表，OCCT 建出的体留在 OCCT 句柄表；**不做"全部搬到 OCCT"**。
+- **桥只有一个方向**：解析 → OCCT 走 STEP（实测体积误差 `2.9e-16` / 带孔盒 `6.0e-12`）。**OCCT → 解析不可行**：`StepPart21Parser` 对 OCCT 写出的 6 类 STEP 全部返回 `Ok` 但 `volume=0, faces=0`（静默空实体，`R4_bridge.log`）。所以 OCCT 体的网格/元数据必须由 `cadrum::Solid::mesh` + `Face/Edge` 遍历生成。
+- 解析后端的 `BRepSolid` 继续服务于它自己句柄的"网格/渲染/剖切"只读用途；**导出与指标按句柄归属选权威**（契约 D16 #15–#19）。
 
 ### 3.3 特征层：从"能表达但错"变成"能表达且对"
 
@@ -178,7 +176,7 @@ aether-kernel-analytic ─→ 既有 aether-kernel 退化为解析 fast path
 | M15.3 的 6 个复现步骤"换后端即通过" | 若 `AutoKernel` 是"解析优先"，解析 `apply_fillet` 会成功（2 段折面），永远不触发 OCCT → 缺陷不会闭合 | **契约 D16 按能力路由**：圆角/倒角/抽壳/惯量/水密**OCCT-first** |
 | M15.2 的桥"双向" | OCCT → 解析的 STEP 往返**静默返回空实体**（volume=0/faces=0，`R4_bridge.log`） | **契约 D9：桥单向**；OCCT 体的网格/元数据走 `cadrum::Solid::mesh` |
 
-**收敛后的 Phase 15A 范围**：M15.1 + M15.2 + M15.3 + M15.4 = **13–18 天**（计划里 12 个任务，含 T5.5 内核接管与 T6.5 断言归属两个初稿遗漏的任务）。M15.5/M15.6 仍属 Phase 15B，M15.7 属 Phase 15C。
+**收敛后的 Phase 15A 范围**：M15.1 + M15.2 + M15.3 + M15.4 = **15–20 天**（计划里 14 个任务，含 T4.5 临时逻辑替换、T5.5 内核接管、T6.5 断言归属、T10b1/T10b2 feature 与 CI 拆分——都是初稿遗漏的）。M15.5/M15.6 仍属 Phase 15B，M15.7 属 Phase 15C。
 
 ---
 
