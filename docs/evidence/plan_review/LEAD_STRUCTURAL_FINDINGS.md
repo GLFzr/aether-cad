@@ -1,9 +1,10 @@
-# Lead 独立结构审查：Phase 15A 计划的五个结构性问题
+# Lead 独立结构审查：Phase 15A 计划的十个结构性问题
 
 > **日期**：2026-12-03
-> **性质**：Lead 亲自读代码得出的结论，用于与 `PLAN_REVIEW.md`（外部评审）、`PLAN_REVIEW_2.md`（一致性复评）、`CADRUM_API_SURVEY.md`（API 侦察）交叉验证。
-> **方法**：`grep`/`read` 静态阅读 + 计数；每条给出可复跑的检查命令。**未运行 cargo**。
-> **HEAD**：`880c09f`。
+> **性质**：Lead 亲自读代码得出的结论，用于与 `PLAN_REVIEW.md`（外部评审）、`PLAN_REVIEW_2.md`（一致性复评）、`CADRUM_API_SURVEY.md`（API 侦察）、`R*_*.log`（实测）交叉验证。
+> **方法**：`grep`/`read` 静态阅读 + 计数 + 复用子代理实测日志；每条给出可复跑的检查命令。
+> **HEAD**：`880c09f`（本文件初版）→ 追加 F8–F10 后未变。
+> **状态**：F1–F10 已全部落成 `T15.0b_contract.md` v2（D1–D16）与 `phase15a-occt-kernel.md` v2。
 
 ---
 
@@ -75,11 +76,12 @@ use aether_kernel::step_io::StepPart21Writer;
 
 `GeometryKernelTrait::extrude_polygon(..., draft_deg: f64, ...)`（`crates/aether-contracts/src/lib.rs:253`）在解析后端有实现（`crates/aether-kernel/src/brep.rs:1647-1670`，`draft_offset = distance * tan(draft_deg)`；`exact_boolean.rs:3137-3160` 同）。cadrum **没有拔模 API**（`fillet_edges` 只有等半径，无 draft；`Solid` 只有 `extrude`/`loft`/`sweep`/`offset`）。
 
-- chassis 有 **7 处** `extrude_polygon_exact(...)` 调用；必须逐处检查是否传非零 `draft_deg`。
-- 可行的替代：`loft(sections, ruled=true)`，把底/顶两个不同尺寸的截面放进去（`plan` 完全没提）。
+- chassis 实际只有 **3 处** `extrude_polygon_exact(...)` 调用（`chassis.rs:873/1388/1674`），**全部传 `draft_deg = 0.0`** → 对 82 件不是阻塞项。
+- 但 **DSL 会传非零 draft**：`crates/aether-lang/src/evaluator.rs:553` 从参数读 `draft`（默认 0.0），`docs/challenge_exam/models/probe_draft.aether` 传 `1.5` → 世界 1 必须有明确处理（显式 `Err` + 回退解析，见契约 D8）。
+- 可行的 OCCT 替代：`loft(sections, ruled=true)`，把底/顶两个不同尺寸的截面放进去。
 - 若某些调用传非零 draft 而 OCCT 后端不实现，就是**静默忽略拔模**——与「不得让两套几何成为权威」直接冲突。
 
-**复跑**：`grep -rn "extrude_polygon_exact" crates/aether-app/src/`；`grep -n "draft_deg" crates/aether-app/src/*.rs`
+**复跑**：`grep -n "extrude_polygon_exact" crates/aether-app/src/chassis.rs`；`sed -n '873,882p;1388,1397p;1674,1683p' crates/aether-app/src/chassis.rs`
 
 ---
 
@@ -120,6 +122,38 @@ use aether_kernel::step_io::StepPart21Writer;
 
 ---
 
+## F8 装配级 STEP 的命名/层级 cadrum 给不了 → 不能用 OCCT 替代装配导出
+
+**事实**（`CADRUM_API_SURVEY.md` §2.10）：`cadrum::write_step` 把多个 solid 装进**一个 `TopoDS_Compound`**，`FlatActorWrite::IsAssembly` **恒返回 false**（`ffi.cpp:2150-2155`），产品名被**硬编码成 `"COMPOUND"`**（`ffi.cpp:2261-2263`）→ 无法给零件命名、无法写装配结构。
+
+**对照**：现有解析 writer `StepPart21Writer::compile_assembly_to_stp_string` 能出带零件名的装配（CATIA 实测 `catproduct_children: 73` / `104`）。
+
+**后果**：即使世界 2 迁到 OCCT，"装配 STEP"也必须继续由解析 writer 写；否则 CATIA 导入从"73 个子件"退化成"一个 COMPOUND"。**"OCCT 是导出唯一权威"这句话必须限定为"零件几何"**，装配结构另有权威。
+
+**复跑**：`grep -n "IsAssembly\|COMPOUND" ~/.cargo/registry/src/*/cadrum-0.9.2/src/ffi.cpp | head`
+
+---
+
+## F9 桥是单向的：OCCT 体不能回填 `BRepSolid`（且失败是静默的）
+
+**事实**（`R4_bridge.log`）：`cadrum::write_step` → `StepPart21Parser::parse_stp_to_solid` 对 6 种体（盒/孔/圆角/倒角/抽壳/锥台）**全部返回 `Ok` 但 `volume=0, faces=0, watertight=false`**；封闭双壳（`BREP_WITH_VOIDS`）才显式 `Err`。
+
+反方向（解析 `BRepSolid` → `StepPart21Writer` → `cadrum::read_step`）很好：盒 `2.91e-16`、带孔盒 `6.04e-12`。
+
+**后果**：F3 的"mesh 通道"不是可选优化，而是**唯一可行路径**；同时 `StepPart21Parser` 必须加"空实体 → Err"的防线，否则它会把 OCCT 的合法 STEP 静默解析成空零件。
+
+---
+
+## F10（设计级）`AutoKernel` 的路由方向写反了
+
+**plan v1**："先试解析 fast path，失败/不支持时 fallback 到 OCCT"。
+
+**为什么是反的**：解析后端的 `apply_fillet` **会成功**——它用 2 段折面棱柱近似（`capability_boundary_eval.rs` T2.1 的 boundary_note 自述 *"2-facet prism cutters … full rolling-ball NURBS trim queued for Phase 5"*）。所以"解析优先"意味着**永远不会 fallback**，Phase 15A 交付后用户拿到的仍是折面圆角；`apply_shell` 同理（解析会成功并返回抽壳后的 BRepSolid）。
+
+**修法**：按能力路由（契约 D16）——圆角/倒角/抽壳/惯量/水密/导出 **OCCT-first**，失败才回退解析并记录原因。这条不改，整个 Phase 15A 的 Goal 就不成立。
+
+---
+
 ## 附：这七条对 plan 的净影响（一句话）
 
-计划的**世界 1 部分（T1–T6）方向对但缺三块拼图**（网格通道 / mcp+lang 写域 / 断言归属）；**世界 2 部分（T7–T9）机制写错**（不经过 `AutoKernel`），且价值被高估（与三个致命缺陷基本无关，只关系 7 个 STEP 分类标签）；**契约 D7 数字错**。T7–T9 的 11–13 天必须先重新决定「世界 2 到底做不做、做到哪一步」，否则整个计划的时间账是虚的。
+计划的**世界 1 部分（T1–T6）方向对但缺三块拼图**（网格通道 / mcp+lang 写域 / 断言归属），**路由方向写反（F10）**；**世界 2 部分（T7–T9）机制写错**（不经过 `AutoKernel`），且价值被高估（与三个致命缺陷基本无关，只关系 7 个 STEP 分类标签），另撞上装配 STEP 命名缺失（F8）；**契约 D7 数字错**。→ 已据此把契约升到 v2（D1–D16）、把计划升到 v2（世界 1 12 个任务，世界 2 移入 Phase 15C）。

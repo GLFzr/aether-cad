@@ -164,9 +164,21 @@ aether-kernel-analytic ─→ 既有 aether-kernel 退化为解析 fast path
 | **M15.4 导出往返门** | 每特征组合的导出→重解析→比对门 | 故意注入 1 mm 几何错误时门必须失败 | 1–2 周 |
 | **M15.5 干涉窄相** | 网格-网格求交 | 平板互穿 1 mm 必须检出；无干涉时必须安静 | 2–4 周 |
 | **M15.6 图纸最小闭环** | HLR 视图 + 尺寸 + 标题栏 + DXF/PDF | 图纸含 ≥ N 个 DIMENSION 实体，尺寸与 3D 一致 | 4–6 周 |
-| **M15.7 迁移与复验** | 82 件在 OCCT 重建 + CATIA 复验 + 基准重采 | 82/82 往返一致；CATIA ≥81/82；FACETED 归零 | 2–3 周 |
+| **M15.7 迁移与复验**（**已改为 Phase 15C**，见下方修订说明） | 82 件在 OCCT 重建 + CATIA 复验 + 基准重采 | 82/82 往返一致；CATIA ≥81/82；FACETED 归零 | 2–3 周（实测低估，见 15C 计划 14–22 天） |
 
 **合计约 15–24 周（4–6 人月）**，不含后续的装配子系统与 PMI 语义。
+
+### 5.1 修订（2026-12-03，评审收口后）
+
+可行性评审（`docs/evidence/plan_review/`）与 Lead 的结构审查（`LEAD_STRUCTURAL_FINDINGS.md`）推翻了初稿的三条前提，里程碑据此收敛：
+
+| 初稿 | 实测 | 修订 |
+|---|---|---|
+| M15.7 在本阶段做 82 件迁移 | 装配构建器**不经过** `GeometryKernelTrait`（`grep HybridGeometryKernel crates/aether-app/src/` = 0），机制是 9 个自由函数构造入口 + 48 处 `BRepSolid`；且会撞 `NotOne(n)`、`union(a,a)` 报错、`exact_brep_parts` 归零、6 个测试 + 2 个 fixture 返工 | **M15.7 整段移到 Phase 15C**（机制与估时见 15C 计划，14–22 天） |
+| M15.3 的 6 个复现步骤"换后端即通过" | 若 `AutoKernel` 是"解析优先"，解析 `apply_fillet` 会成功（2 段折面），永远不触发 OCCT → 缺陷不会闭合 | **契约 D16 按能力路由**：圆角/倒角/抽壳/惯量/水密**OCCT-first** |
+| M15.2 的桥"双向" | OCCT → 解析的 STEP 往返**静默返回空实体**（volume=0/faces=0，`R4_bridge.log`） | **契约 D9：桥单向**；OCCT 体的网格/元数据走 `cadrum::Solid::mesh` |
+
+**收敛后的 Phase 15A 范围**：M15.1 + M15.2 + M15.3 + M15.4 = **13–18 天**（计划里 12 个任务，含 T5.5 内核接管与 T6.5 断言归属两个初稿遗漏的任务）。M15.5/M15.6 仍属 Phase 15B，M15.7 属 Phase 15C。
 
 ---
 
@@ -175,7 +187,7 @@ aether-kernel-analytic ─→ 既有 aether-kernel 退化为解析 fast path
 | 风险 | 概率 | 影响 | 缓解 |
 |---|---|---|---|
 | **绑定项目停止维护**（单人项目） | 中 | 致命 | ①把 OCCT 调用集中在 `aether-kernel-occt` 一个 crate 内，接口面控制在 ~20 个函数；②写 ADR 记录"若需换绑定，只改这一个 crate"；③在 CI 里锁定 `cadrum` 版本，不自动升级 |
-| 首次构建 18 分钟、下载预编译库 | 高 | 中 | CI 缓存 `~/.cargo` 与 target；文档写明首次构建时长；提供 `--no-default-features` 的纯解析构建给快速迭代 |
+| 首次构建下载 473 MB 预编译 OCCT（不预置时约 24 min） | 高 | 中 | 预置 `OCCT_ROOT` 后 1m54s（契约 D13）；CI 用 `CADRUM_PREBUILT_URL` 或缓存该目录；提供 `--no-default-features` 的纯解析构建给快速迭代 |
 | **commit 余量 1.8 GB 导致 OOM** | 高 | 高 | 所有 cargo 命令 `-j 1`；CI 显式设置；文档写为 Global Constraint |
 | 双后端结果不一致 | 中 | 高 | M15.2 的出口判据就是"同一模型两后端体积差 < 1e-9"，不一致即失败 |
 | 上层大量依赖 `BRepSolid` 类型 | 高 | 中 | 分阶段迁移：先让 OCCT 负责"构建与导出"，`BRepSolid` 继续负责"网格与只读分析"；不做一次性大重构 |
@@ -186,15 +198,35 @@ aether-kernel-analytic ─→ 既有 aether-kernel 退化为解析 fast path
 
 ## 7. 已定的接口契约（原为待确认项，现已由可行性审查确定）
 
-> 完整决策记录见 `docs/evidence/T15.0b_contract.md`（D1–D7），每一项都有实测依据。摘要：
+> 完整决策记录见 `docs/evidence/T15.0b_contract.md`（**v2，D1–D16**），每一项都有实测依据；实测日志在同目录 `plan_review/`。摘要：
 
-1. **句柄表必须是 `Mutex<HashMap<u64, Solid>>`**。`cadrum::Solid` 是 `Send` 但**不是 `Sync`**（`cxx::UniquePtr` 内含 `*const cxx::void`，cadrum 源码明确注释 Sync 是故意不实现的），而 `GeometryKernelTrait: Send + Sync`。`RefCell` 方案编译不过（E0277）。因 cadrum 的操作消费 self，必须用 `Mutex` 的 `remove → 执行 → insert` 模式，`RwLock` 不够。已验证 `assert_send_sync` PASS 且跨线程实跑 PASS。
-2. **`fallbacks()` 返回 `Vec<FallbackRecord>`**（clone），不能返回 `&[..]`（与 `Mutex` 不兼容）。
-3. **布尔 DNF 编码**：subtract `[1,-2,0]`、**intersect `[1,2,0]`**、**union `[1,0,2,0]`**（原设计文档/计划把 union 写成 `[1,2,0]`，那实际是 intersect，会静默污染 34 处 chassis union）。必须 `.build()`。
-4. **`apply_shell` 恒为向内抽壳**：cadrum 的 `shell(正数)` 是向外长、`shell(负数)` 是向内空心，所以实现传 `-thickness.abs()`。且 OCCT 在 `-40`（超半壁厚）会**返回 Ok 且体积不变**（与审计 P0-1 同类的静默错误），必须加"体积必须显著变化"的不变量。
-5. **`inertia()` 是关于世界原点、单位密度**（含平行轴项），不是质心惯量。接口文档必须写死，测试必须包含平移过的盒子。
-6. **`is_watertight` 用 `sew` 单壳代理**，并明确它**对多壳实体（含内腔的封闭空心件）假阴性**；真正的门禁改用"导出 → 重读 → 体积相对差 < 1e-9"。`ChassisBuildReport.all_watertight` 语义据此重定义。
-7. **语义选择器**：OCCT 后端实现 10 个谓词，**`FromFeature` 显式 `Err`**（cadrum 不暴露特征溯源）。这是原计划完全缺失的一个独立任务。另外 `Solid: Clone` 是深拷贝且会改变 face/edge 的 TShape id，**id 不得跨 Clone 缓存**。
+**后端形态**
+
+1. **句柄表必须是 `Mutex<HashMap<u64, Solid>>`**。`cadrum::Solid` 是 `Send` 但**不是 `Sync`**（`cxx::UniquePtr` 内含 `*const cxx::void`），而 `GeometryKernelTrait: Send + Sync`；`RefCell` 方案编译不过（E0277）。因 cadrum 的操作消费 self，必须用 `Mutex` 的 `remove → 执行 → insert` 模式。
+2. **`Face` 没有 `Clone`；`Edge::clone()` 是深拷贝**，克隆出的边对原 solid 是 foreign edge，`fillet_edges` 会报 `"MakeFillet did not complete"` → 边/面只能在同一次 `iter_*` 借用内直接传给操作。
+3. **`AutoKernel` 是唯一句柄分配者**（`HashMap<u64, BackendRef>`）：解析与 OCCT 都从 1 开始分配 `u64`，混用会静默取错实体。
+4. **导出/读入必须进 trait**：`write_step(handle) -> Vec<u8>` / `read_step(bytes) -> handle`（默认 `Err`）。否则"OCCT 是导出权威"无法兑现，导出往返门也没有接口可调。
+5. **`fallbacks()` 返回 `Vec<FallbackRecord>`**，记录 `{feature, from, to, reason: Unsupported|BackendError|DegradedResult}`。
+
+**几何语义**
+
+6. **布尔 DNF 编码**：subtract `[1,-2,0]`、**intersect `[1,2,0]`**、**union `[1,0,2,0]`**（初稿把 union 写成 intersect，会静默污染 34 处 union）。**默认走 `build_vec()`**：不相交并集在 `build()` 上是 `Err NotOne(n)`、`build_vec()` 是 `Ok len=n`；`len != 1` 必须结构化报错，不得取第一个；`union(a,a)` 直接 `Err`。
+7. **`apply_shell` 恒为向内**（传 `-thickness.abs()`）。且"封闭盒必 Err"是错的：封闭盒 `-0.5/-2` 成功（271/64384），只有几何塌陷才 `Err`。实现必须加"体积必须显著变化"的不变量（`-40` 会 `Ok` 且体积不变）。
+8. **`inertia()` 关于世界原点、单位密度**（含平行轴项），不是质心惯量；测试必须含平移过的盒子。
+9. **`is_watertight` 只能是 `sew` 单壳代理**（cadrum 无 `BRepCheck`/壳数，无法拆壳）→ 多壳假阴性、自交假阳性；真门禁是**导出往返体积一致（1e-9）+ STEP 里不允许 `FACETED_BREP`**。
+10. **`extrude_polygon(draft != 0)` 在 OCCT 后端必须显式 `Err`**（cadrum 全无 draft），由路由保证落到解析后端。
+11. **桥是单向的**：解析→OCCT 走 STEP（实测 `2.9e-16`/`6.0e-12`）；OCCT→解析不可行（静默空实体）。OCCT 体的网格/元数据必须由 `Solid::mesh` + `Face/Edge` 遍历生成，`dist_to_intersection`/`provenance_feature`/`is_inner_cavity` 是显式占位。
+
+**选择器与路由**
+
+12. **语义选择器有 12 个变体，OCCT 实现 11 个**（初稿写"11 变体/实现 10"）；`FromFeature` 显式 `Err`；`Vertices` 域无原生支持；`EdgeParallel` 圆边、`NormalParallel` 曲面返 `Err` 而不是 `false`。
+13. **id 是 `TopoShape` 裸地址（u64）**：同一构造两次不同、`clone` 全变、`clean()` 在 fillet 结果上会重编号 → id 只在"同一 solid 实例同一版本"内有效；`u64 → u32` 必须**重映射**不得截断。
+14. **`AutoKernel` 按能力路由，不是解析优先**：图元/布尔/扫掠/变换走解析 fast path；**圆角/倒角/抽壳/惯量/水密/导出 OCCT-first**，失败才回退解析（回退要记录原因）。否则解析的 2 段折面圆角会一直"成功"，OCCT 永远不被调用。
+15. **后端选择是显式 opt-in**（feature `occt` 默认关闭）：既有 178 个测试在默认构建下必须全绿、一字不改；OCCT 路径另有一套测试与断言归属表。
+
+**环境**
+
+16. **冷构建预置 `OCCT_ROOT`**（473 MB 预编译 OCCT；预置后 1m54s，不预置则从 GitHub 拉 473 MB ≈24 min）。实际链接 **OCCT 8.0.1**。`CC/CXX/INCLUDE/LIB` 不需要设置（`cc` crate 自行定位 MSVC），**不需要 VS dev shell**。
 
 ### 仍然开放的商业决策
 - **OCCT 本体是 LGPL-2.1**（`cadrum` 绑定是 MIT，但静态链接的 OCCT 不是）。若本项目要闭源商业分发，需法务确认 OCCT 的 LGPL 例外条款。**这是商业决策，不是技术决策。**
@@ -205,8 +237,8 @@ aether-kernel-analytic ─→ 既有 aether-kernel 退化为解析 fast path
 ## 8. 留给执行者的自由度
 
 - 每个里程碑内部的模块划分由执行者决定
-- `AutoKernel` 的调度策略（哪些特征走 fast path）由执行者按实测性能决定，但**每次 fallback 必须记录原因**
-- 迁移顺序（哪个总装先迁）由执行者决定，但 82 件必须全绿
+- ~~`AutoKernel` 的调度策略（哪些特征走 fast path）由执行者按实测性能决定~~ → **已由契约 D16 固定为"按能力路由"**（圆角/倒角/抽壳/惯量/水密/导出 OCCT-first，其余解析-first）。执行者可以调整**具体阈值**，但不能把某个 OCCT-first 的能力改成解析-first；每次回退仍必须记录原因
+- ~~迁移顺序（哪个总装先迁）由执行者决定~~ → **82 件迁移已移到 Phase 15C**，顺序在那里定
 
 ---
 
