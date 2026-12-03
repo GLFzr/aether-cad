@@ -157,8 +157,8 @@ aether-kernel-analytic ─→ 既有 aether-kernel 退化为解析 fast path
 | 里程碑 | 内容 | 出口判据 | 估时 |
 |---|---|---|---|
 | **M15.1 后端骨架** | `aether-kernel-occt` crate；`GeometryKernelTrait` 扩展；feature gate；CI 构建 | `cargo test -p aether-kernel-occt` 通过；`--no-default-features` 仍能构建 | 1–2 周 |
-| **M15.2 调度与桥接** | `AutoKernel`；STEP/BRep 桥；fallback 原因记录 | 同一模型两后端结果一致（体积 1e-9）；fallback 有结构化原因 | 2–3 周 |
-| **M15.3 致命缺陷闭合** | 真圆角、真抽壳+导出、真惯量、真倒角 | 审计列出的 6 个复现步骤全部转为通过；每个都有负向对照 | 3–4 周 |
+| **M15.2 调度与桥接** | `AutoKernel`；**单向** STEP 桥；fallback 原因记录 | **解析体过桥到 OCCT 后体积相对差 ≤1e-9**（桥是单向的，见 §5.1）；fallback 有结构化原因 | 2–3 周 |
+| **M15.3 致命缺陷闭合** | 真圆角、真抽壳+导出、真惯量、真倒角 | 计划 T6.5 表列的 N 条复现步骤在 OCCT 后端全部通过，且每条都有负向对照（N 由 T6.5 定，初版 7 条） | 3–4 周 |
 | **M15.4 导出往返门** | 每特征组合的导出→重解析→比对门 | 故意注入 1 mm 几何错误时门必须失败 | 1–2 周 |
 | **M15.5 干涉窄相** | 网格-网格求交 | 平板互穿 1 mm 必须检出；无干涉时必须安静 | 2–4 周 |
 | **M15.6 图纸最小闭环** | HLR 视图 + 尺寸 + 标题栏 + DXF/PDF | 图纸含 ≥ N 个 DIMENSION 实体，尺寸与 3D 一致 | 4–6 周 |
