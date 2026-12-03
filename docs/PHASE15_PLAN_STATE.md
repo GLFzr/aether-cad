@@ -15,7 +15,7 @@
 
 ## 2. 为什么是这个范围（三条实测，不是判断）
 
-1. **三个致命缺陷全部在世界 1。** `chassis.rs` / `turbofan_engine.rs` 里 `apply_fillet`/`apply_shell` 出现 **0 次**；`porsche911.rs` 各 1 次。而审计的 6 个复现步骤写在 `crates/aether-app/tests/capability_boundary_eval.rs` 里，那是**解析内核的白盒测试**（17 处 `get_solid`、`exact_brep` 面数断言）。
+1. **三个致命缺陷全部在世界 1。** `chassis.rs` / `turbofan_engine.rs` 里 `apply_fillet`/`apply_shell` 出现 **0 次**；`porsche911.rs` 各 1 次。而缺陷复现在 `crates/aether-app/tests/capability_boundary_eval.rs` 里——那是**解析内核的白盒测试**（17 处 `get_solid`、`exact_brep` 面数断言；文件里是 1 个 `#[test]` / 16 个标签，没有编号的"6 步"清单，所以 T6.5 会把它落成一张 7 行表）。
 2. **世界 2 的迁移机制在 v1 计划里是错的。** 三个装配构建器**不经过** `GeometryKernelTrait`（`grep HybridGeometryKernel crates/aether-app/src/` = 0），它们直接调 `make_box_brep` / `boolean_brep_fast` / `revolve_profile_brep` 等 9 个自由函数并返回 `BRepSolid`。要迁移就得改这 9 个入口 + 48 处 `BRepSolid` 引用，还要处理不相交并集 `Err NotOne(n)`、`union(a,a)` 报错、`exact_brep_parts` 语义归零、6 个测试文件 + 2 个 fixture 返工。
 3. **世界 2 的价值被高估。** 迁移能换来的主要是"7 件 `FACETED_BREP` 转正"（`R4`/审计已把这些诚实地标成 faceted），而不是三个致命缺陷。
 

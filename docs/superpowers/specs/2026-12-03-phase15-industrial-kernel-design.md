@@ -173,7 +173,7 @@ aether-kernel-analytic ─→ 既有 aether-kernel 退化为解析 fast path
 | 初稿 | 实测 | 修订 |
 |---|---|---|
 | M15.7 在本阶段做 82 件迁移 | 装配构建器**不经过** `GeometryKernelTrait`（`grep HybridGeometryKernel crates/aether-app/src/` = 0），机制是 9 个自由函数构造入口 + 48 处 `BRepSolid`；且会撞 `NotOne(n)`、`union(a,a)` 报错、`exact_brep_parts` 归零、6 个测试 + 2 个 fixture 返工 | **M15.7 整段移到 Phase 15C**（机制与估时见 15C 计划，14–22 天） |
-| M15.3 的 6 个复现步骤"换后端即通过" | 若 `AutoKernel` 是"解析优先"，解析 `apply_fillet` 会成功（2 段折面），永远不触发 OCCT → 缺陷不会闭合 | **契约 D16 按能力路由**：圆角/倒角/抽壳/惯量/水密**OCCT-first** |
+| M15.3 的复现步骤"换后端即通过"（原稿写"6 个"，但代码里没有编号清单） | 若 `AutoKernel` 是"解析优先"，解析 `apply_fillet` 会成功（2 段折面），永远不触发 OCCT → 缺陷不会闭合 | **契约 D16 按能力路由**：圆角/倒角/抽壳/惯量/水密**OCCT-first** |
 | M15.2 的桥"双向" | OCCT → 解析的 STEP 往返**静默返回空实体**（volume=0/faces=0，`R4_bridge.log`） | **契约 D9：桥单向**；OCCT 体的网格/元数据走 `cadrum::Solid::mesh` |
 
 **收敛后的 Phase 15A 范围**：M15.1 + M15.2 + M15.3 + M15.4 = **15–20 天**（计划里 14 个任务，含 T4.5 临时逻辑替换、T5.5 内核接管、T6.5 断言归属、T10b1/T10b2 feature 与 CI 拆分——都是初稿遗漏的）。M15.5/M15.6 仍属 Phase 15B，M15.7 属 Phase 15C。
