@@ -184,12 +184,21 @@ aether-kernel-analytic ─→ 既有 aether-kernel 退化为解析 fast path
 
 ---
 
-## 7. 待确认项（builder check 时需回答）
+## 7. 已定的接口契约（原为待确认项，现已由可行性审查确定）
 
-1. `cadrum` 是否覆盖 **draft（拔模）**？我在 traits.rs 里没有看到 `draft`。若不覆盖，M15.3 的拔模项降级为"用 OCCT 的 `BRepOffsetAPI_MakeDraft` 自行封装"或明确列为 Phase 16。
-2. `cadrum` 是否覆盖**可变半径圆角**？`fillet_edges(radius: f64, ...)` 只有等半径。变半径需要底层 `BRepFilletAPI_MakeFillet` 的 `Add(radius, edge)` 重载——可能需要给 `cadrum` 提 PR 或写自己的 FFI。
-3. 图纸：OCCT 的 `HLRBRep`/`HlrToShape` 需要自行封装；`cadrum` 的 `write_multiview_png` 是位图不是矢量图纸。M15.6 需要自建 DXF/SVG 图纸生成器（现有 `hlr_drafting.rs` 可作为起点）。
-4. 许可：`cadrum` 是 MIT，但其静态链接的 **OCCT 本体是 LGPL-2.1**。若本项目要闭源商业分发，仍需 OCCT 的 LGPL 例外条款审查。**这是商业决策，不是技术决策，需要用户确认。**
+> 完整决策记录见 `docs/evidence/T15.0b_contract.md`（D1–D7），每一项都有实测依据。摘要：
+
+1. **句柄表必须是 `Mutex<HashMap<u64, Solid>>`**。`cadrum::Solid` 是 `Send` 但**不是 `Sync`**（`cxx::UniquePtr` 内含 `*const cxx::void`，cadrum 源码明确注释 Sync 是故意不实现的），而 `GeometryKernelTrait: Send + Sync`。`RefCell` 方案编译不过（E0277）。因 cadrum 的操作消费 self，必须用 `Mutex` 的 `remove → 执行 → insert` 模式，`RwLock` 不够。已验证 `assert_send_sync` PASS 且跨线程实跑 PASS。
+2. **`fallbacks()` 返回 `Vec<FallbackRecord>`**（clone），不能返回 `&[..]`（与 `Mutex` 不兼容）。
+3. **布尔 DNF 编码**：subtract `[1,-2,0]`、**intersect `[1,2,0]`**、**union `[1,0,2,0]`**（原设计文档/计划把 union 写成 `[1,2,0]`，那实际是 intersect，会静默污染 34 处 chassis union）。必须 `.build()`。
+4. **`apply_shell` 恒为向内抽壳**：cadrum 的 `shell(正数)` 是向外长、`shell(负数)` 是向内空心，所以实现传 `-thickness.abs()`。且 OCCT 在 `-40`（超半壁厚）会**返回 Ok 且体积不变**（与审计 P0-1 同类的静默错误），必须加"体积必须显著变化"的不变量。
+5. **`inertia()` 是关于世界原点、单位密度**（含平行轴项），不是质心惯量。接口文档必须写死，测试必须包含平移过的盒子。
+6. **`is_watertight` 用 `sew` 单壳代理**，并明确它**对多壳实体（含内腔的封闭空心件）假阴性**；真正的门禁改用"导出 → 重读 → 体积相对差 < 1e-9"。`ChassisBuildReport.all_watertight` 语义据此重定义。
+7. **语义选择器**：OCCT 后端实现 10 个谓词，**`FromFeature` 显式 `Err`**（cadrum 不暴露特征溯源）。这是原计划完全缺失的一个独立任务。另外 `Solid: Clone` 是深拷贝且会改变 face/edge 的 TShape id，**id 不得跨 Clone 缓存**。
+
+### 仍然开放的商业决策
+- **OCCT 本体是 LGPL-2.1**（`cadrum` 绑定是 MIT，但静态链接的 OCCT 不是）。若本项目要闭源商业分发，需法务确认 OCCT 的 LGPL 例外条款。**这是商业决策，不是技术决策。**
+- `cadrum` 是单人维护的年轻项目（2026-03 起）。缓解：全部 OCCT 调用集中在 `aether-kernel-occt` 一个 crate（接口面约 20 个函数），并 `cadrum = "=0.9.2"` 精确 pin。
 
 ---
 
