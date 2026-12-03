@@ -336,3 +336,115 @@ plan 的"每个 Task 是一个可执行步骤"粒度对 agent 驱动**总体偏�
 ## 8. 一句话给执行者
 
 先做 T0 的 5 个决策（`Mutex` 句柄表、`shell` 向内、`inertia` world-origin、`is_watertight` 策略、selector 范围），再改 plan 的 3 个错误断言（fillet r40、shell 30、tangent 坐标）和 2 个错误 DNF 编码（union/intersect），补 4 个缺失任务（selector、桥、CI/feature、解析内核新方法），把 Task 6 拆成 3 个——之后这份计划才是可执行的。
+
+---
+---
+
+# 追加：§7 未验证项的收口（Lead 补齐）
+
+> **说明**：执行本评审的子代理在写总结前两次中断，但它把每一次实测都落盘在 `target/review/`。Lead 已把这批日志复制进本目录（`R1_attempt*.log`、`R2_boolean.log`、`R3_ids.log`、`R4_bridge.log`、`R6_workspace_test.log` 及 `r1_attempt*.sh`、`r6_workspace_test.sh`），并亲自补跑 R6、补写本节。**下面每个结论都指向已提交的日志，不是推测。**
+
+## 9. §7 十条未验证项的补充结论
+
+| # | §7 原文 | 结论 | 证据 / 关键数字 |
+|---|---|---|---|
+| 1 | cold build 的 18 分钟/可复现性 | **已解决（且有可复制配方）** | 干净 target + 预置 `OCCT_ROOT=<解压后的 OCCT 目录>`：**1m54s，EXIT=0**（`R1_attempt3_clean.log`，target=`r1-cold2`）。不预置 `OCCT_ROOT`：构建脚本会从 GitHub 下载 473 MB 预编译 OCCT，**不是挂死而是慢** —— 实测 600 s 只解压出 194 MB（≈0.32 MB/s，填满 473 MB 约需 24 min），即原 18m24s 那次就是这条路径（`R1_attempt1.log` 与 `R1b_download.log`）。**`cl.exe` exit 2 未复现**：`CC/CXX/INCLUDE/LIB` 全部未设置也能编，`cc` crate 自行找到 MSVC。 |
+| 2 | `is_watertight` 的最终实现 | **已否定"有更好实现"，接受契约 D6** | cadrum 未暴露 `BRepCheck`/`IsClosed`/壳数（`CADRUM_API_SURVEY.md` §2.1/§2.4）；`sew` 对多壳 `Err("result contains more than one shell")`；无法从 `iter_face()` 分出壳。→ `sew` 单壳代理 + 导出往返门 = 唯一可行组合。**漏检类型**：多壳（内腔）假阴性、自交壳假阳性。 |
+| 3 | 解析↔OCCT 桥的精度 | **已解决，且桥是单向的** | 解析→OCCT：盒 `rel_err 2.91e-16`、带孔盒 `6.04e-12`（面积 2.74e-5）（`R4_bridge.log` [A]）。OCCT→解析：**全部静默失败** —— `StepPart21Parser::parse_stp_to_solid` 对 6 种 OCCT 输出（盒/孔/圆角/倒角/抽壳/锥台）都返回 `Ok` 但 `volume=0, faces=0, watertight=false`；封闭双壳件写 `BREP_WITH_VOIDS` 时返回 `Err`。**结论：OCCT 体不能回填 `BRepSolid`，必须新建 `cadrum::Solid::mesh → TessellatedSolidContract` 通道。** |
+| 4 | Task 6 实际迁移（chassis 33 件 / `k_bool` 触发率） | **仍不可验证，但机制已被证伪** | 构建器不经过 `GeometryKernelTrait`（`grep HybridGeometryKernel crates/aether-app/src/` = 0）；见 §10.2 M1。另：R2 实测**不相交并集 `build()` 返回 `Err NotOne(n)`**，chassis 34 个 union 中若有不相交并集，迁移后会直接失败（`R2_boolean.log`）。 |
+| 5 | CATIA 复验 | **仍不可本地验证（需要 CATIA 会话 + 82 件重建）** | 属 T11 的运行时步骤；本次未执行。 |
+| 6 | CI（ubuntu） | **仍不可验证，且新增一个必须先解决的问题** | 未跑 Actions。新增事实：首次构建要从 GitHub 下载 473 MB 预编译 OCCT（实测 ≈0.32 MB/s → ~24 min，`R1b_download.log`）→ CI 必须用 `CADRUM_PREBUILT_URL` 指向镜像、或把 `OCCT_ROOT` 目录（473 MB）做成 artifact/缓存。`build.rs:24,35` 支持 `OCCT_ROOT`，`build.rs:206` 支持 `CADRUM_PREBUILT_URL`。 |
+| 7 | 178 个既有测试基线 | **已解决** | `cargo test -j 1 --workspace`：**178 passed, 0 failed，102 s**（warm target，`R6_workspace_test.log`）；最慢两套 43.76 s / 31.52 s。 |
+| 8 | 多实体布尔 / `NotOne(n)` | **已解决（见 §9.1）** | `R2_boolean.log`。这是 T2/T8 必须写进代码的硬行为。 |
+| 9 | `draft` / 变半径圆角 | **已否定** | cadrum 全 crate 无 `draft`（`CADRUM_API_SURVEY.md` §2.2）；`fillet_edges` 只吃单个 `f64`，无变半径入口（§2.3）。→ 只能"显式 `Err` + fallback 到解析后端"，或 `loft(ruled=true)` 近似。DSL 真的会传非零 draft（`crates/aether-lang/src/evaluator.rs:553`；`docs/challenge_exam/models/probe_draft.aether` 传 `draft = 1.5`）。**但 chassis 的 3 处 `extrude_polygon_exact` 全部 `draft_deg = 0.0`**（`chassis.rs:873/1388/1674`）。 |
+| 10 | `clean()` 后 face id / history 稳定性 | **已解决（见 §9.2）** | `R3_ids.log`。 |
+
+### 9.1 R2 实测：布尔多实体行为（`R2_boolean.log`）
+
+两 10 mm 立方体，`b` 沿 +x 平移；`build()` 返回单实体，`build_vec()` 返回多实体：
+
+| 场景 | `build()` | `build_vec()` |
+|---|---|---|
+| 不相交 union（2 体） | **`Err NotOne(2)`** | `Ok len=2`，`[1000,1000]` |
+| 不相交 union（3 体） | **`Err NotOne(3)`** | `Ok len=3` |
+| 面接触 union（`b` 在 `[10,20]`） | `Ok 2000`（单实体，10 面） | `Ok len=1` |
+| 重叠 union（重叠 300） | `Ok 1700` | `Ok len=1` |
+| `union(a, a)` 完全重复 | **`Err Boolean("BOPAlgo_CellsBuilder reported errors")`** | `Err` |
+| 三体链式 union（部分重叠） | `Ok 1800` | `Ok len=1` |
+| 不相交 subtract（真 no-op） | `Ok 1000`（**成功，体积不变**） | `Ok len=1` |
+| subtract 被完全吃掉（空结果） | **`Err NotOne(0)`** | `Ok len=0` |
+| 顺序 `((a+b)+c)` 且块不相交 | **第 1 步就 `Err NotOne(2)`** | — |
+
+**对计划的硬约束**：
+1. `boolean_op` 必须走 `build_vec()`，并对 `len != 1` 给出**结构化错误**（含实体个数），不能取第一个。
+2. chassis 式"不相交并集"在 OCCT 上**必然失败**；世界 2 迁移必须先做"bbox 重叠预检"或改写模型语义。
+3. `union(a,a)` 报错 → 迁移时"重复实体"要先去重，否则 chassis 里若有同件叠合会炸。
+4. subtract 完全吃掉是 `Err NotOne(0)`，不是"体积为 0 的成功" → `k_bool` 的 `ERR_CATASTROPHIC_OVERCUT` 守卫在 OCCT 上要走 `Err` 分支。
+
+### 9.2 R3 实测：id 语义与稳定性（`R3_ids.log`）
+
+- face/edge id = `TopoShape` 裸堆地址（例如 `2565258114176`），**u64**。
+- **同一构造跑两次：face id 集合不相等、顺序也不相等**。
+- **`Solid::clone()`（深拷贝）：0/6 个 face id 重叠**。
+- **`clean()` 在未变更的图元上：6/6、12/12 完全保持**。
+- **`clean()` 在 fillet 结果上：0/7 —— `clean()` 会重编号**。
+- `fillet_edges` 后 `iter_history()` 有 6 对 `[post_id, src_id]`，post 6/6 在结果面集合内、src 6/6 在输入面集合内；未改动的面有 2/6 保留原 id。
+- → **id 只能作"同一 `Solid` 实例、同一版本内"的临时键**。任何 `clone`/布尔/特征操作/`clean` 之后必须重新枚举；跨实例比较 id 无意义。契约 D7 要按此改写。
+
+### 9.3 R4 实测：桥（`R4_bridge.log`）
+
+| 方向 | 用例 | 结果 |
+|---|---|---|
+| 解析→OCCT | 100×80×50 盒 | volume `rel_err 2.91e-16`，area `0` |
+| 解析→OCCT | 带 r5 通孔盒 | volume `rel_err 6.04e-12`，area `rel_err 2.74e-5` |
+| OCCT→解析 | 盒 / 孔 / 圆角 r6 / 倒角 4 / 内抽壳 2 / 外抽壳 2 / 锥台 r20→r5 | **全部 `volume=0, faces=0`**（parser 返回 `Ok` 的空实体） |
+| OCCT→解析 | 封闭双壳抽壳（`BREP_WITH_VOIDS`） | `Err "No MANIFOLD_SOLID_BREP or FACETED_BREP found in STEP"` |
+| cadrum `Mesh` | fillet r6 | `62 vertices / 62 normals / 144 indices (48 tris) / 48 face_ids / 60 edge-polyline pts` |
+
+**字段映射结论**：`positions/normals/edge_polylines = Vec<f32>`（f64→f32 降精度）、`indices/triangle_face_ids = Vec<u32>`（`usize→u32`、`u64` 面地址必须**重映射**不能截断）、`dist_to_intersection` **cadrum 无对应，只能填占位值**。
+
+**附带实测**：OCCT `bounding_box()` 带公差（外抽壳 `+2` 的 bbox 是 `[-2.000001, …]`）→ 任何"bbox 完全一致"的断言必须改成容差断言（≤1e-5）。
+
+## 10. 对 plan / contract 的追加修改建议
+
+### 10.1 契约（`T15.0b_contract.md`）必须改的
+
+| 编号 | 现文 | 改成 | 依据 |
+|---|---|---|---|
+| D3 | 只说 `build()` | 增加：**`build_vec()` 为默认路径**，`len != 1` 时返回结构化错误；`NotOne(n)`/`NotOne(0)` 是正常返回；`union(a,a)` 会 `Err` | §9.1 |
+| D6 | `sew` 代理 | 保持，但补一句"**无法拆壳**，因此多壳件（内腔）永远是假阴性；导出往返门是唯一真门禁" | §9.2 / survey §2.1 |
+| D7 | "11 个谓词变体，实现 10 个" | **12 个变体，实现 11 个**（`FromFeature` 显式 Err）；并新增：选择器只能在**同一 solid 实例**上求值，`clean()` 会重编号；`Vec<u32>` 由 `u64` 地址**重映射**（1 基、遍历序），不得截断 | 契约数与 `lib.rs:87-118` 不符；`R3_ids.log` |
+| D7 附注 | 无 | `Face` **没有法向 API**：`face_geometry.normal` 只能 `Face::project(Face::center()).1`；对曲面是**样本点法向**，`NormalParallel` 只对平面保证正确 | survey §2.9 / §3.2 |
+| **D8 新增** | 无 | **`extrude_polygon(draft_deg != 0)` 在 OCCT 后端返回 `Err("draft not supported by the OCCT backend")`**，由 `AutoKernel` fallback 到解析后端并记录；禁止静默忽略拔模 | §9 #9 |
+| **D9 新增** | 无 | **桥是单向的**：解析→OCCT 走 STEP（1e-12 量级）；**OCCT→解析不可行**。OCCT 体的网格/元数据必须由 `cadrum::Solid::mesh` + `Face/Edge` 遍历生成 | §9.3 |
+| **D10 新增** | 无 | **句柄命名空间**：`AutoKernel` 是唯一句柄分配者（`HashMap<u64, BackendRef{Analytic(u64)|Occt(u64)}>`），或 OCCT 侧从 `1<<32` 起分配；必须有负向测试证明两后端 handle 不复用 | `PLAN_REVIEW_2.md` S3 |
+| **D11 新增** | 无 | **导出接口**：`write_step`/`read_step` 必须进入 trait（默认 `Err`），否则"OCCT 是导出权威"无法兑现、T6 门禁无接口可调 | S4 |
+| **D12 新增** | 无 | **`Error` 不可断言变体相等**（无 `PartialEq`/`Clone`），只能 `matches!` + `to_string().contains(..)`；变体名是 `Tesselation`（单 s） | survey §1.10 |
+| **D13 新增** | 无 | **`shell` 的失败条件是"几何塌陷"，不是"封闭盒"**：封闭盒 `-0.5/-2` 会成功（体积 271/64384），只有 `-30`（超半壁厚）才 `Err`。T3 的测试名/注释必须改 | survey §0 坑一 |
+
+### 10.2 计划（`phase15a-occt-kernel.md`）必须改的
+
+| 编号 | 位置 | 改成 |
+|---|---|---|
+| M1 | T7/T8/T9 全部 | **删除"迁移到 `AutoKernel`"的写法**。三个装配构建器不经过 trait（`grep HybridGeometryKernel crates/aether-app/src/` = 0），真实迁移对象是 9 个自由函数构造入口 + 48 处 `BRepSolid` 引用。**建议把 82 件迁移整体移出 15A**（见 §10.3） |
+| M2 | Goal 段 | "闭合三个致命缺陷"只对 **DSL/MCP 路径（世界 1）** 成立：chassis/turbofan **零** 圆角/抽壳调用，porsche 只有 1 个 fillet + 1 个 chamfer。必须改写目标陈述 |
+| M3 | T1 Step 1 | 冷构建改成预置 `OCCT_ROOT` 配方，并写出目录来源与 473 MB 体积；CI 侧用 `CADRUM_PREBUILT_URL` 或缓存 |
+| M4 | T1 Interfaces | 补 **17 个 trait 方法的覆盖矩阵**（`PLAN_REVIEW_2.md` §4）：明确 `export_snapshot`（必实现、需 mesh）、`extrude_polygon`、`revolve_profile`、`sweep_profile`、`loft_sections`、`mirror_solid`、`translate_solid` 的归属；**3 个默认实现是静默 `Ok(base_handle)`，OCCT 后端必须覆盖** |
+| M5 | T2 | 布尔实现按 §9.1；`read_step` 必须拒绝空 `Vec`（cadrum 读不到实体返回 `Ok(vec![])`） |
+| M6 | T3 | `fillet_is_a_true_arc` 数值对（618.0533 正确）；但 bbox 断言改容差；"封闭盒必 Err"改成"塌陷必 Err"；补 `SelfHealingWarningContract` 决策（OCCT 不自愈，返回 `Err`，自愈只能由 fallback 到解析后端提供） |
+| M7 | T4 | 谓词数 12/11；`EdgeConvexity` 必须显式决策（Err 或"反查邻面 + contains 探针"，配方见 survey §3.3）；`TopologyDomain::Vertices` 无原生支持；`NormalParallel` 曲面返 `Err` |
+| M8 | T5 | 桥方案只剩一种（B2 单向）；必须处理 handle 命名空间；`fallbacks()` 语义补上"因何 fallback"的枚举 |
+| M9 | **新增 T5.5** | **内核接管**：写域 `crates/aether-mcp/src/tools.rs`、`crates/aether-app/src/{server,main,lib}.rs`；`McpWorkspaceState.kernel` 换 `AutoKernel`；`active_solid()`/导出走 trait；默认 feature 关闭（opt-in），并写清两种模式各自的测试归属 |
+| M10 | **新增 T6.5** | **断言归属**：`capability_boundary_eval.rs`（17 处 `get_solid`、`exact_brep` 面数断言）**保持跑解析内核**并加注释；新增 OCCT 版能力评估；`shell_export_honesty.rs`/`catia_volume_regression.rs`/`spec_parameterization_eval.rs`/`fixtures` 的归属与改动权限写进任务（现稿 T11 写域 `docs/evidence/` 改不了它们） |
+| M11 | T10 | 拆 T10a（crate 内 feature，波次 2）/ T10b（全链 feature 传播，依赖 T5）；补 `aether-app/lang/mcp` 的 `Cargo.toml` 写域；`grep -c` 期望 0 的假失败要写成 `test "$(… || true)" -eq 0`；删掉"CI 加 rust-cache"（`ci.yml:23` 已有） |
+| M12 | T3/T4 顺序 | 消除"T3 临时取边逻辑"无人替换的漏洞：把替换登记为独立任务，或让 T4 先做 |
+| M13 | 全文 | 任务/brief 计数改正（12 行总表 / 11 个任务 / 9 个 brief 小节）；T1 期望通过数改 4；T3 测试数改 6；`-j 1` 与 clippy `-j 2` 的例外写清；T11 的 `PY=` 路径加引号或用正斜杠；`git add docs/evidence/T1.log` 改为先创建或 `git add docs/evidence/` |
+
+### 10.3 Lead 建议的范围收缩（需要用户确认）
+
+**这十条实测合起来指向同一个结论：Phase 15A 应只做"世界 1"（DSL/MCP 内核路径），把 82 件装配迁移整体推到后续阶段。**
+
+理由（全部有证据）：
+1. 三个致命缺陷的复现脚本（`capability_boundary_eval.rs`）全部是**世界 1** 的白盒测试；82 件装配**不用** fillet/shell（chassis 0 次、turbofan 0 次、porsche 1+1 次）。
+2. 世界 2 的迁移机制在计划里是错的（不经过 trait），且会撞上：不相交并集 `NotOne(n)`、`union(a,a)` 报错、`exact_brep_parts`/`has_exact_brep` 语义归零、6 个测试文件 + 2 个 fixture 必须改、弹簧/螺纹特征在 trait 上没有对应方法。
+3. spec 自己允许部分迁移（`spec:183` "允许部分零件保留解析后端，但必须显式标注"），但 15A 现在的估时（T7–T9 = 11–13 天）没有把这 6 个测试与 2 个 fixture 的返工算进去。
