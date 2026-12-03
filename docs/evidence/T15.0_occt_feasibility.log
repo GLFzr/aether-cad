@@ -1,0 +1,52 @@
+=== 1. primitives ===
+cube 100x80x50 volume                        got=     400000.0000  want=     400000.0000  rel_err=2.910e-16
+cylinder r10 h60 volume                      got=      18849.5559  want=      18849.5559  rel_err=0.000e0
+sphere r25 volume                            got=      65449.8469  want=      65449.8469  rel_err=0.000e0
+cone r20->r5 h40 volume                      got=      21991.1486  want=      25132.7412  rel_err=1.250e-1
+torus R50 r8 volume                          got=      63165.4682  want=      63165.4682  rel_err=6.911e-16
+   faces: cube=6 cyl=3 sphere=1 torus=1
+
+=== 2. boolean (analytic volume) ===
+cube - bore r5 through                       got=     396073.0092  want=     396073.0092  rel_err=1.470e-16
+   drilled faces = 7
+
+=== 3. shell: removes material, and the export must carry the shell ===
+cube shelled 2mm volume                      got=      53776.0470  want=      49792.0000  rel_err=8.001e-2
+   shelled faces=23 (cube has 6), area=54516.99
+
+=== 4. fillet: is it a real arc? ===
+   edge len = 80.000
+cube fillet r6 removed volume                got=        618.0533  want=        772.5666  rel_err=2.000e-1
+   filleted faces=7 (a real arc adds a cylindrical face)
+
+=== 5. chamfer + inertia ===
+cube chamfer 4 removed volume                got=        640.0000  want=        800.0000  rel_err=2.000e-1
+   inertia diag = [1186666666.6667, 1666666666.6667, 2186666666.6667]
+box Ixx about corner origin                  got= 1186666666.6667  want= 1186666666.6667  rel_err=2.009e-16
+
+=== 6. STEP round-trip ===
+   STEP bytes = 18988
+   contains MANIFOLD_SOLID_BREP                = true
+   contains ADVANCED_FACE                      = true
+   contains CYLINDRICAL_SURFACE                = true
+   contains PCURVE                             = true
+   contains FACETED_BREP (should be false)     = false
+   re-read solids = 1
+STEP round-trip volume                       got=     396073.0092  want=     396073.0092  rel_err=2.939e-16
+
+=== 7. shell STEP round-trip (the audit's P0-1 defect) ===
+shelled STEP round-trip volume               got=      53776.0470  want=      53776.0470  rel_err=8.118e-15
+   shelled STEP bytes = 73120
+
+=== 8. filleted STEP round-trip (must stay analytic) ===
+   filleted STEP is MANIFOLD_SOLID_BREP = true
+filleted STEP round-trip volume              got=     399381.9467  want=     399381.9467  rel_err=8.745e-16
+
+=== 9. performance: 40 sequential holes ===
+   40 sequential holes: 195.5531ms  (aether-kernel measured 39.3 s)
+   final volume = 343451.332
+
+=== 10. determinism: same construction twice ===
+   run1=396073.009183013 run2=396073.009183013 identical=true
+
+ALL PROBES COMPLETED
