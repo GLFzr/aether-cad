@@ -420,3 +420,22 @@
 - **一句话给 Lead**：把"6 个回退方法的 OCCT 实现（至少 `mirror`/`translate`）落给 T1 + 一条 T5 测试"补上，凑齐 §8.5 的 6 处一句话，v2.1 就可以开工；第一项不补，T5 的矩阵 #9/#10 与"fillet→mirror"会卡住。
 
 > **复核方式声明**：本节所有"还差哪一句"的定位均来自 `grep`/`read` 当前 HEAD 文档（未运行 cargo）；D16 行数与 lib.rs 方法数、计划任务数与 brief 数均为本次重新计数，不采信自述。
+
+---
+
+## 9. v2.2 抽查（HEAD 925d4b1，只核 8 条改动）
+
+抽查方式：`grep`/`read` 当前文档，未运行 cargo。contract 277 行 / plan 700 行 / spec 与 state 已复查。
+
+| # | 声明 | 复核结果 |
+|---|---|---|
+| 1 | D16 回退目标 | ✅ 行 3/4/6–8 全改"仅解析/无回退"；行 9/10 改"跟随 handle + OCCT 必须实现"；行 20 与 R3（操作级例外 `read_step`）已自洽；推论 4 分三类且 #9/#10 落 T1；plan 的 `OcctKernel` 注释已写"本任务实现 mirror_solid / translate_solid" |
+| 2 | T4.5 | ✅ 写域含 `{features,topology}.rs`；`fallbacks()` 断言已删（明确"测的是 OcctKernel"）；T4 Step 4 交付 `resolve_edges(&Solid,&Sel)->Result<Vec<u64>,String>`（空集 Err） |
+| 3 | T5 薄板测试 / D15.3 | ✅ 改 100×100×50/r=60/≈48，注明"×0.98、未实测、差 >5% 回改"；Self-Review #4 已改。⚠️ 残留：`plan:59`（Review Focus #1）仍写 `min(max_safe*0.95)`，应为圆角的 ×0.98（contract D15.3 已改，plan 这行没跟） |
+| 4 | cfg 门 | ⚠️ `occt_mcp_smoke.rs`、`export_roundtrip_gate.rs` 首行已加 `#![cfg(feature="occt")]`；**但 T5 的 `crates/aether-kernel/tests/auto_kernel.rs` 仍无该行，且 T10b1 写域（`plan:108`）不含它** → T10b1 之后默认 `cargo test -p aether-kernel` 仍会编译失败 |
+| 5 | 依赖/写域/图 | ✅ T2m←T1,T4；T6←T5,T10b1；T4 删 `face_metadata` 交叉断言（移到 T2m）；图补 T4→T4.5、T6→T6.5、T10b1→T10b2，去掉 T10a→T5（T10a 的 ASCII 行仍易误读，但下方读法段已写明"T10a 不被任何任务依赖"） |
+| 6 | 尺寸口径 | ✅ contract D13 标题/决策、`plan:40/45`、`spec:82/188/227`、`state:32` 全改"37 MiB 压缩包 / 473 MB 解压"；全文无旧的"下载 473 MB"写法 |
+| 7 | spec §5 估时 | ✅ 四个里程碑改天（3–5/3–5/5–8/1–3），合计改"约 8–13 周；Phase 15A 15–20 天"，并注明旧"周"口径已被取代 |
+| 8 | 去重/桥/state | ✅ T5 新增 `duplicate_union_returns_the_base_and_records_nothing`；桥改 `self.occt.read_step(bytes)`；state 文档 §4 已 14 任务（含 T4.5/T10b1/T10b2）、§6.4 改成"由 T4.5 替换" |
+
+**最终判定：现在可以开工。** 只剩 2 处非阻断残项——`plan:59` 的 `×0.95` 笔误、T5 的 `tests/auto_kernel.rs` 缺 `#![cfg(feature="occt")]`（T10b1 写域补一句即可）；D16 的硬缺口（mirror/translate）已真正落到 T1 交付物与契约，不再是空头承诺。

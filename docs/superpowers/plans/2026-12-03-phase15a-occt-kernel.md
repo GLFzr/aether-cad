@@ -56,7 +56,7 @@
 
 ## Review Focus（五类最容易漏、且最可能咬真实用户的输入）
 
-1. **圆角半径超限**：真上限是相邻面尺寸。100×100×50 板顶面边：r=49 `Ok`、r=60 `Err(Fillet)`。**两个后端各自断言**（契约 D15）：OCCT r=60 `Err`；解析 r=60 `Ok` + `Some(warning)` 且 `fallback_value_mm ≈ 48`（相邻面最大安全值 ≈49，`min(max_safe*0.95)`）。**不要写 `< 6`**——`<6` 只对 100×80×6 薄板成立（那是 `capability_boundary_eval.rs` T2.2 的几何）。
+1. **圆角半径超限**：真上限是相邻面尺寸。100×100×50 板顶面边：r=49 `Ok`、r=60 `Err(Fillet)`。**两个后端各自断言**（契约 D15）：OCCT r=60 `Err`；解析 r=60 `Ok` + `Some(warning)` 且 `fallback_value_mm ≈ 48`（相邻面最大安全值 ≈49，圆角自愈系数 **×0.98** → 48.02；倒角才是 ×0.95）。**不要写 `< 6`**——`<6` 只对 100×80×6 薄板成立（那是 `capability_boundary_eval.rs` T2.2 的几何）。
 2. **抽壳静默 no-op**：封闭盒 `-30` 报 `Err`，但**封闭盒 `-2` 是 `Ok`**（体积 64384）——失败条件是"几何塌陷"，不是"有没有 open face"（契约 D4.4）。开顶盒 `-40` 返回 `Ok` 且体积不变 → 实现必须把它变成 `Err`。
 3. **相切布尔**：圆柱 r=10、轴心 x=110 才是对 100 宽基体的真外切（x=100 时嵌入 10 mm）。断言体积**精确等于** 400000（`1e-9` 相对）且 `is_watertight`。
 4. **不相交布尔**：两个不相交立方体 union → OCCT `build()` 是 `Err NotOne(2)`，`build_vec()` 是 `Ok len=2`。实现必须走 `build_vec()` 并对 `len != 1` 给出结构化 `Err`（契约 D3）。
@@ -105,7 +105,7 @@ Lead 派一个**没有参与实现**的子代理审查 diff。审查者必须：
 | **T10a** | crate 内 feature gate（`cadrum` optional + `default=["occt"]` + 双形态空壳） | T1 | `crates/aether-kernel-occt/Cargo.toml`、`crates/aether-kernel-occt/src/lib.rs`、`docs/evidence/T10a.log` | 0.5 天 | 2 |
 | **T4.5** | **把 T3 的临时取边逻辑替换成 T4 的语义选择器**（S8 的闭合） | T3,T4 | `crates/aether-kernel-occt/src/{features,topology}.rs`、`tests/fatal_defects.rs`、`docs/evidence/T4.5.log` | 0.5–1 天 | 2c |
 | **T5** | `AutoKernel`：句柄命名空间（D10）+ 20 方法路由矩阵（D16）+ 单向桥（D9）+ fallback 记录（D2） | T2,T3,T4,T2m,T4.5 | `crates/aether-kernel/src/{auto_kernel,lib}.rs`、`crates/aether-kernel/Cargo.toml`、`tests/auto_kernel.rs`、`docs/evidence/T5.log` | 3–4 天 | 3 |
-| **T10b1** | feature 声明与传播 + 依赖 optional + `AutoKernel` 的 `#[cfg]` 门（让"默认不拉 OCCT"真的成立） | T5 | `crates/{aether-kernel,aether-app,aether-lang,aether-mcp}/Cargo.toml`、`crates/aether-kernel/src/{lib,auto_kernel}.rs`、根 `Cargo.toml`、`docs/evidence/T10b1.log` | 1 天 | 3.5 |
+| **T10b1** | feature 声明与传播 + 依赖 optional + `AutoKernel` 的 `#[cfg]` 门（让"默认不拉 OCCT"真的成立） | T5 | `crates/{aether-kernel,aether-app,aether-lang,aether-mcp}/Cargo.toml`、`crates/aether-kernel/src/{lib,auto_kernel}.rs`、`crates/aether-kernel/tests/auto_kernel.rs`、根 `Cargo.toml`、`docs/evidence/T10b1.log` | 1 天 | 3.5 |
 | **T5.5** | 内核接管：`McpWorkspaceState.kernel` 换 `AutoKernel`；`active_solid()` 的 8 个消费点改走 trait 通道；导出改走 trait | T5,T10b1 | `crates/aether-mcp/src/tools.rs`、`crates/aether-mcp/Cargo.toml`、`crates/aether-app/src/{server,main,lib}.rs`、`crates/aether-app/tests/occt_mcp_smoke.rs`、`docs/evidence/T5.5.log` | 2–3 天 | 4 |
 | **T6** | 导出往返门（6 特征组合 + 负向对照 + `BREP_WITH_VOIDS` 规则 + FACETED 白名单） | T5,T10b1 | `crates/aether-app/tests/export_roundtrip_gate.rs`、`crates/aether-app/tests/fixtures/faceted_whitelist.json`、`docs/evidence/T6.log` | 1–2 天 | 4 |
 | **T6.5** | 断言归属表 + OCCT 能力评估（**显式 N 条复现步骤表**） | T5.5,T6 | `crates/aether-app/tests/`（新增/注释）、`docs/evidence/T6.5.log`、`docs/evidence/T6.5_assertion_ownership.md` | 1–2 天 | 5 |
@@ -454,7 +454,7 @@ fn the_same_base_with_two_selectors_picks_different_edges() {
 
 ## T5 brief（AutoKernel：命名空间 + 能力路由 + 单向桥 + fallback 记录）
 
-**Files:** Create `crates/aether-kernel/src/auto_kernel.rs`；Modify `crates/aether-kernel/src/lib.rs`、`crates/aether-kernel/Cargo.toml`；Create `crates/aether-kernel/tests/auto_kernel.rs`
+**Files:** Create `crates/aether-kernel/src/auto_kernel.rs`；Modify `crates/aether-kernel/src/lib.rs`、`crates/aether-kernel/Cargo.toml`；Create `crates/aether-kernel/tests/auto_kernel.rs`（首行 `#![cfg(feature = "occt")]`——`AutoKernel` 本体被 cfg 门住，测试文件必须同样门住，否则默认构建编译失败）
 
 **Interfaces:**
 ```rust
