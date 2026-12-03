@@ -211,7 +211,7 @@ aether-kernel-analytic ─→ 既有 aether-kernel 退化为解析 fast path
 **几何语义**
 
 6. **布尔 DNF 编码**：subtract `[1,-2,0]`、**intersect `[1,2,0]`**、**union `[1,0,2,0]`**（初稿把 union 写成 intersect，会静默污染 34 处 union）。**默认走 `build_vec()`**：不相交并集在 `build()` 上是 `Err NotOne(n)`、`build_vec()` 是 `Ok len=n`；`len != 1` 必须结构化报错，不得取第一个；`union(a,a)` 直接 `Err`。
-7. **`apply_shell` 恒为向内**（传 `-thickness.abs()`）。且"封闭盒必 Err"是错的：封闭盒 `-0.5/-2` 成功（271/64384），只有几何塌陷才 `Err`。实现必须加"体积必须显著变化"的不变量（`-40` 会 `Ok` 且体积不变）。
+7. **`apply_shell` 恒为向内**（传 `-thickness.abs()`）。且"封闭盒必 Err"是错的：**10 mm 立方体 `-0.5` 成功（271）、100×80×50 盒 `-2` 成功（64384）**，只有几何塌陷（如 100×80×50 的 `-30`）才 `Err`。实现必须加"体积必须显著变化"的不变量（开顶盒 `-40` 会 `Ok` 且体积不变）。
 8. **`inertia()` 关于世界原点、单位密度**（含平行轴项），不是质心惯量；测试必须含平移过的盒子。
 9. **`is_watertight` 只能是 `sew` 单壳代理**（cadrum 无 `BRepCheck`/壳数，无法拆壳）→ 多壳假阴性、自交假阳性；真门禁是**导出往返体积一致（1e-9）+ STEP 里不允许 `FACETED_BREP`**。
 10. **`extrude_polygon(draft != 0)` 在 OCCT 后端必须显式 `Err`**（cadrum 全无 draft），由路由保证落到解析后端。
