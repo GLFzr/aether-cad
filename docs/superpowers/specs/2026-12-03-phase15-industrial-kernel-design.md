@@ -156,15 +156,15 @@ aether-kernel-analytic ─→ 既有 aether-kernel 退化为解析 fast path
 
 | 里程碑 | 内容 | 出口判据 | 估时 |
 |---|---|---|---|
-| **M15.1 后端骨架** | `aether-kernel-occt` crate；`GeometryKernelTrait` 扩展；feature gate；CI 构建 | `cargo test -p aether-kernel-occt` 通过；`--no-default-features` 仍能构建 | 1–2 周 |
-| **M15.2 调度与桥接** | `AutoKernel`；**单向** STEP 桥；fallback 原因记录 | **解析体过桥到 OCCT 后体积相对差 ≤1e-9**（桥是单向的，见 §5.1）；fallback 有结构化原因 | 2–3 周 |
-| **M15.3 致命缺陷闭合** | 真圆角、真抽壳+导出、真惯量、真倒角 | 计划 T6.5 表列的 N 条复现步骤在 OCCT 后端全部通过，且每条都有负向对照（N 由 T6.5 定，初版 7 条） | 3–4 周 |
-| **M15.4 导出往返门** | 每特征组合的导出→重解析→比对门 | 故意注入 1 mm 几何错误时门必须失败 | 1–2 周 |
+| **M15.1 后端骨架** | `aether-kernel-occt` crate；`GeometryKernelTrait` 扩展；feature gate；CI 构建 | `cargo test -p aether-kernel-occt` 通过；`--no-default-features` 仍能构建 | 3–5 天（T1+T10a+T10b1+T10b2） |
+| **M15.2 调度与桥接** | `AutoKernel`；**单向** STEP 桥；fallback 原因记录 | **解析体过桥到 OCCT 后体积相对差 ≤1e-9**（桥是单向的，见 §5.1）；fallback 有结构化原因 | 3–5 天（T5 + T5.5） |
+| **M15.3 致命缺陷闭合** | 真圆角、真抽壳+导出、真惯量、真倒角 | 计划 T6.5 表列的 N 条复现步骤在 OCCT 后端全部通过，且每条都有负向对照（N 由 T6.5 定，初版 7 条） | 5–8 天（T2+T3+T4+T2m+T4.5） |
+| **M15.4 导出往返门** | 每特征组合的导出→重解析→比对门 | 故意注入 1 mm 几何错误时门必须失败 | 1–3 天（T6+T6.5） |
 | **M15.5 干涉窄相** | 网格-网格求交 | 平板互穿 1 mm 必须检出；无干涉时必须安静 | 2–4 周 |
 | **M15.6 图纸最小闭环** | HLR 视图 + 尺寸 + 标题栏 + DXF/PDF | 图纸含 ≥ N 个 DIMENSION 实体，尺寸与 3D 一致 | 4–6 周 |
 | **M15.7 迁移与复验**（**已改为 Phase 15C**，见下方修订说明） | 82 件在 OCCT 重建 + CATIA 复验 + 基准重采 | 82/82 往返一致；CATIA ≥81/82；FACETED 归零 | 2–3 周（实测低估，见 15C 计划 14–22 天） |
 
-**合计约 15–24 周（4–6 人月）**，不含后续的装配子系统与 PMI 语义。
+**合计约 8–13 周**（按天估：Phase 15A **15–20 天**；15B 的 M15.5 2–4 周 + M15.6 4–6 周；15C 的 M15.7 14–22 天不在本表内）。**表里的"周"是旧口径，已被 §5.1 与 15A/15C 计划的天数取代。**
 
 ### 5.1 修订（2026-12-03，评审收口后）
 
@@ -185,10 +185,10 @@ aether-kernel-analytic ─→ 既有 aether-kernel 退化为解析 fast path
 | 风险 | 概率 | 影响 | 缓解 |
 |---|---|---|---|
 | **绑定项目停止维护**（单人项目） | 中 | 致命 | ①把 OCCT 调用集中在 `aether-kernel-occt` 一个 crate 内，接口面控制在 ~20 个函数；②写 ADR 记录"若需换绑定，只改这一个 crate"；③在 CI 里锁定 `cadrum` 版本，不自动升级 |
-| 首次构建下载 473 MB 预编译 OCCT（不预置时约 24 min） | 高 | 中 | 预置 `OCCT_ROOT` 后 1m54s（契约 D13）；CI 用 `CADRUM_PREBUILT_URL` 或缓存该目录；提供 `--no-default-features` 的纯解析构建给快速迭代 |
-| **commit 余量 1.8 GB 导致 OOM** | 高 | 高 | 所有 cargo 命令 `-j 1`；CI 显式设置；文档写为 Global Constraint |
-| 双后端结果不一致 | 中 | 高 | M15.2 的出口判据就是"同一模型两后端体积差 < 1e-9"，不一致即失败 |
-| 上层大量依赖 `BRepSolid` 类型 | 高 | 中 | 分阶段迁移：先让 OCCT 负责"构建与导出"，`BRepSolid` 继续负责"网格与只读分析"；不做一次性大重构 |
+| 首次构建要下载 37 MiB 压缩包并解压 473 MB 预编译 OCCT（不预置 `OCCT_ROOT` 时约 24 min） | 高 | 中 | 预置 `OCCT_ROOT` 后 1m54s（契约 D13）；CI 用 `CADRUM_PREBUILT_URL` 或缓存解压目录；提供 `--no-default-features` 的纯解析构建给快速迭代 |
+| **commit 余量波动（实测 1.8–8.9 GB）导致 OOM** | 高 | 高 | 所有 cargo 命令 `-j 1`、同一时刻最多 3 个 cargo 进程；CI 显式设置；文档写为 Global Constraint |
+| 跨后端桥丢几何 | 中 | 高 | M15.2 的出口判据是"解析体过桥到 OCCT 后体积相对差 ≤1e-9"（桥单向，见 §5.1） |
+| 上层大量依赖 `BRepSolid` 类型 | 高 | 中 | 每个句柄在自己的后端里是权威（D10/D16）；解析体的网格仍由 `BRepSolid` 生成，OCCT 体的网格由 `cadrum::Solid::mesh` 生成（D9） |
 | 拔模/PMI/装配 API 覆盖不足 | 中 | 中 | 每个里程碑开工前先用探针验证该 API 存在且行为正确（本设计的 §2.2 就是范例） |
 | 迁移 82 件时发现 OCCT 建不出某些形状 | 中 | 中 | M15.7 允许部分零件保留解析后端，但**必须显式标注**并记录原因，不允许静默回退 |
 
@@ -224,7 +224,7 @@ aether-kernel-analytic ─→ 既有 aether-kernel 退化为解析 fast path
 
 **环境**
 
-16. **冷构建预置 `OCCT_ROOT`**（473 MB 预编译 OCCT；预置后 1m54s，不预置则从 GitHub 拉 473 MB ≈24 min）。实际链接 **OCCT 8.0.1**。`CC/CXX/INCLUDE/LIB` 不需要设置（`cc` crate 自行定位 MSVC），**不需要 VS dev shell**。
+16. **冷构建预置 `OCCT_ROOT`**（压缩包 37 MiB、解压后 473 MB；预置后 1m54s，不预置则从 GitHub 拉并解压 ≈24 min）。实际链接 **OCCT 8.0.1**。`CC/CXX/INCLUDE/LIB` 不需要设置（`cc` crate 自行定位 MSVC），**不需要 VS dev shell**。
 
 ### 仍然开放的商业决策
 - **OCCT 本体是 LGPL-2.1**（`cadrum` 绑定是 MIT，但静态链接的 OCCT 不是）。若本项目要闭源商业分发，需法务确认 OCCT 的 LGPL 例外条款。**这是商业决策，不是技术决策。**

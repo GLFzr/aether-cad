@@ -37,12 +37,12 @@
 | 3 | "OCCT 体可通过 STEP 回填 `BRepSolid`" | OCCT→解析 **静默返回空实体**（volume=0/faces=0） | **契约 D9**：桥单向；OCCT 体用 `Solid::mesh` |
 | 4 | "布尔用 `.build()`" | 不相交并集 `Err NotOne(n)`；`union(a,a)` 直接报错 | **契约 D3**：默认 `build_vec()`，`len != 1` 结构化报错 |
 | 5 | "`is_watertight` 可能有更好实现" | 无 `BRepCheck`/壳数，`sew` 多壳假阴性且**无法拆壳** | **契约 D6**：sew 代理 + 导出往返门 |
-| 6 | "冷构建 18 分钟不可复现" | 预置 `OCCT_ROOT` → **1m54s**；不预置 → 下载 473 MB ≈24 min（慢，不是挂） | **契约 D13**：预置 `OCCT_ROOT` |
+| 6 | "冷构建 18 分钟不可复现" | 预置 `OCCT_ROOT` → **1m54s**；不预置 → 下载压缩包 37 MiB（解压 473 MB）≈24 min（慢，不是挂） | **契约 D13**：预置 `OCCT_ROOT` |
 
 ### 0.3 全局约束（每个子代理必须遵守）
 
 - **工具链**：`export PATH="/c/Users/zsfzr/.cargo/bin:$PATH"`，Rust 1.99.0。
-- **`OCCT_ROOT` 必须预置**（否则每次下载 473 MB / 24 min）：
+- **`OCCT_ROOT` 必须预置**（否则首次要下载 37 MiB 压缩包 + 解压 473 MB，本机约 24 min）：
   `export OCCT_ROOT='G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD'`
   （若该目录不存在，先 `cp -r 'G:\newcad\target\spike-occt\target\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD' 'G:\newcad\target\occt-prebuilt\'`）
 - **所有 `cargo build/test` 用 `-j 1`**；clippy 用 `-j 2`（这是唯一例外，理由：clippy 峰值低于 rustc+link）。本机 free commit 约 9 GB，**同一时刻最多 3 个 cargo 进程**。
@@ -101,13 +101,13 @@ Lead 派一个**没有参与实现**的子代理审查 diff。审查者必须：
 | **T2** | 布尔（`build_vec` + `NotOne` 结构化错误）+ STEP 读写 + `is_watertight` 边界测试 | T1 | `crates/aether-kernel-occt/src/{boolean,io}.rs`、`tests/{boolean_step,watertight}.rs`、`docs/evidence/T2.log` | 2 天 | 2 |
 | **T3** | fillet / chamfer / shell（向内 + 塌陷判据 + no-op 不变量 + 空选择器拒绝）；惯量的**平移盒对照测试**（实现归 T1） | T1 | `crates/aether-kernel-occt/src/features.rs`、`tests/fatal_defects.rs`、`docs/evidence/T3.log` | 2–3 天 | 2 |
 | **T4** | OCCT 语义选择器（11 谓词；`FromFeature`/`Vertices` 显式 Err；u64→u32 映射） | T1 | `crates/aether-kernel-occt/src/selector.rs`、`tests/selector.rs`、`docs/evidence/T4.log` | 2–3 天 | 2 |
-| **T2m** | `Solid::mesh` → `TessellatedSolidContract`；面/边元数据；`export_snapshot` 的 OCCT 实现 | T1 | `crates/aether-kernel-occt/src/{mesh,metrics}.rs`（`metrics.rs` 只放元数据辅助，`solid_metrics` 本体归 T1）、`tests/mesh_metadata.rs`、`docs/evidence/T2m.log` | 2 天 | 2 |
+| **T2m** | `Solid::mesh` → `TessellatedSolidContract`；面/边元数据；`export_snapshot` 的 OCCT 实现 | T1,T4 | `crates/aether-kernel-occt/src/{mesh,metrics}.rs`（`metrics.rs` 只放元数据辅助，`solid_metrics` 本体归 T1）、`tests/mesh_metadata.rs`、`docs/evidence/T2m.log` | 2 天 | 2 |
 | **T10a** | crate 内 feature gate（`cadrum` optional + `default=["occt"]` + 双形态空壳） | T1 | `crates/aether-kernel-occt/Cargo.toml`、`crates/aether-kernel-occt/src/lib.rs`、`docs/evidence/T10a.log` | 0.5 天 | 2 |
-| **T4.5** | **把 T3 的临时取边逻辑替换成 T4 的语义选择器**（S8 的闭合） | T3,T4 | `crates/aether-kernel-occt/src/features.rs`、`tests/fatal_defects.rs`、`docs/evidence/T4.5.log` | 0.5–1 天 | 2c |
+| **T4.5** | **把 T3 的临时取边逻辑替换成 T4 的语义选择器**（S8 的闭合） | T3,T4 | `crates/aether-kernel-occt/src/{features,topology}.rs`、`tests/fatal_defects.rs`、`docs/evidence/T4.5.log` | 0.5–1 天 | 2c |
 | **T5** | `AutoKernel`：句柄命名空间（D10）+ 20 方法路由矩阵（D16）+ 单向桥（D9）+ fallback 记录（D2） | T2,T3,T4,T2m,T4.5 | `crates/aether-kernel/src/{auto_kernel,lib}.rs`、`crates/aether-kernel/Cargo.toml`、`tests/auto_kernel.rs`、`docs/evidence/T5.log` | 3–4 天 | 3 |
 | **T10b1** | feature 声明与传播 + 依赖 optional + `AutoKernel` 的 `#[cfg]` 门（让"默认不拉 OCCT"真的成立） | T5 | `crates/{aether-kernel,aether-app,aether-lang,aether-mcp}/Cargo.toml`、`crates/aether-kernel/src/{lib,auto_kernel}.rs`、根 `Cargo.toml`、`docs/evidence/T10b1.log` | 1 天 | 3.5 |
 | **T5.5** | 内核接管：`McpWorkspaceState.kernel` 换 `AutoKernel`；`active_solid()` 的 8 个消费点改走 trait 通道；导出改走 trait | T5,T10b1 | `crates/aether-mcp/src/tools.rs`、`crates/aether-mcp/Cargo.toml`、`crates/aether-app/src/{server,main,lib}.rs`、`crates/aether-app/tests/occt_mcp_smoke.rs`、`docs/evidence/T5.5.log` | 2–3 天 | 4 |
-| **T6** | 导出往返门（6 特征组合 + 负向对照 + `BREP_WITH_VOIDS` 规则 + FACETED 白名单） | T5 | `crates/aether-app/tests/export_roundtrip_gate.rs`、`crates/aether-app/tests/fixtures/faceted_whitelist.json`、`docs/evidence/T6.log` | 1–2 天 | 4 |
+| **T6** | 导出往返门（6 特征组合 + 负向对照 + `BREP_WITH_VOIDS` 规则 + FACETED 白名单） | T5,T10b1 | `crates/aether-app/tests/export_roundtrip_gate.rs`、`crates/aether-app/tests/fixtures/faceted_whitelist.json`、`docs/evidence/T6.log` | 1–2 天 | 4 |
 | **T6.5** | 断言归属表 + OCCT 能力评估（**显式 N 条复现步骤表**） | T5.5,T6 | `crates/aether-app/tests/`（新增/注释）、`docs/evidence/T6.5.log`、`docs/evidence/T6.5_assertion_ownership.md` | 1–2 天 | 5 |
 | **T10b2** | `--no-default-features` 纯解析验证 + CI（`OCCT_ROOT` 缓存、`CADRUM_PREBUILT_URL`、timeout、`--features occt` job） | T10b1,T5.5 | `.github/workflows/ci.yml`、`docs/evidence/T10b2.log` | 0.5–1 天 | 5 |
 | **T11** | 全量门禁 + 两套后端各跑一遍 + 报告更新（Lead 亲做） | 全部 | `docs/evidence/`、根报告、spec（若需） | 1–2 天 | 6 |
@@ -117,17 +117,19 @@ Lead 派一个**没有参与实现**的子代理审查 diff。审查者必须：
 ### 依赖图与波次
 
 ```
-T0 ─► T1 ─┬─► T2 ────────────┐
-           ├─► T3 ─► T4.5 ────┼─► T5 ─► T10b1 ─► T5.5 ─┬─► T6.5 ─┐
-           ├─► T4 ────────────┘                        └─► T10b2 ─┤
-           ├─► T2m ───────────┘                          T6 ──────┴─► T11
-           └─► T10a ──────────┘
+T0 ─► T1 ─┬─► T2 ─────────────────────────┐
+           ├─► T3 ─┐                        │
+           ├─► T4 ─┴─► T4.5 ────────────────┼─► T5 ─► T10b1 ─┬─► T5.5 ─┬─► T6.5 ─┐
+           ├─► T2m ─────────────────────────┘                 │         │         ├─► T11
+           └─► T10a ────────────────────────────────────────── └─► T6 ─┴─► T10b2 ─┘
 ```
+
+> **读法**：T4.5 需要 T3 与 T4 都合并；T5 需要 T2/T3/T4/T2m/T4.5；T10b1 之后 T5.5 与 T6 可以并行；T6.5 需要 T5.5+T6；T10b2 需要 T10b1+T5.5；T11 需要全部。T10a 只依赖 T1、不被任何任务依赖（它保证 crate 自身可关 feature），可与批 2 同批。
 
 | 波次 | 并行任务 | 说明 |
 |---|---|---|
 | 1 | **T1** | 地基，必须单独做：它定义所有模块签名、id 映射、6 个新方法、`solid_metrics` 全量实现 |
-| 2 | **T2 ∥ T3 ∥ T4 ∥ T2m ∥ T10a**（并发上限 3，分两批） | 五者写域是不同文件（`lib.rs` 只在 T1/T10a 动）。**批 1：T2∥T3∥T4**；**批 2：T2m∥T10a** |
+| 2 | **T2 ∥ T3 ∥ T4 ∥ T2m ∥ T10a**（并发上限 3，分两批） | 五者写域是不同文件（`lib.rs` 只在 T1/T10a 动）。**批 1：T2∥T3∥T4**；**批 2：T2m∥T10a**（T2m 需 T4 的 `query_selector` 做交叉断言） |
 | 2c | **T4.5** | 依赖 T3 与 T4 都合并后才可能替换临时逻辑 |
 | 3 | **T5** | 需要 T2+T3+T4+T2m+T4.5 全部合并 |
 | 3.5 | **T10b1** | 必须在 T5.5/T6/T6.5 用 `--features` 之前完成，否则顺序死锁 |
@@ -157,7 +159,7 @@ test -d "$OCCT_ROOT" || { mkdir -p 'G:\newcad\target\occt-prebuilt'; cp -r 'G:\n
 export CARGO_TARGET_DIR=G:/newcad/target
 time cargo build -j 1 -p aether-kernel-occt
 ```
-Expected: 成功；**记录耗时**（预置 `OCCT_ROOT` 时应为分钟级；若开始下载 473 MB 说明 `OCCT_ROOT` 没生效，停下）。把配方与耗时写进 `docs/evidence/T1.log`。
+Expected: 成功；**记录耗时**（预置 `OCCT_ROOT` 时应为分钟级；若开始下载并解压 473 MB 说明 `OCCT_ROOT` 没生效，停下）。把配方与耗时写进 `docs/evidence/T1.log`。
 
 **Step 2：trait 扩展（`crates/aether-contracts/src/lib.rs`）**
 
@@ -201,7 +203,11 @@ pub struct OcctKernel {
     next_id: std::sync::atomic::AtomicU64,
 }
 impl OcctKernel { pub fn new() -> Self; }
-impl GeometryKernelTrait for OcctKernel { /* 除图元 + solid_metrics 外全部 Err("T<NN>: not implemented yet") */ }
+impl GeometryKernelTrait for OcctKernel {
+    // 本任务实现：create_box / create_cylinder / solid_metrics /
+    //             mirror_solid / translate_solid        （后两个是 D16 #9/#10 的回退目标，必须真的能用）
+    // 其余方法先 Err("T<NN>: not implemented yet")，由 T2/T3/T4/T2m 各自补齐
+}
 ```
 - `create_box` = `Solid::cube(DVec3::ZERO, DVec3::new(dx,dy,dz))`
 - `create_cylinder` = `Solid::cylinder(r, DVec3::new(0,0,height))` 再 `rotate` 到给定轴、`translate` 到 `center`
@@ -308,7 +314,9 @@ fn externally_tangent_tool_leaves_volume_exactly() {
 #[test] fn fillet_is_a_true_arc() {
     // 100x80x50 盒、选一条 80 mm 长边、r=6：切除 = L*(r^2 - pi*r^2/4) = 618.0532894154...
     // 用 400000 - 618.0533 断言，1e-6 相对。**selector 表达式必须写死**（例：
-    // And(EdgeParallel{axis:[0,0,1]}, WithinSphere{center:[0,40,0], radius:1000.0}) 之类，
+    // 选一条 80 mm 长边的可行写法：And(EdgeParallel{axis:[0,1,0]}, WithinSphere{center:[50,40,50], radius:60.0})
+    //   —— 100×80×50 盒的 80 mm 边平行于 Y，位于 z=50 的顶面；radius 60 只罩住那一条，
+    //      并用 `query_selector(...).len() == 1` 断言它真的只选中一条。不要用 axis=[0,0,1]（那选 50 mm 竖边）
     // 并在 T3.log 里记下它选中了几条边 == 1）
 }
 #[test] fn fillet_r49_succeeds_and_r60_errors() {
@@ -357,20 +365,22 @@ fn externally_tangent_tool_leaves_volume_exactly() {
 - `FromFeature`：断言 `Err` 且错误文本同时含 `FromFeature` 与 `not supported`。
 - `TopologyDomain::Vertices`：断言 `Err`（cadrum 无顶点枚举）。
 - `NormalParallel` 作用在曲面（圆柱面）上：断言 `Err`（不是 `false`）。
-- **id 稳定性测试**：同一 handle 连续两次 `query_selector` 返回**完全相同**的 `Vec<u32>`；同一 handle 的 `face_metadata()[i].face_id` 与 `query_selector` 返回的 id 属于同一映射。
+- **id 稳定性测试**：同一 handle 连续两次 `query_selector` 返回**完全相同**的 `Vec<u32>`。（与 `face_metadata` 的交叉一致性断言归 T2m，避免本任务依赖批 2 的交付物。）
 
 **Step 2：实现**
 - 用 `topology.rs` 的 `FaceIndex`/`EdgeIndex`（D7.3）。
 - `EdgeConvexity`：**二选一并写进 `T4.log`**：(a) 显式 `Err`；(b) 反查邻面 + `contains` 探针（配方 `CADRUM_API_SURVEY.md` §3.3），非两面相邻的边返 `Err`。
 - **不得返回空集合冒充"没选中"**；"不可判定"一律 `Err`。
 
-**Step 3：门禁 + 提交**，并在 `docs/evidence/T4.log` 里列出"每个谓词映射到哪个 OCCT 属性 + 哪些返 Err + 理由"，供 T4.5 把临时逻辑替换掉。
+**Step 3：门禁 + 提交**，并在 `docs/evidence/T4.log` 里列出"每个谓词映射到哪个 OCCT 属性 + 哪些返 Err + 理由"。
+
+**Step 4：额外交付物（T4.5 依赖）**：`pub fn resolve_edges(solid: &Solid, sel: &SemanticSelectorContract) -> Result<Vec<u64>, String>`（把选择器求值成可直接喂给 `fillet_edges` 的 `Edge::id()` 列表；空集必须 `Err`）。这条写进 T4 的 Interfaces。
 
 ---
 
 ## T4.5 brief（闭合 S8：替换临时取边逻辑）
 
-**Files:** Modify `crates/aether-kernel-occt/src/{features.rs,topology.rs}`（删除 `longest_top_edge_id`）、`tests/fatal_defects.rs`
+**Files:** Modify `crates/aether-kernel-occt/src/{features,topology}.rs`（删除 `longest_top_edge_id`）、`tests/fatal_defects.rs`
 
 **为什么有这个任务**：T3 与 T4 并行，T3 只能先用 `topology::longest_top_edge_id` 让测试绿；T4 合并后**没有任何后续任务会再打开 `features.rs`**——临时逻辑会永久留在生产路径上，导致 `apply_fillet` 对任何 selector 都倒同一条边（比"折面圆角"更糟）。
 
@@ -380,7 +390,8 @@ fn externally_tangent_tool_leaves_volume_exactly() {
 fn the_same_base_with_two_selectors_picks_different_edges() {
     // 100x80x50 盒上，selector A 选中顶面 4 条边（r=2）→ 体积减少量 V_A
     //                selector B 只选中 1 条 80mm 边（r=2）→ 体积减少量 V_B
-    // 断言 V_A > 2.0 * V_B（4 条 vs 1 条），且两次 fallbacks() 都为空
+    // 断言 V_A > 2.0 * V_B（4 条 vs 1 条）。注意这里测的是 OcctKernel 的 apply_fillet，
+    // 它没有 fallbacks()；fallback 记录属于 AutoKernel（T5）。
     // 现在的临时逻辑会让两者相等 → 测试必须失败
 }
 ```
@@ -419,7 +430,7 @@ fn the_same_base_with_two_selectors_picks_different_edges() {
 #[test] fn face_and_edge_metadata_are_populated() {
     // 盒：6 faces / 12 edges；face.area 之和 ≈ 34000（1e-6 相对）
     // edge.length 之和 ≈ 12 条棱总长；dihedral_angle_deg 对盒是 90°
-    // 交叉断言：face_metadata 的 face_id 集合 == query_selector(全部面) 的集合（同一映射，D7.3）
+    // 交叉断言（从 T4 移来）：face_metadata 的 face_id 集合 == query_selector(全部面) 的集合（同一映射，D7.3）
 }
 #[test] fn export_snapshot_works_for_an_occt_solid() {
     // ConstructiveStepSnapshot.main_solid_mesh 非空、faces.len()==6、volume_after_mm3==400000
@@ -478,8 +489,11 @@ impl AutoKernel { pub fn new() -> Self; pub fn fallbacks(&self) -> Vec<FallbackR
     // 这条测试是 v1 计划里缺失的那条——没有它，"交付后仍是折面圆角"不会被发现。
 }
 #[test] fn fillet_falls_back_to_analytic_self_healing_when_occt_errors() {
-    // 100x80x6 薄板、r=15：OCCT 返 Err(Fillet) → 回退解析 → Ok + Some(warning)，
-    // fallback_value_mm < 6；fallbacks() 恰好 1 条，reason 是 BackendError。
+    // 契约 D15.3 指定几何：100x100x50 板、顶面边、r=60
+    //   OCCT 返 Err(Fillet) → 回退解析 → Ok + Some(warning)，
+    //   fallback_value_mm ≈ 48（自愈系数 ×0.98，相邻面最大安全值 ≈49）；
+    //   fallbacks() 恰好 1 条，reason 是 BackendError。
+    // **这个 ≈48 是从代码推的、未实测**：T5.log 必须记录实测值；偏差 >5% 回来改 D15.3。
 }
 #[test] fn mixed_handles_route_by_ownership() {
     // 契约 D16 的 R1 + 推论 2：
@@ -499,6 +513,11 @@ impl AutoKernel { pub fn new() -> Self; pub fn fallbacks(&self) -> Vec<FallbackR
     // 契约 D10：先解析建体拿 h1，再 OCCT 建体拿 h2；h1 != h2；
     // solid_metrics(h1) 与 solid_metrics(h2) 各自正确（1000 与 2000 之类可区分的值）
 }
+#[test] fn duplicate_union_returns_the_base_and_records_nothing() {
+    // 契约 D3.3 两层分工：AutoKernel 在调 OCCT 前做 bbox+volume 去重，
+    // union(a, a) 必须**正常返回 base 的几何**（体积不变），不得把 cadrum 的
+    // Err Boolean("BOPAlgo_CellsBuilder reported errors") 暴露给上层
+}
 #[test] fn draft_extrude_never_silently_loses_draft() {
     // 契约 D8 / D16 #4：extrude_polygon(draft=1.5) 必须落到解析后端（有拔模），
     // 且 fallbacks() 里没有"OCCT 忽略 draft"这种记录
@@ -512,7 +531,7 @@ impl AutoKernel { pub fn new() -> Self; pub fn fallbacks(&self) -> Vec<FallbackR
 **Step 2：实现**
 - 句柄命名空间按契约 D10。
 - **按契约 D16 的 20 行矩阵逐行实现**（含 R1/R2/R3 三条总则）；**不许写成"先试解析"**。
-- 桥：解析体 → `write_step` → `cadrum::read_step` → OCCT handle（契约 D9.1）。每次跨后端切换记一条 `FallbackRecord`；**R2 禁止的方向（OCCT→解析）必须直接 `Err`**。
+- 桥：解析体 → `write_step` → **`self.occt.read_step(bytes)`**（不要直接调 `cadrum::read_step`——`aether-kernel` 不准直接依赖 cadrum，OCCT 调用必须关在 `aether-kernel-occt` 里）→ OCCT handle（契约 D9.1）。每次跨后端切换记一条 `FallbackRecord`；**R2 禁止的方向（OCCT→解析）必须直接 `Err`**。
 - `export_snapshot`：按 handle 归属取数据；`volume_before/after` 从 `AutoKernel` 自己的记录取，不混算（契约 D16 推论 3）。
 
 **Step 3：门禁 + 提交**。`T5.log` 必须写：**20 行矩阵逐行的实现方式**（哪几行是直接委托、哪几行有回退、哪几行 `Err`）、桥实测误差、9 条测试的实测数字。
@@ -539,7 +558,7 @@ impl AutoKernel { pub fn new() -> Self; pub fn fallbacks(&self) -> Vec<FallbackR
 
 **Step 3：测试**
 - 默认（无 feature）：**既有 178 个测试全绿**，`aether-mcp` 行为不变。
-- `--features occt`：新增 `crates/aether-app/tests/occt_mcp_smoke.rs`，走 `/api/evaluate` → `/api/snapshot/1/binary` → `/api/export/stp` 全链路，断言 STEP 含 `MANIFOLD_SOLID_BREP`、mesh 非空。
+- `--features occt`：新增 `crates/aether-app/tests/occt_mcp_smoke.rs`（文件首行 `#![cfg(feature = "occt")]`），走 `/api/evaluate` → `/api/snapshot/1/binary` → `/api/export/stp` 全链路，断言 STEP 含 `MANIFOLD_SOLID_BREP`、mesh 非空。
 - 逐点判定的结论表（8 行）写进 `T5.5.log`：`行号 | 需要什么 | OCCT 能不能做 | 实现方式`。
 
 **Step 4：门禁 + 提交**。
@@ -548,7 +567,7 @@ impl AutoKernel { pub fn new() -> Self; pub fn fallbacks(&self) -> Vec<FallbackR
 
 ## T6 brief（导出往返门 —— 本项目最重要的新门禁）
 
-**Files:** Create `crates/aether-app/tests/export_roundtrip_gate.rs`、`crates/aether-app/tests/fixtures/faceted_whitelist.json`
+**Files:** Create `crates/aether-app/tests/export_roundtrip_gate.rs`（首行 `#![cfg(feature = "occt")]`）、`crates/aether-app/tests/fixtures/faceted_whitelist.json`
 
 **Step 1：6 特征组合 + 2 个负向对照**
 ```rust
@@ -653,7 +672,7 @@ fn a_faceted_export_is_rejected_unless_whitelisted() {
 
 **3. 类型一致性**：`OcctKernel`、`AutoKernel`、`BackendRef`、`BackendKind`、`FallbackRecord`、`FallbackReason`、`SolidMetricsContract`、`FaceIndex`/`EdgeIndex` 在首次出现的任务定义，后续只引用。6 个新 trait 方法全带默认 `Err`，`DeterministicMockKernel` 不需改。
 
-**4. Review Focus**：5 条全部落到具体测试 —— #1 → T3 `fillet_r49_succeeds_and_r60_errors` + T5 `fillet_falls_back_to_analytic_self_healing_when_occt_errors`（**两处都用 100×100×50 板，解析侧回退值 ≈48 不是 <6**）；#2 → T3 `shell_collapse_is_an_error_not_a_success` + `shell_that_changes_nothing_is_rejected`；#3 → T2 `externally_tangent_tool_leaves_volume_exactly`；#4 → T2 `disjoint_union_is_reported_not_silently_truncated`；#5 → T5 `the_bridge_preserves_volume_within_1e_9`。
+**4. Review Focus**：5 条全部落到具体测试 —— #1 → T3 `fillet_r49_succeeds_and_r60_errors` + T5 `fillet_falls_back_to_analytic_self_healing_when_occt_errors`（**两处都用 100×100×50 板；解析侧回退值 ≈48（×0.98），不是 `<6`（那只对 100×80×6 薄板成立）**）；#2 → T3 `shell_collapse_is_an_error_not_a_success` + `shell_that_changes_nothing_is_rejected`；#3 → T2 `externally_tangent_tool_leaves_volume_exactly`；#4 → T2 `disjoint_union_is_reported_not_silently_truncated`；#5 → T5 `the_bridge_preserves_volume_within_1e_9`。
 
 **5. 已知缺口（诚实声明）**
 - **估时未经验证**；T1 完成后重估。

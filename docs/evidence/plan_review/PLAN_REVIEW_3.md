@@ -344,3 +344,79 @@
 10. **R1b 的真实下载字节数**：600 s 内 194 MB 是"下载+解压"的混合态（tar.xz 压缩比未知），24.4 min 是按解压速率外推，不是直测下载速率；外部 API 给了资产大小 37.1 MiB，但本次网络那 600 s 实际拉了多少字节没有日志。
 11. **`AutoKernel` 里 `export_snapshot` 的 `volume_before_mm3`/`ghost_tool_mesh` 对 OCCT 体应填什么**：`ConstructiveStepSnapshot` 是必填结构（`contracts/lib.rs:200-219`），T2m 的测试只断言 `volume_after`/`faces`；OCCT 无"父体 volume"和 ghost，plan 没写这两项的取值，我不能判它应该填 0 还是当前体积。
 12. **T5.5 的 `active_solid` 8 个消费点里，哪些能真的走 `SolidView`**：`aether-mcp/src/{section,surfaces}.rs` 的精确剖面/SSI 在 OCCT 体上要么 `Err` 要么用 half_space 近似（brief 已说逐点决策），但 8 个消费点之外还有 `state.kernel.query_selector`（`tools.rs:552`）与两次 `evaluate(&ast,&state.kernel)`（`:439/:1692`）——它们走 dyn trait 没问题，但 `active_solid` 的替换是否覆盖全部是执行时才能确认的。
+
+---
+
+## 8. 修订复核（v2 → v2.1）
+
+> **复核基准**：HEAD `a7b6609`（2026-12-04 01:04；含三笔提交 `9b15e0a` 计划、`1e2d4fd` spec、`a7b6609` 六步清理）。复核时文档：contract 274 行 / plan 681 行 / spec 251 行 / `PHASE15_PLAN_STATE.md` 77 行。**只读复核，未运行 cargo**；数字均用 `grep`/`awk` 从源码与当前文档重新数，不采信自述。
+
+**一句话结论**：**1.6 已闭合；1.1–1.5、1.7、1.8 均为"部分闭合"，每项都只剩 1–3 句可精确定位的修订。其中只有一条是硬缺口（1.1 的 6 个"回退→OCCT"方法没有任务承接，且 `mirror`/`translate` 是产品路径会用到的），其余是一两句话的补丁。最终判定见 §8.5。**
+
+### 8.1 逐条核对
+
+| 编号 | 判定 | 已闭合（已核对） | 还差哪一句 / 哪一处（精确到文件:行） |
+|---|---|---|---|
+| **1.1** D16 | **部分闭合** | 20 行矩阵齐全（§8.2 逐方法核对 = 20/20）；R1/R2/R3 三条总则写入；`read_step` 判据写死；`apply_chamfer` 改为不设解析回退；#11/#13 回退前提"仅解析句柄"；D15.4/D15.5 补了静默夹紧与空选择；T5 加了 mixed-handle 测试 | ① **6 个回退方法仍无任务承接**：`contract:265` 推论 4 写"由 T1/T2m 补齐——见 plan 的 T1/T2m 交付物"，但 plan T1 brief（`plan:204`）仍是"除图元 + solid_metrics 外全部 `Err`"，T2m brief（`plan:398-431`）只做 mesh/metadata/export_snapshot；`grep` plan 全文：`revolve_profile`/`mirror_solid`/`translate_solid` **没有任何实现条目**（唯一 `revolve_profile_brep` 命中在 §7 的世界 2 自由函数清单，与本 trait 方法无关）。另：推论 4 自己是"6 个方法"却列了 7 个行号（#3/#5/#6/#7/#8/#9/#10），其中 #5 `boolean_op` 已有 T2 实现——应改成 #3/#6/#7/#8/#9/#10。② `contract:243` 行 4"若 base 是 OCCT 句柄"不成立——`extrude_polygon` 的 trait 签名没有 base handle（`contracts/lib.rs:247-255` 只有点/平面/法向/距离/draft）。③ `contract:259` 行 20"`read_step` 不产生 `FallbackRecord`"与 R3（`contract:234`）"任何一次跨后端都产生一条 `FallbackRecord`"直接矛盾，二选一 |
+| **1.2** S8 | **部分闭合** | T4.5 已建（依赖 T3,T4；波次 2c）；T5 依赖 T4.5；T1 交付 `longest_top_edge_id`（`plan:211`）；T3 用 `// TEMP-SELECTOR:`（`plan:340`）；出口判据有 grep | ① `plan:373` 的 T4.5 brief 要改 `topology.rs` 删 `longest_top_edge_id`，但任务表写域（`plan:106`）没有 `topology.rs`；而 `plan:391` 的出口判据 grep 全 `src/`——按现写域 T4.5 过不了自己的门禁。② `plan:388` 调 `selector::resolve_edges(&solid, selector)`，但 T4 brief（`plan:351-369`）从未交付该函数（`grep resolve_edges` 仅此一处）。③ `plan:383` 断言"两次 `fallbacks()` 都为空"——`fallbacks()` 是 `AutoKernel` 的接口，T4.5 的测试在 `aether-kernel-occt/tests/fatal_defects.rs`，`OcctKernel` 上没有这个方法，编译不过。④ `plan:311` 的 selector 示例 `EdgeParallel{axis:[0,0,1]}` 选的是 z 向 50 mm 竖边，与"选一条 80 mm 边"矛盾（80 mm 边沿 y，应为 `[0,1,0]`；且 `radius:1000` 等于全选） |
+| **1.3** solid_metrics | **部分闭合** | T1 独占实现"`solid_metrics` 由 T1 一次实现完"（`plan:208`，含 inertia/watertight）；T3 改为只写平移盒对照测试；T2 的 `is_watertight` 改为边界测试并说明本体在 T1；T2m 只放元数据辅助 | ① T4 brief 仍保留 `face_metadata()[i].face_id` 的交叉断言（`plan:360`）——它在批 1，拿到的是 T1 的默认 `Err`/T2m 未实现，T4 门禁必红；应删掉（T2m `plan:422` 已有同一条）。② T2m 依赖列仍只有 T1（`plan:104`），但它的 `face_and_edge_metadata_are_populated` 现在要调 `query_selector`（T4）；依赖应写 T1,T4（批 2 时间上已满足，表要写对） |
+| **1.4** feature 传播 | **部分闭合** | T10b 拆成 T10b1（波次 3.5，写域含 aether-kernel src + 四个 Cargo.toml）/T10b2（波次 5，CI）；T5.5 依赖 T5,T10b1；T5.5 写域补了 `aether-mcp/Cargo.toml` 与 `crates/aether-app/tests/occt_mcp_smoke.rs`；T6.5 写域补了 `T6.5_assertion_ownership.md`；T11 写域补了 spec；**每个任务**都加了 `docs/evidence/T*.log` | ① T10b1 要把 `AutoKernel` 用 `#[cfg(feature="occt")]` 门住（`plan:609`），但 T5 的 `crates/aether-kernel/tests/auto_kernel.rs` 不含门 → T10b1 之后默认 `cargo test -p aether-kernel` 编译失败；T10b1 写域（`plan:108`）不含该测试文件。② `plan:542`（T5.5 的 `occt_mcp_smoke.rs`）与 `plan:551`（T6 的 `export_roundtrip_gate.rs`）都缺文件级 `#![cfg(feature="occt")]`，默认构建会编译它们并失败；只有 T6.5 写了（`plan:581`）。③ T6 依赖列（`plan:110`）只写 T5，应加 T10b1（feature 是它加的） |
+| **1.5** spec 旧文 | **部分闭合** | §2.3 环境数字改成 1m54s / 37 MiB / 473 MB / 不需要 cl 配置；§3.1 方法清单改成 14+6=20 并删 `fillet_variable/draft/sew`；§3.1 调度策略改成"已被 D16 取代"；§3.2 改成"句柄各自权威 + 桥单向 + `Solid::mesh`"；§5 M15.2 出口改单向、M15.3 出口改引用 T6.5 表；§5.1 总估时改 15–20 天、14 任务 | 我 1.5 点名的 8 条里仍有 4 条未改：① `spec:157-167` 里程碑估时列仍是 1–2/2–3/3–4/1–2 周，合计"15–24 周"——与 `spec:179` 的"15–20 天"差 3–4 倍（我 1.5-6 的核心）。② `spec:188` "首次构建下载 473 MB"、`spec:189` "commit 余量 1.8 GB 导致 OOM"（§2.3 已改成 1.8–8.9 GB 区间）、`spec:190` "同一模型两后端体积差 < 1e-9"（M15.2 已改单向，风险表没跟）、`spec:227` "473 MB/拉 473 MB"。③ `contract:192` D13 标题"首次下载 ~473 MB"与 `contract:201` D13.2"不许…拉 473 MB"（正文已改 37 MiB）。④ `plan:40/45/160` 仍写"下载 473 MB / 24 min"（D13 已改口径） |
+| **1.6** 六步 | **已闭合** | T6.5 brief 改成显式 7 行表（`plan:590-598`），每行"建什么/OCCT 断言/负向对照"；三处文本改成"没有编号清单，以 T6.5 表为准"（`plan:588`、`spec:176`、`PHASE15_PLAN_STATE:18`）；`T6.5.log` 记录实际 N；spec M15.3 出口已引用该表 | 无（行 3 的口径可再收紧，见 §8.3-3，不阻断） |
+| **1.7** 门禁/计数 | **部分闭合** | T11 命令改成按 package（`plan:641`）+ 按既有测试名核对（`plan:635-638`）；17→20（`plan:115`）；7→8（`plan:100/212`）；T2m 的 62/144/48 限定 `Tessellation::default()`（`plan:407`）+ 0.2 rad 只断言顶点增加（`plan:412-415`）；Review Focus #1 改 `≈48`（`plan:59`）；T6 容差 1e-9（`plan:556-564`）；FACETED 白名单文件定义且本阶段空清单（`plan:551/567-571`） | ① **T5 brief 的测试没改**：`plan:480-482` 仍写"100x80x6 薄板、r=15 … `fallback_value_mm < 6`"，与 D15.3（100×100×50/r=60/≈48）冲突；而 Self-Review #4（`plan:656`）还声称"两处都用 100×100×50"——这句话是事实错误。② `plan:59`/`contract` D15.3 的机理括号写 `min(max_safe*0.95)` 是 **chamfer** 的公式（`healing.rs:71`）；fillet 是二分到 `max_safe≈49` 后再 `×0.98` → 48.02。数值对、机理引用错。③ "解析 r=60 在 100×100×50 板上必 `Ok` + warning ≈48"是**新的未验证断言**（旧证据只有 OCCT 侧 r=49/50 与薄板解析自愈），需在 `T5.log` 留一次实跑 |
+| **1.8** 小处 | **部分闭合** | `BackendKind` 已在 contract D2（`contract:39`）定义为枚举，plan T5 Interfaces 同步（`plan:458`）；D9 防线归属改成"解析内核 `read_step` 包装层、写域 T1"（`contract:130`），plan 引用改成"D9 决策 3"（`plan:194`）；D3.3 拆成两层并同步按 T2（`contract:70`、`plan:279`） | AutoKernel 侧的"去重后返回 base"在 **T5 里没有实现条目也没有测试**（T5 的 9 条测试无 `union(a,a)`；`plan:279` 把责任推给 AutoKernel 就结束了）。T5 Step 2 要加一句"`boolean_op` 前做 bbox+volume 相等去重 → 返回 base handle（不分配新 handle）"并补一条测试 |
+
+### 8.2 特别复查（a）：D16 的 20 行是否真的覆盖 14+6 个方法
+
+**方法总数（从 `crates/aether-contracts/src/lib.rs:237-330` 重新数）**：14 个既有（`create_box`/`create_cylinder`/`extrude_polygon`/`boolean_op`/`apply_fillet`/`apply_chamfer`/`revolve_profile`/`sweep_profile`/`loft_sections`/`mirror_solid`/`translate_solid`/`apply_shell`/`query_selector`/`export_snapshot`）+ 6 个新增（`solid_metrics`/`solid_mesh`/`face_metadata`/`edge_metadata`/`write_step`/`read_step`）= **20**。
+
+**矩阵覆盖（`contract:236-259`，`awk` 数得 20 个数据行）**：
+
+| 矩阵行 | 覆盖方法 | 备注 |
+|---|---|---|
+| 1–2 | `create_box`、`create_cylinder` | ✅ |
+| 3–4 | `extrude_polygon`（draft==0 / draft!=0） | **同一方法拆成 2 行**（故 15 行覆盖 14 个既有方法）；行 4 的"base 是 OCCT 句柄"不成立（见 §8.1-1.1②） |
+| 5 | `boolean_op` | ✅ |
+| 6–8 | `revolve_profile`/`sweep_profile`/`loft_sections` | ✅ 有行，但 OCCT 实现无任务（见 §8.1-1.1①） |
+| 9–10 | `mirror_solid`/`translate_solid` | ✅ 有行，但 OCCT 实现无任务；**产品路径**见 §8.5 |
+| 11–13 | `apply_fillet`/`apply_chamfer`/`apply_shell` | ✅ 含回退前提与空选择规则 |
+| 14–15 | `query_selector`/`export_snapshot` | ✅ |
+| 16–17 | `solid_metrics`/`solid_mesh` | ✅ 跟随 handle |
+| 18 | `face_metadata` + `edge_metadata` | **两个方法合 1 行** |
+| 19–20 | `write_step`/`read_step` | ✅；行 20 与 R3 矛盾（见 §8.1-1.1③） |
+
+**结论**：**覆盖 20/20 ✅**（"20 行"不等于"一方法一行"：`extrude` 拆 2 行、`face_metadata`+`edge_metadata` 合 1 行，恰好抵消）；`inertia`/`is_watertight` 已正确地从方法表里移除（回到 `SolidMetricsContract` 字段）。**但"有行"不等于"能实现"**：行 6–10 的 OCCT 落地没有任务，行 4/20 各有一处硬伤。
+
+### 8.3 特别复查（b）：14 任务 / 波次 / 依赖图
+
+- **任务数**：总表 14 行（T1,T2,T3,T4,T2m,T10a,T4.5,T5,T10b1,T5.5,T6,T6.5,T10b2,T11），`^## T…brief` = 14 节 ✅。
+- **波次表**：14 个任务全部出现；批 1（T2∥T3∥T4）、批 2（T2m∥T10a）、2c（T4.5）、3（T5）、3.5（T10b1）、4（T5.5∥T6）、5（T6.5∥T10b2）、6（T11）——与总表"波次"列一致 ✅。
+- **关键依赖**：**T5 依赖 T4.5 ✅**（`plan:107`）；**T5.5 依赖 T5,T10b1 ✅**（`plan:109`）；**T11 依赖"全部" ✅**（`plan:113`），且波次 6 在 T10b2/T6.5（波次 5）之后 ✅。
+- **依赖图 vs 任务表——4 处不一致**（`plan:119-125`）：
+  1. 图里 `T3 ─► T4.5`，但**没有 T4→T4.5 边**（T4.5 依赖 T3,T4）。
+  2. 图里 T10a 画进了 T5 的汇合线，但 T5 依赖列没有 T10a（`plan:107`）。
+  3. 图里 T6 只连到 T11，**缺 T6→T6.5 边**（表说 T6.5 依赖 T5.5,T6）。
+  4. 图里 T10b2 挂在 T5.5 之后，**缺 T10b1→T10b2 的直边**（表说 T10b2 依赖 T10b1,T5.5；经 T5.5 传递成立，但直边缺失）。
+- **任务表自身漏写的依赖**：T2m 少 T4（`plan:104`，交叉断言用 `query_selector`）；T6 少 T10b1（`plan:110`，feature 由 T10b1 声明）。
+- **写域仍缺 2 处**：T4.5 少 `topology.rs`（`plan:106` vs `plan:373`）；T10b1 少 `crates/aether-kernel/tests/auto_kernel.rs`（`plan:108`，见 §8.1-1.4①）。
+- **cfg 门缺 3 个文件**：`crates/aether-kernel/tests/auto_kernel.rs`、`crates/aether-app/tests/occt_mcp_smoke.rs`、`crates/aether-app/tests/export_roundtrip_gate.rs`——都要文件级 `#![cfg(feature="occt")]`，计划只在 T6.5 写了（`plan:581`）。
+
+### 8.4 v2.1 新引入 / 残留（不在我 1.1–1.8 编号内，但会影响执行）
+
+1. **T5 的桥直接调 `cadrum::read_step`**（`plan:515`）：`AutoKernel` 在 `aether-kernel`，直接调 cadrum 会让 `aether-kernel` 依赖 cadrum，破坏"所有 OCCT 调用集中在 `aether-kernel-occt`"（spec §6 ADR）与 T10b1 的 feature 隔离。改成 `self.occt.read_step(&bytes)`（T2 的 trait 方法）并记一条 `FallbackRecord`。
+2. **T4.5 的测试引用了不存在的 `fallbacks()`**（`plan:383`）——见 §8.1-1.2③。
+3. **T6.5 表行 3（凹圆角）允许"OCCT 报 `Err` 也接受"**（`plan:594`）：与"逐条断言已修复"/M15.3 出口口径冲突；建议写死"必须 `Ok` 且体积减少 > 0.1 mm³，若 `Err` 只能作为 T6.5.log 的缺口记录，不得算 '已修复'"。
+4. **`PHASE15_PLAN_STATE.md` 没跟上 14 任务**：§4 波次表仍是旧的 12 任务版本（`state:40-46`：无 T4.5/T10b1/T10b2，波次 5 还写 `T6.5 ∥ T10b`）；§6.4 仍写"Lead 在 T4 审查"（`state:69`）；§3 第 5 条仍"拉 473 MB"（`state:32`）。一页纸是给用户/新执行者看的，建议同批同步。
+5. **`spec §7` 仍是 16 条**，D12/D15 缺项（本报告 §5.4 已指出；不阻断 15A，但 spec 自称"契约摘要"会漏掉 Error 断言纪律与自愈 warning 归属）。
+6. **D16 推论 1 的"三个特征"与 Goal 的"六件事"措辞不一致**：导出/指标/水密是"跟随 handle"不是 OCCT-first；建议统一。
+
+### 8.5 最终判定
+
+**还不能开工（T1 暂不能按现 brief 派发）；只差一条硬缺口：1.1 的 6 个 OCCT 回退方法（#3/#6/#7/#8/#9/#10）没有任务承接，且其中 `mirror_solid`/`translate_solid` 是产品路径会用到的。**
+
+- **为什么必须现在补**：`OcctKernel` 现在"除图元 + `solid_metrics` 外全部 `Err`"（`plan:204`）；而 R1 规定"任一操作数是 OCCT 句柄 → 该操作必须走 OCCT"。DSL 的 `mirror`（`crates/aether-lang/src/evaluator.rs:747`）可以跟在任意 fillet/chamfer/shell（都是 OCCT-first）之后，于是"fillet → mirror"这条正常流水会直接 `Err("not implemented")`。这不是"回退目标可能用不到"，是产品路径。
+- **最小改法（约 5–15 行 + 2 条测试，不改任何架构）**：T1 brief 增加"`OcctKernel` 实现 `mirror_solid`（`Solid::mirror` + `merge_union` 语义）与 `translate_solid`（`Solid::translate`）；`extrude_polygon(draft==0)`/`revolve/sweep/loft` 若本阶段不做，就把 D16 对应行的回退列改成'无（仅解析）'并在 T5 里返回解析结果/`Err`"；T1 写域已含 `primitives.rs`，不需要新任务。同时 T5 加一条 `fillet→mirror` 测试（现有 mixed-handle 只测 `fillet→boolean`）。
+- **其余 6 处是一两句话，不构成返工**（按优先级）：① T4.5 写域加 `topology.rs`、删 `fallbacks()` 断言、T4 交付 `resolve_edges`；② T5 薄板测试改 100×100×50/r=60/≈48（或回退 D15.3），并改 Self-Review #4 的"两处都用"；③ 3 个测试文件加 `#![cfg(feature="occt")]`；④ T4 删 `face_metadata` 交叉断言、T2m 依赖加 T4、T6 依赖加 T10b1；⑤ spec §5 估时/§6 三行/§7-16 + contract D13 标题/D13.2 + plan 两处 473 MB 改口径；⑥ T5 加 AutoKernel 去重（`union(a,a)` → 返回 base）与测试。
+- **一句话给 Lead**：把"6 个回退方法的 OCCT 实现（至少 `mirror`/`translate`）落给 T1 + 一条 T5 测试"补上，凑齐 §8.5 的 6 处一句话，v2.1 就可以开工；第一项不补，T5 的矩阵 #9/#10 与"fillet→mirror"会卡住。
+
+> **复核方式声明**：本节所有"还差哪一句"的定位均来自 `grep`/`read` 当前 HEAD 文档（未运行 cargo）；D16 行数与 lib.rs 方法数、计划任务数与 brief 数均为本次重新计数，不采信自述。
