@@ -166,7 +166,8 @@ pub struct SolidMetricsContract {
     pub centroid_mm: [f64; 3],
     pub bbox_min_mm: [f64; 3],
     pub bbox_max_mm: [f64; 3],
-    pub inertia_world_origin_unit_density: [[f64; 3]; 3],
+    /// `None` = 该后端不提供惯量（解析后端恒 `None`）；**不许返回全零矩阵冒充**（契约 D5）。
+    pub inertia_world_origin_unit_density: Option<[[f64; 3]; 3]>,
     pub is_watertight: bool,
 }
 ```
@@ -183,10 +184,10 @@ fn read_step(&self, _bytes: &[u8]) -> Result<u64, String> { Err("read_step not i
 文档注释必须写死：`inertia` 是 **world origin, unit density (mass = volume)**（契约 D5）；`is_watertight` 是**单壳闭合代理**，多壳假阴性（契约 D6）；`face_metadata`/`edge_metadata` 的 id 是**该 handle 当前版本内有效的 u32 重映射**（契约 D7.3）。
 
 **Step 3：解析内核实现这 6 个方法（`crates/aether-kernel/src/tessellator.rs`）**
-- `solid_metrics`：从 `StoredSolidState` 取 volume/area/centroid/bbox/is_watertight；`inertia_world_origin_unit_density` 用 `BRepSolid` 现成数据算（若没有，就用 `[ [0.0;3];3 ]` 并在文档写"解析后端不提供惯量，请用 OCCT 后端"——**但 `solid_metrics` 本身要返回 `Ok`**，因为其它字段有用）。
+- `solid_metrics`：从 `StoredSolidState` 取 volume/area/centroid/bbox/is_watertight；`inertia_world_origin_unit_density` 一律 `None`（解析后端不提供惯量，契约 D5），文档注明"要惯量请用 OCCT 后端"。
 - `solid_mesh`：`tessellate_brep_solid(&st.solid)`。
 - `face_metadata` / `edge_metadata`：复用 `to_face_metadata` / `to_edge_metadata`。
-- `write_step`：`StepPart21Writer` → `Vec<u8>`；`read_step`：`StepPart21Parser::parse_stp_to_solid` → `BRepSolid` → `StoredSolidState` → handle。
+- `write_step`：`StepPart21Writer` → `Vec<u8>`；`read_step`：`StepPart21Parser::parse_stp_to_solid` → `BRepSolid` → `StoredSolidState` → handle。**并加一道防线**：解析结果 `volume <= 0 || faces.is_empty()` → `Err`（避免把空实体当成功，见契约 D9.2）。
 
 **Step 4：`OcctKernel` 骨架**
 
@@ -218,10 +219,10 @@ fn handle_table_survives_a_thread_boundary() {
 }
 ```
 
-**Step 6：`tests/primitives.rs`（精确体积）**
-- box 100×80×50 → `400000.0`（`1e-12` 相对）
-- cylinder r=12 h=50 → `π*144*50 = 22619.4671058465`（`1e-12` 相对）
-- 两者的 `surface_area_mm2`、`bbox`、`centroid` 各断言一次（bbox 用 `1e-5` 容差，契约 D12）
+**Step 6：`tests/primitives.rs`（精确体积，3 个 `#[test]`）**
+- `box_volume_is_exact`：`100×80×50` → `400000.0`（`1e-12` 相对）；`surface_area_mm2 == 34000.0`；bbox 三对值（容差 `1e-5`）；`centroid == [50,40,25]`；`inertia_world_origin_unit_density == Some([1.1866666667e9, …, 2.1866666667e9])`。
+- `cylinder_volume_is_exact`：`r=12, h=50` → `π*144*50 = 22619.4671058465`（`1e-12` 相对）；bbox `[-12,-12,0]-[12,12,50]`（容差 `1e-5`）。
+- `rotated_cylinder_is_placed_correctly`：轴 `+X`、`center=[100,0,0]`、`r=5,h=40` → bbox `[100,-5,-5]-[140,5,5]`（容差 `1e-5`），体积 `π*25*40`。
 
 **Step 7：跑通 + 门禁 + 提交**
 ```bash
@@ -315,7 +316,8 @@ fn externally_tangent_tool_leaves_volume_exactly() {
     // 开顶盒 t=-40 → OCCT 返回 Ok 且体积不变 → 实现必须转成 Err（含 "changed nothing"）
 }
 #[test] fn inertia_is_about_world_origin_at_unit_density() {
-    // 原点盒 100x80x50：Ixx=1.1866666667e9, Iyy=1.6666666667e9, Izz=2.1866666667e9
+    // 原点盒 100x80x50：solid_metrics().inertia_world_origin_unit_density == Some([...])
+    //   Ixx=1.1866666667e9, Iyy=1.6666666667e9, Izz=2.1866666667e9（1e-9 相对）
     // 平移 +1000 x 后：Iyy=4.4166666667e11（平行轴）。只测原点盒子会误通过。
 }
 ```
@@ -327,7 +329,7 @@ fn externally_tangent_tool_leaves_volume_exactly() {
   **注意（契约 D1）**：`Edge` 不能 `clone` 出借用作用域，必须把 `iter_edge()` 的引用直接喂给 `fillet_edges`。
 - `apply_chamfer` 同理（`chamfer_edges`）。**必须真的实现**——trait 的默认实现是静默 `Ok(base_handle)`（契约 D16 的陷阱之一）。
 - `apply_shell`：传 `-thickness.abs()`；成功后做体积不变量（相对变化 `< 1e-6` → `Err("changed nothing")`）+ bbox 一致性（容差 `1e-5`）。
-- `inertia`：`Solid::inertia() -> DMat3` → `[[f64;3];3]`。
+- `solid_metrics`（本任务负责其中的惯量部分）：`Solid::inertia() -> DMat3` → `Some([[f64;3];3])`；其余字段 `volume()/area()/center()/bounding_box()`。**注意**：`bounding_box()` 是含公差的松盒（契约 D12），`surface_area` 用 `Solid::area()`。
 
 **Step 4：门禁 + 提交**，并确认 `cargo test -j 1 --workspace` 仍 178 全绿。
 
