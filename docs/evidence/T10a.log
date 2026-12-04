@@ -1,0 +1,360 @@
+# T10a 证据日志：`aether-kernel-occt` 的 crate 内 feature gate
+
+- 日期：2026-12-04
+- worktree：`G:\newcad\.worktrees\t10a`（分支 `task/t10a`）
+- 基础 commit：`2350272`（`merge task/t2: robust boolean, STEP roundtrip, watertight boundary tests`，已含 T1+T2）
+- 任务书：`docs/PHASE15_HANDOVER.md` §7.6；计划 `2026-12-03-phase15a-occt-kernel.md` `## T10a brief`
+- 契约：D13（禁用 cadrum `source` feature）、D14（后端显式 opt-in）
+- 环境：Rust 1.99.0、`-j 1`、`CARGO_TARGET_DIR=G:/newcad/target`（与其它 worktree 共享）、
+  `OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD`
+- 写域（本任务只改了这三个文件）：
+  `crates/aether-kernel-occt/Cargo.toml`、`crates/aether-kernel-occt/src/lib.rs`、`docs/evidence/T10a.log`
+
+---
+
+## 0. 开工前基线（未改动任何文件时）
+
+```text
+$ cargo test -j 1 -p aether-kernel-occt
+running 3 tests   (src/lib.rs 单测，来自 metrics.rs 的 #[cfg(test)])
+test result: ok. 3 passed; 0 failed
+running 9 tests   (tests/boolean_step.rs)
+test result: ok. 9 passed; 0 failed
+running 3 tests   (tests/primitives.rs)
+test result: ok. 3 passed; 0 failed
+running 2 tests   (tests/send_sync.rs)
+test result: ok. 2 passed; 0 failed
+running 2 tests   (tests/watertight.rs)
+test result: ok. 2 passed; 0 failed
+→ 19 passed / 0 failed（= T1 5 + T2 14，与提示词的 19 一致）
+```
+
+（注意：T2 的 14 = `boolean_step.rs` 9 + `watertight.rs` 2 + `metrics.rs` 内联单测 3。
+只看集成测试文件会是 16，漏掉 lib 的 3 个单测。）
+
+---
+
+## 1. 改动内容
+
+### 1.1 `Cargo.toml`
+
+```diff
++[features]
++default = ["occt"]
++occt = ["dep:cadrum"]
++
+ [dependencies]
+ aether-contracts = { path = "../aether-contracts" }
+-cadrum = "=0.9.2"
++cadrum = { version = "=0.9.2", optional = true }
+```
+
+- `occt` **不进 workspace 级 default**；它只是本 crate 的 default（crate 存在的意义就是 OCCT 后端，
+  且当前所有消费者都不带 feature 地依赖它）。workspace 级 opt-in 是 T10b1 的事，不在本任务范围。
+- **未**启用 cadrum 的 `source` feature（契约 D13.4：本机无 cmake/ninja/cl）。
+- `Cargo.lock` **无变化**（`git diff Cargo.lock` 为空）：Cargo 的 lock 记录 optional 依赖与 feature
+  无关，cadrum 早已在 lock 里，改成 optional 不改变 lock 内容。
+
+### 1.2 `src/lib.rs` 双形态（两个 `#[cfg]` 各一份 struct，不用 `PhantomData<Solid>`）
+
+| | feature `occt` 开（默认） | feature `occt` 关（`--no-default-features`） |
+|---|---|---|
+| 8 个 `pub mod` | 全部挂上 | 全部 `#[cfg(feature = "occt")]` 消失 |
+| `OcctKernel` | `{ solids: Mutex<HashMap<u64, cadrum::Solid>>, next_id: AtomicU64 }` | `{ _marker: PhantomData<()> }`（无 cadrum 类型的字段） |
+| `OcctKernel::new()` / `Default` | 两份都提供 | 两份都提供 |
+| `insert_new` / `clone_solid` / `with_solid` / `with_two_solids` / `take` / `put_back` / `table` / `invalid_handle` | 存在（`pub(crate)`，签名含 `cadrum::Solid`） | **不存在**（整块 `#[cfg(feature = "occt")]`） |
+| `impl GeometryKernelTrait` | 原实现（委派 8 个模块） | 第二份 impl：**全部 20 个方法**逐个返回 `Err("built without occt feature")` |
+| `ANALYTIC_ONLY_*` 4 个常量 | 存在 | 不存在（只在 OCCT impl 里用） |
+
+设计要点：
+
+1. **空壳不继承 trait 默认实现**：`apply_chamfer` / `mirror_solid` / `translate_solid` 在 trait 里默认
+   是 `Ok(base_handle)`（静默 no-op），空壳必须逐个覆写成 `Err`——否则关闭 feature 时会"静默成功"，
+   违反契约 D12/D15 的"不得静默降级"。空壳 impl 写了全部 20 个方法。
+2. 公开方法签名**不出现任何 cadrum 类型**：`OcctKernel` 的字段、辅助函数全在 cfg 内；
+   空壳的字段是 `PhantomData<()>`，所以关闭 feature 时 crate 对外完全无 cadrum 痕迹。
+3. `topology::FaceIndex` / `EdgeIndex` 只被同样 cfg 掉的 `selector.rs` / `mesh.rs` / `features.rs`
+   引用，因此**不需要**给它们单独加 cfg（它们随 `topology` 模块整体消失）。
+4. **没有新增任何 `#[allow(dead_code)]`**。`take` / `put_back` 上原有的两处 `#[allow(dead_code)]`
+   是 T1 留下、等 T3 使用的（它们现在位于 OCCT 专属 impl 内，关闭 feature 时不参与编译）。
+5. 模块级文档里原来指向 `topology::FaceIndex` / `topology::EdgeIndex` 的 intra-doc 链接改成普通代码
+   标记，避免关闭 feature 时 rustdoc 断链。
+
+---
+
+## 2. 验收门禁原始输出
+
+### 2.1 `cargo build -j 1 -p aether-kernel-occt --no-default-features`
+
+```text
+$ cargo build -j 1 -p aether-kernel-occt --no-default-features
+   Compiling serde v1.0.229
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\t10a\crates\aether-contracts)
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\t10a\crates\aether-kernel-occt)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.15s
+
+real	0m1.273s
+user	0m0.031s
+sys	0m0.015s
+EXIT=0
+```
+
+### 2.2 `cargo tree ... --no-default-features` 无 cadrum
+
+```text
+$ cargo tree -p aether-kernel-occt --no-default-features
+aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\t10a\crates\aether-kernel-occt)
+└── aether-contracts v0.1.0 (G:\newcad\.worktrees\t10a\crates\aether-contracts)
+    ├── serde v1.0.229
+    │   ├── serde_core v1.0.229
+    │   └── serde_derive v1.0.229 (proc-macro)
+    │       ├── proc-macro2 v1.0.107
+    │       │   └── unicode-ident v1.0.27
+    │       ├── quote v1.0.47
+    │       │   └── proc-macro2 v1.0.107 (*)
+    │       └── syn v3.0.10
+    │           ├── proc-macro2 v1.0.107 (*)
+    │           ├── quote v1.0.47 (*)
+    │           └── unicode-ident v1.0.27
+    └── serde_json v1.0.154
+        ├── itoa v1.0.19
+        ├── memchr v2.8.3
+        ├── serde_core v1.0.229
+        └── zmij v1.0.23
+
+$ test "$(cargo tree -p aether-kernel-occt --no-default-features | grep -c cadrum || true)" -eq 0 && echo "NO_CADRUM_OK"
+NO_CADRUM_OK
+RC=0
+```
+
+（`grep -c` 计数为 0 时退出码是 1，脚本按提示词要求写了 `|| true`。）
+
+### 2.3 `cargo build -j 1 -p aether-kernel-occt`（默认 feature，OCCT 开启）
+
+```text
+$ cargo build -j 1 -p aether-kernel-occt
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\t10a\crates\aether-kernel-occt)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.13s
+
+real	0m1.247s
+user	0m0.015s
+sys	0m0.031s
+EXIT=0
+```
+
+### 2.4 默认形态 `cargo tree` 里 cadrum 存在
+
+```text
+$ cargo tree -p aether-kernel-occt | grep -c "cadrum"
+1
+
+$ cargo tree -p aether-kernel-occt --depth 1
+aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\t10a\crates\aether-kernel-occt)
+├── aether-contracts v0.1.0 (G:\newcad\.worktrees\t10a\crates\aether-contracts)
+└── cadrum v0.9.2
+    [build-dependencies]
+```
+
+### 2.5 `cargo test -j 1 -p aether-kernel-occt`（默认 feature）
+
+```text
+$ cargo test -j 1 -p aether-kernel-occt
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+running 9 tests
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 2 tests
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 2 tests
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+real	0m10.719s
+EXIT=0
+```
+
+→ 19 passed / 0 failed，与改动前基线**完全一致**（未删测试、未放宽断言、未加 `#[ignore]`）。
+
+### 2.6 `cargo test -j 1 --workspace`（既有 178 仍全绿）
+
+```text
+$ cargo test -j 1 --workspace
+...（39 个测试二进制的 "test result" 行，逐行原文如下；无 FAILED / 无 panic）
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.68s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.45s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.41s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.44s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 42.03s
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.52s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.89s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.73s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.74s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+汇总：test binaries = 39，passed = 197，failed = 0
+real	4m34.607s
+EXIT=0
+```
+
+**197 = 既有 178 + 本 crate 19**（本任务没有增删任何测试，19 来自 T1+T2），
+所以既有 178 全绿。逐一核对过：`failed=0`、`FAILED` 无匹配、无 ignored 增量。
+
+---
+
+## 3. 两种构建的产物大小与耗时
+
+共享 target 里 cadrum/OCCT 已由 T1/T2 编译好；下表是**只重编本 crate** 的增量构建
+（`cargo build` 的真实行为，非冷构建），时间取 `/usr/bin/time` 的 real：
+
+| 形态 | rlib 路径（`target/debug/deps/`） | rlib 大小 | cargo 自报 | real | EXIT |
+|---|---|---|---|---|---|
+| `--no-default-features`（空壳） | `libaether_kernel_occt-343bafebb1d6c65b.rlib` | **123,326 B**（≈120 KiB） | 1.15 s | **1.273 s** | 0 |
+| 默认（`occt` 开） | `libaether_kernel_occt-c18a1f1d1af4c29f.rlib` | **4,185,774 B**（≈3.99 MiB） | 1.13 s | **1.247 s** | 0 |
+
+`target/debug/libaether_kernel_occt.rlib` 是 cargo 对最近一次构建的硬链接，大小与去程一致。
+空壳 rlib 小 ~34 倍，符合"完全不含 OCCT/cadrum 代码"的预期。
+
+---
+
+## 4. 额外验证（超出必做门禁，用于证明空壳真的"类型可用且不静默"）
+
+### 4.1 仓库外探针：20/20 个 trait 方法返回精确错误字符串
+
+在 `%TEMP%` 下写了一个**不进 git** 的探针（`t10a_shell_probe.rs`），用
+`rustc --extern aether_kernel_occt=<no-feature rlib> --extern aether_contracts=...` 直接链接
+`--no-default-features` 的 rlib（**链接成功本身就证明 rlib 不需要 cadrum**）：
+
+```text
+create_box        -> Err("built without occt feature")
+create_cylinder   -> Err("built without occt feature")
+extrude_polygon   -> Err("built without occt feature")
+boolean_op        -> Err("built without occt feature")
+apply_fillet      -> Err("built without occt feature")
+apply_chamfer     -> Err("built without occt feature")
+revolve_profile   -> Err("built without occt feature")
+sweep_profile     -> Err("built without occt feature")
+loft_sections     -> Err("built without occt feature")
+mirror_solid      -> Err("built without occt feature")
+translate_solid   -> Err("built without occt feature")
+apply_shell       -> Err("built without occt feature")
+query_selector    -> Err("built without occt feature")
+export_snapshot   -> Err("built without occt feature")
+solid_metrics     -> Err("built without occt feature")
+solid_mesh        -> Err("built without occt feature")
+face_metadata     -> Err("built without occt feature")
+edge_metadata     -> Err("built without occt feature")
+write_step        -> Err("built without occt feature")
+read_step         -> Err("built without occt feature")
+OK: OcctKernel is Send+Sync and all 20 trait methods return the explicit shell error
+```
+
+探针还做了 `fn assert_send_sync<T: Send + Sync>()`（`OcctKernel` 满足 `Send + Sync`）。
+
+探针源码与二进制在**仓库外**（`C:\Users\zsfzr\AppData\Local\Temp\t10a_shell_probe.rs` / `.exe`，
+不进 git）。复现命令（[下文 rlib 路径见 §3]）：
+
+```text
+$ rustc --edition 2021 -L dependency=G:/newcad/target/debug/deps \
+    --extern aether_kernel_occt=G:/newcad/target/debug/deps/libaether_kernel_occt-343bafebb1d6c65b.rlib \
+    --extern aether_contracts=G:/newcad/target/debug/deps/libaether_contracts-3b2579e1619561e8.rlib \
+    -o /tmp/t10a_shell_probe.exe /tmp/t10a_shell_probe.rs && /tmp/t10a_shell_probe.exe
+```
+
+### 4.2 OCCT 集成测试能否对空壳编译（源码级兼容性）
+
+```text
+$ cargo test -j 1 -p aether-kernel-occt --no-default-features --no-run
+   Compiling aether-kernel-occt v0.1.0 (...)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.67s
+  Executable unittests src\lib.rs (...)
+  Executable tests\boolean_step.rs (...)
+  Executable tests\primitives.rs (...)
+  Executable tests\send_sync.rs (...)
+  Executable tests\watertight.rs (...)
+RC=0
+```
+
+即：**同一个测试代码在关闭 feature 时仍能编译**（所有 `OcctKernel` 调用点类型都对得上），
+只是运行时按设计返回 `Err("built without occt feature")`，因此这不是一条测试门禁、没有运行它的断言。
+注意 `tests/` 不在本任务写域，所以没有给测试文件加 `#![cfg(feature = "occt")]`（那是可选的收尾项，
+留给后续 `cargo test --no-default-features` 需求时再做）。
+
+### 4.3 格式与 lint
+
+```text
+$ cargo fmt --all -- --check
+FMT_CHECK_OK
+
+$ cargo clippy -j 2 -p aether-kernel-occt --all-targets -- -D warnings
+    Finished `dev` profile ... CLIPPY_DEFAULT_RC=0
+
+$ cargo clippy -j 2 -p aether-kernel-occt --no-default-features --lib -- -D warnings
+    Finished `dev` profile ... CLIPPY_NOFEAT_RC=0
+```
+
+两种形态在 `-D warnings` 下都干净（**没有靠 `#[allow(dead_code)]` 掩盖问题**）。
+
+---
+
+## 5. 取舍 / 诚实项
+
+1. **没有为了"让空壳编过"删掉任何能力或代码。** 默认构建的 19 个测试、workspace 的 197 个测试
+   与改动前逐项一致；`payload`（8 个模块、真实 `OcctKernel`、辅助函数）在 feature 开时原样保留，
+   关闭时只是"不编译 + 显式错误"，不是"删实现"。
+2. **空壳没有使用 `#[allow(dead_code)]`**：无状态、无辅助函数、无常量，`-D warnings` 零告警可以证明。
+3. **没有出现"类型可用"与"辅助函数签名含 cadrum"的冲突**：`pub(crate)` 辅助函数整块 cfg 掉即可；
+   `OcctKernel` 公开方法都在 `GeometryKernelTrait` 上，签名不含 cadrum 类型，因此两种形态可以共存。
+   唯一需要改写的是 crate 文档里两个指向 occt-only 模块的 intra-doc 链接（已改成代码标记）。
+4. **`--no-default-features` 下 `cargo test` 会失败，且这是预期的**：集成测试是 OCCT 行为测试
+   （断言体积/STEP 等），空壳按设计全部返回 Err。任务书只要求 `cargo build` 通过；4.2 只做了
+   `--no-run` 编译验证，没有伪造"空壳测试通过"。
+5. **耗时口径**：表中 1.15 s / 1.13 s 是共享 target 上"只重编本 crate"的增量时间，**不是冷构建**
+   （cadrum/OCCT 由 T1/T2 预先编译好；冷构建配方见 T1.log）。之所以两次都真的是"重编"，是因为
+   先测 `--no-default-features`（该 feature 组合首次构建）再测默认（lib.rs 刚改过）。
+6. **crate 自己的 `default = ["occt"]` 不是契约 D14 的"默认关闭"**：D14 说的是 workspace/产品路径
+   默认无 OCCT。本 crate 的 default 只为让现有消费者无感；workspace 级 opt-in 由 T10b1 把
+   `aether-kernel-occt` 改成 `optional` 并加 `aether-kernel/occt` feature 完成。
+
+---
+
+## 6. 结论
+
+- `cargo build --no-default-features`：**PASS**（EXIT=0，1.15 s，rlib 123,326 B）
+- `cargo tree --no-default-features | grep -c cadrum`：**0**（`NO_CADRUM_OK`）
+- `cargo build`（默认）：**PASS**（EXIT=0，1.13 s，rlib 4,185,774 B）
+- `cargo tree` 默认 grep cadrum：**1**（>=1）
+- `cargo test -p aether-kernel-occt`：**19/19 全绿**
+- `cargo test --workspace`：**197/197 全绿（含既有 178），0 failed，4m34.6s**
+- 空壳行为：20/20 trait 方法返回 `Err("built without occt feature")`（仓库外探针实测）
