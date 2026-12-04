@@ -1,0 +1,391 @@
+# T3 证据日志 —— 真圆弧圆角 / 真倒角 / 向内抽壳 + 惯量对照测试
+
+**日期**：2026-12-04
+**分支 / worktree**：`task/t3` @ `G:\newcad\.worktrees\t3`（基准 `ff9feaf`）
+**任务**：实现 `apply_fillet` / `apply_chamfer` / `apply_shell`；新建 `tests/fatal_defects.rs`；
+惯量只写对照测试（实现归 T1）
+**契约**：`docs/evidence/T15.0b_contract.md` 的 D1 / D4 / D5 / D12 / D15（D15.5）
+**计划**：`docs/superpowers/plans/2026-12-03-phase15a-occt-kernel.md` 的 `## T3 brief`
+
+---
+
+## 0. 先说一个必须上报的环境问题：共享 `CARGO_TARGET_DIR` 在并行 worktree 之间会互相覆盖
+
+**结论**：握手文档 §2.1/E6 说"所有 worktree 共用 `G:/newcad/target`，cargo 自带锁"——锁只管
+**同一时刻的并发**，管不了**不同 worktree 写出同名产物**。t3 / t2 / t4 三个 worktree 基准 commit
+相同（`ff9feaf`）、包名版本相同、依赖相同 → cargo 为 `aether-kernel-occt` 算出的 unit hash 相同：
+
+```
+$ cargo build -j 1 -p aether-kernel-occt -v   # 在 t3 worktree 内
+Running `...rustc.exe --crate-name aether_kernel_occt ... \
+  -C metadata=60bff1b9fb7dba6b -C extra-filename=-91a15d6cde5555d7 --out-dir 'G:/newcad/target\debug\deps' ...`
+```
+
+即 t3 的 lib 产物固定落在 `G:/newcad/target/debug/deps/libaether_kernel_occt-91a15d6cde5555d7.rlib`。
+**实测被污染过两次**：
+
+1. **会话开始时**（尚未改任何文件）在共享目录跑 `cargo test -p aether-kernel-occt`，输出里有两条
+   `metrics::watertight_shell_cases::*` 测试；但 t3 的 HEAD 里根本没有这个测试模块：
+   ```
+   $ grep -rn "watertight_shell_cases" crates/aether-kernel-occt/
+   （无输出，exit 1）
+   ```
+   → 那次跑的 `aether_kernel_occt` 测试二进制来自别的 worktree。
+2. **实现完成后再跑**，6 个集成测试全部报 `"T3: not implemented yet"`（T3 的 stub 文案）。检查共享
+   目录里的 rlib（时间 23:33:47，晚于 t3 源码修改时间）：
+   ```
+   $ grep -c -a "T3: not implemented yet" G:/newcad/target/debug/deps/libaether_kernel_occt-91a15d6cde5555d7.rlib
+   1
+   $ grep -c -a "shell changed nothing" G:/newcad/target/debug/deps/libaether_kernel_occt-91a15d6cde5555d7.rlib
+   0
+   ```
+   而 t3 的实现里 `shell changed nothing` 是必然存在的字符串 → 该 rlib 是 t2/t4 worktree 的 stub 覆盖了
+   t3 的产物；cargo 再按 mtime 判定"fresh"，链接错误 rlib，产生 6 个假失败。
+
+**处理**：本任务的全部门禁改用**私有 target 目录** `G:/newcad/target/t3-private` 运行（`OCCT_ROOT`
+不变、`-j 1` 不变、命令其余部分不变）。代码与 target 目录无关；commit 里不含任何 target 内容。
+**共享目录的结论仍不可信**，请 Lead 在合并复核时也避免与其它 worktree 并行构建同一 commit。
+
+---
+
+## 1. TDD：先看失败，再实现
+
+### 1.1 RED —— 集成测试（`features.rs` 还是 stub 时）
+
+```
+$ cargo test -j 1 -p aether-kernel-occt --test fatal_defects
+running 7 tests
+
+---- empty_selector_is_an_error_not_a_silent_success stdout ----
+thread 'empty_selector_is_an_error_not_a_silent_success' panicked at crates\aether-kernel-occt\tests\fatal_defects.rs:280:25:
+apply_fillet must report the empty selection, got: T3: not implemented yet
+
+---- fillet_r49_succeeds_and_r60_errors stdout ----
+thread 'fillet_r49_succeeds_and_r60_errors' panicked at crates\aether-kernel-occt\tests\fatal_defects.rs:174:10:
+r = 49 must fit a 100x100x50 plate: "T3: not implemented yet"
+
+---- shell_that_changes_nothing_is_rejected stdout ----
+thread 'shell_that_changes_nothing_is_rejected' panicked at crates\aether-kernel-occt\tests\fatal_defects.rs:256:5:
+the no-op error must say the shell changed nothing, got: T3: not implemented yet
+
+---- fillet_is_a_true_arc stdout ----
+thread 'fillet_is_a_true_arc' panicked at crates\aether-kernel-occt\tests\fatal_defects.rs:127:10:
+a 6 mm fillet on an 80 mm edge of a 100x80x50 box must succeed: "T3: not implemented yet"
+
+---- chamfer_is_really_applied stdout ----
+thread 'chamfer_is_really_applied' panicked at crates\aether-kernel-occt\tests\fatal_defects.rs:331:10:
+a 4 mm chamfer on an 80 mm edge of a 100x80x50 box must succeed: "T3: not implemented yet"
+
+---- shell_is_inward_and_matches_the_analytic_volume stdout ----
+thread 'shell_is_inward_and_matches_the_analytic_volume' panicked at crates\aether-kernel-occt\tests\fatal_defects.rs:211:10:
+a 2 mm inward shell of a 100x80x50 box must succeed: "T3: not implemented yet"
+
+failures:
+    chamfer_is_really_applied
+    empty_selector_is_an_error_not_a_silent_success
+    fillet_is_a_true_arc
+    fillet_r49_succeeds_and_r60_errors
+    shell_is_inward_and_matches_the_analytic_volume
+    shell_that_changes_nothing_is_rejected
+
+test result: FAILED. 1 passed; 6 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+```
+
+（唯一通过的是惯量对照测试——它测的是 T1 的 `solid_metrics` + `translate_solid`，T3 只负责写测试。）
+
+### 1.2 RED —— `features.rs` 单元测试（`shell_core` / 临时取边还是 `unimplemented!()` 时）
+
+```
+$ cargo test -j 1 -p aether-kernel-occt --lib
+---- features::tests::sealed_box_shell_with_thirty_mm_collapses stdout ----
+thread ... panicked at crates\aether-kernel-occt\src\features.rs:52:5:
+not implemented: T3 RED phase: shell_core is not implemented yet
+
+---- features::tests::temporary_picker_finds_the_80_mm_top_edge_and_true_features_add_a_face stdout ----
+thread ... panicked at crates\aether-kernel-occt\src\features.rs:56:5:
+not implemented: T3 RED phase: the temporary edge picker is not implemented yet
+
+---- features::tests::sealed_box_shell_with_two_mm_is_a_closed_hollow_body stdout ----
+thread ... panicked at crates\aether-kernel-occt\src\features.rs:52:5:
+not implemented: T3 RED phase: shell_core is not implemented yet
+
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+```
+
+### 1.3 GREEN
+
+见 §3 / §4 的最终运行输出。
+
+---
+
+## 2. 实现与三条关键裁决的实际处理
+
+### 2.1 临时取边 / 取面逻辑（`TEMP-SELECTOR`）
+
+全部集中在 `crates/aether-kernel-occt/src/features.rs`：
+
+| 行号 | 内容 | T4.5 的替换方式 |
+|---|---|---|
+| 153 | `TEMP-SELECTOR` 区块总说明（为什么只能临时、为什么拒绝猜） | 整段删除 |
+| 169–199 | `temp_pick_top_min_x_edge`：顶面（z≈bbox_max，容差 1e-6）且在 x≈bbox_min、沿 Y 的那**一条**边；0 条或多于 1 条都 `Err`（不猜、不退回"取第一条"） | 换成 `selector::resolve_edges(&solid, selector)` |
+| 201–224 | `temp_pick_top_face`：`Face::center().z ≈ bbox_max.z` 的**那一个**面；同上不猜 | 换成 `selector::resolve_faces(...)` |
+| 226–254 | `temp_resolve_edges`：先求选择器命中的边集合；**空集 → Err**（D15.5）；命中集合必须恰好是先验唯一目标边，否则 `Err`（不猜、不部分执行） | 同上 |
+| 256–286 | `temp_resolve_faces`：同上，空集 `Err`（文本含 `no faces`） | 同上 |
+| 289–354 | 临时谓词求值（只支持 T3 测试需要的 `And/Or/Not/WithinSphere/EdgeParallel/NormalParallel`，其余一律 `Err`） | 删除 |
+| 359–441 | 谓词求值的辅助（面法向、直线平行判定、点到边/线段距离） | 删除 |
+
+**实测取边结果**（单元测试 C 打印）：
+
+```
+T3 temporary picker: edge id 2477584082816 endpoints DVec3(0.0, 0.0, 50.0) -> DVec3(0.0, 80.0, 50.0)
+  length 80.000000000 mm; faces 6 -> fillet 7 / chamfer 7
+```
+
+即：恰好 1 条边、端点 `(0,0,50)-(0,80,50)`、长度 `80.000000000`（断言容差 1e-6）。
+（edge id 是 `TopoShape` 裸堆地址，每次运行都不同，不是可持久化 id——见契约 D7.3。）
+
+测试里使用的选择器（T4.5 换成真选择器后应解析到同一条边）：
+`And([EdgeParallel{axis:[0,1,0], angle_tol_deg:1.0}, WithinSphere{center:[0,40,50], radius_mm:45.0}])`
+（100×100×50 板用 `center:[0,50,50]`）。半径取 45 的理由：目标边中点在球心（距离 0），而**同方向**
+的下底边最近距离恒为 50 > 45，所以无论 T4 用"折线中点""最近点"还是"整条边在球内"的语义，结果都只有
+目标这一条——减少 T4.5 替换时的语义耦合。`NormalParallel{dir:+Z}` 唯一选中顶面（6 个面都是平面）。
+
+### 2.2 关键裁决 1：取边逻辑与验收值的矛盾
+
+计划原文让 T3 用 `topology::longest_top_edge_id`（全局最长边 = 100 mm，切除量 772.5666），而 Phase 15A
+的验收值是 `618.0532894154`（对应 **80 mm** 边）。**按验收值执行**：不调用 `longest_top_edge_id`，改用
+§2.1 的确定性几何规则。实测 `removed = 618.053289415349`，与 Lead 给的
+`L*(r²−π·r²/4) = 80*(36−9π) = 618.0532894154…` 一致（见 §3 第 1 条）。
+
+### 2.3 关键裁决 2：契约 D15.5（拒绝空选择）与 D4.4（封闭盒 `-2` 是 `Ok`）的冲突
+
+这是**契约内部不一致**，按任务书裁决执行：
+
+1. **三个公开方法**（`apply_fillet` / `apply_chamfer` / `apply_shell`）**一律拒绝空选择**（D15.5 字面执行）：
+   选择器求值为空集时返回 `Err`，绝不 `Ok(base)`。实测文本：
+   - fillet/chamfer：`"the selector matched no edges; refusing to return the unmoved solid (contract D15.5)"`
+   - shell：`"apply_shell: the selector matched no faces; refusing a silent closed shell or an unmoved solid (contract D15.5)"`
+   （集成测试断言分别含 `no edge` / `no face`。）
+2. **封闭抽壳的几何事实没有丢**：写了 `features.rs` 内部 `#[cfg(test)] mod` 的两个单元测试，直接调用内部
+   `shell_core(&Solid, open_faces, thickness)` 核心函数（`apply_shell` 也走它）：
+   - 封闭盒 `100×80×50`、`-2` → `Ok`，体积 `64384.000000000`（契约 D4.4，**不是错误**）；
+   - 封闭盒 `-30` → `Err(cadrum::Error::Shell(_))`
+     （`Shell failed: thickness=-30 incompatible with the geometry, or self-intersecting offset (0 open face(s)): result contains no solid`）。
+3. 顺带记录一条**推断 vs 实测**：`-30` 的 `Err` 原因是"50 mm 厚板两面各推 30 mm 自交"（几何塌陷），
+   不是"封闭"。`-2` 是 `Ok` 实测，与 `probe.log` §3b 一致。
+
+### 2.4 关键裁决 3：`query_selector` 断言推迟到 T4.5
+
+`query_selector` 是 T4 的、当前是 stub，T3 不做"选中的边数 == 1"断言。替代断言（放在
+`features.rs` 单元测试 C 里）：临时取边函数**恰好命中 1 条边**，端点 `(0,0,50)-(0,80,50)`，
+长度 `80 ± 1e-6`。T4.5 换真选择器时要补回 `query_selector` 计数断言。
+
+### 2.5 测试条数与任务书不一致的地方（必须说明）
+
+- 任务书正文写"6 个集成测试 + 2 个单元测试 = 8 条"，但它自己的列表已包含第 7 条
+  （`inertia_is_about_world_origin_at_unit_density`，放进 `tests/fatal_defects.rs`），实际交付：
+  **7 个集成测试 + 3 个单元测试 = 10 个测试**。
+- 第 3 个单元测试（`temporary_picker_finds_the_80_mm_top_edge_and_true_features_add_a_face`）是
+  **追加**的，不是替换：任务书要求测试 1/6 断言 `iter_face().count()` 比操作前多 1、以及临时取边
+  函数命中 1 条、端点/长度——但**集成测试拿不到 `&Solid`**（句柄表是私有的，`face_metadata` 归 T2m、
+  `query_selector` 归 T4，都还是 stub；`Cargo.toml` 也不能改，不能给 dev-dependencies 加 cadrum）。
+  这三个断言只能放在 crate 内部单元测试里（能访问 `cadrum::Solid` 和 `pub(crate)` 取边函数）。
+  原来 2 个封闭壳单元测试保持不动。**没有任何断言被放宽或删除。**
+
+### 2.6 我最初写错、用实测修正的两个表面积极值（记录推导，避免以后误判）
+
+第 1 版测试只按"两个相邻平面各少 `r·L` 条带 + 圆柱面 `(π/2)r·L`"算面积，实测相对误差 4.5e-4 失败。
+原因：**倒角/圆角在两端是齐平的，两个端面各被切掉一个角**。
+- 圆角：端面损失 = `r² − πr²/4`（每个端面），体积不变（切的是沿 L 的棱柱）；
+- 倒角：端面损失 = `d²/2`（每个端面，直角等腰三角形）。
+修正后解析值与实测一致（1e-6 相对内）：
+- 圆角面积 `34000 − 2·6·80 − 2·(36−9π) + (π/2·6)·80 = 33778.5309`，实测 `33778.530904626`；
+- 倒角面积 `34000 − 2·4·80 − 2·8 + 4√2·80 = 33796.5483`，实测 `33796.548339959`。
+（体积公式不受影响：圆角 `618.053289415349`、倒角 `640.000000000` 都与解析值一致。）
+
+---
+
+## 3. 各断言的实测数字（`cargo test -p aether-kernel-occt -- --nocapture` 原始输出）
+
+```
+T3 temporary picker: edge id 2477584082816 endpoints DVec3(0.0, 0.0, 50.0) -> DVec3(0.0, 80.0, 50.0) length 80.000000000 mm; faces 6 -> fillet 7 / chamfer 7
+T3 sealed shell -30: Shell failed: thickness=-30 incompatible with the geometry, or self-intersecting offset (0 open face(s)): result contains no solid
+T3 sealed shell -2: volume=64384.000000000 (expected 64384.000000000)
+T3 inertia: Ixx=1.186666666667e9 Iyy=1.666666666667e9 Izz=2.186666666667e9 translated_Iyy=4.416666666667e11
+T3 fillet_is_a_true_arc: removed=618.053289415349 volume=399381.946710585 area=33778.530904626
+T3 chamfer_is_really_applied: removed=640.000000000 volume=399360.000000000 area=33796.548339959
+T3 fillet_r49_succeeds_and_r60_errors: r49 volume=448474.099031727 r60 error=Fillet failed: radius=60 does not fit the local geometry on 1 edge(s): BRepFilletAPI_MakeFillet did not complete
+T3 shell_that_changes_nothing_is_rejected: error=apply_shell: shell changed nothing; OCCT returned the original solid (thickness -40 mm, volume 400000.000000 mm^3)
+T3 shell_is_inward_and_matches_the_analytic_volume: volume=49792.000000000 bbox=[[-1e-7, -1e-7, -1e-7],[100.0000001, 80.0000001, 50.0000001]] area=50512.000000
+```
+
+| # | 断言 | 实测 | 解析期望 | 容差 | 结果 |
+|---|---|---|---|---|---|
+| 1 | 圆角切除量（80 mm 边、r=6） | `618.053289415349` | `80*(36−9π)=618.0532894154…` | 1e-6 相对 | PASS |
+| 1 | 圆角后体积 | `399381.946710585` | `400000−618.0532894154=399381.9467105846` | 1e-6 相对 | PASS |
+| 1 | 圆角后表面积（真圆柱面证据） | `33778.530904626` | `33778.5309…` | 1e-6 相对 | PASS |
+| 2 | 板 r=49 | `Ok`，体积 `448474.099031727` | `500000−100*(2401−π·2401/4)=448474.099031727` | 1e-6 相对 | PASS |
+| 2 | 板 r=60 | `Err`，文本含 `Fillet` | — | 子串 | PASS |
+| 3 | 开顶抽壳 t=2 体积 | `49792.000000000` | `400000−96·76·48=49792` | 1e-9 相对 | PASS |
+| 3 | 抽壳 bbox | `[-1e-7,-1e-7,-1e-7] … [100.0000001,80.0000001,50.0000001]` | 与输入一致 | ≤1e-5 mm | PASS |
+| 4 | 开顶 t=-40（OCCT 静默 no-op） | `Err`，文本含 `changed nothing` | — | 子串 | PASS |
+| 5 | 三个方法空选择器 | 三个都 `Err`（`no edges`/`no faces`），base 体积仍 400000 | 不得 `Ok(base)` | 子串 + 1e-12 | PASS |
+| 6 | 倒角切除量（80 mm 边、d=4） | `640.000000000`，体积 `399360.000000000` | `80·4²/2=640` | 1e-6 相对 | PASS |
+| 6 | 倒角后表面积 | `33796.548339959` | `33796.5483…` | 1e-6 相对 | PASS |
+| 7 | 惯量（世界原点、单位密度） | `Ixx=1.186666666667e9`、`Iyy=1.666666666667e9`、`Izz=2.186666666667e9` | `m(b²+c²)/3` 等 | 1e-9 相对 | PASS |
+| 7 | 平移 +1000 mm 后 `Iyy` | `4.416666666667e11` | `m(mean(x²)+c²/3)`，平行轴 | 1e-9 相对 | PASS |
+| A | 封闭盒 `-2` | `Ok`，`64384.000000000` | `400000−96·76·46=64384` | 1e-9 相对 | PASS |
+| B | 封闭盒 `-30` | `Err(Shell)` | 几何塌陷 | `matches!` | PASS |
+| C | 临时取边 + 真圆弧面数 | 1 条边、`(0,0,50)-(0,80,50)`、`80.000000000`、面数 `6→7`（圆角）/`6→7`（倒角） | — | 端点/长度 1e-6 | PASS |
+
+补充数字（用于交叉核对，不作为断言）：
+- 惯量：`m=400000`，`m(b²+c²)/3 = 400000·8900/3 = 1.1866666667e9` ✓；`Iyy` 原点 `1.6666666667e9` ✓；
+  `Izz=2.1866666667e9` ✓；平移后 `Iyy = 400000·((1100³−1000³)/(3·100) + 2500/3) = 4.4166666667e11` ✓。
+- 开顶抽壳表面积 `50512`：外表面（去掉顶面）`26000` + 内腔面 `23808` + 顶面环形边缘带 `8000−96·76=704` = 50512 ✓
+  （这条只用于确认 shell 真的是 2 mm 向内壁、且顶面是开口，不是断言）。
+
+---
+
+## 4. 门禁原始输出
+
+> 全部在私有 target 目录 `G:/newcad/target/t3-private` 下运行（原因见 §0）；
+> 其余环境变量与任务书一致（`PATH` / `TMP` / `TEMP` / `OCCT_ROOT`），`-j 1`（clippy `-j 2`）。
+
+### 4.1 `cargo fmt --all -- --check`
+
+```
+$ export PATH="/c/Users/zsfzr/.cargo/bin:$PATH"
+$ cd /g/newcad/.worktrees/t3 && cargo fmt --all -- --check
+FMT-OK            # exit 0，无 diff
+```
+
+### 4.2 `cargo clippy -j 2 -p aether-kernel-occt --all-targets -- -D warnings`
+
+```
+    Checking aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\t3\crates\aether-kernel-occt)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.59s
+```
+
+（第一次跑时 `-D warnings` 报了一个 `clippy::needless_lifetimes`：`shell_core<'a>(… &[&'a Face])`；
+去掉显式生命周期后通过。这是 clippy 的真实门禁拦截，不是放宽。）
+
+### 4.3 `cargo test -j 1 -p aether-kernel-occt`
+
+```
+     Running unittests src\lib.rs (G:/newcad/target/t3-private\debug\deps\aether_kernel_occt-98d8457b8b2fb8ab.exe)
+running 3 tests
+test features::tests::temporary_picker_finds_the_80_mm_top_edge_and_true_features_add_a_face ... ok
+test features::tests::sealed_box_shell_with_thirty_mm_collapses ... ok
+test features::tests::sealed_box_shell_with_two_mm_is_a_closed_hollow_body ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\fatal_defects.rs (G:/newcad/target/t3-private\debug\deps\fatal_defects-448007cd1d35b626.exe)
+running 7 tests
+test empty_selector_is_an_error_not_a_silent_success ... ok
+test inertia_is_about_world_origin_at_unit_density ... ok
+test chamfer_is_really_applied ... ok
+test fillet_is_a_true_arc ... ok
+test fillet_r49_succeeds_and_r60_errors ... ok
+test shell_that_changes_nothing_is_rejected ... ok
+test shell_is_inward_and_matches_the_analytic_volume ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\primitives.rs (G:/newcad/target/t3-private\debug\deps\primitives-f3c07f77ae03a4a5.exe)
+running 3 tests
+test rotated_cylinder_is_placed_correctly ... ok
+test cylinder_volume_is_exact ... ok
+test box_volume_is_exact ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\send_sync.rs (G:/newcad/target/t3-private\debug\deps\send_sync-35db21380e8d4270.exe)
+running 2 tests
+test occt_kernel_is_send_and_sync ... ok
+test handle_table_survives_a_thread_boundary ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_kernel_occt
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+```
+
+crate 内合计 **15 passed / 0 failed**（T1 的 5 个：`primitives` 3 + `send_sync` 2；T3 新增 10 个）。
+
+### 4.4 `cargo test -j 1 --workspace`
+
+```
+$ cargo test -j 1 --workspace        # WORKSPACE_EXIT=0
+...
+     Running unittests src\lib.rs (…aether_kernel_occt-47a7f0f63c411e06.exe)
+running 3 tests
+test features::tests::sealed_box_shell_with_thirty_mm_collapses ... ok
+test features::tests::sealed_box_shell_with_two_mm_is_a_closed_hollow_body ... ok
+test features::tests::temporary_picker_finds_the_80_mm_top_edge_and_true_features_add_a_face ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests\fatal_defects.rs (…fatal_defects-448007cd1d35b626.exe)
+running 7 tests
+test chamfer_is_really_applied ... ok
+test empty_selector_is_an_error_not_a_silent_success ... ok
+test fillet_is_a_true_arc ... ok
+test fillet_r49_succeeds_and_r60_errors ... ok
+test inertia_is_about_world_origin_at_unit_density ... ok
+test shell_is_inward_and_matches_the_analytic_volume ... ok
+test shell_that_changes_nothing_is_rejected ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests\primitives.rs (…primitives-46ac7b53af6f84df.exe)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests\send_sync.rs (…send_sync-0081f0652db84e0a.exe)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+...
+```
+
+对全部 **38** 个 test target 的 `test result:` 行求和：
+
+```
+passed = 193, failed = 0, ignored = 0        # grep -c "FAILED" → 0
+其中 aether-kernel-occt 贡献 3 + 7 + 3 + 2 = 15（T3 新增 10）
+⇒ 既有测试 193 − 15 = 178 全绿（与 T1.log §5.4 的 183−5=178 基线一致；
+  与 T1 相比新增的正是 T3 的 10 个测试：193 = 183 + 10）
+```
+
+各套件的 `test result:` 全部为 `ok. N passed; 0 failed; 0 ignored`（38/38）。
+
+---
+
+## 5. 与契约 / 计划不一致的地方（全部是实测事实，不是"放宽"）
+
+1. **D4.4 的"封闭盒必 Err"已被 §2.3 的实测否定**（封闭盒 `-2` 是 `Ok` 64384；只有 `-30` 几何塌陷才
+   `Err(Shell)`）。这正是契约 D4.4 自己写明的："失败的判据是几何塌陷/自交，不是有没有 open face"。
+2. **共享 `CARGO_TARGET_DIR` 在并行 worktree（相同 commit）之间会互相覆盖产物**（§0），是本机/流程问题，
+   不是契约条目；建议 Lead 在合并复核时注意。契约 D1–D16 没有发现其它不成立项。
+3. **计划 T3 的"用 longest_top_edge_id 临时取边"与验收值矛盾**，按任务书裁决 1 用确定性几何规则代替
+   （§2.2），`TEMP-SELECTOR` 标记齐全，等 T4.5 换成 `selector::resolve_edges`。
+4. T3 没有调用 `query_selector` / `resolve_edges`（T4 尚未合入），§2.4 已说明推迟。
+
+## 6. 交付物与提交
+
+- `crates/aether-kernel-occt/src/features.rs`：三个特征方法 + `shell_core` + `TEMP-SELECTOR` 区块 +
+  3 个单元测试
+- `crates/aether-kernel-occt/tests/fatal_defects.rs`：7 个集成测试（新建）
+- `docs/evidence/T3.log`：本文件
+- 未改动：`src/lib.rs` / `src/topology.rs` / 其它 crate / 契约 / 计划 / 握手文档
+
+commit 见 §7。
+
+## 7. 提交
+
+commit message（本 log、`features.rs`、`tests/fatal_defects.rs` 在**同一个 commit** 里）：
+
+```
+feat(kernel-occt): true-arc fillet, chamfer, inward shell with no-op invariant
+```
+
+`git add` 只包含写域内的三个文件：
+
+```
+crates/aether-kernel-occt/src/features.rs          （修改：T3 实现 + 单元测试）
+crates/aether-kernel-occt/tests/fatal_defects.rs   （新建：7 个集成测试）
+docs/evidence/T3.log                               （新建：本文件）
+```
+
+没有 `git add -A`；未触碰 `src/lib.rs` / `src/topology.rs` / 其它 crate / 契约 / 计划 / 握手文档 /
+`Cargo.toml`。commit 短哈希与 `git show --stat` 见交付给 Lead 的汇报（本文件无法包含自身 commit 的哈希）。
