@@ -19,21 +19,52 @@
 //! # Topology ids (contract D7.3)
 //!
 //! cadrum exposes `TopoShape` heap addresses as `u64`; they are only meaningful while that same
-//! solid instance lives. [`topology::FaceIndex`] / [`topology::EdgeIndex`] remap them onto a
+//! solid instance lives. `topology::FaceIndex` / `topology::EdgeIndex` remap them onto a
 //! dense, 1-based `u32` in `iter_face()` / `iter_edge()` order, shared by the selector, the
 //! metadata channels and the snapshot exporter. Nothing is truncated.
+//!
+//! # Feature gate (contract D14, task T10a)
+//!
+//! `cadrum` is an **optional** dependency behind the `occt` feature. This crate's own
+//! `default = ["occt"]` keeps every current consumer building the OCCT backend unchanged, while
+//! `--no-default-features` must still compile — the crate is a workspace member even on machines
+//! that cannot provide the OCCT toolchain.
+//!
+//! With the feature **off**:
+//!
+//! - the eight implementation modules are not compiled, so **no `cadrum` type appears in this
+//!   crate's public surface** (not even inside `OcctKernel`);
+//! - [`OcctKernel`] still exists and still implements [`GeometryKernelTrait`], but every method
+//!   returns `Err("built without occt feature")` — never a silent default value;
+//! - the `pub(crate)` handle-table helpers do not exist at all, because their signatures name
+//!   `cadrum::Solid`.
+//!
+//! Build either shape with `cargo build -p aether-kernel-occt [--no-default-features]`.
 
+#[cfg(feature = "occt")]
 pub mod boolean;
+#[cfg(feature = "occt")]
 pub mod features;
+#[cfg(feature = "occt")]
 pub mod io;
+#[cfg(feature = "occt")]
 pub mod mesh;
+#[cfg(feature = "occt")]
 pub mod metrics;
+#[cfg(feature = "occt")]
 pub mod primitives;
+#[cfg(feature = "occt")]
 pub mod selector;
+#[cfg(feature = "occt")]
 pub mod topology;
 
+#[cfg(feature = "occt")]
 use std::collections::HashMap;
+#[cfg(not(feature = "occt"))]
+use std::marker::PhantomData;
+#[cfg(feature = "occt")]
 use std::sync::atomic::{AtomicU64, Ordering};
+#[cfg(feature = "occt")]
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use aether_contracts::{
@@ -41,15 +72,31 @@ use aether_contracts::{
     SelfHealingWarningContract, SemanticSelectorContract, SolidMetricsContract, SourceSpanContract,
     TessellatedSolidContract,
 };
+#[cfg(feature = "occt")]
 use cadrum::Solid;
 
 /// OCCT-backed kernel: a mutex-guarded handle table plus a monotonic id allocator.
 ///
 /// Handles are allocated from 1, like the analytic kernel, but the two namespaces are unrelated;
 /// `AutoKernel` (T5, contract D10) is the only component that may mix them.
+#[cfg(feature = "occt")]
 pub struct OcctKernel {
     solids: Mutex<HashMap<u64, Solid>>,
     next_id: AtomicU64,
+}
+
+/// Stateless stand-in for [`OcctKernel`] when this crate is built **without** the `occt` feature.
+///
+/// The type stays nameable and still implements [`GeometryKernelTrait`] so that code written
+/// against the OCCT backend keeps type-checking, but it carries no solid table (a
+/// `cadrum::Solid` field would not compile without `cadrum`) and every trait method fails with
+/// `"built without occt feature"` instead of pretending to succeed.
+///
+/// The private marker field keeps the only constructor [`OcctKernel::new`], mirroring the shape of
+/// the enabled configuration.
+#[cfg(not(feature = "occt"))]
+pub struct OcctKernel {
+    _marker: PhantomData<()>,
 }
 
 impl Default for OcctKernel {
@@ -58,6 +105,7 @@ impl Default for OcctKernel {
     }
 }
 
+#[cfg(feature = "occt")]
 impl OcctKernel {
     pub fn new() -> Self {
         Self {
@@ -132,11 +180,22 @@ impl OcctKernel {
     }
 }
 
+#[cfg(not(feature = "occt"))]
+impl OcctKernel {
+    /// Creates a shell kernel: every operation on it fails with
+    /// `Err("built without occt feature")` (see the crate-level feature-gate notes).
+    pub fn new() -> Self {
+        Self { _marker: PhantomData }
+    }
+}
+
+#[cfg(feature = "occt")]
 fn invalid_handle(handle: u64) -> String {
     // Same wording as the analytic kernel so routing diagnostics stay uniform.
     format!("Invalid solid handle {}", handle)
 }
 
+#[cfg(feature = "occt")]
 impl GeometryKernelTrait for OcctKernel {
     // ---- Implemented by T1 -------------------------------------------------
 
@@ -300,11 +359,175 @@ impl GeometryKernelTrait for OcctKernel {
 // operand, the analytic kernel is the designated implementer, and `extrude_polygon` with draft is
 // impossible here because cadrum has no draft API (contract D8). Returning an explicit error —
 // rather than silently ignoring the call — keeps the routing matrix honest.
+#[cfg(feature = "occt")]
 pub(crate) const ANALYTIC_ONLY_EXTRUDE: &str =
     "T1: extrude_polygon is analytic-only in Phase 15A (contract D16 #3/#4); the OCCT backend does not implement it";
+#[cfg(feature = "occt")]
 pub(crate) const ANALYTIC_ONLY_REVOLVE: &str =
     "T1: revolve_profile is analytic-only in Phase 15A (contract D16 #6); the OCCT backend does not implement it";
+#[cfg(feature = "occt")]
 pub(crate) const ANALYTIC_ONLY_SWEEP: &str =
     "T1: sweep_profile is analytic-only in Phase 15A (contract D16 #7); the OCCT backend does not implement it";
+#[cfg(feature = "occt")]
 pub(crate) const ANALYTIC_ONLY_LOFT: &str =
     "T1: loft_sections is analytic-only in Phase 15A (contract D16 #8); the OCCT backend does not implement it";
+
+// ---- Shell form: `--no-default-features` (cadrum is not linked) -------------
+//
+// `OcctKernel` must stay nameable and must keep implementing `GeometryKernelTrait`, but there is no
+// OCCT behind it. Every method returns the same explicit error instead of inheriting the trait's
+// defaults: `apply_chamfer`, `mirror_solid` and `translate_solid` default to `Ok(base_handle)`,
+// which on a table-less kernel would be a silent no-op — exactly what contracts D12/D15 forbid.
+// The shell needs no `#[allow(dead_code)]`: it has no state, no helper functions, and no constants
+// that could go unused.
+
+#[cfg(not(feature = "occt"))]
+const BUILT_WITHOUT_OCCT: &str = "built without occt feature";
+
+#[cfg(not(feature = "occt"))]
+impl GeometryKernelTrait for OcctKernel {
+    fn create_box(&self, _dx: f64, _dy: f64, _dz: f64, _feature_tag: &str) -> Result<u64, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn create_cylinder(
+        &self,
+        _radius: f64,
+        _height: f64,
+        _center: [f64; 3],
+        _axis: [f64; 3],
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn extrude_polygon(
+        &self,
+        _pts_2d: &[[f64; 2]],
+        _plane_origin: [f64; 3],
+        _plane_normal: [f64; 3],
+        _distance: f64,
+        _draft_deg: f64,
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn boolean_op(
+        &self,
+        _base_handle: u64,
+        _tool_handle: u64,
+        _op: ConstructiveOpKind,
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn apply_fillet(
+        &self,
+        _base_handle: u64,
+        _selector: &SemanticSelectorContract,
+        _radius_mm: f64,
+        _feature_tag: &str,
+    ) -> Result<(u64, Option<SelfHealingWarningContract>), String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn apply_chamfer(
+        &self,
+        _base_handle: u64,
+        _selector: &SemanticSelectorContract,
+        _distance_mm: f64,
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn revolve_profile(
+        &self,
+        _profile_rz: &[[f64; 2]],
+        _axis_origin: [f64; 3],
+        _axis_dir: [f64; 3],
+        _angle_deg: f64,
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn sweep_profile(
+        &self,
+        _profile_2d: &[[f64; 2]],
+        _path_3d: &[[f64; 3]],
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn loft_sections(&self, _sections: &[Vec<[f64; 3]>], _feature_tag: &str) -> Result<u64, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn mirror_solid(
+        &self,
+        _base_handle: u64,
+        _plane_origin: [f64; 3],
+        _plane_normal: [f64; 3],
+        _merge_union: bool,
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn translate_solid(&self, _base_handle: u64, _delta: [f64; 3], _feature_tag: &str) -> Result<u64, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn apply_shell(
+        &self,
+        _base_handle: u64,
+        _open_faces: &SemanticSelectorContract,
+        _thickness_mm: f64,
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn query_selector(&self, _handle: u64, _selector: &SemanticSelectorContract) -> Result<Vec<u32>, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn export_snapshot(
+        &self,
+        _handle: u64,
+        _step_index: usize,
+        _feature_name: &str,
+        _op_kind: ConstructiveOpKind,
+        _span: SourceSpanContract,
+    ) -> Result<ConstructiveStepSnapshot, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn solid_metrics(&self, _h: u64) -> Result<SolidMetricsContract, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn solid_mesh(&self, _h: u64) -> Result<TessellatedSolidContract, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn face_metadata(&self, _h: u64) -> Result<Vec<FaceMetadataContract>, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn edge_metadata(&self, _h: u64) -> Result<Vec<EdgeMetadataContract>, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn write_step(&self, _h: u64) -> Result<Vec<u8>, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn read_step(&self, _bytes: &[u8]) -> Result<u64, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+}
