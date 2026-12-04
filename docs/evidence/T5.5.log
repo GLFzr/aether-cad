@@ -1,0 +1,375 @@
+# T5.5 —— 内核接管（McpWorkspaceState → AutoKernel）证据日志
+
+- **任务**：T5.5（Phase 15A 波次 4；依赖 T5 + T10b1）
+- **分支 / worktree**：`task/t55` / `.worktrees/t55`；基线 `5f572b5`（含 T1–T5/T10a/T10b1/T2m/T4.5）
+- **写域**（实际改动文件，未越界）：
+  - `crates/aether-mcp/src/tools.rs`（主改动）
+  - `crates/aether-app/src/server.rs`（OCCT 模式下把"解析专属导出通道不可用"从静默空 body 变成显式 501）
+  - `crates/aether-app/tests/occt_mcp_smoke.rs`（新建，首行 `#![cfg(feature = "occt")]`）
+  - `docs/evidence/T5.5.log`（本文件）
+  - `crates/aether-mcp/Cargo.toml`、`crates/aether-app/src/{main,lib}.rs`：**经检查不需要改**（`[features] occt` 已由 T10b1 落地；`main.rs`/`lib.rs` 只持有 `AetherMcpServer`，不直接碰 kernel）
+- **环境**：Rust 1.99.0；`cargo -j 1`（clippy `-j 2`）；`TMP`/`TEMP` 指 `G:\newcad\target\tmp`；`OCCT_ROOT` 预置 8.0.1；**私有** `CARGO_TARGET_DIR=G:/newcad/target/t55-gates`（§12b 环境坑 1：共享 target 会跨 worktree 覆盖产物）
+- **结论**：默认（无 feature）构建与今天逐字段一致（既有 178 全绿、workspace 总数仍 236、失败 0）；`--features occt` 下产品内核确实是 `AutoKernel`，`/api/evaluate → /api/snapshot/1/binary → /api/export/stp` 全链路绿且 STEP 为 `MANIFOLD_SOLID_BREP`。
+
+---
+
+## 1. Step 1：8 个消费点实测表
+
+`active_solid`（旧 `tools.rs:300-303`，`state.kernel.get_solid(handle).ok()`）的 8 个使用点。
+交接文档/计划写的 `:561/:686/:760/:869/:1113/:1211/:1258/:1483` 是**旧行号**；本 worktree 实测为
+**531 / 679 / 753 / 862 / 1106 / 1196 / 1251 / 1476**（数量 8 一致，与 `PLAN_REVIEW_3` §1.5 的实测一致）。
+
+| # | 行号（改前） | 工具 | 它到底要 `BRepSolid` 的什么 | OCCT 能不能做 | 实现方式（改后） |
+|---|---|---|---|---|---|
+| 1 | 531 | `aether_query_topology_selector` | 只要 `solid.name`（展示）；选择器本身走 `kernel.query_selector(handle, …)` | **能**：trait #14 跟随句柄；`FromFeature` 在 OCCT 句柄上按 D16 #14 返回 `Err`（契约允许） | `active_view().name` + `kernel.query_selector(handle)`；不碰面几何 |
+| 2 | 679 | `aether_render_section_cut` | 精确平面剖面 `slice_solid_at_z(&BRepSolid)`（用 `faces[].triangles` + `vertices` 求轮廓/面积/周长/SVG），以及 bbox 取 Z 中点 | **不能**：trait 无面片/曲面通道；half_space 布尔只能得到"实体∩半空间"这个**体**，拿不到本工具的 `contours/area_mm2/perimeter_mm/open_polylines/svg` 字段 | 默认构建：原精确实现（bbox 改取自 `metrics`）；OCCT 模式：显式 `tool_unsupported`（§3 决策 D-A） |
+| 3 | 753 | `aether_evaluate_surface_continuity` | `evaluate_analytic_continuity(&BRepSolid)`（解析面法向/曲率的 G0/G1/G2 对）+ `exact_brep` 的 NURBS seam 采样 | **不能**：OCCT 侧 6 个通道里没有曲面参数化；`face_metadata` 只有 kind/area/normal | 默认精确实现；OCCT 模式显式 unsupported（D-B） |
+| 4 | 862 | `aether_render_zebra_and_curvature` | `sample_nurbs_patch_curvatures(&BRepSolid)`（需 `exact_brep`）+ 逐 `BRepFace.surface` 的 principal/Gaussian 曲率 | **不能**（同上：无参数化、无 NURBS patch 通道） | 默认精确实现；OCCT 模式显式 unsupported（D-C） |
+| 5 | 1106 | `aether_run_fast_fea_static` | 只要 `solid.bbox_min/max`（推导体素网格/长细比）+ `solid.name` | **能**：trait #16 `solid_metrics.bbox_*_mm` | `view.metrics.bbox_min_mm/bbox_max_mm` + `view.name`；FEA 本来就是 bbox 包络理想化，与后端无关 |
+| 6 | 1196 | `aether_optimize_topology_sdf` | `generate_lattice_infill_mesh(&BRepSolid)`：bbox + `BrepMeshDistanceIndex`（遍历 `faces[].triangles` 的包络距离场） | **部分**：只有 tessellation（`solid_mesh`）；用 mesh 反向合成一个 `BRepSolid` 等于伪造 `AnalyticalSurface` 身份，违反"不许伪造几何" | 默认精确实现；OCCT 模式显式 unsupported（D-D） |
+| 7 | 1251 | `aether_assemble_kinematic_joint` | 只要 bbox（写 `RigidBodyPart.bbox_local_min/max`）+ name | **能**：trait #16 | `view.metrics` |
+| 8 | 1476 | `aether_export_manufacturing_bundle` | ① STEP 字节（`StepPart21Writer::compile_brep_solid_to_stp_string`）② mesh（`tessellate_brep_solid`）→ STL/3MF ③ IGES（`exact_brep` NURBS type-128）④ HLR 三视图 SVG/DXF（`BRepSolid`） | ① **能**（trait #19 `write_step`，跟随句柄）② **能**（trait #17 `solid_mesh`）③④ **不能**（解析专属） | ① `kernel.write_step(handle)` ② `view.mesh` ③④ OCCT 模式进 `bundle.unavailable` 的显式原因，并让 `/api/export/{igs,hlr_svg,hlr_dxf}` 返回 **501 + JSON 原因**（不再 200 空 body） |
+
+**8 处之外的 kernel 用法**（一并核对，均不需要双通道）：
+`state.kernel.query_selector`（并入 #1）、两次 `evaluate(&ast, &state.kernel)`（`:439`/`:1692`）、
+`McpWorkspaceState::default()` 里的 `HybridGeometryKernel::new()`。`aether_lang::evaluator::evaluate` 的签名
+本来就是 `kernel: &dyn GeometryKernelTrait`（`evaluator.rs:45`），`HybridGeometryKernel` 与 `AutoKernel`
+都实现该 trait，所以两次 evaluate 无需改动，只是内核换了。改后 `grep -n active_solid tools.rs` 只剩
+文档字符串里的历史说明，没有调用点。
+
+---
+
+## 2. `SolidView` 与 `active_view` 的最终签名
+
+```rust
+// tools.rs:58-70  —— 工作区内核类型（契约 D14：OCCT 是显式 opt-in）
+#[cfg(not(feature = "occt"))]
+pub type WorkspaceKernel = HybridGeometryKernel;
+#[cfg(feature = "occt")]
+pub type WorkspaceKernel = AutoKernel;
+
+pub struct McpWorkspaceState {
+    // … 其余字段不变 …
+    pub kernel: WorkspaceKernel,
+    // …
+}
+
+// tools.rs:325-348 —— 窄接口（取代 active_solid）
+struct SolidView {
+    name: String,                                   // 展示标签（唯一非 trait 来源，见下）
+    metrics: SolidMetricsContract,                  // trait #16 solid_metrics
+    mesh: TessellatedSolidContract,                 // trait #17 solid_mesh
+    faces: Vec<FaceMetadataContract>,               // trait #18 face_metadata（契约字段；15A 无工具读，#[allow(dead_code)]）
+    edges: Vec<EdgeMetadataContract>,               // trait #18 edge_metadata（同上）
+    step: Vec<u8>,                                  // trait #19 write_step
+}
+
+// tools.rs:356-359
+fn active_view(state: &McpWorkspaceState) -> Option<Result<SolidView, String>>;
+
+// tools.rs:361-392  —— 两种 cfg 各一份
+#[cfg(not(feature = "occt"))]
+fn build_active_view(state, handle: u64) -> Result<SolidView, String>;
+#[cfg(feature = "occt")]
+fn build_active_view(state, handle: u64) -> Result<SolidView, String>;
+
+// tools.rs:398-413  —— 8 个消费点统一入口：None / Err 都变成显式 unsupported
+fn require_active_view(state, tool: &str, missing_reason: &str, missing_hint: &str)
+    -> Result<SolidView, Value>;
+
+// tools.rs:421-425  —— 仅默认构建：解析专属能力的 BRepSolid 通道
+#[cfg(not(feature = "occt"))]
+fn active_analytic_solid(state: &McpWorkspaceState) -> Option<Arc<StoredSolidState>>;
+
+// tools.rs:431-444  —— 仅 OCCT 模式：解析专属能力的显式拒绝
+#[cfg(feature = "occt")]
+fn analytic_capability_unsupported(tool: &str, capability: &str) -> Value;
+```
+
+语义约定：
+
+- `active_view == None`：工作区还没评估出实体（与旧行为一致，由各工具返回自己的 unsupported）。
+- `Some(Err(..))`：句柄存在但**归属后端**答不出某个 trait 通道（例如 OCCT `write_step` 失败）。
+  8 处统一转成 `tool_unsupported`，**不降级为空 payload**。
+- `name` 是标签不是几何：默认构建读 `BRepSolid::name`（与今天完全一致）；OCCT 模式取最后一条
+  pipeline 快照的 `feature_name`（cadrum 的体没有 feature tag，契约 D9.2），快照为空时 `"occt_solid"`。
+- 5 个 trait 通道全部在 `active_view` 里一次性取（`read_step` 是第 6 个新增方法，但 MCP 没有导入工具，
+  无消费者）。
+- `WorkspaceKernel` 类型别名让 `McpWorkspaceState` 的公开字段在两种构建下都保持 concrete 类型；
+  跨模块只通过 `GeometryKernelTrait` 使用它。
+
+---
+
+## 3. 解析专属能力：逐点决策（不许静默返回空）
+
+| 决策 | 位置 | 能力 | 选择 | 理由 |
+|---|---|---|---|---|
+| D-A | `aether_render_section_cut` | 精确平面剖面 | **OCCT 模式显式 `tool_unsupported`**；默认构建保持精确实现 | half_space 布尔只能给出实体交集，本工具的 8 个输出字段（contours/area/perimeter/open_polylines/segment_count/coplanar_triangles/bbox/svg）来自精确三角形-平面求交；用近似实现会静默改变结果 |
+| D-B | `aether_evaluate_surface_continuity` | 解析 G0/G1/G2 + NURBS seam | 显式 unsupported | 需要解析面参数化与 `exact_brep`；trait 不暴露 |
+| D-C | `aether_render_zebra_and_curvature` | principal/Gaussian 曲率 | 显式 unsupported | 同上；`face_metadata` 没有曲率，编造数值不可接受 |
+| D-D | `aether_optimize_topology_sdf` | Gyroid 晶格包络 SDF | 显式 unsupported | 需要包络的**精确面片**距离场；把 tessellation 反向合成 `BRepSolid` 等于伪造表面身份 |
+| D-E | `aether_export_manufacturing_bundle` 的 IGES/HLR | IGES type-128、解析 HLR SVG/DXF/top-view DXF | `bundle.unavailable` 写入明确原因（字段变 `null`），`/api/export/{igs,hlr_svg,hlr_dxf}` 返回 **501 + JSON**（`crates/aether-app/src/server.rs`，`#[cfg(feature = "occt")]`） | 不能静默空 body；HTTP 层拿到 kernel 自己写的原因 |
+| D-F | `aether_export_manufacturing_bundle` 的 `use_ap242=false` | 非 AP242 STEP 风味 | OCCT 模式显式 unsupported | trait #19 `write_step(h)` 没有 flavour 参数；解析模式仍走 `StepPart21Writer::new(false)`，行为不变 |
+
+默认构建下以上 6 条路径**全部**走原来的解析代码（逐字节相同的 STEP/IGES/HLR/剖面输出），
+任何 `#[cfg(not(feature = "occt"))]` 之外的差异只有"多了 trait 通道调用"这一层。
+
+---
+
+## 4. 与契约/计划的实测差异（必须上报）
+
+1. **`PLAN_REVIEW_2.md` S1 修法 A(b) 的"解析体走 `get_solid`、OCCT 体走新通道"双通道，在 T5 的
+   `AutoKernel` 上不可实现。** 实测 `crates/aether-kernel/src/auto_kernel.rs` 的公开接口只有
+   `AutoKernel::{new, fallbacks, backend_of}`（行 157/173/181）：`analytic: HybridGeometryKernel`、
+   `occt: OcctKernel`、`handles` 三个字段全部私有。契约 D10 又要求 `AutoKernel` 是**唯一**句柄分配者、
+   两个后端的句柄表不得外泄。后果：OCCT 模式下**即使是解析持有的句柄**，MCP 层也拿不到
+   `BRepSolid`，所以 §3 的 5 项解析专属能力只能显式拒绝（不是"静默返回空"）。
+   - 如果 Lead 要求 OCCT 模式下这些工具对**解析句柄**仍然可用，需要在 `aether-kernel` 增加一个只读
+     诊断接口（例如 `AutoKernel::analytic_solid(handle) -> Option<Arc<StoredSolidState>>`），
+     并把它写进契约 D10 的公开面。该文件属 **T5 写域**，不在 T5.5 写域内，本任务没有越界修改。
+   - 另一条可行但更重的路线（不推荐）：在 MCP 侧再跑一份解析内核镜像管线用于分析。它会引入第二套
+     几何权威、双倍评估成本与发散风险，违反交接 §2.2 第 6 条"不得让两套几何都当权威"。
+2. **契约 D16 #15–#19 的"跟随句柄"没有发现错误**：`active_view` 的 5 个通道逐一调用 trait，
+   `AutoKernel` 内部按 `BackendRef` 路由（`auto_kernel.rs:787-827`），未混算。`export_snapshot`
+   的 `volume_before` 由 `AutoKernel` 私有表覆盖（`auto_kernel.rs:755-785`），未受影响。
+3. **环境坑（新增，实测）**：OCCT 的进程级初始化/几何操作**不能从两个线程同时进行**。
+   `occt_mcp_smoke.rs` 最初把两个用例并行跑时，进程以
+   `STATUS_HEAP_CORRUPTION (0xc0000374)` 异常退出（原始输出见 §6.5）；用文件内
+   `static OCCT_SMOKE_LOCK: Mutex<()>` 串行化后连续 3 次 `2 passed`。产品内核是单线程组件，
+   所以这只影响"一个测试二进制里放多条 OCCT 用例"的写法，不改产品代码。
+4. 契约 D9.1 的 `edge_polylines` 已在 T2m 按 stride-7 实现（`ee85718`），本任务没有重新触碰。
+
+---
+
+## 5. 提交与文件清单
+
+本任务唯一 commit，message：`feat(mcp): route the workspace kernel through AutoKernel behind the occt feature`
+（最终短哈希见任务汇报；下面用 `git show --stat --format=` 去掉 commit 头，避免 amend 日志带来的哈希歧义）。
+
+```text
+ crates/aether-app/src/server.rs           |  26 +
+ crates/aether-app/tests/occt_mcp_smoke.rs | 210 +++++++
+ crates/aether-mcp/src/tools.rs            | 975 ++++++++++++++++++++----------
+ docs/evidence/T5.5.log                    | 375 +++++++++++
+ 4 files changed, 1264 insertions(+), 322 deletions(-)
+ create mode 100644 crates/aether-app/tests/occt_mcp_smoke.rs
+ create mode 100644 docs/evidence/T5.5.log
+```
+
+未越界：`crates/aether-kernel/**`、`crates/aether-kernel-occt/**`、契约、`docs/PHASE15_HANDOVER.md`、
+`crates/aether-app/tests/` 里的既有测试文件全部一字未改（`git status --porcelain` 只列上述 4 个文件）。
+`crates/aether-mcp/Cargo.toml`、`crates/aether-app/src/{main,lib}.rs` 经检查不需要改（T10b1 已把
+`[features] occt` 的四级传播做好；`main.rs`/`lib.rs` 只持有 `AetherMcpServer`，不直接碰 kernel）。
+
+---
+
+## 6. 门禁原始输出
+
+（本节由 gate 日志原样粘贴，见下）
+
+### 6.1 `cargo fmt --all -- --check`（GATE 1）
+
+```text
+$ cargo fmt --all -- --check
+(no diff output — rustfmt printed nothing)
+
+exit=0
+```
+
+
+### 6.2 默认构建 clippy（GATE 2）
+
+```text
+$ cargo clippy -j 2 -p aether-mcp -p aether-app --all-targets -- -D warnings
+    Checking aether-mcp v0.1.0 (G:\newcad\.worktrees\t55\crates\aether-mcp)
+    Checking aether-app v0.1.0 (G:\newcad\.worktrees\t55\crates\aether-app)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.13s
+GATE2_EXIT=0
+```
+
+
+### 6.3 `--features occt` clippy（GATE 3）
+
+```text
+$ cargo clippy -j 2 -p aether-mcp -p aether-app --all-targets --features occt -- -D warnings
+    Checking aether-mcp v0.1.0 (G:\newcad\.worktrees\t55\crates\aether-mcp)
+    Checking aether-app v0.1.0 (G:\newcad\.worktrees\t55\crates\aether-app)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.11s
+GATE3_EXIT=0
+```
+
+
+### 6.4 默认构建 workspace 全量测试（GATE 4）
+
+```text
+$ cargo test -j 1 --workspace
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.68s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.47s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 29.97s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 41.74s
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.61s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.97s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.72s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.74s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+… 44 个 test binary 的汇总：passed=236 failed=0 ignored=0（与改动前总数 236 一致；既有 178 全绿）。
+默认构建下新增的 `occt_mcp_smoke.rs` 因文件级 `#![cfg(feature = "occt")]` 不含用例：
+
+     Running tests\occt_mcp_smoke.rs (G:/newcad/target/t55-gates\debug\deps\occt_mcp_smoke-2d76ec22e53b07ee.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+exit=0
+```
+
+
+### 6.5 `--features occt` 全链路 smoke（GATE 5 + `--nocapture` 实测值）
+
+```text
+$ cargo test -j 1 -p aether-app --features occt --test occt_mcp_smoke
+
+### GATE 5: cargo test -j 1 -p aether-app --features occt --test occt_mcp_smoke
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\t55\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.33s
+     Running tests\occt_mcp_smoke.rs (G:/newcad/target/t55-gates\debug\deps\occt_mcp_smoke-9424f22d2c6b21f9.exe)
+running 2 tests
+test occt_mode_reports_analytic_only_export_channels_as_explicit_errors ... ok
+test occt_workspace_routes_snapshot_and_step_export_through_the_autokernel ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+GATE5_EXIT=0
+
+（同一测试带 `--nocapture` 的实测打印：）
+
+running 2 tests
+[T5.5] POST /api/export/hlr_svg -> 501 (the analytical HLR SVG requires the analytic B-Rep; the OCCT-mode workspace kernel (AutoKernel) exposes geometry only through GeometryKernelTrait (contract D10))
+[T5.5] POST /api/export/hlr_dxf -> 501 (the analytical HLR DXF requires the analytic B-Rep; the OCCT-mode workspace kernel (AutoKernel) exposes geometry only through GeometryKernelTrait (contract D10))
+[T5.5] POST /api/export/igs -> 501 (IGES export requires the analytic B-Rep; the OCCT-mode workspace kernel (AutoKernel) exposes geometry only through GeometryKernelTrait (contract D10))
+test occt_mode_reports_analytic_only_export_channels_as_explicit_errors ... ok
+[T5.5] GET /api/snapshot/1/binary -> 200 (application/octet-stream, 7696 bytes, 168 vertices, 148 triangles)
+[T5.5] POST /api/export/stp -> 200 (29945 bytes)
+[T5.5] filleted volume = 399694.041205689 mm3 (removed 305.958794311 mm3; independent quarter-prism upper bound 309.026644708 mm3)
+test occt_workspace_routes_snapshot_and_step_export_through_the_autokernel ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+```
+
+
+### 6.6 `--features occt` 下**既有测试**的红灯清单（T6.5 断言归属，不是 T5.5 路由逻辑 bug）
+
+命令与汇总（原始日志：`t55_app_occt_final.log` / `t55_mcp_occt_final.log`，均为最终代码树实测）：
+
+```text
+$ cargo test -j 1 -p aether-app --features occt --no-fail-fast
+  → 10 个 test binary：passed=48 failed=2（其中新增的 occt_mcp_smoke: 2 passed）
+
+$ cargo test -j 1 -p aether-mcp --features occt
+  → passed=24 failed=4（aether-mcp 的 lib 单测）
+```
+
+#### 6.6.1 `crates/aether-app/tests/`（T6.5 写域）
+
+| 测试 | 失败原文 | 原因 |
+|---|---|---|
+| `capability_boundary_eval.rs` `run_capability_and_boundary_evaluation` | `panicked at crates\aether-app\tests\capability_boundary_eval.rs:832:71: range end index 64 out of range for slice of length 30` | 该测试自带的 valve 4 步管线 `extrude→drill→fillet→chamfer` 经 AutoKernel 后：fillet 按 D16 #11 走 OCCT-first，chamfer 在 OCCT 句柄上按 D15.4 **没有解析回退**；OCCT 返回 `Chamfer failed: distance=1 does not fit the local geometry on 4 edge(s)`（探针原始输出见 6.6.3），`/api/evaluate` 的 `snapshots` 为空，测试随后对 `bin_bytes[0..64]` 取下标 panic。⇒ 既有测试把"解析 chamfer 一定成功"钉死，属 T6.5 断言归属 |
+| `golden_cad_benchmarks.rs` `gold_11_live_http_ipc_and_exact_step_export` | `panicked at crates\aether-app\tests\golden_cad_benchmarks.rs:435:5: assertion left == right failed; left: 501 right: 200` | 该测试 `:429-432` 的 STEP 断言（含 `CYLINDRICAL_SURFACE`）**已通过**；`:434-440` 断言 `/api/export/hlr_svg`、`hlr_dxf` 返回 200。HLR 是解析专属能力，OCCT 模式下本任务按"不许静默返回空"改成显式 **501 + JSON 原因**（§3 D-E）。⇒ T6.5 断言归属 |
+
+#### 6.6.2 `crates/aether-mcp/src/server.rs` 的 `#[cfg(test)]`（**不在任何任务写域**，见 6.6.4）
+
+| 测试（panic 位置） | 失败原文要点 | 原因 |
+|---|---|---|
+| `server::tests::test_former_stub_tools_compute_real_geometry_when_inputs_exist`（`server.rs:514`） | `aether_render_section_cut is unsupported here: the exact planar section cut needs face/surface data from the analytic B-Rep, …` | 该测试要求解析专属工具在真实实体上 `supported: true`；OCCT 模式按 §3 D-A 显式拒绝 |
+| `server::tests::test_dispatch_17_real_tools_structure`（`server.rs:307`） | `aether_render_zebra_and_curvature must be supported: …` | §3 D-C |
+| `server::tests::test_loft_nurbs_continuity_and_curvature_are_real`（`server.rs:781`） | `aether_evaluate_surface_continuity is unsupported here: …` | §3 D-B |
+| `server::tests::test_ai_mistake_noop_boolean_and_auto_heal`（`server.rs:165`） | `edge_metadata: the sampling of edge 0x186d8e21460 has zero length, so its midpoint is undefined` | 该测试的 `box 100×80×6 |> fillet(radius=12)` 在 AutoKernel 下走 OCCT-first；自愈后重评估时 **OCCT 后端（T2m 的 mesh/边元数据通道）在 OCCT 生成的退化边上报错**。这是 OCCT 后端的边界缺陷被接管暴露出来，不是 T5.5 的路由逻辑；修复属 `aether-kernel-occt`（T2m 写域） |
+
+#### 6.6.3 探针原始输出（capability_boundary_eval 的 chamfer 失败）
+
+临时探针（跑完即删，原始日志 `target/t55-gates/t55_probe_valve.log`）：
+
+```text
+[T5.5-PROBE] capability_boundary_eval valve pipeline: status=200 body={"evaluation":{"error":{"code":-32000,"message":"Chamfer failed: distance=1 does not fit the local geometry on 4 edge(s): BRepFilletAPI_MakeChamfer did not complete"},"id":1,"jsonrpc":"2.0"},"parameters":[],"snapshots":[]}
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 8.32s
+```
+
+#### 6.6.4 写域缺口（必须上报给 Lead）
+
+上述 4 个 `aether-mcp` 红点位于 `crates/aether-mcp/src/server.rs` 的 `#[cfg(test)]` 内：
+- 不在 T5.5 写域（只含 `crates/aether-mcp/src/tools.rs` + `Cargo.toml`）；
+- 不在 T6.5 写域（`crates/aether-app/tests/`）。
+
+本任务按纪律**没有**改它们。建议 Lead 二选一：把 `crates/aether-mcp/src/server.rs` 的这些解析专属测试标成
+"仅解析后端跑"（例如在 T6.5 的断言归属文档里登记，并给写域加一条 `#[cfg(not(feature = "occt"))]` 的注释修改），
+或在 T10b2/T11 的 CI 里明确 `-p aether-mcp --features occt` 的期望（"OCCT 模式只跑 `occt_mcp_smoke` 等新门"）。
+
+### 6.7 环境坑原始输出：并行 OCCT 用例 → `STATUS_HEAP_CORRUPTION`
+
+最初 `occt_mcp_smoke.rs` 的两个用例并行运行时的原始输出（测试 harness 默认多线程）：
+
+```text
+running 2 tests
+test occt_workspace_routes_snapshot_and_step_export_through_the_autokernel ... ok
+error: test failed, to rerun pass `-p aether-app --test occt_mcp_smoke`
+
+Caused by:
+  process didn't exit successfully: `G:/newcad/target/t55-gates\debug\deps\occt_mcp_smoke-9424f22d2c6b21f9.exe` (exit code: 0xc0000374, STATUS_HEAP_CORRUPTION)
+```
+
+串行化（`--test-threads=1`）首次验证：
+
+```text
+running 2 tests
+test occt_mode_reports_analytic_only_export_channels_as_explicit_errors ... ok
+test occt_workspace_routes_snapshot_and_step_export_through_the_autokernel ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+```
+
+随后用文件内 `static OCCT_SMOKE_LOCK: Mutex<()>` 串行化，默认多线程 harness 连续 3 次：
+
+```text
+=== RUN 1 ===
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+=== RUN 2 ===
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+=== RUN 3 ===
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+```

@@ -2,18 +2,30 @@ use aether_assembly::dfm::{DfmAuditor, ManufacturingProcess};
 use aether_assembly::fea_lite::FastVoxelFeaSolver;
 use aether_assembly::kinematics::{AssemblyJoint, JointKind, MechanismAssembly, RigidBodyPart};
 use aether_contracts::{
-    ConstructiveOpKind, ConstructiveStepSnapshot, GeometryKernelTrait, SemanticPredicateContract,
-    SemanticSelectorContract, SpatialAnchorContract, TopologyDomain,
+    ConstructiveOpKind, ConstructiveStepSnapshot, EdgeMetadataContract, FaceMetadataContract, GeometryKernelTrait,
+    SemanticPredicateContract, SemanticSelectorContract, SolidMetricsContract, SpatialAnchorContract,
+    TessellatedSolidContract, TopologyDomain,
 };
 use aether_decompiler::aag::AttributedAdjacencyGraph;
 use aether_decompiler::codegen::generate_aether_dsl;
 use aether_decompiler::recognizer::FeatureRecognizer;
-use aether_kernel::brep::tessellate_brep_solid;
+// The analytic-only export/analysis helpers below consume the concrete `BRepSolid`. They exist
+// only in the default build: the OCCT-mode workspace kernel (`AutoKernel`) exposes geometry
+// exclusively through `GeometryKernelTrait` and deliberately keeps both backend handle tables
+// private (contract D10), so those capabilities report an explicit unsupported result there
+// instead of silently returning empty data (see docs/evidence/T5.5.log).
+#[cfg(feature = "occt")]
+use aether_kernel::auto_kernel::AutoKernel;
+#[cfg(not(feature = "occt"))]
 use aether_kernel::hlr_drafting::{AnalyticalHlrEngine, HlrViewProjection, OrthoProjectionView};
+#[cfg(not(feature = "occt"))]
 use aether_kernel::iges_io::Iges53Exporter;
 use aether_kernel::mesh_3mf_stl::{export_3mf_bytes, export_ascii_stl};
+#[cfg(not(feature = "occt"))]
 use aether_kernel::sdf::{generate_lattice_infill_mesh, LatticeKind};
+#[cfg(not(feature = "occt"))]
 use aether_kernel::step_io::StepPart21Writer;
+#[cfg(not(feature = "occt"))]
 use aether_kernel::tessellator::{HybridGeometryKernel, StoredSolidState};
 use aether_lang::evaluator::IncrementalDagEvaluator;
 use aether_lang::parser::parse_aether_module;
@@ -24,19 +36,36 @@ use base64::Engine;
 use nalgebra::Point3;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
+#[cfg(not(feature = "occt"))]
 use std::fmt::Write as FmtWrite;
-use std::sync::{Arc, Mutex};
+#[cfg(not(feature = "occt"))]
+use std::sync::Arc;
+use std::sync::Mutex;
 
 use crate::catalog;
 use crate::honesty::{tool_mock, tool_ok, tool_unsupported, SOURCE_CATALOG, SOURCE_KERNEL, SOURCE_WORKSPACE};
 use crate::introspection::GeometryHealthAuditor;
+#[cfg(not(feature = "occt"))]
 use crate::section::slice_solid_at_z;
 use crate::self_healing::SelfHealingOrchestrator;
+#[cfg(not(feature = "occt"))]
 use crate::surfaces::{
     analytic_gaussian_curvature, analytic_principal_curvatures, evaluate_analytic_continuity,
-    evaluate_nurbs_seam_continuity, exact_nurbs_patches, fit_bspline_curve_lsq, fit_bspline_surface_interp,
-    sample_nurbs_patch_curvatures,
+    evaluate_nurbs_seam_continuity, exact_nurbs_patches, sample_nurbs_patch_curvatures,
 };
+use crate::surfaces::{fit_bspline_curve_lsq, fit_bspline_surface_interp};
+
+/// The kernel the MCP workspace drives.
+///
+/// Contract D14: the OCCT-backed [`AutoKernel`] is an **explicit opt-in** (`--features occt`).
+/// Without the feature the workspace holds the pure-Rust [`HybridGeometryKernel`] exactly as
+/// before, so every default-build behaviour stays untouched. With the feature on, the workspace
+/// talks to the ownership-routing [`AutoKernel`] instead — the only component allowed to mix the
+/// two backends' handle namespaces (contract D10).
+#[cfg(not(feature = "occt"))]
+pub type WorkspaceKernel = HybridGeometryKernel;
+#[cfg(feature = "occt")]
+pub type WorkspaceKernel = AutoKernel;
 
 pub struct McpWorkspaceState {
     pub source_code: String,
@@ -44,7 +73,7 @@ pub struct McpWorkspaceState {
     pub active_step_index: usize,
     pub spatial_anchors: Vec<SpatialAnchorContract>,
     pub git_branches: HashMap<String, ConstructiveStepSnapshot>,
-    pub kernel: HybridGeometryKernel,
+    pub kernel: WorkspaceKernel,
     pub evaluator: Mutex<IncrementalDagEvaluator>,
     pub player: ConstructiveTimelinePlayer,
     pub mechanism: MechanismAssembly,
@@ -59,7 +88,7 @@ impl Default for McpWorkspaceState {
             active_step_index: 0,
             spatial_anchors: Vec::new(),
             git_branches: HashMap::new(),
-            kernel: HybridGeometryKernel::new(),
+            kernel: WorkspaceKernel::new(),
             evaluator: Mutex::new(IncrementalDagEvaluator::new()),
             player: ConstructiveTimelinePlayer::default(),
             mechanism: MechanismAssembly::default(),
@@ -293,13 +322,138 @@ pub fn list_24_mcp_tools() -> Vec<McpToolSpec> {
 // Workspace helpers
 // ---------------------------------------------------------------------------
 
-/// Final evaluated solid of the workspace, if any.
+/// Everything the workspace tools read from the final evaluated solid.
 ///
-/// The MCP workspace tracks one kernel handle per evaluated timeline (the final handle); snapshot
-/// lookups are separate so a rolled-back cursor does not silently change the solid a tool probes.
-fn active_solid(state: &McpWorkspaceState) -> Option<Arc<StoredSolidState>> {
+/// This replaces the old `active_solid()` accessor, which handed out the analytic
+/// `Arc<StoredSolidState>` and therefore could only ever describe analytic-owned handles. Every
+/// field except the display `name` comes from a Phase-15A trait channel (`solid_metrics` /
+/// `solid_mesh` / `face_metadata` / `edge_metadata` / `write_step`; the sixth addition,
+/// `read_step`, has no workspace consumer because the MCP surface exposes no import tool). By
+/// contract D16 #15–#19 each channel follows the handle's owning backend and never blends the two.
+///
+/// `name` is a label, not geometry: the analytic backend stores the feature tag in
+/// `BRepSolid::name`, while a cadrum solid carries no tag at all (contract D9.2), so the OCCT-mode
+/// view labels itself with the pipeline step that produced the final handle.
+struct SolidView {
+    name: String,
+    metrics: SolidMetricsContract,
+    mesh: TessellatedSolidContract,
+    /// Per-face metadata channel (`face_metadata`, contract D16 #18). Carried by the narrow view
+    /// contract; Phase 15A's MCP tools still read per-face geometry from the analytic channel.
+    #[allow(dead_code)]
+    faces: Vec<FaceMetadataContract>,
+    /// Per-edge metadata channel (`edge_metadata`, contract D16 #18). Same status as `faces`.
+    #[allow(dead_code)]
+    edges: Vec<EdgeMetadataContract>,
+    step: Vec<u8>,
+}
+
+/// Narrow read-only view of the workspace's final evaluated solid, if it has one.
+///
+/// `None` means "no solid has been evaluated yet" (the consuming tool reports its own explicit
+/// unsupported result, exactly as before). `Some(Err(..))` means the handle exists but its owning
+/// backend could not answer one of the trait channels; the caller surfaces that error instead of
+/// degrading to empty geometry.
+fn active_view(state: &McpWorkspaceState) -> Option<Result<SolidView, String>> {
+    let handle = state.last_final_handle?;
+    Some(build_active_view(state, handle))
+}
+
+#[cfg(not(feature = "occt"))]
+fn build_active_view(state: &McpWorkspaceState, handle: u64) -> Result<SolidView, String> {
+    let name = state.kernel.get_solid(handle)?.solid.name.clone();
+    Ok(SolidView {
+        name,
+        metrics: state.kernel.solid_metrics(handle)?,
+        mesh: state.kernel.solid_mesh(handle)?,
+        faces: state.kernel.face_metadata(handle)?,
+        edges: state.kernel.edge_metadata(handle)?,
+        step: state.kernel.write_step(handle)?,
+    })
+}
+
+#[cfg(feature = "occt")]
+fn build_active_view(state: &McpWorkspaceState, handle: u64) -> Result<SolidView, String> {
+    // `AutoKernel` is the only handle allocator (contract D10) and keeps both backend tables
+    // private, which is exactly why this path must go through the trait channels only.
+    let name = state
+        .snapshots
+        .last()
+        .map(|snapshot| snapshot.feature_name.clone())
+        .filter(|feature_name| !feature_name.is_empty())
+        .unwrap_or_else(|| "occt_solid".to_string());
+    Ok(SolidView {
+        name,
+        metrics: state.kernel.solid_metrics(handle)?,
+        mesh: state.kernel.solid_mesh(handle)?,
+        faces: state.kernel.face_metadata(handle)?,
+        edges: state.kernel.edge_metadata(handle)?,
+        step: state.kernel.write_step(handle)?,
+    })
+}
+
+/// Resolve the narrow active view inside a tool dispatch.
+///
+/// `None` (nothing evaluated yet) and `Some(Err(..))` (a handle the owning backend cannot answer
+/// for) both become an explicit `tool_unsupported` payload — never a fabricated or empty result.
+fn require_active_view(
+    state: &McpWorkspaceState,
+    tool: &str,
+    missing_reason: &str,
+    missing_hint: &str,
+) -> Result<SolidView, Value> {
+    match active_view(state) {
+        None => Err(tool_unsupported(tool, missing_reason, missing_hint)),
+        Some(Ok(view)) => Ok(view),
+        Some(Err(error)) => Err(tool_unsupported(
+            tool,
+            format!("the active solid handle cannot be read through the workspace kernel: {error}"),
+            "re-evaluate the source with aether_apply_code_patch; if the handle is still unreadable this is a kernel bug, not a missing feature",
+        )),
+    }
+}
+
+/// The analytic `BRepSolid` behind the active handle, in builds that still hold one.
+///
+/// Only the analytic-only capabilities (`section`, SSI continuity, curvature, IGES/HLR export) use
+/// this. The OCCT-mode build has no such channel: `AutoKernel` hides the analytic table by design
+/// (contract D10), so those tools report an explicit unsupported result instead of approximating
+/// the geometry.
+#[cfg(not(feature = "occt"))]
+fn active_analytic_solid(state: &McpWorkspaceState) -> Option<Arc<StoredSolidState>> {
     let handle = state.last_final_handle?;
     state.kernel.get_solid(handle).ok()
+}
+
+/// Explicit refusal used by the OCCT-mode build for analytic-only capabilities.
+///
+/// Returning an empty payload, a zero contour count or a dropped export section would be a silent
+/// failure; the workspace instead names the missing channel and the supported alternative.
+#[cfg(feature = "occt")]
+fn analytic_capability_unsupported(tool: &str, capability: &str) -> Value {
+    tool_unsupported(
+        tool,
+        format!(
+            "{capability} needs face/surface data from the analytic B-Rep, and the OCCT-mode workspace kernel \
+             (AutoKernel) exposes geometry only through GeometryKernelTrait: it deliberately keeps both backend \
+             handle tables private (contract D10), so the analytic surface/NURBS channel is not reachable for \
+             any workspace handle"
+        ),
+        "run the default (analytic) build for this capability; the OCCT-mode path of Phase 15A covers solid \
+         metrics, meshing, boolean/feature operations and STEP export",
+    )
+}
+
+/// Human-readable name of the kernel the workspace drives (used in tool prose only).
+fn workspace_kernel_label() -> &'static str {
+    #[cfg(not(feature = "occt"))]
+    {
+        "HybridGeometryKernel"
+    }
+    #[cfg(feature = "occt")]
+    {
+        "AutoKernel"
+    }
 }
 
 fn active_snapshot(state: &McpWorkspaceState) -> Option<ConstructiveStepSnapshot> {
@@ -392,6 +546,7 @@ fn derive_voxel_grid(extents: [f64; 3], element_size: f64) -> Option<([usize; 3]
     Some((grid, element_size))
 }
 
+#[cfg(not(feature = "occt"))]
 fn hlr_projection_to_dxf(view: &HlrViewProjection, label: &str) -> String {
     let mut dxf = String::with_capacity(1024 + view.segments.len() * 160);
     dxf.push_str("0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n");
@@ -406,6 +561,7 @@ fn hlr_projection_to_dxf(view: &HlrViewProjection, label: &str) -> String {
     dxf
 }
 
+#[cfg(not(feature = "occt"))]
 fn surface_kind_name(kind: aether_contracts::SurfaceTypeTag) -> String {
     format!("{:?}", kind)
 }
@@ -457,8 +613,11 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     "health_issues": issues,
                 }),
                 Some(format!(
-                    "Evaluated {} step(s) on HybridGeometryKernel ({} cache hit(s), {} kernel call(s)).",
-                    step_count, cache_hits, kernel_calls
+                    "Evaluated {} step(s) on {} ({} cache hit(s), {} kernel call(s)).",
+                    step_count,
+                    workspace_kernel_label(),
+                    cache_hits,
+                    kernel_calls
                 )),
             ))
         }
@@ -528,12 +687,14 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
         // 2. Topology / measurement
         // ------------------------------------------------------------------
         "aether_query_topology_selector" => {
-            let Some(st) = active_solid(state) else {
-                return Ok(tool_unsupported(
-                    name,
-                    "no evaluated solid is available to query",
-                    "call aether_apply_code_patch first",
-                ));
+            let view = match require_active_view(
+                state,
+                name,
+                "no evaluated solid is available to query",
+                "call aether_apply_code_patch first",
+            ) {
+                Ok(view) => view,
+                Err(response) => return Ok(response),
             };
             let feat = args["feature_name"].as_str().unwrap_or("");
             let sel = SemanticSelectorContract {
@@ -558,7 +719,7 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     "feature_name": if feat.is_empty() { Value::Null } else { json!(feat) },
                     "matched_count": ids.len(),
                     "matched_ids": ids,
-                    "solid": st.solid.name,
+                    "solid": view.name,
                 }),
                 Some(format!("Selector matched {} face(s).", ids.len())),
             ))
@@ -676,14 +837,15 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
             }
         }
         "aether_render_section_cut" => {
-            let Some(st) = active_solid(state) else {
-                return Ok(tool_unsupported(
-                    name,
-                    "no evaluated solid is available to section",
-                    "call aether_apply_code_patch first",
-                ));
+            let view = match require_active_view(
+                state,
+                name,
+                "no evaluated solid is available to section",
+                "call aether_apply_code_patch first",
+            ) {
+                Ok(view) => view,
+                Err(response) => return Ok(response),
             };
-            let solid = &st.solid;
             let (z, z_source) = match args.get("section_z_mm").and_then(Value::as_f64) {
                 Some(z) if z.is_finite() => (z, "argument"),
                 Some(_) => {
@@ -693,46 +855,68 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                         "pass section_z_mm within the solid's Z range",
                     ))
                 }
-                None => ((solid.bbox_min[2] + solid.bbox_max[2]) * 0.5, "solid_bbox_midpoint"),
+                None => (
+                    (view.metrics.bbox_min_mm[2] + view.metrics.bbox_max_mm[2]) * 0.5,
+                    "solid_bbox_midpoint",
+                ),
             };
-            match slice_solid_at_z(solid, z) {
-                Ok(cut) => {
-                    let payload = json!({
-                        "section_z_mm": cut.z_mm,
-                        "section_z_source": z_source,
-                        "area_mm2": cut.area_mm2,
-                        "perimeter_mm": cut.perimeter_mm,
-                        "contour_count": cut.contours.len(),
-                        "contours": cut.contours,
-                        "open_polylines": cut.open_polylines,
-                        "segment_count": cut.segments,
-                        "coplanar_triangles": cut.coplanar_triangles,
-                        "bbox_min_mm": cut.bbox_min_mm,
-                        "bbox_max_mm": cut.bbox_max_mm,
-                        "svg": cut.svg,
-                        "solid": solid.name,
-                    });
-                    Ok(tool_ok(
+            #[cfg(feature = "occt")]
+            {
+                let _ = (z, z_source);
+                // The MCP section is an exact B-Rep/plane intersection, not a mesh slice. The
+                // OCCT-mode workspace kernel exposes no analytic surface channel (contract D10),
+                // so this is reported as an unsupported capability rather than an approximation.
+                Ok(analytic_capability_unsupported(name, "the exact planar section cut"))
+            }
+            #[cfg(not(feature = "occt"))]
+            {
+                let Some(st) = active_analytic_solid(state) else {
+                    return Ok(tool_unsupported(
                         name,
-                        SOURCE_KERNEL,
-                        payload,
-                        Some(format!(
-                            "Section @ Z={:.3} mm: {} contour(s), area {:.3} mm2, perimeter {:.3} mm.",
-                            cut.z_mm,
-                            cut.contours.len(),
-                            cut.area_mm2,
-                            cut.perimeter_mm
-                        )),
-                    ))
+                        "no evaluated solid is available to section",
+                        "call aether_apply_code_patch first",
+                    ));
+                };
+                let solid = &st.solid;
+                match slice_solid_at_z(solid, z) {
+                    Ok(cut) => {
+                        let payload = json!({
+                            "section_z_mm": cut.z_mm,
+                            "section_z_source": z_source,
+                            "area_mm2": cut.area_mm2,
+                            "perimeter_mm": cut.perimeter_mm,
+                            "contour_count": cut.contours.len(),
+                            "contours": cut.contours,
+                            "open_polylines": cut.open_polylines,
+                            "segment_count": cut.segments,
+                            "coplanar_triangles": cut.coplanar_triangles,
+                            "bbox_min_mm": cut.bbox_min_mm,
+                            "bbox_max_mm": cut.bbox_max_mm,
+                            "svg": cut.svg,
+                            "solid": view.name,
+                        });
+                        Ok(tool_ok(
+                            name,
+                            SOURCE_KERNEL,
+                            payload,
+                            Some(format!(
+                                "Section @ Z={:.3} mm: {} contour(s), area {:.3} mm2, perimeter {:.3} mm.",
+                                cut.z_mm,
+                                cut.contours.len(),
+                                cut.area_mm2,
+                                cut.perimeter_mm
+                            )),
+                        ))
+                    }
+                    Err(reason) => Ok(tool_unsupported(
+                        name,
+                        reason,
+                        format!(
+                            "pass section_z_mm strictly inside the solid Z range [{:.3}, {:.3}] mm",
+                            solid.bbox_min[2], solid.bbox_max[2]
+                        ),
+                    )),
                 }
-                Err(reason) => Ok(tool_unsupported(
-                    name,
-                    reason,
-                    format!(
-                        "pass section_z_mm strictly inside the solid Z range [{:.3}, {:.3}] mm",
-                        solid.bbox_min[2], solid.bbox_max[2]
-                    ),
-                )),
             }
         }
         "aether_audit_geometry_health" => {
@@ -750,178 +934,224 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
             ))
         }
         "aether_evaluate_surface_continuity" => {
-            let Some(st) = active_solid(state) else {
-                return Ok(tool_unsupported(
-                    name,
-                    "no evaluated solid is available to evaluate",
-                    "call aether_apply_code_patch first",
-                ));
-            };
-            let solid = &st.solid;
-            let analytic = evaluate_analytic_continuity(solid);
-            let bbox_diag = {
-                let dx = solid.bbox_max[0] - solid.bbox_min[0];
-                let dy = solid.bbox_max[1] - solid.bbox_min[1];
-                let dz = solid.bbox_max[2] - solid.bbox_min[2];
-                (dx * dx + dy * dy + dz * dz).sqrt()
-            };
-            let (nurbs_patch_count, seams) = match &solid.exact_brep {
-                Some(exact) => {
-                    let patches = exact_nurbs_patches(exact);
-                    let tolerance = (bbox_diag * 1.0e-3).max(1.0e-6);
-                    let seams = evaluate_nurbs_seam_continuity(exact, tolerance, 24);
-                    (patches.len(), seams)
-                }
-                None => (0, Vec::new()),
-            };
-            if analytic.pairs_evaluated == 0 && seams.is_empty() {
-                return Ok(tool_unsupported(
-                    name,
-                    "the active solid exposes no evaluable seams: every adjacent edge belongs to a NURBS patch without coincident sampled seams",
-                    "use a solid built from analytical faces (box / cylinder / drill / fillet) or a multi-patch NURBS loft",
-                ));
-            }
-            let seam_g1_max = seams.iter().map(|s| s.g1_deg).fold(0.0_f64, f64::max);
-            let seam_g0_max = seams.iter().map(|s| s.g0_mm).fold(0.0_f64, f64::max);
-            let seam_g2_max = seams.iter().map(|s| s.g2_per_mm).fold(0.0_f64, f64::max);
-            let max_g1 = analytic.max_g1_deg.max(seam_g1_max);
-            let max_g0 = analytic.max_g0_mm.max(seam_g0_max);
-            let g2_values: Vec<f64> = analytic
-                .max_g2_per_mm
-                .into_iter()
-                .chain(std::iter::once(seam_g2_max))
-                .collect();
-            let max_g2 = g2_values.iter().copied().fold(0.0_f64, f64::max);
-            let pairs: Vec<Value> = analytic
-                .worst_pairs
-                .iter()
-                .map(|p| {
-                    json!({
-                        "edge_id": p.edge_id,
-                        "face_a": p.face_a,
-                        "face_b": p.face_b,
-                        "g0_mm": p.g0_mm,
-                        "g1_deg": p.g1_deg,
-                        "g2_per_mm": p.g2_per_mm,
-                        "convexity": p.convexity,
-                    })
-                })
-                .collect();
-            let seam_values: Vec<Value> = seams
-                .iter()
-                .map(|s| {
-                    json!({
-                        "patch_a": s.patch_a,
-                        "patch_b": s.patch_b,
-                        "seam_kind": s.seam_kind,
-                        "matched_samples": s.matched_samples,
-                        "g0_mm": s.g0_mm,
-                        "g1_deg": s.g1_deg,
-                        "g2_per_mm": s.g2_per_mm,
-                    })
-                })
-                .collect();
-            Ok(tool_ok(
+            let view = match require_active_view(
+                state,
                 name,
-                SOURCE_KERNEL,
-                json!({
-                    "solid": solid.name,
-                    "max_g0_mm": max_g0,
-                    "max_g1_deg": max_g1,
-                    "max_g2_per_mm": max_g2,
-                    "max_seam_surface_deviation_mm": analytic.max_seam_surface_deviation_mm,
-                    "g0_continuous": analytic.g0_continuous && seam_g0_max < 1.0e-4,
-                    "g1_continuous": max_g1 < 0.5,
-                    "g2_continuous": analytic.g2_continuous && seam_g2_max < 1.0e-6,
-                    "analytic": {
-                        "pairs_evaluated": analytic.pairs_evaluated,
-                        "skipped_edges": analytic.skipped_edges,
-                        "max_g0_mm": analytic.max_g0_mm,
-                        "max_g1_deg": analytic.max_g1_deg,
-                        "max_g2_per_mm": analytic.max_g2_per_mm,
+                "no evaluated solid is available to evaluate",
+                "call aether_apply_code_patch first",
+            ) {
+                Ok(view) => view,
+                Err(response) => return Ok(response),
+            };
+            #[cfg(feature = "occt")]
+            {
+                let _ = &view;
+                // G0/G1/G2 continuity is measured on analytic face surfaces and NURBS patches;
+                // neither is reachable through `GeometryKernelTrait` (contract D10), so the
+                // OCCT-mode workspace refuses explicitly instead of reporting an empty report.
+                Ok(analytic_capability_unsupported(
+                    name,
+                    "the analytic G0/G1/G2 surface-continuity evaluation",
+                ))
+            }
+            #[cfg(not(feature = "occt"))]
+            {
+                let Some(st) = active_analytic_solid(state) else {
+                    return Ok(tool_unsupported(
+                        name,
+                        "no evaluated solid is available to evaluate",
+                        "call aether_apply_code_patch first",
+                    ));
+                };
+                let solid = &st.solid;
+                let analytic = evaluate_analytic_continuity(solid);
+                let bbox_diag = {
+                    let dx = solid.bbox_max[0] - solid.bbox_min[0];
+                    let dy = solid.bbox_max[1] - solid.bbox_min[1];
+                    let dz = solid.bbox_max[2] - solid.bbox_min[2];
+                    (dx * dx + dy * dy + dz * dz).sqrt()
+                };
+                let (nurbs_patch_count, seams) = match &solid.exact_brep {
+                    Some(exact) => {
+                        let patches = exact_nurbs_patches(exact);
+                        let tolerance = (bbox_diag * 1.0e-3).max(1.0e-6);
+                        let seams = evaluate_nurbs_seam_continuity(exact, tolerance, 24);
+                        (patches.len(), seams)
+                    }
+                    None => (0, Vec::new()),
+                };
+                if analytic.pairs_evaluated == 0 && seams.is_empty() {
+                    return Ok(tool_unsupported(
+                        name,
+                        "the active solid exposes no evaluable seams: every adjacent edge belongs to a NURBS patch without coincident sampled seams",
+                        "use a solid built from analytical faces (box / cylinder / drill / fillet) or a multi-patch NURBS loft",
+                    ));
+                }
+                let seam_g1_max = seams.iter().map(|s| s.g1_deg).fold(0.0_f64, f64::max);
+                let seam_g0_max = seams.iter().map(|s| s.g0_mm).fold(0.0_f64, f64::max);
+                let seam_g2_max = seams.iter().map(|s| s.g2_per_mm).fold(0.0_f64, f64::max);
+                let max_g1 = analytic.max_g1_deg.max(seam_g1_max);
+                let max_g0 = analytic.max_g0_mm.max(seam_g0_max);
+                let g2_values: Vec<f64> = analytic
+                    .max_g2_per_mm
+                    .into_iter()
+                    .chain(std::iter::once(seam_g2_max))
+                    .collect();
+                let max_g2 = g2_values.iter().copied().fold(0.0_f64, f64::max);
+                let pairs: Vec<Value> = analytic
+                    .worst_pairs
+                    .iter()
+                    .map(|p| {
+                        json!({
+                            "edge_id": p.edge_id,
+                            "face_a": p.face_a,
+                            "face_b": p.face_b,
+                            "g0_mm": p.g0_mm,
+                            "g1_deg": p.g1_deg,
+                            "g2_per_mm": p.g2_per_mm,
+                            "convexity": p.convexity,
+                        })
+                    })
+                    .collect();
+                let seam_values: Vec<Value> = seams
+                    .iter()
+                    .map(|s| {
+                        json!({
+                            "patch_a": s.patch_a,
+                            "patch_b": s.patch_b,
+                            "seam_kind": s.seam_kind,
+                            "matched_samples": s.matched_samples,
+                            "g0_mm": s.g0_mm,
+                            "g1_deg": s.g1_deg,
+                            "g2_per_mm": s.g2_per_mm,
+                        })
+                    })
+                    .collect();
+                Ok(tool_ok(
+                    name,
+                    SOURCE_KERNEL,
+                    json!({
+                        "solid": view.name,
+                        "max_g0_mm": max_g0,
+                        "max_g1_deg": max_g1,
+                        "max_g2_per_mm": max_g2,
                         "max_seam_surface_deviation_mm": analytic.max_seam_surface_deviation_mm,
-                        "pairs": pairs,
-                    },
-                    "nurbs": {
-                        "patch_count": nurbs_patch_count,
-                        "seam_count": seams.len(),
-                        "seams": seam_values,
-                    },
-                    "g3": {
-                        "evaluated": false,
-                        "reason": "G3 requires third-order derivative matching across a shared patch parameterisation; the kernel stores compressed knot vectors without seam-derivative constraints, so no G3 claim is made",
-                    },
-                }),
-                Some(format!(
-                    "G0 max {:.3e} mm, G1 max {:.3} deg, G2 max {:.3e} 1/mm over {} analytical pair(s) and {} NURBS seam(s).",
-                    max_g0, max_g1, max_g2, analytic.pairs_evaluated, seams.len()
-                )),
-            ))
+                        "g0_continuous": analytic.g0_continuous && seam_g0_max < 1.0e-4,
+                        "g1_continuous": max_g1 < 0.5,
+                        "g2_continuous": analytic.g2_continuous && seam_g2_max < 1.0e-6,
+                        "analytic": {
+                            "pairs_evaluated": analytic.pairs_evaluated,
+                            "skipped_edges": analytic.skipped_edges,
+                            "max_g0_mm": analytic.max_g0_mm,
+                            "max_g1_deg": analytic.max_g1_deg,
+                            "max_g2_per_mm": analytic.max_g2_per_mm,
+                            "max_seam_surface_deviation_mm": analytic.max_seam_surface_deviation_mm,
+                            "pairs": pairs,
+                        },
+                        "nurbs": {
+                            "patch_count": nurbs_patch_count,
+                            "seam_count": seams.len(),
+                            "seams": seam_values,
+                        },
+                        "g3": {
+                            "evaluated": false,
+                            "reason": "G3 requires third-order derivative matching across a shared patch parameterisation; the kernel stores compressed knot vectors without seam-derivative constraints, so no G3 claim is made",
+                        },
+                    }),
+                    Some(format!(
+                        "G0 max {:.3e} mm, G1 max {:.3} deg, G2 max {:.3e} 1/mm over {} analytical pair(s) and {} NURBS seam(s).",
+                        max_g0, max_g1, max_g2, analytic.pairs_evaluated, seams.len()
+                    )),
+                ))
+            }
         }
         "aether_render_zebra_and_curvature" => {
-            let Some(st) = active_solid(state) else {
-                return Ok(tool_unsupported(
-                    name,
-                    "no evaluated solid is available for curvature analysis",
-                    "call aether_apply_code_patch first",
-                ));
-            };
-            let solid = &st.solid;
-            let patches = sample_nurbs_patch_curvatures(solid, 7);
-            let analytic_faces: Vec<Value> = solid
-                .faces
-                .iter()
-                .map(|face| {
-                    json!({
-                        "face_id": face.face_id,
-                        "surface_kind": surface_kind_name(face.surface.kind_tag()),
-                        "area_mm2": face.area_mm2,
-                        "principal_curvature_max_per_mm": analytic_principal_curvatures(face)
-                            .map(|k| k[0].abs().max(k[1].abs())),
-                        "gaussian_curvature_per_mm2": analytic_gaussian_curvature(face),
-                    })
-                })
-                .collect();
-            if patches.is_empty() && analytic_faces.is_empty() {
-                return Ok(tool_unsupported(
-                    name,
-                    "the active solid exposes neither NURBS patches nor analytical faces",
-                    "evaluate a solid first",
-                ));
-            }
-            let patch_values: Vec<Value> = patches
-                .iter()
-                .map(|p| {
-                    json!({
-                        "face_id": p.face_id,
-                        "samples": p.samples,
-                        "gaussian_curvature_min_per_mm2": p.gaussian_min,
-                        "gaussian_curvature_max_per_mm2": p.gaussian_max,
-                        "mean_curvature_min_per_mm": p.mean_min,
-                        "mean_curvature_max_per_mm": p.mean_max,
-                        "principal_curvature_max_per_mm": p.principal_max,
-                    })
-                })
-                .collect();
-            Ok(tool_ok(
+            let view = match require_active_view(
+                state,
                 name,
-                SOURCE_KERNEL,
-                json!({
-                    "solid": solid.name,
-                    "nurbs_patches": patch_values,
-                    "nurbs_patch_count": patches.len(),
-                    "analytic_faces": analytic_faces,
-                    "zebra": {
-                        "rasterized": false,
-                        "reason": "the MCP surface exposes no raster zebra renderer; curvature is reported numerically instead of drawing stripes",
-                    },
-                }),
-                Some(format!(
-                    "Curvature sampled from {} NURBS patch(es) and {} analytical face(s).",
-                    patches.len(),
-                    solid.faces.len()
-                )),
-            ))
+                "no evaluated solid is available for curvature analysis",
+                "call aether_apply_code_patch first",
+            ) {
+                Ok(view) => view,
+                Err(response) => return Ok(response),
+            };
+            #[cfg(feature = "occt")]
+            {
+                let _ = &view;
+                // Principal/Gaussian curvature needs an analytic surface parameterisation or an
+                // exact NURBS patch; `face_metadata` carries only kind/area/normal, so the
+                // OCCT-mode workspace refuses explicitly instead of inventing curvature values.
+                Ok(analytic_capability_unsupported(
+                    name,
+                    "the analytic NURBS/analytic-surface curvature analysis",
+                ))
+            }
+            #[cfg(not(feature = "occt"))]
+            {
+                let Some(st) = active_analytic_solid(state) else {
+                    return Ok(tool_unsupported(
+                        name,
+                        "no evaluated solid is available for curvature analysis",
+                        "call aether_apply_code_patch first",
+                    ));
+                };
+                let solid = &st.solid;
+                let patches = sample_nurbs_patch_curvatures(solid, 7);
+                let analytic_faces: Vec<Value> = solid
+                    .faces
+                    .iter()
+                    .map(|face| {
+                        json!({
+                            "face_id": face.face_id,
+                            "surface_kind": surface_kind_name(face.surface.kind_tag()),
+                            "area_mm2": face.area_mm2,
+                            "principal_curvature_max_per_mm": analytic_principal_curvatures(face)
+                                .map(|k| k[0].abs().max(k[1].abs())),
+                            "gaussian_curvature_per_mm2": analytic_gaussian_curvature(face),
+                        })
+                    })
+                    .collect();
+                if patches.is_empty() && analytic_faces.is_empty() {
+                    return Ok(tool_unsupported(
+                        name,
+                        "the active solid exposes neither NURBS patches nor analytical faces",
+                        "evaluate a solid first",
+                    ));
+                }
+                let patch_values: Vec<Value> = patches
+                    .iter()
+                    .map(|p| {
+                        json!({
+                            "face_id": p.face_id,
+                            "samples": p.samples,
+                            "gaussian_curvature_min_per_mm2": p.gaussian_min,
+                            "gaussian_curvature_max_per_mm2": p.gaussian_max,
+                            "mean_curvature_min_per_mm": p.mean_min,
+                            "mean_curvature_max_per_mm": p.mean_max,
+                            "principal_curvature_max_per_mm": p.principal_max,
+                        })
+                    })
+                    .collect();
+                Ok(tool_ok(
+                    name,
+                    SOURCE_KERNEL,
+                    json!({
+                        "solid": view.name,
+                        "nurbs_patches": patch_values,
+                        "nurbs_patch_count": patches.len(),
+                        "analytic_faces": analytic_faces,
+                        "zebra": {
+                            "rasterized": false,
+                            "reason": "the MCP surface exposes no raster zebra renderer; curvature is reported numerically instead of drawing stripes",
+                        },
+                    }),
+                    Some(format!(
+                        "Curvature sampled from {} NURBS patch(es) and {} analytical face(s).",
+                        patches.len(),
+                        solid.faces.len()
+                    )),
+                ))
+            }
         }
         // ------------------------------------------------------------------
         // 4. NURBS fitting
@@ -1103,14 +1333,17 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
             ))
         }
         "aether_run_fast_fea_static" => {
-            let Some(st) = active_solid(state) else {
-                return Ok(tool_unsupported(
-                    name,
-                    "no evaluated solid is available to idealise for FEA",
-                    "call aether_apply_code_patch first",
-                ));
+            let view = match require_active_view(
+                state,
+                name,
+                "no evaluated solid is available to idealise for FEA",
+                "call aether_apply_code_patch first",
+            ) {
+                Ok(view) => view,
+                Err(response) => return Ok(response),
             };
-            let solid = &st.solid;
+            let bbox_min = view.metrics.bbox_min_mm;
+            let bbox_max = view.metrics.bbox_max_mm;
             let (Some(force_n), Some(e_mpa), Some(yield_mpa)) = (
                 args["force_n"].as_f64(),
                 args["youngs_modulus_mpa"].as_f64(),
@@ -1142,9 +1375,9 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 ));
             }
             let extents = [
-                solid.bbox_max[0] - solid.bbox_min[0],
-                solid.bbox_max[1] - solid.bbox_min[1],
-                solid.bbox_max[2] - solid.bbox_min[2],
+                bbox_max[0] - bbox_min[0],
+                bbox_max[1] - bbox_min[1],
+                bbox_max[2] - bbox_min[2],
             ];
             let max_dim = extents.iter().copied().fold(0.0_f64, f64::max);
             let element_size = args["element_size_mm"].as_f64().unwrap_or(max_dim / 8.0);
@@ -1167,9 +1400,9 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 SOURCE_KERNEL,
                 json!({
                     "idealization": "linear-elastic Hex8 cantilever of the active part's axis-aligned bounding box: clamped at x = bbox_min.x, uniform force on the x = bbox_max.x face; this is an envelope idealisation, not a mesh of the B-Rep",
-                    "solid": solid.name,
-                    "bbox_min_mm": solid.bbox_min,
-                    "bbox_max_mm": solid.bbox_max,
+                    "solid": view.name,
+                    "bbox_min_mm": bbox_min,
+                    "bbox_max_mm": bbox_max,
                     "voxel_grid": grid,
                     "element_size_mm": element_size,
                     "inputs": {
@@ -1193,12 +1426,14 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
             ))
         }
         "aether_optimize_topology_sdf" => {
-            let Some(st) = active_solid(state) else {
-                return Ok(tool_unsupported(
-                    name,
-                    "no evaluated solid is available to fill with a lattice",
-                    "call aether_apply_code_patch first",
-                ));
+            let view = match require_active_view(
+                state,
+                name,
+                "no evaluated solid is available to fill with a lattice",
+                "call aether_apply_code_patch first",
+            ) {
+                Ok(view) => view,
+                Err(response) => return Ok(response),
             };
             let cell = args["cell_size_mm"].as_f64().unwrap_or(12.0);
             if !cell.is_finite() || cell <= 0.0 {
@@ -1208,27 +1443,48 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     "pass e.g. cell_size_mm = 12.0",
                 ));
             }
-            let solid = &st.solid;
-            let mesh = generate_lattice_infill_mesh(solid, LatticeKind::Gyroid, cell, 1.5, 12);
-            let triangles = mesh.indices.len() / 3;
-            Ok(tool_ok(
-                name,
-                SOURCE_KERNEL,
-                json!({
-                    "lattice_kind": "Gyroid",
-                    "cell_size_mm": cell,
-                    "wall_thickness_mm": 1.5,
-                    "triangle_count": triangles,
-                    "vertex_count": mesh.positions.len() / 3,
-                    "envelope_bbox_min_mm": solid.bbox_min,
-                    "envelope_bbox_max_mm": solid.bbox_max,
-                    "solid": solid.name,
-                }),
-                Some(format!(
-                    "Generated a Gyroid TPMS lattice inside the part bounding box ({} triangles, cell {:.1} mm).",
-                    triangles, cell
-                )),
-            ))
+            #[cfg(feature = "occt")]
+            {
+                let _ = &view;
+                // The lattice is carved against the envelope's exact face triangles; the OCCT-mode
+                // kernel channel only yields a tessellation, so this refuses instead of returning
+                // an envelope-free (or silently coarser) lattice.
+                Ok(analytic_capability_unsupported(
+                    name,
+                    "the SDF lattice infill envelope (it needs the analytic B-Rep face triangles)",
+                ))
+            }
+            #[cfg(not(feature = "occt"))]
+            {
+                let Some(st) = active_analytic_solid(state) else {
+                    return Ok(tool_unsupported(
+                        name,
+                        "no evaluated solid is available to fill with a lattice",
+                        "call aether_apply_code_patch first",
+                    ));
+                };
+                let solid = &st.solid;
+                let mesh = generate_lattice_infill_mesh(solid, LatticeKind::Gyroid, cell, 1.5, 12);
+                let triangles = mesh.indices.len() / 3;
+                Ok(tool_ok(
+                    name,
+                    SOURCE_KERNEL,
+                    json!({
+                        "lattice_kind": "Gyroid",
+                        "cell_size_mm": cell,
+                        "wall_thickness_mm": 1.5,
+                        "triangle_count": triangles,
+                        "vertex_count": mesh.positions.len() / 3,
+                        "envelope_bbox_min_mm": view.metrics.bbox_min_mm,
+                        "envelope_bbox_max_mm": view.metrics.bbox_max_mm,
+                        "solid": view.name,
+                    }),
+                    Some(format!(
+                        "Generated a Gyroid TPMS lattice inside the part bounding box ({} triangles, cell {:.1} mm).",
+                        triangles, cell
+                    )),
+                ))
+            }
         }
         // ------------------------------------------------------------------
         // 6. Assembly / mechanism
@@ -1248,14 +1504,17 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     "use one of RigidWeld / Revolute / Prismatic / Cylindrical / Spherical / GearCoupling",
                 ));
             };
-            let Some(st) = active_solid(state) else {
-                return Ok(tool_unsupported(
-                    name,
-                    "no evaluated solid is available to derive the rigid-body bounding box",
-                    "call aether_apply_code_patch first",
-                ));
+            let view = match require_active_view(
+                state,
+                name,
+                "no evaluated solid is available to derive the rigid-body bounding box",
+                "call aether_apply_code_patch first",
+            ) {
+                Ok(view) => view,
+                Err(response) => return Ok(response),
             };
-            let solid = &st.solid;
+            let bbox_min = view.metrics.bbox_min_mm;
+            let bbox_max = view.metrics.bbox_max_mm;
             let body_name = args["body_name"].as_str().unwrap_or("MovingLink");
             let axis = parse_vec3_arg(&args["axis"], [0.0, 0.0, 1.0]);
             let anchor_local = parse_vec3_arg(&args["anchor_local"], [0.0, 0.0, 0.0]);
@@ -1267,8 +1526,8 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     id: 0,
                     name: "ground".into(),
                     is_ground: true,
-                    bbox_local_min: solid.bbox_min,
-                    bbox_local_max: solid.bbox_max,
+                    bbox_local_min: bbox_min,
+                    bbox_local_max: bbox_max,
                     world_origin: [0.0; 3],
                 }),
             };
@@ -1276,8 +1535,8 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 id: 0,
                 name: body_name.to_string(),
                 is_ground: false,
-                bbox_local_min: solid.bbox_min,
-                bbox_local_max: solid.bbox_max,
+                bbox_local_min: bbox_min,
+                bbox_local_max: bbox_max,
                 world_origin: [0.0; 3],
             });
             let joint_id = state.mechanism.add_joint(AssemblyJoint {
@@ -1298,8 +1557,8 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     "joint_id": joint_id,
                     "joint_kind": format!("{:?}", joint_kind),
                     "ground_body_id": ground_id,
-                    "body_bbox_min_mm": solid.bbox_min,
-                    "body_bbox_max_mm": solid.bbox_max,
+                    "body_bbox_min_mm": bbox_min,
+                    "body_bbox_max_mm": bbox_max,
                     "body_count": state.mechanism.bodies.len(),
                     "joint_count": state.mechanism.joints.len(),
                     "dof_planar": dof_planar,
@@ -1473,71 +1732,143 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
             ))
         }
         "aether_export_manufacturing_bundle" => {
-            let Some(st) = active_solid(state) else {
-                return Ok(tool_unsupported(
-                    name,
-                    "no evaluated solid is available to export",
-                    "call aether_apply_code_patch first; exporting a placeholder part is not supported",
-                ));
+            let view = match require_active_view(
+                state,
+                name,
+                "no evaluated solid is available to export",
+                "call aether_apply_code_patch first; exporting a placeholder part is not supported",
+            ) {
+                Ok(view) => view,
+                Err(response) => return Ok(response),
             };
-            let solid = &st.solid;
             let part_name = args["part_name"].as_str().unwrap_or("AetherPart");
             let use_ap242 = args["use_ap242"].as_bool().unwrap_or(true);
 
-            let mut step_writer = StepPart21Writer::new(use_ap242);
-            let stp_content = step_writer.compile_brep_solid_to_stp_string(solid);
-
-            // IGES: only exact NURBS faces are representable by the kernel's type-128 writer.
-            let nurbs_patches = solid.exact_brep.as_ref().map(exact_nurbs_patches).unwrap_or_default();
-            let (igs_content, igs_surface_count, igs_rational_count, igs_unavailable) = if nurbs_patches.is_empty() {
-                (
-                        Value::Null,
-                        0usize,
-                        0usize,
-                        Some("the kernel's IGES writer supports only NURBS surface entities (type 128); the active solid has no exact NURBS faces".to_string()),
-                    )
+            // STEP is the export authority of the handle's owning backend (contract D16 #19), so it
+            // comes from the trait channel. The default build still honours `use_ap242 = false`
+            // through the analytic writer; the OCCT-mode channel has no flavour argument.
+            #[cfg(not(feature = "occt"))]
+            let stp_content: String = if use_ap242 {
+                String::from_utf8_lossy(&view.step).into_owned()
             } else {
-                let mut iges = Iges53Exporter::new(part_name);
-                let mut rational = 0usize;
-                for (_face_id, patch) in &nurbs_patches {
-                    if patch.weights.iter().flatten().any(|w| (*w - 1.0).abs() > 1e-9) {
-                        rational += 1;
-                    }
-                    iges.add_nurbs_surface_128(
-                        patch.u_degree,
-                        patch.v_degree,
-                        &patch.control_points,
-                        &patch.u_knots,
-                        &patch.v_knots,
-                    );
+                let Some(st) = active_analytic_solid(state) else {
+                    return Ok(tool_unsupported(
+                        name,
+                        "no evaluated solid is available to export",
+                        "call aether_apply_code_patch first; exporting a placeholder part is not supported",
+                    ));
+                };
+                let mut step_writer = StepPart21Writer::new(use_ap242);
+                step_writer.compile_brep_solid_to_stp_string(&st.solid)
+            };
+            #[cfg(feature = "occt")]
+            let stp_content: String = {
+                if !use_ap242 {
+                    return Ok(tool_unsupported(
+                        name,
+                        "the OCCT-mode workspace kernel exposes a single STEP channel (contract D16 #19: `write_step` \
+                         takes no flavour argument), so `use_ap242 = false` cannot be honoured",
+                        "pass use_ap242 = true; the trait channel is the only STEP authority in the OCCT-mode build",
+                    ));
                 }
-                (json!(iges.finish()), nurbs_patches.len(), rational, None)
+                String::from_utf8_lossy(&view.step).into_owned()
             };
 
-            let hlr_svg = AnalyticalHlrEngine::export_three_view_svg(solid);
-            let hlr_dxf = AnalyticalHlrEngine::export_three_view_dxf(solid);
-            let top_view = AnalyticalHlrEngine::project_view(solid, OrthoProjectionView::Top);
-            let top_view_dxf = hlr_projection_to_dxf(&top_view, "TOP_VIEW");
-
-            let mesh = tessellate_brep_solid(solid);
+            let mesh = view.mesh;
             let stl_str = export_ascii_stl(part_name, &mesh);
             let three_mf = base64::engine::general_purpose::STANDARD.encode(export_3mf_bytes(part_name, &mesh));
 
             let mut unavailable = Map::new();
-            if let Some(reason) = igs_unavailable {
-                unavailable.insert("igs".to_string(), json!(reason));
-            }
             unavailable.insert(
                 "sheetmetal_dxf".to_string(),
                 json!("the active solid carries no sheet-metal thickness / bend attributes, so a true flat pattern cannot be derived"),
             );
+
+            // IGES (NURBS type 128) and the analytical HLR views need the analytic `BRepSolid`.
+            // The OCCT-mode build has no such channel, so it reports them as explicitly
+            // unavailable with a reason instead of returning empty strings silently.
+            #[cfg(not(feature = "occt"))]
+            let (igs_content, igs_surface_count, igs_rational_count, hlr_svg, hlr_dxf, top_view_dxf, hlr_segments) = {
+                let Some(st) = active_analytic_solid(state) else {
+                    return Ok(tool_unsupported(
+                        name,
+                        "no evaluated solid is available to export",
+                        "call aether_apply_code_patch first; exporting a placeholder part is not supported",
+                    ));
+                };
+                let solid = &st.solid;
+                let nurbs_patches = solid.exact_brep.as_ref().map(exact_nurbs_patches).unwrap_or_default();
+                let (igs_value, igs_count, igs_rational) = if nurbs_patches.is_empty() {
+                    unavailable.insert(
+                        "igs".to_string(),
+                        json!("the kernel's IGES writer supports only NURBS surface entities (type 128); the active solid has no exact NURBS faces"),
+                    );
+                    (Value::Null, json!(0usize), json!(0usize))
+                } else {
+                    let mut iges = Iges53Exporter::new(part_name);
+                    let mut rational = 0usize;
+                    for (_face_id, patch) in &nurbs_patches {
+                        if patch.weights.iter().flatten().any(|w| (*w - 1.0).abs() > 1e-9) {
+                            rational += 1;
+                        }
+                        iges.add_nurbs_surface_128(
+                            patch.u_degree,
+                            patch.v_degree,
+                            &patch.control_points,
+                            &patch.u_knots,
+                            &patch.v_knots,
+                        );
+                    }
+                    (json!(iges.finish()), json!(nurbs_patches.len()), json!(rational))
+                };
+                let hlr_svg = AnalyticalHlrEngine::export_three_view_svg(solid);
+                let hlr_dxf = AnalyticalHlrEngine::export_three_view_dxf(solid);
+                let top_view = AnalyticalHlrEngine::project_view(solid, OrthoProjectionView::Top);
+                let top_view_dxf = hlr_projection_to_dxf(&top_view, "TOP_VIEW");
+                (
+                    igs_value,
+                    igs_count,
+                    igs_rational,
+                    json!(hlr_svg),
+                    json!(hlr_dxf),
+                    json!(top_view_dxf),
+                    json!(top_view.segments.len()),
+                )
+            };
+            #[cfg(feature = "occt")]
+            let (igs_content, igs_surface_count, igs_rational_count, hlr_svg, hlr_dxf, top_view_dxf, hlr_segments) = {
+                let analytic_reason = "requires the analytic B-Rep; the OCCT-mode workspace kernel (AutoKernel) \
+                                       exposes geometry only through GeometryKernelTrait (contract D10)";
+                unavailable.insert("igs".to_string(), json!(format!("IGES export {analytic_reason}")));
+                unavailable.insert(
+                    "hlr_svg".to_string(),
+                    json!(format!("the analytical HLR SVG {analytic_reason}")),
+                );
+                unavailable.insert(
+                    "hlr_dxf".to_string(),
+                    json!(format!("the analytical HLR DXF {analytic_reason}")),
+                );
+                unavailable.insert(
+                    "top_view_dxf".to_string(),
+                    json!(format!("the analytical top-view DXF {analytic_reason}")),
+                );
+                (
+                    Value::Null,
+                    Value::Null,
+                    Value::Null,
+                    Value::Null,
+                    Value::Null,
+                    Value::Null,
+                    Value::Null,
+                )
+            };
 
             let stp_bytes = stp_content.len();
             let igs_bytes = igs_content.as_str().map(str::len).unwrap_or(0);
             let payload = json!({
                 "part_name": part_name,
                 "ap242": use_ap242,
-                "solid": solid.name,
+                "solid": view.name,
                 "bundle": {
                     "stp": stp_content,
                     "igs": igs_content,
@@ -1553,7 +1884,7 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     "igs_bytes": igs_bytes,
                     "igs_nurbs_surfaces": igs_surface_count,
                     "igs_rational_patches": igs_rational_count,
-                    "hlr_segments": top_view.segments.len(),
+                    "hlr_segments": hlr_segments,
                     "stl_triangles": mesh.indices.len() / 3,
                 },
                 "unavailable": unavailable,
