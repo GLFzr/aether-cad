@@ -59,6 +59,7 @@ name = "aether-kernel"
 version = "0.1.0"
 dependencies = [
  "aether-contracts",
+ "aether-kernel-occt",
  "aether-math",
  "crc32fast",
  "nalgebra",

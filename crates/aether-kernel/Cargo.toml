@@ -11,6 +11,10 @@ description = "Hybrid analytical and polyhedral B-Rep geometric kernel and CAD f
 default = ["pure-rust-kernel"]
 pure-rust-kernel = []
 occt-sys = []
+# Opt-in OCCT authority (contract D14): the product path only gets `AutoKernel` when this feature
+# is on. Default builds must not link `cadrum` at all, so the dependency is optional and the whole
+# `auto_kernel` module is feature-gated in `src/lib.rs`.
+occt = ["dep:aether-kernel-occt"]
 
 [dependencies]
 aether-contracts = { path = "../aether-contracts" }
@@ -18,3 +22,4 @@ aether-math = { path = "../aether-math" }
 nalgebra.workspace = true
 serde.workspace = true
 crc32fast.workspace = true
+aether-kernel-occt = { path = "../aether-kernel-occt", optional = true }
