@@ -7,6 +7,12 @@ authors.workspace = true
 repository.workspace = true
 description = "CLI, HTTP/binary IPC server, and assembly verification apps for AETHER-CAD"
 
+# Opt-in OCCT authority (contract D14). This is the product-level switch that turns the
+# OCCT-backed `AutoKernel` path on; without it the default build is the pure-Rust kernel and no
+# `cadrum` is compiled or linked (plan §T10b1, four-level propagation).
+[features]
+occt = ["aether-kernel/occt", "aether-mcp/occt", "aether-lang/occt"]
+
 [dependencies]
 aether-contracts = { path = "../aether-contracts" }
 aether-math = { path = "../aether-math" }
