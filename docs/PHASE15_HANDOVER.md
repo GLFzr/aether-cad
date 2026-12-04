@@ -902,6 +902,15 @@ docs/evidence/plan_review/CADRUM_API_SURVEY.md（先查 API 是不是真的存�
 
 ## 12. 进度追踪表（接手代理必须每完成一个任务就更新）
 
+**怎么判断某任务其实已经做完了**（如果你是在中途接手）：
+```bash
+git log --oneline --grep='merge task/'          # 已合并的任务
+ls crates/aether-kernel-occt/src/ 2>/dev/null    # T1 是否已建
+ls docs/evidence/T*.log 2>/dev/null              # 哪些任务落了证据
+git worktree list                                # 有没有半成品 worktree
+```
+三个信号一致才算"已完成"：**merge commit 存在 + 证据日志存在 + 对应文件存在**。只有一部分 → 视为 `⚠️ PARTIAL`，先补齐再继续。
+
 | 任务 | 状态 | commit | 审查 | 备注 |
 |---|---|---|---|---|
 | T1 | ☐ 未开始 | | | |
