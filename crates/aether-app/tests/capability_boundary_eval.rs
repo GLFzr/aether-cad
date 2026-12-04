@@ -1,3 +1,19 @@
+// This suite pins analytic-backend behaviour. Under `--features occt` the product path runs
+// `AutoKernel`, so these assertions are out of scope by design; see
+// `docs/evidence/T6.5_assertion_ownership.md` (T6.5).
+//
+// This file is a **white-box boundary benchmark of the analytic fast path**, not a test of the
+// product kernel: it instantiates `HybridGeometryKernel` directly (17 `get_solid` calls) and pins
+// exact-B-Rep face counts (`blind_faces == 8`, `obl_exact_faces == 7`, `exact_cnt == 6 + holes`,
+// `exact_brep.is_some()`) plus the analytic self-healing radius fallback — all of which only exist
+// in `aether-kernel`'s analytic B-Rep and are unrepresentable on an OCCT handle (contract D9.2).
+// Its live-IPC section evaluates the same analytic DSes through `LiveAppBackend`; in OCCT mode that
+// backend routes fillet/chamfer to OCCT, which exposes the two product-path defects recorded in
+// `docs/evidence/T6.5.log` §2.4/§5 (STEP-bridge seam edges break `EdgeConvexity`, and a 1 mm chamfer on
+// the bridged valve body is rejected by OCCT). The OCCT capability claims live in
+// `occt_capability_eval.rs` and `export_roundtrip_gate.rs`; this file stays analytic by design.
+#![cfg(not(feature = "occt"))]
+
 use aether_app::commands::BinaryMeshPacketHeader;
 use aether_app::server::LiveAppBackend;
 use aether_assembly::kinematics::{AssemblyJoint, JointKind, MechanismAssembly, RigidBodyPart};

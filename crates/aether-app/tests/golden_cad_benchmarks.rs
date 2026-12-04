@@ -401,6 +401,14 @@ fn gold_10_3d_git_volumetric_diff_and_zero_copy_binary_ipc() {
     assert_eq!(hdr.has_ghost_mesh, 1);
 }
 
+// This test pins analytic-backend behaviour: it asserts the analytic-only HLR SVG/DXF export
+// channels answer 200. Under `--features occt` the product path runs `AutoKernel`, whose handles
+// carry no analytic B-Rep, so those two channels deliberately answer an explicit
+// `501 + reason` (T5.5 §3 D-E) instead of silently returning an empty 200; that assertion is out
+// of scope by design in OCCT mode. The rest of this test (evaluate / binary snapshot / STEP export)
+// still passes in OCCT mode and is covered there by `occt_mcp_smoke.rs` and
+// `export_roundtrip_gate.rs`. See `docs/evidence/T6.5_assertion_ownership.md` (T6.5).
+#[cfg(not(feature = "occt"))]
 #[test]
 fn gold_11_live_http_ipc_and_exact_step_export() {
     let backend = aether_app::server::LiveAppBackend::new();
