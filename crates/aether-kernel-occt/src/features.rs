@@ -18,6 +18,14 @@
 //!   (tolerance `1e-5` mm, contract D4.2/D12).
 //! * **D15.1 — no self-healing.** `apply_fillet` returns `(handle, None)` on success and passes
 //!   OCCT's `Err` text through untouched; the analytic backend is the only one that heals.
+//! * **An `Ok` from OCCT is still suspect** (handover §2.2 item 7, the same principle as contract
+//!   D4.3's shell no-op check, applied to T3b / T5.5-review P3). A rolling-ball fillet or chamfer
+//!   can self-intersect while OCCT still answers `Ok`: on a 100 x 80 x 6 plate with all twelve
+//!   convex edges filleted by `r >= 3.5`, OCCT returned bodies of ~62,000-77,000 mm^3 (the plate
+//!   is 48,000 mm^3), with a bounding box up to ~24 mm outside the plate and a broken single-shell
+//!   watertight proxy. Both entry points therefore re-check every `Ok` with three measured
+//!   invariants — see `ensure_feature_result_is_valid` — and refuse an invalid result with an
+//!   `"invalid fillet result"` / `"invalid chamfer result"` error instead of forwarding it.
 //! * **New handle per feature.** The base handle stays valid and unchanged; the result is stored
 //!   under a fresh id (`insert_new`), matching the analytic kernel's "produce a new version" shape.
 
@@ -34,6 +42,17 @@ const SHELL_BBOX_TOL_MM: f64 = 1e-5;
 /// Relative volume change below which an `Ok` shell result counts as a silent no-op (contract D4.3).
 const SHELL_NOOP_REL_TOL: f64 = 1e-6;
 
+/// Absolute tolerance, in mm, for "a fillet/chamfer keeps the input bounding box" (contract D12).
+const FEATURE_BBOX_TOL_MM: f64 = 1e-5;
+
+/// Relative volume tolerance for "a fillet/chamfer may only remove material" (T3b).
+const FEATURE_VOLUME_REL_TOL: f64 = 1e-9;
+
+/// Absolute volume slack, in mm^3, added to [`FEATURE_VOLUME_REL_TOL`] so rounding noise on a tiny
+/// body cannot reject a legal feature. 1 mm^3 is ~2e-5 of the smallest fixture here and still three
+/// orders of magnitude below the ~14,000+ mm^3 of material a self-intersecting fillet invents.
+const FEATURE_VOLUME_ABS_TOL_MM3: f64 = 1e-6;
+
 pub(crate) fn apply_fillet(
     kernel: &OcctKernel,
     base_handle: u64,
@@ -43,22 +62,32 @@ pub(crate) fn apply_fillet(
     if !radius_mm.is_finite() || radius_mm <= 0.0 {
         return Err(format!("apply_fillet: radius must be finite and > 0, got {radius_mm}"));
     }
-    let filleted = kernel.with_solid(base_handle, |solid| -> Result<Solid, String> {
-        // T4's semantic selector, evaluated on the very `Solid` the feature then modifies: the
-        // returned `u64`s are `Edge::id()`s of this instance and must not leave the borrow
-        // (contract D7.2/D1). An empty selection is already an `Err` (contract D15.5).
-        let edge_ids = selector::resolve_edges(solid, selector)?;
-        let edges: Vec<&Edge> = solid.iter_edge().filter(|edge| edge_ids.contains(&edge.id())).collect();
-        if edges.len() != edge_ids.len() {
-            return Err(format!(
-                "apply_fillet: the selector resolved {} edge id(s) but only {} still exist on this \
-                 solid; refusing to fillet a stale selection",
-                edge_ids.len(),
-                edges.len()
-            ));
-        }
-        solid.fillet_edges(radius_mm, edges).map_err(|error| error.to_string())
-    })??;
+    let (input_volume, input_bbox, input_watertight, filleted) =
+        kernel.with_solid(base_handle, |solid| -> Result<(f64, [DVec3; 2], bool, Solid), String> {
+            let input_volume = solid.volume();
+            let input_bbox = solid.bounding_box();
+            let input_watertight = is_watertight(solid);
+            // T4's semantic selector, evaluated on the very `Solid` the feature then modifies: the
+            // returned `u64`s are `Edge::id()`s of this instance and must not leave the borrow
+            // (contract D7.2/D1). An empty selection is already an `Err` (contract D15.5).
+            let edge_ids = selector::resolve_edges(solid, selector)?;
+            let edges: Vec<&Edge> = solid.iter_edge().filter(|edge| edge_ids.contains(&edge.id())).collect();
+            if edges.len() != edge_ids.len() {
+                return Err(format!(
+                    "apply_fillet: the selector resolved {} edge id(s) but only {} still exist on this \
+                     solid; refusing to fillet a stale selection",
+                    edge_ids.len(),
+                    edges.len()
+                ));
+            }
+            let filleted = solid
+                .fillet_edges(radius_mm, edges)
+                .map_err(|error| error.to_string())?;
+            Ok((input_volume, input_bbox, input_watertight, filleted))
+        })??;
+    // Handover §2.2 item 7: an `Ok` from OCCT is still suspect. A self-intersecting rolling ball is
+    // reported as `Ok` with an invalid body; refuse it instead of forwarding it (T3b / P3).
+    ensure_feature_result_is_valid("fillet", input_volume, input_bbox, input_watertight, &filleted)?;
     // Contract D15.1: OCCT never self-heals, so a success carries no warning; a failure above has
     // already been passed through as the raw `Fillet failed: …` text.
     Ok((kernel.insert_new(filleted), None))
@@ -75,23 +104,103 @@ pub(crate) fn apply_chamfer(
             "apply_chamfer: distance must be finite and > 0, got {distance_mm}"
         ));
     }
-    let chamfered = kernel.with_solid(base_handle, |solid| -> Result<Solid, String> {
-        // Same contract as `apply_fillet`: resolve on the instance being modified, inside the borrow.
-        let edge_ids = selector::resolve_edges(solid, selector)?;
-        let edges: Vec<&Edge> = solid.iter_edge().filter(|edge| edge_ids.contains(&edge.id())).collect();
-        if edges.len() != edge_ids.len() {
+    let (input_volume, input_bbox, input_watertight, chamfered) =
+        kernel.with_solid(base_handle, |solid| -> Result<(f64, [DVec3; 2], bool, Solid), String> {
+            let input_volume = solid.volume();
+            let input_bbox = solid.bounding_box();
+            let input_watertight = is_watertight(solid);
+            // Same contract as `apply_fillet`: resolve on the instance being modified, inside the borrow.
+            let edge_ids = selector::resolve_edges(solid, selector)?;
+            let edges: Vec<&Edge> = solid.iter_edge().filter(|edge| edge_ids.contains(&edge.id())).collect();
+            if edges.len() != edge_ids.len() {
+                return Err(format!(
+                    "apply_chamfer: the selector resolved {} edge id(s) but only {} still exist on this \
+                     solid; refusing to chamfer a stale selection",
+                    edge_ids.len(),
+                    edges.len()
+                ));
+            }
+            let chamfered = solid
+                .chamfer_edges(distance_mm, edges)
+                .map_err(|error| error.to_string())?;
+            Ok((input_volume, input_bbox, input_watertight, chamfered))
+        })??;
+    // Same "an Ok from OCCT is still suspect" invariant as the fillet (handover §2.2 item 7).
+    ensure_feature_result_is_valid("chamfer", input_volume, input_bbox, input_watertight, &chamfered)?;
+    Ok(kernel.insert_new(chamfered))
+}
+
+/// The single-closed-shell watertight proxy of contract D6.1, on a borrowed solid.
+///
+/// Same expression as [`crate::metrics::solid_metrics`]: `sew(iter_face(), 1e-6)`. It is a proxy,
+/// not a full watertightness definition; see contract D6.1 for its documented multi-shell false
+/// negative.
+fn is_watertight(solid: &Solid) -> bool {
+    Solid::sew(solid.iter_face(), 1e-6).is_ok()
+}
+
+/// Rejects an `Ok` fillet/chamfer whose own measured properties prove the geometry is invalid.
+///
+/// Handover §2.2 item 7 says every `Ok` from OCCT must be re-checked with an independent measured
+/// invariant; contract D4.3 does exactly that for the silent no-op shell, and T3b applies the same
+/// discipline to the two edge features. The measured defect (T5.5-review P3) is a rolling ball that
+/// does not fit the available material: on a 100 x 80 x 6 plate with all twelve convex edges
+/// filleted by `r >= 3.5`, OCCT answered `Ok` with a body of ~62,000-77,000 mm^3 (the plate is
+/// 48,000 mm^3) whose bounding box sticks up to ~24 mm outside the plate and whose single-shell
+/// watertight proxy is `false`.
+///
+/// The three invariants are:
+///
+/// 1. **No added material.** A fillet/chamfer of a convex edge only removes material, so
+///    `result.volume() <= input_volume * (1 + 1e-9) + 1e-6`. (A fillet on a *concave* edge adds
+///    material; that is outside this invariant's stated assumption, and outside every Phase 15A
+///    product path, whose default selector is `edges(convex)`.)
+/// 2. **No grown bounding box.** The result must stay inside the input box inflated by 1e-5 mm.
+///    `Solid::bounding_box()` is a tolerance-inflated loose box (contract D12), so equality is
+///    never safe and the tolerance is compared per side.
+/// 3. **No watertight regression.** When the input is one closed shell, the result must still be
+///    one: the same self-intersection breaks that shell. Inputs that already report `false` (the
+///    documented multi-shell false negative, contract D6.1) are not compared, so the proxy's known
+///    limitation cannot reject a legal feature.
+///
+/// `feature` is `"fillet"` or `"chamfer"` and appears verbatim in the error text.
+fn ensure_feature_result_is_valid(
+    feature: &str,
+    input_volume: f64,
+    input_bbox: [DVec3; 2],
+    input_watertight: bool,
+    result: &Solid,
+) -> Result<(), String> {
+    let result_volume = result.volume();
+    let volume_limit = input_volume * (1.0 + FEATURE_VOLUME_REL_TOL) + FEATURE_VOLUME_ABS_TOL_MM3;
+    if !result_volume.is_finite() || result_volume > volume_limit {
+        return Err(format!(
+            "invalid {feature} result: measured volume {result_volume:.6} mm^3 against the input \
+             volume {input_volume:.6} mm^3 (a {feature} of convex edges may only remove material); \
+             OCCT returned Ok for a self-intersecting {feature}; refusing to accept it"
+        ));
+    }
+    let result_bbox = result.bounding_box();
+    for axis in 0..3 {
+        let grew_low = result_bbox[0][axis] < input_bbox[0][axis] - FEATURE_BBOX_TOL_MM;
+        let grew_high = result_bbox[1][axis] > input_bbox[1][axis] + FEATURE_BBOX_TOL_MM;
+        if grew_low || grew_high {
             return Err(format!(
-                "apply_chamfer: the selector resolved {} edge id(s) but only {} still exist on this \
-                 solid; refusing to chamfer a stale selection",
-                edge_ids.len(),
-                edges.len()
+                "invalid {feature} result: the bounding box grew on axis {axis} \
+                 ([{:.7}, {:.7}] mm -> [{:.7}, {:.7}] mm); OCCT returned Ok for a self-intersecting \
+                 {feature}; refusing to accept it",
+                input_bbox[0][axis], input_bbox[1][axis], result_bbox[0][axis], result_bbox[1][axis]
             ));
         }
-        solid
-            .chamfer_edges(distance_mm, edges)
-            .map_err(|error| error.to_string())
-    })??;
-    Ok(kernel.insert_new(chamfered))
+    }
+    if input_watertight && !is_watertight(result) {
+        return Err(format!(
+            "invalid {feature} result: the input is a single closed shell but the result is not, so \
+             the {feature} broke the body; OCCT returned Ok for a self-intersecting {feature}; \
+             refusing to accept it"
+        ));
+    }
+    Ok(())
 }
 
 pub(crate) fn apply_shell(

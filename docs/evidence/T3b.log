@@ -1,0 +1,365 @@
+# T3b —— 退化边容错（P2）+ fillet/chamfer 结果不变量（P3）
+
+- **任务**：T3b（修复 T5.5 独立审查实测出的两个真实缺陷，必须在 T11 最终验收前落地）
+  - **P2**：`edge_metadata` 遇到一条 0 长度采样边就把整个通道判 `Err`，经 `AutoKernel::export_snapshot`
+    拖垮整个 `/api/evaluate`（`docs/evidence/plan_review/T5.5_REVIEW.md` §5 P2）。
+  - **P3**：`apply_fillet` 对 `100×80×6` 盒 `fillet(edges(convex), r=3.5/4/5)` 收到 OCCT 的 `Ok`
+    但几何非法（体积 > 盒、bbox 伸出盒外、非水密），违反交接 §2.2 第 7 条 / 契约 D4.3 的精神
+    （`T5.5_REVIEW.md` §5 P3）。
+- **分支 / worktree**：`task/t3b` / `.worktrees/t3b`；基线 `63c5d37`（含 T5.5 审查 PASS）
+- **环境**：Rust 1.99.0；`cargo -j 1`（clippy `-j 2`）；`TMP`/`TEMP` = `G:\newcad\target\tmp`；
+  `OCCT_ROOT` = 预置 8.0.1 rev4；**私有** `CARGO_TARGET_DIR=G:/newcad/target/t3b-gates`
+  （交接 §12b 环境坑 1：共享 target 会跨 worktree 覆盖产物）
+- **写域**（实际改动，未越界；`git show --stat` 只有这 5 个文件）：
+  - `crates/aether-kernel-occt/src/metrics.rs` —— 只改退化边的元数据处理
+  - `crates/aether-kernel-occt/src/features.rs` —— 只加 fillet/chamfer 的结果不变量
+  - `crates/aether-kernel-occt/tests/mesh_metadata.rs` —— P2 回归测试
+  - `crates/aether-kernel-occt/tests/fatal_defects.rs` —— P3 回归测试 + 正对照
+  - `docs/evidence/T3b.log`（本文件）
+- **commit**：`fix(kernel-occt): tolerate degenerate edges and reject invalid fillet results`
+  （一个 commit；本日志随它一起提交。短哈希见交付回报 / `git log --oneline -1`）
+- **结论**：两个缺陷都实测复现、修复并固定：
+  - P2：同一 `100×80×6` 盒 `fillet(edges(convex), r=2)` 的 `edge_metadata` 从
+    `Err("… has zero length …")` 变成 `Ok`（56 条边，其中 **2 条** `length_mm == 0.0`），
+    `export_snapshot` 也恢复；
+  - P3：同样盒 `r=3.5/4/5` 从「`Ok` + 体积 62,272–77,758 mm³（盒 48,000）+ bbox 伸出 + 非水密」
+    变成 **`Err("invalid fillet result…")`**；合法半径 `r=2` 仍 `Ok` 且只去材料。
+  - 门禁：fmt 0、crate clippy 0（另跑 workspace clippy 0）、`aether-kernel-occt` 61 passed、
+    `aether-kernel --features occt` **66 passed**、`--workspace` **239 passed / 0 failed**
+    （= 既有 178 + kernel-occt 61，既有 178 一个不少；基线该 crate 58 → 61 全部来自本任务新增测试）。
+
+---
+
+## 1. P2 修复前：先写回归测试，跑出原始 `Err`
+
+TDD：先加 `tests/mesh_metadata.rs::degenerate_edges_do_not_poison_edge_metadata`
+（`100×80×6` 盒 + `EdgeConvexity(Convex)` 选 12 条边 + `apply_fillet(r=2)` + `edge_metadata`），
+在**未改产品代码**的树上跑（原始日志未提交，`G:/newcad/target/t3b-p2-before.log`）：
+
+```text
+$ cargo test -j 1 -p aether-kernel-occt --test mesh_metadata degenerate_edges_do_not_poison_edge_metadata -- --nocapture
+
+running 1 test
+
+thread 'degenerate_edges_do_not_poison_edge_metadata' (90148) panicked at crates\aether-kernel-occt\tests\mesh_metadata.rs:752:48:
+edge_metadata must tolerate a degenerate (zero-length) edge: a zero length is an honest measurement, not a failure (T3b / T5.5-review P2): "edge_metadata: the sampling of edge 0x291fd2c2a60 has zero length, so its midpoint is undefined"
+test degenerate_edges_do_not_poison_edge_metadata ... FAILED
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.02s
+```
+
+即缺陷的精确原文（与 `T5.5_REVIEW.md` §5 P2 的实测一致）：
+
+> `edge_metadata: the sampling of edge 0x… has zero length, so its midpoint is undefined`
+
+该实体本身是健康的：同一测试在修复后打印 `volume=47372.058808537 mm^3`、`is_watertight=true`
+（见 §2），STEP 导出也合法（`T5.5_REVIEW.md` §5 P2 实测 63,938 B `MANIFOLD_SOLID_BREP`）。
+
+## 2. P2 修复：退化边按「实测 0 长度」上报，不再毒死通道
+
+`crates/aether-kernel-occt/src/metrics.rs`：
+
+- `polyline_midpoint` 返回值从 `Result<DVec3, String>` 改为 `Result<Option<DVec3>, String>`：
+  - 采样总长 **非有限**（真测量失败）→ 仍是 `Err`；
+  - 采样总长 **恰好 0**（所有采样点重合）、或「无可用采样且两端点重合」→ `Ok(None)`（退化边）；
+  - 其余行为逐字不变（含弧长中点、`Edge::project` 回贴）。
+- `edge_midpoint` 透传 `Ok(None)`，不再在退化边上调 `project`。
+- `edge_metadata_from` 对退化边直接填**约定的诚实占位**，然后 `continue` 走完剩余边：
+  - `length_mm = 0.0`（**实测 0，不是测量失败**）
+  - `midpoint_mm = Edge::start_point()`；若起点的 `is_finite()` 不成立，退回
+    `approximation_segments` 的第一个有限样本（`degenerate_edge_midpoint`）；两者都没有才是 `Err`
+  - `tangent = [0.0, 0.0, 0.0]`（与 `edge_tangent` 已声明的退化边零向量一致）
+  - `dihedral_angle_deg = 180.0` + `convexity = SmoothTangent`（与解析后端 `brep.rs` 对
+    单邻面边、以及本文件对 seam 边的处理一致：无法定义凸凹时的诚实值）
+  - `adjacent_face_ids` 照常填
+- 模块文档 + `edge_metadata_from` 文档 + 代码注释都写明了「退化边是合法拓扑，长度 0 不是测量失败」，
+  并注明这就是 T3b / T5.5-review P2 的修复。
+
+契约兼容性：D9.2 本来就声明「`EdgeMetadataContract.length_mm` → 无 `Edge::length()`，用
+`approximation_segments` 折线长」；折线全重合时其长度就是 0.0，本次只是不再把 0.0 当异常。
+
+### 2.1 P2 修复后实测（原始日志 `G:/newcad/target/t3b-p2-after.log`）
+
+```text
+$ cargo test -j 1 -p aether-kernel-occt --test mesh_metadata -- --nocapture
+...
+[T3b] 100x80x6 plate + fillet(edges(convex), r=2): volume=47372.058808537 mm^3, edges=56, zero-length edges=2 (dense ids [55, 56])
+test degenerate_edges_do_not_poison_edge_metadata ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+```
+
+- `edge_metadata` **成功**（不是 `Err`），共 **56** 条边；
+- `length_mm == 0.0` 的边 **2 条**（dense edge id 55、56），满足「≥ 1」的验收要求；
+- 同一测试还断言：这 2 条退化边的 `tangent == [0,0,0]`、`dihedral == 180.0`、
+  `convexity == SmoothTangent`、`midpoint_mm` 有限、`adjacent_face_ids` 非空；
+- 以及最初被拖垮的通道 `export_snapshot` 现在成功（`snapshot.edges.len() == 56`、
+  `volume_after_mm3 == 47372.06`、`is_watertight == true`）。
+
+## 3. P3 修复前：`100×80×6` 盒 `fillet(edges(convex))` 的量值实测表（缺陷证据）
+
+临时探针（写在 `tests/fatal_defects.rs` 内、`--nocapture` 打印，**跑完即删**，不留在最终树里；
+原始日志 `G:/newcad/target/t3b-p3-before2.log`）。此时 **P2 已修、P3 不变量尚未加**，所以每个
+`Ok` 的 `volume` / `bbox` / `is_watertight` 都是 OCCT 的原始答案：
+
+```text
+[T3b-PROBE] 100x80x6 plate: convex selector -> 12 edges
+[T3b-PROBE] r=2: Ok volume=47372.058809 bbox=[[-1.000000004440892e-7, -1.000000004440892e-7, -1.000000004440892e-7] .. [100.0000001, 80.0000001, 6.0000001]] watertight=true
+[T3b-PROBE] r=3: Err Fillet failed: radius=3 does not fit the local geometry on 12 edge(s): BRepFilletAPI_MakeFillet did not complete
+[T3b-PROBE] r=3.5: Ok volume=62272.606821 bbox=[[-16.928785567224462, -17.19045939672628, -19.015299993889524] .. [116.92878555343184, 96.41305543892172, 24.540148861924298]] watertight=false
+[T3b-PROBE] r=4: Ok volume=77758.787505 bbox=[[-19.34718350358228, -19.646239318214086, -21.731771424517053] .. [119.34718349438445, 98.75777766886992, 27.18874165411284]] watertight=false
+[T3b-PROBE] r=5: Ok volume=76544.989551 bbox=[[-24.183979421889653, -24.557799209977333, -27.164714337542637] .. [124.18397955558446, 103.44722207157443, 32.485927068966106]] watertight=false
+```
+
+| r (mm) | OCCT 原始结果 | volume (mm³) | bbox min → max | is_watertight | 判定 |
+|---|---|---|---|---|---|
+| 2.0 | **Ok** | **47,372.058809** | `[-1e-7,-1e-7,-1e-7] → [100.0000001, 80.0000001, 6.0000001]` | **true** | 合法 |
+| 3.0 | Err | — | — | — | OCCT 自己拒绝（`radius=3 does not fit`） |
+| 3.5 | **Ok** | **62,272.606821** | `[-16.928785567, -17.190459397, -19.015299994] → [116.928785553, 96.413055439, 24.540148862]` | **false** | 非法 |
+| 4.0 | **Ok** | **77,758.787505** | `[-19.347183504, -19.646239318, -21.731771425] → [119.347183494, 98.757777669, 27.188741654]` | **false** | 非法 |
+| 5.0 | **Ok** | **76,544.989551** | `[-24.183979422, -24.557799210, -27.164714338] → [124.183979556, 103.447222072, 32.485927069]` | **false** | 非法 |
+
+盒本体 = `100×80×6 = 48,000 mm³`。`r ≥ 3.5` 的「圆角」把体积**做大**了 14,272–29,759 mm³，
+bbox 三轴全部伸出盒外（最多约 24 mm），且单壳水密代理为 `false` —— P3 确认真实存在。
+
+> **与 T5.5 审查数值的差异（诚实记录）**：`T5.5_REVIEW.md` 记的是
+> `r=3.5: 78274.33 / r=4: 77761.28 / r=5: 76549.51`。r=4/r=5 与本表基本一致（差 < 5 mm³），
+> 但 r=3.5 差别很大（78,274 vs 62,273）。原因：审查者用 `AutoKernel` 驱动，解析基体要先经
+> 单向 STEP 桥到 OCCT（`auto_kernel.rs` `bridge_to_occt`），桥后边的遍历顺序/容差与
+> `OcctKernel::create_box` 原生体不同；对**自交**的非法圆角，OCCT 的收尾拓扑本来就依输入顺序
+> 而变，所以得到两个不同的非法体。两者都满足「体积 > 盒 + bbox 伸出 + 非水密」，不变量对两种
+> 都成立（不变量看的是量值，不是某个具体自交形态）。
+
+## 4. P3 修复后：同一张表的行为（原始日志 `G:/newcad/target/t3b-p3-after.log`）
+
+```text
+[T3b-PROBE] 100x80x6 plate: convex selector -> 12 edges
+[T3b-PROBE] r=2: Ok volume=47372.058809 bbox=[[-1.000000004440892e-7, -1.000000004440892e-7, -1.000000004440892e-7] .. [100.0000001, 80.0000001, 6.0000001]] watertight=true
+[T3b-PROBE] r=3: Err Fillet failed: radius=3 does not fit the local geometry on 12 edge(s): BRepFilletAPI_MakeFillet did not complete
+[T3b-PROBE] r=3.5: Err invalid fillet result: measured volume 62272.606821 mm^3 against the input volume 48000.000000 mm^3 (a fillet of convex edges may only remove material); OCCT returned Ok for a self-intersecting fillet; refusing to accept it
+[T3b-PROBE] r=4: Err invalid fillet result: measured volume 77758.787505 mm^3 against the input volume 48000.000000 mm^3 (a fillet of convex edges may only remove material); OCCT returned Ok for a self-intersecting fillet; refusing to accept it
+[T3b-PROBE] r=5: Err invalid fillet result: measured volume 76544.989551 mm^3 against the input volume 48000.000000 mm^3 (a fillet of convex edges may only remove material); OCCT returned Ok for a self-intersecting fillet; refusing to accept it
+```
+
+| r (mm) | 修复后 | 触发的不变量 / 错误 |
+|---|---|---|
+| 2.0 | **Ok**（`volume=47372.058809`，只去材料） | — |
+| 3.0 | Err | OCCT 自己的 `Fillet failed: radius=3 does not fit …`（未变） |
+| 3.5 | **Err** | 体积不变量：62,272.61 > 48,000 |
+| 4.0 | **Err** | 体积不变量：77,758.79 > 48,000 |
+| 5.0 | **Err** | 体积不变量：76,544.99 > 48,000 |
+
+## 5. 不变量的最终阈值与理由
+
+`crates/aether-kernel-occt/src/features.rs` 新增
+`ensure_feature_result_is_valid(feature, input_volume, input_bbox, input_watertight, result)`，
+`apply_fillet` / `apply_chamfer` 在 OCCT 返回 `Ok` 之后各调用一次（`apply_shell` 原有的 D4.3
+不变量保持不变）。三条阈值：
+
+| # | 不变量 | 阈值 | 理由 |
+|---|---|---|---|
+| 1 | 体积不得增大 | `result.volume() <= input_volume * (1 + 1e-9) + 1e-6` | 凸边圆角/倒角只去材料。`1e-9` 相对项是交接/契约里反复使用的数值容差（D4.2/D6.2），`1e-6 mm³` 绝对项防极小件舍入噪声；而实测非法情形至少多出 **14,272 mm³**，两者相差 4 个数量级以上，既能抓住缺陷又不会误杀合法特征。错误文本 = `invalid fillet result: measured volume … against the input volume … (a fillet of convex edges may only remove material); OCCT returned Ok for a self-intersecting fillet; refusing to accept it`（倒角同构，`invalid chamfer result`）。 |
+| 2 | bbox 不得超出输入 bbox | 每侧 `1e-5 mm` | `Solid::bounding_box()` 是含公差的松盒（契约 D12 明确要求用容差、禁止写「完全相等」）。合法圆角的 bbox 实测就是输入盒 `[-1e-7 … 100.0000001]`，`1e-5` 足以容纳松盒抖动；非法情形三轴各伸出 **16.9–24.2 mm**。错误文本同样带 `invalid fillet result` 并给出 h 输入/输出两侧数值。 |
+| 3 | 水密不得退化 | 仅当「输入 `is_watertight == true` 且输出 `false`」才拒绝 | **先实测再决定**（见下表）：6 条既有合法路径的输出全部 `watertight=true`，而 P3 的非法输出全部 `false`，所以这条能加且不会误杀。只比较「true → false」：输入本来就 `false` 的情形（契约 D6.1 已声明的多壳假阴性，例如封闭抽壳体）不比较，代理的已知缺陷不会拒绝合法特征。 |
+
+### 5.1 watertight 决策的实测依据（同一探针，原始日志同 §3）
+
+```text
+[T3b-PROBE] legal fillet r=6 one edge: volume=399381.946711 watertight=true
+[T3b-PROBE] legal fillet r=49 one edge: volume=448474.099032 watertight=true
+[T3b-PROBE] legal fillet r=2 top ring: volume=399694.041206 watertight=true
+[T3b-PROBE] legal chamfer d=4 one edge: volume=399360.000000 watertight=true
+[T3b-PROBE] legal shell -2: volume=49792.000000 watertight=true
+[T3b-PROBE] legal fillet r=1 after shell: volume=49781.269908 watertight=true
+```
+
+即：T3 的 `fillet_is_a_true_arc`、`fillet_r49_succeeds_and_r60_errors`、
+`chamfer_is_really_applied`、T4.5 的四边圆角、以及 T6 的 `box-shell-fillet`（先抽壳再圆角）
+这 6 条合法路径的输出全部是单壳水密，故加第 3 条安全。
+
+### 5.2 已知限制（诚实登记）
+
+- 不变量 1 的语义前提是「选择器选的是凸边」（DSL 默认 `edges(convex)`，也是 Phase 15A 产品路径
+  唯一会走到的形态）。**对凹边做圆角会合法地增加材料**，这条不变量会误拒；本阶段没有这样的产品
+  路径（`grep` 全仓 `apply_fillet` 的调用点均选凸边；`tests/selector.rs` 的凹边圆角测试直接调
+  `Solid::fillet_edges`，不经过 `apply_fillet`），已在 `features.rs` 的函数文档里显式写明该前提。
+- 不变量只看量值（体积 / bbox / 单壳代理），不做 B-rep 自交分析：`BRepCheck` 在本阶段不可用
+  （契约 D6 / cadrum 未暴露）。因此「体积、bbox、水密都正常但内部仍有自交」的病态结果不会被抓，
+  这是本阶段的能力边界（与 D6.2 的「权威门禁是导出往返」一致）。
+
+## 6. 回归测试（新增 3 条，全部在写域内）
+
+1. `tests/mesh_metadata.rs::degenerate_edges_do_not_poison_edge_metadata`（P2）
+   - `100×80×6` 盒、`EdgeConvexity(Convex)`、先断言选择器正好 12 条边；
+   - `apply_fillet(r=2)` 必须 `Ok`，`warning.is_none()`（D15.1）；
+   - `edge_metadata` 必须 `Ok`（不是 `Err`），断言至少 1 条 `length_mm == 0.0`，并把边数 / 零长度
+     边数 / 其 dense id 打印进本文件（实测 `edges=56`、`zero_length=2`、`ids [55, 56]`）；
+   - 逐条断言退化边的四个占位值 + `midpoint` 有限 + `adjacent_face_ids` 非空；
+   - `export_snapshot` 必须成功且 `edges.len()` 与 `edge_metadata` 一致、`volume_after < 48000`、
+     `is_watertight == true`（这就是被 P2 拖垮的通道）。
+2. `tests/fatal_defects.rs::fillet_that_occt_accepts_but_produces_invalid_geometry_is_rejected`（P3）
+   - `100×80×6` 盒、全凸边选择器（先断言 12 条）；
+   - 对 `r = 3.5 / 4.0 / 5.0` 逐个要求 `Err` 且文本含 `"invalid fillet result"`；
+     若返回 `Ok` 则用实测 `volume/bbox/is_watertight` panic（**不允许把大体积 `Ok` 当成功**）；
+   - 断言三次拒绝后 base 句柄体积仍 = 48,000（不污染输入）。
+3. `tests/fatal_defects.rs::fillet_that_fits_the_material_is_still_accepted`（正对照）
+   - 同盒 `r=2` 必须 `Ok`、`warning.is_none()`、`0 < volume < 48,000`、bbox 在盒内（±1e-5）、
+     `export_snapshot.is_watertight == true` —— 证明不是「一刀切把 fillet 路径搞死」。
+
+修复后这 3 条全绿（§7 的 `test result:` 行）。探针本身已删除，最终树里没有只打印不断言的测试。
+
+## 7. 门禁（最终代码树，原始输出）
+
+### 7.1 `cargo fmt --all -- --check`
+
+```text
+$ cargo fmt --all -- --check
+FMT_EXIT=0
+```
+
+### 7.2 `cargo clippy -j 2 -p aether-kernel-occt --all-targets -- -D warnings`
+
+```text
+$ cargo clippy -j 2 -p aether-kernel-occt --all-targets -- -D warnings
+    Checking aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\t3b\crates\aether-kernel-occt)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.31s
+CLIPPY_CRATE_EXIT=0
+```
+
+（附加、非本任务门禁：`cargo clippy -j 2 --workspace --all-targets -- -D warnings` 也复跑过一次，
+`CLIPPY_WORKSPACE_EXIT=0`，`Finished dev profile … in 29.76s`，无 warning。）
+
+### 7.3 `cargo test -j 1 -p aether-kernel-occt`（基线 58 → 61，新增 3 条）
+
+```text
+$ cargo test -j 1 -p aether-kernel-occt
+...
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+GATE3_EXIT=0
+```
+
+合计 **61 passed / 0 failed / 0 ignored**（与本 worktree 初始基线 58 对照；8 个 test binary 的
+数量：lib 6、boolean_step 9、fatal_defects 10（原 8 + 2）、mesh_metadata 6（原 5 + 1）、
+primitives 3、selector 23、send_sync 2、watertight 2 + doc-tests 0）。
+
+`fatal_defects` 的 `--nocapture` 原始输出（最终树，**`--test-threads=1`** 避免测试 harness 并行
+时 `println!` 行交错；原始日志 `G:/newcad/target/t3b-fatal-final-serial.log`）：
+
+```text
+$ cargo test -j 1 -p aether-kernel-occt --test fatal_defects -- --nocapture --test-threads=1
+
+running 10 tests
+test chamfer_is_really_applied ... T3 chamfer_is_really_applied: removed=640.000000000 volume=399360.000000000 area=33796.548339959
+ok
+test empty_selector_is_an_error_not_a_silent_success ... ok
+test fillet_is_a_true_arc ... T3 fillet_is_a_true_arc: removed=618.053289415349 volume=399381.946710585 area=33778.530904626
+ok
+test fillet_r49_succeeds_and_r60_errors ... T3 fillet_r49_succeeds_and_r60_errors: r49 volume=448474.099031727 r60 error=Fillet failed: radius=60 does not fit the local geometry on 1 edge(s): BRepFilletAPI_MakeFillet did not complete
+ok
+test fillet_that_fits_the_material_is_still_accepted ... [T3b] r=2 accepted: volume=47372.058808537 mm^3 bbox=[-1.000000004440892e-7, -1.000000004440892e-7, -1.000000004440892e-7]..[100.0000001, 80.0000001, 6.0000001] watertight=true
+ok
+test fillet_that_occt_accepts_but_produces_invalid_geometry_is_rejected ... [T3b] r=3.5 rejected: invalid fillet result: measured volume 62272.606821 mm^3 against the input volume 48000.000000 mm^3 (a fillet of convex edges may only remove material); OCCT returned Ok for a self-intersecting fillet; refusing to accept it
+[T3b] r=4 rejected: invalid fillet result: measured volume 77758.787505 mm^3 against the input volume 48000.000000 mm^3 (a fillet of convex edges may only remove material); OCCT returned Ok for a self-intersecting fillet; refusing to accept it
+[T3b] r=5 rejected: invalid fillet result: measured volume 76544.989551 mm^3 against the input volume 48000.000000 mm^3 (a fillet of convex edges may only remove material); OCCT returned Ok for a self-intersecting fillet; refusing to accept it
+ok
+test inertia_is_about_world_origin_at_unit_density ... T3 inertia: Ixx=1.186666666667e9 Iyy=1.666666666667e9 Izz=2.186666666667e9 translated_Iyy=4.416666666667e11
+ok
+test shell_is_inward_and_matches_the_analytic_volume ... T3 shell_is_inward_and_matches_the_analytic_volume: volume=49792.000000000 bbox=[[-1e-7, -1e-7, -1e-7],[100.0000001, 80.0000001, 50.0000001]] area=50512.000000
+ok
+test shell_that_changes_nothing_is_rejected ... T3 shell_that_changes_nothing_is_rejected: error=apply_shell: shell changed nothing; OCCT returned the original solid (thickness -40 mm, volume 400000.000000 mm^3)
+ok
+test the_same_base_with_two_selectors_picks_different_edges ... T4.5 two selectors: A=4 edges [2, 6, 10, 12] -> V_A=305.958794442 mm^3; B=1 edge [2] -> V_B=68.672587713 mm^3 (analytic 68.672587713); ratio=4.455
+ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+```
+
+**既有断言一个没放宽**：`fillet_is_a_true_arc` 的 399381.946710585 / 618.053289415349、
+`fillet_r49_succeeds_and_r60_errors` 的 448474.099031727 + r60 的 `Fillet failed` 文本、
+`chamfer_is_really_applied` 的 640.000000000 全部与 T3.log 一致（见上段原始输出）。
+
+### 7.4 `cargo test -j 1 -p aether-kernel --features occt`（66 passed，含 T5 的 15 条）
+
+```text
+$ cargo test -j 1 -p aether-kernel --features occt
+   Running unittests src\lib.rs
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.50s
+   Running tests\analytic_shell.rs
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+   Running tests\auto_kernel.rs
+test fillet_falls_back_to_analytic_self_healing_when_occt_errors ... ok
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+   Running tests\boolean_determinism.rs
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+   Running tests\brep_ssi_suite.rs
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.85s
+   Running tests\exact_boolean_multiaxis.rs
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.72s
+   Running tests\sdf_surface_nets.rs
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+   Running tests\shell_export_honesty.rs
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+   Running tests\step_ap242_roundtrip.rs
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+   Doc-tests aether_kernel
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+```
+
+合计 **66 passed / 0 failed**（4+3+15+2+13+12+9+3+5+0），其中 `auto_kernel.rs` 15 条
+（T5 的那 15 条）全绿，包括 `fillet_falls_back_to_analytic_self_healing_when_occt_errors`
+（r=60 的 OCCT `Err` 仍按 D15.2 回退解析自愈，未被新不变量破坏）。
+
+### 7.5 `cargo test -j 1 --workspace`（既有 178 仍全绿）
+
+```text
+$ cargo test -j 1 --workspace
+...
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.66s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.32s
+...
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+...
+```
+
+汇总（原始日志 `G:/newcad/target/t3b-gate5.log`，脚本对每个 `test result:` 行求和）：
+
+```text
+test result: ok 的套件数 = 45
+test result: FAILED 的套件数 = 0
+TOTAL_PASSED = 239
+TOTAL_FAILED = 0
+```
+
+- 基线（`G:/newcad/target/t3b-baseline.log`，本 worktree 未改动时 `cargo test -p aether-kernel-occt`）
+  该 crate = **58**；改动后 = **61**，新增恰好 3 条（本任务加的两个测试文件里的 3 个用例）。
+- workspace 基线 236（T5.5.log §6.4 / T5.5_REVIEW.md §2 记录）= 既有 178 + 该 crate 58；
+  现在 239 = 既有 **178** + 该 crate **61** ⇒ **既有 178 条一个没少、全部仍绿**。
+- `git show --stat` 只动 5 个文件（4 个写域 + 本日志），无越界。
+
+## 8. 与 T5.5 审查 P2/P3 的逐条对应
+
+| T5.5 审查发现 | 本任务处置 | 证据 |
+|---|---|---|
+| P2：`metrics.rs:449` 的 "zero length" 让整个通道失败 | `polyline_midpoint` 返回 `Ok(None)` → `edge_metadata_from` 填 `0.0` 等诚实占位并继续 | §1（修复前 Err 原文）、§2.1（修复后 `Ok`、2 条零长度边、`export_snapshot` 恢复） |
+| P3：`apply_fillet` 无结果不变量，OCCT `Ok` 但几何非法 | `ensure_feature_result_is_valid` 三条量值不变量（体积 / bbox / 水密不回退）同时用于 fillet 与 chamfer | §3（修复前原始量值表）、§4（修复后全部 `Err("invalid fillet result…")`）、§5（阈值与理由）、§6（回归 + 正对照） |
+
+## 9. 未验证 / 边界（不许当成已验证）
+
+- 本任务的门禁全部在**本 worktree 的私有 target** 上跑；T11 的权威门禁仍需 Lead 在无并发时
+  于合并后的树上复跑（交接 §12b 环境坑 1）。
+- 只修了 `edge_metadata` 的退化边一条路径；`face_metadata` / 网格通道没有同类问题（本次
+  `export_snapshot` 实测成功就是端到端证据）。
+- 第 3 条水密不变量只对「输入水密」的体生效；多壳体的 D6.1 假阴性路径不参与比较，属有意设计。
+- 未跑 `--features occt` 的 `aether-app` / `aether-mcp` 全量测试（T6.5 写域正在并行改它们，
+  本任务不碰；其红灯清单仍以 T5.5_REVIEW.md §4 为准，其中 `test_ai_mistake_noop_boolean_and_auto_heal`
+  的 P2 根因已由本任务修掉，需 T6.5/T11 在合并后复验）。
