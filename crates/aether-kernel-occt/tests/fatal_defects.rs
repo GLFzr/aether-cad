@@ -18,7 +18,8 @@
 //! and the base handle must stay valid after every feature (handle table, contract D1).
 
 use aether_contracts::{
-    EdgeConvexityTag, GeometryKernelTrait, SemanticPredicateContract, SemanticSelectorContract, TopologyDomain,
+    ConstructiveOpKind, EdgeConvexityTag, GeometryKernelTrait, SemanticPredicateContract, SemanticSelectorContract,
+    SourceSpanContract, TopologyDomain,
 };
 use aether_kernel_occt::OcctKernel;
 
@@ -110,6 +111,136 @@ fn empty_face_selector() -> SemanticSelectorContract {
             radius_mm: 1.0,
         },
     }
+}
+
+/// Selects all twelve convex edges of a box: the DSL's default `fillet` target (`edges(convex)`).
+///
+/// This is the selector T5.5-review P2/P3 measured with, and the one the product path
+/// (`evaluator.rs`'s `fillet` arm) uses when no explicit target is given.
+fn all_convex_edges_selector() -> SemanticSelectorContract {
+    SemanticSelectorContract {
+        domain: TopologyDomain::Edges,
+        predicate: SemanticPredicateContract::EdgeConvexity(EdgeConvexityTag::Convex),
+    }
+}
+
+/// A source span for snapshot calls that do not care about the caller's source position.
+fn test_span() -> SourceSpanContract {
+    SourceSpanContract {
+        start_byte: 0,
+        end_byte: 0,
+        start_line: 1,
+        start_col: 1,
+        end_line: 1,
+        end_col: 1,
+    }
+}
+
+#[test]
+fn fillet_that_occt_accepts_but_produces_invalid_geometry_is_rejected() {
+    // T5.5-review P3 (fixed by T3b). A 100 x 80 x 6 plate is 48,000 mm^3; its twelve convex edges
+    // are filleted together. r = 2 fits, but a larger rolling ball does not, and OCCT still answers
+    // **Ok** with invalid geometry. Measured on this branch **before** the result invariants existed
+    // (`docs/evidence/T3b.log` §3, raw `--nocapture` output):
+    //
+    //   r=3.5: Ok volume=62272.606821  bbox=[-16.928785567,-17.190459397,-19.015299994]
+    //                                     .. [116.928785553, 96.413055439, 24.540148862]  watertight=false
+    //   r=4.0: Ok volume=77758.787505  bbox=[-19.347183504,-19.646239318,-21.731771425]
+    //                                     .. [119.347183494, 98.757777669, 27.188741654]  watertight=false
+    //   r=5.0: Ok volume=76544.989551  bbox=[-24.183979422,-24.557799210,-27.164714338]
+    //                                     .. [124.183979556, 103.447222072, 32.485927069]  watertight=false
+    //
+    // Handover §2.2 item 7 and the spirit of contract D4.3: an `Ok` from OCCT is still suspect, so
+    // `apply_fillet` must re-check the measured result and refuse it instead of forwarding it.
+    let kernel = OcctKernel::new();
+    let base = kernel.create_box(100.0, 80.0, 6.0, "plate").unwrap();
+    let selector = all_convex_edges_selector();
+    let selected = kernel
+        .query_selector(base, &selector)
+        .expect("the convex-edge selector must resolve on a 100x80x6 plate");
+    assert_eq!(
+        selected.len(),
+        12,
+        "a box has 12 convex edges (T4's two-sided probe), got {selected:?}"
+    );
+
+    for radius in [3.5_f64, 4.0, 5.0] {
+        match kernel.apply_fillet(base, &selector, radius, "invalid-fillet") {
+            Err(message) => {
+                assert!(
+                    message.contains("invalid fillet result"),
+                    "r = {radius} self-intersects on the 6 mm plate; the refusal must name the \
+                     invalid fillet result, got: {message}"
+                );
+                println!("[T3b] r={radius} rejected: {message}");
+            }
+            Ok((handle, _)) => {
+                // The defect was exactly this: an `Ok` with a volume LARGER than the plate. Never
+                // let it through; fail loudly with the measured body instead of accepting it.
+                let metrics = kernel.solid_metrics(handle).unwrap();
+                panic!(
+                    "OCCT returned Ok for r = {radius} on a 48,000 mm^3 plate: handle {handle} has \
+                     volume {} mm^3, bbox {:?}..{:?}, is_watertight={}; handover §2.2 item 7 forbids \
+                     forwarding an unverified Ok",
+                    metrics.volume_mm3, metrics.bbox_min_mm, metrics.bbox_max_mm, metrics.is_watertight
+                );
+            }
+        }
+    }
+
+    // None of the three rejected fillets may have mutated or replaced the base handle.
+    assert_rel_eq(
+        kernel.solid_metrics(base).unwrap().volume_mm3,
+        48_000.0,
+        1e-12,
+        "base plate volume after three rejected fillets",
+    );
+}
+
+#[test]
+fn fillet_that_fits_the_material_is_still_accepted() {
+    // Positive control for the invariant above: r = 2 fits a 6 mm plate (2 + 2 < 6), so the very
+    // same selector must still be accepted, only remove material, stay inside the plate and keep
+    // one closed shell. Without this control a blanket `Err` for every fillet would also be green.
+    let kernel = OcctKernel::new();
+    let base = kernel.create_box(100.0, 80.0, 6.0, "plate").unwrap();
+    let selector = all_convex_edges_selector();
+
+    let (filleted, warning) = kernel
+        .apply_fillet(base, &selector, 2.0, "fillet-r2")
+        .expect("r = 2 fits a 6 mm plate, so the result invariants must accept it");
+    assert!(
+        warning.is_none(),
+        "the OCCT backend never self-heals, so a success carries no warning (contract D15.1), got {warning:?}"
+    );
+
+    let metrics = kernel.solid_metrics(filleted).unwrap();
+    assert!(
+        metrics.volume_mm3 > 0.0 && metrics.volume_mm3 < 48_000.0,
+        "a legal r = 2 fillet only removes material from the 48,000 mm^3 plate, got {:.9} mm^3",
+        metrics.volume_mm3
+    );
+    for (axis, size) in [100.0_f64, 80.0, 6.0].into_iter().enumerate() {
+        assert!(
+            metrics.bbox_min_mm[axis] >= -BBOX_TOL_MM && metrics.bbox_max_mm[axis] <= size + BBOX_TOL_MM,
+            "a legal fillet stays inside the plate on axis {axis}, got bbox {:?}..{:?}",
+            metrics.bbox_min_mm,
+            metrics.bbox_max_mm
+        );
+    }
+
+    // The `AutoKernel` path the P2 defect took down: a snapshot must still be exportable.
+    let snapshot = kernel
+        .export_snapshot(filleted, 1, "fillet-r2", ConstructiveOpKind::Fillet, test_span())
+        .expect("the legal fillet result must still export a snapshot");
+    assert!(
+        snapshot.is_watertight,
+        "a legal r = 2 fillet on a plate is still one closed shell (measured watertight=true)"
+    );
+    println!(
+        "[T3b] r=2 accepted: volume={:.9} mm^3 bbox={:?}..{:?} watertight={}",
+        metrics.volume_mm3, metrics.bbox_min_mm, metrics.bbox_max_mm, snapshot.is_watertight
+    );
 }
 
 #[test]

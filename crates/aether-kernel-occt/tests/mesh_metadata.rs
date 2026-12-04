@@ -102,6 +102,28 @@ fn all_faces_selector() -> Sel {
     }
 }
 
+/// Selector that matches every convex edge: the DSL's default `fillet`/`chamfer` selector
+/// (`edges(convex)`), so the regression test below drives the product path instead of a
+/// hand-picked edge.
+fn all_convex_edges_selector() -> Sel {
+    Sel {
+        domain: TopologyDomain::Edges,
+        predicate: P::EdgeConvexity(EdgeConvexityTag::Convex),
+    }
+}
+
+/// The source span used by snapshot calls that do not care about the caller's source position.
+fn test_span() -> SourceSpanContract {
+    SourceSpanContract {
+        start_byte: 0,
+        end_byte: 0,
+        start_line: 1,
+        start_col: 1,
+        end_line: 1,
+        end_col: 1,
+    }
+}
+
 /// Signed polyhedral volume of a triangle soup, by the divergence theorem.
 ///
 /// cadrum winds every triangle consistently with the outward face normal (`CADRUM_API_SURVEY.md`
@@ -686,5 +708,118 @@ fn export_snapshot_works_for_an_occt_solid() {
         snapshot.edges.len(),
         snapshot.is_watertight,
         snapshot.execution_time_ms
+    );
+}
+
+#[test]
+fn degenerate_edges_do_not_poison_edge_metadata() {
+    // T3b / T5.5-review P2. A 100 x 80 x 6 plate with every convex edge filleted by r = 2 is a
+    // healthy solid (volume 47,372.06 mm^3 < the 48,000 mm^3 plate, watertight), but OCCT's fillet
+    // result contains at least one **zero-length edge**. Before the fix, `edge_metadata` turned that
+    // single degenerate edge into `Err("the sampling of edge 0x... has zero length")` for the whole
+    // channel, and `export_snapshot` -> `AutoKernel` dragged the failure into `/api/evaluate`.
+    //
+    // Contract D9.2 already says the length is a polyline estimate with no `Edge::length()`; a
+    // degenerate edge (two coincident endpoints) legitimately measures 0.0. Zero is a measured
+    // value, not a measurement failure, so the channel must report it and keep going.
+    let kernel = OcctKernel::new();
+    let base = kernel.create_box(BOX[0], BOX[1], 6.0, "plate").unwrap();
+    let selector = all_convex_edges_selector();
+    let selected = kernel
+        .query_selector(base, &selector)
+        .expect("the convex-edge selector must resolve on a 100x80x6 box");
+    assert_eq!(
+        selected.len(),
+        12,
+        "a box has 12 convex edges (T4's two-sided probe), got {selected:?}"
+    );
+
+    let (filleted, warning) = kernel
+        .apply_fillet(base, &selector, 2.0, "fillet-r2")
+        .expect("r = 2 fits a 6 mm plate (r + r < 6), so the legal fillet must stay accepted");
+    assert!(
+        warning.is_none(),
+        "the OCCT backend never self-heals: success carries no warning (contract D15.1)"
+    );
+
+    let metrics = kernel.solid_metrics(filleted).unwrap();
+    assert!(
+        metrics.volume_mm3 > 0.0 && metrics.volume_mm3 < 48_000.0,
+        "a legal 2 mm fillet on a 48,000 mm^3 plate only removes material, got {:.9} mm^3",
+        metrics.volume_mm3
+    );
+
+    let edges = kernel.edge_metadata(filleted).expect(
+        "edge_metadata must tolerate a degenerate (zero-length) edge: a zero length is an honest \
+         measurement, not a failure (T3b / T5.5-review P2)",
+    );
+    let zero_length: Vec<_> = edges.iter().filter(|edge| edge.length_mm == 0.0).collect();
+    println!(
+        "[T3b] 100x80x6 plate + fillet(edges(convex), r=2): volume={:.9} mm^3, edges={}, \
+         zero-length edges={} (dense ids {:?})",
+        metrics.volume_mm3,
+        edges.len(),
+        zero_length.len(),
+        zero_length.iter().map(|edge| edge.edge_id).collect::<Vec<_>>()
+    );
+    assert!(
+        !zero_length.is_empty(),
+        "the fillet result must contain at least one zero-length edge (the case that used to kill \
+         the channel); got {} edges and none with length 0.0",
+        edges.len()
+    );
+    for edge in &zero_length {
+        // Contract D9.2's honest fallbacks for an edge whose tangent/convexity are undefined:
+        // the zero vector is already the documented answer of `edge_tangent` for a fully degenerate
+        // edge, and 180 deg / `SmoothTangent` is the same pair the analytic backend reports for an
+        // edge it cannot classify (`brep.rs`, one-adjacent-face edges).
+        assert_eq!(
+            edge.tangent,
+            [0.0, 0.0, 0.0],
+            "a degenerate edge has no direction, so its tangent is the zero vector (edge {})",
+            edge.edge_id
+        );
+        assert_eq!(
+            edge.dihedral_angle_deg, 180.0,
+            "a degenerate edge is reported at the tangent-smooth exterior angle 180.0, edge {}",
+            edge.edge_id
+        );
+        assert_eq!(
+            edge.convexity,
+            EdgeConvexityTag::SmoothTangent,
+            "a degenerate edge is reported SmoothTangent, edge {}",
+            edge.edge_id
+        );
+        assert!(
+            edge.midpoint_mm.iter().all(|value| value.is_finite()),
+            "the degenerate edge's midpoint must still be a finite point, got {:?} (edge {})",
+            edge.midpoint_mm,
+            edge.edge_id
+        );
+        assert!(
+            !edge.adjacent_face_ids.is_empty(),
+            "the degenerate edge still reports its adjacent faces, edge {}",
+            edge.edge_id
+        );
+    }
+
+    // The channel the review actually saw fail: `export_snapshot` is what `AutoKernel` forwards to
+    // `/api/evaluate`. It must now survive the degenerate edge as well.
+    let snapshot = kernel
+        .export_snapshot(filleted, 1, "fillet-r2", ConstructiveOpKind::Fillet, test_span())
+        .expect("export_snapshot must survive the degenerate edge too (T3b / T5.5-review P2)");
+    assert_eq!(
+        snapshot.edges.len(),
+        edges.len(),
+        "the snapshot's edge list must match edge_metadata's"
+    );
+    assert!(
+        snapshot.is_watertight,
+        "the legal 2 mm fillet result is a closed single shell (measured watertight=true)"
+    );
+    assert!(
+        snapshot.volume_after_mm3 > 0.0 && snapshot.volume_after_mm3 < 48_000.0,
+        "snapshot volume_after must be the filleted plate, got {:.9}",
+        snapshot.volume_after_mm3
     );
 }

@@ -76,6 +76,14 @@ fn inertia_row_major(m: DMat3) -> [[f64; 3]; 3] {
 // * `EdgeMetadataContract.midpoint_mm`: the arc-length midpoint of the same polyline, **snapped onto
 //   the true curve with `Edge::project`** (the same fix T4 documented in `T4.log` §13.5: on a curved
 //   edge the chord midpoint can sit ~0.1 mm inside the solid).
+// * **A degenerate edge is reported, not rejected** (T3b / T5.5-review P2). A legal topological edge
+//   whose two endpoints coincide — OCCT leaves such zero-length edges where two fillet faces meet —
+//   has a sampled length of exactly `0.0`: a **measured zero**, not a failed measurement. Its
+//   `length_mm` is `0.0`, its `midpoint_mm` the (coincident) start point, its `tangent` the zero
+//   vector (the same honest answer `edge_tangent` already gives for an edge with no direction) and
+//   its `dihedral_angle_deg`/`convexity` the tangent-smooth `180.0`/`SmoothTangent` pair the analytic
+//   backend also reports for an edge it cannot classify (`brep.rs`, one-adjacent-face edges). Failing
+//   the whole channel on one such edge used to abort `export_snapshot` and `/api/evaluate`.
 // * `EdgeMetadataContract.dihedral_angle_deg` / `convexity`: cadrum has no dihedral query. The
 //   verdict comes from T4's public two-sided `contains` probe
 //   ([`crate::selector::probe_edge_convexity`]); the angle is reported in the **exterior** convention
@@ -218,6 +226,10 @@ pub(crate) fn face_metadata_from(
 /// `face_index` / `edge_index` are T1's dense remappings for the same handle version, so
 /// `edge_id` and `adjacent_face_ids` are the exact ids a `Faces`/`Edges`-domain
 /// [`crate::selector::query_selector`] would return (contract D7.3).
+///
+/// A degenerate (zero-length) edge does **not** fail the channel: it is reported with
+/// `length_mm == 0.0` and the honest fallbacks documented in the module header (T3b /
+/// T5.5-review P2). Only a genuinely unreadable edge (non-finite geometry) is an error.
 pub(crate) fn edge_metadata_from(
     solid: &Solid,
     face_index: &FaceIndex,
@@ -239,7 +251,22 @@ pub(crate) fn edge_metadata_from(
             .iter()
             .map(|&face_id| dense_face_id(face_index, face_id))
             .collect::<Result<Vec<u32>, String>>()?;
-        let midpoint = edge_midpoint(edge, tessellation)?;
+        // A degenerate edge (coincident endpoints, e.g. the zero-length edge an OCCT fillet leaves
+        // where two fillet faces meet) has no measurable midpoint, tangent or dihedral. That is a
+        // property of the edge, not a failure of the channel: report the honest placeholders and
+        // keep walking the remaining edges (T3b / T5.5-review P2).
+        let Some(midpoint) = edge_midpoint(edge, tessellation)? else {
+            metadata.push(EdgeMetadataContract {
+                edge_id,
+                length_mm: 0.0,
+                midpoint_mm: degenerate_edge_midpoint(edge, tessellation)?.to_array(),
+                tangent: [0.0; 3],
+                dihedral_angle_deg: 180.0,
+                convexity: EdgeConvexityTag::SmoothTangent,
+                adjacent_face_ids,
+            });
+            continue;
+        };
         let length_mm = edge_polyline_length(edge, tessellation)?;
         let tangent = edge_tangent(edge, midpoint);
         let (dihedral_angle_deg, convexity) = match adjacent_faces.len() {
@@ -414,8 +441,14 @@ fn edge_polyline(edge: &Edge, tessellation: Tessellation) -> Vec<DVec3> {
 /// midpoint of a curved edge can lie inside the material (0.095 mm at r = 12), so the candidate is
 /// projected back onto the curve with `Edge::project`. The function is re-implemented here because
 /// the selector's version is private and this task must not modify `selector.rs`.
-fn edge_midpoint(edge: &Edge, tessellation: Tessellation) -> Result<DVec3, String> {
-    let candidate = polyline_midpoint(edge, tessellation)?;
+///
+/// `Ok(None)` means the edge is **degenerate**: its sampling has zero total length, so it has no
+/// measurable midpoint. That is a legitimate result for a legal topological edge with coincident
+/// endpoints, not an error (see the module docs, T3b / T5.5-review P2).
+fn edge_midpoint(edge: &Edge, tessellation: Tessellation) -> Result<Option<DVec3>, String> {
+    let Some(candidate) = polyline_midpoint(edge, tessellation)? else {
+        return Ok(None);
+    };
     let (on_curve, _) = edge.project(candidate);
     if !on_curve.is_finite() {
         return Err(format!(
@@ -423,17 +456,26 @@ fn edge_midpoint(edge: &Edge, tessellation: Tessellation) -> Result<DVec3, Strin
             edge.id()
         ));
     }
-    Ok(on_curve)
+    Ok(Some(on_curve))
 }
 
 /// Arc-length midpoint of the polyline, falling back to the endpoints' average when the curve could
 /// not be sampled (straight edges are exact either way).
-fn polyline_midpoint(edge: &Edge, tessellation: Tessellation) -> Result<DVec3, String> {
+///
+/// `Ok(None)` reports a **degenerate edge**: the samples all coincide, so their total length is
+/// exactly zero and no midpoint exists. This is returned instead of an `Err` so one zero-length
+/// edge cannot abort the whole `edge_metadata` channel (T3b / T5.5-review P2).
+fn polyline_midpoint(edge: &Edge, tessellation: Tessellation) -> Result<Option<DVec3>, String> {
     let points = edge_polyline(edge, tessellation);
     if points.len() < 2 {
         let (start, end) = (edge.start_point(), edge.end_point());
         if start.is_finite() && end.is_finite() {
-            return Ok((start + end) * 0.5);
+            // Zero chord distance with no usable sampling is the same degenerate case: the two
+            // endpoints are the same point, so there is no direction and no midpoint to measure.
+            if (end - start).length() == 0.0 {
+                return Ok(None);
+            }
+            return Ok(Some((start + end) * 0.5));
         }
         return Err(format!(
             "edge_metadata: edge {:#x} produced no usable curve sampling, so its midpoint is undefined",
@@ -444,11 +486,15 @@ fn polyline_midpoint(edge: &Edge, tessellation: Tessellation) -> Result<DVec3, S
     for pair in points.windows(2) {
         total += (pair[1] - pair[0]).length();
     }
-    if !total.is_finite() || total <= 0.0 {
+    if !total.is_finite() {
         return Err(format!(
-            "edge_metadata: the sampling of edge {:#x} has zero length, so its midpoint is undefined",
+            "edge_metadata: the sampling of edge {:#x} has a non-finite length, so its midpoint is undefined",
             edge.id()
         ));
+    }
+    if total == 0.0 {
+        // Every sample is the same point: a measured zero length, not a measurement failure.
+        return Ok(None);
     }
     let half = total * 0.5;
     let mut walked = 0.0_f64;
@@ -456,14 +502,37 @@ fn polyline_midpoint(edge: &Edge, tessellation: Tessellation) -> Result<DVec3, S
         let segment = (pair[1] - pair[0]).length();
         if segment > 0.0 && walked + segment >= half {
             let fraction = (half - walked) / segment;
-            return Ok(pair[0] + (pair[1] - pair[0]) * fraction);
+            return Ok(Some(pair[0] + (pair[1] - pair[0]) * fraction));
         }
         walked += segment;
     }
     points
         .last()
         .copied()
+        .map(Some)
         .ok_or_else(|| format!("edge_metadata: cannot locate the midpoint of edge {:#x}", edge.id()))
+}
+
+/// Position reported for a degenerate edge (zero sampled length).
+///
+/// A degenerate edge's two endpoints coincide by definition, so `Edge::start_point` **is** its
+/// midpoint. If cadrum cannot produce a finite start point either, the first finite sample of the
+/// same polyline is used; only when both are unavailable does this become an error (a genuinely
+/// unreadable edge, not a zero-length one).
+fn degenerate_edge_midpoint(edge: &Edge, tessellation: Tessellation) -> Result<DVec3, String> {
+    let start = edge.start_point();
+    if start.is_finite() {
+        return Ok(start);
+    }
+    edge_polyline(edge, tessellation)
+        .into_iter()
+        .find(|point| point.is_finite())
+        .ok_or_else(|| {
+            format!(
+                "edge_metadata: degenerate edge {:#x} has neither a finite start point nor a finite curve sample, so its midpoint is undefined",
+                edge.id()
+            )
+        })
 }
 
 /// Summed chord length of the edge's tessellated polyline (contract D9.2: cadrum has no `length()`).
