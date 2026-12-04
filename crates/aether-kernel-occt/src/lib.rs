@@ -100,6 +100,19 @@ impl OcctKernel {
         Ok(f(solid))
     }
 
+    /// Runs `f` with two solids borrowed under one table lock (booleans need both operands at once).
+    pub(crate) fn with_two_solids<T>(
+        &self,
+        ha: u64,
+        hb: u64,
+        f: impl FnOnce(&Solid, &Solid) -> T,
+    ) -> Result<T, String> {
+        let table = self.table();
+        let a = table.get(&ha).ok_or_else(|| invalid_handle(ha))?;
+        let b = table.get(&hb).ok_or_else(|| invalid_handle(hb))?;
+        Ok(f(a, b))
+    }
+
     /// Removes the solid behind `handle` so a consuming OCCT operation can run outside the lock.
     ///
     /// The caller owns the returned value and must put a result back with [`Self::put_back`]

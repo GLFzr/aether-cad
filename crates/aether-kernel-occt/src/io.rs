@@ -1,14 +1,129 @@
-//! STEP read/write for OCCT solids — **owned by T2** (contract D11).
+//! STEP read/write for OCCT solids — **owned by T2** (contract D6.2, D11).
 //!
-//! `write_step` will use `Solid::write_step`; `read_step` must reject an empty `Vec` and more
-//! than one solid (cadrum returns `Ok(vec![])` when the file contains no solid).
+//! `write_step` serialises one handled solid to a text STEP (AP214) stream; `read_step` is its
+//! mirror image. Both are thin wrappers around cadrum, but neither trusts cadrum's `Ok`:
+//!
+//! * `write_step` returns `Ok(())` for an empty input iterator, so an empty buffer is refused here
+//!   — an export that wrote nothing must never look like a successful export.
+//! * `Solid::read_step` returns **`Ok(vec![])`** when the payload contains no solid (it first tries
+//!   to sew orphan faces, and gives up silently when that fails). Turning that into a handle would
+//!   fabricate an empty part, so an empty entity list is refused (contract D11).
+//! * The trait returns a single handle, so a payload with more than one solid is refused rather
+//!   than silently taking the first one.
+//! * A single imported solid is re-checked against an independent invariant (positive volume, at
+//!   least one face) before it becomes a handle — an `Ok` from OCCT is not proof of a usable body.
+
+use std::io::Cursor;
+
+use cadrum::Solid;
 
 use crate::OcctKernel;
 
-pub(crate) fn write_step(_kernel: &OcctKernel, _handle: u64) -> Result<Vec<u8>, String> {
-    Err("T2: not implemented yet".into())
+/// Exports the solid behind `handle` as text STEP bytes (contract D16 #19).
+pub(crate) fn write_step(kernel: &OcctKernel, handle: u64) -> Result<Vec<u8>, String> {
+    let written = kernel.with_solid(handle, |solid| {
+        let mut buffer: Vec<u8> = Vec::new();
+        Solid::write_step([solid], &mut buffer)?;
+        Ok::<_, cadrum::Error>(buffer)
+    })?;
+    let bytes =
+        written.map_err(|error| format!("write_step: solid handle {handle} could not be written to STEP: {error}"))?;
+    if bytes.is_empty() {
+        // cadrum accepts an empty iterator and would report success for it; an empty export is a
+        // silent data-loss bug, not a valid result (contract §6.7: never trust `Ok` alone).
+        return Err(format!(
+            "write_step: solid handle {handle} produced 0 STEP bytes; refusing to report an empty export as success"
+        ));
+    }
+    Ok(bytes)
 }
 
-pub(crate) fn read_step(_kernel: &OcctKernel, _bytes: &[u8]) -> Result<u64, String> {
-    Err("T2: not implemented yet".into())
+/// Imports STEP bytes and returns a handle to the single imported solid (contract D11).
+pub(crate) fn read_step(kernel: &OcctKernel, bytes: &[u8]) -> Result<u64, String> {
+    if bytes.is_empty() {
+        return Err("read_step: got an empty STEP buffer (0 bytes); refusing to import nothing".into());
+    }
+
+    let mut cursor = Cursor::new(bytes);
+    let solids = Solid::read_step(&mut cursor)
+        .map_err(|error| format!("read_step: the STEP payload could not be read: {error}"))?;
+
+    match solids.len() {
+        1 => {
+            let solid = solids.into_iter().next().expect("len checked immediately above");
+            // Independent invariant before the solid becomes a handle: a real import has material
+            // and faces. This is the same defence contract D9.3 puts on the analytic side, applied
+            // to OCCT's own reader so a degenerate payload cannot masquerade as a part.
+            let volume = solid.volume();
+            let face_count = solid.iter_face().count();
+            if volume <= 0.0 || face_count == 0 {
+                return Err(format!(
+                    "read_step: the STEP payload yielded a degenerate solid (volume {volume}, {face_count} faces); \
+                     refusing to import it as a body"
+                ));
+            }
+            Ok(kernel.insert_new(solid))
+        }
+        0 => Err(format!(
+            "read_step: the STEP payload ({} bytes) produced no solid; cadrum reports an empty entity list as \
+             Ok(vec![]) and that must not become a handle (contract D11)",
+            bytes.len()
+        )),
+        n => Err(format!(
+            "read_step: the STEP payload contains more than one solid ({n}); the trait returns a single handle and \
+             the first solid is not silently taken (contract D11)"
+        )),
+    }
+}
+
+#[cfg(test)]
+mod read_step_multi_solid {
+    //! Contract D11 also refuses a payload with **more than one** solid, and that case cannot be
+    //! built through the public trait (it writes one handle at a time). The crate-internal handle
+    //! table lets this test build a two-solid STEP compound with cadrum directly and then hand it
+    //! to [`super::read_step`], proving the refusal instead of only reasoning about it.
+
+    use std::io::Cursor;
+
+    use cadrum::{DVec3, Solid};
+
+    use super::read_step;
+    use crate::OcctKernel;
+
+    /// Two disjoint 10 mm cubes serialised as one compound: the payload really carries two bodies.
+    fn two_solid_step_payload() -> Vec<u8> {
+        let a = Solid::cube(DVec3::ZERO, DVec3::new(10.0, 10.0, 10.0));
+        let b = Solid::cube(DVec3::ZERO, DVec3::new(10.0, 10.0, 10.0)).translate(DVec3::new(20.0, 0.0, 0.0));
+        let mut payload = Vec::new();
+        Solid::write_step([&a, &b], &mut payload).expect("a two-solid compound must be writable");
+        payload
+    }
+
+    #[test]
+    fn a_payload_with_two_solids_is_refused() {
+        let payload = two_solid_step_payload();
+        let parsed = Solid::read_step(&mut Cursor::new(&payload)).expect("the payload must parse");
+        println!(
+            "[T2] two-solid STEP parsed into {} solid(s), {} bytes",
+            parsed.len(),
+            payload.len()
+        );
+        assert_eq!(
+            parsed.len(),
+            2,
+            "the probe only proves the refusal if cadrum really surfaces two solids"
+        );
+
+        let kernel = OcctKernel::new();
+        match read_step(&kernel, &payload) {
+            Ok(handle) => panic!("a STEP payload with two solids must be refused, got handle {handle}"),
+            Err(error) => {
+                println!("[T2] read_step(two solids) error = {error}");
+                assert!(
+                    error.contains("more than one"),
+                    "the refusal must say the payload holds more than one solid, got: {error}"
+                );
+            }
+        }
+    }
 }
