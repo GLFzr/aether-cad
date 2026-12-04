@@ -1,0 +1,297 @@
+//! OpenCASCADE-backed geometry kernel for AETHER-CAD (Phase 15A).
+//!
+//! # What this backend owns
+//!
+//! Per contract D16, OCCT is authoritative for true-arc fillet, chamfer, inward shell, inertia,
+//! the watertight proxy and STEP export. Everything else stays on the analytic fast path. This
+//! kernel never silently approximates an operation it cannot express — it returns `Err`, and
+//! every method that is not implemented by T1 says which task will implement it.
+//!
+//! # Handle table (contract D1)
+//!
+//! `cadrum::Solid` is `Send` but **not** `Sync`, so the table is
+//! `Mutex<HashMap<u64, cadrum::Solid>>`. Every operation runs while the lock is held; a `&Solid`,
+//! `&Edge` or `&Face` borrowed from the table never escapes the lock scope. `Face` has no
+//! `Clone`, and `Edge::clone()` is a **deep copy** whose result is a *foreign* edge for the
+//! source solid (`fillet_edges` then fails with `"MakeFillet did not complete"`), so topology is
+//! always re-borrowed from the owning solid instead of being carried around.
+//!
+//! # Topology ids (contract D7.3)
+//!
+//! cadrum exposes `TopoShape` heap addresses as `u64`; they are only meaningful while that same
+//! solid instance lives. [`topology::FaceIndex`] / [`topology::EdgeIndex`] remap them onto a
+//! dense, 1-based `u32` in `iter_face()` / `iter_edge()` order, shared by the selector, the
+//! metadata channels and the snapshot exporter. Nothing is truncated.
+
+pub mod boolean;
+pub mod features;
+pub mod io;
+pub mod mesh;
+pub mod metrics;
+pub mod primitives;
+pub mod selector;
+pub mod topology;
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use aether_contracts::{
+    ConstructiveOpKind, ConstructiveStepSnapshot, EdgeMetadataContract, FaceMetadataContract, GeometryKernelTrait,
+    SelfHealingWarningContract, SemanticSelectorContract, SolidMetricsContract, SourceSpanContract,
+    TessellatedSolidContract,
+};
+use cadrum::Solid;
+
+/// OCCT-backed kernel: a mutex-guarded handle table plus a monotonic id allocator.
+///
+/// Handles are allocated from 1, like the analytic kernel, but the two namespaces are unrelated;
+/// `AutoKernel` (T5, contract D10) is the only component that may mix them.
+pub struct OcctKernel {
+    solids: Mutex<HashMap<u64, Solid>>,
+    next_id: AtomicU64,
+}
+
+impl Default for OcctKernel {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl OcctKernel {
+    pub fn new() -> Self {
+        Self {
+            solids: Mutex::new(HashMap::new()),
+            next_id: AtomicU64::new(1),
+        }
+    }
+
+    /// Locks the handle table.
+    ///
+    /// The table maps ids to boxed OCCT shapes; a panic elsewhere cannot leave that mapping
+    /// structurally inconsistent, so a poisoned lock is recovered instead of cascading a second
+    /// panic into every later call (contract D1 asks for robustness, not panic-free semantics).
+    fn table(&self) -> MutexGuard<'_, HashMap<u64, Solid>> {
+        self.solids.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Stores `solid` under a fresh handle.
+    pub(crate) fn insert_new(&self, solid: Solid) -> u64 {
+        let handle = self.next_id.fetch_add(1, Ordering::Relaxed);
+        self.table().insert(handle, solid);
+        handle
+    }
+
+    /// Deep-copies the solid behind `handle`.
+    ///
+    /// Used by the two transforms that must *add* a handle instead of replacing one: the base
+    /// handle stays valid, and its face/edge ids keep the meaning they had before the call.
+    pub(crate) fn clone_solid(&self, handle: u64) -> Result<Solid, String> {
+        self.with_solid(handle, Solid::clone)
+    }
+
+    /// Runs `f` with the solid behind `handle`, with the table lock held.
+    ///
+    /// The borrow never escapes this call: `cadrum::Solid` is `!Sync`, so handing `&Solid` to
+    /// code that outlives the guard is not allowed.
+    pub(crate) fn with_solid<T>(&self, handle: u64, f: impl FnOnce(&Solid) -> T) -> Result<T, String> {
+        let table = self.table();
+        let solid = table.get(&handle).ok_or_else(|| invalid_handle(handle))?;
+        Ok(f(solid))
+    }
+
+    /// Removes the solid behind `handle` so a consuming OCCT operation can run outside the lock.
+    ///
+    /// The caller owns the returned value and must put a result back with [`Self::put_back`]
+    /// (contract D1: `remove` inside the lock → run unlocked → `insert` inside the lock).
+    ///
+    /// Unused by T1 (the transforms clone instead); provided so T3's consuming feature operations
+    /// do not have to touch this file.
+    #[allow(dead_code)]
+    pub(crate) fn take(&self, handle: u64) -> Result<Solid, String> {
+        self.table().remove(&handle).ok_or_else(|| invalid_handle(handle))
+    }
+
+    /// Re-inserts a solid under an existing handle (see [`Self::take`]).
+    #[allow(dead_code)]
+    pub(crate) fn put_back(&self, handle: u64, solid: Solid) {
+        self.table().insert(handle, solid);
+    }
+}
+
+fn invalid_handle(handle: u64) -> String {
+    // Same wording as the analytic kernel so routing diagnostics stay uniform.
+    format!("Invalid solid handle {}", handle)
+}
+
+impl GeometryKernelTrait for OcctKernel {
+    // ---- Implemented by T1 -------------------------------------------------
+
+    fn create_box(&self, dx: f64, dy: f64, dz: f64, _feature_tag: &str) -> Result<u64, String> {
+        primitives::create_box(self, dx, dy, dz)
+    }
+
+    fn create_cylinder(
+        &self,
+        radius: f64,
+        height: f64,
+        center: [f64; 3],
+        axis: [f64; 3],
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        primitives::create_cylinder(self, radius, height, center, axis)
+    }
+
+    fn mirror_solid(
+        &self,
+        base_handle: u64,
+        plane_origin: [f64; 3],
+        plane_normal: [f64; 3],
+        merge_union: bool,
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        primitives::mirror_solid(self, base_handle, plane_origin, plane_normal, merge_union)
+    }
+
+    fn translate_solid(&self, base_handle: u64, delta: [f64; 3], _feature_tag: &str) -> Result<u64, String> {
+        primitives::translate_solid(self, base_handle, delta)
+    }
+
+    fn solid_metrics(&self, h: u64) -> Result<SolidMetricsContract, String> {
+        metrics::solid_metrics(self, h)
+    }
+
+    // ---- Pending: T2 (boolean + STEP IO) -----------------------------------
+
+    fn boolean_op(
+        &self,
+        _base_handle: u64,
+        _tool_handle: u64,
+        _op: ConstructiveOpKind,
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        boolean::boolean_op(self, _base_handle, _tool_handle, _op)
+    }
+
+    fn write_step(&self, h: u64) -> Result<Vec<u8>, String> {
+        io::write_step(self, h)
+    }
+
+    fn read_step(&self, bytes: &[u8]) -> Result<u64, String> {
+        io::read_step(self, bytes)
+    }
+
+    // ---- Pending: T3 (features) --------------------------------------------
+
+    fn apply_fillet(
+        &self,
+        base_handle: u64,
+        selector: &SemanticSelectorContract,
+        radius_mm: f64,
+        _feature_tag: &str,
+    ) -> Result<(u64, Option<SelfHealingWarningContract>), String> {
+        features::apply_fillet(self, base_handle, selector, radius_mm)
+    }
+
+    fn apply_chamfer(
+        &self,
+        base_handle: u64,
+        selector: &SemanticSelectorContract,
+        distance_mm: f64,
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        features::apply_chamfer(self, base_handle, selector, distance_mm)
+    }
+
+    fn apply_shell(
+        &self,
+        base_handle: u64,
+        open_faces: &SemanticSelectorContract,
+        thickness_mm: f64,
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        features::apply_shell(self, base_handle, open_faces, thickness_mm)
+    }
+
+    // ---- Pending: T4 (semantic selector) -----------------------------------
+
+    fn query_selector(&self, handle: u64, selector: &SemanticSelectorContract) -> Result<Vec<u32>, String> {
+        selector::query_selector(self, handle, selector)
+    }
+
+    // ---- Pending: T2m (mesh / metadata / snapshot) --------------------------
+
+    fn solid_mesh(&self, h: u64) -> Result<TessellatedSolidContract, String> {
+        mesh::solid_mesh(self, h)
+    }
+
+    fn face_metadata(&self, h: u64) -> Result<Vec<FaceMetadataContract>, String> {
+        mesh::face_metadata(self, h)
+    }
+
+    fn edge_metadata(&self, h: u64) -> Result<Vec<EdgeMetadataContract>, String> {
+        mesh::edge_metadata(self, h)
+    }
+
+    fn export_snapshot(
+        &self,
+        handle: u64,
+        step_index: usize,
+        feature_name: &str,
+        op_kind: ConstructiveOpKind,
+        span: SourceSpanContract,
+    ) -> Result<ConstructiveStepSnapshot, String> {
+        mesh::export_snapshot(self, handle, step_index, feature_name, op_kind, span)
+    }
+
+    // ---- Analytic-only in Phase 15A (contract D16 #3/#4/#6/#7/#8) -----------
+
+    fn extrude_polygon(
+        &self,
+        _pts_2d: &[[f64; 2]],
+        _plane_origin: [f64; 3],
+        _plane_normal: [f64; 3],
+        _distance: f64,
+        _draft_deg: f64,
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        Err(ANALYTIC_ONLY_EXTRUDE.into())
+    }
+
+    fn revolve_profile(
+        &self,
+        _profile_rz: &[[f64; 2]],
+        _axis_origin: [f64; 3],
+        _axis_dir: [f64; 3],
+        _angle_deg: f64,
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        Err(ANALYTIC_ONLY_REVOLVE.into())
+    }
+
+    fn sweep_profile(
+        &self,
+        _profile_2d: &[[f64; 2]],
+        _path_3d: &[[f64; 3]],
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        Err(ANALYTIC_ONLY_SWEEP.into())
+    }
+
+    fn loft_sections(&self, _sections: &[Vec<[f64; 3]>], _feature_tag: &str) -> Result<u64, String> {
+        Err(ANALYTIC_ONLY_LOFT.into())
+    }
+}
+
+// These four never route to OCCT in Phase 15A (contract D16 #3/#4/#6/#7/#8): they take no handle
+// operand, the analytic kernel is the designated implementer, and `extrude_polygon` with draft is
+// impossible here because cadrum has no draft API (contract D8). Returning an explicit error —
+// rather than silently ignoring the call — keeps the routing matrix honest.
+pub(crate) const ANALYTIC_ONLY_EXTRUDE: &str =
+    "T1: extrude_polygon is analytic-only in Phase 15A (contract D16 #3/#4); the OCCT backend does not implement it";
+pub(crate) const ANALYTIC_ONLY_REVOLVE: &str =
+    "T1: revolve_profile is analytic-only in Phase 15A (contract D16 #6); the OCCT backend does not implement it";
+pub(crate) const ANALYTIC_ONLY_SWEEP: &str =
+    "T1: sweep_profile is analytic-only in Phase 15A (contract D16 #7); the OCCT backend does not implement it";
+pub(crate) const ANALYTIC_ONLY_LOFT: &str =
+    "T1: loft_sections is analytic-only in Phase 15A (contract D16 #8); the OCCT backend does not implement it";

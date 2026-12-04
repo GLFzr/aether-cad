@@ -4,6 +4,7 @@ members = [
     "crates/aether-contracts",
     "crates/aether-math",
     "crates/aether-kernel",
+    "crates/aether-kernel-occt",
     "crates/aether-decompiler",
     "crates/aether-assembly",
     "crates/aether-lang",

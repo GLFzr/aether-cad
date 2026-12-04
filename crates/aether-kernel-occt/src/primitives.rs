@@ -1,0 +1,149 @@
+//! Primitive construction and the two rigid transforms that OCCT must own.
+//!
+//! Contract D16 #9/#10: `mirror_solid` and `translate_solid` carry a handle operand, so the
+//! routing rule "any OCCT operand means the whole operation runs on OCCT" forces this backend to
+//! implement both. Without them a normal `fillet → mirror` chain would break.
+
+use cadrum::{DVec3, Solid};
+
+use crate::OcctKernel;
+
+/// `create_box(dx, dy, dz)` = the axis-aligned box from the origin to `(dx, dy, dz)`.
+///
+/// This mirrors the analytic kernel (`make_box_brep` builds `[0, dx] × [0, dy] × [0, dz]`).
+pub(crate) fn create_box(kernel: &OcctKernel, dx: f64, dy: f64, dz: f64) -> Result<u64, String> {
+    if !dx.is_finite() || !dy.is_finite() || !dz.is_finite() {
+        return Err(format!("create_box: extents must be finite, got ({dx}, {dy}, {dz})"));
+    }
+    if dx == 0.0 || dy == 0.0 || dz == 0.0 {
+        // `BRepPrimAPI_MakeBox` raises on a zero extent, which would abort the process through
+        // the FFI boundary; refuse it here instead of risking a crash.
+        return Err(format!(
+            "create_box: extents must be non-zero (OCCT raises on a degenerate box), got ({dx}, {dy}, {dz})"
+        ));
+    }
+    let solid = Solid::cube(DVec3::ZERO, DVec3::new(dx, dy, dz));
+    Ok(kernel.insert_new(solid))
+}
+
+/// `create_cylinder(radius, height, center, axis)`: a cylinder whose **base** circle is centred at
+/// `center`, extending `height` mm along `axis`.
+///
+/// `center` is the base centre, not the geometric centre — that is the analytic kernel's existing
+/// semantics (`make_cylinder_brep`: `base = center`, `top = base + z * height`), and the two
+/// backends must agree or every placed cylinder moves.
+pub(crate) fn create_cylinder(
+    kernel: &OcctKernel,
+    radius: f64,
+    height: f64,
+    center: [f64; 3],
+    axis: [f64; 3],
+) -> Result<u64, String> {
+    if !radius.is_finite() || radius <= 0.0 {
+        // cadrum has no validation: a non-positive radius reaches OCCT and throws.
+        return Err(format!("create_cylinder: radius must be finite and > 0, got {radius}"));
+    }
+    if !height.is_finite() || height == 0.0 {
+        return Err(format!(
+            "create_cylinder: height must be finite and non-zero, got {height}"
+        ));
+    }
+    let base = DVec3::new(center[0], center[1], center[2]);
+    if !base.is_finite() {
+        return Err(format!("create_cylinder: centre must be finite, got {center:?}"));
+    }
+    if !axis.iter().all(|c| c.is_finite()) {
+        return Err(format!("create_cylinder: axis must be finite, got {axis:?}"));
+    }
+    // The analytic kernel falls back to +Z for a zero-length axis; keep that behaviour so the two
+    // backends agree on degenerate input instead of silently differing.
+    let raw_axis = DVec3::new(axis[0], axis[1], axis[2]);
+    let axis_unit = if raw_axis.length() <= 1e-12 {
+        DVec3::Z
+    } else {
+        raw_axis.normalize()
+    };
+    // A negative height points the shaft the other way; build along +Z with a positive extent and
+    // rotate onto the signed direction.
+    let direction = if height < 0.0 { -axis_unit } else { axis_unit };
+    let solid = Solid::cylinder(radius, DVec3::new(0.0, 0.0, height.abs()));
+    let solid = rotate_from_z(solid, direction).translate(base);
+    Ok(kernel.insert_new(solid))
+}
+
+/// Rotates a solid whose axis is +Z so that its axis becomes `direction` (unit vector).
+fn rotate_from_z(solid: Solid, direction: DVec3) -> Solid {
+    let from = DVec3::Z;
+    let dot = from.dot(direction).clamp(-1.0, 1.0);
+    let cross = from.cross(direction);
+    if cross.length() <= 1e-12 {
+        if dot > 0.0 {
+            solid
+        } else {
+            // Antiparallel: any axis perpendicular to +Z works.
+            solid.rotate(DVec3::ZERO, DVec3::X, std::f64::consts::PI)
+        }
+    } else {
+        solid.rotate(DVec3::ZERO, cross.normalize(), dot.acos())
+    }
+}
+
+/// `mirror_solid`: reflects the body in the plane and, when `merge_union` is set, fuses the image
+/// with the source body into one solid.
+///
+/// The source handle stays valid and keeps its topology ids (we transform a deep copy), and the
+/// result is returned under a new handle — the same "produce a new version" shape the analytic
+/// kernel uses.
+pub(crate) fn mirror_solid(
+    kernel: &OcctKernel,
+    base_handle: u64,
+    plane_origin: [f64; 3],
+    plane_normal: [f64; 3],
+    merge_union: bool,
+) -> Result<u64, String> {
+    if !plane_origin.iter().all(|c| c.is_finite()) || !plane_normal.iter().all(|c| c.is_finite()) {
+        return Err(format!(
+            "mirror_solid: plane origin {plane_origin:?} / normal {plane_normal:?} must be finite"
+        ));
+    }
+    let origin = DVec3::new(plane_origin[0], plane_origin[1], plane_origin[2]);
+    let normal = DVec3::new(plane_normal[0], plane_normal[1], plane_normal[2]);
+    if normal.length() <= 1e-12 {
+        return Err("mirror_solid: the mirror plane needs a non-zero normal".into());
+    }
+    let normal = normal.normalize();
+
+    let mirrored = kernel.clone_solid(base_handle)?.mirror(origin, normal);
+    if !merge_union {
+        return Ok(kernel.insert_new(mirrored));
+    }
+
+    // `merge_union` = mirror image fused with the base. This is the only boolean this task needs;
+    // the full `boolean_op` (with its D3 error contract) lands in T2.
+    let built = kernel.with_solid(base_handle, |base| {
+        Solid::boolean([base, &mirrored], [1, 0, 2, 0]).build_vec()
+    })?;
+    let parts =
+        built.map_err(|e| format!("mirror_solid(merge_union=true): union with the mirror image failed: {e}"))?;
+    match parts.len() {
+        1 => {
+            let fused = parts.into_iter().next().expect("len checked immediately above");
+            Ok(kernel.insert_new(fused))
+        }
+        0 => Err("mirror_solid(merge_union=true): the union produced no solid".into()),
+        n => Err(format!(
+            "mirror_solid(merge_union=true) produced {n} disjoint solids; the trait returns a single handle"
+        )),
+    }
+}
+
+/// `translate_solid`: rigid translation by `delta`, returned under a new handle.
+pub(crate) fn translate_solid(kernel: &OcctKernel, base_handle: u64, delta: [f64; 3]) -> Result<u64, String> {
+    if !delta.iter().all(|c| c.is_finite()) {
+        return Err(format!("translate_solid: delta must be finite, got {delta:?}"));
+    }
+    let moved = kernel
+        .clone_solid(base_handle)?
+        .translate(DVec3::new(delta[0], delta[1], delta[2]));
+    Ok(kernel.insert_new(moved))
+}

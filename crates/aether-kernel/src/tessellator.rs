@@ -1,6 +1,7 @@
 use aether_contracts::{
-    ConstructiveOpKind, ConstructiveStepSnapshot, GeometryKernelTrait, SelfHealingWarningContract,
-    SemanticSelectorContract, SourceSpanContract,
+    ConstructiveOpKind, ConstructiveStepSnapshot, EdgeMetadataContract, FaceMetadataContract, GeometryKernelTrait,
+    SelfHealingWarningContract, SemanticSelectorContract, SolidMetricsContract, SourceSpanContract,
+    TessellatedSolidContract,
 };
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
@@ -17,6 +18,8 @@ use crate::exact_features::{
 use crate::exact_tessellator::tessellate_exact_brep_to_solid;
 use crate::healing::{apply_chamfer_geometry, apply_fillet_with_self_healing, apply_shell_with_self_healing};
 use crate::selector::evaluate_selector;
+use crate::step_io::StepPart21Writer;
+use crate::step_parser::StepPart21Parser;
 
 #[derive(Debug, Clone)]
 pub struct StoredSolidState {
@@ -380,5 +383,69 @@ impl GeometryKernelTrait for HybridGeometryKernel {
             edges,
             healing_warning: st.warning.clone(),
         })
+    }
+
+    fn solid_metrics(&self, handle: u64) -> Result<SolidMetricsContract, String> {
+        let st = self.get_solid(handle)?;
+        let solid = &st.solid;
+        Ok(SolidMetricsContract {
+            volume_mm3: solid.volume_mm3,
+            surface_area_mm2: solid.surface_area_mm2,
+            centroid_mm: solid.center_of_mass,
+            bbox_min_mm: solid.bbox_min,
+            bbox_max_mm: solid.bbox_max,
+            // The analytic kernel has no mass-property integrator. Contract D5: `None` means
+            // "this backend does not provide inertia"; never substitute an all-zero matrix.
+            // Ask the OCCT backend when inertia is required.
+            inertia_world_origin_unit_density: None,
+            is_watertight: solid.is_watertight,
+        })
+    }
+
+    fn solid_mesh(&self, handle: u64) -> Result<TessellatedSolidContract, String> {
+        let st = self.get_solid(handle)?;
+        Ok(tessellate_brep_solid(&st.solid))
+    }
+
+    fn face_metadata(&self, handle: u64) -> Result<Vec<FaceMetadataContract>, String> {
+        let st = self.get_solid(handle)?;
+        Ok(to_face_metadata(&st.solid.faces))
+    }
+
+    fn edge_metadata(&self, handle: u64) -> Result<Vec<EdgeMetadataContract>, String> {
+        let st = self.get_solid(handle)?;
+        Ok(to_edge_metadata(&st.solid.edges))
+    }
+
+    fn write_step(&self, handle: u64) -> Result<Vec<u8>, String> {
+        let st = self.get_solid(handle)?;
+        let stp_text = StepPart21Writer::new(true).compile_brep_solid_to_stp_string(&st.solid);
+        Ok(stp_text.into_bytes())
+    }
+
+    fn read_step(&self, bytes: &[u8]) -> Result<u64, String> {
+        let t0 = Instant::now();
+        let text =
+            std::str::from_utf8(bytes).map_err(|e| format!("read_step: the STEP payload is not valid UTF-8: {e}"))?;
+        let exact = StepPart21Parser::parse_stp_to_solid(text)?;
+        let solid = tessellate_exact_brep_to_solid(&exact);
+        // Contract D9 decision 3: the analytic parser returns a *silently empty* solid for
+        // geometry it cannot reconstruct (every CADRUM-written STEP lands here with volume 0 and
+        // no faces). Refuse that instead of reporting a successful import.
+        if solid.volume_mm3 <= 0.0 || solid.faces.is_empty() {
+            return Err(format!(
+                "read_step: the analytic parser produced an empty solid (volume_mm3={}, faces={}); \
+                 refusing to report a successful import (contract D9 decision 3)",
+                solid.volume_mm3,
+                solid.faces.len()
+            ));
+        }
+        Ok(self.alloc_solid(StoredSolidState {
+            solid,
+            ghost: None,
+            volume_before_mm3: 0.0,
+            execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
+            warning: None,
+        }))
     }
 }

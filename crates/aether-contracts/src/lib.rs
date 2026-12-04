@@ -162,6 +162,38 @@ pub struct TessellatedSolidContract {
     pub edge_polylines: Vec<f32>,
 }
 
+/// Mass properties and topology status of one solid handle.
+///
+/// Returned by [`GeometryKernelTrait::solid_metrics`]. The values are authoritative for the
+/// backend that owns the handle (contract D16 #16) — metrics are never blended across backends.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SolidMetricsContract {
+    /// Enclosed volume in mm³ (mass = volume at unit density).
+    pub volume_mm3: f64,
+    /// Total surface area in mm², inner cavities included.
+    pub surface_area_mm2: f64,
+    /// Volume centroid in mm.
+    pub centroid_mm: [f64; 3],
+    /// Lower corner of the (tolerance-inflated) bounding box, in mm.
+    pub bbox_min_mm: [f64; 3],
+    /// Upper corner of the (tolerance-inflated) bounding box, in mm.
+    pub bbox_max_mm: [f64; 3],
+    /// Second moment of mass about the **world origin** at **unit density** (`mass = volume_mm3`,
+    /// so the values carry mm⁵); element `[row][col]` is `I_row,col` and the tensor is symmetric.
+    /// The parallel-axis term is already included, so a translated body gets a larger tensor
+    /// (contract D5).
+    ///
+    /// `None` means *this backend does not provide inertia* (the analytic kernel is always
+    /// `None`). **Never substitute an all-zero matrix for `None`** — downstream code would read
+    /// "zero inertia" instead of "unknown" (contract D5).
+    pub inertia_world_origin_unit_density: Option<[[f64; 3]; 3]>,
+    /// Single-shell closed proxy: true when the body's faces sew into **exactly one** closed
+    /// shell. Multi-shell bodies (a hollow part with an inner cavity) report `false` even when
+    /// they are watertight — a known false negative. This is not a complete watertightness
+    /// definition; the authoritative gate is the STEP export round-trip (contract D6).
+    pub is_watertight: bool,
+}
+
 // ============================================================================
 // 4. 4D Constructive Timeline Snapshot Contracts
 // ============================================================================
@@ -327,6 +359,62 @@ pub trait GeometryKernelTrait: Send + Sync {
         op_kind: ConstructiveOpKind,
         span: SourceSpanContract,
     ) -> Result<ConstructiveStepSnapshot, String>;
+
+    // ========================================================================
+    // Phase 15A additions (contract D11). All six carry a default `Err` so that
+    // read-only kernels such as `DeterministicMockKernel` keep compiling and so
+    // that a backend only advertises the channels it really implements.
+    // ========================================================================
+
+    /// Mass properties and watertightness proxy of `h`.
+    ///
+    /// The handle's owning backend answers; metrics are never borrowed from another backend
+    /// (contract D16 #16). `inertia_world_origin_unit_density` is `None` on backends that do
+    /// not integrate second moments — `None` means "unavailable", never "zero" (contract D5).
+    fn solid_metrics(&self, _h: u64) -> Result<SolidMetricsContract, String> {
+        Err("solid_metrics not implemented".into())
+    }
+
+    /// Triangle mesh of `h`, mapped field-by-field onto [`TessellatedSolidContract`].
+    ///
+    /// `triangle_face_ids` must use the same per-handle dense id remapping as
+    /// [`Self::face_metadata`] and [`Self::query_selector`] (contract D7.3).
+    fn solid_mesh(&self, _h: u64) -> Result<TessellatedSolidContract, String> {
+        Err("solid_mesh not implemented".into())
+    }
+
+    /// Per-face metadata of `h`.
+    ///
+    /// `face_id` is a **dense `u32` remapping that is only valid within the current version of
+    /// this handle** (contract D7.3): it is the 1-based position of the face in the owning
+    /// backend's iteration order, and it is shared with [`Self::query_selector`],
+    /// [`Self::edge_metadata`] and [`Self::export_snapshot`]. It is not a persistent id and must
+    /// be re-read after any operation that replaces the handle.
+    fn face_metadata(&self, _h: u64) -> Result<Vec<FaceMetadataContract>, String> {
+        Err("face_metadata not implemented".into())
+    }
+
+    /// Per-edge metadata of `h`.
+    ///
+    /// `edge_id` and `adjacent_face_ids` use the same handle-scoped dense `u32` remapping as
+    /// [`Self::face_metadata`] (contract D7.3) — valid only within the current version of `h`.
+    fn edge_metadata(&self, _h: u64) -> Result<Vec<EdgeMetadataContract>, String> {
+        Err("edge_metadata not implemented".into())
+    }
+
+    /// Serialises `h` to ISO 10303-21 STEP bytes (contract D11 — OCCT is the export authority).
+    fn write_step(&self, _h: u64) -> Result<Vec<u8>, String> {
+        Err("write_step not implemented".into())
+    }
+
+    /// Imports STEP bytes and returns a new handle to the imported solid.
+    ///
+    /// Implementations must reject an empty import: a STEP file that yields no solid, or a
+    /// silently empty one (`volume <= 0` or no faces), is an `Err`, not a successful import
+    /// (contract D9 decision 3 / D11).
+    fn read_step(&self, _bytes: &[u8]) -> Result<u64, String> {
+        Err("read_step not implemented".into())
+    }
 }
 
 pub struct DeterministicMockKernel;
