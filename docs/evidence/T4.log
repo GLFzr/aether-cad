@@ -1,0 +1,704 @@
+# T4 证据日志 —— OCCT 语义选择器（11 个谓词 + 显式 Err）
+
+**日期**：2026-12-04/05
+**分支 / worktree**：`task/t4` @ `G:\newcad\.worktrees\t4`（基准 `ff9feaf`，已含 T1）
+**任务**：`crates/aether-kernel-occt/src/selector.rs` + `tests/selector.rs`（契约 D7；计划 `## T4 brief`；
+`CADRUM_API_SURVEY.md` §3）
+**写域**：只改 `crates/aether-kernel-occt/src/selector.rs`、新建 `crates/aether-kernel-occt/tests/selector.rs`、
+本日志。`lib.rs` 的 stub 已经是 `selector::query_selector(self, …)` 委派，**无需改动**。
+
+---
+
+## 0. 结论速览
+
+| 项 | 实测结果 |
+|---|---|
+| `SemanticPredicateContract` 变体数 | **12**（自己数的：9 叶子 + 3 组合子，见 §2） |
+| OCCT 后端可判定 | **11**（`FromFeature` 恒 `Err`；`Vertices` 域整体 `Err`；`EdgeConvexity` 由**双探针**推导，见 §4/§13） |
+| 新增测试 | `tests/selector.rs` **23 个**，全绿 |
+| `cargo test -j 1 -p aether-kernel-occt`（干净 target） | **28 passed / 0 failed**（T1 的 5 + 新 23；unit-target 0） |
+| `cargo test -j 1 --workspace`（干净 target） | **206 passed / 0 failed**（`WORKSPACE_TEST_EXIT=0`）；206 − 28 = **既有 178 全绿**（§11） |
+| fmt / clippy | 全绿（§10 原始输出） |
+| 共享 target 目录风险 | **实测到跨 worktree 产物串用**（§8），官方门禁改用私有 target 目录重跑 |
+| `EdgeConvexity` 决策 | **契约 D7.5 决策 (b)**（§4/§13）：最初按 (a) 恒 `Err`，Lead 复核后指出会把 DSL 默认 fillet 推回折面圆角，已追加 commit 改为双探针 |
+
+**交付接口**（T4.5 依赖，签名与提示词完全一致）：
+
+```rust
+pub fn resolve_edges(solid: &cadrum::Solid, sel: &SemanticSelectorContract) -> Result<Vec<u64>, String>
+```
+
+`resolve_edges` 返回 `Edge::id()`；空集 → `Err(... "no edges" ...)`；非 `Edges` 域 → `Err`。
+`query_selector` 的 `u32` **直接来自 T1 的 `FaceIndex::from_solid` / `EdgeIndex::from_solid`**
+（不是私有重新编号），因此与 `face_metadata` / `edge_metadata` / `export_snapshot` 在同一 handle
+版本内共用同一个映射（契约 D7.3）。
+
+**诊断接口**（不是 trait 的一部分，只给测试/证据/排障用）：
+
+```rust
+pub fn probe_edge_convexity(solid: &cadrum::Solid, edge_id: u64) -> Result<EdgeConvexityProbe, String>
+```
+
+`EdgeConvexityProbe` 暴露 `measured`（`None` = 两次探测不一致）、`midpoint_mm`、两个外法向、
+`probe_direction`、`epsilon_mm`、`plus_inside`/`minus_inside`。**DSL 默认 fillet/chamfer 选择器
+（`EdgeConvexity(Convex)`）现在在 OCCT 后端可用**——这是本追加 commit 的目的（§13.1）。
+
+---
+
+## 1. 环境与构建
+
+每个 shell 都重设（与 T1 一致）：
+
+```bash
+export PATH="/c/Users/zsfzr/.cargo/bin:$PATH"
+export TMP='G:\newcad\target\tmp'; export TEMP='G:\newcad\target\tmp'
+export OCCT_ROOT='G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD'
+export CARGO_TARGET_DIR=G:/newcad/target      # 共享 target（仅用于开发迭代；门禁改用私有目录，见 §8）
+```
+
+- `rustc 1.99.0`、`cadrum = "=0.9.2"`（未启用 `source` feature，OCCT 8.0.1 预编译）。
+- 门禁用的干净私有 target：`CARGO_TARGET_DIR=G:/newcad/target/t4-gates`，从零编译
+  `aether-kernel-occt (G:\newcad\.worktrees\t4\…)`（2m06s）。**原因见 §8**：共享 target 下
+  `cargo` 把其它 worktree 的 `libaether_kernel_occt` 链进了本 worktree 的测试目标。
+
+---
+
+## 2. 契约事实核对（自己数的 12 个变体）
+
+`crates/aether-contracts/src/lib.rs:86-118` 的 `SemanticPredicateContract`：
+
+```
+ 1 NormalParallel   2 AxisExtreme   3 WithinSphere   4 SurfaceKind
+ 5 EdgeConvexity    6 EdgeParallel  7 FromFeature    8 AdjacentToFaces
+ 9 AreaRange       10 And          11 Or            12 Not
+```
+
+= 9 个叶子 + 3 个组合子。`TopologyDomain::{Faces, Edges, Vertices}`。与契约 D7 的描述一致
+（v1 的"11 变体"是笔误；T4 brief 也按 12 写）。
+
+---
+
+## 3. 每个谓词 → 映射到哪个 OCCT 属性 / 哪些返 `Err` / 理由（12 行）
+
+| # | 变体（域） | 用到的 OCCT 属性 | 结论 | 理由 / 判据 |
+|---|---|---|---|---|
+| 1 | `NormalParallel`（Faces） | `Face::surface()` 必须 `Some(Plane)`；法向 = `Face::project(Face::center()).1`（`ffi.cpp:1021-1035` 对 `TopAbs_REVERSED` 面翻转，保证外法向） | 可判定；曲面 / 自由曲面面 **Err** | 契约 D7.4：cadrum 没有面法向 API，曲面只有**样本点法向**；`Surface::axis_z` 不是外法向。平面上的 `project(center).1` 是精确常量。`bidirectional` 与解析后端一致（`abs(dot)`） |
+| 2 | `AxisExtreme`（Faces/Edges） | 代表点在轴上的投影排序取 `top_k`：面 = `Face::center()`，边 = 折线弧长中点 | 可判定；`top_k ≥ 元素数` 返回全部（不 Err） | 这是**全局 top-k 谓词**：逐元素恒真，收集候选后排序截断（与解析后端 `find_axis_extreme` 的 hoist 语义一致）；tie-break 见 §5 |
+| 3 | `WithinSphere`（Faces/Edges） | 面 = `Face::center()` 到球心距离；边 = **中点**到球心距离（不是最近距离） | 可判定 | 对齐解析后端：面 `centroid`、边 `midpoint`、顶点点距；顶点域整体 Err（见 #13） |
+| 4 | `SurfaceKind`（Faces） | `Face::surface()` | 可判定（1:1） | `SurfaceKind::{Plane,Cylinder,Cone,Sphere,Torus}` = `SurfaceTypeTag` 同名；`None`（B-spline/Bezier/offset）→ `NurbsFreeform`；`Any` 不过滤（契约 D7 + survey §3.1） |
+| 5 | `EdgeConvexity`（Edges） | 反查恰好 2 个邻面（`Face::iter_edge()` 索引）→ 边中点处两面**外法向** `n1,n2` → 双探针 `m ± ε·normalize(n1−n2)` + `Solid::contains` | **可判定**（D7.5 决策 (b)）：双 false → `Convex`，双 true → `Concave`，`n1≈n2` → `SmoothTangent`（`Any` 不过滤）；缝边/开边（≠2 邻面）、退化法向、二面角过浅、两次探测不一致 → **Err** | 详见 §4/§13。cadrum 无二面角/凸凹 API，但探针能把符号测出来；这也是 DSL 默认 fillet 选择器能走 OCCT 的前提（§13.1） |
+| 6 | `EdgeParallel`（Edges） | 直线边：端点切线 + 弦 + `approximation_segments` 相邻段方向全部共线（1e-9，sine 角）；方向 = 弦方向 | 直线边可判定；**圆弧/曲线/闭合/退化边 Err** | 契约 D7.7：圆边没有单一方向，不得返 `false`。契约没有 `bidirectional` 字段 → 与解析后端一致用 `abs(dot)`（双向） |
+| 7 | `FromFeature`（任意） | — | **恒 Err** | 契约 D7.1：cadrum 无 feature provenance（`iter_history()` 只有面级 `[post, src]`，且 `scale/mirror/clone` 清空）。错误文本同时含 `"FromFeature"` 与 `"not supported"` |
+| 8 | `AdjacentToFaces`（Faces/Edges） | 面→边用 `Face::iter_edge()`（唯一方向）建 edge→face 反查索引；面域：自身或共享边；边域：任一相邻面在目标集 | 可判定 | 与解析后端一致：**面与自身算相邻**（解析先查 `target_faces.contains(&face.face_id)`）；只共享顶点不算相邻；inner 选择器必须是 `Faces` 域（否则 Err，见 §6 差异） |
+| 9 | `AreaRange`（Faces） | `Face::area()`（`BRepGProp::SurfaceProperties`） | 面域可判定（闭区间）；**边域 Err** | 边没有面积；`min > max` = 空区间（空集，不是 Err）；NaN 边界 → Err（不可判定） |
+| 10 | `And` | 递归求值 | 可判定 | 全真；**不短路**（每个子谓词都求值）；任一子 `Err` → 整体 `Err`；`And([])` = `true`（对齐解析后端） |
+| 11 | `Or` | 递归求值 | 可判定 | 任一真；**不短路**；任一子 `Err` → 整体 `Err`；`Or([])` = `false`（对齐解析后端） |
+| 12 | `Not` | 递归求值 | 可判定 | 取反；子 `Err` → 整体 `Err` |
+| 13 | `TopologyDomain::Vertices` | — | **整个域 Err** | 契约 D7.6：`ffi.h` 没有 `TopoDS_Vertex` 导出，无法枚举顶点身份 |
+
+**域不匹配**（如 `SurfaceKind` 用于 Edges、`EdgeParallel` 用于 Faces）：**一律 Err**（§6）。
+
+---
+
+## 4. `EdgeConvexity`：决策 (b) —— 双探针推导
+
+**现行决策（契约 D7.5 决策 (b)，本追加 commit 落地）**：反查恰好 2 个邻面 → 边中点处两面**外法向**
+`n1,n2` → 双探针 + `Solid::contains`。完整配方、ε 公式、90°/270° 验算、实测原始布尔值见 **§13**；
+`selector.rs` 模块文档同步写明了探针 ε、符号约定与缝边处理。TL;DR：
+
+| 边 | `contains(m + ε·d)`，`d = normalize(n1−n2)` | `contains(m − ε·d)` | 结论 |
+|---|---|---|---|
+| 凸（材料角 θ<180°） | false | false | `Convex` |
+| 凹（材料角 θ>180°） | true | true | `Concave` |
+| `n1≈n2`（相切） | —（不探测） | — | `SmoothTangent` |
+| 混合 / 邻面 ≠ 2 / 法向退化 / 二面角过浅 | — | — | **`Err`**（不猜） |
+
+> **【历史】最初选的是 (a) 恒 `Err`，已被本追加 commit 取代。** 保留原文以记录决策过程：
+>
+> ~~**选择**：契约 D7.5 的 **(a) 显式 Err**。~~
+>
+> 最初的论证（**只对 survey §3.3 的原始向量成立**）：survey §3.3(b) 的配方是
+> `convex = !solid.contains(mid + n.normalize() * eps)`，其中 `n = Σ 相邻面外法向`。取边中点、
+> 垂直于边的截面（2D）：
+>
+> - 凸边（材料楔角 θ < 180°）：材料占 0..θ，空腔占 θ..360。两个外法向在 −90° 与 θ+90°，
+>   和向量方向 ≈ θ/2+180°，落在**空腔**里 → 探针在体外。
+> - 凹边（材料楔角 θ > 180°）：材料占 0..θ，空腔占 θ..360。外法向同样在 −90° 与 θ+90°，
+>   和向量方向 ≈ θ/2+180°，仍落在**空腔**里 → 探针同样在体外。
+>
+> 即 `n1+n2` 方向的探针**对凸边和凹边都返回"在体外"，符号上不可区分**（这一点 Lead 已独立验算
+> 确认）。但结论从"这个配方不行"推广到"(b) 整体不行"是**错的**：只要改用 `d = normalize(n1−n2)`
+> （`n1+n2` 的垂线）就能分开，见 §13。
+>
+> **为什么必须改（Lead 复核时指出的产品后果）**：DSL 的默认 fillet/chamfer 选择器就是
+> `EdgeConvexity(Convex)`（`crates/aether-lang/src/evaluator.rs:296-299` 的 `get_selector` 默认值）。
+> 若 OCCT 对 `EdgeConvexity` 恒 `Err`，产品路径就是
+> DSL `fillet` → `AutoKernel` OCCT-first → OCCT 侧 `Err` → 回退解析 → **用户拿到的仍是折面圆角**，
+> 正是契约 D16 开头点名要防的失败。改成 (b) 后，默认 fillet 在 OCCT 句柄上可以选中 `Convex` 集合。
+> 仍然存在的限制：含缝边/开边的体（如整圆柱）对 `Convex`/`Concave` 仍 `Err`（缝边凸凹无定义，§13.3），
+> `Any` 不过滤、不需要邻接，因此仍可用。
+
+---
+
+## 5. `AxisExtreme` 与解析后端的差异及理由
+
+**解析后端实际语义**（`crates/aether-kernel/src/selector.rs`）：
+`eval_face_pred`/`eval_edge_pred` 里 `AxisExtreme => Ok(true)`（逐元素恒真），但
+`evaluate_selector` 先用 `find_axis_extreme` 把谓词树（只沿 `And` 下钻）里的
+`AxisExtreme{axis, top_k}` 提出来，遍历完所有匹配元素后按投影**降序排序 + `truncate(top_k)`**。
+所以它**不是**真正的空实现，而是"逐元素恒真 + 全局 top-k 后置过滤"。
+
+**本实现**：同样"逐元素恒真 + 全局 top-k 后置过滤"，hoist 规则（只沿 `And` 下钻）也相同 → 两个
+后端选出的**集合**一致。**唯一差异是并列分数的 tie-break**：
+
+| | 解析后端 | OCCT 后端（本任务） |
+|---|---|---|
+| 并列时次序 | 面按 `area_mm2` 降序 / 边按 `length_mm` 降序 | **稠密 `u32` id 升序** |
+
+理由：survey §3.1 第 2 行明确要求"必须先定义 tie-break（按 id 升序）否则测试偶发红"；面积/长度是
+浮点派生量（OCCT 侧边长度只能从 `approximation_segments` 折线估），会随 tessellation 变化，不适合
+作为稳定次序。集合语义不受影响（`top_k` 内的元素相同；只有需要 `top_k` 边界截断的对称件可能不同）。
+
+**测试实测**（盒 100×80×50）：
+
+- Faces `AxisExtreme(+Z, top_k=1)` → 1 个面；用它做 `AdjacentToFaces` 反查得到 4 条边，**4 条边的
+  端点 z 全部 = 50**（证明选中的确实是顶面，不依赖 T2m 的 `face_metadata`）。
+- Edges `AxisExtreme(+Z, top_k=4)` → 4 条边，端点 z 全 = 50；`AxisExtreme(-Z, top_k=4)` → 4 条边，
+  端点 z 全 = 0；两组**不相交**。
+- `top_k = 99`（> 元素数）→ 返回全部 6 个面（不 Err）。
+
+---
+
+## 6. 与解析后端判定规则的差异清单（契约要求"一致或写明差异"）
+
+| 规则 | 解析后端 | OCCT 后端（本任务） | 理由 |
+|---|---|---|---|
+| `FromFeature` | 比较 `provenance_feature`（解析体有该字段） | **Err** | 契约 D7.1；cadrum 无 feature 概念 |
+| `EdgeConvexity` | 用 B-Rep 的 `convexity` 字段（网格二面角符号，`>180.5°` 判凸） | **自建双探针推导**（§4/§13）：凸/凹/相切语义一致；缝边/开边/浅角/探测不一致 → Err；`Any` 不过滤 | cadrum 无凸凹/二面角 API，只能测；符号约定与解析的"外角 >180° 为凸"经盒/L 形实测一致 |
+| `NormalParallel` 曲面 | 解析面都是解析曲面，`normal` 语义由解析器定义 | **Err** | 契约 D7.4 |
+| `EdgeParallel` 曲线边 | 解析边全是直线段（网格派生） | **Err** | 契约 D7.7 |
+| `Vertices` 域 | 支持（解析体有顶点表） | **整个域 Err** | 契约 D7.6 |
+| 谓词用于错误域 | 面域 `EdgeParallel`→`Ok(false)`；顶点域未知谓词→`Ok(true)`；边域 `SurfaceKind`→`Ok(false)` | **Err**（`"… is not defined on TopologyDomain::X (only on TopologyDomain::Y) …"`） | "不可判定/调用方错误"不得冒充"确定不匹配"或"确定匹配"。这是**有意加严**；现有 DSL/测试（T3 显式 `Edges` 选择器、shell 用 `Faces` + `NormalParallel`）都命中正确域 |
+| `AdjacentToFaces` inner 域 | 不检查（inner 是 Edges 时把 edge id 当 face id 比较——实际是 bug） | inner 必须是 `Faces` 域，否则 Err | 谓词名就是"相邻于这些**面**"；复制 bug 不是"一致" |
+| 组合子短路 | `And`/`Or` 在第一个 false/true 处短路，可能吞掉后面的 Err | **不短路**，子 Err 必然浮现 | T4 任务书："内部任一子谓词 Err 就整体 Err（不许把 Err 当 false 吞掉）" |
+| `AxisExtreme` tie-break | 面积/长度降序 | 稠密 id 升序 | §5 |
+| 输入校验 | 零方向向量静默替换为 +Z / 返 `false`；NaN 静默 | 零/非有限方向、负角度容差、NaN 边界 → **Err** | 契约 D7 "不可判定一律 Err"；静默替换会让"平行"语义失真 |
+| 曲面边中点 | 解析边都是直线段（端点平均 = 弧长中点） | 直线边 = 端点平均（完全一致）；曲线边 = 折线**弧长中点**（真实落在曲线上） | `EdgeMetadataContract.midpoint_mm`（D9.2）允许"折线中点"；弦中点不在曲线上 |
+| 面自身算相邻 | 是 | 是（保持一致） | 不引入跨后端语义分叉 |
+| 负半径 `WithinSphere` | 空集 | 空集（`Ok(false)`，不是 Err） | 数学上是空球，可判定 |
+
+---
+
+## 7. TDD 证据（先失败 → 实现 → 通过）
+
+### 7.1 第一次跑：测试文件先写，`resolve_edges` 还不存在 → 编译失败
+
+```text
+$ cargo test -j 1 -p aether-kernel-occt --test selector        # 共享 target
+error[E0432]: unresolved import `aether_kernel_occt::selector::resolve_edges`
+  --> crates\aether-kernel-occt\tests\selector.rs:24:5
+   |
+24 | use aether_kernel_occt::selector::resolve_edges;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^---------
+   |                                   |
+   |                                   no `resolve_edges` in `selector`
+error: could not compile `aether-kernel-occt` (test "selector") due to 1 previous error
+```
+
+### 7.2 第二次跑：只加 API stub（两个函数都 `Err("T4: not implemented yet")`）→ 20 个测试全红
+
+> 注：这是**首次提交**时的 TDD 记录（当时 `tests/selector.rs` 有 20 个测试）。本追加 commit 把
+> `EdgeConvexity` 从 (a) 改为 (b) 后测试数为 **23**（新增/替换的 3 个专项测试见 §13.4），红→绿
+> 的过程相同。
+
+真实输出（红态临时日志保存在 `G:\newcad\target\tmp\t4_red.log`，**不入库**；摘要如下，20 个测试逐个 panic）：
+
+```text
+$ cargo test -j 1 -p aether-kernel-occt --test selector
+running 20 tests
+...（每个测试 panic 的信息都是：called `Result::unwrap()` on an `Err` value: "T4: not implemented yet"）...
+thread 'within_sphere_uses_the_representative_point_of_faces_and_edges' panicked at
+      crates\aether-kernel-occt\tests\selector.rs:365:6:
+      called `Result::unwrap()` on an `Err` value: "T4: not implemented yet"
+thread 'resolve_edges_returns_ids_for_one_top_edge' panicked at ...:
+      called `Result::unwrap()` on an `Err` value: "T4: not implemented yet"
+failures:
+    adjacent_to_faces_and_area_range_work
+    and_or_not_compose_and_a_child_error_is_never_swallowed
+    area_range_filters_faces_by_area_and_is_an_error_on_edges
+    axis_extreme_takes_the_top_k_elements_along_the_axis
+    dense_ids_are_one_based_and_match_the_edge_index
+    edge_convexity_is_an_explicit_error_not_an_empty_selection
+    edge_parallel_on_a_circular_edge_is_an_error_not_false
+    edge_parallel_selects_only_edges_running_along_the_axis
+    from_feature_is_unsupported
+    ids_are_stable_across_two_calls
+    normal_parallel_on_a_curved_face_is_an_error_not_false
+    normal_parallel_selects_only_faces_whose_plane_matches_the_direction
+    predicates_on_the_wrong_domain_are_errors_not_empty_sets
+    resolve_edges_rejects_an_empty_result
+    resolve_edges_requires_an_edge_selector
+    resolve_edges_returns_ids_for_one_top_edge
+    surface_kind_maps_the_analytic_surfaces_one_to_one
+    the_handover_example_selects_two_edges_and_the_narrowed_one_selects_one
+    vertex_domain_is_unsupported
+    within_sphere_uses_the_representative_point_of_faces_and_edges
+
+test result: FAILED. 0 passed; 20 failed; 0 ignored; 0 measured; 0 filtered out
+```
+
+### 7.3 实现后（干净私有 target 目录，见 §8）
+
+> 注：下面的原始输出来自**首次提交**（20 个测试）。追加 commit 后的 `running 23 tests` 见 §10.3/§13.4。
+
+```text
+$ CARGO_TARGET_DIR=G:/newcad/target/t4-gates cargo test -j 1 -p aether-kernel-occt
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\t4\crates\aether-kernel-occt)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 06s
+     Running unittests src\lib.rs (G:/newcad/target/t4-gates\debug\deps\aether_kernel_occt-98d8457b8b2fb8ab.exe)
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+
+     Running tests\primitives.rs (…)
+running 3 tests
+test cylinder_volume_is_exact ... ok
+test rotated_cylinder_is_placed_correctly ... ok
+test box_volume_is_exact ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+
+     Running tests\selector.rs (…)
+running 20 tests
+test from_feature_is_unsupported ... ok
+test edge_convexity_is_an_explicit_error_not_an_empty_selection ... ok
+test predicates_on_the_wrong_domain_are_errors_not_empty_sets ... ok
+test resolve_edges_requires_an_edge_selector ... ok
+test dense_ids_are_one_based_and_match_the_edge_index ... ok
+test edge_parallel_on_a_circular_edge_is_an_error_not_false ... ok
+test normal_parallel_on_a_curved_face_is_an_error_not_false ... ok
+test vertex_domain_is_unsupported ... ok
+test surface_kind_maps_the_analytic_surfaces_one_to_one ... ok
+test resolve_edges_returns_ids_for_one_top_edge ... ok
+test resolve_edges_rejects_an_empty_result ... ok
+test the_handover_example_selects_two_edges_and_the_narrowed_one_selects_one ... ok
+test edge_parallel_selects_only_edges_running_along_the_axis ... ok
+test and_or_not_compose_and_a_child_error_is_never_swallowed ... ok
+test within_sphere_uses_the_representative_point_of_faces_and_edges ... ok
+test adjacent_to_faces_and_area_range_work ... ok
+test area_range_filters_faces_by_area_and_is_an_error_on_edges ... ok
+test axis_extreme_takes_the_top_k_elements_along_the_axis ... ok
+test normal_parallel_selects_only_faces_whose_plane_matches_the_direction ... ok
+test ids_are_stable_across_two_calls ... ok
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+
+     Running tests\send_sync.rs (…)
+running 2 tests
+test occt_kernel_is_send_and_sync ... ok
+test handle_table_survives_a_thread_boundary ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+
+   Doc-tests aether_kernel_occt
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+```
+
+### 7.4 `resolve_edges` 的实测值（T4.5 依赖）
+
+选择器（**修正过**的写法，见 §9）：
+
+```rust
+Sel { domain: Edges, predicate: And([
+    EdgeParallel { axis: [0,1,0], angle_tol_deg: 0.5 },
+    WithinSphere { center: [0.0, 40.0, 50.0], radius_mm: 10.0 },
+]) }
+```
+
+用 100×80×50 盒（`cadrum::Solid::cube(DVec3::ZERO, DVec3::new(100,80,50))`）实测，测试里用
+`--nocapture` 打印的原始行：
+
+```text
+$ CARGO_TARGET_DIR=G:/newcad/target/t4-gates \
+  cargo test -j 1 -p aether-kernel-occt --test selector resolve_edges_returns_ids_for_one_top_edge -- --nocapture
+running 1 test
+resolve_edges -> ids=[2727947404416]; edge id=0x27b26560480; length=80.000000000000 mm; endpoints=DVec3(0.0, 0.0, 50.0) .. DVec3(0.0, 80.0, 50.0)
+test resolve_edges_returns_ids_for_one_top_edge ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 19 filtered out; finished in 0.00s
+```
+
+结论：**返回恰好 1 个 `Edge::id()`**；该 id 在 `solid.iter_edge()` 里恰好出现 1 次；折线长度
+**80.000000000000 mm**（断言容差 1e-6）；端点（无序比较）**`(0,0,50)` 与 `(0,80,50)`**。
+注意 `Edge::id()` 是 `TopoShape` 堆地址（契约 D7.2），所以具体数字随进程/实例变化（上例只是本次
+运行的实测值），**不可跨实例持久化**；能跨调用比较的前提是"同一 `Solid` 实例、同一版本"。
+见测试 `resolve_edges_returns_ids_for_one_top_edge`。
+
+`resolve_edges` 的空集行为：`EdgeParallel{[1,1,1], 0.5}`（无匹配）与 `Or([])` 都返回
+`Err("resolve_edges: the selector selected no edges on this solid (predicate=…), so there is
+nothing to fillet or chamfer (contract D15.5)")`（测试断言含 `"no edges"`）。
+面域选择器 → `Err("resolve_edges requires an Edges-domain selector …")`。
+
+### 7.5 其余测试的实测断言（全部为解析值，不是"OCCT 给什么算什么"）
+
+盒 100×80×50：6 面 / 12 边；面面积 8000(x2)、5000(x2)、4000(x2)；边 4×100 + 4×80 + 4×50。
+
+| 测试 | 断言（实测全部通过） |
+|---|---|
+| `dense_ids_are_one_based_and_match_the_edge_index` | 全面集 = `[1..6]`；全边集 = `[1..12]`；`resolve_edges(全边)` == `EdgeIndex::from_solid(...).ids()`；`index.u32_to_id(dense)` == 对应 u64（D7.3：query_selector 与 EdgeIndex 共用同一映射） |
+| `normal_parallel_…` | +Z（单向）→ 1；+Z（双向）→ 2；+X → 1；(1,1,0) → 0 |
+| `normal_parallel_on_a_curved_face_…` | 圆柱（r12,h50）→ `Err`，文本含 `NormalParallel` 且含 `curved` |
+| `axis_extreme_…` | 见 §5 |
+| `within_sphere_…` | 顶面质心 (50,40,50) r10 → 1；盒中心 (50,40,25) r10 → 0；边中点 (0,40,50) r10 → 1 且与 `And(EdgeParallel, WithinSphere)` 结果相同 |
+| `surface_kind_…` | 盒：Plane 6 / Cylinder 0 / Any 6 / NurbsFreeform 0；圆柱：Cylinder 1 / Plane 2 / Any 3 / Sphere 0 |
+| `edge_parallel_…` | +Y → 4 条（每条 x、z 端点相同且长 80）；(1,1,1) → 0 |
+| `edge_parallel_on_a_circular_edge_…` | 圆柱（含上下圆边）→ `Err`，文本含 `EdgeParallel` 且含 `curved` |
+| `edge_convexity_classifies_a_box_as_twelve_convex_edges` | 盒：`edges=12 convex=12 concave=0 smooth=0`；`Any` == 全边集；单条边原始探针 `plus=false, minus=false, ε=0.01`（§13.4） |
+| `concave_edges_of_an_l_shape_are_detected_and_filletable` | L 形：`edges=28 convex=21 concave=1 smooth=6`（28 = 21+1+6，每条边恰好分类一次；union 把共面面片切开产生 6 条相切缝边），**凸/凹集合不相交**；凹边中点 `(20,20,10)`、法向 `+x/+y`、`plus=true, minus=true, ε=0.01`；凹边长 = 20 mm；`fillet_edges(r=2)` 实测**增材 17.168146928205 mm³**（解析 `(4−π)·20 = 17.168146928204`）——不是静默 no-op（§13.4） |
+| `seam_edges_cannot_be_classified` | 圆柱（2 圆边 + 1 缝边）：`Convex` → `Err`，文本含 `EdgeConvexity` 且含 `adjacent face`（缝边只有 1 个邻面）；`Any` == 全边集（不需要邻接） |
+| `edge_convexity_composes_with_other_edge_predicates` | `And(Convex, WithinSphere(0,40,50,r10))` → 1 条；`And(Convex, Concave)` → 0 条（已判定的空集，不是 Err） |
+| `from_feature_is_unsupported` | Faces / Edges 两域都 `Err`，文本同时含 `FromFeature` + `not supported` |
+| `vertex_domain_is_unsupported` | `Err`，文本含 `Vertices` + `not supported` |
+| `area_range_…` | [3900,4100] → 2（两个 4000 面）；[7000,9000] → 2（两个 8000 面）；[0,1000] → 0；**边域 → Err**（含 `AreaRange`） |
+| `adjacent_to_faces_and_area_range_work` | `AdjacentToFaces(AreaRange[3900,4100])`：面域 → 6（含自身、共享边）；边域 → 8（4 条 Y 边 + 4 条 Z 边，端点都在 x=0 或 x=100 平面）；空目标集 → 0 |
+| `and_or_not_compose_and_a_child_error_is_never_swallowed` | `And` → 1；`Or(+Y,+X)` → 8 且包含两个子集；`Not(+Y)` → 8 且与 +Y 集互斥、含全部 +X 集；`And([])` 面域 → 6；`Or([])` → 0；And/Or/Not 内嵌 `FromFeature` → 整体 `Err` 且文本含 `FromFeature` |
+| `predicates_on_the_wrong_domain_…` | `(Edges, SurfaceKind)`、`(Edges, NormalParallel)`、`(Faces, EdgeParallel)`、`(Faces, EdgeConvexity)` 全部 `Err` 且文本点名谓词 |
+| `ids_are_stable_across_two_calls` | 同一 handle 连续两次 `query_selector`（中间调用 `solid_metrics`）返回**完全相同**的 `Vec<u32>`；面集恒 `[1..6]` |
+| `the_handover_example_…` | handout §7.3 的 `r=60` 例子实测选中 **2 条**边（两个顶面 Y 边中点到 (50,40,50) 距离都是 50）；收窄到 `(0,40,50) r10` 后 **1 条** |
+| `resolve_edges_…` | 见 §7.4 |
+
+---
+
+## 8. 【重要发现】共享 `CARGO_TARGET_DIR` 的跨 worktree 产物串用（影响所有并行 subagent 的证据可信度）
+
+**现象**：在 `CARGO_TARGET_DIR=G:/newcad/target`（T1 文档推荐的共享 target）下，本 worktree 的
+`cargo test -p aether-kernel-occt --test selector` 出现：
+
+1. 基线跑 `cargo test -p aether-kernel-occt` 时出现了 **2 个 `metrics::watertight_shell_cases`**
+   单元测试（本 worktree 的 `metrics.rs` **没有** `#[cfg(test)]` 模块；T2 的交付才含 watertight 代理）。
+2. 实现完成、且**同一命令在前一次运行中 20/20 通过**之后，下一次运行却编译失败：
+
+```text
+error[E0432]: unresolved import `aether_kernel_occt::selector::resolve_edges`
+  --> crates\aether-kernel-occt\tests\selector.rs:24:5
+   |                                   no `resolve_edges` in `selector`
+```
+
+3. `cargo test -v` 显示测试目标链接的是
+   `G:/newcad/target/debug/deps/libaether_kernel_occt-91a15d6cde5555d7.rlib`，而该 rlib 内含符号
+   `aether_kernel_occt::features::{temp_resolve_edges, temp_pick_top_face, temp_resolve_faces,
+   temp_eval_edge_pred …}` —— 这是 **T3 worktree（`.worktrees/t3`）的 `features.rs`**（580 行，本
+   worktree 的 `features.rs` 是 37 行 stub）。即：**另一个 worktree 的 `libaether_kernel_occt`
+   被链进了本 worktree 的测试目标**。
+
+**原因**：4 个 worktree 同时构建**同名同版本**的 workspace 成员 `aether-kernel-occt`，共享 target 时
+`-C metadata` / fingerprint 槽位冲突，最后写入者覆盖，其他 worktree 读到陈旧/异源产物。cargo 的
+文件锁只保证"同时只有一个 cargo 写"，**不隔离不同 worktree 的产物命名空间**。
+
+**处置**：所有官方门禁（fmt / clippy / `-p aether-kernel-occt` / `--workspace`）改用**私有 target 目录**
+重跑：
+
+```bash
+export CARGO_TARGET_DIR=G:/newcad/target/t4-gates    # 从零编译 cadrum + t4 的 kernel-occt
+```
+
+干净 target 下：`aether-kernel-occt (G:\newcad\.worktrees\t4\crates\aether-kernel-occt)` 从零编译
+2m06s；单元测试数 **0**（不再是 T2 的 2 个 watertight 测试），integration 测试 = T1 的 5 + T4 的 20，
+与 T1 日志的"5 个测试"一致。**本日志 §7 的所有数字均来自这个干净 target。**
+
+**给 Lead 的提醒**：合并后在主树跑门禁时，若其它 worktree 仍在构建同一 crate，同样可能串产物；
+建议主树门禁也用独立 target（或确认其他 agent 已停止构建），否则可能把别的 worktree 的实现当成
+主树的来验收。
+
+---
+
+## 9. 为什么用收窄后的选择器（handover §7.3 的示例是错的）
+
+任务书里已经点明，实测复核如下：100×80×50 盒顶面有 2 条沿 Y 的边，中点分别是 `(0,40,50)` 与
+`(100,40,50)`，到 `[50,40,50]` 的距离**都是 50 ≤ 60**。所以
+`And(EdgeParallel{[0,1,0]}, WithinSphere{[50,40,50], 60})` 会选中 **2 条边**（测试
+`the_handover_example_selects_two_edges_and_the_narrowed_one_selects_one` 断言 = 2）。
+
+可用写法（本任务全部测试采用）：
+
+```rust
+And([ EdgeParallel { axis: [0,1,0], angle_tol_deg: 0.5 },
+      WithinSphere { center: [0.0, 40.0, 50.0], radius_mm: 10.0 } ])
+```
+
+→ 恰好 1 条（另一条在 `(100,40,50)`，距离 100 > 10）。`resolve_edges` 用它返回 1 个 id，长度
+80.000000000000 mm，端点 `(0,0,50)-(0,80,50)`。
+
+---
+
+## 10. 门禁原始输出
+
+### 10.1 `cargo fmt --all -- --check`
+
+```text
+$ cargo fmt --all -- --check
+FMT: OK (exit 0)
+```
+
+### 10.2 `cargo clippy -j 2 -p aether-kernel-occt --all-targets -- -D warnings`（干净私有 target）
+
+首次在该私有 target 下检查（依赖 `cadrum` 也需从零 `Checking`）：
+
+```text
+$ CARGO_TARGET_DIR=G:/newcad/target/t4-gates cargo clippy -j 2 -p aether-kernel-occt --all-targets -- -D warnings
+   Compiling cadrum v0.9.2
+    Checking aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\t4\crates\aether-kernel-occt)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 00s
+CLIPPY_EXIT=0
+```
+
+最终代码（首次提交 + **追加 commit（`EdgeConvexity` 双探针）之后**）强制清包检查一次，确认
+`-D warnings` 无告警：
+
+```text
+$ cargo clean -p aether-kernel-occt --target-dir G:/newcad/target/t4-gates
+$ CARGO_TARGET_DIR=G:/newcad/target/t4-gates cargo clippy -j 2 -p aether-kernel-occt --all-targets -- -D warnings
+    Checking aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\t4\crates\aether-kernel-occt)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.79s
+CLIPPY_EXIT=0
+```
+
+### 10.3 `cargo test -j 1 -p aether-kernel-occt`（干净私有 target）
+
+`test result:` 行（原文）：
+
+```text
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s   # lib unit tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s   # tests/primitives.rs (T1)
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s  # tests/selector.rs (T4)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s   # tests/send_sync.rs (T1)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s   # doc tests
+TEST_EXIT=0
+```
+
+### 10.4 `cargo test -j 1 --workspace`（干净私有 target，最终代码）
+
+```text
+$ CARGO_TARGET_DIR=G:/newcad/target/t4-gates cargo test -j 1 --workspace
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\t4\crates\aether-kernel-occt)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.70s
+…
+real	1m38.964s
+WORKSPACE_TEST_EXIT=0
+```
+
+计数复核：本日志对原始输出按目标求和 —— **28 个测试目标 + 10 个 doc-test 段，`206 passed; 0 failed`
+（0 个失败，0 个 ignored，无 `error[`）**。其中 `aether-kernel-occt` 贡献 **28** 个：
+
+```text
+     Running unittests src\lib.rs (…\aether_kernel_occt-47a7f0f63c411e06.exe)
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\primitives.rs (…\primitives-46ac7b53af6f84df.exe)
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\selector.rs (…\selector-f7d2a1bc80bfa21d.exe)
+running 23 tests
+…
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests\send_sync.rs (…\send_sync-0081f0652db84e0a.exe)
+running 2 tests
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+```
+
+**206 − 28 = 178 → 既有 178 个测试全部通过，一条断言/容差都没有改**（本 worktree 的 diff 只有
+`selector.rs`、`tests/selector.rs`、`docs/evidence/T4.log`，见 `git show --stat`）。
+
+---
+
+## 11. 既有 178 个测试（workspace 全量）
+
+**原始输出**（完整日志共 28 个测试目标 + 10 个 doc-test 段 = 38 条 `test result:`，逐条 `ok`；
+下面保留计数复核所需的原文）：
+
+```text
+$ grep -E "^test result:" t4_workspace_test.log | awk -F'[ ;]' '{p+=$4; f+=$7; n+=1} END {print "suites="n, "passed="p, "failed="f}'
+suites=38 passed=206 failed=0
+
+$ grep -E "^test result:" t4_workspace_test.log   # 逐行（省略重复的 0-test suite 行）
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out   # aether-app lib
+test result: ok. 1 passed; 0 failed; …                                          # aether-app main
+test result: ok. 1 passed; 0 failed; …                                          # capability_boundary_eval
+test result: ok. 2 passed; 0 failed; …                                          # catia_volume_regression
+test result: ok. 1 passed; 0 failed; …                                          # chassis_boundary_eval
+test result: ok. 11 passed; 0 failed; …                                         # golden_cad_benchmarks
+test result: ok. 2 passed; 0 failed; …                                          # industrial_stp_export_verification
+test result: ok. 8 passed; 0 failed; …                                          # phase6_app_wiring_eval
+test result: ok. 9 passed; 0 failed; …                                          # spec_parameterization_eval
+test result: ok. 28 passed; 0 failed; …                                         # aether-assembly lib
+test result: ok. 0 passed; 0 failed; …                                          # aether-contracts lib
+test result: ok. 1 passed; 0 failed; …                                          # aether-decompiler lib
+test result: ok. 4 passed; 0 failed; …                                          # aether-kernel lib
+test result: ok. 3 passed; 0 failed; …                                          # analytic_shell
+test result: ok. 2 passed; 0 failed; …                                          # boolean_determinism
+test result: ok. 13 passed; 0 failed; …                                         # brep_ssi_suite
+test result: ok. 12 passed; 0 failed; …                                         # exact_boolean_multiaxis
+test result: ok. 9 passed; 0 failed; …                                          # sdf_surface_nets
+test result: ok. 3 passed; 0 failed; …                                          # shell_export_honesty
+test result: ok. 5 passed; 0 failed; …                                          # step_ap242_roundtrip
+test result: ok. 0 passed; 0 failed; …                                          # aether-kernel-occt lib  ← T4 新增 crate，无单元测试
+test result: ok. 3 passed; 0 failed; …                                          # primitives (T1)
+test result: ok. 23 passed; 0 failed; …                                         # selector (T4)
+test result: ok. 2 passed; 0 failed; …                                          # send_sync (T1)
+test result: ok. 11 passed; 0 failed; …                                         # aether-lang lib
+test result: ok. 5 passed; 0 failed; …                                          # aether-math lib
+test result: ok. 28 passed; 0 failed; …                                         # aether-mcp lib
+test result: ok. 6 passed; 0 failed; …                                          # aether-render lib
+…（28 个测试目标合计 = 206 passed / 0 failed；另有 **10 个 doc-test 段**全部 0 tests，
+   所以 `test result:` 行共 38 条）
+
+$ grep -cE "FAILED|error\[|error:" t4_workspace_test.log
+0
+```
+
+**结论**：既有 178 = 206 − 28（28 = 新 crate `aether-kernel-occt` 的 3 个 primitives + 23 个 selector
++ 2 个 send_sync）；**全绿，且本任务没有改任何既有测试/断言**。
+
+---
+
+## 12. 本任务没有做 / 已知限制
+
+1. **不写 `face_metadata` 的交叉断言**（归 T2m）：本任务只验证 `query_selector` 与 T1 `EdgeIndex`
+   的映射一致（§7.5 `dense_ids_…`），没有断言 `face_metadata` 的 id/面积。
+2. **`EdgeConvexity` 已按 D7.5 (b) 用双探针实现**（§13），但仍有不可判定情形 → `Err`：
+   缝边/开边（邻面 ≠ 2）、退化法向、二面角过浅（探针 clearance ≤ 1e-6 mm）、两次探测不一致。
+   因此**含缝边的体（如整圆柱）对 `Convex`/`Concave` 仍会 `Err`**（缝边凸凹无定义），`Any` 不受影响。
+3. **`FromFeature` / `Vertices` 不支持**（契约 D7.1/D7.6）。
+4. **曲面上的 `NormalParallel`、曲线上的 `EdgeParallel` 会 Err**：对含曲面的体（例如带圆角的体），
+   任何 `NormalParallel` 查询都会 Err，任何 `EdgeParallel` 查询都会 Err —— 这是契约要求的
+   "不得返 false" 的直接后果，已写进模块文档。
+5. `WithinSphere`/`AxisExtreme` 的"代表点"语义（面质心可能落在面外、边中点 = 折线弧长中点再
+   `Edge::project` 吸附到真实曲线上）已写进 `selector.rs` 模块文档；与 T2m 的 `midpoint_mm` 若采用
+   "端点平均"会在**曲线边**上有差异（§13.5 记录了为什么必须吸附）。
+6. `resolve_edges` 只接受 `Edges` 域（面域选择器 → Err）；T4.5 把 `features.rs` 的临时逻辑换成它时，
+   T3 的测试选择器（`And(EdgeParallel, WithinSphere)`）与本接口匹配；DSL 默认的
+   `EdgeConvexity(Convex)` 选择器现在**可用**（盒类体全部 12 条凸棱）。
+
+---
+
+## 13. 追加 commit：`EdgeConvexity` 改为双探针（契约 D7.5 (b)，取代 §4 的 (a)）
+
+### 13.1 为什么要改（产品后果，不是口味）
+
+Lead 复核时指出（已核实 `crates/aether-lang/src/evaluator.rs:296-299`）：DSL `fillet` / `chamfer` 在
+**没给显式 selector** 时的默认选择器就是
+
+```rust
+SemanticSelectorContract {
+    domain: TopologyDomain::Edges,
+    predicate: SemanticPredicateContract::EdgeConvexity(EdgeConvexityTag::Convex),
+}
+```
+
+于是 (a) 恒 `Err` 的路径是：DSL `fillet` → `AutoKernel` OCCT-first → OCCT `query_selector` 对
+`EdgeConvexity` 返 `Err` → 回退解析 → **用户拿到的还是折面圆角**，正是契约 D16 开头点名要防的失败。
+
+§4 里"`contains` 探针不可行"的论证只对 survey §3.3 的 `n = n1 + n2` 向量成立：`n1+n2` 总是空腔楔的
+平分线，对凸边和凹边都指向空腔。**换一个向量就能分开**：`d = normalize(n1 − n2)`。
+
+### 13.2 判据与推导
+
+取边中点 `m`、垂直于边的截面；`n1, n2` 是恰好两个邻面在 `m` 处的**外法向**
+（`Face::project(m).1`；FFI 已按 `TopAbs_REVERSED` 翻正好，返回值就是外法向）。`|n1|=|n2|=1`，
+且两者都 ⟂ 边方向。
+
+- `normalize(n1+n2)` **总是空腔楔平分线**：材料角 θ 时两外法向位于 −90° 与 θ+90°，和向量方向
+  ≈ θ/2+180°，正是空腔楔 (θ…360°) 的中点。
+- `d = normalize(n1−n2)` 与 `(n1+n2)` 正交（`(n1−n2)·(n1+n2)=|n1|²−|n2|²=0`），即
+  **与空腔平分线成 ±90°**。
+- 空腔楔角 φ = 360°−θ，半角 φ/2。±90° 落在空腔内 ⇔ φ/2 > 90° ⇔ φ > 180° ⇔ **θ < 180°（凸）**
+  → 两探针都在空腔（体外）→ 双双 `false`。
+- 反之 φ/2 < 90° ⇔ θ > 180°（凹）→ ±90° 落在材料内 → 双双 `true`。
+
+| 情形 | `contains(m+ε·d)` | `contains(m−ε·d)` | 判定 |
+|---|---|---|---|
+| 凸（θ<180°） | false | false | `Convex` |
+| 凹（θ>180°） | true | true | `Concave` |
+| 相切（n1≈n2） | 不探测 | 不探测 | `SmoothTangent` |
+| 混合（一真一假） | — | — | **`Err`**（不猜） |
+
+**两种 90°/270° 的验算**（同一推导也写进 `selector.rs` 模块文档）：
+
+- 凸 90°（盒棱，材料 `x>0 ∧ y>0`）：`n1=−x, n2=−y` → `d=normalize(−x+y)`；
+  `m±εd` 落在 `(−ε,+ε)` / `(+ε,−ε)`，两个象限都没有材料 → `false/false` → `Convex`。
+- 凹 270°（L 形内角，材料 `x≥0 ∨ y≥0`）：`n1=−y, n2=−x` → `d=normalize(y−x)`；
+  `m±εd` 落在 `(+ε,−ε)` / `(−ε,+ε)`，两点都在材料里（`x>0 ∨ y>0`）→ `true/true` → `Concave`。
+
+### 13.3 实现细节（ε / 符号约定 / 缝边）
+
+- **邻接**：`Face::iter_edge()` 建 `edge_id → [face index]` 反查索引（survey §3.3(a) 配方）；
+  **恰好 2 个邻面**才判定，否则 `Err`（文本含 `EdgeConvexity` 与原因）。缝边（1 个邻面）→ `Err`；
+  开边在实体上不出现，同一分支覆盖。
+- **ε（自适应；trait 没有 eps 参数）**：
+
+  ```text
+  edge_extent = Edge::approximation_segments(Tessellation::default()) 采样点 bbox 对角长
+                （直线边 = 弦长；整圆 = 直径，避免 start==end 时弦长为 0）
+  scale       = min(edge_extent, sqrt(min 相邻 Face::area()))
+  ε           = (1e-3 · scale).clamp(1e-5, 1e-2)    [mm]
+  clearance   = ε · |n1 − n2| / 2      （探针点到两邻面所在平面的距离）
+  要求 clearance > 1e-6 mm（10 × Precision::Confusion() = 1e-7），否则 Err
+  ```
+
+  下限 1e-5 mm 是 OCCT 分类容差 1e-7 mm 的 100 倍；上限 1e-2 mm 让探针在大件上保持局部。
+- **相切**：`|n1−n2| ≤ 1e-9` 或 `n1·n2 > 1−1e-9` → `SmoothTangent`（`d` 退化，不探测）。
+- **符号约定**：`Convex` = 材料角 < 180°（外角 > 180°），与解析后端
+  `dihedral_deg > 180.5` 判 `Convex` 的约定一致；`Concave` = 材料角 > 180°。
+- **两次不一致** → `Err`（错误文本给出 `plus_inside` / `minus_inside` 与边 id）。
+- **`Any`** 不过滤且不需要邻接 → 对任何实体（含缝边体）都返回全集。
+- **薄壁分辨率**：若壁厚小于 ε，探针可能穿墙；这超出本探针分辨率，已写进 `selector.rs` 模块文档
+  （不假装解决）。
+
+### 13.4 实测（原始输出，`--nocapture`）
+
+命令：
+
+```bash
+CARGO_TARGET_DIR=G:/newcad/target/t4-gates cargo test -j 1 -p aether-kernel-occt --test selector -- \
+  --nocapture edge_convexity_classifies_a_box_as_twelve_convex_edges \
+             concave_edges_of_an_l_shape_are_detected_and_filletable
+```
+
+```text
+running 2 tests
+box: edges=12 convex=12 concave=0 smooth=0
+box edge probe: EdgeConvexityProbe { measured: Some(Convex), midpoint_mm: [0.0, 0.0, 25.0], first_normal: [-1.0, -0.0, 0.0], second_normal: [0.0, -1.0, -0.0], probe_direction: [-0.7071067811865475, 0.7071067811865475, 0.0], epsilon_mm: 0.01, plus_inside: Some(false), minus_inside: Some(false) }
+L: edges=28 convex=21 concave=1 smooth=6 (concave ids: [1642877386352])
+L reflex edge probe: EdgeConvexityProbe { measured: Some(Concave), midpoint_mm: [20.0, 20.0, 10.0], first_normal: [1.0, 0.0, -0.0], second_normal: [-0.0, 1.0, 0.0], probe_direction: [0.7071067811865475, -0.7071067811865475, -0.0], epsilon_mm: 0.01, plus_inside: Some(true), minus_inside: Some(true) }
+L reflex fillet r=2: added volume = 17.168146928205 mm³ (analytic 17.168146928204)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 21 filtered out; finished in 0.02s
+```
+
+| 对象 | 边数 | Convex | Concave | SmoothTangent | 凸/凹不相交 | 备注 |
+|---|---|---|---|---|---|---|
+| 盒 100×80×50 | 12 | **12** | **0** | 0 | ✓（凹集为空） | 每条边 ε=0.01 mm，`false/false` |
+| L 形（两盒 union） | **28** | **21** | **1** | **6** | ✓（测试断言 `concave ∩ convex = ∅`） | 28 = 21+1+6，每条边恰好分类一次；凹边是 (20,20) 竖棱、长 20 mm、ε=0.01 mm、`true/true`；6 条 smooth 是 union 把共面面片切开后产生的相切缝边（`\|n1−n2\|≈0`） |
+
+> 上面 `concave ids: [1642877386352]` 是**该次进程**的 `Edge::id()` 堆地址（契约 D7.2），换进程/实例
+> 会变；测试断言的是几何（端点 (20,20)、总长 20 mm）与计数，不依赖具体数值。
+
+**凹圆角不再是静默 no-op**：`resolve_edges(Concave)` 得到的 id 直接喂
+`fillet_edges(2.0, edges)`（同一 `&Solid` 借用），OCCT 成功，体积从 72,000 增至
+72,017.168146928205 mm³，即**增材 17.168146928205 mm³**，与解析值
+`(r² − πr²/4)·L = (4−π)·20 = 17.168146928204` 相对差 ~6e-14。
+
+### 13.5 一个必须修的细节：曲线边中点要吸附到真实曲线
+
+`EdgeConvexity` 第一版实现后，圆柱圆边暴露问题：折线采样的**弧长中点**落在弦上——对 r=12 的圆边它
+在半径 11.905 处（真实 12），即**实体内部 0.095 mm**；从体内出发的探针给出 `true/false`，被判为
+不可判定（实测复现：`cyl edge … midpoint_mm: [-11.905376415773736, …, 50.0], …, plus_inside:
+Some(true), minus_inside: Some(false)`）。修法：`edge_midpoint` = 折线弧长中点再用 `Edge::project`
+求真实曲线上的最近点（直线边两者相同）；修后圆柱圆边正确判为 `Convex`（`false/false`）。这同时让
+`WithinSphere` / `AxisExtreme` 的代表点更准确。
+
+### 13.6 与任务书字面要求的一处偏差
+
+任务书建议的组合测试里有 `And(EdgeConvexity(Convex), AreaRange…)`；但 `AreaRange` 在 **Edges 域**
+按契约（边没有面积）是 Err（§3 #9，测试 `area_range_…` 已钉死）。所以组合测试改用同一个 Edges 域
+合法的 `WithinSphere`：`And(EdgeConvexity(Convex), WithinSphere((0,40,50), r=10))` → 1 条
+（`edge_convexity_composes_with_other_edge_predicates`）。`AreaRange` 在边域仍是 Err —— 这是
+**域语义**，不是本次改动引入的限制。
