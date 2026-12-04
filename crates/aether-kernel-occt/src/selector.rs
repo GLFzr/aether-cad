@@ -13,7 +13,7 @@
 //!   which `apply_fillet` / `apply_chamfer` consume inside the **same** `with_solid` borrow
 //!   (task T4.5). An empty result is an error (contract D15.5), never `Ok(vec![])`.
 //!
-//! # Variant mapping (12 variants, 10 decidable here)
+//! # Variant mapping (12 variants, 11 implemented; `FromFeature` and the `Vertices` domain are `Err`)
 //!
 //! | `SemanticPredicateContract` | OCCT property | Result |
 //! |---|---|---|
@@ -21,7 +21,7 @@
 //! | `AxisExtreme` | post-filter over the candidate set, score = representative point projected on the axis (face: `Face::center()`, edge: polyline midpoint) | decidable; `top_k` greatest scores, ties broken by ascending dense id |
 //! | `WithinSphere` | distance from the representative point (face: `Face::center()`, edge: midpoint) to the centre | decidable |
 //! | `SurfaceKind` | `Face::surface()`; `None` maps to `NurbsFreeform`; `Any` does not filter | decidable |
-//! | `EdgeConvexity` | — | **Err**, always: decision (a) of contract D7.5 (see below) |
+//! | `EdgeConvexity` | two adjacent faces' outward normals at the edge midpoint, then the two-sided `Solid::contains` probe below | decidable: both probes outside → `Convex`, both inside → `Concave`, equal normals → `SmoothTangent`; **Err** for a seam/boundary edge (≠2 adjacent faces), a degenerate normal, a too-shallow dihedral angle, or probes that disagree | contract D7.5 decision (b); recipe and ε formula in the next section |
 //! | `EdgeParallel` | endpoint tangents/chord of a straight edge, compared **bidirectionally** like the analytic backend | decidable on straight edges; **Err** on a circular/curved edge (contract D7.7) |
 //! | `FromFeature` | — | **Err**, always: cadrum has no feature provenance (contract D7.1) |
 //! | `AdjacentToFaces` | face→edge via `Face::iter_edge()`, edge→face via a reverse index | decidable; the inner selector must be `Faces`-domain |
@@ -38,13 +38,64 @@
 //!    answers `false` (faces) / `true` (vertices) there; here it is reported as a caller error.
 //! 3. **Combinators do not short-circuit.** `And`/`Or` evaluate every child, so an `Err` inside a
 //!    combinator is never swallowed into a boolean (task requirement).
-//! 4. **`EdgeConvexity` is an explicit `Err`** — decision (a) of contract D7.5. cadrum has no
-//!    dihedral angle and no convexity flag; the `Solid::contains` probe recipe from
-//!    `CADRUM_API_SURVEY.md` §3.3 cannot decide it: for both a convex and a concave edge the
-//!    outward-normal bisector points into the void wedge, so the probe is outside the solid in
-//!    both cases (and `Solid::contains` only reports `TopAbs_IN`, so on-surface probes are
-//!    unreliable too). The trait also gives no place for the caller-supplied epsilon that the
-//!    recipe demands. Guessing would be worse than saying "not supported".
+//! 4. **`EdgeConvexity` is derived from a two-sided `contains` probe** — decision (b) of contract
+//!    D7.5, and it is what the DSL's default `fillet`/`chamfer` selector needs
+//!    (`EdgeConvexity(Convex)` in `aether-lang`), so returning `Err` for it would silently push
+//!    every default fillet back to the faceted analytic backend (contract D16).
+//!    cadrum has no dihedral-angle query, so the sign is measured with two point-in-solid probes
+//!    placed perpendicular to the *void-wedge bisector* (details below). A seam/boundary edge
+//!    (≠2 adjacent faces), a degenerate normal, a dihedral angle too shallow for the probe offset,
+//!    or probes that disagree are still an `Err` — never a guess.
+//!
+//! # `EdgeConvexity`: the two-sided `contains` probe (contract D7.5 (b))
+//!
+//! Cross-section perpendicular to the edge at its midpoint `m`; `n1`, `n2` are the two adjacent
+//! faces' **outward** normals (`Face::project(m).1`). Both are unit and ⟂ the edge direction.
+//!
+//! * `normalize(n1 + n2)` always bisects the **void** wedge: for material angle θ, the outward
+//!   normals sit at −90° and θ+90°, so their sum points at θ/2+180°, the middle of the void wedge
+//!   (θ…360°).
+//! * `d = normalize(n1 − n2)` is ⟂ `(n1 + n2)` (because `|n1|=|n2|`), i.e. **±90° from the void
+//!   bisector**. So the two probe rays `m ± ε·d` go into the two sectors adjacent to the void
+//!   wedge: they are in the **material** iff the void wedge is narrower than 180°, i.e. iff the
+//!   material angle θ > 180° (concave).
+//!
+//! | edge | `contains(m + ε·d)` | `contains(m − ε·d)` | verdict |
+//! |---|---|---|---|
+//! | convex (θ < 180°) | false | false | `Convex` |
+//! | concave/reflex (θ > 180°) | true | true | `Concave` |
+//! | any mixture (numerically undecidable) | — | — | **Err** |
+//!
+//! Sanity check on the two 90° cross-sections (the same arithmetic as `CADRUM_API_SURVEY.md`
+//! §3.3, but with `n1 − n2` instead of `n1 + n2`, which is the vector that is *not* the void
+//! bisector):
+//!
+//! * convex 90° (box edge, material `x>0 ∧ y>0`): `n1=−x, n2=−y`,
+//!   `d=normalize(−x+y)`; the probes land at `(−ε,+ε)` and `(+ε,−ε)` — both quadrants are void →
+//!   `false/false` → `Convex`.
+//! * concave 270° (L-shape inner corner, material `x≥0 ∨ y≥0`): `n1=−y, n2=−x`,
+//!   `d=normalize(y−x)`; the probes land at `(+ε,−ε)` and `(−ε,+ε)` — both are material
+//!   (`x>0 ∨ y>0`) → `true/true` → `Concave`.
+//!
+//! **Probe offset ε** (the trait has no ε parameter, so it is derived internally from the local
+//! size and documented here):
+//!
+//! ```text
+//! edge_extent  = diagonal of the bbox of Edge::approximation_segments(Tessellation::default())
+//! scale        = min(edge_extent, sqrt(min adjacent Face::area()))
+//! ε            = (1e-3 * scale).clamp(1e-5, 1e-2)          [mm]
+//! clearance    = ε * |n1 − n2| / 2                          (distance of each probe from its face plane)
+//! require clearance > 1e-6 mm  (10× Precision::Confusion() = 1e-7), else Err
+//! ```
+//!
+//! The lower clamp keeps `ε` ≥ 100× the OCCT classification tolerance; the upper clamp keeps the
+//! probe local on large parts. **Smooth/tangent edges** (`|n1−n2| ≤ 1e-9` or `n1·n2 > 1−1e-9`) are
+//! reported as `SmoothTangent` without probing (`d` would be degenerate). **Seam edges** (one
+//! adjacent face) and **boundary/open edges** (the model is a solid, so this is a seam-like defect)
+//! are **`Err`**: convexity is not defined there. Known resolution limit: on extremely thin walls a
+//! probe can cross the wall, so the probe is only authoritative for parts whose wall thickness is
+//! well above `ε`; such parts are outside this fixture's resolution and the kernel does not pretend
+//! otherwise (the same `ε` scale is documented in `T4.log`).
 //!
 //! # Differences from the analytic backend (documented, deliberate)
 //!
@@ -73,10 +124,11 @@
 //!
 //! * Face representative point: `Face::center()` (area-weighted centroid, contract D9.2 — it may
 //!   fall outside a concave face; that is the documented convention).
-//! * Edge representative point: arc-length midpoint of `Edge::approximation_segments(
-//!   Tessellation::default())`; falls back to the endpoint average only if tessellation yields
-//!   fewer than two points. For a closed edge (circle) the polyline midpoint is still a point on
-//!   the curve.
+//! * Edge representative point: the arc-length midpoint of `Edge::approximation_segments(
+//!   Tessellation::default())`, **snapped onto the true curve with `Edge::project`** (the polyline's
+//!   chord midpoint can lie ~0.1 mm inside the material on a curved edge, which would break the
+//!   convexity probe); falls back to the endpoint average only if tessellation yields fewer than two
+//!   points.
 //! * "Is this edge a straight line?" tolerance: a sampled segment or endpoint tangent within
 //!   `1e-9` (sin of the angle) of the chord is treated as collinear. A curve whose total turn is
 //!   below that is indistinguishable from a line at the precision OCCT reports tangents in.
@@ -87,7 +139,9 @@ use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
-use aether_contracts::{SemanticPredicateContract, SemanticSelectorContract, SurfaceTypeTag, TopologyDomain};
+use aether_contracts::{
+    EdgeConvexityTag, SemanticPredicateContract, SemanticSelectorContract, SurfaceTypeTag, TopologyDomain,
+};
 use cadrum::{DVec3, Edge, Face, Solid, SurfaceKind, Tessellation};
 
 use crate::topology::{EdgeIndex, FaceIndex};
@@ -100,8 +154,16 @@ const MIN_EDGE_LENGTH_MM: f64 = 1e-9;
 /// Non-zero tolerance for direction vectors from the contract.
 const MIN_DIRECTION_LENGTH: f64 = 1e-12;
 
-/// The `EdgeConvexity` message (contract D7.5 decision (a)).
-const EDGE_CONVEXITY_UNSUPPORTED: &str = "EdgeConvexity is not supported by the OCCT backend: cadrum exposes no convexity or dihedral-angle query, and the `Solid::contains` probe recipe cannot decide it — for a convex *and* a concave edge the outward-normal bisector points into the void wedge, so the probe is outside the solid in both cases (contract D7.5 decision (a); rationale in docs/evidence/T4.log)";
+// --- EdgeConvexity two-sided `contains` probe (contract D7.5 decision (b)) -------------------
+/// Two outer normals closer than this (either `|n1-n2|` or `1-n1·n2`) are treated as tangent.
+const SMOOTH_NORMAL_TOL: f64 = 1e-9;
+/// `ε = (PROBE_EPS_RELATIVE * scale).clamp(PROBE_EPS_MIN, PROBE_EPS_MAX)`; the lower clamp keeps the
+/// probe ≥100× `Precision::Confusion()` (1e-7 mm), the upper keeps it local on large parts.
+const PROBE_EPS_RELATIVE: f64 = 1e-3;
+const PROBE_EPS_MIN: f64 = 1e-5;
+const PROBE_EPS_MAX: f64 = 1e-2;
+/// Minimum distance of a probe point from the adjacent face planes (10× `Precision::Confusion()`).
+const PROBE_CLEARANCE_MIN: f64 = 1e-6;
 
 /// Evaluates `sel` against `solid` and returns the `Edge::id()` values, ready to be fed to
 /// `fillet_edges` / `chamfer_edges` **within the same borrow**. An empty result is an error.
@@ -146,6 +208,54 @@ pub(crate) fn query_selector(
     })?
 }
 
+/// Diagnostic view of the two-sided `Solid::contains` probe behind `EdgeConvexity` (contract D7.5
+/// decision (b)).
+///
+/// The kernel evaluates the predicate with this same probe; the type exists so tests and logs can
+/// report the **raw** probe values (`ε`, both booleans, the normals) instead of only the verdict.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EdgeConvexityProbe {
+    /// Measured classification. `None` means the two probes disagree, which the selector turns into
+    /// an `Err`; `Some(SmoothTangent)` means the edge has equal adjacent normals and was not probed.
+    pub measured: Option<EdgeConvexityTag>,
+    /// Edge midpoint used as the probe origin, in mm.
+    pub midpoint_mm: [f64; 3],
+    /// First adjacent face's outward normal at the midpoint (unit).
+    pub first_normal: [f64; 3],
+    /// Second adjacent face's outward normal at the midpoint (unit).
+    pub second_normal: [f64; 3],
+    /// `normalize(n1 - n2)`; the zero vector on a smooth edge (no probe).
+    pub probe_direction: [f64; 3],
+    /// Adaptive probe offset ε in mm; `0.0` on a smooth edge (no probe).
+    pub epsilon_mm: f64,
+    /// `Solid::contains(midpoint + ε·direction)`; `None` on a smooth edge (no probe).
+    pub plus_inside: Option<bool>,
+    /// `Solid::contains(midpoint − ε·direction)`; `None` on a smooth edge (no probe).
+    pub minus_inside: Option<bool>,
+}
+
+/// Runs the `EdgeConvexity` two-sided probe on one edge of `solid` and returns its raw inputs.
+///
+/// This is a **diagnostic** entry point (tests and evidence logs); the trait path is
+/// `query_selector`. `edge_id` is an `Edge::id()` of this exact `solid` instance (contract D7.2 —
+/// ids are instance-local and a released address may be reused).
+///
+/// Errors exactly like the predicate does: `Err` for an unknown edge id, a seam/boundary edge, a
+/// degenerate normal, a dihedral angle too shallow for the probe offset, or an edge whose two
+/// probes disagree (`probe.measured == None` is returned, not an error, so callers can log it).
+pub fn probe_edge_convexity(solid: &Solid, edge_id: u64) -> Result<EdgeConvexityProbe, String> {
+    let adjacency = Adjacency::build(solid);
+    let edge = solid
+        .iter_edge()
+        .find(|edge| edge.id() == edge_id)
+        .ok_or_else(|| {
+            format!(
+                "probe_edge_convexity: edge {edge_id:#x} is not part of this solid instance (ids are instance-local, contract D7.2)"
+            )
+        })?;
+    probe_edge(solid, &adjacency, edge)
+}
+
 /// One matched topological element.
 #[derive(Debug, Clone, Copy)]
 struct Element {
@@ -176,17 +286,17 @@ impl Domain {
 /// `AdjacentToFaces` target sets (keyed by the inner selector's address inside this predicate tree).
 struct EvalContext<'a> {
     solid: &'a Solid,
-    edge_faces: Option<HashMap<u64, Vec<u64>>>,
+    adjacency: Option<Adjacency<'a>>,
     target_cache: RefCell<HashMap<usize, Result<HashSet<u64>, String>>>,
 }
 
 impl<'a> EvalContext<'a> {
     fn new(solid: &'a Solid, predicate: &SemanticPredicateContract) -> Self {
-        // The reverse edge→face index is O(F·E) and only `AdjacentToFaces` needs it.
-        let edge_faces = needs_face_adjacency(predicate).then(|| build_edge_faces(solid));
+        // O(F·E); only the adjacency predicates need it.
+        let adjacency = needs_adjacency(predicate).then(|| Adjacency::build(solid));
         Self {
             solid,
-            edge_faces,
+            adjacency,
             target_cache: RefCell::new(HashMap::new()),
         }
     }
@@ -303,7 +413,7 @@ impl<'a> EvalContext<'a> {
 
     fn eval_edge(&self, edge: &Edge, predicate: &SemanticPredicateContract) -> Result<bool, String> {
         match predicate {
-            SemanticPredicateContract::EdgeConvexity(_) => Err(EDGE_CONVEXITY_UNSUPPORTED.to_string()),
+            SemanticPredicateContract::EdgeConvexity(tag) => self.eval_edge_convexity(edge, *tag),
             SemanticPredicateContract::EdgeParallel { axis, angle_tol_deg } => {
                 edge_parallel(edge, *axis, *angle_tol_deg)
             }
@@ -349,13 +459,12 @@ impl<'a> EvalContext<'a> {
         if targets.contains(&face.id()) {
             return Ok(true);
         }
-        let index = self.edge_faces.as_ref().ok_or_else(adjacency_index_missing)?;
+        let adjacency = self.adjacency.as_ref().ok_or_else(adjacency_index_missing)?;
         for edge in face.iter_edge() {
-            let Some(faces) = index.get(&edge.id()) else {
-                continue;
-            };
-            if faces.iter().any(|face_id| targets.contains(face_id)) {
-                return Ok(true);
+            for &index in adjacency.faces_of_edge(edge.id()) {
+                if targets.contains(&adjacency.face(index).id()) {
+                    return Ok(true);
+                }
             }
         }
         Ok(false)
@@ -367,10 +476,38 @@ impl<'a> EvalContext<'a> {
         if targets.is_empty() {
             return Ok(false);
         }
-        let index = self.edge_faces.as_ref().ok_or_else(adjacency_index_missing)?;
-        Ok(index
-            .get(&edge.id())
-            .is_some_and(|faces| faces.iter().any(|face_id| targets.contains(face_id))))
+        let adjacency = self.adjacency.as_ref().ok_or_else(adjacency_index_missing)?;
+        Ok(adjacency
+            .faces_of_edge(edge.id())
+            .iter()
+            .any(|&index| targets.contains(&adjacency.face(index).id())))
+    }
+
+    /// `EdgeConvexity`: see the module docs for the two-sided probe and its ε formula.
+    ///
+    /// `Any` never filters (contract D7: it is the "no constraint" tag) and needs no adjacency, so it
+    /// also succeeds on solids with seam edges. Every other tag needs exactly two adjacent faces.
+    fn eval_edge_convexity(&self, edge: &Edge, tag: EdgeConvexityTag) -> Result<bool, String> {
+        if tag == EdgeConvexityTag::Any {
+            return Ok(true);
+        }
+        let adjacency = self.adjacency.as_ref().ok_or_else(adjacency_index_missing)?;
+        if tag == EdgeConvexityTag::SmoothTangent {
+            // Only the normal comparison is needed; the probe direction is degenerate on a tangent
+            // edge, so do not run it.
+            let (_, first, second) = adjacent_face_normals(adjacency, edge)?;
+            return Ok(is_smooth(first, second));
+        }
+        let probe = probe_edge(self.solid, adjacency, edge)?;
+        let measured = probe.measured.ok_or_else(|| {
+            format!(
+                "EdgeConvexity: the two `Solid::contains` probes disagree at edge {:#x} (plus_inside={:?}, minus_inside={:?}); refusing to guess (contract D7.5)",
+                edge.id(),
+                probe.plus_inside,
+                probe.minus_inside
+            )
+        })?;
+        Ok(measured == tag)
     }
 
     /// Memoised target-face set of one `AdjacentToFaces` inner selector.
@@ -409,13 +546,7 @@ fn validate_predicate(predicate: &SemanticPredicateContract, domain: Domain) -> 
         SemanticPredicateContract::SurfaceKind(_) => require_domain(domain, Domain::Faces, "SurfaceKind"),
         SemanticPredicateContract::AreaRange { .. } => require_domain(domain, Domain::Faces, "AreaRange"),
         SemanticPredicateContract::EdgeParallel { .. } => require_domain(domain, Domain::Edges, "EdgeParallel"),
-        SemanticPredicateContract::EdgeConvexity(_) => {
-            if domain == Domain::Edges {
-                Err(EDGE_CONVEXITY_UNSUPPORTED.to_string())
-            } else {
-                require_domain(domain, Domain::Edges, "EdgeConvexity")
-            }
-        }
+        SemanticPredicateContract::EdgeConvexity(_) => require_domain(domain, Domain::Edges, "EdgeConvexity"),
         SemanticPredicateContract::AxisExtreme { .. } | SemanticPredicateContract::WithinSphere { .. } => Ok(()),
         SemanticPredicateContract::AdjacentToFaces(inner) => {
             if inner.domain != TopologyDomain::Faces {
@@ -589,11 +720,28 @@ fn angle_between_deg(left: DVec3, right: DVec3, bidirectional: bool) -> f64 {
     aligned.clamp(-1.0, 1.0).acos().to_degrees()
 }
 
-/// Arc-length midpoint of the edge's tessellated polyline.
+/// Representative point of an edge: the arc-length midpoint of its tessellated polyline, **snapped
+/// onto the true curve** with `Edge::project`.
 ///
-/// For a straight edge this is exactly the endpoint average (which is the analytic backend's
-/// midpoint); for a curved edge it is a point *on* the curve instead of the chord midpoint.
+/// The polyline is a chord approximation: on a curved edge its midpoint can lie a hundredth of a
+/// millimetre (or more) *inside* the solid, which would put the `EdgeConvexity` probes on the wrong
+/// side of the surface. `Edge::project` returns the nearest point on the true curve, so the
+/// representative point really is on the edge. For a straight edge the two are identical (and equal
+/// to the endpoint average, which is the analytic backend's midpoint).
 fn edge_midpoint(edge: &Edge) -> Result<DVec3, String> {
+    let candidate = polyline_midpoint(edge)?;
+    let (on_curve, _) = edge.project(candidate);
+    if !on_curve.is_finite() {
+        return Err(format!(
+            "cannot locate the midpoint of edge {}: projecting onto the curve gave a non-finite point",
+            edge.id()
+        ));
+    }
+    Ok(on_curve)
+}
+
+/// Arc-length midpoint of the tessellated polyline (chord approximation of the curve).
+fn polyline_midpoint(edge: &Edge) -> Result<DVec3, String> {
     let points = edge.approximation_segments(Tessellation::default());
     if points.len() < 2 {
         let (start, end) = (edge.start_point(), edge.end_point());
@@ -734,39 +882,191 @@ fn apply_extreme(mut matched: Vec<Element>, extreme: Option<([f64; 3], usize)>) 
 }
 
 // ============================================================================
-// Adjacency index
+// Adjacency index (face ↔ edge)
 // ============================================================================
 
-fn needs_face_adjacency(predicate: &SemanticPredicateContract) -> bool {
+/// Face↔edge adjacency built from `Face::iter_edge()` — the only face→edge direction cadrum
+/// exposes (`CADRUM_API_SURVEY.md` §3.3(a)).
+///
+/// `faces` keeps the solid's cached `Face` handles indexable (a `Face` has no `Clone`, so they are
+/// borrowed, never copied); `edge_faces` maps an `Edge::id()` to the indices of its adjacent faces.
+/// A seam (or otherwise boundary) edge ends up with a single index, which is exactly what
+/// `EdgeConvexity` reports as undecidable.
+struct Adjacency<'a> {
+    faces: Vec<&'a Face>,
+    edge_faces: HashMap<u64, Vec<usize>>,
+}
+
+impl<'a> Adjacency<'a> {
+    fn build(solid: &'a Solid) -> Self {
+        let faces: Vec<&Face> = solid.iter_face().collect();
+        let mut edge_faces: HashMap<u64, Vec<usize>> = HashMap::new();
+        for (index, face) in faces.iter().enumerate() {
+            for edge in face.iter_edge() {
+                let adjacent = edge_faces.entry(edge.id()).or_default();
+                if !adjacent.contains(&index) {
+                    adjacent.push(index);
+                }
+            }
+        }
+        Self { faces, edge_faces }
+    }
+
+    fn faces_of_edge(&self, edge_id: u64) -> &[usize] {
+        match self.edge_faces.get(&edge_id) {
+            Some(indices) => indices.as_slice(),
+            None => &[],
+        }
+    }
+
+    fn face(&self, index: usize) -> &'a Face {
+        self.faces[index]
+    }
+}
+
+fn needs_adjacency(predicate: &SemanticPredicateContract) -> bool {
     match predicate {
         SemanticPredicateContract::AdjacentToFaces(_) => true,
+        SemanticPredicateContract::EdgeConvexity(tag) => *tag != EdgeConvexityTag::Any,
         SemanticPredicateContract::And(children) | SemanticPredicateContract::Or(children) => {
-            children.iter().any(needs_face_adjacency)
+            children.iter().any(needs_adjacency)
         }
-        SemanticPredicateContract::Not(inner) => needs_face_adjacency(inner),
+        SemanticPredicateContract::Not(inner) => needs_adjacency(inner),
         _ => false,
     }
 }
 
-/// Reverse edge→face index from `Face::iter_edge()` — the only face→edge direction cadrum exposes
-/// (`CADRUM_API_SURVEY.md` §3.3(a)). Seam/degenerate edges end up with a single face; that does not
-/// matter here (only `EdgeConvexity` would care, and it is not implemented).
-fn build_edge_faces(solid: &Solid) -> HashMap<u64, Vec<u64>> {
-    let mut index: HashMap<u64, Vec<u64>> = HashMap::new();
-    for face in solid.iter_face() {
-        let face_id = face.id();
-        for edge in face.iter_edge() {
-            let faces = index.entry(edge.id()).or_default();
-            if !faces.contains(&face_id) {
-                faces.push(face_id);
-            }
-        }
-    }
-    index
-}
-
 fn adjacency_index_missing() -> String {
     "internal error: the face-edge adjacency index was not built for a selector that needs it".to_string()
+}
+
+// ============================================================================
+// EdgeConvexity: two-sided `Solid::contains` probe (contract D7.5 decision (b))
+// ============================================================================
+
+fn is_smooth(first: DVec3, second: DVec3) -> bool {
+    (first - second).length() <= SMOOTH_NORMAL_TOL || first.dot(second) > 1.0 - SMOOTH_NORMAL_TOL
+}
+
+/// Edge midpoint plus the outward normals of its two adjacent faces at that point.
+fn adjacent_face_normals(adjacency: &Adjacency<'_>, edge: &Edge) -> Result<(DVec3, DVec3, DVec3), String> {
+    let adjacent = adjacency.faces_of_edge(edge.id());
+    if adjacent.len() != 2 {
+        return Err(format!(
+            "EdgeConvexity: edge {:#x} is shared by {} face(s); convexity is only defined for an edge with exactly two adjacent faces, and a seam or boundary edge is undecidable (contract D7.5)",
+            edge.id(),
+            adjacent.len()
+        ));
+    }
+    let midpoint = edge_midpoint(edge)?;
+    let mut normals = [DVec3::ZERO; 2];
+    for (slot, &index) in adjacent.iter().enumerate() {
+        let face = adjacency.face(index);
+        let (_, normal) = face.project(midpoint);
+        if !normal.is_finite() || normal.length() <= MIN_DIRECTION_LENGTH {
+            return Err(format!(
+                "EdgeConvexity: face {:#x} reports a zero or non-finite outward normal at edge {:#x}, so convexity cannot be decided",
+                face.id(),
+                edge.id()
+            ));
+        }
+        normals[slot] = normal.normalize();
+    }
+    Ok((midpoint, normals[0], normals[1]))
+}
+
+/// Local size for the probe offset: the smaller of the edge's own extent and the characteristic
+/// size (`sqrt(area)`) of its adjacent faces.
+fn probe_scale(adjacency: &Adjacency<'_>, edge: &Edge) -> Result<f64, String> {
+    let mut scale = edge_extent(edge)?;
+    for &index in adjacency.faces_of_edge(edge.id()) {
+        let area = adjacency.face(index).area();
+        if area.is_finite() && area > 0.0 {
+            scale = scale.min(area.sqrt());
+        }
+    }
+    if !scale.is_finite() || scale <= 0.0 {
+        return Err(format!(
+            "EdgeConvexity: edge {:#x} has no finite local size for the probe offset",
+            edge.id()
+        ));
+    }
+    Ok(scale)
+}
+
+/// Bounding-box diagonal of the edge's tessellated polyline (the chord for a straight edge, the
+/// diameter for a circle).
+fn edge_extent(edge: &Edge) -> Result<f64, String> {
+    let points = edge.approximation_segments(Tessellation::default());
+    if points.len() < 2 {
+        let (start, end) = (edge.start_point(), edge.end_point());
+        if start.is_finite() && end.is_finite() {
+            return Ok((end - start).length());
+        }
+        return Err(format!(
+            "EdgeConvexity: edge {:#x} produced no usable sampling, so its local size is unknown",
+            edge.id()
+        ));
+    }
+    let mut minimum = points[0];
+    let mut maximum = points[0];
+    for point in &points {
+        minimum = minimum.min(*point);
+        maximum = maximum.max(*point);
+    }
+    Ok((maximum - minimum).length())
+}
+
+fn probe_epsilon(scale: f64) -> f64 {
+    (PROBE_EPS_RELATIVE * scale).clamp(PROBE_EPS_MIN, PROBE_EPS_MAX)
+}
+
+/// Runs the two-sided probe. `measured` is `None` when the two booleans disagree; the caller decides
+/// whether that is an error (it is, for the predicate).
+fn probe_edge(solid: &Solid, adjacency: &Adjacency<'_>, edge: &Edge) -> Result<EdgeConvexityProbe, String> {
+    let (midpoint, first, second) = adjacent_face_normals(adjacency, edge)?;
+    let normal_delta = first - second;
+    if is_smooth(first, second) {
+        return Ok(EdgeConvexityProbe {
+            measured: Some(EdgeConvexityTag::SmoothTangent),
+            midpoint_mm: midpoint.to_array(),
+            first_normal: first.to_array(),
+            second_normal: second.to_array(),
+            probe_direction: [0.0; 3],
+            epsilon_mm: 0.0,
+            plus_inside: None,
+            minus_inside: None,
+        });
+    }
+    let direction = normal_delta.normalize();
+    let epsilon = probe_epsilon(probe_scale(adjacency, edge)?);
+    // The probe ray is at angle arcsin(|n1−n2|/2) to each adjacent face plane, so the distance of a
+    // probe point from those planes is ε·|n1−n2|/2. Below the classifier tolerance the boolean is
+    // meaningless; refuse instead of guessing.
+    let clearance = epsilon * normal_delta.length() * 0.5;
+    if clearance <= PROBE_CLEARANCE_MIN {
+        return Err(format!(
+            "EdgeConvexity: the dihedral angle at edge {:#x} is too shallow for the contains probe (clearance {clearance:.3e} mm <= {PROBE_CLEARANCE_MIN:.1e} mm); refusing to guess (contract D7.5)",
+            edge.id()
+        ));
+    }
+    let plus_inside = solid.contains(midpoint + direction * epsilon);
+    let minus_inside = solid.contains(midpoint - direction * epsilon);
+    let measured = match (plus_inside, minus_inside) {
+        (false, false) => Some(EdgeConvexityTag::Convex),
+        (true, true) => Some(EdgeConvexityTag::Concave),
+        _ => None,
+    };
+    Ok(EdgeConvexityProbe {
+        measured,
+        midpoint_mm: midpoint.to_array(),
+        first_normal: first.to_array(),
+        second_normal: second.to_array(),
+        probe_direction: direction.to_array(),
+        epsilon_mm: epsilon,
+        plus_inside: Some(plus_inside),
+        minus_inside: Some(minus_inside),
+    })
 }
 
 fn missing_from_index(element: &str, id: u64) -> String {

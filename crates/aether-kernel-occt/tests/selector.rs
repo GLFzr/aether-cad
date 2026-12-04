@@ -1,9 +1,10 @@
 //! Semantic-selector semantics on the OCCT backend (contract D7).
 //!
-//! All 12 `SemanticPredicateContract` variants are exercised: the 10 the OCCT backend can decide
-//! get one positive and one negative case, `EdgeConvexity` is an explicit error (decision (a) of
-//! contract D7.5 — reasons in `docs/evidence/T4.log` §4), `FromFeature` must fail with a message
-//! that contains both `FromFeature` and `not supported`, and the whole `Vertices` domain must fail.
+//! All 12 `SemanticPredicateContract` variants are exercised: the 11 implemented ones get positive
+//! and negative cases, `FromFeature` must fail with a message that contains both `FromFeature` and
+//! `not supported`, and the whole `Vertices` domain must fail. `EdgeConvexity` is derived with a
+//! two-sided `Solid::contains` probe (contract D7.5 decision (b)): this file pins the box case
+//! (12 convex, 0 concave), a real L-shaped union with a reflex edge, and the seam-edge `Err`.
 //!
 //! The geometry is the same `100 x 80 x 50` box `tests/primitives.rs` uses, so the expected numbers
 //! are analytic, not "whatever OCCT returned": face areas are 8000 (Z caps), 5000 (Y sides) and
@@ -21,10 +22,10 @@ use aether_contracts::{
     EdgeConvexityTag, GeometryKernelTrait, SemanticPredicateContract as P, SemanticSelectorContract as Sel,
     SurfaceTypeTag, TopologyDomain,
 };
-use aether_kernel_occt::selector::resolve_edges;
+use aether_kernel_occt::selector::{probe_edge_convexity, resolve_edges};
 use aether_kernel_occt::topology::EdgeIndex;
 use aether_kernel_occt::OcctKernel;
-use cadrum::{DVec3, Solid, Tessellation};
+use cadrum::{DVec3, Edge, Solid, Tessellation};
 
 const BOX: [f64; 3] = [100.0, 80.0, 50.0];
 /// Angular tolerance used by the `EdgeParallel` cases (degrees).
@@ -55,6 +56,41 @@ fn cylinder_kernel() -> (OcctKernel, u64) {
 /// A standalone `cadrum::Solid` for the `resolve_edges` cases (it needs `&Solid`, not a handle).
 fn box_solid() -> Solid {
     Solid::cube(DVec3::ZERO, DVec3::new(BOX[0], BOX[1], BOX[2]))
+}
+
+/// An L-shaped prism built by a plain cadrum union (T2's `boolean_op` is not merged into this
+/// worktree, so the test unions two cubes directly): the union of
+/// `[0,100] x [0,20] x [0,20]` and `[0,20] x [0,100] x [0,20]`.
+///
+/// Its XY cross-section is the polygon `(0,0) (100,0) (100,20) (20,20) (20,100) (0,100)`; the only
+/// reflex (concave) vertex is `(20,20)`, so the prism's only truly concave edge is the vertical edge
+/// at `(20,20)` with length 20. Volume = (100*20 + 20*80) * 20 = 72,000 mm³.
+fn l_shape_solid() -> Solid {
+    let first = Solid::cube(DVec3::ZERO, DVec3::new(100.0, 20.0, 20.0));
+    let second = Solid::cube(DVec3::ZERO, DVec3::new(20.0, 100.0, 20.0));
+    let mut parts = Solid::boolean([&first, &second], [1, 0, 2, 0])
+        .build_vec()
+        .expect("the two overlapping cubes must union successfully");
+    assert_eq!(parts.len(), 1, "the L union must be a single solid");
+    parts.pop().expect("length checked immediately above")
+}
+
+fn edge_by_id(solid: &Solid, id: u64) -> &Edge {
+    solid
+        .iter_edge()
+        .find(|edge| edge.id() == id)
+        .unwrap_or_else(|| panic!("edge {id:#x} is not part of this solid"))
+}
+
+/// `resolve_edges` refuses an empty result (contract D15.5); for set arithmetic the tests want the
+/// empty set back, but any *other* error must still fail loudly.
+fn resolve_or_empty(solid: &Solid, tag: EdgeConvexityTag) -> Vec<u64> {
+    let selector = sel(TopologyDomain::Edges, P::EdgeConvexity(tag));
+    match resolve_edges(solid, &selector) {
+        Ok(ids) => ids,
+        Err(error) if error.contains("no edges") => Vec::new(),
+        Err(error) => panic!("EdgeConvexity({tag:?}) failed on a solid whose edges all have two faces: {error}"),
+    }
 }
 
 /// `And(EdgeParallel(+Y), WithinSphere((0,40,50), r=10))`: exactly the top-left 80 mm edge.
@@ -593,26 +629,234 @@ fn edge_parallel_on_a_circular_edge_is_an_error_not_false() {
 }
 
 #[test]
-fn edge_convexity_is_an_explicit_error_not_an_empty_selection() {
+fn edge_convexity_classifies_a_box_as_twelve_convex_edges() {
     let (kernel, handle) = box_kernel();
-    for tag in [
-        EdgeConvexityTag::Convex,
-        EdgeConvexityTag::Concave,
-        EdgeConvexityTag::SmoothTangent,
-        EdgeConvexityTag::Any,
-    ] {
-        let result = query(&kernel, handle, TopologyDomain::Edges, P::EdgeConvexity(tag));
-        let error =
-            result.expect_err("contract D7.5 decision (a): the OCCT backend cannot decide convexity and must say so");
-        assert!(
-            error.contains("EdgeConvexity"),
-            "the error must name the predicate: {error}"
-        );
-        assert!(
-            error.contains("not supported"),
-            "the error must say it is unsupported: {error}"
-        );
+    let all = query_all(&kernel, handle, TopologyDomain::Edges);
+    let convex = query(
+        &kernel,
+        handle,
+        TopologyDomain::Edges,
+        P::EdgeConvexity(EdgeConvexityTag::Convex),
+    )
+    .unwrap();
+    assert_eq!(convex, all, "every edge of a convex box is convex; got {convex:?}");
+    assert_eq!(convex.len(), 12);
+
+    let concave = query(
+        &kernel,
+        handle,
+        TopologyDomain::Edges,
+        P::EdgeConvexity(EdgeConvexityTag::Concave),
+    )
+    .unwrap();
+    assert!(concave.is_empty(), "a box has no reflex edge; got {concave:?}");
+
+    let smooth = query(
+        &kernel,
+        handle,
+        TopologyDomain::Edges,
+        P::EdgeConvexity(EdgeConvexityTag::SmoothTangent),
+    )
+    .unwrap();
+    assert!(smooth.is_empty(), "a box has no tangent edge; got {smooth:?}");
+
+    // `Any` never filters and needs no adjacency.
+    let any = query(
+        &kernel,
+        handle,
+        TopologyDomain::Edges,
+        P::EdgeConvexity(EdgeConvexityTag::Any),
+    )
+    .unwrap();
+    assert_eq!(any, all, "Any must not filter");
+    eprintln!(
+        "box: edges={} convex={} concave={} smooth={}",
+        all.len(),
+        convex.len(),
+        concave.len(),
+        smooth.len()
+    );
+
+    // Raw probe inputs for one box edge (also printed for docs/evidence/T4.log with --nocapture).
+    let solid = box_solid();
+    let first = solid.iter_edge().next().expect("a box has edges");
+    let probe = probe_edge_convexity(&solid, first.id()).expect("box edges have two adjacent planar faces");
+    eprintln!("box edge probe: {probe:?}");
+    assert_eq!(probe.measured, Some(EdgeConvexityTag::Convex));
+    assert_eq!(
+        probe.plus_inside,
+        Some(false),
+        "convex edge: the +ε probe must be outside"
+    );
+    assert_eq!(
+        probe.minus_inside,
+        Some(false),
+        "convex edge: the −ε probe must be outside"
+    );
+    assert!(
+        (probe.epsilon_mm - 1e-2).abs() <= 1e-12,
+        "ε is clamped to its 1e-2 mm upper bound on this 70-100 mm fixture, got {}",
+        probe.epsilon_mm
+    );
+}
+
+#[test]
+fn concave_edges_of_an_l_shape_are_detected_and_filletable() {
+    let solid = l_shape_solid();
+    let all_edges = solid.iter_edge().count();
+    let convex = resolve_or_empty(&solid, EdgeConvexityTag::Convex);
+    let concave = resolve_or_empty(&solid, EdgeConvexityTag::Concave);
+    let smooth = resolve_or_empty(&solid, EdgeConvexityTag::SmoothTangent);
+
+    assert!(
+        !concave.is_empty(),
+        "the L-shape has one reflex inner corner, so there must be a concave edge; convex={convex:?} smooth={smooth:?}"
+    );
+    assert!(
+        concave.iter().all(|id| !convex.contains(id)),
+        "the convex and concave edge sets must be disjoint"
+    );
+    assert!(concave.iter().all(|id| !smooth.contains(id)));
+    assert_eq!(
+        convex.len() + concave.len() + smooth.len(),
+        all_edges,
+        "every edge of this union has two adjacent faces and must be classified exactly once"
+    );
+    eprintln!(
+        "L: edges={} convex={} concave={} smooth={} (concave ids: {concave:?})",
+        all_edges,
+        convex.len(),
+        concave.len(),
+        smooth.len()
+    );
+
+    // The reflex edge is the vertical inner corner at x = y = 20, z in [0, 20]: total length 20.
+    let mut concave_length = 0.0_f64;
+    for id in &concave {
+        let edge = edge_by_id(&solid, *id);
+        for point in [edge.start_point(), edge.end_point()] {
+            assert!(
+                (point.x - 20.0).abs() <= POS_TOL && (point.y - 20.0).abs() <= POS_TOL,
+                "every concave edge must be the inner corner x = y = 20, got {point:?}"
+            );
+        }
+        concave_length += polyline_length(edge);
     }
+    assert!(
+        (concave_length - 20.0).abs() <= LEN_TOL,
+        "the L's only reflex corner is 20 mm long, got {concave_length:.12}"
+    );
+
+    // Raw probe inputs for the reflex edge (also printed for docs/evidence/T4.log with --nocapture).
+    let probe = probe_edge_convexity(&solid, concave[0]).expect("the reflex edge has two adjacent planar faces");
+    eprintln!("L reflex edge probe: {probe:?}");
+    assert_eq!(probe.measured, Some(EdgeConvexityTag::Concave));
+    assert_eq!(
+        probe.plus_inside,
+        Some(true),
+        "concave edge: the +ε probe must be inside"
+    );
+    assert_eq!(
+        probe.minus_inside,
+        Some(true),
+        "concave edge: the −ε probe must be inside"
+    );
+    assert!(
+        (probe.epsilon_mm - 1e-2).abs() <= 1e-12,
+        "ε is clamped to its 1e-2 mm upper bound on this 20-60 mm fixture, got {}",
+        probe.epsilon_mm
+    );
+
+    // Feed the selected edges straight into `fillet_edges`: a concave (inside) fillet must ADD
+    // material, cross-section r² − πr²/4 over the 20 mm reflex edge. A silent no-op would be ~0.
+    let base_volume = solid.volume();
+    assert!(
+        (base_volume - 72_000.0).abs() <= 1e-6,
+        "the L-shape volume is (100*20 + 20*80) * 20 = 72,000 mm³, got {base_volume:.9}"
+    );
+    let edges: Vec<&Edge> = solid.iter_edge().filter(|edge| concave.contains(&edge.id())).collect();
+    assert_eq!(edges.len(), concave.len());
+    let filleted = solid
+        .fillet_edges(2.0, edges)
+        .expect("a concave (inside) fillet of r=2 on the 20 mm reflex edge must succeed");
+    let added = filleted.volume() - base_volume;
+    let expected = (2.0_f64.powi(2) - std::f64::consts::PI * 2.0_f64.powi(2) / 4.0) * 20.0;
+    eprintln!("L reflex fillet r=2: added volume = {added:.12} mm³ (analytic {expected:.12})");
+    assert!(
+        (added - expected).abs() <= 1e-6 * expected.abs(),
+        "the concave fillet must add {expected:.9} mm³ (a silent no-op would add ~0), got {added:.9}"
+    );
+}
+
+#[test]
+fn seam_edges_cannot_be_classified() {
+    let (kernel, handle) = cylinder_kernel();
+    let all = query_all(&kernel, handle, TopologyDomain::Edges);
+    assert!(
+        all.len() >= 3,
+        "a closed cylinder has two rim edges plus a seam edge; got {all:?}"
+    );
+    let error = query(
+        &kernel,
+        handle,
+        TopologyDomain::Edges,
+        P::EdgeConvexity(EdgeConvexityTag::Convex),
+    )
+    .expect_err("the cylinder's seam edge has a single adjacent face, so convexity is undecidable");
+    assert!(
+        error.contains("EdgeConvexity"),
+        "the error must name the predicate: {error}"
+    );
+    assert!(
+        error.contains("adjacent face"),
+        "the error must explain the seam-edge limitation: {error}"
+    );
+
+    // `Any` does not filter and does not need adjacency, so it still succeeds on the same solid.
+    let any = query(
+        &kernel,
+        handle,
+        TopologyDomain::Edges,
+        P::EdgeConvexity(EdgeConvexityTag::Any),
+    )
+    .unwrap();
+    assert_eq!(any, all);
+}
+
+#[test]
+fn edge_convexity_composes_with_other_edge_predicates() {
+    let (kernel, handle) = box_kernel();
+    let one = query(
+        &kernel,
+        handle,
+        TopologyDomain::Edges,
+        P::And(vec![
+            P::EdgeConvexity(EdgeConvexityTag::Convex),
+            P::WithinSphere {
+                center: [0.0, 40.0, 50.0],
+                radius_mm: 10.0,
+            },
+        ]),
+    )
+    .unwrap();
+    assert_eq!(
+        one.len(),
+        1,
+        "convex and within 10 mm of (0,40,50) is the top-left edge; got {one:?}"
+    );
+
+    // Two contradictory convexity tags select nothing; they are a decided empty set, not an error.
+    let none = query(
+        &kernel,
+        handle,
+        TopologyDomain::Edges,
+        P::And(vec![
+            P::EdgeConvexity(EdgeConvexityTag::Convex),
+            P::EdgeConvexity(EdgeConvexityTag::Concave),
+        ]),
+    )
+    .unwrap();
+    assert!(none.is_empty(), "no edge is both convex and concave; got {none:?}");
 }
 
 #[test]
