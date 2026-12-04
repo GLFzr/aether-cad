@@ -12,8 +12,13 @@
 //!
 //! Contract D9.1 mapping pinned here: `positions`/`normals` every 3 floats, `indices` a multiple of
 //! 3, `triangle_face_ids.len() == indices.len() / 3` and every id a dense 1-based face id (contract
-//! D7.3, never a truncated address), `edge_polylines` a non-empty NaN-separated polyline buffer, and
-//! `dist_to_intersection` an all-zero placeholder with one entry per vertex.
+//! D7.3, never a truncated address), and `dist_to_intersection` an all-zero placeholder with one
+//! entry per vertex.
+//!
+//! `edge_polylines` follows the **cross-backend de-facto layout, not D9.1's "NaN separated" row**:
+//! one stride-7 record per edge = `[start.xyz, end.xyz, dense edge_id]`, the same layout the
+//! analytic kernel (`brep.rs`), `DeterministicMockKernel`'s fixture and the workbench GUI parser
+//! use. D9.1's wording is a contract erratum (see `mesh.rs` module docs and `T2m.log` §12).
 //!
 //! Contract D9.2 placeholders pinned in [`export_snapshot_works_for_an_occt_solid`]:
 //! `provenance_feature == ""` and `is_inner_cavity == false`.
@@ -164,14 +169,29 @@ fn assert_contract_invariants(mesh: &aether_contracts::TessellatedSolidContract,
         !mesh.edge_polylines.is_empty(),
         "{label}: edge_polylines must not be empty (the mesh channel draws topology edges)"
     );
+    // Cross-backend layout (the de-facto contract; D9.1's "NaN separated" row is a contract
+    // erratum): one 7-float record per edge = start.xyz, end.xyz, dense edge id. The analytic
+    // kernel, `DeterministicMockKernel`'s fixture and the workbench GUI parser all use this layout.
     assert!(
-        mesh.edge_polylines.len().is_multiple_of(3),
-        "{label}: edge_polylines must be a flat buffer of xyz triples, got {} floats",
+        mesh.edge_polylines.len().is_multiple_of(7),
+        "{label}: edge_polylines must be a flat buffer of stride-7 edge records, got {} floats",
         mesh.edge_polylines.len()
     );
+    for record in mesh.edge_polylines.as_chunks::<7>().0 {
+        assert!(
+            record[..6].iter().all(|value| value.is_finite()),
+            "{label}: an edge polyline has a non-finite endpoint: {:?}",
+            &record[..6]
+        );
+        assert!(
+            record[6].is_finite() && record[6] >= 1.0 && record[6].fract() == 0.0,
+            "{label}: the seventh float of an edge record must be a dense 1-based edge id, got {}",
+            record[6]
+        );
+    }
     assert!(
-        mesh.edge_polylines.iter().any(|value| value.is_nan()),
-        "{label}: edge_polylines must keep cadrum's NaN separator between polylines"
+        !mesh.edge_polylines.iter().any(|value| value.is_nan()),
+        "{label}: the stride-7 edge layout carries no NaN separator (it is not a polyline buffer)"
     );
     // Contract D9.1: `dist_to_intersection` has no cadrum source; it is an explicit placeholder.
     assert_eq!(
@@ -199,6 +219,33 @@ fn mesh_maps_to_the_contract_with_default_tessellation() {
     let vertex_count = mesh.positions.len() / 3;
     let triangle_count = mesh.indices.len() / 3;
     let faces = kernel.face_metadata(handle).unwrap();
+    let edges = kernel.edge_metadata(handle).unwrap();
+
+    // Contract D7.3 cross-check on the edge channel: `edge_polylines` has one stride-7 record per
+    // topological edge, and the seventh float of each record is the same dense `edge_id` that
+    // `edge_metadata` reports — so a GUI can map a drawn edge back to its metadata row.
+    assert_eq!(
+        mesh.edge_polylines.len() / 7,
+        edges.len(),
+        "one stride-7 edge record per topological edge"
+    );
+    let polyline_edge_ids: BTreeSet<u32> = mesh
+        .edge_polylines
+        .as_chunks::<7>()
+        .0
+        .iter()
+        .map(|record| record[6] as u32)
+        .collect();
+    let metadata_edge_ids: BTreeSet<u32> = edges.iter().map(|edge| edge.edge_id).collect();
+    assert_eq!(
+        polyline_edge_ids, metadata_edge_ids,
+        "edge_polylines' dense edge ids must equal edge_metadata.edge_id (contract D7.3)"
+    );
+    assert_eq!(
+        polyline_edge_ids,
+        (1..=edges.len() as u32).collect::<BTreeSet<u32>>(),
+        "the dense edge ids are 1-based and cover exactly the walked edges"
+    );
 
     // Contract D7.3: every triangle_face_id is a dense 1-based face id of the same handle version.
     assert!(
@@ -221,11 +268,13 @@ fn mesh_maps_to_the_contract_with_default_tessellation() {
     let volume = mesh_volume(&mesh.positions, &mesh.indices);
     println!(
         "[T2m] default tessellation: vertices={vertex_count}, triangles={triangle_count}, \
-         face_ids={}, faces={}, edge_polylines={} floats, polyhedral volume={volume:.6} mm^3 \
-         (analytic {expected_volume:.6})",
+         face_ids={}, faces={}, edges={}, edge_polylines={} floats ({} stride-7 records), \
+         polyhedral volume={volume:.6} mm^3 (analytic {expected_volume:.6})",
         mesh.triangle_face_ids.len(),
         faces.len(),
-        mesh.edge_polylines.len()
+        edges.len(),
+        mesh.edge_polylines.len(),
+        mesh.edge_polylines.len() / 7
     );
     assert!(
         volume > 0.0,
@@ -275,7 +324,7 @@ fn tighter_angular_deflection_adds_vertices() {
         fine_vertices > coarse_vertices,
         "0.2 rad must add vertices over 0.5 rad on the r=6 fillet: {fine_vertices} vs {coarse_vertices}"
     );
-    // No NaN in the vertex channels (only `edge_polylines` uses NaN as a separator).
+    // No NaN anywhere in the mesh channels (the stride-7 edge layout has no separator either).
     assert!(
         fine.positions.iter().all(|value| value.is_finite()),
         "a tighter tessellation must not introduce NaN positions"
@@ -322,7 +371,7 @@ fn mesh_is_deterministic_on_the_same_solid() {
     assert_eq!(
         bits(&first.edge_polylines),
         bits(&second.edge_polylines),
-        "edge_polylines must repeat bit-for-bit (NaN separators compare equal by bit pattern)"
+        "edge_polylines must repeat bit-for-bit (stride-7 endpoint floats and dense edge ids)"
     );
     println!(
         "[T2m] determinism: vertices={}, triangles={}, edge_polylines={} floats repeated equally",

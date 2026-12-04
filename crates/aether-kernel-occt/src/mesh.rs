@@ -13,8 +13,28 @@
 //! | `normals: Vec<f32>` | `Mesh.normals: Vec<DVec3>` | `f64 → f32`; per-vertex surface normal, the semantics match |
 //! | `indices: Vec<u32>` | `Mesh.indices: Vec<usize>` | checked `usize → u32` (never truncated) |
 //! | `triangle_face_ids: Vec<u32>` | `Mesh.face_ids: Vec<u64>` | **through [`FaceIndex`] (contract D7.3), never truncated** |
-//! | `edge_polylines: Vec<f32>` | `Mesh.edges: Vec<DVec3>` (NaN separator) | `f64 → f32`, NaN separator preserved (`DVec3::NAN` becomes three NaN floats) |
+//! | `edge_polylines: Vec<f32>` | **`Solid::iter_edge()` + `Edge::start_point()`/`end_point()`** | **stride-7, one record per edge**: `[start.x, start.y, start.z, end.x, end.y, end.z, edge_id as f32]`; `edge_id` is the dense 1-based [`EdgeIndex`] id (contract D7.3), never `Edge::id() as f32` (a `u64` heap address loses precision in `f32`) |
 //! | `dist_to_intersection: Vec<f32>` | **no cadrum source** | **all-zero placeholder, one entry per vertex** (see below) |
+//!
+//! ## The `edge_polylines` layout: stride-7, not cadrum's NaN-separated buffer
+//!
+//! The row above deliberately **does not** copy `Mesh.edges`. Contract D9.1's table says
+//! "`Mesh.edges` (NaN separated) → `Vec<f32>`, keep the NaN separator", but that is a **contract
+//! erratum**: the field's de-facto layout has three independent sources and all three say stride-7.
+//!
+//! 1. the analytic kernel (`aether-kernel/src/brep.rs`, `tessellate_brep_solid`) writes exactly
+//!    `[start.xyz, end.xyz, edge_id as f32]` per edge;
+//! 2. `TessellatedSolidContract`'s own `DeterministicMockKernel` fixture
+//!    (`aether-contracts/src/lib.rs`) is `vec![-60.0, -35.0, 0.0, 60.0, -35.0, 0.0, 1.0]` — one
+//!    stride-7 record with the edge id in the last slot;
+//! 3. the workbench GUI (`apps/workbench-ui/src/components/Viewport3D.tsx`) parses the buffer with
+//!    `i += 7` / `Math.floor(ep.length / 7)`.
+//!
+//! A NaN-separated polyline buffer would therefore render nothing (or NaN geometry) for an OCCT
+//! handle, so this module follows the field's intent. Consequences: curved edges carry only their
+//! two endpoints (the analytic backend does the same — it never emits intermediate edge points),
+//! and every record's seventh float is the **dense** edge id so it matches `edge_metadata.edge_id`
+//! and `query_selector` (contract D7.3). See `docs/evidence/T2m.log` §12 for the review finding.
 //!
 //! ## The one placeholder: `dist_to_intersection`
 //!
@@ -120,7 +140,8 @@ pub fn mesh_with_tessellation(
     kernel.with_solid(handle, |solid| {
         let mesh = tessellate(solid, tessellation)?;
         let face_index = FaceIndex::from_solid(solid)?;
-        contract_from_mesh(&mesh, &face_index)
+        let edge_index = EdgeIndex::from_solid(solid)?;
+        contract_from_mesh(solid, &mesh, &face_index, &edge_index)
     })?
 }
 
@@ -177,7 +198,7 @@ pub(crate) fn export_snapshot(
         let bboxes = face_bboxes(&mesh)?;
         let face_index = FaceIndex::from_solid(solid)?;
         let edge_index = EdgeIndex::from_solid(solid)?;
-        let main_solid_mesh = contract_from_mesh(&mesh, &face_index)?;
+        let main_solid_mesh = contract_from_mesh(solid, &mesh, &face_index, &edge_index)?;
         let faces = face_metadata_from(solid, &face_index, &bboxes)?;
         let edges = edge_metadata_from(solid, &face_index, &edge_index)?;
         Ok((main_solid_mesh, faces, edges))
@@ -233,8 +254,16 @@ fn tessellate(solid: &Solid, tessellation: Tessellation) -> Result<Mesh, String>
 ///
 /// * `usize → u32` for indices;
 /// * `u64` cadrum face id → dense [`FaceIndex`] `u32` (contract D7.3);
+/// * `edge_polylines` is **not** taken from `Mesh.edges`: it is built from `Solid::iter_edge()` in
+///   the cross-backend stride-7 layout, with the dense [`EdgeIndex`] id in the seventh slot
+///   (see the module docs' `edge_polylines` section);
 /// * one `dist_to_intersection` entry per vertex (`0.0` placeholder, see the module docs).
-fn contract_from_mesh(mesh: &Mesh, face_index: &FaceIndex) -> Result<TessellatedSolidContract, String> {
+fn contract_from_mesh(
+    solid: &Solid,
+    mesh: &Mesh,
+    face_index: &FaceIndex,
+    edge_index: &EdgeIndex,
+) -> Result<TessellatedSolidContract, String> {
     let vertex_count = mesh.vertices.len();
     if mesh.normals.len() != vertex_count {
         return Err(format!(
@@ -285,11 +314,44 @@ fn contract_from_mesh(mesh: &Mesh, face_index: &FaceIndex) -> Result<Tessellated
         triangle_face_ids.push(dense);
     }
 
-    // `Mesh.edges` is a NaN-separated polyline buffer; `DVec3::NAN` therefore maps to three NaN
-    // floats and the separator survives the f64 -> f32 downcast unchanged.
-    let mut edge_polylines: Vec<f32> = Vec::with_capacity(mesh.edges.len() * 3);
-    for point in &mesh.edges {
-        edge_polylines.extend([point.x as f32, point.y as f32, point.z as f32]);
+    // `edge_polylines` is **not** `Mesh.edges`: the contract's de-facto layout is stride-7 per edge
+    // (start.xyz, end.xyz, dense edge id), shared by the analytic kernel, the contract's own
+    // `DeterministicMockKernel` fixture and the workbench GUI parser. Contract D9.1's
+    // "NaN separated" row is a contract erratum — see the module docs for the three sources and
+    // `docs/evidence/T2m.log` §12 for the review finding. Curved edges carry only their endpoints,
+    // exactly like the analytic backend (which never emits intermediate edge points).
+    let mut edge_polylines: Vec<f32> = Vec::with_capacity(edge_index.len() * 7);
+    for edge in solid.iter_edge() {
+        let start = edge.start_point();
+        let end = edge.end_point();
+        if !start.is_finite() || !end.is_finite() {
+            return Err(format!(
+                "solid_mesh: edge {:#x} has a non-finite endpoint ({start:?} -> {end:?}), so its edge polyline cannot be emitted",
+                edge.id()
+            ));
+        }
+        let dense = edge_index.id_to_u32(edge.id()).ok_or_else(|| {
+            format!(
+                "solid_mesh: edge {:#x} is missing from the dense edge index; the solid changed while it was being meshed (contract D7.3)",
+                edge.id()
+            )
+        })?;
+        edge_polylines.extend([
+            start.x as f32,
+            start.y as f32,
+            start.z as f32,
+            end.x as f32,
+            end.y as f32,
+            end.z as f32,
+            dense as f32,
+        ]);
+    }
+    if edge_polylines.len() != edge_index.len() * 7 {
+        return Err(format!(
+            "solid_mesh: walked {} edges but the dense index holds {} (the solid changed during the call, contract D7.3)",
+            edge_polylines.len() / 7,
+            edge_index.len()
+        ));
     }
 
     Ok(TessellatedSolidContract {
