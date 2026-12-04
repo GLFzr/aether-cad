@@ -917,11 +917,11 @@ git worktree list                                # 有没有半成品 worktree
 | T1 | ✅ 已合并+审查 PASS | `ff9feaf`（merge `f5c415f`） | `docs/evidence/plan_review/T1_REVIEW.md` = PASS | 冷构建 2m02s；5 新测试；`--workspace` 183 passed（按测试名核对：既有 178 一个不少）；审查者另用独立探针复验了世界原点惯量（平移后 `Iyy=4.416666666666666e11`）与 `read_step` 空实体防线 |
 | T2 | ✅ 已合并+审查 PASS | `d218e4c`（merge `2350272`） | `T2_REVIEW.md` = PASS | 19 tests；`build_vec` 三分支结构化错误；STEP 往返 **2.939e-16**；外切体积 rel **2.91e-16**；封闭双壳 `64384`/`false` 假阴性已固定 |
 | T3 | ✅ 已合并（待审查） | `f10e3cd`（merge `3685201`） | | 圆角切除 **618.053289415349**、倒角 **640**、抽壳 **49792**、封闭盒 `-2`→64384/`-30`→Err、平移后 `Iyy=4.416666666667e11`；30 处 `TEMP-SELECTOR` 交 T4.5 |
-| T4 | 🔄 待补 `EdgeConvexity` | `324ecb1`（未合并） | | **发现 D16 失败模式复活**：`evaluator.rs:296` 的 DSL 默认 fillet 选择器就是 `EdgeConvexity(Convex)`，T4 原本选 (a) 恒 Err → 产品路径会回退解析、拿到的仍是折面圆角。已裁决改走契约 D7.5 的 (b) 双探针推导（`d=normalize(n1−n2)`，`contains(m±εd)` 双双命中=凹、双双未命中=凸；survey §3.3 的 `n1+n2` 配方无效） |
-| T2m | ☐ | | | |
-| T10a | ✅ 已合并（待审查） | `783f3ac`（merge `58f9087`） | | 空壳 rlib 120 KiB vs 默认 3.99 MiB；`--no-default-features` 下 `cargo tree` 无 cadrum；双形态 clippy 零告警 |
-| T4.5 | ☐ | | | |
-| T5 | ☐ | | | |
+| T4 | ✅ 已合并+审查 PASS | `324ecb1`+`3bb2e41`（merge `113aa9c`） | `T4_REVIEW.md` = PASS | **发现 D16 失败模式复活**：`evaluator.rs:296` 的 DSL 默认 fillet 选择器就是 `EdgeConvexity(Convex)`，原本选 (a) 恒 Err 会让产品路径回退解析、拿到的仍是折面圆角。改为契约 D7.5 的 (b) 双探针推导（`d=normalize(n1−n2)`，`contains(m±εd)` 双双命中=凹/双双未命中=凸；survey §3.3 的 `n1+n2` 配方实测无效）。审查者用 1439 个角度扫描独立验证判据 |
+| T2m | ✅ 已合并（待审查） | `27bfbab`（merge `0dfebb3`） | | 57 passed；`dihedral` 盒棱 = **270°**（外二面角，与解析后端 `brep.rs:856` 一致；§7.5 任务书的 90° 是错的）；⚠️ **`edge_polylines` 双后端布局不一致**（解析= stride-7 含 edge_id 无 NaN；OCCT= NaN 分隔折线，契约 D9.1 强制）→ GUI 消费方待查 |
+| T10a | ✅ 已合并+审查 PASS | `783f3ac`（merge `58f9087`） | `T10a_REVIEW.md` = PASS | 空壳 rlib 120 KiB vs 默认 3.99 MiB；`--no-default-features` 下 `cargo tree` 无 cadrum；**空壳 20/20 方法全部显式 `Err`**（含 3 个 trait 默认 `Ok(base)` 的静默 no-op 方法都被覆写） |
+| T4.5 | ✅ 已合并（待审查） | `9161cf1`（merge `d19b893`） | | `grep TEMP-SELECTOR\|longest_top_edge_id` 无输出；A=4 边→V_A=305.958794442 / B=1 边→V_B=68.672587713（比值 4.455）；T3 的 10 条断言全保持；补了 `POSITION_TOL_MM` 死代码删除与 `query_selector().len()==1` |
+| T5 | 🔄 进行中 | | | worktree `.worktrees/t5`（`task/t5`）—— 本阶段最难：20 行路由矩阵 + 单向桥 + 命名空间 |
 | T10b1 | ☐ | | | |
 | T5.5 | ☐ | | | |
 | T6 | ☐ | | | |
