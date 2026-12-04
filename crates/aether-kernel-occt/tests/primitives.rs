@@ -1,0 +1,131 @@
+//! Exact primitive geometry on the OCCT backend (contract D16 #1/#2, D5, D12).
+//!
+//! Every expected number here is analytic, not "whatever OCCT returned": a box of
+//! `100 x 80 x 50` has volume 400,000 mm³, area 34,000 mm², centroid (50, 40, 25) and — about the
+//! world origin at unit density — `Ixx = m(b²+c²)/3`, `Iyy = m(a²+c²)/3`, `Izz = m(a²+b²)/3`.
+//! Large tolerances are only used where the API is documented as approximate
+//! (`bounding_box()` is a tolerance-inflated loose box, contract D12).
+
+use aether_contracts::GeometryKernelTrait;
+use aether_kernel_occt::OcctKernel;
+
+/// Relative tolerance for exact volumes (contract: 1e-12).
+const REL_TOL: f64 = 1e-12;
+/// Absolute tolerance, in mm, for the loose bounding box (contract D12).
+const BBOX_TOL_MM: f64 = 1e-5;
+
+fn assert_rel_eq(actual: f64, expected: f64, rel_tol: f64, what: &str) {
+    let relative = (actual - expected).abs() / expected.abs();
+    assert!(
+        relative < rel_tol,
+        "{what}: actual {actual:.15e}, expected {expected:.15e}, relative error {relative:.3e} >= {rel_tol:.1e}"
+    );
+}
+
+fn assert_bbox(actual_min: [f64; 3], actual_max: [f64; 3], expected_min: [f64; 3], expected_max: [f64; 3]) {
+    for axis in 0..3 {
+        assert!(
+            (actual_min[axis] - expected_min[axis]).abs() <= BBOX_TOL_MM,
+            "bbox_min[{axis}]: actual {:.9}, expected {:.9} (tolerance {BBOX_TOL_MM:.0e})",
+            actual_min[axis],
+            expected_min[axis]
+        );
+        assert!(
+            (actual_max[axis] - expected_max[axis]).abs() <= BBOX_TOL_MM,
+            "bbox_max[{axis}]: actual {:.9}, expected {:.9} (tolerance {BBOX_TOL_MM:.0e})",
+            actual_max[axis],
+            expected_max[axis]
+        );
+    }
+}
+
+#[test]
+fn box_volume_is_exact() {
+    // 100 x 80 x 50 box grown from the origin.
+    let (a, b, c) = (100.0_f64, 80.0_f64, 50.0_f64);
+    let kernel = OcctKernel::new();
+    let handle = kernel.create_box(a, b, c, "box").unwrap();
+    let metrics = kernel.solid_metrics(handle).unwrap();
+
+    assert_rel_eq(metrics.volume_mm3, 400_000.0, REL_TOL, "box volume_mm3");
+
+    let expected_area = 2.0 * (a * b + a * c + b * c);
+    assert_rel_eq(metrics.surface_area_mm2, expected_area, REL_TOL, "box surface_area_mm2");
+
+    for (axis, expected) in [a / 2.0, b / 2.0, c / 2.0].into_iter().enumerate() {
+        assert!(
+            (metrics.centroid_mm[axis] - expected).abs() <= 1e-9,
+            "centroid_mm[{axis}]: actual {:.12}, expected {expected:.12}",
+            metrics.centroid_mm[axis]
+        );
+    }
+
+    assert_bbox(metrics.bbox_min_mm, metrics.bbox_max_mm, [0.0, 0.0, 0.0], [a, b, c]);
+
+    let inertia = metrics
+        .inertia_world_origin_unit_density
+        .expect("the OCCT backend must provide inertia (contract D5)");
+    let mass = a * b * c;
+    let expected_diagonal = [
+        mass * (b * b + c * c) / 3.0, // Ixx = m(b^2 + c^2)/3 about the world origin
+        mass * (a * a + c * c) / 3.0, // Iyy
+        mass * (a * a + b * b) / 3.0, // Izz
+    ];
+    for (axis, expected) in expected_diagonal.into_iter().enumerate() {
+        assert_rel_eq(
+            inertia[axis][axis],
+            expected,
+            1e-9,
+            &format!("inertia diagonal [{axis}][{axis}]"),
+        );
+    }
+
+    assert!(metrics.is_watertight, "a closed box must sew into one closed shell");
+}
+
+#[test]
+fn cylinder_volume_is_exact() {
+    // r = 12, h = 50, base centre at the origin, axis +Z.
+    let (radius, height) = (12.0_f64, 50.0_f64);
+    let kernel = OcctKernel::new();
+    let handle = kernel
+        .create_cylinder(radius, height, [0.0, 0.0, 0.0], [0.0, 0.0, 1.0], "cyl")
+        .unwrap();
+    let metrics = kernel.solid_metrics(handle).unwrap();
+
+    let expected_volume = std::f64::consts::PI * radius * radius * height;
+    assert_rel_eq(metrics.volume_mm3, expected_volume, REL_TOL, "cylinder volume_mm3");
+    assert_bbox(
+        metrics.bbox_min_mm,
+        metrics.bbox_max_mm,
+        [-radius, -radius, 0.0],
+        [radius, radius, height],
+    );
+}
+
+#[test]
+fn rotated_cylinder_is_placed_correctly() {
+    // r = 5, h = 40, base centre at (100, 0, 0), axis +X: the base circle is the `center`, so the
+    // solid spans x in [100, 140].
+    let (radius, height) = (5.0_f64, 40.0_f64);
+    let kernel = OcctKernel::new();
+    let handle = kernel
+        .create_cylinder(radius, height, [100.0, 0.0, 0.0], [1.0, 0.0, 0.0], "cyl-x")
+        .unwrap();
+    let metrics = kernel.solid_metrics(handle).unwrap();
+
+    assert_bbox(
+        metrics.bbox_min_mm,
+        metrics.bbox_max_mm,
+        [100.0, -radius, -radius],
+        [100.0 + height, radius, radius],
+    );
+
+    let expected_volume = std::f64::consts::PI * radius * radius * height;
+    assert_rel_eq(
+        metrics.volume_mm3,
+        expected_volume,
+        REL_TOL,
+        "rotated cylinder volume_mm3",
+    );
+}
