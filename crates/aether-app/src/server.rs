@@ -225,6 +225,31 @@ impl LiveAppBackend {
                     "stl" => ("text/plain", bundle["stl"].as_str().unwrap_or("").as_bytes().to_vec()),
                     _ => return (400, "application/json", b"{\"error\":\"Unknown export kind\"}".to_vec()),
                 };
+                // OCCT-mode builds (contract D14) route the workspace kernel through `AutoKernel`,
+                // which cannot reach the analytic-only IGES/HLR channels. The export bundle marks
+                // such channels unavailable with a reason; turning that into an empty 200 body
+                // would be a silent failure, so the kernel's own reason becomes an explicit error.
+                #[cfg(feature = "occt")]
+                if data.is_empty() {
+                    let reason_key = match kind {
+                        "igs" | "iges" => Some("igs"),
+                        "hlr_svg" => Some("hlr_svg"),
+                        "hlr_dxf" => Some("hlr_dxf"),
+                        "stp" | "step" => Some("stp"),
+                        "stl" => Some("stl"),
+                        _ => None,
+                    };
+                    if let Some(key) = reason_key {
+                        let reason = resp["result"]["unavailable"][key]
+                            .as_str()
+                            .unwrap_or("the OCCT-mode workspace kernel produced no bytes for this export channel");
+                        return (
+                            501,
+                            "application/json",
+                            json_bytes(&json!({ "error": reason, "export": kind })),
+                        );
+                    }
+                }
                 (200, ct, data)
             }
             ("POST", "/api/mcp") => {
@@ -421,6 +446,7 @@ fn handle_tcp_connection(mut stream: TcpStream, backend: Arc<LiveAppBackend>) {
         409 => "Conflict",
         413 => "Payload Too Large",
         431 => "Request Header Fields Too Large",
+        501 => "Not Implemented",
         _ => "Error",
     };
     let cors = format_cors_headers(origin.as_deref());
