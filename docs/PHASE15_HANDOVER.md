@@ -913,7 +913,8 @@ git worktree list                                # 有没有半成品 worktree
 
 | 任务 | 状态 | commit | 审查 | 备注 |
 |---|---|---|---|---|
-| T1 | ☐ 未开始 | | | |
+| T0b | ✅ bootstrap 完成 | `docs/evidence/T0b_baseline.log` | — | HEAD `e4c6c2e`（代码 == `8cb8fc7`）· OCCT 预置 472 MB 就位 · **178 passed / 0 failed** |
+| T1 | 🔄 进行中 | | | worktree `.worktrees/t1`（`task/t1`） |
 | T2 | ☐ | | | |
 | T3 | ☐ | | | |
 | T4 | ☐ | | | |
