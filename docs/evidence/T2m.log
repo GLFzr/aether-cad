@@ -1,0 +1,588 @@
+# T2m 证据日志 —— OCCT 网格 / 面边元数据 / `export_snapshot`
+
+**日期**：2026-12-05
+**分支 / worktree**：`task/t2m` @ `G:\newcad\.worktrees\t2m`（基准 `113aa9c`，已含 T1/T2/T3/T4/T10a）
+**任务**：`crates/aether-kernel-occt/src/{mesh,metrics}.rs` + 新建 `tests/mesh_metadata.rs`（契约 D9.1/D9.2/D7.3；
+计划 `## T2m brief`；`CADRUM_API_SURVEY.md` §2.8/§2.9）
+**写域**：只改 `crates/aether-kernel-occt/src/mesh.rs`、`crates/aether-kernel-occt/src/metrics.rs`（只追加
+面/边元数据辅助转换）、新建 `crates/aether-kernel-occt/tests/mesh_metadata.rs`、本日志。
+**没有改**：`lib.rs`、`topology.rs`、`selector.rs`、`features.rs`、`Cargo.toml`、其他 crate、契约、handover。
+`lib.rs` 里 T1 已把四个 trait 方法委派到 `mesh::*`，所以不需要动它。
+
+> **环境**：Rust 1.99.0；`OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD`；
+> `TMP/TEMP=G:\newcad\target\tmp`；**私有** `CARGO_TARGET_DIR=G:/newcad/target/t2m-gates`（本机多 worktree
+> 共用 target 会串 rlib，见 T4.log §8）；所有 cargo `-j 1`（clippy `-j 2`）。
+
+---
+
+## 0. 结论速览
+
+| 项 | 实测结果 |
+|---|---|
+| `Mesh` → `TessellatedSolidContract` 6 个字段 | **5 个实填 + 1 个显式占位**（`dist_to_intersection`，§4） |
+| `FaceMetadataContract` 10 个字段 | **8 个实值 + 2 个契约 D9.2 占位**（`provenance_feature=""`、`is_inner_cavity=false`）；`normal` 用 `Face::project(Face::center()).1`；`bbox_*` 由 `Mesh` 按 face id 聚合（§5） |
+| `EdgeMetadataContract` 7 个字段 | **全部有值**：`length_mm`/`midpoint_mm`/`dihedral_angle_deg`/`convexity` 自算，`adjacent_face_ids` 走反查邻面（§5） |
+| 新增测试 | `tests/mesh_metadata.rs` **5 个**，全绿（§2/§8） |
+| `cargo test -j 1 -p aether-kernel-occt` | **57 passed / 0 failed**（既有 52 + 新 5；§9） |
+| `cargo test -j 1 --workspace` | **235 passed / 0 failed**，`WORKSPACE_EXIT=0`；235 − 5 = **既有 230 全绿 = 178 基线 + 52 个 Phase 15 测试**（§9/§10.2） |
+| `cargo fmt --all -- --check` / `cargo clippy -p aether-kernel-occt --all-targets -- -D warnings` | **exit 0 / exit 0**（§9） |
+| 产品网格参数 | `occt_default_tessellation()` = `{ linear 0.004, **angular 0.2**, relative true }`（§7.1） |
+| 元数据边长折线采样 | 全局再收紧到 `{ 0.004, **0.05**, true }`，r=12 圆边周长误差 **0.0104 % → 由 0.167 % 改善**（§7.2） |
+| 盒 `dihedral_angle_deg` | **270°**（解析后端/T4 的“外二面角”约定；`|270−180| = 90°` 即两邻面法向夹角）。任务书正文写的“90°”与此约定冲突，见 §10.1 |
+| 旧实测 `R4_bridge.log` 的 62 顶点/144 索引/48 face_ids | **复现**：`Tessellation::default()` 下 r6 圆角体实测 `vertices=62, triangles=48 (=144 indices), face_ids=48`；按提示词**只记录、不作断言**（§8.1） |
+| 契约 D1–D16 不成立项 | **未发现**。只有 D9.1 的 `edge_polylines` 布局与解析后端不同（契约本身允许，§10.3 提醒 T5/T11） |
+
+**交付接口**（T5 的 `AutoKernel` 会调；trait 方法签名不变）：
+
+```rust
+// mesh.rs —— 产品路径 & 显式参数路径（后者给测试/离线导出用）
+pub fn occt_default_tessellation() -> cadrum::Tessellation;
+pub fn mesh_with_tessellation(kernel: &OcctKernel, handle: u64, tessellation: Tessellation)
+    -> Result<TessellatedSolidContract, String>;
+
+// metrics.rs —— 只追加的元数据辅助（pub(crate)，trait 方法内部用）
+pub(crate) fn face_bboxes(mesh: &cadrum::Mesh) -> Result<HashMap<u64, FaceBBox>, String>;
+pub(crate) fn face_metadata_from(solid: &Solid, face_index: &FaceIndex, bboxes: &HashMap<u64, FaceBBox>)
+    -> Result<Vec<FaceMetadataContract>, String>;
+pub(crate) fn edge_metadata_from(solid: &Solid, face_index: &FaceIndex, edge_index: &EdgeIndex)
+    -> Result<Vec<EdgeMetadataContract>, String>;
+```
+
+trait 路径（`solid_mesh` / `face_metadata` / `edge_metadata` / `export_snapshot`）全部走产品 tessellation。
+
+---
+
+## 1. TDD：先红后绿
+
+### 1.1 RED-1：测试先写，编译失败（缺 API）
+
+先写 `tests/mesh_metadata.rs`（5 个测试）再写实现。第一次运行：
+
+```text
+$ cargo test -j 1 -p aether-kernel-occt --test mesh_metadata
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\t2m\crates\aether-kernel-occt)
+error[E0432]: unresolved imports `aether_kernel_occt::mesh::mesh_with_tessellation`, `aether_kernel_occt::mesh::occt_default_tessellation`
+  --> crates\aether-kernel-occt\tests\mesh_metadata.rs:27:32
+   |
+27 | use aether_kernel_occt::mesh::{mesh_with_tessellation, occt_default_tessellation};
+   |                                ^^^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^^^^^^ no `occt_default_tessellation` in `mesh`
+   |                                |
+   |                                no `mesh_with_tessellation` in `mesh`
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `aether-kernel-occt` (test "mesh_metadata") due to 1 previous error
+```
+
+### 1.2 RED-2：补上函数骨架（返回 `Err("T2m: not implemented yet")` / cadrum 默认 tessellation），5 个全失败
+
+```text
+$ cargo test -j 1 -p aether-kernel-occt --test mesh_metadata
+failures:
+
+---- export_snapshot_works_for_an_occt_solid stdout ----
+thread 'export_snapshot_works_for_an_occt_solid' panicked at crates\aether-kernel-occt\tests\mesh_metadata.rs:448:10:
+export_snapshot on an OCCT box must succeed: "T2m: not implemented yet"
+
+---- face_and_edge_metadata_are_populated stdout ----
+thread 'face_and_edge_metadata_are_populated' panicked at crates\aether-kernel-occt\tests\mesh_metadata.rs:325:46:
+called `Result::unwrap()` on an `Err` value: "T2m: not implemented yet"
+
+---- mesh_is_deterministic_on_the_same_solid stdout ----
+thread 'mesh_is_deterministic_on_the_same_solid' panicked at crates\aether-kernel-occt\tests\mesh_metadata.rs:291:43:
+called `Result::unwrap()` on an `Err` value: "T2m: not implemented yet"
+
+---- tighter_angular_deflection_adds_vertices stdout ----
+thread 'tighter_angular_deflection_adds_vertices' panicked at crates\aether-kernel-occt\tests\mesh_metadata.rs:241:5:
+occt_default_tessellation must tighten the angular deflection to <= 0.2 rad, got 0.5
+
+---- mesh_maps_to_the_contract_with_default_tessellation stdout ----
+thread 'mesh_maps_to_the_contract_with_default_tessellation' panicked at crates\aether-kernel-occt\tests\mesh_metadata.rs:194:10:
+Solid::mesh on the filleted box must succeed: "T2m: not implemented yet"
+
+failures:
+    export_snapshot_works_for_an_occt_solid
+    face_and_edge_metadata_are_populated
+    mesh_is_deterministic_on_the_same_solid
+    mesh_maps_to_the_contract_with_default_tessellation
+    tighter_angular_deflection_adds_vertices
+
+test result: FAILED. 0 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+```
+
+### 1.3 GREEN
+
+最终一次 `--nocapture`（原始输出，含每个测试打印的实测数字）：
+
+```text
+$ cargo test -j 1 -p aether-kernel-occt --test mesh_metadata -- --nocapture
+running 5 tests
+[T2m] determinism: vertices=24, triangles=12, edge_polylines=105 floats repeated equally
+test mesh_is_deterministic_on_the_same_solid ... ok
+[T2m] angular deflection 0.5 rad -> 62 vertices / 48 triangles; 0.2 rad -> 90 vertices / 76 triangles; edge_polylines 180 -> 180 floats
+[T2m] snapshot: volume_after=400000.000000000 mm^3, area=34000.000000000 mm^2, com=[50.000000000000014, 40.0, 25.000000000000004], bbox=[-1e-7, -1e-7, -1e-7]-[100.0000001, 80.0000001, 50.0000001], faces=6, edges=12, watertight=true, execution_time_ms=5.451
+test tighter_angular_deflection_adds_vertices ... ok
+test export_snapshot_works_for_an_occt_solid ... [T2m] default tessellation: vertices=62, triangles=48, face_ids=48, faces=7, edge_polylines=180 floats, polyhedral volume=399370.480485 mm^3 (analytic 399381.946711)
+ok
+test mesh_maps_to_the_contract_with_default_tessellation ... ok
+[T2m] box metadata: 6 faces, 12 edges, area_sum=34000.000000000 mm^2, length_sum=920.000000000 mm, dihedral=270.000000 deg (all Convex), dense face ids {1, 2, 3, 4, 5, 6}; cylinder metadata: 3 faces (lateral r=12), 3 edges (2 rims + 1 seam, rim 75.390412 mm vs 2*pi*r 75.398224)
+test face_and_edge_metadata_are_populated ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+```
+
+（测试间 `println!` 顺序是并行的，与 `test ... ok` 行交错属正常。）
+
+---
+
+## 2. 实现概览（写域内文件）
+
+### 2.1 `src/mesh.rs`（T2m 主体）
+
+| 函数 | 作用 |
+|---|---|
+| `occt_default_tessellation()` | 产品 tessellation：cadrum 默认 + `deflection_angular = 0.2 rad`（契约 D9.1 要求 ≤0.2） |
+| `edge_metadata_tessellation()`（`pub(crate)`） | **只给元数据折线**用的更细采样 `angular = 0.05 rad`（§7.2） |
+| `mesh_with_tessellation(kernel, handle, tess)` | 显式 tessellation 的 `Solid::mesh` + D9.1 逐字段映射（测试/离线用）；产品 trait 方法无参数，故必须提供它 |
+| `solid_mesh(kernel, handle)` | 产品路径 = `mesh_with_tessellation(..., occt_default_tessellation())` |
+| `face_metadata(kernel, handle)` | 用产品 tessellation mesh 一次 → `metrics::face_bboxes` → `metrics::face_metadata_from` |
+| `edge_metadata(kernel, handle)` | `FaceIndex`/`EdgeIndex` → `metrics::edge_metadata_from` |
+| `export_snapshot(...)` | 计时 + `solid_metrics` + 一次性 mesh/faces/edges（同一 `with_solid` 借用）→ `ConstructiveStepSnapshot` |
+| `tessellate` / `contract_from_mesh`（私有） | 参数校验；`usize→u32`、`u64→u32` 全部 checked，不截断 |
+
+### 2.2 `src/metrics.rs`（只追加，`solid_metrics` 本体与 T2 的 `watertight_shell_cases` 测试**未动**）
+
+追加内容在原 `metrics.rs` 的 `#[cfg(test)] mod watertight_shell_cases` **之前**（clippy
+`items_after_test_module` 要求；两个既有项逐字未改，diff 见 `git show`）：
+
+- `FaceBBox` 类型、`face_bboxes`、`face_metadata_from`、`edge_metadata_from`；
+- `EdgeFaceAdjacency`（`Face::iter_edge()` 建反查邻接）、`two_face_dihedral`（复用 T4 的
+  `selector::probe_edge_convexity`）、`shallow_dihedral_fallback`、`normals_angle_deg`；
+- `edge_midpoint`（折线弧长中点 + `Edge::project` 吸附，算法同 T4 `selector::edge_midpoint`）、
+  `edge_polyline_length`（折线弦长和 + 闭合边补弦）、`edge_tangent`；
+- `dense_face_id` / `dense_edge_id`（D7.3 诊断文本）。
+
+---
+
+## 3. `Mesh` → `TessellatedSolidContract` 逐字段（契约 D9.1）
+
+| 契约字段 | cadrum 来源 | 处理（实现） | 是否占位 |
+|---|---|---|---|
+| `positions: Vec<f32>` | `Mesh.vertices: Vec<DVec3>` | 每顶点 3 个 `f64 as f32`；长度 = 3×顶点数 | 否 |
+| `normals: Vec<f32>` | `Mesh.normals: Vec<DVec3>` | 每顶点 3 个 `f64 as f32`；长度与 positions 相同（逐顶点曲面法向，语义对得上） | 否 |
+| `indices: Vec<u32>` | `Mesh.indices: Vec<usize>` | `u32::try_from` + 范围校验（越界即 `Err`，不截断）；长度 % 3 == 0 | 否 |
+| `triangle_face_ids: Vec<u32>` | `Mesh.face_ids: Vec<u64>` | **逐个走 `topology::FaceIndex::id_to_u32`**（D7.3 稠密 1 基映射），查不到即 `Err`；`len == indices.len()/3` | 否 |
+| `edge_polylines: Vec<f32>` | `Mesh.edges: Vec<DVec3>`（NaN 分隔） | 每点 3 个 `f32`；`DVec3::NAN` → 三个 NaN f32，分隔符原样保留；长度 % 3 == 0 | 否 |
+| `dist_to_intersection: Vec<f32>` | **cadrum 无此概念** | **全 0；每个顶点一个（长度 = 顶点数，与解析后端同一长度约定）**。代码注释 + 本文档 + crate 模块文档三处写明是占位 | **是** |
+
+关于 `dist_to_intersection` 的长度约定：解析后端 `brep.rs::tessellate_brep_solid` 也是**每个顶点一个**
+`f32`（`sdf.rs` 的 SDF 网格同样每顶点一个）。所以占位不是“随便塞 0”，而是“与解析后端同长度的全零场”。
+OCCT 后端没有“到交线距离”的任何来源，消费方只能把它当“无混合场”，不能当几何。
+
+---
+
+## 4. 面/边元数据逐字段（契约 D9.2 / D7.3）
+
+### 4.1 `FaceMetadataContract`（`metrics::face_metadata_from`，按 `iter_face()` 序，dense id 1 基）
+
+| 字段 | cadrum 来源 / 推导 | 处理 | 是否占位 |
+|---|---|---|---|
+| `face_id: u32` | `Face::id()`（u64 地址） | 走 `FaceIndex::id_to_u32`（D7.3 同一映射，与 `query_selector` 交叉断言） | 否 |
+| `surface_kind: SurfaceTypeTag` | `Face::surface() -> Option<Surface>` + `SurfaceKind` | 1:1 映射；`None`（B-spline/Bezier/offset 等非解析面）→ `NurbsFreeform` | 否 |
+| `area_mm2: f64` | `Face::area()` | 原值；非有限值 → `Err` | 否 |
+| `centroid_mm: [f64;3]` | `Face::center()`（面积加权质心，可能落在面外） | 原值 | 否 |
+| `normal: [f64;3]` | `Face::project(Face::center()).1` | **采样点外法向**（D9.2 指定）；曲面是质心处的法向，不是整面法向 | 否（但语义有限，见 §10.4） |
+| `bbox_min_mm` / `bbox_max_mm` | **无面级 bbox** | 由同一次 `Solid::mesh` 的三角形按 `Mesh.face_ids` 聚合（每个三角形 3 顶点取 min/max）；面完全无三角形时退化到质心点（已注释，实测未出现） | 否（聚合值，曲面为弦近似 bbox，§10.4） |
+| `provenance_feature: String` | **无** | 恒 `""` | **是** |
+| `is_inner_cavity: bool` | **无**（无壳归属） | 恒 `false` | **是** |
+| `cylinder_radius_mm: Option<f64>` | `SurfaceKind::Cylinder { radius }` | 圆柱面 → `Some(radius)`，其余 → `None` | 否 |
+
+### 4.2 `EdgeMetadataContract`（`metrics::edge_metadata_from`，按 `iter_edge()` 序，dense id 1 基）
+
+| 字段 | cadrum 来源 / 推导 | 处理 | 是否占位 |
+|---|---|---|---|
+| `edge_id: u32` | `Edge::id()` | 走 `EdgeIndex::id_to_u32`（D7.3） | 否 |
+| `length_mm: f64` | **无 `Edge::length()`** | `Edge::approximation_segments(edge_metadata_tessellation)` 折线弦长求和；闭合边（首末点重合 ≤1e-6）补末段弦长；采样失败退化到端点弦长 | 否（折线估计，§7.2 实测误差） |
+| `midpoint_mm: [f64;3]` | **无直接 API** | 折线弧长中点 → `Edge::project` 吸附到真实曲线（T4 `T4.log` §13.5 的同一做法；不用端点平均） | 否 |
+| `tangent: [f64;3]` | `Edge::project(midpoint).1` | 单位切线；退化时退 `start_tangent`，再退零向量（退化边如实为 0，不编造方向） | 否 |
+| `dihedral_angle_deg: f64` | **无** | 复用 T4 `selector::probe_edge_convexity` 的双面探针得到 Convex/Concave/SmoothTangent，再按解析后端**外二面角**约定换算：Convex=180°+法向夹角、Concave=180°−法向夹角、SmoothTangent=180°；盒子=270°（§7.3/§10.1） | 否 |
+| `convexity: EdgeConvexityTag` | **无** | 同上探针；缝边（1 个邻面）→ `SmoothTangent`；探针拒绝且法向夹角 >0.5° → `Err`（不猜） | 否 |
+| `adjacent_face_ids: Vec<u32>` | 无反向邻接 | `Face::iter_edge()` 建 `edge_id → [face_id]` 反查（去重、按面遍历序），再走 `FaceIndex` 映射（D7.3） | 否 |
+
+**邻接与缝边**：`Face::iter_edge()` 只有一个方向（面→边），本实现建一次反查表。恰好 1 个邻面 =
+缝边/开边 → 与解析后端对 boundary edge 的做法一致（`180°` + `SmoothTangent`）；恰好 2 个邻面 = 流形边
+→ 走 T4 探针；>2 个邻面 = 非流形边 → **显式 `Err`**（拒绝猜测，契约 D7.5 的精神）。
+
+---
+
+## 5. 占位字段清单（全部显式、有出处）
+
+| # | 字段 | 值 | 为什么 | 依据 |
+|---|---|---|---|---|
+| 1 | `TessellatedSolidContract.dist_to_intersection` | 全 `0.0`，每顶点一个 | cadrum 不产生“到交线距离”（只服务渲染圆角过渡的场），无任何来源 | 契约 D9.1；`mesh.rs` 模块文档 + `contract_from_mesh` 注释 + 本文档 |
+| 2 | `FaceMetadataContract.provenance_feature` | `""` | cadrum 只有面级 `[post, src]` 历史，没有“哪个特征产生这个面” | 契约 D9.2；`metrics.rs` 注释 + 测试 5 显式断言 |
+| 3 | `FaceMetadataContract.is_inner_cavity` | `false` | cadrum 完全不导出壳归属，无法区分内腔面 | 契约 D9.2；同上 |
+| 4 | `ConstructiveStepSnapshot.volume_before_mm3` | `0.0` | OCCT handle 表只存形状，不存“该特征之前的体积”；**由 T5 `AutoKernel` 用它自己的记录覆盖** | 契约 D16 推论 3；`export_snapshot` 注释 + 测试 5 显式断言 |
+| 5 | `ConstructiveStepSnapshot.volume_delta_mm3` | `volume_after - volume_before`（即 = `volume_after`） | 与 4 配套，保持 `delta = after - before` 自洽；同样由 `AutoKernel` 覆盖。对“新建的 handle”这与解析后端 fresh-handle 行为一致 | 同上 |
+
+`ghost_tool_mesh = None`（OCCT 后端不保留工具体）、`healing_warning = None`（契约 D15.1：OCCT 从不自愈）
+—— 这两个不是“占位”，是后端的真实语义。
+
+`execution_time_ms` 是 `Instant` 实测（从进入 `export_snapshot` 到 mesh/faces/edges 全部完成），
+实测 5.4–6.2 ms（100×80×50 盒，含一次产品 tessellation）。
+
+---
+
+## 6. 设计决策（附依据）
+
+### 6.1 `occt_default_tessellation()` = `{ deflection_linear: 0.004, **deflection_angular: 0.2**, relative_linear: true }`
+
+cadrum 默认 `deflection_angular = 0.5 rad (28.6°)`，对 r=6 圆角肉眼可见折面。契约 D9.1 要求
+“`deflection_angular ≤ 0.2 rad`，弦差沿用既有的相对 0.004”。所以只改 angular：
+
+```rust
+pub const OCCT_DEFAULT_ANGULAR_DEFLECTION_RAD: f64 = 0.2;
+pub fn occt_default_tessellation() -> Tessellation {
+    Tessellation { deflection_angular: OCCT_DEFAULT_ANGULAR_DEFLECTION_RAD, ..Tessellation::default() }
+}
+```
+
+测试 2 显式断言：`angular <= 0.2`、`relative_linear == true`、`deflection_linear == cadrum 默认 0.004`。
+实测（r6 圆角体）：0.5 rad → 62 顶点/48 三角形；0.2 rad → 90 顶点/76 三角形（严格更多）。
+
+### 6.2 元数据折线用更细的 `0.05 rad`（`edge_metadata_tessellation()`）
+
+`EdgeMetadataContract.length_mm` 只能是弦长和（D9.2）。整圆按角步长 θ 分 n 段时弦长相对误差 ≈ `(θ/2)²/6`：
+
+- 产品网格的 0.2 rad：相对误差 0.167 % ⇒ r=12 圆边实测 **75.277 mm**（真值 2πr = 75.398224 mm，短 0.12 mm；
+  这是最初实现，用 `Tessellation::default()` 0.5 rad 时更差）；
+- 元数据专用 0.05 rad：相对误差 0.0104 % ⇒ 同一圆边实测 **75.390 mm**（短 0.0078 mm）。
+
+因此元数据通道用 `{ angular 0.05, linear 0.004, relative true }`（只是 `Edge::approximation_segments`
+的采样参数，**不影响渲染网格**；渲染仍是 0.2 rad 的产品网格）。测试 4 对圆柱脚边断言
+`|length − 2πr|/2πr < 1e-3`，实测 1.04e-4。
+
+### 6.3 dihedral/convexity：复用 T4 的公共双面探针，不重复实现
+
+`selector.rs` 里可用的公共入口是：
+
+```rust
+pub fn probe_edge_convexity(solid: &Solid, edge_id: u64) -> Result<EdgeConvexityProbe, String>
+```
+
+它返回边中点、两个邻面外法向、以及 `measured: Option<EdgeConvexityTag>`（Convex/Concave/SmoothTangent，
+探针分歧时 `None`）。`edge_metadata_from` 对每条 2 邻面边调用它，然后：
+
+- `measured = Some(Convex)` → 外二面角 `180° + angle(n1,n2)`；
+- `Some(Concave)` → `180° − angle(n1,n2)`；
+- `Some(SmoothTangent)` → `180°`；
+- `Some(Any)`/`None`/探针 `Err`（浅二面角、退化法向、采样失败）→ **角度回退**：在边中点直接取两个邻面的
+  `Face::project(midpoint).1`；若法向夹角 ≤ 0.5°（解析后端 `179.5..180.5` 的平滑带宽）→ `180°`/
+  `SmoothTangent`；若真的能看出折角但符号不可判 → **`Err`**（绝不猜 Convex/Concave）。
+
+选择“外二面角”的依据：解析后端 `brep.rs` 产出的就是外二面角（凸边 270°、凹边 90°），T4 的符号约定
+（`T4.log` §13.3）也明写“`Convex` = 材料角 < 180°（外角 > 180°），与解析后端 `dihedral_deg > 180.5`
+判 `Convex` 的约定一致”。同一个 DSL 程序在两个后端必须得到同一组下游语义（DFM 用
+`dihedral_angle_deg < 170` 判内尖角、healing 用 `|dihedral−180| ≥ 15`），所以 T2m 必须沿用解析后端约定。
+**这也与任务书正文“dihedral_angle_deg 对盒是 90°”冲突，见 §10.1。**
+
+> 为什么 `midpoint` 不用 `probe.midpoint_mm`：探针内部用 cadrum 默认 0.5 rad 折线算中点；元数据通道统一用
+> §6.2 的 0.05 rad 折线（同一算法：弧长中点 + `Edge::project` 吸附）。两者对直线边完全一致，对曲线边差异
+> ≪ 0.001 mm。`selector.rs` 的 `edge_midpoint` 是私有函数，写域内不能改它，因此按“同样做法”在此实现，
+> 并在函数文档里写明来源。
+
+### 6.4 `export_snapshot` 的字段来源
+
+一次调用 = `solid_metrics()`（T1，同一后端、同一 handle）+ 同一把锁内的一次产品 mesh（`main_solid_mesh`、
+`face bboxes`、`FaceIndex`、`EdgeIndex`、`faces`、`edges`）。因此 `main_solid_mesh`、`faces`、`edges`、
+`volume_after/area/com/bbox/watertight` 一定描述同一个 handle 版本（契约 D7.3 的“同一版本共用映射”）。
+`step_index`/`feature_name`/`op_kind`/`source_span` 原样透传；`ghost_tool_mesh`/`healing_warning` = `None`；
+`volume_before/delta` 见 §5。
+
+### 6.5 复用 vs 重写的边界
+
+| 内容 | 做法 | 理由 |
+|---|---|---|
+| `EdgeConvexity` 判定（双面 `contains` 探针） | **直接复用** `selector::probe_edge_convexity`（`pub`） | 写域不许改 `selector.rs`，探针是 T4 已文档化/已测试的唯一可靠符号来源 |
+| `FaceIndex` / `EdgeIndex` | **直接复用** `topology::FaceIndex::from_solid` / `EdgeIndex::from_solid` | 契约 D7.3，与 `query_selector` 共用同一映射（测试 4 交叉断言） |
+| `solid_metrics` | **直接复用** `metrics::solid_metrics`（T1） | 不允许两套质量属性 |
+| 边中点（折线弧长中点 + project 吸附） | 本地重写（同算法） | `selector::edge_midpoint` 是**私有**函数，且写域禁止改 `selector.rs`；文档中注明与 T4 同源、`T4.log` §13.5 的 0.095 mm 修正同样适用 |
+| `SurfaceTypeTag` 映射 | 本地重写（10 行） | `selector::surface_tag` 也是私有函数；映射是 1:1 的 `match`，无逻辑可复用 |
+| 反查邻接 | 本地建一次 `EdgeFaceAdjacency` | `selector::Adjacency` 是私有类型；探针内部自建自己的邻接（每边一次，O(E²)，本项目网格规模可接受） |
+
+---
+
+## 7. 实测数字（原始输出见 §1.3，这里列数值）
+
+### 7.1 测试 1：`mesh_maps_to_the_contract_with_default_tessellation`（r6 圆角体，`Tessellation::default()`）
+
+| 量 | 实测 |
+|---|---|
+| `positions.len()` | 186（= 62 顶点 × 3） |
+| `normals.len()` | 186（与 positions 相同） |
+| `indices.len()` | 144（= 48 三角形 × 3） |
+| `triangle_face_ids.len()` | 48（= 三角形数） |
+| `edge_polylines.len()` | 180 floats（含 NaN 分隔） |
+| `faces.len()`（`face_metadata`） | 7（6 个原面 + 1 个圆角柱面） |
+| `dist_to_intersection` | 62 个，全 0.0（占位） |
+| 独立量值不变量：网格多面体体积 | 399370.480485 mm³；解析值 `400000 − 80·(36−9π)` = 399381.946711 mm³，相对差 2.87e-5（断言容差 2 %） |
+
+> 与 `R4_bridge.log` 的旧实测（62 顶点 / 144 索引 / 48 face_ids）**完全一致**；按提示词这组数只作记录，
+> 断言的是结构与自洽性（顶点数/顺序 cadrum 无契约）。
+
+### 7.2 测试 2：`tighter_angular_deflection_adds_vertices`
+
+| Tessellation | 顶点 | 三角形 | edge_polylines |
+|---|---|---|---|
+| `Tessellation::default()`（0.5 rad） | 62 | 48 | 180 floats |
+| `occt_default_tessellation()`（0.2 rad） | **90** | 76 | 180 floats |
+
+断言：90 > 62（严格更多）；positions/normals 无 NaN；`triangle_face_ids.len() == indices/3`。
+（直线边不因角向细化增点，所以 edge_polylines 两档都是 180。）
+
+### 7.3 测试 3：`mesh_is_deterministic_on_the_same_solid`（盒，产品路径连调两次）
+
+`vertices=24, triangles=12, edge_polylines=105 floats`；两次的 `indices`、`triangle_face_ids` 逐元素相同，
+`positions`/`normals`/`edge_polylines` 按 `f32::to_bits()` 逐元素相同（NaN 分隔符位模式也相同）。
+
+### 7.4 测试 4：`face_and_edge_metadata_are_populated`
+
+盒 100×80×50：
+
+| 量 | 实测 | 期望 |
+|---|---|---|
+| faces / edges | 6 / 12 | 6 / 12 |
+| `Σ face.area_mm2` | 34000.000000000 | 34000（相对 1e-6） |
+| `Σ edge.length_mm` | 920.000000000 | 4×(100+80+50) = 920（相对 1e-6） |
+| `dihedral_angle_deg`（12 条） | 全部 270.000000（外二面角；`|270−180|` = 法向夹角 90°） | 凸边外角 270°（§10.1） |
+| `convexity`（12 条） | 全部 `Convex` | 全部凸 |
+| `adjacent_face_ids` | 每条 2 个且互异 | 流形边 2 个 |
+| face bbox | 每个面恰好一个轴零展宽；六面 bbox 并集 = `[0,0,0]–[100,80,50]`（±1e-3） | 平面盒面 |
+| `surface_kind` / `cylinder_radius_mm` | 全部 `Plane` / `None` | 盒 |
+| 法向/切线单位长 | 1.0（相对 1e-9） | 单位向量 |
+| 交叉断言（D7.3） | `face_metadata.face_id` 集合 = `query_selector(SurfaceKind(Any))` 集合 = `{1..6}` | 同一稠密映射 |
+
+同一测试追加的圆柱（r=12, h=50）分支：
+
+| 量 | 实测 |
+|---|---|
+| faces | 3（2 平面盖 + 1 `Cylinder` 侧面），`cylinder_radius_mm = Some(12.0)`，侧面积 = 3769.911184308（解析 2π·12·50 = 3769.911184308，相对 1e-9 断言） |
+| edges | 3（2 个圆脚边 + 1 条缝边） |
+| 圆脚边 | `dihedral = 270.000000` / `Convex`（材料角 90°，外角 270°）；`length = 75.390412`（真值 2πr = 75.398224，相对误差 1.04e-4，断言 < 1e-3） |
+| 缝边 | `adjacent_face_ids.len() == 1` → `convexity = SmoothTangent`、`dihedral = 180.0`、`length = 50.0`（相对 1e-9） |
+
+### 7.5 测试 5：`export_snapshot_works_for_an_occt_solid`（盒）
+
+| 字段 | 实测 |
+|---|---|
+| `main_solid_mesh` | 非空（24 顶点 / 12 三角形），D9.1 结构不变量全过 |
+| `faces` / `edges` | 6 / 12 |
+| `volume_after_mm3` | 400000.000000000（相对 1e-9） |
+| `surface_area_mm2` | 34000.000000000（相对 1e-9） |
+| `center_of_mass_mm` | `[50.000000000000014, 40.0, 25.000000000000004]`（绝对 1e-9） |
+| `bbox_min_mm` / `bbox_max_mm` | `[-1e-7, -1e-7, -1e-7]` / `[100.0000001, 80.0000001, 50.0000001]`（OCCT 容差膨胀；断言容差 1e-5） |
+| `is_watertight` | true |
+| `volume_before_mm3` / `volume_delta_mm3` | `0.0` / `400000.0`（占位，§5） |
+| `provenance_feature` / `is_inner_cavity` | 全部 `""` / `false`（占位，显式断言） |
+| `step_index` / `feature_name` / `op_kind` / `source_span` | `7` / `"box-feature"` / `Extrude` / 原样透传 |
+| `ghost_tool_mesh` / `healing_warning` | `None` / `None` |
+| `execution_time_ms` | 有限、≥0（实测 5.451 ms） |
+
+### 7.6 曲线体探索（**临时探针，已删除；数值仅供记录，不在提交的测试里**）
+
+为确认“曲面/缝边/退化边”不会 panic 或给出假值，曾在 `mesh.rs` 临时加一个单元测试（用 crate 内
+`insert_new` 直接塞 `Solid::cylinder` / `Solid::sphere`），跑 `--nocapture` 后删除。原始输出要点：
+
+```text
+CYL face 1 kind Cylinder area 3769.911184308 centroid [-5.3e-15, 4.7e-16, 25.0] normal [1.0, -2.4e-16, 0.0] bbox [-11.985,-11.996,0]-[12,11.996,50] radius Some(12.0)
+CYL face 2 kind Plane area 452.389342117 centroid [~0,~0,50] normal [0,0,1]
+CYL face 3 kind Plane area 452.389342117 centroid [~0,~0,0] normal [-0,-0,-1]
+CYL edge 1 len 75.390411816 midpoint [-12.0, 1.5e-15, 50.0] tangent [-1.2e-16,-1,0] dihedral 270.000000000 conv Convex adj [1, 2]
+CYL edge 2 len 50.000000000 midpoint [12.0, -2.9e-15, 25.0] tangent [0,0,1] dihedral 180.000000000 conv SmoothTangent adj [1]
+CYL edge 3 len 75.390411816 midpoint [-12.0, 1.5e-15, 0.0] tangent [-1.2e-16,-1,0] dihedral 270.000000000 conv Convex adj [1, 3]
+CYL expected circumference 2*pi*12 = 75.398223686
+CYL snapshot vol 22619.467105847 (expect 22619.467105847) area 4674.689868542 (expect 4674.689868542) watertight true
+SPH face 1 kind Sphere area 5026.548245744 centroid [~0,~0,~0] normal [6.1e-17, 0.0, 1.0]
+SPH edge 1 len 0.000000000 dihedral 180.000000000 conv SmoothTangent adj [1]
+SPH edge 2 len 62.825343180 dihedral 180.000000000 conv SmoothTangent adj [1]
+SPH edge 3 len 0.000000000 dihedral 180.000000000 conv SmoothTangent adj [1]
+SPH snapshot vol 33510.321638291 (expect 33510.321638291) area 5026.548245744 (expect 5026.548245744) watertight false
+```
+
+结论：球/圆柱的 `Face::project(Face::center())` **不 panic**；球心投影落在缝边上，法向是那里单位外法向的
+确定性采样（与 D9.2“曲面为样本点法向”一致）；退化边（球两极）如实 `length=0`、`SmoothTangent`；
+球 `is_watertight=false` 是 T1 单壳代理的已知局限（一个球面 sew 不成闭合壳），不是 T2m 改的。
+
+### 7.7 一个额外记录：平面圆角体（fillet）的网格面数
+
+`Tessellation::default()` 下 r6 圆角体 `faces=7`（6 原面 + 1 柱面），`triangle_face_ids` 全部落在
+`1..=7` 的稠密 id 内（测试 1 断言）。
+
+---
+
+## 8. 门禁（自己跑的原始输出）
+
+### 8.1 `cargo fmt --all -- --check` 与 `cargo clippy -j 2 -p aether-kernel-occt --all-targets -- -D warnings`
+
+```text
+$ cargo fmt --all -- --check
+FMT_EXIT=0
+$ cargo clippy -j 2 -p aether-kernel-occt --all-targets -- -D warnings
+    Checking aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\t2m\crates\aether-kernel-occt)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.99s
+CLIPPY_EXIT=0
+```
+
+（clippy 过程中修掉的真实告警：`manual_is_multiple_of`、`items_after_test_module`（把我追加的元数据块移到
+`#[cfg(test)] mod watertight_shell_cases` 之前，该测试逐字未改）、`chunks_exact_to_as_chunks`、
+`needless_range_loop`。）
+
+### 8.2 `cargo test -j 1 -p aether-kernel-occt`（私有 target）
+
+```text
+    Running unittests src\lib.rs
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+    Running tests\boolean_step.rs
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+    Running tests\fatal_defects.rs
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+    Running tests\mesh_metadata.rs
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+    Running tests\primitives.rs
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+    Running tests\selector.rs
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+    Running tests\send_sync.rs
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+    Running tests\watertight.rs
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+```
+
+合计 **57 passed / 0 failed**（既有 52 + 新增 5）。任务书写“现有 28 + 5 = 33”是 T4 分支上的数字；
+本 worktree 基准 `113aa9c` 已合入 T2/T3（boolean_step 9、fatal_defects 7、watertight 2、lib 6），
+所以既有是 52，见 §10.2。
+
+### 8.3 `cargo test -j 1 --workspace`（私有 target，完整日志 `/tmp/t2m_workspace_test2.log`）
+
+```text
+$ cargo test -j 1 --workspace > /tmp/t2m_workspace_test2.log 2>&1; echo $?
+WORKSPACE_EXIT:0
+
+$ grep -cE "test result:" /tmp/t2m_workspace_test2.log
+42        # 32 个测试目标 + 10 个 doc-test 段
+
+$ awk '/test result: ok/ {for(i=1;i<=NF;i++) if($i=="passed;"){s+=$(i-1)}} END {print "TOTAL_PASSED:", s}' /tmp/t2m_workspace_test2.log
+TOTAL_PASSED: 235
+
+$ grep -cE "test result: FAILED" /tmp/t2m_workspace_test2.log
+0
+```
+
+**235 = 既有 230 + T2m 的 5**。既有 230 的构成（逐套件核过）：`178` 个 Phase 15 之前的基线测试
+**全绿**，加 Phase 15 已合入的 52 个（`aether-kernel-occt` lib 6 + `boolean_step` 9 + `fatal_defects` 7 +
+`primitives` 3 + `selector` 23 + `send_sync` 2 + `watertight` 2 = 52）。`235 − 57 = 178` 与
+T1/T2/T3/T4/T10a 证据日志里的基线 178 一致。
+
+### 8.4 私有 target 目录
+
+本次全部门禁使用 `CARGO_TARGET_DIR=G:/newcad/target/t2m-gates`（不是共享的 `G:/newcad/target`），
+避免多 worktree 同名 rlib 串用（本机已实测到，T4.log §8）。首次冷编 cadrum 约 2–5 分钟。
+
+---
+
+## 9. 与任务书 / 契约的偏差与需要 Lead 拍板的事
+
+### 9.1 `dihedral_angle_deg`：任务书写“对盒是 90°”，实现是 **270°**（外二面角约定）
+
+- **解析后端**（`aether-kernel/src/brep.rs`，T1 之前就有的权威实现）产出的就是**外二面角**：
+  `dihedral = 180 ± acos(n1·n2)`，凸边 270°、凹边 90°；`convexity` 阈值 `>180.5 → Convex`。
+- **T4.log §13.3** 明写符号约定：“`Convex` = 材料角 < 180°（外角 > 180°），与解析后端
+  `dihedral_deg > 180.5` 判 `Convex` 的约定一致”。
+- **下游消费者**：`aether-assembly/src/dfm.rs` 用 `dihedral_angle_deg < 170` 判内尖凹角；
+  `aether-kernel/src/healing.rs` 用 `|dihedral − 180| ≥ 15`；`aether-decompiler` 用 90/118/270 做特征识别；
+  `aether-app` 的 golden 测试里盒棱写的是 `270.0`。
+- 若 OCCT 后端对盒给 90°，同一个 DSL 程序在两个后端会得到**相反的凸凹语义**（同一个 90° 既表示“凸”又
+  表示“凹”），DFM/healing 会做出相反判断 —— 这是比“和任务书一句话不一致”更严重的问题。
+- **决定**：实现按解析后端 + T4 的外二面角约定（盒 = 270°），测试 4 同时断言
+  `|dihedral − 180| == 90`（即两邻面法向夹角 90°）与 `dihedral == 270`、`convexity == Convex`，并在测试
+  注释/`metrics.rs` 文档/本文档写清依据。**若 Lead 认为必须改成“90°”，只需改
+  `two_face_dihedral` 两行（`180.0 ± → 180.0 ∓` 并同步测试），但会与解析后端语义分裂，不建议。**
+
+### 9.2 测试总数：任务书写 206 → 211，实测是 230 → 235
+
+`206` 是 T4 在**它自己的分支**（只含 T1）上量的：178 + T1 5 + T4 23 = 206。本 worktree 基准
+`113aa9c` 已合入 T2（`boolean_step` 9）和 T3（`fatal_defects` 7、`watertight` 2、lib 6）等，所以既有
+变成 230（178 + 52）。逐套件求和见 §8.3，**既有 178 仍全绿**这一硬约束满足（235 − 57 = 178）。
+
+### 9.3 `edge_polylines` 的布局与解析后端不同（契约 D9.1 允许，但 T5/T11 要当心）
+
+- **解析后端**（`brep.rs:2188`）：每条边 **7 个 f32** = `start.xyz, end.xyz, edge_id as f32`，
+  一条边一段直线，**没有 NaN**。
+- **OCCT 后端**（本任务，契约 D9.1 强制）：cadrum `Mesh.edges` 的 **NaN 分隔折线**，`x,y,z` 连续点，
+  折线之间一个 `DVec3::NAN`（= 三个 NaN f32），**没有 edge_id**。
+- 两者都满足 `edge_polylines: Vec<f32>` 的字面契约（契约没有规定布局），但**消费方必须知道是哪个后端**。
+  我核对了现有 GUI：`apps/workbench-ui/src/components/Viewport3D.tsx:213` 按 `stride 7`
+  （`Math.floor(ep.length / 7)`，取前 6 个画线段、跳过第 7 个 id）消费；`aether-app` 的二进制打包只是原样
+  搬 f32 数组，不做解释。**如果 Phase 15 的 GUI 渲染一个 OCCT handle 的快照，现在会画错**
+  （NaN 会被当坐标）。
+- 这不在 T2m 写域（改 GUI 是别的任务），且契约 D9.1 明确要求保留 NaN 分隔，所以**不改实现**；请 Lead 在
+  T5/T11/Phase 15C 的排期里安排“按后端/按 NaN 约定解析 edge_polylines”，或在下一次契约修订里把两种布局
+  写成显式二选一。**这是本任务最需要向上暴露的集成风险。**
+
+### 9.4 `normal` / face `bbox` 的语义局限（契约 D9.2 已声明，这里记录实测表现）
+
+- `normal = Face::project(Face::center()).1` 是**采样点**外法向：平面面精确；圆柱侧面实测在轴线上的
+  质心处投影得到径向单位法向（确定性，不 panic）；球面质心是球心，投影落到缝边上，法向是那里的一个
+  确定性径向单位向量（球面任何方向都“对”）。这与 D9.2 一致，消费方不能把它当“整面法向”。
+- face bbox 由 mesh 顶点聚合：平面面精确；曲面面是弦近似 bbox（圆柱侧面实测
+  `[-11.985,-11.996,0]-[12,11.996,50]`，比理论 `±12` 小 0.004–0.015 mm，随 tessellation 收紧而收敛）。
+  若某面完全没有三角形（有效实体不会发生），退化为质心点框并在注释里写明。
+
+### 9.5 `volume_before_mm3` / `volume_delta_mm3`
+
+见 §5：OCCT handle 表没有“特征前体积”，实现留 fresh-handle 占位（`0.0` / `after−before`），
+由 T5 `AutoKernel` 覆盖（契约 D16 推论 3 + T5 brief 原文“`volume_before/after` 从 `AutoKernel`
+自己的记录取，不混算”）。测试 5 把这两个占位**显式断言**，避免以后有人误以为是真实值。
+
+### 9.6 `edge_metadata` 对非流形边（>2 邻面）显式 `Err`
+
+契约 D9.2/D7.5 没说这种情况给什么值；本实现拒绝猜测（错误文本含 `edge_metadata` 与原因）。有效
+OCCT 实体不应出现这种边；若出现，`face_metadata`/`export_snapshot` 会整体 `Err` 而不是给出假 dihedral。
+
+### 9.7 性能备注
+
+`edge_metadata_from` 对每条 2 邻面边调用一次 `probe_edge_convexity`，探针内部每次重建邻接（T4 的公共
+API 形状如此，写域不能改）。复杂度 O(E²)（盒 12 边、圆柱 3 边、r6 圆角体 17 边，实测
+`export_snapshot` 5.4–6.2 ms 包含全部 mesh+metrics+metadata）。**大装配（数百面）时如需优化，应在
+`selector.rs` 暴露“邻接只建一次”的探针入口（T4.5/T5 的写域），不是在本文件里再复制一套探针逻辑。**
+
+---
+
+## 10. 未做 / 不在本任务范围
+
+- `solid_metrics` 本体（T1）、`query_selector`（T4）、`FromFeature`（契约规定 OCCT 恒 `Err`）——未动。
+- `Tessellation` 由调用方指定：trait 的 `solid_mesh(h)` 没有 tessellation 参数（`aether-contracts` 已冻结），
+  所以“调用方指定”通过 `mesh_with_tessellation(kernel, handle, tess)` 这个 `pub` 入口实现，产品路径固定用
+  `occt_default_tessellation()`。如果 T5 需要按调用方 tessellation 透传，需要先改契约 trait（不是 T2m 能做的）。
+- 没有改契约 D1–D16 的任何一条；没有发现不成立项。
+- 曲面 bbox 的“精确面级 bbox”不做（D9.2 已声明从 mesh 聚合）。
+
+---
+
+## 11. 复现命令
+
+```bash
+cd /g/newcad/.worktrees/t2m
+export PATH="/c/Users/zsfzr/.cargo/bin:$PATH"
+export TMP='G:\newcad\target\tmp'; export TEMP='G:\newcad\target\tmp'
+export OCCT_ROOT='G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD'
+export CARGO_TARGET_DIR=G:/newcad/target/t2m-gates
+
+cargo fmt --all -- --check
+cargo clippy -j 2 -p aether-kernel-occt --all-targets -- -D warnings
+cargo test -j 1 -p aether-kernel-occt
+cargo test -j 1 -p aether-kernel-occt --test mesh_metadata -- --nocapture   # 打印 §7 的全部实测数字
+cargo test -j 1 --workspace
+```
+
+> 首次在新 `CARGO_TARGET_DIR` 下会重编 cadrum（按 handover E4，OCCT 预置目录存在时不会下载），约 2–5 分钟。
