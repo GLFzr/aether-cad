@@ -7,6 +7,12 @@ authors.workspace = true
 repository.workspace = true
 description = "JSON-RPC 2.0 MCP server, geometry health auditor, and self-healing loop"
 
+# Opt-in OCCT authority (contract D14), forwarded to every dependency of this crate that exposes
+# the same gate (plan §T10b1). Default builds link no `cadrum`; `--features occt` selects the
+# OCCT-backed `AutoKernel` kernel-side and is what T5.5 later wires into the MCP workspace state.
+[features]
+occt = ["aether-kernel/occt", "aether-lang/occt"]
+
 [dependencies]
 aether-contracts = { path = "../aether-contracts" }
 aether-math = { path = "../aether-math" }

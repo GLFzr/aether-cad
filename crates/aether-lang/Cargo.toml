@@ -7,6 +7,12 @@ authors.workspace = true
 repository.workspace = true
 description = "Parametric .aether DSL lexer, parser, AST, DAG evaluator, and rewriter"
 
+# Opt-in OCCT authority (contract D14). This crate never links `cadrum` itself: the flag only
+# forwards to the kernel's own opt-in feature, so the default product path is unchanged unless a
+# caller explicitly asks for it (plan §T10b1, four-level propagation).
+[features]
+occt = ["aether-kernel/occt"]
+
 [dependencies]
 aether-contracts = { path = "../aether-contracts" }
 aether-math = { path = "../aether-math" }
