@@ -4,6 +4,7 @@
 > **用途**：回答"整个计划现在到底长什么样、为什么这么定、下一步做什么"。
 > **权威文件**：契约 `docs/evidence/T15.0b_contract.md`（v2, D1–D16）· 计划 `docs/superpowers/plans/2026-12-03-phase15a-occt-kernel.md`（v2）· 规格 `docs/superpowers/specs/2026-12-03-phase15-industrial-kernel-design.md`
 > **证据**：`docs/evidence/plan_review/`（4 份评审 + 12 份实测日志）
+> **交接**：`docs/PHASE15_HANDOVER.md`（给下一个对话的 Lead：执行协议 + 14 个可直接派发的 subagent 提示词 + 验收清单）
 
 ---
 
