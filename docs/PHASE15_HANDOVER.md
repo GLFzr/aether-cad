@@ -914,7 +914,7 @@ git worktree list                                # 有没有半成品 worktree
 | 任务 | 状态 | commit | 审查 | 备注 |
 |---|---|---|---|---|
 | T0b | ✅ bootstrap 完成 | `docs/evidence/T0b_baseline.log` | — | HEAD `e4c6c2e`（代码 == `8cb8fc7`）· OCCT 预置 472 MB 就位 · **178 passed / 0 failed** |
-| T1 | 🔄 进行中 | | | worktree `.worktrees/t1`（`task/t1`） |
+| T1 | ✅ 已合并+审查 PASS | `ff9feaf`（merge `f5c415f`） | `docs/evidence/plan_review/T1_REVIEW.md` = PASS | 冷构建 2m02s；5 新测试；`--workspace` 183 passed（按测试名核对：既有 178 一个不少）；审查者另用独立探针复验了世界原点惯量（平移后 `Iyy=4.416666666666666e11`）与 `read_step` 空实体防线 |
 | T2 | ☐ | | | |
 | T3 | ☐ | | | |
 | T4 | ☐ | | | |
