@@ -14,6 +14,13 @@ jobs:
   rust-check:
     name: rust (fmt / clippy / test)
     runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      # This job needs OCCT as well: `cargo clippy --workspace` and `cargo test --workspace` build
+      # the `aether-kernel-occt` workspace member, whose crate-level default is the `occt` feature
+      # (contract D14.2, measured in T10b1.log §3.4: 236 = existing 178 + occt crate's 58).
+      OCCT_CACHE_DIR: ${{ github.workspace }}/.occt-cache
+      OCCT_ASSET: occt-8_0_1_rev4-x86_64_unknown_linux_gnu.tar.xz
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -21,12 +28,140 @@ jobs:
           toolchain: 1.99.0
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+      # The prebuilt OCCT archive is built for this exact cadrum revision; a floating range would
+      # silently link a different OCCT ABI than the cached tree (contract D13.4).
+      - name: Assert cadrum is pinned to 0.9.2
+        run: |
+          set -euo pipefail
+          grep -Fq 'cadrum = { version = "=0.9.2"' crates/aether-kernel-occt/Cargo.toml
+          grep -A 1 'name = "cadrum"' Cargo.lock | grep -Fq 'version = "0.9.2"'
+          echo "OK: cadrum pinned exactly to 0.9.2 (prebuilt OCCT 8.0.1 rev4 ABI)"
+      # The default feature set must stay pure-analytic (contract D14): no `cadrum` in the tree.
+      # `grep -c` exits 1 on a count of 0, hence the `|| true`.
+      - name: Assert the default feature set is still pure-analytic
+        run: |
+          set -euo pipefail
+          n="$(cargo tree -p aether-app --no-default-features | grep -c cadrum || true)"
+          echo "cadrum occurrences in the default feature tree: ${n}"
+          test "${n}" -eq 0
+      - name: Restore extracted prebuilt OCCT
+        id: occt-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.occt-cache
+          # OCCT version and OS belong in the key: the tree is ABI-specific and hundreds of MB
+          # (233 MB measured for the Linux tree, T10b2.log §6).
+          key: occt-8_0_1_rev4-${{ runner.os }}-${{ runner.arch }}
+      - name: Download and extract prebuilt OCCT (cache miss only)
+        if: steps.occt-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          # CADRUM_PREBUILT_URL may point at a mirror of the same tarball; cadrum's own build.rs
+          # understands it too, but OCCT_ROOT is pre-set here so build.rs never re-downloads.
+          # Assumption: the archive has one top-level directory (as the cadrum release assets do).
+          url="${CADRUM_PREBUILT_URL:-https://github.com/lzpel/cadrum/releases/download/occt-8_0_1_rev4/${OCCT_ASSET}}"
+          echo "Downloading prebuilt OCCT: ${url}"
+          mkdir -p "${OCCT_CACHE_DIR}"
+          archive="${RUNNER_TEMP}/occt.tar"
+          curl --fail --show-error --location --retry 3 --retry-delay 5 --output "${archive}" "${url}"
+          case "${url}" in
+            *.tar.xz) tar -xJf "${archive}" -C "${OCCT_CACHE_DIR}" --strip-components=1 ;;
+            *.tar.gz|*.tgz) tar -xzf "${archive}" -C "${OCCT_CACHE_DIR}" --strip-components=1 ;;
+            *)
+              echo "::error::unsupported prebuilt OCCT archive suffix: ${url}"
+              exit 1
+              ;;
+          esac
+          rm -f "${archive}"
+      - name: Export OCCT_ROOT
+        run: |
+          set -euo pipefail
+          # Fail early on a corrupt cache/extract instead of inside cadrum's build.rs.
+          test -d "${OCCT_CACHE_DIR}/include/opencascade" -o -d "${OCCT_CACHE_DIR}/inc" || {
+            echo "::error::prebuilt OCCT tree at ${OCCT_CACHE_DIR} has no include/opencascade or inc directory"
+            exit 1
+          }
+          echo "OCCT_ROOT=${OCCT_CACHE_DIR}" >> "${GITHUB_ENV}"
+          echo "OCCT_ROOT=${OCCT_CACHE_DIR}"
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Clippy lints
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Run workspace tests
         run: cargo test --workspace --no-fail-fast
+
+  # OCCT-backed kernel (`--features occt`), tested separately from the default job above.
+  # cadrum's prebuilt OCCT archive is ~37 MiB and extracts to hundreds of MB (233 MB measured
+  # for the Linux tree locally), so the extracted tree is cached and only downloaded on a cache
+  # miss (contract D13.2).
+  occt-check:
+    name: rust (occt backend)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      # One directory is both the `actions/cache` payload and `OCCT_ROOT`.
+      OCCT_CACHE_DIR: ${{ github.workspace }}/.occt-cache
+      # Linux x86_64 prebuilt for cadrum 0.9.2 / OCCT 8.0.1 rev4. The asset name was read from
+      # the `occt-8_0_1_rev4` GitHub Release listing; the Linux archive itself is NOT exercised
+      # by the local (Windows-only) verification — see docs/evidence/T10b2.log.
+      OCCT_ASSET: occt-8_0_1_rev4-x86_64_unknown_linux_gnu.tar.xz
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.99.0
+      # The prebuilt archive is built for this exact cadrum revision; a floating range would
+      # silently link a different OCCT ABI than the cached tree (contract D13.4).
+      - name: Assert cadrum is pinned to 0.9.2
+        run: |
+          set -euo pipefail
+          grep -Fq 'cadrum = { version = "=0.9.2"' crates/aether-kernel-occt/Cargo.toml
+          grep -A 1 'name = "cadrum"' Cargo.lock | grep -Fq 'version = "0.9.2"'
+          echo "OK: cadrum pinned exactly to 0.9.2 (prebuilt OCCT 8.0.1 rev4 ABI)"
+      - name: Restore extracted prebuilt OCCT
+        id: occt-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.occt-cache
+          # OCCT version and OS belong in the key: the tree is ABI-specific and hundreds of MB.
+          key: occt-8_0_1_rev4-${{ runner.os }}-${{ runner.arch }}
+      - name: Download and extract prebuilt OCCT (cache miss only)
+        if: steps.occt-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          # CADRUM_PREBUILT_URL may point at a mirror of the same tarball; cadrum's own build.rs
+          # understands it too, but OCCT_ROOT is pre-set here so build.rs never re-downloads.
+          # Assumption: the archive has one top-level directory (as the cadrum release assets do).
+          url="${CADRUM_PREBUILT_URL:-https://github.com/lzpel/cadrum/releases/download/occt-8_0_1_rev4/${OCCT_ASSET}}"
+          echo "Downloading prebuilt OCCT: ${url}"
+          mkdir -p "${OCCT_CACHE_DIR}"
+          archive="${RUNNER_TEMP}/occt.tar"
+          curl --fail --show-error --location --retry 3 --retry-delay 5 --output "${archive}" "${url}"
+          case "${url}" in
+            *.tar.xz) tar -xJf "${archive}" -C "${OCCT_CACHE_DIR}" --strip-components=1 ;;
+            *.tar.gz|*.tgz) tar -xzf "${archive}" -C "${OCCT_CACHE_DIR}" --strip-components=1 ;;
+            *)
+              echo "::error::unsupported prebuilt OCCT archive suffix: ${url}"
+              exit 1
+              ;;
+          esac
+          rm -f "${archive}"
+      - name: Export OCCT_ROOT
+        run: |
+          set -euo pipefail
+          # Fail early on a corrupt cache/extract instead of inside cadrum's build.rs.
+          test -d "${OCCT_CACHE_DIR}/include/opencascade" -o -d "${OCCT_CACHE_DIR}/inc" || {
+            echo "::error::prebuilt OCCT tree at ${OCCT_CACHE_DIR} has no include/opencascade or inc directory"
+            exit 1
+          }
+          echo "OCCT_ROOT=${OCCT_CACHE_DIR}" >> "${GITHUB_ENV}"
+          echo "OCCT_ROOT=${OCCT_CACHE_DIR}"
+      # `aether-mcp --features occt` is deliberately NOT tested here yet: its OCCT-enabled test
+      # suite is owned by T6.5 and is a known red light until that task lands (see T10b2.log).
+      - name: Test kernel crates with OCCT enabled
+        run: cargo test -j 1 -p aether-kernel -p aether-kernel-occt --features occt
+      - name: Test app with OCCT enabled
+        run: cargo test -j 1 -p aether-app --features occt
 
   frontend-check:
     name: frontend (lockfile / tsc / vitest / build)
