@@ -21,17 +21,12 @@
 //! * **New handle per feature.** The base handle stays valid and unchanged; the result is stored
 //!   under a fresh id (`insert_new`), matching the analytic kernel's "produce a new version" shape.
 
-use aether_contracts::{
-    SelfHealingWarningContract, SemanticPredicateContract, SemanticSelectorContract, TopologyDomain,
-};
-use cadrum::{DVec3, Edge, Face, Solid, SurfaceKind, Tessellation};
+use aether_contracts::{SelfHealingWarningContract, SemanticSelectorContract, TopologyDomain};
+use cadrum::{DVec3, Edge, Face, Solid};
 
+use crate::selector;
+use crate::topology::FaceIndex;
 use crate::OcctKernel;
-
-/// Absolute tolerance, in mm, for "this endpoint is at the bounding-box corner" in the temporary
-/// picker. OCCT's `bounding_box()` is a tolerance-inflated loose box (contract D12), hence `1e-6`
-/// rather than an exact comparison.
-const POSITION_TOL_MM: f64 = 1e-6;
 
 /// Absolute tolerance, in mm, for the "an inward shell must not move the outer box" invariant.
 const SHELL_BBOX_TOL_MM: f64 = 1e-5;
@@ -49,10 +44,18 @@ pub(crate) fn apply_fillet(
         return Err(format!("apply_fillet: radius must be finite and > 0, got {radius_mm}"));
     }
     let filleted = kernel.with_solid(base_handle, |solid| -> Result<Solid, String> {
-        let edge_ids = temp_resolve_edges(solid, selector)?;
+        // T4's semantic selector, evaluated on the very `Solid` the feature then modifies: the
+        // returned `u64`s are `Edge::id()`s of this instance and must not leave the borrow
+        // (contract D7.2/D1). An empty selection is already an `Err` (contract D15.5).
+        let edge_ids = selector::resolve_edges(solid, selector)?;
         let edges: Vec<&Edge> = solid.iter_edge().filter(|edge| edge_ids.contains(&edge.id())).collect();
-        if edges.is_empty() {
-            return Err("apply_fillet: the selector matched no edges that still exist on the solid".into());
+        if edges.len() != edge_ids.len() {
+            return Err(format!(
+                "apply_fillet: the selector resolved {} edge id(s) but only {} still exist on this \
+                 solid; refusing to fillet a stale selection",
+                edge_ids.len(),
+                edges.len()
+            ));
         }
         solid.fillet_edges(radius_mm, edges).map_err(|error| error.to_string())
     })??;
@@ -73,10 +76,16 @@ pub(crate) fn apply_chamfer(
         ));
     }
     let chamfered = kernel.with_solid(base_handle, |solid| -> Result<Solid, String> {
-        let edge_ids = temp_resolve_edges(solid, selector)?;
+        // Same contract as `apply_fillet`: resolve on the instance being modified, inside the borrow.
+        let edge_ids = selector::resolve_edges(solid, selector)?;
         let edges: Vec<&Edge> = solid.iter_edge().filter(|edge| edge_ids.contains(&edge.id())).collect();
-        if edges.is_empty() {
-            return Err("apply_chamfer: the selector matched no edges that still exist on the solid".into());
+        if edges.len() != edge_ids.len() {
+            return Err(format!(
+                "apply_chamfer: the selector resolved {} edge id(s) but only {} still exist on this \
+                 solid; refusing to chamfer a stale selection",
+                edge_ids.len(),
+                edges.len()
+            ));
         }
         solid
             .chamfer_edges(distance_mm, edges)
@@ -100,15 +109,13 @@ pub(crate) fn apply_shell(
     // for a positive thickness, so the sign is forced instead of trusting the caller.
     let signed_thickness = -thickness_mm.abs();
 
+    let open_face_ids = resolve_face_ids(kernel, base_handle, open_faces)?;
+
     let (input_volume, input_bbox, shelled) =
         kernel.with_solid(base_handle, |solid| -> Result<(f64, [DVec3; 2], Solid), String> {
             let input_volume = solid.volume();
             let input_bbox = solid.bounding_box();
-            let face_ids = temp_resolve_faces(solid, open_faces)?;
-            let open: Vec<&Face> = solid.iter_face().filter(|face| face_ids.contains(&face.id())).collect();
-            if open.is_empty() {
-                return Err("apply_shell: the selector matched no faces that still exist on the solid".into());
-            }
+            let open = faces_by_dense_id(solid, &open_face_ids)?;
             let shelled = shell_core(solid, &open, signed_thickness).map_err(|error| error.to_string())?;
             Ok((input_volume, input_bbox, shelled))
         })??;
@@ -149,311 +156,81 @@ pub(crate) fn shell_core(solid: &Solid, open_faces: &[&Face], thickness: f64) ->
     solid.shell(thickness, open_faces.iter().copied())
 }
 
-// ===========================================================================
-// TEMP-SELECTOR: everything below replaces T4's semantic selector until T4.5.
-//
-// The plan's T4.5 brief deletes this whole section and calls
-// `selector::resolve_edges(&solid, selector)` / `selector::resolve_faces(&solid, selector)`
-// instead. Until then this code has exactly two jobs:
-//
-//   1. pick the same element the real selector will resolve to, deterministically (the
-//      geometric rule documented on each `temp_pick_*` function), and
-//   2. refuse — never guess — when a selector matches nothing or matches something other
-//      than that element. Contract D15.5 makes "no usable selection" an `Err`; quietly
-//      returning `Ok(base)` or picking a different edge would fake an acceptance number.
-//
-// Only the predicate subset the T3 tests need is evaluated. Anything else is an explicit
-// `Err` pointing at T4.5 rather than a silently wrong selection.
-// ===========================================================================
-
-// TEMP-SELECTOR: T4.5 replaces this with `selector::resolve_edges(&solid, selector)`.
-// Picks the unique edge on the top face (z = max_z) at x = min_x that runs along Y.
-// For a 100x80x50 box that is the 80 mm edge (0,0,50)-(0,80,50); for a 100x100x50 plate
-// it is the 100 mm edge (0,0,50)-(0,100,50). Deterministic, and it matches the geometry the
-// real selector will pick in T4.5, so the asserted volumes do not change when it is replaced.
-pub(crate) fn temp_pick_top_min_x_edge(solid: &Solid) -> Result<u64, String> {
-    let [bbox_min, bbox_max] = solid.bounding_box();
-    let mut matches: Vec<u64> = Vec::new();
-    for edge in solid.iter_edge() {
-        let start = edge.start_point();
-        let end = edge.end_point();
-        let on_the_top_west_corner = |point: DVec3| {
-            (point.z - bbox_max.z).abs() <= POSITION_TOL_MM && (point.x - bbox_min.x).abs() <= POSITION_TOL_MM
-        };
-        if on_the_top_west_corner(start) && on_the_top_west_corner(end) && (end.y - start.y).abs() > POSITION_TOL_MM {
-            matches.push(edge.id());
-        }
-    }
-    match matches.len() {
-        1 => Ok(matches.remove(0)),
-        0 => Err(format!(
-            "TEMP-SELECTOR: no edge has both endpoints on the top face (z = {:.6}) at x = {:.6} and runs \
-             along Y; the temporary picker refuses to guess",
-            bbox_max.z, bbox_min.x
-        )),
-        n => Err(format!(
-            "TEMP-SELECTOR: {n} edges have both endpoints on the top face at x = min_x and run along Y; \
-             the temporary picker refuses to guess"
-        )),
-    }
-}
-
-// TEMP-SELECTOR: T4.5 replaces this with `selector::resolve_faces(&solid, selector)`.
-// Picks the unique face whose area-weighted centroid sits on the top plane (z = max_z).
-// For an axis-aligned 100x80x50 box that is the 100x80 top face (centroid (50,40,50)); the
-// side faces have centroid z = 25 and the bottom face z = 0.
-pub(crate) fn temp_pick_top_face(solid: &Solid) -> Result<u64, String> {
-    let [_, bbox_max] = solid.bounding_box();
-    let mut matches: Vec<u64> = Vec::new();
-    for face in solid.iter_face() {
-        if (face.center().z - bbox_max.z).abs() <= POSITION_TOL_MM {
-            matches.push(face.id());
-        }
-    }
-    match matches.len() {
-        1 => Ok(matches.remove(0)),
-        0 => Err(format!(
-            "TEMP-SELECTOR: no face centroid sits on the top plane (z = {:.6}); the temporary picker \
-             refuses to guess",
-            bbox_max.z
-        )),
-        n => Err(format!(
-            "TEMP-SELECTOR: {n} face centroids sit on the top plane; the temporary picker refuses to guess"
-        )),
-    }
-}
-
-// TEMP-SELECTOR: T4.5 replaces this with `selector::resolve_edges(&solid, selector)`.
-fn temp_resolve_edges(solid: &Solid, selector: &SemanticSelectorContract) -> Result<Vec<u64>, String> {
-    if selector.domain != TopologyDomain::Edges {
-        return Err(format!(
-            "apply_fillet/apply_chamfer: the selector domain is {:?}; an edge feature needs \
-             TopologyDomain::Edges",
-            selector.domain
-        ));
-    }
-    let mut hits: Vec<u64> = Vec::new();
-    for edge in solid.iter_edge() {
-        if temp_eval_edge_predicate(edge, &selector.predicate)? {
-            hits.push(edge.id());
-        }
-    }
-    if hits.is_empty() {
-        return Err("the selector matched no edges; refusing to return the unmoved solid (contract D15.5)".into());
-    }
-    let picked = temp_pick_top_min_x_edge(solid)?;
-    if hits.len() == 1 && hits[0] == picked {
-        return Ok(vec![picked]);
-    }
-    Err(format!(
-        "TEMP-SELECTOR: the temporary picker only supports a selector that resolves to exactly the \
-         top/min-x Y edge (id {picked}); this selector matched {} edge(s) {hits:?}; T4.5 replaces this \
-         with the real selector instead of guessing",
-        hits.len()
-    ))
-}
-
-// TEMP-SELECTOR: T4.5 replaces this with `selector::resolve_faces(&solid, selector)`.
-fn temp_resolve_faces(solid: &Solid, selector: &SemanticSelectorContract) -> Result<Vec<u64>, String> {
-    if selector.domain != TopologyDomain::Faces {
+/// Resolves a `Faces`-domain selector to the dense, 1-based face ids of `handle` (contract D7.3).
+///
+/// **T4.5 addition, not delivered by T4.** T4 shipped the edge half of the resolver
+/// (`selector::resolve_edges`) only, so `apply_shell` needs this face counterpart. It reuses
+/// `selector::query_selector` — the exact function behind the public
+/// `GeometryKernelTrait::query_selector` and therefore already the D7.3 dense-id view — and adds
+/// only what that view does not promise: contract D15.5's "an empty selection is an `Err`", never
+/// `Ok(vec![])`.
+///
+/// The returned values are dense indices, not `TopoShape` addresses, so they remain valid across
+/// the second `with_solid` borrow that maps them to `&Face`; nothing mutates the handle between the
+/// two calls.
+fn resolve_face_ids(
+    kernel: &OcctKernel,
+    handle: u64,
+    open_faces: &SemanticSelectorContract,
+) -> Result<Vec<u32>, String> {
+    if open_faces.domain != TopologyDomain::Faces {
         return Err(format!(
             "apply_shell: the selector domain is {:?}; shelling needs TopologyDomain::Faces",
-            selector.domain
+            open_faces.domain
         ));
     }
-    let mut hits: Vec<u64> = Vec::new();
-    for face in solid.iter_face() {
-        if temp_eval_face_predicate(face, &selector.predicate)? {
-            hits.push(face.id());
-        }
-    }
-    if hits.is_empty() {
+    let dense_ids = selector::query_selector(kernel, handle, open_faces)?;
+    if dense_ids.is_empty() {
         return Err(
-            "apply_shell: the selector matched no faces; refusing a silent closed shell or an unmoved \
-             solid (contract D15.5)"
+            "apply_shell: the selector selected no faces on this solid, so there is no face to open \
+             (contract D15.5)"
                 .into(),
         );
     }
-    let picked = temp_pick_top_face(solid)?;
-    if hits.len() == 1 && hits[0] == picked {
-        return Ok(vec![picked]);
-    }
-    Err(format!(
-        "TEMP-SELECTOR: the temporary picker only supports a selector that resolves to exactly the \
-         top face (id {picked}); this selector matched {} face(s) {hits:?}; T4.5 replaces this with \
-         the real selector instead of guessing",
-        hits.len()
-    ))
+    Ok(dense_ids)
 }
 
-// TEMP-SELECTOR: partial predicate evaluation for edges; T4.5 deletes it.
-fn temp_eval_edge_predicate(edge: &Edge, predicate: &SemanticPredicateContract) -> Result<bool, String> {
-    match predicate {
-        SemanticPredicateContract::And(children) => {
-            for child in children {
-                if !temp_eval_edge_predicate(edge, child)? {
-                    return Ok(false);
-                }
-            }
-            Ok(true)
-        }
-        SemanticPredicateContract::Or(children) => {
-            for child in children {
-                if temp_eval_edge_predicate(edge, child)? {
-                    return Ok(true);
-                }
-            }
-            Ok(false)
-        }
-        SemanticPredicateContract::Not(child) => Ok(!temp_eval_edge_predicate(edge, child)?),
-        SemanticPredicateContract::WithinSphere { center, radius_mm } => {
-            Ok(temp_point_to_edge_distance(edge, *center) <= radius_mm.abs())
-        }
-        SemanticPredicateContract::EdgeParallel { axis, angle_tol_deg } => {
-            temp_edge_parallel(edge, *axis, *angle_tol_deg)
-        }
-        other => Err(format!(
-            "TEMP-SELECTOR: the temporary edge filter does not evaluate {other:?}; T4.5 replaces it \
-             with the real selector instead of guessing"
-        )),
-    }
-}
-
-// TEMP-SELECTOR: partial predicate evaluation for faces; T4.5 deletes it.
-fn temp_eval_face_predicate(face: &Face, predicate: &SemanticPredicateContract) -> Result<bool, String> {
-    match predicate {
-        SemanticPredicateContract::And(children) => {
-            for child in children {
-                if !temp_eval_face_predicate(face, child)? {
-                    return Ok(false);
-                }
-            }
-            Ok(true)
-        }
-        SemanticPredicateContract::Or(children) => {
-            for child in children {
-                if temp_eval_face_predicate(face, child)? {
-                    return Ok(true);
-                }
-            }
-            Ok(false)
-        }
-        SemanticPredicateContract::Not(child) => Ok(!temp_eval_face_predicate(face, child)?),
-        SemanticPredicateContract::WithinSphere { center, radius_mm } => {
-            let representative = face.center();
-            let distance = (representative - DVec3::new(center[0], center[1], center[2])).length();
-            Ok(distance <= radius_mm.abs())
-        }
-        SemanticPredicateContract::NormalParallel {
-            dir,
-            angle_tol_deg,
-            bidirectional,
-        } => temp_face_normal_parallel(face, *dir, *angle_tol_deg, *bidirectional),
-        other => Err(format!(
-            "TEMP-SELECTOR: the temporary face filter does not evaluate {other:?}; T4.5 replaces it \
-             with the real selector instead of guessing"
-        )),
-    }
-}
-
-// TEMP-SELECTOR: part of the partial predicate evaluation above; T4.5 deletes it.
-fn temp_face_normal_parallel(
-    face: &Face,
-    dir: [f64; 3],
-    angle_tol_deg: f64,
-    bidirectional: bool,
-) -> Result<bool, String> {
-    let surface = face.surface().ok_or_else(|| {
-        "TEMP-SELECTOR: NormalParallel on a non-analytic (B-spline/offset) face is not evaluated; \
-         refusing to guess"
-            .to_string()
-    })?;
-    if !matches!(surface.kind, SurfaceKind::Plane) {
-        return Err(format!(
-            "TEMP-SELECTOR: NormalParallel is only defined for plane faces (contract D7.4), got {:?}",
-            surface.kind
-        ));
-    }
-    let normal = face.project(face.center()).1;
-    if normal.length() <= 1e-12 {
-        return Err("TEMP-SELECTOR: the face reports a degenerate normal; refusing to guess".into());
-    }
-    let axis = DVec3::new(dir[0], dir[1], dir[2]);
-    if axis.length() <= 1e-12 {
-        return Err("TEMP-SELECTOR: NormalParallel needs a non-zero direction".into());
-    }
-    let mut cosine = normal.normalize().dot(axis.normalize());
-    if bidirectional {
-        cosine = cosine.abs();
-    }
-    Ok(cosine >= angle_tol_deg.abs().clamp(0.0, 180.0).to_radians().cos())
-}
-
-// TEMP-SELECTOR: part of the partial predicate evaluation above; T4.5 deletes it.
-fn temp_edge_parallel(edge: &Edge, axis: [f64; 3], angle_tol_deg: f64) -> Result<bool, String> {
-    let chord = edge.end_point() - edge.start_point();
-    if chord.length() <= 1e-9 {
-        return Err("TEMP-SELECTOR: EdgeParallel on a closed or arc edge is ambiguous; refusing to guess".into());
-    }
-    // A curved edge has no single direction; its chord would be a lie, so detect it and refuse
-    // (contract D7.7: "cannot decide" must not come back as `false`).
-    let tangent = edge.start_tangent();
-    if tangent.length() > 0.5 {
-        let straightness = tangent.normalize().dot(chord.normalize()).abs();
-        if straightness < 1.0 - 1e-6 {
+/// Maps dense face ids (contract D7.3) back to the `&Face` borrows of `solid` that they name.
+///
+/// `FaceIndex` numbers `iter_face()` in order, so dense id `i + 1` is the `i`-th face; both sides
+/// are cross-checked against the index instead of trusting that ordering silently.
+fn faces_by_dense_id<'a>(solid: &'a Solid, dense_ids: &[u32]) -> Result<Vec<&'a Face>, String> {
+    let index = FaceIndex::from_solid(solid)?;
+    let faces: Vec<&Face> = solid.iter_face().collect();
+    let mut open: Vec<&Face> = Vec::with_capacity(dense_ids.len());
+    for dense in dense_ids {
+        let position = (*dense).checked_sub(1).map(|position| position as usize);
+        let face = position.and_then(|position| faces.get(position)).ok_or_else(|| {
+            format!(
+                "apply_shell: dense face id {dense} is out of range for a solid with {} face(s)",
+                faces.len()
+            )
+        })?;
+        let indexed = index.u32_to_id(*dense);
+        if indexed != Some(face.id()) {
             return Err(format!(
-                "TEMP-SELECTOR: EdgeParallel on a curved edge is ambiguous (|tangent . chord| = \
-                 {straightness:.6}); refusing to guess"
+                "apply_shell: dense face id {dense} names {indexed:?} in the face index but {:#x} when \
+                 enumerating the solid; the index and the body disagree",
+                face.id()
             ));
         }
+        open.push(face);
     }
-    let axis = DVec3::new(axis[0], axis[1], axis[2]);
-    if axis.length() <= 1e-12 {
-        return Err("TEMP-SELECTOR: EdgeParallel needs a non-zero axis".into());
-    }
-    let cosine = chord.normalize().dot(axis.normalize()).abs();
-    Ok(cosine >= angle_tol_deg.abs().clamp(0.0, 180.0).to_radians().cos())
-}
-
-// TEMP-SELECTOR: part of the partial predicate evaluation above; T4.5 deletes it.
-fn temp_point_to_edge_distance(edge: &Edge, center: [f64; 3]) -> f64 {
-    let target = DVec3::new(center[0], center[1], center[2]);
-    let points = edge.approximation_segments(Tessellation::default());
-    if points.len() < 2 {
-        // `GCPnts_TangentialDeflection` can return an empty polyline on failure; fall back to the
-        // curve endpoints rather than pretending the edge is infinitely far away.
-        return target
-            .distance(edge.start_point())
-            .min(target.distance(edge.end_point()));
-    }
-    points
-        .windows(2)
-        .map(|segment| temp_point_segment_distance(target, segment[0], segment[1]))
-        .fold(f64::INFINITY, f64::min)
-}
-
-// TEMP-SELECTOR: part of the partial predicate evaluation above; T4.5 deletes it.
-fn temp_point_segment_distance(point: DVec3, start: DVec3, end: DVec3) -> f64 {
-    let segment = end - start;
-    let length_squared = segment.length_squared();
-    if length_squared <= f64::EPSILON {
-        return point.distance(start);
-    }
-    let t = ((point - start).dot(segment) / length_squared).clamp(0.0, 1.0);
-    point.distance(start + segment * t)
+    Ok(open)
 }
 
 #[cfg(test)]
 mod tests {
     //! Unit tests that need the raw `cadrum::Solid` (the integration tests cannot reach
-    //! `iter_face()` until T2m's `face_metadata` / T4's `query_selector` land):
+    //! `iter_face()` before T2m's `face_metadata` lands):
     //!
     //! * the sealed-body shell facts of contract D4.4 (`-2` → Ok, volume 64384; `-30` → Err),
-    //! * the temporary picker's geometric choice (one edge, endpoints `(0,0,50)`-`(0,80,50)`,
-    //!   length 80 mm) and the true-arc/chamfer face counts (6 → 7), which prove the operations
-    //!   really run instead of returning the untouched base.
+    //! * the selector's geometric choice (one edge, endpoints `(0,0,50)`-`(0,80,50)`, length
+    //!   80 mm) and the true-arc/chamfer face counts (6 → 7), which prove the operations really
+    //!   run instead of returning the untouched base.
 
     use super::*;
+    use aether_contracts::SemanticPredicateContract;
 
     fn sealed_box() -> Solid {
         Solid::cube(DVec3::ZERO, DVec3::new(100.0, 80.0, 50.0))
@@ -499,11 +276,37 @@ mod tests {
     }
 
     #[test]
-    fn temporary_picker_finds_the_80_mm_top_edge_and_true_features_add_a_face() {
+    fn semantic_selector_finds_the_80_mm_top_edge_and_true_features_add_a_face() {
+        // T4.5 replaced the temporary picker with the real selector here too: this is the same
+        // selector the integration tests hand to `apply_fillet`, so the unit test pins the
+        // "exactly one edge" property of the production path, not of a geometric guess.
         let solid = sealed_box();
-        let picked = temp_pick_top_min_x_edge(&solid).expect("the temporary picker must find exactly one edge");
-        let edges: Vec<&Edge> = solid.iter_edge().filter(|edge| edge.id() == picked).collect();
-        assert_eq!(edges.len(), 1, "the picked id must resolve to exactly one edge");
+        let edge_selector = SemanticSelectorContract {
+            domain: TopologyDomain::Edges,
+            predicate: SemanticPredicateContract::And(vec![
+                SemanticPredicateContract::EdgeParallel {
+                    axis: [0.0, 1.0, 0.0],
+                    angle_tol_deg: 0.5,
+                },
+                SemanticPredicateContract::WithinSphere {
+                    center: [0.0, 40.0, 50.0],
+                    radius_mm: 10.0,
+                },
+            ]),
+        };
+        let edge_ids = crate::selector::resolve_edges(&solid, &edge_selector)
+            .expect("the real selector must resolve the one 80 mm top edge");
+        assert_eq!(
+            edge_ids.len(),
+            1,
+            "the selector must select exactly one edge, got {edge_ids:?}"
+        );
+        let edges: Vec<&Edge> = solid.iter_edge().filter(|edge| edge_ids.contains(&edge.id())).collect();
+        assert_eq!(
+            edges.len(),
+            1,
+            "the resolved id must name exactly one edge of this solid"
+        );
         let edge = edges[0];
         let (lower, upper) = if edge.start_point().y <= edge.end_point().y {
             (edge.start_point(), edge.end_point())
@@ -512,16 +315,16 @@ mod tests {
         };
         assert!(
             (lower - DVec3::new(0.0, 0.0, 50.0)).length() <= 1e-6,
-            "the picked edge must start at the (0,0,50) corner, got {lower:?}"
+            "the selected edge must start at the (0,0,50) corner, got {lower:?}"
         );
         assert!(
             (upper - DVec3::new(0.0, 80.0, 50.0)).length() <= 1e-6,
-            "the picked edge must end at the (0,80,50) corner, got {upper:?}"
+            "the selected edge must end at the (0,80,50) corner, got {upper:?}"
         );
         let length = (upper - lower).length();
         assert!(
             (length - 80.0).abs() <= 1e-6,
-            "the picked edge must be 80 mm long, got {length:.9}"
+            "the selected edge must be 80 mm long, got {length:.9}"
         );
 
         let faces_before = solid.iter_face().count();
@@ -558,8 +361,9 @@ mod tests {
         );
 
         eprintln!(
-            "T3 temporary picker: edge id {picked} endpoints {lower:?} -> {upper:?} length {length:.9} mm; \
-             faces {faces_before} -> fillet {faces_after_fillet} / chamfer {faces_after_chamfer}"
+            "T4.5 unit selector: edge ids {edge_ids:?} endpoints {lower:?} -> {upper:?} length \
+             {length:.9} mm; faces {faces_before} -> fillet {faces_after_fillet} / chamfer \
+             {faces_after_chamfer}"
         );
     }
 }

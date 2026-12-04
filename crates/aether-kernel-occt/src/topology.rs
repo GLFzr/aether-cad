@@ -12,7 +12,7 @@
 
 use std::collections::HashMap;
 
-use cadrum::{Solid, Tessellation};
+use cadrum::Solid;
 
 #[derive(Debug, Clone, Default)]
 struct DenseIdMap {
@@ -114,38 +114,3 @@ dense_index!(
     |solid: &Solid| DenseIdMap::from_ids(solid.iter_edge().map(|e| e.id())),
     "Dense edge-id remapping for one solid version (contract D7.3)."
 );
-
-/// Returns the `u64` id of the edge with the greatest approximate length, if the solid has edges.
-///
-/// **Temporary helper for T3** (fillet/chamfer need *some* edge before T4's selector exists).
-/// T4.5 deletes it once `selector::resolve_edges` is available.
-///
-/// Length comes from `Edge::approximation_segments` (cadrum has no `Edge::length()`), so it is a
-/// polyline estimate — good enough to pick the longest edge, not good enough to report a length.
-pub fn longest_top_edge_id(solid: &Solid) -> Option<u64> {
-    let tessellation = Tessellation::default();
-    let mut best: Option<(u64, f64)> = None;
-    for edge in solid.iter_edge() {
-        let points = edge.approximation_segments(tessellation);
-        let mut length = 0.0_f64;
-        for pair in points.windows(2) {
-            length += (pair[1] - pair[0]).length();
-        }
-        // `GCPnts_TangentialDeflection` may omit the closing vertex of a periodic edge; add it so
-        // a full circle is not underestimated relative to a line of similar extent.
-        if points.len() > 2 {
-            let closing = (points[0] - points[points.len() - 1]).length();
-            if closing > 0.0 {
-                length += closing;
-            }
-        }
-        if !length.is_finite() {
-            continue;
-        }
-        match best {
-            Some((_, best_len)) if length <= best_len => {}
-            _ => best = Some((edge.id(), length)),
-        }
-    }
-    best.map(|(id, _)| id)
-}
