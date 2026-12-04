@@ -1,0 +1,237 @@
+# T6 —— 导出往返门（契约 D6.2）
+
+- **任务**：T6 导出往返门 —— 本项目最重要的新门禁，永久防住"导出的东西和内存里的东西不是同一个零件"。
+- **worktree**：`.worktrees/t6`（分支 `task/t6`，基线 commit `5f572b5`，已含 T1–T5 / T10a / T10b1 / T2m / T4.5）
+- **日期**：2026-12-05
+- **写域**：`crates/aether-app/tests/export_roundtrip_gate.rs`（新建）、
+  `crates/aether-app/tests/fixtures/faceted_whitelist.json`（新建，恰好 `{"entries": []}`）、本文件。
+  **未修改任何既有文件**（`git status --short` 只有这两个新文件 + 本 log）。
+
+## 0. 结论摘要
+
+1. 3 个测试全部通过：`3 passed; 0 failed`。
+2. 6 个特征组合的导出往返相对差：**0 ~ 8.31e-11**，全部 < 契约要求的 **1e-9**（未放宽到 1e-6）。
+3. 负向对照：把开顶抽壳件（49,792 mm³）的 STEP 换成抽壳前父体（400,000 mm³）后，门禁**实测相对差 7.033419 > 1e-9，判定 FAIL（抓住）**。
+4. 6 个组合的 STEP 全部是 `MANIFOLD_SOLID_BREP`，全部**不含** `FACETED_BREP`；白名单文件为空的 `{"entries": []}`。
+5. 门禁命令：`cargo fmt --all -- --check` = 0 退出；`cargo clippy -j 2 -p aether-app --all-targets --features occt -- -D warnings` = 0 退出；
+   `cargo test -j 1 -p aether-app --features occt --test export_roundtrip_gate` = `3 passed; 0 failed`；
+   `cargo test -j 1 --workspace` = **236 passed / 0 failed**（既有 178 一个没动，见 §10）。
+
+## 1. 环境
+
+```
+export PATH="/c/Users/zsfzr/.cargo/bin:$PATH"
+export TMP='G:\newcad\target\tmp'; export TEMP='G:\newcad\target\tmp'
+export OCCT_ROOT='G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD'
+export CARGO_TARGET_DIR=G:/newcad/target/t6-gates      # 私有 target（并行 worktree 共享 target 会互相覆盖，§12b）
+rustc 1.99.0 / cargo 1.99.0；所有 cargo -j 1（clippy -j 2）
+```
+
+## 2. 门禁本体（契约 D6.2）
+
+`crates/aether-app/tests/export_roundtrip_gate.rs`，首行 `#![cfg(feature = "occt")]`。门禁不是"某个测试顺手断言"，而是文件里
+一个显式的判定函数，三个测试都走它：
+
+| 组件 | 作用 |
+|---|---|
+| `check_step_payload(kernel, step_bytes, expected_volume_mm3, label, whitelist)` | **完整 D6.2 判定**：表示形式 + `read_step` + 回读体积 + 1e-9 相对差；返回 `ExportGateReport` |
+| `gate_exported_handle(kernel, handle, label, whitelist)` | 对内存句柄跑门禁：`solid_metrics` 取内存权威体积 → `write_step` → `check_step_payload` |
+| `ExportGateReport::passed()` / `evidence_line()` | `failures.is_empty()` 才是通过（失败永远是失败，不是 warning）；每次判定打印全部数字 |
+| `BrepTags::violations(label, whitelist)` | 表示形式规则：必须 `MANIFOLD_SOLID_BREP` 或 `BREP_WITH_VOIDS`；`FACETED_BREP` 只有白名单点名才允许 |
+| `FacetedWhitelist` | 读 `tests/fixtures/faceted_whitelist.json`（`CARGO_MANIFEST_DIR` 定位，不依赖 cwd；用已有依赖 serde_json 解析） |
+| `ROUNDTRIP_REL_TOL = 1e-9` | 契约容差常量。**整个文件只有这一个容差**（闭式体积校验也用它），测试里没有任何地方把它改大 |
+
+判据逐条：
+1. `write_step` 必须 `Ok` 且非空；
+2. STEP 文本必须是 B-Rep 表示（`MANIFOLD_SOLID_BREP` / `BREP_WITH_VOIDS`），不允许 `FACETED_BREP`（白名单为空）；
+3. **`read_step` 必须 `Ok`**（解析不了 = 导出不可用 = 门禁失败，不是跳过）；
+4. 回读句柄的 `solid_metrics` 必须可读；
+5. `|回读体积 − 内存体积| / 内存体积 < 1e-9`；
+6. 回读体积必须来自 `read_step` 产生的新句柄，**不是**原始体（代码路径可查：`gate_exported_handle` → `write_step` → `check_step_payload` → `read_step` → `solid_metrics`）。
+
+夹具不落盘：6 个组合每次运行都从内存重建，内存体积同时用闭式公式再验一遍（§4 的"闭式体积"列），
+因此门禁不可能"拿两个同样的错误数字互相比"而通过。
+
+## 3. 3 个测试
+
+| 测试 | 证明什么 |
+|---|---|
+| `every_feature_combination_roundtrips_within_1e_9` | 6 组合正向矩阵：每个都走完整门禁且通过，逐条断言相对差 < 1e-9、B-Rep 表示、非 FACETED |
+| `the_gate_would_have_caught_the_un_shelled_export` | 负向对照：同一门禁先用**正确**的抽壳 STEP 通过（正向控制），再用**抽壳前父体 STEP** 判 FAIL，且失败原因必须是往返体积规则（不是偶然解析错误） |
+| `a_faceted_export_is_rejected_unless_whitelisted` | 白名单必须恰好 `{"entries": []}`；6 组合 STEP 全部非 FACETED；用**真实的** FACETED_BREP 载荷（OCCT 之前解析后端的 2 面片"圆角"导出）证明门禁会拒绝，并证明只有白名单点名才放行 |
+
+### 3.1 先失败后通过（实际运行顺序，不美化）
+
+- 第 1 次运行：**编译失败** `error[E0308]: match arms have incompatible types`（`build_fixture` 的 `"box"` 分支返回 `u64`、其余返回
+  `Result<u64, String>`）→ 修。
+- 第 2 次运行：编译通过，`every_feature_combination_roundtrips_within_1e_9`、`the_gate_would_have_caught_the_un_shelled_export`
+  通过，**`a_faceted_export_is_rejected_unless_whitelisted` 失败**：
+  ```
+  a whitelisted label must no longer fail the FACETED_BREP rule, got
+  ["analytic-fillet: the STEP export declares neither MANIFOLD_SOLID_BREP nor BREP_WITH_VOIDS, ..."]
+  ```
+  —— 这是白名单测试**抓到了门禁自己的逻辑 bug**：原实现把"必须含 MANIFOLD_SOLID_BREP/VOIDS"和"FACETED 需白名单"
+  当成两条独立规则，于是一个 FACETED 载荷永远无法被白名单放行（白名单是死代码）。按契约 D6.2 语义改成
+  "FACETED 与 B-Rep 互斥：FACETED 只在白名单点名时允许，否则必须 MANIFOLD/VOIDS"。
+- 第 3 次运行：`3 passed; 0 failed`。
+- 之后又把"夹具闭式体积校验"的容差从 1e-6 收紧成与门禁相同的 1e-9（全文件只剩一个容差常量），重新跑
+  `fmt` / `clippy -D warnings` / 门禁测试 / 全 workspace（236）**全部通过**；§9 贴的是这次最终状态的原始输出。
+
+## 4. 六个特征组合（同一 `aether_kernel::AutoKernel`，每组合独立 kernel）
+
+| # | 组合 | 内存体积（mm³） | 回读体积（mm³） | 相对差 | STEP 字节 | MANIFOLD_SOLID_BREP | BREP_WITH_VOIDS | FACETED_BREP | 闭式体积校验 |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | box | 400000.000000000000 | 399999.999999999942 | **1.455e-16** | 15650 | true | false | false | 400000 @1e-9 |
+| 2 | box-bore（r=5 贯穿 z） | 396073.009183012648 | 396073.009215919184 | **8.308e-11** | 25986 | true | false | false | 400000−π·25·50 @1e-9 |
+| 3 | box-shell（开顶 t=2） | 49792.000000000000 | 49792.000000000000 | **0.000e0** | 30633 | true | false | false | 49792 @1e-9 |
+| 4 | box-fillet（r=6，一条 80 mm 顶边） | 399381.946710584569 | 399381.946710585267 | **1.749e-15** | 19933 | true | false | false | 400000−80(36−9π) @1e-9 |
+| 5 | box-chamfer（d=4，同一条边） | 399360.000000000000 | 399360.000000000000 | **0.000e0** | 19398 | true | false | false | 400000−640 @1e-9 |
+| 6 | box-shell-fillet（先抽壳，再竖边 r=1 圆角） | 49781.269908169801 | 49781.269908169917 | **2.339e-15** | 34819 | true | false | false | 49792−50(1−π/4) @1e-9 |
+
+- 最大相对差是 **box-bore 的 8.308e-11**（解析后端 STEP 往返在带孔体上的重建误差），仍比契约 1e-9 小一个数量级以上；
+  其余都是 0 ~ 2.3e-15。**没有放宽容差**。
+- 6 个组合的 STEP 都是 `MANIFOLD_SOLID_BREP`，**没有一个** `FACETED_BREP` / `BREP_WITH_VOIDS`。
+- 参考值核对：盒 400000、抽壳 49792.0、圆角 399381.9467105846、倒角 399360.0 与任务书一致；
+  **带孔盒任务书写作 ≈ 392073.00918，与闭式 `400000−π·25·50 = 396073.009183` 不符，本实现实测 396073.009183012648**
+  （差 4000 mm³，推测任务书数值来自另一个夹具或笔误）。门禁不依赖该绝对值（比较内存 vs 回读），仅记录，不阻塞。
+
+## 5. 负向对照：抽壳导出写原体（审计 P0-1）可执行复现
+
+原始输出：
+
+```
+[T6] box-shell (correct export): in_memory=49792.000000000000 mm3 reimported=49792.000000000000 mm3 relative_error=0.000e0 tolerance=1.0e-9 step_bytes=30633 manifold_solid_brep=true brep_with_voids=false faceted_brep=false verdict=PASS
+[T6] box-shell (un-shelled export): in_memory=49792.000000000000 mm3 reimported=399999.999999999942 mm3 relative_error=7.033e0 tolerance=1.0e-9 step_bytes=15650 manifold_solid_brep=true brep_with_voids=false faceted_brep=false verdict=FAIL
+[T6] negative control: shell in memory 49792.000000000000 mm3, un-shelled file 399999.999999999942 mm3, relative difference 7.033419 (> 1.0e-9) — caught
+```
+
+- 抽壳件 vs 父体差多少：**相对差 7.033419**（400,000 vs 49,792，8.03 倍），远大于 1e-9；
+- 断言链：① 正确 STEP 通过（正向控制）→ ② 换父体 STEP 后门禁 FAIL → ③ 失败原因必须是往返体积规则
+  （`"does not describe the body that was exported"`）→ ④ 回读体积必须真的是 400000±1e-9（不是解析假象）。
+- 这条把"抽壳导出写原体"那个真实事故固定成永久可执行的负向对照。
+
+## 6. 白名单 / FACETED_BREP
+
+- `crates/aether-app/tests/fixtures/faceted_whitelist.json` 内容**逐字节等于** `{"entries": []}`（15 字节，无换行），
+  测试里 `assert_eq!(raw, "{\"entries\": []}")` + `entries.is_empty()` + 空清单不放行任何零件。
+- 6 个组合的 STEP 原始输出（`faceted_whitelist check ...`）全部 `faceted_brep=false`。
+- 真实 FACETED 负向载荷（不是手写假文本）：OCCT 之前的解析后端"圆角"是 2 面片近似（审计 P0-3），
+  它 `write_step` 出来就是 `FACETED_BREP`：
+  ```
+  [T6] analytic (pre-OCCT) 2-facet fillet: volume=399156.467529817310 step_bytes=16480 manifold_solid_brep=false brep_with_voids=false faceted_brep=true
+  [T6] analytic-fillet: in_memory=399156.467529817310 mm3 reimported=399156.467508008005 mm3 relative_error=5.464e-11 tolerance=1.0e-9 step_bytes=16480 manifold_solid_brep=false brep_with_voids=false faceted_brep=true verdict=FAIL
+  ```
+  空白名单下门禁 FAIL，且失败列表里必须出现 `FACETED_BREP` 规则；把该 label 放进**内存构造**的白名单文档后，
+  这条规则不再报（白名单语义可用），且白名单条目只放行它点名的零件，不放行其它零件的面片化导出。
+  （现场仍然是空清单——非空白名单只在测试内内存构造，不写盘。）
+
+## 7. box-shell-fillet 的组合顺序（不可达方向实测，任务书 §7.11 要求记录）
+
+任务书要求：某个组合若确实做不出来，不许删组合，要记录原因。本实现的结论是**组合可达，但顺序不自由**：
+
+| 顺序 | 实测 | 结论 |
+|---|---|---|
+| 先 r=6 圆角（一条 80 mm 顶边）→ 再开顶 t=2 抽壳 | 选择器阶段就失败（圆角面是曲面，`NormalParallel` 按契约 D7.4 对曲面只能 `Err`）；改用 `SurfaceKind(Plane)+WithinSphere` 选中顶面后，OCCT 返回父体：`apply_shell: shell changed nothing; OCCT returned the original solid (thickness -2 mm, volume 399381.946711 mm^3)`（D4.3 守卫正确拒绝） | ✗ 不可达 |
+| 先开顶 t=2 抽壳 → 再对竖直外棱 r=6 圆角 | `Fillet failed: radius=6 does not fit the local geometry on 2 edge(s): BRepFilletAPI_MakeFillet did not complete`（2 mm 壁厚放不下 r=6） | ✗ 不可达 |
+| **先开顶 t=2 抽壳 → 再对竖直外棱 r=1 圆角** | 体积 49781.269908169801 = `49792 − 50(1−π/4)`（闭式精确吻合）；STEP 往返 2.339e-15、MANIFOLD | **✓ 采用** |
+
+（以上为临时探针的原始输出；探针文件在最终提交前删除，采用的顺序已固化在 `build_fixture` 并在测试里以闭式体积复核。）
+
+## 8. 门禁具体能抓住哪几类缺陷
+
+1. **导出了另一个体（最核心）**：STEP 描述的是父体 / 抽壳前原体 / 特征前版本。代表事故：49,792 → 400,000（相对差 7.03），
+   由 `the_gate_would_have_caught_the_un_shelled_export` 永久钉住。任何"静默退回旧体""导出写父体""特征结果没进导出"
+   都属于这一类。
+2. **导出不可用**：`read_step` `Err`、回读出现空/退化实体、回读 `solid_metrics` 不可读。门禁把"读不回来"当失败而不是跳过。
+3. **面片化导出**：STEP 是三角化近似（`FACETED_BREP`）而不是 B-Rep。覆盖审计 P0-3 的"圆角折面"/旧解析后端；
+   空白名单下即失败，白名单是唯一且显式的放行通道（本阶段为空）。
+4. **有损表示/有损读回**：体积被任何表示转换/读取器挪动超过 1e-9（1e-6 不会这么严，这也是没沿用 1e-6 的理由）。
+5. **回归守卫**：将来换内核/换 writer/换 reader/改单位/改精度，只要破坏任一条，这个测试文件立刻红。
+
+**不能证明**：形状层面的 A/B（同体积不同形状会通过；形状由 T3/T6.5 的网格/面数断言覆盖）；对第三方 CAD 语义有效性的
+最终证明（只证明本实现的 `read_step` 能把自己导出的东西读回来）。
+
+## 9. 门禁原始输出
+
+### 9.1 `cargo fmt --all -- --check`
+
+```
+（空输出，退出码 0）
+```
+
+### 9.2 `cargo clippy -j 2 -p aether-app --all-targets --features occt -- -D warnings`
+
+```
+    Checking aether-mcp v0.1.0 (G:\newcad\.worktrees\t6\crates\aether-mcp)
+    Checking aether-app v0.1.0 (G:\newcad\.worktrees\t6\crates\aether-app)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 8.56s
+（退出码 0，无 warning；首次含依赖编译为 1m 26s）
+```
+
+### 9.3 `cargo test -j 1 -p aether-app --features occt --test export_roundtrip_gate`
+
+```
+running 3 tests
+test the_gate_would_have_caught_the_un_shelled_export ... ok
+test every_feature_combination_roundtrips_within_1e_9 ... ok
+test a_faceted_export_is_rejected_unless_whitelisted ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+```
+
+### 9.4 同一条命令加 `-- --nocapture --test-threads=1`（全部实测数字）
+
+```
+[T6] faceted-whitelist check `box`: step_bytes=15650 manifold_solid_brep=true brep_with_voids=false faceted_brep=false
+[T6] faceted-whitelist check `box-bore`: step_bytes=25986 manifold_solid_brep=true brep_with_voids=false faceted_brep=false
+[T6] faceted-whitelist check `box-shell`: step_bytes=30633 manifold_solid_brep=true brep_with_voids=false faceted_brep=false
+[T6] faceted-whitelist check `box-fillet`: step_bytes=19933 manifold_solid_brep=true brep_with_voids=false faceted_brep=false
+[T6] faceted-whitelist check `box-chamfer`: step_bytes=19398 manifold_solid_brep=true brep_with_voids=false faceted_brep=false
+[T6] faceted-whitelist check `box-shell-fillet`: step_bytes=34819 manifold_solid_brep=true brep_with_voids=false faceted_brep=false
+[T6] analytic (pre-OCCT) 2-facet fillet: volume=399156.467529817310 step_bytes=16480 manifold_solid_brep=false brep_with_voids=false faceted_brep=true
+[T6] analytic-fillet: in_memory=399156.467529817310 mm3 reimported=399156.467508008005 mm3 relative_error=5.464e-11 tolerance=1.0e-9 step_bytes=16480 manifold_solid_brep=false brep_with_voids=false faceted_brep=true verdict=FAIL
+test every_feature_combination_roundtrips_within_1e_9:
+[T6] box: in_memory=400000.000000000000 mm3 reimported=399999.999999999942 mm3 relative_error=1.455e-16 tolerance=1.0e-9 step_bytes=15650 manifold_solid_brep=true brep_with_voids=false faceted_brep=false verdict=PASS
+[T6] box-bore: in_memory=396073.009183012648 mm3 reimported=396073.009215919184 mm3 relative_error=8.308e-11 tolerance=1.0e-9 step_bytes=25986 manifold_solid_brep=true brep_with_voids=false faceted_brep=false verdict=PASS
+[T6] box-shell: in_memory=49792.000000000000 mm3 reimported=49792.000000000000 mm3 relative_error=0.000e0 tolerance=1.0e-9 step_bytes=30633 manifold_solid_brep=true brep_with_voids=false faceted_brep=false verdict=PASS
+[T6] box-fillet: in_memory=399381.946710584569 mm3 reimported=399381.946710585267 mm3 relative_error=1.749e-15 tolerance=1.0e-9 step_bytes=19933 manifold_solid_brep=true brep_with_voids=false faceted_brep=false verdict=PASS
+[T6] box-chamfer: in_memory=399360.000000000000 mm3 reimported=399360.000000000000 mm3 relative_error=0.000e0 tolerance=1.0e-9 step_bytes=19398 manifold_solid_brep=true brep_with_voids=false faceted_brep=false verdict=PASS
+[T6] box-shell-fillet: in_memory=49781.269908169801 mm3 reimported=49781.269908169917 mm3 relative_error=2.339e-15 tolerance=1.0e-9 step_bytes=34819 manifold_solid_brep=true brep_with_voids=false faceted_brep=false verdict=PASS
+[T6] six-combination round-trip relative errors: [("box", 1.4551915228366853e-16), ("box-bore", 8.308199796822174e-11), ("box-shell", 0.0), ("box-fillet", 1.7489321605910667e-15), ("box-chamfer", 0.0), ("box-shell-fillet", 2.3385366030573966e-15)]
+test the_gate_would_have_caught_the_un_shelled_export:
+[T6] box-shell (correct export): in_memory=49792.000000000000 mm3 reimported=49792.000000000000 mm3 relative_error=0.000e0 tolerance=1.0e-9 step_bytes=30633 manifold_solid_brep=true brep_with_voids=false faceted_brep=false verdict=PASS
+[T6] box-shell (un-shelled export): in_memory=49792.000000000000 mm3 reimported=399999.999999999942 mm3 relative_error=7.033e0 tolerance=1.0e-9 step_bytes=15650 manifold_solid_brep=true brep_with_voids=false faceted_brep=false verdict=FAIL
+[T6] negative control: shell in memory 49792.000000000000 mm3, un-shelled file 399999.999999999942 mm3, relative difference 7.033419 (> 1.0e-9) — caught
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+```
+
+## 10. 默认构建回归（既有 178 全绿）
+
+`cargo test -j 1 --workspace` 原始结果：**44 个 test 二进制全部 `ok`，合计 236 passed / 0 failed / 0 ignored**（退出码 0）。
+逐行：
+
+```
+13+1+1+2+1+0+11+2+8+9+28+0+1+4+3+0+2+13+12+9+3+5+6+9+8+5+3+23+2+2+11+5+28+6+0+0+0+0+0+0+0+0+0+0 = 236
+全部 "test result: ok. ... 0 failed"
+```
+
+- 基线口径核对：T0b 记录的既有 178 个测试在默认构建下必须一字不改地全绿。本任务**只新增两个文件、未修改任何既有文件**
+  （`git status --short`：只有 `crates/aether-app/tests/export_roundtrip_gate.rs`、`.../fixtures/faceted_whitelist.json`、
+  `docs/evidence/T6.log`），因此既有 178 个测试必然原样存在于这 236 个全绿测试中；总数 236 与计划预期一致。
+- 新测试文件首行 `#![cfg(feature = "occt")]`，默认构建下编译为空测试（0 tests），不影响默认构建。
+
+## 11. 实测中发现的其它事实
+
+1. **box-shell-fillet 的顺序不是自由的**（§7 的三种顺序实测），采用"先抽壳、再 r=1 竖边圆角"；闭式体积精确吻合。
+2. **带孔盒参考值**：任务书 §7.11 的 `392073.00918` 与闭式 `396073.009183` 不符，实测 396073.009183012648；按任务书
+   "参考数值可直接用"的说明记录差异，门禁断言不依赖它。
+3. **`box-bore` 是 6 组合中唯一非 1e-15 量级的往返误差（8.308e-11）**：解析后端 STEP 在带孔体上的重建误差，仍 < 1e-9。
+   这是"1e-9 不是过紧"的实测依据（1e-12 就会误杀合法导出）。
+4. **解析后端 2 面片圆角导出的体积是 399156.4675**（比真圆角 399381.9467 少 225 mm³ 的折面近似），
+   既解释了审计 P0-3 的量级，也提供了一个**真实**的 `FACETED_BREP` 负向载荷。
+
+## 12. 局限与未做
+
+- 门禁只比体积 + 表示形式（契约 D6.2 的原文范围）；不比较 bbox/面数/惯量（那些由 T3/T6.5 的测试覆盖）。
+- 未来若世界 2（82 件装配）需要面片化导出，必须同时显式更新白名单与本文件 §8；本阶段白名单必须保持为空。
+- 未动 `crates/aether-app/src/**`（T5.5 并行）、既有测试、`aether-kernel*`、契约、交接文档。
