@@ -954,6 +954,21 @@ git worktree list                                # 有没有半成品 worktree
 
 ---
 
+## 12c. 执行期实测出、但**不在契约与计划覆盖范围内**的深层缺陷（最终验收必须如实交代）
+
+这些是审查者/实现者用独立探针实测发现的，**不是**任务自报的完成项。逐条标注处置状态：
+
+| # | 缺陷 | 实测证据 | 严重度 | 本阶段处置 |
+|---|---|---|---|---|
+| P2 | `edge_metadata` 遇到一条 **0 长度采样边**就把整个通道判 `Err`，经 `export_snapshot` 拖垮整个 `/api/evaluate` | `100×80×6` 盒 `fillet(全凸边, r=2)`：OCCT 成功、实体健康（vol 47372、watertight、STEP 合法），但 `edge_metadata` 报 `"the sampling of edge … has zero length"` | 高 | **T3b 修**：per-edge 容错（长度 0 / 切线 0 / SmoothTangent / 中点取起点），不再毒死整通道 |
+| P3 | `apply_fillet`/`apply_chamfer` **没有结果量值不变量**：OCCT 返回 `Ok` 但几何非法 | `100×80×6` 盒 `fillet(全凸边, r=3.5/4/5)` → `Ok` 但体积 ~78k > 盒 48k、bbox 伸出盒外、`watertight=false` | 高 | **T3b 修**：加"体积不得增大 + bbox 不得超出输入"两条不变量，违反即 `Err` |
+| A | `"changed nothing"` 不变量在 **STEP 桥接体**上不触发 | `t=-40` 产品路径（桥接体）返回 `Ok` 349629.63；直接 `OcctKernel` 建的同尺寸盒才 `Err(unchanged)` | 中 | **记录为已知限制**：桥接体的拓扑/公差与直建体不同，`MakeOffsetShape` 行为随之不同。未修 |
+| C | STEP 桥**引入缝边**（1 邻面），`EdgeConvexity` 对这类边让**整条选择器** `Err`（契约 D7.5 要求"非恰好两面相邻 → Err"） | 带孔阀体管线 `extrude→drill→fillet` 在 OCCT 模式失败，`EdgeConvexity: edge … shared by 1 face(s)` | 中高 | **记录为已知限制**。后果：**带孔/带圆柱面的桥接体上，DSL 默认圆角选择器会 `Err` → 回退解析 → 产品仍拿折面圆角**（有 `FallbackRecord`，不是静默）。修法需改契约 D7.5 语义（缝边"跳过"而非整查 `Err`），留待用户裁决 |
+| D | OCCT 倒角对桥接阀体的 4 条底边 `d=1`/`d=0.5` 均拒绝 | `Chamfer failed: distance=… does not fit the local geometry on 4 edge(s)` | 中 | 记录；属 OCCT 几何限制，回退被 D15.4 明确禁止（静默夹紧），故 `Err` 是正确行为 |
+| P1 | `AutoKernel` 不暴露解析句柄的只读访问器，故 OCCT 模式下**即使是解析句柄**也拿不到 `BRepSolid`；5 项解析专属能力（精确剖面 / G0-G2 连续 / 曲率 / SDF 包络 / IGES+HLR）一刀切 `tool_unsupported` | `aether-mcp --features occt` 3 条测试因此红 | 中 | 记录 + `cfg` 门停（T6.5 归属表已写明）。修法：给 `AutoKernel` 加只读诊断接口（T5 写域）并在契约里加一条，留给后续 |
+
+---
+
 ## 13. 一页速查（贴在显示器上的那种）
 
 ```
