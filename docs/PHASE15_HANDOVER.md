@@ -921,7 +921,8 @@ git worktree list                                # 有没有半成品 worktree
 | T2m | ✅ 已合并（待审查） | `27bfbab`（merge `0dfebb3`） | | 57 passed；`dihedral` 盒棱 = **270°**（外二面角，与解析后端 `brep.rs:856` 一致；§7.5 任务书的 90° 是错的）；⚠️ **`edge_polylines` 双后端布局不一致**（解析= stride-7 含 edge_id 无 NaN；OCCT= NaN 分隔折线，契约 D9.1 强制）→ GUI 消费方待查 |
 | T10a | ✅ 已合并+审查 PASS | `783f3ac`（merge `58f9087`） | `T10a_REVIEW.md` = PASS | 空壳 rlib 120 KiB vs 默认 3.99 MiB；`--no-default-features` 下 `cargo tree` 无 cadrum；**空壳 20/20 方法全部显式 `Err`**（含 3 个 trait 默认 `Ok(base)` 的静默 no-op 方法都被覆写） |
 | T4.5 | ✅ 已合并（待审查） | `9161cf1`（merge `d19b893`） | | `grep TEMP-SELECTOR\|longest_top_edge_id` 无输出；A=4 边→V_A=305.958794442 / B=1 边→V_B=68.672587713（比值 4.455）；T3 的 10 条断言全保持；补了 `POSITION_TOL_MM` 死代码删除与 `query_selector().len()==1` |
-| T5 | 🔄 进行中 | | | worktree `.worktrees/t5`（`task/t5`）—— 本阶段最难：20 行路由矩阵 + 单向桥 + 命名空间 |
+| T5 | ✅ 已合并+审查 PASS | `033c3ac`（merge `516d793`） | `T5_REVIEW.md` = PASS | 圆角真圆弧 399381.946710585；**自愈实测 48.013683593750**（契约推算 48.02，偏差 0.013%）；桥误差 **8.678e-16**；`read_step` 实测回落 OCCT；默认 `cargo tree` cadrum=**0**。审查者破坏性验证：改成解析优先后体积变 399156.4675298（少 **225.479 mm³**）→ 测试变红 |
+| T10b1 | ✅ 已合并+审查 PASS | `91c36a2`（merge `5f572b5`） | `T10b1_REVIEW.md` = PASS | 四级 `occt` 转发 app→{kernel,mcp,lang}；默认树 `-p aether-app` cadrum=0、`--features occt`=1；偏离 plan 的 `default-features=false`（plan 该条字面不可实现，审查者反事实实验确认）；审查者按**测试名**与基线 diff=0 核对既有 178 |
 | T10b1 | ☐ | | | |
 | T5.5 | ☐ | | | |
 | T6 | ☐ | | | |
