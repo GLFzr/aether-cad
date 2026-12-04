@@ -1,3 +1,5 @@
+#[cfg(feature = "occt")]
+pub mod auto_kernel;
 pub mod brep;
 pub mod class_a_surf;
 pub mod exact_boolean;

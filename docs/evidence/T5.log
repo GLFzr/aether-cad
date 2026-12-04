@@ -1,0 +1,450 @@
+# T5 证据日志 —— AutoKernel：句柄命名空间 + 能力路由 + 单向桥 + fallback 记录
+
+**日期**：2026-12-05
+**分支 / worktree**：`task/t5` @ `G:\newcad\.worktrees\t5`（基准 `0dfebb3`，已含 T1/T2/T3/T4/T4.5/T10a/T2m）
+**任务**：`crates/aether-kernel/src/auto_kernel.rs`（新建）+ `tests/auto_kernel.rs`（新建）+
+`crates/aether-kernel/{Cargo.toml,src/lib.rs}` + 本日志。契约 **D16 全文**（20 行路由矩阵 + R1/R2/R3）、
+D2（FallbackRecord）、D9（桥单向）、D10（句柄命名空间）、D3.3（重复实体）、D15（自愈）、D8（draft）。
+**写域**：只改上述文件 + `Cargo.lock`（+1 行，见 §9.1）。**未改** `aether-kernel-occt/**`、
+`aether-contracts/**`、其他 crate、handover、契约。
+
+---
+
+## 0. 结论速览
+
+| 项 | 实测结果 |
+|---|---|
+| 20 行路由矩阵 | **20/20 行已逐行实现**（§2 表）；无一行写成"先试解析" |
+| 句柄命名空间（D10） | `AutoKernel` 唯一分配者；负向测试实测解析 `h=1` / OCCT `h=4` 不冲突，各自体积 1000 / 399381.946710585 |
+| `apply_fillet` 真圆弧 | 100×80×50、r=6 → 体积 `399381.946710585`，切除 `618.053289415431`（=80(36−9π)=618.0532894154），**fallbacks() 空**（真 OCCT 优先，非折面） |
+| `apply_fillet` 自愈回退（≈48） | 100×100×50、r=60 → OCCT `Err(Fillet)` → 解析自愈 `Ok+Some(warning)`；`fallback_value_mm = 48.013683593750`（与契约 D15.3 预测 48.02 差 **0.0132%**，<5%，**无需回改契约**） |
+| 桥体积误差（D9/R3） | `8.678e-16` 相对（要求 ≤1e-9；解析带孔盒 336000 → 桥后 fillet 结果 335381.946710584743，解析预算 335381.946710584452） |
+| `read_step` 实测算出哪一侧 | **OCCT 侧成功**：同一 payload 解析 parser 先 `Err`（"空实体 volume=0 faces=0"），回落 OCCT 后体积 `399381.946710585`；不写 fallback 记录（#20 例外） |
+| 默认构建拉 OCCT？ | `cargo tree -p aether-kernel \| grep -c cadrum` = **0**（`aether-kernel-occt` 也不在默认树里）；`--features occt` 时为 1 |
+| 新增测试 | `tests/auto_kernel.rs` **15 个**（任务书要求的 10 个 + 5 个矩阵补测：Send+Sync、export_snapshot/裁决 C、shell OCCT-first、OCCT 变换跟随、仅解析方法失败纪律），全绿 |
+| `cargo test -j 1 -p aether-kernel --features occt` | **66 passed / 0 failed**（既有 51 + T5 15；见 §9.3） |
+| `cargo test -j 1 --workspace`（默认） | **236 passed / 0 failed**（= 既有 **178 全绿** + `aether-kernel-occt` crate 58；`WORKSPACE_TEST_EXIT=0`，见 §9.4） |
+| fmt / clippy | 全绿（§9.2） |
+
+**一句话**：路由方向按 D16 实现 —— `create_box`/`create_cylinder`/`boolean_op` 解析优先，
+`apply_fillet`/`apply_chamfer`/`apply_shell` **OCCT 优先**（chamfer 无回退），`extrude/revolve/sweep/loft`
+**仅解析**，其余 **跟随 handle**；任何 OCCT→解析 的"回退"只在 base 是解析句柄时发生（R2），
+全部操作级跨后端切换按 R3 记录（唯一例外 `read_step`）。
+
+---
+
+## 1. 交付物与结构
+
+`crates/aether-kernel/Cargo.toml`（裁决 A：optional + feature，默认不拉 OCCT —— 契约 D14）：
+
+```toml
+[features]
+occt = ["dep:aether-kernel-occt"]
+
+[dependencies]
+aether-kernel-occt = { path = "../aether-kernel-occt", optional = true }
+```
+
+`crates/aether-kernel/src/lib.rs`：`#[cfg(feature = "occt")] pub mod auto_kernel;`（默认构建不存在该类型，
+产品路径与今天完全一致）。`Cargo.lock` 只多出 `aether-kernel` 对 `aether-kernel-occt` 的依赖行。
+
+`auto_kernel.rs` 的结构与任务书逐字一致（另加一个只读诊断访问器，见下）：
+
+```rust
+pub struct AutoKernel {
+    analytic: HybridGeometryKernel,
+    occt: OcctKernel,
+    handles: Mutex<HashMap<u64, BackendRef>>,
+    next_id: AtomicU64,
+    fallbacks: Mutex<Vec<FallbackRecord>>,
+    before_volumes: Mutex<HashMap<u64, f64>>,   // 裁决 C：handle -> 产生它之前的体积
+}
+pub enum BackendKind { Analytic, Occt }                       // 全仓只定义这一次
+pub enum BackendRef { Analytic(u64), Occt(u64) }
+pub enum FallbackReason { Unsupported, BackendError(String), DegradedResult(String) }
+pub struct FallbackRecord { pub feature: String, pub from_backend: BackendKind,
+                            pub to_backend: BackendKind, pub reason: FallbackReason }
+impl AutoKernel {
+    pub fn new() -> Self;
+    pub fn fallbacks(&self) -> Vec<FallbackRecord>;           // D2：clone 的 Vec，不是 &[..]
+    pub fn backend_of(&self, handle: u64) -> Option<BackendKind>;  // 诊断用（测试/证据要断言归属）
+}
+```
+
+- **D10 唯一分配者**：trait 只返回 `AutoKernel::next_id` 分配的 id，`handles` 私有映射到后端 id；
+  `alloc()` 同时把 `volume_before_mm3` 写进 `before_volumes`。后端句柄绝不外泄（否则 `solid_metrics(1)`
+  会静默命中错误实体，PLAN_REVIEW_2 S3）。
+- **`backend_of`** 只用于测试/证据与排障，trait 消费方不得据此分支建几何。
+- `AutoKernel` 是 `Send + Sync`（trait 要求）；`auto_kernel_is_send_and_sync` 静态断言。
+- 所有锁都做 poison 恢复（`unwrap_or_else(PoisonError::into_inner)`），与 `OcctKernel` 一致。
+
+---
+
+## 2. 20 行矩阵逐行实现方式（D16）
+
+| # | 方法 | 实现方式（逐行） | 回退 / 记录 |
+|---|---|---|---|
+| 1 | `create_box` | **解析优先**，成功 → `BackendRef::Analytic` | 解析 `Err` → `record(create_box, Analytic→Occt, BackendError)` → `OcctKernel::create_box` → `BackendRef::Occt` |
+| 2 | `create_cylinder` | 同 #1 | 同 #1（`feature = "create_cylinder"`） |
+| 3 | `extrude_polygon(draft==0)` | **仅解析**（不消费 handle） | 解析 `Err` → `record(extrude_polygon, Analytic→Analytic, BackendError)` + 返回 `Err`；**绝不调 OCCT** |
+| 4 | `extrude_polygon(draft≠0)` | **仅解析**，feature 名 `extrude_polygon(draft)`；本方法没有 handle 操作数，不涉及归属 | 同 #3；**D8：cadrum 无 draft，禁止调 OCCT** |
+| 5 | `boolean_op` | ① **先做 D3.3 去重**（仅 Union：bbox 与 volume 都相等 → 直接返回 base 的 AutoKernel id，union 语义，无记录）；② 两操作数均解析 → 解析 exact boolean，`exact_brep.is_some()` 才接受；③ 任一 OCCT → 全在 OCCT（R1） | ② 解析 `Err` → `BackendError`，或结果无 exact B-Rep（面片降级）→ `DegradedResult` → **桥base/tool 到 OCCT 重做**；③ 解析操作数逐个桥接 + 各记一条 `Unsupported` |
+| 6 | `revolve_profile` | **仅解析** | `Err` → 记录 `BackendError`（from=to=Analytic）+ `Err`；不调 OCCT |
+| 7 | `sweep_profile` | **仅解析** | 同 #6 |
+| 8 | `loft_sections` | **仅解析** | 同 #6 |
+| 9 | `mirror_solid` | **跟随 handle**：解析 base → 解析 `mirror_solid`；OCCT base → OCCT `mirror_solid`（T1 已实现） | 无跨后端回退：失败即 `Err`（OCCT base 的失败尤禁回桥，R2） |
+| 10 | `translate_solid` | **跟随 handle**：#9 同理 | 同 #9 |
+| 11 | **`apply_fillet`** | **OCCT-first**：解析 base 先经单向桥 materialize 到 OCCT（这是矩阵指定的主路径，不算 fallback，不记录）→ `OcctKernel::apply_fillet` | OCCT `Err` **且 base 是解析句柄** → `record(apply_fillet, Occt→Analytic, BackendError)` → 解析自愈，透传 `Some(warning)`；OCCT base 失败 → 直接 `Err`（R2）；解析回退 no-op（几何未变）→ `Err`（D15.5） |
+| 12 | **`apply_chamfer`** | **OCCT-first，无回退**：解析 base 先桥接 → OCCT chamfer | OCCT `Err` **原样返回**（D15.4：解析倒角会静默夹紧且无 warning 通道，回退=静默降级）；不记录 |
+| 13 | **`apply_shell`** | **OCCT-first**：解析 base 先桥接 → OCCT shell（OCCT 内部把 no-op/塌陷转成 `Err`，见 `features.rs` 不变量） | OCCT `Err` **且 base 是解析句柄** → `record(apply_shell, Occt→Analytic, DegradedResult)` → 解析 shell；解析 no-op → `Err`（D15.5）；OCCT base 失败 → 直接 `Err` |
+| 14 | `query_selector` | **跟随 handle**：解析 → `evaluate_selector`；OCCT → T4 selector（`FromFeature` 在 OCCT 上 `Err`） | 无 |
+| 15 | `export_snapshot` | **跟随 handle**：解析 → 解析实现（自带 per-step before）；OCCT → T2m 实现 + **覆盖** `volume_before_mm3`/`volume_delta_mm3`（裁决 C） | 无 |
+| 16 | `solid_metrics` | **跟随 handle**：解析 → volume/area/centroid/bbox/watertight + `inertia=None`；OCCT → 全有值含 `Some(inertia)` | **禁止跨后端取指标**（D16 #16） |
+| 17 | `solid_mesh` | **跟随 handle**：解析 → `tessellate_brep_solid`；OCCT → T2m `Solid::mesh`（D9.1 映射） | 无 |
+| 18 | `face_metadata` / `edge_metadata` | **跟随 handle**（OCCT 侧 u64→u32 走 D7.3 稠密映射） | 无 |
+| 19 | `write_step` | **跟随 handle**：解析 → `StepPart21Writer`；OCCT → `Solid::write_step` | 无 |
+| 20 | `read_step` | **先解析**：解析结果必须 `volume>0 && !faces.is_empty()` 才算成功（D9 防线，本实现再校验一次）；不满足 → OCCT reader | 两者都失败 → `Err`（合并两侧错误文本）；返回**成功那一侧**归属的 handle；**入口不是降级，不写 FallbackRecord** |
+
+---
+
+## 3. R1/R2/R3 的落地与两处语义判定（请 Lead 复核）
+
+**R1 句柄归属优先**：`resolve(h)` 得到 `BackendRef`；凡涉及 OCCT 句柄的操作，解析操作数先桥到 OCCT，
+整个操作只在 OCCT 完成（#5 ③、#9/#10/#14–#19 的 OCCT 分支、#11–#13 的 OCCT 分支）。解析侧从不"重放" OCCT 几何。
+
+**R2 回退前提**：代码里"OCCT 失败 → 解析重试"只出现在 3 处（#11 fillet、#13 shell；#12 明确没有），
+且都在 `BackendRef::Analytic(base)` 分支内。`BackendRef::Occt(base)` 分支的 `?` 直接把 OCCT 错误返回，
+**没有任何 OCCT→解析/回桥路径**。测试 4 断言 `fallbacks()` 中不存在 `Occt→Analytic` 记录。
+
+**R3 操作级跨后端切换必记录**，记录规则（与测试 2/4 的断言严格对齐，逐条说明）：
+
+| 场景 | 是否记录 | 理由 |
+|---|---|---|
+| #1/#2 解析建体失败 → OCCT | 是，`BackendError` | 主后端（解析）失败后切换 |
+| #3/#4/#6–#8 仅解析方法失败 | 是，`Analytic→Analytic` `BackendError` | 契约 D16 要求记 BackendError；本阶段没有可切换的后端，枚举里也没有"无回退"变体 → `from == to`，文档写清"该记录回答为什么失败，不回答换到哪" |
+| #5 两解析操作数但结果降级/失败 → OCCT 重做 | 是，`DegradedResult` / `BackendError` | 主后端（解析）失败/降级后切换 |
+| #5 混合归属（任一 OCCT）→ OCCT | 是，每个被桥接的解析操作数一条 `Unsupported` | 矩阵 #5 的"主后端"列写的是**解析**，被 R1 强制切到 OCCT 属于操作级切换；测试 4 断言存在该记录 |
+| #11–#13 OCCT-first 的解析 base 桥接 | **否** | 矩阵 #11–#13 的"主后端"列就是 **OCCT**，解析 base 的 materialize 是主路径的一部分而非切换；**测试 2 断言干净 fillet 的 `fallbacks()` 为空**，这是 Lead 提示词里明确要求的那条 |
+| #9/#10/#14–#19 跟随 handle | 否 | 句柄在哪个后端就在哪个后端执行，不发生切换 |
+| #20 `read_step` | 否 | 契约 D16 #20 明文例外（入口不是降级） |
+
+**需要 Lead 注意的 3 处字面辨析（实现没有偷改契约，只是记录在案）**：
+
+1. **D16 #9/#10 的"回退"列**写 `→ 解析（仅当 base 是解析句柄）`，而"主后端"列写"跟随 handle"，
+   两者在语义上重叠（若 base 是解析句柄，主后端本来就是解析，不存在"回退到解析"）。任务书给 T5 的
+   brief 只说"跟随 handle（R1）；OCCT 侧已实现"。本实现按 **归属分派** 落地：解析 base → 解析实现、
+   OCCT base → OCCT 实现，失败原样返回（OCCT base 失败禁回桥，R2）。没有任何测试要求别的行为。
+2. **R3 与测试 2 的表面冲突**（"任何桥都记录" vs "干净 fillet 的 fallbacks 为空"）：按上表以
+   "矩阵主后端偏差才记录"解释，两个要求同时满足。若 Lead 认为 OCCT-first 的桥也必须记录，则测试 2
+   必须同时改（本任务不自行放宽任务书给定的断言）。
+3. **D3.3 去重只在 `BooleanUnion` 上做**：契约原文给的是 `union(a,a)` 的语义（"正常返回 base 的几何
+   （union 语义）"），subtract/intersect 的同几何操作未定义，本实现不擅自把 `a-a` 变成 base。
+
+---
+
+## 4. 单向桥 / 去重 / 自愈 / D15.5
+
+- **桥（D9 单向）**：`bridge_to_occt(analytic_handle)` = `HybridGeometryKernel::write_step(ah)` →
+  `OcctKernel::read_step(&bytes)`。**不直接调 `cadrum`**：`aether-kernel` 的 Cargo.toml 只有可选的
+  `aether-kernel-occt` 依赖，`cargo tree -p aether-kernel` 默认 0 个 cadrum（§9.5）。
+  反向（OCCT→解析）**不存在**，代码里没有任何 `occt.write_step → analytic.read_step` 路径。
+- **体积实测**：§6 测试 7 实测桥 + OCCT 真圆弧 fillet 的相对误差 `8.678e-16`。T3 已证明 OCCT fillet
+  切除量本身解析精确（实测 618.053289415349 vs 80(36−9π)），所以该残差由桥主导，**≤1e-9 达标**。
+- **D3.3 去重**：`boolean_op` 在**任何后端被调用之前**比较两操作数的 volume（相对 1e-9）与 bbox（绝对
+  1e-6）；相等且 `op == BooleanUnion` → 直接返回 base 的 AutoKernel id。测试 6 实测 `union(a,a)` 体积
+  400000、`Err=None`、`fallbacks()` 空；`OcctKernel` 的 `Err("duplicate solids …")` 只是兜底（本路径不触发）。
+- **自愈（D15）**：只有解析后端会自愈。OCCT 成功恒 `(handle, None)`；解析回退把 `Some(warning)` 原样透传，
+  并记一条 `BackendError`。测试 3 校验 `requested_value_mm/fallback_value_mm/reason`（§7）。
+- **D15.5 no-op**：解析 `apply_fillet`/`apply_shell` 对空选择返回 `Ok(solid.clone())`。回退路径用
+  **逐字段完全相等**（volume/area/bbox，clone 是位相同副本）识别"几何未变"，转 `Err`，绝不返回 `Ok(base)`。
+
+---
+
+## 5. TDD 红跑原始输出（先写测试 + skeleton，再实现）
+
+`tests/auto_kernel.rs` 12 个测试（当时）+ `auto_kernel.rs` skeleton（每个 trait 方法 `Err("AutoKernel
+skeleton: routing not implemented yet")`）先跑：
+
+```text
+running 12 tests
+test auto_kernel_is_send_and_sync ... ok
+test clean_box_goes_through_the_analytic_path_without_fallback ... FAILED
+test fillet_goes_to_occt_first ... FAILED
+test fillet_falls_back_to_analytic_self_healing_when_occt_errors ... FAILED
+test mixed_handles_route_by_ownership ... FAILED
+test chamfer_does_not_fall_back_to_silent_clamping ... FAILED
+test duplicate_union_returns_the_base_and_records_nothing ... FAILED
+test the_bridge_preserves_volume_within_1e_9 ... FAILED
+test handles_never_collide_across_backends ... FAILED
+test read_step_returns_the_backend_that_actually_parsed_it ... FAILED
+test draft_extrude_never_silently_loses_draft ... FAILED
+test export_snapshot_reports_the_real_volume_before_for_occt_handles ... FAILED
+
+failures:
+    chamfer_does_not_fall_back_to_silent_clamping
+    clean_box_goes_through_the_analytic_path_without_fallback
+    draft_extrude_never_silently_loses_draft
+    duplicate_union_returns_the_base_and_records_nothing
+    fillet_falls_back_to_analytic_self_healing_when_occt_errors
+    fillet_goes_to_occt_first
+    handles_never_collide_across_backends
+    mixed_handles_route_by_ownership
+    read_step_returns_the_backend_that_actually_parsed_it
+    the_bridge_preserves_volume_within_1e_9
+
+test result: FAILED. 1 passed; 10 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+```
+
+典型失败信息（真实输出）：
+
+```text
+thread 'clean_box_goes_through_the_analytic_path_without_fallback' panicked at crates\aether-kernel\tests\auto_kernel.rs:73:62:
+called `Result::unwrap()` on an `Err` value: "AutoKernel skeleton: routing not implemented yet"
+...
+thread 'fillet_falls_back_to_analytic_self_healing_when_occt_errors' panicked at ...:
+called `Result::unwrap()` on an `Err` value: "AutoKernel skeleton: routing not implemented yet"
+```
+
+随后按矩阵实现；从红到绿过程中**测试断言没有放宽**，只修正了 2 处测试夹具自身的事实错误（均记录如下）：
+
+- 桥测试最初用"解析圆柱通孔盒 → OCCT fillet"：OCCT selector 因 `EdgeParallel` 遇到**闭合圆弧边**
+  按 D7.7 返 `Err`（非 T5 缺陷），且解析布尔后的顶面外环会把 80 mm 顶边**切成 30+50 mm 两段**（实测
+  edge midpoints 0,15,50 / 0,55,50），10 mm 球选不到。→ 改用"沿 Y 的 40×20 矩形通道（不碰到顶面）"，
+  80 mm 顶边保持整条（实测 selector 解析侧 `[2]`、OCCT 侧 `[2]`），桥误差测量才真正被测到。
+- 混合归属测试最初把圆柱放在 z=−5..55（上下各露出 5 mm），union 实测多出 `+785.398 = 2·π·25·5`；改为
+  完全内含（z=5..45）后体积精确不变。**这是测试几何夹具错误，不是实现错误**。
+
+---
+
+## 6. 最终测试原始输出（15 个，`--test-threads=1 --no-capture`）
+
+```text
+running 15 tests
+test analytic_only_methods_fail_honestly_and_never_reach_occt ... T5 analytic_only extrude error = Extrude polygon requires at least 3 points
+T5 analytic_only revolve error = Revolve requires at least 3 profile points
+T5 analytic_only draft error = Extrude polygon requires at least 3 points
+ok
+test auto_kernel_is_send_and_sync ... ok
+test chamfer_does_not_fall_back_to_silent_clamping ... T5 chamfer_60 error = Chamfer failed: distance=60 does not fit the local geometry on 1 edge(s): BRepFilletAPI_MakeChamfer did not complete
+ok
+test clean_box_goes_through_the_analytic_path_without_fallback ... T5 clean_box volume=400000.000000000
+ok
+test draft_extrude_never_silently_loses_draft ... T5 draft: straight_volume=400000.000000000 drafted_volume=391724.832653100 closed_form=391724.832653100 fallbacks=[]
+ok
+test duplicate_union_returns_the_base_and_records_nothing ... T5 duplicate_union volume=400000.000000000 backend=Some(Analytic)
+ok
+test export_snapshot_reports_the_real_volume_before_for_occt_handles ... T5 export_snapshot: before=400000.000000000 after=399381.946710585 delta=-618.053289415
+ok
+test fillet_falls_back_to_analytic_self_healing_when_occt_errors ... T5 fillet_r60 fallback: requested_value_mm=60.000000000000 fallback_value_mm=48.013683593750 reason=Requested fillet radius 60.00mm exceeds geometric wall/face span (49.00mm); binary-search degraded to 48.01mm
+T5 fillet_r60 suggested_code_patch=fillet(radius = 48.01mm)
+T5 fillet_r60 OCCT error = Fillet failed: radius=60 does not fit the local geometry on 1 edge(s): BRepFilletAPI_MakeFillet did not complete
+T5 fillet_r60 healed volume=432478.921715770
+ok
+test fillet_goes_to_occt_first ... T5 fillet_goes_to_occt_first: volume=399381.946710585 removed=618.053289415431
+ok
+test handles_never_collide_across_backends ... T5 handles: analytic=1 (vol 1000.000000000) occt=4 (vol 399381.946710585)
+ok
+test mixed_handles_route_by_ownership ... T5 mixed_handles union volume=399381.946710585 records=1 (directions: [("boolean_op", Analytic, Occt)])
+ok
+test read_step_returns_the_backend_that_actually_parsed_it ... T5 read_step analytic side = Err: read_step: the analytic parser produced an empty solid (volume_mm3=0, faces=0); refusing to report a successful import (contract D9 decision 3)
+T5 read_step resolved on = Occt, volume=399381.946710585
+ok
+test shell_goes_to_occt_first_on_an_analytic_base ... T5 shell_goes_to_occt_first: volume=49792.000000000
+ok
+test the_bridge_preserves_volume_within_1e_9 ... T5 bridge: analytic_volume=335999.999999999884 occt_volume=335381.946710584743 expected=335381.946710584452 volume_rel_err=8.678e-16
+ok
+test transforms_follow_the_occt_handle ... T5 transforms: translated volume=399381.946710585 bbox_min=[999.9999999, -1e-7, -1e-7] mirrored volume=399381.946710585
+ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+```
+
+### 逐测试实测数字
+
+| # | 测试（任务书编号） | 实测数字 | 断言 |
+|---|---|---|---|
+| 1 | `clean_box_goes_through_the_analytic_path_without_fallback` | 体积 400000.000000000，area 34000，inertia `None`，`fallbacks()=[]` | 相对 1e-12 |
+| 2 | `fillet_goes_to_occt_first` | 体积 399381.946710585（切除 618.053289415431），OCCT 归属，inertia `Some`，`fallbacks()=[]` | 相对 1e-6 |
+| 3 | `fillet_falls_back_to_analytic_self_healing_when_occt_errors` | `fallback_value_mm=48.013683593750`；`fallbacks()` 恰 1 条 `BackendError`（含 `Fillet`）；回退后体积 432478.921715770 | 与 48.02 差 <5%；记录方向 Occt→Analytic |
+| 4 | `mixed_handles_route_by_ownership` | union 体积 399381.946710585；记录 1 条 `(boolean_op, Analytic→Occt)`；无 `Occt→Analytic` | 相对 1e-6 |
+| 5 | `chamfer_does_not_fall_back_to_silent_clamping` | `Err("Chamfer failed: distance=60 does not fit …")`；`fallbacks()` 空 | 必须 Err |
+| 6 | `duplicate_union_returns_the_base_and_records_nothing` | 体积 400000.000000000，无 `Err`，`fallbacks()=[]` | 相对 1e-9 |
+| 7 | `the_bridge_preserves_volume_within_1e_9` | 解析 335999.999999999884 → OCCT 335381.946710584743（预算 335381.946710584452），**相对 8.678e-16** | <1e-9 |
+| 8 | `handles_never_collide_across_backends` | 解析 h=1 体积 1000；OCCT h=4 体积 399381.946710585；inertia `None`/`Some` | h1≠h2；体积 1e-12/1e-9 |
+| 9 | `read_step_returns_the_backend_that_actually_parsed_it` | 解析侧 `Err`（空实体）；OCCT 侧成功，体积 399381.946710585，`fallbacks()=[]` | 1e-9；归属 Occt |
+| 10 | `draft_extrude_never_silently_loses_draft` | draft=0 → 400000.000000000；draft=1.5° → 391724.832653100 = 闭式值 391724.832653100 | 闭式相对 1e-9；无 OCCT draft 记录 |
+| + | `export_snapshot_reports_the_real_volume_before_for_occt_handles`（裁决 C） | before=400000.000000000，after=399381.946710585，delta=−618.053289415 = after−before | before 相对 1e-12 |
+| + | `shell_goes_to_occt_first_on_an_analytic_base`（#13 成功路径） | 49792.000000000，OCCT 归属，base 仍 400000，`fallbacks()=[]` | 相对 1e-6 |
+| + | `transforms_follow_the_occt_handle`（#9/#10） | translate 后 399381.946710585、bbox_min x=999.9999999；mirror 后 399381.946710585 | 体积 1e-9；bbox 1e-5 |
+| + | `analytic_only_methods_fail_honestly_and_never_reach_occt`（#3/#4/#6–#8 失败纪律） | 3 条记录，from=to=Analytic，均 `BackendError`；feature 依次 `extrude_polygon`/`revolve_profile`/`extrude_polygon(draft)` | 不调 OCCT |
+| + | `auto_kernel_is_send_and_sync` | 编译期断言 | — |
+
+---
+
+## 7. ≈48 实测值（契约 D15.3 校验）
+
+契约 D15.3 预测值：`fallback_value_mm ≈ 48.02`（100×100×50 板、顶面 100 mm 边、请求 r=60；
+相邻面 bbox 最小非零维 = 50 → `max_safe = 49`，12 步二分 + ×0.98 自愈系数）。**实测：**
+
+```text
+T5 fillet_r60 fallback: requested_value_mm=60.000000000000 fallback_value_mm=48.013683593750
+reason=Requested fillet radius 60.00mm exceeds geometric wall/face span (49.00mm); binary-search degraded to 48.01mm
+suggested_code_patch=fillet(radius = 48.01mm)
+T5 fillet_r60 OCCT error = Fillet failed: radius=60 does not fit the local geometry on 1 edge(s): BRepFilletAPI_MakeFillet did not complete
+```
+
+- `48.013683593750` vs `48.02`：偏差 `0.00631640625` = **0.0132%**，远小于契约的 5% 阈值 →
+  **契约 D15.3 的 ≈48 成立，不需要回去改契约**。
+- 与解析代码的推导一致：二分收敛到 `49` 以下最近格点 `48.9938…`，再 ×0.98 → 48.01368359375。
+- 自愈结果体积 432478.921715770（500000 板被切掉 ≈67521），`watertight` 由解析实现保证。
+
+---
+
+## 8. `read_step` 实测算出是哪一侧
+
+测试 9 同一 payload（OCCT `write_step` 导出的 fillet STEP，含 `PCURVE`）分别给两侧：
+
+```text
+T5 read_step analytic side = Err: read_step: the analytic parser produced an empty solid
+(volume_mm3=0, faces=0); refusing to report a successful import (contract D9 decision 3)
+T5 read_step resolved on = Occt, volume=399381.946710585
+```
+
+→ **实测：解析侧失败（静默空实体被 D9 防线拒），OCCT 侧成功**；`AutoKernel::read_step` 返回
+`BackendRef::Occt` 句柄，`fallbacks()` 保持为空（D16 #20：入口不是降级）。
+
+---
+
+## 9. 门禁原始输出
+
+环境前缀（每个 shell 重设；**私有 target**，避免多 worktree 串产物）：
+
+```bash
+export PATH="/c/Users/zsfzr/.cargo/bin:$PATH"
+export TMP='G:\newcad\target\tmp' TEMP='G:\newcad\target\tmp'
+export OCCT_ROOT='G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD'
+export CARGO_TARGET_DIR=G:/newcad/target/t5-gates      # ★ 私有 target
+```
+
+### 9.1 `cargo fmt --all -- --check`
+
+```text
+FMT_CHECK_OK
+```
+
+### 9.2 clippy
+
+```text
+$ cargo clippy -j 2 -p aether-kernel -p aether-kernel-occt --all-targets -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 03s
+（EXIT=0，无任何 warning）
+```
+
+### 9.3 `cargo test -j 1 -p aether-kernel --features occt`
+
+完整原始日志：`G:/newcad/target/t5-gates/kernel_occt_tests_final.log`（`KERNEL_OCCT_EXIT=0`）。
+
+```text
+Running unittests src\lib.rs ... running 4 tests ... test result: ok. 4 passed; 0 failed
+Running tests\analytic_shell.rs ... running 3 ... ok. 3 passed; 0 failed
+Running tests\auto_kernel.rs ... running 15 ... ok. 15 passed; 0 failed
+Running tests\boolean_determinism.rs ... running 2 ... ok. 2 passed; 0 failed
+Running tests\brep_ssi_suite.rs ... running 13 ... ok. 13 passed; 0 failed
+Running tests\exact_boolean_multiaxis.rs ... running 12 ... ok. 12 passed; 0 failed
+Running tests\sdf_surface_nets.rs ... running 9 ... ok. 9 passed; 0 failed
+Running tests\shell_export_honesty.rs ... running 3 ... ok. 3 passed; 0 failed
+Running tests\step_ap242_roundtrip.rs ... running 5 ... ok. 5 passed; 0 failed
+合计 66 passed / 0 failed
+```
+
+### 9.4 `cargo test -j 1 --workspace`（默认构建，既有 178 必须全绿）
+
+完整原始日志：`G:/newcad/target/t5-gates/workspace_test_commit.log`（`WORKSPACE_TEST_EXIT=0`，无 `error:`
+行、无 `FAILED` 行）。聚合（与 T4 同方法：逐条 `test result:` 求和）：
+
+```text
+$ cargo test -j 1 --workspace
+...
+WORKSPACE_TEST_EXIT=0
+
+$ grep -E "^test result:" workspace_test_commit.log | awk -F'[ ;]' '{p+=$4; f+=$7; n+=1} END {print "suites="n, "passed="p, "failed="f}'
+suites=43 passed=236 failed=0
+```
+
+- **43 条 `test result:`** = 33 个测试目标 + 10 个 doc-test 段（0 test）。
+- **236 passed / 0 failed**。其中 `aether-kernel-occt` crate 合计 **58**（lib 6 + boolean_step 9 +
+  fatal_defects 8 + mesh_metadata 5 + primitives 3 + selector 23 + send_sync 2 + watertight 2），
+  **236 − 58 = 既有 178，全部绿**。
+- 任务书预估"总数 235"；实测 **236**（= 178 + 58）。差 1 是 `aether-kernel-occt` 在本 worktree HEAD
+  （含 T2m）的实际测试条数，与"既有 178 全绿"不矛盾（本任务没有改这些测试，一条没删、没 ignore、没放宽）。
+- 本任务新增的 `tests/auto_kernel.rs` 在**默认构建**下是 0 个测试（文件首行 `#![cfg(feature = "occt")]`），
+  原始行：
+
+```text
+     Running tests\auto_kernel.rs (G:/newcad/target/t5-gates\debug\deps\auto_kernel-db414a89994ff5a5.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+```
+
+代表性命中行（全绿，节选）：
+
+```text
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.69s   # aether-app lib
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.43s   # golden_cad_benchmarks
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.11s   # spec_parameterization_eval
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in …        # aether-assembly lib
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in …        # aether-kernel-occt selector
+...
+```
+
+### 9.5 裁决 A 验收：默认构建不拉 OCCT（契约 D14）
+
+```text
+$ cargo tree -p aether-kernel | grep -c cadrum
+0
+$ cargo tree -p aether-kernel | grep -c aether-kernel-occt
+0
+$ cargo tree -p aether-kernel --features occt | grep -c cadrum
+1
+```
+
+---
+
+## 10. 已知限制 / 留给后续任务
+
+1. **桥接中间 OCCT 句柄不回收**：`OcctKernel` 本阶段没有 delete API（写域禁止改
+   `aether-kernel-occt/**`），所以每次"解析 base 上的 OCCT-first 特征"会在 OCCT 句柄表里留下 1 个
+   AutoKernel 不可达的孤儿实体。**这是内存成本，不是正确性问题**（命名空间里没有它的 id）；
+   清理需要后续 `aether-kernel-occt` 任务加 `remove`。
+2. **#5 的"解析失败/降级 → OCCT 重做"成功路径无端到端夹具**：现有夹具的解析 exact boolean 都成功；
+   降级分支（`exact_brep.is_none()`）只有代码路径与契约论据，本阶段没有能稳定复现"解析降级"的公开
+   几何夹具。若 Lead 要负向对照，需要一个在解析侧必然降级、OCCT 侧可行的实体（可作 T6 的输入）。
+3. **#1/#2 的 OCCT 回退无夹具**：解析 `create_box`/`create_cylinder` 除退化输入外几乎不失败，
+   公开 API 下无法稳定构造"解析 Err 而 OCCT Ok"的输入；该分支由代码审阅 + 对称实现保证。
+4. **#13 回退分支（OCCT shell Err → 解析 shell）未能做成稳定夹具，故没有写测试**（代码路径已按
+   D16 #13 实现）。实测尝试：100×80×50 开顶盒、顶面 selector、t = 40/42/44/45/46/48 逐一探测
+   （原始输出如下），**没有任何一个 t 同时满足"OCCT 拒绝 + 解析接受"**：OCCT 在 t≥42 返回
+   `Err("changed nothing…")`，而解析在这些 t 也都 `Err("Shell offset thickness collapsed or inverted
+   solid interior")`；t≤40 时 OCCT 直接成功。所以"OCCT 失败回退解析"的公开夹具在本阶段无法稳定构造，
+   硬写只能要么伪造断言、要么用白盒改常量 —— 两者都违反纪律，故不写。成功路径（OCCT-first, 49792）
+   已测并计入 15 个测试。
+
+   ```text
+   DEBUG shell probe t=40: occt Ok volume=349629.62962962955
+   DEBUG shell probe t=40: analytic Err Shell offset thickness collapsed solid interior
+   DEBUG shell probe t=42: occt Err apply_shell: shell changed nothing; OCCT returned the original solid (thickness -42 mm, volume 400000.000000 mm^3)
+   DEBUG shell probe t=42: analytic Err Shell offset thickness collapsed or inverted solid interior
+   DEBUG shell probe t=44: occt Err (changed nothing) / analytic Err (collapsed or inverted)
+   DEBUG shell probe t=45: occt Err (changed nothing) / analytic Err (collapsed or inverted)
+   DEBUG shell probe t=46: occt Err (changed nothing) / analytic Err (collapsed or inverted)
+   DEBUG shell probe t=48: occt Err (changed nothing) / analytic Err (collapsed or inverted)
+   ```
+
+   若后续需要覆盖该分支，建议用 T6 的导出往返夹具或一个"圆柱孔抽壳"实体（OCCT 在多孔/薄壁件上更容易
+   拒绝），或改 `aether-kernel-occt` 的公开 API 以一个可控的故障注入点做单元测试。
+5. **`bool` 去重的判据是契约 D3.3 指定的"volume + bbox 相等"**（必要非充分）；不是"同一实体"的严格
+   证明，`OcctKernel` 的注释也这么写。本实现严格按契约执行，未加严。
+6. **`FallbackRecord` 的 `from == to` 形式**（仅解析方法失败）是本实现在枚举语义下的自洽选择，已在
+   §3 与代码文档写明；如果 Lead 希望换成别的表达，需要契约 D2 加变体（本任务不改契约）。
