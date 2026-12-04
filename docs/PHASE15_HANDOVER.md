@@ -110,8 +110,14 @@ git rev-parse --short HEAD && git status --porcelain && git branch --show-curren
 # 2) 准备 OCCT 预编译目录（473 MB，只需做一次；不进 git）
 mkdir -p /g/newcad/target/occt-prebuilt
 if [ ! -d /g/newcad/target/occt-prebuilt/occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD ]; then
-  cp -r /g/newcad/target/spike-occt/target/occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD \
-        /g/newcad/target/occt-prebuilt/
+  SRC=/g/newcad/target/spike-occt/target/occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD
+  if [ -d "$SRC" ]; then
+    cp -r "$SRC" /g/newcad/target/occt-prebuilt/
+  else
+    # 兜底：target/ 被清过时，让 cadrum 自己下载一次（37 MiB 包 → 解压 473 MB，本机约 24 min）。
+    # 下载完它会落在 $CARGO_TARGET_DIR/occt-8_0_1_rev4-*/，把它 cp 到 target/occt-prebuilt/ 即可。
+    echo "WARN: 没有预置 OCCT，T1 首次构建会慢约 24 分钟（正常，不是挂死）"
+  fi
 fi
 export OCCT_ROOT='G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD'
 du -sh "$OCCT_ROOT"     # 必须是 ~473M
