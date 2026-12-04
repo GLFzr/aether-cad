@@ -1,0 +1,340 @@
+# T4.5 证据日志 —— 用 T4 的真语义选择器替换 T3 的临时取边逻辑
+
+**日期**：2026-12-05
+**分支 / worktree**：`task/t4b` @ `G:\newcad\.worktrees\t4b`（基准 `113aa9c`，已含 T1/T2/T3/T4/T10a）
+**任务**：删除 `features.rs` 的 `TEMP-SELECTOR` 区块与 `topology::longest_top_edge_id`，
+让 `apply_fillet` / `apply_chamfer` 走 `selector::resolve_edges`，`apply_shell` 走面域解析。
+**契约**：D1（引用不逃出锁）/ D7.2（`Edge::id()` 只在同一 `Solid` 实例内有效）/
+D7.3（dense 1-based u32 映射）/ D15.5（空选择必须 `Err`）
+**计划 / 文档**：`docs/superpowers/plans/2026-12-03-phase15a-occt-kernel.md` 的 `## T4.5 brief`、
+`docs/PHASE15_HANDOVER.md` §7.7、`docs/evidence/plan_review/T3_REVIEW.md`「问题清单」第 2/4/6 条
+
+---
+
+## 0. 环境：私有 target（避免多 worktree 同名产物互相覆盖）
+
+```bash
+export PATH="/c/Users/zsfzr/.cargo/bin:$PATH"
+export TMP='G:\newcad\target\tmp' TEMP='G:\newcad\target\tmp'
+export OCCT_ROOT='G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD'
+export CARGO_TARGET_DIR=G:/newcad/target/t4b-gates    # ★ 私有 target
+cargo ... -j 1                                        # clippy 用 -j 2
+```
+
+私有目录首次冷编（含 cadrum / aws-lc-sys 等）耗时 **2m 02s**，之后增量 <1 min。全部命令 `-j 1`
+（clippy `-j 2`）。本任务全程只写 `G:\newcad\.worktrees\t4b`，未触碰主树。
+
+---
+
+## 1. TDD 第一步（RED）：新测试在临时逻辑下必须失败
+
+新增集成测试 `tests/fatal_defects.rs::the_same_base_with_two_selectors_picks_different_edges`：
+
+- base = `create_box(100, 80, 50)`（体积 400 000 mm³）；
+- **selector A**（4 条顶面边）：
+  `And([EdgeConvexity(Convex), WithinSphere{center:[50,40,50], radius_mm:52}])`
+  —— 盒的 12 条棱全为 `Convex`；`WithinSphere` 对**边**用 T4 的中点口径，顶面 4 条边的中点距
+  (50,40,50) 为 40/40/50/50 mm，其余 8 条边为 64.03 / 70.71 / 68.74 mm，故半径 52 恰好罩住 4 条；
+- **selector B**（1 条 80 mm 边）：
+  `And([EdgeParallel{axis:[0,1,0], angle_tol_deg:0.5}, WithinSphere{center:[0,40,50], radius_mm:10}])`
+  —— 只有 `(0,0,50)-(0,80,50)` 这条 Y 向边的中点落在 10 mm 球内；
+- 先用 `kernel.query_selector(base, …)` 断言 **A 选中 4 条、B 选中 1 条**（不盲猜），再分别
+  `apply_fillet(..., r=2)`，断言 `V_A > 2.0 * V_B`，并断言 `V_B` 等于解析值
+  `80*(r²−πr²/4) = 80*(4−π) = 68.672587713`。
+
+用**当前（临时逻辑）代码**跑该测试的原始输出：
+
+```
+$ cargo test -j 1 -p aether-kernel-occt --test fatal_defects \
+      the_same_base_with_two_selectors_picks_different_edges -- --nocapture
+   Compiling cadrum v0.9.2
+   ...
+     Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 02s
+     Running tests\fatal_defects.rs (G:/newcad/target/t4b-gates\debug\deps\fatal_defects-f1c17222e81de2ca.exe)
+
+running 1 test
+
+thread 'the_same_base_with_two_selectors_picks_different_edges' (44184) panicked at crates\aether-kernel-occt\tests\fatal_defects.rs:537:10:
+a 2 mm fillet on the four top edges of a 100x80x50 box must succeed: "TEMP-SELECTOR: the temporary edge filter does not evaluate EdgeConvexity(Convex); T4.5 replaces it with the real selector instead of guessing"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test the_same_base_with_two_selectors_picks_different_edges ... FAILED
+
+failures:
+    the_same_base_with_two_selectors_picks_different_edges
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p aether-kernel-occt --test fatal_defects`
+```
+
+**判读**：
+
+- 失败点落在 `apply_fillet` 里的临时求值器（`temp_resolve_edges` → `temp_eval_edge_predicate`），
+  即**生产路径根本没看 selector 的谓词语义**，只是把选择器挡回来；
+- 在该 panic 之前，两条 `query_selector` 断言（A=4 / B=1）**已经通过**——说明选择器本身是对的，
+  错的只是特征方法里的取边实现；
+- 完整源码的临时逻辑更严：它只接受"恰好命中 `temp_pick_top_min_x_edge` 那一条"的选择器，其它
+  一律 `Err`，因此 RED 的形态是 `Err` 而不是 `V_A == V_B`。两种形态都直接证明
+  "`apply_fillet` 的取边与调用方 selector 无关"（缺陷 S8）。替换后同一测试必须给出 V_A ≫ V_B。
+
+---
+
+## 2. 替换实现（写域：`features.rs`、`topology.rs`、`tests/fatal_defects.rs`）
+
+### 2.1 边：`apply_fillet` / `apply_chamfer` → `selector::resolve_edges`
+
+```rust
+let filleted = kernel.with_solid(base_handle, |solid| -> Result<Solid, String> {
+    let edge_ids = selector::resolve_edges(solid, selector)?;          // T4 的真选择器
+    let edges: Vec<&Edge> = solid.iter_edge()
+        .filter(|edge| edge_ids.contains(&edge.id())).collect();
+    if edges.len() != edge_ids.len() { /* stale 选择防线 → Err */ }
+    solid.fillet_edges(radius_mm, edges).map_err(|error| error.to_string())
+})??;
+```
+
+- **同一个 `with_solid` 闭包内**：`resolve_edges` 拿到的 `u64` 是 `Edge::id()`，立刻过滤出
+  `&Edge` 喂给 `fillet_edges` / `chamfer_edges`，引用不逃出借锁（D7.2 / D1）；
+- 空集由 `resolve_edges` 直接 `Err`（含 `"no edges"`），满足 D15.5；本文件保留的
+  `edges.len() != edge_ids.len()` 只处理"id 解析出来但已从该 Solid 消失"的第二种陈腐情况；
+- 域检查（必须是 `TopologyDomain::Edges`）也由 `resolve_edges` 承担，重复实现已删除。
+
+### 2.2 面：`apply_shell` → **新增**内部 `resolve_face_ids`（★ 新增能力，非 T4 交付）
+
+T4 只交付了 `pub fn resolve_edges`，**没有 `resolve_faces`**；`selector.rs` 里的 `EvalContext` /
+`Element` 是模块私有，`crate::selector` 之外无法复用。可复用的 `pub(crate)` 入口是
+`selector::query_selector(kernel, handle, &SemanticSelectorContract) -> Result<Vec<u32>, String>`
+——它正是 `GeometryKernelTrait::query_selector` 的实现（D7.3 的 dense 1-based id 视图）。
+
+因此在 `features.rs` 新增两个内部函数（**这是 T4.5 补的能力，不是 T4 的**）：
+
+```rust
+fn resolve_face_ids(kernel, handle, open_faces) -> Result<Vec<u32>, String> {
+    // 1) 域检查 TopologyDomain::Faces（query_selector 不检查域）
+    // 2) 复用 selector::query_selector 求值
+    // 3) D15.5：空集返回 Err（query_selector 自己会返回 Ok(vec![]) —— 这一点必须补）
+}
+
+fn faces_by_dense_id<'a>(solid: &'a Solid, dense_ids: &[u32]) -> Result<Vec<&'a Face>, String> {
+    // FaceIndex::from_solid 反查 u64，再按 dense-1 位置取 iter_face() 的 &Face，两侧交叉校验
+}
+```
+
+为什么是两段式而不是一个闭包：`OcctKernel::with_solid` 持的是 `std::sync::MutexGuard`
+（`lib.rs:122-124`，**不可重入**），闭包内再调 `with_solid` 会自锁；内核也没有暴露
+"接收 `&Solid` 的面域求值函数"（只有 `resolve_edges` 这一条边域路径），而修改 `selector.rs`
+越出本任务写域。安全性依据：`query_selector` 返回的是 dense id 而非 `TopoShape` 地址，
+`topology.rs` 文档明确该映射在"同一 handle、同一几何版本"内有效；两次借锁之间没有任何写句柄表
+的操作。此处的风险登记见 §8。
+
+`apply_shell` 的调用顺序变成：`resolve_face_ids`（借锁一次取 dense id）→ `with_solid`（同一
+Solid 实例内取 `&Face`、读体积/包围盒、`shell_core`）。外壳的 D4.3 静默 no-op 与 D4.2 包围盒
+两条不变量原样保留。
+
+### 2.3 删除清单
+
+- `features.rs`：整个 `TEMP-SELECTOR` 区块（**294 行**，含 **10 个** `temp_*` 函数：`temp_pick_top_min_x_edge`、
+  `temp_pick_top_face`、`temp_resolve_edges`、`temp_resolve_faces`、`temp_eval_edge_predicate`、
+  `temp_eval_face_predicate`、`temp_face_normal_parallel`、`temp_edge_parallel`、
+  `temp_point_to_edge_distance`、`temp_point_segment_distance`）；
+- `features.rs:34` 的 `POSITION_TOL_MM`（T3 审查第 4 条：删区块后会 `dead_code` → clippy `-D warnings` 失败）；
+  同时清理只被临时逻辑使用的 `SemanticPredicateContract` / `SurfaceKind` / `Tessellation` 导入；
+- `topology.rs`：`pub fn longest_top_edge_id` 整段（37 行）及其专用的 `Tessellation` 导入；
+  该函数在 `HEAD` 只在 `features.rs` 的临时逻辑里被引用，删除后全仓无残留（§3 grep 证明）。
+
+### 2.4 补回 T3 审查点名的两条
+
+- **审查第 2 条（`query_selector(...).len() == 1` 断言）**：加在 `fillet_is_a_true_arc` 里，
+  用的是同一个 `lengthwise_top_edge_selector([0,40,50])`：
+
+  ```rust
+  let selected = kernel.query_selector(base, &selector).expect(...);
+  assert_eq!(selected.len(), 1, "… must select exactly one edge (contract D7.3), got {selected:?}");
+  ```
+
+- **审查第 6 条（单元测试 C 不要误删、且要换成真选择器）**：`features.rs` 的单元测试 C 改名
+  `semantic_selector_finds_the_80_mm_top_edge_and_true_features_add_a_face`，取边改调
+  `crate::selector::resolve_edges(&solid, &selector)`，仍断言"恰好 1 条、端点 (0,0,50)-(0,80,50)、
+  长度 80 mm"以及真圆角/倒角各加 1 个面（6 → 7）。`features.rs` 的单元测试数量保持 **3 个**。
+
+---
+
+## 3. 出口判据（原始输出，均为空）
+
+```
+$ grep -rn "TEMP-SELECTOR\|longest_top_edge_id\|temp_pick\|temp_resolve\|FIXME" crates/aether-kernel-occt/src/
+（无输出）
+$ echo $?
+1
+
+$ grep -rn "TEMP" crates/aether-kernel-occt/src/ | grep -v "^Binary"
+（无输出）
+$ echo $?
+1
+
+$ grep -rn "TEMP\|longest_top_edge_id\|temp_pick\|temp_resolve" crates/aether-kernel-occt/
+（无输出）
+$ echo $?
+1
+```
+
+（注：`grep -n ... <目录>` 在 GNU grep 下会报 `Is a directory`，故实际用 `-rn`；语义等价。）
+
+---
+
+## 4. 新测试 PASS：同一 base、两个 selector、不同边集
+
+```
+$ cargo test -j 1 -p aether-kernel-occt -- --show-output
+     Running tests\fatal_defects.rs (...)
+running 8 tests
+...
+test the_same_base_with_two_selectors_picks_different_edges ... ok
+
+---- the_same_base_with_two_selectors_picks_different_edges stdout ----
+T4.5 two selectors: A=4 edges [2, 6, 10, 12] -> V_A=305.958794442 mm^3; B=1 edge [2] -> V_B=68.672587713 mm^3 (analytic 68.672587713); ratio=4.455
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+```
+
+| 选择器 | 选中边数（`query_selector` 断言 + 打印的 dense id） | r = 2 圆角切除体积 |
+|---|---|---|
+| A：`EdgeConvexity(Convex) ∧ WithinSphere([50,40,50], 52)` | **4** 条：dense id `[2, 6, 10, 12]`（顶面两条 100 mm + 两条 80 mm） | **V_A = 305.958794442 mm³** |
+| B：`EdgeParallel(Y, 0.5°) ∧ WithinSphere([0,40,50], 10)` | **1** 条：dense id `[2]`（80 mm 边 `(0,0,50)-(0,80,50)`） | **V_B = 68.672587713 mm³**（解析值 `80*(4−π)`，相对误差 < 1e-6） |
+
+`V_A / V_B = 4.455 > 2.0`，几何上自洽：A 选中的顶面环总长 `2×100 + 2×80 = 360 mm`，若四条边互不
+相交为 `360/80 × V_B = 4.5 × V_B = 309.03 mm³`；实际 305.96 mm³，差值来自四个角上两条圆角相接的
+重叠（每条边 r=2，角部重叠量级 ~0.7 mm³/角）。**替换前**（§1）该测试在 `apply_fillet` 处直接
+`Err`，因为临时逻辑根本不接受这个 selector。
+
+---
+
+## 5. T3 的 10 条断言仍全绿（逐条实测值）
+
+`cargo test -j 1 -p aether-kernel-occt`（原始 stdout，`-- --show-output`）：
+
+### 5.1 集成测试 `tests/fatal_defects.rs`（7 条 T3 + 1 条 T4.5 新增）
+
+| # | 测试 | 状态 | 实测值（原文） |
+|---|---|---|---|
+| 1 | `fillet_is_a_true_arc` | ok | `removed=618.053289415349 volume=399381.946710585 area=33778.530904626`（另：base 仍 400000、`warning=None`、新 handle；**新增** `query_selector(...).len()==1`） |
+| 2 | `fillet_r49_succeeds_and_r60_errors` | ok | `r49 volume=448474.099031727`；`r60 error=Fillet failed: radius=60 does not fit the local geometry on 1 edge(s): BRepFilletAPI_MakeFillet did not complete` |
+| 3 | `shell_is_inward_and_matches_the_analytic_volume` | ok | `volume=49792.000000000 bbox=[[-1e-7,-1e-7,-1e-7],[100.0000001,80.0000001,50.0000001]] area=50512.000000` |
+| 4 | `shell_that_changes_nothing_is_rejected` | ok | `error=apply_shell: shell changed nothing; OCCT returned the original solid (thickness -40 mm, volume 400000.000000 mm^3)` |
+| 5 | `empty_selector_is_an_error_not_a_silent_success` | ok | 三个特征都对空选择返回 `Err`：`apply_fillet`→ 含 `"no edge"`、`apply_chamfer`→ 含 `"no edge"`、`apply_shell`→ 含 `"no face"`；base 仍 400000（现在由真选择器产生这些文案） |
+| 6 | `chamfer_is_really_applied` | ok | `removed=640.000000000 volume=399360.000000000 area=33796.548339959` |
+| 7 | `inertia_is_about_world_origin_at_unit_density` | ok | `Ixx=1.186666666667e9 Iyy=1.666666666667e9 Izz=2.186666666667e9 translated_Iyy=4.416666666667e11` |
+
+### 5.2 `features.rs` 单元测试（3 条，全部保留）
+
+| # | 测试 | 状态 | 实测值（原文） |
+|---|---|---|---|
+| A | `sealed_box_shell_with_two_mm_is_a_closed_hollow_body` | ok | `T3 sealed shell -2: volume=64384.000000000 (expected 64384.000000000)` |
+| B | `sealed_box_shell_with_thirty_mm_collapses` | ok | `T3 sealed shell -30: Shell failed: thickness=-30 incompatible with the geometry, or self-intersecting offset (0 open face(s)): result contains no solid` |
+| C | `semantic_selector_finds_the_80_mm_top_edge_and_true_features_add_a_face` | ok | `T4.5 unit selector: edge ids [2781605752112] endpoints DVec3(0.0, 0.0, 50.0) -> DVec3(0.0, 80.0, 50.0) length 80.000000000 mm; faces 6 -> fillet 7 / chamfer 7` |
+
+**没有任何 T3 期望数字被放宽或改写**：618.053289415349 / 640 / 49792 / 64384 / 4.416666666667e11
+全部与 T3.log 一致（唯一改动是测试里取边的 selector 表达式本身，见 §2.4）。
+
+---
+
+## 6. 门禁原始输出
+
+```bash
+$ cargo fmt --all -- --check
+（无输出）
+exit 0
+
+$ cargo clippy -j 2 -p aether-kernel-occt --all-targets -- -D warnings
+    Checking aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\t4b\crates\aether-kernel-occt)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.85s
+exit 0
+```
+
+```bash
+$ cargo test -j 1 -p aether-kernel-occt
+     Running unittests src\lib.rs (...)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+     Running tests\boolean_step.rs (...)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+     Running tests\fatal_defects.rs (...)
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+     Running tests\primitives.rs (...)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+     Running tests\selector.rs (...)
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+     Running tests\send_sync.rs (...)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+     Running tests\watertight.rs (...)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+   Doc-tests aether_kernel_occt
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+exit 0                                # 合计 53 passed / 0 failed
+```
+
+```bash
+$ cargo test -j 1 --workspace
+（41 个测试套件）
+test result: ok. 13 passed; 0 failed; ...   （首套）
+...
+test result: ok. 6 passed; 0 failed; ...    （末套 aether-kernel-occt）
+exit 0
+$ grep -o 'test result: ok\. [0-9]* passed' workspace-test.log | awk '{s+=$4} END {print s}'
+231
+$ grep -c 'FAILED\|failures:' workspace-test.log
+0
+```
+
+**结论：workspace 231 passed / 0 failed / 41 suites，exit 0。**
+
+---
+
+## 7. 测试数量变化（只 +1，来自本任务新增的必需测试）
+
+| 口径 | HEAD（`113aa9c`） | 现在 | 变化 |
+|---|---|---|---|
+| `aether-kernel-occt` 包内执行数 | 52（lib 6 + 集成 46） | **53** | +1（新增 `the_same_base_with_two_selectors_picks_different_edges`） |
+| `features.rs` 单元测试 | 3 | **3** | 0（C 改名 + 改走真选择器，未删） |
+| workspace `#[test]` 声明数（`git grep`） | 240 | **241** | +1 |
+| workspace 执行数 | 230 | **231** | +1 |
+
+说明：Lead 交接里写的"既有 178 / 当前总数 206"与本次实测（231）不一致——按 `git grep` 统计，
+本 worktree 的**声明**测试是 240 条，实测执行 231 条（差额是 feature-gated / `#[ignore]` 等），
+`HEAD` 应为 230 条。本任务只新增 1 条测试，未删除任何既有测试。
+
+---
+
+## 8. 未做 / 风险登记
+
+1. **`resolve_face_ids` 是 T4.5 新增的能力**（§2.2）。T4 只交付边域 `resolve_edges`；本任务按
+   交接说明"若无面域解析函数则在 `features.rs` 里加内部实现"，复用了 `pub(crate) query_selector`
+   并补上 D15.5 的空集 `Err`。若 Lead 认为面域解析应归 `selector.rs`（T5 之后可能还要用），
+   建议在 T5 之前把这段上收成 `pub(crate) fn resolve_faces(&Solid, &SemanticSelectorContract)`。
+2. **`apply_shell` 的两段式借锁**（先 `query_selector` 再 `with_solid`）依赖"两次调用之间句柄表
+   不变"这一前提。当前所有调用点都是只读，成立；T5 的 `AutoKernel` 若在中间切换/释放句柄，需要
+   重新评估。
+3. **未改**：`src/selector.rs`、`src/lib.rs`、`src/mesh.rs`、`src/metrics.rs`、
+   `src/{boolean,io,primitives}.rs`、其它 crate、`docs/PHASE15_HANDOVER.md`、契约（均在写域外；
+   T2m 正在并行改 `mesh.rs`/`metrics.rs`，未碰）。
+4. 本任务**没有**放宽任何 T3 断言；测试里唯一允许改的 selector 表达式也**不需要**改——T3 的
+   `lengthwise_top_edge_selector`（`EdgeParallel(Y, 1°) ∧ WithinSphere(radius 45)`）本来就是按真
+   选择器语义设计的，替换后选中的仍是同一条 80 mm 边（§5.1 #1 实测 618.053289415349 不变）。
+
+---
+
+## 9. 交付物与提交
+
+- `crates/aether-kernel-occt/src/features.rs`：真选择器替换 + 面域解析（新增内部函数）+
+  TEMP 区块 / `POSITION_TOL_MM` 删除 + 单元测试 C 改走真选择器
+- `crates/aether-kernel-occt/src/topology.rs`：删除 `longest_top_edge_id` 及其专用导入
+- `crates/aether-kernel-occt/tests/fatal_defects.rs`：新增双 selector 测试；`fillet_is_a_true_arc`
+  补 `query_selector(...).len() == 1`
+- `docs/evidence/T4.5.log`：本文件
+
+commit message（本 log 与上述三个源文件在**同一个 commit** 里）：
+
+```
+refactor(kernel-occt): replace the temporary edge picker with the real selector
+```
+
+`git add` 只包含写域内的 4 个文件（未用 `git add -A`）。commit 短哈希与 `git show --stat`
+见交付给 Lead 的汇报（本文件无法包含自身 commit 的哈希）。

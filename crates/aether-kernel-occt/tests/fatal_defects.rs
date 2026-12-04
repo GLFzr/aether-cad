@@ -17,7 +17,9 @@
 //! untouched base (contract D15.5), a shell that changes nothing must be rejected (contract D4.3),
 //! and the base handle must stay valid after every feature (handle table, contract D1).
 
-use aether_contracts::{GeometryKernelTrait, SemanticPredicateContract, SemanticSelectorContract, TopologyDomain};
+use aether_contracts::{
+    EdgeConvexityTag, GeometryKernelTrait, SemanticPredicateContract, SemanticSelectorContract, TopologyDomain,
+};
 use aether_kernel_occt::OcctKernel;
 
 /// Relative tolerance for the two feature volumes (the analytic values are exact).
@@ -120,6 +122,17 @@ fn fillet_is_a_true_arc() {
     assert_rel_eq(before.volume_mm3, 400_000.0, 1e-12, "base box volume");
 
     let selector = lengthwise_top_edge_selector([0.0, 40.0, 50.0]);
+    // T4.5 (T3 review item 2): the selector must resolve to exactly one edge before the fillet
+    // consumes it. Without this the asserted 618.0532894154 mm^3 could be the removal of some
+    // other set of edges and still be "green".
+    let selected = kernel
+        .query_selector(base, &selector)
+        .expect("the edge selector must resolve on a 100x80x50 box");
+    assert_eq!(
+        selected.len(),
+        1,
+        "the 80 mm top-edge selector must select exactly one edge (contract D7.3), got {selected:?}"
+    );
     let (filleted, warning) = kernel
         .apply_fillet(base, &selector, 6.0, "fillet-r6")
         .expect("a 6 mm fillet on an 80 mm edge of a 100x80x50 box must succeed");
@@ -444,5 +457,128 @@ fn inertia_is_about_world_origin_at_unit_density() {
     eprintln!(
         "T3 inertia: Ixx={:.12e} Iyy={:.12e} Izz={:.12e} translated_Iyy={:.12e}",
         inertia[0][0], inertia[1][1], inertia[2][2], moved_inertia[1][1]
+    );
+}
+
+/// Selects **all four** edges of the top face of a 100 x 80 x 50 box.
+///
+/// Every edge of a box is convex (`EdgeConvexity(Convex)`, T4's two-sided probe), and
+/// `WithinSphere` runs on the edge midpoint. With its centre on the top-face centroid
+/// (50, 40, 50) and r = 52 mm, the midpoints inside the sphere are exactly the top ring:
+///
+/// | edge          | midpoint        | distance |
+/// |---------------|-----------------|----------|
+/// | top, along X  | (50, 0, 50)     | 40 mm    |
+/// | top, along X  | (50, 80, 50)    | 40 mm    |
+/// | top, along Y  | (0, 40, 50)     | 50 mm    |
+/// | top, along Y  | (100, 40, 50)   | 50 mm    |
+/// | bottom, along X | (50, 0, 0)    | 64.03 mm |
+/// | bottom, along Y | (0, 40, 0)    | 70.71 mm |
+/// | vertical      | (0, 0, 25)      | 68.74 mm |
+///
+/// so the 4 top edges are in and the other 8 are out. The test asserts the count with
+/// `query_selector` instead of trusting this table.
+fn top_face_ring_edge_selector() -> SemanticSelectorContract {
+    SemanticSelectorContract {
+        domain: TopologyDomain::Edges,
+        predicate: SemanticPredicateContract::And(vec![
+            SemanticPredicateContract::EdgeConvexity(EdgeConvexityTag::Convex),
+            SemanticPredicateContract::WithinSphere {
+                center: [50.0, 40.0, 50.0],
+                radius_mm: 52.0,
+            },
+        ]),
+    }
+}
+
+/// Selects exactly the one 80 mm top edge `(0, 0, 50) - (0, 80, 50)` of a 100 x 80 x 50 box:
+/// of the four Y-parallel edges only the one whose midpoint is `(0, 40, 50)` is inside the 10 mm
+/// sphere (the others sit 50 mm or more away).
+fn single_80_mm_top_edge_selector() -> SemanticSelectorContract {
+    SemanticSelectorContract {
+        domain: TopologyDomain::Edges,
+        predicate: SemanticPredicateContract::And(vec![
+            SemanticPredicateContract::EdgeParallel {
+                axis: [0.0, 1.0, 0.0],
+                angle_tol_deg: 0.5,
+            },
+            SemanticPredicateContract::WithinSphere {
+                center: [0.0, 40.0, 50.0],
+                radius_mm: 10.0,
+            },
+        ]),
+    }
+}
+
+#[test]
+fn the_same_base_with_two_selectors_picks_different_edges() {
+    // Closing defect S8: `apply_fillet` must consume the selector the caller passed, not a
+    // hard-wired edge. Two selectors over the **same base** must therefore remove different
+    // amounts of material: the four top edges together versus one of them.
+    //
+    // This is the OCCT kernel (`OcctKernel`), which has no `fallbacks()`; fallback bookkeeping
+    // belongs to `AutoKernel` (T5).
+    let kernel = OcctKernel::new();
+    let base = kernel.create_box(100.0, 80.0, 50.0, "box").unwrap();
+    let before = kernel.solid_metrics(base).unwrap();
+    assert_rel_eq(before.volume_mm3, 400_000.0, 1e-12, "base box volume");
+
+    // Contract D7.3: `query_selector` is the public view of what a selector resolves to, and the
+    // feature must consume that same set. Assert the counts before trusting either volume.
+    let ring_ids = kernel
+        .query_selector(base, &top_face_ring_edge_selector())
+        .expect("selector A must resolve on a 100x80x50 box");
+    let single_ids = kernel
+        .query_selector(base, &single_80_mm_top_edge_selector())
+        .expect("selector B must resolve on a 100x80x50 box");
+    assert_eq!(
+        ring_ids.len(),
+        4,
+        "selector A must select the four top-face edges (dense edge ids), got {ring_ids:?}"
+    );
+    assert_eq!(
+        single_ids.len(),
+        1,
+        "selector B must select exactly the one 80 mm top edge, got {single_ids:?}"
+    );
+
+    // A: r = 2 on all four top edges.
+    let (ring_fillet, ring_warning) = kernel
+        .apply_fillet(base, &top_face_ring_edge_selector(), 2.0, "fillet-top-ring")
+        .expect("a 2 mm fillet on the four top edges of a 100x80x50 box must succeed");
+    assert!(
+        ring_warning.is_none(),
+        "the OCCT backend never self-heals: success carries no warning (contract D15.1)"
+    );
+    let after_ring = kernel.solid_metrics(ring_fillet).unwrap();
+    let volume_a = before.volume_mm3 - after_ring.volume_mm3;
+
+    // B: r = 2 on the single 80 mm edge. One edge removes exactly L * (r^2 - pi*r^2/4).
+    let (single_fillet, _) = kernel
+        .apply_fillet(base, &single_80_mm_top_edge_selector(), 2.0, "fillet-one-edge")
+        .expect("a 2 mm fillet on one 80 mm edge of a 100x80x50 box must succeed");
+    let after_single = kernel.solid_metrics(single_fillet).unwrap();
+    let volume_b = before.volume_mm3 - after_single.volume_mm3;
+
+    let analytic_b = 80.0 * (2.0_f64.powi(2) - std::f64::consts::PI * 2.0_f64.powi(2) / 4.0);
+    assert_rel_eq(
+        volume_b,
+        analytic_b,
+        FEATURE_REL_TOL,
+        "V_B: one 80 mm edge with r=2 removes 80*(4 - pi) mm^3",
+    );
+    assert!(
+        volume_a > 2.0 * volume_b,
+        "the same base with a 4-edge selector removed V_A={volume_a:.9} mm^3 but with a 1-edge \
+         selector only V_B={volume_b:.9} mm^3; a ratio <= 2 means apply_fillet ignored the selector \
+         and filleted the same edge twice (defect S8)"
+    );
+
+    eprintln!(
+        "T4.5 two selectors: A={} edges {ring_ids:?} -> V_A={volume_a:.9} mm^3; \
+         B={} edge {single_ids:?} -> V_B={volume_b:.9} mm^3 (analytic {analytic_b:.9}); ratio={:.3}",
+        ring_ids.len(),
+        single_ids.len(),
+        volume_a / volume_b
     );
 }
