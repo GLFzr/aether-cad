@@ -1,0 +1,891 @@
+# T10b2 证据日志：纯解析构建验证 + OCCT 后端 CI
+
+- 日期：2026-12-05
+- worktree：`G:\newcad\.worktrees\t10b2`（分支 `task/t10b2`）
+- 基础 commit：`25da9b5`（`merge task/t55: route the workspace kernel through AutoKernel behind the occt feature`）
+- 任务书：`docs/PHASE15_HANDOVER.md` §7.13；计划 `2026-12-03-phase15a-occt-kernel.md` `## T10b2 brief`；
+  契约 **D13.2**（CI 的 OCCT 获取）、**D14**（后端显式 opt-in）
+- 写域（本任务只改这两个文件）：`.github/workflows/ci.yml`、`docs/evidence/T10b2.log`
+  —— **没有改任何 Rust 源码 / Cargo.toml / 契约 / 交接文档**
+- 本机：Windows + Rust 1.99.0 + `cargo -j 1` + 私有 `CARGO_TARGET_DIR=G:/newcad/target/t10b2-gates`（按 §12b 避免共享 target 互相覆盖）
+  `OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD`
+- **本机不是 ubuntu runner，CI 从未实跑**：本 worktree 没有配置 git remote（§8 #1），
+  workflow 本身也只在 push/PR 到 master/main 时触发。本日志只有"本机等价验证 + 静态/结构级核对"，
+  未验证项逐条列在 §8。**没有任何"CI 已跑通"的声明。**
+
+---
+
+## 0. 结论摘要
+
+| # | 结论 | 证据 |
+|---|---|---|
+| 1 | 任务书要求的 5 条本机验收命令**全部通过** | §2 |
+| 2 | `--features occt` 的 CI 命令：kernel/occt crate **124 passed / 0 failed**；app 在当前 commit 有 **2 个 pre-existing 红点**（T6.5 归属，非本任务引入） | §3 |
+| 3 | `ci.yml` 改动是**纯插入**（135 insertions / 0 deletions）：既有 `rust-check` 只插入 OCCT 准备步骤，**fmt/clippy/test 三条命令一字未改**；新增 `occt-check` job（8 steps） | §4 |
+| 4 | YAML 自检：PyYAML 6.0.4 解析通过；12 个 `run` 块全部 `bash -n` 通过；0 tab；`Swatinem/rust-cache` 全文仍只有 1 处 | §5 |
+| 5 | Linux 预编译 asset 身份/结构本机核对：下载字节数 21,748,928 与 sha256 与 GitHub Release API **逐字节一致**；tar 只有 1 个顶层目录，`--strip-components=1` 后 `include/opencascade` + 20 个静态库 + `OCCT-8_0_1` + `share/doc` 齐全 | §6 |
+| 6 | **未验证**：ubuntu runner 上真实下载/解压/cadrum C++ 编译/静态链接/`cargo test`、GitHub Actions 语义、cache 命中/回源两条路径、90 min timeout 是否够 | §8 |
+
+---
+
+## 1. 门禁口径与环境
+
+### 1.1 环境前缀（每条命令都带）
+
+```bash
+export PATH="/c/Users/zsfzr/.cargo/bin:$PATH"
+export TMP='G:\newcad\target\tmp'; export TEMP='G:\newcad\target\tmp'
+export OCCT_ROOT='G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD'
+export CARGO_TARGET_DIR=G:/newcad/target/t10b2-gates   # 私有 target（§12b：共享 target 会被并行 worktree 覆盖）
+cargo -j 1
+```
+
+### 1.2 计数命令的坑（`grep -c` 退出码）
+
+`grep -c` 在计数为 0 时**退出码是 1**，所以任务书要求写成 `test "$(cargo tree … | grep -c cadrum || true)" -eq 0`。
+本日志 §2.3 会看到：默认树 `count=0 / grep_exit=1` 是**预期成功形态**，`--features occt` 树 `count=1 / grep_exit=0`。
+
+---
+
+## 2. 本机验收（任务书 5 条命令，真跑，不是"只在 CI 跑"）
+
+### 2.1 运行方式
+
+一次性脚本（真实捕获，非拼贴）：`G:/newcad/target/tmp/t10b2_accept.sh`，
+输出同时写 `G:/newcad/target/tmp/t10b2_raw.txt`。执行时 `CARGO_TARGET_DIR=G:/newcad/target/t10b2-gates` 是**冷目录**，
+所以下面两条 `cargo build` 是真实全量编译（分别 2m57s / 4m21s），不是缓存命中。
+
+### 2.2 五条命令的原始输出（完整，一次运行）
+
+```text
+===== ENV =====
+PWD=/g/newcad/.worktrees/t10b2
+OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD
+CARGO_TARGET_DIR=G:/newcad/target/t10b2-gates
+cargo 1.99.0 (5f94df478 2026-08-27)
+rustc 1.99.0 (b940084d7 2026-09-28)
+
+===== CMD1: cargo build -j 1 -p aether-app --no-default-features =====
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling syn v2.0.119
+   Compiling syn v3.0.10
+   Compiling autocfg v1.5.1
+   Compiling libm v0.2.16
+   Compiling windows-link v0.2.1
+   Compiling num-traits v0.2.19
+   Compiling bytemuck_derive v1.12.1
+   Compiling cfg-if v1.0.5
+   Compiling bytemuck v1.25.2
+   Compiling cfg_aliases v0.2.2
+   Compiling serde_core v1.0.229
+   Compiling foldhash v0.2.0
+   Compiling log v0.4.35
+   Compiling equivalent v1.0.3
+   Compiling serde v1.0.229
+   Compiling thiserror v2.0.21
+   Compiling hashbrown v0.17.2
+   Compiling windows-result v0.4.1
+   Compiling windows-strings v0.5.1
+   Compiling thiserror-impl v2.0.21
+   Compiling serde_derive v1.0.229
+   Compiling windows-interface v0.59.3
+   Compiling windows-implement v0.60.2
+   Compiling khronos_api v3.1.0
+   Compiling windows-core v0.62.2
+   Compiling indexmap v2.14.2
+   Compiling bitflags v2.13.2
+   Compiling paste v1.0.15
+   Compiling unicode-width v0.1.14
+   Compiling rustc-hash v1.1.0
+   Compiling zmij v1.0.23
+   Compiling zerocopy v0.8.66
+   Compiling safe_arch v0.7.4
+   Compiling matrixmultiply v0.3.11
+   Compiling zerocopy-derive v0.8.66
+   Compiling crc32fast v1.5.6
+   Compiling xml-rs v0.8.29
+   Compiling serde_json v1.0.154
+   Compiling gl_generator v0.14.0
+   Compiling wide v0.7.33
+   Compiling naga-types v30.0.2
+   Compiling num-complex v0.4.6
+   Compiling naga v30.0.2
+   Compiling approx v0.5.1
+   Compiling num-integer v0.1.47
+   Compiling windows-threading v0.2.1
+   Compiling libloading v0.8.9
+   Compiling rawpointer v0.2.1
+   Compiling parking_lot_core v0.9.12
+   Compiling memchr v2.8.3
+   Compiling ash v0.38.0+1.3.281
+   Compiling itoa v1.0.19
+   Compiling bit-vec v0.9.1
+   Compiling libc v0.2.191
+   Compiling bit-set v0.10.0
+   Compiling windows-future v0.3.2
+   Compiling num-rational v0.4.2
+   Compiling simba v0.9.1
+   Compiling half v2.7.1
+   Compiling glutin_wgl_sys v0.6.1
+   Compiling codespan-reporting v0.13.1
+   Compiling spirv v0.4.0+sdk-1.4.341.0
+   Compiling windows-collections v0.3.2
+   Compiling windows-numerics v0.3.1
+   Compiling nalgebra-macros v0.2.2
+   Compiling raw-window-handle v0.6.2
+   Compiling khronos-egl v6.0.0
+   Compiling scopeguard v1.2.0
+   Compiling static_assertions v1.1.0
+   Compiling once_cell v1.21.4
+   Compiling arrayvec v0.7.9
+   Compiling crossbeam-utils v0.8.23
+   Compiling smallvec v1.16.6
+   Compiling typenum v1.20.1
+   Compiling allocator-api2 v0.2.22
+   Compiling hashbrown v0.16.1
+   Compiling nalgebra v0.33.3
+   Compiling wgpu-types v30.0.2
+   Compiling lock_api v0.4.14
+   Compiling windows v0.62.2
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\t10b2\crates\aether-contracts)
+   Compiling wgpu-hal v30.0.2
+   Compiling simd-adler32 v0.3.10
+   Compiling presser v0.3.1
+   Compiling crossbeam-epoch v0.9.21
+   Compiling gpu-allocator v0.28.0
+   Compiling parking_lot v0.12.5
+   Compiling wgpu-naga-bridge v30.0.2
+   Compiling ordered-float v5.5.1
+   Compiling windows-sys v0.61.2
+   Compiling adler2 v2.0.1
+   Compiling range-alloc v0.1.5
+   Compiling profiling v1.0.18
+   Compiling crossbeam-deque v0.8.8
+   Compiling glow v0.17.0
+   Compiling renderdoc-sys v1.1.0
+   Compiling winapi-util v0.1.11
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\t10b2\crates\aether-math)
+   Compiling wgpu-core v30.0.2
+   Compiling rayon-core v1.13.0
+   Compiling thiserror v1.0.69
+   Compiling litrs v1.1.0
+   Compiling document-features v0.2.12
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\t10b2\crates\aether-kernel)
+   Compiling termcolor v1.4.1
+   Compiling wgpu-core-deps-windows-linux-android v30.0.2
+   Compiling miniz_oxide v0.9.1
+   Compiling wgpu v30.0.2
+   Compiling thiserror-impl v1.0.69
+   Compiling bit-vec v0.6.3
+   Compiling bit-set v0.5.3
+   Compiling flate2 v1.1.11
+   Compiling codespan-reporting v0.11.1
+   Compiling miniz_oxide v0.8.9
+   Compiling fdeflate v0.3.7
+   Compiling hexf-parse v0.2.1
+   Compiling unicode-xid v0.2.6
+   Compiling either v1.19.0
+   Compiling bitflags v1.3.2
+   Compiling png v0.17.16
+   Compiling rayon v1.12.0
+   Compiling naga v0.19.2
+   Compiling aether-render v0.1.0 (G:\newcad\.worktrees\t10b2\crates\aether-render)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\t10b2\crates\aether-assembly)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\t10b2\crates\aether-lang)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\t10b2\crates\aether-decompiler)
+   Compiling base64 v0.22.1
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\t10b2\crates\aether-mcp)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\t10b2\crates\aether-app)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2m 57s
+EXIT=0
+
+===== CMD2: test "$(cargo tree -p aether-app --no-default-features | grep -c cadrum || true)" -eq 0 =====
+cargo_tree_grep_count=0
+PURE_ANALYTIC_OK
+EXIT=0
+
+===== CMD3: cargo build -j 1 -p aether-app --features occt =====
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling syn v3.0.10
+   Compiling getrandom v0.4.3
+   Compiling syn v2.0.119
+   Compiling jobserver v0.1.35
+   Compiling find-msvc-tools v0.1.17
+   Compiling shlex v2.0.1
+   Compiling cc v1.13.0
+   Compiling bytemuck_derive v1.12.1
+   Compiling foldhash v0.2.0
+   Compiling bytemuck v1.25.2
+   Compiling cmake v0.1.58
+   Compiling dunce v1.0.5
+   Compiling fs_extra v1.3.0
+   Compiling aws-lc-sys v0.47.0
+   Compiling zeroize v1.9.2
+   Compiling aws-lc-rs v1.19.0
+   Compiling typenum v1.20.1
+   Compiling hybrid-array v0.4.15
+   Compiling rustls-pki-types v1.16.0
+   Compiling serde_derive v1.0.229
+   Compiling hashbrown v0.17.2
+   Compiling indexmap v2.14.2
+   Compiling serde v1.0.229
+   Compiling crypto-common v0.2.2
+   Compiling block-buffer v0.12.1
+   Compiling link-cplusplus v1.0.12
+   Compiling windows-interface v0.59.3
+   Compiling windows-implement v0.60.2
+   Compiling thiserror-impl v2.0.21
+   Compiling scratch v1.0.9
+   Compiling rustls v0.23.48
+   Compiling filetime v0.2.30
+   Compiling untrusted v0.9.0
+   Compiling const-oid v0.10.3
+   Compiling digest v0.11.3
+   Compiling rustls-webpki v0.103.17
+   Compiling thiserror v2.0.21
+   Compiling windows-core v0.62.2
+   Compiling cxxbridge-flags v1.0.205
+   Compiling cpufeatures v0.3.1
+   Compiling subtle v2.6.1
+   Compiling sha2 v0.11.3
+   Compiling cxx v1.0.205
+   Compiling webpki-roots v1.0.12
+   Compiling codespan-reporting v0.13.1
+   Compiling same-file v1.0.6
+   Compiling safe_arch v0.7.4
+   Compiling zerocopy-derive v0.8.66
+   Compiling zerocopy v0.8.66
+   Compiling wide v0.7.33
+   Compiling walkdir v2.5.1
+   Compiling cxx-build v1.0.205
+   Compiling minreq v3.0.0
+   Compiling tar v0.4.46
+   Compiling lzma-rust2 v0.25.0
+   Compiling naga-types v30.0.2
+   Compiling num-complex v0.4.6
+   Compiling strict-num v0.1.1
+   Compiling arrayref v0.3.9
+   Compiling tiny-skia-path v0.11.4
+   Compiling windows-future v0.3.2
+   Compiling simba v0.9.1
+   Compiling cadrum v0.9.2
+   Compiling half v2.7.1
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\t10b2\crates\aether-contracts)
+   Compiling windows-numerics v0.3.1
+   Compiling windows-collections v0.3.2
+   Compiling cxxbridge-macro v1.0.205
+   Compiling nalgebra-macros v0.2.2
+   Compiling nalgebra v0.33.3
+   Compiling hashbrown v0.16.1
+   Compiling wgpu-types v30.0.2
+   Compiling naga v30.0.2
+   Compiling windows v0.62.2
+   Compiling tiny-skia v0.11.4
+   Compiling glam v0.34.3
+   Compiling gpu-allocator v0.28.0
+   Compiling wgpu-naga-bridge v30.0.2
+   Compiling wgpu-hal v30.0.2
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\t10b2\crates\aether-kernel-occt)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\t10b2\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\t10b2\crates\aether-kernel)
+   Compiling wgpu-core-deps-windows-linux-android v30.0.2
+   Compiling thiserror-impl v1.0.69
+   Compiling thiserror v1.0.69
+   Compiling wgpu-core v30.0.2
+   Compiling naga v0.19.2
+   Compiling wgpu v30.0.2
+   Compiling aether-render v0.1.0 (G:\newcad\.worktrees\t10b2\crates\aether-render)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\t10b2\crates\aether-lang)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\t10b2\crates\aether-decompiler)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\t10b2\crates\aether-assembly)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\t10b2\crates\aether-mcp)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\t10b2\crates\aether-app)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4m 21s
+EXIT=0
+
+===== CMD4: cargo tree -p aether-app | grep -c cadrum =====
+count=0
+grep_exit=0
+
+===== CMD5: cargo tree -p aether-app --features occt | grep -c cadrum =====
+count=1
+grep_exit=1
+
+===== DONE =====```
+
+### 2.3 CMD4 / CMD5 的 `grep -c` 退出码复核（补充）
+
+§2.2 里有两行 `grep_exit=` 是我的捕获脚本**标签写错了**：`GC=$(… | grep -c cadrum)` 这个赋值把
+**stdout（计数）** 存进了 `GC`，打印出来的是 count 而不是退出码。计数本身是对的，但退出码必须单独跑一次。
+下面这段才是权威的 exit code：
+
+```text
+$ cargo tree -p aether-app | grep -c cadrum
+0
+EXIT=1
+$ cargo tree -p aether-app --features occt | grep -c cadrum
+1
+EXIT=0```
+
+结论：`cargo tree -p aether-app | grep -c cadrum` → **count=0, exit 1**（无匹配，符合预期）；
+`cargo tree -p aether-app --features occt | grep -c cadrum` → **count=1, exit 0**。5 条命令全部满足任务书要求。
+
+---
+
+## 3. CI 测试命令的本机等价验证（Windows + OCCT，**不是 ubuntu**）
+
+CI 的新 job 要跑的两条命令，在本机用同一 `CARGO_TARGET_DIR` / `OCCT_ROOT` / `-j 1` 真跑。
+原始捕获：`G:/newcad/target/tmp/t10b2_ci_tests.txt`（353 行）。
+
+### 3.1 CI-CMD1：`cargo test -j 1 -p aether-kernel -p aether-kernel-occt --features occt`
+
+```text
+===== CI-CMD1: cargo test -j 1 -p aether-kernel -p aether-kernel-occt --features occt =====
+     Running unittests src\lib.rs (G:/newcad/target/t10b2-gates\debug\deps\aether_kernel-58ca6ebce40a30c5.exe)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.54s
+     Running tests\analytic_shell.rs (G:/newcad/target/t10b2-gates\debug\deps\analytic_shell-fb8e74dd0e917ef8.exe)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+     Running tests\auto_kernel.rs (G:/newcad/target/t10b2-gates\debug\deps\auto_kernel-245677565dddce17.exe)
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+     Running tests\boolean_determinism.rs (G:/newcad/target/t10b2-gates\debug\deps\boolean_determinism-6b57243a5521d66f.exe)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+     Running tests\brep_ssi_suite.rs (G:/newcad/target/t10b2-gates\debug\deps\brep_ssi_suite-e18704c94a7fe220.exe)
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.97s
+     Running tests\exact_boolean_multiaxis.rs (G:/newcad/target/t10b2-gates\debug\deps\exact_boolean_multiaxis-d691a45c87e1dab3.exe)
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.73s
+     Running tests\sdf_surface_nets.rs (G:/newcad/target/t10b2-gates\debug\deps\sdf_surface_nets-643819d125418ccd.exe)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+     Running tests\shell_export_honesty.rs (G:/newcad/target/t10b2-gates\debug\deps\shell_export_honesty-27e72f86abe4dbe2.exe)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests\step_ap242_roundtrip.rs (G:/newcad/target/t10b2-gates\debug\deps\step_ap242_roundtrip-2f789c79acd32315.exe)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+     Running unittests src\lib.rs (G:/newcad/target/t10b2-gates\debug\deps\aether_kernel_occt-c5bbf4f995b2bf30.exe)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+     Running tests\boolean_step.rs (G:/newcad/target/t10b2-gates\debug\deps\boolean_step-108709356d6fc371.exe)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests\fatal_defects.rs (G:/newcad/target/t10b2-gates\debug\deps\fatal_defects-f1c17222e81de2ca.exe)
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+     Running tests\mesh_metadata.rs (G:/newcad/target/t10b2-gates\debug\deps\mesh_metadata-fcb3d8a4bdc1c524.exe)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests\primitives.rs (G:/newcad/target/t10b2-gates\debug\deps\primitives-88b234c23b9acebc.exe)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests\selector.rs (G:/newcad/target/t10b2-gates\debug\deps\selector-98b005cd7c691ed1.exe)
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+     Running tests\send_sync.rs (G:/newcad/target/t10b2-gates\debug\deps\send_sync-6bc0948dbd52816a.exe)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests\watertight.rs (G:/newcad/target/t10b2-gates\debug\deps\watertight-3ca31ed0df5b9189.exe)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+EXIT=0
+```
+
+**124 passed / 0 failed**（= `aether-kernel` 66 + `aether-kernel-occt` 58；与 T10b1.log §4.3 的
+66、以及 T10b1.log §3.4 的 58 逐项一致）。
+
+### 3.2 CI-CMD2：`cargo test -j 1 -p aether-app --features occt`
+
+这条**在当前 commit（`25da9b5`）上不是全绿**。CI 的这条命令（不带 `--no-fail-fast`）在第一个红 target 就中止：
+
+```text
+===== CI-CMD2: cargo test -j 1 -p aether-app --features occt =====
+     Running unittests src\lib.rs (G:/newcad/target/t10b2-gates\debug\deps\aether_app-aa06803971ce893f.exe)
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.68s
+     Running unittests src\main.rs (G:/newcad/target/t10b2-gates\debug\deps\aether_app-f6e8fce32e33e333.exe)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests\capability_boundary_eval.rs (G:/newcad/target/t10b2-gates\debug\deps\capability_boundary_eval-ae1708aee0e49725.exe)
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.81s
+EXIT=101
+```
+
+失败详情（`crates/aether-app/tests/capability_boundary_eval.rs:832`）：
+
+```text
+failures:
+
+---- run_capability_and_boundary_evaluation stdout ----
+PROBE_JSON:{"boundary_note":"Vertical through-cylinder on planar face uses Dual-Domain exact SSI -> true CYLINDRICAL_SURFACE + InnerLoop","domain":"Exact B-Rep & Booleans","id":"T1.1","metric":"vol=377380.53mm3 (err=0.0000%), verts=88, exact_cyl=true, 5.78ms","status":"PASS"}
+PROBE_JSON:{"boundary_note":"Blind cylinder bore inserts 1 InnerLoop + Cylindrical wall + Floor Plane cap (8 exact faces)","domain":"Exact B-Rep & Booleans","id":"T1.2","metric":"vol=390575.22mm3, exact_faces=8, watertight=true","status":"PASS"}
+PROBE_JSON:{"boundary_note":"45-deg tilted plane-cylinder SSI emits exact Ellipse InnerLoops + cylindrical bore wall (7 exact faces) exported to AP242 ELLIPSE","domain":"Exact B-Rep & Booleans","id":"T1.3","metric":"vol=385782.78mm3, watertight=true, mesh_verts=157, exact_faces=7, has_ELLIPSE=true, 11.24ms","status":"PASS"}
+PROBE_JSON:{"boundary_note":"Intersecting orthogonal bores solve 4D Cyl-Cyl saddle SSI into B_SPLINE_CURVE_WITH_KNOTS loops across 9+ exact NURBS/analytical faces","domain":"Exact B-Rep & Booleans","id":"T1.4","metric":"vol=361805.52mm3, watertight=true, exact_faces=9, mesh_verts=421, bspline_ssi=true, 50.78ms","status":"PASS"}
+PROBE_JSON:{"boundary_note":"Exact B-Rep preserves all hole faces (6+N); hole-bridging tessellation exhibits superlinear O(N^2.4) scaling and falls back to non-manifold BSP above ~21 holes (Phase 2 target)","domain":"Exact B-Rep & Booleans","id":"T1.5_12","metric":"holes=12, vol=787936.3mm3 (err=0.000%), mesh_verts=968, exact_faces=18, wt=true, 699.6ms","status":"PASS"}
+PROBE_JSON:{"boundary_note":"Exact B-Rep preserves all hole faces (6+N); hole-bridging tessellation exhibits superlinear O(N^2.4) scaling and falls back to non-manifold BSP above ~21 holes (Phase 2 target)","domain":"Exact B-Rep & Booleans","id":"T1.5_24","metric":"holes=24, vol=775872.6mm3 (err=0.000%), mesh_verts=1928, exact_faces=30, wt=true, 6241.2ms","status":"PASS"}
+PROBE_JSON:{"boundary_note":"Exact B-Rep + tessellator resolve R=0.05mm bore with volume within 0.01 mm^3","domain":"Exact B-Rep & Booleans","id":"T1.6","metric":"R=0.05mm bore vol=99.9921mm3, watertight=true","status":"PASS"}
+PROBE_JSON:{"boundary_note":"2-facet prism cutters physically remove corner material cleanly on planar outer edges (full rolling-ball NURBS trim queued for Phase 5)","domain":"Fillet, Chamfer & Shell","id":"T2.1","metric":"R=3mm vol=399067.75mm3 (delta=-932.25), watertight=true, faces=10, 1.1ms","status":"PASS"}
+Watertight warning on 'over_fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=43312.31, 10 faces, 144 verts
+Watertight warning on 'over_fillet': tri_boundary=4, tri_non_manifold=0, tri_misoriented=0, poly_boundary=4, poly_non_manifold=0, signed_vol=42837.48, 11 faces, 201 verts
+PROBE_JSON:{"boundary_note":"12-step binary search caps radius below min adjacent face span (<6mm) with SelfHealingWarningContract","domain":"Fillet, Chamfer & Shell","id":"T2.2","metric":"requested=15mm -> fallback=5.76mm, watertight=true","status":"PASS"}
+PROBE_JSON:{"boundary_note":"Chamfer, single-cavity shell & bore-sleeved holed-solid shelling (r + thickness boss) execute watertightly while over-thick collapse (>= min half-span) is rejected","domain":"Fillet, Chamfer & Shell","id":"T2.3","metric":"chamfer_vol=398895.8, shell_3mm_vol=73068.0 (wt=true), overthick_45_err=true, holed_shell_vol=83627.3 (wt=true)","status":"PASS"}
+PROBE_JSON:{"boundary_note":"40-segment revolve achieves ~0.41% polygonal chord error & supports sectoral partial revolutions (<360 deg)","domain":"Features (Revolve/Sweep/Loft)","id":"T3.1","metric":"rev360 vol=28274.3mm3 (chord err=0.00%), rev120 vol=9424.8mm3, exact_brep=true","status":"PASS"}
+PROBE_JSON:{"boundary_note":"Parallel-transport sweep & matched/heterogeneous-ring lofts (auto arc-length resampled) emit watertight B-Spline ExactManifoldSolidBRep","domain":"Features (Revolve/Sweep/Loft)","id":"T3.2","metric":"sweep_vol=6698.9 (wt=true), loft_4to4_vol=1960.0 (wt=true), loft_4to8_vol=869.7 (wt=true, exact=true)","status":"PASS"}
+PROBE_JSON:{"boundary_note":"LM+SVD solver classifies Converged/OverConstrained/UnderConstrained & solves nonlinear TangentLineCircle; DSL sketch{} omits Circle/Tangent tokens","domain":"2D Sketch Solver","id":"T4.1","metric":"rect=Converged(iters=3, dof=0, res=1.4e-14), over=OverConstrained(conflicts=[4, 6]), under=UnderConstrained(dof=1), tan=UnderConstrained(y=30.000)","status":"PASS"}
+PROBE_JSON:{"boundary_note":"NURBS G3 seam, rolling-ball fillet strip & Zebra reflection evaluator achieve <1e-6mm/<0.005deg continuity; Gyroid SDF runs up to 48^3 resolution","domain":"Class-A NURBS & SDF Lattice","id":"T5.1","metric":"G0_gap=0.00e0mm, G1_ang=0.0000deg, zebra_g2=true, rb_fillet=7x9 | Gyroid@16: 9364tris (8.6ms), Gyroid@48: 207888tris (182.8ms)","status":"PASS"}
+PROBE_JSON:{"boundary_note":"SE(3) assembly mates & clash/BOM pass cleanly; SheetMetal3DPart builds watertight 3D curved bend knuckles & punched holes paired with DIN K-factor DXF unfold","domain":"Assemblies, Sheetmetal & HLR","id":"T6.1","metric":"3part_mates_conv=true (res=9.6e-5, iters=21), sm_3d_wt=true (bbox_z=27.0mm, unfold_bends=1), hlr_dxf_circles=1, sec_svg=1844B","status":"PASS"}
+PROBE_JSON:{"boundary_note":"Gruebler planar DOF & 360-step clash sweep operate in sub-millisecond time","domain":"Assemblies, Sheetmetal & HLR","id":"T6.2","metric":"crank_slider_steps=360, dof_planar=1, stroke=80.00mm, clashes=0","status":"PASS"}
+
+thread 'run_capability_and_boundary_evaluation' (73912) panicked at crates\aether-app\tests\capability_boundary_eval.rs:832:71:
+range end index 64 out of range for slice of length 30
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    run_capability_and_boundary_evaluation
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.81s
+
+error: test failed, to rerun pass `-p aether-app --test capability_boundary_eval`
+```
+
+为看清全貌，又跑了一次 `--no-fail-fast`（同样环境；捕获 `t10b2_app_occt_all.txt`）：
+
+```text
+===== cargo test -j 1 -p aether-app --features occt --no-fail-fast =====
+     Running unittests src\lib.rs (G:/newcad/target/t10b2-gates\debug\deps\aether_app-aa06803971ce893f.exe)
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.69s
+     Running unittests src\main.rs (G:/newcad/target/t10b2-gates\debug\deps\aether_app-f6e8fce32e33e333.exe)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests\capability_boundary_eval.rs (G:/newcad/target/t10b2-gates\debug\deps\capability_boundary_eval-ae1708aee0e49725.exe)
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.60s
+error: test failed, to rerun pass `-p aether-app --test capability_boundary_eval`
+     Running tests\catia_volume_regression.rs (G:/newcad/target/t10b2-gates\debug\deps\catia_volume_regression-4b72bc14723498ed.exe)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests\chassis_boundary_eval.rs (G:/newcad/target/t10b2-gates\debug\deps\chassis_boundary_eval-4111b838f6bb3c30.exe)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 29.97s
+     Running tests\export_roundtrip_gate.rs (G:/newcad/target/t10b2-gates\debug\deps\export_roundtrip_gate-54515d5129b45581.exe)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+     Running tests\golden_cad_benchmarks.rs (G:/newcad/target/t10b2-gates\debug\deps\golden_cad_benchmarks-a2ebc66440b383be.exe)
+test result: FAILED. 10 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+error: test failed, to rerun pass `-p aether-app --test golden_cad_benchmarks`
+     Running tests\industrial_stp_export_verification.rs (G:/newcad/target/t10b2-gates\debug\deps\industrial_stp_export_verification-d84b66d90cb655d3.exe)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests\occt_mcp_smoke.rs (G:/newcad/target/t10b2-gates\debug\deps\occt_mcp_smoke-9424f22d2c6b21f9.exe)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+     Running tests\phase6_app_wiring_eval.rs (G:/newcad/target/t10b2-gates\debug\deps\phase6_app_wiring_eval-8de2417f37fbe9f2.exe)
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.44s
+     Running tests\spec_parameterization_eval.rs (G:/newcad/target/t10b2-gates\debug\deps\spec_parameterization_eval-99ca82dff5d11917.exe)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 42.05s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+error: 2 targets failed:
+EXIT=101
+DONE
+```
+
+即：**10 个 test binary 全绿，2 个 target failed**（`capability_boundary_eval` 0 passed/1 failed；`golden_cad_benchmarks` 10 passed/1 failed）。
+第二个红点：
+
+```text
+failures:
+
+---- gold_11_live_http_ipc_and_exact_step_export stdout ----
+
+thread 'gold_11_live_http_ipc_and_exact_step_export' (18876) panicked at crates\aether-app\tests\golden_cad_benchmarks.rs:435:5:
+assertion `left == right` failed
+  left: 501
+ right: 200
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+```
+
+### 3.3 红点归因：pre-existing，不是 T10b2 引入，归属 T6.5
+
+T10b2 没有改任何 Rust 源码/Cargo.toml（§4.1 `git diff --stat` 只有 `ci.yml`），所以这两个红点**不可能由本任务引入**。
+
+1. `capability_boundary_eval::run_capability_and_boundary_evaluation`：Domain 7（T7.1）里
+   `bin_bytes[0..64]` 越界 —— `bin_bytes` 只有 30 字节，即 `LiveAppBackend` 的 snapshot binary 端点返回了
+   错误 JSON 而不是二进制包。Domain 1–6 的 16 个 PROBE 全部 PASS；崩在**产品路径**（`LiveAppBackend`），
+   不是白盒解析内核断言。
+2. `golden_cad_benchmarks::gold_11_live_http_ipc_and_exact_step_export`：
+   `assert_eq!(left=501, right=200)`（`tests/golden_cad_benchmarks.rs:435`）—— 与
+   `occt_mcp_smoke::occt_mode_reports_analytic_only_export_channels_as_explicit_errors`（同次运行 **PASS**）
+   互相印证：OCCT 模式下"仅解析后端支持"的导出通道按设计返回 501，而这个既有 golden 仍要 200。
+
+证据说明这是 **feature 相关**、且是 pre-existing：
+
+```text
+===== S3) capability_boundary_eval 在默认 feature（无 occt）下通过 —— 证明 §3 的红点是 occt feature 引入的、pre-existing =====
+$ cargo test -j 1 -p aether-app --test capability_boundary_eval
+     Running tests\capability_boundary_eval.rs (G:/newcad/target/t10b2-gates\debug\deps\capability_boundary_eval-ba0c5049395b6c15.exe)
+test run_capability_and_boundary_evaluation ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.34s
+EXIT=0
+```
+
+归属：`PLAN_REVIEW_2.md` §5「既有测试冲突表」已把 `capability_boundary_eval.rs` 与
+`golden_cad_benchmarks.rs`（`:418-436` `/api/evaluate → /api/snapshot/1/binary → /api/export/stp` 链路）列为
+"换成产品内核后会变红、但没有指定任务/写域"的冲突；T6.5 brief 的结论是
+`capability_boundary_eval.rs` **保持跑解析内核**（加注释说明），并且 T6.5 写域正是 `crates/aether-app/tests/`。
+所以这两个红点应随 T6.5 一起消除。
+
+**对 CI 的影响（必须写明）**：`occt-check` job 里的
+`cargo test -j 1 -p aether-app --features occt` 在 **T6.5 合并前会红**。本任务按任务书要求**保留这条命令**，
+**没有**加 `--skip`、`continue-on-error` 或 `#[ignore]`（那会把真实的断言归属冲突藏起来）。
+如果 Lead 希望 T10b2 合并时 CI 立即全绿，可选处置见 §8 #6。
+
+（任务书只点名了 `aether-mcp --features occt` 是已知红灯；实测发现 app 的 occt 红点**恰好落在
+`LiveAppBackend` 这条 mcp 产品路径上**，与 T6.5 的 mcp 归属同源。按任务书要求，CI 里**没有**加
+`-p aether-mcp --features occt`。）
+
+---
+
+## 4. `.github/workflows/ci.yml` 改动（最小侵入）
+
+### 4.1 diffstat：纯插入
+
+```text
+$ git diff --stat
+ .github/workflows/ci.yml | 135 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 135 insertions(+)
+```
+
+**0 deletions** —— 既有的 `actions/checkout@v4`、`dtolnay/rust-toolchain@stable`、**`Swatinem/rust-cache@v2`（原 ci.yml:23）**、
+`cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets -- -D warnings`、
+`cargo test --workspace --no-fail-fast`、frontend-check / scripts-check 的所有行**均未修改**（§5 结构级比对）。
+
+### 4.2 job 结构
+
+| job | before | after |
+|---|---|---|
+| `rust-check`（name: `rust (fmt / clippy / test)`） | 6 steps | 11 steps（插入 5 个 OCCT/校验准备步骤）+ `timeout-minutes: 90` + job `env` |
+| `occt-check`（name: `rust (occt backend)`） | 不存在 | **新增**：8 steps，`timeout-minutes: 90` |
+| `frontend-check` / `scripts-check` | — | **逐字节未动** |
+
+### 4.3 `rust-check` 插入的 5 个步骤（在 `Swatinem/rust-cache` 之后、`Check formatting` 之前）
+
+| # | step | 作用 |
+|---|---|---|
+| 1 | `Assert cadrum is pinned to 0.9.2` | `grep -Fq 'cadrum = { version = "=0.9.2"' crates/aether-kernel-occt/Cargo.toml` + `Cargo.lock` 的 `version = "0.9.2"` |
+| 2 | `Assert the default feature set is still pure-analytic` | `test "$(cargo tree -p aether-app --no-default-features \| grep -c cadrum \|\| true)" -eq 0`（**D14 的 CI 常驻门禁**） |
+| 3 | `Restore extracted prebuilt OCCT` | `actions/cache@v4`，`path: ${{ github.workspace }}/.occt-cache`，`key: occt-8_0_1_rev4-${{ runner.os }}-${{ runner.arch }}` |
+| 4 | `Download and extract prebuilt OCCT (cache miss only)` | 仅 `cache-hit != 'true'` 时：`curl`（`${{ CADRUM_PREBUILT_URL }}` 可覆盖）→ 按后缀 `tar -xJf`/`tar -xzf … --strip-components=1` |
+| 5 | `Export OCCT_ROOT` | 先检查 `include/opencascade` 或 `inc` 存在，再 `echo "OCCT_ROOT=…" >> "$GITHUB_ENV"` |
+
+pin 校验命令本机同款实测：
+
+```text
+===== S2) CI 的 cadrum pin 校验两条命令（本机同款）=====
+$ grep -Fq 'cadrum = { version = "=0.9.2"' crates/aether-kernel-occt/Cargo.toml
+EXIT=0
+$ grep -A 1 'name = "cadrum"' Cargo.lock | grep -Fq 'version = "0.9.2"'
+EXIT=0
+```
+
+### 4.4 新增 `occt-check` job 的 8 个步骤
+
+| # | step | 命令/作用 |
+|---|---|---|
+| 1 | `actions/checkout@v4` | — |
+| 2 | `dtolnay/rust-toolchain@stable` | `toolchain: 1.99.0`（不装 rustfmt/clippy） |
+| 3 | `Assert cadrum is pinned to 0.9.2` | 同上（预编译 ABI 与 cache 必须同一个 cadrum revision） |
+| 4 | `Restore extracted prebuilt OCCT` | 同 cache 设计（与 rust-check 共用同一个 key，先到先建、后到命中） |
+| 5 | `Download and extract prebuilt OCCT (cache miss only)` | 同 §4.3 |
+| 6 | `Export OCCT_ROOT` | 同 §4.3 |
+| 7 | `Test kernel crates with OCCT enabled` | `cargo test -j 1 -p aether-kernel -p aether-kernel-occt --features occt` |
+| 8 | `Test app with OCCT enabled` | `cargo test -j 1 -p aether-app --features occt` |
+
+**没有**加 `-p aether-mcp --features occt`（任务书：T6.5 处理中，避免引入已知红灯；见 §3.3 末尾）。
+
+### 4.5 OCCT 获取设计（对应契约 D13.2）
+
+- **优先缓存解压后的目录**（`actions/cache@v4`）：key 带 OCCT 版本 `occt-8_0_1_rev4` + `runner.os` + `runner.arch`；
+  Linux 树解压后实测 **233 MB**（契约记录的 473 MB 是 Windows MSVC 树；平台不同、体积不同，不改契约）。
+- **缓存不命中才下载 37 MiB 级压缩包**：
+  `https://github.com/lzpel/cadrum/releases/download/occt-8_0_1_rev4/occt-8_0_1_rev4-x86_64_unknown_linux_gnu.tar.xz`
+  （Linux x86_64；asset 名来自 `occt-8_0_1_rev4` release 的资产列表，身份核对见 §6）。
+- **`CADRUM_PREBUILT_URL` 覆盖**：`url="${CADRUM_PREBUILT_URL:-<上面的 GitHub URL>}"`；支持 `.tar.xz/.tar.gz/.tgz`，
+  其它后缀显式 `::error::` 退出（不静默）。
+- 解压用 `--strip-components=1`（该 asset 只有 1 个顶层目录 `occt-8_0_1_rev4-x86_64_unknown_linux_gnu`，§6 实测）；
+  解压目录既作 `actions/cache` 的 payload，又作 `OCCT_ROOT`（`$GITHUB_ENV` 导出）。
+- 设置 `timeout-minutes: 90`（rust-check 与 occt-check 两个 job 都有）。
+
+### 4.6 `Swatinem/rust-cache` 没有重复加
+
+全 workflow 只有 **1 处**：`rust-check` 的第 3 个 step（原 `ci.yml:23`，本次改动**原行未动**）。
+`occt-check` 故意**没有**加 rust-cache（任务书明确"不要重复加"）；代价是该 job 无 Rust 编译缓存，
+每次冷编译（< 90 min 预算内，未在 ubuntu 实测）。
+
+---
+
+## 5. YAML 自检（方式 + 结果）
+
+### 5.1 自检方式
+
+- 任务书说"本机没有 python3"是对的（`python3` 不存在），但 **`python` 3.12.10 存在且带 PyYAML 6.0.4** ——
+  用 `yaml.safe_load` 做机器解析（不是肉眼看缩进）。
+- 对 `run:` 块逐个做 **`bash -n`** 语法检查（12 个块）。
+  注意：在 Python `subprocess` 里直接写 `"bash"` 会解析到 **WSL 的 `/bin/bash`**（看不到 `/g/...` 路径），
+  所以脚本显式用 `C:\Program Files\Git\bin\bash.exe`。
+- 结构级比对：把 `git show HEAD:.github/workflows/ci.yml` 与改动后版本都 `safe_load`，逐 step 比对，
+  证明既有命令（fmt/clippy/test 等）**原样保留**，且旧 6 个 step 仍按原顺序存在（只插入）。
+- 附加断言：tab 字节数 0；`rust-cache` 全文出现次数；关键字符串（cache key / asset 名 / timeout / OCCT_ROOT 导出 /
+  两条 occt 测试命令 / 未出现 `aether-mcp --features occt`）。
+
+### 5.2 自检输出（完整）
+
+```text
+== 1) PyYAML 解析 ==
+  python: 3.12.10 | PyYAML: 6.0.4
+  safe_load(new): OK
+  safe_load(old, git HEAD 版本): OK
+
+== 2) job 清单 ==
+  old jobs: ['rust-check', 'frontend-check', 'scripts-check']
+  new jobs: ['rust-check', 'occt-check', 'frontend-check', 'scripts-check']
+
+== 3) 既有 job 的测试命令是否原样保留 ==
+  rust-check / Check formatting: unchanged=True
+  rust-check / Clippy lints: unchanged=True
+  rust-check / Run workspace tests: unchanged=True
+  frontend-check / Type check: unchanged=True
+  frontend-check / Unit tests: unchanged=True
+  frontend-check / Production build: unchanged=True
+  frontend-check / Assert production bundle carries no mock payload: unchanged=True
+  scripts-check / Byte-compile every helper script: unchanged=True
+  scripts-check / Audit helper unit tests: unchanged=True
+  scripts-check / Assert CATIA scripts never call Quit(): unchanged=True
+
+== 4) rust-check 的增量（默认 job；测试命令不动） ==
+  old rust-check steps: ['actions/checkout@v4', 'dtolnay/rust-toolchain@stable', 'Swatinem/rust-cache@v2', 'Check formatting', 'Clippy lints', 'Run workspace tests']
+  new rust-check steps: ['actions/checkout@v4', 'dtolnay/rust-toolchain@stable', 'Swatinem/rust-cache@v2', 'Assert cadrum is pinned to 0.9.2', 'Assert the default feature set is still pure-analytic', 'Restore extracted prebuilt OCCT', 'Download and extract prebuilt OCCT (cache miss only)', 'Export OCCT_ROOT', 'Check formatting', 'Clippy lints', 'Run workspace tests']
+  timeout-minutes: old=None -> new=90
+  job env keys: ['OCCT_ASSET', 'OCCT_CACHE_DIR']
+  既有 6 个 step 仍按原顺序存在（仅插入）: True
+
+== 5) 新 job occt-check 结构 ==
+  name: rust (occt backend)
+  runs-on: ubuntu-latest
+  timeout-minutes: 90
+  env keys: ['OCCT_ASSET', 'OCCT_CACHE_DIR']
+  steps: 8
+    1. [uses] actions/checkout@v4
+    2. [uses] dtolnay/rust-toolchain@stable
+    3. [run] Assert cadrum is pinned to 0.9.2
+    4. [uses] Restore extracted prebuilt OCCT
+    5. [run] Download and extract prebuilt OCCT (cache miss only) if=steps.occt-cache.outputs.cache-hit != 'true'
+    6. [run] Export OCCT_ROOT
+    7. [run] Test kernel crates with OCCT enabled
+    8. [run] Test app with OCCT enabled
+
+== 6) 禁止重复 rust-cache / tab / run 块 ==
+  Swatinem/rust-cache 出现次数(全 workflow): 1 -> ['Swatinem/rust-cache@v2']
+  与 git HEAD 中原位置同一步相同: True
+  tab 字节数(缩进不允许 tab): 0
+  全 workflow run 块数: 12
+
+== 7) 每个 run 块 bash 语法检查 (bash -n) ==
+  run#1 (Assert cadrum is pinned to 0.9.2): bash -n exit=0 OK
+  run#2 (Download and extract prebuilt OCCT (cache miss only)): bash -n exit=0 OK
+  run#3 (Export OCCT_ROOT): bash -n exit=0 OK
+  run#4 (Test kernel crates with OCCT enabled): bash -n exit=0 OK
+  run#5 (Test app with OCCT enabled): bash -n exit=0 OK
+  run#6 (Assert cadrum is pinned to 0.9.2): bash -n exit=0 OK
+  run#7 (Assert the default feature set is still pure-analytic): bash -n exit=0 OK
+  run#8 (Download and extract prebuilt OCCT (cache miss only)): bash -n exit=0 OK
+  run#9 (Export OCCT_ROOT): bash -n exit=0 OK
+  run#10 (Check formatting): bash -n exit=0 OK
+  run#11 (Clippy lints): bash -n exit=0 OK
+  run#12 (Run workspace tests): bash -n exit=0 OK
+  ALL_RUN_BLOCKS_SYNTAX_OK: True
+
+== 8) 关键断言字符串 ==
+  cache key 带 OCCT 版本+OS: True
+  linux asset 名: True
+  rust-check timeout 90: True
+  occt-check timeout 90: True
+  两个 job 都导出 OCCT_ROOT 到 GITHUB_ENV: True
+  默认 job 测试命令未改: True
+  默认 job clippy 命令未改: True
+  默认 job fmt 命令未改: True
+  纯解析断言在默认 job: True
+  occt 测试命令 1: True
+  occt 测试命令 2: True
+  未擅自加 aether-mcp --features occt: True
+  cadrum pin 校验 step 存在: True
+  ALL_CHECKS: True
+```
+
+局限：PyYAML 是 YAML 1.1（`on:` 会被解析成布尔键 `True`），它只证明**语法/结构**成立，
+不证明 GitHub Actions 的语义（本机无 node/actionlint，无法更接近 CI 的校验）。
+
+---
+
+## 6. Linux 预编译资产的本机核对（身份 + 结构；**不是**在 Linux 上构建/测试）
+
+为了让 CI 的下载/解压步骤不是"按文档抄的猜测"，本机（Windows）把 **Linux asset 原包**下载下来做了身份与结构核对：
+
+```text
+===== 1) asset URL 可达性（本机 HEAD，跟随重定向）=====
+$ curl -sSL -o /dev/null -w 'http_code=%{http_code}' --head "https://github.com/lzpel/cadrum/releases/download/occt-8_0_1_rev4/occt-8_0_1_rev4-x86_64_unknown_linux_gnu.tar.xz"
+http_code=200  (curl exit=0)
+
+===== 2) 下载到的 asset 字节数与 sha256 =====
+$ wc -c < linux-occt.tar.xz
+21748928
+$ sha256sum linux-occt.tar.xz
+93ab160564adf0c2716a78d6c86053725c31df8a9b0117a69a673bdda953e406 *linux-occt.tar.xz
+GitHub Releases API（api.github.com/repos/lzpel/cadrum/releases/tags/occt-8_0_1_rev4）记录的同一 asset：
+  size=21748928 bytes  sha256=93ab160564adf0c2716a78d6c86053725c31df8a9b0117a69a673bdda953e406
+  -> 下载字节数与 sha256 与 API 记录一致（asset 身份核实，非编造）
+
+===== 3) tar 顶层目录（CI 的 --strip-components=1 前提）=====
+$ tar -tJf linux-occt.tar.xz | awk -F/ 'NF>0 {print $1}' | sort -u
+occt-8_0_1_rev4-x86_64_unknown_linux_gnu
+
+===== 4) cadrum build.rs 的 find_occt_whitelist 所需条目（用 tar 列表核对）=====
+[a] root 直接子项（cadrum 要求其中至少一项名字含 "OCCT-"）：
+  lib
+  include
+  share
+  OCCT-8_0_1
+[b] include 目录：include/opencascade 条目数
+  7135
+[c] lib 目录：静态库 .a 个数
+  20
+[d] cadrum OCC_LIBS 列出的 20 个静态库是否齐全
+  TKernel      OK
+  TKMath       OK
+  TKBRep       OK
+  TKTopAlgo    OK
+  TKPrim       OK
+  TKBO         OK
+  TKBool       OK
+  TKShHealing  OK
+  TKMesh       OK
+  TKGeomBase   OK
+  TKGeomAlgo   OK
+  TKG3d        OK
+  TKG2d        OK
+  TKXSBase     OK
+  TKDE         OK
+  TKDECascade  OK
+  TKOffset     OK
+  TKFillet     OK
+  TKFeat       OK
+  TKDESTEP     OK
+  missing=0
+[e] LICENSE / EXCEPTION（cadrum 在 root 或 share/doc/opencascade 查找）
+occt-8_0_1_rev4-x86_64_unknown_linux_gnu/share/doc/opencascade/LICENSE_LGPL_21.txt
+occt-8_0_1_rev4-x86_64_unknown_linux_gnu/share/doc/opencascade/OCCT_LGPL_EXCEPTION.txt
+
+===== 5) 完整模拟 CI 解压步骤（--strip-components=1）并跑 CI 的 export 检查 =====
+$ tar -xJf linux-occt.tar.xz -C ci-sim-occt --strip-components=1
+TAR_EXIT=0
+$ ls ci-sim-occt
+OCCT-8_0_1
+include
+lib
+share
+$ test -d ci-sim-occt/include/opencascade -o -d ci-sim-occt/inc   # CI 的 Export OCCT_ROOT step 同款
+LAYOUT_OK
+$ du -sh ci-sim-occt
+233M	ci-sim-occt
+$ test -d ci-sim-occt/OCCT-8_0_1 && echo 'OCCT- marker dir present'
+OCCT- marker dir present
+$ ls ci-sim-occt/share/doc/opencascade
+LICENSE_LGPL_21.txt
+OCCT_LGPL_EXCEPTION.txt
+
+ALL_DONE
+```
+
+**这只证明**：这份 Linux asset 的 URL 可达、字节数与 sha256 与 GitHub Release API 记录一致、
+`--strip-components=1` 后目录结构满足 cadrum `build.rs` 的 `find_occt_whitelist`
+（`include/opencascade` + 20 个 OCC_LIBS 静态库 + 根下含 `OCCT-` 的目录 + `share/doc/opencascade` 下 LICENSE/EXCEPTION）。
+**不证明**这些 Linux 静态库能在 ubuntu-latest 的 g++/glibc 上编译链接、更不证明测试能跑 —— 见 §8 #2。
+
+---
+
+## 7. 默认 job 与 occt job 各自跑什么
+
+| job | runner | timeout | 跑什么 |
+|---|---|---|---|
+| `rust-check`（默认，既有 178 全绿所在） | ubuntu-latest | 90 min | 先 OCCT 准备（pin 校验 → 纯解析 feature 断言 → OCCT cache/下载/导出）；然后 **既有三条命令一字未改**：`cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test --workspace --no-fail-fast` |
+| `occt-check`（新增） | ubuntu-latest | 90 min | OCCT 准备（pin 校验 → cache/下载/导出）；`cargo test -j 1 -p aether-kernel -p aether-kernel-occt --features occt`；`cargo test -j 1 -p aether-app --features occt` |
+| `frontend-check` / `scripts-check` | 不变 | 不变 | **未动** |
+
+为什么默认 job 也要 OCCT 准备 → §9（`cargo test --workspace` / `cargo clippy --workspace` 会构建
+`aether-kernel-occt` 这个 workspace 成员，而它 crate 自身的 `default = ["occt"]`）。
+
+---
+
+## 8. 未验证项（逐条，不许含糊）
+
+1. **CI 从未实跑**。本 worktree 没有 git remote（证据见下），workflow 只在 push/PR 到 master/main 时触发；
+   本机是 Windows，不是 ubuntu-runner。所有"CI 会怎样"都是设计与静态核对，不是运行结果。
+```text
+===== S4) 仓库没有配置 git remote（本 worktree）→ CI 不可能在本机实跑 =====
+$ git remote -v
+REMOTE_LINES=0
+
+ALL_DONE
+```
+2. **ubuntu runner 上 cadrum 的 Linux 预编译 OCCT 能否真的编译/静态链接/cargo test**
+   —— 未验证。本机只核对了 asset 身份与目录结构（§6），MSVC 树能构建（`OCCT_ROOT` 本机实测）不代表
+   GNU 静态库 + ubuntu 的 g++/glibc/libstdc++ 组合能链接。
+3. **`actions/cache` 的两条路径未实跑**：cache miss（下载 21.7 MB + 解压 233 MB + 首次 save）与
+   cache hit（restore + save 跳过）。`runner.arch`/key 语义、`save` 耗时、并发两个 job 共享同一 key 的
+   "先到先建、后到命中" 行为都只是按 actions/cache 文档写的。
+4. **`timeout-minutes: 90` 是否够**：ubuntu 上 cadrum 的 C++ 编译 + 两个 job 的 cold Rust 编译无法在本机测；
+   `PLAN_REVIEW_2.md` §7.5 早就把"CI（ubuntu）能否构建"列为未验证项（它当时担心的是 90 min 不够）。
+5. **`GitHub Actions` 语义**：`dtolnay/rust-toolchain@stable@1.99.0` 在 runner 上是否存在、`actions/cache@v4`
+   的 `with.path` 使用 `github.workspace` 表达式、`if: steps.occt-cache.outputs.cache-hit != 'true'` 等都是
+   静态写对但未运行过；本机无 actionlint/node，YAML 级自检见 §5。
+6. **`occt-check` 的 app 测试命令在 T6.5 合并前必红**（§3.3 的两个 pre-existing 红点）。本任务**没有**为了
+   变绿而 skip/continue-on-error。若 Lead 要求 T10b2 合入即全绿，有两个选项：
+   (a) 等 T6.5 合入后再合并 T10b2（推荐，符合阶段计划顺序）；
+   (b) 合并前把该 step 暂时注释掉，并在 T6.5 合并后恢复（**本任务不这么做**，因为会弱化门禁）。
+7. **`cargo clippy --workspace --all-targets -- -D warnings` 在 occt feature 下的结果**：本任务没跑 clippy
+   （T11 的全量门禁负责；本机 `-j 2` 规定也不在 T10b2 验收里）。CI 的 occt-check job 不跑 clippy，
+   clippy 只在默认 job 跑（`--workspace` 会带 occt crate 的默认 feature，行为等同"clippy + occt"）。
+8. **`CADRUM_PREBUILT_URL` 覆盖分支**：只做了 `bash -n` 语法检查，没有指向真实镜像实跑；
+   若镜像上的 tarball 不是"单顶层目录"布局，`--strip-components=1` 会解错（脚本用后缀白名单 + 布局检查兜底，
+   但未实测）。
+9. **`aether-mcp --features occt` 测试**：按任务书**没有**加进 CI，也没有在本任务里跑（T6.5 归属）。
+10. **GitHub cache 配额/淘汰**：233 MB/key 未在真实仓库验证（repo 无 remote）。
+
+---
+
+## 9. 对任务书一处更窄措辞的处理：默认 job 也必须拿 OCCT
+
+任务书 §任务 2 第 1 条写"OCCT 预编译资产获取步骤（**只在需要 `--features occt` 的 job 里**）"，
+而计划 `## T10b2 brief` 第 2 条写的是"**rust job 增加 `OCCT_ROOT` 的获取步骤**"。两者冲突，按 §12b
+"不要按错的那条做"的纪律，这里按**契约 D14.2 与实测事实**处理：
+
+- `cargo test --workspace` 的 236 = 既有 178 + `aether-kernel-occt` 的 58（T10b1.log §3.4 实测），
+  即默认 job 的 workspace 测试**本来就会构建 `aether-kernel-occt`**；
+- 该 crate 是 workspace 成员且 crate 自身 `default = ["occt"]`（T10a，D14.2 明确"workspace 总数会包含新 crate"），
+  所以 `cargo clippy --workspace` 与 `cargo test --workspace` 都会触发 cadrum 的 `build.rs`；
+- 本机实测（同一块证据）：
+
+```text
+===== S1) 默认 feature 树里没有 cadrum；workspace 树里有（workspace 含 aether-kernel-occt 成员，其 crate default = ["occt"]）=====
+$ cargo tree -p aether-app --no-default-features | grep -c cadrum
+count=0  grep_exit=1
+$ cargo tree -p aether-app --features occt | grep -c cadrum
+count=1  grep_exit=0
+$ cargo tree --workspace | grep -c cadrum
+count=1  grep_exit=0
+$ cargo tree -p aether-kernel-occt | grep cadrum
+└── cadrum v0.9.2
+EXIT=0
+
+```
+
+若不预置 OCCT，默认 job 只能回退到 cadrum `build.rs` 每次从 GitHub 自动下载 37 MiB 压缩包再解压 ——
+这恰好是 **D13.2 明确不允许的"指望每次从 GitHub 拉"**，而且会让"既有 178 全绿"这个门禁的行为依赖那条网络路径。
+
+因此：**默认 `rust-check` job 也插入同一套 OCCT 获取步骤**（缓存优先、命中不下载），
+但它的 **fmt / clippy / test 三条命令一字未改**（§4.3、§5 结构级比对）。这是一处有意的、
+有证据的偏离；如果 Lead 认为应按字面执行，只需把 §4.3 的 3/4/5 号 step 从 `rust-check` 删除，
+其余不受影响（occt-check 仍可独立工作），但默认 job 会退回到"每次自动下载"的路径。
+
+---
+
+## 10. 交付
+
+- 提交：`ci: build and test the OCCT backend behind a cached prebuilt asset`
+- 改动文件：`.github/workflows/ci.yml`（+135 行、0 删除）、`docs/evidence/T10b2.log`（本文件）
+- 没有改：任何 `.rs` / `Cargo.toml` / `Cargo.lock` / 契约 / `docs/PHASE15_HANDOVER.md`
+- 提交后复核命令：`git show --stat <commit>`（父代理/审查者用）
