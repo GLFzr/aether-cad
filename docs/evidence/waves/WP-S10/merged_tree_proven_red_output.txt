@@ -1,0 +1,39 @@
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-contracts)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-lang)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-decompiler)
+   Compiling aether-render v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-render)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-assembly)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 27s
+     Running unittests src\lib.rs (G:/newcad/target/wt/WP-S10\debug\deps\aether_decompiler-b0337dcedca6cb4d.exe)
+
+running 1 test
+test codegen::tests::test_aag_decompile_flange_with_circular_holes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_s10_decompile_honesty.rs (G:/newcad/target/wt/WP-S10\debug\deps\wp_s10_decompile_honesty-5eb039d5f1c7123b.exe)
+
+running 4 tests
+test unverifiable_reconstruction_is_refused ... ok
+test faithful_reconstruction_is_not_lossy ... ok
+test decompile_reports_lossy_with_error ... FAILED
+test duplicate_param_name_is_error ... ok
+
+failures:
+
+---- decompile_reports_lossy_with_error stdout ----
+
+thread 'decompile_reports_lossy_with_error' (120240) panicked at crates\aether-decompiler\tests\wp_s10_decompile_honesty.rs:81:6:
+the shaft decompilation must succeed (it has no duplicate parameter names): Unverifiable { reason: "decompiled DSL does not evaluate: Unsupported AetherScript pipeline operation 'pocket'" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    decompile_reports_lossy_with_error
+
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+error: test failed, to rerun pass `-p aether-decompiler --test wp_s10_decompile_honesty`

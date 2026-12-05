@@ -7,7 +7,7 @@
 //! for a lossy reconstruction and silently emits duplicate parameter names.
 //!
 //! It is deleted before the WP-S10 commit; the raw run log is kept in
-//! `docs/evidence/waves/WP-S10/proven_red_output.txt` and this source is copied to
+//! `docs/evidence/waves/WP-S10/proven_red_behavior_output.txt` and this source is copied to
 //! `docs/evidence/waves/WP-S10/proven_red_source.rs`.
 
 use aether_contracts::ConstructiveStepSnapshot;

@@ -1,18 +1,18 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.23s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.39s
      Running tests\wp_s10_mcp_decompile.rs (G:/newcad/target/wt/WP-S10\debug\deps\wp_s10_mcp_decompile-34e7d3203388a978.exe)
 
 running 2 tests
 {
-  "absolute_volume_error_percent": 48.95922892482652,
+  "absolute_volume_error_percent": 48.44035521617084,
   "content": [
     {
-      "text": "Recognised 2 feature(s) from the active B-Rep snapshot and emitted .aether DSL; re-evaluated round trip: 183732.390 mm^3 vs 123344.080 mm^3 source (+48.9592% volume error, lossy: true).",
+      "text": "Recognised 3 feature(s) from the active B-Rep snapshot and emitted .aether DSL; re-evaluated round trip: 183092.390 mm^3 vs 123344.080 mm^3 source (+48.4404% volume error, lossy: true).",
       "type": "text"
     }
   ],
   "degraded": true,
-  "degraded_reason": "the decompiled DSL rebuilds a solid with a +48.9592% volume error (+60388.310 mm^3), above the 0.1% lossy threshold",
-  "dsl": "// Decompiled from STEP B-Rep via AETHER AAG Engine\n@param(group = \"Base\", min = 10mm, max = 500mm)\nparam base_length = 35.000mm;\n@param(group = \"Base\", min = 10mm, max = 500mm)\nparam base_width = 35.000mm;\n@param(group = \"Base\", min = 1mm, max = 200mm)\nparam base_height = 155.000mm;\n@param(group = \"Finishing\", min = 0.2mm, max = 25mm)\nparam edge_fillet_r_1 = 13.750mm;\n\nlet shaft = box(dx = base_length, dy = base_width, dz = base_height)\n    |> fillet(target = edges(convex && axis_max(+Z)), radius = edge_fillet_r_1)\n;\n",
+  "degraded_reason": "the decompiled DSL rebuilds a solid with a +48.4404% volume error (+59748.310 mm^3), above the 0.1% lossy threshold",
+  "dsl": "// Decompiled from STEP B-Rep via AETHER AAG Engine\n@param(group = \"Base\", min = 10mm, max = 500mm)\nparam base_length = 35.000mm;\n@param(group = \"Base\", min = 10mm, max = 500mm)\nparam base_width = 35.000mm;\n@param(group = \"Base\", min = 1mm, max = 200mm)\nparam base_height = 155.000mm;\n@param(group = \"Finishing\", min = 0.2mm, max = 25mm)\nparam edge_fillet_r_1 = 13.750mm;\n\nlet pocket_tool_1 = extrude(width = 8.000mm, depth = 4.000mm, distance = 40.000mm, origin = [-4.000mm, 8.500mm, 55.000mm], normal = [0mm, 0mm, 1mm]);\nlet shaft = box(dx = base_length, dy = base_width, dz = base_height)\n    |> fillet(target = edges(convex && axis_max(+Z)), radius = edge_fillet_r_1)\n    |> boolean_subtract(tool = pocket_tool_1)\n;\n",
   "lossy": true,
   "lossy_threshold_percent": 0.1,
   "parameters": [
@@ -22,8 +22,8 @@ running 2 tests
     "edge_fillet_r_1"
   ],
   "part_name": "shaft",
-  "recognized_feature_count": 2,
-  "reconstructed_volume_mm3": 183732.38983120714,
+  "recognized_feature_count": 3,
+  "reconstructed_volume_mm3": 183092.38983120714,
   "source": "kernel",
   "source_edge_count": 31,
   "source_face_count": 19,
@@ -32,8 +32,8 @@ running 2 tests
   "status": "ok",
   "supported": true,
   "tool": "aether_decompile_step_to_dsl",
-  "volume_error_mm3": 60388.3102750964,
-  "volume_error_percent": 48.95922892482652
+  "volume_error_mm3": 59748.3102750964,
+  "volume_error_percent": 48.44035521617084
 }
 test mcp_decompile_reports_lossy ... ok
 {
