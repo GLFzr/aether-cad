@@ -1,0 +1,46 @@
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-S6\crates\aether-kernel-occt)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 22.60s
+     Running unittests src\lib.rs (G:/newcad/target/wt/WP-S6-occt\debug\deps\aether_kernel_occt-c5bbf4f995b2bf30.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+     Running tests\boolean_step.rs (G:/newcad/target/wt/WP-S6-occt\debug\deps\boolean_step-108709356d6fc371.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+     Running tests\fatal_defects.rs (G:/newcad/target/wt/WP-S6-occt\debug\deps\fatal_defects-f1c17222e81de2ca.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+     Running tests\mesh_metadata.rs (G:/newcad/target/wt/WP-S6-occt\debug\deps\mesh_metadata-fcb3d8a4bdc1c524.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+     Running tests\primitives.rs (G:/newcad/target/wt/WP-S6-occt\debug\deps\primitives-88b234c23b9acebc.exe)
+
+running 1 test
+test negative_or_zero_box_extent_is_error ... FAILED
+
+failures:
+
+---- negative_or_zero_box_extent_is_error stdout ----
+
+thread 'negative_or_zero_box_extent_is_error' (61536) panicked at crates\aether-kernel-occt\tests\primitives.rs:150:14:
+a non-positive box extent must be an explicit error: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    negative_or_zero_box_extent_is_error
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-kernel-occt --test primitives`
