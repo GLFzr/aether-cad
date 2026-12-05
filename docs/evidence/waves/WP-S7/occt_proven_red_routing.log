@@ -1,0 +1,22 @@
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-S7\crates\aether-kernel-occt)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S7\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.08s
+     Running tests\wp_s7_degenerate_rejection.rs (G:/newcad/target/wt/WP-S7\debug\deps\wp_s7_degenerate_rejection-3292d6c338abc40c.exe)
+
+running 1 test
+T-WP-S7-K13 AutoKernel box dx=0 -> Err: create_box: extents must be finite and positive, got (0, 10, 10); a non-positive extent would build a degenerate or negative-volume solid
+T-WP-S7-K13 AutoKernel box dx=-10 -> Err: create_box: extents must be finite and positive, got (-10, 10, 10); a non-positive extent would build a degenerate or negative-volume solid
+
+thread 'occt_routing::validation_error_is_not_masked_by_occt_fallback' (17148) panicked at crates\aether-kernel\tests\wp_s7_degenerate_rejection.rs:296:18:
+a non-positive cylinder dimension must be an explicit error on the OCCT route too: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test occt_routing::validation_error_is_not_masked_by_occt_fallback ... FAILED
+
+failures:
+
+failures:
+    occt_routing::validation_error_is_not_masked_by_occt_fallback
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-kernel --test wp_s7_degenerate_rejection`

@@ -249,7 +249,8 @@
     "76e5ea7d61d715dbba57c16764a77535131344e1",
     "7ddc171f3832c6f2b474c0aaa3be8ae69f6be7b2",
     "893dee6ef32396ccda889105979bd8d82e506413",
-    "b5c3174740ed3b88d4851678e9beed856c197f99"
+    "b5c3174740ed3b88d4851678e9beed856c197f99",
+    "d5e96a3e0c4fc2d7c20edfe7b4efffd14de0f7b3"
   ],
   "fix_commit_round_2": "7ddc171f3832c6f2b474c0aaa3be8ae69f6be7b2",
   "fix_commit_round_2_short": "7ddc171",
@@ -407,6 +408,82 @@
         "raw_logs": [
           "docs/evidence/waves/WP-S10/after_fix_fmt_check.txt",
           "docs/evidence/waves/WP-S10/after_fix_clippy.txt"
+        ]
+      }
+    }
+  },
+  "fix_commit_round_5": "d5e96a3e0c4fc2d7c20edfe7b4efffd14de0f7b3",
+  "fix_commit_round_5_short": "d5e96a3",
+  "round_5_occt_backend": {
+    "master_commit": "92af7b5b0add84269c9bec23d3a12bd7353e6ac6",
+    "failure_on_occt_feature": {
+      "command": "cargo test -j 1 -p aether-mcp --features occt --test wp_s10_mcp_decompile -- --nocapture",
+      "exit_code": 101,
+      "summary": "mcp_decompile_reports_lossy FAILED: under --features occt the tool measured volume_error_percent=49.62344365382626 and reconstructed_volume_mm3=184551.65937496797, while the test pinned the analytic build's +48.4404% / 183092.39 mm^3 (percentage pin delta 1.183 > 1.0; volume pin deviation 0.8% > 0.5%). The duplicate-parameter MCP case passed on both backends. Reported by the WP-S12 occt gate; stash-reproducible, so not introduced by S12.",
+      "raw_log": "docs/evidence/waves/WP-S10/occt_feature_proven_red_output.txt"
+    },
+    "root_cause": "Real backend difference, not a wrong expectation. The MCP tool re-evaluates the emitted DSL on a private WorkspaceKernel: the default build is the analytic HybridGeometryKernel, --features occt is AutoKernel. AutoKernel routes a fillet on an analytic base through the OCCT rolling-ball fillet (kernel contract D16 #11: OCCT is the designated primary backend for a true rolling-ball fillet). Per-step diagnosis of the same DSL (occt_backend_diagnosis.txt): box 189875.0 both; fillet step 183732.389831 (analytic) vs 185191.659375 (OCCT) -> OCCT removes 1459.269544 mm^3 less for r=13.75; pocket subtract 640.0 on both; final rebuild 183092.389831 mm^3 / +48.4404% (analytic) vs 184551.659375 mm^3 / +49.6234% (OCCT).",
+    "fix": {
+      "approach": "Backend-robust but strict pin: the test carries a per-backend table of measured (reconstructed volume, error percent) pairs and requires the measured pair to match exactly one entry, with tolerances (1e-3 relative / 0.01 percentage point) far smaller than the 1459 mm^3 / 1.18-point backend gap. The pair must be self-consistent, and the mm^3 error is checked against the matched volume. The 0.1% lossy threshold, lossy/degraded flags and duplicate-refusal semantics are unchanged and were not widened.",
+      "pins": {
+        "analytic_HybridGeometryKernel_default": [
+          183092.38983120714,
+          48.44035521617084
+        ],
+        "occt_AutoKernel": [
+          184551.65937496797,
+          49.62344365382626
+        ],
+        "provenance": "analytic: cargo test -j 1 -p aether-mcp --test wp_s10_mcp_decompile; OCCT: cargo test -j 1 -p aether-mcp --features occt --test wp_s10_mcp_decompile; both logged in after_fix_default_mcp_decompile_output.txt / after_fix_occt_mcp_decompile_output.txt"
+      },
+      "ledger": "docs/evidence/baseline_changes/ledger.jsonl +1 WP-S10 line (OCCT backend pin, per-step causal why)"
+    },
+    "verification": {
+      "mcp_default": {
+        "command": "cargo test -j 1 -p aether-mcp",
+        "exit_code": 0,
+        "tests_passed": 32,
+        "raw_log": "docs/evidence/waves/WP-S10/after_fix_mcp_default_tests.txt"
+      },
+      "mcp_occt": {
+        "command": "cargo test -j 1 -p aether-mcp --features occt",
+        "exit_code": 0,
+        "tests_passed": 28,
+        "raw_log": "docs/evidence/waves/WP-S10/after_fix_mcp_occt_tests.txt"
+      },
+      "app_occt": {
+        "command": "cargo test -j 1 -p aether-app --features occt",
+        "exit_code": 0,
+        "tests_passed": 68,
+        "targets": 15,
+        "raw_log": "docs/evidence/waves/WP-S10/after_fix_app_occt_tests.txt"
+      },
+      "decompiler_default": {
+        "command": "cargo test -j 1 -p aether-decompiler",
+        "exit_code": 0,
+        "tests_passed": 8,
+        "raw_log": "docs/evidence/waves/WP-S10/after_fix_decompiler_tests.txt"
+      },
+      "mcp_decompile_default_payload": {
+        "raw_log": "docs/evidence/waves/WP-S10/after_fix_default_mcp_decompile_output.txt",
+        "matched_pin": "analytic HybridGeometryKernel (default build)",
+        "reconstructed_volume_mm3": 183092.38983120714,
+        "volume_error_percent": 48.44035521617084
+      },
+      "mcp_decompile_occt_payload": {
+        "raw_log": "docs/evidence/waves/WP-S10/after_fix_occt_mcp_decompile_output.txt",
+        "matched_pin": "OCCT AutoKernel (--features occt)",
+        "reconstructed_volume_mm3": 184551.65937496797,
+        "volume_error_percent": 49.62344365382626
+      },
+      "static_checks": {
+        "cargo_fmt_all_check": "exit 0",
+        "clippy_default": "cargo clippy -j 1 -p aether-mcp -p aether-decompiler --all-targets -- -D warnings -> exit 0",
+        "clippy_occt": "cargo clippy -j 1 -p aether-mcp --features occt --all-targets -- -D warnings -> exit 0",
+        "raw_logs": [
+          "docs/evidence/waves/WP-S10/after_fix_fmt_check.txt",
+          "docs/evidence/waves/WP-S10/after_fix_clippy_default.txt",
+          "docs/evidence/waves/WP-S10/after_fix_clippy_occt.txt"
         ]
       }
     }

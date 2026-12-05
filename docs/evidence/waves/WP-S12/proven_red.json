@@ -1,0 +1,217 @@
+{
+  "wp": "WP-S12",
+  "title": "STEP schema/metadata (D01/D04, half of M26)",
+  "branch": "task/WP-S12",
+  "base_commit": "7d0ed2df (master at worktree creation: WP-S13 docs gate on top of WP-S2/WP-K1/WP0.3/WP-S1/WP-S6)",
+  "base_commit_note": "All pre-fix binaries below were built from this commit with no WP-S12 change present; the post-fix binaries were built from the same worktree with the WP-S12 change applied (source shown in REPORT.md §4).",
+  "proven_red": true,
+  "method": "Shipped product entry points only: each binary is launched with `aether-app --serve <port>` and driven through `POST /api/evaluate`, `POST /api/export/stp` (with part_name=GBX-45-HOUSING), `POST /api/export/igs`, and `POST /api/mcp` (`aether_export_manufacturing_bundle`). Script: docs/evidence/waves/WP-S12/probe.py. The raw JSON per run is archived next to this file; every value quoted below is copied from it.",
+  "environment": {
+    "cwd": "G:/newcad/.worktrees/WP-S12",
+    "cargo_target_dir_default": "G:/newcad/target/wt/WP-S12",
+    "cargo_target_dir_occt": "G:/newcad/target/wt/WP-S12-occt",
+    "occt_root": "G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD",
+    "probe_command": "python docs/evidence/waves/WP-S12/probe.py --binary <aether-app.exe> --build <default|occt> --label <baseline|after_fix> --out docs/evidence/waves/WP-S12/probe_<label>_<build>.json --dump-dir G:/newcad/target/tmp/wp_s12_dump"
+  },
+  "entries": [
+    {
+      "criterion": "step_product_name_is_part_name",
+      "register": "D04",
+      "status": "red -> green (both builds)",
+      "pre_fix": {
+        "binaries": [
+          {
+            "build": "default",
+            "path": "G:/newcad/target/tmp/wp_s12_bin/base2/aether-app-default.exe",
+            "sha256": "6faeda04aa2d7f8c503586fe885fd1491d0327a627b42bb2832568fa2766d6ca",
+            "bytes": 6901760
+          },
+          {
+            "build": "occt",
+            "path": "G:/newcad/target/tmp/wp_s12_bin/base2/aether-app-occt.exe",
+            "sha256": "2210450abfdcc69055f642e2173007c85559ce00bf9bb8e251aa8df70a98c223",
+            "bytes": 27243008
+          }
+        ],
+        "evidence": "docs/evidence/waves/WP-S12/probe_baseline_default.json, docs/evidence/waves/WP-S12/probe_baseline_occt.json",
+        "observations": {
+          "default_box": "HTTP 200, 15604 B; FILE_NAME('b.stp'); PRODUCT('b','b') — the DSL binding name, not the requested part name",
+          "default_bore": "HTTP 200, 25977 B; FILE_NAME('drill_hole.stp'); PRODUCT('drill_hole','drill_hole') — the last feature name (register D04's exact wording)",
+          "occt_fillet": "HTTP 200, 64026 B; FILE_NAME('Open CASCADE Shape Model'); PRODUCT('COMPOUND','COMPOUND') — the OpenCASCADE writer defaults (register D04's occt half). The fillet is OCCT-first, so this handle is written by the OCCT writer.",
+          "requested": "part_name = GBX-45-HOUSING is absent from every one of the six STEP payloads"
+        }
+      },
+      "after_fix": {
+        "binaries": [
+          {
+            "build": "default",
+            "path": "G:/newcad/target/wt/WP-S12/debug/aether-app.exe",
+            "sha256": "445b824b7d561d07499472cad12645cc14aa570a0ef0adce0bd6a6565fad597d",
+            "bytes": 7070720
+          },
+          {
+            "build": "occt",
+            "path": "G:/newcad/target/wt/WP-S12-occt/debug/aether-app.exe",
+            "sha256": "7858ab48bd8ae664dacb15be0e1eec348b15611fc3f07358445e2d60d4899b61",
+            "bytes": 27335168
+          }
+        ],
+        "evidence": "docs/evidence/waves/WP-S12/probe_after_fix_default.json, docs/evidence/waves/WP-S12/probe_after_fix_occt.json",
+        "observations": {
+          "default": "every probe (box/bore/cylinder/fillet): FILE_NAME('GBX-45-HOUSING.stp'); PRODUCT('GBX-45-HOUSING','GBX-45-HOUSING'); FILE_SCHEMA still AP242",
+          "occt": "every probe, including the OCCT-written fillet: FILE_NAME('GBX-45-HOUSING.stp'); PRODUCT('GBX-45-HOUSING','GBX-45-HOUSING'); FILE_SCHEMA still AP242"
+        }
+      },
+      "gate_s": {
+        "case": "C-AUDIT-D04-partname-fast (existing frozen case, not edited)",
+        "baseline": {
+          "verdict": "LIE",
+          "report": "docs/evidence/waves/WP-S12/d04_baseline_default.json"
+        },
+        "after_fix": {
+          "verdict": "PASS",
+          "report": "docs/evidence/waves/WP-S12/d04_after_fix_default.json"
+        }
+      },
+      "tests": [
+        "aether-kernel/tests/wp_s12_step_metadata.rs::step_product_name_is_part_name",
+        "aether-kernel/tests/wp_s12_step_metadata.rs::retitle_carries_part_name_into_an_opencascade_style_header",
+        "aether-mcp/src/tools.rs::tests::step_product_name_is_part_name",
+        "aether-mcp/src/tools.rs::tests::step_product_name_is_part_name_on_an_occt_written_step (occt feature)"
+      ]
+    },
+    {
+      "criterion": "iges_entity_written",
+      "register": "M26",
+      "status": "red -> green (default build; occt build keeps its explicit 'analytic B-Rep required' refusal, which is the WP-K5 half)",
+      "pre_fix": {
+        "evidence": "docs/evidence/waves/WP-S12/probe_baseline_default.json",
+        "observations": {
+          "default_box": "POST /api/export/igs -> HTTP 501, 142 B error 'the kernel's IGES writer supports only NURBS surface entities (type 128); the active solid has no exact NURBS faces'. 0 IGES entity records.",
+          "default_bore": "HTTP 501, same reason. 0 entity records.",
+          "default_cylinder": "HTTP 501, same reason. 0 entity records.",
+          "bundle": "bundle.igs = null; bundle.unavailable.igs carries the same reason; bundle_info.igs_nurbs_surfaces = 0"
+        }
+      },
+      "after_fix": {
+        "binaries": [
+          {
+            "build": "default",
+            "path": "G:/newcad/target/wt/WP-S12/debug/aether-app.exe",
+            "sha256": "445b824b7d561d07499472cad12645cc14aa570a0ef0adce0bd6a6565fad597d",
+            "bytes": 7070720
+          }
+        ],
+        "evidence": "docs/evidence/waves/WP-S12/probe_after_fix_default.json",
+        "observations": {
+          "default_box": "HTTP 200, 2349 B, 6 entity records, types {190: 6} (exact planes at the 100x80x50 box face planes)",
+          "default_bore": "HTTP 200, 2673 B, 7 entity records, types {190: 6, 192: 1}",
+          "default_cylinder": "HTTP 200, 1296 B, 3 entity records, types {190: 2, 192: 1}; the Type-192 record carries radius 20 mm and axis +/-Z",
+          "default_fillet": "HTTP 501 with an explicit reason (the filleted solid has no exact analytic B-Rep to write: exact_brep is None, so neither the analytic Type 190/192 path nor the legacy Type 128 path can represent it) — an explicit refusal, never an empty payload",
+          "bundle": "bundle_info.igs_entity_count = 6 / 7 / 3; bundle_info.igs_representation = {kind: ANALYTIC_SURFACE_RECORDS, trimmed: false, entity_types: [...]}; unavailable no longer contains 'igs' for plane/cylinder parts",
+          "occt_build": "unchanged explicit refusal (HTTP 501 + reason 'IGES export requires the analytic B-Rep; ... contract D10') — the OCCT-mode IGES channel belongs to WP-K5, not this WP"
+        }
+      },
+      "gate_s": {
+        "frozen_case_note": "The existing M26-adjacent frozen cases S1-export-igs-empty and C-LEAD-2-fillet-default-igs PASS on the pre-fix binary as well (channel_available accepts an explicit 4xx/5xx refusal, which WP-S1 already produced), so the frozen instrument cannot distinguish 'IGES unavailable' from 'IGES really written'. This is why WP-S12 adds the `iges_entity_records` assertion type (docs/evidence/gate_s/case_change_records/WP-S12.json).",
+        "frozen_reports": [
+          "docs/evidence/waves/WP-S12/igs_base.json",
+          "docs/evidence/waves/WP-S12/igs_fix.json"
+        ],
+        "new_cases_staged": [
+          "wp-s12-iges-entities-default",
+          "wp-s12-iges-cylinder-default"
+        ],
+        "new_assertion_negative_controls": {
+          "forbidden_only_types": "run against the shipped 6 x Type-190 bytes with forbidden_only_types=[190] -> ok=false, 'IGES consists only of types [190]'",
+          "absent": "no igs export captured -> ok=false, absent=true"
+        }
+      },
+      "tests": [
+        "aether-mcp/src/tools.rs::tests::iges_entity_written",
+        "aether-mcp/src/tools.rs::tests::iges_refuses_unwritable_solids_instead_of_shipping_an_empty_payload"
+      ]
+    },
+    {
+      "criterion": "bundle_reports_schema",
+      "register": "D01",
+      "status": "already satisfied by WP0.3 — re-verified here, no new product change",
+      "pre_wp03_evidence": {
+        "binaries": [
+          {
+            "build": "default",
+            "path": "G:/newcad/target/gate_s_bin/0f8e5cc/aether-app-default.exe",
+            "sha256": "b1e4a3920960bda2d03816636c72195d20f9c10b80001546e4f4cc0ab1965d62",
+            "bytes": 6723072
+          },
+          {
+            "build": "occt",
+            "path": "G:/newcad/target/gate_s_bin/0f8e5cc/aether-app-occt.exe",
+            "sha256": "1644606ee54945c8b86cae8835415488c211cdb2692aa0cc81b0caf825fa6a14",
+            "bytes": 27053056
+          }
+        ],
+        "evidence": [
+          "docs/evidence/waves/WP-S12/probe_pre_wp03_default.json",
+          "docs/evidence/waves/WP-S12/probe_pre_wp03_occt.json"
+        ],
+        "observations": "bundle.schema = null / schema_error = null while bundle.ap242 = true (the requested flag was echoed and no measured schema was reported) — the pre-WP0.3 lie WP0.3 fixed"
+      },
+      "recheck_on_final_tree": {
+        "evidence": [
+          "docs/evidence/waves/WP-S12/probe_after_fix_default.json",
+          "docs/evidence/waves/WP-S12/probe_after_fix_occt.json"
+        ],
+        "observations": "bundle.schema = 'AP242'; bundle.schema_error = null; bundle.schema_source = 'bundle.stp FILE_SCHEMA (contract D17)'; each probe's file FILE_SCHEMA = AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 } (bundle.schema == shipped bytes, D17 rule 4) — on both builds, after the WP-S12 retitle (the retitle does not touch FILE_SCHEMA)"
+      },
+      "prior_evidence": "docs/evidence/waves/WP0.3/proven_red.json, docs/evidence/waves/WP0.3/REPORT.md §2/§3, docs/evidence/waves/WP0.3/gate_s_wp03_default.json, docs/evidence/waves/WP0.3/gate_s_wp03_occt.json"
+    }
+  ],
+  "reproduce": [
+    "cd /g/newcad/.worktrees/WP-S12",
+    "source G:/newcad/target/tmp/wp_s12_env.sh (PATH/TMP/TEMP/OCCT_ROOT/CARGO_TARGET_DIR as listed above)",
+    "cargo build -j 1 -p aether-app --offline  # default",
+    "CARGO_TARGET_DIR=G:/newcad/target/wt/WP-S12-occt cargo build -j 1 -p aether-app --features occt --offline",
+    "python docs/evidence/waves/WP-S12/probe.py --binary G:/newcad/target/wt/WP-S12/debug/aether-app.exe --build default --label after_fix --out docs/evidence/waves/WP-S12/probe_after_fix_default.json",
+    "python docs/evidence/waves/WP-S12/probe.py --binary G:/newcad/target/wt/WP-S12-occt/debug/aether-app.exe --build occt --label after_fix --out docs/evidence/waves/WP-S12/probe_after_fix_occt.json",
+    "The pre-fix runs are the same command with --binary G:/newcad/target/tmp/wp_s12_bin/base2/aether-app-{default,occt}.exe --label baseline. Those binaries are built from base commit 7d0ed2d and preserved under target/tmp (untracked, like the other WP evidence binaries in target/gate_s_bin/)."
+  ],
+  "note": "repo_dirty=true is recorded in each probe JSON because the probe ran while the WP-S12 change was present but not yet committed; it does not affect the measured facts (the binary sha256 is recorded in the same JSON).",
+  "staged_gate_s_cases_end_to_end": {
+    "why": "The four new cases were run through the patched Gate-S instrument (a scratch copy of tools/gate_s with docs/evidence/waves/WP-S12/gate_s_patch.diff applied and the case draft dropped in as cases/wp_s12_metadata.json; the repository's tools/gate_s/** was NOT modified). Both builds, --no-coverage.",
+    "baseline_binaries": {
+      "default": "G:/newcad/target/tmp/wp_s12_bin/base2/aether-app-default.exe (sha256 6faeda04…)",
+      "occt": "G:/newcad/target/tmp/wp_s12_bin/base2/aether-app-occt.exe (sha256 2210450a…)"
+    },
+    "baseline_result": {
+      "verdict": "LIE=4 (pass=0)",
+      "report": "docs/evidence/waves/WP-S12/gate_s_wp_s12_baseline.json",
+      "detail": "wp-s12-step-partname-default/occt: step_contains fails (part name absent); wp-s12-iges-entities-default/cylinder: http(200), export_bytes_gt, iges_entity_records fail (pre-fix export is 501 with the NURBS-only reason)"
+    },
+    "after_fix_result": {
+      "verdict": "PASS=4 (LIE=0)",
+      "report": "docs/evidence/waves/WP-S12/gate_s_wp_s12_after_fix.json"
+    },
+    "command": "cd G:/newcad/target/tmp/wp_s12_gs && python tools/gate_s/run.py --fast --ids wp-s12 --builds default,occt --no-coverage --port-base 19150 --binary-default <final default> --binary-occt <final occt> --tested-source-commit 7d0ed2df --json <report>"
+  },
+  "merged_tree": {
+    "master_merges": [
+      {
+        "master": "7a47a95",
+        "merge_commit": "91d6f32",
+        "note": "WP-S7 merged; no textual conflicts (S7 fail-closed validation runs before any STEP bytes; the D04 retitle still applies to both writers)"
+      },
+      {
+        "master": "73a61e8",
+        "merge_commit": "90ea2ec",
+        "note": "WP-S10 round-5 occt test fix merged; product code unchanged, so the same binaries remain valid; the S10 occt red disappears"
+      }
+    ],
+    "review_fix_commits": [
+      "a59c590",
+      "acd5577"
+    ],
+    "tested_source_commit_for_after_fix_evidence": "90ea2ec",
+    "note": "All 'after fix' evidence in this file was re-measured on the latest merged tree with --tested-source-commit 90ea2ec (product code identical to the built binaries: 445b824b... default / 7858ab48... occt). Baseline binaries remain the unmodified 7d0ed2d build."
+  }
+}

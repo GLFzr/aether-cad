@@ -1,0 +1,308 @@
+{
+  "label": "baseline",
+  "build": "occt",
+  "binary": {
+    "path": "G:\\newcad\\target\\tmp\\wp_s12_bin\\base2\\aether-app-occt.exe",
+    "bytes": 27243008,
+    "sha256": "2210450abfdcc69055f642e2173007c85559ce00bf9bb8e251aa8df70a98c223"
+  },
+  "part_name_requested": "GBX-45-HOUSING",
+  "probes": {
+    "box": {
+      "evaluate": {
+        "http": 200,
+        "content_type": "application/json",
+        "bytes": 6088,
+        "json_ok": true
+      },
+      "stp": {
+        "http": 200,
+        "content_type": "text/plain",
+        "bytes": 15604,
+        "metadata": {
+          "file_schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+          "file_name": "b.stp",
+          "products": [
+            [
+              "b",
+              "b"
+            ]
+          ]
+        },
+        "head": "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('AETHER-CAD Industrial Exact B-Rep Export'),'2;1');\nFILE_NAME('b.stp','2026-11-26T00:00:00',('AETHER-CAD AI Engine'),('AETHER Industrial Kernel'),'AETHER-KERNEL-1.0','AETHER-CAD','');\nFILE_SCHEMA(('AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }'));\nENDSEC;\nDATA;\n#1 = APPLICATION_CONTEXT('core data for automotive mechanical design pro"
+      },
+      "igs": {
+        "http": 501,
+        "content_type": "application/json",
+        "bytes": 176,
+        "body_head": "{\"error\":\"IGES export requires the analytic B-Rep; the OCCT-mode workspace kernel (AutoKernel) exposes geometry only through GeometryKernelTrait (contract D10)\",\"export\":\"igs\"}",
+        "parse": null,
+        "error": "IGES export requires the analytic B-Rep; the OCCT-mode workspace kernel (AutoKernel) exposes geometry only through GeometryKernelTrait (contract D10)"
+      },
+      "bundle": {
+        "http": 200,
+        "schema": "AP242",
+        "schema_error": null,
+        "schema_source": "bundle.stp FILE_SCHEMA (contract D17)",
+        "ap242_requested": true,
+        "bundle_stp_metadata": {
+          "file_schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+          "file_name": "b.stp",
+          "products": [
+            [
+              "b",
+              "b"
+            ]
+          ]
+        },
+        "bundle_info": {
+          "hlr_segments": null,
+          "igs_bytes": 0,
+          "igs_nurbs_surfaces": null,
+          "igs_rational_patches": null,
+          "stl_triangles": 12,
+          "stp_bytes": 15604
+        },
+        "unavailable_keys": [
+          "hlr_dxf",
+          "hlr_svg",
+          "igs",
+          "sheetmetal_dxf",
+          "top_view_dxf"
+        ],
+        "igs_bytes": 0,
+        "igs_report": {
+          "hlr_segments": null,
+          "igs_bytes": 0,
+          "igs_nurbs_surfaces": null,
+          "igs_rational_patches": null,
+          "stl_triangles": 12,
+          "stp_bytes": 15604
+        }
+      }
+    },
+    "bore": {
+      "evaluate": {
+        "http": 200,
+        "content_type": "application/json",
+        "bytes": 104129,
+        "json_ok": true
+      },
+      "stp": {
+        "http": 200,
+        "content_type": "text/plain",
+        "bytes": 25977,
+        "metadata": {
+          "file_schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+          "file_name": "drill_hole.stp",
+          "products": [
+            [
+              "drill_hole",
+              "drill_hole"
+            ]
+          ]
+        },
+        "head": "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('AETHER-CAD Industrial Exact B-Rep Export'),'2;1');\nFILE_NAME('drill_hole.stp','2026-11-26T00:00:00',('AETHER-CAD AI Engine'),('AETHER Industrial Kernel'),'AETHER-KERNEL-1.0','AETHER-CAD','');\nFILE_SCHEMA(('AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }'));\nENDSEC;\nDATA;\n#1 = APPLICATION_CONTEXT('core data for automotive mechanical d"
+      },
+      "igs": {
+        "http": 501,
+        "content_type": "application/json",
+        "bytes": 176,
+        "body_head": "{\"error\":\"IGES export requires the analytic B-Rep; the OCCT-mode workspace kernel (AutoKernel) exposes geometry only through GeometryKernelTrait (contract D10)\",\"export\":\"igs\"}",
+        "parse": null,
+        "error": "IGES export requires the analytic B-Rep; the OCCT-mode workspace kernel (AutoKernel) exposes geometry only through GeometryKernelTrait (contract D10)"
+      },
+      "bundle": {
+        "http": 200,
+        "schema": "AP242",
+        "schema_error": null,
+        "schema_source": "bundle.stp FILE_SCHEMA (contract D17)",
+        "ap242_requested": true,
+        "bundle_stp_metadata": {
+          "file_schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+          "file_name": "drill_hole.stp",
+          "products": [
+            [
+              "drill_hole",
+              "drill_hole"
+            ]
+          ]
+        },
+        "bundle_info": {
+          "hlr_segments": null,
+          "igs_bytes": 0,
+          "igs_nurbs_surfaces": null,
+          "igs_rational_patches": null,
+          "stl_triangles": 176,
+          "stp_bytes": 25977
+        },
+        "unavailable_keys": [
+          "hlr_dxf",
+          "hlr_svg",
+          "igs",
+          "sheetmetal_dxf",
+          "top_view_dxf"
+        ],
+        "igs_bytes": 0,
+        "igs_report": {
+          "hlr_segments": null,
+          "igs_bytes": 0,
+          "igs_nurbs_surfaces": null,
+          "igs_rational_patches": null,
+          "stl_triangles": 176,
+          "stp_bytes": 25977
+        }
+      }
+    },
+    "cylinder": {
+      "evaluate": {
+        "http": 200,
+        "content_type": "application/json",
+        "bytes": 64166,
+        "json_ok": true
+      },
+      "stp": {
+        "http": 200,
+        "content_type": "text/plain",
+        "bytes": 6322,
+        "metadata": {
+          "file_schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+          "file_name": "cylinder.stp",
+          "products": [
+            [
+              "cylinder",
+              "cylinder"
+            ]
+          ]
+        },
+        "head": "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('AETHER-CAD Industrial Exact B-Rep Export'),'2;1');\nFILE_NAME('cylinder.stp','2026-11-26T00:00:00',('AETHER-CAD AI Engine'),('AETHER Industrial Kernel'),'AETHER-KERNEL-1.0','AETHER-CAD','');\nFILE_SCHEMA(('AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }'));\nENDSEC;\nDATA;\n#1 = APPLICATION_CONTEXT('core data for automotive mechanical des"
+      },
+      "igs": {
+        "http": 501,
+        "content_type": "application/json",
+        "bytes": 176,
+        "body_head": "{\"error\":\"IGES export requires the analytic B-Rep; the OCCT-mode workspace kernel (AutoKernel) exposes geometry only through GeometryKernelTrait (contract D10)\",\"export\":\"igs\"}",
+        "parse": null,
+        "error": "IGES export requires the analytic B-Rep; the OCCT-mode workspace kernel (AutoKernel) exposes geometry only through GeometryKernelTrait (contract D10)"
+      },
+      "bundle": {
+        "http": 200,
+        "schema": "AP242",
+        "schema_error": null,
+        "schema_source": "bundle.stp FILE_SCHEMA (contract D17)",
+        "ap242_requested": true,
+        "bundle_stp_metadata": {
+          "file_schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+          "file_name": "cylinder.stp",
+          "products": [
+            [
+              "cylinder",
+              "cylinder"
+            ]
+          ]
+        },
+        "bundle_info": {
+          "hlr_segments": null,
+          "igs_bytes": 0,
+          "igs_nurbs_surfaces": null,
+          "igs_rational_patches": null,
+          "stl_triangles": 156,
+          "stp_bytes": 6322
+        },
+        "unavailable_keys": [
+          "hlr_dxf",
+          "hlr_svg",
+          "igs",
+          "sheetmetal_dxf",
+          "top_view_dxf"
+        ],
+        "igs_bytes": 0,
+        "igs_report": {
+          "hlr_segments": null,
+          "igs_bytes": 0,
+          "igs_nurbs_surfaces": null,
+          "igs_rational_patches": null,
+          "stl_triangles": 156,
+          "stp_bytes": 6322
+        }
+      }
+    },
+    "fillet": {
+      "evaluate": {
+        "http": 200,
+        "content_type": "application/json",
+        "bytes": 260490,
+        "json_ok": true
+      },
+      "stp": {
+        "http": 200,
+        "content_type": "text/plain",
+        "bytes": 64026,
+        "metadata": {
+          "file_schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF {1 0 10303 442 1 1 4 }",
+          "file_name": "Open CASCADE Shape Model",
+          "products": [
+            [
+              "COMPOUND",
+              "COMPOUND"
+            ]
+          ]
+        },
+        "head": "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('Open CASCADE Model'),'2;1');\nFILE_NAME('Open CASCADE Shape Model','1979-01-01T00:00:00',('Author'),(\n    'Open CASCADE'),'Open CASCADE STEP processor 8.0','Open CASCADE 8.0'\n  ,'Unknown');\nFILE_SCHEMA((\n'AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF {1 0 10303 442 1 1 4 }'\n    ));\nENDSEC;\nDATA;\n#1 = APPLICATION_PROTOCOL_DEFINITION('international standard'"
+      },
+      "igs": {
+        "http": 501,
+        "content_type": "application/json",
+        "bytes": 176,
+        "body_head": "{\"error\":\"IGES export requires the analytic B-Rep; the OCCT-mode workspace kernel (AutoKernel) exposes geometry only through GeometryKernelTrait (contract D10)\",\"export\":\"igs\"}",
+        "parse": null,
+        "error": "IGES export requires the analytic B-Rep; the OCCT-mode workspace kernel (AutoKernel) exposes geometry only through GeometryKernelTrait (contract D10)"
+      },
+      "bundle": {
+        "http": 200,
+        "schema": "AP242",
+        "schema_error": null,
+        "schema_source": "bundle.stp FILE_SCHEMA (contract D17)",
+        "ap242_requested": true,
+        "bundle_stp_metadata": {
+          "file_schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF {1 0 10303 442 1 1 4 }",
+          "file_name": "Open CASCADE Shape Model",
+          "products": [
+            [
+              "COMPOUND",
+              "COMPOUND"
+            ]
+          ]
+        },
+        "bundle_info": {
+          "hlr_segments": null,
+          "igs_bytes": 0,
+          "igs_nurbs_surfaces": null,
+          "igs_rational_patches": null,
+          "stl_triangles": 2804,
+          "stp_bytes": 64026
+        },
+        "unavailable_keys": [
+          "hlr_dxf",
+          "hlr_svg",
+          "igs",
+          "sheetmetal_dxf",
+          "top_view_dxf"
+        ],
+        "igs_bytes": 0,
+        "igs_report": {
+          "hlr_segments": null,
+          "igs_bytes": 0,
+          "igs_nurbs_surfaces": null,
+          "igs_rational_patches": null,
+          "stl_triangles": 2804,
+          "stp_bytes": 64026
+        }
+      }
+    }
+  },
+  "server_log": "G:\\newcad\\target\\tmp\\wp_s12_probe_baseline_occt.log",
+  "dump_dir": "G:/newcad/target/tmp/wp_s12_dump",
+  "repo_head": "7d0ed2dfdbe1cadbe9f49b206fab6e3838a6b6ac",
+  "repo_dirty": true
+}

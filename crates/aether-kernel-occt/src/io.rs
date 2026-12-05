@@ -15,6 +15,14 @@
 //!   than silently taking the first one.
 //! * A single imported solid is re-checked against an independent invariant (positive volume, at
 //!   least one face) before it becomes a handle — an `Ok` from OCCT is not proof of a usable body.
+//!
+//! **Part name (register D04).** `GeometryKernelTrait::write_step(handle)` carries no name argument
+//! (contract D16 #19), so this writer cannot know the caller's `part_name` and OpenCASCADE's own
+//! header says `FILE_NAME('Open CASCADE Shape Model',…) / PRODUCT('COMPOUND',…)`. The product name
+//! is therefore attached by the **export layer** (`aether_kernel::step_io::retitle_step_part_name`),
+//! which retitles the analytic and the OCCT bytes with one rule — do not hard-code a part name here
+//! (a constant would be a lie for every part but one), and do not let the internal `COMPOUND` name
+//! reach a shipped file (WP-S12).
 
 use std::io::Cursor;
 use std::time::Instant;
