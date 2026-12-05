@@ -1,0 +1,29 @@
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.90s
+     Running tests\tmp_occt_diag.rs (G:/newcad/target/wt/WP-S10\debug\deps\tmp_occt_diag-fb436fa562865e4d.exe)
+
+running 1 test
+emitted DSL:
+// Decompiled from STEP B-Rep via AETHER AAG Engine
+@param(group = "Base", min = 10mm, max = 500mm)
+param base_length = 35.000mm;
+@param(group = "Base", min = 10mm, max = 500mm)
+param base_width = 35.000mm;
+@param(group = "Base", min = 1mm, max = 200mm)
+param base_height = 155.000mm;
+@param(group = "Finishing", min = 0.2mm, max = 25mm)
+param edge_fillet_r_1 = 13.750mm;
+
+let pocket_tool_1 = extrude(width = 8.000mm, depth = 4.000mm, distance = 40.000mm, origin = [-4.000mm, 8.500mm, 55.000mm], normal = [0mm, 0mm, 1mm]);
+let shaft = box(dx = base_length, dy = base_width, dz = base_height)
+    |> fillet(target = edges(convex && axis_max(+Z)), radius = edge_fillet_r_1)
+    |> boolean_subtract(tool = pocket_tool_1)
+;
+
+analytic (default HybridGeometryKernel) steps: [("extrude", 1280.0), ("shaft", 189875.0), ("fillet", 183732.38983120714), ("boolean_subtract", 183092.38983120714)]
+auto/OCCT steps: [("extrude", 1280.0), ("shaft", 189875.0), ("fillet", 185191.65937490374), ("boolean_subtract", 184551.65937496797)]
+final: analytic=183092.389831 auto/OCCT=184551.659375 delta=+1459.269544 (+1.1831% of source)
+test occt_vs_analytic_reconstruction_delta ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
