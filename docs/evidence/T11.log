@@ -20,7 +20,7 @@
 | 8 | 82 件三总装重建 | 见 §4 | ✅ 三个 **exit 0**；`FACETED_BREP` 仍 **7/82** |
 
 > **最终数字口径**：本文件初版在 `f8499cd` 上是 239 / 185 / 25。之后又做了三处计划内收尾
-> （见 §9），最终树为 **240 / 187 / 25**。最终树上的确定性重跑见
+> （见 §9），最终树为 **241 / 188 / 25**。最终树上的确定性重跑见
 > `docs/evidence/T11_final_gates.log`（每条 cargo 输出先重定向到文件再汇总，避免
 > `tee | tail` 提前关管道造成 SIGPIPE 截断）。
 
@@ -41,26 +41,26 @@ CLIPPY_EXIT=0
 ## 2. gate 3：默认构建（既有 178 必须全绿）
 
 ```text
-suites=46  passed=239  failed=0  ignored=0
+suites=46  passed=241  failed=0  ignored=0
 ```
 
-其中 `aether-kernel-occt` 贡献 **61**：
-`lib 6 + boolean_step 9 + fatal_defects 11 + mesh_metadata 7 + primitives 3 + selector 23 + send_sync 2 = 61`。
+其中 `aether-kernel-occt` 贡献 **63**：
+`lib 6 + boolean_step 9 + fatal_defects 13 + mesh_metadata 7 + primitives 3 + selector 23 + send_sync 2 = 63`（另含 0 条 doc-test）。
 
-**239 − 61 = 178 = 既有测试**。
+**241 − 63 = 178 = 既有测试**。
 
 逐套件原始 `test result:` 行见 `docs/evidence/T11_gates_raw.log`（本次运行捕获）。
 
 ## 3. gate 5：既有 178 按**测试名**核对（不是只对总数）
 
 方法：从基线 `docs/evidence/plan_review/R6_workspace_test.log` 抽出 178 个测试名，与本次
-`cargo test -j 1 --workspace` 实际输出的 239 个名字做集合比较。
+`cargo test -j 1 --workspace` 实际输出的 241 个名字做集合比较。
 
 ```text
-current_named  = 239
+current_named  = 241
 baseline_named = 178
 baseline 名字在 current 中缺失的数量 = 0     ← 既有 178 一个不少、全部仍在跑
-current 多出的名字            = 61           ← 恰好是 aether-kernel-occt 的新测试
+current 多出的名字            = 63           ← 恰好是 aether-kernel-occt 的新测试
 ```
 
 这条是"既有 178 一字不改"的最强证据：不是靠减法推的，而是逐个名字比对的。
@@ -97,20 +97,21 @@ t11_porsche911: stp 文件 24 = 23 零件 + 1 装配体；含 FACETED 的文件 
 （口径说明：装配体 STEP 是各零件的并集，只要含任一 faceted 零件就会命中字符串；上面把 3 个装配体单独扣掉，
 避免把 85 个文件误当成 82 件。）
 
-**更强的一条证据**：`catia_volume_regression::catia_volume_baseline_gate` 在 gate 3 的 239 个测试里**通过**。
+**更强的一条证据**：`catia_volume_regression::catia_volume_baseline_gate` 在 gate 3 的 241 个测试里**通过**。
 该测试自身断言 `EXPECTED_EXACT_PARTS = 75`、`EXPECTED_FACETED_PARTS = 7`、`75 + 7 == 82`
 （`crates/aether-app/tests/catia_volume_regression.rs:64-66,276-289`）——这是 82 件基线的权威校验。
 
-## 5. gate 4：`--features occt` 的 185 个测试构成
+## 5. gate 4：`--features occt` 的 188 个测试构成
 
 ```text
 aether-kernel-occt                                  61
 aether-kernel（含 auto_kernel 的 15 条）              66
-aether-app（含 occt_capability_eval 7 / occt_mcp_smoke 2 / export_roundtrip_gate 3）  58
-合计 185 / 0 failed
+aether-app（含 occt_capability_eval 7 / occt_mcp_smoke 2 / export_roundtrip_gate 3 / capability_boundary_eval 1）  59
+合计 188 / 0 failed
 ```
 
-`--features occt` 下的 3 处 `cfg` 门停及原因见 `docs/evidence/T6.5_assertion_ownership.md`。
+`--features occt` 下的 `cfg` 门停及原因见 `docs/evidence/T6.5_assertion_ownership.md`。
+**收尾后已撤销两处门停**：`capability_boundary_eval.rs`（缺陷 C 修好后管线恢复通过）与 mcp 的整模块门停（收窄为 3 个逐函数门）。
 
 另：`cargo test -p aether-mcp --features occt` = **25 passed / 0 failed**（T6.5 原先把整模块门停，Lead 在 T11 期间按审查意见收窄为**逐函数**门停：只门 3 个解析专属断言，另外 4 条后端中立测试恢复在 OCCT 模式下运行；对应 `SpatialAnchorContract` import / `VALVE_SOURCE` / `apply_valve_source` 一并按 `cfg(not(feature="occt"))` 门住以满足 `-D warnings`）。
 
@@ -136,6 +137,8 @@ aether-app（含 occt_capability_eval 7 / occt_mcp_smoke 2 / export_roundtrip_ga
 | 82 件三总装 exit 0、FACETED 仍 7/82 | ✅ | 本文件 §4 |
 
 ## 7. 仍未解决 / 已知限制（诚实清单，详见 `docs/PHASE15_HANDOVER.md` §12c）
+
+> **收尾更新**：下面的 **C** 与 **A** 两条已在 T11 收尾阶段**修复**（见 §9）；P1 / D / CI 未实跑 仍是已知限制。
 
 1. **P1**：`AutoKernel` 不暴露解析句柄的只读访问器 → OCCT 模式下 5 项解析专属能力
    （精确剖面 / G0–G2 连续 / 曲率 / SDF 晶格 / IGES+HLR）显式 `tool_unsupported`；
@@ -165,3 +168,21 @@ aether-app（含 occt_capability_eval 7 / occt_mcp_smoke 2 / export_roundtrip_ga
 - 独立审查记录：`docs/evidence/plan_review/T{1,2,3,4,4.5,5,5.5,6,10a,10b1,T6.5,T3b}_REVIEW.md`
 - 断言归属表：`docs/evidence/T6.5_assertion_ownership.md`
 - 执行期契约勘误与深层缺陷登记：`docs/PHASE15_HANDOVER.md` §12b / §12c
+
+## 9. 收尾阶段（T11 之后）修掉的计划内遗留项
+
+T11 首轮门禁通过后，又按"计划内、但被登记为已知限制"的条目做了 5 处收尾；最终数字 241 / 188 / 25
+即来自这一轮（首轮是 239 / 185 / 25）。
+
+| # | 项 | 做法 | 验证 |
+|---|---|---|---|
+| 1 | **勘误 #7 / 缺陷 C**：缝边（1 邻面边）让 `EdgeConvexity` 整查询 `Err` → 带孔件的 DSL 默认圆角回退解析（折面圆角复活） | 按解析后端既有语义把 1 邻面边分类为 `SmoothTangent`（`Convex`/`Concave` 不选中），非流形（≠1 且 ≠2）仍 `Err` | `capability_boundary_eval` 的 `extrude→drill→fillet→chamfer` 管线在 `--features occt` 下通过；该文件的 `cfg` 门停已撤销 → occt 套件 186 → **187** |
+| 2 | **缺陷 A**：桥接体上 `t=-40` 返回 `Ok` 349629.63（垃圾） | `apply_shell` 增加**分轴**几何前条件（开放轴需 `|t| < extent`、闭合轴需 `2|t| < extent`，并在比较前扣掉松 bbox 的公差），在 no-op 守卫之后判定；`AutoKernel` 对 `impossible thickness:` 前缀不回退 | 新增 `open_top_shell_feasibility_is_per_axis`：`t=2/30/35/39` → `Ok` 且体积精确等于解析闭式 `400000−(100−2t)(80−2t)(50−t)`；`t=40` 直建盒 → `changed nothing`，桥接路径 → `impossible thickness` |
+| 3 | **T3b 阻断项**：体积不变量误杀合法**凹圆角**（DSL 支持 `target=edges(concave)`） | 新增 `selection_is_all_convex()`，体积不变量仅在所选边**全为凸边**时启用；bbox/水密两条保持无条件 | 凹圆角恢复 `gain=42.920367320534`（闭式 `50(4−π)=42.920367320510`）；P3 仍被拒（`r=3.5/4/5` → `Err`，`r=2` → `Ok 47372.06`）；护栏 `concave_fillet_adds_material_and_is_not_rejected` |
+| 4 | **mcp 门停过宽**（T6.5 审查意见） | `aether-mcp/src/server.rs` 由整模块门停改为**逐函数**（只门 3 个解析专属断言），相关 helper/import 一并 `cfg` 掉以满足 `-D warnings` | `cargo test -p aether-mcp --features occt`：21 → **25 passed / 0 failed** |
+| 5 | **CI 缺 tarball 校验**（T10b2 审查建议） | 两个 OCCT 下载步骤加 `sha256sum -c`，`OCCT_ASSET_SHA256` = 实测 Linux asset 摘要 `93ab1605…e406`；镜像换字节时置空并显式 `::warning::` | PyYAML 解析通过、20 个 `run` 块 `bash -n` 全过、0 tab |
+
+收尾改动经独立审查（`docs/evidence/plan_review/FOLLOWUP_REVIEW.md`）；审查指出的
+「分轴前条件」与「0 邻面仍应 Err」两条问题均已在本文件中对应的实现里修正。
+
+最终确定性重跑：`docs/evidence/T11_final_gates.log`（fmt / clippy×2 / 241 / 188 / 25 全 0 failed）。

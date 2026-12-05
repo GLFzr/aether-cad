@@ -42,6 +42,12 @@ const SHELL_BBOX_TOL_MM: f64 = 1e-5;
 /// Relative volume change below which an `Ok` shell result counts as a silent no-op (contract D4.3).
 const SHELL_NOOP_REL_TOL: f64 = 1e-6;
 
+/// Smallest cavity extent, in mm, a shell must leave on **every** axis to be geometrically possible.
+///
+/// This only has to separate "there is a cavity" from "the offset collapsed"; it is not a quality
+/// bar, so it is comfortably above `Precision::Confusion()` (1e-7 mm) yet far below any real wall.
+const SHELL_MIN_CAVITY_MM: f64 = 1e-6;
+
 /// Absolute tolerance, in mm, for "a fillet/chamfer keeps the input bounding box" (contract D12).
 const FEATURE_BBOX_TOL_MM: f64 = 1e-5;
 
@@ -265,14 +271,34 @@ pub(crate) fn apply_shell(
 
     let open_face_ids = resolve_face_ids(kernel, base_handle, open_faces)?;
 
-    let (input_volume, input_bbox, shelled) =
-        kernel.with_solid(base_handle, |solid| -> Result<(f64, [DVec3; 2], Solid), String> {
+    let (input_volume, input_bbox, open_axis, shelled) = kernel.with_solid(
+        base_handle,
+        |solid| -> Result<(f64, [DVec3; 2], [bool; 3], Solid), String> {
             let input_volume = solid.volume();
             let input_bbox = solid.bounding_box();
             let open = faces_by_dense_id(solid, &open_face_ids)?;
+            // Which axes are *open* (a removed face lies on that axis). An open axis only needs one
+            // wall of thickness |t|, a closed axis needs two.
+            let mut open_axis = [false; 3];
+            for face in &open {
+                let (_, normal) = face.project(face.center());
+                if !normal.is_finite() || normal.length() <= 1e-12 {
+                    continue;
+                }
+                let n = normal.normalize();
+                let axis = if n.x.abs() >= n.y.abs() && n.x.abs() >= n.z.abs() {
+                    0
+                } else if n.y.abs() >= n.z.abs() {
+                    1
+                } else {
+                    2
+                };
+                open_axis[axis] = true;
+            }
             let shelled = shell_core(solid, &open, signed_thickness).map_err(|error| error.to_string())?;
-            Ok((input_volume, input_bbox, shelled))
-        })??;
+            Ok((input_volume, input_bbox, open_axis, shelled))
+        },
+    )??;
 
     // Invariant 1 (contract D4.3): OCCT can answer `Ok` with the untouched input body — a silent
     // no-op (`probe.log` §3: an open-top box with a -40 mm offset). Never forward that as success.
@@ -300,27 +326,37 @@ pub(crate) fn apply_shell(
     }
 
     // Invariant 3 (defect A, found by the T5.5 review): an *inward* shell of |t| must still leave a
-    // cavity, so on every axis it needs 2|t| < extent. OCCT does not enforce this: for a body that
-    // reached it through the one-way STEP bridge it answers `Ok` with a **changed but nonsensical**
-    // volume (the T5.5 probe measured `Ok` 349629.63 mm^3 for a 40 mm offset on a 100x80x50 box,
-    // i.e. a body whose walls would have to be thicker than the part), which the no-op check above
-    // cannot see because the volume *did* move. Refusing it here is a geometry precondition, not a
-    // measurement, so it is deterministic and does not need an OCCT round-trip.
+    // cavity. OCCT does not enforce this: for a body that reached it through the one-way STEP bridge
+    // it answers `Ok` with a **changed but nonsensical** volume (the T5.5 probe measured `Ok`
+    // 349629.63 mm^3 for a 40 mm offset on a 100x80x50 box, i.e. a body whose walls would have to be
+    // thicker than the part), which the no-op check above cannot see because the volume *did* move.
+    //
+    // The per-axis requirement depends on whether the axis is **open**:
+    //   * a closed axis is offset from both sides  -> needs `2|t| < extent`;
+    //   * an open axis has one face removed        -> needs `|t| < extent`.
+    // Getting this wrong in the strict direction silently rejects legitimate open-top shells: an
+    // open-top 100x80x50 box legitimately takes `t = 30/35/39` (cavity 40x20x20 … 60x60x38), and
+    // only `t >= 40` really collapses (80 - 80 = 0 on the closed y axis). `Solid::bounding_box()` is
+    // a **tolerance-inflated loose box** (contract D12), so the extents are shrunk by that tolerance
+    // before the comparison — otherwise the 1e-7 inflation would let `t = 40` through on an 80 mm
+    // axis and defect A would come back.
     //
     // Checked *after* the no-op guard so an untouched-input answer keeps its own diagnosis
     // ("changed nothing"); a direct OCCT box hits that branch first (contract D4.4), while a
     // bridged body — which does return a moved volume — lands here.
-    let min_extent = (0..3)
-        .map(|axis| input_bbox[1][axis] - input_bbox[0][axis])
-        .fold(f64::INFINITY, f64::min);
     let requested = signed_thickness.abs();
-    if min_extent.is_finite() && 2.0 * requested >= min_extent {
-        return Err(format!(
-            "apply_shell: impossible thickness: a {requested:.6} mm inward shell cannot leave a \
-             cavity in this body (its smallest extent is {min_extent:.6} mm, so the walls would have \
-             to be more than half of it); OCCT returned Ok for a collapsed offset, refusing to \
-             accept it"
-        ));
+    for axis in 0..3 {
+        let extent = (input_bbox[1][axis] - input_bbox[0][axis]) - 2.0 * SHELL_BBOX_TOL_MM;
+        let margin = if open_axis[axis] { requested } else { 2.0 * requested };
+        if extent.is_finite() && margin > extent - SHELL_MIN_CAVITY_MM {
+            return Err(format!(
+                "apply_shell: impossible thickness: a {requested:.6} mm inward shell cannot leave a \
+                 cavity in this body (axis {axis} spans {extent:.6} mm, {} side(s) offset, so the \
+                 walls would need {margin:.6} mm of it); OCCT returned Ok for a collapsed offset, \
+                 refusing to accept it",
+                if open_axis[axis] { 1 } else { 2 }
+            ));
+        }
     }
 
     Ok(kernel.insert_new(shelled))

@@ -929,7 +929,7 @@ git worktree list                                # 有没有半成品 worktree
 | T6.5 | ✅ 已合并（待审查） | `9939812`（merge `0b9dc83`） | | 3 处 `cfg` 门停（capability_boundary_eval 文件级 / gold_11 函数级 / mcp server 测试模块级，各写原因）；`--features occt`：app **58 passed**、mcp **21 passed** 全绿；新增 `occt_capability_eval` 7 条（N=7）；**再挖出 4 个缺陷 A–D（见 §12c）** |
 | T10b2 | ✅ 已合并+审查 PASS | `37b4f52`（merge `8c8e47a`） | `T10b2_REVIEW.md` = PASS | `ci.yml` 纯插入 135 行/0 删除；CI 未实跑（如实声明）；**已实测下载核对 Linux 预编译资产**：21,748,928 B、sha256 与 GitHub API 一致、tar 布局 OK |
 | T3b | ✅ 已合并 + CHANGES 已修 | `f5b1a26`（merge `f8499cd`）→ Lead 修复 `ee5b7de` | `T3b_REVIEW.md` = **CHANGES_REQUIRED**（1 条阻断项） | 修掉 **P2**（退化边 per-edge 容错）与 **P3**（fillet/chamfer 结果量值不变量）。P3 修复前实测：`100×80×6` 盒 `r=3.5/4/5` 返回 `Ok` 但体积 62k/78k/76.5k vs 输入 48k。**审查者抓出阻断项**：体积不变量无条件套用会误杀合法**凹圆角**（DSL 支持 `target=edges(concave)`）→ Lead 已修（`selection_is_all_convex` 逐条探凸凹，仅全凸时启用体积不变量）+ 补回归护栏 `concave_fillet_adds_material_and_is_not_rejected` |
-| T11 | ✅ 完成（Lead 亲做） | `ee5c918`（final gate @ `2639d35`） | — | fmt=0 · clippy(`--workspace --all-targets -D warnings`)=0 · 默认 **239/0** · occt(app+kernel+kernel-occt) **185/0** · occt(mcp) **25/0** · 既有 178 按测试名 **missing=0** · 82 件三总装 exit 0、FACETED **7/82**。证据 `docs/evidence/T11.log` + `T11_final_gates.log`；交付报告 `docs/PHASE15A_REPORT.md` |
+| T11 | ✅ 完成（Lead 亲做） | 最终树（收尾后） | — | fmt=0 · clippy 默认/occt 均 0 · `cargo test --workspace` **241/0** · occt(app+kernel+kernel-occt) **188/0** · occt(mcp) **25/0** · 既有 178 按测试名 **missing=0** · 82 件三总装 exit 0、FACETED **7/82**。证据 `docs/evidence/T11.log`（§9 = 收尾项）+ `T11_final_gates.log`；交付报告 `docs/PHASE15A_REPORT.md` |
 
 **状态取值**：`☐ 未开始` / `🔄 进行中` / `✅ 已合并+审查 PASS` / `⚠️ PARTIAL` / `⛔ blocked`
 

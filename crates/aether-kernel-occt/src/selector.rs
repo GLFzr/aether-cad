@@ -21,7 +21,7 @@
 //! | `AxisExtreme` | post-filter over the candidate set, score = representative point projected on the axis (face: `Face::center()`, edge: polyline midpoint) | decidable; `top_k` greatest scores, ties broken by ascending dense id |
 //! | `WithinSphere` | distance from the representative point (face: `Face::center()`, edge: midpoint) to the centre | decidable |
 //! | `SurfaceKind` | `Face::surface()`; `None` maps to `NurbsFreeform`; `Any` does not filter | decidable |
-//! | `EdgeConvexity` | two adjacent faces' outward normals at the edge midpoint, then the two-sided `Solid::contains` probe below | decidable: both probes outside → `Convex`, both inside → `Concave`, equal normals → `SmoothTangent`; **Err** for a seam/boundary edge (≠2 adjacent faces), a degenerate normal, a too-shallow dihedral angle, or probes that disagree | contract D7.5 decision (b); recipe and ε formula in the next section |
+//! | `EdgeConvexity` | two adjacent faces' outward normals at the edge midpoint, then the two-sided `Solid::contains` probe below | decidable: both probes outside → `Convex`, both inside → `Concave`, equal normals → `SmoothTangent`; a **seam/boundary edge (exactly one adjacent face) is classified `SmoothTangent`** (matching the analytic backend, errata #7); **Err** for a non-manifold edge, a degenerate normal, or probes that disagree | contract D7.5 decision (b); recipe and ε formula in the next section |
 //! | `EdgeParallel` | endpoint tangents/chord of a straight edge, compared **bidirectionally** like the analytic backend | decidable on straight edges; **Err** on a circular/curved edge (contract D7.7) |
 //! | `FromFeature` | — | **Err**, always: cadrum has no feature provenance (contract D7.1) |
 //! | `AdjacentToFaces` | face→edge via `Face::iter_edge()`, edge→face via a reverse index | decidable; the inner selector must be `Faces`-domain |
@@ -504,8 +504,19 @@ impl<'a> EvalContext<'a> {
         // (This is errata #7 over contract D7.5 (b), whose "return Err for edges that are not
         // exactly two-face adjacent" conflicts with the analytic backend's existing behaviour and
         // with D9.2's edge-metadata convention. Recorded in docs/PHASE15_HANDOVER.md §12b.)
-        if adjacency.faces_of_edge(edge.id()).len() != 2 {
+        let adjacent_faces = adjacency.faces_of_edge(edge.id()).len();
+        if adjacent_faces == 1 {
+            // A seam/boundary edge: exactly the case the analytic backend stores as
+            // `SmoothTangent` (see the comment above), so it is classified the same way here.
             return Ok(tag == EdgeConvexityTag::SmoothTangent);
+        }
+        if adjacent_faces != 2 {
+            // A non-manifold edge (three or more faces, or none at all) has no single dihedral
+            // angle and is genuinely undecidable — that stays an error.
+            return Err(format!(
+                "EdgeConvexity: edge {:#x} is shared by {adjacent_faces} faces; convexity is only                  defined for a manifold edge with exactly two adjacent faces (contract D7.5)",
+                edge.id()
+            ));
         }
         if tag == EdgeConvexityTag::SmoothTangent {
             // Only the normal comparison is needed; the probe direction is degenerate on a tangent

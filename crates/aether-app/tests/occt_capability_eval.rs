@@ -38,17 +38,18 @@
 //!   requested directly. Row 7 assembles the same sealed double-shell geometry — the `64_384 mm^3`
 //!   body of contract D4.4 — by capping the open-top shell with a `100x80x2` plate.
 //!
-//! # Known defect recorded by this file (not hidden)
+//! # The former bridge-only shell defect (fixed, asserted)
 //!
 //! Contract D4.3's "a shell that changes nothing must be an error" is proved in
 //! `aether-kernel-occt/tests/fatal_defects.rs` on a **directly created** OCCT box. Through
 //! `AutoKernel` every analytic base is bridged through STEP first, and on that bridged body OCCT's
-//! `MakeThickSolidByJoin(-40)` returns a *changed* body instead of the untouched input, so the
-//! no-op invariant never fires: measured `Ok` with `349_629.629629630 mm^3` (the direct kernel
-//! reports `Err("changed nothing")`). That is a real `aether-kernel-occt`/bridge defect, out of
-//! T6.5's write domain; it is recorded in `docs/evidence/T6.5.log` §5 and
-//! `T6.5_assertion_ownership.md` §4, and row 4 below asserts the collapse control the product path
-//! *does* enforce instead of encoding the defect as expected behaviour.
+//! `MakeThickSolidByJoin(-40)` used to return a *changed* body (`Ok` 349_629.629629630 mm^3)
+//! instead of the untouched input, so the no-op invariant never fired — a real bridge defect.
+//!
+//! It is fixed: `aether-kernel-occt`'s `apply_shell` now enforces that an inward shell of |t| must
+//! leave a cavity **per axis** (an open axis needs |t|, a closed axis 2|t|; the loose bounding box
+//! is shrunk by its tolerance first), and `AutoKernel` surfaces that diagnosis instead of degrading
+//! to the analytic backend. Row 4 below **asserts** the rejection on the bridging path.
 //!
 //! OCCT is a process-global, single-threaded component; the tests take a file-local mutex so the
 //! default multi-threaded harness cannot run two OCCT calls at once (see `occt_mcp_smoke.rs` for

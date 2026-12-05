@@ -756,3 +756,73 @@ fn concave_fillet_adds_material_and_is_not_rejected() {
         "concave fillet gain {gain} != analytic {expected} (before {before}, after {after})"
     );
 }
+
+/// The inward-shell feasibility precondition must be **per axis**, because an open face removes the
+/// wall on one side only.
+///
+/// Regression guard for the follow-up review (2026-12-05): a first attempt used a single
+/// `2|t| < smallest extent` bound, which wrongly rejected legitimate open-top shells. For a
+/// `100 x 80 x 50` open-top box the cavity is `(100-2t) x (80-2t) x (50-t)`, so `t = 30/35/39` are
+/// all physically real and only `t >= 40` collapses (the closed 80 mm axis runs out of material).
+/// Every expected volume below is that closed form, not "whatever OCCT returned".
+#[test]
+fn open_top_shell_feasibility_is_per_axis() {
+    for (t, cavity, expected) in [
+        (2.0, 96.0 * 76.0 * 48.0, 49_792.0),
+        (30.0, 40.0 * 20.0 * 20.0, 384_000.0),
+        (35.0, 30.0 * 10.0 * 15.0, 395_500.0),
+        (39.0, 22.0 * 2.0 * 11.0, 399_516.0),
+    ] {
+        let k = OcctKernel::new();
+        let base = k.create_box(100.0, 80.0, 50.0, "base").unwrap();
+        let selector = SemanticSelectorContract {
+            domain: TopologyDomain::Faces,
+            predicate: SemanticPredicateContract::SurfaceKind(aether_contracts::SurfaceTypeTag::Any),
+        };
+        // Select only the top face by pairing the kind filter with a sphere around its centroid.
+        let top = SemanticSelectorContract {
+            domain: TopologyDomain::Faces,
+            predicate: SemanticPredicateContract::And(vec![
+                selector.predicate,
+                SemanticPredicateContract::WithinSphere {
+                    center: [50.0, 40.0, 50.0],
+                    radius_mm: 5.0,
+                },
+            ]),
+        };
+        let shelled = k
+            .apply_shell(base, &top, t, "shell")
+            .unwrap_or_else(|error| panic!("open-top shell t={t} must be accepted: {error}"));
+        let volume = k.solid_metrics(shelled).unwrap().volume_mm3;
+        assert!(
+            (volume - expected).abs() / expected < 1e-6,
+            "t={t}: volume {volume} != 400000 - {cavity} = {expected}"
+        );
+    }
+
+    // `t = 40` zeroes the closed 80 mm axis: it must be rejected. On a **directly created** OCCT box
+    // OCCT answers with the untouched input body, so the documented diagnosis here is
+    // "changed nothing" (contract D4.4). The *bridged* route — where OCCT instead returns a moved
+    // but nonsensical body — is caught by the "impossible thickness" precondition, and is asserted
+    // through `AutoKernel` in `crates/aether-app/tests/occt_capability_eval.rs` (row 4), because only
+    // the bridge produces that body.
+    let k = OcctKernel::new();
+    let base = k.create_box(100.0, 80.0, 50.0, "base").unwrap();
+    let top = SemanticSelectorContract {
+        domain: TopologyDomain::Faces,
+        predicate: SemanticPredicateContract::And(vec![
+            SemanticPredicateContract::SurfaceKind(aether_contracts::SurfaceTypeTag::Any),
+            SemanticPredicateContract::WithinSphere {
+                center: [50.0, 40.0, 50.0],
+                radius_mm: 5.0,
+            },
+        ]),
+    };
+    let error = k
+        .apply_shell(base, &top, 40.0, "shell-impossible")
+        .expect_err("a 40 mm shell on an 80 mm closed axis cannot leave a cavity");
+    assert!(
+        error.contains("changed nothing") || error.contains("impossible thickness"),
+        "the rejection must explain the collapse, got: {error}"
+    );
+}

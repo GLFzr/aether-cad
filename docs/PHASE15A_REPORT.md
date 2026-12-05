@@ -15,9 +15,16 @@
 **产品默认行为一字未改**（feature `occt` 默认关闭；既有 178 个测试按**测试名**核对一个不少、全部全绿），
 `--features occt` 下产品路径（MCP / HTTP / DSL）**真的走** `AutoKernel`，新增测试全绿。
 
-**但必须诚实说明**：本阶段**没有**让"所有 DSL 圆角都变成真圆弧"——带孔/带圆柱面的桥接体上，
-默认 `EdgeConvexity` 选择器会遇到缝边而回退解析后端（详见 §5 C 条）。这是**已登记的真实限制**，
-不是遗漏。
+**但必须诚实说明两件事**：
+
+1. **产品路径的分流仍然是"按能力路由"而不是"全部走 OCCT"**：只有圆角/倒角/抽壳/指标/水密/导出
+   这六件事由 OCCT 权威；图元/布尔/扫掠仍走解析 fast path（契约 D16 的设计）。
+2. **仍有未闭合的能力边界**：OCCT 模式下 5 项**解析专属**能力（精确剖面 / G0–G2 连续性 / 曲率 /
+   SDF 晶格 / IGES+HLR）按设计显式 `tool_unsupported`（缺陷 P1，需要给 `AutoKernel` 加只读诊断接口
+   才能解）；OCCT 倒角对个别桥接阀体仍因几何限制返回 `Err`（D 条）；**CI 从未在 ubuntu 上实跑**。
+
+（原 §5 的 C「带孔体默认圆角回退解析」与 A「桥接体塌陷抽壳漏检」两条，已在收尾阶段**修复**，
+见 §5 表与 `docs/evidence/T11.log` §9。）
 
 ---
 
@@ -28,10 +35,10 @@
 | 1 | `cargo fmt --all -- --check` | ✅ EXIT=0 |
 | 2 | `cargo clippy -j 2 --workspace --all-targets -- -D warnings` | ✅ EXIT=0（0 warning） |
 | 3 | `cargo clippy ... --features occt -- -D warnings`（4 个相关 crate） | ✅ EXIT=0 |
-| 4 | `cargo test -j 1 --workspace`（默认 = 解析后端） | ✅ **240 passed / 0 failed**（46 套件） |
-| 5 | `cargo test -j 1 -p aether-app -p aether-kernel -p aether-kernel-occt --features occt` | ✅ **187 passed / 0 failed**（32 套件） |
+| 4 | `cargo test -j 1 --workspace`（默认 = 解析后端） | ✅ **241 passed / 0 failed**（46 套件） |
+| 5 | `cargo test -j 1 -p aether-app -p aether-kernel -p aether-kernel-occt --features occt` | ✅ **188 passed / 0 failed**（32 套件） |
 | 6 | `cargo test -j 1 -p aether-mcp --features occt` | ✅ **25 passed / 0 failed** |
-| 7 | 既有 178 按**测试名**核对 | ✅ baseline 178 个名字在当前集合里 **missing = 0**，新增恰好 **62** |
+| 7 | 既有 178 按**测试名**核对 | ✅ baseline 178 个名字在当前集合里 **missing = 0**，新增恰好 **63** |
 | 8 | 82 件三总装重建 | ✅ 三个 **exit 0**；`FACETED_BREP` 仍 **7/82**（chassis 2 + turbofan 3 + porsche 2） |
 | 9 | 默认构建不拉 OCCT | ✅ `cargo tree -p aether-app` 里 `cadrum` = **0**；`--features occt` = 1 |
 
@@ -167,7 +174,8 @@ STEP 导出改走 `kernel.write_step`。
 
 | 阶段 | 内容 |
 |---|---|
-| Phase 15A 收尾建议 | ① 裁决契约 D7.5 的缝边语义（C 条）② 给 `AutoKernel` 加只读诊断接口（P1）③ 修 A 条 ④ CI 实跑 |
+| Phase 15A **已完成**的收尾 | ① 缝边语义（契约 D7.5 / 勘误 #7）已改并撤销对应 `cfg` 门停 ② 桥接体抽壳漏检（A）已修 ③ 凹圆角误杀已修 ④ mcp 门停已收窄 ⑤ CI 补 tarball sha256 校验。证据 `docs/evidence/T11.log` §9 + `plan_review/FOLLOWUP_REVIEW.md` |
+| Phase 15A **仍建议**做 | ① 给 `AutoKernel` 加只读诊断接口，解开 P1（5 项解析专属能力在 OCCT 模式下不可用）② OCCT 的 HLR/IGES 通道（属 15B TB2）③ **在 ubuntu 上把 CI 真跑一次**（目前只做了本机等价验证） |
 | **Phase 15B / TB1** | 干涉窄相：任意三角网格-网格求交（BVH + 三角对 + 深度） |
 | **Phase 15B / TB2** | 图纸最小闭环：HLR 视图 + 尺寸 + 标题栏 + DXF |
 | **Phase 15C** | 82 件装配迁移（世界 2）：9 个自由函数构造入口 + 48 处 `BRepSolid`（14–22 天） |
