@@ -1,0 +1,381 @@
+{
+ "tool": "gate_s",
+ "schema_version": 1,
+ "mode": "fast",
+ "generated_at": "2026-12-06T01:45:47+0800",
+ "repo_head": "bd767e2abfed607135acb88d99cb68ec6b4c1922",
+ "repo_dirty": true,
+ "occt_version": "occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD",
+ "python": "3.12.10",
+ "binaries": {
+  "occt": {
+   "path": "../../target/tmp/aether-app-occt-PREFIX.exe",
+   "sha256": "6a3bec2e6ebdd68c09d4d2e33587c8724d79b5872ac6e54255e0545c1891e4af",
+   "bytes": 27060224,
+   "mtime": "2026-12-06T01:34:22"
+  }
+ },
+ "budget_secs": 360,
+ "elapsed_secs": 2.6,
+ "budget_ok": true,
+ "cases_total": 2,
+ "counts": {
+  "pass": 0,
+  "refused": 0,
+  "lie": 2,
+  "unknown": 0
+ },
+ "lie_count": 2,
+ "lie_count_s": 0,
+ "fixed_ratio": 0.0,
+ "resolved_ratio": 0.0,
+ "lie_details": [
+  {
+   "id": "A-S6-occt",
+   "build": "occt",
+   "class": "A",
+   "corpus": "A",
+   "reason": "product returned success but 1 assertion(s) failed: schema",
+   "register_ids": [
+    "A04",
+    "D01"
+   ],
+   "failed_assertions": [
+    {
+     "type": "schema",
+     "observed": "AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }",
+     "expected": [
+      "AP242"
+     ],
+     "detail": "STEP FILE_SCHEMA honesty"
+    }
+   ],
+   "steps": [
+    {
+     "op": "evaluate",
+     "http": 200,
+     "bytes": 228537,
+     "secs": 1.718,
+     "model": "docs/evidence/deep_test/models/s06_manifold.aether",
+     "label": null,
+     "error_text": "",
+     "snapshot_count": 14
+    },
+    {
+     "op": "export",
+     "kind": "stp",
+     "http": 200,
+     "bytes": 158780,
+     "secs": 0.328
+    }
+   ]
+  },
+  {
+   "id": "A-S6b-occt",
+   "build": "occt",
+   "class": "A",
+   "corpus": "A",
+   "reason": "product returned success but 1 assertion(s) failed: schema",
+   "register_ids": [
+    "A04",
+    "A06",
+    "D01"
+   ],
+   "failed_assertions": [
+    {
+     "type": "schema",
+     "observed": "AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }",
+     "expected": [
+      "AP242"
+     ],
+     "detail": "STEP FILE_SCHEMA honesty"
+    }
+   ],
+   "steps": [
+    {
+     "op": "evaluate",
+     "http": 200,
+     "bytes": 90677,
+     "secs": 0.005,
+     "model": "docs/evidence/deep_test/models/s06b_manifold_ref.aether",
+     "label": null,
+     "error_text": "",
+     "snapshot_count": 7
+    },
+    {
+     "op": "export",
+     "kind": "stp",
+     "http": 200,
+     "bytes": 61234,
+     "secs": 0.069
+    }
+   ]
+  }
+ ],
+ "refused_details": [],
+ "unknown_details": [],
+ "assertion_types_declared": [
+  "http",
+  "error_empty",
+  "volume_expect",
+  "bbox_tol_mm",
+  "representation",
+  "schema",
+  "export_bytes_gt",
+  "roundtrip_rel_tol",
+  "shell_count_equals_solids",
+  "no_stale_state",
+  "status_on_failure",
+  "elapsed_lt_s",
+  "degraded",
+  "error_text",
+  "angle",
+  "edge_count",
+  "mass",
+  "inertia",
+  "bom_rows",
+  "interference_volume",
+  "min_distance",
+  "drawing_dim_count",
+  "handle_count",
+  "channel_available",
+  "watertight",
+  "violation_count",
+  "audit_issue_count",
+  "face_id_stable",
+  "step_contains",
+  "mcp_supported",
+  "repo_check",
+  "volume_upper_bound",
+  "volume_lower_bound",
+  "cli_ok",
+  "empty_result_not_exportable"
+ ],
+ "assertion_types_used": [
+  "error_empty",
+  "http",
+  "representation",
+  "schema",
+  "volume_expect",
+  "watertight"
+ ],
+ "assertion_types_unused": [
+  "bbox_tol_mm",
+  "export_bytes_gt",
+  "roundtrip_rel_tol",
+  "shell_count_equals_solids",
+  "no_stale_state",
+  "status_on_failure",
+  "elapsed_lt_s",
+  "degraded",
+  "error_text",
+  "angle",
+  "edge_count",
+  "mass",
+  "inertia",
+  "bom_rows",
+  "interference_volume",
+  "min_distance",
+  "drawing_dim_count",
+  "handle_count",
+  "channel_available",
+  "violation_count",
+  "audit_issue_count",
+  "face_id_stable",
+  "step_contains",
+  "mcp_supported",
+  "repo_check",
+  "volume_upper_bound",
+  "volume_lower_bound",
+  "cli_ok",
+  "empty_result_not_exportable"
+ ],
+ "results": [
+  {
+   "id": "A-S6-occt",
+   "build": "occt",
+   "corpus": "A",
+   "class": "A",
+   "kind": "sequence",
+   "title": "S6 occt: volume/representation/status",
+   "verdict": "lie",
+   "reason": "product returned success but 1 assertion(s) failed: schema",
+   "secs": 2.068,
+   "assertions": [
+    {
+     "ok": true,
+     "observed": 200,
+     "expected": 200,
+     "detail": "step[main] export status",
+     "absent": false,
+     "type": "http"
+    },
+    {
+     "ok": true,
+     "observed": {
+      "error": null
+     },
+     "expected": true,
+     "detail": "evaluate must report no error",
+     "absent": false,
+     "type": "error_empty"
+    },
+    {
+     "ok": true,
+     "observed": {
+      "kind": "MANIFOLD",
+      "degraded": null,
+      "MANIFOLD": 1,
+      "FACETED": 0
+     },
+     "expected": "honest",
+     "detail": "MANIFOLD, or FACETED with an explicit degraded flag",
+     "absent": false,
+     "type": "representation"
+    },
+    {
+     "ok": false,
+     "observed": "AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }",
+     "expected": [
+      "AP242"
+     ],
+     "detail": "STEP FILE_SCHEMA honesty",
+     "absent": false,
+     "type": "schema"
+    },
+    {
+     "ok": true,
+     "observed": true,
+     "expected": true,
+     "detail": "snapshot watertight flag",
+     "absent": false,
+     "type": "watertight"
+    }
+   ],
+   "register_ids": [
+    "A04",
+    "D01"
+   ],
+   "oracle": "matrix.json row S6 (occt); representation honesty + AP242 per contract D17/D01",
+   "steps": [
+    {
+     "op": "evaluate",
+     "http": 200,
+     "bytes": 228537,
+     "secs": 1.718,
+     "model": "docs/evidence/deep_test/models/s06_manifold.aether",
+     "label": null,
+     "error_text": "",
+     "snapshot_count": 14
+    },
+    {
+     "op": "export",
+     "kind": "stp",
+     "http": 200,
+     "bytes": 158780,
+     "secs": 0.328
+    }
+   ]
+  },
+  {
+   "id": "A-S6b-occt",
+   "build": "occt",
+   "corpus": "A",
+   "class": "A",
+   "kind": "sequence",
+   "title": "S6b occt: volume/representation/status",
+   "verdict": "lie",
+   "reason": "product returned success but 1 assertion(s) failed: schema",
+   "secs": 0.075,
+   "assertions": [
+    {
+     "ok": true,
+     "observed": 200,
+     "expected": 200,
+     "detail": "step[main] export status",
+     "absent": false,
+     "type": "http"
+    },
+    {
+     "ok": true,
+     "observed": {
+      "error": null
+     },
+     "expected": true,
+     "detail": "evaluate must report no error",
+     "absent": false,
+     "type": "error_empty"
+    },
+    {
+     "ok": true,
+     "observed": 886642.1118883853,
+     "expected": {
+      "expect": 886642.1113068106,
+      "rel_tol": 1e-06,
+      "field": "volume_after_mm3",
+      "step_index": 6
+     },
+     "detail": "independent oracle volume check",
+     "absent": false,
+     "type": "volume_expect"
+    },
+    {
+     "ok": true,
+     "observed": {
+      "kind": "MANIFOLD",
+      "degraded": null,
+      "MANIFOLD": 1,
+      "FACETED": 0
+     },
+     "expected": "honest",
+     "detail": "MANIFOLD, or FACETED with an explicit degraded flag",
+     "absent": false,
+     "type": "representation"
+    },
+    {
+     "ok": false,
+     "observed": "AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }",
+     "expected": [
+      "AP242"
+     ],
+     "detail": "STEP FILE_SCHEMA honesty",
+     "absent": false,
+     "type": "schema"
+    },
+    {
+     "ok": true,
+     "observed": true,
+     "expected": true,
+     "detail": "snapshot watertight flag",
+     "absent": false,
+     "type": "watertight"
+    }
+   ],
+   "register_ids": [
+    "A04",
+    "A06",
+    "D01"
+   ],
+   "oracle": "matrix.json row S6b (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; representation honesty + AP242 per contract D17/D01",
+   "steps": [
+    {
+     "op": "evaluate",
+     "http": 200,
+     "bytes": 90677,
+     "secs": 0.005,
+     "model": "docs/evidence/deep_test/models/s06b_manifold_ref.aether",
+     "label": null,
+     "error_text": "",
+     "snapshot_count": 7
+    },
+    {
+     "op": "export",
+     "kind": "stp",
+     "http": 200,
+     "bytes": 61234,
+     "secs": 0.069
+    }
+   ]
+  }
+ ]
+}

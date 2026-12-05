@@ -1940,9 +1940,22 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
 
             let stp_bytes = stp_content.len();
             let igs_bytes = igs_content.as_str().map(str::len).unwrap_or(0);
+            // Contract D17 (WP0.3): report the schema the exported bytes **really declare**, measured
+            // from `FILE_SCHEMA`, instead of echoing the requested flavour. `ap242` above is only a
+            // request; on a handle owned by OCCT the trait channel writes AP214 even though
+            // `use_ap242` was true (register D01), so the honest answer has to be read back from the
+            // file. `step_file_schema` never guesses and never defaults: an absent declaration
+            // becomes `schema: null` plus a machine-readable `schema_error`.
+            let (stp_schema, stp_schema_error) = match aether_contracts::step_file_schema(stp_content.as_bytes()) {
+                Ok(schema) => (Value::String(schema.as_str().to_string()), Value::Null),
+                Err(error) => (Value::Null, json!(error.to_string())),
+            };
             let payload = json!({
                 "part_name": part_name,
                 "ap242": use_ap242,
+                "schema": stp_schema,
+                "schema_error": stp_schema_error,
+                "schema_source": "bundle.stp FILE_SCHEMA (contract D17)",
                 "solid": view.name,
                 "bundle": {
                     "stp": stp_content,
@@ -2118,6 +2131,56 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Contract D01/D17 (WP0.3): the manufacturing bundle must carry the schema its STEP bytes
+    /// really declare — not the requested flavour. `ap242` is the request; `schema` is the measured
+    /// answer, and it has to equal the file's `FILE_SCHEMA`. A hard-coded "AP242" string would pass
+    /// the equality only while the writer also declares AP242, which is the invariant pinned here.
+    #[test]
+    fn bundle_reports_the_schema_its_step_bytes_declare() {
+        let mut state = McpWorkspaceState::default();
+        let applied = dispatch_mcp_tool(
+            &mut state,
+            "aether_apply_code_patch",
+            &json!({ "source_code": "let r = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm);" }),
+        )
+        .expect("aether_apply_code_patch must dispatch");
+        assert_eq!(applied["supported"], true, "{}", applied);
+
+        let result = dispatch_mcp_tool(
+            &mut state,
+            "aether_export_manufacturing_bundle",
+            &json!({ "part_name": "Wp03Probe" }),
+        )
+        .expect("aether_export_manufacturing_bundle must dispatch");
+        assert_eq!(result["supported"], true, "{}", result);
+
+        let stp = result["bundle"]["stp"].as_str().expect("STEP text");
+        let declared =
+            aether_contracts::step_file_schema(stp.as_bytes()).expect("the exported STEP must declare FILE_SCHEMA");
+        assert_eq!(
+            declared,
+            aether_contracts::StepSchema::Ap242,
+            "both AETHER-CAD export paths must declare AP242 (register D01); bytes start: {}",
+            &stp[..stp.len().min(160)]
+        );
+        assert_eq!(
+            result["schema"].as_str(),
+            Some(declared.as_str()),
+            "the bundle must report the *measured* schema, not the requested flag: {result}"
+        );
+        assert_eq!(
+            result["ap242"], true,
+            "the requested-flavour flag keeps its old meaning"
+        );
+        assert!(
+            result["schema_source"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("FILE_SCHEMA"),
+            "the payload must say where the schema came from: {result}"
+        );
+    }
 
     #[test]
     fn joint_kind_parser_accepts_aliases_and_rejects_garbage() {

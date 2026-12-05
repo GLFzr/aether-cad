@@ -1,10 +1,13 @@
 //! STEP read/write for OCCT solids — **owned by T2** (contract D6.2, D11).
 //!
-//! `write_step` serialises one handled solid to a text STEP (AP214) stream; `read_step` is its
-//! mirror image. Both are thin wrappers around cadrum, but neither trusts cadrum's `Ok`:
+//! `write_step` serialises one handled solid to a text STEP (**AP242**, like the analytic writer —
+//! register D01 closed in WP0.3); `read_step` is its mirror image. Both are thin wrappers around
+//! cadrum, but neither trusts cadrum's `Ok`:
 //!
 //! * `write_step` returns `Ok(())` for an empty input iterator, so an empty buffer is refused here
 //!   — an export that wrote nothing must never look like a successful export.
+//! * the schema the writer actually declared is read back from the bytes (`FILE_SCHEMA`, contract
+//!   D17): a file that is not AP242 is refused instead of being returned as an AP242 export.
 //! * `Solid::read_step` returns **`Ok(vec![])`** when the payload contains no solid (it first tries
 //!   to sew orphan faces, and gives up silently when that fails). Turning that into a handle would
 //!   fabricate an empty part, so an empty entity list is refused (contract D11).
@@ -16,6 +19,7 @@
 use std::io::Cursor;
 use std::time::Instant;
 
+use aether_contracts::{step_file_schema, StepSchema};
 use cadrum::Solid;
 
 use crate::budget::check_deadline;
@@ -50,7 +54,22 @@ pub(crate) fn write_step_with_deadline(
             "write_step: solid handle {handle} produced 0 STEP bytes; refusing to report an empty export as success"
         ));
     }
-    Ok(bytes)
+    // Contract D01/D17: both AETHER-CAD export paths must declare the same schema, and this build
+    // asks OCCT for AP242DIS (`vendor/cadrum`). Read the declaration back out of the bytes: a
+    // writer regression, or a cadrum upgrade that reverts the patch, must fail loudly instead of
+    // shipping an AP214 file that the product then reports as AP242.
+    match step_file_schema(&bytes) {
+        Ok(StepSchema::Ap242) => Ok(bytes),
+        Ok(other) => Err(format!(
+            "write_step: solid handle {handle} was written as {} but this build requests AP242DIS; refusing to \
+             return a file whose declared schema is not AP242 (contract D01/D17)",
+            other.as_str()
+        )),
+        Err(error) => Err(format!(
+            "write_step: the STEP bytes for solid handle {handle} carry no readable FILE_SCHEMA ({error}); refusing \
+             to report a schema the file does not declare (contract D17)"
+        )),
+    }
 }
 
 /// Imports STEP bytes and returns a handle to the single imported solid (contract D11).
@@ -100,6 +119,71 @@ pub(crate) fn read_step_with_deadline(
             "read_step: the STEP payload contains more than one solid ({n}); the trait returns a single handle and \
              the first solid is not silently taken (contract D11)"
         )),
+    }
+}
+
+#[cfg(test)]
+mod step_schema_ap242 {
+    //! Contract D01/D17 (WP0.3): the OCCT writer declares the same AP242 schema as the analytic
+    //! writer, the file is an exact B-rep (`ADVANCED_FACE`, not the faceted `FACE_SURFACE`), and the
+    //! schema switch does not cost transfer fidelity — the bytes survive `read_step` with the volume
+    //! kept to 1e-6 relative.
+
+    use aether_contracts::{step_file_schema, ConstructiveOpKind, GeometryKernelTrait, StepSchema};
+
+    use crate::OcctKernel;
+
+    #[test]
+    fn occt_step_declares_ap242_and_roundtrips() {
+        let kernel = OcctKernel::new();
+        let base = kernel.create_box(100.0, 80.0, 50.0, "plate").unwrap();
+        // Through hole: r = 5, axis +Z, from z = -5 to z = 55 so both ends exit the plate cleanly.
+        let bore = kernel
+            .create_cylinder(5.0, 60.0, [50.0, 40.0, -5.0], [0.0, 0.0, 1.0], "bore")
+            .unwrap();
+        let drilled = kernel
+            .boolean_op(base, bore, ConstructiveOpKind::BooleanSubtract, "drill")
+            .expect("drilling a through hole must succeed");
+
+        let before = kernel.solid_metrics(drilled).unwrap().volume_mm3;
+        let bytes = kernel.write_step(drilled).expect("write_step must succeed");
+        let text = String::from_utf8_lossy(&bytes);
+
+        assert_eq!(
+            step_file_schema(&bytes).expect("the OCCT export must declare FILE_SCHEMA"),
+            StepSchema::Ap242,
+            "the OCCT writer must declare AP242, not OCCT's default AP214 (register D01)"
+        );
+        assert!(
+            text.contains("MANIFOLD_SOLID_BREP"),
+            "the AP242 export must stay a manifold solid B-rep"
+        );
+        assert!(
+            text.contains("ADVANCED_FACE"),
+            "the AP242 export must use ADVANCED_FACE (exact B-rep), not only FACE_SURFACE"
+        );
+        assert_eq!(
+            text.matches("FACE_SURFACE(").count(),
+            0,
+            "the faceted FACE_SURFACE encoding must not appear in an exact solid export"
+        );
+
+        let reimported = kernel
+            .read_step(&bytes)
+            .expect("read_step must accept our own AP242 export");
+        let after = kernel.solid_metrics(reimported).unwrap().volume_mm3;
+        let relative = (after - before).abs() / before;
+        println!(
+            "[WP0.3] OCCT AP242 roundtrip volume before = {before:.15e}, after = {after:.15e}, rel = {relative:.6e}"
+        );
+        assert!(
+            relative <= 1e-6,
+            "AP242 roundtrip volume drift {relative:.3e} > 1e-6 (before {before:.15e}, after {after:.15e})"
+        );
+        assert!(
+            kernel.solid_metrics(reimported).unwrap().is_watertight,
+            "the reimported solid must still be watertight"
+        );
     }
 }
 

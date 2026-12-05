@@ -1,0 +1,89 @@
+{
+  "wp": "WP0.3",
+  "agent": "wp03",
+  "date": "2026-12-06",
+  "decision": "D-010 (Lead approved the additive Gate-S extension) · D-011 (Gate-S files handed to gate-fix for the v2 freeze; wp03 keeps no edits under tools/gate_s)",
+  "kind": "additive",
+  "handoff": {
+    "why": "gate-fix is reworking and freezing the Gate-S instrument (status/must_fail/refused classification, `gate-s/baseline-v2`). Per D-011 wp03 reverted `tools/gate_s` so the two changes cannot collide.",
+    "patch": "docs/evidence/waves/WP0.3/gate_s_patch.diff",
+    "patch_scope": "tools/gate_s/model.py only (104 lines, additive: +3 lines in AUDIT_ADDITIONS, +2 helper/assertion functions, +1 registry line; no existing check_* / judge / status_matches code touched)",
+    "case_draft": "docs/evidence/waves/WP0.3/gate_s_case_draft.json (2 cases; the in-tree tools/gate_s/cases/wp03_schema.json copy was withdrawn)",
+    "merge_recipe": "append the new assertion name to AUDIT_ADDITIONS, append `_schema_class` + `check_bundle_schema_matches_file` after `check_schema`, append the ASSERTION_FUNCS entry, drop the two cases into tools/gate_s/cases/wp03_schema.json"
+  },
+  "summary": "WP0.3 adds one Gate-S assertion type (`bundle_schema_matches_file`) and one case file (2 cases). No existing assertion implementation, no existing case, no baseline verdict rule and no baseline file is touched.",
+  "existing_cases_modified": [],
+  "existing_assertions_modified": [],
+  "baseline_impact": {
+    "claim": "The 141 previously shipped cases judge exactly as before.",
+    "why": [
+      "`model.judge` only runs the assertion types a case's own `expect` block names; no existing case names the new type.",
+      "No edit was made to any `check_*` function used by existing types (diff is exclusively additions).",
+      "`docs/evidence/gate_s/report_baseline.json`, `report_full.json` and `coverage.json` are untouched (all WP0.3 runs used `--no-coverage` and wrote reports under `docs/evidence/waves/WP0.3/`).",
+      "Independent check with the FROZEN instrument (after reverting tools/gate_s): the two baseline rows that failed only on the existing `schema` assertion flip from LIE to PASS with the fixed binary and stay LIE with the pre-fix binary — `frozen_instrument_A-S6_occt_after_fix.json` vs `frozen_instrument_A-S6_occt_prefix.json`."
+    ]
+  },
+  "new_assertion_types": [
+    {
+      "name": "bundle_schema_matches_file",
+      "file": "tools/gate_s/model.py",
+      "semantics": "The MCP manufacturing-bundle result must carry a MEASURED `schema` (not the `ap242` request flag) and it must equal the schema class of the `FILE_SCHEMA` declaration in the STEP bytes the product shipped. A 2xx bundle with no measured schema fails; a mismatch fails; an optional `any_of` list restricts the allowed values. The oracle is always the shipped bytes (`obs['exports']['stp'].text`), never the request arguments.",
+      "observed_shape": {
+        "reported": "bundle-reported schema class or null",
+        "reported_raw": "verbatim field value or null",
+        "requested_ap242": "the request flag, reported for evidence only (never used for pass/fail)",
+        "oracle": "export | bundle (which shipped bytes the FILE_SCHEMA was read from)",
+        "actual": "schema class of the FILE_SCHEMA",
+        "actual_raw": "verbatim FILE_SCHEMA declaration"
+      },
+      "registered_in": ["ALL_ASSERTION_TYPES (AUDIT_ADDITIONS)", "ASSERTION_FUNCS"],
+      "cases_using_it": ["wp03-schema-default", "wp03-schema-occt"]
+    }
+  ],
+  "new_case_files": [
+    {
+      "path": "docs/evidence/waves/WP0.3/gate_s_case_draft.json (staged for gate-fix v2 merge)",
+      "corpus": "WP0.3",
+      "cases": [
+        {
+          "id": "wp03-schema-default",
+          "build": "default",
+          "model": "docs/evidence/deep_test/models/iso_b0_box.aether",
+          "expect": ["bundle_schema_matches_file", "schema=AP242", "representation=not_faceted", "step_contains ADVANCED_FACE>=1", "export_bytes_gt 1000"]
+        },
+        {
+          "id": "wp03-schema-occt",
+          "build": "occt",
+          "model": "docs/evidence/deep_test/models/s06b_manifold_ref.aether",
+          "expect": ["bundle_schema_matches_file", "schema=AP242", "representation=not_faceted", "step_contains ADVANCED_FACE>=1", "export_bytes_gt 1000"]
+        }
+      ],
+      "register_ids": ["D01"]
+    }
+  ],
+  "negative_controls": {
+    "file": "docs/evidence/waves/WP0.3/negative_controls.json",
+    "nc1": {
+      "what": "real pre-WP0.3 occt binary (sha256 6a3bec2e6ebdd68c09d4d2e33587c8724d79b5872ac6e54255e0545c1891e4af, built from master bd767e2) driven through the shipped HTTP/MCP surface",
+      "result": "verdict=lie; `schema` + `bundle_schema_matches_file` fail; the bundle reports no measured schema while requesting ap242=true and writing AP214",
+      "evidence": "docs/evidence/waves/WP0.3/negative_control_occt_prefix.json"
+    },
+    "nc2": {
+      "what": "instrument-level injection of the exact register-D01 lie, using the REAL AP214 bytes NC1 produced: bundle claims schema=AP242, shipped FILE_SCHEMA is AP214",
+      "result": "verdict=lie; observed {reported: AP242, actual: AP214, actual_raw: AUTOMOTIVE_DESIGN ...}",
+      "evidence": "docs/evidence/waves/WP0.3/negative_controls.json"
+    },
+    "nc3_frozen_instrument": {
+      "what": "the FROZEN instrument (tools/gate_s reverted) on the same two A-matrix rows: pre-fix binary vs fixed binary",
+      "result": "pre-fix: 2/2 LIE (only `schema` fails); fixed: 2/2 PASS, lie=0",
+      "evidence": [
+        "docs/evidence/waves/WP0.3/frozen_instrument_A-S6_occt_prefix.json",
+        "docs/evidence/waves/WP0.3/frozen_instrument_A-S6_occt_after_fix.json"
+      ]
+    },
+    "positive_control": {
+      "what": "the two WP0.3 cases on the fixed binaries (run before the D-011 revert of tools/gate_s)",
+      "result": "wp03-schema-default PASS (docs/evidence/waves/WP0.3/gate_s_wp03_default.json), wp03-schema-occt PASS (docs/evidence/waves/WP0.3/gate_s_wp03_occt.json)"
+    }
+  }
+}
