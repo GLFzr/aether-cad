@@ -1,5 +1,11 @@
 # AETHER-CAD Phase 9–14 阶段工作报告（第二轮 · 完成版）
 
+> **⚑ 后续进展**：Phase 15A（OCCT 内核接入 · 世界 1）已于 2026-12-05 完成，见 **`docs/PHASE15A_REPORT.md`**。
+> 该阶段**未改动本报告涉及的 82 件装配基线**（本报告的下表数字仍然有效：`FACETED_BREP` 7/82、
+> `MANIFOLD_SOLID_BREP` 75/82、水密 82/82），因为 82 件装配构建器不经过 `GeometryKernelTrait`（世界 2，留待 Phase 15C）。
+> Phase 15A 的门禁：默认构建 239 passed / 0 failed（既有 178 按**测试名**核对一个不少）、
+> `--features occt` 185 + 25 passed / 0 failed、三总装重建 exit 0 且 FACETED 仍 7/82。
+
 > **日期**：2026-12-03
 > **依据**：`AETHER_CAD_EXECUTION_PLAN.md`（执行版作战计划）
 > **基线**：`master @ 12573c1`
