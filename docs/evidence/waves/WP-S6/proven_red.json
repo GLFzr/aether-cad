@@ -425,5 +425,7 @@
       "status": "fixed/recorded",
       "detail": "non_ascii criterion explicitly classified as diagnostic-quality improvement (baseline already rejected, only byte-level message); @param unit discard and non-literal-bound holes recorded as follow-up mini-WPs in REPORT §5; geometry proof harnesses committed to docs/evidence/waves/WP-S6/harness/ with README and replayed (raw/harness_replay_*.txt)"
     }
-  }
+  },
+  "final_fix_commit": "99e4aaa6ce6f3ce1d236a0f5a910d43404697cf4",
+  "final_fix_commit_note": "includes review remediation: analytic create_cylinder negative-height rejection, merge master 78b17e3 (ledger 12 rows), Gate-S record rewrite, harnesses committed"
 }

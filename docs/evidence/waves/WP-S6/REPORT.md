@@ -2,6 +2,7 @@
 
 - 分支 `task/WP-S6`，基线 `0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69`（master）
 - 修复提交：`b836ca1`（批次 1）+ `2454364`（批次 2，含扩范围四项）+ 夹具声明/台账提交（批次 3，仅 docs）+ 生成器去重提交（批次 4，仅 docs）+ 最终提交（批次 5：解析内核 `create_cylinder` 负 height 拒绝 + merge master `78b17e3` + 最终证据）
+- 最终提交（含审查整改）：`99e4aaa6ce6f3ce1d236a0f5a910d43404697cf4`
 - 合并：`8e695bb Merge branch 'master' into task/WP-S6`（master 已含 WP-S1/S3/S5/K3/gate-s；`ledger.jsonl` 冲突已解决为 **2 行 WP-S3 + 10 行 WP-S6 = 12 行**，append-only，无丢失）
 - 环境：cargo 1.99.0、`-j 1`；target：`G:/newcad/target/wt/WP-S6`（lang/kernel/mcp）、`G:/newcad/target/wt/WP-S6-occt`（occt）
 - 证据：`docs/evidence/waves/WP-S6/`（`proven_red.json` + `raw/*.txt`）
