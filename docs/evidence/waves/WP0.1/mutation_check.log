@@ -1,0 +1,11 @@
+# mutation 1 (D7.7: NonStraight -> Err breaks the curved-edge test)
+failures:
+    edge_parallel_curved_edge_is_false_not_error
+
+test result: FAILED. 10 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-contracts --test contract_v3`
+
+# mutation 2 (D17: drop degraded-reason rule breaks the reason test)
+test representation_honesty_requires_reason_when_degraded ... FAILED
+test result: FAILED. 10 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

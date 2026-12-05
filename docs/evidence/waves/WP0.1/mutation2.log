@@ -1,0 +1,34 @@
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP0.1\crates\aether-contracts)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.93s
+     Running tests\contract_v3.rs (G:/newcad/target/wt/WP0.1\debug\deps\contract_v3-d2a247b1acc8a285.exe)
+
+running 11 tests
+test accuracy_kind_value_and_unit_are_cross_validated ... ok
+test edge_parallel_curved_edge_is_false_not_error ... ok
+test edge_parallel_degenerate_edge_still_errs ... ok
+test analytic_accessor_is_scoped_and_refuses_occt_handles ... ok
+test read_only_diagnostic_accessors_do_not_change_kernel_state ... ok
+test schema_must_match_step_file_schema ... ok
+test representation_honesty_rejects_reason_without_degradation ... ok
+test representation_honesty_json_carries_the_five_contract_fields ... ok
+test edge_parallel_straight_edge_uses_bidirectional_tolerance ... ok
+test faceted_representation_must_be_marked_degraded ... ok
+test representation_honesty_requires_reason_when_degraded ... FAILED
+
+failures:
+
+---- representation_honesty_requires_reason_when_degraded stdout ----
+
+thread 'representation_honesty_requires_reason_when_degraded' (114704) panicked at crates\aether-contracts\tests\contract_v3.rs:299:5:
+assertion `left == right` failed
+  left: Ok(())
+ right: Err(DegradedWithoutReason)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    representation_honesty_requires_reason_when_degraded
+
+test result: FAILED. 10 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-contracts --test contract_v3`

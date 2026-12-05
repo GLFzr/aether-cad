@@ -1,0 +1,9 @@
+# files changed by WP0.1 (git status --short)
+ M crates/aether-contracts/src/lib.rs
+ M docs/evidence/T15.0b_contract.md
+?? crates/aether-contracts/src/contract_v3.rs
+?? crates/aether-contracts/tests/
+?? docs/evidence/waves/
+
+# scope check: product crates untouched
+(none)

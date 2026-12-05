@@ -1,0 +1,6 @@
+# cargo fmt -p aether-contracts -- --check
+EXIT=0 (no diff)
+
+# cargo clippy -j 1 -p aether-contracts --all-targets -- -D warnings
+    Checking aether-contracts v0.1.0 (G:\newcad\.worktrees\WP0.1\crates\aether-contracts)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.81s
