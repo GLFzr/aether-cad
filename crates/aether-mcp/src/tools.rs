@@ -167,6 +167,37 @@ pub fn list_mcp_tools() -> Vec<McpToolSpec> {
             }),
         },
         McpToolSpec {
+            name: "aether_parameter_sweep",
+            description: "Evaluate one .aether model over a design table or a parameter-range sweep and return a cheap summary per configuration: volume (mm^3), surface area (mm^2), centroid (mm), bbox (mm), density and mass (kg); tessellation and constructive snapshots are deliberately NOT returned. 'table' accepts [{param: value}, ...], {columns: [...], rows: [[...]]}, or CSV ('w,h\\n10,20'); 'ranges' accepts {'w': [10, 20, 30]} or {'w': {'min': 10, 'max': 30, 'steps': 3}} and expands the cartesian product (default cap 64 configurations, hard cap 256). Parameter names must be declared by @param; an unknown name, an empty table and a value outside a declared @param min/max are explicit errors. A single bad row is reported as that row's own error ('ok': false + reason) and the remaining rows still evaluate, so one malformed configuration never destroys the whole batch. Without density_kg_m3 the workspace material is inherited (and the documented default material is labelled when none is assigned).",
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "source_code": {
+                        "type": "string",
+                        "description": "The .aether model to sweep. Omit to sweep the source loaded in the workspace by aether_apply_code_patch."
+                    },
+                    "table": {
+                        "type": ["array", "object", "string"],
+                        "description": "Design table: an array of {parameter: value} objects, a {columns: [names], rows: [[values]]} object, or a CSV string whose first line is the header."
+                    },
+                    "ranges": {
+                        "type": "object",
+                        "description": "Parameter ranges: {name: [v1, v2, ...]} or {name: {min, max, steps}} or {name: {min, max, step}}; the cartesian product is evaluated in deterministic order."
+                    },
+                    "density_kg_m3": {
+                        "type": ["number", "null"],
+                        "description": "Material density in kg/m^3 (finite, > 0) used for the mass of every configuration. Omit to inherit the workspace material; null to use the documented default material (structural steel, 7850 kg/m^3) and label it as assumed."
+                    },
+                    "max_configs": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 256,
+                        "description": "Maximum number of configurations this call may evaluate (default 64). Exceeding it is an explicit error, never a silent truncation."
+                    }
+                }
+            }),
+        },
+        McpToolSpec {
             name: "aether_get_spatial_anchors",
             description: "Retrieve host-registered @SpatialAnchor selections. Anchors are registered by the workbench viewport through the HTTP channel (POST /api/anchors) into the same workspace state; with no anchors registered the tool returns an honest empty list.",
             input_schema: empty_obj(),
@@ -462,7 +493,7 @@ fn analytic_capability_unsupported(tool: &str, capability: &str) -> Value {
 }
 
 /// Human-readable name of the kernel the workspace drives (used in tool prose only).
-fn workspace_kernel_label() -> &'static str {
+pub(crate) fn workspace_kernel_label() -> &'static str {
     #[cfg(not(feature = "occt"))]
     {
         "HybridGeometryKernel"
@@ -2711,6 +2742,10 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 Some(format!("Applied {} self-healing patch(es).", count)),
             ))
         }
+        // WP-I10 / M10: design table + parameter sweep. One model, one cheap summary per
+        // configuration (volume / bbox / centroid / mass); a bad row is that row's own error and
+        // never aborts the batch. Runs on a private kernel, so the workspace state is untouched.
+        "aether_parameter_sweep" => crate::design_table::dispatch_parameter_sweep(state, name, args),
         _ => Err(format!("Unknown MCP tool '{}'", name)),
     }
 }
@@ -2790,16 +2825,19 @@ mod tests {
     #[test]
     fn tool_count_and_names_are_stable() {
         let tools = list_mcp_tools();
-        // 25 since WP-D1 added `aether_mass_properties` (the audited M07 gap: the product had no
-        // mass/inertia exit). The assertion stays exact — the count is pinned, not approximated.
-        assert_eq!(tools.len(), 25);
+        // 26 since WP-I10 added `aether_parameter_sweep` (design table / parameter sweep, M10).
+        // Before that: 25 after WP-D1 added `aether_mass_properties`, 24 before it. The assertion
+        // stays exact — the count is pinned, not approximated; adding a tool must update the count
+        // and the pinned name list in the same change (see WP-I10 REPORT §4).
+        assert_eq!(tools.len(), 26);
         let names: Vec<&str> = tools.iter().map(|t| t.name).collect();
         assert!(names.contains(&"aether_render_section_cut"));
         assert!(names.contains(&"aether_search_standard_parts"));
         assert!(names.contains(&"aether_mass_properties"));
+        assert!(names.contains(&"aether_parameter_sweep"));
         assert_eq!(
             names.iter().collect::<std::collections::HashSet<_>>().len(),
-            25,
+            26,
             "tool names must be unique"
         );
     }
@@ -3096,7 +3134,7 @@ mod tests {
                 errors.push(format!("parameter record {} splits a value: {data:?}", index + 1));
             }
         }
-        if de_lines.len() % 2 != 0 {
+        if !de_lines.len().is_multiple_of(2) {
             errors.push(format!("odd number of directory-entry lines: {}", de_lines.len()));
         }
         let mut entities = Vec::new();

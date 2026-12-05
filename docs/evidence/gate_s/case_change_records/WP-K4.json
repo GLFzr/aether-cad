@@ -1,0 +1,36 @@
+{
+  "record_id": "WP-K4-001",
+  "wp": "WP-K4",
+  "created_at": "2026-12-06T03:55:00+08:00",
+  "commit_at_change": "65fbaaa",
+  "kind": "draft_only",
+  "frozen_before": "gate-s/baseline-v2 (`tools/gate_s` tree b77ce9ff54b00b580edba65681b4298c66708bbc)",
+  "authorised_by": "docs/NEXT_ROUND_PLAN_V3.md §4.3 WP-K4（Gate-S 用例草案 + case_change_record；红线 3 明确不改 tools/gate_s/**）",
+  "files_modified_in_gate_s": [],
+  "case_drafts": "docs/evidence/waves/WP-K4/gate_s_cases/wp_k4_cases_draft.json",
+  "draft_cases": [
+    {
+      "id": "wp-k4-occt-infeasible-fillet-diagnosed",
+      "build": "occt",
+      "class": "S",
+      "steps": "evaluate: 100x80x6 plate |> fillet(target = edges(convex), radius = 10.0mm)",
+      "expect": ["degraded=true"],
+      "register_ids": ["R01", "S09"],
+      "oracle": "B5c: r=10 exceeds every edge's 5.88 mm estimate; acceptable = explicit edge-level refusal or success + explicit degraded flag; a plain 200 claiming the requested radius is a LIE"
+    },
+    {
+      "id": "wp-k4-occt-partial-fillet-reports-skipped-edges",
+      "build": "occt",
+      "class": "S",
+      "steps": "evaluate: 100x80x50 block with ⌀10 through bore |> fillet(target = edges(convex), radius = 20.0mm)",
+      "expect": ["degraded=true"],
+      "register_ids": ["R01", "S09"],
+      "oracle": "B5c: outer edges fit r=20 (estimate 49 mm), bore-rim circles do not (estimate 9.76 mm); the result must report the skipped edges as a degradation, never silently drop them"
+    }
+  ],
+  "assertion_types_used": ["degraded"],
+  "existing_cases_modified": [],
+  "baseline_impact": "none",
+  "blocked_on": "docs/evidence/waves/WP-K4/REPORT.md §5 item 1 — `AutoKernel::apply_fillet_impl` maps the OCCT degradation record to `None` on both routes (`crates/aether-kernel/src/auto_kernel.rs:630/647`) and `aether-lang/src/evaluator.rs:997` destructures `(h, _)`, so the product snapshot cannot see `degraded` for an OCCT partial fillet. Integrating these cases before that wiring would classify kernel-correct behaviour as LIE. Merge both cases together with the degradation-channel wiring; no assertion here widens or replaces an existing one.",
+  "why_not_merged_now": "WP-K4 红线 3：只许改 features.rs/selector.rs/新测试/本 WP 证据与 case_change_records，tools/gate_s/** 明确禁止改动。因此草案落在 docs/evidence/waves/WP-K4/gate_s_cases/ 并由本记录登记，等 Lead 决定接线后再由 Gate-S owner 并入 tools/gate_s/cases/。"
+}
