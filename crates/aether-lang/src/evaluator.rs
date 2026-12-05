@@ -9,6 +9,69 @@ use std::hash::{Hash, Hasher};
 
 use crate::ast::{BinaryOp, Expr, ModuleAst, PipelineCall, SketchDecl, SketchItemAst};
 
+/// S08: validate the `param` / `@param` declarations before any feature runs.
+///
+/// * a duplicate name used to overwrite the earlier definition silently;
+/// * `@param(min = ..., max = ...)` bounds were exposed to the UI but never enforced, so an
+///   out-of-range default (or a UI rewrite past the declared bound) still evaluated.
+///
+/// Only *declared* bounds are enforced: the synthetic min/max of a bare `param x = ...` are
+/// UI hints (e.g. a plain `param base_z = 0.0mm;` is legal) and stay advisory.
+fn validate_module_params(module: &ModuleAst) -> Result<Vec<(String, f64)>, String> {
+    let mut seen: HashMap<&str, usize> = HashMap::new();
+    let mut values = Vec::with_capacity(module.params.len());
+    for p in &module.params {
+        let count = seen.entry(p.name.as_str()).or_insert(0);
+        *count += 1;
+        if *count > 1 {
+            return Err(format!(
+                "Duplicate parameter '{}': parameter names must be unique; a duplicate would silently \
+                 overwrite the earlier definition",
+                p.name
+            ));
+        }
+        let value = Quantity::from_contract_unit(p.default_value, p.unit).value;
+        if !value.is_finite() {
+            return Err(format!(
+                "Parameter '{}': default value {} is not a finite number",
+                p.name, p.default_value
+            ));
+        }
+        if p.min_declared || p.max_declared {
+            let lo = Quantity::from_contract_unit(p.min, p.unit).value;
+            let hi = Quantity::from_contract_unit(p.max, p.unit).value;
+            if !lo.is_finite() || !hi.is_finite() {
+                return Err(format!(
+                    "Parameter '{}': declared min/max bounds must be finite",
+                    p.name
+                ));
+            }
+            if p.min_declared && p.max_declared && lo > hi {
+                return Err(format!(
+                    "Parameter '{}': declared min = {} is greater than max = {}",
+                    p.name, p.min, p.max
+                ));
+            }
+            let below = p.min_declared && value < lo;
+            let above = p.max_declared && value > hi;
+            if below || above {
+                let bound = if below {
+                    format!("min = {}", p.min)
+                } else {
+                    format!("max = {}", p.max)
+                };
+                return Err(format!(
+                    "Parameter '{}': default value {} is outside the declared {} (unit {:?}); \
+                     @param min/max are enforced, refusing to evaluate an out-of-range value",
+                    p.name, p.default_value, bound, p.unit
+                ));
+            }
+        }
+        values.push((p.name.clone(), value));
+    }
+    Ok(values)
+}
+
 #[derive(Debug, Clone)]
 pub struct CachedStepEntry {
     pub step_hash: u64,
@@ -44,10 +107,12 @@ impl IncrementalDagEvaluator {
         module: &ModuleAst,
         kernel: &dyn GeometryKernelTrait,
     ) -> Result<EvaluationReport, String> {
+        // S08: parameter declarations are validated before any feature runs, so a
+        // duplicate name or an out-of-range default can never silently reach the kernel.
+        let param_values = validate_module_params(module)?;
         let mut env: HashMap<String, f64> = HashMap::new();
-        for p in &module.params {
-            let qty = Quantity::from_contract_unit(p.default_value, p.unit);
-            env.insert(p.name.clone(), qty.value);
+        for (name, value) in param_values {
+            env.insert(name, value);
         }
         // Solids emitted by earlier pipelines, addressable by their `let` name.
         let mut solid_env: HashMap<String, u64> = HashMap::new();

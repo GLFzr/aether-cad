@@ -667,20 +667,32 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
             };
             let requested = requested as usize;
             let last = state.snapshots.len() - 1;
-            let active = requested.min(last);
-            state.active_step_index = active;
-            let feature = state.snapshots[active].feature_name.clone();
+            // S07: an out-of-range step index used to be silently clamped to the last step
+            // (`requested.min(last)`); it must be an explicit error that reports both the
+            // requested index and the supported range.
+            if requested > last {
+                return Ok(tool_unsupported(
+                    name,
+                    format!(
+                        "step_index {requested} is out of range: the timeline has {} step(s), so the valid range is 0..={last}",
+                        state.snapshots.len()
+                    ),
+                    format!("pass step_index between 0 and {last} (the last constructive step)"),
+                ));
+            }
+            state.active_step_index = requested;
+            let feature = state.snapshots[requested].feature_name.clone();
             Ok(tool_ok(
                 name,
                 SOURCE_WORKSPACE,
                 json!({
                     "requested_step_index": requested,
-                    "active_step_index": active,
-                    "clamped": active != requested,
+                    "active_step_index": requested,
+                    "clamped": false,
                     "step_count": state.snapshots.len(),
                     "feature_name": feature,
                 }),
-                Some(format!("Active constructive step = {} ('{}').", active, feature)),
+                Some(format!("Active constructive step = {} ('{}').", requested, feature)),
             ))
         }
         // ------------------------------------------------------------------

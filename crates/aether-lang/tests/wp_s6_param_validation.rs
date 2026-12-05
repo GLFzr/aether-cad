@@ -120,10 +120,7 @@ fn negative_dimension_is_error() {
     );
 
     // zero is not a legal size either (a degenerate solid must not report success).
-    let error = expect_error(
-        r#"let b = box(dx = 0.0mm, dy = 80.0mm, dz = 50.0mm);"#,
-        "box(dx = 0mm)",
-    );
+    let error = expect_error(r#"let b = box(dx = 0.0mm, dy = 80.0mm, dz = 50.0mm);"#, "box(dx = 0mm)");
     assert!(
         error.contains("dx") || error.contains("box"),
         "the zero-dimension error must name the primitive/argument, got: {error}"
@@ -187,4 +184,116 @@ let plate = box(dx = 100.0mm, dy = 80.0mm, dz = 20.0mm)
     |> drill_hole(center = [50.0mm, 40.0mm, 0.0mm], diameter = 8.0mm, depth = 25.0mm);
 "#;
     evaluate_script(legal).expect("a plain drill_hole without `thread` must keep evaluating");
+}
+
+// ---------------------------------------------------------------------------
+// S08: non-geometric input validation (unit, duplicate param, @param bounds,
+// non-ASCII identifiers).
+// ---------------------------------------------------------------------------
+
+/// S08: an unknown unit suffix used to fall through to "dimensionless", which the
+/// evaluator then treated as millimetres — a silent unit conversion (`10furlong`
+/// became a 10 mm box). It must be a parse error that names the suffix.
+#[test]
+fn unknown_unit_is_error() {
+    let diagnostics = parse_aether_module(r#"let b = box(dx = 10furlong, dy = 10mm, dz = 10mm);"#)
+        .expect_err("an unknown unit suffix must be a parse error");
+    let error = format!("{diagnostics}");
+    assert!(
+        error.contains("furlong"),
+        "the error must name the unknown suffix, got: {error}"
+    );
+    assert!(
+        error.to_lowercase().contains("unit"),
+        "the error must say the problem is the unit suffix, got: {error}"
+    );
+
+    // Regression: known units and unitless numbers remain legal.
+    parse_aether_module(r#"let b = box(dx = 10mm, dy = 2cm, dz = 0.5m);"#)
+        .expect("known unit suffixes must still parse");
+    parse_aether_module(r#"let b = box(dx = 10, dy = 10, dz = 10);"#)
+        .expect("numbers without a unit suffix must still parse");
+}
+
+/// S08: a duplicate `param` name used to overwrite the earlier definition silently.
+#[test]
+fn duplicate_param_is_error() {
+    let source = r#"
+@param(group = "G", min = 1mm, max = 100mm) param w = 10.0mm;
+@param(group = "G", min = 1mm, max = 100mm) param w = 20.0mm;
+let b = box(dx = w, dy = 10mm, dz = 10mm);
+"#;
+    let error = expect_error(source, "a duplicate @param name");
+    assert!(
+        error.contains("'w'") || error.contains(" w "),
+        "the error must name the duplicated parameter, got: {error}"
+    );
+    assert!(
+        error.to_lowercase().contains("duplicate") || error.to_lowercase().contains("unique"),
+        "the error must explain the uniquess requirement, got: {error}"
+    );
+}
+
+/// S08: `@param(min = ..., max = ...)` bounds were exported to the UI but never
+/// enforced by the evaluator; an out-of-range default (or a UI rewrite past the
+/// declared bound) must now be an explicit error.
+#[test]
+fn param_bounds_enforced() {
+    let above_max = r#"
+@param(group = "G", min = 10mm, max = 20mm) param w = 50.0mm;
+let b = box(dx = w, dy = 10mm, dz = 10mm);
+"#;
+    let error = expect_error(above_max, "@param w default above max");
+    assert!(
+        error.contains("'w'") || error.contains(" w"),
+        "the error must name the out-of-range parameter, got: {error}"
+    );
+    assert!(
+        error.contains("50"),
+        "the error must report the offending value, got: {error}"
+    );
+    assert!(
+        error.to_lowercase().contains("outside")
+            || error.to_lowercase().contains("range")
+            || error.to_lowercase().contains("bound"),
+        "the error must explain the declared bound, got: {error}"
+    );
+
+    let below_min = r#"
+@param(group = "G", min = 10mm, max = 20mm) param w = 5.0mm;
+let b = box(dx = w, dy = 10mm, dz = 10mm);
+"#;
+    let error = expect_error(below_min, "@param w default below min");
+    assert!(
+        error.contains("5"),
+        "the error must report the offending value, got: {error}"
+    );
+
+    // Regression: an in-range default still evaluates.
+    let legal = r#"
+@param(group = "G", min = 10mm, max = 20mm) param w = 15.0mm;
+let b = box(dx = w, dy = 10mm, dz = 10mm);
+"#;
+    evaluate_script(legal).expect("an in-range @param default must keep evaluating");
+}
+
+/// S08: identifiers must be ASCII; a non-ASCII character outside comments/strings
+/// used to surface as a generic "Unexpected character" with a raw byte and no rule.
+#[test]
+fn non_ascii_ident_is_error() {
+    let diagnostics = parse_aether_module("let 零件 = box(dx = 10mm, dy = 10mm, dz = 10mm);")
+        .expect_err("a non-ASCII identifier must be rejected");
+    let error = format!("{diagnostics}");
+    assert!(
+        error.contains("零件"),
+        "the error must name the offending non-ASCII character, got: {error}"
+    );
+    assert!(
+        error.to_lowercase().contains("ascii"),
+        "the error must state the ASCII-only identifier rule, got: {error}"
+    );
+
+    // Regression: non-ASCII text in comments and strings stays legal.
+    parse_aether_module("// 中文注释必须继续合法\nlet b = box(dx = 10mm, dy = 10mm, dz = 10mm);")
+        .expect("non-ASCII comments must stay legal");
 }
