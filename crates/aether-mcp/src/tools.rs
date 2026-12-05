@@ -3134,7 +3134,7 @@ mod tests {
                 errors.push(format!("parameter record {} splits a value: {data:?}", index + 1));
             }
         }
-        if de_lines.len() % 2 != 0 {
+        if !de_lines.len().is_multiple_of(2) {
             errors.push(format!("odd number of directory-entry lines: {}", de_lines.len()));
         }
         let mut entities = Vec::new();
