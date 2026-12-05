@@ -228,11 +228,13 @@
       "aether_lang": "20 passed / 0 failed",
       "aether_mcp": "32 passed / 0 failed (the old WP-S10 pocket red is gone)",
       "total": "116 passed / 0 failed",
-      "fmt_all": "exit 0"
+      "fmt_all": "exit 0",
+      "aether_kernel_occt": "86 passed / 0 failed"
     },
     "logs": [
       "docs/evidence/waves/WP-S2/green_merged_required_suite.txt",
-      "docs/evidence/waves/WP-S2/green_merged_fmt_check.txt"
+      "docs/evidence/waves/WP-S2/green_merged_fmt_check.txt",
+      "docs/evidence/waves/WP-S2/green_merged_kernel_occt_suite.txt"
     ]
   },
   "review_corrections": {

@@ -40,6 +40,7 @@
 | `cargo test -j 1 -p aether-kernel` | **64 passed / 0 failed**（含 WP-K3/S3/S5/S6 与 5 条新增） | `green_merged_required_suite.txt` |
 | `cargo test -j 1 -p aether-lang` | **20 passed / 0 failed**（含 WP-S6 参数校验 8 条 + 1 条新增） | 同上 |
 | `cargo test -j 1 -p aether-mcp` | **32 passed / 0 failed**（旧 WP-S10 `pocket` 红已消失） | 同上 |
+| `cargo test -j 1 -p aether-kernel --features occt` | **86 passed / 0 failed**（含 `auto_kernel` 15 条路由矩阵） | `green_merged_kernel_occt_suite.txt` |
 | `cargo fmt --all -- --check` | exit 0 | 同上 |
 
 **历史 post-merge 复验**（`git merge master` → `135bcfa`；master 已含 WP-S3 凸性修复，会改变凸/凹标签，直接关系本 WP 的 bevel 分类，因此必须复验）：
