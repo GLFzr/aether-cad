@@ -846,7 +846,14 @@ pub fn build_brep_solid_from_polys(name: &str, polys: Vec<CsgPoly>) -> BRepSolid
             continue;
         }
         let t = diff / len;
-        // In-plane inward direction of f1 from edge (a1 -> b1)
+        // `(a1, b1)` is the first adjacent polygon's own boundary direction, i.e. the direction in
+        // which face 1 traverses this edge (its winding is CCW w.r.t. its outward normal `n1`). This
+        // is exactly the "left of travel" invariant the exterior-dihedral sign needs: with that `t`,
+        // `n1 x t` is the in-plane direction **into face 1**, so `n2 . (n1 x t) < 0` means face 1
+        // turns toward face 2's material side => exterior dihedral > 180 => Convex. Do NOT replace
+        // this `t` with an arbitrary curve tangent — the exact-B-Rep path
+        // (`exact_tessellator.rs`) has to reconstruct the same direction from
+        // `TopoOrientedCoEdge::orientation` for exactly this reason (WP-S3 / audit A02 / E45).
         let b1_inward = n1.cross(&t);
         let dot_n = n1.dot(&n2).clamp(-1.0, 1.0);
         let bend = dot_n.acos().to_degrees();
