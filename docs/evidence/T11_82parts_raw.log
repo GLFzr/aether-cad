@@ -1,0 +1,17 @@
+=== build chassis ===
+Built 992 Chassis & Suspension: 73 components across 33 unique STEP AP242 parts | exact_brep=31/33 | watertight=true | unified=14744004B
+  mate: converged=true iterations=14 max_residual=6.104e-4mm dof_remaining=-8 over_constrained=true (redundant-but-consistent pair reported)
+  sweeps: jounce_30deg=0 clashes | jounce min_clearance=15.82mm (swept Z [0.0..770.0]mm vs Front_Wheel_House_Liner_LH Z [640.0..760.0]mm, traversed=true) | steer_lock_32deg clashes=0 | porsche992_body_fit clashes=0
+  pose export (solved, not seed): max_translation_err=0.000e0mm max_rotation_err=6.443e-15rad max_solver_correction=20.880mm
+EXIT_chassis=0
+=== build turbofan ===
+Built CFM56-7B Turbofan: 104 components across 26 unique STEP AP242 parts | exact_brep=23/26 | watertight=true | unified=15939680B
+  mate: converged=true iterations=14 max_residual=7.816e-4mm dof_remaining=-5 over_constrained=true (redundant-but-consistent pair reported)
+  fan N1 tip clearance: 72-step min_clearance=26.03mm at 190.0deg | clashes=0 | tip_R=766.52mm growth=1.140mm tolerance_stack=0.75mm barrel_R=796.00mm (fan D=1512mm, 20 blades)
+  pose export (solved, not seed): max_translation_err=0.000e0mm max_rotation_err=2.220e-16rad max_solver_correction=23.195mm
+EXIT_turbofan=0
+=== build porsche911 ===
+Built Porsche 911 (992): 37 components across 23 unique STEP AP242 parts | watertight=true | bbox=[-14.2..4535.0, -1005.4..1005.4, -0.0..1302.7]
+  mate: converged=true iterations=14 max_residual=9.766e-4mm dof_remaining=-8 over_constrained=true (redundant-but-consistent pair reported)
+  pose export (solved, not seed): max_translation_err=0.000e0mm max_rotation_err=0.000e0rad max_solver_correction=20.616mm
+EXIT_porsche911=0

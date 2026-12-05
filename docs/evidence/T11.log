@@ -1,0 +1,160 @@
+# T11 — Phase 15A 最终全量门禁（Lead 亲自执行）
+
+> **执行时间**：2026-12-05 03:43–04:30（Asia/Shanghai）
+> **基准 commit**：`f8499cd`（master，含 T3b 合并）
+> **执行者**：Lead（未派发 subagent）
+> **环境**：Rust 1.99.0 · `-j 1`（clippy `-j 2`）· Windows · `OCCT_ROOT` 预置 472 MB ·
+> **私有 target `G:/newcad/target/t11-final`（冷构建、无并发；共享 target 实测会串产物，见 §12c 环境坑）**
+
+## 0. 结论摘要
+
+| # | 门禁 | 命令 | 结果 |
+|---|---|---|---|
+| 1 | 格式 | `cargo fmt --all -- --check` | ✅ **EXIT=0** |
+| 2 | 静态检查 | `cargo clippy -j 2 --workspace --all-targets -- -D warnings` | ✅ **EXIT=0**（0 warning） |
+| 3 | 默认构建（解析后端） | `cargo test -j 1 --workspace` | ✅ **239 passed / 0 failed**（46 套件） |
+| 4 | OCCT 路径 | `cargo test -j 1 -p aether-app -p aether-kernel -p aether-kernel-occt --features occt` | ✅ **185 passed / 0 failed**（32 套件） |
+| 5 | 既有 178 按**测试名**核对 | 见 §3 | ✅ **missing = 0，新增恰好 61** |
+| 6 | 82 件三总装重建 | 见 §4 | ✅ 三个 **exit 0**；`FACETED_BREP` 仍 **7/82** |
+
+## 1. gate 1–2：fmt 与 clippy
+
+```text
+=== 1) fmt ===
+cargo fmt --all -- --check
+FMT_EXIT=0
+
+=== 2) clippy workspace all-targets ===
+cargo clippy -j 2 --workspace --all-targets -- -D warnings
+CLIPPY_EXIT=0
+```
+
+（`clippy --workspace --all-targets` 覆盖全部 10 个 crate 的 lib + bins + tests；`-D warnings` 意为 0 warning。）
+
+## 2. gate 3：默认构建（既有 178 必须全绿）
+
+```text
+suites=46  passed=239  failed=0  ignored=0
+```
+
+其中 `aether-kernel-occt` 贡献 **61**：
+`lib 6 + boolean_step 9 + fatal_defects 11 + mesh_metadata 7 + primitives 3 + selector 23 + send_sync 2 = 61`。
+
+**239 − 61 = 178 = 既有测试**。
+
+逐套件原始 `test result:` 行见 `docs/evidence/T11_gates_raw.log`（本次运行捕获）。
+
+## 3. gate 5：既有 178 按**测试名**核对（不是只对总数）
+
+方法：从基线 `docs/evidence/plan_review/R6_workspace_test.log` 抽出 178 个测试名，与本次
+`cargo test -j 1 --workspace` 实际输出的 239 个名字做集合比较。
+
+```text
+current_named  = 239
+baseline_named = 178
+baseline 名字在 current 中缺失的数量 = 0     ← 既有 178 一个不少、全部仍在跑
+current 多出的名字            = 61           ← 恰好是 aether-kernel-occt 的新测试
+```
+
+这条是"既有 178 一字不改"的最强证据：不是靠减法推的，而是逐个名字比对的。
+
+## 4. gate 6：82 件三总装重建（世界 2 未迁移，数字不该变）
+
+三个总装构建全部 **exit 0**，完整 stdout 见 `docs/evidence/T11_82parts_raw.log`：
+
+```text
+=== build chassis ===
+Built 992 Chassis & Suspension: 73 components across 33 unique STEP AP242 parts | exact_brep=31/33 | watertight=true | unified=14744004B
+EXIT_chassis=0
+
+=== build turbofan ===
+Built CFM56-7B Turbofan: 104 components across 26 unique STEP AP242 parts | exact_brep=23/26 | watertight=true | unified=15939680B
+EXIT_turbofan=0
+
+=== build porsche911 ===
+Built Porsche 911 (992): 37 components across 23 unique STEP AP242 parts | watertight=true | bbox=[-14.2..4535.0, -1005.4..1005.4, -0.0..1302.7]
+EXIT_porsche911=0
+```
+
+零件总数：33 + 26 + 23 = **82** ✅
+
+**FACETED_BREP 复核**（重建后 `exports/t11_*`，递归统计）：
+
+```text
+t11_chassis:    stp 文件 34 = 33 零件 + 1 装配体；含 FACETED 的文件 3 个 → 零件级 3 − 1(装配体) = 2
+t11_turbofan:   stp 文件 27 = 26 零件 + 1 装配体；含 FACETED 的文件 4 个 → 零件级 4 − 1(装配体) = 3
+t11_porsche911: stp 文件 24 = 23 零件 + 1 装配体；含 FACETED 的文件 3 个 → 零件级 3 − 1(装配体) = 2
+合计 82 零件，FACETED = 2 + 3 + 2 = 7  →  7/82，与基线一致 ✅
+```
+
+（口径说明：装配体 STEP 是各零件的并集，只要含任一 faceted 零件就会命中字符串；上面把 3 个装配体单独扣掉，
+避免把 85 个文件误当成 82 件。）
+
+**更强的一条证据**：`catia_volume_regression::catia_volume_baseline_gate` 在 gate 3 的 239 个测试里**通过**。
+该测试自身断言 `EXPECTED_EXACT_PARTS = 75`、`EXPECTED_FACETED_PARTS = 7`、`75 + 7 == 82`
+（`crates/aether-app/tests/catia_volume_regression.rs:64-66,276-289`）——这是 82 件基线的权威校验。
+
+## 5. gate 4：`--features occt` 的 185 个测试构成
+
+```text
+aether-kernel-occt                                  61
+aether-kernel（含 auto_kernel 的 15 条）              66
+aether-app（含 occt_capability_eval 7 / occt_mcp_smoke 2 / export_roundtrip_gate 3）  58
+合计 185 / 0 failed
+```
+
+`--features occt` 下的 3 处 `cfg` 门停及原因见 `docs/evidence/T6.5_assertion_ownership.md`。
+
+另：`cargo test -p aether-mcp --features occt` = **25 passed / 0 failed**（T6.5 原先把整模块门停，Lead 在 T11 期间按审查意见收窄为**逐函数**门停：只门 3 个解析专属断言，另外 4 条后端中立测试恢复在 OCCT 模式下运行；对应 `SpatialAnchorContract` import / `VALVE_SOURCE` / `apply_valve_source` 一并按 `cfg(not(feature="occt"))` 门住以满足 `-D warnings`）。
+
+## 6. Phase 15A 的 10 项功能验收（逐条对照交接文档 §10）
+
+| §10 条目 | 状态 | 证据 |
+|---|---|---|
+| 圆角是真圆弧：`r=6 L=80` 切除 `618.0532894154`（1e-6） | ✅ | `T3.log`（618.053289415349）、`T5.log`（399381.946710585） |
+| 倒角真的实现（不是 trait 默认静默 no-op） | ✅ | `T3.log` 切除 `640.000000000`（=80·4²/2） |
+| 抽壳向内且拒绝塌陷/无变化（`-2`→49792；`-40`→Err；封闭盒 `-30`→Err） | ✅ | `T3.log`；T3b 补充了「桥接体上塌陷判据不触发」的限制记录 |
+| 惯量可用（世界原点、单位密度；平移盒 `Iyy=4.4166666667e11`） | ✅ | `T3.log`（4.416666666667e11）、`T6.5` 独立复算 9.8e-11 相对差 |
+| 布尔对 `NotOne(n)` / `union(a,a)` / 空结果给结构化错误 | ✅ | `T2.log`（no solid / disjoint+n / duplicate） |
+| 选择器 11 谓词可用，`FromFeature`/`Vertices`/曲面 `NormalParallel`/圆边 `EdgeParallel` 显式 Err | ✅ | `T4.log`；`EdgeConvexity` 走契约 D7.5(b) 双探针，审查者 1439 角扫描验证 |
+| `AutoKernel` 按能力路由，20 行矩阵全部有实现 | ✅ | `T5.log`；审查者破坏性验证（改回解析优先后体积少 225.479 mm³） |
+| 句柄两后端不冲突；mixed-handle 流水正确 | ✅ | `T5.log` `handles_never_collide_across_backends` / `mixed_handles_route_by_ownership` |
+| 产品路径（MCP/HTTP/DSL）在 `--features occt` 下真的走 AutoKernel | ✅ | `T5.5.log`（`backend_of==Occt`、`/api/export/stp` 29945 B 含 MANIFOLD_SOLID_BREP） |
+| 导出往返门 6 组合 <1e-9 + 负向对照 | ✅ | `T6.log`（最大 8.308e-11；父体对照相对差 7.033419 被抓） |
+| STEP 里不出现 `FACETED_BREP`（白名单本阶段为空） | ✅ | `T6.log`；白名单 15 B `{"entries": []}` |
+| `is_watertight` 假阴性限制写进文档且被测试固定 | ✅ | `T2.log`（封闭双壳 64384/false）、`T6.5` 第 7 条 |
+| 默认构建既有 178 全绿、一字未改 | ✅ | 本文件 §2/§3（按测试名 missing=0） |
+| `--features occt` 新增测试全绿 | ✅ | 本文件 §2/§5（185 passed） |
+| fmt / clippy 全绿 | ✅ | 本文件 §1 |
+| 82 件三总装 exit 0、FACETED 仍 7/82 | ✅ | 本文件 §4 |
+
+## 7. 仍未解决 / 已知限制（诚实清单，详见 `docs/PHASE15_HANDOVER.md` §12c）
+
+1. **P1**：`AutoKernel` 不暴露解析句柄的只读访问器 → OCCT 模式下 5 项解析专属能力
+   （精确剖面 / G0–G2 连续 / 曲率 / SDF 晶格 / IGES+HLR）显式 `tool_unsupported`；
+   对应的 3 条 mcp 测试在 `--features occt` 下按归属表 `cfg` 门停（未删断言）。
+2. **C（重要）**：STEP 桥会引入缝边（1 邻面边），`EdgeConvexity` 对这类边按契约 D7.5 让**整条选择器 `Err`**
+   → **带孔/带圆柱面的桥接体上，DSL 默认圆角选择器会回退解析后端（用户拿到折面圆角）**。
+   有 `FallbackRecord` 记录、不是静默失败。修法需改契约 D7.5（缝边"跳过"而非整查 Err），留待裁决。
+   由此也说明：**"默认圆角已全面走 OCCT"这句话不成立**，只在无缝边的体上成立。
+3. **A**：`"changed nothing"` 不变量在桥接体上不触发（桥接体拓扑/公差与直建体不同，
+   `t=-40` 返回 `Ok` 349629.63 而非 `Err`）。
+4. **D**：OCCT 倒角对桥接阀体 4 条底边 `d=1/0.5` 拒绝（OCCT 几何限制；D15.4 禁止回退 → `Err` 是正确行为）。
+5. **CI 未实跑**：`.github/workflows/ci.yml` 只做了本机等价验证。Linux runner 的 cadrum 预编译资产
+   **已实测可下载**（21,748,928 B、sha256 与 GitHub Releases API 一致、tar 布局 OK、20 个静态库齐全），
+   但**未在 ubuntu 上真跑**。
+6. **`apply_shell` 的 OCCT→解析回退分支无测试**（公开 API 下无稳定夹具）。
+7. **桥接中间 OCCT 句柄不回收**：每次解析 base 上的 OCCT-first 特征泄漏 1 个不可达 `cadrum::Solid`
+   （内存成本，非正确性问题；需 kernel-occt 的 delete/GC API）。
+8. **T3b 补充限制**：fillet/chamfer 的"体积不得增大"不变量前提是**选凸边**（Phase 15A 唯一产品路径
+   `edges(convex)`）；不做 B-rep 自交分析（`BRepCheck` 不可用）。
+
+## 8. 原始日志索引
+
+- `docs/evidence/T11_gates_raw.log` —— 本文件 §1–§5 的完整原始输出（46 + 32 个 test 套件逐行结果）
+- `docs/evidence/T11_82parts_raw.log` —— 三总装重建的完整 stdout
+- 各任务证据：`T1.log` `T2.log` `T3.log` `T4.log` `T2m.log` `T4.5.log` `T5.log` `T5.5.log`
+  `T6.log` `T6.5.log` `T10a.log` `T10b1.log` `T10b2.log` `T3b.log`
+- 独立审查记录：`docs/evidence/plan_review/T{1,2,3,4,4.5,5,5.5,6,10a,10b1,T6.5,T3b}_REVIEW.md`
+- 断言归属表：`docs/evidence/T6.5_assertion_ownership.md`
+- 执行期契约勘误与深层缺陷登记：`docs/PHASE15_HANDOVER.md` §12b / §12c
