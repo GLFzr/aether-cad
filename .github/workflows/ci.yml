@@ -228,6 +228,10 @@ jobs:
           python-version: "3.12"
       - name: Byte-compile every helper script
         run: python -m py_compile scripts/*.py
+      - name: Docs consistency gate (WP-S13)
+        # Documentation self-reported numbers are generated from committed evidence;
+        # this fails when a document number drifts from the measured artifacts.
+        run: python tools/docs_gate/check.py
       - name: Audit helper unit tests
         run: python -m unittest discover -s scripts/tests -v
       - name: Assert CATIA scripts never call Quit()

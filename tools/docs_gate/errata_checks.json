@@ -1,0 +1,87 @@
+{
+  "description": "§12b 7 条勘误的机器判据（WP-S13，review M1）：每条勘误至少一个 (文件 + 关键短语) 断言；check.py 逐条强制。Gate-S 语料已冻结（FREEZE.md），本清单不依赖它。",
+  "checks": [
+    {
+      "id": "errata-1-d91-stride7",
+      "title": "#1 D9.1 edge_polylines = stride-7（Contract v3.1）",
+      "files": [
+        {
+          "path": "docs/evidence/T15.0b_contract.md",
+          "contains": ["Contract v3.1", "D9.1（v3.1 修订）", "stride-7"]
+        }
+      ]
+    },
+    {
+      "id": "errata-2-longest-top-edge",
+      "title": "#2 longest_top_edge_id 与验收值不相容（交接 §7.3 + 计划 T3 brief）",
+      "files": [
+        {
+          "path": "docs/PHASE15_HANDOVER.md",
+          "contains": ["勘误 #2", "确定性几何规则"]
+        },
+        {
+          "path": "docs/superpowers/plans/2026-12-03-phase15a-occt-kernel.md",
+          "contains": ["勘误 #2（WP-S13 已落正文）", "确定性几何规则"]
+        }
+      ]
+    },
+    {
+      "id": "errata-3-within-sphere-radius",
+      "title": "#3 WithinSphere 示例会选中 2 条（交接 §7.3 + 计划 T3 brief）",
+      "files": [
+        {
+          "path": "docs/PHASE15_HANDOVER.md",
+          "contains": ["勘误 #3", "radius:10.0"]
+        },
+        {
+          "path": "docs/superpowers/plans/2026-12-03-phase15a-occt-kernel.md",
+          "contains": ["勘误 #3", "radius:10.0"]
+        }
+      ]
+    },
+    {
+      "id": "errata-4-double-probe",
+      "title": "#4 EdgeConvexity 双探针配方（survey §3.3(b)）",
+      "files": [
+        {
+          "path": "docs/evidence/plan_review/CADRUM_API_SURVEY.md",
+          "contains": ["勘误 #4", "normalize(n1 − n2)"]
+        }
+      ]
+    },
+    {
+      "id": "errata-5-exterior-dihedral-270",
+      "title": "#5 盒棱外二面角 = 270°（计划 T2m brief 测试 4）",
+      "files": [
+        {
+          "path": "docs/superpowers/plans/2026-12-03-phase15a-occt-kernel.md",
+          "contains": ["勘误 #5", "270°"]
+        }
+      ]
+    },
+    {
+      "id": "errata-6-d15p5-vs-d4p4",
+      "title": "#6 D15.5 空选择器 Err 与 D4.4 封闭盒 Ok 的优先级（Contract v3.1）",
+      "files": [
+        {
+          "path": "docs/evidence/T15.0b_contract.md",
+          "contains": ["D15 第 5 条 vs D4 第 4 条（v3.1 澄清）", "公开 API 严格按 D15.5"]
+        }
+      ]
+    },
+    {
+      "id": "errata-7-seam-smooth-tangent",
+      "title": "#7 1 邻面缝边 = SmoothTangent（Contract v3.1 + survey §3.3(b)）",
+      "files": [
+        {
+          "path": "docs/evidence/T15.0b_contract.md",
+          "contains": ["D7 第 5 条（v3.1 修订）", "SmoothTangent"]
+        },
+        {
+          "path": "docs/evidence/plan_review/CADRUM_API_SURVEY.md",
+          "contains": ["勘误 #7", "SmoothTangent"]
+        }
+      ]
+    }
+  ]
+}

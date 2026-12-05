@@ -1,0 +1,289 @@
+{
+  "tool": "docs_gate",
+  "schema_version": 2,
+  "ok": true,
+  "facts": {
+    "test-counts": {
+      "source_file": "docs/evidence/docs_gate/test_counts.json",
+      "default": 262,
+      "occt": 197,
+      "source": "gates.summary@b29d38f (W1: 260/194) + post-W1 merges; Lead-provided 262/197, not re-measured by cargo --list in this WP",
+      "updated_at": "2026-12-06T02:45:00+08:00",
+      "note": "Lead 每波门禁后用 cargo test -- --list 实测覆盖本文件（单一数据源）；docs_gate 只读本文件，不再自带任何测试数。"
+    },
+    "gate-s-v1-baseline": {
+      "source": "docs/evidence/gate_s/report_baseline.json",
+      "group": "修复前基线 v1",
+      "mode_label": "fast",
+      "pass": 49,
+      "refused": 4,
+      "lie": 78,
+      "unknown": 7,
+      "cases_total": 138,
+      "lie_count": 78,
+      "lie_count_s": 48,
+      "fixed_ratio": 0.355072,
+      "resolved_ratio": 0.384058,
+      "mode": "fast",
+      "commit": "0f8e5cc",
+      "repo_dirty": true,
+      "generated_at": "2026-12-06T01:12:35+0800",
+      "schema_ok": true
+    },
+    "gate-s-v1-full": {
+      "source": "docs/evidence/gate_s/report_full.json",
+      "group": "修复前基线 v1",
+      "mode_label": "full",
+      "pass": 61,
+      "refused": 4,
+      "lie": 93,
+      "unknown": 7,
+      "cases_total": 165,
+      "lie_count": 93,
+      "lie_count_s": 48,
+      "fixed_ratio": 0.369697,
+      "resolved_ratio": 0.393939,
+      "mode": "full",
+      "commit": "0f8e5cc",
+      "repo_dirty": false,
+      "generated_at": "2026-12-06T01:25:36+0800",
+      "schema_ok": true
+    },
+    "gate-s-v2-baseline": {
+      "source": "docs/evidence/gate_s/report_baseline_v2.json",
+      "group": "当前 v2 基线",
+      "mode_label": "fast",
+      "pass": 67,
+      "refused": 2,
+      "lie": 60,
+      "unknown": 12,
+      "cases_total": 141,
+      "lie_count": 60,
+      "lie_count_s": 30,
+      "fixed_ratio": 0.475177,
+      "resolved_ratio": 0.489362,
+      "mode": "fast",
+      "commit": "78b17e3",
+      "repo_dirty": true,
+      "generated_at": "2026-12-06T02:01:40+0800",
+      "schema_ok": true
+    },
+    "gate-s-v2-full": {
+      "source": "docs/evidence/gate_s/report_full_v2.json",
+      "group": "当前 v2 基线",
+      "mode_label": "full",
+      "pass": 80,
+      "refused": 2,
+      "lie": 74,
+      "unknown": 12,
+      "cases_total": 168,
+      "lie_count": 74,
+      "lie_count_s": 30,
+      "fixed_ratio": 0.47619,
+      "resolved_ratio": 0.488095,
+      "mode": "full",
+      "commit": "78b17e3",
+      "repo_dirty": true,
+      "generated_at": "2026-12-06T02:14:59+0800",
+      "schema_ok": true
+    }
+  },
+  "sources": [
+    {
+      "path": "docs/evidence/docs_gate/test_counts.json",
+      "sha256": "66c4b7bb14be19c9c3be866fcea5f1db90b513ad0468894d86af242c02273997",
+      "bytes": 378
+    },
+    {
+      "path": "docs/evidence/gate_s/report_baseline.json",
+      "sha256": "688b5385a638b444b30aa797e7ed3330495514b53d890413b30705c797842ebe",
+      "bytes": 292572
+    },
+    {
+      "path": "docs/evidence/gate_s/report_full.json",
+      "sha256": "3dd3fa670666ac157bf33e98052318c69300713b9167a588174b7573f8520295",
+      "bytes": 351749
+    },
+    {
+      "path": "docs/evidence/gate_s/report_baseline_v2.json",
+      "sha256": "80edf683dff327bee677b3302540f7f9d8a2a8d5ae277a4cce5eaa737445653f",
+      "bytes": 280213
+    },
+    {
+      "path": "docs/evidence/gate_s/report_full_v2.json",
+      "sha256": "c5c399ea72b85fc34350ee9b56d9cb650db23bfad0371edfd9bdf644cfcc390a",
+      "bytes": 339367
+    },
+    {
+      "path": "docs/evidence/gate_s/FREEZE.md",
+      "sha256": "479ddcfd36d659d4a01436bf102a3816bea74ff83595c77b3f4042cfdaa85069",
+      "bytes": 8510
+    }
+  ],
+  "checks": [
+    {
+      "name": "必需数字块 @ README.md",
+      "kind": "block",
+      "ok": true,
+      "detail": "全部存在: test-counts-inline"
+    },
+    {
+      "name": "必需数字块 @ docs/CAPABILITY_SCOPE.md",
+      "kind": "block",
+      "ok": true,
+      "detail": "全部存在: test-counts, gate-s-v1-baseline, gate-s-v1-full, gate-s-v2-baseline, gate-s-v2-full"
+    },
+    {
+      "name": "AUTO:test-counts-inline @ README.md",
+      "kind": "block",
+      "ok": true,
+      "detail": "与实测渲染一致"
+    },
+    {
+      "name": "AUTO:test-counts @ docs/CAPABILITY_SCOPE.md",
+      "kind": "block",
+      "ok": true,
+      "detail": "与实测渲染一致"
+    },
+    {
+      "name": "AUTO:gate-s-v1-baseline @ docs/CAPABILITY_SCOPE.md",
+      "kind": "block",
+      "ok": true,
+      "detail": "与实测渲染一致"
+    },
+    {
+      "name": "AUTO:gate-s-v1-full @ docs/CAPABILITY_SCOPE.md",
+      "kind": "block",
+      "ok": true,
+      "detail": "与实测渲染一致"
+    },
+    {
+      "name": "AUTO:gate-s-v2-baseline @ docs/CAPABILITY_SCOPE.md",
+      "kind": "block",
+      "ok": true,
+      "detail": "与实测渲染一致"
+    },
+    {
+      "name": "AUTO:gate-s-v2-full @ docs/CAPABILITY_SCOPE.md",
+      "kind": "block",
+      "ok": true,
+      "detail": "与实测渲染一致"
+    },
+    {
+      "name": "gate_s C-AUDIT-D02-errata [repo_check]",
+      "kind": "repo_check",
+      "ok": true,
+      "detail": "docs/evidence/T15.0b_contract.md contains 'D17' -> True"
+    },
+    {
+      "name": "gate_s C-AUDIT-D03-readme [repo_check]",
+      "kind": "repo_check",
+      "ok": true,
+      "detail": "README.md not_contains '75 / 82' -> True"
+    },
+    {
+      "name": "D02 勘误 errata-1-d91-stride7: #1 D9.1 edge_polylines = stride-7（Contract v3.1）",
+      "kind": "errata",
+      "ok": true,
+      "detail": "全部关键短语在位"
+    },
+    {
+      "name": "D02 勘误 errata-2-longest-top-edge: #2 longest_top_edge_id 与验收值不相容（交接 §7.3 + 计划 T3 brief）",
+      "kind": "errata",
+      "ok": true,
+      "detail": "全部关键短语在位"
+    },
+    {
+      "name": "D02 勘误 errata-3-within-sphere-radius: #3 WithinSphere 示例会选中 2 条（交接 §7.3 + 计划 T3 brief）",
+      "kind": "errata",
+      "ok": true,
+      "detail": "全部关键短语在位"
+    },
+    {
+      "name": "D02 勘误 errata-4-double-probe: #4 EdgeConvexity 双探针配方（survey §3.3(b)）",
+      "kind": "errata",
+      "ok": true,
+      "detail": "全部关键短语在位"
+    },
+    {
+      "name": "D02 勘误 errata-5-exterior-dihedral-270: #5 盒棱外二面角 = 270°（计划 T2m brief 测试 4）",
+      "kind": "errata",
+      "ok": true,
+      "detail": "全部关键短语在位"
+    },
+    {
+      "name": "D02 勘误 errata-6-d15p5-vs-d4p4: #6 D15.5 空选择器 Err 与 D4.4 封闭盒 Ok 的优先级（Contract v3.1）",
+      "kind": "errata",
+      "ok": true,
+      "detail": "全部关键短语在位"
+    },
+    {
+      "name": "D02 勘误 errata-7-seam-smooth-tangent: #7 1 邻面缝边 = SmoothTangent（Contract v3.1 + survey §3.3(b)）",
+      "kind": "errata",
+      "ok": true,
+      "detail": "全部关键短语在位"
+    },
+    {
+      "name": "禁用旧自述 '75 / 82' @ README.md",
+      "kind": "banned",
+      "ok": true,
+      "detail": "未出现"
+    },
+    {
+      "name": "禁用旧自述 '75/82' @ README.md",
+      "kind": "banned",
+      "ok": true,
+      "detail": "未出现"
+    },
+    {
+      "name": "禁用旧自述 '175 Rust' @ README.md",
+      "kind": "banned",
+      "ok": true,
+      "detail": "未出现"
+    },
+    {
+      "name": "禁用旧自述 '58 frontend' @ README.md",
+      "kind": "banned",
+      "ok": true,
+      "detail": "未出现"
+    },
+    {
+      "name": "禁用旧自述 '51 Python' @ README.md",
+      "kind": "banned",
+      "ok": true,
+      "detail": "未出现"
+    },
+    {
+      "name": "禁用旧自述 '57 / 25' @ README.md",
+      "kind": "banned",
+      "ok": true,
+      "detail": "未出现"
+    },
+    {
+      "name": "禁用旧自述 '241 passed' @ docs/CAPABILITY_SCOPE.md",
+      "kind": "banned",
+      "ok": true,
+      "detail": "未出现"
+    },
+    {
+      "name": "禁用旧自述 '188 passed' @ docs/CAPABILITY_SCOPE.md",
+      "kind": "banned",
+      "ok": true,
+      "detail": "未出现"
+    },
+    {
+      "name": "块外自述数字 @ README.md",
+      "kind": "outside",
+      "ok": true,
+      "detail": "未出现候选漂移数字（21 个候选）"
+    },
+    {
+      "name": "块外自述数字 @ docs/CAPABILITY_SCOPE.md",
+      "kind": "outside",
+      "ok": true,
+      "detail": "未出现候选漂移数字（21 个候选）"
+    }
+  ],
+  "warnings": [],
+  "errors": []
+}
