@@ -1,28 +1,33 @@
 //! WP-S10 — deterministic decompiler output.
 //!
 //! The AAG recogniser used to walk `HashMap`s directly, so the recognised feature order (and the
-//! emitted `.aether` DSL, including which duplicate `hole_diam_1` declaration won) changed with the
-//! per-process hash seed. That made the silent-overwrite rebuild volume fluctuate between
-//! `718,036.47 mm^3` and `722,196.91 mm^3`. Recognition now walks sorted keys; this test pins the
-//! byte-identical output across repeated runs and the resulting stable rebuild volume.
+//! emitted `.aether` DSL) changed with the per-process hash seed. Recognition now walks sorted
+//! keys, so the same snapshot always produces the same result.
+//!
+//! Merge interaction with WP-S6: the evaluator now *rejects* duplicate parameter names
+//! ("Duplicate parameter 'hole_diam_1': parameter names must be unique"), so a model whose
+//! generated parameter names collide is not emitted as a DSL at all — the checked decompiler
+//! returns `DuplicateParameter` deterministically. Determinism is therefore pinned twice:
+//!
+//! * the colliding bracket model produces an identical refusal on every run (no DSL, so no
+//!   rebuild volume exists any more — the old `STABLE_BRACKET_REBUILD_VOLUME_MM3` pin was retired
+//!   when WP-S6 made duplicate parameters an evaluator error; see
+//!   `docs/evidence/baseline_changes/ledger.jsonl`);
+//! * a unique-parameter model (the s01b shaft) produces byte-identical DSL that really
+//!   re-evaluates to a stable measured volume.
 
 use aether_contracts::ConstructiveStepSnapshot;
 use aether_decompiler::aag::AttributedAdjacencyGraph;
-use aether_decompiler::codegen::generate_aether_dsl;
+use aether_decompiler::codegen::{generate_aether_dsl, try_generate_aether_dsl};
+use aether_decompiler::honesty::DecompileError;
 use aether_decompiler::recognizer::FeatureRecognizer;
 use aether_kernel::tessellator::HybridGeometryKernel;
 use aether_lang::evaluator::IncrementalDagEvaluator;
 use aether_lang::parser::parse_aether_module;
 
-/// Stable rebuild volume of the audited bracket decompilation after the deterministic ordering
-/// fix, on the post-WP-S3 merged kernel (the convexity fix makes the bracket's closed pocket
-/// recognisable, so the emitted DSL additionally subtracts the 60x40x10 mm pocket tool).
-///
-/// History: on the pre-WP-S3 kernel the same model fluctuated between 718,036.47 and
-/// 722,196.91 mm^3 run-to-run (HashMap iteration order picked which duplicate `hole_diam_1`
-/// declaration won) and the pocket was not recognised at all; both changes are recorded in
-/// docs/evidence/baseline_changes/ledger.jsonl (WP-S10 entries).
-const STABLE_BRACKET_REBUILD_VOLUME_MM3: f64 = 694_036.466_879;
+/// Stable rebuild volume of the s01b shaft decompilation on the merged kernel (unique generated
+/// parameter names; the keyway is recognised as a pocket and emitted as a supported subtract tool).
+const STABLE_SHAFT_REBUILD_VOLUME_MM3: f64 = 183_092.389831;
 
 fn evaluate_source(source: &str) -> ConstructiveStepSnapshot {
     let ast = parse_aether_module(source).expect("model parses");
@@ -46,48 +51,86 @@ fn reconstruct_volume(dsl: &str) -> Result<f64, String> {
         .ok_or_else(|| "decompiled DSL evaluated to no solid".to_string())
 }
 
-/// Full decompile path (AAG build + recognition + codegen) for one snapshot.
-fn decompile(snapshot: &ConstructiveStepSnapshot, part_name: &str) -> String {
+/// Recognition + checked codegen for one snapshot (the full deterministic decompile path).
+fn checked_decompile(snapshot: &ConstructiveStepSnapshot, part_name: &str) -> Result<String, DecompileError> {
     let mut aag = AttributedAdjacencyGraph::from_contracts(&snapshot.faces, &snapshot.edges);
     let features = FeatureRecognizer::recognize_features(&mut aag);
-    generate_aether_dsl(part_name, &features)
+    try_generate_aether_dsl(part_name, &features)
 }
 
 #[test]
 fn decompiler_output_is_byte_identical_across_runs() {
-    let snapshot = evaluate_source(include_str!(
+    // (a) The colliding bracket model: with WP-S6 the evaluator requires unique parameter names, so
+    // the checked decompiler must refuse instead of emitting an invalid module — and the refusal
+    // itself must be deterministic.
+    let bracket = evaluate_source(include_str!(
         "../../../docs/evidence/deep_test/models/s02b_bracket_nochamfer.aether"
     ));
-
-    let runs: Vec<String> = (0..3).map(|_| decompile(&snapshot, "bracket")).collect();
+    let refusals: Vec<DecompileError> = (0..3)
+        .map(|_| {
+            checked_decompile(&bracket, "bracket")
+                .expect_err("the duplicate-parameter bracket must not be emitted as a DSL")
+        })
+        .collect();
     assert_eq!(
-        runs[0], runs[1],
+        refusals[0], refusals[1],
+        "the duplicate-parameter refusal must be identical on repeated runs"
+    );
+    assert_eq!(
+        refusals[0], refusals[2],
+        "the duplicate-parameter refusal must be identical on repeated runs"
+    );
+    match &refusals[0] {
+        DecompileError::DuplicateParameter { name, occurrences } => {
+            assert_eq!(name, "hole_diam_1", "the colliding parameter must be reported verbatim");
+            assert_eq!(*occurrences, 2);
+        }
+        other => panic!("expected a duplicate-parameter refusal, got {other:?}"),
+    }
+
+    // The unchecked legacy entry point still emits the colliding module, but the strict evaluator
+    // rejects it exactly as WP-S6 requires: this is why the checked path refuses it.
+    let mut aag = AttributedAdjacencyGraph::from_contracts(&bracket.faces, &bracket.edges);
+    let bracket_features = FeatureRecognizer::recognize_features(&mut aag);
+    let legacy_dsl = generate_aether_dsl("bracket", &bracket_features);
+    let legacy_error = reconstruct_volume(&legacy_dsl)
+        .expect_err("the strict evaluator must reject duplicate parameter names in the legacy DSL");
+    assert!(
+        legacy_error.contains("Duplicate parameter 'hole_diam_1'"),
+        "the evaluator must reject the legacy duplicate declaration, got: {legacy_error}"
+    );
+
+    // (b) A unique-parameter model: three runs must be byte-identical *and* really evaluable.
+    let shaft = evaluate_source(include_str!(
+        "../../../docs/evidence/deep_test/models/s01b_shaft_ref.aether"
+    ));
+    let dsls: Vec<String> = (0..3)
+        .map(|_| checked_decompile(&shaft, "shaft").expect("the shaft has unique generated parameter names"))
+        .collect();
+    assert_eq!(
+        dsls[0], dsls[1],
         "repeated recognition of the same snapshot must emit the same DSL bytes"
     );
     assert_eq!(
-        runs[0], runs[2],
+        dsls[0], dsls[2],
         "repeated recognition of the same snapshot must emit the same DSL bytes"
     );
-
-    // The audited N8 duplicate is still present and now stable: exactly two `hole_diam_1` params.
-    assert_eq!(
-        runs[0].matches("param hole_diam_1 =").count(),
-        2,
-        "the deterministic ordering must not silently drop the duplicate evidence"
-    );
-
-    // Before the ordering fix this volume flipped between two values across processes (on the
-    // pre-merge kernel: 718,036.47 / 722,196.91 mm^3). Sorted key order makes the same duplicate
-    // declaration win every time, so the silent-overwrite rebuild volume is a stable pinned value.
-    let rebuild_volume = reconstruct_volume(&runs[0]).expect("the emitted DSL still evaluates");
+    let volumes: Vec<f64> = dsls
+        .iter()
+        .map(|dsl| reconstruct_volume(dsl).expect("the emitted DSL must stay evaluable"))
+        .collect();
+    assert_eq!(volumes[0], volumes[1], "the re-evaluated volume must be deterministic");
+    assert_eq!(volumes[0], volumes[2], "the re-evaluated volume must be deterministic");
     println!(
-        "deterministic bracket rebuild volume = {rebuild_volume:.6} mm^3 (source {:.6} mm^3, error {:+.4}%)",
-        snapshot.volume_after_mm3,
-        (rebuild_volume - snapshot.volume_after_mm3) / snapshot.volume_after_mm3 * 100.0
+        "deterministic shaft rebuild volume = {:.6} mm^3 (source {:.6} mm^3, error {:+.4}%)",
+        volumes[0],
+        shaft.volume_after_mm3,
+        (volumes[0] - shaft.volume_after_mm3) / shaft.volume_after_mm3 * 100.0
     );
     assert!(
-        (rebuild_volume - STABLE_BRACKET_REBUILD_VOLUME_MM3).abs() < 0.01,
-        "the duplicate-overwrite rebuild volume must be the pinned stable value {}, got {rebuild_volume:.6}",
-        STABLE_BRACKET_REBUILD_VOLUME_MM3
+        (volumes[0] - STABLE_SHAFT_REBUILD_VOLUME_MM3).abs() < 0.01,
+        "the deterministic rebuild volume must be the pinned value {}, got {:.6}",
+        STABLE_SHAFT_REBUILD_VOLUME_MM3,
+        volumes[0]
     );
 }

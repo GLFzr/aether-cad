@@ -1747,8 +1747,8 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                         name,
                         format!(
                             "the recognised features cannot be emitted as a sound .aether module: parameter \
-                             `{parameter}` would be declared {occurrences} times and the evaluator silently keeps \
-                             only the last declaration, so the decompiled part would rebuild a different solid"
+                             `{parameter}` would be declared {occurrences} times; the .aether evaluator requires \
+                             unique parameter names and rejects duplicates, so the decompiled module would be invalid"
                         ),
                         "this part does not decompile without loss on the parameter-name axis; model it directly \
                          in .aether, or decompile a part whose duplicate feature families do not collide",
