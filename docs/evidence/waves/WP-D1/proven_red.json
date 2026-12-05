@@ -1,0 +1,378 @@
+{
+  "wp": "WP-D1",
+  "title": "mass / density / world-origin inertia (M07)",
+  "register": "docs/evidence/plan_audit/register.json#M07",
+  "branch": "task/WP-D1",
+  "worktree": "G:/newcad/.worktrees/WP-D1",
+  "cargo_target_dir": "G:/newcad/target/wt/WP-D1",
+  "toolchain": "cargo 1.99.0 (5f94df478 2026-08-27) / rustc 1.99.0 (b940084d7 2026-09-28)",
+  "environment": "export PATH=\"/c/Users/zsfzr/.cargo/bin:$PATH\"; export TMP='G:\\newcad\\target\\tmp'; export TEMP=\"$TMP\"; export CARGO_TARGET_DIR=G:/newcad/target/wt/WP-D1; export OCCT_ROOT='G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD'",
+  "base_commit": "e915490b779d387531dd10b4fd48919c3d9cceb7",
+  "base_commit_subject": "fix(app): status-code honesty for export/evaluate + stale snapshot invalidation (S01-S04, WP-S1)",
+  "proven_red_method": "The new integration test crates/aether-app/tests/wp_d1_mass_properties.rs only talks to the shipped product surfaces (MCP JSON-RPC over POST /api/mcp and the workbench's POST /api/evaluate) and uses no new API, so it compiles against the untouched baseline production code. Both builds were run on the baseline before any production change; logs are stored next to this file. An independent live HTTP probe of the baseline server repeats the same red outside the test harness.",
+  "commands": {
+    "red_default": "cargo test -j 1 -p aether-app --test wp_d1_mass_properties -- --nocapture",
+    "red_occt": "cargo test -j 1 -p aether-app --features occt --test wp_d1_mass_properties -- --nocapture",
+    "live_probe": "python docs/evidence/waves/WP-D1/probe_red.py 7994 docs/evidence/waves/WP-D1/live_probe_before_fix.json  (server = G:/newcad/target/wt/WP-D1/debug/aether-app.exe --serve 7994, built from base_commit)"
+  },
+  "before_fix": {
+    "default_build": {
+      "exit_code": 101,
+      "summary": "test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "log": "docs/evidence/waves/WP-D1/test_run_before_fix_default.txt",
+      "tests": [
+        {
+          "name": "box_100x80x50_density7850_mass_3p14kg",
+          "status": "FAILED",
+          "panic": "aether_mass_properties answered a JSON-RPC error instead of a tool result: {\"error\":{\"code\":-32000,\"message\":\"Unknown MCP tool 'aether_mass_properties'\"},...}",
+          "lie": "the product has no mass-property exit at all: no MCP tool, therefore no reachable mass/density/inertia for the acceptance box (register M07 / CAPABILITY_AUDIT E32)"
+        },
+        {
+          "name": "analytic_backend_inertia_is_none_with_reason",
+          "status": "FAILED",
+          "panic": "aether_mass_properties answered a JSON-RPC error instead of a tool result: Unknown MCP tool 'aether_mass_properties'",
+          "lie": "the analytic backend's honest 'no second-moment integrator' answer is unreachable: there is no exit that would report inertia as unavailable"
+        },
+        {
+          "name": "mass_properties_without_density_are_an_explicit_refusal",
+          "status": "FAILED",
+          "panic": "aether_mass_properties answered a JSON-RPC error instead of a tool result: Unknown MCP tool 'aether_mass_properties'",
+          "lie": "there is no explicit refusal for the missing material density because there is no density concept and no mass exit"
+        }
+      ]
+    },
+    "occt_build": {
+      "exit_code": 101,
+      "summary": "test result: FAILED. 0 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s",
+      "log": "docs/evidence/waves/WP-D1/test_run_before_fix_occt.txt",
+      "tests": [
+        {
+          "name": "inertia_world_origin_consistent",
+          "status": "FAILED",
+          "panic": "aether_mass_properties answered a JSON-RPC error instead of a tool result: Unknown MCP tool 'aether_mass_properties'",
+          "note": "the OCCT backend already integrates world-origin second moments (solid_metrics.inertia_world_origin_unit_density), but the product never exposes them as mass properties: no kg·m² conversion, no density, no tool, no snapshot field"
+        },
+        {
+          "name": "occt_workspace_still_reports_analytic_inertia_as_unavailable",
+          "status": "FAILED",
+          "panic": "Unknown MCP tool 'aether_mass_properties'"
+        }
+      ]
+    },
+    "live_http_probe": {
+      "result_file": "docs/evidence/waves/WP-D1/live_probe_before_fix.json",
+      "tool_list": {
+        "status": 200,
+        "tool_count": 24,
+        "mass_tool_present": false
+      },
+      "evaluate": {
+        "status": 200,
+        "snapshot_count": 1,
+        "has_mass_kg": false,
+        "has_density_kg_m3": false,
+        "has_inertia_world_origin_kg_m2": false,
+        "has_mass_property_accuracy": false,
+        "control_volume_after_mm3": 400000.0,
+        "control_center_of_mass_mm": [
+          50.0,
+          40.0,
+          25.0
+        ]
+      },
+      "mass_tool_call": {
+        "status": 200,
+        "jsonrpc_error": "Unknown MCP tool 'aether_mass_properties'"
+      },
+      "verdict": "RED: 100x80x50 box volume and centroid are already reported (the geometry is fine), but the shipped product has neither a mass-property tool nor any mass/density/inertia field in the /api/evaluate snapshot payload"
+    }
+  },
+  "test_only_commit": "3da64d8",
+  "fix_commit": "e51515c",
+  "fix_commit_note": "test-only commit 3da64d8 adds the tests/evidence on top of the untouched baseline e915490; fix commit e51515c contains the production change.",
+  "after_fix": {
+    "default_build": {
+      "command": "cargo test -j 1 -p aether-app --test wp_d1_mass_properties -- --nocapture",
+      "exit_code": 0,
+      "summary": "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "log": "docs/evidence/waves/WP-D1/test_run_after_fix_default.txt",
+      "observed": [
+        {
+          "case": "box_100x80x50_density7850_mass_3p14kg",
+          "status": "PASSED",
+          "volume_mm3": 400000.0,
+          "density_kg_m3": 7850.0,
+          "mass_kg": 3.14,
+          "mass_rel_error_vs_3p14kg": 0.0,
+          "centroid_mm": [
+            50.0,
+            40.0,
+            25.0
+          ],
+          "inertia_world_origin_kg_m2": null,
+          "inertia_honesty": "null + explicit reason (analytic backend has no second-moment integrator, contract D5)",
+          "snapshot_http_fields": "mass_kg / density_kg_m3 / inertia_world_origin_kg_m2 / mass_property_accuracy / mass_property_note / density_source serialize in POST /api/evaluate; explicit density -> density_source=\"Assigned\", analytic inertia -> null"
+        },
+        {
+          "case": "analytic_backend_inertia_is_none_with_reason",
+          "status": "PASSED",
+          "mass_kg": 3.14,
+          "inertia": null,
+          "accuracy": "AnalyticVolumeOnly",
+          "reason": "the owning backend has no second-moment integrator (the pure-Rust analytic kernel always reports inertia as unavailable, contract D5); the inertia tensor is unknown, not zero"
+        },
+        {
+          "case": "default_material_density_is_disclosed_as_an_assumption",
+          "status": "PASSED",
+          "unassigned_mass_kg": 3.14,
+          "unassigned_density_source": "assumed_default",
+          "assigned_override_kg_m3": 2700.0,
+          "assigned_mass_kg": 1.08,
+          "snapshot_density_source_when_assigned": "Assigned"
+        },
+        {
+          "case": "density_argument_and_null_reset_are_honoured",
+          "status": "PASSED",
+          "per_call_argument": {
+            "density_kg_m3": 2700.0,
+            "mass_kg": 1.08,
+            "density_source": "argument"
+          },
+          "invalid_argument": {
+            "density_kg_m3": -5.0,
+            "supported": false,
+            "mass_absent": true
+          },
+          "null_reset": {
+            "density_kg_m3": 7850.0,
+            "mass_kg": 3.14,
+            "density_source": "assumed_default",
+            "snapshot_density_source": "AssumedDefault"
+          }
+        }
+      ]
+    },
+    "occt_build": {
+      "command": "cargo test -j 1 -p aether-app --features occt --test wp_d1_mass_properties -- --nocapture",
+      "exit_code": 0,
+      "summary": "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s",
+      "log": "docs/evidence/waves/WP-D1/test_run_after_fix_occt.txt",
+      "observed": [
+        {
+          "case": "inertia_world_origin_consistent",
+          "status": "PASSED",
+          "mass_kg": 3.1399999993940004,
+          "mass_rel_error_vs_3p14kg": 1.93e-10,
+          "inertia_world_origin_kg_m2": {
+            "Ixx": 0.009315333330166662,
+            "Iyy": 0.01308333332934927,
+            "Izz": 0.0171653333292129,
+            "Ixy": -0.006279999998788284,
+            "Ixz": -0.003924999998484921,
+            "Iyz": -0.003139999998788205
+          },
+          "closed_form_kg_m2": {
+            "Ixx": 0.009315333333333335,
+            "Iyy": 0.01308333333333334,
+            "Izz": 0.01716533333333333,
+            "Ixy": -0.006280000000000001,
+            "Ixz": -0.003925000000000001,
+            "Iyz": -0.00314
+          },
+          "max_relative_error_vs_closed_form": "<3.5e-10",
+          "parallel_axis_checks": [
+            "world-origin tensor vs closed-form centroidal tensor translated by I_world = I_cm + m(|c|^2*delta - c*c^T) within 1e-8",
+            "inverse translation of the measured tensor reproduces the centroidal closed form within 1e-10 kg*m^2 absolute",
+            "tensor symmetry within 1e-15 relative"
+          ],
+          "accuracy": "BrepIntegration",
+          "inertia_unavailable_reason": null,
+          "note": "the 0.001 mm OCCT-forcing fillet perturbs volume by at most 1.93e-10 relative; the asserted tolerances (mass 1e-9, inertia 1e-8) are wider than the bridge bound and narrower than the defect (a missing tensor or a unit-density mm^5 tensor would fail by orders of magnitude)"
+        },
+        {
+          "case": "occt_workspace_still_reports_analytic_inertia_as_unavailable",
+          "status": "PASSED",
+          "analytic_owned_mass_kg": 3.14,
+          "analytic_owned_inertia": null,
+          "reason_present": true
+        }
+      ]
+    },
+    "live_http_probe": {
+      "analytic": {
+        "result_file": "docs/evidence/waves/WP-D1/live_probe_after_fix_analytic.json",
+        "tool_count": 25,
+        "mass_tool_present": true,
+        "evaluate_without_assignment": {
+          "mass_kg": 3.14,
+          "density_kg_m3": 7850.0,
+          "density_source": "AssumedDefault",
+          "inertia": null,
+          "accuracy": "AnalyticVolumeOnly"
+        },
+        "evaluate_with_assignment": {
+          "mass_kg": 3.14,
+          "density_source": "Assigned"
+        },
+        "mass_tool": {
+          "mass_kg": 3.14,
+          "rel_error": 0.0,
+          "accuracy": "AnalyticVolumeOnly",
+          "density_source": "workspace_assignment"
+        },
+        "density_override": {
+          "density_kg_m3": 2700.0,
+          "mass_kg": 1.08,
+          "expected_mass_kg": 1.08
+        },
+        "invalid_density": {
+          "supported": false,
+          "reason": "density_kg_m3 must be finite and > 0 kg/m³, got -5",
+          "mass_absent": true
+        }
+      },
+      "occt": {
+        "result_file": "docs/evidence/waves/WP-D1/live_probe_after_fix_occt.json",
+        "evaluate_without_assignment": {
+          "mass_kg": 3.1399999993940004,
+          "density_source": "AssumedDefault",
+          "inertia_world_origin_kg_m2": "3x3 kg*m^2 tensor present",
+          "accuracy": "BrepIntegration"
+        },
+        "mass_tool": {
+          "mass_kg": 3.1399999993940004,
+          "rel_error": 1.9299353339786526e-10,
+          "accuracy": "BrepIntegration",
+          "density_source": "workspace_assignment"
+        },
+        "density_override": {
+          "density_kg_m3": 2700.0,
+          "mass_kg": 1.079999999791567
+        }
+      }
+    },
+    "gate_s": {
+      "report": "docs/evidence/waves/WP-D1/gate_s_fast_after_fix.json",
+      "log": "docs/evidence/waves/WP-D1/gate_s_fast_after_fix.txt",
+      "run": "python tools/gate_s/run.py --fast --binary-default <WP-D1 default binary> --binary-occt <WP-D1 occt binary> --tested-source-commit e51515c (run from the main repository; cases are gate-build-owned)",
+      "wp_cases": {
+        "B-H-mass": "unknown -> PASS (real: instrument compares 3.14 kg)",
+        "B-H-inertia": "WITHDRAWN: v1 null-value false pass (observed=null); replaced by the numeric draft case WP-D1-inertia-closed-form-occt, v2 instrument PASS (docs/evidence/waves/WP-D1/gate_s_draft_case_v2_run.json)"
+      },
+      "counts_this_run": {
+        "total": 138,
+        "pass": 54,
+        "refused": 20,
+        "lie": 59,
+        "unknown": 5,
+        "S_class_lie": 30
+      },
+      "counts_report_baseline": {
+        "total": 138,
+        "pass": 49,
+        "refused": 4,
+        "lie": 78,
+        "unknown": 7,
+        "S_class_lie": 48
+      },
+      "attribution_note": "B-H-mass / B-H-inertia are the two WP-D1 cases (unknown -> pass). Other deltas come from work already merged into the WP-D1 base (WP-S1/WP-S5), not from WP-D1; in particular the two new A-S3b LIE verdicts are inherited from the base commit (volume 1714042.7162238068 reproduced on a binary built from e915490 without WP-D1, see baseline_volume_attribution.txt). B-H-inertia v1 PASS must not be counted; see review_rework.B2.",
+      "cases_delivered": "docs/evidence/waves/WP-D1/gate_s_cases.json (tools/gate_s/** is gate-build write scope, so the four WP-D1 cases are delivered for import)",
+      "v2_draft_case": {
+        "id": "WP-D1-inertia-closed-form-occt",
+        "verdict": "PASS",
+        "rel_tol": 1e-06,
+        "expect_components_kg_m2": [
+          0.009315333333333,
+          0.013083333333333,
+          0.017165333333333,
+          -0.00628,
+          -0.003925,
+          -0.00314
+        ],
+        "run": "docs/evidence/waves/WP-D1/gate_s_draft_case_v2_run.json",
+        "record": "docs/evidence/gate_s/case_change_records/WP-D1.json"
+      }
+    },
+    "test_rename_note": "During the fix the refusal test mass_properties_without_density_are_an_explicit_refusal was reshaped into default_material_density_is_disclosed_as_an_assumption because the product now has a documented default material (structural steel) that must be disclosed as an assumption; Gate-S B-H-mass (its own M07 oracle: \"steel 7.85 g/cm3 => 3.14 kg\" from a bare /api/evaluate) requires that default. The baseline red log still contains the predecessor test name at test-only commit 3da64d8.",
+    "merged_tree_rerun": {
+      "merge_base": "e915490",
+      "merged_master": "8fffb25",
+      "merge_commit": "d3c0a3d",
+      "cargo_test_app_mcp": {
+        "command": "cargo test -j 1 -p aether-app -p aether-mcp",
+        "passed": 87,
+        "failed": 0,
+        "log": "docs/evidence/waves/WP-D1/suite_merged_default_tests.txt",
+        "detail": "aether-app 55 / aether-mcp 30 / doc-tests 2"
+      },
+      "cargo_test_wp_d1_occt": {
+        "command": "cargo test -j 1 -p aether-app --features occt --test wp_d1_mass_properties -- --nocapture",
+        "passed": 6,
+        "failed": 0,
+        "log": "docs/evidence/waves/WP-D1/suite_merged_occt_wp_d1.txt"
+      },
+      "occt_feature_gate": {
+        "command": "cargo test -j 1 -p aether-app -p aether-kernel -p aether-kernel-occt --features occt",
+        "passed": 230,
+        "failed": 0,
+        "log": "docs/evidence/waves/WP-D1/suite_merged_occt_gate.txt"
+      },
+      "cargo_check_workspace_all_targets": "0 errors (default and --features occt)"
+    }
+  },
+  "review_rework": {
+    "review": "docs/evidence/waves/WP-D1/REVIEW.md",
+    "merge_commit": "d3c0a3d (master 8fffb25 merged into task/WP-D1, no conflicts)",
+    "B1": "Default-material documentation aligned with the approved behaviour: the three contradictory \"never assumes a material\" statements (contracts lib.rs NO_DENSITY_ASSIGNED_REASON + set_mass_properties docs, mcp tools.rs mass-tool comment) now state that an unassigned material uses the documented default (structural steel, 7850 kg/m^3) and is labelled density_source=assumed_default, while an explicit material is Assigned.",
+    "B2": "The v1 Gate-S B-H-inertia PASS (observed=null) is withdrawn as capability evidence. New draft case docs/evidence/waves/WP-D1/gate_s_case_draft.json carries a closed-form 6-component kg*m^2 oracle (rel_tol 1e-6); the master v2 instrument judged it PASS: docs/evidence/waves/WP-D1/gate_s_draft_case_v2_run.json. Case record: docs/evidence/gate_s/case_change_records/WP-D1.json (additive only). The product case surface is snapshot.inertia_components_kg_m2 (order [Ixx,Iyy,Izz,Ixy,Ixz,Iyz]).",
+    "B3_merged_tree_rerun": {
+      "merge_base": "e915490",
+      "merged_master": "8fffb25",
+      "merge_commit": "d3c0a3d",
+      "cargo_test_app_mcp": {
+        "command": "cargo test -j 1 -p aether-app -p aether-mcp",
+        "passed": 87,
+        "failed": 0,
+        "log": "docs/evidence/waves/WP-D1/suite_merged_default_tests.txt",
+        "detail": "aether-app 55 / aether-mcp 30 / doc-tests 2"
+      },
+      "cargo_test_wp_d1_occt": {
+        "command": "cargo test -j 1 -p aether-app --features occt --test wp_d1_mass_properties -- --nocapture",
+        "passed": 6,
+        "failed": 0,
+        "log": "docs/evidence/waves/WP-D1/suite_merged_occt_wp_d1.txt"
+      },
+      "occt_feature_gate": {
+        "command": "cargo test -j 1 -p aether-app -p aether-kernel -p aether-kernel-occt --features occt",
+        "passed": 230,
+        "failed": 0,
+        "log": "docs/evidence/waves/WP-D1/suite_merged_occt_gate.txt"
+      },
+      "cargo_check_workspace_all_targets": "0 errors (default and --features occt)",
+      "second_merge": {
+        "merged_master": "7d0ed2d",
+        "merge_commit": "4653707",
+        "conflict": "crates/aether-kernel/src/tessellator.rs only (3 hunks: contracts imports, HybridGeometryKernel fields, new() initialisers); resolved by keeping BOTH master D17 representation_honesty and WP-D1 mass_density_kg_m3, no master guard removed",
+        "cargo_test_app_mcp_kernel": {
+          "command": "cargo test -j 1 -p aether-app -p aether-mcp -p aether-kernel",
+          "passed": 153,
+          "failed": 0,
+          "log": "docs/evidence/waves/WP-D1/suite_merge2_default_tests.txt"
+        },
+        "cargo_test_wp_d1_occt": {
+          "command": "cargo test -j 1 -p aether-app --features occt --test wp_d1_mass_properties",
+          "passed": 6,
+          "failed": 0,
+          "log": "docs/evidence/waves/WP-D1/suite_merge2_occt_wp_d1.txt"
+        },
+        "fmt": "cargo fmt --all -- --check exit 0, 0 diffs",
+        "diff_check": "git diff master...HEAD -- crates/aether-kernel/src/tessellator.rs contains only the WP-D1 additions (MaterialDensitySource/DEFAULT_MATERIAL_DENSITY_KG_M3 imports, mass_density_kg_m3 field+init, snapshot mass fields, set_mass_density_kg_m3/mass_density_kg_m3); master S2/S6 guards untouched"
+      }
+    },
+    "non_blocking_fixes": {
+      "N2": "both OCCT tests in wp_d1_mass_properties.rs now take the existing occt_lock() serial guard",
+      "N4": "dead code removed (MassPropertyAccuracy::as_str, impl Default for MassPropertyAccuracy)",
+      "N5": "new test density_argument_and_null_reset_are_honoured covers the density_kg_m3 argument, the invalid-argument refusal and the null-reset-to-default path (including the evaluate snapshot label)"
+    }
+  }
+}

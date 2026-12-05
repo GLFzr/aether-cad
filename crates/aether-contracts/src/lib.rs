@@ -207,6 +207,134 @@ pub struct SolidMetricsContract {
 }
 
 // ============================================================================
+// 3b. Mass properties (WP-D1 / M07): mass, density, world-origin inertia
+// ============================================================================
+//
+// The engine's authoritative length unit is the millimetre and `SolidMetricsContract` carries the
+// second moment at **unit density** in mm⁵ (`inertia_world_origin_unit_density`). The product-level
+// mass-property channel below converts that into SI units with *explicit* factors instead of
+// silently reinterpreting the numbers:
+//
+// * mass_kg        = volume_mm3 × 1e-9            × density_kg_m3
+// * inertia[kg·m²] = inertia_unit[mm⁵] × 1e-15    × density_kg_m3
+//
+// (r_m = r_mm·1e-3 and dV_m = dV_mm·1e-9 ⇒ ∫r_m²dV_m = 1e-15·∫r_mm²dV_mm.)
+
+/// `1 mm³` expressed in `m³`.
+pub const MM3_TO_M3: f64 = 1e-9;
+
+/// Factor turning a unit-density second moment in mm⁵ into kg·m² at a density in kg/m³:
+/// `I[kg·m²] = I_unit[mm⁵] × density[kg/m³] × UNIT_DENSITY_MM5_TO_KG_M2`.
+pub const UNIT_DENSITY_MM5_TO_KG_M2: f64 = 1e-15;
+
+/// Explicit reason attached to `inertia_world_origin_kg_m2 == None` when the owning backend
+/// cannot integrate second moments. The value is **unknown**, never zero (contract D5/D17).
+pub const INERTIA_UNAVAILABLE_REASON: &str = "the owning backend has no second-moment integrator (the pure-Rust analytic kernel always reports inertia as unavailable, contract D5); the inertia tensor is unknown, not zero";
+
+/// Explicit note attached to a snapshot whose mass fields are absent because this **export path**
+/// received no density. The product workspace does not leave them absent: with no material
+/// assigned it uses the documented default ([`DEFAULT_MATERIAL_DENSITY_KG_M3`]) and labels it
+/// `density_source = AssumedDefault`; only a direct kernel call without a density (e.g. the
+/// deterministic mock) reaches this unset state (contract D17: an assumption must be labelled).
+pub const NO_DENSITY_ASSIGNED_REASON: &str = "no material density was supplied on this export path, so mass is left unset here; the product workspace instead uses the documented default material (structural steel, 7850 kg/m³) and labels it density_source=assumed_default";
+
+/// Documented default material of a workspace with **no assigned material**: structural steel,
+/// 7850 kg/m³. It is an **assumption, never a measurement** of the part's material, and it is
+/// disclosed through [`MaterialDensitySource::AssumedDefault`] / the snapshot's `density_source`.
+pub const DEFAULT_MATERIAL_DENSITY_KG_M3: f64 = 7_850.0;
+
+/// Where the density behind a mass computation came from (D17: an assumption must be labelled).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MaterialDensitySource {
+    /// Explicitly assigned through the product API (tool argument or workspace assignment).
+    Assigned,
+    /// No material was assigned, so the documented default ([`DEFAULT_MATERIAL_DENSITY_KG_M3`],
+    /// structural steel) was used. This is an assumption, not a measurement.
+    AssumedDefault,
+}
+
+/// Provenance/accuracy of the mass-property numbers that could be computed.
+///
+/// This is the D17 `accuracy` statement of the mass channel: it says *how* the numbers were
+/// obtained, so a caller can tell a closed-form analytic volume from a real B-Rep integration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MassPropertyAccuracy {
+    /// Volume and centroid are the analytic kernel's closed-form values. That backend has no
+    /// second-moment integrator, so the inertia tensor is `None` (contract D5).
+    AnalyticVolumeOnly,
+    /// Volume, centroid and second moments are integrated from the real B-Rep boundary
+    /// (OCCT BRepGProp). For the analytic-faced solids this engine produces, the measured
+    /// relative error against closed forms is below 1e-9.
+    BrepIntegration,
+}
+
+/// Mass properties of one solid at one caller-supplied density (WP-D1 / M07).
+///
+/// Produced by [`SolidMetricsContract::mass_properties_at`]; the owning backend never supplies a
+/// density of its own, so the density is always an explicit caller input.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MassPropertiesContract {
+    /// Enclosed volume in mm³ (same number as [`SolidMetricsContract::volume_mm3`]).
+    pub volume_mm3: f64,
+    /// Volume centroid in mm.
+    pub centroid_mm: [f64; 3],
+    /// Density the mass properties were computed at, kg/m³.
+    pub density_kg_m3: f64,
+    /// Mass in kg: `volume_mm3 × 1e-9 × density_kg_m3`.
+    pub mass_kg: f64,
+    /// Second moment of mass about the **world origin** in kg·m², row-major symmetric 3×3.
+    /// `None` = this backend has no second-moment integrator; never an all-zero matrix (contract D5).
+    pub inertia_world_origin_kg_m2: Option<[[f64; 3]; 3]>,
+    /// How the numbers were obtained (D17 accuracy statement).
+    pub accuracy: MassPropertyAccuracy,
+    /// Why the inertia tensor is unavailable; `None` iff the tensor is `Some`.
+    pub inertia_unavailable_reason: Option<String>,
+}
+
+impl SolidMetricsContract {
+    /// Converts this backend's metrics into mass properties at `density_kg_m3` (kg/m³).
+    ///
+    /// The density is validated here, so no fabricated default can enter through this path.
+    /// The accuracy tag is derived from whether the owning backend integrated second moments:
+    /// `Some(_)` can only come from a real boundary integration (OCCT BRepGProp) and `None`
+    /// from the analytic kernel (contract D5), which is exactly what distinguishes the two tags.
+    pub fn mass_properties_at(&self, density_kg_m3: f64) -> Result<MassPropertiesContract, String> {
+        if !density_kg_m3.is_finite() || density_kg_m3 <= 0.0 {
+            return Err(format!(
+                "density_kg_m3 must be finite and > 0 kg/m³, got {density_kg_m3}"
+            ));
+        }
+        let mass_kg = self.volume_mm3 * MM3_TO_M3 * density_kg_m3;
+        let (inertia_world_origin_kg_m2, accuracy, inertia_unavailable_reason) =
+            match self.inertia_world_origin_unit_density {
+                Some(unit_density) => {
+                    let mut scaled = unit_density;
+                    for row in scaled.iter_mut() {
+                        for value in row.iter_mut() {
+                            *value *= UNIT_DENSITY_MM5_TO_KG_M2 * density_kg_m3;
+                        }
+                    }
+                    (Some(scaled), MassPropertyAccuracy::BrepIntegration, None)
+                }
+                None => (
+                    None,
+                    MassPropertyAccuracy::AnalyticVolumeOnly,
+                    Some(INERTIA_UNAVAILABLE_REASON.to_string()),
+                ),
+            };
+        Ok(MassPropertiesContract {
+            volume_mm3: self.volume_mm3,
+            centroid_mm: self.centroid_mm,
+            density_kg_m3,
+            mass_kg,
+            inertia_world_origin_kg_m2,
+            accuracy,
+            inertia_unavailable_reason,
+        })
+    }
+}
+
+// ============================================================================
 // 4. 4D Constructive Timeline Snapshot Contracts
 // ============================================================================
 
@@ -263,6 +391,102 @@ pub struct ConstructiveStepSnapshot {
     pub faces: Vec<FaceMetadataContract>,
     pub edges: Vec<EdgeMetadataContract>,
     pub healing_warning: Option<SelfHealingWarningContract>,
+    // ---- WP-D1 (M07): mass properties (contract D5 second moments, D17 honesty) ----------
+    /// Material density used for the mass fields below, in kg/m³. The product workspace always
+    /// has one: an explicitly assigned material (`density_source = Assigned`) or the documented
+    /// default structural steel 7850 kg/m³ (`AssumedDefault`). `None` only occurs on export paths
+    /// that were handed no density at all (e.g. the deterministic mock); mass is then `None`.
+    #[serde(default)]
+    pub density_kg_m3: Option<f64>,
+    /// Mass of the solid in kg: `volume_after_mm3 × 1e-9 × density_kg_m3`. `None` = not computed
+    /// (see [`Self::mass_property_note`] for why).
+    #[serde(default)]
+    pub mass_kg: Option<f64>,
+    /// Second moment of mass about the **world origin** in kg·m², row-major symmetric 3×3
+    /// (`[row][col]`). `None` = the owning backend has no second-moment integrator or no density
+    /// was assigned — never an all-zero matrix standing in for "unknown" (contract D5).
+    #[serde(default)]
+    pub inertia_world_origin_kg_m2: Option<[[f64; 3]; 3]>,
+    /// The same world-origin tensor flattened to its six independent components in kg·m², in the
+    /// documented order `[Ixx, Iyy, Izz, Ixy, Ixz, Iyz]` (the tensor is symmetric, so this loses
+    /// nothing). Machine-checkable surfaces (e.g. Gate-S assertions) compare a flat vector; the
+    /// 3×3 field above remains the human-readable form. `None` iff `inertia_world_origin_kg_m2`
+    /// is `None` (never a zero vector standing in for "unknown", contract D5).
+    #[serde(default)]
+    pub inertia_components_kg_m2: Option<[f64; 6]>,
+    /// How the mass fields were obtained (D17 accuracy statement); `None` = not computed.
+    #[serde(default)]
+    pub mass_property_accuracy: Option<MassPropertyAccuracy>,
+    /// Why `mass_kg` / `inertia_world_origin_kg_m2` are absent or limited (no density assigned,
+    /// backend without a second-moment integrator). `None` = fully computed (contract D17 rule 1).
+    #[serde(default)]
+    pub mass_property_note: Option<String>,
+    /// Where `density_kg_m3` came from. `Some(AssumedDefault)` means no material was assigned and
+    /// the documented default (structural steel, 7850 kg/m³) was assumed — not measured (D17).
+    #[serde(default)]
+    pub density_source: Option<MaterialDensitySource>,
+}
+
+impl ConstructiveStepSnapshot {
+    /// Populates the mass-property fields of this snapshot from the owning backend's geometry.
+    ///
+    /// * `volume_mm3` — the backend's volume for the same version of the solid;
+    /// * `inertia_world_origin_unit_density` — the backend's unit-density second moment, or `None`
+    ///   when it has no integrator (serialized as "unavailable" + reason, never as zeros);
+    /// * `density_kg_m3` — the material density to use; callers pass the explicitly assigned one,
+    ///   or [`DEFAULT_MATERIAL_DENSITY_KG_M3`] together with
+    ///   [`MaterialDensitySource::AssumedDefault`] when no material was assigned (the product
+    ///   workspaces always do the latter, so the assumption is visible in `density_source` and
+    ///   `density_note`). `None` is reserved for export paths that received no density at all: the
+    ///   mass fields then stay `None` and the note names the missing input.
+    pub fn set_mass_properties(
+        &mut self,
+        volume_mm3: f64,
+        inertia_world_origin_unit_density: Option<[[f64; 3]; 3]>,
+        density_kg_m3: Option<f64>,
+        density_source: MaterialDensitySource,
+    ) {
+        let Some(density_kg_m3) = density_kg_m3 else {
+            self.density_kg_m3 = None;
+            self.mass_kg = None;
+            self.inertia_world_origin_kg_m2 = None;
+            self.inertia_components_kg_m2 = None;
+            self.mass_property_accuracy = None;
+            self.mass_property_note = Some(NO_DENSITY_ASSIGNED_REASON.to_string());
+            self.density_source = None;
+            return;
+        };
+        self.density_kg_m3 = Some(density_kg_m3);
+        self.density_source = Some(density_source);
+        self.mass_kg = Some(volume_mm3 * MM3_TO_M3 * density_kg_m3);
+        match inertia_world_origin_unit_density {
+            Some(unit_density) => {
+                let mut scaled = unit_density;
+                for row in scaled.iter_mut() {
+                    for value in row.iter_mut() {
+                        *value *= UNIT_DENSITY_MM5_TO_KG_M2 * density_kg_m3;
+                    }
+                }
+                self.inertia_world_origin_kg_m2 = Some(scaled);
+                self.inertia_components_kg_m2 = Some([
+                    scaled[0][0],
+                    scaled[1][1],
+                    scaled[2][2],
+                    scaled[0][1],
+                    scaled[0][2],
+                    scaled[1][2],
+                ]);
+                self.mass_property_accuracy = Some(MassPropertyAccuracy::BrepIntegration);
+                self.mass_property_note = None;
+            }
+            None => {
+                self.inertia_world_origin_kg_m2 = None;
+                self.inertia_components_kg_m2 = None;
+                self.mass_property_accuracy = Some(MassPropertyAccuracy::AnalyticVolumeOnly);
+                self.mass_property_note = Some(INERTIA_UNAVAILABLE_REASON.to_string());
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -419,6 +643,23 @@ pub trait GeometryKernelTrait: Send + Sync {
         Err("solid_metrics not implemented".into())
     }
 
+    /// Assigns (or clears) the material density in kg/m³ used by [`Self::export_snapshot`].
+    ///
+    /// `None` clears the assignment: product snapshots then fall back to the documented default
+    /// material ([`DEFAULT_MATERIAL_DENSITY_KG_M3`], structural steel) and label it
+    /// `density_source = AssumedDefault`; only a backend export that is handed no density at all
+    /// leaves the mass fields unset. A density that is not finite or not positive is an `Err`
+    /// (a mass computed from it would be meaningless). The default implementation is
+    /// `Err` because a backend that stores no material data must say so instead of pretending.
+    fn set_mass_density_kg_m3(&self, _density_kg_m3: Option<f64>) -> Result<(), String> {
+        Err("set_mass_density_kg_m3 is not implemented by this kernel".into())
+    }
+
+    /// Current material density in kg/m³, or `None` when no density has been assigned.
+    fn mass_density_kg_m3(&self) -> Option<f64> {
+        None
+    }
+
     /// Triangle mesh of `h`, mapped field-by-field onto [`TessellatedSolidContract`].
     ///
     /// `triangle_face_ids` must use the same per-handle dense id remapping as
@@ -565,6 +806,15 @@ impl GeometryKernelTrait for DeterministicMockKernel {
                 adjacent_face_ids: vec![1, 2],
             }],
             healing_warning: None,
+            // The deterministic mock carries no material and no integrator: both facts are
+            // stated explicitly instead of inventing a mass for the placeholder box.
+            density_kg_m3: None,
+            mass_kg: None,
+            inertia_world_origin_kg_m2: None,
+            inertia_components_kg_m2: None,
+            mass_property_accuracy: None,
+            mass_property_note: Some(NO_DENSITY_ASSIGNED_REASON.to_string()),
+            density_source: None,
         })
     }
 }

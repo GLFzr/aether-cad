@@ -1,0 +1,16 @@
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-D1\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.76s
+     Running tests\wp_d1_mass_properties.rs (G:/newcad/target/wt/WP-D1\debug\deps\wp_d1_mass_properties-5913f61611682376.exe)
+
+running 3 tests
+T-WP-D1-A3 analytic inertia honesty: the owning backend has no second-moment integrator (the pure-Rust analytic kernel always reports inertia as unavailable, contract D5); the inertia tensor is unknown, not zero
+T-WP-D1-A1 aether_mass_properties: volume=400000 mm3 density=7850 kg/m3 mass=3.14 kg centroid=[Number(50.0), Number(40.0), Number(25.0)]
+T-WP-D1-A4 default material disclosure: source="assumed_default" note=no material density is assigned to this workspace; the documented default material (structural steel, 7850 kg/m^3) was assumed — it is an assumption, not a measurement of the part's material
+test analytic_backend_inertia_is_none_with_reason ... ok
+T-WP-D1-A2 /api/evaluate snapshot: mass=3.14 kg density=7850 kg/m3 inertia=null accuracy="AnalyticVolumeOnly"
+test box_100x80x50_density7850_mass_3p14kg ... ok
+T-WP-D1-A5 assigned density override: 2700 kg/m^3 -> 1.08 kg (snapshot source="Assigned")
+test default_material_density_is_disclosed_as_an_assumption ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

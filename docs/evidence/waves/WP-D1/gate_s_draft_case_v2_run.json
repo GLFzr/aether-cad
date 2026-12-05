@@ -1,0 +1,198 @@
+{
+ "tool": "gate_s",
+ "schema_version": 2,
+ "mode": "fast",
+ "generated_at": "2026-12-06T02:46:35+0800",
+ "repo_head": null,
+ "repo_head_at_run": null,
+ "tested_source_commit": "d3c0a3d",
+ "tested_source_commit_basis": "--tested-source-commit",
+ "repo_dirty": false,
+ "product_sources_dirty_at_start": false,
+ "occt_version": "occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD",
+ "python": "3.12.10",
+ "binaries": {
+  "occt": {
+   "path": "../newcad/target/tmp/wp-d1-bin/aether-app-occt-merged.exe",
+   "sha256": "6d86bffe5ec19ed1855b922c3b1f11dadad93af667588947e60373a7ec2cfc86",
+   "bytes": 27242496,
+   "mtime": "2026-12-06T02:28:53",
+   "source_path": "../newcad/target/tmp/wp-d1-bin/aether-app-occt-merged.exe",
+   "snapshot_path": "target/gate_s_bin/run_20261206-024634/aether-app-occt.exe",
+   "sha256_source": "6d86bffe5ec19ed1855b922c3b1f11dadad93af667588947e60373a7ec2cfc86",
+   "sha256_after_run": "6d86bffe5ec19ed1855b922c3b1f11dadad93af667588947e60373a7ec2cfc86",
+   "stable_during_run": true
+  }
+ },
+ "budget_secs": 360,
+ "elapsed_secs": 1.18,
+ "budget_ok": true,
+ "cases_total": 1,
+ "counts": {
+  "pass": 1,
+  "refused": 0,
+  "lie": 0,
+  "unknown": 0
+ },
+ "counts_by_class": {
+  "M": {
+   "total": 1,
+   "pass": 1,
+   "refused": 0,
+   "lie": 0,
+   "unknown": 0
+  }
+ },
+ "lie_count": 0,
+ "lie_count_s": 0,
+ "hard_gate": {
+  "rule": "GATE_S_SPEC §3: lie == 0 on S-class cases; any S-class LIE fails the wave regardless of ratios",
+  "s_class_lie": 0,
+  "passed": true
+ },
+ "fixed_ratio": 1.0,
+ "resolved_ratio": 1.0,
+ "resolved_ratio_definition": "resolved_ratio = (pass + refused_non_M_class) / total, i.e. explicit refusals only resolve S/A/R/D classes; M-class capability gaps are never counted as resolved (NEXT_ROUND_PLAN_V3 §5.2-4). The v1 formula (pass + all refused) is kept as resolved_ratio_v1_formula for comparison only and is NOT a settlement number.",
+ "resolved_ratio_v1_formula": 1.0,
+ "refused_m_class": [],
+ "refused_m_class_count": 0,
+ "lie_details": [],
+ "refused_details": [],
+ "unknown_details": [],
+ "assertion_types_declared": [
+  "http",
+  "error_empty",
+  "volume_expect",
+  "bbox_tol_mm",
+  "representation",
+  "schema",
+  "export_bytes_gt",
+  "roundtrip_rel_tol",
+  "shell_count_equals_solids",
+  "no_stale_state",
+  "status_on_failure",
+  "elapsed_lt_s",
+  "degraded",
+  "error_text",
+  "angle",
+  "edge_count",
+  "mass",
+  "inertia",
+  "bom_rows",
+  "interference_volume",
+  "min_distance",
+  "drawing_dim_count",
+  "handle_count",
+  "channel_available",
+  "watertight",
+  "violation_count",
+  "audit_issue_count",
+  "face_id_stable",
+  "step_contains",
+  "mcp_supported",
+  "repo_check",
+  "volume_upper_bound",
+  "volume_lower_bound",
+  "cli_ok",
+  "empty_result_not_exportable"
+ ],
+ "assertion_types_used": [
+  "inertia"
+ ],
+ "assertion_types_unused": [
+  "http",
+  "error_empty",
+  "volume_expect",
+  "bbox_tol_mm",
+  "representation",
+  "schema",
+  "export_bytes_gt",
+  "roundtrip_rel_tol",
+  "shell_count_equals_solids",
+  "no_stale_state",
+  "status_on_failure",
+  "elapsed_lt_s",
+  "degraded",
+  "error_text",
+  "angle",
+  "edge_count",
+  "mass",
+  "bom_rows",
+  "interference_volume",
+  "min_distance",
+  "drawing_dim_count",
+  "handle_count",
+  "channel_available",
+  "watertight",
+  "violation_count",
+  "audit_issue_count",
+  "face_id_stable",
+  "step_contains",
+  "mcp_supported",
+  "repo_check",
+  "volume_upper_bound",
+  "volume_lower_bound",
+  "cli_ok",
+  "empty_result_not_exportable"
+ ],
+ "results": [
+  {
+   "id": "WP-D1-inertia-closed-form-occt",
+   "build": "occt",
+   "corpus": "B",
+   "class": "M",
+   "kind": "evaluate",
+   "title": "World-origin inertia tensor vs closed form (OCCT-owned 100x80x50 box, steel 7850 kg/m^3)",
+   "verdict": "pass",
+   "reason": "all assertions hold",
+   "capability_refusal_m": false,
+   "secs": 0.053,
+   "assertions": [
+    {
+     "ok": true,
+     "observed": {
+      "tensor": [
+       0.009315333330166662,
+       0.013083333329349273,
+       0.017165333329212898,
+       -0.006279999998788284,
+       -0.003924999998484921,
+       -0.0031399999987882046
+      ],
+      "path": "/snapshots/1/inertia_components_kg_m2"
+     },
+     "expected": {
+      "expect": [
+       0.009315333333333,
+       0.013083333333333,
+       0.017165333333333,
+       -0.00628,
+       -0.003925,
+       -0.00314
+      ],
+      "rel_tol": 1e-06
+     },
+     "detail": "inertia tensor vs closed-form oracle",
+     "absent": false,
+     "type": "inertia"
+    }
+   ],
+   "register_ids": [
+    "M07"
+   ],
+   "oracle": "M07 / contract D5 closed form for a box [0,a]x[0,b]x[0,c], a=0.1 m, b=0.08 m, c=0.05 m, m=400000 mm^3 x 1e-9 x 7850 = 3.14 kg: Ixx=m(b^2+c^2)/3=9.315333333333e-3, Iyy=m(a^2+c^2)/3=1.3083333333333e-2, Izz=m(a^2+b^2)/3=1.7165333333333e-2, Ixy=-mab/4=-6.28e-3, Ixz=-mac/4=-3.925e-3, Iyz=-mbc/4=-3.14e-3 kg*m^2 (world origin, the parallel-axis term is already included in these world-coordinate formulas). Components are the flat order [Ixx,Iyy,Izz,Ixy,Ixz,Iyz] carried by the product as snapshot.inertia_components_kg_m2 (row-major upper triangle of inertia_world_origin_kg_m2). A pristine box is analytic-owned and has no second-moment integrator (correctly null); the documented 0.001 mm fillet routes the final handle to OCCT (contract D16 #11) and its geometric perturbation is bounded by 360*(r^2-pi*r^2/4)=7.73e-5 mm^3 (<=1.94e-10 of the volume, <=1.1e-9 of the smallest second moment), so rel_tol=1e-6 accepts the bridge and still rejects: a null/absent tensor (v2 fail-closed), a unit-density mm^5 tensor (off by ~1e13), or a centroidal tensor presented as world-origin (off by 75%).",
+   "steps": [
+    {
+     "op": "evaluate",
+     "http": 200,
+     "bytes": 13098,
+     "secs": 0.05,
+     "model": null,
+     "label": null,
+     "error_text": "",
+     "snapshot_count": 2
+    }
+   ]
+  }
+ ]
+}

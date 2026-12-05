@@ -1,0 +1,74 @@
+{
+  "probe": "WP-D1 baseline red",
+  "port": 7994,
+  "tools_list": {
+    "status": 200,
+    "tool_count": 24,
+    "mass_tool_present": false,
+    "names": [
+      "aether_apply_code_patch",
+      "aether_inspect_ast_and_params",
+      "aether_rollback_to_feature",
+      "aether_query_topology_selector",
+      "aether_measure_spatial_distance",
+      "aether_get_spatial_anchors",
+      "aether_render_multiview_vlm_sheet",
+      "aether_render_section_cut",
+      "aether_audit_geometry_health",
+      "aether_evaluate_surface_continuity",
+      "aether_render_zebra_and_curvature",
+      "aether_fit_nurbs_from_point_cloud",
+      "aether_check_dfm_manufacturability",
+      "aether_run_fast_fea_static",
+      "aether_optimize_topology_sdf",
+      "aether_assemble_kinematic_joint",
+      "aether_simulate_mechanism_motion",
+      "aether_search_standard_parts",
+      "aether_decompile_step_to_dsl",
+      "aether_export_manufacturing_bundle",
+      "aether_play_constructive_animation",
+      "aether_git_commit_3d_snapshot",
+      "aether_git_visual_diff_branches",
+      "aether_trigger_self_healing_loop"
+    ]
+  },
+  "evaluate": {
+    "status": 200,
+    "snapshot_count": 1,
+    "snapshot_keys": [
+      "bbox_max_mm",
+      "bbox_min_mm",
+      "center_of_mass_mm",
+      "edges",
+      "execution_time_ms",
+      "faces",
+      "feature_name",
+      "ghost_tool_mesh",
+      "healing_warning",
+      "is_watertight",
+      "main_solid_mesh",
+      "op_kind",
+      "source_span",
+      "step_index",
+      "surface_area_mm2",
+      "volume_after_mm3",
+      "volume_before_mm3",
+      "volume_delta_mm3"
+    ],
+    "has_mass_kg": false,
+    "has_density_kg_m3": false,
+    "has_inertia": false,
+    "has_mass_property_accuracy": false,
+    "control_volume_after_mm3": 400000.0,
+    "control_center_of_mass_mm": [
+      50.0,
+      40.0,
+      25.0
+    ]
+  },
+  "mass_tool_call": {
+    "status": 200,
+    "jsonrpc_error": "Unknown MCP tool 'aether_mass_properties'",
+    "result": null
+  }
+}
