@@ -1,7 +1,10 @@
 {
   "wp": "WP-S7",
   "title": "空件/零间隙/退化拒绝（S02/S15）",
-  "classes": ["S02", "S15"],
+  "classes": [
+    "S02",
+    "S15"
+  ],
   "branch": "task/WP-S7",
   "worktree": "G:/newcad/.worktrees/WP-S7",
   "cargo_target_dir": "G:/newcad/target/wt/WP-S7",
@@ -121,7 +124,10 @@
         {
           "name": "degenerate_and_negative_geometry_is_rejected",
           "status": "FAILED",
-          "observed": {"negative_box_evaluate_status": 200, "negative_box_evaluate_bytes": 7216},
+          "observed": {
+            "negative_box_evaluate_status": 200,
+            "negative_box_evaluate_bytes": 7216
+          },
           "panic": "a negative box dimension must be rejected at construction; got 200 with 7216 bytes: {\"evaluation\":{...}}",
           "lie": "box(dx=-10) evaluates 200 (volume −1000 before)"
         }
@@ -133,14 +139,46 @@
       "log": "docs/evidence/waves/WP-S7/test_run_before_fix_kernel.log",
       "notes": "the 1 passing test is the zero-regression control boolean_union_of_overlapping_bodies_still_succeeds",
       "tests": [
-        {"name": "boolean_intersect_zero_gap_is_error", "status": "FAILED", "panic": "a zero-gap intersection must be an error, not an empty solid: Ok(4)"},
-        {"name": "boolean_intersect_disjoint_is_error", "status": "FAILED", "panic": "a disjoint intersection must be an error, not an empty solid: Ok(4)"},
-        {"name": "boolean_subtract_consuming_the_base_is_error", "status": "FAILED", "panic": "subtracting the whole base must be an error, not an empty solid: Ok(3)"},
-        {"name": "degenerate_edge_is_rejected_with_location", "status": "FAILED", "panic": "a profile with a zero-length edge must be rejected: Ok(1)"},
-        {"name": "coincident_non_adjacent_vertices_are_rejected", "status": "FAILED", "panic": "a pinched profile with coincident vertices must be rejected: Ok(1) (signed_vol=1000.00, 8 faces)"},
-        {"name": "self_intersecting_profile_is_rejected", "status": "FAILED", "panic": "a self-intersecting profile must be rejected: Ok(1)"},
-        {"name": "construction_rejects_non_positive_dimensions", "status": "FAILED", "panic": "a zero box dimension must be rejected: Ok(1)"},
-        {"name": "step_writer_refuses_degenerate_bodies", "status": "FAILED", "panic": "the STEP writer must emit no bytes for an empty body, got 1741 bytes (a legal-looking empty Part 21 file is exactly the audited lie)"}
+        {
+          "name": "boolean_intersect_zero_gap_is_error",
+          "status": "FAILED",
+          "panic": "a zero-gap intersection must be an error, not an empty solid: Ok(4)"
+        },
+        {
+          "name": "boolean_intersect_disjoint_is_error",
+          "status": "FAILED",
+          "panic": "a disjoint intersection must be an error, not an empty solid: Ok(4)"
+        },
+        {
+          "name": "boolean_subtract_consuming_the_base_is_error",
+          "status": "FAILED",
+          "panic": "subtracting the whole base must be an error, not an empty solid: Ok(3)"
+        },
+        {
+          "name": "degenerate_edge_is_rejected_with_location",
+          "status": "FAILED",
+          "panic": "a profile with a zero-length edge must be rejected: Ok(1)"
+        },
+        {
+          "name": "coincident_non_adjacent_vertices_are_rejected",
+          "status": "FAILED",
+          "panic": "a pinched profile with coincident vertices must be rejected: Ok(1) (signed_vol=1000.00, 8 faces)"
+        },
+        {
+          "name": "self_intersecting_profile_is_rejected",
+          "status": "FAILED",
+          "panic": "a self-intersecting profile must be rejected: Ok(1)"
+        },
+        {
+          "name": "construction_rejects_non_positive_dimensions",
+          "status": "FAILED",
+          "panic": "a zero box dimension must be rejected: Ok(1)"
+        },
+        {
+          "name": "step_writer_refuses_degenerate_bodies",
+          "status": "FAILED",
+          "panic": "the STEP writer must emit no bytes for an empty body, got 1741 bytes (a legal-looking empty Part 21 file is exactly the audited lie)"
+        }
       ]
     }
   },
@@ -150,19 +188,72 @@
       "summary": "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out",
       "log": "docs/evidence/waves/WP-S7/test_run_after_fix_app.log",
       "observed": [
-        {"case": "zero-gap boolean_intersect evaluate", "status": 422, "error": "Evaluation failed: boolean_intersect('boolean_intersect') produced an empty solid: the operands do not overlap as bodies (disjoint, or touching with a zero-gap contact so the intersection encloses no volume); an empty intersection is not a body (base volume 8000.000000 mm^3, tool volume 8000.000000 mm^3)"},
-        {"case": "disjoint boolean_intersect evaluate", "status": 422},
-        {"case": "export stp/stl/igs after zero-gap intersect", "status": 409, "error": "no evaluated solid is available to export", "note": "no STEP/STL/IGES bytes, no 200"},
-        {"case": "box(dx=0) evaluate", "status": 422, "error": "Evaluation failed: box('b'): dx must be positive, got 0; a zero or negative dimension cannot define a solid"},
-        {"case": "cylinder(radius=0) evaluate", "status": 422, "error": "Evaluation failed: cylinder('cylinder'): radius must be positive, got 0; a zero or negative dimension cannot define a solid"},
-        {"case": "box(dx=-10) evaluate", "status": 422},
-        {"case": "extrude(distance=-10) evaluate", "status": 422, "error": "Evaluation failed: extrude('extrude'): distance must be positive, got -10; a zero or negative extrusion height cannot define a solid"},
-        {"case": "bow-tie profile evaluate", "status": 422, "error": "Evaluation failed: extrude('extrude'): self-intersecting profile: edge 0 (vertex 0 -> vertex 1) crosses edge 2 (vertex 2 -> vertex 3) at [10.000000, 10.000000]"},
-        {"case": "STEP writer on 0-face body", "bytes": 0, "note": "no Part 21 header"},
-        {"case": "STEP writer on volume-0 body", "bytes": 0},
-        {"case": "STEP writer on real box", "bytes": 15742, "note": "success path unchanged"},
-        {"case": "real overlap intersect (control)", "status": 200, "volume_mm3": 19634.95408493625, "closed_form": 19634.954084936215, "export_stp": "200, 13014 B, MANIFOLD_SOLID_BREP", "export_stl": "200, 33093 B"},
-        {"case": "plain box (control)", "status": 200, "export_stp": "200, 15604 B"}
+        {
+          "case": "zero-gap boolean_intersect evaluate",
+          "status": 422,
+          "error": "Evaluation failed: boolean_intersect('boolean_intersect') produced an empty solid: the operands do not overlap as bodies (disjoint, or touching with a zero-gap contact so the intersection encloses no volume); an empty intersection is not a body (base volume 8000.000000 mm^3, tool volume 8000.000000 mm^3)"
+        },
+        {
+          "case": "disjoint boolean_intersect evaluate",
+          "status": 422
+        },
+        {
+          "case": "export stp/stl/igs after zero-gap intersect",
+          "status": 409,
+          "error": "no evaluated solid is available to export",
+          "note": "no STEP/STL/IGES bytes, no 200"
+        },
+        {
+          "case": "box(dx=0) evaluate",
+          "status": 422,
+          "error": "Evaluation failed: box('b'): dx must be positive, got 0; a zero or negative dimension cannot define a solid"
+        },
+        {
+          "case": "cylinder(radius=0) evaluate",
+          "status": 422,
+          "error": "Evaluation failed: cylinder('cylinder'): radius must be positive, got 0; a zero or negative dimension cannot define a solid"
+        },
+        {
+          "case": "box(dx=-10) evaluate",
+          "status": 422
+        },
+        {
+          "case": "extrude(distance=-10) evaluate",
+          "status": 422,
+          "error": "Evaluation failed: extrude('extrude'): distance must be positive, got -10; a zero or negative extrusion height cannot define a solid"
+        },
+        {
+          "case": "bow-tie profile evaluate",
+          "status": 422,
+          "error": "Evaluation failed: extrude('extrude'): self-intersecting profile: edge 0 (vertex 0 -> vertex 1) crosses edge 2 (vertex 2 -> vertex 3) at [10.000000, 10.000000]"
+        },
+        {
+          "case": "STEP writer on 0-face body",
+          "bytes": 0,
+          "note": "no Part 21 header"
+        },
+        {
+          "case": "STEP writer on volume-0 body",
+          "bytes": 0
+        },
+        {
+          "case": "STEP writer on real box",
+          "bytes": 15742,
+          "note": "success path unchanged"
+        },
+        {
+          "case": "real overlap intersect (control)",
+          "status": 200,
+          "volume_mm3": 19634.95408493625,
+          "closed_form": 19634.954084936217,
+          "export_stp": "200, 13014 B, MANIFOLD_SOLID_BREP",
+          "export_stl": "200, 33093 B"
+        },
+        {
+          "case": "plain box (control)",
+          "status": 200,
+          "export_stp": "200, 15604 B"
+        }
       ]
     },
     "kernel": {
@@ -170,15 +261,42 @@
       "summary": "test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out",
       "log": "docs/evidence/waves/WP-S7/test_run_after_fix_kernel.log",
       "observed": [
-        {"case": "zero-gap intersect", "result": "Err: boolean_intersect('zero-gap') produced an empty solid: the operands do not overlap as bodies (disjoint, or touching with a zero-gap contact so the intersection encloses no volume); an empty intersection is not a body (base volume 8000.000000 mm^3, tool volume 8000.000000 mm^3)"},
-        {"case": "disjoint intersect", "result": "Err"},
-        {"case": "base-consuming subtract", "result": "Err: boolean_subtract('consume') produced an empty solid: the tool removed the entire base solid, leaving no body; refusing to report an empty result as a successful cut (base volume 1000.000000 mm^3, tool volume 1000.000000 mm^3)"},
-        {"case": "zero-length edge", "result": "Err: extrude('dup-vertex'): degenerate edge 0 (vertex 0 -> vertex 1) has zero length at [0.000000, 0.000000]; consecutive profile vertices must be distinct"},
-        {"case": "pinched profile", "result": "Err: coincident vertices ...; a pinched profile is not a valid closed loop"},
-        {"case": "bow-tie profile", "result": "Err: extrude('bowtie'): self-intersecting profile: edge 0 (vertex 0 -> vertex 1) crosses edge 2 (vertex 2 -> vertex 3) at [10.000000, 10.000000]"},
-        {"case": "non-positive dimensions", "result": "Err for box dx 0/-10, cylinder radius 0/-10, height 0/-10, extrude distance -10"},
-        {"case": "STEP writer on degenerate bodies", "result": "0 bytes"},
-        {"case": "overlapping union (control)", "result": "Ok, volume 12000.000000 mm^3"}
+        {
+          "case": "zero-gap intersect",
+          "result": "Err: boolean_intersect('zero-gap') produced an empty solid: the operands do not overlap as bodies (disjoint, or touching with a zero-gap contact so the intersection encloses no volume); an empty intersection is not a body (base volume 8000.000000 mm^3, tool volume 8000.000000 mm^3)"
+        },
+        {
+          "case": "disjoint intersect",
+          "result": "Err"
+        },
+        {
+          "case": "base-consuming subtract",
+          "result": "Err: boolean_subtract('consume') produced an empty solid: the tool removed the entire base solid, leaving no body; refusing to report an empty result as a successful cut (base volume 1000.000000 mm^3, tool volume 1000.000000 mm^3)"
+        },
+        {
+          "case": "zero-length edge",
+          "result": "Err: extrude('dup-vertex'): degenerate edge 0 (vertex 0 -> vertex 1) has zero length at [0.000000, 0.000000]; consecutive profile vertices must be distinct"
+        },
+        {
+          "case": "pinched profile",
+          "result": "Err: coincident vertices ...; a pinched profile is not a valid closed loop"
+        },
+        {
+          "case": "bow-tie profile",
+          "result": "Err: extrude('bowtie'): self-intersecting profile: edge 0 (vertex 0 -> vertex 1) crosses edge 2 (vertex 2 -> vertex 3) at [10.000000, 10.000000]"
+        },
+        {
+          "case": "non-positive dimensions",
+          "result": "Err for box dx 0/-10, cylinder radius 0/-10, height 0/-10, extrude distance -10"
+        },
+        {
+          "case": "STEP writer on degenerate bodies",
+          "result": "0 bytes"
+        },
+        {
+          "case": "overlapping union (control)",
+          "result": "Ok, volume 12000.000000 mm^3"
+        }
       ]
     }
   },
@@ -201,16 +319,130 @@
   },
   "fix_scope": {
     "production_code": [
-      "crates/aether-kernel/src/tessellator.rs (construction + boolean gate, export precondition call in write_step)",
-      "crates/aether-kernel/src/step_io.rs (validate_step_exportable_solid + fail-closed writer guards)"
+      "crates/aether-kernel/src/tessellator.rs (construction/profile/boolean/export gates + INVALID_ARGUMENT_MARKER + write_step preconditions)",
+      "crates/aether-kernel/src/step_io.rs (single body-volume threshold + validate_step_exportable_solid + fail-closed writer guard inside the D17 _parts path)",
+      "crates/aether-kernel/src/auto_kernel.rs (validation refusal is not retried on OCCT)",
+      "crates/aether-kernel-occt/src/primitives.rs (non-positive cylinder height rejected)"
     ],
     "tests_added": [
-      "crates/aether-app/tests/wp_s7_degenerate_rejection.rs (3 tests: zero_gap_intersect_exports_nothing, empty_solid_never_exports, degenerate_and_negative_geometry_is_rejected)",
-      "crates/aether-kernel/tests/wp_s7_degenerate_rejection.rs (9 tests)"
+      "crates/aether-app/tests/wp_s7_degenerate_rejection.rs (3 tests: zero_gap_intersect_exports_nothing, empty_solid_never_exports, degenerate_and_negative_geometry_is_rejected; backend-agnostic wording)",
+      "crates/aether-kernel/tests/wp_s7_degenerate_rejection.rs (10 tests, incl. cfg(occt) validation_error_is_not_masked_by_occt_fallback)",
+      "crates/aether-kernel-occt/tests/primitives.rs (+1: non_positive_extents_are_rejected_with_explicit_errors)"
     ],
     "existing_tests_modified": 0,
     "tolerances_changed": 0,
     "contract_files_touched": 0,
-    "baseline_changes_ledger_needed": false
+    "baseline_changes_ledger_needed": false,
+    "docs_updated": [
+      "docs/CAPABILITY_SCOPE.md §1.1 (empty-result / volume-threshold semantics)"
+    ]
+  },
+  "review_round": {
+    "review_file": "docs/evidence/waves/WP-S7/REVIEW.md",
+    "review_verdict": "有条件可信，暂不可合并（3 阻塞 + 1 追认）",
+    "merge_base": "1db3c0a3b57d7df0706dadbdf7ab49d01c7a8bc0 (master at review end)",
+    "merge_commit": "7c932bc5c38fa9395710d59d7384d4adf2adb4fd",
+    "blockers": [
+      {
+        "id": "B1",
+        "title": "occt 构建下校验拒绝被 OCCT 回退掩盖（box(dx=-10) -> 200 / +1000 mm³ / STEP 200）",
+        "fix": [
+          "tessellator: INVALID_ARGUMENT_MARKER + invalid_argument()/is_invalid_argument()/invalid_argument_reason()；构造参数校验拒绝打标",
+          "auto_kernel: create_box/create_cylinder 识别标记后直接返回拒绝，不回退 OCCT、不记 fallback",
+          "kernel-occt primitives: create_box/create_cylinder 拒绝非正 extent（box/radius 沿用 master 守卫；negative height 本 WP 补）",
+          "app 用例文案改为后端无关（仍要求 non-2xx + 明确原因）；MANIFOLD_SOLID_BREP 文件形态断言仅默认构建固定"
+        ],
+        "criteria_added": [
+          "aether-kernel: validation_error_is_not_masked_by_occt_fallback (#[cfg(feature=\"occt\")])",
+          "aether-kernel-occt: non_positive_extents_are_rejected_with_explicit_errors"
+        ],
+        "before_fix_product_measurement": {
+          "source": "audit review B1 (branch c4380b1, --features occt)",
+          "evaluate_box_dx_minus_10_status": 200,
+          "evaluate_box_dx_minus_10_volume_mm3": 1000.0,
+          "export_stp_status": 200,
+          "export_stp_bytes": 15386,
+          "app_tests": "0 passed / 3 failed"
+        },
+        "routing_proven_red": {
+          "method": "merge-head 1db3c0a 版本的 auto_kernel.rs + kernel-occt/src/primitives.rs（即不含本轮修复）",
+          "command": "cargo test -j 1 -p aether-kernel --features occt --test wp_s7_degenerate_rejection occt_routing -- --nocapture",
+          "exit_code": 101,
+          "summary": "test result: FAILED. 0 passed; 1 failed",
+          "panic": "a non-positive cylinder dimension must be an explicit error on the OCCT route too: 1  (AutoKernel fallback turned height=-10 into Ok(handle))",
+          "log": "docs/evidence/waves/WP-S7/occt_proven_red_routing.log"
+        },
+        "after_fix": {
+          "routing": "test result: ok. 1 passed; 0 failed",
+          "routing_log": "docs/evidence/waves/WP-S7/occt_after_fix_routing.log",
+          "app_occt_suite": "65 passed / 0 failed",
+          "kernel_occt_suite": "100 passed / 0 failed",
+          "kernel_occt_crate_suite": "84 passed / 0 failed"
+        }
+      },
+      {
+        "id": "B2",
+        "title": "与当前 master (1db3c0a) 合并冲突 5 处 / 2 文件",
+        "resolution": [
+          "tessellator.rs 3 处（create_box/create_cylinder/extrude_polygon）：采用 WP-S6 的 S15 守卫与文案，保留 WP-S7 的 profile/构造体/布尔结果/draft/revolve/导出门，消除重复实现",
+          "step_io.rs 2 处（文件头、writer 入口）：保留 WP-S2 D17 StepExport/RepresentationHonesty 与 compile_brep_solid_to_stp_parts，把 S02/S15 fail-closed 守卫搬进 _parts 路径（空 text + degraded-Unknown honesty + 拒绝原因）",
+          "校验拒绝打 INVALID_ARGUMENT_MARKER；auto_kernel 不回退；kernel-occt height 守卫"
+        ],
+        "merge_commit": "7c932bc5c38fa9395710d59d7384d4adf2adb4fd",
+        "merged_tree_results": {
+          "cargo_test_kernel_app_default": "129 passed / 0 failed",
+          "app_occt": "65 passed / 0 failed",
+          "kernel_occt": "100 passed / 0 failed",
+          "kernel_occt_crate": "84 passed / 0 failed"
+        },
+        "logs": [
+          "docs/evidence/waves/WP-S7/test_run_after_merge_default_kernel_app.log",
+          "docs/evidence/waves/WP-S7/test_run_after_merge_app_occt.log",
+          "docs/evidence/waves/WP-S7/test_run_after_merge_kernel_occt.log",
+          "docs/evidence/waves/WP-S7/test_run_after_merge_occt_crate.log"
+        ]
+      },
+      {
+        "id": "B3",
+        "title": "REPORT 的 Gate-S 数字不可复现（23 条 / lie 20 / pass 3）",
+        "corrected_numbers": {
+          "scope": "docs/evidence/gate_s/ 中 register_ids 含 S02/S15 的行（不是整行 JSON 文本包含 S02/S15）",
+          "report_baseline.json": {
+            "rows": 15,
+            "lie": 15,
+            "pass": 0,
+            "totals": {
+              "pass": 49,
+              "refused": 4,
+              "lie": 78,
+              "unknown": 7
+            }
+          },
+          "report_baseline_v2.json": {
+            "rows": 15,
+            "lie": 11,
+            "pass": 4,
+            "refused": 0,
+            "totals": {
+              "pass": 67,
+              "refused": 2,
+              "lie": 60,
+              "unknown": 12
+            }
+          }
+        },
+        "note": "旧数字删除；Gate-S 复跑属 Lead 门禁，本 WP 不改 tools/gate_s/**。"
+      },
+      {
+        "id": "B4-scope",
+        "title": "tessellator.rs 写范围追认",
+        "resolution": "Lead 追认把 tessellator.rs 纳入 WP-S7（唯一汇合点）；本轮另加 auto_kernel.rs 与 kernel-occt/src/primitives.rs，均为 B1 要求的最小修复，REPORT §4 说明。"
+      },
+      {
+        "id": "B6",
+        "title": "容差口径不一致（1e-9 vs <=0）",
+        "resolution": "单一常量 DEFAULT_MIN_SOLID_VOLUME_MM3 = 1e-9 + min_solid_volume_mm3()（AETHER_MIN_SOLID_VOLUME_MM3 可覆盖）；构造/布尔门与导出门共用；docs/CAPABILITY_SCOPE.md §1.1 写明『零间隙判定 = 结果体积阈值，不是距离容差』。"
+      }
+    ]
   }
 }
