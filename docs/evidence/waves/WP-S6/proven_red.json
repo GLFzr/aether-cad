@@ -237,13 +237,56 @@
     ],
     "resolved_register_ids": ["S07", "S08", "S14", "S15"],
     "not_covered": [
-      "S08 mixed-unit @param bounds: the parser discards the unit of `@param(min = ...)`/`max` values, so bounds are compared in the parameter's own unit (existing parser behaviour, documented in REPORT §5).",
-      "Existing documentation fixtures that violate their own declared @param bounds will now error (4 files listed in REPORT §5); they are not evaluated by the mandated cargo suites and need a Lead/Gate-S decision."
+      "S08 mixed-unit @param bounds: the parser discards the unit of `@param(min = ...)`/`max` values, so bounds are compared in the parameter's own unit (existing parser behaviour, documented in REPORT §5, proposed as a follow-up mini-WP).",
+      "Four remaining composite assembly fixtures still declare duplicate param names (`docs/challenge_exam/models/asm_interference_injected.aether`, `asm_interference_nominal.aether`, `docs/evidence/independent_audit/models/htc180_asm.aether`, `htc180_asm_inj.aether`); the new duplicate-param rule rejects them. The two in-scope composite fixtures were made self-consistent by removing byte-identical duplicate declarations (geometry proven bit-identical, see below); the remaining four need a generator-level fix (`build_asm.py`) or a Lead decision to mark them as concatenation-only legacy inputs — REPORT §5."
     ],
     "numbers": {
       "fixed": 10,
       "resolved_register_ids": 4,
       "not_covered": 2
     }
+  },
+  "fixture_declaration_changes": {
+    "authority": "Lead 2026-12-06 second decision: fix fixture declarations, never geometry values; prove geometry zero-change",
+    "ledgers": [
+      "docs/evidence/baseline_changes/ledger.jsonl",
+      "docs/evidence/gate_s/case_change_records/WP-S6.json"
+    ],
+    "geometry_proof": {
+      "command": "WP_S6_OLD_FIXTURES_DIR='G:/newcad/target/tmp/wp-s6-fixtures-old' cargo test -j 1 -p aether-lang --test wp_s6_fixture_geometry_proof -- --nocapture",
+      "harness": "temporary in-repo test harness (removed before commit); compares pre-edit text (new bounds validation disabled; byte-identical duplicate declarations removed in memory per the pre-fix last-wins evaluator) against post-edit text (validation on) for every snapshot: volume/bbox/watertight/face+edge counts/full representation hash, timing excluded",
+      "result": "4/4 bit-identical; 4/4 post-edit fixtures evaluate Ok in the default build (snapshots: gbx45_shaft=9, htc180_asm_inj2=55, htc180_base_gw3=30, p_inter_asm_simple=42)",
+      "evidence": "docs/evidence/waves/WP-S6/raw/fixture_geometry_proof.txt"
+    },
+    "files": [
+      {
+        "file": "docs/challenge_exam/models/gbx45_shaft.aether",
+        "changes": ["@param body_r min 40mm -> 35mm"],
+        "value_changes": "none",
+        "sha256_before": "843a0888bc609ce6c122598a112da2e3dfc6d72b374f2ee27bd28b12cec5be13",
+        "sha256_after": "ecc5cdf8de1d38c5a35b553ccb819c4f648e72692215af4482651419329b745d"
+      },
+      {
+        "file": "docs/evidence/independent_audit/models/htc180_asm_inj2.aether",
+        "changes": ["@param lip_inset min 2mm -> 1mm", "removed byte-identical duplicate cover-section declarations (width/depth/wall/draft_deg)"],
+        "value_changes": "none",
+        "sha256_before": "77375962f1e5703e764e317a68f72c32548bcf0767f07f8b64a3556c1603fe7e",
+        "sha256_after": "0d961da6adf1f1ae767e76bb480ab3eed3a9f738f1c36b537dd5231a9c1a2cd8"
+      },
+      {
+        "file": "docs/evidence/independent_audit/models/htc180_base_gw3.aether",
+        "changes": ["@param groove_w max 2.2mm -> 3mm"],
+        "value_changes": "none",
+        "sha256_before": "017a94f9be648fd161525a86354db29f747f7c3274daa4f763b3b9852fb51904",
+        "sha256_after": "78685b969476e4f18c5cb16ccfa39ab05e8f8b801fd9b583ef7314c06b53159c"
+      },
+      {
+        "file": "docs/evidence/independent_audit/models/p_inter_asm_simple.aether",
+        "changes": ["@param lip_inset min 2mm -> 1mm", "removed byte-identical duplicate cover-section declarations (width/depth/wall/draft_deg)"],
+        "value_changes": "none",
+        "sha256_before": "e579ea88805489880566cf519d565487ce36b676ff4ac2309cfc7d98dfe6aa3d",
+        "sha256_after": "ba8a87d55e14ec950c80fa606e52919a4d2af55cac50243644513d9edfbb4b1a"
+      }
+    ]
   }
 }

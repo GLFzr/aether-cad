@@ -1,7 +1,7 @@
 # WP-S6 报告（参数校验：S07 / S08 / S14；含 Lead 批准的扩范围）
 
 - 分支 `task/WP-S6`，基线 `0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69`（master）
-- 修复提交：`b836ca1`（批次 1）+ `2454364`（批次 2，含扩范围四项）+ 本证据提交
+- 修复提交：`b836ca1`（批次 1）+ `2454364`（批次 2，含扩范围四项）+ 夹具声明/台账提交（批次 3，仅 docs）+ 本证据提交
 - 环境：cargo 1.99.0、`-j 1`；target：`G:/newcad/target/wt/WP-S6`（lang/kernel/mcp）、`G:/newcad/target/wt/WP-S6-occt`（occt）
 - 证据：`docs/evidence/waves/WP-S6/`（`proven_red.json` + `raw/*.txt`）
 
@@ -28,6 +28,7 @@
    - `cargo test -j 1 -p aether-lang -p aether-kernel`：基线 62 passed/0 failed → **72 passed/0 failed**（+10 新测试），无删改/跳过/放宽既有测试。
    - 每条判据测试都带相邻合法输入回归：count=32、count_x=16、无 `thread` 光孔、正向 box 体积 400000 mm³、合法 chamfer 2.0 仍减材、已知单位/无量纲数仍可解析、in-range `@param` 仍求值、in-range rollback 仍精确回滚。
 8. **既有断言变更（1 条，Lead 已批准）。** 见 §4。
+9. **夹具与新校验冲突（Lead 第二次裁决：改声明、不动几何）。** 修正 4 个既有文档夹具的 `@param` 声明，使其与实际取值一致（min 40→35、min 2→1 ×2、max 2.2→3）；两个 composite assembly 夹具另删除 base/cover 拼接产生的**逐字相同的重复 `param` 声明**（不改任何取值）。逐位证明 4/4 夹具几何零变化，且 4/4 在默认构建下求值成功（不再 Err）。台账：`docs/evidence/baseline_changes/ledger.jsonl`、`docs/evidence/gate_s/case_change_records/WP-S6.json`；证明日志 `raw/fixture_geometry_proof.txt`。
 
 ## 2. 完成判据自检
 
@@ -45,6 +46,7 @@
 | 10 | 三条测试命令全绿 | lang+kernel **72 passed/0 failed**；mcp **29 passed/0 failed**；occt **64 passed/0 failed**；全部 Exit 0 | 见下表 | 通过 |
 | 11 | 所有判据都有 proven-red（基线 0f8e5cc） | 12 条用例在基线代码上红（Exit 101），见 §3 | 见 `proven_red.json` | 通过 |
 | 12 | 既有测试一个不少 | 基线 62（lang+kernel）→ 72；mcp 28→29；occt 63→64；0 failed；无删除/跳过/放宽 | 三条命令 | 通过 |
+| 13 | 4 个夹具改声明后默认构建求值成功（不再 Err） | 4/4 Ok（snapshots 9/55/30/42），且改前/改后几何逐位相同 | 临时 harness（见 §5.1），日志 `raw/fixture_geometry_proof.txt` | 通过 |
 
 三条测试命令原文与计数：
 - `cargo test -j 1 -p aether-lang -p aether-kernel` → 72 passed / 0 failed / Exit 0（`raw/full_suite_after_s08.txt`；基线见 `raw/baseline_test.txt`）
@@ -76,7 +78,7 @@
 
 ## 4. 影响面
 
-改动文件（批次 1 + 批次 2，共 9 个文件；另有 2 个新测试文件、证据目录）：
+改动文件（批次 1 + 批次 2 代码/测试 9 个文件 + 夹具声明 4 个文件 + 台账 2 个文件；另有 3 个新测试文件、证据目录）：
 
 | 文件 | 变更 |
 |---|---|
@@ -92,6 +94,12 @@
 | `crates/aether-lang/tests/wp_s6_param_validation.rs` | 新增 8 条测试（3 必需 + 4 S08 + 1 linear） |
 | `crates/aether-kernel/tests/wp_s6_param_validation.rs` | 新增 2 条测试（kernel 负尺寸、chamfer safe_d） |
 | `crates/aether-kernel-occt/tests/primitives.rs` | 新增 1 条 OCCT 门测试 |
+| `docs/challenge_exam/models/gbx45_shaft.aether` | `@param body_r` 声明 min 40mm→35mm（仅声明，取值不变） |
+| `docs/evidence/independent_audit/models/htc180_asm_inj2.aether` | `@param lip_inset` min 2mm→1mm；删除 cover 段逐字相同的重复 `param` 声明（width/depth/wall/draft_deg） |
+| `docs/evidence/independent_audit/models/htc180_base_gw3.aether` | `@param groove_w` max 2.2mm→3mm（仅声明，取值不变） |
+| `docs/evidence/independent_audit/models/p_inter_asm_simple.aether` | `@param lip_inset` min 2mm→1mm；删除 cover 段逐字相同的重复 `param` 声明 |
+| `docs/evidence/baseline_changes/ledger.jsonl` | 新增 6 行 WP-S6 夹具声明变更台账（`rel_delta:0`） |
+| `docs/evidence/gate_s/case_change_records/WP-S6.json` | 新增 Gate-S 语料模型元数据变更记录（原内容/新内容/依据/影响面=仅校验、几何不变 + 改前后 sha256） |
 
 **既有断言变更：1 条（Lead 已批准；未删测试、未放宽容差）：**
 - 测试：`crates/aether-mcp/src/server.rs::tests::test_dispatch_17_real_tools_structure`
@@ -106,15 +114,20 @@
 
 ## 5. 未解决 / 风险 / 需要 Lead 决策
 
-1. **需要 Lead/Gate-S 决策：4 个既有文档夹具现在会因“自己声明的 @param 界被违反”而 Err**（此前静默通过；不在三条测试命令覆盖内，但 Gate-S/外部探针若把它们当正向用例会失败）：
-   - `docs/challenge_exam/models/gbx45_shaft.aether`：`param body_r = 35.0mm` 但 `min = 40mm`；
-   - `docs/evidence/independent_audit/models/htc180_asm_inj2.aether`：`lip_inset = 1.0` 但 `min = 2`；
-   - `docs/evidence/independent_audit/models/htc180_base_gw3.aether`：`groove_w = 3.0` 但 `max = 2.2`；
-   - `docs/evidence/independent_audit/models/p_inter_asm_simple.aether`：`lip_inset = 1.0` 但 `min = 2`。
-   处置选项：(a) 修夹具的 min/max（更可能只是夹具笔误）；(b) Gate-S 将其期望改为“按新规则拒绝”。本 WP 不擅自改这些文档/夹具（超出写范围）。
-2. **S08 混合单位边界语义（已知限制）**：parser 会丢弃 `@param(min = ...)`/`max` 值携带的单位，evaluator 只能按参数自身单位的原始数值比较；若有人写 `param x = 100.0mm` + `@param(min = 5cm)`，界会被当成 5mm。彻底修需 parser/AST 保留 min/max 单位，影响面较大，建议另开小 WP。
-3. **`non_ascii_ident_is_error` 的 proven-red 性质**：基线**已经拒绝**非 ASCII 标识符，但只报字节级 `Unexpected character 'é'`；本 WP 的判据钉的是“明确 ASCII 标识符规则诊断”，故基线红在**诊断质量**而非接受行为。若 Lead 认为该条不算 proven-red，可选择把它降为“诊断改进”并在 register 另记（不改变已实现行为）。
-4. **回归范围**：按裁决只跑三条命令（lang+kernel、mcp、occt）。`aether-app` 等其它 crate 未跑（不在规定命令内）：其测试若把参数改写越过显式 `@param` 界、或使用未知单位/重名参数，现在会 Err；静态扫描仓库内 `.aether` 夹具未发现未知单位与重名参数（只有上述 4 处边界越界），app 侧风险主要在“参数拖拽越过声明的 min/max”这条新语义上，最终以 Lead 全量门禁为准。
-5. **OCCT 层剩余项**：本次只改 `create_box`；`create_cylinder` 原已拒绝 radius≤0/height==0，且有意保留“负 height = 反向”语义（该文件注释声明该方向约定，两后端一致性优先），未把负 height 当错误。
-6. **性能备注**：`pattern_count_over_32_is_error` 内含一条 count=32 的合法路径（32 次布尔），单测约 10–13s；属既有内核性能。
-7. **合并顺序提示**：批次 1/2 均只提交 `task/WP-S6`；`git status` 干净。若 WP-S5 先合入 `evaluator.rs`，本分支 rebase 时只需保留“参数校验分支”冲突解决，不涉及拔模/几何主流程。
+1. **已解决（Lead 第二次裁决）：4 个既有文档夹具与新校验的冲突按“改声明、不动几何”处理完毕。**
+   - `docs/challenge_exam/models/gbx45_shaft.aether`：`@param body_r` min 40mm→35mm；
+   - `docs/evidence/independent_audit/models/htc180_asm_inj2.aether`：`@param lip_inset` min 2mm→1mm + 删除 cover 段逐字相同的重复 `param` 声明（width/depth/wall/draft_deg）；
+   - `docs/evidence/independent_audit/models/htc180_base_gw3.aether`：`@param groove_w` max 2.2mm→3mm；
+   - `docs/evidence/independent_audit/models/p_inter_asm_simple.aether`：`@param lip_inset` min 2mm→1mm + 删除 cover 段重复声明。
+   覆盖证明：临时 harness（运行后删除）对每个夹具比较“改前文本（关闭新边界校验 + 按旧求值器 last-wins 语义在内存中去掉逐字相同的重复声明）”与“改后文本（新校验全开）”：4/4 体积/bbox/watertight/面边计数/完整表示哈希**逐位相同**，且 4/4 在默认构建下求值成功（9/55/30/42 个 snapshot）。日志 `raw/fixture_geometry_proof.txt`；台账 `docs/evidence/baseline_changes/ledger.jsonl`（6 行，`rel_delta:0`）与 `docs/evidence/gate_s/case_change_records/WP-S6.json`（含改前后 sha256）。
+2. **需要 Lead 决策：composite assembly 夹具的生成器去重（后续小 WP，不扩本 WP 范围）。**
+   两个被修的 composite 夹具由 `docs/evidence/independent_audit/tools/build_asm.py`（文件头标 “do not hand edit”）拼接 base+cover+pcb 产生，重复声明是生成器逐字拷贝造成的；本次为通过新校验**手工**删除了逐字相同的重复声明，未改生成器 → 重新运行生成器会还原重复声明。
+   另仍有 4 个 composite 夹具未在本次授权范围内、会被新的重名参数校验拒绝：`docs/challenge_exam/models/asm_interference_injected.aether`、`asm_interference_nominal.aether`、`docs/evidence/independent_audit/models/htc180_asm.aether`、`htc180_asm_inj.aether`（均为 base/cover/pcb 拼接，重复 `width/depth/wall/draft_deg` 或 `joint_pcd/joint_hole_d/dowel_d`）。建议后续小 WP：让生成器在拼接时跳过同名同值重复声明并重生成全部 composite 夹具（几何逐位不变，可用同一证明方法）；或将该类 composite 夹具标记为“仅用于拼接生成、不直接求值”的 legacy 输入。二选一请 Lead 定。
+3. **后续小 WP（不扩本 WP 范围）：`@param` min/max 的单位语义。**
+   parser 会丢弃 `@param(min = ...)`/`max` 值携带的单位，evaluator 只能按参数自身单位的原始数值比较；若有人写 `param x = 100.0mm` + `@param(min = 5cm)`，界会被当成 5mm。彻底修需 parser/AST 保留 min/max 单位，影响面较大，建议另开小 WP。
+4. **后续小 WP（不扩本 WP 范围）：`non_ascii_ident_is_error` 的 proven-red 质量说明。**
+   基线**已经拒绝**非 ASCII 标识符，但只报字节级 `Unexpected character 'é'`；本 WP 的判据钉的是“明确 ASCII 标识符规则诊断”，故基线红在**诊断质量**而非接受行为。若 Lead 认为该条不算严格意义的 proven-red，可降级为“诊断改进”记入 register；已实现行为不变。
+5. **回归范围**：按裁决只跑三条命令（lang+kernel、mcp、occt）。`aether-app` 等其它 crate 未跑（不在规定命令内）：其测试若把参数改写越过显式 `@param` 界、或使用未知单位/重名参数，现在会 Err；静态扫描仓库内 `.aether` 夹具已无未知单位、无边界越界（除上述待处理的 4 个 composite 重名夹具外），app 侧风险主要在“参数拖拽越过声明的 min/max”这条新语义上，最终以 Lead 全量门禁为准。
+6. **OCCT 层剩余项**：本次只改 `create_box`；`create_cylinder` 原已拒绝 radius≤0/height==0，且有意保留“负 height = 反向”语义（该文件注释声明该方向约定，两后端一致性优先），未把负 height 当错误。
+7. **性能备注**：`pattern_count_over_32_is_error` 内含一条 count=32 的合法路径（32 次布尔），单测约 10–13s；属既有内核性能。
+8. **合并顺序提示**：所有改动只提交 `task/WP-S6`，master 未动，`git status` 干净。若 WP-S5 先合入 `evaluator.rs`，本分支 rebase 时只需保留“参数校验分支”冲突解决，不涉及拔模/几何主流程；夹具/台账文件为 docs-only，冲突面小。
