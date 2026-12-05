@@ -1,0 +1,359 @@
+{
+  "exe": "G:\\newcad\\target\\wt\\WP-I10\\debug\\aether-app.exe",
+  "port": 7987,
+  "cases": [
+    {
+      "case": "scan_5_configs",
+      "request": {
+        "source_code": "@param(group = \"Body\", min = 10mm, max = 200mm)\nparam w = 100.0mm;\n@param(group = \"Body\", min = 10mm, max = 200mm)\nparam h = 50.0mm;\nlet plate = box(dx = w, dy = 80.0mm, dz = h);",
+        "density_kg_m3": 7850.0,
+        "table": [
+          {
+            "w": 10.0,
+            "h": 20.0
+          },
+          {
+            "w": 20.0,
+            "h": 40.0
+          },
+          {
+            "w": 40.0,
+            "h": 60.0
+          },
+          {
+            "w": 80.0,
+            "h": 100.0
+          },
+          {
+            "w": 160.0,
+            "h": 200.0
+          }
+        ]
+      },
+      "status": 200,
+      "response": {
+        "config_count": 5,
+        "configs": [
+          {
+            "bbox_max_mm": [
+              10.0,
+              80.0,
+              20.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              5.0,
+              40.0,
+              10.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "Assigned",
+            "index": 0,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 0.12560000000000002,
+            "ok": true,
+            "params": {
+              "h": 20.0,
+              "w": 10.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 5200.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 16000.0
+          },
+          {
+            "bbox_max_mm": [
+              20.0,
+              80.0,
+              40.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              10.0,
+              40.0,
+              20.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "Assigned",
+            "index": 1,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 0.5024000000000001,
+            "ok": true,
+            "params": {
+              "h": 40.0,
+              "w": 20.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 11200.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 64000.0
+          },
+          {
+            "bbox_max_mm": [
+              40.0,
+              80.0,
+              60.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              20.0,
+              40.0,
+              30.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "Assigned",
+            "index": 2,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 1.5072,
+            "ok": true,
+            "params": {
+              "h": 60.0,
+              "w": 40.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 20800.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 192000.0
+          },
+          {
+            "bbox_max_mm": [
+              80.0,
+              80.0,
+              100.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              40.0,
+              40.0,
+              50.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "Assigned",
+            "index": 3,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 5.024,
+            "ok": true,
+            "params": {
+              "h": 100.0,
+              "w": 80.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 44800.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 640000.0
+          },
+          {
+            "bbox_max_mm": [
+              160.0,
+              80.0,
+              200.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              80.0,
+              40.0,
+              100.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "Assigned",
+            "index": 4,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 20.096,
+            "ok": true,
+            "params": {
+              "h": 200.0,
+              "w": 160.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 121600.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 2560000.0
+          }
+        ],
+        "density_kg_m3": 7850.0,
+        "density_source": "assigned",
+        "distinct_volume_count": 5,
+        "encoding": "table",
+        "error_count": 0,
+        "evaluated_ok_count": 5,
+        "kernel": "HybridGeometryKernel",
+        "max_configs": 64,
+        "mesh_included": false,
+        "ok_count": 5,
+        "param_names": [
+          "w",
+          "h"
+        ],
+        "source": "kernel",
+        "source_char_count": 178,
+        "status": "ok",
+        "summary_note": "per-configuration volume / bbox / centroid / mass only; tessellation and constructive snapshots are deliberately not returned by a sweep",
+        "supported": true,
+        "tool": "aether_parameter_sweep"
+      },
+      "raw_head": null
+    },
+    {
+      "case": "scan_bad_row",
+      "request": {
+        "source_code": "@param(group = \"Body\", min = 10mm, max = 200mm)\nparam w = 100.0mm;\n@param(group = \"Body\", min = 10mm, max = 200mm)\nparam h = 50.0mm;\nlet plate = box(dx = w, dy = 80.0mm, dz = h);",
+        "table": [
+          {
+            "w": 10.0,
+            "h": 20.0
+          },
+          {
+            "w": 5.0,
+            "h": 20.0
+          }
+        ]
+      },
+      "status": 200,
+      "response": {
+        "config_count": 2,
+        "configs": [
+          {
+            "bbox_max_mm": [
+              10.0,
+              80.0,
+              20.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              5.0,
+              40.0,
+              10.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "AssumedDefault",
+            "index": 0,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 0.12560000000000002,
+            "ok": true,
+            "params": {
+              "h": 20.0,
+              "w": 10.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 5200.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 16000.0
+          },
+          {
+            "error": "Parameter 'w': override value 5 is outside the declared min = 10 (unit Millimeter); @param min/max are enforced, refusing to evaluate an out-of-range value",
+            "index": 1,
+            "ok": false,
+            "params": {
+              "h": 20.0,
+              "w": 5.0
+            }
+          }
+        ],
+        "density_kg_m3": null,
+        "density_source": "assumed_default (structural steel, 7850 kg/m^3)",
+        "distinct_volume_count": 1,
+        "encoding": "table",
+        "error_count": 1,
+        "evaluated_ok_count": 1,
+        "kernel": "HybridGeometryKernel",
+        "max_configs": 64,
+        "mesh_included": false,
+        "ok_count": 1,
+        "param_names": [
+          "w",
+          "h"
+        ],
+        "source": "kernel",
+        "source_char_count": 178,
+        "status": "ok",
+        "summary_note": "per-configuration volume / bbox / centroid / mass only; tessellation and constructive snapshots are deliberately not returned by a sweep",
+        "supported": true,
+        "tool": "aether_parameter_sweep"
+      },
+      "raw_head": null
+    },
+    {
+      "case": "scan_empty_table",
+      "request": {
+        "source_code": "@param(group = \"Body\", min = 10mm, max = 200mm)\nparam w = 100.0mm;\nlet plate = box(dx = w, dy = 80.0mm, dz = 50.0mm);",
+        "table": []
+      },
+      "status": 400,
+      "response": {
+        "error": "Parameter sweep failed: design table is empty: at least one parameter configuration (row) is required — a sweep of zero configurations is not a success"
+      },
+      "raw_head": null
+    },
+    {
+      "case": "scan_unknown_param",
+      "request": {
+        "source_code": "@param(group = \"Body\", min = 10mm, max = 200mm)\nparam w = 100.0mm;\nlet plate = box(dx = w, dy = 80.0mm, dz = 50.0mm);",
+        "table": [
+          {
+            "bogus": 1.0
+          }
+        ]
+      },
+      "status": 400,
+      "response": {
+        "error": "Parameter sweep failed: Unknown parameter(s) 'bogus': the model declares no such `@param`. Declared parameters: w. An unknown name would silently leave the configuration unchanged instead of driving it"
+      },
+      "raw_head": null
+    },
+    {
+      "case": "scan_no_model",
+      "request": {
+        "table": [
+          {
+            "w": 10.0
+          }
+        ]
+      },
+      "status": 400,
+      "response": {
+        "error": "no .aether model was supplied and the workspace has no loaded source to sweep",
+        "hint": "pass source_code, or evaluate a model with aether_apply_code_patch first"
+      },
+      "raw_head": null
+    },
+    {
+      "case": "scan_malformed_json",
+      "request": null,
+      "status": 400,
+      "response": {
+        "error": "Invalid JSON body: key must be a string at line 1 column 2"
+      },
+      "raw_head": null
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-lang)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.35s
+     Running tests\wp_i10_design_table.rs (G:/newcad/target/wt/WP-I10\debug\deps\wp_i10_design_table-437b817ba97251ba.exe)
+
+running 5 tests
+test parameter_ranges_expand_to_a_cartesian_product ... FAILED
+test unknown_parameter_and_empty_table_are_explicit_errors ... FAILED
+test sweep_on_an_empty_workspace_is_an_honest_refusal ... FAILED
+test parameter_sweep_reports_errors_per_row ... FAILED
+test design_table_drives_5_configs ... FAILED
+
+failures:
+
+---- parameter_ranges_expand_to_a_cartesian_product stdout ----
+
+thread 'parameter_ranges_expand_to_a_cartesian_product' (126460) panicked at crates\aether-mcp\tests\wp_i10_design_table.rs:33:48:
+a valid sweep request must dispatch: "Unknown MCP tool 'aether_parameter_sweep'"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- unknown_parameter_and_empty_table_are_explicit_errors stdout ----
+
+thread 'unknown_parameter_and_empty_table_are_explicit_errors' (123560) panicked at crates\aether-mcp\tests\wp_i10_design_table.rs:267:5:
+the error must name the unknown parameter: Unknown MCP tool 'aether_parameter_sweep'
+
+---- sweep_on_an_empty_workspace_is_an_honest_refusal stdout ----
+
+thread 'sweep_on_an_empty_workspace_is_an_honest_refusal' (126864) panicked at crates\aether-mcp\tests\wp_i10_design_table.rs:310:10:
+a missing model is a refusal, not a protocol error: "Unknown MCP tool 'aether_parameter_sweep'"
+
+---- parameter_sweep_reports_errors_per_row stdout ----
+
+thread 'parameter_sweep_reports_errors_per_row' (63520) panicked at crates\aether-mcp\tests\wp_i10_design_table.rs:33:48:
+a valid sweep request must dispatch: "Unknown MCP tool 'aether_parameter_sweep'"
+
+---- design_table_drives_5_configs stdout ----
+
+thread 'design_table_drives_5_configs' (129124) panicked at crates\aether-mcp\tests\wp_i10_design_table.rs:33:48:
+a valid sweep request must dispatch: "Unknown MCP tool 'aether_parameter_sweep'"
+
+
+failures:
+    design_table_drives_5_configs
+    parameter_ranges_expand_to_a_cartesian_product
+    parameter_sweep_reports_errors_per_row
+    sweep_on_an_empty_workspace_is_an_honest_refusal
+    unknown_parameter_and_empty_table_are_explicit_errors
+
+test result: FAILED. 0 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-mcp --test wp_i10_design_table`

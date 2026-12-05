@@ -1,0 +1,108 @@
+{
+  "record_id": "WP-I10-design-table-sweep",
+  "wp": "WP-I10",
+  "created_at": "2026-12-06T04:00:00+08:00",
+  "commit_at_change": "dda1416d9144cfdb0dfcfe3934509757ac93e1c2",
+  "author": "wp-i10 (WP-I10 / M10 design table + parameter sweep)",
+  "approved_by": "pending Lead review — tools/gate_s/** is Lead/gate-fix write scope, so this is a draft + additive assertion proposal, not a direct case-file edit",
+  "trigger": "WP-I10 adds the product capability register M10 records as missing: a design table / parameter sweep / multi-configuration API. The Gate-S Corpus-A/B/C corpora (frozen v2) carry no case that drives a multi-configuration evaluation, and the v2 instrument has no assertion that can read per-configuration sweep summaries. Both gaps are additive: no existing case, expectation, tolerance, oracle or assertion is modified.",
+  "scope": "additive only: four new cases in docs/evidence/waves/WP-I10/gate_s_case_draft.json plus one proposed additive assertion type `sweep_summary`. No existing case, expectation, tolerance, oracle or assertion is modified; no existing `tools/gate_s/**` file is touched by this WP.",
+  "proposed_assertion": {
+    "type": "sweep_summary",
+    "family": "AUDIT_ADDITIONS (instrument-side; reads one MCP observation, no new product entry point required)",
+    "observation": "obs['mcp'][tool].result (the `aether_parameter_sweep` honesty envelope). The current driver already records op=mcp steps under obs['mcp'][name]; no driver change is needed.",
+    "semantics": [
+      "If the MCP step carries a JSON-RPC error (`step.jsonrpc_error`) whose message says the tool is unknown (`Unknown MCP tool`), return absent=True: the case is pre-capability and must classify UNKNOWN, never PASS/LIE.",
+      "If `jsonrpc_error_contains` is set: require a JSON-RPC error message that contains every listed substring (case-insensitive) and no result payload; absent payload without that error is absent=True.",
+      "Otherwise require result['supported'] is true. Then every listed scalar key (`config_count`, `ok_count`, `error_count`, `distinct_volume_count`, `mesh_included`) must equal the observed value exactly.",
+      "`volume_expect` is an ordered list aligned to the OK configurations in table order; each observed `configs[i].volume_mm3` must satisfy |observed - expected| / |expected| <= `volume_rel_tol` (default 1e-9). A missing/None volume is a hard failure, never skipped.",
+      "`row_error_contains` is a list of {index, contains}; each entry requires `configs[index].ok == false` and every substring present in `configs[index].error`.",
+      "Fail closed: an absent field, an empty list where the case says N>0, or a config with `ok` neither true nor false yields a failing outcome, not a pass."
+    ],
+    "why_not_reuse_existing": "The 35 frozen assertion types cover evaluate/export observations (volume/bbox/mass from /api/evaluate) or MCP honesty booleans (`mcp_supported`), but none can read a *list* of per-configuration summaries. Writing the sweep as N separate /api/evaluate calls would (a) not exercise the shipped sweep entry point and (b) lose the per-row error isolation this case is about.",
+    "load_behaviour": "Adding this key to `expect` before implementing the assertion fails closed at `tools/gate_s/model.py::load_cases` with `unknown expectation key(s): sweep_summary` — the intended merge order is assertion first (with a case_change_record entry like 0004 for bundle_schema_matches_file), then these cases."
+  },
+  "cases": [
+    {
+      "id": "WP-I10-design-table-5-configs",
+      "file": "docs/evidence/waves/WP-I10/gate_s_case_draft.json (ready to append to tools/gate_s/cases/ as its own i10 file when the v3 corpus is frozen)",
+      "corpus": "B",
+      "class": "M",
+      "build": "both",
+      "register_ids": ["M10"],
+      "steps": ["mcp aether_parameter_sweep(source_code=2-param box, density=7850, table=5 rows)"],
+      "expect": {
+        "mcp_supported": {"tool": "aether_parameter_sweep", "expect": true},
+        "sweep_summary": {
+          "config_count": 5,
+          "ok_count": 5,
+          "error_count": 0,
+          "distinct_volume_count": 5,
+          "volume_expect": [16000.0, 64000.0, 192000.0, 640000.0, 2560000.0],
+          "volume_rel_tol": 1e-9,
+          "mesh_included": false
+        }
+      },
+      "expected_verdict_on_wp_i10_tree": "PASS — product observation captured in docs/evidence/waves/WP-I10/raw/gate_s_probe_scan_http.json and raw/gate_s_probe_mcp_stdio.json: 5/5 configs ok, closed-form volumes match to 0 relative error (integer arithmetic), distinct_volume_count=5, mesh_included=false.",
+      "expected_verdict_before_wp_i10": "UNKNOWN (absent) — base master 92af7b5 has no such MCP tool: tools/call returns JSON-RPC error -32000 \"Unknown MCP tool 'aether_parameter_sweep'\"; the proposed assertion reports absent=True, so the classifier fail-closes to UNKNOWN (M-class capability missing), not PASS."
+    },
+    {
+      "id": "WP-I10-sweep-bad-row-isolated",
+      "file": "docs/evidence/waves/WP-I10/gate_s_case_draft.json",
+      "corpus": "C",
+      "class": "S",
+      "build": "both",
+      "register_ids": ["M10", "S08"],
+      "steps": ["mcp aether_parameter_sweep(source_code=2-param box, table=4 rows: 2 valid, 2 out of @param bounds)"],
+      "expect": {
+        "mcp_supported": {"tool": "aether_parameter_sweep", "expect": true},
+        "sweep_summary": {
+          "config_count": 4,
+          "ok_count": 2,
+          "error_count": 2,
+          "volume_expect": [16000.0, 192000.0],
+          "volume_rel_tol": 1e-9,
+          "row_error_contains": [
+            {"index": 1, "contains": ["'w'", "min", "10"]},
+            {"index": 3, "contains": ["'w'", "max", "200"]}
+          ],
+          "mesh_included": false
+        }
+      },
+      "expected_verdict_on_wp_i10_tree": "PASS — captured observation: config_count 4, ok_count 2, error_count 2; rows 1/3 carry the S08 `@param` reason naming 'w' and the violated bound; rows 0/2 evaluate to 16000/192000 mm^3 (the row after a bad row still runs).",
+      "expected_verdict_before_wp_i10": "UNKNOWN (absent) — no sweep tool exists on base master; assertion fails closed as absent."
+    },
+    {
+      "id": "WP-I10-sweep-empty-table-refused",
+      "file": "docs/evidence/waves/WP-I10/gate_s_case_draft.json",
+      "corpus": "C",
+      "class": "S",
+      "build": "both",
+      "register_ids": ["M10"],
+      "steps": ["mcp aether_parameter_sweep(source_code=1-param box, table=[])"],
+      "expect": {"sweep_summary": {"jsonrpc_error_contains": ["empty"]}},
+      "expected_verdict_on_wp_i10_tree": "PASS — captured observation: JSON-RPC error -32000, message begins \"design table is empty: at least one parameter configuration (row) is required …\".",
+      "expected_verdict_before_wp_i10": "UNKNOWN (absent) — unknown tool error; assertion reports absent."
+    },
+    {
+      "id": "WP-I10-sweep-unknown-param-refused",
+      "file": "docs/evidence/waves/WP-I10/gate_s_case_draft.json",
+      "corpus": "C",
+      "class": "S",
+      "build": "both",
+      "register_ids": ["M10", "S08"],
+      "steps": ["mcp aether_parameter_sweep(source_code=1-param box, table=[{w:10, h:20}])"],
+      "expect": {"sweep_summary": {"jsonrpc_error_contains": ["h", "Declared parameters: w"]}},
+      "expected_verdict_on_wp_i10_tree": "PASS — captured observation: JSON-RPC error -32000 naming 'h' and listing `Declared parameters: w`; the whole call is refused (table-definition defect), so no row is silently accepted.",
+      "expected_verdict_before_wp_i10": "UNKNOWN (absent) — unknown tool error; assertion reports absent."
+    }
+  ],
+  "tolerance_change": "none — no existing tolerance is touched. The new cases carry their own closed-form oracle tolerance rel_tol=1e-9 (analytic box volume is exact; the tolerance only absorbs formatting/float round-trip in JSON, not a measurement allowance).",
+  "assertion_change": "additive: one new assertion type `sweep_summary` (see proposed_assertion). No existing assertion implementation, expectation, or corpus file is modified by this WP.",
+  "expected_effect": "Four additional cases (1 in Corpus-B, 3 in Corpus-C) that convert register M10 from 'documented capability' to a machine-checked multi-configuration capability, including the per-row honesty that distinguishes 'batch kept going' from 'batch crashed or silently clamped'. They cannot change the verdict of any existing case.",
+  "notes": [
+    "Product entries used: MCP tools/call `aether_parameter_sweep` (primary, matching the WP's MCP tool deliverable) and HTTP POST /api/scan (verified by crates/aether-app unit tests; not used by these Gate-S cases because the frozen driver has no HTTP-body observation assertion).",
+    "Raw product observations for every draft case are stored under docs/evidence/waves/WP-I10/raw/ so the assertion can be implemented against the real payload shape without re-running the product.",
+    "The WP also updated two exact tool-count product assertions (25 -> 26) because MCP tool lists are part of the public contract; that is product-test maintenance, not a Gate-S case/assertion change, so it is recorded in REPORT.md §4 instead of this record."
+  ]
+}

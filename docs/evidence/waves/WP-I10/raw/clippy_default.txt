@@ -1,0 +1,9 @@
+$ cargo clippy -j 1 -p aether-lang -p aether-mcp -p aether-app --all-targets -- -D warnings
+    Checking aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-kernel)
+    Checking aether-lang v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-lang)
+    Checking aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-assembly)
+    Checking aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-decompiler)
+    Checking aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-mcp)
+    Checking aether-app v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-app)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 8.61s
+exit=0

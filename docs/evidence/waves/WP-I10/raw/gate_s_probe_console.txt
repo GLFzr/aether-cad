@@ -1,0 +1,23 @@
+WP-I10 product probe (shipped aether-app binary)
+exe: G:\newcad\target\wt\WP-I10\debug\aether-app.exe
+
+== MCP tools/call aether_parameter_sweep (--mcp-stdio) ==
+design_table_5_configs     result: supported=True configs=5 ok=5 errors=0 distinct_vol=5 mesh=False
+    volumes[:5]=[16000.0, 64000.0, 192000.0, 640000.0, 2560000.0] closed_form_tol_1e-9=True
+bad_row_isolated           result: supported=True configs=4 ok=2 errors=2 distinct_vol=2 mesh=False
+    volumes[:2]=[16000.0, 192000.0] closed_form_tol_1e-9=True
+    row 1: Parameter 'w': override value 5 is outside the declared min = 10 (unit Millimeter); @param min/max are enforced, refusing to evaluate an out-of-range value
+    row 3: Parameter 'w': override value 500 is outside the declared max = 200 (unit Millimeter); @param min/max are enforced, refusing to evaluate an out-of-range value
+empty_table_refused        jsonrpc_error: design table is empty: at least one parameter configuration (row) is required — a sweep of zero configurations is not a success
+unknown_param_refused      jsonrpc_error: Unknown parameter(s) 'h': the model declares no such `@param`. Declared parameters: w. An unknown name would silently leave the configuration unchanged instead of driving it
+ranges_cartesian           result: supported=True configs=6 ok=6 errors=0 distinct_vol=5 mesh=False
+    volumes[:6]=[8000.0, 16000.0, 16000.0, 32000.0, 24000.0, 48000.0] closed_form_tol_1e-9=True
+fresh_workspace_refusal    result: supported=False configs=None ok=None errors=None distinct_vol=None mesh=None
+
+== POST /api/scan (--serve) ==
+scan_5_configs         http=200 configs=5 ok=5 errors=0 mesh=False
+scan_bad_row           http=200 configs=2 ok=1 errors=1 mesh=False
+scan_empty_table       http=400 configs=None ok=None errors=None mesh=None
+scan_unknown_param     http=400 configs=None ok=None errors=None mesh=None
+scan_no_model          http=400 configs=None ok=None errors=None mesh=None
+scan_malformed_json    http=400 configs=None ok=None errors=None mesh=None

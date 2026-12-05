@@ -1,0 +1,155 @@
+[
+  {
+    "id": "WP-I10-design-table-5-configs",
+    "title": "One model + 5-row design table -> 5 distinct closed-form volumes (M10 design table / multi-configuration)",
+    "corpus": "B",
+    "class": "M",
+    "build": "both",
+    "mode": "fast",
+    "kind": "sequence",
+    "steps": [
+      {
+        "op": "mcp",
+        "name": "aether_parameter_sweep",
+        "arguments": {
+          "source_code": "@param(group = \"Body\", min = 10mm, max = 200mm)\nparam w = 100.0mm;\n@param(group = \"Body\", min = 10mm, max = 200mm)\nparam h = 50.0mm;\nlet plate = box(dx = w, dy = 80.0mm, dz = h);",
+          "density_kg_m3": 7850.0,
+          "table": [
+            {"w": 10.0, "h": 20.0},
+            {"w": 20.0, "h": 40.0},
+            {"w": 40.0, "h": 60.0},
+            {"w": 80.0, "h": 100.0},
+            {"w": 160.0, "h": 200.0}
+          ]
+        }
+      }
+    ],
+    "expect": {
+      "mcp_supported": {"tool": "aether_parameter_sweep", "expect": true},
+      "sweep_summary": {
+        "tool": "aether_parameter_sweep",
+        "config_count": 5,
+        "ok_count": 5,
+        "error_count": 0,
+        "distinct_volume_count": 5,
+        "volume_expect": [16000.0, 64000.0, 192000.0, 640000.0, 2560000.0],
+        "volume_rel_tol": 1e-9,
+        "mesh_included": false
+      }
+    },
+    "oracle": "Closed form: box(dx = w, dy = 80mm, dz = h) has volume w*80*h mm^3, exact in the analytic backend (the MCP sweep reports volume_after_mm3 of the final constructive snapshot). Rows in declaration/table order give (10,20)->16000, (20,40)->64000, (40,60)->192000, (80,100)->640000, (160,200)->2560000 mm^3, all inside the declared 10..200mm bounds. rel_tol=1e-9 is the analytic closed-form exactness, not a measured-noise allowance; `distinct_volume_count == 5` additionally rejects one cached geometry repeated five times, and `mesh_included == false` pins the deliberate 'no tessellation in a sweep' contract.",
+    "register_ids": ["M10"],
+    "proven_red": {
+      "commit": "92af7b5",
+      "observed": "MCP tools/call on base master -> JSON-RPC error -32000 \"Unknown MCP tool 'aether_parameter_sweep'\"; the `sweep_summary` observation is absent, so the case is UNKNOWN (fail-closed), never PASS."
+    }
+  },
+  {
+    "id": "WP-I10-sweep-bad-row-isolated",
+    "title": "A bad design-table row is reported per row and the batch still evaluates the good rows (S-class honesty)",
+    "corpus": "C",
+    "class": "S",
+    "build": "both",
+    "mode": "fast",
+    "kind": "sequence",
+    "steps": [
+      {
+        "op": "mcp",
+        "name": "aether_parameter_sweep",
+        "arguments": {
+          "source_code": "@param(group = \"Body\", min = 10mm, max = 200mm)\nparam w = 100.0mm;\n@param(group = \"Body\", min = 10mm, max = 200mm)\nparam h = 50.0mm;\nlet plate = box(dx = w, dy = 80.0mm, dz = h);",
+          "table": [
+            {"w": 10.0, "h": 20.0},
+            {"w": 5.0, "h": 20.0},
+            {"w": 40.0, "h": 60.0},
+            {"w": 500.0, "h": 60.0}
+          ]
+        }
+      }
+    ],
+    "expect": {
+      "mcp_supported": {"tool": "aether_parameter_sweep", "expect": true},
+      "sweep_summary": {
+        "tool": "aether_parameter_sweep",
+        "config_count": 4,
+        "ok_count": 2,
+        "error_count": 2,
+        "volume_expect": [16000.0, 192000.0],
+        "volume_rel_tol": 1e-9,
+        "row_error_contains": [
+          {"index": 1, "contains": ["'w'", "min", "10"]},
+          {"index": 3, "contains": ["'w'", "max", "200"]}
+        ],
+        "mesh_included": false
+      }
+    },
+    "oracle": "Rows 1 (w = 5mm) and 3 (w = 500mm) violate the declared @param w bounds (10..200mm), so each must carry its own `ok:false` + reason naming the parameter and the bound (WP-S6 S08 enforcement path, reused by the override API). Rows 0 and 2 are valid and must still evaluate to 16000 and 192000 mm^3: the row after a bad row is the pin that one malformed configuration cannot abort the batch. A whole-batch error, a 2xx-with-silent-clamp, or `ok:false` without a reason is a LIE.",
+    "register_ids": ["M10", "S08"],
+    "proven_red": {
+      "commit": "92af7b5",
+      "observed": "Base master has no sweep entry point; tools/call -> JSON-RPC error -32000 unknown tool, `sweep_summary` absent -> UNKNOWN (fail-closed)."
+    }
+  },
+  {
+    "id": "WP-I10-sweep-empty-table-refused",
+    "title": "An empty design table is an explicit error, not a successful sweep of zero configurations",
+    "corpus": "C",
+    "class": "S",
+    "build": "both",
+    "mode": "fast",
+    "kind": "sequence",
+    "steps": [
+      {
+        "op": "mcp",
+        "name": "aether_parameter_sweep",
+        "arguments": {
+          "source_code": "@param(group = \"Body\", min = 10mm, max = 200mm)\nparam w = 100.0mm;\nlet plate = box(dx = w, dy = 80.0mm, dz = 50.0mm);",
+          "table": []
+        }
+      }
+    ],
+    "expect": {
+      "sweep_summary": {
+        "tool": "aether_parameter_sweep",
+        "jsonrpc_error_contains": ["empty"]
+      }
+    },
+    "oracle": "The request must be refused with a JSON-RPC error whose message names the empty table. A success payload with config_count = 0 would claim 'I swept a table' while producing nothing (the exact LIE class this instrument exists to catch).",
+    "register_ids": ["M10"],
+    "proven_red": {
+      "commit": "92af7b5",
+      "observed": "Base master: JSON-RPC error -32000 unknown tool (the capability does not exist; the assertion reports absent -> UNKNOWN, not PASS)."
+    }
+  },
+  {
+    "id": "WP-I10-sweep-unknown-param-refused",
+    "title": "A design-table column the model never declared is refused for the whole call",
+    "corpus": "C",
+    "class": "S",
+    "build": "both",
+    "mode": "fast",
+    "kind": "sequence",
+    "steps": [
+      {
+        "op": "mcp",
+        "name": "aether_parameter_sweep",
+        "arguments": {
+          "source_code": "@param(group = \"Body\", min = 10mm, max = 200mm)\nparam w = 100.0mm;\nlet plate = box(dx = w, dy = 80.0mm, dz = 50.0mm);",
+          "table": [{"w": 10.0, "h": 20.0}]
+        }
+      }
+    ],
+    "expect": {
+      "sweep_summary": {
+        "tool": "aether_parameter_sweep",
+        "jsonrpc_error_contains": ["h", "Declared parameters: w"]
+      }
+    },
+    "oracle": "Model declares only `w`; the table column `h` is unknown. Silent acceptance would let a table claim it drives a dimension it never touches. The error must name the unknown parameter and list the declared ones.",
+    "register_ids": ["M10", "S08"],
+    "proven_red": {
+      "commit": "92af7b5",
+      "observed": "Base master: JSON-RPC error -32000 unknown tool; absent -> UNKNOWN (fail-closed)."
+    }
+  }
+]
