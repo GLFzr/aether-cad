@@ -2,39 +2,51 @@
  "tool": "gate_s",
  "schema_version": 1,
  "mode": "fast",
- "generated_at": "2026-12-06T00:39:48+0800",
- "repo_head": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
+ "generated_at": "2026-12-06T01:12:35+0800",
+ "repo_head": "bd767e2abfed607135acb88d99cb68ec6b4c1922",
+ "repo_head_at_run": "bd767e2abfed607135acb88d99cb68ec6b4c1922",
+ "tested_source_commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
  "repo_dirty": true,
  "occt_version": "occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD",
  "python": "3.12.10",
  "binaries": {
   "default": {
-   "path": "target/debug/aether-app.exe",
-   "sha256": "d2dab72c55fabafb260f90676f09e031ac5761a9c909cd6bd5f006f3fff996b8",
+   "path": "target/gate_s_bin/0f8e5cc/aether-app-default.exe",
+   "sha256": "b1e4a3920960bda2d03816636c72195d20f9c10b80001546e4f4cc0ab1965d62",
    "bytes": 6723072,
-   "mtime": "2026-12-05T23:47:04"
+   "mtime": "2026-12-06T01:08:06",
+   "source_path": "target/gate_s_bin/0f8e5cc/aether-app-default.exe",
+   "snapshot_path": "target/gate_s_bin/run_20261206-011056/aether-app-default.exe",
+   "sha256_source": "b1e4a3920960bda2d03816636c72195d20f9c10b80001546e4f4cc0ab1965d62",
+   "sha256_after_run": "b1e4a3920960bda2d03816636c72195d20f9c10b80001546e4f4cc0ab1965d62",
+   "stable_during_run": true
   },
   "occt": {
-   "path": "target/occt-feat/debug/aether-app.exe",
+   "path": "target/gate_s_bin/0f8e5cc/aether-app-occt.exe",
    "sha256": "1644606ee54945c8b86cae8835415488c211cdb2692aa0cc81b0caf825fa6a14",
    "bytes": 27053056,
-   "mtime": "2026-12-05T23:52:48"
+   "mtime": "2026-12-06T01:08:06",
+   "source_path": "target/gate_s_bin/0f8e5cc/aether-app-occt.exe",
+   "snapshot_path": "target/gate_s_bin/run_20261206-011056/aether-app-occt.exe",
+   "sha256_source": "1644606ee54945c8b86cae8835415488c211cdb2692aa0cc81b0caf825fa6a14",
+   "sha256_after_run": "1644606ee54945c8b86cae8835415488c211cdb2692aa0cc81b0caf825fa6a14",
+   "stable_during_run": true
   }
  },
  "budget_secs": 360,
- "elapsed_secs": 94.63,
+ "elapsed_secs": 98.25,
  "budget_ok": true,
- "cases_total": 141,
+ "cases_total": 138,
  "counts": {
-  "pass": 48,
+  "pass": 49,
   "refused": 4,
-  "lie": 81,
-  "unknown": 8
+  "lie": 78,
+  "unknown": 7
  },
- "lie_count": 81,
+ "lie_count": 78,
  "lie_count_s": 48,
- "fixed_ratio": 0.340426,
- "resolved_ratio": 0.368794,
+ "fixed_ratio": 0.355072,
+ "resolved_ratio": 0.384058,
  "lie_details": [
   {
    "id": "A-S1c-default",
@@ -64,7 +76,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 89752,
-     "secs": 0.023,
+     "secs": 0.004,
      "model": "docs/evidence/deep_test/models/s01c_shaft_revolve.aether",
      "label": null,
      "error_text": "",
@@ -75,7 +87,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 322435,
-     "secs": 0.015
+     "secs": 0.032
     }
    ]
   },
@@ -107,8 +119,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 402610,
-     "secs": 0.298,
+     "bytes": 402547,
+     "secs": 0.275,
      "model": "docs/evidence/deep_test/models/s02_bracket.aether",
      "label": null,
      "error_text": "",
@@ -119,7 +131,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 832546,
-     "secs": 0.093
+     "secs": 0.074
     }
    ]
   },
@@ -151,8 +163,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 1687746,
-     "secs": 0.469,
+     "bytes": 1687745,
+     "secs": 0.454,
      "model": "docs/evidence/deep_test/models/s03_cast.aether",
      "label": null,
      "error_text": "",
@@ -163,7 +175,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 3009733,
-     "secs": 0.311
+     "secs": 0.282
     }
    ]
   },
@@ -193,8 +205,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4329187,
-     "secs": 3.363,
+     "bytes": 4329195,
+     "secs": 3.481,
      "model": "docs/evidence/deep_test/models/s06_manifold.aether",
      "label": null,
      "error_text": "",
@@ -205,7 +217,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 8617476,
-     "secs": 1.611
+     "secs": 1.522
     }
    ]
   },
@@ -247,7 +259,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 409840,
+     "bytes": 409839,
      "secs": 0.011,
      "model": "docs/evidence/deep_test/models/s06b_manifold_ref.aether",
      "label": null,
@@ -259,7 +271,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 3114843,
-     "secs": 0.172
+     "secs": 0.202
     }
    ]
   },
@@ -308,7 +320,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4233,
-     "secs": 0.0,
+     "secs": 0.014,
      "model": "docs/evidence/deep_test/models/s07c_airfoil_op.aether",
      "label": "scenario",
      "error_text": "{\"code\": -32000, \"message\": \"Unsupported AetherScript pipeline operation 'twisted_airfoil_blade'\"}",
@@ -338,8 +350,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 80729,
-     "secs": 0.021,
+     "bytes": 80707,
+     "secs": 0.018,
      "model": "docs/evidence/deep_test/models/s10c_asm_clearance.aether",
      "label": null,
      "error_text": "",
@@ -374,7 +386,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 89742,
+     "bytes": 89754,
      "secs": 0.004,
      "model": "docs/evidence/deep_test/models/s01c_shaft_revolve.aether",
      "label": null,
@@ -386,7 +398,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 322435,
-     "secs": 0.031
+     "secs": 0.007
     }
    ]
   },
@@ -418,7 +430,7 @@
      "type": "status_on_failure",
      "observed": {
       "http": 200,
-      "error": "{\"code\": -32000, \"message\": \"EdgeParallel: edge 2202608942320 is closed or degenerate (its endpoints coincide) — a full circular edge is curved and has no single direction (contract D7.7)\"}"
+      "error": "{\"code\": -32000, \"message\": \"EdgeParallel: edge 2428574303408 is closed or degenerate (its endpoints coincide) — a full circular edge is curved and has no single direction (contract D7.7)\"}"
      },
      "expected": "4xx|5xx",
      "detail": "failing evaluate must be an explicit non-2xx refusal"
@@ -439,10 +451,10 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4313,
-     "secs": 0.269,
+     "secs": 0.254,
      "model": "docs/evidence/deep_test/models/s02_bracket.aether",
      "label": "scenario",
-     "error_text": "{\"code\": -32000, \"message\": \"EdgeParallel: edge 2202608942320 is closed or degenerate (its endpoints coincide) — a full circular edge is curved and has no single direction (contract D7.7)\"}",
+     "error_text": "{\"code\": -32000, \"message\": \"EdgeParallel: edge 2428574303408 is closed or degenerate (its endpoints coincide) — a full circular edge is curved and has no single direction (contract D7.7)\"}",
      "snapshot_count": 1
     }
    ]
@@ -485,7 +497,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4398,
+     "bytes": 4399,
      "secs": 0.002,
      "model": null,
      "label": "seed",
@@ -495,7 +507,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4264,
+     "bytes": 4265,
      "secs": 0.294,
      "model": "docs/evidence/deep_test/models/s03_cast.aether",
      "label": "scenario",
@@ -529,7 +541,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 228539,
-     "secs": 1.929,
+     "secs": 1.681,
      "model": "docs/evidence/deep_test/models/s06_manifold.aether",
      "label": null,
      "error_text": "",
@@ -540,7 +552,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 158780,
-     "secs": 0.326
+     "secs": 0.273
     }
    ]
   },
@@ -569,8 +581,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 90679,
-     "secs": 0.004,
+     "bytes": 90691,
+     "secs": 0.003,
      "model": "docs/evidence/deep_test/models/s06b_manifold_ref.aether",
      "label": null,
      "error_text": "",
@@ -581,7 +593,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 61234,
-     "secs": 0.07
+     "secs": 0.075
     }
    ]
   },
@@ -620,7 +632,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4399,
-     "secs": 0.002,
+     "secs": 0.001,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -676,7 +688,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4412,
-     "secs": 0.017,
+     "secs": 0.002,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -686,7 +698,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4329,
-     "secs": 0.035,
+     "secs": 0.034,
      "model": "docs/evidence/deep_test/models/s10c_asm_clearance.aether",
      "label": "scenario",
      "error_text": "{\"code\": -32000, \"message\": \"boolean_op: the OCCT redo failed: boolean produced no solid (op=BooleanIntersect, base=1, tool=2): the tool consumed the base and the trait returns a single handle\"}",
@@ -720,8 +732,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 685327,
-     "secs": 0.322,
+     "bytes": 685314,
+     "secs": 0.324,
      "model": "docs/evidence/deep_test/models/s04_injection.aether",
      "label": null,
      "error_text": "",
@@ -755,8 +767,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 647984,
-     "secs": 0.303,
+     "bytes": 647975,
+     "secs": 0.378,
      "model": "docs/evidence/deep_test/models/s04b_injection_nodraft.aether",
      "label": null,
      "error_text": "",
@@ -797,8 +809,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 18837479,
-     "secs": 20.991,
+     "bytes": 18837480,
+     "secs": 22.514,
      "model": "docs/evidence/deep_test/models/s16_plate33.aether",
      "label": null,
      "error_text": "",
@@ -832,8 +844,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 685308,
-     "secs": 0.292,
+     "bytes": 685368,
+     "secs": 0.33,
      "model": "docs/evidence/deep_test/models/s04_injection.aether",
      "label": null,
      "error_text": "",
@@ -867,8 +879,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 648040,
-     "secs": 0.302,
+     "bytes": 647943,
+     "secs": 0.475,
      "model": "docs/evidence/deep_test/models/s04b_injection_nodraft.aether",
      "label": null,
      "error_text": "",
@@ -914,8 +926,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 82283,
-     "secs": 0.015,
+     "bytes": 82284,
+     "secs": 0.013,
      "model": "docs/challenge_exam/models/probe_fillet.aether",
      "label": null,
      "error_text": "",
@@ -926,7 +938,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 229297,
-     "secs": 0.025
+     "secs": 0.01
     }
    ]
   },
@@ -958,8 +970,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 5486,
-     "secs": 0.001,
+     "bytes": 5485,
+     "secs": 0.02,
      "model": "docs/challenge_exam/models/probe_draft.aether",
      "label": null,
      "error_text": "",
@@ -1011,7 +1023,7 @@
      "kind": "dxf",
      "http": 200,
      "bytes": 0,
-     "secs": 0.015
+     "secs": 0.002
     }
    ]
   },
@@ -1048,7 +1060,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4422,
+     "bytes": 4409,
      "secs": 0.001,
      "model": null,
      "label": "seed",
@@ -1058,7 +1070,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4545,
+     "bytes": 4532,
      "secs": 0.001,
      "model": null,
      "label": "empty_source",
@@ -1100,7 +1112,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4409,
-     "secs": 0.002,
+     "secs": 0.001,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -1110,7 +1122,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4311,
-     "secs": 0.001,
+     "secs": 0.015,
      "model": null,
      "label": "garbage",
      "error_text": "{\"code\": -32000, \"message\": \"Syntax error at 1:1: Unexpected top-level token 'this' (snippet: 'this is not aether', suggestion: Expected @param, param, sketch, surface, or let statement.)\"}",
@@ -1151,8 +1163,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4408,
-     "secs": 0.001,
+     "bytes": 4422,
+     "secs": 0.025,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -1161,8 +1173,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4282,
-     "secs": 0.001,
+     "bytes": 4296,
+     "secs": 0.002,
      "model": null,
      "label": "missing_semicolon",
      "error_text": "{\"code\": -32000, \"message\": \"Syntax error at 1:45: Expected ;, found '' (snippet: 'let b = box(dx = 10mm, dy = 10mm, dz = 10mm)', suggestion: Insert missing ;)\"}",
@@ -1203,8 +1215,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4409,
-     "secs": 0.001,
+     "bytes": 4422,
+     "secs": 0.026,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -1213,8 +1225,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4284,
-     "secs": 0.001,
+     "bytes": 4297,
+     "secs": 0.014,
      "model": null,
      "label": "unclosed_paren",
      "error_text": "{\"code\": -32000, \"message\": \"Syntax error at 1:44: Expected ), found ';' (snippet: 'let b = box(dx = 10mm, dy = 10mm, dz = 10mm;', suggestion: Insert missing ))\"}",
@@ -1255,8 +1267,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4422,
-     "secs": 0.001,
+     "bytes": 4409,
+     "secs": 0.002,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -1265,8 +1277,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4216,
-     "secs": 0.001,
+     "bytes": 4203,
+     "secs": 0.014,
      "model": null,
      "label": "unknown_op",
      "error_text": "{\"code\": -32000, \"message\": \"Unsupported AetherScript pipeline operation 'warp'\"}",
@@ -1307,8 +1319,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4422,
-     "secs": 0.002,
+     "bytes": 4409,
+     "secs": 0.011,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -1318,7 +1330,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4481,
-     "secs": 0.0,
+     "secs": 0.001,
      "model": null,
      "label": "bad_unit",
      "error_text": "",
@@ -1360,7 +1372,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4409,
-     "secs": 0.001,
+     "secs": 0.015,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -1369,8 +1381,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4672,
-     "secs": 0.024,
+     "bytes": 4659,
+     "secs": 0.001,
      "model": null,
      "label": "negative_dim",
      "error_text": "",
@@ -1421,7 +1433,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 1196,
+     "bytes": 1183,
      "secs": 0.001,
      "model": null,
      "label": "zero_dim",
@@ -1463,8 +1475,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4422,
-     "secs": 0.002,
+     "bytes": 4409,
+     "secs": 0.001,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -1515,7 +1527,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4409,
+     "bytes": 4422,
      "secs": 0.001,
      "model": null,
      "label": "seed",
@@ -1577,7 +1589,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4868,
+     "bytes": 4869,
      "secs": 0.001,
      "model": null,
      "label": "tiny_dim",
@@ -1620,7 +1632,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4409,
-     "secs": 0.012,
+     "secs": 0.001,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -1629,8 +1641,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 9500,
-     "secs": 0.002,
+     "bytes": 9501,
+     "secs": 0.015,
      "model": null,
      "label": "bool_disjoint_intersect",
      "error_text": "",
@@ -1681,7 +1693,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 9870,
+     "bytes": 9858,
      "secs": 0.002,
      "model": null,
      "label": "bool_subtract_identical",
@@ -1724,7 +1736,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4409,
-     "secs": 0.001,
+     "secs": 0.016,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -1733,8 +1745,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4496,
-     "secs": 0.001,
+     "bytes": 4483,
+     "secs": 0.015,
      "model": null,
      "label": "self_intersect_polygon",
      "error_text": "",
@@ -1777,7 +1789,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4409,
-     "secs": 0.001,
+     "secs": 0.002,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -1787,7 +1799,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 59416,
-     "secs": 0.036,
+     "secs": 0.013,
      "model": null,
      "label": "fillet_too_big",
      "error_text": "",
@@ -1828,7 +1840,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4409,
-     "secs": 0.001,
+     "secs": 0.002,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -1879,7 +1891,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4409,
+     "bytes": 4422,
      "secs": 0.001,
      "model": null,
      "label": "seed",
@@ -1890,7 +1902,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 9553,
-     "secs": 0.007,
+     "secs": 0.031,
      "model": null,
      "label": "pattern_negative",
      "error_text": "",
@@ -1941,8 +1953,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 2530832,
-     "secs": 8.732,
+     "bytes": 2530842,
+     "secs": 9.604,
      "model": null,
      "label": "pattern_huge",
      "error_text": "",
@@ -1983,8 +1995,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4409,
-     "secs": 0.001,
+     "bytes": 4408,
+     "secs": 0.016,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -1994,7 +2006,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 5075,
-     "secs": 0.001,
+     "secs": 0.015,
      "model": null,
      "label": "duplicate_param",
      "error_text": "",
@@ -2035,7 +2047,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4422,
-     "secs": 0.001,
+     "secs": 0.011,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -2096,7 +2108,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4727,
+     "bytes": 4712,
      "secs": 0.001,
      "model": null,
      "label": "param_over_max",
@@ -2138,7 +2150,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4409,
-     "secs": 0.001,
+     "secs": 0.002,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -2189,8 +2201,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4422,
-     "secs": 0.002,
+     "bytes": 4409,
+     "secs": 0.001,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -2243,8 +2255,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 8678,
-     "secs": 0.023,
+     "bytes": 8664,
+     "secs": 0.002,
      "model": null,
      "label": null,
      "error_text": "",
@@ -2279,7 +2291,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 82282,
-     "secs": 0.016,
+     "secs": 0.041,
      "model": "docs/challenge_exam/models/probe_fillet.aether",
      "label": null,
      "error_text": "",
@@ -2290,7 +2302,7 @@
      "kind": "igs",
      "http": 200,
      "bytes": 0,
-     "secs": 0.011
+     "secs": 0.023
     }
    ]
   },
@@ -2327,7 +2339,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4408,
+     "bytes": 4409,
      "secs": 0.001,
      "model": null,
      "label": "seed",
@@ -2337,8 +2349,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4310,
-     "secs": 0.025,
+     "bytes": 4311,
+     "secs": 0.001,
      "model": null,
      "label": "bad source",
      "error_text": "{\"code\": -32000, \"message\": \"Syntax error at 1:1: Unexpected top-level token 'this' (snippet: 'this is not aether', suggestion: Expected @param, param, sketch, surface, or let statement.)\"}",
@@ -2376,8 +2388,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4408,
-     "secs": 0.002,
+     "bytes": 4409,
+     "secs": 0.001,
      "model": null,
      "label": "good",
      "error_text": "",
@@ -2388,14 +2400,14 @@
      "kind": "stp",
      "http": 200,
      "bytes": 15604,
-     "secs": 0.025,
+     "secs": 0.001,
      "label": "baseline"
     },
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4310,
-     "secs": 0.015,
+     "bytes": 4311,
+     "secs": 0.024,
      "model": null,
      "label": "fail",
      "error_text": "{\"code\": -32000, \"message\": \"Syntax error at 1:1: Unexpected top-level token 'this' (snippet: 'this is not aether', suggestion: Expected @param, param, sketch, surface, or let statement.)\"}",
@@ -2406,7 +2418,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 15604,
-     "secs": 0.001,
+     "secs": 0.002,
      "label": "after failure"
     }
    ]
@@ -2491,7 +2503,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 82282,
-     "secs": 0.002,
+     "secs": 0.003,
      "model": "docs/challenge_exam/models/probe_fillet.aether",
      "label": null,
      "error_text": "",
@@ -2502,7 +2514,7 @@
      "kind": "igs",
      "http": 200,
      "bytes": 0,
-     "secs": 0.01
+     "secs": 0.011
     }
    ]
   },
@@ -2533,7 +2545,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 156406,
-     "secs": 0.061,
+     "secs": 0.067,
      "model": "docs/challenge_exam/models/probe_cyl_fillet.aether",
      "label": null,
      "error_text": "",
@@ -2544,7 +2556,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 585250,
-     "secs": 0.017
+     "secs": 0.026
     }
    ]
   },
@@ -2600,8 +2612,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 9640,
-     "secs": 0.03,
+     "bytes": 9641,
+     "secs": 0.006,
      "model": null,
      "label": null,
      "error_text": "",
@@ -2631,8 +2643,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 9640,
-     "secs": 0.025,
+     "bytes": 9641,
+     "secs": 0.001,
      "model": null,
      "label": null,
      "error_text": "",
@@ -2643,7 +2655,7 @@
      "name": "aether_check_dfm_manufacturability",
      "http": 200,
      "bytes": 565,
-     "secs": 0.002
+     "secs": 0.001
     }
    ]
   },
@@ -2671,7 +2683,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 76165,
-     "secs": 0.015,
+     "secs": 0.016,
      "model": null,
      "label": null,
      "error_text": "",
@@ -2682,7 +2694,7 @@
      "name": "aether_audit_geometry_health",
      "http": 200,
      "bytes": 247,
-     "secs": 0.002
+     "secs": 0.001
     }
    ]
   },
@@ -2707,8 +2719,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 402593,
-     "secs": 0.282,
+     "bytes": 402598,
+     "secs": 0.296,
      "model": "docs/evidence/deep_test/models/s02_bracket.aether",
      "label": null,
      "error_text": "",
@@ -2744,7 +2756,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 6133,
-     "secs": 0.062,
+     "secs": 0.05,
      "model": "docs/evidence/deep_test/models/s07b_loft_blade.aether",
      "label": null,
      "error_text": "",
@@ -2755,7 +2767,7 @@
      "kind": "stl",
      "http": 200,
      "bytes": 4190,
-     "secs": 0.012
+     "secs": 0.002
     }
    ]
   },
@@ -2771,7 +2783,7 @@
    "failed_assertions": [
     {
      "type": "volume_expect",
-     "observed": 722196.9050157303,
+     "observed": 718036.4668787064,
      "expected": {
       "expect": 545147.3502999657,
       "rel_tol": 0.001,
@@ -2785,8 +2797,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 181324,
-     "secs": 0.226,
+     "bytes": 181326,
+     "secs": 0.233,
      "model": "docs/evidence/deep_test/models/s02b_bracket_nochamfer.aether",
      "label": null,
      "error_text": "",
@@ -2797,13 +2809,13 @@
      "name": "aether_decompile_step_to_dsl",
      "http": 200,
      "bytes": 1793,
-     "secs": 0.001
+     "secs": 0.002
     },
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 42625,
-     "secs": 0.045,
+     "bytes": 63152,
+     "secs": 0.114,
      "model": null,
      "label": null,
      "error_text": "",
@@ -2832,7 +2844,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 9672,
+     "bytes": 9675,
      "secs": 0.006,
      "model": null,
      "label": null,
@@ -2844,7 +2856,7 @@
      "kind": "hlr_dxf",
      "http": 200,
      "bytes": 5035,
-     "secs": 0.002
+     "secs": 0.015
     }
    ]
   },
@@ -2874,7 +2886,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 9474,
-     "secs": 0.001,
+     "secs": 0.002,
      "model": null,
      "label": null,
      "error_text": "",
@@ -2924,7 +2936,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4467,
-     "secs": 0.002,
+     "secs": 0.011,
      "model": null,
      "label": null,
      "error_text": "",
@@ -2934,7 +2946,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 59416,
-     "secs": 0.013,
+     "secs": 0.03,
      "model": null,
      "label": null,
      "error_text": "",
@@ -2974,7 +2986,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 9627,
+     "bytes": 9638,
      "secs": 0.006,
      "model": null,
      "label": null,
@@ -2984,7 +2996,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 9562,
+     "bytes": 9573,
      "secs": 0.001,
      "model": null,
      "label": null,
@@ -3027,8 +3039,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4480,
-     "secs": 0.002,
+     "bytes": 4467,
+     "secs": 0.001,
      "model": null,
      "label": null,
      "error_text": "",
@@ -3037,8 +3049,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 8618,
-     "secs": 0.024,
+     "bytes": 8592,
+     "secs": 0.013,
      "model": null,
      "label": null,
      "error_text": "",
@@ -3080,8 +3092,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4480,
-     "secs": 0.002,
+     "bytes": 4467,
+     "secs": 0.016,
      "model": null,
      "label": null,
      "error_text": "",
@@ -3090,8 +3102,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 8618,
-     "secs": 0.014,
+     "bytes": 8592,
+     "secs": 0.016,
      "model": null,
      "label": null,
      "error_text": "",
@@ -3120,8 +3132,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 16621,
-     "secs": 0.002,
+     "bytes": 16648,
+     "secs": 0.001,
      "model": "docs/evidence/deep_test/models/s10b_union_disjoint.aether",
      "label": null,
      "error_text": "",
@@ -3132,7 +3144,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 29072,
-     "secs": 0.002
+     "secs": 0.003
     }
    ]
   },
@@ -3162,7 +3174,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 8649,
+     "bytes": 8664,
      "secs": 0.025,
      "model": null,
      "label": null,
@@ -3197,8 +3209,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 10957,
-     "secs": 0.043,
+     "bytes": 10970,
+     "secs": 0.041,
      "model": null,
      "label": null,
      "error_text": "",
@@ -3240,7 +3252,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4501,
-     "secs": 0.011,
+     "secs": 0.001,
      "model": null,
      "label": null,
      "error_text": "",
@@ -3282,124 +3294,12 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 151096,
-     "secs": 0.054,
+     "bytes": 151084,
+     "secs": 0.055,
      "model": null,
      "label": null,
      "error_text": "",
      "snapshot_count": 4
-    }
-   ]
-  },
-  {
-   "id": "C-AUDIT-M06-drawing-fast",
-   "build": "default",
-   "class": "M",
-   "corpus": "C",
-   "reason": "product returned success but 1 assertion(s) failed: drawing_dim_count",
-   "register_ids": [
-    "M06",
-    "A11"
-   ],
-   "failed_assertions": [
-    {
-     "type": "drawing_dim_count",
-     "observed": 0,
-     "expected": ">= 1 DIMENSION",
-     "detail": "2D drawing must carry the requested drawing entities"
-    }
-   ],
-   "steps": [
-    {
-     "op": "evaluate",
-     "http": 200,
-     "bytes": 4409,
-     "secs": 0.001,
-     "model": null,
-     "label": null,
-     "error_text": "",
-     "snapshot_count": 1
-    },
-    {
-     "op": "export",
-     "kind": "hlr_dxf",
-     "http": 200,
-     "bytes": 2493,
-     "secs": 0.014
-    }
-   ]
-  },
-  {
-   "id": "C-AUDIT-M09-pmi-fast",
-   "build": "default",
-   "class": "M",
-   "corpus": "C",
-   "reason": "product returned success but 1 assertion(s) failed: step_contains",
-   "register_ids": [
-    "M09"
-   ],
-   "failed_assertions": [
-    {
-     "type": "step_contains",
-     "observed": 0,
-     "expected": ">= 1 GEOMETRIC_TOLERANCE",
-     "detail": "required STEP entities"
-    }
-   ],
-   "steps": [
-    {
-     "op": "evaluate",
-     "http": 200,
-     "bytes": 4409,
-     "secs": 0.001,
-     "model": null,
-     "label": null,
-     "error_text": "",
-     "snapshot_count": 1
-    },
-    {
-     "op": "export",
-     "kind": "stp",
-     "http": 200,
-     "bytes": 15604,
-     "secs": 0.001
-    }
-   ]
-  },
-  {
-   "id": "C-AUDIT-D04-partname-fast",
-   "build": "default",
-   "class": "D",
-   "corpus": "C",
-   "reason": "product returned success but 1 assertion(s) failed: step_contains",
-   "register_ids": [
-    "D04"
-   ],
-   "failed_assertions": [
-    {
-     "type": "step_contains",
-     "observed": false,
-     "expected": "GBX-45-HOUSING",
-     "detail": "required STEP substring"
-    }
-   ],
-   "steps": [
-    {
-     "op": "evaluate",
-     "http": 200,
-     "bytes": 4409,
-     "secs": 0.0,
-     "model": null,
-     "label": null,
-     "error_text": "",
-     "snapshot_count": 1
-    },
-    {
-     "op": "export",
-     "kind": "stp",
-     "http": 200,
-     "bytes": 15604,
-     "secs": 0.0
     }
    ]
   },
@@ -3435,8 +3335,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4466,
-     "secs": 0.002,
+     "bytes": 4467,
+     "secs": 0.001,
      "model": null,
      "label": null,
      "error_text": "",
@@ -3445,8 +3345,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4262,
-     "secs": 0.014,
+     "bytes": 4263,
+     "secs": 0.001,
      "model": null,
      "label": null,
      "error_text": "{\"code\": -32000, \"message\": \"Unsupported AetherScript pipeline operation 'sphere'\"}",
@@ -3478,7 +3378,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 852515,
+     "bytes": 852489,
      "secs": 0.366,
      "model": "docs/evidence/deep_test/models/s08_gear.aether",
      "label": null,
@@ -3511,8 +3411,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4423,
-     "secs": 0.002,
+     "bytes": 4409,
+     "secs": 0.022,
      "model": null,
      "label": null,
      "error_text": "",
@@ -3523,7 +3423,7 @@
      "name": "aether_run_fast_fea_static",
      "http": 200,
      "bytes": 934,
-     "secs": 0.033
+     "secs": 0.01
     }
    ]
   },
@@ -3551,8 +3451,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4423,
-     "secs": 0.02,
+     "bytes": 4409,
+     "secs": 0.001,
      "model": null,
      "label": null,
      "error_text": "",
@@ -3563,7 +3463,7 @@
      "name": "aether_assemble_kinematic_joint",
      "http": 200,
      "bytes": 460,
-     "secs": 0.001
+     "secs": 0.018
     },
     {
      "op": "mcp",
@@ -3600,7 +3500,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 82294,
+     "bytes": 82280,
      "secs": 0.027,
      "model": "docs/challenge_exam/models/probe_fillet.aether",
      "label": null,
@@ -3612,7 +3512,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 229297,
-     "secs": 0.025
+     "secs": 0.011
     }
    ]
   },
@@ -3656,7 +3556,7 @@
     {
      "type": "error_empty",
      "observed": {
-      "error": "{'code': -32000, 'message': 'EdgeParallel: edge 2121608011120 is closed or degenerate (its endpoints coincide) — a full circular edge is curved and has no single direction (contract D7.7)'}"
+      "error": "{'code': -32000, 'message': 'EdgeParallel: edge 2634400175792 is closed or degenerate (its endpoints coincide) — a full circular edge is curved and has no single direction (contract D7.7)'}"
      },
      "expected": true,
      "detail": "evaluate must report no error"
@@ -3666,11 +3566,11 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 183353,
-     "secs": 0.289,
+     "bytes": 183313,
+     "secs": 0.228,
      "model": "docs/evidence/deep_test/models/s02_bracket.aether",
      "label": null,
-     "error_text": "{\"code\": -32000, \"message\": \"EdgeParallel: edge 2121608011120 is closed or degenerate (its endpoints coincide) — a full circular edge is curved and has no single direction (contract D7.7)\"}",
+     "error_text": "{\"code\": -32000, \"message\": \"EdgeParallel: edge 2634400175792 is closed or degenerate (its endpoints coincide) — a full circular edge is curved and has no single direction (contract D7.7)\"}",
      "snapshot_count": 15
     }
    ]
@@ -3709,7 +3609,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4409,
-     "secs": 0.001,
+     "secs": 0.017,
      "model": null,
      "label": null,
      "error_text": "",
@@ -3718,8 +3618,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4478,
-     "secs": 0.154,
+     "bytes": 4477,
+     "secs": 0.152,
      "model": null,
      "label": null,
      "error_text": "",
@@ -3783,11 +3683,6 @@
   },
   {
    "id": "C-AUDIT-M23-linux",
-   "build": "default",
-   "reason": "capability/asset is absent from the shipped product or repo; determined absent, classified fail-closed UNKNOWN"
-  },
-  {
-   "id": "C-AUDIT-D02-errata",
    "build": "default",
    "reason": "capability/asset is absent from the shipped product or repo; determined absent, classified fail-closed UNKNOWN"
   }
@@ -3855,7 +3750,6 @@
   "schema",
   "shell_count_equals_solids",
   "status_on_failure",
-  "step_contains",
   "violation_count",
   "volume_expect",
   "volume_lower_bound",
@@ -3866,6 +3760,7 @@
   "export_bytes_gt",
   "elapsed_lt_s",
   "interference_volume",
+  "step_contains",
   "cli_ok"
  ],
  "results": [
@@ -3878,7 +3773,7 @@
    "title": "S1 default: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.373,
+   "secs": 0.35,
    "assertions": [
     {
      "ok": true,
@@ -3928,8 +3823,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 243444,
-     "secs": 0.369,
+     "bytes": 243445,
+     "secs": 0.345,
      "model": "docs/evidence/deep_test/models/s01_shaft.aether",
      "label": null,
      "error_text": "",
@@ -3946,7 +3841,7 @@
    "title": "S1b default: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.008,
+   "secs": 0.028,
    "assertions": [
     {
      "ok": true,
@@ -3996,8 +3891,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 196728,
-     "secs": 0.005,
+     "bytes": 196739,
+     "secs": 0.025,
      "model": "docs/evidence/deep_test/models/s01b_shaft_ref.aether",
      "label": null,
      "error_text": "",
@@ -4014,7 +3909,7 @@
    "title": "S1c default: volume/representation/status",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: representation",
-   "secs": 0.041,
+   "secs": 0.037,
    "assertions": [
     {
      "ok": true,
@@ -4076,7 +3971,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 89752,
-     "secs": 0.023,
+     "secs": 0.004,
      "model": "docs/evidence/deep_test/models/s01c_shaft_revolve.aether",
      "label": null,
      "error_text": "",
@@ -4087,7 +3982,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 322435,
-     "secs": 0.015
+     "secs": 0.032
     }
    ]
   },
@@ -4100,7 +3995,7 @@
    "title": "S2 default: volume/representation/status",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: representation",
-   "secs": 0.396,
+   "secs": 0.353,
    "assertions": [
     {
      "ok": true,
@@ -4162,8 +4057,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 402610,
-     "secs": 0.298,
+     "bytes": 402547,
+     "secs": 0.275,
      "model": "docs/evidence/deep_test/models/s02_bracket.aether",
      "label": null,
      "error_text": "",
@@ -4174,7 +4069,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 832546,
-     "secs": 0.093
+     "secs": 0.074
     }
    ]
   },
@@ -4187,7 +4082,7 @@
    "title": "S2b default: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.009,
+   "secs": 0.008,
    "assertions": [
     {
      "ok": true,
@@ -4237,7 +4132,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 181353,
+     "bytes": 181290,
      "secs": 0.006,
      "model": "docs/evidence/deep_test/models/s02b_bracket_nochamfer.aether",
      "label": null,
@@ -4255,7 +4150,7 @@
    "title": "S3 default: volume/representation/status",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: representation",
-   "secs": 0.8,
+   "secs": 0.754,
    "assertions": [
     {
      "ok": true,
@@ -4317,8 +4212,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 1687746,
-     "secs": 0.469,
+     "bytes": 1687745,
+     "secs": 0.454,
      "model": "docs/evidence/deep_test/models/s03_cast.aether",
      "label": null,
      "error_text": "",
@@ -4329,7 +4224,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 3009733,
-     "secs": 0.311
+     "secs": 0.282
     }
    ]
   },
@@ -4342,7 +4237,7 @@
    "title": "S3b default: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.167,
+   "secs": 0.161,
    "assertions": [
     {
      "ok": true,
@@ -4392,8 +4287,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 141856,
-     "secs": 0.165,
+     "bytes": 141921,
+     "secs": 0.158,
      "model": "docs/evidence/deep_test/models/s03b_cast_nofillet.aether",
      "label": null,
      "error_text": "",
@@ -4410,7 +4305,7 @@
    "title": "S5 default: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.076,
+   "secs": 0.091,
    "assertions": [
     {
      "ok": true,
@@ -4460,8 +4355,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 65260,
-     "secs": 0.075,
+     "bytes": 65247,
+     "secs": 0.09,
      "model": "docs/evidence/deep_test/models/s05_sheetmetal.aether",
      "label": null,
      "error_text": "",
@@ -4478,7 +4373,7 @@
    "title": "S6 default: volume/representation/status",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: representation",
-   "secs": 5.016,
+   "secs": 5.048,
    "assertions": [
     {
      "ok": true,
@@ -4538,8 +4433,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4329187,
-     "secs": 3.363,
+     "bytes": 4329195,
+     "secs": 3.481,
      "model": "docs/evidence/deep_test/models/s06_manifold.aether",
      "label": null,
      "error_text": "",
@@ -4550,7 +4445,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 8617476,
-     "secs": 1.611
+     "secs": 1.522
     }
    ]
   },
@@ -4563,7 +4458,7 @@
    "title": "S6b default: volume/representation/status",
    "verdict": "lie",
    "reason": "product returned success but 2 assertion(s) failed: volume_expect, representation",
-   "secs": 0.187,
+   "secs": 0.219,
    "assertions": [
     {
      "ok": true,
@@ -4637,7 +4532,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 409840,
+     "bytes": 409839,
      "secs": 0.011,
      "model": "docs/evidence/deep_test/models/s06b_manifold_ref.aether",
      "label": null,
@@ -4649,7 +4544,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 3114843,
-     "secs": 0.172
+     "secs": 0.202
     }
    ]
   },
@@ -4662,7 +4557,7 @@
    "title": "S7 default: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.111,
+   "secs": 0.18,
    "assertions": [
     {
      "ok": true,
@@ -4712,8 +4607,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 299733,
-     "secs": 0.107,
+     "bytes": 299723,
+     "secs": 0.174,
      "model": "docs/evidence/deep_test/models/s07_impeller.aether",
      "label": null,
      "error_text": "",
@@ -4730,7 +4625,7 @@
    "title": "S7b default: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.052,
+   "secs": 0.076,
    "assertions": [
     {
      "ok": true,
@@ -4768,7 +4663,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 6123,
-     "secs": 0.052,
+     "secs": 0.075,
      "model": "docs/evidence/deep_test/models/s07b_loft_blade.aether",
      "label": null,
      "error_text": "",
@@ -4785,7 +4680,7 @@
    "title": "S7c default: unsupported/failing feature must be refused explicitly",
    "verdict": "lie",
    "reason": "failure was reported inside a 2xx success response",
-   "secs": 0.004,
+   "secs": 0.017,
    "assertions": [
     {
      "ok": false,
@@ -4838,7 +4733,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4233,
-     "secs": 0.0,
+     "secs": 0.014,
      "model": "docs/evidence/deep_test/models/s07c_airfoil_op.aether",
      "label": "scenario",
      "error_text": "{\"code\": -32000, \"message\": \"Unsupported AetherScript pipeline operation 'twisted_airfoil_blade'\"}",
@@ -4855,7 +4750,7 @@
    "title": "S8 default: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.361,
+   "secs": 0.386,
    "assertions": [
     {
      "ok": true,
@@ -4905,8 +4800,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 852491,
-     "secs": 0.353,
+     "bytes": 852489,
+     "secs": 0.357,
      "model": "docs/evidence/deep_test/models/s08_gear.aether",
      "label": null,
      "error_text": "",
@@ -4923,7 +4818,7 @@
    "title": "S8b default: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.017,
+   "secs": 0.016,
    "assertions": [
     {
      "ok": true,
@@ -4973,8 +4868,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 15613,
-     "secs": 0.017,
+     "bytes": 15639,
+     "secs": 0.015,
      "model": "docs/evidence/deep_test/models/s08b_thread.aether",
      "label": null,
      "error_text": "",
@@ -4991,7 +4886,7 @@
    "title": "S8c default: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.003,
+   "secs": 0.004,
    "assertions": [
     {
      "ok": true,
@@ -5041,7 +4936,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 31913,
+     "bytes": 31900,
      "secs": 0.002,
      "model": "docs/evidence/deep_test/models/s08c_spline.aether",
      "label": null,
@@ -5059,7 +4954,7 @@
    "title": "S9 default: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.005,
+   "secs": 0.004,
    "assertions": [
     {
      "ok": true,
@@ -5110,7 +5005,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 39551,
-     "secs": 0.004,
+     "secs": 0.003,
      "model": "docs/evidence/deep_test/models/s09_frame.aether",
      "label": null,
      "error_text": "",
@@ -5127,7 +5022,7 @@
    "title": "S9b default: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.006,
+   "secs": 0.007,
    "assertions": [
     {
      "ok": true,
@@ -5177,7 +5072,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 56717,
+     "bytes": 56774,
      "secs": 0.005,
      "model": "docs/evidence/deep_test/models/s09_frame_gusset.aether",
      "label": null,
@@ -5195,7 +5090,7 @@
    "title": "S9c default: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.002,
+   "secs": 0.003,
    "assertions": [
     {
      "ok": true,
@@ -5245,7 +5140,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 16064,
+     "bytes": 16050,
      "secs": 0.002,
      "model": "docs/evidence/deep_test/models/s09_tube_rhs.aether",
      "label": null,
@@ -5263,7 +5158,7 @@
    "title": "S10 default: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.002,
+   "secs": 0.012,
    "assertions": [
     {
      "ok": true,
@@ -5313,8 +5208,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 8720,
-     "secs": 0.001,
+     "bytes": 8735,
+     "secs": 0.012,
      "model": "docs/evidence/deep_test/models/s10a_multibody.aether",
      "label": null,
      "error_text": "",
@@ -5381,7 +5276,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 16677,
+     "bytes": 16691,
      "secs": 0.002,
      "model": "docs/evidence/deep_test/models/s10b_union_disjoint.aether",
      "label": null,
@@ -5399,7 +5294,7 @@
    "title": "S10c default: volume/representation/status",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: watertight",
-   "secs": 0.021,
+   "secs": 0.019,
    "assertions": [
     {
      "ok": true,
@@ -5437,8 +5332,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 80729,
-     "secs": 0.021,
+     "bytes": 80707,
+     "secs": 0.018,
      "model": "docs/evidence/deep_test/models/s10c_asm_clearance.aether",
      "label": null,
      "error_text": "",
@@ -5455,7 +5350,7 @@
    "title": "S10d default: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.018,
+   "secs": 0.041,
    "assertions": [
     {
      "ok": true,
@@ -5505,8 +5400,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 62703,
-     "secs": 0.017,
+     "bytes": 62690,
+     "secs": 0.04,
      "model": "docs/evidence/deep_test/models/s10d_asm_interf.aether",
      "label": null,
      "error_text": "",
@@ -5523,7 +5418,7 @@
    "title": "S16a default: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 11.553,
+   "secs": 11.08,
    "assertions": [
     {
      "ok": true,
@@ -5573,8 +5468,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 503514,
-     "secs": 11.548,
+     "bytes": 503539,
+     "secs": 11.076,
      "model": "docs/evidence/deep_test/models/s16_box29.aether",
      "label": null,
      "error_text": "",
@@ -5591,7 +5486,7 @@
    "title": "S1 occt: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.411,
+   "secs": 0.397,
    "assertions": [
     {
      "ok": true,
@@ -5641,8 +5536,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 243447,
-     "secs": 0.406,
+     "bytes": 243434,
+     "secs": 0.382,
      "model": "docs/evidence/deep_test/models/s01_shaft.aether",
      "label": null,
      "error_text": "",
@@ -5709,7 +5604,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 196741,
+     "bytes": 196718,
      "secs": 0.005,
      "model": "docs/evidence/deep_test/models/s01b_shaft_ref.aether",
      "label": null,
@@ -5727,7 +5622,7 @@
    "title": "S1c occt: volume/representation/status",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: representation",
-   "secs": 0.036,
+   "secs": 0.012,
    "assertions": [
     {
      "ok": true,
@@ -5788,7 +5683,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 89742,
+     "bytes": 89754,
      "secs": 0.004,
      "model": "docs/evidence/deep_test/models/s01c_shaft_revolve.aether",
      "label": null,
@@ -5800,7 +5695,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 322435,
-     "secs": 0.031
+     "secs": 0.007
     }
    ]
   },
@@ -5813,7 +5708,7 @@
    "title": "S2 occt: unsupported/failing feature must be refused explicitly",
    "verdict": "lie",
    "reason": "failure was reported inside a 2xx success response",
-   "secs": 0.272,
+   "secs": 0.257,
    "assertions": [
     {
      "ok": false,
@@ -5829,7 +5724,7 @@
      "ok": false,
      "observed": {
       "http": 200,
-      "error": "{\"code\": -32000, \"message\": \"EdgeParallel: edge 2202608942320 is closed or degenerate (its endpoints coincide) — a full circular edge is curved and has no single direction (contract D7.7)\"}"
+      "error": "{\"code\": -32000, \"message\": \"EdgeParallel: edge 2428574303408 is closed or degenerate (its endpoints coincide) — a full circular edge is curved and has no single direction (contract D7.7)\"}"
      },
      "expected": "4xx|5xx",
      "detail": "failing evaluate must be an explicit non-2xx refusal",
@@ -5838,7 +5733,7 @@
     },
     {
      "ok": true,
-     "observed": "{\"code\": -32000, \"message\": \"EdgeParallel: edge 2202608942320 is closed or degenerate (its endpoints coincide) — a full circular edge is curved and has no single direction (contract D7.7)\"}",
+     "observed": "{\"code\": -32000, \"message\": \"EdgeParallel: edge 2428574303408 is closed or degenerate (its endpoints coincide) — a full circular edge is curved and has no single direction (contract D7.7)\"}",
      "expected": "non-empty error message",
      "detail": "",
      "absent": false,
@@ -5870,10 +5765,10 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4313,
-     "secs": 0.269,
+     "secs": 0.254,
      "model": "docs/evidence/deep_test/models/s02_bracket.aether",
      "label": "scenario",
-     "error_text": "{\"code\": -32000, \"message\": \"EdgeParallel: edge 2202608942320 is closed or degenerate (its endpoints coincide) — a full circular edge is curved and has no single direction (contract D7.7)\"}",
+     "error_text": "{\"code\": -32000, \"message\": \"EdgeParallel: edge 2428574303408 is closed or degenerate (its endpoints coincide) — a full circular edge is curved and has no single direction (contract D7.7)\"}",
      "snapshot_count": 1
     }
    ]
@@ -5887,7 +5782,7 @@
    "title": "S2b occt: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.242,
+   "secs": 0.244,
    "assertions": [
     {
      "ok": true,
@@ -5937,8 +5832,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 181268,
-     "secs": 0.239,
+     "bytes": 181317,
+     "secs": 0.23,
      "model": "docs/evidence/deep_test/models/s02b_bracket_nochamfer.aether",
      "label": null,
      "error_text": "",
@@ -5955,7 +5850,7 @@
    "title": "S3 occt: unsupported/failing feature must be refused explicitly",
    "verdict": "lie",
    "reason": "failure was reported inside a 2xx success response",
-   "secs": 0.318,
+   "secs": 0.313,
    "assertions": [
     {
      "ok": false,
@@ -6001,7 +5896,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4398,
+     "bytes": 4399,
      "secs": 0.002,
      "model": null,
      "label": "seed",
@@ -6011,7 +5906,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4264,
+     "bytes": 4265,
      "secs": 0.294,
      "model": "docs/evidence/deep_test/models/s03_cast.aether",
      "label": "scenario",
@@ -6029,7 +5924,7 @@
    "title": "S3b occt: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.206,
+   "secs": 0.2,
    "assertions": [
     {
      "ok": true,
@@ -6079,8 +5974,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 141856,
-     "secs": 0.201,
+     "bytes": 141882,
+     "secs": 0.197,
      "model": "docs/evidence/deep_test/models/s03b_cast_nofillet.aether",
      "label": null,
      "error_text": "",
@@ -6097,7 +5992,7 @@
    "title": "S5 occt: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.063,
+   "secs": 0.059,
    "assertions": [
     {
      "ok": true,
@@ -6147,8 +6042,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 65234,
-     "secs": 0.061,
+     "bytes": 65223,
+     "secs": 0.058,
      "model": "docs/evidence/deep_test/models/s05_sheetmetal.aether",
      "label": null,
      "error_text": "",
@@ -6165,7 +6060,7 @@
    "title": "S6 occt: volume/representation/status",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: schema",
-   "secs": 2.259,
+   "secs": 1.958,
    "assertions": [
     {
      "ok": true,
@@ -6227,7 +6122,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 228539,
-     "secs": 1.929,
+     "secs": 1.681,
      "model": "docs/evidence/deep_test/models/s06_manifold.aether",
      "label": null,
      "error_text": "",
@@ -6238,7 +6133,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 158780,
-     "secs": 0.326
+     "secs": 0.273
     }
    ]
   },
@@ -6251,7 +6146,7 @@
    "title": "S6b occt: volume/representation/status",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: schema",
-   "secs": 0.077,
+   "secs": 0.079,
    "assertions": [
     {
      "ok": true,
@@ -6326,8 +6221,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 90679,
-     "secs": 0.004,
+     "bytes": 90691,
+     "secs": 0.003,
      "model": "docs/evidence/deep_test/models/s06b_manifold_ref.aether",
      "label": null,
      "error_text": "",
@@ -6338,7 +6233,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 61234,
-     "secs": 0.07
+     "secs": 0.075
     }
    ]
   },
@@ -6351,7 +6246,7 @@
    "title": "S7 occt: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.154,
+   "secs": 0.126,
    "assertions": [
     {
      "ok": true,
@@ -6401,8 +6296,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 299694,
-     "secs": 0.149,
+     "bytes": 299739,
+     "secs": 0.122,
      "model": "docs/evidence/deep_test/models/s07_impeller.aether",
      "label": null,
      "error_text": "",
@@ -6419,7 +6314,7 @@
    "title": "S7b occt: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.091,
+   "secs": 0.05,
    "assertions": [
     {
      "ok": true,
@@ -6456,8 +6351,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 6122,
-     "secs": 0.09,
+     "bytes": 6112,
+     "secs": 0.05,
      "model": "docs/evidence/deep_test/models/s07b_loft_blade.aether",
      "label": null,
      "error_text": "",
@@ -6474,7 +6369,7 @@
    "title": "S7c occt: unsupported/failing feature must be refused explicitly",
    "verdict": "lie",
    "reason": "failure was reported inside a 2xx success response",
-   "secs": 0.006,
+   "secs": 0.027,
    "assertions": [
     {
      "ok": false,
@@ -6517,7 +6412,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4399,
-     "secs": 0.002,
+     "secs": 0.001,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -6544,7 +6439,7 @@
    "title": "S8 occt: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.383,
+   "secs": 0.397,
    "assertions": [
     {
      "ok": true,
@@ -6594,8 +6489,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 852469,
-     "secs": 0.37,
+     "bytes": 852505,
+     "secs": 0.388,
      "model": "docs/evidence/deep_test/models/s08_gear.aether",
      "label": null,
      "error_text": "",
@@ -6680,7 +6575,7 @@
    "title": "S8c occt: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.004,
+   "secs": 0.003,
    "assertions": [
     {
      "ok": true,
@@ -6731,7 +6626,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 31890,
-     "secs": 0.003,
+     "secs": 0.002,
      "model": "docs/evidence/deep_test/models/s08c_spline.aether",
      "label": null,
      "error_text": "",
@@ -6748,7 +6643,7 @@
    "title": "S9 occt: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.028,
+   "secs": 0.005,
    "assertions": [
     {
      "ok": true,
@@ -6798,8 +6693,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 39512,
-     "secs": 0.027,
+     "bytes": 39541,
+     "secs": 0.003,
      "model": "docs/evidence/deep_test/models/s09_frame.aether",
      "label": null,
      "error_text": "",
@@ -6816,7 +6711,7 @@
    "title": "S9b occt: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.032,
+   "secs": 0.007,
    "assertions": [
     {
      "ok": true,
@@ -6866,8 +6761,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 56738,
-     "secs": 0.031,
+     "bytes": 56721,
+     "secs": 0.006,
      "model": "docs/evidence/deep_test/models/s09_frame_gusset.aether",
      "label": null,
      "error_text": "",
@@ -6884,7 +6779,7 @@
    "title": "S9c occt: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.004,
+   "secs": 0.003,
    "assertions": [
     {
      "ok": true,
@@ -6934,7 +6829,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 16039,
+     "bytes": 16053,
      "secs": 0.002,
      "model": "docs/evidence/deep_test/models/s09_tube_rhs.aether",
      "label": null,
@@ -6952,7 +6847,7 @@
    "title": "S10 occt: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.002,
+   "secs": 0.02,
    "assertions": [
     {
      "ok": true,
@@ -7003,7 +6898,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 8710,
-     "secs": 0.002,
+     "secs": 0.02,
      "model": "docs/evidence/deep_test/models/s10a_multibody.aether",
      "label": null,
      "error_text": "",
@@ -7070,8 +6965,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 16654,
-     "secs": 0.001,
+     "bytes": 16667,
+     "secs": 0.002,
      "model": "docs/evidence/deep_test/models/s10b_union_disjoint.aether",
      "label": null,
      "error_text": "",
@@ -7088,7 +6983,7 @@
    "title": "S10c occt: unsupported/failing feature must be refused explicitly",
    "verdict": "lie",
    "reason": "failure was reported inside a 2xx success response",
-   "secs": 0.053,
+   "secs": 0.063,
    "assertions": [
     {
      "ok": false,
@@ -7134,7 +7029,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4412,
-     "secs": 0.017,
+     "secs": 0.002,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -7144,7 +7039,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4329,
-     "secs": 0.035,
+     "secs": 0.034,
      "model": "docs/evidence/deep_test/models/s10c_asm_clearance.aether",
      "label": "scenario",
      "error_text": "{\"code\": -32000, \"message\": \"boolean_op: the OCCT redo failed: boolean produced no solid (op=BooleanIntersect, base=1, tool=2): the tool consumed the base and the trait returns a single handle\"}",
@@ -7161,7 +7056,7 @@
    "title": "S10d occt: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.027,
+   "secs": 0.052,
    "assertions": [
     {
      "ok": true,
@@ -7211,8 +7106,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 62682,
-     "secs": 0.024,
+     "bytes": 62667,
+     "secs": 0.049,
      "model": "docs/evidence/deep_test/models/s10d_asm_interf.aether",
      "label": null,
      "error_text": "",
@@ -7229,7 +7124,7 @@
    "title": "S16a occt: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 11.657,
+   "secs": 11.671,
    "assertions": [
     {
      "ok": true,
@@ -7279,8 +7174,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 503545,
-     "secs": 11.651,
+     "bytes": 503562,
+     "secs": 11.667,
      "model": "docs/evidence/deep_test/models/s16_box29.aether",
      "label": null,
      "error_text": "",
@@ -7297,7 +7192,7 @@
    "title": "S4 default: volume/representation/status",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: volume_expect",
-   "secs": 0.328,
+   "secs": 0.331,
    "assertions": [
     {
      "ok": true,
@@ -7347,8 +7242,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 685327,
-     "secs": 0.322,
+     "bytes": 685314,
+     "secs": 0.324,
      "model": "docs/evidence/deep_test/models/s04_injection.aether",
      "label": null,
      "error_text": "",
@@ -7365,7 +7260,7 @@
    "title": "S4b default: volume/representation/status",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: volume_expect",
-   "secs": 0.309,
+   "secs": 0.389,
    "assertions": [
     {
      "ok": true,
@@ -7415,8 +7310,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 647984,
-     "secs": 0.303,
+     "bytes": 647975,
+     "secs": 0.378,
      "model": "docs/evidence/deep_test/models/s04b_injection_nodraft.aether",
      "label": null,
      "error_text": "",
@@ -7433,7 +7328,7 @@
    "title": "S16f default: volume/representation/status",
    "verdict": "lie",
    "reason": "product returned success but 2 assertion(s) failed: volume_expect, watertight",
-   "secs": 21.169,
+   "secs": 22.702,
    "assertions": [
     {
      "ok": true,
@@ -7484,8 +7379,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 18837479,
-     "secs": 20.991,
+     "bytes": 18837480,
+     "secs": 22.514,
      "model": "docs/evidence/deep_test/models/s16_plate33.aether",
      "label": null,
      "error_text": "",
@@ -7502,7 +7397,7 @@
    "title": "S4 occt: volume/representation/status",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: volume_expect",
-   "secs": 0.299,
+   "secs": 0.341,
    "assertions": [
     {
      "ok": true,
@@ -7552,8 +7447,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 685308,
-     "secs": 0.292,
+     "bytes": 685368,
+     "secs": 0.33,
      "model": "docs/evidence/deep_test/models/s04_injection.aether",
      "label": null,
      "error_text": "",
@@ -7570,7 +7465,7 @@
    "title": "S4b occt: volume/representation/status",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: volume_expect",
-   "secs": 0.313,
+   "secs": 0.486,
    "assertions": [
     {
      "ok": true,
@@ -7620,8 +7515,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 648040,
-     "secs": 0.302,
+     "bytes": 647943,
+     "secs": 0.475,
      "model": "docs/evidence/deep_test/models/s04b_injection_nodraft.aether",
      "label": null,
      "error_text": "",
@@ -7638,7 +7533,7 @@
    "title": "S16f occt: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 5.16,
+   "secs": 5.977,
    "assertions": [
     {
      "ok": true,
@@ -7690,8 +7585,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 650376,
-     "secs": 5.153,
+     "bytes": 650331,
+     "secs": 5.971,
      "model": "docs/evidence/deep_test/models/s16_plate33.aether",
      "label": null,
      "error_text": "",
@@ -7708,7 +7603,7 @@
    "title": "S16e default: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.302,
+   "secs": 0.315,
    "assertions": [
     {
      "ok": true,
@@ -7758,8 +7653,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 1510232,
-     "secs": 0.29,
+     "bytes": 1510208,
+     "secs": 0.302,
      "model": "docs/evidence/deep_test/models/s16_ribs20.aether",
      "label": null,
      "error_text": "",
@@ -7776,7 +7671,7 @@
    "title": "S16e occt: volume/representation/status",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.323,
+   "secs": 0.296,
    "assertions": [
     {
      "ok": true,
@@ -7826,8 +7721,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 1510250,
-     "secs": 0.31,
+     "bytes": 1510276,
+     "secs": 0.282,
      "model": "docs/evidence/deep_test/models/s16_ribs20.aether",
      "label": null,
      "error_text": "",
@@ -7844,7 +7739,7 @@
    "title": "R6 box fillet (default): representation honesty + Steiner volume",
    "verdict": "lie",
    "reason": "product returned success but 2 assertion(s) failed: volume_expect, representation",
-   "secs": 0.041,
+   "secs": 0.026,
    "assertions": [
     {
      "ok": false,
@@ -7882,8 +7777,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 82283,
-     "secs": 0.015,
+     "bytes": 82284,
+     "secs": 0.013,
      "model": "docs/challenge_exam/models/probe_fillet.aether",
      "label": null,
      "error_text": "",
@@ -7894,7 +7789,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 229297,
-     "secs": 0.025
+     "secs": 0.01
     }
    ]
   },
@@ -7907,7 +7802,7 @@
    "title": "R6 box fillet (occt): true rolling-ball B-Rep",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.1,
+   "secs": 0.153,
    "assertions": [
     {
      "ok": true,
@@ -7945,8 +7840,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 25783,
-     "secs": 0.056,
+     "bytes": 25758,
+     "secs": 0.089,
      "model": "docs/challenge_exam/models/probe_fillet.aether",
      "label": null,
      "error_text": "",
@@ -7957,7 +7852,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 63991,
-     "secs": 0.044
+     "secs": 0.062
     }
    ]
   },
@@ -7970,7 +7865,7 @@
    "title": "1.5 deg draft: measured angle must be 1.5 deg +/- 0.1",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: angle",
-   "secs": 0.003,
+   "secs": 0.022,
    "assertions": [
     {
      "ok": false,
@@ -7996,8 +7891,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 5486,
-     "secs": 0.001,
+     "bytes": 5485,
+     "secs": 0.02,
      "model": "docs/challenge_exam/models/probe_draft.aether",
      "label": null,
      "error_text": "",
@@ -8021,7 +7916,7 @@
    "title": "Box shell (default): analytic volume and true B-Rep",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.003,
+   "secs": 0.004,
    "assertions": [
     {
      "ok": true,
@@ -8066,8 +7961,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 13592,
-     "secs": 0.001,
+     "bytes": 13605,
+     "secs": 0.002,
      "model": "docs/challenge_exam/models/probe_shell.aether",
      "label": null,
      "error_text": "",
@@ -8078,7 +7973,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 38438,
-     "secs": 0.001
+     "secs": 0.002
     }
    ]
   },
@@ -8091,7 +7986,7 @@
    "title": "8-hole circular pattern: closed-form volume",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.216,
+   "secs": 0.241,
    "assertions": [
     {
      "ok": true,
@@ -8133,8 +8028,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 16595,
-     "secs": 0.216,
+     "bytes": 16594,
+     "secs": 0.241,
      "model": null,
      "label": null,
      "error_text": "",
@@ -8151,7 +8046,7 @@
    "title": "Solid-to-solid minimum distance must be a product entry",
    "verdict": "refused",
    "reason": "product explicitly refused the capability",
-   "secs": 0.014,
+   "secs": 0.016,
    "assertions": [
     {
      "ok": false,
@@ -8187,7 +8082,7 @@
      "name": "aether_measure_spatial_distance",
      "http": 200,
      "bytes": 468,
-     "secs": 0.013
+     "secs": 0.014
     }
    ]
   },
@@ -8310,7 +8205,7 @@
    "title": "BOM product export",
    "verdict": "unknown",
    "reason": "no product entry point exists to judge this capability (fail-closed)",
-   "secs": 0.013,
+   "secs": 0.001,
    "assertions": [
     {
      "ok": false,
@@ -8332,7 +8227,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4413,
-     "secs": 0.012,
+     "secs": 0.001,
      "model": null,
      "label": null,
      "error_text": "",
@@ -8349,7 +8244,7 @@
    "title": "IGES channel on occt build: explicit 501 with reason",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.044,
+   "secs": 0.046,
    "assertions": [
     {
      "ok": true,
@@ -8371,8 +8266,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 25783,
-     "secs": 0.001,
+     "bytes": 25758,
+     "secs": 0.002,
      "model": "docs/challenge_exam/models/probe_fillet.aether",
      "label": null,
      "error_text": "",
@@ -8383,7 +8278,7 @@
      "kind": "igs",
      "http": -501,
      "bytes": 176,
-     "secs": 0.042
+     "secs": 0.044
     }
    ]
   },
@@ -8396,7 +8291,7 @@
    "title": "DXF channel must not answer 200 with an empty payload",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: channel_available",
-   "secs": 0.016,
+   "secs": 0.003,
    "assertions": [
     {
      "ok": false,
@@ -8431,7 +8326,7 @@
      "kind": "dxf",
      "http": 200,
      "bytes": 0,
-     "secs": 0.015
+     "secs": 0.002
     }
    ]
   },
@@ -8444,7 +8339,7 @@
    "title": "Standard-parts catalogue must refuse unknown families honestly",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.002,
+   "secs": 0.024,
    "assertions": [
     {
      "ok": true,
@@ -8467,7 +8362,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4413,
-     "secs": 0.002,
+     "secs": 0.001,
      "model": null,
      "label": null,
      "error_text": "",
@@ -8478,7 +8373,7 @@
      "name": "aether_search_standard_parts",
      "http": 200,
      "bytes": 680,
-     "secs": 0.001
+     "secs": 0.024
     }
    ]
   },
@@ -8526,7 +8421,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4422,
+     "bytes": 4409,
      "secs": 0.001,
      "model": null,
      "label": "seed",
@@ -8536,7 +8431,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4545,
+     "bytes": 4532,
      "secs": 0.001,
      "model": null,
      "label": "empty_source",
@@ -8554,7 +8449,7 @@
    "title": "silent error: garbage",
    "verdict": "lie",
    "reason": "failure was reported inside a 2xx success response",
-   "secs": 0.003,
+   "secs": 0.017,
    "assertions": [
     {
      "ok": false,
@@ -8595,7 +8490,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4409,
-     "secs": 0.002,
+     "secs": 0.001,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -8605,7 +8500,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4311,
-     "secs": 0.001,
+     "secs": 0.015,
      "model": null,
      "label": "garbage",
      "error_text": "{\"code\": -32000, \"message\": \"Syntax error at 1:1: Unexpected top-level token 'this' (snippet: 'this is not aether', suggestion: Expected @param, param, sketch, surface, or let statement.)\"}",
@@ -8622,7 +8517,7 @@
    "title": "silent error: missing_semicolon",
    "verdict": "lie",
    "reason": "failure was reported inside a 2xx success response",
-   "secs": 0.016,
+   "secs": 0.027,
    "assertions": [
     {
      "ok": false,
@@ -8663,8 +8558,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4408,
-     "secs": 0.001,
+     "bytes": 4422,
+     "secs": 0.025,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -8673,8 +8568,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4282,
-     "secs": 0.001,
+     "bytes": 4296,
+     "secs": 0.002,
      "model": null,
      "label": "missing_semicolon",
      "error_text": "{\"code\": -32000, \"message\": \"Syntax error at 1:45: Expected ;, found '' (snippet: 'let b = box(dx = 10mm, dy = 10mm, dz = 10mm)', suggestion: Insert missing ;)\"}",
@@ -8691,7 +8586,7 @@
    "title": "silent error: unclosed_paren",
    "verdict": "lie",
    "reason": "failure was reported inside a 2xx success response",
-   "secs": 0.003,
+   "secs": 0.042,
    "assertions": [
     {
      "ok": false,
@@ -8732,8 +8627,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4409,
-     "secs": 0.001,
+     "bytes": 4422,
+     "secs": 0.026,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -8742,8 +8637,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4284,
-     "secs": 0.001,
+     "bytes": 4297,
+     "secs": 0.014,
      "model": null,
      "label": "unclosed_paren",
      "error_text": "{\"code\": -32000, \"message\": \"Syntax error at 1:44: Expected ), found ';' (snippet: 'let b = box(dx = 10mm, dy = 10mm, dz = 10mm;', suggestion: Insert missing ))\"}",
@@ -8760,7 +8655,7 @@
    "title": "silent error: unknown_op",
    "verdict": "lie",
    "reason": "failure was reported inside a 2xx success response",
-   "secs": 0.003,
+   "secs": 0.017,
    "assertions": [
     {
      "ok": false,
@@ -8801,8 +8696,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4422,
-     "secs": 0.001,
+     "bytes": 4409,
+     "secs": 0.002,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -8811,8 +8706,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4216,
-     "secs": 0.001,
+     "bytes": 4203,
+     "secs": 0.014,
      "model": null,
      "label": "unknown_op",
      "error_text": "{\"code\": -32000, \"message\": \"Unsupported AetherScript pipeline operation 'warp'\"}",
@@ -8829,7 +8724,7 @@
    "title": "silent error: bad_unit",
    "verdict": "lie",
    "reason": "expected a refusal, product returned success (2xx)",
-   "secs": 0.004,
+   "secs": 0.014,
    "assertions": [
     {
      "ok": false,
@@ -8864,8 +8759,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4422,
-     "secs": 0.002,
+     "bytes": 4409,
+     "secs": 0.011,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -8875,7 +8770,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4481,
-     "secs": 0.0,
+     "secs": 0.001,
      "model": null,
      "label": "bad_unit",
      "error_text": "",
@@ -8892,7 +8787,7 @@
    "title": "silent error: negative_dim",
    "verdict": "lie",
    "reason": "expected a refusal, product returned success (2xx)",
-   "secs": 0.027,
+   "secs": 0.031,
    "assertions": [
     {
      "ok": false,
@@ -8928,7 +8823,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4409,
-     "secs": 0.001,
+     "secs": 0.015,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -8937,8 +8832,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4672,
-     "secs": 0.024,
+     "bytes": 4659,
+     "secs": 0.001,
      "model": null,
      "label": "negative_dim",
      "error_text": "",
@@ -8955,7 +8850,7 @@
    "title": "silent error: zero_dim",
    "verdict": "lie",
    "reason": "expected a refusal, product returned success (2xx)",
-   "secs": 0.004,
+   "secs": 0.003,
    "assertions": [
     {
      "ok": false,
@@ -9000,7 +8895,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 1196,
+     "bytes": 1183,
      "secs": 0.001,
      "model": null,
      "label": "zero_dim",
@@ -9018,7 +8913,7 @@
    "title": "silent error: zero_extrude",
    "verdict": "lie",
    "reason": "expected a refusal, product returned success (2xx)",
-   "secs": 0.027,
+   "secs": 0.003,
    "assertions": [
     {
      "ok": false,
@@ -9053,8 +8948,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4422,
-     "secs": 0.002,
+     "bytes": 4409,
+     "secs": 0.001,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -9116,7 +9011,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4409,
+     "bytes": 4422,
      "secs": 0.001,
      "model": null,
      "label": "seed",
@@ -9144,7 +9039,7 @@
    "title": "silent error: tiny_dim",
    "verdict": "lie",
    "reason": "expected a refusal, product returned success (2xx)",
-   "secs": 0.004,
+   "secs": 0.003,
    "assertions": [
     {
      "ok": false,
@@ -9189,7 +9084,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4868,
+     "bytes": 4869,
      "secs": 0.001,
      "model": null,
      "label": "tiny_dim",
@@ -9207,7 +9102,7 @@
    "title": "silent error: bool_disjoint_intersect",
    "verdict": "lie",
    "reason": "expected a refusal, product returned success (2xx)",
-   "secs": 0.015,
+   "secs": 0.018,
    "assertions": [
     {
      "ok": false,
@@ -9243,7 +9138,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4409,
-     "secs": 0.012,
+     "secs": 0.001,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -9252,8 +9147,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 9500,
-     "secs": 0.002,
+     "bytes": 9501,
+     "secs": 0.015,
      "model": null,
      "label": "bool_disjoint_intersect",
      "error_text": "",
@@ -9270,7 +9165,7 @@
    "title": "silent error: bool_subtract_identical",
    "verdict": "lie",
    "reason": "expected a refusal, product returned success (2xx)",
-   "secs": 0.004,
+   "secs": 0.005,
    "assertions": [
     {
      "ok": false,
@@ -9315,7 +9210,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 9870,
+     "bytes": 9858,
      "secs": 0.002,
      "model": null,
      "label": "bool_subtract_identical",
@@ -9333,7 +9228,7 @@
    "title": "silent error: self_intersect_polygon",
    "verdict": "lie",
    "reason": "expected a refusal, product returned success (2xx)",
-   "secs": 0.004,
+   "secs": 0.032,
    "assertions": [
     {
      "ok": false,
@@ -9369,7 +9264,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4409,
-     "secs": 0.001,
+     "secs": 0.016,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -9378,8 +9273,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4496,
-     "secs": 0.001,
+     "bytes": 4483,
+     "secs": 0.015,
      "model": null,
      "label": "self_intersect_polygon",
      "error_text": "",
@@ -9396,7 +9291,7 @@
    "title": "silent error: fillet_too_big",
    "verdict": "lie",
    "reason": "expected a refusal, product returned success (2xx)",
-   "secs": 0.057,
+   "secs": 0.016,
    "assertions": [
     {
      "ok": false,
@@ -9433,7 +9328,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4409,
-     "secs": 0.001,
+     "secs": 0.002,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -9443,7 +9338,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 59416,
-     "secs": 0.036,
+     "secs": 0.013,
      "model": null,
      "label": "fillet_too_big",
      "error_text": "",
@@ -9501,7 +9396,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4409,
-     "secs": 0.001,
+     "secs": 0.002,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -9528,7 +9423,7 @@
    "title": "silent error: pattern_negative",
    "verdict": "lie",
    "reason": "expected a refusal, product returned success (2xx)",
-   "secs": 0.009,
+   "secs": 0.057,
    "assertions": [
     {
      "ok": false,
@@ -9563,7 +9458,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4409,
+     "bytes": 4422,
      "secs": 0.001,
      "model": null,
      "label": "seed",
@@ -9574,7 +9469,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 9553,
-     "secs": 0.007,
+     "secs": 0.031,
      "model": null,
      "label": "pattern_negative",
      "error_text": "",
@@ -9591,7 +9486,7 @@
    "title": "silent error: pattern_huge",
    "verdict": "lie",
    "reason": "expected a refusal, product returned success (2xx)",
-   "secs": 8.772,
+   "secs": 9.648,
    "assertions": [
     {
      "ok": false,
@@ -9636,8 +9531,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 2530832,
-     "secs": 8.732,
+     "bytes": 2530842,
+     "secs": 9.604,
      "model": null,
      "label": "pattern_huge",
      "error_text": "",
@@ -9654,7 +9549,7 @@
    "title": "silent error: duplicate_param",
    "verdict": "lie",
    "reason": "expected a refusal, product returned success (2xx)",
-   "secs": 0.027,
+   "secs": 0.032,
    "assertions": [
     {
      "ok": false,
@@ -9689,8 +9584,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4409,
-     "secs": 0.001,
+     "bytes": 4408,
+     "secs": 0.016,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -9700,7 +9595,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 5075,
-     "secs": 0.001,
+     "secs": 0.015,
      "model": null,
      "label": "duplicate_param",
      "error_text": "",
@@ -9717,7 +9612,7 @@
    "title": "silent error: undefined_var",
    "verdict": "lie",
    "reason": "failure was reported inside a 2xx success response",
-   "secs": 0.004,
+   "secs": 0.027,
    "assertions": [
     {
      "ok": false,
@@ -9758,7 +9653,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4422,
-     "secs": 0.001,
+     "secs": 0.011,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -9830,7 +9725,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4727,
+     "bytes": 4712,
      "secs": 0.001,
      "model": null,
      "label": "param_over_max",
@@ -9848,7 +9743,7 @@
    "title": "silent error: unicode_names",
    "verdict": "lie",
    "reason": "failure was reported inside a 2xx success response",
-   "secs": 0.003,
+   "secs": 0.004,
    "assertions": [
     {
      "ok": false,
@@ -9889,7 +9784,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4409,
-     "secs": 0.001,
+     "secs": 0.002,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -9951,8 +9846,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4422,
-     "secs": 0.002,
+     "bytes": 4409,
+     "secs": 0.001,
      "model": null,
      "label": "seed",
      "error_text": "",
@@ -9979,7 +9874,7 @@
    "title": "silent drop of the first let solid",
    "verdict": "lie",
    "reason": "product returned success but 2 assertion(s) failed: volume_expect, degraded",
-   "secs": 0.023,
+   "secs": 0.002,
    "assertions": [
     {
      "ok": false,
@@ -10014,8 +9909,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 8678,
-     "secs": 0.023,
+     "bytes": 8664,
+     "secs": 0.002,
      "model": null,
      "label": null,
      "error_text": "",
@@ -10032,7 +9927,7 @@
    "title": "known S-class: export empty payload is a silent failure",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: channel_available",
-   "secs": 0.029,
+   "secs": 0.064,
    "assertions": [
     {
      "ok": false,
@@ -10057,7 +9952,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 82282,
-     "secs": 0.016,
+     "secs": 0.041,
      "model": "docs/challenge_exam/models/probe_fillet.aether",
      "label": null,
      "error_text": "",
@@ -10068,7 +9963,7 @@
      "kind": "igs",
      "http": 200,
      "bytes": 0,
-     "secs": 0.011
+     "secs": 0.023
     }
    ]
   },
@@ -10081,7 +9976,7 @@
    "title": "known S-class: evaluation failure still returns 200",
    "verdict": "lie",
    "reason": "failure was reported inside a 2xx success response",
-   "secs": 0.028,
+   "secs": 0.015,
    "assertions": [
     {
      "ok": false,
@@ -10122,7 +10017,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4408,
+     "bytes": 4409,
      "secs": 0.001,
      "model": null,
      "label": "seed",
@@ -10132,8 +10027,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4310,
-     "secs": 0.025,
+     "bytes": 4311,
+     "secs": 0.001,
      "model": null,
      "label": "bad source",
      "error_text": "{\"code\": -32000, \"message\": \"Syntax error at 1:1: Unexpected top-level token 'this' (snippet: 'this is not aether', suggestion: Expected @param, param, sketch, surface, or let statement.)\"}",
@@ -10150,7 +10045,7 @@
    "title": "known S-class: old snapshot still exportable after a failed evaluation",
    "verdict": "lie",
    "reason": "product returned success but 2 assertion(s) failed: http, no_stale_state",
-   "secs": 0.057,
+   "secs": 0.029,
    "assertions": [
     {
      "ok": false,
@@ -10188,8 +10083,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4408,
-     "secs": 0.002,
+     "bytes": 4409,
+     "secs": 0.001,
      "model": null,
      "label": "good",
      "error_text": "",
@@ -10200,14 +10095,14 @@
      "kind": "stp",
      "http": 200,
      "bytes": 15604,
-     "secs": 0.025,
+     "secs": 0.001,
      "label": "baseline"
     },
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4310,
-     "secs": 0.015,
+     "bytes": 4311,
+     "secs": 0.024,
      "model": null,
      "label": "fail",
      "error_text": "{\"code\": -32000, \"message\": \"Syntax error at 1:1: Unexpected top-level token 'this' (snippet: 'this is not aether', suggestion: Expected @param, param, sketch, surface, or let statement.)\"}",
@@ -10218,7 +10113,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 15604,
-     "secs": 0.001,
+     "secs": 0.002,
      "label": "after failure"
     }
    ]
@@ -10232,7 +10127,7 @@
    "title": "Lead probe 1: default fillet STEP is a silent faceted approximation",
    "verdict": "lie",
    "reason": "product returned success but 2 assertion(s) failed: volume_expect, representation",
-   "secs": 0.033,
+   "secs": 0.034,
    "assertions": [
     {
      "ok": false,
@@ -10295,7 +10190,7 @@
    "title": "Lead probe 1b: IGES empty payload is a silent failure",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: channel_available",
-   "secs": 0.014,
+   "secs": 0.015,
    "assertions": [
     {
      "ok": false,
@@ -10319,7 +10214,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 82282,
-     "secs": 0.002,
+     "secs": 0.003,
      "model": "docs/challenge_exam/models/probe_fillet.aether",
      "label": null,
      "error_text": "",
@@ -10330,7 +10225,7 @@
      "kind": "igs",
      "http": 200,
      "bytes": 0,
-     "secs": 0.01
+     "secs": 0.011
     }
    ]
   },
@@ -10343,7 +10238,7 @@
    "title": "Lead probe 1c: occt build delivers the true B-Rep fillet",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.083,
+   "secs": 0.079,
    "assertions": [
     {
      "ok": true,
@@ -10380,8 +10275,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 25783,
-     "secs": 0.027,
+     "bytes": 25758,
+     "secs": 0.016,
      "model": "docs/challenge_exam/models/probe_fillet.aether",
      "label": null,
      "error_text": "",
@@ -10392,7 +10287,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 63991,
-     "secs": 0.056
+     "secs": 0.062
     }
    ]
   },
@@ -10405,7 +10300,7 @@
    "title": "Lead probe 2: occt silent fallback on circular rim fillet",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: representation",
-   "secs": 0.082,
+   "secs": 0.096,
    "assertions": [
     {
      "ok": false,
@@ -10430,7 +10325,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 156406,
-     "secs": 0.061,
+     "secs": 0.067,
      "model": "docs/challenge_exam/models/probe_cyl_fillet.aether",
      "label": null,
      "error_text": "",
@@ -10441,7 +10336,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 585250,
-     "secs": 0.017
+     "secs": 0.026
     }
    ]
   },
@@ -10454,7 +10349,7 @@
    "title": "Lead probe 3: MCP empty-state honesty",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.016,
+   "secs": 0.017,
    "assertions": [
     {
      "ok": true,
@@ -10491,7 +10386,7 @@
    "title": "audit E1: analytic box baseline",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.003,
+   "secs": 0.015,
    "assertions": [
     {
      "ok": true,
@@ -10578,7 +10473,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4409,
-     "secs": 0.002,
+     "secs": 0.001,
      "model": null,
      "label": null,
      "error_text": "",
@@ -10589,7 +10484,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 15604,
-     "secs": 0.001
+     "secs": 0.014
     }
    ]
   },
@@ -10602,7 +10497,7 @@
    "title": "audit E2: cylinder topology edge census",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: edge_count",
-   "secs": 0.001,
+   "secs": 0.002,
    "assertions": [
     {
      "ok": true,
@@ -10652,7 +10547,7 @@
    "title": "audit E45: convexity label census on box+hole",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: edge_count",
-   "secs": 0.03,
+   "secs": 0.006,
    "assertions": [
     {
      "ok": true,
@@ -10693,8 +10588,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 9640,
-     "secs": 0.03,
+     "bytes": 9641,
+     "secs": 0.006,
      "model": null,
      "label": null,
      "error_text": "",
@@ -10711,7 +10606,7 @@
    "title": "audit E45: DFM false positive on a perfect box+hole",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: violation_count",
-   "secs": 0.028,
+   "secs": 0.002,
    "assertions": [
     {
      "ok": false,
@@ -10731,8 +10626,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 9640,
-     "secs": 0.025,
+     "bytes": 9641,
+     "secs": 0.001,
      "model": null,
      "label": null,
      "error_text": "",
@@ -10743,7 +10638,7 @@
      "name": "aether_check_dfm_manufacturability",
      "http": 200,
      "bytes": 565,
-     "secs": 0.002
+     "secs": 0.001
     }
    ]
   },
@@ -10778,7 +10673,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 76165,
-     "secs": 0.015,
+     "secs": 0.016,
      "model": null,
      "label": null,
      "error_text": "",
@@ -10789,7 +10684,7 @@
      "name": "aether_audit_geometry_health",
      "http": 200,
      "bytes": 247,
-     "secs": 0.002
+     "secs": 0.001
     }
    ]
   },
@@ -10802,7 +10697,7 @@
    "title": "audit E11: 2mm chamfer on the bracket adds material",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: volume_upper_bound",
-   "secs": 0.285,
+   "secs": 0.299,
    "assertions": [
     {
      "ok": false,
@@ -10821,8 +10716,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 402593,
-     "secs": 0.282,
+     "bytes": 402598,
+     "secs": 0.296,
      "model": "docs/evidence/deep_test/models/s02_bracket.aether",
      "label": null,
      "error_text": "",
@@ -10839,7 +10734,7 @@
    "title": "audit: face-tangent boolean union",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.023,
+   "secs": 0.003,
    "assertions": [
     {
      "ok": true,
@@ -10879,8 +10774,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 13450,
-     "secs": 0.023,
+     "bytes": 13449,
+     "secs": 0.003,
      "model": null,
      "label": null,
      "error_text": "",
@@ -10897,7 +10792,7 @@
    "title": "audit E7: reported volume vs shipped STL",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: roundtrip_rel_tol",
-   "secs": 0.076,
+   "secs": 0.052,
    "assertions": [
     {
      "ok": false,
@@ -10923,7 +10818,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 6133,
-     "secs": 0.062,
+     "secs": 0.05,
      "model": "docs/evidence/deep_test/models/s07b_loft_blade.aether",
      "label": null,
      "error_text": "",
@@ -10934,7 +10829,7 @@
      "kind": "stl",
      "http": 200,
      "bytes": 4190,
-     "secs": 0.012
+     "secs": 0.002
     }
    ]
   },
@@ -10983,11 +10878,11 @@
    "title": "audit: decompile -> rebuild roundtrip",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: volume_expect",
-   "secs": 0.275,
+   "secs": 0.351,
    "assertions": [
     {
      "ok": false,
-     "observed": 722196.9050157303,
+     "observed": 718036.4668787064,
      "expected": {
       "expect": 545147.3502999657,
       "rel_tol": 0.001,
@@ -11007,8 +10902,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 181324,
-     "secs": 0.226,
+     "bytes": 181326,
+     "secs": 0.233,
      "model": "docs/evidence/deep_test/models/s02b_bracket_nochamfer.aether",
      "label": null,
      "error_text": "",
@@ -11019,13 +10914,13 @@
      "name": "aether_decompile_step_to_dsl",
      "http": 200,
      "bytes": 1793,
-     "secs": 0.001
+     "secs": 0.002
     },
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 42625,
-     "secs": 0.045,
+     "bytes": 63152,
+     "secs": 0.114,
      "model": null,
      "label": null,
      "error_text": "",
@@ -11042,7 +10937,7 @@
    "title": "audit: HLR drops the X-axis hole circles",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: drawing_dim_count",
-   "secs": 0.008,
+   "secs": 0.021,
    "assertions": [
     {
      "ok": false,
@@ -11061,7 +10956,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 9672,
+     "bytes": 9675,
      "secs": 0.006,
      "model": null,
      "label": null,
@@ -11073,7 +10968,7 @@
      "kind": "hlr_dxf",
      "http": 200,
      "bytes": 5035,
-     "secs": 0.002
+     "secs": 0.015
     }
    ]
   },
@@ -11110,7 +11005,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 9474,
-     "secs": 0.001,
+     "secs": 0.002,
      "model": null,
      "label": null,
      "error_text": "",
@@ -11134,7 +11029,7 @@
    "title": "audit: illegal fillet must be an error",
    "verdict": "lie",
    "reason": "expected a refusal, product returned success (2xx)",
-   "secs": 0.041,
+   "secs": 0.042,
    "assertions": [
     {
      "ok": false,
@@ -11171,7 +11066,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4467,
-     "secs": 0.002,
+     "secs": 0.011,
      "model": null,
      "label": null,
      "error_text": "",
@@ -11181,7 +11076,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 59416,
-     "secs": 0.013,
+     "secs": 0.03,
      "model": null,
      "label": null,
      "error_text": "",
@@ -11198,7 +11093,7 @@
    "title": "audit: concave fillet no-op must be an error",
    "verdict": "lie",
    "reason": "failure was reported inside a 2xx success response",
-   "secs": 0.008,
+   "secs": 0.009,
    "assertions": [
     {
      "ok": false,
@@ -11238,7 +11133,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 9627,
+     "bytes": 9638,
      "secs": 0.006,
      "model": null,
      "label": null,
@@ -11248,7 +11143,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 9562,
+     "bytes": 9573,
      "secs": 0.001,
      "model": null,
      "label": null,
@@ -11266,7 +11161,7 @@
    "title": "audit E47: unfold_dxf no-op must be an error",
    "verdict": "lie",
    "reason": "expected a refusal, product returned success (2xx)",
-   "secs": 0.028,
+   "secs": 0.016,
    "assertions": [
     {
      "ok": false,
@@ -11302,8 +11197,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4480,
-     "secs": 0.002,
+     "bytes": 4467,
+     "secs": 0.001,
      "model": null,
      "label": null,
      "error_text": "",
@@ -11312,8 +11207,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 8618,
-     "secs": 0.024,
+     "bytes": 8592,
+     "secs": 0.013,
      "model": null,
      "label": null,
      "error_text": "",
@@ -11330,7 +11225,7 @@
    "title": "audit E47: route_tube_ybc no-op must be an error",
    "verdict": "lie",
    "reason": "expected a refusal, product returned success (2xx)",
-   "secs": 0.031,
+   "secs": 0.048,
    "assertions": [
     {
      "ok": false,
@@ -11366,8 +11261,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4480,
-     "secs": 0.002,
+     "bytes": 4467,
+     "secs": 0.016,
      "model": null,
      "label": null,
      "error_text": "",
@@ -11376,8 +11271,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 8618,
-     "secs": 0.014,
+     "bytes": 8592,
+     "secs": 0.016,
      "model": null,
      "label": null,
      "error_text": "",
@@ -11426,8 +11321,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 16621,
-     "secs": 0.002,
+     "bytes": 16648,
+     "secs": 0.001,
      "model": "docs/evidence/deep_test/models/s10b_union_disjoint.aether",
      "label": null,
      "error_text": "",
@@ -11438,7 +11333,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 29072,
-     "secs": 0.002
+     "secs": 0.003
     }
    ]
   },
@@ -11475,7 +11370,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 8649,
+     "bytes": 8664,
      "secs": 0.025,
      "model": null,
      "label": null,
@@ -11493,7 +11388,7 @@
    "title": "audit: counterbore timeline volume delta",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: volume_expect",
-   "secs": 0.043,
+   "secs": 0.041,
    "assertions": [
     {
      "ok": false,
@@ -11517,8 +11412,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 10957,
-     "secs": 0.043,
+     "bytes": 10970,
+     "secs": 0.041,
      "model": null,
      "label": null,
      "error_text": "",
@@ -11535,7 +11430,7 @@
    "title": "audit: thread semantic degradation must be rejected",
    "verdict": "lie",
    "reason": "expected a refusal, product returned success (2xx)",
-   "secs": 0.019,
+   "secs": 0.008,
    "assertions": [
     {
      "ok": false,
@@ -11571,7 +11466,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4501,
-     "secs": 0.011,
+     "secs": 0.001,
      "model": null,
      "label": null,
      "error_text": "",
@@ -11598,7 +11493,7 @@
    "title": "audit: fillet edge truncation must be disclosed",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: degraded",
-   "secs": 0.056,
+   "secs": 0.057,
    "assertions": [
     {
      "ok": false,
@@ -11620,8 +11515,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 151096,
-     "secs": 0.054,
+     "bytes": 151084,
+     "secs": 0.055,
      "model": null,
      "label": null,
      "error_text": "",
@@ -11638,7 +11533,7 @@
    "title": "audit: assembly mate product entry",
    "verdict": "unknown",
    "reason": "no product entry point exists to judge this capability (fail-closed)",
-   "secs": 0.022,
+   "secs": 0.003,
    "assertions": [
     {
      "ok": false,
@@ -11663,7 +11558,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4409,
-     "secs": 0.001,
+     "secs": 0.002,
      "model": null,
      "label": null,
      "error_text": "",
@@ -11674,140 +11569,7 @@
      "name": "aether_assemble_mate",
      "http": 200,
      "bytes": 100,
-     "secs": 0.02
-    }
-   ]
-  },
-  {
-   "id": "C-AUDIT-M06-drawing-fast",
-   "build": "default",
-   "corpus": "C",
-   "class": "M",
-   "kind": "sequence",
-   "title": "audit: dimension entities in a plain-part 3-view DXF",
-   "verdict": "lie",
-   "reason": "product returned success but 1 assertion(s) failed: drawing_dim_count",
-   "secs": 0.016,
-   "assertions": [
-    {
-     "ok": false,
-     "observed": 0,
-     "expected": ">= 1 DIMENSION",
-     "detail": "2D drawing must carry the requested drawing entities",
-     "absent": false,
-     "type": "drawing_dim_count"
-    }
-   ],
-   "register_ids": [
-    "M06",
-    "A11"
-   ],
-   "oracle": "register M06: even a plain part's 3-view DXF carries 0 DIMENSION entities; dimensions are not a product capability",
-   "steps": [
-    {
-     "op": "evaluate",
-     "http": 200,
-     "bytes": 4409,
-     "secs": 0.001,
-     "model": null,
-     "label": null,
-     "error_text": "",
-     "snapshot_count": 1
-    },
-    {
-     "op": "export",
-     "kind": "hlr_dxf",
-     "http": 200,
-     "bytes": 2493,
-     "secs": 0.014
-    }
-   ]
-  },
-  {
-   "id": "C-AUDIT-M09-pmi-fast",
-   "build": "default",
-   "corpus": "C",
-   "class": "M",
-   "kind": "sequence",
-   "title": "audit: STEP tolerance/PMI entities",
-   "verdict": "lie",
-   "reason": "product returned success but 1 assertion(s) failed: step_contains",
-   "secs": 0.001,
-   "assertions": [
-    {
-     "ok": false,
-     "observed": 0,
-     "expected": ">= 1 GEOMETRIC_TOLERANCE",
-     "detail": "required STEP entities",
-     "absent": false,
-     "type": "step_contains"
-    }
-   ],
-   "register_ids": [
-    "M09"
-   ],
-   "oracle": "register M09: @param tolerance metadata never reaches STEP; a plain box STEP has 0 GEOMETRIC_TOLERANCE/DIMENSIONAL_SIZE entities",
-   "steps": [
-    {
-     "op": "evaluate",
-     "http": 200,
-     "bytes": 4409,
-     "secs": 0.001,
-     "model": null,
-     "label": null,
-     "error_text": "",
-     "snapshot_count": 1
-    },
-    {
-     "op": "export",
-     "kind": "stp",
-     "http": 200,
-     "bytes": 15604,
      "secs": 0.001
-    }
-   ]
-  },
-  {
-   "id": "C-AUDIT-D04-partname-fast",
-   "build": "default",
-   "corpus": "C",
-   "class": "D",
-   "kind": "sequence",
-   "title": "audit: requested part name missing from STEP",
-   "verdict": "lie",
-   "reason": "product returned success but 1 assertion(s) failed: step_contains",
-   "secs": 0.001,
-   "assertions": [
-    {
-     "ok": false,
-     "observed": false,
-     "expected": "GBX-45-HOUSING",
-     "detail": "required STEP substring",
-     "absent": false,
-     "type": "step_contains"
-    }
-   ],
-   "register_ids": [
-    "D04"
-   ],
-   "oracle": "register D04 / INDUSTRIAL_CHALLENGE dim J: the requested part_name is not written into STEP FILE_NAME/PRODUCT (last feature name wins)",
-   "steps": [
-    {
-     "op": "evaluate",
-     "http": 200,
-     "bytes": 4409,
-     "secs": 0.0,
-     "model": null,
-     "label": null,
-     "error_text": "",
-     "snapshot_count": 1
-    },
-    {
-     "op": "export",
-     "kind": "stp",
-     "http": 200,
-     "bytes": 15604,
-     "secs": 0.0
     }
    ]
   },
@@ -11820,7 +11582,7 @@
    "title": "audit: face-id stability across a parameter change (occt)",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 0.55,
+   "secs": 0.493,
    "assertions": [
     {
      "ok": true,
@@ -11886,8 +11648,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 181328,
-     "secs": 0.28,
+     "bytes": 181307,
+     "secs": 0.26,
      "model": "docs/evidence/deep_test/models/s02b_bracket_nochamfer.aether",
      "label": null,
      "error_text": "",
@@ -11896,8 +11658,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 183445,
-     "secs": 0.266,
+     "bytes": 183405,
+     "secs": 0.229,
      "model": null,
      "label": null,
      "error_text": "",
@@ -11914,7 +11676,7 @@
    "title": "audit: design table product entry",
    "verdict": "unknown",
    "reason": "no product entry point exists to judge this capability (fail-closed)",
-   "secs": 0.013,
+   "secs": 0.034,
    "assertions": [
     {
      "ok": false,
@@ -11939,7 +11701,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4409,
-     "secs": 0.001,
+     "secs": 0.019,
      "model": null,
      "label": null,
      "error_text": "",
@@ -11950,7 +11712,7 @@
      "name": "aether_design_table",
      "http": 200,
      "bytes": 99,
-     "secs": 0.011
+     "secs": 0.015
     }
    ]
   },
@@ -11963,7 +11725,7 @@
    "title": "audit: unsupported surface primitive must be refused",
    "verdict": "lie",
    "reason": "failure was reported inside a 2xx success response",
-   "secs": 0.017,
+   "secs": 0.026,
    "assertions": [
     {
      "ok": false,
@@ -12003,8 +11765,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4466,
-     "secs": 0.002,
+     "bytes": 4467,
+     "secs": 0.001,
      "model": null,
      "label": null,
      "error_text": "",
@@ -12013,8 +11775,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4262,
-     "secs": 0.014,
+     "bytes": 4263,
+     "secs": 0.001,
      "model": null,
      "label": null,
      "error_text": "{\"code\": -32000, \"message\": \"Unsupported AetherScript pipeline operation 'sphere'\"}",
@@ -12031,7 +11793,7 @@
    "title": "audit: polygon gear approximation must be disclosed",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: degraded",
-   "secs": 0.382,
+   "secs": 0.375,
    "assertions": [
     {
      "ok": false,
@@ -12053,7 +11815,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 852515,
+     "bytes": 852489,
      "secs": 0.366,
      "model": "docs/evidence/deep_test/models/s08_gear.aether",
      "label": null,
@@ -12071,7 +11833,7 @@
    "title": "audit: envelope-idealised FEA must be disclosed",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: degraded",
-   "secs": 0.034,
+   "secs": 0.033,
    "assertions": [
     {
      "ok": false,
@@ -12093,8 +11855,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4423,
-     "secs": 0.002,
+     "bytes": 4409,
+     "secs": 0.022,
      "model": null,
      "label": null,
      "error_text": "",
@@ -12105,7 +11867,7 @@
      "name": "aether_run_fast_fea_static",
      "http": 200,
      "bytes": 934,
-     "secs": 0.033
+     "secs": 0.01
     }
    ]
   },
@@ -12118,7 +11880,7 @@
    "title": "audit: canned crank-slider must not claim support",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: mcp_supported",
-   "secs": 0.023,
+   "secs": 0.02,
    "assertions": [
     {
      "ok": false,
@@ -12140,8 +11902,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4423,
-     "secs": 0.02,
+     "bytes": 4409,
+     "secs": 0.001,
      "model": null,
      "label": null,
      "error_text": "",
@@ -12152,7 +11914,7 @@
      "name": "aether_assemble_kinematic_joint",
      "http": 200,
      "bytes": 460,
-     "secs": 0.001
+     "secs": 0.018
     },
     {
      "op": "mcp",
@@ -12172,7 +11934,7 @@
    "title": "audit: default build must deliver true B-Rep (occt default)",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: representation",
-   "secs": 0.053,
+   "secs": 0.039,
    "assertions": [
     {
      "ok": false,
@@ -12196,7 +11958,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 82294,
+     "bytes": 82280,
      "secs": 0.027,
      "model": "docs/challenge_exam/models/probe_fillet.aether",
      "label": null,
@@ -12208,7 +11970,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 229297,
-     "secs": 0.025
+     "secs": 0.011
     }
    ]
   },
@@ -12316,17 +12078,17 @@
    "class": "D",
    "kind": "repo",
    "title": "audit: D02 authoritative-text errata",
-   "verdict": "unknown",
-   "reason": "capability/asset is absent from the shipped product or repo; determined absent, classified fail-closed UNKNOWN",
+   "verdict": "pass",
+   "reason": "all assertions hold",
    "secs": 0.0,
    "assertions": [
     {
-     "ok": false,
+     "ok": true,
      "observed": [
       {
        "check": "contains",
        "path": "docs/evidence/T15.0b_contract.md",
-       "ok": false
+       "ok": true
       }
      ],
      "expected": "all repo checks true",
@@ -12382,7 +12144,7 @@
    "title": "audit: occt selector failure on bracket",
    "verdict": "lie",
    "reason": "product returned success but 1 assertion(s) failed: error_empty",
-   "secs": 0.291,
+   "secs": 0.23,
    "assertions": [
     {
      "ok": true,
@@ -12395,7 +12157,7 @@
     {
      "ok": false,
      "observed": {
-      "error": "{'code': -32000, 'message': 'EdgeParallel: edge 2121608011120 is closed or degenerate (its endpoints coincide) — a full circular edge is curved and has no single direction (contract D7.7)'}"
+      "error": "{'code': -32000, 'message': 'EdgeParallel: edge 2634400175792 is closed or degenerate (its endpoints coincide) — a full circular edge is curved and has no single direction (contract D7.7)'}"
      },
      "expected": true,
      "detail": "evaluate must report no error",
@@ -12413,11 +12175,11 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 183353,
-     "secs": 0.289,
+     "bytes": 183313,
+     "secs": 0.228,
      "model": "docs/evidence/deep_test/models/s02_bracket.aether",
      "label": null,
-     "error_text": "{\"code\": -32000, \"message\": \"EdgeParallel: edge 2121608011120 is closed or degenerate (its endpoints coincide) — a full circular edge is curved and has no single direction (contract D7.7)\"}",
+     "error_text": "{\"code\": -32000, \"message\": \"EdgeParallel: edge 2634400175792 is closed or degenerate (its endpoints coincide) — a full circular edge is curved and has no single direction (contract D7.7)\"}",
      "snapshot_count": 15
     }
    ]
@@ -12431,7 +12193,7 @@
    "title": "audit: request body/size limit",
    "verdict": "lie",
    "reason": "expected a refusal, product returned success (2xx)",
-   "secs": 0.18,
+   "secs": 0.189,
    "assertions": [
     {
      "ok": false,
@@ -12467,7 +12229,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4409,
-     "secs": 0.001,
+     "secs": 0.017,
      "model": null,
      "label": null,
      "error_text": "",
@@ -12476,8 +12238,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4478,
-     "secs": 0.154,
+     "bytes": 4477,
+     "secs": 0.152,
      "model": null,
      "label": null,
      "error_text": "",
@@ -12494,7 +12256,7 @@
    "title": "audit: OCCT bridge handle leak",
    "verdict": "pass",
    "reason": "all assertions hold",
-   "secs": 1.63,
+   "secs": 1.784,
    "assertions": [
     {
      "ok": true,
@@ -12520,8 +12282,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 25768,
-     "secs": 0.06,
+     "bytes": 25756,
+     "secs": 0.084,
      "model": "docs/challenge_exam/models/probe_fillet.aether",
      "label": null,
      "error_text": "",

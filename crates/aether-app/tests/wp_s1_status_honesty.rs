@@ -49,7 +49,10 @@ fn assert_refusal(label: &str, response: (u16, &'static str, Vec<u8>)) -> Value 
         head_of(&body, 240)
     );
     assert_eq!(content_type, "application/json", "{label} refusal must be JSON");
-    assert!(!body.is_empty(), "{label} refusal must carry a reason, not an empty body");
+    assert!(
+        !body.is_empty(),
+        "{label} refusal must carry a reason, not an empty body"
+    );
     let payload: Value = serde_json::from_slice(&body).unwrap_or_else(|error| {
         panic!(
             "{label} refusal must be a JSON object, got {:?} ({error})",
@@ -57,10 +60,7 @@ fn assert_refusal(label: &str, response: (u16, &'static str, Vec<u8>)) -> Value 
         )
     });
     let reason = payload["error"].as_str().unwrap_or("");
-    assert!(
-        !reason.is_empty(),
-        "{label} refusal must name a reason, got {payload}"
-    );
+    assert!(!reason.is_empty(), "{label} refusal must name a reason, got {payload}");
     payload
 }
 
@@ -73,14 +73,10 @@ fn export_igs_empty_payload_is_error() {
         "POST /api/export/igs with no evaluated solid",
         backend.dispatch_http("POST", "/api/export/igs", br#"{"part_name":"ProbeBox"}"#),
     );
-    println!(
-        "T-WP-S1-A1 POST /api/export/igs (no solid) -> {}",
-        refusal["error"]
-    );
+    println!("T-WP-S1-A1 POST /api/export/igs (no solid) -> {}", refusal["error"]);
 
     // (ii) A normal analytic part evaluates fine, but its IGES payload is empty.
-    let (eval_status, _, eval_body) =
-        backend.dispatch_http("POST", "/api/evaluate", &evaluate_body(BOX_SOURCE));
+    let (eval_status, _, eval_body) = backend.dispatch_http("POST", "/api/evaluate", &evaluate_body(BOX_SOURCE));
     assert_eq!(
         eval_status,
         200,
@@ -135,8 +131,7 @@ fn evaluate_failure_is_not_200() {
 
     // Control: a valid source right after the failure is still evaluated normally. The refusal
     // must not have poisoned the workspace.
-    let (ok_status, _, ok_body) =
-        backend.dispatch_http("POST", "/api/evaluate", &evaluate_body(TWO_STEP_SOURCE));
+    let (ok_status, _, ok_body) = backend.dispatch_http("POST", "/api/evaluate", &evaluate_body(TWO_STEP_SOURCE));
     assert_eq!(
         ok_status,
         200,
@@ -157,8 +152,7 @@ fn stale_snapshot_not_exportable() {
     let backend = LiveAppBackend::new();
 
     // 1) Honest success first: evaluate, export STEP, stream the binary snapshot.
-    let (eval_status, _, eval_body) =
-        backend.dispatch_http("POST", "/api/evaluate", &evaluate_body(TWO_STEP_SOURCE));
+    let (eval_status, _, eval_body) = backend.dispatch_http("POST", "/api/evaluate", &evaluate_body(TWO_STEP_SOURCE));
     assert_eq!(
         eval_status,
         200,
@@ -166,8 +160,7 @@ fn stale_snapshot_not_exportable() {
         String::from_utf8_lossy(&eval_body)
     );
 
-    let (stp_status, stp_ct, stp_body) =
-        backend.dispatch_http("POST", "/api/export/stp", br#"{"part_name":"Stale"}"#);
+    let (stp_status, stp_ct, stp_body) = backend.dispatch_http("POST", "/api/export/stp", br#"{"part_name":"Stale"}"#);
     assert_eq!(stp_status, 200, "STEP export before the failure must be 200");
     assert_eq!(stp_ct, "text/plain");
     let stale_step_bytes = stp_body.len();
@@ -176,7 +169,10 @@ fn stale_snapshot_not_exportable() {
     let (snap_status, snap_ct, snap_body) = backend.dispatch_http("GET", "/api/snapshot/0/binary", b"");
     assert_eq!(snap_status, 200, "binary snapshot before the failure must be 200");
     assert_eq!(snap_ct, "application/octet-stream");
-    assert!(snap_body.len() >= 64, "binary snapshot before the failure must carry the AETH header");
+    assert!(
+        snap_body.len() >= 64,
+        "binary snapshot before the failure must carry the AETH header"
+    );
     println!(
         "T-WP-S1-C1 seed state: STEP {stale_step_bytes} bytes, snapshot0 {} bytes",
         snap_body.len()
@@ -203,13 +199,15 @@ fn stale_snapshot_not_exportable() {
          {} bytes (the stale solid is still exportable)",
         stp_body_after.len()
     );
-    assert_eq!(stp_ct_after, "application/json", "the post-failure export must explain itself");
+    assert_eq!(
+        stp_ct_after, "application/json",
+        "the post-failure export must explain itself"
+    );
     assert!(
         !stp_text_after.contains("ISO-10303-21;"),
         "the old STEP payload must not be served after the evaluation failed"
     );
-    let export_error: Value =
-        serde_json::from_slice(&stp_body_after).expect("the post-failure export must be JSON");
+    let export_error: Value = serde_json::from_slice(&stp_body_after).expect("the post-failure export must be JSON");
     assert!(
         !export_error["error"].as_str().unwrap_or("").is_empty(),
         "the post-failure export must name why nothing is exportable: {export_error}"
@@ -219,10 +217,10 @@ fn stale_snapshot_not_exportable() {
         export_error["error"]
     );
 
-    let (snap_status_after, _, snap_body_after) =
-        backend.dispatch_http("GET", "/api/snapshot/0/binary", b"");
+    let (snap_status_after, _, snap_body_after) = backend.dispatch_http("GET", "/api/snapshot/0/binary", b"");
     assert_ne!(
-        snap_status_after, 200,
+        snap_status_after,
+        200,
         "the stale binary snapshot must not be served after the evaluation failed ({} bytes)",
         snap_body_after.len()
     );

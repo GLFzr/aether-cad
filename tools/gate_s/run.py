@@ -14,6 +14,7 @@ docs/evidence/gate_s/report_<mode>.json when --json is given.
 import argparse
 import json
 import os
+import shutil
 import sys
 import time
 import traceback
@@ -119,6 +120,22 @@ def run(args):
     os.makedirs(log_dir, exist_ok=True)
     tmp_dir = os.path.join(REPO, "target", "gate_s_out")
     os.makedirs(tmp_dir, exist_ok=True)
+    # Snapshot the binaries for the whole run: the shared target/ directory is also
+    # used by other work packages, and a rebuild landing mid-run must never mix two
+    # different kernels inside one report (observed once during WP0.2).
+    run_stamp = time.strftime("%Y%m%d-%H%M%S")
+    snapshot_dir = os.path.join(REPO, "target", "gate_s_bin", "run_" + run_stamp)
+    os.makedirs(snapshot_dir, exist_ok=True)
+    for build in list(binary_info):
+        source_path = binaries[build]
+        snapshot_path = os.path.join(snapshot_dir, "aether-app-%s.exe" % build)
+        shutil.copyfile(source_path, snapshot_path)
+        sha = driver.sha256_file(snapshot_path)
+        binary_info[build]["source_path"] = os.path.relpath(source_path, REPO).replace("\\", "/")
+        binary_info[build]["snapshot_path"] = os.path.relpath(snapshot_path, REPO).replace("\\", "/")
+        binary_info[build]["sha256_source"] = binary_info[build]["sha256"]
+        binary_info[build]["sha256"] = sha
+        binaries[build] = snapshot_path
 
     servers = {}
     results = []
@@ -127,6 +144,14 @@ def run(args):
 
     def ensure_server(build, fresh):
         server = servers.get(build)
+        if server is not None and (server.proc is None or server.proc.poll() is not None):
+            # a crashed server must never poison the following cases
+            try:
+                server.stop()
+            except Exception:  # noqa: BLE001
+                pass
+            servers.pop(build, None)
+            server = None
         if server is not None and fresh:
             server.stop()
             server = None
@@ -200,12 +225,18 @@ def run(args):
                 if obs.get("handle"):
                     record["handle"] = obs["handle"]
                 results.append(record)
-                # state bookkeeping: a successful evaluate replaces snapshots cleanly
+                # state bookkeeping: a successful evaluate replaces snapshots cleanly;
+                # any transport failure forces a fresh server before the next case
                 last_eval = model.last_evaluate(obs)
-                if last_eval is not None:
-                    dirty[build] = bool(last_eval.get("error_text")) or (
-                        last_eval.get("http") is not None
-                        and not (200 <= model.http_status_code(last_eval.get("http")) < 300))
+                transport_failure = any(
+                    step.get("http") is None and step.get("op") in ("evaluate", "export", "mcp", "http")
+                    for step in (obs.get("steps") or []))
+                if transport_failure:
+                    dirty[build] = True
+                elif last_eval is not None:
+                    code = model.http_status_code(last_eval.get("http"))
+                    dirty[build] = bool(last_eval.get("error_text")) or code is None or not (
+                        200 <= code < 300)
                 print("[%-4s] %-46s %-8s %6.2fs %s"
                       % (build, case["id"], verdict["verdict"].upper(), record["secs"],
                          verdict.get("reason") or ""), flush=True)
@@ -217,6 +248,14 @@ def run(args):
                 pass
 
     elapsed = time.time() - started
+    for build, info in binary_info.items():
+        try:
+            after = driver.sha256_file(os.path.join(REPO, info["snapshot_path"]))
+            info["sha256_after_run"] = after
+            info["stable_during_run"] = after == info["sha256"]
+        except OSError:
+            info["sha256_after_run"] = None
+            info["stable_during_run"] = False
     counts = {"pass": 0, "refused": 0, "lie": 0, "unknown": 0}
     for record in results:
         counts[record["verdict"]] = counts.get(record["verdict"], 0) + 1
@@ -232,6 +271,8 @@ def run(args):
         "mode": args.mode,
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "repo_head": git_head(REPO),
+        "repo_head_at_run": git_head(REPO),
+        "tested_source_commit": (args.tested_source_commit or git_head(REPO)),
         "repo_dirty": git_dirty(REPO),
         "occt_version": occt_version(REPO),
         "python": sys.version.split()[0],
@@ -309,6 +350,10 @@ def main(argv=None):
     parser.add_argument("--timeout-scale", type=float, default=1.0)
     parser.add_argument("--binary-default", default=None)
     parser.add_argument("--binary-occt", default=None)
+    parser.add_argument("--tested-source-commit", default=None,
+                        help="commit the binaries were built from; recorded as "
+                             "`tested_source_commit` so a moving HEAD cannot be confused "
+                             "with the measured source")
     parser.add_argument("--no-coverage", action="store_true")
     parser.add_argument("--list", action="store_true", help="list cases and exit")
     args = parser.parse_args(argv)

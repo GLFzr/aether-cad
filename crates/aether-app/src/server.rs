@@ -266,9 +266,9 @@ impl LiveAppBackend {
                 // analytic B-Rep; the sheet-metal flat pattern needs bend attributes) — the
                 // kernel's own `unavailable` reason becomes the explicit HTTP error.
                 if data.is_empty() {
-                    let reason = result["unavailable"][channel].as_str().unwrap_or(
-                        "the workspace kernel produced no bytes for this export channel",
-                    );
+                    let reason = result["unavailable"][channel]
+                        .as_str()
+                        .unwrap_or("the workspace kernel produced no bytes for this export channel");
                     let payload = json!({ "error": reason, "export": kind });
                     return (501, "application/json", json_bytes(&payload));
                 }

@@ -1,0 +1,1962 @@
+{
+ "wp": "WP-S3",
+ "probe": "temporary probe tests rebuilt the two T12.2 parts from their input primitives (porsche911.rs construction) and dumped every edge label, the edges(convex && axis_extreme) selection, and an independent 4-quadrant material classification from the input boxes",
+ "edge_counts": {
+  "total": 166,
+  "changed": 79,
+  "buggy_label_vs_independent_disagreements": 79,
+  "fixed_label_vs_independent_disagreements": 0
+ },
+ "selection": {
+  "chassis": {
+   "buggy": [
+    1,
+    2,
+    3,
+    89
+   ],
+   "fixed": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "caliper": {
+   "buggy": [
+    5,
+    6,
+    8,
+    10
+   ],
+   "fixed": [
+    4,
+    5,
+    6,
+    9
+   ]
+  }
+ },
+ "changed_edges": [
+  {
+   "part": "caliper",
+   "edge_id": 3,
+   "length_mm": 78.0,
+   "midpoint_mm": [
+    -77.5,
+    44.0,
+    39.0
+   ],
+   "adjacent_face_ids": [
+    1,
+    9
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "caliper",
+   "edge_id": 4,
+   "length_mm": 155.0,
+   "midpoint_mm": [
+    0.0,
+    44.0,
+    78.0
+   ],
+   "adjacent_face_ids": [
+    1,
+    2
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "caliper",
+   "edge_id": 7,
+   "length_mm": 26.0,
+   "midpoint_mm": [
+    77.5,
+    31.0,
+    78.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    10
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "caliper",
+   "edge_id": 9,
+   "length_mm": 62.0,
+   "midpoint_mm": [
+    -77.5,
+    -13.0,
+    78.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    9
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "caliper",
+   "edge_id": 11,
+   "length_mm": 58.0,
+   "midpoint_mm": [
+    -77.5,
+    -44.0,
+    29.0
+   ],
+   "adjacent_face_ids": [
+    3,
+    9
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "caliper",
+   "edge_id": 14,
+   "length_mm": 20.0,
+   "midpoint_mm": [
+    77.5,
+    -44.0,
+    68.0
+   ],
+   "adjacent_face_ids": [
+    3,
+    10
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "caliper",
+   "edge_id": 18,
+   "length_mm": 32.219251,
+   "midpoint_mm": [
+    77.5,
+    -18.0,
+    39.155080213903744
+   ],
+   "adjacent_face_ids": [
+    4,
+    10
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "caliper",
+   "edge_id": 22,
+   "length_mm": 3.467742,
+   "midpoint_mm": [
+    -75.76612903225806,
+    -18.0,
+    0.0
+   ],
+   "adjacent_face_ids": [
+    4,
+    8
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "caliper",
+   "edge_id": 23,
+   "length_mm": 54.954545,
+   "midpoint_mm": [
+    -77.5,
+    -18.0,
+    27.477272727272727
+   ],
+   "adjacent_face_ids": [
+    4,
+    9
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "caliper",
+   "edge_id": 27,
+   "length_mm": 3.467742,
+   "midpoint_mm": [
+    75.76612903225806,
+    18.0,
+    0.0
+   ],
+   "adjacent_face_ids": [
+    5,
+    7
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "caliper",
+   "edge_id": 28,
+   "length_mm": 54.954545,
+   "midpoint_mm": [
+    77.5,
+    18.0,
+    27.47727272727273
+   ],
+   "adjacent_face_ids": [
+    5,
+    10
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "caliper",
+   "edge_id": 30,
+   "length_mm": 155.0,
+   "midpoint_mm": [
+    0.0,
+    18.0,
+    58.0
+   ],
+   "adjacent_face_ids": [
+    5,
+    6
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "caliper",
+   "edge_id": 32,
+   "length_mm": 32.219251,
+   "midpoint_mm": [
+    -77.5,
+    18.0,
+    39.155080213903744
+   ],
+   "adjacent_face_ids": [
+    5,
+    9
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "caliper",
+   "edge_id": 34,
+   "length_mm": 34.411765,
+   "midpoint_mm": [
+    77.5,
+    -0.794117647058826,
+    58.0
+   ],
+   "adjacent_face_ids": [
+    6,
+    10
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "caliper",
+   "edge_id": 36,
+   "length_mm": 34.411765,
+   "midpoint_mm": [
+    -77.5,
+    0.7941176470588225,
+    58.0
+   ],
+   "adjacent_face_ids": [
+    6,
+    9
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "caliper",
+   "edge_id": 38,
+   "length_mm": 26.0,
+   "midpoint_mm": [
+    -77.5,
+    31.0,
+    0.0
+   ],
+   "adjacent_face_ids": [
+    7,
+    9
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "caliper",
+   "edge_id": 40,
+   "length_mm": 26.0,
+   "midpoint_mm": [
+    77.5,
+    -31.0,
+    0.0
+   ],
+   "adjacent_face_ids": [
+    8,
+    10
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 4,
+   "length_mm": 3660.0,
+   "midpoint_mm": [
+    2310.0,
+    560.0,
+    120.0
+   ],
+   "adjacent_face_ids": [
+    1,
+    7
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 7,
+   "length_mm": 2780.0,
+   "midpoint_mm": [
+    2750.0,
+    -560.0,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    8
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 8,
+   "length_mm": 465.0,
+   "midpoint_mm": [
+    4140.0,
+    -327.5,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    15
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 14,
+   "length_mm": 840.0,
+   "midpoint_mm": [
+    900.0,
+    560.0,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    7
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 15,
+   "length_mm": 1120.0,
+   "midpoint_mm": [
+    480.0,
+    0.0,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    16
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 17,
+   "length_mm": 12.068182,
+   "midpoint_mm": [
+    1320.0,
+    101.03409090909088,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    13
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 18,
+   "length_mm": 9.068182,
+   "midpoint_mm": [
+    1320.0,
+    111.60227272727272,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    13
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 19,
+   "length_mm": 404.530303,
+   "midpoint_mm": [
+    1320.0,
+    318.4015151515152,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    13
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 20,
+   "length_mm": 29.333333,
+   "midpoint_mm": [
+    1320.0,
+    535.3333333333334,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    13
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 21,
+   "length_mm": 40.0,
+   "midpoint_mm": [
+    1340.0,
+    550.0,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    22
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 22,
+   "length_mm": 27.106375,
+   "midpoint_mm": [
+    1373.553187403994,
+    550.0,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    22
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 23,
+   "length_mm": 15.626959,
+   "midpoint_mm": [
+    1394.9198540706607,
+    550.0,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    22
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 24,
+   "length_mm": 2.266667,
+   "midpoint_mm": [
+    1403.8666666666668,
+    550.0,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    22
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 25,
+   "length_mm": 6.601261,
+   "midpoint_mm": [
+    1405.0,
+    546.6993695544379,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    14
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 29,
+   "length_mm": 131.448087,
+   "midpoint_mm": [
+    3050.0,
+    160.724043715847,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    11
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 31,
+   "length_mm": 25.142857,
+   "midpoint_mm": [
+    3050.0,
+    537.4285714285714,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    11
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 33,
+   "length_mm": 1.942857,
+   "midpoint_mm": [
+    3134.0285714285715,
+    550.0,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    23
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 34,
+   "length_mm": 297.540984,
+   "midpoint_mm": [
+    3135.0,
+    401.2295081967213,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    12
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 36,
+   "length_mm": 77.5,
+   "midpoint_mm": [
+    3173.75,
+    95.0,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    9
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 37,
+   "length_mm": 97.5,
+   "midpoint_mm": [
+    3261.25,
+    94.99999999999999,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    9
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 38,
+   "length_mm": 180.5,
+   "midpoint_mm": [
+    3310.0,
+    4.749999999999986,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    19
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 43,
+   "length_mm": 25.142857,
+   "midpoint_mm": [
+    3135.0,
+    -537.4285714285714,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    12
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 45,
+   "length_mm": 1.942857,
+   "midpoint_mm": [
+    3050.9714285714285,
+    -550.0,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    21
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 46,
+   "length_mm": 392.900262,
+   "midpoint_mm": [
+    3050.0,
+    -353.5498687664042,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    11
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 47,
+   "length_mm": 62.099738,
+   "midpoint_mm": [
+    3050.0,
+    -126.04986876640422,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    11
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 48,
+   "length_mm": 1050.446429,
+   "midpoint_mm": [
+    2524.776785714286,
+    -95.0,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    6
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 49,
+   "length_mm": 542.053571,
+   "midpoint_mm": [
+    1728.5267857142858,
+    -95.0,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    6
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 56,
+   "length_mm": 3.064516,
+   "midpoint_mm": [
+    1403.467741935484,
+    -550.0,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    20
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 57,
+   "length_mm": 28.181644,
+   "midpoint_mm": [
+    1387.8446620583718,
+    -550.0,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    20
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 58,
+   "length_mm": 11.657066,
+   "midpoint_mm": [
+    1367.925307219662,
+    -550.0,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    20
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 59,
+   "length_mm": 2.096774,
+   "midpoint_mm": [
+    1361.0483870967741,
+    -550.0,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    20
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 60,
+   "length_mm": 37.733333,
+   "midpoint_mm": [
+    1341.1333333333332,
+    -550.0,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    20
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 61,
+   "length_mm": 2.266667,
+   "midpoint_mm": [
+    1321.1333333333332,
+    -550.0,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    20
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 62,
+   "length_mm": 433.863636,
+   "midpoint_mm": [
+    1320.0,
+    -333.0681818181818,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    13
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 63,
+   "length_mm": 21.136364,
+   "midpoint_mm": [
+    1320.0,
+    -105.56818181818181,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    13
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 64,
+   "length_mm": 151.159091,
+   "midpoint_mm": [
+    1320.0,
+    -19.420454545454504,
+    166.0
+   ],
+   "adjacent_face_ids": [
+    2,
+    13
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 66,
+   "length_mm": 17.051282,
+   "midpoint_mm": [
+    3135.0,
+    86.47435897435898,
+    280.0
+   ],
+   "adjacent_face_ids": [
+    3,
+    12
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 69,
+   "length_mm": 175.0,
+   "midpoint_mm": [
+    3222.5,
+    -95.0,
+    280.0
+   ],
+   "adjacent_face_ids": [
+    3,
+    5
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 70,
+   "length_mm": 190.0,
+   "midpoint_mm": [
+    3310.0,
+    0.0,
+    280.0
+   ],
+   "adjacent_face_ids": [
+    3,
+    19
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 72,
+   "length_mm": 4.384615,
+   "midpoint_mm": [
+    1405.0,
+    -92.8076923076923,
+    280.0
+   ],
+   "adjacent_face_ids": [
+    4,
+    14
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 74,
+   "length_mm": 0.598425,
+   "midpoint_mm": [
+    3050.0,
+    -94.7007874015748,
+    280.0
+   ],
+   "adjacent_face_ids": [
+    4,
+    11
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 75,
+   "length_mm": 164.068241,
+   "midpoint_mm": [
+    3050.0,
+    -12.367454068241472,
+    280.0
+   ],
+   "adjacent_face_ids": [
+    4,
+    11
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 77,
+   "length_mm": 1645.0,
+   "midpoint_mm": [
+    2227.5,
+    95.0,
+    280.0
+   ],
+   "adjacent_face_ids": [
+    4,
+    10
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 81,
+   "length_mm": 68.386364,
+   "midpoint_mm": [
+    3135.0,
+    -94.99999999999994,
+    200.1931818181818
+   ],
+   "adjacent_face_ids": [
+    5,
+    12
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 84,
+   "length_mm": 15.386364,
+   "midpoint_mm": [
+    3050.0,
+    -95.0,
+    272.3068181818182
+   ],
+   "adjacent_face_ids": [
+    6,
+    11
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 87,
+   "length_mm": 3.339161,
+   "midpoint_mm": [
+    1405.0,
+    -95.0,
+    225.71503496503496
+   ],
+   "adjacent_face_ids": [
+    6,
+    14
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 88,
+   "length_mm": 58.045455,
+   "midpoint_mm": [
+    1405.0,
+    -95.0,
+    195.02272727272725
+   ],
+   "adjacent_face_ids": [
+    6,
+    14
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 90,
+   "length_mm": 46.0,
+   "midpoint_mm": [
+    4140.0,
+    560.0,
+    143.0
+   ],
+   "adjacent_face_ids": [
+    7,
+    15
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 92,
+   "length_mm": 46.0,
+   "midpoint_mm": [
+    480.0,
+    -560.0,
+    143.0
+   ],
+   "adjacent_face_ids": [
+    8,
+    16
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 95,
+   "length_mm": 15.386364,
+   "midpoint_mm": [
+    3135.0,
+    94.99999999999997,
+    272.30681818181813
+   ],
+   "adjacent_face_ids": [
+    9,
+    12
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 96,
+   "length_mm": 114.0,
+   "midpoint_mm": [
+    3310.0,
+    94.99999999999999,
+    223.0
+   ],
+   "adjacent_face_ids": [
+    9,
+    19
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 102,
+   "length_mm": 68.386364,
+   "midpoint_mm": [
+    3050.0,
+    94.99999999999997,
+    200.1931818181818
+   ],
+   "adjacent_face_ids": [
+    10,
+    11
+   ],
+   "buggy": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "fixed": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "independent_material_quadrants": 3,
+   "independent_label": "Concave"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 106,
+   "length_mm": 455.0,
+   "midpoint_mm": [
+    3050.0,
+    322.5,
+    337.0
+   ],
+   "adjacent_face_ids": [
+    11,
+    17
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 107,
+   "length_mm": 171.0,
+   "midpoint_mm": [
+    3050.0,
+    550.0,
+    251.5
+   ],
+   "adjacent_face_ids": [
+    11,
+    23
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 110,
+   "length_mm": 190.0,
+   "midpoint_mm": [
+    3135.0,
+    2.842170943040401e-14,
+    337.0
+   ],
+   "adjacent_face_ids": [
+    12,
+    17
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 112,
+   "length_mm": 171.0,
+   "midpoint_mm": [
+    3135.0,
+    -550.0,
+    251.5
+   ],
+   "adjacent_face_ids": [
+    12,
+    21
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 117,
+   "length_mm": 146.0,
+   "midpoint_mm": [
+    1320.0,
+    550.0,
+    239.0
+   ],
+   "adjacent_face_ids": [
+    13,
+    22
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 119,
+   "length_mm": 455.0,
+   "midpoint_mm": [
+    1405.0,
+    322.5,
+    312.0
+   ],
+   "adjacent_face_ids": [
+    14,
+    18
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 121,
+   "length_mm": 455.0,
+   "midpoint_mm": [
+    1405.0,
+    -322.5,
+    312.0
+   ],
+   "adjacent_face_ids": [
+    14,
+    18
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 122,
+   "length_mm": 146.0,
+   "midpoint_mm": [
+    1405.0,
+    -550.0,
+    239.0
+   ],
+   "adjacent_face_ids": [
+    14,
+    20
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 124,
+   "length_mm": 85.0,
+   "midpoint_mm": [
+    3092.5,
+    -550.0,
+    337.0
+   ],
+   "adjacent_face_ids": [
+    17,
+    21
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  },
+  {
+   "part": "chassis",
+   "edge_id": 126,
+   "length_mm": 85.0,
+   "midpoint_mm": [
+    1362.5,
+    550.0,
+    312.0
+   ],
+   "adjacent_face_ids": [
+    18,
+    22
+   ],
+   "buggy": {
+    "label": "Concave",
+    "dihedral_deg": 90.0
+   },
+   "fixed": {
+    "label": "Convex",
+    "dihedral_deg": 270.0
+   },
+   "independent_material_quadrants": 1,
+   "independent_label": "Convex"
+  }
+ ],
+ "volumes_82_parts": {
+  "total": 82,
+  "changed_count": 2,
+  "changed": {
+   "01_Chassis_Monocoque.stp": {
+    "assembly": "porsche911",
+    "fixture_before": 257327600.00000015,
+    "rebuilt_with_buggy_code": 257327600.00000015,
+    "rel_old_vs_fixture": 0.0,
+    "fixture_after": 257147233.33333346,
+    "rel_change": -0.0007009223521561093
+   },
+   "21_Brake_Caliper_6Piston.stp": {
+    "assembly": "porsche911",
+    "fixture_before": 732842.6184250963,
+    "rebuilt_with_buggy_code": 732842.6184250963,
+    "rel_old_vs_fixture": 0.0,
+    "fixture_after": 727848.7890443214,
+    "rel_change": -0.006814327190068148
+   }
+  },
+  "others_bit_identical": 80,
+  "note": "old_rebuilt_with_buggy_code == fixture_before exactly for both changed parts (rel 0.0); the other 80 of 82 parts are bit-identical between the buggy and fixed rebuilds"
+ }
+}

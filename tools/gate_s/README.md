@@ -22,6 +22,25 @@ No solver/kernel API is imported. `python tools/gate_s/run.py --fast` returns a
 JSON report with a concrete `lie_count`; `--full` adds exports, STEP/STL
 oracles, MCP/CLI probes, performance and both-build comparison.
 
+Each run copies the used binaries into `target/gate_s_bin/run_<timestamp>/` and
+re-hashes them after the run (`binaries.sha256_after_run`,
+`stable_during_run`): the shared `target/` directory is rebuilt by other work
+packages, and a kernel swap landing mid-run must never be mixed into one
+report. Use `--tested-source-commit <sha>` to pin the commit the binaries were
+built from when `git HEAD` has moved on; the report records both
+`tested_source_commit` and `repo_head_at_run`.
+
+Reproducing the frozen 0f8e5cc baseline (binaries preserved under
+`target/gate_s_bin/0f8e5cc/`, untracked):
+
+```
+python tools/gate_s/run.py --fast   --tested-source-commit 0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69   --binary-default target/gate_s_bin/0f8e5cc/aether-app-default.exe   --binary-occt    target/gate_s_bin/0f8e5cc/aether-app-occt.exe   --json docs/evidence/gate_s/report_baseline.json
+```
+
+If those copies are lost, rebuild the same commit in a detached worktree with
+`cargo build -j 1 -p aether-app` (+`--features occt`) and pass the result via
+`--binary-default/--binary-occt`.
+
 ## Layout
 
 | path | purpose |
@@ -32,7 +51,7 @@ oracles, MCP/CLI probes, performance and both-build comparison.
 | `gen_cases.py` | generator for all three corpora (Corpus-A mechanically from `matrix.json`) |
 | `cases/a_matrix.json` | Corpus-A: 66 cases = `matrix.json` 66 rows (33 scenarios x 2 builds) |
 | `cases/b_delivery.json` | Corpus-B: 28 cases = the 10 grading dimensions A–J of `INDUSTRIAL_CHALLENGE.md` |
-| `cases/c_honesty.json` | Corpus-C: 74 cases = 24 silent errors + 3 known S lies + 5 LEAD_PROBES + 42 audit/capability probes (168 cases in total) |
+| `cases/c_honesty.json` | Corpus-C: 71 cases = 24 silent errors + 3 known S lies + 5 LEAD_PROBES + 39 audit/capability probes (165 cases in total) |
 | `coverage.py` | register coverage self-check -> `docs/evidence/gate_s/coverage.json` |
 | `proven_red.py` | run one case at an arbitrary commit -> exit code + output summary JSON |
 | `cases/` is generated | `python tools/gate_s/gen_cases.py` rewrites the three JSON files |
@@ -133,10 +152,10 @@ executable assertion types**:
 
 ## Budgets
 
-* `--fast`: every non-slow case, both builds; measured **94.6 s** on HEAD
+* `--fast`: every non-slow case, both builds; measured **94–118 s** on HEAD
   (budget 360 s). Slow scale cases (`S16b/c/d/g/h`, housing/asm models, CLI
   builder, 48-hole performance) are `mode:"full"` and are reported as not run.
-* `--full`: whole corpus on both builds; measured **595.6 s** (budget 2400 s).
+* `--full`: whole corpus on both builds; measured **~737 s** (budget 2400 s).
   The report records `elapsed_secs` and `budget_ok` from the run.
 
 ## Register coverage
