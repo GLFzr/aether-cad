@@ -3,6 +3,18 @@
 
 use serde::{Deserialize, Serialize};
 
+// Contract v3 addenda (WP0.1): D7.7 revision, D10 clarification, new D17. Additive only — the
+// D1–D16 items above/below keep their v2 meaning. See `docs/evidence/T15.0b_contract.md` §
+// "Contract v3" for the normative prose and `tests/contract_v3.rs` for the pinned tests.
+pub mod contract_v3;
+
+pub use contract_v3::diagnostics::KernelReadOnlyDiagnostics;
+pub use contract_v3::edge_parallel::{evaluate_edge_parallel, EdgeParallelContractError, EdgeStraightness};
+pub use contract_v3::honesty::{
+    step_file_schema, AccuracyContract, AccuracyKind, AccuracyUnit, HonestyViolation, RepresentationHonesty,
+    RepresentationKind, StepSchema, REPRESENTATION_HONESTY_FIELDS, SNAPSHOT_HONESTY_FIELD,
+};
+
 // ============================================================================
 // 1. Source Span & Physical Units Contracts
 // ============================================================================

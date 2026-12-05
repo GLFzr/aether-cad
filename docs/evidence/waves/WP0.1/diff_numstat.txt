@@ -1,0 +1,36 @@
+# git diff --numstat vs WP0.1 base 0f8e5cc (tracked files; cumulative for both commits)
+640	0	crates/aether-contracts/src/contract_v3.rs
+12	0	crates/aether-contracts/src/lib.rs
+592	0	crates/aether-contracts/tests/contract_v3.rs
+118	0	docs/evidence/T15.0b_contract.md
+93	0	docs/evidence/waves/WP0.1/REPORT.md
+19	0	docs/evidence/waves/WP0.1/changed_files.txt
+59	0	docs/evidence/waves/WP0.1/clause_to_test.md
+6	0	docs/evidence/waves/WP0.1/crate_quality_gates.txt
+1	0	docs/evidence/waves/WP0.1/diff_numstat.txt
+36	0	docs/evidence/waves/WP0.1/mutation1.log
+36	0	docs/evidence/waves/WP0.1/mutation2.log
+16	0	docs/evidence/waves/WP0.1/mutation_check.log
+22	0	docs/evidence/waves/WP0.1/test_names.txt
+32	0	docs/evidence/waves/WP0.1/test_run.log
+6	0	docs/evidence/waves/WP0.1/v3_anchors.txt
+11	0	docs/evidence/waves/WP0.1/workspace_check.log
+
+# new files (untracked before commit 2)
+ M crates/aether-contracts/src/contract_v3.rs
+ M crates/aether-contracts/tests/contract_v3.rs
+ M docs/evidence/T15.0b_contract.md
+ M docs/evidence/waves/WP0.1/REPORT.md
+ M docs/evidence/waves/WP0.1/changed_files.txt
+ M docs/evidence/waves/WP0.1/clause_to_test.md
+ M docs/evidence/waves/WP0.1/crate_quality_gates.txt
+ M docs/evidence/waves/WP0.1/diff_numstat.txt
+ M docs/evidence/waves/WP0.1/mutation1.log
+ M docs/evidence/waves/WP0.1/mutation2.log
+ M docs/evidence/waves/WP0.1/mutation_check.log
+ M docs/evidence/waves/WP0.1/test_names.txt
+ M docs/evidence/waves/WP0.1/test_run.log
+ M docs/evidence/waves/WP0.1/v3_anchors.txt
+ M docs/evidence/waves/WP0.1/workspace_check.log
+
+# note: master has advanced past 0f8e5cc with other WPs (WP-S1/WP-S5/WP0.4); base 0f8e5cc is the correct comparison point for WP0.1
