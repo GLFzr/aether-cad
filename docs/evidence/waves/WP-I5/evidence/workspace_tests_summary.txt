@@ -1,0 +1,2 @@
+suites_ok=74 passed=362 failed=0
+suites_FAILED=0 failed=0

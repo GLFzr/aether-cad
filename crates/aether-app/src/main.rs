@@ -24,6 +24,48 @@ fn watertight_build_failure(label: &str, all_watertight: bool, part_count: usize
     ))
 }
 
+/// Open the embedded Workbench UI in a browser window (WP-I5 desktop-shell substitute).
+///
+/// Preference order:
+/// 1. A Chromium-family browser (`msedge` / `chrome`) in `--app=<url>` mode — a chromeless window
+///    that looks like a desktop application and needs no extra runtime beyond the browser;
+/// 2. the platform's default URL opener (`cmd /C start`, `open`, `xdg-open`).
+///
+/// Only called for `aether-app --serve <port> --open`; the HTTP server itself never launches
+/// anything, so the offline package stays a plain single executable.
+fn open_workbench_window(url: &str) -> std::io::Result<()> {
+    #[cfg(windows)]
+    {
+        const CHROMIUM_CANDIDATES: &[&str] = &[
+            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+            r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        ];
+        for candidate in CHROMIUM_CANDIDATES {
+            if std::path::Path::new(candidate).is_file() {
+                return std::process::Command::new(candidate)
+                    .arg(format!("--app={url}"))
+                    .arg("--window-size=1440,900")
+                    .spawn()
+                    .map(|_| ());
+            }
+        }
+        std::process::Command::new("cmd")
+            .args(["/C", "start", "", url])
+            .spawn()
+            .map(|_| ())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open").arg(url).spawn().map(|_| ())
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        std::process::Command::new("xdg-open").arg(url).spawn().map(|_| ())
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|a| a == "--mcp-stdio") {
@@ -182,6 +224,55 @@ fn main() {
 
     if let Some(pos) = args.iter().position(|a| a == "--serve") {
         let port = args.get(pos + 1).and_then(|s| s.parse::<u16>().ok()).unwrap_or(7878);
+        // WP-I5: `--ui` is accepted as an explicit request for the embedded Workbench UI. It is
+        // already the default at `/`, so the flag never changes behaviour — it only documents
+        // intent in scripts and in the offline launcher (`apps/desktop-shell/`).
+        let ui_requested = args.iter().any(|a| a == "--ui");
+        println!(
+            "AETHER-CAD Workbench UI: http://127.0.0.1:{}/ (embedded in this binary, {} assets; UTF-8 HTML + content-hashed JS/CSS{})",
+            port,
+            aether_app::ui::embedded_asset_count(),
+            if ui_requested { ", --ui" } else { "" }
+        );
+        if !aether_app::ui::bundle_present() {
+            eprintln!(
+                "warning: this binary embeds only the 'UI bundle not embedded' placeholder page — \
+                 rebuild after restoring apps/workbench-ui/dist (see docs/evidence/waves/WP-I5/REPORT.md)"
+            );
+        }
+        println!("offline: no Node/Vite/npm/network is required or contacted by this server");
+        // The prebuilt bundle bakes its API base at Vite build time (`src/config/runtime.ts`,
+        // `VITE_BACKEND_URL`, default http://127.0.0.1:7878). Serving on another port still delivers
+        // the UI, but its kernel calls keep pointing at 7878 — say so instead of shipping a silent
+        // "Cannot reach AETHER kernel" panel.
+        if port != 7878 {
+            eprintln!(
+                "note: the prebuilt UI bundle's API base is baked in as http://127.0.0.1:7878 \
+                 (Vite build-time VITE_BACKEND_URL). The packaged workbench MUST be served on \
+                 127.0.0.1:7878: at port {port} the UI loads but its kernel calls keep targeting 7878. \
+                 Use `--serve 7878`, or rebuild the bundle with VITE_BACKEND_URL=http://127.0.0.1:{port} \
+                 (and regenerate the integrity manifest). See apps/desktop-shell/README.md."
+            );
+        }
+        // WP-I5 desktop-shell substitute: `--open` launches the host browser once the listener is
+        // up (Chromium `--app=` window when Edge/Chrome is installed → chromeless "app" window).
+        // This is what `apps/desktop-shell/aether-workbench.bat` uses for a double-click launcher.
+        if args.iter().any(|a| a == "--open") {
+            let url = format!("http://127.0.0.1:{}/", port);
+            let url_for_thread = url.clone();
+            std::thread::spawn(move || {
+                for _ in 0..200 {
+                    if std::net::TcpStream::connect(("127.0.0.1", port)).is_ok() {
+                        if let Err(error) = open_workbench_window(&url_for_thread) {
+                            eprintln!("warning: could not open a browser window: {}", error);
+                        }
+                        return;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                }
+            });
+            println!("opening the workbench in a browser window: {}", url);
+        }
         let backend = LiveAppBackend::new();
         if let Err(e) = backend.serve_blocking(&format!("127.0.0.1:{}", port)) {
             eprintln!("HTTP server error: {}", e);

@@ -1,0 +1,10 @@
+# WP-I5 — packaged bundle fingerprints (standard checkout, EOL pinned)
+
+asset                                   bytes  sha256
+index.html                                539  bd1967282be6b231d124993f6ff7abdf894fb6da665ab9420d52c7060058d4b3
+assets/index-B52g5LG4.js               737977  62b87f1c00e7490fcef2e2500ba1c98d1d4248762cc827a689dca6fe99fea6af
+assets/index-BQiYSRel.css               13826  74982d1b41cdbb2d1b75154d5af3a702f2c6369853af2b9b84ab73c641f160fa
+
+The aggregate fingerprint UI_BUNDLE_SHA256 is asserted by the test to equal SHA-256 over the
+ordered '(path, len, sha256)' rows of the embedded table with '\n' between rows and NUL
+between fields (see crates/aether-app/build.rs).
