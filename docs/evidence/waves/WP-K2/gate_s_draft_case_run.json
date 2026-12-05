@@ -48,7 +48,7 @@
      "type": "watertight"
     }
    ],
-   "secs": 0.034
+   "secs": 0.019
   },
   {
    "id": "WP-K2-axis-max-default-is-the-extreme-set",
@@ -96,7 +96,7 @@
      "type": "watertight"
     }
    ],
-   "secs": 0.002
+   "secs": 0.016
   },
   {
    "id": "WP-K2-invalid-local-selector-is-refused",
@@ -136,7 +136,7 @@
      "type": "error_text"
     }
    ],
-   "secs": 0.012
+   "secs": 0.015
   }
  ]
 }

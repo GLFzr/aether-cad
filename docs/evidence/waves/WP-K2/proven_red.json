@@ -62,7 +62,10 @@
         "cargo test -j 1 -p aether-kernel --test wp_k2_selector",
         "cargo test -j 1 -p aether-kernel --features occt --test wp_k2_selector"
       ],
-      "exit_codes": [101, 101],
+      "exit_codes": [
+        101,
+        101
+      ],
       "result": "FAILED / FAILED",
       "output_summaries": {
         "default": "axis_extreme...: assertion `left == right` failed: the box's +Z extreme set is the single top face, got [] (left: 0, right: 1); within_sphere_rejects_degenerate_ball: WithinSphere with radius_mm = 0 must be a caller error ...: []",
@@ -94,5 +97,6 @@
     "aether-kernel --test wp_k2_selector": "1 passed / 2 failed",
     "aether-kernel --features occt --test wp_k2_selector": "2 passed / 4 failed",
     "Gate-S draft cases (master binary, default build)": "pass 0 / refused 1 / lie 2 / unknown 0"
-  }
+  },
+  "fixed_head": "5e69f88 (merge master fe48a35 into task/WP-K2; WP-K2 product commit 4e65fa1)"
 }
