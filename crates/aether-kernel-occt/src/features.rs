@@ -28,15 +28,25 @@
 //!   `"invalid fillet result"` / `"invalid chamfer result"` error instead of forwarding it.
 //! * **New handle per feature.** The base handle stays valid and unchanged; the result is stored
 //!   under a fresh id (`insert_new`), matching the analytic kernel's "produce a new version" shape.
+//! * **WP-K4 (B5c) — per-edge fillet feasibility precheck.** The analytic back end estimates the
+//!   largest safe rolling-ball radius from the adjacent face spans and refuses an impossible
+//!   request (`aether-kernel/src/healing.rs`); the OCCT back end used to hand any radius straight
+//!   to `BRepFilletAPI_MakeFillet`. That estimate is ported here (`estimate_max_safe_fillet_radius`)
+//!   and applied **per edge**: an edge whose estimate is below the request is dropped from the
+//!   call, a fully infeasible request is refused *before* OCCT runs (naming every offending dense
+//!   edge id, its estimate and a suggested radius), and a partially feasible request fillets the
+//!   legal edges and reports the skipped ones as a degradation — never as a silently shrunken
+//!   radius or a silently shrunken selection.
 
+use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
 use aether_contracts::{EdgeConvexityTag, SelfHealingWarningContract, SemanticSelectorContract, TopologyDomain};
-use cadrum::{DVec3, Edge, Face, Solid};
+use cadrum::{DVec3, Edge, Face, Solid, Tessellation};
 
 use crate::budget::check_deadline;
 use crate::selector;
-use crate::topology::FaceIndex;
+use crate::topology::{EdgeIndex, FaceIndex};
 use crate::OcctKernel;
 
 /// Absolute tolerance, in mm, for the "an inward shell must not move the outer box" invariant.
@@ -62,6 +72,24 @@ const FEATURE_VOLUME_REL_TOL: f64 = 1e-9;
 /// orders of magnitude below the ~14,000+ mm^3 of material a self-intersecting fillet invents.
 const FEATURE_VOLUME_ABS_TOL_MM3: f64 = 1e-6;
 
+/// Relative slack of the B5c per-edge feasibility comparison (WP-K4).
+///
+/// `fillet_r49_succeeds_and_r60_errors` pins r = 49 mm on a 50 mm face span; the analytic estimate
+/// is `50 * 0.98 = 49`, and binary rounding must not turn an exactly-fitting request into a skip.
+const FILLET_FEASIBILITY_REL_TOL: f64 = 1e-9;
+
+/// The analytic estimator's safety factor: a rolling ball is called safe at 98% of the narrowest
+/// adjacent face span.
+const FILLET_SAFE_FRACTION: f64 = 0.98;
+
+/// Floor of the estimator's per-edge estimate, in mm (the analytic back end clamps there too).
+const MIN_SAFE_FILLET_RADIUS_MM: f64 = 0.1;
+
+/// A face bounding-box extent at or below this many millimetres counts as degenerate (the face is
+/// flat on that axis); the estimator then uses the next extent, exactly like the analytic back
+/// end's face-bbox sweep.
+const MIN_MEANINGFUL_FACE_EXTENT_MM: f64 = 1e-4;
+
 pub(crate) fn apply_fillet(
     kernel: &OcctKernel,
     base_handle: u64,
@@ -74,49 +102,383 @@ pub(crate) fn apply_fillet(
     }
     // R03: do not start a feature whose request budget has already run out.
     check_deadline(deadline, "apply_fillet", "the input checks and selector resolution")?;
-    let (input_volume, input_bbox, input_watertight, all_convex, filleted) = kernel.with_solid(
-        base_handle,
-        |solid| -> Result<(f64, [DVec3; 2], bool, bool, Solid), String> {
-            let input_volume = solid.volume();
-            let input_bbox = solid.bounding_box();
-            let input_watertight = is_watertight(solid);
-            // T4's semantic selector, evaluated on the very `Solid` the feature then modifies: the
-            // returned `u64`s are `Edge::id()`s of this instance and must not leave the borrow
-            // (contract D7.2/D1). An empty selection is already an `Err` (contract D15.5).
-            let edge_ids = selector::resolve_edges(solid, selector)?;
-            let all_convex = selection_is_all_convex(solid, &edge_ids);
-            let edges: Vec<&Edge> = solid.iter_edge().filter(|edge| edge_ids.contains(&edge.id())).collect();
-            if edges.len() != edge_ids.len() {
-                return Err(format!(
-                    "apply_fillet: the selector resolved {} edge id(s) but only {} still exist on this \
+    let run = kernel.with_solid(base_handle, |solid| -> Result<FilletRun, String> {
+        let input_volume = solid.volume();
+        let input_bbox = solid.bounding_box();
+        let input_watertight = is_watertight(solid);
+        // T4's semantic selector, evaluated on the very `Solid` the feature then modifies: the
+        // returned `u64`s are `Edge::id()`s of this instance and must not leave the borrow
+        // (contract D7.2/D1). An empty selection is already an `Err` (contract D15.5).
+        let edge_ids = selector::resolve_edges(solid, selector)?;
+        let edges: Vec<&Edge> = solid.iter_edge().filter(|edge| edge_ids.contains(&edge.id())).collect();
+        if edges.len() != edge_ids.len() {
+            return Err(format!(
+                "apply_fillet: the selector resolved {} edge id(s) but only {} still exist on this \
                      solid; refusing to fillet a stale selection",
-                    edge_ids.len(),
-                    edges.len()
-                ));
-            }
-            // R03: the rolling-ball call is the expensive stage; refuse it when the request
-            // budget ran out while the selector was being resolved.
-            check_deadline(deadline, "apply_fillet", "the rolling-ball fillet")?;
-            let filleted = solid
-                .fillet_edges(radius_mm, edges)
-                .map_err(|error| error.to_string())?;
-            Ok((input_volume, input_bbox, input_watertight, all_convex, filleted))
-        },
-    )??;
+                edge_ids.len(),
+                edges.len()
+            ));
+        }
+        // WP-K4 (B5c): per-edge feasibility precheck before the expensive rolling-ball call.
+        // Edges that cannot take the requested radius are dropped from the call instead of
+        // failing the whole request; a request no selected edge can take is refused with the
+        // full per-edge diagnosis. See `plan_fillet_selection`.
+        check_deadline(deadline, "apply_fillet", "the per-edge feasibility precheck")?;
+        let plan = plan_fillet_selection(solid, &edge_ids, radius_mm)?;
+        check_deadline(deadline, "apply_fillet", "the per-edge feasibility precheck")?;
+        if plan.feasible_edge_ids.is_empty() {
+            return Err(plan.report.failure_message());
+        }
+        let feasible: HashSet<u64> = plan.feasible_edge_ids.iter().copied().collect();
+        let feasible_edges: Vec<&Edge> = edges
+            .iter()
+            .copied()
+            .filter(|edge| feasible.contains(&edge.id()))
+            .collect();
+        if feasible_edges.len() != feasible.len() {
+            return Err(format!(
+                "apply_fillet: {} edge(s) passed the feasibility precheck but only {} still exist on \
+                     this solid; refusing to fillet a stale selection",
+                feasible.len(),
+                feasible_edges.len()
+            ));
+        }
+        // The volume invariant only applies to the edges that are really filleted: a skipped
+        // concave edge must not change how the applied (convex) selection is judged.
+        let all_convex = selection_is_all_convex(solid, &plan.feasible_edge_ids);
+        // R03: the rolling-ball call is the expensive stage; refuse it when the request
+        // budget ran out while the selector/precheck was running.
+        check_deadline(deadline, "apply_fillet", "the rolling-ball fillet")?;
+        let filleted = solid
+            .fillet_edges(radius_mm, feasible_edges)
+            .map_err(|error| error.to_string())?;
+        Ok(FilletRun {
+            input_volume,
+            input_bbox,
+            input_watertight,
+            all_convex,
+            filleted,
+            plan,
+        })
+    })??;
     // Handover §2.2 item 7: an `Ok` from OCCT is still suspect. A self-intersecting rolling ball is
     // reported as `Ok` with an invalid body; refuse it instead of forwarding it (T3b / P3).
-    // The volume bound only applies to a provably convex selection — a concave fillet adds material.
+    // The volume bound only applies to a provably convex applied selection — a concave fillet adds
+    // material.
     ensure_feature_result_is_valid(
         "fillet",
-        input_volume,
-        input_bbox,
-        input_watertight,
-        all_convex,
-        &filleted,
+        run.input_volume,
+        run.input_bbox,
+        run.input_watertight,
+        run.all_convex,
+        &run.filleted,
     )?;
-    // Contract D15.1: OCCT never self-heals, so a success carries no warning; a failure above has
-    // already been passed through as the raw `Fillet failed: …` text.
-    Ok((kernel.insert_new(filleted), None))
+    // Contract D15.1: OCCT never self-heals, so a clean success carries no warning. A partially
+    // feasible request is not clean: the edges the precheck dropped are reported through the only
+    // non-`Err` result channel the frozen `GeometryKernelTrait::apply_fillet` signature exposes,
+    // with the word `degraded` in `reason` and the skipped dense edge ids in `offending_edge_ids`.
+    let warning = run.plan.partial_warning();
+    Ok((kernel.insert_new(run.filleted), warning))
+}
+
+// ============================================================================
+// WP-K4 (B5c): per-edge fillet feasibility precheck
+// ============================================================================
+
+/// One selected edge's estimated rolling-ball limit (WP-K4 / B5c).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FilletEdgeFeasibility {
+    /// Dense, 1-based edge id in the input solid's `iter_edge()` order (contract D7.3).
+    pub edge_id: u32,
+    /// The largest rolling-ball radius this edge is estimated to accept, in mm.
+    pub max_safe_radius_mm: f64,
+}
+
+impl FilletEdgeFeasibility {
+    /// True when `requested_radius_mm` fits this edge's estimate (with binary-rounding slack).
+    fn accepts(&self, requested_radius_mm: f64) -> bool {
+        requested_radius_mm <= self.max_safe_radius_mm * (1.0 + FILLET_FEASIBILITY_REL_TOL)
+    }
+}
+
+/// The structured per-edge diagnosis of a fillet request (WP-K4 / B5c).
+///
+/// Produced by [`OcctKernel::preview_fillet_feasibility`] and carried by the refusal message of an
+/// impossible request and by the degradation warning of a partially feasible one.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FilletFeasibilityReport {
+    /// The radius the caller asked for, in mm.
+    pub requested_radius_mm: f64,
+    /// Every selected edge with its own estimate, in selector order.
+    pub edges: Vec<FilletEdgeFeasibility>,
+    /// The edges whose estimate is below the request (a subset of `edges`), in selector order.
+    pub skipped_edges: Vec<FilletEdgeFeasibility>,
+    /// The largest radius every selected edge accepts: the minimum over `edges`, in mm.
+    pub max_safe_radius_mm: f64,
+    /// A request that fits every selected edge (`<= max_safe_radius_mm`), floored to 0.01 mm.
+    pub suggested_radius_mm: f64,
+}
+
+impl FilletFeasibilityReport {
+    /// The radius suggestion as a DSL patch, e.g. `fillet(radius = 5.88mm)`.
+    pub fn suggestion_code(&self) -> String {
+        format!("fillet(radius = {:.2}mm)", self.suggested_radius_mm)
+    }
+
+    /// One `edge N: max safe X mm` phrase per selected edge, in selector order.
+    fn edge_diagnostics(&self) -> String {
+        self.edges
+            .iter()
+            .map(|edge| format!("edge {}: max safe {:.3} mm", edge.edge_id, edge.max_safe_radius_mm))
+            .collect::<Vec<_>>()
+            .join("; ")
+    }
+
+    /// The text of the all-infeasible refusal: why, every edge's estimate, and the suggestion.
+    fn failure_message(&self) -> String {
+        format!(
+            "apply_fillet: Fillet feasibility precheck refused the whole selection: the requested radius \
+             {:.3} mm exceeds the estimated max safe radius of every selected edge ({} edge(s)); per-edge \
+             limits: {}; the largest radius every selected edge accepts is {:.3} mm; Suggestion: {} (or \
+             split the feature into several calls with narrower selectors). No geometry was changed.",
+            self.requested_radius_mm,
+            self.edges.len(),
+            self.edge_diagnostics(),
+            self.max_safe_radius_mm,
+            self.suggestion_code(),
+        )
+    }
+
+    /// The D17-style degradation reason of a partially feasible request: measured vs requested for
+    /// the skipped edges, never a claim that the request ran as asked.
+    fn degradation_reason(&self) -> String {
+        format!(
+            "degraded: the requested fillet radius {:.3} mm is above the estimated max safe radius of {} \
+             of {} selected edge(s); only the {} feasible edge(s) were filleted at the requested radius \
+             and the rest were skipped (skipped edge ids: [{}]; per-edge limits: {}; the largest radius \
+             every selected edge accepts is {:.3} mm). Suggestion: {} or fillet the skipped edges \
+             separately with a narrower selector.",
+            self.requested_radius_mm,
+            self.skipped_edges.len(),
+            self.edges.len(),
+            self.edges.len() - self.skipped_edges.len(),
+            self.skipped_edges
+                .iter()
+                .map(|edge| edge.edge_id.to_string())
+                .collect::<Vec<_>>()
+                .join(", "),
+            self.edge_diagnostics(),
+            self.max_safe_radius_mm,
+            self.suggestion_code(),
+        )
+    }
+}
+
+impl OcctKernel {
+    /// Runs the WP-K4 (B5c) per-edge fillet feasibility precheck **without changing geometry**.
+    ///
+    /// Same estimate as the precheck inside [`crate::GeometryKernelTrait::apply_fillet`]: for every
+    /// selected edge, the narrowest adjacent face span times 0.98. The returned report lists every
+    /// edge's estimate, which edges the request would skip, the radius every edge accepts and a
+    /// floored suggestion. Use it to plan a fillet before asking for one.
+    pub fn preview_fillet_feasibility(
+        &self,
+        base_handle: u64,
+        selector: &SemanticSelectorContract,
+        radius_mm: f64,
+    ) -> Result<FilletFeasibilityReport, String> {
+        if !radius_mm.is_finite() || radius_mm <= 0.0 {
+            return Err(format!(
+                "preview_fillet_feasibility: radius must be finite and > 0, got {radius_mm}"
+            ));
+        }
+        self.with_solid(base_handle, |solid| -> Result<FilletFeasibilityReport, String> {
+            let edge_ids = selector::resolve_edges(solid, selector)?;
+            Ok(plan_fillet_selection(solid, &edge_ids, radius_mm)?.report)
+        })?
+    }
+}
+
+/// One fillet request that survived the precheck, still inside the `with_solid` borrow.
+struct FilletRun {
+    input_volume: f64,
+    input_bbox: [DVec3; 2],
+    input_watertight: bool,
+    /// True only when every edge that is actually filleted is provably convex.
+    all_convex: bool,
+    filleted: Solid,
+    /// The precheck outcome; carries the skipped edges and their diagnosis.
+    plan: FilletSelectionPlan,
+}
+
+/// What the precheck lets the rolling-ball call touch, plus the structured diagnosis.
+struct FilletSelectionPlan {
+    /// Raw `cadrum` edge ids the rolling ball may be applied to, in selector order.
+    feasible_edge_ids: Vec<u64>,
+    /// What the request may not touch and why.
+    report: FilletFeasibilityReport,
+}
+
+impl FilletSelectionPlan {
+    /// The degradation record of a partially feasible request, or `None` when nothing was skipped.
+    fn partial_warning(&self) -> Option<SelfHealingWarningContract> {
+        if self.report.skipped_edges.is_empty() {
+            return None;
+        }
+        Some(SelfHealingWarningContract {
+            feature_name: "fillet".to_string(),
+            requested_value_mm: self.report.requested_radius_mm,
+            // Nothing was shrunk: every applied edge really got the requested radius. The
+            // degradation is the reduced selection, and `reason` states it as such.
+            fallback_value_mm: self.report.requested_radius_mm,
+            reason: self.report.degradation_reason(),
+            offending_edge_ids: self.report.skipped_edges.iter().map(|edge| edge.edge_id).collect(),
+            suggested_code_patch: self.report.suggestion_code(),
+        })
+    }
+}
+
+/// Decides which selected edges the requested radius may touch (WP-K4 / B5c).
+fn plan_fillet_selection(
+    solid: &Solid,
+    edge_ids: &[u64],
+    requested_radius_mm: f64,
+) -> Result<FilletSelectionPlan, String> {
+    let index = EdgeIndex::from_solid(solid)
+        .map_err(|error| format!("fillet feasibility precheck: cannot build the dense edge index: {error}"))?;
+    let estimates = estimate_max_safe_fillet_radius(solid, edge_ids);
+    let mut edges = Vec::with_capacity(edge_ids.len());
+    let mut feasible_edge_ids = Vec::with_capacity(edge_ids.len());
+    let mut skipped_edges = Vec::new();
+    for (raw_id, max_safe_radius_mm) in edge_ids.iter().copied().zip(estimates) {
+        let edge_id = index.id_to_u32(raw_id).ok_or_else(|| {
+            format!(
+                "fillet feasibility precheck: edge {raw_id:#x} is selected but missing from the solid's \
+                 dense edge index; refusing to guess which edge was measured"
+            )
+        })?;
+        let feasibility = FilletEdgeFeasibility {
+            edge_id,
+            max_safe_radius_mm,
+        };
+        if feasibility.accepts(requested_radius_mm) {
+            feasible_edge_ids.push(raw_id);
+        } else {
+            skipped_edges.push(feasibility);
+        }
+        edges.push(feasibility);
+    }
+    if edges.is_empty() {
+        return Err("fillet feasibility precheck: the selection is empty, so no edge can be filleted".to_string());
+    }
+    let max_safe_radius_mm = edges
+        .iter()
+        .map(|edge| edge.max_safe_radius_mm)
+        .fold(f64::INFINITY, f64::min);
+    Ok(FilletSelectionPlan {
+        feasible_edge_ids,
+        report: FilletFeasibilityReport {
+            requested_radius_mm,
+            edges,
+            skipped_edges,
+            max_safe_radius_mm,
+            suggested_radius_mm: floor_to_hundredth(max_safe_radius_mm),
+        },
+    })
+}
+
+/// `value` floored to 0.01 mm, so a suggestion can never round *up* past the safe radius.
+fn floor_to_hundredth(value: f64) -> f64 {
+    if !value.is_finite() {
+        return 0.0;
+    }
+    (value * 100.0).floor() / 100.0
+}
+
+/// The analytic back end's `estimate_max_safe_fillet_radius` ported to OCCT (WP-K4 / B5c).
+///
+/// Source of truth: `aether-kernel/src/healing.rs::estimate_max_safe_fillet_radius`. For every
+/// selected edge it takes the minimum over the adjacent faces of that face's smallest positive
+/// bounding-box extent, scales it by 0.98 and clamps to 0.1 mm. The analytic back end reads the
+/// stored `BRepFace` box; an OCCT face exposes no box, so the box is measured from the face's own
+/// edge polylines (`approximation_segments`) — exact for a planar polygon's vertices, and following
+/// a curved face's true extent to the chord tolerance.
+fn estimate_max_safe_fillet_radius(solid: &Solid, edge_ids: &[u64]) -> Vec<f64> {
+    let targets: HashSet<u64> = edge_ids.iter().copied().collect();
+    // Only faces that own a selected edge matter; find them without touching geometry first.
+    let mut adjacent_faces: Vec<(&Face, Vec<u64>)> = Vec::new();
+    for face in solid.iter_face() {
+        let mut hits: Vec<u64> = Vec::new();
+        for edge in face.iter_edge() {
+            let id = edge.id();
+            if targets.contains(&id) && !hits.contains(&id) {
+                hits.push(id);
+            }
+        }
+        if !hits.is_empty() {
+            adjacent_faces.push((face, hits));
+        }
+    }
+    // One polyline box per edge, reused by every face that shares it.
+    let mut edge_boxes: HashMap<u64, (DVec3, DVec3)> = HashMap::new();
+    let mut spans: HashMap<u64, Vec<f64>> = HashMap::new();
+    for (face, hits) in &adjacent_faces {
+        let span = face_min_span_mm(face, &mut edge_boxes);
+        for id in hits {
+            spans.entry(*id).or_default().push(span);
+        }
+    }
+    edge_ids
+        .iter()
+        .map(|id| {
+            let Some(adjacent) = spans.get(id) else {
+                // The analytic estimator's degenerate fallback: no face found, assume 1 mm.
+                return 1.0;
+            };
+            let min_span = adjacent.iter().copied().fold(f64::INFINITY, f64::min);
+            if min_span.is_finite() {
+                (min_span * FILLET_SAFE_FRACTION).max(MIN_SAFE_FILLET_RADIUS_MM)
+            } else {
+                1.0
+            }
+        })
+        .collect()
+}
+
+/// The smallest positive bounding-box extent of `face`, in mm (the estimator's face span).
+fn face_min_span_mm(face: &Face, edge_boxes: &mut HashMap<u64, (DVec3, DVec3)>) -> f64 {
+    let mut lo = DVec3::splat(f64::INFINITY);
+    let mut hi = DVec3::splat(f64::NEG_INFINITY);
+    for edge in face.iter_edge() {
+        let (edge_lo, edge_hi) = *edge_boxes.entry(edge.id()).or_insert_with(|| edge_polyline_box(edge));
+        lo = lo.min(edge_lo);
+        hi = hi.max(edge_hi);
+    }
+    if !lo.is_finite() || !hi.is_finite() {
+        return 1.0;
+    }
+    let mut dims = [(hi.x - lo.x).abs(), (hi.y - lo.y).abs(), (hi.z - lo.z).abs()];
+    dims.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    dims.into_iter()
+        .find(|dim| *dim > MIN_MEANINGFUL_FACE_EXTENT_MM)
+        .unwrap_or(1.0)
+}
+
+/// The bounding box of an edge's polyline: endpoints plus the tessellated arc, in mm.
+fn edge_polyline_box(edge: &Edge) -> (DVec3, DVec3) {
+    let mut lo = DVec3::splat(f64::INFINITY);
+    let mut hi = DVec3::splat(f64::NEG_INFINITY);
+    let points = std::iter::once(edge.start_point())
+        .chain(std::iter::once(edge.end_point()))
+        .chain(edge.approximation_segments(Tessellation::default()));
+    for point in points {
+        if !point.is_finite() {
+            continue;
+        }
+        lo = lo.min(point);
+        hi = hi.max(point);
+    }
+    (lo, hi)
 }
 
 pub(crate) fn apply_chamfer(
