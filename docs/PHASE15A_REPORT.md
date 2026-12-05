@@ -5,6 +5,7 @@
 > **执行方式**：Lead + 14 个实现子代理 + 12 个独立审查子代理（每个任务一个全新审查者，互不参与实现）
 > **权威文件**：契约 `docs/evidence/T15.0b_contract.md`（D1–D16）· 计划 `docs/superpowers/plans/2026-12-03-phase15a-occt-kernel.md`（v2）
 > **门禁证据**：`docs/evidence/T11.log` + `docs/evidence/T11_final_gates.log`
+> **工作档案**：`docs/PHASE15A_WORK_ARCHIVE.md`（计划内/计划外全量汇总、7 条契约勘误、7 条深层缺陷、6 条自引入缺陷、数字账本、提交与证据索引）
 
 ---
 
