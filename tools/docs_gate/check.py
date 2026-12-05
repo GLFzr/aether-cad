@@ -5,15 +5,20 @@ Checks, in one run:
   1. every `<!-- AUTO:<id> -->` block equals the text rendered from the
      committed measurement artifacts (no hand-written numbers);
   2. every required AUTO block is present;
-  3. the doc-targeted Gate-S `repo_check` assertions
-     (`tools/gate_s/cases/*.json`) hold statically;
-  4. known stale/unverifiable self-report literals are gone.
+  3. the doc-targeted Gate-S `repo_check` assertions hold statically;
+  4. the 7 §12b errata machine checks hold (`errata_checks.json`, review M1);
+  5. known drifting numbers do not reappear outside AUTO blocks
+     (`outside_numbers.json`, review M2);
+  6. known stale/unverifiable self-report literals are gone.
+
+All document comparisons normalise CRLF -> LF first, so the gate passes on a
+CRLF checkout too (review B1).
 
 Usage:
     python tools/docs_gate/check.py             # PASS/FAIL + diff detail
     python tools/docs_gate/check.py --json out.json
     python tools/docs_gate/check.py --show      # print rendered blocks
-Exit code 0 = PASS, 1 = FAIL, 2 = malformed invocation.
+Exit code 0 = PASS, 1 = FAIL.
 """
 
 from __future__ import annotations
@@ -31,35 +36,36 @@ import evidence as evidence_mod      # noqa: E402
 
 
 class Check:
-    def __init__(self, name, ok, detail=""):
+    def __init__(self, name, ok, detail="", kind="block"):
         self.name = name
         self.ok = ok
         self.detail = detail
+        self.kind = kind
 
 
 def _evidence_summary(facts):
     lines = []
-    try:
-        f = facts["test-counts"]
+    counts = facts.get("test-counts")
+    if counts:
         lines.append(
-            f"测试台账：W0 冻结 {f['w0_default']}/{f['w0_occt']}（{f['w0_commit']}），"
-            f"W1 {f['w1_default']}/{f['w1_occt']}（{f['w1_commit'] or '?'}），"
-            f"缺失 {f['missing_default']}/{f['missing_occt']}，新增 +{f['new_default']}/+{f['new_occt']}"
+            f"测试数台账（单一数据源）：default={counts['default']} occt={counts['occt']}"
+            f"（{counts['source']}）"
         )
-    except KeyError:
-        pass
-    for block_id, label in (
-        ("gate-s-baseline", "Gate-S baseline"),
-        ("gate-s-full", "Gate-S full"),
-        ("gate-s-w1", "Gate-S W1"),
+    for block_id in (
+        "gate-s-v1-baseline",
+        "gate-s-v1-full",
+        "gate-s-v2-baseline",
+        "gate-s-v2-full",
     ):
-        f = facts.get(block_id)
-        if not f:
+        fact = facts.get(block_id)
+        if not fact:
             continue
+        dirty = " +未提交改动" if fact["repo_dirty"] else ""
         lines.append(
-            f"{label}（{f['mode']}，{f['cases_total']} 用例，{f['commit']}）："
-            f"pass={f['pass']} refused={f['refused']} lie={f['lie']}（S={f['lie_count_s']}）"
-            f" unknown={f['unknown']} resolved_ratio={f['resolved_ratio']:.4f}"
+            f"{fact['group']} {fact['mode_label']}（{fact['cases_total']} 例，"
+            f"测 {fact['commit']}{dirty}）：pass={fact['pass']} refused={fact['refused']} "
+            f"lie={fact['lie']}（S={fact['lie_count_s']}） unknown={fact['unknown']} "
+            f"resolved_ratio={fact['resolved_ratio']:.4f}"
         )
     return lines
 
@@ -99,6 +105,7 @@ def evaluate(ev=None, docs=None):
                 f"必需数字块 @ {rel}",
                 not missing,
                 "缺少 " + ", ".join(missing) if missing else "全部存在: " + ", ".join(required),
+                kind="block",
             )
         )
 
@@ -109,21 +116,20 @@ def evaluate(ev=None, docs=None):
             try:
                 rendered.update(blocks_mod.render_blocks(specs, ev.facts))
             except blocks_mod.BlockError as exc:
-                checks.append(Check("数字块渲染", False, str(exc)))
+                checks.append(Check("数字块渲染", False, str(exc), kind="block"))
                 continue
             for block_id, block in found.items():
-                diff = blocks_mod.compare_block(
-                    block, specs[block_id], rendered[block_id]
-                )
+                diff = blocks_mod.compare_block(block, specs[block_id], rendered[block_id])
                 checks.append(
                     Check(
                         f"AUTO:{block_id} @ {rel}",
                         diff is None,
                         "与实测渲染一致" if diff is None else "内容与实测渲染不一致:\n" + diff,
+                        kind="block",
                     )
                 )
     else:
-        checks.append(Check("证据加载", False, "证据有致命错误，数字块未渲染"))
+        checks.append(Check("证据加载", False, "证据有致命错误，数字块未渲染", kind="block"))
 
     # -- Gate-S repo_check mirror -----------------------------------------
     try:
@@ -132,9 +138,20 @@ def evaluate(ev=None, docs=None):
             checks.append(Check("Gate-S repo_check 镜像", False, "未找到任何文档类 repo_check 用例"))
         for case_id, _oracle, check, _path in repo_checks:
             ok, detail = blocks_mod.evaluate_repo_check(check)
-            checks.append(Check(f"gate_s {case_id} [repo_check]", ok, detail))
+            checks.append(Check(f"gate_s {case_id} [repo_check]", ok, detail, kind="repo_check"))
     except (OSError, ValueError, KeyError) as exc:
-        checks.append(Check("Gate-S repo_check 镜像", False, f"读取用例失败: {exc}"))
+        checks.append(Check("Gate-S repo_check 镜像", False, f"读取用例失败: {exc}", kind="repo_check"))
+
+    # -- §12b 7-erratum machine checks (M1) -------------------------------
+    try:
+        errata = blocks_mod.load_errata_checks()
+        results = blocks_mod.evaluate_errata_checks(errata)
+        if len(results) < 7:
+            checks.append(Check("D02 勘误机器判据", False, f"只配置了 {len(results)} 条（要求 ≥7）", kind="errata"))
+        for check_id, title, ok, detail in results:
+            checks.append(Check(f"D02 勘误 {check_id}: {title}", ok, detail, kind="errata"))
+    except (OSError, ValueError) as exc:
+        checks.append(Check("D02 勘误机器判据", False, f"读取失败: {exc}", kind="errata"))
 
     # -- banned stale literals --------------------------------------------
     for rel in blocks_mod.SELF_DESCRIPTION_FILES:
@@ -148,8 +165,39 @@ def evaluate(ev=None, docs=None):
                     f"禁用旧自述 {literal!r} @ {rel}",
                     hits == 0,
                     "未出现" if hits == 0 else f"仍出现 {hits} 次（应改为自动生成块或删除）",
+                    kind="banned",
                 )
             )
+
+    # -- drifting numbers outside AUTO blocks (M2) ------------------------
+    try:
+        policy = blocks_mod.load_outside_number_policy()
+        hits, candidates = blocks_mod.scan_outside_numbers(docs, ev.facts, policy)
+        by_file = {}
+        for rel, severity, number, lines in hits:
+            by_file.setdefault(rel, []).append((severity, number, lines))
+        for rel, severity_name in (policy.get("scan_files") or {}).items():
+            violations = by_file.get(rel, [])
+            if not violations:
+                checks.append(
+                    Check(
+                        f"块外自述数字 @ {rel}",
+                        True,
+                        f"未出现候选漂移数字（{len(candidates)} 个候选）",
+                        kind="outside",
+                    )
+                )
+                continue
+            detail = "块外出现会漂移的数字：" + "；".join(
+                f"{number}（第 {', '.join(str(x) for x in lines)} 行）"
+                for _sev, number, lines in violations
+            )
+            if severity_name == "FAIL":
+                checks.append(Check(f"块外自述数字 @ {rel}", False, detail, kind="outside"))
+            else:
+                warnings.append(f"{rel}: {detail}")
+    except (OSError, ValueError) as exc:
+        checks.append(Check("块外自述数字", False, f"读取配置失败: {exc}", kind="outside"))
 
     return checks, rendered, warnings, errors
 
@@ -188,17 +236,22 @@ def _print_report(result, facts, show_blocks=False, out=sys.stdout):
         for error in errors:
             print(f"[ERROR] {error}", file=out)
 
-    blocks_total = len(rendered)
-    blocks_ok = sum(1 for c in checks if c.name.startswith("AUTO:") and c.ok)
-    repo_total = sum(1 for c in checks if "[repo_check]" in c.name)
-    repo_ok = sum(1 for c in checks if "[repo_check]" in c.name and c.ok)
-    banned_total = sum(1 for c in checks if c.name.startswith("禁用旧自述"))
-    banned_bad = sum(1 for c in checks if c.name.startswith("禁用旧自述") and not c.ok)
+    def _count(kind):
+        total = sum(1 for c in checks if c.kind == kind)
+        good = sum(1 for c in checks if c.kind == kind and c.ok)
+        return good, total
+
     print("=" * 78, file=out)
     if ok:
+        b_good, b_total = _count("block")
+        r_good, r_total = _count("repo_check")
+        e_good, e_total = _count("errata")
+        o_good, o_total = _count("outside")
+        n_good, n_total = _count("banned")
         print(
-            f"RESULT: PASS — 数字块 {blocks_ok}/{blocks_total} 一致，"
-            f"repo_check {repo_ok}/{repo_total} 通过，禁用旧自述 {banned_total - banned_bad}/{banned_total} 干净",
+            f"RESULT: PASS — 数字块/必需块 {b_good}/{b_total}，repo_check {r_good}/{r_total}，"
+            f"D02 勘误判据 {e_good}/{e_total}，块外数字 {o_good}/{o_total} 干净，"
+            f"禁用旧自述 {n_good}/{n_total}",
             file=out,
         )
     else:
@@ -225,15 +278,18 @@ def main(argv=None):
     if args.json:
         payload = {
             "tool": "docs_gate",
-            "schema_version": 1,
+            "schema_version": 2,
             "ok": ok,
-            "facts": ev.facts,
+            "facts": {k: v for k, v in ev.facts.items() if not k.startswith("_")},
             "sources": ev.sources,
-            "checks": [{"name": c.name, "ok": c.ok, "detail": c.detail} for c in result[0]],
+            "checks": [
+                {"name": c.name, "kind": c.kind, "ok": c.ok, "detail": c.detail}
+                for c in result[0]
+            ],
             "warnings": result[2],
             "errors": result[3],
         }
-        with open(args.json, "w", encoding="utf-8") as fh:
+        with open(args.json, "w", encoding="utf-8", newline="\n") as fh:
             json.dump(payload, fh, ensure_ascii=False, indent=2)
     return 0 if ok else 1
 

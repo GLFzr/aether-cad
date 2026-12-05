@@ -1,4 +1,4 @@
-"""Auto-generated documentation number blocks (WP-S13).
+"""Auto-generated documentation number blocks + doc guardrails (WP-S13).
 
 A block is the text between
 
@@ -10,6 +10,10 @@ The text is **rendered from evidence** (see `evidence.py`); nobody writes the
 numbers by hand.  `gen.py` writes the rendered text into the documents and
 `check.py` fails when the text in a document differs from the rendered text.
 
+Line endings: every document is read as bytes and normalised CRLF -> LF before
+any comparison, so the gate does not depend on `core.autocrlf` / checkout state
+(review B1).  `.gitattributes` additionally forces LF for markdown.
+
 Two marker styles are supported:
   * inline  -- both markers on the same line (used inside README's bullet);
   * block   -- markers on their own lines (multi-line text).
@@ -17,6 +21,7 @@ Two marker styles are supported:
 
 from __future__ import annotations
 
+import json
 import os
 import re
 
@@ -44,12 +49,18 @@ BANNED_LITERALS = {
     ),
 }
 
+ERRATA_CHECKS_FILE = "tools/docs_gate/errata_checks.json"
+OUTSIDE_NUMBERS_FILE = "tools/docs_gate/outside_numbers.json"
+
 _BLOCK_RE = (
     r"(?P<start><!--\s*AUTO:(?P<id>[a-z0-9][a-z0-9-]*)\s*-->)"
     r"(?P<content>.*?)"
     r"(?P<end><!--\s*/AUTO:(?P=id)\s*-->)"
 )
+_BLOCK_RE_COMPILED = re.compile(_BLOCK_RE, re.DOTALL)
 _ANY_MARK_RE = re.compile(r"<!--\s*/?AUTO:([a-z0-9][a-z0-9-]*)\s*-->")
+# A plain integer token: not part of an identifier, version, decimal or path.
+_NUMBER_TOKEN_RE = re.compile(r"(?<![\w.\-])\d+(?![\w.\-])")
 
 
 class BlockSpec:
@@ -66,43 +77,46 @@ def _ratio(value):
 def _test_counts(facts):
     f = facts["test-counts"]
     lines = [
-        "**测试数量（自动生成，禁止手改；生成器 `tools/docs_gate/gen.py`，校验器 `tools/docs_gate/check.py`）**",
+        "**测试数量（自动生成，禁止手改；单一数据源 `docs/evidence/docs_gate/test_counts.json`，由 Lead 每波门禁更新）**",
         "",
-        f"- 冻结基线（W0 台账，`{f['w0_commit']}`）：默认构建 **{f['w0_default']}** / OCCT 构建 **{f['w0_occt']}**",
+        f"- 默认构建 **{f['default']}** / OCCT 构建 **{f['occt']}**",
+        f"- 来源：`{f['source']}`；更新于 `{f['updated_at']}`",
     ]
-    w1 = (
-        f"- 最近门禁台账（W1，`{f['w1_commit']}`）" if f["w1_commit"]
-        else "- 最近门禁台账（W1）"
-    )
-    lines.append(f"{w1}：默认构建 **{f['w1_default']}** / OCCT 构建 **{f['w1_occt']}**")
-    lines.append(
-        f"- 相对冻结基线：测试名缺失 **{f['missing_default']}** / **{f['missing_occt']}**，"
-        f"新增 **+{f['new_default']}** / **+{f['new_occt']}**"
-    )
-    lines.append(
-        "- 数据源：`docs/evidence/waves/W0/test_names_{default,occt}.txt`、"
-        "`docs/evidence/waves/W1/test_names_{default,occt}.now`、`docs/evidence/waves/LEAD_LEDGER.md`"
-    )
+    if f.get("note"):
+        lines.append(f"- 说明：{f['note']}")
     return "\n".join(lines)
 
 
 def _test_counts_inline(facts):
     f = facts["test-counts"]
-    ledger = f"W1 台账 `{f['w1_commit']}`" if f["w1_commit"] else "W1 台账"
     return (
-        f"默认构建 **{f['w1_default']}** / OCCT 构建 **{f['w1_occt']}** Rust 测试"
-        f"（{ledger}；冻结基线 {f['w0_default']} / {f['w0_occt']}，"
-        f"测试名缺失 {f['missing_default']} / {f['missing_occt']}）"
+        f"默认构建 **{f['default']}** / OCCT 构建 **{f['occt']}** Rust 测试"
+        "（数据源 `docs/evidence/docs_gate/test_counts.json`，由 Lead 每波门禁更新）"
     )
 
 
-def _gate_block(facts, key, title):
+def _gate_title(facts, key):
+    fact = facts[key]
+    mode = fact["mode_label"]
+    if fact["group"].startswith("当前 v2"):
+        tag = facts.get("_v2_freeze_tag", "gate-s/baseline-v2")
+        return f"Gate-S {fact['group']}（{mode}，冻结 tag `{tag}`）"
+    return f"Gate-S {fact['group']}（{mode}）"
+
+
+def _gate_block(facts, key):
     f = facts[key]
+    if f["commit"]:
+        commit = f"被测源码 `{f['commit']}`"
+        if f["repo_dirty"]:
+            commit += "（工作树含未提交改动）"
+    else:
+        commit = "被测源码 commit 未记录"
+    title = _gate_title(facts, key)
     lines = [
         f"**{title}（自动生成，禁止手改；数据源 `{f['source']}`）**",
         "",
-        f"- {f['mode']} 档、**{f['cases_total']}** 条用例、被测源码 `{f['commit']}`"
-        f"（`{f['generated_at']}`）",
+        f"- {f['group']}：{f['mode_label']} 档、**{f['cases_total']}** 条用例；{commit}；生成于 `{f['generated_at']}`",
         f"- pass **{f['pass']}** / refused **{f['refused']}** / "
         f"lie **{f['lie']}**（其中 S 类 **{f['lie_count_s']}**）/ unknown **{f['unknown']}**",
         f"- fixed_ratio **{_ratio(f['fixed_ratio'])}**、resolved_ratio **{_ratio(f['resolved_ratio'])}**",
@@ -113,17 +127,21 @@ def _gate_block(facts, key, title):
 BLOCKS = {
     "test-counts": BlockSpec("test-counts", "block", _test_counts),
     "test-counts-inline": BlockSpec("test-counts-inline", "inline", _test_counts_inline),
-    "gate-s-baseline": BlockSpec(
-        "gate-s-baseline", "block",
-        lambda facts: _gate_block(facts, "gate-s-baseline", "Gate-S 验收基线（fast）"),
+    "gate-s-v1-baseline": BlockSpec(
+        "gate-s-v1-baseline", "block",
+        lambda facts: _gate_block(facts, "gate-s-v1-baseline"),
     ),
-    "gate-s-full": BlockSpec(
-        "gate-s-full", "block",
-        lambda facts: _gate_block(facts, "gate-s-full", "Gate-S 验收基线（full）"),
+    "gate-s-v1-full": BlockSpec(
+        "gate-s-v1-full", "block",
+        lambda facts: _gate_block(facts, "gate-s-v1-full"),
     ),
-    "gate-s-w1": BlockSpec(
-        "gate-s-w1", "block",
-        lambda facts: _gate_block(facts, "gate-s-w1", "Gate-S W1 实测（fast）"),
+    "gate-s-v2-baseline": BlockSpec(
+        "gate-s-v2-baseline", "block",
+        lambda facts: _gate_block(facts, "gate-s-v2-baseline"),
+    ),
+    "gate-s-v2-full": BlockSpec(
+        "gate-s-v2-full", "block",
+        lambda facts: _gate_block(facts, "gate-s-v2-full"),
     ),
 }
 
@@ -132,9 +150,10 @@ REQUIRED_BLOCKS = {
     "README.md": ("test-counts-inline",),
     "docs/CAPABILITY_SCOPE.md": (
         "test-counts",
-        "gate-s-baseline",
-        "gate-s-w1",
-        "gate-s-full",
+        "gate-s-v1-baseline",
+        "gate-s-v1-full",
+        "gate-s-v2-baseline",
+        "gate-s-v2-full",
     ),
 }
 
@@ -146,8 +165,8 @@ class BlockError(Exception):
 class FoundBlock:
     def __init__(self, block_id, start, end, content, start_marker, end_marker):
         self.id = block_id
-        self.start = start   # index of "<!-- AUTO:..." start
-        self.end = end       # index just after "<!-- /AUTO:... -->"
+        self.start = start
+        self.end = end
         self.content = content
         self.start_marker = start_marker
         self.end_marker = end_marker
@@ -158,7 +177,7 @@ def parse_blocks(text, where):
     blocks = {}
     all_markers = list(_ANY_MARK_RE.finditer(text))
     span = 0
-    for match in re.finditer(_BLOCK_RE, text, re.DOTALL):
+    for match in _BLOCK_RE_COMPILED.finditer(text):
         block_id = match.group("id")
         if block_id not in BLOCKS:
             raise BlockError(f"{where}: 未知数字块 <!-- AUTO:{block_id} -->（未在 blocks.py 注册）")
@@ -184,8 +203,8 @@ def parse_blocks(text, where):
 def apply_rendered(text, found, rendered):
     """Return `text` with every block's content replaced (markers preserved).
 
-    The document's own newline convention is preserved: a CRLF document gets
-    CRLF inside the generated blocks, an LF document stays LF-only.
+    The document's own newline convention is preserved; comparisons normalise
+    CRLF away, so a CRLF worktree cannot make `gen.py` and `check.py` disagree.
     """
     newline = "\r\n" if "\r\n" in text else "\n"
     for block in sorted(found.values(), key=lambda item: item.start, reverse=True):
@@ -214,10 +233,18 @@ def render_blocks(specs, facts):
     return rendered
 
 
+def normalize_newlines(text):
+    """Byte-level line-ending normalisation (review B1)."""
+    return text.replace("\r\n", "\n")
+
+
+def read_text_file(rel):
+    with open(os.path.join(REPO_ROOT, rel), "rb") as fh:
+        return normalize_newlines(fh.read().decode("utf-8"))
+
+
 def read_doc(rel):
-    path = os.path.join(REPO_ROOT, rel)
-    with open(path, "r", encoding="utf-8", newline="") as fh:
-        return fh.read()
+    return read_text_file(rel)
 
 
 def read_all_docs(doc_files=DOC_FILES):
@@ -231,9 +258,9 @@ def write_doc(rel, text):
 
 
 def compare_block(block, spec, rendered_text):
-    """Return None when equal, else a diff description string."""
-    actual = block.content.strip()
-    expected = rendered_text.strip()
+    """Return None when equal (after CRLF normalisation), else a diff string."""
+    actual = normalize_newlines(block.content).strip()
+    expected = normalize_newlines(rendered_text).strip()
     if actual == expected:
         return None
     return diff_text(expected, actual)
@@ -250,20 +277,21 @@ def diff_text(expected, actual):
             diffs.append(f"    line {index + 1}:")
             diffs.append(f"      期望(实测): {expected_line}")
             diffs.append(f"      文档(现状): {actual_line}")
+    if not diffs:
+        diffs.append("    仅换行符不同（CRLF/LF）——文档被手工改写成了另一种行尾")
     return "\n".join(diffs)
 
 
 # -- Gate-S `repo_check` mirror ------------------------------------------------
 # tools/gate_s/cases/*.json contains `kind == "repo"` cases whose oracle is a
-# property of shipped documentation.  check.py mirrors those document-targeted
-# assertions statically so the docs gate tracks the Lead's acceptance
-# instrument instead of inventing its own rules.
+# property of shipped documentation.  The Gate-S corpus is frozen (FREEZE.md),
+# so this mirror only *reads* it; the stronger 7-erratum checks live in
+# `errata_checks.json` below (review M1).
 def collect_repo_checks(cases_dir=None):
     """Return [(case_id, oracle, check_dict, path)] for doc-targeted repo checks."""
     if cases_dir is None:
         cases_dir = os.path.join(REPO_ROOT, "tools", "gate_s", "cases")
     import glob
-    import json
 
     results = []
     if not os.path.isdir(cases_dir):
@@ -276,7 +304,6 @@ def collect_repo_checks(cases_dir=None):
             checks = (case.get("expect") or {}).get("repo_check") or []
             for check in checks:
                 path = str(check.get("path", ""))
-                # Only documentation targets belong to this gate.
                 if not (path == "README.md" or path.startswith("docs/")) or not path.endswith(".md"):
                     continue
                 results.append((case.get("id", "?"), case.get("oracle", ""), check, path))
@@ -295,7 +322,7 @@ def evaluate_repo_check(check):
         return ok, f"{check['path']} exists={ok}"
     if not file_path.is_file():
         return False, f"{check['path']} 不存在"
-    text = file_path.read_text(encoding="utf-8")
+    text = normalize_newlines(file_path.read_text(encoding="utf-8"))
     target = check.get("text", "")
     if kind == "contains":
         ok = target in text
@@ -304,3 +331,95 @@ def evaluate_repo_check(check):
         ok = target not in text
         return ok, f"{check['path']} not_contains {target!r} -> {ok}"
     return False, f"{check['path']} 未知 repo_check 类型 {kind!r}"
+
+
+# -- §12b errata machine checks (review M1; 7 errata, one config entry each) ---
+def load_errata_checks():
+    path = os.path.join(REPO_ROOT, ERRATA_CHECKS_FILE)
+    with open(path, "r", encoding="utf-8") as fh:
+        payload = json.load(fh)
+    checks = payload.get("checks")
+    if not isinstance(checks, list) or not checks:
+        raise ValueError(f"{ERRATA_CHECKS_FILE} 必须包含非空 checks 数组")
+    return checks
+
+
+def evaluate_errata_checks(checks):
+    """Return [(id, title, ok, detail)] for every configured erratum check."""
+    results = []
+    for check in checks:
+        check_id = check.get("id", "?")
+        title = check.get("title", check_id)
+        problems = []
+        for spec in check.get("files") or []:
+            rel = spec.get("path", "")
+            phrases = spec.get("contains") or []
+            try:
+                text = read_text_file(rel)
+            except OSError as exc:
+                problems.append(f"{rel} 不可读: {exc}")
+                continue
+            for phrase in phrases:
+                if phrase not in text:
+                    problems.append(f"{rel} 缺少关键短语 {phrase!r}")
+        results.append((check_id, title, not problems, "；".join(problems) if problems else "全部关键短语在位"))
+    return results
+
+
+# -- hand-written number scan outside AUTO blocks (review M2) ------------------
+def load_outside_number_policy():
+    path = os.path.join(REPO_ROOT, OUTSIDE_NUMBERS_FILE)
+    with open(path, "r", encoding="utf-8") as fh:
+        policy = json.load(fh)
+    if not isinstance(policy, dict):
+        raise ValueError(f"{OUTSIDE_NUMBERS_FILE} 必须是 JSON object")
+    return policy
+
+
+def candidate_drift_numbers(facts, policy):
+    """Numbers that live in AUTO blocks today or are known stale (>= min_value)."""
+    min_value = int(policy.get("min_value", 20))
+    numbers = set()
+    for key in ("gate-s-v1-baseline", "gate-s-v1-full", "gate-s-v2-baseline", "gate-s-v2-full"):
+        fact = facts.get(key) or {}
+        for field in ("cases_total", "pass", "refused", "lie", "unknown", "lie_count_s"):
+            value = fact.get(field)
+            if isinstance(value, int) and value >= min_value:
+                numbers.add(str(value))
+    counts = facts.get("test-counts") or {}
+    for field in ("default", "occt"):
+        value = counts.get(field)
+        if isinstance(value, int) and value >= min_value:
+            numbers.add(str(value))
+    for value in policy.get("extra_numbers") or []:
+        if int(value) >= min_value:
+            numbers.add(str(int(value)))
+    return sorted(numbers, key=int)
+
+
+def strip_auto_blocks(text):
+    return _BLOCK_RE_COMPILED.sub("", text)
+
+
+def scan_outside_numbers(docs, facts, policy):
+    """Return [(file, severity, number, [lines])] for outside-block hits."""
+    candidates = set(candidate_drift_numbers(facts, policy))
+    whitelist = set(policy.get("whitelist") or [])
+    hits = []
+    for rel, severity in (policy.get("scan_files") or {}).items():
+        text = docs.get(rel)
+        if text is None:
+            continue
+        stripped = strip_auto_blocks(normalize_newlines(text))
+        found = {}
+        for match in _NUMBER_TOKEN_RE.finditer(stripped):
+            number = match.group(0).lstrip("0") or "0"
+            if number not in candidates:
+                continue
+            if f"{rel}:{number}" in whitelist:
+                continue
+            line_no = stripped[: match.start()].count("\n") + 1
+            found.setdefault(number, []).append(line_no)
+        for number in sorted(found, key=int):
+            hits.append((rel, severity, number, found[number]))
+    return hits, candidates

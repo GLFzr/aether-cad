@@ -33,40 +33,52 @@
 ### 1.1 当前实测数字（自动生成，禁止手改）
 
 > 本小节由 `tools/docs_gate/gen.py` 从仓库内**已提交的实测台账/JSON** 自动生成，由 `tools/docs_gate/check.py` 校验（验收命令：`python tools/docs_gate/check.py` 必须 PASS）。
-> **不要手改这里的数字**：实测变了 → 重跑门禁并更新证据台账 → 重跑生成器。文中未标记的旧自述数字一律视为"不可核实"，由校验器禁用（见 `tools/docs_gate/blocks.py` 的 `BANNED_LITERALS`）。
+> **不要手改这里的数字**：实测变了 → 重跑门禁并更新证据台账 → 重跑生成器。**会漂移的已知数字**在块外出现即判 FAIL（`tools/docs_gate/outside_numbers.json`）；其余块外数字目前仅人工复核，不得当作"已自动核实"。
+> **数据源（单一来源，不混用）**：测试数 = `docs/evidence/docs_gate/test_counts.json`（Lead 每波更新）；Gate-S = 修复前 `report_baseline.json`/`report_full.json`（v1）与冻结后的 `report_baseline_v2.json`/`report_full_v2.json`（v2；见 `docs/evidence/gate_s/FREEZE.md`）。两组分开标注，不把 v1 的 lie 数当"当前验收基线"。
 
 <!-- AUTO:test-counts -->
-**测试数量（自动生成，禁止手改；生成器 `tools/docs_gate/gen.py`，校验器 `tools/docs_gate/check.py`）**
+**测试数量（自动生成，禁止手改；单一数据源 `docs/evidence/docs_gate/test_counts.json`，由 Lead 每波门禁更新）**
 
-- 冻结基线（W0 台账，`0f8e5cc`）：默认构建 **241** / OCCT 构建 **188**
-- 最近门禁台账（W1，`b29d38f`）：默认构建 **260** / OCCT 构建 **194**
-- 相对冻结基线：测试名缺失 **0** / **0**，新增 **+19** / **+6**
-- 数据源：`docs/evidence/waves/W0/test_names_{default,occt}.txt`、`docs/evidence/waves/W1/test_names_{default,occt}.now`、`docs/evidence/waves/LEAD_LEDGER.md`
+- 默认构建 **262** / OCCT 构建 **197**
+- 来源：`gates.summary@b29d38f (W1: 260/194) + post-W1 merges; Lead-provided 262/197, not re-measured by cargo --list in this WP`；更新于 `2026-12-06T02:45:00+08:00`
+- 说明：Lead 每波门禁后用 cargo test -- --list 实测覆盖本文件（单一数据源）；docs_gate 只读本文件，不再自带任何测试数。
 <!-- /AUTO:test-counts -->
 
-<!-- AUTO:gate-s-baseline -->
-**Gate-S 验收基线（fast）（自动生成，禁止手改；数据源 `docs/evidence/gate_s/report_baseline.json`）**
+**修复前基线 v1**（本轮唯一对照起点；不是当前状态）：
 
-- fast 档、**138** 条用例、被测源码 `0f8e5cc`（`2026-12-06T01:12:35+0800`）
+<!-- AUTO:gate-s-v1-baseline -->
+**Gate-S 修复前基线 v1（fast）（自动生成，禁止手改；数据源 `docs/evidence/gate_s/report_baseline.json`）**
+
+- 修复前基线 v1：fast 档、**138** 条用例；被测源码 `0f8e5cc`（工作树含未提交改动）；生成于 `2026-12-06T01:12:35+0800`
 - pass **49** / refused **4** / lie **78**（其中 S 类 **48**）/ unknown **7**
 - fixed_ratio **0.3551**、resolved_ratio **0.3841**
-<!-- /AUTO:gate-s-baseline -->
+<!-- /AUTO:gate-s-v1-baseline -->
 
-<!-- AUTO:gate-s-w1 -->
-**Gate-S W1 实测（fast）（自动生成，禁止手改；数据源 `docs/evidence/waves/W1/gate_s.json`）**
+<!-- AUTO:gate-s-v1-full -->
+**Gate-S 修复前基线 v1（full）（自动生成，禁止手改；数据源 `docs/evidence/gate_s/report_full.json`）**
 
-- fast 档、**138** 条用例、被测源码 `bd767e2`（`2026-12-06T01:10:29+0800`）
-- pass **51** / refused **21** / lie **59**（其中 S 类 **30**）/ unknown **7**
-- fixed_ratio **0.3696**、resolved_ratio **0.5217**
-<!-- /AUTO:gate-s-w1 -->
-
-<!-- AUTO:gate-s-full -->
-**Gate-S 验收基线（full）（自动生成，禁止手改；数据源 `docs/evidence/gate_s/report_full.json`）**
-
-- full 档、**165** 条用例、被测源码 `0f8e5cc`（`2026-12-06T01:25:36+0800`）
+- 修复前基线 v1：full 档、**165** 条用例；被测源码 `0f8e5cc`；生成于 `2026-12-06T01:25:36+0800`
 - pass **61** / refused **4** / lie **93**（其中 S 类 **48**）/ unknown **7**
 - fixed_ratio **0.3697**、resolved_ratio **0.3939**
-<!-- /AUTO:gate-s-full -->
+<!-- /AUTO:gate-s-v1-full -->
+
+**当前 v2 基线**（`gate-s/baseline-v2` 冻结后的最新实测）：
+
+<!-- AUTO:gate-s-v2-baseline -->
+**Gate-S 当前 v2 基线（fast，冻结 tag `gate-s/baseline-v2`）（自动生成，禁止手改；数据源 `docs/evidence/gate_s/report_baseline_v2.json`）**
+
+- 当前 v2 基线：fast 档、**141** 条用例；被测源码 `78b17e3`（工作树含未提交改动）；生成于 `2026-12-06T02:01:40+0800`
+- pass **67** / refused **2** / lie **60**（其中 S 类 **30**）/ unknown **12**
+- fixed_ratio **0.4752**、resolved_ratio **0.4894**
+<!-- /AUTO:gate-s-v2-baseline -->
+
+<!-- AUTO:gate-s-v2-full -->
+**Gate-S 当前 v2 基线（full，冻结 tag `gate-s/baseline-v2`）（自动生成，禁止手改；数据源 `docs/evidence/gate_s/report_full_v2.json`）**
+
+- 当前 v2 基线：full 档、**168** 条用例；被测源码 `78b17e3`（工作树含未提交改动）；生成于 `2026-12-06T02:14:59+0800`
+- pass **80** / refused **2** / lie **74**（其中 S 类 **30**）/ unknown **12**
+- fixed_ratio **0.4762**、resolved_ratio **0.4881**
+<!-- /AUTO:gate-s-v2-full -->
 
 ---
 

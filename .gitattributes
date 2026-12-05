@@ -1,0 +1,7 @@
+# WP-S13: the docs consistency gate compares AUTO blocks after CRLF->LF
+# normalisation and is also run in CI / the Lead gate.  Force LF for markdown
+# (README + docs/**) so a fresh checkout or merge with core.autocrlf=true
+# produces the same bytes the gate was authored against.
+*.md text eol=lf
+# The gate's own helpers are LF-only too (bash scripts run in Git Bash / CI).
+tools/docs_gate/* text eol=lf

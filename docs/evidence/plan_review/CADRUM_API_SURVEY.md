@@ -707,7 +707,7 @@ let concave  =  inside_a &&  inside_b;       // 双双命中   = 凹
 // inside_a != inside_b → Err（该边凸凹不可判定，不得猜）
 ```
 - 优点：只用 `Face::project` + `Solid::contains`，无需二面角符号约定。
-- 必须处理（勘误 #7，WP-S13 已落正文）：`faces.len() == 1`（STEP 桥引入的**缝边**）→ **`SmoothTangent`**，**不是 `Err`**（与解析后端 `brep.rs` 的 1 邻面分支一致）；逐字返 `Err` 会让任何含缝边的体上 `EdgeConvexity` 整查询失败；`faces.is_empty()` → `Err`；`n1`/`n2` 退化（`length < 0.5`，两法向抵消，即 180° 平面）→ `SmoothTangent`。
+- 必须处理（勘误 #7，WP-S13 已落正文）：`faces.len() == 1`（STEP 桥引入的**缝边**）→ **`SmoothTangent`**，**不是 `Err`**（与解析后端 `brep.rs` 的 1 邻面分支一致）；逐字返 `Err` 会让任何含缝边的体上 `EdgeConvexity` 整查询失败；`faces.is_empty()` → `Err`；两法向**几乎相同**（`|n1 − n2| ≤ 1e-9` 或 `n1·n2 > 1 − 1e-9`，即两邻面共面/180° 平面）→ `SmoothTangent`。这是 OCCT 侧 `is_smooth` 的实测判据，不是"法向抵消"——单位外法向不会出现 `length < 0.5`。
 - `eps` 量级必须由调用方给（与零件尺度相关），**这是 kernel 必须暴露的参数**，否则 1mm 件与 1000mm 件不可能共用。
 
 **(c) `FromFeature` 的仿真（**不建议 15A 做**，但要知道路在哪）**
