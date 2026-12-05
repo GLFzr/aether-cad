@@ -1,0 +1,9 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s
+     Running tests\wp_s10_determinism.rs (G:/newcad/target/wt/WP-S10\debug\deps\wp_s10_determinism-0a2e78e0e66589b4.exe)
+
+running 1 test
+deterministic bracket rebuild volume = 718036.466879 mm^3 (source 545147.350300 mm^3, error +31.7142%)
+test decompiler_output_is_byte_identical_across_runs ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+

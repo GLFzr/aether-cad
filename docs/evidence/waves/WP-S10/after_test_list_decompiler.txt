@@ -1,0 +1,18 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.18s
+     Running unittests src\lib.rs (G:/newcad/target/wt/WP-S10\debug\deps\aether_decompiler-a536b0219d506eb7.exe)
+codegen::tests::test_aag_decompile_flange_with_circular_holes: test
+
+1 test, 0 benchmarks
+     Running tests\wp_s10_decompile_honesty.rs (G:/newcad/target/wt/WP-S10\debug\deps\wp_s10_decompile_honesty-8634d2e6ffdd514d.exe)
+decompile_reports_lossy_with_error: test
+duplicate_param_name_is_error: test
+faithful_reconstruction_is_not_lossy: test
+unverifiable_reconstruction_is_refused: test
+
+4 tests, 0 benchmarks
+     Running tests\wp_s10_determinism.rs (G:/newcad/target/wt/WP-S10\debug\deps\wp_s10_determinism-0a2e78e0e66589b4.exe)
+decompiler_output_is_byte_identical_across_runs: test
+
+1 test, 0 benchmarks
+   Doc-tests aether_decompiler
+0 tests, 0 benchmarks

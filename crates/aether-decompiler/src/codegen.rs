@@ -1,9 +1,63 @@
+use crate::honesty::DecompileError;
 use crate::recognizer::RecognizedFeature;
 use std::fmt::Write;
 
+/// A generated `.aether` module and the parameter names it declares.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GeneratedModule {
+    pub dsl: String,
+    pub parameters: Vec<String>,
+}
+
 /// Emit parametric `.aether` DSL source code from AAG-recognized mechanical features.
+///
+/// Legacy unchecked entry point: it keeps the historical behaviour of returning a string even
+/// when the generated parameter names collide. Callers that can propagate errors must use
+/// [`try_generate_module`] (or the honesty surface in [`crate::honesty`]), which refuses duplicate
+/// parameter names instead of emitting a module the evaluator would silently mis-read.
 pub fn generate_aether_dsl(part_name: &str, features: &[RecognizedFeature]) -> String {
+    finish(&build_module(part_name, features))
+}
+
+/// Emit the DSL, refusing parameter names that would be declared more than once.
+pub fn try_generate_aether_dsl(part_name: &str, features: &[RecognizedFeature]) -> Result<String, DecompileError> {
+    try_generate_module(part_name, features).map(|module| module.dsl)
+}
+
+/// Emit the DSL together with its declared parameter names; duplicates are an error.
+pub fn try_generate_module(part_name: &str, features: &[RecognizedFeature]) -> Result<GeneratedModule, DecompileError> {
+    let built = build_module(part_name, features);
+    for (index, name) in built.parameter_names.iter().enumerate() {
+        if built.parameter_names[..index].contains(name) {
+            let occurrences = built.parameter_names.iter().filter(|other| *other == name).count();
+            return Err(DecompileError::DuplicateParameter {
+                name: name.clone(),
+                occurrences,
+            });
+        }
+    }
+    Ok(GeneratedModule {
+        dsl: finish(&built),
+        parameters: built.parameter_names,
+    })
+}
+
+struct BuiltModule {
+    params: String,
+    parameter_names: Vec<String>,
+    pipes: String,
+}
+
+fn finish(built: &BuiltModule) -> String {
+    format!(
+        "// Decompiled from STEP B-Rep via AETHER AAG Engine\n{}\n{}",
+        built.params, built.pipes
+    )
+}
+
+fn build_module(part_name: &str, features: &[RecognizedFeature]) -> BuiltModule {
     let mut params = String::new();
+    let mut parameter_names: Vec<String> = Vec::new();
     let mut pipes = String::new();
 
     let mut base_dims = (100.0, 80.0, 20.0);
@@ -29,18 +83,21 @@ pub fn generate_aether_dsl(part_name: &str, features: &[RecognizedFeature]) -> S
         base_dims.0
     )
     .unwrap();
+    parameter_names.push("base_length".to_string());
     writeln!(
         params,
         "@param(group = \"Base\", min = 10mm, max = 500mm)\nparam base_width = {:.3}mm;",
         base_dims.1
     )
     .unwrap();
+    parameter_names.push("base_width".to_string());
     writeln!(
         params,
         "@param(group = \"Base\", min = 1mm, max = 200mm)\nparam base_height = {:.3}mm;",
         base_dims.2
     )
     .unwrap();
+    parameter_names.push("base_height".to_string());
 
     writeln!(
         pipes,
@@ -70,12 +127,14 @@ pub fn generate_aether_dsl(part_name: &str, features: &[RecognizedFeature]) -> S
                     bore_idx, cbore_diameter_mm
                 )
                 .unwrap();
+                parameter_names.push(format!("cbore_diam_{bore_idx}"));
                 writeln!(
                     params,
                     "@param(group = \"Counterbore\", min = 1mm, max = 100mm)\nparam bore_diam_{} = {:.3}mm;",
                     bore_idx, bore_diameter_mm
                 )
                 .unwrap();
+                parameter_names.push(format!("bore_diam_{bore_idx}"));
                 writeln!(
                     pipes,
                     "    |> counterbore(center = [{:.3}mm, {:.3}mm, {:.3}mm], cbore_diam = cbore_diam_{}, cbore_depth = {:.3}mm, bore_diam = bore_diam_{}, bore_depth = {:.3}mm)",
@@ -98,12 +157,14 @@ pub fn generate_aether_dsl(part_name: &str, features: &[RecognizedFeature]) -> S
                     pat_idx, pcd_mm
                 )
                 .unwrap();
+                parameter_names.push(format!("pcd_diameter_{pat_idx}"));
                 writeln!(
                     params,
                     "@param(group = \"Pattern\", min = 1mm, max = 50mm)\nparam hole_diam_{} = {:.3}mm;",
                     pat_idx, hole_diameter_mm
                 )
                 .unwrap();
+                parameter_names.push(format!("hole_diam_{pat_idx}"));
                 writeln!(
                     pipes,
                     "    |> pattern_circular(count = {}, pcd = pcd_diameter_{}, hole_diam = hole_diam_{}, center = [{:.3}mm, {:.3}mm, {:.3}mm], depth = {:.3}mm)",
@@ -130,6 +191,7 @@ pub fn generate_aether_dsl(part_name: &str, features: &[RecognizedFeature]) -> S
                     bore_idx, diameter_mm
                 )
                 .unwrap();
+                parameter_names.push(format!("hole_diam_{bore_idx}"));
                 writeln!(
                     pipes,
                     "    |> drill_hole(center = [{:.3}mm, {:.3}mm, {:.3}mm], diameter = hole_diam_{}, depth = {:.3}mm)",
@@ -160,6 +222,7 @@ pub fn generate_aether_dsl(part_name: &str, features: &[RecognizedFeature]) -> S
                     fillet_idx, estimated_radius_mm
                 )
                 .unwrap();
+                parameter_names.push(format!("edge_fillet_r_{fillet_idx}"));
                 writeln!(
                     pipes,
                     "    |> fillet(target = edges(convex && axis_max(+Z)), radius = edge_fillet_r_{})",
@@ -172,10 +235,12 @@ pub fn generate_aether_dsl(part_name: &str, features: &[RecognizedFeature]) -> S
     }
 
     writeln!(pipes, ";").unwrap();
-    format!(
-        "// Decompiled from STEP B-Rep via AETHER AAG Engine\n{}\n{}",
-        params, pipes
-    )
+
+    BuiltModule {
+        params,
+        parameter_names,
+        pipes,
+    }
 }
 
 #[cfg(test)]

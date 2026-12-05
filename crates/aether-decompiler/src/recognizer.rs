@@ -58,6 +58,18 @@ pub enum RecognizedFeature {
 
 pub struct FeatureRecognizer;
 
+/// Face ids in a deterministic order.
+///
+/// [`AttributedAdjacencyGraph`] stores faces in a `HashMap`, so iterating it directly makes the
+/// recognised feature order (and therefore the emitted `.aether` DSL) depend on the per-process
+/// hash seed. Every recognition pass walks this sorted key order instead, so identical input
+/// always yields byte-identical output and the duplicate-parameter failure stays stable.
+fn sorted_face_ids(aag: &AttributedAdjacencyGraph) -> Vec<u32> {
+    let mut face_ids: Vec<u32> = aag.nodes.keys().copied().collect();
+    face_ids.sort_unstable();
+    face_ids
+}
+
 impl FeatureRecognizer {
     pub fn recognize_features(aag: &mut AttributedAdjacencyGraph) -> Vec<RecognizedFeature> {
         let mut features = Vec::new();
@@ -66,7 +78,8 @@ impl FeatureRecognizer {
         let mut fillet_faces = Vec::new();
         let mut fillet_r_sum = 0.0;
         let mut fillet_r_cnt = 0usize;
-        for (&fid, face) in &aag.nodes {
+        for fid in sorted_face_ids(aag) {
+            let face = &aag.nodes[&fid];
             let arcs = aag.adjacency.get(&fid).cloned().unwrap_or_default();
             let smooth_count = arcs
                 .iter()
@@ -99,7 +112,8 @@ impl FeatureRecognizer {
         let mut base_face_ids = Vec::new();
         let mut bmin = [f64::INFINITY; 3];
         let mut bmax = [f64::NEG_INFINITY; 3];
-        for (&fid, face) in &aag.nodes {
+        for fid in sorted_face_ids(aag) {
+            let face = &aag.nodes[&fid];
             if aag.suppressed_faces.contains(&fid) {
                 continue;
             }
@@ -124,7 +138,7 @@ impl FeatureRecognizer {
         }
 
         // 3. Collect inner cylinders -> detect CounterboredHole, BlindHole, ThroughHole
-        let inner_cyls: Vec<u32> = aag
+        let mut inner_cyls: Vec<u32> = aag
             .nodes
             .values()
             .filter(|f| {
@@ -134,6 +148,7 @@ impl FeatureRecognizer {
             })
             .map(|f| f.face_id)
             .collect();
+        inner_cyls.sort_unstable();
 
         let mut consumed_cyls: HashSet<u32> = HashSet::new();
 
@@ -168,7 +183,9 @@ impl FeatureRecognizer {
                 // Check if connected through an intermediate annular step plane
                 let n1: HashSet<u32> = aag.active_arcs(f1).iter().map(|a| a.neighbor_face_id).collect();
                 let n2: HashSet<u32> = aag.active_arcs(f2).iter().map(|a| a.neighbor_face_id).collect();
-                let shared_step = n1.intersection(&n2).find(|&&mid_id| {
+                let mut shared_ids: Vec<u32> = n1.intersection(&n2).copied().collect();
+                shared_ids.sort_unstable();
+                let shared_step = shared_ids.iter().find(|&&mid_id| {
                     aag.nodes
                         .get(&mid_id)
                         .is_some_and(|mf| mf.surface_kind == SurfaceTypeTag::Plane)
@@ -281,7 +298,8 @@ impl FeatureRecognizer {
 
         // 5. RectangularPocket: concave connected component of 5 planes (1 bottom + 4 walls)
         let mut visited_pocket = HashSet::new();
-        for (&fid, face) in &aag.nodes {
+        for fid in sorted_face_ids(aag) {
+            let face = &aag.nodes[&fid];
             if aag.suppressed_faces.contains(&fid)
                 || visited_pocket.contains(&fid)
                 || face.surface_kind != SurfaceTypeTag::Plane
