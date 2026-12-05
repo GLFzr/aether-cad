@@ -2,7 +2,7 @@
 
 - 基线：`bd767e2abfed607135acb88d99cb68ec6b4c1922`（master，含 WP0.1 契约 v3 / WP-S1 / WP-S5 / WP0.2 baseline）
 - 分支：`task/WP-S2`，worktree `G:/newcad/.worktrees/WP-S2`
-- 提交：`69a5eae5ad2a509f8931ce1c756f3cd406467bd2`（fix commit；基线 `bd767e2`）
+- 提交：代码 `69a5eae5ad2a509f8931ce1c756f3cd406467bd2`；证据/文档 `c61c522`、`2d73d39`；**merge master(`5a64300`，含 WP-S3 凸性修复 + WP0.2 gate-s) → `135bcfa`**（零文件重叠、零冲突，见 §2 post-merge 复验）
 - 报数（V3 §1 口径）：`fixed = 2`（S05、S06：说谎的通道被修掉，结果自述真实表示/半径/schema；剩下的能力差距已被如实标注）、`resolved = 5`（S05/S06 修好 + S09/S10/S16 显式拒绝）、`not_covered = 0`
 
 ## 1. 做了什么（逐条对应 V3 §4.2 WP-S2 的动作）
@@ -32,6 +32,17 @@
 | 下游 crate 无回归（主动加固） | `cargo test -j 1 -p aether-app -p aether-mcp -p aether-assembly -p aether-decompiler` → **108 passed / 0 failed** | 同左 | 通过 |
 | 全 workspace 可编译 | `cargo test -j 1 --workspace --no-run` exit 0（所有 target 编译通过） | 同左 | 通过 |
 | 格式 / 静态 | `cargo fmt -p aether-kernel -p aether-lang -- --check` exit 0；`cargo clippy -j 1 -p aether-kernel -p aether-lang --all-targets -- -D warnings` exit 0 | 同左 | 通过 |
+
+**post-merge 复验**（`git merge master` → `135bcfa`；master 已含 WP-S3 凸性修复，会改变凸/凹标签，直接关系本 WP 的 bevel 分类，因此必须复验）：
+
+| 判据 | 实测值 | 日志 |
+|---|---|---|
+| 5 条验收测试在合并树上 | wp_s2_honest_failures 3 + wp_s2_representation_honesty 2 + wp_s2_fake_features 1 全绿（`wp_s3_convexity` 同时绿） | `green_postmerge_wp_s2_tests.txt` |
+| `cargo test -j 1 -p aether-kernel -p aether-lang` | **60 + 12 passed / 0 failed** | `green_postmerge_kernel_lang_suite.txt` |
+| `cargo test -j 1 -p aether-kernel --features occt` | **76 passed / 0 failed** | `green_postmerge_kernel_occt_suite.txt` |
+| `cargo test -j 1 -p aether-app -p aether-mcp` | **79 passed / 0 failed** | `green_postmerge_app_mcp_suites.txt` |
+
+（合并前、在 `bd767e2` 基线上：kernel 59 / lang 12 / kernel+occt 74 / 下游 4 crate 108，全绿；差值来自 master 新增的 WP-S3 测试。）
 
 日志：`docs/evidence/waves/WP-S2/green_*.txt`。原始输出见对应文件。
 

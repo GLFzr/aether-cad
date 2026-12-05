@@ -215,5 +215,22 @@
       "raw_log": "docs/evidence/waves/WP-S2/green_kernel_occt_suite.txt"
     }
   ],
-  "baseline_probe_note": "docs/evidence/waves/WP-S2/baseline_probe_1.txt and baseline_probe_2.txt are the output of two temporary probe test files (crates/aether-kernel/tests/zz_probe*_s2.rs, deleted before delivery) run against the unfixed baseline kernel. They quantify the defects that the D17 channel had nowhere to express: radius 60 degraded to 48.0137 while nothing said so, 24 selected edges only partially beveled, a FACETED_BREP export flagged nowhere, and the exact/faceted decision invisible to the API."
+  "baseline_probe_note": "docs/evidence/waves/WP-S2/baseline_probe_1.txt and baseline_probe_2.txt are the output of two temporary probe test files (crates/aether-kernel/tests/zz_probe*_s2.rs, deleted before delivery) run against the unfixed baseline kernel. They quantify the defects that the D17 channel had nowhere to express: radius 60 degraded to 48.0137 while nothing said so, 24 selected edges only partially beveled, a FACETED_BREP export flagged nowhere, and the exact/faceted decision invisible to the API.",
+  "merge_validation": {
+    "master_merged": "5a64300",
+    "merge_commit": "135bcfa (git merge master into task/WP-S2; zero file overlap, zero conflicts)",
+    "why": "master gained WP-S3's convexity/label fix (crates/aether-kernel/src/brep.rs, exact_tessellator.rs) after this branch was cut; convexity drives the bevel classifier (S09) and the edge fixture counts, so the combined tree was re-validated.",
+    "results": {
+      "wp_s2_tests": "3 + 2 + 1 passed (wp_s2_honest_failures / wp_s2_representation_honesty / wp_s2_fake_features)",
+      "aether_kernel_and_lang": "60 + 12 passed, 0 failed",
+      "aether_kernel_occt": "76 passed, 0 failed",
+      "aether_app_and_mcp": "79 passed, 0 failed"
+    },
+    "logs": [
+      "docs/evidence/waves/WP-S2/green_postmerge_wp_s2_tests.txt",
+      "docs/evidence/waves/WP-S2/green_postmerge_kernel_lang_suite.txt",
+      "docs/evidence/waves/WP-S2/green_postmerge_kernel_occt_suite.txt",
+      "docs/evidence/waves/WP-S2/green_postmerge_app_mcp_suites.txt"
+    ]
+  }
 }
