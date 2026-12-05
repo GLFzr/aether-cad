@@ -2130,6 +2130,135 @@ pub fn to_edge_metadata(edges: &[BRepEdge]) -> Vec<EdgeMetadataContract> {
         .collect()
 }
 
+/// One connected shell (body) of a possibly multi-body solid, as the face ids it is made of.
+///
+/// A `BRepSolid` may legitimately carry several disjoint bodies — the union of two disjoint `let`
+/// solids is the canonical case (register S11). ISO 10303-21 cannot express a shell that is not
+/// connected: every body has to be serialised as its own `CLOSED_SHELL` inside its own
+/// `MANIFOLD_SOLID_BREP`, so the STEP writer consumes this partition instead of dumping every face
+/// into a single shell.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShellPartition {
+    /// Face ids of this body, ascending — the order the STEP writer emits the faces in.
+    pub face_ids: Vec<u32>,
+}
+
+impl ShellPartition {
+    /// Number of faces in the body.
+    pub fn face_count(&self) -> usize {
+        self.face_ids.len()
+    }
+}
+
+/// Union-find over face positions (`0..n`).
+struct ShellUnionFind {
+    parent: Vec<usize>,
+}
+
+impl ShellUnionFind {
+    fn new(n: usize) -> Self {
+        Self {
+            parent: (0..n).collect(),
+        }
+    }
+
+    fn find(&mut self, mut i: usize) -> usize {
+        while self.parent[i] != i {
+            self.parent[i] = self.parent[self.parent[i]];
+            i = self.parent[i];
+        }
+        i
+    }
+
+    fn union(&mut self, a: usize, b: usize) {
+        let (ra, rb) = (self.find(a), self.find(b));
+        if ra != rb {
+            self.parent[rb] = ra;
+        }
+    }
+}
+
+/// Group face positions by the `links` buckets that connect them, then return one ascending
+/// `Vec<usize>` per connected component, components ordered by their smallest face position.
+///
+/// Deterministic on purpose: the STEP entity order must not depend on hash-map iteration, so the
+/// callers build `links` from ordered maps and the components are sorted by face id afterwards.
+fn shell_components_from_links(len: usize, links: impl IntoIterator<Item = Vec<usize>>) -> Vec<Vec<usize>> {
+    let mut uf = ShellUnionFind::new(len);
+    for faces in links {
+        for pair in faces.windows(2) {
+            uf.union(pair[0], pair[1]);
+        }
+    }
+    let mut bodies: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for position in 0..len {
+        let root = uf.find(position);
+        bodies.entry(root).or_default().push(position);
+    }
+    let mut components: Vec<Vec<usize>> = bodies.into_values().collect();
+    for component in &mut components {
+        component.sort_unstable();
+    }
+    components.sort_by_key(|component| component.first().copied().unwrap_or(usize::MAX));
+    components
+}
+
+/// Partition an exact B-Rep into its connected shells (bodies) with a union-find over shared
+/// vertices and edges (register S11).
+///
+/// Two faces belong to the same body when they share an **edge** (the standard manifold-shell
+/// adjacency) **or** a **vertex** (two sub-shapes that meet at a point are still one connected
+/// body). Faces that share neither form separate bodies. A single-body solid yields exactly one
+/// partition holding every face, so the single-body STEP path is unchanged.
+///
+/// The partition is *derived* from the topology the model already carries (`faces`/`edges`); it is
+/// deliberately not stored beside `outer_shell`, so the two cannot drift apart.
+pub fn partition_exact_brep_shells(exact: &ExactManifoldSolidBRep) -> Vec<ShellPartition> {
+    let face_ids: Vec<u32> = exact.faces.keys().copied().collect();
+    let position: HashMap<u32, usize> = face_ids.iter().enumerate().map(|(i, &fid)| (fid, i)).collect();
+    // Ordered maps keep the union-find input deterministic across runs.
+    let mut edge_faces: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
+    let mut vertex_faces: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
+    for (&fid, face) in &exact.faces {
+        let fi = position[&fid];
+        for lp in &face.bounds {
+            for ce in &lp.coedges {
+                edge_faces.entry(ce.edge_id).or_default().push(fi);
+                if let Some(edge) = exact.edges.get(&ce.edge_id) {
+                    vertex_faces.entry(edge.start_vertex_id).or_default().push(fi);
+                    vertex_faces.entry(edge.end_vertex_id).or_default().push(fi);
+                }
+            }
+        }
+    }
+    let links = edge_faces.into_values().chain(vertex_faces.into_values());
+    shell_components_from_links(face_ids.len(), links)
+        .into_iter()
+        .map(|positions| ShellPartition {
+            face_ids: positions.into_iter().map(|p| face_ids[p]).collect(),
+        })
+        .collect()
+}
+
+/// Partition a triangulated `BRepSolid` into connected bodies by shared mesh vertex index.
+///
+/// Used by the `FACETED_BREP` writer: its faces are triangles over the solid's shared vertex array,
+/// so two faces sharing a vertex are connected exactly like two B-Rep faces sharing an edge.
+/// Returns positions into `solid.faces` (ascending per body, bodies ordered by first position); a
+/// single-body solid returns one partition with every position, keeping the existing faceted output
+/// byte-identical.
+pub fn partition_faceted_brep_bodies(solid: &BRepSolid) -> Vec<Vec<usize>> {
+    let mut vertex_faces: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for (fi, face) in solid.faces.iter().enumerate() {
+        for triangle in &face.triangles {
+            for &vertex in triangle {
+                vertex_faces.entry(vertex).or_default().push(fi);
+            }
+        }
+    }
+    shell_components_from_links(solid.faces.len(), vertex_faces.into_values())
+}
+
 pub fn tessellate_brep_solid(solid: &BRepSolid) -> TessellatedSolidContract {
     let mut positions = Vec::new();
     let mut normals = Vec::new();

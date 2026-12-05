@@ -82,7 +82,10 @@ fn exact_body_count(exact: &ExactManifoldSolidBRep) -> usize {
             union(&mut parent, pair[0], pair[1]);
         }
     }
-    (0..face_ids.len()).map(|i| root(&mut parent, i)).collect::<std::collections::BTreeSet<_>>().len()
+    (0..face_ids.len())
+        .map(|i| root(&mut parent, i))
+        .collect::<std::collections::BTreeSet<_>>()
+        .len()
 }
 
 fn count_entity(step: &str, entity: &str) -> usize {
@@ -142,7 +145,10 @@ fn disjoint_union_of_2_has_2_shells() {
     assert_volume(union.volume_mm3, 9_000.0, "in-memory union volume");
 
     let export = StepPart21Writer::new(false).compile_brep_solid_to_stp_with_honesty(&union);
-    assert!(!export.text.is_empty(), "a two-body union is a body and must export bytes");
+    assert!(
+        !export.text.is_empty(),
+        "a two-body union is a body and must export bytes"
+    );
     assert!(
         !export.honesty.degraded,
         "two disjoint planar boxes are exported as exact MANIFOLD_SOLID_BREP, not a degraded mesh: {:?}",
@@ -163,7 +169,11 @@ fn disjoint_union_of_2_has_2_shells() {
     );
 
     let bodies = step_body_volumes(&export.text);
-    assert_eq!(bodies.len(), 2, "two bodies must be reconstructable from the STEP file: {bodies:?}");
+    assert_eq!(
+        bodies.len(),
+        2,
+        "two bodies must be reconstructable from the STEP file: {bodies:?}"
+    );
     assert_ne!(
         bodies[0].0, bodies[1].0,
         "the two MANIFOLD_SOLID_BREP entities must be distinguishable bodies: {bodies:?}"
@@ -204,7 +214,11 @@ fn shell_count_equals_solid_count() {
     // shells always"), so the equality above is not satisfied by inflating every export.
     let single = box_at(40.0, 40.0, 40.0, [0.0, 0.0, 0.0], "single_part");
     let single_export = StepPart21Writer::new(false).compile_brep_solid_to_stp_with_honesty(&single);
-    assert_eq!(count_entity(&single_export.text, "CLOSED_SHELL("), 1, "single box: one CLOSED_SHELL");
+    assert_eq!(
+        count_entity(&single_export.text, "CLOSED_SHELL("),
+        1,
+        "single box: one CLOSED_SHELL"
+    );
     assert_eq!(
         count_entity(&single_export.text, "MANIFOLD_SOLID_BREP("),
         1,
