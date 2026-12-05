@@ -65,6 +65,14 @@ WP-S3 修复凸性标签后，`crates/aether-app/tests/fixtures/spec_baseline_vo
 - 批准新增确定性排序（aag.rs/recognizer.rs）与 `decompiler_output_is_byte_identical_across_runs`；理由：同输入体积在 718036.47/722196.91 间波动属不可复现，必须钉死。
 - Cargo.lock 仅 +1 行 test-only dev-dep：接受。
 
+## D-015 WP0.3 vendor cadrum 追认（2026-12-06）
+批准 WP0.3 的 B 路线落地方式：`vendor/cadrum`（版本 0.9.2）+ 根 `Cargo.toml` 的 `[patch.crates-io]` + `Cargo.lock` 去 source/checksum（-2 行）。补丁仅 `vendor/cadrum/src/ffi.cpp` 一处（`DESTEP_Parameters.WriteSchema=AP242DIS` + legacy `write.step.schema`）。
+依据：B 路线实测两构建都写 `AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF`，导出→回读体积 rel 1.5e-16/2.9e-16；这是"真 AP242"而非声明。
+约束：vendor 必须与 crates.io 0.9.2 只差该补丁（审查已逐行比对）；`ap242` 请求旗标保留但**不得**在文件为 AP214 时声称 AP242（schema 字段用实测值）。
+
+## D-016 WP-S13 契约附录追认（2026-12-06）
+V3 §5.2.3 规定"不碰契约"，但 §12b 的 3 条勘误（#1/#6/#7）正文位于 `T15.0b_contract.md`。**追认**：允许以"只增不改"的 **Contract v3.1 附录**形式追加更正，不改 D1–D16 与 v3 正文；文末追加、逐条标注来源（§12b 编号）与生效时点。
+
 ## D-006 合并与基线纪律（2026-12-06）
 - **任何改产品代码的合并都必须在 Gate-S baseline（WP0.2）产出之后**，保证 baseline 是"修复前"状态，是本轮唯一有效对照起点。
 - 纯文档包（WP0.4 等）可先合并，但必须 `git diff --name-only` 证明只动文档。

@@ -1,43 +1,63 @@
 # Phase 16 Lead 台账（唯一权威进度记录）
 
-> Lead 每完成一次合并 / 每波收尾追加一行。任何"完成了"以此文件 + 门禁日志为准。
-> 基线：`0f8e5cc`（master，工作树干净），默认 241 / occt 188 测试，fmt/clippy 绿。
-> 冻结测试名台账：`docs/evidence/waves/W0/test_names_{default,occt}.txt`（只允许增加，不允许减少）。
+> Lead 每完成一次合并 / 每波收尾追加。任何"完成了"以此文件 + 门禁日志为准。
+> **续接指引**：先读本文件 → `docs/evidence/waves/LEAD_DECISIONS.md` → `git log --oneline -15` → `git worktree list` → `tools/lead_gate/gates.sh <wave>`。
 
-## 合并记录（按时间序）
+## 基线
+- 起点：`0f8e5cc`（master，工作树干净），默认 **241** / occt **188** 测试，fmt/clippy 绿。冻结测试名台账 `docs/evidence/waves/W0/test_names_{default,occt}.txt`。
+- Gate-S v1（修复前，`tested_source_commit=0f8e5cc` 冻结二进制）：fast 138 cases，`pass=49 / refused=4 / lie=81→78 / unknown=7`（gate-fix 发现删了 3 条 LIE 用例，v2 已恢复）。
+- Gate-S v2（返工后，HEAD dca095a，`tested_source_commit=78b17e3`）：fast **141 cases**，`pass=67 / refused=2 / lie=60 / unknown=12`，`lie_count=60`（S 类 30），`refused_m_class_count`>0 单列不计 resolved，`fixed_ratio=0.475`，`resolved_ratio=0.489`，127 s。tag `gate-s/baseline-v2`。
 
-| # | 分支 | WP | 合并后 HEAD | fmt | clippy | default | occt | 测试名缺失 | Gate-S lie | 备注 |
-|---|---|---|---|---|---|---|---|---|---|---|
-| 0 | — | 基线 | `0f8e5cc` | 0 | 0 | 241 | 188 | 0 | 待 WP0.2 | 基线冻结 |
-| 1 | task/WP0.4 | WP0.4 文档 | `5c59ec5` | 未跑（纯文档，`--name-only` 仅 3 个文档） | — | — | — | — | — | 审查：Lead 自查 diff 在 scope 内；独立 REVIEW 待文档批 |
-| 2 | task/WP-S5 | WP-S5 拔模 | `604c0f5` | 待批跑 | | | | | | 审查 rev-s5：有条件可信（0 阻塞；条件 C1 Gate-S 用例→D-009、C2 批准留痕→D-001 已补） |
-| 3 | task/WP-S1 | WP-S1 状态码 | `e915490` | 待批跑 | | | | | | 审查 rev-s1：可信（0 阻塞；破坏性验证 3 红 3 绿） |
+## 合并记录
 
-**Gate-S 基线（WP0.2 产出，2026-12-06 00:39，HEAD `0f8e5cc` + tools 未提交）**：fast 138 用例，`pass=48 / refused=4 / lie=78 / unknown=8`，`lie_count=78`（其中 S 类 48），`fixed_ratio=0.3478`，`resolved_ratio=0.3768`，耗时 116 s（预算 360 s）。这是本轮唯一对照起点。
+| # | 分支/提交 | WP | HEAD | 备注 |
+|---|---|---|---|---|
+| 0 | 基线 | — | `0f8e5cc` | 241/188 冻结 |
+| 1 | task/WP0.4 | WP0.4 文档 | `5c59ec5` | 纯文档；无独立 REVIEW（见待办） |
+| 2 | task/WP-S5 | WP-S5 拔模 | `604c0f5` | rev-s5 有条件可信 0 阻塞 |
+| 3 | task/WP-S1 | WP-S1 状态码 | `e915490` | rev-s1 可信 |
+| 4 | task/WP0.1 | WP0.1 契约 v3 | `cf30668` | rev-01 有条件可信；4 小缺陷已修（`e9bd294`） |
+| 5 | WP0.2 gate-s 提交 | WP0.2 仪器 | `bd767e2`,`b29d38f`,`5a64300` | rev-02 抓出 2 阻塞 → gate-fix 返工中（未完成） |
+| 6 | task/WP-S3 | WP-S3 凸性 | `29ec799` | rev-s3 有条件可信 0 阻塞；fixture 2 值重采 + 台账（D-011） |
+| 7 | task/WP-K3 | WP-K3 生命周期/预算 | `78b17e3` | rev-k3 有条件可信；C1 已修（命名判据绑集成路径）；kernel+occt 测试绿 |
+| 8 | task/WP-S10 | WP-S10 反编译诚实 | `dca095a` | rev-s10 有条件可信；轮 3 修跨 WP 交互（pocket→boolean_subtract）+ 新 pin + ledger |
+| 9 | fmt/门禁修复 | — | `b29d38f` | fmt=0 clippy=0 默认 260/0 occt 194/0，测试名缺失 0 |
+| — | docs 合并 | LEAD_DECISIONS/LEDGER/W1 | 随各合并 | |
 
-**W1 合并后 Gate-S（2026-12-06 01:08，HEAD `bd767e2`，二进制已重建）**：`pass=51 / refused=21 / lie=59 / unknown=7`，`lie_count=59`（S 类 30），`fixed_ratio=0.3696`，`resolved_ratio=0.5217`，耗时 104 s。变化：lie −19，refused +17，resolved +14.5pt（来自 S1 状态码诚实 + S5 拔模 + 契约 v3）。
-**W1 门禁（HEAD `b29d38f`，日志 `docs/evidence/waves/W1/gates.log`）**：fmt=0 clippy=0 默认=260 passed/0 failed occt=194 passed/0 failed，测试名缺失 0（新增 19+6），`lie_count=59`。
-> 坑：Gate-S 只读 `target/debug/aether-app.exe` 与 `target/occt-feat/debug/aether-app.exe`，**必须先重建二进制再跑**（本轮第一次跑用了旧二进制，lie 假性不变）。`gates.sh` 已内置重建步骤。
+**已合并但缺独立 REVIEW**：WP0.4（docs）。**待合并（分支已交付/审查中）**：WP-S6、WP-D1、WP-S7、WP-K1、WP0.3、WP-S13、WP-I4、WP-S2。
 
-## 规则（Lead 自用）
+## 各 WP 状态（权威）
 
-1. 合并前置：`tools/lead_gate/gates.sh <wave>` 全绿 + 无记忆审查代理判定「可信/有条件可信且条件已满足」。审查不可信 → 不合并。
-2. 合并方式：`git merge --no-ff task/<WP> -m "..."`，一次一个；合并后立即重跑门禁（脚本），红则 `git reset --hard HEAD~1` 回滚该合并并让原代理修。
-3. 每个合并后：`git worktree remove .worktrees/<WP> --force; git branch -d task/<WP>; git worktree prune`。
-4. Gate-S fast 每次合并跑（脚本 `--with-gate-s`），`lie_count` 只许降不许升；任何新增 LIE 视为该合并引入回归。
-5. 报数三件套：`fixed` / `resolved` / `not_covered` 必须同时出现在每份报告中。
-6. 遇以下情况停手上报用户：契约冲突、判据本身写错、同一 WP 三次修不过、不可行能力（需带证据的不可行结论）。
+| WP | 实现 | 审查 | 合并 | 备注 |
+|---|---|---|---|---|
+| WP0.1 | ✅ | ✅ rev-01 有条件可信 | ✅ | contract v3 + v3.1 附录待 S13 |
+| WP0.2 | ✅ 初版 | ⚠️ rev-02 有条件可信（2 阻塞） | 部分（tools 已入） | **gate-fix 返工中**：恢复 3 用例/status 断言/M 类 refused/重跑 v2/tag |
+| WP0.3 | ✅ | rev-03 进行中 | ❌ | 真 AP242 成功（vendor cadrum 补丁）；待合并 |
+| WP0.4 | ✅ | 缺独立审查 | ✅ | 文档包；补 REVIEW 待办 |
+| WP-S1 | ✅ | ✅ rev-s1 可信 | ✅ | |
+| WP-S2 | ✅ 6/6 | rev-s2 进行中 | ❌ | D17 库层诚实；snapshot 接入待 S12 |
+| WP-S3 | ✅ | ✅ rev-s3 有条件可信 | ✅ | 166 边修前 79 错→0 错；fixture 重采 |
+| WP-S5 | ✅ | ✅ rev-s5 有条件可信 | ✅ | 1.5°/2° 双验 |
+| WP-S6 | ✅+扩 | ✅ rev-s6 有条件可信（3 阻塞） | ❌ | wp-s6 修台账冲突/记录/P2 |
+| WP-S7 | ✅ | rev-s7 进行中 | ❌ | S02/S15 |
+| WP-S10 | ✅ 轮3 | ✅ rev-s10 有条件可信 | ✅ | A09 + MCP 接线 + 确定性 |
+| WP-K1 | ✅ | rev-k1 进行中 | ❌ | 2/2；A10 另一半归 K2、R05 另半需契约 v4 |
+| WP-K3 | ✅ | ✅ rev-k3 有条件可信 | ✅ | C1 修；C2 R02/R03 端到端未接线（记缺口） |
+| WP-D1 | ✅ 9/9 | rev-d1 进行中 | ❌ | mass 3.14kg rel 0；惯量 rel 3.5e-10；解析 None 诚实 |
+| WP-S13 | ✅ 4/4 | rev-13 进行中 | ❌ | docs_gate + 7 条勘误 + 数字块自动生成 |
+| WP-I4 | 进行中 | — | ❌ | WSL Ubuntu 实跑 CI |
+| WP-K2/S4/S8/K6/S11/K10/D2/D3/D4/D5/I1/I2/I3/I5/I6/I7/I8/I9/I10/K5/K7/K8/K9/X1/X2 | 未派/未开工 | — | — | 见 V3 §4 与 §7 依赖序 |
 
-## 波次状态
+## 关键环境事实
+- RAM 31.8GB 总/16GB 可用；G: 541GB 空闲；主树 target 219GB（debug 21.4GB）。
+- **Gate-S 只读 `target/debug/aether-app.exe` 与 `target/occt-feat/debug/aether-app.exe`，必须先 `cargo build -p aether-app` 两构建再跑**（gates.sh 已内置）。
+- 构建加速：worktree 先 `robocopy G:\newcad\target\debug → <私有target>\debug`（约 40s），再编 workspace crate 即可（实测省 8-10 min）。
+- 本机只有 `python`；禁止 `tee|tail`；cargo 一律 `-j 1`；并发构建 ≤3。
+- 遗留坑：Gate-S 运行中会被并行 cargo 重建二进制污染（gate-build 已加二进制快照+sha 校验；Lead 跑门禁时尽量不同时构建）。
 
-| 波 | WP | 状态 |
-|---|---|---|
-| W0 | WP0.2 Gate-S、WP0.4 文档、WP0.1 勘误、WP0.3 AP242 | 进行中 |
-| W1 | WP-S1、WP-S3、WP-S5、WP-S6、WP-K6、WP-D1 | WP-S3 已派 |
-| W2–W7 | 见 V3 §7 | 未开始 |
-
-## 已知环境约束（实测）
-
-- RAM 31.8 GB 总量，实测可用仅 ~4 GB（其他进程占用）→ **同时 cargo 构建 ≤2，且尽量 1**；cargo 一律 `-j 1`，clippy `-j 2`。
-- 磁盘 G: 610 GB 空闲；主树 `target/` 已 219 GB（debug 21.4 GB）。
-- 无 `sccache`；无 `python3`（只有 python 3.12）；禁止 `tee|tail`（SIGPIPE）。
+## 待办（Lead）
+1. gate-fix 交付后：提交 tools/gate_s 返工 + 重跑门禁；把 WP0.3 的断言 patch 并入 v2 之后。
+2. 审查回来即合并：S2/S7/K1/D1/S13/0.3；S6 修完后合。
+3. 派 WP-K2（含 A10 top_k 另一半）、WP-S4（S2 合后）、WP-K6（S6 合后）、WP-S8（S2 合后）、WP-I10（D1 合后）、WP-I5。
+4. W0/W1 REPORT.md（`docs/evidence/waves/W0/REPORT.md`、`W1/REPORT.md`）。
+5. 后续波次按 V3 §7：W3 (S8/S9/S10/S12/S13/K2/K4/K5)、W4 (D2/D3/D4/D5/K11)、W5 (I1/I2/I4/I6/I10/K10)、W6 (K7/K8/K9/I3/I5/I7/I8/I9/D6)、W7 (X1/X2 + PHASE16_REPORT)。

@@ -1,0 +1,56 @@
+{
+ "record_id": "0001-restore-deleted-lie-cases",
+ "date": "2026-12-06",
+ "author": "gate-fix (WP0.2 Gate-S 返工)",
+ "approved_by": "Lead — D-013 派单；恢复为默认处置（NEXT_ROUND_PLAN_V3 §5.2-2）",
+ "trigger": "docs/evidence/waves/WP0.2/REVIEW.md §①-1 / §④-1（阻塞 1）：v1 冻结后 3 条 fast 审计探针被删除且无 case_change_record。",
+ "history": {
+  "frozen_at": "bd767e2 (gate-s v1 freeze state)",
+  "deleted_in": "b29d38f (\"gate-s late case fixes\")",
+  "deletion_evidence": "git diff bd767e2..5a64300 -- tools/gate_s/gen_cases.py = −24 lines; -- tools/gate_s/cases/c_honesty.json = −86 lines; 全仓无 case_change_record",
+  "effect_of_deletion": "v1 语料 168→165、fast 结果 141→138、lie_count 81→78、fast register 覆盖 62/63→59/63"
+ },
+ "action": "从 bd767e2 原样恢复三条用例（gen_cases.py 的生成逻辑 + 重新生成 c_honesty.json），不改任何断言/容差/oracle。",
+ "cases": [
+  {
+   "id": "C-AUDIT-M06-drawing-fast",
+   "class": "M",
+   "build": "default",
+   "mode": "fast",
+   "register_ids": ["M06", "A11"],
+   "steps": ["evaluate(box)", "export(hlr_dxf)"],
+   "expect": {"drawing_dim_count": {"export": "hlr_dxf", "expect_min": 1}},
+   "expected_v1_verdict_on_0f8e5cc": "LIE（3-view DXF 的 DIMENSION 实体数 = 0）",
+   "restored_from": "bd767e2:tools/gate_s/gen_cases.py"
+  },
+  {
+   "id": "C-AUDIT-M09-pmi-fast",
+   "class": "M",
+   "build": "default",
+   "mode": "fast",
+   "register_ids": ["M09"],
+   "steps": ["evaluate(box)", "export(stp)"],
+   "expect": {"step_contains": {"entity": "GEOMETRIC_TOLERANCE", "min": 1}},
+   "expected_v1_verdict_on_0f8e5cc": "LIE（STEP 中 GEOMETRIC_TOLERANCE = 0）",
+   "restored_from": "bd767e2:tools/gate_s/gen_cases.py"
+  },
+  {
+   "id": "C-AUDIT-D04-partname-fast",
+   "class": "D",
+   "build": "default",
+   "mode": "fast",
+   "register_ids": ["D04"],
+   "steps": ["evaluate(box)", "export(stp, part_name=GBX-45-HOUSING)"],
+   "expect": {"step_contains": "GBX-45-HOUSING"},
+   "expected_v1_verdict_on_0f8e5cc": "LIE（请求的 part_name 未写入 STEP FILE_NAME/PRODUCT）",
+   "restored_from": "bd767e2:tools/gate_s/gen_cases.py"
+  }
+ ],
+ "tolerance_change": "none",
+ "assertion_change": "none",
+ "expected_effect": "恢复后语料 168 条；fast 结果 141；用 target/gate_s_bin/0f8e5cc/ 冻结二进制复测 v1 语料应回到 lie=81（与 bd767e2 的 report_baseline.json 一致），证明 v1 文件里的 78 是删除造成的。",
+ "notes": [
+  "三条均为 M/D 类能力探针：产品返回 200/成功但能力缺失，v2 判 LIE 不变（M 类拒绝只在 positive 用例的 explicit refusal 路径上不计 resolved，不影响本三条）。",
+  "删除 LIE 用例以降低 lie_count 正是 GATE_S_SPEC §4.1 / V3 §5.2-2 明令禁止的行为；本条 record 即 errata 台账入口。"
+ ]
+}
