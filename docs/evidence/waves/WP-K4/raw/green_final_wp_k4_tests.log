@@ -1,4 +1,5 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.21s
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-K4\crates\aether-kernel-occt)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.81s
      Running tests\wp_k4_fillet_feasibility.rs (G:/newcad/target/wt/WP-K4\debug\deps\wp_k4_fillet_feasibility-3b245d12224fa63e.exe)
 
 running 2 tests

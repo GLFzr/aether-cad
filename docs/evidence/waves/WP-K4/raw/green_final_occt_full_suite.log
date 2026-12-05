@@ -1,17 +1,18 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.16s
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-K4\crates\aether-kernel-occt)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 28.31s
      Running unittests src\lib.rs (G:/newcad/target/wt/WP-K4\debug\deps\aether_kernel_occt-49d6169093aff4d7.exe)
 
 running 14 tests
+test budget::tests::a_successful_request_is_ok_and_keeps_order ... ok
 test budget::tests::a_failed_step_keeps_the_completed_steps ... ok
-test budget::tests::a_steps_own_budget_refusal_is_classified_as_a_timeout ... ok
 test budget::tests::a_cancelled_request_stops_before_the_next_step ... ok
+test budget::tests::a_steps_own_budget_refusal_is_classified_as_a_timeout ... ok
 test budget::tests::an_expired_deadline_refuses_the_next_step_and_keeps_partial_results ... ok
 test budget::tests::request_budget_remaining_shrinks_and_expires ... ok
-test budget::tests::a_successful_request_is_ok_and_keeps_order ... ok
 test features::tests::semantic_selector_finds_the_80_mm_top_edge_and_true_features_add_a_face ... ok
+test metrics::watertight_shell_cases::an_open_top_shell_is_watertight ... ok
 test features::tests::sealed_box_shell_with_thirty_mm_collapses ... ok
 test features::tests::sealed_box_shell_with_two_mm_is_a_closed_hollow_body ... ok
-test metrics::watertight_shell_cases::an_open_top_shell_is_watertight ... ok
 test metrics::watertight_shell_cases::a_sealed_shell_reports_a_false_negative ... ok
 test io::step_schema_ap242::occt_step_declares_ap242_and_roundtrips ... ok
 test io::read_step_multi_solid::a_payload_with_two_solids_is_refused ... ok
@@ -25,8 +26,8 @@ running 9 tests
 test duplicate_solid_union_is_an_error_not_a_panic ... ok
 test disjoint_union_is_reported_not_silently_truncated ... ok
 test read_step_refuses_a_payload_with_no_solid ... ok
-test externally_tangent_tool_leaves_volume_exactly ... ok
 test subtract_that_consumes_everything_is_an_error ... ok
+test externally_tangent_tool_leaves_volume_exactly ... ok
 test intersect_gives_300 ... ok
 test subtract_gives_700 ... ok
 test union_gives_1700 ... ok
@@ -37,11 +38,11 @@ test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
      Running tests\fatal_defects.rs (G:/newcad/target/wt/WP-K4\debug\deps\fatal_defects-a293db020722cfa8.exe)
 
 running 12 tests
-test empty_selector_is_an_error_not_a_silent_success ... ok
 test inertia_is_about_world_origin_at_unit_density ... ok
-test fillet_is_a_true_arc ... ok
+test empty_selector_is_an_error_not_a_silent_success ... ok
 test chamfer_is_really_applied ... ok
 test fillet_r49_succeeds_and_r60_errors ... ok
+test fillet_is_a_true_arc ... ok
 test shell_that_changes_nothing_is_rejected ... ok
 test shell_is_inward_and_matches_the_analytic_volume ... ok
 test the_same_base_with_two_selectors_picks_different_edges ... ok
@@ -56,8 +57,8 @@ test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 
 running 3 tests
 test a_bridged_intermediate_can_be_released_before_the_result_is_queried ... ok
-test bridge_drop_releases_intermediate ... ok
 test release_handle_removes_the_solid_and_is_idempotent ... ok
+test bridge_drop_releases_intermediate ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
 
@@ -78,8 +79,8 @@ test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 running 5 tests
 test cylinder_volume_is_exact ... ok
 test negative_or_zero_box_extent_is_error ... ok
-test box_volume_is_exact ... ok
 test rotated_cylinder_is_placed_correctly ... ok
+test box_volume_is_exact ... ok
 test non_positive_extents_are_rejected_with_explicit_errors ... ok
 
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
@@ -88,8 +89,8 @@ test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 running 4 tests
 test cancel_stops_the_request_and_keeps_partial_results ... ok
-test expired_deadline_refuses_the_expensive_feature_without_allocating ... ok
 test failure_returns_partial_results_and_error ... ok
+test expired_deadline_refuses_the_expensive_feature_without_allocating ... ok
 test timeout_returns_partial_and_error ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s
@@ -99,23 +100,23 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 running 23 tests
 test resolve_edges_requires_an_edge_selector ... ok
 test from_feature_is_unsupported ... ok
-test resolve_edges_rejects_an_empty_result ... ok
-test edge_parallel_on_a_circular_edge_is_an_error_not_false ... ok
-test and_or_not_compose_and_a_child_error_is_never_swallowed ... ok
-test edge_parallel_selects_only_edges_running_along_the_axis ... ok
-test area_range_filters_faces_by_area_and_is_an_error_on_edges ... ok
 test normal_parallel_on_a_curved_face_is_an_error_not_false ... ok
-test adjacent_to_faces_and_area_range_work ... ok
-test resolve_edges_returns_ids_for_one_top_edge ... ok
-test dense_ids_are_one_based_and_match_the_edge_index ... ok
-test surface_kind_maps_the_analytic_surfaces_one_to_one ... ok
-test the_handover_example_selects_two_edges_and_the_narrowed_one_selects_one ... ok
-test vertex_domain_is_unsupported ... ok
 test predicates_on_the_wrong_domain_are_errors_not_empty_sets ... ok
-test within_sphere_uses_the_representative_point_of_faces_and_edges ... ok
+test edge_parallel_on_a_circular_edge_is_an_error_not_false ... ok
+test resolve_edges_returns_ids_for_one_top_edge ... ok
+test edge_parallel_selects_only_edges_running_along_the_axis ... ok
+test resolve_edges_rejects_an_empty_result ... ok
+test dense_ids_are_one_based_and_match_the_edge_index ... ok
+test and_or_not_compose_and_a_child_error_is_never_swallowed ... ok
+test area_range_filters_faces_by_area_and_is_an_error_on_edges ... ok
+test surface_kind_maps_the_analytic_surfaces_one_to_one ... ok
+test adjacent_to_faces_and_area_range_work ... ok
+test vertex_domain_is_unsupported ... ok
+test the_handover_example_selects_two_edges_and_the_narrowed_one_selects_one ... ok
 test axis_extreme_takes_the_top_k_elements_along_the_axis ... ok
-test normal_parallel_selects_only_faces_whose_plane_matches_the_direction ... ok
+test within_sphere_uses_the_representative_point_of_faces_and_edges ... ok
 test ids_are_stable_across_two_calls ... ok
+test normal_parallel_selects_only_faces_whose_plane_matches_the_direction ... ok
 test seam_edges_are_smooth_not_an_error ... ok
 test edge_convexity_classifies_a_box_as_twelve_convex_edges ... ok
 test edge_convexity_composes_with_other_edge_predicates ... ok
@@ -183,6 +184,6 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 running 1 test
 test crates\aether-kernel-occt\src\budget.rs - budget::BudgetedRequest (line 175) ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.96s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.57s
 
 EXIT=0

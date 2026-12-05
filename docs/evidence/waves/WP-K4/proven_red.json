@@ -10,8 +10,8 @@
   "base_commit_subject": "Merge task/WP-S7 into master: reject empty/zero-gap/degenerate bodies; validation errors never masked by OCCT fallback (S02/S15, WP-S7)",
   "fix_commit": "65fbaaa",
   "fix_commit_subject": "feat(occt): per-edge fillet feasibility precheck with structured diagnosis (B5c, WP-K4)",
-  "merge_commit": "571f1cebd1927083755d599155240c47e68e827b",
-  "merge_commit_subject": "Merge branch 'master' into task/WP-K4 (final master ee45f95; earlier clean merges: 73a61e8 -> 552f221, 851f8ee -> 1d67386)",
+  "merge_commit": "18fa9bf3ec530cdf7f1e2d8da75be5a9cdbb799c",
+  "merge_commit_subject": "Merge branch 'master' into task/WP-K4 (final master fe48a35 = WP-S12; earlier clean merges: 73a61e8 -> 552f221, 851f8ee -> 1d67386, ee45f95 -> 571f1ce)",
   "proven_red_method": "The fix commit 65fbaaa carries features.rs plus the two test files. For the red run only crates/aether-kernel-occt/src/features.rs was reverted to base 4aed0b8 (`git checkout 4aed0b8 -- crates/aether-kernel-occt/src/features.rs`), so the committed tests ran against the untouched pre-fix production code (base and branch point are the same commit). The fixed file was restored from a saved copy afterwards; `git diff --stat` shows the fix again and `git status` was clean of product edits before/after (only the new test files and evidence were untracked). The preview test target was not built during the red run because it names the new `preview_fillet_feasibility` API (it is a separate integration-test file, built only when selected).",
   "commands": {
     "red": "cd /g/newcad/.worktrees/WP-K4 && CARGO_TARGET_DIR=G:/newcad/target/wt/WP-K4 OCCT_ROOT='G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD' cargo test -j 1 -p aether-kernel-occt --features occt --test wp_k4_fillet_feasibility",
