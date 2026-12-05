@@ -1,4 +1,4 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.41s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.33s
      Running unittests src\lib.rs (G:/newcad/target/wt/WP-I5\debug\deps\aether_app-efc32b49b21ffd73.exe)
 chassis::watertight_regression::non_watertight_part_is_reported_as_error_not_warning: test
 chassis::watertight_regression::rear_upright_lh_boolean_chain_stays_watertight: test
@@ -112,6 +112,12 @@ ui_is_served_from_embedded_bytes_only: test
 evaluate_failure_is_not_200: test
 export_igs_empty_payload_is_error: test
 stale_snapshot_not_exportable: test
+
+3 tests, 0 benchmarks
+     Running tests\wp_s7_degenerate_rejection.rs (G:/newcad/target/wt/WP-I5\debug\deps\wp_s7_degenerate_rejection-a5cf7779de6f8f7a.exe)
+degenerate_and_negative_geometry_is_rejected: test
+empty_solid_never_exports: test
+zero_gap_intersect_exports_nothing: test
 
 3 tests, 0 benchmarks
      Running unittests src\lib.rs (G:/newcad/target/wt/WP-I5\debug\deps\aether_assembly-7ab3390730abe3c1.exe)
@@ -302,6 +308,18 @@ kernel_primitive_negative_or_zero_extent_is_error: test
 negative_cylinder_height_is_error: test
 
 3 tests, 0 benchmarks
+     Running tests\wp_s7_degenerate_rejection.rs (G:/newcad/target/wt/WP-I5\debug\deps\wp_s7_degenerate_rejection-bef6dc33ddf8738d.exe)
+boolean_intersect_disjoint_is_error: test
+boolean_intersect_zero_gap_is_error: test
+boolean_subtract_consuming_the_base_is_error: test
+boolean_union_of_overlapping_bodies_still_succeeds: test
+coincident_non_adjacent_vertices_are_rejected: test
+construction_rejects_non_positive_dimensions: test
+degenerate_edge_is_rejected_with_location: test
+self_intersecting_profile_is_rejected: test
+step_writer_refuses_degenerate_bodies: test
+
+9 tests, 0 benchmarks
      Running unittests src\lib.rs (G:/newcad/target/wt/WP-I5\debug\deps\aether_kernel_occt-618258752634c822.exe)
 budget::tests::a_cancelled_request_stops_before_the_next_step: test
 budget::tests::a_failed_step_keeps_the_completed_steps: test
@@ -365,9 +383,10 @@ tighter_angular_deflection_adds_vertices: test
 box_volume_is_exact: test
 cylinder_volume_is_exact: test
 negative_or_zero_box_extent_is_error: test
+non_positive_extents_are_rejected_with_explicit_errors: test
 rotated_cylinder_is_placed_correctly: test
 
-4 tests, 0 benchmarks
+5 tests, 0 benchmarks
      Running tests\request_budget.rs (G:/newcad/target/wt/WP-I5\debug\deps\request_budget-d0b5cebafefb2b58.exe)
 cancel_stops_the_request_and_keeps_partial_results: test
 expired_deadline_refuses_the_expensive_feature_without_allocating: test

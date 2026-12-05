@@ -1,6 +1,6 @@
 # WP-I5 — 前端交付 / 桌面壳（M19，档 3）执行报告
 
-- 分支：`task/WP-I5`（worktree `G:\newcad\.worktrees\WP-I5`）。历史：开发基线 `dca095a` → rebase `master@1db3c0a` → merge `master@7d0ed2d`（WP-S13 文档门禁）→ 审查后再次 merge 最新 master（WP-D1/I4/K6/W2b 等，代码零冲突）并完成 P1/P2/P3 整改
+- 分支：`task/WP-I5`（worktree `G:\newcad\.worktrees\WP-I5`）。历史：开发基线 `dca095a` → rebase `master@1db3c0a` → merge `master@7d0ed2d`（WP-S13 文档门禁）→ 审查整改（P1/P2/P3/P5/P7/P8）→ merge 最新 `master@7a47a95`（WP-S7 等，代码零冲突）并在合并树上重跑全部门禁
 - 判据：`packaged_app_runs_offline` —— 不需要 Node/Vite/网络即可启动程序并在浏览器打开 Workbench UI
 - 结论：**绿灯**（独立审查结论"可信，0 阻塞"；审查整改后集成测试 **8/8** 通过；HTTP 级 `GET /` 200 + 标准检出字节；`env -i PATH=''` 下启动并渲染成功；破坏性复现 D3a 由"全绿"变为"构建失败"）
 - 修订：本版为 **审查整改版**（P1 EOL 固定、P2 完整性指纹+负控、P3 端口文案、P5 HEAD 语义、§4 行数订正），整改明细见 §6
@@ -19,7 +19,7 @@
 | 1 | UI 预构建资源入库 | `apps/workbench-ui/dist/`（3 文件，737 977 B JS + 13 826 B CSS + 539 B HTML） | `dist/` 原本被 `.gitignore` 忽略；因为交付机**没有 Node**（证据 `evidence/no_node_toolchain.txt`），按"静态资源预构建"路线 `git add -f` 入库，作为唯一 UI 产物。**EOL 已固定**：`.gitattributes` 增加 `apps/workbench-ui/dist/** -text`，使 blob/检出/内嵌/HTTP 字节在任意 Windows 检出下一致（P1） |
 | 2 | 编译期内嵌 + 完整性指纹 | `crates/aether-app/build.rs`（新增） | 递归遍历 `apps/workbench-ui/dist/**`，生成 `include_bytes!` 资产表（`UI_ASSETS` / `UI_BUNDLE_PRESENT` / `UI_BUNDLE_SHA256`），每条含 `(path, mime, len, sha256_hex, bytes)`；用共享的 `src/sha256.rs`（零依赖）计算指纹，并在构建期对照**已提交的** `apps/workbench-ui/prebuilt.integrity.sha256` 校验，字节被改而不更新清单会**直接构建失败**（P2）；`dist` 缺失时嵌入显式占位页并让判据测试变红（绝不静默假绿） |
 | 3 | 内嵌 UI 托管 | `crates/aether-app/src/ui.rs`（新增） | `GET/HEAD` 的 `/`、`/index.html`、`/ui`、`/ui/` → `index.html`；`/assets/*` → 精确字节与 MIME；`/api/**` 永不拦截；拒绝 `..`、反斜杠、`//`；新增 `verify_asset_integrity` / `verify_embedded_assets`（长度+SHA-256 双校验，P2） |
-| 4 | HTTP 接线 | `crates/aether-app/src/server.rs`（见 §4 实际行数） | `dispatch_http` 在 `OPTIONS` 之后、API 路由之前调用 `ui::serve`，保留既有 404/JSON 语义；`HEAD` 现在返回与 `GET` 一致的 `Content-Length` 且不写 body（P5） |
+| 4 | HTTP 接线 | `crates/aether-app/src/server.rs`（+15/−4） | `dispatch_http` 在 `OPTIONS` 之后、API 路由之前调用 `ui::serve`，保留既有 404/JSON 语义；`HEAD` 现在返回与 `GET` 一致的 `Content-Length` 且不写 body（P5） |
 | 5 | CLI | `crates/aether-app/src/main.rs` | `--serve <port>` 默认即托管 UI；新增 `--ui`（显式意图，默认行为不变）；新增 `--open`（监听就绪后用 Edge/Chrome `--app=` 开无地址栏窗口，无 Chromium 时退回默认浏览器）；非 7878 端口打印"**必须**是 7878"的烘焙提示（P3） |
 | 6 | 双击桌面壳 | `apps/desktop-shell/aether-workbench.bat` + `README.md`（新增） | 双击即 `aether-app --serve 7878 --ui --open`；找不到 exe 时提示 release 构建命令；端口占用提示改为"先释放 7878（换端口会导致 UI 连不上内核）"（P3） |
 | 7 | 前端说明 / 完整性工具 | `apps/workbench-ui/README.md` + `prebuilt.integrity.sha256` + `prebuilt-integrity.sh`（新增） | 交付形态、重构建方式（需 Node）、`VITE_BACKEND_URL` 语义、端口必须是 7878；`prebuilt-integrity.sh` 可离线校验（默认）或重建（`--write`，仅限有意重建后）清单 |
@@ -170,14 +170,15 @@ exit code: 101   <-- 红（整改前：4/4 全绿）
 | clippy | `cargo clippy -j 1 -p aether-app --all-targets -- -D warnings` | exit 0（0 error） |
 | aether-app 库单测 | `cargo test -j 1 -p aether-app --lib` | **23 passed / 0 failed**（含 ui 7 条 + sha256 3 条） |
 | 判据测试 | `cargo test -j 1 -p aether-app --test wp_i5_offline_ui` | **8 passed / 0 failed** |
-| 默认 workspace 套件（最终树） | `cargo test -j 1 --workspace --no-fail-fast` | **72 suite / 349 passed / 0 failed**（全部 `test result: ok`；此前基线里那个 `aether-decompiler` 既有失败已被 master 的 WP-S10 round 4 修掉）；日志 `evidence/workspace_tests.txt`，汇总 `evidence/workspace_tests_summary.txt` |
-| 冻结测试名台账 | `docs/evidence/waves/W0/test_names_default.txt`（241 条）逐条存在 | **frozen 241 / listed 348（349 条名字，1 个跨 target 重名）/ missing 0 → PASS**；`evidence/frozen_test_names_check.txt`（`verify_frozen_test_names.py`，`--list` 原始输出 `evidence/workspace_test_list.txt`） |
+| 默认 workspace 套件（最终合并树） | `cargo test -j 1 --workspace --no-fail-fast` | **74 suite / 362 passed / 0 failed**（全部 `test result: ok`；此前基线里那个 `aether-decompiler` 既有失败已被 master 的 WP-S10 round 4 修掉）；日志 `evidence/workspace_tests.txt`，汇总 `evidence/workspace_tests_summary.txt` |
+| 冻结测试名台账 | `docs/evidence/waves/W0/test_names_default.txt`（241 条）逐条存在 | **frozen 241 / listed 361（362 条名字，1 个跨 target 重名）/ missing 0 → PASS**；`evidence/frozen_test_names_check.txt`（`verify_frozen_test_names.py`，`--list` 原始输出 `evidence/workspace_test_list.txt`） |
 | 文档门禁 | `python tools/docs_gate/check.py` | PASS（exit 0）；本 WP 不写 `README.md`/`CAPABILITY_SCOPE.md` 的 AUTO 数字块 |
 | 完整性工具自检 | `bash apps/workbench-ui/prebuilt-integrity.sh` | 干净时 exit 0；篡改 1 字节后 exit 1（红） |
 
-补充说明：`cargo test --workspace -- --list` 在最终基线上得到 349 条测试名，是"241 条基线 + 后续各 WP
+补充说明：`cargo test --workspace -- --list` 在最终合并树上得到 362 条测试名，是"241 条基线 + 后续各 WP
 已合入的测试 + 本 WP 新增 8 条 + sha256 单测 3 条"；本 WP 只新增测试文件，不修改任何既有测试源文件
-（见 §4 改动清单）。最终树 = 本分支 + merge 最新 master（WP-D1/I4/K6/W2b 等，代码零冲突；合并后重跑上表）。
+（见 §4 改动清单）。最终树 = 本分支 + merge 最新 `master@7a47a95`（WP-D1/I4/K6/W2b/S7 等，代码零冲突；
+合并后重跑上表全部门禁）。
 
 ### 2.6 证据文件索引（`docs/evidence/waves/WP-I5/`）
 
@@ -195,8 +196,9 @@ exit code: 101   <-- 红（整改前：4/4 全绿）
 | `evidence/desktop_shell_probe.txt` | Tauri/Electron/浏览器 app-mode 的可行性证据 |
 | `evidence/workspace_tests.txt` / `workspace_tests_summary.txt` | workspace 默认套件原始日志与汇总 |
 | `evidence/workspace_test_list.txt` / `frozen_test_names_check.txt` | `--list` 原始输出与冻结 241 测试名核对结果 |
-| `evidence/preexisting_master_failure.txt` | master 既有失败（aether-decompiler）的隔离证明（见 §2.5 说明） |
+| `evidence/preexisting_master_failure.txt` | 历史：rebase 基线 `1db3c0a` 上的 master 既有失败（aether-decompiler）隔离证明；该失败随后已被 master 的 WP-S10 round 4 修复，最终合并树 0 failed |
 | `verify_frozen_test_names.py` | 冻结测试名核对脚本（可重跑） |
+| `REVIEW.md` | 独立审查报告（结论"可信，0 阻塞"；其中 P1/P2 为本轮整改依据） |
 
 ---
 
@@ -227,20 +229,29 @@ Node 的环境重新 `pnpm build` 并重建 `aether-app`；`build.rs` 一旦检�
 | 不提交 master，只提交 `task/WP-I5` | ✅ | 分支 `task/WP-I5`，master worktree 未动 |
 | 不把"需要 node 才能跑"包装成"离线可用"；不用外网 CDN | ✅ 判据测试在 `PATH=""` 下跑真实二进制；内嵌资源对 CDN 域名的断言为 0 命中；index.html 无任何绝对 URL | `packaged_app_runs_offline`、`packaged_ui_has_no_external_cdn_dependency` |
 
-改动清单（`git diff --stat master...task/WP-I5 -- . ':(exclude)apps/workbench-ui/dist'`）：
+改动清单（`git diff --stat master...task/WP-I5 -- . ':(exclude)apps/workbench-ui/dist'`，
+最终合并树实测）：
 
 ```
- crates/aether-app/src/lib.rs    |   2 +
- crates/aether-app/src/main.rs   |  54 +++++++++-
- crates/aether-app/src/server.rs |   8 +++
- + crates/aether-app/build.rs                 (new, 内嵌资产表生成)
- + crates/aether-app/src/ui.rs                (new, UI 托管)
- + crates/aether-app/tests/wp_i5_offline_ui.rs(new, 4 条判据测试)
- + apps/desktop-shell/{aether-workbench.bat,README.md} (new)
- + apps/workbench-ui/README.md                (new)
- + apps/workbench-ui/dist/**                  (预构建产物，git add -f 入库)
- + docs/evidence/waves/WP-I5/**               (new)
+ .gitattributes                                     |   4 +
+ apps/desktop-shell/README.md                       |  82 +
+ apps/desktop-shell/aether-workbench.bat            |  54 ++
+ apps/workbench-ui/README.md                        |  64 +++
+ apps/workbench-ui/prebuilt-integrity.sh            |  44 ++
+ apps/workbench-ui/prebuilt.integrity.sha256        |  16 +
+ crates/aether-app/build.rs                         | 320 +++++++++++
+ crates/aether-app/src/lib.rs                       |   4 +
+ crates/aether-app/src/main.rs                      |  91 ++++
+ crates/aether-app/src/server.rs                    |  19 +-
+ crates/aether-app/src/sha256.rs                    | 229 ++++++++
+ crates/aether-app/src/ui.rs                        | 249 +++++++++
+ crates/aether-app/tests/wp_i5_offline_ui.rs        | 603 +++++++++++++++++++++
+ docs/evidence/waves/WP-I5/**                       | （REPORT/证据/REVIEW，见 §2.6）
+ + apps/workbench-ui/dist/**                        | （3 个预构建产物，git add -f 入库，-text pin）
 ```
+
+（`crates/aether-app/src/{lib,main,server}.rs` 是本 WP 唯一改动的既有产品文件：`lib.rs` +4、`main.rs` +91、
+`server.rs` +15/−4；其余均为新增文件。P1 要求下额外修改根 `.gitattributes` +4 行。）
 
 ## 5. 三数口径与取值
 

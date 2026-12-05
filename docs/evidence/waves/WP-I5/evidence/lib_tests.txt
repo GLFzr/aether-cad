@@ -1,43 +1,31 @@
    Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-I5\crates\aether-app)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.83s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.62s
      Running unittests src\lib.rs (G:/newcad/target/wt/WP-I5\debug\deps\aether_app-17e755648edc209f.exe)
 
 running 23 tests
-T11.3 POST /api/anchors -> 201 {"anchor":{"anchor_id":"@SpatialAnchor_01","brush_stroke_world_pts":[[1.0,2.0,3.0],[4.0,5.0,6.0]],"inferred_semantic_selector":"faces(normal ~ +Z && from_feature(\"main_servo_bore\"))","local_normal":[0.0,0.0,1.0],"picked_edge_ids":[],"picked_face_ids":[7],"target_feature_name":"main_servo_bore","user_prompt_note":"3D Laser Brush Selection"},"count":1}
-test pose_export::tests::pose_euler_roundtrip_matches_step_writer_convention ... ok
+test sha256::tests::message_length_boundaries_are_handled ... ok
 test pose_export::tests::exported_step_transform_carries_solved_pose_not_raw_placement ... ok
 test pose_export::tests::pose_export_rejects_mismatched_instance_lists ... ok
+test pose_export::tests::pose_euler_roundtrip_matches_step_writer_convention ... ok
 test chassis::watertight_regression::non_watertight_part_is_reported_as_error_not_warning ... ok
 test server::tests::test_invalid_json_returns_400_and_cors_restricts_origins ... ok
-T11.3 aether_get_spatial_anchors after POST -> supported=true anchor_count=1
+test server::tests::test_anchor_channel_delete_removes_one_and_404s_when_absent ... ok
 test sha256::tests::hex_is_64_lowercase_chars_and_length_sensitive ... ok
-test sha256::tests::message_length_boundaries_are_handled ... ok
-test server::tests::test_anchor_channel_duplicate_id_returns_409_and_never_overwrites ... ok
-test ui::tests::api_paths_are_never_swallowed_by_the_ui_handler ... ok
-test server::tests::test_anchor_channel_rejects_malformed_bodies_with_400_and_appends_nothing ... ok
+test sha256::tests::matches_nist_test_vectors ... ok
 test ui::tests::head_returns_the_same_bytes_as_get_so_content_length_is_honest ... ok
 test ui::tests::index_aliases_serve_the_entry_document ... ok
-test server::tests::test_anchor_channel_delete_removes_one_and_404s_when_absent ... ok
 test ui::tests::integrity_check_rejects_a_same_length_corruption ... ok
-test sha256::tests::matches_nist_test_vectors ... ok
-test server::tests::test_anchor_channel_post_get_round_trip_feeds_the_mcp_tool ... ok
+test server::tests::test_anchor_channel_duplicate_id_returns_409_and_never_overwrites ... ok
 test ui::tests::real_bundle_is_embedded_and_served_at_root ... ok
 test ui::tests::query_string_does_not_break_asset_lookup ... ok
-UI_BUNDLE_SHA256 = 5abd9748018a6eb433487120daf9ba5c96a54a713cdb9401c1ccb0e6b98a780b
-assets/index-B52g5LG4.js  737977 bytes  sha256=62b87f1c00e7490fcef2e2500ba1c98d1d4248762cc827a689dca6fe99fea6af
-assets/index-BQiYSRel.css  13826 bytes  sha256=74982d1b41cdbb2d1b75154d5af3a702f2c6369853af2b9b84ab73c641f160fa
-index.html  539 bytes  sha256=bd1967282be6b231d124993f6ff7abdf894fb6da665ab9420d52c7060058d4b3
+test ui::tests::api_paths_are_never_swallowed_by_the_ui_handler ... ok
+test server::tests::test_anchor_channel_rejects_malformed_bodies_with_400_and_appends_nothing ... ok
+test server::tests::test_anchor_channel_post_get_round_trip_feeds_the_mcp_tool ... ok
 test ui::tests::embedded_asset_fingerprints_match_the_compiled_bytes ... ok
 test server::tests::test_fragmented_large_content_length_body_not_truncated ... ok
-T11.1a GET /api/snapshot/0/binary -> 200 (application/octet-stream, 1600 bytes, magic=0x41455448)
-T11.1a GET /api/snapshot/abc/binary -> 404 (application/json) {"error":"Snapshot not found"}
-T11.1a GET /api/snapshot/-1/binary -> 404 (application/json) {"error":"Snapshot not found"}
-T11.1a GET /api/snapshot/9999/binary -> 404 (application/json) {"error":"Snapshot not found"}
 test server::tests::test_snapshot_binary_endpoint_rejects_invalid_and_out_of_range_indices ... ok
-T11.1a evaluate payload: include_mesh=true 101520 bytes, include_mesh=false 10568 bytes (9.61x smaller)
 test server::tests::test_evaluate_include_mesh_false_strips_mesh_payload_but_keeps_metadata ... ok
-18_Rear_Upright_LH: 62 faces, 1286 verts, volume=1206308.6902 mm^3 (reference 1206747.4, drift 0.0364%), watertight=true
 test chassis::watertight_regression::rear_upright_lh_boolean_chain_stays_watertight ... ok
 
-test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.74s
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.69s
 
