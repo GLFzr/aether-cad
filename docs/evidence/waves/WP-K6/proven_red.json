@@ -1,0 +1,66 @@
+{
+  "wp": "WP-K6",
+  "status": "collected",
+  "method": "Test-first. The three criterion tests (plus the invalid-input tests) were written before the implementation and run against the fork-point product code: the WP implementation was temporarily removed from the worktree with `git stash` so the build produced the pre-fix code, while the final test file stayed in place. The same test file then produced the green run after the implementation.",
+  "pre_fix_product_commit": "8fffb25",
+  "worktree_head_at_red_run": "ad41e0a",
+  "test_file": "crates/aether-lang/tests/wp_k6_transforms.rs",
+  "test_file_sha256": "05ac3ccab4ef755730a52d8e1073a70c64f7d6207c3f75a580bf032a0d47b3c6",
+  "command": "cd .worktrees/WP-K6 && CARGO_TARGET_DIR=G:/newcad/target/wt/WP-K6 cargo test -j 1 -p aether-lang --test wp_k6_transforms",
+  "red": {
+    "exit_code": 101,
+    "result_line": "test result: FAILED. 0 passed; 7 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+    "failures": [
+      {
+        "test": "translate_then_measure_is_exact",
+        "message": "the source must evaluate: \"Unsupported AetherScript pipeline operation 'translate'\""
+      },
+      {
+        "test": "rotate_preserves_volume",
+        "message": "the source must evaluate: \"Unsupported AetherScript pipeline operation 'rotate'\""
+      },
+      {
+        "test": "scale_sets_bbox",
+        "message": "the source must evaluate: \"Unsupported AetherScript pipeline operation 'scale'\""
+      },
+      {
+        "test": "translate_positional_arguments_match_named_arguments",
+        "message": "the source must evaluate: \"Unsupported AetherScript pipeline operation 'translate'\""
+      },
+      {
+        "test": "non_positive_or_non_finite_scale_is_error",
+        "message": "the error must name the offending argument for 0.0, got: Unsupported AetherScript pipeline operation 'scale'"
+      },
+      {
+        "test": "unknown_rotation_axis_is_error",
+        "message": "the error must name the offending argument, got: Unsupported AetherScript pipeline operation 'rotate'"
+      },
+      {
+        "test": "transform_without_a_solid_is_error",
+        "message": "the diagnostic must say translate needs an existing solid, got: Unsupported AetherScript pipeline operation 'translate'"
+      }
+    ]
+  },
+  "green": {
+    "exit_code": 0,
+    "result_line": "test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+    "measured_values": {
+      "translate_volume_mm3": 400000.0,
+      "translate_bbox_min_mm": [10.0, 20.0, 30.0],
+      "translate_bbox_max_mm": [110.0, 100.0, 80.0],
+      "translate_centroid_mm": [60.0, 60.0, 55.0],
+      "rotate_90deg_volume_mm3": 400000.0,
+      "rotate_37deg_volume_mm3": 400000.0,
+      "rotate_180deg_volume_mm3": 400000.0,
+      "scale_2x_volume_mm3": 3200000.0,
+      "scale_2x_area_mm2": 136000.0,
+      "scale_2x_bbox_max_mm": [200.0, 160.0, 100.0],
+      "scale_2x_mass_kg": 25.12
+    }
+  },
+  "notes": [
+    "The red is a real product-path failure, not a compile error: on the pre-fix commit the parser already accepts `translate/rotate/scale` as generic operators (`parse_pipeline_call`), the evaluator answers `Unsupported AetherScript pipeline operation '<op>'`, so every criterion test fails at evaluation.",
+    "The kernel-level trait methods `rotate_solid`/`scale_solid` did not exist before Contract v3.2, so no kernel-level test could compile against the pre-fix commit; the DSL-level red above is the strongest honest pre-fix evidence. The OCCT/AutoKernel tests are additions that are only meaningful after the contract change.",
+    "No existing test, assertion or tolerance was changed: `docs/evidence/baseline_changes/ledger.jsonl` has no WP-K6 entry (git diff of that file is empty), and the full existing suites stayed green (see REPORT §2/§4)."
+  ]
+}

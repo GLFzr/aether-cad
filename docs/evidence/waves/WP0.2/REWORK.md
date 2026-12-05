@@ -356,7 +356,7 @@ Gate-S fast: total=2 pass=2 refused=0 LIE=0 unknown=0  (S-class LIE=0)   # exit 
 | §④-4 高危：5xx/positive 兜 REFUSED + M 类计入 resolved | **已修** | §4；`documented_refusal` 收紧；`refused_m_class` 单列 5 条；`resolved_ratio` 排除 M |
 | §④-5 高危：弱断言/未知键静默忽略/load_cases 无防呆 | **已修** | §5；inertia/min_distance/mass/audit_issue_count 数值化或 UNKNOWN；未知键 fail-closed；load_cases 校验 |
 | §④-6 高危：`absent_is_unknown` 可洗白失败 | **已修** | §5；仅全 absent/repo_check 可降级（单元测试 `flag laundering -> lie`） |
-| §④-7 高危：硬门未机器化 | **部分修** | `run.py` S 类 LIE>0 → exit 1（v2 两次运行 exit=1）；`gates.sh` 由 Lead 并行修复（D-013 diff：GATE_S_LIE_N/lie_details/GS exit），本 WP 不碰该文件 |
+| §④-7 高危：硬门未机器化 | **已修** | `run.py` S 类 LIE>0 → exit 1（v2 两次运行 exit=1）；`gates.sh` 已由 **Lead 在 master 修复**：`e8a5d23`（WP-S13 rev-2 review fixes, CI/lead-gate wiring）——Gate-S 块内 `GS`/`B1`/`B2` 任一失败或 `gate_s.json` 缺失即 `GATES=0`，并按 `lie_details` 解析 `GATE_S_LIES`/`GATE_S_LIE_N`，`res ALL_GATES` 纳入退出码（REVIEW_v2 阻塞 1 已关闭；本 WP 未改该文件） |
 | §④-8 中：coverage 只看引用 | **已修** | `coverage.json.mode_aware_coverage`（fast 62/63、full-only=M22） |
 | §④-9 中：`tested_source_commit` 跑完才取 HEAD、共享 target 污染 | **已修（可记录）** | run 开始即固定 `head_at_run`；报告 `binary_info` 全程快照 + `sha256_after_run`/`stable_during_run`；本跑两构建均 stable=true，且 fast 报告证明 `head_at_run=78b17e3`、full 报告如实记录 `head_at_run=dca095a` |
 | §④-10 中：REPORT 归因 | 不适用本文件 | 本 REWORK 归因按实测写；v1 REPORT 不改 |
@@ -368,11 +368,11 @@ Gate-S fast: total=2 pass=2 refused=0 LIE=0 unknown=0  (S-class LIE=0)   # exit 
 ## 10. 已知局限与需 Lead 决策（不造假）
 
 1. **v2 测量源码 = `78b17e3`，不是 full 运行时的 HEAD**：fast 快照/构建于 `78b17e3`（01:47 合入）；`dca095a`（WP-S10）在 02:01:28 合入，比 full 开跑（02:01:59）早 31 s，未进二进制。报告已如实记录 `tested_source_commit=78b17e3` / `repo_head_at_run=dca095a` / `stable_during_run=true`。若 Lead 要以最新 master 结算，需重建二进制后重跑（`run.py` 已支持 `--tested-source-commit` 钉源码）。
-2. **v2 新出现 3 条 LIE 是"语料 oracle 过时"，不是产品退化**（未改期望值，按红线留给 Lead 决策）：
+2. **v2 相对 v1 的新增 LIE 是"语料 oracle 过时"，不是产品退化**（REVIEW_v2 §⑤-5 更正：新增的是 **2 条**，不是 3 条——`A-S3-occt` 在 v1 已是 LIE，只是 reason 不同）：
    - `A-S3b-default` / `A-S3b-occt`：volume 观测 1,714,042.716 vs 期望 1,736,537.321（-1.295%）。`matrix.json.expected_volume_notes.s03b` 明说 oracle = "**measured kernel draft convention (tan(draft)/sqrt(2))**"，即用 WP-S5 修复**前**的 √2 约定算的；WP-S5 修好后体积本就该变。建议批准 case_change_record 把 s03b oracle 换成真实闭式值（或按 S3b 单列）。
    - `A-S3-occt`：matrix 该行记为 error（EdgeParallel 失败），WP0.1 修 D7.7 后该场景**已能成功 200**；`must_fail` 用例因此判 LIE。建议批准把该行从"期望拒绝"改为正面用例或加注解。
-   - 三条都在 v2 新增 LIE 中，不在"修复回退"之列；v2 的 20 条 LIE→PASS、2 条 LIE→REFUSED、1 条 LIE→UNKNOWN 是本轮修复的真实收益。
-3. **gates.sh 的 Gate-S 硬门**：Lead 已并行修改（`tools/lead_gate/gates.sh` 工作区 diff），本 WP 写范围不含该文件，未替 Lead 验证整条 gate 链（W1 的 `TEST_OCCT=101` 等历史问题不在本 WP 范围）。
+   - 两条 `A-S3b-*` 是 v1→v2 新增（pass→lie）；`A-S3-occt` 在 v1 已是 LIE（must_fail 被 200 藏错），v2 只是 reason 变化，不算新增。三条均已由 W2 的 `case_change_records/0003-stale-oracles-post-wp-s5-wp01-k1.json` 按 Lead 授权更新期望值（不改产品判定口径）。v2 的 20 条 LIE→PASS、2 条 LIE→REFUSED、1 条 LIE→UNKNOWN 是本轮修复的真实收益。
+3. **gates.sh 的 Gate-S 硬门**：已由 Lead 在 master 修复（`e8a5d23`）：Gate-S 的 `GS`/`B1`/`B2` 失败纳入 `GATES`/退出码，`GATE_S_LIES` 改按 `lie_details` 解析；本 WP 写范围不含该文件，未替 Lead 验证整条 gate 链（W1 的 `TEST_OCCT=101` 等历史问题不在本 WP 范围）。
 4. **proven_red 快捷路径**（commit==HEAD 时直接信任 `target/debug`）仍不校验 feature/来源（REVIEW 低危 13 的一部分），本轮未改语义，只补 `info.finished_at`；非 HEAD 冷编路径未复测（本轮不涉及 S 类新增，无需新增 proven-red）。
 5. **M-class refusal 单列口径**：v2 把 M 类显式拒绝判 UNKNOWN 并单列（而非留在 refused），因此四桶 `refused=2` 全部是 S/A/R 类；`refused_m_class=5` 是单列清单，二者不重复计数。若 Lead 希望四桶里也保留 M-refused 计数，可在报告加 `refused_m_class` 与本表同时引用，但不建议计入 resolved。
 
@@ -380,15 +380,15 @@ Gate-S fast: total=2 pass=2 refused=0 LIE=0 unknown=0  (S-class LIE=0)   # exit 
 
 ## 11. 工作区改动清单（未提交，Lead 提交）
 
-| 文件 | 变更 |
+| 文件 | 变更（`git show --numstat 8fffb25`） |
 |---|---|
-| `tools/gate_s/model.py` | +355/−66：status 选言、failure_step 只认 evaluate、documented_refusal 收紧、must_fail 组合判定、M-refusal 单列、inertia/min_distance/mass/audit_issue_count 数值化、未知键 fail-closed、load_cases 校验、absent_is_unknown 防滥用 |
-| `tools/gate_s/run.py` | +87/−21：run 开始固定 HEAD、`product_sources_dirty_at_start`、`counts_by_class`、`hard_gate`、`refused_m_class`、fixed/resolved 双口径、S 类 LIE → exit 1、snapshot 证据保持 |
-| `tools/gate_s/coverage.py` | +21：`mode_aware_coverage`（fast 可执行覆盖 62/63、full-only 清单） |
-| `tools/gate_s/gen_cases.py` | +32：恢复 3 条用例（仅注释标注）+ 修正 docstring 计数 |
-| `tools/gate_s/proven_red.py` | +3：`info.finished_at` |
-| `tools/gate_s/README.md` | +94/−?：v2 verdict/口径/预算/冻结说明 |
-| `tools/gate_s/cases/c_honesty.json` | +86（仅 3 条恢复用例；其余 parsed-identical） |
+| `tools/gate_s/model.py` | +297/−58：status 选言、failure_step 只认 evaluate、documented_refusal 收紧、must_fail 组合判定、M-refusal 单列、inertia/min_distance/mass/audit_issue_count 数值化、未知键 fail-closed、load_cases 校验、absent_is_unknown 防滥用 |
+| `tools/gate_s/run.py` | +79/−8：run 开始固定 HEAD、`product_sources_dirty_at_start`、`counts_by_class`、`hard_gate`、`refused_m_class`、fixed/resolved 双口径、S 类 LIE → exit 1、snapshot 证据保持 |
+| `tools/gate_s/coverage.py` | +21/−0：`mode_aware_coverage`（fast 可执行覆盖 62/63、full-only 清单） |
+| `tools/gate_s/gen_cases.py` | +30/−2：恢复 3 条用例（仅注释标注）+ 修正 docstring 计数 |
+| `tools/gate_s/proven_red.py` | +2/−1：`info.finished_at` |
+| `tools/gate_s/README.md` | +67/−27：v2 verdict/口径/预算/冻结说明 |
+| `tools/gate_s/cases/c_honesty.json` | +86/−0（仅 3 条恢复用例；其余 parsed-identical） |
 | `docs/evidence/gate_s/FREEZE.md` | 新增：冻结身份/语料/断言/容差/v1-v2 变更/两份基线用途/复现 |
 | `docs/evidence/gate_s/case_change_records/0001-restore-deleted-lie-cases.json` | 新增：恢复 3 条用例 errata |
 | `docs/evidence/gate_s/case_change_records/0002-instrument-v2-verdict-and-assertions.json` | 新增：instrument v2 变更（CHG-1..6） |
@@ -398,3 +398,83 @@ Gate-S fast: total=2 pass=2 refused=0 LIE=0 unknown=0  (S-class LIE=0)   # exit 
 | `docs/evidence/waves/WP0.2/REWORK.md` | 新增：本文件 |
 
 **未改**：`crates/**`、`apps/**`、既有测试、`docs/evidence/gate_s/report_baseline.json`、`docs/evidence/gate_s/report_full.json`、`tools/lead_gate/gates.sh`（Lead 改）。
+
+---
+
+## 12. REV-02b 复审收尾（2026-12-06，REVIEW_v2 处置 + 任务 A/B/C）
+
+> `REVIEW_v2.md` 判定：核心可信，剩 1 阻塞（gates.sh）+ 3 记录项 + 2 口径项。本节为处置结果；`report_w2_fast.json` 是 W2（当前 master）测量。
+
+### 12.1 阻塞：gates.sh 硬门（Lead 已在 master 修复，本 WP 未改该文件）
+
+- 修复 commit **`e8a5d23`**（`fix(wp-s13): rev-2 review fixes — CRLF-safe gate, single-source numbers, v1/v2 split, 7 errata machine checks, CI/lead-gate wiring`）。
+- 现状（仓库内可核对）：Gate-S 块内 `GS`/`B1`（default 构建）/`B2`（occt 构建）任一非 0 或 `gate_s.json` 缺失 → `GATES=0`；`GATE_S_LIES` 改按报告键 `lie_details` 解析并输出 `GATE_S_LIE_N`；`ALL_GATES` 与退出码已包含 Gate-S。
+- 上文 §9 表中该行已同步为“已修”。
+
+### 12.2 D-018：`must_fail` 干净拒绝 PASS 的记账口径（新增字段，真算不写死）
+
+- `model.judge`：must_fail 干净 4xx+reason 且伴随断言全过 → verdict **PASS**，并打标 `pass_required_rejection: true`（D-018：行为正确，但不是“能力修好”）。M 类同类情形仍为 UNKNOWN+`capability_refusal_m`（不计 resolved）。
+- `run.py`：报告新增 `pass_required_rejection_count`、`pass_required_rejection_ids`、`fixed_ratio_strict = (pass - pass_required_rejection)/total` 及口径说明；`fixed_ratio=pass/total`、`resolved_ratio` 口径不变。
+- **v2 报告已追加字段（按冻结语料 must_fail 标记 + 既有 verdict 集重算，非硬编码；脚本 `target/review_tmp/append_d018_fields.py`；原文件备份在 `target/review_tmp/backup_report_*_v2.json`）**：
+
+| 报告 | pass | required-rejection | fixed_ratio | **fixed_ratio_strict** |
+|---|---|---|---|---|
+| `report_baseline_v2.json` | 67 | **14** | 0.475177 | **0.375887**（53/141；REVIEW_v2 写 0.375886 为截断差） |
+| `report_full_v2.json` | 80 | **15** | 0.476190 | **0.386905**（65/168） |
+
+- W2 报告由新仪器直接产出：pass 92、required-rejection **27**、fixed_ratio 0.643357、**fixed_ratio_strict 0.454545**（65/143）、resolved_ratio 0.706294（口径未变）。
+
+### 12.3 记录项修正（REVIEW_v2 §⑤-3/4/9）
+
+| 项 | 修正 |
+|---|---|
+| `docs/evidence/waves/WP0.2/REPORT.md:77-80` | 就地加 **ERRATA**：首次冻结（`bd767e2`）= 141 结果 / pass 48 / refused 4 / **lie 81** / unknown 8；v1 文件的 78 是冻结后删 3 条造成；D17 只解释 D02 一条 pass/unknown。并指向 `REWORK §1` 与 `0001` record。 |
+| `docs/evidence/gate_s/FREEZE.md:12` | 冻结身份表改为 **tag commit `65bda45…` / parent `615782c` / tree `49c68fc`**；`78b17e3` 明确标注为 **v2 测量源码**（不是 tag parent）。注意：该文件在 tag 内仍是旧文本，本次为受 Lead 指令的记录 errata（tag 未重指）。 |
+| `case_change_records/0001` | 补 `deleted_by`（b29d38f 作者，删除未经批准）、`deletion_basis`（无理由、无 record，违反 GATE_S_SPEC §4.1）、`restoration_basis`（REVIEW §①-1 + D-013）。 |
+
+### 12.4 两个 fail-closed 收紧（REVIEW_v2 §⑤-6/7，记录 `0005`）
+
+- `documented_refusal(case, obs)`：只扫 `failure_step` / `main_step` / `last_evaluate`，不再扫全部辅助 step；辅助 4xx 不能把失败的 positive 用例洗成 REFUSED。
+- `check_repo()`：区分“路径缺失”（`missing=true`，outcome `absent=true`）与“文件存在但内容不符”（`absent=false`）；judge 仅在**全部**失败断言 absent 时按 `absent_is_unknown` 降级。M21/M23 缺失仍 UNKNOWN；内容不符改判真实失败。
+
+### 12.5 任务 A：3 条陈旧 oracle（记录 `0003`）
+
+| case | before | after（修复后闭式解 / 成功路径） | v2 → W2 |
+|---|---|---|---|
+| `A-S3b-default` | volume_expect 1,736,537.320567639（旧 tan(draft)/√2 约定） | **1,714,042.7162238068**（V80(tan2°)−C，C=608,567.244904879；与观测一致到 1e-13） | lie → **PASS** |
+| `A-S3b-occt` | 同上 | 同上 | lie → **PASS** |
+| `A-S3-occt` | must_fail（matrix 旧 error 行） | 成功路径：http 200 / error_empty / watertight / representation honest / schema AP242（S3 无独立体积 oracle） | lie → **PASS** |
+
+- 实现：`gen_cases.py` 增加 `CORRECTED_VOLUME` + `S3_OCCT_ROW_IS_SUCCESS` 覆盖（注释引用 `0003`）；**未改 `matrix.json`**；`cases/a_matrix.json` diff 恰好这 3 行（+15/−21）；容差不变。
+- 依据 commit：WP-S5 `5fc98b3/604c0f5`；WP0.1 D7.7 `7c222b7/cf30668`；WP-K1 `24d0121/035969a`。
+
+### 12.6 任务 B：WP0.3 断言 patch 并入（记录 `0004`）
+
+- `model.py` 追加 `bundle_schema_matches_file`（+`_schema_class`）；`AUDIT_ADDITIONS`/`ASSERTION_FUNCS` 注册；新增 `cases/wp03_schema.json`（2 条，corpus WP0.3，register D01）。既有断言/用例零改动。
+- 验证：重建当前 master（`tested_source_commit=7d0ed2d`）后 `python tools/gate_s/run.py --fast --ids wp03` → **2 PASS，exit 0**（两构建均 AP242）。
+- 加法性证明：用 **v2 快照二进制**（`0aac9dc5…/cf3c1574…`）跑 W2 仪器 → 与 `report_baseline_v2.json` 相比仅 A-S3b×2（`0003`）+ wp03×2（在旧二进制上为 **LIE**，正是新断言抓的 pre-WP0.3 谎言）不同，其余 168 条 verdict 0 差异（`target/review_tmp/w2_instrument_on_v2binaries.json`）。
+
+### 12.7 任务 C：W2 fast 全量（当前 master `7d0ed2d`，两构建 `fae61456…/1419831e…`，stable_during_run=true）
+
+```bash
+python tools/gate_s/run.py --fast --json docs/evidence/gate_s/report_w2_fast.json --tested-source-commit 7d0ed2d
+# total=143 pass=92 refused=9 LIE=29 unknown=13 (S-class LIE=12) 81.5s
+# fixed=0.643357 required-rejection=27 fixed_strict=0.454545 resolved=0.706294
+# coverage.json 已重生成：170 用例（A66/B28/C74/WP0.3 2）、36 断言类型全引用、fast 可执行覆盖 62/63（M22 full-only）
+# exit=1（S 类 LIE 12 → 硬门 FAILED，如实保留）
+```
+
+- 与 v2 fast（141 条）逐条对比：`lie→pass` 27、`lie→refused` 4、`pass→refused` 4、`refused→unknown` 1（A09）、其余 116 不变；新增 2 条 wp03（PASS）。
+- 3 条旧 LIE（A-S3b-default/occt、A-S3-occt）：**均 lie → PASS**。
+- 变化归因：WP-S1/S5/S3/S6/S10/K1/WP0.3 的产品修复驱动（W2 二进制为当前 master）；仪器改动只有 D-018 加字段与 12.4 两处收紧，加法性已由 12.6 证明。
+- **W2 暴露的 2 个新残留（建议下轮处置，本次未擅改）**：
+  1. `C-AUDIT-A09-decompile` refused→unknown：WP-S10 改了 decompile MCP 结果形状，case 仍按 `source_from_mcp.field="dsl"` 取源 → 需更新 case 的字段名/断言（新 `case_change_record` + Lead 批准）。
+  2. `A-S5-default/occt`、`A-S8b-default/occt` 由 PASS→REFUSED：WP-S6 参数校验现在显式拒绝这些模型（`AetherScript o…` / `thread "M8"` 未实现），属诚实拒绝（A 类 refused 计入 resolved），但意味着这两个矩阵行不再验证几何；是否更新语料由 Lead 决策。
+  3. 另有 4 条 `lie→refused`（A-S2/A-S10c/C-LEAD-4/A03）与 4 条 `pass→refused` 同属产品改为诚实拒绝，非仪器问题。
+
+### 12.8 本轮文件变更（相对 `8fffb25`，均未提交）
+
+- 修改：`tools/gate_s/{model.py,run.py,README.md,gen_cases.py}`、`tools/gate_s/cases/a_matrix.json`、`docs/evidence/gate_s/{FREEZE.md,coverage.json,report_baseline_v2.json,report_full_v2.json}`、`docs/evidence/waves/WP0.2/{REPORT.md,REWORK.md}`、`case_change_records/0001-…json`
+- 新增：`tools/gate_s/cases/wp03_schema.json`、`case_change_records/{0003,0004,0005}-…json`、`docs/evidence/gate_s/report_w2_fast.json`
+- **tag `gate-s/baseline-v2` 未重指**（仍 `65bda45`，parent `615782c`）；以上均为 v2 之后的 case_change_record 批（0003/0004/0005 均声明）。
+- 未改：`crates/**`、`apps/**`、既有测试、`docs/evidence/deep_test/matrix.json`、`gates.sh`（Lead 改）。

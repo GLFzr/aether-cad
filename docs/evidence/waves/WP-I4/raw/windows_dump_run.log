@@ -1,0 +1,11 @@
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-I4\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 16.61s
+     Running tests\spec_parameterization_eval.rs (G:/newcad/target\debug\deps\spec_parameterization_eval-998235e6f7f07a89.exe)
+
+running 1 test
+test default_specs_reproduce_the_recorded_baseline_assemblies has been running for over 60 seconds
+[spec_parameterization_eval] wrote observed default volumes for this platform to G:\newcad\target\tmp\i4\windows_observed.json
+test default_specs_reproduce_the_recorded_baseline_assemblies ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 69.70s
+

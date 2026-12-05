@@ -1,0 +1,21 @@
+2026-12-06T01:38:11+08:00
+url=https://github.com/lzpel/cadrum/releases/download/occt-8_0_1_rev4/occt-8_0_1_rev4-x86_64_unknown_linux_gnu.tar.xz
+expected_sha256=93ab160564adf0c2716a78d6c86053725c31df8a9b0117a69a673bdda953e406
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+  7 20.7M    7 1548k    0     0  1359k      0  0:00:15  0:00:01  0:00:14 1359k 70 20.7M   70 14.5M    0     0  6938k      0  0:00:03  0:00:02  0:00:01 12.9M100 20.7M  100 20.7M    0     0  8155k      0  0:00:02  0:00:02 --:--:-- 13.1M
+-rw-r--r-- 1 root root 21748928 Dec  6 01:38 /root/occt.tar.xz
+/root/occt.tar.xz: OK
+OCCT_INCLUDE_OK
+--- top level ---
+OCCT-8_0_1
+include
+lib
+share
+--- include/opencascade count ---
+7134
+--- lib dirs ---
+/root/occt-cache/lib
+231M	/root/occt-cache
+OCCT_SETUP_EXIT=0

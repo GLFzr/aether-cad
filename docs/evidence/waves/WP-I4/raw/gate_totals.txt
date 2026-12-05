@@ -1,0 +1,3 @@
+default_suite: total=262 passed=261 failed=1 failed_targets=['-p aether-app --test spec_parameterization_eval']
+occt_app_suite: total=59 passed=58 failed=1 failed_targets=[]
+occt_kernel_suite: total=135 passed=135 failed=0 failed_targets=[]

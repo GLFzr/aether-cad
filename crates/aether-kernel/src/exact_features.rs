@@ -4,7 +4,7 @@ use crate::exact_brep::{
 };
 use crate::exact_tessellator::tessellate_exact_brep_to_solid;
 use aether_math::nurbs_math::{global_bspline_surface_interp, unique_knots_and_mults};
-use nalgebra::{Isometry3, Point2, Point3, Rotation3, Vector2, Vector3};
+use nalgebra::{Isometry3, Point2, Point3, Rotation3, Translation3, Unit, UnitQuaternion, Vector2, Vector3};
 use std::collections::BTreeMap;
 
 use crate::brep::{
@@ -1867,6 +1867,110 @@ pub fn transform_brep_solid(solid: &BRepSolid, iso: &Isometry3<f64>, feature_tag
     let mut out = build_brep_solid_from_polys(feature_tag, polys);
     out.exact_brep = solid.exact_brep.as_ref().map(|eb| eb.transformed_isometry(iso));
     out
+}
+
+/// Rotate a `BRepSolid` about `axis` through the world origin by `angle_deg` **degrees**
+/// (right-hand rule) — contract v3.2, D11 #21.
+///
+/// Rotation is a proper isometry, so the analytical `ExactManifoldSolidBRep` is preserved exactly
+/// through [`transform_brep_solid`]; the volume/bbox/centroid are recomputed from the rotated
+/// polygons by `build_brep_solid_from_polys` (the measured volume of a rotated solid equals the
+/// original within floating-point rounding, not within a modelling tolerance).
+pub fn rotate_brep_solid(
+    solid: &BRepSolid,
+    axis: [f64; 3],
+    angle_deg: f64,
+    feature_tag: &str,
+) -> Result<BRepSolid, String> {
+    if !axis.iter().all(|c| c.is_finite()) {
+        return Err(format!("rotate_brep_solid: axis {axis:?} must be finite"));
+    }
+    if !angle_deg.is_finite() {
+        return Err(format!("rotate_brep_solid: angle_deg {angle_deg} must be finite"));
+    }
+    let raw_axis = Vector3::from(axis);
+    if raw_axis.norm_squared() <= 1e-24 {
+        return Err(format!(
+            "rotate_brep_solid: axis {axis:?} is zero-length; a rotation axis must be a non-zero direction"
+        ));
+    }
+    let rotation = UnitQuaternion::from_axis_angle(&Unit::new_normalize(raw_axis), angle_deg.to_radians());
+    let iso = Isometry3::from_parts(Translation3::identity(), rotation);
+    Ok(transform_brep_solid(solid, &iso, feature_tag))
+}
+
+/// Uniformly scale a `BRepSolid` about the **world origin** by `factor` (`> 0`) — contract v3.2,
+/// D11 #22.
+///
+/// Every polygon vertex and every analytical surface parameter scales with the factor (plane
+/// origins, cylinder/cone/sphere/torus radii — the semi-angle of a cone and all normals/axes are
+/// scale-invariant under a uniform scale), so the bbox scales by `factor`, the volume and mass by
+/// `factor^3` and the surface area by `factor^2`.
+///
+/// Unlike [`transform_brep_solid`] (a proper isometry), a uniform scale cannot preserve an
+/// `ExactManifoldSolidBRep` faithfully without rewriting its pcurves / NURBS parameterisations, so
+/// the scaled solid carries **no** analytical B-Rep: STEP export then writes a `FACETED_BREP`
+/// instead of claiming the original analytic surfaces (contract D17 representation honesty). The
+/// exact planar faces are still exact in the polyhedral B-Rep.
+pub fn scale_brep_solid(solid: &BRepSolid, factor: f64, feature_tag: &str) -> Result<BRepSolid, String> {
+    if !factor.is_finite() || factor <= 0.0 {
+        return Err(format!(
+            "scale_brep_solid: factor must be a finite positive dimensionless number, got {factor}; \
+             a zero/negative factor would build a degenerate or mirrored solid"
+        ));
+    }
+    let scaled_point = |p: [f64; 3]| [p[0] * factor, p[1] * factor, p[2] * factor];
+    let polys: Vec<CsgPoly> = solid_to_csg_polys(solid)
+        .into_iter()
+        .map(|mut p| {
+            p.verts = p.verts.into_iter().map(|v| v * factor).collect();
+            p.surface = match &p.surface {
+                AnalyticalSurface::Plane { origin, normal } => AnalyticalSurface::Plane {
+                    origin: scaled_point(*origin),
+                    normal: *normal,
+                },
+                AnalyticalSurface::Cylinder { origin, axis, radius } => AnalyticalSurface::Cylinder {
+                    origin: scaled_point(*origin),
+                    axis: *axis,
+                    radius: *radius * factor,
+                },
+                AnalyticalSurface::Cone {
+                    origin,
+                    axis,
+                    radius,
+                    semi_angle_deg,
+                } => AnalyticalSurface::Cone {
+                    origin: scaled_point(*origin),
+                    axis: *axis,
+                    radius: *radius * factor,
+                    semi_angle_deg: *semi_angle_deg,
+                },
+                AnalyticalSurface::Sphere { center, radius } => AnalyticalSurface::Sphere {
+                    center: scaled_point(*center),
+                    radius: *radius * factor,
+                },
+                AnalyticalSurface::Torus {
+                    center,
+                    axis,
+                    major_radius,
+                    minor_radius,
+                } => AnalyticalSurface::Torus {
+                    center: scaled_point(*center),
+                    axis: *axis,
+                    major_radius: *major_radius * factor,
+                    minor_radius: *minor_radius * factor,
+                },
+                AnalyticalSurface::NurbsPatch => AnalyticalSurface::NurbsPatch,
+            };
+            p.provenance_feature = feature_tag.to_string();
+            p
+        })
+        .collect();
+    let mut out = build_brep_solid_from_polys(feature_tag, polys);
+    // Representation honesty (contract D17, v3.2 §7): never hand back the *unscaled* analytic
+    // B-Rep under a scaled solid.
+    out.exact_brep = None;
+    Ok(out)
 }
 
 /// Promote a closed `ExactManifoldSolidBRep` directly via `tessellate_exact_brep_to_solid`.

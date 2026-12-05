@@ -1,0 +1,26 @@
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-I4\crates\aether-contracts)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-I4\crates\aether-math)
+   Compiling aether-render v0.1.0 (G:\newcad\.worktrees\WP-I4\crates\aether-render)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I4\crates\aether-kernel)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-I4\crates\aether-assembly)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-I4\crates\aether-lang)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-I4\crates\aether-decompiler)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-I4\crates\aether-mcp)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-I4\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 37.11s
+     Running tests\spec_parameterization_eval.rs (G:/newcad/target\debug\deps\spec_parameterization_eval-998235e6f7f07a89.exe)
+
+running 9 tests
+test default_specs_derive_historical_constants_exactly ... ok
+test chassis_spec_validation_rejects_invalid_and_accepts_boundary_values ... ok
+test turbofan_spec_validation_rejects_invalid_and_accepts_boundary_values ... ok
+test porsche_spec_validation_rejects_invalid_and_accepts_boundary_values ... ok
+test chassis_sill_sweeps_stay_watertight_with_monotone_volume ... ok
+test chassis_tower_and_crash_box_sweeps_stay_watertight_with_monotone_volume ... ok
+test porsche_wheel_end_sweeps_stay_watertight_with_monotone_volume ... ok
+test turbofan_module_sweeps_stay_watertight_with_monotone_volume ... ok
+test default_specs_reproduce_the_recorded_baseline_assemblies ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 45.64s
+
+WIN_AFTER_MERGE2_EXIT=0

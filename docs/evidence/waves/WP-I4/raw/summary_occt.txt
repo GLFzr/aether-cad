@@ -1,0 +1,8 @@
+=== cadrum pin ===
+GATE cadrum_pin_cargo_toml exit=0
+GATE cadrum_pin_cargo_lock exit=0
+GATE pure_analytic_default_tree cadrum_occurrences=0 pure=0
+GATE occt_kernel_tests exit=0 elapsed=127s cmd=cargo test -j 1 -p aether-kernel -p aether-kernel-occt --features occt
+GATE occt_app_tests exit=101 elapsed=157s cmd=cargo test -j 1 -p aether-app --features occt
+GATE test_list_default exit=0 tests=262 missing=241 new=262
+GATE test_list_occt exit=0 tests=197 missing=188 new=197

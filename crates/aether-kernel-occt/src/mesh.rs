@@ -77,8 +77,8 @@
 use std::time::Instant;
 
 use aether_contracts::{
-    ConstructiveOpKind, ConstructiveStepSnapshot, EdgeMetadataContract, FaceMetadataContract, SourceSpanContract,
-    TessellatedSolidContract,
+    ConstructiveOpKind, ConstructiveStepSnapshot, EdgeMetadataContract, FaceMetadataContract, MaterialDensitySource,
+    SourceSpanContract, TessellatedSolidContract, DEFAULT_MATERIAL_DENSITY_KG_M3,
 };
 use cadrum::{Mesh, Solid, Tessellation};
 
@@ -205,7 +205,7 @@ pub(crate) fn export_snapshot(
     })??;
     let execution_time_ms = started.elapsed().as_secs_f64() * 1000.0;
 
-    Ok(ConstructiveStepSnapshot {
+    let mut snapshot = ConstructiveStepSnapshot {
         step_index,
         feature_name: feature_name.to_string(),
         op_kind,
@@ -227,7 +227,32 @@ pub(crate) fn export_snapshot(
         faces,
         edges,
         healing_warning: None,
-    })
+        // Filled by `set_mass_properties` below: the OCCT backend has real B-Rep second moments,
+        // so the world-origin tensor becomes `Some` in kg·m² as soon as a density is assigned.
+        density_kg_m3: None,
+        mass_kg: None,
+        inertia_world_origin_kg_m2: None,
+        inertia_components_kg_m2: None,
+        mass_property_accuracy: None,
+        mass_property_note: None,
+        density_source: None,
+    };
+    // WP-D1 / M07: one place converts the backend's unit-density second moment into kg·m² at the
+    // workspace material density (or reports the missing density/integrator explicitly).
+    let (density_kg_m3, density_source) = match kernel.material_density() {
+        Some(density) => (Some(density), MaterialDensitySource::Assigned),
+        None => (
+            Some(DEFAULT_MATERIAL_DENSITY_KG_M3),
+            MaterialDensitySource::AssumedDefault,
+        ),
+    };
+    snapshot.set_mass_properties(
+        metrics.volume_mm3,
+        metrics.inertia_world_origin_unit_density,
+        density_kg_m3,
+        density_source,
+    );
+    Ok(snapshot)
 }
 
 /// Runs cadrum's mesher on one solid and rejects parameters that would make it fail confusingly.

@@ -1,7 +1,7 @@
 use aether_contracts::{
     ConstructiveOpKind, ConstructiveStepSnapshot, EdgeMetadataContract, FaceMetadataContract, GeometryKernelTrait,
-    RepresentationHonesty, SelfHealingWarningContract, SemanticSelectorContract, SolidMetricsContract,
-    SourceSpanContract, TessellatedSolidContract,
+    MaterialDensitySource, RepresentationHonesty, SelfHealingWarningContract, SemanticSelectorContract,
+    SolidMetricsContract, SourceSpanContract, TessellatedSolidContract, DEFAULT_MATERIAL_DENSITY_KG_M3,
 };
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
@@ -13,7 +13,8 @@ use crate::brep::{
 };
 use crate::exact_boolean::{boolean_exact_brep, extrude_polygon_exact};
 use crate::exact_features::{
-    loft_sections_brep, mirror_brep_solid, revolve_profile_brep, sweep_profile_brep, translate_brep_solid,
+    loft_sections_brep, mirror_brep_solid, revolve_profile_brep, rotate_brep_solid, scale_brep_solid,
+    sweep_profile_brep, translate_brep_solid,
 };
 use crate::exact_tessellator::tessellate_exact_brep_to_solid;
 use crate::healing::{apply_chamfer_geometry, apply_fillet_with_self_healing_report, apply_shell_with_self_healing};
@@ -41,6 +42,10 @@ pub struct HybridGeometryKernel {
     /// integration point but does not add it in `aether-contracts`), so the kernel exposes it through
     /// [`HybridGeometryKernel::representation_honesty`] instead of silently dropping it.
     representation_honesty: RwLock<HashMap<u64, RepresentationHonesty>>,
+    /// Workspace material density in kg/m³ (WP-D1 / M07). `None` = no material explicitly
+    /// assigned: snapshots then use the documented default material (structural steel,
+    /// 7850 kg/m³) and label it `density_source=assumed_default`.
+    mass_density_kg_m3: RwLock<Option<f64>>,
 }
 
 impl HybridGeometryKernel {
@@ -49,6 +54,7 @@ impl HybridGeometryKernel {
             next_handle: RwLock::new(1),
             solids: RwLock::new(HashMap::new()),
             representation_honesty: RwLock::new(HashMap::new()),
+            mass_density_kg_m3: RwLock::new(None),
         }
     }
 
@@ -167,11 +173,56 @@ impl HybridGeometryKernel {
     }
 
     pub fn translate_solid(&self, base_handle: u64, delta: [f64; 3], feature_tag: &str) -> Result<u64, String> {
+        // WP-K6 (D-017 Q4 / action 4): a non-finite delta would propagate NaN into every vertex
+        // and still report success. Refuse it before the B-Rep is touched, matching the OCCT
+        // backend's `translate_solid` guard.
+        if !delta.iter().all(|c| c.is_finite()) {
+            return Err(format!(
+                "translate_solid: delta must be finite, got {delta:?}; a NaN/infinite translation \
+                 would produce NaN geometry while reporting success"
+            ));
+        }
         let t0 = Instant::now();
         let base = self.get_solid(base_handle)?;
         let moved = translate_brep_solid(&base.solid, delta, feature_tag);
         Ok(self.alloc_solid(StoredSolidState {
             solid: moved,
+            ghost: None,
+            volume_before_mm3: base.solid.volume_mm3,
+            execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
+            warning: None,
+        }))
+    }
+
+    /// Rotate about `axis` through the world origin by `angle_deg` degrees (contract v3.2, D11 #21).
+    ///
+    /// The rotation is a proper isometry: volume is preserved and the analytical B-Rep survives.
+    pub fn rotate_solid(
+        &self,
+        base_handle: u64,
+        axis: [f64; 3],
+        angle_deg: f64,
+        feature_tag: &str,
+    ) -> Result<u64, String> {
+        let t0 = Instant::now();
+        let base = self.get_solid(base_handle)?;
+        let rotated = rotate_brep_solid(&base.solid, axis, angle_deg, feature_tag)?;
+        Ok(self.alloc_solid(StoredSolidState {
+            solid: rotated,
+            ghost: None,
+            volume_before_mm3: base.solid.volume_mm3,
+            execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
+            warning: None,
+        }))
+    }
+
+    /// Uniformly scale about the world origin by `factor` (contract v3.2, D11 #22).
+    pub fn scale_solid(&self, base_handle: u64, factor: f64, feature_tag: &str) -> Result<u64, String> {
+        let t0 = Instant::now();
+        let base = self.get_solid(base_handle)?;
+        let scaled = scale_brep_solid(&base.solid, factor, feature_tag)?;
+        Ok(self.alloc_solid(StoredSolidState {
+            solid: scaled,
             ghost: None,
             volume_before_mm3: base.solid.volume_mm3,
             execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
@@ -387,6 +438,14 @@ impl GeometryKernelTrait for HybridGeometryKernel {
         HybridGeometryKernel::translate_solid(self, base_handle, delta, feature_tag)
     }
 
+    fn rotate_solid(&self, base_handle: u64, axis: [f64; 3], angle_deg: f64, feature_tag: &str) -> Result<u64, String> {
+        HybridGeometryKernel::rotate_solid(self, base_handle, axis, angle_deg, feature_tag)
+    }
+
+    fn scale_solid(&self, base_handle: u64, factor: f64, feature_tag: &str) -> Result<u64, String> {
+        HybridGeometryKernel::scale_solid(self, base_handle, factor, feature_tag)
+    }
+
     fn apply_shell(
         &self,
         base_handle: u64,
@@ -433,7 +492,7 @@ impl GeometryKernelTrait for HybridGeometryKernel {
         let faces = to_face_metadata(&st.solid.faces);
         let edges = to_edge_metadata(&st.solid.edges);
 
-        Ok(ConstructiveStepSnapshot {
+        let mut snapshot = ConstructiveStepSnapshot {
             step_index,
             feature_name: feature_name.to_string(),
             op_kind,
@@ -452,7 +511,42 @@ impl GeometryKernelTrait for HybridGeometryKernel {
             faces,
             edges,
             healing_warning: st.warning.clone(),
-        })
+            // Filled by `set_mass_properties` below: the analytic kernel has *no* second-moment
+            // integrator, so its inertia is always `None` + an explicit reason (contract D5),
+            // while its closed-form volume gives an exact mass as soon as a density is assigned.
+            density_kg_m3: None,
+            mass_kg: None,
+            inertia_world_origin_kg_m2: None,
+            inertia_components_kg_m2: None,
+            mass_property_accuracy: None,
+            mass_property_note: None,
+            density_source: None,
+        };
+        // WP-D1 / M07: an explicitly assigned density is used as-is; with no assignment the
+        // documented default material (structural steel) is used and labelled as an assumption.
+        let (density_kg_m3, density_source) = match self.mass_density_kg_m3() {
+            Some(density) => (Some(density), MaterialDensitySource::Assigned),
+            None => (
+                Some(DEFAULT_MATERIAL_DENSITY_KG_M3),
+                MaterialDensitySource::AssumedDefault,
+            ),
+        };
+        snapshot.set_mass_properties(st.solid.volume_mm3, None, density_kg_m3, density_source);
+        Ok(snapshot)
+    }
+
+    fn set_mass_density_kg_m3(&self, density_kg_m3: Option<f64>) -> Result<(), String> {
+        if let Some(density) = density_kg_m3 {
+            if !density.is_finite() || density <= 0.0 {
+                return Err(format!("mass density must be finite and > 0 kg/m³, got {density}"));
+            }
+        }
+        *self.mass_density_kg_m3.write().unwrap() = density_kg_m3;
+        Ok(())
+    }
+
+    fn mass_density_kg_m3(&self) -> Option<f64> {
+        *self.mass_density_kg_m3.read().unwrap()
     }
 
     fn solid_metrics(&self, handle: u64) -> Result<SolidMetricsContract, String> {

@@ -1,0 +1,19 @@
+WP-D1 attribution probe: the Gate-S A-S3b volume change is NOT caused by WP-D1.
+
+Gate-S report_baseline (repo, tested_source_commit 0f8e5cc) recorded A-S3b-default / A-S3b-occt as PASS
+with volume_after_mm3 = 1736537.320567639.  The same cases measured on the WP-D1 binaries are 1714042.7162238068
+(both builds), i.e. the Gate-S fast run reports them as LIE (volume_expect).
+
+Probe:
+  1. In the WP-D1 worktree, source was temporarily restored to the base commit e915490 (the WP-D1 branch
+     parent, which already contains the merged WP-S5/WP-S1 work) with `git checkout e915490 -- crates/`.
+  2. `cargo build -j 1 -p aether-app` (binary WITHOUT any WP-D1 change).
+  3. `aether-app --serve 7998`, then POST /api/evaluate with
+     docs/evidence/deep_test/models/s03b_cast_nofillet.aether.
+  4. Result: snapshots = 13, last snapshot volume_after_mm3 = 1714042.7162238068 (and mass_kg absent).
+  5. Source restored with `git checkout HEAD -- crates/`; `git status --short crates/` empty.
+
+Conclusion: the 1714042.7162238068 volume is already produced by the base commit without WP-D1, so the
+A-S3b verdict delta against report_baseline is inherited from a previously merged geometry change
+(the baseline binary was built at tested_source_commit 0f8e5cc, before that change). WP-D1 touches no
+volume/geometry code: its diff only adds mass-property fields/conversions and material-density state.

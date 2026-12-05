@@ -1,0 +1,47 @@
+{
+  "record_id": "0005-instrument-rev-02b-d018-and-fail-closed",
+  "date": "2026-12-06",
+  "author": "gate-fix (收尾任务，REVIEW_v2 rev-02b 处置)",
+  "approved_by": "Lead — 2026-12-06 消息：D-018 追认 must_fail 干净 4xx=PASS（须打标并另报 fixed_ratio_strict）；按 REVIEW_v2 修 documented_refusal 扫描面与记录项",
+  "kind": "instrument-only",
+  "frozen_before": "gate-s/baseline-v2 (tools/gate_s tree b77ce9ff54b00b580edba65681b4298c66708bbc); tag is NOT re-pointed — these are post-v2 changes authorised by this record",
+  "changes": [
+    {
+      "id": "REV02B-1",
+      "review_item": "REVIEW_v2 §①-2 / §⑤-2（D-018 追认）",
+      "files": ["tools/gate_s/model.py", "tools/gate_s/run.py", "tools/gate_s/README.md"],
+      "before": "must_fail 干净 4xx/PASS 与普通 PASS 无法区分；fixed_ratio=pass/total 把'要求就是拒绝'的 PASS 也算成能力修复（v2 fast 14/67 属此类，fixed_ratio 0.475177 vs 严格 0.375886）",
+      "after": "model.judge 对 must_fail 干净拒绝的 PASS 打 `pass_required_rejection: true`；run.py 记录该标记并在报告单列 `pass_required_rejection_count`、输出 `fixed_ratio_strict = (pass - pass_required_rejection) / total` 及口径说明；`fixed_ratio` 保持 pass/total，`resolved_ratio` 口径不变（M 类仍不计）",
+      "effect": "D-018 口径可复核；既有 verdict 判定不变（只是加字段/打标）"
+    },
+    {
+      "id": "REV02B-2",
+      "review_item": "REVIEW_v2 §⑤-6（documented_refusal 扫描全 steps 的 fail-open）",
+      "files": ["tools/gate_s/model.py"],
+      "before": "documented_refusal(obs) 扫描所有 step；positive 用例主断言失败但某个辅助 step 返回 4xx+reason 时会被判 REFUSED 并计入 resolved_ratio",
+      "after": "documented_refusal(case, obs) 只检查 case 的 failure_step、main_step、last_evaluate（去重）；辅助 step 的 4xx 不再洗白失败",
+      "effect": "机制性 fail-open 关闭；当前两条 refused（A09/R01）均来自主 evaluate，判定不变"
+    },
+    {
+      "id": "REV02B-3",
+      "review_item": "REVIEW_v2 §⑤-7（absent_is_unknown 对 repo_check 内容不符也放行）",
+      "files": ["tools/gate_s/model.py"],
+      "before": "judge 的降级护栏把任意 `repo_check` 失败都放行，不论文件是缺失还是内容不符",
+      "after": "check_repo() 区分'路径缺失'（记录 missing=true 且 outcome absent=true）与'文件存在但内容不符'（absent=false）；judge 只在全部失败断言都 absent 时降级",
+      "effect": "缺失类 M21/M23 仍 UNKNOWN（fail-closed）；内容不符类改为真实失败（LIE）"
+    }
+  ],
+  "existing_case_expectations_modified": [],
+  "baseline_impact": {
+    "claim": "No existing case expectation changes; only additional report fields plus two fail-closed tightenings. v2 reports get the two D-018 fields appended by a recomputation script (values derived from the frozen corpus + verdict sets, not hardcoded):",
+    "report_baseline_v2": {"pass_required_rejection_count": 14, "fixed_ratio": 0.475177, "fixed_ratio_strict": 0.375886},
+    "report_full_v2": {"computed_at_regen": true},
+    "note": "values are produced by `tools/gate_s` semantics on the existing result sets; see docs/evidence/gate_s/report_baseline_v2.json / report_full_v2.json fields"
+  },
+  "record_fixes_in_same_batch": {
+    "REPORT.md:77": "docs/evidence/waves/WP0.2/REPORT.md 就地加 ERRATA：首次冻结（bd767e2）为 141/48/4/lie=81/8；v1 文件的 78 是冻结后删 3 条造成，D17 只影响 D02 一条 pass/unknown。",
+    "FREEZE.md:12": "冻结身份表改为 tag commit 65bda45 / parent 615782c / tree 49c68fc；78b17e3 标注为 v2 测量源码（不是 tag parent）。",
+    "0001": "补 deleted_by / deletion_basis（无批准）/ restoration_basis。",
+    "gates.sh": "无需本 WP 修改：Lead 已在 master 修复（e8a5d23，REVIEW_v2 阻塞 1）。"
+  }
+}

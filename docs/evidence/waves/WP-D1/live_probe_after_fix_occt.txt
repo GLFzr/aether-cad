@@ -1,0 +1,142 @@
+{
+  "probe": "WP-D1 after fix (occt build)",
+  "mode": "occt",
+  "port": 7997,
+  "tools_list": {
+    "status": 200,
+    "tool_count": 25,
+    "mass_tool_present": true,
+    "mass_tool_description": "Mass properties of the active evaluated solid: volume (mm^3), centroid (mm), density (kg/m^3), mass (kg) and the world-origin inertia tensor (kg*m^2, row-major symmetric 3x3). Mass = volume * density. Without an assigned material the documented default (structural steel, 7850 kg/m^3) is used and reported with density_source=assumed_default. Inertia is integrated from the real B-Rep where the owning backend provides second moments (OCCT); on the analytic backend it is reported as null with an explicit reason instead of a fabricated zero matrix. Pass density_kg_m3, or assign one with aether_apply_code_patch."
+  },
+  "evaluate_before_assignment": {
+    "status": 200,
+    "snapshot_count": 2,
+    "mass_kg": 3.1399999993940004,
+    "density_kg_m3": 7850.0,
+    "density_source": "AssumedDefault",
+    "mass_property_accuracy": "BrepIntegration",
+    "inertia_world_origin_kg_m2": [
+      [
+        0.009315333330166662,
+        -0.006279999998788284,
+        -0.003924999998484921
+      ],
+      [
+        -0.006279999998788284,
+        0.013083333329349273,
+        -0.0031399999987882046
+      ],
+      [
+        -0.003924999998484921,
+        -0.0031399999987882046,
+        0.017165333329212898
+      ]
+    ],
+    "mass_property_note": null,
+    "control_volume_mm3": 399999.99992280256,
+    "control_center_of_mass_mm": [
+      50.00000000000001,
+      40.00000000000181,
+      24.99999999517465
+    ]
+  },
+  "apply_code_patch": {
+    "status": 200,
+    "jsonrpc_error": null,
+    "supported": true
+  },
+  "evaluate": {
+    "status": 200,
+    "snapshot_count": 2,
+    "has_mass_kg": true,
+    "has_density_kg_m3": true,
+    "has_inertia": true,
+    "has_mass_property_accuracy": true,
+    "mass_kg": 3.1399999993940004,
+    "density_kg_m3": 7850.0,
+    "density_source": "Assigned",
+    "inertia_world_origin_kg_m2": [
+      [
+        0.009315333330166662,
+        -0.006279999998788284,
+        -0.003924999998484921
+      ],
+      [
+        -0.006279999998788284,
+        0.013083333329349273,
+        -0.0031399999987882046
+      ],
+      [
+        -0.003924999998484921,
+        -0.0031399999987882046,
+        0.017165333329212898
+      ]
+    ],
+    "mass_property_accuracy": "BrepIntegration",
+    "mass_property_note": null,
+    "control_volume_mm3": 399999.99992280256,
+    "control_center_of_mass_mm": [
+      50.00000000000001,
+      40.00000000000181,
+      24.99999999517465
+    ],
+    "mass_rel_error_vs_3p14kg": 1.9299353339786526e-10
+  },
+  "mass_tool_call": {
+    "status": 200,
+    "jsonrpc_error": null,
+    "supported": true,
+    "volume_mm3": 399999.99992280256,
+    "centroid_mm": [
+      50.00000000000001,
+      40.00000000000181,
+      24.99999999517465
+    ],
+    "density_kg_m3": 7850.0,
+    "density_source": "workspace_assignment",
+    "mass_kg": 3.1399999993940004,
+    "inertia_world_origin_kg_m2": [
+      [
+        0.009315333330166662,
+        -0.006279999998788284,
+        -0.003924999998484921
+      ],
+      [
+        -0.006279999998788284,
+        0.013083333329349273,
+        -0.0031399999987882046
+      ],
+      [
+        -0.003924999998484921,
+        -0.0031399999987882046,
+        0.017165333329212898
+      ]
+    ],
+    "inertia_unavailable_reason": null,
+    "accuracy": {
+      "density": "density explicitly assigned to the workspace (kg/m^3)",
+      "inertia": "real B-Rep boundary integration about the world origin (OCCT BRepGProp), kg*m^2",
+      "source": "BrepIntegration",
+      "volume_and_centroid": "real B-Rep boundary integration (OCCT BRepGProp)"
+    },
+    "units": {
+      "density": "kg/m^3",
+      "inertia": "kg*m^2",
+      "length": "mm",
+      "mass": "kg"
+    },
+    "mass_rel_error_vs_3p14kg": 1.9299353339786526e-10
+  },
+  "density_override": {
+    "status": 200,
+    "density_kg_m3": 2700.0,
+    "mass_kg": 1.079999999791567,
+    "expected_mass_kg": 1.08
+  },
+  "invalid_density": {
+    "status": 200,
+    "supported": false,
+    "reason": "density_kg_m3 must be finite and > 0 kg/m³, got -5",
+    "has_mass_kg": false
+  }
+}

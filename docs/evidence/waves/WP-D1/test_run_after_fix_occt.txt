@@ -1,0 +1,30 @@
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-D1\crates\aether-contracts)
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-D1\crates\aether-kernel-occt)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-D1\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-D1\crates\aether-kernel)
+   Compiling aether-render v0.1.0 (G:\newcad\.worktrees\WP-D1\crates\aether-render)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-D1\crates\aether-lang)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-D1\crates\aether-assembly)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-D1\crates\aether-decompiler)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-D1\crates\aether-mcp)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-D1\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 37s
+     Running tests\wp_d1_mass_properties.rs (G:/newcad/target/wt/WP-D1\debug\deps\wp_d1_mass_properties-18e17c7a5455ff30.exe)
+
+running 5 tests
+T-WP-D1-A3 analytic inertia honesty: the owning backend has no second-moment integrator (the pure-Rust analytic kernel always reports inertia as unavailable, contract D5); the inertia tensor is unknown, not zero
+T-WP-D1-A4 default material disclosure: source="assumed_default" note=no material density is assigned to this workspace; the documented default material (structural steel, 7850 kg/m^3) was assumed — it is an assumption, not a measurement of the part's material
+T-WP-D1-A1 aether_mass_properties: volume=400000 mm3 density=7850 kg/m3 mass=3.14 kg centroid=[Number(50.0), Number(40.0), Number(25.0)]
+T-WP-D1-B3 OCCT-build negative control: analytic-owned box inertia=null reason="the owning backend has no second-moment integrator (the pure-Rust analytic kernel always reports inertia as unavailable, contract D5); the inertia tensor is unknown, not zero"
+test analytic_backend_inertia_is_none_with_reason ... ok
+test occt::occt_workspace_still_reports_analytic_inertia_as_unavailable ... ok
+T-WP-D1-A2 /api/evaluate snapshot: mass=3.14 kg density=7850 kg/m3 inertia=null accuracy="AnalyticVolumeOnly"
+test box_100x80x50_density7850_mass_3p14kg ... ok
+T-WP-D1-A5 assigned density override: 2700 kg/m^3 -> 1.08 kg (snapshot source="Assigned")
+test default_material_density_is_disclosed_as_an_assumption ... ok
+T-WP-D1-B1 OCCT world-origin inertia (kg*m^2): Ixx=9.315333330166662e-3 Iyy=1.308333332934927e-2 Izz=1.716533332921290e-2 Ixy=-6.279999998788284e-3 Ixz=-3.924999998484921e-3 Iyz=-3.139999998788205e-3
+T-WP-D1-B2 closed-form (kg*m^2):           Ixx=9.315333333333335e-3 Iyy=1.308333333333334e-2 Izz=1.716533333333333e-2 Ixy=-6.280000000000001e-3 Ixz=-3.925000000000001e-3 Iyz=-3.140000000000000e-3
+test occt::inertia_world_origin_consistent ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
