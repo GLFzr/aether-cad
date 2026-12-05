@@ -438,5 +438,7 @@
       },
       "unique_parts": 26
     }
-  }
+  },
+  "captured_from": "git 5919e79 (T12.2 pre-change) default build, then re-captured on the T-DETERMINISM kernel: the two parts that used to be unstable are pinned to their now bit-reproducible values",
+  "note": "per-part kernel volume_mm3 + watertight flag; the kernel is bit-reproducible after T-DETERMINISM, so every part must reproduce to SPEC_DRIFT_REL_TOL with no per-part exemption; see docs/evidence/T12.2.log, T-DETERMINISM.log and T-M4-catia.log; platforms{} records a per-OS volume_mm3_linux capture (WP-I4/M23) so each platform is compared against its own record at the same SPEC_DRIFT_REL_TOL, recording cross-platform floating-point differences instead of widening the tolerance"
 }
