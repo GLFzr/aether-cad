@@ -1,0 +1,17 @@
+// probe: can a drafted boss (the standard moulded screw boss, 1.5 deg/side) be
+// made at all?  There is no cone primitive, so try a revolved trapezoid.
+// profile (radius, z): (0,0) (3.3,0) (2.7,12) (0,12)  -> 12 high frustum
+// ideal V = pi/3 * 12 * (3.3^2 + 3.3*2.7 + 2.7^2) = 340.47 mm^3
+sketch boss_profile {
+    point p0 = [0.0, 0.0];
+    point p1 = [3.3, 0.0];
+    point p2 = [2.7, 12.0];
+    point p3 = [0.0, 12.0];
+    line l0(p0, p1);
+    line l1(p1, p2);
+    line l2(p2, p3);
+    line l3(p3, p0);
+}
+
+let boss = revolve(sketch = boss_profile, angle = 360.0,
+                   axis_origin = [0mm, 0mm, 0mm], axis = [0mm, 0mm, 1mm]);

@@ -1,0 +1,44 @@
+{
+ "id": 1,
+ "jsonrpc": "2.0",
+ "result": {
+  "content": [
+   {
+    "text": "Audited 17 snapshot(s): 3 issue(s).",
+    "type": "text"
+   }
+  ],
+  "issue_count": 3,
+  "issues": [
+   {
+    "code": "ERR_CATASTROPHIC_OVERCUT",
+    "feature_name": "boolean_subtract",
+    "message": "BooleanSubtract 'boolean_subtract' removed >90% of base volume (49430.5 -> 2733.7 mm^3).",
+    "severity": "ERROR",
+    "step_index": 7,
+    "suggested_fix": "Reduce tool cutter dimensions or check boolean direction."
+   },
+   {
+    "code": "WARN_FILLET_DEGRADED",
+    "feature_name": "fillet",
+    "message": "Fillet 'fillet' requested 4.00mm but auto-degraded to 0.14mm: Requested fillet radius 4.00mm exceeds geometric wall/face span (0.15mm); binary-search degraded to 0.14mm",
+    "severity": "WARNING",
+    "step_index": 15,
+    "suggested_fix": "fillet(radius = 0.14mm)"
+   },
+   {
+    "code": "WARN_FILLET_DEGRADED",
+    "feature_name": "fillet",
+    "message": "Fillet 'fillet' requested 0.50mm but auto-degraded to 0.10mm: Requested fillet radius 0.50mm exceeds geometric wall/face span (0.10mm); binary-search degraded to 0.10mm",
+    "severity": "WARNING",
+    "step_index": 16,
+    "suggested_fix": "fillet(radius = 0.10mm)"
+   }
+  ],
+  "snapshots_audited": 17,
+  "source": "workspace",
+  "status": "ok",
+  "supported": true,
+  "tool": "aether_audit_geometry_health"
+ }
+}

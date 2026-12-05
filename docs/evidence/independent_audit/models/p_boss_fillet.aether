@@ -1,0 +1,9 @@
+// probe: boss-to-floor fillet, i.e. a fillet on a CIRCULAR concave edge.
+// plate 100 x 80 x 6; boss D12 x 20 high on top; fillet the base circle R2.
+// Ideal added material = (R^2 - pi*R^2/4) * 2*pi*r = (4-3.14159)*37.699 = 32.36 mm^3
+// plate = 48000, boss = pi*36*20 = 2261.947 -> blank 50261.947
+// -> expected 50294.3
+let plate = box(dx = 100.0mm, dy = 80.0mm, dz = 6.0mm);
+let boss = cylinder(radius = 6.0mm, height = 20.0mm, center = [50mm, 40mm, 6mm], axis = [0mm, 0mm, 1mm]);
+let body = boolean_union(base = plate, tool = boss)
+    |> fillet(target = edges(concave), radius = 2.0mm);

@@ -1,0 +1,16 @@
+// probe: counterbore semantics on a plate that does NOT sit at z = 0.
+// plate: 60 x 40 x 8, z = 30.2 .. 38.2.
+// exact through-hole removal   = pi*1.7^2*8                   = 72.632
+// exact counterbore addition   = pi*(3.2^2-1.7^2)*1.6         = 36.945
+// exact total                  = 109.577
+let pl = extrude(width = 60.0mm, depth = 40.0mm, distance = 8.0mm, draft = 0.0,
+                 origin = [0mm, 0mm, 30.2mm], normal = [0mm, 0mm, 1mm]);
+// variant A: plain through hole, over-drilled 1 mm each way
+let a = boolean_subtract(base = pl, center = [30mm, 20mm, 29.2mm], diameter = 3.4mm,
+                         depth = 10mm, axis = [0mm, 0mm, 1mm]);
+// variant B: the counterbore op, chained behind a no-op cut so it has a current solid.
+// bore_depth is set to the absolute top Z (38.2) as the workaround for the op's
+// counterbore-pocket Z formula (b_d - cb_d, absolute world Z).
+let b = boolean_subtract(base = pl, center = [55mm, 35mm, 45mm], diameter = 0.1mm, depth = 0.1mm)
+    |> counterbore(center = [30mm, 20mm, 30.2mm], cbore_diam = 6.4mm, cbore_depth = 1.6mm,
+                   bore_diam = 3.4mm, bore_depth = 38.2mm);

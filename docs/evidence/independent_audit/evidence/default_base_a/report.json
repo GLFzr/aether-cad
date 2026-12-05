@@ -1,0 +1,1291 @@
+{
+ "exe": "G:/newcad/target/audit-b/aether-app-analytic.exe",
+ "src": "htc180_base_a.aether",
+ "evaluate": {
+  "http": 200,
+  "wall_ms": 1494.0364360809326,
+  "summary": {
+   "step_count": 28,
+   "steps": [
+    {
+     "i": 0,
+     "feature": "extrude",
+     "op": "Extrude",
+     "vol_before": 0.0,
+     "vol_after": 589179.6032966487,
+     "dvol": 589179.6032966487,
+     "area": 56615.3642917149,
+     "com": [
+      90.00000000000001,
+      55.0,
+      14.959144670368609
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       180.0,
+       110.0,
+       30.0
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 6,
+     "nedges": 12,
+     "ms": 0.10890000000000001,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 1,
+     "feature": "extrude",
+     "op": "Extrude",
+     "vol_before": 0.0,
+     "vol_after": 529364.1103994667,
+     "dvol": 529364.1103994667,
+     "area": 52229.83544511058,
+     "com": [
+      89.99999999999999,
+      55.00000000000001,
+      17.208557308523293
+     ],
+     "bbox": [
+      [
+       3.0,
+       3.0,
+       2.5
+      ],
+      [
+       177.0,
+       107.0,
+       32.0
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 6,
+     "nedges": 12,
+     "ms": 0.0416,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 2,
+     "feature": "boolean_subtract",
+     "op": "BooleanSubtract",
+     "vol_before": 589179.6032966487,
+     "vol_after": 95422.90489477073,
+     "dvol": -493756.698401878,
+     "area": 72134.04015571093,
+     "com": [
+      90.00000000000003,
+      55.000000000000014,
+      8.466030805033908
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       180.0,
+       110.0,
+       30.0
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 11,
+     "nedges": 34,
+     "ms": 0.9117,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 3,
+     "feature": "revolve",
+     "op": "Revolve",
+     "vol_before": 0.0,
+     "vol_after": 163.4714647326059,
+     "dvol": 163.4714647326059,
+     "area": 165.5292870504486,
+     "com": [
+      29.999999999999993,
+      24.99999999999996,
+      4.675515282304228
+     ],
+     "bbox": [
+      [
+       26.8,
+       21.8,
+       2.0
+      ],
+      [
+       33.2,
+       28.2,
+       7.5
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 3,
+     "nedges": 80,
+     "ms": 0.3384,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 4,
+     "feature": "revolve",
+     "op": "Revolve",
+     "vol_before": 0.0,
+     "vol_after": 163.4714647326059,
+     "dvol": 163.4714647326059,
+     "area": 165.5292870504482,
+     "com": [
+      150.00000000000006,
+      25.00000000000001,
+      4.675515282304256
+     ],
+     "bbox": [
+      [
+       146.8,
+       21.8,
+       2.0
+      ],
+      [
+       153.2,
+       28.2,
+       7.5
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 3,
+     "nedges": 80,
+     "ms": 0.335,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 5,
+     "feature": "revolve",
+     "op": "Revolve",
+     "vol_before": 0.0,
+     "vol_after": 163.4714647326059,
+     "dvol": 163.4714647326059,
+     "area": 165.52928705044852,
+     "com": [
+      30.000000000000025,
+      84.99999999999974,
+      4.675515282304233
+     ],
+     "bbox": [
+      [
+       26.8,
+       81.8,
+       2.0
+      ],
+      [
+       33.2,
+       88.2,
+       7.5
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 3,
+     "nedges": 80,
+     "ms": 0.3404,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 6,
+     "feature": "revolve",
+     "op": "Revolve",
+     "vol_before": 0.0,
+     "vol_after": 163.4714647326059,
+     "dvol": 163.4714647326059,
+     "area": 165.52928705044812,
+     "com": [
+      149.999999999999,
+      84.99999999999943,
+      4.675515282304182
+     ],
+     "bbox": [
+      [
+       146.8,
+       81.8,
+       2.0
+      ],
+      [
+       153.2,
+       88.2,
+       7.5
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 3,
+     "nedges": 80,
+     "ms": 0.3351,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 7,
+     "feature": "extrude",
+     "op": "Extrude",
+     "vol_before": 0.0,
+     "vol_after": 449.4399999999975,
+     "dvol": 449.4399999999975,
+     "area": 1301.6799999999994,
+     "com": [
+      60.00000000000013,
+      54.9999999999999,
+      4.650000000000023
+     ],
+     "bbox": [
+      [
+       59.6,
+       2.0,
+       2.0
+      ],
+      [
+       60.4,
+       108.0,
+       7.3
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 6,
+     "nedges": 12,
+     "ms": 0.033,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 8,
+     "feature": "extrude",
+     "op": "Extrude",
+     "vol_before": 0.0,
+     "vol_after": 449.4400000000014,
+     "dvol": 449.4400000000014,
+     "area": 1301.6799999999992,
+     "com": [
+      89.99999999999997,
+      55.00000000000039,
+      4.649999999999982
+     ],
+     "bbox": [
+      [
+       89.6,
+       2.0,
+       2.0
+      ],
+      [
+       90.39999999999999,
+       108.0,
+       7.3
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 6,
+     "nedges": 12,
+     "ms": 0.0316,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 9,
+     "feature": "extrude",
+     "op": "Extrude",
+     "vol_before": 0.0,
+     "vol_after": 449.4400000000002,
+     "dvol": 449.4400000000002,
+     "area": 1301.6799999999992,
+     "com": [
+      120.00000000000065,
+      55.000000000000284,
+      4.6499999999999835
+     ],
+     "bbox": [
+      [
+       119.6,
+       2.0,
+       2.0
+      ],
+      [
+       120.39999999999999,
+       108.0,
+       7.3
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 6,
+     "nedges": 12,
+     "ms": 0.0218,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 10,
+     "feature": "extrude",
+     "op": "Extrude",
+     "vol_before": 0.0,
+     "vol_after": 36059.68124,
+     "dvol": 36059.68124,
+     "area": 39037.8232,
+     "com": [
+      90.00000000000007,
+      55.00000000000004,
+      30.050000000000004
+     ],
+     "bbox": [
+      [
+       1.43,
+       1.43,
+       29.1
+      ],
+      [
+       178.57,
+       108.57000000000001,
+       31.0
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 6,
+     "nedges": 12,
+     "ms": 0.0253,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 11,
+     "feature": "extrude",
+     "op": "Extrude",
+     "vol_before": 0.0,
+     "vol_after": 34774.308439999964,
+     "dvol": 34774.308439999964,
+     "area": 37666.559199999974,
+     "com": [
+      90.0,
+      55.00000000000003,
+      30.04999999999999
+     ],
+     "bbox": [
+      [
+       2.63,
+       2.63,
+       29.1
+      ],
+      [
+       177.37,
+       107.36999999999999,
+       31.0
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 6,
+     "nedges": 12,
+     "ms": 0.025,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 12,
+     "feature": "boolean_subtract",
+     "op": "BooleanSubtract",
+     "vol_before": 36059.68124,
+     "vol_after": 1285.3728000000563,
+     "dvol": -34774.30843999994,
+     "area": 3495.311999999999,
+     "com": [
+      90.00000000000034,
+      55.000000000002046,
+      30.049999999999642
+     ],
+     "bbox": [
+      [
+       1.43,
+       1.43,
+       29.1
+      ],
+      [
+       178.57,
+       108.57000000000001,
+       31.0
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 10,
+     "nedges": 36,
+     "ms": 0.8284,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 13,
+     "feature": "boolean_union",
+     "op": "BooleanUnion",
+     "vol_before": 95422.90489477073,
+     "vol_after": 95569.7995508742,
+     "dvol": 146.89465610346815,
+     "area": 72225.92998186767,
+     "com": [
+      89.90777756772938,
+      54.953888783864656,
+      8.460608398922112
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       180.0,
+       110.0,
+       30.0
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 13,
+     "nedges": 166,
+     "ms": 2.1433,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 14,
+     "feature": "boolean_union",
+     "op": "BooleanUnion",
+     "vol_before": 95569.7995508742,
+     "vol_after": 95716.69420697795,
+     "dvol": 146.89465610374464,
+     "area": 72317.81980802436,
+     "com": [
+      89.99999999999987,
+      54.90791909980549,
+      8.455202636144849
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       180.0,
+       110.0,
+       30.0
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 14,
+     "nedges": 294,
+     "ms": 4.453399999999999,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 15,
+     "feature": "boolean_union",
+     "op": "BooleanUnion",
+     "vol_before": 95716.69420697795,
+     "vol_after": 95863.58886308159,
+     "dvol": 146.89465610364277,
+     "area": 72409.70963418111,
+     "com": [
+      89.90806019813405,
+      54.954030099067104,
+      8.449813440192871
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       180.0,
+       110.0,
+       30.0
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 15,
+     "nedges": 420,
+     "ms": 6.5549,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 16,
+     "feature": "boolean_union",
+     "op": "BooleanUnion",
+     "vol_before": 95863.58886308159,
+     "vol_after": 96010.48351918535,
+     "dvol": 146.8946561037592,
+     "area": 72501.59946033794,
+     "com": [
+      89.99999999999959,
+      54.999999999999886,
+      8.44444073502515
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       180.0,
+       110.0,
+       30.0
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 16,
+     "nedges": 548,
+     "ms": 8.257,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 17,
+     "feature": "boolean_union",
+     "op": "BooleanUnion",
+     "vol_before": 96010.48351918535,
+     "vol_after": 96409.50222779952,
+     "dvol": 399.0187086141668,
+     "area": 73491.32271069377,
+     "com": [
+      89.87583629225506,
+      54.999999999999986,
+      8.429768206225916
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       180.0,
+       110.0,
+       30.0
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 19,
+     "nedges": 759,
+     "ms": 9.7503,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 18,
+     "feature": "boolean_union",
+     "op": "BooleanUnion",
+     "vol_before": 96409.50222779952,
+     "vol_after": 96808.5209364139,
+     "dvol": 399.0187086143851,
+     "area": 74481.0459610496,
+     "com": [
+      89.87634806169268,
+      54.99999999999989,
+      8.415216629868398
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       180.0,
+       110.0,
+       30.0
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 21,
+     "nedges": 1034,
+     "ms": 11.6609,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 19,
+     "feature": "boolean_union",
+     "op": "BooleanUnion",
+     "vol_before": 96808.5209364139,
+     "vol_after": 97207.53964502802,
+     "dvol": 399.01870861412317,
+     "area": 75470.76921140544,
+     "com": [
+      89.99999999999987,
+      55.000000000000036,
+      8.400784516491399
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       180.0,
+       110.0,
+       30.0
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 23,
+     "nedges": 1298,
+     "ms": 13.9057,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 20,
+     "feature": "boolean_subtract",
+     "op": "BooleanSubtract",
+     "vol_before": 97207.53964502802,
+     "vol_after": 96598.67884502806,
+     "dvol": -608.8607999999658,
+     "area": 76485.53721140524,
+     "com": [
+      89.9999999999998,
+      55.000000000000114,
+      8.2674811585923
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       180.0,
+       110.0,
+       30.0
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 32,
+     "nedges": 1550,
+     "ms": 26.356399999999997,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 21,
+     "feature": "drill_hole",
+     "op": "BooleanSubtract",
+     "vol_before": 96598.67884502806,
+     "vol_after": 96579.12453689812,
+     "dvol": -19.554308129940182,
+     "area": 76516.92084969647,
+     "com": [
+      90.01214815824223,
+      55.00607407912133,
+      8.26804148857642
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       180.0,
+       110.0,
+       30.0
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 34,
+     "nedges": 1639,
+     "ms": 37.5522,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 22,
+     "feature": "drill_hole",
+     "op": "BooleanSubtract",
+     "vol_before": 96579.12453689812,
+     "vol_after": 96559.5702287681,
+     "dvol": -19.55430813001294,
+     "area": 76548.3044879877,
+     "com": [
+      89.99999999999969,
+      55.01215061836985,
+      8.268602045505746
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       180.0,
+       110.0,
+       30.0
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 35,
+     "nedges": 1728,
+     "ms": 41.338100000000004,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 23,
+     "feature": "drill_hole",
+     "op": "BooleanSubtract",
+     "vol_before": 96559.5702287681,
+     "vol_after": 96540.015920638,
+     "dvol": -19.554308130100253,
+     "area": 76579.68812627892,
+     "com": [
+      90.0121530794934,
+      55.00607653974694,
+      8.269162829518171
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       180.0,
+       110.0,
+       30.0
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 36,
+     "nedges": 1817,
+     "ms": 40.1374,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 24,
+     "feature": "drill_hole",
+     "op": "BooleanSubtract",
+     "vol_before": 96540.015920638,
+     "vol_after": 96520.46161250806,
+     "dvol": -19.554308129940182,
+     "area": 76611.07176457017,
+     "com": [
+      89.99999999999943,
+      55.00000000000007,
+      8.269723840751695
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       180.0,
+       110.0,
+       30.0
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 37,
+     "nedges": 1906,
+     "ms": 42.252900000000004,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 25,
+     "feature": "drill_hole",
+     "op": "BooleanSubtract",
+     "vol_before": 96520.46161250806,
+     "vol_after": 96485.96781296657,
+     "dvol": -34.49379954149481,
+     "area": 76616.42954514263,
+     "com": [
+      90.02323754449456,
+      55.00000000000013,
+      8.272233396830028
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       180.0,
+       110.0,
+       30.0
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 38,
+     "nedges": 2088,
+     "ms": 51.8685,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 26,
+     "feature": "drill_hole",
+     "op": "BooleanSubtract",
+     "vol_before": 96485.96781296657,
+     "vol_after": 96451.47401342519,
+     "dvol": -34.493799541378394,
+     "area": 76621.7873257152,
+     "com": [
+      89.99999999999962,
+      55.00000000000012,
+      8.274744747886098
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       180.0,
+       110.0,
+       30.0
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 39,
+     "nedges": 2252,
+     "ms": 53.3155,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 27,
+     "feature": "drill_hole",
+     "op": "BooleanSubtract",
+     "vol_before": 96451.47401342519,
+     "vol_after": 96220.44303901907,
+     "dvol": -231.03097440612328,
+     "area": 76558.0241933114,
+     "com": [
+      90.21174905261995,
+      55.00000000000019,
+      8.251393834854726
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       180.0,
+       110.0,
+       30.0
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 40,
+     "nedges": 2433,
+     "ms": 53.8624,
+     "warning": null,
+     "mesh_tris": 0
+    }
+   ],
+   "params": [
+    {
+     "group": "Envelope",
+     "label": "width",
+     "literal_span": {
+      "end_byte": 873,
+      "end_col": 76,
+      "end_line": 14,
+      "start_byte": 866,
+      "start_col": 69,
+      "start_line": 14
+     },
+     "max": 240.0,
+     "min": 120.0,
+     "mutability_kind": "SingleParamRef",
+     "name": "width",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Millimeter",
+     "value": 180.0
+    },
+    {
+     "group": "Envelope",
+     "label": "depth",
+     "literal_span": {
+      "end_byte": 950,
+      "end_col": 76,
+      "end_line": 15,
+      "start_byte": 943,
+      "start_col": 69,
+      "start_line": 15
+     },
+     "max": 160.0,
+     "min": 70.0,
+     "mutability_kind": "SingleParamRef",
+     "name": "depth",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Millimeter",
+     "value": 110.0
+    },
+    {
+     "group": "Envelope",
+     "label": "height",
+     "literal_span": {
+      "end_byte": 1026,
+      "end_col": 75,
+      "end_line": 16,
+      "start_byte": 1020,
+      "start_col": 69,
+      "start_line": 16
+     },
+     "max": 50.0,
+     "min": 18.0,
+     "mutability_kind": "SingleParamRef",
+     "name": "height",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Millimeter",
+     "value": 30.0
+    },
+    {
+     "group": "Wall",
+     "label": "wall",
+     "literal_span": {
+      "end_byte": 1101,
+      "end_col": 74,
+      "end_line": 17,
+      "start_byte": 1096,
+      "start_col": 69,
+      "start_line": 17
+     },
+     "max": 5.0,
+     "min": 1.5,
+     "mutability_kind": "SingleParamRef",
+     "name": "wall",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Millimeter",
+     "value": 3.0
+    },
+    {
+     "group": "Wall",
+     "label": "floor_t",
+     "literal_span": {
+      "end_byte": 1177,
+      "end_col": 75,
+      "end_line": 18,
+      "start_byte": 1172,
+      "start_col": 70,
+      "start_line": 18
+     },
+     "max": 5.0,
+     "min": 1.5,
+     "mutability_kind": "SingleParamRef",
+     "name": "floor_t",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Millimeter",
+     "value": 2.5
+    },
+    {
+     "group": "Mould",
+     "label": "draft_deg",
+     "literal_span": {
+      "end_byte": 1253,
+      "end_col": 75,
+      "end_line": 19,
+      "start_byte": 1250,
+      "start_col": 72,
+      "start_line": 19
+     },
+     "max": 4.0,
+     "min": 0.0,
+     "mutability_kind": "SingleParamRef",
+     "name": "draft_deg",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Dimensionless",
+     "value": 1.5
+    },
+    {
+     "group": "Boss",
+     "label": "boss_d_base",
+     "literal_span": {
+      "end_byte": 1333,
+      "end_col": 79,
+      "end_line": 20,
+      "start_byte": 1328,
+      "start_col": 74,
+      "start_line": 20
+     },
+     "max": 10.0,
+     "min": 4.0,
+     "mutability_kind": "SingleParamRef",
+     "name": "boss_d_base",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Millimeter",
+     "value": 6.4
+    },
+    {
+     "group": "Boss",
+     "label": "boss_pilot_d",
+     "literal_span": {
+      "end_byte": 1414,
+      "end_col": 80,
+      "end_line": 21,
+      "start_byte": 1409,
+      "start_col": 75,
+      "start_line": 21
+     },
+     "max": 4.0,
+     "min": 1.5,
+     "mutability_kind": "SingleParamRef",
+     "name": "boss_pilot_d",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Millimeter",
+     "value": 2.5
+    },
+    {
+     "group": "Boss",
+     "label": "boss_h",
+     "literal_span": {
+      "end_byte": 1489,
+      "end_col": 74,
+      "end_line": 22,
+      "start_byte": 1484,
+      "start_col": 69,
+      "start_line": 22
+     },
+     "max": 9.0,
+     "min": 3.0,
+     "mutability_kind": "SingleParamRef",
+     "name": "boss_h",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Millimeter",
+     "value": 5.5
+    },
+    {
+     "group": "Rib",
+     "label": "rib_t",
+     "literal_span": {
+      "end_byte": 1563,
+      "end_col": 73,
+      "end_line": 23,
+      "start_byte": 1558,
+      "start_col": 68,
+      "start_line": 23
+     },
+     "max": 2.0,
+     "min": 0.6,
+     "mutability_kind": "SingleParamRef",
+     "name": "rib_t",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Millimeter",
+     "value": 0.8
+    },
+    {
+     "group": "Rib",
+     "label": "rib_h",
+     "literal_span": {
+      "end_byte": 1637,
+      "end_col": 73,
+      "end_line": 24,
+      "start_byte": 1632,
+      "start_col": 68,
+      "start_line": 24
+     },
+     "max": 10.0,
+     "min": 3.0,
+     "mutability_kind": "SingleParamRef",
+     "name": "rib_h",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Millimeter",
+     "value": 4.8
+    },
+    {
+     "group": "Seal",
+     "label": "groove_w",
+     "literal_span": {
+      "end_byte": 1714,
+      "end_col": 76,
+      "end_line": 25,
+      "start_byte": 1709,
+      "start_col": 71,
+      "start_line": 25
+     },
+     "max": 2.2,
+     "min": 0.8,
+     "mutability_kind": "SingleParamRef",
+     "name": "groove_w",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Millimeter",
+     "value": 1.2
+    },
+    {
+     "group": "Seal",
+     "label": "groove_d",
+     "literal_span": {
+      "end_byte": 1791,
+      "end_col": 76,
+      "end_line": 26,
+      "start_byte": 1786,
+      "start_col": 71,
+      "start_line": 26
+     },
+     "max": 1.6,
+     "min": 0.4,
+     "mutability_kind": "SingleParamRef",
+     "name": "groove_d",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Millimeter",
+     "value": 0.9
+    }
+   ],
+   "error": null,
+   "raw_eval_keys": [
+    "evaluation",
+    "parameters",
+    "snapshots"
+   ]
+  }
+ },
+ "exports": [
+  {
+   "kind": "stp",
+   "http": 200,
+   "bytes": 4318832,
+   "path": "G:/newcad/target/audit-b/out/default_base_a\\part.stp"
+  },
+  {
+   "kind": "stl",
+   "http": 200,
+   "bytes": 1918097,
+   "path": "G:/newcad/target/audit-b/out/default_base_a\\part.stl"
+  },
+  {
+   "kind": "hlr_svg",
+   "http": 200,
+   "bytes": 713375,
+   "path": "G:/newcad/target/audit-b/out/default_base_a\\part.svg"
+  },
+  {
+   "kind": "hlr_dxf",
+   "http": 200,
+   "bytes": 597896,
+   "path": "G:/newcad/target/audit-b/out/default_base_a\\part_hlr.dxf"
+  },
+  {
+   "kind": "dxf",
+   "http": 200,
+   "bytes": 0,
+   "path": "G:/newcad/target/audit-b/out/default_base_a\\part.dxf"
+  },
+  {
+   "kind": "igs",
+   "http": 200,
+   "bytes": 0,
+   "path": "G:/newcad/target/audit-b/out/default_base_a\\part_igs.txt"
+  }
+ ],
+ "mcp": [
+  {
+   "name": "aether_render_section_cut",
+   "label": "z07",
+   "http": 200,
+   "ms": 213.88745307922363
+  },
+  {
+   "name": "aether_render_section_cut",
+   "label": "z10",
+   "http": 200,
+   "ms": 214.9808406829834
+  },
+  {
+   "name": "aether_render_section_cut",
+   "label": "z25",
+   "http": 200,
+   "ms": 220.90673446655273
+  },
+  {
+   "name": "aether_render_section_cut",
+   "label": "z29p5",
+   "http": 200,
+   "ms": 225.50678253173828
+  },
+  {
+   "name": "aether_audit_geometry_health",
+   "label": "health",
+   "http": 200,
+   "ms": 1.5261173248291016
+  },
+  {
+   "name": "aether_check_dfm_manufacturability",
+   "label": "dfm_cnc",
+   "http": 200,
+   "ms": 1.5692710876464844
+  },
+  {
+   "name": "aether_check_dfm_manufacturability",
+   "label": "dfm_mold",
+   "http": 200,
+   "ms": 26.033639907836914
+  },
+  {
+   "name": "aether_render_zebra_and_curvature",
+   "label": "zebra",
+   "http": 200,
+   "ms": 220.0944423675537
+  },
+  {
+   "name": "aether_evaluate_surface_continuity",
+   "label": "cont",
+   "http": 200,
+   "ms": 7235.186815261841
+  },
+  {
+   "name": "aether_search_standard_parts",
+   "label": "stdparts",
+   "http": 200,
+   "ms": 23.80967140197754
+  }
+ ],
+ "server_stderr_tail": ""
+}

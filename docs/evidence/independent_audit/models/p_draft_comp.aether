@@ -1,0 +1,3 @@
+// probe: is the draft defect compensable? tan(draft)*cos45 = tan(1.5) -> draft = 2.1211 deg
+let b = extrude(width = 100.0mm, depth = 80.0mm, distance = 40.0mm, draft = 2.1211,
+                origin = [0mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);

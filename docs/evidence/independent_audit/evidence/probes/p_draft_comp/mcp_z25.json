@@ -1,0 +1,70 @@
+{
+ "id": 1,
+ "jsonrpc": "2.0",
+ "result": {
+  "area_mm2": 7766.01202229694,
+  "bbox_max_mm": [
+   99.34527038562551,
+   79.34527038562551
+  ],
+  "bbox_min_mm": [
+   0.654729614374481,
+   0.654729614374481
+  ],
+  "content": [
+   {
+    "text": "Section @ Z=25.000 mm: 1 contour(s), area 7766.012 mm2, perimeter 354.762 mm.",
+    "type": "text"
+   }
+  ],
+  "contour_count": 1,
+  "contours": [
+   [
+    [
+     99.34527038562551,
+     0.654729614374481
+    ],
+    [
+     61.84527038562551,
+     0.654729614374481
+    ],
+    [
+     0.654729614374481,
+     0.654729614374481
+    ],
+    [
+     0.654729614374481,
+     30.654729614374478
+    ],
+    [
+     0.654729614374481,
+     79.34527038562551
+    ],
+    [
+     38.15472961437448,
+     79.34527038562551
+    ],
+    [
+     99.34527038562551,
+     79.34527038562551
+    ],
+    [
+     99.34527038562551,
+     49.34527038562551
+    ]
+   ]
+  ],
+  "coplanar_triangles": 0,
+  "open_polylines": 0,
+  "perimeter_mm": 354.76216308500415,
+  "section_z_mm": 25.0,
+  "section_z_source": "argument",
+  "segment_count": 8,
+  "solid": "extrude",
+  "source": "kernel",
+  "status": "ok",
+  "supported": true,
+  "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-7.2405 -7.2405 114.4810 94.4810\" width=\"720\" height=\"540\" style=\"background:#0f172a\"><defs><pattern id=\"hatch\" width=\"6\" height=\"6\" patternTransform=\"rotate(45)\" patternUnits=\"userSpaceOnUse\"><line x1=\"0\" y1=\"0\" x2=\"0\" y2=\"6\" stroke=\"#38bdf8\" stroke-width=\"1\"/></pattern></defs><text x=\"-7.2405\" y=\"87.2405\" fill=\"#e2e8f0\" font-size=\"3.3068\" font-family=\"monospace\">SECTION @ Z = 25.000 mm | area = 7766.01 mm2 | perimeter = 354.76 mm</text><path d=\"M 99.34527 0.65473 L 61.84527 0.65473 L 0.65473 0.65473 L 0.65473 30.65473 L 0.65473 79.34527 L 38.15473 79.34527 L 99.34527 79.34527 L 99.34527 49.34527 Z\" fill=\"url(#hatch)\" fill-opacity=\"0.85\" fill-rule=\"evenodd\" stroke=\"#f8fafc\" stroke-width=\"0.39476\"/></svg>",
+  "tool": "aether_render_section_cut"
+ }
+}

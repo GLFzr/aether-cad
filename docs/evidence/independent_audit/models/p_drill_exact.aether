@@ -1,0 +1,6 @@
+// negative-control probe: does a plain drilled hole remove the exact cylinder volume?
+// 100 x 80 x 20 plate, one D11 through hole -> ideal removal = pi*5.5^2*20 = 1900.6647
+// 40-gon removal = 20*5.5^2*sin(9deg)*20 = 1892.77
+let plate = box(dx = 100.0mm, dy = 80.0mm, dz = 20.0mm);
+let p = box(dx = 100.0mm, dy = 80.0mm, dz = 20.0mm)
+    |> drill_hole(center = [50mm, 40mm, -1mm], diameter = 11.0mm, depth = 22mm, axis = [0mm, 0mm, 1mm]);

@@ -1,0 +1,868 @@
+{
+ "evaluate": {
+  "http": 200,
+  "wall_ms": 560.9052181243896,
+  "summary": {
+   "step_count": 15,
+   "steps": [
+    {
+     "i": 0,
+     "feature": "extrude",
+     "op": "Extrude",
+     "vol_before": 0.0,
+     "vol_after": 158056.57258835924,
+     "dvol": 158056.57258835924,
+     "area": 44150.22677980084,
+     "com": [
+      89.99999999999999,
+      55.0,
+      34.19710390290885
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       30.2
+      ],
+      [
+       180.0,
+       110.0,
+       38.2
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 6,
+     "nedges": 12,
+     "ms": 0.12210000000000001,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 1,
+     "feature": "extrude",
+     "op": "Extrude",
+     "vol_before": 0.0,
+     "vol_after": 46358.84738794927,
+     "dvol": 46358.84738794927,
+     "area": 34607.221336641705,
+     "com": [
+      90.00000000000007,
+      55.00000000000002,
+      30.59961027336811
+     ],
+     "bbox": [
+      [
+       5.8,
+       5.8,
+       29.2
+      ],
+      [
+       174.20000000000002,
+       104.2,
+       32.0
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 6,
+     "nedges": 12,
+     "ms": 0.04,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 2,
+     "feature": "extrude",
+     "op": "Extrude",
+     "vol_before": 0.0,
+     "vol_after": 66884.7536684161,
+     "dvol": 66884.7536684161,
+     "area": 38210.46566333934,
+     "com": [
+      90.00000000000004,
+      55.0,
+      33.8493506029019
+     ],
+     "bbox": [
+      [
+       3.0,
+       3.0,
+       32.0
+      ],
+      [
+       177.0,
+       107.0,
+       35.7
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 6,
+     "nedges": 12,
+     "ms": 0.025400000000000002,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 3,
+     "feature": "boolean_subtract",
+     "op": "BooleanSubtract",
+     "vol_before": 158056.57258835924,
+     "vol_after": 128263.34552398924,
+     "dvol": -29793.227064370003,
+     "area": 45092.58962494278,
+     "com": [
+      89.99999999999993,
+      54.99999999999994,
+      34.91654185863531
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       30.2
+      ],
+      [
+       180.0,
+       110.0,
+       38.2
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 11,
+     "nedges": 34,
+     "ms": 0.9414,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 4,
+     "feature": "boolean_subtract",
+     "op": "BooleanSubtract",
+     "vol_before": 128263.34552398924,
+     "vol_after": 61378.59185557314,
+     "dvol": -66884.75366841609,
+     "area": 50217.24328047789,
+     "com": [
+      89.99999999999996,
+      54.999999999999986,
+      36.07946890044122
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       30.2
+      ],
+      [
+       180.0,
+       110.0,
+       38.2
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 16,
+     "nedges": 56,
+     "ms": 1.5775,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 5,
+     "feature": "extrude",
+     "op": "Extrude",
+     "vol_before": 0.0,
+     "vol_after": 49430.52799999997,
+     "dvol": 49430.52799999997,
+     "area": 36846.40000000001,
+     "com": [
+      90.00000000000006,
+      55.00000000000005,
+      29.00000000000002
+     ],
+     "bbox": [
+      [
+       3.8,
+       3.8,
+       27.599999999999998
+      ],
+      [
+       176.20000000000002,
+       106.2,
+       30.4
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 6,
+     "nedges": 12,
+     "ms": 0.0294,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 6,
+     "feature": "extrude",
+     "op": "Extrude",
+     "vol_before": 0.0,
+     "vol_after": 63374.271999999975,
+     "dvol": 63374.271999999975,
+     "area": 35388.640000000014,
+     "com": [
+      90.0,
+      54.99999999999999,
+      29.499999999999993
+     ],
+     "bbox": [
+      [
+       5.6,
+       5.6,
+       27.599999999999998
+      ],
+      [
+       174.4,
+       104.39999999999999,
+       31.4
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 6,
+     "nedges": 12,
+     "ms": 0.0322,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 7,
+     "feature": "boolean_subtract",
+     "op": "BooleanSubtract",
+     "vol_before": 49430.52799999997,
+     "vol_after": 2733.6960000001363,
+     "dvol": -46696.831999999835,
+     "area": 4990.080000000005,
+     "com": [
+      89.99999999999947,
+      55.00000000000035,
+      29.000000000000046
+     ],
+     "bbox": [
+      [
+       3.8,
+       3.8,
+       27.599999999999998
+      ],
+      [
+       176.20000000000002,
+       106.2,
+       30.4
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 10,
+     "nedges": 40,
+     "ms": 0.8376,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 8,
+     "feature": "extrude",
+     "op": "Extrude",
+     "vol_before": 0.0,
+     "vol_after": 54000.0,
+     "dvol": 54000.0,
+     "area": 12360.0,
+     "com": [
+      90.0,
+      55.0,
+      34.2
+     ],
+     "bbox": [
+      [
+       45.0,
+       30.0,
+       28.2
+      ],
+      [
+       135.0,
+       80.0,
+       40.2
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 6,
+     "nedges": 12,
+     "ms": 0.0244,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 9,
+     "feature": "boolean_union",
+     "op": "BooleanUnion",
+     "vol_before": 61378.59185557314,
+     "vol_after": 63917.023855573294,
+     "dvol": 2538.4320000001535,
+     "area": 53037.72328047797,
+     "com": [
+      89.99999999999984,
+      54.9999999999998,
+      35.79433995512201
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       27.599999999999998
+      ],
+      [
+       180.0,
+       110.0,
+       38.2
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 26,
+     "nedges": 163,
+     "ms": 3.554,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 10,
+     "feature": "boolean_subtract",
+     "op": "BooleanSubtract",
+     "vol_before": 63917.023855573294,
+     "vol_after": 52667.02385557273,
+     "dvol": -11250.000000000568,
+     "area": 44737.72328047799,
+     "com": [
+      89.99999999999962,
+      54.999999999999766,
+      35.547483866565905
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       27.599999999999998
+      ],
+      [
+       180.0,
+       110.0,
+       38.2
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 30,
+     "nedges": 194,
+     "ms": 4.590999999999999,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 11,
+     "feature": "counterbore",
+     "op": "BooleanSubtract",
+     "vol_before": 52644.41907537483,
+     "vol_after": 52607.62568919684,
+     "dvol": -36.79338617799658,
+     "area": 44761.379695246505,
+     "com": [
+      90.06774474110699,
+      55.033872370553475,
+      35.545585588339556
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       27.599999999999998
+      ],
+      [
+       180.0,
+       110.0,
+       38.2
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 32,
+     "nedges": 640,
+     "ms": 19.0323,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 12,
+     "feature": "counterbore",
+     "op": "BooleanSubtract",
+     "vol_before": 52585.02090899919,
+     "vol_after": 52548.227522821566,
+     "dvol": -36.79338617762551,
+     "area": 44785.03611001516,
+     "com": [
+      89.99999999999964,
+      55.06782131673267,
+      35.54368301865452
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       27.599999999999998
+      ],
+      [
+       180.0,
+       110.0,
+       38.2
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 34,
+     "nedges": 990,
+     "ms": 32.5721,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 13,
+     "feature": "counterbore",
+     "op": "BooleanSubtract",
+     "vol_before": 52525.62274262312,
+     "vol_after": 52488.82935644559,
+     "dvol": -36.79338617753092,
+     "area": 44808.69252478378,
+     "com": [
+      90.06789806566913,
+      55.03394903283519,
+      35.54177614294325
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       27.599999999999998
+      ],
+      [
+       180.0,
+       110.0,
+       38.2
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 36,
+     "nedges": 1449,
+     "ms": 48.1438,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 14,
+     "feature": "counterbore",
+     "op": "BooleanSubtract",
+     "vol_before": 52466.22457624712,
+     "vol_after": 52429.431190069714,
+     "dvol": -36.79338617740723,
+     "area": 44832.34893955242,
+     "com": [
+      89.99999999999966,
+      55.00000000000049,
+      35.539864946570034
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       27.599999999999998
+      ],
+      [
+       180.0,
+       110.0,
+       38.2
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 38,
+     "nedges": 1828,
+     "ms": 62.162099999999995,
+     "warning": null,
+     "mesh_tris": 0
+    }
+   ],
+   "params": [
+    {
+     "group": "Assembly",
+     "label": "base_z",
+     "literal_span": {
+      "end_byte": 792,
+      "end_col": 73,
+      "end_line": 12,
+      "start_byte": 786,
+      "start_col": 67,
+      "start_line": 12
+     },
+     "max": 32.0,
+     "min": 28.0,
+     "mutability_kind": "SingleParamRef",
+     "name": "base_z",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Millimeter",
+     "value": 30.2
+    },
+    {
+     "group": "Envelope",
+     "label": "width",
+     "literal_span": {
+      "end_byte": 869,
+      "end_col": 76,
+      "end_line": 13,
+      "start_byte": 862,
+      "start_col": 69,
+      "start_line": 13
+     },
+     "max": 240.0,
+     "min": 120.0,
+     "mutability_kind": "SingleParamRef",
+     "name": "width",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Millimeter",
+     "value": 180.0
+    },
+    {
+     "group": "Envelope",
+     "label": "depth",
+     "literal_span": {
+      "end_byte": 946,
+      "end_col": 76,
+      "end_line": 14,
+      "start_byte": 939,
+      "start_col": 69,
+      "start_line": 14
+     },
+     "max": 160.0,
+     "min": 70.0,
+     "mutability_kind": "SingleParamRef",
+     "name": "depth",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Millimeter",
+     "value": 110.0
+    },
+    {
+     "group": "Envelope",
+     "label": "cover_h",
+     "literal_span": {
+      "end_byte": 1022,
+      "end_col": 75,
+      "end_line": 15,
+      "start_byte": 1017,
+      "start_col": 70,
+      "start_line": 15
+     },
+     "max": 16.0,
+     "min": 5.0,
+     "mutability_kind": "SingleParamRef",
+     "name": "cover_h",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Millimeter",
+     "value": 8.0
+    },
+    {
+     "group": "Wall",
+     "label": "wall",
+     "literal_span": {
+      "end_byte": 1097,
+      "end_col": 74,
+      "end_line": 16,
+      "start_byte": 1092,
+      "start_col": 69,
+      "start_line": 16
+     },
+     "max": 5.0,
+     "min": 1.5,
+     "mutability_kind": "SingleParamRef",
+     "name": "wall",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Millimeter",
+     "value": 3.0
+    },
+    {
+     "group": "Wall",
+     "label": "top_t",
+     "literal_span": {
+      "end_byte": 1172,
+      "end_col": 74,
+      "end_line": 17,
+      "start_byte": 1167,
+      "start_col": 69,
+      "start_line": 17
+     },
+     "max": 4.0,
+     "min": 1.2,
+     "mutability_kind": "SingleParamRef",
+     "name": "top_t",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Millimeter",
+     "value": 2.5
+    },
+    {
+     "group": "Mould",
+     "label": "draft_deg",
+     "literal_span": {
+      "end_byte": 1248,
+      "end_col": 75,
+      "end_line": 18,
+      "start_byte": 1245,
+      "start_col": 72,
+      "start_line": 18
+     },
+     "max": 4.0,
+     "min": 0.0,
+     "mutability_kind": "SingleParamRef",
+     "name": "draft_deg",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Dimensionless",
+     "value": 1.5
+    },
+    {
+     "group": "Screw",
+     "label": "screw_clear_d",
+     "literal_span": {
+      "end_byte": 1330,
+      "end_col": 81,
+      "end_line": 19,
+      "start_byte": 1325,
+      "start_col": 76,
+      "start_line": 19
+     },
+     "max": 5.0,
+     "min": 2.6,
+     "mutability_kind": "SingleParamRef",
+     "name": "screw_clear_d",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Millimeter",
+     "value": 3.4
+    },
+    {
+     "group": "Screw",
+     "label": "cbore_d",
+     "literal_span": {
+      "end_byte": 1406,
+      "end_col": 75,
+      "end_line": 20,
+      "start_byte": 1401,
+      "start_col": 70,
+      "start_line": 20
+     },
+     "max": 9.0,
+     "min": 4.5,
+     "mutability_kind": "SingleParamRef",
+     "name": "cbore_d",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Millimeter",
+     "value": 6.4
+    },
+    {
+     "group": "Screw",
+     "label": "cbore_t",
+     "literal_span": {
+      "end_byte": 1482,
+      "end_col": 75,
+      "end_line": 21,
+      "start_byte": 1477,
+      "start_col": 70,
+      "start_line": 21
+     },
+     "max": 3.0,
+     "min": 0.8,
+     "mutability_kind": "SingleParamRef",
+     "name": "cbore_t",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Millimeter",
+     "value": 1.6
+    },
+    {
+     "group": "Lip",
+     "label": "lip_inset",
+     "literal_span": {
+      "end_byte": 1560,
+      "end_col": 77,
+      "end_line": 22,
+      "start_byte": 1555,
+      "start_col": 72,
+      "start_line": 22
+     },
+     "max": 6.0,
+     "min": 2.0,
+     "mutability_kind": "SingleParamRef",
+     "name": "lip_inset",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Millimeter",
+     "value": 3.8
+    },
+    {
+     "group": "Lip",
+     "label": "land_w",
+     "literal_span": {
+      "end_byte": 1637,
+      "end_col": 76,
+      "end_line": 23,
+      "start_byte": 1632,
+      "start_col": 71,
+      "start_line": 23
+     },
+     "max": 8.0,
+     "min": 4.0,
+     "mutability_kind": "SingleParamRef",
+     "name": "land_w",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Millimeter",
+     "value": 5.8
+    },
+    {
+     "group": "Lip",
+     "label": "land_h",
+     "literal_span": {
+      "end_byte": 1714,
+      "end_col": 76,
+      "end_line": 24,
+      "start_byte": 1709,
+      "start_col": 71,
+      "start_line": 24
+     },
+     "max": 3.0,
+     "min": 0.8,
+     "mutability_kind": "SingleParamRef",
+     "name": "land_h",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Millimeter",
+     "value": 1.8
+    },
+    {
+     "group": "Lip",
+     "label": "lip_t",
+     "literal_span": {
+      "end_byte": 1792,
+      "end_col": 77,
+      "end_line": 25,
+      "start_byte": 1787,
+      "start_col": 72,
+      "start_line": 25
+     },
+     "max": 3.0,
+     "min": 0.8,
+     "mutability_kind": "SingleParamRef",
+     "name": "lip_t",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Millimeter",
+     "value": 1.8
+    },
+    {
+     "group": "Lip",
+     "label": "lip_h",
+     "literal_span": {
+      "end_byte": 1870,
+      "end_col": 77,
+      "end_line": 26,
+      "start_byte": 1865,
+      "start_col": 72,
+      "start_line": 26
+     },
+     "max": 4.0,
+     "min": 1.0,
+     "mutability_kind": "SingleParamRef",
+     "name": "lip_h",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Millimeter",
+     "value": 2.6
+    },
+    {
+     "group": "Window",
+     "label": "win_w",
+     "literal_span": {
+      "end_byte": 1945,
+      "end_col": 74,
+      "end_line": 27,
+      "start_byte": 1939,
+      "start_col": 68,
+      "start_line": 27
+     },
+     "max": 160.0,
+     "min": 40.0,
+     "mutability_kind": "SingleParamRef",
+     "name": "win_w",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Millimeter",
+     "value": 90.0
+    },
+    {
+     "group": "Window",
+     "label": "win_d",
+     "literal_span": {
+      "end_byte": 2020,
+      "end_col": 74,
+      "end_line": 28,
+      "start_byte": 2014,
+      "start_col": 68,
+      "start_line": 28
+     },
+     "max": 90.0,
+     "min": 25.0,
+     "mutability_kind": "SingleParamRef",
+     "name": "win_d",
+     "step": 0.5,
+     "tolerance_lower": null,
+     "tolerance_upper": null,
+     "unit": "Millimeter",
+     "value": 50.0
+    }
+   ],
+   "error": null,
+   "raw_eval_keys": [
+    "evaluation",
+    "parameters",
+    "snapshots"
+   ]
+  }
+ },
+ "exports": [
+  {
+   "kind": "stp",
+   "http": 200,
+   "bytes": 3651901
+  },
+  {
+   "kind": "stl",
+   "http": 200,
+   "bytes": 1655268
+  }
+ ]
+}

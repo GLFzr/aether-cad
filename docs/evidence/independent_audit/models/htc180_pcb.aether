@@ -1,0 +1,18 @@
+// =============================================================================
+// HTC-180 : PCB  (P/N HTC180-PCB, simplified rigid board for fit checking)
+// FR-4, 1.6 mm, 160 x 95.  Four D3.4 mounting holes on the screw-boss grid.
+// Occupies z = 7.70 .. 9.30 in the free assembly state (0.20 mm above boss tops).
+// =============================================================================
+@param(group = "Board", min = 100mm, max = 175mm) param pcb_w  = 160.0mm;
+@param(group = "Board", min = 60mm,  max = 105mm) param pcb_d  = 95.0mm;
+@param(group = "Board", min = 0.8mm, max = 3mm)   param pcb_t  = 1.6mm;
+@param(group = "Board", min = 6mm,   max = 12mm)  param pcb_z0 = 7.7mm;
+
+let pcb_plate = extrude(width = pcb_w, depth = pcb_d, distance = pcb_t, draft = 0.0,
+                        origin = [(180mm - pcb_w) * 0.5, (110mm - pcb_d) * 0.5, pcb_z0],
+                        normal = [0mm, 0mm, 1mm]);
+let htc180_pcb = boolean_subtract(base = pcb_plate, center = [30mm, 25mm, pcb_z0 - 1mm],
+                                  diameter = 3.4mm, depth = pcb_t + 2mm, axis = [0mm, 0mm, 1mm])
+    |> boolean_subtract(center = [150mm, 25mm, pcb_z0 - 1mm], diameter = 3.4mm, depth = pcb_t + 2mm, axis = [0mm, 0mm, 1mm])
+    |> boolean_subtract(center = [30mm, 85mm, pcb_z0 - 1mm], diameter = 3.4mm, depth = pcb_t + 2mm, axis = [0mm, 0mm, 1mm])
+    |> boolean_subtract(center = [150mm, 85mm, pcb_z0 - 1mm], diameter = 3.4mm, depth = pcb_t + 2mm, axis = [0mm, 0mm, 1mm]);

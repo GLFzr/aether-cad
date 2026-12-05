@@ -1,0 +1,147 @@
+{
+ "evaluate": {
+  "http": 200,
+  "wall_ms": 46.404123306274414,
+  "summary": {
+   "step_count": 4,
+   "steps": [
+    {
+     "i": 0,
+     "feature": "extrude",
+     "op": "Extrude",
+     "vol_before": 0.0,
+     "vol_after": 19200.0,
+     "dvol": 19200.0,
+     "area": 6400.0,
+     "com": [
+      30.0,
+      20.0,
+      34.2
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       30.2
+      ],
+      [
+       60.0,
+       40.0,
+       38.2
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 6,
+     "nedges": 12,
+     "ms": 0.11739999999999999,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 1,
+     "feature": "boolean_subtract",
+     "op": "BooleanSubtract",
+     "vol_before": 19200.0,
+     "vol_after": 19127.366377849015,
+     "dvol": -72.63362215098459,
+     "area": 6467.279671993246,
+     "com": [
+      29.999999999999986,
+      19.999999999999996,
+      34.19999999999999
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       30.2
+      ],
+      [
+       60.0,
+       40.0,
+       38.2
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 7,
+     "nedges": 15,
+     "ms": 5.6911000000000005,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 2,
+     "feature": "boolean_subtract",
+     "op": "BooleanSubtract",
+     "vol_before": 19200.0,
+     "vol_after": 19200.00000000001,
+     "dvol": 1.0913936421275139e-11,
+     "area": 6400.0,
+     "com": [
+      30.0,
+      20.0,
+      34.2
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       30.2
+      ],
+      [
+       60.0,
+       40.0,
+       38.2
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 6,
+     "nedges": 12,
+     "ms": 0.0477,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 3,
+     "feature": "counterbore",
+     "op": "BooleanSubtract",
+     "vol_before": 19127.366377849015,
+     "vol_after": 19090.421248242805,
+     "dvol": -36.945129606210685,
+     "area": 6482.343818372981,
+     "com": [
+      29.999999999999986,
+      20.000000000000004,
+      34.19383271544741
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       30.2
+      ],
+      [
+       60.0,
+       40.0,
+       38.2
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 9,
+     "nedges": 18,
+     "ms": 21.8539,
+     "warning": null,
+     "mesh_tris": 0
+    }
+   ],
+   "params": [],
+   "error": null,
+   "raw_eval_keys": [
+    "evaluation",
+    "parameters",
+    "snapshots"
+   ]
+  }
+ },
+ "exports": []
+}

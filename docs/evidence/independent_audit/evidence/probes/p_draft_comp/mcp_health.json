@@ -1,0 +1,19 @@
+{
+ "id": 1,
+ "jsonrpc": "2.0",
+ "result": {
+  "content": [
+   {
+    "text": "Audited 1 snapshot(s): 0 issue(s).",
+    "type": "text"
+   }
+  ],
+  "issue_count": 0,
+  "issues": [],
+  "snapshots_audited": 1,
+  "source": "workspace",
+  "status": "ok",
+  "supported": true,
+  "tool": "aether_audit_geometry_health"
+ }
+}

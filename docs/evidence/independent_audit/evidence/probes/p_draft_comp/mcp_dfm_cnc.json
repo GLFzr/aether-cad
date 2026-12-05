@@ -1,0 +1,21 @@
+{
+ "id": 1,
+ "jsonrpc": "2.0",
+ "result": {
+  "content": [
+   {
+    "text": "DFM (Cnc3Axis) on step 0: 0 violation(s).",
+    "type": "text"
+   }
+  ],
+  "feature_name": "extrude",
+  "process": "Cnc3Axis",
+  "snapshot_step": 0,
+  "source": "kernel",
+  "status": "ok",
+  "supported": true,
+  "tool": "aether_check_dfm_manufacturability",
+  "violation_count": 0,
+  "violations": []
+ }
+}

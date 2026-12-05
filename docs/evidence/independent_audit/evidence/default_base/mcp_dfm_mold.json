@@ -1,0 +1,52 @@
+{
+ "id": 1,
+ "jsonrpc": "2.0",
+ "result": {
+  "content": [
+   {
+    "text": "DFM (InjectionMolding) on step 29: 1 violation(s).",
+    "type": "text"
+   }
+  ],
+  "feature_name": "fillet",
+  "process": "InjectionMolding",
+  "snapshot_step": 29,
+  "source": "kernel",
+  "status": "ok",
+  "supported": true,
+  "tool": "aether_check_dfm_manufacturability",
+  "violation_count": 1,
+  "violations": [
+   {
+    "affected_ids": [
+     1,
+     6,
+     9,
+     10,
+     11,
+     16,
+     17,
+     19,
+     22,
+     24,
+     26,
+     28,
+     29,
+     32,
+     35,
+     43,
+     46,
+     49,
+     53,
+     54,
+     57,
+     58
+    ],
+    "auto_fix_dsl_snippet": "|> extrude(draft = 1.5deg)",
+    "code": "DFM-MOLD-001",
+    "message": "22 vertical wall face(s) have < 1.0 deg draft angle along pull axis.",
+    "severity": "WARNING"
+   }
+  ]
+ }
+}

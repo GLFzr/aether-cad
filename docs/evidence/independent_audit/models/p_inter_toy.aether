@@ -1,0 +1,6 @@
+// probe: does boolean_intersect still work when the operands are complex?
+// 1) two overlapping boxes            -> expected overlap 20*20*20 = 8000
+// 2) the exam base (no fillet) x cover -> expected lip/cavity interference
+let box_a = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm);
+let box_b = box(dx = 50.0mm, dy = 50.0mm, dz = 50.0mm);
+let toy = boolean_intersect(base = box_a, tool = box_b);

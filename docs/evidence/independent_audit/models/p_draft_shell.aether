@@ -1,0 +1,5 @@
+// probe: the standard two-step moulded sequence - draft the outer wall, then shell it.
+// extrude 100 x 80 x 40 with draft 1.5, top open, wall 2.5.
+let b = extrude(width = 100.0mm, depth = 80.0mm, distance = 40.0mm, draft = 1.5,
+                origin = [0mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm])
+    |> shell(open_faces = faces(normal ~ +Z), thickness = 2.5mm);

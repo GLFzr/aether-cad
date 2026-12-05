@@ -1,0 +1,28 @@
+{
+ "id": 1,
+ "jsonrpc": "2.0",
+ "result": {
+  "content": [
+   {
+    "text": "Selector matched 6 face(s).",
+    "type": "text"
+   }
+  ],
+  "feature_name": null,
+  "matched_count": 6,
+  "matched_ids": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "selector_domain": "faces",
+  "solid": "extrude",
+  "source": "kernel",
+  "status": "ok",
+  "supported": true,
+  "tool": "aether_query_topology_selector"
+ }
+}

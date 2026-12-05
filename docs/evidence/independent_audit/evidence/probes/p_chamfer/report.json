@@ -1,0 +1,94 @@
+{
+ "evaluate": {
+  "http": 200,
+  "wall_ms": 10.020732879638672,
+  "summary": {
+   "step_count": 2,
+   "steps": [
+    {
+     "i": 0,
+     "feature": "b",
+     "op": "Extrude",
+     "vol_before": 0.0,
+     "vol_after": 400000.0,
+     "dvol": 400000.0,
+     "area": 34000.0,
+     "com": [
+      50.0,
+      40.0,
+      25.0
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       100.0,
+       80.0,
+       50.0
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 6,
+     "nedges": 12,
+     "ms": 0.1254,
+     "warning": null,
+     "mesh_tris": 0
+    },
+    {
+     "i": 1,
+     "feature": "chamfer",
+     "op": "Chamfer",
+     "vol_before": 400000.0,
+     "vol_after": 398207.99999999994,
+     "dvol": -1792.0000000000582,
+     "area": 32916.32957827565,
+     "com": [
+      50.00000000000002,
+      40.000000000000014,
+      25.000000000000014
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       100.0,
+       80.0,
+       50.0
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 18,
+     "nedges": 156,
+     "ms": 7.4988,
+     "warning": null,
+     "mesh_tris": 0
+    }
+   ],
+   "params": [],
+   "error": null,
+   "raw_eval_keys": [
+    "evaluation",
+    "parameters",
+    "snapshots"
+   ]
+  }
+ },
+ "exports": [
+  {
+   "kind": "stp",
+   "http": 200,
+   "bytes": 166087
+  },
+  {
+   "kind": "stl",
+   "http": 200,
+   "bytes": 57042
+  }
+ ]
+}

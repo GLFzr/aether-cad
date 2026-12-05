@@ -1,0 +1,60 @@
+// =============================================================================
+// HTC-180 handheld terminal : LOWER HOUSING  (P/N HTC180-BASE)
+// Injection moulded PC/ABS, 2-plate mould, pull direction +Z.
+// -----------------------------------------------------------------------------
+// Frame: X = 0..180 (width), Y = 0..110 (depth), Z = 0..30 (height),
+//        parting / rim face at z = 30, floor outside at z = 0.
+//
+// This file is the ANALYTIC BASELINE variant: all key dimensions come from
+// @param, but the two tolerance-driven radius steps (outer R6, internal R0.8)
+// are NOT applied so the volume can be compared with a closed-form chain.
+// `htc180_base.aether` = this file + the two fillet steps.
+// =============================================================================
+
+@param(group = "Envelope", min = 120mm, max = 240mm) param width  = 180.0mm;
+@param(group = "Envelope", min = 70mm,  max = 160mm) param depth  = 110.0mm;
+@param(group = "Envelope", min = 18mm,  max = 50mm)  param height = 30.0mm;
+@param(group = "Wall",     min = 1.5mm, max = 5mm)   param wall   = 3.0mm;
+@param(group = "Wall",     min = 1.5mm, max = 5mm)   param floor_t = 2.5mm;
+@param(group = "Mould",    min = 0.0,   max = 4.0)   param draft_deg = 1.5;
+@param(group = "Boss",     min = 4mm,   max = 10mm)  param boss_d_base = 6.4mm;
+@param(group = "Boss",     min = 1.5mm, max = 4mm)   param boss_pilot_d = 2.5mm;
+@param(group = "Boss",     min = 3mm,   max = 9mm)   param boss_h = 5.5mm;
+@param(group = "Rib",      min = 0.6mm, max = 2.0mm) param rib_t = 0.8mm;
+@param(group = "Rib",      min = 3mm,   max = 10mm)  param rib_h = 4.8mm;
+@param(group = "Seal",     min = 0.8mm, max = 2.2mm) param groove_w = 1.2mm;
+@param(group = "Seal",     min = 0.4mm, max = 1.6mm) param groove_d = 0.9mm;
+
+// ---------------------------------------------------------------------------
+// 1. drafted outer body  (draft_deg on all four side walls, +Z pull)
+// ---------------------------------------------------------------------------
+let b_outer = extrude(width = width, depth = depth, distance = height, draft = draft_deg,
+                      origin = [0mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+
+// ---------------------------------------------------------------------------
+// 2. drafted cavity  (same pull direction -> roughly constant wall)
+// ---------------------------------------------------------------------------
+let b_cavity = extrude(width = width - 2mm * wall, depth = depth - 2mm * wall,
+                       distance = height - floor_t + 2mm, draft = draft_deg,
+                       origin = [wall, wall, floor_t], normal = [0mm, 0mm, 1mm]);
+let b_hull = boolean_subtract(base = b_outer, tool = b_cavity);
+
+// ---------------------------------------------------------------------------
+
+let v3_b1 = cylinder(radius = 3.2mm, height = 6.0mm, center = [30mm, 25mm, floor_t - 0.5mm], axis = [0mm, 0mm, 1mm]);
+let v3_b2 = cylinder(radius = 3.2mm, height = 6.0mm, center = [150mm, 25mm, floor_t - 0.5mm], axis = [0mm, 0mm, 1mm]);
+let v3_b3 = cylinder(radius = 3.2mm, height = 6.0mm, center = [30mm, 85mm, floor_t - 0.5mm], axis = [0mm, 0mm, 1mm]);
+let v3_b4 = cylinder(radius = 3.2mm, height = 6.0mm, center = [150mm, 85mm, floor_t - 0.5mm], axis = [0mm, 0mm, 1mm]);
+let v3_r1 = extrude(width = depth - 4mm, depth = rib_h + 0.5mm, distance = rib_t,
+                    origin = [59.6mm, 2mm, floor_t - 0.5mm], normal = [1mm, 0mm, 0mm]);
+let v3 = boolean_union(base = b_hull, tool = v3_b1)
+    |> boolean_union(tool = v3_b2)
+    |> boolean_union(tool = v3_b3)
+    |> boolean_union(tool = v3_b4)
+    |> boolean_union(tool = v3_r1);
+let vg_o = extrude(width = width - 2mm * 1.43mm, depth = depth - 2mm * 1.43mm,
+                   distance = groove_d + 1mm, origin = [1.43mm, 1.43mm, height - groove_d], normal = [0mm, 0mm, 1mm]);
+let vg_i = extrude(width = width - 2mm * (1.43mm + groove_w), depth = depth - 2mm * (1.43mm + groove_w),
+                   distance = groove_d + 1mm, origin = [1.43mm + groove_w, 1.43mm + groove_w, height - groove_d], normal = [0mm, 0mm, 1mm]);
+let vg = boolean_subtract(base = vg_o, tool = vg_i);
+let v4 = boolean_subtract(base = v3, tool = vg);

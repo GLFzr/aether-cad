@@ -1,0 +1,7 @@
+[
+ {"name":"aether_render_section_cut","label":"sec25","arguments":{"section_z_mm":25.0}},
+ {"name":"aether_audit_geometry_health","label":"health","arguments":{}},
+ {"name":"aether_check_dfm_manufacturability","label":"dfm_cnc","arguments":{"process":"Cnc3Axis"}},
+ {"name":"aether_check_dfm_manufacturability","label":"dfm_mold","arguments":{"process":"InjectionMolding"}},
+ {"name":"aether_query_topology_selector","label":"edges_convex","arguments":{"selector":"edges(convex)"}}
+]

@@ -1,0 +1,33 @@
+// probe: which prior operation makes a drill_hole stop being exact?
+// A: plain box, one hole        -> exact pi r^2 h
+// B: box + cylinder union, one hole
+// C: box + revolve frustum union, one hole
+// D: box + drafted extrude union, one hole
+let a_box = box(dx = 100.0mm, dy = 80.0mm, dz = 20.0mm);
+let a = box(dx = 100.0mm, dy = 80.0mm, dz = 20.0mm)
+    |> drill_hole(center = [10mm, 10mm, -1mm], diameter = 8.0mm, depth = 22mm, axis = [0mm, 0mm, 1mm]);
+
+let b_cyl = cylinder(radius = 5.0mm, height = 10.0mm, center = [50mm, 40mm, 20mm], axis = [0mm, 0mm, 1mm]);
+let b_union = boolean_union(base = a_box, tool = b_cyl);
+let b = boolean_union(base = a_box, tool = b_cyl)
+    |> drill_hole(center = [10mm, 10mm, -1mm], diameter = 8.0mm, depth = 22mm, axis = [0mm, 0mm, 1mm]);
+
+sketch frust_prof {
+    point f0 = [0.0, 0.0];
+    point f1 = [5.0, 0.0];
+    point f2 = [4.0, 10.0];
+    point f3 = [0.0, 10.0];
+    line g0(f0, f1);
+    line g1(f1, f2);
+    line g2(f2, f3);
+    line g3(f3, f0);
+}
+let c_frust = revolve(sketch = frust_prof, angle = 360.0,
+                      axis_origin = [50mm, 40mm, 20mm], axis = [0mm, 0mm, 1mm]);
+let c = boolean_union(base = a_box, tool = c_frust)
+    |> drill_hole(center = [10mm, 10mm, -1mm], diameter = 8.0mm, depth = 22mm, axis = [0mm, 0mm, 1mm]);
+
+let d_slab = extrude(width = 40.0mm, depth = 30.0mm, distance = 10.0mm, draft = 1.5,
+                     origin = [30mm, 25mm, 20mm], normal = [0mm, 0mm, 1mm]);
+let d = boolean_union(base = a_box, tool = d_slab)
+    |> drill_hole(center = [10mm, 10mm, -1mm], diameter = 8.0mm, depth = 22mm, axis = [0mm, 0mm, 1mm]);

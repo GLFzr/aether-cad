@@ -1,0 +1,70 @@
+{
+ "id": 1,
+ "jsonrpc": "2.0",
+ "result": {
+  "area_mm2": 7719.625950789552,
+  "bbox_max_mm": [
+   99.21432446275062,
+   79.21432446275062
+  ],
+  "bbox_min_mm": [
+   0.7856755372493772,
+   0.7856755372493772
+  ],
+  "content": [
+   {
+    "text": "Section @ Z=30.000 mm: 1 contour(s), area 7719.626 mm2, perimeter 353.715 mm.",
+    "type": "text"
+   }
+  ],
+  "contour_count": 1,
+  "contours": [
+   [
+    [
+     99.21432446275062,
+     0.7856755372493772
+    ],
+    [
+     74.21432446275062,
+     0.7856755372493772
+    ],
+    [
+     0.7856755372493772,
+     0.7856755372493772
+    ],
+    [
+     0.7856755372493772,
+     20.785675537249375
+    ],
+    [
+     0.7856755372493772,
+     79.21432446275062
+    ],
+    [
+     25.785675537249375,
+     79.21432446275062
+    ],
+    [
+     99.21432446275062,
+     79.21432446275062
+    ],
+    [
+     99.21432446275062,
+     59.21432446275062
+    ]
+   ]
+  ],
+  "coplanar_triangles": 0,
+  "open_polylines": 0,
+  "perimeter_mm": 353.714595702005,
+  "section_z_mm": 30.0,
+  "section_z_source": "argument",
+  "segment_count": 8,
+  "solid": "extrude",
+  "source": "kernel",
+  "status": "ok",
+  "supported": true,
+  "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-7.0886 -7.0886 114.1772 94.1772\" width=\"720\" height=\"540\" style=\"background:#0f172a\"><defs><pattern id=\"hatch\" width=\"6\" height=\"6\" patternTransform=\"rotate(45)\" patternUnits=\"userSpaceOnUse\"><line x1=\"0\" y1=\"0\" x2=\"0\" y2=\"6\" stroke=\"#38bdf8\" stroke-width=\"1\"/></pattern></defs><text x=\"-7.0886\" y=\"87.0886\" fill=\"#e2e8f0\" font-size=\"3.2962\" font-family=\"monospace\">SECTION @ Z = 30.000 mm | area = 7719.63 mm2 | perimeter = 353.71 mm</text><path d=\"M 99.21432 0.78568 L 74.21432 0.78568 L 0.78568 0.78568 L 0.78568 20.78568 L 0.78568 79.21432 L 25.78568 79.21432 L 99.21432 79.21432 L 99.21432 59.21432 Z\" fill=\"url(#hatch)\" fill-opacity=\"0.85\" fill-rule=\"evenodd\" stroke=\"#f8fafc\" stroke-width=\"0.39371\"/></svg>",
+  "tool": "aether_render_section_cut"
+ }
+}

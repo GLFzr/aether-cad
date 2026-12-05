@@ -1,0 +1,106 @@
+// =============================================================================
+// HTC-180 handheld terminal : LOWER HOUSING  (P/N HTC180-BASE)
+// Injection moulded PC/ABS, 2-plate mould, pull direction +Z.
+// -----------------------------------------------------------------------------
+// Frame: X = 0..180 (width), Y = 0..110 (depth), Z = 0..30 (height),
+//        parting / rim face at z = 30, floor outside at z = 0.
+//
+// This file is the ANALYTIC BASELINE variant: all key dimensions come from
+// @param, but the two tolerance-driven radius steps (outer R6, internal R0.8)
+// are NOT applied so the volume can be compared with a closed-form chain.
+// `htc180_base.aether` = this file + the two fillet steps.
+// =============================================================================
+
+@param(group = "Envelope", min = 120mm, max = 240mm) param width  = 180.0mm;
+@param(group = "Envelope", min = 70mm,  max = 160mm) param depth  = 110.0mm;
+@param(group = "Envelope", min = 18mm,  max = 50mm)  param height = 30.0mm;
+@param(group = "Wall",     min = 1.5mm, max = 5mm)   param wall   = 3.0mm;
+@param(group = "Wall",     min = 1.5mm, max = 5mm)   param floor_t = 2.5mm;
+@param(group = "Mould",    min = 0.0,   max = 4.0)   param draft_deg = 1.5;
+@param(group = "Boss",     min = 4mm,   max = 10mm)  param boss_d_base = 6.4mm;
+@param(group = "Boss",     min = 1.5mm, max = 4mm)   param boss_pilot_d = 2.5mm;
+@param(group = "Boss",     min = 3mm,   max = 9mm)   param boss_h = 5.5mm;
+@param(group = "Rib",      min = 0.6mm, max = 2.0mm) param rib_t = 0.8mm;
+@param(group = "Rib",      min = 3mm,   max = 10mm)  param rib_h = 4.8mm;
+@param(group = "Seal",     min = 0.8mm, max = 2.2mm) param groove_w = 3.0mm;
+@param(group = "Seal",     min = 0.4mm, max = 1.6mm) param groove_d = 0.9mm;
+
+// ---------------------------------------------------------------------------
+// 1. drafted outer body  (draft_deg on all four side walls, +Z pull)
+// ---------------------------------------------------------------------------
+let b_outer = extrude(width = width, depth = depth, distance = height, draft = draft_deg,
+                      origin = [0mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+
+// ---------------------------------------------------------------------------
+// 2. drafted cavity  (same pull direction -> roughly constant wall)
+// ---------------------------------------------------------------------------
+let b_cavity = extrude(width = width - 2mm * wall, depth = depth - 2mm * wall,
+                       distance = height - floor_t + 2mm, draft = draft_deg,
+                       origin = [wall, wall, floor_t], normal = [0mm, 0mm, 1mm]);
+let b_hull = boolean_subtract(base = b_outer, tool = b_cavity);
+
+// ---------------------------------------------------------------------------
+// 3. four screw bosses: 1.5 deg/side drafted frustums (revolved profiles).
+//    Bosses are placed 0.5 mm into the floor so the union cannot be tangent.
+// ---------------------------------------------------------------------------
+sketch boss_prof {
+    point q0 = [0.0, 0.0];
+    point q1 = [3.2, 0.0];
+    point q2 = [2.95, 5.5];
+    point q3 = [0.0, 5.5];
+    line e0(q0, q1);
+    line e1(q1, q2);
+    line e2(q2, q3);
+    line e3(q3, q0);
+}
+let b_boss_a = revolve(sketch = boss_prof, angle = 360.0,
+                       axis_origin = [30mm, 25mm, floor_t - 0.5mm], axis = [0mm, 0mm, 1mm]);
+let b_boss_b = revolve(sketch = boss_prof, angle = 360.0,
+                       axis_origin = [150mm, 25mm, floor_t - 0.5mm], axis = [0mm, 0mm, 1mm]);
+let b_boss_c = revolve(sketch = boss_prof, angle = 360.0,
+                       axis_origin = [30mm, 85mm, floor_t - 0.5mm], axis = [0mm, 0mm, 1mm]);
+let b_boss_d = revolve(sketch = boss_prof, angle = 360.0,
+                       axis_origin = [150mm, 85mm, floor_t - 0.5mm], axis = [0mm, 0mm, 1mm]);
+
+// ---------------------------------------------------------------------------
+// 4. three stiffening ribs on the floor (1.49 mm into each side wall, 0.5 into floor)
+// ---------------------------------------------------------------------------
+let b_rib_1 = extrude(width = depth - 4mm, depth = rib_h + 0.5mm, distance = rib_t,
+                      origin = [59.6mm, 2mm, floor_t - 0.5mm], normal = [1mm, 0mm, 0mm]);
+let b_rib_2 = extrude(width = depth - 4mm, depth = rib_h + 0.5mm, distance = rib_t,
+                      origin = [89.6mm, 2mm, floor_t - 0.5mm], normal = [1mm, 0mm, 0mm]);
+let b_rib_3 = extrude(width = depth - 4mm, depth = rib_h + 0.5mm, distance = rib_t,
+                      origin = [119.6mm, 2mm, floor_t - 0.5mm], normal = [1mm, 0mm, 0mm]);
+
+// ---------------------------------------------------------------------------
+// 5. gasket groove cut into the rim: rectangular ring tool = big prism \ small prism
+// ---------------------------------------------------------------------------
+let b_groove_o = extrude(width = width - 2mm * 1.43mm, depth = depth - 2mm * 1.43mm,
+                         distance = groove_d + 1mm, origin = [1.43mm, 1.43mm, height - groove_d],
+                         normal = [0mm, 0mm, 1mm]);
+let b_groove_i = extrude(width = width - 2mm * (1.43mm + groove_w), depth = depth - 2mm * (1.43mm + groove_w),
+                         distance = groove_d + 1mm, origin = [1.43mm + groove_w, 1.43mm + groove_w, height - groove_d],
+                         normal = [0mm, 0mm, 1mm]);
+let b_groove = boolean_subtract(base = b_groove_o, tool = b_groove_i);
+
+// ---------------------------------------------------------------------------
+// 6. assembly: hull + bosses + ribs  -  groove  -  boss pilots  -  floor holes  -  gland
+// ---------------------------------------------------------------------------
+let b_core = boolean_union(base = b_hull, tool = b_boss_a)
+    |> boolean_union(tool = b_boss_b)
+    |> boolean_union(tool = b_boss_c)
+    |> boolean_union(tool = b_boss_d)
+    |> boolean_union(tool = b_rib_1)
+    |> boolean_union(tool = b_rib_2)
+    |> boolean_union(tool = b_rib_3);
+
+let htc180_base = boolean_subtract(base = b_core, tool = b_groove)
+    |> drill_hole(center = [30mm, 25mm, 3.5mm], diameter = boss_pilot_d, depth = 4.0mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [150mm, 25mm, 3.5mm], diameter = boss_pilot_d, depth = 4.0mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [30mm, 85mm, 3.5mm], diameter = boss_pilot_d, depth = 4.0mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [150mm, 85mm, 3.5mm], diameter = boss_pilot_d, depth = 4.0mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [25mm, 55mm, -1mm], diameter = 4.2mm, depth = 5mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [155mm, 55mm, -1mm], diameter = 4.2mm, depth = 5mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [-1mm, 55mm, 18mm], diameter = 10.0mm, depth = 8mm, axis = [1mm, 0mm, 0mm])
+    |> fillet(target = edges(convex && parallel(+Z)), radius = 6.0mm)
+    |> fillet(target = edges(concave), radius = 0.8mm);

@@ -1,0 +1,28 @@
+{
+ "id": 1,
+ "jsonrpc": "2.0",
+ "result": {
+  "content": [
+   {
+    "text": "Audited 28 snapshot(s): 1 issue(s).",
+    "type": "text"
+   }
+  ],
+  "issue_count": 1,
+  "issues": [
+   {
+    "code": "ERR_CATASTROPHIC_OVERCUT",
+    "feature_name": "boolean_subtract",
+    "message": "BooleanSubtract 'boolean_subtract' removed >90% of base volume (36059.7 -> 1285.4 mm^3).",
+    "severity": "ERROR",
+    "step_index": 12,
+    "suggested_fix": "Reduce tool cutter dimensions or check boolean direction."
+   }
+  ],
+  "snapshots_audited": 28,
+  "source": "workspace",
+  "status": "ok",
+  "supported": true,
+  "tool": "aether_audit_geometry_health"
+ }
+}

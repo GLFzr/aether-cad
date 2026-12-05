@@ -1,0 +1,60 @@
+{
+ "id": 1,
+ "jsonrpc": "2.0",
+ "result": {
+  "catalog_size": 29,
+  "content": [
+   {
+    "text": "3 catalogue match(es) for 'M3': ISO 4762 M3x10, ISO 4032 M3, ISO 7089 M3",
+    "type": "text"
+   }
+  ],
+  "parts": [
+   {
+    "aether_code": "// ISO 4762 M3x10 socket head cap screw (head dk=5.5mm x k=3.0mm; shank d=3.0mm x L=10.0mm)\n// The .aether DSL has no compound-fastener primitive, so the head and the shank are emitted as two bodies.\nlet iso4762_m3_10_head = cylinder(radius = 2.750mm, height = 3.0mm);\nlet iso4762_m3_10_shank = cylinder(radius = 1.500mm, height = 10.0mm);",
+    "category": "socket_head_cap_screw",
+    "designation": "ISO 4762 M3x10",
+    "dimensions_mm": {
+     "head_diameter_dk_mm": 5.5,
+     "head_height_k_mm": 3.0,
+     "hex_socket_s_mm": 2.5,
+     "length_mm": 10.0,
+     "thread_d_mm": 3.0
+    },
+    "provenance": "ISO 4762:2004 hexagon socket head cap screws, Table 1 (dk/k/s are maximum values); representative length per size",
+    "standard": "ISO 4762:2004"
+   },
+   {
+    "aether_code": "// ISO 4032 M3 hex nut, style 1 (s=5.50mm across flats, m=2.40mm; hexagon idealized as its circumscribed cylinder e=6.01mm)\nlet iso4032_m3 = cylinder(radius = 3.0050mm, height = 2.40mm)\n    |> drill_hole(diameter = 3.00mm, depth = 4.40mm, center = [0.0mm, 0.0mm, -1.0mm]);",
+    "category": "hex_nut",
+    "designation": "ISO 4032 M3",
+    "dimensions_mm": {
+     "nut_height_m_mm": 2.4,
+     "thread_d_mm": 3.0,
+     "width_across_corners_e_mm": 6.01,
+     "width_across_flats_s_mm": 5.5
+    },
+    "provenance": "ISO 4032:2023 hexagon nuts, style 1 (s = width across flats, m = nut height, e = width across corners)",
+    "standard": "ISO 4032:2023"
+   },
+   {
+    "aether_code": "// ISO 7089 M3 plain washer, normal series (d1=3.20mm, d2=7.00mm, h=0.50mm)\nlet iso7089_m3 = cylinder(radius = 3.500mm, height = 0.50mm)\n    |> drill_hole(diameter = 3.20mm, depth = 2.50mm, center = [0.0mm, 0.0mm, -1.0mm]);",
+    "category": "plain_washer",
+    "designation": "ISO 7089 M3",
+    "dimensions_mm": {
+     "inner_diameter_d1_mm": 3.2,
+     "outer_diameter_d2_mm": 7.0,
+     "thickness_h_mm": 0.5
+    },
+    "provenance": "ISO 7089:2000 plain washers, normal series (inner diameter d1, outer diameter d2, thickness h)",
+    "standard": "ISO 7089:2000"
+   }
+  ],
+  "query": "M3",
+  "source": "catalog",
+  "status": "ok",
+  "supported": true,
+  "tool": "aether_search_standard_parts",
+  "total_matches": 3
+ }
+}

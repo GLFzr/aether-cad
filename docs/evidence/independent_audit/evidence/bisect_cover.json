@@ -1,0 +1,122 @@
+[
+ {
+  "n": 1,
+  "let": "let c_outer = extrude(width = width, depth = depth, distance",
+  "steps": 1,
+  "bytes": 15796,
+  "MSB": 1,
+  "FACETED": 0,
+  "PLANE": 6,
+  "CYL": 0,
+  "CONE": 0,
+  "PCURVE": 24
+ },
+ {
+  "n": 2,
+  "let": "let c_cavity_low = extrude(width = width - 2mm * land_w, dep",
+  "steps": 2,
+  "bytes": 15788,
+  "MSB": 1,
+  "FACETED": 0,
+  "PLANE": 6,
+  "CYL": 0,
+  "CONE": 0,
+  "PCURVE": 24
+ },
+ {
+  "n": 3,
+  "let": "let c_cavity = extrude(width = width - 2mm * wall, depth = d",
+  "steps": 3,
+  "bytes": 15788,
+  "MSB": 1,
+  "FACETED": 0,
+  "PLANE": 6,
+  "CYL": 0,
+  "CONE": 0,
+  "PCURVE": 24
+ },
+ {
+  "n": 4,
+  "let": "let c_hull = boolean_subtract(base = c_outer, tool = c_cavit",
+  "steps": 5,
+  "bytes": 63176,
+  "MSB": 1,
+  "FACETED": 0,
+  "PLANE": 16,
+  "CYL": 0,
+  "CONE": 0,
+  "PCURVE": 112
+ },
+ {
+  "n": 5,
+  "let": "let c_lip_o = extrude(width = width - 2mm * lip_inset, depth",
+  "steps": 6,
+  "bytes": 15736,
+  "MSB": 1,
+  "FACETED": 0,
+  "PLANE": 6,
+  "CYL": 0,
+  "CONE": 0,
+  "PCURVE": 24
+ },
+ {
+  "n": 6,
+  "let": "let c_lip_i = extrude(width = width - 2mm * (lip_inset + lip",
+  "steps": 7,
+  "bytes": 15736,
+  "MSB": 1,
+  "FACETED": 0,
+  "PLANE": 6,
+  "CYL": 0,
+  "CONE": 0,
+  "PCURVE": 24
+ },
+ {
+  "n": 7,
+  "let": "let c_lip = boolean_subtract(base = c_lip_o, tool = c_lip_i)",
+  "steps": 8,
+  "bytes": 44496,
+  "MSB": 1,
+  "FACETED": 0,
+  "PLANE": 10,
+  "CYL": 0,
+  "CONE": 0,
+  "PCURVE": 80
+ },
+ {
+  "n": 8,
+  "let": "let c_window = extrude(width = win_w, depth = win_d, distanc",
+  "steps": 9,
+  "bytes": 15736,
+  "MSB": 1,
+  "FACETED": 0,
+  "PLANE": 6,
+  "CYL": 0,
+  "CONE": 0,
+  "PCURVE": 24
+ },
+ {
+  "n": 9,
+  "let": "let c_core = boolean_union(base = c_hull, tool = c_lip);",
+  "steps": 10,
+  "bytes": 177110,
+  "MSB": 1,
+  "FACETED": 0,
+  "PLANE": 26,
+  "CYL": 0,
+  "CONE": 0,
+  "PCURVE": 326
+ },
+ {
+  "n": 10,
+  "let": "let htc180_cover = boolean_subtract(base = c_core, tool = c_",
+  "steps": 17,
+  "bytes": 3837286,
+  "MSB": 0,
+  "FACETED": 1,
+  "PLANE": 8240,
+  "CYL": 0,
+  "CONE": 0,
+  "PCURVE": 0
+ }
+]

@@ -1,0 +1,36 @@
+{
+ "exe": "aether-app-occt.exe",
+ "src": "models/htc180_base_reorder.aether",
+ "src_sha_len": 5063,
+ "evaluate": {
+  "http": 200,
+  "wall_ms": 177079.2853832245,
+  "summary": {
+   "step_count": 0,
+   "steps": [],
+   "params": [],
+   "error": null,
+   "raw_eval_keys": [
+    "evaluation",
+    "parameters",
+    "snapshots"
+   ]
+  }
+ },
+ "exports": [
+  {
+   "kind": "stp",
+   "http": -501,
+   "bytes": 99,
+   "body": "{\"error\":\"the OCCT-mode workspace kernel produced no bytes for this export channel\",\"export\":\"stp\"}"
+  },
+  {
+   "kind": "stl",
+   "http": -501,
+   "bytes": 99,
+   "body": "{\"error\":\"the OCCT-mode workspace kernel produced no bytes for this export channel\",\"export\":\"stl\"}"
+  }
+ ],
+ "mcp": [],
+ "server_stderr_tail": ""
+}

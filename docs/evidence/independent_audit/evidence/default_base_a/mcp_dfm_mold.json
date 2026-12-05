@@ -1,0 +1,44 @@
+{
+ "id": 1,
+ "jsonrpc": "2.0",
+ "result": {
+  "content": [
+   {
+    "text": "DFM (InjectionMolding) on step 27: 1 violation(s).",
+    "type": "text"
+   }
+  ],
+  "feature_name": "drill_hole",
+  "process": "InjectionMolding",
+  "snapshot_step": 27,
+  "source": "kernel",
+  "status": "ok",
+  "supported": true,
+  "tool": "aether_check_dfm_manufacturability",
+  "violation_count": 1,
+  "violations": [
+   {
+    "affected_ids": [
+     5,
+     6,
+     10,
+     11,
+     13,
+     16,
+     18,
+     20,
+     23,
+     30,
+     34,
+     37,
+     38,
+     40
+    ],
+    "auto_fix_dsl_snippet": "|> extrude(draft = 1.5deg)",
+    "code": "DFM-MOLD-001",
+    "message": "14 vertical wall face(s) have < 1.0 deg draft angle along pull axis.",
+    "severity": "WARNING"
+   }
+  ]
+ }
+}

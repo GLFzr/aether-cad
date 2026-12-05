@@ -1,0 +1,70 @@
+{
+ "id": 1,
+ "jsonrpc": "2.0",
+ "result": {
+  "content": [
+   {
+    "text": "DFM (Cnc3Axis) on step 27: 1 violation(s).",
+    "type": "text"
+   }
+  ],
+  "feature_name": "drill_hole",
+  "process": "Cnc3Axis",
+  "snapshot_step": 27,
+  "source": "kernel",
+  "status": "ok",
+  "supported": true,
+  "tool": "aether_check_dfm_manufacturability",
+  "violation_count": 1,
+  "violations": [
+   {
+    "affected_ids": [
+     200,
+     205,
+     211,
+     218,
+     232,
+     234,
+     238,
+     239,
+     242,
+     247,
+     251,
+     253,
+     611,
+     614,
+     615,
+     616,
+     617,
+     619,
+     621,
+     623,
+     625,
+     628,
+     629,
+     630,
+     632,
+     633,
+     636,
+     639,
+     640,
+     671,
+     1064,
+     1158,
+     1173,
+     1408,
+     1523,
+     2023,
+     2038,
+     2132,
+     2155,
+     2188
+    ],
+    "auto_fix_dsl_snippet": "|> fillet(target = edges(concave && parallel(+Z)), radius = 3.0mm)",
+    "code": "DFM-CNC-001",
+    "message": "Detected 40 sharp internal vertical concave corner(s) unreachable by cylindrical end-mill.",
+    "severity": "ERROR"
+   }
+  ]
+ }
+}

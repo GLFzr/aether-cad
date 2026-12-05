@@ -1,0 +1,57 @@
+{
+ "evaluate": {
+  "http": 200,
+  "wall_ms": 1.51824951171875,
+  "summary": {
+   "step_count": 1,
+   "steps": [
+    {
+     "i": 0,
+     "feature": "extrude",
+     "op": "Extrude",
+     "vol_before": 0.0,
+     "vol_after": 312516.0427049086,
+     "dvol": 312516.0427049086,
+     "area": 29864.534522422226,
+     "com": [
+      49.99999999999999,
+      40.0,
+      19.840974705398207
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       100.0,
+       80.0,
+       40.0
+      ]
+     ],
+     "watertight": true,
+     "nfaces": 6,
+     "nedges": 12,
+     "ms": 0.1487,
+     "warning": null,
+     "mesh_tris": 0
+    }
+   ],
+   "params": [],
+   "error": null,
+   "raw_eval_keys": [
+    "evaluation",
+    "parameters",
+    "snapshots"
+   ]
+  }
+ },
+ "exports": [
+  {
+   "kind": "stp",
+   "http": 200,
+   "bytes": 15780
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+{
+ "id": 1,
+ "jsonrpc": "2.0",
+ "result": {
+  "content": [
+   {
+    "text": "aether_render_section_cut is unsupported here: section plane Z = 29.7000 mm does not intersect the solid (solid Z range [0.0000, 0.0000] mm). Hint: pass section_z_mm strictly inside the solid Z range [0.000, 0.000] mm",
+    "type": "text"
+   }
+  ],
+  "hint": "pass section_z_mm strictly inside the solid Z range [0.000, 0.000] mm",
+  "reason": "section plane Z = 29.7000 mm does not intersect the solid (solid Z range [0.0000, 0.0000] mm)",
+  "status": "unsupported",
+  "supported": false,
+  "tool": "aether_render_section_cut"
+ }
+}

@@ -1,0 +1,78 @@
+// =============================================================================
+// HTC-180 handheld terminal : UPPER COVER  (P/N HTC180-COVER)
+// Injection moulded PC/ABS.  Nominal assembly position: base rim at z = 30.0,
+// cover lower face 0.20 mm above it in the *free* state (seal not compressed).
+// -----------------------------------------------------------------------------
+// Frame: X 0..180, Y 0..110, cover body z = base_z .. base_z+8.
+// Lip (spigot) hangs 2.6 mm below base_z into the base cavity (0.29 mm/side).
+// 4 x M3 clearance holes D3.4 with D6.4 x 1.6 counterbore.
+// Display window 90 x 50 through the 2.5 mm top.
+// =============================================================================
+
+@param(group = "Assembly", min = 28mm, max = 32mm) param base_z = 30.2mm;
+@param(group = "Envelope", min = 120mm, max = 240mm) param width  = 180.0mm;
+@param(group = "Envelope", min = 70mm,  max = 160mm) param depth  = 110.0mm;
+@param(group = "Envelope", min = 5mm,   max = 16mm)  param cover_h = 8.0mm;
+@param(group = "Wall",     min = 1.5mm, max = 5mm)   param wall   = 3.0mm;
+@param(group = "Wall",     min = 1.2mm, max = 4mm)   param top_t  = 2.5mm;
+@param(group = "Mould",    min = 0.0,   max = 4.0)   param draft_deg = 1.5;
+@param(group = "Screw",    min = 2.6mm, max = 5mm)   param screw_clear_d = 3.4mm;
+@param(group = "Screw",    min = 4.5mm, max = 9mm)   param cbore_d = 6.4mm;
+@param(group = "Screw",    min = 0.8mm, max = 3mm)   param cbore_t = 1.6mm;
+@param(group = "Lip",      min = 2mm,   max = 6mm)   param lip_inset = 3.8mm;
+@param(group = "Lip",      min = 4mm,   max = 8mm)   param land_w   = 5.8mm;
+@param(group = "Lip",      min = 0.8mm, max = 3mm)   param land_h   = 1.8mm;
+@param(group = "Lip",      min = 0.8mm, max = 3mm)   param lip_t     = 1.8mm;
+@param(group = "Lip",      min = 1mm,   max = 4mm)   param lip_h     = 2.6mm;
+@param(group = "Window",   min = 40mm,  max = 160mm) param win_w = 90.0mm;
+@param(group = "Window",   min = 25mm,  max = 90mm)  param win_d = 50.0mm;
+
+// ---------------------------------------------------------------------------
+// 1. drafted outer slab + drafted inner cavity (2.5 mm top, 3.0 mm walls)
+// ---------------------------------------------------------------------------
+let c_outer = extrude(width = width, depth = depth, distance = cover_h, draft = draft_deg,
+                      origin = [0mm, 0mm, base_z], normal = [0mm, 0mm, 1mm]);
+// two-step cavity: a wide bottom land (the lip hangs from it) and the normal
+// 3.0 mm wall above.  A single-inset cavity leaves the lip floating in the cavity.
+let c_cavity_low = extrude(width = width - 2mm * land_w, depth = depth - 2mm * land_w,
+                           distance = land_h + 1mm, draft = draft_deg,
+                           origin = [land_w, land_w, base_z - 1mm], normal = [0mm, 0mm, 1mm]);
+let c_cavity = extrude(width = width - 2mm * wall, depth = depth - 2mm * wall,
+                       distance = cover_h - top_t - land_h, draft = draft_deg,
+                       origin = [wall, wall, base_z + land_h], normal = [0mm, 0mm, 1mm]);
+let c_hull = boolean_subtract(base = c_outer, tool = c_cavity_low)
+    |> boolean_subtract(tool = c_cavity);
+
+// ---------------------------------------------------------------------------
+// 2. downward locating lip (rectangular ring): outer inset lip_inset, width lip_t
+// ---------------------------------------------------------------------------
+let c_lip_o = extrude(width = width - 2mm * lip_inset, depth = depth - 2mm * lip_inset,
+                      distance = lip_h + 0.2mm, draft = 0.0,
+                      origin = [lip_inset, lip_inset, base_z - lip_h], normal = [0mm, 0mm, 1mm]);
+let c_lip_i = extrude(width = width - 2mm * (lip_inset + lip_t), depth = depth - 2mm * (lip_inset + lip_t),
+                      distance = lip_h + 1.2mm, draft = 0.0,
+                      origin = [lip_inset + lip_t, lip_inset + lip_t, base_z - lip_h], normal = [0mm, 0mm, 1mm]);
+let c_lip = boolean_subtract(base = c_lip_o, tool = c_lip_i);
+
+// ---------------------------------------------------------------------------
+// 3. display window (through the top plate)
+// ---------------------------------------------------------------------------
+let c_window = extrude(width = win_w, depth = win_d, distance = cover_h + 4mm, draft = 0.0,
+                       origin = [(width - win_w) * 0.5, (depth - win_d) * 0.5, base_z - 2mm],
+                       normal = [0mm, 0mm, 1mm]);
+
+// ---------------------------------------------------------------------------
+// 4. assembly: hull + lip - window - 4 counterbored screw holes
+// ---------------------------------------------------------------------------
+let c_core = boolean_union(base = c_hull, tool = c_lip);
+
+let htc180_cover_nofillet = boolean_subtract(base = c_core, tool = c_window)
+    |> counterbore(center = [30mm, 25mm, base_z], cbore_diam = cbore_d, cbore_depth = cbore_t,
+                   bore_diam = screw_clear_d, bore_depth = base_z + cover_h)
+    |> counterbore(center = [150mm, 25mm, base_z], cbore_diam = cbore_d, cbore_depth = cbore_t,
+                   bore_diam = screw_clear_d, bore_depth = base_z + cover_h)
+    |> counterbore(center = [30mm, 85mm, base_z], cbore_diam = cbore_d, cbore_depth = cbore_t,
+                   bore_diam = screw_clear_d, bore_depth = base_z + cover_h)
+    |> counterbore(center = [150mm, 85mm, base_z], cbore_diam = cbore_d, cbore_depth = cbore_t,
+                   bore_diam = screw_clear_d, bore_depth = base_z + cover_h)
+;

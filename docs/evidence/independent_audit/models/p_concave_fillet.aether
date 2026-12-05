@@ -1,0 +1,11 @@
+// probe: concave (internal) corner fillet - the only kind an injection-moulded
+// part actually needs at every floor-to-wall junction.
+// blank 100 x 80 x 40; pocket 60 x 40 x 22 deep from the top (open);
+// fillet the 4 concave vertical edges R5.
+// Ideal (rolling ball) added material = 4 * R^2*(1 - pi/4) * 22 = 4*5.365*22 = 472.1 mm^3
+// -> V = 320000 - 52800 + 472.1 = 267672.1
+let blank = box(dx = 100.0mm, dy = 80.0mm, dz = 40.0mm);
+let pocket_tool = extrude(width = 60.0mm, depth = 40.0mm, distance = 22.0mm,
+                          origin = [20mm, 20mm, 18mm], normal = [0mm, 0mm, 1mm]);
+let body = boolean_subtract(base = blank, tool = pocket_tool)
+    |> fillet(target = edges(concave && parallel(+Z)), radius = 5.0mm);

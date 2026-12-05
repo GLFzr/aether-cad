@@ -1,0 +1,17 @@
+// probe: does the analytic boolean stay exact as the body grows complex?
+// 100 x 80 x 20 plate, twelve D8 through holes drilled one after another.
+// exact removal per hole = pi*4^2*20 = 1005.3096
+// 40-gon removal          = 0.5*40*16*sin(9deg)*20 = 1001.163
+let p = box(dx = 100.0mm, dy = 80.0mm, dz = 20.0mm)
+    |> drill_hole(center = [10mm, 10mm, -1mm], diameter = 8.0mm, depth = 22mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [30mm, 10mm, -1mm], diameter = 8.0mm, depth = 22mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [50mm, 10mm, -1mm], diameter = 8.0mm, depth = 22mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [70mm, 10mm, -1mm], diameter = 8.0mm, depth = 22mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [90mm, 10mm, -1mm], diameter = 8.0mm, depth = 22mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [10mm, 40mm, -1mm], diameter = 8.0mm, depth = 22mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [30mm, 40mm, -1mm], diameter = 8.0mm, depth = 22mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [50mm, 40mm, -1mm], diameter = 8.0mm, depth = 22mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [70mm, 40mm, -1mm], diameter = 8.0mm, depth = 22mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [90mm, 40mm, -1mm], diameter = 8.0mm, depth = 22mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [10mm, 70mm, -1mm], diameter = 8.0mm, depth = 22mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [30mm, 70mm, -1mm], diameter = 8.0mm, depth = 22mm, axis = [0mm, 0mm, 1mm]);

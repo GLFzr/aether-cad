@@ -1,0 +1,5 @@
+// chamfer probe: 100 x 80 x 50 box, 2 mm chamfer on all convex edges.
+// ideal removal: 12 edges, 45 deg bevel, per unit length 0.5*d^2 = 2 mm^2
+// edge lengths 4*(100+80+50)=920 -> 1840; corner corrections (3 bevels meet) +? 
+let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)
+    |> chamfer(target = edges(convex), distance = 2.0mm);

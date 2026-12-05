@@ -1,0 +1,10 @@
+// probe: can the counterbore op be made exact with a workaround?
+// plate 60 x 40 x 8 at z = 30.2 .. 38.2.
+// exact total = pi*1.7^2*8 + pi*(3.2^2-1.7^2)*1.6 = 72.632 + 36.945 = 109.577
+let pl = extrude(width = 60.0mm, depth = 40.0mm, distance = 8.0mm, draft = 0.0,
+                 origin = [0mm, 0mm, 30.2mm], normal = [0mm, 0mm, 1mm]);
+// workaround: start the through-bore 1 mm below the face (no coplanar tangency) and
+// give bore_depth the absolute Z of the top face so the cbore pocket lands correctly.
+let b = boolean_subtract(base = pl, center = [55mm, 35mm, 45mm], diameter = 0.1mm, depth = 0.1mm)
+    |> counterbore(center = [30mm, 20mm, 29.2mm], cbore_diam = 6.4mm, cbore_depth = 1.6mm,
+                   bore_diam = 3.4mm, bore_depth = 38.2mm);

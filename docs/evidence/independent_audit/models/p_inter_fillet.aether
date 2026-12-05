@@ -1,0 +1,15 @@
+// probe: does a filleted solid still participate in boolean_intersect?
+// A: plain box x tool                         -> 50000
+// B: convex-filleted box x tool               -> 50000 (fillet only trims corners)
+// C: convex + concave-filleted box x tool     -> 50000
+let tool = extrude(width = 50.0mm, depth = 50.0mm, distance = 30.0mm, draft = 0.0,
+                   origin = [20mm, 20mm, -5mm], normal = [0mm, 0mm, 1mm]);
+let plate = box(dx = 100.0mm, dy = 80.0mm, dz = 20.0mm);
+let a = boolean_intersect(base = plate, tool = tool);
+let bfil = boolean_union(base = plate, tool = plate)
+    |> fillet(target = edges(convex && parallel(+Z)), radius = 4.0mm);
+let b = boolean_intersect(base = bfil, tool = tool);
+let cfil = boolean_union(base = plate, tool = plate)
+    |> fillet(target = edges(convex && parallel(+Z)), radius = 4.0mm)
+    |> fillet(target = edges(concave), radius = 1.0mm);
+let c = boolean_intersect(base = cfil, tool = tool);

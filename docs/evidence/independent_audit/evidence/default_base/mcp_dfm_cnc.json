@@ -1,0 +1,262 @@
+{
+ "id": 1,
+ "jsonrpc": "2.0",
+ "result": {
+  "content": [
+   {
+    "text": "DFM (Cnc3Axis) on step 29: 21 violation(s).",
+    "type": "text"
+   }
+  ],
+  "feature_name": "fillet",
+  "process": "Cnc3Axis",
+  "snapshot_step": 29,
+  "source": "kernel",
+  "status": "ok",
+  "supported": true,
+  "tool": "aether_check_dfm_manufacturability",
+  "violation_count": 21,
+  "violations": [
+   {
+    "affected_ids": [
+     2,
+     4,
+     285,
+     289,
+     294,
+     299,
+     305,
+     312,
+     326,
+     328,
+     332,
+     333,
+     336,
+     341,
+     345,
+     347,
+     710,
+     715,
+     719,
+     722,
+     723,
+     724,
+     725,
+     727,
+     729,
+     731,
+     733,
+     736,
+     737,
+     738,
+     740,
+     744,
+     754,
+     782,
+     1184,
+     1309,
+     1316,
+     1689,
+     1694,
+     1776,
+     2276,
+     2292,
+     2392,
+     2403,
+     2504,
+     2574,
+     2663,
+     2665,
+     2682,
+     2705,
+     2708,
+     2711
+    ],
+    "auto_fix_dsl_snippet": "|> fillet(target = edges(concave && parallel(+Z)), radius = 3.0mm)",
+    "code": "DFM-CNC-001",
+    "message": "Detected 52 sharp internal vertical concave corner(s) unreachable by cylindrical end-mill.",
+    "severity": "ERROR"
+   },
+   {
+    "affected_ids": [
+     30
+    ],
+    "auto_fix_dsl_snippet": "// Consider increasing bore diameter above 5.0mm or stepping drill",
+    "code": "DFM-CNC-002",
+    "message": "Deep bore face #30 has aspect ratio 30.7:1 (> 6:1) along Z.",
+    "severity": "WARNING"
+   },
+   {
+    "affected_ids": [
+     37
+    ],
+    "auto_fix_dsl_snippet": "// Consider increasing bore diameter above 5.0mm or stepping drill",
+    "code": "DFM-CNC-002",
+    "message": "Deep bore face #37 has aspect ratio 30.7:1 (> 6:1) along Z.",
+    "severity": "WARNING"
+   },
+   {
+    "affected_ids": [
+     42
+    ],
+    "auto_fix_dsl_snippet": "// Consider increasing bore diameter above 3.9mm or stepping drill",
+    "code": "DFM-CNC-002",
+    "message": "Deep bore face #42 has aspect ratio 23.7:1 (> 6:1) along Z.",
+    "severity": "WARNING"
+   },
+   {
+    "affected_ids": [
+     59
+    ],
+    "auto_fix_dsl_snippet": "// Consider increasing bore diameter above 5.0mm or stepping drill",
+    "code": "DFM-CNC-002",
+    "message": "Deep bore face #59 has aspect ratio 30.7:1 (> 6:1) along Z.",
+    "severity": "WARNING"
+   },
+   {
+    "affected_ids": [
+     3
+    ],
+    "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 1.76mm to keep >= 1.5mm wall",
+    "code": "DFM-CNC-004",
+    "message": "Bore face #3 leaves only -0.26mm of wall to the nearest parallel outer face (< 1.5mm).",
+    "severity": "ERROR"
+   },
+   {
+    "affected_ids": [
+     7
+    ],
+    "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 1.76mm to keep >= 1.5mm wall",
+    "code": "DFM-CNC-004",
+    "message": "Bore face #7 leaves only -0.26mm of wall to the nearest parallel outer face (< 1.5mm).",
+    "severity": "ERROR"
+   },
+   {
+    "affected_ids": [
+     12
+    ],
+    "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 1.35mm to keep >= 1.5mm wall",
+    "code": "DFM-CNC-004",
+    "message": "Bore face #12 leaves only 0.15mm of wall to the nearest parallel outer face (< 1.5mm).",
+    "severity": "WARNING"
+   },
+   {
+    "affected_ids": [
+     13
+    ],
+    "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 2.22mm to keep >= 1.5mm wall",
+    "code": "DFM-CNC-004",
+    "message": "Bore face #13 leaves only -0.72mm of wall to the nearest parallel outer face (< 1.5mm).",
+    "severity": "ERROR"
+   },
+   {
+    "affected_ids": [
+     14
+    ],
+    "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 1.35mm to keep >= 1.5mm wall",
+    "code": "DFM-CNC-004",
+    "message": "Bore face #14 leaves only 0.15mm of wall to the nearest parallel outer face (< 1.5mm).",
+    "severity": "WARNING"
+   },
+   {
+    "affected_ids": [
+     15
+    ],
+    "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 1.80mm to keep >= 1.5mm wall",
+    "code": "DFM-CNC-004",
+    "message": "Bore face #15 leaves only -0.30mm of wall to the nearest parallel outer face (< 1.5mm).",
+    "severity": "ERROR"
+   },
+   {
+    "affected_ids": [
+     21
+    ],
+    "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 1.35mm to keep >= 1.5mm wall",
+    "code": "DFM-CNC-004",
+    "message": "Bore face #21 leaves only 0.15mm of wall to the nearest parallel outer face (< 1.5mm).",
+    "severity": "WARNING"
+   },
+   {
+    "affected_ids": [
+     25
+    ],
+    "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 1.35mm to keep >= 1.5mm wall",
+    "code": "DFM-CNC-004",
+    "message": "Bore face #25 leaves only 0.15mm of wall to the nearest parallel outer face (< 1.5mm).",
+    "severity": "WARNING"
+   },
+   {
+    "affected_ids": [
+     30
+    ],
+    "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 1.80mm to keep >= 1.5mm wall",
+    "code": "DFM-CNC-004",
+    "message": "Bore face #30 leaves only -0.30mm of wall to the nearest parallel outer face (< 1.5mm).",
+    "severity": "ERROR"
+   },
+   {
+    "affected_ids": [
+     37
+    ],
+    "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 1.80mm to keep >= 1.5mm wall",
+    "code": "DFM-CNC-004",
+    "message": "Bore face #37 leaves only -0.30mm of wall to the nearest parallel outer face (< 1.5mm).",
+    "severity": "ERROR"
+   },
+   {
+    "affected_ids": [
+     39
+    ],
+    "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 1.76mm to keep >= 1.5mm wall",
+    "code": "DFM-CNC-004",
+    "message": "Bore face #39 leaves only -0.26mm of wall to the nearest parallel outer face (< 1.5mm).",
+    "severity": "ERROR"
+   },
+   {
+    "affected_ids": [
+     42
+    ],
+    "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 1.80mm to keep >= 1.5mm wall",
+    "code": "DFM-CNC-004",
+    "message": "Bore face #42 leaves only -0.30mm of wall to the nearest parallel outer face (< 1.5mm).",
+    "severity": "ERROR"
+   },
+   {
+    "affected_ids": [
+     44
+    ],
+    "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 2.22mm to keep >= 1.5mm wall",
+    "code": "DFM-CNC-004",
+    "message": "Bore face #44 leaves only -0.72mm of wall to the nearest parallel outer face (< 1.5mm).",
+    "severity": "ERROR"
+   },
+   {
+    "affected_ids": [
+     51
+    ],
+    "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 1.76mm to keep >= 1.5mm wall",
+    "code": "DFM-CNC-004",
+    "message": "Bore face #51 leaves only -0.26mm of wall to the nearest parallel outer face (< 1.5mm).",
+    "severity": "ERROR"
+   },
+   {
+    "affected_ids": [
+     56
+    ],
+    "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 1.80mm to keep >= 1.5mm wall",
+    "code": "DFM-CNC-004",
+    "message": "Bore face #56 leaves only -0.30mm of wall to the nearest parallel outer face (< 1.5mm).",
+    "severity": "ERROR"
+   },
+   {
+    "affected_ids": [
+     59
+    ],
+    "auto_fix_dsl_snippet": "// Move the bore or shrink its radius by 1.80mm to keep >= 1.5mm wall",
+    "code": "DFM-CNC-004",
+    "message": "Bore face #59 leaves only -0.30mm of wall to the nearest parallel outer face (< 1.5mm).",
+    "severity": "ERROR"
+   }
+  ]
+ }
+}

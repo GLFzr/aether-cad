@@ -1,0 +1,9 @@
+[
+ {"name":"aether_render_section_cut","label":"z29","arguments":{"section_z_mm":29.0}},
+ {"name":"aether_render_section_cut","label":"z29p7","arguments":{"section_z_mm":29.7}},
+ {"name":"aether_render_section_cut","label":"z32","arguments":{"section_z_mm":32.0}},
+ {"name":"aether_render_section_cut","label":"z37p5","arguments":{"section_z_mm":37.5}},
+ {"name":"aether_audit_geometry_health","label":"health","arguments":{}},
+ {"name":"aether_check_dfm_manufacturability","label":"dfm_mold","arguments":{"process":"InjectionMolding"}},
+ {"name":"aether_export_manufacturing_bundle","label":"bundle","arguments":{"part_name":"HTC180-COVER","use_ap242":true}}
+]

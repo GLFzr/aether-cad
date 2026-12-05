@@ -1,0 +1,8 @@
+[
+ {"name":"aether_render_section_cut","label":"z28p5","arguments":{"section_z_mm":28.5}},
+ {"name":"aether_render_section_cut","label":"z29p7","arguments":{"section_z_mm":29.7}},
+ {"name":"aether_audit_geometry_health","label":"health","arguments":{}},
+ {"name":"aether_assemble_kinematic_joint","label":"joint","arguments":{"component_a":"HTC180-BASE","component_b":"HTC180-COVER","joint_type":"Fixed"}},
+ {"name":"aether_simulate_mechanism_motion","label":"motion","arguments":{"crank_len_mm":30.0,"rod_len_mm":80.0}},
+ {"name":"aether_measure_spatial_distance","label":"dist","arguments":{"point_a":[0.0,0.0,0.0],"point_b":[0.0,0.0,30.0]}}
+]

@@ -1,0 +1,12 @@
+[
+ {"name":"aether_render_section_cut","label":"z07","arguments":{"section_z_mm":7.0}},
+ {"name":"aether_render_section_cut","label":"z10","arguments":{"section_z_mm":10.0}},
+ {"name":"aether_render_section_cut","label":"z25","arguments":{"section_z_mm":25.0}},
+ {"name":"aether_render_section_cut","label":"z29p5","arguments":{"section_z_mm":29.5}},
+ {"name":"aether_audit_geometry_health","label":"health","arguments":{}},
+ {"name":"aether_check_dfm_manufacturability","label":"dfm_cnc","arguments":{"process":"Cnc3Axis"}},
+ {"name":"aether_check_dfm_manufacturability","label":"dfm_mold","arguments":{"process":"InjectionMolding"}},
+ {"name":"aether_render_zebra_and_curvature","label":"zebra","arguments":{"face_id":1}},
+ {"name":"aether_evaluate_surface_continuity","label":"cont","arguments":{}},
+ {"name":"aether_search_standard_parts","label":"stdparts","arguments":{"query":"M3","category":"Fastener"}}
+]
