@@ -18,11 +18,11 @@
 //! | `SemanticPredicateContract` | OCCT property | Result |
 //! |---|---|---|
 //! | `NormalParallel` | `Face::project(Face::center()).1` (outward normal), only when `Face::surface()` is `Plane` | decidable; **Err** on a curved/free-form face (a single face normal does not exist, contract D7.4) |
-//! | `AxisExtreme` | post-filter over the candidate set, score = representative point projected on the axis (face: `Face::center()`, edge: polyline midpoint) | decidable; `top_k` greatest scores, ties broken by ascending dense id |
+//! | `AxisExtreme` | post-filter over the candidate set, score = representative point projected on the axis (face: `Face::center()`, edge: polyline midpoint) | decidable; `top_k` greatest scores, ties broken by **face area / edge length descending**, then ascending dense id — the same tie-break the analytic backend uses, so the two top-k sets agree (WP-K1, register A10) |
 //! | `WithinSphere` | distance from the representative point (face: `Face::center()`, edge: midpoint) to the centre | decidable |
 //! | `SurfaceKind` | `Face::surface()`; `None` maps to `NurbsFreeform`; `Any` does not filter | decidable |
 //! | `EdgeConvexity` | two adjacent faces' outward normals at the edge midpoint, then the two-sided `Solid::contains` probe below | decidable: both probes outside → `Convex`, both inside → `Concave`, equal normals → `SmoothTangent`; a **seam/boundary edge (exactly one adjacent face) is classified `SmoothTangent`** (matching the analytic backend, errata #7); **Err** for a non-manifold edge, a degenerate normal, or probes that disagree | contract D7.5 decision (b); recipe and ε formula in the next section |
-//! | `EdgeParallel` | endpoint tangents/chord of a straight edge, compared **bidirectionally** like the analytic backend | decidable on straight edges; **Err** on a circular/curved edge (contract D7.7) |
+//! | `EdgeParallel` | edge straightness class from the chord, endpoint tangents and the tessellated samples, then the frozen D7.7/v3 decision table; the angle is compared **bidirectionally** like the analytic backend | decidable: `Ok(angle <= tol)` on a straight edge, **`Ok(false)`** on a valid curved edge (closed rim / arc / spline), **`Err`** only on a degenerate (zero-length / zero-tangent) edge — contract D7.7/v3 |
 //! | `FromFeature` | — | **Err**, always: cadrum has no feature provenance (contract D7.1) |
 //! | `AdjacentToFaces` | face→edge via `Face::iter_edge()`, edge→face via a reverse index | decidable; the inner selector must be `Faces`-domain |
 //! | `AreaRange` | `Face::area()` | decidable on faces; **Err** on edges (edges have no area) |
@@ -31,9 +31,12 @@
 //!
 //! # Design rules that the tests pin down
 //!
-//! 1. **"Undecidable" is `Err`, never `false` and never "selected nothing".** The analytic backend
-//!    answers some of these cases with `Ok(false)`; the OCCT backend must not, because a caller
-//!    cannot tell a wrong `false` from a decided one.
+//! 1. **"Undecidable" is `Err`, never `false` and never "selected nothing".** A *decidable* answer is
+//!    a different thing: `EdgeParallel` on a valid curved edge is decidably `false` — "this edge is
+//!    not a straight line parallel to the axis" — so it returns `Ok(false)` (contract D7.7/v3,
+//!    which supersedes the v2 sentence that made one closed rim abort a whole query). Only invalid
+//!    geometry (a zero-length / zero-tangent edge) keeps the `Err` escape hatch, because silently
+//!    dropping it would hide a modelling defect.
 //! 2. **A predicate on a domain it is not defined on is an `Err`.** The analytic backend currently
 //!    answers `false` (faces) / `true` (vertices) there; here it is reported as a caller error.
 //! 3. **Combinators do not short-circuit.** `And`/`Or` evaluate every child, so an `Err` inside a
@@ -106,10 +109,14 @@
 //!
 //! * **`AxisExtreme`**: the analytic backend evaluates it per element as `Ok(true)` and then
 //!   post-filters the collected candidates (`aether-kernel/src/selector.rs`); this module does the
-//!   same post-filter, so the *sets* agree, but the **tie-break** differs: the analytic backend
-//!   breaks equal scores by face area / edge length, here it is the ascending dense `u32` id, which
-//!   is deterministic and does not depend on tessellation (`CADRUM_API_SURVEY.md` §3.1 asks for an
-//!   id tie-break precisely because tied scores are common on symmetric parts).
+//!   same post-filter **and the same tie-break**: equal projection scores (within `1e-3`) are broken
+//!   by face area / edge length descending, exactly like the analytic backend, so
+//!   `faces(axis_max(+Z)) top_k = 2..5` selects the same faces on both backends (WP-K1, register
+//!   A10 — this used to be an ascending-dense-id tie-break, which selected a different face set).
+//!   Only perfectly symmetric duplicates (same score *and* same area/length) fall back to the
+//!   ascending dense `u32` id here, so the result stays deterministic without depending on
+//!   tessellation (`CADRUM_API_SURVEY.md` §3.1); on a symmetric part those duplicates are
+//!   geometrically interchangeable.
 //! * **Midpoint of a curved edge**: the analytic backend's edges are straight tessellation
 //!   segments, so its midpoint (endpoint average) equals the arc-length midpoint used here. For a
 //!   curved OCCT edge the arc-length midpoint is a point *on* the curve, which is the honest
@@ -122,8 +129,10 @@
 //! * **Self-adjacency**: a face counts as adjacent to itself, exactly like the analytic backend
 //!   (`evaluate_selector` checks `target_faces.contains(&face.face_id)` first).
 //! * **Input validation**: a zero-length direction/axis, a non-finite centre/radius/area bound or a
-//!   negative angle tolerance is an `Err` here; the analytic backend silently normalises to +Z or
-//!   returns `false`.
+//!   negative angle tolerance is an `Err` here. WP-K1 aligned the analytic backend for
+//!   `EdgeParallel` / `NormalParallel` (a zero axis/dir/normal is a caller error there too now); the
+//!   remaining permissive answers of the analytic backend for the other predicates are still
+//!   deliberate differences, not behaviour to copy.
 //!
 //! # Representative points and tolerances
 //!
@@ -134,18 +143,22 @@
 //!   chord midpoint can lie ~0.1 mm inside the material on a curved edge, which would break the
 //!   convexity probe); falls back to the endpoint average only if tessellation yields fewer than two
 //!   points.
-//! * "Is this edge a straight line?" tolerance: a sampled segment or endpoint tangent within
-//!   `1e-9` (sin of the angle) of the chord is treated as collinear. A curve whose total turn is
-//!   below that is indistinguishable from a line at the precision OCCT reports tangents in.
+//! * "Is this edge a straight line?" (`EdgeParallel` class): a sampled segment or endpoint tangent
+//!   within `1e-9` (sin of the angle) of the chord is treated as collinear. A curve whose total turn
+//!   is below that is indistinguishable from a line at the precision OCCT reports tangents in.
+//!   `EdgeStraightness::Degenerate` is decided first from the tessellated curve length / the end
+//!   tangents, so a collapsed edge (sphere pole, cone apex) is never reported as merely curved.
 //! * `angle_tol_deg` comparisons are inclusive (`angle <= angle_tol_deg`), like the analytic
-//!   backend.
+//!   backend; the D7.7/v3 class is decided **before** the angle, so a curved edge does not become an
+//!   `Err` just because the caller's tolerance is out of range.
 
 use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
 use aether_contracts::{
-    EdgeConvexityTag, SemanticPredicateContract, SemanticSelectorContract, SurfaceTypeTag, TopologyDomain,
+    evaluate_edge_parallel, EdgeConvexityTag, EdgeStraightness, SemanticPredicateContract, SemanticSelectorContract,
+    SurfaceTypeTag, TopologyDomain,
 };
 use cadrum::{DVec3, Edge, Face, Solid, SurfaceKind, Tessellation};
 
@@ -158,6 +171,9 @@ const COLLINEAR_TOL: f64 = 1e-9;
 const MIN_EDGE_LENGTH_MM: f64 = 1e-9;
 /// Non-zero tolerance for direction vectors from the contract.
 const MIN_DIRECTION_LENGTH: f64 = 1e-12;
+/// Absolute projection-score difference below which two `AxisExtreme` scores count as a tie. Equal
+/// to the analytic backend's `1e-3` threshold, so both backends break the same ties by size.
+const AXIS_EXTREME_SCORE_TIE_TOL: f64 = 1e-3;
 
 // --- EdgeConvexity two-sided `contains` probe (contract D7.5 decision (b)) -------------------
 /// Two outer normals closer than this (either `|n1-n2|` or `1-n1·n2`) are treated as tangent.
@@ -272,6 +288,10 @@ struct Element {
     id: u64,
     /// `AxisExtreme` projection score; `0.0` when the predicate is not an axis extreme.
     score: f64,
+    /// Tie-break size for `AxisExtreme` (face area in mm², edge length in mm) — the analytic backend
+    /// breaks equal scores by this same quantity, which is what makes the two top-k sets agree
+    /// (WP-K1, register A10). `0.0` when the predicate is not an axis extreme.
+    size: f64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -338,10 +358,12 @@ impl<'a> EvalContext<'a> {
                 Some((axis, _)) => projection(face.center(), axis)?,
                 None => 0.0,
             };
+            let size = if extreme.is_some() { face.area() } else { 0.0 };
             matched.push(Element {
                 index: dense,
                 id: face.id(),
                 score,
+                size,
             });
         }
         Ok(apply_extreme(matched, extreme))
@@ -363,10 +385,12 @@ impl<'a> EvalContext<'a> {
                 Some((axis, _)) => projection(edge_midpoint(edge)?, axis)?,
                 None => 0.0,
             };
+            let size = if extreme.is_some() { edge_length(edge) } else { 0.0 };
             matched.push(Element {
                 index: dense,
                 id: edge.id(),
                 score,
+                size,
             });
         }
         Ok(apply_extreme(matched, extreme))
@@ -665,14 +689,23 @@ fn normal_parallel(face: &Face, dir: [f64; 3], angle_tol_deg: f64, bidirectional
     Ok(angle <= angle_tol_deg)
 }
 
+/// `EdgeParallel` through the frozen D7.7/v3 decision table: classify the edge first, compare the
+/// angle only for a straight edge, and let the contract map the class to `Ok(bool)` / `Err`.
 fn edge_parallel(edge: &Edge, axis: [f64; 3], angle_tol_deg: f64) -> Result<bool, String> {
     let direction = unit_vector(axis, "EdgeParallel: axis")?;
-    validate_angle_tolerance(angle_tol_deg, "EdgeParallel")?;
-    let edge_direction = straight_edge_direction(edge)?;
-    // The contract has no `bidirectional` flag for `EdgeParallel`; the analytic backend compares
-    // `|tangent . axis|`, i.e. it is bidirectional by definition. Keep that.
-    let angle = angle_between_deg(edge_direction, direction, true);
-    Ok(angle <= angle_tol_deg)
+    let straightness = classify_edge_straightness(edge)?;
+    let bidirectional_angle_deg = match straightness {
+        EdgeStraightness::Straight => {
+            // The contract has no `bidirectional` flag for `EdgeParallel`; the analytic backend
+            // compares `|tangent . axis|`, i.e. it is bidirectional by definition. Keep that.
+            angle_between_deg(straight_edge_direction(edge)?, direction, true)
+        }
+        // A curved / degenerate edge has no single direction; the contract decides on the class and
+        // ignores the (meaningless) angle for those classes.
+        EdgeStraightness::NonStraight | EdgeStraightness::Degenerate => 0.0,
+    };
+    evaluate_edge_parallel(straightness, bidirectional_angle_deg, angle_tol_deg)
+        .map_err(|error| format!("EdgeParallel: edge {}: {error}", edge.id()))
 }
 
 fn within_sphere(point: DVec3, center: [f64; 3], radius_mm: f64) -> Result<bool, String> {
@@ -813,65 +846,111 @@ fn polyline_midpoint(edge: &Edge) -> Result<DVec3, String> {
         .ok_or_else(|| format!("cannot locate the midpoint of edge {}", edge.id()))
 }
 
-/// Returns the unit direction of a **straight** edge, or an `Err` explaining why the edge has no
-/// single direction (contract D7.7: a circular/curved edge must not answer `false`).
-fn straight_edge_direction(edge: &Edge) -> Result<DVec3, String> {
+/// D7.7 (v3) classification of one OCCT edge — the input to the frozen contract decision table.
+///
+/// * `Straight`: a line segment — non-degenerate chord, and both endpoint tangents and every sampled
+///   segment collinear with the chord (sin of the angle `<= COLLINEAR_TOL`).
+/// * `NonStraight`: a valid curve with no single direction — a closed circular rim (zero chord,
+///   non-zero curve length), an arc/spline (tangent or samples turn away from the chord), or a seam
+///   edge whose samples leave the chord. The predicate can decide "not a straight line parallel to
+///   the axis", so this class answers `Ok(false)` (contract D7.7/v3; the v2 text made it an `Err`,
+///   which let one rim abort a whole selector query — register R05).
+/// * `Degenerate`: zero curve length or zero end tangents. OCCT represents a sphere pole or a cone
+///   apex as an edge collapsed to a point; that geometry is invalid and has no direction, so the
+///   predicate must `Err` instead of silently excluding it (the degenerate row is not revised).
+fn classify_edge_straightness(edge: &Edge) -> Result<EdgeStraightness, String> {
     let (start, end) = (edge.start_point(), edge.end_point());
     if !start.is_finite() || !end.is_finite() {
-        return Err(format!("EdgeParallel: edge {} has non-finite endpoints", edge.id()));
-    }
-    let chord = end - start;
-    let chord_length = chord.length();
-    if chord_length <= MIN_EDGE_LENGTH_MM {
         return Err(format!(
-            "EdgeParallel: edge {} is closed or degenerate (its endpoints coincide) — a full circular edge is curved and has no single direction (contract D7.7)",
+            "EdgeParallel: edge {} has non-finite endpoints, so neither its straightness nor its direction can be decided (contract D7.7/v3)",
             edge.id()
         ));
     }
-    let chord = chord / chord_length;
     let start_tangent = edge.start_tangent();
     let end_tangent = edge.end_tangent();
-    if !start_tangent.is_finite()
+    let samples = edge.approximation_segments(Tessellation::default());
+    let curve_length = polyline_length(&samples);
+    if !curve_length.is_finite() {
+        return Err(format!(
+            "EdgeParallel: edge {} has a non-finite tessellated length, so its straightness cannot be decided (contract D7.7/v3)",
+            edge.id()
+        ));
+    }
+    // The degenerate class is decided first: a collapsed edge has no direction *and* is invalid
+    // geometry (contract D7.7/v3 keeps the degenerate row as Err).
+    if curve_length <= MIN_EDGE_LENGTH_MM
+        || !start_tangent.is_finite()
         || !end_tangent.is_finite()
         || start_tangent.length() <= MIN_DIRECTION_LENGTH
         || end_tangent.length() <= MIN_DIRECTION_LENGTH
     {
-        return Err(format!(
-            "EdgeParallel: edge {} has a zero or non-finite tangent, so its direction is undefined (contract D7.7)",
-            edge.id()
-        ));
+        return Ok(EdgeStraightness::Degenerate);
     }
-    for (label, tangent) in [("start", start_tangent), ("end", end_tangent)] {
+
+    let chord = end - start;
+    let chord_length = chord.length();
+    if chord_length <= MIN_EDGE_LENGTH_MM {
+        // A valid closed curve (full circle / closed spline): non-zero length, zero chord.
+        return Ok(EdgeStraightness::NonStraight);
+    }
+    let chord = chord / chord_length;
+    for tangent in [start_tangent, end_tangent] {
         if tangent.normalize().cross(chord).length() > COLLINEAR_TOL {
-            return Err(format!(
-                "EdgeParallel: edge {} is curved (its {label} tangent is not collinear with its chord), so it has no single direction (contract D7.7)",
-                edge.id()
-            ));
+            return Ok(EdgeStraightness::NonStraight);
         }
     }
     // The endpoint tangents alone cannot separate a line from an S-shaped curve: sample the curve
     // and require every segment to run along the chord.
-    let points = edge.approximation_segments(Tessellation::default());
-    if points.len() < 2 {
+    if samples.len() < 2 {
         return Err(format!(
-            "EdgeParallel: edge {} produced no usable curve sampling, so it cannot be shown to be a straight line",
+            "EdgeParallel: edge {} produced no usable curve sampling, so it cannot be shown to be a straight line (contract D7.7/v3)",
             edge.id()
         ));
     }
-    for pair in points.windows(2) {
+    for pair in samples.windows(2) {
         let segment = pair[1] - pair[0];
         let length = segment.length();
         if length <= MIN_DIRECTION_LENGTH {
             continue;
         }
         if (segment / length).cross(chord).length() > COLLINEAR_TOL {
-            return Err(format!(
-                "EdgeParallel: edge {} is curved (a sampled segment turns away from its chord), so it has no single direction (contract D7.7)",
-                edge.id()
-            ));
+            return Ok(EdgeStraightness::NonStraight);
         }
     }
-    Ok(chord)
+    Ok(EdgeStraightness::Straight)
+}
+
+/// Direction of an edge already classified [`EdgeStraightness::Straight`]: its chord (the sampled
+/// segments and the endpoint tangents agree with it to `COLLINEAR_TOL`).
+fn straight_edge_direction(edge: &Edge) -> Result<DVec3, String> {
+    let (start, end) = (edge.start_point(), edge.end_point());
+    let chord = end - start;
+    let length = chord.length();
+    if !chord.is_finite() || length <= MIN_EDGE_LENGTH_MM {
+        return Err(format!(
+            "EdgeParallel: internal error: edge {} was classified straight but has no chord direction",
+            edge.id()
+        ));
+    }
+    Ok(chord / length)
+}
+
+/// Total length of a sampled polyline (mm).
+fn polyline_length(points: &[DVec3]) -> f64 {
+    points.windows(2).map(|pair| (pair[1] - pair[0]).length()).sum()
+}
+
+/// Edge length used as the `AxisExtreme` tie-break, matching the analytic backend's `length_mm`.
+fn edge_length(edge: &Edge) -> f64 {
+    let samples = edge.approximation_segments(Tessellation::default());
+    if samples.len() < 2 {
+        let (start, end) = (edge.start_point(), edge.end_point());
+        if start.is_finite() && end.is_finite() {
+            return (end - start).length();
+        }
+        return 0.0;
+    }
+    polyline_length(&samples)
 }
 
 /// `AxisExtreme` is a top-k predicate over the whole candidate set.
@@ -899,14 +978,20 @@ fn projection(point: DVec3, axis: [f64; 3]) -> Result<f64, String> {
 
 fn apply_extreme(mut matched: Vec<Element>, extreme: Option<([f64; 3], usize)>) -> Vec<Element> {
     if let Some((_, top_k)) = extreme {
-        // Greatest score first; equal scores fall back to the ascending dense id so the result is
-        // stable on symmetric parts (`CADRUM_API_SURVEY.md` §3.1 explicitly asks for an id
-        // tie-break). The analytic backend breaks ties by area/length instead — documented
-        // difference in the module docs.
+        // Greatest score first. Equal scores (within the analytic backend's `1e-3` absolute
+        // threshold, replicated here so the two backends agree bit for bit on which elements tie)
+        // are broken by **size descending** — face area / edge length, exactly like
+        // `aether-kernel/src/selector.rs` — and only then by the ascending dense id, which keeps
+        // perfectly symmetric duplicates deterministic (WP-K1, register A10: before this the id
+        // tie-break made `faces(axis_max(+Z))` select a different face set here than in the
+        // analytic backend).
         matched.sort_by(|left, right| {
-            right
-                .score
-                .partial_cmp(&left.score)
+            let ordering = if (right.score - left.score).abs() > AXIS_EXTREME_SCORE_TIE_TOL {
+                right.score.partial_cmp(&left.score)
+            } else {
+                right.size.partial_cmp(&left.size)
+            };
+            ordering
                 .unwrap_or(Ordering::Equal)
                 .then_with(|| left.index.cmp(&right.index))
         });

@@ -332,8 +332,9 @@ fn the_bridge_preserves_volume_within_1e_9() {
     // Why this hole shape: the tunnel does not reach the top face, so the 80 mm top edge stays one
     // whole edge after the boolean and after the STEP bridge. A through pocket that opens onto the
     // top face splits that edge at the pocket's projected corners (measured: 30 mm + 50 mm
-    // segments), and a cylindrical bore makes T4's `EdgeParallel` predicate fail outright on a
-    // closed circular edge (contract D7.7) — both would test the selector instead of the bridge.
+    // segments), and a cylindrical bore adds closed circular rim edges (non-straight, so they are
+    // excluded from `EdgeParallel` under contract D7.7/v3, but they change the edge set) — both
+    // would test the selector instead of the bridge.
     let kernel = AutoKernel::new();
     let box_handle = kernel.create_box(100.0, 80.0, 50.0, "box").unwrap();
     let tunnel_tool = kernel.create_box(40.0, 90.0, 20.0, "tunnel-tool").unwrap();

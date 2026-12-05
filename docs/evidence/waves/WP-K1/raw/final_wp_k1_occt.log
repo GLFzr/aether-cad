@@ -1,0 +1,10 @@
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-K1\crates\aether-kernel-occt)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.75s
+     Running tests\wp_k1_selector.rs (G:/newcad/target/occt-feat-wp-k1\debug\deps\wp_k1_selector-a9279ad159ce1829.exe)
+
+running 2 tests
+test closed_circular_edges_are_false_not_error ... ok
+test degenerate_edge_still_errs ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
