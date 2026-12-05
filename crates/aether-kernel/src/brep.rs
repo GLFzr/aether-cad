@@ -846,7 +846,14 @@ pub fn build_brep_solid_from_polys(name: &str, polys: Vec<CsgPoly>) -> BRepSolid
             continue;
         }
         let t = diff / len;
-        // In-plane inward direction of f1 from edge (a1 -> b1)
+        // `(a1, b1)` is the first adjacent polygon's own boundary direction, i.e. the direction in
+        // which face 1 traverses this edge (its winding is CCW w.r.t. its outward normal `n1`). This
+        // is exactly the "left of travel" invariant the exterior-dihedral sign needs: with that `t`,
+        // `n1 x t` is the in-plane direction **into face 1**, so `n2 . (n1 x t) < 0` means face 1
+        // turns toward face 2's material side => exterior dihedral > 180 => Convex. Do NOT replace
+        // this `t` with an arbitrary curve tangent — the exact-B-Rep path
+        // (`exact_tessellator.rs`) has to reconstruct the same direction from
+        // `TopoOrientedCoEdge::orientation` for exactly this reason (WP-S3 / audit A02 / E45).
         let b1_inward = n1.cross(&t);
         let dot_n = n1.dot(&n2).clamp(-1.0, 1.0);
         let bend = dot_n.acos().to_degrees();
@@ -1676,16 +1683,14 @@ pub fn extrude_polygon_brep(
         let p = ordered[i];
         let p_prev = ordered[(i + n_pts - 1) % n_pts];
         let p_next = ordered[(i + 1) % n_pts];
-        let e1 = nalgebra::Vector2::new(p[0] - p_prev[0], p[1] - p_prev[1]);
-        let e2 = nalgebra::Vector2::new(p_next[0] - p[0], p_next[1] - p[1]);
-        let out1 = nalgebra::Vector2::new(e1.y, -e1.x);
-        let out2 = nalgebra::Vector2::new(e2.y, -e2.x);
-        let bis = (out1.try_normalize(1e-12).unwrap_or_default() + out2.try_normalize(1e-12).unwrap_or_default())
-            .try_normalize(1e-12)
-            .unwrap_or_default();
+        // A01: inset each *face* by `draft_offset` and use the intersection of the two offset edge
+        // lines. The previous code walked the vertex along the corner bisector by `draft_offset`,
+        // which inset each face by only `draft_offset * sin(theta/2)` (`/ sqrt(2)` at 90 deg) and
+        // made the measured draft angle `atan(tan(alpha) / sqrt(2))`.
+        let inset = crate::exact_features::inset_polygon_vertex_by_face_normals(p, p_prev, p_next, draft_offset);
 
         let b = orig + x * p[0] + y * p[1];
-        let t = orig + x * (p[0] - bis.x * draft_offset) + y * (p[1] - bis.y * draft_offset) + z * distance;
+        let t = orig + x * inset[0] + y * inset[1] + z * distance;
         bot_3d.push(b);
         top_3d.push(t);
     }

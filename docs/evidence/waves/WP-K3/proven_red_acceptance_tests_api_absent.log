@@ -1,0 +1,113 @@
+### 0f8e5cc: acceptance test binaries cannot even compile (API absent)
+
+$ cargo test -p aether-kernel-occt --features occt --test handle_lifecycle --no-run
+   --> crates\aether-kernel-occt\tests\handle_lifecycle.rs:135:21
+    |
+135 |     assert!(!kernel.release_handle(base), "releasing an already released handle reports `false`, never panics");
+    |                     ^^^^^^^^^^^^^^ method not found in `OcctKernel`
+
+error[E0599]: no method named `handle_count` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel-occt\tests\handle_lifecycle.rs:140:23
+    |
+140 |     assert_eq!(kernel.handle_count(), 0);
+    |                       ^^^^^^^^^^^^ method not found in `OcctKernel`
+
+error[E0599]: no method named `release_handle` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel-occt\tests\handle_lifecycle.rs:155:20
+    |
+155 |     assert!(kernel.release_handle(bridged), "the bridge intermediate must be releasable");
+    |                    ^^^^^^^^^^^^^^ method not found in `OcctKernel`
+
+error[E0599]: no method named `handle_count` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel-occt\tests\handle_lifecycle.rs:156:23
+    |
+156 |     assert_eq!(kernel.handle_count(), 2, "base + result only; the bridge is gone");
+    |                       ^^^^^^^^^^^^ method not found in `OcctKernel`
+
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `aether-kernel-occt` (test "handle_lifecycle") due to 17 previous errors
+exit=101
+
+$ cargo test -p aether-kernel-occt --features occt --test request_budget --no-run
+
+error[E0599]: no method named `handle_count` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel-occt\tests\request_budget.rs:222:16
+    |
+222 |         kernel.handle_count(),
+    |                ^^^^^^^^^^^^ method not found in `OcctKernel`
+
+error[E0599]: no method named `request` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel-occt\tests\request_budget.rs:233:30
+    |
+233 |     let mut request = kernel.request(RequestBudget::from_millis(30_000));
+    |                              ^^^^^^^ method not found in `OcctKernel`
+
+error[E0599]: no method named `apply_fillet_with_deadline` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel-occt\tests\request_budget.rs:241:18
+    |
+240 | /             kernel
+241 | |                 .apply_fillet_with_deadline(base, &top_edge_selector(), 1.0, "fillet", deadline)
+    | |                 -^^^^^^^^^^^^^^^^^^^^^^^^^^ method not found in `OcctKernel`
+    | |_________________|
+    |
+
+Some errors have detailed explanations: E0432, E0599.
+For more information about an error, try `rustc --explain E0432`.
+error: could not compile `aether-kernel-occt` (test "request_budget") due to 15 previous errors
+exit=101
+
+$ cargo test -p aether-kernel --features occt --test wp_k3_lifecycle_budget --no-run
+    |  _________________________-
+284 | |         .apply_chamfer_with_deadline(base, &top_edge_selector(), 1.0, "chamfer", Some(past))
+    | |         -^^^^^^^^^^^^^^^^^^^^^^^^^^^ method not found in `AutoKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `boolean_op_with_deadline` found for struct `AutoKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k3_lifecycle_budget.rs:289:10
+    |
+288 |       let boolean_error = kernel
+    |  _________________________-
+289 | |         .boolean_op_with_deadline(base, base, ConstructiveOpKind::BooleanSubtract, "boolean", Some(past))
+    | |         -^^^^^^^^^^^^^^^^^^^^^^^^ method not found in `AutoKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `occt_live_handles` found for struct `AutoKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k3_lifecycle_budget.rs:294:16
+    |
+294 |         kernel.occt_live_handles(),
+    |                ^^^^^^^^^^^^^^^^^ method not found in `AutoKernel`
+
+Some errors have detailed explanations: E0432, E0599.
+For more information about an error, try `rustc --explain E0432`.
+error: could not compile `aether-kernel` (test "wp_k3_lifecycle_budget") due to 18 previous errors
+exit=101
+
+$ cargo test -p aether-kernel --features occt --test wp_k3_diagnostics --no-run
+   |
+22 | use aether_contracts::contract_v3::diagnostics::KernelReadOnlyDiagnostics;
+   |                       ^^^^^^^^^^^ could not find `contract_v3` in `aether_contracts`
+
+error[E0599]: no method named `occt_live_handles` found for struct `AutoKernel` in the current scope
+  --> crates\aether-kernel\tests\wp_k3_diagnostics.rs:66:37
+   |
+66 |     let occt_solids_before = kernel.occt_live_handles();
+   |                                     ^^^^^^^^^^^^^^^^^ method not found in `AutoKernel`
+
+error[E0599]: no method named `occt_live_handles` found for struct `AutoKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k3_diagnostics.rs:124:23
+    |
+124 |     assert_eq!(kernel.occt_live_handles(), occt_solids_before);
+    |                       ^^^^^^^^^^^^^^^^^ method not found in `AutoKernel`
+
+error[E0599]: no method named `occt_live_handles` found for struct `AutoKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k3_diagnostics.rs:135:54
+    |
+135 |         fallbacks_before, occt_solids_before, kernel.occt_live_handles()
+    |                                                      ^^^^^^^^^^^^^^^^^ method not found in `AutoKernel`
+
+Some errors have detailed explanations: E0433, E0599.
+For more information about an error, try `rustc --explain E0433`.
+error: could not compile `aether-kernel` (test "wp_k3_diagnostics") due to 4 previous errors
+exit=101

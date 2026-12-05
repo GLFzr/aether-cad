@@ -1,0 +1,22 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S3\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S3\crates\aether-lang)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-S3\crates\aether-assembly)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-S3\crates\aether-decompiler)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-S3\crates\aether-mcp)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-S3\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 58.55s
+     Running tests\spec_parameterization_eval.rs (G:/newcad/target/wt/WP-S3\debug\deps\spec_parameterization_eval-998235e6f7f07a89.exe)
+
+running 9 tests
+test default_specs_derive_historical_constants_exactly ... ok
+test chassis_spec_validation_rejects_invalid_and_accepts_boundary_values ... ok
+test porsche_spec_validation_rejects_invalid_and_accepts_boundary_values ... ok
+test turbofan_spec_validation_rejects_invalid_and_accepts_boundary_values ... ok
+test chassis_sill_sweeps_stay_watertight_with_monotone_volume ... ok
+test chassis_tower_and_crash_box_sweeps_stay_watertight_with_monotone_volume ... ok
+test porsche_wheel_end_sweeps_stay_watertight_with_monotone_volume ... ok
+test turbofan_module_sweeps_stay_watertight_with_monotone_volume ... ok
+test default_specs_reproduce_the_recorded_baseline_assemblies ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 46.01s
+

@@ -1,0 +1,33 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S3\crates\aether-kernel)
+warning: function `analytic_box_with_hole_edges` is never used
+   --> crates\aether-kernel\tests\wp_s3_convexity.rs:194:4
+    |
+194 | fn analytic_box_with_hole_edges() -> Vec<EdgeMetadataContract> {
+    |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aether-kernel` (test "wp_s3_convexity") generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.67s
+     Running tests\wp_s3_convexity.rs (G:/newcad/target/wt/WP-S3\debug\deps\wp_s3_convexity-0646a32aaccac1d6.exe)
+
+running 1 test
+test box_with_hole_convex_edge_count_matches_analytic ... FAILED
+
+failures:
+
+---- box_with_hole_convex_edge_count_matches_analytic stdout ----
+
+thread 'box_with_hole_convex_edge_count_matches_analytic' (95492) panicked at crates\aether-kernel\tests\wp_s3_convexity.rs:93:5:
+assertion `left == right` failed: [analytic] expected 12 convex box edges + 2 convex hole rims = 14 convex edges, got 9. Edges: [(1, 75.39822368615503, 270.0, Convex), (2, 75.39822368615503, 270.0, Convex), (3, 50.0, 180.0, SmoothTangent), (4, 100.0, 270.0, Convex), (5, 50.0, 270.0, Convex), (6, 100.0, 270.0, Convex), (7, 50.0, 90.0, Concave), (8, 80.0, 270.0, Convex), (9, 50.0, 90.0, Concave), (10, 80.0, 90.0, Concave), (11, 80.0, 270.0, Convex), (12, 100.0, 90.0, Concave), (13, 100.0, 270.0, Convex), (14, 80.0, 90.0, Concave), (15, 50.0, 270.0, Convex)]
+  left: 9
+ right: 14
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    box_with_hole_convex_edge_count_matches_analytic
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p aether-kernel --test wp_s3_convexity`

@@ -1,0 +1,364 @@
+#!/usr/bin/env python
+"""Gate-S runner: `python tools/gate_s/run.py --fast [--json out.json]`.
+
+Two budgets:
+  --fast   <= 6 min   : every non-slow case, evaluate + status/volume/representation
+  --full   <= 40 min  : the whole corpus on both builds, exports / STEP stats / MCP /
+                        CLI / roundtrip / performance cases included
+
+The runner owns `aether-app --serve <port>` processes and speaks the shipped HTTP
+and MCP product API only.  See README.md for the case schema, the assertion
+catalogue and the verdict rules.  Results are written to
+docs/evidence/gate_s/report_<mode>.json when --json is given.
+"""
+import argparse
+import json
+import os
+import shutil
+import sys
+import time
+import traceback
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+import coverage as coverage_mod  # noqa: E402
+import driver  # noqa: E402
+import model  # noqa: E402
+
+REPO = driver.REPO
+CASES_DIR = os.path.join(HERE, "cases")
+EVIDENCE_DIR = os.path.join(REPO, "docs", "evidence", "gate_s")
+
+
+def git_head(repo):
+    try:
+        import subprocess
+        out = subprocess.run(["git", "-C", repo, "rev-parse", "HEAD"], stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL, timeout=30)
+        return out.stdout.decode().strip() or None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def git_dirty(repo):
+    try:
+        import subprocess
+        out = subprocess.run(["git", "-C", repo, "status", "--porcelain"], stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL, timeout=30)
+        return bool(out.stdout.strip())
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def occt_version(repo):
+    root = os.environ.get("OCCT_ROOT") or os.path.join(
+        repo, "target", "occt-prebuilt", "occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD")
+    return os.path.basename(root.rstrip("\\/")) if root else None
+
+
+def select_cases(cases, mode, builds, ids):
+    selected = []
+    wanted_builds = {b.strip() for b in builds.split(",") if b.strip()}
+    needles = [n.strip() for n in (ids or "").split(",") if n.strip()]
+    for case in cases:
+        if mode == "fast" and case.get("mode") != "fast":
+            continue
+        case_builds = ["default", "occt"] if case.get("build") == "both" else [case.get("build")]
+        case_builds = [b for b in case_builds if b in wanted_builds]
+        if not case_builds:
+            continue
+        if needles and not any(n in case["id"] for n in needles):
+            continue
+        selected.append((case, case_builds))
+    return selected
+
+
+def case_needs_fresh(case):
+    if case.get("fresh") is not None:
+        return bool(case["fresh"])
+    expect = case.get("expect") or {}
+    return bool(expect.get("no_stale_state"))
+
+
+def run(args):
+    started = time.time()
+    all_cases = model.load_cases(CASES_DIR)
+    if args.list:
+        for case in all_cases:
+            print("%-46s corpus=%s class=%s build=%-7s mode=%-4s kinds=%s regs=%s"
+                  % (case["id"], case.get("corpus"), case.get("class"), case.get("build"),
+                     case.get("mode"), ",".join(sorted({s.get("op") for s in case.get("steps") or []})),
+                     ",".join(case.get("register_ids") or [])))
+        return 0
+    selected = select_cases(all_cases, args.mode, args.builds, args.ids)
+    if args.max_cases:
+        selected = selected[: args.max_cases]
+    if not selected:
+        print("no cases selected", file=sys.stderr)
+        return 2
+    binaries = {
+        "default": args.binary_default or driver.DEFAULT_BINARIES["default"],
+        "occt": args.binary_occt or driver.DEFAULT_BINARIES["occt"],
+    }
+    needed_builds = sorted({b for _, bs in selected for b in bs})
+    binary_info = {}
+    for build in needed_builds:
+        path = binaries[build]
+        if not os.path.isfile(path):
+            print("missing binary for build %r: %s" % (build, path), file=sys.stderr)
+            print("build it first: cargo build -p aether-app "
+                  + ("--features occt" if build == "occt" else ""), file=sys.stderr)
+            return 2
+        binary_info[build] = {
+            "path": os.path.relpath(path, REPO).replace("\\", "/"),
+            "sha256": driver.sha256_file(path),
+            "bytes": os.path.getsize(path),
+            "mtime": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(os.path.getmtime(path))),
+        }
+    log_dir = os.path.join(REPO, "target", "gate_s_logs")
+    os.makedirs(log_dir, exist_ok=True)
+    tmp_dir = os.path.join(REPO, "target", "gate_s_out")
+    os.makedirs(tmp_dir, exist_ok=True)
+    # Snapshot the binaries for the whole run: the shared target/ directory is also
+    # used by other work packages, and a rebuild landing mid-run must never mix two
+    # different kernels inside one report (observed once during WP0.2).
+    run_stamp = time.strftime("%Y%m%d-%H%M%S")
+    snapshot_dir = os.path.join(REPO, "target", "gate_s_bin", "run_" + run_stamp)
+    os.makedirs(snapshot_dir, exist_ok=True)
+    for build in list(binary_info):
+        source_path = binaries[build]
+        snapshot_path = os.path.join(snapshot_dir, "aether-app-%s.exe" % build)
+        shutil.copyfile(source_path, snapshot_path)
+        sha = driver.sha256_file(snapshot_path)
+        binary_info[build]["source_path"] = os.path.relpath(source_path, REPO).replace("\\", "/")
+        binary_info[build]["snapshot_path"] = os.path.relpath(snapshot_path, REPO).replace("\\", "/")
+        binary_info[build]["sha256_source"] = binary_info[build]["sha256"]
+        binary_info[build]["sha256"] = sha
+        binaries[build] = snapshot_path
+
+    servers = {}
+    results = []
+    servers_started = []
+    dirty = {}
+
+    def ensure_server(build, fresh):
+        server = servers.get(build)
+        if server is not None and (server.proc is None or server.proc.poll() is not None):
+            # a crashed server must never poison the following cases
+            try:
+                server.stop()
+            except Exception:  # noqa: BLE001
+                pass
+            servers.pop(build, None)
+            server = None
+        if server is not None and fresh:
+            server.stop()
+            server = None
+        if server is None:
+            port = args.port_base + (0 if build == "default" else 7)
+            for candidate in range(port, port + 60):
+                if driver.port_free(candidate):
+                    port = candidate
+                    break
+            server = driver.Server(build, binaries[build], port, log_dir, args.timeout_scale)
+            server.start()
+            servers[build] = server
+            servers_started.append(build)
+            dirty[build] = False
+        return server
+
+    try:
+        for case, case_builds in selected:
+            for build in case_builds:
+                fresh = case_needs_fresh(case) or dirty.get(build, True)
+                server = None
+                if case.get("kind") == "repo" or all(
+                        step.get("op") in ("repo",) for step in case.get("steps") or []):
+                    server = None
+                    if servers.get(build) is not None:
+                        servers[build].stop()
+                        servers.pop(build, None)
+                else:
+                    try:
+                        server = ensure_server(build, fresh)
+                    except Exception as exc:  # noqa: BLE001 - report infra failure per case
+                        results.append({
+                            "id": case["id"], "build": build, "corpus": case.get("corpus"),
+                            "class": case.get("class"), "verdict": "unknown",
+                            "reason": "server failed to start: %r" % (exc,),
+                            "secs": 0.0, "assertions": [], "register_ids": case.get("register_ids") or [],
+                        })
+                        dirty[build] = True
+                        continue
+                runner = driver.CaseRunner(server, REPO, build, log_dir, args.timeout_scale,
+                                           binary=binaries[build])
+                t0 = time.time()
+                try:
+                    obs = runner.run(case)
+                    verdict = model.judge(case, obs)
+                except Exception as exc:  # noqa: BLE001 - never lose the whole run on one case
+                    obs = {"fatal": "case crashed: %r" % (exc,), "steps": [], "total_secs": time.time() - t0}
+                    verdict = {"verdict": "unknown", "assertions": [],
+                               "reason": "case crashed: %r" % (exc,)}
+                    traceback.print_exc()
+                record = {
+                    "id": case["id"],
+                    "build": build,
+                    "corpus": case.get("corpus"),
+                    "class": case.get("class"),
+                    "kind": case.get("kind"),
+                    "title": case.get("title") or case.get("description"),
+                    "verdict": verdict["verdict"],
+                    "reason": verdict.get("reason"),
+                    "secs": round(obs.get("total_secs", time.time() - t0), 3),
+                    "assertions": verdict.get("assertions") or [],
+                    "register_ids": case.get("register_ids") or [],
+                    "oracle": case.get("oracle"),
+                    "steps": [
+                        {k: v for k, v in step.items()
+                         if k in ("op", "kind", "name", "http", "bytes", "secs", "label",
+                                  "snapshot_count", "error_text", "exit_code", "model")}
+                        for step in (obs.get("steps") or [])
+                    ],
+                }
+                if obs.get("handle"):
+                    record["handle"] = obs["handle"]
+                results.append(record)
+                # state bookkeeping: a successful evaluate replaces snapshots cleanly;
+                # any transport failure forces a fresh server before the next case
+                last_eval = model.last_evaluate(obs)
+                transport_failure = any(
+                    step.get("http") is None and step.get("op") in ("evaluate", "export", "mcp", "http")
+                    for step in (obs.get("steps") or []))
+                if transport_failure:
+                    dirty[build] = True
+                elif last_eval is not None:
+                    code = model.http_status_code(last_eval.get("http"))
+                    dirty[build] = bool(last_eval.get("error_text")) or code is None or not (
+                        200 <= code < 300)
+                print("[%-4s] %-46s %-8s %6.2fs %s"
+                      % (build, case["id"], verdict["verdict"].upper(), record["secs"],
+                         verdict.get("reason") or ""), flush=True)
+    finally:
+        for server in list(servers.values()):
+            try:
+                server.stop()
+            except Exception:  # noqa: BLE001
+                pass
+
+    elapsed = time.time() - started
+    for build, info in binary_info.items():
+        try:
+            after = driver.sha256_file(os.path.join(REPO, info["snapshot_path"]))
+            info["sha256_after_run"] = after
+            info["stable_during_run"] = after == info["sha256"]
+        except OSError:
+            info["sha256_after_run"] = None
+            info["stable_during_run"] = False
+    counts = {"pass": 0, "refused": 0, "lie": 0, "unknown": 0}
+    for record in results:
+        counts[record["verdict"]] = counts.get(record["verdict"], 0) + 1
+    lies = [r for r in results if r["verdict"] == "lie"]
+    lie_s = [r for r in lies if r["class"] == "S"]
+    unknown = [r for r in results if r["verdict"] == "unknown"]
+    used_types = sorted({a["type"] for r in results for a in r["assertions"]})
+    unused_types = [t for t in model.ALL_ASSERTION_TYPES if t not in used_types]
+    total = len(results)
+    report = {
+        "tool": "gate_s",
+        "schema_version": 1,
+        "mode": args.mode,
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "repo_head": git_head(REPO),
+        "repo_head_at_run": git_head(REPO),
+        "tested_source_commit": (args.tested_source_commit or git_head(REPO)),
+        "repo_dirty": git_dirty(REPO),
+        "occt_version": occt_version(REPO),
+        "python": sys.version.split()[0],
+        "binaries": binary_info,
+        "budget_secs": 360 if args.mode == "fast" else 2400,
+        "elapsed_secs": round(elapsed, 2),
+        "budget_ok": elapsed <= (360 if args.mode == "fast" else 2400),
+        "cases_total": total,
+        "counts": counts,
+        "lie_count": counts.get("lie", 0),
+        "lie_count_s": len(lie_s),
+        "fixed_ratio": round(counts.get("pass", 0) / total, 6) if total else None,
+        "resolved_ratio": round((counts.get("pass", 0) + counts.get("refused", 0)) / total, 6) if total else None,
+        "lie_details": [
+            {"id": r["id"], "build": r["build"], "class": r["class"], "corpus": r["corpus"],
+             "reason": r["reason"], "register_ids": r["register_ids"],
+             "failed_assertions": [
+                 {"type": a["type"], "observed": a["observed"], "expected": a["expected"],
+                  "detail": a["detail"]}
+                 for a in r["assertions"] if not a["ok"]],
+             "steps": r["steps"]}
+            for r in lies
+        ],
+        "refused_details": [
+            {"id": r["id"], "build": r["build"], "reason": r["reason"]}
+            for r in results if r["verdict"] == "refused"],
+        "unknown_details": [
+            {"id": r["id"], "build": r["build"], "reason": r["reason"]}
+            for r in unknown],
+        "assertion_types_declared": model.ALL_ASSERTION_TYPES,
+        "assertion_types_used": used_types,
+        "assertion_types_unused": unused_types,
+        "results": results,
+    }
+    if args.json:
+        path = args.json if os.path.isabs(args.json) else os.path.join(REPO, args.json)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(report, fh, indent=1, ensure_ascii=False)
+        print("wrote %s" % os.path.relpath(path, REPO).replace("\\", "/"))
+    if not args.no_coverage:
+        try:
+            cov = coverage_mod.build_coverage(REPO, CASES_DIR)
+            cov_path = os.path.join(EVIDENCE_DIR, "coverage.json")
+            os.makedirs(EVIDENCE_DIR, exist_ok=True)
+            with open(cov_path, "w", encoding="utf-8") as fh:
+                json.dump(cov, fh, indent=1, ensure_ascii=False)
+            print("wrote %s (open registers covered %d/%d)"
+                  % (os.path.relpath(cov_path, REPO).replace("\\", "/"),
+                     cov["covered_open"], cov["open_register_total"]))
+        except Exception as exc:  # noqa: BLE001
+            print("coverage failed: %r" % (exc,), file=sys.stderr)
+    print("")
+    print("Gate-S %s: total=%d pass=%d refused=%d LIE=%d unknown=%d  (S-class LIE=%d)  %.1fs"
+          % (args.mode, total, counts.get("pass", 0), counts.get("refused", 0),
+             counts.get("lie", 0), counts.get("unknown", 0), len(lie_s), elapsed))
+    if unused_types:
+        print("declared-but-unused assertion types: %s" % ", ".join(unused_types))
+    return 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Gate-S acceptance runner (product-entry only)")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--fast", dest="mode", action="store_const", const="fast",
+                       help="fast budget (<=6 min): non-slow cases")
+    group.add_argument("--full", dest="mode", action="store_const", const="full",
+                       help="full budget (<=40 min): all cases, both builds, exports/MCP/CLI")
+    parser.set_defaults(mode="fast")
+    parser.add_argument("--json", help="write the machine-readable report to this path")
+    parser.add_argument("--builds", default="default,occt", help="comma separated builds to run")
+    parser.add_argument("--ids", default="", help="comma separated case-id substrings")
+    parser.add_argument("--max-cases", type=int, default=0, help="stop after N cases (debug)")
+    parser.add_argument("--port-base", type=int, default=18080)
+    parser.add_argument("--timeout-scale", type=float, default=1.0)
+    parser.add_argument("--binary-default", default=None)
+    parser.add_argument("--binary-occt", default=None)
+    parser.add_argument("--tested-source-commit", default=None,
+                        help="commit the binaries were built from; recorded as "
+                             "`tested_source_commit` so a moving HEAD cannot be confused "
+                             "with the measured source")
+    parser.add_argument("--no-coverage", action="store_true")
+    parser.add_argument("--list", action="store_true", help="list cases and exit")
+    args = parser.parse_args(argv)
+    return run(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

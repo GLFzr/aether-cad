@@ -1,0 +1,16 @@
+### grep: request-budget / cancellation symbols in the kernel layer at 0f8e5cc
+
+$ grep -nE 'Instant|Duration|deadline|timeout|budget|cancel' crates/aether-kernel/src/auto_kernel.rs crates/aether-kernel-occt/src/lib.rs
+[grep exit=1 -> 1 means no matches]
+
+$ grep -nE 'pub fn .*(deadline|budget|timeout|cancel)' crates/aether-kernel-occt/src/*.rs
+[grep exit=1 -> 1 means no matches]
+
+### all public inherent methods of OcctKernel at 0f8e5cc:
+110:    pub fn new() -> Self {
+187:    pub fn new() -> Self {
+
+### all inherent (non-trait) public methods of AutoKernel at 0f8e5cc:
+3:    pub fn new() -> Self {
+19:    pub fn fallbacks(&self) -> Vec<FallbackRecord> {
+27:    pub fn backend_of(&self, handle: u64) -> Option<BackendKind> {

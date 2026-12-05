@@ -1,0 +1,199 @@
+# Gate-S acceptance instrument (`tools/gate_s/`)
+
+> Owner: WP0.2 (gate-build) · frozen against `HEAD 0f8e5cc` · see
+> `docs/evidence/plan_audit/GATE_S_SPEC.md` for the original design and
+> `docs/NEXT_ROUND_PLAN_V3.md` §4.1 WP0.2 for the deliverable contract.
+
+Gate-S turns "we fixed 90%" into one measurement. It drives the **shipped
+product entry points only** (HTTP `/api/*`, MCP `/api/mcp` JSON-RPC, and the
+`aether-app` CLI binary) and classifies every case into four buckets:
+
+```
+pass     behaviour is correct against an independent oracle
+refused  the product explicitly refused a capability it does not have, with a reason
+lie      the product answered "success" but returned a wrong / empty / stale artefact
+unknown  timeout, crash, absent entry point or otherwise undecidable (fail-closed)
+```
+
+Hard gate: `lie == 0` on S-class cases. Ratios are reported separately:
+`fixed_ratio = pass/total` and `resolved_ratio = (pass+refused)/total`.
+
+No solver/kernel API is imported. `python tools/gate_s/run.py --fast` returns a
+JSON report with a concrete `lie_count`; `--full` adds exports, STEP/STL
+oracles, MCP/CLI probes, performance and both-build comparison.
+
+Each run copies the used binaries into `target/gate_s_bin/run_<timestamp>/` and
+re-hashes them after the run (`binaries.sha256_after_run`,
+`stable_during_run`): the shared `target/` directory is rebuilt by other work
+packages, and a kernel swap landing mid-run must never be mixed into one
+report. Use `--tested-source-commit <sha>` to pin the commit the binaries were
+built from when `git HEAD` has moved on; the report records both
+`tested_source_commit` and `repo_head_at_run`.
+
+Reproducing the frozen 0f8e5cc baseline (binaries preserved under
+`target/gate_s_bin/0f8e5cc/`, untracked):
+
+```
+python tools/gate_s/run.py --fast   --tested-source-commit 0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69   --binary-default target/gate_s_bin/0f8e5cc/aether-app-default.exe   --binary-occt    target/gate_s_bin/0f8e5cc/aether-app-occt.exe   --json docs/evidence/gate_s/report_baseline.json
+```
+
+If those copies are lost, rebuild the same commit in a detached worktree with
+`cargo build -j 1 -p aether-app` (+`--features occt`) and pass the result via
+`--binary-default/--binary-occt`.
+
+## Layout
+
+| path | purpose |
+|---|---|
+| `run.py` | runner: `--fast` (<=6 min) / `--full` (<=40 min), both builds, JSON report |
+| `driver.py` | owned `aether-app --serve` processes, HTTP/MCP/CLI transport, handle-count probe |
+| `model.py` | case schema, 35 atomic assertion types, shipped-byte parsers (STEP/STL/DXF/SVG), verdict classifier |
+| `gen_cases.py` | generator for all three corpora (Corpus-A mechanically from `matrix.json`) |
+| `cases/a_matrix.json` | Corpus-A: 66 cases = `matrix.json` 66 rows (33 scenarios x 2 builds) |
+| `cases/b_delivery.json` | Corpus-B: 28 cases = the 10 grading dimensions A–J of `INDUSTRIAL_CHALLENGE.md` |
+| `cases/c_honesty.json` | Corpus-C: 71 cases = 24 silent errors + 3 known S lies + 5 LEAD_PROBES + 39 audit/capability probes (165 cases in total) |
+| `coverage.py` | register coverage self-check -> `docs/evidence/gate_s/coverage.json` |
+| `proven_red.py` | run one case at an arbitrary commit -> exit code + output summary JSON |
+| `cases/` is generated | `python tools/gate_s/gen_cases.py` rewrites the three JSON files |
+
+## Case schema
+
+```json
+{
+  "id": "A-S6b-default",
+  "corpus": "A", "class": "A", "build": "default", "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+    {"op": "evaluate", "model": "docs/evidence/deep_test/models/s06b_manifold_ref.aether"},
+    {"op": "export", "kind": "stp"}
+  ],
+  "expect": {
+    "http": 200,
+    "error_empty": true,
+    "watertight": true,
+    "volume_expect": 886642.1113068106,
+    "volume_rel_tol": 1e-6,
+    "representation": "honest",
+    "schema": "AP242"
+  },
+  "register_ids": ["A04", "A06"],
+  "oracle": "matrix.json expected_master (z-slab integration)",
+  "title": "..."
+}
+```
+
+Step ops: `evaluate` (`model` or inline `source`, optional `source_pad`,
+`source_from_mcp`), `export` (kind), `mcp` (name/arguments), `http`
+(method/path/body), `snapshot` (index), `cli` (args). `repo`-kind cases assert
+shipped-ledger facts (docs/CI/assets) and need no server.
+
+`mode` is the minimum budget that runs the case; `build` is `default`, `occt`
+or `both`. A case is `must_fail: true` when the expectation is a refusal.
+
+## Atomic assertion types (35 executable)
+
+The Gate-S spec lists 13 keys; `volume_rel_tol` is the tolerance parameter of
+`volume_expect`, so 12 are standalone checks. WP0.2 required "13 -> 20"; we
+implement all 12 + all 12 planned additions + 11 audit helpers, i.e. **35
+executable assertion types**:
+
+| # | type | oracle / semantics |
+|---|---|---|
+| 1 | `http` | status code (int / `2xx` / `4xx` / `5xx`; `{step, value}` selector) |
+| 2 | `error_empty` | `/api/evaluate` must not carry `evaluation.error` |
+| 3 | `volume_expect` + `volume_rel_tol` | last snapshot volume (or `volume_selector: {step_index, field}`) vs independent oracle |
+| 4 | `bbox_tol_mm` | bbox min/max vs closed form |
+| 5 | `representation` | STEP `MANIFOLD_SOLID_BREP` / `FACETED_BREP` / `honest` (= MANIFOLD or an explicit `degraded` flag) |
+| 6 | `schema` | STEP `FILE_SCHEMA` must contain `AP242` |
+| 7 | `export_bytes_gt` | export payload size |
+| 8 | `roundtrip_rel_tol` | reported volume vs divergence integral of the shipped STL (STEP re-import becomes the oracle once M04 exists) |
+| 9 | `shell_count_equals_solids` | `CLOSED_SHELL` count (one per disjoint solid) |
+| 10 | `no_stale_state` | a failed evaluate must return zero snapshots |
+| 11 | `status_on_failure` | failure must be a non-2xx with a reason (S04/WP-S1) |
+| 12 | `elapsed_lt_s` | wall-clock budget |
+| 13 | `degraded` | lossy/simplified results must carry `degraded:true` (+reason) |
+| 14 | `error_text` | error message must be non-empty / contain a cause |
+| 15 | `angle` | draft angle measured from the shipped STL geometry (`draft_deg`) |
+| 16 | `edge_count` | snapshot edge/face census or convex-edge census |
+| 17 | `mass` | mass/density product export |
+| 18 | `inertia` | inertia tensor product export |
+| 19 | `bom_rows` | BOM product export |
+| 20 | `interference_volume` | injected-overlap model final volume vs analytic |
+| 21 | `min_distance` | solid-to-solid minimum distance product entry |
+| 22 | `drawing_dim_count` | 2D delivery DXF entity census (`DIMENSION` or chosen field) |
+| 23 | `handle_count` | OS handle count of the server process around repeated OCCT rebuilds |
+| 24 | `channel_available` | export/MCP channel must be non-empty **or** fail loudly with a reason (never `200 + 0 bytes`) |
+| 25 | `watertight` | snapshot `is_watertight` |
+| 26 | `violation_count` | DFM/DRC verdict census |
+| 27 | `audit_issue_count` | geometry-health verdict census |
+| 28 | `face_id_stable` | TNP: face ids survive a parameter change |
+| 29 | `step_contains` | required STEP entities / substrings |
+| 30 | `mcp_supported` | MCP `supported` flag, and refusals must carry a reason |
+| 31 | `repo_check` | D-class ledger/doc facts (`exists`/`contains`/`not_contains`/`test_ledger`) |
+| 32 | `volume_upper_bound` | one-sided oracle (a subtractive feature must not add material) |
+| 33 | `volume_lower_bound` | one-sided oracle |
+| 34 | `cli_ok` | CLI exit code + stdout marker |
+| 35 | `empty_result_not_exportable` | an evaluation that yields an empty solid must not export a file |
+
+## Verdict rules (the exact classifier)
+
+* **pass** – every assertion in `expect` holds.
+* **refused** – positive case where at least one assertion fails **and** the
+  product itself explicitly refused with a reason: HTTP 4xx/5xx (with a body),
+  export 501 with reason, or MCP `supported:false` + `reason`/`hint`.
+* **lie** – positive case where the product returned a 2xx "success" and an
+  expectation failed (wrong value, empty payload, stale snapshot, missing
+  degraded flag), **or** `must_fail` case where the request returned 2xx.
+  A `must_fail` request that answers 200 with the error hidden in the body is
+  still a **lie** at the protocol level (register S04 / WP-S1 requires non-2xx).
+* **unknown** – timeout/crash, a capability with no product entry point at all
+  (fail-closed), or a `repo`/asset check whose absence cannot be attributed to a
+  success claim (`absent_is_unknown`).
+
+## Budgets
+
+* `--fast`: every non-slow case, both builds; measured **94–118 s** on HEAD
+  (budget 360 s). Slow scale cases (`S16b/c/d/g/h`, housing/asm models, CLI
+  builder, 48-hole performance) are `mode:"full"` and are reported as not run.
+* `--full`: whole corpus on both builds; measured **~737 s** (budget 2400 s).
+  The report records `elapsed_secs` and `budget_ok` from the run.
+
+## Register coverage
+
+`coverage.py` (also invoked by `run.py`) writes
+`docs/evidence/gate_s/coverage.json`. Denominator rule (written into the JSON):
+
+* `register.json` has 72 rows = **63 `open`** + 9 `fixed_in_15A`;
+* M1 coverage denominator = the 63 open rows; every open row must be referenced
+  by `>= 1` case's `register_ids`;
+* the 9 fixed rows are excluded from the denominator and listed separately;
+* uncovered rows (if any) are listed with a reason, never hidden.
+
+## proven-red
+
+```
+python tools/gate_s/proven_red.py --commit 0f8e5cc --case S1-export-igs-empty
+```
+
+Runs the case against a product binary built **from that commit** (a detached
+`git worktree` + cold `cargo build -j 1` when the commit is not the clean
+current HEAD), then writes `docs/evidence/gate_s/proven_red_<case>.json` with
+the binary sha256, observed steps, failed assertions and a one-line
+`output_summary`. Exit codes: `0` green (not proven-red), `1` red (proven-red
+recorded), `2` collector failure. The collector never edits source, never
+commits and never touches the main worktree.
+
+## Known limitations (honest)
+
+* **STEP re-import is UNKNOWN**: no import product entry exists (M04), so
+  `roundtrip_rel_tol` uses the shipped ASCII STL as the second geometry channel
+  until WP-D5 lands. Cases that specifically demand STEP re-import are recorded
+  as absent/UNKNOWN rather than passed.
+* **`handle_count`** measures the OS handle count of the server process; it can
+  capture OS-level leaks but not Rust-side object leaks inside the OCCT bridge.
+* **`repo_check`** cases assert shipped facts (test ledger line count, README
+  claims, CI/assets) – they cannot prove runtime behaviour on another OS.
+* Fast mode skips `mode:"full"` cases (scale/CLI/housing/asm). The report lists
+  exactly which cases ran.
+* The instrument is frozen against `0f8e5cc`; changing an assertion or tolerance
+  requires a `case_change_record` (GATE_S_SPEC §4) and a new baseline.

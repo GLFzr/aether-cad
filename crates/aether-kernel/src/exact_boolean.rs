@@ -3162,17 +3162,12 @@ pub fn extrude_polygon_exact(
     for (i, p) in ordered.iter().enumerate() {
         let p_prev = ordered[(i + n - 1) % n];
         let p_next = ordered[(i + 1) % n];
-        let e1 = Vector2::new(p[0] - p_prev[0], p[1] - p_prev[1]);
-        let e2 = Vector2::new(p_next[0] - p[0], p_next[1] - p[1]);
-        let out1 = Vector2::new(e1.y, -e1.x);
-        let out2 = Vector2::new(e2.y, -e2.x);
-        let bis = (out1.try_normalize(1e-12).unwrap_or_default() + out2.try_normalize(1e-12).unwrap_or_default())
-            .try_normalize(1e-12)
-            .unwrap_or_default();
+        // A01: same face-normal inset as `extrude_polygon_brep`; the exact B-Rep copy and the
+        // visual B-Rep copy must agree or the exact/STEP path stays at the old sqrt(2) angle.
+        let inset = crate::exact_features::inset_polygon_vertex_by_face_normals(*p, p_prev, p_next, draft_offset);
 
         let b = Point3::from(orig + x * p[0] + y * p[1]);
-        let t =
-            Point3::from(orig + x * (p[0] - bis.x * draft_offset) + y * (p[1] - bis.y * draft_offset) + z * distance);
+        let t = Point3::from(orig + x * inset[0] + y * inset[1] + z * distance);
         vertices.insert(
             (i + 1) as u32,
             TopoVertex {

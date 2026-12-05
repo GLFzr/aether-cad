@@ -1,0 +1,41 @@
+   Compiling safe_arch v0.7.4
+   Compiling wide v0.7.33
+   Compiling num-complex v0.4.6
+   Compiling syn v2.0.119
+   Compiling nalgebra-macros v0.2.2
+   Compiling simba v0.9.1
+   Compiling nalgebra v0.33.3
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-S3\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S3\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 29s
+     Running tests\wp_s3_convexity.rs (G:/newcad/target/wt/WP-S3\debug\deps\wp_s3_convexity-b3ec98af0206e4e4.exe)
+
+running 2 tests
+test two_backends_convexity_agree ... FAILED
+test box_with_hole_convex_edge_count_matches_analytic ... FAILED
+
+failures:
+
+---- two_backends_convexity_agree stdout ----
+
+thread 'two_backends_convexity_agree' (115020) panicked at crates\aether-kernel\tests\wp_s3_convexity.rs:93:5:
+assertion `left == right` failed: [analytic] expected 12 convex box edges + 2 convex hole rims = 14 convex edges, got 9. Edges: [(1, 75.39822368615503, 270.0, Convex), (2, 75.39822368615503, 270.0, Convex), (3, 50.0, 180.0, SmoothTangent), (4, 100.0, 270.0, Convex), (5, 50.0, 270.0, Convex), (6, 100.0, 270.0, Convex), (7, 50.0, 90.0, Concave), (8, 80.0, 270.0, Convex), (9, 50.0, 90.0, Concave), (10, 80.0, 90.0, Concave), (11, 80.0, 270.0, Convex), (12, 100.0, 90.0, Concave), (13, 100.0, 270.0, Convex), (14, 80.0, 90.0, Concave), (15, 50.0, 270.0, Convex)]
+  left: 9
+ right: 14
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- box_with_hole_convex_edge_count_matches_analytic stdout ----
+
+thread 'box_with_hole_convex_edge_count_matches_analytic' (113200) panicked at crates\aether-kernel\tests\wp_s3_convexity.rs:93:5:
+assertion `left == right` failed: [analytic] expected 12 convex box edges + 2 convex hole rims = 14 convex edges, got 9. Edges: [(1, 75.39822368615503, 270.0, Convex), (2, 75.39822368615503, 270.0, Convex), (3, 50.0, 180.0, SmoothTangent), (4, 100.0, 270.0, Convex), (5, 50.0, 270.0, Convex), (6, 100.0, 270.0, Convex), (7, 50.0, 90.0, Concave), (8, 80.0, 270.0, Convex), (9, 50.0, 90.0, Concave), (10, 80.0, 90.0, Concave), (11, 80.0, 270.0, Convex), (12, 100.0, 90.0, Concave), (13, 100.0, 270.0, Convex), (14, 80.0, 90.0, Concave), (15, 50.0, 270.0, Convex)]
+  left: 9
+ right: 14
+
+
+failures:
+    box_with_hole_convex_edge_count_matches_analytic
+    two_backends_convexity_agree
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p aether-kernel --test wp_s3_convexity`
