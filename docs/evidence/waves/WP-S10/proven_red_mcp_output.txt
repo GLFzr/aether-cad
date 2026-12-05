@@ -1,0 +1,182 @@
+   Compiling unicode-ident v1.0.27
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling syn v2.0.119
+   Compiling syn v3.0.10
+   Compiling libm v0.2.16
+   Compiling windows-link v0.2.1
+   Compiling num-traits v0.2.19
+   Compiling bytemuck_derive v1.12.1
+   Compiling bytemuck v1.25.2
+   Compiling cfg_aliases v0.2.2
+   Compiling log v0.4.35
+   Compiling foldhash v0.2.0
+   Compiling equivalent v1.0.3
+   Compiling thiserror v2.0.21
+   Compiling hashbrown v0.17.2
+   Compiling windows-result v0.4.1
+   Compiling windows-strings v0.5.1
+   Compiling serde_derive v1.0.229
+   Compiling thiserror-impl v2.0.21
+   Compiling windows-implement v0.60.2
+   Compiling windows-interface v0.59.3
+   Compiling khronos_api v3.1.0
+   Compiling windows-core v0.62.2
+   Compiling serde v1.0.229
+   Compiling indexmap v2.14.2
+   Compiling bitflags v2.13.2
+   Compiling unicode-width v0.1.14
+   Compiling rustc-hash v1.1.0
+   Compiling zerocopy v0.8.66
+   Compiling safe_arch v0.7.4
+   Compiling zerocopy-derive v0.8.66
+   Compiling xml-rs v0.8.29
+   Compiling gl_generator v0.14.0
+   Compiling wide v0.7.33
+   Compiling naga-types v30.0.2
+   Compiling num-complex v0.4.6
+   Compiling naga v30.0.2
+   Compiling approx v0.5.1
+   Compiling num-integer v0.1.47
+   Compiling windows-threading v0.2.1
+   Compiling libloading v0.8.9
+   Compiling libc v0.2.191
+   Compiling bit-vec v0.9.1
+   Compiling parking_lot_core v0.9.12
+   Compiling ash v0.38.0+1.3.281
+   Compiling bit-set v0.10.0
+   Compiling windows-future v0.3.2
+   Compiling num-rational v0.4.2
+   Compiling simba v0.9.1
+   Compiling half v2.7.1
+   Compiling glutin_wgl_sys v0.6.1
+   Compiling codespan-reporting v0.13.1
+   Compiling spirv v0.4.0+sdk-1.4.341.0
+   Compiling windows-numerics v0.3.1
+   Compiling windows-collections v0.3.2
+   Compiling nalgebra-macros v0.2.2
+   Compiling scopeguard v1.2.0
+   Compiling crossbeam-utils v0.8.23
+   Compiling raw-window-handle v0.6.2
+   Compiling khronos-egl v6.0.0
+   Compiling once_cell v1.21.4
+   Compiling arrayvec v0.7.9
+   Compiling smallvec v1.16.6
+   Compiling allocator-api2 v0.2.22
+   Compiling static_assertions v1.1.0
+   Compiling wgpu-types v30.0.2
+   Compiling hashbrown v0.16.1
+   Compiling nalgebra v0.33.3
+   Compiling lock_api v0.4.14
+   Compiling windows v0.62.2
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-S10-baseline\crates\aether-contracts)
+   Compiling wgpu-hal v30.0.2
+   Compiling crossbeam-epoch v0.9.21
+   Compiling simd-adler32 v0.3.10
+   Compiling presser v0.3.1
+   Compiling gpu-allocator v0.28.0
+   Compiling parking_lot v0.12.5
+   Compiling wgpu-naga-bridge v30.0.2
+   Compiling ordered-float v5.5.1
+   Compiling windows-sys v0.61.2
+   Compiling renderdoc-sys v1.1.0
+   Compiling adler2 v2.0.1
+   Compiling crossbeam-deque v0.8.8
+   Compiling profiling v1.0.18
+   Compiling range-alloc v0.1.5
+   Compiling glow v0.17.0
+   Compiling winapi-util v0.1.11
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-S10-baseline\crates\aether-math)
+   Compiling wgpu-core v30.0.2
+   Compiling thiserror v1.0.69
+   Compiling litrs v1.1.0
+   Compiling rayon-core v1.13.0
+   Compiling document-features v0.2.12
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S10-baseline\crates\aether-kernel)
+   Compiling termcolor v1.4.1
+   Compiling wgpu-core-deps-windows-linux-android v30.0.2
+   Compiling miniz_oxide v0.9.1
+   Compiling wgpu v30.0.2
+   Compiling thiserror-impl v1.0.69
+   Compiling bit-vec v0.6.3
+   Compiling bit-set v0.5.3
+   Compiling flate2 v1.1.11
+   Compiling codespan-reporting v0.11.1
+   Compiling miniz_oxide v0.8.9
+   Compiling fdeflate v0.3.7
+   Compiling unicode-xid v0.2.6
+   Compiling bitflags v1.3.2
+   Compiling either v1.19.0
+   Compiling hexf-parse v0.2.1
+   Compiling naga v0.19.2
+   Compiling rayon v1.12.0
+   Compiling png v0.17.16
+   Compiling aether-render v0.1.0 (G:\newcad\.worktrees\WP-S10-baseline\crates\aether-render)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S10-baseline\crates\aether-lang)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-S10-baseline\crates\aether-assembly)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-S10-baseline\crates\aether-decompiler)
+   Compiling base64 v0.22.1
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-S10-baseline\crates\aether-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 56s
+     Running tests\wp_s10_mcp_decompile.rs (G:/newcad/target/wt/WP-S10-baseline\debug\deps\wp_s10_mcp_decompile-34e7d3203388a978.exe)
+
+running 2 tests
+{
+  "content": [
+    {
+      "text": "Recognised 2 feature(s) from the active B-Rep snapshot and emitted .aether DSL.",
+      "type": "text"
+    }
+  ],
+  "dsl": "// Decompiled from STEP B-Rep via AETHER AAG Engine\n@param(group = \"Base\", min = 10mm, max = 500mm)\nparam base_length = 35.000mm;\n@param(group = \"Base\", min = 10mm, max = 500mm)\nparam base_width = 35.000mm;\n@param(group = \"Base\", min = 1mm, max = 200mm)\nparam base_height = 155.000mm;\n@param(group = \"Finishing\", min = 0.2mm, max = 25mm)\nparam edge_fillet_r_1 = 13.750mm;\n\nlet shaft = box(dx = base_length, dy = base_width, dz = base_height)\n    |> fillet(target = edges(convex && axis_max(+Z)), radius = edge_fillet_r_1)\n;\n",
+  "part_name": "shaft",
+  "recognized_feature_count": 2,
+  "source": "kernel",
+  "source_edge_count": 31,
+  "source_face_count": 19,
+  "source_step_index": 14,
+  "status": "ok",
+  "supported": true,
+  "tool": "aether_decompile_step_to_dsl"
+}
+
+thread 'mcp_decompile_reports_lossy' (26896) panicked at crates\aether-mcp\tests\wp_s10_mcp_decompile.rs:47:5:
+assertion `left == right` failed: a +48.96% rebuild must be reported as lossy: {"content":[{"text":"Recognised 2 feature(s) from the active B-Rep snapshot and emitted .aether DSL.","type":"text"}],"dsl":"// Decompiled from STEP B-Rep via AETHER AAG Engine\n@param(group = \"Base\", min = 10mm, max = 500mm)\nparam base_length = 35.000mm;\n@param(group = \"Base\", min = 10mm, max = 500mm)\nparam base_width = 35.000mm;\n@param(group = \"Base\", min = 1mm, max = 200mm)\nparam base_height = 155.000mm;\n@param(group = \"Finishing\", min = 0.2mm, max = 25mm)\nparam edge_fillet_r_1 = 13.750mm;\n\nlet shaft = box(dx = base_length, dy = base_width, dz = base_height)\n    |> fillet(target = edges(convex && axis_max(+Z)), radius = edge_fillet_r_1)\n;\n","part_name":"shaft","recognized_feature_count":2,"source":"kernel","source_edge_count":31,"source_face_count":19,"source_step_index":14,"status":"ok","supported":true,"tool":"aether_decompile_step_to_dsl"}
+  left: Null
+ right: true
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test mcp_decompile_reports_lossy ... FAILED
+{
+  "content": [
+    {
+      "text": "Recognised 6 feature(s) from the active B-Rep snapshot and emitted .aether DSL.",
+      "type": "text"
+    }
+  ],
+  "dsl": "// Decompiled from STEP B-Rep via AETHER AAG Engine\n@param(group = \"Base\", min = 10mm, max = 500mm)\nparam base_length = 200.000mm;\n@param(group = \"Base\", min = 10mm, max = 500mm)\nparam base_width = 150.000mm;\n@param(group = \"Base\", min = 1mm, max = 200mm)\nparam base_height = 25.000mm;\n@param(group = \"Pattern\", min = 10mm, max = 300mm)\nparam pcd_diameter_1 = 222.036mm;\n@param(group = \"Pattern\", min = 1mm, max = 50mm)\nparam hole_diam_1 = 11.000mm;\n@param(group = \"Hole\", min = 1mm, max = 100mm)\nparam hole_diam_1 = 36.000mm;\n@param(group = \"Hole\", min = 1mm, max = 100mm)\nparam hole_diam_2 = 36.000mm;\n@param(group = \"Hole\", min = 1mm, max = 100mm)\nparam hole_diam_3 = 10.000mm;\n@param(group = \"Hole\", min = 1mm, max = 100mm)\nparam hole_diam_4 = 10.000mm;\n\nlet bracket = box(dx = base_length, dy = base_width, dz = base_height)\n    |> pattern_circular(count = 4, pcd = pcd_diameter_1, hole_diam = hole_diam_1, center = [100.000mm, 75.000mm, 10.000mm], depth = 15.000mm)\n    |> drill_hole(center = [55.000mm, 25.000mm, 12.500mm], diameter = hole_diam_1, depth = 25.000mm)\n    |> drill_hole(center = [55.000mm, 125.000mm, 12.500mm], diameter = hole_diam_2, depth = 25.000mm)\n    |> drill_hole(center = [150.000mm, 120.000mm, 7.500mm], diameter = hole_diam_3, depth = 15.000mm)\n    |> drill_hole(center = [150.000mm, 30.000mm, 7.500mm], diameter = hole_diam_4, depth = 15.000mm)\n;\n",
+  "part_name": "bracket",
+  "recognized_feature_count": 6,
+  "source": "kernel",
+  "source_edge_count": 54,
+  "source_face_count": 21,
+  "source_step_index": 14,
+  "status": "ok",
+  "supported": true,
+  "tool": "aether_decompile_step_to_dsl"
+}
+
+thread 'mcp_decompile_duplicate_params_is_refused' (65308) panicked at crates\aether-mcp\tests\wp_s10_mcp_decompile.rs:85:5:
+assertion `left == right` failed: the bracket cannot be decompiled soundly, so no success may be fabricated: {"content":[{"text":"Recognised 6 feature(s) from the active B-Rep snapshot and emitted .aether DSL.","type":"text"}],"dsl":"// Decompiled from STEP B-Rep via AETHER AAG Engine\n@param(group = \"Base\", min = 10mm, max = 500mm)\nparam base_length = 200.000mm;\n@param(group = \"Base\", min = 10mm, max = 500mm)\nparam base_width = 150.000mm;\n@param(group = \"Base\", min = 1mm, max = 200mm)\nparam base_height = 25.000mm;\n@param(group = \"Pattern\", min = 10mm, max = 300mm)\nparam pcd_diameter_1 = 222.036mm;\n@param(group = \"Pattern\", min = 1mm, max = 50mm)\nparam hole_diam_1 = 11.000mm;\n@param(group = \"Hole\", min = 1mm, max = 100mm)\nparam hole_diam_1 = 36.000mm;\n@param(group = \"Hole\", min = 1mm, max = 100mm)\nparam hole_diam_2 = 36.000mm;\n@param(group = \"Hole\", min = 1mm, max = 100mm)\nparam hole_diam_3 = 10.000mm;\n@param(group = \"Hole\", min = 1mm, max = 100mm)\nparam hole_diam_4 = 10.000mm;\n\nlet bracket = box(dx = base_length, dy = base_width, dz = base_height)\n    |> pattern_circular(count = 4, pcd = pcd_diameter_1, hole_diam = hole_diam_1, center = [100.000mm, 75.000mm, 10.000mm], depth = 15.000mm)\n    |> drill_hole(center = [55.000mm, 25.000mm, 12.500mm], diameter = hole_diam_1, depth = 25.000mm)\n    |> drill_hole(center = [55.000mm, 125.000mm, 12.500mm], diameter = hole_diam_2, depth = 25.000mm)\n    |> drill_hole(center = [150.000mm, 120.000mm, 7.500mm], diameter = hole_diam_3, depth = 15.000mm)\n    |> drill_hole(center = [150.000mm, 30.000mm, 7.500mm], diameter = hole_diam_4, depth = 15.000mm)\n;\n","part_name":"bracket","recognized_feature_count":6,"source":"kernel","source_edge_count":54,"source_face_count":21,"source_step_index":14,"status":"ok","supported":true,"tool":"aether_decompile_step_to_dsl"}
+  left: Bool(true)
+ right: false
+test mcp_decompile_duplicate_params_is_refused ... FAILED
+
+failures:
+
+failures:
+    mcp_decompile_duplicate_params_is_refused
+    mcp_decompile_reports_lossy
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+error: test failed, to rerun pass `-p aether-mcp --test wp_s10_mcp_decompile`

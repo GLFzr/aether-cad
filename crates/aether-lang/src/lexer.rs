@@ -100,7 +100,7 @@ pub fn tokenize(src: &str) -> Result<Vec<Token>, String> {
             while i < bytes.len() && bytes[i].is_ascii_alphabetic() {
                 advance(&mut i, &mut line, &mut col, 1);
             }
-            let unit = parse_unit_suffix(&src[unit_start..i]);
+            let unit = parse_unit_suffix(&src[unit_start..i]).map_err(|e| format!("{e} at line {}", start_line))?;
             tokens.push(Token {
                 kind: TokenKind::Tolerance { value: val, unit },
                 lexeme: src[start_byte..i].to_string(),
@@ -158,7 +158,7 @@ pub fn tokenize(src: &str) -> Result<Vec<Token>, String> {
             while i < bytes.len() && bytes[i].is_ascii_alphabetic() {
                 advance(&mut i, &mut line, &mut col, 1);
             }
-            let unit = parse_unit_suffix(&src[unit_start..i]);
+            let unit = parse_unit_suffix(&src[unit_start..i]).map_err(|e| format!("{e} at line {}", start_line))?;
             tokens.push(Token {
                 kind: TokenKind::Number { value: val, unit },
                 lexeme: src[start_byte..i].to_string(),
@@ -245,6 +245,17 @@ pub fn tokenize(src: &str) -> Result<Vec<Token>, String> {
             b'[' => TokenKind::LBracket,
             b']' => TokenKind::RBracket,
             other => {
+                // S08: identifiers must be ASCII. A non-ASCII character outside a comment or
+                // string used to surface as a generic "Unexpected character" with a raw byte;
+                // report the actual character and the ASCII-only rule instead.
+                if other >= 0x80 {
+                    let ch = src[start_byte..].chars().next().unwrap_or('\u{FFFD}');
+                    return Err(format!(
+                        "Identifiers must be ASCII: unexpected non-ASCII character '{ch}' (U+{:04X}) at {}:{}; \
+                         use ASCII letters, digits and underscores",
+                        ch as u32, start_line, start_col
+                    ));
+                }
                 return Err(format!(
                     "Unexpected character '{}' at {}:{}",
                     other as char, start_line, start_col
@@ -281,16 +292,25 @@ pub fn tokenize(src: &str) -> Result<Vec<Token>, String> {
     Ok(tokens)
 }
 
-fn parse_unit_suffix(s: &str) -> PhysicalUnit {
+/// Map a numeric literal's unit suffix onto a contract unit.
+///
+/// S08: an unknown suffix used to fall through to `Dimensionless`, which the evaluator
+/// then treated as millimetres — a silent unit conversion. Only the explicitly supported
+/// suffixes are accepted; an empty suffix stays dimensionless (plain numbers are legal).
+fn parse_unit_suffix(s: &str) -> Result<PhysicalUnit, String> {
     match s {
-        "mm" => PhysicalUnit::Millimeter,
-        "cm" => PhysicalUnit::Centimeter,
-        "m" => PhysicalUnit::Meter,
-        "in" => PhysicalUnit::Inch,
-        "deg" => PhysicalUnit::Degree,
-        "rad" => PhysicalUnit::Radian,
-        "N" => PhysicalUnit::Newton,
-        "MPa" => PhysicalUnit::MegaPascal,
-        _ => PhysicalUnit::Dimensionless,
+        "" => Ok(PhysicalUnit::Dimensionless),
+        "mm" => Ok(PhysicalUnit::Millimeter),
+        "cm" => Ok(PhysicalUnit::Centimeter),
+        "m" => Ok(PhysicalUnit::Meter),
+        "in" => Ok(PhysicalUnit::Inch),
+        "deg" => Ok(PhysicalUnit::Degree),
+        "rad" => Ok(PhysicalUnit::Radian),
+        "N" => Ok(PhysicalUnit::Newton),
+        "MPa" => Ok(PhysicalUnit::MegaPascal),
+        other => Err(format!(
+            "Unknown unit suffix '{other}': supported units are mm, cm, m, in, deg, rad, N, MPa \
+             (numbers without a suffix are dimensionless); refusing to silently treat '{other}' as millimetres"
+        )),
     }
 }

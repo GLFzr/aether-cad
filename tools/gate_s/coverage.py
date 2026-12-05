@@ -33,9 +33,15 @@ def build_coverage(repo, cases_dir):
         register = json.load(fh)
     cases = model.load_cases(cases_dir)
     referenced = {}
+    fast_refs = {}
+    full_refs = {}
     for case in cases:
         for rid in case.get("register_ids") or []:
             referenced.setdefault(rid, []).append(case["id"])
+            if case.get("mode") == "fast":
+                fast_refs.setdefault(rid, []).append(case["id"])
+            else:
+                full_refs.setdefault(rid, []).append(case["id"])
     by_status = {"open": [], "fixed_in_15A": [], "other": []}
     for row in register:
         status = row.get("status_now", "other")
@@ -84,6 +90,21 @@ def build_coverage(repo, cases_dir):
         "fixed_in_15A_referenced": [row["id"] for row in fixed_covered],
         "fixed_in_15A_total": len(fixed),
         "unknown_register_refs": unknown_refs,
+        "mode_aware_coverage": {
+            "note": "v2 (REVIEW §④-8): the aggregate 63/63 above is *reference* "
+                    "coverage only. Fast mode can only execute cases whose mode is "
+                    "'fast'; this block reports how many open registers are referenced "
+                    "by at least one fast case, so id-only coverage of full-only cases "
+                    "cannot be mistaken for fast executable coverage.",
+            "covered_open_fast": len([row for row in open_rows
+                                      if row["id"] in fast_refs]),
+            "covered_open_full": len([row for row in open_rows
+                                      if row["id"] in full_refs]),
+            "open_registers_full_only": sorted(
+                [row["id"] for row in open_rows
+                 if row["id"] in full_refs and row["id"] not in fast_refs]),
+            "fast_referencing_cases": {rid: ids for rid, ids in sorted(fast_refs.items())},
+        },
         "by_class": by_class,
         "cases_total": len(cases),
         "cases_by_corpus": case_corpus,

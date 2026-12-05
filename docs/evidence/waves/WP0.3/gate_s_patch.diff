@@ -1,0 +1,104 @@
+diff --git a/tools/gate_s/model.py b/tools/gate_s/model.py
+index 8dbc817..2ed3be8 100644
+--- a/tools/gate_s/model.py
++++ b/tools/gate_s/model.py
+@@ -63,6 +63,9 @@ AUDIT_ADDITIONS = [
+     "volume_lower_bound",
+     "cli_ok",
+     "empty_result_not_exportable",
++    # WP0.3 (D01/D17): the export bundle's *reported* schema vs the FILE_SCHEMA the shipped bytes
++    # declare. Added by WP0.3 as an additive assertion type; no existing case uses it.
++    "bundle_schema_matches_file",
+ ]
+ # `volume_rel_tol` is the tolerance parameter of the `volume_expect` check (GATE_S_SPEC §2
+ # lists it next to volume_expect); it is not a standalone executable assertion.
+@@ -576,6 +579,81 @@ def check_schema(case, obs, spec):
+     return _outcome(ok, got, allowed, "STEP FILE_SCHEMA honesty")
+ 
+ 
++def _schema_class(schema_text):
++    """Classify one declared FILE_SCHEMA the way contract D17's `StepSchema` does.
++
++    Returns "AP242" / "AP214" / "AP203", or the verbatim declaration for anything else.
++    """
++    text = (schema_text or "").strip()
++    upper = text.upper()
++    if "AP242" in upper:
++        return "AP242"
++    if "AP214" in upper or "AUTOMOTIVE_DESIGN" in upper:
++        return "AP214"
++    if "AP203" in upper or "CONFIG_CONTROL_DESIGN" in upper:
++        return "AP203"
++    return text
++
++
++def check_bundle_schema_matches_file(case, obs, spec):
++    """D01/D17: the schema the export bundle *reports* must be the schema its STEP bytes declare.
++
++    `spec` is `{"tool": <mcp tool name>, "any_of": [...]}` (the tool defaults to the manufacturing
++    bundle export). The **oracle is the shipped bytes**: the `FILE_SCHEMA` line of the STEP file the
++    product returned; the **claim** is the bundle's measured `schema` field. A 2xx bundle that
++    carries no measured schema is a failure, not "unknown": D17 rule 4 says a serialised result
++    must be able to state which schema it is, and the pre-WP0.3 product only echoed the requested
++    `ap242` flag (`requested_ap242` below) — which is exactly the lie this assertion catches.
++    """
++    tool = "aether_export_manufacturing_bundle"
++    allowed = None
++    if isinstance(spec, dict):
++        tool = spec.get("tool", tool)
++        allowed = spec.get("any_of")
++    elif isinstance(spec, str) and spec:
++        tool = spec
++
++    step = (obs.get("mcp") or {}).get(tool)
++    if step is None:
++        return _outcome(False, detail="no MCP step for %r" % tool, absent=True)
++    result = step.get("result")
++    if not isinstance(result, dict):
++        return _outcome(False, {"jsonrpc_error": step.get("jsonrpc_error")}, spec,
++                        "MCP export bundle result", absent=True)
++
++    reported_raw = result.get("schema")
++    if reported_raw is None and isinstance(result.get("bundle_info"), dict):
++        reported_raw = result["bundle_info"].get("schema")
++    reported = _schema_class(reported_raw) if isinstance(reported_raw, str) else None
++    observed = {"reported": reported, "reported_raw": reported_raw,
++                "requested_ap242": result.get("ap242"), "tool": tool}
++
++    # Oracle: the shipped STEP bytes. Prefer the export channel (what a customer downloads); fall
++    # back to the bytes embedded in the bundle payload when the case has no export step.
++    text = export_text(obs, "stp")
++    observed["oracle"] = "export"
++    if text is None:
++        text = (result.get("bundle") or {}).get("stp")
++        observed["oracle"] = "bundle"
++    if not isinstance(text, str) or not text:
++        observed["error"] = "no STEP bytes to read FILE_SCHEMA from"
++        return _outcome(False, observed, spec, "bundle schema vs FILE_SCHEMA", absent=True)
++
++    info = parse_step(text)
++    actual_raw = info["schema"] if info else ""
++    actual = _schema_class(actual_raw)
++    observed["actual"] = actual
++    observed["actual_raw"] = actual_raw
++
++    ok = reported is not None and reported == actual and (not allowed or reported in allowed)
++    return _outcome(
++        ok,
++        observed,
++        {"reported_must_equal_file_schema": True, "any_of": allowed},
++        "bundle-reported schema must equal the FILE_SCHEMA the STEP bytes declare (D17 rule 4)",
++    )
++
++
+ def check_export_bytes(case, obs, spec):
+     kind = case.get("expect", {}).get("export_kind", case.get("expect", {}).get("representation_export", "stp"))
+     text = export_text(obs, kind)
+@@ -1055,6 +1133,7 @@ ASSERTION_FUNCS = {
+     "repo_check": check_repo,
+     "cli_ok": check_cli,
+     "empty_result_not_exportable": check_empty_result_not_exportable,
++    "bundle_schema_matches_file": check_bundle_schema_matches_file,
+ }
+ assert set(ASSERTION_FUNCS) == set(ALL_ASSERTION_TYPES), (
+     set(ASSERTION_FUNCS) ^ set(ALL_ASSERTION_TYPES))

@@ -1,0 +1,74 @@
+[
+  {
+    "id": "wp03-schema-default",
+    "corpus": "WP0.3",
+    "class": "D",
+    "build": "default",
+    "mode": "fast",
+    "kind": "sequence",
+    "steps": [
+      {
+        "op": "evaluate",
+        "model": "docs/evidence/deep_test/models/iso_b0_box.aether"
+      },
+      {
+        "op": "mcp",
+        "name": "aether_export_manufacturing_bundle",
+        "arguments": { "part_name": "Wp03Probe" }
+      },
+      {
+        "op": "export",
+        "kind": "stp"
+      }
+    ],
+    "expect": {
+      "bundle_schema_matches_file": {
+        "tool": "aether_export_manufacturing_bundle",
+        "any_of": ["AP242"]
+      },
+      "schema": "AP242",
+      "representation": "not_faceted",
+      "step_contains": { "entity": "ADVANCED_FACE", "min": 1 },
+      "export_bytes_gt": 1000
+    },
+    "register_ids": ["D01"],
+    "title": "WP0.3 A: analytic export reports the schema its own bytes declare (AP242, exact ADVANCED_FACE)",
+    "oracle": "shipped STEP bytes: FILE_SCHEMA of /api/export/stp == bundle.schema (contract D17 rule 4); ADVANCED_FACE present so the file is an exact B-rep, not a faceted one"
+  },
+  {
+    "id": "wp03-schema-occt",
+    "corpus": "WP0.3",
+    "class": "D",
+    "build": "occt",
+    "mode": "fast",
+    "kind": "sequence",
+    "steps": [
+      {
+        "op": "evaluate",
+        "model": "docs/evidence/deep_test/models/s06b_manifold_ref.aether"
+      },
+      {
+        "op": "mcp",
+        "name": "aether_export_manufacturing_bundle",
+        "arguments": { "part_name": "Wp03Probe" }
+      },
+      {
+        "op": "export",
+        "kind": "stp"
+      }
+    ],
+    "expect": {
+      "bundle_schema_matches_file": {
+        "tool": "aether_export_manufacturing_bundle",
+        "any_of": ["AP242"]
+      },
+      "schema": "AP242",
+      "representation": "not_faceted",
+      "step_contains": { "entity": "ADVANCED_FACE", "min": 1 },
+      "export_bytes_gt": 1000
+    },
+    "register_ids": ["D01"],
+    "title": "WP0.3 B: the OCCT-computed handle declares AP242 too (was AP214, register D01) and the bundle reports the measured schema",
+    "oracle": "shipped STEP bytes from the OCCT writer: FILE_SCHEMA == AP242 and MANIFOLD_SOLID_BREP/ADVANCED_FACE (not FACE_SURFACE); bundle.schema must equal the bytes' FILE_SCHEMA"
+  }
+]

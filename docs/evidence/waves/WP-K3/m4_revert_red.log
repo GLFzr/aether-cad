@@ -1,0 +1,21 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K3\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 41.28s
+     Running tests\wp_k3_lifecycle_budget.rs (G:/newcad/target/wt/WP-K3\debug\deps\wp_k3_lifecycle_budget-72312fe60fc16bd3.exe)
+
+running 1 test
+test no_handle_growth_after_20_bridges ... 
+thread 'no_handle_growth_after_20_bridges' (126604) panicked at crates\aether-kernel\tests\wp_k3_lifecycle_budget.rs:122:9:
+assertion `left == right` failed: iteration 0: 1 bridge intermediate(s) leaked (live OCCT solids 2, expected only the 1 result(s))
+  left: 1
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    no_handle_growth_after_20_bridges
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p aether-kernel --test wp_k3_lifecycle_budget`

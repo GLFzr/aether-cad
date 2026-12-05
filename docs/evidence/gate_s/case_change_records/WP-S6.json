@@ -1,0 +1,183 @@
+{
+  "wp": "WP-S6",
+  "date": "2026-12-06",
+  "authority": "Lead 裁决 2026-12-06（夹具声明改为与取值一致、不动几何；随即升级为生成器去重）+ 审查裁决 2026-12-06（P1-2：按 HEAD 最终事实重写本文件）",
+  "corpus": "Gate-S 语料 A/B 的文档模型元数据（docs/**/models/*.aether），不是产品代码、不是既有测试断言",
+  "change_kind": "model_metadata_only",
+  "impact": "仅影响新加入的校验（@param 声明与取值一致性、重名参数拒绝、负尺寸拒绝）；所有参数取值（geometry-driving values）不变，几何逐位不变，因此 Gate-S 语料 A/B 的期望体积/bbox/拓扑计数无需重算",
+  "summary": {
+    "fixture_files_changed": 8,
+    "declaration_lines_modified": 4,
+    "duplicate_declaration_lines_removed": 28,
+    "diff_lines_total": 32
+  },
+  "geometry_evidence": [
+    {
+      "round": "batch 3 — declaration alignment (4 fixtures)",
+      "command": "WP_S6_OLD_FIXTURES_DIR='G:/newcad/target/tmp/wp-s6-fixtures-old' cargo test -j 1 -p aether-lang --test wp_s6_fixture_geometry_proof -- --nocapture",
+      "harness": "docs/evidence/waves/WP-S6/harness/fixture_geometry_proof.rs",
+      "result": "4/4 bit-identical (volume/bbox/watertight/faces/edges/full representation hash); all 4 evaluate Ok in default build (snapshots 9/55/30/42)",
+      "raw_log": "docs/evidence/waves/WP-S6/raw/fixture_geometry_proof.txt"
+    },
+    {
+      "round": "batch 4 — generator de-duplication (4 required composite fixtures, plus htc180_asm_inj2 regenerated identically)",
+      "command": "WP_S6_OLD_FIXTURES_DIR='G:/newcad/target/tmp/wp-s6-fixtures-old2' cargo test -j 1 -p aether-lang --test wp_s6_composite_fixture_proof -- --nocapture",
+      "harness": "docs/evidence/waves/WP-S6/harness/composite_fixture_proof.rs",
+      "result": "5/5 bit-identical (volumes/bbox/watertight/faces/edges/full representation hash, timing excluded); all evaluate Ok (snapshots 55/55/55/57/57)",
+      "raw_log": "docs/evidence/waves/WP-S6/raw/composite_fixture_geometry_proof.txt"
+    }
+  ],
+  "generator_upgrade": {
+    "actual_generation_chain": {
+      "htc180_family": "docs/evidence/independent_audit/tools/build_asm.py — the only pre-existing generator; it deterministically produces htc180_asm.aether (verified: regeneration byte-identical to the tracked file before de-duplication). htc180_asm_inj/inj2 are 'generated + single parameter substitution' variants; the substitutions are now explicit reproducible --variant options.",
+      "gbx_family": "docs/challenge_exam/tools/gen_gbx_asm.py — NEW. No generator for asm_interference_nominal/injected exists in the repository or in git history (-S search); the two files were one-off compositions. The new generator reconstructs that composition explicitly (cover mounted at z=160, base_z=160, spigot radius per variant) and with --no-dedupe reproduces both previously tracked files byte-for-byte, which is why it is a faithful replacement and not a new model."
+    },
+    "dedupe_rule": "same param name + same declaration (value/unit/min/max/group/step, comments ignored) -> keep one; same name + different declaration -> generator exits with an error (no silent last-wins)",
+    "idempotency_evidence": "docs/evidence/waves/WP-S6/raw/generator_reproducibility.txt (py_compile OK; re-running both generators leaves all 5 files content-identical; GBX --no-dedupe reproduces the pre-regeneration tracked files exactly)",
+    "ledger_note": "ledger rows for these generator-deduped files are in docs/evidence/baseline_changes/ledger.jsonl (WP-S6 rows; after merging master the file carries 2 WP-S3 rows + 10 WP-S6 rows = 12 rows, append-only)."
+  },
+  "files": [
+    {
+      "file": "docs/challenge_exam/models/gbx45_shaft.aether",
+      "changes": [
+        {
+          "kind": "declaration_modified",
+          "key": "@param body_r min",
+          "old": "40mm",
+          "new": "35mm",
+          "why": "declared min contradicted the value body_r=35.0mm"
+        }
+      ],
+      "content_sha256_before": "32100aad6dbc14ee0d5b01626839bad8813eaa7a7336175ee0bf38cbcd88fac8",
+      "content_sha256_after": "75850b2d8962428c0afd619945586d59e634c09318730e3714a0a650e7739921",
+      "geometry": "bit-identical",
+      "generator": null
+    },
+    {
+      "file": "docs/evidence/independent_audit/models/htc180_asm_inj2.aether",
+      "changes": [
+        {
+          "kind": "declaration_modified",
+          "key": "@param lip_inset min",
+          "old": "2mm",
+          "new": "1mm",
+          "why": "declared min contradicted lip_inset=1.0mm"
+        },
+        {
+          "kind": "duplicate_removed",
+          "key": "cover-section duplicate declarations (width/depth/wall/draft_deg)",
+          "count": 4,
+          "why": "byte-identical repeats of the base-section declarations"
+        }
+      ],
+      "content_sha256_before": "97aa9cd80bb09884957317a264effccd8f0be80b2363b9a44225b083bda79593",
+      "content_sha256_after": "c33e255e0240e00672c3ad5fe0e73c511a5b10cacc3dc04d4edaed3c920e4ff9",
+      "geometry": "bit-identical",
+      "generator": "build_asm.py --variant inj2 (regenerated; content identical to the hand-deduped intermediate)"
+    },
+    {
+      "file": "docs/evidence/independent_audit/models/htc180_base_gw3.aether",
+      "changes": [
+        {
+          "kind": "declaration_modified",
+          "key": "@param groove_w max",
+          "old": "2.2mm",
+          "new": "3mm",
+          "why": "declared max contradicted groove_w=3.0mm in this enlarged-groove variant"
+        }
+      ],
+      "content_sha256_before": "8848ef73d54de399532ada1d9567836f8db63d3986fdac4e0a8a703d37167097",
+      "content_sha256_after": "1d29ea18812b30f1755cc0167188b4efcf4d3917e3057e1fcf5aa999809315e5",
+      "geometry": "bit-identical",
+      "generator": null
+    },
+    {
+      "file": "docs/evidence/independent_audit/models/p_inter_asm_simple.aether",
+      "changes": [
+        {
+          "kind": "declaration_modified",
+          "key": "@param lip_inset min",
+          "old": "2mm",
+          "new": "1mm",
+          "why": "declared min contradicted lip_inset=1.0mm"
+        },
+        {
+          "kind": "duplicate_removed",
+          "key": "cover-section duplicate declarations (width/depth/wall/draft_deg)",
+          "count": 4,
+          "why": "byte-identical repeats of the base-section declarations"
+        }
+      ],
+      "content_sha256_before": "684673150b1eef01e6dd57bac330b0be288dbf6409c5b29a5d5131d205516296",
+      "content_sha256_after": "4ed78b4e071e8d8b72162bfcfd6a235aa7592d159bbbec04ff89fcc79141c2ce",
+      "geometry": "bit-identical",
+      "generator": "none — one-off composition whose cover variant source is absent; it cannot be regenerated, so this hand edit is stable (documented residual in REPORT §5.2)"
+    },
+    {
+      "file": "docs/evidence/independent_audit/models/htc180_asm.aether",
+      "changes": [
+        {
+          "kind": "duplicate_removed",
+          "key": "cover-section duplicate declarations (width/depth/wall/draft_deg)",
+          "count": 4,
+          "why": "byte-identical repeats of the base-section declarations"
+        }
+      ],
+      "content_sha256_before": "48f9952320fc512b4ee1653d445bb4460d244d75d4a8620288744786807e3202",
+      "content_sha256_after": "37380dcc6bb6ed9c2bf05851f563734003d2892733701f32a73b2bf3cba41f9c",
+      "geometry": "bit-identical",
+      "generator": "build_asm.py"
+    },
+    {
+      "file": "docs/evidence/independent_audit/models/htc180_asm_inj.aether",
+      "changes": [
+        {
+          "kind": "duplicate_removed",
+          "key": "cover-section duplicate declarations (width/depth/wall/draft_deg)",
+          "count": 4,
+          "why": "byte-identical repeats of the base-section declarations"
+        }
+      ],
+      "content_sha256_before": "77892c97f54895e144ed83ef6863184db60f2528cf7b4bec1b1d51fcbb5a9ea3",
+      "content_sha256_after": "fbb676458128299d78943b458e2ae54ec8e7f3939cafff8c6b74807c1c6a41bc",
+      "geometry": "bit-identical",
+      "generator": "build_asm.py --variant inj"
+    },
+    {
+      "file": "docs/challenge_exam/models/asm_interference_nominal.aether",
+      "changes": [
+        {
+          "kind": "duplicate_removed",
+          "key": "joint_pcd / joint_hole_d / dowel_d declarations repeated by housing and cover",
+          "count": 6,
+          "why": "same declarations (+annotation lines) in both parts; only trailing comments differ, so the declaration semantics are identical"
+        }
+      ],
+      "content_sha256_before": "20663e9e1dce85aae68f1479373084e5f5c6bcc1a6e679247ec0028ee1dbfd7b",
+      "content_sha256_after": "0531619e541dd9ea26fcb4b3b07ca08f241f4d7311272f356e43054ae52e38ad",
+      "geometry": "bit-identical",
+      "generator": "gen_gbx_asm.py --variant nominal"
+    },
+    {
+      "file": "docs/challenge_exam/models/asm_interference_injected.aether",
+      "changes": [
+        {
+          "kind": "duplicate_removed",
+          "key": "joint_pcd / joint_hole_d / dowel_d declarations repeated by housing and cover",
+          "count": 6,
+          "why": "same declarations (+annotation lines) in both parts; only trailing comments differ, so the declaration semantics are identical"
+        }
+      ],
+      "content_sha256_before": "fd2a3d07d01eafb7b968b54cf951a73040658fcffb3cbeb1278bfb785ec0e9ff",
+      "content_sha256_after": "a9e205a4336a39b7acca4d025d8909bab969328d10210aa5076e9090a2769d64",
+      "geometry": "bit-identical",
+      "generator": "gen_gbx_asm.py --variant injected"
+    }
+  ],
+  "hash_basis": "content_sha256_* are SHA-256 of the file text after normalising CRLF to LF (git blob view), so they are stable regardless of the local core.autocrlf setting",
+  "gate_s_case_impact": {
+    "corpus_a_expected_volumes": "unchanged — geometry is bit-identical, so matrix.json / SUMMARY.json volumes, bboxes and topology counts need no update",
+    "corpus_b_steps": "unchanged",
+    "verdict": "no Gate-S expected-value change is required; only the eight model files' declaration metadata changed (plus 28 byte-identical duplicate declaration lines removed)"
+  }
+}

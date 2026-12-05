@@ -1,0 +1,26 @@
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-S6\crates\aether-contracts)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-S6\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S6\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 55.58s
+     Running tests\wp_s6_param_validation.rs (G:/newcad/target/wt/WP-S6\debug\deps\wp_s6_param_validation-cb73f248d86cabcf.exe)
+
+running 1 test
+test negative_cylinder_height_is_error ... FAILED
+
+failures:
+
+---- negative_cylinder_height_is_error stdout ----
+Watertight warning on 'invalid_cylinder': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=-15643.45, 3 faces, 80 verts
+
+thread 'negative_cylinder_height_is_error' (58084) panicked at crates\aether-kernel\tests\wp_s6_param_validation.rs:112:14:
+a non-positive cylinder height must be an explicit error: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    negative_cylinder_height_is_error
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-kernel --test wp_s6_param_validation`
+RED_EXIT=101

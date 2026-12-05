@@ -1,0 +1,8 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.23s
+     Running unittests src\lib.rs (G:/newcad/target/wt/WP-S6\debug\deps\aether_mcp-1670224ee8edcc48.exe)
+
+running 1 test
+test server::tests::rollback_out_of_range_is_error ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 28 filtered out; finished in 0.01s
+
