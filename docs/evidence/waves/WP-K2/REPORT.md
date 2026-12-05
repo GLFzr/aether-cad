@@ -3,6 +3,11 @@
 > 本 WP：`docs/NEXT_ROUND_PLAN_V3.md` §4.3 WP-K2「DSL 局部选择（B5 真正的解）」以及任务书附带的
 > A10 另一半（parser 的 `faces(axis_max)` 固定 `top_k=4`）。基线 `92af7b5`，只提交到 `task/WP-K2`。
 >
+> **定版（2026-12-06，Lead 冻结指令）**：本分支已冻结，**不再追 `master`**；冻结后 master 的推进与
+> 合并冲突由 Lead 在主树合并时处理。冻结时 tip 的判据复核（当前树、`raw/freeze_*.log`）：
+> `aether-lang --test wp_k2_local_selectors` = **4/4 passed**（三条完成判据 + 参数校验）；
+> `aether-kernel --features occt --test wp_k2_selector` = **6/6 passed**（两后端极值集/球选择/负半径）。
+>
 > **三个数（按 V3 §1 报数规则）**：`fixed = 3 / 4`、`resolved = 3 / 4`、`not_covered = 1`
 > （`within_box`：契约无 `WithinBox` 变体，写范围外，见 §5）。三条完成判据全部通过（§2）。
 
@@ -55,12 +60,15 @@
 
 另：`cargo fmt --all -- --check` 通过；`cargo clippy --all-targets -- -D warnings` 在
 `-p aether-lang -p aether-kernel -p aether-kernel-occt` 默认与 `--features occt` 两种构建下均为 0 警告
-（合并 master 后复跑同样为 0，见 `raw/postmerge_clippy_*.log`、`raw/postmerge_fmt_check.log`、`raw/final_clippy_*.log`、`raw/final_fmt_check.log`）。
+（合并 master 后复跑同样为 0，见 `raw/postmerge_clippy_*.log`、`raw/postmerge_fmt_check.log`、`raw/final_clippy_*.log`、`raw/final_fmt_check.log`、`raw/final_clippy_*.log`）。
 
-**合并 master（收尾必做，共两轮）**：`fe48a35`（WP-S7/WP-S12/WP-I5 等）→ merge `5e69f88`；
-随后 master 又推进到 `9af3f97`（WP-I10 等）→ merge `136cd2f`，再到 `63d963c`（WP-S12 lint）→ merge `e43f26a`。三次均无冲突；每轮合并后上述 5 套件、
-3 条 Gate-S draft 用例（`gate_s_draft_case_run.json` 最终按 `9af3f97` 构建刷新为 pass/pass/pass；`63d963c` 只改 mcp lint，未触及本 WP 入口）
-与 app 回归全部复跑通过。
+**合并 master（收尾，已按 Lead 指令冻结）**：`fe48a35`（WP-S7/WP-S12/WP-I5 等）→ merge `5e69f88`；
+随后 `9af3f97`（WP-I10 等）→ `136cd2f`，`63d963c`（WP-S12 lint）→ `e43f26a`，最后 `e306129`（WP-K4）→ `008adce`。
+合并均无冲突；每轮合并后上述套件、Gate-S draft 用例（`gate_s_draft_case_run.json` 按 post-merge 构建为
+pass/pass/pass）与 app 回归复跑通过。Lead 发出冻结指令后**停止继续追 master**，冻结时只复核三条判据测试：
+`wp_k2_local_selectors` 4/4、`wp_k2_selector --features occt` 6/6（`raw/freeze_*.log`）。
+说明：冻结前最后一次全量重跑曾出现编译器 `os error 112` / 链接器 `LNK1108` 失败，经查是构建盘写满
+（`G:` 100%），清理本 WP 的 `incremental` 后判据用例复跑全绿；产品代码与测试代码在该次故障前后未改动。
 
 ## 3. proven-red（commit sha / 用例名 / 修复前输出摘要）
 

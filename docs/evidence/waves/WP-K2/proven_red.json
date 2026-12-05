@@ -98,5 +98,17 @@
     "aether-kernel --features occt --test wp_k2_selector": "2 passed / 4 failed",
     "Gate-S draft cases (master binary, default build)": "pass 0 / refused 1 / lie 2 / unknown 0"
   },
-  "fixed_head": "136cd2f (merge master 9af3f97 into task/WP-K2; WP-K2 product commit 4e65fa1)"
+  "fixed_head": "branch tip (定版): task/WP-K2 HEAD — 产品 commit 4e65fa1; 最后一次 master 合并 008adce (merge master e306129)",
+  "frozen": {
+    "frozen_at": "2026-12-06T04:45:00+08:00",
+    "reason": "Lead 冻结指令：停止追 master，定版交审；master 后续推进由 Lead 在主树合并处理",
+    "tip_criteria_check": {
+      "aether-lang --test wp_k2_local_selectors": "4 passed / 0 failed",
+      "aether-kernel --features occt --test wp_k2_selector": "6 passed / 0 failed"
+    },
+    "logs": [
+      "docs/evidence/waves/WP-K2/raw/freeze_lang.log",
+      "docs/evidence/waves/WP-K2/raw/freeze_kernel_occt.log"
+    ]
+  }
 }
