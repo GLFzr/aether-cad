@@ -22,6 +22,22 @@
 //! stored outward normal, which is exact for planes. What changed with D7.7/v3 is only the
 //! degenerate row: a zero / non-finite normal (or a zero `dir`) is an `Err` — the v2 code silently
 //! substituted `+Z` here, which is a silent wrong answer, not a decision.
+//!
+//! # `AxisExtreme`: `top_k = 0` is the DSL's extreme-set sentinel (WP-K2, register A10)
+//!
+//! The DSL writes `top_k = 0` when `axis_max`/`axis_min` has **no explicit** `top_k`. Both backends
+//! interpret that sentinel as "keep every element whose projection score ties with the maximum
+//! (within [`AXIS_EXTREME_SCORE_TIE_TOL`])" — the true extreme set. The old parser froze `top_k = 4`,
+//! which made `faces(axis_max(+Z))` open the top face plus three side faces: `shell(open =
+//! faces(axis_max(+Z)))` on a 100 x 80 x 50 box produced 35,280 mm³ instead of 73,068 mm³. A written
+//! `top_k >= 1` keeps the documented top-k meaning (and is still used by callers that want it).
+//!
+//! # `WithinSphere`: caller validation (WP-K2)
+//!
+//! A non-finite centre, or a radius that is non-finite or `<= 0`, is an `Err` before the topology is
+//! walked. A zero/negative ball selects nothing, and silently turning a mis-written local selector
+//! into a successful no-op is exactly the failure mode register S10 forbids; the OCCT backend rejects
+//! the same inputs.
 
 use aether_contracts::{
     evaluate_edge_parallel, EdgeStraightness, SemanticPredicateContract, SemanticSelectorContract, TopologyDomain,
@@ -44,10 +60,18 @@ const MIN_DIRECTION_LENGTH: f64 = 1e-12;
 /// without guessing. (Measured on the bored-plate fixture: line edges agree to ~1e-15 relative, a
 /// closed rim has chord 0 and an arc's midpoint is off the chord by the sagitta.)
 const STRAIGHT_REL_TOL: f64 = 1e-9;
+/// Absolute projection-score difference below which two `AxisExtreme` scores count as a tie.
+///
+/// It is both the tie-break threshold (equal scores are ordered by face area / edge length
+/// descending) and the width of the **extreme set**, the `top_k = 0` sentinel the DSL writes when
+/// `axis_max`/`axis_min` has no explicit `top_k` (WP-K2, register A10). The OCCT backend uses the
+/// same value so the two extreme sets are identical.
+const AXIS_EXTREME_SCORE_TIE_TOL: f64 = 1e-3;
 
 /// Zero-TNP spatial semantic selector evaluator over the analytic B-Rep (see the module docs for the
 /// `EdgeParallel` / `NormalParallel` semantics added by WP-K1).
 pub fn evaluate_selector(solid: &BRepSolid, selector: &SemanticSelectorContract) -> Result<Vec<u32>, String> {
+    validate_selector_arguments(&selector.predicate)?;
     let extreme = find_axis_extreme(&selector.predicate);
     match selector.domain {
         TopologyDomain::Faces => {
@@ -63,17 +87,7 @@ pub fn evaluate_selector(solid: &BRepSolid, selector: &SemanticSelectorContract)
                     matched.push((face.face_id, score, face.area_mm2));
                 }
             }
-            if let Some((_, top_k)) = extreme {
-                matched.sort_by(|a, b| {
-                    if (b.1 - a.1).abs() > 1e-3 {
-                        b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal)
-                    } else {
-                        b.2.partial_cmp(&a.2).unwrap_or(std::cmp::Ordering::Equal)
-                    }
-                });
-                matched.truncate(top_k);
-            }
-            Ok(matched.into_iter().map(|(id, _, _)| id).collect())
+            Ok(apply_extreme(matched, extreme))
         }
         TopologyDomain::Edges => {
             let face_map: HashMap<u32, &BRepFace> = solid.faces.iter().map(|f| (f.face_id, f)).collect();
@@ -89,17 +103,7 @@ pub fn evaluate_selector(solid: &BRepSolid, selector: &SemanticSelectorContract)
                     matched.push((edge.edge_id, score, edge.length_mm));
                 }
             }
-            if let Some((_, top_k)) = extreme {
-                matched.sort_by(|a, b| {
-                    if (b.1 - a.1).abs() > 1e-3 {
-                        b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal)
-                    } else {
-                        b.2.partial_cmp(&a.2).unwrap_or(std::cmp::Ordering::Equal)
-                    }
-                });
-                matched.truncate(top_k);
-            }
-            Ok(matched.into_iter().map(|(id, _, _)| id).collect())
+            Ok(apply_extreme(matched, extreme))
         }
         TopologyDomain::Vertices => {
             let mut ids = Vec::new();
@@ -110,6 +114,73 @@ pub fn evaluate_selector(solid: &BRepSolid, selector: &SemanticSelectorContract)
             }
             Ok(ids)
         }
+    }
+}
+
+/// `AxisExtreme` post-filter: greatest score first, equal scores (within
+/// [`AXIS_EXTREME_SCORE_TIE_TOL`]) broken by size (face area / edge length) descending, exactly like
+/// the OCCT backend (WP-K1, register A10).
+///
+/// `top_k == 0` is the DSL's **extreme-set sentinel** (WP-K2): keep every element tied with the
+/// maximum score within the same tolerance instead of a fixed count. That makes
+/// `faces(axis_max(+Z))` the actual top face(s) — one face on a bored plate, where a frozen
+/// `top_k = 4` used to return the top face plus three side faces — while `edges(convex &&
+/// axis_max(+Z))` still returns all four tied top edges of a box.
+fn apply_extreme(mut matched: Vec<(u32, f64, f64)>, extreme: Option<([f64; 3], usize)>) -> Vec<u32> {
+    if let Some((_, top_k)) = extreme {
+        matched.sort_by(|a, b| {
+            if (b.1 - a.1).abs() > AXIS_EXTREME_SCORE_TIE_TOL {
+                b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal)
+            } else {
+                b.2.partial_cmp(&a.2).unwrap_or(std::cmp::Ordering::Equal)
+            }
+        });
+        if top_k == 0 {
+            // Extreme set: the sorted list starts at the maximum score, so keep the prefix that
+            // still ties with it.
+            if let Some((_, max_score, _)) = matched.first().copied() {
+                matched.retain(|element| (max_score - element.1).abs() <= AXIS_EXTREME_SCORE_TIE_TOL);
+            }
+        } else {
+            matched.truncate(top_k);
+        }
+    }
+    matched.into_iter().map(|(id, _, _)| id).collect()
+}
+
+/// Validates the caller-supplied parameters of every predicate in the tree before any element is
+/// walked (WP-K2 argument rules).
+///
+/// `WithinSphere` in particular: a zero/negative `radius_mm` selects nothing, so silently evaluating
+/// it would turn a mis-written local selector into a successful no-op (register S10's failure mode);
+/// a non-finite centre/radius cannot be decided at all. Both are `Err` on this backend and on OCCT.
+fn validate_selector_arguments(predicate: &SemanticPredicateContract) -> Result<(), String> {
+    match predicate {
+        SemanticPredicateContract::WithinSphere { center, radius_mm } => {
+            if !center.iter().all(|component| component.is_finite()) {
+                return Err(format!(
+                    "WithinSphere: center must be finite, got {center:?} (the distance to a \
+                     non-finite centre cannot be decided)"
+                ));
+            }
+            if !radius_mm.is_finite() || *radius_mm <= 0.0 {
+                return Err(format!(
+                    "WithinSphere: radius_mm must be a finite positive length, got {radius_mm}; a \
+                     zero/negative ball selects nothing, so accepting it would silently make the \
+                     selector a no-op (register S10)"
+                ));
+            }
+            Ok(())
+        }
+        SemanticPredicateContract::And(children) | SemanticPredicateContract::Or(children) => {
+            for child in children {
+                validate_selector_arguments(child)?;
+            }
+            Ok(())
+        }
+        SemanticPredicateContract::Not(inner) => validate_selector_arguments(inner),
+        SemanticPredicateContract::AdjacentToFaces(inner) => validate_selector_arguments(&inner.predicate),
+        _ => Ok(()),
     }
 }
 

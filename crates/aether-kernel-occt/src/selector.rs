@@ -18,8 +18,8 @@
 //! | `SemanticPredicateContract` | OCCT property | Result |
 //! |---|---|---|
 //! | `NormalParallel` | `Face::project(Face::center()).1` (outward normal), only when `Face::surface()` is `Plane` | decidable; **Err** on a curved/free-form face (a single face normal does not exist, contract D7.4) |
-//! | `AxisExtreme` | post-filter over the candidate set, score = representative point projected on the axis (face: `Face::center()`, edge: polyline midpoint) | decidable; `top_k` greatest scores, ties broken by **face area / edge length descending**, then ascending dense id — the same tie-break the analytic backend uses, so the two top-k sets agree (WP-K1, register A10) |
-//! | `WithinSphere` | distance from the representative point (face: `Face::center()`, edge: midpoint) to the centre | decidable |
+//! | `AxisExtreme` | post-filter over the candidate set, score = representative point projected on the axis (face: `Face::center()`, edge: polyline midpoint) | decidable; `top_k` greatest scores, ties broken by **face area / edge length descending**, then ascending dense id — the same tie-break the analytic backend uses, so the two top-k sets agree (WP-K1, register A10). `top_k = 0` is the DSL's **extreme-set sentinel** (WP-K2): keep every element tied with the maximum score, so `faces(axis_max(+Z))` is the one top face of a bored plate instead of the top face + three side faces |
+//! | `WithinSphere` | distance from the representative point (face: `Face::center()`, edge: midpoint) to the centre | decidable; a non-finite centre or a **non-positive** radius is a caller error (WP-K2 alignment with the analytic backend: a zero/negative ball would silently select nothing) |
 //! | `SurfaceKind` | `Face::surface()`; `None` maps to `NurbsFreeform`; `Any` does not filter | decidable |
 //! | `EdgeConvexity` | two adjacent faces' outward normals at the edge midpoint, then the two-sided `Solid::contains` probe below | decidable: both probes outside → `Convex`, both inside → `Concave`, equal normals → `SmoothTangent`; a **seam/boundary edge (exactly one adjacent face) is classified `SmoothTangent`** (matching the analytic backend, errata #7); **Err** for a non-manifold edge, a degenerate normal, or probes that disagree | contract D7.5 decision (b); recipe and ε formula in the next section |
 //! | `EdgeParallel` | edge straightness class from the chord, endpoint tangents and the tessellated samples, then the frozen D7.7/v3 decision table; the angle is compared **bidirectionally** like the analytic backend | decidable: `Ok(angle <= tol)` on a straight edge, **`Ok(false)`** on a valid curved edge (closed rim / arc / spline), **`Err`** only on a degenerate (zero-length / zero-tangent) edge — contract D7.7/v3 |
@@ -128,11 +128,13 @@
 //!   copy.
 //! * **Self-adjacency**: a face counts as adjacent to itself, exactly like the analytic backend
 //!   (`evaluate_selector` checks `target_faces.contains(&face.face_id)` first).
-//! * **Input validation**: a zero-length direction/axis, a non-finite centre/radius/area bound or a
-//!   negative angle tolerance is an `Err` here. WP-K1 aligned the analytic backend for
-//!   `EdgeParallel` / `NormalParallel` (a zero axis/dir/normal is a caller error there too now); the
-//!   remaining permissive answers of the analytic backend for the other predicates are still
-//!   deliberate differences, not behaviour to copy.
+//! * **Input validation**: a zero-length direction/axis, a non-finite centre/radius/area bound, a
+//!   non-positive `WithinSphere` radius or a negative angle tolerance is an `Err` here. WP-K1 aligned
+//!   the analytic backend for `EdgeParallel` / `NormalParallel` (a zero axis/dir/normal is a caller
+//!   error there too now); WP-K2 aligned `WithinSphere`'s non-positive radius (both backends reject
+//!   it) and the `AxisExtreme` extreme-set sentinel. The remaining permissive answers of the
+//!   analytic backend for the other predicates are still deliberate differences, not behaviour to
+//!   copy.
 //!
 //! # Representative points and tolerances
 //!
@@ -721,7 +723,16 @@ fn within_sphere(point: DVec3, center: [f64; 3], radius_mm: f64) -> Result<bool,
     if !radius_mm.is_finite() {
         return Err(format!("WithinSphere: radius_mm must be finite, got {radius_mm}"));
     }
-    // A negative radius is an empty ball, which is well defined: nothing matches.
+    // WP-K2 semantic alignment with the analytic backend: a zero/negative radius is a **caller
+    // error**, not "an empty ball". A ball that selects nothing would make a model's local
+    // fillet/shell silently do nothing while reporting success (register S10).
+    if radius_mm <= 0.0 {
+        return Err(format!(
+            "WithinSphere: radius_mm must be a finite positive length, got {radius_mm}; a \
+             zero/negative ball selects nothing, so accepting it would silently make the selector \
+             a no-op (register S10)"
+        ));
+    }
     Ok((point - center).length() <= radius_mm)
 }
 
@@ -995,7 +1006,19 @@ fn apply_extreme(mut matched: Vec<Element>, extreme: Option<([f64; 3], usize)>) 
                 .unwrap_or(Ordering::Equal)
                 .then_with(|| left.index.cmp(&right.index))
         });
-        matched.truncate(top_k);
+        if top_k == 0 {
+            // WP-K2 / register A10: `top_k = 0` is the DSL's extreme-set sentinel ("every element
+            // tied with the maximum score"), not "keep zero elements". The sorted list starts at
+            // the maximum score, so keep the prefix that still ties with it. This matches
+            // `aether-kernel/src/selector.rs::apply_extreme` exactly, so `faces(axis_max(+Z))` is
+            // one top face on both backends and `edges(convex && axis_max(+Z))` keeps all four
+            // tied top edges.
+            if let Some(first) = matched.first().copied() {
+                matched.retain(|element| (first.score - element.score).abs() <= AXIS_EXTREME_SCORE_TIE_TOL);
+            }
+        } else {
+            matched.truncate(top_k);
+        }
     }
     matched
 }

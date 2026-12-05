@@ -1,0 +1,98 @@
+{
+  "wp": "WP-K2",
+  "title": "DSL 局部选择（B5 真正的解）+ A10 另一半（faces(axis_max(+Z)) 默认极值集）",
+  "contract": "docs/evidence/T15.0b_contract.md §D7（12 个 SemanticPredicateContract 变体，含 WithinSphere / NormalParallel / AxisExtreme）; crates/aether-contracts/src/lib.rs:99-130; docs/NEXT_ROUND_PLAN_V3.md §4.3 WP-K2 行; docs/evidence/plan_audit/register.json A10 与 R05",
+  "red_commit": "92af7b5b0add84269c9bec23d3a12bd7353e6ac6",
+  "red_commit_subject": "docs(evidence): W2b gate run green (clippy/docs-gate/default+occt tests all 0, test names missing 0, +89/+54 new)",
+  "red_state": "product sources exactly at red_commit (git status at capture: only the two new WP-K2 test files + docs/evidence/waves/WP-K2/ are untracked; crates/aether-{lang,kernel,kernel-occt} product sources unmodified). No product fix applied yet: parser had no within_sphere/normal_parallel and froze axis_max/axis_min top_k=4; both selector backends treated top_k=0 as 'keep zero elements' and accepted radius<=0 (OCCT documented it as an empty ball).",
+  "captured_at": "2026-12-06T03:50:00+08:00",
+  "toolchain": {
+    "cargo_target_dir": "G:/newcad/target/wt/WP-K2",
+    "occt_root": "G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD",
+    "cargo_flags": "-j 1"
+  },
+  "cases": [
+    {
+      "id": "(a)",
+      "requirement": "完成判据 1：within_sphere_narrows_to_8_edges —— DSL 能写 within_sphere([35,20,25], 60mm) 并在盒+孔上选出 8 条边（选前 15 条）",
+      "test": "within_sphere_narrows_to_8_edges",
+      "crate": "aether-lang",
+      "command": "cargo test -j 1 -p aether-lang --test wp_k2_local_selectors",
+      "exit_code": 101,
+      "result": "FAILED",
+      "output_summary": "the DSL must parse within_sphere(...) — WP-K2 exposes the contract's WithinSphere predicate: CompilerDiagnostic { message: \"Unknown selector predicate 'within_sphere'\", line: 4, col: 43, snippet: \"|> fillet(target = edges(within_sphere([35mm, 20mm, 25mm], 60mm)), radius = 1mm);\", suggestion: \"Use convex, concave, normal ~ +Z, from_feature(...), adjacent_to(...), axis_max(+Z).\" }",
+      "note": "DSL 没有任何坐标/球域谓词（FEASIBILITY_AUDIT §B5(b) 的根因）；契约的 WithinSphere 两后端都已实现，只差 parser 接线。",
+      "log": "docs/evidence/waves/WP-K2/raw/red_lang.log"
+    },
+    {
+      "id": "(b)",
+      "requirement": "完成判据 2：local_selector_is_available_in_dsl —— within_sphere / normal_parallel 在完整 DSL 模型里被求值器消费",
+      "test": "local_selector_is_available_in_dsl",
+      "crate": "aether-lang",
+      "command": "cargo test -j 1 -p aether-lang --test wp_k2_local_selectors",
+      "exit_code": 101,
+      "result": "FAILED",
+      "output_summary": "within_sphere(...) must parse: CompilerDiagnostic { message: \"Unknown selector predicate 'within_sphere'\" }（normal_parallel 同样不存在）",
+      "note": "解析失败即证明「说好的局部选择」在模型里根本不可表达，不是语义差异。",
+      "log": "docs/evidence/waves/WP-K2/raw/red_lang.log"
+    },
+    {
+      "id": "(c)",
+      "requirement": "完成判据 3 / A10 另一半：faces(axis_max(+Z)) 默认必须是真极值集（盒+孔 1 个顶面），不是冻结 top_k=4（顶面+3 侧面）",
+      "test": "faces_axis_extreme_returns_extreme_faces_only",
+      "crate": "aether-lang",
+      "command": "cargo test -j 1 -p aether-lang --test wp_k2_local_selectors",
+      "exit_code": 101,
+      "result": "FAILED",
+      "output_summary": "assertion `left == right` failed: no explicit top_k must mean the extreme-set sentinel (0), not a frozen 4 (A10) — left: 4, right: 0",
+      "note": "pre-fix 解析器把 axis_max/axis_min 的 top_k 硬编码为 4；实测（同 fixture，probe）faces(axis_max(+Z)) 返回 [顶面 + 3 个侧面]，shell 体积 35,280 mm³（应为 73,068 mm³）。产品级证据见下方 (e)。",
+      "log": "docs/evidence/waves/WP-K2/raw/red_lang.log"
+    },
+    {
+      "id": "(d)",
+      "requirement": "两后端 selector 语义：top_k=0 必须是「极值集」哨兵（修复前解析/OCCT 均返回空集）；WithinSphere 半径<=0 / 非有限中心必须是 Err（修复前解析侧静默空集、OCCT 文档化为「空球」）",
+      "tests": [
+        "axis_extreme_extreme_set_selects_only_extreme_elements (aether-kernel, default)",
+        "within_sphere_rejects_degenerate_ball (aether-kernel, default)",
+        "occt_backend::axis_extreme_extreme_set_matches_occt_backend",
+        "occt_backend::within_sphere_rejects_degenerate_ball_on_occt_backend"
+      ],
+      "crate": "aether-kernel",
+      "commands": [
+        "cargo test -j 1 -p aether-kernel --test wp_k2_selector",
+        "cargo test -j 1 -p aether-kernel --features occt --test wp_k2_selector"
+      ],
+      "exit_codes": [101, 101],
+      "result": "FAILED / FAILED",
+      "output_summaries": {
+        "default": "axis_extreme...: assertion `left == right` failed: the box's +Z extreme set is the single top face, got [] (left: 0, right: 1); within_sphere_rejects_degenerate_ball: WithinSphere with radius_mm = 0 must be a caller error ...: []",
+        "occt": "analytic faces(axis [0.0, 0.0, 1.0]) extreme set is the single cap: left: 0, right: 1; OCCT WithinSphere with radius_mm = 0 must be a caller error (WP-K2): []"
+      },
+      "note": "top_k=0 在修复前两个后端都是 truncate(0) → 空集；OCCT 侧 `within_sphere` 明确注释「negative radius is an empty ball」并返回 Ok([])。",
+      "logs": [
+        "docs/evidence/waves/WP-K2/raw/red_kernel_default.log",
+        "docs/evidence/waves/WP-K2/raw/red_kernel_occt.log"
+      ]
+    },
+    {
+      "id": "(e)",
+      "requirement": "产品级 proven-red（Gate-S v2 仪器实跑）：A10 的 axis_max 默认在 master 构建上返回成功但错（LIE），within_sphere 用例显式拒绝（REFUSED），无效半径用例的拒绝原因不对（LIE）",
+      "cases": [
+        "WP-K2-within-sphere-selects-the-top-face -> refused",
+        "WP-K2-axis-max-default-is-the-extreme-set -> lie (volume_after_mm3 = 35,279.99999999998, expected 73,068)",
+        "WP-K2-invalid-local-selector-is-refused -> lie (error_text assertion failed)"
+      ],
+      "binary": "G:/newcad/target/debug/aether-app.exe（master 构建，无 WP-K2 改动，mtime 2026-12-06 03:58）",
+      "command": "python <WP-K2 draft runner>（只读调用 tools/gate_s/driver.py+model.py v2 仪器；不改 tools/gate_s/**）",
+      "result": "REFUSED / LIE / LIE",
+      "log": "docs/evidence/waves/WP-K2/gate_s_draft_case_run_baseline.json",
+      "note": "修复后同一批 draft 用例在该 WP 构建上 PASS/PASS/PASS：docs/evidence/waves/WP-K2/gate_s_draft_case_run.json。"
+    }
+  ],
+  "red_suite_totals": {
+    "aether-lang --test wp_k2_local_selectors": "0 passed / 4 failed",
+    "aether-kernel --test wp_k2_selector": "1 passed / 2 failed",
+    "aether-kernel --features occt --test wp_k2_selector": "2 passed / 4 failed",
+    "Gate-S draft cases (master binary, default build)": "pass 0 / refused 1 / lie 2 / unknown 0"
+  }
+}

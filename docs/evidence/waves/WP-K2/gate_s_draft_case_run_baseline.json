@@ -1,0 +1,137 @@
+{
+ "instrument": "tools/gate_s driver+model (v2), invoked read-only by the WP-K2 draft runner",
+ "binary": "G:/newcad/target/debug/aether-app.exe",
+ "tests": [
+  {
+   "id": "WP-K2-within-sphere-selects-the-top-face",
+   "build": "default",
+   "verdict": "refused",
+   "reason": "product explicitly refused the capability: evaluate http=422 error=Evaluation failed: Syntax error at 2:46: Unknown selector predicate 'within_sphere' (snippet: '    |> shell(open_faces = faces(within_sphere([50mm, 40mm, 50mm],",
+   "assertions": [
+    {
+     "ok": false,
+     "observed": -422,
+     "expected": 200,
+     "detail": "step[main] evaluate status",
+     "absent": false,
+     "type": "http"
+    },
+    {
+     "ok": false,
+     "observed": {
+      "error": "Evaluation failed: Syntax error at 2:46: Unknown selector predicate 'within_sphere' (snippet: '    |> shell(open_faces = faces(within_sphere([50mm, 40mm, 50mm], 30mm)), thickness = 3.0mm);', suggestion: Use convex, concave, normal ~ +Z, from_feature(...), adjacent_to(...), axis_max(+Z).)"
+     },
+     "expected": true,
+     "detail": "evaluate must report no error",
+     "absent": false,
+     "type": "error_empty"
+    },
+    {
+     "ok": false,
+     "observed": null,
+     "expected": null,
+     "detail": "no snapshot",
+     "absent": true,
+     "type": "volume_expect"
+    },
+    {
+     "ok": false,
+     "observed": null,
+     "expected": null,
+     "detail": "no snapshot",
+     "absent": true,
+     "type": "watertight"
+    }
+   ],
+   "secs": 0.034
+  },
+  {
+   "id": "WP-K2-axis-max-default-is-the-extreme-set",
+   "build": "default",
+   "verdict": "lie",
+   "reason": "product returned success but 1 assertion(s) failed: volume_expect",
+   "assertions": [
+    {
+     "ok": true,
+     "observed": 200,
+     "expected": 200,
+     "detail": "step[main] evaluate status",
+     "absent": false,
+     "type": "http"
+    },
+    {
+     "ok": true,
+     "observed": {
+      "error": null
+     },
+     "expected": true,
+     "detail": "evaluate must report no error",
+     "absent": false,
+     "type": "error_empty"
+    },
+    {
+     "ok": false,
+     "observed": 35279.99999999998,
+     "expected": {
+      "expect": 73068.0,
+      "rel_tol": 1e-06,
+      "field": "volume_after_mm3",
+      "step_index": 1
+     },
+     "detail": "independent oracle volume check",
+     "absent": false,
+     "type": "volume_expect"
+    },
+    {
+     "ok": true,
+     "observed": true,
+     "expected": true,
+     "detail": "snapshot watertight flag",
+     "absent": false,
+     "type": "watertight"
+    }
+   ],
+   "secs": 0.021
+  },
+  {
+   "id": "WP-K2-invalid-local-selector-is-refused",
+   "build": "default",
+   "verdict": "lie",
+   "reason": "refusal was not clean: 1 assertion(s) failed (error_text)",
+   "assertions": [
+    {
+     "ok": true,
+     "observed": {
+      "stale_snapshots": 0
+     },
+     "expected": "0",
+     "detail": "a failed evaluate must not serve old snapshots",
+     "absent": false,
+     "type": "no_stale_state"
+    },
+    {
+     "ok": true,
+     "observed": {
+      "http": -422,
+      "error": "Evaluation failed: Syntax error at 2:53: Unknown selector predicate 'within_sphere' (snippet: '    |> fillet(target = edges(convex && within_sphere([50mm, 40mm, 25mm], -5mm)), radius = 1mm);', suggestion: Use convex, concave, normal ~ +Z, from_feature(...), adjacent_to(...), axis_max(+Z).)"
+     },
+     "expected": "4xx|5xx",
+     "detail": "failing evaluate must be an explicit non-2xx refusal",
+     "absent": false,
+     "type": "status_on_failure"
+    },
+    {
+     "ok": false,
+     "observed": "Evaluation failed: Syntax error at 2:53: Unknown selector predicate 'within_sphere' (snippet: '    |> fillet(target = edges(convex && within_sphere([50mm, 40mm, 25mm], -5mm)), radius = 1mm);', suggestion: Use convex, concave, normal ~ +Z, from_feature(...), adjacent_to(...), axis_max(+Z).)",
+     "expected": [
+      "within_sphere: radius must be a finite positive length"
+     ],
+     "detail": "error text must name the cause",
+     "absent": false,
+     "type": "error_text"
+    }
+   ],
+   "secs": 0.001
+  }
+ ]
+}

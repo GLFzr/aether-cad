@@ -1,0 +1,108 @@
+{
+  "record_id": "WP-K2-local-selection-and-extreme-set",
+  "date": "2026-12-06",
+  "author": "wp-k2 (WP-K2 DSL local selection + A10 second half)",
+  "approved_by": "Lead — docs/NEXT_ROUND_PLAN_V3.md §4.3 WP-K2 完成判据; `tools/gate_s/**` is the Lead/gate-fix write scope, so this is a draft for import, not a direct case-file edit",
+  "trigger": "WP-K2 (plan §4.3): expose the contract's local selectors in the DSL (`within_sphere`, `normal_parallel`; `within_box` blocked on a missing contract variant) and fix the parser's frozen `top_k = 4` for `faces(axis_max(+Z))` (register A10 second half). The Gate-S corpus (docs/evidence/gate_s/FREEZE.md) has no case that can express either: there was no `within_sphere` source and no case whose oracle distinguishes `faces(axis_max(+Z))` = 1 top face from the old top face + 3 side faces (35,280 mm³ instead of 73,068 mm³).",
+  "scope": "additive only: three new cases in the fast corpus, default build. No existing case, expectation, tolerance, oracle or assertion is modified; `tools/gate_s/**` is untouched by this WP.",
+  "cases": [
+    {
+      "id": "WP-K2-within-sphere-selects-the-top-face",
+      "file": "docs/evidence/waves/WP-K2/gate_s_case_draft.json (ready to append to a corpus file when the v2 corpus is next revised)",
+      "build": "default",
+      "mode": "fast",
+      "register_ids": [
+        "A10",
+        "R05"
+      ],
+      "steps": [
+        "evaluate(box 100x80x50 |> shell(open = faces(within_sphere([50,40,50], 30mm)), t=3mm))"
+      ],
+      "expect": {
+        "http": 200,
+        "error_empty": true,
+        "volume_expect": 73068.0,
+        "volume_rel_tol": 1e-06,
+        "watertight": true
+      },
+      "oracle": "Closed form 400,000 - 94*74*47 = 73,068 mm³ for a one-open-face 3 mm shell; the sphere centre is the top-face centroid (distance 0) while every side-face centroid is 47.17 mm and the bottom face 50 mm away, so only a single-face selection can produce the number. A 4-open-face mis-selection produces 35,280 mm³ (register A10's measured old behaviour).",
+      "expected_verdict_on_wp_k2_tree": "PASS — within_sphere parses, selects exactly the top face, shell volume is 73,068 mm³ within 1e-6.",
+      "expected_verdict_before_wp_k2": "REFUSED — HTTP 4xx compiler diagnostic \"Unknown selector predicate 'within_sphere'\" (the DSL could not express the contract predicate); no volume is ever produced. Measured: verdict=refused."
+    },
+    {
+      "id": "WP-K2-axis-max-default-is-the-extreme-set",
+      "file": "docs/evidence/waves/WP-K2/gate_s_case_draft.json",
+      "build": "default",
+      "mode": "fast",
+      "register_ids": [
+        "A10"
+      ],
+      "steps": [
+        "evaluate(box 100x80x50 |> shell(open = faces(axis_max(+Z)), t=3mm))"
+      ],
+      "expect": {
+        "http": 200,
+        "error_empty": true,
+        "volume_expect": 73068.0,
+        "volume_rel_tol": 1e-06,
+        "watertight": true
+      },
+      "oracle": "Same closed form. Pre-WP-K2 the parser froze top_k=4, so faces(axis_max(+Z)) = top face + 3 side faces → 35,280 mm³ (register A10); the extreme-set default is exactly the one top face → 73,068 mm³. Explicit top_k is still supported but is not what this case asserts.",
+      "expected_verdict_on_wp_k2_tree": "PASS — volume 73,068 mm³ within 1e-6.",
+      "expected_verdict_before_wp_k2": "LIE — HTTP 200 with volume_after_mm3 = 35,279.99999999998 instead of 73,068 (the parser froze top_k=4 and opened the top face + 3 side faces). Measured: verdict=lie."
+    },
+    {
+      "id": "WP-K2-invalid-local-selector-is-refused",
+      "file": "docs/evidence/waves/WP-K2/gate_s_case_draft.json",
+      "build": "default",
+      "mode": "fast",
+      "register_ids": [
+        "S10"
+      ],
+      "steps": [
+        "evaluate(box |> fillet(target = edges(convex && within_sphere([50,40,25], -5mm)), r=1mm))"
+      ],
+      "expect": {
+        "must_fail": true,
+        "status_on_failure": "4xx|5xx",
+        "error_text": {
+          "contains": [
+            "radius"
+          ]
+        },
+        "no_stale_state": true
+      },
+      "oracle": "WP-K2 argument rule: radius <= 0 selects nothing, so it must be a compile error naming the radius; accepting it would silently no-op the fillet (register S10). Before WP-K2 the same source failed for the wrong reason (unknown predicate), so the case's `error_text.contains: radius` assertion was not satisfiable.",
+      "expected_verdict_on_wp_k2_tree": "PASS — 4xx/5xx, error text names the radius, no stale snapshot.",
+      "expected_verdict_before_wp_k2": "LIE — 4xx but the error text does not contain \"within_sphere: radius must be a finite positive length\" (the only diagnostic was \"Unknown selector predicate 'within_sphere'\"); the documented radius rule did not exist. Measured: verdict=lie (error_text assertion failed)."
+    }
+  ],
+  "tolerance_change": "none (new cases only; 1e-6 is the frozen Gate-S closed-form default and the analytic shell matches it exactly — measured 73068.00000000001)",
+  "assertion_change": "none (the three cases use only existing v2 assertion types: http, error_empty, volume_expect, volume_rel_tol, watertight, must_fail, status_on_failure, error_text, no_stale_state)",
+  "expected_effect": "Three additional fast cases in the default build only. They convert register A10's second half and register R05's *DSL half* (the local selection that makes 'which 8 edges' expressible) from prose into PASS/LIE-measurable claims. The OCCT build is deliberately not covered here: the OCCT shell implementation's open-face count for the same DSL is not the closed-form 73,068 number (that is WP-K10's analytic-shell scope), so a both-build case would measure a different capability.",
+  "notes": [
+    "The shipped entry point used is POST /api/evaluate (inline `source`), then snapshot.volume_after_mm3 — the same product surface every other B-corpus case uses.",
+    "Nothing in tools/gate_s/** was modified; the draft lives under docs/evidence/waves/WP-K2/ and this record only authorises its later import.",
+    "The draft was executed against the WP-K2 tree with the v2 instrument's own driver/model code (see docs/evidence/waves/WP-K2/gate_s_draft_case_run.json).",
+    "Both runs were produced with the instrument's own load_cases/judge code; the draft JSON validates through that loader (3 cases, all expectation keys recognised)."
+  ],
+  "baseline_run": {
+    "instrument": "tools/gate_s driver+model v2 (invoked read-only; tools/gate_s/** unmodified)",
+    "binary": "G:/newcad/target/debug/aether-app.exe (master build without WP-K2, mtime 2026-12-06 03:58)",
+    "result_file": "docs/evidence/waves/WP-K2/gate_s_draft_case_run_baseline.json",
+    "verdicts": {
+      "WP-K2-within-sphere-selects-the-top-face": "refused",
+      "WP-K2-axis-max-default-is-the-extreme-set": "lie (volume_after_mm3=35279.99999999998)",
+      "WP-K2-invalid-local-selector-is-refused": "lie (error_text assertion failed: diagnostic was \"Unknown selector predicate 'within_sphere'\")"
+    }
+  },
+  "after_run": {
+    "instrument": "same, against the WP-K2 build G:/newcad/target/wt/WP-K2/debug/aether-app.exe",
+    "result_file": "docs/evidence/waves/WP-K2/gate_s_draft_case_run.json",
+    "verdicts": {
+      "WP-K2-within-sphere-selects-the-top-face": "pass",
+      "WP-K2-axis-max-default-is-the-extreme-set": "pass",
+      "WP-K2-invalid-local-selector-is-refused": "pass"
+    }
+  }
+}

@@ -1,0 +1,41 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K2\crates\aether-kernel)
+warning: function `selected_edges` is never used
+  --> crates\aether-kernel\tests\wp_k2_selector.rs:81:4
+   |
+81 | fn selected_edges<K: GeometryKernelTrait>(
+   |    ^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aether-kernel` (test "wp_k2_selector") generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.40s
+     Running tests\wp_k2_selector.rs (G:/newcad/target/wt/WP-K2\debug\deps\wp_k2_selector-16045267216cb5df.exe)
+
+running 3 tests
+test convex_sphere_selection_is_the_local_fillet_window ... ok
+test within_sphere_rejects_degenerate_ball ... FAILED
+test axis_extreme_extreme_set_selects_only_extreme_elements ... FAILED
+
+failures:
+
+---- within_sphere_rejects_degenerate_ball stdout ----
+
+thread 'within_sphere_rejects_degenerate_ball' (93732) panicked at crates\aether-kernel\tests\wp_k2_selector.rs:118:14:
+WithinSphere with radius_mm = 0 must be a caller error (WP-K2: a zero/negative ball selects nothing and would silently behave like an empty selection): []
+
+---- axis_extreme_extreme_set_selects_only_extreme_elements stdout ----
+
+thread 'axis_extreme_extreme_set_selects_only_extreme_elements' (135336) panicked at crates\aether-kernel\tests\wp_k2_selector.rs:172:5:
+assertion `left == right` failed: the box's +Z extreme set is the single top face, got []
+  left: 0
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    axis_extreme_extreme_set_selects_only_extreme_elements
+    within_sphere_rejects_degenerate_ball
+
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-kernel --test wp_k2_selector`
