@@ -1,0 +1,27 @@
+# WP-I5 — review D3a replay: a same-length corruption of the prebuilt bundle now fails the build
+
+Review D3a (before the P2 fix) corrupted one JS byte, kept the length, re-ran cargo test and saw
+4/4 green because the old assertion only compared lengths against a same-source constant.
+
+Replay after the P2 fix (build-time (len, sha256) table + committed prebuilt.integrity.sha256):
+```
+$ python: flip one bit in the middle of apps/workbench-ui/dist/assets/index-B52g5LG4.js
+corrupted offset 368988: 116 -> 117 (len 737977 -> 737977)
+before sha256: 62b87f1c00e7490fcef2e2500ba1c98d1d4248762cc827a689dca6fe99fea6af
+after  sha256: 035efcc3217e0176be3cc23125564c54f6c70ae36e9a2d2d208e066dc6140619
+
+$ cargo test -j 1 -p aether-app --test wp_i5_offline_ui
+error: failed to run custom build command for `aether-app v0.1.0 (G:\newcad\.worktrees\WP-I5\crates\aether-app)`
+  WP-I5: prebuilt Workbench UI integrity manifest mismatch (G:\newcad\.worktrees\WP-I5\crates\aether-app\../../apps/workbench-ui/prebuilt.integrity.sha256):
+    asset 'assets/index-B52g5LG4.js' sha256 is 035efcc3217e0176be3cc23125564c54f6c70ae36e9a2d2d208e066dc6140619 on disk but 62b87f1c00e7490fcef2e2500ba1c98d1d4248762cc827a689dca6fe99fea6af in the manifest
+exit code: 101  <-- RED (was: 4/4 green before P2)
+```
+
+Restoration: 'git checkout -- apps/workbench-ui/dist' (with 'apps/workbench-ui/dist/** -text'
+the checked-out bytes are the canonical LF bundle), then the same test is green again:
+```
+$ bash apps/workbench-ui/prebuilt-integrity.sh
+OK: dist matches prebuilt.integrity.sha256
+$ cargo test -j 1 -p aether-app --test wp_i5_offline_ui
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.60s
+```

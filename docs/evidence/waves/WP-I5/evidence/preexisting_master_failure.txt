@@ -1,0 +1,32 @@
+# WP-I5 — pre-existing failure on the rebase base (NOT caused by WP-I5)
+
+Final verification was run on master @ 1db3c0a (rebased `task/WP-I5`).
+Full default workspace suite: `cargo test -j 1 --workspace --no-fail-fast`
+=> 65 suites / 319 passed / 0 failed  +  1 suite / 1 failed.
+
+The single failure:
+
+  crates/aether-decompiler/tests/wp_s10_determinism.rs:82
+  test decompiler_output_is_byte_identical_across_runs ... FAILED
+  panicked at 'decompiled DSL does not evaluate: Duplicate parameter "hole_diam_1":
+  parameter names must be unique; a duplicate would silently overwrite the earlier definition'
+
+Why this is not WP-I5:
+
+  $ git diff --stat master...task/WP-I5 -- crates/aether-decompiler crates/aether-lang
+  <empty>
+
+WP-I5 changes are confined to:
+  crates/aether-app/** (UI hosting wiring + tests), apps/**, docs/evidence/waves/WP-I5/**
+It does not touch aether-decompiler, aether-lang, aether-kernel or their tests.
+The failure is an interaction between master's WP-S2 duplicate-parameter rejection
+(aether-lang S06/S08 work) and WP-S10's decompiler determinism test — owned by those WPs.
+
+Timeline evidence:
+  - On WP-I5's development base dca095a the same workspace command was fully green
+    (59 suites / 294 passed / 0 failed).
+  - The failure appears only after rebasing onto 1db3c0a (master with WP-S2 merged),
+    with aether-decompiler/aether-lang sources byte-identical to master.
+
+All WP-I5 criteria are unaffected: `cargo test -p aether-app --test wp_i5_offline_ui`
+is 4/4 green on the rebased tree (evidence/acceptance_packaged_app_runs_offline.txt).

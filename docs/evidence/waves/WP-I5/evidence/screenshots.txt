@@ -1,0 +1,8 @@
+# WP-I5 — 'headless browser can render the packaged UI offline' evidence
+
+Kept screenshots:
+-rw-r--r-- 1 zsfzr 197609 104946 2026-12-06 02:16 docs/evidence/waves/WP-I5/wp_i5_ui.png
+-rw-r--r-- 1 zsfzr 197609  98306 2026-12-06 02:17 docs/evidence/waves/WP-I5/wp_i5_ui_7878.png
+
+Both screenshots were produced by headless Edge against the server that was started with
+an EMPTY environment (env -i, PATH=''), i.e. no node/npm/pnpm existed in its PATH.
