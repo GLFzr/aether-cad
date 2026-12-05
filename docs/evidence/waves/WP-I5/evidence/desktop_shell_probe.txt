@@ -1,0 +1,22 @@
+# WP-I5 - desktop shell feasibility probe (Tauri / Electron / browser app-mode)
+
+## WebView2 runtime (required by any Tauri v2 shell)
+HKLM WOW6432Node EdgeUpdate WebView2 pv = 158.0.4370.45
+
+## Chromium-family browsers found (used for the chrome-less --app= window)
+present: C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe
+present: C:\Program Files\Google\Chrome\Application\chrome.exe
+
+## Tauri: Rust crates already available locally (offline build readiness)
+tauri*/wry*/webview2-com* crates in cargo registry src = 0
+Cargo.lock package count = 243
+=> a Tauri shell would need new workspace-level Cargo.toml/Cargo.lock entries (outside this WP write scope).
+
+## Electron: toolchain probe
+node on PATH = NOT FOUND
+npm on PATH  = NOT FOUND
+=> Electron cannot be installed/fetched (needs Node/npm, ~100 MB runtime download).
+
+## Chosen delivery (see apps/desktop-shell/README.md)
+Single self-contained aether-app.exe hosts the embedded UI at http://127.0.0.1:7878/ and
+--open launches it in an Edge/Chrome --app= chrome-less window (falls back to default browser).

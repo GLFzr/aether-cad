@@ -7,6 +7,78 @@ use nalgebra::{Point2, Point3, Vector2, Vector3};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
 
+/// S02/S15: the **single** volume threshold that defines "a body" in this crate.
+///
+/// The kernel's construction/boolean gates (`crate::tessellator`) and this writer's export
+/// precondition both call [`min_solid_volume_mm3`], so a body can never pass one gate and then be
+/// rejected as "too small" by the other. It is deliberately far below any real part (a 0.01 mm cube
+/// is 1e-6 mm³) and far above boolean round-off.
+///
+/// It is a **volume** threshold, not a gap-distance tolerance: a zero-gap contact between two
+/// solids is refused because `boolean_intersect` enumerates ~0 mm³ of enclosed volume, not because
+/// any clearance distance is compared with a tolerance.
+///
+/// Override for experiments with the environment variable `AETHER_MIN_SOLID_VOLUME_MM3` (mm³,
+/// positive, finite); the default is [`DEFAULT_MIN_SOLID_VOLUME_MM3`].
+pub const DEFAULT_MIN_SOLID_VOLUME_MM3: f64 = 1e-9;
+
+/// The effective "this is a body" volume threshold in mm³ (see [`DEFAULT_MIN_SOLID_VOLUME_MM3`]).
+pub fn min_solid_volume_mm3() -> f64 {
+    static CONFIGURED: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
+    *CONFIGURED.get_or_init(|| {
+        std::env::var("AETHER_MIN_SOLID_VOLUME_MM3")
+            .ok()
+            .and_then(|raw| raw.trim().parse::<f64>().ok())
+            .filter(|value| value.is_finite() && *value > 0.0)
+            .unwrap_or(DEFAULT_MIN_SOLID_VOLUME_MM3)
+    })
+}
+
+/// S02/S15: is `solid` a body that may be written to STEP at all?
+///
+/// A failed boolean used to leave an **empty** `BRepSolid` behind (0 faces, 0 vertices, volume 0)
+/// and this writer happily compiled it into a small but perfectly legal-looking Part 21 file
+/// (`FACETED_BREP` with an empty shell, 1,741–1,801 B depending on the name). The HTTP layer then
+/// answered `200` and a caller could not tell "the parts do not interfere" from "the boolean is
+/// broken". A STEP file is a *claim about a body*, so a non-body must not get one:
+///
+/// 1. no vertices / no faces / no triangulable face → there is nothing to export;
+/// 2. non-finite volume → the geometry is corrupt;
+/// 3. enclosed volume at or below [`min_solid_volume_mm3`] (including negative) → no material
+///    (zero-size, zero-gap result or inverted body).
+///
+/// Every real part built by this kernel has positive finite enclosed volume far above the
+/// threshold, so no legitimate export changes behaviour.
+pub fn validate_step_exportable_solid(solid: &crate::brep::BRepSolid) -> Result<(), String> {
+    let triangles: usize = solid.faces.iter().map(|face| face.triangles.len()).sum();
+    if solid.vertices.is_empty() || solid.faces.is_empty() || triangles == 0 {
+        return Err(format!(
+            "STEP export refused: '{}' has no solid body (vertices={}, faces={}, triangles={}); \
+             an empty result of a failed boolean/construction is not an exportable part",
+            solid.name,
+            solid.vertices.len(),
+            solid.faces.len(),
+            triangles
+        ));
+    }
+    if !solid.volume_mm3.is_finite() {
+        return Err(format!(
+            "STEP export refused: '{}' has a non-finite volume ({} mm^3); the geometry is corrupt",
+            solid.name, solid.volume_mm3
+        ));
+    }
+    if solid.volume_mm3 <= min_solid_volume_mm3() {
+        return Err(format!(
+            "STEP export refused: '{}' has zero/negative or negligible enclosed volume ({} mm^3, \
+             minimum body volume {:.1e} mm^3); a body with no enclosed material is not a deliverable",
+            solid.name,
+            solid.volume_mm3,
+            min_solid_volume_mm3()
+        ));
+    }
+    Ok(())
+}
+
 /// D17 (表示诚实): one STEP export plus the honesty record of what was really written.
 #[derive(Debug, Clone)]
 pub struct StepExport {
@@ -470,6 +542,11 @@ impl StepPart21Writer {
     }
 
     pub fn compile_solid_to_stp_string(&mut self, solid: &ExactManifoldSolidBRep) -> String {
+        // S02/S15 fail-closed: an empty exact body compiles to a legal-looking header with no
+        // geometry. Emit no bytes at all instead, so no caller can mistake it for an export.
+        if solid.faces.is_empty() || solid.vertices.is_empty() {
+            return String::new();
+        }
         let (prod_ctx, pd_ctx, geom_ctx, len_unit) = self.init_step_contexts();
         let (_pd, pds, _shape_rep, _brep_id) =
             self.write_exact_shape_into_context(solid, prod_ctx, pd_ctx, geom_ctx, None);
@@ -582,6 +659,10 @@ impl StepPart21Writer {
     /// caller cannot mistake an approximated export for an exact one (register S06/A07).
     /// `honesty.schema` is derived from the bytes actually produced, so it can be verified with
     /// [`RepresentationHonesty::validate_schema_against_step`].
+    ///
+    /// S02/S15: a solid that is not a body (see [`validate_step_exportable_solid`]) yields **no
+    /// bytes at all** plus a degraded-`Unknown` honesty record carrying the refusal reason, so the
+    /// D17 caller cannot mistake "refused" for an export.
     pub fn compile_brep_solid_to_stp_with_honesty(&mut self, solid: &crate::brep::BRepSolid) -> StepExport {
         let (text, honesty) = self.compile_brep_solid_to_stp_parts(solid, None);
         StepExport { text, honesty }
@@ -592,6 +673,18 @@ impl StepPart21Writer {
         solid: &crate::brep::BRepSolid,
         rgb: Option<[f64; 3]>,
     ) -> (String, RepresentationHonesty) {
+        // S02/S15 fail-closed (WP-S7): a degenerate body gets no STEP bytes, and the D17 honesty
+        // record says exactly that — degraded `Unknown` with the refusal reason and `schema: None`
+        // (there is no file that could name a schema). Callers that can report a reason
+        // (`write_step`) check `validate_step_exportable_solid` and surface the detailed error;
+        // direct writer callers see the empty payload, which every export surface already treats
+        // as a failed export rather than a success.
+        if let Err(reason) = validate_step_exportable_solid(solid) {
+            let honesty =
+                RepresentationHonesty::degraded(RepresentationKind::Unknown, AccuracyContract::unknown(), reason)
+                    .expect("a non-blank refusal reason always builds a valid D17 record");
+            return (String::new(), honesty);
+        }
         if let Some(mut exact) = Self::try_extract_exact_brep(solid) {
             if let Some(col) = rgb {
                 for f in exact.faces.values_mut() {
@@ -836,6 +929,14 @@ impl StepPart21Writer {
         assembly_name: &str,
         instances: &[StepAssemblyInstance<'_>],
     ) -> String {
+        // S02/S15: an assembly is only as valid as its parts — never write a file whose part has
+        // no body (an empty part would be silently skipped/truncated by CAD readers).
+        if instances
+            .iter()
+            .any(|inst| validate_step_exportable_solid(inst.solid).is_err())
+        {
+            return String::new();
+        }
         let (prod_ctx, pd_ctx, geom_ctx, _len_unit) = self.init_step_contexts();
 
         // Root assembly product
@@ -926,6 +1027,121 @@ pub struct StepAssemblyInstance<'a> {
     pub translation_mm: [f64; 3],
     pub rotation_deg: [f64; 3],
     pub rgb: Option<[f64; 3]>,
+}
+
+// ===========================================================================
+// D04 metadata authority: the STEP part name (`FILE_NAME` / `PRODUCT`)
+// ===========================================================================
+
+/// Encode one value as an ISO 10303-21 string literal body (the part between the quotes).
+///
+/// A Part 21 string has no escape character: a single quote is doubled (`''`), and non-ASCII text
+/// must use the `\X2\`…`\X0\` UCS-2 hex encoding. Control characters cannot be represented at all
+/// and are refused instead of being silently dropped (a dropped byte would make the file name a
+/// different part name on disk than the caller asked for).
+fn encode_step_string(value: &str) -> Result<String, String> {
+    if value.trim().is_empty() {
+        return Err("the part name is empty (a STEP part name must be non-blank)".to_string());
+    }
+    if value.chars().any(char::is_control) {
+        return Err(format!(
+            "the part name {value:?} contains a control character, which cannot be written into an \
+             ISO 10303-21 string"
+        ));
+    }
+    Ok(if value.is_ascii() {
+        value.replace('\'', "''")
+    } else {
+        let mut encoded = String::from("\\X2\\");
+        for unit in value.encode_utf16() {
+            let _ = write!(encoded, "{:04X}", unit);
+        }
+        encoded.push_str("\\X0\\");
+        encoded
+    })
+}
+
+/// Byte index of the closing quote of the Part 21 string literal that starts at `start_byte`
+/// (which must point at an opening `'`). Doubled quotes inside the literal are skipped.
+fn step_string_end(text: &str, start_byte: usize) -> Option<usize> {
+    let bytes = text.as_bytes();
+    if bytes.get(start_byte) != Some(&b'\'') {
+        return None;
+    }
+    let mut i = start_byte + 1;
+    while i < bytes.len() {
+        if bytes[i] == b'\'' {
+            if bytes.get(i + 1) == Some(&b'\'') {
+                i += 2;
+                continue;
+            }
+            return Some(i);
+        }
+        i += 1;
+    }
+    None
+}
+
+/// Rewrite the first `count` string arguments of the first entity that starts with `token`
+/// (for example `PRODUCT(`), leaving every other byte of the payload untouched.
+fn rewrite_entity_strings(text: &str, token: &str, count: usize, new_value: &str) -> Result<String, String> {
+    let token_at = text
+        .find(token)
+        .ok_or_else(|| format!("the STEP payload has no `{token}` entity to carry the part name"))?;
+    let mut spans: Vec<(usize, usize)> = Vec::with_capacity(count);
+    let mut cursor = token_at + token.len();
+    for _ in 0..count {
+        while matches!(
+            text.as_bytes().get(cursor),
+            Some(b' ') | Some(b'\t') | Some(b'\r') | Some(b'\n') | Some(b',')
+        ) {
+            cursor += 1;
+        }
+        if text.as_bytes().get(cursor) != Some(&b'\'') {
+            return Err(format!(
+                "the `{token}` entity does not have {count} leading string argument(s); refusing to \
+                 rewrite metadata it cannot locate"
+            ));
+        }
+        let end = step_string_end(text, cursor)
+            .ok_or_else(|| format!("unterminated string in `{token}` entity of the STEP payload"))?;
+        spans.push((cursor, end));
+        cursor = end + 1;
+    }
+    let mut out = String::with_capacity(text.len() + count * 16);
+    let mut copied = 0;
+    for (open, close) in spans {
+        out.push_str(&text[copied..open]);
+        out.push('\'');
+        out.push_str(new_value);
+        out.push('\'');
+        copied = close + 1;
+    }
+    out.push_str(&text[copied..]);
+    Ok(out)
+}
+
+/// Attach the caller's **part name** to a serialised STEP payload (register D04).
+///
+/// `GeometryKernelTrait::write_step(handle)` has no name channel (contract D16 #19) and two writers
+/// implement it: the analytic AP242 writer (which names the file after its last feature, e.g.
+/// `FILE_NAME('drill_hole.stp',…) / PRODUCT('drill_hole','drill_hole',…)`) and OpenCASCADE (which
+/// writes its defaults `FILE_NAME('Open CASCADE Shape Model',…) / PRODUCT('COMPOUND','COMPOUND',…)`).
+/// The export layer is the only place that knows the requested `part_name`, so the name is attached
+/// here — once, uniformly for both backends — instead of growing two writer-specific naming paths.
+///
+/// Only the two metadata sites change: the `FILE_NAME` name field becomes `<part_name>.stp` and the
+/// first `PRODUCT` entity's id and name become `<part_name>` (the first product is the part itself;
+/// in an assembly export it is the root). Geometry, topology, schema and all other header fields are
+/// byte-identical. A payload that has no `FILE_NAME`/`PRODUCT` entity is an `Err`: an export that
+/// cannot carry its requested name must fail explicitly rather than silently keep the internal name.
+pub fn retitle_step_part_name(stp: &str, part_name: &str) -> Result<String, String> {
+    if !stp.contains("ISO-10303-21") {
+        return Err("the export payload is not an ISO 10303-21 (STEP) file".to_string());
+    }
+    let escaped = encode_step_string(part_name)?;
+    let out = rewrite_entity_strings(stp, "FILE_NAME(", 1, &format!("{escaped}.stp"))?;
+    rewrite_entity_strings(&out, "PRODUCT(", 2, &escaped)
 }
 
 #[cfg(test)]

@@ -30,6 +30,13 @@ impl LiveAppBackend {
             return (204, "text/plain", Vec::new());
         }
 
+        // WP-I5: the Workbench UI is compiled into this binary (`build.rs` embeds
+        // `apps/workbench-ui/dist`), so `aether-app --serve` hosts the whole workbench at `/`
+        // offline — no Node, no Vite, no npm, no CDN. `/api/...` targets never match here.
+        if let Some(response) = crate::ui::serve(method, path) {
+            return response;
+        }
+
         let mut srv = self.mcp.lock().unwrap();
         match (method, path) {
             ("GET", "/api/health") => {
@@ -483,12 +490,14 @@ fn format_cors_headers(origin: Option<&str>) -> String {
 }
 
 fn handle_tcp_connection(mut stream: TcpStream, backend: Arc<LiveAppBackend>) {
-    let (status, ct, resp_body, origin) = match read_http_request(&mut stream) {
+    // `HEAD` must send the same headers as `GET` (including the real `Content-Length`) without a
+    // body; the UI handler returns the GET body for HEAD so the length stays honest.
+    let (status, ct, resp_body, origin, is_head) = match read_http_request(&mut stream) {
         Ok((method, path, origin, body_bytes)) => {
             let (st, ct, body) = backend.dispatch_http(&method, &path, &body_bytes);
-            (st, ct, body, origin)
+            (st, ct, body, origin, method == "HEAD")
         }
-        Err((st, msg)) => (st, "application/json", msg.as_bytes().to_vec(), None),
+        Err((st, msg)) => (st, "application/json", msg.as_bytes().to_vec(), None, false),
     };
     let status_text = match status {
         200 => "OK",
@@ -514,7 +523,9 @@ fn handle_tcp_connection(mut stream: TcpStream, backend: Arc<LiveAppBackend>) {
         cors
     );
     let _ = stream.write_all(header.as_bytes());
-    let _ = stream.write_all(&resp_body);
+    if !is_head {
+        let _ = stream.write_all(&resp_body);
+    }
     let _ = stream.flush();
 }
 

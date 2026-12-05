@@ -1,7 +1,7 @@
 {
-  "default": 262,
-  "occt": 197,
-  "source": "gates.summary@b29d38f (W1: 260/194) + post-W1 merges; Lead-provided 262/197, not re-measured by cargo --list in this WP",
-  "updated_at": "2026-12-06T02:45:00+08:00",
+  "default": 362,
+  "occt": 277,
+  "source": "cargo test --workspace -- --list @ 851f8ee (Lead-measured, W3)",
+  "updated_at": "2026-12-06T04:00:51+08:00",
   "note": "Lead 每波门禁后用 cargo test -- --list 实测覆盖本文件（单一数据源）；docs_gate 只读本文件，不再自带任何测试数。"
 }

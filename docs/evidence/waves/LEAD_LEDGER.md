@@ -8,7 +8,31 @@
 - Gate-S v1（修复前，`tested_source_commit=0f8e5cc` 冻结二进制）：fast 138 cases，`pass=49 / refused=4 / lie=81→78 / unknown=7`（gate-fix 发现删了 3 条 LIE 用例，v2 已恢复）。
 - Gate-S v2（返工后，HEAD dca095a，`tested_source_commit=78b17e3`）：fast **141 cases**，`pass=67 / refused=2 / lie=60 / unknown=12`，`lie_count=60`（S 类 30），`refused_m_class_count`>0 单列不计 resolved，`fixed_ratio=0.475`，`resolved_ratio=0.489`，127 s。tag `gate-s/baseline-v2`。
 
-## 合并记录
+## 合并记录（续）
+
+| # | 分支/提交 | WP | HEAD | 备注 |
+|---|---|---|---|---|
+| 10 | task/WP-S6 | WP-S6 | `615782c` | rev-s6 有条件可信→3 阻塞已修（ledger 15 行/记录/P2 负 height）；lang 77/mcp 31/occt 80 |
+| 11 | task/WP0.3 | WP0.3 AP242 | `85dd769` | rev-03 可信；vendor cadrum 补丁；两构建 AP242 + 往返 1e-16 |
+| 12 | task/WP-K1 | WP-K1 选择器 | `035969a` | rev-k1 可信（0 阻塞）；D7.7 v3；A10/R05 各半 |
+| 13 | task/WP-S2 | WP-S2 表示诚实 | `1db3c0a` | rev-s2 有条件可信→5 条收尾已修；库层诚实（产品出口待 S12） |
+| 14 | task/WP-S13 | WP-S13 文档门禁 | `7d0ed2d` | rev-13 有条件可信→CRLF/数据源/负控已修；docs_gate 接入 ci+lead gate |
+| 15 | task/WP-K6 | WP-K6 变换 | `3330e66` | 3/3 判据绿；契约 v3.2 只增不改（D-017）；AutoKernel 路由已追认（D-020） |
+| 16 | task/WP-D1 | WP-D1 质量惯量 | `d6d4eca` | rev-d1 有条件可信→B1/B2/B3 已修；mass 3.14kg rel0；惯量 rel 3.5e-10 |
+| 17 | task/WP-S10 | WP-S10 轮4 | `30b9899` | 重名参数不再发射 DSL（诚实拒绝）；decompiler 8/mcp 32 绿 |
+| 18 | task/WP-I4 | WP-I4 ubuntu | `0b5bcb2` | rev-i4 有条件可信→D-021/ledger/proven_red/顶层键已处理；WSL 262/262、Windows 9/9 |
+| 19 | gate-s 返工 | WP0.2 | `4dcf2a3` | rev-02b 有条件可信→D-018 两字段/记录/fail-open 已修；W2 fast pass92/refused9/lie29/unknown13（S-lie12） |
+| 20 | 门禁 | W2b | `92af7b5` | **ALL_GATES=1**：clippy/docs_gate/default/occt 全 0；测试名缺失 0；+89/+54 新测试 |
+
+## 当前 Gate-S 权威数字（W2 fast，`docs/evidence/gate_s/report_w2_fast.json`，HEAD `7d0ed2d` + bins stable）
+`total=143 pass=92 refused=9 lie=29 unknown=13`（S-lie 12），required-rejection 27 → `fixed_ratio=0.6434`，`fixed_ratio_strict=0.4545`，`resolved_ratio=0.7063`。
+基线对照：v1 修复前 lie=81（S-lie 48）；v2 W1 lie=60（S-lie 30）。
+> 硬门要求 S 类 lie=0；当前 12 条 S-lie 是剩余 S 类缺陷（S11/S12/S07/S08 等），由后续 WP 消除。
+
+## 在跑/未开工
+- 在跑：WP-S7（occt 负值掩盖修复）、WP-S12（IGES/元数据）、WP-I5（待评审批次）、WP-K2（DSL 局部选择）、WP-S4（不变量）、WP-S8（三通道一致）、WP-I10（设计表）。
+- 未开工：K4、K5、K7、K8、K9、K10、K11、S9、S11、D2、D3、D4、D5、D6、I1、I2、I3、I6、I7、I8、I9、X1、X2。
+
 
 | # | 分支/提交 | WP | HEAD | 备注 |
 |---|---|---|---|---|
