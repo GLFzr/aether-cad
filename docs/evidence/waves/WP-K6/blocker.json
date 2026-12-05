@@ -1,0 +1,94 @@
+{
+  "wp": "WP-K6",
+  "title": "变换（M11 子集：translate/rotate/scale）",
+  "status": "blocked",
+  "blocker_type": "contract_boundary",
+  "baseline": "8fffb25",
+  "branch": "task/WP-K6",
+  "created": "2026-12-06",
+  "summary": "动作 2 要求给 GeometryKernelTrait 增加 rotate/scale 两个方法，但该 trait 定义在契约 crate（crates/aether-contracts/src/lib.rs:281），不在 kernel crate。红线 2 规定该情形必须停手上报；V3 §5.2.3 同时禁止触碰 aether-contracts（WP0.1 除外）。此外 evaluator 每步 snapshot 的 op_kind 需要 ConstructiveOpKind::Transform（同一契约枚举），否则只能给变换步贴错误标签（LIE）。",
+  "product_code_changed": {
+    "files": 0,
+    "note": "本轮 0 行产品代码改动；仅新增 docs/evidence/waves/WP-K6/{REPORT.md,blocker.json}"
+  },
+  "criteria": {
+    "total": 3,
+    "passed": 0,
+    "details": [
+      {"name": "translate_then_measure_is_exact", "status": "blocked_not_started", "reason": "DSL 无 translate 分支；且步分类需契约 enum 变体"},
+      {"name": "rotate_preserves_volume", "status": "blocked_not_started", "reason": "trait 无 rotate_solid（契约扩展被红线阻断）"},
+      {"name": "scale_sets_bbox", "status": "blocked_not_started", "reason": "trait 无 scale_solid（契约扩展被红线阻断）；mass 字段属 WP-D1"}
+    ]
+  },
+  "proven_red": {
+    "collected": false,
+    "count": 0,
+    "reason": "未开工，不存在'修复前可跑红'的测试；D-008 豁免仅适用于纯文档/契约包，本 WP 是产品代码包，不适用。不伪造 exit code。放行后的 red 采集方式：先写 3 条 DSL 级测试（只走 parser+evaluator），在基线 commit 上会因 evaluator 拒绝未知算子而红。"
+  },
+  "evidence": [
+    {"file": "crates/aether-contracts/src/lib.rs", "line": 281, "fact": "pub trait GeometryKernelTrait（契约 crate 内定义）"},
+    {"file": "crates/aether-contracts/src/lib.rs", "line": 213, "fact": "ConstructiveOpKind 16 个变体，无变换类；snapshot.op_kind 必须由它分类"},
+    {"file": "docs/evidence/T15.0b_contract.md", "line": 237, "fact": "D11：20 个 trait 方法的完整路由矩阵（14 既有 + 6 新增）"},
+    {"file": "docs/evidence/T15.0b_contract.md", "line": 250, "fact": "translate_solid = 方法 #10，跟随 handle"},
+    {"file": "crates/aether-kernel/src/tessellator.rs", "line": 354, "fact": "解析后端 impl translate_solid（trait impl；实现体 :140）"},
+    {"file": "crates/aether-kernel-occt/src/lib.rs", "line": 354, "fact": "OCCT 后端 impl translate_solid"},
+    {"file": "crates/aether-kernel-occt/src/primitives.rs", "line": 141, "fact": "OCCT translate_solid 实现（Solid::translate）"},
+    {"file": "crates/aether-kernel/Cargo.toml", "line": 17, "fact": "occt = [\"dep:aether-kernel-occt\"]（kernel → occt 单向可选依赖）"},
+    {"file": "crates/aether-kernel-occt/Cargo.toml", "line": 24, "fact": "occt crate 只依赖 aether-contracts + cadrum ⇒ 共享 trait 不能定义在 kernel crate"},
+    {"file": "vendor/cadrum/src/lib.rs", "line": 267, "fact": "Solid::rotate(axis_origin, axis_direction, angle_rad) 已可用"},
+    {"file": "vendor/cadrum/src/lib.rs", "line": 279, "fact": "Solid::scale(center, factor) 已可用"},
+    {"file": "crates/aether-kernel/src/exact_features.rs", "line": 1807, "fact": "transform_brep_solid：解析侧刚体 isometry 变换（可复用为 rotate）"},
+    {"file": "crates/aether-kernel/src/exact_features.rs", "line": 1753, "fact": "translate_brep_solid：解析侧平移（translate 已具备）"},
+    {"file": "crates/aether-lang/src/parser.rs", "line": 479, "fact": "parse_pipeline_call：op 为任意标识符 ⇒ parser/AST/lexer 无需改"},
+    {"file": "crates/aether-lang/src/evaluator.rs", "line": 654, "fact": "execute_call_on_kernel：新增3个算子分支即可（mirror 分支 :864 为同形先例）"},
+    {"file": "docs/NEXT_ROUND_PLAN_V2.md", "line": 169, "fact": "V14 行自述：rotate/scale 需加 2 个 trait 方法（即契约动作）"}
+  ],
+  "rejected_workarounds": [
+    {"option": "kernel crate 定义扩展 trait", "why_not": "aether-kernel-occt 不依赖 aether-kernel（依赖单向 kernel→occt），occt 侧无法 impl"},
+    {"option": "改 evaluator 公共入口/新增入口绕开 dyn GeometryKernelTrait", "why_not": "调用方在 aether-app/aether-mcp（scope 外），且产品路径仍不支持变换=假完成"},
+    {"option": "用现有 20 个 trait 方法组合出 rotate/scale", "why_not": "无旋转/缩放原语；mirror+translate 张不出旋转"},
+    {"option": "在 snapshot/mesh 层做变换", "why_not": "final_handle 与后续布尔仍用未变换几何，属 LIE"}
+  ],
+  "requested_decision": {
+    "needs_lead_decision": true,
+    "recommended": "A",
+    "options": [
+      {
+        "id": "A",
+        "label": "追认只增不改的 Contract v3.2 契约扩展",
+        "scope_additions": [
+          "crates/aether-contracts/src/lib.rs",
+          "docs/evidence/T15.0b_contract.md",
+          "crates/aether-kernel/src/exact_features.rs",
+          "crates/aether-kernel-occt/src/primitives.rs"
+        ],
+        "content": [
+          "GeometryKernelTrait +2 个默认 Err 方法：rotate_solid(base, axis, angle_deg, tag)、scale_solid(base, center, factor, tag)",
+          "ConstructiveOpKind +1 变体 Transform（snapshot 步类型）",
+          "T15.0b_contract.md 追加 Contract v3.2 附录：D11 #21/#22（跟随 handle，OCCT 用 Solid::rotate/Solid::scale）"
+        ],
+        "risk": "纯新增：默认 Err 保证既有 impl 不改；enum 变体只影响穷尽 match（已抽查两处热路径有兜底，需编译验证）"
+      },
+      {"id": "B", "label": "先由契约 owner 出独立 v3.2 契约包，再派 WP-K6 实现", "risk": "多一轮往返，但契约边界最干净"},
+      {"id": "C", "label": "只做 translate，rotate/scale 显式 Err", "risk": "违反 V3 §5.2.4（M 类须真做能力），3 条判据最多过 1 条，不推荐"}
+    ]
+  },
+  "decisions_needed": [
+    {"id": "Q1", "question": "scale 缩放中心：绕原点还是绕质心？bbox 2x 按 extent 还是 min/max 逐值？", "proposed": "绕原点、extent ×factor、volume ×factor^3"},
+    {"id": "Q2", "question": "rotate 的 axis 形式：字符串 x/y/z，还是同时接受 3-向量？未知轴/零向量 → Err", "proposed": "字符串 x/y/z 必选；可选 axis_dir 3-向量"},
+    {"id": "Q3", "question": "角度制：angle 按度；90deg 与裸 90.0 是否都接受", "proposed": "都按度解释（deg 字面量现已在 evaluator 透传）"},
+    {"id": "Q4", "question": "rotate_preserves_volume 的 rel<1e-9 是否同样适用于 OCCT 侧任意角", "proposed": "两后端都断言 1e-9；实测不达标则上报口径问题，不擅自放宽"},
+    {"id": "Q5", "question": "scale_sets_bbox 的 mass 8x 来源：SolidMetricsContract 无 mass 字段（属 WP-D1）", "proposed": "测试内 volume×density 自算，不把 WP-D1 拉成前置"}
+  ],
+  "effort_estimate": {
+    "code_lines": "250-350（含测试）",
+    "wall_clock": "1.5-2.5 h（cargo -j1 全绿，OCCT 全量测试占大头）",
+    "main_risk": "scale 对 exact_brep 解析面（Cylinder/Sphere/Torus 半径）需按类别缩放，不能复用 isometry"
+  },
+  "resume_ready": {
+    "worktree": ".worktrees/WP-K6",
+    "branch": "task/WP-K6 @ 8fffb25",
+    "cargo_target_dir": "G:/newcad/target/wt/WP-K6",
+    "note": "收到 Lead 裁决（方案 A/B/C + Q1-Q5）可立即续做，无需重新勘界"
+  }
+}
