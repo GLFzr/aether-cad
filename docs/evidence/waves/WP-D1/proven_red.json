@@ -1,0 +1,86 @@
+{
+  "wp": "WP-D1",
+  "title": "mass / density / world-origin inertia (M07)",
+  "register": "docs/evidence/plan_audit/register.json#M07",
+  "branch": "task/WP-D1",
+  "worktree": "G:/newcad/.worktrees/WP-D1",
+  "cargo_target_dir": "G:/newcad/target/wt/WP-D1",
+  "toolchain": "cargo 1.99.0 (5f94df478 2026-08-27) / rustc 1.99.0 (b940084d7 2026-09-28)",
+  "environment": "export PATH=\"/c/Users/zsfzr/.cargo/bin:$PATH\"; export TMP='G:\\newcad\\target\\tmp'; export TEMP=\"$TMP\"; export CARGO_TARGET_DIR=G:/newcad/target/wt/WP-D1; export OCCT_ROOT='G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD'",
+  "base_commit": "e915490b779d387531dd10b4fd48919c3d9cceb7",
+  "base_commit_subject": "fix(app): status-code honesty for export/evaluate + stale snapshot invalidation (S01-S04, WP-S1)",
+  "proven_red_method": "The new integration test crates/aether-app/tests/wp_d1_mass_properties.rs only talks to the shipped product surfaces (MCP JSON-RPC over POST /api/mcp and the workbench's POST /api/evaluate) and uses no new API, so it compiles against the untouched baseline production code. Both builds were run on the baseline before any production change; logs are stored next to this file. An independent live HTTP probe of the baseline server repeats the same red outside the test harness.",
+  "commands": {
+    "red_default": "cargo test -j 1 -p aether-app --test wp_d1_mass_properties -- --nocapture",
+    "red_occt": "cargo test -j 1 -p aether-app --features occt --test wp_d1_mass_properties -- --nocapture",
+    "live_probe": "python docs/evidence/waves/WP-D1/probe_red.py 7994 docs/evidence/waves/WP-D1/live_probe_before_fix.json  (server = G:/newcad/target/wt/WP-D1/debug/aether-app.exe --serve 7994, built from base_commit)"
+  },
+  "before_fix": {
+    "default_build": {
+      "exit_code": 101,
+      "summary": "test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "log": "docs/evidence/waves/WP-D1/test_run_before_fix_default.log",
+      "tests": [
+        {
+          "name": "box_100x80x50_density7850_mass_3p14kg",
+          "status": "FAILED",
+          "panic": "aether_mass_properties answered a JSON-RPC error instead of a tool result: {\"error\":{\"code\":-32000,\"message\":\"Unknown MCP tool 'aether_mass_properties'\"},...}",
+          "lie": "the product has no mass-property exit at all: no MCP tool, therefore no reachable mass/density/inertia for the acceptance box (register M07 / CAPABILITY_AUDIT E32)"
+        },
+        {
+          "name": "analytic_backend_inertia_is_none_with_reason",
+          "status": "FAILED",
+          "panic": "aether_mass_properties answered a JSON-RPC error instead of a tool result: Unknown MCP tool 'aether_mass_properties'",
+          "lie": "the analytic backend's honest 'no second-moment integrator' answer is unreachable: there is no exit that would report inertia as unavailable"
+        },
+        {
+          "name": "mass_properties_without_density_are_an_explicit_refusal",
+          "status": "FAILED",
+          "panic": "aether_mass_properties answered a JSON-RPC error instead of a tool result: Unknown MCP tool 'aether_mass_properties'",
+          "lie": "there is no explicit refusal for the missing material density because there is no density concept and no mass exit"
+        }
+      ]
+    },
+    "occt_build": {
+      "exit_code": 101,
+      "summary": "test result: FAILED. 0 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s",
+      "log": "docs/evidence/waves/WP-D1/test_run_before_fix_occt.log",
+      "tests": [
+        {
+          "name": "inertia_world_origin_consistent",
+          "status": "FAILED",
+          "panic": "aether_mass_properties answered a JSON-RPC error instead of a tool result: Unknown MCP tool 'aether_mass_properties'",
+          "note": "the OCCT backend already integrates world-origin second moments (solid_metrics.inertia_world_origin_unit_density), but the product never exposes them as mass properties: no kg·m² conversion, no density, no tool, no snapshot field"
+        },
+        {
+          "name": "occt_workspace_still_reports_analytic_inertia_as_unavailable",
+          "status": "FAILED",
+          "panic": "Unknown MCP tool 'aether_mass_properties'"
+        }
+      ]
+    },
+    "live_http_probe": {
+      "result_file": "docs/evidence/waves/WP-D1/live_probe_before_fix.json",
+      "tool_list": {
+        "status": 200,
+        "tool_count": 24,
+        "mass_tool_present": false
+      },
+      "evaluate": {
+        "status": 200,
+        "snapshot_count": 1,
+        "has_mass_kg": false,
+        "has_density_kg_m3": false,
+        "has_inertia_world_origin_kg_m2": false,
+        "has_mass_property_accuracy": false,
+        "control_volume_after_mm3": 400000.0,
+        "control_center_of_mass_mm": [50.0, 40.0, 25.0]
+      },
+      "mass_tool_call": {
+        "status": 200,
+        "jsonrpc_error": "Unknown MCP tool 'aether_mass_properties'"
+      },
+      "verdict": "RED: 100x80x50 box volume and centroid are already reported (the geometry is fine), but the shipped product has neither a mass-property tool nor any mass/density/inertia field in the /api/evaluate snapshot payload"
+    }
+  }
+}
