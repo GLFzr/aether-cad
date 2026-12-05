@@ -225,12 +225,12 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
         let tools = list_tools(&mut srv);
         assert_eq!(
             tools.len(),
-            25,
-            "must expose exactly 25 MCP tools (24 before WP-D1 added aether_mass_properties)"
+            26,
+            "must expose exactly 26 MCP tools (25 before WP-I10 added aether_parameter_sweep)"
         );
         let names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().expect("tool name")).collect();
         let unique: std::collections::HashSet<&str> = names.iter().copied().collect();
-        assert_eq!(unique.len(), 25, "tool names must be unique");
+        assert_eq!(unique.len(), 26, "tool names must be unique");
         for tool in &tools {
             assert!(
                 tool["description"].as_str().map(|d| !d.is_empty()) == Some(true),
@@ -248,6 +248,7 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
             "aether_query_topology_selector",
             "aether_measure_spatial_distance",
             "aether_mass_properties",
+            "aether_parameter_sweep",
             "aether_get_spatial_anchors",
             "aether_render_multiview_vlm_sheet",
             "aether_render_section_cut",
@@ -269,7 +270,7 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
             "aether_trigger_self_healing_loop",
         ];
         let expected_set: std::collections::HashSet<&str> = expected.iter().copied().collect();
-        assert_eq!(unique, expected_set, "25 tool names must stay stable");
+        assert_eq!(unique, expected_set, "26 tool names must stay stable");
     }
 
     #[test]
