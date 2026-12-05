@@ -1,7 +1,7 @@
 {
   "wp": "WP-K2",
-  "title": "DSL 局部选择（B5 真正的解）+ A10 另一半（faces(axis_max(+Z)) 默认极值集）",
-  "contract": "docs/evidence/T15.0b_contract.md §D7（12 个 SemanticPredicateContract 变体，含 WithinSphere / NormalParallel / AxisExtreme）; crates/aether-contracts/src/lib.rs:99-130; docs/NEXT_ROUND_PLAN_V3.md §4.3 WP-K2 行; docs/evidence/plan_audit/register.json A10 与 R05",
+  "title": "DSL 局部选择（B5 真正的解）+ A10 另一半 + 契约 v3.3 WithinBox（D-025/D-026）",
+  "contract": "docs/evidence/T15.0b_contract.md §D7 与 §「Contract v3.3 附录」（D7.8 WithinBox / D7.9 top_k=0 极值集）; crates/aether-contracts/src/lib.rs; docs/NEXT_ROUND_PLAN_V3.md §4.3 WP-K2; register A10/R05",
   "red_commit": "92af7b5b0add84269c9bec23d3a12bd7353e6ac6",
   "red_commit_subject": "docs(evidence): W2b gate run green (clippy/docs-gate/default+occt tests all 0, test names missing 0, +89/+54 new)",
   "red_state": "product sources exactly at red_commit (git status at capture: only the two new WP-K2 test files + docs/evidence/waves/WP-K2/ are untracked; crates/aether-{lang,kernel,kernel-occt} product sources unmodified). No product fix applied yet: parser had no within_sphere/normal_parallel and froze axis_max/axis_min top_k=4; both selector backends treated top_k=0 as 'keep zero elements' and accepted radius<=0 (OCCT documented it as an empty ball).",
@@ -90,6 +90,75 @@
       "result": "REFUSED / LIE / LIE",
       "log": "docs/evidence/waves/WP-K2/gate_s_draft_case_run_baseline.json",
       "note": "修复后同一批 draft 用例在该 WP 构建上 PASS/PASS/PASS：docs/evidence/waves/WP-K2/gate_s_draft_case_run.json。"
+    },
+    {
+      "id": "(f)",
+      "requirement": "Lead D-025 判据：within_box_narrows_to_corner_faces —— 契约 v3.3 新增 WithinBox 前，DSL 无法写 within_box（解析错误）；只加测试时两测试 crate 因契约无变体而编译失败",
+      "tests": [
+        "within_box_narrows_to_corner_faces (aether-lang)",
+        "within_box_narrows_to_corner_face_and_edge / occt_backend_within_box::within_box_selection_matches_occt_backend (aether-kernel)"
+      ],
+      "crate": "aether-lang / aether-kernel",
+      "commands": [
+        "cargo test -j 1 -p aether-lang --test wp_k2_local_selectors within_box_narrows_to_corner_faces",
+        "cargo test -j 1 -p aether-kernel --test wp_k2_selector"
+      ],
+      "exit_codes": [
+        101,
+        101
+      ],
+      "result": "FAILED (compile)",
+      "red_commit": "cb7dcacf01823625b9fccec96a0ede6b3b86cf52",
+      "output_summaries": {
+        "lang": "error[E0599]: no variant named `WithinBox` found for enum `SemanticPredicateContract`（测试引用契约缺失的变体）",
+        "kernel": "error[E0599]: no variant named `WithinBox` found for enum `SemanticPredicateContract`（产品级同一根因：DSL 源 `Unknown selector predicate 'within_box'` → HTTP 4xx）"
+      },
+      "logs": [
+        "docs/evidence/waves/WP-K2/raw/red_within_box_lang.log",
+        "docs/evidence/waves/WP-K2/raw/red_within_box_kernel.log"
+      ]
+    },
+    {
+      "id": "(g)",
+      "requirement": "Lead 审查 b：axis_max 未知轴/零轴不得静默落 +Z（解析侧静默成功、解析后端零轴静默 +Z，而 OCCT Err）",
+      "tests": [
+        "invalid_local_selector_arguments_are_errors（新增 axis 用例）",
+        "axis_extreme_rejects_degenerate_axis"
+      ],
+      "crate": "aether-lang / aether-kernel",
+      "commands": [
+        "cargo test -j 1 -p aether-lang --test wp_k2_local_selectors invalid_local_selector_arguments_are_errors",
+        "cargo test -j 1 -p aether-kernel --test wp_k2_selector"
+      ],
+      "exit_codes": [
+        101,
+        101
+      ],
+      "result": "FAILED",
+      "red_commit": "cb7dcacf01823625b9fccec96a0ede6b3b86cf52",
+      "output_summaries": {
+        "lang": "expected a compile error, but the module parsed: `faces(axis_max(+Q))`（+Q 被静默当成 +Z）",
+        "kernel": "AxisExtreme with axis [0.0, 0.0, 0.0] must be a caller error ...: [5]（解析后端静默 +Z 返回顶面，OCCT 同输入 Err —— 两后端不一致）"
+      },
+      "logs": [
+        "docs/evidence/waves/WP-K2/raw/red_strict_axis_lang.log",
+        "docs/evidence/waves/WP-K2/raw/red_strict_axis_kernel.log"
+      ]
+    },
+    {
+      "id": "(h)",
+      "requirement": "产品级（Gate-S v2 仪器实跑 4 条 draft）：无 WP-K2 的 master 构建上 within_box / within_sphere 能力缺失为 REFUSED，A10 为 LIE，无效半径拒绝原因不对为 LIE",
+      "tests": [
+        "WP-K2-within-sphere-selects-the-top-face",
+        "WP-K2-axis-max-default-is-the-extreme-set",
+        "WP-K2-invalid-local-selector-is-refused",
+        "WP-K2-within-box-selects-the-corner-face"
+      ],
+      "command": "python <WP-K2 draft runner>（只读调用 tools/gate_s/driver.py+model.py v2 仪器；不改 tools/gate_s/**）",
+      "result": "refused / lie / lie / refused",
+      "red_commit": "master build G:/newcad/target/debug/aether-app.exe（无 WP-K2/D-025 改动）",
+      "log": "docs/evidence/waves/WP-K2/gate_s_draft_case_run_baseline.json",
+      "note": "修复后同一批 draft 在该 WP 构建上 pass/pass/pass/pass（within_box 体积 84,168.00000000007 = 闭式 97·74·44）。"
     }
   ],
   "red_suite_totals": {
@@ -98,17 +167,25 @@
     "aether-kernel --features occt --test wp_k2_selector": "2 passed / 4 failed",
     "Gate-S draft cases (master binary, default build)": "pass 0 / refused 1 / lie 2 / unknown 0"
   },
-  "fixed_head": "branch tip (定版): task/WP-K2 HEAD — 产品 commit 4e65fa1; 最后一次 master 合并 008adce (merge master e306129)",
+  "fixed_head": "branch tip (定版): task/WP-K2 HEAD（解冻增补后；产品 commit 含契约 v3.3 / parser / 两后端 / 测试）",
   "frozen": {
-    "frozen_at": "2026-12-06T04:45:00+08:00",
-    "reason": "Lead 冻结指令：停止追 master，定版交审；master 后续推进由 Lead 在主树合并处理",
+    "frozen_at": "2026-12-06T05:20:00+08:00",
+    "status": "已定版（解冻增补完成后的新 tip；不再改动，不再追 master）",
+    "reason": "Lead 解冻指令：D-025 授权契约 v3.3 只增不改补 within_box；D-026 追认 top_k=0 极值集；rev-k2 要求补两条披露测试（含孔件 5 边、axis_max 严格轴）",
     "tip_criteria_check": {
-      "aether-lang --test wp_k2_local_selectors": "4 passed / 0 failed",
-      "aether-kernel --features occt --test wp_k2_selector": "6 passed / 0 failed"
+      "aether-lang --test wp_k2_local_selectors": "5 passed / 0 failed",
+      "aether-kernel --test wp_k2_selector": "6 passed / 0 failed",
+      "aether-kernel --features occt --test wp_k2_selector": "12 passed / 0 failed"
     },
+    "full_suites": "6 套件合计 378 passed / 0 failed（raw/d2_*.log）；app 回归 16/16",
     "logs": [
-      "docs/evidence/waves/WP-K2/raw/freeze_lang.log",
-      "docs/evidence/waves/WP-K2/raw/freeze_kernel_occt.log"
+      "docs/evidence/waves/WP-K2/raw/d2_lang.log",
+      "docs/evidence/waves/WP-K2/raw/d2_kernel.log",
+      "docs/evidence/waves/WP-K2/raw/d2_kernel_occt.log"
     ]
+  },
+  "red_commits": {
+    "first_round": "92af7b5b0add84269c9bec23d3a12bd7353e6ac6",
+    "unfreeze_round": "cb7dcacf01823625b9fccec96a0ede6b3b86cf52"
   }
 }

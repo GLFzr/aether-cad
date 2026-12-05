@@ -20,6 +20,7 @@
 //! | `NormalParallel` | `Face::project(Face::center()).1` (outward normal), only when `Face::surface()` is `Plane` | decidable; **Err** on a curved/free-form face (a single face normal does not exist, contract D7.4) |
 //! | `AxisExtreme` | post-filter over the candidate set, score = representative point projected on the axis (face: `Face::center()`, edge: polyline midpoint) | decidable; `top_k` greatest scores, ties broken by **face area / edge length descending**, then ascending dense id — the same tie-break the analytic backend uses, so the two top-k sets agree (WP-K1, register A10). `top_k = 0` is the DSL's **extreme-set sentinel** (WP-K2): keep every element tied with the maximum score, so `faces(axis_max(+Z))` is the one top face of a bored plate instead of the top face + three side faces |
 //! | `WithinSphere` | distance from the representative point (face: `Face::center()`, edge: midpoint) to the centre | decidable; a non-finite centre or a **non-positive** radius is a caller error (WP-K2 alignment with the analytic backend: a zero/negative ball would silently select nothing) |
+//! | `WithinBox` | representative-point containment in the closed axis-aligned box `min <= p <= max` (face: `Face::center()`, edge: midpoint) | decidable; contract v3.3 (Lead D-025, additive): all six bounds finite and `min[i] <= max[i]` on every axis, otherwise **Err** (an inverted/non-finite box would silently select nothing); same containment table as the analytic backend |
 //! | `SurfaceKind` | `Face::surface()`; `None` maps to `NurbsFreeform`; `Any` does not filter | decidable |
 //! | `EdgeConvexity` | two adjacent faces' outward normals at the edge midpoint, then the two-sided `Solid::contains` probe below | decidable: both probes outside → `Convex`, both inside → `Concave`, equal normals → `SmoothTangent`; a **seam/boundary edge (exactly one adjacent face) is classified `SmoothTangent`** (matching the analytic backend, errata #7); **Err** for a non-manifold edge, a degenerate normal, or probes that disagree | contract D7.5 decision (b); recipe and ε formula in the next section |
 //! | `EdgeParallel` | edge straightness class from the chord, endpoint tangents and the tessellated samples, then the frozen D7.7/v3 decision table; the angle is compared **bidirectionally** like the analytic backend | decidable: `Ok(angle <= tol)` on a straight edge, **`Ok(false)`** on a valid curved edge (closed rim / arc / spline), **`Err`** only on a degenerate (zero-length / zero-tangent) edge — contract D7.7/v3 |
@@ -411,6 +412,7 @@ impl<'a> EvalContext<'a> {
             SemanticPredicateContract::WithinSphere { center, radius_mm } => {
                 within_sphere(face.center(), *center, *radius_mm)
             }
+            SemanticPredicateContract::WithinBox { min, max } => Ok(within_box(face.center(), *min, *max)),
             SemanticPredicateContract::SurfaceKind(tag) => Ok(surface_matches(face, tag)),
             SemanticPredicateContract::AdjacentToFaces(inner) => self.face_is_adjacent_to(face, inner),
             SemanticPredicateContract::AreaRange { min_mm2, max_mm2 } => area_range(face.area(), *min_mm2, *max_mm2),
@@ -454,6 +456,7 @@ impl<'a> EvalContext<'a> {
             SemanticPredicateContract::WithinSphere { center, radius_mm } => {
                 within_sphere(edge_midpoint(edge)?, *center, *radius_mm)
             }
+            SemanticPredicateContract::WithinBox { min, max } => Ok(within_box(edge_midpoint(edge)?, *min, *max)),
             SemanticPredicateContract::AdjacentToFaces(inner) => self.edge_is_adjacent_to(edge, inner),
             SemanticPredicateContract::And(children) => {
                 let mut all = true;
@@ -607,7 +610,14 @@ fn validate_predicate(predicate: &SemanticPredicateContract, domain: Domain) -> 
         SemanticPredicateContract::AreaRange { .. } => require_domain(domain, Domain::Faces, "AreaRange"),
         SemanticPredicateContract::EdgeParallel { .. } => require_domain(domain, Domain::Edges, "EdgeParallel"),
         SemanticPredicateContract::EdgeConvexity(_) => require_domain(domain, Domain::Edges, "EdgeConvexity"),
-        SemanticPredicateContract::AxisExtreme { .. } | SemanticPredicateContract::WithinSphere { .. } => Ok(()),
+        SemanticPredicateContract::AxisExtreme { axis, .. } => {
+            // Lead review round (rev-k2): pin the zero / non-finite axis rejection before any
+            // element is walked, so the answer does not depend on the topology being non-empty.
+            unit_vector(*axis, "AxisExtreme: axis")?;
+            Ok(())
+        }
+        SemanticPredicateContract::WithinSphere { .. } => Ok(()),
+        SemanticPredicateContract::WithinBox { min, max } => validate_within_box(min, max),
         SemanticPredicateContract::AdjacentToFaces(inner) => {
             if inner.domain != TopologyDomain::Faces {
                 return Err(format!(
@@ -644,6 +654,7 @@ fn predicate_name(predicate: &SemanticPredicateContract) -> &'static str {
         SemanticPredicateContract::NormalParallel { .. } => "NormalParallel",
         SemanticPredicateContract::AxisExtreme { .. } => "AxisExtreme",
         SemanticPredicateContract::WithinSphere { .. } => "WithinSphere",
+        SemanticPredicateContract::WithinBox { .. } => "WithinBox",
         SemanticPredicateContract::SurfaceKind(_) => "SurfaceKind",
         SemanticPredicateContract::EdgeConvexity(_) => "EdgeConvexity",
         SemanticPredicateContract::EdgeParallel { .. } => "EdgeParallel",
@@ -734,6 +745,34 @@ fn within_sphere(point: DVec3, center: [f64; 3], radius_mm: f64) -> Result<bool,
         ));
     }
     Ok((point - center).length() <= radius_mm)
+}
+
+/// Closed-box containment of a representative point (contract v3.3 / Lead D-025): `min <= p <= max`
+/// on every axis, bounds inclusive. Parameter validity is checked once by
+/// [`validate_within_box`] before any element is walked, so this is a pure comparison.
+fn within_box(point: DVec3, min: [f64; 3], max: [f64; 3]) -> bool {
+    let point = [point.x, point.y, point.z];
+    (0..3).all(|axis| point[axis] >= min[axis] && point[axis] <= max[axis])
+}
+
+/// Contract v3.3 / D-025 parameter rule: all six bounds finite and `min[i] <= max[i]` on every axis.
+/// `min > max` (an inverted box that can never match) and any non-finite bound are caller errors —
+/// never an empty selection, because that would silently turn a local selector into a no-op.
+fn validate_within_box(min: &[f64; 3], max: &[f64; 3]) -> Result<(), String> {
+    if !min.iter().chain(max.iter()).all(|component| component.is_finite()) {
+        return Err(format!(
+            "WithinBox: bounds must be finite, got min={min:?} max={max:?} (a non-finite box cannot be decided)"
+        ));
+    }
+    for axis in 0..3 {
+        if min[axis] > max[axis] {
+            return Err(format!(
+                "WithinBox: min must be <= max on every axis, got min={min:?} max={max:?} (axis {axis}: {} > {}); an inverted box selects nothing, so accepting it would silently make the selector a no-op (register S10)",
+                min[axis], max[axis]
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn area_range(area_mm2: f64, min_mm2: f64, max_mm2: f64) -> Result<bool, String> {

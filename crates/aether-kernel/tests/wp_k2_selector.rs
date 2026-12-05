@@ -14,6 +14,9 @@
 //!   same 8 edges on the analytic and the OCCT backend: six straight edges with identical midpoints
 //!   plus the two `2π·12` bore rims (the OCCT rim length is the polyline arc length, contract D9.2,
 //!   hence the 1e-3 relative tolerance there).
+//! * `within_box_narrows_to_corner_face_and_edge` / `occt_backend_within_box::...` — contract v3.3
+//!   (Lead D-025): `WithinBox` representative-point containment on both backends (one corner face /
+//!   one corner edge of a box) plus the `min > max` / non-finite rejection.
 //! * `axis_extreme_extreme_set_selects_only_extreme_elements` — a plain box's `+Z` extreme set is
 //!   the single top face / the four tied top edges; on the bored plate it is exactly the one top
 //!   face. Explicit `top_k` keeps the old top-k meaning.
@@ -514,5 +517,397 @@ mod occt_backend {
                 .len(),
             8
         );
+    }
+}
+
+// ============================================================================
+// `WithinBox` (contract v3.3, Lead D-025): axis-aligned local selection on both backends
+// ============================================================================
+
+fn within_box(domain: TopologyDomain, min: [f64; 3], max: [f64; 3]) -> Sel {
+    sel(domain, P::WithinBox { min, max })
+}
+
+/// A thin box on the -X side of the 100 x 80 x 50 box selects exactly the x = 0 face; a column at
+/// the (-X, -Y) corner selects exactly the vertical corner edge. The second half of the assertion is
+/// the parameter rule: `min > max` and a non-finite bound are caller errors on this backend too.
+#[test]
+fn within_box_narrows_to_corner_face_and_edge() {
+    let kernel = HybridGeometryKernel::new();
+    let handle = kernel.create_box(BOX[0], BOX[1], BOX[2], "box").expect("create box");
+
+    // Faces: representative point (area-weighted centroid) containment.
+    let faces = kernel
+        .query_selector(
+            handle,
+            &within_box(TopologyDomain::Faces, [-1.0, -1.0, 20.0], [1.0, 81.0, 30.0]),
+        )
+        .expect("within_box face query");
+    assert_eq!(
+        faces.len(),
+        1,
+        "exactly the one x = 0 face is inside the selection box, got {faces:?}"
+    );
+    let face_metadata = kernel.face_metadata(handle).expect("face metadata");
+    let face = face_metadata
+        .iter()
+        .find(|face| face.face_id == faces[0])
+        .expect("selected face in metadata");
+    assert!(
+        (face.area_mm2 - BOX[1] * BOX[2]).abs() <= 1e-9,
+        "x = 0 side face is 80 x 50"
+    );
+    assert!((face.centroid_mm[0]).abs() <= 1e-9, "selected face lies on x = 0");
+
+    // Edges: representative point (midpoint) containment.
+    let edges = kernel
+        .query_selector(
+            handle,
+            &within_box(TopologyDomain::Edges, [-1.0, -1.0, -1.0], [1.0, 1.0, 51.0]),
+        )
+        .expect("within_box edge query");
+    assert_eq!(
+        edges.len(),
+        1,
+        "exactly the vertical corner edge is inside the selection box, got {edges:?}"
+    );
+    let edge_metadata = kernel.edge_metadata(handle).expect("edge metadata");
+    let edge = edge_metadata
+        .iter()
+        .find(|edge| edge.edge_id == edges[0])
+        .expect("selected edge in metadata");
+    assert!(
+        (edge.length_mm - BOX[2]).abs() <= 1e-9,
+        "the selected corner edge is 50 mm long"
+    );
+    for (axis, value) in [(0usize, 0.0), (1, 0.0), (2, 25.0)] {
+        assert!(
+            (edge.midpoint_mm[axis] - value).abs() <= 1e-9,
+            "corner edge midpoint {axis} = {}, expected {value}",
+            edge.midpoint_mm[axis]
+        );
+    }
+
+    // Parameter rule (contract v3.3): min > max is a caller error, never an empty selection.
+    let inverted = kernel.query_selector(
+        handle,
+        &within_box(TopologyDomain::Faces, [10.0, 0.0, 0.0], [0.0, 80.0, 50.0]),
+    );
+    let error = inverted.expect_err("WithinBox with min > max must be a caller error");
+    assert!(
+        error.contains("min") && error.contains("max"),
+        "the error must name the inverted bounds, got: {error}"
+    );
+
+    // Non-finite bounds are a caller error as well.
+    let non_finite = kernel.query_selector(
+        handle,
+        &within_box(TopologyDomain::Faces, [f64::NEG_INFINITY, 0.0, 0.0], [1.0, 80.0, 50.0]),
+    );
+    let error = non_finite.expect_err("a non-finite WithinBox bound must be a caller error");
+    assert!(
+        error.contains("finite") || error.contains("WithinBox"),
+        "the error must name the non-finite bound, got: {error}"
+    );
+
+    // Control: a degenerate point box is well defined (inclusive bounds) and selects nothing here.
+    let point = kernel
+        .query_selector(
+            handle,
+            &within_box(TopologyDomain::Faces, [50.0, 40.0, 50.0], [50.0, 40.0, 50.0]),
+        )
+        .expect("a point-shaped within_box is a valid (degenerate) query");
+    assert_eq!(point.len(), 1, "the point box contains the top face centroid exactly");
+}
+
+#[cfg(feature = "occt")]
+mod occt_backend_within_box {
+    use super::*;
+    use aether_kernel_occt::OcctKernel;
+
+    /// The OCRT backend must narrow the same box part to the same one face / one edge, and reject
+    /// the same inverted bounds (contract v3.3 two-backend agreement).
+    #[test]
+    fn within_box_selection_matches_occt_backend() {
+        let analytic = HybridGeometryKernel::new();
+        let occt = OcctKernel::new();
+        let a_box = analytic
+            .create_box(BOX[0], BOX[1], BOX[2], "box")
+            .expect("analytic box");
+        let o_box = occt.create_box(BOX[0], BOX[1], BOX[2], "box").expect("OCCT box");
+
+        let face_selector = within_box(TopologyDomain::Faces, [-1.0, -1.0, 20.0], [1.0, 81.0, 30.0]);
+        let a_faces = analytic.query_selector(a_box, &face_selector).expect("analytic faces");
+        let o_faces = occt.query_selector(o_box, &face_selector).expect("OCCT faces");
+        assert_eq!(a_faces.len(), 1, "analytic within_box selects the x = 0 face");
+        assert_eq!(o_faces.len(), 1, "OCCT within_box selects the x = 0 face");
+        let a_area = analytic
+            .face_metadata(a_box)
+            .unwrap()
+            .into_iter()
+            .find(|face| face.face_id == a_faces[0])
+            .unwrap()
+            .area_mm2;
+        let o_area = occt
+            .face_metadata(o_box)
+            .unwrap()
+            .into_iter()
+            .find(|face| face.face_id == o_faces[0])
+            .unwrap()
+            .area_mm2;
+        assert!((a_area - BOX[1] * BOX[2]).abs() <= 1e-6, "analytic face area 4000");
+        assert!(
+            (o_area - a_area).abs() <= 1e-6,
+            "both backends select the same face (area {a_area} vs {o_area})"
+        );
+
+        let edge_selector = within_box(TopologyDomain::Edges, [-1.0, -1.0, -1.0], [1.0, 1.0, 51.0]);
+        let a_edges = analytic.query_selector(a_box, &edge_selector).expect("analytic edges");
+        let o_edges = occt.query_selector(o_box, &edge_selector).expect("OCCT edges");
+        assert_eq!(a_edges.len(), 1, "analytic within_box selects the vertical corner edge");
+        assert_eq!(o_edges.len(), 1, "OCCT within_box selects the vertical corner edge");
+        let a_mid = analytic
+            .edge_metadata(a_box)
+            .unwrap()
+            .into_iter()
+            .find(|edge| edge.edge_id == a_edges[0])
+            .unwrap()
+            .midpoint_mm;
+        let o_mid = occt
+            .edge_metadata(o_box)
+            .unwrap()
+            .into_iter()
+            .find(|edge| edge.edge_id == o_edges[0])
+            .unwrap()
+            .midpoint_mm;
+        for axis in 0..3 {
+            assert!(
+                (a_mid[axis] - o_mid[axis]).abs() <= 1e-6,
+                "the two backends must select the same corner edge midpoint: {a_mid:?} vs {o_mid:?}"
+            );
+        }
+
+        // Both backends refuse inverted bounds instead of returning an empty selection.
+        let inverted = within_box(TopologyDomain::Faces, [10.0, 0.0, 0.0], [0.0, 80.0, 50.0]);
+        assert!(
+            analytic.query_selector(a_box, &inverted).is_err(),
+            "analytic backend must reject min > max"
+        );
+        assert!(
+            occt.query_selector(o_box, &inverted).is_err(),
+            "OCCT backend must reject min > max"
+        );
+    }
+}
+
+// ============================================================================
+// Disclosure tests (Lead review round: rev-k2)
+//
+// (a) The `top_k = 0` extreme set changes the DSL's `edges(convex && axis_max(+Z))` on a part WITH
+//     a through bore: the top rim circle ties with the four top box edges at z = 50, so the default
+//     selects 5 edges (4 box edges + 1 rim) instead of the old fixed top-4 (4 box edges, no rim).
+//     This is the documented consequence of D-026 and must never be silent; callers who want the
+//     old exactly-four selection must pass `top_k = 4` explicitly.
+// (b) An `AxisExtreme` with an unknown / zero axis must be an error on both backends; the DSL axis
+//     parser no longer maps a bad axis to +Z.
+// ============================================================================
+
+/// (a) Bored plate: the default `edges(convex && axis_max(+Z))` is the extreme set at z = 50, which
+/// contains the four top box edges **and the convex top bore rim** (5 edges). Explicit `top_k = 4`
+/// keeps the old exactly-four box-edge selection, because the rim is the shortest of the tied edges.
+#[test]
+fn axis_max_on_a_bored_plate_selects_the_tied_bore_rim() {
+    let kernel = HybridGeometryKernel::new();
+    let plate = plate_with_bore(&kernel);
+    let selector = sel(
+        TopologyDomain::Edges,
+        P::And(vec![
+            P::EdgeConvexity(EdgeConvexityTag::Convex),
+            P::AxisExtreme {
+                axis: [0.0, 0.0, 1.0],
+                top_k: 0,
+            },
+        ]),
+    );
+    let ids = kernel
+        .query_selector(plate, &selector)
+        .expect("analytic extreme-set query");
+    assert_eq!(
+        ids.len(),
+        5,
+        "on a bored plate edges(convex && axis_max(+Z)) is the extreme set at z = 50: 4 tied top box \
+         edges + the tied convex top rim = 5 edges (D-026 disclosure), got {ids:?}"
+    );
+    let metadata = kernel.edge_metadata(plate).expect("edge metadata");
+    let mut box_edges = 0usize;
+    let mut rims = 0usize;
+    for id in &ids {
+        let edge = metadata
+            .iter()
+            .find(|edge| edge.edge_id == *id)
+            .expect("edge in metadata");
+        assert!(
+            (edge.midpoint_mm[2] - 50.0).abs() <= 1e-6,
+            "every extreme-set edge lies at z = 50, got midpoint {:?}",
+            edge.midpoint_mm
+        );
+        if (edge.length_mm - rim_length()).abs() <= 1e-3 * rim_length() {
+            rims += 1;
+        } else {
+            box_edges += 1;
+        }
+    }
+    assert_eq!(
+        (box_edges, rims),
+        (4, 1),
+        "extreme set = 4 top box edges + 1 top bore rim"
+    );
+
+    // Explicit top_k = 4 keeps the pre-D-026 exactly-four selection (the rim is 75.4 mm, shorter
+    // than the 100/80 mm box edges, so the length tie-break puts it fifth).
+    let explicit = sel(
+        TopologyDomain::Edges,
+        P::And(vec![
+            P::EdgeConvexity(EdgeConvexityTag::Convex),
+            P::AxisExtreme {
+                axis: [0.0, 0.0, 1.0],
+                top_k: 4,
+            },
+        ]),
+    );
+    let four = kernel
+        .query_selector(plate, &explicit)
+        .expect("analytic explicit top_k query");
+    assert_eq!(four.len(), 4, "explicit top_k = 4 still selects exactly four edges");
+    for id in &four {
+        let edge = metadata
+            .iter()
+            .find(|edge| edge.edge_id == *id)
+            .expect("edge in metadata");
+        assert!(
+            (edge.length_mm - rim_length()).abs() > 1e-3 * rim_length(),
+            "explicit top_k = 4 must not select the shorter bore rim"
+        );
+    }
+}
+
+/// (b) A zero / non-finite `AxisExtreme` axis is a caller error on the analytic backend (the OCCT
+/// backend's `unit_vector` already errors; WP-K2 makes the analytic side refuse instead of silently
+/// substituting +Z).
+#[test]
+fn axis_extreme_rejects_degenerate_axis() {
+    let kernel = HybridGeometryKernel::new();
+    let handle = kernel.create_box(BOX[0], BOX[1], BOX[2], "box").expect("create box");
+    for axis in [[0.0, 0.0, 0.0], [f64::NAN, 0.0, 1.0], [0.0, f64::INFINITY, 0.0]] {
+        let selector = axis_extreme(TopologyDomain::Faces, axis, 0);
+        let error = kernel.query_selector(handle, &selector).expect_err(&format!(
+            "AxisExtreme with axis {axis:?} must be a caller error (a zero/non-finite axis \
+                 cannot normalise; silently using +Z is a wrong answer)"
+        ));
+        assert!(
+            error.contains("axis") || error.contains("AxisExtreme"),
+            "the error must name the degenerate axis, got: {error}"
+        );
+    }
+    // Control: a valid axis still decides.
+    assert_eq!(
+        kernel
+            .query_selector(handle, &axis_extreme(TopologyDomain::Faces, [0.0, 0.0, 1.0], 0))
+            .expect("valid axis")
+            .len(),
+        1
+    );
+}
+
+#[cfg(feature = "occt")]
+mod occt_backend_disclosure {
+    use super::*;
+    use aether_kernel_occt::OcctKernel;
+
+    /// (a) The bored-plate extreme set is the same 5 edges on both backends (4 top box edges + the
+    /// convex top bore rim); explicit `top_k = 4` is 4 box edges on both.
+    #[test]
+    fn bored_plate_axis_max_disclosure_matches_occt_backend() {
+        let analytic = HybridGeometryKernel::new();
+        let occt = OcctKernel::new();
+        let a_plate = plate_with_bore(&analytic);
+        let o_plate = plate_with_bore(&occt);
+        let selector = sel(
+            TopologyDomain::Edges,
+            P::And(vec![
+                P::EdgeConvexity(EdgeConvexityTag::Convex),
+                P::AxisExtreme {
+                    axis: [0.0, 0.0, 1.0],
+                    top_k: 0,
+                },
+            ]),
+        );
+        let a = analytic
+            .query_selector(a_plate, &selector)
+            .expect("analytic extreme set");
+        let o = occt.query_selector(o_plate, &selector).expect("OCCT extreme set");
+        assert_eq!(a.len(), 5, "analytic: 4 top box edges + top rim (D-026 disclosure)");
+        assert_eq!(o.len(), 5, "OCCT: 4 top box edges + top rim (D-026 disclosure)");
+
+        let a_meta = analytic.edge_metadata(a_plate).expect("analytic metadata");
+        let o_meta = occt.edge_metadata(o_plate).expect("OCCT metadata");
+        let mut a_rims = 0;
+        let mut o_rims = 0;
+        for id in &a {
+            let edge = a_meta.iter().find(|edge| edge.edge_id == *id).unwrap();
+            if (edge.length_mm - rim_length()).abs() <= 1e-3 * rim_length() {
+                a_rims += 1;
+            }
+        }
+        for id in &o {
+            let edge = o_meta.iter().find(|edge| edge.edge_id == *id).unwrap();
+            if (edge.length_mm - rim_length()).abs() <= 1e-3 * rim_length() {
+                o_rims += 1;
+            }
+        }
+        assert_eq!(
+            (a_rims, o_rims),
+            (1, 1),
+            "both backends include exactly the one top bore rim"
+        );
+
+        let explicit = sel(
+            TopologyDomain::Edges,
+            P::And(vec![
+                P::EdgeConvexity(EdgeConvexityTag::Convex),
+                P::AxisExtreme {
+                    axis: [0.0, 0.0, 1.0],
+                    top_k: 4,
+                },
+            ]),
+        );
+        assert_eq!(
+            analytic.query_selector(a_plate, &explicit).unwrap().len(),
+            4,
+            "analytic explicit top_k = 4 keeps the old four box edges"
+        );
+        assert_eq!(
+            occt.query_selector(o_plate, &explicit).unwrap().len(),
+            4,
+            "OCCT explicit top_k = 4 keeps the old four box edges"
+        );
+    }
+
+    /// (b) OCCT must also reject a zero / non-finite `AxisExtreme` axis (it already did via
+    /// `unit_vector`; this pins the cross-backend agreement).
+    #[test]
+    fn axis_extreme_rejects_degenerate_axis_on_occt_backend() {
+        let occt = OcctKernel::new();
+        let handle = occt.create_box(BOX[0], BOX[1], BOX[2], "box").expect("create box");
+        for axis in [[0.0, 0.0, 0.0], [f64::NAN, 0.0, 1.0]] {
+            let selector = axis_extreme(TopologyDomain::Faces, axis, 0);
+            let error = occt
+                .query_selector(handle, &selector)
+                .expect_err("OCCT AxisExtreme with a degenerate axis must error");
+            assert!(
+                error.contains("axis") || error.contains("AxisExtreme"),
+                "the OCCT error must name the degenerate axis, got: {error}"
+            );
+        }
     }
 }

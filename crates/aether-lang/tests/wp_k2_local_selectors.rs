@@ -14,6 +14,10 @@
 //!   evaluates green through the incremental DAG evaluator: a box filleted on the 8 ring edges
 //!   selected by `edges(convex && within_sphere(...))`, and a box shelled on the single face
 //!   selected by `faces(normal_parallel(+Z))` (closed-form shell volume 73,068 mm³).
+//! * `within_box_narrows_to_corner_faces` — Lead D-025 / contract v3.3: the axis-aligned local
+//!   selector `within_box(min, max)` selects exactly the one x = 0 side face and the one vertical
+//!   corner edge of a 100 x 80 x 50 box (representative-point containment), and rejects inverted /
+//!   missing / wrong-unit bounds at compile time.
 //! * `faces_axis_extreme_returns_extreme_faces_only` — register A10, second half: the parser used to
 //!   freeze `top_k = 4` for `axis_max`/`axis_min`, so `faces(axis_max(+Z))` returned the top face
 //!   **plus three side faces** (the A10 `shell(open = faces(axis_max(+Z)))` opened four faces,
@@ -384,6 +388,17 @@ fn invalid_local_selector_arguments_are_errors() {
         ("edges(normal_parallel([0, 0, 0]))", "axis"),
         ("faces(axis_max(+Z, top_k = 0))", "top_k"),
         ("faces(axis_max(+Z, top_k = 2.5))", "top_k"),
+        ("faces(within_box([10, 0, 0], [0, 80, 50]))", "min"),
+        ("faces(within_box([0, 0, 0]))", "max"),
+        ("faces(within_box(min = [0, 0, 0], max = [10deg, 80, 50]))", "length"),
+        // Lead review (rev-k2): the axis parser used to silently fall back to +Z for an unknown
+        // name / a zero vector, while a hand-built zero-axis AxisExtreme is an OCCT error — the two
+        // backends disagreed and the DSL hid it. Unknown / zero axes are compile errors now.
+        ("faces(axis_max(+Q))", "axis"),
+        ("faces(axis_min(+Q))", "axis"),
+        ("faces(axis_max([0, 0, 0]))", "axis"),
+        ("edges(parallel(+Q))", "axis"),
+        ("edges(normal ~ +Q)", "axis"),
     ] {
         let message = parse_error(&make(target));
         assert!(
@@ -397,4 +412,103 @@ fn invalid_local_selector_arguments_are_errors() {
     // explicit `top_k = 1` parses — the parser does not reject the Faces domain inside a fillet
     // target (the kernel reports that domain mismatch at evaluation time).
     parse_aether_module(&make("faces(axis_max(+Z, top_k = 1))")).expect("an explicit, positive top_k must still parse");
+}
+
+// ============================================================================
+// Criterion 4 (Lead D-025, contract v3.3): `within_box` narrows a box part to the
+// one face / one edge of a corner region — the axis-aligned counterpart of
+// `within_sphere`, and the selector plan row asked for but the contract lacked.
+// ============================================================================
+
+#[test]
+fn within_box_narrows_to_corner_faces() {
+    // (a) Faces. A thin selection box on the -X side of the box: the only face whose
+    //     representative point (area-weighted centroid) lies inside is the x = 0 side face
+    //     (centroid (0,40,25), area 80 x 50 = 4000); the top/bottom/side faces' centroids are
+    //     at x = 50 or x = 100 and outside, and the z range [20,30] excludes the caps anyway.
+    let face_src = r#"
+let part = box(dx = 100mm, dy = 80mm, dz = 50mm)
+    |> shell(open_faces = faces(within_box(min = [-1mm, -1mm, 20mm], max = [1mm, 81mm, 30mm])), thickness = 3mm);
+"#;
+    let ast = parse_aether_module(face_src).expect(
+        "the DSL must parse within_box(min = [x,y,z], max = [x,y,z]) — contract v3.3 exposes          the WithinBox predicate (Lead D-025)",
+    );
+    let face_selector = parsed_selector(&ast, 1, "open_faces");
+    assert_eq!(face_selector.domain, TopologyDomain::Faces);
+    match &face_selector.predicate {
+        P::WithinBox { min, max } => {
+            assert_eq!(*min, [-1.0, -1.0, 20.0], "min parsed in mm");
+            assert_eq!(*max, [1.0, 81.0, 30.0], "max parsed in mm");
+        }
+        other => panic!("within_box must parse to SemanticPredicateContract::WithinBox, got {other:?}"),
+    }
+    let kernel = HybridGeometryKernel::new();
+    let box_handle = kernel.create_box(BOX[0], BOX[1], BOX[2], "box").expect("create box");
+    let selected = kernel
+        .query_selector(box_handle, &face_selector)
+        .expect("the parsed within_box face selector must evaluate on the box");
+    assert_eq!(
+        selected.len(),
+        1,
+        "within_box([-1,-1,20], [1,81,30]) must select exactly the 1 x = 0 face, got {selected:?}"
+    );
+    let face_metadata = kernel.face_metadata(box_handle).expect("face metadata");
+    let face = face_metadata
+        .iter()
+        .find(|face| face.face_id == selected[0])
+        .expect("selected face in metadata");
+    assert!(
+        (face.area_mm2 - BOX[1] * BOX[2]).abs() <= 1e-9,
+        "the selected corner face must be the x = 0 side face (80 x 50 = 4000 mm^2), got area {}",
+        face.area_mm2
+    );
+    for (axis, value) in [(0usize, 0.0), (1, 40.0), (2, 25.0)] {
+        assert!(
+            (face.centroid_mm[axis] - value).abs() <= 1e-9,
+            "corner face centroid {axis} = {}, expected {value}",
+            face.centroid_mm[axis]
+        );
+    }
+
+    // (b) Edges. A selection box spanning the z axis at the (-X, -Y) corner captures exactly the
+    //     vertical corner edge there: its midpoint (0,0,25) is inside, every other edge midpoint
+    //     has x = 50/100 or y = 40/80 and is outside.
+    let edge_src = r#"
+let part = box(dx = 100mm, dy = 80mm, dz = 50mm)
+    |> fillet(target = edges(convex && within_box([-1mm, -1mm, -1mm], [1mm, 1mm, 51mm])), radius = 1mm);
+"#;
+    let ast = parse_aether_module(edge_src).expect("positional within_box([min], [max]) must parse");
+    let edge_selector = parsed_selector(&ast, 1, "target");
+    match &edge_selector.predicate {
+        P::And(parts) => assert!(
+            parts.iter().any(|part| matches!(part, P::WithinBox { .. })),
+            "`convex && within_box(...)` must parse to an And predicate carrying WithinBox"
+        ),
+        other => panic!("expected an And predicate for `convex && within_box(...)`, got {other:?}"),
+    }
+    let selected = kernel
+        .query_selector(box_handle, &edge_selector)
+        .expect("the parsed within_box edge selector must evaluate on the box");
+    assert_eq!(
+        selected.len(),
+        1,
+        "within_box([-1,-1,-1], [1,1,51]) must select exactly the 1 vertical corner edge, got {selected:?}"
+    );
+    let edge_metadata = kernel.edge_metadata(box_handle).expect("edge metadata");
+    let edge = edge_metadata
+        .iter()
+        .find(|edge| edge.edge_id == selected[0])
+        .expect("selected edge in metadata");
+    assert!(
+        (edge.length_mm - BOX[2]).abs() <= 1e-9,
+        "the corner edge is the 50 mm vertical edge, got length {}",
+        edge.length_mm
+    );
+    for (axis, value) in [(0usize, 0.0), (1, 0.0), (2, 25.0)] {
+        assert!(
+            (edge.midpoint_mm[axis] - value).abs() <= 1e-9,
+            "corner edge midpoint {axis} = {}, expected {value}",
+            edge.midpoint_mm[axis]
+        );
+    }
 }

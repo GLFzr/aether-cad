@@ -1,6 +1,10 @@
 {
  "instrument": "tools/gate_s driver+model (v2), invoked read-only by the WP-K2 draft runner",
  "binary": "G:/newcad/target/wt/WP-K2/debug/aether-app.exe",
+ "binary_sha256": "2582dcc39f2ca9cb6cbd39b3569b2878096d0a1153c7cbae076bcd241d9d0983",
+ "tested_source_commit": "master build (no WP-K2/D-025 changes); binary mtime 2026-12-06 03:58",
+ "binary_role": "after: WP-K2/D-025 worktree build",
+ "tested_worktree": "G:\\newcad\\.worktrees\\WP-K2",
  "tests": [
   {
    "id": "WP-K2-within-sphere-selects-the-top-face",
@@ -48,7 +52,7 @@
      "type": "watertight"
     }
    ],
-   "secs": 0.019
+   "secs": 0.032
   },
   {
    "id": "WP-K2-axis-max-default-is-the-extreme-set",
@@ -96,7 +100,7 @@
      "type": "watertight"
     }
    ],
-   "secs": 0.002
+   "secs": 0.015
   },
   {
    "id": "WP-K2-invalid-local-selector-is-refused",
@@ -136,7 +140,55 @@
      "type": "error_text"
     }
    ],
-   "secs": 0.012
+   "secs": 0.015
+  },
+  {
+   "id": "WP-K2-within-box-selects-the-corner-face",
+   "build": "default",
+   "verdict": "pass",
+   "reason": "all assertions hold",
+   "assertions": [
+    {
+     "ok": true,
+     "observed": 200,
+     "expected": 200,
+     "detail": "step[main] evaluate status",
+     "absent": false,
+     "type": "http"
+    },
+    {
+     "ok": true,
+     "observed": {
+      "error": null
+     },
+     "expected": true,
+     "detail": "evaluate must report no error",
+     "absent": false,
+     "type": "error_empty"
+    },
+    {
+     "ok": true,
+     "observed": 84168.00000000007,
+     "expected": {
+      "expect": 84168.0,
+      "rel_tol": 1e-06,
+      "field": "volume_after_mm3",
+      "step_index": 1
+     },
+     "detail": "independent oracle volume check",
+     "absent": false,
+     "type": "volume_expect"
+    },
+    {
+     "ok": true,
+     "observed": true,
+     "expected": true,
+     "detail": "snapshot watertight flag",
+     "absent": false,
+     "type": "watertight"
+    }
+   ],
+   "secs": 0.016
   }
  ]
 }

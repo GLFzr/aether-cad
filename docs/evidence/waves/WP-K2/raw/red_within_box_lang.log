@@ -1,0 +1,19 @@
+    Blocking waiting for file lock on build directory
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-K2\crates\aether-contracts)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-K2\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K2\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-K2\crates\aether-lang)
+error[E0599]: no variant named `WithinBox` found for enum `SemanticPredicateContract`
+   --> crates\aether-lang\tests\wp_k2_local_selectors.rs:427:12
+    |
+427 |         P::WithinBox { min, max } => {
+    |            ^^^^^^^^^ variant not found in `SemanticPredicateContract`
+
+error[E0599]: no variant named `WithinBox` found for enum `SemanticPredicateContract`
+   --> crates\aether-lang\tests\wp_k2_local_selectors.rs:472:55
+    |
+472 |             parts.iter().any(|part| matches!(part, P::WithinBox { .. })),
+    |                                                       ^^^^^^^^^ variant not found in `SemanticPredicateContract`
+
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `aether-lang` (test "wp_k2_local_selectors") due to 2 previous errors

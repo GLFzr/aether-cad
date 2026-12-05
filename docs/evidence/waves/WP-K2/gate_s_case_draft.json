@@ -98,5 +98,38 @@
       "date": "2026-12-06",
       "test_evidence": "crates/aether-lang/tests/wp_k2_local_selectors.rs::invalid_local_selector_arguments_are_errors and crates/aether-kernel/tests/wp_k2_selector.rs::within_sphere_rejects_degenerate_ball (both red at 92af7b5, green after WP-K2)"
     }
+  },
+  {
+    "id": "WP-K2-within-box-selects-the-corner-face",
+    "corpus": "B",
+    "class": "A",
+    "build": "default",
+    "mode": "fast",
+    "kind": "evaluate",
+    "steps": [
+      {
+        "op": "evaluate",
+        "source": "let body = box(dx = 100mm, dy = 80mm, dz = 50mm)\n    |> shell(open_faces = faces(within_box([-1mm, -1mm, 20mm], [1mm, 81mm, 30mm])), thickness = 3.0mm);"
+      }
+    ],
+    "expect": {
+      "http": 200,
+      "error_empty": true,
+      "volume_expect": 84168.0,
+      "volume_rel_tol": 1e-06,
+      "watertight": true
+    },
+    "register_ids": [
+      "A10",
+      "R05"
+    ],
+    "title": "Contract v3.3 D-025: within_box opens exactly the one x = 0 corner side face",
+    "oracle": "Closed form: a 100x80x50 box shelled 3 mm with ONLY the x = 0 side face open leaves 400,000 - 97*74*44 = 84,168 mm^3 (cavity spans x = 0..97 because that face is open, and y/z are eroded by 3 mm). The selection box [-1,-1,20]..[1,81,30] contains exactly one representative point: the x = 0 face centroid (0,40,25) (area 80x50 = 4000); every other face centroid is at x = 50/100 and outside, and the z range [20,30] excludes the caps. Opening a different face set changes the cavity, so 84,168 mm^3 within 1e-6 is a decisive single-face oracle for the new WithinBox predicate (contract v3.3 / Lead D-025). Before the D-025 contract addition the DSL rejected within_box as an unknown predicate, so this case could only be REFUSED.",
+    "proven_red": {
+      "commit": "cb7dcacf01823625b9fccec96a0ede6b3b86cf52",
+      "observed": "evaluate -> HTTP 4xx compiler diagnostic \"Unknown selector predicate 'within_box'\" (aether-contracts had no WithinBox variant); after the D-025 contract v3.3 addition but before the backend wiring the test crates failed to compile with E0599 \"no variant named WithinBox\".",
+      "date": "2026-12-06",
+      "test_evidence": "crates/aether-lang/tests/wp_k2_local_selectors.rs::within_box_narrows_to_corner_faces and crates/aether-kernel/tests/wp_k2_selector.rs::within_box_narrows_to_corner_face_and_edge"
+    }
   }
 ]

@@ -742,16 +742,11 @@ impl<'a> Parser<'a> {
                 let (center, radius_mm) = self.parse_within_sphere_args()?;
                 Ok(SemanticPredicateContract::WithinSphere { center, radius_mm })
             }
-            // WP-K2 scope note: `within_box` was in the plan row but `aether-contracts` has no
-            // `WithinBox` predicate variant (the 12-variant enum has `WithinSphere` only) and the
-            // contract/backends are outside this WP's write scope. Reject it explicitly instead of
-            // pretending an unsupported selector exists (register S10's rule: no silent no-op).
-            "within_box" => Err(self.diag(
-                "within_box is not available: aether-contracts has no WithinBox predicate variant, \
-                 so the DSL cannot express a box-local selection yet",
-                "Use within_sphere(center = [x, y, z], radius = r) for local selection; a \
-                 within_box predicate needs a contract v3.x addition (register WP-K2 §5).",
-            )),
+            // Lead D-025 (contract v3.3, additive): the axis-aligned counterpart of within_sphere.
+            "within_box" => {
+                let (min, max) = self.parse_within_box_args()?;
+                Ok(SemanticPredicateContract::WithinBox { min, max })
+            }
             // WP-K2 / register A10: no explicit `top_k` means the true extreme set, not a frozen 4.
             "axis_max" => self.parse_axis_extreme(true),
             "axis_min" => self.parse_axis_extreme(false),
@@ -787,12 +782,20 @@ impl<'a> Parser<'a> {
             other => Err(self.diag(
                 &format!("Unknown selector predicate '{}'", other),
                 "Use convex, concave, smooth, plane, cylinder, normal ~ +Z, normal_parallel(+Z), \
-                 within_sphere([x, y, z], r), parallel(+Z), axis_max(+Z), axis_min(+Z), \
-                 from_feature(...), adjacent_to(...).",
+                 within_sphere([x, y, z], r), within_box([min_x, min_y, min_z], [max_x, max_y, max_z]), \
+                 parallel(+Z), axis_max(+Z), axis_min(+Z), from_feature(...), adjacent_to(...).",
             )),
         }
     }
 
+    /// Signed axis / vector literal for the axis-taking predicates (`normal ~ +Z`, `parallel(+Z)`,
+    /// `axis_max(+Z)`, `axis_min(+Z)`).
+    ///
+    /// Lead review round (rev-k2): this helper used to silently fall back to `+Z` for an unknown
+    /// axis name and returned `[0,0,0]` for a zero vector, so `axis_max(+Q)` / `axis_max([0,0,0])`
+    /// parsed as `+Z` while a hand-built zero-axis `AxisExtreme` is an OCCT error — the DSL hid a
+    /// cross-backend disagreement. Unknown names, zero vectors and non-finite components are compile
+    /// errors now; valid models (x/y/z and non-zero vectors) are unaffected.
     fn parse_axis_vec(&mut self) -> Result<[f64; 3], CompilerDiagnostic> {
         let sign = if self.peek().kind == TokenKind::Plus {
             self.advance();
@@ -812,16 +815,35 @@ impl<'a> Parser<'a> {
                         v[i] = *value;
                     }
                 }
-                return Ok(v);
+                let v = [sign * v[0], sign * v[1], sign * v[2]];
+                return self.validate_axis_vector(v);
             }
+            return Err(self.diag("Expected an axis vector after the sign", "Write e.g. `[0, 0, 1]`."));
         }
         let ax = self.expect_ident(None)?;
         match ax.lexeme.as_str() {
             "X" | "x" => Ok([sign, 0.0, 0.0]),
             "Y" | "y" => Ok([0.0, sign, 0.0]),
             "Z" | "z" => Ok([0.0, 0.0, sign]),
-            _ => Ok([0.0, 0.0, sign]),
+            other => Err(self.diag(
+                &format!("selector axis must be x, y or z, found '{other}'"),
+                "Write `+Z` / `-X` (or an explicit non-zero `[x, y, z]` direction); a non-x/y/z axis \
+                 is not silently treated as +Z.",
+            )),
         }
+    }
+
+    /// Rejects a zero or non-finite axis vector (Lead review round). A zero axis cannot be
+    /// normalised; substituting `+Z` would query a different selector than the model wrote.
+    fn validate_axis_vector(&self, vector: [f64; 3]) -> Result<[f64; 3], CompilerDiagnostic> {
+        let norm_sq: f64 = vector.iter().map(|component| component * component).sum();
+        if !vector.iter().all(|component| component.is_finite()) || norm_sq <= 0.0 {
+            return Err(self.diag(
+                &format!("selector axis must be a finite non-zero direction, got {vector:?}"),
+                "Write e.g. `+Z` (or an explicit non-zero `[x, y, z]` direction).",
+            ));
+        }
+        Ok(vector)
     }
 
     /// `normal_parallel(+Z)` / `normal_parallel(-X)` / `normal_parallel(axis = +Z)` /
@@ -1026,6 +1048,91 @@ impl<'a> Parser<'a> {
             ));
         }
         Ok((center, radius_mm))
+    }
+
+    /// `within_box([min_x, min_y, min_z], [max_x, max_y, max_z])` or
+    /// `within_box(min = [...], max = [...])` (Lead D-025, contract v3.3).
+    ///
+    /// Semantics frozen by the contract appendix D7.8: the selection box is axis-aligned and closed
+    /// (`min[i] <= point[i] <= max[i]`, inclusive), matched against the element's representative
+    /// point. All six bounds are length literals; `min > max` on any axis or a non-finite bound is a
+    /// compile error, because an inverted box can never match and would silently turn the local
+    /// fillet/shell into a no-op. `min == max` stays legal (a degenerate point/plane box).
+    fn parse_within_box_args(&mut self) -> Result<([f64; 3], [f64; 3]), CompilerDiagnostic> {
+        self.expect_kind(&TokenKind::LParen, "(")?;
+        let mut min: Option<[f64; 3]> = None;
+        let mut max: Option<[f64; 3]> = None;
+        let mut positional = 0usize;
+        while self.peek().kind != TokenKind::RParen && self.peek().kind != TokenKind::Eof {
+            let is_named = matches!(self.peek().kind, TokenKind::Ident(_))
+                && self.tokens.get(self.pos + 1).is_some_and(|t| t.kind == TokenKind::Eq);
+            let name = if is_named {
+                let name = self.expect_ident(None)?;
+                self.expect_kind(&TokenKind::Eq, "=")?;
+                name.lexeme
+            } else {
+                let name = match positional {
+                    0 => "min".to_string(),
+                    1 => "max".to_string(),
+                    _ => {
+                        return Err(self.diag(
+                            "within_box takes at most two arguments (min, max)",
+                            "Write `within_box([min_x, min_y, min_z], [max_x, max_y, max_z])`.",
+                        ))
+                    }
+                };
+                positional += 1;
+                name
+            };
+            match name.as_str() {
+                "min" => min = Some(self.parse_selector_point("within_box: min")?),
+                "max" => max = Some(self.parse_selector_point("within_box: max")?),
+                other => {
+                    return Err(self.diag(
+                        &format!("Unknown within_box argument '{other}'"),
+                        "Write `within_box(min = [x, y, z], max = [x, y, z])`.",
+                    ))
+                }
+            }
+            if self.peek().kind == TokenKind::Comma {
+                self.advance();
+            } else {
+                break;
+            }
+        }
+        self.expect_kind(&TokenKind::RParen, ")")?;
+        let min = min.ok_or_else(|| {
+            self.diag(
+                "within_box is missing its min corner",
+                "Write `within_box([min_x, min_y, min_z], [max_x, max_y, max_z])`.",
+            )
+        })?;
+        let max = max.ok_or_else(|| {
+            self.diag(
+                "within_box is missing its max corner",
+                "Write `within_box([min_x, min_y, min_z], [max_x, max_y, max_z])`.",
+            )
+        })?;
+        if !min.iter().chain(max.iter()).all(|component| component.is_finite()) {
+            return Err(self.diag(
+                &format!("within_box: bounds must be finite, got min={min:?} max={max:?}"),
+                "Give finite min/max corners in mm.",
+            ));
+        }
+        for axis in 0..3 {
+            if min[axis] > max[axis] {
+                return Err(self.diag(
+                    &format!(
+                        "within_box: min must be <= max on every axis, got min={min:?} max={max:?} \
+                         (axis {axis}: {} > {}); an inverted box selects nothing, so accepting it \
+                         would silently turn the feature into a no-op",
+                        min[axis], max[axis]
+                    ),
+                    "Swap the corners (or use a degenerate min == max for a point/plane box).",
+                ));
+            }
+        }
+        Ok((min, max))
     }
 
     /// Parses one `[x, y, z]` point whose components are length literals (mm after conversion).

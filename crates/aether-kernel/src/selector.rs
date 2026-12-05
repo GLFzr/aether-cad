@@ -38,6 +38,16 @@
 //! walked. A zero/negative ball selects nothing, and silently turning a mis-written local selector
 //! into a successful no-op is exactly the failure mode register S10 forbids; the OCCT backend rejects
 //! the same inputs.
+//!
+//! # `WithinBox`: axis-aligned local selection (contract v3.3 / Lead D-025)
+//!
+//! An element matches when its **representative point** is inside the closed box
+//! `min <= point <= max` (component-wise, bounds inclusive): the area-weighted centroid for faces,
+//! the arc-length/stored midpoint for edges, the point itself for the `Vertices` domain. This is the
+//! same representative-point convention as `WithinSphere`, so the two local selectors compose
+//! identically on both backends. All six bounds must be finite and `min[i] <= max[i]` on every axis
+//! (`min > max` / non-finite -> `Err`, never an empty selection, same honesty rule as above); a
+//! degenerate `min == max` point box is well defined.
 
 use aether_contracts::{
     evaluate_edge_parallel, EdgeStraightness, SemanticPredicateContract, SemanticSelectorContract, TopologyDomain,
@@ -172,6 +182,29 @@ fn validate_selector_arguments(predicate: &SemanticPredicateContract) -> Result<
             }
             Ok(())
         }
+        SemanticPredicateContract::AxisExtreme { axis, .. } => {
+            // Lead review round (rev-k2): a zero / non-finite axis used to be silently replaced by
+            // +Z here while the OCCT backend's `unit_vector` errored — a cross-backend disagreement
+            // hidden behind a wrong selector. Both backends now refuse it.
+            unit_direction(*axis, "AxisExtreme: axis")?;
+            Ok(())
+        }
+        SemanticPredicateContract::WithinBox { min, max } => {
+            if !min.iter().chain(max.iter()).all(|component| component.is_finite()) {
+                return Err(format!(
+                    "WithinBox: bounds must be finite, got min={min:?} max={max:?} (a non-finite                      box cannot be decided)"
+                ));
+            }
+            for axis in 0..3 {
+                if min[axis] > max[axis] {
+                    return Err(format!(
+                        "WithinBox: min must be <= max on every axis, got min={min:?} max={max:?}                          (axis {axis}: {} > {}); an inverted box selects nothing, so accepting it                          would silently make the selector a no-op (register S10)",
+                        min[axis], max[axis]
+                    ));
+                }
+            }
+            Ok(())
+        }
         SemanticPredicateContract::And(children) | SemanticPredicateContract::Or(children) => {
             for child in children {
                 validate_selector_arguments(child)?;
@@ -275,6 +308,13 @@ fn edge_parallel(edge: &BRepEdge, axis: [f64; 3], angle_tol_deg: f64) -> Result<
         .map_err(|error| format!("EdgeParallel: edge {}: {error}", edge.edge_id))
 }
 
+/// Closed-box containment of a representative point (contract v3.3 / D-025): `min <= p <= max` on
+/// every axis, bounds inclusive. Parameter validity (`min <= max`, finite) is checked once up front
+/// by [`validate_selector_arguments`], so this predicate is a pure comparison.
+fn within_box(point: [f64; 3], min: [f64; 3], max: [f64; 3]) -> bool {
+    (0..3).all(|axis| point[axis] >= min[axis] && point[axis] <= max[axis])
+}
+
 fn eval_face_pred(solid: &BRepSolid, face: &BRepFace, pred: &SemanticPredicateContract) -> Result<bool, String> {
     match pred {
         SemanticPredicateContract::NormalParallel {
@@ -302,6 +342,7 @@ fn eval_face_pred(solid: &BRepSolid, face: &BRepFace, pred: &SemanticPredicateCo
             let dist = (Vector3::from(face.centroid) - Vector3::from(*center)).norm();
             Ok(dist <= *radius_mm)
         }
+        SemanticPredicateContract::WithinBox { min, max } => Ok(within_box(face.centroid, *min, *max)),
         SemanticPredicateContract::SurfaceKind(tag) => {
             Ok(*tag == aether_contracts::SurfaceTypeTag::Any || face.surface.kind_tag() == *tag)
         }
@@ -359,6 +400,7 @@ fn eval_edge_pred(
             let dist = (Vector3::from(edge.midpoint) - Vector3::from(*center)).norm();
             Ok(dist <= *radius_mm)
         }
+        SemanticPredicateContract::WithinBox { min, max } => Ok(within_box(edge.midpoint, *min, *max)),
         SemanticPredicateContract::FromFeature { feature_name } => Ok(edge
             .adjacent_face_ids
             .iter()
@@ -395,6 +437,7 @@ fn eval_vertex_pred(pt: [f64; 3], pred: &SemanticPredicateContract) -> bool {
         SemanticPredicateContract::WithinSphere { center, radius_mm } => {
             (Vector3::from(pt) - Vector3::from(*center)).norm() <= *radius_mm
         }
+        SemanticPredicateContract::WithinBox { min, max } => within_box(pt, *min, *max),
         SemanticPredicateContract::And(list) => list.iter().all(|p| eval_vertex_pred(pt, p)),
         SemanticPredicateContract::Or(list) => list.iter().any(|p| eval_vertex_pred(pt, p)),
         SemanticPredicateContract::Not(inner) => !eval_vertex_pred(pt, inner),

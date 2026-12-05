@@ -1,6 +1,10 @@
 {
  "instrument": "tools/gate_s driver+model (v2), invoked read-only by the WP-K2 draft runner",
  "binary": "G:/newcad/target/debug/aether-app.exe",
+ "binary_sha256": "20e4d55bbf211c1aee687a832e3d12696fbccaac893a44341f07165508d45d71",
+ "tested_source_commit": "master build (no WP-K2/D-025 changes); binary mtime 2026-12-06 03:58",
+ "binary_role": "baseline: pre-WP-K2 master product binary",
+ "tested_worktree": "G:\\newcad\\.worktrees\\WP-K2",
  "tests": [
   {
    "id": "WP-K2-within-sphere-selects-the-top-face",
@@ -43,7 +47,7 @@
      "type": "watertight"
     }
    ],
-   "secs": 0.034
+   "secs": 0.016
   },
   {
    "id": "WP-K2-axis-max-default-is-the-extreme-set",
@@ -91,7 +95,7 @@
      "type": "watertight"
     }
    ],
-   "secs": 0.021
+   "secs": 0.036
   },
   {
    "id": "WP-K2-invalid-local-selector-is-refused",
@@ -131,7 +135,50 @@
      "type": "error_text"
     }
    ],
-   "secs": 0.001
+   "secs": 0.025
+  },
+  {
+   "id": "WP-K2-within-box-selects-the-corner-face",
+   "build": "default",
+   "verdict": "refused",
+   "reason": "product explicitly refused the capability: evaluate http=422 error=Evaluation failed: Syntax error at 2:43: Unknown selector predicate 'within_box' (snippet: '    |> shell(open_faces = faces(within_box([-1mm, -1mm, 20mm], [1mm,",
+   "assertions": [
+    {
+     "ok": false,
+     "observed": -422,
+     "expected": 200,
+     "detail": "step[main] evaluate status",
+     "absent": false,
+     "type": "http"
+    },
+    {
+     "ok": false,
+     "observed": {
+      "error": "Evaluation failed: Syntax error at 2:43: Unknown selector predicate 'within_box' (snippet: '    |> shell(open_faces = faces(within_box([-1mm, -1mm, 20mm], [1mm, 81mm, 30mm])), thickness = 3.0mm);', suggestion: Use convex, concave, normal ~ +Z, from_feature(...), adjacent_to(...), axis_max(+Z).)"
+     },
+     "expected": true,
+     "detail": "evaluate must report no error",
+     "absent": false,
+     "type": "error_empty"
+    },
+    {
+     "ok": false,
+     "observed": null,
+     "expected": null,
+     "detail": "no snapshot",
+     "absent": true,
+     "type": "volume_expect"
+    },
+    {
+     "ok": false,
+     "observed": null,
+     "expected": null,
+     "detail": "no snapshot",
+     "absent": true,
+     "type": "watertight"
+    }
+   ],
+   "secs": 0.016
   }
  ]
 }
