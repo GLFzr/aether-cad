@@ -1676,16 +1676,14 @@ pub fn extrude_polygon_brep(
         let p = ordered[i];
         let p_prev = ordered[(i + n_pts - 1) % n_pts];
         let p_next = ordered[(i + 1) % n_pts];
-        let e1 = nalgebra::Vector2::new(p[0] - p_prev[0], p[1] - p_prev[1]);
-        let e2 = nalgebra::Vector2::new(p_next[0] - p[0], p_next[1] - p[1]);
-        let out1 = nalgebra::Vector2::new(e1.y, -e1.x);
-        let out2 = nalgebra::Vector2::new(e2.y, -e2.x);
-        let bis = (out1.try_normalize(1e-12).unwrap_or_default() + out2.try_normalize(1e-12).unwrap_or_default())
-            .try_normalize(1e-12)
-            .unwrap_or_default();
+        // A01: inset each *face* by `draft_offset` and use the intersection of the two offset edge
+        // lines. The previous code walked the vertex along the corner bisector by `draft_offset`,
+        // which inset each face by only `draft_offset * sin(theta/2)` (`/ sqrt(2)` at 90 deg) and
+        // made the measured draft angle `atan(tan(alpha) / sqrt(2))`.
+        let inset = crate::exact_features::inset_polygon_vertex_by_face_normals(p, p_prev, p_next, draft_offset);
 
         let b = orig + x * p[0] + y * p[1];
-        let t = orig + x * (p[0] - bis.x * draft_offset) + y * (p[1] - bis.y * draft_offset) + z * distance;
+        let t = orig + x * inset[0] + y * inset[1] + z * distance;
         bot_3d.push(b);
         top_3d.push(t);
     }

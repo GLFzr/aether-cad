@@ -11,6 +11,49 @@ use crate::brep::{
     build_brep_solid_from_polys, solid_to_csg_polys, stable_group_key_pub, AnalyticalSurface, BRepSolid, CsgPoly,
 };
 
+/// Displace one CCW polygon vertex inward so that **every adjacent edge moves inward by exactly
+/// `offset` perpendicular to itself** (the exact Minkowski-erosion vertex of the corner).
+///
+/// The result is the intersection of the two inward-offset edge lines
+///
+/// `x · out_prev = p · out_prev - offset` and `x · out_next = p · out_next - offset`,
+///
+/// where `out_*` are the unit **outward** in-plane normals `(e.y, -e.x)` of the incoming and
+/// outgoing edges. Both lines contribute, so the displaced vertex is `p - offset * n` with
+/// `n · out_prev = n · out_next = 1`.
+///
+/// The naive alternative — walking the vertex along the corner bisector by `offset` (what
+/// `extrude_polygon_brep` / `extrude_polygon_exact` used to do) — only moves each face inward by
+/// `offset * sin(theta/2)`, i.e. `offset / sqrt(2)` at a 90 deg corner. That is exactly the A01
+/// defect: a requested draft `alpha` measures `atan(tan(alpha) / sqrt(2))` (1.5 deg -> 1.0607 deg,
+/// 2 deg -> 1.4142 deg).
+///
+/// Degenerate neighbours keep the previous behaviour (zero-length edge: the vertex does not move;
+/// collinear neighbours: the shared normal is used). `offset == 0` returns `p` bit-identically, so
+/// the `draft = 0` straight-extrusion path is unchanged.
+pub fn inset_polygon_vertex_by_face_normals(p: [f64; 2], p_prev: [f64; 2], p_next: [f64; 2], offset: f64) -> [f64; 2] {
+    if offset == 0.0 {
+        return p;
+    }
+    let e1 = Vector2::new(p[0] - p_prev[0], p[1] - p_prev[1]);
+    let e2 = Vector2::new(p_next[0] - p[0], p_next[1] - p[1]);
+    let (Some(out1), Some(out2)) = (
+        Vector2::new(e1.y, -e1.x).try_normalize(1e-12),
+        Vector2::new(e2.y, -e2.x).try_normalize(1e-12),
+    ) else {
+        return p;
+    };
+    let det = out1.x * out2.y - out1.y * out2.x;
+    let (nx, ny) = if det.abs() > 1e-9 {
+        // Cramer's rule for `n · out1 = 1`, `n · out2 = 1`.
+        ((out2.y - out1.y) / det, (out1.x - out2.x) / det)
+    } else {
+        // Collinear neighbours share one outward normal, so `n == out1` already satisfies both.
+        (out1.x, out1.y)
+    };
+    [p[0] - offset * nx, p[1] - offset * ny]
+}
+
 /// Build an exact revolved solid (`Revolve`) around `axis_origin + t * axis_dir` by `angle_deg`.
 /// Supports 360-deg full revolutions as well as partial sectoral revolutions with end caps!
 pub fn revolve_profile_brep(

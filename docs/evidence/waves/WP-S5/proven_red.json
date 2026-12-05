@@ -1,0 +1,128 @@
+{
+  "wp": "WP-S5",
+  "defect": "A01 - draft angle systematic sqrt(2) error (1.5 deg measured 1.0607 deg, 2 deg measured 1.414 deg)",
+  "register": "docs/evidence/plan_audit/register.json#A01",
+  "baseline_commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
+  "baseline_commit_short": "0f8e5cc",
+  "baseline_subject": "docs: phase 16 handover (multi-agent playbook + copy-paste prompts) and capability scope ledger",
+  "fix_commit": "5fc98b32b165e35c4ff6f1d5f3c29137629b0cf9",
+  "fix_commit_short": "5fc98b3",
+  "branch": "task/WP-S5",
+  "reproduction_state": "Product code at baseline_commit was NOT modified; only the new test file crates/aether-kernel/tests/wp_s5_draft_angle.rs was present (proven-red runs the new test against the unfixed kernel).",
+  "environment": {
+    "cwd": "G:/newcad/.worktrees/WP-S5",
+    "cargo_target_dir": "G:/newcad/target/wt/WP-S5",
+    "command_prefix": "export PATH=\"/c/Users/zsfzr/.cargo/bin:$PATH\"; export TMP='G:\\newcad\\target\\tmp'; export TEMP=\"$TMP\"; export CARGO_TARGET_DIR=G:/newcad/target/wt/WP-S5; export OCCT_ROOT='G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD'"
+  },
+  "proven_red": {
+    "command": "cargo test -j 1 -p aether-kernel --test wp_s5_draft_angle -- --nocapture",
+    "exit_code": 101,
+    "summary": "test result: FAILED. 1 passed; 2 failed; 0 ignored. draft_zero_keeps_the_straight_prism passed (draft=0 path was already correct); the two angle cases failed.",
+    "raw_log": "docs/evidence/waves/WP-S5/proven_red_output.txt",
+    "cases": [
+      {
+        "case": "draft_1p5_measured_1p5",
+        "requested_draft_deg": 1.5,
+        "before": {
+          "status": "FAILED",
+          "measured_wall_draft_deg": 1.0607813409199167,
+          "analytic_bisector_law_deg": 1.060781,
+          "registry_shorthand_deg": "1.0607 (truncation of 1.060781)",
+          "volume_mm3": 391724.8326531,
+          "closed_form_volume_mm3": 388330.619041937,
+          "relative_volume_error": 0.008741,
+          "assertion": "wall 0: measured draft 1.060781 deg, requested 1.5 deg (tolerance 0.01 deg)"
+        },
+        "after": {
+          "status": "PASSED",
+          "measured_wall_draft_deg": [1.5, 1.5, 1.5000000000000142, 1.5000000000000142],
+          "volume_mm3": 388330.619041937,
+          "closed_form_volume_mm3": 388330.619041937,
+          "relative_volume_error": 0.0
+        }
+      },
+      {
+        "case": "draft_2_measured_2",
+        "requested_draft_deg": 2.0,
+        "before": {
+          "status": "FAILED",
+          "measured_wall_draft_deg": 1.4145007934175595,
+          "analytic_bisector_law_deg": 1.414501,
+          "registry_shorthand_deg": "1.414 (truncation of 1.414501)",
+          "volume_mm3": 388989.900868151,
+          "closed_form_volume_mm3": 384488.897085696,
+          "relative_volume_error": 0.01171,
+          "assertion": "wall 0: measured draft 1.414501 deg, requested 2 deg (tolerance 0.01 deg)"
+        },
+        "after": {
+          "status": "PASSED",
+          "measured_wall_draft_deg": [1.9999999999999858, 1.9999999999999858, 2.0, 2.0],
+          "volume_mm3": 384488.897085696,
+          "closed_form_volume_mm3": 384488.897085696,
+          "relative_volume_error": 1.514e-16
+        }
+      },
+      {
+        "case": "draft_zero_keeps_the_straight_prism",
+        "requested_draft_deg": 0.0,
+        "before": {
+          "status": "PASSED",
+          "volume_mm3": 400000.0,
+          "closed_form_volume_mm3": 400000.0,
+          "relative_volume_error": 0.0,
+          "measured_wall_draft_deg": [0.0, 0.0, 0.0, 0.0]
+        },
+        "after": {
+          "status": "PASSED",
+          "volume_mm3": 400000.0,
+          "closed_form_volume_mm3": 400000.0,
+          "relative_volume_error": 0.0,
+          "measured_wall_draft_deg": [0.0, 0.0, 0.0, 0.0]
+        }
+      }
+    ]
+  },
+  "root_cause": {
+    "description": "Every polygon vertex was displaced along the corner bisector by draft_offset = distance * tan(draft_deg), so each adjacent face only moved inward by draft_offset * sin(theta/2) (draft_offset / sqrt(2) at a 90 deg corner). The measured wall angle therefore collapsed to atan(tan(draft_deg) / sqrt(2)).",
+    "evidence": [
+      "crates/aether-kernel/src/brep.rs:1683-1688 (pre-fix) extrude_polygon_brep: bis = normalize(out1)+normalize(out2); top = p - bis * draft_offset",
+      "crates/aether-kernel/src/exact_boolean.rs:3169-3175 (pre-fix) extrude_polygon_exact: identical bisector displacement (exact B-Rep copy)",
+      "crates/aether-kernel/src/exact_features.rs contains no draft code; crates/aether-lang/src/evaluator.rs:553-563 only forwards the draft scalar to kernel.extrude_polygon"
+    ]
+  },
+  "fix": {
+    "description": "Added inset_polygon_vertex_by_face_normals (crates/aether-kernel/src/exact_features.rs): the top vertex is the intersection of the two inward-offset edge lines (p - offset * n with n . out_prev = n . out_next = 1), so every face is inset by exactly distance * tan(draft_deg). Both extrude_polygon_brep and extrude_polygon_exact call it; offset == 0 returns p bit-identically, preserving the draft=0 path.",
+    "after_fix_raw_logs": [
+      "docs/evidence/waves/WP-S5/after_fix_unit_output.txt",
+      "docs/evidence/waves/WP-S5/after_fix_kernel_tests.txt",
+      "docs/evidence/waves/WP-S5/after_fix_lang_tests.txt"
+    ]
+  },
+  "verification": {
+    "draft_1p5_measured_1p5": {
+      "angle": "measured 1.5 deg on all four walls (max deviation 1.42e-14 deg), tolerance 0.01 deg",
+      "volume": "388330.619041937 mm3 vs closed form 388330.619041937 mm3 (relative error 0.0)",
+      "command": "cargo test -j 1 -p aether-kernel --test wp_s5_draft_angle -- --nocapture",
+      "exit_code": 0
+    },
+    "draft_2_measured_2": {
+      "angle": "measured 2.0 deg on all four walls (max deviation 1.42e-14 deg), tolerance 0.01 deg",
+      "volume": "384488.897085696 mm3 vs closed form 384488.897085696 mm3 (relative error 1.514e-16)",
+      "command": "cargo test -j 1 -p aether-kernel --test wp_s5_draft_angle -- --nocapture",
+      "exit_code": 0
+    },
+    "kernel_suite": {
+      "command": "cargo test -j 1 -p aether-kernel",
+      "exit_code": 0,
+      "baseline_passed": 51,
+      "after_fix_passed": 54,
+      "note": "51 pre-existing tests unchanged and still passing; +3 new WP-S5 tests"
+    },
+    "lang_suite": {
+      "command": "cargo test -j 1 -p aether-lang",
+      "exit_code": 0,
+      "baseline_passed": 11,
+      "after_fix_passed": 11
+    }
+  }
+}
