@@ -26,7 +26,7 @@
 | `faceted_step_marks_degraded` | PASSED；FACETED_BREP 文件头含 DEGRADED，`degraded=true`、reason 含阈值原因、`schema=AP242` 经 `validate_schema_against_step` 核验；精确 control 仍 `MANIFOLD_SOLID_BREP`/`degraded=false`/`EXACT` | `cargo test -j 1 -p aether-kernel --test wp_s2_representation_honesty` | 通过 |
 | `edge_truncation_is_error_or_complete`（S16） | PASSED；八角棱柱 24 条可加工边 → `Err`（含 S16 / 24 / 上限 12 / 会丢的 12 个 edge id / Suggestion） | `cargo test -j 1 -p aether-kernel --test wp_s2_honest_failures` | 通过 |
 | 附加：`faceted_export_file_declares_degraded` | PASSED；基线段运行期红→绿（见 §3） | 同上 | 通过 |
-| `cargo test -j 1 -p aether-kernel` | **58 passed / 0 failed**（12 个二进制，含 5 条新增；无删除/ignore/放宽） | 同左 | 通过 |
+| `cargo test -j 1 -p aether-kernel` | **59 passed / 0 failed**（12 个二进制，含 5 条新增；无删除/ignore/放宽） | 同左 | 通过 |
 | `cargo test -j 1 -p aether-lang` | **12 passed / 0 failed**（3 个二进制，含 1 条新增） | 同左 | 通过 |
 | `cargo test -j 1 -p aether-kernel --features occt` | **74 passed / 0 failed**（13 个二进制；`auto_kernel` 路由矩阵全绿，含钉 `fallback_value_mm≈48.02` 的 `fillet_falls_back_to_analytic_self_healing_when_occt_errors`） | 同左 | 通过 |
 | 下游 crate 无回归（主动加固） | `cargo test -j 1 -p aether-app -p aether-mcp -p aether-assembly -p aether-decompiler` → **108 passed / 0 failed** | 同左 | 通过 |
@@ -56,7 +56,7 @@
 `crates/aether-kernel/src/healing.rs`、`crates/aether-kernel/src/step_io.rs`、`crates/aether-kernel/src/tessellator.rs`、`crates/aether-lang/src/evaluator.rs`；新增 `crates/aether-kernel/tests/wp_s2_honest_failures.rs`、`crates/aether-kernel/tests/wp_s2_representation_honesty.rs`、`crates/aether-lang/tests/wp_s2_fake_features.rs`；`docs/evidence/waves/WP-S2/**`。
 
 - **没碰契约**：`aether-contracts`、`docs/evidence/T15.0b_contract.md` 零改动；D17 的五个字段直接用契约 crate 已有的 `RepresentationHonesty / AccuracyContract / RepresentationKind / StepSchema`。
-- **没有改任何既有测试**：没有删除、skip、ignore、放宽断言、改容差；`--workspace` 既有测试名一个不少（kernel 58 / lang 12 / kernel+occt 74 全绿；下游 aether-app + aether-mcp + aether-assembly + aether-decompiler 108 全绿）。因此 `docs/evidence/baseline_changes/ledger.jsonl` **不需要追加行**。
+- **没有改任何既有测试**：没有删除、skip、ignore、放宽断言、改容差；`--workspace` 既有测试名一个不少（kernel 59 / lang 12 / kernel+occt 74 全绿；下游 aether-app + aether-mcp + aether-assembly + aether-decompiler 108 全绿）。因此 `docs/evidence/baseline_changes/ledger.jsonl` **不需要追加行**。
 - **既有语义变化（都朝诚实方向，且有测试钉住）**：
   1. `SelfHealingWarningContract.fallback_value_mm` 由"规划半径"改为"实测半径"。实际两者在这些 fixture 上相同（`48.01368359375001`、`5.76154345703125`），所以 `auto_kernel::fillet_falls_back_to_...`（≈48.02±5%）与 `brep_ssi_suite::test_fillet_binary_search_self_healing`（5.7–5.95）原样通过，无需改期望值。`warning.reason` 换成与 D17 一致的文本（既有测试只打印不断言文本）。
   2. **空选择器 + 无可加工边 → `Err`**（解析内核 `apply_fillet` 原来 `Ok(base)`）。原 `AutoKernel` 侧本就要求 `Err`（D15.5，`occt_capability_eval` 期望的正是 `Err`），现在解析内核自身也一致。
