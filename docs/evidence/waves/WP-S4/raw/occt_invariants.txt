@@ -1,25 +1,14 @@
-   Compiling cadrum v0.9.2 (G:\newcad\.worktrees\WP-S4\vendor\cadrum)
-   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-S4\crates\aether-contracts)
    Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-S4\crates\aether-kernel-occt)
-   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-S4\crates\aether-math)
    Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S4\crates\aether-kernel)
    Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S4\crates\aether-lang)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 11s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 59.55s
      Running tests\wp_s4_invariants.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_s4_invariants-f96677df4e71de67.exe)
 
 running 4 tests
-Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=185239.81, 8 faces, 197 verts
-Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=185239.81, 8 faces, 173 verts
-Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=191313.38, 9 faces, 224 verts
-Watertight warning on 'fillet-r2': tri_boundary=6, tri_non_manifold=0, tri_misoriented=0, poly_boundary=6, poly_non_manifold=0, signed_vol=399001.38, 17 faces, 212 verts
-Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=188661.77, 10 faces, 302 verts
-Watertight warning on 'fillet-r2': tri_boundary=9, tri_non_manifold=0, tri_misoriented=0, poly_boundary=9, poly_non_manifold=0, signed_vol=399001.38, 17 faces, 212 verts
 test invariant_does_not_kill_concave_fillet ... ok
 test chamfer_volume_change_sign_is_correct ... ok
-Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=399001.38, 17 faces, 206 verts
-Watertight warning on 'fillet': tri_boundary=9, tri_non_manifold=0, tri_misoriented=0, poly_boundary=9, poly_non_manifold=0, signed_vol=399001.38, 17 faces, 204 verts
 test invariant_does_not_kill_concave_fillet_occt_end_to_end ... ok
 test R40_fillet_is_error_not_silent_shrink ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
 

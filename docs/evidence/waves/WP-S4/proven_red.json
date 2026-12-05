@@ -9,8 +9,10 @@
   "baseline_commit": "92af7b5b0add84269c9bec23d3a12bd7353e6ac6",
   "baseline_commit_short": "92af7b5",
   "baseline_subject": "docs(evidence): W2b gate run green (clippy/docs-gate/default+occt tests all 0, test names missing 0, +89/+54 new) = master at task start",
-  "fix_commit": "<FILL_AFTER_COMMIT>",
-  "fix_commit_short": "<FILL_AFTER_COMMIT>",
+  "fix_commit": "0ce7fa6c9cfa2a5731b10e3d8108f7088eecae6b",
+  "fix_commit_short": "0ce7fa6",
+  "merged_master_commit": "d824594",
+  "master_at_merge": "fe48a359b27bd034bfd5af91bac19bf1a5bff800",
   "branch": "task/WP-S4",
   "reproduction_state": "Product code at baseline_commit was NOT modified. The runtime red was taken with a copy of the two behavioural tests only (crates/aether-lang/tests/wp_s4_invariants.rs, tests for the F07 decision guard stripped because they reference the new API); the full new test file on the same baseline fails at compile time on `aether_lang::evaluator::verify_bevel_result`, which is the proof that no invariant layer existed.",
   "environment": {
@@ -103,13 +105,23 @@
     },
     "suite_occt": {
       "command": "cargo test -j 1 -p aether-app -p aether-kernel -p aether-kernel-occt --features occt --no-fail-fast",
-      "result": "48 test targets, 0 failed",
+      "result": "52 test targets, 0 failed (merged tree fe48a35 + WP-S4 commits)",
       "raw_log": "docs/evidence/waves/WP-S4/raw/after_fix_occt_gate.txt"
     },
     "occt_invariants_test": {
       "command": "cargo test -j 1 -p aether-lang --features occt --test wp_s4_invariants",
-      "result": "4 passed; 0 failed (includes invariant_does_not_kill_concave_fillet_occt_end_to_end: real OCCT concave rolling-ball fillet, gain 50*(4-pi), accepted)",
+      "result": "4 passed; 0 failed on the merged tree (includes invariant_does_not_kill_concave_fillet_occt_end_to_end: real OCCT concave rolling-ball fillet, gain 50*(4-pi), accepted)",
       "raw_log": "docs/evidence/waves/WP-S4/raw/occt_invariants.txt"
+    },
+    "fmt": {
+      "command": "cargo fmt --all -- --check",
+      "result": "rc=0 (merged tree)",
+      "raw_log": "docs/evidence/waves/WP-S4/raw/fmt_check.txt"
+    },
+    "clippy": {
+      "command": "cargo clippy -j 1 --workspace --all-targets -- -D warnings",
+      "result": "EXTERNAL red on the merged tree: crates/aether-mcp/src/tools.rs:3099 (manual_is_multiple_of, introduced by master commit 2c8b681 / WP-S12); WP-S4 files isolated green (aether-lang rc=0; aether-app --all-targets rc=0; aether-mcp rc=0 with -A clippy::manual_is_multiple_of)",
+      "raw_log": "docs/evidence/waves/WP-S4/raw/clippy_workspace_external_failure.txt"
     }
   }
 }
