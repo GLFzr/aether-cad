@@ -1029,6 +1029,121 @@ pub struct StepAssemblyInstance<'a> {
     pub rgb: Option<[f64; 3]>,
 }
 
+// ===========================================================================
+// D04 metadata authority: the STEP part name (`FILE_NAME` / `PRODUCT`)
+// ===========================================================================
+
+/// Encode one value as an ISO 10303-21 string literal body (the part between the quotes).
+///
+/// A Part 21 string has no escape character: a single quote is doubled (`''`), and non-ASCII text
+/// must use the `\X2\`…`\X0\` UCS-2 hex encoding. Control characters cannot be represented at all
+/// and are refused instead of being silently dropped (a dropped byte would make the file name a
+/// different part name on disk than the caller asked for).
+fn encode_step_string(value: &str) -> Result<String, String> {
+    if value.trim().is_empty() {
+        return Err("the part name is empty (a STEP part name must be non-blank)".to_string());
+    }
+    if value.chars().any(char::is_control) {
+        return Err(format!(
+            "the part name {value:?} contains a control character, which cannot be written into an \
+             ISO 10303-21 string"
+        ));
+    }
+    Ok(if value.is_ascii() {
+        value.replace('\'', "''")
+    } else {
+        let mut encoded = String::from("\\X2\\");
+        for unit in value.encode_utf16() {
+            let _ = write!(encoded, "{:04X}", unit);
+        }
+        encoded.push_str("\\X0\\");
+        encoded
+    })
+}
+
+/// Byte index of the closing quote of the Part 21 string literal that starts at `start_byte`
+/// (which must point at an opening `'`). Doubled quotes inside the literal are skipped.
+fn step_string_end(text: &str, start_byte: usize) -> Option<usize> {
+    let bytes = text.as_bytes();
+    if bytes.get(start_byte) != Some(&b'\'') {
+        return None;
+    }
+    let mut i = start_byte + 1;
+    while i < bytes.len() {
+        if bytes[i] == b'\'' {
+            if bytes.get(i + 1) == Some(&b'\'') {
+                i += 2;
+                continue;
+            }
+            return Some(i);
+        }
+        i += 1;
+    }
+    None
+}
+
+/// Rewrite the first `count` string arguments of the first entity that starts with `token`
+/// (for example `PRODUCT(`), leaving every other byte of the payload untouched.
+fn rewrite_entity_strings(text: &str, token: &str, count: usize, new_value: &str) -> Result<String, String> {
+    let token_at = text
+        .find(token)
+        .ok_or_else(|| format!("the STEP payload has no `{token}` entity to carry the part name"))?;
+    let mut spans: Vec<(usize, usize)> = Vec::with_capacity(count);
+    let mut cursor = token_at + token.len();
+    for _ in 0..count {
+        while matches!(
+            text.as_bytes().get(cursor),
+            Some(b' ') | Some(b'\t') | Some(b'\r') | Some(b'\n') | Some(b',')
+        ) {
+            cursor += 1;
+        }
+        if text.as_bytes().get(cursor) != Some(&b'\'') {
+            return Err(format!(
+                "the `{token}` entity does not have {count} leading string argument(s); refusing to \
+                 rewrite metadata it cannot locate"
+            ));
+        }
+        let end = step_string_end(text, cursor)
+            .ok_or_else(|| format!("unterminated string in `{token}` entity of the STEP payload"))?;
+        spans.push((cursor, end));
+        cursor = end + 1;
+    }
+    let mut out = String::with_capacity(text.len() + count * 16);
+    let mut copied = 0;
+    for (open, close) in spans {
+        out.push_str(&text[copied..open]);
+        out.push('\'');
+        out.push_str(new_value);
+        out.push('\'');
+        copied = close + 1;
+    }
+    out.push_str(&text[copied..]);
+    Ok(out)
+}
+
+/// Attach the caller's **part name** to a serialised STEP payload (register D04).
+///
+/// `GeometryKernelTrait::write_step(handle)` has no name channel (contract D16 #19) and two writers
+/// implement it: the analytic AP242 writer (which names the file after its last feature, e.g.
+/// `FILE_NAME('drill_hole.stp',…) / PRODUCT('drill_hole','drill_hole',…)`) and OpenCASCADE (which
+/// writes its defaults `FILE_NAME('Open CASCADE Shape Model',…) / PRODUCT('COMPOUND','COMPOUND',…)`).
+/// The export layer is the only place that knows the requested `part_name`, so the name is attached
+/// here — once, uniformly for both backends — instead of growing two writer-specific naming paths.
+///
+/// Only the two metadata sites change: the `FILE_NAME` name field becomes `<part_name>.stp` and the
+/// first `PRODUCT` entity's id and name become `<part_name>` (the first product is the part itself;
+/// in an assembly export it is the root). Geometry, topology, schema and all other header fields are
+/// byte-identical. A payload that has no `FILE_NAME`/`PRODUCT` entity is an `Err`: an export that
+/// cannot carry its requested name must fail explicitly rather than silently keep the internal name.
+pub fn retitle_step_part_name(stp: &str, part_name: &str) -> Result<String, String> {
+    if !stp.contains("ISO-10303-21") {
+        return Err("the export payload is not an ISO 10303-21 (STEP) file".to_string());
+    }
+    let escaped = encode_step_string(part_name)?;
+    let out = rewrite_entity_strings(stp, "FILE_NAME(", 1, &format!("{escaped}.stp"))?;
+    rewrite_entity_strings(&out, "PRODUCT(", 2, &escaped)
+}
+
 #[cfg(test)]
 mod wp03_ap242_schema {
     //! Contract D01/D17 (WP0.3): the analytic writer is the AP242 side of the product, and its

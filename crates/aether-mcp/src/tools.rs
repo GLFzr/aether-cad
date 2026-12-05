@@ -172,6 +172,37 @@ pub fn list_mcp_tools() -> Vec<McpToolSpec> {
             }),
         },
         McpToolSpec {
+            name: "aether_parameter_sweep",
+            description: "Evaluate one .aether model over a design table or a parameter-range sweep and return a cheap summary per configuration: volume (mm^3), surface area (mm^2), centroid (mm), bbox (mm), density and mass (kg); tessellation and constructive snapshots are deliberately NOT returned. 'table' accepts [{param: value}, ...], {columns: [...], rows: [[...]]}, or CSV ('w,h\\n10,20'); 'ranges' accepts {'w': [10, 20, 30]} or {'w': {'min': 10, 'max': 30, 'steps': 3}} and expands the cartesian product (default cap 64 configurations, hard cap 256). Parameter names must be declared by @param; an unknown name, an empty table and a value outside a declared @param min/max are explicit errors. A single bad row is reported as that row's own error ('ok': false + reason) and the remaining rows still evaluate, so one malformed configuration never destroys the whole batch. Without density_kg_m3 the workspace material is inherited (and the documented default material is labelled when none is assigned).",
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "source_code": {
+                        "type": "string",
+                        "description": "The .aether model to sweep. Omit to sweep the source loaded in the workspace by aether_apply_code_patch."
+                    },
+                    "table": {
+                        "type": ["array", "object", "string"],
+                        "description": "Design table: an array of {parameter: value} objects, a {columns: [names], rows: [[values]]} object, or a CSV string whose first line is the header."
+                    },
+                    "ranges": {
+                        "type": "object",
+                        "description": "Parameter ranges: {name: [v1, v2, ...]} or {name: {min, max, steps}} or {name: {min, max, step}}; the cartesian product is evaluated in deterministic order."
+                    },
+                    "density_kg_m3": {
+                        "type": ["number", "null"],
+                        "description": "Material density in kg/m^3 (finite, > 0) used for the mass of every configuration. Omit to inherit the workspace material; null to use the documented default material (structural steel, 7850 kg/m^3) and label it as assumed."
+                    },
+                    "max_configs": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 256,
+                        "description": "Maximum number of configurations this call may evaluate (default 64). Exceeding it is an explicit error, never a silent truncation."
+                    }
+                }
+            }),
+        },
+        McpToolSpec {
             name: "aether_get_spatial_anchors",
             description: "Retrieve host-registered @SpatialAnchor selections. Anchors are registered by the workbench viewport through the HTTP channel (POST /api/anchors) into the same workspace state; with no anchors registered the tool returns an honest empty list.",
             input_schema: empty_obj(),
@@ -467,7 +498,7 @@ fn analytic_capability_unsupported(tool: &str, capability: &str) -> Value {
 }
 
 /// Human-readable name of the kernel the workspace drives (used in tool prose only).
-fn workspace_kernel_label() -> &'static str {
+pub(crate) fn workspace_kernel_label() -> &'static str {
     #[cfg(not(feature = "occt"))]
     {
         "HybridGeometryKernel"
@@ -620,6 +651,388 @@ fn resolve_workspace_density(state: &McpWorkspaceState) -> (f64, &'static str, O
             )),
         ),
     }
+}
+
+// ---------------------------------------------------------------------------
+// Analytic IGES 5.3 export (register M26)
+// ---------------------------------------------------------------------------
+
+/// Report of one analytic-solid IGES write: the shipped text plus the entity census a caller can
+/// report without re-parsing the file.
+#[cfg(not(feature = "occt"))]
+#[derive(Debug, Clone)]
+struct AnalyticIgesExport {
+    text: String,
+    entity_count: usize,
+    /// `(IGES entity type, count)` ordered by type number, e.g. `[(190, 6)]` for a box.
+    type_counts: Vec<(u32, usize)>,
+}
+
+/// Minimal IGES 5.3 (80-column fixed-width) document writer for **analytic** surface records.
+///
+/// The existing `Iges53Exporter` only knows Type 126 (NURBS curve), 128 (NURBS surface) and 144
+/// (trimmed surface), so an ordinary planar/cylindrical part — which is exactly the product's
+/// claimed scope — had **zero** IGES entity records to write (register M26). This writer emits the
+/// IGES simple-surface entities that map 1:1 onto the exact analytic B-Rep:
+///
+/// * Type 190 — Plane Surface: point on plane + unit normal;
+/// * Type 192 — Right Circular Cylindrical Surface: point on axis + axis direction + radius +
+///   reference direction.
+///
+/// Anything else is refused by [`export_analytic_solid_iges`] instead of being approximated: an
+/// IGES file that silently omits faces would be worse than an explicit "this solid cannot be
+/// written yet". The records are the **untrimmed** supporting surfaces of the part's faces (IGES
+/// 5.3 trimming needs Type 142/144 curve-on-surface topology, which this writer does not claim);
+/// the export payload says so explicitly (`igs_trimmed = false`) so no consumer mistakes it for a
+/// watertight solid transfer.
+#[cfg(not(feature = "occt"))]
+struct Iges53AnalyticDoc {
+    s_lines: Vec<String>,
+    g_lines: Vec<String>,
+    d_lines: Vec<String>,
+    p_lines: Vec<String>,
+}
+
+#[cfg(not(feature = "occt"))]
+impl Iges53AnalyticDoc {
+    fn new(model_name: &str) -> Self {
+        let mut doc = Self {
+            s_lines: Vec::new(),
+            g_lines: Vec::new(),
+            d_lines: Vec::new(),
+            p_lines: Vec::new(),
+        };
+        doc.push_s_line("AETHER-CAD Industrial IGES 5.3 Analytic Solid Export");
+        let file_tag = format!("{}.igs", iges_ascii_token(model_name));
+        let global = format!(
+            "1H,,1H;,{},{},17HAETHER-KERNEL-1.0,32,38,6,308,15,{},1.0,2,2HMM,1,0.01,15H20261126.000000,1.0E-07,10000.0,6HAETHER,6HAETHER,11,0;",
+            hollerith(&file_tag),
+            hollerith("AETHER-CAD"),
+            hollerith(&file_tag),
+        );
+        doc.push_g_line(&global);
+        doc
+    }
+
+    fn push_s_line(&mut self, text: &str) {
+        let idx = self.s_lines.len() + 1;
+        self.s_lines
+            .push(format!("{:<72}S{:07}", &text[..text.len().min(72)], idx));
+    }
+
+    fn push_g_line(&mut self, raw: &str) {
+        // IGES 5.3 allows global-section records to be broken anywhere between parameters, never
+        // inside one. Break at the last comma that fits, so a numeric parameter such as `1.0E-07`
+        // is never split across two records.
+        let mut rest = raw;
+        while !rest.is_empty() {
+            let mut cut = rest.len().min(72);
+            if cut < rest.len() {
+                if let Some(comma) = rest[..cut].rfind(',') {
+                    cut = comma + 1;
+                }
+            }
+            let chunk = &rest[..cut];
+            let idx = self.g_lines.len() + 1;
+            self.g_lines.push(format!("{:<72}G{:07}", chunk, idx));
+            rest = &rest[cut..];
+        }
+    }
+
+    fn push_p_lines(&mut self, params: &str, de_pointer: usize) -> usize {
+        // Same rule for parameter data: a value must not be split across P records. Every token in
+        // this writer's parameter data is separated by commas, so breaking at the last comma that
+        // fits keeps each record self-contained (`190,1.0,2.0` never becomes `190,1.0,2.` + `0`).
+        let mut rest = params;
+        let mut count = 0;
+        while !rest.is_empty() {
+            let mut cut = rest.len().min(64);
+            if cut < rest.len() {
+                if let Some(comma) = rest[..cut].rfind(',') {
+                    cut = comma + 1;
+                }
+            }
+            let chunk = &rest[..cut];
+            let p_idx = self.p_lines.len() + 1;
+            self.p_lines
+                .push(format!("{:<64} {:7}P{:07}", chunk, de_pointer, p_idx));
+            count += 1;
+            rest = &rest[cut..];
+        }
+        count
+    }
+
+    fn push_de_pair(&mut self, entity_type: u32, pd_start: usize, pd_count: usize, label: &str) {
+        let d1_idx = self.d_lines.len() + 1;
+        self.d_lines.push(format!(
+            "{:>8}{:>8}{:>8}{:>8}{:>8}{:>8}{:>8}{:>8}{:>8}D{:07}",
+            entity_type, pd_start, 0, 1, 0, 0, 0, 0, 0, d1_idx
+        ));
+        let d2_idx = self.d_lines.len() + 1;
+        self.d_lines.push(format!(
+            "{:>8}{:>8}{:>8}{:>8}{:>8}{:>8}{:>8}{:>8}{:>8}D{:07}",
+            entity_type, 0, 2, pd_count, 0, "", "", label, 0, d2_idx
+        ));
+    }
+
+    /// Append one entity record (parameter data + directory-entry pair). Returns its DE pointer.
+    fn add_entity(&mut self, entity_type: u32, params: &str) -> usize {
+        let de_pointer = self.d_lines.len() + 1;
+        let pd_start = self.p_lines.len() + 1;
+        let pd_count = self.push_p_lines(params, de_pointer);
+        self.push_de_pair(entity_type, pd_start, pd_count, &format!("T{}", entity_type));
+        de_pointer
+    }
+
+    fn finish(self) -> String {
+        let mut out = String::with_capacity((self.s_lines.len() + self.g_lines.len()) * 81 + self.p_lines.len() * 81);
+        for l in &self.s_lines {
+            out.push_str(l);
+            out.push('\n');
+        }
+        for l in &self.g_lines {
+            out.push_str(l);
+            out.push('\n');
+        }
+        for l in &self.d_lines {
+            out.push_str(l);
+            out.push('\n');
+        }
+        for l in &self.p_lines {
+            out.push_str(l);
+            out.push('\n');
+        }
+        let _ = writeln!(
+            out,
+            "S{:07}G{:07}D{:07}P{:07}{:<40}T0000001",
+            self.s_lines.len(),
+            self.g_lines.len(),
+            self.d_lines.len(),
+            self.p_lines.len(),
+            ""
+        );
+        out
+    }
+}
+
+/// IGES hollerith helper (`5HHELLO`).
+#[cfg(not(feature = "occt"))]
+fn hollerith(s: &str) -> String {
+    format!("{}H{}", s.len(), s)
+}
+
+/// IGES 5.3 is an ASCII format: non-ASCII part names are folded to `_` for the global-section
+/// model name instead of splitting a UTF-8 sequence across an 80-column record. `,` and `;` are
+/// folded too because the global-section line packer breaks records only at parameter commas, and a
+/// Hollerith payload containing a comma would otherwise be split in the middle of its text.
+#[cfg(not(feature = "occt"))]
+fn iges_ascii_token(name: &str) -> String {
+    let cleaned: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_graphic() && c != ',' && c != ';' {
+                c
+            } else if c == ' ' {
+                ' '
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if cleaned.trim().is_empty() {
+        "AETHER_PART".to_string()
+    } else {
+        cleaned
+    }
+}
+
+#[cfg(not(feature = "occt"))]
+fn iges_unit(v: nalgebra::Vector3<f64>) -> nalgebra::Vector3<f64> {
+    v.try_normalize(1e-12).unwrap_or_else(nalgebra::Vector3::z)
+}
+
+#[cfg(not(feature = "occt"))]
+fn exact_surface_kind_name(surface: &aether_kernel::exact_brep::ExactSurface3D) -> &'static str {
+    use aether_kernel::exact_brep::ExactSurface3D as S;
+    match surface {
+        S::Plane { .. } => "Plane",
+        S::Cylindrical { .. } => "Cylindrical",
+        S::Conical { .. } => "Conical",
+        S::Spherical { .. } => "Spherical",
+        S::Toroidal { .. } => "Toroidal",
+        S::BSplineSurfaceWithKnots { .. } => "BSplineSurfaceWithKnots",
+    }
+}
+
+/// Write the exact analytic B-Rep as IGES Type 190 (plane) / Type 192 (cylinder) surface records.
+///
+/// Returns `Err` — never a partial file — when the solid is empty or carries a face surface this
+/// writer does not encode yet, so the export layer can turn the gap into an explicit refusal with
+/// a reason instead of shipping a silently incomplete IGES (register M26, contract D17 rule 5).
+#[cfg(not(feature = "occt"))]
+fn export_analytic_solid_iges(
+    exact: &aether_kernel::exact_brep::ExactManifoldSolidBRep,
+    model_name: &str,
+) -> Result<AnalyticIgesExport, String> {
+    use aether_kernel::exact_brep::ExactSurface3D;
+    if exact.faces.is_empty() {
+        return Err("the exact B-Rep has no faces, so an IGES export would contain 0 entity records".to_string());
+    }
+    let mut doc = Iges53AnalyticDoc::new(model_name);
+    let mut counts: std::collections::BTreeMap<u32, usize> = std::collections::BTreeMap::new();
+    let mut unsupported: std::collections::BTreeMap<&'static str, usize> = std::collections::BTreeMap::new();
+    for face in exact.faces.values() {
+        match &face.surface {
+            ExactSurface3D::Plane { placement } => {
+                let p = placement.location;
+                let n = iges_unit(placement.axis_z);
+                doc.add_entity(
+                    190,
+                    &format!("190,{:.7},{:.7},{:.7},{:.7},{:.7},{:.7};", p.x, p.y, p.z, n.x, n.y, n.z),
+                );
+                *counts.entry(190).or_insert(0) += 1;
+            }
+            ExactSurface3D::Cylindrical { placement, radius } => {
+                let a = iges_unit(placement.axis_z);
+                let mut r = placement.ref_direction_x;
+                // The reference direction must be perpendicular to the axis; the exact B-Rep
+                // guarantees it, but re-orthogonalising keeps the record valid even for a placement
+                // built by a future coalescer that only approximately satisfies it.
+                r -= a * r.dot(&a);
+                let r = iges_unit(r);
+                doc.add_entity(
+                    192,
+                    &format!(
+                        "192,{:.7},{:.7},{:.7},{:.7},{:.7},{:.7},{:.7},{:.7},{:.7},{:.7};",
+                        placement.location.x,
+                        placement.location.y,
+                        placement.location.z,
+                        a.x,
+                        a.y,
+                        a.z,
+                        radius.abs(),
+                        r.x,
+                        r.y,
+                        r.z
+                    ),
+                );
+                *counts.entry(192).or_insert(0) += 1;
+            }
+            other => *unsupported.entry(exact_surface_kind_name(other)).or_insert(0) += 1,
+        }
+    }
+    if !unsupported.is_empty() {
+        let kinds: Vec<String> = unsupported
+            .iter()
+            .map(|(kind, count)| format!("{count} x {kind}"))
+            .collect();
+        return Err(format!(
+            "the analytic IGES writer encodes IGES Type 190 (plane) and Type 192 (right circular \
+             cylinder) face surfaces; this solid has {} face(s) on surfaces it cannot write yet \
+             ({}). No IGES file is produced rather than an incomplete one.",
+            unsupported.values().sum::<usize>(),
+            kinds.join(", ")
+        ));
+    }
+    let entity_count = counts.values().sum();
+    let text = doc.finish();
+    Ok(AnalyticIgesExport {
+        text,
+        entity_count,
+        type_counts: counts.into_iter().collect(),
+    })
+}
+
+/// Build the manufacturing bundle's `igs` channel for the analytic build.
+///
+/// Order of authority (register M26): exact analytic IGES simple-surface records first, then the
+/// legacy exact NURBS Type-128 patches, and finally an explicit `unavailable` reason. The function
+/// never returns an empty string: a channel that cannot be written is `Value::Null` **plus** an
+/// entry in `unavailable`, which the HTTP layer turns into a 501 with the kernel's own reason.
+///
+/// Returns `(content, nurbs_surface_count, rational_patch_count, entity_count, representation)`.
+#[cfg(not(feature = "occt"))]
+fn build_iges_channel(
+    solid: &aether_kernel::brep::BRepSolid,
+    part_name: &str,
+    unavailable: &mut Map<String, Value>,
+) -> (Value, Value, Value, Value, Value) {
+    let nurbs_patches = solid.exact_brep.as_ref().map(exact_nurbs_patches).unwrap_or_default();
+    if let Some(exact) = solid.exact_brep.as_ref() {
+        match export_analytic_solid_iges(exact, part_name) {
+            Ok(report) => {
+                let entity_types: Vec<Value> = report
+                    .type_counts
+                    .iter()
+                    .map(|(entity_type, count)| json!({ "type": entity_type, "count": count }))
+                    .collect();
+                let representation = json!({
+                    "kind": "ANALYTIC_SURFACE_RECORDS",
+                    "trimmed": false,
+                    "entity_types": entity_types,
+                });
+                return (
+                    json!(report.text),
+                    json!(0usize),
+                    json!(0usize),
+                    json!(report.entity_count),
+                    representation,
+                );
+            }
+            Err(analytic_reason) => {
+                if nurbs_patches.is_empty() {
+                    unavailable.insert(
+                        "igs".to_string(),
+                        json!(format!(
+                            "{analytic_reason} The solid's faces also carry no exact B-spline surface, so the \
+                             legacy type-126/128 IGES path cannot write it either."
+                        )),
+                    );
+                    return (Value::Null, json!(0usize), json!(0usize), json!(0usize), Value::Null);
+                }
+            }
+        }
+    }
+
+    if nurbs_patches.is_empty() {
+        unavailable.insert(
+            "igs".to_string(),
+            json!(
+                "the kernel's IGES writer encodes exact plane/cylinder records (IGES type 190/192) and \
+                   exact NURBS surfaces (type 128); the active solid has neither, because its polyhedral \
+                   faces cannot be coalesced into an exact analytic B-Rep"
+            ),
+        );
+        return (Value::Null, json!(0usize), json!(0usize), json!(0usize), Value::Null);
+    }
+
+    let mut iges = Iges53Exporter::new(part_name);
+    let mut rational = 0usize;
+    for (_face_id, patch) in &nurbs_patches {
+        if patch.weights.iter().flatten().any(|w| (*w - 1.0).abs() > 1e-9) {
+            rational += 1;
+        }
+        iges.add_nurbs_surface_128(
+            patch.u_degree,
+            patch.v_degree,
+            &patch.control_points,
+            &patch.u_knots,
+            &patch.v_knots,
+        );
+    }
+    let entity_count = nurbs_patches.len();
+    let representation = json!({
+        "kind": "NURBS_SURFACE_PATCHES",
+        "trimmed": false,
+        "entity_types": [{ "type": 128, "count": entity_count }],
+    });
+    (
+        json!(iges.finish()),
+        json!(entity_count),
+        json!(rational),
+        json!(entity_count),
+        representation,
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -2086,6 +2499,23 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 String::from_utf8_lossy(&view.step).into_owned()
             };
 
+            // D04: attach the caller's part name to the serialised STEP. The bytes come from the
+            // handle owner's writer (`write_step`); the analytic writer names the file after its
+            // last feature and OpenCASCADE writes `Open CASCADE Shape Model` / `COMPOUND`, so the
+            // export layer — the only place that knows `part_name` — retitles both backends in one
+            // pass (see `aether_kernel::step_io::retitle_step_part_name`).
+            let stp_content = match aether_kernel::step_io::retitle_step_part_name(&stp_content, part_name) {
+                Ok(retitled) => retitled,
+                Err(reason) => {
+                    return Ok(tool_unsupported(
+                        name,
+                        format!("the exported STEP bytes cannot carry the requested part name: {reason}"),
+                        "pass a non-blank part_name without control characters; an export that keeps the \
+                         writer's internal name instead of the requested one is not reported as success",
+                    ));
+                }
+            };
+
             let mesh = view.mesh;
             let stl_str = export_ascii_stl(part_name, &mesh);
             let three_mf = base64::engine::general_purpose::STANDARD.encode(export_3mf_bytes(part_name, &mesh));
@@ -2096,11 +2526,21 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 json!("the active solid carries no sheet-metal thickness / bend attributes, so a true flat pattern cannot be derived"),
             );
 
-            // IGES (NURBS type 128) and the analytical HLR views need the analytic `BRepSolid`.
-            // The OCCT-mode build has no such channel, so it reports them as explicitly
-            // unavailable with a reason instead of returning empty strings silently.
+            // IGES and the analytical HLR views need the analytic `BRepSolid`. The OCCT-mode build
+            // has no such channel, so it reports them as explicitly unavailable with a reason
+            // instead of returning empty strings silently.
             #[cfg(not(feature = "occt"))]
-            let (igs_content, igs_surface_count, igs_rational_count, hlr_svg, hlr_dxf, top_view_dxf, hlr_segments) = {
+            let (
+                igs_content,
+                igs_surface_count,
+                igs_rational_count,
+                igs_entity_count,
+                igs_representation,
+                hlr_svg,
+                hlr_dxf,
+                top_view_dxf,
+                hlr_segments,
+            ) = {
                 let Some(st) = active_analytic_solid(state) else {
                     return Ok(tool_unsupported(
                         name,
@@ -2109,30 +2549,8 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     ));
                 };
                 let solid = &st.solid;
-                let nurbs_patches = solid.exact_brep.as_ref().map(exact_nurbs_patches).unwrap_or_default();
-                let (igs_value, igs_count, igs_rational) = if nurbs_patches.is_empty() {
-                    unavailable.insert(
-                        "igs".to_string(),
-                        json!("the kernel's IGES writer supports only NURBS surface entities (type 128); the active solid has no exact NURBS faces"),
-                    );
-                    (Value::Null, json!(0usize), json!(0usize))
-                } else {
-                    let mut iges = Iges53Exporter::new(part_name);
-                    let mut rational = 0usize;
-                    for (_face_id, patch) in &nurbs_patches {
-                        if patch.weights.iter().flatten().any(|w| (*w - 1.0).abs() > 1e-9) {
-                            rational += 1;
-                        }
-                        iges.add_nurbs_surface_128(
-                            patch.u_degree,
-                            patch.v_degree,
-                            &patch.control_points,
-                            &patch.u_knots,
-                            &patch.v_knots,
-                        );
-                    }
-                    (json!(iges.finish()), json!(nurbs_patches.len()), json!(rational))
-                };
+                let (igs_value, igs_count, igs_rational, igs_entities, igs_kind) =
+                    build_iges_channel(solid, part_name, &mut unavailable);
                 let hlr_svg = AnalyticalHlrEngine::export_three_view_svg(solid);
                 let hlr_dxf = AnalyticalHlrEngine::export_three_view_dxf(solid);
                 let top_view = AnalyticalHlrEngine::project_view(solid, OrthoProjectionView::Top);
@@ -2141,6 +2559,8 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     igs_value,
                     igs_count,
                     igs_rational,
+                    igs_entities,
+                    igs_kind,
                     json!(hlr_svg),
                     json!(hlr_dxf),
                     json!(top_view_dxf),
@@ -2148,7 +2568,17 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 )
             };
             #[cfg(feature = "occt")]
-            let (igs_content, igs_surface_count, igs_rational_count, hlr_svg, hlr_dxf, top_view_dxf, hlr_segments) = {
+            let (
+                igs_content,
+                igs_surface_count,
+                igs_rational_count,
+                igs_entity_count,
+                igs_representation,
+                hlr_svg,
+                hlr_dxf,
+                top_view_dxf,
+                hlr_segments,
+            ) = {
                 let analytic_reason = "requires the analytic B-Rep; the OCCT-mode workspace kernel (AutoKernel) \
                                        exposes geometry only through GeometryKernelTrait (contract D10)";
                 unavailable.insert("igs".to_string(), json!(format!("IGES export {analytic_reason}")));
@@ -2172,11 +2602,14 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     Value::Null,
                     Value::Null,
                     Value::Null,
+                    Value::Null,
+                    Value::Null,
                 )
             };
 
             let stp_bytes = stp_content.len();
             let igs_bytes = igs_content.as_str().map(str::len).unwrap_or(0);
+            let igs_entity_total = igs_entity_count.as_u64().unwrap_or(0);
             // Contract D17 (WP0.3): report the schema the exported bytes **really declare**, measured
             // from `FILE_SCHEMA`, instead of echoing the requested flavour. `ap242` above is only a
             // request; on a handle owned by OCCT the trait channel writes AP214 even though
@@ -2209,6 +2642,8 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     "igs_bytes": igs_bytes,
                     "igs_nurbs_surfaces": igs_surface_count,
                     "igs_rational_patches": igs_rational_count,
+                    "igs_entity_count": igs_entity_count,
+                    "igs_representation": igs_representation,
                     "hlr_segments": hlr_segments,
                     "stl_triangles": mesh.indices.len() / 3,
                 },
@@ -2219,8 +2654,8 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 SOURCE_KERNEL,
                 payload,
                 Some(format!(
-                    "Exported manufacturing bundle for {} (.stp {} bytes, .igs {} bytes, {} IGES surface(s), {} STL triangle(s)).",
-                    part_name, stp_bytes, igs_bytes, igs_surface_count, mesh.indices.len() / 3
+                    "Exported manufacturing bundle for {} (.stp {} bytes, .igs {} bytes, {} IGES entity record(s), {} STL triangle(s)).",
+                    part_name, stp_bytes, igs_bytes, igs_entity_total, mesh.indices.len() / 3
                 )),
             ))
         }
@@ -2362,6 +2797,10 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 Some(format!("Applied {} self-healing patch(es).", count)),
             ))
         }
+        // WP-I10 / M10: design table + parameter sweep. One model, one cheap summary per
+        // configuration (volume / bbox / centroid / mass); a bad row is that row's own error and
+        // never aborts the batch. Runs on a private kernel, so the workspace state is untouched.
+        "aether_parameter_sweep" => crate::design_table::dispatch_parameter_sweep(state, name, args),
         _ => Err(format!("Unknown MCP tool '{}'", name)),
     }
 }
@@ -2441,16 +2880,19 @@ mod tests {
     #[test]
     fn tool_count_and_names_are_stable() {
         let tools = list_mcp_tools();
-        // 25 since WP-D1 added `aether_mass_properties` (the audited M07 gap: the product had no
-        // mass/inertia exit). The assertion stays exact — the count is pinned, not approximated.
-        assert_eq!(tools.len(), 25);
+        // 26 since WP-I10 added `aether_parameter_sweep` (design table / parameter sweep, M10).
+        // Before that: 25 after WP-D1 added `aether_mass_properties`, 24 before it. The assertion
+        // stays exact — the count is pinned, not approximated; adding a tool must update the count
+        // and the pinned name list in the same change (see WP-I10 REPORT §4).
+        assert_eq!(tools.len(), 26);
         let names: Vec<&str> = tools.iter().map(|t| t.name).collect();
         assert!(names.contains(&"aether_render_section_cut"));
         assert!(names.contains(&"aether_search_standard_parts"));
         assert!(names.contains(&"aether_mass_properties"));
+        assert!(names.contains(&"aether_parameter_sweep"));
         assert_eq!(
             names.iter().collect::<std::collections::HashSet<_>>().len(),
-            25,
+            26,
             "tool names must be unique"
         );
     }
@@ -2522,5 +2964,499 @@ mod tests {
         assert_eq!(listed["anchors"].as_array().map(Vec::len), Some(1));
         assert_eq!(listed["anchors"][0]["anchor_id"], "@SpatialAnchor_01");
         assert_eq!(listed["anchors"][0]["picked_face_ids"], json!([7]));
+    }
+
+    // ------------------------------------------------------------------
+    // WP-S12: STEP metadata authority (D04) and analytic IGES entities (M26)
+    // ------------------------------------------------------------------
+
+    const WP_S12_PART_NAME: &str = "GBX-45-HOUSING";
+
+    fn first_string_argument(text: &str, token: &str) -> Option<String> {
+        let token_at = text.find(token)?;
+        let mut at = token_at + token.len();
+        let bytes = text.as_bytes();
+        while matches!(
+            bytes.get(at),
+            Some(b' ') | Some(b'\t') | Some(b'\r') | Some(b'\n') | Some(b',')
+        ) {
+            at += 1;
+        }
+        if bytes.get(at) != Some(&b'\'') {
+            return None;
+        }
+        let mut i = at + 1;
+        let mut value = String::new();
+        while i < bytes.len() {
+            if bytes[i] == b'\'' {
+                if bytes.get(i + 1) == Some(&b'\'') {
+                    value.push('\'');
+                    i += 2;
+                    continue;
+                }
+                return Some(value);
+            }
+            value.push(bytes[i] as char);
+            i += 1;
+        }
+        None
+    }
+
+    fn product_id_and_name(stp: &str) -> Option<(String, String)> {
+        let token_at = stp.find("PRODUCT(")?;
+        let mut at = token_at + "PRODUCT(".len();
+        let bytes = stp.as_bytes();
+        let mut args = Vec::new();
+        for _ in 0..2 {
+            while matches!(bytes.get(at), Some(b' ') | Some(b',')) {
+                at += 1;
+            }
+            if bytes.get(at) != Some(&b'\'') {
+                return None;
+            }
+            let mut i = at + 1;
+            let mut value = String::new();
+            while i < bytes.len() {
+                if bytes[i] == b'\'' {
+                    if bytes.get(i + 1) == Some(&b'\'') {
+                        value.push('\'');
+                        i += 2;
+                        continue;
+                    }
+                    break;
+                }
+                value.push(bytes[i] as char);
+                i += 1;
+            }
+            args.push(value);
+            at = i + 1;
+        }
+        if args.len() == 2 {
+            Some((args[0].clone(), args[1].clone()))
+        } else {
+            None
+        }
+    }
+
+    fn export_bundle(state: &mut McpWorkspaceState, part_name: &str) -> Value {
+        dispatch_mcp_tool(
+            state,
+            "aether_export_manufacturing_bundle",
+            &json!({ "part_name": part_name }),
+        )
+        .expect("aether_export_manufacturing_bundle must dispatch")
+    }
+
+    /// Contract D04: the shipped STEP carries the caller's part name in both `FILE_NAME` and
+    /// `PRODUCT`, for the analytic writer (default build) and the OCCT writer (occt build, where the
+    /// fillet handle is OCCT-owned). The schema declaration and the B-Rep entities are untouched.
+    #[test]
+    fn step_product_name_is_part_name() {
+        let mut state = McpWorkspaceState::default();
+        dispatch_mcp_tool(
+            &mut state,
+            "aether_apply_code_patch",
+            &json!({ "source_code": "let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm);" }),
+        )
+        .expect("apply must dispatch");
+
+        let result = export_bundle(&mut state, WP_S12_PART_NAME);
+        assert_eq!(result["supported"], true, "{result}");
+        let stp = result["bundle"]["stp"].as_str().expect("STEP text");
+        assert_eq!(
+            first_string_argument(stp, "FILE_NAME(").as_deref(),
+            Some("GBX-45-HOUSING.stp"),
+            "FILE_NAME must carry the requested part name, got {}",
+            &stp[..stp.len().min(240)]
+        );
+        assert_eq!(
+            product_id_and_name(stp),
+            Some((WP_S12_PART_NAME.to_string(), WP_S12_PART_NAME.to_string())),
+            "PRODUCT must carry the requested part name, got {}",
+            &stp[..stp.len().min(240)]
+        );
+        assert!(
+            !stp.contains("PRODUCT('box'") && !stp.contains("PRODUCT('drill_hole'"),
+            "the writer's internal feature name must not survive inside PRODUCT"
+        );
+        // The retitle is metadata-only: the measured schema is still AP242.
+        assert_eq!(result["schema"], "AP242", "{result}");
+        assert_eq!(
+            aether_contracts::step_file_schema(stp.as_bytes()).expect("FILE_SCHEMA"),
+            aether_contracts::StepSchema::Ap242
+        );
+    }
+
+    /// The OCCT build's fillet path is OCCT-owned (contract D2 row 11), so its STEP bytes come from
+    /// the OpenCASCADE writer whose own header says `Open CASCADE Shape Model` / `COMPOUND`. The
+    /// export layer must retitle exactly those bytes (register D04 lists both backends).
+    #[cfg(feature = "occt")]
+    #[test]
+    fn step_product_name_is_part_name_on_an_occt_written_step() {
+        let mut state = McpWorkspaceState::default();
+        dispatch_mcp_tool(
+            &mut state,
+            "aether_apply_code_patch",
+            &json!({
+                "source_code": "let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)\n    |> fillet(target = edges(convex), radius = 6.0mm);"
+            }),
+        )
+        .expect("apply must dispatch");
+
+        // Pre-condition: this handle's writer really is OpenCASCADE (otherwise the test proves
+        // nothing about the occt path).
+        let handle = state.last_final_handle.expect("a final handle");
+        let raw = String::from_utf8_lossy(&state.kernel.write_step(handle).expect("write_step")).into_owned();
+        assert!(
+            raw.contains("Open CASCADE Shape Model") || raw.contains("PRODUCT('COMPOUND'"),
+            "expected the OpenCASCADE writer's default header, got {}",
+            &raw[..raw.len().min(400)]
+        );
+
+        let result = export_bundle(&mut state, WP_S12_PART_NAME);
+        assert_eq!(result["supported"], true, "{result}");
+        let stp = result["bundle"]["stp"].as_str().expect("STEP text");
+        assert_eq!(
+            first_string_argument(stp, "FILE_NAME(").as_deref(),
+            Some("GBX-45-HOUSING.stp")
+        );
+        assert_eq!(
+            product_id_and_name(stp),
+            Some((WP_S12_PART_NAME.to_string(), WP_S12_PART_NAME.to_string()))
+        );
+        assert!(!stp.contains("Open CASCADE Shape Model"));
+        assert!(!stp.contains("PRODUCT('COMPOUND'"));
+    }
+
+    /// One parsed IGES entity record: the Type number plus its numeric parameter data.
+    #[cfg(not(feature = "occt"))]
+    #[derive(Debug)]
+    struct ParsedIgesEntity {
+        entity_type: usize,
+        params: Vec<f64>,
+    }
+
+    /// Parse an IGES 5.3 file into its entity records while checking the 80-column record contract.
+    ///
+    /// Returns `(entities, errors)`: `errors` is empty only for a structurally sound file (every
+    /// line 80 columns, DE pairs pointing at parameter data that starts with the same Type and ends
+    /// with `;`).
+    #[cfg(not(feature = "occt"))]
+    fn parse_iges_entities(text: &str) -> (Vec<ParsedIgesEntity>, Vec<String>) {
+        let lines: Vec<&str> = text.lines().collect();
+        let mut errors = Vec::new();
+        for (index, line) in lines.iter().enumerate() {
+            if line.len() != 80 {
+                errors.push(format!(
+                    "line {} has {} columns (IGES requires 80)",
+                    index + 1,
+                    line.len()
+                ));
+            }
+        }
+        let de_lines: Vec<&str> = lines
+            .iter()
+            .copied()
+            .filter(|l| l.len() == 80 && &l[72..73] == "D")
+            .collect();
+        let p_lines: Vec<&str> = lines
+            .iter()
+            .copied()
+            .filter(|l| l.len() == 80 && &l[72..73] == "P")
+            .collect();
+        // IGES 5.3: a global/parameter record may only be broken *between* parameters, so every
+        // non-final record's data must end at a separator. A value split across two records (the
+        // blind 72/64-byte chunking bug class) is caught here.
+        let g_lines: Vec<&str> = lines
+            .iter()
+            .copied()
+            .filter(|l| l.len() == 80 && &l[72..73] == "G")
+            .collect();
+        for (index, line) in g_lines.iter().enumerate() {
+            let data = line[0..72].trim_end();
+            let last = index + 1 == g_lines.len();
+            if last && !data.ends_with(';') {
+                errors.push("the IGES global section must end with ';'".to_string());
+            } else if !last && !data.ends_with(',') {
+                errors.push(format!("global record {} splits a parameter: {data:?}", index + 1));
+            }
+        }
+        for (index, line) in p_lines.iter().enumerate() {
+            let data = line[0..64].trim_end();
+            if data.is_empty() {
+                errors.push(format!("parameter record {} is empty", index + 1));
+            } else if !data.ends_with(',') && !data.ends_with(';') {
+                errors.push(format!("parameter record {} splits a value: {data:?}", index + 1));
+            }
+        }
+        if !de_lines.len().is_multiple_of(2) {
+            errors.push(format!("odd number of directory-entry lines: {}", de_lines.len()));
+        }
+        let mut entities = Vec::new();
+        for pair in de_lines.chunks(2) {
+            if pair.len() != 2 {
+                break;
+            }
+            let entity_type: usize = match pair[0][0..8].trim().parse() {
+                Ok(value) => value,
+                Err(_) => {
+                    errors.push(format!("unparsable entity type in DE line {:?}", &pair[0][0..8]));
+                    continue;
+                }
+            };
+            let pd_start: usize = match pair[0][8..16].trim().parse() {
+                Ok(value) => value,
+                Err(_) => {
+                    errors.push(format!("unparsable parameter pointer in DE line {:?}", &pair[0][8..16]));
+                    continue;
+                }
+            };
+            let pd_count: usize = match pair[1][24..32].trim().parse() {
+                Ok(value) => value,
+                Err(_) => {
+                    errors.push(format!(
+                        "unparsable parameter line count in DE line {:?}",
+                        &pair[1][24..32]
+                    ));
+                    continue;
+                }
+            };
+            if pd_start == 0 || pd_start > p_lines.len() || pd_start - 1 + pd_count > p_lines.len() {
+                errors.push(format!(
+                    "entity {entity_type} parameter pointer {pd_start}+{pd_count} outside the {} parameter lines",
+                    p_lines.len()
+                ));
+                continue;
+            }
+            let mut raw = String::new();
+            for line in &p_lines[pd_start - 1..pd_start - 1 + pd_count] {
+                raw.push_str(&line[0..64]);
+            }
+            let raw = raw.trim().to_string();
+            if !raw.starts_with(&format!("{entity_type},")) {
+                errors.push(format!("entity {entity_type} parameter data starts with {raw:?}"));
+            }
+            if !raw.ends_with(';') {
+                errors.push(format!("entity {entity_type} parameter data does not end with ';'"));
+            }
+            let body = raw
+                .trim_end_matches(';')
+                .split_once(',')
+                .map(|(_head, tail)| tail)
+                .unwrap_or("");
+            let params: Vec<f64> = body
+                .split(',')
+                .filter(|value| !value.trim().is_empty())
+                .filter_map(|value| value.trim().parse::<f64>().ok())
+                .collect();
+            entities.push(ParsedIgesEntity { entity_type, params });
+        }
+        (entities, errors)
+    }
+
+    /// Register M26: an ordinary planar/cylindrical part must produce **non-empty IGES entity
+    /// records that match the part** — not a 0-byte payload and not only NURBS Type 126/128.
+    #[cfg(not(feature = "occt"))]
+    #[test]
+    fn iges_entity_written() {
+        // ---- a 100 x 80 x 50 box: six Type-190 plane surfaces, at the box's own face planes -----
+        let mut state = McpWorkspaceState::default();
+        dispatch_mcp_tool(
+            &mut state,
+            "aether_apply_code_patch",
+            &json!({ "source_code": "let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm);" }),
+        )
+        .expect("apply must dispatch");
+        let result = export_bundle(&mut state, "IgesBox");
+        assert_eq!(result["supported"], true, "{result}");
+        let igs = result["bundle"]["igs"].as_str().unwrap_or("");
+        assert!(
+            !igs.is_empty(),
+            "an ordinary analytic box must produce IGES bytes, unavailable = {:?}",
+            result["unavailable"]
+        );
+        assert!(
+            !result["unavailable"].get("igs").is_some(),
+            "IGES must be available for a plane/cylinder part: {result}"
+        );
+        assert_eq!(result["bundle_info"]["igs_representation"]["trimmed"], false);
+        assert_eq!(
+            result["bundle_info"]["igs_representation"]["kind"],
+            "ANALYTIC_SURFACE_RECORDS"
+        );
+
+        let (entity_box_entities, errors) = parse_iges_entities(igs);
+        assert!(errors.is_empty(), "IGES structural errors: {errors:?}");
+        assert_eq!(
+            result["bundle_info"]["igs_entity_count"].as_u64().unwrap_or(0) as usize,
+            entity_box_entities.len(),
+            "the reported IGES entity count must equal the records in the shipped file"
+        );
+        assert_eq!(entity_box_entities.len(), 6, "a box has 6 exact face surfaces");
+        assert!(
+            entity_box_entities.iter().all(|entity| entity.entity_type == 190),
+            "a planar box must be written as IGES Type 190 planes, got {:?}",
+            entity_box_entities.iter().map(|e| e.entity_type).collect::<Vec<_>>()
+        );
+        // Content match: each plane is the supporting plane of one box face (unit normal + offset
+        // along the normal), so the six unbounded planes determine the 100 x 80 x 50 box exactly.
+        let expected: [([f64; 3], f64); 6] = [
+            ([1.0, 0.0, 0.0], 100.0),
+            ([-1.0, 0.0, 0.0], 0.0),
+            ([0.0, 1.0, 0.0], 80.0),
+            ([0.0, -1.0, 0.0], 0.0),
+            ([0.0, 0.0, 1.0], 50.0),
+            ([0.0, 0.0, -1.0], 0.0),
+        ];
+        for (normal, offset) in expected {
+            let found = entity_box_entities.iter().any(|entity| {
+                let p = &entity.params;
+                p.len() >= 6
+                    && (p[3] - normal[0]).abs() < 1e-6
+                    && (p[4] - normal[1]).abs() < 1e-6
+                    && (p[5] - normal[2]).abs() < 1e-6
+                    && (p[3] * p[0] + p[4] * p[1] + p[5] * p[2] - offset).abs() < 1e-6
+            });
+            assert!(
+                found,
+                "IGES plane records must contain the box face {{normal {normal:?}, offset {offset}}}, got {:?}",
+                entity_box_entities.iter().map(|e| e.params.clone()).collect::<Vec<_>>()
+            );
+        }
+
+        // ---- a cylinder: two end planes + one exact Type-192 right circular cylindrical surface ---
+        let mut state = McpWorkspaceState::default();
+        dispatch_mcp_tool(
+            &mut state,
+            "aether_apply_code_patch",
+            &json!({ "source_code": "let c = cylinder(radius = 20.0mm, height = 40.0mm);" }),
+        )
+        .expect("apply must dispatch");
+        let result = export_bundle(&mut state, "IgesCylinder");
+        let igs = result["bundle"]["igs"].as_str().unwrap_or("");
+        assert!(!igs.is_empty(), "a cylinder must produce IGES bytes: {result}");
+        let (entities, errors) = parse_iges_entities(igs);
+        assert!(errors.is_empty(), "IGES structural errors: {errors:?}");
+        let cylinders: Vec<&ParsedIgesEntity> = entities.iter().filter(|entity| entity.entity_type == 192).collect();
+        assert_eq!(cylinders.len(), 1, "a cylinder part has exactly one cylindrical face");
+        let p = &cylinders[0].params;
+        assert!(p.len() >= 10, "Type 192 needs point+axis+radius+ref-dir, got {p:?}");
+        assert!(
+            (p[6].abs() - 20.0).abs() < 1e-6,
+            "cylinder radius must be 20 mm, got {}",
+            p[6]
+        );
+        assert!(
+            (p[3] * p[3] + p[4] * p[4] + p[5] * p[5] - 1.0).abs() < 1e-6,
+            "Type 192 axis must be a unit vector, got {:?}",
+            &p[3..6]
+        );
+        assert!(
+            p[3].abs() < 1e-6 && p[4].abs() < 1e-6 && (p[5].abs() - 1.0).abs() < 1e-6,
+            "the cylinder axis must be +/-Z, got {:?}",
+            &p[3..6]
+        );
+        assert_eq!(
+            entities.iter().filter(|entity| entity.entity_type == 190).count(),
+            2,
+            "a cylinder part has two planar end caps"
+        );
+        assert!(
+            entities
+                .iter()
+                .all(|entity| entity.entity_type == 190 || entity.entity_type == 192),
+            "the analytic IGES writer must not claim NURBS entities for a plane/cylinder part"
+        );
+    }
+
+    /// Negative control for register M26 / contract D17 rule 5: a solid the IGES writer cannot
+    /// encode must become an explicit reason, never a silently empty payload, and an empty exact
+    /// B-Rep must be refused instead of producing a header-only file.
+    #[cfg(not(feature = "occt"))]
+    #[test]
+    fn iges_refuses_unwritable_solids_instead_of_shipping_an_empty_payload() {
+        use aether_kernel::exact_brep::{
+            Axis2Placement3D, ExactManifoldSolidBRep, ExactSurface3D, TopoAdvancedFace, TopoShell,
+        };
+        use nalgebra::Vector3;
+        use std::collections::BTreeMap;
+
+        // (a) no exact B-Rep at all: the channel must report itself unavailable, not return "".
+        let faceted_only = aether_kernel::brep::BRepSolid {
+            name: "faceted".into(),
+            vertices: Vec::new(),
+            faces: Vec::new(),
+            edges: Vec::new(),
+            exact_brep: None,
+            volume_mm3: 0.0,
+            surface_area_mm2: 0.0,
+            center_of_mass: [0.0; 3],
+            bbox_min: [0.0; 3],
+            bbox_max: [0.0; 3],
+            is_watertight: false,
+        };
+        let mut unavailable = Map::new();
+        let (content, _nurbs, _rational, entities, representation) =
+            build_iges_channel(&faceted_only, "FacetedOnly", &mut unavailable);
+        assert!(content.is_null(), "an unwritable solid must not ship IGES bytes");
+        assert_eq!(entities, json!(0));
+        assert!(representation.is_null());
+        let reason = unavailable.get("igs").and_then(Value::as_str).unwrap_or("");
+        assert!(
+            reason.contains("IGES") || reason.contains("exact"),
+            "the unavailability reason must name the IGES gap, got {reason:?}"
+        );
+
+        // (b) an exact B-Rep whose faces are surfaces this writer does not encode yet (sphere).
+        let mut faces = BTreeMap::new();
+        faces.insert(
+            1u32,
+            TopoAdvancedFace {
+                id: 1,
+                surface: ExactSurface3D::Spherical {
+                    placement: Axis2Placement3D::new(Point3::origin(), Vector3::z(), Vector3::x()),
+                    radius: 5.0,
+                },
+                same_sense: true,
+                bounds: Vec::new(),
+                provenance_feature: "sphere".into(),
+                rgb_color: None,
+            },
+        );
+        let spherical = ExactManifoldSolidBRep {
+            name: "sphere".into(),
+            outer_shell: TopoShell {
+                id: 1,
+                is_closed: true,
+                face_ids: vec![1],
+            },
+            void_shells: Vec::new(),
+            vertices: BTreeMap::new(),
+            edges: BTreeMap::new(),
+            faces,
+            pmi_annotations: Vec::new(),
+        };
+        let err = export_analytic_solid_iges(&spherical, "Sphere").expect_err("sphere must be refused");
+        assert!(
+            err.contains("Spherical") && err.contains("190") && err.contains("192"),
+            "the refusal must name the unwritable surface kind and the supported types, got {err}"
+        );
+
+        // (c) an empty exact B-Rep: refused, so the writer can never emit a header-only IGES file.
+        let empty = ExactManifoldSolidBRep {
+            name: "empty".into(),
+            outer_shell: TopoShell {
+                id: 1,
+                is_closed: true,
+                face_ids: Vec::new(),
+            },
+            void_shells: Vec::new(),
+            vertices: BTreeMap::new(),
+            edges: BTreeMap::new(),
+            faces: BTreeMap::new(),
+            pmi_annotations: Vec::new(),
+        };
+        let err = export_analytic_solid_iges(&empty, "Empty").expect_err("an empty B-Rep must be refused");
+        assert!(err.contains("0 entity records"), "unexpected reason: {err}");
     }
 }

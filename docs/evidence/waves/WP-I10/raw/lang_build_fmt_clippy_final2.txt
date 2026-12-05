@@ -1,0 +1,94 @@
+=== lang default ===
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-lang)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 30.19s
+     Running unittests src\lib.rs (G:/newcad/target/wt/WP-I10\debug\deps\aether_lang-4b07a455453a9d6a.exe)
+
+running 11 tests
+test evaluator::tests::test_solid_reference_is_not_coerced_to_scalar ... ok
+test evaluator::tests::test_solid_reference_participates_in_step_hash ... ok
+test rewriter::tests::test_three_level_bidirectional_ast_rewriter ... ok
+test rewriter::tests::test_sketch_dsl_circle_tangent_symmetric_and_dist_line ... ok
+test rewriter::tests::test_cross_entity_union_of_two_named_solids ... ok
+test rewriter::tests::test_upstream_parameter_change_invalidates_downstream_hashes ... ok
+test rewriter::tests::test_cross_entity_subtract_uses_parent_solid ... ok
+test rewriter::tests::test_undefined_entity_still_errors ... ok
+test rewriter::tests::test_constrained_sketch_extrude_revolve_mirror_rib_hole_wizard ... ok
+test rewriter::tests::test_parse_and_eval_aerospace_servo_valve ... ok
+test rewriter::tests::test_incremental_dag_cache_hit_ratio ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests\wp_k6_transforms.rs (G:/newcad/target/wt/WP-I10\debug\deps\wp_k6_transforms-4e20631c993cbeaf.exe)
+
+running 7 tests
+test transform_without_a_solid_is_error ... ok
+test translate_then_measure_is_exact ... ok
+test translate_positional_arguments_match_named_arguments ... ok
+test unknown_rotation_axis_is_error ... ok
+test scale_sets_bbox ... ok
+test non_positive_or_non_finite_scale_is_error ... ok
+test rotate_preserves_volume ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_k6_transforms_contract.rs (G:/newcad/target/wt/WP-I10\debug\deps\wp_k6_transforms_contract-bf9126bf33a1ce61.exe)
+
+running 2 tests
+test non_finite_kernel_arguments_are_errors ... ok
+test transform_steps_are_classified_as_transform ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_s2_fake_features.rs (G:/newcad/target/wt/WP-I10\debug\deps\wp_s2_fake_features-345d7391ce458297.exe)
+
+running 1 test
+test fake_feature_is_rejected ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\wp_s6_param_validation.rs (G:/newcad/target/wt/WP-I10\debug\deps\wp_s6_param_validation-26d7429db70d3110.exe)
+
+running 8 tests
+test non_ascii_ident_is_error ... ok
+test duplicate_param_is_error ... ok
+test unknown_unit_is_error ... ok
+test negative_dimension_is_error ... ok
+test param_bounds_enforced ... ok
+test thread_is_rejected_with_hint ... ok
+test linear_pattern_count_over_16_is_error ... ok
+test pattern_count_over_32_is_error ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.38s
+
+   Doc-tests aether_lang
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+lang_exit=0
+=== build app default ===
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.28s
+build_exit=0
+=== fmt ===
+fmt_exit=0
+=== clippy ===
+    Checking aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-kernel)
+    Checking aether-lang v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-lang)
+    Checking aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-decompiler)
+    Checking aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-assembly)
+    Checking aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-mcp)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-app)
+error: manual implementation of `.is_multiple_of()`
+    --> crates\aether-mcp\src\tools.rs:3137:12
+     |
+3137 |         if de_lines.len() % 2 != 0 {
+     |            ^^^^^^^^^^^^^^^^^^^^^^^ help: replace with: `!de_lines.len().is_multiple_of(2)`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#manual_is_multiple_of
+     = note: `-D clippy::manual-is-multiple-of` implied by `-D warnings`
+     = help: to override `-D warnings` add `#[allow(clippy::manual_is_multiple_of)]`
+
+error: could not compile `aether-mcp` (lib test) due to 1 previous error
+clippy_exit=101

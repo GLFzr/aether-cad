@@ -225,12 +225,12 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
         let tools = list_tools(&mut srv);
         assert_eq!(
             tools.len(),
-            25,
-            "must expose exactly 25 MCP tools (24 before WP-D1 added aether_mass_properties)"
+            26,
+            "must expose exactly 26 MCP tools (25 before WP-I10 added aether_parameter_sweep)"
         );
         let names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().expect("tool name")).collect();
         let unique: std::collections::HashSet<&str> = names.iter().copied().collect();
-        assert_eq!(unique.len(), 25, "tool names must be unique");
+        assert_eq!(unique.len(), 26, "tool names must be unique");
         for tool in &tools {
             assert!(
                 tool["description"].as_str().map(|d| !d.is_empty()) == Some(true),
@@ -248,6 +248,7 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
             "aether_query_topology_selector",
             "aether_measure_spatial_distance",
             "aether_mass_properties",
+            "aether_parameter_sweep",
             "aether_get_spatial_anchors",
             "aether_render_multiview_vlm_sheet",
             "aether_render_section_cut",
@@ -269,7 +270,7 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
             "aether_trigger_self_healing_loop",
         ];
         let expected_set: std::collections::HashSet<&str> = expected.iter().copied().collect();
-        assert_eq!(unique, expected_set, "25 tool names must stay stable");
+        assert_eq!(unique, expected_set, "26 tool names must stay stable");
     }
 
     #[test]
@@ -421,8 +422,22 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
                     assert!(!bundle["three_mf_base64"].as_str().unwrap().is_empty());
                     assert!(bundle["sheetmetal_dxf"].is_null());
                     assert!(result["unavailable"]["sheetmetal_dxf"].is_string());
-                    assert!(bundle["igs"].is_null(), "box+hole has no NURBS faces");
-                    assert!(result["unavailable"]["igs"].is_string());
+                    // M26/WP-S12: this part is plane + cylinder only, so the analytic IGES writer now
+                    // produces exact Type 190/192 entity records. The pre-WP-S12 behaviour (null
+                    // payload + "no NURBS faces") was the register-M26 capability gap, so asserting
+                    // emptiness here would pin a defect.
+                    let igs = bundle["igs"].as_str().expect("IGES string");
+                    assert!(!igs.is_empty(), "M26: a plane/cylinder part must produce IGES bytes");
+                    assert!(
+                        result["bundle_info"]["igs_entity_count"].as_u64().unwrap_or(0) > 0,
+                        "M26: the bundle must report the IGES entity count it wrote: {}",
+                        result["bundle_info"]
+                    );
+                    assert!(
+                        result["unavailable"].get("igs").is_none(),
+                        "M26: IGES must not be reported unavailable for a plane/cylinder part: {}",
+                        result["unavailable"]
+                    );
                 }
                 "aether_play_constructive_animation" => {
                     assert!(!flag(&result["is_playing"]));

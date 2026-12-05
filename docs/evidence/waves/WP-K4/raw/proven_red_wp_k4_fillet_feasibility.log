@@ -1,0 +1,29 @@
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-K4\crates\aether-kernel-occt)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.10s
+     Running tests\wp_k4_fillet_feasibility.rs (G:/newcad/target/wt/WP-K4\debug\deps\wp_k4_fillet_feasibility-3b245d12224fa63e.exe)
+
+running 2 tests
+test partially_feasible_fillet_reports_skipped_edges ... FAILED
+test occt_fillet_failure_lists_edges_and_suggests_radius ... FAILED
+
+failures:
+
+---- partially_feasible_fillet_reports_skipped_edges stdout ----
+
+thread 'partially_feasible_fillet_reports_skipped_edges' (40424) panicked at crates\aether-kernel-occt\tests\wp_k4_fillet_feasibility.rs:211:10:
+one of the two selected edges fits r = 20, so the request must be applied partially, not refused: "Fillet failed: radius=20 does not fit the local geometry on 2 edge(s): BRepFilletAPI_MakeFillet did not complete"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- occt_fillet_failure_lists_edges_and_suggests_radius stdout ----
+
+thread 'occt_fillet_failure_lists_edges_and_suggests_radius' (128748) panicked at crates\aether-kernel-occt\tests\wp_k4_fillet_feasibility.rs:124:9:
+the refusal must name dense edge id 1 together with its max safe radius; got: Fillet failed: radius=10 does not fit the local geometry on 12 edge(s): BRepFilletAPI_MakeFillet did not complete
+
+
+failures:
+    occt_fillet_failure_lists_edges_and_suggests_radius
+    partially_feasible_fillet_reports_skipped_edges
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+error: test failed, to rerun pass `-p aether-kernel-occt --test wp_k4_fillet_feasibility`

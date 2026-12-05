@@ -72,6 +72,92 @@ fn validate_module_params(module: &ModuleAst) -> Result<Vec<(String, f64)>, Stri
     Ok(values)
 }
 
+/// WP-I10 (M10): validate an explicit parameter override set against the model's declared
+/// `@param` declarations, on the same S08 validation path the evaluator uses for defaults.
+///
+/// * an **unknown** name is refused: a design-table column that silently did nothing would let a
+///   table claim it "drives" a configuration it never touched;
+/// * a non-finite value is refused;
+/// * a value outside a **declared** `@param(min = ..., max = ...)` bound is refused. The synthetic
+///   bounds of a bare `param x = ...` are UI hints and stay advisory, exactly like the default path.
+///
+/// Values are given in the parameter's declared [`PhysicalUnit`] — the same unit the declared
+/// `min` / `max`, the UI slider contract and
+/// [`crate::rewriter::BidirectionalAstRewriter::rewrite_param_value`] use.
+pub fn validate_parameter_overrides(module: &ModuleAst, overrides: &HashMap<String, f64>) -> Result<(), String> {
+    let mut unknown: Vec<&str> = overrides
+        .keys()
+        .filter(|name| !module.params.iter().any(|p| &p.name == *name))
+        .map(String::as_str)
+        .collect();
+    if !unknown.is_empty() {
+        unknown.sort_unstable();
+        let declared: Vec<&str> = module.params.iter().map(|p| p.name.as_str()).collect();
+        let requested = unknown.iter().map(|n| format!("'{n}'")).collect::<Vec<_>>().join(", ");
+        return Err(format!(
+            "Unknown parameter(s) {requested}: the model declares no such `@param`. Declared \
+             parameters: {}. An unknown name would silently leave the configuration unchanged \
+             instead of driving it",
+            if declared.is_empty() {
+                "(none)".to_string()
+            } else {
+                declared.join(", ")
+            }
+        ));
+    }
+    // Declaration order keeps the reported error deterministic.
+    for p in &module.params {
+        let Some(&value) = overrides.get(&p.name) else {
+            continue;
+        };
+        if !value.is_finite() {
+            return Err(format!(
+                "Parameter '{}': override value {} is not a finite number",
+                p.name, value
+            ));
+        }
+        if p.min_declared && value < p.min {
+            return Err(format!(
+                "Parameter '{}': override value {} is outside the declared min = {} (unit {:?}); \
+                 @param min/max are enforced, refusing to evaluate an out-of-range value",
+                p.name, value, p.min, p.unit
+            ));
+        }
+        if p.max_declared && value > p.max {
+            return Err(format!(
+                "Parameter '{}': override value {} is outside the declared max = {} (unit {:?}); \
+                 @param min/max are enforced, refusing to evaluate an out-of-range value",
+                p.name, value, p.max, p.unit
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// WP-I10 (M10): the parameter environment for **one** configuration of a design table / sweep.
+///
+/// The declared defaults are validated exactly like a normal evaluation (duplicates, finite
+/// values, declared bounds), then `overrides` are applied on top. Overrides are converted from
+/// each declaration's unit into the evaluator's base units (mm / rad), so a `Degree` parameter is
+/// given in degrees and a `Centimeter` parameter in centimetres — the same convention as `@param`.
+///
+/// An unknown name or an out-of-range value is an `Err`; nothing is silently clamped. This is the
+/// "parameter override API" a design table drives: evaluating a module with this environment is
+/// equivalent to rewriting the `param` defaults and re-parsing.
+pub fn parameter_env(module: &ModuleAst, overrides: &HashMap<String, f64>) -> Result<HashMap<String, f64>, String> {
+    // S08: duplicates / non-finite / out-of-range *defaults* are refused before anything runs.
+    let defaults = validate_module_params(module)?;
+    validate_parameter_overrides(module, overrides)?;
+    let mut env: HashMap<String, f64> = defaults.into_iter().collect();
+    for (name, &raw_value) in overrides {
+        // `validate_parameter_overrides` already proved the name is declared.
+        if let Some(p) = module.params.iter().find(|p| &p.name == name) {
+            env.insert(name.clone(), Quantity::from_contract_unit(raw_value, p.unit).value);
+        }
+    }
+    Ok(env)
+}
+
 #[derive(Debug, Clone)]
 pub struct CachedStepEntry {
     pub step_hash: u64,
@@ -107,13 +193,26 @@ impl IncrementalDagEvaluator {
         module: &ModuleAst,
         kernel: &dyn GeometryKernelTrait,
     ) -> Result<EvaluationReport, String> {
-        // S08: parameter declarations are validated before any feature runs, so a
-        // duplicate name or an out-of-range default can never silently reach the kernel.
-        let param_values = validate_module_params(module)?;
-        let mut env: HashMap<String, f64> = HashMap::new();
-        for (name, value) in param_values {
-            env.insert(name, value);
-        }
+        self.evaluate_with_overrides(module, kernel, &HashMap::new())
+    }
+
+    /// WP-I10 (M10): evaluate the module with an explicit parameter override set — one design
+    /// table row / sweep configuration. Unspecified parameters keep their declared defaults.
+    ///
+    /// Overrides go through [`parameter_env`] (the S08 validation path), so an unknown name or a
+    /// value outside a declared `@param` bound is an `Err`, never a silently clamped config.
+    /// The incremental DAG cache is keyed by the evaluated argument hash, so successive
+    /// configurations with different parameter values cannot re-serve each other's geometry.
+    pub fn evaluate_with_overrides(
+        &mut self,
+        module: &ModuleAst,
+        kernel: &dyn GeometryKernelTrait,
+        overrides: &HashMap<String, f64>,
+    ) -> Result<EvaluationReport, String> {
+        // S08 + WP-I10: parameter declarations and the requested overrides are validated before
+        // any feature runs, so a duplicate name, an unknown override or an out-of-range value can
+        // never silently reach the kernel.
+        let env = parameter_env(module, overrides)?;
         // Solids emitted by earlier pipelines, addressable by their `let` name.
         let mut solid_env: HashMap<String, u64> = HashMap::new();
         let solved_sketches = solve_module_sketches(&module.sketches)?;

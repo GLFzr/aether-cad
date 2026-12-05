@@ -1,0 +1,10 @@
+=== clippy lib (3 crates) ===
+    Checking aether-lang v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-lang)
+    Checking aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-mcp)
+    Checking aether-app v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-app)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.82s
+lib_exit=0
+=== clippy wp_i10 test target ===
+    Checking aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-mcp)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.39s
+test_exit=0
