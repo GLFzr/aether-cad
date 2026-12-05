@@ -1,0 +1,78 @@
+{
+  "probe": "postfix-7a680af",
+  "base": "http://127.0.0.1:7992",
+  "cases": [
+    {
+      "case": "evaluate_box",
+      "status": 200,
+      "content_type": "application/json",
+      "bytes": 6134,
+      "body_head": "{\"evaluation\":{\"id\":1,\"jsonrpc\":\"2.0\",\"result\":{\"cache_hits\":0,\"content\":[{\"text\":\"Evaluated 1 step(s) on HybridGeometryKernel (0 cache hit(s), 1 kernel call(s)).\",\"type\":\"text\"}],\"final_handle\":1,\"health_issues\":[],\"ker"
+    },
+    {
+      "case": "export_igs_normal_part",
+      "status": 501,
+      "content_type": "application/json",
+      "bytes": 142,
+      "body_head": "{\"error\":\"the kernel's IGES writer supports only NURBS surface entities (type 128); the active solid has no exact NURBS faces\",\"export\":\"igs\"}",
+      "error": "the kernel's IGES writer supports only NURBS surface entities (type 128); the active solid has no exact NURBS faces"
+    },
+    {
+      "case": "export_stp_normal_part",
+      "status": 200,
+      "content_type": "text/plain",
+      "bytes": 15604,
+      "body_head": "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('AETHER-CAD Industrial Exact B-Rep Export'),'2;1');\nFILE_NAME('b.stp','2026-11-26T00:00:00',('AETHER-CAD AI Engine'),('AETHER Industrial Kernel'),'AETHER-KERNEL-1.0','AETHER-CAD','"
+    },
+    {
+      "case": "export_stp_normal_part_nonempty",
+      "bytes": 15604,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "case": "snapshot_0_binary_before_failure",
+      "status": 200,
+      "content_type": "application/octet-stream",
+      "bytes": 1600,
+      "body_head": "HTEA\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000$\u0000\u0000\u0000$\u0000\u0000\u0000\f\u0000\u0000\u0000T\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000@\ufffd@\u0000\u0000\u0000\u0000\u0000@\ufffd@\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\ufffdA\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\ufffdA\u0000\u0000\ufffdA\u0000\u0000\u0000\u0000\u0000\u0000\ufffdA\u0000\u0000\ufffdA\u0000\u0000 A\u0000\u0000\ufffdA\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\ufffdA\u0000\u0000\ufffdA\u0000\u0000 A\u0000\u0000\ufffdA\u0000\u0000\u0000\u0000\u0000\u0000 A\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000 A\u0000\u0000\ufffdA\u0000\u0000\u0000\u0000\u0000\u0000 A\u0000\u0000\ufffdA\u0000\u0000\ufffdA\u0000\u0000 A\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000 A\u0000\u0000\ufffdA\u0000\u0000\ufffdA\u0000\u0000 A\u0000\u0000\u0000\u0000\u0000\u0000\ufffdA\u0000\u0000 A\u0000\u0000\u0000\u0000\u0000\u0000\ufffdA\u0000\u0000\u0000\u0000"
+    },
+    {
+      "case": "evaluate_invalid_source",
+      "status": 422,
+      "content_type": "application/json",
+      "bytes": 407,
+      "body_head": "{\"error\":\"Evaluation failed: Syntax error at 1:50: Expected ), found ';' (snippet: 'let b = box(dx = 20.0mm, dy = 20.0mm, dz = 10.0mm;', suggestion: Insert missing ))\",\"evaluation\":{\"error\":{\"code\":-32000,\"message\":\"Synt",
+      "error": "Evaluation failed: Syntax error at 1:50: Expected ), found ';' (snippet: 'let b = box(dx = 20.0mm, dy = 20.0mm, dz = 10.0mm;', suggestion: Insert missing ))"
+    },
+    {
+      "case": "export_stp_after_failed_evaluate",
+      "status": 409,
+      "content_type": "application/json",
+      "bytes": 68,
+      "body_head": "{\"error\":\"no evaluated solid is available to export\",\"export\":\"stp\"}",
+      "error": "no evaluated solid is available to export"
+    },
+    {
+      "case": "snapshot_0_binary_after_failed_evaluate",
+      "status": 404,
+      "content_type": "application/json",
+      "bytes": 30,
+      "body_head": "{\"error\":\"Snapshot not found\"}",
+      "error": "Snapshot not found"
+    },
+    {
+      "case": "evaluate_two_step_again",
+      "status": 200,
+      "content_type": "application/json",
+      "bytes": 100718,
+      "body_head": "{\"evaluation\":{\"id\":1,\"jsonrpc\":\"2.0\",\"result\":{\"cache_hits\":1,\"content\":[{\"text\":\"Evaluated 2 step(s) on HybridGeometryKernel (1 cache hit(s), 1 kernel call(s)).\",\"type\":\"text\"}],\"final_handle\":3,\"health_issues\":[],\"ker"
+    },
+    {
+      "case": "export_stp_after_recovery",
+      "status": 200,
+      "bytes": 25975,
+      "ok": true
+    }
+  ]
+}
