@@ -1,0 +1,27 @@
+    Checking num-traits v0.2.19
+    Checking serde_core v1.0.229
+    Checking serde v1.0.229
+    Checking bytemuck v1.25.2
+    Checking safe_arch v0.7.4
+    Checking zmij v1.0.23
+    Checking wide v0.7.33
+    Checking num-complex v0.4.6
+    Checking num-integer v0.1.47
+    Checking approx v0.5.1
+    Checking rawpointer v0.2.1
+    Checking itoa v1.0.19
+    Checking memchr v2.8.3
+    Checking serde_json v1.0.154
+    Checking matrixmultiply v0.3.11
+    Checking simba v0.9.1
+    Checking num-rational v0.4.2
+    Checking typenum v1.20.1
+    Checking nalgebra v0.33.3
+    Checking aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-contracts)
+    Checking cfg-if v1.0.5
+    Checking crc32fast v1.5.6
+    Checking aether-math v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-math)
+    Checking aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-kernel)
+    Checking aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-lang)
+    Checking aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-decompiler)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 23.24s
