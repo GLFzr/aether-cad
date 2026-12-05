@@ -45,6 +45,45 @@
     }
   },
   {
+    "id": "WP-I10-design-table-non-box-measurement",
+    "title": "A non-box design-table configuration (through hole) matches its closed-form volume — pins the volume to a real kernel measurement",
+    "corpus": "C",
+    "class": "A",
+    "build": "default",
+    "mode": "fast",
+    "kind": "sequence",
+    "steps": [
+      {
+        "op": "mcp",
+        "name": "aether_parameter_sweep",
+        "arguments": {
+          "source_code": "@param(group = \"Body\", min = 50mm, max = 150mm)\nparam w = 100.0mm;\nlet plate = box(dx = w, dy = 60.0mm, dz = 50.0mm)\n    |> drill_hole(center = [50.0mm, 30.0mm, 0.0mm], diameter = 20.0mm, depth = 50.0mm);",
+          "density_kg_m3": 7850.0,
+          "table": [{"w": 80.0}, {"w": 100.0}, {"w": 120.0}]
+        }
+      }
+    ],
+    "expect": {
+      "mcp_supported": {"tool": "aether_parameter_sweep", "expect": true},
+      "sweep_summary": {
+        "tool": "aether_parameter_sweep",
+        "config_count": 3,
+        "ok_count": 3,
+        "error_count": 0,
+        "distinct_volume_count": 3,
+        "volume_expect": [224292.03673205103, 284292.03673205106, 344292.03673205103],
+        "volume_rel_tol": 1e-9,
+        "mesh_included": false
+      }
+    },
+    "oracle": "Closed form: box(dx = w, dy = 60mm, dz = 50mm) minus a through bore (diameter 20mm, depth 50mm) = w*60*50 - pi*10^2*50. Rows w = 80/100/120 give 240000/300000/360000 minus 15707.963267948966 = 224292.03673205103 / 284292.03673205106 / 344292.03673205103 mm^3 (rel_tol 1e-9; the analytic kernel integrates the cylinder exactly). The bounding-box product for each row is 240000/300000/360000 — larger than the reported volume by exactly the hole volume — so an implementation that derives 'volume' from the bbox, or ignores the boolean subtraction, cannot satisfy this oracle. This is the measurement-source pin that the box-only version of the case lacks (review ④-1); build=default because the analytic backend is the closed-form authority (OCCT second moments have their own suites).",
+    "register_ids": ["M10"],
+    "proven_red": {
+      "commit": "92af7b5",
+      "observed": "Base master has no sweep entry point; tools/call -> JSON-RPC error -32000 unknown tool, `sweep_summary` absent -> UNKNOWN (fail-closed)."
+    }
+  },
+  {
     "id": "WP-I10-sweep-bad-row-isolated",
     "title": "A bad design-table row is reported per row and the batch still evaluates the good rows (S-class honesty)",
     "corpus": "C",

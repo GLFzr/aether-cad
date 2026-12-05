@@ -38,6 +38,21 @@ MODEL_ONE_PARAM = (
     "param w = 100.0mm;\n"
     "let plate = box(dx = w, dy = 80.0mm, dz = 50.0mm);"
 )
+# Non-box model (review ④-1): plate with a through hole. Closed-form volume w*60*50 - pi*10^2*50;
+# the bbox product is w*60*50, so a bbox-derived number cannot masquerade as a kernel measurement.
+MODEL_HOLE = (
+    '@param(group = "Body", min = 50mm, max = 150mm)\n'
+    "param w = 100.0mm;\n"
+    "let plate = box(dx = w, dy = 60.0mm, dz = 50.0mm)\n"
+    "    |> drill_hole(center = [50.0mm, 30.0mm, 0.0mm], diameter = 20.0mm, depth = 50.0mm);"
+)
+
+
+def hole_volume(width_mm):
+    import math
+
+    return width_mm * 60.0 * 50.0 - math.pi * 10.0 * 10.0 * 50.0
+
 
 MCP_CASES = [
     (
@@ -76,6 +91,14 @@ MCP_CASES = [
         },
     ),
     ("fresh_workspace_refusal", {"table": [{"w": 10.0}]}),
+    (
+        "non_box_hole_measurement",
+        {
+            "source_code": MODEL_HOLE,
+            "density_kg_m3": 7850.0,
+            "table": [{"w": 80.0}, {"w": 100.0}, {"w": 120.0}],
+        },
+    ),
 ]
 
 HTTP_CASES = [
@@ -85,6 +108,8 @@ HTTP_CASES = [
                                   {"w": 160.0, "h": 200.0}]}, False),
     ("scan_bad_row", {"source_code": MODEL_TWO_PARAMS,
                       "table": [{"w": 10.0, "h": 20.0}, {"w": 5.0, "h": 20.0}]}, False),
+    ("scan_non_box_hole", {"source_code": MODEL_HOLE, "density_kg_m3": 7850.0,
+                           "table": [{"w": 80.0}, {"w": 100.0}, {"w": 120.0}]}, False),
     ("scan_empty_table", {"source_code": MODEL_ONE_PARAM, "table": []}, False),
     ("scan_unknown_param", {"source_code": MODEL_ONE_PARAM, "table": [{"bogus": 1.0}]}, False),
     ("scan_no_model", {"table": [{"w": 10.0}]}, False),
@@ -270,6 +295,7 @@ def main():
                 "design_table_5_configs": [16000.0, 64000.0, 192000.0, 640000.0, 2560000.0],
                 "bad_row_isolated": [16000.0, 192000.0],
                 "ranges_cartesian": [8000.0, 16000.0, 16000.0, 32000.0, 24000.0, 48000.0],
+                "non_box_hole_measurement": [hole_volume(80.0), hole_volume(100.0), hole_volume(120.0)],
             }.get(name, []))
             if observed:
                 lines.append("    volumes[:%d]=%s closed_form_tol_1e-9=%s"

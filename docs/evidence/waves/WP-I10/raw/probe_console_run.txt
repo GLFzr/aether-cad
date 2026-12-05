@@ -13,10 +13,13 @@ unknown_param_refused      jsonrpc_error: Unknown parameter(s) 'h': the model de
 ranges_cartesian           result: supported=True configs=6 ok=6 errors=0 distinct_vol=5 mesh=False
     volumes[:6]=[8000.0, 16000.0, 16000.0, 32000.0, 24000.0, 48000.0] closed_form_tol_1e-9=True
 fresh_workspace_refusal    result: supported=False configs=None ok=None errors=None distinct_vol=None mesh=None
+non_box_hole_measurement   result: supported=True configs=3 ok=3 errors=0 distinct_vol=3 mesh=False
+    volumes[:3]=[224292.036732051, 284292.036732051, 344292.03673205106] closed_form_tol_1e-9=True
 
 == POST /api/scan (--serve) ==
 scan_5_configs         http=200 configs=5 ok=5 errors=0 mesh=False
 scan_bad_row           http=200 configs=2 ok=1 errors=1 mesh=False
+scan_non_box_hole      http=200 configs=3 ok=3 errors=0 mesh=False
 scan_empty_table       http=400 configs=None ok=None errors=None mesh=None
 scan_unknown_param     http=400 configs=None ok=None errors=None mesh=None
 scan_no_model          http=400 configs=None ok=None errors=None mesh=None
