@@ -73,6 +73,38 @@ WP-S3 修复凸性标签后，`crates/aether-app/tests/fixtures/spec_baseline_vo
 ## D-016 WP-S13 契约附录追认（2026-12-06）
 V3 §5.2.3 规定"不碰契约"，但 §12b 的 3 条勘误（#1/#6/#7）正文位于 `T15.0b_contract.md`。**追认**：允许以"只增不改"的 **Contract v3.1 附录**形式追加更正，不改 D1–D16 与 v3 正文；文末追加、逐条标注来源（§12b 编号）与生效时点。
 
+## D-017 WP-K6 契约 v3.2 只增不改授权（2026-12-06）
+WP-K6 要求给 `GeometryKernelTrait` 加 rotate/scale，但该 trait 在**契约 crate** `aether-contracts/src/lib.rs`（红线 2 禁止代理自行修改）。
+**授权**（只增不改）：①trait 加 2 个**带默认实现**的方法（默认 `Err(Unsupported)`，不破坏既有 D11 20 方法路由矩阵）；②`ConstructiveOpKind` 加 `Transform` 变体，允许因枚举穷尽性补 arm（所有受影响文件必须在 REPORT §4 列出）；③契约文档文末追加 **Contract v3.2 附录**（D11 #21/#22 + Transform 语义），不改既有条款。
+口径：scale 绕原点；rotate axis 接受 x/y/z 字符串、角度制；容差解析 1e-12 / OCCT 1e-6（后端差异写注释，不许统一放宽）。
+
+## D-018 Gate-S must_fail 判定口径追认（2026-12-06）
+rev-02b 发现 `must_fail` 用例中"要求失败且干净地 4xx"被判为 PASS（而非 GATE_S_SPEC:58 字面的 REFUSED），影响 14/67 条，`fixed_ratio` 0.475→0.376（严格口径）。
+**裁决**：行为正确性优先——"非法输入被正确拒绝"属于**行为正确（PASS）**，不是"能力拒绝（REFUSED）"。但为防 fixed_ratio 虚高，仪器必须：
+1) 给这类 PASS 打标 `pass_required_rejection` 并在报告中单列计数；
+2) 同时报告 `fixed_ratio_strict`（排除 required-rejection 后的 pass/total）；
+3) 能力缺失型拒绝（M/S 类"做不到"）仍记 REFUSED/UNKNOWN 且不计 resolved（D-013 口径不变）。
+
+## D-019 文档数字单一数据源（2026-12-06）
+- `docs/evidence/docs_gate/test_counts.json` 为**唯一数字源**（Lead 每波更新，`source` 字段注明数据出处与是否 cargo 实测）；`tools/docs_gate/gen.py` 生成文档数字块，`check.py` 比对，**禁止手写数字**。
+- Gate-S 数字分两层：v1（修复前基线，`report_baseline.json`/`report_full.json`）与 v2（W1 基线，`*_v2.json`，tag `gate-s/baseline-v2`），文档必须分别标注，不得混用。
+- README 中已删除的 3 组历史统计数字（M10）：**接受删除**（不可复现的历史数字比没有更糟）；保留的只需与 test_counts.json 一致。
+
+## D-020 WP-K6 AutoKernel 路由追认（2026-12-06）
+WP-K6 在 `crates/aether-kernel/src/auto_kernel.rs` 增加 +38 行 transform 路由（按 handle 归属选择后端，不造桥）。虽未在 D-017 逐字列出，但**必需**：否则 OCCT 句柄上的 transform 无法走产品路径。**追认**，且已在 REPORT §4.3 记录；回退会让 OCCT transform 显式失败，不可接受。
+
+## D-021 WP-I4 平台分档 fixture 追认（2026-12-06）
+WP-I4 需要在 Ubuntu 上验证 CI。既有 `spec_baseline_volumes.json` 的 Windows 采集值与 Linux 实测差 9.87e-7（仅 02_Front_Bumper_Apron，跨平台浮点求和顺序），旧容差 1e-7 在 Linux 必红。
+**裁决（方案 D，拒方案 C）**：fixture 改成**平台感知**——82 件原 Windows `volume_mm3` 逐字节保留，新增 `volume_mm3_linux`（Linux 实测），测试按 `target_os` 取本平台记录，**容差 1e-7 一行未放宽**；旧格式缺平台记录时 WARN + 回退 canonical（不静默）。
+**追认**：写范围扩到 `crates/aether-app/tests/fixtures/spec_baseline_volumes.json` 与 `spec_parameterization_eval.rs`（比较逻辑）；fixture 顶层 `captured_from`/`note` 被删属不当，必须恢复或补记。
+记账要求：`docs/evidence/baseline_changes/ledger.jsonl` 必须追加一行（82 条平台期望值新增，rel_delta 记录 9.87e-7），并补 `proven_red.json`（结构化红证据）。
+
+## D-022 WP-S12 既有断言更新追认（2026-12-06）
+WP-S12 使 IGES 真正写出实体后，两处既有断言被更新：
+1) `crates/aether-mcp/src/server.rs` bundle 单元格：原"IGES 必须为空"→"非空 + entity_count>0"（**加强**，因为 M26 修好后空才是错的）。
+2) `crates/aether-app/tests/wp_s1_status_honesty.rs` 空载荷控制：IGS 因已能写实体而不再空，改用仍为空的 `/api/export/dxf` 作为空载荷控制，IGES 改证 200+DE 记录。
+**追认**：两处均属"M26 修复后期望值必须随产品行为变更"，且没有放宽断言（第一条加强、第二条保留同等强度的"空载荷→非 2xx"覆盖）。记录进 REPORT §4 与 case_change_records。
+
 ## D-006 合并与基线纪律（2026-12-06）
 - **任何改产品代码的合并都必须在 Gate-S baseline（WP0.2）产出之后**，保证 baseline 是"修复前"状态，是本轮唯一有效对照起点。
 - 纯文档包（WP0.4 等）可先合并，但必须 `git diff --name-only` 证明只动文档。
