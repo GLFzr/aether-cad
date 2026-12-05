@@ -1,6 +1,6 @@
 # WP-I5 — 前端交付 / 桌面壳（M19，档 3）执行报告
 
-- 分支：`task/WP-I5`（最终基线 `master` @ `1db3c0a`，worktree `G:\newcad\.worktrees\WP-I5`；开发期基线 `dca095a`，完成后已 rebase 到最新 master 并在新基线上重跑全部门禁）
+- 分支：`task/WP-I5`（worktree `G:\newcad\.worktrees\WP-I5`）。历史：开发期基线 `dca095a` → 完成后 rebase 到 `master@1db3c0a` 并在新基线重跑全部门禁 → 再 merge `master@7d0ed2d`（WP-S13 文档门禁，代码零重叠；合并后复核 acceptance 4/4 与 `tools/docs_gate/check.py` 均 PASS）
 - 判据：`packaged_app_runs_offline` —— 不需要 Node/Vite/网络即可启动程序并在浏览器打开 Workbench UI
 - 结论：**绿灯**（内部集成测试 4/4 通过；HTTP 级 `GET /` 200 + 真实 UI；`env -i PATH=''` 下启动并渲染成功）
 
@@ -123,6 +123,7 @@ http_code=200 size=13826  type=text/css; charset=utf-8          # GET /assets/in
 | 既有失败隔离证明 | `git diff --stat master...task/WP-I5 -- crates/aether-decompiler crates/aether-lang` | 输出为空 = 该 crate 与 master 逐字节一致，失败属 master 既有问题（WP-S2×WP-S10 交互），不在 WP-I5 改动面内；详见 `evidence/preexisting_master_failure.txt` |
 | 冻结测试名台账 | `docs/evidence/waves/W0/test_names_default.txt`（241 条）逐条存在 | **frozen 241 / listed 319 / missing 0 → PASS**；`evidence/frozen_test_names_check.txt`（校验脚本 `verify_frozen_test_names.py`，`--list` 原始输出 `evidence/workspace_test_list.txt`） |
 | 开发期基线对照 | 同一命令在 rebase 前的 dca095a 上运行 | 59 suite / 294 passed / 0 failed 全绿（说明失败是 master 新提交引入，而非本 WP） |
+| 文档门禁（合并后复核） | `python tools/docs_gate/check.py` | PASS（exit 0）；本 WP 不写 `README.md`/`CAPABILITY_SCOPE.md` 的 AUTO 数字块，不会影响该门禁 |
 
 补充说明：`cargo test --workspace -- --list` 在最终基线上得到 319 条测试名，是"241 条基线 + 后续各 WP
 已合入的测试 + 本 WP 新增 4 条"；本 WP 只新增测试文件，不修改任何既有测试源文件（见 §4 改动清单）。
