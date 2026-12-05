@@ -1,0 +1,56 @@
+[
+  {
+    "id": "wp-k4-occt-infeasible-fillet-diagnosed",
+    "corpus": "WP-K4",
+    "class": "S",
+    "build": "occt",
+    "mode": "fast",
+    "kind": "sequence",
+    "steps": [
+      {
+        "op": "evaluate",
+        "source": "let plate = box(dx = 100.0mm, dy = 80.0mm, dz = 6.0mm) |> fillet(target = edges(convex), radius = 10.0mm);",
+        "label": "impossible_fillet"
+      }
+    ],
+    "expect": {
+      "degraded": true
+    },
+    "register_ids": ["R01", "S09"],
+    "title": "WP-K4 (B5c) draft: a fillet radius above every selected edge's estimated limit must be diagnosed (edge-level refusal) or reported as degraded — never a 200 with a silently shrunk radius",
+    "oracle": "B5c: the per-edge estimate for a 6 mm plate is 5.88 mm; r = 10 is impossible on all 12 convex edges. Acceptable outcomes: (a) an explicit refusal whose error text names the offending edges and a fitting radius (R-class resolved), or (b) success plus an explicit degraded flag that states the actual radius/limits (S09 honesty). A plain 200 whose snapshot claims r = 10 is a LIE.",
+    "proven_red": {
+      "commit": "4aed0b8",
+      "observed": "evaluate 200; OCCT answered \"Fillet failed: radius=10 does not fit the local geometry on 12 edge(s): BRepFilletAPI_MakeFillet did not complete\" and the auto-kernel fell back to the analytic self-healing path, which is not surfaced as degraded in the evaluated snapshot (auto_kernel.rs:630/647 drops the warning)"
+    },
+    "blocked_on": "docs/evidence/waves/WP-K4/REPORT.md §5 item 1: AutoKernel drops the OCCT degradation record (`Option<SelfHealingWarningContract>` is mapped to `None` on both the OCCT-owned and the bridged path) and the evaluator destructures `(h, _)`. Integrating this case before that wiring would report LIE on behaviour the kernel already diagnoses correctly.",
+    "notes": "Draft only. tools/gate_s/** is untouched by WP-K4 (red line 3); the case must be merged by the Gate-S owner together with the degradation-channel wiring."
+  },
+  {
+    "id": "wp-k4-occt-partial-fillet-reports-skipped-edges",
+    "corpus": "WP-K4",
+    "class": "S",
+    "build": "occt",
+    "mode": "fast",
+    "kind": "sequence",
+    "steps": [
+      {
+        "op": "evaluate",
+        "source": "let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)\n    |> drill_hole(center = [50mm, 40mm, -1mm], diameter = 10mm, depth = 52mm, axis = [0mm, 0mm, 1mm])\n    |> fillet(target = edges(convex), radius = 20.0mm);",
+        "label": "partial_fillet"
+      }
+    ],
+    "expect": {
+      "degraded": true
+    },
+    "register_ids": ["R01", "S09"],
+    "title": "WP-K4 (B5c) draft: a partially feasible fillet selection must report the skipped edges as a degradation — the feasible edges are filleted and the impossible bore-rim circles are dropped, never silently",
+    "oracle": "B5c: on a 100x80x50 block with a 10 mm through bore, r = 20 fits the block's outer edges (estimated limit 49 mm) but not the bore-rim circles (estimated limit 9.76 mm). The OCCT backend must fillet only the feasible edges and report the skipped ones (degraded=true with the skipped edge ids, measured vs requested) — a 200 that silently drops the rim edges is a LIE (S09/S16 family).",
+    "proven_red": {
+      "commit": "4aed0b8",
+      "observed": "before WP-K4 the whole request failed with \"Fillet failed: radius=20 does not fit the local geometry on 2 edge(s)\" and the auto-kernel fell back to a path that is not surfaced as degraded in the evaluated snapshot"
+    },
+    "blocked_on": "docs/evidence/waves/WP-K4/REPORT.md §5 item 1 (same degradation-channel wiring as the case above).",
+    "notes": "Draft only. tools/gate_s/** is untouched by WP-K4 (red line 3)."
+  }
+]
