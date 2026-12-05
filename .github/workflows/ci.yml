@@ -19,10 +19,12 @@ name: AETHER-CAD CI
 #   * scripts-check: green on the merged tree (py_compile; WP-S13 docs_consistency_gate PASS;
 #     51 unit tests) -- see docs/evidence/waves/WP-I4/raw/scripts_after_merge.log.
 #   * frontend-check: UNVERIFIED locally (the WSL image has no node/pnpm); no hosted run exists.
-# The full-suite numbers above were measured at the branch base 5a64300. After `git merge master`
-# (4dcf2a3) the reviewer asked for the T12.2 test target on Windows (9/9 green) and the python
-# scripts-check steps on Linux (green) only; the frozen-ledger steps below tolerate test-name
-# growth, so a later merge does not need a new ubuntu full run to keep this guard meaningful.
+# The full-suite numbers above were measured at the branch base 5a64300. After merging master
+# (4dcf2a3, then 30b9899 -- the only conflict was the append-only baseline-changes ledger, resolved
+# by keeping both sides' rows) the reviewer asked for the T12.2 test target on Windows (9/9 green
+# both times) and the python scripts-check steps on Linux (green both times) only; the frozen-ledger
+# steps below tolerate test-name growth, so a later merge does not need a new ubuntu full run to
+# keep this guard meaningful.
 # Runners are pinned to the image that was actually exercised (ubuntu-24.04) instead of
 # ubuntu-latest so a runner-image roll does not silently invalidate this verification.
 
