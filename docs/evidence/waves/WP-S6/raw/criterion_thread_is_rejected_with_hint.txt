@@ -1,0 +1,8 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
+     Running tests\wp_s6_param_validation.rs (G:/newcad/target/wt/WP-S6\debug\deps\wp_s6_param_validation-26d7429db70d3110.exe)
+
+running 1 test
+test thread_is_rejected_with_hint ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.01s
+

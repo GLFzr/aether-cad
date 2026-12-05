@@ -1,0 +1,63 @@
+{
+ "record_id": "0002-instrument-v2-verdict-and-assertions",
+ "date": "2026-12-06",
+ "author": "gate-fix (WP0.2 Gate-S 返工)",
+ "approved_by": "Lead — REVIEW rev-02 §① 阻塞 2 + 高危 3/4/5/6/7 与 2026-12-06 追加口径",
+ "scope": "instrument only (tools/gate_s/model.py, run.py, coverage.py); case expectations and tolerances unchanged except record 0001 (restoration)",
+ "changes": [
+  {
+   "id": "CHG-1",
+   "review_item": "REVIEW §① 阻塞 2 / §④-2",
+   "file": "tools/gate_s/model.py: status_matches()",
+   "before": "只认 \"2xx\"/\"4xx\"/\"5xx\"/\"non-2xx\" 或精确整数；\"4xx|5xx\" 被当成字面量比较，38 处规格恒 False（status_on_failure 0/36、0/37 通过）",
+   "after": "拆分 '|' 选言（4xx|5xx 等），保留精确码/区间/列表形式；非数字 spec 不再误判",
+   "effect": "status_on_failure 断言恢复可 PASS；S3 修复后 409/422 判 PASS 而非被兜成 REFUSED"
+  },
+  {
+   "id": "CHG-2",
+   "review_item": "REVIEW §④-3",
+   "file": "tools/gate_s/model.py: judge() must_fail 分支",
+   "before": "只要失败步是 4xx+error_text 就 REFUSED，不看 no_stale_state/status_on_failure/error_text 等断言；失败被吞成 2xx 时只按状态码判",
+   "after": "组合判定：must_fail 干净 4xx+reason 且所有伴随断言通过 → PASS（Lead 2026-12-06 口径：应失败且真失败 PASS）；2xx 内报错 → LIE；4xx 但伴随断言失败（如旧快照仍在）→ LIE；5xx 或无机器可读 reason → UNKNOWN",
+   "effect": "S2 由 LIE 变 PASS（修复后 422+reason+0 stale）；S3 由 LIE 变 PASS；只把 4xx 当拒绝，5xx 不再兜成 REFUSED"
+  },
+  {
+   "id": "CHG-3",
+   "review_item": "REVIEW §④-4 / NEXT_ROUND_PLAN_V3 §5.2-4",
+   "file": "tools/gate_s/model.py: documented_refusal() + judge() positive 分支",
+   "before": "explicit_refusal() 对任意 5xx（无 body 也算）与任意带 body 的非 2xx 返回 True；M 类 positive 用例的 refused 计入 resolved_ratio",
+   "after": "仅 4xx + 机器可读 reason（error_text / JSON error）或 MCP supported:false+reason 算显式拒绝；5xx 与只有 body 的失败不算；S/A/R/D 的 positive 拒绝记 REFUSED，M 类记 UNKNOWN + capability_refusal_m，报告单列 refused_m_class，且永不计入 resolved_ratio",
+   "effect": "v1 的 4 个 M 类 REFUSED（B-F-min-distance 等）不再伪装成 resolved；报告新增 refused_m_class 列表与口径说明"
+  },
+  {
+   "id": "CHG-4",
+   "review_item": "REVIEW §④-5 / §④-6 / Lead 追加",
+   "file": "tools/gate_s/model.py: check_inertia / check_min_distance / check_mass / check_audit_issue_count / judge / load_cases",
+   "before": "inertia 只要键名含 inertia 即 PASS（{\"inertia\": null} 也 PASS）；min_distance 有数字即 PASS、忽略 expect；mass 不处理 g/kg/mg 单位；audit_issue_count 无 min/max 时空转 True；expect 里拼错的键被静默忽略；absent_is_unknown 可在任意失败上把 LIE 降为 UNKNOWN",
+   "after": "inertia 要求 6/9 元数值张量并与 oracle 比对，无 oracle → UNKNOWN；min_distance 无 expect oracle → UNKNOWN，有则数值比对；mass 按字段名做 g/mg→kg 归一后再比；audit_issue_count 无 min/max → UNKNOWN；未知 expect 键 fail-closed UNKNOWN，load_cases 校验（未知键/无断言/重复 id 直接报错）；absent_is_unknown 仅在失败证据全为 absent 或 repo_check 时降级",
+   "effect": "报告里 B-H-inertia 等不再可能因字段存在而 PASS；口径开关不能洗白真实失败"
+  },
+  {
+   "id": "CHG-5",
+   "review_item": "REVIEW §④-7 / GATE_S_SPEC §3",
+   "file": "tools/gate_s/run.py",
+   "before": "run() 恒 return 0；S 类 LIE 无机器硬门；report 里 resolved_ratio=(pass+refused)/total 把 M 类也算 resolved；tested_source_commit 在写报告时取 HEAD（运行中 HEAD 前移会错标）",
+   "after": "S 类 LIE>0 时 exit code=1（报告仍写出）；fixed_ratio=pass/total 与 resolved_ratio=(pass+refused_non_M)/total 分列并附口径说明；新增 counts_by_class / hard_gate / refused_m_class / product_sources_dirty_at_start，并把 HEAD 固定在 run 开始时读取",
+   "effect": "Gate-S 可被 gates.sh 当硬门调用；v1/v2 口径可比且不能把 M 类拒绝算成解决"
+  },
+  {
+   "id": "CHG-6",
+   "review_item": "REVIEW §④-8",
+   "file": "tools/gate_s/coverage.py",
+   "before": "63/63 只是 register_ids 引用覆盖，不看 mode；M20/M21 等 full-only 用例在 fast 档名存实亡",
+   "after": "新增 mode_aware_coverage：covered_open_fast / covered_open_full / open_registers_full_only，明确 fast 档可执行覆盖与静态引用覆盖之别",
+   "effect": "coverage.json 同时给出引用覆盖与 fast 可执行覆盖，不再用 63/63 暗示 fast 全覆盖"
+  }
+ ],
+ "unchanged": [
+  "case 期望值、oracle、容差（volume_rel_tol 等）与 v1 完全一致（git diff 仅新增 3 条恢复用例）",
+  "只走产品入口（HTTP/MCP/CLI），不使用内核 API",
+  "proven_red.py 的采集逻辑未改（review 低危项不在本轮范围）"
+ ],
+ "verification": "见 docs/evidence/waves/WP0.2/REWORK.md 与 docs/evidence/gate_s/report_baseline_v2.json / report_full_v2.json"
+}

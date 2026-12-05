@@ -98,7 +98,7 @@
       "crates/aether-decompiler/tests/wp_s10_decompile_honesty.rs (new)",
       "Cargo.lock (+1 line, test-only dependency edge)"
     ],
-    "lossy_reporting": "New `honesty` module: `LOSSY_VOLUME_ERROR_THRESHOLD_PERCENT = 0.1`, `Decompilation::assess_reconstruction(reconstructed_volume_mm3) -> ReconstructionAssessment { source_volume_mm3, reconstructed_volume_mm3, volume_error_mm3 (signed), volume_error_percent (signed), absolute_volume_error_percent, lossy, threshold_percent }`, and `decompile_snapshot_verified(part_name, snapshot, reconstruct) -> Result<VerifiedDecompilation, DecompileError>` which refuses (`Unverifiable`) when the emitted DSL cannot be re-evaluated instead of certifying an unmeasured round trip. The crate stays evaluator-free: the caller injects the reconstruction, so a `lossy: false` verdict is impossible without actually re-evaluating the DSL.",
+    "lossy_reporting": "New `honesty` module: `LOSSY_VOLUME_ERROR_THRESHOLD_PERCENT = 0.1`, `Decompilation::assess_reconstruction(reconstructed_volume_mm3) -> ReconstructionAssessment { source_volume_mm3, reconstructed_volume_mm3, volume_error_mm3 (signed), volume_error_percent (signed), absolute_volume_error_percent, lossy, threshold_percent }`, and `decompile_snapshot_verified(part_name, snapshot, reconstruct) -> Result<VerifiedDecompilation, DecompileError>` which refuses (`Unverifiable`) when the emitted DSL cannot be re-evaluated instead of certifying an unmeasured round trip. The crate stays evaluator-free: the caller injects the reconstruction volume, so this library layer cannot force a real measurement (passing the source volume back verbatim would yield an artificial `lossy: false`); the product MCP path (`aether_decompile_step_to_dsl`) does re-evaluate the emitted DSL with a private kernel/evaluator pair and reports that measured verdict. Undecidable volumes are refused as Unverifiable, never reported as exact.",
     "duplicate_error": "`codegen::try_generate_module` / `try_generate_aether_dsl` collect the generated parameter names and return `DecompileError::DuplicateParameter { name, occurrences }`; `decompile_snapshot` propagates it before any reconstruction. The message names the offending parameter and states that the evaluator would silently keep only the last declaration. The legacy `generate_aether_dsl -> String` entry point is kept byte-identical for existing callers (product wiring into aether-mcp is out of this WP's write scope)."
   },
   "verification": {
@@ -122,19 +122,23 @@
       "command": "cargo test -j 1 -p aether-decompiler",
       "exit_code": 0,
       "baseline_tests": 1,
-      "after_fix_tests": 5,
+      "after_fix_tests": 8,
       "oldest_test_preserved": "codegen::tests::test_aag_decompile_flange_with_circular_holes (still present and passing)",
       "new_tests": [
         "decompile_reports_lossy_with_error",
         "duplicate_param_name_is_error",
         "faithful_reconstruction_is_not_lossy",
-        "unverifiable_reconstruction_is_refused"
+        "unverifiable_reconstruction_is_refused",
+        "pocket_features_emit_supported_dsl",
+        "undecidable_source_or_reconstruction_is_not_reported_as_exact",
+        "decompiler_output_is_byte_identical_across_runs"
       ],
       "raw_logs": [
-        "docs/evidence/waves/WP-S10/after_fix_crate_tests.txt",
-        "docs/evidence/waves/WP-S10/baseline_test_list.txt",
-        "docs/evidence/waves/WP-S10/after_test_list.txt"
-      ]
+        "docs/evidence/waves/WP-S10/after_fix_decompiler_mcp_tests_merged.txt",
+        "docs/evidence/waves/WP-S10/after_test_list_decompiler.txt",
+        "docs/evidence/waves/WP-S10/baseline_test_list.txt"
+      ],
+      "note": "Round-1 logs are kept as after_fix_crate_tests_round1*.txt for traceability; the authoritative final suite log is after_fix_decompiler_mcp_tests_merged.txt (8 decompiler + 30 mcp tests)."
     },
     "static_checks": {
       "cargo_fmt": "cargo fmt --all -- --check -> exit 0",
@@ -144,11 +148,11 @@
         "docs/evidence/waves/WP-S10/after_fix_clippy.txt"
       ]
     },
-    "scope": "No contract file, kernel, evaluator, MCP tool or existing test was modified. Writes: crates/aether-decompiler/** (3 source modules, Cargo.toml), one new integration test file, docs/evidence/waves/WP-S10/**, plus the mechanical Cargo.lock test-only dependency edge."
+    "scope": "Round 1: no contract file, kernel, evaluator, MCP tool or existing test modified; writes = crates/aether-decompiler/** (modules + Cargo.toml), one new integration test file, Cargo.lock +1 test-only dependency edge. Round 2 (Lead ruling 2026-12-06): additionally the single `aether_decompile_step_to_dsl` arm + its decompiler imports in crates/aether-mcp/src/tools.rs, one new aether-mcp test file, deterministic ordering in crates/aether-decompiler/src/{aag,recognizer}.rs and one new determinism test. Round 3 (review follow-up after merging master f5fe4b3): codegen pocket emission, assess_reconstruction fail-closed Result, boundary/pocket tests, three ledger entries, and the evidence/REPORT updates. No contract file, kernel source, evaluator or existing test was ever modified; existing tests only ever grew."
   },
   "fix_commit": "76e5ea7d61d715dbba57c16764a77535131344e1",
   "fix_commit_short": "76e5ea7",
-  "scope_note": "Round 1: crates/aether-decompiler/** + new tests + evidence (Lead-accepted Cargo.lock test-only edge). Round 2 (Lead ruling 2026-12-06, scope expanded): product wiring of exactly one aether-mcp tool function (aether_decompile_step_to_dsl) + a new MCP test file, and deterministic feature ordering in the decompiler (aag.rs/recognizer.rs) + a new determinism test.",
+  "scope_note": "Round 1: crates/aether-decompiler/** + new tests + evidence (Lead-accepted Cargo.lock test-only edge). Round 2 (Lead ruling 2026-12-06, scope expanded): product wiring of exactly one aether-mcp tool function (aether_decompile_step_to_dsl) + a new MCP test file, and deterministic feature ordering in the decompiler (aag.rs/recognizer.rs) + a new determinism test. Round 3 (review follow-up, branch merged with master f5fe4b3): fixed the WP-S3 x WP-S10 cross-WP interaction (recognised RectangularPocket emitted an unevaluable `pocket(...)` op -> now a supported extrude+boolean_subtract tool), made the volume assessment fail closed for undecidable inputs (review P3), corrected the overclaiming doc (review P4), updated all pins to the merged-kernel measured values with three baseline_changes ledger entries, and refreshed the stale evidence fields (review P6).",
   "extension_round_2": {
     "authorization": "Lead ruling 2026-12-06: (1) product wiring must be done (honesty otherwise stops at the library layer); (2) deterministic recognition order (no HashMap iteration order) with a repeated-run test and a pinned duplicate-overwrite volume; (3) Cargo.lock test-only edge accepted.",
     "changed_files_round_2": [
@@ -177,20 +181,22 @@
     "fix_round_2": {
       "mcp_wiring": "`aether_decompile_step_to_dsl` now calls `aether_decompiler::honesty::decompile_snapshot_verified` with a private WorkspaceKernel + IncrementalDagEvaluator pair (verification solids never leak into workspace state). Payload: dsl, parameters, lossy, degraded, degraded_reason, volume_error_mm3, volume_error_percent, absolute_volume_error_percent, source/reconstructed volumes, lossy_threshold_percent. DuplicateParameter/Unverifiable become MCP `tool_unsupported` (status:\"unsupported\", reason+hint, no dsl, no lossy) — never a fake success.",
       "determinism": "Recognition walks sorted face ids, sorted inner cylinders and a sorted shared-step candidate list; `from_exact_step_solid` walks sorted face/edge keys; `active_arcs` returns arcs sorted by (edge_id, neighbor_face_id). Identical input now emits byte-identical DSL.",
-      "pinned_value": "After sorting, the audited bracket duplicate-overwrite rebuild is stable at 718,036.466879 mm^3 (+31.7142% vs 545,147.350300 mm^3); before the fix it alternated between 718,036.47 and 722,196.91 mm^3."
+      "pinned_value": "SUPERSEDED by merge_followup_round_3: the ordering fix is unchanged, but after merging WP-S3 the recognised pocket adds a 24000 mm^3 subtract and the shared pinned values move to 694036.466879 mm^3 (bracket) and +48.44035521617084% (s01b shaft)."
     },
     "verification_round_2": {
       "decompiler_suite": {
         "command": "cargo test -j 1 -p aether-decompiler",
         "exit_code": 0,
-        "tests_passed": 6,
+        "tests_passed": 8,
         "tests": [
           "codegen::tests::test_aag_decompile_flange_with_circular_holes (pre-existing)",
           "decompile_reports_lossy_with_error",
           "duplicate_param_name_is_error",
           "faithful_reconstruction_is_not_lossy",
           "unverifiable_reconstruction_is_refused",
-          "decompiler_output_is_byte_identical_across_runs (new)"
+          "pocket_features_emit_supported_dsl",
+          "undecidable_source_or_reconstruction_is_not_reported_as_exact",
+          "decompiler_output_is_byte_identical_across_runs"
         ],
         "raw_logs": [
           "docs/evidence/waves/WP-S10/after_fix_decompiler_tests.txt",
@@ -213,18 +219,19 @@
       "mcp_lossy_payload": {
         "lossy": true,
         "degraded": true,
-        "volume_error_mm3": 60388.3102750964,
-        "volume_error_percent": 48.95922892482652,
+        "volume_error_mm3": 59748.3102750964,
+        "volume_error_percent": 48.44035521617084,
         "source_volume_mm3": 123344.07955611074,
-        "reconstructed_volume_mm3": 183732.38983120714,
+        "reconstructed_volume_mm3": 183092.38983120714,
         "lossy_threshold_percent": 0.1,
         "duplicate_case": "status:unsupported, supported:false, reason names `hole_diam_1` declared 2 times, no dsl/lossy fields",
-        "raw_log": "docs/evidence/waves/WP-S10/after_fix_mcp_decompile_output.txt"
+        "raw_log": "docs/evidence/waves/WP-S10/after_fix_mcp_decompile_output.txt",
+        "note": "values after merging master f5fe4b3 (WP-S3); the round-2 pre-merge value was 60388.3102750964 / +48.95922892482652%"
       },
       "determinism_evidence": {
         "command": "cargo test -j 1 -p aether-decompiler --test wp_s10_determinism -- --nocapture",
         "exit_code": 0,
-        "observed": "3 repeated recognitions on the same snapshot produced byte-identical DSL; stable rebuild volume = 718036.466879 mm^3 (source 545147.350300 mm^3, +31.7142%)",
+        "observed": "3 repeated recognitions on the same snapshot produced byte-identical DSL; merged-kernel stable rebuild volume = 694036.466879 mm^3 (source 545147.350300 mm^3, +27.3117%). Pre-WP-S3/pre-merge it was 718036.466879 mm^3 (+31.7142%).",
         "raw_log": "docs/evidence/waves/WP-S10/after_fix_determinism_output.txt"
       },
       "static_checks": {
@@ -240,8 +247,107 @@
   },
   "fix_commits": [
     "76e5ea7d61d715dbba57c16764a77535131344e1",
-    "7ddc171f3832c6f2b474c0aaa3be8ae69f6be7b2"
+    "7ddc171f3832c6f2b474c0aaa3be8ae69f6be7b2",
+    "893dee6ef32396ccda889105979bd8d82e506413"
   ],
   "fix_commit_round_2": "7ddc171f3832c6f2b474c0aaa3be8ae69f6be7b2",
-  "fix_commit_round_2_short": "7ddc171"
+  "fix_commit_round_2_short": "7ddc171",
+  "fix_commit_round_3": "893dee6ef32396ccda889105979bd8d82e506413",
+  "fix_commit_round_3_short": "893dee6",
+  "merge_followup_round_3": {
+    "merge_tree_commit": "1c1e1f01cead4509be37e97a0fa0b8dec5e3d5c2",
+    "merged_master": "f5fe4b3 (master, includes WP-S3 convexity fix; WP-S10 absent from master after Lead rollback)",
+    "failure_on_merged_tree": {
+      "command": "cargo test -j 1 -p aether-decompiler -p aether-mcp",
+      "exit_code": 101,
+      "summary": "decompile_reports_lossy_with_error FAILED: the shaft decompilation returned Unverifiable { reason: \"decompiled DSL does not evaluate: Unsupported AetherScript pipeline operation 'pocket'\" }. 3 passed / 1 failed in the honesty file; the other merged-tree suites were green.",
+      "raw_log": "docs/evidence/waves/WP-S10/merged_tree_proven_red_output.txt"
+    },
+    "root_cause": {
+      "chain": "WP-S3 fixed the exact-boolean coedge orientation sign (crates/aether-kernel/src/exact_tessellator.rs), which corrects EdgeMetadataContract.convexity/dihedral_angle_deg in the decompiler's input snapshot. The s01b shaft keyway and the s02b bracket closed pocket now form 5-plane concave connected components and are recognised as RectangularPocket (before the fix 17/31 edges on s01b were mislabelled so pocket detection never fired; the merged diagnosis shows 3 features incl. RectangularPocket). codegen emitted `|> pocket(min=..., max=..., depth=...)`, an operation aether-lang does not implement, so the emitted DSL could not be re-evaluated and the honest path correctly refused with Unverifiable - i.e. the bug was a decompiler generator/capability gap exposed by a *correct* kernel fix, not a wrong expected value.",
+      "diagnosis_logs": [
+        "docs/evidence/waves/WP-S10/merged_tree_diagnosis_before_fix.txt",
+        "docs/evidence/waves/WP-S10/merged_tree_diagnosis_after_fix.txt"
+      ]
+    },
+    "fix": {
+      "codegen": "crates/aether-decompiler/src/codegen.rs now emits the recognised RectangularPocket as a supported equivalent: `let pocket_tool_N = extrude(width=dx, depth=dy, distance=dz, origin=[xmin,ymin,zmin], normal=[0,0,1]);` before the main pipeline and `|> boolean_subtract(tool = pocket_tool_N)` in it. The tool spans the pocket bbox, whose z extent IS the cut depth, so the removed volume is identical; degenerate (zero-extent) pockets remove nothing and are skipped. Models without pockets keep byte-identical output.",
+      "tests": "new regression test pocket_features_emit_supported_dsl asserts the pocket-bearing shaft decompiles to an evaluable DSL (contains boolean_subtract(tool = pocket_tool_1), never contains `|> pocket(`) and reports measured lossy output.",
+      "new_pins": {
+        "s01b_shaft_reconstructed_volume_mm3": 183092.38983120714,
+        "s01b_shaft_error_percent": 48.44035521617084,
+        "s01b_shaft_error_mm3": 59748.3102750964,
+        "bracket_deterministic_rebuild_volume_mm3": 694036.466879,
+        "bracket_error_percent": 27.31172,
+        "rationale": "s01b: the pocket subtract overlaps the decompiler's 0-based base box only over 640 mm^3 of the 1280 mm^3 keyway tool, so the rebuild drops 183732.389831 -> 183092.389831. bracket: the closed pocket tool is 60x40x10 = 24000 mm^3 and lies inside the 200x150x25 base box, so the deterministic rebuild drops exactly 718036.466879 -> 694036.466879."
+      },
+      "baseline_change_ledger": [
+        "docs/evidence/baseline_changes/ledger.jsonl (three WP-S10 entries, appended 2026-12-06: s01b pin, bracket pin, MCP pin)"
+      ]
+    },
+    "review_followups": {
+      "P3_undecidable_volumes": {
+        "change": "Decompilation::assess_reconstruction now returns Result<ReconstructionAssessment, DecompileError> and fails closed with Unverifiable when the source volume is non-finite or <= 0, or the reconstructed volume is non-finite or < 0. A decidable zero-volume rebuild is lossy (-100%), never `lossy: false`. decompile_snapshot_verified propagates the refusal; MCP maps it to tool_unsupported.",
+        "test": "undecidable_source_or_reconstruction_is_not_reported_as_exact (source=0, source=NaN, reconstructed=0/NaN/inf/negative, and a zero-volume snapshot through the product entry point)",
+        "pre_fix_behaviour": "honesty.rs:101-110 forced volume_error_percent to 0.0 for |source| <= EPSILON and only looked at finiteness, so source 0/NaN yielded lossy=false (review P3; review doc REVIEW.md)."
+      },
+      "P4_overclaim": {
+        "change": "Module doc no longer claims a caller \"cannot obtain lossy:false without re-evaluating\"; it states the library cannot force a real measurement and that the product MCP path provides the re-evaluation.",
+        "where": "crates/aether-decompiler/src/honesty.rs module docs + proven_red.json fix text"
+      },
+      "P6_evidence_hygiene": {
+        "change": "after_fix_tests corrected 5 -> 8; stale round-1 scope string replaced with the accurate round1+2+3 statement; round-1 logs renamed after_fix_crate_tests_round1*.txt; proven_red_source.rs now points at proven_red_behavior_output.txt."
+      }
+    },
+    "verification": {
+      "decompiler_and_mcp": {
+        "command": "cargo test -j 1 -p aether-decompiler -p aether-mcp",
+        "exit_code": 0,
+        "decompiler_tests_passed": 8,
+        "mcp_tests_passed": 30,
+        "raw_logs": [
+          "docs/evidence/waves/WP-S10/after_fix_decompiler_mcp_tests_merged.txt",
+          "docs/evidence/waves/WP-S10/after_test_list_decompiler.txt",
+          "docs/evidence/waves/WP-S10/after_test_list_mcp.txt"
+        ]
+      },
+      "app_suite": {
+        "command": "cargo test -j 1 -p aether-app",
+        "exit_code": 0,
+        "tests_passed": 51,
+        "note": "cross-crate smoke for the decompiler consumer in aether-app (includes gold_08_step_dumb_solid_aag_decompile_and_recompile)",
+        "raw_log": "docs/evidence/waves/WP-S10/after_fix_app_tests.txt"
+      },
+      "determinism": {
+        "command": "cargo test -j 1 -p aether-decompiler --test wp_s10_determinism -- --nocapture",
+        "exit_code": 0,
+        "observed": "3 runs byte-identical; stable rebuild 694036.466879 mm^3 (+27.3117%)",
+        "raw_log": "docs/evidence/waves/WP-S10/after_fix_determinism_output.txt"
+      },
+      "mcp_payload": {
+        "raw_log": "docs/evidence/waves/WP-S10/after_fix_mcp_decompile_output.txt",
+        "lossy": true,
+        "degraded": true,
+        "volume_error_mm3": 59748.3102750964,
+        "volume_error_percent": 48.44035521617084,
+        "reconstructed_volume_mm3": 183092.38983120714,
+        "source_volume_mm3": 123344.07955611074,
+        "duplicate_case": "status unsupported, reason names hole_diam_1 declared 2 times, no dsl/lossy"
+      },
+      "static_checks": {
+        "cargo_fmt_all_check": "exit 0",
+        "clippy": "cargo clippy -j 1 -p aether-decompiler -p aether-mcp --all-targets -- -D warnings -> exit 0",
+        "raw_logs": [
+          "docs/evidence/waves/WP-S10/after_fix_fmt_check.txt",
+          "docs/evidence/waves/WP-S10/after_fix_clippy.txt"
+        ]
+      },
+      "honesty_output": {
+        "raw_log": "docs/evidence/waves/WP-S10/after_fix_honesty_output.txt",
+        "box": "160000.000 = 160000.000, lossy=false",
+        "s01b": "183092.390 vs 123344.080 (+48.4404%), lossy=true",
+        "pocket_bearing_shaft": "182974.845 vs 122734.516 (+49.0818%), lossy=true"
+      }
+    }
+  }
 }

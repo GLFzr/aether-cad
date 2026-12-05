@@ -51,6 +51,17 @@ def git_dirty(repo):
         return None
 
 
+def git_dirty_paths(repo, paths):
+    """True when tracked product sources under `paths` differ from HEAD."""
+    try:
+        import subprocess
+        out = subprocess.run(["git", "-C", repo, "status", "--porcelain", "--"] + list(paths),
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30)
+        return bool(out.stdout.strip())
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def occt_version(repo):
     root = os.environ.get("OCCT_ROOT") or os.path.join(
         repo, "target", "occt-prebuilt", "occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD")
@@ -83,6 +94,12 @@ def case_needs_fresh(case):
 
 def run(args):
     started = time.time()
+    # v2 (REVIEW §④-9): pin the source identity at the *start* of the run.  The v1
+    # report re-read HEAD when writing, so a HEAD move during a run mislabelled the
+    # binary's source.  `tested_source_commit` is only known to be HEAD's source
+    # when the product tree was clean at start; record both facts.
+    head_at_run = git_head(REPO)
+    product_sources_dirty_at_start = git_dirty_paths(REPO, ["crates", "apps"])
     all_cases = model.load_cases(CASES_DIR)
     if args.list:
         for case in all_cases:
@@ -211,6 +228,7 @@ def run(args):
                     "title": case.get("title") or case.get("description"),
                     "verdict": verdict["verdict"],
                     "reason": verdict.get("reason"),
+                    "capability_refusal_m": bool(verdict.get("capability_refusal_m")),
                     "secs": round(obs.get("total_secs", time.time() - t0), 3),
                     "assertions": verdict.get("assertions") or [],
                     "register_ids": case.get("register_ids") or [],
@@ -262,18 +280,41 @@ def run(args):
     lies = [r for r in results if r["verdict"] == "lie"]
     lie_s = [r for r in lies if r["class"] == "S"]
     unknown = [r for r in results if r["verdict"] == "unknown"]
+    refused = [r for r in results if r["verdict"] == "refused"]
+    refused_non_m = [r for r in refused if r["class"] != "M"]
+    refused_m_class = [r for r in results
+                       if r.get("capability_refusal_m") or (r["verdict"] == "refused"
+                                                            and r["class"] == "M")]
+    by_class = {}
+    for record in results:
+        cls = record["class"] or "?"
+        by_class.setdefault(cls, {"total": 0, "pass": 0, "refused": 0, "lie": 0, "unknown": 0})
+        by_class[cls]["total"] += 1
+        by_class[cls][record["verdict"]] = by_class[cls].get(record["verdict"], 0) + 1
     used_types = sorted({a["type"] for r in results for a in r["assertions"]})
     unused_types = [t for t in model.ALL_ASSERTION_TYPES if t not in used_types]
     total = len(results)
+    # v2 ratio definitions (Lead 2026-12-06 / V3 §5.2-4):
+    #   fixed_ratio    = pass / total
+    #   resolved_ratio = (pass + refused for S/A/R/D) / total
+    # M-class capability refusals are reported in `refused_m_class` and never
+    # counted as resolved, whichever bucket they ended in (v2 puts them in
+    # UNKNOWN, so the four-bucket counts stay honest).
+    resolved_numerator = counts.get("pass", 0) + len(refused_non_m)
+    s_class_lie = len(lie_s)
+    hard_gate_ok = s_class_lie == 0
     report = {
         "tool": "gate_s",
-        "schema_version": 1,
+        "schema_version": 2,
         "mode": args.mode,
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "repo_head": git_head(REPO),
-        "repo_head_at_run": git_head(REPO),
-        "tested_source_commit": (args.tested_source_commit or git_head(REPO)),
+        "repo_head_at_run": head_at_run,
+        "tested_source_commit": (args.tested_source_commit or head_at_run),
+        "tested_source_commit_basis": ("--tested-source-commit" if args.tested_source_commit
+                                       else "git HEAD captured at run start"),
         "repo_dirty": git_dirty(REPO),
+        "product_sources_dirty_at_start": product_sources_dirty_at_start,
         "occt_version": occt_version(REPO),
         "python": sys.version.split()[0],
         "binaries": binary_info,
@@ -282,10 +323,30 @@ def run(args):
         "budget_ok": elapsed <= (360 if args.mode == "fast" else 2400),
         "cases_total": total,
         "counts": counts,
+        "counts_by_class": by_class,
         "lie_count": counts.get("lie", 0),
-        "lie_count_s": len(lie_s),
+        "lie_count_s": s_class_lie,
+        "hard_gate": {
+            "rule": "GATE_S_SPEC §3: lie == 0 on S-class cases; any S-class LIE fails "
+                    "the wave regardless of ratios",
+            "s_class_lie": s_class_lie,
+            "passed": hard_gate_ok,
+        },
         "fixed_ratio": round(counts.get("pass", 0) / total, 6) if total else None,
-        "resolved_ratio": round((counts.get("pass", 0) + counts.get("refused", 0)) / total, 6) if total else None,
+        "resolved_ratio": round(resolved_numerator / total, 6) if total else None,
+        "resolved_ratio_definition":
+            "resolved_ratio = (pass + refused_non_M_class) / total, i.e. explicit "
+            "refusals only resolve S/A/R/D classes; M-class capability gaps are never "
+            "counted as resolved (NEXT_ROUND_PLAN_V3 §5.2-4). The v1 formula "
+            "(pass + all refused) is kept as resolved_ratio_v1_formula for comparison "
+            "only and is NOT a settlement number.",
+        "resolved_ratio_v1_formula": (round((counts.get("pass", 0) + counts.get("refused", 0))
+                                            / total, 6) if total else None),
+        "refused_m_class": [
+            {"id": r["id"], "build": r["build"], "class": r["class"],
+             "verdict": r["verdict"], "reason": r["reason"]}
+            for r in refused_m_class],
+        "refused_m_class_count": len(refused_m_class),
         "lie_details": [
             {"id": r["id"], "build": r["build"], "class": r["class"], "corpus": r["corpus"],
              "reason": r["reason"], "register_ids": r["register_ids"],
@@ -297,10 +358,10 @@ def run(args):
             for r in lies
         ],
         "refused_details": [
-            {"id": r["id"], "build": r["build"], "reason": r["reason"]}
-            for r in results if r["verdict"] == "refused"],
+            {"id": r["id"], "build": r["build"], "class": r["class"], "reason": r["reason"]}
+            for r in refused],
         "unknown_details": [
-            {"id": r["id"], "build": r["build"], "reason": r["reason"]}
+            {"id": r["id"], "build": r["build"], "class": r["class"], "reason": r["reason"]}
             for r in unknown],
         "assertion_types_declared": model.ALL_ASSERTION_TYPES,
         "assertion_types_used": used_types,
@@ -329,8 +390,18 @@ def run(args):
     print("Gate-S %s: total=%d pass=%d refused=%d LIE=%d unknown=%d  (S-class LIE=%d)  %.1fs"
           % (args.mode, total, counts.get("pass", 0), counts.get("refused", 0),
              counts.get("lie", 0), counts.get("unknown", 0), len(lie_s), elapsed))
+    print("ratios: fixed=pass/total=%s  resolved=(pass+refused_non_M)/total=%s  "
+          "M-class capability refusals listed separately: %d"
+          % (report["fixed_ratio"], report["resolved_ratio"], len(refused_m_class)))
     if unused_types:
         print("declared-but-unused assertion types: %s" % ", ".join(unused_types))
+    # Machine-enforced hard gate (GATE_S_SPEC §3, REVIEW §④-7): any S-class LIE
+    # fails the run regardless of ratios.  The report is still written; the exit
+    # code is the gate.
+    if not hard_gate_ok:
+        print("HARD GATE FAILED: %d S-class LIE case(s) — see lie_details in the report"
+              % s_class_lie, file=sys.stderr)
+        return 1
     return 0
 
 

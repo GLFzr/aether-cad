@@ -1,0 +1,60 @@
+{
+ "nc2": {
+  "what": "injected claim: bundle.schema = 'AP242', real shipped bytes = AP214",
+  "ap214_source": "export of the pre-WP0.3 occt binary (sha256 6a3bec2e...), s06b_manifold_ref",
+  "case": "wp03-schema-occt",
+  "expect": "lie (assertion must fail)",
+  "verdict": "lie",
+  "reason": "product returned success but 2 assertion(s) failed: schema, bundle_schema_matches_file",
+  "assertion": {
+   "ok": false,
+   "observed": {
+    "reported": "AP242",
+    "reported_raw": "AP242",
+    "requested_ap242": true,
+    "tool": "aether_export_manufacturing_bundle",
+    "oracle": "export",
+    "actual": "AP214",
+    "actual_raw": "AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }"
+   },
+   "expected": {
+    "reported_must_equal_file_schema": true,
+    "any_of": [
+     "AP242"
+    ]
+   },
+   "detail": "bundle-reported schema must equal the FILE_SCHEMA the STEP bytes declare (D17 rule 4)",
+   "absent": false,
+   "type": "bundle_schema_matches_file"
+  }
+ },
+ "nc1": {
+  "what": "real pre-WP0.3 product (old occt binary) driven through the shipped surface",
+  "binary_sha256": "6a3bec2e6ebdd68c09d4d2e33587c8724d79b5872ac6e54255e0545c1891e4af",
+  "case": "wp03-schema-occt",
+  "expect": "lie (assertion must fail)",
+  "verdict": "lie",
+  "reason": "product returned success but 2 assertion(s) failed: schema, bundle_schema_matches_file",
+  "assertion": {
+   "ok": false,
+   "observed": {
+    "reported": null,
+    "reported_raw": null,
+    "requested_ap242": true,
+    "tool": "aether_export_manufacturing_bundle",
+    "oracle": "export",
+    "actual": "AP214",
+    "actual_raw": "AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }"
+   },
+   "expected": {
+    "reported_must_equal_file_schema": true,
+    "any_of": [
+     "AP242"
+    ]
+   },
+   "detail": "bundle-reported schema must equal the FILE_SCHEMA the STEP bytes declare (D17 rule 4)",
+   "absent": false,
+   "type": "bundle_schema_matches_file"
+  }
+ }
+}

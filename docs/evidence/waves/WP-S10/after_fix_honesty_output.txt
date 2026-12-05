@@ -1,13 +1,17 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.21s
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-decompiler)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.65s
      Running tests\wp_s10_decompile_honesty.rs (G:/newcad/target/wt/WP-S10\debug\deps\wp_s10_decompile_honesty-8634d2e6ffdd514d.exe)
 
-running 4 tests
+running 6 tests
 box round trip: source = 160000.000 mm^3, reconstructed = 160000.000 mm^3, error = +0.000000% -> lossy = false
-test faithful_reconstruction_is_not_lossy ... ok
 test unverifiable_reconstruction_is_refused ... ok
-shaft round trip: source = 123344.080 mm^3, reconstructed = 183732.390 mm^3, error = +60388.310 mm^3 (+48.9592%), lossy = true, threshold = 0.1%
+test faithful_reconstruction_is_not_lossy ... ok
+test undecidable_source_or_reconstruction_is_not_reported_as_exact ... ok
+shaft round trip: source = 123344.080 mm^3, reconstructed = 183092.390 mm^3, error = +59748.310 mm^3 (+48.4404%), lossy = true, threshold = 0.1%
 test decompile_reports_lossy_with_error ... ok
 test duplicate_param_name_is_error ... ok
+pocket-bearing shaft round trip: source = 122734.516 mm^3, reconstructed = 182974.845 mm^3, error = +49.0818%, lossy = true
+test pocket_features_emit_supported_dsl ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
 

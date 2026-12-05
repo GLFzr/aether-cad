@@ -1,4 +1,5 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.18s
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-decompiler)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.36s
      Running unittests src\lib.rs (G:/newcad/target/wt/WP-S10\debug\deps\aether_decompiler-a536b0219d506eb7.exe)
 codegen::tests::test_aag_decompile_flange_with_circular_holes: test
 
@@ -7,9 +8,11 @@ codegen::tests::test_aag_decompile_flange_with_circular_holes: test
 decompile_reports_lossy_with_error: test
 duplicate_param_name_is_error: test
 faithful_reconstruction_is_not_lossy: test
+pocket_features_emit_supported_dsl: test
+undecidable_source_or_reconstruction_is_not_reported_as_exact: test
 unverifiable_reconstruction_is_refused: test
 
-4 tests, 0 benchmarks
+6 tests, 0 benchmarks
      Running tests\wp_s10_determinism.rs (G:/newcad/target/wt/WP-S10\debug\deps\wp_s10_determinism-0a2e78e0e66589b4.exe)
 decompiler_output_is_byte_identical_across_runs: test
 

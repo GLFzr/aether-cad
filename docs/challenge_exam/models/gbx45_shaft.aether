@@ -10,7 +10,7 @@
 
 @param(group = "Shaft", min = 30mm, max = 60mm)
 param j1_r = 40.0mm;                 // bearing A journal D80 k6
-@param(group = "Shaft", min = 40mm, max = 90mm)
+@param(group = "Shaft", min = 35mm, max = 90mm)
 param body_r = 35.0mm;               // D70 body
 @param(group = "Shaft", min = 30mm, max = 60mm)
 param gear_r = 42.0mm;               // D84 gear seat

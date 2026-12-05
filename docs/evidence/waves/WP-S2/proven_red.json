@@ -75,7 +75,8 @@
           "limit of 12",
           "would silently drop edges [..]",
           "Suggestion"
-        ]
+        ],
+        "two_halves": "1) 24 machinable edges > per-call limit 12 -> Err naming the 12 edges that would have been dropped; 2) exactly 12 edges (a box) -> Ok (the refusal is not a blanket 'fillet is broken'). The previously unreachable always-panic Ok branch was removed (review P5)."
       }
     },
     {
@@ -99,7 +100,7 @@
     },
     {
       "case": "fillet_fallback_reports_actual_radius",
-      "defect": "S05 (high) / S09: a degraded fillet reported the planner's radius and had no place to say the blend surface is a faceted approximation - the D17 five fields did not exist anywhere on the result",
+      "defect": "S05 (high) / S09: a degraded fillet had no place to say what representation the result is, that it was degraded, why, how accurate, or which schema - the D17 five fields did not exist anywhere on the result. NOTE (review P2 correction): the old warning already reported 48.0137, i.e. the same number as the plan and as the produced blend-face annotation; the defect is the missing honesty channel, not a wrong number.",
       "test_file": "crates/aether-kernel/tests/wp_s2_representation_honesty.rs",
       "kind": "compile-red (D17's diagnosis: the result object has no place to write representation/degraded/degraded_reason/accuracy/schema)",
       "command": "cargo test -j 1 -p aether-kernel --test wp_s2_representation_honesty",
@@ -119,7 +120,8 @@
           "degraded_reason",
           "accuracy",
           "schema"
-        ]
+        ],
+        "correction": "old fallback_value_mm = 48.01368359375001 was the planner's safe_r; the produced blend face carries the same value, so baseline and fixed numbers coincide on this fixture. What the baseline could not say is representation/degraded/degraded_reason/accuracy/schema."
       },
       "after": {
         "status": "PASSED",
@@ -128,7 +130,8 @@
         "degraded_reason": "analytic fillet fallback: the rolling-ball arc of every filleted edge is approximated by 2 planar chord facet(s) (max chord deviation 3.655 mm); actual blend radius 48.014 mm, requested 60.000 mm, max safe 49.000 mm; the requested radius was reduced to the geometric wall/face span (49.000 mm)",
         "accuracy": "APPROXIMATE 3.6548 mm (chord bound of the 2-facet arc)",
         "schema": null,
-        "validate_in_memory": "Ok"
+        "validate_in_memory": "Ok",
+        "actual_radius_provenance": "read back from the produced B-Rep blend-face annotation (BRepFace.cylinder_radius_mm, written by the cutter); it is the effective radius carried by the geometry, NOT an independent geometric inversion - see review_corrections.residual_risk_independent_inversion"
       }
     },
     {
@@ -217,32 +220,28 @@
   ],
   "baseline_probe_note": "docs/evidence/waves/WP-S2/baseline_probe_1.txt and baseline_probe_2.txt are the output of two temporary probe test files (crates/aether-kernel/tests/zz_probe*_s2.rs, deleted before delivery) run against the unfixed baseline kernel. They quantify the defects that the D17 channel had nowhere to express: radius 60 degraded to 48.0137 while nothing said so, 24 selected edges only partially beveled, a FACETED_BREP export flagged nowhere, and the exact/faceted decision invisible to the API.",
   "merge_validation": {
-    "master_merged": "5a64300",
-    "merge_commit": "135bcfa (git merge master into task/WP-S2; zero file overlap, zero conflicts)",
-    "why": "master gained WP-S3's convexity/label fix (crates/aether-kernel/src/brep.rs, exact_tessellator.rs) after this branch was cut; convexity drives the bevel classifier (S09) and the edge fixture counts, so the combined tree was re-validated.",
+    "master_merged_final": "8fffb25 (WP-S6 param validation, WP-K3, WP0.3 schema, gate-s v2)",
+    "merge_base_before": "f5fe4b3 (master was rebased; the old WP-S10 line in this branch is superseded)",
+    "conflict_resolution": "Single content conflict: crates/aether-lang/src/evaluator.rs. Resolution keeps BOTH semantics - master's WP-S6 positive_dimension() validation stays on every dimension argument, and the WP-S2 S10 rejection arm (sheetmetal_flange/route_tube_ybc/unfold_dxf/export_stp -> Err) replaces the old silent-box arm; the now unreachable 'sheetmetal_flange creates a box' body was dropped. All non-WP-S2 files were reset to master (so the branch cannot resurrect the stale WP-S10 line), fmt --all --check is clean.",
     "results": {
-      "wp_s2_tests": "3 + 2 + 1 passed (wp_s2_honest_failures / wp_s2_representation_honesty / wp_s2_fake_features)",
-      "aether_kernel_and_lang": "60 + 12 passed, 0 failed",
-      "aether_kernel_occt": "76 passed, 0 failed",
-      "aether_app_and_mcp": "79 passed, 0 failed"
+      "aether_kernel": "64 passed / 0 failed",
+      "aether_lang": "20 passed / 0 failed",
+      "aether_mcp": "32 passed / 0 failed (the old WP-S10 pocket red is gone)",
+      "total": "116 passed / 0 failed",
+      "fmt_all": "exit 0"
     },
     "logs": [
-      "docs/evidence/waves/WP-S2/green_postmerge_wp_s2_tests.txt",
-      "docs/evidence/waves/WP-S2/green_postmerge_kernel_lang_suite.txt",
-      "docs/evidence/waves/WP-S2/green_postmerge_kernel_occt_suite.txt",
-      "docs/evidence/waves/WP-S2/green_postmerge_app_mcp_suites.txt"
-    ],
-    "master_merged_final": "b625fdd (WP-S10 decompiler/mcp honesty)",
-    "merge_commit_final": "f0c0ffa (second git merge: zero file overlap, zero conflicts)",
-    "final_results": {
-      "wp_s2_tests": "3 + 2 + 1 passed (kernel honest_failures / representation_honesty, lang fake_features)",
-      "aether_kernel_and_lang": "72 passed, 0 failed",
-      "note": "the occt-enabled kernel suite was validated on the first merge (5a64300): 76 passed, 0 failed; WP-S10 does not touch the kernel/evaluator code paths this WP uses."
-    },
-    "logs_final": [
-      "docs/evidence/waves/WP-S2/green_final_merge_wp_s2_kernel_tests.txt",
-      "docs/evidence/waves/WP-S2/green_final_merge_wp_s2_lang_test.txt",
-      "docs/evidence/waves/WP-S2/green_final_merge_kernel_lang_suite.txt"
+      "docs/evidence/waves/WP-S2/green_merged_required_suite.txt",
+      "docs/evidence/waves/WP-S2/green_merged_fmt_check.txt"
     ]
+  },
+  "review_corrections": {
+    "review_doc": "docs/evidence/waves/WP-S2/REVIEW.md",
+    "P2_wording": "REPORT and this file now say 'passes through the effective radius from the B-Rep face annotation + the D17 channel' instead of 'measures the real radius'. Baseline numbers are unchanged (they already matched); the fixed contribution is the D17 channel plus the fact that the value travels with the produced geometry rather than being the planner variable.",
+    "P2_residual_risk_independent_inversion": "NOT DONE. actual_radius_mm is read back from the blend-face annotation the cutter itself wrote; an independent geometric inversion is not implemented. Why it is expensive here: the analytic fillet is a 2-chord polygonal approximation (only 1 of its 3 arc points lies exactly on the arc, the two rail points are deliberately extended 0.5 mm off the arc along the chord), and the volume delta is polluted by the cutter end caps, so neither a 3-point circle fit nor a volume inversion is clean. Residual risk, handed to WP-K4/WP-S8.",
+    "P3_product_outlet_gap": "S05 honesty is delivered at the library layer (HybridGeometryKernel::representation_honesty / write_step_with_honesty) and at the STEP file-byte layer (FILE_DESCRIPTION DEGRADED marker). The snapshot / HTTP response / MCP JSON still does NOT carry a degraded/representation/accuracy field; ConstructiveStepSnapshot has no such field and this WP must not change the contract. Consumers going through HTTP/MCP therefore do not see the degradation yet - pending WP-S12 (or WP0.3 bundle schema) integration.",
+    "P4_accuracy_formula": "Fixed: the arc spans acos(n1.n2) (the angle between the two tangency radii, which are parallel to the outward face normals), not pi - acos(n1.n2); deviation = r * (1 - cos(arc_span / (2 * facets))). Verified numerically for theta = 120 deg (radius vectors to the rails are exactly parallel to n1/n2). For the 90 deg fixture the value is identical (3.6548 mm), so no existing assertion changed; non-90 deg edges were under-estimated before.",
+    "P5_unreachable_branch": "Removed the always-panic Ok branch. The test now pins both halves: over-limit -> Err naming the dropped edges; exactly-at-limit (12-edge box) -> Ok.",
+    "gate_s": "not added here: tools/gate_s/** is outside this WP's write scope; to be back-filled under D-009."
   }
 }

@@ -927,3 +927,66 @@ pub struct StepAssemblyInstance<'a> {
     pub rotation_deg: [f64; 3],
     pub rgb: Option<[f64; 3]>,
 }
+
+#[cfg(test)]
+mod wp03_ap242_schema {
+    //! Contract D01/D17 (WP0.3): the analytic writer is the AP242 side of the product, and its
+    //! bytes must stay readable by the kernel's own STEP reader. The assertions are made against
+    //! the shipped bytes (`FILE_SCHEMA`, entity names), not against the writer's configuration.
+
+    use aether_contracts::{step_file_schema, GeometryKernelTrait, StepSchema};
+
+    use crate::tessellator::HybridGeometryKernel;
+
+    #[test]
+    fn analytic_export_is_ap242_and_roundtrips_through_the_kernel() {
+        let kernel = HybridGeometryKernel::new();
+        let handle = kernel
+            .create_box(100.0, 80.0, 50.0, "box")
+            .expect("create_box must succeed");
+        let before = kernel
+            .solid_metrics(handle)
+            .expect("metrics must be readable")
+            .volume_mm3;
+        assert!(
+            (before - 400_000.0).abs() < 1e-6,
+            "100 x 80 x 50 box volume oracle, got {before}"
+        );
+
+        let bytes = kernel.write_step(handle).expect("write_step must succeed");
+        let text = String::from_utf8_lossy(&bytes);
+        assert_eq!(
+            step_file_schema(&bytes).expect("the export must declare FILE_SCHEMA"),
+            StepSchema::Ap242,
+            "the analytic export must declare AP242 (register D01)"
+        );
+        assert!(
+            text.contains("ADVANCED_FACE"),
+            "the analytic export of a box must be an exact B-rep (ADVANCED_FACE), got kind {:?}",
+            text.lines()
+                .find(|line| line.contains("BREP"))
+                .unwrap_or("<no BREP line>")
+        );
+        assert_eq!(
+            text.matches("FACE_SURFACE(").count(),
+            0,
+            "a box must not fall back to the faceted FACE_SURFACE encoding"
+        );
+
+        let imported = kernel
+            .read_step(&bytes)
+            .expect("read_step must accept our own AP242 export");
+        let after = kernel
+            .solid_metrics(imported)
+            .expect("metrics must be readable")
+            .volume_mm3;
+        let relative = (after - before).abs() / before;
+        println!(
+            "[WP0.3] analytic AP242 roundtrip volume before = {before:.15e}, after = {after:.15e}, rel = {relative:.6e}"
+        );
+        assert!(
+            relative <= 1e-6,
+            "AP242 roundtrip volume drift {relative:.3e} > 1e-6 (before {before:.15e}, after {after:.15e})"
+        );
+    }
+}

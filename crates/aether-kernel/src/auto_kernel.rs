@@ -49,13 +49,34 @@
 //! `aether-kernel` must not depend on `cadrum` directly — every OCCT call stays behind
 //! `aether-kernel-occt`'s trait implementation.
 //!
+//! # Bridge handle lifecycle (R04)
+//!
+//! Every OCCT-first feature on an analytic base materialises that base on OCCT through the one-way
+//! STEP bridge. The bridged handle is an **intermediate**: it exists only for the duration of the
+//! operation. Phase 15A leaked it — the OCCT handle table had no delete operation, so a long
+//! product session accumulated one orphan `cadrum::Solid` per OCCT-first feature (register R04).
+//! [`BridgedHandle`] is now an RAII guard: [`AutoKernel::bridge_to_occt`] returns it and
+//! `OcctKernel::release_handle` runs in `Drop`, so the intermediate is freed on success, on error
+//! and on a panic path alike. OCCT top-shapes are reference-counted, so releasing the input never
+//! invalidates the feature result; the R04 tests measure the result volume *after* the release to
+//! pin that down. [`AutoKernel::occt_live_handles`] exposes the table size for those tests.
+//!
+//! # Request budget and partial results (R02/R03)
+//!
+//! A product request is a chain of feature steps. [`AutoKernel::request`] starts a
+//! [`BudgetedRequest`] with a wall-clock [`RequestBudget`] and a ledger of completed steps; the
+//! deadline-aware methods ([`AutoKernel::apply_fillet_with_deadline`],
+//! [`AutoKernel::apply_chamfer_with_deadline`], [`AutoKernel::apply_shell_with_deadline`],
+//! [`AutoKernel::boolean_op_with_deadline`]) pass that deadline down to `OcctKernel`, which checks
+//! it at every stage boundary it can (before the selector, before the expensive rolling-ball /
+//! chamfer / shell / BOPAlgo call, before and inside the STEP bridge). When a step fails or the
+//! budget runs out, the ledger keeps every completed handle and an explicit reason in
+//! [`aether_kernel_occt::budget::RequestOutcome`] instead of returning a bare `Err` that discards
+//! the work already done (R02). See the `aether-kernel-occt::budget` module for the honest
+//! limitation: a single synchronous OCCT C++ call that has already started cannot be pre-empted.
+//!
 //! # Known limitations
 //!
-//! * Every bridged intermediate OCCT handle stays in `OcctKernel`'s table: neither `aether-kernel-occt`
-//!   nor this crate exposes a delete operation in Phase 15A, so a long product session accumulates
-//!   one orphan solid per OCCT-first feature call on an analytic base. This is a memory cost, not a
-//!   correctness issue (the orphans are never reachable through `AutoKernel`), and freeing them is
-//!   a separate `aether-kernel-occt` task.
 //! * The analytic-only methods (`extrude_polygon`, `revolve_profile`, `sweep_profile`,
 //!   `loft_sections`) have no alternate backend in Phase 15A, so their failure records carry
 //!   `from_backend == to_backend == Analytic`: the record answers "why did this fail", not "which
@@ -64,14 +85,18 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Instant;
 
+use aether_contracts::contract_v3::diagnostics::KernelReadOnlyDiagnostics;
 use aether_contracts::{
     ConstructiveOpKind, ConstructiveStepSnapshot, EdgeMetadataContract, FaceMetadataContract, GeometryKernelTrait,
     SelfHealingWarningContract, SemanticSelectorContract, SolidMetricsContract, SourceSpanContract,
     TessellatedSolidContract,
 };
+use aether_kernel_occt::budget::{check_deadline, BudgetedRequest, RequestBudget};
 use aether_kernel_occt::OcctKernel;
 
+use crate::brep::BRepSolid;
 use crate::tessellator::HybridGeometryKernel;
 
 /// Relative tolerance of the duplicate-operand probe. Identical copies differ only by round-off.
@@ -132,6 +157,54 @@ pub struct FallbackRecord {
     pub reason: FallbackReason,
 }
 
+/// A bridged intermediate OCCT solid, released when it goes out of scope (R04).
+///
+/// Created only by [`AutoKernel::bridge_to_occt`]. The OCCT handle is an implementation detail of
+/// the operation that ordered the bridge; `Drop` releases it through
+/// [`OcctKernel::release_handle`], so the intermediate cannot outlive the operation on any path
+/// (`?` early return, ordinary error, panic unwind).
+///
+/// The feature result stays valid after the input is released: OCCT `TopoDS_Shape` values are
+/// reference-counted handles, so a result keeps every sub-shape it references alive. The R04 tests
+/// read the result volume after the release to prove that on the real backend.
+struct BridgedHandle<'kernel> {
+    occt: &'kernel OcctKernel,
+    handle: u64,
+}
+
+impl BridgedHandle<'_> {
+    /// The OCCT handle of the bridged body (valid only while this guard is alive).
+    fn handle(&self) -> u64 {
+        self.handle
+    }
+}
+
+impl Drop for BridgedHandle<'_> {
+    fn drop(&mut self) {
+        // `release_handle` is a no-op for an unknown handle, so a double drop can never turn
+        // cleanup into a second panic.
+        let _released = self.occt.release_handle(self.handle);
+    }
+}
+
+/// A boolean operand: a caller-owned OCCT handle (never released) or a bridge intermediate that
+/// must be released when the boolean ends (R04).
+enum BooleanOperand<'kernel> {
+    /// The handle belongs to the caller's `AutoKernel` namespace: `boolean_op` must not release it.
+    Owned(u64),
+    /// An intermediate created by the one-way bridge: released when the guard drops.
+    Bridged(BridgedHandle<'kernel>),
+}
+
+impl BooleanOperand<'_> {
+    fn handle(&self) -> u64 {
+        match self {
+            Self::Owned(handle) => *handle,
+            Self::Bridged(bridged) => bridged.handle(),
+        }
+    }
+}
+
 /// Ownership-aware router between [`HybridGeometryKernel`] and [`OcctKernel`].
 ///
 /// See the module documentation for the routing matrix, the one-way bridge and the handle
@@ -183,6 +256,80 @@ impl AutoKernel {
             BackendRef::Analytic(_) => BackendKind::Analytic,
             BackendRef::Occt(_) => BackendKind::Occt,
         })
+    }
+
+    /// Number of live solids in the OCCT backend's handle table.
+    ///
+    /// Diagnostic accessor only (contract D10 keeps both tables private). The R04 tests use it to
+    /// prove that `n` OCCT-first features on an analytic base leave exactly `n` live OCCT solids —
+    /// their results — and not `n` results plus `n` leaked bridge intermediates.
+    pub fn occt_live_handles(&self) -> usize {
+        self.occt.handle_count()
+    }
+
+    /// Starts a request under a wall-clock `budget` (R03).
+    ///
+    /// The returned `BudgetedRequest` owns the completed-step ledger and the deadline. Each step
+    /// closure receives the absolute deadline so it can call the matching deadline-aware method
+    /// ([`Self::apply_fillet_with_deadline`], [`Self::apply_chamfer_with_deadline`],
+    /// [`Self::apply_shell_with_deadline`], [`Self::boolean_op_with_deadline`]); every such method
+    /// passes the deadline down to `OcctKernel`'s stage checks.
+    ///
+    /// On a step failure — or when the budget runs out — the ledger keeps the handles of the steps
+    /// that already completed and carries the explicit reason; it never turns the request into a
+    /// bare `Err` that discards completed work (R02).
+    pub fn request(&self, budget: RequestBudget) -> BudgetedRequest {
+        BudgetedRequest::new(budget)
+    }
+
+    // ---- request-budget entry points (R03) ----------------------------------
+
+    /// [`GeometryKernelTrait::boolean_op`] with a request wall-clock `deadline` (R03).
+    pub fn boolean_op_with_deadline(
+        &self,
+        base_handle: u64,
+        tool_handle: u64,
+        op: ConstructiveOpKind,
+        feature_tag: &str,
+        deadline: Option<Instant>,
+    ) -> Result<u64, String> {
+        self.boolean_op_impl(base_handle, tool_handle, op, feature_tag, deadline)
+    }
+
+    /// [`GeometryKernelTrait::apply_fillet`] with a request wall-clock `deadline` (R03).
+    pub fn apply_fillet_with_deadline(
+        &self,
+        base_handle: u64,
+        selector: &SemanticSelectorContract,
+        radius_mm: f64,
+        feature_tag: &str,
+        deadline: Option<Instant>,
+    ) -> Result<(u64, Option<SelfHealingWarningContract>), String> {
+        self.apply_fillet_impl(base_handle, selector, radius_mm, feature_tag, deadline)
+    }
+
+    /// [`GeometryKernelTrait::apply_chamfer`] with a request wall-clock `deadline` (R03).
+    pub fn apply_chamfer_with_deadline(
+        &self,
+        base_handle: u64,
+        selector: &SemanticSelectorContract,
+        distance_mm: f64,
+        feature_tag: &str,
+        deadline: Option<Instant>,
+    ) -> Result<u64, String> {
+        self.apply_chamfer_impl(base_handle, selector, distance_mm, feature_tag, deadline)
+    }
+
+    /// [`GeometryKernelTrait::apply_shell`] with a request wall-clock `deadline` (R03).
+    pub fn apply_shell_with_deadline(
+        &self,
+        base_handle: u64,
+        open_faces: &SemanticSelectorContract,
+        thickness_mm: f64,
+        feature_tag: &str,
+        deadline: Option<Instant>,
+    ) -> Result<u64, String> {
+        self.apply_shell_impl(base_handle, open_faces, thickness_mm, feature_tag, deadline)
     }
 
     // ---- internal bookkeeping (contract D10) --------------------------------
@@ -267,14 +414,30 @@ impl AutoKernel {
     /// Bridge: analytic body → STEP bytes → `OcctKernel::read_step` (contract D9, one-way).
     ///
     /// `context` only decorates the error text. The reverse direction deliberately does not exist.
-    fn bridge_to_occt(&self, analytic_handle: u64, context: &str) -> Result<u64, String> {
+    ///
+    /// Returns a [`BridgedHandle`]: the intermediate OCCT solid is released when the guard drops
+    /// (R04). `deadline` is checked before the bridge pays for a STEP write/read (R03), and the
+    /// STEP reader itself is deadline-aware.
+    fn bridge_to_occt<'kernel>(
+        &'kernel self,
+        analytic_handle: u64,
+        context: &str,
+        deadline: Option<Instant>,
+    ) -> Result<BridgedHandle<'kernel>, String> {
+        // R03: refuse to start a bridge whose request budget is already spent.
+        check_deadline(deadline, context, "the analytic -> OCCT STEP bridge")?;
         let step_bytes = self
             .analytic
             .write_step(analytic_handle)
             .map_err(|error| format!("{context}: the analytic -> OCCT bridge failed while writing STEP: {error}"))?;
-        self.occt
-            .read_step(&step_bytes)
-            .map_err(|error| format!("{context}: the analytic -> OCCT bridge failed while reading STEP: {error}"))
+        let handle = self
+            .occt
+            .read_step_with_deadline(&step_bytes, deadline)
+            .map_err(|error| format!("{context}: the analytic -> OCCT bridge failed while reading STEP: {error}"))?;
+        Ok(BridgedHandle {
+            occt: &self.occt,
+            handle,
+        })
     }
 
     /// True when both operands describe the same geometry (equal volume and loose bbox).
@@ -310,6 +473,7 @@ impl AutoKernel {
         op: ConstructiveOpKind,
         feature_tag: &str,
         base_volume: f64,
+        deadline: Option<Instant>,
     ) -> Result<u64, String> {
         let fallback_reason = match self.analytic.boolean_op(base_analytic, tool_analytic, op, feature_tag) {
             Ok(result) => {
@@ -325,11 +489,12 @@ impl AutoKernel {
             Err(error) => FallbackReason::BackendError(error),
         };
         self.record("boolean_op", BackendKind::Analytic, BackendKind::Occt, fallback_reason);
-        let occt_base = self.bridge_to_occt(base_analytic, "boolean_op")?;
-        let occt_tool = self.bridge_to_occt(tool_analytic, "boolean_op")?;
+        // R04: both bridged operands are released when these guards drop, whichever `?` fires.
+        let occt_base = self.bridge_to_occt(base_analytic, "boolean_op", deadline)?;
+        let occt_tool = self.bridge_to_occt(tool_analytic, "boolean_op", deadline)?;
         let result = self
             .occt
-            .boolean_op(occt_base, occt_tool, op, feature_tag)
+            .boolean_op_with_deadline(occt_base.handle(), occt_tool.handle(), op, feature_tag, deadline)
             .map_err(|error| format!("boolean_op: the OCCT redo failed: {error}"))?;
         Ok(self.alloc(BackendRef::Occt(result), base_volume))
     }
@@ -345,9 +510,12 @@ impl AutoKernel {
         op: ConstructiveOpKind,
         feature_tag: &str,
         base_volume: f64,
+        deadline: Option<Instant>,
     ) -> Result<u64, String> {
+        // R04: an analytic operand is bridged and released when the boolean ends; a caller-owned
+        // OCCT operand is never released by this method.
         let occt_base = match base_ref {
-            BackendRef::Occt(handle) => handle,
+            BackendRef::Occt(handle) => BooleanOperand::Owned(handle),
             BackendRef::Analytic(handle) => {
                 self.record(
                     "boolean_op",
@@ -355,11 +523,11 @@ impl AutoKernel {
                     BackendKind::Occt,
                     FallbackReason::Unsupported,
                 );
-                self.bridge_to_occt(handle, "boolean_op")?
+                BooleanOperand::Bridged(self.bridge_to_occt(handle, "boolean_op", deadline)?)
             }
         };
         let occt_tool = match tool_ref {
-            BackendRef::Occt(handle) => handle,
+            BackendRef::Occt(handle) => BooleanOperand::Owned(handle),
             BackendRef::Analytic(handle) => {
                 self.record(
                     "boolean_op",
@@ -367,12 +535,12 @@ impl AutoKernel {
                     BackendKind::Occt,
                     FallbackReason::Unsupported,
                 );
-                self.bridge_to_occt(handle, "boolean_op")?
+                BooleanOperand::Bridged(self.bridge_to_occt(handle, "boolean_op", deadline)?)
             }
         };
         let result = self
             .occt
-            .boolean_op(occt_base, occt_tool, op, feature_tag)
+            .boolean_op_with_deadline(occt_base.handle(), occt_tool.handle(), op, feature_tag, deadline)
             .map_err(|error| format!("boolean_op: the OCCT backend failed: {error}"))?;
         Ok(self.alloc(BackendRef::Occt(result), base_volume))
     }
@@ -402,6 +570,207 @@ impl AutoKernel {
             Err(occt_error) => Err(format!(
                 "read_step failed on both backends: analytic: {analytic_error}; occt: {occt_error}"
             )),
+        }
+    }
+
+    // ---- request-budget internals (R03) -------------------------------------
+    //
+    // These are the trait bodies with one extra parameter: a caller's absolute request deadline.
+    // The trait methods below delegate with `None` (unchanged product semantics); the public
+    // `*_with_deadline` methods hand the deadline of a `BudgetedRequest` step in.
+
+    fn boolean_op_impl(
+        &self,
+        base_handle: u64,
+        tool_handle: u64,
+        op: ConstructiveOpKind,
+        feature_tag: &str,
+        deadline: Option<Instant>,
+    ) -> Result<u64, String> {
+        let base_ref = self.resolve(base_handle)?;
+        let tool_ref = self.resolve(tool_handle)?;
+
+        // Contract D3.3: de-duplicate *before* either backend sees the operands. union(a, a) is a
+        // legitimate request whose answer is `a`; OCCT's BOPAlgo rejects a repeated operand, so
+        // this router has to resolve it. Subtract/intersect are not covered by the contract rule
+        // and are left to the backends.
+        if op == ConstructiveOpKind::BooleanUnion && self.operands_are_duplicate(base_handle, tool_handle)? {
+            return Ok(base_handle);
+        }
+
+        // R03: BOPAlgo on two real bodies is a long stage; refuse it when the request is over budget.
+        check_deadline(deadline, "boolean_op", "the boolean operation")?;
+
+        let base_volume = self.volume_of(base_handle)?;
+        match (base_ref, tool_ref) {
+            (BackendRef::Analytic(base_analytic), BackendRef::Analytic(tool_analytic)) => {
+                self.boolean_both_analytic(base_analytic, tool_analytic, op, feature_tag, base_volume, deadline)
+            }
+            (base_ref, tool_ref) => self.boolean_with_occt(base_ref, tool_ref, op, feature_tag, base_volume, deadline),
+        }
+    }
+
+    fn apply_fillet_impl(
+        &self,
+        base_handle: u64,
+        selector: &SemanticSelectorContract,
+        radius_mm: f64,
+        feature_tag: &str,
+        deadline: Option<Instant>,
+    ) -> Result<(u64, Option<SelfHealingWarningContract>), String> {
+        let base_ref = self.resolve(base_handle)?;
+        let base_volume = self.volume_of(base_handle)?;
+        match base_ref {
+            // R2: an OCCT-owned base that fails is a failure. The analytic backend cannot replay an
+            // OCCT feature result, and the bridge is one-way (contract D9).
+            BackendRef::Occt(base_occt) => {
+                let (result, _warning) =
+                    self.occt
+                        .apply_fillet_with_deadline(base_occt, selector, radius_mm, feature_tag, deadline)?;
+                Ok((self.alloc(BackendRef::Occt(result), base_volume), None))
+            }
+            BackendRef::Analytic(base_analytic) => {
+                // Contract D16 #11: OCCT is the designated primary backend for a true rolling-ball
+                // fillet, so the analytic base is materialised on OCCT as part of the primary route
+                // (not a fallback: a clean fillet records nothing).
+                //
+                // R04: `bridged` releases the intermediate when it drops; the result does not depend
+                // on the input staying alive (OCCT shapes are reference-counted).
+                let bridged = self.bridge_to_occt(base_analytic, "apply_fillet", deadline)?;
+                match self
+                    .occt
+                    .apply_fillet_with_deadline(bridged.handle(), selector, radius_mm, feature_tag, deadline)
+                {
+                    Ok((result, _warning)) => {
+                        // Contract D15.1: an OCCT success never carries a self-healing warning.
+                        drop(bridged);
+                        Ok((self.alloc(BackendRef::Occt(result), base_volume), None))
+                    }
+                    Err(occt_error) => {
+                        // Contract D15.2: only now (analytic base, OCCT failed) may the analytic
+                        // self-healing run; its `Some(warning)` is passed through untouched and the
+                        // switch is recorded as a BackendError (contract D15.2 / D16 #11).
+                        self.record(
+                            "apply_fillet",
+                            BackendKind::Occt,
+                            BackendKind::Analytic,
+                            FallbackReason::BackendError(occt_error),
+                        );
+                        let (result, warning) =
+                            self.analytic
+                                .apply_fillet(base_analytic, selector, radius_mm, feature_tag)?;
+                        if self.analytic_result_is_unchanged(base_analytic, result)? {
+                            return Err(
+                                "apply_fillet: the analytic fallback changed nothing (empty selection or no                                  machinable edge); refusing to report it as a successful fillet (contract D15.5)"
+                                    .to_string(),
+                            );
+                        }
+                        Ok((self.alloc(BackendRef::Analytic(result), base_volume), warning))
+                    }
+                }
+            }
+        }
+    }
+
+    fn apply_chamfer_impl(
+        &self,
+        base_handle: u64,
+        selector: &SemanticSelectorContract,
+        distance_mm: f64,
+        feature_tag: &str,
+        deadline: Option<Instant>,
+    ) -> Result<u64, String> {
+        let base_ref = self.resolve(base_handle)?;
+        let base_volume = self.volume_of(base_handle)?;
+        match base_ref {
+            BackendRef::Occt(base_occt) => {
+                let result =
+                    self.occt
+                        .apply_chamfer_with_deadline(base_occt, selector, distance_mm, feature_tag, deadline)?;
+                Ok(self.alloc(BackendRef::Occt(result), base_volume))
+            }
+            BackendRef::Analytic(base_analytic) => {
+                let bridged = self.bridge_to_occt(base_analytic, "apply_chamfer", deadline)?;
+                // Contract D15.4 / D16 #12: the analytic chamfer silently clamps an over-large
+                // distance (`min(max_safe * 0.95)`) and cannot report it (`Result<u64, String>` has
+                // no warning channel), so falling back would be a silent degradation. The OCCT
+                // error is passed through untouched.
+                let result = self.occt.apply_chamfer_with_deadline(
+                    bridged.handle(),
+                    selector,
+                    distance_mm,
+                    feature_tag,
+                    deadline,
+                )?;
+                drop(bridged);
+                Ok(self.alloc(BackendRef::Occt(result), base_volume))
+            }
+        }
+    }
+    fn apply_shell_impl(
+        &self,
+        base_handle: u64,
+        open_faces: &SemanticSelectorContract,
+        thickness_mm: f64,
+        feature_tag: &str,
+        deadline: Option<Instant>,
+    ) -> Result<u64, String> {
+        let base_ref = self.resolve(base_handle)?;
+        let base_volume = self.volume_of(base_handle)?;
+        match base_ref {
+            BackendRef::Occt(base_occt) => {
+                let result =
+                    self.occt
+                        .apply_shell_with_deadline(base_occt, open_faces, thickness_mm, feature_tag, deadline)?;
+                Ok(self.alloc(BackendRef::Occt(result), base_volume))
+            }
+            BackendRef::Analytic(base_analytic) => {
+                // R04: the bridge intermediate is released when `bridged` drops, on every path.
+                let bridged = self.bridge_to_occt(base_analytic, "apply_shell", deadline)?;
+                match self.occt.apply_shell_with_deadline(
+                    bridged.handle(),
+                    open_faces,
+                    thickness_mm,
+                    feature_tag,
+                    deadline,
+                ) {
+                    Ok(result) => {
+                        drop(bridged);
+                        Ok(self.alloc(BackendRef::Occt(result), base_volume))
+                    }
+                    Err(occt_error) => {
+                        // A *deterministic geometry precondition* is not a backend limitation: if
+                        // the request itself is impossible (e.g. an inward shell thicker than half
+                        // the body), the analytic backend cannot satisfy it either — it only
+                        // answers with a more misleading message ("thickness must be > 0.05 mm" for
+                        // a request that is too *large*). OCCT reports exactly that case with a
+                        // stable `apply_shell: impossible thickness: ` prefix, so surface it
+                        // directly instead of degrading. A plain "changed nothing" answer is a
+                        // different diagnosis and still falls back (contract D16 #13).
+                        if occt_error.starts_with("apply_shell: impossible thickness: ") {
+                            return Err(occt_error);
+                        }
+                        // Contract D16 #13: record the degradation before trying the analytic
+                        // shell; an unchanged analytic result is an error, never `Ok(base)`.
+                        self.record(
+                            "apply_shell",
+                            BackendKind::Occt,
+                            BackendKind::Analytic,
+                            FallbackReason::DegradedResult(occt_error),
+                        );
+                        let result = self
+                            .analytic
+                            .apply_shell(base_analytic, open_faces, thickness_mm, feature_tag)?;
+                        if self.analytic_result_is_unchanged(base_analytic, result)? {
+                            return Err(
+                                "apply_shell: the analytic fallback changed nothing (empty selection or a                                  collapsed offset); refusing to report it as a successful shell (contract D15.5)"
+                                    .to_string(),
+                            );
+                        }
+                        Ok(self.alloc(BackendRef::Analytic(result), base_volume))
+                    }
+                }
+            }
         }
     }
 }
@@ -492,24 +861,7 @@ impl GeometryKernelTrait for AutoKernel {
         op: ConstructiveOpKind,
         feature_tag: &str,
     ) -> Result<u64, String> {
-        let base_ref = self.resolve(base_handle)?;
-        let tool_ref = self.resolve(tool_handle)?;
-
-        // Contract D3.3: de-duplicate *before* either backend sees the operands. union(a, a) is a
-        // legitimate request whose answer is `a`; OCCT's BOPAlgo rejects a repeated operand, so
-        // this router has to resolve it. Subtract/intersect are not covered by the contract rule
-        // and are left to the backends.
-        if op == ConstructiveOpKind::BooleanUnion && self.operands_are_duplicate(base_handle, tool_handle)? {
-            return Ok(base_handle);
-        }
-
-        let base_volume = self.volume_of(base_handle)?;
-        match (base_ref, tool_ref) {
-            (BackendRef::Analytic(base_analytic), BackendRef::Analytic(tool_analytic)) => {
-                self.boolean_both_analytic(base_analytic, tool_analytic, op, feature_tag, base_volume)
-            }
-            (base_ref, tool_ref) => self.boolean_with_occt(base_ref, tool_ref, op, feature_tag, base_volume),
-        }
+        self.boolean_op_impl(base_handle, tool_handle, op, feature_tag, None)
     }
 
     // ---- row 11: apply_fillet — OCCT first, analytic self-healing as a recorded fallback ----
@@ -521,50 +873,7 @@ impl GeometryKernelTrait for AutoKernel {
         radius_mm: f64,
         feature_tag: &str,
     ) -> Result<(u64, Option<SelfHealingWarningContract>), String> {
-        let base_ref = self.resolve(base_handle)?;
-        let base_volume = self.volume_of(base_handle)?;
-        match base_ref {
-            // R2: an OCCT-owned base that fails is a failure. The analytic backend cannot replay an
-            // OCCT feature result, and the bridge is one-way (contract D9).
-            BackendRef::Occt(base_occt) => {
-                let (result, _warning) = self.occt.apply_fillet(base_occt, selector, radius_mm, feature_tag)?;
-                Ok((self.alloc(BackendRef::Occt(result), base_volume), None))
-            }
-            BackendRef::Analytic(base_analytic) => {
-                // Contract D16 #11: OCCT is the designated primary backend for a true rolling-ball
-                // fillet, so the analytic base is materialised on OCCT as part of the primary route
-                // (not a fallback: a clean fillet records nothing).
-                let bridged = self.bridge_to_occt(base_analytic, "apply_fillet")?;
-                match self.occt.apply_fillet(bridged, selector, radius_mm, feature_tag) {
-                    Ok((result, _warning)) => {
-                        // Contract D15.1: an OCCT success never carries a self-healing warning.
-                        Ok((self.alloc(BackendRef::Occt(result), base_volume), None))
-                    }
-                    Err(occt_error) => {
-                        // Contract D15.2: only now (analytic base, OCCT failed) may the analytic
-                        // self-healing run; its `Some(warning)` is passed through untouched and the
-                        // switch is recorded as a BackendError (contract D15.2 / D16 #11).
-                        self.record(
-                            "apply_fillet",
-                            BackendKind::Occt,
-                            BackendKind::Analytic,
-                            FallbackReason::BackendError(occt_error),
-                        );
-                        let (result, warning) =
-                            self.analytic
-                                .apply_fillet(base_analytic, selector, radius_mm, feature_tag)?;
-                        if self.analytic_result_is_unchanged(base_analytic, result)? {
-                            return Err(
-                                "apply_fillet: the analytic fallback changed nothing (empty selection or no \
-                                 machinable edge); refusing to report it as a successful fillet (contract D15.5)"
-                                    .to_string(),
-                            );
-                        }
-                        Ok((self.alloc(BackendRef::Analytic(result), base_volume), warning))
-                    }
-                }
-            }
-        }
+        self.apply_fillet_impl(base_handle, selector, radius_mm, feature_tag, None)
     }
 
     // ---- row 12: apply_chamfer — OCCT first, deliberately no fallback ----------------
@@ -576,23 +885,7 @@ impl GeometryKernelTrait for AutoKernel {
         distance_mm: f64,
         feature_tag: &str,
     ) -> Result<u64, String> {
-        let base_ref = self.resolve(base_handle)?;
-        let base_volume = self.volume_of(base_handle)?;
-        match base_ref {
-            BackendRef::Occt(base_occt) => {
-                let result = self.occt.apply_chamfer(base_occt, selector, distance_mm, feature_tag)?;
-                Ok(self.alloc(BackendRef::Occt(result), base_volume))
-            }
-            BackendRef::Analytic(base_analytic) => {
-                let bridged = self.bridge_to_occt(base_analytic, "apply_chamfer")?;
-                // Contract D15.4 / D16 #12: the analytic chamfer silently clamps an over-large
-                // distance (`min(max_safe * 0.95)`) and cannot report it (`Result<u64, String>` has
-                // no warning channel), so falling back would be a silent degradation. The OCCT
-                // error is passed through untouched.
-                let result = self.occt.apply_chamfer(bridged, selector, distance_mm, feature_tag)?;
-                Ok(self.alloc(BackendRef::Occt(result), base_volume))
-            }
-        }
+        self.apply_chamfer_impl(base_handle, selector, distance_mm, feature_tag, None)
     }
 
     // ---- row 6-8: analytic-only, no handle operand -----------------------------------
@@ -704,54 +997,7 @@ impl GeometryKernelTrait for AutoKernel {
         thickness_mm: f64,
         feature_tag: &str,
     ) -> Result<u64, String> {
-        let base_ref = self.resolve(base_handle)?;
-        let base_volume = self.volume_of(base_handle)?;
-        match base_ref {
-            BackendRef::Occt(base_occt) => {
-                let result = self
-                    .occt
-                    .apply_shell(base_occt, open_faces, thickness_mm, feature_tag)?;
-                Ok(self.alloc(BackendRef::Occt(result), base_volume))
-            }
-            BackendRef::Analytic(base_analytic) => {
-                let bridged = self.bridge_to_occt(base_analytic, "apply_shell")?;
-                match self.occt.apply_shell(bridged, open_faces, thickness_mm, feature_tag) {
-                    Ok(result) => Ok(self.alloc(BackendRef::Occt(result), base_volume)),
-                    Err(occt_error) => {
-                        // A *deterministic geometry precondition* is not a backend limitation: if
-                        // the request itself is impossible (e.g. an inward shell thicker than half
-                        // the body), the analytic backend cannot satisfy it either — it only
-                        // answers with a more misleading message ("thickness must be > 0.05 mm" for
-                        // a request that is too *large*). OCCT reports exactly that case with a
-                        // stable `apply_shell: impossible thickness: ` prefix, so surface it
-                        // directly instead of degrading. A plain "changed nothing" answer is a
-                        // different diagnosis and still falls back (contract D16 #13).
-                        if occt_error.starts_with("apply_shell: impossible thickness: ") {
-                            return Err(occt_error);
-                        }
-                        // Contract D16 #13: record the degradation before trying the analytic
-                        // shell; an unchanged analytic result is an error, never `Ok(base)`.
-                        self.record(
-                            "apply_shell",
-                            BackendKind::Occt,
-                            BackendKind::Analytic,
-                            FallbackReason::DegradedResult(occt_error),
-                        );
-                        let result = self
-                            .analytic
-                            .apply_shell(base_analytic, open_faces, thickness_mm, feature_tag)?;
-                        if self.analytic_result_is_unchanged(base_analytic, result)? {
-                            return Err(
-                                "apply_shell: the analytic fallback changed nothing (empty selection or a \
-                                 collapsed offset); refusing to report it as a successful shell (contract D15.5)"
-                                    .to_string(),
-                            );
-                        }
-                        Ok(self.alloc(BackendRef::Analytic(result), base_volume))
-                    }
-                }
-            }
-        }
+        self.apply_shell_impl(base_handle, open_faces, thickness_mm, feature_tag, None)
     }
 
     // ---- row 14-19: follow the handle ------------------------------------------------
@@ -834,5 +1080,58 @@ impl GeometryKernelTrait for AutoKernel {
 
     fn read_step(&self, bytes: &[u8]) -> Result<u64, String> {
         self.read_step_analytic_first(bytes)
+    }
+}
+
+// ============================================================================
+// Contract v3 D10 clarification — `AutoKernel`'s read-only diagnostic surface
+// ============================================================================
+
+/// The **only** sanctioned way to look into the private handle map (contract D10 v3).
+///
+/// The v3 clarification allows exactly three `&self` diagnostics and freezes four invariants:
+///
+/// 1. **Read-only** — none of the three inserts/removes/rewrites a handle, the `next_id` counter,
+///    the recorded pre-operation volumes or the fallback log, and none appends a [`FallbackRecord`].
+/// 2. **Scoped analytic reads** — `with_analytic_solid` runs the closure while it holds the
+///    analytic table entry (an `Arc<StoredSolidState>` clone, so no kernel lock stays held while
+///    user code runs); the closure cannot leak a borrow because the generic `R` has no lifetime
+///    tie to the argument.
+/// 3. **Never approximate an OCCT handle** — an OCCT-owned handle has no analytic representation
+///    (the bridge is one-way, contract D9), so it answers `None` and the closure does **not** run.
+///    `None` means "this handle has no analytic representation", not "empty geometry".
+/// 4. **`&self` only** — `AutoKernel` grows no other public accessor that exposes the handle map.
+///    [`AutoKernel::occt_live_handles`] returns a **count**, never a handle, and exists only so the
+///    R04 tests can pin bridge convergence; it does not expose the map.
+///
+/// The concrete instantiations are fixed by the contract: `Backend = BackendKind`,
+/// `FallbackRecord = FallbackRecord` (contract D2) and `AnalyticSolid = BRepSolid`.
+impl KernelReadOnlyDiagnostics for AutoKernel {
+    type Backend = crate::auto_kernel::BackendKind;
+    type FallbackRecord = crate::auto_kernel::FallbackRecord;
+    type AnalyticSolid = BRepSolid;
+
+    fn fallbacks(&self) -> Vec<Self::FallbackRecord> {
+        // Inherent method, not this trait method (would recurse).
+        AutoKernel::fallbacks(self)
+    }
+
+    fn backend_of(&self, handle: u64) -> Option<Self::Backend> {
+        AutoKernel::backend_of(self, handle)
+    }
+
+    fn with_analytic_solid<R>(&self, handle: u64, f: impl FnOnce(&Self::AnalyticSolid) -> R) -> Option<R> {
+        // D10 v3 invariant 1: a read of the private map, no allocation and no routing side effect.
+        let reference = *self.handles().get(&handle)?;
+        match reference {
+            // D10 v3 invariant 3: an OCCT-owned handle must answer `None` *without running `f`*.
+            BackendRef::Occt(_) => None,
+            // `get_solid` hands back an `Arc<StoredSolidState>` clone, so the reference handed to
+            // `f` cannot outlive the closure (invariant 2) and no kernel lock is held across `f`.
+            BackendRef::Analytic(analytic) => {
+                let state = self.analytic.get_solid(analytic).ok()?;
+                Some(f(&state.solid))
+            }
+        }
     }
 }

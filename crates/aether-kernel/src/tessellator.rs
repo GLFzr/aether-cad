@@ -182,6 +182,15 @@ impl HybridGeometryKernel {
 
 impl GeometryKernelTrait for HybridGeometryKernel {
     fn create_box(&self, dx: f64, dy: f64, dz: f64, feature_tag: &str) -> Result<u64, String> {
+        // S15: a non-positive extent would build a degenerate or negative-volume solid.
+        // `make_box_brep` is infallible, so the guard belongs here, on the public trait
+        // entry point that every direct kernel caller goes through.
+        if !dx.is_finite() || !dy.is_finite() || !dz.is_finite() || dx <= 0.0 || dy <= 0.0 || dz <= 0.0 {
+            return Err(format!(
+                "create_box: extents must be finite and positive, got ({dx}, {dy}, {dz}); \
+                 a non-positive extent would build a degenerate or negative-volume solid"
+            ));
+        }
         let t0 = Instant::now();
         let solid = make_box_brep(dx, dy, dz, feature_tag);
         Ok(self.alloc_solid(StoredSolidState {
@@ -201,6 +210,29 @@ impl GeometryKernelTrait for HybridGeometryKernel {
         axis: [f64; 3],
         feature_tag: &str,
     ) -> Result<u64, String> {
+        // S15: a non-positive radius/height would build a degenerate or negative-volume solid.
+        // The OCCT backend documents a signed height there (negative = shaft points the other way),
+        // but the analytic backend has no such direction convention: `make_cylinder_brep` with a
+        // negative height produced a watertight solid whose signed volume is negative (silent
+        // wrong part). It is therefore refused here, consistently with `create_box`. DSL callers
+        // are additionally guarded by the evaluator's `positive_dimension` check.
+        if !radius.is_finite() || radius <= 0.0 {
+            return Err(format!(
+                "create_cylinder: radius must be a finite positive dimension, got {radius}"
+            ));
+        }
+        if !height.is_finite() || height <= 0.0 {
+            return Err(format!(
+                "create_cylinder: height must be a finite positive dimension, got {height}; \
+                 the analytic backend has no reverse-direction convention, so a negative height \
+                 would build a negative-volume solid"
+            ));
+        }
+        if !center.iter().all(|c| c.is_finite()) || !axis.iter().all(|c| c.is_finite()) {
+            return Err(format!(
+                "create_cylinder: centre {center:?} / axis {axis:?} must be finite"
+            ));
+        }
         let t0 = Instant::now();
         let solid = make_cylinder_brep(radius, height, center, axis, feature_tag);
         Ok(self.alloc_solid(StoredSolidState {
@@ -221,6 +253,12 @@ impl GeometryKernelTrait for HybridGeometryKernel {
         draft_deg: f64,
         feature_tag: &str,
     ) -> Result<u64, String> {
+        // S15: a zero/negative extrusion distance would build an inverted or empty solid.
+        if !distance.is_finite() || distance <= 0.0 {
+            return Err(format!(
+                "extrude_polygon: distance must be a finite positive dimension, got {distance}"
+            ));
+        }
         let t0 = Instant::now();
         let mut solid = extrude_polygon_brep(pts_2d, plane_origin, plane_normal, distance, draft_deg, feature_tag)?;
         if let Ok(exact) = extrude_polygon_exact(pts_2d, plane_origin, plane_normal, distance, draft_deg, feature_tag) {

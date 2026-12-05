@@ -15,9 +15,14 @@ use aether_lang::evaluator::IncrementalDagEvaluator;
 use aether_lang::parser::parse_aether_module;
 
 /// Stable rebuild volume of the audited bracket decompilation after the deterministic ordering
-/// fix; the same model produced 718,036.47 and 722,196.91 run-to-run before the fix (the value now
-/// reproduces the audit's 718,036.47 mm^3 exactly).
-const STABLE_BRACKET_REBUILD_VOLUME_MM3: f64 = 718_036.466_879;
+/// fix, on the post-WP-S3 merged kernel (the convexity fix makes the bracket's closed pocket
+/// recognisable, so the emitted DSL additionally subtracts the 60x40x10 mm pocket tool).
+///
+/// History: on the pre-WP-S3 kernel the same model fluctuated between 718,036.47 and
+/// 722,196.91 mm^3 run-to-run (HashMap iteration order picked which duplicate `hole_diam_1`
+/// declaration won) and the pocket was not recognised at all; both changes are recorded in
+/// docs/evidence/baseline_changes/ledger.jsonl (WP-S10 entries).
+const STABLE_BRACKET_REBUILD_VOLUME_MM3: f64 = 694_036.466_879;
 
 fn evaluate_source(source: &str) -> ConstructiveStepSnapshot {
     let ast = parse_aether_module(source).expect("model parses");
@@ -71,9 +76,9 @@ fn decompiler_output_is_byte_identical_across_runs() {
         "the deterministic ordering must not silently drop the duplicate evidence"
     );
 
-    // Before the fix this volume alternated between 718,036.47 and 722,196.91 across processes.
-    // Sorted key order makes the same duplicate declaration win every time, so the silent-overwrite
-    // rebuild volume is now a stable, pinnable value.
+    // Before the ordering fix this volume flipped between two values across processes (on the
+    // pre-merge kernel: 718,036.47 / 722,196.91 mm^3). Sorted key order makes the same duplicate
+    // declaration win every time, so the silent-overwrite rebuild volume is a stable pinned value.
     let rebuild_volume = reconstruct_volume(&runs[0]).expect("the emitted DSL still evaluates");
     println!(
         "deterministic bracket rebuild volume = {rebuild_volume:.6} mm^3 (source {:.6} mm^3, error {:+.4}%)",

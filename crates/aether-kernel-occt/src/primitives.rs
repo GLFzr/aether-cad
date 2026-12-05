@@ -12,14 +12,14 @@ use crate::OcctKernel;
 ///
 /// This mirrors the analytic kernel (`make_box_brep` builds `[0, dx] × [0, dy] × [0, dz]`).
 pub(crate) fn create_box(kernel: &OcctKernel, dx: f64, dy: f64, dz: f64) -> Result<u64, String> {
-    if !dx.is_finite() || !dy.is_finite() || !dz.is_finite() {
-        return Err(format!("create_box: extents must be finite, got ({dx}, {dy}, {dz})"));
-    }
-    if dx == 0.0 || dy == 0.0 || dz == 0.0 {
-        // `BRepPrimAPI_MakeBox` raises on a zero extent, which would abort the process through
-        // the FFI boundary; refuse it here instead of risking a crash.
+    // S15: a non-positive extent builds a degenerate or negative-volume solid. `Solid::cube`
+    // accepts a negative extent (it just extrudes the other way) and `BRepPrimAPI_MakeBox`
+    // raises on a zero extent, which would abort the process through the FFI boundary — so
+    // both are refused here, before OCCT is called.
+    if !dx.is_finite() || !dy.is_finite() || !dz.is_finite() || dx <= 0.0 || dy <= 0.0 || dz <= 0.0 {
         return Err(format!(
-            "create_box: extents must be non-zero (OCCT raises on a degenerate box), got ({dx}, {dy}, {dz})"
+            "create_box: extents must be finite and positive, got ({dx}, {dy}, {dz}); \
+             a non-positive extent would build a degenerate or negative-volume solid"
         ));
     }
     let solid = Solid::cube(DVec3::ZERO, DVec3::new(dx, dy, dz));

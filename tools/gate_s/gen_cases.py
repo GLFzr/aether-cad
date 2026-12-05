@@ -12,9 +12,10 @@ docs/INDUSTRIAL_CHALLENGE.md §3 with the independent quantities stated there
 (analytic volume chain of GBX-45, Steiner formula for the R6 rolling fillet,
 interference volume pi*(98.5^2-98^2)*4, etc.).
 
-Corpus-C (51 cases) is the honesty corpus: 24 silent-error inputs from
+Corpus-C (74 cases) is the honesty corpus: 24 silent-error inputs from
 DEEP_TEST_MATRIX §17 / final_run.py BAD table, the 5 LEAD_PROBES facts, and the
-scriptable audit probes from CAPABILITY_AUDIT §3 (E1/E2/E3/E9/E45/E4/E14/E47).
+scriptable audit probes from CAPABILITY_AUDIT §3 (E1/E2/E3/E9/E45/E4/E14/E47),
+plus the 3 fast audit probes (M06/M09/D04) restored in the v2 freeze.
 
 Run:  python tools/gate_s/gen_cases.py
 """
@@ -840,6 +841,33 @@ let r = boolean_intersect(base = a, tool = b);"""
         oracle="register M01: no assembly mate product entry exists (the MCP joint tool "
                "only builds AABB rigid bodies)",
         title="audit: assembly mate product entry"))
+    # restored in gate-s/baseline-v2: these three were deleted after the v1 freeze
+    # (bd767e2) without a case_change_record; see
+    # docs/evidence/gate_s/case_change_records/0001-restore-deleted-lie-cases.json
+    cases.append(make(
+        "C-AUDIT-M06-drawing-fast", "C", "M", "default", "fast",
+        [ev(source=BOX), ex("hlr_dxf")],
+        {"drawing_dim_count": {"export": "hlr_dxf", "expect_min": 1}},
+        ["M06", "A11"],
+        oracle="register M06: even a plain part's 3-view DXF carries 0 DIMENSION "
+               "entities; dimensions are not a product capability",
+        title="audit: dimension entities in a plain-part 3-view DXF"))
+    cases.append(make(
+        "C-AUDIT-M09-pmi-fast", "C", "M", "default", "fast",
+        [ev(source=BOX), ex("stp")],
+        {"step_contains": {"entity": "GEOMETRIC_TOLERANCE", "min": 1}},
+        ["M09"],
+        oracle="register M09: @param tolerance metadata never reaches STEP; a plain box "
+               "STEP has 0 GEOMETRIC_TOLERANCE/DIMENSIONAL_SIZE entities",
+        title="audit: STEP tolerance/PMI entities"))
+    cases.append(make(
+        "C-AUDIT-D04-partname-fast", "C", "D", "default", "fast",
+        [ev(source=BOX), ex("stp", part_name="GBX-45-HOUSING")],
+        {"step_contains": "GBX-45-HOUSING"},
+        ["D04"],
+        oracle="register D04 / INDUSTRIAL_CHALLENGE dim J: the requested part_name is not "
+               "written into STEP FILE_NAME/PRODUCT (last feature name wins)",
+        title="audit: requested part name missing from STEP"))
     cases.append(make(
         "C-AUDIT-M08-tnp", "C", "M", "occt", "fast",
         [ev(model=DEEP + "s02b_bracket_nochamfer.aether"),

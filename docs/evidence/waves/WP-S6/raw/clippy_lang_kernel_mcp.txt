@@ -1,0 +1,4 @@
+    Checking aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-S6\crates\aether-decompiler)
+    Checking aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-S6\crates\aether-mcp)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.21s
+CLIPPY_EXIT=0

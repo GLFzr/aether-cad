@@ -116,16 +116,12 @@ let htc180_base_a = boolean_subtract(base = b_core, tool = b_groove)
 // =============================================================================
 
 @param(group = "Assembly", min = 28mm, max = 32mm) param base_z = 30.2mm;
-@param(group = "Envelope", min = 120mm, max = 240mm) param width  = 180.0mm;
-@param(group = "Envelope", min = 70mm,  max = 160mm) param depth  = 110.0mm;
 @param(group = "Envelope", min = 5mm,   max = 16mm)  param cover_h = 8.0mm;
-@param(group = "Wall",     min = 1.5mm, max = 5mm)   param wall   = 3.0mm;
 @param(group = "Wall",     min = 1.2mm, max = 4mm)   param top_t  = 2.5mm;
-@param(group = "Mould",    min = 0.0,   max = 4.0)   param draft_deg = 1.5;
 @param(group = "Screw",    min = 2.6mm, max = 5mm)   param screw_clear_d = 3.4mm;
 @param(group = "Screw",    min = 4.5mm, max = 9mm)   param cbore_d = 6.4mm;
 @param(group = "Screw",    min = 0.8mm, max = 3mm)   param cbore_t = 1.6mm;
-@param(group = "Lip",      min = 2mm,   max = 6mm)   param lip_inset = 1.0mm;
+@param(group = "Lip",      min = 1mm,   max = 6mm)   param lip_inset = 1.0mm;
 @param(group = "Lip",      min = 0.8mm, max = 3mm)   param lip_t     = 1.8mm;
 @param(group = "Lip",      min = 1mm,   max = 4mm)   param lip_h     = 2.6mm;
 @param(group = "Window",   min = 40mm,  max = 160mm) param win_w = 90.0mm;

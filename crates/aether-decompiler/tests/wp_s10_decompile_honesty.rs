@@ -52,8 +52,11 @@ fn reconstruct_volume(dsl: &str) -> Result<f64, String> {
 }
 
 fn shaft_snapshot() -> ConstructiveStepSnapshot {
-    // DEEP_TEST N8 used the exact-volume reference shaft; its audited round trip is 183,732.39 mm³
-    // against 123,344.08 mm³ (+48.9 %), which is what the lossy assertion below pins.
+    // DEEP_TEST N8 used the exact-volume reference shaft (183,732.39 mm³ vs 123,344.08 mm³,
+    // +48.9 % on the pre-WP-S3 kernel). After WP-S3 fixed the exact-boolean convexity labels the
+    // same snapshot now additionally recognises the keyway as a RectangularPocket, so the honest
+    // reconstruction is 183,092.39 mm³ (+48.4404 %); the shift is recorded in
+    // docs/evidence/baseline_changes/ledger.jsonl (WP-S10 entry).
     evaluate_source(include_str!(
         "../../../docs/evidence/deep_test/models/s01b_shaft_ref.aether"
     ))
@@ -111,17 +114,17 @@ fn decompile_reports_lossy_with_error() {
     );
     assert!(
         report.volume_error_percent > 40.0,
-        "the audited DEEP_TEST N8 shaft case is a ~+48.9% reconstruction, got {:+.6}%",
+        "the audited DEEP_TEST N8 shaft case is a ~+48.4% reconstruction after the WP-S3 merge, got {:+.6}%",
         report.volume_error_percent
     );
     assert!(
-        (report.volume_error_percent - 48.9592).abs() < 1.0,
-        "the audited DEEP_TEST N8 shaft case rebuilds at +48.9%, got {:+.6}%",
+        (report.volume_error_percent - 48.4404).abs() < 1.0,
+        "the audited DEEP_TEST N8 shaft case rebuilds at +48.4404% on the merged kernel, got {:+.6}%",
         report.volume_error_percent
     );
     assert!(
-        (report.reconstructed_volume_mm3 - 183_732.39).abs() / 183_732.39 < 0.005,
-        "the audited N8 shaft rebuild volume is 183,732.39 mm^3, got {:.3} mm^3",
+        (report.reconstructed_volume_mm3 - 183_092.39).abs() / 183_092.39 < 0.005,
+        "the merged-kernel shaft rebuild volume is 183,092.39 mm^3, got {:.3} mm^3",
         report.reconstructed_volume_mm3
     );
     assert!(
@@ -281,5 +284,111 @@ fn unverifiable_reconstruction_is_refused() {
             );
         }
         other => panic!("expected an unverifiable error, got {other:?}"),
+    }
+}
+
+#[test]
+fn pocket_features_emit_supported_dsl() {
+    // Merge regression (WP-S3 x WP-S10): the exact-boolean convexity fix makes the shaft keyway
+    // recognisable as a RectangularPocket. The generator used to emit `|> pocket(...)`, an
+    // operation `aether-lang` rejects as "Unsupported AetherScript pipeline operation 'pocket'",
+    // so every pocket-bearing part became unverifiable instead of honestly lossy. The pocket must
+    // now be emitted as a supported extruded tool + boolean_subtract and the round trip must be
+    // measured.
+    let snapshot = evaluate_source(include_str!("../../../docs/evidence/deep_test/models/s01_shaft.aether"));
+    let report = decompile_snapshot_verified("shaft", &snapshot, reconstruct_volume)
+        .expect("a part with a recognised pocket must decompile and re-evaluate");
+    println!(
+        "pocket-bearing shaft round trip: source = {:.3} mm^3, reconstructed = {:.3} mm^3, error = {:+.4}%, lossy = {}",
+        report.source_volume_mm3, report.reconstructed_volume_mm3, report.volume_error_percent, report.lossy
+    );
+    assert!(
+        report.dsl.contains("boolean_subtract(tool = pocket_tool_1)"),
+        "the pocket must be emitted as an evaluable boolean_subtract tool: {}",
+        report.dsl
+    );
+    assert!(
+        !report.dsl.contains("|> pocket("),
+        "the unevaluable `pocket(...)` operation must never be emitted again: {}",
+        report.dsl
+    );
+    assert!(
+        report.lossy,
+        "the pocket-bearing shaft round trip is still far from exact and must be labelled lossy"
+    );
+    assert!(
+        report.reconstructed_volume_mm3.is_finite() && report.reconstructed_volume_mm3 > 0.0,
+        "the reconstructed volume must be a real measured number, got {}",
+        report.reconstructed_volume_mm3
+    );
+}
+
+#[test]
+fn undecidable_source_or_reconstruction_is_not_reported_as_exact() {
+    // Review follow-up (P3): an unusable source/reconstructed volume must be UNKNOWN
+    // (Unverifiable), never an artificial `lossy: false` ("exact rebuild").
+    let snapshot = evaluate_source("let block = box(dx = 100.0mm, dy = 80.0mm, dz = 20.0mm);");
+    let decompilation = decompile_snapshot("block", &snapshot).expect("the box decompiles cleanly");
+
+    // Boundary 1: reconstructed = 0 against a positive source volume is decidable and is an
+    // extreme loss (-100%), not an exact rebuild.
+    let zero_rebuild = decompilation
+        .assess_reconstruction(0.0)
+        .expect("a zero-volume reconstruction is decidable");
+    assert!(
+        zero_rebuild.lossy,
+        "a -100% rebuild must be lossy, got lossy={} ({:+.6}%)",
+        zero_rebuild.lossy, zero_rebuild.volume_error_percent
+    );
+    assert!(
+        (zero_rebuild.volume_error_percent + 100.0).abs() < 1e-12,
+        "the zero-volume reconstruction error must be exactly -100%, got {:+.6}%",
+        zero_rebuild.volume_error_percent
+    );
+
+    // Boundary 2: source = 0 is undecidable -> Unverifiable, not lossy:false.
+    let mut zero_source = decompilation.clone();
+    zero_source.source_volume_mm3 = 0.0;
+    match zero_source.assess_reconstruction(0.0) {
+        Err(DecompileError::Unverifiable { reason }) => assert!(
+            reason.contains("source volume"),
+            "the reason must name the unusable source volume: {reason}"
+        ),
+        other => panic!("source volume = 0 must be undecidable, got {other:?}"),
+    }
+
+    // Boundary 3: source = NaN is undecidable -> Unverifiable, not lossy:false.
+    let mut nan_source = decompilation.clone();
+    nan_source.source_volume_mm3 = f64::NAN;
+    match nan_source.assess_reconstruction(1.0) {
+        Err(DecompileError::Unverifiable { reason }) => assert!(
+            reason.contains("source volume"),
+            "the reason must name the unusable source volume: {reason}"
+        ),
+        other => panic!("source volume = NaN must be undecidable, got {other:?}"),
+    }
+
+    // Boundary 4: a non-finite / negative reconstructed volume is undecidable too.
+    for bad_reconstruction in [f64::NAN, f64::INFINITY, -1.0] {
+        match decompilation.assess_reconstruction(bad_reconstruction) {
+            Err(DecompileError::Unverifiable { reason }) => assert!(
+                reason.contains("reconstructed volume"),
+                "the reason must name the unusable reconstructed volume: {reason}"
+            ),
+            other => panic!("reconstructed volume = {bad_reconstruction} must be undecidable, got {other:?}"),
+        }
+    }
+
+    // Product path: a degenerate snapshot with volume 0 must be refused, not certified exact.
+    let mut degenerate = snapshot.clone();
+    degenerate.volume_after_mm3 = 0.0;
+    let error = decompile_snapshot_verified("block", &degenerate, reconstruct_volume)
+        .expect_err("a zero-volume source snapshot must not be certified exact");
+    match error {
+        DecompileError::Unverifiable { reason } => assert!(
+            reason.contains("source volume"),
+            "the refusal must explain the unusable source volume: {reason}"
+        ),
+        other => panic!("a zero-volume snapshot must be unverifiable, got {other:?}"),
     }
 }

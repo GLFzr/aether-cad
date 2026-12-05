@@ -10,8 +10,10 @@
 use aether_mcp::tools::{dispatch_mcp_tool, McpWorkspaceState};
 use serde_json::{json, Value};
 
-/// Audited DEEP_TEST N8 exact-volume reference shaft: the decompiled DSL rebuilds 183,732.39 mm³
-/// against 123,344.08 mm³ (+48.9592%).
+/// Audited DEEP_TEST N8 exact-volume reference shaft. On the merged (post-WP-S3) kernel the
+/// decompiled DSL recognises the keyway as a pocket and rebuilds 183,092.39 mm³ against
+/// 123,344.08 mm³ (+48.4404%); the pre-WP-S3 audit value was 183,732.39 mm³ (+48.9%), and the
+/// shift is recorded in docs/evidence/baseline_changes/ledger.jsonl (WP-S10 entries).
 const SHAFT: &str = include_str!("../../../docs/evidence/deep_test/models/s01b_shaft_ref.aether");
 /// Audited DEEP_TEST N8 bracket: the recognised feature set collides on `hole_diam_1`.
 const BRACKET: &str = include_str!("../../../docs/evidence/deep_test/models/s02b_bracket_nochamfer.aether");
@@ -52,7 +54,7 @@ fn mcp_decompile_reports_lossy() {
     // The honest fields: the round trip is labelled lossy/degraded and carries the real error.
     assert_eq!(
         result["lossy"], true,
-        "a +48.96% rebuild must be reported as lossy: {result}"
+        "a +48.44% rebuild must be reported as lossy: {result}"
     );
     assert_eq!(
         result["degraded"], true,
@@ -71,12 +73,19 @@ fn mcp_decompile_reports_lossy() {
         .as_f64()
         .expect("volume_error_mm3 must be a number");
     assert!(
-        error_percent > 0.1 && (error_percent - 48.9592).abs() < 1.0,
-        "the audited N8 shaft round trip is +48.9%, got {error_percent:+.6}%"
+        error_percent > 0.1 && (error_percent - 48.4404).abs() < 1.0,
+        "the merged-kernel shaft round trip is +48.4404%, got {error_percent:+.6}%"
     );
     assert!(
         error_mm3 > 0.0,
         "the reported error must be a real positive mm^3 value, got {error_mm3}"
+    );
+    let reconstructed = result["reconstructed_volume_mm3"]
+        .as_f64()
+        .expect("reconstructed_volume_mm3 must be a number");
+    assert!(
+        (reconstructed - 183_092.39).abs() / 183_092.39 < 0.005,
+        "the merged-kernel shaft rebuild volume is 183,092.39 mm^3, got {reconstructed:.3}"
     );
     assert!(
         result["reconstructed_volume_mm3"].as_f64().is_some_and(|v| v > 0.0),
