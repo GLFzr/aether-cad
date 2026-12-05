@@ -65,7 +65,12 @@ impl AttributedAdjacencyGraph {
         let mut face_contracts = Vec::new();
         let mut edge_to_faces: HashMap<u32, Vec<u32>> = HashMap::new();
 
-        for (&fid, face) in &solid.faces {
+        // Sorted key order: `solid.faces` is a `HashMap`, and an unsorted walk would make the
+        // AAG (and therefore every downstream recognition result) hash-seed dependent.
+        let mut face_ids: Vec<u32> = solid.faces.keys().copied().collect();
+        face_ids.sort_unstable();
+        for fid in face_ids {
+            let face = &solid.faces[&fid];
             let (skind, normal, cyl_r) = match &face.surface {
                 ExactSurface3D::Plane { placement } => (
                     SurfaceTypeTag::Plane,
@@ -116,7 +121,10 @@ impl AttributedAdjacencyGraph {
         }
 
         let mut edge_contracts = Vec::new();
-        for (&eid, edge) in &solid.edges {
+        let mut edge_ids: Vec<u32> = solid.edges.keys().copied().collect();
+        edge_ids.sort_unstable();
+        for eid in edge_ids {
+            let edge = &solid.edges[&eid];
             let adj = edge_to_faces.remove(&eid).unwrap_or_default();
             let (p0, d0) = edge.curve_3d.evaluate_d1(edge.t_start);
             let (p1, _) = edge.curve_3d.evaluate_d1(edge.t_end);
@@ -135,13 +143,18 @@ impl AttributedAdjacencyGraph {
     }
 
     pub fn active_arcs(&self, face_id: u32) -> Vec<&AagArc> {
-        self.adjacency
+        let mut arcs: Vec<&AagArc> = self
+            .adjacency
             .get(&face_id)
             .map(|arcs| {
                 arcs.iter()
                     .filter(|a| !self.suppressed_faces.contains(&a.neighbor_face_id))
                     .collect()
             })
-            .unwrap_or_default()
+            .unwrap_or_default();
+        // Deterministic arc order: the adjacency vectors are built from map/slice iteration and
+        // downstream feature tags (hole face lists, pocket components) must not inherit that order.
+        arcs.sort_by_key(|a| (a.edge_id, a.neighbor_face_id));
+        arcs
     }
 }
