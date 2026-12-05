@@ -18,13 +18,23 @@
     {
       "id": "R04-bridge-intermediates-never-released",
       "finding": "R04",
-      "acceptance_test": "no_handle_growth_after_20_bridges",
+      "acceptance_test": "no_handle_growth_after_20_bridges (AutoKernel integration test in crates/aether-kernel/tests/wp_k3_lifecycle_budget.rs; the OCCT-level primitive test is bridge_drop_releases_intermediate)",
       "probe": "crates/aether-kernel-occt/tests/probe_k3_red.rs::probe_bridge_intermediates_are_never_released",
       "command": "cargo test -j 1 -p aether-kernel-occt --test probe_k3_red -- --nocapture --test-threads=1",
       "exit_code": 101,
       "output_summary": "20 OCCT-first features (bridge via write_step+read_step, then true rolling-ball fillet) took 0.134 s. Bridge handles [2,4,6,...,40] all stayed live: `after 20 bridges, 20/20 bridge intermediates are still live in the OCCT handle table` (their paired results are [3,5,...,41]). `assert_eq!(alive, 0)` failed with left=20, right=0. The probe also records that the 0f8e5cc public surface has no release/delete/GC entry point for an OcctKernel handle.",
       "red": true,
-      "evidence_file": "proven_red_R04_R03_probe.log"
+      "evidence_file": "proven_red_R04_R03_probe.log",
+      "m4_revert_check": {
+        "what": "disable BridgedHandle::drop (revert the real R04 fix) and run the named test",
+        "exit_code_when_reverted": 101,
+        "output_when_reverted": "iteration 0: 1 bridge intermediate(s) leaked (live OCCT solids 2, expected only the 1 result(s)); left: 1 / right: 0",
+        "exit_code_after_restore": 0,
+        "evidence_files": [
+          "m4_revert_red.log",
+          "m4_restore_green.log"
+        ]
+      }
     },
     {
       "id": "R03-no-request-budget-no-cancellation",
@@ -43,7 +53,10 @@
     {
       "id": "R02-failed-evaluation-discards-completed-steps",
       "finding": "R02",
-      "acceptance_tests": ["failure_returns_partial_results_and_error", "timeout_returns_partial_and_error"],
+      "acceptance_tests": [
+        "failure_returns_partial_results_and_error",
+        "timeout_returns_partial_and_error"
+      ],
       "probe": "crates/aether-lang/tests/probe_k3_red.rs::probe_failed_evaluation_discards_completed_steps",
       "command": "cargo test -j 1 -p aether-lang --features occt --test probe_k3_red -- --nocapture --test-threads=1",
       "exit_code": 101,
@@ -55,34 +68,45 @@
       "id": "acceptance-tests-do-not-compile-at-baseline",
       "finding": "R02/R03/R04 + D10",
       "tests": [
-        "crates/aether-kernel-occt/tests/handle_lifecycle.rs::no_handle_growth_after_20_bridges",
+        "crates/aether-kernel/tests/wp_k3_lifecycle_budget.rs::no_handle_growth_after_20_bridges",
         "crates/aether-kernel-occt/tests/request_budget.rs::timeout_returns_partial_and_error",
         "crates/aether-kernel/tests/wp_k3_lifecycle_budget.rs::timeout_returns_partial_and_error",
         "crates/aether-kernel/tests/wp_k3_diagnostics.rs::auto_kernel_read_only_diagnostics_preserve_state"
       ],
       "command": "cargo test -j 1 -p aether-kernel-occt|aether-kernel --features occt --test <file> --no-run  (each test binary, at 0f8e5cc)",
-      "exit_codes": [101, 101, 101, 101],
+      "exit_codes": [
+        101,
+        101,
+        101,
+        101
+      ],
       "output_summary": "E0599: no method named `handle_count` / `release_handle` / `request` / `apply_fillet_with_deadline` found for `OcctKernel`; E0599: no method named `boolean_op_with_deadline` / `occt_live_handles` found for `AutoKernel`; `aether_contracts::contract_v3` does not exist at 0f8e5cc. The acceptance tests are red-by-construction at the baseline: every API they exercise was added by this WP.",
       "red": true,
       "evidence_file": "proven_red_acceptance_tests_api_absent.log"
     }
   ],
   "green_after_fix": {
-    "commit": "4767d9a05b838874917817cb5c53e627dd5c0929",
+    "commit": "d372d491724b56af2ecffb747b557d7480cf261c",
     "commands": [
-      "cargo test -j 1 -p aether-kernel-occt --features occt",
-      "cargo test -j 1 -p aether-kernel --features occt",
-      "cargo test -j 1 -p aether-kernel"
+      "cargo test -j 1 -p aether-kernel-occt --features occt   # 78 passed / 0 failed / 0 ignored",
+      "cargo test -j 1 -p aether-kernel --features occt         # 72 passed / 0 failed",
+      "cargo test -j 1 -p aether-kernel                         # 51 passed / 0 failed",
+      "cargo test -j 1 -p aether-contracts                      # 11 passed / 0 failed",
+      "cargo check -j 1 -p aether-kernel-occt --no-default-features  # exit 0"
     ],
     "acceptance_results": [
-      "no_handle_growth_after_20_bridges: ok (aether-kernel-occt handle_lifecycle.rs)",
-      "timeout_returns_partial_and_error: ok (aether-kernel-occt request_budget.rs AND aether-kernel wp_k3_lifecycle_budget.rs)",
+      "no_handle_growth_after_20_bridges: ok (AutoKernel integration; M4-revert -> FAILED)",
+      "bridge_drop_releases_intermediate: ok (OCCT-level release primitive)",
+      "timeout_returns_partial_and_error: ok (aether-kernel-occt AND aether-kernel)",
       "failure_returns_partial_results_and_error: ok (both crates)",
-      "auto_kernel_read_only_diagnostics_preserve_state: ok (aether-kernel wp_k3_diagnostics.rs)",
-      "analytic_accessor_is_scoped_and_refuses_occt_handles: ok (aether-kernel wp_k3_diagnostics.rs)",
-      "occt_feature_refuses_an_expired_request_deadline_without_allocating: ok (aether-kernel wp_k3_lifecycle_budget.rs)",
-      "expired_deadline_refuses_the_expensive_feature_without_allocating: ok (aether-kernel-occt request_budget.rs)",
-      "cancel_stops_the_request_and_keeps_partial_results: ok (aether-kernel-occt request_budget.rs)"
+      "expired_deadline_refuses_the_expensive_feature_without_allocating: ok",
+      "cancel_stops_the_request_and_keeps_partial_results: ok",
+      "occt_feature_refuses_an_expired_request_deadline_without_allocating: ok",
+      "auto_kernel_read_only_diagnostics_preserve_state: ok",
+      "analytic_accessor_is_scoped_and_refuses_occt_handles: ok",
+      "budget module doctest (partial results after a step failure): ok"
     ]
-  }
+  },
+  "fixed_branch_head": "task/WP-K3 head (review-fix code commit d372d49; initial code commit 4767d9a)",
+  "review": "Independent review (docs/evidence/waves/WP-K3/REVIEW.md) found one criterion mis-binding (C1): the named test no_handle_growth_after_20_bridges only covered the release primitive at OcctKernel level, so reverting the real fix (BridgedHandle::drop) kept it green (M4). Fix: the V3 name now lives on the AutoKernel integration test; the OCCT-level primitive test is renamed bridge_drop_releases_intermediate. M4 re-run on the fixed commit: revert -> named test FAILED exit 101; restore -> ok exit 0 (m4_revert_red.log / m4_restore_green.log)."
 }
