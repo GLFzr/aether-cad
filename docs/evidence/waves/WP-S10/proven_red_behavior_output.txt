@@ -1,0 +1,18 @@
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-S10-baseline\crates\aether-decompiler)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.87s
+     Running tests\wp_s10_repro_diagnostic.rs (G:/newcad/target/wt/WP-S10-baseline\debug\deps\wp_s10_repro_diagnostic-7e1a8b8eeb74a1b6.exe)
+
+running 2 tests
+[defect A] shaft (s01b exact-volume reference) features = ["FilletChain { estimated_radius_mm: 13.75, face_i", "BaseExtrusionBlock { bbox_min: [-17.5, -17.5, 45"]
+[defect A] source volume = 123344.080 mm^3, reconstructed volume = 183732.390 mm^3, error = +60388.310 mm^3 (+48.9592%)
+[defect A] legacy result surface = `generate_aether_dsl -> String`; no `lossy` flag and no `volume_error_mm3` / `volume_error_percent` fields exist, so the caller is told 'Recognised N feature(s) ... emitted .aether DSL' (MCP success text) for a +48.96% wrong solid
+test defect_a_shaft_reconstruction_error_exceeds_0p1_percent_and_is_unmarked ... ok
+[defect B] bracket features = ["BaseExtrusionBlock { bbox_min: [0.0, 0.0, 0.0], ", "CircularHolePattern { count: 4, pcd_mm: 222.0360", "ThroughHole { center: [149.99999999999997, 30.00", "ThroughHole { center: [149.99999999999997, 119.9", "ThroughHole { center: [55.00000000000006, 125.00", "ThroughHole { center: [55.00000000000006, 25.000"]
+[defect B] declared parameter names (9 declarations) = ["base_length", "base_width", "base_height", "pcd_diameter_1", "hole_diam_1", "hole_diam_1", "hole_diam_2", "hole_diam_3", "hole_diam_4"]
+[defect B] duplicate parameter names = [("hole_diam_1", 2)]
+[defect B] `generate_aether_dsl` returned Ok (a plain String) with duplicates present; the evaluator's parameter `HashMap::insert` silently keeps the last declaration, i.e. the earlier [("hole_diam_1", 2)] declaration is silently overwritten
+[defect B] bracket source volume = 545147.350 mm^3, silently-rebuilt volume = 722196.905 mm^3, error = +177049.555 mm^3 (+32.4774%); no error was raised for the duplicate parameter names
+test defect_b_bracket_emits_duplicate_parameter_names_silently ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+

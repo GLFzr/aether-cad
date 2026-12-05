@@ -1,0 +1,27 @@
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-S10-baseline\crates\aether-decompiler)
+error[E0432]: unresolved import `aether_decompiler::honesty`
+  --> crates\aether-decompiler\tests\wp_s10_decompile_honesty.rs:22:24
+   |
+22 | use aether_decompiler::honesty::{
+   |                        ^^^^^^^ could not find `honesty` in `aether_decompiler`
+
+error[E0425]: cannot find function `try_generate_aether_dsl` in module `aether_decompiler::codegen`
+   --> crates\aether-decompiler\tests\wp_s10_decompile_honesty.rs:175:55
+    |
+175 |     let synthetic_error = aether_decompiler::codegen::try_generate_aether_dsl("part", &colliding_features)
+    |                                                       ^^^^^^^^^^^^^^^^^^^^^^^
+    |
+   ::: crates\aether-decompiler\src\codegen.rs:5:1
+    |
+  5 | pub fn generate_aether_dsl(part_name: &str, features: &[RecognizedFeature]) -> String {
+    | ------------------------------------------------------------------------------------- similarly named function `generate_aether_dsl` defined here
+    |
+help: a function with a similar name exists
+    |
+175 -     let synthetic_error = aether_decompiler::codegen::try_generate_aether_dsl("part", &colliding_features)
+175 +     let synthetic_error = aether_decompiler::codegen::generate_aether_dsl("part", &colliding_features)
+    |
+
+Some errors have detailed explanations: E0425, E0432.
+For more information about an error, try `rustc --explain E0425`.
+error: could not compile `aether-decompiler` (test "wp_s10_decompile_honesty") due to 2 previous errors

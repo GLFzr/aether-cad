@@ -1,0 +1,28 @@
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-S10-baseline\crates\aether-contracts)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-S10-baseline\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S10-baseline\crates\aether-kernel)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-S10-baseline\crates\aether-decompiler)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S10-baseline\crates\aether-lang)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.93s
+     Running tests\wp_s10_determinism.rs (G:/newcad/target/wt/WP-S10-baseline\debug\deps\wp_s10_determinism-0a2e78e0e66589b4.exe)
+
+running 1 test
+test decompiler_output_is_byte_identical_across_runs ... FAILED
+
+failures:
+
+---- decompiler_output_is_byte_identical_across_runs stdout ----
+
+thread 'decompiler_output_is_byte_identical_across_runs' (82476) panicked at crates\aether-decompiler\tests\wp_s10_determinism.rs:58:5:
+assertion `left == right` failed: repeated recognition of the same snapshot must emit the same DSL bytes
+  left: "// Decompiled from STEP B-Rep via AETHER AAG Engine\n@param(group = \"Base\", min = 10mm, max = 500mm)\nparam base_length = 200.000mm;\n@param(group = \"Base\", min = 10mm, max = 500mm)\nparam base_width = 150.000mm;\n@param(group = \"Base\", min = 1mm, max = 200mm)\nparam base_height = 25.000mm;\n@param(group = \"Pattern\", min = 10mm, max = 300mm)\nparam pcd_diameter_1 = 222.036mm;\n@param(group = \"Pattern\", min = 1mm, max = 50mm)\nparam hole_diam_1 = 11.000mm;\n@param(group = \"Hole\", min = 1mm, max = 100mm)\nparam hole_diam_1 = 36.000mm;\n@param(group = \"Hole\", min = 1mm, max = 100mm)\nparam hole_diam_2 = 10.000mm;\n@param(group = \"Hole\", min = 1mm, max = 100mm)\nparam hole_diam_3 = 10.000mm;\n@param(group = \"Hole\", min = 1mm, max = 100mm)\nparam hole_diam_4 = 36.000mm;\n\nlet bracket = box(dx = base_length, dy = base_width, dz = base_height)\n    |> pattern_circular(count = 4, pcd = pcd_diameter_1, hole_diam = hole_diam_1, center = [100.000mm, 75.000mm, 10.000mm], depth = 15.000mm)\n    |> drill_hole(center = [55.000mm, 25.000mm, 12.500mm], diameter = hole_diam_1, depth = 25.000mm)\n    |> drill_hole(center = [150.000mm, 30.000mm, 7.500mm], diameter = hole_diam_2, depth = 15.000mm)\n    |> drill_hole(center = [150.000mm, 120.000mm, 7.500mm], diameter = hole_diam_3, depth = 15.000mm)\n    |> drill_hole(center = [55.000mm, 125.000mm, 12.500mm], diameter = hole_diam_4, depth = 25.000mm)\n;\n"
+ right: "// Decompiled from STEP B-Rep via AETHER AAG Engine\n@param(group = \"Base\", min = 10mm, max = 500mm)\nparam base_length = 200.000mm;\n@param(group = \"Base\", min = 10mm, max = 500mm)\nparam base_width = 150.000mm;\n@param(group = \"Base\", min = 1mm, max = 200mm)\nparam base_height = 25.000mm;\n@param(group = \"Pattern\", min = 10mm, max = 300mm)\nparam pcd_diameter_1 = 222.036mm;\n@param(group = \"Pattern\", min = 1mm, max = 50mm)\nparam hole_diam_1 = 11.000mm;\n@param(group = \"Hole\", min = 1mm, max = 100mm)\nparam hole_diam_1 = 10.000mm;\n@param(group = \"Hole\", min = 1mm, max = 100mm)\nparam hole_diam_2 = 36.000mm;\n@param(group = \"Hole\", min = 1mm, max = 100mm)\nparam hole_diam_3 = 10.000mm;\n@param(group = \"Hole\", min = 1mm, max = 100mm)\nparam hole_diam_4 = 36.000mm;\n\nlet bracket = box(dx = base_length, dy = base_width, dz = base_height)\n    |> pattern_circular(count = 4, pcd = pcd_diameter_1, hole_diam = hole_diam_1, center = [100.000mm, 75.000mm, 10.000mm], depth = 25.000mm)\n    |> drill_hole(center = [150.000mm, 120.000mm, 7.500mm], diameter = hole_diam_1, depth = 15.000mm)\n    |> drill_hole(center = [55.000mm, 25.000mm, 12.500mm], diameter = hole_diam_2, depth = 25.000mm)\n    |> drill_hole(center = [150.000mm, 30.000mm, 7.500mm], diameter = hole_diam_3, depth = 15.000mm)\n    |> drill_hole(center = [55.000mm, 125.000mm, 12.500mm], diameter = hole_diam_4, depth = 25.000mm)\n;\n"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    decompiler_output_is_byte_identical_across_runs
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+error: test failed, to rerun pass `-p aether-decompiler --test wp_s10_determinism`

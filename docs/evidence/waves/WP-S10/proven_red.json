@@ -1,0 +1,247 @@
+{
+  "wp": "WP-S10",
+  "defect": "A09 - reverse-engineering round trip reported as unqualified success (no lossy flag / no real error); duplicate generated parameter names silently overwritten by the evaluator",
+  "register": "docs/evidence/plan_audit/register.json#A09",
+  "plan_reference": "docs/NEXT_ROUND_PLAN_V3.md §4.2 WP-S10 (actions: >0.1% reconstruction error -> lossy:true + actual mm^3/% error; duplicate parameter -> Err)",
+  "audit_evidence": [
+    "docs/evidence/deep_test/DEEP_TEST_MATRIX.md:286 - bracket rebuild 718,036.47 vs 545,147.35 (+31.7%), stepped shaft 183,732.39 vs 123,344.08 (+48.9%), duplicate `hole_diam_1` twice",
+    "docs/evidence/deep_test/DEEP_TEST_SUMMARY.md:42",
+    "docs/evidence/plan_audit/register.json#A09"
+  ],
+  "baseline_commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
+  "baseline_commit_short": "0f8e5cc",
+  "baseline_subject": "docs: phase 16 handover (multi-agent playbook + copy-paste prompts) and capability scope ledger",
+  "branch": "task/WP-S10",
+  "reproduction_state": "Product code at baseline_commit was NOT modified for the proven-red runs: the baseline worktree (.worktrees/WP-S10-baseline, detached at 0f8e5cc) only received the new test files and a test-only `aether-lang` dev-dependency so the emitted DSL could actually be re-evaluated with the same HybridGeometryKernel a caller uses.",
+  "environment": {
+    "cwd": "G:/newcad/.worktrees/WP-S10-baseline (proven-red) / G:/newcad/.worktrees/WP-S10 (fix)",
+    "cargo_target_dir_proven_red": "G:/newcad/target/wt/WP-S10-baseline",
+    "cargo_target_dir_fix": "G:/newcad/target/wt/WP-S10",
+    "command_prefix": "export PATH=\"/c/Users/zsfzr/.cargo/bin:$PATH\"; export TMP='G:\\newcad\\target\\tmp'; export TEMP=\"$TMP\"; export CARGO_TARGET_DIR=<dir>; cargo -j 1"
+  },
+  "proven_red": {
+    "behavioral_reproduction": {
+      "command": "cargo test -j 1 -p aether-decompiler --test wp_s10_repro_diagnostic -- --nocapture",
+      "exit_code": 0,
+      "interpretation": "The diagnostic deliberately PASSES on the unfixed commit: it asserts that the defect exists (audit-magnitude lossy round trip with no lossy marker; duplicate parameter names emitted with no error). Raw log: docs/evidence/waves/WP-S10/proven_red_behavior_output.txt; source: docs/evidence/waves/WP-S10/proven_red_source.rs.",
+      "cases": [
+        {
+          "case": "a: lossy round trip reported as success",
+          "model": "docs/evidence/deep_test/models/s01b_shaft_ref.aether (DEEP_TEST S1b exact-volume reference)",
+          "features": [
+            "FilletChain { estimated_radius_mm: 13.75 }",
+            "BaseExtrusionBlock { bbox_min: [-17.5, -17.5, 45.0], ... }"
+          ],
+          "source_volume_mm3": 123344.07955611074,
+          "reconstructed_volume_mm3": 183732.39,
+          "volume_error_mm3": 60388.31,
+          "volume_error_percent": 48.9592,
+          "audit_reference": "183,732.39 vs 123,344.08 = +48.9% (DEEP_TEST N8) - reproduced to the digit",
+          "legacy_result_surface": "`generate_aether_dsl(part_name, features) -> String`; the MCP tool wraps it as success text 'Recognised N feature(s) ... emitted .aether DSL'. No `lossy`, no `volume_error_mm3`, no `volume_error_percent` field exists anywhere, so a +48.96% wrong solid is reported as success.",
+          "status": "DEFECT PRESENT (diagnostic passes)",
+          "values_note": "volumes are the 3-decimal renderings of the test output; source volume is the exact snapshot volume from the fixture (also in docs/evidence/deep_test/matrix.json)"
+        },
+        {
+          "case": "b: duplicate parameter names silently overwritten",
+          "model": "docs/evidence/deep_test/models/s02b_bracket_nochamfer.aether (DEEP_TEST S2b exact reference)",
+          "generated_parameter_names": [
+            "base_length",
+            "base_width",
+            "base_height",
+            "pcd_diameter_1",
+            "hole_diam_1",
+            "hole_diam_1",
+            "hole_diam_2",
+            "hole_diam_3",
+            "hole_diam_4"
+          ],
+          "duplicate_names": [
+            [
+              "hole_diam_1",
+              2
+            ]
+          ],
+          "root": "CircularHolePattern allocates `hole_diam_{pat_idx}` while ThroughHole/BlindHole allocate `hole_diam_{bore_idx}`; the two independent counters collide at index 1.",
+          "legacy_behaviour": "generate_aether_dsl returned Ok (plain String). The evaluator builds its parameter environment with HashMap::insert, so the last `param hole_diam_1 = ...;` wins and the earlier declaration is silently overwritten.",
+          "silent_rebuild_volume_mm3": [
+            722196.905,
+            718036.467
+          ],
+          "source_volume_mm3": 545147.3502999656,
+          "silent_rebuild_error_percent": [
+            32.4774,
+            31.7142
+          ],
+          "audit_reference": "718,036.47 vs 545,147.35 = +31.7% (DEEP_TEST N8); the audit's value is one realisation of the same silent overwrite",
+          "status": "DEFECT PRESENT (diagnostic passes)"
+        }
+      ],
+      "observed_nondeterminism": "The recogniser iterates `HashMap` face nodes, so feature order (and therefore which duplicate `hole_diam_1` value wins) varies between processes: the audited 722,196.905 mm^3 (+32.48%) and 718,036.467 mm^3 (+31.71%) are both observed. The duplicate name itself is deterministic (2 occurrences every run)."
+    },
+    "criterion_tests_on_baseline": {
+      "command": "cargo test -j 1 -p aether-decompiler --test wp_s10_decompile_honesty",
+      "exit_code": 101,
+      "summary": "Red: the consistency surface does not exist at baseline. Errors E0432 `could not find honesty in aether_decompiler` and E0425 `cannot find function try_generate_aether_dsl in aether_decompiler::codegen` (2 errors, compilation aborted, 0 tests run).",
+      "raw_log": "docs/evidence/waves/WP-S10/proven_red_criterion_compile_output.txt"
+    }
+  },
+  "root_cause": {
+    "lossy": "The decompiler had no reconstruction-assessment surface at all. AAG recognition is a lossy inverse of the forward feature pipeline, but `generate_aether_dsl` returns a bare DSL string and never re-evaluates it, so no caller can know the round-trip volume error. `aether_decompiler::codegen::generate_aether_dsl` (crates/aether-decompiler/src/codegen.rs:5 at baseline) has no error type, no volume field and no `lossy` verdict.",
+    "duplicate_params": "Two independent parameter-name counters in `codegen::generate_aether_dsl` share the `hole_diam_{n}` namespace: `pat_idx` (CircularHolePattern) and `bore_idx` (ThroughHole/BlindHole). The first pattern and the first hole both produce `hole_diam_1`. `IncrementalDagEvaluator::evaluate` fills `env` with `env.insert(p.name, qty)` (HashMap insert), so the duplicate declaration silently overwrites the earlier value instead of rejecting it."
+  },
+  "fix": {
+    "files": [
+      "crates/aether-decompiler/src/honesty.rs (new)",
+      "crates/aether-decompiler/src/codegen.rs",
+      "crates/aether-decompiler/src/lib.rs",
+      "crates/aether-decompiler/Cargo.toml (test-only dev-dependency)",
+      "crates/aether-decompiler/tests/wp_s10_decompile_honesty.rs (new)",
+      "Cargo.lock (+1 line, test-only dependency edge)"
+    ],
+    "lossy_reporting": "New `honesty` module: `LOSSY_VOLUME_ERROR_THRESHOLD_PERCENT = 0.1`, `Decompilation::assess_reconstruction(reconstructed_volume_mm3) -> ReconstructionAssessment { source_volume_mm3, reconstructed_volume_mm3, volume_error_mm3 (signed), volume_error_percent (signed), absolute_volume_error_percent, lossy, threshold_percent }`, and `decompile_snapshot_verified(part_name, snapshot, reconstruct) -> Result<VerifiedDecompilation, DecompileError>` which refuses (`Unverifiable`) when the emitted DSL cannot be re-evaluated instead of certifying an unmeasured round trip. The crate stays evaluator-free: the caller injects the reconstruction, so a `lossy: false` verdict is impossible without actually re-evaluating the DSL.",
+    "duplicate_error": "`codegen::try_generate_module` / `try_generate_aether_dsl` collect the generated parameter names and return `DecompileError::DuplicateParameter { name, occurrences }`; `decompile_snapshot` propagates it before any reconstruction. The message names the offending parameter and states that the evaluator would silently keep only the last declaration. The legacy `generate_aether_dsl -> String` entry point is kept byte-identical for existing callers (product wiring into aether-mcp is out of this WP's write scope)."
+  },
+  "verification": {
+    "decompile_reports_lossy_with_error": {
+      "command": "cargo test -j 1 -p aether-decompiler --test wp_s10_decompile_honesty decompile_reports_lossy_with_error -- --nocapture",
+      "exit_code": 0,
+      "measured": "source 123,344.080 mm^3 -> reconstructed 183,732.390 mm^3, error +60,388.310 mm^3 (+48.9592%) -> lossy = true, threshold = 0.1%. Reconstruction actually invoked exactly once; DSL re-evaluated with aether-lang + HybridGeometryKernel.",
+      "raw_log": "docs/evidence/waves/WP-S10/after_fix_honesty_output.txt"
+    },
+    "duplicate_param_name_is_error": {
+      "command": "cargo test -j 1 -p aether-decompiler --test wp_s10_decompile_honesty duplicate_param_name_is_error -- --nocapture",
+      "exit_code": 0,
+      "measured": "synthetic circular-pattern + through-hole feature pair -> Err(DuplicateParameter { name: \"hole_diam_1\", occurrences: 2 }); evidence replay on the real bracket snapshot -> Err naming a hole_diam parameter; decompile_snapshot_verified does not invoke the reconstruction for a refused decompilation (0 calls).",
+      "raw_log": "docs/evidence/waves/WP-S10/after_fix_honesty_output.txt"
+    },
+    "positive_path": {
+      "faithful_reconstruction_is_not_lossy": "plain box: 160,000.000 mm^3 -> 160,000.000 mm^3, lossy = false, parameters = [base_length, base_width, base_height] (valid parameters still succeed).",
+      "unverifiable_reconstruction_is_refused": "a reconstruction error surfaces as DecompileError::Unverifiable with the reason; no lossy/exact verdict is invented."
+    },
+    "crate_suite": {
+      "command": "cargo test -j 1 -p aether-decompiler",
+      "exit_code": 0,
+      "baseline_tests": 1,
+      "after_fix_tests": 5,
+      "oldest_test_preserved": "codegen::tests::test_aag_decompile_flange_with_circular_holes (still present and passing)",
+      "new_tests": [
+        "decompile_reports_lossy_with_error",
+        "duplicate_param_name_is_error",
+        "faithful_reconstruction_is_not_lossy",
+        "unverifiable_reconstruction_is_refused"
+      ],
+      "raw_logs": [
+        "docs/evidence/waves/WP-S10/after_fix_crate_tests.txt",
+        "docs/evidence/waves/WP-S10/baseline_test_list.txt",
+        "docs/evidence/waves/WP-S10/after_test_list.txt"
+      ]
+    },
+    "static_checks": {
+      "cargo_fmt": "cargo fmt --all -- --check -> exit 0",
+      "clippy": "cargo clippy -j 1 -p aether-decompiler --all-targets -- -D warnings -> exit 0",
+      "raw_logs": [
+        "docs/evidence/waves/WP-S10/after_fix_fmt_check.txt",
+        "docs/evidence/waves/WP-S10/after_fix_clippy.txt"
+      ]
+    },
+    "scope": "No contract file, kernel, evaluator, MCP tool or existing test was modified. Writes: crates/aether-decompiler/** (3 source modules, Cargo.toml), one new integration test file, docs/evidence/waves/WP-S10/**, plus the mechanical Cargo.lock test-only dependency edge."
+  },
+  "fix_commit": "76e5ea7d61d715dbba57c16764a77535131344e1",
+  "fix_commit_short": "76e5ea7",
+  "scope_note": "Round 1: crates/aether-decompiler/** + new tests + evidence (Lead-accepted Cargo.lock test-only edge). Round 2 (Lead ruling 2026-12-06, scope expanded): product wiring of exactly one aether-mcp tool function (aether_decompile_step_to_dsl) + a new MCP test file, and deterministic feature ordering in the decompiler (aag.rs/recognizer.rs) + a new determinism test.",
+  "extension_round_2": {
+    "authorization": "Lead ruling 2026-12-06: (1) product wiring must be done (honesty otherwise stops at the library layer); (2) deterministic recognition order (no HashMap iteration order) with a repeated-run test and a pinned duplicate-overwrite volume; (3) Cargo.lock test-only edge accepted.",
+    "changed_files_round_2": [
+      "crates/aether-decompiler/src/aag.rs (sorted face/edge key order in from_exact_step_solid; deterministic active_arcs order)",
+      "crates/aether-decompiler/src/recognizer.rs (sorted_face_ids walk for fillet/base/pocket passes; sorted inner_cyls; sorted shared-step selection)",
+      "crates/aether-decompiler/tests/wp_s10_determinism.rs (new)",
+      "crates/aether-mcp/src/tools.rs (only the `aether_decompile_step_to_dsl` arm + its decompiler imports)",
+      "crates/aether-mcp/tests/wp_s10_mcp_decompile.rs (new)"
+    ],
+    "proven_red": {
+      "mcp_decompile_reports_lossy": {
+        "command": "cargo test -j 1 -p aether-mcp --test wp_s10_mcp_decompile -- --nocapture",
+        "baseline_commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
+        "exit_code": 101,
+        "summary": "Red on baseline: the old tool result has no `lossy` field at all (JSON key absent -> Null) and its text is 'Recognised 2 feature(s) from the active B-Rep snapshot and emitted .aether DSL.' for a +48.96% wrong rebuild; `mcp_decompile_reports_lossy` fails on `result[\"lossy\"] == true`. The duplicate-parameter MCP case also fails (old tool returns supported:true with a duplicate-parameter DSL).",
+        "raw_log": "docs/evidence/waves/WP-S10/proven_red_mcp_output.txt"
+      },
+      "decompiler_output_is_byte_identical_across_runs": {
+        "command": "cargo test -j 1 -p aether-decompiler --test wp_s10_determinism",
+        "baseline_commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
+        "exit_code": 101,
+        "summary": "Red on baseline: two recognitions of the same bracket snapshot in one process emitted different DSL bytes (e.g. first run `param hole_diam_1 = 36.000mm` / `hole_diam_2 = 10.000mm`, second run `hole_diam_1 = 10.000mm` / `hole_diam_2 = 36.000mm`), i.e. the silent-overwrite winner depended on HashMap iteration order. Fails the byte-identical assertion.",
+        "raw_log": "docs/evidence/waves/WP-S10/proven_red_determinism_output.txt"
+      }
+    },
+    "fix_round_2": {
+      "mcp_wiring": "`aether_decompile_step_to_dsl` now calls `aether_decompiler::honesty::decompile_snapshot_verified` with a private WorkspaceKernel + IncrementalDagEvaluator pair (verification solids never leak into workspace state). Payload: dsl, parameters, lossy, degraded, degraded_reason, volume_error_mm3, volume_error_percent, absolute_volume_error_percent, source/reconstructed volumes, lossy_threshold_percent. DuplicateParameter/Unverifiable become MCP `tool_unsupported` (status:\"unsupported\", reason+hint, no dsl, no lossy) — never a fake success.",
+      "determinism": "Recognition walks sorted face ids, sorted inner cylinders and a sorted shared-step candidate list; `from_exact_step_solid` walks sorted face/edge keys; `active_arcs` returns arcs sorted by (edge_id, neighbor_face_id). Identical input now emits byte-identical DSL.",
+      "pinned_value": "After sorting, the audited bracket duplicate-overwrite rebuild is stable at 718,036.466879 mm^3 (+31.7142% vs 545,147.350300 mm^3); before the fix it alternated between 718,036.47 and 722,196.91 mm^3."
+    },
+    "verification_round_2": {
+      "decompiler_suite": {
+        "command": "cargo test -j 1 -p aether-decompiler",
+        "exit_code": 0,
+        "tests_passed": 6,
+        "tests": [
+          "codegen::tests::test_aag_decompile_flange_with_circular_holes (pre-existing)",
+          "decompile_reports_lossy_with_error",
+          "duplicate_param_name_is_error",
+          "faithful_reconstruction_is_not_lossy",
+          "unverifiable_reconstruction_is_refused",
+          "decompiler_output_is_byte_identical_across_runs (new)"
+        ],
+        "raw_logs": [
+          "docs/evidence/waves/WP-S10/after_fix_decompiler_tests.txt",
+          "docs/evidence/waves/WP-S10/after_test_list_decompiler.txt"
+        ]
+      },
+      "mcp_suite": {
+        "command": "cargo test -j 1 -p aether-mcp",
+        "exit_code": 0,
+        "tests_passed": 30,
+        "new_tests": [
+          "mcp_decompile_reports_lossy",
+          "mcp_decompile_duplicate_params_is_refused"
+        ],
+        "raw_logs": [
+          "docs/evidence/waves/WP-S10/after_fix_mcp_tests.txt",
+          "docs/evidence/waves/WP-S10/after_test_list_mcp.txt"
+        ]
+      },
+      "mcp_lossy_payload": {
+        "lossy": true,
+        "degraded": true,
+        "volume_error_mm3": 60388.3102750964,
+        "volume_error_percent": 48.95922892482652,
+        "source_volume_mm3": 123344.07955611074,
+        "reconstructed_volume_mm3": 183732.38983120714,
+        "lossy_threshold_percent": 0.1,
+        "duplicate_case": "status:unsupported, supported:false, reason names `hole_diam_1` declared 2 times, no dsl/lossy fields",
+        "raw_log": "docs/evidence/waves/WP-S10/after_fix_mcp_decompile_output.txt"
+      },
+      "determinism_evidence": {
+        "command": "cargo test -j 1 -p aether-decompiler --test wp_s10_determinism -- --nocapture",
+        "exit_code": 0,
+        "observed": "3 repeated recognitions on the same snapshot produced byte-identical DSL; stable rebuild volume = 718036.466879 mm^3 (source 545147.350300 mm^3, +31.7142%)",
+        "raw_log": "docs/evidence/waves/WP-S10/after_fix_determinism_output.txt"
+      },
+      "static_checks": {
+        "cargo_fmt_all_check": "exit 0",
+        "clippy": "cargo clippy -j 1 -p aether-decompiler -p aether-mcp --all-targets -- -D warnings -> exit 0",
+        "raw_logs": [
+          "docs/evidence/waves/WP-S10/after_fix_fmt_check.txt",
+          "docs/evidence/waves/WP-S10/after_fix_clippy.txt"
+        ]
+      }
+    },
+    "fix_commit": "7ddc171f3832c6f2b474c0aaa3be8ae69f6be7b2"
+  },
+  "fix_commits": [
+    "76e5ea7d61d715dbba57c16764a77535131344e1",
+    "7ddc171f3832c6f2b474c0aaa3be8ae69f6be7b2"
+  ],
+  "fix_commit_round_2": "7ddc171f3832c6f2b474c0aaa3be8ae69f6be7b2",
+  "fix_commit_round_2_short": "7ddc171"
+}
