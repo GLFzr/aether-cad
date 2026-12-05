@@ -1,0 +1,23 @@
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S2-red\crates\aether-lang)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.31s
+     Running tests\wp_s2_fake_features.rs (G:/newcad/target/wt/WP-S2-red\debug\deps\wp_s2_fake_features-345d7391ce458297.exe)
+
+running 1 test
+
+thread 'fake_feature_is_rejected' (38148) panicked at crates\aether-lang\tests\wp_s2_fake_features.rs:75:5:
+register S10 violations:
+route_tube_ybc: the evaluator reported success for an unimplemented operation (register S10)
+unfold_dxf: the evaluator reported success for an unimplemented operation (register S10)
+export_stp: the evaluator reported success for an unimplemented operation (register S10)
+sheetmetal_flange: the evaluator reported success for an unimplemented operation (register S10)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test fake_feature_is_rejected ... FAILED
+
+failures:
+
+failures:
+    fake_feature_is_rejected
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-lang --test wp_s2_fake_features`

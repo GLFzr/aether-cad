@@ -1,0 +1,25 @@
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S2\crates\aether-lang)
+warning: unreachable pattern
+   --> crates\aether-lang\src\evaluator.rs:815:9
+    |
+787 |         "sheetmetal_flange" | "route_tube_ybc" | "unfold_dxf" | "export_stp" => {
+    |         -------------------------------------------------------------------- matches all the relevant values
+...
+815 |         "route_tube_ybc" | "unfold_dxf" | "export_stp" => {
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ no value can reach this
+    |
+    = note: `#[warn(unreachable_patterns)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aether-lang` (lib) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.94s
+     Running tests\wp_s2_fake_features.rs (G:/newcad/target/wt/WP-S2\debug\deps\wp_s2_fake_features-345d7391ce458297.exe)
+
+running 1 test
+S10 route_tube_ybc -> Err: AetherScript operation 'route_tube_ybc' is NOT IMPLEMENTED by this kernel (register S10): YBC tube routing (a tube swept along a yaw/bend/curb path). Refusing to report success for a feature that would change nothing; an unimplemented operation must never silently no-op. Suggestion: sweep the profile along an explicit path with sweep_profile(profile = ..., path = ...), or use revolve_profile / extrude for a straight run.
+S10 unfold_dxf -> Err: AetherScript operation 'unfold_dxf' is NOT IMPLEMENTED by this kernel (register S10): sheet-metal flat-pattern (unfold) DXF export. Refusing to report success for a feature that would change nothing; an unimplemented operation must never silently no-op. Suggestion: no unfold implementation is wired into the DSL; export the 3D part with the STEP delivery endpoint, or use the sheet-metal flat-pattern API of `aether-assembly` directly.
+S10 export_stp -> Err: AetherScript operation 'export_stp' is NOT IMPLEMENTED by this kernel (register S10): STEP export as a modelling-pipeline feature. Refusing to report success for a feature that would change nothing; an unimplemented operation must never silently no-op. Suggestion: STEP export is a delivery endpoint, not a feature: call the export endpoint (POST /api/export/stp) or the MCP export tool on the finished part.
+S10 sheetmetal_flange -> Err: AetherScript operation 'sheetmetal_flange' is NOT IMPLEMENTED by this kernel (register S10): a sheet-metal edge flange (the old implementation silently returned a plain box). Refusing to report success for a feature that would change nothing; an unimplemented operation must never silently no-op. Suggestion: model the flange explicitly with extrude(...) plus a boolean union, or use the sheet-metal module of `aether-assembly`.
+test fake_feature_is_rejected ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

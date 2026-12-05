@@ -1,0 +1,132 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S2\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 45.61s
+     Running unittests src\lib.rs (G:/newcad/target/wt/WP-S2\debug\deps\aether_kernel-f123f1b138da9f77.exe)
+
+running 4 tests
+test hlr_drafting::tests::test_export_section_cut_svg_slices_actual_non_rect_mesh_loops ... ok
+test brep::tests::test_diagnose_open_edges_matches_manifold_counters ... ok
+test brep::tests::test_knuckle_carrier_union_and_shutline_split_are_watertight ... ok
+test brep::tests::test_exact_kernel_and_step_volume_consistency ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.52s
+
+     Running tests\analytic_shell.rs (G:/newcad/target/wt/WP-S2\debug\deps\analytic_shell-4b1b2dbe5ee56e8c.exe)
+
+running 3 tests
+test analytic_shell_of_sphere_is_exactly_offset ... ok
+test analytic_shell_of_hollow_tube_has_constant_wall ... ok
+test analytic_shell_of_conical_frustum_has_constant_wall ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests\auto_kernel.rs (G:/newcad/target/wt/WP-S2\debug\deps\auto_kernel-0763c1f770df2ae7.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\boolean_determinism.rs (G:/newcad/target/wt/WP-S2\debug\deps\boolean_determinism-9a4e25a2ddf09207.exe)
+
+running 2 tests
+test repeated_builds_in_one_process_are_identical ... ok
+test builds_in_fresh_processes_are_identical ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests\brep_ssi_suite.rs (G:/newcad/target/wt/WP-S2\debug\deps\brep_ssi_suite-e4d0dd7e130d846f.exe)
+
+running 13 tests
+test test_exact_brep_euler_poincare_and_three_curve_consistency ... ok
+test test_orthogonal_and_oblique_cylinder_ssi_4d_saddle_curve ... ok
+test test_analytical_hlr_projection ... ok
+test test_boolean_subtract_and_ghost_volume ... ok
+test test_class_a_rolling_ball_fillet_and_zebra_continuity ... ok
+test test_fillet_binary_search_self_healing ... ok
+test test_zero_tnp_under_topology_mutation ... ok
+test test_exact_boolean_step_ap242_cylinder_preservation_and_features ... ok
+test test_rigid_transform_planar_annular_exact_boolean_and_ybc_spring_upgrades ... ok
+test test_mechanical_involute_gear_helix_bolt_airfoil_tube_and_sector_revolve ... ok
+test test_thickened_sheet_ruled_side_wall_pcurves_are_parameter_consistent ... ok
+test test_class_a_surfacing_and_exact_nurbs_step_assembly ... ok
+test test_gsd_sheet_wheel_arch_trim_hole_and_exact_thicken_step ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.91s
+
+     Running tests\exact_boolean_multiaxis.rs (G:/newcad/target/wt/WP-S2\debug\deps\exact_boolean_multiaxis-003f1af2114458f0.exe)
+
+running 12 tests
+test plane_sphere_section_is_exact_circle ... ok
+test plane_cone_section_is_exact_ellipse_with_zero_residual ... ok
+test plane_cone_symmetry_both_argument_orders_agree ... ok
+test boolean_t13b_fallback_gate_clears_exact_brep_with_reason ... ok
+test seed_discovery_finds_cross_bore_the_hardcoded_grid_misses ... ok
+test seed_discovery_is_domain_aware_for_oblique_cylinders ... ok
+test plane_torus_section_is_bspline_with_stated_residual ... ok
+test boolean_disjoint_shells_split_passes_euler_gate ... ok
+test boolean_multi_band_rim_with_spoke_window_exact ... ok
+test boolean_knuckle_union_and_tilted_boss_watertight_exact ... ok
+test boolean_forged_link_all_steps_exact_and_manifold ... ok
+test boolean_rack_clamp_and_reservoir_canister_coaxial_conical_exact ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.73s
+
+     Running tests\sdf_surface_nets.rs (G:/newcad/target/wt/WP-S2\debug\deps\sdf_surface_nets-40785df3135ce01a.exe)
+
+running 9 tests
+test bvh_matches_brute_force ... ok
+test analytic_sdf_matches_mesh_sdf ... ok
+test surface_nets_vertex_attributes_are_geometric ... ok
+test surface_nets_enclosed_volume_is_positive_and_accurate ... ok
+test surface_nets_mesh_is_closed_two_manifold ... ok
+test surface_nets_resolution_24_builds_in_reasonable_time ... ok
+test surface_nets_normals_are_not_axis_aligned ... ok
+test surface_nets_beats_voxel_legacy ... ok
+test surface_nets_sphere_envelope_fit ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+     Running tests\shell_export_honesty.rs (G:/newcad/target/wt/WP-S2\debug\deps\shell_export_honesty-a7e3fe11d9fac31b.exe)
+
+running 3 tests
+test shelled_solid_declares_no_parent_analytic_brep ... ok
+test shelled_solid_exports_its_own_geometry_not_the_parent_block ... ok
+test un_shelled_analytic_parts_still_export_real_analytic_brep ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\step_ap242_roundtrip.rs (G:/newcad/target/wt/WP-S2\debug\deps\step_ap242_roundtrip-d3a0358408728e6e.exe)
+
+running 5 tests
+test test_external_ap214_dollar_default_placement_and_comments_parsing ... ok
+test test_step_ap242_export_and_lossless_parser_roundtrip ... ok
+test test_iges_80_columns_and_3mf_stl_export ... ok
+test test_faceted_brep_honest_export_and_roundtrip_on_fallback_solid ... ok
+test test_ap242_seam_curve_pcurve_roundtrip_strict_three_curve ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests\wp_s2_representation_honesty.rs (G:/newcad/target/wt/WP-S2\debug\deps\wp_s2_representation_honesty-9a61f9298e20fd56.exe)
+
+running 4 tests
+test edge_truncation_is_error_or_complete ... ok
+test fillet_fallback_reports_actual_radius ... ok
+test faceted_step_marks_degraded ... ok
+test concave_fillet_noop_is_error ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_s5_draft_angle.rs (G:/newcad/target/wt/WP-S2\debug\deps\wp_s5_draft_angle-11aac1c451040fca.exe)
+
+running 3 tests
+test draft_zero_keeps_the_straight_prism ... ok
+test draft_1p5_measured_1p5 ... ok
+test draft_2_measured_2 ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_kernel
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

@@ -1,4 +1,7 @@
-use aether_contracts::{ConstructiveOpKind, EdgeConvexityTag, SelfHealingWarningContract, SemanticSelectorContract};
+use aether_contracts::{
+    AccuracyContract, AccuracyUnit, ConstructiveOpKind, EdgeConvexityTag, RepresentationHonesty, RepresentationKind,
+    SelfHealingWarningContract, SemanticSelectorContract,
+};
 use nalgebra::{Point3, Vector3};
 use std::collections::HashSet;
 
@@ -9,19 +12,127 @@ use crate::exact_brep::{Axis2Placement3D, ExactSurface3D};
 use crate::selector::evaluate_selector;
 use crate::ssi_fillet::RollingBallFilletSolver;
 
-/// Apply fillet with 12-step binary search self-healing AND real geometric edge-arc trimming.
-pub fn apply_fillet_with_self_healing(
+/// Hard cap on how many edges one bevel call may touch.
+///
+/// Before WP-S2 the shared bevel builder silently did `touched_edges.truncate(12)` (register S16):
+/// a selector matching 24 edges reported success while only the first 12 were filleted. The cap is
+/// now checked *before* any geometry is built, and an over-limit selection is an explicit `Err`
+/// that names the edges it would have dropped — never a silent partial result.
+pub const MAX_BEVEL_EDGES_PER_CALL: usize = 12;
+
+/// Number of planar chord facets the analytic bevel builder uses to approximate the rolling-ball arc
+/// of one edge (`arc_steps` in [`build_edge_bevel_cutter`]). The D17 accuracy bound is derived from
+/// this: the analytic fillet is a *faceted* approximation, so it must say so.
+pub const FILLET_ARC_FACETS_PER_EDGE: usize = 2;
+
+const BEVEL_MIN_DIHEDRAL_DEVIATION_DEG: f64 = 15.0;
+const BEVEL_MIN_EDGE_LENGTH_MM: f64 = 1e-3;
+
+/// One selected edge the analytic bevel engine refused, and why.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SkippedEdge {
+    pub edge_id: u32,
+    pub reason: String,
+}
+
+/// One edge a bevel cut was really applied to, with the geometric facts of the profile.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AppliedBevelEdge {
+    pub edge_id: u32,
+    /// Material angle the planar chord facets approximate, in degrees.
+    pub arc_span_deg: f64,
+    /// Largest distance between the true rolling-ball arc and the chord facet, in mm.
+    pub chord_deviation_mm: f64,
+}
+
+/// D17 (表示诚实) report of one `apply_fillet` call.
+///
+/// `actual_radius_mm` is measured on the produced B-Rep (the radius of the blend face's cylindrical
+/// annotation) and never echoes the requested radius; `honesty` carries the five D17 fields.
+#[derive(Debug, Clone)]
+pub struct FilletReport {
+    pub requested_radius_mm: f64,
+    /// Radius the produced blend face really has (register S05/S09: never the requested radius).
+    pub actual_radius_mm: f64,
+    pub max_safe_radius_mm: f64,
+    pub applied_edge_ids: Vec<u32>,
+    pub skipped_edges: Vec<SkippedEdge>,
+    pub applied: Vec<AppliedBevelEdge>,
+    pub warning: Option<SelfHealingWarningContract>,
+    /// D17: the five-field representation-honesty record for the result.
+    pub honesty: RepresentationHonesty,
+}
+
+/// Apply fillet with 12-step binary search self-healing AND real geometric edge-arc trimming, and
+/// report what actually happened (D17 representation honesty, register S05/S09/S16).
+///
+/// Explicit failures instead of silent no-ops:
+/// * the selector matches no edge → `Err`;
+/// * no matched edge is machinable by the analytic bevel engine (concave/reflex edges are not) → `Err`
+///   listing every edge and its reason, plus how to get a real concave fillet (the OCCT back end);
+/// * more machinable edges than [`MAX_BEVEL_EDGES_PER_CALL`] → `Err` naming the edges that would
+///   have been dropped (register S16) instead of truncating them;
+/// * the blend build produces no blend face → `Err`.
+pub fn apply_fillet_with_self_healing_report(
     solid: &BRepSolid,
     selector: &SemanticSelectorContract,
     requested_radius_mm: f64,
     feature_tag: &str,
-) -> Result<(BRepSolid, Option<SelfHealingWarningContract>), String> {
-    let target_edge_ids = evaluate_selector(solid, selector)?;
-    if target_edge_ids.is_empty() {
-        return Ok((solid.clone(), None));
+) -> Result<(BRepSolid, FilletReport), String> {
+    if !requested_radius_mm.is_finite() || requested_radius_mm <= 0.0 {
+        return Err(format!(
+            "apply_fillet: radius must be a finite positive length, got {requested_radius_mm}"
+        ));
     }
 
-    let edge_set: HashSet<u32> = target_edge_ids.iter().copied().collect();
+    let selected = evaluate_selector(solid, selector)?;
+    if selected.is_empty() {
+        return Err(format!(
+            "apply_fillet: the selector matched no edge on solid '{}', so nothing can be filleted; \
+             refusing to return the untouched solid as a successful fillet (contract D15.5, register S09). \
+             Suggestion: target at least one convex edge, e.g. edges(convex && axis_max(+Z)).",
+            solid.name
+        ));
+    }
+
+    let (ordered, skipped_edges) = classify_bevel_edges(solid, &selected);
+    if ordered.is_empty() {
+        let details = skipped_edges
+            .iter()
+            .map(|s| format!("edge {}: {}", s.edge_id, s.reason))
+            .collect::<Vec<_>>()
+            .join("; ");
+        return Err(format!(
+            "apply_fillet: none of the {} selected edge(s) on solid '{}' can be filleted by the analytic \
+             back end ({}); refusing to return the untouched solid as a successful fillet (register S09). \
+             Suggestion: a concave/reflex (inward) fillet is a rolling-ball feature that the analytic beam-cut \
+             engine does not implement — use the OCCT back end (`--features occt`), or remove the concave edges \
+             from the selector.",
+            selected.len(),
+            solid.name,
+            details
+        ));
+    }
+    if ordered.len() > MAX_BEVEL_EDGES_PER_CALL {
+        let dropped: Vec<String> = ordered[MAX_BEVEL_EDGES_PER_CALL..]
+            .iter()
+            .map(|id| id.to_string())
+            .collect();
+        return Err(format!(
+            "apply_fillet: the selector matches {} machinable edges on solid '{}', which exceeds the per-call \
+             limit of {}; filletting only the first {} would silently drop edges [{}] (register S16). \
+             Suggestion: split the feature into several fillet calls with narrower selectors, e.g. \
+             edges(convex && axis_max(+Z)) then edges(convex && axis_min(+Z)), or use \
+             within_sphere(...) to work one region at a time.",
+            ordered.len(),
+            solid.name,
+            MAX_BEVEL_EDGES_PER_CALL,
+            MAX_BEVEL_EDGES_PER_CALL,
+            dropped.join(", ")
+        ));
+    }
+
+    let edge_set: HashSet<u32> = ordered.iter().copied().collect();
     let max_safe_radius = estimate_max_safe_fillet_radius(solid, &edge_set);
 
     let (effective_r, warning) = if requested_radius_mm > max_safe_radius {
@@ -36,24 +147,118 @@ pub fn apply_fillet_with_self_healing(
             }
         }
         let safe_r = (lo * 0.98).max(0.05);
-        let warn = SelfHealingWarningContract {
-            feature_name: feature_tag.to_string(),
-            requested_value_mm: requested_radius_mm,
-            fallback_value_mm: safe_r,
-            reason: format!(
-                "Requested fillet radius {:.2}mm exceeds geometric wall/face span ({:.2}mm); binary-search degraded to {:.2}mm",
-                requested_radius_mm, max_safe_radius, safe_r
-            ),
-            offending_edge_ids: target_edge_ids.clone(),
-            suggested_code_patch: format!("fillet(radius = {:.2}mm)", safe_r),
-        };
-        (safe_r, Some(warn))
+        (safe_r, Some(()))
     } else {
         (requested_radius_mm, None)
     };
 
-    let filleted = build_chamfer_or_fillet_geometry(solid, &edge_set, effective_r, feature_tag, true)?;
-    Ok((filleted, warning))
+    let (filleted, applied) = build_bevel_for_edge_ids(solid, &ordered, effective_r, feature_tag, true);
+    if applied.is_empty() {
+        return Err(format!(
+            "apply_fillet: the blend builder produced no fillet face for any of the {} selected edge(s) on \
+             solid '{}' (radius {:.3}mm); refusing to report a successful fillet",
+            ordered.len(),
+            solid.name,
+            effective_r
+        ));
+    }
+
+    // The D17 rule: the reported radius is what the produced geometry *has*, never what was asked for.
+    let mut measured_radii: Vec<f64> = filleted
+        .faces
+        .iter()
+        .filter(|f| f.provenance_feature == feature_tag)
+        .filter_map(|f| f.cylinder_radius_mm)
+        .filter(|r| r.is_finite() && *r > 0.0)
+        .collect();
+    measured_radii.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let actual_radius_mm = measured_radii.last().copied().ok_or_else(|| {
+        format!(
+            "apply_fillet: the blend build reported {} applied edge(s) but the resulting B-Rep has no \
+             cylindrical blend face for feature '{}'; refusing to report an unverifiable radius",
+            applied.len(),
+            feature_tag
+        )
+    })?;
+
+    let applied_edge_ids: Vec<u32> = applied.iter().map(|a| a.edge_id).collect();
+    let max_chord_deviation = applied
+        .iter()
+        .map(|a| a.chord_deviation_mm)
+        .fold(0.0_f64, f64::max)
+        .max(0.0);
+
+    let mut reason = format!(
+        "analytic fillet fallback: the rolling-ball arc of every filleted edge is approximated by {} planar \
+         chord facet(s) (max chord deviation {:.3} mm); actual blend radius {:.3} mm, requested {:.3} mm, max safe \
+         {:.3} mm",
+        FILLET_ARC_FACETS_PER_EDGE, max_chord_deviation, actual_radius_mm, requested_radius_mm, max_safe_radius
+    );
+    if effective_r < requested_radius_mm - 1e-12 {
+        reason.push_str(&format!(
+            "; the requested radius was reduced to the geometric wall/face span ({:.3} mm)",
+            max_safe_radius
+        ));
+    }
+    let not_filleted = selected.len() - applied_edge_ids.len();
+    if not_filleted > 0 {
+        reason.push_str(&format!(
+            "; {} of {} selected edge(s) were not filleted (skipped ids: [{}])",
+            not_filleted,
+            selected.len(),
+            skipped_edges
+                .iter()
+                .map(|s| s.edge_id.to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+
+    // D17 rule 2: a faceted blend surface is *not* the exact rolling-ball B-Rep, so the result is
+    // degraded by construction and the bound is the chord deviation in millimetres (rule 3).
+    let honesty = RepresentationHonesty::degraded(
+        RepresentationKind::FacetedBrep,
+        AccuracyContract::approximate(max_chord_deviation, AccuracyUnit::Millimeter),
+        reason.clone(),
+    )
+    .map_err(|violation| format!("apply_fillet: cannot build a D17 honesty record: {violation}"))?;
+
+    // Keep the legacy warning channel (contract D15.2) aligned with the measurement: `fallback_value_mm`
+    // is the radius the geometry really has, not the radius the planner aimed for.
+    let warning = warning.map(|()| SelfHealingWarningContract {
+        feature_name: feature_tag.to_string(),
+        requested_value_mm: requested_radius_mm,
+        fallback_value_mm: actual_radius_mm,
+        reason: reason.clone(),
+        offending_edge_ids: applied_edge_ids.clone(),
+        suggested_code_patch: format!("fillet(radius = {:.2}mm)", actual_radius_mm),
+    });
+
+    Ok((
+        filleted,
+        FilletReport {
+            requested_radius_mm,
+            actual_radius_mm,
+            max_safe_radius_mm: max_safe_radius,
+            applied_edge_ids,
+            skipped_edges,
+            applied,
+            warning,
+            honesty,
+        },
+    ))
+}
+
+/// Apply fillet with self-healing; the D17 honesty record is available via
+/// [`apply_fillet_with_self_healing_report`].
+pub fn apply_fillet_with_self_healing(
+    solid: &BRepSolid,
+    selector: &SemanticSelectorContract,
+    requested_radius_mm: f64,
+    feature_tag: &str,
+) -> Result<(BRepSolid, Option<SelfHealingWarningContract>), String> {
+    let (filleted, report) = apply_fillet_with_self_healing_report(solid, selector, requested_radius_mm, feature_tag)?;
+    Ok((filleted, report.warning))
 }
 
 pub fn apply_chamfer_geometry(
@@ -97,56 +302,137 @@ fn estimate_max_safe_fillet_radius(solid: &BRepSolid, edge_set: &HashSet<u32>) -
     }
 }
 
-/// Real geometric edge fillet/chamfer: constructs rolling-ball arc / chamfer cutter prisms
-/// for selected convex edges and subtracts them cleanly from `solid` so adjacent faces trim
-/// back to the contact rails and cylindrical/chamfer blend faces are spliced watertightly!
-fn build_chamfer_or_fillet_geometry(
+/// Reason text for an edge that is machinable but is not planar-planar, so the analytic bevel engine
+/// prefers the planar-planar edges of the same selection (`None` is recorded when nothing is dropped).
+pub const SKIP_REASON_NOT_PLANAR_PLANAR: &str =
+    "not a planar-planar edge; the analytic bevel engine only cuts planar-planar edges, so this edge was not beveled";
+
+/// The filter that used to live inline in the bevel loop: a machinable edge needs a convexity tag of
+/// `Convex`, a dihedral angle at least [`BEVEL_MIN_DIHEDRAL_DEVIATION_DEG`] away from flat, a
+/// non-degenerate length and two adjacent faces.
+fn bevel_skip_reason(solid: &BRepSolid, edge: &BRepEdge) -> Option<String> {
+    if edge.convexity != EdgeConvexityTag::Convex {
+        return Some(format!(
+            "not a convex edge (convexity {:?}); a concave/reflex fillet is a different feature",
+            edge.convexity
+        ));
+    }
+    if (edge.dihedral_angle_deg - 180.0).abs() < BEVEL_MIN_DIHEDRAL_DEVIATION_DEG {
+        return Some(format!(
+            "dihedral angle {:.3} deg is within {:.1} deg of flat, so there is no corner to bevel",
+            edge.dihedral_angle_deg, BEVEL_MIN_DIHEDRAL_DEVIATION_DEG
+        ));
+    }
+    if edge.length_mm < BEVEL_MIN_EDGE_LENGTH_MM {
+        return Some(format!(
+            "degenerate (zero-length) edge, length {:.6} mm",
+            edge.length_mm
+        ));
+    }
+    if edge.adjacent_face_ids.len() < 2 {
+        return Some(format!(
+            "edge only has {} adjacent face(s); a bevel needs two",
+            edge.adjacent_face_ids.len()
+        ));
+    }
+    let faces: Vec<&crate::brep::BRepFace> = edge
+        .adjacent_face_ids
+        .iter()
+        .filter_map(|fid| solid.faces.iter().find(|f| f.face_id == *fid))
+        .collect();
+    if faces.len() < 2 {
+        return Some("one of the adjacent faces is missing from the solid".to_string());
+    }
+    let n1 = Vector3::from(faces[0].normal).normalize();
+    let n2 = Vector3::from(faces[1].normal).normalize();
+    if n1.dot(&n2) > 0.95 {
+        return Some(format!(
+            "adjacent faces are nearly tangent (normal dot {:.4} > 0.95), so the bevel cutter would degenerate",
+            n1.dot(&n2)
+        ));
+    }
+    None
+}
+
+fn is_planar_planar(solid: &BRepSolid, edge: &BRepEdge) -> bool {
+    let f1 = solid.faces.iter().find(|f| f.face_id == edge.adjacent_face_ids[0]);
+    let f2 = solid.faces.iter().find(|f| f.face_id == edge.adjacent_face_ids[1]);
+    matches!(
+        (f1.map(|f| &f.surface), f2.map(|f| &f.surface)),
+        (
+            Some(AnalyticalSurface::Plane { .. }),
+            Some(AnalyticalSurface::Plane { .. })
+        )
+    )
+}
+
+/// Partition the selector's edges into the ordered bevel list and the refused edges with a reason.
+///
+/// Order is the historical bevel order: planar-planar structural edges first (so circular bore chords
+/// do not drown out outer edges or cause excessive sequential BSP cuts), longest first. No truncation
+/// happens here — the caller decides, so an over-limit selection can be an explicit error (S16).
+fn classify_bevel_edges(solid: &BRepSolid, selected: &[u32]) -> (Vec<u32>, Vec<SkippedEdge>) {
+    let mut skipped: Vec<SkippedEdge> = Vec::new();
+    let mut machinable: Vec<&BRepEdge> = Vec::new();
+    for edge_id in selected {
+        let Some(edge) = solid.edges.iter().find(|e| e.edge_id == *edge_id) else {
+            skipped.push(SkippedEdge {
+                edge_id: *edge_id,
+                reason: "edge id is not present in this solid".to_string(),
+            });
+            continue;
+        };
+        match bevel_skip_reason(solid, edge) {
+            Some(reason) => skipped.push(SkippedEdge {
+                edge_id: *edge_id,
+                reason,
+            }),
+            None => machinable.push(edge),
+        }
+    }
+
+    let planar: Vec<&BRepEdge> = machinable
+        .iter()
+        .copied()
+        .filter(|e| is_planar_planar(solid, e))
+        .collect();
+    let mut chosen: Vec<&BRepEdge> = if planar.is_empty() {
+        machinable
+    } else {
+        let planar_ids: HashSet<u32> = planar.iter().map(|e| e.edge_id).collect();
+        for edge in machinable.iter().filter(|e| !planar_ids.contains(&e.edge_id)) {
+            skipped.push(SkippedEdge {
+                edge_id: edge.edge_id,
+                reason: SKIP_REASON_NOT_PLANAR_PLANAR.to_string(),
+            });
+        }
+        planar
+    };
+    chosen.sort_by(|a, b| b.length_mm.partial_cmp(&a.length_mm).unwrap());
+    (chosen.into_iter().map(|e| e.edge_id).collect(), skipped)
+}
+
+/// Real geometric edge fillet/chamfer: constructs rolling-ball arc / chamfer cutter prisms for the
+/// given (already classified, ordered) edges and subtracts them cleanly from `solid` so adjacent faces
+/// trim back to the contact rails and cylindrical/chamfer blend faces are spliced watertightly.
+///
+/// Returns the produced solid and one [`AppliedBevelEdge`] per edge the boolean really cut. An edge
+/// whose cutter could not be built, or whose subtraction did not produce a watertight solid, is
+/// *not* reported as applied — silence here used to be indistinguishable from success (register S05).
+fn build_bevel_for_edge_ids(
     solid: &BRepSolid,
-    edge_set: &HashSet<u32>,
+    ordered_edge_ids: &[u32],
     radius_mm: f64,
     feature_tag: &str,
     is_fillet: bool,
-) -> Result<BRepSolid, String> {
-    let mut touched_edges: Vec<&BRepEdge> = solid
-        .edges
-        .iter()
-        .filter(|e| {
-            edge_set.contains(&e.edge_id)
-                && e.convexity == EdgeConvexityTag::Convex
-                && (e.dihedral_angle_deg - 180.0).abs() >= 15.0
-                && e.length_mm >= 1e-3
-                && e.adjacent_face_ids.len() >= 2
-        })
-        .collect();
-    if touched_edges.is_empty() {
-        return Ok(solid.clone());
-    }
-
-    // Prefer planar-planar structural edges (sorted longest first) so circular bore chords
-    // don't drown out outer edges or cause excessive sequential BSP cuts.
-    let planar_edges: Vec<&BRepEdge> = touched_edges
-        .iter()
-        .copied()
-        .filter(|e| {
-            let f1 = solid.faces.iter().find(|f| f.face_id == e.adjacent_face_ids[0]);
-            let f2 = solid.faces.iter().find(|f| f.face_id == e.adjacent_face_ids[1]);
-            matches!(
-                (f1.map(|f| &f.surface), f2.map(|f| &f.surface)),
-                (
-                    Some(AnalyticalSurface::Plane { .. }),
-                    Some(AnalyticalSurface::Plane { .. })
-                )
-            )
-        })
-        .collect();
-    if !planar_edges.is_empty() {
-        touched_edges = planar_edges;
-    }
-    touched_edges.sort_by(|a, b| b.length_mm.partial_cmp(&a.length_mm).unwrap());
-    touched_edges.truncate(12);
+) -> (BRepSolid, Vec<AppliedBevelEdge>) {
     let mut cur = solid.clone();
+    let mut applied: Vec<AppliedBevelEdge> = Vec::new();
 
-    for e in touched_edges {
+    for edge_id in ordered_edge_ids {
+        let Some(e) = solid.edges.iter().find(|e| e.edge_id == *edge_id) else {
+            continue;
+        };
         let Some(f1) = solid.faces.iter().find(|f| f.face_id == e.adjacent_face_ids[0]) else {
             continue;
         };
@@ -187,12 +473,56 @@ fn build_chamfer_or_fillet_geometry(
             {
                 if next_solid.is_watertight && next_solid.volume_mm3 > 1.0 {
                     cur = next_solid;
+                    let cos_theta = n1.dot(&n2).clamp(-0.99, 0.99);
+                    let arc_span_deg = (std::f64::consts::PI - cos_theta.acos()).to_degrees();
+                    let half_facet = (arc_span_deg.to_radians() / 2.0) / FILLET_ARC_FACETS_PER_EDGE as f64;
+                    applied.push(AppliedBevelEdge {
+                        edge_id: *edge_id,
+                        arc_span_deg,
+                        chord_deviation_mm: radius_mm * (1.0 - half_facet.cos()),
+                    });
                 }
             }
         }
     }
 
-    Ok(cur)
+    (cur, applied)
+}
+
+/// Shared entry point for the chamfer path (the fillet path uses
+/// [`apply_fillet_with_self_healing_report`] so it can report a measured radius).
+fn build_chamfer_or_fillet_geometry(
+    solid: &BRepSolid,
+    edge_set: &HashSet<u32>,
+    radius_mm: f64,
+    feature_tag: &str,
+    is_fillet: bool,
+) -> Result<BRepSolid, String> {
+    let mut selected: Vec<u32> = edge_set.iter().copied().collect();
+    selected.sort_unstable();
+    let (ordered, _skipped) = classify_bevel_edges(solid, &selected);
+    if ordered.is_empty() {
+        return Ok(solid.clone());
+    }
+    if ordered.len() > MAX_BEVEL_EDGES_PER_CALL {
+        let dropped: Vec<String> = ordered[MAX_BEVEL_EDGES_PER_CALL..]
+            .iter()
+            .map(|id| id.to_string())
+            .collect();
+        return Err(format!(
+            "{}: the selector matches {} machinable edges on solid '{}', which exceeds the per-call limit of \
+             {}; beveling only the first {} would silently drop edges [{}] (register S16). Suggestion: split the \
+             feature into several calls with narrower selectors.",
+            if is_fillet { "apply_fillet" } else { "apply_chamfer" },
+            ordered.len(),
+            solid.name,
+            MAX_BEVEL_EDGES_PER_CALL,
+            MAX_BEVEL_EDGES_PER_CALL,
+            dropped.join(", ")
+        ));
+    }
+    let (out, _applied) = build_bevel_for_edge_ids(solid, &ordered, radius_mm, feature_tag, is_fillet);
+    Ok(out)
 }
 
 /// Build a closed watertight cutter prism along edge `(p0, p1)` bounded by planes strictly outside

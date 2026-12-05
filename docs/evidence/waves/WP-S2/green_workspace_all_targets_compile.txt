@@ -1,0 +1,66 @@
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-S2\crates\aether-contracts)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-S2\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S2\crates\aether-kernel)
+   Compiling aether-render v0.1.0 (G:\newcad\.worktrees\WP-S2\crates\aether-render)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S2\crates\aether-lang)
+warning: unreachable pattern
+   --> crates\aether-lang\src\evaluator.rs:815:9
+    |
+787 |         "sheetmetal_flange" | "route_tube_ybc" | "unfold_dxf" | "export_stp" => {
+    |         -------------------------------------------------------------------- matches all the relevant values
+...
+815 |         "route_tube_ybc" | "unfold_dxf" | "export_stp" => {
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ no value can reach this
+    |
+    = note: `#[warn(unreachable_patterns)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aether-lang` (lib) generated 1 warning
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-S2\crates\aether-decompiler)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-S2\crates\aether-assembly)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-S2\crates\aether-mcp)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-S2\crates\aether-app)
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-S2\crates\aether-kernel-occt)
+warning: `aether-lang` (lib test) generated 1 warning (1 duplicate)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5m 29s
+  Executable unittests src\lib.rs (G:/newcad/target/wt/WP-S2\debug\deps\aether_app-d9756c50c98bf511.exe)
+  Executable unittests src\main.rs (G:/newcad/target/wt/WP-S2\debug\deps\aether_app-531697852c15ec69.exe)
+  Executable tests\capability_boundary_eval.rs (G:/newcad/target/wt/WP-S2\debug\deps\capability_boundary_eval-f09b8a212dc39ca1.exe)
+  Executable tests\catia_volume_regression.rs (G:/newcad/target/wt/WP-S2\debug\deps\catia_volume_regression-0b64e3c0d01f3f46.exe)
+  Executable tests\chassis_boundary_eval.rs (G:/newcad/target/wt/WP-S2\debug\deps\chassis_boundary_eval-c1840cd739898789.exe)
+  Executable tests\export_roundtrip_gate.rs (G:/newcad/target/wt/WP-S2\debug\deps\export_roundtrip_gate-8052fab02883ed63.exe)
+  Executable tests\golden_cad_benchmarks.rs (G:/newcad/target/wt/WP-S2\debug\deps\golden_cad_benchmarks-55e933e065f7f9cb.exe)
+  Executable tests\industrial_stp_export_verification.rs (G:/newcad/target/wt/WP-S2\debug\deps\industrial_stp_export_verification-4e520fe4e8ab01b9.exe)
+  Executable tests\occt_capability_eval.rs (G:/newcad/target/wt/WP-S2\debug\deps\occt_capability_eval-b6fa7eb9fa44c489.exe)
+  Executable tests\occt_mcp_smoke.rs (G:/newcad/target/wt/WP-S2\debug\deps\occt_mcp_smoke-2d76ec22e53b07ee.exe)
+  Executable tests\phase6_app_wiring_eval.rs (G:/newcad/target/wt/WP-S2\debug\deps\phase6_app_wiring_eval-c301d7c3a2f81cc1.exe)
+  Executable tests\spec_parameterization_eval.rs (G:/newcad/target/wt/WP-S2\debug\deps\spec_parameterization_eval-2e8f691fd6a1ff5a.exe)
+  Executable tests\wp_s1_status_honesty.rs (G:/newcad/target/wt/WP-S2\debug\deps\wp_s1_status_honesty-4f96fe646e87ceca.exe)
+  Executable unittests src\lib.rs (G:/newcad/target/wt/WP-S2\debug\deps\aether_assembly-7ab3390730abe3c1.exe)
+  Executable unittests src\lib.rs (G:/newcad/target/wt/WP-S2\debug\deps\aether_contracts-d5428a7ace2badaf.exe)
+  Executable tests\contract_v3.rs (G:/newcad/target/wt/WP-S2\debug\deps\contract_v3-63b330bf0265e3ff.exe)
+  Executable unittests src\lib.rs (G:/newcad/target/wt/WP-S2\debug\deps\aether_decompiler-f39dbe97165739d8.exe)
+  Executable unittests src\lib.rs (G:/newcad/target/wt/WP-S2\debug\deps\aether_kernel-50ac04c022c6dc0c.exe)
+  Executable tests\analytic_shell.rs (G:/newcad/target/wt/WP-S2\debug\deps\analytic_shell-4a8841836f5ae2ac.exe)
+  Executable tests\auto_kernel.rs (G:/newcad/target/wt/WP-S2\debug\deps\auto_kernel-db414a89994ff5a5.exe)
+  Executable tests\boolean_determinism.rs (G:/newcad/target/wt/WP-S2\debug\deps\boolean_determinism-80429b2631f0df42.exe)
+  Executable tests\brep_ssi_suite.rs (G:/newcad/target/wt/WP-S2\debug\deps\brep_ssi_suite-801de986581b4621.exe)
+  Executable tests\exact_boolean_multiaxis.rs (G:/newcad/target/wt/WP-S2\debug\deps\exact_boolean_multiaxis-a1d62544d3b05184.exe)
+  Executable tests\sdf_surface_nets.rs (G:/newcad/target/wt/WP-S2\debug\deps\sdf_surface_nets-b58e2d8733da3c90.exe)
+  Executable tests\shell_export_honesty.rs (G:/newcad/target/wt/WP-S2\debug\deps\shell_export_honesty-092ebdc672f3f98f.exe)
+  Executable tests\step_ap242_roundtrip.rs (G:/newcad/target/wt/WP-S2\debug\deps\step_ap242_roundtrip-7feb20d576f1198c.exe)
+  Executable tests\wp_s2_honest_failures.rs (G:/newcad/target/wt/WP-S2\debug\deps\wp_s2_honest_failures-c9286b03a628d38e.exe)
+  Executable tests\wp_s2_representation_honesty.rs (G:/newcad/target/wt/WP-S2\debug\deps\wp_s2_representation_honesty-2482a62aa9c02dc8.exe)
+  Executable tests\wp_s5_draft_angle.rs (G:/newcad/target/wt/WP-S2\debug\deps\wp_s5_draft_angle-4ed42ecd2987d281.exe)
+  Executable unittests src\lib.rs (G:/newcad/target/wt/WP-S2\debug\deps\aether_kernel_occt-e35ef9ac9b7a317c.exe)
+  Executable tests\boolean_step.rs (G:/newcad/target/wt/WP-S2\debug\deps\boolean_step-1b2d14d01f5c25b9.exe)
+  Executable tests\fatal_defects.rs (G:/newcad/target/wt/WP-S2\debug\deps\fatal_defects-06961f8981adba43.exe)
+  Executable tests\mesh_metadata.rs (G:/newcad/target/wt/WP-S2\debug\deps\mesh_metadata-e31a7be401bd90ed.exe)
+  Executable tests\primitives.rs (G:/newcad/target/wt/WP-S2\debug\deps\primitives-73ef123c0f0b922a.exe)
+  Executable tests\selector.rs (G:/newcad/target/wt/WP-S2\debug\deps\selector-d86543faadef5b12.exe)
+  Executable tests\send_sync.rs (G:/newcad/target/wt/WP-S2\debug\deps\send_sync-9eda5cdb2e33606c.exe)
+  Executable tests\watertight.rs (G:/newcad/target/wt/WP-S2\debug\deps\watertight-fb05a118155f0fa8.exe)
+  Executable unittests src\lib.rs (G:/newcad/target/wt/WP-S2\debug\deps\aether_lang-3762e65d7b151f6e.exe)
+  Executable tests\wp_s2_fake_features.rs (G:/newcad/target/wt/WP-S2\debug\deps\wp_s2_fake_features-74bbbe9dd9dc5eae.exe)
+  Executable unittests src\lib.rs (G:/newcad/target/wt/WP-S2\debug\deps\aether_math-3dd2034479d6c140.exe)
+  Executable unittests src\lib.rs (G:/newcad/target/wt/WP-S2\debug\deps\aether_mcp-92902b4614bc24e9.exe)
+  Executable unittests src\lib.rs (G:/newcad/target/wt/WP-S2\debug\deps\aether_render-d2e18e0d504dc345.exe)

@@ -1,0 +1,219 @@
+{
+  "wp": "WP-S2",
+  "title": "表示诚实 (representation honesty): S05 / S06 / S09 / S10 / S16",
+  "register_entries": [
+    "docs/evidence/plan_audit/register.json#S05",
+    "docs/evidence/plan_audit/register.json#S06",
+    "docs/evidence/plan_audit/register.json#S09",
+    "docs/evidence/plan_audit/register.json#S10",
+    "docs/evidence/plan_audit/register.json#S16"
+  ],
+  "baseline_commit": "bd767e2abfed607135acb88d99cb68ec6b4c1922",
+  "baseline_commit_short": "bd767e2",
+  "baseline_subject": "feat(gate-s): acceptance instrument (fast/full, 35 assertion types, 164 cases) + baseline (lie_count=78 of 138, pass 48/refused 4/unknown 8)",
+  "branch": "task/WP-S2",
+  "fix_commit": "c8961cb8b3b8cbeffdc7e9474da334c649fad7d3",
+  "fix_commit_short": "c8961cb",
+  "baseline_worktree": "G:/newcad/.worktrees/WP-S2-red (detached HEAD bd767e2)",
+  "reproduction_state": "Product code in the scratch worktree was NOT modified: only the three new WP-S2 test files were copied in. The 'fixed' column comes from task/WP-S2 with the S05/S06/S09/S10/S16 hunks applied.",
+  "environment": {
+    "cwd_fixed": "G:/newcad/.worktrees/WP-S2",
+    "cwd_baseline": "G:/newcad/.worktrees/WP-S2-red",
+    "cargo_target_dir_fixed": "G:/newcad/target/wt/WP-S2",
+    "cargo_target_dir_baseline": "G:/newcad/target/wt/WP-S2-red",
+    "command_prefix": "export PATH=\"/c/Users/zsfzr/.cargo/bin:$PATH\"; export TMP='G:\\newcad\\target\\tmp'; export TEMP=\"$TMP\"; export CARGO_TARGET_DIR=G:/newcad/target/wt/<WP>; export OCCT_ROOT='G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD'",
+    "cargo_jobs": 1
+  },
+  "proven_red": [
+    {
+      "case": "concave_fillet_noop_is_error",
+      "defect": "S09 (critical): a concave (reflex) fillet returned Ok(base) with dV = 0 - a silent no-op",
+      "test_file": "crates/aether-kernel/tests/wp_s2_honest_failures.rs",
+      "kind": "runtime-red (compiles on the baseline; only pre-WP-S2 APIs are used)",
+      "command": "cargo test -j 1 -p aether-kernel --test wp_s2_honest_failures -- --nocapture",
+      "exit_code": 101,
+      "summary": "test result: FAILED. 0 passed; 3 failed. `concave_fillet_noop_is_error`: 'a concave fillet must be an explicit Err: ... : (4, None)' - the baseline returned Ok(handle=4, None) for 12 concave-tagged edges on the L-shaped body.",
+      "raw_log": "docs/evidence/waves/WP-S2/proven_red_baseline_honest_failures.txt",
+      "before": {
+        "status": "FAILED",
+        "returned": "Ok(handle=4, warning=None)",
+        "volume_delta_mm3": 0.0
+      },
+      "after": {
+        "status": "PASSED",
+        "returned": "Err(...)",
+        "error_names": [
+          "concave",
+          "not a convex edge",
+          "Suggestion",
+          "OCCT back end",
+          "12 selected edge(s)"
+        ]
+      }
+    },
+    {
+      "case": "edge_truncation_is_error_or_complete",
+      "defect": "S16 (high): `touched_edges.truncate(12)` silently filleted only part of a 24-edge selection",
+      "test_file": "crates/aether-kernel/tests/wp_s2_honest_failures.rs",
+      "kind": "runtime-red (compiles on the baseline; only pre-WP-S2 APIs are used)",
+      "command": "cargo test -j 1 -p aether-kernel --test wp_s2_honest_failures -- --nocapture",
+      "exit_code": 101,
+      "summary": "`edge_truncation_is_error_or_complete`: 'apply_fillet returned Ok for 24 selected edges (limit 12) but produced only 18 blend face(s); the old truncate(12) silently dropped the remaining edges (register S16).'",
+      "raw_log": "docs/evidence/waves/WP-S2/proven_red_baseline_honest_failures.txt",
+      "before": {
+        "status": "FAILED",
+        "selected_edges": 24,
+        "beveled_blend_faces": 18,
+        "returned": "Ok"
+      },
+      "after": {
+        "status": "PASSED",
+        "returned": "Err(...)",
+        "error_names": [
+          "register S16",
+          "24 machinable edges",
+          "limit of 12",
+          "would silently drop edges [..]",
+          "Suggestion"
+        ]
+      }
+    },
+    {
+      "case": "faceted_export_file_declares_degraded",
+      "defect": "S06 (high): a FACETED_BREP export said nothing about being degraded - the header was identical to a normal export",
+      "test_file": "crates/aether-kernel/tests/wp_s2_honest_failures.rs",
+      "kind": "runtime-red (compiles on the baseline; only pre-WP-S2 APIs are used)",
+      "command": "cargo test -j 1 -p aether-kernel --test wp_s2_honest_failures -- --nocapture",
+      "exit_code": 101,
+      "summary": "`faceted_export_file_declares_degraded`: 'a FACETED_BREP export must say DEGRADED in the file header, got: FILE_DESCRIPTION((\\'AETHER-CAD Faceted B-Rep Export\\'),\\'2;1\\');'",
+      "raw_log": "docs/evidence/waves/WP-S2/proven_red_baseline_honest_failures.txt",
+      "before": {
+        "status": "FAILED",
+        "file_header": "FILE_DESCRIPTION(('AETHER-CAD Faceted B-Rep Export'),'2;1');",
+        "representation_entities": "FACETED_BREP (no MANIFOLD_SOLID_BREP)"
+      },
+      "after": {
+        "status": "PASSED",
+        "file_header": "FILE_DESCRIPTION(('AETHER-CAD Faceted B-Rep Export [DEGRADED: exact analytic B-Rep unavailable, FACETED_BREP approximation]'),'2;1');"
+      }
+    },
+    {
+      "case": "fillet_fallback_reports_actual_radius",
+      "defect": "S05 (high) / S09: a degraded fillet reported the planner's radius and had no place to say the blend surface is a faceted approximation - the D17 five fields did not exist anywhere on the result",
+      "test_file": "crates/aether-kernel/tests/wp_s2_representation_honesty.rs",
+      "kind": "compile-red (D17's diagnosis: the result object has no place to write representation/degraded/degraded_reason/accuracy/schema)",
+      "command": "cargo test -j 1 -p aether-kernel --test wp_s2_representation_honesty",
+      "exit_code": 101,
+      "summary": "error[E0432]: unresolved import `aether_kernel::healing::apply_fillet_with_self_healing_report`; error: could not compile `aether-kernel` (test \"wp_s2_representation_honesty\") due to 3 previous errors.",
+      "raw_log": "docs/evidence/waves/WP-S2/proven_red_baseline_representation_honesty.txt",
+      "baseline_behavioural_evidence": {
+        "probe": "docs/evidence/waves/WP-S2/baseline_probe_1.txt",
+        "fixture": "100 x 100 x 50 analytic plate, fillet(target = +Y top edge, radius = 60 mm)",
+        "requested_radius_mm": 60.0,
+        "warning_fallback_value_mm": 48.01368359375001,
+        "measured_blend_cylinder_radius_mm": 48.01368359375001,
+        "warning_reason": "Requested fillet radius 60.00mm exceeds geometric wall/face span (49.00mm); binary-search degraded to 48.01mm",
+        "missing_fields": [
+          "representation",
+          "degraded",
+          "degraded_reason",
+          "accuracy",
+          "schema"
+        ]
+      },
+      "after": {
+        "status": "PASSED",
+        "representation": "FACETED_BREP",
+        "degraded": true,
+        "degraded_reason": "analytic fillet fallback: the rolling-ball arc of every filleted edge is approximated by 2 planar chord facet(s) (max chord deviation 3.655 mm); actual blend radius 48.014 mm, requested 60.000 mm, max safe 49.000 mm; the requested radius was reduced to the geometric wall/face span (49.000 mm)",
+        "accuracy": "APPROXIMATE 3.6548 mm (chord bound of the 2-facet arc)",
+        "schema": null,
+        "validate_in_memory": "Ok"
+      }
+    },
+    {
+      "case": "faceted_step_marks_degraded",
+      "defect": "S06 (high) / A07: a FACETED_BREP export had no degraded flag, no reason and no schema field",
+      "test_file": "crates/aether-kernel/tests/wp_s2_representation_honesty.rs",
+      "kind": "compile-red (needs the D17 export channel)",
+      "command": "cargo test -j 1 -p aether-kernel --test wp_s2_representation_honesty",
+      "exit_code": 101,
+      "summary": "error[E0599]: no method named `write_step_with_honesty` found for struct `HybridGeometryKernel` in the current scope (twice); error: could not compile `aether-kernel` (test \"wp_s2_representation_honesty\") due to 3 previous errors.",
+      "raw_log": "docs/evidence/waves/WP-S2/proven_red_baseline_representation_honesty.txt",
+      "baseline_behavioural_evidence": {
+        "probe": "docs/evidence/waves/WP-S2/baseline_probe_2.txt",
+        "fixture": "analytic box 100 x 80 x 50 with a legal r = 6 fillet on one top edge",
+        "solid_exact_brep": false,
+        "step_contains_FACETED_BREP": true,
+        "step_contains_MANIFOLD_SOLID_BREP": false,
+        "degraded_marker": "none"
+      },
+      "after": {
+        "status": "PASSED",
+        "representation": "FACETED_BREP",
+        "degraded": true,
+        "degraded_reason": "STEP export fell back to FACETED_BREP for solid 'fillet-r6': the exact MANIFOLD_SOLID_BREP representation is unavailable because the solid carries no analytic B-Rep to serialise (exact_brep is None and 1 of 7 face(s) are curved/non-coalescable, so the every-face-planar-and-coalescable threshold is not met); the file writes 34 planar triangle facet(s) through POLY_LOOP/FACE_SURFACE, and the chord deviation of the curved faces is not tracked by the polyhedral solid, so no accuracy bound is claimed",
+        "accuracy": "UNKNOWN",
+        "schema": "AP242 (verified: validate_schema_against_step == FILE_SCHEMA of the produced bytes)",
+        "exact_control": "a plain analytic box still writes MANIFOLD_SOLID_BREP with degraded=false / accuracy=EXACT / schema=AP242"
+      }
+    },
+    {
+      "case": "fake_feature_is_rejected",
+      "defect": "S10 (high): route_tube_ybc / unfold_dxf / export_stp returned the input solid unchanged and sheetmetal_flange returned a plain box - all four reported success",
+      "test_file": "crates/aether-lang/tests/wp_s2_fake_features.rs",
+      "kind": "runtime-red (compiles on the baseline; only pre-WP-S2 APIs are used)",
+      "command": "cargo test -j 1 -p aether-lang --test wp_s2_fake_features -- --nocapture",
+      "exit_code": 101,
+      "summary": "register S10 violations: route_tube_ybc / unfold_dxf / export_stp / sheetmetal_flange each 'the evaluator reported success for an unimplemented operation (register S10)'",
+      "raw_log": "docs/evidence/waves/WP-S2/proven_red_baseline_fake_features.txt",
+      "before": {
+        "status": "FAILED",
+        "returned": "Ok(EvaluationReport) for all four operations"
+      },
+      "after": {
+        "status": "PASSED",
+        "returned": "Err(...)",
+        "error_names": [
+          "register S10",
+          "NOT IMPLEMENTED",
+          "Suggestion",
+          "the operation name"
+        ]
+      }
+    }
+  ],
+  "green_runs": [
+    {
+      "command": "cargo test -j 1 -p aether-kernel --test wp_s2_honest_failures --test wp_s2_representation_honesty",
+      "exit_code": 0,
+      "summary": "wp_s2_honest_failures: 3 passed; wp_s2_representation_honesty: 2 passed; 0 failed",
+      "raw_log": "docs/evidence/waves/WP-S2/green_kernel_wp_s2_tests.txt"
+    },
+    {
+      "command": "cargo test -j 1 -p aether-lang --test wp_s2_fake_features",
+      "exit_code": 0,
+      "summary": "1 passed; 0 failed",
+      "raw_log": "docs/evidence/waves/WP-S2/green_lang_wp_s2_test.txt"
+    },
+    {
+      "command": "cargo test -j 1 -p aether-kernel",
+      "exit_code": 0,
+      "summary": "58 passed / 0 failed across 12 binaries (includes the 5 new WP-S2 tests); no existing test removed or skipped",
+      "raw_log": "docs/evidence/waves/WP-S2/green_kernel_suite.txt"
+    },
+    {
+      "command": "cargo test -j 1 -p aether-lang",
+      "exit_code": 0,
+      "summary": "12 passed / 0 failed across 3 binaries (includes the new fake_feature_is_rejected); no existing test removed or skipped",
+      "raw_log": "docs/evidence/waves/WP-S2/green_lang_suite.txt"
+    },
+    {
+      "command": "cargo test -j 1 -p aether-kernel --features occt",
+      "exit_code": 0,
+      "summary": "74 passed / 0 failed across 13 binaries; the OCCT routing matrix (auto_kernel.rs) stays green, including fillet_falls_back_to_analytic_self_healing_when_occt_errors which pins fallback_value_mm ~= 48.02",
+      "raw_log": "docs/evidence/waves/WP-S2/green_kernel_occt_suite.txt"
+    }
+  ],
+  "baseline_probe_note": "docs/evidence/waves/WP-S2/baseline_probe_1.txt and baseline_probe_2.txt are the output of two temporary probe test files (crates/aether-kernel/tests/zz_probe*_s2.rs, deleted before delivery) run against the unfixed baseline kernel. They quantify the defects that the D17 channel had nowhere to express: radius 60 degraded to 48.0137 while nothing said so, 24 selected edges only partially beveled, a FACETED_BREP export flagged nowhere, and the exact/faceted decision invisible to the API."
+}

@@ -1,7 +1,7 @@
 use aether_contracts::{
     ConstructiveOpKind, ConstructiveStepSnapshot, EdgeMetadataContract, FaceMetadataContract, GeometryKernelTrait,
-    SelfHealingWarningContract, SemanticSelectorContract, SolidMetricsContract, SourceSpanContract,
-    TessellatedSolidContract,
+    RepresentationHonesty, SelfHealingWarningContract, SemanticSelectorContract, SolidMetricsContract,
+    SourceSpanContract, TessellatedSolidContract,
 };
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
@@ -16,7 +16,7 @@ use crate::exact_features::{
     loft_sections_brep, mirror_brep_solid, revolve_profile_brep, sweep_profile_brep, translate_brep_solid,
 };
 use crate::exact_tessellator::tessellate_exact_brep_to_solid;
-use crate::healing::{apply_chamfer_geometry, apply_fillet_with_self_healing, apply_shell_with_self_healing};
+use crate::healing::{apply_chamfer_geometry, apply_fillet_with_self_healing_report, apply_shell_with_self_healing};
 use crate::selector::evaluate_selector;
 use crate::step_io::StepPart21Writer;
 use crate::step_parser::StepPart21Parser;
@@ -35,6 +35,12 @@ pub struct StoredSolidState {
 pub struct HybridGeometryKernel {
     next_handle: RwLock<u64>,
     solids: RwLock<HashMap<u64, Arc<StoredSolidState>>>,
+    /// D17 (表示诚实): the representation-honesty record of the features that can degrade a result.
+    ///
+    /// The contract's snapshot structure deliberately does not carry the field yet (D17 freezes the
+    /// integration point but does not add it in `aether-contracts`), so the kernel exposes it through
+    /// [`HybridGeometryKernel::representation_honesty`] instead of silently dropping it.
+    representation_honesty: RwLock<HashMap<u64, RepresentationHonesty>>,
 }
 
 impl HybridGeometryKernel {
@@ -42,7 +48,30 @@ impl HybridGeometryKernel {
         Self {
             next_handle: RwLock::new(1),
             solids: RwLock::new(HashMap::new()),
+            representation_honesty: RwLock::new(HashMap::new()),
         }
+    }
+
+    /// D17: the representation-honesty record produced together with `handle`, when the operation that
+    /// produced it has one to report. `None` means "this feature does not degrade the representation".
+    pub fn representation_honesty(&self, handle: u64) -> Option<RepresentationHonesty> {
+        self.representation_honesty.read().unwrap().get(&handle).cloned()
+    }
+
+    fn store_representation_honesty(&self, handle: u64, honesty: RepresentationHonesty) {
+        self.representation_honesty.write().unwrap().insert(handle, honesty);
+    }
+
+    /// D17: export `handle` to STEP and return the representation honesty of *that export*.
+    ///
+    /// The trait's `write_step` can only return bytes (it has no channel for the five fields), so the
+    /// honest variant lives here: a `FACETED_BREP` fallback is reported as `degraded: true` with the
+    /// reason instead of looking like a normal export (register S06/A07).
+    pub fn write_step_with_honesty(&self, handle: u64) -> Result<(Vec<u8>, RepresentationHonesty), String> {
+        let st = self.get_solid(handle)?;
+        let mut writer = StepPart21Writer::new(true);
+        let export = writer.compile_brep_solid_to_stp_with_honesty(&st.solid);
+        Ok((export.text.into_bytes(), export.honesty))
     }
 
     pub fn alloc_solid(&self, state: StoredSolidState) -> u64 {
@@ -253,15 +282,18 @@ impl GeometryKernelTrait for HybridGeometryKernel {
     ) -> Result<(u64, Option<SelfHealingWarningContract>), String> {
         let t0 = Instant::now();
         let base_st = self.get_solid(base_handle)?;
-        let (solid, warn) = apply_fillet_with_self_healing(&base_st.solid, selector, radius_mm, feature_tag)?;
+        let (solid, report) = apply_fillet_with_self_healing_report(&base_st.solid, selector, radius_mm, feature_tag)?;
         let h = self.alloc_solid(StoredSolidState {
             solid,
             ghost: None,
             volume_before_mm3: base_st.solid.volume_mm3,
             execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
-            warning: warn.clone(),
+            warning: report.warning.clone(),
         });
-        Ok((h, warn))
+        // D17: the fillet result is a faceted approximation of the rolling-ball arc and may carry a
+        // reduced radius; that record travels with the handle instead of being dropped.
+        self.store_representation_honesty(h, report.honesty.clone());
+        Ok((h, report.warning))
     }
 
     fn apply_chamfer(
