@@ -1,4 +1,4 @@
-# 11 new contract-v3 tests (crates/aether-contracts/tests/contract_v3.rs)
+# 13 new contract-v3 tests (crates/aether-contracts/tests/contract_v3.rs)
 - edge_parallel_curved_edge_is_false_not_error
 - edge_parallel_degenerate_edge_still_errs
 - edge_parallel_straight_edge_uses_bidirectional_tolerance
@@ -8,13 +8,15 @@
 - representation_honesty_rejects_reason_without_degradation
 - faceted_representation_must_be_marked_degraded
 - accuracy_kind_value_and_unit_are_cross_validated
+- accuracy_percent_is_bounded_to_0_100
 - schema_must_match_step_file_schema
+- in_memory_result_must_not_claim_a_schema
 - representation_honesty_json_carries_the_five_contract_fields
 
 # cargo test -j 1 -p aether-contracts (final)
 running 0 tests
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-running 11 tests
-test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 13 tests
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 running 0 tests
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

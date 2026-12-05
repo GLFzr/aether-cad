@@ -1,8 +1,4 @@
-    Blocking waiting for file lock on package cache
-    Blocking waiting for file lock on package cache
-    Blocking waiting for file lock on package cache
-   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP0.1\crates\aether-contracts)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.31s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s
      Running unittests src\lib.rs (G:/newcad/target/wt/WP0.1\debug\deps\aether_contracts-1647c66741f22806.exe)
 
 running 0 tests
@@ -11,20 +7,22 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
      Running tests\contract_v3.rs (G:/newcad/target/wt/WP0.1\debug\deps\contract_v3-d2a247b1acc8a285.exe)
 
-running 11 tests
+running 13 tests
 test accuracy_kind_value_and_unit_are_cross_validated ... ok
 test analytic_accessor_is_scoped_and_refuses_occt_handles ... ok
-test edge_parallel_curved_edge_is_false_not_error ... ok
 test edge_parallel_degenerate_edge_still_errs ... ok
-test edge_parallel_straight_edge_uses_bidirectional_tolerance ... ok
 test faceted_representation_must_be_marked_degraded ... ok
-test read_only_diagnostic_accessors_do_not_change_kernel_state ... ok
-test representation_honesty_rejects_reason_without_degradation ... ok
+test edge_parallel_straight_edge_uses_bidirectional_tolerance ... ok
+test accuracy_percent_is_bounded_to_0_100 ... ok
 test representation_honesty_requires_reason_when_degraded ... ok
-test representation_honesty_json_carries_the_five_contract_fields ... ok
+test read_only_diagnostic_accessors_do_not_change_kernel_state ... ok
 test schema_must_match_step_file_schema ... ok
+test representation_honesty_rejects_reason_without_degradation ... ok
+test edge_parallel_curved_edge_is_false_not_error ... ok
+test representation_honesty_json_carries_the_five_contract_fields ... ok
+test in_memory_result_must_not_claim_a_schema ... ok
 
-test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
    Doc-tests aether_contracts
 

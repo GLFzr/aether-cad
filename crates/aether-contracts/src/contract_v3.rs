@@ -8,7 +8,7 @@
 //! |---|---|---|
 //! | **D7.7 (v3 revision)** | [`edge_parallel`]: a non-straight edge is `Ok(false)`, a zero-length edge is still `Err` | `edge_parallel_curved_edge_is_false_not_error`, `edge_parallel_degenerate_edge_still_errs`, `edge_parallel_straight_edge_uses_bidirectional_tolerance` |
 //! | **D10 (v3 clarification)** | [`diagnostics`]: the read-only diagnostic accessor surface (`fallbacks` / `backend_of` / `with_analytic_solid`) and its invariants | `read_only_diagnostic_accessors_do_not_change_kernel_state`, `analytic_accessor_is_scoped_and_refuses_occt_handles` |
-//! | **D17 (new)** | [`honesty`]: [`RepresentationHonesty`] with `representation / degraded / degraded_reason / accuracy / schema` and its validation rules | `representation_honesty_requires_reason_when_degraded`, `representation_honesty_rejects_reason_without_degradation`, `faceted_representation_must_be_marked_degraded`, `accuracy_kind_value_and_unit_are_cross_validated`, `schema_must_match_step_file_schema`, `representation_honesty_json_carries_the_five_contract_fields` |
+//! | **D17 (new)** | [`honesty`]: [`RepresentationHonesty`] with `representation / degraded / degraded_reason / accuracy / schema` and its validation rules | `representation_honesty_requires_reason_when_degraded`, `representation_honesty_rejects_reason_without_degradation`, `faceted_representation_must_be_marked_degraded`, `accuracy_kind_value_and_unit_are_cross_validated`, `accuracy_percent_is_bounded_to_0_100`, `schema_must_match_step_file_schema`, `in_memory_result_must_not_claim_a_schema`, `representation_honesty_json_carries_the_five_contract_fields` |
 //!
 //! These types are **additive**: none of D1–D16 changes meaning because of this module. The v3
 //! clause that supersedes an earlier sentence says so explicitly (`D7.7`'s `EdgeParallel` half;
@@ -133,9 +133,10 @@ pub mod diagnostics {
     ///
     /// D10 keeps the handle map private and keeps `AutoKernel` as the only handle allocator. The v3
     /// clarification adds the *only* sanctioned way to look into that map without changing routing:
-    /// five analytic-only channels (IGES / HLR / section / continuity / curvature / SDF) need the
+    /// six analytic-only channels (IGES / HLR / section / continuity / curvature / SDF) need the
     /// analytic B-Rep of a handle, and re-routing or re-allocating for a read would be a routing bug
-    /// (`FEASIBILITY_AUDIT.md` §C5).
+    /// (`FEASIBILITY_AUDIT.md` §C5; the six-channel acceptance is WP-K5's
+    /// `six_channels_available_in_occt_mode`).
     ///
     /// # Invariants (violating any one of them is a contract breach)
     ///
@@ -242,8 +243,12 @@ pub mod honesty {
     /// Cross-validation rules (enforced by [`RepresentationHonesty::validate`]):
     ///
     /// * `Exact`     → `value == None`, `unit == Dimensionless`
-    /// * `Approximate` → `value == Some(v)` with finite `v >= 0`, `unit` is `Millimeter` or `Percent`
+    /// * `Approximate` → `value == Some(v)` with finite `v >= 0`, `unit` is `Millimeter` (no upper
+    ///   bound) or `Percent` (**`0..=100`**, a relative error cannot exceed 100 %)
     /// * `Unknown`   → `value == None`, `unit == Dimensionless`
+    ///
+    /// A percent bound above `100` is a contract violation (`HonestyViolation::AccuracyPercentOutOfRange`),
+    /// not a very large error: it means the number is not a percentage at all.
     ///
     /// Use [`AccuracyContract::exact`], [`AccuracyContract::approximate`] and
     /// [`AccuracyContract::unknown`] to build valid values.
@@ -358,18 +363,23 @@ pub mod honesty {
     /// | `accuracy` | [`AccuracyContract`] | error bound **with its unit** |
     /// | `schema` | `Option<StepSchema>` | schema the serialised file really declares; `None` for in-memory results |
     ///
-    /// Validation rules (all enforced by [`Self::validate`] except the last, which needs the bytes):
+    /// Validation rules:
     ///
-    /// 1. `degraded == true` → `degraded_reason` is `Some` and not blank.
+    /// 1. `degraded == true` → `degraded_reason` is `Some` and not blank. (enforced by [`Self::validate`])
     /// 2. `degraded == false` → `degraded_reason` is `None` (a reason without a degradation is a
-    ///    contradiction, not a harmless extra).
+    ///    contradiction, not a harmless extra). (enforced by [`Self::validate`])
     /// 3. `representation == FacetedBrep` or `Unknown` → `degraded` is `true` (faceted output and an
     ///    unnamed representation are both a loss of the exact B-Rep; WP-S2's
-    ///    `faceted_step_marks_degraded` pins the file case).
-    /// 4. [`AccuracyContract`] cross-validation as documented on that type.
-    /// 5. **Schema honesty** ([`Self::validate_schema_against_step`]): when a result claims a
-    ///    serialised STEP file (`schema = Some(...)`), the bytes must declare exactly that schema.
-    ///    A result without a file must leave `schema = None` (no guessing, no defaulting to AP242).
+    ///    `faceted_step_marks_degraded` pins the file case). (enforced by [`Self::validate`])
+    /// 4. [`AccuracyContract`] cross-validation as documented on that type. (enforced by
+    ///    [`Self::validate`])
+    /// 5. **Schema honesty, in exactly one of two forms:**
+    ///    * a **file-backed** result calls [`Self::validate_schema_against_step`]: `schema` must be
+    ///      `Some` and equal to the `FILE_SCHEMA` the bytes declare;
+    ///    * an **in-memory** result calls [`Self::validate_in_memory`]: `schema` must be `None`.
+    ///      Claiming a schema with no bytes to verify it is `SchemaClaimedWithoutFile`, whether or
+    ///      not the result is degraded — a schema tag is only honest when the file it names exists,
+    ///      and there is no guessing or defaulting to AP242 in either form.
     #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
     pub struct RepresentationHonesty {
         /// What the result actually is.
@@ -380,7 +390,7 @@ pub mod honesty {
         pub degraded_reason: Option<String>,
         /// Error bound with its unit.
         pub accuracy: AccuracyContract,
-        /// Schema the serialised file declares; `None` for in-memory results.
+        /// Schema the serialised file declares; `None` for in-memory results (D17 rule 5).
         pub schema: Option<StepSchema>,
     }
 
@@ -401,8 +411,13 @@ pub mod honesty {
         AccuracyValueMismatch,
         /// The accuracy bound is not a finite, non-negative number.
         AccuracyValueOutOfRange { value: f64 },
+        /// A `Percent` accuracy bound is outside `0..=100` (a relative error is a ratio, so values
+        /// at or below `0` follow `AccuracyValueOutOfRange` and values above `100` land here).
+        AccuracyPercentOutOfRange { value: f64 },
         /// `unit` does not fit `kind` (approximations are millimetres or percent; exact/unknown are dimensionless).
         AccuracyUnitMismatch,
+        /// An **in-memory** result (no serialised file to verify against) claims a `schema`.
+        SchemaClaimedWithoutFile,
         /// The result claims a serialised file but `schema` is `None`.
         SchemaMissingForStep,
         /// The claimed schema is not the schema the file declares.
@@ -444,9 +459,17 @@ pub mod honesty {
                     f,
                     "representation honesty (D17): accuracy value {value} is not finite and non-negative"
                 ),
+                Self::AccuracyPercentOutOfRange { value } => write!(
+                    f,
+                    "representation honesty (D17): accuracy value {value} % is outside 0..=100"
+                ),
                 Self::AccuracyUnitMismatch => {
                     write!(f, "representation honesty (D17): accuracy unit does not match its kind")
                 }
+                Self::SchemaClaimedWithoutFile => write!(
+                    f,
+                    "representation honesty (D17): an in-memory result claims a schema but has no serialised file to verify it"
+                ),
                 Self::SchemaMissingForStep => write!(
                     f,
                     "representation honesty (D17): the result claims a STEP file but schema is None"
@@ -503,8 +526,9 @@ pub mod honesty {
             })
         }
 
-        /// Structural validation (D17 rules 1–4). Does not inspect any file bytes; use
-        /// [`Self::validate_schema_against_step`] for rule 5.
+        /// Structural validation (D17 rules 1–4). Does not inspect any file bytes — pair it with
+        /// [`Self::validate_in_memory`] for a result without a file, or
+        /// [`Self::validate_schema_against_step`] for a file-backed result (rule 5).
         pub fn validate(&self) -> Result<(), HonestyViolation> {
             match (&self.degraded, &self.degraded_reason) {
                 (true, None) => return Err(HonestyViolation::DegradedWithoutReason),
@@ -529,6 +553,10 @@ pub mod honesty {
                     if !matches!(self.accuracy.unit, AccuracyUnit::Millimeter | AccuracyUnit::Percent) {
                         return Err(HonestyViolation::AccuracyUnitMismatch);
                     }
+                    // A percent bound is a ratio: > 100 means the number was never a percentage.
+                    if self.accuracy.unit == AccuracyUnit::Percent && value > 100.0 {
+                        return Err(HonestyViolation::AccuracyPercentOutOfRange { value });
+                    }
                 }
                 (AccuracyKind::Approximate, None) => return Err(HonestyViolation::AccuracyValueMismatch),
                 (AccuracyKind::Exact | AccuracyKind::Unknown, Some(_)) => {
@@ -544,8 +572,23 @@ pub mod honesty {
             Ok(())
         }
 
-        /// D17 rule 5: the claimed `schema` must equal the schema the supplied STEP bytes really
-        /// declare. `Err(SchemaMissingForStep)` when the result claims no file at all.
+        /// D17 rule 5 (in-memory half): a result that carries **no** serialised file must not claim
+        /// a schema.
+        ///
+        /// `schema == None` is required here whether or not the result is degraded: a schema tag
+        /// without bytes cannot be verified, so claiming one is exactly the unverifiable statement
+        /// D17 forbids. (This is the strict, self-consistent form of "a non-degraded result must not
+        /// claim a schema" — degradation status does not make a claim verifiable.)
+        pub fn validate_in_memory(&self) -> Result<(), HonestyViolation> {
+            self.validate()?;
+            if self.schema.is_some() {
+                return Err(HonestyViolation::SchemaClaimedWithoutFile);
+            }
+            Ok(())
+        }
+
+        /// D17 rule 5 (file-backed half): the claimed `schema` must equal the schema the supplied
+        /// STEP bytes really declare. `Err(SchemaMissingForStep)` when the result claims no file.
         pub fn validate_schema_against_step(&self, step_bytes: &[u8]) -> Result<(), HonestyViolation> {
             let claimed = self.schema.as_ref().ok_or(HonestyViolation::SchemaMissingForStep)?;
             let actual = step_file_schema(step_bytes)?;

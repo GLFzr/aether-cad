@@ -12,7 +12,9 @@
 //!   `representation_honesty_rejects_reason_without_degradation`,
 //!   `faceted_representation_must_be_marked_degraded`,
 //!   `accuracy_kind_value_and_unit_are_cross_validated`,
+//!   `accuracy_percent_is_bounded_to_0_100`,
 //!   `schema_must_match_step_file_schema`,
+//!   `in_memory_result_must_not_claim_a_schema`,
 //!   `representation_honesty_json_carries_the_five_contract_fields`
 //!
 //! Scope note: these are contract-layer tests. The *product* side of D7.7 (both selector backends)
@@ -436,6 +438,39 @@ fn accuracy_kind_value_and_unit_are_cross_validated() {
     );
 }
 
+/// D17 rule 4 (percent bound): a percent accuracy is a ratio, so only `0..=100` is valid. Values
+/// above 100 are a contract violation, and the bound is only one-sided for `Millimeter` (a 250 mm
+/// chord deviation is a bad result, not an invalid number).
+#[test]
+fn accuracy_percent_is_bounded_to_0_100() {
+    assert_eq!(
+        honesty_with_accuracy(AccuracyContract::approximate(0.0, AccuracyUnit::Percent)).validate(),
+        Ok(())
+    );
+    assert_eq!(
+        honesty_with_accuracy(AccuracyContract::approximate(100.0, AccuracyUnit::Percent)).validate(),
+        Ok(())
+    );
+
+    for over in [100.000_001_f64, 100.5, 250.0] {
+        assert_eq!(
+            honesty_with_accuracy(AccuracyContract::approximate(over, AccuracyUnit::Percent)).validate(),
+            Err(HonestyViolation::AccuracyPercentOutOfRange { value: over }),
+            "percent bound {over} % must be rejected"
+        );
+    }
+    // Non-finite stays in the generic "not a bound" violation (checked before the percent range).
+    assert!(matches!(
+        honesty_with_accuracy(AccuracyContract::approximate(f64::INFINITY, AccuracyUnit::Percent)).validate(),
+        Err(HonestyViolation::AccuracyValueOutOfRange { value }) if value.is_infinite()
+    ));
+    // Millimetres are not capped at 100.
+    assert_eq!(
+        honesty_with_accuracy(AccuracyContract::approximate(250.0, AccuracyUnit::Millimeter)).validate(),
+        Ok(())
+    );
+}
+
 /// D17 rule 5: the claimed `schema` must equal the schema the STEP bytes really declare. This is
 /// the machine-checkable half of the D01 fix (`bundle_reports_schema`, WP0.3/WP-S12): a header
 /// rewritten to look like AP242 while the file is AP214 is exactly the lie D17 forbids.
@@ -468,6 +503,49 @@ fn schema_must_match_step_file_schema() {
     assert_eq!(
         step_file_schema(no_schema),
         Err(HonestyViolation::MissingSchemaDeclaration)
+    );
+}
+
+/// D17 rule 5 (in-memory half): a result with no serialised file must leave `schema = None`.
+/// Claiming a schema without bytes is unverifiable, so `validate_in_memory` rejects it whether or
+/// not the result is degraded — a non-degraded result claiming "AP242" in memory is exactly the
+/// unverifiable statement D17 forbids.
+#[test]
+fn in_memory_result_must_not_claim_a_schema() {
+    let plain = RepresentationHonesty::exact(RepresentationKind::ManifoldSolidBrep, AccuracyContract::exact());
+    assert_eq!(
+        plain.validate_in_memory(),
+        Ok(()),
+        "schema: None is the valid in-memory encoding"
+    );
+
+    let degraded_ok = RepresentationHonesty::degraded(
+        RepresentationKind::ManifoldSolidBrep,
+        AccuracyContract::exact(),
+        "fillet radius 6.0 fell back to 0.4889 (max safe 0.49)",
+    )
+    .expect("a degraded result with a reason is valid");
+    assert_eq!(degraded_ok.validate_in_memory(), Ok(()));
+
+    let mut non_degraded_claim = plain.clone();
+    non_degraded_claim.schema = Some(StepSchema::Ap242);
+    assert_eq!(
+        non_degraded_claim.validate_in_memory(),
+        Err(HonestyViolation::SchemaClaimedWithoutFile),
+        "degraded == false must not claim a schema it cannot show"
+    );
+    assert_eq!(
+        non_degraded_claim.validate(),
+        Ok(()),
+        "structural validation alone cannot see that no file exists — that is why validate_in_memory exists"
+    );
+
+    let mut degraded_claim = degraded_ok;
+    degraded_claim.schema = Some(StepSchema::Ap214);
+    assert_eq!(
+        degraded_claim.validate_in_memory(),
+        Err(HonestyViolation::SchemaClaimedWithoutFile),
+        "degraded == true does not make an unverifiable schema claim acceptable"
     );
 }
 

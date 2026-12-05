@@ -1,11 +1,16 @@
-# mutation 1 (D7.7: NonStraight -> Err breaks the curved-edge test)
-failures:
-    edge_parallel_curved_edge_is_false_not_error
+# 4 adversarial mutations (source -> broken -> test red -> sha256 restore -> green). Full console: wp01_mutations_all.log (host target/tmp); per-mutation logs below.
 
-test result: FAILED. 10 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-
-error: test failed, to rerun pass `-p aether-contracts --test contract_v3`
-
-# mutation 2 (D17: drop degraded-reason rule breaks the reason test)
-test representation_honesty_requires_reason_when_degraded ... FAILED
-test result: FAILED. 10 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+orig_sha=50e835e2908796fb04e9a21bf0ed1ad7faaf9e94eb6013b21a12c78366a4dd72
+mutation1_edge_parallel_curved_is_err: exit=101 victim_red=True failed=['test edge_parallel_curved_edge_is_false_not_error ... FAILED', 'test result: FAILED. 12 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s']
+mutation2_drop_degraded_reason_rule: exit=101 victim_red=True failed=['test representation_honesty_requires_reason_when_degraded ... FAILED', 'test result: FAILED. 12 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s']
+mutation3_drop_percent_upper_bound: exit=101 victim_red=True failed=['test accuracy_percent_is_bounded_to_0_100 ... FAILED', 'test result: FAILED. 12 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s']
+mutation4_drop_in_memory_schema_rule: exit=101 victim_red=True failed=['test in_memory_result_must_not_claim_a_schema ... FAILED', 'test result: FAILED. 12 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s']
+restored_sha=50e835e2908796fb04e9a21bf0ed1ad7faaf9e94eb6013b21a12c78366a4dd72
+RESTORE=OK
+final_exit=0
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 13 tests
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
