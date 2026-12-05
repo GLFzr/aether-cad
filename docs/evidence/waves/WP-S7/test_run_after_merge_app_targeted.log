@@ -1,0 +1,45 @@
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-S7\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.99s
+     Running tests\wp_s7_degenerate_rejection.rs (G:/newcad/target/wt/WP-S7\debug\deps\wp_s7_degenerate_rejection-517e859a06d71484.exe)
+
+running 3 tests
+T-WP-S7-F1 OBSERVATION box(dx=-10): evaluate -> 422 (application/json, 425 B): {"error":"Evaluation failed: box: argument 'dx' must be a finite positive dimension (mm), got -10; negative/zero dimensions are rejected instead of building a degenerate solid","evaluation":{"error":{"code":-32000,"message":"box: argument '…
+T-WP-S7-E0 OBSERVATION box(dx=0): evaluate -> 422 (application/json, 421 B): {"error":"Evaluation failed: box: argument 'dx' must be a finite positive dimension (mm), got 0; negative/zero dimensions are rejected instead of building a degenerate solid","evaluation":{"error":{"code":-32000,"message":"box: argument 'dx…; exports -> stp: 409 (application/json, 68 B): {"error":"no evaluated solid is available to export","export":"stp"} … | stl: 409 (application/json, 68 B): {"error":"no evaluated solid is available to export","export":"stl"} … | igs: 409 (application/json, 68 B): {"error":"no evaluated solid is available to export","export":"igs"} …
+T-WP-S7-E1 POST /api/export/stp -> no evaluated solid is available to export
+T-WP-S7-E1 POST /api/export/stl -> no evaluated solid is available to export
+T-WP-S7-E1 POST /api/export/igs -> no evaluated solid is available to export
+T-WP-S7-E2 box(dx=0) evaluate -> 422: Evaluation failed: box: argument 'dx' must be a finite positive dimension (mm), got 0; negative/zero dimensions are rejected instead of building a degenerate solid
+T-WP-S7-F1 box(dx=-10) -> 422; exports -> no evaluated solid is available to export | no evaluated solid is available to export | no evaluated solid is available to export
+T-WP-S7-E3 OBSERVATION cylinder(r=0): evaluate -> 422 (application/json, 439 B): {"error":"Evaluation failed: cylinder: argument 'radius' must be a finite positive dimension (mm), got 0; negative/zero dimensions are rejected instead of building a degenerate solid","evaluation":{"error":{"code":-32000,"message":"cylinder…
+T-WP-S7-F2 OBSERVATION extrude(distance=-10): evaluate -> 422 (application/json, 445 B): {"error":"Evaluation failed: extrude: argument 'distance' must be a finite positive dimension (mm), got -10; negative/zero dimensions are rejected instead of building a degenerate solid","evaluation":{"error":{"code":-32000,"message":"extru…
+T-WP-S7-F2 extrude(distance=-10) -> 422: Evaluation failed: extrude: argument 'distance' must be a finite positive dimension (mm), got -10; negative/zero dimensions are rejected instead of building a degenerate solid
+T-WP-S7-E4 cylinder(r=0) -> 422: Evaluation failed: cylinder: argument 'radius' must be a finite positive dimension (mm), got 0; negative/zero dimensions are rejected instead of building a degenerate solid; exports -> no evaluated solid is available to export | no evaluated solid is available to export | no evaluated solid is available to export
+Watertight warning on 'Empty': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+T-WP-S7-E5 OBSERVATION STEP writer on empty body -> 0 bytes, header=false
+T-WP-S7-F3 OBSERVATION bow-tie profile: evaluate -> 422 (application/json, 449 B): {"error":"Evaluation failed: INVALID_ARGUMENT: extrude('extrude'): self-intersecting profile: edge 0 (vertex 0 -> vertex 1) crosses edge 2 (vertex 2 -> vertex 3) at [10.000000, 10.000000]","evaluation":{"error":{"code":-32000,"message":"INV…
+Watertight warning on 'ZeroBox': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=T-WP-S7-F3 bow-tie profile -> 422: Evaluation failed: INVALID_ARGUMENT: extrude('extrude'): self-intersecting profile: edge 0 (vertex 0 -> vertex 1) crosses edge 2 (vertex 2 -> vertex 3) at [10.000000, 10.000000]; exports -> no evaluated solid is available to export | no evaluated solid is available to export | no evaluated solid is available to export
+0.00, 2 faces, 4 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=T-WP-S7-E6 OBSERVATION STEP writer on volume-0 body -> 0 bytes
+0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=T-WP-S7-E7 OBSERVATION STEP writer on real box -> 15742 bytes
+0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0test empty_solid_never_exports ... , signed_vol=0.00ok, 
+0 faces, 0 verts
+T-WP-S7-A0 OBSERVATION zero-gap: evaluate -> 422 (application/json, 705 B): {"error":"Evaluation failed: boolean_intersect('boolean_intersect') produced an empty solid: the operands do not overlap as bodies (disjoint, or touching with a zero-gap contact so the intersection encloses no volume); an empty intersection…; exports -> stp: 409 (application/json, 68 B): {"error":"no evaluated solid is available to export","export":"stp"} … | stl: 409 (application/json, 68 B): {"error":"no evaluated solid is available to export","export":"stl"} … | igs: 409 (application/json, 68 B): {"error":"no evaluated solid is available to export","export":"igs"} …
+T-WP-S7-A1 zero-gap boolean_intersect -> 422: Evaluation failed: boolean_intersect('boolean_intersect') produced an empty solid: the operands do not overlap as bodies (disjoint, or touching with a zero-gap contact so the intersection encloses no volume); an empty intersection is not a body (base volume 8000.000000 mm^3, tool volume 8000.000000 mm^3)
+T-WP-S7-A2 POST /api/export/stp -> no evaluated solid is available to export
+T-WP-S7-A2 POST /api/export/stl -> no evaluated solid is available to export
+T-WP-S7-A2 POST /api/export/igs -> no evaluated solid is available to export
+T-WP-S7-F4 control: valid box -> evaluate 200, STEP 200 (15604 bytes)
+test degenerate_and_negative_geometry_is_rejected ... ok
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+T-WP-S7-B0 OBSERVATION disjoint: evaluate -> 422 (application/json, 705 B): {"error":"Evaluation failed: boolean_intersect('boolean_intersect') produced an empty solid: the operands do not overlap as bodies (disjoint, or touching with a zero-gap contact so the intersection encloses no volume); an empty intersection…
+T-WP-S7-B1 disjoint boolean_intersect -> 422; exports -> no evaluated solid is available to export | no evaluated solid is available to export | no evaluated solid is available to export
+T-WP-S7-C1 real overlap -> 200, volume=19634.954085 mm³ (closed form 19634.954085), STEP 13014 bytes, STL 33093 bytes
+T-WP-S7-D1 plain box -> evaluate 200, STEP 200 (15604 bytes)
+test zero_gap_intersect_exports_nothing ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

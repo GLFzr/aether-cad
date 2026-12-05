@@ -1,0 +1,179 @@
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-S7\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.57s
+     Running tests\wp_s7_probe.rs (G:/newcad/target/wt/WP-S7\debug\deps\wp_s7_probe-04725b7e043d60fd.exe)
+
+running 1 test
+
+===== p01 normal box =====
+let b = box(dx = 20.0mm, dy = 10.0mm, dz = 10.0mm);
+evaluate -> 200 (application/json, 4492 bytes): {"evaluation":{"id":1,"jsonrpc":"2.0","result":{"cache_hits":0,"content":[{"text":"Evaluated 1 step(s) on HybridGeometryKernel (0 cache hit(s), 1 kernel call(s)).","type":"text"}],"final_handle":1,"health_issues":[],"kernel_calls":1,"source":"kernel","status":…
+  snapshots=1
+  snap[0] name="b" vol=2000.0 faces=6 watertight=true bbox=Array [Number(0.0), Number(0.0), Number(0.0)]
+export/stp -> 200 (text/plain, 15604 bytes) 
+  step ISO=true MANIFOLD=true FACETED=false entities=335
+export/stl -> 200 (text/plain, 2488 bytes) 
+export/igs -> 501 (application/json, 142 bytes) {"error":"the kernel's IGES writer supports only NURBS surface entities (type 128); the active solid has no exact NURBS faces","export":"igs"}…
+
+===== p02 zero-size box =====
+let b = box(dx = 0.0mm, dy = 10.0mm, dz = 10.0mm);
+Watertight warning on 'b': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 2 faces, 4 verts
+evaluate -> 200 (application/json, 2346 bytes): {"evaluation":{"id":1,"jsonrpc":"2.0","result":{"cache_hits":0,"content":[{"text":"Evaluated 1 step(s) on HybridGeometryKernel (0 cache hit(s), 1 kernel call(s)).","type":"text"}],"final_handle":1,"health_issues":[{"code":"ERR_NON_MANIFOLD_OR_OPEN_SHELL","feat…
+  snapshots=1
+  snap[0] name="b" vol=0.0 faces=2 watertight=false bbox=Array [Number(0.0), Number(0.0), Number(0.0)]
+export/stp -> 200 (text/plain, 15452 bytes) 
+  step ISO=true MANIFOLD=true FACETED=false entities=335
+export/stl -> 200 (text/plain, 841 bytes) 
+export/igs -> 501 (application/json, 142 bytes) {"error":"the kernel's IGES writer supports only NURBS surface entities (type 128); the active solid has no exact NURBS faces","export":"igs"}…
+
+===== p03 negative box =====
+let b = box(dx = -10.0mm, dy = 10.0mm, dz = 10.0mm);
+Watertight warning on 'b': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=-1000.00, 6 faces, 12 verts
+evaluate -> 200 (application/json, 4659 bytes): {"evaluation":{"id":1,"jsonrpc":"2.0","result":{"cache_hits":0,"content":[{"text":"Evaluated 1 step(s) on HybridGeometryKernel (0 cache hit(s), 1 kernel call(s)).","type":"text"}],"final_handle":1,"health_issues":[{"code":"ERR_NON_MANIFOLD_OR_OPEN_SHELL","feat…
+  snapshots=1
+  snap[0] name="b" vol=-1000.0 faces=6 watertight=false bbox=Array [Number(-10.0), Number(0.0), Number(0.0)]
+export/stp -> 200 (text/plain, 15621 bytes) 
+  step ISO=true MANIFOLD=true FACETED=false entities=335
+export/stl -> 200 (text/plain, 4157 bytes) 
+export/igs -> 501 (application/json, 142 bytes) {"error":"the kernel's IGES writer supports only NURBS surface entities (type 128); the active solid has no exact NURBS faces","export":"igs"}…
+
+===== p04 zero-radius cylinder =====
+let b = cylinder(radius = 0.0mm, height = 10.0mm);
+Watertight warning on 'cylinder': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+evaluate -> 200 (application/json, 1217 bytes): {"evaluation":{"id":1,"jsonrpc":"2.0","result":{"cache_hits":0,"content":[{"text":"Evaluated 1 step(s) on HybridGeometryKernel (0 cache hit(s), 1 kernel call(s)).","type":"text"}],"final_handle":1,"health_issues":[{"code":"ERR_NON_MANIFOLD_OR_OPEN_SHELL","feat…
+  snapshots=1
+  snap[0] name="cylinder" vol=0.0 faces=0 watertight=false bbox=Array [Number(0.0), Number(0.0), Number(0.0)]
+export/stp -> 200 (text/plain, 6322 bytes) 
+  step ISO=true MANIFOLD=true FACETED=false entities=121
+export/stl -> 200 (text/plain, 27 bytes) 
+export/igs -> 501 (application/json, 142 bytes) {"error":"the kernel's IGES writer supports only NURBS surface entities (type 128); the active solid has no exact NURBS faces","export":"igs"}…
+
+===== p05 negative-height cylinder =====
+let b = cylinder(radius = 10.0mm, height = -10.0mm);
+Watertight warning on 'cylinder': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=-3128.69, 3 faces, 80 verts
+evaluate -> 200 (application/json, 20953 bytes): {"evaluation":{"id":1,"jsonrpc":"2.0","result":{"cache_hits":0,"content":[{"text":"Evaluated 1 step(s) on HybridGeometryKernel (0 cache hit(s), 1 kernel call(s)).","type":"text"}],"final_handle":1,"health_issues":[{"code":"ERR_NON_MANIFOLD_OR_OPEN_SHELL","feat…
+  snapshots=1
+  snap[0] name="cylinder" vol=-3128.6893008046177 faces=3 watertight=false bbox=Array [Number(-10.0), Number(-10.0), Number(-10.0)]
+export/stp -> 200 (text/plain, 6326 bytes) 
+  step ISO=true MANIFOLD=true FACETED=false entities=121
+export/stl -> 200 (text/plain, 32323 bytes) 
+export/igs -> 501 (application/json, 142 bytes) {"error":"the kernel's IGES writer supports only NURBS surface entities (type 128); the active solid has no exact NURBS faces","export":"igs"}…
+
+===== p06 zero-gap intersect (touching boxes) =====
+let a = box(dx = 20.0mm, dy = 20.0mm, dz = 20.0mm);
+let b = extrude(width = 20.0mm, depth = 20.0mm, distance = 20.0mm, origin = [20.0mm, 0.0mm, 0.0mm], normal = [0.0mm, 0.0mm, 1.0mm]);
+let r = boolean_intersect(base = a, tool = b);
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+evaluate -> 200 (application/json, 9536 bytes): {"evaluation":{"id":1,"jsonrpc":"2.0","result":{"cache_hits":0,"content":[{"text":"Evaluated 3 step(s) on HybridGeometryKernel (0 cache hit(s), 3 kernel call(s)).","type":"text"}],"final_handle":3,"health_issues":[{"code":"ERR_NON_MANIFOLD_OR_OPEN_SHELL","feat…
+  snapshots=3
+  snap[0] name="a" vol=8000.0 faces=6 watertight=true bbox=Array [Number(0.0), Number(0.0), Number(0.0)]
+  snap[1] name="extrude" vol=8000.0 faces=6 watertight=true bbox=Array [Number(20.0), Number(0.0), Number(0.0)]
+  snap[2] name="boolean_intersect" vol=0.0 faces=0 watertight=false bbox=Array [Number(0.0), Number(0.0), Number(0.0)]
+export/stp -> 200 (text/plain, 1801 bytes) 
+  step ISO=true MANIFOLD=false FACETED=true entities=21
+export/stl -> 200 (text/plain, 27 bytes) 
+export/igs -> 501 (application/json, 142 bytes) {"error":"the kernel's IGES writer supports only NURBS surface entities (type 128); the active solid has no exact NURBS faces","export":"igs"}…
+
+===== p07 disjoint intersect =====
+let a = box(dx = 20.0mm, dy = 20.0mm, dz = 20.0mm);
+let b = extrude(width = 20.0mm, depth = 20.0mm, distance = 20.0mm, origin = [120.0mm, 0.0mm, 0.0mm], normal = [0.0mm, 0.0mm, 1.0mm]);
+let r = boolean_intersect(base = a, tool = b);
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+evaluate -> 200 (application/json, 9555 bytes): {"evaluation":{"id":1,"jsonrpc":"2.0","result":{"cache_hits":0,"content":[{"text":"Evaluated 3 step(s) on HybridGeometryKernel (0 cache hit(s), 3 kernel call(s)).","type":"text"}],"final_handle":3,"health_issues":[{"code":"ERR_NON_MANIFOLD_OR_OPEN_SHELL","feat…
+  snapshots=3
+  snap[0] name="a" vol=8000.0 faces=6 watertight=true bbox=Array [Number(0.0), Number(0.0), Number(0.0)]
+  snap[1] name="extrude" vol=8000.0 faces=6 watertight=true bbox=Array [Number(120.0), Number(0.0), Number(0.0)]
+  snap[2] name="boolean_intersect" vol=0.0 faces=0 watertight=false bbox=Array [Number(0.0), Number(0.0), Number(0.0)]
+export/stp -> 200 (text/plain, 1801 bytes) 
+  step ISO=true MANIFOLD=false FACETED=true entities=21
+export/stl -> 200 (text/plain, 27 bytes) 
+export/igs -> 501 (application/json, 142 bytes) {"error":"the kernel's IGES writer supports only NURBS surface entities (type 128); the active solid has no exact NURBS faces","export":"igs"}…
+
+===== p08 zero-gap cylinders intersect =====
+let a = cylinder(radius = 25.0mm, height = 20.0mm, center = [0.0mm, 0.0mm, 0.0mm]);
+let b = cylinder(radius = 25.0mm, height = 20.0mm, center = [0.0mm, 0.0mm, 20.0mm]);
+let r = boolean_intersect(base = a, tool = b);
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+evaluate -> 200 (application/json, 41934 bytes): {"evaluation":{"id":1,"jsonrpc":"2.0","result":{"cache_hits":0,"content":[{"text":"Evaluated 3 step(s) on HybridGeometryKernel (0 cache hit(s), 3 kernel call(s)).","type":"text"}],"final_handle":3,"health_issues":[{"code":"ERR_NON_MANIFOLD_OR_OPEN_SHELL","feat…
+  snapshots=3
+  snap[0] name="cylinder" vol=39269.90816987242 faces=3 watertight=true bbox=Array [Number(-25.0), Number(-25.0), Number(0.0)]
+  snap[1] name="cylinder" vol=39269.90816987242 faces=3 watertight=true bbox=Array [Number(-25.0), Number(-25.0), Number(20.0)]
+  snap[2] name="boolean_intersect" vol=0.0 faces=0 watertight=false bbox=Array [Number(0.0), Number(0.0), Number(0.0)]
+export/stp -> 200 (text/plain, 1801 bytes) 
+  step ISO=true MANIFOLD=false FACETED=true entities=21
+export/stl -> 200 (text/plain, 27 bytes) 
+export/igs -> 501 (application/json, 142 bytes) {"error":"the kernel's IGES writer supports only NURBS surface entities (type 128); the active solid has no exact NURBS faces","export":"igs"}…
+
+===== p09 real-overlap intersect (control) =====
+let a = cylinder(radius = 25.0mm, height = 20.0mm, center = [0.0mm, 0.0mm, 0.0mm]);
+let b = cylinder(radius = 25.0mm, height = 20.0mm, center = [0.0mm, 0.0mm, 10.0mm]);
+let r = boolean_intersect(base = a, tool = b);
+evaluate -> 200 (application/json, 43292 bytes): {"evaluation":{"id":1,"jsonrpc":"2.0","result":{"cache_hits":0,"content":[{"text":"Evaluated 3 step(s) on HybridGeometryKernel (0 cache hit(s), 3 kernel call(s)).","type":"text"}],"final_handle":3,"health_issues":[],"kernel_calls":3,"source":"kernel","status":…
+  snapshots=3
+  snap[0] name="cylinder" vol=39269.90816987242 faces=3 watertight=true bbox=Array [Number(-25.0), Number(-25.0), Number(0.0)]
+  snap[1] name="cylinder" vol=39269.90816987242 faces=3 watertight=true bbox=Array [Number(-25.0), Number(-25.0), Number(10.0)]
+  snap[2] name="boolean_intersect" vol=19634.95408493625 faces=3 watertight=true bbox=Array [Number(-25.0), Number(-25.0), Number(10.0)]
+export/stp -> 200 (text/plain, 13014 bytes) 
+  step ISO=true MANIFOLD=true FACETED=false entities=204
+export/stl -> 200 (text/plain, 33089 bytes) 
+export/igs -> 501 (application/json, 142 bytes) {"error":"the kernel's IGES writer supports only NURBS surface entities (type 128); the active solid has no exact NURBS faces","export":"igs"}…
+
+===== p10 negative extrude distance =====
+let b = extrude(width = 20.0mm, depth = 20.0mm, distance = -10.0mm);
+Watertight warning on 'extrude': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=-4000.00, 6 faces, 8 verts
+evaluate -> 200 (application/json, 4814 bytes): {"evaluation":{"id":1,"jsonrpc":"2.0","result":{"cache_hits":0,"content":[{"text":"Evaluated 1 step(s) on HybridGeometryKernel (0 cache hit(s), 1 kernel call(s)).","type":"text"}],"final_handle":1,"health_issues":[{"code":"ERR_NON_MANIFOLD_OR_OPEN_SHELL","feat…
+  snapshots=1
+  snap[0] name="extrude" vol=-4000.0 faces=6 watertight=false bbox=Array [Number(0.0), Number(0.0), Number(-10.0)]
+export/stp -> 200 (text/plain, 15749 bytes) 
+  step ISO=true MANIFOLD=true FACETED=false entities=335
+export/stl -> 200 (text/plain, 2508 bytes) 
+export/igs -> 501 (application/json, 142 bytes) {"error":"the kernel's IGES writer supports only NURBS surface entities (type 128); the active solid has no exact NURBS faces","export":"igs"}…
+
+===== p11 self-intersecting sketch extrude =====
+sketch bowtie {
+point p0 = [0.0, 0.0];
+point p1 = [20.0, 20.0];
+point p2 = [20.0, 0.0];
+point p3 = [0.0, 20.0];
+line l0(p0, p1);
+line l1(p1, p2);
+line l2(p2, p3);
+line l3(p3, p0);
+}
+let b = extrude(sketch = bowtie, distance = 10.0mm);
+Watertight warning on 'extrude': tri_boundary=8, tri_non_manifold=0, tri_misoriented=0, poly_boundary=8, poly_non_manifold=0, signed_vol=0.00, 4 faces, 8 verts
+evaluate -> 200 (application/json, 4481 bytes): {"evaluation":{"id":1,"jsonrpc":"2.0","result":{"cache_hits":0,"content":[{"text":"Evaluated 1 step(s) on HybridGeometryKernel (0 cache hit(s), 1 kernel call(s)).","type":"text"}],"final_handle":1,"health_issues":[{"code":"ERR_NON_MANIFOLD_OR_OPEN_SHELL","feat…
+  snapshots=1
+  snap[0] name="extrude" vol=0.0 faces=4 watertight=false bbox=Array [Number(0.0), Number(0.0), Number(0.0)]
+export/stp -> 200 (text/plain, 15766 bytes) 
+  step ISO=true MANIFOLD=true FACETED=false entities=335
+export/stl -> 200 (text/plain, 1670 bytes) 
+export/igs -> 501 (application/json, 142 bytes) {"error":"the kernel's IGES writer supports only NURBS surface entities (type 128); the active solid has no exact NURBS faces","export":"igs"}…
+
+===== p12 degenerate sketch (zero-length edge) =====
+sketch degenerate {
+point p0 = [0.0, 0.0];
+point p1 = [0.0, 0.0];
+point p2 = [20.0, 0.0];
+point p3 = [0.0, 20.0];
+line l0(p0, p1);
+line l1(p1, p2);
+line l2(p2, p3);
+line l3(p3, p0);
+}
+let b = extrude(sketch = degenerate, distance = 10.0mm);
+evaluate -> 200 (application/json, 3909 bytes): {"evaluation":{"id":1,"jsonrpc":"2.0","result":{"cache_hits":0,"content":[{"text":"Evaluated 1 step(s) on HybridGeometryKernel (0 cache hit(s), 1 kernel call(s)).","type":"text"}],"final_handle":1,"health_issues":[],"kernel_calls":1,"source":"kernel","status":…
+  snapshots=1
+  snap[0] name="extrude" vol=2000.0 faces=5 watertight=true bbox=Array [Number(0.0), Number(0.0), Number(0.0)]
+export/stp -> 200 (text/plain, 15695 bytes) 
+  step ISO=true MANIFOLD=true FACETED=false entities=335
+export/stl -> 200 (text/plain, 1661 bytes) 
+export/igs -> 501 (application/json, 142 bytes) {"error":"the kernel's IGES writer supports only NURBS surface entities (type 128); the active solid has no exact NURBS faces","export":"igs"}…
+test probe_degenerate_inputs ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
