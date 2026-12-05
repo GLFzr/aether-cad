@@ -16,7 +16,9 @@ use crate::exact_features::{
     loft_sections_brep, mirror_brep_solid, revolve_profile_brep, rotate_brep_solid, scale_brep_solid,
     sweep_profile_brep, translate_brep_solid,
 };
-use crate::exact_tessellator::tessellate_exact_brep_to_solid;
+use crate::exact_tessellator::{
+    tessellate_exact_brep_to_solid, tessellate_exact_brep_with_facet_tolerance, FacetTolerance, FacetToleranceReport,
+};
 use crate::healing::{apply_chamfer_geometry, apply_fillet_with_self_healing_report, apply_shell_with_self_healing};
 use crate::selector::evaluate_selector;
 use crate::step_io::StepPart21Writer;
@@ -286,6 +288,14 @@ pub struct HybridGeometryKernel {
     /// assigned: snapshots then use the documented default material (structural steel,
     /// 7850 kg/m³) and label it `density_source=assumed_default`.
     mass_density_kg_m3: RwLock<Option<f64>>,
+    /// A07: chord (sagitta) tolerance the delivered tessellation must honour. Defaults to
+    /// [`FacetTolerance::default`] (0.05 mm); a caller can tighten it to make the delivered
+    /// mesh's divergence-integral volume agree with the analytic B-Rep volume (register A06).
+    facet_tolerance: RwLock<FacetTolerance>,
+    /// A07: what the last delivered tessellation of each handle actually achieved. The snapshot
+    /// contract has no field for it (a contract change is a separate work package), so the kernel
+    /// exposes it through [`HybridGeometryKernel::facet_tolerance_report`] instead of dropping it.
+    facet_tolerance_reports: RwLock<HashMap<u64, FacetToleranceReport>>,
 }
 
 impl HybridGeometryKernel {
@@ -295,6 +305,61 @@ impl HybridGeometryKernel {
             solids: RwLock::new(HashMap::new()),
             representation_honesty: RwLock::new(HashMap::new()),
             mass_density_kg_m3: RwLock::new(None),
+            facet_tolerance: RwLock::new(FacetTolerance::default()),
+            facet_tolerance_reports: RwLock::new(HashMap::new()),
+        }
+    }
+
+    /// A07: the chord (sagitta) tolerance currently requested for delivered tessellations.
+    pub fn facet_tolerance(&self) -> FacetTolerance {
+        *self.facet_tolerance.read().unwrap()
+    }
+
+    /// A07: make the chord tolerance configurable. Returns the previous value on success.
+    ///
+    /// The tolerance must be finite and strictly positive; the default is the documented
+    /// [`FacetTolerance::default`] (0.05 mm). Tightening it makes the delivered mesh's
+    /// divergence-integral volume converge onto the analytic B-Rep volume (register A06), at the
+    /// cost of more triangles.
+    pub fn set_facet_tolerance(&self, tolerance: FacetTolerance) -> Result<FacetTolerance, String> {
+        if !tolerance.chord_tol_mm.is_finite() || tolerance.chord_tol_mm <= 0.0 {
+            return Err(format!(
+                "facet chord tolerance must be finite and > 0 mm, got {}",
+                tolerance.chord_tol_mm
+            ));
+        }
+        Ok(std::mem::replace(
+            &mut *self.facet_tolerance.write().unwrap(),
+            tolerance,
+        ))
+    }
+
+    /// A07: the chord-tolerance report of the last mesh delivered for `handle`, when its solid
+    /// carries an exact B-Rep (a mesh-only solid cannot state a chord bound).
+    pub fn facet_tolerance_report(&self, handle: u64) -> Option<FacetToleranceReport> {
+        self.facet_tolerance_reports.read().unwrap().get(&handle).cloned()
+    }
+
+    fn store_facet_tolerance_report(&self, handle: u64, report: FacetToleranceReport) {
+        self.facet_tolerance_reports.write().unwrap().insert(handle, report);
+    }
+
+    /// A07/A06: the mesh handed to delivery consumers (snapshots, STL/3MF export, assembly).
+    ///
+    /// For a solid with an exact B-Rep this is the *tolerance-driven* tessellation of that B-Rep
+    /// (and its measured report), never the historical internal mesh: the delivered triangles are
+    /// then a representation of the analytic solid whose chord deviation is known. A mesh-only
+    /// solid keeps its own triangles and reports no chord bound.
+    fn delivery_tessellation(
+        &self,
+        solid: &crate::brep::BRepSolid,
+    ) -> (TessellatedSolidContract, Option<FacetToleranceReport>) {
+        match solid.exact_brep.as_ref() {
+            Some(exact) => {
+                let (tessellated, report) = tessellate_exact_brep_with_facet_tolerance(exact, self.facet_tolerance());
+                (crate::brep::tessellate_brep_solid(&tessellated), Some(report))
+            }
+            None => (crate::brep::tessellate_brep_solid(solid), None),
         }
     }
 
@@ -788,7 +853,13 @@ impl GeometryKernelTrait for HybridGeometryKernel {
         span: SourceSpanContract,
     ) -> Result<ConstructiveStepSnapshot, String> {
         let st = self.get_solid(handle)?;
-        let main_mesh = tessellate_brep_solid(&st.solid);
+        // A07/A06: deliver the tolerance-driven tessellation of the exact B-Rep (when there is
+        // one) and keep its measured chord/volume report on the handle. The ghost/tool body is
+        // never delivered as a part, so it keeps the internal mesh.
+        let (main_mesh, facet_report) = self.delivery_tessellation(&st.solid);
+        if let Some(report) = facet_report {
+            self.store_facet_tolerance_report(handle, report);
+        }
         let ghost_mesh = st.ghost.as_ref().map(tessellate_brep_solid);
         let faces = to_face_metadata(&st.solid.faces);
         let edges = to_edge_metadata(&st.solid.edges);
@@ -869,7 +940,11 @@ impl GeometryKernelTrait for HybridGeometryKernel {
 
     fn solid_mesh(&self, handle: u64) -> Result<TessellatedSolidContract, String> {
         let st = self.get_solid(handle)?;
-        Ok(tessellate_brep_solid(&st.solid))
+        let (mesh, facet_report) = self.delivery_tessellation(&st.solid);
+        if let Some(report) = facet_report {
+            self.store_facet_tolerance_report(handle, report);
+        }
+        Ok(mesh)
     }
 
     fn face_metadata(&self, handle: u64) -> Result<Vec<FaceMetadataContract>, String> {

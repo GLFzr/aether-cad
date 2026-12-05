@@ -1,0 +1,165 @@
+{
+  "wp": "WP-S8",
+  "title": "交付一致性门（A06 / A07 / A08）: snapshot volume == STL divergence integral == STEP re-parse volume; surface_kind vs geometry; configurable + reported chord tolerance",
+  "register_entries": [
+    "docs/evidence/plan_audit/register.json#A06",
+    "docs/evidence/plan_audit/register.json#A07",
+    "docs/evidence/plan_audit/register.json#A08"
+  ],
+  "baseline_commit": "fe48a359b27bd034bfd5af91bac19bf1a5bff800",
+  "baseline_commit_short": "fe48a35",
+  "baseline_subject": "feat(step+iges): part-name in FILE_NAME/PRODUCT for both writers + analytic IGES entity records (D04/M26 half, WP-S12) — current master the WP-S8 branch was validated against",
+  "branch": "task/WP-S8",
+  "merge_commits": ["4749eb4 (merge master fe48a35)", "178d099 (final merge master e306129)"],
+  "branch_worktree": "G:/newcad/.worktrees/WP-S8",
+  "fix_commit": "ef46b17",
+  "baseline_worktree": "G:/newcad/.worktrees/WP-S8-red (detached HEAD fe48a35; product code untouched, only the three WP-S8 test files copied in)",
+  "reproduction_state": "The baseline worktree was NOT modified: the acceptance test file and two probe files were copied in and run against the unfixed product code. The acceptance file does not compile there (the configurable-tolerance API is the deliverable of A07), which is recorded as compile-red; the A06/A07 defect numbers and the A08 failure come from the baseline probes, which use only pre-existing APIs.",
+  "environment": {
+    "cwd_fixed": "G:/newcad/.worktrees/WP-S8",
+    "cwd_baseline": "G:/newcad/.worktrees/WP-S8-red",
+    "cargo_target_dir_fixed": "G:/newcad/target/wt/WP-S8",
+    "cargo_target_dir_baseline": "G:/newcad/target/wt/WP-S8-red",
+    "command_prefix": "export PATH=\"/c/Users/zsfzr/.cargo/bin:$PATH\"; export TMP='G:\\newcad\\target\\tmp'; export TEMP=\"$TMP\"; export CARGO_TARGET_DIR=G:/newcad/target/wt/<WP>; export OCCT_ROOT='G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_msvc_MD'",
+    "cargo_jobs": 1
+  },
+  "proven_red": [
+    {
+      "case": "step_roundtrip_rel_error_below_1e6",
+      "defect": "A08 (high): the own STEP writer -> own parser round trip of a pocket cut into a hole wall changed the volume. The parser normalised every arc's circle parameter into [0, 2*pi), moving it one full turn away from the writer's PCURVE parameter domain; the PCURVE then evaluated outside its own knot domain and clamped to a constant, collapsing the trimmed cylindrical trim loops into straight chords.",
+      "test_file": "crates/aether-kernel/tests/wp_s8_delivery_consistency.rs",
+      "baseline_probe_file": "docs/evidence/waves/WP-S8/baseline_probe_a08.rs",
+      "kind": "runtime-red (the probe compiles against the baseline using only pre-existing APIs)",
+      "command": "cargo test -j 1 -p aether-kernel --test zz_probe_a08_baseline -- --nocapture --test-threads=1",
+      "exit_code": 101,
+      "summary": "test result: FAILED. 0 passed; 1 failed. A08 baseline: in_memory=373544.301875 reimported=374601.374213 relative=2.829845e-3 watertight=false. validate_closed_manifold = Err(\"Edge 175 start point mismatch: dist=12.5400 > tol=0.0500\").",
+      "raw_log": "docs/evidence/waves/WP-S8/proven_red_baseline_a08.txt",
+      "before": {
+        "status": "FAILED",
+        "in_memory_volume_mm3": 373544.301875,
+        "reimported_volume_mm3": 374601.374213,
+        "relative_error": 2.829845e-3,
+        "reimported_watertight": false,
+        "manifold_error": "Edge 175 start point mismatch: dist=12.5400 > tol=0.0500",
+        "audit_fixture_comparison": "the independent audit's P1-5 fixture reported +1.6147% on the same defect class (register A08); this WP's fixture is +0.283%"
+      },
+      "after": {
+        "status": "PASSED",
+        "in_memory_volume_mm3": 373544.301844,
+        "reimported_volume_mm3": 373544.301983,
+        "relative_error": 3.728e-10,
+        "reimported_watertight": true,
+        "faces_preserved": true
+      }
+    },
+    {
+      "case": "volume_triangulates_consistently",
+      "defect": "A06 (high): the snapshot reported the analytic B-Rep volume while the shipped STL was a different, historical fixed-density tessellation. Measured on baseline: cylinder r12 h50 -0.4107% and lofted blade +10.3789% (the audit fixture was -9.4% / +4.70% / gear +0.93%).",
+      "test_file": "crates/aether-kernel/tests/wp_s8_delivery_consistency.rs",
+      "baseline_probe_file": "docs/evidence/waves/WP-S8/baseline_probe_a06_a07.rs",
+      "kind": "compile-red (the acceptance test needs the configurable tolerance / delivery report that is the deliverable) + behavioural baselines measured by a compiling probe",
+      "command": "cargo test -j 1 -p aether-kernel --test wp_s8_delivery_consistency --no-run",
+      "exit_code": 101,
+      "summary": "error[E0432]: unresolved imports `aether_kernel::FacetTolerance`, `aether_kernel::FacetToleranceReport`; error[E0599]: no method named `set_facet_tolerance` / `facet_tolerance_report` / `facet_tolerance` found for struct `HybridGeometryKernel` — 11 errors, exit 101.",
+      "raw_log": "docs/evidence/waves/WP-S8/proven_red_baseline_acceptance_compile.txt",
+      "baseline_behavioural_evidence": {
+        "probe": "docs/evidence/waves/WP-S8/proven_red_baseline_probe.txt",
+        "cylinder_r12_h50": {
+          "snapshot_volume_mm3": 22619.467105847,
+          "stl_divergence_volume_mm3": 22526.562503935,
+          "relative_error": -4.107285e-3,
+          "triangles": 156
+        },
+        "loft_blade": {
+          "snapshot_volume_mm3": 116544.0,
+          "stl_divergence_volume_mm3": 128640.0,
+          "relative_error": 1.037891e-1,
+          "triangles": 20,
+          "note": "the shipped mesh was a skinned polyhedral skin of a different geometry than the exact B-spline B-Rep whose volume it reported"
+        },
+        "r500_cylinder": {
+          "snapshot_volume_mm3": 15707963.267948965,
+          "stl_divergence_volume_mm3": 15643446.767768420,
+          "relative_error": -4.107248e-3,
+          "triangles": 156
+        }
+      },
+      "after": {
+        "status": "PASSED",
+        "fixture": "lofted blade, chord tolerance configured to 1e-5 mm",
+        "reported_volume_mm3": 116544.0,
+        "stl_divergence_volume_mm3": 116544.023930,
+        "step_reparse_volume_mm3": 116544.0,
+        "max_relative_error": 2.056e-7,
+        "triangles": 22780
+      }
+    },
+    {
+      "case": "facet_tolerance_is_reported",
+      "defect": "A07 (medium): every circular edge was split into exactly 40 chords regardless of radius and B-spline patches used fixed grids, with no chord tolerance anywhere in the result. Measured on baseline: the R500 bore shipped a 1.541333 mm sagitta (audit: 1.54 mm) and its 156-triangle mesh deviated -0.4107% in volume; nothing in the snapshot/report stated which tolerance the mesh honoured.",
+      "test_file": "crates/aether-kernel/tests/wp_s8_delivery_consistency.rs",
+      "baseline_probe_file": "docs/evidence/waves/WP-S8/baseline_probe_a06_a07.rs",
+      "kind": "compile-red (FacetTolerance / FacetToleranceReport are the deliverable) + behavioural baseline from the compiling probe",
+      "command": "cargo test -j 1 -p aether-kernel --test wp_s8_delivery_consistency --no-run",
+      "exit_code": 101,
+      "summary": "same compile failure as volume_triangulates_consistently (the acceptance file uses the A07 API); baseline probe: cylinder-r500 ring_points=40 max_chord_sagitta=1.541333 mm, cylinder-r12 ring_points=40 max_chord_sagitta=0.036992 mm.",
+      "raw_log": "docs/evidence/waves/WP-S8/proven_red_baseline_acceptance_compile.txt",
+      "baseline_behavioural_evidence": {
+        "probe": "docs/evidence/waves/WP-S8/proven_red_baseline_probe.txt",
+        "fixed_subdivision": "40 chords per full circle for every radius",
+        "r500_max_chord_sagitta_mm": 1.541333,
+        "r12_max_chord_sagitta_mm": 0.036992,
+        "reported_tolerance": "none — no field/API existed"
+      },
+      "after": {
+        "status": "PASSED",
+        "default_chord_tol_mm": 0.05,
+        "r500_measured_max_sagitta_mm": 0.049616,
+        "r500_triangles": 888,
+        "tightened_chord_tol_mm": 1e-4,
+        "tightened_measured_max_sagitta_mm": 1.0e-4,
+        "tightened_triangles": 3076,
+        "volume_rel_error_default_vs_tightened": "4.107e-3 -> 1.110e-5",
+        "report_fields": [
+          "requested_chord_tol_mm",
+          "applied_chord_tol_mm",
+          "measured_max_chord_deviation_mm",
+          "triangle_count",
+          "tessellated_volume_mm3",
+          "analytic_volume_mm3",
+          "volume_rel_error",
+          "curved_face_count"
+        ]
+      }
+    }
+  ],
+  "green_runs": [
+    {
+      "command": "cargo test -j 1 -p aether-kernel --test wp_s8_delivery_consistency",
+      "exit_code": 0,
+      "summary": "4 passed; 0 failed (volume_triangulates_consistently / step_roundtrip_rel_error_below_1e6 / facet_tolerance_is_reported / face_surface_kinds_match_geometry)",
+      "raw_log": "docs/evidence/waves/WP-S8/green_wp_s8_acceptance_tests.txt"
+    },
+    {
+      "command": "cargo test -j 1 -p aether-kernel",
+      "exit_code": 0,
+      "summary": "all kernel tests green on the merged tree (no existing test removed, skipped or relaxed)",
+      "raw_log": "docs/evidence/waves/WP-S8/green_merged_kernel_suite.txt"
+    },
+    {
+      "command": "cargo test -j 1 -p aether-kernel --features occt",
+      "exit_code": 0,
+      "summary": "all kernel+occt tests green on the merged tree",
+      "raw_log": "docs/evidence/waves/WP-S8/green_merged_kernel_occt_suite.txt"
+    },
+    {
+      "command": "cargo fmt --all -- --check",
+      "exit_code": 0,
+      "raw_log": "docs/evidence/waves/WP-S8/green_merged_fmt_check.txt"
+    }
+  ],
+  "notes": [
+    "A06/A07 ship a library-level delivery report (HybridGeometryKernel::facet_tolerance / set_facet_tolerance / facet_tolerance_report) plus the FacetToleranceReport returned by tessellate_exact_brep_with_facet_tolerance. It is NOT yet a field of ConstructiveStepSnapshot because aether-contracts is outside this WP's write scope (same D17 integration gap recorded by WP-S2); see REPORT §5.",
+    "The baseline is current master fe48a35, which already contains WP-S12/WP-I5 (the branch point 92af7b5 was older); the WP-S8 branch merged master before final validation."
+  ]
+}
