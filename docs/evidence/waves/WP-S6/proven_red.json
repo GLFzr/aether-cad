@@ -24,7 +24,9 @@
     {
       "id": "pattern_count_over_32_is_error",
       "criterion": "required",
-      "register_ids": ["S07"],
+      "register_ids": [
+        "S07"
+      ],
       "test": "crates/aether-lang/tests/wp_s6_param_validation.rs::pattern_count_over_32_is_error",
       "red_command": "cargo test -j 1 -p aether-lang --test wp_s6_param_validation",
       "red_commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
@@ -39,13 +41,18 @@
     {
       "id": "negative_dimension_is_error",
       "criterion": "required",
-      "register_ids": ["S15"],
+      "register_ids": [
+        "S15"
+      ],
       "test": "crates/aether-lang/tests/wp_s6_param_validation.rs::negative_dimension_is_error (DSL layer) + crates/aether-kernel/tests/wp_s6_param_validation.rs::kernel_primitive_negative_or_zero_extent_is_error (analytic kernel layer)",
       "red_command": "cargo test -j 1 -p aether-lang -p aether-kernel --test wp_s6_param_validation",
       "red_commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
       "red_exit_code": 101,
       "red_output_summary": "DSL: panic `box(dx = -100mm) must be an explicit error, but the evaluation reported success`, preceded by `Watertight warning on 'b': ... signed_vol=-400000.00`. Kernel: `create_box(-100, 80, 50)` returned `Ok(1)` — panic `a non-positive box extent must be an explicit error: 1`. Reproduces docs/evidence/deep_test/raw/robustness.json `negative_dim` (`box(dx=-10mm,dy=10mm,dz=10mm)` -> http 200, last_vol -1000.0).",
-      "red_evidence": ["docs/evidence/waves/WP-S6/raw/proven_red_lang_run.txt", "docs/evidence/waves/WP-S6/raw/proven_red_run.txt"],
+      "red_evidence": [
+        "docs/evidence/waves/WP-S6/raw/proven_red_lang_run.txt",
+        "docs/evidence/waves/WP-S6/raw/proven_red_run.txt"
+      ],
       "green_command": "cargo test -j 1 -p aether-lang -p aether-kernel --test wp_s6_param_validation",
       "green_exit_code": 0,
       "green_output_summary": "kernel test result: ok. 2 passed; 0 failed; lang test result: ok. 4 passed; 0 failed",
@@ -54,7 +61,9 @@
     {
       "id": "thread_is_rejected_with_hint",
       "criterion": "required",
-      "register_ids": ["S14"],
+      "register_ids": [
+        "S14"
+      ],
       "test": "crates/aether-lang/tests/wp_s6_param_validation.rs::thread_is_rejected_with_hint",
       "red_command": "cargo test -j 1 -p aether-lang --test wp_s6_param_validation",
       "red_commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
@@ -69,7 +78,9 @@
     {
       "id": "unknown_unit_is_error",
       "criterion": "S08-1",
-      "register_ids": ["S08"],
+      "register_ids": [
+        "S08"
+      ],
       "test": "crates/aether-lang/tests/wp_s6_param_validation.rs::unknown_unit_is_error",
       "red_command": "cargo test -j 1 -p aether-lang --test wp_s6_param_validation unknown_unit_is_error -- --exact",
       "red_commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69 (production sources reverted; test file from 2454364)",
@@ -84,7 +95,9 @@
     {
       "id": "duplicate_param_is_error",
       "criterion": "S08-2",
-      "register_ids": ["S08"],
+      "register_ids": [
+        "S08"
+      ],
       "test": "crates/aether-lang/tests/wp_s6_param_validation.rs::duplicate_param_is_error",
       "red_command": "cargo test -j 1 -p aether-lang --test wp_s6_param_validation duplicate_param_is_error -- --exact",
       "red_commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69 (production sources reverted; test file from 2454364)",
@@ -99,7 +112,9 @@
     {
       "id": "param_bounds_enforced",
       "criterion": "S08-3",
-      "register_ids": ["S08"],
+      "register_ids": [
+        "S08"
+      ],
       "test": "crates/aether-lang/tests/wp_s6_param_validation.rs::param_bounds_enforced",
       "red_command": "cargo test -j 1 -p aether-lang --test wp_s6_param_validation param_bounds_enforced -- --exact",
       "red_commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69 (production sources reverted; test file from 2454364)",
@@ -114,7 +129,9 @@
     {
       "id": "non_ascii_ident_is_error",
       "criterion": "S08-4",
-      "register_ids": ["S08"],
+      "register_ids": [
+        "S08"
+      ],
       "test": "crates/aether-lang/tests/wp_s6_param_validation.rs::non_ascii_ident_is_error",
       "red_command": "cargo test -j 1 -p aether-lang --test wp_s6_param_validation non_ascii_ident_is_error -- --exact",
       "red_commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69 (production sources reverted; test file from 2454364)",
@@ -129,7 +146,9 @@
     {
       "id": "rollback_out_of_range_is_error",
       "criterion": "Lead item 1 (S07 rollback)",
-      "register_ids": ["S07"],
+      "register_ids": [
+        "S07"
+      ],
       "test": "crates/aether-mcp/src/server.rs::tests::rollback_out_of_range_is_error",
       "red_command": "cargo test -j 1 -p aether-mcp rollback_out_of_range_is_error",
       "red_commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69 (crates/aether-mcp/src/tools.rs reverted; server.rs from 2454364)",
@@ -144,7 +163,9 @@
     {
       "id": "linear_pattern_count_over_16_is_error",
       "criterion": "supporting (S07)",
-      "register_ids": ["S07"],
+      "register_ids": [
+        "S07"
+      ],
       "test": "crates/aether-lang/tests/wp_s6_param_validation.rs::linear_pattern_count_over_16_is_error",
       "red_command": "cargo test -j 1 -p aether-lang --test wp_s6_param_validation",
       "red_commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
@@ -159,7 +180,9 @@
     {
       "id": "chamfer_safe_d_silent_shrink_is_error",
       "criterion": "supporting (S07 chamfer)",
-      "register_ids": ["S07"],
+      "register_ids": [
+        "S07"
+      ],
       "test": "crates/aether-kernel/tests/wp_s6_param_validation.rs::chamfer_safe_d_silent_shrink_is_error",
       "red_command": "cargo test -j 1 -p aether-kernel --test wp_s6_param_validation",
       "red_commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
@@ -174,7 +197,9 @@
     {
       "id": "kernel_primitive_negative_or_zero_extent_is_error",
       "criterion": "supporting (S15 kernel layer)",
-      "register_ids": ["S15"],
+      "register_ids": [
+        "S15"
+      ],
       "test": "crates/aether-kernel/tests/wp_s6_param_validation.rs::kernel_primitive_negative_or_zero_extent_is_error",
       "red_command": "cargo test -j 1 -p aether-kernel --test wp_s6_param_validation",
       "red_commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
@@ -189,7 +214,9 @@
     {
       "id": "negative_or_zero_box_extent_is_error",
       "criterion": "Lead item 4 (OCCT layer)",
-      "register_ids": ["S15"],
+      "register_ids": [
+        "S15"
+      ],
       "test": "crates/aether-kernel-occt/tests/primitives.rs::negative_or_zero_box_extent_is_error",
       "red_command": "cargo test -j 1 -p aether-kernel-occt --features occt negative_or_zero_box_extent_is_error -- --exact",
       "red_commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69 (crates/aether-kernel-occt/src/primitives.rs reverted; test file from 2454364)",
@@ -235,10 +262,15 @@
       "S14 drill_hole/hole_wizard/boolean_subtract thread=\"M8\" -> Err with plain-hole + annotation hint",
       "S15 negative/zero primitive dimensions rejected at DSL evaluator, analytic kernel primitives and OCCT create_box"
     ],
-    "resolved_register_ids": ["S07", "S08", "S14", "S15"],
+    "resolved_register_ids": [
+      "S07",
+      "S08",
+      "S14",
+      "S15"
+    ],
     "not_covered": [
       "S08 mixed-unit @param bounds: the parser discards the unit of `@param(min = ...)`/`max` values, so bounds are compared in the parameter's own unit (existing parser behaviour, documented in REPORT §5, proposed as a follow-up mini-WP).",
-      "Four remaining composite assembly fixtures still declare duplicate param names (`docs/challenge_exam/models/asm_interference_injected.aether`, `asm_interference_nominal.aether`, `docs/evidence/independent_audit/models/htc180_asm.aether`, `htc180_asm_inj.aether`); the new duplicate-param rule rejects them. The two in-scope composite fixtures were made self-consistent by removing byte-identical duplicate declarations (geometry proven bit-identical, see below); the remaining four need a generator-level fix (`build_asm.py`) or a Lead decision to mark them as concatenation-only legacy inputs — REPORT §5."
+      "One composite fixture (`docs/evidence/independent_audit/models/p_inter_asm_simple.aether`) remains a one-off composition whose cover-variant source is not in the repository, so it has no reproducible generator; its earlier hand de-duplication cannot be reverted by any current generator and it evaluates Ok (known residual, REPORT §5.2). The four required composite fixtures were regenerated by upgraded/new generators and prove geometry bit-identical (see fixture_generator_dedupe)."
     ],
     "numbers": {
       "fixed": 10,
@@ -261,32 +293,92 @@
     "files": [
       {
         "file": "docs/challenge_exam/models/gbx45_shaft.aether",
-        "changes": ["@param body_r min 40mm -> 35mm"],
+        "changes": [
+          "@param body_r min 40mm -> 35mm"
+        ],
         "value_changes": "none",
         "sha256_before": "843a0888bc609ce6c122598a112da2e3dfc6d72b374f2ee27bd28b12cec5be13",
         "sha256_after": "ecc5cdf8de1d38c5a35b553ccb819c4f648e72692215af4482651419329b745d"
       },
       {
         "file": "docs/evidence/independent_audit/models/htc180_asm_inj2.aether",
-        "changes": ["@param lip_inset min 2mm -> 1mm", "removed byte-identical duplicate cover-section declarations (width/depth/wall/draft_deg)"],
+        "changes": [
+          "@param lip_inset min 2mm -> 1mm",
+          "removed byte-identical duplicate cover-section declarations (width/depth/wall/draft_deg)"
+        ],
         "value_changes": "none",
         "sha256_before": "77375962f1e5703e764e317a68f72c32548bcf0767f07f8b64a3556c1603fe7e",
         "sha256_after": "0d961da6adf1f1ae767e76bb480ab3eed3a9f738f1c36b537dd5231a9c1a2cd8"
       },
       {
         "file": "docs/evidence/independent_audit/models/htc180_base_gw3.aether",
-        "changes": ["@param groove_w max 2.2mm -> 3mm"],
+        "changes": [
+          "@param groove_w max 2.2mm -> 3mm"
+        ],
         "value_changes": "none",
         "sha256_before": "017a94f9be648fd161525a86354db29f747f7c3274daa4f763b3b9852fb51904",
         "sha256_after": "78685b969476e4f18c5cb16ccfa39ab05e8f8b801fd9b583ef7314c06b53159c"
       },
       {
         "file": "docs/evidence/independent_audit/models/p_inter_asm_simple.aether",
-        "changes": ["@param lip_inset min 2mm -> 1mm", "removed byte-identical duplicate cover-section declarations (width/depth/wall/draft_deg)"],
+        "changes": [
+          "@param lip_inset min 2mm -> 1mm",
+          "removed byte-identical duplicate cover-section declarations (width/depth/wall/draft_deg)"
+        ],
         "value_changes": "none",
         "sha256_before": "e579ea88805489880566cf519d565487ce36b676ff4ac2309cfc7d98dfe6aa3d",
         "sha256_after": "ba8a87d55e14ec950c80fa606e52919a4d2af55cac50243644513d9edfbb4b1a"
       }
+    ]
+  },
+  "fixture_generator_dedupe": {
+    "authority": "Lead 2026-12-06 third decision: upgrade hand de-duplication to generator de-duplication, regenerate instead of hand-editing outputs",
+    "generators": {
+      "htc180_family": "docs/evidence/independent_audit/tools/build_asm.py (upgraded: semantic param-dedupe after concatenation; same name+different declaration -> error; explicit --variant plain|inj|inj2)",
+      "gbx_family": "docs/challenge_exam/tools/gen_gbx_asm.py (new; the original one-off composition script is absent from the repo and its history, the generator reproduces the prior tracked files byte-for-byte with --no-dedupe before applying dedupe)"
+    },
+    "files": [
+      {
+        "file": "docs/evidence/independent_audit/models/htc180_asm.aether",
+        "generator": "build_asm.py",
+        "removed_declaration_lines": 4,
+        "content_sha256_before": "48f9952320fc512b4ee1653d445bb4460d244d75d4a8620288744786807e3202",
+        "content_sha256_after": "37380dcc6bb6ed9c2bf05851f563734003d2892733701f32a73b2bf3cba41f9c"
+      },
+      {
+        "file": "docs/evidence/independent_audit/models/htc180_asm_inj.aether",
+        "generator": "build_asm.py --variant inj",
+        "removed_declaration_lines": 4,
+        "content_sha256_before": "77892c97f54895e144ed83ef6863184db60f2528cf7b4bec1b1d51fcbb5a9ea3",
+        "content_sha256_after": "fbb676458128299d78943b458e2ae54ec8e7f3939cafff8c6b74807c1c6a41bc"
+      },
+      {
+        "file": "docs/challenge_exam/models/asm_interference_nominal.aether",
+        "generator": "gen_gbx_asm.py --variant nominal",
+        "removed_declaration_lines": 6,
+        "content_sha256_before": "20663e9e1dce85aae68f1479373084e5f5c6bcc1a6e679247ec0028ee1dbfd7b",
+        "content_sha256_after": "0531619e541dd9ea26fcb4b3b07ca08f241f4d7311272f356e43054ae52e38ad"
+      },
+      {
+        "file": "docs/challenge_exam/models/asm_interference_injected.aether",
+        "generator": "gen_gbx_asm.py --variant injected",
+        "removed_declaration_lines": 6,
+        "content_sha256_before": "fd2a3d07d01eafb7b968b54cf951a73040658fcffb3cbeb1278bfb785ec0e9ff",
+        "content_sha256_after": "a9e205a4336a39b7acca4d025d8909bab969328d10210aa5076e9090a2769d64"
+      }
+    ],
+    "htc180_asm_inj2": {
+      "note": "regenerated with --variant inj2 to remove hand-edit drift; content byte-identical to the previous hand-deduped file",
+      "content_sha256": "c33e255e0240e00672c3ad5fe0e73c511a5b10cacc3dc04d4edaed3c920e4ff9"
+    },
+    "geometry_proof": {
+      "command": "WP_S6_OLD_FIXTURES_DIR='G:/newcad/target/tmp/wp-s6-fixtures-old2' cargo test -j 1 -p aether-lang --test wp_s6_composite_fixture_proof -- --nocapture",
+      "result": "5/5 files bit-identical (volumes/bbox/watertight/face+edge counts/full representation hash, timing excluded); all regenerate Ok in default build (snapshots htc180_asm=55, inj=55, inj2=55, gbx nominal=57, gbx injected=57)",
+      "evidence": "docs/evidence/waves/WP-S6/raw/composite_fixture_geometry_proof.txt"
+    },
+    "ledgers": [
+      "docs/evidence/baseline_changes/ledger.jsonl",
+      "docs/evidence/gate_s/case_change_records/WP-S6.json"
     ]
   }
 }

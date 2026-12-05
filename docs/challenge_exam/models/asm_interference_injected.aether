@@ -178,16 +178,10 @@ param bearing_r = 40.0mm;            // D80 H7 bearing seat
 @param(group = "Bores", min = 4mm, max = 16mm)
 param bearing_t = 14.0mm;
 
-@param(group = "Pattern", min = 180mm, max = 300mm)
-param joint_pcd = 238.0mm;
-@param(group = "Pattern", min = 6mm, max = 14mm)
-param joint_hole_d = 9.0mm;
 @param(group = "Pattern", min = 10mm, max = 24mm)
 param cbore_d = 15.0mm;
 @param(group = "Pattern", min = 4mm, max = 16mm)
 param cbore_t = 9.0mm;
-@param(group = "Pattern", min = 4mm, max = 12mm)
-param dowel_d = 8.0mm;
 
 @param(group = "Seal", min = 1mm, max = 6mm)
 param groove_depth = 2.5mm;

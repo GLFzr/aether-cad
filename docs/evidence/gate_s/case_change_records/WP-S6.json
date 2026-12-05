@@ -89,5 +89,53 @@
     "corpus_a_expected_volumes": "不变：几何逐位相同，因此 matrix.json / SUMMARY.json 中记录的体积、bbox、拓扑计数无需重算",
     "corpus_b_steps": "不变",
     "verdict": "无需修改 Gate-S 期望值；仅两个 composite 夹具的文件字节发生变化（元数据去重）"
+  },
+  "generator_upgrade": {
+    "wp": "WP-S6",
+    "date": "2026-12-06",
+    "authority": "Lead 2026-12-06：把 composite 夹具的重名参数从手工去重升级为生成器去重，重新生成而不是手工改产物",
+    "actual_generation_chain": {
+      "htc180_family": "docs/evidence/independent_audit/tools/build_asm.py（既有生成器，真实存在且已升级：拼接 base+cover+pcb 后按语义去重 param 声明；新增显式 --variant plain|inj|inj2，把原先一次性参数替换固化为可复现变体）",
+      "gbx_family": "docs/challenge_exam/tools/gen_gbx_asm.py（新建生成器。原仓与 git 历史中均无该组装脚本，只有一次性产物；新脚本用 --no-dedupe 可逐字节复现两份 tracked 文件内容，因此是忠实重建而非新模型）"
+    },
+    "dedupe_rule": "同名 + 同声明（value/unit/min/max/group/step，注释忽略）→ 保留一份；同名 + 不同声明 → 报错（不再静默 last-wins）",
+    "regenerated_files": [
+      {
+        "file": "docs/evidence/independent_audit/models/htc180_asm.aether",
+        "generator": "python docs/evidence/independent_audit/tools/build_asm.py",
+        "removed_lines": 4,
+        "content_sha256_before": "48f9952320fc512b4ee1653d445bb4460d244d75d4a8620288744786807e3202",
+        "content_sha256_after": "37380dcc6bb6ed9c2bf05851f563734003d2892733701f32a73b2bf3cba41f9c",
+        "geometry": "bit-identical (55 snapshots)"
+      },
+      {
+        "file": "docs/evidence/independent_audit/models/htc180_asm_inj.aether",
+        "generator": "python docs/evidence/independent_audit/tools/build_asm.py --variant inj",
+        "removed_lines": 4,
+        "content_sha256_before": "77892c97f54895e144ed83ef6863184db60f2528cf7b4bec1b1d51fcbb5a9ea3",
+        "content_sha256_after": "fbb676458128299d78943b458e2ae54ec8e7f3939cafff8c6b74807c1c6a41bc",
+        "geometry": "bit-identical (55 snapshots)"
+      },
+      {
+        "file": "docs/challenge_exam/models/asm_interference_nominal.aether",
+        "generator": "python docs/challenge_exam/tools/gen_gbx_asm.py --variant nominal",
+        "removed_lines": 6,
+        "content_sha256_before": "20663e9e1dce85aae68f1479373084e5f5c6bcc1a6e679247ec0028ee1dbfd7b",
+        "content_sha256_after": "0531619e541dd9ea26fcb4b3b07ca08f241f4d7311272f356e43054ae52e38ad",
+        "geometry": "bit-identical (57 snapshots)"
+      },
+      {
+        "file": "docs/challenge_exam/models/asm_interference_injected.aether",
+        "generator": "python docs/challenge_exam/tools/gen_gbx_asm.py --variant injected",
+        "removed_lines": 6,
+        "content_sha256_before": "fd2a3d07d01eafb7b968b54cf951a73040658fcffb3cbeb1278bfb785ec0e9ff",
+        "content_sha256_after": "a9e205a4336a39b7acca4d025d8909bab969328d10210aa5076e9090a2769d64",
+        "geometry": "bit-identical (57 snapshots)"
+      }
+    ],
+    "htc180_asm_inj2_note": "为消除此前手工去重的漂移，也由同一生成器重新生成（--variant inj2）；内容与手工版本逐字节相同（content_sha256 before==after==c33e255e0240e00672c3ad5fe0e73c511a5b10cacc3dc04d4edaed3c920e4ff9，仅工作区行尾差异），证明此前手工去重等价于生成器输出。",
+    "p_inter_asm_simple_note": "仍是一次性组装产物：其 cover 段是仓库中不存在的变体源码（无 begin/end 拼接标记，结构不同于 p_cover_nofillet.aether），因此无法忠实重建生成器；该文件的既有手工去重不会被任何现存生成器还原（已求值通过），作为已知残余记录在 REPORT §5。",
+    "proof_evidence": "docs/evidence/waves/WP-S6/raw/composite_fixture_geometry_proof.txt",
+    "proof_command": "WP_S6_OLD_FIXTURES_DIR='G:/newcad/target/tmp/wp-s6-fixtures-old2' cargo test -j 1 -p aether-lang --test wp_s6_composite_fixture_proof -- --nocapture"
   }
 }
