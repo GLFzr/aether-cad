@@ -1,0 +1,19 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S2\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 45.24s
+     Running tests\wp_s2_honest_failures.rs (G:/newcad/target/wt/WP-S2\debug\deps\wp_s2_honest_failures-50718ea5d10cf33e.exe)
+
+running 3 tests
+test edge_truncation_is_error_or_complete ... ok
+test faceted_export_file_declares_degraded ... ok
+test concave_fillet_noop_is_error ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_s2_representation_honesty.rs (G:/newcad/target/wt/WP-S2\debug\deps\wp_s2_representation_honesty-9a61f9298e20fd56.exe)
+
+running 2 tests
+test fillet_fallback_reports_actual_radius ... ok
+test faceted_step_marks_degraded ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

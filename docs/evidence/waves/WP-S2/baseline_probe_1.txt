@@ -1,0 +1,40 @@
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-S2\crates\aether-contracts)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-S2\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S2\crates\aether-kernel)
+warning: function `all_edges` is never used
+ --> crates\aether-kernel\tests\zz_probe_s2.rs:9:4
+  |
+9 | fn all_edges() -> SemanticSelectorContract {
+  |    ^^^^^^^^^
+  |
+  = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aether-kernel` (test "zz_probe_s2") generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 10s
+     Running tests\zz_probe_s2.rs (G:/newcad/target/wt/WP-S2\debug\deps\zz_probe_s2-bdba5708b33e67af.exe)
+
+running 4 tests
+[probe] selected=[10]
+[probe C] edges=24 faces=10
+[probe C] convex edge count=24
+[probe D] exact_brep=true
+[probe D] faceted=false manifold=true schema_line="FILE_SCHEMA(('AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }'));"
+[probe A] Ok warn=Some(SelfHealingWarningContract { feature_name: "fillet-r60", requested_value_mm: 60.0, fallback_value_mm: 48.01368359375001, reason: "Requested fillet radius 60.00mm exceeds geometric wall/face span (49.00mm); binary-search degraded to 48.01mm", offending_edge_ids: [10], suggested_code_patch: "fillet(radius = 48.01mm)" })
+[probe A] volume before=500000.000000 after=432478.921716 delta=-67521.078284
+[probe] handle=2 tag=fillet-r60: tagged_faces=1 cyl_radii=[48.01368359375001] volume=432478.921716 watertight=true
+[probe A] all cylinder faces (tag, radius)=[("fillet-r60", 48.01368359375001)]
+test probe_a_overfillet_radius ... ok
+[probe D] box faceted=false manifold=true
+test probe_d_faceted_step ... ok
+[probe B] concave edge ids=[2, 3, 5, 6, 10, 11, 12, 15, 16, 17, 20, 22] volume=224999.99999999997
+[probe B] Ok h=4 warn=None volume_after=224999.99999999997 delta=0
+[probe] handle=4 tag=concave-r2: tagged_faces=0 cyl_radii=[] volume=225000.000000 watertight=true
+[probe B] empty selection=[]
+[probe B] EMPTY -> Ok h=5 warn=None (silent no-op)
+test probe_b_concave ... ok
+[probe C] Ok elapsed=0.020s warn=None
+[probe C] tagged cyl faces=12 of 24 convex selected; watertight=true volume=135336.394940
+test probe_c_truncation ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

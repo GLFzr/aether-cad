@@ -1,0 +1,38 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S2\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.31s
+     Running tests\zz_probe2_s2.rs (G:/newcad/target/wt/WP-S2\debug\deps\zz_probe2_s2-5c1a7b89aa44a42a.exe)
+
+running 3 tests
+[probe2] thin plate convex ids=[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+[probe2] edge 1 len=80.00 dih=270.0 f1span=Some(80.0) f2span=Some(6.0) f1plane=true f2plane=true
+[probe2] edge 2 len=100.00 dih=270.0 f1span=Some(80.0) f2span=Some(6.0) f1plane=true f2plane=true
+[probe2] edge 3 len=6.00 dih=270.0 f1span=Some(6.0) f2span=Some(6.0) f1plane=true f2plane=true
+[probe2] edge 4 len=100.00 dih=270.0 f1span=Some(80.0) f2span=Some(6.0) f1plane=true f2plane=true
+[probe2] edge 5 len=6.00 dih=270.0 f1span=Some(6.0) f2span=Some(6.0) f1plane=true f2plane=true
+[probe2] edge 6 len=80.00 dih=270.0 f1span=Some(80.0) f2span=Some(6.0) f1plane=true f2plane=true
+[probe2] edge 7 len=6.00 dih=270.0 f1span=Some(6.0) f2span=Some(6.0) f1plane=true f2plane=true
+[probe2] edge 8 len=6.00 dih=270.0 f1span=Some(6.0) f2span=Some(6.0) f1plane=true f2plane=true
+[probe2] edge 9 len=100.00 dih=270.0 f1span=Some(6.0) f2span=Some(80.0) f1plane=true f2plane=true
+[probe2] edge 10 len=80.00 dih=270.0 f1span=Some(6.0) f2span=Some(80.0) f1plane=true f2plane=true
+[probe2] edge 11 len=80.00 dih=270.0 f1span=Some(6.0) f2span=Some(80.0) f1plane=true f2plane=true
+[probe2] edge 12 len=100.00 dih=270.0 f1span=Some(6.0) f2span=Some(80.0) f1plane=true f2plane=true
+[probe2] shell exact_brep=false
+[probe2] shell edges=34 faces=11
+[probe2] shell convex=26 ids=[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20, 21, 22, 24, 25, 26, 28, 29]
+[probe2] vertical outer ids=[4, 30]
+[probe2] after shell fillet: warn=None dV=-14.644661 watertight=true
+test probe_shelled_then_fillet ... ok
+[probe2] shell step faceted=false manifold=true desc=Some("FILE_DESCRIPTION(('AETHER-CAD Industrial Exact B-Rep Export'),'2;1');")
+[probe2] shell nonplanar faces=0 total=11
+[probe2] fillet candidate ids=[10]
+[probe2] fillet exact_brep=false
+[probe2] fillet step faceted=true manifold=false
+test probe_faceted_export_candidates ... ok
+Watertight warning on 'edge_round': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=43312.00, 10 faces, 136 verts
+Watertight warning on 'edge_round': tri_boundary=4, tri_non_manifold=0, tri_misoriented=0, poly_boundary=4, poly_non_manifold=0, signed_vol=42833.45, 13 faces, 195 verts
+[probe2] warn=Some(SelfHealingWarningContract { feature_name: "edge_round", requested_value_mm: 12.0, fallback_value_mm: 5.76154345703125, reason: "Requested fillet radius 12.00mm exceeds geometric wall/face span (5.88mm); binary-search degraded to 5.76mm", offending_edge_ids: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], suggested_code_patch: "fillet(radius = 5.76mm)" })
+[probe2] tagged cyl radii=[5.76154345703125] watertight=true volume=42833.448584 faces=13
+test probe_thin_plate_12_edges ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
