@@ -83,6 +83,9 @@ use cadrum::Solid;
 pub struct OcctKernel {
     solids: Mutex<HashMap<u64, Solid>>,
     next_id: AtomicU64,
+    /// Workspace material density in kg/m³ (WP-D1 / M07). `None` = no material assigned: the
+    /// snapshot mass fields are then `None` with an explicit note instead of an assumed material.
+    mass_density_kg_m3: Mutex<Option<f64>>,
 }
 
 /// Stateless stand-in for [`OcctKernel`] when this crate is built **without** the `occt` feature.
@@ -111,7 +114,25 @@ impl OcctKernel {
         Self {
             solids: Mutex::new(HashMap::new()),
             next_id: AtomicU64::new(1),
+            mass_density_kg_m3: Mutex::new(None),
         }
+    }
+
+    /// Material density of the workspace in kg/m³, or `None` when none is assigned (WP-D1 / M07).
+    pub(crate) fn material_density(&self) -> Option<f64> {
+        *self.mass_density_kg_m3.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Assigns (or clears) the material density in kg/m³. A non-finite or non-positive density is
+    /// an `Err`: a mass computed from it would be meaningless.
+    pub(crate) fn set_material_density(&self, density_kg_m3: Option<f64>) -> Result<(), String> {
+        if let Some(density) = density_kg_m3 {
+            if !density.is_finite() || density <= 0.0 {
+                return Err(format!("mass density must be finite and > 0 kg/m³, got {density}"));
+            }
+        }
+        *self.mass_density_kg_m3.lock().unwrap_or_else(PoisonError::into_inner) = density_kg_m3;
+        Ok(())
     }
 
     /// Locks the handle table.
@@ -314,6 +335,14 @@ impl GeometryKernelTrait for OcctKernel {
         span: SourceSpanContract,
     ) -> Result<ConstructiveStepSnapshot, String> {
         mesh::export_snapshot(self, handle, step_index, feature_name, op_kind, span)
+    }
+
+    fn set_mass_density_kg_m3(&self, density_kg_m3: Option<f64>) -> Result<(), String> {
+        self.set_material_density(density_kg_m3)
+    }
+
+    fn mass_density_kg_m3(&self) -> Option<f64> {
+        self.material_density()
     }
 
     // ---- Analytic-only in Phase 15A (contract D16 #3/#4/#6/#7/#8) -----------

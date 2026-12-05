@@ -1,7 +1,7 @@
 use serde_json::{json, Value};
 use std::io::{BufRead, Write};
 
-use crate::tools::{dispatch_mcp_tool, list_24_mcp_tools, McpWorkspaceState};
+use crate::tools::{dispatch_mcp_tool, list_mcp_tools, McpWorkspaceState};
 
 /// JSON-RPC 2.0 MCP Server supporting stdio streaming and direct message dispatch.
 #[derive(Default)]
@@ -37,7 +37,7 @@ impl AetherMcpServer {
                 }
             })),
             "tools/list" => {
-                let tools: Vec<Value> = list_24_mcp_tools()
+                let tools: Vec<Value> = list_mcp_tools()
                     .into_iter()
                     .map(|t| {
                         json!({
@@ -223,10 +223,14 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
     fn test_mcp_tool_list_is_stable_and_structurally_valid() {
         let mut srv = AetherMcpServer::new();
         let tools = list_tools(&mut srv);
-        assert_eq!(tools.len(), 24, "must expose exactly 24 MCP tools");
+        assert_eq!(
+            tools.len(),
+            25,
+            "must expose exactly 25 MCP tools (24 before WP-D1 added aether_mass_properties)"
+        );
         let names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().expect("tool name")).collect();
         let unique: std::collections::HashSet<&str> = names.iter().copied().collect();
-        assert_eq!(unique.len(), 24, "tool names must be unique");
+        assert_eq!(unique.len(), 25, "tool names must be unique");
         for tool in &tools {
             assert!(
                 tool["description"].as_str().map(|d| !d.is_empty()) == Some(true),
@@ -243,6 +247,7 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
             "aether_rollback_to_feature",
             "aether_query_topology_selector",
             "aether_measure_spatial_distance",
+            "aether_mass_properties",
             "aether_get_spatial_anchors",
             "aether_render_multiview_vlm_sheet",
             "aether_render_section_cut",
@@ -264,7 +269,7 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
             "aether_trigger_self_healing_loop",
         ];
         let expected_set: std::collections::HashSet<&str> = expected.iter().copied().collect();
-        assert_eq!(unique, expected_set, "24 tool names must stay stable");
+        assert_eq!(unique, expected_set, "25 tool names must stay stable");
     }
 
     #[test]
@@ -765,6 +770,12 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
             faces: vec![],
             edges: vec![],
             healing_warning: None,
+            density_kg_m3: None,
+            mass_kg: None,
+            inertia_world_origin_kg_m2: None,
+            mass_property_accuracy: None,
+            mass_property_note: None,
+            density_source: None,
         }];
         let audit = call_tool(&mut srv, "aether_audit_geometry_health", json!({}));
         let issues = audit["issues"].as_array().unwrap();

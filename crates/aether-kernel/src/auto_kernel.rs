@@ -802,6 +802,19 @@ impl GeometryKernelTrait for AutoKernel {
         }
     }
 
+    fn set_mass_density_kg_m3(&self, density_kg_m3: Option<f64>) -> Result<(), String> {
+        // The material belongs to the workspace, not to one backend, so both tables get the same
+        // value: whichever backend owns a handle later, its `export_snapshot` reads it back.
+        self.analytic.set_mass_density_kg_m3(density_kg_m3)?;
+        self.occt.set_mass_density_kg_m3(density_kg_m3)
+    }
+
+    fn mass_density_kg_m3(&self) -> Option<f64> {
+        // Both are kept in sync by the setter above; the analytic answer is the canonical one
+        // (it also exists in builds whose OCCT backend is compiled out).
+        self.analytic.mass_density_kg_m3()
+    }
+
     fn solid_mesh(&self, handle: u64) -> Result<TessellatedSolidContract, String> {
         match self.resolve(handle)? {
             BackendRef::Analytic(analytic) => self.analytic.solid_mesh(analytic),

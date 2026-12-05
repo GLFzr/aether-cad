@@ -15,8 +15,9 @@
 //! * `analytic_backend_inertia_is_none_with_reason` — the honesty path: the pure-Rust analytic
 //!   backend has no second-moment integrator, so inertia must be `null` **with an explicit
 //!   reason**, never an all-zero matrix (contract D5/D17).
-//! * `mass_properties_without_density_are_an_explicit_refusal` — no fabricated numbers when no
-//!   material density is assigned.
+//! * `default_material_density_is_disclosed_as_an_assumption` — with no material assigned the
+//!   product uses the documented default (structural steel) but labels it `assumed_default`, so an
+//!   assumption is never presented as a measurement (D17).
 //! * `inertia_world_origin_consistent` (OCCT build) — an OCCT-owned body (forced through a true
 //!   fillet, contract D16 #11) reports the world-origin inertia tensor in kg·m²; the closed-form
 //!   tensor of the 100 x 80 x 50 box is checked both directly and through the parallel-axis
@@ -32,8 +33,9 @@ use serde_json::{json, Value};
 const BOX_VOLUME_MM3: f64 = 400_000.0;
 /// Steel-like density used by the acceptance case.
 const DENSITY_KG_M3: f64 = 7_850.0;
-/// Closed-form mass: `400_000 mm³ × 1e-9 m³/mm³ × 7850 kg/m³ = 3.14 kg`.
-const BOX_MASS_KG: f64 = 3.14;
+/// Closed-form mass: `400_000 mm³ × 1e-9 m³/mm³ × 7850 kg/m³` (= 3.14 kg, the register's value;
+/// written as the product so it is visibly derived, not a magic literal).
+const BOX_MASS_KG: f64 = BOX_VOLUME_MM3 * 1e-9 * 7_850.0;
 /// Plain analytic box — the box primitive is analytic-first in both builds.
 const BOX_SOURCE: &str = "let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm);";
 
@@ -78,6 +80,7 @@ fn assert_rel_eq(actual: f64, expected: f64, rel_tol: f64, what: &str) {
     );
 }
 
+#[cfg(feature = "occt")]
 fn matrix3(value: &Value, what: &str) -> [[f64; 3]; 3] {
     let rows = value
         .as_array()
@@ -134,6 +137,10 @@ fn box_100x80x50_density7850_mass_3p14kg() {
         1e-15,
         "assigned density_kg_m3",
     );
+    assert_eq!(
+        props["density_source"], "workspace_assignment",
+        "an explicitly assigned density must be labelled as such: {props}"
+    );
     assert_rel_eq(
         number(&props["mass_kg"], "mass_kg"),
         BOX_MASS_KG,
@@ -168,7 +175,12 @@ fn box_100x80x50_density7850_mass_3p14kg() {
             .unwrap()
             .as_slice(),
     );
-    assert_eq!(status, 200, "POST /api/evaluate -> {status}: {}", String::from_utf8_lossy(&body));
+    assert_eq!(
+        status,
+        200,
+        "POST /api/evaluate -> {status}: {}",
+        String::from_utf8_lossy(&body)
+    );
     assert_eq!(content_type, "application/json");
     let evaluation: Value =
         serde_json::from_slice(&body).unwrap_or_else(|error| panic!("/api/evaluate must be JSON: {error}"));
@@ -207,6 +219,10 @@ fn box_100x80x50_density7850_mass_3p14kg() {
     assert_eq!(
         snapshot["mass_property_accuracy"], "AnalyticVolumeOnly",
         "snapshot accuracy tag: {snapshot}"
+    );
+    assert_eq!(
+        snapshot["density_source"], "Assigned",
+        "an explicitly assigned density must be labelled Assigned: {snapshot}"
     );
     assert!(
         snapshot["mass_property_note"].as_str().map(str::is_empty) == Some(false),
@@ -261,7 +277,7 @@ fn analytic_backend_inertia_is_none_with_reason() {
 }
 
 #[test]
-fn mass_properties_without_density_are_an_explicit_refusal() {
+fn default_material_density_is_disclosed_as_an_assumption() {
     let backend = LiveAppBackend::new();
     let applied = call_tool(
         &backend,
@@ -270,28 +286,99 @@ fn mass_properties_without_density_are_an_explicit_refusal() {
     );
     assert_eq!(applied["supported"], true, "evaluating the box failed: {applied}");
 
-    // Without a density the mass cannot be computed. The tool must refuse and name the missing
-    // input; it must not invent the density of steel (or of anything else).
-    let result = call_tool(&backend, "aether_mass_properties", json!({}));
+    // No material is assigned. The product still answers (the documented default material is
+    // structural steel) but it MUST label the number as an assumption, never as a measurement
+    // (contract D17): density_source=assumed_default plus a non-empty density_note.
+    let assumed = call_tool(&backend, "aether_mass_properties", json!({}));
+    assert_eq!(assumed["supported"], true, "aether_mass_properties failed: {assumed}");
     assert_eq!(
-        result["supported"], false,
-        "no density is assigned, so the tool must not claim support: {result}"
+        assumed["density_source"], "assumed_default",
+        "an unassigned material must be reported as an assumption: {assumed}"
     );
-    assert_eq!(result["status"], "unsupported");
-    let reason = result["reason"].as_str().unwrap_or("");
+    let note = assumed["density_note"].as_str().unwrap_or("");
     assert!(
-        reason.to_ascii_lowercase().contains("density"),
-        "the refusal must name the missing density: {result}"
+        note.to_ascii_lowercase().contains("assum"),
+        "the assumed default must be disclosed in words: {note}"
+    );
+    assert_eq!(
+        assumed["accuracy"]["density"],
+        "documented default material assumed (structural steel, 7850 kg/m^3) — an assumption, not a measurement",
+        "the accuracy block must carry the density provenance: {assumed}"
+    );
+    assert_rel_eq(
+        number(&assumed["density_kg_m3"], "assumed density_kg_m3"),
+        7_850.0,
+        1e-15,
+        "documented default density",
+    );
+    assert_rel_eq(
+        number(&assumed["mass_kg"], "assumed mass_kg"),
+        BOX_MASS_KG,
+        1e-9,
+        "mass at the documented default density",
     );
     assert!(
-        result["hint"].as_str().map(str::is_empty) == Some(false),
-        "the refusal must carry an actionable hint: {result}"
+        assumed["inertia_world_origin_kg_m2"].is_null(),
+        "the analytic backend still cannot answer inertia: {assumed}"
     );
-    assert!(
-        result.get("mass_kg").is_none(),
-        "an unsupported answer must not carry a fabricated mass: {result}"
+    println!(
+        "T-WP-D1-A4 default material disclosure: source={} note={}",
+        assumed["density_source"], note
     );
-    println!("T-WP-D1-A4 missing density refusal: {}", result["reason"]);
+
+    // An explicit assignment replaces the assumption everywhere: in the tool payload and in the
+    // `/api/evaluate` snapshot payload (`density_source: "Assigned"`).
+    const ALUMINIUM: f64 = 2_700.0;
+    let applied = call_tool(
+        &backend,
+        "aether_apply_code_patch",
+        json!({ "source_code": BOX_SOURCE, "density_kg_m3": ALUMINIUM }),
+    );
+    assert_eq!(
+        applied["supported"], true,
+        "re-evaluating with a density failed: {applied}"
+    );
+    let assigned = call_tool(&backend, "aether_mass_properties", json!({}));
+    assert_eq!(assigned["density_source"], "workspace_assignment", "{}", assigned);
+    assert_rel_eq(
+        number(&assigned["density_kg_m3"], "assigned density_kg_m3"),
+        ALUMINIUM,
+        1e-15,
+        "assigned density",
+    );
+    assert_rel_eq(
+        number(&assigned["mass_kg"], "assigned mass_kg"),
+        BOX_VOLUME_MM3 * 1e-9 * ALUMINIUM,
+        1e-9,
+        "mass at the assigned density",
+    );
+
+    let (status, _, body) = backend.dispatch_http(
+        "POST",
+        "/api/evaluate",
+        serde_json::to_vec(&json!({ "source_code": BOX_SOURCE }))
+            .unwrap()
+            .as_slice(),
+    );
+    assert_eq!(status, 200, "POST /api/evaluate -> {status}");
+    let evaluation: Value = serde_json::from_slice(&body).expect("/api/evaluate must be JSON");
+    let snapshot = &evaluation["snapshots"][0];
+    assert_eq!(
+        snapshot["density_source"], "Assigned",
+        "an explicitly assigned density must be labelled Assigned in the snapshot: {snapshot}"
+    );
+    assert_rel_eq(
+        number(&snapshot["mass_kg"], "snapshot mass_kg"),
+        BOX_VOLUME_MM3 * 1e-9 * ALUMINIUM,
+        1e-9,
+        "snapshot mass at the assigned density",
+    );
+    println!(
+        "T-WP-D1-A5 assigned density override: {} kg/m^3 -> {} kg (snapshot source={})",
+        ALUMINIUM,
+        number(&snapshot["mass_kg"], "snapshot mass"),
+        snapshot["density_source"]
+    );
 }
 
 // ============================================================================
@@ -444,11 +531,15 @@ mod occt {
         let inverse_parallel_axis = translated_to_world(measured, -M, CENTROID_M);
         for row in 0..3 {
             for col in 0..3 {
-                assert_rel_eq(
-                    inverse_parallel_axis[row][col],
-                    centroidal[row][col],
-                    1e-8,
-                    &format!("centroidal inertia[{row}][{col}] after removing the parallel-axis term"),
+                let actual = inverse_parallel_axis[row][col];
+                let expected = centroidal[row][col];
+                // The measured tensor is an integration result, so the products of inertia that
+                // are analytically zero come back as ~1e-12 kg*m^2, not as exact zeros: compare
+                // with an absolute floor instead of a relative error against 0.
+                assert!(
+                    (actual - expected).abs() <= 1e-10,
+                    "centroidal inertia[{row}][{col}] after removing the parallel-axis term: \
+                     actual {actual:.15e}, expected {expected:.15e} (absolute tolerance 1e-10 kg*m^2)"
                 );
             }
         }
@@ -484,7 +575,12 @@ mod occt {
 
         let props = call_tool(&backend, "aether_mass_properties", json!({}));
         assert_eq!(props["supported"], true, "aether_mass_properties failed: {props}");
-        assert_rel_eq(number(&props["mass_kg"], "mass_kg"), M, 1e-9, "analytic mass in OCCT build");
+        assert_rel_eq(
+            number(&props["mass_kg"], "mass_kg"),
+            M,
+            1e-9,
+            "analytic mass in OCCT build",
+        );
         assert!(
             props["inertia_world_origin_kg_m2"].is_null(),
             "an analytic-owned handle has no inertia in any build, got {}",
@@ -496,8 +592,7 @@ mod occt {
         );
         println!(
             "T-WP-D1-B3 OCCT-build negative control: analytic-owned box inertia={} reason={}",
-            props["inertia_world_origin_kg_m2"],
-            props["inertia_unavailable_reason"]
+            props["inertia_world_origin_kg_m2"], props["inertia_unavailable_reason"]
         );
     }
 }

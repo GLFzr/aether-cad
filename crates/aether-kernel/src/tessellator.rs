@@ -1,7 +1,7 @@
 use aether_contracts::{
     ConstructiveOpKind, ConstructiveStepSnapshot, EdgeMetadataContract, FaceMetadataContract, GeometryKernelTrait,
-    SelfHealingWarningContract, SemanticSelectorContract, SolidMetricsContract, SourceSpanContract,
-    TessellatedSolidContract,
+    MaterialDensitySource, SelfHealingWarningContract, SemanticSelectorContract, SolidMetricsContract,
+    SourceSpanContract, TessellatedSolidContract, DEFAULT_MATERIAL_DENSITY_KG_M3,
 };
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
@@ -35,6 +35,9 @@ pub struct StoredSolidState {
 pub struct HybridGeometryKernel {
     next_handle: RwLock<u64>,
     solids: RwLock<HashMap<u64, Arc<StoredSolidState>>>,
+    /// Workspace material density in kg/m³ (WP-D1 / M07). `None` = no material assigned: snapshots
+    /// then report their mass fields as `None` with an explicit note instead of assuming one.
+    mass_density_kg_m3: RwLock<Option<f64>>,
 }
 
 impl HybridGeometryKernel {
@@ -42,6 +45,7 @@ impl HybridGeometryKernel {
         Self {
             next_handle: RwLock::new(1),
             solids: RwLock::new(HashMap::new()),
+            mass_density_kg_m3: RwLock::new(None),
         }
     }
 
@@ -363,7 +367,7 @@ impl GeometryKernelTrait for HybridGeometryKernel {
         let faces = to_face_metadata(&st.solid.faces);
         let edges = to_edge_metadata(&st.solid.edges);
 
-        Ok(ConstructiveStepSnapshot {
+        let mut snapshot = ConstructiveStepSnapshot {
             step_index,
             feature_name: feature_name.to_string(),
             op_kind,
@@ -382,7 +386,41 @@ impl GeometryKernelTrait for HybridGeometryKernel {
             faces,
             edges,
             healing_warning: st.warning.clone(),
-        })
+            // Filled by `set_mass_properties` below: the analytic kernel has *no* second-moment
+            // integrator, so its inertia is always `None` + an explicit reason (contract D5),
+            // while its closed-form volume gives an exact mass as soon as a density is assigned.
+            density_kg_m3: None,
+            mass_kg: None,
+            inertia_world_origin_kg_m2: None,
+            mass_property_accuracy: None,
+            mass_property_note: None,
+            density_source: None,
+        };
+        // WP-D1 / M07: an explicitly assigned density is used as-is; with no assignment the
+        // documented default material (structural steel) is used and labelled as an assumption.
+        let (density_kg_m3, density_source) = match self.mass_density_kg_m3() {
+            Some(density) => (Some(density), MaterialDensitySource::Assigned),
+            None => (
+                Some(DEFAULT_MATERIAL_DENSITY_KG_M3),
+                MaterialDensitySource::AssumedDefault,
+            ),
+        };
+        snapshot.set_mass_properties(st.solid.volume_mm3, None, density_kg_m3, density_source);
+        Ok(snapshot)
+    }
+
+    fn set_mass_density_kg_m3(&self, density_kg_m3: Option<f64>) -> Result<(), String> {
+        if let Some(density) = density_kg_m3 {
+            if !density.is_finite() || density <= 0.0 {
+                return Err(format!("mass density must be finite and > 0 kg/m³, got {density}"));
+            }
+        }
+        *self.mass_density_kg_m3.write().unwrap() = density_kg_m3;
+        Ok(())
+    }
+
+    fn mass_density_kg_m3(&self) -> Option<f64> {
+        *self.mass_density_kg_m3.read().unwrap()
     }
 
     fn solid_metrics(&self, handle: u64) -> Result<SolidMetricsContract, String> {
