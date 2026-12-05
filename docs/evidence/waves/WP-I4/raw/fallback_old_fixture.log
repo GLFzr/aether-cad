@@ -1,0 +1,33 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.14s
+     Running tests/spec_parameterization_eval.rs (target/debug/deps/spec_parameterization_eval-d721be863e55c651)
+
+running 1 test
+[spec_parameterization_eval] WARNING: no platform-specific baseline record (volume_mm3_linux) for chassis/01_Main_Floorpan_Tunnel.stp; falling back to the platform-agnostic `volume_mm3` record at the same 1.0e-7 tolerance. Regenerate the fixture on this platform with AETHER_SPEC_BASELINE_DUMP=<path> to record it.
+
+thread 'default_specs_reproduce_the_recorded_baseline_assemblies' (592) panicked at crates/aether-app/tests/spec_parameterization_eval.rs:567:5:
+T12.2 default-value drift: 1 part(s)/attribute(s) moved away from the pre-change baseline:
+  porsche911/02_Front_Bumper_Apron.stp: volume drifted -9.500983e0 mm^3 (|dV|/V=9.870e-7 > 1.0e-7); baseline 9626054.894667 vs rebuilt 9626045.393683
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+             at /rustc/b940084d7eb6a299eb4bfeb8e34901bc051e7ac4/library/std/src/panicking.rs:679:5
+   1: core::panicking::panic_fmt
+             at /rustc/b940084d7eb6a299eb4bfeb8e34901bc051e7ac4/library/core/src/panicking.rs:80:14
+   2: spec_parameterization_eval::default_specs_reproduce_the_recorded_baseline_assemblies
+             at ./tests/spec_parameterization_eval.rs:567:5
+   3: spec_parameterization_eval::default_specs_reproduce_the_recorded_baseline_assemblies::{closure#0}
+             at ./tests/spec_parameterization_eval.rs:483:62
+   4: <spec_parameterization_eval::default_specs_reproduce_the_recorded_baseline_assemblies::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+             at /rustc/b940084d7eb6a299eb4bfeb8e34901bc051e7ac4/library/core/src/ops/function.rs:250:5
+   5: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once
+             at /rustc/b940084d7eb6a299eb4bfeb8e34901bc051e7ac4/library/core/src/ops/function.rs:250:5
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+test default_specs_reproduce_the_recorded_baseline_assemblies ... FAILED
+
+failures:
+
+failures:
+    default_specs_reproduce_the_recorded_baseline_assemblies
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 35.05s
+
+error: test failed, to rerun pass `-p aether-app --test spec_parameterization_eval`

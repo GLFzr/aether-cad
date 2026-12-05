@@ -1,0 +1,193 @@
+================================================================================
+WP-I4 / M23 -- ubuntu verification run (WSL2 Ubuntu 24.04.4 LTS, NOT GitHub Actions)
+Captured: 2026-12-06T02:19:53+08:00  (host: Windows; WSL2 kernel 6.6.87.2-microsoft-standard-WSL2)
+Repo under test: G:/newcad/.worktrees/WP-I4 @ 5a64300 (copied into WSL without .git)
+IMPORTANT: the repository has NO git remote and this WP was not authorised to push, so
+           GitHub Actions has NEVER executed this workflow. The hosted-run status is
+           UNVERIFIED -- every line below is a local reproduction of the ci.yml commands.
+================================================================================
+
+Distro choice: 'wsl.exe -l -v' offers Ubuntu (26.04) and Ubuntu-24.04; Ubuntu-24.04 was
+chosen because ubuntu-24.04 is the runner image the workflow is pinned to.
+
+================================================================================
+[1] WSL recon / environment
+date: 2026-12-06T01:56:12+08:00
+wsl-distro: "Ubuntu 24.04.4 LTS"
+kernel: Linux 6.6.87.2-microsoft-standard-WSL2 x86_64 GNU/Linux
+machine: x86_64
+nproc: 4
+memory: Mem: 7 0 6 0 0 7
+rustc: rustc 1.99.0 (b940084d7 2026-09-28)
+cargo: cargo 1.99.0 (5f94df478 2026-08-27)
+cc: cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+gcc: gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+make: GNU Make 4.3
+cmake: cmake version 3.28.3
+python3: Python 3.12.3
+OCCT_ROOT: /root/occt-cache
+OCCT include files: 7134
+OCCT tree size: 231M
+CARGO_TARGET_DIR: <default /root/aether-i4/target>
+
+================================================================================
+[2] Source tree copied into the WSL filesystem (target/, .git/, .worktrees/ excluded)
+$ tar -cf - --exclude=target --exclude=.git --exclude=.worktrees . | tar -xf - -C /root/aether-i4
+19M	/root/aether-i4
+
+================================================================================
+[3] GATE fmt -- cargo fmt --all -- --check   (ci.yml rust-check command, unchanged)
+GATE fmt exit=0 elapsed=0s cmd=cargo fmt --all -- --check
+fmt.log size: 0 bytes (empty = no formatting diffs)
+AFTER the platform-fixture change:
+  fmt_after_fix.log size: 0 bytes; exit=0 (raw/post_fix_summary.txt)
+
+================================================================================
+[4] GATE clippy -- cargo clippy --workspace --all-targets -- -D warnings   (ci.yml, unchanged)
+GATE clippy exit=0 elapsed=40s cmd=cargo clippy --workspace --all-targets -- -D warnings
+   Compiling cadrum v0.9.2
+    Checking aether-kernel-occt v0.1.0 (/root/aether-i4/crates/aether-kernel-occt)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 36.84s
+workspace crates checked: 10
+AFTER the platform-fixture change: clippy_after_fix exit=0 (raw/clippy_after_fix.log)
+
+================================================================================
+[5a] HISTORY -- first Linux run before the platform record existed (this is what WP-I4 surfaced)
+     cargo test --workspace --no-fail-fast -j 2  ->  exit 101, 262 tests: 261 passed / 1 failed
+258:thread 'default_specs_reproduce_the_recorded_baseline_assemblies' (11279) panicked at crates/aether-app/tests/spec_parameterization_eval.rs:441:5:
+259-T12.2 default-value drift: 1 part(s)/attribute(s) moved away from the pre-change baseline:
+260-  porsche911/02_Front_Bumper_Apron.stp: volume drifted -9.500983e0 mm^3 (|dV|/V=9.870e-7 > 1.0e-7); baseline 9626054.894667 vs rebuilt 9626045.393683
+     linux 3 runs (full suite / single test / RAYON_NUM_THREADS=1) all rebuilt the same value:
+       9626045.393683 mm^3  (constant, platform-deterministic)
+     windows at the same HEAD: 9626054.894667 mm^3 -> |dV|/V = 9.870e-7 > 1e-7
+
+[5b] FINAL -- after Lead decision D (platform-aware fixture, tolerance UNCHANGED at 1e-7)
+     cargo test --workspace --no-fail-fast -j 2  ->  exit 0
+grep: /root/i4/post_fix_summary.txt: No such file or directory
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+--- pre-fix failure detail (raw/test.log) and post-fix totals are both kept as evidence ---
+
+================================================================================
+[6] OCCT on Linux: prebuilt asset acquisition (same steps as ci.yml 'Download and extract prebuilt OCCT')
+2026-12-06T01:38:11+08:00
+url=https://github.com/lzpel/cadrum/releases/download/occt-8_0_1_rev4/occt-8_0_1_rev4-x86_64_unknown_linux_gnu.tar.xz
+expected_sha256=93ab160564adf0c2716a78d6c86053725c31df8a9b0117a69a673bdda953e406
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+  7 20.7M    7 1548k    0     0  1359k      0  0:00:15  0:00:01  0:00:14 1359k 70 20.7M   70 14.5M    0     0  6938k      0  0:00:03  0:00:02  0:00:01 12.9M100 20.7M  100 20.7M    0     0  8155k      0  0:00:02  0:00:02 --:--:-- 13.1M
+-rw-r--r-- 1 root root 21748928 Dec  6 01:38 /root/occt.tar.xz
+/root/occt.tar.xz: OK
+OCCT_INCLUDE_OK
+--- top level ---
+OCCT-8_0_1
+include
+lib
+share
+--- include/opencascade count ---
+7134
+--- lib dirs ---
+/root/occt-cache/lib
+231M	/root/occt-cache
+OCCT_SETUP_EXIT=0
+
+================================================================================
+[7] GATE occt-check step 1 -- cargo test -j 1 -p aether-kernel -p aether-kernel-occt --features occt
+GATE occt_kernel_tests exit=0 elapsed=127s cmd=cargo test -j 1 -p aether-kernel -p aether-kernel-occt --features occt
+occt_kernel_suite: total=135 passed=135 failed=0 failed_targets=[]
+
+================================================================================
+[8] GATE occt-check step 2 -- cargo test -j 1 -p aether-app --features occt
+BEFORE (old fixture): exit 101; the command has no --no-fail-fast, so cargo stops at the
+                     first failing test target (the same T12.2 assertion); only 58 of 62 ran.
+AFTER  (platform fixture): exit 0; all 62 tests ran:
+grep: /root/i4/post_fix_summary.txt: No such file or directory
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+================================================================================
+[9] ci.yml rust-check assertion steps
+GATE cadrum_pin_cargo_toml exit=0
+GATE cadrum_pin_cargo_lock exit=0
+GATE pure_analytic_default_tree cadrum_occurrences=0 pure=0
+
+================================================================================
+[10] scripts-check job -- python -m py_compile scripts/*.py; python -m unittest discover -s scripts/tests -v
+PY_COMPILE_EXIT=0
+Ran 51 tests in 6.801s
+OK
+UNITTEST_EXIT=0
+QUIT_GREP=OK
+SCRIPTS_CHECK_EXIT=0
+
+================================================================================
+[11] Test-name ledger (Lead rule §8: frozen W0 names may only grow, never shrink)
+ledger_default_frozen=241
+ledger_occt_frozen=188
+now_default=262
+now_occt=197
+missing_default=0
+missing_occt=0
+new_default=21
+new_occt=9
+(full ledger diff incl. the 21/9 new names: raw/ledger.txt, raw/new_default.txt, raw/new_occt.txt)
+ci.yml now echoes these counts dynamically; current measurement: default 262, occt 197.
+
+================================================================================
+[12] Platform-aware baseline fixture (Lead decision D): recorded difference, NOT wider tolerance
+fixture: crates/aether-app/tests/fixtures/spec_baseline_volumes.json
+  - every one of the 82 parts keeps the canonical Windows volume_mm3 unchanged
+  - and now carries a measured volume_mm3_linux (WSL2 Ubuntu 24.04.4, rustc 1.99.0)
+  - platforms{} block documents provenance; SPEC_DRIFT_REL_TOL stays 1e-7 (git diff: 0 tolerance changes)
+  - baseline diff summary: 82 parts; only porsche911/02_Front_Bumper_Apron exceeds 1e-7
+    (9.870e-7); all other parts <= 2.624e-9; windows re-measure vs canonical <= 3.996e-10
+
+measured platform dumps kept in raw/:
+  linux_observed.json: platform='linux' parts={'chassis': 33, 'porsche911': 23, 'turbofan': 26}
+  windows_observed.json: platform='windows' parts={'chassis': 33, 'porsche911': 23, 'turbofan': 26}
+
+backward compatibility (old fixture without volume_mm3_linux on Linux: fall back + WARN, never silent):
+[spec_parameterization_eval] WARNING: no platform-specific baseline record (volume_mm3_linux) for chassis/01_Main_Floorpan_Tunnel.stp; falling back to the platform-agnostic `volume_mm3` record at the same 1.0e-7 tolerance. Regenerate the fixture on this platform with AETHER_SPEC_BASELINE_DUMP=<path> to record it.
+  porsche911/02_Front_Bumper_Apron.stp: volume drifted -9.500983e0 mm^3 (|dV|/V=9.870e-7 > 1.0e-7); baseline 9626054.894667 vs rebuilt 9626045.393683
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 35.05s
+
+regeneration hook (documented in the test and in ci.yml):
+  AETHER_SPEC_BASELINE_DUMP=$PWD/observed.json cargo test -p aether-app --test spec_parameterization_eval \
+      default_specs_reproduce_the_recorded_baseline_assemblies
+
+================================================================================
+[13] Windows control runs at the same HEAD (prove platform-specific, not a code regression)
+BEFORE the fixture change (platform-agnostic fixture, current test code):
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 48.39s
+WIN_EXIT=0
+AFTER the fixture change (Windows uses its own volume_mm3 record):
+test default_specs_reproduce_the_recorded_baseline_assemblies ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 59.72s
+
+================================================================================
+[14] ci.yml static validation of the edited workflow (no GitHub runner needed)
+  PyYAML 6.0.4: YAML OK, jobs = [rust-check, occt-check, frontend-check, scripts-check], triggers push/pull_request
+  22/22 embedded 'run:' blocks pass 'bash -n'; 0 tab characters; all four jobs pinned to runs-on: ubuntu-24.04
+  the two frozen-ledger steps were executed on this Linux tree with the exact ci.yml commands:
+    [rust-check] Assert the default test-name ledger has no regressions -> OK: 262 default-suite tests, 0 of the 241 frozen names missing
+    [occt-check] Assert the OCCT test-name ledger has no regressions    -> OK: 197 OCCT tests, 0 of the 188 frozen names missing
+
+================================================================================
+[15] UNVERIFIED (not green, not claimed)
+  * GitHub Actions hosted run: repository has no git remote and no push was authorised.
+    Status = UNVERIFIED; the local WSL reproduction above is the only evidence in this WP.
+  * frontend-check job (node 20 / pnpm 11.28.5 / tsc / vitest / build): the WSL image has
+    no node/npm/pnpm ('which node npm pnpm' empty); not installed by this WP. UNVERIFIED.
+  * Windows full 262-test suite was not re-run by this WP (only the previously failing test).
+
+================================================================================
+[16] Changed files in this WP
+  .github/workflows/ci.yml
+  crates/aether-app/tests/spec_parameterization_eval.rs
+  crates/aether-app/tests/fixtures/spec_baseline_volumes.json
+  docs/evidence/waves/WP-I4/**
+No contract files, no Gate-S baseline, no master commit.
+================================================================================
