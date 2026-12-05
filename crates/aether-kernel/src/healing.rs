@@ -474,12 +474,18 @@ fn build_bevel_for_edge_ids(
                 if next_solid.is_watertight && next_solid.volume_mm3 > 1.0 {
                     cur = next_solid;
                     let cos_theta = n1.dot(&n2).clamp(-0.99, 0.99);
-                    let arc_span_deg = (std::f64::consts::PI - cos_theta.acos()).to_degrees();
-                    let half_facet = (arc_span_deg.to_radians() / 2.0) / FILLET_ARC_FACETS_PER_EDGE as f64;
+                    // The arc spans the angle between the two tangency radii, which are parallel to the
+                    // outward face normals `n1`/`n2`; that angle is `acos(n1·n2)`, i.e. exactly `theta`.
+                    // (It is NOT `pi - theta`: using the supplement under-estimated the chord bound for
+                    // obtuse normals / sharp convex corners and over-estimated it for the reverse case.)
+                    let arc_span_rad = cos_theta.acos();
+                    // `FILLET_ARC_FACETS_PER_EDGE` chords span the arc, so one chord subtends
+                    // `arc_span / facets` and its sagitta is `r * (1 - cos(arc_span / (2 * facets)))`.
+                    let half_chord_rad = arc_span_rad / (2.0 * FILLET_ARC_FACETS_PER_EDGE as f64);
                     applied.push(AppliedBevelEdge {
                         edge_id: *edge_id,
-                        arc_span_deg,
-                        chord_deviation_mm: radius_mm * (1.0 - half_facet.cos()),
+                        arc_span_deg: arc_span_rad.to_degrees(),
+                        chord_deviation_mm: radius_mm * (1.0 - half_chord_rad.cos()),
                     });
                 }
             }

@@ -128,8 +128,11 @@ fn concave_fillet_noop_is_error() {
 /// S16: the shared bevel builder used `touched_edges.truncate(12)`, so a 24-edge selection reported
 /// success while half the edges were never beveled.
 ///
-/// The honest contract is the disjunction: the call is either **complete** (every selected edge is
-/// beveled) or an **explicit error** that names what it would have dropped — never a silent partial.
+/// The implementation deliberately resolves this as an **explicit refusal** (never a silent partial
+/// bevel), and this test pins both halves of the honest contract:
+/// 1. over the per-call limit → `Err` naming the edges that would have been dropped;
+/// 2. at the limit (12 edges, a box) → the feature still runs, so the refusal above is not a blanket
+///    "fillet is broken" and an in-limit selection is processed completely by the builder.
 #[test]
 fn edge_truncation_is_error_or_complete() {
     let kernel = HybridGeometryKernel::new();
@@ -151,49 +154,48 @@ fn edge_truncation_is_error_or_complete() {
         "the fixture must exceed the per-call bevel limit, otherwise truncation cannot be observed"
     );
 
-    match kernel.apply_fillet(prism, &every_edge(), 2.0, "octa-fillet") {
-        Ok((filleted, _warning)) => {
-            // Complete branch: every selected edge must really have been beveled.
-            let state = kernel.get_solid(filleted).expect("filleted state");
-            let blend_faces = state
-                .solid
-                .faces
-                .iter()
-                .filter(|f| f.provenance_feature == "octa-fillet")
-                .count();
-            panic!(
-                "apply_fillet returned Ok for {} selected edges (limit {}) but produced only {blend_faces} \
-                 blend face(s); the old `truncate(12)` silently dropped the remaining edges (register S16). \
-                 Refusing the selection, or beveling all of it, is the only honest outcome.",
-                selected.len(),
-                PER_CALL_EDGE_LIMIT
-            );
-        }
-        Err(error) => {
-            assert!(
-                error.contains("S16") || error.contains("silently drop"),
-                "the error must explain that the alternative is a silent drop (register S16), got: {error}"
-            );
-            assert!(
-                error.contains(&selected.len().to_string()),
-                "the error must report the {} selected edges, got: {error}",
-                selected.len()
-            );
-            assert!(
-                error.contains(&PER_CALL_EDGE_LIMIT.to_string()),
-                "the error must name the per-call limit of 12, got: {error}"
-            );
-            assert!(
-                error.contains("Suggestion"),
-                "over-limit must suggest splitting the feature, got: {error}"
-            );
-            assert!(
-                error.contains("edges ["),
-                "the error must list the edges that would have been dropped, got: {error}"
-            );
-            println!("S16 24 edges -> Err (no silent truncation): {error}");
-        }
-    }
+    let error = kernel
+        .apply_fillet(prism, &every_edge(), 2.0, "octa-fillet")
+        .expect_err(
+            "an over-limit selection must be Err: the old `truncate(12)` returned Ok after beveling only \
+             part of the selection, which is exactly the audited silent drop (register S16)",
+        );
+    assert!(
+        error.contains("S16") || error.contains("silently drop"),
+        "the error must explain that the alternative is a silent drop (register S16), got: {error}"
+    );
+    assert!(
+        error.contains(&selected.len().to_string()),
+        "the error must report the {} selected edges, got: {error}",
+        selected.len()
+    );
+    assert!(
+        error.contains(&PER_CALL_EDGE_LIMIT.to_string()),
+        "the error must name the per-call limit of 12, got: {error}"
+    );
+    assert!(
+        error.contains("Suggestion"),
+        "over-limit must suggest splitting the feature, got: {error}"
+    );
+    assert!(
+        error.contains("edges ["),
+        "the error must list the edges that would have been dropped, got: {error}"
+    );
+    println!("S16 24 edges -> Err (no silent truncation): {error}");
+
+    // Part 2 — at the limit the call must still run (12 edges is a box's whole convex edge set).
+    let box_handle = kernel.create_box(100.0, 80.0, 50.0, "box").expect("box");
+    let box_selected = kernel.query_selector(box_handle, &every_edge()).expect("box edges");
+    assert_eq!(
+        box_selected.len(),
+        PER_CALL_EDGE_LIMIT,
+        "a box must have exactly {} edges, got {}",
+        PER_CALL_EDGE_LIMIT,
+        box_selected.len()
+    );
+    let (_filleted, _warning) = kernel
+        .apply_fillet(box_handle, &every_edge(), 2.0, "box-fillet")
+        .expect("a selection exactly at the per-call limit must be processed, not refused");
 }
 
 /// S06: when a solid has no exact analytic B-Rep the writer can only emit `FACETED_BREP`. That is a
