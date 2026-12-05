@@ -30,6 +30,13 @@ impl LiveAppBackend {
             return (204, "text/plain", Vec::new());
         }
 
+        // WP-I5: the Workbench UI is compiled into this binary (`build.rs` embeds
+        // `apps/workbench-ui/dist`), so `aether-app --serve` hosts the whole workbench at `/`
+        // offline — no Node, no Vite, no npm, no CDN. `/api/...` targets never match here.
+        if let Some(response) = crate::ui::serve(method, path) {
+            return response;
+        }
+
         let mut srv = self.mcp.lock().unwrap();
         match (method, path) {
             ("GET", "/api/health") => {

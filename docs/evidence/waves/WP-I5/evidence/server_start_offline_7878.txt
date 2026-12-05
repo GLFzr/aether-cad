@@ -1,0 +1,3 @@
+AETHER-CAD Workbench UI: http://127.0.0.1:7878/ (embedded in this binary, 3 assets; UTF-8 HTML + content-hashed JS/CSS, --ui)
+offline: no Node/Vite/npm/network is required or contacted by this server
+AETHER-CAD Live Kernel Server listening on http://127.0.0.1:7878
