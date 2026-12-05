@@ -1,0 +1,32 @@
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S6\crates\aether-lang)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S6\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.24s
+     Running tests\wp_s6_param_validation.rs (G:/newcad/target/wt/WP-S6\debug\deps\wp_s6_param_validation-cb73f248d86cabcf.exe)
+
+running 2 tests
+test kernel_primitive_negative_or_zero_extent_is_error ... FAILED
+test chamfer_safe_d_silent_shrink_is_error ... FAILED
+
+failures:
+
+---- kernel_primitive_negative_or_zero_extent_is_error stdout ----
+Watertight warning on 'invalid_box': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=-400000.00, 6 faces, 12 verts
+
+thread 'kernel_primitive_negative_or_zero_extent_is_error' (114336) panicked at crates\aether-kernel\tests\wp_s6_param_validation.rs:38:14:
+a non-positive box extent must be an explicit error: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- chamfer_safe_d_silent_shrink_is_error stdout ----
+
+thread 'chamfer_safe_d_silent_shrink_is_error' (46044) panicked at crates\aether-kernel\tests\wp_s6_param_validation.rs:78:10:
+an oversized chamfer distance must be an explicit error: 2
+
+
+failures:
+    chamfer_safe_d_silent_shrink_is_error
+    kernel_primitive_negative_or_zero_extent_is_error
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-kernel --test wp_s6_param_validation`
+EXIT=101

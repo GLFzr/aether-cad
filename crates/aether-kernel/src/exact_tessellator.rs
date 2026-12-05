@@ -1251,7 +1251,11 @@ fn tessellate_exact_brep_to_solid_impl(exact: &ExactManifoldSolidBRep, chord_tol
     };
 
     let mut faces = Vec::with_capacity(exact.faces.len());
-    let mut edge_to_faces: HashMap<u32, Vec<(u32, Vector3<f64>)>> = HashMap::new();
+    // `(face_id, outward normal, coedge orientation)`. The orientation says whether this face's loop
+    // traverses the edge along the edge's own `t_start -> t_end` direction (`orientation == true`,
+    // see `ExactManifoldSolidBRep::validate_closed_manifold`); the dihedral/convexity sign below
+    // needs it, because the exact curve's parameter direction alone is arbitrary.
+    let mut edge_to_faces: HashMap<u32, Vec<(u32, Vector3<f64>, bool)>> = HashMap::new();
     let mut exact_signed_vol = 0.0_f64;
 
     for (&fid, face) in &exact.faces {
@@ -1542,7 +1546,10 @@ fn tessellate_exact_brep_to_solid_impl(exact: &ExactManifoldSolidBRep, chord_tol
 
         for lp in &face.bounds {
             for ce in &lp.coedges {
-                edge_to_faces.entry(ce.edge_id).or_default().push((fid, normal));
+                edge_to_faces
+                    .entry(ce.edge_id)
+                    .or_default()
+                    .push((fid, normal, ce.orientation));
             }
         }
 
@@ -1591,10 +1598,18 @@ fn tessellate_exact_brep_to_solid_impl(exact: &ExactManifoldSolidBRep, chord_tol
         let adj = edge_to_faces.get(&eid).cloned().unwrap_or_default();
         let adj_ids: Vec<u32> = adj.iter().map(|x| x.0).collect();
         let (dihedral_deg, convexity) = if adj.len() >= 2 {
-            let n1 = adj[0].1;
-            let n2 = adj[1].1;
-            let t_dir = d0.try_normalize(1e-12).unwrap_or(Vector3::x());
-            let b1_in = n1.cross(&t_dir);
+            let (_, n1, forward) = adj[0];
+            let (_, n2, _) = adj[1];
+            // `n1 x t` is the in-plane direction **into face 1** only when `t` is the direction in
+            // which face 1 traverses this edge: its loop is oriented so the face lies to the left
+            // seen from outside (`n1 x t` = left of travel). The exact curve's own parameter
+            // direction is arbitrary, so orient it with the coedge (`orientation == true` means the
+            // loop runs `start -> end`, i.e. along +t). Without this flip the exterior dihedral is
+            // mirrored (270 deg <-> 90 deg) on a boolean result, which mislabels every edge whose
+            // curve happens to be parameterised the other way (WP-S3 / audit A02 / E45).
+            let t_edge = d0.try_normalize(1e-12).unwrap_or(Vector3::x());
+            let t_f1 = if forward { t_edge } else { -t_edge };
+            let b1_in = n1.cross(&t_f1);
             let bend = n1.dot(&n2).clamp(-1.0, 1.0).acos().to_degrees();
             let deg = if n2.dot(&b1_in) < 0.0 {
                 180.0 + bend

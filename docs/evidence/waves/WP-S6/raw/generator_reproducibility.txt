@@ -1,0 +1,15 @@
+# WP-S6 generator reproducibility / compatibility evidence
+
+## python syntax
+py_compile: OK
+
+## idempotent regeneration (hash before == after)
+IDEMPOTENT docs/evidence/independent_audit/models/htc180_asm.aether 37380dcc6bb6ed9c
+IDEMPOTENT docs/evidence/independent_audit/models/htc180_asm_inj.aether fbb676458128299d
+IDEMPOTENT docs/evidence/independent_audit/models/htc180_asm_inj2.aether c33e255e0240e006
+IDEMPOTENT docs/challenge_exam/models/asm_interference_nominal.aether 0531619e541dd9ea
+IDEMPOTENT docs/challenge_exam/models/asm_interference_injected.aether a9e205a4336a39b7
+
+## GBX legacy mode reproduces the pre-regeneration tracked files byte-for-byte (content, LF-normalised)
+MATCH asm_interference_nominal.aether
+MATCH asm_interference_injected.aether

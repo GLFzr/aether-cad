@@ -1,0 +1,22 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S6\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S6\crates\aether-lang)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 47.29s
+     Running tests\wp_s6_param_validation.rs (G:/newcad/target/wt/WP-S6\debug\deps\wp_s6_param_validation-cb73f248d86cabcf.exe)
+
+running 2 tests
+test kernel_primitive_negative_or_zero_extent_is_error ... ok
+test chamfer_safe_d_silent_shrink_is_error ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_s6_param_validation.rs (G:/newcad/target/wt/WP-S6\debug\deps\wp_s6_param_validation-26d7429db70d3110.exe)
+
+running 4 tests
+test negative_dimension_is_error ... ok
+test thread_is_rejected_with_hint ... ok
+test linear_pattern_count_over_16_is_error ... ok
+test pattern_count_over_32_is_error ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.98s
+
+EXIT=0

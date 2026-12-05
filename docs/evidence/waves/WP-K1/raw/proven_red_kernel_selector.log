@@ -1,0 +1,43 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K1\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.72s
+     Running tests\wp_k1_selector.rs (G:/newcad/target/occt-feat-wp-k1\debug\deps\wp_k1_selector-41e93376045fed68.exe)
+
+running 4 tests
+test normal_parallel_degenerate_normal_errs ... FAILED
+test degenerate_edge_still_errs ... FAILED
+test occt_backend::axis_extreme_top_k_matches_analytic_backend ... FAILED
+test occt_backend::edge_parallel_matches_analytic_backend ... FAILED
+
+failures:
+
+---- normal_parallel_degenerate_normal_errs stdout ----
+
+thread 'normal_parallel_degenerate_normal_errs' (124904) panicked at crates\aether-kernel\tests\wp_k1_selector.rs:265:10:
+a zero face normal cannot decide NormalParallel; the analytic backend must Err: [1]
+
+---- degenerate_edge_still_errs stdout ----
+
+thread 'degenerate_edge_still_errs' (124828) panicked at crates\aether-kernel\tests\wp_k1_selector.rs:214:10:
+contract D7.7/v3: a zero-length edge has no direction and is invalid geometry, so EdgeParallel must Err: [1]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- occt_backend::axis_extreme_top_k_matches_analytic_backend stdout ----
+
+thread 'occt_backend::axis_extreme_top_k_matches_analytic_backend' (41272) panicked at crates\aether-kernel\tests\wp_k1_selector.rs:417:13:
+faces(axis_max(+Z)) top_k=2: the OCCT backend must select the same faces as the analytic backend (A10) — it must break equal projection scores by face area, not by dense id: selected face #0 has area 4000 on one backend, 5000 on the other
+
+---- occt_backend::edge_parallel_matches_analytic_backend stdout ----
+
+thread 'occt_backend::edge_parallel_matches_analytic_backend' (123064) panicked at crates\aether-kernel\tests\wp_k1_selector.rs:368:17:
+OCCT EdgeParallel on the bored plate must decide curved edges as Ok(false), not Err (contract D7.7/v3, register R05), got: EdgeParallel: edge 1923301669936 is closed or degenerate (its endpoints coincide) — a full circular edge is curved and has no single direction (contract D7.7)
+
+
+failures:
+    degenerate_edge_still_errs
+    normal_parallel_degenerate_normal_errs
+    occt_backend::axis_extreme_top_k_matches_analytic_backend
+    occt_backend::edge_parallel_matches_analytic_backend
+
+test result: FAILED. 0 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+error: test failed, to rerun pass `-p aether-kernel --test wp_k1_selector`

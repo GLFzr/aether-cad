@@ -1,0 +1,66 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.12s
+     Running tests\wp_s6_param_validation.rs (G:/newcad/target/wt/WP-S6\debug\deps\wp_s6_param_validation-26d7429db70d3110.exe)
+
+running 4 tests
+test negative_dimension_is_error ... FAILED
+test thread_is_rejected_with_hint ... FAILED
+test linear_pattern_count_over_16_is_error ... FAILED
+test pattern_count_over_32_is_error ... FAILED
+
+failures:
+
+---- negative_dimension_is_error stdout ----
+Watertight warning on 'b': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=-400000.00, 6 faces, 12 verts
+
+thread 'negative_dimension_is_error' (80068) panicked at crates\aether-lang\tests\wp_s6_param_validation.rs:30:19:
+box(dx = -100mm) must be an explicit error, but the evaluation reported success
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- thread_is_rejected_with_hint stdout ----
+
+thread 'thread_is_rejected_with_hint' (81608) panicked at crates\aether-lang\tests\wp_s6_param_validation.rs:30:19:
+drill_hole(thread = "M8") must be an explicit error, but the evaluation reported success
+
+---- linear_pattern_count_over_16_is_error stdout ----
+
+thread 'linear_pattern_count_over_16_is_error' (110140) panicked at crates\aether-lang\tests\wp_s6_param_validation.rs:30:19:
+linear_pattern(count_x = 100000) must be an explicit error, but the evaluation reported success
+
+---- pattern_count_over_32_is_error stdout ----
+Watertight warning on 'pat_hole_11': tri_boundary=1, tri_non_manifold=2, tri_misoriented=0, poly_boundary=1, poly_non_manifold=3, signed_vol=76673.34, 18 faces, 14468 verts
+Watertight warning on 'pat_hole_12': tri_boundary=1, tri_non_manifold=2, tri_misoriented=0, poly_boundary=2, poly_non_manifold=3, signed_vol=76392.55, 19 faces, 15226 verts
+Watertight warning on 'pat_hole_13': tri_boundary=1, tri_non_manifold=2, tri_misoriented=0, poly_boundary=1, poly_non_manifold=2, signed_vol=76111.77, 20 faces, 15743 verts
+Watertight warning on 'pat_hole_14': tri_boundary=1, tri_non_manifold=2, tri_misoriented=0, poly_boundary=1, poly_non_manifold=2, signed_vol=75830.99, 21 faces, 16397 verts
+Watertight warning on 'pat_hole_15': tri_boundary=1, tri_non_manifold=2, tri_misoriented=0, poly_boundary=1, poly_non_manifold=2, signed_vol=75550.22, 22 faces, 17060 verts
+Watertight warning on 'pat_hole_16': tri_boundary=1, tri_non_manifold=2, tri_misoriented=0, poly_boundary=1, poly_non_manifold=2, signed_vol=75269.43, 23 faces, 17799 verts
+Watertight warning on 'pat_hole_17': tri_boundary=1, tri_non_manifold=2, tri_misoriented=0, poly_boundary=1, poly_non_manifold=2, signed_vol=74988.64, 24 faces, 18513 verts
+Watertight warning on 'pat_hole_18': tri_boundary=1, tri_non_manifold=2, tri_misoriented=0, poly_boundary=1, poly_non_manifold=2, signed_vol=74707.87, 25 faces, 19128 verts
+Watertight warning on 'pat_hole_19': tri_boundary=1, tri_non_manifold=2, tri_misoriented=0, poly_boundary=1, poly_non_manifold=2, signed_vol=74427.10, 26 faces, 19728 verts
+Watertight warning on 'pat_hole_20': tri_boundary=1, tri_non_manifold=2, tri_misoriented=0, poly_boundary=1, poly_non_manifold=2, signed_vol=74146.31, 27 faces, 20349 verts
+Watertight warning on 'pat_hole_21': tri_boundary=1, tri_non_manifold=2, tri_misoriented=0, poly_boundary=1, poly_non_manifold=2, signed_vol=73865.52, 28 faces, 20921 verts
+Watertight warning on 'pat_hole_22': tri_boundary=1, tri_non_manifold=2, tri_misoriented=0, poly_boundary=1, poly_non_manifold=2, signed_vol=73584.75, 29 faces, 21342 verts
+Watertight warning on 'pat_hole_23': tri_boundary=1, tri_non_manifold=2, tri_misoriented=0, poly_boundary=1, poly_non_manifold=2, signed_vol=73303.97, 30 faces, 21960 verts
+Watertight warning on 'pat_hole_24': tri_boundary=1, tri_non_manifold=2, tri_misoriented=0, poly_boundary=1, poly_non_manifold=2, signed_vol=73023.19, 31 faces, 22595 verts
+Watertight warning on 'pat_hole_25': tri_boundary=1, tri_non_manifold=2, tri_misoriented=0, poly_boundary=1, poly_non_manifold=2, signed_vol=72742.40, 32 faces, 23335 verts
+Watertight warning on 'pat_hole_26': tri_boundary=1, tri_non_manifold=2, tri_misoriented=0, poly_boundary=1, poly_non_manifold=2, signed_vol=72461.63, 33 faces, 24281 verts
+Watertight warning on 'pat_hole_27': tri_boundary=1, tri_non_manifold=2, tri_misoriented=0, poly_boundary=1, poly_non_manifold=2, signed_vol=72180.85, 34 faces, 24876 verts
+Watertight warning on 'pat_hole_28': tri_boundary=1, tri_non_manifold=2, tri_misoriented=0, poly_boundary=1, poly_non_manifold=2, signed_vol=71900.06, 35 faces, 25470 verts
+Watertight warning on 'pat_hole_29': tri_boundary=1, tri_non_manifold=2, tri_misoriented=0, poly_boundary=1, poly_non_manifold=2, signed_vol=71619.28, 36 faces, 26086 verts
+Watertight warning on 'pat_hole_30': tri_boundary=1, tri_non_manifold=2, tri_misoriented=0, poly_boundary=1, poly_non_manifold=4, signed_vol=71338.50, 37 faces, 26806 verts
+Watertight warning on 'pat_hole_31_ghost': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=280.61, 5 faces, 662 verts
+Watertight warning on 'pat_hole_31': tri_boundary=4, tri_non_manifold=2, tri_misoriented=0, poly_boundary=4, poly_non_manifold=2, signed_vol=71057.89, 38 faces, 28663 verts
+
+thread 'pattern_count_over_32_is_error' (111308) panicked at crates\aether-lang\tests\wp_s6_param_validation.rs:30:19:
+pattern_circular(count = 48) must be an explicit error, but the evaluation reported success
+
+
+failures:
+    linear_pattern_count_over_16_is_error
+    negative_dimension_is_error
+    pattern_count_over_32_is_error
+    thread_is_rejected_with_hint
+
+test result: FAILED. 0 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.85s
+
+error: test failed, to rerun pass `-p aether-lang --test wp_s6_param_validation`
+EXIT=101

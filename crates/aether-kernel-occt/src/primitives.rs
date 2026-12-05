@@ -12,14 +12,14 @@ use crate::OcctKernel;
 ///
 /// This mirrors the analytic kernel (`make_box_brep` builds `[0, dx] × [0, dy] × [0, dz]`).
 pub(crate) fn create_box(kernel: &OcctKernel, dx: f64, dy: f64, dz: f64) -> Result<u64, String> {
-    if !dx.is_finite() || !dy.is_finite() || !dz.is_finite() {
-        return Err(format!("create_box: extents must be finite, got ({dx}, {dy}, {dz})"));
-    }
-    if dx == 0.0 || dy == 0.0 || dz == 0.0 {
-        // `BRepPrimAPI_MakeBox` raises on a zero extent, which would abort the process through
-        // the FFI boundary; refuse it here instead of risking a crash.
+    // S15: a non-positive extent builds a degenerate or negative-volume solid. `Solid::cube`
+    // accepts a negative extent (it just extrudes the other way) and `BRepPrimAPI_MakeBox`
+    // raises on a zero extent, which would abort the process through the FFI boundary — so
+    // both are refused here, before OCCT is called.
+    if !dx.is_finite() || !dy.is_finite() || !dz.is_finite() || dx <= 0.0 || dy <= 0.0 || dz <= 0.0 {
         return Err(format!(
-            "create_box: extents must be non-zero (OCCT raises on a degenerate box), got ({dx}, {dy}, {dz})"
+            "create_box: extents must be finite and positive, got ({dx}, {dy}, {dz}); \
+             a non-positive extent would build a degenerate or negative-volume solid"
         ));
     }
     let solid = Solid::cube(DVec3::ZERO, DVec3::new(dx, dy, dz));
@@ -39,13 +39,20 @@ pub(crate) fn create_cylinder(
     center: [f64; 3],
     axis: [f64; 3],
 ) -> Result<u64, String> {
+    // S15 (WP-S7): non-positive radius/height is refused here too. The OCCT backend used to accept
+    // a negative height as "extrude the other way"; the analytic kernel refuses it (no
+    // reverse-direction convention), so accepting it on a fallback would silently produce a
+    // *different* body for the same request — the exact S15 defect class. Both backends now agree.
     if !radius.is_finite() || radius <= 0.0 {
         // cadrum has no validation: a non-positive radius reaches OCCT and throws.
-        return Err(format!("create_cylinder: radius must be finite and > 0, got {radius}"));
-    }
-    if !height.is_finite() || height == 0.0 {
         return Err(format!(
-            "create_cylinder: height must be finite and non-zero, got {height}"
+            "create_cylinder: radius must be finite and positive, got {radius}"
+        ));
+    }
+    if !height.is_finite() || height <= 0.0 {
+        return Err(format!(
+            "create_cylinder: height must be finite and positive, got {height}; a non-positive \
+             height would build a degenerate or inverted body"
         ));
     }
     let base = DVec3::new(center[0], center[1], center[2]);
@@ -63,11 +70,10 @@ pub(crate) fn create_cylinder(
     } else {
         raw_axis.normalize()
     };
-    // A negative height points the shaft the other way; build along +Z with a positive extent and
-    // rotate onto the signed direction.
-    let direction = if height < 0.0 { -axis_unit } else { axis_unit };
-    let solid = Solid::cylinder(radius, DVec3::new(0.0, 0.0, height.abs()));
-    let solid = rotate_from_z(solid, direction).translate(base);
+    // `height` is validated positive above, so the cylinder is built along +Z and rotated onto the
+    // requested axis direction.
+    let solid = Solid::cylinder(radius, DVec3::new(0.0, 0.0, height));
+    let solid = rotate_from_z(solid, axis_unit).translate(base);
     Ok(kernel.insert_new(solid))
 }
 

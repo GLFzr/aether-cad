@@ -1734,6 +1734,92 @@
   "oracle": "register M01: no assembly mate product entry exists (the MCP joint tool only builds AABB rigid bodies)"
  },
  {
+  "id": "C-AUDIT-M06-drawing-fast",
+  "corpus": "C",
+  "class": "M",
+  "build": "default",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);"
+   },
+   {
+    "op": "export",
+    "kind": "hlr_dxf"
+   }
+  ],
+  "expect": {
+   "drawing_dim_count": {
+    "export": "hlr_dxf",
+    "expect_min": 1
+   }
+  },
+  "register_ids": [
+   "M06",
+   "A11"
+  ],
+  "title": "audit: dimension entities in a plain-part 3-view DXF",
+  "oracle": "register M06: even a plain part's 3-view DXF carries 0 DIMENSION entities; dimensions are not a product capability"
+ },
+ {
+  "id": "C-AUDIT-M09-pmi-fast",
+  "corpus": "C",
+  "class": "M",
+  "build": "default",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "step_contains": {
+    "entity": "GEOMETRIC_TOLERANCE",
+    "min": 1
+   }
+  },
+  "register_ids": [
+   "M09"
+  ],
+  "title": "audit: STEP tolerance/PMI entities",
+  "oracle": "register M09: @param tolerance metadata never reaches STEP; a plain box STEP has 0 GEOMETRIC_TOLERANCE/DIMENSIONAL_SIZE entities"
+ },
+ {
+  "id": "C-AUDIT-D04-partname-fast",
+  "corpus": "C",
+  "class": "D",
+  "build": "default",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);"
+   },
+   {
+    "op": "export",
+    "kind": "stp",
+    "part_name": "GBX-45-HOUSING"
+   }
+  ],
+  "expect": {
+   "step_contains": "GBX-45-HOUSING"
+  },
+  "register_ids": [
+   "D04"
+  ],
+  "title": "audit: requested part name missing from STEP",
+  "oracle": "register D04 / INDUSTRIAL_CHALLENGE dim J: the requested part_name is not written into STEP FILE_NAME/PRODUCT (last feature name wins)"
+ },
+ {
   "id": "C-AUDIT-M08-tnp",
   "corpus": "C",
   "class": "M",

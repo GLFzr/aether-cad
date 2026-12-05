@@ -129,3 +129,89 @@ fn rotated_cylinder_is_placed_correctly() {
         "rotated cylinder volume_mm3",
     );
 }
+
+/// S15: a non-positive box extent must be an explicit `Err` on the OCCT backend too.
+///
+/// `cadrum::Solid::cube` happily extrudes a negative extent (producing a negative-volume
+/// solid) and OCCT raises on a zero extent, so the guard has to live in `create_box` before
+/// the FFI call. The analytic backend enforces the same domain, so the two agree.
+#[test]
+fn negative_or_zero_box_extent_is_error() {
+    let kernel = OcctKernel::new();
+    for (dx, dy, dz) in [
+        (-100.0, 80.0, 50.0),
+        (100.0, -80.0, 50.0),
+        (100.0, 80.0, -50.0),
+        (0.0, 80.0, 50.0),
+        (0.0, 0.0, 0.0),
+    ] {
+        let error = kernel
+            .create_box(dx, dy, dz, "invalid_box")
+            .expect_err("a non-positive box extent must be an explicit error");
+        assert!(
+            error.contains("create_box") && (error.contains("positive") || error.contains("extents")),
+            "the error must name the primitive and the violated domain, got: {error}"
+        );
+    }
+
+    // Regression: a legal box still reports its exact analytic volume.
+    let handle = kernel.create_box(100.0, 80.0, 50.0, "legal_box").unwrap();
+    let metrics = kernel.solid_metrics(handle).unwrap();
+    assert_rel_eq(metrics.volume_mm3, 400_000.0, REL_TOL, "legal box volume_mm3");
+}
+
+/// S15/WP-S7: the OCCT backend refuses non-positive box/cylinder extents itself, before OCCT sees
+/// them. A negative extent used to be accepted by OCCT as "extrude the other way" (`Solid::cube`
+/// and the cylinder builder are happy with it), which made the same request succeed on the OCCT
+/// fallback with a different body (audit finding S15: `box(dx = -10)` -> volume +1000).
+#[test]
+fn non_positive_extents_are_rejected_with_explicit_errors() {
+    let kernel = OcctKernel::new();
+    for (label, dx) in [("zero", 0.0_f64), ("negative", -10.0)] {
+        let error = kernel
+            .create_box(dx, 10.0, 10.0, "bad-box")
+            .expect_err("a non-positive box extent must be an explicit error");
+        let lowered = error.to_ascii_lowercase();
+        assert!(
+            lowered.contains("positive") && lowered.contains("extent"),
+            "the box refusal must name the extent domain, got: {error}"
+        );
+        println!("T-WP-S7-OCCT-1 create_box dx={label} -> Err: {error}");
+    }
+    for (label, radius, height) in [
+        ("zero radius", 0.0, 10.0),
+        ("negative radius", -10.0, 10.0),
+        ("zero height", 10.0, 0.0),
+        ("negative height", 10.0, -10.0),
+    ] {
+        let error = kernel
+            .create_cylinder(radius, height, [0.0, 0.0, 0.0], [0.0, 0.0, 1.0], "bad-cylinder")
+            .expect_err("a non-positive cylinder dimension must be an explicit error");
+        let lowered = error.to_ascii_lowercase();
+        assert!(
+            lowered.contains("positive"),
+            "the cylinder refusal must name the positive dimension domain, got: {error}"
+        );
+        println!("T-WP-S7-OCCT-2 create_cylinder {label} -> Err: {error}");
+    }
+
+    // Zero regression: positive extents still build the analytic volumes.
+    let box_handle = kernel.create_box(10.0, 10.0, 10.0, "good-box").expect("a positive box");
+    let metrics = kernel.solid_metrics(box_handle).unwrap();
+    assert!(
+        (metrics.volume_mm3 - 1000.0).abs() < 1e-9,
+        "the positive box volume must stay 1000 mm^3, got {}",
+        metrics.volume_mm3
+    );
+    let cyl_handle = kernel
+        .create_cylinder(10.0, 10.0, [0.0; 3], [0.0, 0.0, 1.0], "good-cylinder")
+        .expect("a positive cylinder");
+    let metrics = kernel.solid_metrics(cyl_handle).unwrap();
+    let expected = std::f64::consts::PI * 100.0 * 10.0;
+    assert!(
+        (metrics.volume_mm3 - expected).abs() / expected < 1e-12,
+        "the positive cylinder volume must stay {expected}, got {}",
+        metrics.volume_mm3
+    );
+    println!("T-WP-S7-OCCT-3 positive controls ok");
+}

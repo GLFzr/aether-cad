@@ -1,0 +1,21 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
+     Running tests\wp_s6_param_validation.rs (G:/newcad/target/wt/WP-S6\debug\deps\wp_s6_param_validation-26d7429db70d3110.exe)
+
+running 1 test
+test duplicate_param_is_error ... FAILED
+
+failures:
+
+---- duplicate_param_is_error stdout ----
+
+thread 'duplicate_param_is_error' (116872) panicked at crates\aether-lang\tests\wp_s6_param_validation.rs:30:19:
+a duplicate @param name must be an explicit error, but the evaluation reported success
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    duplicate_param_is_error
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-lang --test wp_s6_param_validation`

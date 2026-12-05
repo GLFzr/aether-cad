@@ -251,3 +251,69 @@ fn step_writer_refuses_degenerate_bodies() {
     );
     println!("T-WP-S7-K12 real body -> {} STEP bytes", text.len());
 }
+
+/// S15/WP-S7, audit review B1: on the OCCT-routed build a **validation** refusal must reach the
+/// caller instead of being retried on the OCCT backend. `AutoKernel` may retry a capability
+/// failure, but retrying a non-positive extent cannot succeed — and before the fix the OCCT retry
+/// *did* succeed (`box(dx = -10)` came back `200` with volume +1000 and a STEP export).
+#[cfg(feature = "occt")]
+mod occt_routing {
+    use aether_contracts::GeometryKernelTrait;
+    use aether_kernel::auto_kernel::AutoKernel;
+
+    fn assert_validation_refusal(label: &str, error: String, needles: &[&str]) {
+        assert!(!error.trim().is_empty(), "{label}: the refusal must carry a reason");
+        let lowered = error.to_ascii_lowercase();
+        for needle in needles {
+            assert!(
+                lowered.contains(needle),
+                "{label}: the refusal must mention '{needle}', got: {error}"
+            );
+        }
+        println!("T-WP-S7-K13 {label} -> Err: {error}");
+    }
+
+    #[test]
+    fn validation_error_is_not_masked_by_occt_fallback() {
+        let kernel = AutoKernel::new();
+        for dx in [0.0_f64, -10.0] {
+            let error = kernel
+                .create_box(dx, 10.0, 10.0, "bad-box")
+                .expect_err("a non-positive box extent must be an explicit error on the OCCT route too");
+            assert_validation_refusal(&format!("AutoKernel box dx={dx}"), error, &["positive"]);
+        }
+        for (label, radius, height) in [
+            // Negative height first: this is the case where the old OCCT fallback *succeeded* (it
+            // accepted a signed height and built a differently-shaped body), so a red run on the
+            // pre-fix routing must show `Ok(handle)` here rather than a text mismatch.
+            ("negative height", 10.0, -10.0),
+            ("negative radius", -10.0, 10.0),
+            ("zero height", 10.0, 0.0),
+            ("zero radius", 0.0, 10.0),
+        ] {
+            let error = kernel
+                .create_cylinder(radius, height, [0.0, 0.0, 0.0], [0.0, 0.0, 1.0], "bad-cylinder")
+                .expect_err("a non-positive cylinder dimension must be an explicit error on the OCCT route too");
+            assert_validation_refusal(&format!("AutoKernel cylinder {label}"), error, &["positive"]);
+        }
+        // The masking bug was a *successful OCCT redo*: a validation refusal must not have been
+        // retried at all, so no fallback record may exist for it.
+        let records = kernel.fallbacks();
+        assert!(
+            records.is_empty(),
+            "a validation refusal must not trigger/record an OCCT fallback, got {records:?}"
+        );
+        println!(
+            "T-WP-S7-K14 AutoKernel validation refusals recorded {} fallbacks",
+            records.len()
+        );
+
+        // Zero regression: valid primitives still build through the normal analytic-first route.
+        kernel
+            .create_box(10.0, 10.0, 10.0, "good-box")
+            .expect("a positive box must still build");
+        kernel
+            .create_cylinder(10.0, 10.0, [0.0; 3], [0.0, 0.0, 1.0], "good-cylinder")
+            .expect("a positive cylinder must still build");
+    }
+}

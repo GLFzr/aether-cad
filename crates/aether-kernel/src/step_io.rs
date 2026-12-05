@@ -2,9 +2,37 @@ use crate::exact_brep::{
     interpolate_cubic_bspline_2d, Axis2Placement3D, ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D,
     ParametricCurve2D, StepPmiAnnotation,
 };
+use aether_contracts::{step_file_schema, AccuracyContract, RepresentationHonesty, RepresentationKind};
 use nalgebra::{Point2, Point3, Vector2, Vector3};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
+
+/// S02/S15: the **single** volume threshold that defines "a body" in this crate.
+///
+/// The kernel's construction/boolean gates (`crate::tessellator`) and this writer's export
+/// precondition both call [`min_solid_volume_mm3`], so a body can never pass one gate and then be
+/// rejected as "too small" by the other. It is deliberately far below any real part (a 0.01 mm cube
+/// is 1e-6 mm³) and far above boolean round-off.
+///
+/// It is a **volume** threshold, not a gap-distance tolerance: a zero-gap contact between two
+/// solids is refused because `boolean_intersect` enumerates ~0 mm³ of enclosed volume, not because
+/// any clearance distance is compared with a tolerance.
+///
+/// Override for experiments with the environment variable `AETHER_MIN_SOLID_VOLUME_MM3` (mm³,
+/// positive, finite); the default is [`DEFAULT_MIN_SOLID_VOLUME_MM3`].
+pub const DEFAULT_MIN_SOLID_VOLUME_MM3: f64 = 1e-9;
+
+/// The effective "this is a body" volume threshold in mm³ (see [`DEFAULT_MIN_SOLID_VOLUME_MM3`]).
+pub fn min_solid_volume_mm3() -> f64 {
+    static CONFIGURED: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
+    *CONFIGURED.get_or_init(|| {
+        std::env::var("AETHER_MIN_SOLID_VOLUME_MM3")
+            .ok()
+            .and_then(|raw| raw.trim().parse::<f64>().ok())
+            .filter(|value| value.is_finite() && *value > 0.0)
+            .unwrap_or(DEFAULT_MIN_SOLID_VOLUME_MM3)
+    })
+}
 
 /// S02/S15: is `solid` a body that may be written to STEP at all?
 ///
@@ -16,10 +44,11 @@ use std::fmt::Write;
 ///
 /// 1. no vertices / no faces / no triangulable face → there is nothing to export;
 /// 2. non-finite volume → the geometry is corrupt;
-/// 3. zero or negative volume → no enclosed material (zero-size or inverted body).
+/// 3. enclosed volume at or below [`min_solid_volume_mm3`] (including negative) → no material
+///    (zero-size, zero-gap result or inverted body).
 ///
-/// It is deliberately a *precondition*, not a tolerance: every real part built by this kernel has
-/// positive finite enclosed volume, so no legitimate export changes behaviour.
+/// Every real part built by this kernel has positive finite enclosed volume far above the
+/// threshold, so no legitimate export changes behaviour.
 pub fn validate_step_exportable_solid(solid: &crate::brep::BRepSolid) -> Result<(), String> {
     let triangles: usize = solid.faces.iter().map(|face| face.triangles.len()).sum();
     if solid.vertices.is_empty() || solid.faces.is_empty() || triangles == 0 {
@@ -38,15 +67,30 @@ pub fn validate_step_exportable_solid(solid: &crate::brep::BRepSolid) -> Result<
             solid.name, solid.volume_mm3
         ));
     }
-    if solid.volume_mm3 <= 0.0 {
+    if solid.volume_mm3 <= min_solid_volume_mm3() {
         return Err(format!(
-            "STEP export refused: '{}' has zero or negative enclosed volume ({} mm^3); a body with \
-             no enclosed material is not a deliverable",
-            solid.name, solid.volume_mm3
+            "STEP export refused: '{}' has zero/negative or negligible enclosed volume ({} mm^3, \
+             minimum body volume {:.1e} mm^3); a body with no enclosed material is not a deliverable",
+            solid.name,
+            solid.volume_mm3,
+            min_solid_volume_mm3()
         ));
     }
     Ok(())
 }
+
+/// D17 (表示诚实): one STEP export plus the honesty record of what was really written.
+#[derive(Debug, Clone)]
+pub struct StepExport {
+    pub text: String,
+    pub honesty: RepresentationHonesty,
+}
+
+/// Prefix the faceted STEP writer puts in `FILE_DESCRIPTION` when it has to fall back to
+/// `FACETED_BREP`. A consumer that only looks at the file (no API access) must still be able to see
+/// that the exact representation was unavailable — and a test can pin that with no new API.
+pub const FACETED_EXPORT_DEGRADED_MARKER: &str =
+    "DEGRADED: exact analytic B-Rep unavailable, FACETED_BREP approximation";
 
 /// ISO 10303-21 (.stp / .step) Industrial Part 21 Physical File Compiler (AP214 & AP242).
 pub struct StepPart21Writer {
@@ -604,12 +648,42 @@ impl StepPart21Writer {
         solid: &crate::brep::BRepSolid,
         rgb: Option<[f64; 3]>,
     ) -> String {
-        // S02/S15 fail-closed: a degenerate solid receives no STEP bytes. The caller that can
-        // report a reason (the kernel's `write_step`) checks the same precondition and returns the
-        // detailed error; direct callers get the empty payload, which every export surface already
-        // treats as a failed export rather than a success.
-        if validate_step_exportable_solid(solid).is_err() {
-            return String::new();
+        self.compile_brep_solid_to_stp_parts(solid, rgb).0
+    }
+
+    /// D17: export any `BRepSolid` to STEP and return the representation-honesty record of the export.
+    ///
+    /// When an exact/coalescable analytic B-Rep exists the file is a real `MANIFOLD_SOLID_BREP`
+    /// (`degraded = false`, `accuracy = EXACT`). Otherwise the writer still emits `FACETED_BREP`
+    /// (never a fake exact header) **and** marks the result `degraded = true` with the reason, so a
+    /// caller cannot mistake an approximated export for an exact one (register S06/A07).
+    /// `honesty.schema` is derived from the bytes actually produced, so it can be verified with
+    /// [`RepresentationHonesty::validate_schema_against_step`].
+    ///
+    /// S02/S15: a solid that is not a body (see [`validate_step_exportable_solid`]) yields **no
+    /// bytes at all** plus a degraded-`Unknown` honesty record carrying the refusal reason, so the
+    /// D17 caller cannot mistake "refused" for an export.
+    pub fn compile_brep_solid_to_stp_with_honesty(&mut self, solid: &crate::brep::BRepSolid) -> StepExport {
+        let (text, honesty) = self.compile_brep_solid_to_stp_parts(solid, None);
+        StepExport { text, honesty }
+    }
+
+    fn compile_brep_solid_to_stp_parts(
+        &mut self,
+        solid: &crate::brep::BRepSolid,
+        rgb: Option<[f64; 3]>,
+    ) -> (String, RepresentationHonesty) {
+        // S02/S15 fail-closed (WP-S7): a degenerate body gets no STEP bytes, and the D17 honesty
+        // record says exactly that — degraded `Unknown` with the refusal reason and `schema: None`
+        // (there is no file that could name a schema). Callers that can report a reason
+        // (`write_step`) check `validate_step_exportable_solid` and surface the detailed error;
+        // direct writer callers see the empty payload, which every export surface already treats
+        // as a failed export rather than a success.
+        if let Err(reason) = validate_step_exportable_solid(solid) {
+            let honesty =
+                RepresentationHonesty::degraded(RepresentationKind::Unknown, AccuracyContract::unknown(), reason)
+                    .expect("a non-blank refusal reason always builds a valid D17 record");
+            return (String::new(), honesty);
         }
         if let Some(mut exact) = Self::try_extract_exact_brep(solid) {
             if let Some(col) = rgb {
@@ -617,12 +691,49 @@ impl StepPart21Writer {
                     f.rgb_color = Some(col);
                 }
             }
-            return self.compile_solid_to_stp_string(&exact);
+            let text = self.compile_solid_to_stp_string(&exact);
+            let mut honesty =
+                RepresentationHonesty::exact(RepresentationKind::ManifoldSolidBrep, AccuracyContract::exact());
+            // D17 rule 4 (file half): the claimed schema must be the one the bytes declare.
+            honesty.schema = step_file_schema(text.as_bytes()).ok();
+            return (text, honesty);
         }
 
         let (prod_ctx, pd_ctx, geom_ctx, _len_unit) = self.init_step_contexts();
         self.write_faceted_brep_into_context(solid, prod_ctx, pd_ctx, geom_ctx, rgb);
-        self.render_part21_document("AETHER-CAD Faceted B-Rep Export", &solid.name, "2026-11-26T00:00:00")
+        let description = format!("AETHER-CAD Faceted B-Rep Export [{FACETED_EXPORT_DEGRADED_MARKER}]");
+        let text = self.render_part21_document(&description, &solid.name, "2026-11-26T00:00:00");
+        let honesty = Self::faceted_export_honesty(solid, &text);
+        (text, honesty)
+    }
+
+    /// The D17 record of a `FACETED_BREP` export: why the exact representation was unavailable, how
+    /// coarse the approximation unit is, and the schema the produced bytes really declare.
+    fn faceted_export_honesty(solid: &crate::brep::BRepSolid, text: &str) -> RepresentationHonesty {
+        let curved_faces = solid
+            .faces
+            .iter()
+            .filter(|f| !matches!(f.surface, crate::brep::AnalyticalSurface::Plane { .. }))
+            .count();
+        let triangles: usize = solid.faces.iter().map(|f| f.triangles.len()).sum();
+        let reason = format!(
+            "STEP export fell back to FACETED_BREP for solid '{}': the exact MANIFOLD_SOLID_BREP \
+             representation is unavailable because the solid carries no analytic B-Rep to serialise \
+             (exact_brep is None and {} of {} face(s) are curved/non-coalescable, so the \
+             every-face-planar-and-coalescable threshold is not met); the file writes {} planar triangle \
+             facet(s) through POLY_LOOP/FACE_SURFACE, and the chord deviation of the curved faces is not \
+             tracked by the polyhedral solid, so no accuracy bound is claimed",
+            solid.name,
+            curved_faces,
+            solid.faces.len(),
+            triangles
+        );
+        let mut honesty =
+            RepresentationHonesty::degraded(RepresentationKind::FacetedBrep, AccuracyContract::unknown(), reason)
+                .expect("a non-blank degraded reason always builds a valid D17 record");
+        // D17 rule 4 (file half): report the schema the produced bytes actually declare.
+        honesty.schema = step_file_schema(text.as_bytes()).ok();
+        honesty
     }
 
     fn write_faceted_brep_into_context(
@@ -916,4 +1027,67 @@ pub struct StepAssemblyInstance<'a> {
     pub translation_mm: [f64; 3],
     pub rotation_deg: [f64; 3],
     pub rgb: Option<[f64; 3]>,
+}
+
+#[cfg(test)]
+mod wp03_ap242_schema {
+    //! Contract D01/D17 (WP0.3): the analytic writer is the AP242 side of the product, and its
+    //! bytes must stay readable by the kernel's own STEP reader. The assertions are made against
+    //! the shipped bytes (`FILE_SCHEMA`, entity names), not against the writer's configuration.
+
+    use aether_contracts::{step_file_schema, GeometryKernelTrait, StepSchema};
+
+    use crate::tessellator::HybridGeometryKernel;
+
+    #[test]
+    fn analytic_export_is_ap242_and_roundtrips_through_the_kernel() {
+        let kernel = HybridGeometryKernel::new();
+        let handle = kernel
+            .create_box(100.0, 80.0, 50.0, "box")
+            .expect("create_box must succeed");
+        let before = kernel
+            .solid_metrics(handle)
+            .expect("metrics must be readable")
+            .volume_mm3;
+        assert!(
+            (before - 400_000.0).abs() < 1e-6,
+            "100 x 80 x 50 box volume oracle, got {before}"
+        );
+
+        let bytes = kernel.write_step(handle).expect("write_step must succeed");
+        let text = String::from_utf8_lossy(&bytes);
+        assert_eq!(
+            step_file_schema(&bytes).expect("the export must declare FILE_SCHEMA"),
+            StepSchema::Ap242,
+            "the analytic export must declare AP242 (register D01)"
+        );
+        assert!(
+            text.contains("ADVANCED_FACE"),
+            "the analytic export of a box must be an exact B-rep (ADVANCED_FACE), got kind {:?}",
+            text.lines()
+                .find(|line| line.contains("BREP"))
+                .unwrap_or("<no BREP line>")
+        );
+        assert_eq!(
+            text.matches("FACE_SURFACE(").count(),
+            0,
+            "a box must not fall back to the faceted FACE_SURFACE encoding"
+        );
+
+        let imported = kernel
+            .read_step(&bytes)
+            .expect("read_step must accept our own AP242 export");
+        let after = kernel
+            .solid_metrics(imported)
+            .expect("metrics must be readable")
+            .volume_mm3;
+        let relative = (after - before).abs() / before;
+        println!(
+            "[WP0.3] analytic AP242 roundtrip volume before = {before:.15e}, after = {after:.15e}, rel = {relative:.6e}"
+        );
+        assert!(
+            relative <= 1e-6,
+            "AP242 roundtrip volume drift {relative:.3e} > 1e-6 (before {before:.15e}, after {after:.15e})"
+        );
+    }
 }

@@ -159,8 +159,14 @@ fn zero_gap_intersect_exports_nothing() {
         lowered.contains("boolean_intersect") || lowered.contains("intersect"),
         "the refusal must name the intersecting operation, got: {reason}"
     );
+    // Backend-agnostic wording: the default kernel reports "empty solid ... zero-gap contact",
+    // while the OCCT route (AutoKernel redo) reports "boolean produced no solid ... the tool
+    // consumed the base". Both are honest refusals; the test must not be bound to one backend's
+    // phrasing (audit review B1), but it must still name the empty/consumed cause.
     assert!(
-        lowered.contains("empty") || lowered.contains("zero") || lowered.contains("overlap"),
+        ["empty", "zero", "overlap", "no solid", "consumed"]
+            .iter()
+            .any(|needle| lowered.contains(needle)),
         "the refusal must say the result is empty/zero-volume, got: {reason}"
     );
     println!("T-WP-S7-A1 zero-gap boolean_intersect -> {status}: {reason}");
@@ -219,10 +225,20 @@ fn zero_gap_intersect_exports_nothing() {
         backend.dispatch_http("POST", "/api/export/stp", br#"{"part_name":"Overlap"}"#);
     assert_eq!(stp_status, 200, "the real overlap must still export STEP");
     assert_eq!(stp_ct, "text/plain");
+    let stp_text = String::from_utf8_lossy(&stp_body);
     assert!(
-        String::from_utf8_lossy(&stp_body).contains("MANIFOLD_SOLID_BREP"),
-        "the real overlap STEP must be a true B-Rep"
+        stp_text.contains("ISO-10303-21;"),
+        "the real overlap STEP must be a Part 21 file"
     );
+    // Representation note: the default analytic writer must still emit a true B-Rep; the OCCT-mode
+    // build's STEP channel is OCCT's own writer (contract D16 #19), so this file-shape assertion is
+    // pinned only for the analytic build (audit review B1: do not bind tests to one backend).
+    if !cfg!(feature = "occt") {
+        assert!(
+            stp_text.contains("MANIFOLD_SOLID_BREP"),
+            "the real overlap STEP must be a true B-Rep in the analytic build"
+        );
+    }
     let (stl_status, _, stl_body) = backend.dispatch_http("POST", "/api/export/stl", br#"{"part_name":"Overlap"}"#);
     assert_eq!(stl_status, 200, "the real overlap must still export STL");
     assert!(!stl_body.is_empty(), "the STL export must carry bytes");

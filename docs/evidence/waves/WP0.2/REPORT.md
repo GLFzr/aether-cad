@@ -8,7 +8,7 @@
 **① `tools/gate_s/run.py`（fast/full 两档）+ `driver.py` + `model.py`**
 
 - 只走产品入口：`aether-app --serve` 的 `GET /api/health`、`POST /api/evaluate`、`POST /api/export/<kind>`、`GET /api/snapshot/<i>/binary`、`POST /api/mcp`，以及 CLI 二进制（`--build-chassis` 等）。**未 import 任何 crate / 未调用内核 API**（`driver.py` 只有 socket/urllib/subprocess）。
-- `--fast` 实测 **94.6 s**（预算 360 s），`--full` 实测 `595.6` s（预算 2400 s），报告里记录 `elapsed_secs`/`budget_ok`。
+- `--fast` 实测 **98.3 s**（预算 360 s），`--full` 实测 `736.9` s（预算 2400 s），报告里记录 `elapsed_secs`/`budget_ok`。
 - 一次运行覆盖两个构建：`default`（`target/debug/aether-app.exe`）与 `--features occt`（`target/occt-feat/debug/aether-app.exe`），两二进制 sha256 见 §2。
 - 报告 JSON 含 `repo_head` / `occt_version` / `binaries{sha256}` / `python` / `counts{pass,refused,lie,unknown}` / `lie_count` / `lie_count_s` / `lie_details[]` / `refused_details[]` / `unknown_details[]` / 全部 case 明细与耗时。
 
@@ -56,7 +56,7 @@
 
 HEAD（冻结基线）= `0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69`；OCCT = `occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD`；Python 3.12.10（无 python3）。
 
-**二进制来源说明（重要）**：并行 WP 在 WP0.2 工作期间把修复提交合入 master（`5fc98b3` 23:59 起、`e915490` 00:41、此后 HEAD 仍在前移），并重建了共享 `target/debug`。因此本报告所有 JSON 均新增并写入 `tested_source_commit`（被测源码提交，= `0f8e5cc`）与 `repo_head_at_run`（运行时刻仓库 HEAD，可能已前移）两个字段，避免把"跑的时候 master 在哪"误读成"测的源码是什么"；同时 runner 在每次运行开始时把二进制复制进 `target/gate_s_bin/run_<ts>/` 并校验运行前后 sha256（`stable_during_run=true`）。本次两次最终产物（baseline/full）都用 `target/gate_s_bin/0f8e5cc/` 的冻结二进制重跑，`tested_source_commit=0f8e5ccdecff…`。
+**二进制来源说明（重要）**：并行 WP 在 WP0.2 工作期间把修复提交合入 master（`5fc98b3` 23:59 起、`e915490` 00:41、此后 HEAD 仍在前移），并重建了共享 `target/debug`。因此本报告所有 JSON 均新增并写入 `tested_source_commit`（被测源码提交，= `0f8e5cc`）与 `repo_head_at_run`（运行时刻仓库 HEAD，可能已前移）两个字段，避免把"跑的时候 master 在哪"误读成"测的源码是什么"；同时 runner 在每次运行开始时把二进制复制进 `target/gate_s_bin/run_<ts>/` 并校验运行前后 sha256（`stable_during_run=true`）。本次两次最终产物（baseline/full）都用 `target/gate_s_bin/0f8e5cc/` 的冻结二进制重跑，`tested_source_commit=0f8e5ccdecff…`；两次 finalized 产物 `stable_during_run=true`。
 
 | # | 判据 | 实测 | 命令 | 结论 |
 |---|---|---|---|---|
@@ -64,7 +64,7 @@ HEAD（冻结基线）= `0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69`；OCCT = `occ
 | 2 | baseline 中 3 条已知 S 类确实为 LIE | 见下方逐条证据，三条均 `verdict:"lie"` 且列在 `lie_details` | 同上（`report_baseline.json`） | **通过** |
 | 3 | `coverage.json`：63 条 open 每条 ≥1 用例（分母写清） | `63/63`，`uncovered_open=0`；分母 `register_total=72, open=63, fixed_in_15A=9 excluded`；fast 档执行到 59/63（full 档 63/63） | `python tools/gate_s/coverage.py`（`run.py` 每次自动重写） | **通过** |
 | 4 | `proven_red.py` 给定 commit+case 输出 exit code 与输出摘要 | `--commit 0f8e5cc --case S1-export-igs-empty` → 工具 exit code **1**（RED），`output_summary="[LIE] S1-export-igs-empty @ 0f8e5ccdecff (default): ... channel_available: observed={"http": 200, "bytes": 0} expected="bytes > 0 for 2xx" ..."`，JSON 落盘 | `python tools/gate_s/proven_red.py --commit 0f8e5cc --case S1-export-igs-empty` | **通过** |
-| 5 | fast ≤6 min / full ≤40 min 真实达标 | fast **94.6 s ≤ 360 s**；full **`595.6` s ≤ 2400 s** | 两次 run 的 `elapsed_secs`/`budget_ok` | **通过** |
+| 5 | fast ≤6 min / full ≤40 min 真实达标 | fast **98.3 s ≤ 360 s**；full **`736.9` s ≤ 2400 s** | 两次 run 的 `elapsed_secs`/`budget_ok` | **通过** |
 
 **判据 2 逐条证据（baseline，HEAD 0f8e5cc）**：
 
@@ -76,7 +76,7 @@ HEAD（冻结基线）= `0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69`；OCCT = `occ
 
 **基线口径说明（WP0.1 合并后的重跑）**：WP0.2 首次冻结时（00:39，HEAD 0f8e5cc）记录为 `pass=48/refused=4/lie=78/unknown=8`；此后 WP0.1 把 D17 条款并入 `docs/evidence/T15.0b_contract.md`，`repo_check` 类用例 `C-AUDIT-D02-errata` 由 UNKNOWN 变 PASS，因此本表的重跑为 `pass=49/unknown=7`。差异仅此一条 **D 类仓库检查**，`lie_count` 仍为 **78**，与 Lead 台账首次记录的基线数一致。
 
-**补充：full 档总体与分类**（`report_full.json`）：`counts={<FULL_COUNTS>}`，`lie_count=<FULL_LIE>`，其中 S 类 LIE `48` 条；`lie` 按类分布见 JSON `lie_details`。fast 档 `lie` 按类：S 48、A 22、M 5、R 2、D 1。高频 LIE 家族（fast）：`no_stale_state` 37、`status_on_failure` 36、`error_text` 21、`volume_expect` 12、`representation` 10、`degraded` 4、`channel_available` 3。
+**补充：full 档总体与分类**（`report_full.json`，165 用例全跑、两构建）：`counts={pass:61, refused:4, lie:93, unknown:7}`，`lie_count=93`，其中 S 类 LIE `48` 条；`lie` 按类：S 48、A 33、M 8、D 2、R 2；35/35 断言类型全部被执行；`elapsed_secs=736.91`、`budget_ok=true`。fast 档 `lie` 按类：S 48、A 22、M 5、R 2、D 1。高频 LIE 家族（fast）：`no_stale_state` 37、`status_on_failure` 36、`error_text` 21、`volume_expect` 12、`representation` 10、`degraded` 4、`channel_available` 3。
 
 **红线自检**：`git status --porcelain` 只有 `?? docs/evidence/gate_s/`、`?? docs/evidence/waves/`、`?? tools/`；`git diff --stat` 为空（**crates/**、apps/**、既有测试、契约零改动**）；`test_names_default.txt` 241 行 / `test_names_occt.txt` 188 行未动（冻结台账只读）；未 commit 到 master；未用 python3；未用 `tee | tail`（输出均先重定向文件再读）。
 
