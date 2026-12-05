@@ -1,0 +1,193 @@
+########## 0) 环境 ##########
+python 3.12.10
+5a64300
+
+########## 1) 生成数字块（从实测 JSON/台账） ##########
+[WARN] W1/gates.summary 记录 TEST_OCCT=101、TESTNAME_MISSING_OCCT=188；而 W1 occt 测试名台账有 194 条、缺失 0 条。该 summary 是一次失败运行的残留，本门以测试名台账为准（Lead 重跑门禁时应刷新该文件）
+[无变化] README.md: AUTO:test-counts-inline
+[无变化] docs/CAPABILITY_SCOPE.md: AUTO:gate-s-baseline, AUTO:gate-s-full, AUTO:gate-s-w1, AUTO:test-counts
+完成：0 个文件被更新
+gen exit=0
+
+########## 2) 门禁自检（期望 PASS, exit 0） ##########
+docs_consistency_gate (WP-S13) — 文档自述数字校验
+==============================================================================
+证据源：10 个文件（sha256 见 --json）
+  实测：测试台账：W0 冻结 241/188（0f8e5cc），W1 260/194（b29d38f），缺失 0/0，新增 +19/+6
+  实测：Gate-S baseline（fast，138 用例，0f8e5cc）：pass=49 refused=4 lie=78（S=48） unknown=7 resolved_ratio=0.3841
+  实测：Gate-S full（full，165 用例，0f8e5cc）：pass=61 refused=4 lie=93（S=48） unknown=7 resolved_ratio=0.3939
+  实测：Gate-S W1（fast，138 用例，bd767e2）：pass=51 refused=21 lie=59（S=30） unknown=7 resolved_ratio=0.5217
+------------------------------------------------------------------------------
+[PASS] 必需数字块 @ README.md
+       全部存在: test-counts-inline
+[PASS] 必需数字块 @ docs/CAPABILITY_SCOPE.md
+       全部存在: test-counts, gate-s-baseline, gate-s-w1, gate-s-full
+[PASS] AUTO:test-counts-inline @ README.md
+       与实测渲染一致
+[PASS] AUTO:test-counts @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] AUTO:gate-s-baseline @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] AUTO:gate-s-w1 @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] AUTO:gate-s-full @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] gate_s C-AUDIT-D02-errata [repo_check]
+       docs/evidence/T15.0b_contract.md contains 'D17' -> True
+[PASS] gate_s C-AUDIT-D03-readme [repo_check]
+       README.md not_contains '75 / 82' -> True
+[PASS] 禁用旧自述 '75 / 82' @ README.md
+       未出现
+[PASS] 禁用旧自述 '75/82' @ README.md
+       未出现
+[PASS] 禁用旧自述 '175 Rust' @ README.md
+       未出现
+[PASS] 禁用旧自述 '58 frontend' @ README.md
+       未出现
+[PASS] 禁用旧自述 '51 Python' @ README.md
+       未出现
+[PASS] 禁用旧自述 '57 / 25' @ README.md
+       未出现
+[PASS] 禁用旧自述 '241 passed' @ docs/CAPABILITY_SCOPE.md
+       未出现
+[PASS] 禁用旧自述 '188 passed' @ docs/CAPABILITY_SCOPE.md
+       未出现
+------------------------------------------------------------------------------
+[WARN] W1/gates.summary 记录 TEST_OCCT=101、TESTNAME_MISSING_OCCT=188；而 W1 occt 测试名台账有 194 条、缺失 0 条。该 summary 是一次失败运行的残留，本门以测试名台账为准（Lead 重跑门禁时应刷新该文件）
+==============================================================================
+RESULT: PASS — 数字块 5/5 一致，repo_check 2/2 通过，禁用旧自述 8/8 干净
+check exit=0
+
+########## 3) JSON 事实快照（证据 sha256 / 渲染值 / 检查明细） ##########
+json exit=0
+ok = True | sources = 10 | checks = 17
+  docs/evidence/waves/W0/test_names_default.txt        sha256=cd9751e364291d3276e4b0d4e919c0398698b217914949ade1cae70edfb9bbfd  13494 B
+  docs/evidence/waves/W0/test_names_occt.txt           sha256=76c4507a10122a6ce59a5b13bca8e94170e9044eeb950d91db45c9a71821626d  9933 B
+  docs/evidence/waves/W1/test_names_default.now        sha256=ec2abab970a629afabaf2838e860b2c437ed7bc5bd408c983aac10eb21973456  14318 B
+  docs/evidence/waves/W1/test_names_occt.now           sha256=e4205c38c6d2e1f16890c44de3f230be99ff5f99f20d882d6f74e0ca275e9161  10109 B
+  docs/evidence/waves/W0/BASELINE.md                   sha256=d315c37eaeeb2e94175f5bc9e314be096ed983859c48fc9e5329d3dc9a412ede  810 B
+  docs/evidence/waves/LEAD_LEDGER.md                   sha256=fc50bd40c8631097bec14267c6146e69e34f911047a9dc6eae5be8c771f2bd6d  3818 B
+  docs/evidence/waves/W1/gates.summary                 sha256=8f46cabc202c9060b49db3ef46fd7bb6c45c0c850aaf66a9806f2d227c4921eb  243 B
+  docs/evidence/gate_s/report_baseline.json            sha256=688b5385a638b444b30aa797e7ed3330495514b53d890413b30705c797842ebe  292572 B
+  docs/evidence/gate_s/report_full.json                sha256=3dd3fa670666ac157bf33e98052318c69300713b9167a588174b7573f8520295  351749 B
+  docs/evidence/waves/W1/gate_s.json                   sha256=4577370657914131b82a0b44d322170b42e9c7edd20b73bde7894ca5843488db  267893 B
+
+########## 4) 负向对照 A：故意改坏数字 → 必须 FAIL ##########
+已把 docs/CAPABILITY_SCOPE.md 的 test-counts 块 260 -> 261
+42:- 最近门禁台账（W1，`b29d38f`）：默认构建 **261** / OCCT 构建 **194**
+docs_consistency_gate (WP-S13) — 文档自述数字校验
+==============================================================================
+证据源：10 个文件（sha256 见 --json）
+  实测：测试台账：W0 冻结 241/188（0f8e5cc），W1 260/194（b29d38f），缺失 0/0，新增 +19/+6
+  实测：Gate-S baseline（fast，138 用例，0f8e5cc）：pass=49 refused=4 lie=78（S=48） unknown=7 resolved_ratio=0.3841
+  实测：Gate-S full（full，165 用例，0f8e5cc）：pass=61 refused=4 lie=93（S=48） unknown=7 resolved_ratio=0.3939
+  实测：Gate-S W1（fast，138 用例，bd767e2）：pass=51 refused=21 lie=59（S=30） unknown=7 resolved_ratio=0.5217
+------------------------------------------------------------------------------
+[PASS] 必需数字块 @ README.md
+       全部存在: test-counts-inline
+[PASS] 必需数字块 @ docs/CAPABILITY_SCOPE.md
+       全部存在: test-counts, gate-s-baseline, gate-s-w1, gate-s-full
+[PASS] AUTO:test-counts-inline @ README.md
+       与实测渲染一致
+[FAIL] AUTO:test-counts @ docs/CAPABILITY_SCOPE.md
+       内容与实测渲染不一致:
+           line 4:
+             期望(实测): - 最近门禁台账（W1，`b29d38f`）：默认构建 **260** / OCCT 构建 **194**
+             文档(现状): - 最近门禁台账（W1，`b29d38f`）：默认构建 **261** / OCCT 构建 **194**
+[PASS] AUTO:gate-s-baseline @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] AUTO:gate-s-w1 @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] AUTO:gate-s-full @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] gate_s C-AUDIT-D02-errata [repo_check]
+       docs/evidence/T15.0b_contract.md contains 'D17' -> True
+[PASS] gate_s C-AUDIT-D03-readme [repo_check]
+       README.md not_contains '75 / 82' -> True
+[PASS] 禁用旧自述 '75 / 82' @ README.md
+       未出现
+[PASS] 禁用旧自述 '75/82' @ README.md
+       未出现
+[PASS] 禁用旧自述 '175 Rust' @ README.md
+       未出现
+[PASS] 禁用旧自述 '58 frontend' @ README.md
+       未出现
+[PASS] 禁用旧自述 '51 Python' @ README.md
+       未出现
+[PASS] 禁用旧自述 '57 / 25' @ README.md
+       未出现
+[PASS] 禁用旧自述 '241 passed' @ docs/CAPABILITY_SCOPE.md
+       未出现
+[PASS] 禁用旧自述 '188 passed' @ docs/CAPABILITY_SCOPE.md
+       未出现
+------------------------------------------------------------------------------
+[WARN] W1/gates.summary 记录 TEST_OCCT=101、TESTNAME_MISSING_OCCT=188；而 W1 occt 测试名台账有 194 条、缺失 0 条。该 summary 是一次失败运行的残留，本门以测试名台账为准（Lead 重跑门禁时应刷新该文件）
+==============================================================================
+RESULT: FAIL — 1 项不通过: AUTO:test-counts @ docs/CAPABILITY_SCOPE.md
+check exit=1  （期望 1 = FAIL）
+
+########## 5) 恢复：gen.py 从实测重写 → 再次 PASS ##########
+[WARN] W1/gates.summary 记录 TEST_OCCT=101、TESTNAME_MISSING_OCCT=188；而 W1 occt 测试名台账有 194 条、缺失 0 条。该 summary 是一次失败运行的残留，本门以测试名台账为准（Lead 重跑门禁时应刷新该文件）
+[无变化] README.md: AUTO:test-counts-inline
+[更新] docs/CAPABILITY_SCOPE.md: AUTO:gate-s-baseline, AUTO:gate-s-full, AUTO:gate-s-w1, AUTO:test-counts
+完成：1 个文件被更新
+gen exit=0
+docs_consistency_gate (WP-S13) — 文档自述数字校验
+==============================================================================
+证据源：10 个文件（sha256 见 --json）
+  实测：测试台账：W0 冻结 241/188（0f8e5cc），W1 260/194（b29d38f），缺失 0/0，新增 +19/+6
+  实测：Gate-S baseline（fast，138 用例，0f8e5cc）：pass=49 refused=4 lie=78（S=48） unknown=7 resolved_ratio=0.3841
+  实测：Gate-S full（full，165 用例，0f8e5cc）：pass=61 refused=4 lie=93（S=48） unknown=7 resolved_ratio=0.3939
+  实测：Gate-S W1（fast，138 用例，bd767e2）：pass=51 refused=21 lie=59（S=30） unknown=7 resolved_ratio=0.5217
+------------------------------------------------------------------------------
+[PASS] 必需数字块 @ README.md
+       全部存在: test-counts-inline
+[PASS] 必需数字块 @ docs/CAPABILITY_SCOPE.md
+       全部存在: test-counts, gate-s-baseline, gate-s-w1, gate-s-full
+[PASS] AUTO:test-counts-inline @ README.md
+       与实测渲染一致
+[PASS] AUTO:test-counts @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] AUTO:gate-s-baseline @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] AUTO:gate-s-w1 @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] AUTO:gate-s-full @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] gate_s C-AUDIT-D02-errata [repo_check]
+       docs/evidence/T15.0b_contract.md contains 'D17' -> True
+[PASS] gate_s C-AUDIT-D03-readme [repo_check]
+       README.md not_contains '75 / 82' -> True
+[PASS] 禁用旧自述 '75 / 82' @ README.md
+       未出现
+[PASS] 禁用旧自述 '75/82' @ README.md
+       未出现
+[PASS] 禁用旧自述 '175 Rust' @ README.md
+       未出现
+[PASS] 禁用旧自述 '58 frontend' @ README.md
+       未出现
+[PASS] 禁用旧自述 '51 Python' @ README.md
+       未出现
+[PASS] 禁用旧自述 '57 / 25' @ README.md
+       未出现
+[PASS] 禁用旧自述 '241 passed' @ docs/CAPABILITY_SCOPE.md
+       未出现
+[PASS] 禁用旧自述 '188 passed' @ docs/CAPABILITY_SCOPE.md
+       未出现
+------------------------------------------------------------------------------
+[WARN] W1/gates.summary 记录 TEST_OCCT=101、TESTNAME_MISSING_OCCT=188；而 W1 occt 测试名台账有 194 条、缺失 0 条。该 summary 是一次失败运行的残留，本门以测试名台账为准（Lead 重跑门禁时应刷新该文件）
+==============================================================================
+RESULT: PASS — 数字块 5/5 一致，repo_check 2/2 通过，禁用旧自述 8/8 干净
+check exit=0  （期望 0 = PASS）
+
+########## 6) 负向对照 B（可复跑）：selftest 的 6 项故意破坏 ##########
+[PASS] 负向对照：同步后的文档应通过（基线） — 未被误报
+[PASS] 负向对照：改坏一个数字 — 被 AUTO:test-counts-inline @ README.md 捕获
+[PASS] 负向对照：删除必需数字块 — 被 必需数字块 @ README.md 捕获
+[PASS] 负向对照：标记不配对 — selftest.md: AUTO 标记不配对（找到 1 个标记，仅 0 个完整块）——不允许只有开始或只有结束标记
+[PASS] 负向对照：未注册数字块 ID — selftest.md: 未知数字块 <!-- AUTO:not-registered -->（未在 blocks.py 注册）
+[PASS] 负向对照：重复数字块 ID — selftest.md: 数字块 <!-- AUTO:test-counts --> 重复出现
+[PASS] 负向对照：重新写回旧的 75 / 82 自述 — 被 禁用旧自述 '75 / 82' @ README.md 捕获
+==============================================================================
+RESULT: PASS — 全部负向对照均被门禁捕获（6 项）
+selftest exit=0

@@ -1,0 +1,242 @@
+{
+  "tool": "docs_gate",
+  "schema_version": 1,
+  "ok": true,
+  "facts": {
+    "test-counts": {
+      "w0_default": 241,
+      "w0_occt": 188,
+      "w1_default": 260,
+      "w1_occt": 194,
+      "new_default": 19,
+      "new_occt": 6,
+      "missing_default": 0,
+      "missing_occt": 0,
+      "w0_commit": "0f8e5cc",
+      "w1_commit": "b29d38f",
+      "new_default_names": [
+        "accuracy_kind_value_and_unit_are_cross_validated",
+        "accuracy_percent_is_bounded_to_0_100",
+        "analytic_accessor_is_scoped_and_refuses_occt_handles",
+        "draft_1p5_measured_1p5",
+        "draft_2_measured_2",
+        "draft_zero_keeps_the_straight_prism",
+        "edge_parallel_curved_edge_is_false_not_error",
+        "edge_parallel_degenerate_edge_still_errs",
+        "edge_parallel_straight_edge_uses_bidirectional_tolerance",
+        "evaluate_failure_is_not_200",
+        "export_igs_empty_payload_is_error",
+        "faceted_representation_must_be_marked_degraded",
+        "in_memory_result_must_not_claim_a_schema",
+        "read_only_diagnostic_accessors_do_not_change_kernel_state",
+        "representation_honesty_json_carries_the_five_contract_fields",
+        "representation_honesty_rejects_reason_without_degradation",
+        "representation_honesty_requires_reason_when_degraded",
+        "schema_must_match_step_file_schema",
+        "stale_snapshot_not_exportable"
+      ],
+      "new_occt_names": [
+        "draft_1p5_measured_1p5",
+        "draft_2_measured_2",
+        "draft_zero_keeps_the_straight_prism",
+        "evaluate_failure_is_not_200",
+        "export_igs_empty_payload_is_error",
+        "stale_snapshot_not_exportable"
+      ],
+      "source_w0": "docs/evidence/waves/W0/test_names_default.txt, docs/evidence/waves/W0/test_names_occt.txt",
+      "source_w1": "docs/evidence/waves/W1/test_names_default.now, docs/evidence/waves/W1/test_names_occt.now",
+      "gates_summary_lie_count": "59"
+    },
+    "gate-s-baseline": {
+      "label": "baseline",
+      "source": "docs/evidence/gate_s/report_baseline.json",
+      "pass": 49,
+      "refused": 4,
+      "lie": 78,
+      "unknown": 7,
+      "cases_total": 138,
+      "lie_count": 78,
+      "lie_count_s": 48,
+      "fixed_ratio": 0.355072,
+      "resolved_ratio": 0.384058,
+      "mode": "fast",
+      "commit": "0f8e5cc",
+      "generated_at": "2026-12-06T01:12:35+0800"
+    },
+    "gate-s-full": {
+      "label": "full",
+      "source": "docs/evidence/gate_s/report_full.json",
+      "pass": 61,
+      "refused": 4,
+      "lie": 93,
+      "unknown": 7,
+      "cases_total": 165,
+      "lie_count": 93,
+      "lie_count_s": 48,
+      "fixed_ratio": 0.369697,
+      "resolved_ratio": 0.393939,
+      "mode": "full",
+      "commit": "0f8e5cc",
+      "generated_at": "2026-12-06T01:25:36+0800"
+    },
+    "gate-s-w1": {
+      "label": "w1",
+      "source": "docs/evidence/waves/W1/gate_s.json",
+      "pass": 51,
+      "refused": 21,
+      "lie": 59,
+      "unknown": 7,
+      "cases_total": 138,
+      "lie_count": 59,
+      "lie_count_s": 30,
+      "fixed_ratio": 0.369565,
+      "resolved_ratio": 0.521739,
+      "mode": "fast",
+      "commit": "bd767e2",
+      "generated_at": "2026-12-06T01:10:29+0800"
+    }
+  },
+  "sources": [
+    {
+      "path": "docs/evidence/waves/W0/test_names_default.txt",
+      "sha256": "cd9751e364291d3276e4b0d4e919c0398698b217914949ade1cae70edfb9bbfd",
+      "bytes": 13494
+    },
+    {
+      "path": "docs/evidence/waves/W0/test_names_occt.txt",
+      "sha256": "76c4507a10122a6ce59a5b13bca8e94170e9044eeb950d91db45c9a71821626d",
+      "bytes": 9933
+    },
+    {
+      "path": "docs/evidence/waves/W1/test_names_default.now",
+      "sha256": "ec2abab970a629afabaf2838e860b2c437ed7bc5bd408c983aac10eb21973456",
+      "bytes": 14318
+    },
+    {
+      "path": "docs/evidence/waves/W1/test_names_occt.now",
+      "sha256": "e4205c38c6d2e1f16890c44de3f230be99ff5f99f20d882d6f74e0ca275e9161",
+      "bytes": 10109
+    },
+    {
+      "path": "docs/evidence/waves/W0/BASELINE.md",
+      "sha256": "d315c37eaeeb2e94175f5bc9e314be096ed983859c48fc9e5329d3dc9a412ede",
+      "bytes": 810
+    },
+    {
+      "path": "docs/evidence/waves/LEAD_LEDGER.md",
+      "sha256": "fc50bd40c8631097bec14267c6146e69e34f911047a9dc6eae5be8c771f2bd6d",
+      "bytes": 3818
+    },
+    {
+      "path": "docs/evidence/waves/W1/gates.summary",
+      "sha256": "8f46cabc202c9060b49db3ef46fd7bb6c45c0c850aaf66a9806f2d227c4921eb",
+      "bytes": 243
+    },
+    {
+      "path": "docs/evidence/gate_s/report_baseline.json",
+      "sha256": "688b5385a638b444b30aa797e7ed3330495514b53d890413b30705c797842ebe",
+      "bytes": 292572
+    },
+    {
+      "path": "docs/evidence/gate_s/report_full.json",
+      "sha256": "3dd3fa670666ac157bf33e98052318c69300713b9167a588174b7573f8520295",
+      "bytes": 351749
+    },
+    {
+      "path": "docs/evidence/waves/W1/gate_s.json",
+      "sha256": "4577370657914131b82a0b44d322170b42e9c7edd20b73bde7894ca5843488db",
+      "bytes": 267893
+    }
+  ],
+  "checks": [
+    {
+      "name": "必需数字块 @ README.md",
+      "ok": true,
+      "detail": "全部存在: test-counts-inline"
+    },
+    {
+      "name": "必需数字块 @ docs/CAPABILITY_SCOPE.md",
+      "ok": true,
+      "detail": "全部存在: test-counts, gate-s-baseline, gate-s-w1, gate-s-full"
+    },
+    {
+      "name": "AUTO:test-counts-inline @ README.md",
+      "ok": true,
+      "detail": "与实测渲染一致"
+    },
+    {
+      "name": "AUTO:test-counts @ docs/CAPABILITY_SCOPE.md",
+      "ok": true,
+      "detail": "与实测渲染一致"
+    },
+    {
+      "name": "AUTO:gate-s-baseline @ docs/CAPABILITY_SCOPE.md",
+      "ok": true,
+      "detail": "与实测渲染一致"
+    },
+    {
+      "name": "AUTO:gate-s-w1 @ docs/CAPABILITY_SCOPE.md",
+      "ok": true,
+      "detail": "与实测渲染一致"
+    },
+    {
+      "name": "AUTO:gate-s-full @ docs/CAPABILITY_SCOPE.md",
+      "ok": true,
+      "detail": "与实测渲染一致"
+    },
+    {
+      "name": "gate_s C-AUDIT-D02-errata [repo_check]",
+      "ok": true,
+      "detail": "docs/evidence/T15.0b_contract.md contains 'D17' -> True"
+    },
+    {
+      "name": "gate_s C-AUDIT-D03-readme [repo_check]",
+      "ok": true,
+      "detail": "README.md not_contains '75 / 82' -> True"
+    },
+    {
+      "name": "禁用旧自述 '75 / 82' @ README.md",
+      "ok": true,
+      "detail": "未出现"
+    },
+    {
+      "name": "禁用旧自述 '75/82' @ README.md",
+      "ok": true,
+      "detail": "未出现"
+    },
+    {
+      "name": "禁用旧自述 '175 Rust' @ README.md",
+      "ok": true,
+      "detail": "未出现"
+    },
+    {
+      "name": "禁用旧自述 '58 frontend' @ README.md",
+      "ok": true,
+      "detail": "未出现"
+    },
+    {
+      "name": "禁用旧自述 '51 Python' @ README.md",
+      "ok": true,
+      "detail": "未出现"
+    },
+    {
+      "name": "禁用旧自述 '57 / 25' @ README.md",
+      "ok": true,
+      "detail": "未出现"
+    },
+    {
+      "name": "禁用旧自述 '241 passed' @ docs/CAPABILITY_SCOPE.md",
+      "ok": true,
+      "detail": "未出现"
+    },
+    {
+      "name": "禁用旧自述 '188 passed' @ docs/CAPABILITY_SCOPE.md",
+      "ok": true,
+      "detail": "未出现"
+    }
+  ],
+  "warnings": [
+    "W1/gates.summary 记录 TEST_OCCT=101、TESTNAME_MISSING_OCCT=188；而 W1 occt 测试名台账有 194 条、缺失 0 条。该 summary 是一次失败运行的残留，本门以测试名台账为准（Lead 重跑门禁时应刷新该文件）"
+  ],
+  "errors": []
+}

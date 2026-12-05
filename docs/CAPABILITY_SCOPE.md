@@ -30,6 +30,44 @@
 4. 无装配入口、无尺寸图纸、无 STEP 导入、无质量/惯量出口（WP-D1~D5 修复前）；
 5. 不支持 NURBS/自由曲面、钣金、齿轮螺纹、B-Rep 网格 FEA、大装配（见 §2 台账）。
 
+### 1.1 当前实测数字（自动生成，禁止手改）
+
+> 本小节由 `tools/docs_gate/gen.py` 从仓库内**已提交的实测台账/JSON** 自动生成，由 `tools/docs_gate/check.py` 校验（验收命令：`python tools/docs_gate/check.py` 必须 PASS）。
+> **不要手改这里的数字**：实测变了 → 重跑门禁并更新证据台账 → 重跑生成器。文中未标记的旧自述数字一律视为"不可核实"，由校验器禁用（见 `tools/docs_gate/blocks.py` 的 `BANNED_LITERALS`）。
+
+<!-- AUTO:test-counts -->
+**测试数量（自动生成，禁止手改；生成器 `tools/docs_gate/gen.py`，校验器 `tools/docs_gate/check.py`）**
+
+- 冻结基线（W0 台账，`0f8e5cc`）：默认构建 **241** / OCCT 构建 **188**
+- 最近门禁台账（W1，`b29d38f`）：默认构建 **260** / OCCT 构建 **194**
+- 相对冻结基线：测试名缺失 **0** / **0**，新增 **+19** / **+6**
+- 数据源：`docs/evidence/waves/W0/test_names_{default,occt}.txt`、`docs/evidence/waves/W1/test_names_{default,occt}.now`、`docs/evidence/waves/LEAD_LEDGER.md`
+<!-- /AUTO:test-counts -->
+
+<!-- AUTO:gate-s-baseline -->
+**Gate-S 验收基线（fast）（自动生成，禁止手改；数据源 `docs/evidence/gate_s/report_baseline.json`）**
+
+- fast 档、**138** 条用例、被测源码 `0f8e5cc`（`2026-12-06T01:12:35+0800`）
+- pass **49** / refused **4** / lie **78**（其中 S 类 **48**）/ unknown **7**
+- fixed_ratio **0.3551**、resolved_ratio **0.3841**
+<!-- /AUTO:gate-s-baseline -->
+
+<!-- AUTO:gate-s-w1 -->
+**Gate-S W1 实测（fast）（自动生成，禁止手改；数据源 `docs/evidence/waves/W1/gate_s.json`）**
+
+- fast 档、**138** 条用例、被测源码 `bd767e2`（`2026-12-06T01:10:29+0800`）
+- pass **51** / refused **21** / lie **59**（其中 S 类 **30**）/ unknown **7**
+- fixed_ratio **0.3696**、resolved_ratio **0.5217**
+<!-- /AUTO:gate-s-w1 -->
+
+<!-- AUTO:gate-s-full -->
+**Gate-S 验收基线（full）（自动生成，禁止手改；数据源 `docs/evidence/gate_s/report_full.json`）**
+
+- full 档、**165** 条用例、被测源码 `0f8e5cc`（`2026-12-06T01:25:36+0800`）
+- pass **61** / refused **4** / lie **93**（其中 S 类 **48**）/ unknown **7**
+- fixed_ratio **0.3697**、resolved_ratio **0.3939**
+<!-- /AUTO:gate-s-full -->
+
 ---
 
 ## 2. 解禁台账（8 条；每条四列齐全：解禁条件 / 对应 WP / 措辞何时改 / 当前状态）

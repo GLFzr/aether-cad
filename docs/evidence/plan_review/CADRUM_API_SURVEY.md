@@ -689,18 +689,25 @@ fn edge_to_faces(solid: &Solid) -> HashMap<u64, Vec<u64>> {
 
 **(b) `EdgeConvexity`（推荐用 `contains` 探针，而不是二面角符号）**
 
+> **勘误 #4（WP-S13 已落正文）**：原配方用 `n = n1 + n2` 抬探针是**错的**——该方向对凸边和凹边**都指向空腔**，两种情况 `contains` 都是 `false`（符号不可分）。T4 实测改为 `d = normalize(n1 − n2)` **双探针**（审查者用 1439 个角度扫描独立验证）。下面已是修正后的配方。
+
 ```rust
 // 1) 边中点：折线中点（不要用 Edge::center——不存在）
 let pts = e.approximation_segments(Tessellation{deflection_linear: 0.05, relative_linear: false, ..Default::default()});
 let mid = pts[pts.len()/2];
-// 2) 两个相邻面的外法向（project 的第二个返回值）
-let n = faces.iter().map(|f| f.project(mid).1).filter(|n| n.length() > 0.5).sum::<DVec3>();
-// 3) 沿 n 抬一个点：凸边 → 落在体外；凹边 → 落在体内
-let probe = mid + n.normalize() * eps;      // eps = 0.01 * 局部尺寸，建议参数化
-let convex = !solid.contains(probe);
+// 2) 两个相邻面的外法向（project 的第二个返回值），显式记作 n1 / n2
+let n1 = faces[0].project(mid).1;
+let n2 = faces[1].project(mid).1;
+// 3) 双探针（勘误 #4）：d 沿两法向之差，±d 各抬一点
+let d = (n1 - n2).normalize();               // eps = 0.01 * 局部尺寸，建议参数化
+let inside_a = solid.contains(mid + d * eps);
+let inside_b = solid.contains(mid - d * eps);
+let convex   = !inside_a && !inside_b;       // 双双未命中 = 凸
+let concave  =  inside_a &&  inside_b;       // 双双命中   = 凹
+// inside_a != inside_b → Err（该边凸凹不可判定，不得猜）
 ```
 - 优点：只用 `Face::project` + `Solid::contains`，无需二面角符号约定。
-- 必须处理：`faces.len() != 2`（缝边/开边）→ `Err`；`n.length() < 0.5`（两法向抵消，即 180° 平面）→ `SmoothTangent` 或 `Err`。
+- 必须处理（勘误 #7，WP-S13 已落正文）：`faces.len() == 1`（STEP 桥引入的**缝边**）→ **`SmoothTangent`**，**不是 `Err`**（与解析后端 `brep.rs` 的 1 邻面分支一致）；逐字返 `Err` 会让任何含缝边的体上 `EdgeConvexity` 整查询失败；`faces.is_empty()` → `Err`；`n1`/`n2` 退化（`length < 0.5`，两法向抵消，即 180° 平面）→ `SmoothTangent`。
 - `eps` 量级必须由调用方给（与零件尺度相关），**这是 kernel 必须暴露的参数**，否则 1mm 件与 1000mm 件不可能共用。
 
 **(c) `FromFeature` 的仿真（**不建议 15A 做**，但要知道路在哪）**

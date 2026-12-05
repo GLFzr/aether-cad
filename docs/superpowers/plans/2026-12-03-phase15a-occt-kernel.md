@@ -314,9 +314,13 @@ fn externally_tangent_tool_leaves_volume_exactly() {
 #[test] fn fillet_is_a_true_arc() {
     // 100x80x50 盒、选一条 80 mm 长边、r=6：切除 = L*(r^2 - pi*r^2/4) = 618.0532894154...
     // 用 400000 - 618.0533 断言，1e-6 相对。**selector 表达式必须写死**（例：
-    // 选一条 80 mm 长边的可行写法：And(EdgeParallel{axis:[0,1,0]}, WithinSphere{center:[50,40,50], radius:60.0})
-    //   —— 100×80×50 盒的 80 mm 边平行于 Y，位于 z=50 的顶面；radius 60 只罩住那一条，
-    //      并用 `query_selector(...).len() == 1` 断言它真的只选中一条。不要用 axis=[0,0,1]（那选 50 mm 竖边）
+    // 选一条 80 mm 长边的可行写法（勘误 #3，WP-S13 已落正文）：
+    //   And(EdgeParallel{axis:[0,1,0]}, WithinSphere{center:[0,40,50], radius:10.0})
+    //   —— 100×80×50 盒的 80 mm 边平行于 Y，位于 z=50 的顶面；
+    //      原示例 center:[50,40,50], radius:60.0 是错的：WithinSphere 对边用中点距离，
+    //      两条顶面 Y 向边的中点 (0,40,50)/(100,40,50) 到 [50,40,50] 都是 50 ≤ 60 → 选中 2 条。
+    //      radius 10 只罩住那一条，并用 `query_selector(...).len() == 1` 断言它真的只选中一条。
+    //      不要用 axis=[0,0,1]（那选 50 mm 竖边）
     // 并在 T3.log 里记下它选中了几条边 == 1）
 }
 #[test] fn fillet_r49_succeeds_and_r60_errors() {
@@ -345,7 +349,7 @@ fn externally_tangent_tool_leaves_volume_exactly() {
 **Step 2：跑确认失败。**
 
 **Step 3：实现**
-- `apply_fillet(base, selector, r, tag)`：**在同一把锁、同一 `Solid` 实例内**由 selector 取 `Vec<Edge::id()>`（T4 未合并前用 T1 提供的 `topology::longest_top_edge_id` 临时逻辑，并在 `T3.log` 用 `// TEMP-SELECTOR:` 注释标出位置与替换任务 **T4.5**）→ `fillet_edges(r, edges)` → 返回 `(handle, None)`；`Err(Fillet(_))` 原样透传。
+- `apply_fillet(base, selector, r, tag)`：**在同一把锁、同一 `Solid` 实例内**由 selector 取 `Vec<Edge::id()>`（T4 未合并前取边逻辑按**勘误 #2（WP-S13 已落正文）**：**不许用** `longest_top_edge_id`——它取全局最长边（100 mm），与验收值 618.0532894154 对应的 80 mm 边数学不相容；改为确定性几何规则「顶面 `x=min_x` 的 80 mm 边」，并在 `T3.log` 用 `// TEMP-SELECTOR:` 注释标出位置与替换任务 **T4.5**）→ `fillet_edges(r, edges)` → 返回 `(handle, None)`；`Err(Fillet(_))` 原样透传。
   **注意（契约 D1）**：`Edge` 不能 `clone` 出借用作用域，必须把 `iter_edge()` 的引用直接喂给 `fillet_edges`。
 - `apply_chamfer` 同理（`chamfer_edges`）。**必须真的实现**——trait 的默认实现是静默 `Ok(base_handle)`。
 - `apply_shell`：传 `-thickness.abs()`；成功后做体积不变量（相对变化 `< 1e-6` → `Err("changed nothing")`）+ bbox 一致性（容差 `1e-5`）。
@@ -429,7 +433,10 @@ fn the_same_base_with_two_selectors_picks_different_edges() {
 }
 #[test] fn face_and_edge_metadata_are_populated() {
     // 盒：6 faces / 12 edges；face.area 之和 ≈ 34000（1e-6 相对）
-    // edge.length 之和 ≈ 12 条棱总长；dihedral_angle_deg 对盒是 90°
+    // edge.length 之和 ≈ 12 条棱总长；dihedral_angle_deg 对盒是 270°
+    //   （勘误 #5，WP-S13 已落正文：解析后端用**外二面角** `180±bend`，凸 90° 棱 = 270°；
+    //    任务书原先写的 90° 是错的，照抄会让同一 DSL 在两后端得到相反的凸凹语义。见 brep.rs 的
+    //    exterior-dihedral 注释与 T2m.log §9.1）
     // 交叉断言（从 T4 移来）：face_metadata 的 face_id 集合 == query_selector(全部面) 的集合（同一映射，D7.3）
 }
 #[test] fn export_snapshot_works_for_an_occt_solid() {
