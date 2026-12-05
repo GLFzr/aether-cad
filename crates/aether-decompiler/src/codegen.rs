@@ -59,6 +59,9 @@ fn build_module(part_name: &str, features: &[RecognizedFeature]) -> BuiltModule 
     let mut params = String::new();
     let mut parameter_names: Vec<String> = Vec::new();
     let mut pipes = String::new();
+    // Auxiliary solids (currently only pocket cutting tools) must be declared before the main
+    // pipeline; the main pipeline then references them through `boolean_subtract(tool = ...)`.
+    let mut auxiliary_solids = String::new();
 
     let mut base_dims = (100.0, 80.0, 20.0);
     for feat in features {
@@ -109,6 +112,7 @@ fn build_module(part_name: &str, features: &[RecognizedFeature]) -> BuiltModule 
     let mut bore_idx = 0usize;
     let mut pat_idx = 0usize;
     let mut fillet_idx = 0usize;
+    let mut pocket_idx = 0usize;
 
     for feat in features {
         match feat {
@@ -199,18 +203,28 @@ fn build_module(part_name: &str, features: &[RecognizedFeature]) -> BuiltModule 
                 )
                 .unwrap();
             }
-            RecognizedFeature::RectangularPocket {
-                bbox_min,
-                bbox_max,
-                depth_mm,
-                ..
-            } => {
-                writeln!(
-                    pipes,
-                    "    |> pocket(min = [{:.3}mm, {:.3}mm], max = [{:.3}mm, {:.3}mm], depth = {:.3}mm)",
-                    bbox_min[0], bbox_min[1], bbox_max[0], bbox_max[1], depth_mm
-                )
-                .unwrap();
+            RecognizedFeature::RectangularPocket { bbox_min, bbox_max, .. } => {
+                // `.aether` has no `pocket` pipeline operation (the evaluator rejects it as an
+                // unsupported operation, which would make the whole emitted module unevaluable and
+                // every pocket-bearing part "unverifiable"). Emit an equivalent *supported*
+                // sequence instead: an extrusion tool spanning the recognised pocket's bounding
+                // box, subtracted from the base solid. The pocket's z extent is exactly the cut
+                // depth, so the removed volume is the same.
+                let dx = (bbox_max[0] - bbox_min[0]).abs();
+                let dy = (bbox_max[1] - bbox_min[1]).abs();
+                let dz = (bbox_max[2] - bbox_min[2]).abs();
+                if dx.is_finite() && dy.is_finite() && dz.is_finite() && dx > 1e-9 && dy > 1e-9 && dz > 1e-9 {
+                    pocket_idx += 1;
+                    writeln!(
+                        auxiliary_solids,
+                        "let pocket_tool_{} = extrude(width = {:.3}mm, depth = {:.3}mm, distance = {:.3}mm, origin = [{:.3}mm, {:.3}mm, {:.3}mm], normal = [0mm, 0mm, 1mm]);",
+                        pocket_idx, dx, dy, dz, bbox_min[0], bbox_min[1], bbox_min[2]
+                    )
+                    .unwrap();
+                    writeln!(pipes, "    |> boolean_subtract(tool = pocket_tool_{})", pocket_idx).unwrap();
+                }
+                // A degenerate (zero-extent) pocket removes no material, so there is nothing to
+                // cut; dropping it cannot change the reconstructed volume.
             }
             RecognizedFeature::FilletChain {
                 estimated_radius_mm, ..
@@ -235,6 +249,12 @@ fn build_module(part_name: &str, features: &[RecognizedFeature]) -> BuiltModule 
     }
 
     writeln!(pipes, ";").unwrap();
+
+    let pipes = if auxiliary_solids.is_empty() {
+        pipes
+    } else {
+        format!("{auxiliary_solids}{pipes}")
+    };
 
     BuiltModule {
         params,

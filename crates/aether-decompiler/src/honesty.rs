@@ -8,7 +8,8 @@
 //! * [`LOSSY_VOLUME_ERROR_THRESHOLD_PERCENT`] — the volume-error threshold (0.1 %) above which a
 //!   reconstruction is declared lossy;
 //! * [`Decompilation::assess_reconstruction`] — attaches the *actual* signed volume error in mm³
-//!   and % to a decompilation result;
+//!   and % to a decompilation result, and fails closed
+//!   ([`DecompileError::Unverifiable`]) when the volumes cannot support a verdict;
 //! * [`decompile_snapshot`] — the checked decompilation entry point. Unlike the legacy
 //!   [`crate::codegen::generate_aether_dsl`] string function it refuses to emit a module whose
 //!   generated parameter names collide (duplicate parameter names are silently overwritten by the
@@ -17,10 +18,15 @@
 //!   emitted DSL through a caller-supplied reconstruction, and return the result tagged with
 //!   `lossy` plus the measured error.
 //!
-//! The module deliberately stays evaluator-free: `aether-decompiler` must not link the DSL
-//! parser/evaluator, so callers inject the reconstruction (the crate's own tests implement it
-//! with `aether-lang`). That keeps the trust boundary explicit — a caller cannot obtain a
-//! `lossy: false` verdict without actually re-evaluating the DSL.
+//! The library itself stays evaluator-free: `aether-decompiler` does not link the DSL
+//! parser/evaluator, so the reconstruction volume is injected by the caller (the crate's own
+//! tests implement that with `aether-lang`). At this layer the verdict is only as honest as the
+//! injected measurement — this crate cannot force a caller to really re-evaluate anything, and
+//! passing the source volume back verbatim would produce an artificial `lossy: false`. The
+//! product path (`aether_decompile_step_to_dsl` in `aether-mcp`) closes that gap by re-evaluating
+//! the emitted DSL with a private kernel/evaluator pair before it reports `lossy`/`degraded`.
+//! An undecidable round trip (unusable source or reconstructed volume) is an
+//! [`DecompileError::Unverifiable`], never `lossy: false`.
 
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -96,19 +102,40 @@ impl Decompilation {
     ///
     /// `reconstructed_volume_mm3` is the volume of the solid produced by evaluating [`Self::dsl`]
     /// — it must come from an actual reconstruction, never be assumed equal to the source volume.
-    pub fn assess_reconstruction(&self, reconstructed_volume_mm3: f64) -> ReconstructionAssessment {
+    ///
+    /// Fails closed with [`DecompileError::Unverifiable`] when the volumes cannot support a
+    /// decision: a source volume that is not finite and strictly positive, or a reconstructed
+    /// volume that is not finite and non-negative. Such a round trip is *undecidable* and must
+    /// never be reported as an exact rebuild (`lossy: false`). A decidable zero-volume
+    /// reconstruction against a positive source volume is an extreme loss (a −100 % error), so it
+    /// is reported as lossy.
+    pub fn assess_reconstruction(
+        &self,
+        reconstructed_volume_mm3: f64,
+    ) -> Result<ReconstructionAssessment, DecompileError> {
+        if !self.source_volume_mm3.is_finite() || self.source_volume_mm3 <= 0.0 {
+            return Err(DecompileError::Unverifiable {
+                reason: format!(
+                    "source volume is not a usable positive finite number ({} mm^3), so the round-trip \
+                     volume error is undecidable and no exact/lossy verdict may be reported",
+                    self.source_volume_mm3
+                ),
+            });
+        }
+        if !reconstructed_volume_mm3.is_finite() || reconstructed_volume_mm3 < 0.0 {
+            return Err(DecompileError::Unverifiable {
+                reason: format!(
+                    "reconstructed volume is not a usable non-negative finite number ({} mm^3), so the \
+                     round-trip volume error is undecidable and no exact/lossy verdict may be reported",
+                    reconstructed_volume_mm3
+                ),
+            });
+        }
         let volume_error_mm3 = reconstructed_volume_mm3 - self.source_volume_mm3;
-        let volume_error_percent = if self.source_volume_mm3.abs() > f64::EPSILON {
-            volume_error_mm3 / self.source_volume_mm3 * 100.0
-        } else {
-            0.0
-        };
+        let volume_error_percent = volume_error_mm3 / self.source_volume_mm3 * 100.0;
         let absolute_volume_error_percent = volume_error_percent.abs();
-        // A non-finite error means the reconstruction produced garbage or the source volume was
-        // unusable: that must never be reported as an exact (lossy: false) result.
-        let lossy = !absolute_volume_error_percent.is_finite()
-            || absolute_volume_error_percent > LOSSY_VOLUME_ERROR_THRESHOLD_PERCENT;
-        ReconstructionAssessment {
+        let lossy = absolute_volume_error_percent > LOSSY_VOLUME_ERROR_THRESHOLD_PERCENT;
+        Ok(ReconstructionAssessment {
             source_volume_mm3: self.source_volume_mm3,
             reconstructed_volume_mm3,
             volume_error_mm3,
@@ -116,11 +143,15 @@ impl Decompilation {
             absolute_volume_error_percent,
             lossy,
             threshold_percent: LOSSY_VOLUME_ERROR_THRESHOLD_PERCENT,
-        }
+        })
     }
 }
 
 /// Honest verdict of a decompilation round trip.
+///
+/// Only produced for *decidable* round trips: unusable (non-finite / non-positive source, or
+/// non-finite / negative reconstructed) volumes are [`DecompileError::Unverifiable`] instead, so
+/// `lossy: false` always means "measured and within the threshold", never "could not measure".
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ReconstructionAssessment {
     pub source_volume_mm3: f64,
@@ -189,7 +220,7 @@ where
     let decompilation = decompile_snapshot(part_name, snapshot)?;
     let reconstructed_volume_mm3 =
         reconstruct(&decompilation.dsl).map_err(|reason| DecompileError::Unverifiable { reason })?;
-    let assessment = decompilation.assess_reconstruction(reconstructed_volume_mm3);
+    let assessment = decompilation.assess_reconstruction(reconstructed_volume_mm3)?;
     Ok(VerifiedDecompilation {
         part_name: decompilation.part_name,
         dsl: decompilation.dsl,
