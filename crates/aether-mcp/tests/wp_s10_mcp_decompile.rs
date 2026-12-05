@@ -11,12 +11,39 @@ use aether_mcp::tools::{dispatch_mcp_tool, McpWorkspaceState};
 use serde_json::{json, Value};
 
 /// Audited DEEP_TEST N8 exact-volume reference shaft. On the merged (post-WP-S3) kernel the
-/// decompiled DSL recognises the keyway as a pocket and rebuilds 183,092.39 mm³ against
-/// 123,344.08 mm³ (+48.4404%); the pre-WP-S3 audit value was 183,732.39 mm³ (+48.9%), and the
-/// shift is recorded in docs/evidence/baseline_changes/ledger.jsonl (WP-S10 entries).
+/// decompiled DSL recognises the keyway as a pocket and rebuilds ~183,092 mm³ against
+/// 123,344.08 mm³ (~+48.4% in the default build; see [`REBUILD_PINS`] for the measured per-backend
+/// values). The pre-WP-S3 audit value was 183,732.39 mm³ (+48.9%), and the shift is recorded in
+/// docs/evidence/baseline_changes/ledger.jsonl (WP-S10 entries).
 const SHAFT: &str = include_str!("../../../docs/evidence/deep_test/models/s01b_shaft_ref.aether");
 /// Audited DEEP_TEST N8 bracket: the recognised feature set collides on `hole_diam_1`.
 const BRACKET: &str = include_str!("../../../docs/evidence/deep_test/models/s02b_bracket_nochamfer.aether");
+
+/// Measured reconstruction pins for the audited s01b shaft, one per workspace backend.
+///
+/// The MCP tool verifies the emitted DSL on a private `WorkspaceKernel` (never on the caller's
+/// state). The default build uses the analytic `HybridGeometryKernel`; `--features occt` uses
+/// `AutoKernel`, which routes some of the emitted operations through OCCT and therefore rebuilds
+/// the *same* DSL with a slightly different volume (larger by 1,459.27 mm³, i.e. +1.18 percentage
+/// points of loss). Both entries are real measured values from this repository:
+///
+/// * analytic pair: `cargo test -j 1 -p aether-mcp --test wp_s10_mcp_decompile -- --nocapture`
+/// * OCCT pair: `cargo test -j 1 -p aether-mcp --features occt --test wp_s10_mcp_decompile -- --nocapture`
+///
+/// The assertion below accepts exactly one measured pair and requires the volume and the
+/// percentage to belong to the same backend; the 0.1% lossy threshold itself is unchanged.
+const REBUILD_PINS: &[(&str, f64, f64)] = &[
+    (
+        "analytic HybridGeometryKernel (default build)",
+        183_092.389_831_207_14,
+        48.440_355_216_170_84,
+    ),
+    (
+        "OCCT AutoKernel (--features occt)",
+        184_551.659_374_967_97,
+        49.623_443_653_826_26,
+    ),
+];
 
 fn evaluate(state: &mut McpWorkspaceState, source: &str) -> Value {
     let result = dispatch_mcp_tool(state, "aether_apply_code_patch", &json!({ "source_code": source }))
@@ -73,8 +100,12 @@ fn mcp_decompile_reports_lossy() {
         .as_f64()
         .expect("volume_error_mm3 must be a number");
     assert!(
-        error_percent > 0.1 && (error_percent - 48.4404).abs() < 1.0,
-        "the merged-kernel shaft round trip is +48.4404%, got {error_percent:+.6}%"
+        error_percent > 0.1,
+        "measured error must exceed the 0.1% threshold, got {error_percent:+.6}%"
+    );
+    assert!(
+        error_percent > 40.0,
+        "the audited DEEP_TEST N8 shaft round trip is far above the threshold on every backend, got {error_percent:+.6}%"
     );
     assert!(
         error_mm3 > 0.0,
@@ -83,9 +114,30 @@ fn mcp_decompile_reports_lossy() {
     let reconstructed = result["reconstructed_volume_mm3"]
         .as_f64()
         .expect("reconstructed_volume_mm3 must be a number");
+    // Backend-robust pin: the same DSL is re-evaluated by the analytic kernel in the default build
+    // and by the OCCT-routed AutoKernel under `--features occt`, so accept exactly one measured
+    // (volume, percent) pair. The tolerance is far smaller than the analytic/OCCT gap (1,459 mm³ /
+    // 1.18 percentage points), so a wrong backend or a regression cannot slip through.
+    let matched_pin = REBUILD_PINS.iter().find(|(_, volume, percent)| {
+        (reconstructed - volume).abs() / volume < 1e-3 && (error_percent - percent).abs() < 0.01
+    });
+    match matched_pin {
+        Some((backend, _, _)) => println!(
+            "matched backend pin: {backend} (reconstructed {reconstructed:.6} mm^3, error {error_percent:+.6}%)"
+        ),
+        None => panic!(
+            "the measured pair (reconstructed {reconstructed:.6} mm^3, error {error_percent:+.6}%) does not match \
+             any measured backend pin: {REBUILD_PINS:?}"
+        ),
+    }
+    let (_, pinned_volume, pinned_percent) = matched_pin.expect("checked above");
+    let expected_error_mm3 = *pinned_volume
+        - result["source_volume_mm3"]
+            .as_f64()
+            .expect("source_volume_mm3 must be a number");
     assert!(
-        (reconstructed - 183_092.39).abs() / 183_092.39 < 0.005,
-        "the merged-kernel shaft rebuild volume is 183,092.39 mm^3, got {reconstructed:.3}"
+        (error_mm3 - expected_error_mm3).abs() < 1e-3,
+        "the reported mm^3 error must agree with the matched backend pin: expected {expected_error_mm3:+.6}, got {error_mm3:+.6} (pin {pinned_percent:+.6}%)"
     );
     assert!(
         result["reconstructed_volume_mm3"].as_f64().is_some_and(|v| v > 0.0),
