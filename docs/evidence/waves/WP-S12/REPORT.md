@@ -68,7 +68,7 @@
 | 3 | `bundle_reports_schema` | **已由 WP0.3 满足**（复跑）：两构建 `bundle.schema="AP242"`，`schema_error=null`，`schema_source="bundle.stp FILE_SCHEMA (contract D17)"`，且 == 发货字节 `FILE_SCHEMA`；对照：pre-WP0.3 二进制（`0f8e5cc`）`bundle.schema=null` 而 `ap242=true` → 红（`probe_pre_wp03_*.json`） | 同上 probe（`probe_after_fix_*`、`probe_pre_wp03_*`） | 通过（前序 WP 满足 + 复跑证据） |
 | 4 | `cargo test -j 1 -p aether-kernel -p aether-mcp` | **22 个测试目标 / 106 passed / 0 failed / 0 ignored**（含 kernel 新测试文件 5 条、mcp 新测试 3 条；既有测试一条未删、未 skip） | `CARGO_TARGET_DIR=...WP-S12 cargo test -j 1 -p aether-kernel -p aether-mcp --offline --no-fail-fast`（日志 `G:/newcad/target/tmp/wp_s12_test_default_final.log`） | 通过 |
 | 5 | occt 变体 | **35 个测试目标 / 207 passed / 1 failed / 0 ignored**；WP-S12 的 8 条新测试在 occt 下全绿（含 `step_product_name_is_part_name_on_an_occt_written_step`）。唯一失败是既有 `wp_s10_mcp_decompile::mcp_decompile_reports_lossy`——**与 WP-S12 无关**（stash 掉本 WP 全部改动后逐字复现同一失败），属 WP-S10 测试的跨 feature 期望值缺陷，详见 §5-1 | `CARGO_TARGET_DIR=...WP-S12-occt cargo test -j 1 -p aether-kernel -p aether-kernel-occt -p aether-mcp --features occt --offline --no-fail-fast`（日志 `G:/newcad/target/tmp/wp_s12_test_occt_final.log`） | 部分（唯一失败为既有跨 feature 缺陷，见 §5-1） |
-| 6 | 新增测试数 | 8 个测试函数：`step_product_name_is_part_name`（kernel + mcp 各 1）、`retitle_carries_part_name_into_an_opencascade_style_header`、`retitle_escapes_part_names_and_encodes_non_ascii`、`retitle_refuses_payloads_it_cannot_name`、`analytic_writer_without_retitle_still_names_the_export_after_the_feature`、`iges_entity_written`、`iges_refuses_unwritable_solids_instead_of_shipping_an_empty_payload`、`step_product_name_is_part_name_on_an_occt_written_step`（occt） | `cargo test -p aether-kernel --test wp_s12_step_metadata`；`cargo test -p aether-mcp --lib` | 通过 |
+| 6 | 新增测试数 | **9 个测试函数**（默认构建可见 8 个；1 个 `#[cfg(feature = "occt")]` 仅在 occt 套件可见）：`step_product_name_is_part_name`（kernel + mcp 各 1）、`retitle_carries_part_name_into_an_opencascade_style_header`、`retitle_escapes_part_names_and_encodes_non_ascii`、`retitle_refuses_payloads_it_cannot_name`、`analytic_writer_without_retitle_still_names_the_export_after_the_feature`、`iges_entity_written`、`iges_refuses_unwritable_solids_instead_of_shipping_an_empty_payload`、`step_product_name_is_part_name_on_an_occt_written_step`（occt） | `cargo test -p aether-kernel --test wp_s12_step_metadata`；`cargo test -p aether-mcp --lib` | 通过 |
 
 `fixed / resolved / not_covered`（Gate-S 口径，在范围内 3 条 register 行）：
 
@@ -117,11 +117,22 @@
 1. **occt 变体有 1 条既有测试红，与本 WP 无关（需 Lead 决策归属）**：`crates/aether-mcp/tests/wp_s10_mcp_decompile.rs::mcp_decompile_reports_lossy` 在 `--features occt` 下失败
    （实测 `+49.623444%`，断言要求 `+48.4404%±1.0`）。原因是该测试的期望值写死了**解析内核**的 `183,092.39 mm³` 重建体积，而 occt feature 下 `apply_code_fillet` 路由到 OCCT（`184,551.66 mm³`）；
    `git stash` 掉 WP-S12 全部改动后逐字复现同一失败（`the merged-kernel shaft round trip is +48.4404%, got +49.623444%`），故属 WP-S10 测试的跨 feature 缺陷，不属本 WP 写范围（改它的期望值需要 WP-S10 的 ledger）。
-   本 WP 的 8 条新测试在 occt 下全部通过（见 occt 日志）。**请 Lead 决定**：由 WP-S10 补 occt 变体的期望/`#[cfg(not(feature="occt"))]` 语义，或接受"occt 变体除该条外全绿"。
+   本 WP 的 9 条新测试在 occt 下全部通过（含 occt-only 用例；见 occt 日志）。**请 Lead 决定**：由 WP-S10 补 occt 变体的期望/`#[cfg(not(feature="occt"))]` 语义，或接受"occt 变体除该条外全绿"。
 2. **M26 的另一半不在本 WP**：OCCT 模式的 IGES 通道需要 WP-K5 的 `with_analytic_solid` 只读接入（契约 D10 v3 已留口），本 WP 保持显式 501 + 原因，未做假装可用。
-3. **IGES 记录是"未裁剪的精确支撑曲面"**：Type 190/192 按面写出精确几何（盒/柱由 6 个面/2 面 1 柱面唯一确定），但不含 Type 142/144 裁剪拓扑，因此 payload 标 `trimmed:false, kind:ANALYTIC_SURFACE_RECORDS`；不做水密实体声明。若 Lead 要求"IGES 必须能被第三方 CAD 当实体读入"，那属后续 WP（142/144 曲线在面拓扑），不在本 WP 判据内。
+3. **IGES 只写出未裁剪的精确支撑曲面（无 Type 142/144），属后续能力——按 Lead D-022 口径"接受现状"**：Type 190/192 按面写出精确几何
+   （盒/柱由 6 个面/2 面 1 柱面唯一确定），但**未做裁剪支撑曲面**（不写 Type 142/144 的曲线在面裁剪拓扑），因此：
+   不宣称"完整实体"、不宣称"可被第三方 CAD 当实体读入"、不做水密性声明。payload 口径：MCP bundle 的
+   `bundle_info.igs_representation={kind:"ANALYTIC_SURFACE_RECORDS", trimmed:false, entity_types:[...]}`；
+   `/api/export/igs` 的 HTTP body 本身不带该标记（需要裁剪口径的下游应读 bundle payload）。裁剪拓扑属后续 WP。
 4. **OCCT 头仍保留非名称的默认元数据**：`FILE_DESCRIPTION('Open CASCADE Model')`、`FILE_NAME` 第二参数 `'1979-01-01T00:00:00'`（OpenCASCADE 的"未知"哨兵）未改——D04 判据只覆盖 `FILE_NAME` 名称与 `PRODUCT`；解析路径自身也用固定时间戳（`2026-11-26T00:00:00`，为字节可复现性）。若 Lead 认为 1979 时间戳也算 D01/D04 的诚实缺口，可一行扩展 retitle（需定一个确定性时间戳），**本 WP 未擅自改**。
 5. **两处既有测试断言的更新需 Lead 复核**（§4 表）：`aether-mcp/src/server.rs`、`aether-app/tests/wp_s1_status_honesty.rs`。两处都是"缺陷被修掉后原断言钉的是缺陷"，改动方向为加强/改换题材，未降低任何保护；若 Lead 认为必须保持原文件原样，请回退这两处并接受对应测试红。
-6. **Gate-S 并入**：`gate_s_patch.diff` 基于 Lead 当前工作区 `tools/gate_s/model.py`（已含 WP0.3 的 `bundle_schema_matches_file`，未提交）生成；本 WP 已用**打补丁的 scratch 仪器**端到端验证 4 条新用例（基线 `LIE=4` → 修复 `PASS=4`，两构建），仓库 `tools/gate_s/**` 未被改动。并入后只需重跑 `coverage.py`（D04/M26 的 register 引用）与最终复绿。
+6. **Gate-S 并入**：`gate_s_patch.diff` 已**归一化为 LF**（rev-s12 P6），并以合并后 master 的 `tools/gate_s/model.py`（md5 `32e1ddc8…`，与 patch 基线一致）做了 `git apply --check` 通过验证；
+   本 WP 已用**打补丁的 scratch 仪器**端到端验证 4 条新用例（基线 `LIE=4` → 修复 `PASS=4`，两构建），仓库 `tools/gate_s/**` 未被改动。并入后只需重跑 `coverage.py`（D04/M26 的 register 引用）与最终复绿。
 7. **未跑** `cargo test -p aether-app`（本 WP 判据不含）；但为验证 §4 的 wp_s1 断言更新，单独跑了 `cargo test -p aether-app --test wp_s1_status_honesty`：最终树 **3 passed / 0 failed**（日志 `G:/newcad/target/tmp/wp_s12_test_app_wp_s1_final.log`）。app 的其余集成套件未跑，由 Lead 门禁覆盖。
-8. **证据与最终二进制一致性**：§2 的 Gate-S 复跑（`d04_after_fix_default.json`、`igs_fix.json`）与 4 组 probe JSON 均用最终提交树二进制（default `06190e38…` / occt `13020a86…`）；`proven_red.json` 内的 sha256/字节数与之一致。
+8. **证据与最终二进制一致性**：§2 的 Gate-S 复跑（`d04_after_fix_default.json`、`igs_fix.json`）与 4 组 probe JSON 均用最终提交树二进制；`proven_red.json` 内的 sha256/字节数与之一致。
+9. **full 模式 D04 残余 1 条 `B-J-partname`（用例侧缺口，不计入本 WP 收益）**：该用例的 export 步骤**不带 `part_name`**，HTTP 走默认 `AetherPart`，
+   因此即使产品已修，`step_contains("GBX-45-HOUSING")` 仍不可能成立 —— 实测修复后仍 **LIE**（rev-s12 复核：`G:/newcad/target/tmp/rev/rev_bj_fixed.json`）。
+   属用例自身旧缺陷，非产品回归；已在 `docs/evidence/gate_s/case_change_records/WP-S12.json` 的 `baseline_impact.residual_full_mode` 记明，
+   建议后续 case_change 给该用例 export 加 `part_name=GBX-45-HOUSING`（或撤销其 D04 register 引用）。在修该用例前，full 模式 D04 保持 1 条残余，**不进入本 WP 的 fixed/resolved**。
+10. **`retitle_step_part_name` 已知边界（D04 判据外，rev-s12 P7）**：① `part_name` 本身以 `.stp` 结尾时会得到 `x.stp.stp`；② 非 BMP 字符用 `\X2\` 写 UTF-16 代理对，
+    严格 Part 21 口径应为 `\X4\`。两者均无测试覆盖、不影响 D04 判据；如需规范化可在后续 WP 加（本 WP 未擅自扩大行为）。

@@ -69,6 +69,10 @@ fn assert_refusal(label: &str, response: (u16, &'static str, Vec<u8>)) -> Value 
     payload
 }
 
+// Historical test name kept for the WP-S1 test-name ledger (`export_igs_empty_payload_is_error` was
+// its acceptance id): after WP-S12/register M26 the IGES channel really emits entity records for a
+// plane/cylinder part, so the empty-payload control now lives on the still-empty sheet-metal DXF
+// channel. The protection is unchanged — this test still fails if a channel answers 200 with 0 bytes.
 #[test]
 fn export_igs_empty_payload_is_error() {
     let backend = LiveAppBackend::new();
