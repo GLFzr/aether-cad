@@ -1,0 +1,189 @@
+[
+ {
+  "id": "S4-R40-fillet-refused-default",
+  "corpus": "S4",
+  "class": "S",
+  "build": "default",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "label": "r40_plate",
+    "source": "let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm) |> fillet(target = edges(convex), radius = 40.0mm);"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": {
+    "contains": [
+     "fillet",
+     "cannot be built"
+    ]
+   },
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S09"
+  ],
+  "title": "WP-S4: R40 fillet on a 50 mm plate is refused instead of losing 52% of the volume",
+  "oracle": "register S09 / CAPABILITY_AUDIT E21 / Lead probe: fillet(edges(convex), 40mm) on 100x80x50 returned 200 with volume 191,313.377263 mm^3 (-52.2%), watertight=true, no warning. WP-S4's evaluator-level invariant refuses an infeasible radius (a 50 mm face cannot host two 40 mm tangent contacts).",
+  "proven_red": {
+   "commit": "92af7b5",
+   "observed": "HTTP 200, volume 191313.377263 (-52.2%), no healing warning; snapshots[1] kept a broken body"
+  }
+ },
+ {
+  "id": "S4-R20-cube-fillet-refused-default",
+  "corpus": "S4",
+  "class": "S",
+  "build": "default",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "label": "r20_cube",
+    "source": "let b = box(dx = 10.0mm, dy = 10.0mm, dz = 10.0mm) |> fillet(target = edges(convex), radius = 20.0mm);"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": {
+    "contains": [
+     "fillet",
+     "20"
+    ]
+   },
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S09"
+  ],
+  "title": "WP-S4: R20 fillet on a 10 mm cube is refused instead of losing 88% of the volume",
+  "oracle": "DEEP_TEST_MATRIX row 15 / register S09: R20 on a 10 mm cube returned 200 with volume 118.54 mm^3 (-88%); the self-healing path silently substituted R9.6. WP-S4 refuses the infeasible request.",
+  "proven_red": {
+   "commit": "92af7b5",
+   "observed": "HTTP 200, volume 118.536768 (-88.1%), healing_warning Some(req=20 act=9.6) but still reported as a successful evaluate"
+  }
+ },
+ {
+  "id": "S4-chamfer-adds-material-refused-default",
+  "corpus": "S4",
+  "class": "A",
+  "build": "default",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "label": "bracket_chamfer",
+    "model": "docs/evidence/deep_test/models/s02_bracket.aether"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": {
+    "contains": [
+     "chamfer",
+     "only remove material"
+    ]
+   },
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "A03"
+  ],
+  "title": "WP-S4: a 2 mm chamfer that adds 46.28 mm^3 is refused (de-material sign invariant)",
+  "oracle": "DEEP_TEST_MATRIX §2 / register A03: the bracket's 2 mm chamfer on every vertical convex edge reported +54.79 mm^3 (WP-S5/WP-S2 tree: +46.282602 mm^3) where about -220 mm^3 was requested. WP-S4's volume-direction invariant refuses a de-material feature that adds material.",
+  "proven_red": {
+   "commit": "92af7b5",
+   "observed": "HTTP 200, volume 545147.350300 -> 545193.632902 (+46.282602 mm^3), watertight=true"
+  }
+ },
+ {
+  "id": "S4-legal-chamfer-removal-accepted-default",
+  "corpus": "S4",
+  "class": "S",
+  "build": "default",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "label": "clean_chamfer",
+    "source": "let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm) |> chamfer(target = edges(convex), distance = 2.0mm);"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 398208.0,
+   "volume_rel_tol": 1e-9
+  },
+  "register_ids": [
+   "A03"
+  ],
+  "title": "WP-S4 control: a chamfer that really removes material is still accepted (exact 1,792 mm^3)",
+  "oracle": "closed form: 100x80x50 box, 12 convex edges, 2 mm chamfer removes sum(L*d^2/2) minus the 8 corner overlaps = 1,792.000000 mm^3 exactly (400,000 -> 398,208); pins that the invariant does not refuse legal de-material features."
+ },
+ {
+  "id": "S4-legal-fillet-removal-accepted-default",
+  "corpus": "S4",
+  "class": "S",
+  "build": "default",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "label": "r6_fillet",
+    "model": "docs/challenge_exam/models/probe_fillet.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 390953.735039,
+   "volume_rel_tol": 1e-6
+  },
+  "register_ids": [
+   "S09"
+  ],
+  "title": "WP-S4 control: the feasible R6 box fillet keeps evaluating (measured blend radius == 6 mm)",
+  "oracle": "existing Gate-S B-C-fillet-default oracle (analytic faceted R6 fillet volume 390,953.735039 mm^3); WP-S4 must keep the feasible path green and its measured blend radii equal to the request."
+ },
+ {
+  "id": "S4-concave-fillet-not-killed-occt",
+  "corpus": "S4",
+  "class": "S",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "label": "concave_L",
+    "source": "let leg_a = box(dx = 100.0mm, dy = 30.0mm, dz = 50.0mm);\nlet leg_b = box(dx = 30.0mm, dy = 80.0mm, dz = 50.0mm);\nlet l = boolean_union(base = leg_a, tool = leg_b) |> fillet(target = edges(concave && parallel(+Z)), radius = 2.0mm);"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 225042.9203673205,
+   "volume_rel_tol": 1e-6
+  },
+  "register_ids": [
+   "S09",
+   "F07"
+  ],
+  "title": "WP-S4/F07: a legal concave fillet (gain +42.920367) is NOT killed by the volume invariant",
+  "oracle": "Phase 15A F07: a concave rolling-ball fillet legitimately adds L*r^2*(1-pi/4) = 50*(4-pi) = 42.920367320510 mm^3 (L=50, r=2); the volume invariant is applied only to provably convex selections. Pre-fix tree (WP-S4 branch before the guard) rejected this legal feature."
+ }
+]

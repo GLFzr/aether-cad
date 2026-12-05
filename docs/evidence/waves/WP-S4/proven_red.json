@@ -1,0 +1,115 @@
+{
+  "wp": "WP-S4",
+  "defect": "S09/A03 - a fillet/chamfer result was never measured against the request at the evaluator layer (the only invariants lived in the OCCT-only module): an infeasible radius silently produced a broken body (R40 plate -52.2 %, R20 cube -88 %), a self-healed radius was reported as success (R6 -> R0.49), and a 2 mm chamfer on the audited bracket ADDED +46.28 mm^3 instead of removing ~220 mm^3.",
+  "register": [
+    "docs/evidence/plan_audit/register.json#S09",
+    "docs/evidence/plan_audit/register.json#A03",
+    "docs/evidence/plan_audit/register.json#F07"
+  ],
+  "baseline_commit": "92af7b5b0add84269c9bec23d3a12bd7353e6ac6",
+  "baseline_commit_short": "92af7b5",
+  "baseline_subject": "docs(evidence): W2b gate run green (clippy/docs-gate/default+occt tests all 0, test names missing 0, +89/+54 new) = master at task start",
+  "fix_commit": "<FILL_AFTER_COMMIT>",
+  "fix_commit_short": "<FILL_AFTER_COMMIT>",
+  "branch": "task/WP-S4",
+  "reproduction_state": "Product code at baseline_commit was NOT modified. The runtime red was taken with a copy of the two behavioural tests only (crates/aether-lang/tests/wp_s4_invariants.rs, tests for the F07 decision guard stripped because they reference the new API); the full new test file on the same baseline fails at compile time on `aether_lang::evaluator::verify_bevel_result`, which is the proof that no invariant layer existed.",
+  "environment": {
+    "cwd": "G:/newcad/.worktrees/WP-S4",
+    "baseline_worktree": "G:/newcad/.worktrees/WP-S4-red",
+    "cargo_target_dir": "G:/newcad/target/wt/WP-S4",
+    "command_prefix": "export PATH=\"/c/Users/zsfzr/.cargo/bin:$PATH\"; export TMP='G:\\newcad\\target\\tmp'; export TEMP=\"$TMP\"; export CARGO_TARGET_DIR=G:/newcad/target/wt/WP-S4; export OCCT_ROOT='G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_msvc_MD'"
+  },
+  "proven_red": {
+    "behavior": {
+      "command": "cd /g/newcad/.worktrees/WP-S4-red && cargo test -j 1 -p aether-lang --test wp_s4_invariants -- --nocapture",
+      "exit_code": 101,
+      "summary": "test result: FAILED. 0 passed; 2 failed.",
+      "raw_log": "docs/evidence/waves/WP-S4/raw/proven_red_runtime.txt",
+      "cases": [
+        {
+          "case": "R40_fillet_is_error_not_silent_shrink",
+          "before": {
+            "status": "FAILED",
+            "http": 200,
+            "evaluation": "Ok with 2 snapshots",
+            "final_volume_mm3": 191313.3772625807,
+            "delta_mm3": -208686.6227374193,
+            "fraction_of_plate_volume": -0.521716,
+            "requested_radius_mm": 40.0,
+            "healing_warning": null,
+            "assertion": "fillet(radius = 40mm) on a 50 mm-thick plate must be an explicit error, but the evaluation reported success"
+          },
+          "after": {
+            "status": "PASSED",
+            "error_text": "fillet: requested fillet 40.000 mm cannot be built on this selection: face 2 is only 50.000 mm across and carries 4 selected edge(s), so the feature needs 80.000 mm of tangent contact there ... (WP-S4 geometric invariant, register S09)"
+          }
+        },
+        {
+          "case": "chamfer_volume_change_sign_is_correct",
+          "before": {
+            "status": "FAILED",
+            "http": 200,
+            "evaluation": "Ok with 6 snapshots",
+            "final_volume_mm3": 699115.2333269655,
+            "before_volume_mm3": 699106.199012,
+            "delta_mm3": 9.034315,
+            "assertion": "a chamfer that adds material (A03) must be an explicit error, but the evaluation reported success"
+          },
+          "after": {
+            "status": "PASSED",
+            "error_text": "chamfer: a chamfer of convex edges may only remove material, but the result gained 9.034315 mm^3 (volume 699106.199012 -> 699115.233327 mm^3). Refusing a de-material feature that added material (WP-S4 geometric invariant, register A03)"
+          }
+        }
+      ]
+    },
+    "f07_guard_compile_red": {
+      "command": "cd /g/newcad/.worktrees/WP-S4-red && cargo test -j 1 -p aether-lang --test wp_s4_invariants",
+      "exit_code": 101,
+      "summary": "error[E0432]: unresolved import `aether_lang::evaluator::verify_bevel_result` — the invariant layer the F07 guard is stated against did not exist at baseline.",
+      "raw_log": "docs/evidence/waves/WP-S4/raw/proven_red_concave_compile_error.txt",
+      "note": "The F07 behaviour ('a legal concave fillet must not be rejected') is green on the baseline only because no invariant existed there at all; the guard's red is therefore the absence of the layer (compile-level), exactly the WP-S2 precedent for a new honesty channel. The runtime proof that the guard holds is the after-fix test `invariant_does_not_kill_concave_fillet` (+ the occt-gated `invariant_does_not_kill_concave_fillet_occt_end_to_end`), which also proves the volume invariant is ACTIVE for provably convex selections (a material-adding convex result is refused)."
+    }
+  },
+  "existing_tests": {
+    "note": "Two existing tests pinned the audited defect as a product capability (a self-healed fillet reported as success + warning). Their expectations were updated to the WP-S4 semantics; no test was deleted, skipped or loosened. See docs/evidence/gate_s/case_change_records/WP-S4.json and docs/evidence/baseline_changes/ledger.jsonl.",
+    "cases": [
+      {
+        "test": "crates/aether-app/tests/golden_cad_benchmarks.rs::gold_04_ai_spatial_mistake_and_self_healing_loop",
+        "before": "apply_code_patch(R20 on 100x80x8) succeeded with healing_warning; audit reported WARN_FILLET_DEGRADED; loop applied 1 patch.",
+        "after": "apply_code_patch is an explicit JSON-RPC error (radius cannot fit); no degraded snapshot; the loop is still called on a clean workspace and honestly reports 0 patches.",
+        "old_run": "docs/evidence/waves/WP-S4/raw/proven_red_runtime.txt (same assertion class: R40/R20 request must be refused)"
+      },
+      {
+        "test": "crates/aether-mcp/src/server.rs::test_ai_mistake_noop_boolean_and_auto_heal",
+        "before": "apply_code_patch(R12 on 100x80x6) succeeded and wrote healing_warning into snapshots[1]; loop applied 1 patch.",
+        "after": "apply_code_patch is an explicit JSON-RPC error; the loop mechanism is covered with a synthetic feasible healing warning (12 -> 2.0) and still applies exactly 1 patch and clears the warning after re-evaluation."
+      }
+    ]
+  },
+  "after_fix": {
+    "new_tests": [
+      "crates/aether-lang/tests/wp_s4_invariants.rs::R40_fillet_is_error_not_silent_shrink",
+      "crates/aether-lang/tests/wp_s4_invariants.rs::chamfer_volume_change_sign_is_correct",
+      "crates/aether-lang/tests/wp_s4_invariants.rs::invariant_does_not_kill_concave_fillet",
+      "crates/aether-lang/tests/wp_s4_invariants.rs::invariant_does_not_kill_concave_fillet_occt_end_to_end (cfg(feature = \"occt\"))"
+    ],
+    "suite_default": {
+      "command": "cargo test -j 1 -p aether-kernel -p aether-lang",
+      "result": "26 test targets, 0 failed (see raw/after_fix_kernel_lang.txt)"
+    },
+    "suite_workspace": {
+      "command": "cargo test -j 1 --workspace --no-fail-fast",
+      "result": "72 test targets, 0 failed (raw/after_fix_workspace_default.txt)"
+    },
+    "suite_occt": {
+      "command": "cargo test -j 1 -p aether-app -p aether-kernel -p aether-kernel-occt --features occt --no-fail-fast",
+      "result": "48 test targets, 0 failed",
+      "raw_log": "docs/evidence/waves/WP-S4/raw/after_fix_occt_gate.txt"
+    },
+    "occt_invariants_test": {
+      "command": "cargo test -j 1 -p aether-lang --features occt --test wp_s4_invariants",
+      "result": "4 passed; 0 failed (includes invariant_does_not_kill_concave_fillet_occt_end_to_end: real OCCT concave rolling-ball fillet, gain 50*(4-pi), accepted)",
+      "raw_log": "docs/evidence/waves/WP-S4/raw/occt_invariants.txt"
+    }
+  }
+}

@@ -1,6 +1,6 @@
 use aether_contracts::{
-    ConstructiveOpKind, ConstructiveStepSnapshot, GeometryKernelTrait, PhysicalUnit, SemanticPredicateContract,
-    SemanticSelectorContract, TopologyDomain,
+    ConstructiveOpKind, ConstructiveStepSnapshot, EdgeConvexityTag, EdgeMetadataContract, FaceMetadataContract,
+    GeometryKernelTrait, PhysicalUnit, SemanticPredicateContract, SemanticSelectorContract, TopologyDomain,
 };
 use aether_math::sketch_solver::{PlanarSketchSolver, SketchConstraint};
 use aether_math::units::Quantity;
@@ -712,6 +712,457 @@ fn extract_closed_sketch_loop(
         .collect()
 }
 
+// ============================================================================
+// WP-S4 — geometric invariants for material-removal features (S09 / A01 / A03)
+// ============================================================================
+//
+// Why this lives in the evaluator and not in the OCCT backend: the only result invariants in the
+// tree were in `aether-kernel-occt/src/features.rs`, and that whole crate is behind
+// `cfg(feature = "occt")` (contract D14). The default product build therefore ran *no* result
+// invariant at all, which is how the audited silent failures shipped:
+//
+// * S09 — `fillet(radius = 40mm)` on a 100 x 80 x 50 plate "succeeded" with a body of
+//   191,313 mm^3 (the plate is 400,000) and `watertight = true`; `fillet(radius = 20mm)` on a
+//   10 mm cube "succeeded" at 118.54 mm^3 (-88 %). A radius that cannot fit was silently
+//   executed anyway, and the self-healing path silently reduced R6 to R0.49 and still reported
+//   success.
+// * A01/A03 — a 2 mm chamfer on a machined bracket *added* 46-55 mm^3 instead of removing
+//   ~220 mm^3 (deep_test N3): a de-material feature must never add material.
+//
+// The invariant is measured on the result, not trusted from the feature call: the requested value
+// is compared with what the result *is*, and a mismatch is an explicit `Err`. The checks are:
+//
+// 1. **Requested-value fit (precondition on the produced geometry).** A rolling-ball fillet or a
+//    chamfer of size `x` puts a tangent contact at distance `x` from the edge on each adjacent
+//    face (worst case `x` for a 90 deg corner). Two selected edges on the same face therefore need
+//    `2x` across that face; if the face is narrower, the feature is geometrically impossible and
+//    the request is refused instead of producing a broken body. This is the check that catches
+//    the R40 plate (-52 %) and the R20 cube (-88 %).
+// 2. **Measured blend radius == requested radius (fillet only).** The blend faces are measured
+//    from the result's face metadata: analytic faces carry the producing feature tag, OCCT faces
+//    are identified as cylinder radii that did not exist on the input. A result whose blend
+//    radius differs from the request (R6 -> R0.49, R6 -> R6 on a body that was actually cut at
+//    0.49, or an OCCT R40 that really produced an R6) is an `Err`. Tolerance is per backend:
+//    1e-9 relative for the analytic kernel's exact annotation and 1e-6 relative for OCCT.
+// 3. **Volume direction + bounds (all-convex selections only).** A fillet/chamfer of a *convex*
+//    edge only removes material, and the amount is bounded by the per-edge cross-section formula
+//    integrated along the edge: `r^2 * (cot(theta/2) - (pi - theta)/2)` for a rolling-ball
+//    fillet and `d^2 * sin(theta) / 2` for a chamfer. The measured removal must lie in
+//    `[0.5, 3] x` that closed form, and must be a removal at all (a de-material feature that adds
+//    material or changes nothing is an `Err`).
+//
+// F07 guard (Phase 15A self-inflicted regression): a *concave* fillet legitimately ADDS material
+// (an L-shaped body's reflex corner fills in; the audited legal gain is +42.92 mm^3 for r = 2,
+// L = 50). The volume invariant is therefore applied **only when every selected edge is provably
+// convex** (the WP-S3 convexity tags). Any concave / smooth-tangent / undecidable edge disables
+// the volume checks and leaves only the measured-radius and topology checks; a part with
+// free-form faces therefore never gets a volume verdict it cannot prove.
+
+/// Relative tolerance of the measured blend radius on the **analytic** backend (register S09).
+///
+/// The analytic kernel annotates the blend face with the radius it actually built
+/// (`cylinder_radius_mm`), so a legal fillet reproduces the request bit-for-bit; 1e-9 accepts
+/// floating-point formatting noise and nothing coarser (R6 -> R0.49 is 12x off).
+pub const INVARIANT_ANALYTIC_REL_TOL: f64 = 1e-9;
+
+/// Relative tolerance of the measured blend radius on the **OCCT** backend (register S09).
+///
+/// OCCT surfaces are measured through their geometric parameters, so a few ULPs of relative error
+/// are expected; 1e-6 is still four orders of magnitude below the observed silent reductions.
+pub const INVARIANT_OCCT_REL_TOL: f64 = 1e-6;
+
+/// Lower bound of the measured/expected material-removal ratio for a provably convex selection.
+const INVARIANT_VOLUME_LOWER_FRACTION: f64 = 0.5;
+
+/// Upper bound of the measured/expected material-removal ratio for a provably convex selection.
+///
+/// The analytic rolling-ball approximation builds the blend arc from 2 planar chords, whose
+/// cross-section removes `r^2 * (1 - 1/sqrt(2))` instead of the true `r^2 * (1 - pi/4)`, i.e.
+/// 1.3648x the closed-form amount for an isolated 90 deg edge; adjacent fillets additionally
+/// interact at a shared corner (measured 2.26x on the 25 mm-radius plate whose 40 mm fillets
+/// exactly fill the 50 mm face). The upper bound is therefore deliberately generous: it only has
+/// to separate "a real fillet" from "a body that invented material".
+const INVARIANT_VOLUME_UPPER_FRACTION: f64 = 3.0;
+
+/// A convex edge whose dihedral angle is within this many degrees of flat has no corner to bevel
+/// and is skipped by the analytic builder (`BEVEL_MIN_DIHEDRAL_DEVIATION_DEG` in
+/// `aether-kernel/src/healing.rs`). The cross-section formula is singular there, so such edges are
+/// left out of the expected-removal sum.
+const INVARIANT_FLAT_EDGE_SKIP_DEG: f64 = 15.0;
+
+/// Measured material-removal bounds of one provably convex feature (mm^3, positive).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct VolumeBoundsMm3 {
+    /// Closed-form removal expected from the per-edge cross sections and the selected edge lengths.
+    pub expected_removal_mm3: f64,
+    /// Lower bound accepted for the measured removal.
+    pub lower_removal_mm3: f64,
+    /// Upper bound accepted for the measured removal.
+    pub upper_removal_mm3: f64,
+}
+
+/// Measurement report of the WP-S4 invariants for one fillet/chamfer result.
+///
+/// This is the auditable record behind an `Ok` (or the diagnostic of an `Err`): it states which
+/// checks were actually enforceable and why a check was disabled, so a caller can never read a
+/// "passed" that silently skipped the volume invariant.
+#[derive(Debug, Clone)]
+pub struct FeatureInvariantReport {
+    /// `"fillet"` or `"chamfer"`.
+    pub op: &'static str,
+    /// Radius (fillet) or distance (chamfer) requested by the program, in mm.
+    pub requested_mm: f64,
+    /// Number of edges the selector resolved on the input solid.
+    pub selected_edge_count: usize,
+    /// True only when every selected edge carries the WP-S3 `Convex` tag.
+    pub all_selected_edges_convex: bool,
+    /// Blend radii measured on the result's face metadata (analytic: tagged faces; OCCT: new
+    /// cylinder radii). Empty when this backend/representation does not expose a measurable blend.
+    pub measured_blend_radii_mm: Vec<f64>,
+    /// Relative tolerance used for the radius identity check, `None` when it was not enforceable.
+    pub blend_radius_rel_tol: Option<f64>,
+    pub volume_before_mm3: f64,
+    pub volume_after_mm3: f64,
+    /// `after - before`: negative for a material-removal feature.
+    pub volume_delta_mm3: f64,
+    /// `Some` when the all-convex volume invariant ran.
+    pub volume_bounds_mm3: Option<VolumeBoundsMm3>,
+    /// Why the volume invariant did not run (concave selection = the F07 guard, unavailable
+    /// metadata, or an uncalibratable expected value). `None` means it ran.
+    pub volume_check_disabled_reason: Option<String>,
+    /// Checks that could not be evaluated because the backend could not describe the solid.
+    pub coverage_notes: Vec<String>,
+}
+
+/// The removal cross-section of a rolling-ball fillet of `radius` at interior material angle
+/// `theta`, in mm^2.
+///
+/// The rolling ball is tangent to both faces, so the removed corner area is
+/// `r^2 * cot(theta/2) - r^2 * (pi - theta)/2`; it is positive for every convex interior angle
+/// `0 < theta < pi` and equals `r^2 * (1 - pi/4)` at the 90 deg box corner.
+fn fillet_removal_cross_section_mm2(radius: f64, theta: f64) -> Option<f64> {
+    let half = theta * 0.5;
+    let cot = 1.0 / half.tan();
+    let corner = (std::f64::consts::PI - theta) * 0.5;
+    let k = cot - corner;
+    let area = radius * radius * k;
+    (k > 0.0 && area.is_finite()).then_some(area)
+}
+
+/// The removal cross-section of a chamfer of leg `distance` at interior material angle `theta`.
+fn chamfer_removal_cross_section_mm2(distance: f64, theta: f64) -> Option<f64> {
+    let area = 0.5 * distance * distance * theta.sin();
+    (area.is_finite() && area > 0.0).then_some(area)
+}
+
+/// Interior material angle (radians) of a contract edge metadata record.
+///
+/// The contract reports the **exterior** dihedral angle: `270 deg` for a convex 90 deg box edge
+/// and `90 deg` for a concave one (WP-S3 pins this convention), so the material occupies
+/// `360 - dihedral`. Returns `None` outside the convex range `(0, pi)`.
+fn interior_angle_rad(edge: &EdgeMetadataContract) -> Option<f64> {
+    let deg = 360.0 - edge.dihedral_angle_deg;
+    let rad = deg.to_radians();
+    (rad.is_finite() && rad > 0.0 && rad < std::f64::consts::PI).then_some(rad)
+}
+
+/// Narrowest non-degenerate extent of a face's bounding box, in mm.
+///
+/// Same "smallest non-zero bbox extent" heuristic the analytic feasibility estimate already uses
+/// (`healing.rs::estimate_max_safe_fillet_radius`); it is the span a rolling-ball contact can
+/// consume and is therefore the quantity the feasibility precondition compares against.
+fn face_min_span_mm(face: &FaceMetadataContract) -> Option<f64> {
+    let mut min = f64::INFINITY;
+    for (low, high) in face.bbox_min_mm.iter().zip(face.bbox_max_mm.iter()) {
+        let extent = (high - low).abs();
+        if extent > 1e-4 {
+            min = min.min(extent);
+        }
+    }
+    min.is_finite().then_some(min)
+}
+
+/// True when a face list was produced by the analytic kernel.
+///
+/// The analytic backend tags every face with its producing feature (`brep.rs`), while the OCCT
+/// metadata channel always reports an empty provenance (contract: cadrum records no face-level
+/// history). The distinction matters because the two representations are not comparable
+/// face-for-face; a check that compares their counts would be meaningless.
+fn faces_look_analytic(faces: &[FaceMetadataContract]) -> bool {
+    faces.iter().any(|face| !face.provenance_feature.is_empty())
+}
+
+/// WP-S4: verify that a fillet/chamfer `Ok` really executed the request.
+///
+/// The evaluator calls this immediately after a successful `apply_fillet` / `apply_chamfer`; it is
+/// also the auditable entry point used by the WP-S4 tests to prove that the invariant layer does
+/// not reject a legal concave fillet (F07 guard). On any mismatch it returns an `Err` that names
+/// the feature, the requested value and the measured value.
+pub fn verify_bevel_result(
+    kernel: &dyn GeometryKernelTrait,
+    op: &'static str,
+    base_handle: u64,
+    result_handle: u64,
+    selector: &SemanticSelectorContract,
+    requested_mm: f64,
+    feature_tag: &str,
+) -> Result<FeatureInvariantReport, String> {
+    let before = kernel.solid_metrics(base_handle)?;
+    let after = kernel.solid_metrics(result_handle)?;
+    let delta = after.volume_mm3 - before.volume_mm3;
+    let mut report = FeatureInvariantReport {
+        op,
+        requested_mm,
+        selected_edge_count: 0,
+        all_selected_edges_convex: false,
+        measured_blend_radii_mm: Vec::new(),
+        blend_radius_rel_tol: None,
+        volume_before_mm3: before.volume_mm3,
+        volume_after_mm3: after.volume_mm3,
+        volume_delta_mm3: delta,
+        volume_bounds_mm3: None,
+        volume_check_disabled_reason: None,
+        coverage_notes: Vec::new(),
+    };
+
+    // ---- topology evidence -------------------------------------------------
+    // A backend that cannot describe its own selection disables the checks it cannot support
+    // instead of inventing a verdict (contract D17: an unmeasured claim is unknown, not true).
+    let selected_ids = match kernel.query_selector(base_handle, selector) {
+        Ok(ids) => ids,
+        Err(reason) => {
+            report
+                .coverage_notes
+                .push(format!("selector evidence unavailable: {reason}"));
+            return Ok(report);
+        }
+    };
+    if selected_ids.is_empty() {
+        return Err(format!(
+            "{op}: the selector resolved no edge on the input solid, so the feature cannot have \
+             produced a {op} of {requested_mm:.6} mm; refusing to report the untouched body as a \
+             successful {op} (WP-S4 geometric invariant, register S09)"
+        ));
+    }
+    let base_edges = kernel.edge_metadata(base_handle).unwrap_or_default();
+    let base_faces = kernel.face_metadata(base_handle).unwrap_or_default();
+    let result_faces = kernel.face_metadata(result_handle).unwrap_or_default();
+    let selected_edges: Vec<&EdgeMetadataContract> = base_edges
+        .iter()
+        .filter(|edge| selected_ids.contains(&edge.edge_id))
+        .collect();
+    if selected_edges.len() != selected_ids.len() {
+        report.coverage_notes.push(format!(
+            "edge metadata could only describe {} of {} selected edge id(s); topology and volume \
+             checks skipped",
+            selected_edges.len(),
+            selected_ids.len()
+        ));
+        return Ok(report);
+    }
+    report.selected_edge_count = selected_edges.len();
+    report.all_selected_edges_convex = selected_edges
+        .iter()
+        .all(|edge| edge.convexity == EdgeConvexityTag::Convex);
+
+    // ---- 1. the request must fit the input geometry ------------------------
+    // A tangent contact of a fillet/chamfer of size x sits x mm from the edge on each adjacent
+    // face (worst case at a 90 deg corner). If a face carries two selected edges, both contacts
+    // have to fit across it, i.e. 2x <= span. This is a property of the *input*, not of the
+    // backend, so it is checked the same way for every kernel.
+    if !base_faces.is_empty() {
+        let mut per_face_selected_edges: HashMap<u32, usize> = HashMap::new();
+        for edge in &selected_edges {
+            for face_id in &edge.adjacent_face_ids {
+                *per_face_selected_edges.entry(*face_id).or_insert(0) += 1;
+            }
+        }
+        for (face_id, count) in &per_face_selected_edges {
+            let Some(face) = base_faces.iter().find(|face| face.face_id == *face_id) else {
+                continue;
+            };
+            let Some(span) = face_min_span_mm(face) else {
+                continue;
+            };
+            let contacts = if *count >= 2 { 2.0 } else { 1.0 };
+            let needed = contacts * requested_mm;
+            if needed > span * (1.0 + INVARIANT_ANALYTIC_REL_TOL) + 1e-12 {
+                let suggestion_radius = span / contacts;
+                return Err(format!(
+                    "{op}: requested {} {:.3} mm cannot be built on this selection: face {} is \
+                     only {:.3} mm across and carries {} selected edge(s), so the feature needs \
+                     {:.3} mm of tangent contact there. Executing it anyway produces a \
+                     self-intersecting body while reporting success (the audited R40/R20 silent \
+                     shrink, WP-S4 geometric invariant, register S09). Suggestion: request at most \
+                     {:.3} mm, split the selection with axis/sphere filters, or thicken the part; \
+                     the same radius on a wider face is accepted.",
+                    op, requested_mm, face.face_id, span, count, needed, suggestion_radius
+                ));
+            }
+        }
+    } else {
+        report
+            .coverage_notes
+            .push("input face metadata unavailable; request-fit check skipped".to_string());
+    }
+
+    // ---- 2. a successful feature must have changed the representation ------
+    // A `Ok(base)` no-op (the audited "empty selection / nothing machinable" class) leaves the
+    // face count untouched. Only compared inside one representation family: the analytic and
+    // OCCT face decompositions are not comparable (contract D16: metrics are never blended).
+    if !base_faces.is_empty()
+        && !result_faces.is_empty()
+        && faces_look_analytic(&base_faces) == faces_look_analytic(&result_faces)
+        && result_faces.len() <= base_faces.len()
+    {
+        return Err(format!(
+            "{op}: the result has {} face(s) against the input's {}, i.e. the feature changed \
+             nothing; refusing to report an untouched body as a successful {op} of {:.3} mm \
+             (WP-S4 geometric invariant, register S09)",
+            result_faces.len(),
+            base_faces.len(),
+            requested_mm
+        ));
+    }
+
+    // ---- 3. measured blend radius must equal the requested radius ----------
+    if op == "fillet" && !result_faces.is_empty() {
+        let tagged_radii: Vec<f64> = result_faces
+            .iter()
+            .filter(|face| !face.provenance_feature.is_empty() && face.provenance_feature == feature_tag)
+            .filter_map(|face| face.cylinder_radius_mm)
+            .filter(|radius| radius.is_finite() && *radius > 0.0)
+            .collect();
+        let base_radii: Vec<f64> = base_faces.iter().filter_map(|face| face.cylinder_radius_mm).collect();
+        let (measured, rel_tol): (Vec<f64>, f64) = if !tagged_radii.is_empty() {
+            (tagged_radii, INVARIANT_ANALYTIC_REL_TOL)
+        } else {
+            // OCCT does not record face provenance: a blend face is a cylinder whose radius did
+            // not exist on the input solid.
+            let new_radii: Vec<f64> = result_faces
+                .iter()
+                .filter_map(|face| face.cylinder_radius_mm)
+                .filter(|radius| {
+                    radius.is_finite()
+                        && *radius > 0.0
+                        && !base_radii
+                            .iter()
+                            .any(|base| (base - radius).abs() <= INVARIANT_OCCT_REL_TOL * base.abs().max(1.0))
+                })
+                .collect();
+            (new_radii, INVARIANT_OCCT_REL_TOL)
+        };
+        report.measured_blend_radii_mm = measured.clone();
+        if measured.is_empty() {
+            report.coverage_notes.push(
+                "result exposes no measurable blend cylinder (free-form/toroidal blend or a \
+                 backend without face radii); radius identity check skipped"
+                    .to_string(),
+            );
+        } else {
+            report.blend_radius_rel_tol = Some(rel_tol);
+            for radius in &measured {
+                let tolerance = rel_tol * requested_mm.abs().max(1.0) + 1e-12;
+                if (radius - requested_mm).abs() > tolerance {
+                    let ratio = if requested_mm > 0.0 {
+                        radius / requested_mm
+                    } else {
+                        f64::NAN
+                    };
+                    return Err(format!(
+                        "fillet: the result's blend radius is {radius:.9} mm, but the requested \
+                         radius is {requested_mm:.9} mm ({:.4}% of the request, tolerance {:.3e} \
+                         relative). A fillet that was silently shrunk/replaced must not be \
+                         reported as a successful fillet (WP-S4 geometric invariant, register S09)",
+                        ratio * 100.0,
+                        rel_tol
+                    ));
+                }
+            }
+        }
+    }
+
+    // ---- 4. volume direction + bounds (provably convex selections only) ----
+    if !report.all_selected_edges_convex {
+        report.volume_check_disabled_reason = Some(
+            "the selected edges are not all provably convex (WP-S3 convexity tags): a concave or \
+             free-form fillet may legitimately add material (Phase 15A F07: a legal concave fillet \
+             gains L*r^2*(1-pi/4), +42.92 mm^3 on the audited L-shape), so no volume sign/bound is \
+             imposed"
+                .to_string(),
+        );
+        return Ok(report);
+    }
+
+    // A fillet/chamfer of convex edges can only remove material; a removal of zero or a gain is
+    // the A03 "de-material feature adds material" defect.
+    let volume_noise_tolerance = INVARIANT_OCCT_REL_TOL * before.volume_mm3.abs().max(1.0) + 1e-9;
+    if delta > volume_noise_tolerance {
+        return Err(format!(
+            "{op}: a {op} of convex edges may only remove material, but the result gained \
+             {:.6} mm^3 (volume {:.6} -> {:.6} mm^3). Refusing a de-material feature that added \
+             material (WP-S4 geometric invariant, register A03)",
+            delta, before.volume_mm3, after.volume_mm3
+        ));
+    }
+    let removal = -delta;
+    let mut expected_removal = 0.0_f64;
+    let mut expected_computable = true;
+    for edge in &selected_edges {
+        let Some(theta) = interior_angle_rad(edge) else {
+            expected_computable = false;
+            continue;
+        };
+        if (edge.dihedral_angle_deg - 180.0).abs() < INVARIANT_FLAT_EDGE_SKIP_DEG {
+            // Near-flat edge: the analytic builder refuses to bevel it and the cross-section
+            // formula is singular, so it contributes nothing to the expected removal.
+            continue;
+        }
+        if !(edge.length_mm.is_finite() && edge.length_mm > 1e-3) {
+            expected_computable = false;
+            continue;
+        }
+        let cross_section = if op == "fillet" {
+            fillet_removal_cross_section_mm2(requested_mm, theta)
+        } else {
+            chamfer_removal_cross_section_mm2(requested_mm, theta)
+        };
+        match cross_section {
+            Some(area) => expected_removal += edge.length_mm * area,
+            None => expected_computable = false,
+        }
+    }
+    if !expected_computable
+        || !expected_removal.is_finite()
+        || expected_removal <= 1e-9 * before.volume_mm3.abs().max(1.0)
+    {
+        report.volume_check_disabled_reason = Some(
+            "the closed-form expected removal could not be calibrated from the edge metadata \
+             (unusable dihedral/length); the volume direction was still checked"
+                .to_string(),
+        );
+        return Ok(report);
+    }
+    let lower = INVARIANT_VOLUME_LOWER_FRACTION * expected_removal;
+    let upper = INVARIANT_VOLUME_UPPER_FRACTION * expected_removal;
+    report.volume_bounds_mm3 = Some(VolumeBoundsMm3 {
+        expected_removal_mm3: expected_removal,
+        lower_removal_mm3: lower,
+        upper_removal_mm3: upper,
+    });
+    if removal < lower || removal > upper {
+        return Err(format!(
+            "{op}: the measured material removal is {removal:.6} mm^3, outside the accepted \
+             bounds [{lower:.6}, {upper:.6}] mm^3 around the closed-form {expected_removal:.6} \
+             mm^3 for {} selected convex edge(s) of {op} size {requested_mm:.6} mm. Refusing a \
+             result whose measured change does not match the request (WP-S4 geometric invariant, \
+             register S09/A03)",
+            selected_edges.len()
+        ));
+    }
+    Ok(report)
+}
+
 fn execute_call_on_kernel(
     kernel: &dyn GeometryKernelTrait,
     cur_handle: Option<u64>,
@@ -995,6 +1446,11 @@ fn execute_call_on_kernel(
             let sel = get_selector(args, "target")?;
             let r = positive_dimension("fillet", "radius", get_scalar(args, "radius", 2.0)?)?;
             let (h, _) = kernel.apply_fillet(base, &sel, r, &tag)?;
+            // WP-S4: an `Ok` is still a claim. Measure the produced blend and refuse a result that
+            // does not have the requested radius / change the volume in the requested direction
+            // (register S09/A03). This lives here, not in the OCCT-only feature module, so the
+            // default build is covered too.
+            verify_bevel_result(kernel, "fillet", base, h, &sel, r, &tag)?;
             Ok((h, ConstructiveOpKind::Fillet, tag))
         }
         "chamfer" => {
@@ -1002,6 +1458,9 @@ fn execute_call_on_kernel(
             let sel = get_selector(args, "target")?;
             let d = positive_dimension("chamfer", "distance", get_scalar(args, "distance", 1.5)?)?;
             let h = kernel.apply_chamfer(base, &sel, d, &tag)?;
+            // WP-S4: same invariant for the de-material chamfer; a chamfer that adds material is
+            // exactly the audited A03 defect (`+46 mm^3` where `-220 mm^3` was requested).
+            verify_bevel_result(kernel, "chamfer", base, h, &sel, d, &tag)?;
             Ok((h, ConstructiveOpKind::Chamfer, tag))
         }
         "shell" => {

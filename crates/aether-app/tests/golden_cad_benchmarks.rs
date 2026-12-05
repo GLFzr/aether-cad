@@ -140,12 +140,28 @@ fn gold_04_ai_spatial_mistake_and_self_healing_loop() {
 let housing = box(dx = 100.0mm, dy = 80.0mm, dz = 8.0mm)
     |> fillet(target = edges(convex), radius = 20.0mm);
 "#;
-    let _ = srv.handle_jsonrpc_request(&json!({
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "tools/call",
-        "params": { "name": "aether_apply_code_patch", "arguments": { "source_code": src } }
-    }));
+    // WP-S4: the AI's spatial mistake (R20 on an 8 mm plate) is now refused by the evaluator-level
+    // geometric invariant instead of being silently self-healed to ~R7.7 and reported as a
+    // "success with a warning". The refusal must be explicit and carry a diagnosable reason.
+    let refused = srv
+        .handle_jsonrpc_request(&json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": { "name": "aether_apply_code_patch", "arguments": { "source_code": src } }
+        }))
+        .expect("a JSON-RPC answer");
+    assert!(
+        refused.get("result").is_none(),
+        "the impossible fillet must not be reported as a successful patch: {refused}"
+    );
+    let message = refused["error"]["message"].as_str().unwrap_or_default();
+    assert!(
+        message.contains("fillet") && message.contains("cannot be built"),
+        "the refusal must name the feature and the fit failure, got: {message}"
+    );
+
+    // No degraded "success" may have reached the workspace audit.
     let audit = srv
         .handle_jsonrpc_request(&json!({
             "jsonrpc": "2.0",
@@ -154,19 +170,44 @@ let housing = box(dx = 100.0mm, dy = 80.0mm, dz = 8.0mm)
             "params": { "name": "aether_audit_geometry_health", "arguments": {} }
         }))
         .unwrap();
-    assert!(audit["result"]["issues"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|i| i["code"] == "WARN_FILLET_DEGRADED"));
+    assert!(
+        !audit["result"]["issues"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|i| i["code"] == "WARN_FILLET_DEGRADED"),
+        "a refused fillet must not leave a degraded body behind: {audit}"
+    );
 
-    let _ = srv.handle_jsonrpc_request(&json!({
-        "jsonrpc": "2.0",
-        "id": 3,
-        "method": "tools/call",
-        "params": { "name": "aether_trigger_self_healing_loop", "arguments": {} }
-    }));
-    assert!(srv.state.snapshots[1].healing_warning.is_none());
+    // The self-healing loop stays callable and (honestly) has nothing to patch on a clean source.
+    let clean = srv
+        .handle_jsonrpc_request(&json!({
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": {
+                "name": "aether_apply_code_patch",
+                "arguments": { "source_code": "let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm);" }
+            }
+        }))
+        .expect("a JSON-RPC answer");
+    assert!(
+        clean.get("error").is_none(),
+        "the control box must still evaluate: {clean}"
+    );
+    let heal = srv
+        .handle_jsonrpc_request(&json!({
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "tools/call",
+            "params": { "name": "aether_trigger_self_healing_loop", "arguments": {} }
+        }))
+        .unwrap();
+    assert_eq!(
+        heal["result"]["patches_applied"],
+        json!(0),
+        "a clean workspace must need no self-healing patch: {heal}"
+    );
 }
 
 #[test]

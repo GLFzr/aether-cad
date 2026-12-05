@@ -1,0 +1,32 @@
+{
+  "record_id": "WP-S4-001",
+  "wp": "WP-S4",
+  "created_at": "2026-12-06T03:55:00+08:00",
+  "kind": "existing_expected_value_flip",
+  "authorised_by": "docs/NEXT_ROUND_PLAN_V3.md §3 完成判据（既有测试一个不少；必须改期望值时走 baseline_changes ledger + REPORT §4）+ §4.2 WP-S4 行（R40/R20 圆角必须 Err、不得静默缩径）",
+  "why": "WP-S4 把几何不变量从 OCCT-only 模块搬到求值器层，因此默认构建的 DSL/HTTP/MCP 路径上，一个半径装不下的圆角请求（或内核自愈缩径）现在是显式 Err，而不再是带 healing_warning 的“成功”。两处既有测试恰好把这个旧行为当成能力来断言，必须按新语义更新；断言不是放宽而是加强：旧测试只证明“有一个 warning”，新测试证明“请求被拒绝且错误可诊断”，自愈循环能力本身改为用合成 warning 快照验证（机制覆盖不减）。",
+  "files": [
+    {
+      "file": "crates/aether-app/tests/golden_cad_benchmarks.rs",
+      "test": "gold_04_ai_spatial_mistake_and_self_healing_loop",
+      "original_assertion": "box(100x80x8) |> fillet(edges(convex), radius = 20mm) 求值成功（自愈到 ~7.7mm），audit 必须报 WARN_FILLET_DEGRADED，然后 aether_trigger_self_healing_loop 把 warning 清掉。",
+      "new_assertion": "同一脚本必须被 JSON-RPC 显式拒绝（错误含 fillet/半径/配合面）；audit 不得再报告一个“成功但降级”的实体（不得有 WARN_FILLET_DEGRADED）；自愈循环在没有 warning 时诚实报告 0 patch。",
+      "proven_red": "docs/evidence/waves/WP-S4/proven_red.json#existing_tests",
+      "why_name_kept": "保留历史测试名以维持测试名台账与 git 追溯性；测试体首行注释标注 WP-S4 语义变更。"
+    },
+    {
+      "file": "crates/aether-mcp/src/server.rs",
+      "test": "test_ai_mistake_noop_boolean_and_auto_heal",
+      "original_assertion": "plate(100x80x6) |> fillet(edges(convex), radius = 12mm) 经 aether_apply_code_patch 成功并把 healing_warning 写进 snapshots[1]；自愈循环 apply 1 patch 后 warning 消失。",
+      "new_assertion": "同一 apply_code_patch 现在是显式错误（错误含 fillet/半径不配合），workspace 不产生降级快照；自愈循环机制改用一条合成的、可合法执行的 warning 快照（requested 12 -> fallback 2.0）验证：patches_applied == 1、patched_source 里半径变成 2.0、重算后 warning 消失。",
+      "proven_red": "docs/evidence/waves/WP-S4/proven_red.json#existing_tests",
+      "why_name_kept": "同上。"
+    }
+  ],
+  "tolerance_change": "none",
+  "assertion_change": "none (旧断言未放宽；两处均改为断言更强的显式拒绝/机制覆盖)",
+  "notes": [
+    "旧产品行为（15A D15.2 的 analytic self-heal 通道）仍在 kernel / AutoKernel 层存在并被 kernel 测试覆盖（auto_kernel.rs::fillet_falls_back_to_...、brep_ssi_suite.rs::test_fillet_binary_search_self_healing）；只是求值器不再把它当作成功。",
+    "残余风险：analytic 自愈目标半径本身按 0.98*face_span 估计，仍然大于 WP-S4 的可行上界（对面内有两条选中边的面要求 2r <= span），所以产品级“自愈循环”对圆角实际不可再触发——这需要 WP-K4 把自愈/预检估计改成可行半径。已写入 REPORT §5。"
+  ]
+}
