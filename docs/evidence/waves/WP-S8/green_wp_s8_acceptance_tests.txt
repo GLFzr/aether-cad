@@ -1,0 +1,16 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.22s
+     Running tests\wp_s8_delivery_consistency.rs (G:/newcad/target/wt/WP-S8\debug\deps\wp_s8_delivery_consistency-f61473b686df4bc4.exe)
+
+running 4 tests
+test face_surface_kinds_match_geometry ... surface kinds verified: 11 planar (coplanar, normal parallel) + 1 cylindrical (constant radius, |r-R| <= 5.000e-2 mm)
+ok
+test facet_tolerance_is_reported ... A07 facet tolerance reported: default=0.05mm r500(measured sag=0.049616mm, tris=888) -> tightened=1e-4mm (measured sag=0.000100mm, tris=3076, volume_rel_err 4.107e-3->1.110e-5)
+ok
+test step_roundtrip_rel_error_below_1e6 ... A08 STEP round trip: in_memory=373544.301844 reimported=373544.301983 relative=3.728e-10
+ok
+test volume_triangulates_consistently ... A06/A07/A08 delivery gate: reported=116544.000000 stl=116544.023930 step=116544.000000 facets=22780 chord_tol=1.0e-5 measured_sagitta=1.387e-2 volume_rel_err=2.056e-7
+ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.27s
+
+acceptance_exit=0
