@@ -1,0 +1,32 @@
+{
+  "record_id": "WP-D1-inertia-closed-form",
+  "date": "2026-12-06",
+  "author": "wp-d1 (WP-D1 M07 quality / inertia)",
+  "approved_by": "Lead — B2 of the WP-D1 review: deliver a case with a closed-form inertia oracle; tools/gate_s/** is Lead/gate-fix write scope, so this is a draft for import, not a direct case-file edit",
+  "trigger": "docs/evidence/waves/WP-D1/REVIEW.md §④-B2: the v1 instrument judged `B-H-inertia` PASS with `observed.value = null` (an empty-value false pass), and the WP-D1-delivered case `gate_s_cases.json` carried `{\"inertia\": {}}` with no numeric oracle, which v2 fail-closes to UNKNOWN. A numeric closed-form oracle is required before the capability can be counted.",
+  "scope": "additive only: one new case in the occt build of the fast corpus. No existing case, expectation, tolerance, oracle or assertion is modified.",
+  "case": {
+    "id": "WP-D1-inertia-closed-form-occt",
+    "file": "docs/evidence/waves/WP-D1/gate_s_case_draft.json (ready to append to tools/gate_s/cases/b_delivery.json or keep as its own file when the v2 corpus is frozen)",
+    "build": "occt",
+    "mode": "fast",
+    "register_ids": ["M07"],
+    "steps": ["evaluate(box 100x80x50 |> fillet(axis_max(+Z), r=0.001mm))"],
+    "expect": {
+      "inertia": {
+        "expect": [0.009315333333333, 0.013083333333333, 0.017165333333333, -0.00628, -0.003925, -0.00314],
+        "rel_tol": 1e-06
+      }
+    },
+    "expected_verdict_on_wp_d1_tree": "PASS — snapshot.inertia_components_kg_m2 is the 6-component flat form of inertia_world_origin_kg_m2; measured vs closed form is < 3.5e-10 relative (bridge bound 1.1e-9), well inside rel_tol 1e-6.",
+    "expected_verdict_before_wp_d1": "UNKNOWN (absent) — no mass/inertia field existed at 0f8e5cc/e915490, so v2's check_inertia reports `inertia tensor is absent from every product surface`; it cannot PASS on an empty value."
+  },
+  "tolerance_change": "none (new case only; rel_tol=1e-6 is the case's own closed-form oracle tolerance, documented in the oracle text: 3 orders wider than the OCCT-forcing fillet bridge, 6 orders tighter than a unit-density mm^5 tensor)",
+  "assertion_change": "none (uses the existing v2 `inertia` assertion with its oracle form: numeric 6/9-vector `expect` + `rel_tol`; v2 already fail-closes `{\"inertia\": null}` and oracle-less cases to UNKNOWN)",
+  "expected_effect": "One additional fast case in the occt build only (default build has no second-moment integrator by design and would be UNKNOWN by contract D5); it converts the WP-D1 inertia capability from 'presence of a field' to a numeric closed-form verification. It does not and cannot change the verdict of any existing case.",
+  "notes": [
+    "The product surface used is `/api/evaluate`: every snapshot serializes `inertia_components_kg_m2`, a 6-element kg·m^2 vector in the documented order [Ixx,Iyy,Izz,Ixy,Ixz,Iyz]. The 3x3 `inertia_world_origin_kg_m2` field remains the human-readable form; no new MCP-only path is required for this case.",
+    "A plain box (no fillet) is analytic-owned, so inertia is null + explicit reason there (contract D5). The 0.001 mm fillet is the smallest public route to OCCT ownership; its perturbation bound and the resulting tolerance choice are recorded in the case oracle.",
+    "The MCP tool `aether_mass_properties` also carries the same flat vector (`inertia_components_kg_m2` + `inertia_components_order`), so a future mcp-step case can assert the same numbers without touching the instrument."
+  ]
+}

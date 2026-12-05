@@ -155,7 +155,7 @@ pub fn list_mcp_tools() -> Vec<McpToolSpec> {
         },
         McpToolSpec {
             name: "aether_mass_properties",
-            description: "Mass properties of the active evaluated solid: volume (mm^3), centroid (mm), density (kg/m^3), mass (kg) and the world-origin inertia tensor (kg*m^2, row-major symmetric 3x3). Mass = volume * density. Without an assigned material the documented default (structural steel, 7850 kg/m^3) is used and reported with density_source=assumed_default. Inertia is integrated from the real B-Rep where the owning backend provides second moments (OCCT); on the analytic backend it is reported as null with an explicit reason instead of a fabricated zero matrix. Pass density_kg_m3, or assign one with aether_apply_code_patch.",
+            description: "Mass properties of the active evaluated solid: volume (mm^3), centroid (mm), density (kg/m^3), mass (kg) and the world-origin inertia tensor (kg*m^2, row-major symmetric 3x3 plus a flat six-component form [Ixx,Iyy,Izz,Ixy,Ixz,Iyz] in inertia_components_kg_m2). Mass = volume * density. Without an assigned material the documented default (structural steel, 7850 kg/m^3) is used and reported with density_source=assumed_default. Inertia is integrated from the real B-Rep where the owning backend provides second moments (OCCT); on the analytic backend it is reported as null with an explicit reason instead of a fabricated zero matrix. Pass density_kg_m3, or assign one with aether_apply_code_patch.",
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -615,7 +615,8 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
         "aether_apply_code_patch" => {
             // WP-D1 / M07: an optional material density travels with the evaluation, so the
             // snapshots produced below can carry mass properties. Omitting the argument keeps the
-            // current assignment; null clears it. Nothing is ever assumed.
+            // current assignment; null resets it to the documented default material (structural
+            // steel, 7850 kg/m³), which the snapshots then label `density_source=assumed_default`.
             if let Some(value) = args.get("density_kg_m3") {
                 let requested = if value.is_null() {
                     None
@@ -841,8 +842,10 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
             ))
         }
         "aether_mass_properties" => {
-            // WP-D1 / M07: the product-level mass-property exit. Density is always an explicit
-            // input (argument or workspace assignment); the engine never assumes a material.
+            // WP-D1 / M07: the product-level mass-property exit. Density comes from the call
+            // argument, the workspace assignment, or — when neither exists — the documented
+            // default material (structural steel, 7850 kg/m³), which the payload labels
+            // `density_source=assumed_default` instead of presenting it as a measured material.
             let view = match require_active_view(
                 state,
                 name,
@@ -893,6 +896,16 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     None => "unavailable",
                 },
             });
+            let inertia_components = properties.inertia_world_origin_kg_m2.map(|tensor| {
+                [
+                    tensor[0][0],
+                    tensor[1][1],
+                    tensor[2][2],
+                    tensor[0][1],
+                    tensor[0][2],
+                    tensor[1][2],
+                ]
+            });
             let inertia_summary = match properties.inertia_world_origin_kg_m2 {
                 Some(tensor) => format!(
                     "Ixx={:.9e} Iyy={:.9e} Izz={:.9e} kg*m^2",
@@ -922,6 +935,8 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     "density_note": density_note,
                     "mass_kg": properties.mass_kg,
                     "inertia_world_origin_kg_m2": properties.inertia_world_origin_kg_m2,
+                    "inertia_components_kg_m2": inertia_components,
+                    "inertia_components_order": ["Ixx", "Iyy", "Izz", "Ixy", "Ixz", "Iyz"],
                     "inertia_unavailable_reason": properties.inertia_unavailable_reason,
                     "accuracy": accuracy,
                     "units": {

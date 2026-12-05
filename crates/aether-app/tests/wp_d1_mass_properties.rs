@@ -216,6 +216,10 @@ fn box_100x80x50_density7850_mass_3p14kg() {
         "the analytic backend must report snapshot inertia as null, got {}",
         snapshot["inertia_world_origin_kg_m2"]
     );
+    assert!(
+        snapshot["inertia_components_kg_m2"].is_null(),
+        "the analytic snapshot must not fabricate a flat inertia vector: {snapshot}"
+    );
     assert_eq!(
         snapshot["mass_property_accuracy"], "AnalyticVolumeOnly",
         "snapshot accuracy tag: {snapshot}"
@@ -261,6 +265,10 @@ fn analytic_backend_inertia_is_none_with_reason() {
         props["inertia_world_origin_kg_m2"].is_null(),
         "the analytic backend must not fabricate an inertia tensor, got {}",
         props["inertia_world_origin_kg_m2"]
+    );
+    assert!(
+        props["inertia_components_kg_m2"].is_null(),
+        "the flat six-component form must be null whenever the tensor is: {props}"
     );
     let reason = props["inertia_unavailable_reason"]
         .as_str()
@@ -381,6 +389,95 @@ fn default_material_density_is_disclosed_as_an_assumption() {
     );
 }
 
+#[test]
+fn density_argument_and_null_reset_are_honoured() {
+    let backend = LiveAppBackend::new();
+    let applied = call_tool(
+        &backend,
+        "aether_apply_code_patch",
+        json!({ "source_code": BOX_SOURCE }),
+    );
+    assert_eq!(applied["supported"], true, "evaluating the box failed: {applied}");
+
+    // 1) A per-call `density_kg_m3` argument is honoured and labelled `argument`.
+    let by_argument = call_tool(&backend, "aether_mass_properties", json!({ "density_kg_m3": 2_700.0 }));
+    assert_eq!(by_argument["supported"], true, "{}", by_argument);
+    assert_eq!(by_argument["density_source"], "argument", "{}", by_argument);
+    assert_rel_eq(
+        number(&by_argument["density_kg_m3"], "argument density"),
+        2_700.0,
+        1e-15,
+        "per-call density argument",
+    );
+    assert_rel_eq(
+        number(&by_argument["mass_kg"], "argument mass"),
+        BOX_VOLUME_MM3 * 1e-9 * 2_700.0,
+        1e-9,
+        "mass at the per-call density argument",
+    );
+
+    // 2) A non-physical argument is refused without producing a number.
+    let invalid = call_tool(&backend, "aether_mass_properties", json!({ "density_kg_m3": -5.0 }));
+    assert_eq!(invalid["supported"], false, "{}", invalid);
+    assert!(
+        invalid.get("mass_kg").is_none(),
+        "a refused density must not leave a mass behind: {invalid}"
+    );
+
+    // 3) `density_kg_m3: null` on the evaluation resets the explicit assignment back to the
+    //    documented default material — and the snapshot says so (the DAG cache is invalidated).
+    let applied = call_tool(
+        &backend,
+        "aether_apply_code_patch",
+        json!({ "source_code": BOX_SOURCE, "density_kg_m3": 2_700.0 }),
+    );
+    assert_eq!(applied["supported"], true, "assigning a density failed: {applied}");
+    let assigned = call_tool(&backend, "aether_mass_properties", json!({}));
+    assert_eq!(assigned["density_source"], "workspace_assignment", "{}", assigned);
+
+    let applied = call_tool(
+        &backend,
+        "aether_apply_code_patch",
+        json!({ "source_code": BOX_SOURCE, "density_kg_m3": Value::Null }),
+    );
+    assert_eq!(applied["supported"], true, "null density reset failed: {applied}");
+    let reset = call_tool(&backend, "aether_mass_properties", json!({}));
+    assert_eq!(reset["density_source"], "assumed_default", "{}", reset);
+    assert_rel_eq(
+        number(&reset["density_kg_m3"], "reset density"),
+        7_850.0,
+        1e-15,
+        "null reset restores the documented default density",
+    );
+    assert_rel_eq(
+        number(&reset["mass_kg"], "reset mass"),
+        BOX_MASS_KG,
+        1e-9,
+        "null reset restores the default-material mass",
+    );
+
+    let (status, _, body) = backend.dispatch_http(
+        "POST",
+        "/api/evaluate",
+        serde_json::to_vec(&json!({ "source_code": BOX_SOURCE }))
+            .unwrap()
+            .as_slice(),
+    );
+    assert_eq!(status, 200, "POST /api/evaluate -> {status}");
+    let evaluation: Value = serde_json::from_slice(&body).expect("/api/evaluate must be JSON");
+    let snapshot = &evaluation["snapshots"][0];
+    assert_eq!(
+        snapshot["density_source"], "AssumedDefault",
+        "after a null reset the snapshot must fall back to the labelled default: {snapshot}"
+    );
+    println!(
+        "T-WP-D1-A6 density argument/null reset: argument={} null->{} kg/m^3 ({} kg)",
+        number(&by_argument["density_kg_m3"], "argument density"),
+        number(&reset["density_kg_m3"], "reset density"),
+        number(&reset["mass_kg"], "reset mass")
+    );
+}
+
 // ============================================================================
 // OCCT build: the real B-Rep mass properties (contract D16 #16, D5)
 // ============================================================================
@@ -388,6 +485,19 @@ fn default_material_density_is_disclosed_as_an_assumption() {
 mod occt {
     use super::*;
     use aether_kernel::auto_kernel::BackendKind;
+    use std::sync::{Mutex, MutexGuard};
+
+    /// Serialises the OCCT calls of this test binary.
+    ///
+    /// OCCT's process-global initialisation is not safe to run from two threads at once; the
+    /// default multi-threaded harness raced and aborted with `STATUS_HEAP_CORRUPTION` on another
+    /// OCCT-bearing binary (`aether-kernel --test auto_kernel`). The product kernel is a
+    /// single-threaded component, so these tests take the same lock the other OCCT suites use.
+    static OCCT_LOCK: Mutex<()> = Mutex::new(());
+
+    fn occt_lock() -> MutexGuard<'static, ()> {
+        OCCT_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
 
     /// `box` + a true rolling-ball fillet. The fillet routes to OCCT (contract D16 #11), so the
     /// final handle is OCCT-owned; a pristine box would stay analytic-owned and have no inertia.
@@ -438,6 +548,7 @@ mod occt {
 
     #[test]
     fn inertia_world_origin_consistent() {
+        let _serial = occt_lock();
         let backend = LiveAppBackend::new();
         let applied = call_tool(
             &backend,
@@ -480,6 +591,29 @@ mod occt {
         assert_rel_eq(number(&props["mass_kg"], "mass_kg"), M, 1e-9, "OCCT box mass_kg");
 
         let measured = inertia_of(&props);
+
+        // The flat six-component form is the machine-checkable projection of the same tensor; it
+        // must be present (not null) and agree with the 3x3 field component by component.
+        let flat = props["inertia_components_kg_m2"]
+            .as_array()
+            .unwrap_or_else(|| panic!("inertia_components_kg_m2 must be a 6-element array: {props}"));
+        assert_eq!(flat.len(), 6, "flat inertia must have 6 components: {props}");
+        let flat_expected = [
+            measured[0][0],
+            measured[1][1],
+            measured[2][2],
+            measured[0][1],
+            measured[0][2],
+            measured[1][2],
+        ];
+        for (index, expected) in flat_expected.iter().enumerate() {
+            assert_rel_eq(
+                number(&flat[index], &format!("inertia_components_kg_m2[{index}]")),
+                *expected,
+                1e-15,
+                &format!("flat inertia component {index} vs the 3x3 tensor"),
+            );
+        }
 
         // (a) Closed form in world coordinates: for a box spanning [0,a]x[0,b]x[0,c],
         //     Ixx = m(b²+c²)/3, Iyy = m(a²+c²)/3, Izz = m(a²+b²)/3 and
@@ -544,6 +678,52 @@ mod occt {
             }
         }
 
+        // The `/api/evaluate` snapshot is the product surface a Gate-S-style evaluator reads: the
+        // flat six-component vector must be there as well (evaluate-only, no MCP step needed).
+        let (status, _, body) = backend.dispatch_http(
+            "POST",
+            "/api/evaluate",
+            serde_json::to_vec(&json!({ "source_code": TINY_FILLET_SOURCE }))
+                .unwrap()
+                .as_slice(),
+        );
+        assert_eq!(status, 200, "POST /api/evaluate -> {status}");
+        let evaluation: Value = serde_json::from_slice(&body).expect("/api/evaluate must be JSON");
+        let snapshot = &evaluation["snapshots"][1];
+        let snapshot_flat = snapshot["inertia_components_kg_m2"]
+            .as_array()
+            .unwrap_or_else(|| panic!("snapshot inertia_components_kg_m2 must be a 6-element array: {snapshot}"));
+        assert_eq!(
+            snapshot_flat.len(),
+            6,
+            "snapshot flat inertia must have 6 components: {snapshot}"
+        );
+        for (index, expected) in world_closed_form
+            .iter()
+            .enumerate()
+            .flat_map(|(row, values)| values.iter().enumerate().map(move |(col, value)| ((row, col), value)))
+        {
+            // Only the six independent entries exist in the flat form.
+            let flat_index = match index {
+                (0, 0) => 0,
+                (1, 1) => 1,
+                (2, 2) => 2,
+                (0, 1) => 3,
+                (0, 2) => 4,
+                (1, 2) => 5,
+                _ => continue,
+            };
+            assert_rel_eq(
+                number(
+                    &snapshot_flat[flat_index],
+                    &format!("snapshot inertia_components[{flat_index}]"),
+                ),
+                *expected,
+                INERTIA_REL_TOL,
+                &format!("evaluate snapshot flat inertia component {flat_index} vs closed form"),
+            );
+        }
+
         println!(
             "T-WP-D1-B1 OCCT world-origin inertia (kg*m^2): Ixx={:.15e} Iyy={:.15e} Izz={:.15e} \
              Ixy={:.15e} Ixz={:.15e} Iyz={:.15e}",
@@ -563,6 +743,7 @@ mod occt {
 
     #[test]
     fn occt_workspace_still_reports_analytic_inertia_as_unavailable() {
+        let _serial = occt_lock();
         // Negative control: an OCCT build does not magically give analytic-owned handles inertia.
         // A pristine box is analytic-first, so the same tool must keep answering `null` + reason.
         let backend = LiveAppBackend::new();

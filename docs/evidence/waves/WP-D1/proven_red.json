@@ -129,6 +129,26 @@
           "assigned_override_kg_m3": 2700.0,
           "assigned_mass_kg": 1.08,
           "snapshot_density_source_when_assigned": "Assigned"
+        },
+        {
+          "case": "density_argument_and_null_reset_are_honoured",
+          "status": "PASSED",
+          "per_call_argument": {
+            "density_kg_m3": 2700.0,
+            "mass_kg": 1.08,
+            "density_source": "argument"
+          },
+          "invalid_argument": {
+            "density_kg_m3": -5.0,
+            "supported": false,
+            "mass_absent": true
+          },
+          "null_reset": {
+            "density_kg_m3": 7850.0,
+            "mass_kg": 3.14,
+            "density_source": "assumed_default",
+            "snapshot_density_source": "AssumedDefault"
+          }
         }
       ]
     },
@@ -236,8 +256,8 @@
       "log": "docs/evidence/waves/WP-D1/gate_s_fast_after_fix.txt",
       "run": "python tools/gate_s/run.py --fast --binary-default <WP-D1 default binary> --binary-occt <WP-D1 occt binary> --tested-source-commit e51515c (run from the main repository; cases are gate-build-owned)",
       "wp_cases": {
-        "B-H-mass": "unknown -> PASS",
-        "B-H-inertia": "unknown -> PASS"
+        "B-H-mass": "unknown -> PASS (real: instrument compares 3.14 kg)",
+        "B-H-inertia": "WITHDRAWN: v1 null-value false pass (observed=null); replaced by the numeric draft case WP-D1-inertia-closed-form-occt, v2 instrument PASS (docs/evidence/waves/WP-D1/gate_s_draft_case_v2_run.json)"
       },
       "counts_this_run": {
         "total": 138,
@@ -255,9 +275,85 @@
         "unknown": 7,
         "S_class_lie": 48
       },
-      "attribution_note": "B-H-mass / B-H-inertia are the two WP-D1 cases (unknown -> pass). Other deltas come from work already merged into the WP-D1 base (WP-S1/WP-S5), not from WP-D1; in particular the two new A-S3b LIE verdicts are inherited from the base commit (volume 1714042.7162238068 reproduced on a binary built from e915490 without WP-D1, see baseline_volume_attribution.txt).",
-      "cases_delivered": "docs/evidence/waves/WP-D1/gate_s_cases.json (tools/gate_s/** is gate-build write scope, so the four WP-D1 cases are delivered for import)"
+      "attribution_note": "B-H-mass / B-H-inertia are the two WP-D1 cases (unknown -> pass). Other deltas come from work already merged into the WP-D1 base (WP-S1/WP-S5), not from WP-D1; in particular the two new A-S3b LIE verdicts are inherited from the base commit (volume 1714042.7162238068 reproduced on a binary built from e915490 without WP-D1, see baseline_volume_attribution.txt). B-H-inertia v1 PASS must not be counted; see review_rework.B2.",
+      "cases_delivered": "docs/evidence/waves/WP-D1/gate_s_cases.json (tools/gate_s/** is gate-build write scope, so the four WP-D1 cases are delivered for import)",
+      "v2_draft_case": {
+        "id": "WP-D1-inertia-closed-form-occt",
+        "verdict": "PASS",
+        "rel_tol": 1e-06,
+        "expect_components_kg_m2": [
+          0.009315333333333,
+          0.013083333333333,
+          0.017165333333333,
+          -0.00628,
+          -0.003925,
+          -0.00314
+        ],
+        "run": "docs/evidence/waves/WP-D1/gate_s_draft_case_v2_run.json",
+        "record": "docs/evidence/gate_s/case_change_records/WP-D1.json"
+      }
     },
-    "test_rename_note": "During the fix the refusal test mass_properties_without_density_are_an_explicit_refusal was reshaped into default_material_density_is_disclosed_as_an_assumption because the product now has a documented default material (structural steel) that must be disclosed as an assumption; Gate-S B-H-mass (its own M07 oracle: \"steel 7.85 g/cm3 => 3.14 kg\" from a bare /api/evaluate) requires that default. The baseline red log still contains the predecessor test name at test-only commit 3da64d8."
+    "test_rename_note": "During the fix the refusal test mass_properties_without_density_are_an_explicit_refusal was reshaped into default_material_density_is_disclosed_as_an_assumption because the product now has a documented default material (structural steel) that must be disclosed as an assumption; Gate-S B-H-mass (its own M07 oracle: \"steel 7.85 g/cm3 => 3.14 kg\" from a bare /api/evaluate) requires that default. The baseline red log still contains the predecessor test name at test-only commit 3da64d8.",
+    "merged_tree_rerun": {
+      "merge_base": "e915490",
+      "merged_master": "8fffb25",
+      "merge_commit": "d3c0a3d",
+      "cargo_test_app_mcp": {
+        "command": "cargo test -j 1 -p aether-app -p aether-mcp",
+        "passed": 87,
+        "failed": 0,
+        "log": "docs/evidence/waves/WP-D1/suite_merged_default_tests.txt",
+        "detail": "aether-app 55 / aether-mcp 30 / doc-tests 2"
+      },
+      "cargo_test_wp_d1_occt": {
+        "command": "cargo test -j 1 -p aether-app --features occt --test wp_d1_mass_properties -- --nocapture",
+        "passed": 6,
+        "failed": 0,
+        "log": "docs/evidence/waves/WP-D1/suite_merged_occt_wp_d1.txt"
+      },
+      "occt_feature_gate": {
+        "command": "cargo test -j 1 -p aether-app -p aether-kernel -p aether-kernel-occt --features occt",
+        "passed": 230,
+        "failed": 0,
+        "log": "docs/evidence/waves/WP-D1/suite_merged_occt_gate.txt"
+      },
+      "cargo_check_workspace_all_targets": "0 errors (default and --features occt)"
+    }
+  },
+  "review_rework": {
+    "review": "docs/evidence/waves/WP-D1/REVIEW.md",
+    "merge_commit": "d3c0a3d (master 8fffb25 merged into task/WP-D1, no conflicts)",
+    "B1": "Default-material documentation aligned with the approved behaviour: the three contradictory \"never assumes a material\" statements (contracts lib.rs NO_DENSITY_ASSIGNED_REASON + set_mass_properties docs, mcp tools.rs mass-tool comment) now state that an unassigned material uses the documented default (structural steel, 7850 kg/m^3) and is labelled density_source=assumed_default, while an explicit material is Assigned.",
+    "B2": "The v1 Gate-S B-H-inertia PASS (observed=null) is withdrawn as capability evidence. New draft case docs/evidence/waves/WP-D1/gate_s_case_draft.json carries a closed-form 6-component kg*m^2 oracle (rel_tol 1e-6); the master v2 instrument judged it PASS: docs/evidence/waves/WP-D1/gate_s_draft_case_v2_run.json. Case record: docs/evidence/gate_s/case_change_records/WP-D1.json (additive only). The product case surface is snapshot.inertia_components_kg_m2 (order [Ixx,Iyy,Izz,Ixy,Ixz,Iyz]).",
+    "B3_merged_tree_rerun": {
+      "merge_base": "e915490",
+      "merged_master": "8fffb25",
+      "merge_commit": "d3c0a3d",
+      "cargo_test_app_mcp": {
+        "command": "cargo test -j 1 -p aether-app -p aether-mcp",
+        "passed": 87,
+        "failed": 0,
+        "log": "docs/evidence/waves/WP-D1/suite_merged_default_tests.txt",
+        "detail": "aether-app 55 / aether-mcp 30 / doc-tests 2"
+      },
+      "cargo_test_wp_d1_occt": {
+        "command": "cargo test -j 1 -p aether-app --features occt --test wp_d1_mass_properties -- --nocapture",
+        "passed": 6,
+        "failed": 0,
+        "log": "docs/evidence/waves/WP-D1/suite_merged_occt_wp_d1.txt"
+      },
+      "occt_feature_gate": {
+        "command": "cargo test -j 1 -p aether-app -p aether-kernel -p aether-kernel-occt --features occt",
+        "passed": 230,
+        "failed": 0,
+        "log": "docs/evidence/waves/WP-D1/suite_merged_occt_gate.txt"
+      },
+      "cargo_check_workspace_all_targets": "0 errors (default and --features occt)"
+    },
+    "non_blocking_fixes": {
+      "N2": "both OCCT tests in wp_d1_mass_properties.rs now take the existing occt_lock() serial guard",
+      "N4": "dead code removed (MassPropertyAccuracy::as_str, impl Default for MassPropertyAccuracy)",
+      "N5": "new test density_argument_and_null_reset_are_honoured covers the density_kg_m3 argument, the invalid-argument refusal and the null-reset-to-default path (including the evaluate snapshot label)"
+    }
   }
 }

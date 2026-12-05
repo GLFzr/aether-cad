@@ -93,8 +93,9 @@ use cadrum::Solid;
 pub struct OcctKernel {
     solids: Mutex<HashMap<u64, Solid>>,
     next_id: AtomicU64,
-    /// Workspace material density in kg/m³ (WP-D1 / M07). `None` = no material assigned: the
-    /// snapshot mass fields are then `None` with an explicit note instead of an assumed material.
+    /// Workspace material density in kg/m³ (WP-D1 / M07). `None` = no material explicitly
+    /// assigned: snapshots then use the documented default material (structural steel,
+    /// 7850 kg/m³) and label it `density_source=assumed_default`.
     mass_density_kg_m3: Mutex<Option<f64>>,
 }
 

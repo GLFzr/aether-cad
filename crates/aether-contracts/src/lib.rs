@@ -231,9 +231,12 @@ pub const UNIT_DENSITY_MM5_TO_KG_M2: f64 = 1e-15;
 /// cannot integrate second moments. The value is **unknown**, never zero (contract D5/D17).
 pub const INERTIA_UNAVAILABLE_REASON: &str = "the owning backend has no second-moment integrator (the pure-Rust analytic kernel always reports inertia as unavailable, contract D5); the inertia tensor is unknown, not zero";
 
-/// Explicit note attached to a snapshot whose mass fields are absent because no material density
-/// has been assigned. The engine never assumes a material (contract D17: no invented numbers).
-pub const NO_DENSITY_ASSIGNED_REASON: &str = "no material density is assigned to this solid, so its mass cannot be computed; assign one in kg/m³ instead of assuming a material";
+/// Explicit note attached to a snapshot whose mass fields are absent because this **export path**
+/// received no density. The product workspace does not leave them absent: with no material
+/// assigned it uses the documented default ([`DEFAULT_MATERIAL_DENSITY_KG_M3`]) and labels it
+/// `density_source = AssumedDefault`; only a direct kernel call without a density (e.g. the
+/// deterministic mock) reaches this unset state (contract D17: an assumption must be labelled).
+pub const NO_DENSITY_ASSIGNED_REASON: &str = "no material density was supplied on this export path, so mass is left unset here; the product workspace instead uses the documented default material (structural steel, 7850 kg/m³) and labels it density_source=assumed_default";
 
 /// Documented default material of a workspace with **no assigned material**: structural steel,
 /// 7850 kg/m³. It is an **assumption, never a measurement** of the part's material, and it is
@@ -263,24 +266,6 @@ pub enum MassPropertyAccuracy {
     /// (OCCT BRepGProp). For the analytic-faced solids this engine produces, the measured
     /// relative error against closed forms is below 1e-9.
     BrepIntegration,
-}
-
-impl MassPropertyAccuracy {
-    /// Stable lowercase tag for tool payloads and snapshot JSON.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::AnalyticVolumeOnly => "analytic_volume_only",
-            Self::BrepIntegration => "brep_integration",
-        }
-    }
-}
-
-impl Default for MassPropertyAccuracy {
-    /// Only used by `#[serde(default)]` on old snapshot payloads; `NotComputed` is represented by
-    /// the enclosing `Option` being `None`, so this is the conservative analytic tag.
-    fn default() -> Self {
-        Self::AnalyticVolumeOnly
-    }
 }
 
 /// Mass properties of one solid at one caller-supplied density (WP-D1 / M07).
@@ -404,8 +389,10 @@ pub struct ConstructiveStepSnapshot {
     pub edges: Vec<EdgeMetadataContract>,
     pub healing_warning: Option<SelfHealingWarningContract>,
     // ---- WP-D1 (M07): mass properties (contract D5 second moments, D17 honesty) ----------
-    /// Material density used for the mass fields below, in kg/m³. `None` = no density is assigned
-    /// to this step (mass is then `None`, never assumed).
+    /// Material density used for the mass fields below, in kg/m³. The product workspace always
+    /// has one: an explicitly assigned material (`density_source = Assigned`) or the documented
+    /// default structural steel 7850 kg/m³ (`AssumedDefault`). `None` only occurs on export paths
+    /// that were handed no density at all (e.g. the deterministic mock); mass is then `None`.
     #[serde(default)]
     pub density_kg_m3: Option<f64>,
     /// Mass of the solid in kg: `volume_after_mm3 × 1e-9 × density_kg_m3`. `None` = not computed
@@ -417,6 +404,13 @@ pub struct ConstructiveStepSnapshot {
     /// was assigned — never an all-zero matrix standing in for "unknown" (contract D5).
     #[serde(default)]
     pub inertia_world_origin_kg_m2: Option<[[f64; 3]; 3]>,
+    /// The same world-origin tensor flattened to its six independent components in kg·m², in the
+    /// documented order `[Ixx, Iyy, Izz, Ixy, Ixz, Iyz]` (the tensor is symmetric, so this loses
+    /// nothing). Machine-checkable surfaces (e.g. Gate-S assertions) compare a flat vector; the
+    /// 3×3 field above remains the human-readable form. `None` iff `inertia_world_origin_kg_m2`
+    /// is `None` (never a zero vector standing in for "unknown", contract D5).
+    #[serde(default)]
+    pub inertia_components_kg_m2: Option<[f64; 6]>,
     /// How the mass fields were obtained (D17 accuracy statement); `None` = not computed.
     #[serde(default)]
     pub mass_property_accuracy: Option<MassPropertyAccuracy>,
@@ -436,10 +430,12 @@ impl ConstructiveStepSnapshot {
     /// * `volume_mm3` — the backend's volume for the same version of the solid;
     /// * `inertia_world_origin_unit_density` — the backend's unit-density second moment, or `None`
     ///   when it has no integrator (serialized as "unavailable" + reason, never as zeros);
-    /// * `density_kg_m3` — the workspace material density, or `None` when unassigned.
-    ///
-    /// No default material is ever assumed: without a density the fields stay `None` and the note
-    /// names the missing input.
+    /// * `density_kg_m3` — the material density to use; callers pass the explicitly assigned one,
+    ///   or [`DEFAULT_MATERIAL_DENSITY_KG_M3`] together with
+    ///   [`MaterialDensitySource::AssumedDefault`] when no material was assigned (the product
+    ///   workspaces always do the latter, so the assumption is visible in `density_source` and
+    ///   `density_note`). `None` is reserved for export paths that received no density at all: the
+    ///   mass fields then stay `None` and the note names the missing input.
     pub fn set_mass_properties(
         &mut self,
         volume_mm3: f64,
@@ -451,6 +447,7 @@ impl ConstructiveStepSnapshot {
             self.density_kg_m3 = None;
             self.mass_kg = None;
             self.inertia_world_origin_kg_m2 = None;
+            self.inertia_components_kg_m2 = None;
             self.mass_property_accuracy = None;
             self.mass_property_note = Some(NO_DENSITY_ASSIGNED_REASON.to_string());
             self.density_source = None;
@@ -468,11 +465,20 @@ impl ConstructiveStepSnapshot {
                     }
                 }
                 self.inertia_world_origin_kg_m2 = Some(scaled);
+                self.inertia_components_kg_m2 = Some([
+                    scaled[0][0],
+                    scaled[1][1],
+                    scaled[2][2],
+                    scaled[0][1],
+                    scaled[0][2],
+                    scaled[1][2],
+                ]);
                 self.mass_property_accuracy = Some(MassPropertyAccuracy::BrepIntegration);
                 self.mass_property_note = None;
             }
             None => {
                 self.inertia_world_origin_kg_m2 = None;
+                self.inertia_components_kg_m2 = None;
                 self.mass_property_accuracy = Some(MassPropertyAccuracy::AnalyticVolumeOnly);
                 self.mass_property_note = Some(INERTIA_UNAVAILABLE_REASON.to_string());
             }
@@ -607,9 +613,11 @@ pub trait GeometryKernelTrait: Send + Sync {
 
     /// Assigns (or clears) the material density in kg/m³ used by [`Self::export_snapshot`].
     ///
-    /// `None` clears the assignment: snapshots then report their mass fields as `None` with an
-    /// explicit note, never with an assumed material. A density that is not finite or not positive
-    /// is an `Err` (a mass computed from it would be meaningless). The default implementation is
+    /// `None` clears the assignment: product snapshots then fall back to the documented default
+    /// material ([`DEFAULT_MATERIAL_DENSITY_KG_M3`], structural steel) and label it
+    /// `density_source = AssumedDefault`; only a backend export that is handed no density at all
+    /// leaves the mass fields unset. A density that is not finite or not positive is an `Err`
+    /// (a mass computed from it would be meaningless). The default implementation is
     /// `Err` because a backend that stores no material data must say so instead of pretending.
     fn set_mass_density_kg_m3(&self, _density_kg_m3: Option<f64>) -> Result<(), String> {
         Err("set_mass_density_kg_m3 is not implemented by this kernel".into())
@@ -771,6 +779,7 @@ impl GeometryKernelTrait for DeterministicMockKernel {
             density_kg_m3: None,
             mass_kg: None,
             inertia_world_origin_kg_m2: None,
+            inertia_components_kg_m2: None,
             mass_property_accuracy: None,
             mass_property_note: Some(NO_DENSITY_ASSIGNED_REASON.to_string()),
             density_source: None,

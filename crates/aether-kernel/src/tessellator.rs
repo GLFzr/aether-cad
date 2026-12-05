@@ -35,8 +35,9 @@ pub struct StoredSolidState {
 pub struct HybridGeometryKernel {
     next_handle: RwLock<u64>,
     solids: RwLock<HashMap<u64, Arc<StoredSolidState>>>,
-    /// Workspace material density in kg/m³ (WP-D1 / M07). `None` = no material assigned: snapshots
-    /// then report their mass fields as `None` with an explicit note instead of assuming one.
+    /// Workspace material density in kg/m³ (WP-D1 / M07). `None` = no material explicitly
+    /// assigned: snapshots then use the documented default material (structural steel,
+    /// 7850 kg/m³) and label it `density_source=assumed_default`.
     mass_density_kg_m3: RwLock<Option<f64>>,
 }
 
@@ -430,6 +431,7 @@ impl GeometryKernelTrait for HybridGeometryKernel {
             density_kg_m3: None,
             mass_kg: None,
             inertia_world_origin_kg_m2: None,
+            inertia_components_kg_m2: None,
             mass_property_accuracy: None,
             mass_property_note: None,
             density_source: None,
