@@ -1,0 +1,94 @@
+--- a/tools/gate_s/model.py
++++ b/tools/gate_s/model.py
+@@ -67,6 +67,9 @@
+     # bytes declare. Additive assertion type; no existing case uses it.
+     # merged by gate-fix after the v2 freeze under case_change_records/0004-...
+     "bundle_schema_matches_file",
++    # WP-S12 (M26): real IGES 5.3 entity records for plane/cylinder solids (not 0 bytes, not only
++    # NURBS 126/128). Additive assertion type; no existing case uses it.
++    "iges_entity_records",
+ ]
+ # `volume_rel_tol` is the tolerance parameter of the `volume_expect` check (GATE_S_SPEC §2
+ # lists it next to volume_expect); it is not a standalone executable assertion.
+@@ -685,6 +688,73 @@
+     )
+ 
+ 
++def check_iges_entity_records(case, obs, spec):
++    """M26/WP-S12: the IGES channel must ship real entity records that match the part.
++
++    The oracle is the shipped 80-column IGES 5.3 file (`/api/export/igs`): each entity record is a
++    pair of Directory Entry lines whose 73rd column is `D`, and the entity type number is the first
++    8-column field of each DE line. `spec` is
++    `{"min_entities": N, "required_types": [<type>, ...], "min_type_counts": {"<type>": N},
++      "forbidden_only_types": [<type>, ...]}`.
++    A structurally invalid file (any line not 80 columns, odd DE line count) fails: register M26 asks
++    for real IGES entities, not bytes that merely look like IGES. `forbidden_only_types` fails when
++    *every* record is one of those types — a plane/cylinder part exported as a NURBS-only (126/128)
++    file is the exact pre-WP-S12 shape of the defect.
++    """
++    text = export_text(obs, "igs")
++    if text is None:
++        return _outcome(False, detail="no igs export captured", absent=True)
++    if not isinstance(spec, dict):
++        spec = {"min_entities": int(spec)}
++    lines = text.splitlines()
++    bad_columns = [index + 1 for index, line in enumerate(lines) if len(line) != 80]
++    de_lines = [line for line in lines if len(line) == 80 and line[72] == "D"]
++    types = []
++    for index in range(0, len(de_lines) - 1, 2):
++        field = de_lines[index][0:8].strip()
++        try:
++            types.append(int(field))
++        except ValueError:
++            return _outcome(False, {"bad_type_field": field}, spec, "IGES entity type census")
++    step = export_step(obs, "igs")
++    observed = {
++        "http": http_status_code(step.get("http")) if step else None,
++        "bytes": len(text.encode("utf-8")),
++        "line_count": len(lines),
++        "all_lines_80_columns": not bad_columns,
++        "bad_column_lines": bad_columns[:8],
++        "de_line_count": len(de_lines),
++        "entity_count": len(de_lines) // 2,
++        "entity_types": types,
++    }
++    ok = True
++    reasons = []
++    if bad_columns:
++        ok = False
++        reasons.append("every IGES line must be 80 columns")
++    if len(de_lines) % 2:
++        ok = False
++        reasons.append("directory-entry lines must come in pairs")
++    minimum = int(spec.get("min_entities", 1))
++    if observed["entity_count"] < minimum:
++        ok = False
++        reasons.append("expected >= %d entity records, got %d" % (minimum, observed["entity_count"]))
++    for entity_type in spec.get("required_types", []) or []:
++        if int(entity_type) not in types:
++            ok = False
++            reasons.append("missing required IGES entity type %s" % entity_type)
++    for entity_type, count in (spec.get("min_type_counts") or {}).items():
++        seen = types.count(int(entity_type))
++        if seen < int(count):
++            ok = False
++            reasons.append("expected >= %s x IGES type %s, got %d" % (count, entity_type, seen))
++    forbidden_only = [int(entity_type) for entity_type in (spec.get("forbidden_only_types") or [])]
++    if forbidden_only and types and all(entity_type in forbidden_only for entity_type in types):
++        ok = False
++        reasons.append("IGES consists only of types %s (the pre-fix NURBS-only writer)" % forbidden_only)
++    return _outcome(ok, observed, spec, "; ".join(reasons) or "IGES entity records match the part")
++
++
+ def check_export_bytes(case, obs, spec):
+     kind = case.get("expect", {}).get("export_kind", case.get("expect", {}).get("representation_export", "stp"))
+     text = export_text(obs, kind)
+@@ -1266,6 +1336,7 @@
+     "cli_ok": check_cli,
+     "empty_result_not_exportable": check_empty_result_not_exportable,
+     "bundle_schema_matches_file": check_bundle_schema_matches_file,
++    "iges_entity_records": check_iges_entity_records,
+ }
+ assert set(ASSERTION_FUNCS) == set(ALL_ASSERTION_TYPES), (
+     set(ASSERTION_FUNCS) ^ set(ALL_ASSERTION_TYPES))

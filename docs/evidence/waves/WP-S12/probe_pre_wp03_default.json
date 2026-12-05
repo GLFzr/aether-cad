@@ -1,0 +1,292 @@
+{
+  "label": "pre_wp03",
+  "build": "default",
+  "binary": {
+    "path": "G:\\newcad\\target\\gate_s_bin\\0f8e5cc\\aether-app-default.exe",
+    "bytes": 6723072,
+    "sha256": "b1e4a3920960bda2d03816636c72195d20f9c10b80001546e4f4cc0ab1965d62"
+  },
+  "part_name_requested": "GBX-45-HOUSING",
+  "probes": {
+    "box": {
+      "evaluate": {
+        "http": 200,
+        "content_type": "application/json",
+        "bytes": 6085,
+        "json_ok": true
+      },
+      "stp": {
+        "http": 200,
+        "content_type": "text/plain",
+        "bytes": 15604,
+        "metadata": {
+          "file_schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+          "file_name": "b.stp",
+          "products": [
+            [
+              "b",
+              "b"
+            ]
+          ]
+        },
+        "head": "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('AETHER-CAD Industrial Exact B-Rep Export'),'2;1');\nFILE_NAME('b.stp','2026-11-26T00:00:00',('AETHER-CAD AI Engine'),('AETHER Industrial Kernel'),'AETHER-KERNEL-1.0','AETHER-CAD','');\nFILE_SCHEMA(('AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }'));\nENDSEC;\nDATA;\n#1 = APPLICATION_CONTEXT('core data for automotive mechanical design pro"
+      },
+      "igs": {
+        "http": 200,
+        "content_type": "text/plain",
+        "bytes": 0,
+        "body_head": "",
+        "parse": null
+      },
+      "bundle": {
+        "http": 200,
+        "schema": null,
+        "schema_error": null,
+        "schema_source": null,
+        "ap242_requested": true,
+        "bundle_stp_metadata": {
+          "file_schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+          "file_name": "b.stp",
+          "products": [
+            [
+              "b",
+              "b"
+            ]
+          ]
+        },
+        "bundle_info": {
+          "hlr_segments": 8,
+          "igs_bytes": 0,
+          "igs_nurbs_surfaces": 0,
+          "igs_rational_patches": 0,
+          "stl_triangles": 12,
+          "stp_bytes": 15604
+        },
+        "unavailable_keys": [
+          "igs",
+          "sheetmetal_dxf"
+        ],
+        "igs_bytes": 0,
+        "igs_report": {
+          "hlr_segments": 8,
+          "igs_bytes": 0,
+          "igs_nurbs_surfaces": 0,
+          "igs_rational_patches": 0,
+          "stl_triangles": 12,
+          "stp_bytes": 15604
+        }
+      }
+    },
+    "bore": {
+      "evaluate": {
+        "http": 200,
+        "content_type": "application/json",
+        "bytes": 104128,
+        "json_ok": true
+      },
+      "stp": {
+        "http": 200,
+        "content_type": "text/plain",
+        "bytes": 25977,
+        "metadata": {
+          "file_schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+          "file_name": "drill_hole.stp",
+          "products": [
+            [
+              "drill_hole",
+              "drill_hole"
+            ]
+          ]
+        },
+        "head": "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('AETHER-CAD Industrial Exact B-Rep Export'),'2;1');\nFILE_NAME('drill_hole.stp','2026-11-26T00:00:00',('AETHER-CAD AI Engine'),('AETHER Industrial Kernel'),'AETHER-KERNEL-1.0','AETHER-CAD','');\nFILE_SCHEMA(('AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }'));\nENDSEC;\nDATA;\n#1 = APPLICATION_CONTEXT('core data for automotive mechanical d"
+      },
+      "igs": {
+        "http": 200,
+        "content_type": "text/plain",
+        "bytes": 0,
+        "body_head": "",
+        "parse": null
+      },
+      "bundle": {
+        "http": 200,
+        "schema": null,
+        "schema_error": null,
+        "schema_source": null,
+        "ap242_requested": true,
+        "bundle_stp_metadata": {
+          "file_schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+          "file_name": "drill_hole.stp",
+          "products": [
+            [
+              "drill_hole",
+              "drill_hole"
+            ]
+          ]
+        },
+        "bundle_info": {
+          "hlr_segments": 8,
+          "igs_bytes": 0,
+          "igs_nurbs_surfaces": 0,
+          "igs_rational_patches": 0,
+          "stl_triangles": 176,
+          "stp_bytes": 25977
+        },
+        "unavailable_keys": [
+          "igs",
+          "sheetmetal_dxf"
+        ],
+        "igs_bytes": 0,
+        "igs_report": {
+          "hlr_segments": 8,
+          "igs_bytes": 0,
+          "igs_nurbs_surfaces": 0,
+          "igs_rational_patches": 0,
+          "stl_triangles": 176,
+          "stp_bytes": 25977
+        }
+      }
+    },
+    "cylinder": {
+      "evaluate": {
+        "http": 200,
+        "content_type": "application/json",
+        "bytes": 64176,
+        "json_ok": true
+      },
+      "stp": {
+        "http": 200,
+        "content_type": "text/plain",
+        "bytes": 6322,
+        "metadata": {
+          "file_schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+          "file_name": "cylinder.stp",
+          "products": [
+            [
+              "cylinder",
+              "cylinder"
+            ]
+          ]
+        },
+        "head": "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('AETHER-CAD Industrial Exact B-Rep Export'),'2;1');\nFILE_NAME('cylinder.stp','2026-11-26T00:00:00',('AETHER-CAD AI Engine'),('AETHER Industrial Kernel'),'AETHER-KERNEL-1.0','AETHER-CAD','');\nFILE_SCHEMA(('AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }'));\nENDSEC;\nDATA;\n#1 = APPLICATION_CONTEXT('core data for automotive mechanical des"
+      },
+      "igs": {
+        "http": 200,
+        "content_type": "text/plain",
+        "bytes": 0,
+        "body_head": "",
+        "parse": null
+      },
+      "bundle": {
+        "http": 200,
+        "schema": null,
+        "schema_error": null,
+        "schema_source": null,
+        "ap242_requested": true,
+        "bundle_stp_metadata": {
+          "file_schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+          "file_name": "cylinder.stp",
+          "products": [
+            [
+              "cylinder",
+              "cylinder"
+            ]
+          ]
+        },
+        "bundle_info": {
+          "hlr_segments": 80,
+          "igs_bytes": 0,
+          "igs_nurbs_surfaces": 0,
+          "igs_rational_patches": 0,
+          "stl_triangles": 156,
+          "stp_bytes": 6322
+        },
+        "unavailable_keys": [
+          "igs",
+          "sheetmetal_dxf"
+        ],
+        "igs_bytes": 0,
+        "igs_report": {
+          "hlr_segments": 80,
+          "igs_bytes": 0,
+          "igs_nurbs_surfaces": 0,
+          "igs_rational_patches": 0,
+          "stl_triangles": 156,
+          "stp_bytes": 6322
+        }
+      }
+    },
+    "fillet": {
+      "evaluate": {
+        "http": 200,
+        "content_type": "application/json",
+        "bytes": 282994,
+        "json_ok": true
+      },
+      "stp": {
+        "http": 200,
+        "content_type": "text/plain",
+        "bytes": 229297,
+        "metadata": {
+          "file_schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+          "file_name": "fillet.stp",
+          "products": [
+            [
+              "fillet",
+              "fillet"
+            ]
+          ]
+        },
+        "head": "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('AETHER-CAD Faceted B-Rep Export'),'2;1');\nFILE_NAME('fillet.stp','2026-11-26T00:00:00',('AETHER-CAD AI Engine'),('AETHER Industrial Kernel'),'AETHER-KERNEL-1.0','AETHER-CAD','');\nFILE_SCHEMA(('AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }'));\nENDSEC;\nDATA;\n#1 = APPLICATION_CONTEXT('core data for automotive mechanical design process"
+      },
+      "igs": {
+        "http": 200,
+        "content_type": "text/plain",
+        "bytes": 0,
+        "body_head": "",
+        "parse": null
+      },
+      "bundle": {
+        "http": 200,
+        "schema": null,
+        "schema_error": null,
+        "schema_source": null,
+        "ap242_requested": true,
+        "bundle_stp_metadata": {
+          "file_schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+          "file_name": "fillet.stp",
+          "products": [
+            [
+              "fillet",
+              "fillet"
+            ]
+          ]
+        },
+        "bundle_info": {
+          "hlr_segments": 288,
+          "igs_bytes": 0,
+          "igs_nurbs_surfaces": 0,
+          "igs_rational_patches": 0,
+          "stl_triangles": 514,
+          "stp_bytes": 229297
+        },
+        "unavailable_keys": [
+          "igs",
+          "sheetmetal_dxf"
+        ],
+        "igs_bytes": 0,
+        "igs_report": {
+          "hlr_segments": 288,
+          "igs_bytes": 0,
+          "igs_nurbs_surfaces": 0,
+          "igs_rational_patches": 0,
+          "stl_triangles": 514,
+          "stp_bytes": 229297
+        }
+      }
+    }
+  },
+  "server_log": "G:\\newcad\\target\\tmp\\wp_s12_probe_pre_wp03_default.log",
+  "dump_dir": null,
+  "repo_head": "7d0ed2dfdbe1cadbe9f49b206fab6e3838a6b6ac",
+  "repo_dirty": true
+}
