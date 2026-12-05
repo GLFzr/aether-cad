@@ -988,6 +988,44 @@ impl GeometryKernelTrait for AutoKernel {
         }
     }
 
+    // ---- contract v3.2 #21/#22: rotate/scale also follow the base handle (R1) -----------
+    //
+    // A transform does not exchange geometry, so the result keeps the base's backend ownership
+    // and no bridge / fallback record is produced: an OCCT handle stays on OCCT (never replayed
+    // on the analytic backend) and an analytic handle stays analytic.
+
+    fn rotate_solid(&self, base_handle: u64, axis: [f64; 3], angle_deg: f64, feature_tag: &str) -> Result<u64, String> {
+        let base_ref = self.resolve(base_handle)?;
+        let base_volume = self.volume_of(base_handle)?;
+        match base_ref {
+            BackendRef::Analytic(base_analytic) => {
+                let result = self
+                    .analytic
+                    .rotate_solid(base_analytic, axis, angle_deg, feature_tag)?;
+                Ok(self.alloc(BackendRef::Analytic(result), base_volume))
+            }
+            BackendRef::Occt(base_occt) => {
+                let result = self.occt.rotate_solid(base_occt, axis, angle_deg, feature_tag)?;
+                Ok(self.alloc(BackendRef::Occt(result), base_volume))
+            }
+        }
+    }
+
+    fn scale_solid(&self, base_handle: u64, factor: f64, feature_tag: &str) -> Result<u64, String> {
+        let base_ref = self.resolve(base_handle)?;
+        let base_volume = self.volume_of(base_handle)?;
+        match base_ref {
+            BackendRef::Analytic(base_analytic) => {
+                let result = self.analytic.scale_solid(base_analytic, factor, feature_tag)?;
+                Ok(self.alloc(BackendRef::Analytic(result), base_volume))
+            }
+            BackendRef::Occt(base_occt) => {
+                let result = self.occt.scale_solid(base_occt, factor, feature_tag)?;
+                Ok(self.alloc(BackendRef::Occt(result), base_volume))
+            }
+        }
+    }
+
     // ---- row 13: apply_shell — OCCT first, analytic shell as a recorded fallback ------
 
     fn apply_shell(

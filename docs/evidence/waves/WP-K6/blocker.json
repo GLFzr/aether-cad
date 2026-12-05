@@ -1,7 +1,20 @@
 {
   "wp": "WP-K6",
   "title": "变换（M11 子集：translate/rotate/scale）",
-  "status": "blocked",
+  "status": "resolved",
+  "resolution": {
+    "decision": "D-017（Lead 追认方案 A：只增不改的 Contract v3.2）",
+    "authorized": [
+      "crates/aether-contracts/src/lib.rs (+2 default-Err trait methods, +ConstructiveOpKind::Transform)",
+      "docs/evidence/T15.0b_contract.md (Contract v3.2 appendix, append-only)",
+      "crates/aether-kernel/src/exact_features.rs",
+      "crates/aether-kernel-occt/src/{primitives,lib}.rs",
+      "parser/AST/lexer if needed (not needed: operator names are generic)",
+      "Q1 scale about world origin; Q2 axis x/y/z case-insensitive else Err; Q3 degrees; Q4 analytic rel 1e-12 / OCCT rel 1e-6; Q5 mass = volume x 7850 in tests"
+    ],
+    "delivered": "See docs/evidence/waves/WP-K6/REPORT.md and proven_red.json; commit on task/WP-K6 only, master untouched.",
+    "still_needs_review": "AutoKernel routing in crates/aether-kernel/src/auto_kernel.rs (+38 lines) was not enumerated verbatim in D-017; implemented because it is the product path for two-backend transform routing (REPORT §4.3)."
+  },
   "blocker_type": "contract_boundary",
   "baseline": "8fffb25",
   "branch": "task/WP-K6",

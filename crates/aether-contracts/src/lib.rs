@@ -228,6 +228,9 @@ pub enum ConstructiveOpKind {
     SdfGyroidLattice,
     SheetMetalFlange,
     TubeRouteYbc,
+    /// A rigid or uniform transform step — `translate` / `rotate` / `scale` (Contract v3.2,
+    /// D11 #21/#22). The concrete operator is carried by the snapshot's `feature_name`.
+    Transform,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -354,6 +357,35 @@ pub trait GeometryKernelTrait: Send + Sync {
     }
     fn translate_solid(&self, base_handle: u64, _delta: [f64; 3], _feature_tag: &str) -> Result<u64, String> {
         Ok(base_handle)
+    }
+
+    /// Rotates `h` about the given axis through the **world origin** by `angle_deg` **degrees**
+    /// (right-hand rule), returning a *new* handle (contract v3.2, D11 #21).
+    ///
+    /// `axis` must be a finite, non-zero direction; the implementation normalises it. The source
+    /// handle stays valid and keeps its topology ids.
+    ///
+    /// The default is an explicit `Err`: a backend that cannot rotate must refuse rather than
+    /// return the untransformed handle — a silent no-op would be a LIE (contract D17 #5).
+    fn rotate_solid(
+        &self,
+        _base_handle: u64,
+        _axis: [f64; 3],
+        _angle_deg: f64,
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        Err("rotate_solid: unsupported by this kernel (contract v3.2 D11 #21)".into())
+    }
+
+    /// Uniformly scales `h` about the **world origin** by `factor` (dimensionless, `> 0`),
+    /// returning a *new* handle (contract v3.2, D11 #22).
+    ///
+    /// The bbox scales by `factor` (component-wise, including the min corner), volume and mass by
+    /// `factor^3`, surface area by `factor^2`; density is unchanged. The source handle stays valid.
+    ///
+    /// The default is an explicit `Err` for the same honesty reason as [`Self::rotate_solid`].
+    fn scale_solid(&self, _base_handle: u64, _factor: f64, _feature_tag: &str) -> Result<u64, String> {
+        Err("scale_solid: unsupported by this kernel (contract v3.2 D11 #22)".into())
     }
     fn apply_shell(
         &self,
