@@ -348,7 +348,26 @@
         "failed": 0,
         "log": "docs/evidence/waves/WP-D1/suite_merged_occt_gate.txt"
       },
-      "cargo_check_workspace_all_targets": "0 errors (default and --features occt)"
+      "cargo_check_workspace_all_targets": "0 errors (default and --features occt)",
+      "second_merge": {
+        "merged_master": "7d0ed2d",
+        "merge_commit": "4653707",
+        "conflict": "crates/aether-kernel/src/tessellator.rs only (3 hunks: contracts imports, HybridGeometryKernel fields, new() initialisers); resolved by keeping BOTH master D17 representation_honesty and WP-D1 mass_density_kg_m3, no master guard removed",
+        "cargo_test_app_mcp_kernel": {
+          "command": "cargo test -j 1 -p aether-app -p aether-mcp -p aether-kernel",
+          "passed": 153,
+          "failed": 0,
+          "log": "docs/evidence/waves/WP-D1/suite_merge2_default_tests.txt"
+        },
+        "cargo_test_wp_d1_occt": {
+          "command": "cargo test -j 1 -p aether-app --features occt --test wp_d1_mass_properties",
+          "passed": 6,
+          "failed": 0,
+          "log": "docs/evidence/waves/WP-D1/suite_merge2_occt_wp_d1.txt"
+        },
+        "fmt": "cargo fmt --all -- --check exit 0, 0 diffs",
+        "diff_check": "git diff master...HEAD -- crates/aether-kernel/src/tessellator.rs contains only the WP-D1 additions (MaterialDensitySource/DEFAULT_MATERIAL_DENSITY_KG_M3 imports, mass_density_kg_m3 field+init, snapshot mass fields, set_mass_density_kg_m3/mass_density_kg_m3); master S2/S6 guards untouched"
+      }
     },
     "non_blocking_fixes": {
       "N2": "both OCCT tests in wp_d1_mass_properties.rs now take the existing occt_lock() serial guard",

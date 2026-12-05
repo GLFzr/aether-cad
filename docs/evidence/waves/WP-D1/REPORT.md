@@ -101,6 +101,8 @@ Lead 裁决接受该口径，因此把三处自相矛盾的 “never assumes a m
 - 全量 OCCT 特性门 `-p aether-app -p aether-kernel -p aether-kernel-occt --features occt` → ****230 passed / 0 failed**（exit 0）**。
 所有证据日志：`suite_merged_default_tests.txt`、`suite_merged_occt_wp_d1.txt`、`suite_merged_occt_gate.txt`。
 
+**第二次合并（master `7d0ed2d`，Lead 主树合并冲突后要求）：** merge 提交 `4653707`；唯一冲突 `crates/aether-kernel/src/tessellator.rs`（3 处：contracts 导入、`HybridGeometryKernel` 字段、`new()` 初始化）。解决方式=两侧全保留：master 的 D17 `representation_honesty`/`write_step_with_honesty` 与 S2/S6 守卫全部原样，WP-D1 的 `mass_density_kg_m3` 字段/初始化、`MaterialDensitySource`/`DEFAULT_MATERIAL_DENSITY_KG_M3` 导入与快照质量字段并存；`git diff master...HEAD -- crates/aether-kernel/src/tessellator.rs` 只剩 WP-D1 新增。合并树复跑：`cargo test -j 1 -p aether-app -p aether-mcp -p aether-kernel` = **153 passed / 0 failed**；OCCT wp_d1 = **6 passed / 0 failed**；`cargo fmt --all -- --check` exit 0。日志：`suite_merge2_default_tests.txt`、`suite_merge2_occt_wp_d1.txt`。
+
 ### 非阻塞项处理（N1–N7）
 - **N1（red 后改语义）**：已在 §3/§5 与 `proven_red.json#test_rename_note` 明确：t（refusal）→ 新（disclosure）的改名理由与基线 red 仍只覆盖其前身；最终第 3 条测试没有独立基线 red（语义随 Lead B1 裁决变化）。
 - **N2（OCCT 并行 flake）**：新测试二进制的两条 OCCT 测试已加既有约定的 `occt_lock()`；`inertia_world_origin_consistent` 与负向对照都串行。
