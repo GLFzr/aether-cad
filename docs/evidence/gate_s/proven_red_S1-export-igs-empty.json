@@ -1,0 +1,53 @@
+{
+ "case_id": "S1-export-igs-empty",
+ "commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
+ "commit_input": "0f8e5cc",
+ "build": "default",
+ "head": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
+ "started_at": "2026-12-06T00:30:30+0800",
+ "cargo_log": "target/proven_red/build_0f8e5ccd_default.log",
+ "binary_source": "current target (commit == HEAD, product sources clean)",
+ "build_secs": 0,
+ "binary": {
+  "path": "G:\\newcad\\target\\debug\\aether-app.exe",
+  "sha256": "d2dab72c55fabafb260f90676f09e031ac5761a9c909cd6bd5f006f3fff996b8",
+  "bytes": 6723072
+ },
+ "verdict": "lie",
+ "proven_red": true,
+ "output_summary": "[LIE] S1-export-igs-empty @ 0f8e5ccdecff (default): product returned success but 1 assertion(s) failed: channel_available | channel_available: observed={\"http\": 200, \"bytes\": 0} expected=\"bytes > 0 for 2xx\" || steps: evaluate http=200 bytes=82306 snaps=2 -> export:igs http=200 bytes=0",
+ "total_secs": 0.067,
+ "elapsed_secs": 0.5,
+ "assertions": [
+  {
+   "ok": false,
+   "observed": {
+    "http": 200,
+    "bytes": 0
+   },
+   "expected": "bytes > 0 for 2xx",
+   "detail": "2xx with an empty payload is a silent failure",
+   "absent": false,
+   "type": "channel_available"
+  }
+ ],
+ "steps": [
+  {
+   "op": "evaluate",
+   "http": 200,
+   "bytes": 82306,
+   "secs": 0.049,
+   "model": "docs/challenge_exam/models/probe_fillet.aether",
+   "label": null,
+   "error_text": "",
+   "snapshot_count": 2
+  },
+  {
+   "op": "export",
+   "kind": "igs",
+   "http": 200,
+   "bytes": 0,
+   "secs": 0.016
+  }
+ ]
+}

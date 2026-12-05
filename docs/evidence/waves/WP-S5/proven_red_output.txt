@@ -1,0 +1,28 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S5\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.88s
+     Running tests\wp_s5_draft_angle.rs (G:/newcad/target/wt/WP-S5\debug\deps\wp_s5_draft_angle-11aac1c451040fca.exe)
+
+running 3 tests
+WP-S5 draft=2 deg: measured_wall_draft_deg=[1.4145007934175595, 1.4145007934175595, 1.4145007934175595, 1.4145007934175595], volume_mm3=388989.900868151, closed_form_volume=384488.897085696, rel_error=1.171e-2
+WP-S5 draft=1.5 deg: measured_wall_draft_deg=[1.0607813409199167, 1.0607813409199167, 1.0607813409199167, 1.0607813409199167], volume_mm3=391724.832653100, closed_form_volume=388330.619041937, rel_error=8.741e-3
+
+thread 'draft_2_measured_2' (75600) panicked at crates\aether-kernel\tests\wp_s5_draft_angle.rs:94:9:
+wall 0: measured draft 1.414501 deg, requested 2 deg (tolerance 0.01 deg); the bisector-inset defect measures 1.414501 deg
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'draft_1p5_measured_1p5' (54076) panicked at crates\aether-kernel\tests\wp_s5_draft_angle.rs:94:9:
+wall 0: measured draft 1.060781 deg, requested 1.5 deg (tolerance 0.01 deg); the bisector-inset defect measures 1.060781 deg
+WP-S5 draft=0 deg: volume_mm3=400000.000000000, measured_wall_draft_deg=[0.0, 0.0, 0.0, 0.0]
+test draft_zero_keeps_the_straight_prism ... ok
+test draft_2_measured_2 ... FAILED
+test draft_1p5_measured_1p5 ... FAILED
+
+failures:
+
+failures:
+    draft_1p5_measured_1p5
+    draft_2_measured_2
+
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-kernel --test wp_s5_draft_angle`

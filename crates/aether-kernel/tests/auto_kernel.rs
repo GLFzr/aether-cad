@@ -522,10 +522,13 @@ fn draft_extrude_never_silently_loses_draft() {
          drafted {drafted_volume}, straight {straight_volume}"
     );
 
-    // Closed-form volume of the tapered prism: every corner moves inward by
-    // `inset = distance * tan(draft) / sqrt(2)` along each axis, so the cross-section at parameter
-    // s is (100 - 2*inset*s) x (80 - 2*inset*s) and V = h * (A0 - 180*inset + 4*inset^2/3).
-    let inset = 50.0 * 1.5_f64.to_radians().tan() / std::f64::consts::SQRT_2;
+    // Closed-form volume of the tapered prism: each *face* moves inward by
+    // `inset = distance * tan(draft)` (WP-S5/A01 fix — the previous expectation encoded the
+    // bisector-inset defect `inset = distance * tan(draft) / sqrt(2)`, which under-inset every face
+    // of a 90 deg corner by sqrt(2) and measured 1.0607 deg for a requested 1.5 deg), so the
+    // cross-section at parameter s is (100 - 2*inset*s) x (80 - 2*inset*s) and
+    // V = h * (A0 - 180*inset + 4*inset^2/3).
+    let inset = 50.0 * 1.5_f64.to_radians().tan();
     let expected = 50.0 * (8000.0 - 180.0 * inset + 4.0 * inset * inset / 3.0);
     assert_rel(drafted_volume, expected, 1e-9, "closed-form draft-extrusion volume");
 
