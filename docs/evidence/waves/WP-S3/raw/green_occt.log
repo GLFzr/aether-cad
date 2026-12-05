@@ -1,0 +1,12 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S3\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.44s
+     Running tests\wp_s3_convexity.rs (G:/newcad/target/wt/WP-S3\debug\deps\wp_s3_convexity-b3ec98af0206e4e4.exe)
+
+running 2 tests
+[WP-S3] analytic box+hole: 15 edges, convex 14, concave 0, smooth 1 (expected 14 / 0 / 1)
+test box_with_hole_convex_edge_count_matches_analytic ... ok
+[WP-S3] two-backend agreement: analytic 15 edges (convex 14), occt 15 edges (convex 14); seam SmoothTangent in both
+test two_backends_convexity_agree ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

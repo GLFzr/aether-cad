@@ -1,0 +1,45 @@
+{
+  "wp": "WP-S3",
+  "title": "凸性标签（A02/M24 的假阳性部分）",
+  "baseline_commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
+  "baseline_commit_short": "0f8e5cc",
+  "baseline_note": "These runs were made with the product code at 0f8e5cc (unmodified). The only working-tree addition at that moment was the new regression test file crates/aether-kernel/tests/wp_s3_convexity.rs; no product source file had been changed yet. Raw logs are kept next to this file under raw/.",
+  "environment": {
+    "cargo_target_dir": "G:/newcad/target/wt/WP-S3",
+    "cargo_jobs": 1,
+    "occt_root": "G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD",
+    "os": "Windows, MSYS2/Git Bash, rust toolchain from C:/Users/zsfzr/.cargo/bin"
+  },
+  "proven_red": [
+    {
+      "test": "box_with_hole_convex_edge_count_matches_analytic",
+      "build": "default (analytic backend, no features)",
+      "command": "cargo test -j 1 -p aether-kernel --test wp_s3_convexity -- --nocapture",
+      "exit_code": 101,
+      "test_result": "FAILED. 0 passed; 1 failed",
+      "panic_site": "crates/aether-kernel/tests/wp_s3_convexity.rs:93",
+      "output_summary": "assertion failed: [analytic] expected 12 convex box edges + 2 convex hole rims = 14 convex edges, got 9. Edge dump (edge_id, length_mm, dihedral_deg, label): [(1,75.398,270.0,Convex),(2,75.398,270.0,Convex),(3,50.0,180.0,SmoothTangent),(4,100.0,270.0,Convex),(5,50.0,270.0,Convex),(6,100.0,270.0,Convex),(7,50.0,90.0,Concave),(8,80.0,270.0,Convex),(9,50.0,90.0,Concave),(10,80.0,90.0,Concave),(11,80.0,270.0,Convex),(12,100.0,90.0,Concave),(13,100.0,270.0,Convex),(14,80.0,90.0,Concave),(15,50.0,270.0,Convex)] -> 5 of the 12 box edges are mislabelled Concave/90 deg (ids 7,9,10,12,14), so only 7 box edges + the 2 rims are Convex.",
+      "raw_log": "docs/evidence/waves/WP-S3/raw/proven_red_default.log"
+    },
+    {
+      "test": "two_backends_convexity_agree",
+      "build": "occt feature enabled (occt backend available, same analytic box+hole path)",
+      "command": "cargo test -j 1 -p aether-kernel --features occt --test wp_s3_convexity -- --nocapture",
+      "exit_code": 101,
+      "test_result": "FAILED. 0 passed; 2 failed",
+      "panic_site": "crates/aether-kernel/tests/wp_s3_convexity.rs:93",
+      "output_summary": "Both tests ran and both failed. two_backends_convexity_agree fails on its analytic-side pre-check with the same 9-vs-14 classification dump shown above; the OCCT backend's independent two-sided contains probe classifies the same fixture as 14 Convex / 0 Concave / 1 SmoothTangent (see raw/occt_probe_reference.log), so before the fix the two backends disagree by 5 edges.",
+      "raw_log": "docs/evidence/waves/WP-S3/raw/proven_red_occt.log"
+    }
+  ],
+  "reference_evidence_for_expected_values": {
+    "why_not_hardcoded_12": "The old audit requirement said edges(convex) on box+hole should select 12 edges, and audit E45 additionally claimed the 2 hole rim circles are concave. Both are wrong: the material wedge at a hole rim is one quadrant (the plate material is 'below the top face AND outside the bore'), i.e. a 90 deg material angle / 270 deg exterior dihedral, exactly like a box edge (this is also why countersinking/deburring a hole entry removes material). Expected convex = 12 box outer edges + 2 rim circles = 14, concave = 0, and the cylindrical seam is explicitly SmoothTangent (1).",
+    "independent_backend_check": "crates/aether-kernel-occt/tests/wp_s3_occt_explore.rs (scratch, not committed) built the same box 100x80x50 + r=12 through bore on the OCCT kernel. edge_metadata returned 15 edges: 14 Convex (12 box lines + 2 rim circles of length 75.39041 ~ chord of 2*pi*12) + 1 SmoothTangent seam (length 50); convex selector ids = all 14; concave selector ids = []. Raw log: docs/evidence/waves/WP-S3/raw/occt_probe_reference.log",
+    "root_cause": "crates/aether-kernel/src/exact_tessellator.rs:1595-1618 (lines at 0f8e5cc): the exact-B-Rep -> BRepSolid conversion feeds the exact curve's parameter tangent d0 into n1.cross(t) without orienting it by the adjacent face's loop direction. The sign of the exterior dihedral flips whenever the edge's curve is parameterised opposite to face 1's traversal. brep.rs:849-865 has the same formula but uses the first adjacent polygon's own boundary direction (a1 -> b1), which already carries the correct orientation, so the BSP fallback path was not affected.",
+    "fix": "Orient that tangent with TopoOrientedCoEdge::orientation (exact_brep.rs:838) before the cross product: t_f1 = if orientation { +d0 } else { -d0 }. 3 edited sites in exact_tessellator.rs (edge->faces map carries orientation, push it, use it) plus a comment-only clarification in brep.rs (formula unchanged)."
+  },
+  "expected_after_fix": {
+    "box_with_hole_convex_edge_count_matches_analytic": "15 edges = 12 convex box edges + 2 convex hole rims + 1 SmoothTangent seam; convex 14 / concave 0 / smooth 1; edges(convex) selects 14 ids, edges(concave) selects none",
+    "two_backends_convexity_agree": "analytic and occt both report 15 edges with 14 Convex / 0 Concave / 1 SmoothTangent and both resolve edges(convex) to 14 edges"
+  }
+}

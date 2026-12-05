@@ -147,7 +147,7 @@
       "parts": {
         "01_Chassis_Monocoque.stp": {
           "is_watertight": true,
-          "volume_mm3": 257327600.00000015
+          "volume_mm3": 257147233.33333346
         },
         "02_Front_Bumper_Apron.stp": {
           "is_watertight": true,
@@ -227,7 +227,7 @@
         },
         "21_Brake_Caliper_6Piston.stp": {
           "is_watertight": true,
-          "volume_mm3": 732842.6184250963
+          "volume_mm3": 727848.7890443214
         },
         "22_Flat6_Boxer_Engine.stp": {
           "is_watertight": true,

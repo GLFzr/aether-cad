@@ -1,0 +1,59 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling syn v2.0.119
+   Compiling syn v3.0.10
+   Compiling bytemuck_derive v1.12.1
+   Compiling bytemuck v1.25.2
+   Compiling foldhash v0.2.0
+   Compiling hashbrown v0.17.2
+   Compiling serde_derive v1.0.229
+   Compiling thiserror-impl v2.0.21
+   Compiling windows-interface v0.59.3
+   Compiling windows-implement v0.60.2
+   Compiling windows-core v0.62.2
+   Compiling thiserror v2.0.21
+   Compiling serde v1.0.229
+   Compiling indexmap v2.14.2
+   Compiling safe_arch v0.7.4
+   Compiling zerocopy-derive v0.8.66
+   Compiling zerocopy v0.8.66
+   Compiling wide v0.7.33
+   Compiling naga-types v30.0.2
+   Compiling num-complex v0.4.6
+   Compiling windows-future v0.3.2
+   Compiling simba v0.9.1
+   Compiling half v2.7.1
+   Compiling windows-numerics v0.3.1
+   Compiling windows-collections v0.3.2
+   Compiling nalgebra-macros v0.2.2
+   Compiling naga v30.0.2
+   Compiling nalgebra v0.33.3
+   Compiling wgpu-types v30.0.2
+   Compiling hashbrown v0.16.1
+   Compiling windows v0.62.2
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-S3\crates\aether-contracts)
+   Compiling gpu-allocator v0.28.0
+   Compiling wgpu-naga-bridge v30.0.2
+   Compiling wgpu-hal v30.0.2
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-S3\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S3\crates\aether-kernel)
+   Compiling wgpu-core-deps-windows-linux-android v30.0.2
+   Compiling thiserror-impl v1.0.69
+   Compiling thiserror v1.0.69
+   Compiling wgpu-core v30.0.2
+   Compiling naga v0.19.2
+   Compiling wgpu v30.0.2
+   Compiling aether-render v0.1.0 (G:\newcad\.worktrees\WP-S3\crates\aether-render)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-S3\crates\aether-assembly)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-S3\crates\aether-decompiler)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S3\crates\aether-lang)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-S3\crates\aether-mcp)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-S3\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 46s
+     Running tests\spec_parameterization_eval.rs (G:/newcad/target/wt/WP-S3\debug\deps\spec_parameterization_eval-998235e6f7f07a89.exe)
+
+running 1 test
+test default_specs_reproduce_the_recorded_baseline_assemblies ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 51.87s
+
