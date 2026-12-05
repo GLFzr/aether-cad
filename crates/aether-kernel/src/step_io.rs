@@ -756,7 +756,11 @@ impl StepPart21Writer {
             .collect();
 
         let mut face_step_ids = Vec::new();
+        // One entity range per `BRepFace` so the S11 body partition below can slice triangles per
+        // body; triangle order inside `face_step_ids` is unchanged from the single-shell writer.
+        let mut face_entity_ranges: Vec<std::ops::Range<usize>> = Vec::with_capacity(solid.faces.len());
         for f in &solid.faces {
+            let first_entity = face_step_ids.len();
             for tri in &f.triangles {
                 let [a, b, c] = *tri;
                 if a == b || b == c || c == a {
@@ -781,23 +785,49 @@ impl StepPart21Writer {
                 ));
                 face_step_ids.push(format!("#{}", fs_id));
             }
+            face_entity_ranges.push(first_entity..face_step_ids.len());
         }
 
-        let shell_id = self.push_entity(format!("CLOSED_SHELL('',({}))", face_step_ids.join(",")));
-        let fbrep_id = self.push_entity(format!("FACETED_BREP('{}',#{})", solid.name, shell_id));
+        // S11: a faceted mesh can carry several disjoint bodies too (a boolean whose exact coalesce
+        // failed keeps the mesh). A CLOSED_SHELL must be connected, so emit one FACETED_BREP per
+        // connected body. A single-body mesh yields one partition and byte-identical output.
+        let bodies = crate::brep::partition_faceted_brep_bodies(solid);
+        let mut fbrep_ids: Vec<u32> = Vec::with_capacity(bodies.len().max(1));
+        for (body_index, body) in bodies.iter().enumerate() {
+            let body_entity_refs: Vec<&str> = body
+                .iter()
+                .flat_map(|&face_position| {
+                    let range = &face_entity_ranges[face_position];
+                    face_step_ids[range.start..range.end].iter().map(String::as_str)
+                })
+                .collect();
+            let shell_id = self.push_entity(format!("CLOSED_SHELL('',({}))", body_entity_refs.join(",")));
+            let body_name = if body_index == 0 {
+                solid.name.clone()
+            } else {
+                format!("{}#{}", solid.name, body_index + 1)
+            };
+            fbrep_ids.push(self.push_entity(format!("FACETED_BREP('{}',#{})", body_name, shell_id)));
+        }
         let world_ax = self.write_axis2_placement_3d(
             "WorldOrigin",
             &Axis2Placement3D::new(Point3::origin(), Vector3::z(), Vector3::x()),
         );
+        let mut shape_items: Vec<String> = fbrep_ids.iter().map(|id| format!("#{}", id)).collect();
+        shape_items.push(format!("#{}", world_ax));
         let shape_rep = self.push_entity(format!(
-            "FACETED_BREP_SHAPE_REPRESENTATION('{}',(#{},#{}),#{})",
-            solid.name, fbrep_id, world_ax, geom_ctx
+            "FACETED_BREP_SHAPE_REPRESENTATION('{}',({}),#{})",
+            solid.name,
+            shape_items.join(","),
+            geom_ctx
         ));
         self.push_entity(format!("SHAPE_DEFINITION_REPRESENTATION(#{},#{})", pds, shape_rep));
         if let Some(col) = rgb {
-            self.write_rgb_style(fbrep_id, geom_ctx, col);
+            for &fbrep_id in &fbrep_ids {
+                self.write_rgb_style(fbrep_id, geom_ctx, col);
+            }
         }
-        (pd, shape_rep, fbrep_id)
+        (pd, shape_rep, fbrep_ids.first().copied().unwrap_or(0))
     }
 
     fn write_exact_shape_into_context(
@@ -873,7 +903,7 @@ impl StepPart21Writer {
             edge_step_map.insert(eid, ec_id);
         }
 
-        let mut face_step_ids = Vec::with_capacity(solid.faces.len());
+        let mut face_step_ids: BTreeMap<u32, String> = BTreeMap::new();
         for (&fid, face) in &solid.faces {
             let surf_id = face_surf_map[&fid];
             let mut bound_ids = Vec::with_capacity(face.bounds.len());
@@ -902,24 +932,46 @@ impl StepPart21Writer {
                 surf_id,
                 face_sense
             ));
-            face_step_ids.push(format!("#{}", af_id));
+            face_step_ids.insert(fid, format!("#{}", af_id));
         }
 
-        let shell_id = self.push_entity(format!("CLOSED_SHELL('',({}))", face_step_ids.join(",")));
-        let brep_id = self.push_entity(format!("MANIFOLD_SOLID_BREP('{}',#{})", solid.name, shell_id));
+        // S11: a solid may carry several disjoint bodies (the union of two disjoint `let` solids
+        // is the canonical case). ISO 10303-21 has no "shell with two disconnected pieces": each
+        // connected body needs its own CLOSED_SHELL inside its own MANIFOLD_SOLID_BREP. A
+        // single-body solid yields exactly one partition, so its bytes are unchanged.
+        let shells = crate::brep::partition_exact_brep_shells(solid);
+        let mut brep_ids: Vec<u32> = Vec::with_capacity(shells.len().max(1));
+        for (body_index, shell) in shells.iter().enumerate() {
+            let shell_face_refs: Vec<&str> = shell.face_ids.iter().map(|fid| face_step_ids[fid].as_str()).collect();
+            let shell_id = self.push_entity(format!("CLOSED_SHELL('',({}))", shell_face_refs.join(",")));
+            // The first body keeps the part name so a single-body file stays byte-identical; the
+            // remaining bodies get a stable, human-readable suffix instead of an anonymous list.
+            let body_name = if body_index == 0 {
+                solid.name.clone()
+            } else {
+                format!("{}#{}", solid.name, body_index + 1)
+            };
+            brep_ids.push(self.push_entity(format!("MANIFOLD_SOLID_BREP('{}',#{})", body_name, shell_id)));
+        }
         let world_ax = self.write_axis2_placement_3d(
             "WorldOrigin",
             &Axis2Placement3D::new(Point3::origin(), Vector3::z(), Vector3::x()),
         );
+        let mut shape_items: Vec<String> = brep_ids.iter().map(|id| format!("#{}", id)).collect();
+        shape_items.push(format!("#{}", world_ax));
         let shape_rep = self.push_entity(format!(
-            "ADVANCED_BREP_SHAPE_REPRESENTATION('{}',(#{},#{}),#{})",
-            solid.name, brep_id, world_ax, geom_ctx
+            "ADVANCED_BREP_SHAPE_REPRESENTATION('{}',({}),#{})",
+            solid.name,
+            shape_items.join(","),
+            geom_ctx
         ));
         self.push_entity(format!("SHAPE_DEFINITION_REPRESENTATION(#{},#{})", pds, shape_rep));
         if let Some(col) = rgb.or_else(|| solid.faces.values().find_map(|f| f.rgb_color)) {
-            self.write_rgb_style(brep_id, geom_ctx, col);
+            for &brep_id in &brep_ids {
+                self.write_rgb_style(brep_id, geom_ctx, col);
+            }
         }
-        (pd, pds, shape_rep, brep_id)
+        (pd, pds, shape_rep, brep_ids.first().copied().unwrap_or(0))
     }
 
     /// Compile a multi-part hierarchical AP242 STEP assembly (`NEXT_ASSEMBLY_USAGE_OCCURRENCE`
