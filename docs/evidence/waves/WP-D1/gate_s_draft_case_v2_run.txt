@@ -1,0 +1,6 @@
+[occt] WP-D1-inertia-closed-form-occt                 PASS       0.05s all assertions hold
+wrote ../newcad/.worktrees/WP-D1/docs/evidence/waves/WP-D1/gate_s_draft_case_v2_run.json
+
+Gate-S fast: total=1 pass=1 refused=0 LIE=0 unknown=0  (S-class LIE=0)  1.2s
+ratios: fixed=pass/total=1.0  resolved=(pass+refused_non_M)/total=1.0  M-class capability refusals listed separately: 0
+declared-but-unused assertion types: http, error_empty, volume_expect, bbox_tol_mm, representation, schema, export_bytes_gt, roundtrip_rel_tol, shell_count_equals_solids, no_stale_state, status_on_failure, elapsed_lt_s, degraded, error_text, angle, edge_count, mass, bom_rows, interference_volume, min_distance, drawing_dim_count, handle_count, channel_available, watertight, violation_count, audit_issue_count, face_id_stable, step_contains, mcp_supported, repo_check, volume_upper_bound, volume_lower_bound, cli_ok, empty_result_not_exportable

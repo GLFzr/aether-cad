@@ -12,8 +12,8 @@
 //!   ([`DecompileError::Unverifiable`]) when the volumes cannot support a verdict;
 //! * [`decompile_snapshot`] — the checked decompilation entry point. Unlike the legacy
 //!   [`crate::codegen::generate_aether_dsl`] string function it refuses to emit a module whose
-//!   generated parameter names collide (duplicate parameter names are silently overwritten by the
-//!   evaluator's parameter map, turning a decompiled part into a different solid);
+//!   generated parameter names collide (the `.aether` evaluator requires unique parameter names
+//!   and rejects duplicates, so the emitted module would be invalid);
 //! * [`decompile_snapshot_verified`] — the fully honest round trip: decompile, re-evaluate the
 //!   emitted DSL through a caller-supplied reconstruction, and return the result tagged with
 //!   `lossy` plus the measured error.
@@ -49,9 +49,11 @@ pub const LOSSY_VOLUME_ERROR_THRESHOLD_PERCENT: f64 = 0.1;
 pub enum DecompileError {
     /// Two generated `.aether` parameters would be declared under the same name.
     ///
-    /// The evaluator builds its parameter environment with `HashMap::insert`, so a duplicate
-    /// declaration silently overwrites the earlier value: the decompiled module then rebuilds a
-    /// *different* solid without any diagnostic. Refusing is the only honest option.
+    /// The `.aether` evaluator requires unique parameter names and rejects duplicates
+    /// ("Duplicate parameter ...: parameter names must be unique"), so emitting the module would
+    /// produce an artifact that cannot be evaluated; under the older lenient evaluator the same
+    /// duplicate silently overwrote the earlier value and rebuilt a *different* solid. Either way
+    /// the module is not a sound reconstruction, so it is refused instead of emitted.
     DuplicateParameter { name: String, occurrences: usize },
     /// The emitted DSL could not be re-evaluated, so the round trip cannot be verified.
     ///
@@ -65,9 +67,9 @@ impl fmt::Display for DecompileError {
         match self {
             Self::DuplicateParameter { name, occurrences } => write!(
                 f,
-                "duplicate parameter name `{name}` generated {occurrences} times: the .aether \
-                 evaluator silently keeps only the last declaration, so the decompiled model would \
-                 rebuild a different solid; refusing to return a lossy-by-construction module"
+                "duplicate parameter name `{name}` generated {occurrences} times: the .aether evaluator \
+                 requires unique parameter names (a duplicate declaration makes the module invalid), so the \
+                 decompiled model cannot be emitted; refusing to return an invalid module"
             ),
             Self::Unverifiable { reason } => write!(
                 f,
@@ -186,7 +188,7 @@ pub struct VerifiedDecompilation {
 /// Checked decompilation of one evaluated snapshot.
 ///
 /// Unlike [`crate::codegen::generate_aether_dsl`], this entry point refuses duplicate parameter
-/// names instead of emitting a module the evaluator would silently mis-read.
+/// names instead of emitting an invalid module the evaluator would reject.
 pub fn decompile_snapshot(
     part_name: &str,
     snapshot: &ConstructiveStepSnapshot,

@@ -1,3 +1,9 @@
+    Checking aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-contracts)
+    Checking aether-math v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-math)
+    Checking aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-kernel)
+    Checking aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-lang)
     Checking aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-decompiler)
+    Checking aether-render v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-render)
+    Checking aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-assembly)
     Checking aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-mcp)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.53s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 8.25s

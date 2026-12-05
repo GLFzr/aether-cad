@@ -6,8 +6,8 @@
 //! * `decompile_reports_lossy_with_error` — a round trip whose re-evaluated volume error exceeds
 //!   the 0.1 % threshold must be returned with `lossy: true` *and* the actual error in mm³ and %;
 //! * `duplicate_param_name_is_error` — a generated module whose parameter names collide must be
-//!   refused with an error that names the offending parameter, instead of silently emitting a
-//!   module the evaluator would mis-read;
+//!   refused with an error that names the offending parameter, instead of emitting a module the
+//!   evaluator rejects as invalid (unique parameter names are required, WP-S6);
 //! * `faithful_reconstruction_is_not_lossy` — the normal path stays honest: an exact round trip is
 //!   reported as exact, and valid parameters still succeed.
 //!
@@ -160,8 +160,8 @@ fn decompile_reports_lossy_with_error() {
 fn duplicate_param_name_is_error() {
     // Root cause, constructed directly: a recognised circular hole pattern and a standalone
     // through hole both allocate the `hole_diam_<index>` family, and the two independent counters
-    // collide at index 1. The evaluator would keep only the last `param hole_diam_1 = ...;`
-    // declaration, silently changing the rebuilt solid.
+    // collide at index 1. The evaluator requires unique parameter names (WP-S6) and rejects a
+    // duplicate declaration as invalid, so the module must not be emitted at all.
     let colliding_features = vec![
         RecognizedFeature::CircularHolePattern {
             count: 4,

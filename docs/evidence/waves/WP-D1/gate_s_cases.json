@@ -1,0 +1,117 @@
+{
+  "note": "WP-D1 (M07) Gate-S cases. tools/gate_s/** is gate-build's write scope, so these cases are delivered here for import instead of being appended to tools/gate_s/cases/*.json. Schema follows tools/gate_s/model.py (case: id/corpus/class/build/mode/kind/steps/expect/register_ids/title/oracle). All assertions are evaluated against the shipped product surfaces (POST /api/evaluate, POST /api/mcp) by tools/gate_s/driver.py.",
+  "wp": "WP-D1",
+  "register": ["M07"],
+  "cases": [
+    {
+      "id": "WP-D1-mass-default-oracle",
+      "corpus": "B",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "evaluate",
+      "steps": [
+        {
+          "op": "evaluate",
+          "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);"
+        }
+      ],
+      "expect": {
+        "mass": {
+          "expect": 3.14,
+          "rel_tol": 1e-09
+        }
+      },
+      "register_ids": ["M07"],
+      "title": "Mass of the 100x80x50 box at the documented default material (structural steel)",
+      "oracle": "M07 / Gate-S B-H-mass: 400,000 mm^3 x 7850 kg/m^3 x 1e-9 = 3.14 kg. With no material assigned the product uses its documented default material (structural steel) and labels the snapshot density_source=AssumedDefault; mass is exact to floating-point (1e-9 relative)."
+    },
+    {
+      "id": "WP-D1-mass-explicit-density",
+      "corpus": "B",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {
+          "op": "mcp",
+          "name": "aether_apply_code_patch",
+          "arguments": {
+            "source_code": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+            "density_kg_m3": 2700.0
+          }
+        },
+        {
+          "op": "evaluate",
+          "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);"
+        }
+      ],
+      "expect": {
+        "mass": {
+          "expect": 1.08,
+          "rel_tol": 1e-09
+        }
+      },
+      "register_ids": ["M07"],
+      "title": "Explicit material density reaches the snapshot mass (aluminium 2700 kg/m^3 -> 1.08 kg)",
+      "oracle": "M07: an explicitly assigned density must override the default: 400,000 mm^3 x 2700 kg/m^3 x 1e-9 = 1.08 kg, and /api/evaluate snapshots must carry it (density_source=Assigned)."
+    },
+    {
+      "id": "WP-D1-inertia-occt",
+      "corpus": "B",
+      "class": "M",
+      "build": "occt",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {
+          "op": "mcp",
+          "name": "aether_apply_code_patch",
+          "arguments": {
+            "source_code": "let body = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)\n    |> fillet(target = edges(convex && axis_max(+Z)), radius = 2.0mm);",
+            "density_kg_m3": 7850.0
+          }
+        },
+        {
+          "op": "evaluate",
+          "source": "let body = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)\n    |> fillet(target = edges(convex && axis_max(+Z)), radius = 2.0mm);"
+        }
+      ],
+      "expect": {
+        "inertia": {}
+      },
+      "register_ids": ["M07"],
+      "title": "OCCT-owned body carries a real world-origin inertia tensor in the snapshot payload",
+      "oracle": "M07 / WP-D1 inertia_world_origin_consistent: the fillet routes the final handle to OCCT (contract D16 #11); the snapshot then carries inertia_world_origin_kg_m2 as a 3x3 kg*m^2 tensor (B-Rep integration). On the analytic backend the key is present but null with an explicit reason."
+    },
+    {
+      "id": "WP-D1-default-material-disclosed",
+      "corpus": "B",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {
+          "op": "evaluate",
+          "source": "let b = box(dx = 10mm, dy = 10mm, dz = 10mm);"
+        },
+        {
+          "op": "mcp",
+          "name": "aether_mass_properties",
+          "arguments": {}
+        }
+      ],
+      "expect": {
+        "mass": {
+          "expect": 0.00785,
+          "rel_tol": 1e-09
+        }
+      },
+      "register_ids": ["M07"],
+      "title": "A 10 mm cube reports 7.85 g at the documented default material, with density provenance",
+      "oracle": "M07 / D17: 1,000 mm^3 x 7850 kg/m^3 x 1e-9 = 0.00785 kg. The tool payload states density_source=assumed_default and a non-empty density_note, so the assumption is disclosed instead of being presented as a measurement."
+    }
+  ]
+}

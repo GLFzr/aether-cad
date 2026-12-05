@@ -12,9 +12,11 @@ pub struct GeneratedModule {
 /// Emit parametric `.aether` DSL source code from AAG-recognized mechanical features.
 ///
 /// Legacy unchecked entry point: it keeps the historical behaviour of returning a string even
-/// when the generated parameter names collide. Callers that can propagate errors must use
-/// [`try_generate_module`] (or the honesty surface in [`crate::honesty`]), which refuses duplicate
-/// parameter names instead of emitting a module the evaluator would silently mis-read.
+/// when the generated parameter names collide. Such output is no longer evaluable — the `.aether`
+/// evaluator requires unique parameter names and rejects duplicates (WP-S6) — so callers that can
+/// propagate errors must use [`try_generate_module`] (or the honesty surface in
+/// [`crate::honesty`]), which refuses duplicate parameter names instead of emitting an invalid
+/// module.
 pub fn generate_aether_dsl(part_name: &str, features: &[RecognizedFeature]) -> String {
     finish(&build_module(part_name, features))
 }
