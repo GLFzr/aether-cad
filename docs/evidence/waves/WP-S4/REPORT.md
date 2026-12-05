@@ -42,10 +42,10 @@
 | 2 | `chamfer_volume_change_sign_is_correct` 绿 | 基线（最小复现，200×150×25 板 + 2×Ø36 孔，2mm 倒角）：`Ok`，ΔV **+9.034315 mm³**；s02_bracket 模型基线 ΔV **+46.282602 mm³**。修复后：`Err: chamfer: a chamfer of convex edges may only remove material, but the result gained ... (register A03)`；无孔对照仍 `Ok` 且 ΔV = −200.000000（闭式） | 同上 | 通过 |
 | 3 | `invariant_does_not_kill_concave_fillet` 绿 | 凹选择 + 审计合法 gain **+42.920367320510 mm³**：检查器 `Ok`、`all_selected_edges_convex=false`、`volume_bounds=None`、禁用原因含 F07；同量加料的**凸**选择被 `Err`（激活对照）；真实 R2 凸圆角 `Ok` 且 volume bounds 生效。occt 端到端（`--features occt`）：L 形件凹圆角 R2 `Ok`，gain=+42.920367（见 §2.1） | 同上 + `--features occt` | 通过 |
 | 4 | 三条都有 proven-red（基线 master 红） | 基线 92af7b5：行为两条运行期 FAILED（见 §3），F07 保护条编译期 FAILED（`unresolved import aether_lang::evaluator::verify_bevel_result`，即不变量层不存在） | `docs/evidence/waves/WP-S4/raw/proven_red_*.txt` | 通过 |
-| 5 | `cargo test -j 1 -p aether-kernel -p aether-lang` 全绿 | **28 个 test target 全 `ok`、0 failed**（合并后重跑，含新增 3 条） | 见 `raw/after_fix_kernel_lang.txt` | 通过 |
-| 6 | 既有测试一个不少（默认套件） | `cargo test -j 1 --workspace --no-fail-fast`：**76 个 test target 全 ok、0 failed**（合并 master fe48a35 后重跑）；未删除/跳过/放宽任何测试（2 处期望值更新见 §4） | 见 `raw/after_fix_workspace_default.txt` | 通过 |
+| 5 | `cargo test -j 1 -p aether-kernel -p aether-lang` 全绿 | **28 个 test target 全 `ok`、0 failed**（最终合并树 master e306129 上重跑，含新增 3 条） | 见 `raw/after_fix_kernel_lang.txt` | 通过 |
+| 6 | 既有测试一个不少（默认套件） | `cargo test -j 1 --workspace --no-fail-fast`：**79 个 test target 全 ok、0 failed**（最终合并树 master e306129 上重跑）；未删除/跳过/放宽任何测试（2 处期望值更新见 §4） | 见 `raw/after_fix_workspace_default.txt` | 通过 |
 | 7 | `cargo fmt --all -- --check` | rc=0（合并树） | `raw/fmt_check.txt` | 通过 |
-| 8 | workspace clippy（`-D warnings`） | **外部红**：`crates/aether-mcp/src/tools.rs:3099`（master WP-S12 2c8b681 的 `manual_is_multiple_of`）；本 WP 改动隔离验证全绿（aether-lang / aether-app `--all-targets` rc=0；aether-mcp 在豁免该 master lint 后 rc=0） | `raw/clippy_workspace_external_failure.txt`、`raw/clippy_app.txt`、`raw/clippy_mcp_with_master_lint_allowed.txt` | 部分（非本 WP 引入，见 §5-6） |
+| 8 | workspace clippy（`cargo clippy -j 1 --workspace --all-targets -- -D warnings`） | **rc=0**（最终合并树 master e306129） | `raw/clippy_workspace.txt` | 通过 |
 
 ### 2.1 occt 构建（同一求值器层在 OCCT 后端的验证）
 
@@ -54,9 +54,9 @@
   的**真实凹 rolling-ball 圆角**：L 形件、`edges(concave && parallel(+Z))`、R2，实测 `gain = 50*(4−π)
   = 42.920367...`，容差 1e-6 相对；不变量层接受）与另外 3 条默认判据（同一测试二进制）。
 - 合并 master fe48a35 后重跑：`cargo test -j 1 -p aether-lang --features occt --test wp_s4_invariants`
-  → **4 passed; 0 failed**（`raw/occt_invariants.txt`）。
+  → **4 passed; 0 failed**（最终合并树；`raw/occt_invariants.txt`）。
 - Lead 门禁命令 `cargo test -j 1 -p aether-app -p aether-kernel -p aether-kernel-occt --features occt --no-fail-fast`：
-  **合并树 52 个 test target 全 ok、0 failed**（`raw/after_fix_occt_gate.txt`）。
+  **最终合并树 54 个 test target 全 ok、0 failed**（`raw/after_fix_occt_gate.txt`）。
 
 ### 2.2 fixed / resolved / not_covered
 
@@ -94,10 +94,10 @@
 | `docs/evidence/gate_s/case_change_records/WP-S4.json` | 新增 | Gate-S 用例/既有断言变更台账（不修改 `tools/gate_s/**`） |
 | `docs/evidence/baseline_changes/ledger.jsonl` | 追加 2 行 | 两处既有测试期望值变更的 ledger 记录（见上） |
 
-- **合并**：`git merge master` → `fe48a35`（WP-S7/WP-S12 已并入），合并冲突仅
-  `docs/evidence/baseline_changes/ledger.jsonl`（双方都追加行），按"两侧全保留 + 逐行 JSON 校验"解决；
+- **合并**：`git merge master` 两次：`fe48a35`（WP-S7/WP-S12，合并提交 d824594；冲突仅
+  `docs/evidence/baseline_changes/ledger.jsonl`（双方都追加行），按"两侧全保留 + 逐行 JSON 校验"解决）与 `e306129`（WP-K4，合并提交 cd6b88f；无冲突）；
   `crates/aether-mcp/src/server.rs` 的 WP-S12 IGES 断言与 WP-S4 自愈循环断言位于不同测试区，自动合并。
-  合并后重跑默认套件 / occt 套件 / clippy（见 §2）。
+  最终合并树上重跑默认套件 / kernel+lang / occt 套件 / occt 不变量 / fmt / clippy（见 §2）。
 - **没碰契约**：`aether-contracts`、`T15.0b_contract.md` 零改动。
 - **既有测试**：0 删除、0 skip/ignore、0 容差放宽；2 处期望值按新语义更新（加强），已在
   `REPORT` 本节 + `case_change_records/WP-S4.json` + `baseline_changes/ledger.jsonl` 三处登记。
@@ -133,9 +133,6 @@
 5. **A01 回归**：A01（拔模 √2）由 WP-S5 修复，其 `draft_1p5_measured_1p5` / `draft_2_measured_2`
    在本 WP 的 `-p aether-kernel` 套件中继续全绿（未新增 draft 不变量：本 WP 动作只要求去料特征；
    draft 的"请求值=实测值"由 WP-S5 的闭式解测试钉住）。
-6. **【外部阻塞，非本 WP 引入】workspace clippy 在合并树上红**：`cargo clippy -j 1 --workspace --all-targets -- -D warnings`
-   在 `crates/aether-mcp/src/tools.rs:3099`（`de_lines.len() % 2 != 0` → `manual_is_multiple_of`）失败；
-   该行由 **master 的 WP-S12 提交 2c8b681** 引入，本 WP 未改 `tools.rs`。证据与隔离：
-   `raw/clippy_workspace_external_failure.txt`（含失败行 blame）、`raw/clippy_app.txt`（`-p aether-app --all-targets`
-   rc=0）、`raw/clippy_mcp_with_master_lint_allowed.txt`（加 `-A clippy::manual_is_multiple_of` 后 aether-mcp 全绿，
-   证明 WP-S4 改动本身 clippy-clean）。`cargo fmt --all -- --check` rc=0（`raw/fmt_check.txt`）。
+6. **格式/静态检查**：最终合并树上 `cargo fmt --all -- --check` rc=0、workspace clippy `-D warnings` rc=0
+   （中途在 fe48a35 合并树上有一次 clippy 红来自 master 的 WP-S12 行 `crates/aether-mcp/src/tools.rs:3099`，
+   与 WP-S4 无关；master e306129 已修复，最终树全绿，历史隔离证据在 `raw/clippy_workspace_external_failure.txt`）。

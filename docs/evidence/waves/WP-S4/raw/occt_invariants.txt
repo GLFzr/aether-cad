@@ -1,7 +1,7 @@
    Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-S4\crates\aether-kernel-occt)
    Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S4\crates\aether-kernel)
    Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S4\crates\aether-lang)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 59.55s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 44.19s
      Running tests\wp_s4_invariants.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_s4_invariants-f96677df4e71de67.exe)
 
 running 4 tests
@@ -10,5 +10,5 @@ test chamfer_volume_change_sign_is_correct ... ok
 test invariant_does_not_kill_concave_fillet_occt_end_to_end ... ok
 test R40_fillet_is_error_not_silent_shrink ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
 
