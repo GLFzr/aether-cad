@@ -179,10 +179,20 @@ bbox 三轴全部伸出盒外（最多约 24 mm），且单壳水密代理为 `f
 
 ### 5.2 已知限制（诚实登记）
 
-- 不变量 1 的语义前提是「选择器选的是凸边」（DSL 默认 `edges(convex)`，也是 Phase 15A 产品路径
-  唯一会走到的形态）。**对凹边做圆角会合法地增加材料**，这条不变量会误拒；本阶段没有这样的产品
-  路径（`grep` 全仓 `apply_fillet` 的调用点均选凸边；`tests/selector.rs` 的凹边圆角测试直接调
-  `Solid::fillet_edges`，不经过 `apply_fillet`），已在 `features.rs` 的函数文档里显式写明该前提。
+- 不变量 1 的语义前提是「选择器选的是凸边」。**对凹边做圆角会合法地增加材料**，这条不变量会误拒。
+  > **⚠️ 勘误（2026-12-05，T3b 独立审查 + Lead 复核）**：本段原称"本阶段没有这样的产品路径
+  > （`grep` 全仓 `apply_fillet` 的调用点均选凸边）"——**这个论据是错的**。DSL 确实支持
+  > `target = edges(concave)`（`crates/aether-lang/src/parser.rs:688`、`evaluator.rs:768/775`），
+  > 且 `dfm.rs` 的自动修复片段推荐的正是凹边圆角。审查者用 A/B 受控实验证明：当前实现把
+  > L 形体的合法凹圆角从 `Ok gain=42.9203673`（解析闭式 `50*(4−π)`，相对差 8e-13）变成了
+  > `Err: invalid fillet result: 225042.920367 vs 225000` —— 属于**能力静默退化**。
+  >
+  > **修复**（Lead 于 T11 期间实施，`features.rs`）：新增 `selection_is_all_convex()`，
+  > 用 T4 的 `selector::probe_edge_convexity` 逐条探凸凹，**只有所选边全为凸边时**才启用
+  > 「体积不得增大」不变量；bbox 与水密两条不变量保持无条件。
+  > 修复后实测：凹圆角恢复 `gain=42.920367320534`（闭式 42.920367320510）；P3 仍被拒
+  > （`r=3.5/4/5` → `Err invalid fillet result`，`r=2` → `Ok 47372.06`）。
+  > 回归护栏：`tests/fatal_defects.rs::concave_fillet_adds_material_and_is_not_rejected`。
 - 不变量只看量值（体积 / bbox / 单壳代理），不做 B-rep 自交分析：`BRepCheck` 在本阶段不可用
   （契约 D6 / cadrum 未暴露）。因此「体积、bbox、水密都正常但内部仍有自交」的病态结果不会被抓，
   这是本阶段的能力边界（与 D6.2 的「权威门禁是导出往返」一致）。

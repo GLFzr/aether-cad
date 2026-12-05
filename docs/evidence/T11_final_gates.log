@@ -1,15 +1,19 @@
-########## T11 FINAL GATE @ 2639d35 2026-12-05T12:53:36+08:00 ##########
-=== 1) fmt ===
+########## T11 FINAL GATE @ e9aab1c + concave-fillet fix ##########
+
+注：本文件由 Lead 在**最终交付树**上确定性重跑（每条 cargo 输出重定向到文件后再汇总，避免 `tee | tail` 提前关管道造成的 SIGPIPE 截断——首版 T11_final_gates.log 曾因此把 occt 套件误记成 14 套件/65 passed，实际 32 套件/186 passed）。
+
+########## T11 FINAL GATE (deterministic) ##########
 FMT_EXIT=0
-=== 2) clippy workspace all-targets ===
-    Checking aether-mcp v0.1.0 (G:\newcad\crates\aether-mcp)
-    Checking aether-app v0.1.0 (G:\newcad\crates\aether-app)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.63s
 CLIPPY_EXIT=0
-=== 3) default workspace ===
-suites=46  passed=239  failed=0
-=== 4) occt app/kernel/kernel-occt ===
-suites=32  passed=185  failed=0
-=== 5) occt mcp ===
-suites=2  passed=25  failed=0
-########## END ##########
+DEFAULT_EXIT=0
+OCCT_EXIT=0
+MCP_EXIT=0
+
+=== 汇总 ===
+默认 workspace: 46 套件 / passed=240 failed=0
+occt (app+kernel+kernel-occt): 32 套件 / passed=186 failed=0
+occt (mcp): 2 套件 / passed=25 failed=0
+
+=== 相对 T11.log 的增量 ===
+默认 239 → **240**（+1：新增凹圆角回归测试 concave_fillet_adds_material_and_is_not_rejected）
+occt 185 → **186**（同上 +1）；mcp 25 不变

@@ -29,7 +29,7 @@
 //! * **New handle per feature.** The base handle stays valid and unchanged; the result is stored
 //!   under a fresh id (`insert_new`), matching the analytic kernel's "produce a new version" shape.
 
-use aether_contracts::{SelfHealingWarningContract, SemanticSelectorContract, TopologyDomain};
+use aether_contracts::{EdgeConvexityTag, SelfHealingWarningContract, SemanticSelectorContract, TopologyDomain};
 use cadrum::{DVec3, Edge, Face, Solid};
 
 use crate::selector;
@@ -62,8 +62,9 @@ pub(crate) fn apply_fillet(
     if !radius_mm.is_finite() || radius_mm <= 0.0 {
         return Err(format!("apply_fillet: radius must be finite and > 0, got {radius_mm}"));
     }
-    let (input_volume, input_bbox, input_watertight, filleted) =
-        kernel.with_solid(base_handle, |solid| -> Result<(f64, [DVec3; 2], bool, Solid), String> {
+    let (input_volume, input_bbox, input_watertight, all_convex, filleted) = kernel.with_solid(
+        base_handle,
+        |solid| -> Result<(f64, [DVec3; 2], bool, bool, Solid), String> {
             let input_volume = solid.volume();
             let input_bbox = solid.bounding_box();
             let input_watertight = is_watertight(solid);
@@ -71,6 +72,7 @@ pub(crate) fn apply_fillet(
             // returned `u64`s are `Edge::id()`s of this instance and must not leave the borrow
             // (contract D7.2/D1). An empty selection is already an `Err` (contract D15.5).
             let edge_ids = selector::resolve_edges(solid, selector)?;
+            let all_convex = selection_is_all_convex(solid, &edge_ids);
             let edges: Vec<&Edge> = solid.iter_edge().filter(|edge| edge_ids.contains(&edge.id())).collect();
             if edges.len() != edge_ids.len() {
                 return Err(format!(
@@ -83,11 +85,20 @@ pub(crate) fn apply_fillet(
             let filleted = solid
                 .fillet_edges(radius_mm, edges)
                 .map_err(|error| error.to_string())?;
-            Ok((input_volume, input_bbox, input_watertight, filleted))
-        })??;
+            Ok((input_volume, input_bbox, input_watertight, all_convex, filleted))
+        },
+    )??;
     // Handover §2.2 item 7: an `Ok` from OCCT is still suspect. A self-intersecting rolling ball is
     // reported as `Ok` with an invalid body; refuse it instead of forwarding it (T3b / P3).
-    ensure_feature_result_is_valid("fillet", input_volume, input_bbox, input_watertight, &filleted)?;
+    // The volume bound only applies to a provably convex selection — a concave fillet adds material.
+    ensure_feature_result_is_valid(
+        "fillet",
+        input_volume,
+        input_bbox,
+        input_watertight,
+        all_convex,
+        &filleted,
+    )?;
     // Contract D15.1: OCCT never self-heals, so a success carries no warning; a failure above has
     // already been passed through as the raw `Fillet failed: …` text.
     Ok((kernel.insert_new(filleted), None))
@@ -104,13 +115,15 @@ pub(crate) fn apply_chamfer(
             "apply_chamfer: distance must be finite and > 0, got {distance_mm}"
         ));
     }
-    let (input_volume, input_bbox, input_watertight, chamfered) =
-        kernel.with_solid(base_handle, |solid| -> Result<(f64, [DVec3; 2], bool, Solid), String> {
+    let (input_volume, input_bbox, input_watertight, all_convex, chamfered) = kernel.with_solid(
+        base_handle,
+        |solid| -> Result<(f64, [DVec3; 2], bool, bool, Solid), String> {
             let input_volume = solid.volume();
             let input_bbox = solid.bounding_box();
             let input_watertight = is_watertight(solid);
             // Same contract as `apply_fillet`: resolve on the instance being modified, inside the borrow.
             let edge_ids = selector::resolve_edges(solid, selector)?;
+            let all_convex = selection_is_all_convex(solid, &edge_ids);
             let edges: Vec<&Edge> = solid.iter_edge().filter(|edge| edge_ids.contains(&edge.id())).collect();
             if edges.len() != edge_ids.len() {
                 return Err(format!(
@@ -123,10 +136,18 @@ pub(crate) fn apply_chamfer(
             let chamfered = solid
                 .chamfer_edges(distance_mm, edges)
                 .map_err(|error| error.to_string())?;
-            Ok((input_volume, input_bbox, input_watertight, chamfered))
-        })??;
+            Ok((input_volume, input_bbox, input_watertight, all_convex, chamfered))
+        },
+    )??;
     // Same "an Ok from OCCT is still suspect" invariant as the fillet (handover §2.2 item 7).
-    ensure_feature_result_is_valid("chamfer", input_volume, input_bbox, input_watertight, &chamfered)?;
+    ensure_feature_result_is_valid(
+        "chamfer",
+        input_volume,
+        input_bbox,
+        input_watertight,
+        all_convex,
+        &chamfered,
+    )?;
     Ok(kernel.insert_new(chamfered))
 }
 
@@ -137,6 +158,27 @@ pub(crate) fn apply_chamfer(
 /// negative.
 fn is_watertight(solid: &Solid) -> bool {
     Solid::sew(solid.iter_face(), 1e-6).is_ok()
+}
+
+/// True only when **every** selected edge is provably convex.
+///
+/// The "a fillet may only remove material" invariant is a *convex-edge* fact: a concave fillet
+/// fills the inside of a corner and therefore **adds** material (an L-shaped body's inner edge
+/// grows). The DSL can select concave edges (`target = edges(concave)`), so the invariant must not
+/// be applied blindly — that would silently turn a correct concave fillet into an `Err` (found by
+/// the T3b review, 2026-12-05).
+///
+/// Anything not provably convex (concave, smooth/tangent, a seam edge the probe refuses, or the
+/// probe disagreeing) returns `false`, which disables the volume invariant but keeps the
+/// bbox/watertight invariants — those still hold for every fillet.
+fn selection_is_all_convex(solid: &Solid, edge_ids: &[u64]) -> bool {
+    !edge_ids.is_empty()
+        && edge_ids.iter().all(|&id| {
+            matches!(
+                selector::probe_edge_convexity(solid, id),
+                Ok(probe) if probe.measured == Some(EdgeConvexityTag::Convex)
+            )
+        })
 }
 
 /// Rejects an `Ok` fillet/chamfer whose own measured properties prove the geometry is invalid.
@@ -169,11 +211,14 @@ fn ensure_feature_result_is_valid(
     input_volume: f64,
     input_bbox: [DVec3; 2],
     input_watertight: bool,
+    volume_may_not_grow: bool,
     result: &Solid,
 ) -> Result<(), String> {
     let result_volume = result.volume();
+    // Only a provably convex selection may not grow: a concave fillet/chamfer fills the inside of a
+    // corner and legitimately adds material (see `selection_is_all_convex`).
     let volume_limit = input_volume * (1.0 + FEATURE_VOLUME_REL_TOL) + FEATURE_VOLUME_ABS_TOL_MM3;
-    if !result_volume.is_finite() || result_volume > volume_limit {
+    if volume_may_not_grow && (!result_volume.is_finite() || result_volume > volume_limit) {
         return Err(format!(
             "invalid {feature} result: measured volume {result_volume:.6} mm^3 against the input \
              volume {input_volume:.6} mm^3 (a {feature} of convex edges may only remove material); \

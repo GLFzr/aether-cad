@@ -713,3 +713,46 @@ fn the_same_base_with_two_selectors_picks_different_edges() {
         volume_a / volume_b
     );
 }
+
+/// A **concave** fillet must keep working: it fills the inside of a reflex corner and therefore
+/// *adds* material, so the "a fillet may only remove material" invariant must not be applied to it.
+///
+/// The T3b review found that a blanket volume bound silently turned a correct concave fillet into
+/// `Err`; `selection_is_all_convex` now gates that bound on the selection being provably convex.
+/// This test is the regression guard for that capability (the DSL really can ask for it:
+/// `target = edges(concave)`, see `crates/aether-lang/src/evaluator.rs`).
+#[test]
+fn concave_fillet_adds_material_and_is_not_rejected() {
+    use std::f64::consts::PI;
+
+    let k = OcctKernel::new();
+    // L-shaped body: 100x20x20 unioned with 20x100x20. Volume = 40000 + 40000 - 8000 = 72000 mm^3,
+    // and the single reflex edge at the inner corner is 20 mm long.
+    let a = k.create_box(100.0, 20.0, 20.0, "a").unwrap();
+    let b = k.create_box(20.0, 100.0, 20.0, "b").unwrap();
+    let l_shape = k
+        .boolean_op(a, b, ConstructiveOpKind::BooleanUnion, "L")
+        .expect("L-shape union");
+    let before = k.solid_metrics(l_shape).unwrap().volume_mm3;
+    assert!((before - 72_000.0).abs() / 72_000.0 < 1e-9, "L volume {before}");
+
+    let concave = SemanticSelectorContract {
+        domain: TopologyDomain::Edges,
+        predicate: SemanticPredicateContract::EdgeConvexity(EdgeConvexityTag::Concave),
+    };
+    // Exactly one reflex edge exists on this body (asserted by the selector tests).
+    let (filleted, warning) = k
+        .apply_fillet(l_shape, &concave, 2.0, "concave_r2")
+        .expect("a concave fillet must be accepted, not rejected by the convex-only volume bound");
+    assert!(warning.is_none(), "OCCT never self-heals, so there must be no warning");
+
+    let after = k.solid_metrics(filleted).unwrap().volume_mm3;
+    let gain = after - before;
+    // Rolling-ball fillet in a reflex corner with radius r adds r^2*(4 - pi)/4 per mm of edge:
+    // r = 2, L = 20  ->  (4 - pi) * 20 = 17.168146928204... mm^3.
+    let expected = (4.0 - PI) * 20.0;
+    assert!(
+        (gain - expected).abs() / expected < 1e-6,
+        "concave fillet gain {gain} != analytic {expected} (before {before}, after {after})"
+    );
+}
