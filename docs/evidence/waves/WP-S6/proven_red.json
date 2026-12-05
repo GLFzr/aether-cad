@@ -1,0 +1,111 @@
+{
+  "work_package": "WP-S6",
+  "title": "Parameter validation (S07/S08/S14) — silent clamps / negative dimensions / thread degradation",
+  "branch": "task/WP-S6",
+  "base_commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
+  "base_commit_short": "0f8e5cc",
+  "fix_commit": "TO_BE_FILLED_AFTER_COMMIT",
+  "recorded_at": "2026-12-06",
+  "cargo": "cargo 1.99.0 (5f94df478 2026-08-27), -j 1, CARGO_TARGET_DIR=G:/newcad/target/wt/WP-S6",
+  "protocol": "Tests were written first and run on the unmodified base commit 0f8e5cc (red), then the fix was applied on task/WP-S6 and the same tests were re-run (green). Raw logs under docs/evidence/waves/WP-S6/raw/.",
+  "baseline_suite": {
+    "command": "cargo test -j 1 -p aether-lang -p aether-kernel",
+    "commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
+    "exit_code": 0,
+    "summary": "62 passed; 0 failed (aether-kernel: 4+3+0+2+13+12+9+3+5 = 51; aether-lang: 11)",
+    "evidence": "docs/evidence/waves/WP-S6/raw/baseline_test.txt"
+  },
+  "cases": [
+    {
+      "id": "pattern_count_over_32_is_error",
+      "register_ids": ["S07"],
+      "test": "crates/aether-lang/tests/wp_s6_param_validation.rs::pattern_count_over_32_is_error",
+      "red_command": "cargo test -j 1 -p aether-lang --test wp_s6_param_validation",
+      "red_commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
+      "red_exit_code": 101,
+      "red_output_summary": "test result: FAILED. 0 passed; 4 failed. Panic: `pattern_circular(count = 48) must be an explicit error, but the evaluation reported success`. The same run printed watertight warnings for pat_hole_0 .. pat_hole_31 only — i.e. the requested 48-hole pattern silently executed 32 holes (evaluator.rs:694 `.clamp(1, 32)`).",
+      "red_evidence": "docs/evidence/waves/WP-S6/raw/proven_red_lang_run.txt",
+      "green_command": "cargo test -j 1 -p aether-lang --test wp_s6_param_validation pattern_count_over_32_is_error -- --exact",
+      "green_exit_code": 0,
+      "green_output_summary": "test result: ok. 1 passed; 0 failed; 0 ignored; ...; finished in 12.68s",
+      "green_evidence": "docs/evidence/waves/WP-S6/raw/criterion_pattern_count_over_32_is_error.txt"
+    },
+    {
+      "id": "negative_dimension_is_error",
+      "register_ids": ["S15"],
+      "test": "crates/aether-lang/tests/wp_s6_param_validation.rs::negative_dimension_is_error (DSL layer) + crates/aether-kernel/tests/wp_s6_param_validation.rs::kernel_primitive_negative_or_zero_extent_is_error (kernel layer)",
+      "red_command": "cargo test -j 1 -p aether-lang --test wp_s6_param_validation && cargo test -j 1 -p aether-kernel --test wp_s6_param_validation",
+      "red_commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
+      "red_exit_code": 101,
+      "red_output_summary": "DSL: panic `box(dx = -100mm) must be an explicit error, but the evaluation reported success`, preceded by `Watertight warning on 'b': ... signed_vol=-400000.00` (a negative-volume solid accepted as success). Kernel: `kernel.create_box(-100, 80, 50)` returned `Ok(1)` — panic `a non-positive box extent must be an explicit error: 1`; the same base run also emitted `signed_vol=-400000.00` for the negative box. Reproduces docs/evidence/deep_test/raw/robustness.json `negative_dim` case (`box(dx=-10mm,dy=10mm,dz=10mm)` -> http 200, last_vol -1000.0).",
+      "red_evidence": ["docs/evidence/waves/WP-S6/raw/proven_red_lang_run.txt", "docs/evidence/waves/WP-S6/raw/proven_red_run.txt"],
+      "green_command": "cargo test -j 1 -p aether-lang -p aether-kernel --test wp_s6_param_validation",
+      "green_exit_code": 0,
+      "green_output_summary": "kernel test result: ok. 2 passed; 0 failed; lang test result: ok. 4 passed; 0 failed",
+      "green_evidence": "docs/evidence/waves/WP-S6/raw/fixed_run.txt"
+    },
+    {
+      "id": "thread_is_rejected_with_hint",
+      "register_ids": ["S14"],
+      "test": "crates/aether-lang/tests/wp_s6_param_validation.rs::thread_is_rejected_with_hint",
+      "red_command": "cargo test -j 1 -p aether-lang --test wp_s6_param_validation",
+      "red_commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
+      "red_exit_code": 101,
+      "red_output_summary": "test result: FAILED. 0 passed; 4 failed. Panic: `drill_hole(thread = \"M8\") must be an explicit error, but the evaluation reported success`. Root cause on the base tree: evaluator.rs:337-344 mapped `thread=\"M8\"` to a default diameter of 9.0 mm and built a plain hole (deep_test S8b measured the same silent degradation).",
+      "red_evidence": "docs/evidence/waves/WP-S6/raw/proven_red_lang_run.txt",
+      "green_command": "cargo test -j 1 -p aether-lang --test wp_s6_param_validation thread_is_rejected_with_hint -- --exact",
+      "green_exit_code": 0,
+      "green_output_summary": "test result: ok. 1 passed; 0 failed; 0 ignored; ...; finished in 0.01s",
+      "green_evidence": "docs/evidence/waves/WP-S6/raw/criterion_thread_is_rejected_with_hint.txt"
+    },
+    {
+      "id": "linear_pattern_count_over_16_is_error",
+      "register_ids": ["S07"],
+      "test": "crates/aether-lang/tests/wp_s6_param_validation.rs::linear_pattern_count_over_16_is_error",
+      "red_command": "cargo test -j 1 -p aether-lang --test wp_s6_param_validation",
+      "red_commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
+      "red_exit_code": 101,
+      "red_output_summary": "Panic: `linear_pattern(count_x = 100000) must be an explicit error, but the evaluation reported success` — base evaluator.rs:721-722 clamped count_x/count_y into 1..=16.",
+      "red_evidence": "docs/evidence/waves/WP-S6/raw/proven_red_lang_run.txt",
+      "green_command": "cargo test -j 1 -p aether-lang -p aether-kernel --test wp_s6_param_validation",
+      "green_exit_code": 0,
+      "green_output_summary": "4 passed; 0 failed (lang binary)",
+      "green_evidence": "docs/evidence/waves/WP-S6/raw/fixed_run.txt"
+    },
+    {
+      "id": "chamfer_safe_d_silent_shrink_is_error",
+      "register_ids": ["S07"],
+      "test": "crates/aether-kernel/tests/wp_s6_param_validation.rs::chamfer_safe_d_silent_shrink_is_error",
+      "red_command": "cargo test -j 1 -p aether-kernel --test wp_s6_param_validation",
+      "red_commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
+      "red_exit_code": 101,
+      "red_output_summary": "Panic: `an oversized chamfer distance must be an explicit error: 2` — `apply_chamfer(100x80x50 box, top convex edges, distance=48 mm)` returned `Ok(handle 2)`: healing.rs computed safe_d = min(48, 0.95*49.0) = 46.55 mm and reported success after removing less material than requested.",
+      "red_evidence": "docs/evidence/waves/WP-S6/raw/proven_red_run.txt",
+      "green_command": "cargo test -j 1 -p aether-lang -p aether-kernel --test wp_s6_param_validation",
+      "green_exit_code": 0,
+      "green_output_summary": "2 passed; 0 failed (kernel binary)",
+      "green_evidence": "docs/evidence/waves/WP-S6/raw/fixed_run.txt"
+    }
+  ],
+  "after_fix_suite": {
+    "command": "cargo test -j 1 -p aether-lang -p aether-kernel",
+    "exit_code": 0,
+    "summary": "68 passed; 0 failed (baseline 62 + 6 new tests); no existing test deleted, skipped or loosened",
+    "evidence": "docs/evidence/waves/WP-S6/raw/full_suite_after_fix.txt"
+  },
+  "coverage": {
+    "fixed": [
+      "S07 pattern_circular count clamp 32 -> Err (with requested value and maximum)",
+      "S07 linear_pattern count clamp 16 -> Err (with requested value and maximum)",
+      "S07 chamfer safe_d silent shrink -> Err (with requested distance and maximum)",
+      "S14 drill_hole/hole_wizard/boolean_subtract thread=\"M8\" -> Err with plain-hole + annotation hint"
+    ],
+    "bonus": [
+      "S15 negative/zero primitive dimensions rejected at the DSL evaluator layer and at the analytic kernel primitive entry points"
+    ],
+    "not_covered": [
+      "S07 rollback out-of-range clamp: lives in crates/aether-mcp/src/tools.rs:670 (`requested.min(last)`, `clamped` flag) and is covered by aether-mcp's own unit test at crates/aether-mcp/src/server.rs:348-353 that asserts the clamp; both are outside this WP's write scope and outside the mandated `-p aether-lang -p aether-kernel` test command. Needs a Lead assignment (see REPORT.md section 5).",
+      "S08 non-geometric input validation (unknown unit treated as mm, duplicate parameter overwrite, @param min/max not enforced, non-ASCII identifier diagnostics) is not part of this WP's action list and remains open."
+    ]
+  }
+}

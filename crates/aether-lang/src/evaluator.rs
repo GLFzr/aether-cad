@@ -313,6 +313,49 @@ fn get_solid(args: &[(String, EvalVal)], key: &str) -> Result<Option<u64>, Strin
     Ok(None)
 }
 
+/// S15: a primitive dimension must be a finite positive size.
+///
+/// A zero or negative dimension used to reach the kernel and build a degenerate
+/// or negative-volume solid while the evaluation still reported success; that is
+/// exactly the silent-error class this evaluator must not have, so the argument
+/// is refused before the kernel is called.
+fn positive_dimension(op: &str, key: &str, value: f64) -> Result<f64, String> {
+    if !value.is_finite() || value <= 0.0 {
+        return Err(format!(
+            "{op}: argument '{key}' must be a finite positive dimension (mm), got {value}; \
+             negative/zero dimensions are rejected instead of building a degenerate solid"
+        ));
+    }
+    Ok(value)
+}
+
+/// S15: `revolve(inner_radius = 0)` is a legal solid of revolution, so this
+/// variant only forbids negative sizes.
+fn non_negative_dimension(op: &str, key: &str, value: f64) -> Result<f64, String> {
+    if !value.is_finite() || value < 0.0 {
+        return Err(format!(
+            "{op}: argument '{key}' must be a finite non-negative dimension (mm), got {value}"
+        ));
+    }
+    Ok(value)
+}
+
+/// S07: a pattern count must be an integer in `1..=max`.
+///
+/// Out-of-range counts used to be silently clamped (`48 -> 32`,
+/// `100000 -> 16`), which delivers a different array than the one requested
+/// while reporting success.
+fn pattern_count(op: &str, key: &str, value: f64, max: usize) -> Result<usize, String> {
+    let rounded = value.round();
+    if !value.is_finite() || (value - rounded).abs() > 1e-9 || rounded < 1.0 || rounded > max as f64 {
+        return Err(format!(
+            "{op}: argument '{key}' must be an integer count in 1..={max}, got {value}; \
+             an out-of-range pattern count is rejected instead of being silently clamped"
+        ));
+    }
+    Ok(rounded as usize)
+}
+
 /// Primary operand of a boolean: an explicit named solid (`base = <entity>`,
 /// or `target = <entity>` as the legacy alias), else the pipeline's current
 /// solid, else a diagnostic.
@@ -333,18 +376,31 @@ fn resolve_boolean_base(args: &[(String, EvalVal)], cur_handle: Option<u64>, op_
 
 /// Cylindrical cutting tool used by `drill_hole` / `hole_wizard` / the
 /// primitive-tool form of `boolean_subtract`.
-fn build_drill_tool(kernel: &dyn GeometryKernelTrait, args: &[(String, EvalVal)], tag: &str) -> Result<u64, String> {
-    let default_d = match get_text(args, "thread", "")?.as_str() {
-        "M4" => 4.5,
-        "M6" => 6.6,
-        "M8" => 9.0,
-        "M10" => 11.0,
-        "M12" => 13.5,
-        _ => 20.0,
-    };
+///
+/// S14: `thread = "M8"` used to be answered with a plain 9 mm clearance hole
+/// (the M8 tap-drill diameter) while reporting success. Thread modelling is not
+/// implemented, so the argument is refused explicitly and the error points at the
+/// supported route: a plain hole plus a drawing annotation.
+fn build_drill_tool(
+    kernel: &dyn GeometryKernelTrait,
+    args: &[(String, EvalVal)],
+    tag: &str,
+    op_name: &str,
+) -> Result<u64, String> {
+    let thread = get_text(args, "thread", "")?;
+    if !thread.trim().is_empty() {
+        return Err(format!(
+            "{op_name}: argument 'thread' (\"{thread}\") is not implemented — thread modelling is not supported, \
+             so silently drilling a plain clearance hole instead would deliver the wrong feature. \
+             Use a plain hole (drill_hole with an explicit `diameter`) plus a drawing annotation for {thread}, \
+             or the mechanical-feature thread route."
+        ));
+    }
+    let default_d = 20.0;
     let r = get_scalar(args, "diameter", default_d)? * 0.5;
     let r = get_scalar(args, "radius", r)?;
-    let depth = get_scalar(args, "depth", 60.0)?;
+    let r = positive_dimension(op_name, "diameter/radius", r)?;
+    let depth = positive_dimension(op_name, "depth", get_scalar(args, "depth", 60.0)?)?;
     let center = get_vec3(args, "center", [50.0, 40.0, 0.0])?;
     let axis = get_vec3(args, "axis", [0.0, 0.0, 1.0])?;
     kernel.create_cylinder(r, depth, center, axis, tag)
@@ -541,23 +597,23 @@ fn execute_call_on_kernel(
     let tag = get_text(args, "tag", call.op_name.as_str())?;
     match call.op_name.as_str() {
         "box" => {
-            let dx = get_scalar(args, "dx", 100.0)?;
-            let dy = get_scalar(args, "dy", 80.0)?;
-            let dz = get_scalar(args, "dz", 50.0)?;
+            let dx = positive_dimension("box", "dx", get_scalar(args, "dx", 100.0)?)?;
+            let dy = positive_dimension("box", "dy", get_scalar(args, "dy", 80.0)?)?;
+            let dz = positive_dimension("box", "dz", get_scalar(args, "dz", 50.0)?)?;
             let h = kernel.create_box(dx, dy, dz, var_name)?;
             Ok((h, ConstructiveOpKind::Extrude, var_name.to_string()))
         }
         "extrude" => {
             let sk_name = get_text(args, "sketch", "")?;
-            let dist = get_scalar(args, "distance", 50.0)?;
+            let dist = positive_dimension("extrude", "distance", get_scalar(args, "distance", 50.0)?)?;
             let draft = get_scalar(args, "draft", 0.0)?;
             let origin = get_vec3(args, "origin", [0.0, 0.0, 0.0])?;
             let normal = get_vec3(args, "normal", [0.0, 0.0, 1.0])?;
             let pts_owned: Vec<[f64; 2]> = if let Some(sk) = solved_sketches.get(&sk_name) {
                 sk.clone()
             } else {
-                let w = get_scalar(args, "width", 100.0)?;
-                let d = get_scalar(args, "depth", 80.0)?;
+                let w = positive_dimension("extrude", "width", get_scalar(args, "width", 100.0)?)?;
+                let d = positive_dimension("extrude", "depth", get_scalar(args, "depth", 80.0)?)?;
                 vec![[0.0, 0.0], [w, 0.0], [w, d], [0.0, d]]
             };
             let h = kernel.extrude_polygon(&pts_owned, origin, normal, dist, draft, &tag)?;
@@ -576,9 +632,9 @@ fn execute_call_on_kernel(
             let profile: Vec<[f64; 2]> = if let Some(sk) = solved_sketches.get(&sk_name) {
                 sk.clone()
             } else {
-                let r_in = get_scalar(args, "inner_radius", 10.0)?;
-                let r_out = get_scalar(args, "outer_radius", 30.0)?;
-                let h = get_scalar(args, "height", 40.0)?;
+                let r_in = non_negative_dimension("revolve", "inner_radius", get_scalar(args, "inner_radius", 10.0)?)?;
+                let r_out = positive_dimension("revolve", "outer_radius", get_scalar(args, "outer_radius", 30.0)?)?;
+                let h = positive_dimension("revolve", "height", get_scalar(args, "height", 40.0)?)?;
                 vec![[r_in, 0.0], [r_out, 0.0], [r_out, h], [r_in, h]]
             };
             let h = kernel.revolve_profile(&profile, axis_origin, axis_dir, angle, &tag)?;
@@ -594,8 +650,8 @@ fn execute_call_on_kernel(
             let profile: Vec<[f64; 2]> = if let Some(sk) = solved_sketches.get(&sk_name) {
                 sk.clone()
             } else {
-                let w = get_scalar(args, "width", 12.0)?;
-                let h = get_scalar(args, "height", 8.0)?;
+                let w = positive_dimension("sweep", "width", get_scalar(args, "width", 12.0)?)?;
+                let h = positive_dimension("sweep", "height", get_scalar(args, "height", 8.0)?)?;
                 vec![
                     [-w * 0.5, -h * 0.5],
                     [w * 0.5, -h * 0.5],
@@ -603,15 +659,15 @@ fn execute_call_on_kernel(
                     [-w * 0.5, h * 0.5],
                 ]
             };
-            let len = get_scalar(args, "length", 80.0)?;
+            let len = positive_dimension("sweep", "length", get_scalar(args, "length", 80.0)?)?;
             let bend = get_scalar(args, "bend_offset", 25.0)?;
             let path = [[0.0, 0.0, 0.0], [len * 0.5, 0.0, 0.0], [len, bend, 0.0]];
             let h = kernel.sweep_profile(&profile, &path, &tag)?;
             Ok((h, ConstructiveOpKind::SweepG2, tag))
         }
         "cylinder" => {
-            let r = get_scalar(args, "radius", 10.0)?;
-            let height = get_scalar(args, "height", 50.0)?;
+            let r = positive_dimension("cylinder", "radius", get_scalar(args, "radius", 10.0)?)?;
+            let height = positive_dimension("cylinder", "height", get_scalar(args, "height", 50.0)?)?;
             let center = get_vec3(args, "center", [0.0, 0.0, 0.0])?;
             let axis = get_vec3(args, "axis", [0.0, 0.0, 1.0])?;
             let h = kernel.create_cylinder(r, height, center, axis, &tag)?;
@@ -626,9 +682,9 @@ fn execute_call_on_kernel(
             let tool = if let Some(handle) = get_solid(args, "tool")? {
                 handle
             } else {
-                let dx = get_scalar(args, "dx", 30.0)?;
-                let dy = get_scalar(args, "dy", 30.0)?;
-                let dz = get_scalar(args, "dz", 20.0)?;
+                let dx = positive_dimension("boolean_union", "dx", get_scalar(args, "dx", 30.0)?)?;
+                let dy = positive_dimension("boolean_union", "dy", get_scalar(args, "dy", 30.0)?)?;
+                let dz = positive_dimension("boolean_union", "dz", get_scalar(args, "dz", 20.0)?)?;
                 let center = get_vec3(args, "center", [0.0, 0.0, 0.0])?;
                 let pts = [
                     [center[0], center[1]],
@@ -646,8 +702,8 @@ fn execute_call_on_kernel(
             let tool = if let Some(handle) = get_solid(args, "tool")? {
                 handle
             } else {
-                let r = get_scalar(args, "radius", 40.0)?;
-                let depth = get_scalar(args, "depth", 80.0)?;
+                let r = positive_dimension("boolean_intersect", "radius", get_scalar(args, "radius", 40.0)?)?;
+                let depth = positive_dimension("boolean_intersect", "depth", get_scalar(args, "depth", 80.0)?)?;
                 let center = get_vec3(args, "center", [50.0, 40.0, -10.0])?;
                 kernel.create_cylinder(r, depth, center, [0.0, 0.0, 1.0], &tag)?
             };
@@ -659,24 +715,24 @@ fn execute_call_on_kernel(
             let tool = if let Some(handle) = get_solid(args, "tool")? {
                 handle
             } else {
-                build_drill_tool(kernel, args, &tag)?
+                build_drill_tool(kernel, args, &tag, "boolean_subtract")?
             };
             let h = kernel.boolean_op(base, tool, ConstructiveOpKind::BooleanSubtract, &tag)?;
             Ok((h, ConstructiveOpKind::BooleanSubtract, tag))
         }
         "drill_hole" | "hole_wizard" => {
             let base = cur_handle.ok_or("drill_hole requires an existing base solid")?;
-            let tool = build_drill_tool(kernel, args, &tag)?;
+            let tool = build_drill_tool(kernel, args, &tag, call.op_name.as_str())?;
             let h = kernel.boolean_op(base, tool, ConstructiveOpKind::BooleanSubtract, &tag)?;
             Ok((h, ConstructiveOpKind::BooleanSubtract, tag))
         }
         "counterbore" => {
             let base = cur_handle.ok_or("counterbore requires an existing base solid")?;
             let center = get_vec3(args, "center", [50.0, 40.0, 0.0])?;
-            let cb_r = get_scalar(args, "cbore_diam", 20.0)? * 0.5;
-            let cb_d = get_scalar(args, "cbore_depth", 8.0)?;
-            let b_r = get_scalar(args, "bore_diam", 10.0)? * 0.5;
-            let b_d = get_scalar(args, "bore_depth", 50.0)?;
+            let cb_r = positive_dimension("counterbore", "cbore_diam", get_scalar(args, "cbore_diam", 20.0)?)? * 0.5;
+            let cb_d = positive_dimension("counterbore", "cbore_depth", get_scalar(args, "cbore_depth", 8.0)?)?;
+            let b_r = positive_dimension("counterbore", "bore_diam", get_scalar(args, "bore_diam", 10.0)?)? * 0.5;
+            let b_d = positive_dimension("counterbore", "bore_depth", get_scalar(args, "bore_depth", 50.0)?)?;
             let t1 = kernel.create_cylinder(b_r, b_d, center, [0.0, 0.0, 1.0], "cbore_through")?;
             let h1 = kernel.boolean_op(base, t1, ConstructiveOpKind::BooleanSubtract, "cbore_through")?;
             let t2 = kernel.create_cylinder(
@@ -691,11 +747,11 @@ fn execute_call_on_kernel(
         }
         "pattern_circular" => {
             let mut base = cur_handle.ok_or("pattern_circular requires an existing base solid")?;
-            let count = (get_scalar(args, "count", 6.0)?.round() as usize).clamp(1, 32);
-            let pcd_r = get_scalar(args, "pcd", 80.0)? * 0.5;
-            let r = get_scalar(args, "hole_diam", 8.0)? * 0.5;
+            let count = pattern_count("pattern_circular", "count", get_scalar(args, "count", 6.0)?, 32)?;
+            let pcd_r = positive_dimension("pattern_circular", "pcd", get_scalar(args, "pcd", 80.0)?)? * 0.5;
+            let r = positive_dimension("pattern_circular", "hole_diam", get_scalar(args, "hole_diam", 8.0)?)? * 0.5;
             let center = get_vec3(args, "center", [50.0, 40.0, 0.0])?;
-            let depth = get_scalar(args, "depth", 55.0)?;
+            let depth = positive_dimension("pattern_circular", "depth", get_scalar(args, "depth", 55.0)?)?;
             for k in 0..count {
                 let ang = std::f64::consts::TAU * (k as f64) / (count as f64);
                 let cx = center[0] + pcd_r * ang.cos();
@@ -718,13 +774,13 @@ fn execute_call_on_kernel(
         }
         "linear_pattern" => {
             let mut base = cur_handle.ok_or("linear_pattern requires an existing base solid")?;
-            let cx = (get_scalar(args, "count_x", 3.0)?.round() as usize).clamp(1, 16);
-            let cy = (get_scalar(args, "count_y", 1.0)?.round() as usize).clamp(1, 16);
+            let cx = pattern_count("linear_pattern", "count_x", get_scalar(args, "count_x", 3.0)?, 16)?;
+            let cy = pattern_count("linear_pattern", "count_y", get_scalar(args, "count_y", 1.0)?, 16)?;
             let sx = get_scalar(args, "spacing_x", 25.0)?;
             let sy = get_scalar(args, "spacing_y", 25.0)?;
-            let r = get_scalar(args, "hole_diam", 6.0)? * 0.5;
+            let r = positive_dimension("linear_pattern", "hole_diam", get_scalar(args, "hole_diam", 6.0)?)? * 0.5;
             let origin = get_vec3(args, "origin", [20.0, 20.0, 0.0])?;
-            let depth = get_scalar(args, "depth", 55.0)?;
+            let depth = positive_dimension("linear_pattern", "depth", get_scalar(args, "depth", 55.0)?)?;
             for ix in 0..cx {
                 for iy in 0..cy {
                     let pt = [origin[0] + ix as f64 * sx, origin[1] + iy as f64 * sy, origin[2]];
@@ -749,9 +805,9 @@ fn execute_call_on_kernel(
         }
         "rib" => {
             let base = cur_handle.ok_or("rib requires an existing base solid")?;
-            let w = get_scalar(args, "thickness", 6.0)?;
-            let len = get_scalar(args, "length", 40.0)?;
-            let h_rib = get_scalar(args, "height", 25.0)?;
+            let w = positive_dimension("rib", "thickness", get_scalar(args, "thickness", 6.0)?)?;
+            let len = positive_dimension("rib", "length", get_scalar(args, "length", 40.0)?)?;
+            let h_rib = positive_dimension("rib", "height", get_scalar(args, "height", 25.0)?)?;
             let origin = get_vec3(args, "origin", [20.0, 37.0, 50.0])?;
             let pts = [
                 [origin[0], origin[1]],
@@ -766,35 +822,35 @@ fn execute_call_on_kernel(
         "fillet" => {
             let base = cur_handle.ok_or("fillet requires an existing base solid")?;
             let sel = get_selector(args, "target")?;
-            let r = get_scalar(args, "radius", 2.0)?;
+            let r = positive_dimension("fillet", "radius", get_scalar(args, "radius", 2.0)?)?;
             let (h, _) = kernel.apply_fillet(base, &sel, r, &tag)?;
             Ok((h, ConstructiveOpKind::Fillet, tag))
         }
         "chamfer" => {
             let base = cur_handle.ok_or("chamfer requires an existing base solid")?;
             let sel = get_selector(args, "target")?;
-            let d = get_scalar(args, "distance", 1.5)?;
+            let d = positive_dimension("chamfer", "distance", get_scalar(args, "distance", 1.5)?)?;
             let h = kernel.apply_chamfer(base, &sel, d, &tag)?;
             Ok((h, ConstructiveOpKind::Chamfer, tag))
         }
         "shell" => {
             let base = cur_handle.ok_or("shell requires an existing base solid")?;
             let sel = get_selector(args, "open_faces")?;
-            let t = get_scalar(args, "thickness", 2.0)?;
+            let t = positive_dimension("shell", "thickness", get_scalar(args, "thickness", 2.0)?)?;
             let h = kernel.apply_shell(base, &sel, t, &tag)?;
             Ok((h, ConstructiveOpKind::ShellHollow, tag))
         }
         "sheetmetal_flange" => {
-            let dx = get_scalar(args, "length", 120.0)?;
-            let dy = get_scalar(args, "width", 80.0)?;
-            let t = get_scalar(args, "thickness", 2.0)?;
+            let dx = positive_dimension("sheetmetal_flange", "length", get_scalar(args, "length", 120.0)?)?;
+            let dy = positive_dimension("sheetmetal_flange", "width", get_scalar(args, "width", 80.0)?)?;
+            let t = positive_dimension("sheetmetal_flange", "thickness", get_scalar(args, "thickness", 2.0)?)?;
             let h = kernel.create_box(dx, dy, t, "sheetmetal_flange")?;
             Ok((h, ConstructiveOpKind::SheetMetalFlange, "sheetmetal_flange".into()))
         }
         "loft_g3" | "blend_surface" => {
-            let w0 = get_scalar(args, "width", 100.0)?;
-            let d0 = get_scalar(args, "depth", 60.0)?;
-            let h = get_scalar(args, "height", 40.0)?;
+            let w0 = positive_dimension("loft_g3", "width", get_scalar(args, "width", 100.0)?)?;
+            let d0 = positive_dimension("loft_g3", "depth", get_scalar(args, "depth", 60.0)?)?;
+            let h = positive_dimension("loft_g3", "height", get_scalar(args, "height", 40.0)?)?;
             let taper = get_scalar(args, "taper", 0.65)?;
             let s0 = vec![[0.0, 0.0, 0.0], [w0, 0.0, 0.0], [w0, d0, 0.0], [0.0, d0, 0.0]];
             let s1 = vec![
