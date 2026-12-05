@@ -129,3 +129,33 @@ fn rotated_cylinder_is_placed_correctly() {
         "rotated cylinder volume_mm3",
     );
 }
+
+/// S15: a non-positive box extent must be an explicit `Err` on the OCCT backend too.
+///
+/// `cadrum::Solid::cube` happily extrudes a negative extent (producing a negative-volume
+/// solid) and OCCT raises on a zero extent, so the guard has to live in `create_box` before
+/// the FFI call. The analytic backend enforces the same domain, so the two agree.
+#[test]
+fn negative_or_zero_box_extent_is_error() {
+    let kernel = OcctKernel::new();
+    for (dx, dy, dz) in [
+        (-100.0, 80.0, 50.0),
+        (100.0, -80.0, 50.0),
+        (100.0, 80.0, -50.0),
+        (0.0, 80.0, 50.0),
+        (0.0, 0.0, 0.0),
+    ] {
+        let error = kernel
+            .create_box(dx, dy, dz, "invalid_box")
+            .expect_err("a non-positive box extent must be an explicit error");
+        assert!(
+            error.contains("create_box") && (error.contains("positive") || error.contains("extents")),
+            "the error must name the primitive and the violated domain, got: {error}"
+        );
+    }
+
+    // Regression: a legal box still reports its exact analytic volume.
+    let handle = kernel.create_box(100.0, 80.0, 50.0, "legal_box").unwrap();
+    let metrics = kernel.solid_metrics(handle).unwrap();
+    assert_rel_eq(metrics.volume_mm3, 400_000.0, REL_TOL, "legal box volume_mm3");
+}

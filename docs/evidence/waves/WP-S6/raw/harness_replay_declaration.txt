@@ -1,0 +1,40 @@
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S6\crates\aether-lang)
+warning: unused import: `aether_contracts::GeometryKernelTrait`
+  --> crates\aether-lang\tests\fixture_geometry_proof.rs:28:5
+   |
+28 | use aether_contracts::GeometryKernelTrait;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aether-lang` (test "fixture_geometry_proof") generated 1 warning (run `cargo fix --test "fixture_geometry_proof" -p aether-lang` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.30s
+     Running tests\fixture_geometry_proof.rs (G:/newcad/target/wt/WP-S6\debug\deps\fixture_geometry_proof-a555113a25399c94.exe)
+
+running 1 test
+FIXTURE gbx45_shaft.aether: snapshots 9 -> 9 | volume_bits 0x412248300a33f7ae -> 0x412248300a33f7ae | repr 0x6016067565b3d89d -> 0x6016067565b3d89d
+  RESULT: IDENTICAL (bit-for-bit)
+  STRICT DEFAULT-BUILD EVAL: Ok (9 snapshots)
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=52435.06, 40 faces, 4007 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=52435.06, 40 faces, 4007 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+FIXTURE htc180_asm_inj2.aether: snapshots 55 -> 55 | volume_bits 0x0000000000000000 -> 0x0000000000000000 | repr 0x380b0ad006c390dc -> 0x380b0ad006c390dc
+  RESULT: IDENTICAL (bit-for-bit)
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=52435.06, 40 faces, 4007 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+  STRICT DEFAULT-BUILD EVAL: Ok (55 snapshots)
+FIXTURE htc180_base_gw3.aether: snapshots 30 -> 30 | volume_bits 0x40f74310e9bfa664 -> 0x40f74310e9bfa664 | repr 0xa8400ba93764f184 -> 0xa8400ba93764f184
+  RESULT: IDENTICAL (bit-for-bit)
+  STRICT DEFAULT-BUILD EVAL: Ok (30 snapshots)
+FIXTURE p_inter_asm_simple.aether: snapshots 42 -> 42 | volume_bits 0x409c9c4d013a9200 -> 0x409c9c4d013a9200 | repr 0x98e5fdc90a48b474 -> 0x98e5fdc90a48b474
+  RESULT: IDENTICAL (bit-for-bit)
+  STRICT DEFAULT-BUILD EVAL: Ok (42 snapshots)
+test fixture_declaration_edit_preserves_geometry_bit_for_bit ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 31.65s
+
+DECL_REPLAY_EXIT=0

@@ -280,7 +280,7 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
         let real_calls: Vec<(&str, Value)> = vec![
             ("aether_apply_code_patch", json!({ "source_code": VALVE_SOURCE })),
             ("aether_inspect_ast_and_params", json!({})),
-            ("aether_rollback_to_feature", json!({ "step_index": 9999 })),
+            ("aether_rollback_to_feature", json!({ "step_index": 1 })),
             ("aether_query_topology_selector", json!({ "feature_name": "valve" })),
             (
                 "aether_measure_spatial_distance",
@@ -346,10 +346,13 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
                     assert!(result["feature_count"].as_u64().unwrap() >= 1);
                 }
                 "aether_rollback_to_feature" => {
-                    assert_eq!(result["requested_step_index"], 9999);
-                    let active = result["active_step_index"].as_u64().unwrap();
-                    assert_eq!(result["step_count"].as_u64().unwrap(), active + 1);
-                    assert!(flag(&result["clamped"]));
+                    // S07: an in-range step index rolls back exactly and is not reported as
+                    // clamped; the out-of-range case is the explicit error covered by
+                    // `rollback_out_of_range_is_error` below.
+                    assert_eq!(result["requested_step_index"], 1);
+                    assert_eq!(result["active_step_index"], 1);
+                    assert_eq!(result["step_count"].as_u64().unwrap(), 2);
+                    assert!(result["clamped"].as_bool() == Some(false));
                 }
                 "aether_query_topology_selector" => {
                     let ids = result["matched_ids"].as_array().expect("ids array");
@@ -820,5 +823,44 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
             patch["principal_curvature_max_per_mm"].as_f64().unwrap() > 0.0,
             "a curved patch must report a non-zero principal curvature"
         );
+    }
+
+    /// S07: `aether_rollback_to_feature` used to clamp an out-of-range `step_index` to the last
+    /// step (`requested.min(last)`) and report success. It must be an explicit error that reports
+    /// both the requested index and the supported range.
+    #[test]
+    #[cfg(not(feature = "occt"))]
+    fn rollback_out_of_range_is_error() {
+        let mut srv = AetherMcpServer::new();
+        apply_valve_source(&mut srv);
+        let last = srv.state.snapshots.len() - 1;
+
+        let result = call_tool(&mut srv, "aether_rollback_to_feature", json!({ "step_index": 9999 }));
+        assert!(
+            !flag(&result["supported"]),
+            "an out-of-range rollback must be an explicit error, got: {}",
+            result
+        );
+        assert_eq!(
+            result["status"], "unsupported",
+            "out-of-range rollback status: {}",
+            result
+        );
+        let reason = result["reason"].as_str().unwrap_or_default();
+        assert!(
+            reason.contains("9999"),
+            "the error must report the requested step_index, got: {}",
+            result
+        );
+        assert!(
+            reason.contains(&format!("0..={last}")),
+            "the error must report the supported range, got: {}",
+            result
+        );
+
+        // An in-range request still rolls back exactly (no clamping).
+        let ok = call_tool(&mut srv, "aether_rollback_to_feature", json!({ "step_index": 0 }));
+        assert!(flag(&ok["supported"]), "an in-range rollback must still work: {}", ok);
+        assert_eq!(ok["active_step_index"], 0);
     }
 }

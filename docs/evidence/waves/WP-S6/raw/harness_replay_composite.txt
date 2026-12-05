@@ -1,0 +1,54 @@
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S6\crates\aether-lang)
+warning: unused import: `aether_contracts::GeometryKernelTrait`
+  --> crates\aether-lang\tests\composite_fixture_proof.rs:26:5
+   |
+26 | use aether_contracts::GeometryKernelTrait;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aether-lang` (test "composite_fixture_proof") generated 1 warning (run `cargo fix --test "composite_fixture_proof" -p aether-lang` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.96s
+     Running tests\composite_fixture_proof.rs (G:/newcad/target/wt/WP-S6\debug\deps\composite_fixture_proof-b941da91e736ca9e.exe)
+
+running 1 test
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=52330.23, 40 faces, 3945 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=52330.23, 40 faces, 3945 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+FIXTURE htc180_asm.aether: snapshots 55 -> 55 | volume_bits 0x0000000000000000 -> 0x0000000000000000 | repr 0x59f38a8ed84f2315 -> 0x59f38a8ed84f2315
+  RESULT: IDENTICAL (strict regenerated evaluation Ok)
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=52348.95, 40 faces, 4068 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=52348.95, 40 faces, 4068 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+FIXTURE htc180_asm_inj.aether: snapshots 55 -> 55 | volume_bits 0x0000000000000000 -> 0x0000000000000000 | repr 0x8bd345079b81d9ca -> 0x8bd345079b81d9ca
+  RESULT: IDENTICAL (strict regenerated evaluation Ok)
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=52435.06, 40 faces, 4007 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=52435.06, 40 faces, 4007 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+FIXTURE htc180_asm_inj2.aether: snapshots 55 -> 55 | volume_bits 0x0000000000000000 -> 0x0000000000000000 | repr 0x380b0ad006c390dc -> 0x380b0ad006c390dc
+  RESULT: IDENTICAL (strict regenerated evaluation Ok)
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+test regenerated_composite_fixtures_preserve_geometry_bit_for_bit has been running for over 60 seconds
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+FIXTURE asm_interference_nominal.aether: snapshots 57 -> 57 | volume_bits 0x0000000000000000 -> 0x0000000000000000 | repr 0xc8fa955f93134fd6 -> 0xc8fa955f93134fd6
+  RESULT: IDENTICAL (strict regenerated evaluation Ok)
+FIXTURE asm_interference_injected.aether: snapshots 57 -> 57 | volume_bits 0x40934a956a2e4ae0 -> 0x40934a956a2e4ae0 | repr 0xac5fe3c259b6e191 -> 0xac5fe3c259b6e191
+  RESULT: IDENTICAL (strict regenerated evaluation Ok)
+test regenerated_composite_fixtures_preserve_geometry_bit_for_bit ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 126.63s
+
+COMP_REPLAY_EXIT=0

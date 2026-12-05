@@ -62,14 +62,28 @@ pub fn apply_chamfer_geometry(
     distance_mm: f64,
     feature_tag: &str,
 ) -> Result<BRepSolid, String> {
+    if !distance_mm.is_finite() || distance_mm <= 0.0 {
+        return Err(format!(
+            "apply_chamfer: distance must be a finite positive dimension, got {distance_mm}"
+        ));
+    }
     let target_edge_ids = evaluate_selector(solid, selector)?;
     if target_edge_ids.is_empty() {
         return Ok(solid.clone());
     }
     let edge_set: HashSet<u32> = target_edge_ids.iter().copied().collect();
     let max_safe = estimate_max_safe_fillet_radius(solid, &edge_set);
-    let safe_d = distance_mm.min(max_safe * 0.95);
-    build_chamfer_or_fillet_geometry(solid, &edge_set, safe_d, feature_tag, false)
+    let max_allowed = max_safe * 0.95;
+    // S07: the chamfer used to be silently shrunk to `max_safe * 0.95`, which removes
+    // less material than requested while reporting success. Refuse it instead.
+    if distance_mm > max_allowed {
+        return Err(format!(
+            "apply_chamfer: requested distance {distance_mm:.3} mm exceeds the maximum safe chamfer distance \
+             {max_allowed:.3} mm (95% of the adjacent face span {max_safe:.3} mm); refusing to silently shrink \
+             the chamfer — request a distance <= {max_allowed:.3} mm"
+        ));
+    }
+    build_chamfer_or_fillet_geometry(solid, &edge_set, distance_mm, feature_tag, false)
 }
 
 fn estimate_max_safe_fillet_radius(solid: &BRepSolid, edge_set: &HashSet<u32>) -> f64 {
