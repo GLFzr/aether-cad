@@ -277,7 +277,7 @@ impl FilletFeasibilityReport {
 impl OcctKernel {
     /// Runs the WP-K4 (B5c) per-edge fillet feasibility precheck **without changing geometry**.
     ///
-    /// Same estimate as the precheck inside [`crate::GeometryKernelTrait::apply_fillet`]: for every
+    /// Same estimate as the precheck inside `GeometryKernelTrait::apply_fillet`: for every
     /// selected edge, the narrowest adjacent face span times 0.98. The returned report lists every
     /// edge's estimate, which edges the request would skip, the radius every edge accepts and a
     /// floored suggestion. Use it to plan a fillet before asking for one.

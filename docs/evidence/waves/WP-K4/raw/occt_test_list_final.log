@@ -1,0 +1,140 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.17s
+     Running unittests src\lib.rs (G:/newcad/target/wt/WP-K4\debug\deps\aether_kernel_occt-49d6169093aff4d7.exe)
+budget::tests::a_cancelled_request_stops_before_the_next_step: test
+budget::tests::a_failed_step_keeps_the_completed_steps: test
+budget::tests::a_steps_own_budget_refusal_is_classified_as_a_timeout: test
+budget::tests::a_successful_request_is_ok_and_keeps_order: test
+budget::tests::an_expired_deadline_refuses_the_next_step_and_keeps_partial_results: test
+budget::tests::an_overrunning_step_ends_the_request_with_a_timeout: test
+budget::tests::request_budget_remaining_shrinks_and_expires: test
+features::tests::sealed_box_shell_with_thirty_mm_collapses: test
+features::tests::sealed_box_shell_with_two_mm_is_a_closed_hollow_body: test
+features::tests::semantic_selector_finds_the_80_mm_top_edge_and_true_features_add_a_face: test
+io::read_step_multi_solid::a_payload_with_two_solids_is_refused: test
+io::step_schema_ap242::occt_step_declares_ap242_and_roundtrips: test
+metrics::watertight_shell_cases::a_sealed_shell_reports_a_false_negative: test
+metrics::watertight_shell_cases::an_open_top_shell_is_watertight: test
+
+14 tests, 0 benchmarks
+     Running tests\boolean_step.rs (G:/newcad/target/wt/WP-K4\debug\deps\boolean_step-5a70511432675f26.exe)
+disjoint_union_is_reported_not_silently_truncated: test
+duplicate_solid_union_is_an_error_not_a_panic: test
+externally_tangent_tool_leaves_volume_exactly: test
+intersect_gives_300: test
+read_step_refuses_a_payload_with_no_solid: test
+step_roundtrip_preserves_volume: test
+subtract_gives_700: test
+subtract_that_consumes_everything_is_an_error: test
+union_gives_1700: test
+
+9 tests, 0 benchmarks
+     Running tests\fatal_defects.rs (G:/newcad/target/wt/WP-K4\debug\deps\fatal_defects-a293db020722cfa8.exe)
+chamfer_is_really_applied: test
+concave_fillet_adds_material_and_is_not_rejected: test
+empty_selector_is_an_error_not_a_silent_success: test
+fillet_is_a_true_arc: test
+fillet_r49_succeeds_and_r60_errors: test
+fillet_that_fits_the_material_is_still_accepted: test
+fillet_that_occt_accepts_but_produces_invalid_geometry_is_rejected: test
+inertia_is_about_world_origin_at_unit_density: test
+open_top_shell_feasibility_is_per_axis: test
+shell_is_inward_and_matches_the_analytic_volume: test
+shell_that_changes_nothing_is_rejected: test
+the_same_base_with_two_selectors_picks_different_edges: test
+
+12 tests, 0 benchmarks
+     Running tests\handle_lifecycle.rs (G:/newcad/target/wt/WP-K4\debug\deps\handle_lifecycle-d30928e2ceb4b5e2.exe)
+a_bridged_intermediate_can_be_released_before_the_result_is_queried: test
+bridge_drop_releases_intermediate: test
+release_handle_removes_the_solid_and_is_idempotent: test
+
+3 tests, 0 benchmarks
+     Running tests\mesh_metadata.rs (G:/newcad/target/wt/WP-K4\debug\deps\mesh_metadata-adf428024f5c2b7c.exe)
+degenerate_edges_do_not_poison_edge_metadata: test
+export_snapshot_works_for_an_occt_solid: test
+face_and_edge_metadata_are_populated: test
+mesh_is_deterministic_on_the_same_solid: test
+mesh_maps_to_the_contract_with_default_tessellation: test
+tighter_angular_deflection_adds_vertices: test
+
+6 tests, 0 benchmarks
+     Running tests\primitives.rs (G:/newcad/target/wt/WP-K4\debug\deps\primitives-5cc95894d9d4dde5.exe)
+box_volume_is_exact: test
+cylinder_volume_is_exact: test
+negative_or_zero_box_extent_is_error: test
+non_positive_extents_are_rejected_with_explicit_errors: test
+rotated_cylinder_is_placed_correctly: test
+
+5 tests, 0 benchmarks
+     Running tests\request_budget.rs (G:/newcad/target/wt/WP-K4\debug\deps\request_budget-d22f4fd4d7a5939e.exe)
+cancel_stops_the_request_and_keeps_partial_results: test
+expired_deadline_refuses_the_expensive_feature_without_allocating: test
+failure_returns_partial_results_and_error: test
+timeout_returns_partial_and_error: test
+
+4 tests, 0 benchmarks
+     Running tests\selector.rs (G:/newcad/target/wt/WP-K4\debug\deps\selector-bbb7cb40c84e9fd1.exe)
+adjacent_to_faces_and_area_range_work: test
+and_or_not_compose_and_a_child_error_is_never_swallowed: test
+area_range_filters_faces_by_area_and_is_an_error_on_edges: test
+axis_extreme_takes_the_top_k_elements_along_the_axis: test
+concave_edges_of_an_l_shape_are_detected_and_filletable: test
+dense_ids_are_one_based_and_match_the_edge_index: test
+edge_convexity_classifies_a_box_as_twelve_convex_edges: test
+edge_convexity_composes_with_other_edge_predicates: test
+edge_parallel_on_a_circular_edge_is_an_error_not_false: test
+edge_parallel_selects_only_edges_running_along_the_axis: test
+from_feature_is_unsupported: test
+ids_are_stable_across_two_calls: test
+normal_parallel_on_a_curved_face_is_an_error_not_false: test
+normal_parallel_selects_only_faces_whose_plane_matches_the_direction: test
+predicates_on_the_wrong_domain_are_errors_not_empty_sets: test
+resolve_edges_rejects_an_empty_result: test
+resolve_edges_requires_an_edge_selector: test
+resolve_edges_returns_ids_for_one_top_edge: test
+seam_edges_are_smooth_not_an_error: test
+surface_kind_maps_the_analytic_surfaces_one_to_one: test
+the_handover_example_selects_two_edges_and_the_narrowed_one_selects_one: test
+vertex_domain_is_unsupported: test
+within_sphere_uses_the_representative_point_of_faces_and_edges: test
+
+23 tests, 0 benchmarks
+     Running tests\send_sync.rs (G:/newcad/target/wt/WP-K4\debug\deps\send_sync-dd41b1da693bacd3.exe)
+handle_table_survives_a_thread_boundary: test
+occt_kernel_is_send_and_sync: test
+
+2 tests, 0 benchmarks
+     Running tests\watertight.rs (G:/newcad/target/wt/WP-K4\debug\deps\watertight-b6507642190e27ba.exe)
+a_closed_box_is_watertight: test
+the_watertight_proxy_documents_its_false_negative: test
+
+2 tests, 0 benchmarks
+     Running tests\wp_k1_selector.rs (G:/newcad/target/wt/WP-K4\debug\deps\wp_k1_selector-08a03de7615eb648.exe)
+closed_circular_edges_are_false_not_error: test
+degenerate_edge_still_errs: test
+
+2 tests, 0 benchmarks
+     Running tests\wp_k4_fillet_feasibility.rs (G:/newcad/target/wt/WP-K4\debug\deps\wp_k4_fillet_feasibility-3b245d12224fa63e.exe)
+occt_fillet_failure_lists_edges_and_suggests_radius: test
+partially_feasible_fillet_reports_skipped_edges: test
+
+2 tests, 0 benchmarks
+     Running tests\wp_k4_fillet_preview.rs (G:/newcad/target/wt/WP-K4\debug\deps\wp_k4_fillet_preview-bc5ba340d132e638.exe)
+preview_fillet_feasibility_reports_per_edge_limits: test
+
+1 test, 0 benchmarks
+     Running tests\wp_k6_transforms.rs (G:/newcad/target/wt/WP-K4\debug\deps\wp_k6_transforms-8df402602ceea4ed.exe)
+occt_invalid_transform_arguments_are_errors: test
+occt_rotate_preserves_volume: test
+occt_scale_sets_bbox_and_volume: test
+
+3 tests, 0 benchmarks
+     Running tests\wp_s3_box_hole_convexity.rs (G:/newcad/target/wt/WP-K4\debug\deps\wp_s3_box_hole_convexity-9084ca0ef10416cc.exe)
+box_with_hole_occt_edge_convexity_matches_analytic: test
+
+1 test, 0 benchmarks
+   Doc-tests aether_kernel_occt
+crates\aether-kernel-occt\src\budget.rs - budget::BudgetedRequest (line 175): test
+
+1 test, 0 benchmarks
+EXIT=0

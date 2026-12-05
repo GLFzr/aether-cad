@@ -1,0 +1,18 @@
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-K4\crates\aether-kernel-occt)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.82s
+     Running tests\wp_k4_fillet_feasibility.rs (G:/newcad/target/wt/WP-K4\debug\deps\wp_k4_fillet_feasibility-3b245d12224fa63e.exe)
+
+running 2 tests
+test occt_fillet_failure_lists_edges_and_suggests_radius ... ok
+test partially_feasible_fillet_reports_skipped_edges ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests\wp_k4_fillet_preview.rs (G:/newcad/target/wt/WP-K4\debug\deps\wp_k4_fillet_preview-bc5ba340d132e638.exe)
+
+running 1 test
+test preview_fillet_feasibility_reports_per_edge_limits ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+EXIT=0
