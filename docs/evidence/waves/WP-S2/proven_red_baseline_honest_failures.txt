@@ -1,0 +1,31 @@
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-S2-red\crates\aether-contracts)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-S2-red\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S2-red\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 05s
+     Running tests\wp_s2_honest_failures.rs (G:/newcad/target/wt/WP-S2-red\debug\deps\wp_s2_honest_failures-50718ea5d10cf33e.exe)
+
+running 3 tests
+
+thread 'faceted_export_file_declares_degraded' (30772) panicked at crates\aether-kernel\tests\wp_s2_honest_failures.rs:227:5:
+a FACETED_BREP export must say DEGRADED in the file header, got: FILE_DESCRIPTION(('AETHER-CAD Faceted B-Rep Export'),'2;1');
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test faceted_export_file_declares_degraded ... FAILED
+
+thread 'concave_fillet_noop_is_error' (115996) panicked at crates\aether-kernel\tests\wp_s2_honest_failures.rs:86:10:
+a concave fillet must be an explicit Err: the old `Ok` with dV = 0 is the audited silent no-op: (4, None)
+test concave_fillet_noop_is_error ... FAILED
+
+thread 'edge_truncation_is_error_or_complete' (113424) panicked at crates\aether-kernel\tests\wp_s2_honest_failures.rs:164:13:
+apply_fillet returned Ok for 24 selected edges (limit 12) but produced only 18 blend face(s); the old `truncate(12)` silently dropped the remaining edges (register S16). Refusing the selection, or beveling all of it, is the only honest outcome.
+test edge_truncation_is_error_or_complete ... FAILED
+
+failures:
+
+failures:
+    concave_fillet_noop_is_error
+    edge_truncation_is_error_or_complete
+    faceted_export_file_declares_degraded
+
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+error: test failed, to rerun pass `-p aether-kernel --test wp_s2_honest_failures`

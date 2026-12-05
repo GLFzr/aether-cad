@@ -1,0 +1,326 @@
+########## 0) 环境 ##########
+python 3.12.10
+3f0554c
+
+########## 1) 生成数字块（从单一数据源 test_counts.json + v1/v2 Gate-S JSON） ##########
+[无变化] README.md: AUTO:test-counts-inline
+[无变化] docs/CAPABILITY_SCOPE.md: AUTO:gate-s-v1-baseline, AUTO:gate-s-v1-full, AUTO:gate-s-v2-baseline, AUTO:gate-s-v2-full, AUTO:test-counts
+完成：0 个文件被更新
+gen exit=0
+
+########## 2) 门禁自检（期望 PASS, exit 0） ##########
+docs_consistency_gate (WP-S13) — 文档自述数字校验
+==============================================================================
+证据源：6 个文件（sha256 见 --json）
+  实测：测试数台账（单一数据源）：default=262 occt=197（gates.summary@b29d38f (W1: 260/194) + post-W1 merges; Lead-provided 262/197, not re-measured by cargo --list in this WP）
+  实测：修复前基线 v1 fast（138 例，测 0f8e5cc +未提交改动）：pass=49 refused=4 lie=78（S=48） unknown=7 resolved_ratio=0.3841
+  实测：修复前基线 v1 full（165 例，测 0f8e5cc）：pass=61 refused=4 lie=93（S=48） unknown=7 resolved_ratio=0.3939
+  实测：当前 v2 基线 fast（141 例，测 78b17e3 +未提交改动）：pass=67 refused=2 lie=60（S=30） unknown=12 resolved_ratio=0.4894
+  实测：当前 v2 基线 full（168 例，测 78b17e3 +未提交改动）：pass=80 refused=2 lie=74（S=30） unknown=12 resolved_ratio=0.4881
+------------------------------------------------------------------------------
+[PASS] 必需数字块 @ README.md
+       全部存在: test-counts-inline
+[PASS] 必需数字块 @ docs/CAPABILITY_SCOPE.md
+       全部存在: test-counts, gate-s-v1-baseline, gate-s-v1-full, gate-s-v2-baseline, gate-s-v2-full
+[PASS] AUTO:test-counts-inline @ README.md
+       与实测渲染一致
+[PASS] AUTO:test-counts @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] AUTO:gate-s-v1-baseline @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] AUTO:gate-s-v1-full @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] AUTO:gate-s-v2-baseline @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] AUTO:gate-s-v2-full @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] gate_s C-AUDIT-D02-errata [repo_check]
+       docs/evidence/T15.0b_contract.md contains 'D17' -> True
+[PASS] gate_s C-AUDIT-D03-readme [repo_check]
+       README.md not_contains '75 / 82' -> True
+[PASS] D02 勘误 errata-1-d91-stride7: #1 D9.1 edge_polylines = stride-7（Contract v3.1）
+       全部关键短语在位
+[PASS] D02 勘误 errata-2-longest-top-edge: #2 longest_top_edge_id 与验收值不相容（交接 §7.3 + 计划 T3 brief）
+       全部关键短语在位
+[PASS] D02 勘误 errata-3-within-sphere-radius: #3 WithinSphere 示例会选中 2 条（交接 §7.3 + 计划 T3 brief）
+       全部关键短语在位
+[PASS] D02 勘误 errata-4-double-probe: #4 EdgeConvexity 双探针配方（survey §3.3(b)）
+       全部关键短语在位
+[PASS] D02 勘误 errata-5-exterior-dihedral-270: #5 盒棱外二面角 = 270°（计划 T2m brief 测试 4）
+       全部关键短语在位
+[PASS] D02 勘误 errata-6-d15p5-vs-d4p4: #6 D15.5 空选择器 Err 与 D4.4 封闭盒 Ok 的优先级（Contract v3.1）
+       全部关键短语在位
+[PASS] D02 勘误 errata-7-seam-smooth-tangent: #7 1 邻面缝边 = SmoothTangent（Contract v3.1 + survey §3.3(b)）
+       全部关键短语在位
+[PASS] 禁用旧自述 '75 / 82' @ README.md
+       未出现
+[PASS] 禁用旧自述 '75/82' @ README.md
+       未出现
+[PASS] 禁用旧自述 '175 Rust' @ README.md
+       未出现
+[PASS] 禁用旧自述 '58 frontend' @ README.md
+       未出现
+[PASS] 禁用旧自述 '51 Python' @ README.md
+       未出现
+[PASS] 禁用旧自述 '57 / 25' @ README.md
+       未出现
+[PASS] 禁用旧自述 '241 passed' @ docs/CAPABILITY_SCOPE.md
+       未出现
+[PASS] 禁用旧自述 '188 passed' @ docs/CAPABILITY_SCOPE.md
+       未出现
+[PASS] 块外自述数字 @ README.md
+       未出现候选漂移数字（21 个候选）
+[PASS] 块外自述数字 @ docs/CAPABILITY_SCOPE.md
+       未出现候选漂移数字（21 个候选）
+==============================================================================
+RESULT: PASS — 数字块/必需块 8/8，repo_check 2/2，D02 勘误判据 7/7，块外数字 2/2 干净，禁用旧自述 8/8
+check exit=0
+
+########## 3) JSON 事实快照（证据 sha256 / 渲染值 / 检查明细） ##########
+json exit=0
+ok = True | sources = 6 | checks = 27
+  docs/evidence/docs_gate/test_counts.json             sha256=66c4b7bb14be19c9c3be866fcea5f1db90b513ad0468894d86af242c02273997  378 B
+  docs/evidence/gate_s/report_baseline.json            sha256=688b5385a638b444b30aa797e7ed3330495514b53d890413b30705c797842ebe  292572 B
+  docs/evidence/gate_s/report_full.json                sha256=3dd3fa670666ac157bf33e98052318c69300713b9167a588174b7573f8520295  351749 B
+  docs/evidence/gate_s/report_baseline_v2.json         sha256=80edf683dff327bee677b3302540f7f9d8a2a8d5ae277a4cce5eaa737445653f  280213 B
+  docs/evidence/gate_s/report_full_v2.json             sha256=c5c399ea72b85fc34350ee9b56d9cb650db23bfad0371edfd9bdf644cfcc390a  339367 B
+  docs/evidence/gate_s/FREEZE.md                       sha256=479ddcfd36d659d4a01436bf102a3816bea74ff83595c77b3f4042cfdaa85069  8510 B
+
+########## 4) 负向对照 A：改坏 AUTO 块内一个数字 → 必须 FAIL ##########
+已把 docs/CAPABILITY_SCOPE.md 的 test-counts 块 262 -> 263
+42:- 默认构建 **263** / OCCT 构建 **197**
+docs_consistency_gate (WP-S13) — 文档自述数字校验
+==============================================================================
+证据源：6 个文件（sha256 见 --json）
+  实测：测试数台账（单一数据源）：default=262 occt=197（gates.summary@b29d38f (W1: 260/194) + post-W1 merges; Lead-provided 262/197, not re-measured by cargo --list in this WP）
+  实测：修复前基线 v1 fast（138 例，测 0f8e5cc +未提交改动）：pass=49 refused=4 lie=78（S=48） unknown=7 resolved_ratio=0.3841
+  实测：修复前基线 v1 full（165 例，测 0f8e5cc）：pass=61 refused=4 lie=93（S=48） unknown=7 resolved_ratio=0.3939
+  实测：当前 v2 基线 fast（141 例，测 78b17e3 +未提交改动）：pass=67 refused=2 lie=60（S=30） unknown=12 resolved_ratio=0.4894
+  实测：当前 v2 基线 full（168 例，测 78b17e3 +未提交改动）：pass=80 refused=2 lie=74（S=30） unknown=12 resolved_ratio=0.4881
+------------------------------------------------------------------------------
+[PASS] 必需数字块 @ README.md
+       全部存在: test-counts-inline
+[PASS] 必需数字块 @ docs/CAPABILITY_SCOPE.md
+       全部存在: test-counts, gate-s-v1-baseline, gate-s-v1-full, gate-s-v2-baseline, gate-s-v2-full
+[PASS] AUTO:test-counts-inline @ README.md
+       与实测渲染一致
+[FAIL] AUTO:test-counts @ docs/CAPABILITY_SCOPE.md
+       内容与实测渲染不一致:
+           line 3:
+             期望(实测): - 默认构建 **262** / OCCT 构建 **197**
+             文档(现状): - 默认构建 **263** / OCCT 构建 **197**
+[PASS] AUTO:gate-s-v1-baseline @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] AUTO:gate-s-v1-full @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] AUTO:gate-s-v2-baseline @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] AUTO:gate-s-v2-full @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] gate_s C-AUDIT-D02-errata [repo_check]
+       docs/evidence/T15.0b_contract.md contains 'D17' -> True
+[PASS] gate_s C-AUDIT-D03-readme [repo_check]
+       README.md not_contains '75 / 82' -> True
+[PASS] D02 勘误 errata-1-d91-stride7: #1 D9.1 edge_polylines = stride-7（Contract v3.1）
+       全部关键短语在位
+[PASS] D02 勘误 errata-2-longest-top-edge: #2 longest_top_edge_id 与验收值不相容（交接 §7.3 + 计划 T3 brief）
+       全部关键短语在位
+[PASS] D02 勘误 errata-3-within-sphere-radius: #3 WithinSphere 示例会选中 2 条（交接 §7.3 + 计划 T3 brief）
+       全部关键短语在位
+[PASS] D02 勘误 errata-4-double-probe: #4 EdgeConvexity 双探针配方（survey §3.3(b)）
+       全部关键短语在位
+[PASS] D02 勘误 errata-5-exterior-dihedral-270: #5 盒棱外二面角 = 270°（计划 T2m brief 测试 4）
+       全部关键短语在位
+[PASS] D02 勘误 errata-6-d15p5-vs-d4p4: #6 D15.5 空选择器 Err 与 D4.4 封闭盒 Ok 的优先级（Contract v3.1）
+       全部关键短语在位
+[PASS] D02 勘误 errata-7-seam-smooth-tangent: #7 1 邻面缝边 = SmoothTangent（Contract v3.1 + survey §3.3(b)）
+       全部关键短语在位
+[PASS] 禁用旧自述 '75 / 82' @ README.md
+       未出现
+[PASS] 禁用旧自述 '75/82' @ README.md
+       未出现
+[PASS] 禁用旧自述 '175 Rust' @ README.md
+       未出现
+[PASS] 禁用旧自述 '58 frontend' @ README.md
+       未出现
+[PASS] 禁用旧自述 '51 Python' @ README.md
+       未出现
+[PASS] 禁用旧自述 '57 / 25' @ README.md
+       未出现
+[PASS] 禁用旧自述 '241 passed' @ docs/CAPABILITY_SCOPE.md
+       未出现
+[PASS] 禁用旧自述 '188 passed' @ docs/CAPABILITY_SCOPE.md
+       未出现
+[PASS] 块外自述数字 @ README.md
+       未出现候选漂移数字（21 个候选）
+[PASS] 块外自述数字 @ docs/CAPABILITY_SCOPE.md
+       未出现候选漂移数字（21 个候选）
+==============================================================================
+RESULT: FAIL — 1 项不通过: AUTO:test-counts @ docs/CAPABILITY_SCOPE.md
+check exit=1  （期望 1 = FAIL）
+
+########## 5) 恢复：gen.py 从实测重写 → 再次 PASS ##########
+[无变化] README.md: AUTO:test-counts-inline
+[更新] docs/CAPABILITY_SCOPE.md: AUTO:gate-s-v1-baseline, AUTO:gate-s-v1-full, AUTO:gate-s-v2-baseline, AUTO:gate-s-v2-full, AUTO:test-counts
+完成：1 个文件被更新
+gen exit=0
+docs_consistency_gate (WP-S13) — 文档自述数字校验
+==============================================================================
+证据源：6 个文件（sha256 见 --json）
+  实测：测试数台账（单一数据源）：default=262 occt=197（gates.summary@b29d38f (W1: 260/194) + post-W1 merges; Lead-provided 262/197, not re-measured by cargo --list in this WP）
+  实测：修复前基线 v1 fast（138 例，测 0f8e5cc +未提交改动）：pass=49 refused=4 lie=78（S=48） unknown=7 resolved_ratio=0.3841
+  实测：修复前基线 v1 full（165 例，测 0f8e5cc）：pass=61 refused=4 lie=93（S=48） unknown=7 resolved_ratio=0.3939
+  实测：当前 v2 基线 fast（141 例，测 78b17e3 +未提交改动）：pass=67 refused=2 lie=60（S=30） unknown=12 resolved_ratio=0.4894
+  实测：当前 v2 基线 full（168 例，测 78b17e3 +未提交改动）：pass=80 refused=2 lie=74（S=30） unknown=12 resolved_ratio=0.4881
+------------------------------------------------------------------------------
+[PASS] 必需数字块 @ README.md
+       全部存在: test-counts-inline
+[PASS] 必需数字块 @ docs/CAPABILITY_SCOPE.md
+       全部存在: test-counts, gate-s-v1-baseline, gate-s-v1-full, gate-s-v2-baseline, gate-s-v2-full
+[PASS] AUTO:test-counts-inline @ README.md
+       与实测渲染一致
+[PASS] AUTO:test-counts @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] AUTO:gate-s-v1-baseline @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] AUTO:gate-s-v1-full @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] AUTO:gate-s-v2-baseline @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] AUTO:gate-s-v2-full @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] gate_s C-AUDIT-D02-errata [repo_check]
+       docs/evidence/T15.0b_contract.md contains 'D17' -> True
+[PASS] gate_s C-AUDIT-D03-readme [repo_check]
+       README.md not_contains '75 / 82' -> True
+[PASS] D02 勘误 errata-1-d91-stride7: #1 D9.1 edge_polylines = stride-7（Contract v3.1）
+       全部关键短语在位
+[PASS] D02 勘误 errata-2-longest-top-edge: #2 longest_top_edge_id 与验收值不相容（交接 §7.3 + 计划 T3 brief）
+       全部关键短语在位
+[PASS] D02 勘误 errata-3-within-sphere-radius: #3 WithinSphere 示例会选中 2 条（交接 §7.3 + 计划 T3 brief）
+       全部关键短语在位
+[PASS] D02 勘误 errata-4-double-probe: #4 EdgeConvexity 双探针配方（survey §3.3(b)）
+       全部关键短语在位
+[PASS] D02 勘误 errata-5-exterior-dihedral-270: #5 盒棱外二面角 = 270°（计划 T2m brief 测试 4）
+       全部关键短语在位
+[PASS] D02 勘误 errata-6-d15p5-vs-d4p4: #6 D15.5 空选择器 Err 与 D4.4 封闭盒 Ok 的优先级（Contract v3.1）
+       全部关键短语在位
+[PASS] D02 勘误 errata-7-seam-smooth-tangent: #7 1 邻面缝边 = SmoothTangent（Contract v3.1 + survey §3.3(b)）
+       全部关键短语在位
+[PASS] 禁用旧自述 '75 / 82' @ README.md
+       未出现
+[PASS] 禁用旧自述 '75/82' @ README.md
+       未出现
+[PASS] 禁用旧自述 '175 Rust' @ README.md
+       未出现
+[PASS] 禁用旧自述 '58 frontend' @ README.md
+       未出现
+[PASS] 禁用旧自述 '51 Python' @ README.md
+       未出现
+[PASS] 禁用旧自述 '57 / 25' @ README.md
+       未出现
+[PASS] 禁用旧自述 '241 passed' @ docs/CAPABILITY_SCOPE.md
+       未出现
+[PASS] 禁用旧自述 '188 passed' @ docs/CAPABILITY_SCOPE.md
+       未出现
+[PASS] 块外自述数字 @ README.md
+       未出现候选漂移数字（21 个候选）
+[PASS] 块外自述数字 @ docs/CAPABILITY_SCOPE.md
+       未出现候选漂移数字（21 个候选）
+==============================================================================
+RESULT: PASS — 数字块/必需块 8/8，repo_check 2/2，D02 勘误判据 7/7，块外数字 2/2 干净，禁用旧自述 8/8
+check exit=0  （期望 0 = PASS）
+
+########## 6) CRLF 工作树（fresh checkout 的字节）：check.py 仍须 PASS ##########
+README.md: 已转换为 CRLF（58 行）
+docs/CAPABILITY_SCOPE.md: 已转换为 CRLF（142 行）
+docs_consistency_gate (WP-S13) — 文档自述数字校验
+==============================================================================
+证据源：6 个文件（sha256 见 --json）
+  实测：测试数台账（单一数据源）：default=262 occt=197（gates.summary@b29d38f (W1: 260/194) + post-W1 merges; Lead-provided 262/197, not re-measured by cargo --list in this WP）
+  实测：修复前基线 v1 fast（138 例，测 0f8e5cc +未提交改动）：pass=49 refused=4 lie=78（S=48） unknown=7 resolved_ratio=0.3841
+  实测：修复前基线 v1 full（165 例，测 0f8e5cc）：pass=61 refused=4 lie=93（S=48） unknown=7 resolved_ratio=0.3939
+  实测：当前 v2 基线 fast（141 例，测 78b17e3 +未提交改动）：pass=67 refused=2 lie=60（S=30） unknown=12 resolved_ratio=0.4894
+  实测：当前 v2 基线 full（168 例，测 78b17e3 +未提交改动）：pass=80 refused=2 lie=74（S=30） unknown=12 resolved_ratio=0.4881
+------------------------------------------------------------------------------
+[PASS] 必需数字块 @ README.md
+       全部存在: test-counts-inline
+[PASS] 必需数字块 @ docs/CAPABILITY_SCOPE.md
+       全部存在: test-counts, gate-s-v1-baseline, gate-s-v1-full, gate-s-v2-baseline, gate-s-v2-full
+[PASS] AUTO:test-counts-inline @ README.md
+       与实测渲染一致
+[PASS] AUTO:test-counts @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] AUTO:gate-s-v1-baseline @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] AUTO:gate-s-v1-full @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] AUTO:gate-s-v2-baseline @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] AUTO:gate-s-v2-full @ docs/CAPABILITY_SCOPE.md
+       与实测渲染一致
+[PASS] gate_s C-AUDIT-D02-errata [repo_check]
+       docs/evidence/T15.0b_contract.md contains 'D17' -> True
+[PASS] gate_s C-AUDIT-D03-readme [repo_check]
+       README.md not_contains '75 / 82' -> True
+[PASS] D02 勘误 errata-1-d91-stride7: #1 D9.1 edge_polylines = stride-7（Contract v3.1）
+       全部关键短语在位
+[PASS] D02 勘误 errata-2-longest-top-edge: #2 longest_top_edge_id 与验收值不相容（交接 §7.3 + 计划 T3 brief）
+       全部关键短语在位
+[PASS] D02 勘误 errata-3-within-sphere-radius: #3 WithinSphere 示例会选中 2 条（交接 §7.3 + 计划 T3 brief）
+       全部关键短语在位
+[PASS] D02 勘误 errata-4-double-probe: #4 EdgeConvexity 双探针配方（survey §3.3(b)）
+       全部关键短语在位
+[PASS] D02 勘误 errata-5-exterior-dihedral-270: #5 盒棱外二面角 = 270°（计划 T2m brief 测试 4）
+       全部关键短语在位
+[PASS] D02 勘误 errata-6-d15p5-vs-d4p4: #6 D15.5 空选择器 Err 与 D4.4 封闭盒 Ok 的优先级（Contract v3.1）
+       全部关键短语在位
+[PASS] D02 勘误 errata-7-seam-smooth-tangent: #7 1 邻面缝边 = SmoothTangent（Contract v3.1 + survey §3.3(b)）
+       全部关键短语在位
+[PASS] 禁用旧自述 '75 / 82' @ README.md
+       未出现
+[PASS] 禁用旧自述 '75/82' @ README.md
+       未出现
+[PASS] 禁用旧自述 '175 Rust' @ README.md
+       未出现
+[PASS] 禁用旧自述 '58 frontend' @ README.md
+       未出现
+[PASS] 禁用旧自述 '51 Python' @ README.md
+       未出现
+[PASS] 禁用旧自述 '57 / 25' @ README.md
+       未出现
+[PASS] 禁用旧自述 '241 passed' @ docs/CAPABILITY_SCOPE.md
+       未出现
+[PASS] 禁用旧自述 '188 passed' @ docs/CAPABILITY_SCOPE.md
+       未出现
+[PASS] 块外自述数字 @ README.md
+       未出现候选漂移数字（21 个候选）
+[PASS] 块外自述数字 @ docs/CAPABILITY_SCOPE.md
+       未出现候选漂移数字（21 个候选）
+==============================================================================
+RESULT: PASS — 数字块/必需块 8/8，repo_check 2/2，D02 勘误判据 7/7，块外数字 2/2 干净，禁用旧自述 8/8
+check exit=0  （期望 0 = PASS，CRLF 归一化生效）
+gen exit=0  （期望 0，且不再报无变化失败）
+（gen.py 保留文件自身行尾，因此 CRLF 仍为 CRLF；check.py 归一化后仍 PASS）
+已把两份文档恢复为 LF（仓库 .gitattributes 也强制 eol=lf）
+restored-LF check exit=0  （期望 0）
+
+########## 7) 负向对照 B（可复跑）：selftest 的 11 项对照 ##########
+[PASS] 对照：同步后的文档应通过（正控制） — 未被误报
+[PASS] 对照：CRLF 文档字节应通过（B1 正控制） — CRLF 归一化生效
+[PASS] 对照：改坏一个数字 — 被 AUTO:test-counts-inline @ README.md 捕获
+[PASS] 对照：CRLF + 改坏一个数字 — 被 AUTO:test-counts-inline @ README.md 捕获
+[PASS] 对照：删除必需数字块 — 被 必需数字块 @ README.md 捕获
+[PASS] 对照：标记不配对 — selftest.md: AUTO 标记不配对（找到 1 个标记，仅 0 个完整块）——不允许只有开始或只有结束标记
+[PASS] 对照：未注册数字块 ID — selftest.md: 未知数字块 <!-- AUTO:not-registered -->（未在 blocks.py 注册）
+[PASS] 对照：重复数字块 ID — selftest.md: 数字块 <!-- AUTO:test-counts --> 重复出现
+[PASS] 对照：重新写回旧的 75 / 82 自述 — 被 禁用旧自述 '75 / 82' @ README.md 捕获
+[PASS] 对照：块外手写漂移数字 — 被 块外自述数字 @ README.md 捕获
+[PASS] 对照：删除 7 条勘误的机器判据短语 — 被 D02 勘误 errata-1-d91-stride7: #1 D9.1 edge_polylines = stride-7（Contract v3.1） 捕获
+==============================================================================
+RESULT: PASS — 全部 11 项对照均按预期（3 正控制 PASS + 8 负控制被捕获）
+selftest exit=0
+
+########## 8) 结果汇总 ##########
+gen=0 check=0 json=0 mutation=1(期望1) restore=0 crlf=0 selftest=0 restored_lf=0
+ACCEPTANCE: PASS

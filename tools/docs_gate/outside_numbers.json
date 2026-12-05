@@ -1,0 +1,10 @@
+{
+  "description": "块外手写数字扫描（WP-S13，review M2）：会漂移的自述数字若出现在 AUTO 块之外即判 FAIL/WARN。候选数自动取自当前数字块事实（case/pass/lie... 与 test_counts.json）+ extra_numbers 里的已知历史值；min_value 过滤掉章节号/条款号这类小数字。",
+  "scan_files": {
+    "README.md": "FAIL",
+    "docs/CAPABILITY_SCOPE.md": "FAIL"
+  },
+  "min_value": 20,
+  "extra_numbers": [241, 188, 260, 194, 59],
+  "whitelist": []
+}

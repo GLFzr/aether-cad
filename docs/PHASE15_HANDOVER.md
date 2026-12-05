@@ -342,7 +342,7 @@ feat(kernel-occt): Mutex handle table, primitives, trait extension, module skele
 - apply_fillet：在同一把锁、同一 Solid 实例内取边 → fillet_edges(r, edges) → (handle, None)；Err(Fillet) 原样透传。
   ★ Edge 不能 clone 出借用作用域（clone 出来是 foreign edge，fillet 会报 "MakeFillet did not complete"），
     必须把 iter_edge() 的引用直接喂给 fillet_edges。
-  ★ 临时取边：用 T1 的 topology::longest_top_edge_id，并用 `// TEMP-SELECTOR:` 注释标出（T4.5 会替换）。
+  ★ 临时取边（勘误 #2，WP-S13 已落正文）：**不许用** T1 的 `topology::longest_top_edge_id`——它取的是**全局最长边**（100×80×50 盒上是 100 mm 的边，切除 772.5666），而验收值 618.0532894154 对应的是 **L=80** 的边，两者数学不相容。T3 期间改用**确定性几何规则**取边（顶面 `x=min_x` 的 80 mm 边），并用 `// TEMP-SELECTOR:` 注释标出（T4.5 换真选择器；T4.5 已删掉该临时函数）。
 - apply_chamfer：必须真的实现（trait 默认实现是静默 Ok(base_handle)）；chamfer_edges。
 - apply_shell：传 -thickness.abs()；成功后做不变量：体积相对变化 <1e-6 → Err("shell changed nothing")；
   bbox 与输入一致（容差 1e-5，OCCT 的 bounding_box 带公差，不许写"完全相等"）。
@@ -351,8 +351,10 @@ feat(kernel-occt): Mutex handle table, primitives, trait extension, module skele
 
 【7 个测试（先失败后通过）】
 1. fillet_is_a_true_arc：100×80×50 盒、选一条 80mm 边、r=6 → 体积 = 400000 − 618.0532894154（1e-6 相对）。
-   selector 写法示例：And(EdgeParallel{axis:[0,1,0]}, WithinSphere{center:[50,40,50], radius:60.0})，
+   selector 写法示例（勘误 #3，WP-S13 已落正文）：And(EdgeParallel{axis:[0,1,0]}, WithinSphere{center:[0,40,50], radius:10.0})，
    并断言 query_selector 选中边数 == 1。（axis [0,0,1] 选到的是 50mm 竖边，错）
+   ★ 原示例 `center:[50,40,50], radius:60.0` 是错的：`WithinSphere` 对边用**中点距离**，两条顶面 Y 向边中点
+     `(0,40,50)`/`(100,40,50)` 到 `[50,40,50]` 都是 50 ≤ 60 → 会选中 **2 条**（T4 实测；改后 1 条）。
 2. fillet_r49_succeeds_and_r60_errors：100×100×50 板顶面边，r=49 Ok、r=60 Err 且 to_string() 含 "Fillet"。
 3. shell_is_inward_and_matches_the_analytic_volume：100×80×50 开顶盒、t=2 → bbox 不变 + 体积 49792.0（1e-9）。
 4. shell_collapse_is_an_error_not_a_success：封闭盒 t=-30 → Err(Shell)。
@@ -938,17 +940,17 @@ git worktree list                                # 有没有半成品 worktree
 
 ## 12b. 执行期发现的契约勘误与错误指令（重要：不要按错的那条做）
 
-执行过程中发现**权威文件本身有 6 处错误**。代码按"契约意图"实现，逐条记录在此，供后续修文档 / 复核：
+执行过程中发现**权威文件本身有 7 处错误**。代码按"契约意图"实现，逐条记录在此。**WP-S13 已把 7 条全部落进各自正文**（下表最后一列给出落点，均为 2026-12-06 的正文修订，不是只在勘误表里记录）；因此"不要按错的那条做"现在由正文本身保证，本表保留为执行期审计记录。
 
-| # | 出处 | 错误内容 | 实测依据 | 实际采取 |
-|---|---|---|---|---|
-| 1 | 契约 **D9.1** 表 | `edge_polylines` 要求"保留 NaN 分隔" | 解析后端 `brep.rs:2188-2197` 与契约**自己的** mock `aether-contracts/src/lib.rs:499` 与 GUI `Viewport3D.tsx:213` **三方都是 stride-7**（起终点 xyz + edge_id，无 NaN） | 按 **stride-7** 实现（T2m 追加 `ee85718`）。D9.1 那行应改为 stride-7 |
-| 2 | 交接 **§7.3** / 计划 T3 brief | "用 T1 的 `longest_top_edge_id` 临时取边" | 该函数取**全局最长边**（100×80×50 盒上是 100 mm，切除 `772.5666`），而验收值 `618.0532894154` 对应 **L=80** 的边，数学不相容 | T3 改用确定性几何规则（顶面 x=min_x 的 80 mm 边），实测 `618.053289415349` |
-| 3 | 交接 **§7.3** | selector 示例 `And(EdgeParallel{[0,1,0]}, WithinSphere{[50,40,50], r=60})` "只罩住那一条" | `WithinSphere` 对边用**中点距离**；两条顶面 Y 向边中点 `(0,40,50)`/`(100,40,50)` 到 `[50,40,50]` 都是 50 ≤ 60 → **选中 2 条** | 改用 `center=[0,40,50], r=10`（T4 实测 1 条） |
-| 4 | survey **§3.3(b)** | `EdgeConvexity` 用 `n = n1+n2` 方向探针，"凸→体外、凹→体内" | 该方向对凸边和凹边**都指向空腔**，两种情况 `contains` 都是 false（符号不可分） | 改用 `d = normalize(n1−n2)` 双探针：双双未命中=凸、双双命中=凹、不一致=Err（T4 追加 `3bb2e41`，审查者 1439 角扫描验证） |
-| 5 | 计划 **T2m brief** 测试 4 | "`dihedral_angle_deg` 对盒是 90°" | 解析后端 `brep.rs:856-861` 用**外二面角** `180±bend`，凸 90° 棱 = **270°** | 按 270° 实现（与解析后端一致），否则同一 DSL 在两后端得到相反的凸凹语义 |
-| 6 | 契约 **D15.5** vs **D4.4** | D15.5 要求 `apply_shell` 空选择器必须 `Err`；D4.4 要求"封闭盒 `-2` 是 `Ok`（64384）" | 逐字执行 D15.5 会让"封闭抽壳"这条路径不可达 | 公开 API 严格按 D15.5（空选择器 `Err`）；封闭抽壳的几何事实用 `features.rs` 内部 `shell_core` 单元测试固定（`-2`→64384、`-30`→Err） |
-| 7 | 契约 **D7.5(b)** | "对'非恰好两面相邻'的边返 `Err`" | 解析后端对同类边是 `convexity: SmoothTangent`（`brep.rs:829`），本 crate 的 `edge_metadata` 也是 `SmoothTangent`（D9.2）；逐字返 `Err` 会让**任何含缝边的体上 `EdgeConvexity` 整查询失败** → DSL 默认圆角回退解析 → 折面圆角复活（正是 D16 要防的） | 改为 **1 邻面边 = `SmoothTangent`**（`Convex`/`Concave` 不选中它，`SmoothTangent` 选中），与解析后端一致。修好后 `capability_boundary_eval` 的 live 管线在 `--features occt` 下**恢复通过**（T11 期间撤销了该文件的 `cfg` 门停） |
+| # | 出处 | 错误内容 | 实测依据 | 实际采取 | 落正文（WP-S13） |
+|---|---|---|---|---|---|
+| 1 | 契约 **D9.1** 表 | `edge_polylines` 要求"保留 NaN 分隔" | 解析后端 `brep.rs` 的 `edge_polylines` 生成路径 与契约**自己的** mock `aether-contracts` 夹具 与 GUI `Viewport3D` 折线解析 **三方都是 stride-7**（起终点 xyz + edge_id，无 NaN） | 按 **stride-7** 实现（T2m 追加 `ee85718`）。D9.1 那行应改为 stride-7 | **`docs/evidence/T15.0b_contract.md:397`**（Contract v3.1 · D9.1 修订；钉住测试 `mesh_maps_to_the_contract_with_default_tessellation`） |
+| 2 | 交接 **§7.3** / 计划 T3 brief | "用 T1 的 `longest_top_edge_id` 临时取边" | 该函数取**全局最长边**（100×80×50 盒上是 100 mm，切除 `772.5666`），而验收值 `618.0532894154` 对应 **L=80** 的边，数学不相容 | T3 改用确定性几何规则（顶面 x=min_x 的 80 mm 边），实测 `618.053289415349` | **`docs/PHASE15_HANDOVER.md:345`** + **`docs/superpowers/plans/2026-12-03-phase15a-occt-kernel.md:352`** |
+| 3 | 交接 **§7.3** | selector 示例 `And(EdgeParallel{[0,1,0]}, WithinSphere{[50,40,50], r=60})` "只罩住那一条" | `WithinSphere` 对边用**中点距离**；两条顶面 Y 向边中点 `(0,40,50)`/`(100,40,50)` 到 `[50,40,50]` 都是 50 ≤ 60 → **选中 2 条** | 改用 `center=[0,40,50], r=10`（T4 实测 1 条） | **`docs/PHASE15_HANDOVER.md:354`** + **`docs/superpowers/plans/2026-12-03-phase15a-occt-kernel.md:317`** |
+| 4 | survey **§3.3(b)** | `EdgeConvexity` 用 `n = n1+n2` 方向探针，"凸→体外、凹→体内" | 该方向对凸边和凹边**都指向空腔**，两种情况 `contains` 都是 false（符号不可分） | 改用 `d = normalize(n1−n2)` 双探针：双双未命中=凸、双双命中=凹、不一致=Err（T4 追加 `3bb2e41`，审查者 1439 角扫描验证） | **`docs/evidence/plan_review/CADRUM_API_SURVEY.md:692`**（勘误 #4 修正配方） |
+| 5 | 计划 **T2m brief** 测试 4 | "`dihedral_angle_deg` 对盒是 90°" | 解析后端 `brep.rs` 用**外二面角** `180±bend`，凸 90° 棱 = **270°** | 按 270° 实现（与解析后端一致），否则同一 DSL 在两后端得到相反的凸凹语义 | **`docs/superpowers/plans/2026-12-03-phase15a-occt-kernel.md:437`**（勘误 #5）；钉住测试 `face_and_edge_metadata_are_populated` |
+| 6 | 契约 **D15.5** vs **D4.4** | D15.5 要求 `apply_shell` 空选择器必须 `Err`；D4.4 要求"封闭盒 `-2` 是 `Ok`（64384）" | 逐字执行 D15.5 会让"封闭抽壳"这条路径不可达 | 公开 API 严格按 D15.5（空选择器 `Err`）；封闭抽壳的几何事实用 `features.rs` 内部 `shell_core` 单元测试固定（`-2`→64384、`-30`→Err） | **`docs/evidence/T15.0b_contract.md:427`**（Contract v3.1 · D15.5/D4.4 澄清）；钉住测试 `features::tests::sealed_box_shell_with_two_mm_is_a_closed_hollow_body` |
+| 7 | 契约 **D7.5(b)** | "对'非恰好两面相邻'的边返 `Err`" | 解析后端对同类边是 `convexity: SmoothTangent`（`brep.rs` 的 1 邻面分支），本 crate 的 `edge_metadata` 也是 `SmoothTangent`（D9.2）；逐字返 `Err` 会让**任何含缝边的体上 `EdgeConvexity` 整查询失败** → DSL 默认圆角回退解析 → 折面圆角复活（正是 D16 要防的） | 改为 **1 邻面边 = `SmoothTangent`**（`Convex`/`Concave` 不选中它，`SmoothTangent` 选中），与解析后端一致。修好后 `capability_boundary_eval` 的 live 管线在 `--features occt` 下**恢复通过**（T11 期间撤销了该文件的 `cfg` 门停） | **`docs/evidence/T15.0b_contract.md:411`**（Contract v3.1 · D7.5 修订）+ **`docs/evidence/plan_review/CADRUM_API_SURVEY.md:710`**；钉住测试 `seam_edges_are_smooth_not_an_error` |
 
 **另有 2 条环境级事实（不是文档错误，但会毁掉门禁可信度）**：
 - **共享 `CARGO_TARGET_DIR` + 并行 worktree 会互相覆盖同名编译产物**（3 个任务独立复现：自己的测试链接到别的 worktree 的 rlib，出现本 worktree 不存在的源码行号/测试名）。→ 并行实现/审查一律用**私有 target 目录**，合并后的权威门禁由 Lead 在无并发时跑。

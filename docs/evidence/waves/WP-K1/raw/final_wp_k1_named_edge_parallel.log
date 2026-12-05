@@ -1,0 +1,8 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.20s
+     Running tests\wp_k1_selector.rs (G:/newcad/target/occt-feat-wp-k1\debug\deps\wp_k1_selector-41e93376045fed68.exe)
+
+running 1 test
+test occt_backend::edge_parallel_matches_analytic_backend ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.04s
+
