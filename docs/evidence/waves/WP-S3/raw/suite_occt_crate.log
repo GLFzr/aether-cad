@@ -1,0 +1,125 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.19s
+     Running unittests src\lib.rs (G:/newcad/target/wt/WP-S3\debug\deps\aether_kernel_occt-c5bbf4f995b2bf30.exe)
+
+running 6 tests
+test features::tests::semantic_selector_finds_the_80_mm_top_edge_and_true_features_add_a_face ... ok
+test metrics::watertight_shell_cases::an_open_top_shell_is_watertight ... ok
+test features::tests::sealed_box_shell_with_two_mm_is_a_closed_hollow_body ... ok
+test features::tests::sealed_box_shell_with_thirty_mm_collapses ... ok
+test metrics::watertight_shell_cases::a_sealed_shell_reports_a_false_negative ... ok
+test io::read_step_multi_solid::a_payload_with_two_solids_is_refused ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests\boolean_step.rs (G:/newcad/target/wt/WP-S3\debug\deps\boolean_step-108709356d6fc371.exe)
+
+running 9 tests
+test duplicate_solid_union_is_an_error_not_a_panic ... ok
+test disjoint_union_is_reported_not_silently_truncated ... ok
+test subtract_that_consumes_everything_is_an_error ... ok
+test read_step_refuses_a_payload_with_no_solid ... ok
+test externally_tangent_tool_leaves_volume_exactly ... ok
+test intersect_gives_300 ... ok
+test union_gives_1700 ... ok
+test subtract_gives_700 ... ok
+test step_roundtrip_preserves_volume ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\fatal_defects.rs (G:/newcad/target/wt/WP-S3\debug\deps\fatal_defects-f1c17222e81de2ca.exe)
+
+running 12 tests
+test inertia_is_about_world_origin_at_unit_density ... ok
+test empty_selector_is_an_error_not_a_silent_success ... ok
+test chamfer_is_really_applied ... ok
+test fillet_is_a_true_arc ... ok
+test fillet_r49_succeeds_and_r60_errors ... ok
+test shell_that_changes_nothing_is_rejected ... ok
+test shell_is_inward_and_matches_the_analytic_volume ... ok
+test the_same_base_with_two_selectors_picks_different_edges ... ok
+test concave_fillet_adds_material_and_is_not_rejected ... ok
+test open_top_shell_feasibility_is_per_axis ... ok
+test fillet_that_fits_the_material_is_still_accepted ... ok
+test fillet_that_occt_accepts_but_produces_invalid_geometry_is_rejected ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests\mesh_metadata.rs (G:/newcad/target/wt/WP-S3\debug\deps\mesh_metadata-fcb3d8a4bdc1c524.exe)
+
+running 6 tests
+test mesh_is_deterministic_on_the_same_solid ... ok
+test export_snapshot_works_for_an_occt_solid ... ok
+test tighter_angular_deflection_adds_vertices ... ok
+test face_and_edge_metadata_are_populated ... ok
+test mesh_maps_to_the_contract_with_default_tessellation ... ok
+test degenerate_edges_do_not_poison_edge_metadata ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests\primitives.rs (G:/newcad/target/wt/WP-S3\debug\deps\primitives-88b234c23b9acebc.exe)
+
+running 3 tests
+test cylinder_volume_is_exact ... ok
+test rotated_cylinder_is_placed_correctly ... ok
+test box_volume_is_exact ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\selector.rs (G:/newcad/target/wt/WP-S3\debug\deps\selector-98b005cd7c691ed1.exe)
+
+running 23 tests
+test dense_ids_are_one_based_and_match_the_edge_index ... ok
+test edge_parallel_on_a_circular_edge_is_an_error_not_false ... ok
+test edge_parallel_selects_only_edges_running_along_the_axis ... ok
+test from_feature_is_unsupported ... ok
+test area_range_filters_faces_by_area_and_is_an_error_on_edges ... ok
+test normal_parallel_on_a_curved_face_is_an_error_not_false ... ok
+test and_or_not_compose_and_a_child_error_is_never_swallowed ... ok
+test adjacent_to_faces_and_area_range_work ... ok
+test resolve_edges_requires_an_edge_selector ... ok
+test predicates_on_the_wrong_domain_are_errors_not_empty_sets ... ok
+test resolve_edges_rejects_an_empty_result ... ok
+test surface_kind_maps_the_analytic_surfaces_one_to_one ... ok
+test resolve_edges_returns_ids_for_one_top_edge ... ok
+test vertex_domain_is_unsupported ... ok
+test the_handover_example_selects_two_edges_and_the_narrowed_one_selects_one ... ok
+test axis_extreme_takes_the_top_k_elements_along_the_axis ... ok
+test within_sphere_uses_the_representative_point_of_faces_and_edges ... ok
+test normal_parallel_selects_only_faces_whose_plane_matches_the_direction ... ok
+test ids_are_stable_across_two_calls ... ok
+test seam_edges_are_smooth_not_an_error ... ok
+test edge_convexity_classifies_a_box_as_twelve_convex_edges ... ok
+test edge_convexity_composes_with_other_edge_predicates ... ok
+test concave_edges_of_an_l_shape_are_detected_and_filletable ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests\send_sync.rs (G:/newcad/target/wt/WP-S3\debug\deps\send_sync-6bc0948dbd52816a.exe)
+
+running 2 tests
+test occt_kernel_is_send_and_sync ... ok
+test handle_table_survives_a_thread_boundary ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\watertight.rs (G:/newcad/target/wt/WP-S3\debug\deps\watertight-3ca31ed0df5b9189.exe)
+
+running 2 tests
+test the_watertight_proxy_documents_its_false_negative ... ok
+test a_closed_box_is_watertight ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_s3_box_hole_convexity.rs (G:/newcad/target/wt/WP-S3\debug\deps\wp_s3_box_hole_convexity-4c294b67f160b5fa.exe)
+
+running 1 test
+test box_with_hole_occt_edge_convexity_matches_analytic ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests aether_kernel_occt
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
