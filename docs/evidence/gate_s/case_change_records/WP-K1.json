@@ -1,0 +1,33 @@
+{
+  "record_id": "WP-K1-001",
+  "wp": "WP-K1",
+  "created_at": "2026-12-06T01:40:00+08:00",
+  "commit_at_change": "29ec7995851a51fb00a0e301911a13634c4246bc",
+  "file": "crates/aether-kernel-occt/tests/selector.rs",
+  "test": "edge_parallel_on_a_circular_edge_is_an_error_not_false",
+  "kind": "expected_value_flip",
+  "authorised_by": "docs/NEXT_ROUND_PLAN_V3.md §4.3 WP-K1 动作（既有测试与新契约冲突，允许翻转期望值，必须写 case_change_record + REPORT §4 理由）",
+  "basis": [
+    "docs/evidence/T15.0b_contract.md §「Contract v3」### D7.7（v3 修订）：非直线边（圆弧/样条/缝边）=> Ok(false)，零长度边仍 Err；该段点名 supersedes 旧 D7.7 的 EdgeParallel 一半",
+    "crates/aether-contracts/src/contract_v3.rs::edge_parallel::evaluate_edge_parallel 冻结判定表（NonStraight -> Ok(false)）",
+    "docs/evidence/plan_audit/FEASIBILITY_AUDIT.md §B5(a)：旧 Err 让一条闭环圆边使整次选择器查询失败（register R05），修复方向必须走契约勘误",
+    "docs/evidence/plan_audit/register.json R05（OCCT selector 遇闭环圆边/曲面法向使查询失败）"
+  ],
+  "original_assertion": {
+    "code": "let error = result.expect_err(\"a circular edge has no single direction; contract D7.7 requires Err\"); assert!(error.contains(\"EdgeParallel\")); assert!(error.contains(\"curved\") || error.contains(\"straight\"));",
+    "pinned_behaviour": "cylinder 上 EdgeParallel(+Z) 整个查询返回 Err（闭合圆边无单一方向，v2 D7.7 要求不得返 false）",
+    "proven_red_run": "cargo test -j 1 -p aether-kernel-occt --test selector edge_parallel_on_a_circular_edge_is_an_error_not_false -> FAILED (0 passed / 1 failed)，输出：a circular edge is NonStraight, i.e. Ok(false) — contract D7.7/v3 must not Err: \"EdgeParallel: edge … is closed or degenerate (its endpoints coincide) — a full circular edge is curved and has no single direction (contract D7.7)\"",
+    "log": "docs/evidence/waves/WP-K1/raw/proven_red_flipped_case.log"
+  },
+  "new_assertion": {
+    "code": "let selected = query(... EdgeParallel(+Z) ...).expect(\"...Ok(false)...\"); assert_eq!(selected.len(), 1); let none = query(... EdgeParallel(+X) ...).expect(...); assert!(none.is_empty());",
+    "pinned_behaviour": "cylinder 上 EdgeParallel(+Z) 为 Ok(1)：只选中轴向 seam 直线；两条闭合圆边判为 NonStraight -> Ok(false) 被排除。EdgeParallel(+X) 为 Ok(0)（圆边不把查询打成 Err，只是空选择）。零长度边仍 Err，由 crates/aether-kernel-occt/tests/wp_k1_selector.rs::degenerate_edge_still_errs 与 aether-kernel/tests/wp_k1_selector.rs::degenerate_edge_still_errs 覆盖。",
+    "test_name_kept": true,
+    "why_name_kept": "保留历史测试名以维持 W0/W1 测试清单与 git 追溯性；测试体首行注释写明 v3 已翻转期望值，并在本记录中登记。"
+  },
+  "assertion_strength": {
+    "weakened": false,
+    "skipped": false,
+    "note": "断言未被放宽：旧断言要求 Err 及其文案；新断言要求具体选中数（1 条 seam）、具体空选择（+X 为 0）并显式禁止把有效曲线边当 Err。原测试覆盖的“闭合圆边”情形仍被此测试覆盖，且新增了“NonStraight 被排除且不中止查询”的语义。"
+  }
+}

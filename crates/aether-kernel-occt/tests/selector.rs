@@ -607,8 +607,14 @@ fn edge_parallel_selects_only_edges_running_along_the_axis() {
 
 #[test]
 fn edge_parallel_on_a_circular_edge_is_an_error_not_false() {
+    // Historical test name kept for traceability: contract D7.7 **v3 revision** flipped the expected
+    // answer. A valid closed circular edge has no single direction, which is a *decidable* `false`
+    // — the old `Err` made one rim abort a whole selector query (register R05; the v3 revision in
+    // `T15.0b_contract.md` supersedes the v2 sentence this test used to pin). The zero-length case
+    // still errs: see `tests/wp_k1_selector.rs::degenerate_edge_still_errs`.
+    // Case-change record: docs/evidence/gate_s/case_change_records/WP-K1.json.
     let (kernel, handle) = cylinder_kernel();
-    let result = query(
+    let selected = query(
         &kernel,
         handle,
         TopologyDomain::Edges,
@@ -616,16 +622,28 @@ fn edge_parallel_on_a_circular_edge_is_an_error_not_false() {
             axis: [0.0, 0.0, 1.0],
             angle_tol_deg: TOL_DEG,
         },
+    )
+    .expect("a circular edge is NonStraight, i.e. Ok(false) — contract D7.7/v3 must not Err");
+    assert_eq!(
+        selected.len(),
+        1,
+        "the cylinder's only Z-parallel straight edge is the axial seam; its two rim circles are \
+         NonStraight and must not be selected. got {selected:?}"
     );
-    let error = result.expect_err("a circular edge has no single direction; contract D7.7 requires Err");
-    assert!(
-        error.contains("EdgeParallel"),
-        "the error must name the predicate: {error}"
-    );
-    assert!(
-        error.contains("curved") || error.contains("straight"),
-        "the error must explain that the edge is not a straight line: {error}"
-    );
+
+    // The curved class really answers `false` (decidable) rather than "undecidable": a direction no
+    // straight edge runs along selects nothing and the rims do not abort the query.
+    let none = query(
+        &kernel,
+        handle,
+        TopologyDomain::Edges,
+        P::EdgeParallel {
+            axis: [1.0, 0.0, 0.0],
+            angle_tol_deg: TOL_DEG,
+        },
+    )
+    .expect("the rims answer Ok(false), so the query succeeds with an empty selection");
+    assert!(none.is_empty(), "no cylinder edge runs along +X; got {none:?}");
 }
 
 #[test]

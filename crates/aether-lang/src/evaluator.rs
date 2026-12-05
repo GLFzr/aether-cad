@@ -905,12 +905,12 @@ fn execute_call_on_kernel(
             let h = kernel.apply_shell(base, &sel, t, &tag)?;
             Ok((h, ConstructiveOpKind::ShellHollow, tag))
         }
-        "sheetmetal_flange" => {
-            let dx = positive_dimension("sheetmetal_flange", "length", get_scalar(args, "length", 120.0)?)?;
-            let dy = positive_dimension("sheetmetal_flange", "width", get_scalar(args, "width", 80.0)?)?;
-            let t = positive_dimension("sheetmetal_flange", "thickness", get_scalar(args, "thickness", 2.0)?)?;
-            let h = kernel.create_box(dx, dy, t, "sheetmetal_flange")?;
-            Ok((h, ConstructiveOpKind::SheetMetalFlange, "sheetmetal_flange".into()))
+        "sheetmetal_flange" | "route_tube_ybc" | "unfold_dxf" | "export_stp" => {
+            // Register S10: these operations exist in the pipeline grammar but have no kernel
+            // implementation. They used to return the input solid unchanged (or, for
+            // `sheetmetal_flange`, a plain box) and report success — a silent no-op. An unimplemented
+            // feature must be an explicit error that names the operation and a working alternative.
+            Err(unsupported_feature_error(&call.op_name))
         }
         "loft_g3" | "blend_surface" => {
             let w0 = positive_dimension("loft_g3", "width", get_scalar(args, "width", 100.0)?)?;
@@ -933,17 +933,41 @@ fn execute_call_on_kernel(
             let loft_h = kernel.loft_sections(&[s0, s1, s2], &call.op_name)?;
             Ok((loft_h, ConstructiveOpKind::LoftClassA, call.op_name.clone()))
         }
-        "route_tube_ybc" | "unfold_dxf" | "export_stp" => {
-            let base = cur_handle.ok_or("operation requires an existing solid")?;
-            let op_k = if call.op_name == "route_tube_ybc" {
-                ConstructiveOpKind::TubeRouteYbc
-            } else {
-                ConstructiveOpKind::SheetMetalFlange
-            };
-            Ok((base, op_k, call.op_name.clone()))
-        }
         other => Err(format!("Unsupported AetherScript pipeline operation '{}'", other)),
     }
+}
+
+/// Register S10: a DSL operation that exists in the pipeline grammar but has no kernel implementation
+/// must be an explicit error, never a silent no-op that returns the input solid unchanged.
+fn unsupported_feature_error(op_name: &str) -> String {
+    let (what, suggestion) = match op_name {
+        "route_tube_ybc" => (
+            "YBC tube routing (a tube swept along a yaw/bend/curb path)",
+            "sweep the profile along an explicit path with sweep_profile(profile = ..., path = ...), \
+             or use revolve_profile / extrude for a straight run",
+        ),
+        "unfold_dxf" => (
+            "sheet-metal flat-pattern (unfold) DXF export",
+            "no unfold implementation is wired into the DSL; export the 3D part with the STEP delivery \
+             endpoint, or use the sheet-metal flat-pattern API of `aether-assembly` directly",
+        ),
+        "export_stp" => (
+            "STEP export as a modelling-pipeline feature",
+            "STEP export is a delivery endpoint, not a feature: call the export endpoint \
+             (POST /api/export/stp) or the MCP export tool on the finished part",
+        ),
+        "sheetmetal_flange" => (
+            "a sheet-metal edge flange (the old implementation silently returned a plain box)",
+            "model the flange explicitly with extrude(...) plus a boolean union, or use the \
+             sheet-metal module of `aether-assembly`",
+        ),
+        _ => ("this operation", "use a supported operation"),
+    };
+    format!(
+        "AetherScript operation '{op_name}' is NOT IMPLEMENTED by this kernel (register S10): {what}. \
+         Refusing to report success for a feature that would change nothing; an unimplemented operation \
+         must never silently no-op. Suggestion: {suggestion}."
+    )
 }
 
 fn compute_step_hash(prev: u64, op_name: &str, args: &[(String, EvalVal)]) -> u64 {

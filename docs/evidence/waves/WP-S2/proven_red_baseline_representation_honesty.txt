@@ -1,0 +1,38 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S2-red\crates\aether-kernel)
+error[E0432]: unresolved import `aether_kernel::healing::apply_fillet_with_self_healing_report`
+  --> crates\aether-kernel\tests\wp_s2_representation_honesty.rs:18:5
+   |
+18 | use aether_kernel::healing::apply_fillet_with_self_healing_report;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^-------------------------------------
+   |                             |
+   |                             no `apply_fillet_with_self_healing_report` in `healing`
+   |
+help: a similar name exists in the module
+   |
+18 - use aether_kernel::healing::apply_fillet_with_self_healing_report;
+18 + use aether_kernel::healing::apply_fillet_with_self_healing;
+   |
+
+error[E0599]: no method named `write_step_with_honesty` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_s2_representation_honesty.rs:173:10
+    |
+172 |       let (bytes, honesty) = kernel
+    |  ____________________________-
+173 | |         .write_step_with_honesty(filleted)
+    | |         -^^^^^^^^^^^^^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `write_step_with_honesty` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_s2_representation_honesty.rs:224:10
+    |
+223 |       let (exact_bytes, exact_honesty) = kernel
+    |  ________________________________________-
+224 | |         .write_step_with_honesty(plain_box)
+    | |         -^^^^^^^^^^^^^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+    | |_________|
+    |
+
+Some errors have detailed explanations: E0432, E0599.
+For more information about an error, try `rustc --explain E0432`.
+error: could not compile `aether-kernel` (test "wp_s2_representation_honesty") due to 3 previous errors
