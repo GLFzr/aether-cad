@@ -1,0 +1,113 @@
+{
+  "wp": "WP-S1",
+  "title": "status codes and state honesty (S01-S04)",
+  "branch": "task/WP-S1",
+  "worktree": "G:/newcad/.worktrees/WP-S1",
+  "cargo_target_dir": "G:/newcad/target/wt/WP-S1",
+  "toolchain": "cargo 1.99.0 (5f94df478 2026-08-27) / rustc 1.99.0 (b940084d7 2026-09-28)",
+  "features": "default build (no `occt` feature: pure-Rust HybridGeometryKernel)",
+  "base_commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
+  "base_commit_subject": "docs: phase 16 handover (multi-agent playbook + copy-paste prompts) and capability scope ledger",
+  "test_only_commit": "2bab4321b4eb75d795dc69930aec55a2eedae1ea",
+  "fix_commit": "7a680afb4f1546162fba239e9bcd15d38fd3101d",
+  "proven_red_method": "the test-only commit (2bab432) adds crates/aether-app/tests/wp_s1_status_honesty.rs and touches no production code; it was run on top of the untouched base production code (0f8e5cc)",
+  "commands": {
+    "red": "cd /g/newcad/.worktrees/WP-S1 && CARGO_TARGET_DIR=G:/newcad/target/wt/WP-S1 cargo test -j 1 -p aether-app --test wp_s1_status_honesty -- --nocapture",
+    "green": "cd /g/newcad/.worktrees/WP-S1 && CARGO_TARGET_DIR=G:/newcad/target/wt/WP-S1 cargo test -j 1 -p aether-app --test wp_s1_status_honesty -- --nocapture"
+  },
+  "before_fix": {
+    "exit_code": 1,
+    "summary": "test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+    "log": "docs/evidence/waves/WP-S1/test_run_before_fix.log",
+    "tests": [
+      {
+        "name": "export_igs_empty_payload_is_error",
+        "status": "FAILED",
+        "panic": "POST /api/export/igs with no evaluated solid must be a 4xx/5xx refusal, got 200 with 0 bytes: …",
+        "lie": "an empty export payload is reported as HTTP 200 with a zero-byte body; the bundle's `unavailable.igs` reason is discarded (the empty-payload guard only existed under `#[cfg(feature = \"occt\")]`)"
+      },
+      {
+        "name": "evaluate_failure_is_not_200",
+        "status": "FAILED",
+        "panic": "POST /api/evaluate with a source that does not parse must be a 4xx/5xx refusal, got 200 with 244 bytes: {\"evaluation\":{\"error\":{\"code\":-32000,...}},\"parameters\":[],\"snapshots\":[...]}",
+        "lie": "the /api/evaluate arm returns a hard-coded 200 and never inspects the JSON-RPC answer, so a syntax/semantic/kernel failure is reported as success"
+      },
+      {
+        "name": "stale_snapshot_not_exportable",
+        "status": "FAILED",
+        "panic": "STEP export after a failed evaluation must be a refusal, got 200 with 26019 bytes (the stale solid is still exportable)",
+        "observed": {
+          "seed_evaluate_status": 200,
+          "seed_export_stp_status": 200,
+          "seed_export_stp_bytes": 26019,
+          "seed_snapshot0_status": 200,
+          "seed_snapshot0_bytes": 1600,
+          "failed_evaluate_status": 200,
+          "failed_evaluate_bytes": 100594,
+          "export_stp_after_failure_status": 200,
+          "export_stp_after_failure_bytes": 26019
+        },
+        "lie": "after a failed evaluation the previous solid is still exportable and its binary snapshot is still streamed; the failure does not clear state.snapshots / last_final_handle / source_code"
+      }
+    ]
+  },
+  "live_http_probe": {
+    "why": "independent reproduction through the real HTTP server (not just the in-process dispatch), so the red is not an artefact of the test harness",
+    "target": "master prebuilt binary G:/newcad/target/debug/aether-app.exe (main tree clean at 0f8e5cc), started with `--serve 7991`",
+    "script": "G:/newcad/target/wt/wp-s1-live-probe.py",
+    "result_file": "docs/evidence/waves/WP-S1/live_http_before_fix.json",
+    "key_cases": [
+      {"case": "evaluate_box", "status": 200, "bytes": 6134},
+      {"case": "export_igs_normal_part", "status": 200, "content_type": "text/plain", "bytes": 0, "verdict": "RED: 200 + 0 bytes"},
+      {"case": "export_stp_normal_part", "status": 200, "bytes": 15604, "verdict": "success path control"},
+      {"case": "snapshot_0_binary_before_failure", "status": 200, "bytes": 1600},
+      {"case": "evaluate_invalid_source", "status": 200, "bytes": 6015, "verdict": "RED: JSON-RPC error inside a 200"},
+      {"case": "export_stp_after_failed_evaluate", "status": 200, "bytes": 15604, "verdict": "RED: stale solid still exportable"},
+      {"case": "snapshot_0_binary_after_failed_evaluate", "status": 200, "bytes": 1600, "verdict": "RED: stale binary snapshot still served"},
+      {"case": "evaluate_two_step_again", "status": 200, "bytes": 100717},
+      {"case": "export_stp_after_recovery", "status": 200, "bytes": 25975, "verdict": "recovery control"}
+    ]
+  },
+  "after_fix": {
+    "exit_code": 0,
+    "summary": "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out",
+    "log": "docs/evidence/waves/WP-S1/test_run_after_fix.log",
+    "observed": [
+      {"case": "POST /api/export/igs (no evaluated solid)", "status": 409, "error": "no evaluated solid is available to export"},
+      {"case": "POST /api/export/igs (evaluated box, empty IGES payload)", "status": 501, "error": "the kernel's IGES writer supports only NURBS surface entities (type 128); the active solid has no exact NURBS faces"},
+      {"case": "POST /api/export/stp (evaluated box)", "status": 200, "bytes": 15604, "note": "success path unchanged"},
+      {"case": "POST /api/evaluate (invalid source)", "status": 422, "bytes": 407, "error": "Evaluation failed: Syntax error at 1:50: Expected ), found ';' ..."},
+      {"case": "POST /api/evaluate (valid source after failure)", "status": 200, "snapshots": 2, "note": "refusal does not poison the workspace"},
+      {"case": "POST /api/export/stp after failed evaluation", "status": 409, "error": "no evaluated solid is available to export"},
+      {"case": "GET /api/snapshot/0/binary after failed evaluation", "status": 404},
+      {"case": "recovery: evaluate + export stp", "status": 200, "bytes": 26019}
+    ]
+  },
+  "full_suite_after_fix": {
+    "command": "cargo test -j 1 -p aether-app",
+    "exit_code": 0,
+    "elapsed_sec": 141,
+    "summary": "14 test targets, 51 passed / 0 failed / 0 ignored (48 pre-existing tests + 3 new negative controls)",
+    "log": "docs/evidence/waves/WP-S1/test_run_full_suite_after_fix.log"
+  },
+  "live_http_probe_after_fix": {
+    "target": "post-fix binary G:/newcad/target/wt/WP-S1/debug/aether-app.exe (commit 7a680af), started with `--serve 7992`",
+    "script": "G:/newcad/target/wt/wp-s1-live-probe.py",
+    "result_file": "docs/evidence/waves/WP-S1/live_http_after_fix.json",
+    "key_cases": [
+      {"case": "evaluate_box", "status": 200, "bytes": 6134, "verdict": "success path unchanged (identical to pre-fix)"},
+      {"case": "export_igs_normal_part", "status": 501, "bytes": 142, "verdict": "GREEN: explicit JSON reason instead of 200 + 0 bytes"},
+      {"case": "export_stp_normal_part", "status": 200, "bytes": 15604, "verdict": "success path unchanged (identical to pre-fix)"},
+      {"case": "snapshot_0_binary_before_failure", "status": 200, "bytes": 1600},
+      {"case": "evaluate_invalid_source", "status": 422, "bytes": 407, "verdict": "GREEN: JSON-RPC failure surfaced as an HTTP refusal"},
+      {"case": "export_stp_after_failed_evaluate", "status": 409, "bytes": 68, "verdict": "GREEN: no evaluated solid is available to export (stale solid dropped)"},
+      {"case": "snapshot_0_binary_after_failed_evaluate", "status": 404, "bytes": 30, "verdict": "GREEN: stale binary snapshot is gone"},
+      {"case": "evaluate_two_step_again", "status": 200, "bytes": 100718},
+      {"case": "export_stp_after_recovery", "status": 200, "bytes": 25975, "verdict": "GREEN: recovery export unchanged (identical to pre-fix)"}
+    ]
+  },
+  "limits": [
+    "the default build was exercised; the OCCT-mode (`--features occt`) behaviour keeps its existing 501 + analytic-reason contract (the empty-payload guard is now built unconditionally, which covers the same cases)",
+    "Gate-S cases (`cases/WP-S1_*.json`) were not produced because the Gate-S instrument is WP0.2's deliverable and is not present in the base commit; the three required negative tests carry the same evidence"
+  ]
+}
