@@ -1,0 +1,1561 @@
+{
+  "exe": "G:\\newcad\\target\\wt\\WP-I10\\debug\\aether-app.exe",
+  "exit_code": 0,
+  "stderr": "",
+  "requests": [
+    {
+      "jsonrpc": "2.0",
+      "id": "design_table_5_configs",
+      "method": "tools/call",
+      "params": {
+        "name": "aether_parameter_sweep",
+        "arguments": {
+          "source_code": "@param(group = \"Body\", min = 10mm, max = 200mm)\nparam w = 100.0mm;\n@param(group = \"Body\", min = 10mm, max = 200mm)\nparam h = 50.0mm;\nlet plate = box(dx = w, dy = 80.0mm, dz = h);",
+          "density_kg_m3": 7850.0,
+          "table": [
+            {
+              "w": 10.0,
+              "h": 20.0
+            },
+            {
+              "w": 20.0,
+              "h": 40.0
+            },
+            {
+              "w": 40.0,
+              "h": 60.0
+            },
+            {
+              "w": 80.0,
+              "h": 100.0
+            },
+            {
+              "w": 160.0,
+              "h": 200.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "id": "bad_row_isolated",
+      "method": "tools/call",
+      "params": {
+        "name": "aether_parameter_sweep",
+        "arguments": {
+          "source_code": "@param(group = \"Body\", min = 10mm, max = 200mm)\nparam w = 100.0mm;\n@param(group = \"Body\", min = 10mm, max = 200mm)\nparam h = 50.0mm;\nlet plate = box(dx = w, dy = 80.0mm, dz = h);",
+          "table": [
+            {
+              "w": 10.0,
+              "h": 20.0
+            },
+            {
+              "w": 5.0,
+              "h": 20.0
+            },
+            {
+              "w": 40.0,
+              "h": 60.0
+            },
+            {
+              "w": 500.0,
+              "h": 60.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "id": "empty_table_refused",
+      "method": "tools/call",
+      "params": {
+        "name": "aether_parameter_sweep",
+        "arguments": {
+          "source_code": "@param(group = \"Body\", min = 10mm, max = 200mm)\nparam w = 100.0mm;\nlet plate = box(dx = w, dy = 80.0mm, dz = 50.0mm);",
+          "table": []
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "id": "unknown_param_refused",
+      "method": "tools/call",
+      "params": {
+        "name": "aether_parameter_sweep",
+        "arguments": {
+          "source_code": "@param(group = \"Body\", min = 10mm, max = 200mm)\nparam w = 100.0mm;\nlet plate = box(dx = w, dy = 80.0mm, dz = 50.0mm);",
+          "table": [
+            {
+              "w": 10.0,
+              "h": 20.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "id": "ranges_cartesian",
+      "method": "tools/call",
+      "params": {
+        "name": "aether_parameter_sweep",
+        "arguments": {
+          "source_code": "@param(group = \"Body\", min = 10mm, max = 200mm)\nparam w = 100.0mm;\n@param(group = \"Body\", min = 10mm, max = 200mm)\nparam h = 50.0mm;\nlet plate = box(dx = w, dy = 80.0mm, dz = h);",
+          "ranges": {
+            "w": [
+              10.0,
+              20.0
+            ],
+            "h": {
+              "min": 10.0,
+              "max": 30.0,
+              "steps": 3
+            }
+          }
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "id": "fresh_workspace_refusal",
+      "method": "tools/call",
+      "params": {
+        "name": "aether_parameter_sweep",
+        "arguments": {
+          "table": [
+            {
+              "w": 10.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "id": "non_box_hole_measurement",
+      "method": "tools/call",
+      "params": {
+        "name": "aether_parameter_sweep",
+        "arguments": {
+          "source_code": "@param(group = \"Body\", min = 50mm, max = 150mm)\nparam w = 100.0mm;\nlet plate = box(dx = w, dy = 60.0mm, dz = 50.0mm)\n    |> drill_hole(center = [50.0mm, 30.0mm, 0.0mm], diameter = 20.0mm, depth = 50.0mm);",
+          "density_kg_m3": 7850.0,
+          "table": [
+            {
+              "w": 80.0
+            },
+            {
+              "w": 100.0
+            },
+            {
+              "w": 120.0
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "responses": [
+    {
+      "id": "design_table_5_configs",
+      "jsonrpc": "2.0",
+      "result": {
+        "config_count": 5,
+        "configs": [
+          {
+            "bbox_max_mm": [
+              10.0,
+              80.0,
+              20.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              5.0,
+              40.0,
+              10.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "Assigned",
+            "index": 0,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 0.12560000000000002,
+            "ok": true,
+            "params": {
+              "h": 20.0,
+              "w": 10.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 5200.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 16000.0
+          },
+          {
+            "bbox_max_mm": [
+              20.0,
+              80.0,
+              40.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              10.0,
+              40.0,
+              20.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "Assigned",
+            "index": 1,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 0.5024000000000001,
+            "ok": true,
+            "params": {
+              "h": 40.0,
+              "w": 20.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 11200.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 64000.0
+          },
+          {
+            "bbox_max_mm": [
+              40.0,
+              80.0,
+              60.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              20.0,
+              40.0,
+              30.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "Assigned",
+            "index": 2,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 1.5072,
+            "ok": true,
+            "params": {
+              "h": 60.0,
+              "w": 40.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 20800.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 192000.0
+          },
+          {
+            "bbox_max_mm": [
+              80.0,
+              80.0,
+              100.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              40.0,
+              40.0,
+              50.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "Assigned",
+            "index": 3,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 5.024,
+            "ok": true,
+            "params": {
+              "h": 100.0,
+              "w": 80.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 44800.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 640000.0
+          },
+          {
+            "bbox_max_mm": [
+              160.0,
+              80.0,
+              200.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              80.0,
+              40.0,
+              100.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "Assigned",
+            "index": 4,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 20.096,
+            "ok": true,
+            "params": {
+              "h": 200.0,
+              "w": 160.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 121600.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 2560000.0
+          }
+        ],
+        "content": [
+          {
+            "text": "Design table (table): 5 configuration(s) — 5 ok, 0 error(s). Each entry carries a volume/bbox/centroid/mass summary only; tessellation and constructive snapshots are not returned. Honesty note: every configuration is still fully evaluated — the evaluator builds a complete constructive snapshot (including its tessellation) per row and the sweep then discards everything except the summary, so a sweep costs one full evaluation per configuration. This is a summary-reporting path, not a metrics-only evaluation path.",
+            "type": "text"
+          }
+        ],
+        "density_kg_m3": 7850.0,
+        "density_source": "assigned",
+        "distinct_volume_count": 5,
+        "encoding": "table",
+        "error_count": 0,
+        "evaluated_ok_count": 5,
+        "kernel": "HybridGeometryKernel",
+        "max_configs": 64,
+        "mesh_included": false,
+        "ok_count": 5,
+        "param_names": [
+          "w",
+          "h"
+        ],
+        "source": "kernel",
+        "source_char_count": 178,
+        "status": "ok",
+        "summary_note": "per-configuration volume / bbox / centroid / mass only; tessellation and constructive snapshots are deliberately not returned by a sweep",
+        "supported": true,
+        "tool": "aether_parameter_sweep"
+      }
+    },
+    {
+      "id": "bad_row_isolated",
+      "jsonrpc": "2.0",
+      "result": {
+        "config_count": 4,
+        "configs": [
+          {
+            "bbox_max_mm": [
+              10.0,
+              80.0,
+              20.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              5.0,
+              40.0,
+              10.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "AssumedDefault",
+            "index": 0,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 0.12560000000000002,
+            "ok": true,
+            "params": {
+              "h": 20.0,
+              "w": 10.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 5200.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 16000.0
+          },
+          {
+            "error": "Parameter 'w': override value 5 is outside the declared min = 10 (unit Millimeter); @param min/max are enforced, refusing to evaluate an out-of-range value",
+            "index": 1,
+            "ok": false,
+            "params": {
+              "h": 20.0,
+              "w": 5.0
+            }
+          },
+          {
+            "bbox_max_mm": [
+              40.0,
+              80.0,
+              60.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              20.0,
+              40.0,
+              30.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "AssumedDefault",
+            "index": 2,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 1.5072,
+            "ok": true,
+            "params": {
+              "h": 60.0,
+              "w": 40.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 20800.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 192000.0
+          },
+          {
+            "error": "Parameter 'w': override value 500 is outside the declared max = 200 (unit Millimeter); @param min/max are enforced, refusing to evaluate an out-of-range value",
+            "index": 3,
+            "ok": false,
+            "params": {
+              "h": 60.0,
+              "w": 500.0
+            }
+          }
+        ],
+        "content": [
+          {
+            "text": "Design table (table): 4 configuration(s) — 2 ok, 2 error(s). Each entry carries a volume/bbox/centroid/mass summary only; tessellation and constructive snapshots are not returned. Honesty note: every configuration is still fully evaluated — the evaluator builds a complete constructive snapshot (including its tessellation) per row and the sweep then discards everything except the summary, so a sweep costs one full evaluation per configuration. This is a summary-reporting path, not a metrics-only evaluation path.",
+            "type": "text"
+          }
+        ],
+        "density_kg_m3": null,
+        "density_source": "assumed_default (structural steel, 7850 kg/m^3)",
+        "distinct_volume_count": 2,
+        "encoding": "table",
+        "error_count": 2,
+        "evaluated_ok_count": 2,
+        "kernel": "HybridGeometryKernel",
+        "max_configs": 64,
+        "mesh_included": false,
+        "ok_count": 2,
+        "param_names": [
+          "w",
+          "h"
+        ],
+        "source": "kernel",
+        "source_char_count": 178,
+        "status": "ok",
+        "summary_note": "per-configuration volume / bbox / centroid / mass only; tessellation and constructive snapshots are deliberately not returned by a sweep",
+        "supported": true,
+        "tool": "aether_parameter_sweep"
+      }
+    },
+    {
+      "error": {
+        "code": -32000,
+        "message": "design table is empty: at least one parameter configuration (row) is required — a sweep of zero configurations is not a success"
+      },
+      "id": "empty_table_refused",
+      "jsonrpc": "2.0"
+    },
+    {
+      "error": {
+        "code": -32000,
+        "message": "Unknown parameter(s) 'h': the model declares no such `@param`. Declared parameters: w. An unknown name would silently leave the configuration unchanged instead of driving it"
+      },
+      "id": "unknown_param_refused",
+      "jsonrpc": "2.0"
+    },
+    {
+      "id": "ranges_cartesian",
+      "jsonrpc": "2.0",
+      "result": {
+        "config_count": 6,
+        "configs": [
+          {
+            "bbox_max_mm": [
+              10.0,
+              80.0,
+              10.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              5.0,
+              40.0,
+              5.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "AssumedDefault",
+            "index": 0,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 0.06280000000000001,
+            "ok": true,
+            "params": {
+              "h": 10.0,
+              "w": 10.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 3400.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 8000.0
+          },
+          {
+            "bbox_max_mm": [
+              20.0,
+              80.0,
+              10.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              10.0,
+              40.0,
+              5.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "AssumedDefault",
+            "index": 1,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 0.12560000000000002,
+            "ok": true,
+            "params": {
+              "h": 10.0,
+              "w": 20.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 5200.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 16000.0
+          },
+          {
+            "bbox_max_mm": [
+              10.0,
+              80.0,
+              20.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              5.0,
+              40.0,
+              10.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "AssumedDefault",
+            "index": 2,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 0.12560000000000002,
+            "ok": true,
+            "params": {
+              "h": 20.0,
+              "w": 10.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 5200.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 16000.0
+          },
+          {
+            "bbox_max_mm": [
+              20.0,
+              80.0,
+              20.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              10.0,
+              40.0,
+              10.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "AssumedDefault",
+            "index": 3,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 0.25120000000000003,
+            "ok": true,
+            "params": {
+              "h": 20.0,
+              "w": 20.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 7200.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 32000.0
+          },
+          {
+            "bbox_max_mm": [
+              10.0,
+              80.0,
+              30.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              5.0,
+              40.0,
+              15.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "AssumedDefault",
+            "index": 4,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 0.1884,
+            "ok": true,
+            "params": {
+              "h": 30.0,
+              "w": 10.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 7000.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 24000.0
+          },
+          {
+            "bbox_max_mm": [
+              20.0,
+              80.0,
+              30.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              10.0,
+              40.0,
+              15.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "AssumedDefault",
+            "index": 5,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 0.3768,
+            "ok": true,
+            "params": {
+              "h": 30.0,
+              "w": 20.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 9200.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 48000.0
+          }
+        ],
+        "content": [
+          {
+            "text": "Design table (ranges): 6 configuration(s) — 6 ok, 0 error(s). Each entry carries a volume/bbox/centroid/mass summary only; tessellation and constructive snapshots are not returned. Honesty note: every configuration is still fully evaluated — the evaluator builds a complete constructive snapshot (including its tessellation) per row and the sweep then discards everything except the summary, so a sweep costs one full evaluation per configuration. This is a summary-reporting path, not a metrics-only evaluation path.",
+            "type": "text"
+          }
+        ],
+        "density_kg_m3": null,
+        "density_source": "assumed_default (structural steel, 7850 kg/m^3)",
+        "distinct_volume_count": 5,
+        "encoding": "ranges",
+        "error_count": 0,
+        "evaluated_ok_count": 6,
+        "kernel": "HybridGeometryKernel",
+        "max_configs": 64,
+        "mesh_included": false,
+        "ok_count": 6,
+        "param_names": [
+          "w",
+          "h"
+        ],
+        "source": "kernel",
+        "source_char_count": 178,
+        "status": "ok",
+        "summary_note": "per-configuration volume / bbox / centroid / mass only; tessellation and constructive snapshots are deliberately not returned by a sweep",
+        "supported": true,
+        "tool": "aether_parameter_sweep"
+      }
+    },
+    {
+      "id": "fresh_workspace_refusal",
+      "jsonrpc": "2.0",
+      "result": {
+        "content": [
+          {
+            "text": "aether_parameter_sweep is unsupported here: no .aether model was supplied and the workspace has no loaded source to sweep. Hint: pass source_code, or evaluate a model with aether_apply_code_patch first",
+            "type": "text"
+          }
+        ],
+        "hint": "pass source_code, or evaluate a model with aether_apply_code_patch first",
+        "reason": "no .aether model was supplied and the workspace has no loaded source to sweep",
+        "status": "unsupported",
+        "supported": false,
+        "tool": "aether_parameter_sweep"
+      }
+    },
+    {
+      "id": "non_box_hole_measurement",
+      "jsonrpc": "2.0",
+      "result": {
+        "config_count": 3,
+        "configs": [
+          {
+            "bbox_max_mm": [
+              80.0,
+              60.0,
+              50.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              39.30274171802592,
+              30.0,
+              24.999999999999996
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "Assigned",
+            "index": 0,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 1.7606924883466004,
+            "ok": true,
+            "params": {
+              "w": 80.0
+            },
+            "step_count": 2,
+            "surface_area_mm2": 26112.62596895288,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 224292.036732051
+          },
+          {
+            "bbox_max_mm": [
+              100.0,
+              60.0,
+              50.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              50.0,
+              30.0,
+              25.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "Assigned",
+            "index": 1,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 2.2316924883466003,
+            "ok": true,
+            "params": {
+              "w": 100.0
+            },
+            "step_count": 2,
+            "surface_area_mm2": 30512.625968952878,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 284292.036732051
+          },
+          {
+            "bbox_max_mm": [
+              120.0,
+              60.0,
+              50.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              60.45428049343647,
+              30.0,
+              25.000000000000007
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "Assigned",
+            "index": 2,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 2.702692488346601,
+            "ok": true,
+            "params": {
+              "w": 120.0
+            },
+            "step_count": 2,
+            "surface_area_mm2": 34912.62596895287,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 344292.03673205106
+          }
+        ],
+        "content": [
+          {
+            "text": "Design table (table): 3 configuration(s) — 3 ok, 0 error(s). Each entry carries a volume/bbox/centroid/mass summary only; tessellation and constructive snapshots are not returned. Honesty note: every configuration is still fully evaluated — the evaluator builds a complete constructive snapshot (including its tessellation) per row and the sweep then discards everything except the summary, so a sweep costs one full evaluation per configuration. This is a summary-reporting path, not a metrics-only evaluation path.",
+            "type": "text"
+          }
+        ],
+        "density_kg_m3": 7850.0,
+        "density_source": "assigned",
+        "distinct_volume_count": 3,
+        "encoding": "table",
+        "error_count": 0,
+        "evaluated_ok_count": 3,
+        "kernel": "HybridGeometryKernel",
+        "max_configs": 64,
+        "mesh_included": false,
+        "ok_count": 3,
+        "param_names": [
+          "w"
+        ],
+        "source": "kernel",
+        "source_char_count": 204,
+        "status": "ok",
+        "summary_note": "per-configuration volume / bbox / centroid / mass only; tessellation and constructive snapshots are deliberately not returned by a sweep",
+        "supported": true,
+        "tool": "aether_parameter_sweep"
+      }
+    }
+  ],
+  "by_case": {
+    "design_table_5_configs": {
+      "id": "design_table_5_configs",
+      "jsonrpc": "2.0",
+      "result": {
+        "config_count": 5,
+        "configs": [
+          {
+            "bbox_max_mm": [
+              10.0,
+              80.0,
+              20.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              5.0,
+              40.0,
+              10.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "Assigned",
+            "index": 0,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 0.12560000000000002,
+            "ok": true,
+            "params": {
+              "h": 20.0,
+              "w": 10.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 5200.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 16000.0
+          },
+          {
+            "bbox_max_mm": [
+              20.0,
+              80.0,
+              40.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              10.0,
+              40.0,
+              20.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "Assigned",
+            "index": 1,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 0.5024000000000001,
+            "ok": true,
+            "params": {
+              "h": 40.0,
+              "w": 20.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 11200.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 64000.0
+          },
+          {
+            "bbox_max_mm": [
+              40.0,
+              80.0,
+              60.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              20.0,
+              40.0,
+              30.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "Assigned",
+            "index": 2,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 1.5072,
+            "ok": true,
+            "params": {
+              "h": 60.0,
+              "w": 40.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 20800.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 192000.0
+          },
+          {
+            "bbox_max_mm": [
+              80.0,
+              80.0,
+              100.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              40.0,
+              40.0,
+              50.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "Assigned",
+            "index": 3,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 5.024,
+            "ok": true,
+            "params": {
+              "h": 100.0,
+              "w": 80.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 44800.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 640000.0
+          },
+          {
+            "bbox_max_mm": [
+              160.0,
+              80.0,
+              200.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              80.0,
+              40.0,
+              100.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "Assigned",
+            "index": 4,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 20.096,
+            "ok": true,
+            "params": {
+              "h": 200.0,
+              "w": 160.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 121600.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 2560000.0
+          }
+        ],
+        "content": [
+          {
+            "text": "Design table (table): 5 configuration(s) — 5 ok, 0 error(s). Each entry carries a volume/bbox/centroid/mass summary only; tessellation and constructive snapshots are not returned. Honesty note: every configuration is still fully evaluated — the evaluator builds a complete constructive snapshot (including its tessellation) per row and the sweep then discards everything except the summary, so a sweep costs one full evaluation per configuration. This is a summary-reporting path, not a metrics-only evaluation path.",
+            "type": "text"
+          }
+        ],
+        "density_kg_m3": 7850.0,
+        "density_source": "assigned",
+        "distinct_volume_count": 5,
+        "encoding": "table",
+        "error_count": 0,
+        "evaluated_ok_count": 5,
+        "kernel": "HybridGeometryKernel",
+        "max_configs": 64,
+        "mesh_included": false,
+        "ok_count": 5,
+        "param_names": [
+          "w",
+          "h"
+        ],
+        "source": "kernel",
+        "source_char_count": 178,
+        "status": "ok",
+        "summary_note": "per-configuration volume / bbox / centroid / mass only; tessellation and constructive snapshots are deliberately not returned by a sweep",
+        "supported": true,
+        "tool": "aether_parameter_sweep"
+      }
+    },
+    "bad_row_isolated": {
+      "id": "bad_row_isolated",
+      "jsonrpc": "2.0",
+      "result": {
+        "config_count": 4,
+        "configs": [
+          {
+            "bbox_max_mm": [
+              10.0,
+              80.0,
+              20.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              5.0,
+              40.0,
+              10.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "AssumedDefault",
+            "index": 0,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 0.12560000000000002,
+            "ok": true,
+            "params": {
+              "h": 20.0,
+              "w": 10.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 5200.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 16000.0
+          },
+          {
+            "error": "Parameter 'w': override value 5 is outside the declared min = 10 (unit Millimeter); @param min/max are enforced, refusing to evaluate an out-of-range value",
+            "index": 1,
+            "ok": false,
+            "params": {
+              "h": 20.0,
+              "w": 5.0
+            }
+          },
+          {
+            "bbox_max_mm": [
+              40.0,
+              80.0,
+              60.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              20.0,
+              40.0,
+              30.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "AssumedDefault",
+            "index": 2,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 1.5072,
+            "ok": true,
+            "params": {
+              "h": 60.0,
+              "w": 40.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 20800.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 192000.0
+          },
+          {
+            "error": "Parameter 'w': override value 500 is outside the declared max = 200 (unit Millimeter); @param min/max are enforced, refusing to evaluate an out-of-range value",
+            "index": 3,
+            "ok": false,
+            "params": {
+              "h": 60.0,
+              "w": 500.0
+            }
+          }
+        ],
+        "content": [
+          {
+            "text": "Design table (table): 4 configuration(s) — 2 ok, 2 error(s). Each entry carries a volume/bbox/centroid/mass summary only; tessellation and constructive snapshots are not returned. Honesty note: every configuration is still fully evaluated — the evaluator builds a complete constructive snapshot (including its tessellation) per row and the sweep then discards everything except the summary, so a sweep costs one full evaluation per configuration. This is a summary-reporting path, not a metrics-only evaluation path.",
+            "type": "text"
+          }
+        ],
+        "density_kg_m3": null,
+        "density_source": "assumed_default (structural steel, 7850 kg/m^3)",
+        "distinct_volume_count": 2,
+        "encoding": "table",
+        "error_count": 2,
+        "evaluated_ok_count": 2,
+        "kernel": "HybridGeometryKernel",
+        "max_configs": 64,
+        "mesh_included": false,
+        "ok_count": 2,
+        "param_names": [
+          "w",
+          "h"
+        ],
+        "source": "kernel",
+        "source_char_count": 178,
+        "status": "ok",
+        "summary_note": "per-configuration volume / bbox / centroid / mass only; tessellation and constructive snapshots are deliberately not returned by a sweep",
+        "supported": true,
+        "tool": "aether_parameter_sweep"
+      }
+    },
+    "empty_table_refused": {
+      "error": {
+        "code": -32000,
+        "message": "design table is empty: at least one parameter configuration (row) is required — a sweep of zero configurations is not a success"
+      },
+      "id": "empty_table_refused",
+      "jsonrpc": "2.0"
+    },
+    "unknown_param_refused": {
+      "error": {
+        "code": -32000,
+        "message": "Unknown parameter(s) 'h': the model declares no such `@param`. Declared parameters: w. An unknown name would silently leave the configuration unchanged instead of driving it"
+      },
+      "id": "unknown_param_refused",
+      "jsonrpc": "2.0"
+    },
+    "ranges_cartesian": {
+      "id": "ranges_cartesian",
+      "jsonrpc": "2.0",
+      "result": {
+        "config_count": 6,
+        "configs": [
+          {
+            "bbox_max_mm": [
+              10.0,
+              80.0,
+              10.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              5.0,
+              40.0,
+              5.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "AssumedDefault",
+            "index": 0,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 0.06280000000000001,
+            "ok": true,
+            "params": {
+              "h": 10.0,
+              "w": 10.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 3400.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 8000.0
+          },
+          {
+            "bbox_max_mm": [
+              20.0,
+              80.0,
+              10.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              10.0,
+              40.0,
+              5.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "AssumedDefault",
+            "index": 1,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 0.12560000000000002,
+            "ok": true,
+            "params": {
+              "h": 10.0,
+              "w": 20.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 5200.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 16000.0
+          },
+          {
+            "bbox_max_mm": [
+              10.0,
+              80.0,
+              20.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              5.0,
+              40.0,
+              10.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "AssumedDefault",
+            "index": 2,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 0.12560000000000002,
+            "ok": true,
+            "params": {
+              "h": 20.0,
+              "w": 10.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 5200.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 16000.0
+          },
+          {
+            "bbox_max_mm": [
+              20.0,
+              80.0,
+              20.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              10.0,
+              40.0,
+              10.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "AssumedDefault",
+            "index": 3,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 0.25120000000000003,
+            "ok": true,
+            "params": {
+              "h": 20.0,
+              "w": 20.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 7200.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 32000.0
+          },
+          {
+            "bbox_max_mm": [
+              10.0,
+              80.0,
+              30.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              5.0,
+              40.0,
+              15.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "AssumedDefault",
+            "index": 4,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 0.1884,
+            "ok": true,
+            "params": {
+              "h": 30.0,
+              "w": 10.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 7000.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 24000.0
+          },
+          {
+            "bbox_max_mm": [
+              20.0,
+              80.0,
+              30.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              10.0,
+              40.0,
+              15.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "AssumedDefault",
+            "index": 5,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 0.3768,
+            "ok": true,
+            "params": {
+              "h": 30.0,
+              "w": 20.0
+            },
+            "step_count": 1,
+            "surface_area_mm2": 9200.0,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 48000.0
+          }
+        ],
+        "content": [
+          {
+            "text": "Design table (ranges): 6 configuration(s) — 6 ok, 0 error(s). Each entry carries a volume/bbox/centroid/mass summary only; tessellation and constructive snapshots are not returned. Honesty note: every configuration is still fully evaluated — the evaluator builds a complete constructive snapshot (including its tessellation) per row and the sweep then discards everything except the summary, so a sweep costs one full evaluation per configuration. This is a summary-reporting path, not a metrics-only evaluation path.",
+            "type": "text"
+          }
+        ],
+        "density_kg_m3": null,
+        "density_source": "assumed_default (structural steel, 7850 kg/m^3)",
+        "distinct_volume_count": 5,
+        "encoding": "ranges",
+        "error_count": 0,
+        "evaluated_ok_count": 6,
+        "kernel": "HybridGeometryKernel",
+        "max_configs": 64,
+        "mesh_included": false,
+        "ok_count": 6,
+        "param_names": [
+          "w",
+          "h"
+        ],
+        "source": "kernel",
+        "source_char_count": 178,
+        "status": "ok",
+        "summary_note": "per-configuration volume / bbox / centroid / mass only; tessellation and constructive snapshots are deliberately not returned by a sweep",
+        "supported": true,
+        "tool": "aether_parameter_sweep"
+      }
+    },
+    "fresh_workspace_refusal": {
+      "id": "fresh_workspace_refusal",
+      "jsonrpc": "2.0",
+      "result": {
+        "content": [
+          {
+            "text": "aether_parameter_sweep is unsupported here: no .aether model was supplied and the workspace has no loaded source to sweep. Hint: pass source_code, or evaluate a model with aether_apply_code_patch first",
+            "type": "text"
+          }
+        ],
+        "hint": "pass source_code, or evaluate a model with aether_apply_code_patch first",
+        "reason": "no .aether model was supplied and the workspace has no loaded source to sweep",
+        "status": "unsupported",
+        "supported": false,
+        "tool": "aether_parameter_sweep"
+      }
+    },
+    "non_box_hole_measurement": {
+      "id": "non_box_hole_measurement",
+      "jsonrpc": "2.0",
+      "result": {
+        "config_count": 3,
+        "configs": [
+          {
+            "bbox_max_mm": [
+              80.0,
+              60.0,
+              50.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              39.30274171802592,
+              30.0,
+              24.999999999999996
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "Assigned",
+            "index": 0,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 1.7606924883466004,
+            "ok": true,
+            "params": {
+              "w": 80.0
+            },
+            "step_count": 2,
+            "surface_area_mm2": 26112.62596895288,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 224292.036732051
+          },
+          {
+            "bbox_max_mm": [
+              100.0,
+              60.0,
+              50.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              50.0,
+              30.0,
+              25.0
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "Assigned",
+            "index": 1,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 2.2316924883466003,
+            "ok": true,
+            "params": {
+              "w": 100.0
+            },
+            "step_count": 2,
+            "surface_area_mm2": 30512.625968952878,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 284292.036732051
+          },
+          {
+            "bbox_max_mm": [
+              120.0,
+              60.0,
+              50.0
+            ],
+            "bbox_min_mm": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "centroid_mm": [
+              60.45428049343647,
+              30.0,
+              25.000000000000007
+            ],
+            "density_kg_m3": 7850.0,
+            "density_source": "Assigned",
+            "index": 2,
+            "inertia_available": false,
+            "is_watertight": true,
+            "mass_kg": 2.702692488346601,
+            "ok": true,
+            "params": {
+              "w": 120.0
+            },
+            "step_count": 2,
+            "surface_area_mm2": 34912.62596895287,
+            "uniform": "mm / mm^2 / mm^3 / kg",
+            "volume_mm3": 344292.03673205106
+          }
+        ],
+        "content": [
+          {
+            "text": "Design table (table): 3 configuration(s) — 3 ok, 0 error(s). Each entry carries a volume/bbox/centroid/mass summary only; tessellation and constructive snapshots are not returned. Honesty note: every configuration is still fully evaluated — the evaluator builds a complete constructive snapshot (including its tessellation) per row and the sweep then discards everything except the summary, so a sweep costs one full evaluation per configuration. This is a summary-reporting path, not a metrics-only evaluation path.",
+            "type": "text"
+          }
+        ],
+        "density_kg_m3": 7850.0,
+        "density_source": "assigned",
+        "distinct_volume_count": 3,
+        "encoding": "table",
+        "error_count": 0,
+        "evaluated_ok_count": 3,
+        "kernel": "HybridGeometryKernel",
+        "max_configs": 64,
+        "mesh_included": false,
+        "ok_count": 3,
+        "param_names": [
+          "w"
+        ],
+        "source": "kernel",
+        "source_char_count": 204,
+        "status": "ok",
+        "summary_note": "per-configuration volume / bbox / centroid / mass only; tessellation and constructive snapshots are deliberately not returned by a sweep",
+        "supported": true,
+        "tool": "aether_parameter_sweep"
+      }
+    }
+  }
+}

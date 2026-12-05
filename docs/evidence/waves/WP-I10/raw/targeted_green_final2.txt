@@ -1,0 +1,16 @@
+    Blocking waiting for file lock on package cache
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-lang)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.11s
+     Running tests\wp_i10_design_table.rs (G:/newcad/target/wt/WP-I10\debug\deps\wp_i10_design_table-437b817ba97251ba.exe)
+
+running 6 tests
+test sweep_on_an_empty_workspace_is_an_honest_refusal ... ok
+test unknown_parameter_and_empty_table_are_explicit_errors ... ok
+test parameter_sweep_reports_errors_per_row ... ok
+test design_table_drives_5_configs ... ok
+test parameter_ranges_expand_to_a_cartesian_product ... ok
+test design_table_non_box_boolean_config_matches_closed_form ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

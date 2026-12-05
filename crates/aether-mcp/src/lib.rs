@@ -1,4 +1,5 @@
 pub mod catalog;
+pub mod design_table;
 pub mod honesty;
 pub mod introspection;
 pub mod section;

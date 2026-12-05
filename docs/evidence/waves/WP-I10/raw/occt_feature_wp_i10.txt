@@ -1,0 +1,33 @@
+=== occt wp_i10 integration ===
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-kernel-occt)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-lang)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-decompiler)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-assembly)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 58.33s
+     Running tests\wp_i10_design_table.rs (G:/newcad/target/wt/WP-I10\debug\deps\wp_i10_design_table-56fb8143ca3b52de.exe)
+
+running 6 tests
+test sweep_on_an_empty_workspace_is_an_honest_refusal ... ok
+test unknown_parameter_and_empty_table_are_explicit_errors ... ok
+test parameter_sweep_reports_errors_per_row ... ok
+test design_table_drives_5_configs ... ok
+test parameter_ranges_expand_to_a_cartesian_product ... ok
+test design_table_non_box_boolean_config_matches_closed_form ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+exit=0
+=== occt app api_scan unit tests ===
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-I10\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 18.78s
+     Running unittests src\lib.rs (G:/newcad/target/wt/WP-I10\debug\deps\aether_app-2144e82c77c0406c.exe)
+
+running 2 tests
+test server::tests::test_api_scan_rejects_requests_it_cannot_honour ... ok
+test server::tests::test_api_scan_returns_per_configuration_summaries ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 23 filtered out; finished in 0.00s
+
+exit=0
