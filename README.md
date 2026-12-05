@@ -2,6 +2,15 @@
 
 A pure-Rust hybrid geometric kernel, parametric `.aether` DSL, assembly/simulation toolkit, and AI-native CAD workbench (MCP + HTTP/Binary IPC).
 
+## 当前能力范围（Current Capability Scope）
+
+> **对外措辞以本节为准**（原文：`docs/NEXT_ROUND_PLAN_V3.md` §2.3）。
+>
+> AETHER-CAD 当前是**参数化解析单件建模 + 可自校验 STEP 导出**工具：对无自由曲面的棱柱/回转件可把体积/质心算到闭式解级，并导出可复现 STEP。
+> 它不是装配设计、工程图或 NURBS 曲面工具，交付前需人工核验。
+
+上方的 tagline 与「Project Status」描述的是仓库构成与 Phase 9–14 的过程实测状态，**不构成能力承诺**；逐条能力边界、8 条临时排除项各自的「解禁条件 / 对应 WP / 措辞何时改 / 当前状态」，见 [docs/CAPABILITY_SCOPE.md](./docs/CAPABILITY_SCOPE.md)（§1 能力声明 + 5 条限制、§2 解禁台账、§3 已查出缺陷）。
+
 > **Project Status**: Phase 9–14 complete (2026-12-03). See [AETHER_CAD_PHASE9_14_REPORT.md](./AETHER_CAD_PHASE9_14_REPORT.md) for the current, measured state — this block is a summary of it, not a claim.
 >
 > - **Geometry kernel** — BSP booleans with a 0.1 µm seam-weld tolerance, an Exact-First analytic pipeline (planar/cylindrical/conical/spherical/toroidal/NURBS surface intersection, multi-axis and coaxial coalescing, dual-domain exact tessellation), true B-Rep signed-distance fields with shared-vertex Surface Nets lattices, and analytic offset shelling.
