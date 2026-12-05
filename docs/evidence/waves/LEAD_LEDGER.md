@@ -15,6 +15,10 @@
 
 **Gate-S 基线（WP0.2 产出，2026-12-06 00:39，HEAD `0f8e5cc` + tools 未提交）**：fast 138 用例，`pass=48 / refused=4 / lie=78 / unknown=8`，`lie_count=78`（其中 S 类 48），`fixed_ratio=0.3478`，`resolved_ratio=0.3768`，耗时 116 s（预算 360 s）。这是本轮唯一对照起点。
 
+**W1 合并后 Gate-S（2026-12-06 01:08，HEAD `bd767e2`，二进制已重建）**：`pass=51 / refused=21 / lie=59 / unknown=7`，`lie_count=59`（S 类 30），`fixed_ratio=0.3696`，`resolved_ratio=0.5217`，耗时 104 s。变化：lie −19，refused +17，resolved +14.5pt（来自 S1 状态码诚实 + S5 拔模 + 契约 v3）。
+**W1 门禁（HEAD `b29d38f`，日志 `docs/evidence/waves/W1/gates.log`）**：fmt=0 clippy=0 默认=260 passed/0 failed occt=194 passed/0 failed，测试名缺失 0（新增 19+6），`lie_count=59`。
+> 坑：Gate-S 只读 `target/debug/aether-app.exe` 与 `target/occt-feat/debug/aether-app.exe`，**必须先重建二进制再跑**（本轮第一次跑用了旧二进制，lie 假性不变）。`gates.sh` 已内置重建步骤。
+
 ## 规则（Lead 自用）
 
 1. 合并前置：`tools/lead_gate/gates.sh <wave>` 全绿 + 无记忆审查代理判定「可信/有条件可信且条件已满足」。审查不可信 → 不合并。

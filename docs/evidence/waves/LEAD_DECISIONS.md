@@ -39,6 +39,15 @@ V3 §3 要求每个 WP 交 `proven_red.json`。对**纯文档/契约规格包**�
 ## D-009 Gate-S 用例补录节奏（2026-12-06）
 WP0.2 在基线时不存在，因此 W0/W1 期间的 WP（S1/S3/S5/S6/S10/D1）的"四件套第 4 件（Gate-S 用例）"由 **W1 收尾后的统一补录任务**完成（一个 agent 把各 WP 的判据映射成 `tools/gate_s/cases/w1_<WP>_*.json` 并跑 fast 核对 lie 不升）。补录任务必须：①每条用例挂 register_id；②`--fast` 四数记录；③新增用例若对修复前状态为 LIE，则它同时也是该 WP 的"产品级 proven-red"。
 
+## D-011 WP-S3 行为基线重采追认（2026-12-06）
+WP-S3 修复凸性标签后，`crates/aether-app/tests/fixtures/spec_baseline_volumes.json` 中 2 个装配件（01_Chassis_Monocoque、21_Brake_Caliper_6Piston）的体积发生变化（−7.0e-4 / −6.8e-3 rel），**追认**重采这 2 个数值为行为基线变更。
+依据（审查已独立复核）：①产品代码回退到 `0f8e5cc` 时旧 fixture 值被精确复现（rel 0.0）；②其余 80/82 件逐位不变；③选边差异表明修前漏选凸边导致少倒角；④记录在 `docs/evidence/baseline_changes/ledger.jsonl` 2 行。
+约束（已执行）：只改这 2 个数、未改断言逻辑/容差、未删测试。此类"修复导致的既有期望值变更"必须走本台账，不许静默改绿。
+
+## D-010 Gate-S 断言 additive 扩展（2026-12-06）
+批准 WP0.3 在 `tools/gate_s/model.py` **新增**一类断言 `bundle_schema_matches_file`（bundle 报告 schema == STEP 文件 FILE_SCHEMA 实测），并新增 `tools/gate_s/cases/wp03_schema.json`。
+约束：只新增不改既有断言/既有 case/baseline 口径；必须带负向对照（旧行为自称 AP242 实写 AP214 时该断言必须判 FAIL）；记录 `docs/evidence/gate_s/case_change_records/WP0.3.json`。
+
 ## D-006 合并与基线纪律（2026-12-06）
 - **任何改产品代码的合并都必须在 Gate-S baseline（WP0.2）产出之后**，保证 baseline 是"修复前"状态，是本轮唯一有效对照起点。
 - 纯文档包（WP0.4 等）可先合并，但必须 `git diff --name-only` 证明只动文档。
