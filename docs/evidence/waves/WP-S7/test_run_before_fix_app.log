@@ -1,0 +1,42 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S7\crates\aether-kernel)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-S7\crates\aether-assembly)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-S7\crates\aether-decompiler)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S7\crates\aether-lang)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-S7\crates\aether-mcp)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-S7\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 40.83s
+     Running tests\wp_s7_degenerate_rejection.rs (G:/newcad/target/wt/WP-S7\debug\deps\wp_s7_degenerate_rejection-517e859a06d71484.exe)
+
+running 3 tests
+Watertight warning on 'b': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 2 faces, 4 verts
+Watertight warning on 'b': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=-1000.00, 6 faces, 12 verts
+T-WP-S7-F1 OBSERVATION box(dx=-10): evaluate -> 200 (application/json, 7216 B): {"evaluation":{"id":1,"jsonrpc":"2.0","result":{"cache_hits":0,"content":[{"text":"Evaluated 1 step(s) on HybridGeometryKernel (0 cache hit(s), 1 kernel call(s)).","type":"text"}],"final_handle":1,"health_issues":[{"code":"ERR_NON_MANIFOLD_…
+
+thread 'degenerate_and_negative_geometry_is_rejected' (126588) panicked at crates\aether-app\tests\wp_s7_degenerate_rejection.rs:390:5:
+a negative box dimension must be rejected at construction; got 200 with 7216 bytes: {"evaluation":{"id":1,"jsonrpc":"2.0","result":{"cache_hits":0,"content":[{"text":"Evaluated 1 step(s) on HybridGeometryKernel (0 cache hit(s), 1 kernel call(s)).","type":"text"}],"final_handle":1,"health_issues":[{"code":"ERR_NON_MANIFOLD_OR_OPEN_SHELL","feature_name":"b","message":"Step 'b' produc…
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0test degenerate_and_negative_geometry_is_rejected ... , poly_non_manifold=FAILED0, signed_vol=0.
+00, 0 faces, 0 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+T-WP-S7-E0 OBSERVATION box(dx=0): evaluate -> 200 (application/json, 2885 B): {"evaluation":{"id":1,"jsonrpc":"2.0","result":{"cache_hits":0,"content":[{"text":"Evaluated 1 step(s) on HybridGeometryKernel (0 cache hit(s), 1 kernel call(s)).","type":"text"}],"final_handle":1,"health_issues":[{"code":"ERR_NON_MANIFOLD_…; exports -> stp: 200 (text/plain, 15452 B): ISO-10303-21; HEADER; FILE_DESCRIPTION(('AETHER-CAD Industrial Exact B-Rep Export'),'2;1'); FILE_NAME('b.stp','2026-11-26T00:00:00',('AETHER-CAD AI Engine'),('AETHER Industrial Kernel'),'AETHER-KERNEL-1.0','AETHER-CAD',''); FILE_SCHEMA(('AP… | stl: 200 (text/plain, 841 B): solid Probe   facet normal -1.000000 0.000000 0.000000     outer loop       vertex 0.000000 10.000000 0.000000       vertex 0.000000 0.000000 0.000000       vertex 0.000000 0.000000 10.000000 … | igs: 501 (application/json, 142 B): {"error":"the kernel's IGES writer supports only NURBS surface entities (type 128); the active solid has no exact NURBS faces","export":"igs"} …
+
+thread 'empty_solid_never_exports' (127192) panicked at crates\aether-app\tests\wp_s7_degenerate_rejection.rs:284:5:
+a zero-size box (volume 0) must not evaluate successfully; got 200 with 2885 bytes: {"evaluation":{"id":1,"jsonrpc":"2.0","result":{"cache_hits":0,"content":[{"text":"Evaluated 1 step(s) on HybridGeometryKernel (0 cache hit(s), 1 kernel call(s)).","type":"text"}],"final_handle":1,"health_issues":[{"code":"ERR_NON_MANIFOLD_OR_OPEN_SHELL","feature_name":"b","message":"Step 'b' produc…
+test empty_solid_never_exports ... FAILED
+T-WP-S7-A0 OBSERVATION zero-gap: evaluate -> 200 (application/json, 12844 B): {"evaluation":{"id":1,"jsonrpc":"2.0","result":{"cache_hits":0,"content":[{"text":"Evaluated 3 step(s) on HybridGeometryKernel (0 cache hit(s), 3 kernel call(s)).","type":"text"}],"final_handle":3,"health_issues":[{"code":"ERR_NON_MANIFOLD_…; exports -> stp: 200 (text/plain, 1801 B): ISO-10303-21; HEADER; FILE_DESCRIPTION(('AETHER-CAD Faceted B-Rep Export'),'2;1'); FILE_NAME('boolean_intersect.stp','2026-11-26T00:00:00',('AETHER-CAD AI Engine'),('AETHER Industrial Kernel'),'AETHER-KERNEL-1.0','AETHER-CAD',''); FILE_SCHE… | stl: 200 (text/plain, 27 B): solid Probe endsolid Probe  … | igs: 501 (application/json, 142 B): {"error":"the kernel's IGES writer supports only NURBS surface entities (type 128); the active solid has no exact NURBS faces","export":"igs"} …
+
+thread 'zero_gap_intersect_exports_nothing' (128156) panicked at crates\aether-app\tests\wp_s7_degenerate_rejection.rs:146:5:
+a zero-gap intersection has no volume and must not evaluate successfully; got 200 with 12844 bytes: {"evaluation":{"id":1,"jsonrpc":"2.0","result":{"cache_hits":0,"content":[{"text":"Evaluated 3 step(s) on HybridGeometryKernel (0 cache hit(s), 3 kernel call(s)).","type":"text"}],"final_handle":3,"health_issues":[{"code":"ERR_NON_MANIFOLD_OR_OPEN_SHELL","feature_name":"boolean_intersect","message":…
+test zero_gap_intersect_exports_nothing ... FAILED
+
+failures:
+
+failures:
+    degenerate_and_negative_geometry_is_rejected
+    empty_solid_never_exports
+    zero_gap_intersect_exports_nothing
+
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-app --test wp_s7_degenerate_rejection`

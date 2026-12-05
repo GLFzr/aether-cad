@@ -1,0 +1,17 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S7\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 36.96s
+     Running tests\wp_s7_degenerate_rejection.rs (G:/newcad/target/wt/WP-S7\debug\deps\wp_s7_degenerate_rejection-8c9a8017b51d19c3.exe)
+
+running 9 tests
+test coincident_non_adjacent_vertices_are_rejected ... ok
+test degenerate_edge_is_rejected_with_location ... ok
+test self_intersecting_profile_is_rejected ... ok
+test step_writer_refuses_degenerate_bodies ... ok
+test construction_rejects_non_positive_dimensions ... ok
+test boolean_intersect_zero_gap_is_error ... ok
+test boolean_intersect_disjoint_is_error ... ok
+test boolean_subtract_consuming_the_base_is_error ... ok
+test boolean_union_of_overlapping_bodies_still_succeeds ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

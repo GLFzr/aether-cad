@@ -31,6 +31,246 @@ pub struct StoredSolidState {
     pub warning: Option<SelfHealingWarningContract>,
 }
 
+// ---------------------------------------------------------------------------
+// S02/S15: reject degenerate bodies at the construction / boolean boundary.
+//
+// Before this gate the kernel answered every one of these with an Ok handle, and the STEP writer
+// turned the worst ones into small but legal-looking files (the audited 1,801 B empty
+// `FACETED_BREP`): a box with `dx = 0` / `dx = -10` (volume 0 / −1000), a zero-radius cylinder
+// (0 faces), an extrusion with a negative distance (volume −4000), a self-intersecting profile
+// (volume 0), and a boolean whose result is empty or a zero-gap contact. The rule enforced here:
+// **a body with no enclosed positive finite volume is not a body** — refuse with the offending
+// parameter, edge index and coordinates instead of handing the caller a body-shaped lie.
+//
+// The "is it a body" volume threshold is **single-sourced** in
+// `crate::step_io::min_solid_volume_mm3()` so the construction/boolean gate here and the STEP
+// export precondition in the writer cannot diverge (configurable via
+// `AETHER_MIN_SOLID_VOLUME_MM3`). It is a *volume* threshold, not a gap-distance tolerance:
+// a zero-gap contact is refused because the boolean result encloses ~0 mm³.
+// ---------------------------------------------------------------------------
+
+/// S15/WP-S7: marker for **invalid-argument / validation** refusals in the kernel's string-error API.
+///
+/// `GeometryKernelTrait` returns `Result<u64, String>`, so a refused *request* (non-positive extent,
+/// degenerate profile) and a backend *capability* failure (unsupported operation) are both plain
+/// strings. `AutoKernel` may retry a capability failure on the OCCT backend, but it must never retry
+/// a validation refusal: the second backend cannot turn `dx = -10` into a valid solid, and the retry
+/// hides the real reason (the audited S15 defect was exactly `box(dx = -10)` coming back `200` with
+/// volume **+1000** on the OCCT route). Validation refusals are therefore tagged with this marker;
+/// `AutoKernel::create_box` / `create_cylinder` return the tagged reason to the caller instead of
+/// falling back. The marker stays internal: the router strips it before the error reaches a user.
+pub const INVALID_ARGUMENT_MARKER: &str = "INVALID_ARGUMENT: ";
+
+/// Tag a validation refusal with [`INVALID_ARGUMENT_MARKER`].
+pub fn invalid_argument(reason: impl std::fmt::Display) -> String {
+    format!("{INVALID_ARGUMENT_MARKER}{reason}")
+}
+
+/// `true` when `error` is a tagged validation refusal (not a backend-capability failure).
+pub fn is_invalid_argument(error: &str) -> bool {
+    error.starts_with(INVALID_ARGUMENT_MARKER)
+}
+
+/// The user-facing text of a tagged validation refusal (marker stripped).
+pub fn invalid_argument_reason(error: &str) -> String {
+    error.strip_prefix(INVALID_ARGUMENT_MARKER).unwrap_or(error).to_string()
+}
+
+/// Segment–segment intersection in the profile plane; `Some(point)` when the two closed segments
+/// meet or cross (endpoints included).
+fn profile_segments_intersection(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> Option<[f64; 2]> {
+    let r = [b[0] - a[0], b[1] - a[1]];
+    let s = [d[0] - c[0], d[1] - c[1]];
+    let denom = r[0] * s[1] - r[1] * s[0];
+    if denom.abs() <= 1e-12 {
+        // Parallel/collinear: a non-adjacent collinear overlap is reported separately as a
+        // coincident-vertex/pinched profile, never silently accepted.
+        return None;
+    }
+    let ac = [c[0] - a[0], c[1] - a[1]];
+    let t = (ac[0] * s[1] - ac[1] * s[0]) / denom;
+    let u = (ac[0] * r[1] - ac[1] * r[0]) / denom;
+    const TOUCH_EPS: f64 = 1e-9;
+    if (-TOUCH_EPS..=1.0 + TOUCH_EPS).contains(&t) && (-TOUCH_EPS..=1.0 + TOUCH_EPS).contains(&u) {
+        Some([a[0] + t * r[0], a[1] + t * r[1]])
+    } else {
+        None
+    }
+}
+
+/// Validate a closed 2-D profile before it becomes an extrusion/revolve:
+/// at least 3 finite vertices, every edge has length > 0, non-zero enclosed area, no coincident
+/// non-adjacent vertices and no self-intersection. Errors name the edge/vertex indices and the
+/// position so the caller can point at the offending sketch geometry.
+fn validate_profile_2d(stage: &str, feature_tag: &str, pts: &[[f64; 2]]) -> Result<(), String> {
+    let n = pts.len();
+    if n < 3 {
+        return Err(format!(
+            "{stage}('{feature_tag}'): a profile needs at least 3 vertices, got {n}; a 0/1/2-point \
+             profile has no area"
+        ));
+    }
+    for (i, p) in pts.iter().enumerate() {
+        if !p[0].is_finite() || !p[1].is_finite() {
+            return Err(format!(
+                "{stage}('{feature_tag}'): profile vertex {i} is not finite: [{}, {}]",
+                p[0], p[1]
+            ));
+        }
+    }
+    // Zero-length edges (duplicate consecutive vertices) — a degenerate edge.
+    for i in 0..n {
+        let j = (i + 1) % n;
+        let (a, b) = (pts[i], pts[j]);
+        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+        if dx * dx + dy * dy <= 1e-18 {
+            return Err(format!(
+                "{stage}('{feature_tag}'): degenerate edge {i} (vertex {i} -> vertex {j}) has zero \
+                 length at [{:.6}, {:.6}]; consecutive profile vertices must be distinct",
+                a[0], a[1]
+            ));
+        }
+    }
+    // Coincident non-adjacent vertices (pinched profile): the loop revisits a point.
+    for i in 0..n {
+        for j in (i + 1)..n {
+            let adjacent = j == i + 1 || (i == 0 && j + 1 == n);
+            if adjacent {
+                continue;
+            }
+            let (a, b) = (pts[i], pts[j]);
+            let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+            if dx * dx + dy * dy <= 1e-18 {
+                return Err(format!(
+                    "{stage}('{feature_tag}'): coincident vertices {i} and {j} at [{:.6}, {:.6}]; a \
+                     pinched profile is not a valid closed loop",
+                    a[0], a[1]
+                ));
+            }
+        }
+    }
+    // Self-intersection: reported before the area test so a bow-tie profile names its crossing
+    // edges instead of only saying "zero area" (a bow-tie's two lobes cancel exactly).
+    for i in 0..n {
+        let i2 = (i + 1) % n;
+        for j in (i + 1)..n {
+            let adjacent = j == i + 1 || (i == 0 && j + 1 == n);
+            if adjacent {
+                continue;
+            }
+            let j2 = (j + 1) % n;
+            if let Some(hit) = profile_segments_intersection(pts[i], pts[i2], pts[j], pts[j2]) {
+                return Err(format!(
+                    "{stage}('{feature_tag}'): self-intersecting profile: edge {i} (vertex {i} -> \
+                     vertex {i2}) crosses edge {j} (vertex {j} -> vertex {j2}) at [{:.6}, {:.6}]",
+                    hit[0], hit[1]
+                ));
+            }
+        }
+    }
+    // Zero enclosed area (all vertices collinear or the orientation cancels).
+    let mut twice_area = 0.0;
+    for i in 0..n {
+        let j = (i + 1) % n;
+        twice_area += pts[i][0] * pts[j][1] - pts[j][0] * pts[i][1];
+    }
+    if (twice_area * 0.5).abs() <= 1e-9 {
+        return Err(format!(
+            "{stage}('{feature_tag}'): the profile encloses zero area; a collinear/degenerate \
+             profile cannot become a solid"
+        ));
+    }
+    Ok(())
+}
+
+/// Validate a freshly-built solid before it gets a handle: it must enclose a positive, finite
+/// volume and carry at least one triangulable face.
+fn validate_constructed_solid(stage: &str, feature_tag: &str, solid: &BRepSolid) -> Result<(), String> {
+    let triangles: usize = solid.faces.iter().map(|f| f.triangles.len()).sum();
+    if solid.faces.is_empty() || solid.vertices.is_empty() || triangles == 0 {
+        return Err(format!(
+            "{stage}('{feature_tag}'): construction produced an empty solid (vertices={}, \
+             faces={}, triangles={}); refusing to return an empty body as a successful build",
+            solid.vertices.len(),
+            solid.faces.len(),
+            triangles
+        ));
+    }
+    // The threshold is shared with the STEP export precondition (`crate::step_io`), so a solid can
+    // never pass construction/boolean here and then be refused as "too small" by the writer.
+    if !solid.volume_mm3.is_finite() || solid.volume_mm3 <= crate::step_io::min_solid_volume_mm3() {
+        return Err(format!(
+            "{stage}('{feature_tag}'): construction produced a non-positive enclosed volume \
+             (volume_mm3={:.6e}, faces={}); a body with no enclosed material is not a solid \
+             (minimum body volume: {:.1e} mm^3, overridable with AETHER_MIN_SOLID_VOLUME_MM3)",
+            solid.volume_mm3,
+            solid.faces.len(),
+            crate::step_io::min_solid_volume_mm3()
+        ));
+    }
+    Ok(())
+}
+
+/// Validate a boolean result: an empty set, a zero-gap contact, a consumed base and a zero/negative
+/// volume are refusals, not successful bodies.
+fn validate_boolean_result(
+    op: ConstructiveOpKind,
+    feature_tag: &str,
+    solid: &BRepSolid,
+    base_volume_mm3: f64,
+    tool_volume_mm3: f64,
+) -> Result<(), String> {
+    let op_name = match op {
+        ConstructiveOpKind::BooleanSubtract => "boolean_subtract",
+        ConstructiveOpKind::BooleanUnion => "boolean_union",
+        ConstructiveOpKind::BooleanIntersect => "boolean_intersect",
+        _ => return Ok(()), // only the three CSG booleans are validated here
+    };
+    let triangles: usize = solid.faces.iter().map(|f| f.triangles.len()).sum();
+    if solid.faces.is_empty() || solid.vertices.is_empty() || triangles == 0 {
+        let why = match op {
+            ConstructiveOpKind::BooleanIntersect => {
+                "the operands do not overlap as bodies (disjoint, or touching with a zero-gap \
+                 contact so the intersection encloses no volume); an empty intersection is not a body"
+            }
+            ConstructiveOpKind::BooleanSubtract => {
+                "the tool removed the entire base solid, leaving no body; refusing to report an \
+                 empty result as a successful cut"
+            }
+            _ => "both operands were empty, so the union encloses no volume",
+        };
+        return Err(format!(
+            "{op_name}('{feature_tag}') produced an empty solid: {why} (base volume {base_volume_mm3:.6} \
+             mm^3, tool volume {tool_volume_mm3:.6} mm^3)"
+        ));
+    }
+    if !solid.volume_mm3.is_finite() {
+        return Err(format!(
+            "{op_name}('{feature_tag}') produced a non-finite volume ({} mm^3); the boolean result is \
+             corrupt",
+            solid.volume_mm3
+        ));
+    }
+    // The threshold is shared with the STEP export precondition (`crate::step_io`).
+    if solid.volume_mm3.abs() <= crate::step_io::min_solid_volume_mm3() {
+        return Err(format!(
+            "{op_name}('{feature_tag}') produced a zero-volume solid (volume_mm3={:.6e}, faces={}): \
+             the operands only touch (zero gap) or the tool consumed the base; an empty result is \
+             not a body",
+            solid.volume_mm3,
+            solid.faces.len()
+        ));
+    }
+    if solid.volume_mm3 < 0.0 {
+        return Err(format!(
+            "{op_name}('{feature_tag}') produced a negative-volume solid (volume_mm3={}); the result \
+             orientation/topology is invalid and cannot be reported as a body",
+            solid.volume_mm3
+        ));
+    }
+    Ok(())
+}
+
 /// Pure-Rust Dual-Domain Exact B-Rep + BSP + SDF Hybrid Geometry Kernel implementing `GeometryKernelTrait`.
 #[derive(Default)]
 pub struct HybridGeometryKernel {
@@ -75,6 +315,8 @@ impl HybridGeometryKernel {
     /// reason instead of looking like a normal export (register S06/A07).
     pub fn write_step_with_honesty(&self, handle: u64) -> Result<(Vec<u8>, RepresentationHonesty), String> {
         let st = self.get_solid(handle)?;
+        // S02/S15: the D17 channel refuses a non-body too, with the explicit reason.
+        crate::step_io::validate_step_exportable_solid(&st.solid)?;
         let mut writer = StepPart21Writer::new(true);
         let export = writer.compile_brep_solid_to_stp_with_honesty(&st.solid);
         Ok((export.text.into_bytes(), export.honesty))
@@ -106,8 +348,43 @@ impl HybridGeometryKernel {
         angle_deg: f64,
         feature_tag: &str,
     ) -> Result<u64, String> {
+        // S15: `angle = 0` used to produce a single-face "solid" (volume 0) and a negative radial
+        // coordinate inverted the body. A revolution needs a positive sweep angle and profiles that
+        // do not cross the axis into negative radius.
+        if !angle_deg.is_finite() || angle_deg <= 0.0 {
+            return Err(invalid_argument(format!(
+                "revolve('{feature_tag}'): angle must be positive and finite, got {angle_deg}"
+            )));
+        }
+        if angle_deg > 360.0 {
+            return Err(invalid_argument(format!(
+                "revolve('{feature_tag}'): angle must be <= 360 deg, got {angle_deg}"
+            )));
+        }
+        if profile_rz.len() < 2 {
+            return Err(invalid_argument(format!(
+                "revolve('{feature_tag}'): a profile needs at least 2 (radius, height) points, got {}",
+                profile_rz.len()
+            )));
+        }
+        for (i, p) in profile_rz.iter().enumerate() {
+            if !p[0].is_finite() || !p[1].is_finite() {
+                return Err(invalid_argument(format!(
+                    "revolve('{feature_tag}'): profile point {i} is not finite: [{}, {}]",
+                    p[0], p[1]
+                )));
+            }
+            if p[0] < 0.0 {
+                return Err(invalid_argument(format!(
+                    "revolve('{feature_tag}'): profile point {i} has negative radius {} at height {}; \
+                     a profile crossing the axis is not a valid solid of revolution",
+                    p[0], p[1]
+                )));
+            }
+        }
         let t0 = Instant::now();
         let solid = revolve_profile_brep(profile_rz, axis_origin, axis_dir, angle_deg, feature_tag)?;
+        validate_constructed_solid("revolve", feature_tag, &solid)?;
         Ok(self.alloc_solid(StoredSolidState {
             solid,
             ghost: None,
@@ -237,13 +514,14 @@ impl GeometryKernelTrait for HybridGeometryKernel {
         // `make_box_brep` is infallible, so the guard belongs here, on the public trait
         // entry point that every direct kernel caller goes through.
         if !dx.is_finite() || !dy.is_finite() || !dz.is_finite() || dx <= 0.0 || dy <= 0.0 || dz <= 0.0 {
-            return Err(format!(
+            return Err(invalid_argument(format!(
                 "create_box: extents must be finite and positive, got ({dx}, {dy}, {dz}); \
                  a non-positive extent would build a degenerate or negative-volume solid"
-            ));
+            )));
         }
         let t0 = Instant::now();
         let solid = make_box_brep(dx, dy, dz, feature_tag);
+        validate_constructed_solid("box", feature_tag, &solid)?;
         Ok(self.alloc_solid(StoredSolidState {
             solid,
             ghost: None,
@@ -268,24 +546,25 @@ impl GeometryKernelTrait for HybridGeometryKernel {
         // wrong part). It is therefore refused here, consistently with `create_box`. DSL callers
         // are additionally guarded by the evaluator's `positive_dimension` check.
         if !radius.is_finite() || radius <= 0.0 {
-            return Err(format!(
+            return Err(invalid_argument(format!(
                 "create_cylinder: radius must be a finite positive dimension, got {radius}"
-            ));
+            )));
         }
         if !height.is_finite() || height <= 0.0 {
-            return Err(format!(
+            return Err(invalid_argument(format!(
                 "create_cylinder: height must be a finite positive dimension, got {height}; \
                  the analytic backend has no reverse-direction convention, so a negative height \
                  would build a negative-volume solid"
-            ));
+            )));
         }
         if !center.iter().all(|c| c.is_finite()) || !axis.iter().all(|c| c.is_finite()) {
-            return Err(format!(
+            return Err(invalid_argument(format!(
                 "create_cylinder: centre {center:?} / axis {axis:?} must be finite"
-            ));
+            )));
         }
         let t0 = Instant::now();
         let solid = make_cylinder_brep(radius, height, center, axis, feature_tag);
+        validate_constructed_solid("cylinder", feature_tag, &solid)?;
         Ok(self.alloc_solid(StoredSolidState {
             solid,
             ghost: None,
@@ -306,12 +585,22 @@ impl GeometryKernelTrait for HybridGeometryKernel {
     ) -> Result<u64, String> {
         // S15: a zero/negative extrusion distance would build an inverted or empty solid.
         if !distance.is_finite() || distance <= 0.0 {
-            return Err(format!(
+            return Err(invalid_argument(format!(
                 "extrude_polygon: distance must be a finite positive dimension, got {distance}"
-            ));
+            )));
         }
+        // S15 (WP-S7): a self-intersecting / pinched / zero-length-edge profile used to become a
+        // 0-volume "solid" that still exported as MANIFOLD_SOLID_BREP. The profile gate names the
+        // degenerate edge / crossing edges and their positions.
+        if !draft_deg.is_finite() || draft_deg.abs() >= 89.0 {
+            return Err(invalid_argument(format!(
+                "extrude('{feature_tag}'): draft must be finite and |draft| < 89 deg, got {draft_deg}"
+            )));
+        }
+        validate_profile_2d("extrude", feature_tag, pts_2d).map_err(invalid_argument)?;
         let t0 = Instant::now();
         let mut solid = extrude_polygon_brep(pts_2d, plane_origin, plane_normal, distance, draft_deg, feature_tag)?;
+        validate_constructed_solid("extrude", feature_tag, &solid)?;
         if let Ok(exact) = extrude_polygon_exact(pts_2d, plane_origin, plane_normal, distance, draft_deg, feature_tag) {
             solid.exact_brep = Some(exact);
         }
@@ -352,6 +641,18 @@ impl GeometryKernelTrait for HybridGeometryKernel {
         } else {
             boolean_brep(&base_st.solid, &tool_st.solid, op, feature_tag)?
         };
+
+        // S02: an empty boolean result (disjoint operands, a zero-gap/tangent contact, or a tool
+        // that consumed the base) used to be returned as a handle, exported as a 1,801 B "legal"
+        // FACETED STEP and answered with HTTP 200 — indistinguishable from "no interference".
+        // Refuse it here, before the empty body can enter the workspace.
+        validate_boolean_result(
+            op,
+            feature_tag,
+            &solid,
+            base_st.solid.volume_mm3,
+            tool_st.solid.volume_mm3,
+        )?;
 
         Ok(self.alloc_solid(StoredSolidState {
             solid,
@@ -583,6 +884,9 @@ impl GeometryKernelTrait for HybridGeometryKernel {
 
     fn write_step(&self, handle: u64) -> Result<Vec<u8>, String> {
         let st = self.get_solid(handle)?;
+        // S02/S15: a degenerate body gets no export bytes and no "successful" channel answer.
+        // Refuse with the reason instead of emitting a legal-looking empty Part 21 file.
+        crate::step_io::validate_step_exportable_solid(&st.solid)?;
         let stp_text = StepPart21Writer::new(true).compile_brep_solid_to_stp_string(&st.solid);
         Ok(stp_text.into_bytes())
     }

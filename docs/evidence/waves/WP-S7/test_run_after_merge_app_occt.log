@@ -1,0 +1,163 @@
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-S7\crates\aether-kernel-occt)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S7\crates\aether-kernel)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-S7\crates\aether-assembly)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S7\crates\aether-lang)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-S7\crates\aether-decompiler)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-S7\crates\aether-mcp)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-S7\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 34s
+     Running unittests src\lib.rs (G:/newcad/target/wt/WP-S7\debug\deps\aether_app-4036514b566672c5.exe)
+
+running 13 tests
+test pose_export::tests::pose_euler_roundtrip_matches_step_writer_convention ... ok
+test pose_export::tests::exported_step_transform_carries_solved_pose_not_raw_placement ... ok
+test server::tests::test_invalid_json_returns_400_and_cors_restricts_origins ... ok
+test chassis::watertight_regression::non_watertight_part_is_reported_as_error_not_warning ... ok
+test server::tests::test_anchor_channel_duplicate_id_returns_409_and_never_overwrites ... ok
+test server::tests::test_anchor_channel_delete_removes_one_and_404s_when_absent ... ok
+test server::tests::test_anchor_channel_post_get_round_trip_feeds_the_mcp_tool ... ok
+test pose_export::tests::pose_export_rejects_mismatched_instance_lists ... ok
+test server::tests::test_anchor_channel_rejects_malformed_bodies_with_400_and_appends_nothing ... ok
+test server::tests::test_fragmented_large_content_length_body_not_truncated ... ok
+test server::tests::test_snapshot_binary_endpoint_rejects_invalid_and_out_of_range_indices ... ok
+test server::tests::test_evaluate_include_mesh_false_strips_mesh_payload_but_keeps_metadata ... ok
+test chassis::watertight_regression::rear_upright_lh_boolean_chain_stays_watertight ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.69s
+
+     Running unittests src\main.rs (G:/newcad/target/wt/WP-S7\debug\deps\aether_app-b342cccf25276aa1.exe)
+
+running 1 test
+test tests::non_watertight_build_fails_for_all_82_parts ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\capability_boundary_eval.rs (G:/newcad/target/wt/WP-S7\debug\deps\capability_boundary_eval-5bb8bc0c0115fdd4.exe)
+
+running 1 test
+test run_capability_and_boundary_evaluation ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.57s
+
+     Running tests\catia_volume_regression.rs (G:/newcad/target/wt/WP-S7\debug\deps\catia_volume_regression-eb13a4e51f5dc6d5.exe)
+
+running 2 tests
+test fixture_totals_and_derived_gates_are_self_consistent ... ok
+test catia_volume_baseline_gate ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\chassis_boundary_eval.rs (G:/newcad/target/wt/WP-S7\debug\deps\chassis_boundary_eval-ba09c1c400857944.exe)
+
+running 1 test
+test run_chassis_and_suspension_boundary_evaluation ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.55s
+
+     Running tests\export_roundtrip_gate.rs (G:/newcad/target/wt/WP-S7\debug\deps\export_roundtrip_gate-b596ebbcd7b5a7ea.exe)
+
+running 3 tests
+test the_gate_would_have_caught_the_un_shelled_export ... ok
+test every_feature_combination_roundtrips_within_1e_9 ... ok
+test a_faceted_export_is_rejected_unless_whitelisted ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests\golden_cad_benchmarks.rs (G:/newcad/target/wt/WP-S7\debug\deps\golden_cad_benchmarks-f2921959ebcd2b75.exe)
+
+running 10 tests
+test gold_02_class_a_gsd_g3_drone_wing_blending ... ok
+test gold_07_spatial_anchor_selector_synthesis ... ok
+test gold_09_kinematics_clash_and_dfm_audit ... ok
+test gold_08_step_dumb_solid_aag_decompile_and_recompile ... ok
+test gold_06_bidirectional_ast_and_incremental_dag ... ok
+test gold_05_headless_4view_vlm_sheet ... ok
+test gold_03_zero_tnp_extreme_topology_survival ... ok
+test gold_10_3d_git_volumetric_diff_and_zero_copy_binary_ipc ... ok
+test gold_04_ai_spatial_mistake_and_self_healing_loop ... ok
+test gold_01_aerospace_hydraulic_servo_valve_pipeline ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests\industrial_stp_export_verification.rs (G:/newcad/target/wt/WP-S7\debug\deps\industrial_stp_export_verification-ee27846caceb9cae.exe)
+
+running 2 tests
+test test_export_sheetmetal_flat_pattern_laser_dxf_and_iges_128 ... ok
+test test_export_iso10303_step_ap242_with_exact_analytical_surfaces_and_pmi ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\occt_capability_eval.rs (G:/newcad/target/wt/WP-S7\debug\deps\occt_capability_eval-0659df035d34b535.exe)
+
+running 7 tests
+test a_concave_fillet_adds_material_instead_of_silently_doing_nothing ... ok
+test a_multi_shell_body_keeps_the_documented_watertight_false_negative ... ok
+test a_disjoint_union_is_reported_not_silently_truncated ... ok
+test the_extracted_shell_is_what_the_step_file_contains ... ok
+test occt_bodies_carry_world_origin_inertia ... ok
+test a_shell_that_changes_nothing_is_an_error_not_a_success ... ok
+test the_fillet_is_a_true_rolling_ball_arc_not_a_two_facet_prism ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests\occt_mcp_smoke.rs (G:/newcad/target/wt/WP-S7\debug\deps\occt_mcp_smoke-80313268fdc8374d.exe)
+
+running 2 tests
+test occt_mode_reports_analytic_only_export_channels_as_explicit_errors ... ok
+test occt_workspace_routes_snapshot_and_step_export_through_the_autokernel ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests\phase6_app_wiring_eval.rs (G:/newcad/target/wt/WP-S7\debug\deps\phase6_app_wiring_eval-45af3ccb572a82d1.exe)
+
+running 8 tests
+test chassis_spec_wheelbase_and_tracks_drive_wheel_end_placements ... ok
+test exported_step_transform_proves_solver_pose_not_placement_seed ... ok
+test front_jounce_clearance_sweep_is_non_vacuous_with_negative_control ... ok
+test porsche_spec_threads_wheelbase_track_and_ride_height ... ok
+test jounce_sweep_with_real_damper_body_obstacle_is_the_binding_clearance ... ok
+test turbofan_spec_threads_fan_diameter_and_blade_count ... ok
+test fan_tip_clearance_sweep_is_positive_by_default_and_detects_oversized_blade ... ok
+test chassis_sill_hole_count_and_radius_drive_exact_geometry ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.46s
+
+     Running tests\spec_parameterization_eval.rs (G:/newcad/target/wt/WP-S7\debug\deps\spec_parameterization_eval-6ec0fa7d38cfa55f.exe)
+
+running 9 tests
+test default_specs_derive_historical_constants_exactly ... ok
+test chassis_spec_validation_rejects_invalid_and_accepts_boundary_values ... ok
+test turbofan_spec_validation_rejects_invalid_and_accepts_boundary_values ... ok
+test porsche_spec_validation_rejects_invalid_and_accepts_boundary_values ... ok
+test chassis_sill_sweeps_stay_watertight_with_monotone_volume ... ok
+test chassis_tower_and_crash_box_sweeps_stay_watertight_with_monotone_volume ... ok
+test porsche_wheel_end_sweeps_stay_watertight_with_monotone_volume ... ok
+test turbofan_module_sweeps_stay_watertight_with_monotone_volume ... ok
+test default_specs_reproduce_the_recorded_baseline_assemblies ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 42.64s
+
+     Running tests\wp_s1_status_honesty.rs (G:/newcad/target/wt/WP-S7\debug\deps\wp_s1_status_honesty-5aca2366b1c6a72e.exe)
+
+running 3 tests
+test export_igs_empty_payload_is_error ... ok
+test evaluate_failure_is_not_200 ... ok
+test stale_snapshot_not_exportable ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\wp_s7_degenerate_rejection.rs (G:/newcad/target/wt/WP-S7\debug\deps\wp_s7_degenerate_rejection-de21c5fd0e6ba3e4.exe)
+
+running 3 tests
+test empty_solid_never_exports ... ok
+test degenerate_and_negative_geometry_is_rejected ... ok
+test zero_gap_intersect_exports_nothing ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+   Doc-tests aether_app
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
