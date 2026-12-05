@@ -1,0 +1,15 @@
+[default_vs_W1] crate=kernel baseline=54 current=57 missing=0 added=3
+[default_vs_W1]   added: box_with_hole_convex_edge_count_matches_analytic
+[default_vs_W1]   added: degenerate_edge_still_errs
+[default_vs_W1]   added: normal_parallel_degenerate_normal_errs
+[occt_vs_W1] crate=occt baseline=63 current=66 missing=0 added=3
+[occt_vs_W1]   added: box_with_hole_occt_edge_convexity_matches_analytic
+[occt_vs_W1]   added: closed_circular_edges_are_false_not_error
+[occt_vs_W1]   added: degenerate_edge_still_errs
+[kernel_occt_vs_W1] crate=kernel baseline=69 current=75 missing=0 added=6
+[kernel_occt_vs_W1]   added: box_with_hole_convex_edge_count_matches_analytic
+[kernel_occt_vs_W1]   added: degenerate_edge_still_errs
+[kernel_occt_vs_W1]   added: normal_parallel_degenerate_normal_errs
+[kernel_occt_vs_W1]   added: occt_backend::axis_extreme_top_k_matches_analytic_backend
+[kernel_occt_vs_W1]   added: occt_backend::edge_parallel_matches_analytic_backend
+[kernel_occt_vs_W1]   added: two_backends_convexity_agree
