@@ -7,6 +7,78 @@ use nalgebra::{Point2, Point3, Vector2, Vector3};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
 
+/// S02/S15: the **single** volume threshold that defines "a body" in this crate.
+///
+/// The kernel's construction/boolean gates (`crate::tessellator`) and this writer's export
+/// precondition both call [`min_solid_volume_mm3`], so a body can never pass one gate and then be
+/// rejected as "too small" by the other. It is deliberately far below any real part (a 0.01 mm cube
+/// is 1e-6 mm³) and far above boolean round-off.
+///
+/// It is a **volume** threshold, not a gap-distance tolerance: a zero-gap contact between two
+/// solids is refused because `boolean_intersect` enumerates ~0 mm³ of enclosed volume, not because
+/// any clearance distance is compared with a tolerance.
+///
+/// Override for experiments with the environment variable `AETHER_MIN_SOLID_VOLUME_MM3` (mm³,
+/// positive, finite); the default is [`DEFAULT_MIN_SOLID_VOLUME_MM3`].
+pub const DEFAULT_MIN_SOLID_VOLUME_MM3: f64 = 1e-9;
+
+/// The effective "this is a body" volume threshold in mm³ (see [`DEFAULT_MIN_SOLID_VOLUME_MM3`]).
+pub fn min_solid_volume_mm3() -> f64 {
+    static CONFIGURED: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
+    *CONFIGURED.get_or_init(|| {
+        std::env::var("AETHER_MIN_SOLID_VOLUME_MM3")
+            .ok()
+            .and_then(|raw| raw.trim().parse::<f64>().ok())
+            .filter(|value| value.is_finite() && *value > 0.0)
+            .unwrap_or(DEFAULT_MIN_SOLID_VOLUME_MM3)
+    })
+}
+
+/// S02/S15: is `solid` a body that may be written to STEP at all?
+///
+/// A failed boolean used to leave an **empty** `BRepSolid` behind (0 faces, 0 vertices, volume 0)
+/// and this writer happily compiled it into a small but perfectly legal-looking Part 21 file
+/// (`FACETED_BREP` with an empty shell, 1,741–1,801 B depending on the name). The HTTP layer then
+/// answered `200` and a caller could not tell "the parts do not interfere" from "the boolean is
+/// broken". A STEP file is a *claim about a body*, so a non-body must not get one:
+///
+/// 1. no vertices / no faces / no triangulable face → there is nothing to export;
+/// 2. non-finite volume → the geometry is corrupt;
+/// 3. enclosed volume at or below [`min_solid_volume_mm3`] (including negative) → no material
+///    (zero-size, zero-gap result or inverted body).
+///
+/// Every real part built by this kernel has positive finite enclosed volume far above the
+/// threshold, so no legitimate export changes behaviour.
+pub fn validate_step_exportable_solid(solid: &crate::brep::BRepSolid) -> Result<(), String> {
+    let triangles: usize = solid.faces.iter().map(|face| face.triangles.len()).sum();
+    if solid.vertices.is_empty() || solid.faces.is_empty() || triangles == 0 {
+        return Err(format!(
+            "STEP export refused: '{}' has no solid body (vertices={}, faces={}, triangles={}); \
+             an empty result of a failed boolean/construction is not an exportable part",
+            solid.name,
+            solid.vertices.len(),
+            solid.faces.len(),
+            triangles
+        ));
+    }
+    if !solid.volume_mm3.is_finite() {
+        return Err(format!(
+            "STEP export refused: '{}' has a non-finite volume ({} mm^3); the geometry is corrupt",
+            solid.name, solid.volume_mm3
+        ));
+    }
+    if solid.volume_mm3 <= min_solid_volume_mm3() {
+        return Err(format!(
+            "STEP export refused: '{}' has zero/negative or negligible enclosed volume ({} mm^3, \
+             minimum body volume {:.1e} mm^3); a body with no enclosed material is not a deliverable",
+            solid.name,
+            solid.volume_mm3,
+            min_solid_volume_mm3()
+        ));
+    }
+    Ok(())
+}
+
 /// D17 (表示诚实): one STEP export plus the honesty record of what was really written.
 #[derive(Debug, Clone)]
 pub struct StepExport {
@@ -470,6 +542,11 @@ impl StepPart21Writer {
     }
 
     pub fn compile_solid_to_stp_string(&mut self, solid: &ExactManifoldSolidBRep) -> String {
+        // S02/S15 fail-closed: an empty exact body compiles to a legal-looking header with no
+        // geometry. Emit no bytes at all instead, so no caller can mistake it for an export.
+        if solid.faces.is_empty() || solid.vertices.is_empty() {
+            return String::new();
+        }
         let (prod_ctx, pd_ctx, geom_ctx, len_unit) = self.init_step_contexts();
         let (_pd, pds, _shape_rep, _brep_id) =
             self.write_exact_shape_into_context(solid, prod_ctx, pd_ctx, geom_ctx, None);
@@ -582,6 +659,10 @@ impl StepPart21Writer {
     /// caller cannot mistake an approximated export for an exact one (register S06/A07).
     /// `honesty.schema` is derived from the bytes actually produced, so it can be verified with
     /// [`RepresentationHonesty::validate_schema_against_step`].
+    ///
+    /// S02/S15: a solid that is not a body (see [`validate_step_exportable_solid`]) yields **no
+    /// bytes at all** plus a degraded-`Unknown` honesty record carrying the refusal reason, so the
+    /// D17 caller cannot mistake "refused" for an export.
     pub fn compile_brep_solid_to_stp_with_honesty(&mut self, solid: &crate::brep::BRepSolid) -> StepExport {
         let (text, honesty) = self.compile_brep_solid_to_stp_parts(solid, None);
         StepExport { text, honesty }
@@ -592,6 +673,18 @@ impl StepPart21Writer {
         solid: &crate::brep::BRepSolid,
         rgb: Option<[f64; 3]>,
     ) -> (String, RepresentationHonesty) {
+        // S02/S15 fail-closed (WP-S7): a degenerate body gets no STEP bytes, and the D17 honesty
+        // record says exactly that — degraded `Unknown` with the refusal reason and `schema: None`
+        // (there is no file that could name a schema). Callers that can report a reason
+        // (`write_step`) check `validate_step_exportable_solid` and surface the detailed error;
+        // direct writer callers see the empty payload, which every export surface already treats
+        // as a failed export rather than a success.
+        if let Err(reason) = validate_step_exportable_solid(solid) {
+            let honesty =
+                RepresentationHonesty::degraded(RepresentationKind::Unknown, AccuracyContract::unknown(), reason)
+                    .expect("a non-blank refusal reason always builds a valid D17 record");
+            return (String::new(), honesty);
+        }
         if let Some(mut exact) = Self::try_extract_exact_brep(solid) {
             if let Some(col) = rgb {
                 for f in exact.faces.values_mut() {
@@ -836,6 +929,14 @@ impl StepPart21Writer {
         assembly_name: &str,
         instances: &[StepAssemblyInstance<'_>],
     ) -> String {
+        // S02/S15: an assembly is only as valid as its parts — never write a file whose part has
+        // no body (an empty part would be silently skipped/truncated by CAD readers).
+        if instances
+            .iter()
+            .any(|inst| validate_step_exportable_solid(inst.solid).is_err())
+        {
+            return String::new();
+        }
         let (prod_ctx, pd_ctx, geom_ctx, _len_unit) = self.init_step_contexts();
 
         // Root assembly product

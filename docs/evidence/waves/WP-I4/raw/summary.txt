@@ -1,0 +1,17 @@
+=== ENVIRONMENT ===
+2026-12-06T01:38:37+08:00
+Linux g 6.6.87.2-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025 x86_64 x86_64 x86_64 GNU/Linux
+PRETTY_NAME="Ubuntu 24.04.4 LTS"
+NAME="Ubuntu"
+VERSION_ID="24.04"
+4
+               total        used        free      shared  buff/cache   available
+Mem:               7           0           6           0           0           7
+cargo 1.99.0 (5f94df478 2026-08-27)
+rustc 1.99.0 (b940084d7 2026-09-28)
+OCCT_ROOT=/root/occt-cache
+CARGO_TARGET_DIR=<default: /root/aether-i4/target>
+GATE fmt exit=0 elapsed=0s cmd=cargo fmt --all -- --check
+GATE clippy exit=0 elapsed=40s cmd=cargo clippy --workspace --all-targets -- -D warnings
+GATE test exit=101 elapsed=208s cmd=cargo test --workspace --no-fail-fast -j 2
+TOTAL_EXIT=1

@@ -1,0 +1,9 @@
+date: 2026-12-06T02:16:46+08:00
+fmt_after_fix_exit=0
+default_after_fix: total=262 passed=262 failed=0 (cargo test --workspace --no-fail-fast -j 2)
+occt_app_after_fix: total=62 passed=62 failed=0 (cargo test -j 1 -p aether-app --features occt)
+occt_kernel (unchanged): total=135 passed=135 failed=0
+clippy_after_fix_exit=0
+fallback_old_fixture_exit=101 (expected: old fixture, no volume_mm3_linux -> WARN + canonical fallback)
+platform_volume_records: 82 parts carry volume_mm3_linux
+windows_after_fix_exit=0 (test result: ok, 1 passed, 59.72s)

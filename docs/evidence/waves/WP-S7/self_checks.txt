@@ -1,0 +1,62 @@
+== branch / commits ==
+7c932bc merge master (1db3c0a: WP-S2/WP-S6/WP0.3/gate-s v2) into task/WP-S7
+1db3c0a fix(kernel+lang): representation honesty library layer (S05/S06/S09/S10/S16, WP-S2)
+16d8ac4 docs(evidence): merged-tree occt suite (86/0) and final review-remediation wording
+
+== cargo fmt --all -- --check ==
+fmt_exit=0
+
+== clippy (default, kernel+app) ==
+    Checking aether-app v0.1.0 (G:\newcad\.worktrees\WP-S7\crates\aether-app)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 39.68s
+
+== clippy (occt, kernel+kernel-occt+app) ==
+    Checking aether-app v0.1.0 (G:\newcad\.worktrees\WP-S7\crates\aether-app)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 30.96s
+
+== git diff --name-status 1db3c0a..HEAD ==
+A	crates/aether-app/tests/wp_s7_degenerate_rejection.rs
+M	crates/aether-kernel-occt/src/primitives.rs
+M	crates/aether-kernel-occt/tests/primitives.rs
+M	crates/aether-kernel/src/auto_kernel.rs
+M	crates/aether-kernel/src/step_io.rs
+M	crates/aether-kernel/src/tessellator.rs
+A	crates/aether-kernel/tests/wp_s7_degenerate_rejection.rs
+M	docs/CAPABILITY_SCOPE.md
+A	docs/evidence/waves/WP-S7/REPORT.md
+A	docs/evidence/waves/WP-S7/clippy_after_fix.log
+A	docs/evidence/waves/WP-S7/proven_red.json
+A	docs/evidence/waves/WP-S7/reproduction_probe_before_fix.log
+A	docs/evidence/waves/WP-S7/self_checks.txt
+A	docs/evidence/waves/WP-S7/test_run_after_fix_app.log
+A	docs/evidence/waves/WP-S7/test_run_after_fix_app_suite.log
+A	docs/evidence/waves/WP-S7/test_run_after_fix_kernel.log
+A	docs/evidence/waves/WP-S7/test_run_after_fix_kernel_suite.log
+A	docs/evidence/waves/WP-S7/test_run_after_merge_master_app_suite.log
+A	docs/evidence/waves/WP-S7/test_run_after_merge_master_app_targeted.log
+A	docs/evidence/waves/WP-S7/test_run_after_merge_master_kernel_suite.log
+A	docs/evidence/waves/WP-S7/test_run_after_merge_master_kernel_targeted.log
+A	docs/evidence/waves/WP-S7/test_run_before_fix_app.log
+A	docs/evidence/waves/WP-S7/test_run_before_fix_kernel.log
+
+== changed files vs merge base (numstat, excluding merge-in master) ==
+491	0	crates/aether-app/tests/wp_s7_degenerate_rejection.rs
+14	8	crates/aether-kernel-occt/src/primitives.rs
+56	0	crates/aether-kernel-occt/tests/primitives.rs
+14	0	crates/aether-kernel/src/auto_kernel.rs
+101	0	crates/aether-kernel/src/step_io.rs
+314	10	crates/aether-kernel/src/tessellator.rs
+319	0	crates/aether-kernel/tests/wp_s7_degenerate_rejection.rs
+15	0	docs/CAPABILITY_SCOPE.md
+147	0	docs/evidence/waves/WP-S7/REPORT.md
+10	0	docs/evidence/waves/WP-S7/clippy_after_fix.log
+216	0	docs/evidence/waves/WP-S7/proven_red.json
+179	0	docs/evidence/waves/WP-S7/reproduction_probe_before_fix.log
+17	0	docs/evidence/waves/WP-S7/self_checks.txt
+44	0	docs/evidence/waves/WP-S7/test_run_after_fix_app.log
+151	0	docs/evidence/waves/WP-S7/test_run_after_fix_app_suite.log
+43	0	docs/evidence/waves/WP-S7/test_run_after_fix_kernel.log
+137	0	docs/evidence/waves/WP-S7/test_run_after_fix_kernel_suite.log
+147	0	docs/evidence/waves/WP-S7/test_run_after_merge_master_app_suite.log
+16	0	docs/evidence/waves/WP-S7/test_run_after_merge_master_app_targeted.log
+156	0	docs/evidence/waves/WP-S7/test_run_after_merge_master_kernel_suite.log

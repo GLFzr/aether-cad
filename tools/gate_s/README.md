@@ -27,6 +27,12 @@ separately (v2, V3 §5.2-4): `fixed_ratio = pass/total` and
 `resolved_ratio = (pass + refused_non_M_class)/total`; the v1 formula is kept as
 `resolved_ratio_v1_formula` for comparison only.
 
+D-018 (must_fail PASS accounting): a `must_fail` case whose required behaviour
+**is** an explicit refusal gets verdict PASS but is tagged
+`pass_required_rejection`; the report counts them (`pass_required_rejection_count`)
+and also emits `fixed_ratio_strict = (pass - pass_required_rejection)/total` —
+capability actually delivered. `resolved_ratio` is unchanged.
+
 No solver/kernel API is imported. `python tools/gate_s/run.py --fast` returns a
 JSON report with a concrete `lie_count`; `--full` adds exports, STEP/STL
 oracles, MCP/CLI probes, performance and both-build comparison.
@@ -158,7 +164,8 @@ executable assertion types**:
 * **pass** – every assertion in `expect` holds.  For a `must_fail` case this
   requires a clean 4xx refusal carrying a machine-readable reason **and** every
   auxiliary assertion (`no_stale_state`, `error_text`, `status_on_failure`,
-  `error_empty`, …) to hold.
+  `error_empty`, …) to hold.  Such a PASS is tagged `pass_required_rejection`
+  (D-018) and excluded from `fixed_ratio_strict`.
 * **refused** – positive case (expects a capability) where at least one
   assertion fails **and** the product explicitly refused with a machine-readable
   reason; for S/A/R/D classes only.  Accepted: HTTP 4xx carrying `error_text` or

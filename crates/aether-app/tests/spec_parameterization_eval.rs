@@ -17,6 +17,11 @@
 //! 3. **Swept values still build valid, watertight solids with a monotone volume effect.**
 //!    Each representative parameter is moved +/-20 % (or to the documented limit) and the
 //!    resulting solid is checked for watertightness and volume direction.
+//! 4. **Platform records.** `parts[*].volume_mm3` stays the canonical Windows capture; a part may
+//!    also carry a `volume_mm3_linux` measured on Linux, and each platform is compared against its
+//!    own record at the same tolerance (`volume_record_key`). This records the measured platform
+//!    floating-point difference instead of widening the gate; see the comment above
+//!    `SPEC_DRIFT_REL_TOL`.
 
 use aether_app::chassis::{
     build_and_export_chassis_with_spec, build_front_crash_box_rail, build_front_strut_tower_brace, build_rocker_sill,
@@ -52,6 +57,90 @@ const SPEC_DRIFT_REL_TOL: f64 = 1e-7;
 /// `SPEC_DRIFT_REL_TOL` with no per-part exemption. `chassis/15_Steering_Rack_Housing` and
 /// `porsche911/01_Chassis_Monocoque` were the two that used to need 5e-3 / 1e-3.
 const _NO_UNSTABLE_PART_EXEMPTIONS: () = ();
+
+// ---------------------------------------------------------------------------
+// Platform-specific baseline records (WP-I4 / M23)
+// ---------------------------------------------------------------------------
+//
+// `parts[*].volume_mm3` is the canonical Windows capture (the T12.2 baseline was recorded there).
+// The first real run of this gate on Linux (Ubuntu 24.04.4, rustc 1.99.0, WP-I4/M23) found exactly
+// **one** part whose exact volume differs from the Windows capture by 9.87e-7 relative — above
+// `SPEC_DRIFT_REL_TOL` but far below any real geometry change (a default-value regression moves a
+// volume by >=1e-3). The difference is deterministic per platform (3 Linux runs, including
+// `RAYON_NUM_THREADS=1`, all reproduce 9626045.393683 mm^3 for the same part) and comes from
+// platform floating-point behaviour (libm implementations / summation order in the exact volume
+// integral), not from the parameterisation and not from a kernel branch that the T-DETERMINISM
+// task covers.
+//
+// The fixture therefore records a per-platform volume (`volume_mm3_linux`) **in addition to** the
+// canonical Windows value, and each platform is compared against *its own* measurement at the
+// **same** 1e-7 tolerance. This *records* the platform difference instead of widening the gate.
+// Older fixtures without the platform key keep working: the gate falls back to `volume_mm3` and
+// prints a WARNING (never silently).
+fn volume_record_key() -> Option<&'static str> {
+    #[cfg(target_os = "windows")]
+    {
+        Some("volume_mm3")
+    }
+    #[cfg(target_os = "linux")]
+    {
+        Some("volume_mm3_linux")
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    {
+        None
+    }
+}
+
+/// Emit exactly one warning per test process when the fixture has no record for this platform.
+fn warn_missing_platform_record(assembly: &str, step_file: &str, key: Option<&str>) {
+    static WARNED: std::sync::Once = std::sync::Once::new();
+    WARNED.call_once(|| {
+        eprintln!(
+            "[spec_parameterization_eval] WARNING: no platform-specific baseline record ({}) for \
+             {assembly}/{step_file}; falling back to the platform-agnostic `volume_mm3` record at \
+             the same {SPEC_DRIFT_REL_TOL:.1e} tolerance. Regenerate the fixture on this platform \
+             with AETHER_SPEC_BASELINE_DUMP=<path> to record it.",
+            key.unwrap_or("this platform is not supported by the fixture")
+        );
+    });
+}
+
+/// WP-I4/M23: `AETHER_SPEC_BASELINE_DUMP=<path>` writes the volumes **this platform actually
+/// produced**, so a per-platform fixture record can be regenerated reproducibly:
+///
+/// ```text
+/// AETHER_SPEC_BASELINE_DUMP=/tmp/observed.json \
+///   cargo test -p aether-app --test spec_parameterization_eval default_specs_reproduce
+/// ```
+///
+/// The dump is written *before* the final assert, so it is still produced when the gate fails.
+fn dump_observed_volumes_if_requested(assemblies: &[(&str, &std::collections::BTreeMap<String, f64>)]) {
+    let Some(path) = std::env::var_os("AETHER_SPEC_BASELINE_DUMP") else {
+        return;
+    };
+    let mut out = serde_json::Map::new();
+    for (name, volumes) in assemblies {
+        let mut parts = serde_json::Map::new();
+        for (part, volume) in volumes.iter() {
+            parts.insert(part.clone(), serde_json::json!(volume));
+        }
+        out.insert((*name).to_string(), serde_json::json!({ "parts": parts }));
+    }
+    let document = serde_json::json!({
+        "schema": "aether-spec-baseline-volumes/observed-v1",
+        "platform": std::env::consts::OS,
+        "assemblies": out,
+    });
+    let text = serde_json::to_string_pretty(&document).expect("serialise observed volumes");
+    let path = Path::new(&path);
+    fs::write(path, &text)
+        .unwrap_or_else(|err| panic!("cannot write AETHER_SPEC_BASELINE_DUMP {}: {err}", path.display()));
+    eprintln!(
+        "[spec_parameterization_eval] wrote observed default volumes for this platform to {}",
+        path.display()
+    );
+}
 
 // ---------------------------------------------------------------------------
 // Scratch directory (removed on drop, also while unwinding from a failed assert)
@@ -184,9 +273,23 @@ fn check_against_baseline<'a, I>(
             failures.push(format!("{assembly}/{step_file}: part is not watertight"));
         }
         let volume = *volume;
-        let baseline_volume = baseline["volume_mm3"]
+        // WP-I4/M23: compare against this platform's own record (Windows keeps `volume_mm3`,
+        // Linux uses `volume_mm3_linux`). Same 1e-7 tolerance either way; a fixture without the
+        // platform key falls back to `volume_mm3` and warns (never silently).
+        let platform_key = volume_record_key();
+        let canonical_volume = baseline["volume_mm3"]
             .as_f64()
             .unwrap_or_else(|| panic!("{assembly}/{step_file}: baseline volume missing"));
+        let (baseline_volume, uses_platform_record) = match platform_key {
+            Some(key) => match baseline[key].as_f64() {
+                Some(recorded) => (recorded, true),
+                None => (canonical_volume, false),
+            },
+            None => (canonical_volume, false),
+        };
+        if !uses_platform_record {
+            warn_missing_platform_record(assembly, step_file, platform_key);
+        }
         let tol = drift_tolerance(assembly, step_file);
         let scale = baseline_volume.abs().max(1.0);
         let rel = (volume - baseline_volume).abs() / scale;
@@ -388,6 +491,11 @@ fn default_specs_reproduce_the_recorded_baseline_assemblies() {
     let chassis_dir = scratch.path().join("chassis");
     let chassis = build_and_export_chassis_with_spec(&chassis_dir, &ChassisSpec::default())
         .expect("default 992 chassis must build");
+    let chassis_observed: std::collections::BTreeMap<String, f64> = chassis
+        .parts
+        .iter()
+        .map(|p| (p.step_file.clone(), p.volume_mm3))
+        .collect();
     check_against_baseline(
         &fixture,
         "chassis",
@@ -406,6 +514,11 @@ fn default_specs_reproduce_the_recorded_baseline_assemblies() {
     let turbofan_dir = scratch.path().join("turbofan");
     let turbofan = build_and_export_turbofan_with_spec(&turbofan_dir, &TurbofanSpec::default())
         .expect("default CFM56-7B turbofan must build");
+    let turbofan_observed: std::collections::BTreeMap<String, f64> = turbofan
+        .parts
+        .iter()
+        .map(|p| (p.step_file.clone(), p.volume_mm3))
+        .collect();
     check_against_baseline(
         &fixture,
         "turbofan",
@@ -424,6 +537,11 @@ fn default_specs_reproduce_the_recorded_baseline_assemblies() {
     let porsche_dir = scratch.path().join("porsche911");
     let porsche = build_and_export_porsche_911_with_spec(&porsche_dir, &PorscheSpec::default())
         .expect("default Porsche 911 (992) must build");
+    let porsche_observed: std::collections::BTreeMap<String, f64> = porsche
+        .parts
+        .iter()
+        .map(|p| (p.step_file.clone(), p.volume_mm3))
+        .collect();
     check_against_baseline(
         &fixture,
         "porsche911",
@@ -437,6 +555,14 @@ fn default_specs_reproduce_the_recorded_baseline_assemblies() {
         &porsche_dir.join("parts"),
         &mut failures,
     );
+
+    // WP-I4/M23: let the caller capture this platform's measurements (AETHER_SPEC_BASELINE_DUMP)
+    // before the gate panics, so a per-platform fixture record can be regenerated reproducibly.
+    dump_observed_volumes_if_requested(&[
+        ("chassis", &chassis_observed),
+        ("turbofan", &turbofan_observed),
+        ("porsche911", &porsche_observed),
+    ]);
 
     assert!(
         failures.is_empty(),

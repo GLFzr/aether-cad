@@ -1,0 +1,164 @@
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-S7\crates\aether-kernel-occt)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 14s
+     Running unittests src\lib.rs (G:/newcad/target/wt/WP-S7\debug\deps\aether_kernel_occt-49d6169093aff4d7.exe)
+
+running 14 tests
+test budget::tests::a_steps_own_budget_refusal_is_classified_as_a_timeout ... ok
+test budget::tests::a_successful_request_is_ok_and_keeps_order ... ok
+test budget::tests::a_cancelled_request_stops_before_the_next_step ... ok
+test budget::tests::an_expired_deadline_refuses_the_next_step_and_keeps_partial_results ... ok
+test budget::tests::a_failed_step_keeps_the_completed_steps ... ok
+test budget::tests::request_budget_remaining_shrinks_and_expires ... ok
+test features::tests::semantic_selector_finds_the_80_mm_top_edge_and_true_features_add_a_face ... ok
+test metrics::watertight_shell_cases::an_open_top_shell_is_watertight ... ok
+test features::tests::sealed_box_shell_with_thirty_mm_collapses ... ok
+test features::tests::sealed_box_shell_with_two_mm_is_a_closed_hollow_body ... ok
+test metrics::watertight_shell_cases::a_sealed_shell_reports_a_false_negative ... ok
+test io::step_schema_ap242::occt_step_declares_ap242_and_roundtrips ... ok
+test io::read_step_multi_solid::a_payload_with_two_solids_is_refused ... ok
+test budget::tests::an_overrunning_step_ends_the_request_with_a_timeout ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests\boolean_step.rs (G:/newcad/target/wt/WP-S7\debug\deps\boolean_step-5a70511432675f26.exe)
+
+running 9 tests
+test duplicate_solid_union_is_an_error_not_a_panic ... ok
+test disjoint_union_is_reported_not_silently_truncated ... ok
+test subtract_that_consumes_everything_is_an_error ... ok
+test read_step_refuses_a_payload_with_no_solid ... ok
+test externally_tangent_tool_leaves_volume_exactly ... ok
+test subtract_gives_700 ... ok
+test intersect_gives_300 ... ok
+test union_gives_1700 ... ok
+test step_roundtrip_preserves_volume ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\fatal_defects.rs (G:/newcad/target/wt/WP-S7\debug\deps\fatal_defects-a293db020722cfa8.exe)
+
+running 12 tests
+test empty_selector_is_an_error_not_a_silent_success ... ok
+test inertia_is_about_world_origin_at_unit_density ... ok
+test chamfer_is_really_applied ... ok
+test fillet_is_a_true_arc ... ok
+test fillet_r49_succeeds_and_r60_errors ... ok
+test shell_that_changes_nothing_is_rejected ... ok
+test shell_is_inward_and_matches_the_analytic_volume ... ok
+test the_same_base_with_two_selectors_picks_different_edges ... ok
+test concave_fillet_adds_material_and_is_not_rejected ... ok
+test open_top_shell_feasibility_is_per_axis ... ok
+test fillet_that_fits_the_material_is_still_accepted ... ok
+test fillet_that_occt_accepts_but_produces_invalid_geometry_is_rejected ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests\handle_lifecycle.rs (G:/newcad/target/wt/WP-S7\debug\deps\handle_lifecycle-d30928e2ceb4b5e2.exe)
+
+running 3 tests
+test a_bridged_intermediate_can_be_released_before_the_result_is_queried ... ok
+test bridge_drop_releases_intermediate ... ok
+test release_handle_removes_the_solid_and_is_idempotent ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests\mesh_metadata.rs (G:/newcad/target/wt/WP-S7\debug\deps\mesh_metadata-adf428024f5c2b7c.exe)
+
+running 6 tests
+test mesh_is_deterministic_on_the_same_solid ... ok
+test export_snapshot_works_for_an_occt_solid ... ok
+test tighter_angular_deflection_adds_vertices ... ok
+test face_and_edge_metadata_are_populated ... ok
+test mesh_maps_to_the_contract_with_default_tessellation ... ok
+test degenerate_edges_do_not_poison_edge_metadata ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests\primitives.rs (G:/newcad/target/wt/WP-S7\debug\deps\primitives-5cc95894d9d4dde5.exe)
+
+running 5 tests
+test cylinder_volume_is_exact ... ok
+test rotated_cylinder_is_placed_correctly ... ok
+test negative_or_zero_box_extent_is_error ... ok
+test box_volume_is_exact ... ok
+test non_positive_extents_are_rejected_with_explicit_errors ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\request_budget.rs (G:/newcad/target/wt/WP-S7\debug\deps\request_budget-d22f4fd4d7a5939e.exe)
+
+running 4 tests
+test cancel_stops_the_request_and_keeps_partial_results ... ok
+test expired_deadline_refuses_the_expensive_feature_without_allocating ... ok
+test timeout_returns_partial_and_error ... ok
+test failure_returns_partial_results_and_error ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
+
+     Running tests\selector.rs (G:/newcad/target/wt/WP-S7\debug\deps\selector-bbb7cb40c84e9fd1.exe)
+
+running 23 tests
+test predicates_on_the_wrong_domain_are_errors_not_empty_sets ... ok
+test resolve_edges_requires_an_edge_selector ... ok
+test from_feature_is_unsupported ... ok
+test dense_ids_are_one_based_and_match_the_edge_index ... ok
+test normal_parallel_on_a_curved_face_is_an_error_not_false ... ok
+test surface_kind_maps_the_analytic_surfaces_one_to_one ... ok
+test resolve_edges_rejects_an_empty_result ... ok
+test edge_parallel_on_a_circular_edge_is_an_error_not_false ... ok
+test and_or_not_compose_and_a_child_error_is_never_swallowed ... ok
+test area_range_filters_faces_by_area_and_is_an_error_on_edges ... ok
+test adjacent_to_faces_and_area_range_work ... ok
+test resolve_edges_returns_ids_for_one_top_edge ... ok
+test the_handover_example_selects_two_edges_and_the_narrowed_one_selects_one ... ok
+test vertex_domain_is_unsupported ... ok
+test within_sphere_uses_the_representative_point_of_faces_and_edges ... ok
+test edge_parallel_selects_only_edges_running_along_the_axis ... ok
+test axis_extreme_takes_the_top_k_elements_along_the_axis ... ok
+test normal_parallel_selects_only_faces_whose_plane_matches_the_direction ... ok
+test ids_are_stable_across_two_calls ... ok
+test seam_edges_are_smooth_not_an_error ... ok
+test edge_convexity_classifies_a_box_as_twelve_convex_edges ... ok
+test edge_convexity_composes_with_other_edge_predicates ... ok
+test concave_edges_of_an_l_shape_are_detected_and_filletable ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests\send_sync.rs (G:/newcad/target/wt/WP-S7\debug\deps\send_sync-dd41b1da693bacd3.exe)
+
+running 2 tests
+test occt_kernel_is_send_and_sync ... ok
+test handle_table_survives_a_thread_boundary ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\watertight.rs (G:/newcad/target/wt/WP-S7\debug\deps\watertight-b6507642190e27ba.exe)
+
+running 2 tests
+test the_watertight_proxy_documents_its_false_negative ... ok
+test a_closed_box_is_watertight ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_k1_selector.rs (G:/newcad/target/wt/WP-S7\debug\deps\wp_k1_selector-08a03de7615eb648.exe)
+
+running 2 tests
+test closed_circular_edges_are_false_not_error ... ok
+test degenerate_edge_still_errs ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_s3_box_hole_convexity.rs (G:/newcad/target/wt/WP-S7\debug\deps\wp_s3_box_hole_convexity-9084ca0ef10416cc.exe)
+
+running 1 test
+test box_with_hole_occt_edge_convexity_matches_analytic ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests aether_kernel_occt
+
+running 1 test
+test crates\aether-kernel-occt\src\budget.rs - budget::BudgetedRequest (line 175) ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.70s
+

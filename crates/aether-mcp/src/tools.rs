@@ -3,8 +3,8 @@ use aether_assembly::fea_lite::FastVoxelFeaSolver;
 use aether_assembly::kinematics::{AssemblyJoint, JointKind, MechanismAssembly, RigidBodyPart};
 use aether_contracts::{
     ConstructiveOpKind, ConstructiveStepSnapshot, EdgeMetadataContract, FaceMetadataContract, GeometryKernelTrait,
-    SemanticPredicateContract, SemanticSelectorContract, SolidMetricsContract, SpatialAnchorContract,
-    TessellatedSolidContract, TopologyDomain,
+    MassPropertyAccuracy, SemanticPredicateContract, SemanticSelectorContract, SolidMetricsContract,
+    SpatialAnchorContract, TessellatedSolidContract, TopologyDomain, DEFAULT_MATERIAL_DENSITY_KG_M3,
 };
 use aether_decompiler::honesty::{decompile_snapshot_verified, DecompileError};
 // The analytic-only export/analysis helpers below consume the concrete `BRepSolid`. They exist
@@ -101,15 +101,21 @@ pub struct McpToolSpec {
     pub input_schema: Value,
 }
 
-pub fn list_24_mcp_tools() -> Vec<McpToolSpec> {
+pub fn list_mcp_tools() -> Vec<McpToolSpec> {
     let empty_obj = || json!({"type": "object", "properties": {}});
     vec![
         McpToolSpec {
             name: "aether_apply_code_patch",
-            description: "Compile and evaluate .aether parametric CAD source code, run geometry health audit, and generate snapshots.",
+            description: "Compile and evaluate .aether parametric CAD source code, run geometry health audit, and generate snapshots. An optional material density (kg/m^3) is attached to the workspace so every snapshot carries mass properties; omit it to keep the current material and pass null to reset it to the documented default material (structural steel, 7850 kg/m^3, disclosed as an assumption).",
             input_schema: json!({
                 "type": "object",
-                "properties": { "source_code": { "type": "string" } },
+                "properties": {
+                    "source_code": { "type": "string" },
+                    "density_kg_m3": {
+                        "type": ["number", "null"],
+                        "description": "Material density in kg/m^3 (finite, > 0). Omit to keep the current assignment, pass null to reset the documented default material. Mass = volume * density; when no material is assigned the default (structural steel) is used and its snapshots say so."
+                    }
+                },
                 "required": ["source_code"]
             }),
         },
@@ -145,6 +151,19 @@ pub fn list_24_mcp_tools() -> Vec<McpToolSpec> {
                     "point_b": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 }
                 },
                 "required": ["point_a", "point_b"]
+            }),
+        },
+        McpToolSpec {
+            name: "aether_mass_properties",
+            description: "Mass properties of the active evaluated solid: volume (mm^3), centroid (mm), density (kg/m^3), mass (kg) and the world-origin inertia tensor (kg*m^2, row-major symmetric 3x3 plus a flat six-component form [Ixx,Iyy,Izz,Ixy,Ixz,Iyz] in inertia_components_kg_m2). Mass = volume * density. Without an assigned material the documented default (structural steel, 7850 kg/m^3) is used and reported with density_source=assumed_default. Inertia is integrated from the real B-Rep where the owning backend provides second moments (OCCT); on the analytic backend it is reported as null with an explicit reason instead of a fabricated zero matrix. Pass density_kg_m3, or assign one with aether_apply_code_patch.",
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "density_kg_m3": {
+                        "type": "number",
+                        "description": "Material density in kg/m^3 (finite, > 0). Defaults to the density assigned to the workspace by aether_apply_code_patch."
+                    }
+                }
             }),
         },
         McpToolSpec {
@@ -564,6 +583,26 @@ fn surface_kind_name(kind: aether_contracts::SurfaceTypeTag) -> String {
     format!("{:?}", kind)
 }
 
+/// Resolves the density of the mass-property channel (WP-D1 / M07).
+///
+/// An explicitly assigned workspace density is used as-is. With no assignment the documented
+/// default material is used and labelled `assumed_default`: D17 allows an assumption only when it
+/// is disclosed, so the caller can always tell a measured material from the default one.
+fn resolve_workspace_density(state: &McpWorkspaceState) -> (f64, &'static str, Option<String>) {
+    match state.kernel.mass_density_kg_m3() {
+        Some(density) => (density, "workspace_assignment", None),
+        None => (
+            DEFAULT_MATERIAL_DENSITY_KG_M3,
+            "assumed_default",
+            Some(format!(
+                "no material density is assigned to this workspace; the documented default material \
+                 (structural steel, {DEFAULT_MATERIAL_DENSITY_KG_M3} kg/m^3) was assumed — it is an \
+                 assumption, not a measurement of the part's material"
+            )),
+        ),
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Analytic IGES 5.3 export (register M26)
 // ---------------------------------------------------------------------------
@@ -956,6 +995,42 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
         // 1. Source evaluation
         // ------------------------------------------------------------------
         "aether_apply_code_patch" => {
+            // WP-D1 / M07: an optional material density travels with the evaluation, so the
+            // snapshots produced below can carry mass properties. Omitting the argument keeps the
+            // current assignment; null resets it to the documented default material (structural
+            // steel, 7850 kg/m³), which the snapshots then label `density_source=assumed_default`.
+            if let Some(value) = args.get("density_kg_m3") {
+                let requested = if value.is_null() {
+                    None
+                } else {
+                    match value.as_f64() {
+                        Some(density) => Some(density),
+                        None => {
+                            return Ok(tool_unsupported(
+                                name,
+                                "density_kg_m3 must be a finite number > 0 in kg/m^3, or null to clear the assignment",
+                                "pass e.g. 7850 for steel, or null to clear the workspace material",
+                            ));
+                        }
+                    }
+                };
+                if let Err(reason) = state.kernel.set_mass_density_kg_m3(requested) {
+                    return Ok(tool_unsupported(
+                        name,
+                        format!("the kernel rejected the material density: {reason}"),
+                        "pass a finite density_kg_m3 > 0 in kg/m^3",
+                    ));
+                }
+                // The mass fields of a cached snapshot depend on the material density (WP-D1/M07):
+                // the incremental DAG cache is keyed by the source only, so a density change must
+                // invalidate it. Otherwise a cache hit would re-serve snapshots built at the
+                // previous material while `aether_mass_properties` reports the new one.
+                state
+                    .evaluator
+                    .lock()
+                    .map_err(|_| "evaluator lock poisoned".to_string())?
+                    .clear_cache();
+            }
             let src = args["source_code"]
                 .as_str()
                 .map(str::to_string)
@@ -1146,6 +1221,114 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     "axis_aligned": axis_aligned,
                 }),
                 Some(format!("Distance = {:.6} mm.", distance)),
+            ))
+        }
+        "aether_mass_properties" => {
+            // WP-D1 / M07: the product-level mass-property exit. Density comes from the call
+            // argument, the workspace assignment, or — when neither exists — the documented
+            // default material (structural steel, 7850 kg/m³), which the payload labels
+            // `density_source=assumed_default` instead of presenting it as a measured material.
+            let view = match require_active_view(
+                state,
+                name,
+                "no evaluated solid is available to measure",
+                "call aether_apply_code_patch first",
+            ) {
+                Ok(view) => view,
+                Err(response) => return Ok(response),
+            };
+            let (density_kg_m3, density_source, density_note) = match args.get("density_kg_m3") {
+                Some(value) if !value.is_null() => match value.as_f64() {
+                    Some(density) => (density, "argument", None),
+                    None => {
+                        return Ok(tool_unsupported(
+                            name,
+                            "density_kg_m3 must be a finite number > 0 in kg/m^3",
+                            "pass e.g. 7850 for steel",
+                        ))
+                    }
+                },
+                _ => resolve_workspace_density(state),
+            };
+            let properties = match view.metrics.mass_properties_at(density_kg_m3) {
+                Ok(properties) => properties,
+                Err(reason) => {
+                    return Ok(tool_unsupported(
+                        name,
+                        reason,
+                        "pass a finite density_kg_m3 > 0 in kg/m^3",
+                    ))
+                }
+            };
+            // D17 accuracy statement: say how volume/centroid/inertia were obtained instead of
+            // letting the caller guess from the numbers.
+            let accuracy = json!({
+                "source": properties.accuracy,
+                "density": match density_source {
+                    "argument" => "density supplied with this call (kg/m^3)",
+                    "workspace_assignment" => "density explicitly assigned to the workspace (kg/m^3)",
+                    _ => "documented default material assumed (structural steel, 7850 kg/m^3) — an assumption, not a measurement",
+                },
+                "volume_and_centroid": match properties.accuracy {
+                    MassPropertyAccuracy::AnalyticVolumeOnly => "closed-form analytic volume and centroid",
+                    MassPropertyAccuracy::BrepIntegration => "real B-Rep boundary integration (OCCT BRepGProp)",
+                },
+                "inertia": match properties.inertia_world_origin_kg_m2 {
+                    Some(_) => "real B-Rep boundary integration about the world origin (OCCT BRepGProp), kg*m^2",
+                    None => "unavailable",
+                },
+            });
+            let inertia_components = properties.inertia_world_origin_kg_m2.map(|tensor| {
+                [
+                    tensor[0][0],
+                    tensor[1][1],
+                    tensor[2][2],
+                    tensor[0][1],
+                    tensor[0][2],
+                    tensor[1][2],
+                ]
+            });
+            let inertia_summary = match properties.inertia_world_origin_kg_m2 {
+                Some(tensor) => format!(
+                    "Ixx={:.9e} Iyy={:.9e} Izz={:.9e} kg*m^2",
+                    tensor[0][0], tensor[1][1], tensor[2][2]
+                ),
+                None => "inertia unavailable (reported as null, never as a zero matrix)".to_string(),
+            };
+            let text = format!(
+                "mass = {:.12} kg at {:.6} kg/m^3 [density source: {density_source}] (volume {:.6} mm^3, \
+                 centroid [{:.6}, {:.6}, {:.6}] mm); {inertia_summary}. accuracy: {:?}",
+                properties.mass_kg,
+                properties.density_kg_m3,
+                properties.volume_mm3,
+                properties.centroid_mm[0],
+                properties.centroid_mm[1],
+                properties.centroid_mm[2],
+                properties.accuracy
+            );
+            Ok(tool_ok(
+                name,
+                SOURCE_KERNEL,
+                json!({
+                    "volume_mm3": properties.volume_mm3,
+                    "centroid_mm": properties.centroid_mm,
+                    "density_kg_m3": properties.density_kg_m3,
+                    "density_source": density_source,
+                    "density_note": density_note,
+                    "mass_kg": properties.mass_kg,
+                    "inertia_world_origin_kg_m2": properties.inertia_world_origin_kg_m2,
+                    "inertia_components_kg_m2": inertia_components,
+                    "inertia_components_order": ["Ixx", "Iyy", "Izz", "Ixy", "Ixz", "Iyz"],
+                    "inertia_unavailable_reason": properties.inertia_unavailable_reason,
+                    "accuracy": accuracy,
+                    "units": {
+                        "mass": "kg",
+                        "density": "kg/m^3",
+                        "length": "mm",
+                        "inertia": "kg*m^2",
+                    },
+                }),
+                Some(text),
             ))
         }
         "aether_get_spatial_anchors" => {
@@ -2129,8 +2312,8 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                         name,
                         format!(
                             "the recognised features cannot be emitted as a sound .aether module: parameter \
-                             `{parameter}` would be declared {occurrences} times and the evaluator silently keeps \
-                             only the last declaration, so the decompiled part would rebuild a different solid"
+                             `{parameter}` would be declared {occurrences} times; the .aether evaluator requires \
+                             unique parameter names and rejects duplicates, so the decompiled module would be invalid"
                         ),
                         "this part does not decompile without loss on the parameter-name axis; model it directly \
                          in .aether, or decompile a part whose duplicate feature families do not collide",
@@ -2606,14 +2789,17 @@ mod tests {
 
     #[test]
     fn tool_count_and_names_are_stable() {
-        let tools = list_24_mcp_tools();
-        assert_eq!(tools.len(), 24);
+        let tools = list_mcp_tools();
+        // 25 since WP-D1 added `aether_mass_properties` (the audited M07 gap: the product had no
+        // mass/inertia exit). The assertion stays exact — the count is pinned, not approximated.
+        assert_eq!(tools.len(), 25);
         let names: Vec<&str> = tools.iter().map(|t| t.name).collect();
         assert!(names.contains(&"aether_render_section_cut"));
         assert!(names.contains(&"aether_search_standard_parts"));
+        assert!(names.contains(&"aether_mass_properties"));
         assert_eq!(
             names.iter().collect::<std::collections::HashSet<_>>().len(),
-            24,
+            25,
             "tool names must be unique"
         );
     }

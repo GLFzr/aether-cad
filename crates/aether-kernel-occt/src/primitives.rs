@@ -39,13 +39,20 @@ pub(crate) fn create_cylinder(
     center: [f64; 3],
     axis: [f64; 3],
 ) -> Result<u64, String> {
+    // S15 (WP-S7): non-positive radius/height is refused here too. The OCCT backend used to accept
+    // a negative height as "extrude the other way"; the analytic kernel refuses it (no
+    // reverse-direction convention), so accepting it on a fallback would silently produce a
+    // *different* body for the same request — the exact S15 defect class. Both backends now agree.
     if !radius.is_finite() || radius <= 0.0 {
         // cadrum has no validation: a non-positive radius reaches OCCT and throws.
-        return Err(format!("create_cylinder: radius must be finite and > 0, got {radius}"));
-    }
-    if !height.is_finite() || height == 0.0 {
         return Err(format!(
-            "create_cylinder: height must be finite and non-zero, got {height}"
+            "create_cylinder: radius must be finite and positive, got {radius}"
+        ));
+    }
+    if !height.is_finite() || height <= 0.0 {
+        return Err(format!(
+            "create_cylinder: height must be finite and positive, got {height}; a non-positive \
+             height would build a degenerate or inverted body"
         ));
     }
     let base = DVec3::new(center[0], center[1], center[2]);
@@ -63,11 +70,10 @@ pub(crate) fn create_cylinder(
     } else {
         raw_axis.normalize()
     };
-    // A negative height points the shaft the other way; build along +Z with a positive extent and
-    // rotate onto the signed direction.
-    let direction = if height < 0.0 { -axis_unit } else { axis_unit };
-    let solid = Solid::cylinder(radius, DVec3::new(0.0, 0.0, height.abs()));
-    let solid = rotate_from_z(solid, direction).translate(base);
+    // `height` is validated positive above, so the cylinder is built along +Z and rotated onto the
+    // requested axis direction.
+    let solid = Solid::cylinder(radius, DVec3::new(0.0, 0.0, height));
+    let solid = rotate_from_z(solid, axis_unit).translate(base);
     Ok(kernel.insert_new(solid))
 }
 
@@ -146,4 +152,49 @@ pub(crate) fn translate_solid(kernel: &OcctKernel, base_handle: u64, delta: [f64
         .clone_solid(base_handle)?
         .translate(DVec3::new(delta[0], delta[1], delta[2]));
     Ok(kernel.insert_new(moved))
+}
+
+/// `rotate_solid`: rotation about `axis` through the **world origin** by `angle_deg` degrees,
+/// returned under a new handle (contract v3.2, D11 #21).
+///
+/// The rotation is applied through `BRepBuilderAPI_Transform` (cadrum `Solid::rotate`), which owns
+/// the OCCT-side topology rebuild; the source handle stays valid and the result is a new version.
+pub(crate) fn rotate_solid(
+    kernel: &OcctKernel,
+    base_handle: u64,
+    axis: [f64; 3],
+    angle_deg: f64,
+) -> Result<u64, String> {
+    if !axis.iter().all(|c| c.is_finite()) {
+        return Err(format!("rotate_solid: axis must be finite, got {axis:?}"));
+    }
+    if !angle_deg.is_finite() {
+        return Err(format!("rotate_solid: angle_deg must be finite, got {angle_deg}"));
+    }
+    let raw_axis = DVec3::new(axis[0], axis[1], axis[2]);
+    if raw_axis.length() <= 1e-12 {
+        return Err(format!(
+            "rotate_solid: axis {axis:?} is zero-length; a rotation axis must be a non-zero direction"
+        ));
+    }
+    let rotated = kernel
+        .clone_solid(base_handle)?
+        .rotate(DVec3::ZERO, raw_axis.normalize(), angle_deg.to_radians());
+    Ok(kernel.insert_new(rotated))
+}
+
+/// `scale_solid`: uniform scaling about the **world origin** by `factor` (`> 0`), returned under a
+/// new handle (contract v3.2, D11 #22).
+///
+/// A zero/negative factor would build a degenerate or mirrored solid while reporting success, so it
+/// is refused before OCCT is called.
+pub(crate) fn scale_solid(kernel: &OcctKernel, base_handle: u64, factor: f64) -> Result<u64, String> {
+    if !factor.is_finite() || factor <= 0.0 {
+        return Err(format!(
+            "scale_solid: factor must be a finite positive dimensionless number, got {factor}; \
+             a zero/negative factor would build a degenerate or mirrored solid"
+        ));
+    }
+    let scaled = kernel.clone_solid(base_handle)?.scale(DVec3::ZERO, factor);
+    Ok(kernel.insert_new(scaled))
 }

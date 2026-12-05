@@ -1,0 +1,131 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index d108f2a..f244497 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1,5 +1,33 @@
+ name: AETHER-CAD CI
+ 
++# Verifiability note (WP-I4 / M23, 2026-12-06):
++# This repository has no configured git remote, so GitHub Actions has NEVER executed this
++# workflow -- the hosted-run status is UNVERIFIED (not green). The ubuntu jobs were reproduced
++# locally on WSL2 Ubuntu 24.04.4 LTS (rustc/cargo 1.99.0, 4 cores); raw logs are in
++# docs/evidence/waves/WP-I4/ubuntu_run.log:
++#   * rust-check: fmt / clippy / cadrum-pin / pure-analytic assertions green; the default test
++#     suite is 262 passed / 0 failed (262).
++#   * The T12.2 baseline fixture is platform-aware: each part keeps the canonical Windows
++#     `volume_mm3` plus a measured `volume_mm3_linux`, and each platform is compared against its
++#     OWN record at the SAME 1e-7 tolerance. The one measured cross-platform difference
++#     (porsche911/02_Front_Bumper_Apron, |dV|/V = 9.87e-7) is recorded there, NOT absorbed by a
++#     wider tolerance. Re-capture a platform record with:
++#       AETHER_SPEC_BASELINE_DUMP=<path> cargo test -p aether-app --test spec_parameterization_eval
++#     (see crates/aether-app/tests/spec_parameterization_eval.rs `volume_record_key`).
++#   * occt-check: the pinned Linux OCCT 8.0.1 rev4 asset downloads/verifies/extracts and links;
++#     kernel+occt crate tests are 135 passed / 0 failed; the app suite is 62 passed / 0 failed.
++#   * scripts-check: green on the merged tree (py_compile; WP-S13 docs_consistency_gate PASS;
++#     51 unit tests) -- see docs/evidence/waves/WP-I4/raw/scripts_after_merge.log.
++#   * frontend-check: UNVERIFIED locally (the WSL image has no node/pnpm); no hosted run exists.
++# The full-suite numbers above were measured at the branch base 5a64300. After merging master
++# (4dcf2a3, then 30b9899 -- the only conflict was the append-only baseline-changes ledger, resolved
++# by keeping both sides' rows) the reviewer asked for the T12.2 test target on Windows (9/9 green
++# both times) and the python scripts-check steps on Linux (green both times) only; the frozen-ledger
++# steps below tolerate test-name growth, so a later merge does not need a new ubuntu full run to
++# keep this guard meaningful.
++# Runners are pinned to the image that was actually exercised (ubuntu-24.04) instead of
++# ubuntu-latest so a runner-image roll does not silently invalidate this verification.
++
+ on:
+   push:
+     branches: [master, main]
+@@ -13,7 +41,7 @@ env:
+ jobs:
+   rust-check:
+     name: rust (fmt / clippy / test)
+-    runs-on: ubuntu-latest
++    runs-on: ubuntu-24.04
+     timeout-minutes: 90
+     env:
+       # This job needs OCCT as well: `cargo clippy --workspace` and `cargo test --workspace` build
+@@ -100,6 +128,25 @@ jobs:
+         run: cargo clippy --workspace --all-targets -- -D warnings
+       - name: Run workspace tests
+         run: cargo test --workspace --no-fail-fast
++      # Lead gate rule (docs/NEXT_ROUND_PLAN_V3.md §8): the frozen W0 test-name ledger may only
++      # grow. Fail if any frozen default-suite test name disappeared. `tr -d '\r'` keeps the check
++      # working on a CRLF checkout; `LC_ALL=C` matches the ledger's byte ordering.
++      # Current measurement (2026-12-06, WSL Ubuntu 24.04): 262 default-suite test names.
++      - name: Assert the default test-name ledger has no regressions
++        run: |
++          set -euo pipefail
++          cargo test --workspace -- --list 2>/dev/null \
++            | grep -E ': test$' | sed 's/: test$//' | LC_ALL=C sort -u | tr -d '\r' \
++            > "${RUNNER_TEMP}/test_names_default.now"
++          tr -d '\r' < docs/evidence/waves/W0/test_names_default.txt | LC_ALL=C sort -u \
++            > "${RUNNER_TEMP}/test_names_default.frozen"
++          missing="$(LC_ALL=C comm -23 "${RUNNER_TEMP}/test_names_default.frozen" "${RUNNER_TEMP}/test_names_default.now")"
++          if [ -n "${missing}" ]; then
++            echo "::error::frozen default-suite test names disappeared:"
++            echo "${missing}"
++            exit 1
++          fi
++          echo "OK: $(wc -l < "${RUNNER_TEMP}/test_names_default.now") default-suite tests, 0 of the $(wc -l < "${RUNNER_TEMP}/test_names_default.frozen") frozen names missing"
+ 
+   # OCCT-backed kernel (`--features occt`), tested separately from the default job above.
+   # cadrum's prebuilt OCCT archive is ~37 MiB and extracts to hundreds of MB (233 MB measured
+@@ -107,14 +154,16 @@ jobs:
+   # miss (contract D13.2).
+   occt-check:
+     name: rust (occt backend)
+-    runs-on: ubuntu-latest
++    runs-on: ubuntu-24.04
+     timeout-minutes: 90
+     env:
+       # One directory is both the `actions/cache` payload and `OCCT_ROOT`.
+       OCCT_CACHE_DIR: ${{ github.workspace }}/.occt-cache
+       # Linux x86_64 prebuilt for cadrum 0.9.2 / OCCT 8.0.1 rev4. The asset name was read from
+-      # the `occt-8_0_1_rev4` GitHub Release listing; the Linux archive itself is NOT exercised
+-      # by the local (Windows-only) verification — see docs/evidence/T10b2.log.
++      # the `occt-8_0_1_rev4` GitHub Release listing. It WAS exercised on Linux by WP-I4/M23 on
++      # 2026-12-06 (download + sha256 + extract + link + tests, see
++      # docs/evidence/waves/WP-I4/raw/occt_setup.log); T10b2.log §6 is the Windows-only check
++      # that predates it.
+       OCCT_ASSET: occt-8_0_1_rev4-x86_64_unknown_linux_gnu.tar.xz
+       # SHA-256 of the pinned Linux asset, measured by re-downloading it from the release URL
+       # (T10b2.log §6: 21,748,928 B, matches the GitHub Releases API digest). Set this to ""
+@@ -184,10 +233,27 @@ jobs:
+         run: cargo test -j 1 -p aether-kernel -p aether-kernel-occt --features occt
+       - name: Test app with OCCT enabled
+         run: cargo test -j 1 -p aether-app --features occt
++      # Same frozen-ledger rule as the default suite above, over the OCCT feature set.
++      # Current measurement (2026-12-06, WSL Ubuntu 24.04): 197 OCCT test names.
++      - name: Assert the OCCT test-name ledger has no regressions
++        run: |
++          set -euo pipefail
++          cargo test -j 1 -p aether-app -p aether-kernel -p aether-kernel-occt --features occt -- --list 2>/dev/null \
++            | grep -E ': test$' | sed 's/: test$//' | LC_ALL=C sort -u | tr -d '\r' \
++            > "${RUNNER_TEMP}/test_names_occt.now"
++          tr -d '\r' < docs/evidence/waves/W0/test_names_occt.txt | LC_ALL=C sort -u \
++            > "${RUNNER_TEMP}/test_names_occt.frozen"
++          missing="$(LC_ALL=C comm -23 "${RUNNER_TEMP}/test_names_occt.frozen" "${RUNNER_TEMP}/test_names_occt.now")"
++          if [ -n "${missing}" ]; then
++            echo "::error::frozen OCCT test names disappeared:"
++            echo "${missing}"
++            exit 1
++          fi
++          echo "OK: $(wc -l < "${RUNNER_TEMP}/test_names_occt.now") OCCT tests, 0 of the $(wc -l < "${RUNNER_TEMP}/test_names_occt.frozen") frozen names missing"
+ 
+   frontend-check:
+     name: frontend (lockfile / tsc / vitest / build)
+-    runs-on: ubuntu-latest
++    runs-on: ubuntu-24.04
+     defaults:
+       run:
+         working-directory: apps/workbench-ui
+@@ -220,7 +286,7 @@ jobs:
+ 
+   scripts-check:
+     name: scripts (py_compile / audit unit tests)
+-    runs-on: ubuntu-latest
++    runs-on: ubuntu-24.04
+     steps:
+       - uses: actions/checkout@v4
+       - uses: actions/setup-python@v5

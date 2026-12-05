@@ -189,14 +189,14 @@
    "http": 200,
    "error_empty": true,
    "watertight": true,
-   "volume_expect": 1736537.320567639,
+   "volume_expect": 1714042.7162238068,
    "volume_rel_tol": 1e-06
   },
   "register_ids": [
    "A03"
   ],
   "title": "S3b default: volume/representation/status",
-  "oracle": "matrix.json row S3b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+  "oracle": "matrix.json row S3b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; [post-v2 0003] volume oracle corrected to the WP-S5 face-normal draft convention: V80(tan 2deg) - 608567.244904879 = 1714042.7162238068 (old value used tan(draft)/sqrt(2), see matrix notes.s03b)"
  },
  {
   "id": "A-S5-default",
@@ -911,43 +911,37 @@
  {
   "id": "A-S3-occt",
   "corpus": "A",
-  "class": "S",
+  "class": "A",
   "build": "occt",
   "mode": "fast",
   "kind": "sequence",
   "steps": [
    {
     "op": "evaluate",
-    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
-    "label": "seed"
+    "model": "docs/evidence/deep_test/models/s03_cast.aether"
    },
    {
-    "op": "evaluate",
-    "model": "docs/evidence/deep_test/models/s03_cast.aether",
-    "label": "scenario"
+    "op": "export",
+    "kind": "stp"
    }
   ],
   "expect": {
-   "must_fail": true,
-   "status_on_failure": "4xx|5xx",
-   "error_text": true,
-   "no_stale_state": true
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "representation": "honest",
+   "schema": "AP242"
   },
   "register_ids": [
    "A03",
    "R01",
    "R02",
    "R05",
-   "S04",
    "S05",
    "S06"
   ],
-  "title": "S3 occt: unsupported/failing feature must be refused explicitly",
-  "oracle": "expected behavior: explicit refusal; observed row in matrix.json records 200 + evaluation.error (DEEP_TEST §17.C)",
-  "proven_red": {
-   "commit": "0f8e5cc",
-   "observed": "HTTP 200 + error in body, stale snapshots"
-  }
+  "title": "S3 occt: evaluates successfully after WP0.1 D7.7 + WP-K1 (stale error row updated)",
+  "oracle": "[post-v2 0003] matrix row recorded a pre-WP0.1 EdgeParallel error (closed/degenerate edge -> convex/concave sign undecidable). After WP0.1 D7.7 (non-straight edges -> Ok(false)) and WP-K1 (selector semantics) the scenario evaluates successfully. matrix.json has no independent volume oracle for S3 -> status/representation/schema assertions only."
  },
  {
   "id": "A-S3b-occt",
@@ -966,14 +960,14 @@
    "http": 200,
    "error_empty": true,
    "watertight": true,
-   "volume_expect": 1736537.320567639,
+   "volume_expect": 1714042.7162238068,
    "volume_rel_tol": 1e-06
   },
   "register_ids": [
    "A03"
   ],
   "title": "S3b occt: volume/representation/status",
-  "oracle": "matrix.json row S3b (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+  "oracle": "matrix.json row S3b (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; [post-v2 0003] volume oracle corrected to the WP-S5 face-normal draft convention: V80(tan 2deg) - 608567.244904879 = 1714042.7162238068 (old value used tan(draft)/sqrt(2), see matrix notes.s03b)"
  },
  {
   "id": "A-S5-occt",

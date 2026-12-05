@@ -815,6 +815,13 @@ mod tests {
                 adjacent_face_ids: vec![1, 2],
             }],
             healing_warning: None,
+            density_kg_m3: None,
+            mass_kg: None,
+            inertia_world_origin_kg_m2: None,
+            inertia_components_kg_m2: None,
+            mass_property_accuracy: None,
+            mass_property_note: None,
+            density_source: None,
         };
         let viols = DfmAuditor::audit_snapshot(&snap, ManufacturingProcess::Cnc3Axis);
         assert!(viols.iter().any(|v| v.code == "DFM-CNC-001"));

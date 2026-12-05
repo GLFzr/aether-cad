@@ -1,0 +1,65 @@
+{
+  "record_id": "0004-wp03-bundle-schema-assertion-merged",
+  "date": "2026-12-06",
+  "author": "gate-fix (W2 收尾任务 B；原实现 wp03 / WP0.3)",
+  "approved_by": "Lead — D-010/D-011（WP0.3 追认 additive Gate-S 扩展）与 D-013（本轮合并授权）",
+  "kind": "additive",
+  "frozen_before": "gate-s/baseline-v2 (tools/gate_s tree b77ce9ff54b00b580edba65681b4298c66708bbc); tag is NOT re-pointed — these are post-v2 changes authorised by this record",
+  "source_artifacts": {
+    "patch": "docs/evidence/waves/WP0.3/gate_s_patch.diff (104 lines, tools/gate_s/model.py only, additive)",
+    "case_draft": "docs/evidence/waves/WP0.3/gate_s_case_draft.json (= docs/evidence/waves/WP0.3/cases/wp03_schema.json, parsed-identical)",
+    "wp03_record": "docs/evidence/gate_s/case_change_records/WP0.3.json",
+    "wp03_commit": "85dd769 feat(step): honest schema reporting via measured FILE_SCHEMA + real AP242 export through vendored cadrum patch (D01, WP0.3)"
+  },
+  "new_assertion_types": [
+    {
+      "name": "bundle_schema_matches_file",
+      "file": "tools/gate_s/model.py",
+      "added_to": ["AUDIT_ADDITIONS", "ASSERTION_FUNCS"],
+      "semantics": "The MCP manufacturing-bundle result's MEASURED `schema` field must equal the schema class of the FILE_SCHEMA declaration in the STEP bytes the product shipped. Oracle = shipped bytes; claim = bundle result. A 2xx bundle without a measured schema fails; a mismatch fails; optional `any_of` restricts allowed values. The `ap242` request flag is recorded as evidence only.",
+      "helpers": ["_schema_class()", "check_bundle_schema_matches_file()"]
+    }
+  ],
+  "new_cases": {
+    "file": "tools/gate_s/cases/wp03_schema.json",
+    "corpus": "WP0.3",
+    "register_ids": ["D01"],
+    "cases": [
+      {"id": "wp03-schema-default", "build": "default", "mode": "fast",
+       "model": "docs/evidence/deep_test/models/iso_b0_box.aether",
+       "expect": ["bundle_schema_matches_file[any_of=AP242]", "schema=AP242", "representation=not_faceted",
+                  "step_contains ADVANCED_FACE>=1", "export_bytes_gt 1000"]},
+      {"id": "wp03-schema-occt", "build": "occt", "mode": "fast",
+       "model": "docs/evidence/deep_test/models/s06b_manifold_ref.aether",
+       "expect": ["bundle_schema_matches_file[any_of=AP242]", "schema=AP242", "representation=not_faceted",
+                  "step_contains ADVANCED_FACE>=1", "export_bytes_gt 1000"]}
+    ]
+  },
+  "existing_cases_modified": [],
+  "existing_assertions_modified": [],
+  "baseline_impact": {
+    "claim": "The 168 previously frozen cases judge exactly as before; only the 3 rows in record 0003 change, by their own record.",
+    "verification": {
+      "method": "Ran the merged (W2) instrument against the exact v2 binaries (snapshots of run_20261206-020159: default 0aac9dc5…, occt cf3c1574…, tested_source_commit=78b17e3) and compared the 168 pre-existing (id,build) rows with report_baseline_v2.json.",
+      "result": "143 results: pass 69 / refused 2 / lie 60 / unknown 12. Diff vs v2: exactly A-S3b-default and A-S3b-occt lie->pass (record 0003) + the 2 new wp03 cases; no other pre-existing verdict changed.",
+      "new_assertion_negative_control": "On those pre-WP0.3 binaries both wp03 cases are LIE (bundle schema assertion + FILE_SCHEMA AP242 assertion fail) and on the rebuilt master binaries both PASS — the new assertion catches exactly the register-D01 lie it was written for.",
+      "artifact": "target/review_tmp/w2_instrument_on_v2binaries.json (untracked)"
+    },
+    "why_no_other_effect": [
+      "model.judge only runs assertion types named by a case's own expect block; no pre-existing case names bundle_schema_matches_file.",
+      "The patch is additions only: +3 AUDIT_ADDITIONS lines, +2 functions, +1 registry line; no existing check_*, status_matches, documented_refusal or judge code touched.",
+      "No existing case file changed: cases/a_matrix.json diff is exactly record 0003's 3 rows; b_delivery.json and c_honesty.json are unchanged."
+    ]
+  },
+  "negative_controls": {
+    "source": "docs/evidence/waves/WP0.3/negative_controls.json",
+    "nc1": "pre-WP0.3 occt binary (sha256 6a3bec2e…, built from bd767e2) driven through the shipped HTTP/MCP surface => verdict lie, bundle claims/requests AP242 while FILE_SCHEMA is AP214.",
+    "nc2": "instrument-level injection with the real AP214 bytes: bundle schema=AP242 vs FILE_SCHEMA=AUTOMOTIVE_DESIGN => LIE.",
+    "note": "not re-run by gate-fix; the WP0.3 artefacts above are the producer's evidence, and the positive path is re-verified below."
+  },
+  "verification": {
+    "rebuild": "cargo build -j 1 -p aether-app (default, sha256 d92577dfbb577d5f0cd68f7137103fc73212891724d0628d095306b91bf001e2) and CARGO_TARGET_DIR=G:/newcad/target/occt-feat cargo build -j 1 -p aether-app --features occt (sha256 2e010ab602c69fe0d875e3881e400f61746c5fc13c826455be57c40efe198238), product tree clean at 8fffb25",
+    "command": "python tools/gate_s/run.py --fast --ids wp03 --json target/review_tmp/w2_wp03_check.json --no-coverage --port-base 18750 --tested-source-commit 8fffb25",
+    "result": "total=2 pass=2 refused=0 LIE=0 unknown=0; wp03-schema-default PASS, wp03-schema-occt PASS (both builds now write AP242 through the vendored cadrum patch; bundle reports the measured schema)"
+  }
+}

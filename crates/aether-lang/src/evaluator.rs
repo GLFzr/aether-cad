@@ -378,6 +378,67 @@ fn get_solid(args: &[(String, EvalVal)], key: &str) -> Result<Option<u64>, Strin
     Ok(None)
 }
 
+// ---------------------------------------------------------------------------
+// Contract v3.2 (M11 transform subset) argument readers.
+//
+// `translate(dx, dy, dz)` / `rotate(axis, angle)` / `scale(factor)` are written positionally in the
+// plan, while every other operator in this DSL uses named arguments. Both forms are accepted: the
+// named form is tried first, and an absent name falls back to the parser's positional name
+// (`arg0`, `arg1`, ...), so neither spelling silently reads a default.
+// ---------------------------------------------------------------------------
+
+/// The solid a transform applies to: explicit `base = <entity>` first, else the pipeline's
+/// current solid, else a diagnostic. A transform never invents a solid.
+fn transform_base(args: &[(String, EvalVal)], cur_handle: Option<u64>, op: &str) -> Result<u64, String> {
+    if let Some(handle) = get_solid(args, "base")? {
+        return Ok(handle);
+    }
+    cur_handle.ok_or_else(|| {
+        format!("{op} requires an existing solid: chain it after a solid-producing step, or bind `base = <entity>`")
+    })
+}
+
+fn positional_arg(args: &[(String, EvalVal)], position: usize) -> Option<&EvalVal> {
+    let key = format!("arg{position}");
+    args.iter().find(|(k, _)| *k == key).map(|(_, value)| value)
+}
+
+fn get_scalar_at(args: &[(String, EvalVal)], key: &str, position: usize, default: f64) -> Result<f64, String> {
+    if args.iter().any(|(k, _)| k == key) {
+        return get_scalar(args, key, default);
+    }
+    match positional_arg(args, position) {
+        Some(EvalVal::Scalar(value)) => Ok(*value),
+        Some(other) => Err(arg_type_error(key, "a scalar", other)),
+        None => Ok(default),
+    }
+}
+
+fn get_text_at(args: &[(String, EvalVal)], key: &str, position: usize, default: &str) -> Result<String, String> {
+    if args.iter().any(|(k, _)| k == key) {
+        return get_text(args, key, default);
+    }
+    match positional_arg(args, position) {
+        Some(EvalVal::Text(value)) => Ok(value.clone()),
+        Some(other) => Err(arg_type_error(key, "a string", other)),
+        None => Ok(default.to_string()),
+    }
+}
+
+/// Contract v3.2 (D-017 Q2): the DSL rotation axis is the case-insensitive name `x` / `y` / `z`.
+/// Any other name is an explicit `Err` — never a silent rotation about an implicit default axis.
+fn rotation_axis_vector(axis: &str) -> Result<[f64; 3], String> {
+    match axis.trim().to_ascii_lowercase().as_str() {
+        "x" => Ok([1.0, 0.0, 0.0]),
+        "y" => Ok([0.0, 1.0, 0.0]),
+        "z" => Ok([0.0, 0.0, 1.0]),
+        other => Err(format!(
+            "rotate: unknown axis '{other}'; expected the case-insensitive name \"x\", \"y\" or \"z\", \
+             refusing to rotate about an implicit default axis"
+        )),
+    }
+}
+
 /// S15: a primitive dimension must be a finite positive size.
 ///
 /// A zero or negative dimension used to reach the kernel and build a degenerate
@@ -867,6 +928,51 @@ fn execute_call_on_kernel(
             let plane_normal = get_vec3(args, "plane_normal", [1.0, 0.0, 0.0])?;
             let h = kernel.mirror_solid(base, plane_origin, plane_normal, true, &tag)?;
             Ok((h, ConstructiveOpKind::BooleanUnion, tag))
+        }
+        // ---- contract v3.2 (M11 transform subset): translate / rotate / scale ---------------
+        // Each operator consumes the pipeline's current solid (or an explicit `base = <entity>`)
+        // and asks the kernel for a NEW handle. The step is classified as `Transform`, and the
+        // snapshot metrics are measured from the returned geometry — so a backend cannot fake a
+        // transform by handing back the untransformed handle without the measured values exposing
+        // it (the trait's default implementations are explicit `Err` for exactly that reason).
+        "translate" => {
+            let base = transform_base(args, cur_handle, "translate")?;
+            let dx = get_scalar_at(args, "dx", 0, 0.0)?;
+            let dy = get_scalar_at(args, "dy", 1, 0.0)?;
+            let dz = get_scalar_at(args, "dz", 2, 0.0)?;
+            if !dx.is_finite() || !dy.is_finite() || !dz.is_finite() {
+                return Err(format!(
+                    "translate: delta must be finite, got [{dx}, {dy}, {dz}]; a NaN/infinite \
+                     translation would produce NaN geometry while reporting success"
+                ));
+            }
+            let h = kernel.translate_solid(base, [dx, dy, dz], &tag)?;
+            Ok((h, ConstructiveOpKind::Transform, tag))
+        }
+        "rotate" => {
+            let base = transform_base(args, cur_handle, "rotate")?;
+            let axis_text = get_text_at(args, "axis", 0, "z")?;
+            let angle = get_scalar_at(args, "angle", 1, 0.0)?;
+            let axis = rotation_axis_vector(&axis_text)?;
+            if !angle.is_finite() {
+                return Err(format!("rotate: angle must be a finite number of degrees, got {angle}"));
+            }
+            let h = kernel.rotate_solid(base, axis, angle, &tag)?;
+            Ok((h, ConstructiveOpKind::Transform, tag))
+        }
+        "scale" => {
+            let base = transform_base(args, cur_handle, "scale")?;
+            let factor = get_scalar_at(args, "factor", 0, 1.0)?;
+            // A zero factor collapses the body and a negative one mirrors it; both used to be
+            // exactly the kind of silent wrong solid this evaluator must refuse.
+            if !factor.is_finite() || factor <= 0.0 {
+                return Err(format!(
+                    "scale: factor must be a finite positive dimensionless number, got {factor}; \
+                     a zero/negative factor would build a degenerate or mirrored solid"
+                ));
+            }
+            let h = kernel.scale_solid(base, factor, &tag)?;
+            Ok((h, ConstructiveOpKind::Transform, tag))
         }
         "rib" => {
             let base = cur_handle.ok_or("rib requires an existing base solid")?;

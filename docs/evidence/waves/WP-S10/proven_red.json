@@ -248,7 +248,8 @@
   "fix_commits": [
     "76e5ea7d61d715dbba57c16764a77535131344e1",
     "7ddc171f3832c6f2b474c0aaa3be8ae69f6be7b2",
-    "893dee6ef32396ccda889105979bd8d82e506413"
+    "893dee6ef32396ccda889105979bd8d82e506413",
+    "b5c3174740ed3b88d4851678e9beed856c197f99"
   ],
   "fix_commit_round_2": "7ddc171f3832c6f2b474c0aaa3be8ae69f6be7b2",
   "fix_commit_round_2_short": "7ddc171",
@@ -279,7 +280,8 @@
         "s01b_shaft_error_mm3": 59748.3102750964,
         "bracket_deterministic_rebuild_volume_mm3": 694036.466879,
         "bracket_error_percent": 27.31172,
-        "rationale": "s01b: the pocket subtract overlaps the decompiler's 0-based base box only over 640 mm^3 of the 1280 mm^3 keyway tool, so the rebuild drops 183732.389831 -> 183092.389831. bracket: the closed pocket tool is 60x40x10 = 24000 mm^3 and lies inside the 200x150x25 base box, so the deterministic rebuild drops exactly 718036.466879 -> 694036.466879."
+        "rationale": "s01b: the pocket subtract overlaps the decompiler's 0-based base box only over 640 mm^3 of the 1280 mm^3 keyway tool, so the rebuild drops 183732.389831 -> 183092.389831. bracket: the closed pocket tool is 60x40x10 = 24000 mm^3 and lies inside the 200x150x25 base box, so the deterministic rebuild drops exactly 718036.466879 -> 694036.466879.",
+        "bracket_deterministic_rebuild_volume_mm3_superseded": "retired in round 4: WP-S6 makes duplicate parameter names an evaluator error, so the bracketed duplicate-parameter model is refused instead of emitted and has no rebuild volume any more"
       },
       "baseline_change_ledger": [
         "docs/evidence/baseline_changes/ledger.jsonl (three WP-S10 entries, appended 2026-12-06: s01b pin, bracket pin, MCP pin)"
@@ -322,7 +324,8 @@
         "command": "cargo test -j 1 -p aether-decompiler --test wp_s10_determinism -- --nocapture",
         "exit_code": 0,
         "observed": "3 runs byte-identical; stable rebuild 694036.466879 mm^3 (+27.3117%)",
-        "raw_log": "docs/evidence/waves/WP-S10/after_fix_determinism_output.txt"
+        "raw_log": "docs/evidence/waves/WP-S10/after_fix_determinism_output.txt",
+        "superseded_note": "the bracket 694036.466879 pin is retired by round 4 (WP-S6 duplicate-parameter validation); determinism is re-pinned on the byte-identical DuplicateParameter refusal plus the byte-identical/evaluable s01b shaft DSL (183092.389831 mm^3)"
       },
       "mcp_payload": {
         "raw_log": "docs/evidence/waves/WP-S10/after_fix_mcp_decompile_output.txt",
@@ -347,6 +350,64 @@
         "box": "160000.000 = 160000.000, lossy=false",
         "s01b": "183092.390 vs 123344.080 (+48.4404%), lossy=true",
         "pocket_bearing_shaft": "182974.845 vs 122734.516 (+49.0818%), lossy=true"
+      }
+    }
+  },
+  "fix_commit_round_4": "b5c3174740ed3b88d4851678e9beed856c197f99",
+  "fix_commit_round_4_short": "b5c3174",
+  "round_4_wp_s6_interaction": {
+    "merged_master": "7d0ed2dfdbe1cadbe9f49b206fab6e3838a6b6ac (master merged tree; includes WP-S6 evaluator duplicate-parameter validation and the WP-S10 work already merged as dca095a)",
+    "failure_on_merged_tree": {
+      "command": "cargo test -j 1 -p aether-decompiler",
+      "exit_code": 101,
+      "summary": "decompiler_output_is_byte_identical_across_runs FAILED: the determinism test still re-evaluated the legacy duplicate-parameter bracket DSL, and the post-WP-S6 evaluator rejects it: \"decompiled DSL does not evaluate: Duplicate parameter 'hole_diam_1': parameter names must be unique; a duplicate would silently overwrite the earlier definition\". The other 7 decompiler tests were green.",
+      "raw_log": "docs/evidence/waves/WP-S10/w2_merged_tree_proven_red_output.txt"
+    },
+    "root_cause": "WP-S6 (master, commit lineage through e233604) added validate_module_params in crates/aether-lang/src/evaluator.rs: duplicate parameter names now make the module invalid instead of silently keeping the last declaration. WP-S10's determinism test used the legacy unchecked generate_aether_dsl on the colliding bracket model and assumed that output was evaluable (that was the pre-WP-S6 semantics); under the new strict evaluator it is not. The checked decompiler already refuses such inputs (DuplicateParameter), so only the test + legacy-surface documentation needed to state the truth.",
+    "decision": {
+      "choice": "refuse the DSL (Lead's fallback option) instead of uniquifying the duplicate parameter name",
+      "rationale": [
+        "WP-S10's criterion duplicate_param_name_is_error and the MCP/Gate-S refusal accounting (review C2) require the checked path to refuse duplicates; auto-renaming would delete that criterion and silently change product semantics.",
+        "The collision comes from a recognition/indexing ambiguity (CircularHolePattern pat_idx and ThroughHole/BlindHole bore_idx both allocate hole_diam_1), not from two genuinely distinct parameter definitions; inventing hole_diam_1__2 would fabricate a mapping the decompiler cannot justify.",
+        "Since WP-S6 the evaluator rejects duplicate declarations, so emitting such a module is emitting an invalid artifact - refusal is the honest behaviour; the legacy unchecked API already documents that its colliding output is unevaluable."
+      ]
+    },
+    "fix": {
+      "determinism_test": "crates/aether-decompiler/tests/wp_s10_determinism.rs rewritten: (a) the colliding bracket model must produce an identical DuplicateParameter{name:\"hole_diam_1\", occurrences:2} on 3 repeated runs (no DSL at all) and the legacy unchecked DSL must be rejected by the strict evaluator (Duplicate parameter 'hole_diam_1'); (b) the unique-parameter s01b shaft must produce byte-identical DSL on 3 runs that re-evaluates to the stable 183092.38983120714 mm^3 rebuild (+48.4404%, lossy).",
+      "messages_and_docs": "DuplicateParameter docs/Display, the MCP tool_unsupported reason and legacy generate_aether_dsl docs now state the post-WP-S6 truth (unique parameter names required; duplicates make the module invalid) instead of the stale silent-last-wins-overwrite wording.",
+      "ledger": "docs/evidence/baseline_changes/ledger.jsonl +1 line: WP-S10 / STABLE_BRACKET_REBUILD_VOLUME_MM3 old 694036.466879 -> removed, why = WP-S6 evaluator duplicate-parameter validation; determinism re-pinned on the refusal and the s01b shaft."
+    },
+    "verification": {
+      "decompiler_and_mcp": {
+        "command": "cargo test -j 1 -p aether-decompiler -p aether-mcp",
+        "exit_code": 0,
+        "decompiler_tests_passed": 8,
+        "mcp_tests_passed": 32,
+        "raw_logs": [
+          "docs/evidence/waves/WP-S10/after_fix_decompiler_mcp_tests_merged.txt",
+          "docs/evidence/waves/WP-S10/after_test_list_decompiler.txt",
+          "docs/evidence/waves/WP-S10/after_test_list_mcp.txt"
+        ]
+      },
+      "determinism": {
+        "command": "cargo test -j 1 -p aether-decompiler --test wp_s10_determinism -- --nocapture",
+        "exit_code": 0,
+        "observed": "3 runs byte-identical DSL for the shaft; 3 identical DuplicateParameter refusals for the bracket; deterministic shaft rebuild 183092.389831 mm^3 (+48.4404%)",
+        "raw_log": "docs/evidence/waves/WP-S10/after_fix_determinism_output.txt"
+      },
+      "app_suite": {
+        "command": "cargo test -j 1 -p aether-app",
+        "exit_code": 0,
+        "tests_passed": 51,
+        "raw_log": "docs/evidence/waves/WP-S10/after_fix_app_tests.txt"
+      },
+      "static_checks": {
+        "cargo_fmt_all_check": "exit 0",
+        "clippy": "cargo clippy -j 1 -p aether-decompiler -p aether-mcp --all-targets -- -D warnings -> exit 0",
+        "raw_logs": [
+          "docs/evidence/waves/WP-S10/after_fix_fmt_check.txt",
+          "docs/evidence/waves/WP-S10/after_fix_clippy.txt"
+        ]
       }
     }
   }

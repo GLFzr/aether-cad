@@ -1,0 +1,43 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-lang)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-decompiler)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 54.37s
+     Running unittests src\lib.rs (G:/newcad/target/wt/WP-S10\debug\deps\aether_decompiler-a536b0219d506eb7.exe)
+
+running 1 test
+test codegen::tests::test_aag_decompile_flange_with_circular_holes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_s10_decompile_honesty.rs (G:/newcad/target/wt/WP-S10\debug\deps\wp_s10_decompile_honesty-8634d2e6ffdd514d.exe)
+
+running 6 tests
+test unverifiable_reconstruction_is_refused ... ok
+test faithful_reconstruction_is_not_lossy ... ok
+test undecidable_source_or_reconstruction_is_not_reported_as_exact ... ok
+test decompile_reports_lossy_with_error ... ok
+test duplicate_param_name_is_error ... ok
+test pocket_features_emit_supported_dsl ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+
+     Running tests\wp_s10_determinism.rs (G:/newcad/target/wt/WP-S10\debug\deps\wp_s10_determinism-0a2e78e0e66589b4.exe)
+
+running 1 test
+test decompiler_output_is_byte_identical_across_runs ... FAILED
+
+failures:
+
+---- decompiler_output_is_byte_identical_across_runs stdout ----
+
+thread 'decompiler_output_is_byte_identical_across_runs' (84980) panicked at crates\aether-decompiler\tests\wp_s10_determinism.rs:82:55:
+the emitted DSL still evaluates: "decompiled DSL does not evaluate: Duplicate parameter 'hole_diam_1': parameter names must be unique; a duplicate would silently overwrite the earlier definition"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    decompiler_output_is_byte_identical_across_runs
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+error: test failed, to rerun pass `-p aether-decompiler --test wp_s10_determinism`

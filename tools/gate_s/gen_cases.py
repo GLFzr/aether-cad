@@ -44,6 +44,34 @@ SLOW = {"S16b", "S16c", "S16d", "S16g", "S16h"}
 TOL = {"S4": 1e-4, "S4b": 1e-4, "S6b": 1e-6}
 DEFAULT_TOL = 1e-6
 
+# ---------------------------------------------------------------------------
+# [POST-v2] case-layer oracle overrides — docs/evidence/gate_s/case_change_records/0003
+# ---------------------------------------------------------------------------
+# `docs/evidence/deep_test/matrix.json` is frozen source data and is NOT edited;
+# the corrections live here, at the case layer, with provenance.
+#
+# A-S3b (default/occt): matrix.expected_volume_notes.s03b documents that the old
+#   oracle was computed with the *pre-WP-S5 measured kernel draft convention*
+#   tan(draft)/sqrt(2).  WP-S5 fixed the draft to the true face-normal convention
+#   (B-C-draft-angle: requested 1.5 deg now measures 1.5 deg).  The draft-dependent
+#   term is exactly V80(k) = L*W*H - (L+W)*k*H^2 + (4/3)*k^2*H^3 with the finished
+#   height H=80 and k=tan(2deg); the draft-independent cut constant C follows from
+#   the old oracle: C = V80(tan2deg/sqrt2) - 1736537.320567639 = 608567.244904879.
+#   Corrected closed form = V80(tan2deg) - C = 1714042.7162238068 mm3.
+#   The matrix tolerance (DEFAULT_TOL 1e-6) is unchanged.
+CORRECTED_VOLUME = {
+    "A-S3b-default": 1714042.7162238068,
+    "A-S3b-occt": 1714042.7162238068,
+}
+# A-S3-occt: the matrix row recorded an evaluation error (EdgeParallel on a
+#   closed/degenerate edge => convex/concave sign undecidable) from BEFORE WP0.1
+#   D7.7 (non-straight edges return Ok(false)) and WP-K1 (selector semantics).
+#   The scenario now evaluates successfully, so the row becomes a success-path
+#   case.  matrix.json carries no independent volume oracle for S3 (only S3b),
+#   hence status/representation/schema assertions only — the same set the
+#   default-build A-S3 row has.
+S3_OCCT_ROW_IS_SUCCESS = True
+
 SCEN_REGISTERS = {
     "S1c": ["S05", "S06"],
     "S2": ["S05", "S06", "A03"],
@@ -149,7 +177,7 @@ def gen_a():
         step_info = row.get("step") or {}
         if step_info.get("schema", "").startswith("AUTOMOTIVE"):
             registers.append("D01")
-        if error:
+        if error and not (scenario == "S3" and build == "occt" and S3_OCCT_ROW_IS_SUCCESS):
             # the product must refuse this input explicitly (non-2xx + reason)
             steps = [ev(source=BOX, label="seed"), ev(model=model, label="scenario")]
             expect = {"must_fail": True, "status_on_failure": "4xx|5xx",
@@ -181,10 +209,29 @@ def gen_a():
             expect["representation"] = "honest"
             expect["schema"] = "AP242"
             oracle += "; representation honesty + AP242 per contract D17/D01"
+        title = "%s %s: volume/representation/status" % (scenario, build)
+        if cid in CORRECTED_VOLUME:
+            # [post-v2 0003] replace the pre-WP-S5 draft-convention oracle
+            expect["volume_expect"] = CORRECTED_VOLUME[cid]
+            oracle += ("; [post-v2 0003] volume oracle corrected to the WP-S5 face-normal "
+                       "draft convention: V80(tan 2deg) - 608567.244904879 = %.10f "
+                       "(old value used tan(draft)/sqrt(2), see matrix notes.s03b)"
+                       % CORRECTED_VOLUME[cid])
+        if error and scenario == "S3" and build == "occt":
+            # [post-v2 0003] the recorded error is stale: WP0.1 D7.7 + WP-K1 fixed it
+            registers += ["R01", "R02", "R05"]
+            oracle = ("[post-v2 0003] matrix row recorded a pre-WP0.1 EdgeParallel error "
+                      "(closed/degenerate edge -> convex/concave sign undecidable). "
+                      "After WP0.1 D7.7 (non-straight edges -> Ok(false)) and WP-K1 "
+                      "(selector semantics) the scenario evaluates successfully. "
+                      "matrix.json has no independent volume oracle for S3 -> "
+                      "status/representation/schema assertions only.")
+            title = ("%s %s: evaluates successfully after WP0.1 D7.7 + WP-K1 "
+                     "(stale error row updated)" % (scenario, build))
         cases.append(make(
             cid, "A", "A", build, mode, steps, expect, sorted(set(registers)),
             oracle=oracle,
-            title="%s %s: volume/representation/status" % (scenario, build)))
+            title=title))
     return cases
 
 

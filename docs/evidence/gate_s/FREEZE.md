@@ -9,7 +9,8 @@
 | 项 | 值 |
 |---|---|
 | 冻结 tag | `gate-s/baseline-v2`（轻量 tag，指向一个**不在 master 上**的冻结 commit；见 §7 打 tag 方式） |
-| 冻结时的基准 HEAD | `78b17e3`（`fix(kernel): bridge handle release + request budget ... WP-K3`；即 v2 语料/断言首次实测所用源码） |
+| 冻结 commit / parent / tree | `65bda45d20d7bea5f05e16a1808904813c3a1b24` / parent `615782c` / tree `49c68fc`（`git rev-parse gate-s/baseline-v2^{tree}`；rev-02b 更正：此前写的“基准 HEAD 78b17e3”实为**测量源码**，不是 tag 的 parent） |
+| v2 测量源码 | `78b17e3`（`fix(kernel): bridge handle release + request budget ... WP-K3`；即 v2 语料/断言首次实测所用源码，报告里 `tested_source_commit` 即此值；二者不同属正常：tag 把冻结件挂到冻结时的 HEAD，二进制测的是更早的 W1 基线源码） |
 | 冻结范围 | `tools/gate_s/**`（runner、断言模型、生成器、用例、coverage） |
 | 冻结提交校验 | `git rev-parse gate-s/baseline-v2` / `git rev-parse gate-s/baseline-v2:tools/gate_s`（subtree sha 记录于 `docs/evidence/waves/WP0.2/REWORK.md`） |
 | 不在冻结范围 | `docs/evidence/gate_s/report_*_v2.json`（冻结后跑出的测量结果）、`coverage.json`（每次 run 刷新）、`case_change_records/`（只增不改） |

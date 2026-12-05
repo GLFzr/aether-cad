@@ -782,6 +782,14 @@ impl GeometryKernelTrait for AutoKernel {
         match self.analytic.create_box(dx, dy, dz, feature_tag) {
             Ok(handle) => Ok(self.alloc(BackendRef::Analytic(handle), 0.0)),
             Err(analytic_error) => {
+                // S15/WP-S7: a validation refusal is not a backend-capability gap. Retrying on
+                // OCCT cannot turn a non-positive extent into a valid solid, and before this guard
+                // the retry *succeeded* on OCCT (`box(dx = -10)` -> 200 with volume +1000), which
+                // masked the analytic refusal entirely. Return the refusal; no fallback is recorded
+                // because no fallback was attempted.
+                if crate::tessellator::is_invalid_argument(&analytic_error) {
+                    return Err(crate::tessellator::invalid_argument_reason(&analytic_error));
+                }
                 self.record(
                     "create_box",
                     BackendKind::Analytic,
@@ -805,6 +813,12 @@ impl GeometryKernelTrait for AutoKernel {
         match self.analytic.create_cylinder(radius, height, center, axis, feature_tag) {
             Ok(handle) => Ok(self.alloc(BackendRef::Analytic(handle), 0.0)),
             Err(analytic_error) => {
+                // S15/WP-S7: same rule as `create_box` — a validation refusal must not be retried
+                // on OCCT, or the OCCT backend's own convention (it accepts a signed height) would
+                // turn the refusal into a successful, differently-shaped body.
+                if crate::tessellator::is_invalid_argument(&analytic_error) {
+                    return Err(crate::tessellator::invalid_argument_reason(&analytic_error));
+                }
                 self.record(
                     "create_cylinder",
                     BackendKind::Analytic,
@@ -988,6 +1002,44 @@ impl GeometryKernelTrait for AutoKernel {
         }
     }
 
+    // ---- contract v3.2 #21/#22: rotate/scale also follow the base handle (R1) -----------
+    //
+    // A transform does not exchange geometry, so the result keeps the base's backend ownership
+    // and no bridge / fallback record is produced: an OCCT handle stays on OCCT (never replayed
+    // on the analytic backend) and an analytic handle stays analytic.
+
+    fn rotate_solid(&self, base_handle: u64, axis: [f64; 3], angle_deg: f64, feature_tag: &str) -> Result<u64, String> {
+        let base_ref = self.resolve(base_handle)?;
+        let base_volume = self.volume_of(base_handle)?;
+        match base_ref {
+            BackendRef::Analytic(base_analytic) => {
+                let result = self
+                    .analytic
+                    .rotate_solid(base_analytic, axis, angle_deg, feature_tag)?;
+                Ok(self.alloc(BackendRef::Analytic(result), base_volume))
+            }
+            BackendRef::Occt(base_occt) => {
+                let result = self.occt.rotate_solid(base_occt, axis, angle_deg, feature_tag)?;
+                Ok(self.alloc(BackendRef::Occt(result), base_volume))
+            }
+        }
+    }
+
+    fn scale_solid(&self, base_handle: u64, factor: f64, feature_tag: &str) -> Result<u64, String> {
+        let base_ref = self.resolve(base_handle)?;
+        let base_volume = self.volume_of(base_handle)?;
+        match base_ref {
+            BackendRef::Analytic(base_analytic) => {
+                let result = self.analytic.scale_solid(base_analytic, factor, feature_tag)?;
+                Ok(self.alloc(BackendRef::Analytic(result), base_volume))
+            }
+            BackendRef::Occt(base_occt) => {
+                let result = self.occt.scale_solid(base_occt, factor, feature_tag)?;
+                Ok(self.alloc(BackendRef::Occt(result), base_volume))
+            }
+        }
+    }
+
     // ---- row 13: apply_shell — OCCT first, analytic shell as a recorded fallback ------
 
     fn apply_shell(
@@ -1046,6 +1098,19 @@ impl GeometryKernelTrait for AutoKernel {
             BackendRef::Analytic(analytic) => self.analytic.solid_metrics(analytic),
             BackendRef::Occt(occt) => self.occt.solid_metrics(occt),
         }
+    }
+
+    fn set_mass_density_kg_m3(&self, density_kg_m3: Option<f64>) -> Result<(), String> {
+        // The material belongs to the workspace, not to one backend, so both tables get the same
+        // value: whichever backend owns a handle later, its `export_snapshot` reads it back.
+        self.analytic.set_mass_density_kg_m3(density_kg_m3)?;
+        self.occt.set_mass_density_kg_m3(density_kg_m3)
+    }
+
+    fn mass_density_kg_m3(&self) -> Option<f64> {
+        // Both are kept in sync by the setter above; the analytic answer is the canonical one
+        // (it also exists in builds whose OCCT backend is compiled out).
+        self.analytic.mass_density_kg_m3()
     }
 
     fn solid_mesh(&self, handle: u64) -> Result<TessellatedSolidContract, String> {

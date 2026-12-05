@@ -152,7 +152,9 @@
    "D01": [
     "A-S6-occt",
     "A-S6b-occt",
-    "A-S16f-occt"
+    "A-S16f-occt",
+    "wp03-schema-default",
+    "wp03-schema-occt"
    ],
    "D02": [
     "C-AUDIT-D02-errata"
@@ -317,7 +319,6 @@
    "S04": [
     "A-S7c-default",
     "A-S2-occt",
-    "A-S3-occt",
     "A-S7c-occt",
     "A-S10c-occt",
     "C-SILENT-garbage",
@@ -442,11 +443,12 @@
    "covered_open": 4
   }
  },
- "cases_total": 168,
+ "cases_total": 170,
  "cases_by_corpus": {
   "A": 66,
   "B": 28,
-  "C": 74
+  "C": 74,
+  "WP0.3": 2
  },
  "cases_without_register_ids": [],
  "assertion_types_referenced_by_cases": [
@@ -454,6 +456,7 @@
   "audit_issue_count",
   "bbox_tol_mm",
   "bom_rows",
+  "bundle_schema_matches_file",
   "channel_available",
   "cli_ok",
   "degraded",

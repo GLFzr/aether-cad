@@ -1,0 +1,67 @@
+{
+  "wp": "WP-I4",
+  "title": "CI/ubuntu（M23）：平台感知 baseline fixture（D-021 方案 D）的 proven-red",
+  "baseline_commit": "5a643004e4a6c2325e483412a1b287ac1a158d3e",
+  "baseline_commit_short": "5a64300",
+  "baseline_note": "The red was measured on the branch base 5a64300 (the pre-platform-record tree), first when the whole workspace was run on Linux and again by forcing the platform-aware code to use the Windows canonical record (old-format fixture). No product source, test assertion or tolerance was changed to produce red.",
+  "environment": {
+    "linux": {
+      "distro": "WSL2 Ubuntu 24.04.4 LTS (Noble Numbat), kernel 6.6.87.2-microsoft-standard-WSL2, x86_64, 4 vCPU / 7 GiB",
+      "toolchain": "rustc 1.99.0 (b940084d7 2026-09-28), cargo 1.99.0 (5f94df478 2026-08-27); gcc 13.3.0; cmake 3.28.3",
+      "occt_root": "/root/occt-cache (Linux prebuilt OCCT 8.0.1 rev4, sha256 93ab160564adf0c2716a78d6c86053725c31df8a9b0117a69a673bdda953e406, 21,748,928 B)",
+      "cargo_jobs": 2
+    },
+    "windows_control": {
+      "os": "Windows, MSYS2/Git Bash; rustc/cargo 1.99.0 (MSVC)",
+      "occt_root": "G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD"
+    }
+  },
+  "proven_red": [
+    {
+      "id": "R1-linux-default-suite",
+      "test": "default_specs_reproduce_the_recorded_baseline_assemblies",
+      "build": "default workspace (analytic backend, no features)",
+      "commit": "5a643004e4a6c2325e483412a1b287ac1a158d3e",
+      "platform": "linux",
+      "command": "cargo test --workspace --no-fail-fast -j 2",
+      "exit_code": 101,
+      "test_result": "FAILED. 262 tests: 261 passed, 1 failed; failing target: `-p aether-app --test spec_parameterization_eval`",
+      "panic_site": "crates/aether-app/tests/spec_parameterization_eval.rs:441:5 (pre-platform-record line number)",
+      "output_summary": "T12.2 default-value drift: 1 part(s)/attribute(s) moved away from the pre-change baseline: porsche911/02_Front_Bumper_Apron.stp: volume drifted -9.500983e0 mm^3 (|dV|/V=9.870e-7 > 1.0e-7); baseline 9626054.894667 vs rebuilt 9626045.393683. Recomputed from the raw platform captures: baseline/canonical 9626054.894666523, Linux rebuilt 9626045.393683229, delta -9.500983294 mm^3, |dV|/V = 9.870069720217e-7.",
+      "determinism": "3 Linux runs — full workspace run, single-test rerun, single-test rerun with RAYON_NUM_THREADS=1 — all rebuilt exactly 9626045.393683229 mm^3 (same drift). Platform-deterministic, not thread/summation-order jitter.",
+      "windows_control": "Same HEAD on Windows: `cargo test -j 1 -p aether-app --test spec_parameterization_eval default_specs_reproduce_the_recorded_baseline_assemblies -- --nocapture` -> 1 passed; 0 failed, exit 0 (48.39 s). Classification: cross-platform floating-point difference (libm / exact-volume summation order), not a geometry/parameter regression.",
+      "raw_log": "docs/evidence/waves/WP-I4/raw/test.log"
+    },
+    {
+      "id": "R2-forced-windows-canonical-on-linux",
+      "test": "default_specs_reproduce_the_recorded_baseline_assemblies",
+      "build": "default workspace; platform-aware test code at a99f11f but the fixture replaced with the OLD (pre-platform) file, so Linux is forced to compare against the Windows canonical record",
+      "commit": "a99f11f94df54595a058557c91ff8a66ea2c1d19",
+      "platform": "linux",
+      "command": "cp docs/evidence/waves/WP-I4/raw/spec_baseline_volumes.pre_platform.json crates/aether-app/tests/fixtures/spec_baseline_volumes.json && cargo test -p aether-app --test spec_parameterization_eval default_specs_reproduce_the_recorded_baseline_assemblies -- --nocapture",
+      "exit_code": 101,
+      "test_result": "FAILED. 0 passed; 1 failed",
+      "output_summary": "First prints exactly one warning — `[spec_parameterization_eval] WARNING: no platform-specific baseline record (volume_mm3_linux) for chassis/01_Main_Floorpan_Tunnel.stp; falling back to the platform-agnostic `volume_mm3` record at the same 1.0e-7 tolerance. Regenerate the fixture on this platform with AETHER_SPEC_BASELINE_DUMP=<path> to record it.` — and then fails with the same assertion: porsche911/02_Front_Bumper_Apron.stp: volume drifted -9.500983e0 mm^3 (|dV|/V=9.870e-7 > 1.0e-7). Proves the old-format fallback is NEVER silent and that the 1e-7 gate is still tight when only the canonical record is available.",
+      "raw_log": "docs/evidence/waves/WP-I4/raw/fallback_old_fixture.log"
+    }
+  ],
+  "review_confirmation": {
+    "source": "docs/evidence/waves/WP-I4/REVIEW.md section ③ (independent reviewer, no project history)",
+    "items": [
+      "S2: forcing the Linux branch of volume_record_key() to Some(\"volume_mm3\") (tolerance 1e-7) -> exit 101 with the identical 9.870e-7 drift line.",
+      "S3: setting all 82 volume_mm3_linux := volume_mm3 (platform mechanism intact) -> exit 101 with the identical 9.870e-7 drift line, proving the platform records really participate in the comparison.",
+      "S4: deleting all 82 volume_mm3_linux entries (old format) -> one WARNING + fallback + exit 101 with the same drift.",
+      "P: perturbing the porsche911/02_Front_Bumper_Apron linux record by x(1+2.0e-7) -> exit 101 with |dV|/V=2.000e-7 > 1.0e-7, i.e. the 1e-7 tolerance is still a real gate after the platform record is in use.",
+      "S5: pristine fixture/test restored -> 1 passed; 0 failed (34.73 s), then a forced-rebuild full suite 262/262.",
+      "The reviewer independently re-captured the Linux volumes 3 times (AETHER_SPEC_BASELINE_DUMP); all three dumps are bit-identical and 82/82 equal to the checked-in fixture values."
+    ],
+    "reviewer_logs_note": "The reviewer's destructive logs live outside the repository (/root/rev-i4-out/, /tmp/rev-i4/); the in-repo evidence for the same behaviours is raw/test.log and raw/fallback_old_fixture.log."
+  },
+  "fix_summary": {
+    "decision": "D-021 (docs/evidence/waves/LEAD_DECISIONS.md): platform-aware fixture, tolerance NOT widened",
+    "fixture": "crates/aether-app/tests/fixtures/spec_baseline_volumes.json — 82 parts keep the canonical Windows volume_mm3 byte-identically and gain a measured volume_mm3_linux (platforms{} provenance block kept; captured_from/note restored per D-021 P2)",
+    "comparison": "crates/aether-app/tests/spec_parameterization_eval.rs — volume_record_key() picks the current platform's record; SPEC_DRIFT_REL_TOL stays 1e-7 (0 tolerance changes); missing platform record -> one WARNING + canonical fallback",
+    "regeneration": "AETHER_SPEC_BASELINE_DUMP=<path> cargo test -p aether-app --test spec_parameterization_eval — writes this platform's measured volumes before the final assert",
+    "green_after_fix": "Linux: cargo test --workspace --no-fail-fast -j 2 -> exit 0, 262/262 passed (raw/test_after_fix.log); Windows: spec_parameterization_eval target green after the master merge (raw/windows_after_merge.log)"
+  }
+}
