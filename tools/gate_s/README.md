@@ -155,7 +155,7 @@ executable assertion types**:
 * `--fast`: every non-slow case, both builds; measured **94–118 s** on HEAD
   (budget 360 s). Slow scale cases (`S16b/c/d/g/h`, housing/asm models, CLI
   builder, 48-hole performance) are `mode:"full"` and are reported as not run.
-* `--full`: whole corpus on both builds; measured **~596 s** (budget 2400 s).
+* `--full`: whole corpus on both builds; measured **~737 s** (budget 2400 s).
   The report records `elapsed_secs` and `budget_ok` from the run.
 
 ## Register coverage
