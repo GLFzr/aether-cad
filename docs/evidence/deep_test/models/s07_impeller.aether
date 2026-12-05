@@ -1,0 +1,115 @@
+// S7 rotating machinery : semi-open impeller D176, 8 straight radial blades.
+// hub D60 x 20 + back shroud D180 x 5 + 8 blades 58 long x 6 thick x 30 high
+// + D25 through bore.  Blade flanks here are FLAT (no twist, no airfoil, no
+// shroud surface of revolution): the DSL has no twisted-sweep/section-rotation
+// primitive and the kernel's twisted_airfoil_blade_brep is not reachable from
+// .aether source.
+let hub = cylinder(radius = 30.0mm, height = 20.0mm, center = [0mm, 0mm, 0mm], axis = [0mm, 0mm, 1mm]);
+let shroud = cylinder(radius = 90.0mm, height = 5.0mm, center = [0mm, 0mm, 20mm], axis = [0mm, 0mm, 1mm]);
+sketch blade0 {
+    point p0 = [30.000000, -3.000000];
+    point p1 = [88.000000, -3.000000];
+    point p2 = [88.000000, 3.000000];
+    point p3 = [30.000000, 3.000000];
+    line e0(p0, p1);
+    line e1(p1, p2);
+    line e2(p2, p3);
+    line e3(p3, p0);
+}
+sketch blade1 {
+    point p0 = [23.334524, 19.091883];
+    point p1 = [64.346717, 60.104076];
+    point p2 = [60.104076, 64.346717];
+    point p3 = [19.091883, 23.334524];
+    line e0(p0, p1);
+    line e1(p1, p2);
+    line e2(p2, p3);
+    line e3(p3, p0);
+}
+sketch blade2 {
+    point p0 = [3.000000, 30.000000];
+    point p1 = [3.000000, 88.000000];
+    point p2 = [-3.000000, 88.000000];
+    point p3 = [-3.000000, 30.000000];
+    line e0(p0, p1);
+    line e1(p1, p2);
+    line e2(p2, p3);
+    line e3(p3, p0);
+}
+sketch blade3 {
+    point p0 = [-19.091883, 23.334524];
+    point p1 = [-60.104076, 64.346717];
+    point p2 = [-64.346717, 60.104076];
+    point p3 = [-23.334524, 19.091883];
+    line e0(p0, p1);
+    line e1(p1, p2);
+    line e2(p2, p3);
+    line e3(p3, p0);
+}
+sketch blade4 {
+    point p0 = [-30.000000, 3.000000];
+    point p1 = [-88.000000, 3.000000];
+    point p2 = [-88.000000, -3.000000];
+    point p3 = [-30.000000, -3.000000];
+    line e0(p0, p1);
+    line e1(p1, p2);
+    line e2(p2, p3);
+    line e3(p3, p0);
+}
+sketch blade5 {
+    point p0 = [-23.334524, -19.091883];
+    point p1 = [-64.346717, -60.104076];
+    point p2 = [-60.104076, -64.346717];
+    point p3 = [-19.091883, -23.334524];
+    line e0(p0, p1);
+    line e1(p1, p2);
+    line e2(p2, p3);
+    line e3(p3, p0);
+}
+sketch blade6 {
+    point p0 = [-3.000000, -30.000000];
+    point p1 = [-3.000000, -88.000000];
+    point p2 = [3.000000, -88.000000];
+    point p3 = [3.000000, -30.000000];
+    line e0(p0, p1);
+    line e1(p1, p2);
+    line e2(p2, p3);
+    line e3(p3, p0);
+}
+sketch blade7 {
+    point p0 = [19.091883, -23.334524];
+    point p1 = [60.104076, -64.346717];
+    point p2 = [64.346717, -60.104076];
+    point p3 = [23.334524, -19.091883];
+    line e0(p0, p1);
+    line e1(p1, p2);
+    line e2(p2, p3);
+    line e3(p3, p0);
+}
+let bl0 = extrude(sketch = blade0, distance = 30.000mm,
+                  origin = [0mm, 0mm, 24.000mm], normal = [0mm, 0mm, 1mm]);
+let bl1 = extrude(sketch = blade1, distance = 30.000mm,
+                  origin = [0mm, 0mm, 24.000mm], normal = [0mm, 0mm, 1mm]);
+let bl2 = extrude(sketch = blade2, distance = 30.000mm,
+                  origin = [0mm, 0mm, 24.000mm], normal = [0mm, 0mm, 1mm]);
+let bl3 = extrude(sketch = blade3, distance = 30.000mm,
+                  origin = [0mm, 0mm, 24.000mm], normal = [0mm, 0mm, 1mm]);
+let bl4 = extrude(sketch = blade4, distance = 30.000mm,
+                  origin = [0mm, 0mm, 24.000mm], normal = [0mm, 0mm, 1mm]);
+let bl5 = extrude(sketch = blade5, distance = 30.000mm,
+                  origin = [0mm, 0mm, 24.000mm], normal = [0mm, 0mm, 1mm]);
+let bl6 = extrude(sketch = blade6, distance = 30.000mm,
+                  origin = [0mm, 0mm, 24.000mm], normal = [0mm, 0mm, 1mm]);
+let bl7 = extrude(sketch = blade7, distance = 30.000mm,
+                  origin = [0mm, 0mm, 24.000mm], normal = [0mm, 0mm, 1mm]);
+let imp0 = boolean_union(base = hub, tool = shroud);
+let imp1 = boolean_union(base = imp0, tool = bl0);
+let imp2 = boolean_union(base = imp1, tool = bl1);
+let imp3 = boolean_union(base = imp2, tool = bl2);
+let imp4 = boolean_union(base = imp3, tool = bl3);
+let imp5 = boolean_union(base = imp4, tool = bl4);
+let imp6 = boolean_union(base = imp5, tool = bl5);
+let imp7 = boolean_union(base = imp6, tool = bl6);
+let imp8 = boolean_union(base = imp7, tool = bl7);
+let bore = cylinder(radius = 12.5mm, height = 40.0mm, center = [0mm, 0mm, -5mm], axis = [0mm, 0mm, 1mm]);
+let impeller = boolean_subtract(base = imp8, tool = bore);

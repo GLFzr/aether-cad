@@ -1,0 +1,5 @@
+// S10b two disjoint solids merged by a union (the only way to keep 2 volumes).
+let a = box(dx = 40.0mm, dy = 40.0mm, dz = 40.0mm);
+let b = extrude(width = 40.0mm, depth = 40.0mm, distance = 40.0mm,
+                origin = [100mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let both = boolean_union(base = a, tool = b);

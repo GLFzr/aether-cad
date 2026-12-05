@@ -1,0 +1,1 @@
+let sm = sheetmetal_flange(length = 120.0mm, width = 80.0mm, thickness = 2.0mm);

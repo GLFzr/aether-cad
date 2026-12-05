@@ -1,0 +1,23 @@
+sketch star {
+    point a0 = [50.0, 0.0];
+    point a1 = [63.0, 36.0];
+    point a2 = [100.0, 36.0];
+    point a3 = [70.0, 58.0];
+    point a4 = [81.0, 95.0];
+    point a5 = [50.0, 73.0];
+    point a6 = [19.0, 95.0];
+    point a7 = [30.0, 58.0];
+    point a8 = [0.0, 36.0];
+    point a9 = [37.0, 36.0];
+    line l0(a0, a1);
+    line l1(a1, a2);
+    line l2(a2, a3);
+    line l3(a3, a4);
+    line l4(a4, a5);
+    line l5(a5, a6);
+    line l6(a6, a7);
+    line l7(a7, a8);
+    line l8(a8, a9);
+    line l9(a9, a0);
+}
+let st = extrude(sketch = star, distance = 10.0mm, origin = [0mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);

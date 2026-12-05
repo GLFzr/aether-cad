@@ -1,0 +1,3 @@
+let a = box(dx = 40.0mm, dy = 40.0mm, dz = 40.0mm);
+let b = box(dx = 40.0mm, dy = 40.0mm, dz = 40.0mm);
+let c = boolean_union(base = a, tool = b);

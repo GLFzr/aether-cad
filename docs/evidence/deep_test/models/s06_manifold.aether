@@ -1,0 +1,27 @@
+// S6 hydraulic valve block 120 x 100 x 80, Al 6082-T6.
+// Three mutually perpendicular D20 bores meeting at (70,30,40): X through,
+// Y through, Z from the top.  Plus 2 x SAE-8 port counterbores, 2 x plug
+// holes, 4 x M8 mounting tapped holes, one D8 x 70 deep cross drill (L/D 8.75).
+@param(group = "Block", min = 80mm, max = 160mm) param L = 120.0mm;
+@param(group = "Block", min = 60mm, max = 140mm) param W = 100.0mm;
+@param(group = "Block", min = 50mm, max = 120mm) param H = 80.0mm;
+@param(group = "Bores", min = 10mm, max = 30mm) param bore_r = 10.0mm;
+
+// X bore at y = 30, z = 40
+let bx = cylinder(radius = bore_r, height = L + 4mm, center = [-2mm, 30mm, 40mm], axis = [1mm, 0mm, 0mm]);
+// Y bore at x = 70, z = 40
+let by = cylinder(radius = bore_r, height = W + 4mm, center = [70mm, -2mm, 40mm], axis = [0mm, 1mm, 0mm]);
+// Z bore at x = 70, y = 30 from the top face down into the X bore
+let bz = cylinder(radius = bore_r, height = 45.0mm, center = [70mm, 30mm, 36mm], axis = [0mm, 0mm, 1mm]);
+// deep D8 cross drill (L/D = 8.75) from +X face into the X bore
+let block = box(dx = L, dy = W, dz = H)
+    |> boolean_subtract(tool = bx)
+    |> boolean_subtract(tool = by)
+    |> boolean_subtract(tool = bz)
+    |> drill_hole(center = [L + 1mm, 30mm, 65mm], diameter = 8.0mm, depth = 70.0mm, axis = [-1mm, 0mm, 0mm])
+    |> counterbore(center = [20mm, 50mm, -1mm], cbore_diam = 30.0mm, cbore_depth = 12.0mm, bore_diam = 18.0mm, bore_depth = H + 2mm)
+    |> counterbore(center = [100mm, 50mm, -1mm], cbore_diam = 30.0mm, cbore_depth = 12.0mm, bore_diam = 18.0mm, bore_depth = H + 2mm)
+    |> drill_hole(center = [10mm, 10mm, -1mm], diameter = 6.8mm, depth = 25.0mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [L - 10mm, 10mm, -1mm], diameter = 6.8mm, depth = 25.0mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [10mm, W - 10mm, -1mm], diameter = 6.8mm, depth = 25.0mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [L - 10mm, W - 10mm, -1mm], diameter = 6.8mm, depth = 25.0mm, axis = [0mm, 0mm, 1mm]);

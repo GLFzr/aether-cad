@@ -1,0 +1,4 @@
+// S7b free-form blade attempt with the only loft primitive available:
+// loft_g3(width, depth, height, taper) -> three FIXED rectangle sections;
+// no section list, no guide curves, no twist angle, no rotation of sections.
+let blade = loft_g3(width = 120.0mm, depth = 40.0mm, height = 60.0mm, taper = 0.55);

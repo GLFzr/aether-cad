@@ -1,0 +1,18 @@
+let plate = box(dx = 200.0mm, dy = 150.0mm, dz = 25.0mm);
+
+let step = extrude(width = 80.0mm, depth = 150.0mm, distance = 10.0mm,
+                   origin = [120mm, 0mm, 15mm], normal = [0mm, 0mm, 1mm]);
+let pocket = extrude(width = 60.0mm, depth = 40.0mm, distance = 11.0mm,
+                     origin = [20mm, 55mm, 15mm], normal = [0mm, 0mm, 1mm]);
+let lh1 = cylinder(radius = 18.0mm, height = 27.0mm, center = [55mm, 25mm, -1mm], axis = [0mm, 0mm, 1mm]);
+let lh2 = cylinder(radius = 18.0mm, height = 27.0mm, center = [55mm, 125mm, -1mm], axis = [0mm, 0mm, 1mm]);
+let r = boolean_subtract(base = plate, tool = step)
+    |> boolean_subtract(tool = pocket)
+    |> boolean_subtract(tool = lh1)
+    |> boolean_subtract(tool = lh2)
+    |> drill_hole(center = [150mm, 30mm, -1mm], diameter = 10.0mm, depth = 27mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [150mm, 120mm, -1mm], diameter = 10.0mm, depth = 27mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [10mm, 10mm, -1mm], diameter = 11.0mm, depth = 27mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [190mm, 10mm, -1mm], diameter = 11.0mm, depth = 27mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [10mm, 140mm, -1mm], diameter = 11.0mm, depth = 27mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [190mm, 140mm, -1mm], diameter = 11.0mm, depth = 27mm, axis = [0mm, 0mm, 1mm]);

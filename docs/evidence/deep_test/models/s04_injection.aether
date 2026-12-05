@@ -1,0 +1,60 @@
+// S4 injection moulded enclosure 120 x 90 x 26, PC/ABS, pull +Z.
+// 1.6 mm walls, 1.5 mm floor, 1.5 deg draft both sides, 4 drafted screw
+// bosses, 4 x 0.8 ribs, 2 side windows (slider shut-offs), 1 snap hook
+// (undercut, needs a lifter), 4 x M3 pilot holes.
+@param(group = "Envelope", min = 80mm, max = 180mm) param L = 120.0mm;
+@param(group = "Envelope", min = 60mm,  max = 140mm) param W = 90.0mm;
+@param(group = "Envelope", min = 15mm,  max = 45mm)  param H = 26.0mm;
+@param(group = "Wall", min = 1.2mm, max = 3.0mm) param wall = 1.6mm;
+@param(group = "Wall", min = 1.0mm, max = 3.0mm) param floor_t = 1.5mm;
+@param(group = "Mould", min = 0.0, max = 3.0) param draft_deg = 1.5;
+@param(group = "Rib", min = 0.6mm, max = 1.5mm) param rib_t = 0.8mm;
+@param(group = "Rib", min = 2.0mm, max = 8.0mm) param rib_h = 4.0mm;
+
+// drafted outer + drafted cavity (constant nominal wall)
+let outer = extrude(width = L, depth = W, distance = H, draft = draft_deg,
+                    origin = [0mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let cav = extrude(width = L - 2mm * wall, depth = W - 2mm * wall,
+                  distance = H - floor_t + 2mm, draft = draft_deg,
+                  origin = [wall, wall, floor_t], normal = [0mm, 0mm, 1mm]);
+// 4 ribs on the floor, 4.0 high, 0.8 thick, along Y
+let rib1 = extrude(width = W - 8mm, depth = rib_h + 0.5mm, distance = rib_t,
+                   origin = [30mm, 4mm, floor_t - 0.5mm], normal = [1mm, 0mm, 0mm]);
+let rib2 = extrude(width = W - 8mm, depth = rib_h + 0.5mm, distance = rib_t,
+                   origin = [45mm, 4mm, floor_t - 0.5mm], normal = [1mm, 0mm, 0mm]);
+let rib3 = extrude(width = W - 8mm, depth = rib_h + 0.5mm, distance = rib_t,
+                   origin = [75mm, 4mm, floor_t - 0.5mm], normal = [1mm, 0mm, 0mm]);
+let rib4 = extrude(width = W - 8mm, depth = rib_h + 0.5mm, distance = rib_t,
+                   origin = [90mm, 4mm, floor_t - 0.5mm], normal = [1mm, 0mm, 0mm]);
+// 4 screw bosses (D6 outer frustum, D2.9 pilot) 6 high, 0.5 into the floor
+let boss1 = cylinder(radius = 3.0mm, height = 6.5mm, center = [12mm, 12mm, floor_t - 0.5mm], axis = [0mm, 0mm, 1mm]);
+let boss2 = cylinder(radius = 3.0mm, height = 6.5mm, center = [L - 12mm, 12mm, floor_t - 0.5mm], axis = [0mm, 0mm, 1mm]);
+let boss3 = cylinder(radius = 3.0mm, height = 6.5mm, center = [12mm, W - 12mm, floor_t - 0.5mm], axis = [0mm, 0mm, 1mm]);
+let boss4 = cylinder(radius = 3.0mm, height = 6.5mm, center = [L - 12mm, W - 12mm, floor_t - 0.5mm], axis = [0mm, 0mm, 1mm]);
+// 2 side windows (slider shut-offs) through the long walls
+let win1 = extrude(width = 30.0mm, depth = 10.0mm, distance = 10.0mm,
+                   origin = [30mm, -1mm, 14mm], normal = [0mm, 1mm, 0mm]);
+let win2 = extrude(width = 30.0mm, depth = 10.0mm, distance = 10.0mm,
+                   origin = [60mm, W - 9mm, 14mm], normal = [0mm, 1mm, 0mm]);
+// snap hook (undercut wedge on the outside of wall at +Y, needs a lifter)
+let hook = extrude(width = 10.0mm, depth = 8.0mm, distance = 3.0mm,
+                   origin = [90mm, W - 2mm, 16mm], normal = [0mm, 1mm, 0mm]);
+
+// --- correct feature order: hollow the shell FIRST, then add the ribs and
+// bosses that stand on the inside floor, then cut the side windows and pilots.
+let shell = boolean_subtract(base = outer, tool = cav);
+let housing = boolean_union(base = shell, tool = rib1)
+    |> boolean_union(tool = rib2)
+    |> boolean_union(tool = rib3)
+    |> boolean_union(tool = rib4)
+    |> boolean_union(tool = boss1)
+    |> boolean_union(tool = boss2)
+    |> boolean_union(tool = boss3)
+    |> boolean_union(tool = boss4)
+    |> boolean_union(tool = hook)
+    |> boolean_subtract(tool = win1)
+    |> boolean_subtract(tool = win2)
+    |> drill_hole(center = [12mm, 12mm, 4mm], diameter = 2.9mm, depth = 8mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [L - 12mm, 12mm, 4mm], diameter = 2.9mm, depth = 8mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [12mm, W - 12mm, 4mm], diameter = 2.9mm, depth = 8mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [L - 12mm, W - 12mm, 4mm], diameter = 2.9mm, depth = 8mm, axis = [0mm, 0mm, 1mm]);

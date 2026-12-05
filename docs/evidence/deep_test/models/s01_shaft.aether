@@ -1,0 +1,34 @@
+// S1  machined turned part : stepped shaft D25/D30/D35/D28, 200 long.
+// Journal 1 (D25 x 30), collar (D30 x 15), journal 2 (D25 x 65),
+// gear seat (D35 x 35), bearing journal (D28 x 55).
+// Features: keyway 8x4x40, relief groove (D26 / width 2 at Z108),
+// centre holes both ends, M8 tap-drill hole front face, end chamfers.
+@param(group = "Shaft", min = 10mm, max = 20mm) param r1 = 12.5mm;
+@param(group = "Shaft", min = 10mm, max = 20mm) param r2 = 15.0mm;
+@param(group = "Shaft", min = 10mm, max = 20mm) param r3 = 17.5mm;
+@param(group = "Shaft", min = 10mm, max = 20mm) param r4 = 14.0mm;
+
+let c1 = cylinder(radius = r1, height = 30.0mm,  center = [0mm, 0mm, 0mm],   axis = [0mm, 0mm, 1mm]);
+let c2 = cylinder(radius = r2, height = 15.0mm,  center = [0mm, 0mm, 30mm],  axis = [0mm, 0mm, 1mm]);
+let c3 = cylinder(radius = r1, height = 65.0mm,  center = [0mm, 0mm, 45mm],  axis = [0mm, 0mm, 1mm]);
+let c4 = cylinder(radius = r3, height = 35.0mm,  center = [0mm, 0mm, 110mm], axis = [0mm, 0mm, 1mm]);
+let c5 = cylinder(radius = r4, height = 55.0mm,  center = [0mm, 0mm, 145mm], axis = [0mm, 0mm, 1mm]);
+
+// keyway 8 wide x 4 deep x 40 long on the D25 journal (flat at y = 8.5)
+let kw = extrude(width = 8.0mm, depth = 20.0mm, distance = 40.0mm,
+                 origin = [-4mm, 8.5mm, 55mm], normal = [0mm, 0mm, 1mm]);
+
+// relief groove: ring D26 outer / D22 inner, 2 wide at z = 108
+let g_out = cylinder(radius = 13.0mm, height = 2.0mm, center = [0mm, 0mm, 108mm], axis = [0mm, 0mm, 1mm]);
+let g_in  = cylinder(radius = 11.0mm, height = 4.0mm, center = [0mm, 0mm, 107mm], axis = [0mm, 0mm, 1mm]);
+let groove = boolean_subtract(base = g_out, tool = g_in);
+
+let shaft = boolean_union(base = c1, tool = c2)
+    |> boolean_union(tool = c3)
+    |> boolean_union(tool = c4)
+    |> boolean_union(tool = c5)
+    |> boolean_subtract(tool = kw)
+    |> boolean_subtract(tool = groove)
+    |> drill_hole(center = [0mm, 0mm, -1mm], diameter = 5.0mm, depth = 8mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [0mm, 0mm, 201mm], diameter = 5.0mm, depth = 8mm, axis = [0mm, 0mm, -1mm])
+    |> drill_hole(center = [0mm, 0mm, -1mm], diameter = 6.8mm, depth = 14mm, axis = [0mm, 0mm, 1mm]);

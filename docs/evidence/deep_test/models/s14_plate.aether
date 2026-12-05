@@ -1,0 +1,7 @@
+// S14 parametric plate: closed-form volume V = L*W*T - pi*r^2*T
+@param(group = "Plate", min = 80mm, max = 200mm) param L = 100.0mm;
+@param(group = "Plate", min = 50mm, max = 150mm) param W = 60.0mm;
+@param(group = "Plate", min = 5mm, max = 30mm) param T = 10.0mm;
+@param(group = "Hole", min = 3mm, max = 20mm) param hole_d = 10.0mm;
+let plate = box(dx = L, dy = W, dz = T)
+    |> drill_hole(center = [L * 0.5, W * 0.5, -1mm], diameter = hole_d, depth = T + 2mm, axis = [0mm, 0mm, 1mm]);

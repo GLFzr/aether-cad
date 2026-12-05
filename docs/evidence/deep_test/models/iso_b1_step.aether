@@ -1,0 +1,5 @@
+let plate = box(dx = 200.0mm, dy = 150.0mm, dz = 25.0mm);
+
+let step = extrude(width = 80.0mm, depth = 150.0mm, distance = 10.0mm,
+                   origin = [120mm, 0mm, 15mm], normal = [0mm, 0mm, 1mm]);
+let r = boolean_subtract(base = plate, tool = step);

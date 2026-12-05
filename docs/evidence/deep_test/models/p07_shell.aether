@@ -1,0 +1,2 @@
+let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)
+    |> shell(open_faces = faces(normal ~ +Z), thickness = 3.0mm);

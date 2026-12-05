@@ -1,0 +1,4 @@
+// S16 50 holes via linear_pattern (10 x 5) - tests the pattern op path.
+let plate = box(dx = 210.0mm, dy = 110.0mm, dz = 20.0mm)
+    |> linear_pattern(count_x = 10, count_y = 5, spacing_x = 20.0mm, spacing_y = 20.0mm,
+                      hole_diam = 5.0mm, origin = [10mm, 10mm, -1mm], depth = 22mm);

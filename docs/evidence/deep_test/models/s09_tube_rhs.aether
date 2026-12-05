@@ -1,0 +1,4 @@
+// S9 profile tube: RHS 40 x 40 x 2, 1000 long (a real weldment library item).
+let outer = box(dx = 40.0mm, dy = 40.0mm, dz = 1000.0mm);
+let inner = box(dx = 36.0mm, dy = 36.0mm, dz = 1002.0mm);
+let tube = boolean_subtract(base = outer, tool = inner);

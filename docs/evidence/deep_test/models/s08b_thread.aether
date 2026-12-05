@@ -1,0 +1,6 @@
+// S8b thread probe: drill_hole(thread="M8") on a 20 mm plate.
+// The documented primitive takes a thread size; the question is whether any
+// helical thread geometry (or even the correct tap-drill D6.8) comes out.
+let plate = box(dx = 60.0mm, dy = 60.0mm, dz = 20.0mm)
+    |> drill_hole(center = [20mm, 30mm, -1mm], thread = "M8", depth = 22mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [40mm, 30mm, -1mm], diameter = 6.8mm, depth = 22mm, axis = [0mm, 0mm, 1mm]);

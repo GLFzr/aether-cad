@@ -1,0 +1,16 @@
+sketch bracket_profile {
+    point p0 = [0.0, 0.0];
+    point p1 = [80.0, 0.0];
+    point p2 = [80.0, 60.0];
+    point p3 = [20.0, 60.0];
+    point p4 = [20.0, 12.0];
+    point p5 = [0.0, 12.0];
+    line l0(p0, p1);
+    line l1(p1, p2);
+    line l2(p2, p3);
+    line l3(p3, p4);
+    line l4(p4, p5);
+    line l5(p5, p0);
+}
+let bracket = extrude(sketch = bracket_profile, distance = 10.0mm,
+                      origin = [0mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);

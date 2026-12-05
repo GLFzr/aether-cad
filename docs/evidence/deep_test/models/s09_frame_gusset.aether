@@ -1,0 +1,18 @@
+// S9b frame with triangular gusset plates (real weldment detail).
+let col1 = box(dx = 60.0mm, dy = 60.0mm, dz = 600.0mm);
+let col2p = extrude(width = 60.0mm, depth = 60.0mm, distance = 600.0mm,
+                    origin = [740mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let beam = extrude(width = 60.0mm, depth = 60.0mm, distance = 860.0mm,
+                   origin = [-30mm, 0mm, 540mm], normal = [1mm, 0mm, 0mm]);
+sketch gusset {
+    point g0 = [0.0, 0.0];
+    point g1 = [100.0, 0.0];
+    point g2 = [0.0, 100.0];
+    line e0(g0, g1);
+    line e1(g1, g2);
+    line e2(g2, g0);
+}
+let gus = extrude(sketch = gusset, distance = 10.0mm, origin = [50mm, 50mm, 440mm], normal = [0mm, 1mm, 0mm]);
+let frame = boolean_union(base = col1, tool = beam)
+    |> boolean_union(tool = col2p)
+    |> boolean_union(tool = gus);

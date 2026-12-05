@@ -1,0 +1,12 @@
+{
+ "http": 200,
+ "evaluation": {
+  "error": {
+   "code": -32000,
+   "message": "Syntax error at 1:1: Unexpected character 'å' at 1:51 (snippet: '@param(group = \"G\", min = 1mm, max = 100mm) param 宽 = 10.0mm;', suggestion: Check lexical tokens and physical unit suffixes (mm, deg, MPa).)"
+  },
+  "id": 1,
+  "jsonrpc": "2.0"
+ },
+ "n_snap": 0
+}

@@ -1,0 +1,11 @@
+sketch tube_prof {
+    point a0 = [10.0, 0.0];
+    point a1 = [30.0, 0.0];
+    point a2 = [30.0, 40.0];
+    point a3 = [10.0, 40.0];
+    line l0(a0, a1);
+    line l1(a1, a2);
+    line l2(a2, a3);
+    line l3(a3, a0);
+}
+let s = revolve(sketch = tube_prof, angle = 360.0, axis_origin = [0mm, 0mm, 0mm], axis = [0mm, 0mm, 1mm]);

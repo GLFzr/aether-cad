@@ -1,0 +1,26 @@
+// S1c stepped shaft as ONE revolved profile (the natural turned-part repr).
+sketch shaft_prof {
+    point p0 = [0.000000, 0.000000];
+    point p1 = [7.000000, 0.000000];
+    point p2 = [8.000000, 1.000000];
+    point p3 = [8.000000, 20.000000];
+    point p4 = [10.000000, 20.000000];
+    point p5 = [10.000000, 80.000000];
+    point p6 = [12.000000, 80.000000];
+    point p7 = [12.000000, 140.000000];
+    point p8 = [9.000000, 140.000000];
+    point p9 = [9.000000, 200.000000];
+    point p10 = [0.000000, 200.000000];
+    line e0(p0, p1);
+    line e1(p1, p2);
+    line e2(p2, p3);
+    line e3(p3, p4);
+    line e4(p4, p5);
+    line e5(p5, p6);
+    line e6(p6, p7);
+    line e7(p7, p8);
+    line e8(p8, p9);
+    line e9(p9, p10);
+    line e10(p10, p0);
+}
+let shaft = revolve(sketch = shaft_prof, angle = 360.0, axis_origin = [0mm, 0mm, 0mm], axis = [0mm, 0mm, 1mm]);

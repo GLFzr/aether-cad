@@ -1,0 +1,1 @@
+let l = loft_g3(width = 100.0mm, depth = 60.0mm, height = 40.0mm, taper = 0.65);

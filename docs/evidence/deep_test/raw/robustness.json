@@ -1,0 +1,515 @@
+{
+ "missing_source_code": {
+  "http": -400,
+  "body": "{\"error\":\"Missing string field 'source_code'\"}"
+ },
+ "invalid_json": {
+  "http": -400,
+  "body": "{\"error\":\"Invalid JSON body: key must be a string at line 1 column 2\"}"
+ },
+ "cases": [
+  {
+   "case": "empty_source",
+   "http": 200,
+   "bytes": 4532,
+   "secs": 0.002,
+   "status": "unsupported",
+   "code": null,
+   "message": "",
+   "snapshots": 1,
+   "last_vol": 400000.0,
+   "last_watertight": true,
+   "stp_after": {
+    "http": 200,
+    "bytes": 15604,
+    "sha": "43be64e93f6f04fb"
+   }
+  },
+  {
+   "case": "whitespace_only",
+   "http": 200,
+   "bytes": 4532,
+   "secs": 0.001,
+   "status": "unsupported",
+   "code": null,
+   "message": "",
+   "snapshots": 1,
+   "last_vol": 400000.0,
+   "last_watertight": true,
+   "stp_after": {
+    "http": 200,
+    "bytes": 15604,
+    "sha": "43be64e93f6f04fb"
+   }
+  },
+  {
+   "case": "garbage",
+   "http": 200,
+   "bytes": 4311,
+   "secs": 0.001,
+   "status": null,
+   "code": null,
+   "message": "",
+   "snapshots": 1,
+   "last_vol": 400000.0,
+   "last_watertight": true,
+   "stp_after": {
+    "http": 200,
+    "bytes": 15604,
+    "sha": "43be64e93f6f04fb"
+   }
+  },
+  {
+   "case": "missing_semicolon",
+   "http": 200,
+   "bytes": 4283,
+   "secs": 0.002,
+   "status": null,
+   "code": null,
+   "message": "",
+   "snapshots": 1,
+   "last_vol": 400000.0,
+   "last_watertight": true,
+   "stp_after": {
+    "http": 200,
+    "bytes": 15604,
+    "sha": "43be64e93f6f04fb"
+   }
+  },
+  {
+   "case": "unclosed_paren",
+   "http": 200,
+   "bytes": 4284,
+   "secs": 0.0,
+   "status": null,
+   "code": null,
+   "message": "",
+   "snapshots": 1,
+   "last_vol": 400000.0,
+   "last_watertight": true,
+   "stp_after": {
+    "http": 200,
+    "bytes": 15604,
+    "sha": "43be64e93f6f04fb"
+   }
+  },
+  {
+   "case": "unknown_op",
+   "http": 200,
+   "bytes": 4203,
+   "secs": 0.001,
+   "status": null,
+   "code": null,
+   "message": "",
+   "snapshots": 1,
+   "last_vol": 400000.0,
+   "last_watertight": true,
+   "stp_after": {
+    "http": 200,
+    "bytes": 15604,
+    "sha": "43be64e93f6f04fb"
+   }
+  },
+  {
+   "case": "bad_unit",
+   "http": 200,
+   "bytes": 4467,
+   "secs": 0.02,
+   "status": "ok",
+   "code": null,
+   "message": "",
+   "snapshots": 1,
+   "last_vol": 1000.0,
+   "last_watertight": true,
+   "stp_after": {
+    "http": 200,
+    "bytes": 15604,
+    "sha": "7948dfbfbbf300e9"
+   }
+  },
+  {
+   "case": "negative_dim",
+   "http": 200,
+   "bytes": 4672,
+   "secs": 0.016,
+   "status": "ok",
+   "code": null,
+   "message": "",
+   "snapshots": 1,
+   "last_vol": -1000.0,
+   "last_watertight": false,
+   "stp_after": {
+    "http": 200,
+    "bytes": 15621,
+    "sha": "4c6ed8dda375319f"
+   }
+  },
+  {
+   "case": "zero_dim",
+   "http": 200,
+   "bytes": 1183,
+   "secs": 0.001,
+   "status": "ok",
+   "code": null,
+   "message": "",
+   "snapshots": 1,
+   "last_vol": 0.0,
+   "last_watertight": false,
+   "stp_after": {
+    "http": 200,
+    "bytes": 15156,
+    "sha": "32a32c01442fbf82"
+   }
+  },
+  {
+   "case": "zero_extrude",
+   "http": 200,
+   "bytes": 2376,
+   "secs": 0.001,
+   "status": "ok",
+   "code": null,
+   "message": "",
+   "snapshots": 1,
+   "last_vol": 0.0,
+   "last_watertight": false,
+   "stp_after": {
+    "http": 200,
+    "bytes": 15750,
+    "sha": "e382361bdc9b9b9b"
+   }
+  },
+  {
+   "case": "huge_dim",
+   "http": 200,
+   "bytes": 4766,
+   "secs": 0.014,
+   "status": "ok",
+   "code": null,
+   "message": "",
+   "snapshots": 1,
+   "last_vol": 1e+18,
+   "last_watertight": true,
+   "stp_after": {
+    "http": 200,
+    "bytes": 15604,
+    "sha": "146a2b81d887deb0"
+   }
+  },
+  {
+   "case": "tiny_dim",
+   "http": 200,
+   "bytes": 4868,
+   "secs": 0.001,
+   "status": "ok",
+   "code": null,
+   "message": "",
+   "snapshots": 1,
+   "last_vol": 1e-09,
+   "last_watertight": true,
+   "stp_after": {
+    "http": 200,
+    "bytes": 15655,
+    "sha": "5b5589e83160e5a5"
+   }
+  },
+  {
+   "case": "bool_disjoint_intersect",
+   "http": 200,
+   "bytes": 9475,
+   "secs": 0.016,
+   "status": "ok",
+   "code": null,
+   "message": "",
+   "snapshots": 3,
+   "last_vol": 0.0,
+   "last_watertight": false,
+   "stp_after": {
+    "http": 200,
+    "bytes": 1801,
+    "sha": "e45b801075731087"
+   }
+  },
+  {
+   "case": "bool_subtract_identical",
+   "http": 200,
+   "bytes": 9844,
+   "secs": 0.002,
+   "status": "ok",
+   "code": null,
+   "message": "",
+   "snapshots": 3,
+   "last_vol": 0.0,
+   "last_watertight": false,
+   "stp_after": {
+    "http": 200,
+    "bytes": 1796,
+    "sha": "178dfd08a0e963cd"
+   }
+  },
+  {
+   "case": "self_intersect_polygon",
+   "http": 200,
+   "bytes": 4483,
+   "secs": 0.001,
+   "status": "ok",
+   "code": null,
+   "message": "",
+   "snapshots": 1,
+   "last_vol": 0.0,
+   "last_watertight": false,
+   "stp_after": {
+    "http": 200,
+    "bytes": 15766,
+    "sha": "2e09616b4247b516"
+   }
+  },
+  {
+   "case": "fillet_too_big",
+   "http": 200,
+   "bytes": 59417,
+   "secs": 0.012,
+   "status": "ok",
+   "code": null,
+   "message": "",
+   "snapshots": 2,
+   "last_vol": 118.53676833019962,
+   "last_watertight": true,
+   "stp_after": {
+    "http": 200,
+    "bytes": 145677,
+    "sha": "dad4b7f299e3d297"
+   }
+  },
+  {
+   "case": "shell_too_thick",
+   "http": 200,
+   "bytes": 58903,
+   "secs": 0.023,
+   "status": null,
+   "code": null,
+   "message": "",
+   "snapshots": 2,
+   "last_vol": 118.53676833019962,
+   "last_watertight": true,
+   "stp_after": {
+    "http": 200,
+    "bytes": 145677,
+    "sha": "dad4b7f299e3d297"
+   }
+  },
+  {
+   "case": "pattern_negative",
+   "http": 200,
+   "bytes": 9554,
+   "secs": 0.03,
+   "status": "ok",
+   "code": null,
+   "message": "",
+   "snapshots": 2,
+   "last_vol": 24874.336293856406,
+   "last_watertight": true,
+   "stp_after": {
+    "http": 200,
+    "bytes": 25966,
+    "sha": "6e52b78254b4867f"
+   }
+  },
+  {
+   "case": "pattern_huge",
+   "http": 200,
+   "bytes": 2530832,
+   "secs": 8.999,
+   "status": "ok",
+   "code": null,
+   "message": "",
+   "snapshots": 2,
+   "last_vol": 2499874.871963384,
+   "last_watertight": false,
+   "stp_after": {
+    "http": 200,
+    "bytes": 27246291,
+    "sha": "c340c3799a10b9b8"
+   }
+  },
+  {
+   "case": "duplicate_param",
+   "http": 200,
+   "bytes": 5076,
+   "secs": 0.002,
+   "status": "ok",
+   "code": null,
+   "message": "",
+   "snapshots": 1,
+   "last_vol": 8000.0,
+   "last_watertight": true,
+   "stp_after": {
+    "http": 200,
+    "bytes": 15604,
+    "sha": "03c4b4d30479f6a1"
+   }
+  },
+  {
+   "case": "undefined_var",
+   "http": 200,
+   "bytes": 4864,
+   "secs": 0.015,
+   "status": null,
+   "code": null,
+   "message": "",
+   "snapshots": 1,
+   "last_vol": 8000.0,
+   "last_watertight": true,
+   "stp_after": {
+    "http": 200,
+    "bytes": 15604,
+    "sha": "03c4b4d30479f6a1"
+   }
+  },
+  {
+   "case": "param_out_of_range",
+   "http": 200,
+   "bytes": 4791,
+   "secs": 0.014,
+   "status": "ok",
+   "code": null,
+   "message": "",
+   "snapshots": 1,
+   "last_vol": 4000.0,
+   "last_watertight": true,
+   "stp_after": {
+    "http": 200,
+    "bytes": 15604,
+    "sha": "36917f587e615b1d"
+   }
+  },
+  {
+   "case": "unused_solid_dropped",
+   "http": 200,
+   "bytes": 8651,
+   "secs": 0.002,
+   "status": "ok",
+   "code": null,
+   "message": "",
+   "snapshots": 2,
+   "last_vol": 8000.0,
+   "last_watertight": true,
+   "stp_after": {
+    "http": 200,
+    "bytes": 15673,
+    "sha": "305c16b376cfd116"
+   }
+  },
+  {
+   "case": "unicode_names",
+   "http": 200,
+   "bytes": 8539,
+   "secs": 0.001,
+   "status": null,
+   "code": null,
+   "message": "",
+   "snapshots": 2,
+   "last_vol": 8000.0,
+   "last_watertight": true,
+   "stp_after": {
+    "http": 200,
+    "bytes": 15673,
+    "sha": "305c16b376cfd116"
+   }
+  },
+  {
+   "case": "comments_only",
+   "http": 200,
+   "bytes": 366,
+   "secs": 0.0,
+   "status": "ok",
+   "code": null,
+   "message": "",
+   "snapshots": 0,
+   "last_vol": null,
+   "last_watertight": null,
+   "stp_after": {
+    "http": 200,
+    "bytes": 0,
+    "sha": "e3b0c44298fc1c14"
+   }
+  }
+ ],
+ "pollution": {
+  "baseline": {
+   "vol": 400000.0,
+   "stp_bytes": 15604,
+   "stp_sha": "43be64e93f6f04fb"
+  }
+ },
+ "recovery": {
+  "http": 200,
+  "vol": 7986.0,
+  "status": "ok"
+ },
+ "param_in_range": {
+  "vol": 4000.0,
+  "params": [
+   {
+    "group": "G",
+    "label": "w",
+    "literal_span": {
+     "end_byte": 62,
+     "end_col": 62,
+     "end_line": 2,
+     "start_byte": 56,
+     "start_col": 56,
+     "start_line": 2
+    },
+    "max": 100.0,
+    "min": 10.0,
+    "mutability_kind": "SingleParamRef",
+    "name": "w",
+    "step": 0.5,
+    "tolerance_lower": null,
+    "tolerance_upper": null,
+    "unit": "Millimeter",
+    "value": 10.0
+   }
+  ]
+ },
+ "param_over_max": {
+  "http": 200,
+  "vol": 360000.0,
+  "status": "ok",
+  "params": [
+   {
+    "group": "G",
+    "label": "w",
+    "literal_span": {
+     "end_byte": 63,
+     "end_col": 63,
+     "end_line": 2,
+     "start_byte": 56,
+     "start_col": 56,
+     "start_line": 2
+    },
+    "max": 100.0,
+    "min": 10.0,
+    "mutability_kind": "SingleParamRef",
+    "name": "w",
+    "step": 0.5,
+    "tolerance_lower": null,
+    "tolerance_upper": null,
+    "unit": "Millimeter",
+    "value": 900.0
+   }
+  ]
+ },
+ "export_before_evaluate": {
+  "http": 200,
+  "bytes": 0,
+  "head": ""
+ },
+ "mcp_before_evaluate": {
+  "http": 200,
+  "supported": false,
+  "text": [
+   "aether_check_dfm_manufacturability is unsupported here: no evaluated snapshot is available for DFM audit. Hint: call aether_apply_code_patch first"
+  ]
+ }
+}

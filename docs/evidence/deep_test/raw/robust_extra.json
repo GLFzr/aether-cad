@@ -1,0 +1,27 @@
+{
+ "1mb": {
+  "request_bytes": 1004046,
+  "http": 200,
+  "response_bytes": 4484,
+  "err": null,
+  "snaps": 1,
+  "secs": 0.05,
+  "vol": 1000.0
+ },
+ "5mb": {
+  "request_bytes": 5020046,
+  "http": 200,
+  "response_bytes": 4484,
+  "err": null,
+  "snaps": 1,
+  "secs": 0.16,
+  "vol": 1000.0
+ },
+ "timeout": {
+  "aborted": true,
+  "secs": 1.22,
+  "exc": "TimeoutError",
+  "health_after": 200,
+  "recovery_vol": 60000.0
+ }
+}

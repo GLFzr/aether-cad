@@ -1,0 +1,201 @@
+// 100 disjoint 10mm cubes unioned into one solid
+let p0 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [0mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p1 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [10mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p2 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [20mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p3 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [30mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p4 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [40mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p5 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [50mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p6 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [60mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p7 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [70mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p8 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [80mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p9 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [90mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p10 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [100mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p11 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [110mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p12 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [120mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p13 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [130mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p14 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [140mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p15 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [150mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p16 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [160mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p17 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [170mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p18 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [180mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p19 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [190mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p20 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [200mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p21 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [210mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p22 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [220mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p23 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [230mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p24 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [240mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p25 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [250mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p26 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [260mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p27 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [270mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p28 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [280mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p29 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [290mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p30 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [300mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p31 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [310mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p32 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [320mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p33 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [330mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p34 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [340mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p35 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [350mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p36 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [360mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p37 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [370mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p38 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [380mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p39 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [390mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p40 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [400mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p41 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [410mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p42 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [420mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p43 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [430mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p44 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [440mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p45 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [450mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p46 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [460mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p47 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [470mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p48 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [480mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p49 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [490mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p50 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [500mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p51 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [510mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p52 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [520mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p53 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [530mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p54 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [540mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p55 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [550mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p56 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [560mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p57 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [570mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p58 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [580mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p59 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [590mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p60 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [600mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p61 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [610mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p62 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [620mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p63 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [630mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p64 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [640mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p65 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [650mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p66 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [660mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p67 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [670mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p68 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [680mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p69 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [690mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p70 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [700mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p71 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [710mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p72 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [720mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p73 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [730mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p74 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [740mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p75 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [750mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p76 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [760mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p77 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [770mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p78 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [780mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p79 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [790mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p80 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [800mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p81 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [810mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p82 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [820mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p83 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [830mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p84 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [840mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p85 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [850mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p86 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [860mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p87 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [870mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p88 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [880mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p89 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [890mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p90 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [900mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p91 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [910mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p92 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [920mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p93 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [930mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p94 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [940mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p95 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [950mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p96 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [960mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p97 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [970mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p98 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [980mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let p99 = extrude(width = 10.0mm, depth = 10.0mm, distance = 10.0mm, origin = [990mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let r = boolean_union(base = p0, tool = p1)
+    |> boolean_union(tool = p1)
+    |> boolean_union(tool = p2)
+    |> boolean_union(tool = p3)
+    |> boolean_union(tool = p4)
+    |> boolean_union(tool = p5)
+    |> boolean_union(tool = p6)
+    |> boolean_union(tool = p7)
+    |> boolean_union(tool = p8)
+    |> boolean_union(tool = p9)
+    |> boolean_union(tool = p10)
+    |> boolean_union(tool = p11)
+    |> boolean_union(tool = p12)
+    |> boolean_union(tool = p13)
+    |> boolean_union(tool = p14)
+    |> boolean_union(tool = p15)
+    |> boolean_union(tool = p16)
+    |> boolean_union(tool = p17)
+    |> boolean_union(tool = p18)
+    |> boolean_union(tool = p19)
+    |> boolean_union(tool = p20)
+    |> boolean_union(tool = p21)
+    |> boolean_union(tool = p22)
+    |> boolean_union(tool = p23)
+    |> boolean_union(tool = p24)
+    |> boolean_union(tool = p25)
+    |> boolean_union(tool = p26)
+    |> boolean_union(tool = p27)
+    |> boolean_union(tool = p28)
+    |> boolean_union(tool = p29)
+    |> boolean_union(tool = p30)
+    |> boolean_union(tool = p31)
+    |> boolean_union(tool = p32)
+    |> boolean_union(tool = p33)
+    |> boolean_union(tool = p34)
+    |> boolean_union(tool = p35)
+    |> boolean_union(tool = p36)
+    |> boolean_union(tool = p37)
+    |> boolean_union(tool = p38)
+    |> boolean_union(tool = p39)
+    |> boolean_union(tool = p40)
+    |> boolean_union(tool = p41)
+    |> boolean_union(tool = p42)
+    |> boolean_union(tool = p43)
+    |> boolean_union(tool = p44)
+    |> boolean_union(tool = p45)
+    |> boolean_union(tool = p46)
+    |> boolean_union(tool = p47)
+    |> boolean_union(tool = p48)
+    |> boolean_union(tool = p49)
+    |> boolean_union(tool = p50)
+    |> boolean_union(tool = p51)
+    |> boolean_union(tool = p52)
+    |> boolean_union(tool = p53)
+    |> boolean_union(tool = p54)
+    |> boolean_union(tool = p55)
+    |> boolean_union(tool = p56)
+    |> boolean_union(tool = p57)
+    |> boolean_union(tool = p58)
+    |> boolean_union(tool = p59)
+    |> boolean_union(tool = p60)
+    |> boolean_union(tool = p61)
+    |> boolean_union(tool = p62)
+    |> boolean_union(tool = p63)
+    |> boolean_union(tool = p64)
+    |> boolean_union(tool = p65)
+    |> boolean_union(tool = p66)
+    |> boolean_union(tool = p67)
+    |> boolean_union(tool = p68)
+    |> boolean_union(tool = p69)
+    |> boolean_union(tool = p70)
+    |> boolean_union(tool = p71)
+    |> boolean_union(tool = p72)
+    |> boolean_union(tool = p73)
+    |> boolean_union(tool = p74)
+    |> boolean_union(tool = p75)
+    |> boolean_union(tool = p76)
+    |> boolean_union(tool = p77)
+    |> boolean_union(tool = p78)
+    |> boolean_union(tool = p79)
+    |> boolean_union(tool = p80)
+    |> boolean_union(tool = p81)
+    |> boolean_union(tool = p82)
+    |> boolean_union(tool = p83)
+    |> boolean_union(tool = p84)
+    |> boolean_union(tool = p85)
+    |> boolean_union(tool = p86)
+    |> boolean_union(tool = p87)
+    |> boolean_union(tool = p88)
+    |> boolean_union(tool = p89)
+    |> boolean_union(tool = p90)
+    |> boolean_union(tool = p91)
+    |> boolean_union(tool = p92)
+    |> boolean_union(tool = p93)
+    |> boolean_union(tool = p94)
+    |> boolean_union(tool = p95)
+    |> boolean_union(tool = p96)
+    |> boolean_union(tool = p97)
+    |> boolean_union(tool = p98)
+    |> boolean_union(tool = p99);

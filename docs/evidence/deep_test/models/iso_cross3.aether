@@ -1,0 +1,8 @@
+
+let bx = cylinder(radius = 10.0mm, height = 124.0mm, center = [-2mm, 30mm, 40mm], axis = [1mm, 0mm, 0mm]);
+let by = cylinder(radius = 10.0mm, height = 104.0mm, center = [70mm, -2mm, 40mm], axis = [0mm, 1mm, 0mm]);
+let bz = cylinder(radius = 10.0mm, height = 45.0mm, center = [70mm, 30mm, 36mm], axis = [0mm, 0mm, 1mm]);
+let r = box(dx = 120.0mm, dy = 100.0mm, dz = 80.0mm)
+    |> boolean_subtract(tool = bx)
+    |> boolean_subtract(tool = by)
+    |> boolean_subtract(tool = bz);

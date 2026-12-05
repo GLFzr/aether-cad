@@ -1,0 +1,12 @@
+// S9 welded portal frame: 2 x RHS 60x60x600 columns + 1 RHS 860x60x60 beam.
+// (Overlaps of 30 mm are deliberate so the union has material to fuse.)
+let col1 = box(dx = 60.0mm, dy = 60.0mm, dz = 600.0mm);
+let col2 = box(dx = 60.0mm, dy = 60.0mm, dz = 600.0mm);
+// ---------------------------------------------------------------- placed by
+// extrusion because the DSL has no translate/rotate transform
+let beam = extrude(width = 60.0mm, depth = 60.0mm, distance = 860.0mm,
+                   origin = [-30mm, 0mm, 540mm], normal = [1mm, 0mm, 0mm]);
+let col2p = extrude(width = 60.0mm, depth = 60.0mm, distance = 600.0mm,
+                    origin = [740mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let frame = boolean_union(base = col1, tool = beam)
+    |> boolean_union(tool = col2p);

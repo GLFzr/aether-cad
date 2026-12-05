@@ -1,0 +1,32 @@
+// S3 sand casting : pump housing blank 200 x 150, 80 tall, 2 deg draft.
+// Big R12 outer vertical radii (cast), 3 mm machining allowance on the joint
+// face, cored internal cavity (sand core), machined D60 H7 bore, 4 x D13
+// bolt holes through the flange, 2 x D8 dowels.
+@param(group = "Casting", min = 150mm, max = 260mm) param L = 200.0mm;
+@param(group = "Casting", min = 120mm, max = 200mm) param W = 150.0mm;
+@param(group = "Casting", min = 50mm, max = 120mm) param H = 80.0mm;
+@param(group = "Casting", min = 0.5, max = 4.0) param draft_deg = 2.0;
+@param(group = "Machining", min = 2mm, max = 8mm) param allow = 3.0mm;
+
+// rough casting: drafted prism, 3 mm extra stock on top face
+let blank = extrude(width = L, depth = W, distance = H + allow, draft = draft_deg,
+                    origin = [0mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm])
+    |> fillet(target = edges(convex && parallel(+Z)), radius = 12.0mm);
+// machining stock removed from the joint face
+let stock = extrude(width = L + 20mm, depth = W + 20mm, distance = allow,
+                    origin = [-10mm, -10mm, H], normal = [0mm, 0mm, 1mm]);
+// sand core (internal cavity open to the bottom)
+let core = extrude(width = 120.0mm, depth = 80.0mm, distance = 50.0mm,
+                   origin = [40mm, 35mm, -1mm], normal = [0mm, 0mm, 1mm]);
+// machined main bore D60 and bolt holes
+let bore = cylinder(radius = 30.0mm, height = 90.0mm, center = [100mm, 75mm, -5mm], axis = [0mm, 0mm, 1mm]);
+
+let housing = boolean_subtract(base = blank, tool = stock)
+    |> boolean_subtract(tool = core)
+    |> boolean_subtract(tool = bore)
+    |> drill_hole(center = [30mm, 30mm, -1mm], diameter = 13.0mm, depth = H + 4mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [170mm, 30mm, -1mm], diameter = 13.0mm, depth = H + 4mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [30mm, 120mm, -1mm], diameter = 13.0mm, depth = H + 4mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [170mm, 120mm, -1mm], diameter = 13.0mm, depth = H + 4mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [100mm, 20mm, -1mm], diameter = 8.0mm, depth = H + 4mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [100mm, 130mm, -1mm], diameter = 8.0mm, depth = H + 4mm, axis = [0mm, 0mm, 1mm]);

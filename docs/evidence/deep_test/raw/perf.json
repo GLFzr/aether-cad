@@ -1,0 +1,133 @@
+{
+ "models": [
+  {
+   "model": "iso_b0_box.aether",
+   "light_secs": 0.001,
+   "light_bytes": 8654,
+   "steps": 2,
+   "http": 200,
+   "vol": 750000.0,
+   "error": null,
+   "full_secs": 0.001,
+   "full_bytes": 12066
+  },
+  {
+   "model": "s01_shaft.aether",
+   "light_secs": 0.354,
+   "light_bytes": 243457,
+   "steps": 18,
+   "http": 200,
+   "vol": 122734.51633353469,
+   "error": null,
+   "full_secs": 0.126,
+   "full_bytes": 4157358
+  },
+  {
+   "model": "s02b_bracket_nochamfer.aether",
+   "light_secs": 0.218,
+   "light_bytes": 181315,
+   "steps": 15,
+   "http": 200,
+   "vol": 545147.3502999656,
+   "error": null,
+   "full_secs": 0.122,
+   "full_bytes": 3003045
+  },
+  {
+   "model": "s16_box29.aether",
+   "light_secs": 12.093,
+   "light_bytes": 503535,
+   "steps": 29,
+   "http": 200,
+   "vol": 1460415.9325647687,
+   "error": null,
+   "full_secs": 0.675,
+   "full_bytes": 22170325,
+   "cache_light_secs": 0.033
+  },
+  {
+   "model": "s16_plate50.aether",
+   "light_secs": 98.789,
+   "light_bytes": 48149701,
+   "steps": 51,
+   "http": 200,
+   "vol": 442445.69170110166,
+   "error": null,
+   "full_secs": 13.086,
+   "full_bytes": 372407838
+  },
+  {
+   "model": "s16_pattern50.aether",
+   "light_secs": 46.216,
+   "light_bytes": 1241314,
+   "steps": 2,
+   "http": 200,
+   "vol": 442445.6918704275,
+   "error": null,
+   "full_secs": 0.396,
+   "full_bytes": 6065302
+  },
+  {
+   "model": "s16_pattern48_circ.aether",
+   "light_secs": 22.008,
+   "light_bytes": 55564,
+   "steps": 2,
+   "http": 200,
+   "vol": 305111.4785166406,
+   "error": null,
+   "full_secs": 0.088,
+   "full_bytes": 1795893
+  },
+  {
+   "model": "s16_ribs20.aether",
+   "light_secs": 0.367,
+   "light_bytes": 1510230,
+   "steps": 41,
+   "http": 200,
+   "vol": 47279.999999999985,
+   "error": null,
+   "full_secs": 0.14,
+   "full_bytes": 3457136
+  },
+  {
+   "model": "s06_manifold.aether",
+   "light_secs": 3.564,
+   "light_bytes": 4329208,
+   "steps": 14,
+   "http": 200,
+   "vol": 831420.4751295756,
+   "error": null,
+   "full_secs": 1.536,
+   "full_bytes": 50432185
+  },
+  {
+   "model": "100_box_union",
+   "light_bytes": 4329167,
+   "secs": 0.115,
+   "steps": 14,
+   "http": 200,
+   "error": {
+    "code": -32000,
+    "message": "Syntax error at 2:36: Expected ), found '(' (snippet: '    |> boolean_union(tool = extrude(width = 10mm, depth = 10mm, distance = 10mm, origin = [10mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]))', suggestion: Insert missing ))"
+   },
+   "vol": 831420.4751295756
+  }
+ ],
+ "payload": {},
+ "repeat": {
+  "model": "s02b_bracket_nochamfer",
+  "times": [
+   0.224,
+   0.005,
+   0.021,
+   0.004,
+   0.005,
+   0.004
+  ]
+ },
+ "memory": {
+  "server_rss_line": "\"aether-app-analytic.exe\",\"19512\",\"Console\",\"1\",\"303,724 K\"",
+  "5x_manifold_secs": 3.76,
+  "after_5x_rss_line": "\"aether-app-analytic.exe\",\"19512\",\"Console\",\"1\",\"310,768 K\""
+ }
+}

@@ -1,0 +1,13 @@
+let plate = box(dx = 200.0mm, dy = 150.0mm, dz = 25.0mm);
+let step = extrude(width = 80.0mm, depth = 150.0mm, distance = 10.0mm,
+                   origin = [120mm, 0mm, 15mm], normal = [0mm, 0mm, 1mm]);
+let b1 = cylinder(radius = 5.5mm, height = 27.0mm, center = [10mm, 10mm, -1mm], axis = [0mm, 0mm, 1mm]);
+let b2 = cylinder(radius = 5.5mm, height = 27.0mm, center = [190mm, 10mm, -1mm], axis = [0mm, 0mm, 1mm]);
+let b3 = cylinder(radius = 5.5mm, height = 27.0mm, center = [10mm, 140mm, -1mm], axis = [0mm, 0mm, 1mm]);
+let b4 = cylinder(radius = 5.5mm, height = 27.0mm, center = [190mm, 140mm, -1mm], axis = [0mm, 0mm, 1mm]);
+let r = plate
+    |> boolean_subtract(tool = step)
+    |> boolean_subtract(tool = b1)
+    |> boolean_subtract(tool = b2)
+    |> boolean_subtract(tool = b3)
+    |> boolean_subtract(tool = b4);

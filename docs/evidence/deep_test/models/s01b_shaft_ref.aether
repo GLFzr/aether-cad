@@ -1,0 +1,17 @@
+// S1b reference shaft: cylinders + keyway + relief groove only (exact volume).
+let c1 = cylinder(radius = 12.5mm, height = 30.0mm,  center = [0mm, 0mm, 0mm],   axis = [0mm, 0mm, 1mm]);
+let c2 = cylinder(radius = 15.0mm, height = 15.0mm,  center = [0mm, 0mm, 30mm],  axis = [0mm, 0mm, 1mm]);
+let c3 = cylinder(radius = 12.5mm, height = 65.0mm,  center = [0mm, 0mm, 45mm],  axis = [0mm, 0mm, 1mm]);
+let c4 = cylinder(radius = 17.5mm, height = 35.0mm,  center = [0mm, 0mm, 110mm], axis = [0mm, 0mm, 1mm]);
+let c5 = cylinder(radius = 14.0mm, height = 55.0mm,  center = [0mm, 0mm, 145mm], axis = [0mm, 0mm, 1mm]);
+let kw = extrude(width = 8.0mm, depth = 20.0mm, distance = 40.0mm,
+                 origin = [-4mm, 8.5mm, 55mm], normal = [0mm, 0mm, 1mm]);
+let g_out = cylinder(radius = 13.0mm, height = 2.0mm, center = [0mm, 0mm, 108mm], axis = [0mm, 0mm, 1mm]);
+let g_in  = cylinder(radius = 11.0mm, height = 4.0mm, center = [0mm, 0mm, 107mm], axis = [0mm, 0mm, 1mm]);
+let groove = boolean_subtract(base = g_out, tool = g_in);
+let shaft = boolean_union(base = c1, tool = c2)
+    |> boolean_union(tool = c3)
+    |> boolean_union(tool = c4)
+    |> boolean_union(tool = c5)
+    |> boolean_subtract(tool = kw)
+    |> boolean_subtract(tool = groove);

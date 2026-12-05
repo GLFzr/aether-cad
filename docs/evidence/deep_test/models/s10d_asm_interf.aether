@@ -1,0 +1,10 @@
+// S10d same assembly but the spigot is OVERSIZE by 0.2 mm -> real interference
+// of pi*(25.1^2-25^2)*6 = 189.0 mm^3 expected.
+let housing = box(dx = 120.0mm, dy = 100.0mm, dz = 60.0mm);
+let h_bore = cylinder(radius = 25.0mm, height = 64.0mm, center = [60mm, 50mm, -2mm], axis = [0mm, 0mm, 1mm]);
+let h = boolean_subtract(base = housing, tool = h_bore);
+let cover = extrude(width = 120.0mm, depth = 100.0mm, distance = 8.0mm,
+                    origin = [0mm, 0mm, 60mm], normal = [0mm, 0mm, 1mm]);
+let spigot = cylinder(radius = 25.1mm, height = 6.0mm, center = [60mm, 50mm, 54mm], axis = [0mm, 0mm, 1mm]);
+let c = boolean_union(base = cover, tool = spigot);
+let inter = boolean_intersect(base = h, tool = c);

@@ -1,0 +1,32 @@
+// S2 machined prismatic part : fixture plate 200 x 150 x 25 (A3 steel).
+// Features: step face, closed pocket, 2 x D10 H7 dowel holes, 4 x D11 bolt
+// clearance, 2 x D40 lightening holes, sharp internal pocket corners,
+// 2 mm chamfer on every vertical convex edge.
+@param(group = "Plate", min = 150mm, max = 250mm) param L = 200.0mm;
+@param(group = "Plate", min = 100mm, max = 200mm) param W = 150.0mm;
+@param(group = "Plate", min = 15mm, max = 40mm) param T = 25.0mm;
+@param(group = "Pocket", min = 20mm, max = 80mm) param pk_w = 60.0mm;
+@param(group = "Pocket", min = 15mm, max = 60mm) param pk_d = 40.0mm;
+@param(group = "Pocket", min = 4mm, max = 20mm) param pk_t = 10.0mm;
+
+// step: remove the top 10 mm over x > 120
+let step = extrude(width = L - 120mm, depth = W, distance = 10.0mm,
+                   origin = [120mm, 0mm, T - 10mm], normal = [0mm, 0mm, 1mm]);
+// closed pocket
+let pocket = extrude(width = pk_w, depth = pk_d, distance = pk_t + 1mm,
+                     origin = [20mm, 55mm, T - pk_t], normal = [0mm, 0mm, 1mm]);
+// lightening holes D40
+let lh1 = cylinder(radius = 18.0mm, height = T + 2mm, center = [55mm, 25mm, -1mm], axis = [0mm, 0mm, 1mm]);
+let lh2 = cylinder(radius = 18.0mm, height = T + 2mm, center = [55mm, 125mm, -1mm], axis = [0mm, 0mm, 1mm]);
+
+let plate = box(dx = L, dy = W, dz = T)
+    |> boolean_subtract(tool = step)
+    |> boolean_subtract(tool = pocket)
+    |> boolean_subtract(tool = lh1)
+    |> boolean_subtract(tool = lh2)
+    |> drill_hole(center = [150mm, 30mm, -1mm], diameter = 10.0mm, depth = T + 2mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [150mm, 120mm, -1mm], diameter = 10.0mm, depth = T + 2mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [10mm, 10mm, -1mm], diameter = 11.0mm, depth = T + 2mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [190mm, 10mm, -1mm], diameter = 11.0mm, depth = T + 2mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [10mm, 140mm, -1mm], diameter = 11.0mm, depth = T + 2mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [190mm, 140mm, -1mm], diameter = 11.0mm, depth = T + 2mm, axis = [0mm, 0mm, 1mm]);

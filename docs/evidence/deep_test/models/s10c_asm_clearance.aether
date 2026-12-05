@@ -1,0 +1,14 @@
+// S10c 3-part assembly with NOMINAL clearances, modelled in one source file.
+// housing: block 120x100x60 with a D50 H7 bore
+// cover:   plate 120x100x8 with D49.8 spigot (0.2 diametral clearance)
+// shaft:   D49.6 (0.2 clearance in the housing bore)
+let housing = box(dx = 120.0mm, dy = 100.0mm, dz = 60.0mm);
+let h_bore = cylinder(radius = 25.0mm, height = 64.0mm, center = [60mm, 50mm, -2mm], axis = [0mm, 0mm, 1mm]);
+let h = boolean_subtract(base = housing, tool = h_bore);
+let cover = extrude(width = 120.0mm, depth = 100.0mm, distance = 8.0mm,
+                    origin = [0mm, 0mm, 60mm], normal = [0mm, 0mm, 1mm]);
+let spigot = cylinder(radius = 24.9mm, height = 6.0mm, center = [60mm, 50mm, 54mm], axis = [0mm, 0mm, 1mm]);
+let c = boolean_union(base = cover, tool = spigot);
+let shaft = cylinder(radius = 24.8mm, height = 90.0mm, center = [60mm, 50mm, 20mm], axis = [0mm, 0mm, 1mm]);
+// interference check in the only way the DSL offers: boolean intersection
+let i_housing_spigot = boolean_intersect(base = h, tool = c);

@@ -1,0 +1,12 @@
+sketch gear_profile {
+    point g0 = [40.0, 0.0];
+    point g1 = [44.0, 4.0];
+    point g2 = [42.0, 9.0];
+    point g3 = [40.0, 10.0];
+    line l0(g0, g1);
+    line l1(g1, g2);
+    line l2(g2, g3);
+    line l3(g3, g0);
+}
+let g = extrude(sketch = gear_profile, distance = 10.0mm,
+                origin = [0mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);

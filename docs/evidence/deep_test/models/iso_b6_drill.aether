@@ -1,0 +1,7 @@
+let plate = box(dx = 200.0mm, dy = 150.0mm, dz = 25.0mm);
+
+let r = box(dx = 200.0mm, dy = 150.0mm, dz = 25.0mm)
+    |> drill_hole(center = [10mm, 10mm, -1mm], diameter = 11.0mm, depth = 27mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [190mm, 10mm, -1mm], diameter = 11.0mm, depth = 27mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [10mm, 140mm, -1mm], diameter = 11.0mm, depth = 27mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [190mm, 140mm, -1mm], diameter = 11.0mm, depth = 27mm, axis = [0mm, 0mm, 1mm]);

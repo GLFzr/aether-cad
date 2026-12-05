@@ -1,0 +1,2 @@
+let plate = box(dx = 200.0mm, dy = 150.0mm, dz = 25.0mm);
+let r = box(dx = 200.0mm, dy = 150.0mm, dz = 25.0mm);

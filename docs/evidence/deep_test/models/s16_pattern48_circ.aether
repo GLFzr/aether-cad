@@ -1,0 +1,4 @@
+// S16 circular pattern with count = 48: does it clamp to 32?
+let disc = cylinder(radius = 100.0mm, height = 10.0mm, center = [0mm, 0mm, 0mm], axis = [0mm, 0mm, 1mm])
+    |> pattern_circular(count = 48, pcd = 160.0mm, hole_diam = 6.0mm,
+                        center = [0mm, 0mm, -1mm], depth = 12.0mm);

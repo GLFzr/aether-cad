@@ -1,0 +1,2 @@
+// S7c probe: is there any DSL op for a twisted airfoil / blisk?
+let blade = twisted_airfoil_blade(length = 120.0mm, chord = 40.0mm, twist_deg = 30.0);

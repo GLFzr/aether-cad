@@ -1,0 +1,2 @@
+let s = revolve(inner_radius = 10.0mm, outer_radius = 30.0mm, height = 40.0mm, angle = 360.0,
+                axis_origin = [0mm, 0mm, 0mm], axis = [0mm, 0mm, 1mm]);

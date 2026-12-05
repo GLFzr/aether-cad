@@ -1,0 +1,253 @@
+{
+ "section_cyl_z50": {
+  "z": 50.0,
+  "supported": true,
+  "area": 488.8577032507215,
+  "perim": 78.45909572784498,
+  "contours": 1,
+  "open": 0,
+  "text": "Section @ Z=50.000 mm: 1 contour(s), area 488.858 mm2, perimeter 78.459 mm.",
+  "expected_area": 490.8738521234052,
+  "expected_perim": 78.53981633974483
+ },
+ "section_plate_z12": {
+  "z": 12.5,
+  "supported": true,
+  "area": 29621.428594602636,
+  "perim": 838.0880084810076,
+  "contours": 5,
+  "open": 0,
+  "text": "Section @ Z=12.500 mm: 5 contour(s), area 29621.429 mm2, perimeter 838.088 mm.",
+  "expected_area": 29619.867288915633,
+  "expected_perim": 838.2300767579509
+ },
+ "sheetmetal": {
+  "steps": [
+   {
+    "feature": "sheetmetal_flange",
+    "op": "SheetMetalFlange",
+    "vol": 19200.0
+   },
+   {
+    "feature": "leg",
+    "op": "Extrude",
+    "vol": 14400.0
+   },
+   {
+    "feature": "extrude",
+    "op": "Extrude",
+    "vol": 19200.0
+   },
+   {
+    "feature": "extrude",
+    "op": "Extrude",
+    "vol": 14400.0
+   },
+   {
+    "feature": "boolean_union",
+    "op": "BooleanUnion",
+    "vol": 33599.999999999985
+   },
+   {
+    "feature": "drill_hole",
+    "op": "BooleanSubtract",
+    "vol": 33531.576112004775
+   },
+   {
+    "feature": "drill_hole",
+    "op": "BooleanSubtract",
+    "vol": 33463.15222400959
+   },
+   {
+    "feature": "drill_hole",
+    "op": "BooleanSubtract",
+    "vol": 33394.72833601439
+   },
+   {
+    "feature": "drill_hole",
+    "op": "BooleanSubtract",
+    "vol": 33326.30444801921
+   },
+   {
+    "feature": "unfold_dxf",
+    "op": "SheetMetalFlange",
+    "vol": 33326.30444801921
+   }
+  ],
+  "stp": {
+   "kind": "stp",
+   "http": 200,
+   "bytes": 65050,
+   "sha256": "475ee23ab2dff7d1",
+   "secs": 0.004,
+   "head": "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('AETHER-CAD Industrial Exact B-Rep Export'),'2;1');\nFILE_NAME('drill_hole.stp','2026-11-26T00:00:00',('AETHER-CAD AI Engine'),('AETHER Industrial Kernel'),'AETHER-KERNEL-1.0','AETHER-CAD','');\nFILE_SCHEMA(('AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }'));\nENDSEC;\nDATA;\n#1 = APPLICATION_CONTEXT('core data for automotive mechanical d"
+  },
+  "dxf": {
+   "kind": "dxf",
+   "http": 200,
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c14",
+   "secs": 0.004,
+   "head": ""
+  },
+  "step": {
+   "bytes": 65050,
+   "schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+   "brep_kind": "MANIFOLD",
+   "MANIFOLD_SOLID_BREP": 1,
+   "FACETED_BREP": 0,
+   "PLANE": 8,
+   "CYLINDRICAL_SURFACE": 4,
+   "SPHERICAL_SURFACE": 0,
+   "TOROIDAL_SURFACE": 0,
+   "B_SPLINE_SURFACE": 0,
+   "surfaces_total": 12,
+   "cyl_ratio": 0.3333333333333333,
+   "PCURVE_like": 90,
+   "ADVANCED_FACE": 12,
+   "CLOSED_SHELL": 1,
+   "entity_total": 1145,
+   "names": {
+    "CARTESIAN_POINT": 507,
+    "DIRECTION": 116,
+    "AXIS2_PLACEMENT_3D": 21,
+    "VERTEX_POINT": 20,
+    "CIRCLE": 16,
+    "EDGE_CURVE": 30,
+    "LINE": 66,
+    "ORIENTED_EDGE": 60
+   }
+  }
+ },
+ "unfold_only": {
+  "http": 200,
+  "bytes": 12914,
+  "eval_error": null,
+  "steps": [
+   {
+    "feature": "sheetmetal_flange",
+    "op": "SheetMetalFlange",
+    "vol": 12000.0
+   },
+   {
+    "feature": "boolean_union",
+    "op": "BooleanUnion",
+    "vol": 12000.0
+   },
+   {
+    "feature": "unfold_dxf",
+    "op": "SheetMetalFlange",
+    "vol": 12000.0
+   }
+  ],
+  "dxf": {
+   "kind": "dxf",
+   "http": 200,
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c14",
+   "secs": 0.022,
+   "head": ""
+  }
+ },
+ "drawing": {
+  "hlr_svg": {
+   "kind": "hlr_svg",
+   "http": 200,
+   "bytes": 30969,
+   "sha256": "f5e70df06be5bb91",
+   "secs": 0.008,
+   "head": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 800 600\" width=\"800\" height=\"600\" style=\"background:#0f172a\">\n<text x=\"60.0\" y=\"38.0\" fill=\"#94a3b8\" font-size=\"13\" font-family=\"monospace\">FRONT VIEW (+Y)</text>\n<line x1=\"275.05\" y1=\"79.70\" x2=\"275.05\" y2=\"63.20\" stroke=\"#38bdf8\" stroke-width=\"0.9\" stroke-dasharray=\"5,4\" />\n<line x1=\"275.05\" y1=\"79.70\" x2=\"275.05\" y2=\"63.20\" stroke=\"#38bdf8\" s",
+   "svg": {
+    "bytes": 30969,
+    "lines": 286,
+    "paths": 0,
+    "circles": 0,
+    "text": 3,
+    "raw_head": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 800 600\" width=\"800\" height=\"600\" style=\"background:#0f172a\">\n<text x=\"60.0\" y=\"38.0\" fill=\"#94a3b8\" font-size=\"13\" font-family=\"monospace\">FRONT V"
+   }
+  },
+  "hlr_dxf": {
+   "kind": "hlr_dxf",
+   "http": 200,
+   "bytes": 27409,
+   "sha256": "1f6f58789be057f5",
+   "secs": 0.009,
+   "head": "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n70\n3\n0\nLAYER\n2\nVISIBLE_OUTLINE\n70\n0\n62\n7\n6\nCONTINUOUS\n0\nLAYER\n2\nHIDDEN_DASHED\n70\n0\n62\n4\n6\nDASHED\n0\nLAYER\n2\nCENTER_AXIS\n70\n0\n62\n1\n6\nDASHDOT\n0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nHIDDEN_DASHED\n10\n195.500000\n20\n200.000000\n30\n0.0\n11\n195.500000\n21\n215.000000\n31\n0.0\n0\nLINE\n8\nHIDDEN_DASHED\n10\n195",
+   "dxf": {
+    "bytes": 27409,
+    "entities": {
+     "SECTION": 3,
+     "ENDSEC": 3,
+     "TABLE": 1,
+     "LAYER": 3,
+     "62": 3,
+     "ENDTAB": 1,
+     "LINE": 286,
+     "CIRCLE": 8,
+     "EOF": 1
+    },
+    "has_DIMENSION": false,
+    "has_TEXT": false,
+    "has_INSERT": false
+   }
+  }
+ },
+ "multiview": {
+  "keys": [
+   "content",
+   "feature_name",
+   "height",
+   "png_bytes",
+   "snapshot_step",
+   "source",
+   "status",
+   "supported",
+   "tool",
+   "width"
+  ],
+  "content_types": [
+   "image"
+  ],
+  "png_bytes": 126164,
+  "w": 1024,
+  "h": 1024,
+  "n_items": 1,
+  "saved_bytes": 126164,
+  "magic": "89504e470d0a1a0a"
+ },
+ "section_svg": {
+  "bytes": 14986,
+  "lines": 1,
+  "text": 1,
+  "dims": 0,
+  "head": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-16.0000 -16.0000 232.0000 182.0000\" width=\"720\" height=\"540\" style=\"background:#0f172a\"><defs><pattern id=\"hatch\" width=\"6\" height=\"6\" patternTransfor"
+ },
+ "bundle": {
+  "keys": [
+   "hlr_dxf",
+   "hlr_svg",
+   "igs",
+   "sheetmetal_dxf",
+   "stl",
+   "stp",
+   "three_mf_base64",
+   "top_view_dxf"
+  ],
+  "unavailable": {
+   "igs": "the kernel's IGES writer supports only NURBS surface entities (type 128); the active solid has no exact NURBS faces",
+   "sheetmetal_dxf": "the active solid carries no sheet-metal thickness / bend attributes, so a true flat pattern cannot be derived"
+  },
+  "sizes": {
+   "hlr_dxf": 27409,
+   "hlr_svg": 30969,
+   "igs": null,
+   "sheetmetal_dxf": null,
+   "stl": 284129,
+   "stp": 123433,
+   "three_mf_base64": 429252,
+   "top_view_dxf": 1636
+  },
+  "has_bom": false,
+  "has_3mf": false
+ }
+}

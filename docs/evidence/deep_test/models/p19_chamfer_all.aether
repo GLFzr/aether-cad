@@ -1,0 +1,2 @@
+let c = cylinder(radius = 12.5mm, height = 100.0mm, center = [0mm, 0mm, 0mm], axis = [0mm, 0mm, 1mm])
+    |> chamfer(target = edges(convex), distance = 2.0mm);

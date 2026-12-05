@@ -1,0 +1,6 @@
+let plate = box(dx = 200.0mm, dy = 150.0mm, dz = 25.0mm);
+
+let lh1 = cylinder(radius = 18.0mm, height = 27.0mm, center = [55mm, 25mm, -1mm], axis = [0mm, 0mm, 1mm]);
+let lh2 = cylinder(radius = 18.0mm, height = 27.0mm, center = [55mm, 125mm, -1mm], axis = [0mm, 0mm, 1mm]);
+let r = boolean_subtract(base = plate, tool = lh1)
+    |> boolean_subtract(tool = lh2);

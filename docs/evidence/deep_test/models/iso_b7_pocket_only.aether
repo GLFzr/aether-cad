@@ -1,0 +1,5 @@
+let plate = box(dx = 200.0mm, dy = 150.0mm, dz = 25.0mm);
+
+let pocket = extrude(width = 60.0mm, depth = 40.0mm, distance = 11.0mm,
+                     origin = [20mm, 55mm, 15mm], normal = [0mm, 0mm, 1mm]);
+let r = boolean_subtract(base = plate, tool = pocket);

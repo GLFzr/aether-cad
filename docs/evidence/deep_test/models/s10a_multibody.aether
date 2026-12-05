@@ -1,0 +1,5 @@
+// S10a multi-body probe: two disjoint parts declared independently.
+// Which one does the export channel see?  Is there any body tree?
+let part_a = box(dx = 40.0mm, dy = 40.0mm, dz = 40.0mm);
+let part_b = extrude(width = 40.0mm, depth = 40.0mm, distance = 40.0mm,
+                     origin = [100mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);

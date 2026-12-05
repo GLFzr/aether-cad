@@ -1,0 +1,3 @@
+let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)
+    |> drill_hole(center = [50mm, 40mm, -1mm], diameter = 20mm, depth = 52mm, axis = [0mm, 0mm, 1mm])
+    |> shell(open_faces = faces(normal ~ +Z), thickness = 3.0mm);

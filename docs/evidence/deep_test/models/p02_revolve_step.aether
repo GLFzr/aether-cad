@@ -1,0 +1,26 @@
+sketch shaft_profile {
+    point a0 = [0.0, 0.0];
+    point a1 = [7.0, 0.0];
+    point a2 = [8.0, 1.0];
+    point a3 = [8.0, 20.0];
+    point a4 = [10.0, 20.0];
+    point a5 = [10.0, 80.0];
+    point a6 = [12.0, 80.0];
+    point a7 = [12.0, 140.0];
+    point a8 = [9.0, 140.0];
+    point a9 = [9.0, 200.0];
+    point a10 = [0.0, 200.0];
+    line l0(a0, a1);
+    line l1(a1, a2);
+    line l2(a2, a3);
+    line l3(a3, a4);
+    line l4(a4, a5);
+    line l5(a5, a6);
+    line l6(a6, a7);
+    line l7(a7, a8);
+    line l8(a8, a9);
+    line l9(a9, a10);
+    line l10(a10, a0);
+}
+let shaft = revolve(sketch = shaft_profile, angle = 360.0,
+                    axis_origin = [0mm, 0mm, 0mm], axis = [0mm, 0mm, 1mm]);

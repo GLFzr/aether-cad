@@ -1,0 +1,5 @@
+@param(group = "Body", min = 80mm, max = 120mm) param w = 100.0mm;
+surface s1 { kind = "G3Nurbs"; }
+@diameter(target = "bore", value = 20.0mm);
+@datum(letter = "A");
+let b = box(dx = w, dy = 80.0mm, dz = 50.0mm);

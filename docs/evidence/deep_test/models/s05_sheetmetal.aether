@@ -1,0 +1,18 @@
+// S5 sheet metal bracket: 2 mm CRS, L-bend, 4 x M6 holes, 2 stiffening
+// embosses.  The DSL has sheetmetal_flange(length,width,thickness) only, so
+// this file first tries that primitive, then tries the documented
+// unfold_dxf pipeline op on a bent solid built from plates.
+let blank = sheetmetal_flange(length = 120.0mm, width = 80.0mm, thickness = 2.0mm);
+// fake L-bend from two plates (a real sheet-metal modeler would keep bend
+// radius / K-factor / flat pattern; here it is just two solids unioned)
+let leg = box(dx = 120.0mm, dy = 2.0mm, dz = 60.0mm);
+let base = extrude(width = 120.0mm, depth = 80.0mm, distance = 2.0mm,
+                   origin = [0mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);
+let bend = extrude(width = 120.0mm, depth = 2.0mm, distance = 60.0mm,
+                   origin = [0mm, 78mm, 2mm], normal = [0mm, 0mm, 1mm]);
+let bent = boolean_union(base = base, tool = bend)
+    |> drill_hole(center = [20mm, 20mm, -1mm], diameter = 6.6mm, depth = 4mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [100mm, 20mm, -1mm], diameter = 6.6mm, depth = 4mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [20mm, 60mm, -1mm], diameter = 6.6mm, depth = 4mm, axis = [0mm, 0mm, 1mm])
+    |> drill_hole(center = [100mm, 60mm, -1mm], diameter = 6.6mm, depth = 4mm, axis = [0mm, 0mm, 1mm])
+    |> unfold_dxf();

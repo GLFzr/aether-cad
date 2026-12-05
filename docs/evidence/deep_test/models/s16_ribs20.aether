@@ -1,0 +1,62 @@
+// S16 20 ribs on a plate (20 explicit union features).
+let plate = box(dx = 100.0mm, dy = 100.0mm, dz = 3.0mm);
+let rib0 = extrude(width = 90.0mm, depth = 8.0mm, distance = 1.2mm,
+                  origin = [5.00mm, 5mm, 3mm], normal = [1mm, 0mm, 0mm]);
+let rib1 = extrude(width = 90.0mm, depth = 8.0mm, distance = 1.2mm,
+                  origin = [9.00mm, 5mm, 3mm], normal = [1mm, 0mm, 0mm]);
+let rib2 = extrude(width = 90.0mm, depth = 8.0mm, distance = 1.2mm,
+                  origin = [13.00mm, 5mm, 3mm], normal = [1mm, 0mm, 0mm]);
+let rib3 = extrude(width = 90.0mm, depth = 8.0mm, distance = 1.2mm,
+                  origin = [17.00mm, 5mm, 3mm], normal = [1mm, 0mm, 0mm]);
+let rib4 = extrude(width = 90.0mm, depth = 8.0mm, distance = 1.2mm,
+                  origin = [21.00mm, 5mm, 3mm], normal = [1mm, 0mm, 0mm]);
+let rib5 = extrude(width = 90.0mm, depth = 8.0mm, distance = 1.2mm,
+                  origin = [25.00mm, 5mm, 3mm], normal = [1mm, 0mm, 0mm]);
+let rib6 = extrude(width = 90.0mm, depth = 8.0mm, distance = 1.2mm,
+                  origin = [29.00mm, 5mm, 3mm], normal = [1mm, 0mm, 0mm]);
+let rib7 = extrude(width = 90.0mm, depth = 8.0mm, distance = 1.2mm,
+                  origin = [33.00mm, 5mm, 3mm], normal = [1mm, 0mm, 0mm]);
+let rib8 = extrude(width = 90.0mm, depth = 8.0mm, distance = 1.2mm,
+                  origin = [37.00mm, 5mm, 3mm], normal = [1mm, 0mm, 0mm]);
+let rib9 = extrude(width = 90.0mm, depth = 8.0mm, distance = 1.2mm,
+                  origin = [41.00mm, 5mm, 3mm], normal = [1mm, 0mm, 0mm]);
+let rib10 = extrude(width = 90.0mm, depth = 8.0mm, distance = 1.2mm,
+                  origin = [45.00mm, 5mm, 3mm], normal = [1mm, 0mm, 0mm]);
+let rib11 = extrude(width = 90.0mm, depth = 8.0mm, distance = 1.2mm,
+                  origin = [49.00mm, 5mm, 3mm], normal = [1mm, 0mm, 0mm]);
+let rib12 = extrude(width = 90.0mm, depth = 8.0mm, distance = 1.2mm,
+                  origin = [53.00mm, 5mm, 3mm], normal = [1mm, 0mm, 0mm]);
+let rib13 = extrude(width = 90.0mm, depth = 8.0mm, distance = 1.2mm,
+                  origin = [57.00mm, 5mm, 3mm], normal = [1mm, 0mm, 0mm]);
+let rib14 = extrude(width = 90.0mm, depth = 8.0mm, distance = 1.2mm,
+                  origin = [61.00mm, 5mm, 3mm], normal = [1mm, 0mm, 0mm]);
+let rib15 = extrude(width = 90.0mm, depth = 8.0mm, distance = 1.2mm,
+                  origin = [65.00mm, 5mm, 3mm], normal = [1mm, 0mm, 0mm]);
+let rib16 = extrude(width = 90.0mm, depth = 8.0mm, distance = 1.2mm,
+                  origin = [69.00mm, 5mm, 3mm], normal = [1mm, 0mm, 0mm]);
+let rib17 = extrude(width = 90.0mm, depth = 8.0mm, distance = 1.2mm,
+                  origin = [73.00mm, 5mm, 3mm], normal = [1mm, 0mm, 0mm]);
+let rib18 = extrude(width = 90.0mm, depth = 8.0mm, distance = 1.2mm,
+                  origin = [77.00mm, 5mm, 3mm], normal = [1mm, 0mm, 0mm]);
+let rib19 = extrude(width = 90.0mm, depth = 8.0mm, distance = 1.2mm,
+                  origin = [81.00mm, 5mm, 3mm], normal = [1mm, 0mm, 0mm]);
+let r = boolean_union(base = plate, tool = rib0)
+    |> boolean_union(tool = rib1)
+    |> boolean_union(tool = rib2)
+    |> boolean_union(tool = rib3)
+    |> boolean_union(tool = rib4)
+    |> boolean_union(tool = rib5)
+    |> boolean_union(tool = rib6)
+    |> boolean_union(tool = rib7)
+    |> boolean_union(tool = rib8)
+    |> boolean_union(tool = rib9)
+    |> boolean_union(tool = rib10)
+    |> boolean_union(tool = rib11)
+    |> boolean_union(tool = rib12)
+    |> boolean_union(tool = rib13)
+    |> boolean_union(tool = rib14)
+    |> boolean_union(tool = rib15)
+    |> boolean_union(tool = rib16)
+    |> boolean_union(tool = rib17)
+    |> boolean_union(tool = rib18)
+    |> boolean_union(tool = rib19);
