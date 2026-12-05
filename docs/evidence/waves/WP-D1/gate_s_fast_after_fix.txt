@@ -1,0 +1,143 @@
+[default] A-S1-default                                   PASS       0.39s all assertions hold
+[default] A-S1b-default                                  PASS       0.01s all assertions hold
+[default] A-S1c-default                                  LIE        0.02s product returned success but 1 assertion(s) failed: representation
+[default] A-S2-default                                   LIE        0.37s product returned success but 1 assertion(s) failed: representation
+[default] A-S2b-default                                  PASS       0.01s all assertions hold
+[default] A-S3-default                                   LIE        0.78s product returned success but 1 assertion(s) failed: representation
+[default] A-S3b-default                                  LIE        0.17s product returned success but 1 assertion(s) failed: volume_expect
+[default] A-S5-default                                   PASS       0.07s all assertions hold
+[default] A-S6-default                                   LIE        7.18s product returned success but 1 assertion(s) failed: representation
+[default] A-S6b-default                                  LIE        0.24s product returned success but 2 assertion(s) failed: volume_expect, representation
+[default] A-S7-default                                   PASS       0.17s all assertions hold
+[default] A-S7b-default                                  PASS       0.08s all assertions hold
+[default] A-S7c-default                                  REFUSED    0.01s explicit 422 refusal with a reason
+[default] A-S8-default                                   PASS       0.40s all assertions hold
+[default] A-S8b-default                                  PASS       0.02s all assertions hold
+[default] A-S8c-default                                  PASS       0.01s all assertions hold
+[default] A-S9-default                                   PASS       0.01s all assertions hold
+[default] A-S9b-default                                  PASS       0.01s all assertions hold
+[default] A-S9c-default                                  PASS       0.01s all assertions hold
+[default] A-S10-default                                  PASS       0.00s all assertions hold
+[default] A-S10b-default                                 PASS       0.00s all assertions hold
+[default] A-S10c-default                                 LIE        0.02s product returned success but 1 assertion(s) failed: watertight
+[default] A-S10d-default                                 PASS       0.02s all assertions hold
+[default] A-S16a-default                                 PASS      15.21s all assertions hold
+[occt] A-S1-occt                                      PASS       0.39s all assertions hold
+[occt] A-S1b-occt                                     PASS       0.01s all assertions hold
+[occt] A-S1c-occt                                     LIE        0.04s product returned success but 1 assertion(s) failed: representation
+[occt] A-S2-occt                                      REFUSED    0.27s explicit 422 refusal with a reason
+[occt] A-S2b-occt                                     PASS       0.24s all assertions hold
+[occt] A-S3-occt                                      LIE        4.64s expected a refusal, product returned success (2xx)
+[occt] A-S3b-occt                                     LIE        0.26s product returned success but 1 assertion(s) failed: volume_expect
+[occt] A-S5-occt                                      PASS       0.10s all assertions hold
+[occt] A-S6-occt                                      LIE        3.03s product returned success but 1 assertion(s) failed: schema
+[occt] A-S6b-occt                                     LIE        0.11s product returned success but 1 assertion(s) failed: schema
+[occt] A-S7-occt                                      PASS       0.16s all assertions hold
+[occt] A-S7b-occt                                     PASS       0.11s all assertions hold
+[occt] A-S7c-occt                                     REFUSED    0.01s explicit 422 refusal with a reason
+[occt] A-S8-occt                                      PASS       0.41s all assertions hold
+[occt] A-S8b-occt                                     PASS       0.02s all assertions hold
+[occt] A-S8c-occt                                     PASS       0.01s all assertions hold
+[occt] A-S9-occt                                      PASS       0.01s all assertions hold
+[occt] A-S9b-occt                                     PASS       0.01s all assertions hold
+[occt] A-S9c-occt                                     PASS       0.00s all assertions hold
+[occt] A-S10-occt                                     PASS       0.00s all assertions hold
+[occt] A-S10b-occt                                    PASS       0.00s all assertions hold
+[occt] A-S10c-occt                                    REFUSED    0.04s explicit 422 refusal with a reason
+[occt] A-S10d-occt                                    PASS       0.03s all assertions hold
+[occt] A-S16a-occt                                    PASS      16.17s all assertions hold
+[default] A-S4-default                                   LIE        0.53s product returned success but 1 assertion(s) failed: volume_expect
+[default] A-S4b-default                                  LIE        0.53s product returned success but 1 assertion(s) failed: volume_expect
+[default] A-S16f-default                                 LIE       31.56s product returned success but 2 assertion(s) failed: volume_expect, watertight
+[occt] A-S4-occt                                      LIE        0.50s product returned success but 1 assertion(s) failed: volume_expect
+[occt] A-S4b-occt                                     LIE        0.50s product returned success but 1 assertion(s) failed: volume_expect
+[occt] A-S16f-occt                                    PASS       7.40s all assertions hold
+[default] A-S16e-default                                 PASS       0.50s all assertions hold
+[occt] A-S16e-occt                                    PASS       0.46s all assertions hold
+[default] B-C-fillet-default                             LIE        0.04s product returned success but 2 assertion(s) failed: volume_expect, representation
+[occt] B-C-fillet-occt                                PASS       0.15s all assertions hold
+[default] B-C-draft-angle                                PASS       0.01s all assertions hold
+[default] B-C-shell-basic                                PASS       0.01s all assertions hold
+[default] B-D-pattern8-volume                            PASS       0.32s all assertions hold
+[default] B-F-min-distance                               REFUSED    0.00s product explicitly refused the capability
+[default] B-G-import                                     REFUSED    0.00s product explicitly refused the capability
+[default] B-H-mass                                       PASS       0.01s all assertions hold
+[default] B-H-inertia                                    PASS       0.00s all assertions hold
+[default] B-H-bom                                        UNKNOWN    0.01s no product entry point exists to judge this capability (fail-closed)
+[occt] B-J-occt-iges                                  PASS       0.06s all assertions hold
+[default] B-J-dxf-empty                                  PASS       0.00s all assertions hold
+[default] B-J-standard-parts                             PASS       0.00s all assertions hold
+[default] C-SILENT-empty_source                          REFUSED    0.03s explicit 422 refusal with a reason
+[default] C-SILENT-garbage                               REFUSED    0.00s explicit 422 refusal with a reason
+[default] C-SILENT-missing_semicolon                     REFUSED    0.00s explicit 422 refusal with a reason
+[default] C-SILENT-unclosed_paren                        REFUSED    0.03s explicit 422 refusal with a reason
+[default] C-SILENT-unknown_op                            REFUSED    0.01s explicit 422 refusal with a reason
+[default] C-SILENT-bad_unit                              LIE        0.01s expected a refusal, product returned success (2xx)
+[default] C-SILENT-negative_dim                          LIE        0.01s expected a refusal, product returned success (2xx)
+[default] C-SILENT-zero_dim                              LIE        0.03s expected a refusal, product returned success (2xx)
+[default] C-SILENT-zero_extrude                          LIE        0.00s expected a refusal, product returned success (2xx)
+[default] C-SILENT-huge_dim                              LIE        0.03s expected a refusal, product returned success (2xx)
+[default] C-SILENT-tiny_dim                              LIE        0.01s expected a refusal, product returned success (2xx)
+[default] C-SILENT-bool_disjoint_intersect               LIE        0.03s expected a refusal, product returned success (2xx)
+[default] C-SILENT-bool_subtract_identical               LIE        0.01s expected a refusal, product returned success (2xx)
+[default] C-SILENT-self_intersect_polygon                LIE        0.00s expected a refusal, product returned success (2xx)
+[default] C-SILENT-fillet_too_big                        LIE        0.02s expected a refusal, product returned success (2xx)
+[default] C-SILENT-shell_too_thick                       REFUSED    0.01s explicit 422 refusal with a reason
+[default] C-SILENT-pattern_negative                      LIE        0.02s expected a refusal, product returned success (2xx)
+[default] C-SILENT-pattern_huge                          LIE       13.24s expected a refusal, product returned success (2xx)
+[default] C-SILENT-duplicate_param                       LIE        0.01s expected a refusal, product returned success (2xx)
+[default] C-SILENT-undefined_var                         REFUSED    0.03s explicit 422 refusal with a reason
+[default] C-SILENT-param_over_max                        LIE        0.00s expected a refusal, product returned success (2xx)
+[default] C-SILENT-unicode_names                         REFUSED    0.03s explicit 422 refusal with a reason
+[default] C-SILENT-comments_only                         LIE        0.01s expected a refusal, product returned success (2xx)
+[default] C-SILENT-unused_solid_dropped                  LIE        0.00s product returned success but 2 assertion(s) failed: volume_expect, degraded
+[default] S1-export-igs-empty                            PASS       0.03s all assertions hold
+[default] S2-evaluate-failure-200                        REFUSED    0.03s explicit 422 refusal with a reason
+[default] S3-stale-export-after-failure                  PASS       0.03s all assertions hold
+[default] C-LEAD-1-fillet-default-step                   LIE        0.05s product returned success but 2 assertion(s) failed: volume_expect, representation
+[default] C-LEAD-2-fillet-default-igs                    PASS       0.02s all assertions hold
+[occt] C-LEAD-3-fillet-occt-step                      PASS       0.08s all assertions hold
+[occt] C-LEAD-4-cyl-fillet-occt-fallback              LIE        0.14s product returned success but 1 assertion(s) failed: representation
+[default] C-LEAD-5-mcp-empty-honest                      PASS       0.00s all assertions hold
+[default] C-AUDIT-E1-box-exact                           PASS       0.00s all assertions hold
+[default] C-AUDIT-E2-cylinder-edges                      LIE        0.00s product returned success but 1 assertion(s) failed: edge_count
+[default] C-AUDIT-E3-box-hole-exact                      LIE        0.01s product returned success but 1 assertion(s) failed: edge_count
+[default] C-AUDIT-E45-dfm-false-positive                 LIE        0.00s product returned success but 1 assertion(s) failed: violation_count
+[default] C-AUDIT-S12-health-r40                         LIE        0.02s product returned success but 1 assertion(s) failed: audit_issue_count
+[default] C-AUDIT-A03-chamfer-upper-bound                LIE        0.34s product returned success but 1 assertion(s) failed: volume_upper_bound
+[default] C-AUDIT-A05-tangent-union                      PASS       0.00s all assertions hold
+[default] C-AUDIT-A06-loft-stl                           LIE        0.06s product returned success but 1 assertion(s) failed: roundtrip_rel_tol
+[default] C-AUDIT-A08-step-import                        REFUSED    0.00s product explicitly refused the capability
+[default] C-AUDIT-A09-decompile                          LIE        0.38s product returned success but 1 assertion(s) failed: volume_expect
+[default] C-AUDIT-A11-hlr-xhole                          LIE        0.06s product returned success but 1 assertion(s) failed: drawing_dim_count
+[default] C-AUDIT-S02-empty-export                       LIE        0.00s product returned success but 1 assertion(s) failed: empty_result_not_exportable
+[default] C-AUDIT-S01-r20                                LIE        0.06s expected a refusal, product returned success (2xx)
+[default] C-AUDIT-S09-concave-fillet                     REFUSED    0.02s explicit 422 refusal with a reason
+[default] C-AUDIT-S10-unfold                             LIE        0.03s expected a refusal, product returned success (2xx)
+[default] C-AUDIT-S10-route                              LIE        0.01s expected a refusal, product returned success (2xx)
+[default] C-AUDIT-S11-disjoint-shells                    LIE        0.01s product returned success but 1 assertion(s) failed: shell_count_equals_solids
+[default] C-AUDIT-S11-two-let                            LIE        0.00s product returned success but 1 assertion(s) failed: volume_expect
+[default] C-AUDIT-S13-counterbore-delta                  LIE        0.04s product returned success but 1 assertion(s) failed: volume_expect
+[default] C-AUDIT-S14-thread                             LIE        0.01s expected a refusal, product returned success (2xx)
+[default] C-AUDIT-S16-fillet-truncate                    LIE        0.08s product returned success but 1 assertion(s) failed: degraded
+[default] C-AUDIT-M01-mate                               UNKNOWN    0.02s no product entry point exists to judge this capability (fail-closed)
+[occt] C-AUDIT-M08-tnp                                PASS       0.68s all assertions hold
+[default] C-AUDIT-M10-design-table                       UNKNOWN    0.00s no product entry point exists to judge this capability (fail-closed)
+[default] C-AUDIT-M12-surface                            REFUSED    0.01s explicit 422 refusal with a reason
+[default] C-AUDIT-M14-gear                               LIE        0.41s product returned success but 1 assertion(s) failed: degraded
+[default] C-AUDIT-M15-fea                                LIE        0.01s product returned success but 1 assertion(s) failed: degraded
+[default] C-AUDIT-M16-mechanism                          LIE        0.02s product returned success but 1 assertion(s) failed: mcp_supported
+[default] C-AUDIT-M18-default-build                      LIE        0.03s product returned success but 1 assertion(s) failed: representation
+[default] C-AUDIT-M19-frontend                           REFUSED    0.00s product explicitly refused the capability
+[default] C-AUDIT-M21-nist                               UNKNOWN    0.00s capability/asset is absent from the shipped product or repo; determined absent, classified fail-closed UNKNOWN
+[default] C-AUDIT-M23-linux                              UNKNOWN    0.00s capability/asset is absent from the shipped product or repo; determined absent, classified fail-closed UNKNOWN
+[default] C-AUDIT-D02-errata                             PASS       0.00s all assertions hold
+[default] C-AUDIT-D03-readme                             LIE        0.00s product returned success but 1 assertion(s) failed: repo_check
+[occt] C-AUDIT-R01-occt-bracket                       REFUSED    0.35s product explicitly refused the capability
+[default] C-AUDIT-R03-huge-source                        LIE        0.20s expected a refusal, product returned success (2xx)
+[occt] C-AUDIT-R04-handle-growth                      PASS       1.82s all assertions hold
+wrote .worktrees/WP-D1/docs/evidence/waves/WP-D1/gate_s_fast_after_fix.json
+wrote docs/evidence/gate_s/coverage.json (open registers covered 63/63)
+
+Gate-S fast: total=138 pass=54 refused=20 LIE=59 unknown=5  (S-class LIE=30)  130.1s
+declared-but-unused assertion types: export_bytes_gt, elapsed_lt_s, interference_volume, step_contains, cli_ok

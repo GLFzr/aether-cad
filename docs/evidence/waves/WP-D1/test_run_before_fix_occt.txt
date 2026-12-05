@@ -1,0 +1,51 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-D1\crates\aether-contracts)
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-D1\crates\aether-kernel-occt)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-D1\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-D1\crates\aether-kernel)
+   Compiling aether-render v0.1.0 (G:\newcad\.worktrees\WP-D1\crates\aether-render)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-D1\crates\aether-decompiler)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-D1\crates\aether-assembly)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-D1\crates\aether-lang)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-D1\crates\aether-mcp)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-D1\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 57s
+     Running tests\wp_d1_mass_properties.rs (G:/newcad/target/wt/WP-D1\debug\deps\wp_d1_mass_properties-18e17c7a5455ff30.exe)
+
+running 5 tests
+
+thread 'analytic_backend_inertia_is_none_with_reason' (121740) panicked at crates\aether-app\tests\wp_d1_mass_properties.rs:59:5:
+aether_mass_properties answered a JSON-RPC error instead of a tool result: {"error":{"code":-32000,"message":"Unknown MCP tool 'aether_mass_properties'"},"id":7,"jsonrpc":"2.0"}
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'mass_properties_without_density_are_an_explicit_refusal' (118064) panicked at crates\aether-app\tests\wp_d1_mass_properties.rs:59:5:
+aether_mass_properties answered a JSON-RPC error instead of a tool result: {"error":{"code":-32000,"message":"Unknown MCP tool 'aether_mass_properties'"},"id":7,"jsonrpc":"2.0"}
+
+thread 'occt::occt_workspace_still_reports_analytic_inertia_as_unavailable' (119740) panicked at crates\aether-app\tests\wp_d1_mass_properties.rs:59:5:
+aether_mass_properties answered a JSON-RPC error instead of a tool result: {"error":{"code":-32000,"message":"Unknown MCP tool 'aether_mass_properties'"},"id":7,"jsonrpc":"2.0"}
+
+thread 'box_100x80x50_density7850_mass_3p14kg' (121564) panicked at crates\aether-app\tests\wp_d1_mass_properties.rs:59:5:
+aether_mass_properties answered a JSON-RPC error instead of a tool result: {"error":{"code":-32000,"message":"Unknown MCP tool 'aether_mass_properties'"},"id":7,"jsonrpc":"2.0"}
+test occt::occt_workspace_still_reports_analytic_inertia_as_unavailable ... FAILED
+test analytic_backend_inertia_is_none_with_reason ... FAILED
+test mass_properties_without_density_are_an_explicit_refusal ... FAILED
+test box_100x80x50_density7850_mass_3p14kg ... FAILED
+
+thread 'occt::inertia_world_origin_consistent' (119864) panicked at crates\aether-app\tests\wp_d1_mass_properties.rs:59:5:
+aether_mass_properties answered a JSON-RPC error instead of a tool result: {"error":{"code":-32000,"message":"Unknown MCP tool 'aether_mass_properties'"},"id":7,"jsonrpc":"2.0"}
+test occt::inertia_world_origin_consistent ... FAILED
+
+failures:
+
+failures:
+    analytic_backend_inertia_is_none_with_reason
+    box_100x80x50_density7850_mass_3p14kg
+    mass_properties_without_density_are_an_explicit_refusal
+    occt::inertia_world_origin_consistent
+    occt::occt_workspace_still_reports_analytic_inertia_as_unavailable
+
+test result: FAILED. 0 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+error: test failed, to rerun pass `-p aether-app --test wp_d1_mass_properties`
