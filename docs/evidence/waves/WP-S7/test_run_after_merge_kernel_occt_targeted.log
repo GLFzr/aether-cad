@@ -1,0 +1,51 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.25s
+     Running tests\wp_s7_degenerate_rejection.rs (G:/newcad/target/wt/WP-S7\debug\deps\wp_s7_degenerate_rejection-3292d6c338abc40c.exe)
+
+running 10 tests
+T-WP-S7-K6 pinched profile -> Err: INVALID_ARGUMENT: extrude('pinched'): coincident vertices 2 and 4 at [10.000000, 10.000000]; a pinched profile is not a valid closed loop
+T-WP-S7-K8 box dx=zero -> Err: INVALID_ARGUMENT: create_box: extents must be finite and positive, got (0, 10, 10); a non-positive extent would build a degenerate or negative-volume solid
+T-WP-S7-K8 box dx=negative -> Err: INVALID_ARGUMENT: create_box: extents must be finite and positive, got (-10, 10, 10); a non-positive extent would build a degenerate or negative-volume solid
+Watertight warning on 'test coincident_non_adjacent_vertices_are_rejected ... T-WP-S7-K9 cylinder zero radius -> Err: INVALID_ARGUMENT: create_cylinder: radius must be a finite positive dimension, got 0
+EmptyT-WP-S7-K5 zero-length edge -> Err: INVALID_ARGUMENT: extrude('dup-vertex'): degenerate edge 0 (vertex 0 -> vertex 1) has zero length at [0.000000, 0.000000]; consecutive profile vertices must be distinct
+': tri_boundary=ok
+0, tri_non_manifold=0, tri_misoriented=T-WP-S7-K7 bow-tie profile -> Err: INVALID_ARGUMENT: extrude('bowtie'): self-intersecting profile: edge 0 (vertex 0 -> vertex 1) crosses edge 2 (vertex 2 -> vertex 3) at [10.000000, 10.000000]
+0test degenerate_edge_is_rejected_with_location ... , poly_boundary=0, poly_non_manifold=ok0
+, signed_vol=0.00T-WP-S7-K13 AutoKernel box dx=0 -> Err: create_box: extents must be finite and positive, got (0, 10, 10); a non-positive extent would build a degenerate or negative-volume solid
+, T-WP-S7-K9 cylinder negative radius -> Err: INVALID_ARGUMENT: create_cylinder: radius must be a finite positive dimension, got -10
+0 faces, 0 verts
+test self_intersecting_profile_is_rejected ... Watertight warning on 'zero-gap': tri_boundary=ok0, tri_non_manifold=
+0, tri_misoriented=T-WP-S7-K9 cylinder zero height -> Err: INVALID_ARGUMENT: create_cylinder: height must be a finite positive dimension, got 0; the analytic backend has no reverse-direction convention, so a negative height would build a negative-volume solid
+0, poly_boundary=T-WP-S7-K9 cylinder negative height -> Err: INVALID_ARGUMENT: create_cylinder: height must be a finite positive dimension, got -10; the analytic backend has no reverse-direction convention, so a negative height would build a negative-volume solid
+0T-WP-S7-K10 extrude distance=-10 -> Err: INVALID_ARGUMENT: extrude_polygon: distance must be a finite positive dimension, got -10
+, poly_non_manifold=0T-WP-S7-K11 empty body -> 0 STEP bytes
+, signed_vol=0.00T-WP-S7-K13 AutoKernel box dx=-10 -> Err: create_box: extents must be finite and positive, got (-10, 10, 10); a non-positive extent would build a degenerate or negative-volume solid
+, 0 faces, 0T-WP-S7-K13 AutoKernel cylinder negative height -> Err: create_cylinder: height must be a finite positive dimension, got -10; the analytic backend has no reverse-direction convention, so a negative height would build a negative-volume solid
+ verts
+T-WP-S7-K13 AutoKernel cylinder negative radius -> Err: create_cylinder: radius must be a finite positive dimension, got -10
+Watertight warning on 'T-WP-S7-K13 AutoKernel cylinder zero height -> Err: create_cylinder: height must be a finite positive dimension, got 0; the analytic backend has no reverse-direction convention, so a negative height would build a negative-volume solid
+disjointT-WP-S7-K13 AutoKernel cylinder zero radius -> Err: create_cylinder: radius must be a finite positive dimension, got 0
+': tri_boundary=T-WP-S7-K14 AutoKernel validation refusals recorded 0 fallbacks
+0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'zero-gap': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'Zero': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 2 faces, 4 verts
+Watertight warning on 'consume': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=test construction_rejects_non_positive_dimensions ... 0.00, ok0
+ faces, 0 verts
+Watertight warning on 'zero-gap': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, test occt_routing::validation_error_is_not_masked_by_occt_fallback ... 0ok faces, 
+0 verts
+T-WP-S7-K4 overlap union -> Ok vol=12000.000000
+Watertight warning on 'T-WP-S7-K1 zero-gap intersect -> Err: boolean_intersect('zero-gap') produced an empty solid: the operands do not overlap as bodies (disjoint, or touching with a zero-gap contact so the intersection encloses no volume); an empty intersection is not a body (base volume 8000.000000 mm^3, tool volume 8000.000000 mm^3)
+disjoint': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0T-WP-S7-K12 real body -> 15673 STEP bytes
+, poly_non_manifold=0, signed_vol=0.00, test boolean_intersect_zero_gap_is_error ... 0ok faces, 
+0 verts
+test boolean_union_of_overlapping_bodies_still_succeeds ... Watertight warning on 'consume': tri_boundary=ok0
+, tri_non_manifold=test step_writer_refuses_degenerate_bodies ... 0ok, tri_misoriented=
+0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'disjoint': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+T-WP-S7-K2 disjoint intersect -> Err: boolean_intersect('disjoint') produced an empty solid: the operands do not overlap as bodies (disjoint, or touching with a zero-gap contact so the intersection encloses no volume); an empty intersection is not a body (base volume 8000.000000 mm^3, tool volume 8000.000000 mm^3)
+test boolean_intersect_disjoint_is_error ... ok
+Watertight warning on 'consume': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+T-WP-S7-K3 base-consuming subtract -> Err: boolean_subtract('consume') produced an empty solid: the tool removed the entire base solid, leaving no body; refusing to report an empty result as a successful cut (base volume 1000.000000 mm^3, tool volume 1000.000000 mm^3)
+test boolean_subtract_consuming_the_base_is_error ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

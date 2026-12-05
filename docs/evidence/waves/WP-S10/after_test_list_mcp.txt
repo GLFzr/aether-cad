@@ -1,4 +1,4 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.26s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.22s
      Running unittests src\lib.rs (G:/newcad/target/wt/WP-S10\debug\deps\aether_mcp-1670224ee8edcc48.exe)
 catalog::tests::catalog_rows_are_unique_and_populated: test
 catalog::tests::generated_snippets_are_valid_aether_source: test

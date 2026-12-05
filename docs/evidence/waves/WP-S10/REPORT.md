@@ -2,7 +2,7 @@
 
 > **报数三件套（统计对象：register A09 在本 WP 中分解出的 5 个可判据动作 + 1 个超出范围项）**：
 > `fixed = 5`（lossy 标注 / 重名参数 Err / MCP 产品接线 / 确定性输出 / pocket 生成器可求值）· `resolved = 5` · `not_covered = 1`（重建精度本身，A09 coverage 仍为 partial）。
-> 基线 `0f8e5cc`；合树 `f5fe4b3`（master）→ `1c1e1f0`（merge，**不含** WP-S10）；再合 master `7d0ed2d`（含 WP-S6 参数校验，WP-S10 已以 `dca095a` 在 master）；修复 commits：轮 1 `76e5ea7`、轮 2 `7ddc171`、轮 3 `893dee6`、轮 4（WP-S6 交互，本报告）`b5c3174`。
+> 基线 `0f8e5cc`；合树 `f5fe4b3`（master）→ `1c1e1f0`（merge，**不含** WP-S10）；再合 master `7d0ed2d`（含 WP-S6 参数校验，WP-S10 已以 `dca095a` 在 master）；修复 commits：轮 1 `76e5ea7`、轮 2 `7ddc171`、轮 3 `893dee6`、轮 4 `b5c3174`、轮 5（occt 后端稳健性，本报告）`d5e96a3`（master `92af7b5`）。
 > 写域：轮 1 `crates/aether-decompiler/**` + 新测试 + evidence（Cargo.lock 一行 test-only 边，Lead 已批）；轮 2 按 Lead 裁决扩写 `crates/aether-mcp/src/tools.rs` 的**一个**工具函数 + 新测试 + `aag.rs/recognizer.rs` 确定性排序；轮 3 为审查 follow-up：`codegen.rs`、`honesty.rs`、测试、ledger、evidence（未新增写域）。
 
 ## 1. 做了什么（逐条对应 V3 §4.2 WP-S10 动作 + Lead 裁决 + 审查 follow-up）
@@ -18,6 +18,7 @@
 | 审查 P3（低危） | `assess_reconstruction` 改为 `Result`：source 非有限或 ≤0、reconstructed 非有限或 <0 → `Unverifiable`（不可判定，绝不当 exact）；可判定的 reconstructed=0 → `lossy`（−100%）。`decompile_snapshot_verified` 传播拒绝；MCP 映射 `unsupported`。 |
 | 审查 P4（低危） | 删除“调用方无法绕过”的过度声明，改为准确表述：本库层不能强制真实测量，产品 MCP 路径负责重算。 |
 | 账目 | `docs/evidence/baseline_changes/ledger.jsonl` 追加 4 行（s01b 体积、bracket pin、MCP percent、bracket pin 退役），why 写明“WP-S3 凸性修复改变 decompiler 输入快照 → pocket 被识别 → 支持的 subtract 发射”与“WP-S6 将重名参数变为求值器错误 → 拒绝发射”，附因果证据路径。 |
+| **occt 后端差异（轮 5）** | `--features occt` 把 MCP 验证内核从解析 `HybridGeometryKernel` 换成 `AutoKernel`；后者按内核契约 D16 #11 把解析基体上的 fillet 路由到 OCCT rolling-ball fillet，同一 DSL 的 fillet 少切 1,459.269544 mm³（fillet 步：解析 183,732.389831 vs OCCT 185,191.659375；pocket 步两边都 −640），故重建 184,551.659375 mm³ / +49.6234% vs 默认 183,092.389831 mm³ / +48.4404%。修法：MCP 测试改为**两后端各自实测 pin 表**（(体积, 百分比) 成对匹配、容差远小于后端差），0.1% 阈值与 lossy/degraded/重名拒绝断言全部保持严格；来源命令写进测试注释与 ledger。 |
 | **WP-S6 交互（轮 4）** | master `7d0ed2d` 带来 WP-S6 求值器校验：重名参数现在是 `Err`（不再 last-wins）。W2 合树门禁红在 `decompiler_output_is_byte_identical_across_runs`：测试仍在重算 legacy 重名 bracket DSL。**选择“拒绝发射”而非改名**（Lead 的备选、更诚实）：checked 路径已返回 `DuplicateParameter`，改名会伪造参数身份并作废 WP-S10 判据 `duplicate_param_name_is_error` 与 MCP/Gate-S 拒绝语义。确定性测试改成：bracket 3 次得到逐字节相同的 `DuplicateParameter{name:"hole_diam_1",occurrences:2}` 拒绝（且 legacy DSL 被严格求值器拒绝）；s01b 3 次得到逐字节相同、可求值的 DSL（稳定重建 183,092.389831 mm³ / +48.4404%）。同步订正 `DuplicateParameter` 文档/消息与 MCP reason 的“静默覆盖”旧措辞。 |
 
 ## 2. 完成判据自检
@@ -34,7 +35,9 @@
 | 8 | 交叉套件 | `cargo test -j 1 -p aether-app`：14 个目标共 51 passed / 0 failed（含 `gold_08_step_dumb_solid_aag_decompile_and_recompile`） | `after_fix_app_tests.txt` | 通过 |
 | 9 | **W2 合树判据（轮 4）**：确定性测试在 WP-S6 下复绿 | 合树 `7d0ed2d` 未修时 exit 101（`Duplicate parameter 'hole_diam_1': parameter names must be unique …`）；修复后 `cargo test -j 1 -p aether-decompiler` = 8 passed：bracket 3 次逐字节相同拒绝（无 DSL）、s01b 3 次逐字节相同且可求值（183,092.389831 mm³ / +48.4404%） | `after_fix_determinism_output.txt`、`w2_merged_tree_proven_red_output.txt` | 通过 |
 | 10 | 既有测试一个不少（W2 master 含 WP-S6/S2 新增） | decompiler 8（基线 1）；mcp 32（master 现 30 基线 + 本 WP 2）；0 failed | `after_test_list_*.txt` | 通过 |
-| 11 | fmt / clippy | `cargo fmt --all -- --check` exit 0；`cargo clippy -j 1 -p aether-decompiler -p aether-mcp --all-targets -- -D warnings` exit 0 | `after_fix_fmt_check.txt`、`after_fix_clippy.txt` | 通过 |
+| 11 | **occt 后端判据（轮 5）**：`mcp_decompile_reports_lossy` 在默认与 `--features occt` 两构建都绿 | 默认 32 passed / 0 failed（payload +48.44035521617084% / 183,092.389831 mm³）；occt 28 passed / 0 failed（payload +49.62344365382626% / 184,551.659375 mm³），成对匹配实测 pin；重复参数用例两构建均 refused | `after_fix_mcp_default_tests.txt`、`after_fix_mcp_occt_tests.txt`、`after_fix_*_mcp_decompile_output.txt` | 通过 |
+| 12 | occt 应用套件 | `cargo test -j 1 -p aether-app --features occt`：15 个测试目标共 68 passed / 0 failed | `after_fix_app_occt_tests.txt` | 通过 |
+| 13 | fmt / clippy | `cargo fmt --all -- --check` exit 0；`cargo clippy -j 1 -p aether-decompiler -p aether-mcp --all-targets -- -D warnings` exit 0 | `after_fix_fmt_check.txt`、`after_fix_clippy.txt` | 通过 |
 
 ## 3. proven-red（commit / 用例 / 修复前输出摘要）
 
@@ -46,7 +49,8 @@
 5) **轮 3 合树红（Lead 实测 + 本代理复现）**：合并 master `f5fe4b3` 后（merge commit `1c1e1f0`，产品代码尚未修）运行 `cargo test -j 1 -p aether-decompiler -p aether-mcp` → exit **101**，`decompile_reports_lossy_with_error` FAILED：`Unverifiable { reason: "decompiled DSL does not evaluate: Unsupported AetherScript pipeline operation 'pocket'" }`。日志 `merged_tree_proven_red_output.txt`；诊断 `merged_tree_diagnosis_before_fix.txt`（3 特征含 RectangularPocket + 不可求值 DSL）与 `merged_tree_diagnosis_after_fix.txt`（支持的 subtract DSL + 183,092.389831 mm³）。修复后同一命令 exit 0（8 + 30 passed）。
 6) **审查 P3**：pre-fix `honesty.rs:101-110` 对 `|source|<=EPSILON`（含 source=0/NaN）强制 `volume_error_percent=0.0` 只查有限性 → `lossy=false`（假 exact）；现由 `undecidable_source_or_reconstruction_is_not_reported_as_exact` 钉住 `Unverifiable`。
 7) 独立审查报告原件：`REVIEW.md`（审查方交付，判定“有条件可信，0 阻塞”；本报告据此完成 P3/P4/P6）。
-8) **轮 4 合树红（WP-S6 交互）**：master `7d0ed2d` 合并树未修时 `cargo test -j 1 -p aether-decompiler` → exit **101**，`decompiler_output_is_byte_identical_across_runs` FAILED：重算 legacy 重名 DSL 得到 `Duplicate parameter 'hole_diam_1': parameter names must be unique; a duplicate would silently overwrite the earlier definition`（WP-S6 新校验）。日志 `w2_merged_tree_proven_red_output.txt`；修复后同一套件 8 passed / 0 failed。
+8) **轮 5 occt 特性红（WP-S12 报告，stash 可复现）**：`cargo test -j 1 -p aether-mcp --features occt --test wp_s10_mcp_decompile -- --nocapture` → exit **101**，`mcp_decompile_reports_lossy` 的 payload 为 +49.62344365382626% / 184,551.659375 mm³，与默认构建 pin（+48.4404% / 183,092.39）不符。日志 `occt_feature_proven_red_output.txt`，逐步归因 `occt_backend_diagnosis.txt`；修复后两构建分别匹配各自实测 pin（日志 `after_fix_{default,occt}_mcp_decompile_output.txt`）。
+9) **轮 4 合树红（WP-S6 交互）**：master `7d0ed2d` 合并树未修时 `cargo test -j 1 -p aether-decompiler` → exit **101**，`decompiler_output_is_byte_identical_across_runs` FAILED：重算 legacy 重名 DSL 得到 `Duplicate parameter 'hole_diam_1': parameter names must be unique; a duplicate would silently overwrite the earlier definition`（WP-S6 新校验）。日志 `w2_merged_tree_proven_red_output.txt`；修复后同一套件 8 passed / 0 failed。
 
 ## 4. 影响面
 
@@ -54,7 +58,8 @@
 - 轮 2：`crates/aether-decompiler/src/{aag,recognizer}.rs`、`tests/wp_s10_determinism.rs`；`crates/aether-mcp/src/tools.rs`（**仅** `aether_decompile_step_to_dsl` arm + import）、`crates/aether-mcp/tests/wp_s10_mcp_decompile.rs`。
 - 轮 3：`crates/aether-decompiler/src/codegen.rs`（pocket 生成）、`honesty.rs`（fail-closed Result + 文档）、两个测试文件的合并内核 pin 与新增回归/边界测试、`docs/evidence/baseline_changes/ledger.jsonl`（+3 行）、evidence 全套。
 - 轮 4：`crates/aether-decompiler/tests/wp_s10_determinism.rs`（重写确定性断言）、`honesty.rs`/`codegen.rs`（文档与消息订正）、`crates/aether-mcp/src/tools.rs`（unsupported reason 措辞）、`tests/wp_s10_decompile_honesty.rs`（注释）、`docs/evidence/baseline_changes/ledger.jsonl`（+1 行，bracket pin 退役）。
-- 既有测试：未删、未改、未跳过（decompiler 1→8、mcp 28→32（master 侧 +2）、app 51 passed 全绿；日志 `after_test_list_*.txt`）。
+- 轮 5：`crates/aether-mcp/tests/wp_s10_mcp_decompile.rs`（两后端实测 pin 表 + 成对匹配断言 + 来源注释）、`docs/evidence/baseline_changes/ledger.jsonl`（+1 行 OCCT 后端 pin，含逐步因果）；测试/产品语义未变（0.1% 阈值、lossy/degraded、重名拒绝均保持）。
+- 既有测试：未删、未改、未跳过（decompiler 1→8、mcp 28→32（master 侧 +2）、app 默认 51 / occt 68 passed 全绿；日志 `after_test_list_*.txt`、`after_fix_*_tests.txt`）。
 - 契约/内核/求值器：未改；合并 master 带来的内核修复属他 WP（WP-S3），本 WP 只消费其输出。
 - 同时合入 master `f5fe4b3`（merge commit `1c1e1f0`），解决交互后两套判据在合并树复绿。
 
@@ -65,4 +70,5 @@
 3. **occt 运行时语义未测**：本分支只做默认构建全绿；`--features occt` 的 `AutoKernel` 重算未运行（合并前审查的编译检查通过）。
 4. **Gate-S 记账（Lead 侧）**：MCP 对重名件由“成功”变 `unsupported`，冻结用例 `C-AUDIT-A09-decompile` 的裁决会变化（审查 §④-P2），需在 Gate-S 台账确认 `lie_count` 只降不升，并按“诚实 lossy”口径补录 WP-S10 用例。
 5. **轮 4 决策留痕**：面对 WP-S6 的求值器重名校验，选择“拒绝发射”而非改名 `hole_diam_1__2`——理由是重名来自识别/索引歧义（pattern 与 hole 两套计数器撞名），改名会伪造参数身份、作废判据 `duplicate_param_name_is_error` 并改变 MCP/Gate-S 的拒绝记账；legacy `generate_aether_dsl` 对撞名输入仍会产出不可求值模块，已在文档中明确“必须用 checked API”。若 Lead 后续裁定要唯一化改名路线，需要同时修订 WP-S10 判据与 MCP 语义。
-6. **未做**：审查 P7/P8 建议的跨进程字节比对与更多模型的重复运行回归、MCP `lossy:false` 精确件的 MCP 级测试（低危，未在裁决范围）。
+6. **occt 后端差异是真实测量，不是待修口径**：同一 DSL 在 `AutoKernel` 下重建体积比解析内核大 1,459.27 mm³（+1.18 个百分点损失），根因是 OCCT rolling-ball fillet（契约 D16 #11）。产品按当前后端如实报告；两后端各有实测 pin（`REBUILD_PINS`），阈值未放宽。若后续统一两后端 fillet 几何，需要同步更新两处 pin 与 ledger。
+7. **未做**：审查 P7/P8 建议的跨进程字节比对与更多模型的重复运行回归、MCP `lossy:false` 精确件的 MCP 级测试（低危，未在裁决范围）。

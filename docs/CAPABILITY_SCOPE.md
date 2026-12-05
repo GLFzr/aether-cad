@@ -30,6 +30,7 @@
 4. 无装配入口、无尺寸图纸、无 STEP 导入、无质量/惯量出口（WP-D1~D5 修复前）；
 5. 不支持 NURBS/自由曲面、钣金、齿轮螺纹、B-Rep 网格 FEA、大装配（见 §2 台账）。
 
+
 ### 1.1 当前实测数字（自动生成，禁止手改）
 
 > 本小节由 `tools/docs_gate/gen.py` 从仓库内**已提交的实测台账/JSON** 自动生成，由 `tools/docs_gate/check.py` 校验（验收命令：`python tools/docs_gate/check.py` 必须 PASS）。
@@ -39,8 +40,8 @@
 <!-- AUTO:test-counts -->
 **测试数量（自动生成，禁止手改；单一数据源 `docs/evidence/docs_gate/test_counts.json`，由 Lead 每波门禁更新）**
 
-- 默认构建 **262** / OCCT 构建 **197**
-- 来源：`gates.summary@b29d38f (W1: 260/194) + post-W1 merges; Lead-provided 262/197, not re-measured by cargo --list in this WP`；更新于 `2026-12-06T02:45:00+08:00`
+- 默认构建 **362** / OCCT 构建 **277**
+- 来源：`cargo test --workspace -- --list @ 851f8ee (Lead-measured, W3)`；更新于 `2026-12-06T04:00:51+08:00`
 - 说明：Lead 每波门禁后用 cargo test -- --list 实测覆盖本文件（单一数据源）；docs_gate 只读本文件，不再自带任何测试数。
 <!-- /AUTO:test-counts -->
 
@@ -79,6 +80,22 @@
 - pass **80** / refused **2** / lie **74**（其中 S 类 **30**）/ unknown **12**
 - fixed_ratio **0.4762**、resolved_ratio **0.4881**
 <!-- /AUTO:gate-s-v2-full -->
+
+### 1.1b 空结果 / 零间隙 / 退化几何的判定口径（WP-S7，S02/S15）
+
+- **空结果不是成功**：`boolean_intersect` 的两实体不相交、或只以**零间隙**相切时，交集不包含
+  任何封闭体积。AETHER-CAD 把这种结果作为**显式错误**（`Err` + 原因 + 两个操作数体积）返回，
+  不返回"体积 0 的空实体"，也不导出 STEP/STL/IGES；`boolean_subtract` 把 base 全部吃掉同理。
+  "过盈检查"语义（想要 0 体积而不是失败）目前没有专用 API，不得依赖空交集表达。
+- **判定是体积阈值，不是距离容差**：一个构造结果/布尔结果是否算"实体"，由**封闭体积**阈值
+  决定——默认 `DEFAULT_MIN_SOLID_VOLUME_MM3 = 1e-9 mm³`，可用环境变量
+  `AETHER_MIN_SOLID_VOLUME_MM3`（mm³，正、有限）覆盖。零间隙求交被拒是因为交集封闭体积 ≈ 0，
+  **不是**因为比较了某个间隙距离容差。内核构造/布尔入口与 STEP 写入器共用同一个阈值
+  （`aether_kernel::step_io::min_solid_volume_mm3()`），不存在"内核接受、导出拒绝"的分裂。
+- **负/零尺寸、退化边、自交 profile**：在构造层即返回显式 `Err`（带参数名 / 边号 / 坐标），
+  不会生成实体，也不会进入导出通道。OCCT 路由遵守同一规则：**校验错误不回退到另一后端**
+  （否则 `box(dx = -10)` 会在 OCCT 回退里变成 +1000 mm³ 的"成功"实体）。
+
 
 ---
 
