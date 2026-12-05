@@ -1,17 +1,24 @@
-# WP-I5 — no Node toolchain is required for the packaged app
+# WP-I5 - no Node toolchain is required for the packaged app
 
-## Host toolchain probe (`node`, `npm`, `pnpm`)
+## Git Bash side (PATH has no node/npm/pnpm)
 ```
+node -> NOT FOUND (command -v exit 1)
+npm -> NOT FOUND (command -v exit 1)
+pnpm -> NOT FOUND (command -v exit 1)
 $ node --version
-/g/newcad/target/tmp/wp_i5_collect_evidence.sh: line 15: node: command not found
-$ npm --version
-/g/newcad/target/tmp/wp_i5_collect_evidence.sh: line 17: npm: command not found
-$ pnpm --version
-/g/newcad/target/tmp/wp_i5_collect_evidence.sh: line 19: pnpm: command not found
-$ command -v node npm pnpm
+/g/newcad/target/tmp/wp_i5_refresh_evidence2.sh: line 20: node: command not found
 ```
 
-## Windows side has no node.exe either (PowerShell `Get-Command node`)
+## Windows side: where.exe (printed exit code; 1 = not found)
 ```
-/g/newcad/target/tmp/wp_i5_collect_evidence.sh: line 26: pwsh: command not found
+where.exe node -> exit 1
+where.exe npm -> exit 1
+where.exe pnpm -> exit 1
+```
+
+## Windows side: Windows PowerShell Get-Command (exit code of the probe)
+```
+node -> NOT FOUND on PATH
+npm -> NOT FOUND on PATH
+pnpm -> NOT FOUND on PATH
 ```

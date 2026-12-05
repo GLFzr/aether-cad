@@ -248,9 +248,10 @@ fn main() {
         if port != 7878 {
             eprintln!(
                 "note: the prebuilt UI bundle's API base is baked in as http://127.0.0.1:7878 \
-                 (Vite build-time VITE_BACKEND_URL). At port {port} the workbench loads but its kernel \
-                 calls target 7878; prefer `--serve 7878`, or rebuild the bundle with \
-                 VITE_BACKEND_URL=http://127.0.0.1:{port}. See apps/desktop-shell/README.md."
+                 (Vite build-time VITE_BACKEND_URL). The packaged workbench MUST be served on \
+                 127.0.0.1:7878: at port {port} the UI loads but its kernel calls keep targeting 7878. \
+                 Use `--serve 7878`, or rebuild the bundle with VITE_BACKEND_URL=http://127.0.0.1:{port} \
+                 (and regenerate the integrity manifest). See apps/desktop-shell/README.md."
             );
         }
         // WP-I5 desktop-shell substitute: `--open` launches the host browser once the listener is

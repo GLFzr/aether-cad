@@ -17,14 +17,22 @@ Nothing here needs Node, Vite, npm, a package manager or an internet connection.
    cargo build -p aether-app --release
    ```
 
-2. Double-click **`aether-workbench.bat`** (or run `aether-workbench.bat 7879` for another port).
+2. Double-click **`aether-workbench.bat`** (no arguments).
 
    The launcher:
    * locates `target\release\aether-app.exe` (falls back to `target\debug\aether-app.exe`);
-   * runs `aether-app --serve <port> --ui --open`;
-   * the binary serves the embedded UI at `http://127.0.0.1:<port>/` and opens it in an
+   * runs `aether-app --serve 7878 --ui --open`;
+   * the binary serves the embedded UI at `http://127.0.0.1:7878/` and opens it in a
      **Edge/Chrome `--app=` window** (no address bar, own taskbar entry → looks like a desktop app);
      if no Chromium-family browser is installed it falls back to the default browser.
+
+> **The port must be 7878.** The Workbench bundle's kernel base URL is baked in at Vite build time
+> (`apps/workbench-ui/src/config/runtime.ts`: `VITE_BACKEND_URL`, default `http://127.0.0.1:7878`).
+> Serving the UI on another port still loads the UI, but its kernel calls keep targeting 7878, so the
+> workbench shows "Cannot reach AETHER kernel". If 7878 is busy, free it (or rebuild the UI with
+> `VITE_BACKEND_URL=http://127.0.0.1:<port>` and rebuild `aether-app`); do **not** just pass another
+> port. `aether-app` prints this warning explicitly when started on a non-7878 port, and the
+> launcher's error message repeats it.
 
 You can also run it headless and open the URL yourself:
 

@@ -1,0 +1,35 @@
+# WP-I5 — HTTP evidence on the standard checkout (dist pinned with .gitattributes -text)
+
+$ env -i SystemRoot='C:\Windows' PATH='' aether-app --serve 7878 --ui
+
+## GET /
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+Content-Length: 539
+Vary: Origin
+Connection: close
+
+
+## HEAD / (Content-Length must equal GET)
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+Content-Length: 539
+Vary: Origin
+Connection: close
+
+
+## assets
+GET /assets/index-B52g5LG4.js -> 200 737977B text/javascript; charset=utf-8
+GET /assets/index-BQiYSRel.css -> 200 13826B text/css; charset=utf-8
+
+## served bytes vs committed dist bytes (sha256)
+62b87f1c00e7490fcef2e2500ba1c98d1d4248762cc827a689dca6fe99fea6af */tmp/wp_i5_index-B52g5LG4.js
+74982d1b41cdbb2d1b75154d5af3a702f2c6369853af2b9b84ab73c641f160fa */tmp/wp_i5_index-BQiYSRel.css
+bd1967282be6b231d124993f6ff7abdf894fb6da665ab9420d52c7060058d4b3 */tmp/wp_i5_root_7878.html
+62b87f1c00e7490fcef2e2500ba1c98d1d4248762cc827a689dca6fe99fea6af *apps/workbench-ui/dist/assets/index-B52g5LG4.js
+74982d1b41cdbb2d1b75154d5af3a702f2c6369853af2b9b84ab73c641f160fa *apps/workbench-ui/dist/assets/index-BQiYSRel.css
+bd1967282be6b231d124993f6ff7abdf894fb6da665ab9420d52c7060058d4b3 *apps/workbench-ui/dist/index.html
+
+## API still served / unknown route stays 404
+{"kernel":"AETHER-KERNEL-L6","status":"ok"}
+GET /definitely-not-a-route -> 404

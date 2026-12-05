@@ -1,5 +1,5 @@
 frozen ledger: G:\newcad\.worktrees\WP-I5\docs\evidence\waves\W0\test_names_default.txt
 frozen names : 241
-listed names : 319
+listed names : 348
 missing      : 0
 RESULT: PASS - every frozen test name is still present (additions allowed)

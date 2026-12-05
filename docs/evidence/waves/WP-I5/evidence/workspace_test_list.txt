@@ -1,4 +1,4 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.52s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.41s
      Running unittests src\lib.rs (G:/newcad/target/wt/WP-I5\debug\deps\aether_app-efc32b49b21ffd73.exe)
 chassis::watertight_regression::non_watertight_part_is_reported_as_error_not_warning: test
 chassis::watertight_regression::rear_upright_lh_boolean_chain_stays_watertight: test
@@ -13,12 +13,18 @@ server::tests::test_evaluate_include_mesh_false_strips_mesh_payload_but_keeps_me
 server::tests::test_fragmented_large_content_length_body_not_truncated: test
 server::tests::test_invalid_json_returns_400_and_cors_restricts_origins: test
 server::tests::test_snapshot_binary_endpoint_rejects_invalid_and_out_of_range_indices: test
+sha256::tests::hex_is_64_lowercase_chars_and_length_sensitive: test
+sha256::tests::matches_nist_test_vectors: test
+sha256::tests::message_length_boundaries_are_handled: test
 ui::tests::api_paths_are_never_swallowed_by_the_ui_handler: test
+ui::tests::embedded_asset_fingerprints_match_the_compiled_bytes: test
+ui::tests::head_returns_the_same_bytes_as_get_so_content_length_is_honest: test
 ui::tests::index_aliases_serve_the_entry_document: test
+ui::tests::integrity_check_rejects_a_same_length_corruption: test
 ui::tests::query_string_does_not_break_asset_lookup: test
 ui::tests::real_bundle_is_embedded_and_served_at_root: test
 
-17 tests, 0 benchmarks
+23 tests, 0 benchmarks
      Running unittests src\main.rs (G:/newcad/target/wt/WP-I5\debug\deps\aether_app-1f9244e9a4256427.exe)
 tests::non_watertight_build_fails_for_all_82_parts: test
 
@@ -84,13 +90,24 @@ turbofan_module_sweeps_stay_watertight_with_monotone_volume: test
 turbofan_spec_validation_rejects_invalid_and_accepts_boundary_values: test
 
 9 tests, 0 benchmarks
+     Running tests\wp_d1_mass_properties.rs (G:/newcad/target/wt/WP-I5\debug\deps\wp_d1_mass_properties-4fbedfd6faffa464.exe)
+analytic_backend_inertia_is_none_with_reason: test
+box_100x80x50_density7850_mass_3p14kg: test
+default_material_density_is_disclosed_as_an_assumption: test
+density_argument_and_null_reset_are_honoured: test
+
+4 tests, 0 benchmarks
      Running tests\wp_i5_offline_ui.rs (G:/newcad/target/wt/WP-I5\debug\deps\wp_i5_offline_ui-123a92d41c169b1b.exe)
+asset_integrity_check_goes_red_on_a_corrupted_byte: test
+committed_dist_assets_match_the_build_time_fingerprints: test
+committed_prebuilt_integrity_manifest_binds_the_embedded_bundle: test
+integrity_manifest_check_goes_red_on_tampered_entries: test
 packaged_app_runs_offline: test
 packaged_ui_has_no_external_cdn_dependency: test
 ui_handler_stays_out_of_the_api_namespace: test
 ui_is_served_from_embedded_bytes_only: test
 
-4 tests, 0 benchmarks
+8 tests, 0 benchmarks
      Running tests\wp_s1_status_honesty.rs (G:/newcad/target/wt/WP-I5\debug\deps\wp_s1_status_honesty-f96f7697023d7a33.exe)
 evaluate_failure_is_not_200: test
 export_igs_empty_payload_is_error: test
@@ -146,6 +163,12 @@ representation_honesty_requires_reason_when_degraded: test
 schema_must_match_step_file_schema: test
 
 13 tests, 0 benchmarks
+     Running tests\contract_v3_2.rs (G:/newcad/target/wt/WP-I5\debug\deps\contract_v3_2-42e7b55e28f397b2.exe)
+default_rotate_solid_is_explicit_unsupported_err: test
+default_scale_solid_is_explicit_unsupported_err: test
+transform_op_kind_is_a_distinct_step_kind_and_round_trips: test
+
+3 tests, 0 benchmarks
      Running unittests src\lib.rs (G:/newcad/target/wt/WP-I5\debug\deps\aether_decompiler-68e94091ad340b53.exe)
 codegen::tests::test_aag_decompile_flange_with_circular_holes: test
 
@@ -249,6 +272,8 @@ normal_parallel_degenerate_normal_errs: test
      Running tests\wp_k3_diagnostics.rs (G:/newcad/target/wt/WP-I5\debug\deps\wp_k3_diagnostics-cf2f08aeb2ea37a5.exe)
 0 tests, 0 benchmarks
      Running tests\wp_k3_lifecycle_budget.rs (G:/newcad/target/wt/WP-I5\debug\deps\wp_k3_lifecycle_budget-5b41ca85d36b63de.exe)
+0 tests, 0 benchmarks
+     Running tests\wp_k6_transforms_auto.rs (G:/newcad/target/wt/WP-I5\debug\deps\wp_k6_transforms_auto-93be9cfd2f60c98a.exe)
 0 tests, 0 benchmarks
      Running tests\wp_s2_honest_failures.rs (G:/newcad/target/wt/WP-I5\debug\deps\wp_s2_honest_failures-c9286b03a628d38e.exe)
 concave_fillet_noop_is_error: test
@@ -391,6 +416,12 @@ closed_circular_edges_are_false_not_error: test
 degenerate_edge_still_errs: test
 
 2 tests, 0 benchmarks
+     Running tests\wp_k6_transforms.rs (G:/newcad/target/wt/WP-I5\debug\deps\wp_k6_transforms-f4dffd029a154950.exe)
+occt_invalid_transform_arguments_are_errors: test
+occt_rotate_preserves_volume: test
+occt_scale_sets_bbox_and_volume: test
+
+3 tests, 0 benchmarks
      Running tests\wp_s3_box_hole_convexity.rs (G:/newcad/target/wt/WP-I5\debug\deps\wp_s3_box_hole_convexity-a714f1b7c11757e6.exe)
 box_with_hole_occt_edge_convexity_matches_analytic: test
 
@@ -409,6 +440,21 @@ rewriter::tests::test_undefined_entity_still_errors: test
 rewriter::tests::test_upstream_parameter_change_invalidates_downstream_hashes: test
 
 11 tests, 0 benchmarks
+     Running tests\wp_k6_transforms.rs (G:/newcad/target/wt/WP-I5\debug\deps\wp_k6_transforms-89a198208c81b138.exe)
+non_positive_or_non_finite_scale_is_error: test
+rotate_preserves_volume: test
+scale_sets_bbox: test
+transform_without_a_solid_is_error: test
+translate_positional_arguments_match_named_arguments: test
+translate_then_measure_is_exact: test
+unknown_rotation_axis_is_error: test
+
+7 tests, 0 benchmarks
+     Running tests\wp_k6_transforms_contract.rs (G:/newcad/target/wt/WP-I5\debug\deps\wp_k6_transforms_contract-fd655cb3b49004ee.exe)
+non_finite_kernel_arguments_are_errors: test
+transform_steps_are_classified_as_transform: test
+
+2 tests, 0 benchmarks
      Running tests\wp_s2_fake_features.rs (G:/newcad/target/wt/WP-I5\debug\deps\wp_s2_fake_features-74bbbe9dd9dc5eae.exe)
 fake_feature_is_rejected: test
 
