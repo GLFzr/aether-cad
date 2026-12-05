@@ -1,0 +1,30 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.25s
+     Running unittests src\lib.rs (G:/newcad/target/wt/WP-I5\debug\deps\aether_app-17e755648edc209f.exe)
+
+running 23 tests
+test pose_export::tests::pose_euler_roundtrip_matches_step_writer_convention ... ok
+test server::tests::test_invalid_json_returns_400_and_cors_restricts_origins ... ok
+test ui::tests::real_bundle_is_embedded_and_served_at_root ... ok
+test server::tests::test_anchor_channel_duplicate_id_returns_409_and_never_overwrites ... ok
+test server::tests::test_anchor_channel_delete_removes_one_and_404s_when_absent ... ok
+test pose_export::tests::exported_step_transform_carries_solved_pose_not_raw_placement ... ok
+test server::tests::test_anchor_channel_post_get_round_trip_feeds_the_mcp_tool ... ok
+test pose_export::tests::pose_export_rejects_mismatched_instance_lists ... ok
+test sha256::tests::hex_is_64_lowercase_chars_and_length_sensitive ... ok
+test sha256::tests::matches_nist_test_vectors ... ok
+test ui::tests::api_paths_are_never_swallowed_by_the_ui_handler ... ok
+test chassis::watertight_regression::non_watertight_part_is_reported_as_error_not_warning ... ok
+test ui::tests::head_returns_the_same_bytes_as_get_so_content_length_is_honest ... ok
+test ui::tests::index_aliases_serve_the_entry_document ... ok
+test server::tests::test_anchor_channel_rejects_malformed_bodies_with_400_and_appends_nothing ... ok
+test sha256::tests::message_length_boundaries_are_handled ... ok
+test ui::tests::integrity_check_rejects_a_same_length_corruption ... ok
+test ui::tests::query_string_does_not_break_asset_lookup ... ok
+test ui::tests::embedded_asset_fingerprints_match_the_compiled_bytes ... ok
+test server::tests::test_fragmented_large_content_length_body_not_truncated ... ok
+test server::tests::test_snapshot_binary_endpoint_rejects_invalid_and_out_of_range_indices ... ok
+test server::tests::test_evaluate_include_mesh_false_strips_mesh_payload_but_keeps_metadata ... ok
+test chassis::watertight_regression::rear_upright_lh_boolean_chain_stays_watertight ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.72s
+

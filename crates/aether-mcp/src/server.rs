@@ -422,8 +422,22 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
                     assert!(!bundle["three_mf_base64"].as_str().unwrap().is_empty());
                     assert!(bundle["sheetmetal_dxf"].is_null());
                     assert!(result["unavailable"]["sheetmetal_dxf"].is_string());
-                    assert!(bundle["igs"].is_null(), "box+hole has no NURBS faces");
-                    assert!(result["unavailable"]["igs"].is_string());
+                    // M26/WP-S12: this part is plane + cylinder only, so the analytic IGES writer now
+                    // produces exact Type 190/192 entity records. The pre-WP-S12 behaviour (null
+                    // payload + "no NURBS faces") was the register-M26 capability gap, so asserting
+                    // emptiness here would pin a defect.
+                    let igs = bundle["igs"].as_str().expect("IGES string");
+                    assert!(!igs.is_empty(), "M26: a plane/cylinder part must produce IGES bytes");
+                    assert!(
+                        result["bundle_info"]["igs_entity_count"].as_u64().unwrap_or(0) > 0,
+                        "M26: the bundle must report the IGES entity count it wrote: {}",
+                        result["bundle_info"]
+                    );
+                    assert!(
+                        result["unavailable"].get("igs").is_none(),
+                        "M26: IGES must not be reported unavailable for a plane/cylinder part: {}",
+                        result["unavailable"]
+                    );
                 }
                 "aether_play_constructive_animation" => {
                     assert!(!flag(&result["is_playing"]));
