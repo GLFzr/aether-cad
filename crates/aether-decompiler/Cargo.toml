@@ -12,3 +12,10 @@ aether-contracts = { path = "../aether-contracts" }
 aether-kernel = { path = "../aether-kernel" }
 nalgebra.workspace = true
 serde.workspace = true
+
+[dev-dependencies]
+# Test-only: the honest decompiler must prove a round trip by re-evaluating the DSL it emits,
+# which needs the DSL parser/evaluator. The library itself stays evaluator-free: callers inject
+# the reconstruction through `Decompilation::assess_reconstruction`. This edge is test-only and
+# adds no runtime dependency to `aether-decompiler`.
+aether-lang = { path = "../aether-lang" }

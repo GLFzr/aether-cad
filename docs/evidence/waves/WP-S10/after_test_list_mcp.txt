@@ -1,0 +1,39 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.22s
+     Running unittests src\lib.rs (G:/newcad/target/wt/WP-S10\debug\deps\aether_mcp-1670224ee8edcc48.exe)
+catalog::tests::catalog_rows_are_unique_and_populated: test
+catalog::tests::generated_snippets_are_valid_aether_source: test
+catalog::tests::search_matches_real_rows_and_rejects_unknown_queries: test
+honesty::tests::generated_content_excludes_itself: test
+honesty::tests::mock_results_are_always_marked_degraded: test
+honesty::tests::tool_ok_marks_source_and_content: test
+honesty::tests::unsupported_shape_is_explicit: test
+section::tests::box_mid_section_is_exact: test
+section::tests::box_with_bore_section_has_hole: test
+section::tests::plane_missing_solid_errors_instead_of_faking: test
+server::tests::test_ai_mistake_noop_boolean_and_auto_heal: test
+server::tests::test_dispatch_17_real_tools_structure: test
+server::tests::test_former_stub_tools_are_unsupported_on_empty_workspace: test
+server::tests::test_former_stub_tools_compute_real_geometry_when_inputs_exist: test
+server::tests::test_loft_nurbs_continuity_and_curvature_are_real: test
+server::tests::test_mcp_tool_list_is_stable_and_structurally_valid: test
+server::tests::test_mock_derived_results_are_always_marked: test
+surfaces::tests::box_continuity_reports_real_right_angles: test
+surfaces::tests::curve_fit_interpolates_when_enough_control_points: test
+surfaces::tests::curve_fit_recovers_a_circle_with_small_residual: test
+surfaces::tests::loft_nurbs_patches_yield_real_seams_and_curvature: test
+surfaces::tests::nurbs_patch_roundtrip_expands_knots: test
+surfaces::tests::surface_fit_interpolates_coarse_grid: test
+tools::tests::fresh_workspace_stub_tools_are_unsupported_not_fabricated: test
+tools::tests::joint_kind_parser_accepts_aliases_and_rejects_garbage: test
+tools::tests::spatial_anchors_report_an_honest_list_instead_of_unsupported: test
+tools::tests::tool_count_and_names_are_stable: test
+tools::tests::voxel_grid_follows_the_part_extents: test
+
+28 tests, 0 benchmarks
+     Running tests\wp_s10_mcp_decompile.rs (G:/newcad/target/wt/WP-S10\debug\deps\wp_s10_mcp_decompile-34e7d3203388a978.exe)
+mcp_decompile_duplicate_params_is_refused: test
+mcp_decompile_reports_lossy: test
+
+2 tests, 0 benchmarks
+   Doc-tests aether_mcp
+0 tests, 0 benchmarks
