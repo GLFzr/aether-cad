@@ -1,0 +1,21 @@
+### product diff of the whole WP branch (vs the WP0.1 prerequisite 7c222b7)
+ crates/aether-kernel-occt/src/boolean.rs           |   8 +
+ crates/aether-kernel-occt/src/budget.rs            | 458 ++++++++++++++++
+ crates/aether-kernel-occt/src/features.rs          |  20 +
+ crates/aether-kernel-occt/src/io.rs                |  27 +
+ crates/aether-kernel-occt/src/lib.rs               | 134 ++++-
+ .../aether-kernel-occt/tests/handle_lifecycle.rs   | 186 +++++++
+ crates/aether-kernel-occt/tests/request_budget.rs  | 274 ++++++++++
+ crates/aether-kernel/src/auto_kernel.rs            | 587 ++++++++++++++++-----
+ crates/aether-kernel/tests/wp_k3_diagnostics.rs    | 190 +++++++
+ .../aether-kernel/tests/wp_k3_lifecycle_budget.rs  | 354 +++++++++++++
+ 10 files changed, 2090 insertions(+), 148 deletions(-)
+
+### review-fix commit d372d49 (C1 + io/doc/feature-gate fixes)
+ crates/aether-kernel-occt/src/budget.rs            | 29 +++++++++++----
+ crates/aether-kernel-occt/src/io.rs                | 32 ++++++++++++-----
+ crates/aether-kernel-occt/src/lib.rs               |  8 ++---
+ .../aether-kernel-occt/tests/handle_lifecycle.rs   | 14 ++++++--
+ crates/aether-kernel-occt/tests/request_budget.rs  |  2 ++
+ .../aether-kernel/tests/wp_k3_lifecycle_budget.rs  | 42 ++++++++++++++++------
+ 6 files changed, 95 insertions(+), 32 deletions(-)
