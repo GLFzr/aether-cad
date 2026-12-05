@@ -12,8 +12,8 @@
   "baseline_commit_short": "bd767e2",
   "baseline_subject": "feat(gate-s): acceptance instrument (fast/full, 35 assertion types, 164 cases) + baseline (lie_count=78 of 138, pass 48/refused 4/unknown 8)",
   "branch": "task/WP-S2",
-  "fix_commit": "c8961cb8b3b8cbeffdc7e9474da334c649fad7d3",
-  "fix_commit_short": "c8961cb",
+  "fix_commit": "69a5eae5ad2a509f8931ce1c756f3cd406467bd2",
+  "fix_commit_short": "69a5eae",
   "baseline_worktree": "G:/newcad/.worktrees/WP-S2-red (detached HEAD bd767e2)",
   "reproduction_state": "Product code in the scratch worktree was NOT modified: only the three new WP-S2 test files were copied in. The 'fixed' column comes from task/WP-S2 with the S05/S06/S09/S10/S16 hunks applied.",
   "environment": {

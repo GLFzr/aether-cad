@@ -2,7 +2,7 @@
 
 - 基线：`bd767e2abfed607135acb88d99cb68ec6b4c1922`（master，含 WP0.1 契约 v3 / WP-S1 / WP-S5 / WP0.2 baseline）
 - 分支：`task/WP-S2`，worktree `G:/newcad/.worktrees/WP-S2`
-- 提交：`c8961cb8b3b8cbeffdc7e9474da334c649fad7d3`（fix commit；基线 `bd767e2`）
+- 提交：`69a5eae5ad2a509f8931ce1c756f3cd406467bd2`（fix commit；基线 `bd767e2`）
 - 报数（V3 §1 口径）：`fixed = 2`（S05、S06：说谎的通道被修掉，结果自述真实表示/半径/schema；剩下的能力差距已被如实标注）、`resolved = 5`（S05/S06 修好 + S09/S10/S16 显式拒绝）、`not_covered = 0`
 
 ## 1. 做了什么（逐条对应 V3 §4.2 WP-S2 的动作）
