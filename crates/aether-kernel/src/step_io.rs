@@ -6,6 +6,48 @@ use nalgebra::{Point2, Point3, Vector2, Vector3};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
 
+/// S02/S15: is `solid` a body that may be written to STEP at all?
+///
+/// A failed boolean used to leave an **empty** `BRepSolid` behind (0 faces, 0 vertices, volume 0)
+/// and this writer happily compiled it into a small but perfectly legal-looking Part 21 file
+/// (`FACETED_BREP` with an empty shell, 1,741–1,801 B depending on the name). The HTTP layer then
+/// answered `200` and a caller could not tell "the parts do not interfere" from "the boolean is
+/// broken". A STEP file is a *claim about a body*, so a non-body must not get one:
+///
+/// 1. no vertices / no faces / no triangulable face → there is nothing to export;
+/// 2. non-finite volume → the geometry is corrupt;
+/// 3. zero or negative volume → no enclosed material (zero-size or inverted body).
+///
+/// It is deliberately a *precondition*, not a tolerance: every real part built by this kernel has
+/// positive finite enclosed volume, so no legitimate export changes behaviour.
+pub fn validate_step_exportable_solid(solid: &crate::brep::BRepSolid) -> Result<(), String> {
+    let triangles: usize = solid.faces.iter().map(|face| face.triangles.len()).sum();
+    if solid.vertices.is_empty() || solid.faces.is_empty() || triangles == 0 {
+        return Err(format!(
+            "STEP export refused: '{}' has no solid body (vertices={}, faces={}, triangles={}); \
+             an empty result of a failed boolean/construction is not an exportable part",
+            solid.name,
+            solid.vertices.len(),
+            solid.faces.len(),
+            triangles
+        ));
+    }
+    if !solid.volume_mm3.is_finite() {
+        return Err(format!(
+            "STEP export refused: '{}' has a non-finite volume ({} mm^3); the geometry is corrupt",
+            solid.name, solid.volume_mm3
+        ));
+    }
+    if solid.volume_mm3 <= 0.0 {
+        return Err(format!(
+            "STEP export refused: '{}' has zero or negative enclosed volume ({} mm^3); a body with \
+             no enclosed material is not a deliverable",
+            solid.name, solid.volume_mm3
+        ));
+    }
+    Ok(())
+}
+
 /// ISO 10303-21 (.stp / .step) Industrial Part 21 Physical File Compiler (AP214 & AP242).
 pub struct StepPart21Writer {
     next_id: u32,
@@ -456,6 +498,11 @@ impl StepPart21Writer {
     }
 
     pub fn compile_solid_to_stp_string(&mut self, solid: &ExactManifoldSolidBRep) -> String {
+        // S02/S15 fail-closed: an empty exact body compiles to a legal-looking header with no
+        // geometry. Emit no bytes at all instead, so no caller can mistake it for an export.
+        if solid.faces.is_empty() || solid.vertices.is_empty() {
+            return String::new();
+        }
         let (prod_ctx, pd_ctx, geom_ctx, len_unit) = self.init_step_contexts();
         let (_pd, pds, _shape_rep, _brep_id) =
             self.write_exact_shape_into_context(solid, prod_ctx, pd_ctx, geom_ctx, None);
@@ -557,6 +604,13 @@ impl StepPart21Writer {
         solid: &crate::brep::BRepSolid,
         rgb: Option<[f64; 3]>,
     ) -> String {
+        // S02/S15 fail-closed: a degenerate solid receives no STEP bytes. The caller that can
+        // report a reason (the kernel's `write_step`) checks the same precondition and returns the
+        // detailed error; direct callers get the empty payload, which every export surface already
+        // treats as a failed export rather than a success.
+        if validate_step_exportable_solid(solid).is_err() {
+            return String::new();
+        }
         if let Some(mut exact) = Self::try_extract_exact_brep(solid) {
             if let Some(col) = rgb {
                 for f in exact.faces.values_mut() {
@@ -764,6 +818,14 @@ impl StepPart21Writer {
         assembly_name: &str,
         instances: &[StepAssemblyInstance<'_>],
     ) -> String {
+        // S02/S15: an assembly is only as valid as its parts — never write a file whose part has
+        // no body (an empty part would be silently skipped/truncated by CAD readers).
+        if instances
+            .iter()
+            .any(|inst| validate_step_exportable_solid(inst.solid).is_err())
+        {
+            return String::new();
+        }
         let (prod_ctx, pd_ctx, geom_ctx, _len_unit) = self.init_step_contexts();
 
         // Root assembly product
