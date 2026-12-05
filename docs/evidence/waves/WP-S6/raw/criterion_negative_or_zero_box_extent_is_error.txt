@@ -1,0 +1,50 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.19s
+     Running unittests src\lib.rs (G:/newcad/target/wt/WP-S6-occt\debug\deps\aether_kernel_occt-c5bbf4f995b2bf30.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+     Running tests\boolean_step.rs (G:/newcad/target/wt/WP-S6-occt\debug\deps\boolean_step-108709356d6fc371.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+     Running tests\fatal_defects.rs (G:/newcad/target/wt/WP-S6-occt\debug\deps\fatal_defects-f1c17222e81de2ca.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+     Running tests\mesh_metadata.rs (G:/newcad/target/wt/WP-S6-occt\debug\deps\mesh_metadata-fcb3d8a4bdc1c524.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+     Running tests\primitives.rs (G:/newcad/target/wt/WP-S6-occt\debug\deps\primitives-88b234c23b9acebc.exe)
+
+running 1 test
+test negative_or_zero_box_extent_is_error ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests\selector.rs (G:/newcad/target/wt/WP-S6-occt\debug\deps\selector-98b005cd7c691ed1.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 23 filtered out; finished in 0.00s
+
+     Running tests\send_sync.rs (G:/newcad/target/wt/WP-S6-occt\debug\deps\send_sync-6bc0948dbd52816a.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests\watertight.rs (G:/newcad/target/wt/WP-S6-occt\debug\deps\watertight-3ca31ed0df5b9189.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+

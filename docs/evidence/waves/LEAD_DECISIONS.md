@@ -48,6 +48,31 @@ WP-S3 修复凸性标签后，`crates/aether-app/tests/fixtures/spec_baseline_vo
 批准 WP0.3 在 `tools/gate_s/model.py` **新增**一类断言 `bundle_schema_matches_file`（bundle 报告 schema == STEP 文件 FILE_SCHEMA 实测），并新增 `tools/gate_s/cases/wp03_schema.json`。
 约束：只新增不改既有断言/既有 case/baseline 口径；必须带负向对照（旧行为自称 AP242 实写 AP214 时该断言必须判 FAIL）；记录 `docs/evidence/gate_s/case_change_records/WP0.3.json`。
 
+## D-012 WP-K3 扩范围追认 + 未接线项记账（2026-12-06）
+- 追认 WP-K3 超出 V3 §4.3 scope 列的改动（kernel-occt 的 budget/lib/features/boolean/io 与 kernel/auto_kernel.rs、新增测试）；理由：R03 预算需贯穿 OCCT 特征路径、R04 句柄释放需在桥层落地，最小闭环无法只改 auto_kernel.rs 一个文件。
+- **R02/R03 端到端接线（evaluator/server 调预算 API、失败返回部分结果）未做**：属合法推迟，但**不得据此关闭 register R02/R03**；后续由 WP-K5 的 server 面或独立小 WP 接线。记录在案，最终报告必须列出该缺口。
+- 审查 C1（命名判据测试未绑定 AutoKernel 集成路径）要求合并前修正：命名测试必须在"回退真修复"时变红。
+
+## D-013 Gate-S 仪器返工（2026-12-06）
+独立审查 rev-02 判定 WP0.2「有条件可信」并抓出 2 阻塞 + 4 高危：
+1) 冻结后删除 3 条 LIE 用例（C-AUDIT-M06/M09/D04-fast）无 case_change_record，lie 81→78；
+2) `status_on_failure` 断言不解析 "4xx|5xx" → 37 条用例该断言恒为 0 通过；
+3) must_fail 忽略 no_stale_state 等断言；4) refused 把 5xx/M 类兜成 resolved；5) inertia/min_distance 只验存在；6) gates.sh 未把 Gate-S 纳入硬门。
+**处置**：派 gate-fix 返工（恢复 3 条用例、修断言、M 类 refused 不计 resolved、重跑 v2 baseline/full、打 `gate-s/baseline-v2` tag）。**在 gate-fix 交付前，Gate-S 的所有数字只能作参考，不作为结算依据。**
+
+## D-014 WP-S10 扩范围追认（2026-12-06）
+- 批准 WP-S10 在 `crates/aether-mcp/src/tools.rs` 仅改 `aether_decompile_step_to_dsl` 一个 arm（加 MCP 层 lossy/unsupported 语义）+ 新增 MCP 测试；理由：诚实若只停在库层，产品出口仍是"成功但错"。
+- 批准新增确定性排序（aag.rs/recognizer.rs）与 `decompiler_output_is_byte_identical_across_runs`；理由：同输入体积在 718036.47/722196.91 间波动属不可复现，必须钉死。
+- Cargo.lock 仅 +1 行 test-only dev-dep：接受。
+
+## D-015 WP0.3 vendor cadrum 追认（2026-12-06）
+批准 WP0.3 的 B 路线落地方式：`vendor/cadrum`（版本 0.9.2）+ 根 `Cargo.toml` 的 `[patch.crates-io]` + `Cargo.lock` 去 source/checksum（-2 行）。补丁仅 `vendor/cadrum/src/ffi.cpp` 一处（`DESTEP_Parameters.WriteSchema=AP242DIS` + legacy `write.step.schema`）。
+依据：B 路线实测两构建都写 `AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF`，导出→回读体积 rel 1.5e-16/2.9e-16；这是"真 AP242"而非声明。
+约束：vendor 必须与 crates.io 0.9.2 只差该补丁（审查已逐行比对）；`ap242` 请求旗标保留但**不得**在文件为 AP214 时声称 AP242（schema 字段用实测值）。
+
+## D-016 WP-S13 契约附录追认（2026-12-06）
+V3 §5.2.3 规定"不碰契约"，但 §12b 的 3 条勘误（#1/#6/#7）正文位于 `T15.0b_contract.md`。**追认**：允许以"只增不改"的 **Contract v3.1 附录**形式追加更正，不改 D1–D16 与 v3 正文；文末追加、逐条标注来源（§12b 编号）与生效时点。
+
 ## D-006 合并与基线纪律（2026-12-06）
 - **任何改产品代码的合并都必须在 Gate-S baseline（WP0.2）产出之后**，保证 baseline 是"修复前"状态，是本轮唯一有效对照起点。
 - 纯文档包（WP0.4 等）可先合并，但必须 `git diff --name-only` 证明只动文档。

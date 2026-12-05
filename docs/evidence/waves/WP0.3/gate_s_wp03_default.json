@@ -1,0 +1,218 @@
+{
+ "tool": "gate_s",
+ "schema_version": 1,
+ "mode": "fast",
+ "generated_at": "2026-12-06T01:34:05+0800",
+ "repo_head": "bd767e2abfed607135acb88d99cb68ec6b4c1922",
+ "repo_dirty": true,
+ "occt_version": "occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD",
+ "python": "3.12.10",
+ "binaries": {
+  "default": {
+   "path": "../../target/wt/WP0.3/debug/aether-app.exe",
+   "sha256": "3a0eaf2a6827fbb4a78cfef817e8b1d3441d41fcc758d3437a5e2b284fb6292e",
+   "bytes": 6758400,
+   "mtime": "2026-12-06T01:33:56"
+  }
+ },
+ "budget_secs": 360,
+ "elapsed_secs": 0.62,
+ "budget_ok": true,
+ "cases_total": 1,
+ "counts": {
+  "pass": 1,
+  "refused": 0,
+  "lie": 0,
+  "unknown": 0
+ },
+ "lie_count": 0,
+ "lie_count_s": 0,
+ "fixed_ratio": 1.0,
+ "resolved_ratio": 1.0,
+ "lie_details": [],
+ "refused_details": [],
+ "unknown_details": [],
+ "assertion_types_declared": [
+  "http",
+  "error_empty",
+  "volume_expect",
+  "bbox_tol_mm",
+  "representation",
+  "schema",
+  "export_bytes_gt",
+  "roundtrip_rel_tol",
+  "shell_count_equals_solids",
+  "no_stale_state",
+  "status_on_failure",
+  "elapsed_lt_s",
+  "degraded",
+  "error_text",
+  "angle",
+  "edge_count",
+  "mass",
+  "inertia",
+  "bom_rows",
+  "interference_volume",
+  "min_distance",
+  "drawing_dim_count",
+  "handle_count",
+  "channel_available",
+  "watertight",
+  "violation_count",
+  "audit_issue_count",
+  "face_id_stable",
+  "step_contains",
+  "mcp_supported",
+  "repo_check",
+  "volume_upper_bound",
+  "volume_lower_bound",
+  "cli_ok",
+  "empty_result_not_exportable",
+  "bundle_schema_matches_file"
+ ],
+ "assertion_types_used": [
+  "bundle_schema_matches_file",
+  "export_bytes_gt",
+  "representation",
+  "schema",
+  "step_contains"
+ ],
+ "assertion_types_unused": [
+  "http",
+  "error_empty",
+  "volume_expect",
+  "bbox_tol_mm",
+  "roundtrip_rel_tol",
+  "shell_count_equals_solids",
+  "no_stale_state",
+  "status_on_failure",
+  "elapsed_lt_s",
+  "degraded",
+  "error_text",
+  "angle",
+  "edge_count",
+  "mass",
+  "inertia",
+  "bom_rows",
+  "interference_volume",
+  "min_distance",
+  "drawing_dim_count",
+  "handle_count",
+  "channel_available",
+  "watertight",
+  "violation_count",
+  "audit_issue_count",
+  "face_id_stable",
+  "mcp_supported",
+  "repo_check",
+  "volume_upper_bound",
+  "volume_lower_bound",
+  "cli_ok",
+  "empty_result_not_exportable"
+ ],
+ "results": [
+  {
+   "id": "wp03-schema-default",
+   "build": "default",
+   "corpus": "WP0.3",
+   "class": "D",
+   "kind": "sequence",
+   "title": "WP0.3 A: analytic export reports the schema its own bytes declare (AP242, exact ADVANCED_FACE)",
+   "verdict": "pass",
+   "reason": "all assertions hold",
+   "secs": 0.025,
+   "assertions": [
+    {
+     "ok": true,
+     "observed": {
+      "kind": "MANIFOLD",
+      "degraded": null,
+      "MANIFOLD": 1,
+      "FACETED": 0
+     },
+     "expected": "not_faceted",
+     "detail": "STEP must not be a faceted approximation",
+     "absent": false,
+     "type": "representation"
+    },
+    {
+     "ok": true,
+     "observed": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+     "expected": [
+      "AP242"
+     ],
+     "detail": "STEP FILE_SCHEMA honesty",
+     "absent": false,
+     "type": "schema"
+    },
+    {
+     "ok": true,
+     "observed": 15604,
+     "expected": "> 1000",
+     "detail": "export payload must not be empty",
+     "absent": false,
+     "type": "export_bytes_gt"
+    },
+    {
+     "ok": true,
+     "observed": 6,
+     "expected": ">= 1 ADVANCED_FACE",
+     "detail": "required STEP entities",
+     "absent": false,
+     "type": "step_contains"
+    },
+    {
+     "ok": true,
+     "observed": {
+      "reported": "AP242",
+      "reported_raw": "AP242",
+      "requested_ap242": true,
+      "tool": "aether_export_manufacturing_bundle",
+      "oracle": "export",
+      "actual": "AP242",
+      "actual_raw": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }"
+     },
+     "expected": {
+      "reported_must_equal_file_schema": true,
+      "any_of": [
+       "AP242"
+      ]
+     },
+     "detail": "bundle-reported schema must equal the FILE_SCHEMA the STEP bytes declare (D17 rule 4)",
+     "absent": false,
+     "type": "bundle_schema_matches_file"
+    }
+   ],
+   "register_ids": [
+    "D01"
+   ],
+   "oracle": "shipped STEP bytes: FILE_SCHEMA of /api/export/stp == bundle.schema (contract D17 rule 4); ADVANCED_FACE present so the file is an exact B-rep, not a faceted one",
+   "steps": [
+    {
+     "op": "evaluate",
+     "http": 200,
+     "bytes": 8667,
+     "secs": 0.002,
+     "model": "docs/evidence/deep_test/models/iso_b0_box.aether",
+     "label": null,
+     "error_text": "",
+     "snapshot_count": 2
+    },
+    {
+     "op": "mcp",
+     "name": "aether_export_manufacturing_bundle",
+     "http": 200,
+     "bytes": 31937,
+     "secs": 0.018
+    },
+    {
+     "op": "export",
+     "kind": "stp",
+     "http": 200,
+     "bytes": 15604,
+     "secs": 0.002
+    }
+   ]
+  }
+ ]
+}

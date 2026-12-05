@@ -237,7 +237,8 @@ def main(argv=None):
         }
         record["output_summary"] = summarise(record)
         info.update({k: record[k] for k in ("verdict", "proven_red", "output_summary",
-                                            "total_secs", "elapsed_secs", "assertions")})
+                                            "total_secs", "elapsed_secs", "assertions",
+                                            "finished_at")})
         info["steps"] = record["steps"]
         out = args.out
         if out is None:

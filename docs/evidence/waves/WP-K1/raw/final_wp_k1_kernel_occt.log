@@ -1,0 +1,12 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K1\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.19s
+     Running tests\wp_k1_selector.rs (G:/newcad/target/occt-feat-wp-k1\debug\deps\wp_k1_selector-41e93376045fed68.exe)
+
+running 4 tests
+test normal_parallel_degenerate_normal_errs ... ok
+test degenerate_edge_still_errs ... ok
+test occt_backend::axis_extreme_top_k_matches_analytic_backend ... ok
+test occt_backend::edge_parallel_matches_analytic_backend ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+

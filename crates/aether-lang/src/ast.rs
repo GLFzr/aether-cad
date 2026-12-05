@@ -18,6 +18,14 @@ pub struct ParamDecl {
     pub group: String,
     pub min: f64,
     pub max: f64,
+    /// S08: `true` when the bound comes from an explicit `@param(..., min = ...)`.
+    /// Synthetic defaults (from a bare `param x = ...`) are UI hints only and are not
+    /// enforced as hard bounds.
+    #[serde(default)]
+    pub min_declared: bool,
+    /// S08: `true` when the bound comes from an explicit `@param(..., max = ...)`.
+    #[serde(default)]
+    pub max_declared: bool,
     pub step: f64,
     pub default_value: f64,
     pub unit: PhysicalUnit,

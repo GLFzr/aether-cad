@@ -1,0 +1,8 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.13s
+     Running tests\wp_s2_fake_features.rs (G:/newcad/target/wt/WP-S2\debug\deps\wp_s2_fake_features-345d7391ce458297.exe)
+
+running 1 test
+test fake_feature_is_rejected ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

@@ -162,6 +162,8 @@ impl<'a> Parser<'a> {
                         let mut min = default_val * 0.1;
                         let mut max = default_val * 3.0;
                         let mut step = 0.5;
+                        let mut min_declared = false;
+                        let mut max_declared = false;
                         for a in &args {
                             match a.name.as_str() {
                                 "group" => {
@@ -172,11 +174,13 @@ impl<'a> Parser<'a> {
                                 "min" => {
                                     if let Expr::Number { value, .. } = a.value {
                                         min = value;
+                                        min_declared = true;
                                     }
                                 }
                                 "max" => {
                                     if let Expr::Number { value, .. } = a.value {
                                         max = value;
+                                        max_declared = true;
                                     }
                                 }
                                 "step" => {
@@ -192,6 +196,8 @@ impl<'a> Parser<'a> {
                             group,
                             min,
                             max,
+                            min_declared,
+                            max_declared,
                             step,
                             default_value: default_val,
                             unit,
@@ -231,6 +237,8 @@ impl<'a> Parser<'a> {
                         group: "Parameters".into(),
                         min: 0.1,
                         max: default_val * 4.0 + 10.0,
+                        min_declared: false,
+                        max_declared: false,
                         step: 0.5,
                         default_value: default_val,
                         unit,

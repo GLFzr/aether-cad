@@ -1,0 +1,21 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s
+     Running tests\wp_s6_param_validation.rs (G:/newcad/target/wt/WP-S6\debug\deps\wp_s6_param_validation-26d7429db70d3110.exe)
+
+running 1 test
+test non_ascii_ident_is_error ... FAILED
+
+failures:
+
+---- non_ascii_ident_is_error stdout ----
+
+thread 'non_ascii_ident_is_error' (117504) panicked at crates\aether-lang\tests\wp_s6_param_validation.rs:291:5:
+the error must state the ASCII-only identifier rule, got: Syntax error at 1:1: Unexpected character 'é' at 1:5 (snippet: 'let 零件 = box(dx = 10mm, dy = 10mm, dz = 10mm);', suggestion: Check lexical tokens and physical unit suffixes (mm, deg, MPa).)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    non_ascii_ident_is_error
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-lang --test wp_s6_param_validation`

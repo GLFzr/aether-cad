@@ -28,6 +28,10 @@ cargo fmt --all -- --check >> "$LOG" 2>&1; FMT=$?
 hdr "CLIPPY"
 cargo clippy -j 2 --workspace --all-targets -- -D warnings >> "$LOG" 2>&1; CLIPPY=$?
 
+hdr "DOCS_GATE"
+# WP-S13：文档自述数字必须等于实测台账（tools/docs_gate/check.py，纯 Python，无需 cargo）
+python tools/docs_gate/check.py >> "$LOG" 2>&1; DOCS=$?
+
 hdr "TEST_DEFAULT"
 cargo test -j 1 --workspace >> "$LOG" 2>&1; TST=$?
 
@@ -53,7 +57,7 @@ NMISS_O=$(printf '%s' "$MISSING_O" | grep -c . || true)
 LEDGER=0; [ "$NMISS_D" -eq 0 ] && [ "$NMISS_O" -eq 0 ] && LEDGER=1
 
 GATES=0
-[ "$FMT" -eq 0 ] && [ "$CLIPPY" -eq 0 ] && [ "$TST" -eq 0 ] && [ "$OCCT" -eq 0 ] && [ "$LEDGER" -eq 1 ] && GATES=1
+[ "$FMT" -eq 0 ] && [ "$CLIPPY" -eq 0 ] && [ "$DOCS" -eq 0 ] && [ "$TST" -eq 0 ] && [ "$OCCT" -eq 0 ] && [ "$LEDGER" -eq 1 ] && GATES=1
 
 if [ "$WITH_GATE_S" = "--with-gate-s" ] && [ -f tools/gate_s/run.py ]; then
   hdr "BUILD_BINARIES_FOR_GATE_S"
@@ -75,7 +79,7 @@ PY
   fi
 fi
 
-res FMT "$FMT"; res CLIPPY "$CLIPPY"; res TEST_DEFAULT "$TST"; res TEST_OCCT "$OCCT"
+res FMT "$FMT"; res CLIPPY "$CLIPPY"; res DOCS_GATE "$DOCS"; res TEST_DEFAULT "$TST"; res TEST_OCCT "$OCCT"
 res TESTNAME_MISSING_DEFAULT "$NMISS_D"; res TESTNAME_MISSING_OCCT "$NMISS_O"
 res TESTNAME_NEW_DEFAULT "$NEW_D"; res TESTNAME_NEW_OCCT "$NEW_O"
 res ALL_GATES "$GATES"

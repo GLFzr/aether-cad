@@ -2,9 +2,23 @@ use crate::exact_brep::{
     interpolate_cubic_bspline_2d, Axis2Placement3D, ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D,
     ParametricCurve2D, StepPmiAnnotation,
 };
+use aether_contracts::{step_file_schema, AccuracyContract, RepresentationHonesty, RepresentationKind};
 use nalgebra::{Point2, Point3, Vector2, Vector3};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
+
+/// D17 (表示诚实): one STEP export plus the honesty record of what was really written.
+#[derive(Debug, Clone)]
+pub struct StepExport {
+    pub text: String,
+    pub honesty: RepresentationHonesty,
+}
+
+/// Prefix the faceted STEP writer puts in `FILE_DESCRIPTION` when it has to fall back to
+/// `FACETED_BREP`. A consumer that only looks at the file (no API access) must still be able to see
+/// that the exact representation was unavailable — and a test can pin that with no new API.
+pub const FACETED_EXPORT_DEGRADED_MARKER: &str =
+    "DEGRADED: exact analytic B-Rep unavailable, FACETED_BREP approximation";
 
 /// ISO 10303-21 (.stp / .step) Industrial Part 21 Physical File Compiler (AP214 & AP242).
 pub struct StepPart21Writer {
@@ -557,18 +571,76 @@ impl StepPart21Writer {
         solid: &crate::brep::BRepSolid,
         rgb: Option<[f64; 3]>,
     ) -> String {
+        self.compile_brep_solid_to_stp_parts(solid, rgb).0
+    }
+
+    /// D17: export any `BRepSolid` to STEP and return the representation-honesty record of the export.
+    ///
+    /// When an exact/coalescable analytic B-Rep exists the file is a real `MANIFOLD_SOLID_BREP`
+    /// (`degraded = false`, `accuracy = EXACT`). Otherwise the writer still emits `FACETED_BREP`
+    /// (never a fake exact header) **and** marks the result `degraded = true` with the reason, so a
+    /// caller cannot mistake an approximated export for an exact one (register S06/A07).
+    /// `honesty.schema` is derived from the bytes actually produced, so it can be verified with
+    /// [`RepresentationHonesty::validate_schema_against_step`].
+    pub fn compile_brep_solid_to_stp_with_honesty(&mut self, solid: &crate::brep::BRepSolid) -> StepExport {
+        let (text, honesty) = self.compile_brep_solid_to_stp_parts(solid, None);
+        StepExport { text, honesty }
+    }
+
+    fn compile_brep_solid_to_stp_parts(
+        &mut self,
+        solid: &crate::brep::BRepSolid,
+        rgb: Option<[f64; 3]>,
+    ) -> (String, RepresentationHonesty) {
         if let Some(mut exact) = Self::try_extract_exact_brep(solid) {
             if let Some(col) = rgb {
                 for f in exact.faces.values_mut() {
                     f.rgb_color = Some(col);
                 }
             }
-            return self.compile_solid_to_stp_string(&exact);
+            let text = self.compile_solid_to_stp_string(&exact);
+            let mut honesty =
+                RepresentationHonesty::exact(RepresentationKind::ManifoldSolidBrep, AccuracyContract::exact());
+            // D17 rule 4 (file half): the claimed schema must be the one the bytes declare.
+            honesty.schema = step_file_schema(text.as_bytes()).ok();
+            return (text, honesty);
         }
 
         let (prod_ctx, pd_ctx, geom_ctx, _len_unit) = self.init_step_contexts();
         self.write_faceted_brep_into_context(solid, prod_ctx, pd_ctx, geom_ctx, rgb);
-        self.render_part21_document("AETHER-CAD Faceted B-Rep Export", &solid.name, "2026-11-26T00:00:00")
+        let description = format!("AETHER-CAD Faceted B-Rep Export [{FACETED_EXPORT_DEGRADED_MARKER}]");
+        let text = self.render_part21_document(&description, &solid.name, "2026-11-26T00:00:00");
+        let honesty = Self::faceted_export_honesty(solid, &text);
+        (text, honesty)
+    }
+
+    /// The D17 record of a `FACETED_BREP` export: why the exact representation was unavailable, how
+    /// coarse the approximation unit is, and the schema the produced bytes really declare.
+    fn faceted_export_honesty(solid: &crate::brep::BRepSolid, text: &str) -> RepresentationHonesty {
+        let curved_faces = solid
+            .faces
+            .iter()
+            .filter(|f| !matches!(f.surface, crate::brep::AnalyticalSurface::Plane { .. }))
+            .count();
+        let triangles: usize = solid.faces.iter().map(|f| f.triangles.len()).sum();
+        let reason = format!(
+            "STEP export fell back to FACETED_BREP for solid '{}': the exact MANIFOLD_SOLID_BREP \
+             representation is unavailable because the solid carries no analytic B-Rep to serialise \
+             (exact_brep is None and {} of {} face(s) are curved/non-coalescable, so the \
+             every-face-planar-and-coalescable threshold is not met); the file writes {} planar triangle \
+             facet(s) through POLY_LOOP/FACE_SURFACE, and the chord deviation of the curved faces is not \
+             tracked by the polyhedral solid, so no accuracy bound is claimed",
+            solid.name,
+            curved_faces,
+            solid.faces.len(),
+            triangles
+        );
+        let mut honesty =
+            RepresentationHonesty::degraded(RepresentationKind::FacetedBrep, AccuracyContract::unknown(), reason)
+                .expect("a non-blank degraded reason always builds a valid D17 record");
+        // D17 rule 4 (file half): report the schema the produced bytes actually declare.
+        honesty.schema = step_file_schema(text.as_bytes()).ok();
+        honesty
     }
 
     fn write_faceted_brep_into_context(
@@ -854,4 +926,67 @@ pub struct StepAssemblyInstance<'a> {
     pub translation_mm: [f64; 3],
     pub rotation_deg: [f64; 3],
     pub rgb: Option<[f64; 3]>,
+}
+
+#[cfg(test)]
+mod wp03_ap242_schema {
+    //! Contract D01/D17 (WP0.3): the analytic writer is the AP242 side of the product, and its
+    //! bytes must stay readable by the kernel's own STEP reader. The assertions are made against
+    //! the shipped bytes (`FILE_SCHEMA`, entity names), not against the writer's configuration.
+
+    use aether_contracts::{step_file_schema, GeometryKernelTrait, StepSchema};
+
+    use crate::tessellator::HybridGeometryKernel;
+
+    #[test]
+    fn analytic_export_is_ap242_and_roundtrips_through_the_kernel() {
+        let kernel = HybridGeometryKernel::new();
+        let handle = kernel
+            .create_box(100.0, 80.0, 50.0, "box")
+            .expect("create_box must succeed");
+        let before = kernel
+            .solid_metrics(handle)
+            .expect("metrics must be readable")
+            .volume_mm3;
+        assert!(
+            (before - 400_000.0).abs() < 1e-6,
+            "100 x 80 x 50 box volume oracle, got {before}"
+        );
+
+        let bytes = kernel.write_step(handle).expect("write_step must succeed");
+        let text = String::from_utf8_lossy(&bytes);
+        assert_eq!(
+            step_file_schema(&bytes).expect("the export must declare FILE_SCHEMA"),
+            StepSchema::Ap242,
+            "the analytic export must declare AP242 (register D01)"
+        );
+        assert!(
+            text.contains("ADVANCED_FACE"),
+            "the analytic export of a box must be an exact B-rep (ADVANCED_FACE), got kind {:?}",
+            text.lines()
+                .find(|line| line.contains("BREP"))
+                .unwrap_or("<no BREP line>")
+        );
+        assert_eq!(
+            text.matches("FACE_SURFACE(").count(),
+            0,
+            "a box must not fall back to the faceted FACE_SURFACE encoding"
+        );
+
+        let imported = kernel
+            .read_step(&bytes)
+            .expect("read_step must accept our own AP242 export");
+        let after = kernel
+            .solid_metrics(imported)
+            .expect("metrics must be readable")
+            .volume_mm3;
+        let relative = (after - before).abs() / before;
+        println!(
+            "[WP0.3] analytic AP242 roundtrip volume before = {before:.15e}, after = {after:.15e}, rel = {relative:.6e}"
+        );
+        assert!(
+            relative <= 1e-6,
+            "AP242 roundtrip volume drift {relative:.3e} > 1e-6 (before {before:.15e}, after {after:.15e})"
+        );
+    }
 }

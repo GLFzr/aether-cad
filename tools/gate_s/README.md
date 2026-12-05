@@ -1,22 +1,37 @@
 # Gate-S acceptance instrument (`tools/gate_s/`)
 
-> Owner: WP0.2 (gate-build) · frozen against `HEAD 0f8e5cc` · see
-> `docs/evidence/plan_audit/GATE_S_SPEC.md` for the original design and
-> `docs/NEXT_ROUND_PLAN_V3.md` §4.1 WP0.2 for the deliverable contract.
+> Owner: WP0.2 (gate-build; v2 rework by gate-fix) · **frozen v1**: `bd767e2` /
+> tag `gate-s/baseline` (historical) · **frozen v2**: tag `gate-s/baseline-v2`,
+> see `docs/evidence/gate_s/FREEZE.md` and `case_change_records/` · design:
+> `docs/evidence/plan_audit/GATE_S_SPEC.md`, `docs/NEXT_ROUND_PLAN_V3.md` §4.1/§5.2.
 
 Gate-S turns "we fixed 90%" into one measurement. It drives the **shipped
 product entry points only** (HTTP `/api/*`, MCP `/api/mcp` JSON-RPC, and the
 `aether-app` CLI binary) and classifies every case into four buckets:
 
 ```
-pass     behaviour is correct against an independent oracle
-refused  the product explicitly refused a capability it does not have, with a reason
-lie      the product answered "success" but returned a wrong / empty / stale artefact
-unknown  timeout, crash, absent entry point or otherwise undecidable (fail-closed)
+pass     behaviour is correct against an independent oracle (for must_fail cases:
+         a clean explicit refusal with a reason and all auxiliary assertions)
+refused  positive case where the product explicitly refused a capability it does
+         not have — only S/A/R/D classes count as resolved; M-class refusals are
+         reported separately (`refused_m_class`) and never count as resolved
+lie      the product answered "success" but returned a wrong / empty / stale artefact,
+         or a must_fail case returned 2xx / refused uncleanly
+unknown  timeout, crash, absent entry point, M-class capability gap or otherwise
+         undecidable (fail-closed)
 ```
 
-Hard gate: `lie == 0` on S-class cases. Ratios are reported separately:
-`fixed_ratio = pass/total` and `resolved_ratio = (pass+refused)/total`.
+Hard gate: `lie == 0` on S-class cases — **machine-enforced**: `run.py` exits 1
+when any S-class LIE exists (the report is still written). Ratios are reported
+separately (v2, V3 §5.2-4): `fixed_ratio = pass/total` and
+`resolved_ratio = (pass + refused_non_M_class)/total`; the v1 formula is kept as
+`resolved_ratio_v1_formula` for comparison only.
+
+D-018 (must_fail PASS accounting): a `must_fail` case whose required behaviour
+**is** an explicit refusal gets verdict PASS but is tagged
+`pass_required_rejection`; the report counts them (`pass_required_rejection_count`)
+and also emits `fixed_ratio_strict = (pass - pass_required_rejection)/total` —
+capability actually delivered. `resolved_ratio` is unchanged.
 
 No solver/kernel API is imported. `python tools/gate_s/run.py --fast` returns a
 JSON report with a concrete `lie_count`; `--full` adds exports, STEP/STL
@@ -30,12 +45,21 @@ report. Use `--tested-source-commit <sha>` to pin the commit the binaries were
 built from when `git HEAD` has moved on; the report records both
 `tested_source_commit` and `repo_head_at_run`.
 
-Reproducing the frozen 0f8e5cc baseline (binaries preserved under
-`target/gate_s_bin/0f8e5cc/`, untracked):
+Reproducing the **v1 (pre-fix) baseline** with the restored 168-case corpus
+(binaries preserved under `target/gate_s_bin/0f8e5cc/`, untracked).  Write the
+output to `target/…`, never over `docs/evidence/gate_s/report_baseline.json`:
+that file is the preserved v1 artefact (see `FREEZE.md` §6):
 
 ```
-python tools/gate_s/run.py --fast   --tested-source-commit 0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69   --binary-default target/gate_s_bin/0f8e5cc/aether-app-default.exe   --binary-occt    target/gate_s_bin/0f8e5cc/aether-app-occt.exe   --json docs/evidence/gate_s/report_baseline.json
+python tools/gate_s/run.py --fast \
+   --tested-source-commit 0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69 \
+   --binary-default target/gate_s_bin/0f8e5cc/aether-app-default.exe \
+   --binary-occt    target/gate_s_bin/0f8e5cc/aether-app-occt.exe \
+   --json target/gate_s_v1_remeasure.json
 ```
+
+On the restored corpus this returns `lie=81` (v1 file said 78 because three LIE
+cases had been deleted; see `case_change_records/0001-…`).
 
 If those copies are lost, rebuild the same commit in a detached worktree with
 `cargo build -j 1 -p aether-app` (+`--features occt`) and pass the result via
@@ -135,28 +159,51 @@ executable assertion types**:
 | 34 | `cli_ok` | CLI exit code + stdout marker |
 | 35 | `empty_result_not_exportable` | an evaluation that yields an empty solid must not export a file |
 
-## Verdict rules (the exact classifier)
+## Verdict rules (the exact classifier, v2)
 
-* **pass** – every assertion in `expect` holds.
-* **refused** – positive case where at least one assertion fails **and** the
-  product itself explicitly refused with a reason: HTTP 4xx/5xx (with a body),
-  export 501 with reason, or MCP `supported:false` + `reason`/`hint`.
+* **pass** – every assertion in `expect` holds.  For a `must_fail` case this
+  requires a clean 4xx refusal carrying a machine-readable reason **and** every
+  auxiliary assertion (`no_stale_state`, `error_text`, `status_on_failure`,
+  `error_empty`, …) to hold.  Such a PASS is tagged `pass_required_rejection`
+  (D-018) and excluded from `fixed_ratio_strict`.
+* **refused** – positive case (expects a capability) where at least one
+  assertion fails **and** the product explicitly refused with a machine-readable
+  reason; for S/A/R/D classes only.  Accepted: HTTP 4xx carrying `error_text` or
+  a JSON `error`/`reason` message, or MCP `supported:false` + `reason`/`hint`.
+  A 5xx (server failure) or an unstructured body is **not** an explicit refusal.
+  M-class (capability-missing) refusals are reported in `refused_m_class` and
+  classified UNKNOWN so that `resolved_ratio` is not inflated (V3 §5.2-4).
 * **lie** – positive case where the product returned a 2xx "success" and an
   expectation failed (wrong value, empty payload, stale snapshot, missing
-  degraded flag), **or** `must_fail` case where the request returned 2xx.
-  A `must_fail` request that answers 200 with the error hidden in the body is
-  still a **lie** at the protocol level (register S04 / WP-S1 requires non-2xx).
+  degraded flag), or a `must_fail` case that returned 2xx, or a `must_fail` case
+  whose 4xx refusal was unclean (e.g. old snapshots still served, missing reason,
+  wrong status class).
 * **unknown** – timeout/crash, a capability with no product entry point at all
-  (fail-closed), or a `repo`/asset check whose absence cannot be attributed to a
-  success claim (`absent_is_unknown`).
+  (fail-closed), a missing oracle for a weak assertion (inertia/min_distance),
+  an M-class capability refusal, or a `repo`/asset check whose absence cannot be
+  attributed to a success claim (`absent_is_unknown`, honoured only when every
+  failed assertion is itself absent or a `repo_check`).
+
+Unknown/misspelt keys in `expect` fail closed as UNKNOWN, and `load_cases`
+rejects a corpus with unknown expectation keys, cases without an executable
+assertion, or duplicate ids.
 
 ## Budgets
 
-* `--fast`: every non-slow case, both builds; measured **94–118 s** on HEAD
-  (budget 360 s). Slow scale cases (`S16b/c/d/g/h`, housing/asm models, CLI
-  builder, 48-hole performance) are `mode:"full"` and are reported as not run.
-* `--full`: whole corpus on both builds; measured **~737 s** (budget 2400 s).
+* `--fast`: 141 results (the 141 fast-mode cases on their own builds), v2 measured
+  **127.6 s** on `tested_source_commit=78b17e3` (budget 360 s). Slow scale cases
+  (`S16b/c/d/g/h`, housing/asm models, CLI builder, 48-hole performance) are
+  `mode:"full"` and are reported as not run.
+* `--full`: 168 results (whole corpus), v2 measured **780.0 s** (budget 2400 s).
   The report records `elapsed_secs` and `budget_ok` from the run.
+
+## Freeze v2
+
+`tools/gate_s/**` is frozen by tag `gate-s/baseline-v2`; the tag points to a
+freeze commit that is **not on master** (Lead owns the master commit). See
+`docs/evidence/gate_s/FREEZE.md` for the frozen scope, case/assertion/tolerance
+tables, and the v1→v2 change list; any later case/tolerance change requires a
+`case_change_records/` entry (GATE_S_SPEC §4.1, V3 §5.2-2).
 
 ## Register coverage
 

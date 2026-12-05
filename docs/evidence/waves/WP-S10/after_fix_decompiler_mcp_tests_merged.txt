@@ -1,0 +1,83 @@
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-decompiler)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 10.86s
+     Running unittests src\lib.rs (G:/newcad/target/wt/WP-S10\debug\deps\aether_decompiler-b0337dcedca6cb4d.exe)
+
+running 1 test
+test codegen::tests::test_aag_decompile_flange_with_circular_holes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_s10_decompile_honesty.rs (G:/newcad/target/wt/WP-S10\debug\deps\wp_s10_decompile_honesty-5eb039d5f1c7123b.exe)
+
+running 6 tests
+test unverifiable_reconstruction_is_refused ... ok
+test faithful_reconstruction_is_not_lossy ... ok
+test undecidable_source_or_reconstruction_is_not_reported_as_exact ... ok
+test decompile_reports_lossy_with_error ... ok
+test duplicate_param_name_is_error ... ok
+test pocket_features_emit_supported_dsl ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+
+     Running tests\wp_s10_determinism.rs (G:/newcad/target/wt/WP-S10\debug\deps\wp_s10_determinism-e17f7fac2d8ffe52.exe)
+
+running 1 test
+test decompiler_output_is_byte_identical_across_runs ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+
+     Running unittests src\lib.rs (G:/newcad/target/wt/WP-S10\debug\deps\aether_mcp-1670224ee8edcc48.exe)
+
+running 28 tests
+test honesty::tests::tool_ok_marks_source_and_content ... ok
+test honesty::tests::unsupported_shape_is_explicit ... ok
+test catalog::tests::catalog_rows_are_unique_and_populated ... ok
+test tools::tests::voxel_grid_follows_the_part_extents ... ok
+test tools::tests::spatial_anchors_report_an_honest_list_instead_of_unsupported ... ok
+test honesty::tests::mock_results_are_always_marked_degraded ... ok
+test section::tests::plane_missing_solid_errors_instead_of_faking ... ok
+test section::tests::box_mid_section_is_exact ... ok
+test catalog::tests::search_matches_real_rows_and_rejects_unknown_queries ... ok
+test catalog::tests::generated_snippets_are_valid_aether_source ... ok
+test surfaces::tests::curve_fit_interpolates_when_enough_control_points ... ok
+test surfaces::tests::nurbs_patch_roundtrip_expands_knots ... ok
+test tools::tests::fresh_workspace_stub_tools_are_unsupported_not_fabricated ... ok
+test honesty::tests::generated_content_excludes_itself ... ok
+test tools::tests::tool_count_and_names_are_stable ... ok
+test surfaces::tests::curve_fit_recovers_a_circle_with_small_residual ... ok
+test tools::tests::joint_kind_parser_accepts_aliases_and_rejects_garbage ... ok
+test server::tests::test_former_stub_tools_are_unsupported_on_empty_workspace ... ok
+test server::tests::test_mcp_tool_list_is_stable_and_structurally_valid ... ok
+test surfaces::tests::surface_fit_interpolates_coarse_grid ... ok
+test server::tests::test_mock_derived_results_are_always_marked ... ok
+test section::tests::box_with_bore_section_has_hole ... ok
+test surfaces::tests::box_continuity_reports_real_right_angles ... ok
+test server::tests::test_former_stub_tools_compute_real_geometry_when_inputs_exist ... ok
+test server::tests::test_ai_mistake_noop_boolean_and_auto_heal ... ok
+test surfaces::tests::loft_nurbs_patches_yield_real_seams_and_curvature ... ok
+test server::tests::test_loft_nurbs_continuity_and_curvature_are_real ... ok
+test server::tests::test_dispatch_17_real_tools_structure ... ok
+
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests\wp_s10_mcp_decompile.rs (G:/newcad/target/wt/WP-S10\debug\deps\wp_s10_mcp_decompile-34e7d3203388a978.exe)
+
+running 2 tests
+test mcp_decompile_reports_lossy ... ok
+test mcp_decompile_duplicate_params_is_refused ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+   Doc-tests aether_decompiler
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_mcp
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

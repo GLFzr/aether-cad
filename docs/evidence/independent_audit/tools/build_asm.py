@@ -7,10 +7,37 @@ source into one file and express the fit checks as boolean_intersect() of the
 named solids.  This script does exactly that concatenation (it does not invent
 geometry) and appends the interference checks.
 
-Usage: python build_asm.py [out_path]
+Parameter de-duplication (WP-S6)
+--------------------------------
+Each part declares its own `@param` metadata, so the naive concatenation repeats
+the shared envelope/wall/mould parameters (width/depth/wall/draft_deg) once per
+part.  The evaluator used to accept that by silently letting the last declaration
+win; that is a silent-overwrite defect, so the composed model is now cleaned up
+here:
+
+* two declarations of the same name with the *same* declaration (same value,
+  unit and bounds, comments ignored) are de-duplicated, keeping the first one;
+* two declarations of the same name with *different* declarations raise an error
+  instead of silently keeping one of them.
+
+Deterministic variants
+----------------------
+The audit derived two interference probes from the composed model by changing a
+single cover parameter after generating it.  Those one-off edits are now explicit
+variants so regeneration is reproducible:
+
+* ``plain`` — no change (default);
+* ``inj``   — ``lip_inset = 3.30mm`` (injected axial interference);
+* ``inj2``  — ``lip_inset = 1.0mm`` (gross interference; declared min lowered to
+  1 mm so the declaration matches the value).
+
+Usage:
+    python build_asm.py [out_path] [--variant plain|inj|inj2]
+    python build_asm.py --all          # regenerate all three variants
 """
+import argparse
 import os
-import sys
+import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODELS = os.path.join(os.path.dirname(HERE), "models")
@@ -23,21 +50,7 @@ HEADER = """// =================================================================
 // =============================================================================
 """
 
-
-def read(name):
-    with open(os.path.join(MODELS, name), "r", encoding="utf-8") as fh:
-        return fh.read()
-
-
-def main():
-    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(MODELS, "htc180_asm.aether")
-    parts = ["htc180_base.aether", "htc180_cover.aether", "htc180_pcb.aether"]
-    text = HEADER
-    for p in parts:
-        text += "\n// ===================== begin %s =====================\n" % p
-        text += read(p)
-        text += "\n// ===================== end %s =====================\n" % p
-    text += """
+TAIL = """
 // ---------------------------------------------------------------------------
 // fit checks: every intersection must be an empty (0 mm^3) solid.
 // ---------------------------------------------------------------------------
@@ -45,9 +58,154 @@ let asm_base_cover = boolean_intersect(base = htc180_base, tool = htc180_cover);
 let asm_base_pcb = boolean_intersect(base = htc180_base, tool = htc180_pcb);
 let asm_cover_pcb = boolean_intersect(base = htc180_cover, tool = htc180_pcb);
 """
-    with open(out, "w", encoding="utf-8") as fh:
+
+COVER_LIP_DECL = '@param(group = "Lip",      min = 2mm,   max = 6mm)   param lip_inset = 3.8mm;'
+VARIANTS = {
+    "plain": {
+        "output": "htc180_asm.aether",
+        "substitutions": [],
+    },
+    "inj": {
+        "output": "htc180_asm_inj.aether",
+        "substitutions": [
+            (COVER_LIP_DECL, '@param(group = "Lip",      min = 2mm,   max = 6mm)   param lip_inset = 3.30mm;'),
+        ],
+    },
+    "inj2": {
+        "output": "htc180_asm_inj2.aether",
+        "substitutions": [
+            (COVER_LIP_DECL, '@param(group = "Lip",      min = 1mm,   max = 6mm)   param lip_inset = 1.0mm;'),
+        ],
+    },
+}
+
+_ATTR_ONLY = re.compile(r"^\s*@param\(")
+_PARAM_ONLY = re.compile(r"^\s*param\s+([A-Za-z_]\w*)\s*=")
+_PARAM_ANY = re.compile(r"^\s*(?:@param\([^)]*\)\s*)?param\s+([A-Za-z_]\w*)\s*=")
+
+
+def read(name):
+    with open(os.path.join(MODELS, name), "r", encoding="utf-8") as fh:
+        return fh.read()
+
+
+def _normalise_declaration(fragment):
+    """Whitespace-normalised declaration text up to (and including) the first ``;``.
+
+    Everything after the semicolon is a trailing comment and does not change the
+    declared value/bounds, so it is ignored for the equality check.
+    """
+    semicolon = fragment.find(";")
+    if semicolon != -1:
+        fragment = fragment[: semicolon + 1]
+    return " ".join(fragment.split())
+
+
+def _annotation_end(line):
+    """Index just past the matching ``)`` of a leading ``@param(...)``, or None."""
+    start = line.find("(")
+    if start == -1:
+        return None
+    depth = 0
+    for idx in range(start, len(line)):
+        if line[idx] == "(":
+            depth += 1
+        elif line[idx] == ")":
+            depth -= 1
+            if depth == 0:
+                return idx + 1
+    return None
+
+
+def dedupe_param_declarations(text, source="assembly"):
+    """Drop repeated identical ``param`` declarations; error on conflicting ones.
+
+    A declaration optionally consists of a standalone ``@param(...)`` line
+    followed by a ``param NAME = ...;`` line, or a single line carrying the
+    annotation and the declaration.
+    """
+    lines = text.split("\n")
+    kept = []
+    seen = {}
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        following = lines[index + 1] if index + 1 < len(lines) else ""
+        consumed = 1
+        name = None
+        semantic = None
+        raw = line
+
+        if _ATTR_ONLY.match(line) and _PARAM_ONLY.match(following):
+            name = _PARAM_ONLY.match(following).group(1)
+            semantic = _normalise_declaration(line) + " " + _normalise_declaration(following)
+            raw = line + "\n" + following
+            consumed = 2
+        elif _PARAM_ANY.match(line):
+            match = _PARAM_ANY.match(line)
+            name = match.group(1)
+            semantic = _normalise_declaration(line)
+        else:
+            kept.append(line)
+            index += 1
+            continue
+
+        if name in seen:
+            previous_semantic, previous_raw = seen[name]
+            if semantic != previous_semantic:
+                raise SystemExit(
+                    "%s: parameter '%s' is declared twice with DIFFERENT declarations:\n"
+                    "  first : %s\n  second: %s" % (source, name, previous_raw, raw.strip())
+                )
+            index += consumed
+            continue
+
+        seen[name] = (semantic, raw.strip())
+        kept.extend(lines[index : index + consumed])
+        index += consumed
+
+    return "\n".join(kept)
+
+
+def compose(variant="plain"):
+    if variant not in VARIANTS:
+        raise SystemExit("unknown variant '%s' (choose from %s)" % (variant, ", ".join(VARIANTS)))
+    spec = VARIANTS[variant]
+    text = HEADER
+    for part in ("htc180_base.aether", "htc180_cover.aether", "htc180_pcb.aether"):
+        text += "\n// ===================== begin %s =====================\n" % part
+        text += read(part)
+        text += "\n// ===================== end %s =====================\n" % part
+    text += TAIL
+    for old, new in spec["substitutions"]:
+        if text.count(old) != 1:
+            raise SystemExit(
+                "%s: variant anchor %r occurs %d times (expected exactly 1)" % (variant, old, text.count(old))
+            )
+        text = text.replace(old, new)
+    return dedupe_param_declarations(text, source="build_asm.py[%s]" % variant)
+
+
+def write(out_path, text):
+    with open(out_path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text)
-    print("wrote", out, len(text), "bytes")
+    print("wrote", out_path, len(text), "bytes")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("out_path", nargs="?", default=None, help="output .aether path (default: model directory)")
+    parser.add_argument("--variant", choices=sorted(VARIANTS), default="plain")
+    parser.add_argument("--all", action="store_true", help="regenerate every variant into the model directory")
+    args = parser.parse_args()
+
+    if args.all:
+        for variant in sorted(VARIANTS):
+            write(os.path.join(MODELS, VARIANTS[variant]["output"]), compose(variant))
+        return
+
+    out = args.out_path or os.path.join(MODELS, VARIANTS[args.variant]["output"])
+    write(out, compose(args.variant))
 
 
 if __name__ == "__main__":

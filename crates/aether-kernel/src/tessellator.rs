@@ -1,7 +1,7 @@
 use aether_contracts::{
     ConstructiveOpKind, ConstructiveStepSnapshot, EdgeMetadataContract, FaceMetadataContract, GeometryKernelTrait,
-    SelfHealingWarningContract, SemanticSelectorContract, SolidMetricsContract, SourceSpanContract,
-    TessellatedSolidContract,
+    RepresentationHonesty, SelfHealingWarningContract, SemanticSelectorContract, SolidMetricsContract,
+    SourceSpanContract, TessellatedSolidContract,
 };
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
@@ -13,10 +13,11 @@ use crate::brep::{
 };
 use crate::exact_boolean::{boolean_exact_brep, extrude_polygon_exact};
 use crate::exact_features::{
-    loft_sections_brep, mirror_brep_solid, revolve_profile_brep, sweep_profile_brep, translate_brep_solid,
+    loft_sections_brep, mirror_brep_solid, revolve_profile_brep, rotate_brep_solid, scale_brep_solid,
+    sweep_profile_brep, translate_brep_solid,
 };
 use crate::exact_tessellator::tessellate_exact_brep_to_solid;
-use crate::healing::{apply_chamfer_geometry, apply_fillet_with_self_healing, apply_shell_with_self_healing};
+use crate::healing::{apply_chamfer_geometry, apply_fillet_with_self_healing_report, apply_shell_with_self_healing};
 use crate::selector::evaluate_selector;
 use crate::step_io::StepPart21Writer;
 use crate::step_parser::StepPart21Parser;
@@ -35,6 +36,12 @@ pub struct StoredSolidState {
 pub struct HybridGeometryKernel {
     next_handle: RwLock<u64>,
     solids: RwLock<HashMap<u64, Arc<StoredSolidState>>>,
+    /// D17 (表示诚实): the representation-honesty record of the features that can degrade a result.
+    ///
+    /// The contract's snapshot structure deliberately does not carry the field yet (D17 freezes the
+    /// integration point but does not add it in `aether-contracts`), so the kernel exposes it through
+    /// [`HybridGeometryKernel::representation_honesty`] instead of silently dropping it.
+    representation_honesty: RwLock<HashMap<u64, RepresentationHonesty>>,
 }
 
 impl HybridGeometryKernel {
@@ -42,7 +49,30 @@ impl HybridGeometryKernel {
         Self {
             next_handle: RwLock::new(1),
             solids: RwLock::new(HashMap::new()),
+            representation_honesty: RwLock::new(HashMap::new()),
         }
+    }
+
+    /// D17: the representation-honesty record produced together with `handle`, when the operation that
+    /// produced it has one to report. `None` means "this feature does not degrade the representation".
+    pub fn representation_honesty(&self, handle: u64) -> Option<RepresentationHonesty> {
+        self.representation_honesty.read().unwrap().get(&handle).cloned()
+    }
+
+    fn store_representation_honesty(&self, handle: u64, honesty: RepresentationHonesty) {
+        self.representation_honesty.write().unwrap().insert(handle, honesty);
+    }
+
+    /// D17: export `handle` to STEP and return the representation honesty of *that export*.
+    ///
+    /// The trait's `write_step` can only return bytes (it has no channel for the five fields), so the
+    /// honest variant lives here: a `FACETED_BREP` fallback is reported as `degraded: true` with the
+    /// reason instead of looking like a normal export (register S06/A07).
+    pub fn write_step_with_honesty(&self, handle: u64) -> Result<(Vec<u8>, RepresentationHonesty), String> {
+        let st = self.get_solid(handle)?;
+        let mut writer = StepPart21Writer::new(true);
+        let export = writer.compile_brep_solid_to_stp_with_honesty(&st.solid);
+        Ok((export.text.into_bytes(), export.honesty))
     }
 
     pub fn alloc_solid(&self, state: StoredSolidState) -> u64 {
@@ -138,6 +168,15 @@ impl HybridGeometryKernel {
     }
 
     pub fn translate_solid(&self, base_handle: u64, delta: [f64; 3], feature_tag: &str) -> Result<u64, String> {
+        // WP-K6 (D-017 Q4 / action 4): a non-finite delta would propagate NaN into every vertex
+        // and still report success. Refuse it before the B-Rep is touched, matching the OCCT
+        // backend's `translate_solid` guard.
+        if !delta.iter().all(|c| c.is_finite()) {
+            return Err(format!(
+                "translate_solid: delta must be finite, got {delta:?}; a NaN/infinite translation \
+                 would produce NaN geometry while reporting success"
+            ));
+        }
         let t0 = Instant::now();
         let base = self.get_solid(base_handle)?;
         let moved = translate_brep_solid(&base.solid, delta, feature_tag);
@@ -149,10 +188,55 @@ impl HybridGeometryKernel {
             warning: None,
         }))
     }
+
+    /// Rotate about `axis` through the world origin by `angle_deg` degrees (contract v3.2, D11 #21).
+    ///
+    /// The rotation is a proper isometry: volume is preserved and the analytical B-Rep survives.
+    pub fn rotate_solid(
+        &self,
+        base_handle: u64,
+        axis: [f64; 3],
+        angle_deg: f64,
+        feature_tag: &str,
+    ) -> Result<u64, String> {
+        let t0 = Instant::now();
+        let base = self.get_solid(base_handle)?;
+        let rotated = rotate_brep_solid(&base.solid, axis, angle_deg, feature_tag)?;
+        Ok(self.alloc_solid(StoredSolidState {
+            solid: rotated,
+            ghost: None,
+            volume_before_mm3: base.solid.volume_mm3,
+            execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
+            warning: None,
+        }))
+    }
+
+    /// Uniformly scale about the world origin by `factor` (contract v3.2, D11 #22).
+    pub fn scale_solid(&self, base_handle: u64, factor: f64, feature_tag: &str) -> Result<u64, String> {
+        let t0 = Instant::now();
+        let base = self.get_solid(base_handle)?;
+        let scaled = scale_brep_solid(&base.solid, factor, feature_tag)?;
+        Ok(self.alloc_solid(StoredSolidState {
+            solid: scaled,
+            ghost: None,
+            volume_before_mm3: base.solid.volume_mm3,
+            execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
+            warning: None,
+        }))
+    }
 }
 
 impl GeometryKernelTrait for HybridGeometryKernel {
     fn create_box(&self, dx: f64, dy: f64, dz: f64, feature_tag: &str) -> Result<u64, String> {
+        // S15: a non-positive extent would build a degenerate or negative-volume solid.
+        // `make_box_brep` is infallible, so the guard belongs here, on the public trait
+        // entry point that every direct kernel caller goes through.
+        if !dx.is_finite() || !dy.is_finite() || !dz.is_finite() || dx <= 0.0 || dy <= 0.0 || dz <= 0.0 {
+            return Err(format!(
+                "create_box: extents must be finite and positive, got ({dx}, {dy}, {dz}); \
+                 a non-positive extent would build a degenerate or negative-volume solid"
+            ));
+        }
         let t0 = Instant::now();
         let solid = make_box_brep(dx, dy, dz, feature_tag);
         Ok(self.alloc_solid(StoredSolidState {
@@ -172,6 +256,29 @@ impl GeometryKernelTrait for HybridGeometryKernel {
         axis: [f64; 3],
         feature_tag: &str,
     ) -> Result<u64, String> {
+        // S15: a non-positive radius/height would build a degenerate or negative-volume solid.
+        // The OCCT backend documents a signed height there (negative = shaft points the other way),
+        // but the analytic backend has no such direction convention: `make_cylinder_brep` with a
+        // negative height produced a watertight solid whose signed volume is negative (silent
+        // wrong part). It is therefore refused here, consistently with `create_box`. DSL callers
+        // are additionally guarded by the evaluator's `positive_dimension` check.
+        if !radius.is_finite() || radius <= 0.0 {
+            return Err(format!(
+                "create_cylinder: radius must be a finite positive dimension, got {radius}"
+            ));
+        }
+        if !height.is_finite() || height <= 0.0 {
+            return Err(format!(
+                "create_cylinder: height must be a finite positive dimension, got {height}; \
+                 the analytic backend has no reverse-direction convention, so a negative height \
+                 would build a negative-volume solid"
+            ));
+        }
+        if !center.iter().all(|c| c.is_finite()) || !axis.iter().all(|c| c.is_finite()) {
+            return Err(format!(
+                "create_cylinder: centre {center:?} / axis {axis:?} must be finite"
+            ));
+        }
         let t0 = Instant::now();
         let solid = make_cylinder_brep(radius, height, center, axis, feature_tag);
         Ok(self.alloc_solid(StoredSolidState {
@@ -192,6 +299,12 @@ impl GeometryKernelTrait for HybridGeometryKernel {
         draft_deg: f64,
         feature_tag: &str,
     ) -> Result<u64, String> {
+        // S15: a zero/negative extrusion distance would build an inverted or empty solid.
+        if !distance.is_finite() || distance <= 0.0 {
+            return Err(format!(
+                "extrude_polygon: distance must be a finite positive dimension, got {distance}"
+            ));
+        }
         let t0 = Instant::now();
         let mut solid = extrude_polygon_brep(pts_2d, plane_origin, plane_normal, distance, draft_deg, feature_tag)?;
         if let Ok(exact) = extrude_polygon_exact(pts_2d, plane_origin, plane_normal, distance, draft_deg, feature_tag) {
@@ -253,15 +366,18 @@ impl GeometryKernelTrait for HybridGeometryKernel {
     ) -> Result<(u64, Option<SelfHealingWarningContract>), String> {
         let t0 = Instant::now();
         let base_st = self.get_solid(base_handle)?;
-        let (solid, warn) = apply_fillet_with_self_healing(&base_st.solid, selector, radius_mm, feature_tag)?;
+        let (solid, report) = apply_fillet_with_self_healing_report(&base_st.solid, selector, radius_mm, feature_tag)?;
         let h = self.alloc_solid(StoredSolidState {
             solid,
             ghost: None,
             volume_before_mm3: base_st.solid.volume_mm3,
             execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
-            warning: warn.clone(),
+            warning: report.warning.clone(),
         });
-        Ok((h, warn))
+        // D17: the fillet result is a faceted approximation of the rolling-ball arc and may carry a
+        // reduced radius; that record travels with the handle instead of being dropped.
+        self.store_representation_honesty(h, report.honesty.clone());
+        Ok((h, report.warning))
     }
 
     fn apply_chamfer(
@@ -315,6 +431,14 @@ impl GeometryKernelTrait for HybridGeometryKernel {
 
     fn translate_solid(&self, base_handle: u64, delta: [f64; 3], feature_tag: &str) -> Result<u64, String> {
         HybridGeometryKernel::translate_solid(self, base_handle, delta, feature_tag)
+    }
+
+    fn rotate_solid(&self, base_handle: u64, axis: [f64; 3], angle_deg: f64, feature_tag: &str) -> Result<u64, String> {
+        HybridGeometryKernel::rotate_solid(self, base_handle, axis, angle_deg, feature_tag)
+    }
+
+    fn scale_solid(&self, base_handle: u64, factor: f64, feature_tag: &str) -> Result<u64, String> {
+        HybridGeometryKernel::scale_solid(self, base_handle, factor, feature_tag)
     }
 
     fn apply_shell(

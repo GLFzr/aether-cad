@@ -1,0 +1,22 @@
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S6\crates\aether-lang)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.00s
+     Running tests\wp_s6_param_validation.rs (G:/newcad/target/wt/WP-S6\debug\deps\wp_s6_param_validation-26d7429db70d3110.exe)
+
+running 1 test
+test unknown_unit_is_error ... FAILED
+
+failures:
+
+---- unknown_unit_is_error stdout ----
+
+thread 'unknown_unit_is_error' (97408) panicked at crates\aether-lang\tests\wp_s6_param_validation.rs:200:10:
+an unknown unit suffix must be a parse error: ModuleAst { params: [], sketches: [], surfaces: [], features: [FeaturePipeline { var_name: "b", steps: [PipelineCall { op_name: "box", args: [NamedArg { name: "dx", value: Number { value: 10.0, unit: Dimensionless, span: SourceSpanContract { start_byte: 17, end_byte: 26, start_line: 1, start_col: 18, end_line: 1, end_col: 27 } }, span: SourceSpanContract { start_byte: 12, end_byte: 26, start_line: 1, start_col: 13, end_line: 1, end_col: 27 } }, NamedArg { name: "dy", value: Number { value: 10.0, unit: Millimeter, span: SourceSpanContract { start_byte: 33, end_byte: 37, start_line: 1, start_col: 34, end_line: 1, end_col: 38 } }, span: SourceSpanContract { start_byte: 28, end_byte: 37, start_line: 1, start_col: 29, end_line: 1, end_col: 38 } }, NamedArg { name: "dz", value: Number { value: 10.0, unit: Millimeter, span: SourceSpanContract { start_byte: 44, end_byte: 48, start_line: 1, start_col: 45, end_line: 1, end_col: 49 } }, span: SourceSpanContract { start_byte: 39, end_byte: 48, start_line: 1, start_col: 40, end_line: 1, end_col: 49 } }], span: SourceSpanContract { start_byte: 8, end_byte: 49, start_line: 1, start_col: 9, end_line: 1, end_col: 50 } }], semi_span: SourceSpanContract { start_byte: 49, end_byte: 50, start_line: 1, start_col: 50, end_line: 1, end_col: 51 } }], pmi_tags: [] }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    unknown_unit_is_error
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-lang --test wp_s6_param_validation`

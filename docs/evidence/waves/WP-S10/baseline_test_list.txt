@@ -1,0 +1,6 @@
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-S10-baseline\crates\aether-decompiler)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.39s
+     Running unittests src\lib.rs (G:/newcad/target/wt/WP-S10-baseline\debug\deps\aether_decompiler-a536b0219d506eb7.exe)
+codegen::tests::test_aag_decompile_flange_with_circular_holes: test
+
+1 test, 0 benchmarks

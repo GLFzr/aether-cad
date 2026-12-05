@@ -1,0 +1,99 @@
+{
+ "wp": "WP0.3",
+ "proven_red": true,
+ "pre_fix_commit": "bd767e2abfed607135acb88d99cb68ec6b4c1922",
+ "pre_fix_commit_note": "bd767e2abfed607135acb88d99cb68ec6b4c1922 is the task/WP0.3 base commit (master at worktree creation); the pre-fix binaries below were built from product sources that contain none of this WP's changes",
+ "how": "Each entry runs the SAME Gate-S case that the fix must turn green, against the pre-fix aether-app binary, through the shipped HTTP/MCP surface only (`python tools/gate_s/run.py --fast --ids <case> --no-coverage --binary-<build> <prefix binary>`).",
+ "entries": [
+  {
+   "case_id": "wp03-schema-default",
+   "route": "A: the bundle must report the schema its own STEP bytes declare",
+   "commit": "bd767e2abfed607135acb88d99cb68ec6b4c1922",
+   "build": "default",
+   "binary": {
+    "path": "../../target/tmp/aether-app-default-PREFIX.exe",
+    "sha256": "3c622e7931025bbbbc1f7f0d69c9ea3bdec9d94351dac08e1914202e406a9c56",
+    "bytes": 6730240,
+    "mtime": "2026-12-06T01:17:51",
+    "absolute_path": "G:/newcad/target/tmp/aether-app-default-PREFIX.exe"
+   },
+   "verdict": "lie",
+   "proven_red": true,
+   "output_summary": "[LIE] wp03-schema-default @ bd767e2abfed (default): product returned success but 1 assertion(s) failed: bundle_schema_matches_file | bundle_schema_matches_file: observed={\"reported\": null, \"reported_raw\": null, \"requested_ap242\": true, \"tool\": \"aether_export_manufacturing_bundle\", \"oracle\": \"export\", \"actual\": \"AP242\", \"actual_raw\": \"AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }\"} expected={\"reported_must_equal_file_schema\": true, \"any_of\": [\"AP242\"]}",
+   "failed_assertions": [
+    {
+     "ok": false,
+     "observed": {
+      "reported": null,
+      "reported_raw": null,
+      "requested_ap242": true,
+      "tool": "aether_export_manufacturing_bundle",
+      "oracle": "export",
+      "actual": "AP242",
+      "actual_raw": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }"
+     },
+     "expected": {
+      "reported_must_equal_file_schema": true,
+      "any_of": [
+       "AP242"
+      ]
+     },
+     "detail": "bundle-reported schema must equal the FILE_SCHEMA the STEP bytes declare (D17 rule 4)",
+     "absent": false,
+     "type": "bundle_schema_matches_file"
+    }
+   ],
+   "report": "docs/evidence/waves/WP0.3/negative_control_default_prefix.json"
+  },
+  {
+   "case_id": "wp03-schema-occt",
+   "route": "B: the OCCT-computed handle must declare AP242 (was OCCT default AP214)",
+   "commit": "bd767e2abfed607135acb88d99cb68ec6b4c1922",
+   "build": "occt",
+   "binary": {
+    "path": "../../target/tmp/aether-app-occt-PREFIX.exe",
+    "sha256": "6a3bec2e6ebdd68c09d4d2e33587c8724d79b5872ac6e54255e0545c1891e4af",
+    "bytes": 27060224,
+    "mtime": "2026-12-06T01:34:22",
+    "absolute_path": "G:/newcad/target/tmp/aether-app-occt-PREFIX.exe"
+   },
+   "verdict": "lie",
+   "proven_red": true,
+   "output_summary": "[LIE] wp03-schema-occt @ bd767e2abfed (occt): product returned success but 2 assertion(s) failed: schema, bundle_schema_matches_file | schema: observed=\"AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }\" expected=[\"AP242\"] || bundle_schema_matches_file: observed={\"reported\": null, \"reported_raw\": null, \"requested_ap242\": true, \"tool\": \"aether_export_manufacturing_bundle\", \"oracle\": \"export\", \"actual\": \"AP214\", \"actual_raw\": \"AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }\"} expected={\"reported_must_equal_file_schema\": true, \"any_of\": [\"AP242\"]}",
+   "failed_assertions": [
+    {
+     "ok": false,
+     "observed": "AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }",
+     "expected": [
+      "AP242"
+     ],
+     "detail": "STEP FILE_SCHEMA honesty",
+     "absent": false,
+     "type": "schema"
+    },
+    {
+     "ok": false,
+     "observed": {
+      "reported": null,
+      "reported_raw": null,
+      "requested_ap242": true,
+      "tool": "aether_export_manufacturing_bundle",
+      "oracle": "export",
+      "actual": "AP214",
+      "actual_raw": "AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }"
+     },
+     "expected": {
+      "reported_must_equal_file_schema": true,
+      "any_of": [
+       "AP242"
+      ]
+     },
+     "detail": "bundle-reported schema must equal the FILE_SCHEMA the STEP bytes declare (D17 rule 4)",
+     "absent": false,
+     "type": "bundle_schema_matches_file"
+    }
+   ],
+   "report": "docs/evidence/waves/WP0.3/negative_control_occt_prefix.json"
+  }
+ ]
+}

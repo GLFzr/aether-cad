@@ -1,0 +1,29 @@
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-K1\crates\aether-kernel-occt)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.20s
+     Running tests\wp_k1_selector.rs (G:/newcad/target/occt-feat-wp-k1\debug\deps\wp_k1_selector-a9279ad159ce1829.exe)
+
+running 2 tests
+test closed_circular_edges_are_false_not_error ... FAILED
+test degenerate_edge_still_errs ... FAILED
+
+failures:
+
+---- closed_circular_edges_are_false_not_error stdout ----
+
+thread 'closed_circular_edges_are_false_not_error' (121732) panicked at crates\aether-kernel-occt\tests\wp_k1_selector.rs:42:10:
+a closed circular rim is Ok(false) — never Err (contract D7.7/v3, register R05): "EdgeParallel: edge 2718476824944 is closed or degenerate (its endpoints coincide) — a full circular edge is curved and has no single direction (contract D7.7)"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- degenerate_edge_still_errs stdout ----
+
+thread 'degenerate_edge_still_errs' (101132) panicked at crates\aether-kernel-occt\tests\wp_k1_selector.rs:71:5:
+the Err must be the degenerate-edge error (zero length), got: EdgeParallel: edge 2718476825344 is closed or degenerate (its endpoints coincide) — a full circular edge is curved and has no single direction (contract D7.7)
+
+
+failures:
+    closed_circular_edges_are_false_not_error
+    degenerate_edge_still_errs
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-kernel-occt --test wp_k1_selector`

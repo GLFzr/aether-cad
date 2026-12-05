@@ -1,0 +1,96 @@
+{
+  "wp": "WP-K1",
+  "title": "选择器语义（A10/R05 的一半）：EdgeParallel D7.7 v3 + 两后端同结果",
+  "contract": "docs/evidence/T15.0b_contract.md §「Contract v3」### D7.7（v3 修订）; crates/aether-contracts/src/contract_v3.rs::edge_parallel",
+  "red_commit": "29ec7995851a51fb00a0e301911a13634c4246bc",
+  "red_commit_subject": "fix(kernel): convexity labels via coedge orientation + 14-edge analytic baseline (A02, WP-S3)",
+  "red_state": "product sources exactly at red_commit (git status clean for crates/**); only the WP-K1 tests exist (2 new test files + the one authorised expected-value flip in crates/aether-kernel-occt/tests/selector.rs). No product fix applied yet.",
+  "captured_at": "2026-12-06T01:36:31+08:00",
+  "toolchain": {
+    "cargo_target_dir_default": "G:/newcad/target/wt/WP-K1",
+    "cargo_target_dir_occt": "G:/newcad/target/occt-feat-wp-k1",
+    "occt_root": "G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD",
+    "cargo_flags": "-j 1"
+  },
+  "cases": [
+    {
+      "id": "(a)",
+      "requirement": "OCCT 后端对非直线边 EdgeParallel 返 Err（应为 Ok(false)）",
+      "test": "occt_backend::edge_parallel_matches_analytic_backend",
+      "crate": "aether-kernel",
+      "command": "cargo test -j 1 -p aether-kernel --features occt --test wp_k1_selector",
+      "exit_code": 101,
+      "result": "FAILED",
+      "output_summary": "OCCT EdgeParallel on the bored plate must decide curved edges as Ok(false), not Err (contract D7.7/v3, register R05), got: EdgeParallel: edge 1923301669936 is closed or degenerate (its endpoints coincide) — a full circular edge is curved and has no single direction (contract D7.7)",
+      "note": "解析后端同一查询为 Ok(5)（+Z：4 条竖边 + 1 条孔缝直线），OCCT 为 Err：两后端结果不一致。",
+      "log": "docs/evidence/waves/WP-K1/raw/proven_red_kernel_selector.log"
+    },
+    {
+      "id": "(a2)",
+      "requirement": "既有 occt-gated 测试 edge_parallel_on_a_circular_edge_is_an_error_not_false 钉住被 v3 取代的旧行为",
+      "test": "edge_parallel_on_a_circular_edge_is_an_error_not_false",
+      "crate": "aether-kernel-occt",
+      "command": "cargo test -j 1 -p aether-kernel-occt --test selector edge_parallel_on_a_circular_edge_is_an_error_not_false",
+      "exit_code": 101,
+      "result": "FAILED",
+      "output_summary": "a circular edge is NonStraight, i.e. Ok(false) — contract D7.7/v3 must not Err: \"EdgeParallel: edge 2425902540736 is closed or degenerate (its endpoints coincide) — a full circular edge is curved and has no single direction (contract D7.7)\"",
+      "note": "翻转该测试期望值（授权 1 条），修复前为红；case change record: docs/evidence/gate_s/case_change_records/WP-K1.json",
+      "log": "docs/evidence/waves/WP-K1/raw/proven_red_flipped_case.log"
+    },
+    {
+      "id": "(b)",
+      "requirement": "零长度边没有稳定 Err（解析后端静默退化为 +Z/x 轴，OCCT 把退化边混同圆弧边）",
+      "tests": [
+        "degenerate_edge_still_errs (aether-kernel)",
+        "degenerate_edge_still_errs (aether-kernel-occt)"
+      ],
+      "crate": "aether-kernel / aether-kernel-occt",
+      "commands": [
+        "cargo test -j 1 -p aether-kernel --features occt --test wp_k1_selector",
+        "cargo test -j 1 -p aether-kernel-occt --test wp_k1_selector"
+      ],
+      "exit_codes": [
+        101,
+        101
+      ],
+      "result": "FAILED / FAILED",
+      "output_summaries": {
+        "analytic": "contract D7.7/v3: a zero-length edge has no direction and is invalid geometry, so EdgeParallel must Err: [1]  ← 修复前零长度边被静默算成 Ok(false)（tangent 归一化回退到 +Z/x）",
+        "occt": "the Err must be the degenerate-edge error (zero length), got: EdgeParallel: edge 2718476825344 is closed or degenerate (its endpoints coincide) — a full circular edge is curved and has no single direction (contract D7.7)  ← 球极点/圆锥顶点的零长度边被当成圆弧边"
+      },
+      "logs": [
+        "docs/evidence/waves/WP-K1/raw/proven_red_kernel_selector.log",
+        "docs/evidence/waves/WP-K1/raw/proven_red_occt_selector.log"
+      ]
+    },
+    {
+      "id": "(c)",
+      "requirement": "解析后端与 OCCT 后端对同一选择器查询结果不一致（A10：faces(axis_max(+Z)) top_k=4 把顶面+3 侧面开掉）",
+      "test": "occt_backend::axis_extreme_top_k_matches_analytic_backend",
+      "crate": "aether-kernel",
+      "command": "cargo test -j 1 -p aether-kernel --features occt --test wp_k1_selector",
+      "exit_code": 101,
+      "result": "FAILED",
+      "output_summary": "faces(axis_max(+Z)) top_k=2: the OCCT backend must select the same faces as the analytic backend (A10) — it must break equal projection scores by face area, not by dense id: selected face #0 has area 4000 on one backend, 5000 on the other",
+      "note": "解析后端按面积 tie-break：top_k=2 -> {z=50 顶面 8000, y=0 侧面 5000}；OCCT 按 dense id tie-break：top_k=2 -> {顶面 8000, x=0 侧面 4000}。top_k=3/4 同样分叉；edges(axis_max(+Z)) top_k=2 解析侧取两条 100 mm 顶棱，OCCT 侧取 80+100 mm。",
+      "log": "docs/evidence/waves/WP-K1/raw/proven_red_kernel_selector.log"
+    },
+    {
+      "id": "(d)",
+      "requirement": "NormalParallel 同规则：退化法向（零/非有限）必须 Err，不得静默回退 +Z",
+      "test": "normal_parallel_degenerate_normal_errs",
+      "crate": "aether-kernel",
+      "command": "cargo test -j 1 -p aether-kernel --features occt --test wp_k1_selector",
+      "exit_code": 101,
+      "result": "FAILED",
+      "output_summary": "a zero face normal cannot decide NormalParallel; the analytic backend must Err: [1]",
+      "note": "解析后端原实现 try_normalize(1e-12).unwrap_or(Vector3::z())：退化法向被静默替换成 +Z（返回 Ok(true)）。",
+      "log": "docs/evidence/waves/WP-K1/raw/proven_red_kernel_selector.log"
+    }
+  ],
+  "red_suite_totals": {
+    "aether-kernel --features occt --test wp_k1_selector": "0 passed / 4 failed",
+    "aether-kernel-occt --test wp_k1_selector": "0 passed / 2 failed",
+    "aether-kernel-occt --test selector (仅翻转用例)": "0 passed / 1 failed (22 filtered out)"
+  }
+}

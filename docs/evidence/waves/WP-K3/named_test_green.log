@@ -1,0 +1,10 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K3\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.67s
+     Running tests\wp_k3_lifecycle_budget.rs (G:/newcad/target/wt/WP-K3\debug\deps\wp_k3_lifecycle_budget-72312fe60fc16bd3.exe)
+
+running 1 test
+test no_handle_growth_after_20_bridges ... R04 no_handle_growth_after_20_bridges: 20 OCCT-first features through AutoKernel -> 20 live OCCT solid(s) (20 results + 0 leaked bridge intermediates)
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.17s
+

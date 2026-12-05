@@ -1,10 +1,67 @@
+use crate::honesty::DecompileError;
 use crate::recognizer::RecognizedFeature;
 use std::fmt::Write;
 
+/// A generated `.aether` module and the parameter names it declares.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GeneratedModule {
+    pub dsl: String,
+    pub parameters: Vec<String>,
+}
+
 /// Emit parametric `.aether` DSL source code from AAG-recognized mechanical features.
+///
+/// Legacy unchecked entry point: it keeps the historical behaviour of returning a string even
+/// when the generated parameter names collide. Callers that can propagate errors must use
+/// [`try_generate_module`] (or the honesty surface in [`crate::honesty`]), which refuses duplicate
+/// parameter names instead of emitting a module the evaluator would silently mis-read.
 pub fn generate_aether_dsl(part_name: &str, features: &[RecognizedFeature]) -> String {
+    finish(&build_module(part_name, features))
+}
+
+/// Emit the DSL, refusing parameter names that would be declared more than once.
+pub fn try_generate_aether_dsl(part_name: &str, features: &[RecognizedFeature]) -> Result<String, DecompileError> {
+    try_generate_module(part_name, features).map(|module| module.dsl)
+}
+
+/// Emit the DSL together with its declared parameter names; duplicates are an error.
+pub fn try_generate_module(part_name: &str, features: &[RecognizedFeature]) -> Result<GeneratedModule, DecompileError> {
+    let built = build_module(part_name, features);
+    for (index, name) in built.parameter_names.iter().enumerate() {
+        if built.parameter_names[..index].contains(name) {
+            let occurrences = built.parameter_names.iter().filter(|other| *other == name).count();
+            return Err(DecompileError::DuplicateParameter {
+                name: name.clone(),
+                occurrences,
+            });
+        }
+    }
+    Ok(GeneratedModule {
+        dsl: finish(&built),
+        parameters: built.parameter_names,
+    })
+}
+
+struct BuiltModule {
+    params: String,
+    parameter_names: Vec<String>,
+    pipes: String,
+}
+
+fn finish(built: &BuiltModule) -> String {
+    format!(
+        "// Decompiled from STEP B-Rep via AETHER AAG Engine\n{}\n{}",
+        built.params, built.pipes
+    )
+}
+
+fn build_module(part_name: &str, features: &[RecognizedFeature]) -> BuiltModule {
     let mut params = String::new();
+    let mut parameter_names: Vec<String> = Vec::new();
     let mut pipes = String::new();
+    // Auxiliary solids (currently only pocket cutting tools) must be declared before the main
+    // pipeline; the main pipeline then references them through `boolean_subtract(tool = ...)`.
+    let mut auxiliary_solids = String::new();
 
     let mut base_dims = (100.0, 80.0, 20.0);
     for feat in features {
@@ -29,18 +86,21 @@ pub fn generate_aether_dsl(part_name: &str, features: &[RecognizedFeature]) -> S
         base_dims.0
     )
     .unwrap();
+    parameter_names.push("base_length".to_string());
     writeln!(
         params,
         "@param(group = \"Base\", min = 10mm, max = 500mm)\nparam base_width = {:.3}mm;",
         base_dims.1
     )
     .unwrap();
+    parameter_names.push("base_width".to_string());
     writeln!(
         params,
         "@param(group = \"Base\", min = 1mm, max = 200mm)\nparam base_height = {:.3}mm;",
         base_dims.2
     )
     .unwrap();
+    parameter_names.push("base_height".to_string());
 
     writeln!(
         pipes,
@@ -52,6 +112,7 @@ pub fn generate_aether_dsl(part_name: &str, features: &[RecognizedFeature]) -> S
     let mut bore_idx = 0usize;
     let mut pat_idx = 0usize;
     let mut fillet_idx = 0usize;
+    let mut pocket_idx = 0usize;
 
     for feat in features {
         match feat {
@@ -70,12 +131,14 @@ pub fn generate_aether_dsl(part_name: &str, features: &[RecognizedFeature]) -> S
                     bore_idx, cbore_diameter_mm
                 )
                 .unwrap();
+                parameter_names.push(format!("cbore_diam_{bore_idx}"));
                 writeln!(
                     params,
                     "@param(group = \"Counterbore\", min = 1mm, max = 100mm)\nparam bore_diam_{} = {:.3}mm;",
                     bore_idx, bore_diameter_mm
                 )
                 .unwrap();
+                parameter_names.push(format!("bore_diam_{bore_idx}"));
                 writeln!(
                     pipes,
                     "    |> counterbore(center = [{:.3}mm, {:.3}mm, {:.3}mm], cbore_diam = cbore_diam_{}, cbore_depth = {:.3}mm, bore_diam = bore_diam_{}, bore_depth = {:.3}mm)",
@@ -98,12 +161,14 @@ pub fn generate_aether_dsl(part_name: &str, features: &[RecognizedFeature]) -> S
                     pat_idx, pcd_mm
                 )
                 .unwrap();
+                parameter_names.push(format!("pcd_diameter_{pat_idx}"));
                 writeln!(
                     params,
                     "@param(group = \"Pattern\", min = 1mm, max = 50mm)\nparam hole_diam_{} = {:.3}mm;",
                     pat_idx, hole_diameter_mm
                 )
                 .unwrap();
+                parameter_names.push(format!("hole_diam_{pat_idx}"));
                 writeln!(
                     pipes,
                     "    |> pattern_circular(count = {}, pcd = pcd_diameter_{}, hole_diam = hole_diam_{}, center = [{:.3}mm, {:.3}mm, {:.3}mm], depth = {:.3}mm)",
@@ -130,6 +195,7 @@ pub fn generate_aether_dsl(part_name: &str, features: &[RecognizedFeature]) -> S
                     bore_idx, diameter_mm
                 )
                 .unwrap();
+                parameter_names.push(format!("hole_diam_{bore_idx}"));
                 writeln!(
                     pipes,
                     "    |> drill_hole(center = [{:.3}mm, {:.3}mm, {:.3}mm], diameter = hole_diam_{}, depth = {:.3}mm)",
@@ -137,18 +203,28 @@ pub fn generate_aether_dsl(part_name: &str, features: &[RecognizedFeature]) -> S
                 )
                 .unwrap();
             }
-            RecognizedFeature::RectangularPocket {
-                bbox_min,
-                bbox_max,
-                depth_mm,
-                ..
-            } => {
-                writeln!(
-                    pipes,
-                    "    |> pocket(min = [{:.3}mm, {:.3}mm], max = [{:.3}mm, {:.3}mm], depth = {:.3}mm)",
-                    bbox_min[0], bbox_min[1], bbox_max[0], bbox_max[1], depth_mm
-                )
-                .unwrap();
+            RecognizedFeature::RectangularPocket { bbox_min, bbox_max, .. } => {
+                // `.aether` has no `pocket` pipeline operation (the evaluator rejects it as an
+                // unsupported operation, which would make the whole emitted module unevaluable and
+                // every pocket-bearing part "unverifiable"). Emit an equivalent *supported*
+                // sequence instead: an extrusion tool spanning the recognised pocket's bounding
+                // box, subtracted from the base solid. The pocket's z extent is exactly the cut
+                // depth, so the removed volume is the same.
+                let dx = (bbox_max[0] - bbox_min[0]).abs();
+                let dy = (bbox_max[1] - bbox_min[1]).abs();
+                let dz = (bbox_max[2] - bbox_min[2]).abs();
+                if dx.is_finite() && dy.is_finite() && dz.is_finite() && dx > 1e-9 && dy > 1e-9 && dz > 1e-9 {
+                    pocket_idx += 1;
+                    writeln!(
+                        auxiliary_solids,
+                        "let pocket_tool_{} = extrude(width = {:.3}mm, depth = {:.3}mm, distance = {:.3}mm, origin = [{:.3}mm, {:.3}mm, {:.3}mm], normal = [0mm, 0mm, 1mm]);",
+                        pocket_idx, dx, dy, dz, bbox_min[0], bbox_min[1], bbox_min[2]
+                    )
+                    .unwrap();
+                    writeln!(pipes, "    |> boolean_subtract(tool = pocket_tool_{})", pocket_idx).unwrap();
+                }
+                // A degenerate (zero-extent) pocket removes no material, so there is nothing to
+                // cut; dropping it cannot change the reconstructed volume.
             }
             RecognizedFeature::FilletChain {
                 estimated_radius_mm, ..
@@ -160,6 +236,7 @@ pub fn generate_aether_dsl(part_name: &str, features: &[RecognizedFeature]) -> S
                     fillet_idx, estimated_radius_mm
                 )
                 .unwrap();
+                parameter_names.push(format!("edge_fillet_r_{fillet_idx}"));
                 writeln!(
                     pipes,
                     "    |> fillet(target = edges(convex && axis_max(+Z)), radius = edge_fillet_r_{})",
@@ -172,10 +249,18 @@ pub fn generate_aether_dsl(part_name: &str, features: &[RecognizedFeature]) -> S
     }
 
     writeln!(pipes, ";").unwrap();
-    format!(
-        "// Decompiled from STEP B-Rep via AETHER AAG Engine\n{}\n{}",
-        params, pipes
-    )
+
+    let pipes = if auxiliary_solids.is_empty() {
+        pipes
+    } else {
+        format!("{auxiliary_solids}{pipes}")
+    };
+
+    BuiltModule {
+        params,
+        parameter_names,
+        pipes,
+    }
 }
 
 #[cfg(test)]
