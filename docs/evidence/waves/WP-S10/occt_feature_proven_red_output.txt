@@ -1,0 +1,142 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling getrandom v0.4.3
+   Compiling jobserver v0.1.35
+   Compiling cc v1.13.0
+   Compiling bytemuck_derive v1.12.1
+   Compiling foldhash v0.2.0
+   Compiling bytemuck v1.25.2
+   Compiling cmake v0.1.58
+   Compiling aws-lc-sys v0.47.0
+   Compiling aws-lc-rs v1.19.0
+   Compiling serde_derive v1.0.229
+   Compiling indexmap v2.14.2
+   Compiling serde v1.0.229
+   Compiling hashbrown v0.17.2
+   Compiling link-cplusplus v1.0.12
+   Compiling windows-interface v0.59.3
+   Compiling windows-implement v0.60.2
+   Compiling thiserror-impl v2.0.21
+   Compiling rustls v0.23.48
+   Compiling rustls-webpki v0.103.17
+   Compiling thiserror v2.0.21
+   Compiling windows-core v0.62.2
+   Compiling cxx v1.0.205
+   Compiling sha2 v0.11.3
+   Compiling filetime v0.2.30
+   Compiling codespan-reporting v0.13.1
+   Compiling same-file v1.0.6
+   Compiling safe_arch v0.7.4
+   Compiling zerocopy-derive v0.8.66
+   Compiling zerocopy v0.8.66
+   Compiling wide v0.7.33
+   Compiling walkdir v2.5.1
+   Compiling cxx-build v1.0.205
+   Compiling minreq v3.0.0
+   Compiling tar v0.4.46
+   Compiling lzma-rust2 v0.25.0
+   Compiling naga-types v30.0.2
+   Compiling num-complex v0.4.6
+   Compiling arrayref v0.3.9
+   Compiling strict-num v0.1.1
+   Compiling tiny-skia-path v0.11.4
+   Compiling windows-future v0.3.2
+   Compiling simba v0.9.1
+   Compiling cadrum v0.9.2 (G:\newcad\.worktrees\WP-S10\vendor\cadrum)
+   Compiling half v2.7.1
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-contracts)
+   Compiling windows-numerics v0.3.1
+   Compiling windows-collections v0.3.2
+   Compiling cxxbridge-macro v1.0.205
+   Compiling nalgebra-macros v0.2.2
+   Compiling wgpu-types v30.0.2
+   Compiling nalgebra v0.33.3
+   Compiling hashbrown v0.16.1
+   Compiling naga v30.0.2
+   Compiling windows v0.62.2
+   Compiling tiny-skia v0.11.4
+   Compiling glam v0.34.3
+   Compiling gpu-allocator v0.28.0
+   Compiling wgpu-naga-bridge v30.0.2
+   Compiling wgpu-hal v30.0.2
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-kernel-occt)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-kernel)
+   Compiling wgpu-core-deps-windows-linux-android v30.0.2
+   Compiling thiserror-impl v1.0.69
+   Compiling thiserror v1.0.69
+   Compiling wgpu-core v30.0.2
+   Compiling naga v0.19.2
+   Compiling wgpu v30.0.2
+   Compiling aether-render v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-render)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-decompiler)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-assembly)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-lang)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 9m 06s
+     Running tests\wp_s10_mcp_decompile.rs (G:/newcad/target/wt/WP-S10\debug\deps\wp_s10_mcp_decompile-3007b3b26b342500.exe)
+
+running 2 tests
+{
+  "content": [
+    {
+      "text": "aether_decompile_step_to_dsl is unsupported here: the recognised features cannot be emitted as a sound .aether module: parameter `hole_diam_1` would be declared 2 times; the .aether evaluator requires unique parameter names and rejects duplicates, so the decompiled module would be invalid. Hint: this part does not decompile without loss on the parameter-name axis; model it directly in .aether, or decompile a part whose duplicate feature families do not collide",
+      "type": "text"
+    }
+  ],
+  "hint": "this part does not decompile without loss on the parameter-name axis; model it directly in .aether, or decompile a part whose duplicate feature families do not collide",
+  "reason": "the recognised features cannot be emitted as a sound .aether module: parameter `hole_diam_1` would be declared 2 times; the .aether evaluator requires unique parameter names and rejects duplicates, so the decompiled module would be invalid",
+  "status": "unsupported",
+  "supported": false,
+  "tool": "aether_decompile_step_to_dsl"
+}
+test mcp_decompile_duplicate_params_is_refused ... ok
+{
+  "absolute_volume_error_percent": 49.62344365382626,
+  "content": [
+    {
+      "text": "Recognised 3 feature(s) from the active B-Rep snapshot and emitted .aether DSL; re-evaluated round trip: 184551.659 mm^3 vs 123344.080 mm^3 source (+49.6234% volume error, lossy: true).",
+      "type": "text"
+    }
+  ],
+  "degraded": true,
+  "degraded_reason": "the decompiled DSL rebuilds a solid with a +49.6234% volume error (+61207.580 mm^3), above the 0.1% lossy threshold",
+  "dsl": "// Decompiled from STEP B-Rep via AETHER AAG Engine\n@param(group = \"Base\", min = 10mm, max = 500mm)\nparam base_length = 35.000mm;\n@param(group = \"Base\", min = 10mm, max = 500mm)\nparam base_width = 35.000mm;\n@param(group = \"Base\", min = 1mm, max = 200mm)\nparam base_height = 155.000mm;\n@param(group = \"Finishing\", min = 0.2mm, max = 25mm)\nparam edge_fillet_r_1 = 13.750mm;\n\nlet pocket_tool_1 = extrude(width = 8.000mm, depth = 4.000mm, distance = 40.000mm, origin = [-4.000mm, 8.500mm, 55.000mm], normal = [0mm, 0mm, 1mm]);\nlet shaft = box(dx = base_length, dy = base_width, dz = base_height)\n    |> fillet(target = edges(convex && axis_max(+Z)), radius = edge_fillet_r_1)\n    |> boolean_subtract(tool = pocket_tool_1)\n;\n",
+  "lossy": true,
+  "lossy_threshold_percent": 0.1,
+  "parameters": [
+    "base_length",
+    "base_width",
+    "base_height",
+    "edge_fillet_r_1"
+  ],
+  "part_name": "shaft",
+  "recognized_feature_count": 3,
+  "reconstructed_volume_mm3": 184551.65937496797,
+  "source": "kernel",
+  "source_edge_count": 31,
+  "source_face_count": 19,
+  "source_step_index": 14,
+  "source_volume_mm3": 123344.07955611074,
+  "status": "ok",
+  "supported": true,
+  "tool": "aether_decompile_step_to_dsl",
+  "volume_error_mm3": 61207.57981885724,
+  "volume_error_percent": 49.62344365382626
+}
+
+thread 'mcp_decompile_reports_lossy' (118100) panicked at crates\aether-mcp\tests\wp_s10_mcp_decompile.rs:75:5:
+the merged-kernel shaft round trip is +48.4404%, got +49.623444%
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test mcp_decompile_reports_lossy ... FAILED
+
+failures:
+
+failures:
+    mcp_decompile_reports_lossy
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+error: test failed, to rerun pass `-p aether-mcp --test wp_s10_mcp_decompile`
