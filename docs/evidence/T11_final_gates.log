@@ -1,0 +1,15 @@
+########## T11 FINAL GATE @ 2639d35 2026-12-05T12:53:36+08:00 ##########
+=== 1) fmt ===
+FMT_EXIT=0
+=== 2) clippy workspace all-targets ===
+    Checking aether-mcp v0.1.0 (G:\newcad\crates\aether-mcp)
+    Checking aether-app v0.1.0 (G:\newcad\crates\aether-app)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.63s
+CLIPPY_EXIT=0
+=== 3) default workspace ===
+suites=46  passed=239  failed=0
+=== 4) occt app/kernel/kernel-occt ===
+suites=32  passed=185  failed=0
+=== 5) occt mcp ===
+suites=2  passed=25  failed=0
+########## END ##########

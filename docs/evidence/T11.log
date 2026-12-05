@@ -1,6 +1,6 @@
 # T11 — Phase 15A 最终全量门禁（Lead 亲自执行）
 
-> **执行时间**：2026-12-05 03:43–04:30（Asia/Shanghai）
+> **执行时间**：2026-12-05 03:43–04:30（初跑 @ `f8499cd`）· 2026-12-05 12:53（**最终树复跑 @ `2639d35`**，见 `T11_final_gates.log`）
 > **基准 commit**：`f8499cd`（master，含 T3b 合并）
 > **执行者**：Lead（未派发 subagent）
 > **环境**：Rust 1.99.0 · `-j 1`（clippy `-j 2`）· Windows · `OCCT_ROOT` 预置 472 MB ·
