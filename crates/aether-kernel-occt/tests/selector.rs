@@ -3,9 +3,9 @@
 //! All 12 `SemanticPredicateContract` variants are exercised: the 11 implemented ones get positive
 //! and negative cases, `FromFeature` must fail with a message that contains both `FromFeature` and
 //! `not supported`, and the whole `Vertices` domain must fail. `EdgeConvexity` is derived with a
-//! two-sided `Solid::contains` probe (contract D7.5 decision (b)): this file pins the box case
-//! (12 convex, 0 concave), a real L-shaped union with a reflex edge, and the seam-edge `Err`.
-//!
+//! two-sided `Solid::contains` probe (contract D7.5 decision (b), errata #7): this file pins the box case
+//! (12 convex, 0 concave), a real L-shaped union with a reflex edge, and a seam edge that must be
+//! classified `SmoothTangent` instead of aborting the query.
 //! The geometry is the same `100 x 80 x 50` box `tests/primitives.rs` uses, so the expected numbers
 //! are analytic, not "whatever OCCT returned": face areas are 8000 (Z caps), 5000 (Y sides) and
 //! 4000 (X sides); the 12 edges are 4 x 100 (X), 4 x 80 (Y) and 4 x 50 (Z); face centroids are the

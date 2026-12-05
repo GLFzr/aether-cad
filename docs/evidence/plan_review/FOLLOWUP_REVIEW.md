@@ -167,3 +167,113 @@ T11_final_gates: FMT/CLIPPY_DEFAULT/CLIPPY_OCCT = 0 | 实测全 0 ✅
 
 **CHANGES_REQUIRED。最关键的一条理由：缺陷 A 的新几何前条件 `2|t| >= 最小尺寸 → Err` 用错了不变量——公开 `apply_shell` 只接受带开面的请求（D15.5），而它按“封闭壳、每轴双向 offset”判断。实测 `100×80×50` 开顶盒 `t=30/35/39` 在 OCCT 上返回精确解析体积 `384000/395500/399516`、`watertight=true`、bbox 不变，解析后端对同样请求也都 `Ok`（真实塌陷阈值 t=40），却被本 commit 判 `Err("…OCCT returned Ok for a collapsed offset")`，且 `AutoKernel` 的前缀不回退把解析兜底也堵死——这是用户可见的功能回归，不是保守估计。修的时候按“闭合轴 2t<extent / 开启轴 t<extent”分轴判定，并做容差补偿，否则 t=-40（y 轴 80−2·40=0）会重新通过、缺陷 A 复活；同时补 `t=30 → Ok(384000)` 与 t=-40 控制两条回归。**
 其余三项：缝边语义的**行为**正确（解析后端确认无 Err、`brep.rs:830` 同为 SmoothTangent）、破坏性验证也证明测试与 `cfg` 撤销是配套的，但 `aether-kernel-occt` 的 kernel 文档 7 处仍写 seam `Err`（D7.5(b) 要求文档写清缝边），必须同步；T3b 凹圆角实现与闭式正确，但它在 `ee5b7de`/基线里、不在本 diff，归因要改；CI sha256 的值、写法、空值告警均正确，我独立重下载校验了 `21,748,928 B / 93ab…e406`。门禁数字我这边与 `T11_final_gates.log` 完全一致（240/187/25，fmt/clippy 全 0），没有发现放宽断言、`#[ignore]` 或硬编码通过值。
+
+---
+
+## 第二轮复核（2026-12-05，HEAD `66b2a3a`，复核 `7a183f8..66b2a3a`）
+
+> 首轮 `CHANGES_REQUIRED` 的两条代码问题已按建议修改。本轮只复核这两条 + 文档同步，并**只复跑相关套件与针对性探针**（未重跑全套）。
+> 环境沿用私有 target `G:/newcad/target/followup-review-private`；临时探针已删除，复核结束 `git status` 为空、HEAD 仍 `66b2a3a`。
+
+### 复核结论
+
+| # | 首轮问题 | 本轮判定 |
+|---|---|---|
+| 1 | **缺陷 A**：`apply_shell` 前条件误杀合法开顶抽壳 | **PASS**（分轴 + bbox 公差补偿；`t=30/35/39` 恢复 `Ok` 且体积等于解析闭式，`t=40`/`t=-40` 仍 `Err`，`t=45` 仍走解析塌陷回退） |
+| 2 | 邻面数分支 `!= 2` 把 0/≥3 邻面也放宽 | **PASS（代码）**：`==1 → SmoothTangent`，`!=2 → Err`；`tests/selector.rs` 23/23 通过。**但其 kernel 文档同步仍不完整（见下）** |
+
+### 1) 缺陷 A 的分轴前条件 —— PASS
+
+代码（`crates/aether-kernel-occt/src/features.rs`）：
+- `:271-296` 在 `with_solid` 闭包里由 open faces 的 `face.project(face.center()).1` 求法向、取主轴得到 `open_axis: [bool; 3]`；
+- `:326-363` 在 no-op 守卫之后逐轴判定：`extent = bbox 跨度 − 2·SHELL_BBOX_TOL_MM`（=2e-5，公差补偿），`margin = open ? |t| : 2|t|`，`margin > extent − SHELL_MIN_CAVITY_MM(1e-6)` → `Err("apply_shell: impossible thickness: …")`；
+- `AutoKernel` 仍只对该前缀不回退解析，`t=45` 的 OCCT no-op 仍按 D16 回退解析并得到 "collapsed" 诊断。
+
+**直接 `OcctKernel` 探针（临时，已删；100×80×50，顶面开）：**
+
+```text
+t=2.0  Ok volume=49792.000000    (解析 49792)
+t=24.0 Ok volume=356736.000000   (解析 356736)
+t=25.0 Ok volume=362500.000000   (解析 362500)
+t=30.0 Ok volume=384000.000000   (解析 384000)
+t=35.0 Ok volume=395500.000000   (解析 395500)
+t=39.0 Ok volume=399516.000000   (解析 399516)
+t=40.0 Err apply_shell: shell changed nothing; OCCT returned the original solid …
+t=45.0 Err apply_shell: shell changed nothing; OCCT returned the original solid …
+```
+
+（另测 +X 面开：`t=10 → Ok 238000`、`t=20 → Ok 368000`，均等于 `400000−(100−t)(80−2t)(50−2t)`；`t=25 → "changed nothing"`。说明主法向轴判定对侧向开面也成立。）
+
+**产品路径（`AutoKernel`，解析体桥到 OCCT）探针：**
+
+```text
+t=-40.0 Err apply_shell: impossible thickness: a 40.000000 mm inward shell cannot leave a cavity in this body
+        (axis 1 spans 79.999980 mm, 2 side(s) offset, so the walls would need 80.000000 mm of it);
+        OCCT returned Ok for a collapsed offset, refusing to accept it    fallbacks=[]
+t=-30.0 Ok volume=384000.000000000
+t=-25.0 Ok volume=362500.000000000
+t= 25.0 Ok volume=362500.000000000
+t= 40.0 Err 与 t=-40 相同（axis 1 spans 79.999980 …）                      fallbacks=[]
+t= 45.0 Err Shell offset thickness collapsed or inverted solid interior
+        fallbacks=[FallbackRecord { feature: "apply_shell", reason: DegradedResult("… changed nothing …") }]
+```
+
+→ 首轮的两条失败签名都消失：合法厚壁开顶壳被接受且数值精确；`t=-40` 桥接仍被 `impossible thickness` 拒绝（缺陷 A 没有复活）；`t=45` 的既有回退路径未被改变。
+
+**聚焦测试：**
+
+```text
+cargo test -j 1 -p aether-kernel-occt --features occt --test fatal_defects   → 12 passed / 0 failed（含新 open_top_shell_feasibility_is_per_axis）
+cargo test -j 1 -p aether-kernel-occt --features occt --test selector        → 23 passed / 0 failed
+cargo test -j 1 -p aether-app --features occt --test occt_capability_eval    → 7 passed / 0 failed
+cargo test -j 1 -p aether-kernel-occt --features occt                        → 63 passed（逐套件合计）
+cargo test -j 1 -p aether-kernel --features occt                             → 66 passed
+cargo test -j 1 -p aether-app --features occt                                → 59 passed
+   → 63 + 66 + 59 = 188，与 T11_final_gates.log 的 188/0 一致
+cargo fmt --all -- --check                                                   → EXIT=0
+cargo clippy -j 2 -p aether-kernel-occt -p aether-kernel --all-targets --features occt -- -D warnings → EXIT=0
+```
+
+### 2) `==1` / `!=2` 分支 —— PASS（代码）
+
+代码（`crates/aether-kernel-occt/src/selector.rs:507-525`）：`Any` 先短路；`adjacent_faces == 1` → `Ok(tag == SmoothTangent)`；`adjacent_faces != 2`（0 或 ≥3）→ `Err(...)`（注释与错误文案都改成“非流形/无法判定”）。`seam_edges_are_smooth_not_an_error` 仍通过（23/23 套件）。0/≥3 分支无公开夹具可构造，本项只做了代码核对（行为与注释一致）。
+
+**遗留（文档，不是行为）**：kernel 模块文档与测试头注释仍有多处旧语义（“seam → Err”）：
+
+- `crates/aether-kernel-occt/src/selector.rs:46-48`（"A seam/boundary edge (≠2 adjacent faces) … are still an `Err`"）；
+- `:93-96`（"**Seam edges** (one adjacent face) … are **`Err`**"）；
+- `:243-245`（`probe_edge_convexity` 文档 "Errors exactly like the predicate does: … a seam/boundary edge"；谓词现在对 seam 不 `Err`，探针仍 `Err`）；
+- `:489-490`（"Every other tag needs exactly two adjacent faces"）；
+- `:919-920`（Adjacency 文档 "exactly what `EdgeConvexity` reports as undecidable"）；
+- `:982`（`adjacent_face_normals` 错误文案仍写 "seam or boundary edge is undecidable"；该函数现在只会经诊断入口 `probe_edge_convexity` 在 seam 上报错）；
+- `crates/aether-kernel-occt/tests/selector.rs:7`（"… and the seam-edge `Err`"）；
+- 另：`selector.rs:517` 的错误字符串中间有 18 个连续空格（`only                  defined`），是字符串排版瑕疵（不影响行为，`cargo fmt` 不会改写字符串）。
+
+### 3) 文档同步抽查 —— 部分完成，仍有下列不一致（file:line + 正确值）
+
+| 文件:行 | 现状 | 应为 |
+|---|---|---|
+| `docs/evidence/T11.log:3` | “最终树复跑 @ `2639d35`” | 最终树是 `66b2a3a`（本轮收尾后） |
+| `docs/evidence/T11.log:16` | 默认 `240 passed` | **241 passed**（同文件 §2/§5 已是 241） |
+| `docs/evidence/T11.log:17` | OCCT `187 passed` | **188 passed** |
+| `docs/evidence/T11.log:19` | 新增 `62` | **63** |
+| `docs/evidence/T11.log:48` | `fatal_defects 13 + mesh_metadata 7 + … = 63` | 逐套件实为 `lib 6 + boolean_step 9 + fatal_defects 12 + mesh_metadata 6 + primitives 3 + selector 23 + send_sync 2 + watertight 2 = 63`（现写法漏了 watertight 2，且 fatal/mesh 各多 1，凑巧仍得 63） |
+| `docs/evidence/T11.log:100` | “在 **gate 3** 的 241 个测试里通过” | 门禁编号表里默认构建是 **gate 4**（gate 3 已是 clippy-occt） |
+| `docs/evidence/T11.log:107` | `aether-kernel-occt 61` | **63**（否则 `61+66+59=186 ≠ 188`，与第 110 行“合计 188”自相矛盾） |
+| `docs/evidence/T11.log:135` | “§2/§5（**185 passed**）” | **188 passed** |
+| `docs/evidence/T11.log:146-152` | §7 正文仍把 C/A 写成未解决（虽加了“已在 §9 修复”的注） | 建议直接把 C/A 从“仍未解决”列表移到 §9，避免读者两边读 |
+| `docs/PHASE15A_REPORT.md:4` | 快照 `master @ 2639d35` | `66b2a3a`（或“收尾后”） |
+| `docs/PHASE15A_REPORT.md:47` | “在**门禁 3** 中通过” | **门禁 4** |
+| `docs/PHASE15A_REPORT.md:135` / `docs/PHASE15_HANDOVER.md:966` | A 条仍写旧单轴公式「向内抽壳需 `2·|t| <` 最小尺寸 / `2|t| < 最小尺寸`」 | 代码与同包其它文档已是**分轴**：开放轴 `|t|<extent`、闭合轴 `2|t|<extent`（含 bbox 公差补偿） |
+| `docs/evidence/T6.5_assertion_ownership.md:98/108/120-126` | §4 标题仍为“发现但没有掩盖的真缺陷（**写域外，未修复**）”，缺陷 A 写“Phase 15A 未修”，缺陷 C 仍写“建议修法…属 T4 写域” | A、B（T3b）、C 均已修，建议把 §4 标为历史记录或逐条加“已修”注（G1/G3 行已改，§4 未改，读者会得到相反结论） |
+
+（`docs/evidence/T11.log:180` 的 “occt 套件 186 → **187**” 描述的是 C 修复单项的增量；最终 188 来自本轮新增的 `open_top_shell_feasibility_is_per_axis`，建议在该行补一句说明，避免与 188 对不上。）
+
+### 4) 残余风险（不阻塞本轮 PASS）
+
+- **`open_axis` 是“开面法向主轴”启发式，不验证该开面是否真的横跨该轴**。对**小开面/斜开面**，分轴界可能过松（把该轴当单侧），也可能过紧（只标了一个轴而实际多轴开放）。我构造了一个 `100×200×200` 盒 + `10×10` 小盲孔（开面 = 孔底，法向 +X）的探针：`t=10/30/49 → Ok`（体积随 t 单调、可解释），`t≥50` 被 OCCT no-op 捕获后回退解析并 `Err`，**没能复现出“被接受的自交体”**；但该启发式不是充分证明，建议在 handover 里登记为已知限制，或改为“开面在 bbox 极值上是否覆盖该轴截面”的判定。
+- 0/≥3 邻面边仍无测试夹具（`!=2 → Err` 分支只经代码核对）；不阻塞，但若未来有非流形夹具应补一条。
+
+### 给 Lead 的复核小结
+
+**两条代码修复 PASS**：`t=30/35/39` 的合法开顶壳恢复 `Ok`（体积精确等于解析闭式），`t=40`/`t=-40` 两条路径分别给出 `changed nothing` / `impossible thickness … axis 1 spans 79.999980 …`，`t=45` 的解析塌陷回退未变；`==1`/`!=2` 分支行为正确且 `seam_edges_are_smooth_not_an_error` 仍通过。**剩下的只是文档同步**（上表 13 行，另加 `selector.rs` 文档 7 处；其中 `T11.log:48/107` 是实打实的数字错误，`selector.rs` 的 6 处旧语义 + `tests/selector.rs:7` 是首轮 P2 只修了表头、其余未跟上）。把这些文档行改完后可以整体 PASS；代码侧本轮未发现新的功能问题。

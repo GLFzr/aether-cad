@@ -43,9 +43,12 @@
 //!    (`EdgeConvexity(Convex)` in `aether-lang`), so returning `Err` for it would silently push
 //!    every default fillet back to the faceted analytic backend (contract D16).
 //!    cadrum has no dihedral-angle query, so the sign is measured with two point-in-solid probes
-//!    placed perpendicular to the *void-wedge bisector* (details below). A seam/boundary edge
-//!    (≠2 adjacent faces), a degenerate normal, a dihedral angle too shallow for the probe offset,
-//!    or probes that disagree are still an `Err` — never a guess.
+//!    placed perpendicular to the *void-wedge bisector* (details below). A **seam/boundary edge
+//!    (exactly one adjacent face) is classified `SmoothTangent`** without probing — that is the
+//!    analytic backend's own convention (`crates/aether-kernel/src/brep.rs:829`) and keeps the two
+//!    backends consistent (errata #7). A non-manifold edge (0 or ≥3 faces), a degenerate normal,
+//!    a dihedral angle too shallow for the probe offset, or probes that disagree are still an
+//!    `Err` — never a guess.
 //!
 //! # `EdgeConvexity`: the two-sided `contains` probe (contract D7.5 (b))
 //!
@@ -90,9 +93,11 @@
 //!
 //! The lower clamp keeps `ε` ≥ 100× the OCCT classification tolerance; the upper clamp keeps the
 //! probe local on large parts. **Smooth/tangent edges** (`|n1−n2| ≤ 1e-9` or `n1·n2 > 1−1e-9`) are
-//! reported as `SmoothTangent` without probing (`d` would be degenerate). **Seam edges** (one
-//! adjacent face) and **boundary/open edges** (the model is a solid, so this is a seam-like defect)
-//! are **`Err`**: convexity is not defined there. Known resolution limit: on extremely thin walls a
+//! reported as `SmoothTangent` without probing (`d` would be degenerate). **Seam edges** and
+//! **boundary/open edges** (one adjacent face) are classified `SmoothTangent` as well — convexity is
+//! not defined there, and the analytic backend stores exactly those edges as `SmoothTangent`
+//! (errata #7), so `Convex`/`Concave` simply do not select them. A non-manifold edge (≥3 faces) is
+//! still `Err`. Known resolution limit: on extremely thin walls a
 //! probe can cross the wall, so the probe is only authoritative for parts whose wall thickness is
 //! well above `ε`; such parts are outside this fixture's resolution and the kernel does not pretend
 //! otherwise (the same `ε` scale is documented in `T4.log`).
@@ -240,9 +245,11 @@ pub struct EdgeConvexityProbe {
 /// `query_selector`. `edge_id` is an `Edge::id()` of this exact `solid` instance (contract D7.2 —
 /// ids are instance-local and a released address may be reused).
 ///
-/// Errors exactly like the predicate does: `Err` for an unknown edge id, a seam/boundary edge, a
-/// degenerate normal, a dihedral angle too shallow for the probe offset, or an edge whose two
-/// probes disagree (`probe.measured == None` is returned, not an error, so callers can log it).
+/// Errors exactly like the predicate does: `Err` for an unknown edge id, a non-manifold edge (0 or
+/// ≥3 adjacent faces), a degenerate normal, a dihedral angle too shallow for the probe offset, or an
+/// edge whose two probes disagree (`probe.measured == None` is returned, not an error, so callers
+/// can log it). A seam/boundary edge (exactly one adjacent face) is **not** an error here: the probe
+/// reports it as `SmoothTangent`, matching the selector's classification (errata #7).
 pub fn probe_edge_convexity(solid: &Solid, edge_id: u64) -> Result<EdgeConvexityProbe, String> {
     let adjacency = Adjacency::build(solid);
     let edge = solid
@@ -486,7 +493,8 @@ impl<'a> EvalContext<'a> {
     /// `EdgeConvexity`: see the module docs for the two-sided probe and its ε formula.
     ///
     /// `Any` never filters (contract D7: it is the "no constraint" tag) and needs no adjacency, so it
-    /// also succeeds on solids with seam edges. Every other tag needs exactly two adjacent faces.
+    /// also succeeds on solids with seam edges. `SmoothTangent` also selects seam/boundary edges
+    /// (one adjacent face); every other tag needs exactly two adjacent faces (non-manifold → `Err`).
     fn eval_edge_convexity(&self, edge: &Edge, tag: EdgeConvexityTag) -> Result<bool, String> {
         if tag == EdgeConvexityTag::Any {
             return Ok(true);
@@ -514,7 +522,7 @@ impl<'a> EvalContext<'a> {
             // A non-manifold edge (three or more faces, or none at all) has no single dihedral
             // angle and is genuinely undecidable — that stays an error.
             return Err(format!(
-                "EdgeConvexity: edge {:#x} is shared by {adjacent_faces} faces; convexity is only                  defined for a manifold edge with exactly two adjacent faces (contract D7.5)",
+                "EdgeConvexity: edge {:#x} is shared by {adjacent_faces} faces; convexity is only defined for a manifold edge with exactly two adjacent faces (contract D7.5)",
                 edge.id()
             ));
         }
@@ -916,8 +924,8 @@ fn apply_extreme(mut matched: Vec<Element>, extreme: Option<([f64; 3], usize)>) 
 ///
 /// `faces` keeps the solid's cached `Face` handles indexable (a `Face` has no `Clone`, so they are
 /// borrowed, never copied); `edge_faces` maps an `Edge::id()` to the indices of its adjacent faces.
-/// A seam (or otherwise boundary) edge ends up with a single index, which is exactly what
-/// `EdgeConvexity` reports as undecidable.
+/// A seam (or otherwise boundary) edge ends up with a single index; `EdgeConvexity` classifies it
+/// as `SmoothTangent` (errata #7), so it is never probed.
 struct Adjacency<'a> {
     faces: Vec<&'a Face>,
     edge_faces: HashMap<u64, Vec<usize>>,
@@ -979,7 +987,7 @@ fn adjacent_face_normals(adjacency: &Adjacency<'_>, edge: &Edge) -> Result<(DVec
     let adjacent = adjacency.faces_of_edge(edge.id());
     if adjacent.len() != 2 {
         return Err(format!(
-            "EdgeConvexity: edge {:#x} is shared by {} face(s); convexity is only defined for an edge with exactly two adjacent faces, and a seam or boundary edge is undecidable (contract D7.5)",
+            "EdgeConvexity: edge {:#x} is shared by {} face(s); convexity is only defined for a              manifold edge with exactly two adjacent faces (contract D7.5)",
             edge.id(),
             adjacent.len()
         ));

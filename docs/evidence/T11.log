@@ -1,6 +1,6 @@
 # T11 — Phase 15A 最终全量门禁（Lead 亲自执行）
 
-> **执行时间**：2026-12-05 03:43–04:30（初跑 @ `f8499cd`）· 2026-12-05 12:53（**最终树复跑 @ `2639d35`**，见 `T11_final_gates.log`）
+> **执行时间**：2026-12-05 03:43–04:30（初跑 @ `f8499cd`）· 2026-12-05 12:53（**最终树复跑 @ `66b2a3a`（收尾修复后）**，见 `T11_final_gates.log`）
 > **基准 commit**：`f8499cd`（master，含 T3b 合并）
 > **执行者**：Lead（未派发 subagent）
 > **环境**：Rust 1.99.0 · `-j 1`（clippy `-j 2`）· Windows · `OCCT_ROOT` 预置 472 MB ·
@@ -13,10 +13,10 @@
 | 1 | 格式 | `cargo fmt --all -- --check` | ✅ **EXIT=0** |
 | 2 | 静态检查（默认） | `cargo clippy -j 2 --workspace --all-targets -- -D warnings` | ✅ **EXIT=0**（0 warning） |
 | 3 | 静态检查（OCCT） | `cargo clippy -j 2 -p aether-app -p aether-mcp -p aether-kernel -p aether-kernel-occt --all-targets --features occt -- -D warnings` | ✅ **EXIT=0** |
-| 4 | 默认构建（解析后端） | `cargo test -j 1 --workspace` | ✅ **240 passed / 0 failed**（46 套件） |
-| 5 | OCCT 路径 | `cargo test -j 1 -p aether-app -p aether-kernel -p aether-kernel-occt --features occt` | ✅ **187 passed / 0 failed**（32 套件） |
+| 4 | 默认构建（解析后端） | `cargo test -j 1 --workspace` | ✅ **241 passed / 0 failed**（46 套件） |
+| 5 | OCCT 路径 | `cargo test -j 1 -p aether-app -p aether-kernel -p aether-kernel-occt --features occt` | ✅ **188 passed / 0 failed**（32 套件） |
 | 6 | OCCT 路径（mcp） | `cargo test -j 1 -p aether-mcp --features occt` | ✅ **25 passed / 0 failed** |
-| 7 | 既有 178 按**测试名**核对 | 见 §3 | ✅ **missing = 0，新增 62** |
+| 7 | 既有 178 按**测试名**核对 | 见 §3 | ✅ **missing = 0，新增 63** |
 | 8 | 82 件三总装重建 | 见 §4 | ✅ 三个 **exit 0**；`FACETED_BREP` 仍 **7/82** |
 
 > **最终数字口径**：本文件初版在 `f8499cd` 上是 239 / 185 / 25。之后又做了三处计划内收尾
@@ -45,7 +45,7 @@ suites=46  passed=241  failed=0  ignored=0
 ```
 
 其中 `aether-kernel-occt` 贡献 **63**：
-`lib 6 + boolean_step 9 + fatal_defects 13 + mesh_metadata 7 + primitives 3 + selector 23 + send_sync 2 = 63`（另含 0 条 doc-test）。
+`lib 6 + boolean_step 9 + fatal_defects 12 + mesh_metadata 6 + primitives 3 + selector 23 + send_sync 2 + watertight 2 = 63`。
 
 **241 − 63 = 178 = 既有测试**。
 
@@ -97,14 +97,14 @@ t11_porsche911: stp 文件 24 = 23 零件 + 1 装配体；含 FACETED 的文件 
 （口径说明：装配体 STEP 是各零件的并集，只要含任一 faceted 零件就会命中字符串；上面把 3 个装配体单独扣掉，
 避免把 85 个文件误当成 82 件。）
 
-**更强的一条证据**：`catia_volume_regression::catia_volume_baseline_gate` 在 gate 3 的 241 个测试里**通过**。
+**更强的一条证据**：`catia_volume_regression::catia_volume_baseline_gate` 在 gate 4 的 241 个测试里**通过**。
 该测试自身断言 `EXPECTED_EXACT_PARTS = 75`、`EXPECTED_FACETED_PARTS = 7`、`75 + 7 == 82`
 （`crates/aether-app/tests/catia_volume_regression.rs:64-66,276-289`）——这是 82 件基线的权威校验。
 
 ## 5. gate 4：`--features occt` 的 188 个测试构成
 
 ```text
-aether-kernel-occt                                  61
+aether-kernel-occt                                  63
 aether-kernel（含 auto_kernel 的 15 条）              66
 aether-app（含 occt_capability_eval 7 / occt_mcp_smoke 2 / export_roundtrip_gate 3 / capability_boundary_eval 1）  59
 合计 188 / 0 failed
@@ -132,7 +132,7 @@ aether-app（含 occt_capability_eval 7 / occt_mcp_smoke 2 / export_roundtrip_ga
 | STEP 里不出现 `FACETED_BREP`（白名单本阶段为空） | ✅ | `T6.log`；白名单 15 B `{"entries": []}` |
 | `is_watertight` 假阴性限制写进文档且被测试固定 | ✅ | `T2.log`（封闭双壳 64384/false）、`T6.5` 第 7 条 |
 | 默认构建既有 178 全绿、一字未改 | ✅ | 本文件 §2/§3（按测试名 missing=0） |
-| `--features occt` 新增测试全绿 | ✅ | 本文件 §2/§5（185 passed） |
+| `--features occt` 新增测试全绿 | ✅ | 本文件 §2/§5（188 passed） |
 | fmt / clippy 全绿 | ✅ | 本文件 §1 |
 | 82 件三总装 exit 0、FACETED 仍 7/82 | ✅ | 本文件 §4 |
 
@@ -143,12 +143,8 @@ aether-app（含 occt_capability_eval 7 / occt_mcp_smoke 2 / export_roundtrip_ga
 1. **P1**：`AutoKernel` 不暴露解析句柄的只读访问器 → OCCT 模式下 5 项解析专属能力
    （精确剖面 / G0–G2 连续 / 曲率 / SDF 晶格 / IGES+HLR）显式 `tool_unsupported`；
    对应的 3 条 mcp 测试在 `--features occt` 下按归属表 `cfg` 门停（未删断言）。
-2. **C（重要）**：STEP 桥会引入缝边（1 邻面边），`EdgeConvexity` 对这类边按契约 D7.5 让**整条选择器 `Err`**
-   → **带孔/带圆柱面的桥接体上，DSL 默认圆角选择器会回退解析后端（用户拿到折面圆角）**。
-   有 `FallbackRecord` 记录、不是静默失败。修法需改契约 D7.5（缝边"跳过"而非整查 Err），留待裁决。
-   由此也说明：**"默认圆角已全面走 OCCT"这句话不成立**，只在无缝边的体上成立。
-3. **A**：`"changed nothing"` 不变量在桥接体上不触发（桥接体拓扑/公差与直建体不同，
-   `t=-40` 返回 `Ok` 349629.63 而非 `Err`）。
+2. ~~**C**：STEP 桥引入缝边 → `EdgeConvexity` 整查询 `Err` → 带孔件默认圆角回退解析~~ → ✅ **已在收尾阶段修复**（§9 第 1 条）。
+3. ~~**A**：`"changed nothing"` 不变量在桥接体上不触发~~ → ✅ **已在收尾阶段修复**（§9 第 2 条）。
 4. **D**：OCCT 倒角对桥接阀体 4 条底边 `d=1/0.5` 拒绝（OCCT 几何限制；D15.4 禁止回退 → `Err` 是正确行为）。
 5. **CI 未实跑**：`.github/workflows/ci.yml` 只做了本机等价验证。Linux runner 的 cadrum 预编译资产
    **已实测可下载**（21,748,928 B、sha256 与 GitHub Releases API 一致、tar 布局 OK、20 个静态库齐全），
