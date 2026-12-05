@@ -27,10 +27,10 @@
 |---|---|---|
 | 1 | `cargo fmt --all -- --check` | ✅ EXIT=0 |
 | 2 | `cargo clippy -j 2 --workspace --all-targets -- -D warnings` | ✅ EXIT=0（0 warning） |
-| 3 | `cargo test -j 1 --workspace`（默认 = 解析后端） | ✅ **239 passed / 0 failed**（46 套件） |
-| 4 | `cargo test -j 1 -p aether-app -p aether-kernel -p aether-kernel-occt --features occt` | ✅ **185 passed / 0 failed**（32 套件） |
+| 3 | `cargo test -j 1 --workspace`（默认 = 解析后端） | ✅ **240 passed / 0 failed**（46 套件） |
+| 4 | `cargo test -j 1 -p aether-app -p aether-kernel -p aether-kernel-occt --features occt` | ✅ **186 passed / 0 failed**（32 套件） |
 | 5 | `cargo test -j 1 -p aether-mcp --features occt` | ✅ **25 passed / 0 failed** |
-| 6 | 既有 178 按**测试名**核对 | ✅ baseline 178 个名字在当前 239 个里 **missing = 0**，新增恰好 **61** |
+| 6 | 既有 178 按**测试名**核对 | ✅ baseline 178 个名字在当前集合里 **missing = 0**，新增恰好 **62** |
 | 7 | 82 件三总装重建 | ✅ 三个 **exit 0**；`FACETED_BREP` 仍 **7/82**（chassis 2 + turbofan 3 + porsche 2） |
 | 8 | 默认构建不拉 OCCT | ✅ `cargo tree -p aether-app` 里 `cadrum` = **0**；`--features occt` = 1 |
 
@@ -132,6 +132,18 @@ STEP 导出改走 `kernel.write_step`。
 **另外两条本次执行中发现的真实缺陷已修复**（T3b）：
 - `edge_metadata` 遇一条 0 长度采样边就毒死整通道 → 已改为 per-edge 容错（长度 0/切线 0/SmoothTangent）。
 - `apply_fillet`/`apply_chamfer` 无结果不变量，OCCT 对 `100×80×6` 盒 `r=3.5/4/5` **返回 `Ok` 但体积 62k/78k/76.5k > 输入 48k、bbox 伸出 17–24 mm、非水密** → 已加"体积不得增大 + bbox 不得超出"不变量，违反即 `Err`。
+
+**还有一条 T3b 的修复引发了"能力静默退化"，已由 T3b 独立审查抓出并由 Lead 修复**：
+- 「体积不得增大」是**凸边**的事实；凹边圆角合法地**增加**材料。不变量初版无条件套用，
+  把 L 形体的合法凹圆角从 `Ok gain=42.9203673`（解析闭式 `50*(4−π)`，相对差 8e-13）误杀成 `Err`。
+  而 DSL 确实支持 `target = edges(concave)`（`parser.rs:688`、`evaluator.rs:768/775`），
+  `dfm.rs` 的自动修复片段推荐的正是它。
+- 修复：新增 `selection_is_all_convex()`，用 `probe_edge_convexity` 逐条探凸凹，
+  **只有所选边全为凸边时才启用体积不变量**（bbox 与水密两条保持无条件）。
+  修复后：凹圆角恢复 `gain=42.920367320534`；P3 仍被拒（`r=3.5/4/5` → `Err`，`r=2` → `Ok 47372.06`）。
+  回归护栏：`fatal_defects.rs::concave_fillet_adds_material_and_is_not_rejected`。
+- 这条是"门禁全绿但能力退化"的典型案例：当时 `occt_capability_eval` 的 row 3 允许 `Err`，
+  所以**测试全绿并不能证明能力还在**——只有独立审查的 A/B 受控实验才抓得住。
 
 ---
 
