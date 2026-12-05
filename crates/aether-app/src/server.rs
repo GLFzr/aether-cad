@@ -64,6 +64,24 @@ impl LiveAppBackend {
                         "arguments": { "source_code": source }
                     }
                 }));
+                // A JSON-RPC error (syntax / semantic / kernel failure) or an explicit refusal means
+                // this workspace does NOT hold the program the caller just sent. Answering 200 would
+                // claim a success that never happened, and leaving the previous snapshots in place
+                // would then let the caller export or stream the *old* solid as if it were the
+                // current program. Both are lies about state, so: refuse the request and drop the
+                // now-stale workspace state (snapshots, final handle, loaded source).
+                if let Some(reason) = evaluation_failure_reason(resp.as_ref()) {
+                    srv.state.snapshots.clear();
+                    srv.state.source_code.clear();
+                    srv.state.last_final_handle = None;
+                    srv.state.active_step_index = 0;
+                    let payload = json!({
+                        "error": format!("Evaluation failed: {}", reason),
+                        "stale_state_cleared": true,
+                        "evaluation": resp,
+                    });
+                    return (422, "application/json", json_bytes(&payload));
+                }
                 let params = srv
                     .handle_jsonrpc_request(&json!({
                         "jsonrpc": "2.0",
@@ -183,6 +201,17 @@ impl LiveAppBackend {
             }
             ("POST", p) if p.starts_with("/api/export/") => {
                 let kind = p.trim_start_matches("/api/export/");
+                // Validate the channel before the workspace is touched: an unknown kind is a
+                // client error regardless of how much state the workspace holds.
+                let (content_type, channel) = match kind {
+                    "stp" | "step" => ("text/plain", "stp"),
+                    "igs" | "iges" => ("text/plain", "igs"),
+                    "dxf" => ("text/plain", "sheetmetal_dxf"),
+                    "hlr_dxf" => ("text/plain", "hlr_dxf"),
+                    "hlr_svg" => ("image/svg+xml", "hlr_svg"),
+                    "stl" => ("text/plain", "stl"),
+                    _ => return (400, "application/json", b"{\"error\":\"Unknown export kind\"}".to_vec()),
+                };
                 let req_json: Value = if body.is_empty() {
                     json!({})
                 } else {
@@ -206,51 +235,44 @@ impl LiveAppBackend {
                         }
                     }))
                     .unwrap_or_else(|| json!({}));
-                let bundle = &resp["result"]["bundle"];
-                let (ct, data) = match kind {
-                    "stp" | "step" => ("text/plain", bundle["stp"].as_str().unwrap_or("").as_bytes().to_vec()),
-                    "igs" | "iges" => ("text/plain", bundle["igs"].as_str().unwrap_or("").as_bytes().to_vec()),
-                    "dxf" => (
-                        "text/plain",
-                        bundle["sheetmetal_dxf"].as_str().unwrap_or("").as_bytes().to_vec(),
-                    ),
-                    "hlr_dxf" => (
-                        "text/plain",
-                        bundle["hlr_dxf"].as_str().unwrap_or("").as_bytes().to_vec(),
-                    ),
-                    "hlr_svg" => (
-                        "image/svg+xml",
-                        bundle["hlr_svg"].as_str().unwrap_or("").as_bytes().to_vec(),
-                    ),
-                    "stl" => ("text/plain", bundle["stl"].as_str().unwrap_or("").as_bytes().to_vec()),
-                    _ => return (400, "application/json", b"{\"error\":\"Unknown export kind\"}".to_vec()),
-                };
-                // OCCT-mode builds (contract D14) route the workspace kernel through `AutoKernel`,
-                // which cannot reach the analytic-only IGES/HLR channels. The export bundle marks
-                // such channels unavailable with a reason; turning that into an empty 200 body
-                // would be a silent failure, so the kernel's own reason becomes an explicit error.
-                #[cfg(feature = "occt")]
-                if data.is_empty() {
-                    let reason_key = match kind {
-                        "igs" | "iges" => Some("igs"),
-                        "hlr_svg" => Some("hlr_svg"),
-                        "hlr_dxf" => Some("hlr_dxf"),
-                        "stp" | "step" => Some("stp"),
-                        "stl" => Some("stl"),
-                        _ => None,
-                    };
-                    if let Some(key) = reason_key {
-                        let reason = resp["result"]["unavailable"][key]
-                            .as_str()
-                            .unwrap_or("the OCCT-mode workspace kernel produced no bytes for this export channel");
-                        return (
-                            501,
-                            "application/json",
-                            json_bytes(&json!({ "error": reason, "export": kind })),
-                        );
-                    }
+                // The export tool itself failed (JSON-RPC error): never answer 200 with no bytes.
+                if let Some(error) = resp.get("error") {
+                    let reason = error["message"]
+                        .as_str()
+                        .unwrap_or("the export tool failed without a reason");
+                    let payload = json!({ "error": format!("Export failed: {}", reason), "export": kind });
+                    return (502, "application/json", json_bytes(&payload));
                 }
-                (200, ct, data)
+                let result = &resp["result"];
+                if result.is_null() {
+                    let payload = json!({
+                        "error": "Export failed: the workspace returned no result",
+                        "export": kind,
+                    });
+                    return (502, "application/json", json_bytes(&payload));
+                }
+                // An explicit refusal (e.g. nothing evaluated yet) is a state conflict, never a
+                // silent success: hand the workspace's own reason to the caller.
+                if result["supported"].as_bool() == Some(false) {
+                    let reason = result["reason"]
+                        .as_str()
+                        .unwrap_or("the workspace cannot export the current solid");
+                    let payload = json!({ "error": reason, "export": kind });
+                    return (409, "application/json", json_bytes(&payload));
+                }
+                let data = result["bundle"][channel].as_str().unwrap_or("").as_bytes().to_vec();
+                // An empty payload is a failed export in every build, not a success with zero
+                // bytes. The channel may be unavailable for this kernel (IGES / HLR need the
+                // analytic B-Rep; the sheet-metal flat pattern needs bend attributes) — the
+                // kernel's own `unavailable` reason becomes the explicit HTTP error.
+                if data.is_empty() {
+                    let reason = result["unavailable"][channel].as_str().unwrap_or(
+                        "the workspace kernel produced no bytes for this export channel",
+                    );
+                    let payload = json!({ "error": reason, "export": kind });
+                    return (501, "application/json", json_bytes(&payload));
+                }
+                (200, content_type, data)
             }
             ("POST", "/api/mcp") => {
                 let req_json: Value = match serde_json::from_slice(body) {
@@ -283,6 +305,37 @@ impl LiveAppBackend {
 fn json_bytes(payload: &Value) -> Vec<u8> {
     serde_json::to_vec(payload)
         .unwrap_or_else(|error| format!("{{\"error\":\"Failed to encode JSON response: {}\"}}", error).into_bytes())
+}
+
+/// Why an `aether_apply_code_patch` answer means the workspace holds no evaluated program.
+///
+/// `None` = the program really evaluated and `state.snapshots` is authoritative. `Some(reason)` =
+/// the JSON-RPC call answered with an `error`, no `result`, or an explicit `supported: false`
+/// refusal — in every such case the HTTP layer must not report success, and the previous snapshot
+/// set is stale.
+fn evaluation_failure_reason(response: Option<&Value>) -> Option<String> {
+    let Some(response) = response else {
+        return Some("the workspace kernel returned no JSON-RPC response".to_string());
+    };
+    if let Some(error) = response.get("error") {
+        let message = error["message"]
+            .as_str()
+            .unwrap_or("evaluation failed without a reason");
+        return Some(message.to_string());
+    }
+    let result = &response["result"];
+    if result.is_null() {
+        return Some("the workspace kernel returned no result".to_string());
+    }
+    if result["supported"].as_bool() == Some(false) {
+        return Some(
+            result["reason"]
+                .as_str()
+                .unwrap_or("the workspace refused the evaluation")
+                .to_string(),
+        );
+    }
+    None
 }
 
 /// Decode one percent-encoded path segment (the subset `encodeURIComponent` emits).
@@ -445,8 +498,10 @@ fn handle_tcp_connection(mut stream: TcpStream, backend: Arc<LiveAppBackend>) {
         404 => "Not Found",
         409 => "Conflict",
         413 => "Payload Too Large",
+        422 => "Unprocessable Entity",
         431 => "Request Header Fields Too Large",
         501 => "Not Implemented",
+        502 => "Bad Gateway",
         _ => "Error",
     };
     let cors = format_cors_headers(origin.as_deref());
