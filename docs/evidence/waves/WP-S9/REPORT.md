@@ -67,7 +67,9 @@ DFM 指向该步时 `status: unsupported`（reason 说明是构造工具体不�
 | 2 | `counterbore_volume_fields_agree` | `cargo test -j 1 -p aether-mcp --test wp_s9_honesty counterbore_volume_fields_agree -- --exact` | 1 passed；before=32,000、dV=−628.3185307 = 通孔 392.699082 + 沉孔环 235.619449，`dV == after − before` | 通过 |
 | 3 | `dfm_no_false_positive_on_groove_tool` | `cargo test -j 1 -p aether-mcp --test wp_s9_honesty dfm_no_false_positive_on_groove_tool -- --exact` | 1 passed；工具体步无 ERROR、`tool_body_steps=[2,3]`、`not_audited_as_part` 含 step 3（role=construction_tool_body，skipped=ERR_CATASTROPHIC_OVERCUT）；DFM→unsupported；最终件 DFM→supported | 通过 |
 | 4 | 三条判据都有 proven-red（基线 master 红） | 见 `proven_red.json` / `proven_red_output.txt` | 基线 `73a61e8`、实现回退、测试保留：5/5 FAILED（exit 101）；实现恢复：5/5 passed（exit 0） | 通过 |
-| 5 | `cargo test -j 1 -p aether-mcp -p aether-assembly` 全绿；既有测试一个不少 | `cargo test -j 1 -p aether-mcp -p aether-assembly` | 29 + 30 + 2 + 5 + 0 + 0 passed / 0 failed；基线同一命令（实现回退）：28 + 30 + 2 既有全绿 + 新增 5 红 ⇒ 既有测试零删除/零 ignore，新增 6 个测试（1 个 dfm.rs 单测 + 5 个集成测试） | 通过 |
+| 5 | `cargo test -j 1 -p aether-mcp -p aether-assembly` 全绿；既有测试一个不少 | `cargo test -j 1 -p aether-mcp -p aether-assembly` | 合并 master 后（master `e306129`，merge `ebeb46e`）最终树：29 + 37 + 6 + 2 + 5 + 0 + 0 passed / 0 failed（`after_merge_suite.txt`）；合并前同一命令：29 + 30 + 2 + 5 passed；基线同一命令（实现回退）：28 + 30 + 2 既有全绿 + 新增 5 红 ⇒ 既有测试零删除/零 ignore，新增 6 个测试（1 个 dfm.rs 单测 + 5 个集成测试；master 侧新增的 WP-I10 测试计入 mcp lib 37/6）。 | 通过 |
+
+> **合并 master 后的复验**：收尾执行 `git merge master`（master 前进到 `e306129`，merge commit `ebeb46e`，无冲突），并在合并树上重跑 `cargo fmt --all -- --check`（exit 0）、`cargo test -j 1 -p aether-mcp -p aether-assembly`（全绿，日志 `after_merge_suite.txt`）、`cargo test -j 1 -p aether-lang` 与 `cargo test -j 1 -p aether-app`（全绿）。master 侧 WP-I10 把 `evaluate` 重构为 `evaluate_with_overrides`，自动合并后本 WP 的步骤级体积重写位于 `evaluate_with_overrides` 内并继续通过三条判据。
 
 补充实测（不属三条判据，但为同一类缺陷的加固）：
 
