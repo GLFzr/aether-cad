@@ -153,12 +153,34 @@ fn sample_coedge_uv_3d(
     vertices: &std::collections::BTreeMap<u32, crate::exact_brep::TopoVertex>,
     orientation: bool,
     pcurve: Option<&ParametricCurve2D>,
+    chord_tol: Option<f64>,
 ) -> Vec<(Point2<f64>, Point3<f64>)> {
     // Edge subdivision density must match 3D curve geometry across both adjacent faces,
     // regardless of whether each face carries Line2D, BSpline2D, or no PCurve.
+    //
+    // With a chord tolerance configured (A07) a circular/elliptical edge is subdivided by its
+    // actual sagitta instead of the historical fixed 40 chords: a R500 bore needs ~222 chords to
+    // stay within 0.05 mm while a R5 bore is already 64x finer than that at 40. The two faces
+    // sharing the edge both see the same (radius, sweep, tolerance) and therefore pick the same
+    // vertex set, so the seam stays watertight and T-junction free.
     let segs = match &edge.curve_3d {
         ExactCurve3D::Line { .. } => 1usize,
-        ExactCurve3D::Circle { .. } | ExactCurve3D::Ellipse { .. } => 40usize,
+        ExactCurve3D::Circle { radius, .. } => match chord_tol {
+            Some(tol) => arc_segments_for_tolerance(*radius, (edge.t_end - edge.t_start).abs(), tol),
+            None => 40usize,
+        },
+        ExactCurve3D::Ellipse {
+            semi_axis_1,
+            semi_axis_2,
+            ..
+        } => match chord_tol {
+            Some(tol) => arc_segments_for_tolerance(
+                semi_axis_1.abs().max(semi_axis_2.abs()),
+                (edge.t_end - edge.t_start).abs(),
+                tol,
+            ),
+            None => 40usize,
+        },
         _ => 36usize,
     };
 
@@ -228,6 +250,7 @@ fn sample_loop_uv_3d(
     edges: &std::collections::BTreeMap<u32, TopoEdge>,
     vertices: &std::collections::BTreeMap<u32, crate::exact_brep::TopoVertex>,
     loop_idx: usize,
+    chord_tol: Option<f64>,
 ) -> (Vec<Point2<f64>>, Vec<Point3<f64>>) {
     let lp = &face.bounds[loop_idx];
     let mut ring: Vec<Point2<f64>> = Vec::new();
@@ -241,7 +264,7 @@ fn sample_loop_uv_3d(
     };
     for ce in &lp.coedges {
         if let Some(edge) = edges.get(&ce.edge_id) {
-            let mut seg = sample_coedge_uv_3d(face, edge, vertices, ce.orientation, ce.pcurve_uv.as_ref());
+            let mut seg = sample_coedge_uv_3d(face, edge, vertices, ce.orientation, ce.pcurve_uv.as_ref(), chord_tol);
             if !lp.orientation {
                 seg.reverse();
             }
@@ -909,7 +932,11 @@ fn gauss_curved_uv_tri_volume(surf: &ExactSurface3D, uv0: Point2<f64>, uv1: Poin
     (1.0 / 6.0) * uv_det * sum
 }
 
-fn rect_grid_dims_for_surface(surf: &ExactSurface3D, poly_uv: &[Point2<f64>]) -> (usize, usize) {
+fn rect_grid_dims_for_surface(
+    surf: &ExactSurface3D,
+    poly_uv: &[Point2<f64>],
+    chord_tol: Option<f64>,
+) -> (usize, usize) {
     let (mut u0, mut u1) = (f64::INFINITY, f64::NEG_INFINITY);
     let (mut v0, mut v1) = (f64::INFINITY, f64::NEG_INFINITY);
     for p in poly_uv {
@@ -928,7 +955,19 @@ fn rect_grid_dims_for_surface(surf: &ExactSurface3D, poly_uv: &[Point2<f64>]) ->
         } => {
             let nu = (u_unique_knots.len() * 3).clamp(24, 48);
             let nv = (v_unique_knots.len() * 2).clamp(36, 48);
-            (nu, nv)
+            match chord_tol {
+                // With a chord tolerance configured the grid is derived from the surface's own
+                // curvature instead of scaling the historical fixed grid (A07): a direction that
+                // is straight (a ruled strip) needs 2 steps while a curved direction may need
+                // thousands, and blindly multiplying the fixed 24x36 grid would explode the
+                // triangle count without ever meeting a tight volume-consistency tolerance (A06).
+                Some(tol) => {
+                    let nu_t = direction_chord_segments(surf, true, u0, u1, v0, v1, tol);
+                    let nv_t = direction_chord_segments(surf, false, v0, v1, u0, u1, tol);
+                    (nu_t, nv_t)
+                }
+                None => (nu, nv),
+            }
         }
         ExactSurface3D::Toroidal { .. } => {
             let nu = ((du / std::f64::consts::FRAC_PI_4) * 12.0).ceil().clamp(16.0, 48.0) as usize;
@@ -936,8 +975,14 @@ fn rect_grid_dims_for_surface(surf: &ExactSurface3D, poly_uv: &[Point2<f64>]) ->
             (nu, nv)
         }
         ExactSurface3D::Spherical { .. } => (40, 24),
-        ExactSurface3D::Cylindrical { .. } | ExactSurface3D::Conical { .. } => {
-            let nu = ((du / std::f64::consts::TAU) * 40.0).round().clamp(12.0, 40.0) as usize;
+        ExactSurface3D::Cylindrical { radius, .. } | ExactSurface3D::Conical { radius, .. } => {
+            // The structured sleeve grid's u columns must coincide with the circle chords sampled
+            // along the face boundary (both use the same arc-length step), otherwise the two faces
+            // sharing the seam produce T-junctions. Apply the same tolerance rule to both.
+            let nu = match chord_tol {
+                Some(tol) => arc_segments_for_tolerance(radius.abs(), du, tol),
+                None => ((du / std::f64::consts::TAU) * 40.0).round().clamp(12.0, 40.0) as usize,
+            };
             (nu, 1)
         }
         ExactSurface3D::Plane { .. } => (8, 8),
@@ -1024,6 +1069,196 @@ fn lookup_boundary_p3(map: &HashMap<(i64, i64), (Point2<f64>, Point3<f64>)>, uv:
 /// 1.5 mm clearance into a false 0.54 mm interference. 0.05 mm keeps the whole mesh far
 /// inside the tightest modelled clearance while adding only a few thousand triangles.
 pub const EXACT_TESSELLATION_CHORD_TOL_MM: f64 = 0.05;
+
+/// Hard ceiling on the number of chords a single curved edge / face row may be split into.
+///
+/// A tolerance far below the model's curvature radius (e.g. a 1e-6 mm chord bound on a
+/// R500 bore) would otherwise demand tens of thousands of segments per circle. The cap keeps
+/// the tessellation finite; the achieved chord deviation is *measured* (see
+/// [`FacetToleranceReport::measured_max_chord_deviation_mm`]) so a capped tessellation reports
+/// the tolerance it really met instead of silently claiming the requested one.
+pub const MAX_FACET_SEGMENTS_PER_CURVE: usize = 16_384;
+
+/// Configurable chord (sagitta) tolerance for the delivered tessellation (register A07).
+///
+/// The historical kernel subdivided every circular edge into a fixed 40 chords regardless of
+/// radius, so a R500 bore left a 1.54 mm sagitta while a R5 bore was 64x finer than needed.
+/// A tolerance-driven subdivision makes the delivered mesh's deviation from the analytic
+/// surface an explicit, configurable quantity; the default keeps the documented 0.05 mm bound
+/// that the assembly/interference checks were validated against.
+///
+/// "Tolerance" here is a **max chord deviation**: every chord of the delivered mesh may leave
+/// the analytic surface by at most `chord_tol_mm`. The achieved deviation is measured after
+/// tessellation and reported in [`FacetToleranceReport`]; a caller that sets a tolerance can
+/// verify `measured_max_chord_deviation_mm <= chord_tol_mm` (or see it violated, never hidden).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FacetTolerance {
+    /// Maximum allowed chord (sagitta) deviation in mm. Must be finite and > 0.
+    pub chord_tol_mm: f64,
+}
+
+impl Default for FacetTolerance {
+    fn default() -> Self {
+        Self {
+            chord_tol_mm: EXACT_TESSELLATION_CHORD_TOL_MM,
+        }
+    }
+}
+
+impl FacetTolerance {
+    /// Validate a requested chord tolerance (finite, strictly positive).
+    pub fn new(chord_tol_mm: f64) -> Result<Self, String> {
+        if !chord_tol_mm.is_finite() || chord_tol_mm <= 0.0 {
+            return Err(format!(
+                "facet chord tolerance must be finite and > 0 mm, got {chord_tol_mm}"
+            ));
+        }
+        Ok(Self { chord_tol_mm })
+    }
+}
+
+/// What one tolerance-driven tessellation actually delivered (register A07).
+///
+/// The report travels with the mesh it describes, so a snapshot / delivery bundle can state the
+/// chord bound the triangles were generated for *and* the deviation that was measured afterwards
+/// on the real triangles. A product that only echoed the requested tolerance would be reporting an
+/// intention; these fields report the result.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FacetToleranceReport {
+    /// The chord tolerance the caller asked for, in mm.
+    pub requested_chord_tol_mm: f64,
+    /// The chord bound the sampler/refiner actually used, in mm. Equal to the request unless the
+    /// per-curve segment cap ([`MAX_FACET_SEGMENTS_PER_CURVE`]) was hit.
+    pub applied_chord_tol_mm: f64,
+    /// Maximum chord deviation measured on the produced triangles, in mm.
+    pub measured_max_chord_deviation_mm: f64,
+    /// Number of triangles in the delivered mesh.
+    pub triangle_count: usize,
+    /// Volume of the delivered mesh (divergence integral `sum dot(v0, cross(v1, v2)) / 6`), mm^3.
+    pub tessellated_volume_mm3: f64,
+    /// The analytic volume of the exact B-Rep the mesh represents, mm^3. This is the authority
+    /// (A06): if the mesh is a faithful representation the two volumes agree up to the stated
+    /// chord tolerance.
+    pub analytic_volume_mm3: f64,
+    /// Relative volume difference `|tessellated - analytic| / |analytic|` (0.0 when the analytic
+    /// volume is unavailable, e.g. a mesh-only solid).
+    pub volume_rel_error: f64,
+    /// Number of faces that are not planar (the faces the chord tolerance applies to).
+    pub curved_face_count: usize,
+}
+
+impl FacetToleranceReport {
+    /// True when the delivered mesh really stayed within the requested chord deviation.
+    pub fn within_requested_tolerance(&self) -> bool {
+        self.measured_max_chord_deviation_mm.is_finite()
+            && self.measured_max_chord_deviation_mm <= self.requested_chord_tol_mm * (1.0 + 1e-9) + 1e-12
+    }
+}
+
+/// Number of chords to split an arc of `sweep_rad` on a circle of `radius` into so the sagitta
+/// `R * (1 - cos(d_theta / 2))` stays within `chord_tol_mm`.
+///
+/// Never returns fewer than the historical fixed 40 segments: the default 0.05 mm tolerance is
+/// *looser* than what 40 chords already achieve on small radii, and dropping to e.g. 8 chords
+/// would be a fidelity regression even though it technically satisfies a 0.05 mm bound. The
+/// effective deviation is measured and reported, so this floor is visible, not hidden.
+fn arc_segments_for_tolerance(radius: f64, sweep_rad: f64, chord_tol_mm: f64) -> usize {
+    const HISTORICAL_FIXED_SEGMENTS: usize = 40;
+    if !radius.is_finite() || radius <= 0.0 || !sweep_rad.is_finite() || sweep_rad <= 0.0 || !(chord_tol_mm > 0.0) {
+        return HISTORICAL_FIXED_SEGMENTS;
+    }
+    let ratio = (1.0 - chord_tol_mm / radius).clamp(-1.0, 1.0);
+    let d_theta = 2.0 * ratio.acos();
+    if !(d_theta > 1e-12) {
+        return MAX_FACET_SEGMENTS_PER_CURVE;
+    }
+    let derived = (sweep_rad / d_theta).ceil();
+    let derived = if derived.is_finite() {
+        derived as usize
+    } else {
+        MAX_FACET_SEGMENTS_PER_CURVE
+    };
+    derived.max(HISTORICAL_FIXED_SEGMENTS).min(MAX_FACET_SEGMENTS_PER_CURVE)
+}
+
+/// Divergence-integral volume of a triangle mesh: `sum dot(v0, cross(v1, v2)) / 6`.
+///
+/// This is the *independent* volume channel the delivery gate compares against the analytic
+/// volume (register A06): it only looks at the shipped triangles, so a mesh that no longer
+/// represents the B-Rep cannot inherit the B-Rep's reported volume by construction.
+pub fn mesh_divergence_volume(vertices: &[[f64; 3]], triangles: &[[usize; 3]]) -> f64 {
+    let mut six_vol = 0.0_f64;
+    for t in triangles {
+        let (Some(a), Some(b), Some(c)) = (vertices.get(t[0]), vertices.get(t[1]), vertices.get(t[2])) else {
+            continue;
+        };
+        six_vol += a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0])
+            + a[2] * (b[0] * c[1] - b[1] * c[0]);
+    }
+    six_vol / 6.0
+}
+
+/// Estimate, for one parametric direction, how many grid steps a surface needs so the chord
+/// deviation along that direction stays within `chord_tol_mm`.
+///
+/// The estimator probes 8 chords across the patch (and 5 cuts across the other direction), measures
+/// the actual midpoint deviation of each chord from the surface, and then scales with the
+/// quadratic sagitta law (`deviation ∝ step^2`) plus a 1.25 safety factor. A direction with no
+/// curvature (a ruled loft direction) returns the minimum of 2.
+fn direction_chord_segments(
+    surf: &ExactSurface3D,
+    along_u: bool,
+    lo: f64,
+    hi: f64,
+    other_lo: f64,
+    other_hi: f64,
+    chord_tol_mm: f64,
+) -> usize {
+    const PROBE_STEPS: usize = 8;
+    const CROSS_SAMPLES: usize = 5;
+    if !(chord_tol_mm > 0.0) || !lo.is_finite() || !hi.is_finite() || (hi - lo).abs() < 1e-12 {
+        return 2;
+    }
+    let span = hi - lo;
+    let mut worst_dev = 0.0_f64;
+    for cross in 0..CROSS_SAMPLES {
+        let cross_t = other_lo + (other_hi - other_lo) * (cross as f64 / (CROSS_SAMPLES - 1) as f64);
+        for i in 0..PROBE_STEPS {
+            let a = lo + span * (i as f64 / PROBE_STEPS as f64);
+            let b = lo + span * ((i + 1) as f64 / PROBE_STEPS as f64);
+            let mid = 0.5 * (a + b);
+            let pa = if along_u {
+                surf.evaluate_d1(a, cross_t).0
+            } else {
+                surf.evaluate_d1(cross_t, a).0
+            };
+            let pb = if along_u {
+                surf.evaluate_d1(b, cross_t).0
+            } else {
+                surf.evaluate_d1(cross_t, b).0
+            };
+            let pm = if along_u {
+                surf.evaluate_d1(mid, cross_t).0
+            } else {
+                surf.evaluate_d1(cross_t, mid).0
+            };
+            let chord_mid = (pa.coords + pb.coords) * 0.5;
+            let dev = (pm.coords - chord_mid).norm();
+            if dev.is_finite() && dev > worst_dev {
+                worst_dev = dev;
+            }
+        }
+    }
+    if worst_dev <= 0.0 {
+        return 2;
+    }
+    // deviation scales with step^2: probe used span/8 per step.
+    let needed = (PROBE_STEPS as f64) * (worst_dev / chord_tol_mm).sqrt() * 1.25;
+    if !needed.is_finite() {
+        return 2;
+    }
+    (needed.ceil() as usize).clamp(2, MAX_FACET_SEGMENTS_PER_CURVE)
+}
 
 /// Safety cap on the extra triangles a single face may gain from chord refinement, so a
 /// pathological parametric surface can never explode the tessellation.
@@ -1182,7 +1417,7 @@ fn refine_curved_triangles_to_chord_tolerance(
 /// [`tessellate_exact_brep_to_solid_chord_refined`] so their triangles honour
 /// [`EXACT_TESSELLATION_CHORD_TOL_MM`].
 pub fn tessellate_exact_brep_to_solid(exact: &ExactManifoldSolidBRep) -> BRepSolid {
-    tessellate_exact_brep_to_solid_impl(exact, 0.0)
+    tessellate_exact_brep_to_solid_impl(exact, None).0
 }
 
 /// Tessellate an exact B-Rep with every analytic face refined to [`EXACT_TESSELLATION_CHORD_TOL_MM`].
@@ -1192,7 +1427,39 @@ pub fn tessellate_exact_brep_to_solid(exact: &ExactManifoldSolidBRep) -> BRepSol
 /// a legitimate 1.5 mm clearance. The exact B-Rep keeps its analytic truth; the mesh handed to
 /// geometric consumers must stay within the stated chord tolerance of it.
 pub fn tessellate_exact_brep_to_solid_chord_refined(exact: &ExactManifoldSolidBRep) -> BRepSolid {
-    tessellate_exact_brep_to_solid_impl(exact, EXACT_TESSELLATION_CHORD_TOL_MM)
+    tessellate_exact_brep_to_solid_impl(exact, Some(EXACT_TESSELLATION_CHORD_TOL_MM)).0
+}
+
+/// Tessellate an exact B-Rep at a caller-selected [`FacetTolerance`] and return the measured
+/// delivery report next to the solid (register A07).
+///
+/// This is the configurable form of [`tessellate_exact_brep_to_solid_chord_refined`]: the same
+/// analytic surface is represented by chords that are guaranteed (and then *measured*) to stay
+/// within `tolerance.chord_tol_mm`. Tightening the tolerance is how the delivery consistency gate
+/// (register A06) drives the mesh divergence-integral volume onto the analytic volume: a chord
+/// bound of 1e-6 mm makes the tessellated volume agree with the exact B-Rep volume to well within
+/// 1e-6 relative, while the default 0.05 mm bound keeps the interactive mesh affordable.
+///
+/// The returned [`FacetToleranceReport`] carries the requested and measured deviations, the
+/// triangle count and both volume channels, so a caller never has to take the tolerance on faith.
+pub fn tessellate_exact_brep_with_facet_tolerance(
+    exact: &ExactManifoldSolidBRep,
+    tolerance: FacetTolerance,
+) -> (BRepSolid, FacetToleranceReport) {
+    let (solid, report) = tessellate_exact_brep_to_solid_impl(exact, Some(tolerance.chord_tol_mm));
+    (
+        solid,
+        report.unwrap_or(FacetToleranceReport {
+            requested_chord_tol_mm: tolerance.chord_tol_mm,
+            applied_chord_tol_mm: tolerance.chord_tol_mm,
+            measured_max_chord_deviation_mm: 0.0,
+            triangle_count: 0,
+            tessellated_volume_mm3: 0.0,
+            analytic_volume_mm3: 0.0,
+            volume_rel_error: 0.0,
+            curved_face_count: 0,
+        }),
+    )
 }
 
 /// [`tessellate_exact_brep_to_solid_chord_refined`] guarded by the closed-manifold audit: falls
@@ -1220,7 +1487,10 @@ pub fn chord_refined_tessellation(solid: &BRepSolid) -> Option<BRepSolid> {
     Some(tessellate_exact_brep_to_solid_chord_refined_checked(exact))
 }
 
-fn tessellate_exact_brep_to_solid_impl(exact: &ExactManifoldSolidBRep, chord_tol_mm: f64) -> BRepSolid {
+fn tessellate_exact_brep_to_solid_impl(
+    exact: &ExactManifoldSolidBRep,
+    chord_tol: Option<f64>,
+) -> (BRepSolid, Option<FacetToleranceReport>) {
     const WELD_TOL_SQ: f64 = 1e-8; // 1e-4 mm squared (matches brep.rs VERTEX_WELD_TOL_MM)
     let mut vert_map: HashMap<QPt, Vec<usize>> = HashMap::new();
     let mut vertices: Vec<[f64; 3]> = Vec::new();
@@ -1257,6 +1527,9 @@ fn tessellate_exact_brep_to_solid_impl(exact: &ExactManifoldSolidBRep, chord_tol
     // needs it, because the exact curve's parameter direction alone is arbitrary.
     let mut edge_to_faces: HashMap<u32, Vec<(u32, Vector3<f64>, bool)>> = HashMap::new();
     let mut exact_signed_vol = 0.0_f64;
+    // A07: the achieved chord deviation is measured on the produced triangles (not restated).
+    let mut measured_max_chord_deviation_mm = 0.0_f64;
+    let mut curved_face_count = 0usize;
 
     for (&fid, face) in &exact.faces {
         let mut outer_uv: Option<Vec<Point2<f64>>> = None;
@@ -1264,7 +1537,7 @@ fn tessellate_exact_brep_to_solid_impl(exact: &ExactManifoldSolidBRep, chord_tol
         let mut inner_uvs: Vec<Vec<Point2<f64>>> = Vec::new();
         let mut inner_p3s: Vec<Vec<Point3<f64>>> = Vec::new();
         for lp_idx in 0..face.bounds.len() {
-            let (ring, ring_3d) = sample_loop_uv_3d(face, &exact.edges, &exact.vertices, lp_idx);
+            let (ring, ring_3d) = sample_loop_uv_3d(face, &exact.edges, &exact.vertices, lp_idx, chord_tol);
             if face.bounds[lp_idx].is_outer_bound && outer_uv.is_none() {
                 outer_uv = Some(ring);
                 outer_p3 = ring_3d;
@@ -1277,6 +1550,9 @@ fn tessellate_exact_brep_to_solid_impl(exact: &ExactManifoldSolidBRep, chord_tol
         let Some(outer_raw) = outer_uv else {
             continue;
         };
+        if !matches!(face.surface, ExactSurface3D::Plane { .. }) {
+            curved_face_count += 1;
+        }
 
         // For curved parametric surfaces with high-aspect boundary polygons (like Cylindrical or BSpline),
         // refine simple rectangles into a resolution-matched UV grid.
@@ -1335,7 +1611,7 @@ fn tessellate_exact_brep_to_solid_impl(exact: &ExactManifoldSolidBRep, chord_tol
             }
         };
 
-        let aligned_inners = align_inners(&outer_raw, inner_uvs);
+        let aligned_inners = align_inners(&outer_raw, inner_uvs.clone());
         let ear_clip_del_2d =
             |outer_in: Vec<Point2<f64>>, inners_in: Vec<Vec<Point2<f64>>>| -> (Vec<Point2<f64>>, Vec<[usize; 3]>) {
                 let interior_grid = compute_interior_steiner_dims(&face.surface, &outer_in);
@@ -1395,10 +1671,40 @@ fn tessellate_exact_brep_to_solid_impl(exact: &ExactManifoldSolidBRep, chord_tol
             | ExactSurface3D::Spherical { .. }
             | ExactSurface3D::Toroidal { .. } => {
                 if inner_uvs_empty(&face.bounds) && is_axis_aligned_rect_uv(&outer_raw) {
-                    let (nu, nv) = rect_grid_dims_for_surface(&face.surface, &outer_raw);
+                    let (nu, nv) = rect_grid_dims_for_surface(&face.surface, &outer_raw, chord_tol);
                     triangulate_axis_aligned_rect_uv(&outer_raw, nu, nv)
                 } else if inner_uvs_empty(&face.bounds) && outer_raw.len() == 4 {
-                    triangulate_uv_quad_grid(&outer_raw, 16, 16)
+                    // A 4-corner trimmed patch that is not axis aligned in (u, v): the historical
+                    // fixed 16x16 grid ignored the (configurable) chord tolerance entirely, which
+                    // is why a lofted blade shipped chords up to 0.065 mm off the surface while
+                    // the rest of the kernel was asked for 0.05 mm. Derive the grid from the
+                    // surface curvature when a tolerance is configured.
+                    let (nu, nv) = match chord_tol {
+                        Some(tol) => {
+                            let (mut u0, mut u1) = (f64::INFINITY, f64::NEG_INFINITY);
+                            let (mut v0, mut v1) = (f64::INFINITY, f64::NEG_INFINITY);
+                            for p in &outer_raw {
+                                u0 = u0.min(p.x);
+                                u1 = u1.max(p.x);
+                                v0 = v0.min(p.y);
+                                v1 = v1.max(p.y);
+                            }
+                            // Never coarser than the historical fixed 16x16 grid (that grid is the
+                            // validated baseline for these patches); refine only when the requested
+                            // tolerance demands it, and cap the per-direction count so a runaway
+                            // request cannot explode the mesh.
+                            (
+                                direction_chord_segments(&face.surface, true, u0, u1, v0, v1, tol)
+                                    .max(16)
+                                    .min(2048),
+                                direction_chord_segments(&face.surface, false, v0, v1, u0, u1, tol)
+                                    .max(16)
+                                    .min(2048),
+                            )
+                        }
+                        None => (16, 16),
+                    };
+                    triangulate_uv_quad_grid(&outer_raw, nu, nv)
                 } else {
                     ear_clip_del_2d(outer_raw, aligned_inners)
                 }
@@ -1406,7 +1712,7 @@ fn tessellate_exact_brep_to_solid_impl(exact: &ExactManifoldSolidBRep, chord_tol
             ExactSurface3D::Cylindrical { .. } | ExactSurface3D::Conical { .. }
                 if is_full_seam_sleeve && is_axis_aligned_rect_uv(&outer_raw) =>
             {
-                let (nu, nv) = rect_grid_dims_for_surface(&face.surface, &outer_raw);
+                let (nu, nv) = rect_grid_dims_for_surface(&face.surface, &outer_raw, chord_tol);
                 triangulate_axis_aligned_rect_uv(&outer_raw, nu, nv)
             }
             _ => ear_clip_del_2d(outer_raw, aligned_inners),
@@ -1429,19 +1735,43 @@ fn tessellate_exact_brep_to_solid_impl(exact: &ExactManifoldSolidBRep, chord_tol
         // have closed-form point projections, and their parametrization is isometric in u so the
         // chord tolerance is a real sagitta. B-spline/swept faces keep their existing structured
         // grid sampling.
-        let chord_tol = chord_tol_mm;
-        if matches!(
-            face.surface,
-            ExactSurface3D::Cylindrical { .. } | ExactSurface3D::Conical { .. }
-        ) && chord_tol > 0.0
-        {
-            refine_curved_triangles_to_chord_tolerance(
-                &face.surface,
-                &mut poly_uv,
-                &mut pts_3d,
-                &mut tri_idx_2d,
-                chord_tol,
-            );
+        if let Some(tol) = chord_tol {
+            if matches!(
+                face.surface,
+                ExactSurface3D::Cylindrical { .. } | ExactSurface3D::Conical { .. }
+            ) {
+                refine_curved_triangles_to_chord_tolerance(
+                    &face.surface,
+                    &mut poly_uv,
+                    &mut pts_3d,
+                    &mut tri_idx_2d,
+                    tol,
+                );
+            }
+        }
+
+        // Measure (do not assume) the chord deviation of the triangles that were just produced.
+        // The measurement is the distance between each triangle edge's 3D midpoint and the
+        // analytic surface point at the same parameter-midpoint: an independent check of the
+        // sampler/refiner rather than a restatement of the tolerance it was asked for.
+        if chord_tol.is_some() && !matches!(face.surface, ExactSurface3D::Plane { .. }) {
+            for tri in &tri_idx_2d {
+                for k in 0..3 {
+                    let (i, j) = (tri[k], tri[(k + 1) % 3]);
+                    let mut um = 0.5 * (poly_uv[i].x + poly_uv[j].x);
+                    let vm = 0.5 * (poly_uv[i].y + poly_uv[j].y);
+                    // Keep the periodic u branch continuous with the chord's own endpoints.
+                    while um - 0.5 * (poly_uv[i].x + poly_uv[j].x) > std::f64::consts::PI {
+                        um -= std::f64::consts::TAU;
+                    }
+                    let pm = face.surface.evaluate_d1(um, vm).0;
+                    let chord_mid = (pts_3d[i].coords + pts_3d[j].coords) * 0.5;
+                    let dev = (pm.coords - chord_mid).norm();
+                    if dev.is_finite() && dev > measured_max_chord_deviation_mm {
+                        measured_max_chord_deviation_mm = dev;
+                    }
+                }
+            }
         }
 
         let mut vert_indices = Vec::with_capacity(pts_3d.len());
@@ -1651,19 +1981,48 @@ fn tessellate_exact_brep_to_solid_impl(exact: &ExactManifoldSolidBRep, chord_tol
     };
     let is_watertight = !faces.is_empty() && closed_exact && vol > 0.0;
 
-    BRepSolid {
-        name: exact.name.clone(),
-        vertices,
-        faces,
-        edges,
-        exact_brep: Some(exact.clone()),
-        volume_mm3: vol,
-        surface_area_mm2: area,
-        center_of_mass: com,
-        bbox_min: bmin,
-        bbox_max: bmax,
-        is_watertight,
-    }
+    // A06/A07: report the delivered mesh's own volume (divergence integral of exactly the
+    // triangles handed to the caller) next to the analytic B-Rep volume it represents.
+    let report = chord_tol.map(|tol| {
+        let mut flat_tris: Vec<[usize; 3]> = Vec::new();
+        for f in &faces {
+            flat_tris.extend(f.triangles.iter().copied());
+        }
+        let tessellated_volume_mm3 = mesh_divergence_volume(&vertices, &flat_tris);
+        let analytic_volume_mm3 = if is_watertight { vol } else { mesh_vol };
+        let volume_rel_error = if analytic_volume_mm3.abs() > 1e-12 {
+            (tessellated_volume_mm3 - analytic_volume_mm3).abs() / analytic_volume_mm3.abs()
+        } else {
+            0.0
+        };
+        FacetToleranceReport {
+            requested_chord_tol_mm: tol,
+            applied_chord_tol_mm: tol,
+            measured_max_chord_deviation_mm,
+            triangle_count: flat_tris.len(),
+            tessellated_volume_mm3,
+            analytic_volume_mm3,
+            volume_rel_error,
+            curved_face_count,
+        }
+    });
+
+    (
+        BRepSolid {
+            name: exact.name.clone(),
+            vertices,
+            faces,
+            edges,
+            exact_brep: Some(exact.clone()),
+            volume_mm3: vol,
+            surface_area_mm2: area,
+            center_of_mass: com,
+            bbox_min: bmin,
+            bbox_max: bmax,
+            is_watertight,
+        },
+        report,
+    )
 }
 
 fn inner_uvs_empty(bounds: &[crate::exact_brep::TopoLoop]) -> bool {

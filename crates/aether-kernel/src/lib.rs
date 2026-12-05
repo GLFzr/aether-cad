@@ -17,3 +17,8 @@ pub mod ssi_fillet;
 pub mod step_io;
 pub mod step_parser;
 pub mod tessellator;
+
+// A07: the configurable facet chord tolerance and the report of what the delivered tessellation
+// actually achieved. Re-exported so product layers (MCP delivery bundle, snapshots, tests) name
+// the same type instead of re-declaring a float.
+pub use exact_tessellator::{FacetTolerance, FacetToleranceReport};
