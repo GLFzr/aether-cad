@@ -2,10 +2,10 @@
  "tool": "gate_s",
  "schema_version": 2,
  "mode": "fast",
- "generated_at": "2026-12-06T03:12:45+0800",
- "repo_head": "92af7b5b0add84269c9bec23d3a12bd7353e6ac6",
- "repo_head_at_run": "92af7b5b0add84269c9bec23d3a12bd7353e6ac6",
- "tested_source_commit": "7d0ed2df",
+ "generated_at": "2026-12-06T03:44:07+0800",
+ "repo_head": "73a61e8454af6b2bbd1331baff39486338492b15",
+ "repo_head_at_run": "73a61e8454af6b2bbd1331baff39486338492b15",
+ "tested_source_commit": "a59c590",
  "tested_source_commit_basis": "--tested-source-commit",
  "repo_dirty": true,
  "product_sources_dirty_at_start": false,
@@ -14,18 +14,18 @@
  "binaries": {
   "default": {
    "path": "target/wt/WP-S12/debug/aether-app.exe",
-   "sha256": "06190e3873f13b72c8d271e4f3fba480f439538aabff4b0796e601b9ba412365",
-   "bytes": 6992896,
-   "mtime": "2026-12-06T03:12:10",
+   "sha256": "445b824b7d561d07499472cad12645cc14aa570a0ef0adce0bd6a6565fad597d",
+   "bytes": 7070720,
+   "mtime": "2026-12-06T03:41:40",
    "source_path": "target/wt/WP-S12/debug/aether-app.exe",
-   "snapshot_path": "target/gate_s_bin/run_20261206-031244/aether-app-default.exe",
-   "sha256_source": "06190e3873f13b72c8d271e4f3fba480f439538aabff4b0796e601b9ba412365",
-   "sha256_after_run": "06190e3873f13b72c8d271e4f3fba480f439538aabff4b0796e601b9ba412365",
+   "snapshot_path": "target/gate_s_bin/run_20261206-034406/aether-app-default.exe",
+   "sha256_source": "445b824b7d561d07499472cad12645cc14aa570a0ef0adce0bd6a6565fad597d",
+   "sha256_after_run": "445b824b7d561d07499472cad12645cc14aa570a0ef0adce0bd6a6565fad597d",
    "stable_during_run": true
   }
  },
  "budget_secs": 360,
- "elapsed_secs": 0.91,
+ "elapsed_secs": 0.75,
  "budget_ok": true,
  "cases_total": 1,
  "counts": {
@@ -152,7 +152,7 @@
    "reason": "all assertions hold",
    "capability_refusal_m": false,
    "pass_required_rejection": false,
-   "secs": 0.047,
+   "secs": 0.017,
    "assertions": [
     {
      "ok": true,
@@ -171,8 +171,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4409,
-     "secs": 0.018,
+     "bytes": 4791,
+     "secs": 0.003,
      "model": null,
      "label": null,
      "error_text": "",
@@ -183,7 +183,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 15643,
-     "secs": 0.015
+     "secs": 0.013
     }
    ]
   }

@@ -3,8 +3,8 @@
   "build": "occt",
   "binary": {
     "path": "G:\\newcad\\target\\wt\\WP-S12-occt\\debug\\aether-app.exe",
-    "bytes": 27240448,
-    "sha256": "13020a8624f7e81678e4a8402b2f3b6a3d7289c82867b830dc34b67964663ac2"
+    "bytes": 27335168,
+    "sha256": "7858ab48bd8ae664dacb15be0e1eec348b15611fc3f07358445e2d60d4899b61"
   },
   "part_name_requested": "GBX-45-HOUSING",
   "probes": {
@@ -12,7 +12,7 @@
       "evaluate": {
         "http": 200,
         "content_type": "application/json",
-        "bytes": 6088,
+        "bytes": 6457,
         "json_ok": true
       },
       "stp": {
@@ -89,7 +89,7 @@
       "evaluate": {
         "http": 200,
         "content_type": "application/json",
-        "bytes": 104143,
+        "bytes": 104896,
         "json_ok": true
       },
       "stp": {
@@ -166,7 +166,7 @@
       "evaluate": {
         "http": 200,
         "content_type": "application/json",
-        "bytes": 64166,
+        "bytes": 64562,
         "json_ok": true
       },
       "stp": {
@@ -243,7 +243,7 @@
       "evaluate": {
         "http": 200,
         "content_type": "application/json",
-        "bytes": 260490,
+        "bytes": 261414,
         "json_ok": true
       },
       "stp": {
@@ -319,6 +319,6 @@
   },
   "server_log": "G:\\newcad\\target\\tmp\\wp_s12_probe_after_fix_occt.log",
   "dump_dir": "G:/newcad/target/tmp/wp_s12_dump",
-  "repo_head": "7d0ed2dfdbe1cadbe9f49b206fab6e3838a6b6ac",
+  "repo_head": "a59c5900b9547c1e55cf7f57619f0570b876fc6a",
   "repo_dirty": true
 }

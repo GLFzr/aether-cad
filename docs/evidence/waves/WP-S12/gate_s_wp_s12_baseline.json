@@ -2,9 +2,9 @@
  "tool": "gate_s",
  "schema_version": 2,
  "mode": "fast",
- "generated_at": "2026-12-06T03:17:02+0800",
- "repo_head": "92af7b5b0add84269c9bec23d3a12bd7353e6ac6",
- "repo_head_at_run": "92af7b5b0add84269c9bec23d3a12bd7353e6ac6",
+ "generated_at": "2026-12-06T03:43:57+0800",
+ "repo_head": "73a61e8454af6b2bbd1331baff39486338492b15",
+ "repo_head_at_run": "73a61e8454af6b2bbd1331baff39486338492b15",
  "tested_source_commit": "7d0ed2df",
  "tested_source_commit_basis": "--tested-source-commit",
  "repo_dirty": true,
@@ -18,7 +18,7 @@
    "bytes": 6901760,
    "mtime": "2026-12-06T02:45:54",
    "source_path": "../wp_s12_bin/base2/aether-app-default.exe",
-   "snapshot_path": "target/gate_s_bin/run_20261206-031658/aether-app-default.exe",
+   "snapshot_path": "target/gate_s_bin/run_20261206-034355/aether-app-default.exe",
    "sha256_source": "6faeda04aa2d7f8c503586fe885fd1491d0327a627b42bb2832568fa2766d6ca",
    "sha256_after_run": "6faeda04aa2d7f8c503586fe885fd1491d0327a627b42bb2832568fa2766d6ca",
    "stable_during_run": true
@@ -29,14 +29,14 @@
    "bytes": 27243008,
    "mtime": "2026-12-06T02:45:54",
    "source_path": "../wp_s12_bin/base2/aether-app-occt.exe",
-   "snapshot_path": "target/gate_s_bin/run_20261206-031658/aether-app-occt.exe",
+   "snapshot_path": "target/gate_s_bin/run_20261206-034355/aether-app-occt.exe",
    "sha256_source": "2210450abfdcc69055f642e2173007c85559ce00bf9bb8e251aa8df70a98c223",
    "sha256_after_run": "2210450abfdcc69055f642e2173007c85559ce00bf9bb8e251aa8df70a98c223",
    "stable_during_run": true
   }
  },
  "budget_secs": 360,
- "elapsed_secs": 4.54,
+ "elapsed_secs": 2.1,
  "budget_ok": true,
  "cases_total": 4,
  "counts": {
@@ -106,7 +106,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4422,
-     "secs": 0.002,
+     "secs": 0.003,
      "model": null,
      "label": null,
      "error_text": "",
@@ -117,7 +117,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 15604,
-     "secs": 0.002
+     "secs": 0.025
     }
    ]
   },
@@ -148,8 +148,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 25767,
-     "secs": 0.063,
+     "bytes": 25756,
+     "secs": 0.073,
      "model": "docs/challenge_exam/models/probe_fillet.aether",
      "label": null,
      "error_text": "",
@@ -160,7 +160,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 64026,
-     "secs": 0.047
+     "secs": 0.055
     }
    ]
   },
@@ -232,7 +232,7 @@
      "kind": "igs",
      "http": -501,
      "bytes": 142,
-     "secs": 0.014
+     "secs": 0.002
     }
    ]
   },
@@ -294,7 +294,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 20687,
+     "bytes": 20674,
      "secs": 0.002,
      "model": null,
      "label": null,
@@ -306,7 +306,7 @@
      "kind": "igs",
      "http": -501,
      "bytes": 142,
-     "secs": 0.015
+     "secs": 0.002
     }
    ]
   }
@@ -405,7 +405,7 @@
    "reason": "product returned success but 1 assertion(s) failed: step_contains",
    "capability_refusal_m": false,
    "pass_required_rejection": false,
-   "secs": 0.005,
+   "secs": 0.045,
    "assertions": [
     {
      "ok": true,
@@ -457,7 +457,7 @@
      "op": "evaluate",
      "http": 200,
      "bytes": 4422,
-     "secs": 0.002,
+     "secs": 0.003,
      "model": null,
      "label": null,
      "error_text": "",
@@ -468,7 +468,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 15604,
-     "secs": 0.002
+     "secs": 0.025
     }
    ]
   },
@@ -483,7 +483,7 @@
    "reason": "product returned success but 1 assertion(s) failed: step_contains",
    "capability_refusal_m": false,
    "pass_required_rejection": false,
-   "secs": 0.126,
+   "secs": 0.138,
    "assertions": [
     {
      "ok": true,
@@ -534,8 +534,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 25767,
-     "secs": 0.063,
+     "bytes": 25756,
+     "secs": 0.073,
      "model": "docs/challenge_exam/models/probe_fillet.aether",
      "label": null,
      "error_text": "",
@@ -546,7 +546,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 64026,
-     "secs": 0.047
+     "secs": 0.055
     }
    ]
   },
@@ -561,7 +561,7 @@
    "reason": "product returned success but 3 assertion(s) failed: http, export_bytes_gt, iges_entity_records",
    "capability_refusal_m": false,
    "pass_required_rejection": false,
-   "secs": 0.015,
+   "secs": 0.003,
    "assertions": [
     {
      "ok": false,
@@ -631,7 +631,7 @@
      "kind": "igs",
      "http": -501,
      "bytes": 142,
-     "secs": 0.014
+     "secs": 0.002
     }
    ]
   },
@@ -646,7 +646,7 @@
    "reason": "product returned success but 3 assertion(s) failed: http, export_bytes_gt, iges_entity_records",
    "capability_refusal_m": false,
    "pass_required_rejection": false,
-   "secs": 0.017,
+   "secs": 0.005,
    "assertions": [
     {
      "ok": false,
@@ -706,7 +706,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 20687,
+     "bytes": 20674,
      "secs": 0.002,
      "model": null,
      "label": null,
@@ -718,7 +718,7 @@
      "kind": "igs",
      "http": -501,
      "bytes": 142,
-     "secs": 0.015
+     "secs": 0.002
     }
    ]
   }

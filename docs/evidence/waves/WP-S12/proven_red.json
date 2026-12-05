@@ -46,14 +46,14 @@
           {
             "build": "default",
             "path": "G:/newcad/target/wt/WP-S12/debug/aether-app.exe",
-            "sha256": "06190e3873f13b72c8d271e4f3fba480f439538aabff4b0796e601b9ba412365",
-            "bytes": 6992896
+            "sha256": "445b824b7d561d07499472cad12645cc14aa570a0ef0adce0bd6a6565fad597d",
+            "bytes": 7070720
           },
           {
             "build": "occt",
             "path": "G:/newcad/target/wt/WP-S12-occt/debug/aether-app.exe",
-            "sha256": "13020a8624f7e81678e4a8402b2f3b6a3d7289c82867b830dc34b67964663ac2",
-            "bytes": 27240448
+            "sha256": "7858ab48bd8ae664dacb15be0e1eec348b15611fc3f07358445e2d60d4899b61",
+            "bytes": 27335168
           }
         ],
         "evidence": "docs/evidence/waves/WP-S12/probe_after_fix_default.json, docs/evidence/waves/WP-S12/probe_after_fix_occt.json",
@@ -98,8 +98,8 @@
           {
             "build": "default",
             "path": "G:/newcad/target/wt/WP-S12/debug/aether-app.exe",
-            "sha256": "06190e3873f13b72c8d271e4f3fba480f439538aabff4b0796e601b9ba412365",
-            "bytes": 6992896
+            "sha256": "445b824b7d561d07499472cad12645cc14aa570a0ef0adce0bd6a6565fad597d",
+            "bytes": 7070720
           }
         ],
         "evidence": "docs/evidence/waves/WP-S12/probe_after_fix_default.json",
@@ -193,5 +193,11 @@
       "report": "docs/evidence/waves/WP-S12/gate_s_wp_s12_after_fix.json"
     },
     "command": "cd G:/newcad/target/tmp/wp_s12_gs && python tools/gate_s/run.py --fast --ids wp-s12 --builds default,occt --no-coverage --port-base 19150 --binary-default <final default> --binary-occt <final occt> --tested-source-commit 7d0ed2df --json <report>"
+  },
+  "merged_tree": {
+    "master_merged": "7a47a95",
+    "merge_commit": "91d6f32",
+    "review_fix_commit": "a59c590",
+    "note": "After the Lead review round, master 7a47a95 (WP-S7) was merged (no textual conflicts: S7 fail-closed validation runs before any STEP bytes and the D04 retitle still applies to both writers). All evidence in this file was re-measured on the merged tree with --tested-source-commit a59c590; baseline binaries remain the unmodified 7d0ed2d build."
   }
 }

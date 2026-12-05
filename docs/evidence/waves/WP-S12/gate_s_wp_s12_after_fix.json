@@ -2,10 +2,10 @@
  "tool": "gate_s",
  "schema_version": 2,
  "mode": "fast",
- "generated_at": "2026-12-06T03:16:48+0800",
- "repo_head": "92af7b5b0add84269c9bec23d3a12bd7353e6ac6",
- "repo_head_at_run": "92af7b5b0add84269c9bec23d3a12bd7353e6ac6",
- "tested_source_commit": "7d0ed2df",
+ "generated_at": "2026-12-06T03:43:59+0800",
+ "repo_head": "73a61e8454af6b2bbd1331baff39486338492b15",
+ "repo_head_at_run": "73a61e8454af6b2bbd1331baff39486338492b15",
+ "tested_source_commit": "a59c590",
  "tested_source_commit_basis": "--tested-source-commit",
  "repo_dirty": true,
  "product_sources_dirty_at_start": false,
@@ -14,29 +14,29 @@
  "binaries": {
   "default": {
    "path": "../../wt/WP-S12/debug/aether-app.exe",
-   "sha256": "06190e3873f13b72c8d271e4f3fba480f439538aabff4b0796e601b9ba412365",
-   "bytes": 6992896,
-   "mtime": "2026-12-06T03:12:10",
+   "sha256": "445b824b7d561d07499472cad12645cc14aa570a0ef0adce0bd6a6565fad597d",
+   "bytes": 7070720,
+   "mtime": "2026-12-06T03:41:40",
    "source_path": "../../wt/WP-S12/debug/aether-app.exe",
-   "snapshot_path": "target/gate_s_bin/run_20261206-031642/aether-app-default.exe",
-   "sha256_source": "06190e3873f13b72c8d271e4f3fba480f439538aabff4b0796e601b9ba412365",
-   "sha256_after_run": "06190e3873f13b72c8d271e4f3fba480f439538aabff4b0796e601b9ba412365",
+   "snapshot_path": "target/gate_s_bin/run_20261206-034357/aether-app-default.exe",
+   "sha256_source": "445b824b7d561d07499472cad12645cc14aa570a0ef0adce0bd6a6565fad597d",
+   "sha256_after_run": "445b824b7d561d07499472cad12645cc14aa570a0ef0adce0bd6a6565fad597d",
    "stable_during_run": true
   },
   "occt": {
    "path": "../../wt/WP-S12-occt/debug/aether-app.exe",
-   "sha256": "13020a8624f7e81678e4a8402b2f3b6a3d7289c82867b830dc34b67964663ac2",
-   "bytes": 27240448,
-   "mtime": "2026-12-06T03:12:19",
+   "sha256": "7858ab48bd8ae664dacb15be0e1eec348b15611fc3f07358445e2d60d4899b61",
+   "bytes": 27335168,
+   "mtime": "2026-12-06T03:42:04",
    "source_path": "../../wt/WP-S12-occt/debug/aether-app.exe",
-   "snapshot_path": "target/gate_s_bin/run_20261206-031642/aether-app-occt.exe",
-   "sha256_source": "13020a8624f7e81678e4a8402b2f3b6a3d7289c82867b830dc34b67964663ac2",
-   "sha256_after_run": "13020a8624f7e81678e4a8402b2f3b6a3d7289c82867b830dc34b67964663ac2",
+   "snapshot_path": "target/gate_s_bin/run_20261206-034357/aether-app-occt.exe",
+   "sha256_source": "7858ab48bd8ae664dacb15be0e1eec348b15611fc3f07358445e2d60d4899b61",
+   "sha256_after_run": "7858ab48bd8ae664dacb15be0e1eec348b15611fc3f07358445e2d60d4899b61",
    "stable_during_run": true
   }
  },
  "budget_secs": 360,
- "elapsed_secs": 6.02,
+ "elapsed_secs": 1.62,
  "budget_ok": true,
  "cases_total": 4,
  "counts": {
@@ -172,7 +172,7 @@
    "reason": "all assertions hold",
    "capability_refusal_m": false,
    "pass_required_rejection": false,
-   "secs": 0.004,
+   "secs": 0.015,
    "assertions": [
     {
      "ok": true,
@@ -220,7 +220,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4409,
+     "bytes": 4791,
      "secs": 0.002,
      "model": null,
      "label": null,
@@ -247,7 +247,7 @@
    "reason": "all assertions hold",
    "capability_refusal_m": false,
    "pass_required_rejection": false,
-   "secs": 0.12,
+   "secs": 0.112,
    "assertions": [
     {
      "ok": true,
@@ -295,8 +295,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 25756,
-     "secs": 0.072,
+     "bytes": 26680,
+     "secs": 0.065,
      "model": "docs/challenge_exam/models/probe_fillet.aether",
      "label": null,
      "error_text": "",
@@ -307,7 +307,7 @@
      "kind": "stp",
      "http": 200,
      "bytes": 64032,
-     "secs": 0.045
+     "secs": 0.044
     }
    ]
   },
@@ -322,7 +322,7 @@
    "reason": "all assertions hold",
    "capability_refusal_m": false,
    "pass_required_rejection": false,
-   "secs": 0.002,
+   "secs": 0.027,
    "assertions": [
     {
      "ok": true,
@@ -385,7 +385,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 4409,
+     "bytes": 4791,
      "secs": 0.001,
      "model": null,
      "label": null,
@@ -397,7 +397,7 @@
      "kind": "igs",
      "http": 200,
      "bytes": 2349,
-     "secs": 0.001
+     "secs": 0.026
     }
    ]
   },
@@ -412,7 +412,7 @@
    "reason": "all assertions hold",
    "capability_refusal_m": false,
    "pass_required_rejection": false,
-   "secs": 0.003,
+   "secs": 0.03,
    "assertions": [
     {
      "ok": true,
@@ -474,8 +474,8 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 20674,
-     "secs": 0.001,
+     "bytes": 21070,
+     "secs": 0.015,
      "model": null,
      "label": null,
      "error_text": "",
@@ -486,7 +486,7 @@
      "kind": "igs",
      "http": 200,
      "bytes": 1296,
-     "secs": 0.001
+     "secs": 0.015
     }
    ]
   }
