@@ -56,6 +56,11 @@ GATES=0
 [ "$FMT" -eq 0 ] && [ "$CLIPPY" -eq 0 ] && [ "$TST" -eq 0 ] && [ "$OCCT" -eq 0 ] && [ "$LEDGER" -eq 1 ] && GATES=1
 
 if [ "$WITH_GATE_S" = "--with-gate-s" ] && [ -f tools/gate_s/run.py ]; then
+  hdr "BUILD_BINARIES_FOR_GATE_S"
+  # Gate-S 只接受"由当前 HEAD 构建"的二进制；不重建就会测到旧二进制（本轮踩过的坑）
+  cargo build -j 1 -p aether-app >> "$LOG" 2>&1; B1=$?
+  CARGO_TARGET_DIR=G:/newcad/target/occt-feat cargo build -j 1 -p aether-app --features occt >> "$LOG" 2>&1; B2=$?
+  res BUILD_DEFAULT "$B1"; res BUILD_OCCT "$B2"
   hdr "GATE_S_FAST"
   python tools/gate_s/run.py --fast --json "$OUT/gate_s.json" >> "$LOG" 2>&1; GS=$?
   res GATE_S_EXIT "$GS"

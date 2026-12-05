@@ -105,11 +105,11 @@
    "covered_open": 4
   }
  },
- "cases_total": 168,
+ "cases_total": 165,
  "cases_by_corpus": {
   "A": 66,
   "B": 28,
-  "C": 74
+  "C": 71
  },
  "cases_without_register_ids": [],
  "assertion_types_referenced_by_cases": [

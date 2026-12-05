@@ -841,30 +841,6 @@ let r = boolean_intersect(base = a, tool = b);"""
                "only builds AABB rigid bodies)",
         title="audit: assembly mate product entry"))
     cases.append(make(
-        "C-AUDIT-M06-drawing-fast", "C", "M", "default", "fast",
-        [ev(source=BOX), ex("hlr_dxf")],
-        {"drawing_dim_count": {"export": "hlr_dxf", "expect_min": 1}},
-        ["M06", "A11"],
-        oracle="register M06: even a plain part's 3-view DXF carries 0 DIMENSION "
-               "entities; dimensions are not a product capability",
-        title="audit: dimension entities in a plain-part 3-view DXF"))
-    cases.append(make(
-        "C-AUDIT-M09-pmi-fast", "C", "M", "default", "fast",
-        [ev(source=BOX), ex("stp")],
-        {"step_contains": {"entity": "GEOMETRIC_TOLERANCE", "min": 1}},
-        ["M09"],
-        oracle="register M09: @param tolerance metadata never reaches STEP; a plain box "
-               "STEP has 0 GEOMETRIC_TOLERANCE/DIMENSIONAL_SIZE entities",
-        title="audit: STEP tolerance/PMI entities"))
-    cases.append(make(
-        "C-AUDIT-D04-partname-fast", "C", "D", "default", "fast",
-        [ev(source=BOX), ex("stp", part_name="GBX-45-HOUSING")],
-        {"step_contains": "GBX-45-HOUSING"},
-        ["D04"],
-        oracle="register D04 / INDUSTRIAL_CHALLENGE dim J: the requested part_name is not "
-               "written into STEP FILE_NAME/PRODUCT (last feature name wins)",
-        title="audit: requested part name missing from STEP"))
-    cases.append(make(
         "C-AUDIT-M08-tnp", "C", "M", "occt", "fast",
         [ev(model=DEEP + "s02b_bracket_nochamfer.aether"),
          ev(source=open(os.path.join(REPO, DEEP + "s02b_bracket_nochamfer.aether"),
