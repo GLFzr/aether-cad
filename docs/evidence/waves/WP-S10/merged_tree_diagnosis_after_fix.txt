@@ -1,0 +1,107 @@
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-S10\crates\aether-decompiler)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.27s
+     Running tests\tmp_s10_diag.rs (G:/newcad/target/wt/WP-S10\debug\deps\tmp_s10_diag-b328d79a0c56dc9e.exe)
+
+running 1 test
+=== shaft: source volume 123344.079556 mm^3, faces 19, edges 31
+edge convexity: convex=7 concave=17 smooth=7
+  feature: FilletChain { estimated_radius_mm: 13.75, face_ids: [1, 2, 3, 4, 5, 6] }
+  feature: BaseExtrusionBlock { bbox_min: [-17.5, -17.5, 45.0], bbox_max: [17.5, 17.5, 200.0], height_mm: 155.0, face_ids: [7, 8, 16] }
+  feature: RectangularPocket { bbox_min: [-4.0, 8.5, 55.0], bbox_max: [4.0, 12.5, 95.0], depth_mm: 40.0, face_ids: [9, 11, 13, 14, 15] }
+--- DSL ---
+// Decompiled from STEP B-Rep via AETHER AAG Engine
+@param(group = "Base", min = 10mm, max = 500mm)
+param base_length = 35.000mm;
+@param(group = "Base", min = 10mm, max = 500mm)
+param base_width = 35.000mm;
+@param(group = "Base", min = 1mm, max = 200mm)
+param base_height = 155.000mm;
+@param(group = "Finishing", min = 0.2mm, max = 25mm)
+param edge_fillet_r_1 = 13.750mm;
+
+let pocket_tool_1 = extrude(width = 8.000mm, depth = 4.000mm, distance = 40.000mm, origin = [-4.000mm, 8.500mm, 55.000mm], normal = [0mm, 0mm, 1mm]);
+let shaft = box(dx = base_length, dy = base_width, dz = base_height)
+    |> fillet(target = edges(convex && axis_max(+Z)), radius = edge_fillet_r_1)
+    |> boolean_subtract(tool = pocket_tool_1)
+;
+--- end ---
+reconstructed 183092.389831 mm^3, error +48.440355% (would be lossy=true)
+
+=== bracket: source volume 545147.350300 mm^3, faces 21, edges 54
+edge convexity: convex=37 concave=9 smooth=8
+  feature: BaseExtrusionBlock { bbox_min: [0.0, 0.0, 0.0], bbox_max: [200.0, 150.0, 25.0], height_mm: 25.0, face_ids: [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] }
+  feature: CircularHolePattern { count: 4, pcd_mm: 222.0360331117453, hole_diameter_mm: 11.0, center: [100.00000000000006, 75.00000000000011, 10.000000000000002], axis: [-1.0, -8.238535137130597e-15, -0.0], depth_mm: 15.0 }
+  feature: ThroughHole { center: [55.00000000000006, 25.000000000000018, 12.500000000000012], axis: [-1.0, -2.4492935982947064e-16, -0.0], diameter_mm: 36.0, depth_mm: 25.0, face_id: 3 }
+  feature: ThroughHole { center: [149.99999999999997, 30.000000000000004, 7.500000000000002], axis: [-1.0, -2.4492935982947064e-16, -0.0], diameter_mm: 10.0, depth_mm: 15.0, face_id: 5 }
+  feature: ThroughHole { center: [55.00000000000006, 125.00000000000011, 12.500000000000016], axis: [-1.0, -2.4492935982947064e-16, -0.0], diameter_mm: 36.0, depth_mm: 25.0, face_id: 6 }
+  feature: ThroughHole { center: [149.99999999999997, 119.99999999999997, 7.5], axis: [-1.0, -2.4492935982947064e-16, -0.0], diameter_mm: 10.0, depth_mm: 15.0, face_id: 8 }
+  feature: RectangularPocket { bbox_min: [20.0, 54.99999999999999, 15.0], bbox_max: [80.0, 95.0, 25.0], depth_mm: 10.0, face_ids: [10, 14, 13, 21, 18] }
+--- DSL ---
+// Decompiled from STEP B-Rep via AETHER AAG Engine
+@param(group = "Base", min = 10mm, max = 500mm)
+param base_length = 200.000mm;
+@param(group = "Base", min = 10mm, max = 500mm)
+param base_width = 150.000mm;
+@param(group = "Base", min = 1mm, max = 200mm)
+param base_height = 25.000mm;
+@param(group = "Pattern", min = 10mm, max = 300mm)
+param pcd_diameter_1 = 222.036mm;
+@param(group = "Pattern", min = 1mm, max = 50mm)
+param hole_diam_1 = 11.000mm;
+@param(group = "Hole", min = 1mm, max = 100mm)
+param hole_diam_1 = 36.000mm;
+@param(group = "Hole", min = 1mm, max = 100mm)
+param hole_diam_2 = 10.000mm;
+@param(group = "Hole", min = 1mm, max = 100mm)
+param hole_diam_3 = 36.000mm;
+@param(group = "Hole", min = 1mm, max = 100mm)
+param hole_diam_4 = 10.000mm;
+
+let pocket_tool_1 = extrude(width = 60.000mm, depth = 40.000mm, distance = 10.000mm, origin = [20.000mm, 55.000mm, 15.000mm], normal = [0mm, 0mm, 1mm]);
+let bracket = box(dx = base_length, dy = base_width, dz = base_height)
+    |> pattern_circular(count = 4, pcd = pcd_diameter_1, hole_diam = hole_diam_1, center = [100.000mm, 75.000mm, 10.000mm], depth = 15.000mm)
+    |> drill_hole(center = [55.000mm, 25.000mm, 12.500mm], diameter = hole_diam_1, depth = 25.000mm)
+    |> drill_hole(center = [150.000mm, 30.000mm, 7.500mm], diameter = hole_diam_2, depth = 15.000mm)
+    |> drill_hole(center = [55.000mm, 125.000mm, 12.500mm], diameter = hole_diam_3, depth = 25.000mm)
+    |> drill_hole(center = [150.000mm, 120.000mm, 7.500mm], diameter = hole_diam_4, depth = 15.000mm)
+    |> boolean_subtract(tool = pocket_tool_1)
+;
+--- end ---
+reconstructed 694036.466879 mm^3, error +27.311720% (would be lossy=true)
+
+=== shaft_full: source volume 122734.516334 mm^3, faces 23, edges 37
+edge convexity: convex=9 concave=19 smooth=9
+  feature: FilletChain { estimated_radius_mm: 13.75, face_ids: [1, 2, 3, 4, 5, 6] }
+  feature: BaseExtrusionBlock { bbox_min: [-17.5, -17.5, 45.0], bbox_max: [17.5, 17.5, 200.0], height_mm: 155.0, face_ids: [9, 10, 19] }
+  feature: BlindHole { center: [4.042954810040649e-17, 6.064432215060974e-18, 196.5], axis: [-1.0, 2.4492935982947064e-16, -0.0], diameter_mm: 5.0, depth_mm: 7.0, face_ids: [7, 18] }
+  feature: BlindHole { center: [1.6007174021654152e-16, 4.081829375521809e-17, 6.499999999999995], axis: [-1.0, -2.9094646189298464e-15, -0.0], diameter_mm: 6.8, depth_mm: 13.0, face_ids: [8, 20] }
+  feature: RectangularPocket { bbox_min: [-4.0, 8.5, 55.0], bbox_max: [4.0, 12.5, 95.0], depth_mm: 40.0, face_ids: [11, 13, 15, 16, 17] }
+--- DSL ---
+// Decompiled from STEP B-Rep via AETHER AAG Engine
+@param(group = "Base", min = 10mm, max = 500mm)
+param base_length = 35.000mm;
+@param(group = "Base", min = 10mm, max = 500mm)
+param base_width = 35.000mm;
+@param(group = "Base", min = 1mm, max = 200mm)
+param base_height = 155.000mm;
+@param(group = "Finishing", min = 0.2mm, max = 25mm)
+param edge_fillet_r_1 = 13.750mm;
+@param(group = "Hole", min = 1mm, max = 100mm)
+param hole_diam_1 = 5.000mm;
+@param(group = "Hole", min = 1mm, max = 100mm)
+param hole_diam_2 = 6.800mm;
+
+let pocket_tool_1 = extrude(width = 8.000mm, depth = 4.000mm, distance = 40.000mm, origin = [-4.000mm, 8.500mm, 55.000mm], normal = [0mm, 0mm, 1mm]);
+let shaft_full = box(dx = base_length, dy = base_width, dz = base_height)
+    |> fillet(target = edges(convex && axis_max(+Z)), radius = edge_fillet_r_1)
+    |> drill_hole(center = [0.000mm, 0.000mm, 196.500mm], diameter = hole_diam_1, depth = 7.000mm)
+    |> drill_hole(center = [0.000mm, 0.000mm, 6.500mm], diameter = hole_diam_2, depth = 13.000mm)
+    |> boolean_subtract(tool = pocket_tool_1)
+;
+--- end ---
+reconstructed 182974.844974 mm^3, error +49.081815% (would be lossy=true)
+
+test diagnose_merged_tree ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.92s
+

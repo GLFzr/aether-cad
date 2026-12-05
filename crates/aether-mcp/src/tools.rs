@@ -6,9 +6,7 @@ use aether_contracts::{
     MassPropertyAccuracy, SemanticPredicateContract, SemanticSelectorContract, SolidMetricsContract,
     SpatialAnchorContract, TessellatedSolidContract, TopologyDomain, DEFAULT_MATERIAL_DENSITY_KG_M3,
 };
-use aether_decompiler::aag::AttributedAdjacencyGraph;
-use aether_decompiler::codegen::generate_aether_dsl;
-use aether_decompiler::recognizer::FeatureRecognizer;
+use aether_decompiler::honesty::{decompile_snapshot_verified, DecompileError};
 // The analytic-only export/analysis helpers below consume the concrete `BRepSolid`. They exist
 // only in the default build: the OCCT-mode workspace kernel (`AutoKernel`) exposes geometry
 // exclusively through `GeometryKernelTrait` and deliberately keeps both backend handle tables
@@ -741,20 +739,32 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
             };
             let requested = requested as usize;
             let last = state.snapshots.len() - 1;
-            let active = requested.min(last);
-            state.active_step_index = active;
-            let feature = state.snapshots[active].feature_name.clone();
+            // S07: an out-of-range step index used to be silently clamped to the last step
+            // (`requested.min(last)`); it must be an explicit error that reports both the
+            // requested index and the supported range.
+            if requested > last {
+                return Ok(tool_unsupported(
+                    name,
+                    format!(
+                        "step_index {requested} is out of range: the timeline has {} step(s), so the valid range is 0..={last}",
+                        state.snapshots.len()
+                    ),
+                    format!("pass step_index between 0 and {last} (the last constructive step)"),
+                ));
+            }
+            state.active_step_index = requested;
+            let feature = state.snapshots[requested].feature_name.clone();
             Ok(tool_ok(
                 name,
                 SOURCE_WORKSPACE,
                 json!({
                     "requested_step_index": requested,
-                    "active_step_index": active,
-                    "clamped": active != requested,
+                    "active_step_index": requested,
+                    "clamped": false,
                     "step_count": state.snapshots.len(),
                     "feature_name": feature,
                 }),
-                Some(format!("Active constructive step = {} ('{}').", active, feature)),
+                Some(format!("Active constructive step = {} ('{}').", requested, feature)),
             ))
         }
         // ------------------------------------------------------------------
@@ -1879,23 +1889,88 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 ));
             };
             let part_name = args["part_name"].as_str().unwrap_or("DecompiledPart");
-            let mut aag = AttributedAdjacencyGraph::from_contracts(&snap.faces, &snap.edges);
-            let features = FeatureRecognizer::recognize_features(&mut aag);
-            let dsl = generate_aether_dsl(part_name, &features);
+            // Honest decompilation: the emitted DSL is re-evaluated and its volume compared with the
+            // source snapshot. A private kernel/evaluator pair is used so verification solids never
+            // leak into the workspace state. `decompile_snapshot_verified` refuses (instead of
+            // reporting success) when the DSL cannot be re-evaluated or when generated parameter
+            // names collide, because the evaluator would silently keep only the last declaration.
+            let verify_kernel = WorkspaceKernel::new();
+            let mut verify_evaluator = IncrementalDagEvaluator::new();
+            let verified = decompile_snapshot_verified(part_name, &snap, |dsl| {
+                let ast = parse_aether_module(dsl).map_err(|diagnostic| diagnostic.to_string())?;
+                let report = verify_evaluator.evaluate(&ast, &verify_kernel)?;
+                report
+                    .snapshots
+                    .last()
+                    .map(|snapshot| snapshot.volume_after_mm3)
+                    .ok_or_else(|| "decompiled DSL evaluated to no solid".to_string())
+            });
+            let report = match verified {
+                Ok(report) => report,
+                Err(DecompileError::DuplicateParameter {
+                    name: parameter,
+                    occurrences,
+                }) => {
+                    return Ok(tool_unsupported(
+                        name,
+                        format!(
+                            "the recognised features cannot be emitted as a sound .aether module: parameter \
+                             `{parameter}` would be declared {occurrences} times and the evaluator silently keeps \
+                             only the last declaration, so the decompiled part would rebuild a different solid"
+                        ),
+                        "this part does not decompile without loss on the parameter-name axis; model it directly \
+                         in .aether, or decompile a part whose duplicate feature families do not collide",
+                    ));
+                }
+                Err(DecompileError::Unverifiable { reason }) => {
+                    return Ok(tool_unsupported(
+                        name,
+                        format!(
+                            "the emitted DSL could not be re-evaluated, so the round-trip volume error cannot be \
+                             measured: {reason}"
+                        ),
+                        "no lossy/exact verdict is reported for a reconstruction that could not run; treat the \
+                         decompiled DSL as unverified",
+                    ));
+                }
+            };
+            let lossy = report.lossy;
+            let degraded_reason = lossy.then(|| {
+                format!(
+                    "the decompiled DSL rebuilds a solid with a {:+.4}% volume error ({:+.3} mm^3), above the {}% \
+                     lossy threshold",
+                    report.volume_error_percent, report.volume_error_mm3, report.threshold_percent
+                )
+            });
             Ok(tool_ok(
                 name,
                 SOURCE_KERNEL,
                 json!({
-                    "dsl": dsl,
-                    "recognized_feature_count": features.len(),
+                    "dsl": report.dsl,
+                    "recognized_feature_count": report.feature_count,
                     "source_step_index": snap.step_index,
                     "source_face_count": snap.faces.len(),
                     "source_edge_count": snap.edges.len(),
                     "part_name": part_name,
+                    "parameters": report.parameters,
+                    "lossy": report.lossy,
+                    "degraded": report.lossy,
+                    "degraded_reason": degraded_reason,
+                    "volume_error_mm3": report.volume_error_mm3,
+                    "volume_error_percent": report.volume_error_percent,
+                    "absolute_volume_error_percent": report.absolute_volume_error_percent,
+                    "source_volume_mm3": report.source_volume_mm3,
+                    "reconstructed_volume_mm3": report.reconstructed_volume_mm3,
+                    "lossy_threshold_percent": report.threshold_percent,
                 }),
                 Some(format!(
-                    "Recognised {} feature(s) from the active B-Rep snapshot and emitted .aether DSL.",
-                    features.len()
+                    "Recognised {} feature(s) from the active B-Rep snapshot and emitted .aether DSL; re-evaluated \
+                     round trip: {:.3} mm^3 vs {:.3} mm^3 source ({:+.4}% volume error, lossy: {}).",
+                    report.feature_count,
+                    report.reconstructed_volume_mm3,
+                    report.source_volume_mm3,
+                    report.volume_error_percent,
+                    report.lossy
                 )),
             ))
         }
@@ -2033,9 +2108,22 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
 
             let stp_bytes = stp_content.len();
             let igs_bytes = igs_content.as_str().map(str::len).unwrap_or(0);
+            // Contract D17 (WP0.3): report the schema the exported bytes **really declare**, measured
+            // from `FILE_SCHEMA`, instead of echoing the requested flavour. `ap242` above is only a
+            // request; on a handle owned by OCCT the trait channel writes AP214 even though
+            // `use_ap242` was true (register D01), so the honest answer has to be read back from the
+            // file. `step_file_schema` never guesses and never defaults: an absent declaration
+            // becomes `schema: null` plus a machine-readable `schema_error`.
+            let (stp_schema, stp_schema_error) = match aether_contracts::step_file_schema(stp_content.as_bytes()) {
+                Ok(schema) => (Value::String(schema.as_str().to_string()), Value::Null),
+                Err(error) => (Value::Null, json!(error.to_string())),
+            };
             let payload = json!({
                 "part_name": part_name,
                 "ap242": use_ap242,
+                "schema": stp_schema,
+                "schema_error": stp_schema_error,
+                "schema_source": "bundle.stp FILE_SCHEMA (contract D17)",
                 "solid": view.name,
                 "bundle": {
                     "stp": stp_content,
@@ -2211,6 +2299,56 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Contract D01/D17 (WP0.3): the manufacturing bundle must carry the schema its STEP bytes
+    /// really declare — not the requested flavour. `ap242` is the request; `schema` is the measured
+    /// answer, and it has to equal the file's `FILE_SCHEMA`. A hard-coded "AP242" string would pass
+    /// the equality only while the writer also declares AP242, which is the invariant pinned here.
+    #[test]
+    fn bundle_reports_the_schema_its_step_bytes_declare() {
+        let mut state = McpWorkspaceState::default();
+        let applied = dispatch_mcp_tool(
+            &mut state,
+            "aether_apply_code_patch",
+            &json!({ "source_code": "let r = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm);" }),
+        )
+        .expect("aether_apply_code_patch must dispatch");
+        assert_eq!(applied["supported"], true, "{}", applied);
+
+        let result = dispatch_mcp_tool(
+            &mut state,
+            "aether_export_manufacturing_bundle",
+            &json!({ "part_name": "Wp03Probe" }),
+        )
+        .expect("aether_export_manufacturing_bundle must dispatch");
+        assert_eq!(result["supported"], true, "{}", result);
+
+        let stp = result["bundle"]["stp"].as_str().expect("STEP text");
+        let declared =
+            aether_contracts::step_file_schema(stp.as_bytes()).expect("the exported STEP must declare FILE_SCHEMA");
+        assert_eq!(
+            declared,
+            aether_contracts::StepSchema::Ap242,
+            "both AETHER-CAD export paths must declare AP242 (register D01); bytes start: {}",
+            &stp[..stp.len().min(160)]
+        );
+        assert_eq!(
+            result["schema"].as_str(),
+            Some(declared.as_str()),
+            "the bundle must report the *measured* schema, not the requested flag: {result}"
+        );
+        assert_eq!(
+            result["ap242"], true,
+            "the requested-flavour flag keeps its old meaning"
+        );
+        assert!(
+            result["schema_source"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("FILE_SCHEMA"),
+            "the payload must say where the schema came from: {result}"
+        );
+    }
 
     #[test]
     fn joint_kind_parser_accepts_aliases_and_rejects_garbage() {

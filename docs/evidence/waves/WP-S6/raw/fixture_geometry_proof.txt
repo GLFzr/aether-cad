@@ -1,0 +1,48 @@
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S6\crates\aether-lang)
+warning: unused import: `aether_contracts::GeometryKernelTrait`
+  --> crates\aether-lang\tests\wp_s6_fixture_geometry_proof.rs:20:5
+   |
+20 | use aether_contracts::GeometryKernelTrait;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aether-lang` (test "wp_s6_fixture_geometry_proof") generated 1 warning (run `cargo fix --test "wp_s6_fixture_geometry_proof" -p aether-lang` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.70s
+     Running tests\wp_s6_fixture_geometry_proof.rs (G:/newcad/target/wt/WP-S6\debug\deps\wp_s6_fixture_geometry_proof-dde7e24c933bd246.exe)
+
+running 1 test
+FIXTURE gbx45_shaft.aether
+  OLD: snapshots=9 volume_bits=0x412248300a33f7ae bbox_min_bits=[13854479828675198976, 13854479828675198976, 0] bbox_max_bits=[4631107791820423168, 4631107791820423168, 4639129828656676864] watertight=true faces=11 edges=15 repr=0x6016067565b3d89d
+  NEW: snapshots=9 volume_bits=0x412248300a33f7ae bbox_min_bits=[13854479828675198976, 13854479828675198976, 0] bbox_max_bits=[4631107791820423168, 4631107791820423168, 4639129828656676864] watertight=true faces=11 edges=15 repr=0x6016067565b3d89d
+  DECLARATION EDIT RESULT: IDENTICAL (volumes+bbox+watertight+face/edge+representation, bit-for-bit)
+  STRICT DEFAULT-BUILD EVAL: Ok (9 snapshots)
+Watertight warning on 'fillet': tri_boundary=12, tri_non_manifold=0, tri_misoriented=0, poly_boundary=12, poly_non_manifold=0, signed_vol=52533.96, 41 faces, 4091 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'fillet': tri_boundary=12, tri_non_manifold=0, tri_misoriented=0, poly_boundary=12, poly_non_manifold=0, signed_vol=52533.96, 41 faces, 4091 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+FIXTURE htc180_asm_inj2.aether
+  OLD: snapshots=55 volume_bits=0x0000000000000000 bbox_min_bits=[0, 0, 0] bbox_max_bits=[0, 0, 0] watertight=false faces=0 edges=0 repr=0x01aad93a4112c414
+  NEW: snapshots=55 volume_bits=0x0000000000000000 bbox_min_bits=[0, 0, 0] bbox_max_bits=[0, 0, 0] watertight=false faces=0 edges=0 repr=0x01aad93a4112c414
+  DECLARATION EDIT RESULT: IDENTICAL (volumes+bbox+watertight+face/edge+representation, bit-for-bit)
+Watertight warning on 'fillet': tri_boundary=12, tri_non_manifold=0, tri_misoriented=0, poly_boundary=12, poly_non_manifold=0, signed_vol=52533.96, 41 faces, 4091 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+  STRICT DEFAULT-BUILD EVAL: Ok (55 snapshots)
+FIXTURE htc180_base_gw3.aether
+  OLD: snapshots=30 volume_bits=0x40f7621409abcbc4 bbox_min_bits=[0, 0, 0] bbox_max_bits=[4640537203540230144, 4637440978796412928, 4629137466983448576] watertight=true faces=42 edges=2530 repr=0xce62421fe171bf00
+  NEW: snapshots=30 volume_bits=0x40f7621409abcbc4 bbox_min_bits=[0, 0, 0] bbox_max_bits=[4640537203540230144, 4637440978796412928, 4629137466983448576] watertight=true faces=42 edges=2530 repr=0xce62421fe171bf00
+  DECLARATION EDIT RESULT: IDENTICAL (volumes+bbox+watertight+face/edge+representation, bit-for-bit)
+  STRICT DEFAULT-BUILD EVAL: Ok (30 snapshots)
+FIXTURE p_inter_asm_simple.aether
+  OLD: snapshots=42 volume_bits=0x409c9c4d013a9087 bbox_min_bits=[4607182418800017342, 4607182418800017408, 4628461927039343001] bbox_max_bits=[4640502019168141313, 4637370610052235264, 4629137466983448576] watertight=true faces=19 edges=783 repr=0xade4ce035a03e69d
+  NEW: snapshots=42 volume_bits=0x409c9c4d013a9087 bbox_min_bits=[4607182418800017342, 4607182418800017408, 4628461927039343001] bbox_max_bits=[4640502019168141313, 4637370610052235264, 4629137466983448576] watertight=true faces=19 edges=783 repr=0xade4ce035a03e69d
+  DECLARATION EDIT RESULT: IDENTICAL (volumes+bbox+watertight+face/edge+representation, bit-for-bit)
+  STRICT DEFAULT-BUILD EVAL: Ok (42 snapshots)
+test fixture_declaration_edit_preserves_geometry_bit_for_bit ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 29.66s
+
+EXIT=0

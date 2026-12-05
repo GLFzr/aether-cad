@@ -1,0 +1,22 @@
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-S6\crates\aether-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.80s
+     Running unittests src\lib.rs (G:/newcad/target/wt/WP-S6\debug\deps\aether_mcp-1670224ee8edcc48.exe)
+
+running 1 test
+test server::tests::rollback_out_of_range_is_error ... FAILED
+
+failures:
+
+---- server::tests::rollback_out_of_range_is_error stdout ----
+
+thread 'server::tests::rollback_out_of_range_is_error' (14856) panicked at crates\aether-mcp\src\server.rs:839:9:
+an out-of-range rollback must be an explicit error, got: {"active_step_index":1,"clamped":true,"content":[{"text":"Active constructive step = 1 ('drill_hole').","type":"text"}],"feature_name":"drill_hole","requested_step_index":9999,"source":"workspace","status":"ok","step_count":2,"supported":true,"tool":"aether_rollback_to_feature"}
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    server::tests::rollback_out_of_range_is_error
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 28 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p aether-mcp --lib`

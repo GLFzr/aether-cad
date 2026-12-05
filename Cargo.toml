@@ -33,6 +33,13 @@ wgpu = "30"
 base64 = "0.22"
 crc32fast = "1.4"
 
+# WP0.3 (register D01): the OCCT-backed STEP writer must declare the same schema as the analytic
+# one. Upstream cadrum 0.9.2 hard-codes OCCT's default AP214IS; `vendor/cadrum` is the same release
+# with one patch — the STEP writer asks DESTEP_Parameters for `AP242DIS`. The patch is pinned by
+# exact version below and carries its own comment next to the edited call.
+[patch.crates-io]
+cadrum = { path = "vendor/cadrum" }
+
 # >>> T9.3-PROFILE-BEGIN
 
 # ---------------------------------------------------------------------------

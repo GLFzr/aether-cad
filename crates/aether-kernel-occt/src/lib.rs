@@ -43,6 +43,12 @@
 
 #[cfg(feature = "occt")]
 pub mod boolean;
+/// Request-level wall-clock budget and partial-result ledger (R02/R03).
+///
+/// Deliberately independent of `cadrum`: this module compiles with and without the `occt` feature,
+/// and `aether-kernel`'s `AutoKernel` reuses the exact same types for the product handle
+/// namespace.
+pub mod budget;
 #[cfg(feature = "occt")]
 pub mod features;
 #[cfg(feature = "occt")]
@@ -66,6 +72,10 @@ use std::marker::PhantomData;
 use std::sync::atomic::{AtomicU64, Ordering};
 #[cfg(feature = "occt")]
 use std::sync::{Mutex, MutexGuard, PoisonError};
+#[cfg(feature = "occt")]
+use std::time::Instant;
+
+use crate::budget::BudgetedRequest;
 
 use aether_contracts::{
     ConstructiveOpKind, ConstructiveStepSnapshot, EdgeMetadataContract, FaceMetadataContract, GeometryKernelTrait,
@@ -199,6 +209,113 @@ impl OcctKernel {
     pub(crate) fn put_back(&self, handle: u64, solid: Solid) {
         self.table().insert(handle, solid);
     }
+
+    // ---- handle lifecycle (R04) -------------------------------------------
+
+    /// Number of live solids in the handle table.
+    ///
+    /// A diagnostic accessor only (contract D10 keeps the tables private to the kernel layer):
+    /// the OCCT feature tests use it to pin **R04** — a bridge intermediate must not survive the
+    /// operation that created it, so after `n` OCCT-first features on an analytic base the table
+    /// may hold at most the `n` results, never the `n` bridged inputs as well.
+    pub fn handle_count(&self) -> usize {
+        self.table().len()
+    }
+
+    /// Releases the solid behind `handle` (R04) and reports whether it existed.
+    ///
+    /// This is the only way to free a `cadrum::Solid` before the whole kernel is dropped. The
+    /// returned `bool` keeps the call idempotent-friendly for RAII guards: dropping such a guard
+    /// twice (or releasing an already-released handle) is a no-op, never an error.
+    ///
+    /// Safety of the remaining handles: OCCT `TopoDS_Shape` values are reference-counted handles,
+    /// so a result shape keeps every sub-shape it references alive on its own; dropping the input
+    /// solid only decrements those counts. `AutoKernel` relies on exactly that when it releases a
+    /// bridge intermediate right after the feature call.
+    pub fn release_handle(&self, handle: u64) -> bool {
+        // The `Solid` is dropped when the `MutexGuard` (and the temporary `Option<Solid>`) go out
+        // of scope; the OCCT destructor runs refcount decrements, not a global teardown.
+        let removed = self.table().remove(&handle);
+        removed.is_some()
+    }
+
+    // ---- request budget (R03) ---------------------------------------------
+
+    /// Starts a request under `budget` (R03).
+    ///
+    /// The returned [`BudgetedRequest`] only orchestrates steps and records completed handles; the
+    /// OCCT operations themselves become deadline-aware through the `*_with_deadline` methods
+    /// below.
+    pub fn request(&self, budget: crate::budget::RequestBudget) -> BudgetedRequest {
+        BudgetedRequest::new(budget)
+    }
+
+    // ---- deadline-aware operations (R03) ----------------------------------
+
+    /// [`GeometryKernelTrait::apply_fillet`] with a request wall-clock `deadline`.
+    ///
+    /// The deadline is checked before the selector runs and again immediately before
+    /// `BRepFilletAPI_MakeFillet`; a long request therefore abandons the feature instead of
+    /// running it past its budget.
+    pub fn apply_fillet_with_deadline(
+        &self,
+        base_handle: u64,
+        selector: &SemanticSelectorContract,
+        radius_mm: f64,
+        _feature_tag: &str,
+        deadline: Option<Instant>,
+    ) -> Result<(u64, Option<SelfHealingWarningContract>), String> {
+        features::apply_fillet(self, base_handle, selector, radius_mm, deadline)
+    }
+
+    /// [`GeometryKernelTrait::apply_chamfer`] with a request wall-clock `deadline` (R03).
+    pub fn apply_chamfer_with_deadline(
+        &self,
+        base_handle: u64,
+        selector: &SemanticSelectorContract,
+        distance_mm: f64,
+        _feature_tag: &str,
+        deadline: Option<Instant>,
+    ) -> Result<u64, String> {
+        features::apply_chamfer(self, base_handle, selector, distance_mm, deadline)
+    }
+
+    /// [`GeometryKernelTrait::apply_shell`] with a request wall-clock `deadline` (R03).
+    pub fn apply_shell_with_deadline(
+        &self,
+        base_handle: u64,
+        open_faces: &SemanticSelectorContract,
+        thickness_mm: f64,
+        _feature_tag: &str,
+        deadline: Option<Instant>,
+    ) -> Result<u64, String> {
+        features::apply_shell(self, base_handle, open_faces, thickness_mm, deadline)
+    }
+
+    /// [`GeometryKernelTrait::boolean_op`] with a request wall-clock `deadline` (R03).
+    pub fn boolean_op_with_deadline(
+        &self,
+        base_handle: u64,
+        tool_handle: u64,
+        op: ConstructiveOpKind,
+        _feature_tag: &str,
+        deadline: Option<Instant>,
+    ) -> Result<u64, String> {
+        boolean::boolean_op(self, base_handle, tool_handle, op, deadline)
+    }
+
+    /// [`GeometryKernelTrait::read_step`] with a request wall-clock `deadline` (R03).
+    ///
+    /// The one-way analytic → OCCT bridge is `write_step` + `read_step`; both are deadline-aware so
+    /// a request that already spent its budget does not pay for the bridge before failing.
+    pub fn read_step_with_deadline(&self, bytes: &[u8], deadline: Option<Instant>) -> Result<u64, String> {
+        io::read_step_with_deadline(self, bytes, deadline)
+    }
+
+    /// [`GeometryKernelTrait::write_step`] with a request wall-clock `deadline` (R03).
+    pub fn write_step_with_deadline(&self, handle: u64, deadline: Option<Instant>) -> Result<Vec<u8>, String> {
+        io::write_step_with_deadline(self, handle, deadline)
+    }
 }
 
 #[cfg(not(feature = "occt"))]
@@ -207,6 +324,15 @@ impl OcctKernel {
     /// `Err("built without occt feature")` (see the crate-level feature-gate notes).
     pub fn new() -> Self {
         Self { _marker: PhantomData }
+    }
+
+    /// Starts a request under `budget`.
+    ///
+    /// The budget ledger itself does not depend on `cadrum`, so it stays available in the shell
+    /// build; only the OCCT operations that would honour a deadline return the explicit
+    /// `"built without occt feature"` error.
+    pub fn request(&self, budget: crate::budget::RequestBudget) -> BudgetedRequest {
+        BudgetedRequest::new(budget)
     }
 }
 
@@ -263,7 +389,7 @@ impl GeometryKernelTrait for OcctKernel {
         _op: ConstructiveOpKind,
         _feature_tag: &str,
     ) -> Result<u64, String> {
-        boolean::boolean_op(self, _base_handle, _tool_handle, _op)
+        boolean::boolean_op(self, _base_handle, _tool_handle, _op, None)
     }
 
     fn write_step(&self, h: u64) -> Result<Vec<u8>, String> {
@@ -283,7 +409,7 @@ impl GeometryKernelTrait for OcctKernel {
         radius_mm: f64,
         _feature_tag: &str,
     ) -> Result<(u64, Option<SelfHealingWarningContract>), String> {
-        features::apply_fillet(self, base_handle, selector, radius_mm)
+        features::apply_fillet(self, base_handle, selector, radius_mm, None)
     }
 
     fn apply_chamfer(
@@ -293,7 +419,7 @@ impl GeometryKernelTrait for OcctKernel {
         distance_mm: f64,
         _feature_tag: &str,
     ) -> Result<u64, String> {
-        features::apply_chamfer(self, base_handle, selector, distance_mm)
+        features::apply_chamfer(self, base_handle, selector, distance_mm, None)
     }
 
     fn apply_shell(
@@ -303,7 +429,7 @@ impl GeometryKernelTrait for OcctKernel {
         thickness_mm: f64,
         _feature_tag: &str,
     ) -> Result<u64, String> {
-        features::apply_shell(self, base_handle, open_faces, thickness_mm)
+        features::apply_shell(self, base_handle, open_faces, thickness_mm, None)
     }
 
     // ---- Pending: T4 (semantic selector) -----------------------------------

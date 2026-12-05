@@ -29,9 +29,12 @@
 //! * **New handle per feature.** The base handle stays valid and unchanged; the result is stored
 //!   under a fresh id (`insert_new`), matching the analytic kernel's "produce a new version" shape.
 
+use std::time::Instant;
+
 use aether_contracts::{EdgeConvexityTag, SelfHealingWarningContract, SemanticSelectorContract, TopologyDomain};
 use cadrum::{DVec3, Edge, Face, Solid};
 
+use crate::budget::check_deadline;
 use crate::selector;
 use crate::topology::FaceIndex;
 use crate::OcctKernel;
@@ -64,10 +67,13 @@ pub(crate) fn apply_fillet(
     base_handle: u64,
     selector: &SemanticSelectorContract,
     radius_mm: f64,
+    deadline: Option<Instant>,
 ) -> Result<(u64, Option<SelfHealingWarningContract>), String> {
     if !radius_mm.is_finite() || radius_mm <= 0.0 {
         return Err(format!("apply_fillet: radius must be finite and > 0, got {radius_mm}"));
     }
+    // R03: do not start a feature whose request budget has already run out.
+    check_deadline(deadline, "apply_fillet", "the input checks and selector resolution")?;
     let (input_volume, input_bbox, input_watertight, all_convex, filleted) = kernel.with_solid(
         base_handle,
         |solid| -> Result<(f64, [DVec3; 2], bool, bool, Solid), String> {
@@ -88,6 +94,9 @@ pub(crate) fn apply_fillet(
                     edges.len()
                 ));
             }
+            // R03: the rolling-ball call is the expensive stage; refuse it when the request
+            // budget ran out while the selector was being resolved.
+            check_deadline(deadline, "apply_fillet", "the rolling-ball fillet")?;
             let filleted = solid
                 .fillet_edges(radius_mm, edges)
                 .map_err(|error| error.to_string())?;
@@ -115,12 +124,15 @@ pub(crate) fn apply_chamfer(
     base_handle: u64,
     selector: &SemanticSelectorContract,
     distance_mm: f64,
+    deadline: Option<Instant>,
 ) -> Result<u64, String> {
     if !distance_mm.is_finite() || distance_mm <= 0.0 {
         return Err(format!(
             "apply_chamfer: distance must be finite and > 0, got {distance_mm}"
         ));
     }
+    // R03: do not start a feature whose request budget has already run out.
+    check_deadline(deadline, "apply_chamfer", "the input checks and selector resolution")?;
     let (input_volume, input_bbox, input_watertight, all_convex, chamfered) = kernel.with_solid(
         base_handle,
         |solid| -> Result<(f64, [DVec3; 2], bool, bool, Solid), String> {
@@ -139,6 +151,9 @@ pub(crate) fn apply_chamfer(
                     edges.len()
                 ));
             }
+            // R03: the edge-blend call is the expensive stage; refuse it when the request budget
+            // ran out while the selector was being resolved.
+            check_deadline(deadline, "apply_chamfer", "the chamfer")?;
             let chamfered = solid
                 .chamfer_edges(distance_mm, edges)
                 .map_err(|error| error.to_string())?;
@@ -259,12 +274,15 @@ pub(crate) fn apply_shell(
     base_handle: u64,
     open_faces: &SemanticSelectorContract,
     thickness_mm: f64,
+    deadline: Option<Instant>,
 ) -> Result<u64, String> {
     if !thickness_mm.is_finite() || thickness_mm == 0.0 {
         return Err(format!(
             "apply_shell: thickness must be finite and non-zero, got {thickness_mm}"
         ));
     }
+    // R03: do not start a feature whose request budget has already run out.
+    check_deadline(deadline, "apply_shell", "the input checks and face selection")?;
     // Contract D4.1: the project only ever wants an inward shell, and OCCT grows the body outward
     // for a positive thickness, so the sign is forced instead of trusting the caller.
     let signed_thickness = -thickness_mm.abs();
@@ -295,6 +313,8 @@ pub(crate) fn apply_shell(
                 };
                 open_axis[axis] = true;
             }
+            // R03: the offset call is the expensive stage.
+            check_deadline(deadline, "apply_shell", "the inward shell")?;
             let shelled = shell_core(solid, &open, signed_thickness).map_err(|error| error.to_string())?;
             Ok((input_volume, input_bbox, open_axis, shelled))
         },

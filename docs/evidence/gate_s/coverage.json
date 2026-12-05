@@ -1,0 +1,490 @@
+{
+ "denominator": {
+  "register_total": 72,
+  "open_registers": 63,
+  "fixed_in_15A_excluded": 9,
+  "rule": "M1 denominator = every register.json row with status_now == 'open'; each must be referenced by >= 1 Gate-S case (fixed_in_15A excluded)"
+ },
+ "open_register_total": 63,
+ "covered_open": 63,
+ "uncovered_open": 0,
+ "coverage_ratio_open": 1.0,
+ "covered_open_ids": [
+  "S01",
+  "S02",
+  "S03",
+  "S04",
+  "S05",
+  "S06",
+  "S07",
+  "S08",
+  "S09",
+  "S10",
+  "S11",
+  "S12",
+  "S13",
+  "S14",
+  "S15",
+  "S16",
+  "A01",
+  "A02",
+  "A03",
+  "A04",
+  "A05",
+  "A06",
+  "A07",
+  "A08",
+  "A09",
+  "A10",
+  "A11",
+  "M01",
+  "M02",
+  "M03",
+  "M04",
+  "M05",
+  "M06",
+  "M07",
+  "M08",
+  "M09",
+  "M10",
+  "M11",
+  "M12",
+  "M13",
+  "M14",
+  "M15",
+  "M16",
+  "M17",
+  "M18",
+  "M19",
+  "M20",
+  "M21",
+  "M22",
+  "M23",
+  "M24",
+  "M25",
+  "M26",
+  "M27",
+  "R01",
+  "R02",
+  "R03",
+  "R04",
+  "R05",
+  "D01",
+  "D02",
+  "D03",
+  "D04"
+ ],
+ "uncovered": [],
+ "fixed_in_15A_referenced": [],
+ "fixed_in_15A_total": 9,
+ "unknown_register_refs": [],
+ "mode_aware_coverage": {
+  "note": "v2 (REVIEW §④-8): the aggregate 63/63 above is *reference* coverage only. Fast mode can only execute cases whose mode is 'fast'; this block reports how many open registers are referenced by at least one fast case, so id-only coverage of full-only cases cannot be mistaken for fast executable coverage.",
+  "covered_open_fast": 62,
+  "covered_open_full": 15,
+  "open_registers_full_only": [
+   "M22"
+  ],
+  "fast_referencing_cases": {
+   "A01": [
+    "A-S4-default",
+    "A-S4b-default",
+    "A-S4-occt",
+    "A-S4b-occt",
+    "B-C-draft-angle"
+   ],
+   "A02": [
+    "C-AUDIT-E3-box-hole-exact",
+    "C-AUDIT-E45-dfm-false-positive"
+   ],
+   "A03": [
+    "A-S2-default",
+    "A-S2b-default",
+    "A-S3-default",
+    "A-S3b-default",
+    "A-S2-occt",
+    "A-S2b-occt",
+    "A-S3-occt",
+    "A-S3b-occt",
+    "C-AUDIT-A03-chamfer-upper-bound"
+   ],
+   "A04": [
+    "A-S6-default",
+    "A-S6b-default",
+    "A-S7-default",
+    "A-S6-occt",
+    "A-S6b-occt",
+    "A-S7-occt",
+    "A-S16f-default",
+    "A-S16f-occt"
+   ],
+   "A05": [
+    "A-S10c-default",
+    "A-S10d-default",
+    "A-S10c-occt",
+    "A-S10d-occt",
+    "C-AUDIT-A05-tangent-union"
+   ],
+   "A06": [
+    "A-S6b-default",
+    "A-S7b-default",
+    "A-S6b-occt",
+    "A-S7b-occt",
+    "C-AUDIT-A06-loft-stl"
+   ],
+   "A07": [
+    "C-AUDIT-E2-cylinder-edges"
+   ],
+   "A08": [
+    "B-G-import",
+    "C-AUDIT-A08-step-import"
+   ],
+   "A09": [
+    "C-AUDIT-A09-decompile"
+   ],
+   "A10": [
+    "C-AUDIT-E3-box-hole-exact"
+   ],
+   "A11": [
+    "C-AUDIT-A11-hlr-xhole",
+    "C-AUDIT-M06-drawing-fast"
+   ],
+   "D01": [
+    "A-S6-occt",
+    "A-S6b-occt",
+    "A-S16f-occt"
+   ],
+   "D02": [
+    "C-AUDIT-D02-errata"
+   ],
+   "D03": [
+    "C-AUDIT-D03-readme"
+   ],
+   "D04": [
+    "C-AUDIT-D04-partname-fast"
+   ],
+   "M01": [
+    "C-AUDIT-M01-mate"
+   ],
+   "M02": [
+    "B-H-bom"
+   ],
+   "M03": [
+    "B-F-min-distance"
+   ],
+   "M04": [
+    "B-G-import",
+    "C-AUDIT-A08-step-import"
+   ],
+   "M05": [
+    "B-G-import",
+    "C-AUDIT-A08-step-import"
+   ],
+   "M06": [
+    "C-AUDIT-M06-drawing-fast"
+   ],
+   "M07": [
+    "B-H-mass",
+    "B-H-inertia"
+   ],
+   "M08": [
+    "C-AUDIT-M08-tnp"
+   ],
+   "M09": [
+    "C-AUDIT-M09-pmi-fast"
+   ],
+   "M10": [
+    "C-AUDIT-M10-design-table"
+   ],
+   "M11": [
+    "A-S7c-default",
+    "A-S7c-occt",
+    "C-SILENT-unknown_op",
+    "C-AUDIT-S10-route"
+   ],
+   "M12": [
+    "A-S8c-default",
+    "A-S8c-occt",
+    "C-AUDIT-M12-surface"
+   ],
+   "M13": [
+    "A-S5-default",
+    "A-S5-occt",
+    "B-J-dxf-empty",
+    "C-AUDIT-S10-unfold"
+   ],
+   "M14": [
+    "A-S8-default",
+    "A-S8-occt",
+    "C-AUDIT-M14-gear"
+   ],
+   "M15": [
+    "C-AUDIT-M15-fea"
+   ],
+   "M16": [
+    "C-AUDIT-M16-mechanism"
+   ],
+   "M17": [
+    "B-J-occt-iges"
+   ],
+   "M18": [
+    "C-AUDIT-M18-default-build"
+   ],
+   "M19": [
+    "C-AUDIT-M19-frontend"
+   ],
+   "M20": [
+    "A-S16a-default",
+    "A-S16a-occt",
+    "A-S16e-default",
+    "A-S16e-occt"
+   ],
+   "M21": [
+    "A-S1-default",
+    "A-S1b-default",
+    "A-S9-default",
+    "A-S9b-default",
+    "A-S9c-default",
+    "A-S1-occt",
+    "A-S1b-occt",
+    "A-S9-occt",
+    "A-S9b-occt",
+    "A-S9c-occt",
+    "C-AUDIT-E1-box-exact",
+    "C-AUDIT-M21-nist"
+   ],
+   "M23": [
+    "C-AUDIT-M23-linux"
+   ],
+   "M24": [
+    "C-AUDIT-E45-dfm-false-positive"
+   ],
+   "M25": [
+    "B-J-standard-parts"
+   ],
+   "M26": [
+    "S1-export-igs-empty",
+    "C-LEAD-2-fillet-default-igs"
+   ],
+   "M27": [
+    "B-G-import",
+    "C-AUDIT-A08-step-import"
+   ],
+   "R01": [
+    "A-S2-occt",
+    "A-S3-occt",
+    "A-S10c-occt",
+    "C-AUDIT-R01-occt-bracket"
+   ],
+   "R02": [
+    "A-S2-occt",
+    "A-S3-occt",
+    "A-S10c-occt",
+    "C-AUDIT-R01-occt-bracket"
+   ],
+   "R03": [
+    "C-AUDIT-R03-huge-source"
+   ],
+   "R04": [
+    "C-AUDIT-R04-handle-growth"
+   ],
+   "R05": [
+    "A-S2-occt",
+    "A-S3-occt",
+    "A-S10c-occt",
+    "C-AUDIT-R01-occt-bracket"
+   ],
+   "S01": [
+    "C-SILENT-fillet_too_big",
+    "C-AUDIT-S01-r20"
+   ],
+   "S02": [
+    "A-S10c-default",
+    "A-S10c-occt",
+    "C-SILENT-empty_source",
+    "C-SILENT-bool_disjoint_intersect",
+    "C-SILENT-bool_subtract_identical",
+    "C-SILENT-comments_only",
+    "S2-evaluate-failure-200",
+    "S3-stale-export-after-failure",
+    "C-AUDIT-S02-empty-export"
+   ],
+   "S03": [
+    "B-J-dxf-empty",
+    "S1-export-igs-empty",
+    "C-LEAD-2-fillet-default-igs"
+   ],
+   "S04": [
+    "A-S7c-default",
+    "A-S2-occt",
+    "A-S3-occt",
+    "A-S7c-occt",
+    "A-S10c-occt",
+    "C-SILENT-garbage",
+    "C-SILENT-missing_semicolon",
+    "C-SILENT-unclosed_paren",
+    "C-SILENT-shell_too_thick",
+    "C-SILENT-undefined_var",
+    "S2-evaluate-failure-200",
+    "S3-stale-export-after-failure",
+    "C-LEAD-5-mcp-empty-honest"
+   ],
+   "S05": [
+    "A-S1c-default",
+    "A-S2-default",
+    "A-S3-default",
+    "A-S1c-occt",
+    "A-S2-occt",
+    "A-S3-occt",
+    "B-C-fillet-default",
+    "B-C-fillet-occt",
+    "B-C-shell-basic",
+    "S1-export-igs-empty",
+    "C-LEAD-1-fillet-default-step",
+    "C-LEAD-3-fillet-occt-step",
+    "C-LEAD-4-cyl-fillet-occt-fallback"
+   ],
+   "S06": [
+    "A-S1c-default",
+    "A-S2-default",
+    "A-S3-default",
+    "A-S1c-occt",
+    "A-S2-occt",
+    "A-S3-occt",
+    "A-S16f-default",
+    "A-S16f-occt",
+    "B-C-fillet-default",
+    "B-C-fillet-occt",
+    "C-LEAD-1-fillet-default-step"
+   ],
+   "S07": [
+    "B-D-pattern8-volume",
+    "C-SILENT-pattern_negative",
+    "C-SILENT-pattern_huge"
+   ],
+   "S08": [
+    "C-SILENT-missing_semicolon",
+    "C-SILENT-unclosed_paren",
+    "C-SILENT-bad_unit",
+    "C-SILENT-duplicate_param",
+    "C-SILENT-param_over_max",
+    "C-SILENT-unicode_names"
+   ],
+   "S09": [
+    "C-SILENT-fillet_too_big",
+    "C-AUDIT-S01-r20",
+    "C-AUDIT-S09-concave-fillet"
+   ],
+   "S10": [
+    "A-S7c-default",
+    "A-S7c-occt",
+    "C-SILENT-unknown_op",
+    "C-AUDIT-S10-unfold",
+    "C-AUDIT-S10-route"
+   ],
+   "S11": [
+    "A-S10-default",
+    "A-S10b-default",
+    "A-S10-occt",
+    "A-S10b-occt",
+    "C-SILENT-unused_solid_dropped",
+    "C-AUDIT-S11-disjoint-shells",
+    "C-AUDIT-S11-two-let"
+   ],
+   "S12": [
+    "C-AUDIT-S12-health-r40"
+   ],
+   "S13": [
+    "C-AUDIT-S13-counterbore-delta"
+   ],
+   "S14": [
+    "A-S8b-default",
+    "A-S8b-occt",
+    "C-AUDIT-S14-thread"
+   ],
+   "S15": [
+    "C-SILENT-negative_dim",
+    "C-SILENT-zero_dim",
+    "C-SILENT-zero_extrude",
+    "C-SILENT-huge_dim",
+    "C-SILENT-tiny_dim",
+    "C-SILENT-self_intersect_polygon"
+   ],
+   "S16": [
+    "C-AUDIT-S16-fillet-truncate"
+   ]
+  }
+ },
+ "by_class": {
+  "S": {
+   "total": 16,
+   "open": 16,
+   "covered_open": 16
+  },
+  "A": {
+   "total": 11,
+   "open": 11,
+   "covered_open": 11
+  },
+  "M": {
+   "total": 27,
+   "open": 27,
+   "covered_open": 27
+  },
+  "R": {
+   "total": 5,
+   "open": 5,
+   "covered_open": 5
+  },
+  "D": {
+   "total": 13,
+   "open": 4,
+   "covered_open": 4
+  }
+ },
+ "cases_total": 168,
+ "cases_by_corpus": {
+  "A": 66,
+  "B": 28,
+  "C": 74
+ },
+ "cases_without_register_ids": [],
+ "assertion_types_referenced_by_cases": [
+  "angle",
+  "audit_issue_count",
+  "bbox_tol_mm",
+  "bom_rows",
+  "channel_available",
+  "cli_ok",
+  "degraded",
+  "drawing_dim_count",
+  "edge_count",
+  "elapsed_lt_s",
+  "empty_result_not_exportable",
+  "error_empty",
+  "error_text",
+  "export_bytes_gt",
+  "face_id_stable",
+  "handle_count",
+  "http",
+  "inertia",
+  "interference_volume",
+  "mass",
+  "mcp_supported",
+  "min_distance",
+  "no_stale_state",
+  "repo_check",
+  "representation",
+  "roundtrip_rel_tol",
+  "schema",
+  "shell_count_equals_solids",
+  "status_on_failure",
+  "step_contains",
+  "violation_count",
+  "volume_expect",
+  "volume_lower_bound",
+  "volume_upper_bound",
+  "watertight"
+ ],
+ "assertion_types_missing": []
+}

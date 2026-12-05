@@ -1,0 +1,79 @@
+# Phase 16 Lead 决策记录（可审计）
+
+> 每个"扩大 write scope / 改动既有期望值 / 接受降级"的裁决都在此留痕，供审查代理交叉核对。
+
+## D-001 WP-S5 扩范围（2026-12-06）
+批准 WP-S5 在以下范围外新增写权限（原 scope：exact_features.rs + evaluator.rs）：
+- `crates/aether-kernel/src/brep.rs`（仅 `extrude_polygon_brep` 顶点内缩 hunk）
+- `crates/aether-kernel/src/exact_boolean.rs`（仅 `extrude_polygon_exact` 顶点内缩 hunk）
+- `crates/aether-kernel/tests/auto_kernel.rs`（仅 1 条 occt-gated 既有测试期望值 `d=h·tanα/√2` → `d=h·tanα`；容差 1e-9 不放宽）
+依据：wp-s5 实测根因不在 exact_features.rs；两处副本同修是正确性要求；旧期望值断言的是缺陷值（旧体积 391724.83 与旧几何 rel 1e-15），改期望值是修复必然结果，非"改绿"。
+
+## D-002 WP-S3 扩范围 + 凸性口径（2026-12-06）
+- 批准新增 `crates/aether-kernel/src/exact_tessellator.rs`（仅按 `TopoOrientedCoEdge.orientation` 修正切向符号的 ~3 行）。
+- 确认口径：**孔口圆边是凸边**（材料楔角 90°/外二面角 270°），期望凸边数 = 12 箱棱 + 2 孔口圈 = **14**；审计 E45「孔口实为凹」结论判为错误，REPORT §2 必须给独立推导。
+- 要求：15 条边中的 1 条柱面缝边必须显式处理/断言，不许静默混入 convex 计数。
+
+## D-003 WP-S6 扩范围 + 补 S08（2026-12-06）
+- 批准新增 `crates/aether-mcp/src/tools.rs`（rollback 越界 `requested.min(last)` 夹取 → 显式错误；`server.rs:348-353` 既有断言该夹取的测试允许改期望值并写理由）、`crates/aether-kernel-occt/src/primitives.rs`（create_box 负 extent → Err）。
+- S08 补齐为判据：未知单位 Err、重名参数 Err、@param min/max 生效、非 ASCII 标识符 Err，各带 proven-red。
+- 更正 scope：`crates/aether-kernel/src/primitives.rs` 不存在；解析内核守卫落在 `tessellator.rs`、chamfer 落在 `healing.rs`（接受）。
+
+## D-004 WP0.4 文档裁决（2026-12-06）
+- README 原「导出可复现的 AP242 STEP」降调为「schema 未统一（OCCT=AP214）」：**接受**。理由：WP0.3 的 B 路线（真 AP242）未完成前，README 不得声称 AP242（诚实优先）；D01 条目即"schema 随句柄所有者分叉"。
+- README tagline「assembly/simulation toolkit」与 §2.3「不是装配设计」的冲突：**推迟到 WP-X2** 统一改写，WP0.4 已加"tagline 不构成能力承诺"注记。
+- README 自述数字（57/25 vs 75/7 等）：**归 WP-S13** 用 docs_consistency_gate 自动生成，禁止手改。
+
+## D-005 WP-S1 dxf 行为变更（2026-12-06）
+接受 `dxf 导出 200+0B → 501`（空载荷是错误，不是合法产物）；仓库内无测试/前端依赖空 dxf。
+
+## D-007 WP0.1 扩范围追认（2026-12-06）
+V3 §4.1 的 scope 列只写 `docs/evidence/T15.0b_contract.md`，但 WP0.1 的判据要求"每条款有对应测试名"，测试必须可执行。
+**追认**：允许在 `crates/aether-contracts/**` 新增契约的可执行形式（`src/contract_v3.rs` + `tests/contract_v3.rs`）与 lib.rs 导出；产品代码（kernel/lang/app）仍 0 改动（已由审查复核）。
+审查提出的低危缺陷（五条通道笔误、clause_to_test 不存在的测试名、Percent 未校验、内存 schema None 未强制）要求 wp01 在合并前修掉。
+
+## D-008 文档/契约包的 proven-red 豁免（2026-12-06）
+V3 §3 要求每个 WP 交 `proven_red.json`。对**纯文档/契约规格包**（WP0.1、WP0.4、WP-S13、WP-X2 一类）没有"修复前跑红"的可执行判据，允许以**对抗性变异证据**替代：把新增校验逻辑改坏 → 对应测试变红 → 按 sha256 还原 → 复绿（WP0.1 已交 mutation1/2 日志）。
+豁免必须写进该 WP 的 REPORT §3，且变异记录落盘可复核；**产品代码包不适用本豁免**。
+
+## D-009 Gate-S 用例补录节奏（2026-12-06）
+WP0.2 在基线时不存在，因此 W0/W1 期间的 WP（S1/S3/S5/S6/S10/D1）的"四件套第 4 件（Gate-S 用例）"由 **W1 收尾后的统一补录任务**完成（一个 agent 把各 WP 的判据映射成 `tools/gate_s/cases/w1_<WP>_*.json` 并跑 fast 核对 lie 不升）。补录任务必须：①每条用例挂 register_id；②`--fast` 四数记录；③新增用例若对修复前状态为 LIE，则它同时也是该 WP 的"产品级 proven-red"。
+
+## D-011 WP-S3 行为基线重采追认（2026-12-06）
+WP-S3 修复凸性标签后，`crates/aether-app/tests/fixtures/spec_baseline_volumes.json` 中 2 个装配件（01_Chassis_Monocoque、21_Brake_Caliper_6Piston）的体积发生变化（−7.0e-4 / −6.8e-3 rel），**追认**重采这 2 个数值为行为基线变更。
+依据（审查已独立复核）：①产品代码回退到 `0f8e5cc` 时旧 fixture 值被精确复现（rel 0.0）；②其余 80/82 件逐位不变；③选边差异表明修前漏选凸边导致少倒角；④记录在 `docs/evidence/baseline_changes/ledger.jsonl` 2 行。
+约束（已执行）：只改这 2 个数、未改断言逻辑/容差、未删测试。此类"修复导致的既有期望值变更"必须走本台账，不许静默改绿。
+
+## D-010 Gate-S 断言 additive 扩展（2026-12-06）
+批准 WP0.3 在 `tools/gate_s/model.py` **新增**一类断言 `bundle_schema_matches_file`（bundle 报告 schema == STEP 文件 FILE_SCHEMA 实测），并新增 `tools/gate_s/cases/wp03_schema.json`。
+约束：只新增不改既有断言/既有 case/baseline 口径；必须带负向对照（旧行为自称 AP242 实写 AP214 时该断言必须判 FAIL）；记录 `docs/evidence/gate_s/case_change_records/WP0.3.json`。
+
+## D-012 WP-K3 扩范围追认 + 未接线项记账（2026-12-06）
+- 追认 WP-K3 超出 V3 §4.3 scope 列的改动（kernel-occt 的 budget/lib/features/boolean/io 与 kernel/auto_kernel.rs、新增测试）；理由：R03 预算需贯穿 OCCT 特征路径、R04 句柄释放需在桥层落地，最小闭环无法只改 auto_kernel.rs 一个文件。
+- **R02/R03 端到端接线（evaluator/server 调预算 API、失败返回部分结果）未做**：属合法推迟，但**不得据此关闭 register R02/R03**；后续由 WP-K5 的 server 面或独立小 WP 接线。记录在案，最终报告必须列出该缺口。
+- 审查 C1（命名判据测试未绑定 AutoKernel 集成路径）要求合并前修正：命名测试必须在"回退真修复"时变红。
+
+## D-013 Gate-S 仪器返工（2026-12-06）
+独立审查 rev-02 判定 WP0.2「有条件可信」并抓出 2 阻塞 + 4 高危：
+1) 冻结后删除 3 条 LIE 用例（C-AUDIT-M06/M09/D04-fast）无 case_change_record，lie 81→78；
+2) `status_on_failure` 断言不解析 "4xx|5xx" → 37 条用例该断言恒为 0 通过；
+3) must_fail 忽略 no_stale_state 等断言；4) refused 把 5xx/M 类兜成 resolved；5) inertia/min_distance 只验存在；6) gates.sh 未把 Gate-S 纳入硬门。
+**处置**：派 gate-fix 返工（恢复 3 条用例、修断言、M 类 refused 不计 resolved、重跑 v2 baseline/full、打 `gate-s/baseline-v2` tag）。**在 gate-fix 交付前，Gate-S 的所有数字只能作参考，不作为结算依据。**
+
+## D-014 WP-S10 扩范围追认（2026-12-06）
+- 批准 WP-S10 在 `crates/aether-mcp/src/tools.rs` 仅改 `aether_decompile_step_to_dsl` 一个 arm（加 MCP 层 lossy/unsupported 语义）+ 新增 MCP 测试；理由：诚实若只停在库层，产品出口仍是"成功但错"。
+- 批准新增确定性排序（aag.rs/recognizer.rs）与 `decompiler_output_is_byte_identical_across_runs`；理由：同输入体积在 718036.47/722196.91 间波动属不可复现，必须钉死。
+- Cargo.lock 仅 +1 行 test-only dev-dep：接受。
+
+## D-015 WP0.3 vendor cadrum 追认（2026-12-06）
+批准 WP0.3 的 B 路线落地方式：`vendor/cadrum`（版本 0.9.2）+ 根 `Cargo.toml` 的 `[patch.crates-io]` + `Cargo.lock` 去 source/checksum（-2 行）。补丁仅 `vendor/cadrum/src/ffi.cpp` 一处（`DESTEP_Parameters.WriteSchema=AP242DIS` + legacy `write.step.schema`）。
+依据：B 路线实测两构建都写 `AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF`，导出→回读体积 rel 1.5e-16/2.9e-16；这是"真 AP242"而非声明。
+约束：vendor 必须与 crates.io 0.9.2 只差该补丁（审查已逐行比对）；`ap242` 请求旗标保留但**不得**在文件为 AP214 时声称 AP242（schema 字段用实测值）。
+
+## D-016 WP-S13 契约附录追认（2026-12-06）
+V3 §5.2.3 规定"不碰契约"，但 §12b 的 3 条勘误（#1/#6/#7）正文位于 `T15.0b_contract.md`。**追认**：允许以"只增不改"的 **Contract v3.1 附录**形式追加更正，不改 D1–D16 与 v3 正文；文末追加、逐条标注来源（§12b 编号）与生效时点。
+
+## D-006 合并与基线纪律（2026-12-06）
+- **任何改产品代码的合并都必须在 Gate-S baseline（WP0.2）产出之后**，保证 baseline 是"修复前"状态，是本轮唯一有效对照起点。
+- 纯文档包（WP0.4 等）可先合并，但必须 `git diff --name-only` 证明只动文档。
+- 合并后立刻跑 `tools/lead_gate/gates.sh <wave>`；红则回滚该合并。

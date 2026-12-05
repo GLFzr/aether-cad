@@ -1,0 +1,36 @@
+
+running 13 tests
+test accuracy_kind_value_and_unit_are_cross_validated ... ok
+test edge_parallel_degenerate_edge_still_errs ... ok
+test edge_parallel_curved_edge_is_false_not_error ... ok
+test accuracy_percent_is_bounded_to_0_100 ... ok
+test analytic_accessor_is_scoped_and_refuses_occt_handles ... ok
+test representation_honesty_rejects_reason_without_degradation ... ok
+test edge_parallel_straight_edge_uses_bidirectional_tolerance ... ok
+test read_only_diagnostic_accessors_do_not_change_kernel_state ... ok
+test representation_honesty_json_carries_the_five_contract_fields ... ok
+test representation_honesty_requires_reason_when_degraded ... ok
+test in_memory_result_must_not_claim_a_schema ... FAILED
+test schema_must_match_step_file_schema ... ok
+test faceted_representation_must_be_marked_degraded ... ok
+
+failures:
+
+---- in_memory_result_must_not_claim_a_schema stdout ----
+
+thread 'in_memory_result_must_not_claim_a_schema' (93952) panicked at crates\aether-contracts\tests\contract_v3.rs:532:5:
+assertion `left == right` failed: degraded == false must not claim a schema it cannot show
+  left: Ok(())
+ right: Err(SchemaClaimedWithoutFile)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    in_memory_result_must_not_claim_a_schema
+
+test result: FAILED. 12 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP0.1\crates\aether-contracts)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.95s
+     Running tests\contract_v3.rs (G:/newcad/target/wt/WP0.1\debug\deps\contract_v3-d2a247b1acc8a285.exe)
+error: test failed, to rerun pass `-p aether-contracts --test contract_v3`

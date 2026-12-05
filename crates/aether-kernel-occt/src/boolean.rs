@@ -17,9 +17,12 @@
 //! requested operation, and silently returning one of several bodies would fabricate a part that
 //! was never asked for (contract D3.2, D16 #5).
 
+use std::time::Instant;
+
 use aether_contracts::ConstructiveOpKind;
 use cadrum::Solid;
 
+use crate::budget::check_deadline;
 use crate::OcctKernel;
 
 /// Relative tolerance of the duplicate-operand probe (identical copies differ only by round-off).
@@ -54,9 +57,14 @@ pub(crate) fn boolean_op(
     base_handle: u64,
     tool_handle: u64,
     op: ConstructiveOpKind,
+    deadline: Option<Instant>,
 ) -> Result<u64, String> {
     let clauses = clauses_for(op)?;
     let op_name = format!("{op:?}");
+
+    // R03: refuse a boolean whose request budget has already run out, before taking the lock and
+    // running BOPAlgo on both operands.
+    check_deadline(deadline, "boolean_op", "the B-Rep boolean")?;
 
     // Both operands are borrowed under a single table lock: `cadrum::Solid` is `!Sync`, so the
     // two references cannot be acquired by two separate lock acquisitions and held together.

@@ -1,0 +1,10 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S3\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 26.41s
+     Running tests\wp_s3_convexity.rs (G:/newcad/target/wt/WP-S3\debug\deps\wp_s3_convexity-0646a32aaccac1d6.exe)
+
+running 1 test
+[WP-S3] analytic box+hole: 15 edges, convex 14, concave 0, smooth 1 (expected 14 / 0 / 1)
+test box_with_hole_convex_edge_count_matches_analytic ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
