@@ -782,6 +782,14 @@ impl GeometryKernelTrait for AutoKernel {
         match self.analytic.create_box(dx, dy, dz, feature_tag) {
             Ok(handle) => Ok(self.alloc(BackendRef::Analytic(handle), 0.0)),
             Err(analytic_error) => {
+                // S15/WP-S7: a validation refusal is not a backend-capability gap. Retrying on
+                // OCCT cannot turn a non-positive extent into a valid solid, and before this guard
+                // the retry *succeeded* on OCCT (`box(dx = -10)` -> 200 with volume +1000), which
+                // masked the analytic refusal entirely. Return the refusal; no fallback is recorded
+                // because no fallback was attempted.
+                if crate::tessellator::is_invalid_argument(&analytic_error) {
+                    return Err(crate::tessellator::invalid_argument_reason(&analytic_error));
+                }
                 self.record(
                     "create_box",
                     BackendKind::Analytic,
@@ -805,6 +813,12 @@ impl GeometryKernelTrait for AutoKernel {
         match self.analytic.create_cylinder(radius, height, center, axis, feature_tag) {
             Ok(handle) => Ok(self.alloc(BackendRef::Analytic(handle), 0.0)),
             Err(analytic_error) => {
+                // S15/WP-S7: same rule as `create_box` — a validation refusal must not be retried
+                // on OCCT, or the OCCT backend's own convention (it accepts a signed height) would
+                // turn the refusal into a successful, differently-shaped body.
+                if crate::tessellator::is_invalid_argument(&analytic_error) {
+                    return Err(crate::tessellator::invalid_argument_reason(&analytic_error));
+                }
                 self.record(
                     "create_cylinder",
                     BackendKind::Analytic,
