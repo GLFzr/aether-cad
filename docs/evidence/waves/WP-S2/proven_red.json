@@ -231,6 +231,18 @@
       "docs/evidence/waves/WP-S2/green_postmerge_kernel_lang_suite.txt",
       "docs/evidence/waves/WP-S2/green_postmerge_kernel_occt_suite.txt",
       "docs/evidence/waves/WP-S2/green_postmerge_app_mcp_suites.txt"
+    ],
+    "master_merged_final": "b625fdd (WP-S10 decompiler/mcp honesty)",
+    "merge_commit_final": "f0c0ffa (second git merge: zero file overlap, zero conflicts)",
+    "final_results": {
+      "wp_s2_tests": "3 + 2 + 1 passed (kernel honest_failures / representation_honesty, lang fake_features)",
+      "aether_kernel_and_lang": "72 passed, 0 failed",
+      "note": "the occt-enabled kernel suite was validated on the first merge (5a64300): 76 passed, 0 failed; WP-S10 does not touch the kernel/evaluator code paths this WP uses."
+    },
+    "logs_final": [
+      "docs/evidence/waves/WP-S2/green_final_merge_wp_s2_kernel_tests.txt",
+      "docs/evidence/waves/WP-S2/green_final_merge_wp_s2_lang_test.txt",
+      "docs/evidence/waves/WP-S2/green_final_merge_kernel_lang_suite.txt"
     ]
   }
 }
