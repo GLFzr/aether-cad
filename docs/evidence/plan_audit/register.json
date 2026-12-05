@@ -1,0 +1,1340 @@
+[
+ {
+  "id": "S01",
+  "title": "R40/R20 非法圆角返回成功但实体被削坏（体积 −52.2%/−88%，watertight=true）",
+  "class": "S",
+  "sev": "critical",
+  "evidence": [
+   "CAPABILITY_AUDIT:E21",
+   "CAPABILITY_AUDIT:B.7",
+   "LEAD_PROBES:§2",
+   "AETHER_CAD_CAPABILITY_ASSESSMENT:P0-1",
+   "DEEP_TEST:§15",
+   "NEXT_ROUND_PLAN:§0"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "B2",
+  "coverage": "full",
+  "why": "B2 明确给圆角加体积上下界并把 R40 案例变成 Err，验收是负向测试（修前红/修后绿，可自动复跑）。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "S02",
+  "title": "空/不相交/零间隙布尔 → 200 + 空实体，空件仍导出 1,801 B “合法” STEP",
+  "class": "S",
+  "sev": "critical",
+  "evidence": [
+   "CAPABILITY_AUDIT:E4",
+   "CAPABILITY_AUDIT:E40",
+   "LEAD_PROBES:§0",
+   "DEEP_TEST:§10",
+   "DEEP_TEST:§15",
+   "NEXT_ROUND_PLAN:§0.1(N7)",
+   "EXAM_RESULT:§3.8"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "B1/B2/B8",
+  "coverage": "full",
+  "why": "B1 把空载荷/空布尔变非 2xx，B2 布尔空结果→Err，B8 零间隙求交→Err 且不导出；负向测试可自动证明。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "S03",
+  "title": "导出空载荷 200 + 0 字节（igs 普通件；dxf 恒 0 字节）",
+  "class": "S",
+  "sev": "high",
+  "evidence": [
+   "CAPABILITY_AUDIT:E29",
+   "CAPABILITY_AUDIT:E30",
+   "CAPABILITY_AUDIT:E40",
+   "LEAD_PROBES:§1",
+   "DEEP_TEST:§5",
+   "EXAM_RESULT:§2.6"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "B1",
+  "coverage": "full",
+  "why": "B1 第 1 条即“导出 payload 为空或 unavailable 非空 → 4xx/5xx”，负向测试可自动证明。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "S04",
+  "title": "求值失败仍 200 + 旧快照；失败后旧件继续可导出（25/25 语义错误全 200）",
+  "class": "S",
+  "sev": "critical",
+  "evidence": [
+   "CAPABILITY_AUDIT:E40",
+   "CAPABILITY_AUDIT:B.10",
+   "DEEP_TEST:§15",
+   "DEEP_TEST:§17.B7",
+   "NEXT_ROUND_PLAN:§0.1(N1)",
+   "AETHER_CAD_CAPABILITY_ASSESSMENT:P0-4"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "B1",
+  "coverage": "full",
+  "why": "B1 第 2/3 条：失败→非 2xx 且不返回旧 snapshots、MCP tools/call 走 JSON-RPC error；三条负向测试可自动证明。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "S05",
+  "title": "OCCT 静默回退到解析折面（盘缘圆角、带孔抽壳；两构建逐字节相同，FallbackRecord 不暴露）",
+  "class": "S",
+  "sev": "high",
+  "evidence": [
+   "CAPABILITY_AUDIT:E10",
+   "CAPABILITY_AUDIT:E13",
+   "CAPABILITY_AUDIT:B.12",
+   "LEAD_PROBES:§2",
+   "DEEP_TEST:§17.A"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "B7",
+  "coverage": "partial",
+  "why": "只有 B7 要求为“5 条静默错误”写负向测试，但没有任何任务负责把回退改成显式错误/降级标记；B2 的体积界对“合法但更差的回退结果”不敏感，B5 只管崩溃与选择器。→ 测试会红而无人认领修改。",
+  "single_round_possible": "no",
+  "note": "建议新增 B10：fallback 必须返回 degraded 标记或 Err；并按 15A 的 FallbackRecord 暴露通道验收。"
+ },
+ {
+  "id": "S06",
+  "title": "导出面片化无告知 + 阈值不可预测（8 孔精确/12 孔 FACETED）+ 面元数据与几何不符",
+  "class": "S",
+  "sev": "high",
+  "evidence": [
+   "CAPABILITY_AUDIT:E9",
+   "CAPABILITY_AUDIT:E48",
+   "DEEP_TEST:§12",
+   "DEEP_TEST:§17.B23",
+   "EXAM_RESULT:§2.6",
+   "EXAM_RESULT:§3.8",
+   "INDUSTRIAL_AUDIT:P2-8",
+   "LEAD_PROBES:§2"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "B2/B6",
+  "coverage": "partial",
+  "why": "B2 只加体积/bbox 不变量（抓不到“合法体但降级为面片”），B6 只统一 schema；无“面片化必须显式失败或带 degraded 标记”的动作与验收。",
+  "single_round_possible": "no",
+  "note": "验收应加：任一导出若 FACETED_BREP 则必须带 degraded 原因；否则 Err。"
+ },
+ {
+  "id": "S07",
+  "title": "静默夹取（pattern 48→32、linear 100000→16、chamfer safe_d、rollback 99→2）",
+  "class": "S",
+  "sev": "high",
+  "evidence": [
+   "CAPABILITY_AUDIT:E15",
+   "CAPABILITY_AUDIT:E40",
+   "INDUSTRIAL_AUDIT:P2-13",
+   "DEEP_TEST:§15",
+   "DEEP_TEST:§17.B16"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "B9",
+  "coverage": "partial",
+  "why": "B9 覆盖几何参数/数量夹取，但 rollback 越界钳位与 chamfer safe_d 不在其动作与 6 条验收案例内；后者只是代码事实未实测触发。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "S08",
+  "title": "非几何输入校验缺失（未知单位按 mm、重名参数覆盖、@param min/max 不生效、非 ASCII 标识符报错）",
+  "class": "S",
+  "sev": "medium",
+  "evidence": [
+   "CAPABILITY_AUDIT:E18",
+   "DEEP_TEST:§14",
+   "DEEP_TEST:§15"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "B9",
+  "coverage": "partial",
+  "why": "B9 只点名“重名参数→报错”；单位语义与 @param 声明界不在其“物理下界/上界”动作内，验收也不含。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "S09",
+  "title": "圆角不按请求执行（凹边圆角 dV=0 静默 no-op；R6→R0.49、R4→0.14 自动降级仍成功）",
+  "class": "S",
+  "sev": "critical",
+  "evidence": [
+   "INDUSTRIAL_AUDIT:P0-3",
+   "EXAM_RESULT:§2.2",
+   "DEEP_TEST:§2",
+   "DEEP_TEST:§3",
+   "CAPABILITY_AUDIT:E45"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "B2",
+  "coverage": "partial",
+  "why": "B2 只设“体积减少量上界”，对少切/没切（下界）不敏感；验收没有“实测半径/壁角 = 请求值”。→ 注入模考题里最致命的 R6→0.49 不在任何任务的动作里。",
+  "single_round_possible": "no",
+  "note": "需补下界不变量：实测圆角半径/体积减少量必须与请求值一致（容差内），否则 Err。"
+ },
+ {
+  "id": "S10",
+  "title": "假特征静默 no-op（route_tube_ybc/unfold_dxf/export_stp 返回原体；sheetmetal_flange 只是盒子）",
+  "class": "S",
+  "sev": "high",
+  "evidence": [
+   "CAPABILITY_AUDIT:E47",
+   "DEEP_TEST:§5",
+   "EXAM_RESULT:附录A"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": null,
+  "coverage": "none",
+  "why": "计划没有任何任务处理“未实现 DSL 算子返回成功”。B9 的“不支持语义显式拒绝”只点名 thread=M8。",
+  "single_round_possible": "yes",
+  "note": "建议：未实现的 op 一律 Err/unsupported（可复用一个 op 注册表门）。"
+ },
+ {
+  "id": "S11",
+  "title": "多体语义缺失 + 交付拓扑损坏（两个 let 只导最后一个；N 体 STEP 恒 1 CLOSED_SHELL）",
+  "class": "S",
+  "sev": "high",
+  "evidence": [
+   "DEEP_TEST:§10",
+   "DEEP_TEST:N2",
+   "AETHER_CAD_CAPABILITY_ASSESSMENT:P0-7",
+   "NEXT_ROUND_PLAN:§0.1(N2)"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "B8",
+  "coverage": "full",
+  "why": "B8 明确要求 2/10/100 体的 CLOSED_SHELL/ADVANCED_FACE 计数与实体数一致，并显式拒绝不支持的多实体导出；可自动验收。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "S12",
+  "title": "健康审计/自愈对错体盲 + 假阳性（R40 −52% 体 0 issues；环槽工具体被报 ERR_CATASTROPHIC_OVERCUT）",
+  "class": "S",
+  "sev": "high",
+  "evidence": [
+   "CAPABILITY_AUDIT:E38",
+   "CAPABILITY_AUDIT:E21",
+   "EXAM_RESULT:§2.10",
+   "EXAM_RESULT:§3.8"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": null,
+  "coverage": "none",
+  "why": "计划只修“产生错体的特征”（B2），不要求审计工具本身能识别错体；假阳性也没有任务。",
+  "single_round_possible": "yes",
+  "note": "最低动作：把 B2 的不变量复用到 audit_geometry_health，并给 R40 负向用例。"
+ },
+ {
+  "id": "S13",
+  "title": "时间线体积字段不实（counterbore dV 少算通孔 109.579→36.945；OCCT 链 volume_before=0）",
+  "class": "S",
+  "sev": "medium",
+  "evidence": [
+   "EXAM_RESULT:§3.6",
+   "CAPABILITY_AUDIT:E46"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": null,
+  "coverage": "none",
+  "why": "无任何任务覆盖 volume_before/after/delta 自洽性。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "S14",
+  "title": "thread=\"M8\" → Ø9 光孔（静默语义降级）",
+  "class": "S",
+  "sev": "medium",
+  "evidence": [
+   "DEEP_TEST:§8",
+   "DEEP_TEST:§17.B17",
+   "NEXT_ROUND_PLAN:§0.1(N6)"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "B9",
+  "coverage": "full",
+  "why": "判 S 而非 D：它返回成功并交付了与参数语义不符的实体（静默降级），B9 第 2 条“实现螺纹或显式 Err/unsupported”正好覆盖并纳入验收 6 案例。",
+  "single_round_possible": "yes",
+  "note": "若认为“契约语义不实”更贴切，可归 D；不影响覆盖率（两种归属都映射 B9）。"
+ },
+ {
+  "id": "S15",
+  "title": "负/零/自交等非法几何被接受并可导出（vol −1000；vol 0 仍 MANIFOLD）",
+  "class": "S",
+  "sev": "high",
+  "evidence": [
+   "INDUSTRIAL_AUDIT:P2-9",
+   "DEEP_TEST:§15",
+   "CAPABILITY_AUDIT:E4"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "B2/B9",
+  "coverage": "full",
+  "why": "B9 覆盖 ≤0 尺寸→Err；B2 的“watertight 不得由 true 变 false”覆盖自交多边形拉伸后 vol 0/non-watertight；验收含 deep_test 错结果案例。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "S16",
+  "title": "圆角只处理前 12 条边（touched_edges.truncate(12)）静默丢弃其余边",
+  "class": "S",
+  "sev": "high",
+  "evidence": [
+   "EXAM_RESULT:§3.1",
+   "CAPABILITY_AUDIT:E45"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": null,
+  "coverage": "none",
+  "why": "计划完全没有这条：B2 的体积界在“少倒了几条边”时仍可能落在界内，B5 只管 OCCT 崩溃。",
+  "single_round_possible": "yes",
+  "note": "修法一行（去掉截断或显式 Err）+ 一条 13 条边选择的负向测试。"
+ },
+ {
+  "id": "A01",
+  "title": "拔模角系统差 √2 倍（1.5°→1.0607°，2°→1.414°）",
+  "class": "A",
+  "sev": "high",
+  "evidence": [
+   "CAPABILITY_AUDIT:E14",
+   "LEAD_PROBES:§2",
+   "DEEP_TEST:§3",
+   "EXAM_RESULT:§2.2(c)",
+   "NEXT_ROUND_PLAN:§0.1"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "B3",
+  "coverage": "full",
+  "why": "B3 把“顶点沿角平分线内缩”改成“按面法向内缩”，验收为实测壁角 1.5°±0.01° 且体积等于闭式解；可自动复跑。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "A02",
+  "title": "布尔后凸性标签 6/12 错（90° vs 外二面角 270°）→ edges(convex) 选错边 + DFM 假阳性",
+  "class": "A",
+  "sev": "high",
+  "evidence": [
+   "CAPABILITY_AUDIT:E45",
+   "CAPABILITY_AUDIT:E34",
+   "CAPABILITY_AUDIT:B.5",
+   "AETHER_CAD_CAPABILITY_ASSESSMENT:P0-5"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "B4",
+  "coverage": "full",
+  "why": "B4 要求 box+hole 的 edges(convex) 选中数=12、DFM 不再误报，并加回归测试；可自动验收。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "A03",
+  "title": "去料特征变加料/少切（倒角 +54.79 应 −220；铸件 R12 +204.95 应 −10,300；圆柱边倒角少切 36.8 且面片化）",
+  "class": "A",
+  "sev": "high",
+  "evidence": [
+   "DEEP_TEST:§2",
+   "DEEP_TEST:§3",
+   "DEEP_TEST:N3",
+   "DEEP_TEST:N4",
+   "DEEP_TEST:§17.B9/B10",
+   "EXAM_RESULT:§2.2(d)"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "B2",
+  "coverage": "full",
+  "why": "B2 给 chamfer/fillet 加体积上下界，验收“deep_test 里所有错结果案例变成 Err”；不要求几何正确，但消除静默错件，符合计划口径。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "A04",
+  "title": "多特征布尔链系统性偏大（交叉孔 +0.032%、多孔 +0.0146~0.0182%、注塑 +0.035%）且无提示",
+  "class": "A",
+  "sev": "medium",
+  "evidence": [
+   "DEEP_TEST:§6",
+   "DEEP_TEST:§17.B1/B2/B3",
+   "NEXT_ROUND_PLAN:§0.1"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": null,
+  "coverage": "none",
+  "why": "计划 §0.1 自己把该层写成“0.015–0.035% 系统偏差（可接受但需修）”，但没有任何任务承接；B2 的“≤两操作数之和/≥0”松界抓不到 0.03%。",
+  "single_round_possible": "no",
+  "note": "修法要么收紧解析布尔，要么加“与独立 STL 积分一致 ≤0.005%”的验收门。"
+ },
+ {
+  "id": "A05",
+  "title": "相切布尔不可靠（+0.71% 静默错/非流形；occt 报 shared by 3 faces）",
+  "class": "A",
+  "sev": "high",
+  "evidence": [
+   "DEEP_TEST:§2",
+   "DEEP_TEST:§17.D6",
+   "INDUSTRIAL_AUDIT:§2.3"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": null,
+  "coverage": "none",
+  "why": "无任务；B2 的布尔不变量是松界（≤和/≥0），抓不到 +0.71%，也抓不到非流形（该结果 watertight 可能仍为 true 或本就 false）。",
+  "single_round_possible": "no",
+  "note": ""
+ },
+ {
+  "id": "A06",
+  "title": "报告体积与交付 STL 不一致（loft 自报 −9.4%；loft +4.70%；齿轮 +0.93%）",
+  "class": "A",
+  "sev": "high",
+  "evidence": [
+   "CAPABILITY_AUDIT:E7",
+   "DEEP_TEST:§7",
+   "DEEP_TEST:§8",
+   "DEEP_TEST:§17.B12/B13"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": null,
+  "coverage": "none",
+  "why": "计划没有“报告体积 vs 导出网格体积一致”的门；B2 只约束内存态结果。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "A07",
+  "title": "固定 40 段细分、无弦高容差（面积 −0.164%、STL −0.41%、r500 偏差 1.54 mm、圆柱 80 条细分边）",
+  "class": "A",
+  "sev": "medium",
+  "evidence": [
+   "CAPABILITY_AUDIT:E2",
+   "INDUSTRIAL_AUDIT:§4.2",
+   "INDUSTRIAL_AUDIT:§2.3"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": null,
+  "coverage": "none",
+  "why": "无任务。D1（TNP）不涉及网格容差；C1 用体积/面积但不修细分。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "A08",
+  "title": "STEP 写读往返不稳定（型腔切进孔壁：369,511.506 → 重解析 375,478.089，+1.6147%）",
+  "class": "A",
+  "sev": "high",
+  "evidence": [
+   "INDUSTRIAL_AUDIT:P1-5",
+   "INDUSTRIAL_AUDIT:§4.1"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": null,
+  "coverage": "none",
+  "why": "15A 的往返门只覆盖 6 个简单特征组合；计划 B6 只统一 schema，B2 不覆盖导出/重解析。",
+  "single_round_possible": "yes",
+  "note": "修法：把 15A 的 export_roundtrip_gate 白名单扩到“孔+型腔/沉台/凸台”组合并清零。"
+ },
+ {
+  "id": "A09",
+  "title": "反向工程重建错件（bracket +31.7%、轴 +48.9%，丢台阶/型腔，重名参数）",
+  "class": "A",
+  "sev": "medium",
+  "evidence": [
+   "DEEP_TEST:§12.2",
+   "DEEP_TEST:N8",
+   "CAPABILITY_AUDIT:E28"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "B9",
+  "coverage": "partial",
+  "why": "B9 第 3 条只做“误差>0.1% → lossy 标注 + 重名参数报错”，属诚实化而非精度修复；验收=标注而非误差门，故只算部分。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "A10",
+  "title": "选择器语义错（faces(axis_max(+Z)) top_k=4 把顶面+3 侧面开掉 → vol 35,280 应 73,068；无法按坐标/名称选边）",
+  "class": "A",
+  "sev": "high",
+  "evidence": [
+   "CAPABILITY_AUDIT:§4(第12条)",
+   "EXAM_RESULT:§3.4",
+   "CAPABILITY_AUDIT:E33"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": null,
+  "coverage": "none",
+  "why": "无任务。B5 第 1 条只处理“闭环/退化边不选中”，不涉及 top_k 语义或选择器表达力；D1 TNP 只谈持久 id。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "A11",
+  "title": "HLR/DXF 几何丢失与视图不正（X 向孔圆在正视图缺失、曲面轮廓离散、三视图固定偏移）",
+  "class": "A",
+  "sev": "medium",
+  "evidence": [
+   "INDUSTRIAL_AUDIT:§3.2(DXF 曲线正确性)",
+   "CAPABILITY_AUDIT:E25",
+   "DEEP_TEST:§11"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "C3",
+  "coverage": "partial",
+  "why": "C3 在 HLR 视图上加尺寸/标题栏/DXF，动作里没有修 HLR 边丢失与投影对正；验收也不会覆盖 X 向孔圆。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "M01",
+  "title": "无装配建模产品入口（零件树/配合/DOF 缺失；MCP joint=包围盒刚体；求解器不收敛、无过约束定位）",
+  "class": "M",
+  "sev": "critical",
+  "evidence": [
+   "CAPABILITY_AUDIT:E22",
+   "CAPABILITY_AUDIT:E23",
+   "CAPABILITY_AUDIT:E36",
+   "INDUSTRIAL_AUDIT:P2-11",
+   "DEEP_TEST:§10",
+   "EXAM_RESULT:§2.5",
+   "AETHER_CAD_CAPABILITY_ASSESSMENT:P1-2"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "C2",
+  "coverage": "partial",
+  "why": "C2 只做 4 种配合子集 + BOM + 干涉报告，无装配树/约束编辑/DOF 诊断；验收 3 件，覆盖不了“产品入口”根因。",
+  "single_round_possible": "no",
+  "note": ""
+ },
+ {
+  "id": "M02",
+  "title": "无 BOM 产品出口（只有演示 manifest 的 33 行）",
+  "class": "M",
+  "sev": "high",
+  "evidence": [
+   "CAPABILITY_AUDIT:E23",
+   "CAPABILITY_AUDIT:E22"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "C2",
+  "coverage": "full",
+  "why": "C2 动作明确输出 BOM（件号/数量/材料/质量），验收可自动比对；依赖 C1 的质量字段。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "M03",
+  "title": "无干涉窄相 / 实体-实体距离（平行面互穿 1 mm 与 50 mm 都 0 检出；唯一测量是两点距离）",
+  "class": "M",
+  "sev": "critical",
+  "evidence": [
+   "INDUSTRIAL_AUDIT:P0-2",
+   "CAPABILITY_AUDIT:E24",
+   "INDUSTRIAL_AUDIT:G2",
+   "EXAM_RESULT:§2.5"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "C2",
+  "coverage": "partial",
+  "why": "C2 只写“输出干涉体积报告（含最小间隙）”，没有写实现 BVH/三角对求交或修 mates.rs 判据；验收 3 件装配不覆盖平板互穿这个主导形态。→ 旧的假阴性检测器可能被原样复用。",
+  "single_round_possible": "no",
+  "note": "必须把“平板互穿 1/50 mm 必须检出、0.5 mm 间隙必须不检出”写成验收用例。"
+ },
+ {
+  "id": "M04",
+  "title": "无 STEP 导入产品入口（6 端点/24 工具/CLI 均无）",
+  "class": "M",
+  "sev": "critical",
+  "evidence": [
+   "CAPABILITY_AUDIT:E28",
+   "AETHER_CAD_CAPABILITY_ASSESSMENT:P1-3",
+   "DEEP_TEST:§12.2"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "C4",
+  "coverage": "full",
+  "why": "C4 明确 POST /api/import/stp + MCP 工具，验收用自己导出的 STEP 做双向 1e-6；入口缺失这个根因可被自动证明已修。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "M05",
+  "title": "第三方 STEP/DXF/IGES 读入能力缺失（只读自己写的子集，未测任何第三方 STEP）",
+  "class": "M",
+  "sev": "high",
+  "evidence": [
+   "INDUSTRIAL_AUDIT:G10",
+   "INDUSTRIAL_AUDIT:§8.1",
+   "CAPABILITY_AUDIT:§7.1"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "C4",
+  "coverage": "partial",
+  "why": "C4 的动作写“导入一个外部 STEP（用自己导出的做双向测试）”——实际验收对象是自产文件，第三方兼容性没有用例、没有基准件。",
+  "single_round_possible": "no",
+  "note": "需要 NIST/ABC 或真实供应商 STEP 各 5 件做体积/拓扑回归，否则“导入”只是自洽测试。"
+ },
+ {
+  "id": "M06",
+  "title": "无带尺寸/标题栏的工程图与可下厂 DXF（0 DIMENSION、0 TEXT、无图框；occt 501）",
+  "class": "M",
+  "sev": "critical",
+  "evidence": [
+   "CAPABILITY_AUDIT:E25",
+   "CAPABILITY_AUDIT:E26",
+   "EXAM_RESULT:§2.6",
+   "INDUSTRIAL_AUDIT:P1-7",
+   "DEEP_TEST:§11",
+   "AETHER_CAD_CAPABILITY_ASSESSMENT:P1-1"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "C3",
+  "coverage": "full",
+  "why": "C3 的动作（3D 约束映射尺寸+标题栏+DXF+主视/剖视）正对根因，验收含“尺寸值 1e-6、DXF 存在 DIMENSION/TEXT”这类可自动项；唯一主观项是“可读的 A3 图”，建议改写成机检。",
+  "single_round_possible": "yes",
+  "note": "工业级出图（G7：12–24 人月）远超 C3 的 5–8 天；本判定只针对“0 尺寸/0 标题栏”这个根因。"
+ },
+ {
+  "id": "M07",
+  "title": "无质量/密度/惯量产品出口（内核算了但不进 snapshot、无工具）",
+  "class": "M",
+  "sev": "high",
+  "evidence": [
+   "CAPABILITY_AUDIT:E32",
+   "EXAM_RESULT:§2.6",
+   "AETHER_CAD_CAPABILITY_ASSESSMENT:P1-4"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "C1",
+  "coverage": "full",
+  "why": "C1 明确 snapshot + MCP 工具 + /api 出口，验收 100×80×50/7850→3.14 kg（1e-6）与平移后 Iyy 对照；可自动。",
+  "single_round_possible": "yes",
+  "note": "15A 已交付内核惯量（见 F02），C1 补的是出口；不重复计入分母。"
+ },
+ {
+  "id": "M08",
+  "title": "无 TNP：面/边 id 是内存地址，参数一改全变",
+  "class": "M",
+  "sev": "high",
+  "evidence": [
+   "AETHER_CAD_CAPABILITY_ASSESSMENT:P0-9",
+   "PHASE15_HANDOVER:§12b",
+   "CAPABILITY_AUDIT:§3.3"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "D1",
+  "coverage": "partial",
+  "why": "D1 只有 10–15 天且验收仅“改任一参数特征树不崩”——这既不能证明 id 稳定，也不覆盖选择器/配合持久化；工业级 TNP 是多年工程。",
+  "single_round_possible": "no",
+  "note": "要把验收改成“同一面/边跨 3 次重建的 PersistentId 集合不变 + 选择器结果不变”。"
+ },
+ {
+  "id": "M09",
+  "title": "无公差/GD&T 模型与 AP242 PMI（±0.02 仅元数据；STEP 无 PMI 实体）",
+  "class": "M",
+  "sev": "high",
+  "evidence": [
+   "AETHER_CAD_CAPABILITY_ASSESSMENT:P2-1",
+   "INDUSTRIAL_AUDIT:G8",
+   "INDUSTRIAL_AUDIT:§3.2"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "D2",
+  "coverage": "partial",
+  "why": "D2（8–12 天）只做“参与 DFM/装配/图纸”，动作里没有 AP242 PMI 数据链路、公差传播、检验表；验收也不含 STEP 的 GEOMETRIC_TOLERANCE/DATUM 计数。",
+  "single_round_possible": "no",
+  "note": ""
+ },
+ {
+  "id": "M10",
+  "title": "无设计表/参数扫描/多配置/参数覆盖 API",
+  "class": "M",
+  "sev": "medium",
+  "evidence": [
+   "CAPABILITY_AUDIT:E20",
+   "DEEP_TEST:§14",
+   "INDUSTRIAL_AUDIT:G12"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": null,
+  "coverage": "none",
+  "why": "18 个任务里没有 DSL/设计表任务；C2 的 assembly 算子不解决多配置。",
+  "single_round_possible": "no",
+  "note": ""
+ },
+ {
+  "id": "M11",
+  "title": "DSL 表达力窄（无 translate/rotate/scale；无 if/for/fn/比较；不能跨 let 串接；草图点只吃字面量；sweep/loft 固定；阵列只能打孔）",
+  "class": "M",
+  "sev": "high",
+  "evidence": [
+   "CAPABILITY_AUDIT:E6",
+   "CAPABILITY_AUDIT:E7",
+   "CAPABILITY_AUDIT:E16",
+   "INDUSTRIAL_AUDIT:P2-10",
+   "DEEP_TEST:§7/§14",
+   "INDUSTRIAL_AUDIT:G12"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": null,
+  "coverage": "none",
+  "why": "计划没有 DSL/参数化任务（B9 只做参数校验）；C2 新增的是装配算子，不补建模表达力。",
+  "single_round_possible": "no",
+  "note": "这是“参数化 CAD”定位的根缺口之一；单轮最多做 translate/rotate/scale + 跨 let，完整控制流要多轮。"
+ },
+ {
+  "id": "M12",
+  "title": "无曲面建模（球/锥/环面图元、NURBS 输入、NURBS-NURBS 布尔；自由曲面件不可做）",
+  "class": "M",
+  "sev": "critical",
+  "evidence": [
+   "INDUSTRIAL_AUDIT:P1-6",
+   "INDUSTRIAL_AUDIT:G4",
+   "CAPABILITY_AUDIT:§2.1",
+   "AETHER_CAD_CAPABILITY_ASSESSMENT:P1-6"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": null,
+  "coverage": "none",
+  "why": "计划完全未提；audit 自己判定“自研不可行，需集成 OCCT/Parasolid，多年”。",
+  "single_round_possible": "no",
+  "note": "应显式排除出单轮分母并写范围声明，而不是靠 90% 口径吸收。"
+ },
+ {
+  "id": "M13",
+  "title": "钣金能力缺失（sheetmetal_flange=平板；无折弯/K 因子/展开；unfold_dxf no-op；dxf 0 B）",
+  "class": "M",
+  "sev": "high",
+  "evidence": [
+   "DEEP_TEST:§5",
+   "CAPABILITY_AUDIT:E30",
+   "INDUSTRIAL_AUDIT:P2-10"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": null,
+  "coverage": "none",
+  "why": "无任务（B1 只能把 0 字节改成显式错误，不产生钣金能力）。",
+  "single_round_possible": "no",
+  "note": ""
+ },
+ {
+  "id": "M14",
+  "title": "齿轮/花键/螺旋真几何无用户入口（involute gear=285 平面；无 helix/thread 几何）",
+  "class": "M",
+  "sev": "medium",
+  "evidence": [
+   "DEEP_TEST:§8",
+   "INDUSTRIAL_AUDIT:§3.1",
+   "CAPABILITY_AUDIT:§5"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": null,
+  "coverage": "none",
+  "why": "计划只通过 B9 拒绝 thread；齿轮/螺旋/渐开线没有任何任务。",
+  "single_round_possible": "no",
+  "note": ""
+ },
+ {
+  "id": "M15",
+  "title": "FEA 只做包围盒理想化，不是 B-Rep 网格（自述 envelope idealisation）",
+  "class": "M",
+  "sev": "medium",
+  "evidence": [
+   "CAPABILITY_AUDIT:E35",
+   "DEEP_TEST:§13"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": null,
+  "coverage": "none",
+  "why": "无任务；D2 公差/D3 性能都不涉及求解器。",
+  "single_round_possible": "no",
+  "note": ""
+ },
+ {
+  "id": "M16",
+  "title": "机构运动学只有写死曲柄滑块（与用户零件无关）",
+  "class": "M",
+  "sev": "medium",
+  "evidence": [
+   "CAPABILITY_AUDIT:E36",
+   "DEEP_TEST:§10"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": null,
+  "coverage": "none",
+  "why": "无任务；C2 只做装配配合/BOM/干涉。",
+  "single_round_possible": "no",
+  "note": ""
+ },
+ {
+  "id": "M17",
+  "title": "OCCT 模式下解析专属通道缺失（剖切/G0-G2/曲率/SDF/IGES/HLR）→ 两构建能力互斥",
+  "class": "M",
+  "sev": "high",
+  "evidence": [
+   "CAPABILITY_AUDIT:E25",
+   "CAPABILITY_AUDIT:E29",
+   "CAPABILITY_AUDIT:E33",
+   "CAPABILITY_AUDIT:E41",
+   "PHASE15_HANDOVER:§12c(P1)",
+   "PHASE15A_REPORT:§5(P1)"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "C5",
+  "coverage": "partial",
+  "why": "C5 只列 IGES/HLR 两项（“IGES/HLR 优先走解析体”），剖切/连续性/曲率/SDF 不在动作与验收里；验收只要求 IGES+2D 视图。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "M18",
+  "title": "“OCCT 必须成为默认”没有任务承接（默认构建仍是解析后端，用户默认拿面片圆角）",
+  "class": "M",
+  "sev": "high",
+  "evidence": [
+   "NEXT_ROUND_PLAN:§0",
+   "NEXT_ROUND_PLAN:§10",
+   "CAPABILITY_AUDIT:E9",
+   "AETHER_CAD_CAPABILITY_ASSESSMENT:P0-3"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": null,
+  "coverage": "none",
+  "why": "计划 §0 的结论句与 §10 的完成口径都写“OCCT 成为默认/必须是不崩的那条路”，但 18 个任务里没有一个改默认 feature；B5 验收仍写 `--features occt`。",
+  "single_round_possible": "no",
+  "note": "这是计划内部的自相矛盾：目标写了、任务没排。"
+ },
+ {
+  "id": "M19",
+  "title": "前端不可交付（aether-app 不托管 UI、需 node/vite、无安装包/桌面壳；未在浏览器验证）",
+  "class": "M",
+  "sev": "medium",
+  "evidence": [
+   "CAPABILITY_AUDIT:E42",
+   "CAPABILITY_AUDIT:§6(第13项)",
+   "AETHER_CAD_CAPABILITY_ASSESSMENT:P2-5"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": null,
+  "coverage": "none",
+  "why": "计划没有任何 UI/交付形态任务。",
+  "single_round_possible": "no",
+  "note": ""
+ },
+ {
+  "id": "M20",
+  "title": "性能与规模（29 步 10–11.6 s；48 孔 17 s；50 孔 98.8 s/48 MB/372 MB；occt 88.3 s/件；响应 22–24 MB；>32 孔不可用）",
+  "class": "M",
+  "sev": "high",
+  "evidence": [
+   "CAPABILITY_AUDIT:E43",
+   "CAPABILITY_AUDIT:E43b",
+   "INDUSTRIAL_AUDIT:P1-4",
+   "DEEP_TEST:§16",
+   "EXAM_RESULT:§2.9",
+   "AETHER_CAD_CAPABILITY_ASSESSMENT:P2-3"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "D3",
+  "coverage": "partial",
+  "why": "D3（5–8 天）没有量化目标：§10 15D 只写“大件性能达标”，不可自动证明；48 孔 17 s→? 无阈值。",
+  "single_round_possible": "no",
+  "note": "至少写入：29 步 ≤2 s、48 孔 ≤2 s、50 孔 ≤10 s 且载荷 ≤5 MB。"
+ },
+ {
+  "id": "M21",
+  "title": "验证体系薄弱（268 测试里体积金标 3 处、无 NIST/ABC、无商用 CAD 交叉校验）",
+  "class": "M",
+  "sev": "medium",
+  "evidence": [
+   "CAPABILITY_AUDIT:E44",
+   "CAPABILITY_AUDIT:§6(第15项)",
+   "INDUSTRIAL_AUDIT:G11"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "B7",
+  "coverage": "partial",
+  "why": "B7 只要求 ≥18 条负向对照；没有第三方基准/金标扩充。负向测试解决“错不报”，不解决“对了没有独立证明”。",
+  "single_round_possible": "no",
+  "note": ""
+ },
+ {
+  "id": "M22",
+  "title": "82 件总装写死并绕过 GeometryKernelTrait（world 2 零收益，两构建逐字节相同）",
+  "class": "M",
+  "sev": "low",
+  "evidence": [
+   "CAPABILITY_AUDIT:E22",
+   "LEAD_PROBES:§3",
+   "AETHER_CAD_CAPABILITY_ASSESSMENT:§1.2",
+   "NEXT_ROUND_PLAN:§8"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": null,
+  "coverage": "out_of_scope",
+  "why": "计划 §8 明确把 82 件迁移降到 15D/后续，等于显式排除；这是计划自己的范围决定，记录在此以免分母失真。",
+  "single_round_possible": "no",
+  "note": "若坚持“全缺陷 90%”，这条必须先移出分母并写范围声明。"
+ },
+ {
+  "id": "M23",
+  "title": "CI 未在 ubuntu 实跑 / Linux 预编译资产未验证",
+  "class": "M",
+  "sev": "medium",
+  "evidence": [
+   "CAPABILITY_AUDIT:E44",
+   "CAPABILITY_AUDIT:§7.6",
+   "AETHER_CAD_CAPABILITY_ASSESSMENT:P2-4",
+   "PHASE15A_REPORT:§5"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "D4",
+  "coverage": "full",
+  "why": "D4 明确“在 ubuntu 实跑 CI；OCCT 预编译资产在 Linux 的验证”，§10 15D 完成口径“CI 在 ubuntu 实跑绿”；有 CI 结果即可判定。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "M24",
+  "title": "DFM/DRC 规则太薄 + 假阳性（注塑只 1 条拔模规则；不查壁厚/BOSS/筋/倒扣/贯通槽；L/D=8.75 不报）",
+  "class": "M",
+  "sev": "high",
+  "evidence": [
+   "INDUSTRIAL_AUDIT:P2-2",
+   "EXAM_RESULT:§2.4",
+   "DEEP_TEST:§2/§13"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "B4",
+  "coverage": "partial",
+  "why": "B4 只修“凸性标签错导致的假阳性”；规则覆盖（壁厚/BOSS/筋/倒扣/贯通）没有任务，DRC 缺失也没有。",
+  "single_round_possible": "no",
+  "note": ""
+ },
+ {
+  "id": "M25",
+  "title": "标准件/型材库不足（无 RHS 型材；轴承仅包络；无焊缝/结构分析）",
+  "class": "M",
+  "sev": "low",
+  "evidence": [
+   "DEEP_TEST:§9",
+   "DEEP_TEST:§13"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": null,
+  "coverage": "none",
+  "why": "无任务；属产品库建设，不在本轮范围。",
+  "single_round_possible": "no",
+  "note": ""
+ },
+ {
+  "id": "M26",
+  "title": "IGES 对非 NURBS 实体不可用（writer 只 type 126/128；实体导出 0 字节）",
+  "class": "M",
+  "sev": "medium",
+  "evidence": [
+   "CAPABILITY_AUDIT:E29",
+   "INDUSTRIAL_AUDIT:§3.2",
+   "DEEP_TEST:§12.2"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "B1/C5",
+  "coverage": "partial",
+  "why": "B1 把 0 字节变成显式错误（只解决诚实），C5 只恢复“解析体通道”；解析 IGES writer 仍只支持 NURBS 面，实体件的 IGES 交付能力没有任务。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "M27",
+  "title": "无第三方 CAD 对导出 STEP 的验收（只自校验/自 parser；CATIA/NX 未验证）",
+  "class": "M",
+  "sev": "medium",
+  "evidence": [
+   "CAPABILITY_AUDIT:§7.1",
+   "INDUSTRIAL_AUDIT:§8.1",
+   "AETHER_CAD_CAPABILITY_ASSESSMENT:P1-5",
+   "INDUSTRIAL_AUDIT:G11"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "B6/C4",
+  "coverage": "partial",
+  "why": "B6 验收允许“外部工具（或第二套 parser）”，C4 用自产文件；两者都足以自洽而不证明第三方可读。",
+  "single_round_possible": "no",
+  "note": "需要真 CATIA/FreeCAD/OCCT 读入 + 体积门（仓库已有 CATIA 脚本，可纳入验收）。"
+ },
+ {
+  "id": "R01",
+  "title": "OCCT 真实零件崩溃（EdgeParallel closed/degenerate，83 s 后 0 快照；Fillet 469 edges，177 s 后 0 快照）",
+  "class": "R",
+  "sev": "critical",
+  "evidence": [
+   "EXAM_RESULT:§2.8",
+   "EXAM_RESULT:§3.4",
+   "LEAD_PROBES:§2",
+   "AETHER_CAD_CAPABILITY_ASSESSMENT:P0-6",
+   "NEXT_ROUND_PLAN:§0"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "B5",
+  "coverage": "full",
+  "why": "B5 的动作（闭环/退化边不参与选择、469 边分析、可中止+明确错误）与验收（能建出或明确报不支持+建议、<15 s）可自动复跑；计划停损允许“降级为明确报错”，故 R 缺陷（崩溃/0 快照）算修好。",
+  "single_round_possible": "yes",
+  "note": "注意：验收的“或明确报不支持”允许绕开几何能力，见 M01/M17；本条只判崩溃。"
+ },
+ {
+  "id": "R02",
+  "title": "失败无部分结果/检查点，失败前先烧 83–177 s（无取消/作废）",
+  "class": "R",
+  "sev": "medium",
+  "evidence": [
+   "EXAM_RESULT:§2.8",
+   "EXAM_RESULT:§2.9",
+   "DEEP_TEST:§15(补充)"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "B5",
+  "coverage": "partial",
+  "why": "B5 第 3 条只要求“可中止 + 明确错误”，没有“部分结果/检查点/请求级超时”的验收。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "R03",
+  "title": "服务器无源码/请求体大小限制、无服务端超时/取消",
+  "class": "R",
+  "sev": "low",
+  "evidence": [
+   "DEEP_TEST:§15(补充)"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": null,
+  "coverage": "none",
+  "why": "无任务。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "R04",
+  "title": "OCCT 桥接中间句柄不回收（每次 OCCT-first 特征泄漏 1 个 cadrum::Solid，无 delete/GC）",
+  "class": "R",
+  "sev": "medium",
+  "evidence": [
+   "PHASE15A_REPORT:§5",
+   "PHASE15A_WORK_ARCHIVE:§8.5"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": null,
+  "coverage": "none",
+  "why": "15A 登记但未修（不在本轮计划），长会话会累积。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "R05",
+  "title": "OCCT 选择器/特征在闭环圆边、曲面法向处整查询失败（EdgeParallel closed；NormalParallel curved face）",
+  "class": "R",
+  "sev": "high",
+  "evidence": [
+   "EXAM_RESULT:§3.4",
+   "DEEP_TEST:§1/§2",
+   "PHASE15_HANDOVER:§12c(D)"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "B5",
+  "coverage": "partial",
+  "why": "B5 第 1 条覆盖 EdgeParallel/EdgeConvexity 的闭环/退化边；NormalParallel 在曲面上失败（圆柱端倒角）与“全查询失败”策略未列入。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "D01",
+  "title": "STEP schema 随句柄所有者分叉（解析路径 AP242；OCCT 实算路径 AP214 + Open CASCADE 默认头/1979 时间戳）",
+  "class": "D",
+  "sev": "high",
+  "evidence": [
+   "CAPABILITY_AUDIT:E48",
+   "CAPABILITY_AUDIT:E9",
+   "DEEP_TEST:§12.1",
+   "EXAM_RESULT:§2.6",
+   "AETHER_CAD_CAPABILITY_ASSESSMENT:P1-5"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": "B6",
+  "coverage": "full",
+  "why": "B6 要求两种构建都出 AP242 并加 schema 断言；schema 一致性可自动验收（注意：动作允许“重写头”，需同时断言 schema 与实体一致，防止只改头）。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "D02",
+  "title": "权威文件 7 处错误仅以 errata 记录、正文未改（D9.1、§7.3×2、survey、T2m brief、D15.5/D4.4、D7.5 seam）",
+  "class": "D",
+  "sev": "medium",
+  "evidence": [
+   "PHASE15_HANDOVER:§12b",
+   "PHASE15A_REPORT:§4"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": null,
+  "coverage": "none",
+  "why": "无任务修改契约/计划/交接正文；后续执行者仍会读到错的那条。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "D03",
+  "title": "自述数字/报告/注释与代码脱节 + 工具名不副实（README 57/25 vs 75/7、T11.log 数字、selector 文档 7 处、report §0、T6.5 §4、bundle/sheet metal/piping 宣称、decompile 名）",
+  "class": "D",
+  "sev": "medium",
+  "evidence": [
+   "INDUSTRIAL_AUDIT:P2-12",
+   "FOLLOWUP_REVIEW:P2/P4",
+   "FOLLOWUP_REVIEW:复核§3",
+   "DEEP_TEST:§17.D",
+   "PHASE15A_WORK_ARCHIVE:§4.3"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": null,
+  "coverage": "none",
+  "why": "无任务。B7 是测试门，不产生文档一致性门。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "D04",
+  "title": "STEP 产品名/part_name 丢失（FILE_NAME/PRODUCT = 最后特征名 drill_hole；occt = COMPOUND）",
+  "class": "D",
+  "sev": "low",
+  "evidence": [
+   "EXAM_RESULT:§3.8",
+   "DEEP_TEST:§12.1"
+  ],
+  "status_now": "open",
+  "fixed_evidence": "",
+  "plan_task": null,
+  "coverage": "none",
+  "why": "无任务；属交付元数据正确性，可在 B6 顺手做但计划未写。",
+  "single_round_possible": "yes",
+  "note": ""
+ },
+ {
+  "id": "F01",
+  "title": "抽壳件导出 STEP 写出未抽壳原体（盒 8.03×、圆柱 5.37×，且标 MANIFOLD_SOLID_BREP）",
+  "class": "D",
+  "sev": "critical",
+  "evidence": [
+   "INDUSTRIAL_AUDIT:P0-1",
+   "INDUSTRIAL_AUDIT:A10/C3",
+   "PHASE15A_REPORT:§3"
+  ],
+  "status_now": "fixed_in_15A",
+  "fixed_evidence": "T6.log；the_gate_would_have_caught_the_un_shelled_export；PHASE15A_REPORT §3",
+  "plan_task": null,
+  "coverage": "out_of_scope",
+  "why": "已修：T6 往返 6 组合最大 8.308e-11（门限 1e-9），负向对照（换父体）7.033419 被抓；测试 the_gate_would_have_caught_the_un_shelled_export；抽壳 STEP 体积 49,792。",
+  "single_round_possible": "yes",
+  "note": "列此仅为证明未删条目；按规则不计入分母。"
+ },
+ {
+  "id": "F02",
+  "title": "内核无惯量张量（grep -r inertia = 0）",
+  "class": "D",
+  "sev": "high",
+  "evidence": [
+   "CAPABILITY_AUDIT:E32",
+   "PHASE15A_REPORT:§3"
+  ],
+  "status_now": "fixed_in_15A",
+  "fixed_evidence": "T3.log；PHASE15A_REPORT §3",
+  "plan_task": null,
+  "coverage": "out_of_scope",
+  "why": "已在 OCCT 内核交付：盒 Ixx=1.1866666667e9、平移后 Iyy=4.4166666667e11（世界原点/单位密度）；解析后端诚实返回 None。产品出口缺失另计 M07。",
+  "single_round_possible": "yes",
+  "note": "不计入分母。"
+ },
+ {
+  "id": "F03",
+  "title": "edge_metadata 遇一条 0 长度采样边就毒死整个 /api/evaluate",
+  "class": "D",
+  "sev": "high",
+  "evidence": [
+   "PHASE15_HANDOVER:§12c(P2)",
+   "PHASE15A_REPORT:§5"
+  ],
+  "status_now": "fixed_in_15A",
+  "fixed_evidence": "T3b 审查；fatal_defects 回归",
+  "plan_task": null,
+  "coverage": "out_of_scope",
+  "why": "已修：per-edge 容错（长度 0/切线 0/SmoothTangent/中点取起点），不再毒死整通道。",
+  "single_round_possible": "yes",
+  "note": "不计入分母。"
+ },
+ {
+  "id": "F04",
+  "title": "OCCT fillet/chamfer 返回 Ok 但几何非法（r=3.5/4/5 → 体积 62k/78k/76.5k > 输入 48k、bbox 伸出、非水密）",
+  "class": "D",
+  "sev": "high",
+  "evidence": [
+   "PHASE15_HANDOVER:§12c(P3)",
+   "PHASE15A_REPORT:§5"
+  ],
+  "status_now": "fixed_in_15A",
+  "fixed_evidence": "T3b 审查；fatal_defects",
+  "plan_task": null,
+  "coverage": "out_of_scope",
+  "why": "已修：体积不得增大 + bbox 不得超出 + 水密不得退化，违反即 Err；fatal_defects 12 passed。",
+  "single_round_possible": "yes",
+  "note": "不计入分母。"
+ },
+ {
+  "id": "F05",
+  "title": "shell “changed nothing”不变量在 STEP 桥接体上不触发（t=-40 返回 Ok 349,629.63）",
+  "class": "D",
+  "sev": "high",
+  "evidence": [
+   "PHASE15_HANDOVER:§12c(A)",
+   "PHASE15A_REPORT:§5",
+   "FOLLOWUP_REVIEW:第二轮"
+  ],
+  "status_now": "fixed_in_15A",
+  "fixed_evidence": "FOLLOWUP_REVIEW 第二轮 PASS",
+  "plan_task": null,
+  "coverage": "out_of_scope",
+  "why": "已修：分轴几何前条件（开轴 |t|<extent、闭轴 2|t|<extent，bbox 公差补偿）在 no-op 守卫之后判定；回归 open_top_shell_feasibility_is_per_axis（t=2/30/35/39 Ok、t=40 Err）。",
+  "single_round_possible": "yes",
+  "note": "不计入分母。"
+ },
+ {
+  "id": "F06",
+  "title": "STEP 桥缝边（1 邻面）→ EdgeConvexity 整查询 Err → 带孔件圆角回退折面",
+  "class": "D",
+  "sev": "high",
+  "evidence": [
+   "PHASE15_HANDOVER:§12c(C)",
+   "PHASE15A_REPORT:§5"
+  ],
+  "status_now": "fixed_in_15A",
+  "fixed_evidence": "T4/收尾；FOLLOWUP_REVIEW",
+  "plan_task": null,
+  "coverage": "out_of_scope",
+  "why": "已修：1 邻面边分类 SmoothTangent（非流形仍 Err）；seam_edges_are_smooth_not_an_error，capability_boundary_eval live 管线在 occt 下通过。",
+  "single_round_possible": "yes",
+  "note": "不计入分母。"
+ },
+ {
+  "id": "F07",
+  "title": "15A 自引入：凹圆角被“体积不得增大”不变量误杀（合法 gain=42.92 变 Err）",
+  "class": "D",
+  "sev": "medium",
+  "evidence": [
+   "PHASE15A_REPORT:§5",
+   "PHASE15A_WORK_ARCHIVE:§4.3(3)"
+  ],
+  "status_now": "fixed_in_15A",
+  "fixed_evidence": "T3b 审查",
+  "plan_task": null,
+  "coverage": "out_of_scope",
+  "why": "已修：selection_is_all_convex() 仅在所选边全凸时启用体积不变量；回归 concave_fillet_adds_material_and_is_not_rejected。",
+  "single_round_possible": "yes",
+  "note": "不计入分母；自引入并修复，列此证明未删。"
+ },
+ {
+  "id": "F08",
+  "title": "15A 自引入：抽壳单轴前条件误杀合法开顶抽壳（t=30/35/39）",
+  "class": "D",
+  "sev": "medium",
+  "evidence": [
+   "FOLLOWUP_REVIEW:P1",
+   "FOLLOWUP_REVIEW:第二轮"
+  ],
+  "status_now": "fixed_in_15A",
+  "fixed_evidence": "FOLLOWUP_REVIEW 第二轮",
+  "plan_task": null,
+  "coverage": "out_of_scope",
+  "why": "已修：改分轴 + 公差补偿，t=30→384,000 / 35→395,500 / 39→399,516 精确；t=40 仍 Err。",
+  "single_round_possible": "yes",
+  "note": "不计入分母。"
+ },
+ {
+  "id": "F09",
+  "title": "15A 自引入：整文件 cfg 门停掩盖 OCCT 产品管线故障（capability_boundary_eval）",
+  "class": "D",
+  "sev": "high",
+  "evidence": [
+   "PHASE15A_WORK_ARCHIVE:§4.3(2)",
+   "FOLLOWUP_REVIEW:复现结果"
+  ],
+  "status_now": "fixed_in_15A",
+  "fixed_evidence": "FOLLOWUP_REVIEW",
+  "plan_task": null,
+  "coverage": "out_of_scope",
+  "why": "已修：根因（F06）修好后撤销门停，capability_boundary_eval 在 --features occt 下 1 passed（7.62–7.77 s）。",
+  "single_round_possible": "yes",
+  "note": "不计入分母。"
+ }
+]

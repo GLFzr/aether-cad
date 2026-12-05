@@ -1,5 +1,10 @@
 # 下一轮工作计划：从"能建模"到"能被信任"
 
+> ⚠️ **本文件已被 [`NEXT_ROUND_PLAN_V2.md`](./NEXT_ROUND_PLAN_V2.md) 取代**（2026-12-05）。
+> 独立审查结论：本计划对已查出的 63 条缺陷严格覆盖 **27.0%**（乐观 58.7%），对 70 条工业要求加权达成 **51.2%**，
+> 因此"90%/85%"按本计划**不可达**。V2 的差异与理由见 `NEXT_ROUND_PLAN_V2.md` §9。
+> 保留本文件仅作历史对照与"为什么改"的证据。
+
 > **输入**：三路独立评估（`AETHER_CAD_CAPABILITY_ASSESSMENT.md` / `CAPABILITY_AUDIT.md` / `EXAM_RESULT.md` / `LEAD_PROBES.md`）+ 深度测试（`docs/evidence/deep_test/`，进行中）
 > **基准**：`master @ 9201ab6`（Phase 15A 完成后）
 > **制定者**：Lead
