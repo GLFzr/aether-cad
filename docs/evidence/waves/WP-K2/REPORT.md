@@ -7,10 +7,13 @@
 > 极值集哨兵：补齐 `within_box`（13/13 谓词）、补两条审查披露测试（含孔件极值集 5 边、`axis_max`
 > 未知/零轴收紧），本报告与 `proven_red.json` 已同步。
 >
-> **定版（2026-12-06，冻结）**：本分支**不再追 `master`**；冻结后 master 的推进与合并由 Lead 在主树处理。
-> 冻结时 tip 的判据复核（当前树）：
+> **定版（2026-12-06，Lead 解冻增补后重新冻结）**：本分支**不再改动、不再追 `master`**；冻结后 master 的
+> 推进与合并由 Lead 在主树处理。**产品/测试 commit = `23c4fb5`**（契约 v3.3 + parser + 两后端 + 测试），
+> 其后的证据 commit 即定版 tip。冻结时判据复核（`raw/final2_*.log`）：
 > `aether-lang --test wp_k2_local_selectors` = **5/5 passed**（4 条完成判据 + 参数校验）；
-> `aether-kernel --features occt --test wp_k2_selector` = **12/12 passed**（两后端极值集/球/盒选择/负参数/披露）。
+> `aether-kernel --test wp_k2_selector` = **6/6 passed**；
+> `aether-kernel --features occt --test wp_k2_selector` = **12/12 passed**（两后端极值集/球/盒选择/负参数/披露）；
+> `cargo test -j 1 -p aether-lang -p aether-kernel` = **120 passed / 0 failed**；6 套件合计 **378 / 0**。
 >
 > **三个数（按 V3 §1 报数规则）**：`fixed = 4 / 4`、`resolved = 4 / 4`、`not_covered = 0`。
 

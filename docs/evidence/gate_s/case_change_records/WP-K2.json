@@ -108,7 +108,8 @@
     "Nothing in tools/gate_s/** was modified; the draft lives under docs/evidence/waves/WP-K2/ and this record only authorises its later import.",
     "The draft was executed against the WP-K2 tree with the v2 instrument's own driver/model code (see docs/evidence/waves/WP-K2/gate_s_draft_case_run.json).",
     "All runs were produced with the instrument's own load_cases/judge code; the draft JSON validates through that loader (4 cases, all expectation keys recognised).",
-    "Lead D-025 added the WithinBox predicate to aether-contracts as contract v3.3 (additive; D1–D17 untouched); Lead D-026 ratified the AxisExtreme top_k=0 extreme-set sentinel documented in D7.9. This record is additive only: no frozen case/assertion/tolerance changes."
+    "Lead D-025 added the WithinBox predicate to aether-contracts as contract v3.3 (additive; D1–D17 untouched); Lead D-026 ratified the AxisExtreme top_k=0 extreme-set sentinel documented in D7.9. This record is additive only: no frozen case/assertion/tolerance changes.",
+    "provenance (review P6): both run JSONs now carry binary_sha256 / tested_source_commit / binary_role; the after-run binary (sha256 starting 2582dcc39f2ca9cb) was rebuilt from the product/test commit named in tested_source_commit."
   ],
   "baseline_run": {
     "instrument": "tools/gate_s driver+model v2 (invoked read-only; tools/gate_s/** unmodified)",
@@ -119,7 +120,10 @@
       "WP-K2-axis-max-default-is-the-extreme-set": "lie (volume_after_mm3=35279.99999999998)",
       "WP-K2-invalid-local-selector-is-refused": "lie (error_text assertion failed: diagnostic was \"Unknown selector predicate 'within_sphere'\")",
       "WP-K2-within-box-selects-the-corner-face": "refused (diagnostic was \"Unknown selector predicate 'within_box'\")"
-    }
+    },
+    "binary_sha256": "20e4d55bbf211c1aee687a832e3d12696fbccaac893a44341f07165508d45d71",
+    "binary_role": "baseline: pre-WP-K2 master product binary",
+    "tested_source_commit": "master build (no WP-K2/D-025 changes); binary mtime 2026-12-06 03:58"
   },
   "after_run": {
     "instrument": "same, against the WP-K2 build G:/newcad/target/wt/WP-K2/debug/aether-app.exe",
@@ -129,6 +133,9 @@
       "WP-K2-axis-max-default-is-the-extreme-set": "pass",
       "WP-K2-invalid-local-selector-is-refused": "pass",
       "WP-K2-within-box-selects-the-corner-face": "pass (volume_after_mm3=84168.00000000007)"
-    }
+    },
+    "binary_sha256": "2582dcc39f2ca9cb6cbd39b3569b2878096d0a1153c7cbae076bcd241d9d0983",
+    "binary_role": "after: product binary built from tested_source_commit",
+    "tested_source_commit": "23c4fb5f303f90879baea771b80c01d0db54207c (WP-K2 + D-025 product/test commit)"
   }
 }

@@ -1,4 +1,4 @@
-validated cases: ['WP-K2-within-sphere-selects-the-top-face', 'WP-K2-axis-max-default-is-the-extreme-set', 'WP-K2-invalid-local-selector-is-refused']
+validated cases: ['WP-K2-within-sphere-selects-the-top-face', 'WP-K2-axis-max-default-is-the-extreme-set', 'WP-K2-invalid-local-selector-is-refused', 'WP-K2-within-box-selects-the-corner-face']
 [
  {
   "id": "WP-K2-within-sphere-selects-the-top-face",
@@ -46,7 +46,7 @@ validated cases: ['WP-K2-within-sphere-selects-the-top-face', 'WP-K2-axis-max-de
     "type": "watertight"
    }
   ],
-  "secs": 0.019
+  "secs": 0.017
  },
  {
   "id": "WP-K2-axis-max-default-is-the-extreme-set",
@@ -94,7 +94,7 @@ validated cases: ['WP-K2-within-sphere-selects-the-top-face', 'WP-K2-axis-max-de
     "type": "watertight"
    }
   ],
-  "secs": 0.002
+  "secs": 0.017
  },
  {
   "id": "WP-K2-invalid-local-selector-is-refused",
@@ -134,6 +134,54 @@ validated cases: ['WP-K2-within-sphere-selects-the-top-face', 'WP-K2-axis-max-de
     "type": "error_text"
    }
   ],
-  "secs": 0.012
+  "secs": 0.014
+ },
+ {
+  "id": "WP-K2-within-box-selects-the-corner-face",
+  "build": "default",
+  "verdict": "pass",
+  "reason": "all assertions hold",
+  "assertions": [
+   {
+    "ok": true,
+    "observed": 200,
+    "expected": 200,
+    "detail": "step[main] evaluate status",
+    "absent": false,
+    "type": "http"
+   },
+   {
+    "ok": true,
+    "observed": {
+     "error": null
+    },
+    "expected": true,
+    "detail": "evaluate must report no error",
+    "absent": false,
+    "type": "error_empty"
+   },
+   {
+    "ok": true,
+    "observed": 84168.00000000007,
+    "expected": {
+     "expect": 84168.0,
+     "rel_tol": 1e-06,
+     "field": "volume_after_mm3",
+     "step_index": 1
+    },
+    "detail": "independent oracle volume check",
+    "absent": false,
+    "type": "volume_expect"
+   },
+   {
+    "ok": true,
+    "observed": true,
+    "expected": true,
+    "detail": "snapshot watertight flag",
+    "absent": false,
+    "type": "watertight"
+   }
+  ],
+  "secs": 0.002
  }
 ]

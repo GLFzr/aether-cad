@@ -158,7 +158,15 @@
       "result": "refused / lie / lie / refused",
       "red_commit": "master build G:/newcad/target/debug/aether-app.exe（无 WP-K2/D-025 改动）",
       "log": "docs/evidence/waves/WP-K2/gate_s_draft_case_run_baseline.json",
-      "note": "修复后同一批 draft 在该 WP 构建上 pass/pass/pass/pass（within_box 体积 84,168.00000000007 = 闭式 97·74·44）。"
+      "note": "修复后同一批 draft 在该 WP 构建上 pass/pass/pass/pass（within_box 体积 84,168.00000000007 = 闭式 97·74·44）。",
+      "binary_sha256": "20e4d55bbf211c1aee687a832e3d12696fbccaac893a44341f07165508d45d71",
+      "tested_source_commit": "master build (no WP-K2/D-025 changes); binary mtime 2026-12-06 03:58",
+      "after_run": {
+        "result_file": "docs/evidence/waves/WP-K2/gate_s_draft_case_run.json",
+        "binary_sha256": "2582dcc39f2ca9cb6cbd39b3569b2878096d0a1153c7cbae076bcd241d9d0983",
+        "tested_source_commit": "23c4fb5f303f90879baea771b80c01d0db54207c (WP-K2 + D-025 product/test commit)",
+        "verdicts": "pass/pass/pass/pass"
+      }
     }
   ],
   "red_suite_totals": {
@@ -169,20 +177,22 @@
   },
   "fixed_head": "branch tip (定版): task/WP-K2 HEAD（解冻增补后；产品 commit 含契约 v3.3 / parser / 两后端 / 测试）",
   "frozen": {
-    "frozen_at": "2026-12-06T05:20:00+08:00",
+    "frozen_at": "2026-12-06T05:35:00+08:00",
     "status": "已定版（解冻增补完成后的新 tip；不再改动，不再追 master）",
     "reason": "Lead 解冻指令：D-025 授权契约 v3.3 只增不改补 within_box；D-026 追认 top_k=0 极值集；rev-k2 要求补两条披露测试（含孔件 5 边、axis_max 严格轴）",
     "tip_criteria_check": {
       "aether-lang --test wp_k2_local_selectors": "5 passed / 0 failed",
       "aether-kernel --test wp_k2_selector": "6 passed / 0 failed",
-      "aether-kernel --features occt --test wp_k2_selector": "12 passed / 0 failed"
+      "aether-kernel --features occt --test wp_k2_selector": "12 passed / 0 failed",
+      "cargo test -j 1 -p aether-lang -p aether-kernel": "120 passed / 0 failed"
     },
     "full_suites": "6 套件合计 378 passed / 0 failed（raw/d2_*.log）；app 回归 16/16",
     "logs": [
       "docs/evidence/waves/WP-K2/raw/d2_lang.log",
       "docs/evidence/waves/WP-K2/raw/d2_kernel.log",
       "docs/evidence/waves/WP-K2/raw/d2_kernel_occt.log"
-    ]
+    ],
+    "product_commit": "23c4fb5f303f90879baea771b80c01d0db54207c"
   },
   "red_commits": {
     "first_round": "92af7b5b0add84269c9bec23d3a12bd7353e6ac6",

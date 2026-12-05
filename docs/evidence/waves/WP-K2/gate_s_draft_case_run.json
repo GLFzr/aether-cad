@@ -2,8 +2,8 @@
  "instrument": "tools/gate_s driver+model (v2), invoked read-only by the WP-K2 draft runner",
  "binary": "G:/newcad/target/wt/WP-K2/debug/aether-app.exe",
  "binary_sha256": "2582dcc39f2ca9cb6cbd39b3569b2878096d0a1153c7cbae076bcd241d9d0983",
- "tested_source_commit": "master build (no WP-K2/D-025 changes); binary mtime 2026-12-06 03:58",
- "binary_role": "after: WP-K2/D-025 worktree build",
+ "tested_source_commit": "23c4fb5f303f90879baea771b80c01d0db54207c (WP-K2 + D-025 product/test commit)",
+ "binary_role": "after: product binary built from tested_source_commit",
  "tested_worktree": "G:\\newcad\\.worktrees\\WP-K2",
  "tests": [
   {
@@ -52,7 +52,7 @@
      "type": "watertight"
     }
    ],
-   "secs": 0.032
+   "secs": 0.017
   },
   {
    "id": "WP-K2-axis-max-default-is-the-extreme-set",
@@ -100,7 +100,7 @@
      "type": "watertight"
     }
    ],
-   "secs": 0.015
+   "secs": 0.017
   },
   {
    "id": "WP-K2-invalid-local-selector-is-refused",
@@ -140,7 +140,7 @@
      "type": "error_text"
     }
    ],
-   "secs": 0.015
+   "secs": 0.014
   },
   {
    "id": "WP-K2-within-box-selects-the-corner-face",
@@ -188,7 +188,7 @@
      "type": "watertight"
     }
    ],
-   "secs": 0.016
+   "secs": 0.002
   }
  ]
 }
