@@ -1,0 +1,154 @@
+{
+  "wp": "WP-S12",
+  "agent": "wp-s12",
+  "date": "2026-12-06",
+  "decision": "Additive Gate-S extension staged for Lead merge. tools/gate_s/** is frozen (tag gate-s/baseline-v2) and this WP did not edit it; the patch and the case file are handed over under docs/evidence/waves/WP-S12/.",
+  "kind": "additive",
+  "handoff": {
+    "why": "WP-S12 fixes register M26 (IGES entity writing) and D04 (STEP part name). No existing frozen assertion can witness the M26 fix: `channel_available` explicitly accepts an 'unavailable with a reason' 4xx/5xx, and the pre-fix product already answered 501 with a reason after WP-S1. A new assertion type is required to demand real IGES entity records.",
+    "patch": "docs/evidence/waves/WP-S12/gate_s_patch.diff",
+    "patch_scope": "tools/gate_s/model.py only (additive: +1 name in AUDIT_ADDITIONS, +1 helper function `check_iges_entity_records`, +1 registry entry; no existing check_* / judge / status code touched)",
+    "case_draft": "docs/evidence/waves/WP-S12/gate_s_case_draft.json (4 cases: 2 x D04 part name [default + occt], 2 x M26 IGES entity census [box + cylinder])",
+    "merge_recipe": "append \"iges_entity_records\" to AUDIT_ADDITIONS, append `check_iges_entity_records` after `check_bundle_schema_matches_file` (or anywhere before ASSERTION_FUNCS), add the ASSERTION_FUNCS entry; drop the four cases into tools/gate_s/cases/wp_s12_metadata.json and re-run `python tools/gate_s/gen_cases.py` only if the corpus files are regenerated (the new file is hand-written; gen_cases.py does not own it)."
+  },
+  "summary": "WP-S12 adds one Gate-S assertion type (`iges_entity_records`) and one case file (4 cases). No existing assertion implementation, no existing case, no baseline verdict rule and no baseline file is touched.",
+  "existing_cases_modified": [],
+  "existing_assertions_modified": [],
+  "new_assertion_types": [
+    {
+      "name": "iges_entity_records",
+      "file": "tools/gate_s/model.py",
+      "semantics": "The shipped /api/export/igs delivery must parse as an 80-column IGES 5.3 file and carry the demanded entity records. Each record is a pair of Directory Entry lines (column 73 == 'D'); the entity type number is the first 8-column field. Spec: {\"min_entities\": N, \"required_types\": [types], \"min_type_counts\": {\"<type>\": N}, \"forbidden_only_types\": [types]}. A file with any line not 80 columns, an odd DE line count, an unparsable entity type, or entity count below the minimum fails. `forbidden_only_types` fails when every record is one of the listed types, which is the exact pre-WP-S12 defect shape (only NURBS type 126/128, so ordinary plane/cylinder solids produced 0 entity records).",
+      "observed_shape": {
+        "http": "status code of the shipped /api/export/igs response",
+        "bytes": "UTF-8 byte length of the delivered IGES text",
+        "line_count": "number of lines in the file",
+        "all_lines_80_columns": "structural soundness of the 80-column record format",
+        "bad_column_lines": "first 8 offending line numbers, if any",
+        "de_line_count": "number of Directory Entry lines",
+        "entity_count": "DE line pairs = number of entity records",
+        "entity_types": "entity type number per DE pair, in file order"
+      },
+      "registered_in": [
+        "ALL_ASSERTION_TYPES (AUDIT_ADDITIONS)",
+        "ASSERTION_FUNCS"
+      ],
+      "cases_using_it": [
+        "wp-s12-iges-entities-default",
+        "wp-s12-iges-cylinder-default"
+      ]
+    }
+  ],
+  "new_case_files": [
+    {
+      "path": "docs/evidence/waves/WP-S12/gate_s_case_draft.json (staged for Lead merge)",
+      "corpus": "WP-S12",
+      "cases": [
+        {
+          "id": "wp-s12-step-partname-default",
+          "build": "default",
+          "register_ids": [
+            "D04"
+          ],
+          "expect": [
+            "http=200",
+            "step_contains FILE_NAME('GBX-45-HOUSING.stp' + PRODUCT('GBX-45-HOUSING','GBX-45-HOUSING'",
+            "schema=AP242",
+            "export_bytes_gt 1000"
+          ]
+        },
+        {
+          "id": "wp-s12-step-partname-occt",
+          "build": "occt",
+          "register_ids": [
+            "D04"
+          ],
+          "expect": [
+            "http=200",
+            "step_contains FILE_NAME('GBX-45-HOUSING.stp' + PRODUCT('GBX-45-HOUSING','GBX-45-HOUSING'",
+            "schema=AP242",
+            "export_bytes_gt 1000"
+          ],
+          "note": "model=probe_fillet.aether: a fillet is OCCT-first, so this case exercises the OpenCASCADE writer's FILE_NAME('Open CASCADE Shape Model',…) / PRODUCT('COMPOUND','COMPOUND',…) header, which the export layer must retitle"
+        },
+        {
+          "id": "wp-s12-iges-entities-default",
+          "build": "default",
+          "register_ids": [
+            "M26"
+          ],
+          "expect": [
+            "http=200",
+            "export_bytes_gt 500 (export_kind=igs)",
+            "iges_entity_records {min_entities 6, required_types [190], min_type_counts {190:6}, forbidden_only_types [126,128]}"
+          ]
+        },
+        {
+          "id": "wp-s12-iges-cylinder-default",
+          "build": "default",
+          "register_ids": [
+            "M26"
+          ],
+          "expect": [
+            "http=200",
+            "export_bytes_gt 500 (export_kind=igs)",
+            "iges_entity_records {min_entities 3, required_types [190,192], min_type_counts {190:2, 192:1}, forbidden_only_types [126,128]}"
+          ]
+        }
+      ]
+    }
+  ],
+  "baseline_impact": {
+    "claim": "The previously shipped 168 frozen cases judge exactly as before, except the D04 cases that the product fix is expected to flip.",
+    "why": [
+      "`model.judge` only runs the assertion types a case's own `expect` block names; no existing case names `iges_entity_records`.",
+      "No edit was made to any existing `check_*` function, to `judge`, or to any case file (the diff is exclusively additions).",
+      "`docs/evidence/gate_s/report_baseline.json`, `report_full.json` and `coverage.json` are untouched: every WP-S12 Gate-S run used `--no-coverage` and wrote its report under `target/tmp/wp_s12_gate/` (copies in docs/evidence/waves/WP-S12/).",
+      "Expected baseline movement from the product fix (not from a case edit): `C-AUDIT-D04-partname-fast` (and `B-J-partname`) flip LIE -> PASS once the part name is written; verified below."
+    ]
+  },
+  "negative_controls": {
+    "nc1_pre_fix_binary": {
+      "what": "the same frozen case `C-AUDIT-D04-partname-fast` against the pre-fix binary built from base commit 7d0ed2d (sha256 6faeda04…)",
+      "result": "verdict=lie (step_contains fails: FILE_NAME('b.stp') / PRODUCT('b','b'))",
+      "evidence": "docs/evidence/waves/WP-S12/d04_baseline_default.json"
+    },
+    "nc2_post_fix_binary": {
+      "what": "the same frozen case against the fixed binary",
+      "result": "verdict=PASS (FILE_NAME('GBX-45-HOUSING.stp'), PRODUCT('GBX-45-HOUSING','GBX-45-HOUSING'))",
+      "evidence": "docs/evidence/waves/WP-S12/d04_after_fix_default.json"
+    },
+    "nc3_frozen_instrument_cannot_witness_m26": {
+      "what": "the existing M26-adjacent frozen cases `S1-export-igs-empty` and `C-LEAD-2-fillet-default-igs` on the pre-fix and the fixed binary",
+      "result": "PASS on both binaries (lie=0 in both runs): `channel_available` accepts an explicit 4xx/5xx refusal, which is exactly what the pre-fix product already produced after WP-S1. This is why a new assertion type is required — the frozen instrument can not distinguish 'IGES explicitly unavailable' from 'IGES really written'.",
+      "evidence": [
+        "docs/evidence/waves/WP-S12/igs_base.json",
+        "docs/evidence/waves/WP-S12/igs_fix.json"
+      ]
+    },
+    "nc4_assertion_negative_test": {
+      "what": "the new `check_iges_entity_records` run against the real shipped IGES bytes of the fixed binary, with deliberately wrong expectations (forbidden-only types; absent export)",
+      "result": "ok=false with a machine-readable reason for both (`IGES consists only of types [190]` for the forbidden-only injection, `absent: true` when no export is captured); it does not pass vacuously",
+      "evidence": "docs/evidence/waves/WP-S12/REPORT.md §2 command log"
+    },
+    "nc5_unwritable_solid_is_explicit": {
+      "what": "Rust negative controls: a solid with no exact B-Rep, an exact B-Rep with a spherical face, and an empty exact B-Rep must all produce an explicit reason / Err, never an empty IGES payload",
+      "result": "green: `aether_mcp::tools::tests::iges_refuses_unwritable_solids_instead_of_shipping_an_empty_payload`",
+      "evidence": "crates/aether-mcp/src/tools.rs (test module)"
+    },
+    "nc6_staged_end_to_end": {
+      "what": "all four staged cases run end-to-end through the PATCHED instrument (scratch copy: tools/gate_s patch + case draft; repository tools/gate_s untouched), on baseline vs fixed binaries, both builds",
+      "baseline_result": "LIE=4, pass=0 (part-name cases: step_contains fails; IGES cases: http/export_bytes_gt/iges_entity_records fail on the pre-fix 501 NURBS-only payload)",
+      "after_fix_result": "PASS=4, LIE=0",
+      "evidence": [
+        "docs/evidence/waves/WP-S12/gate_s_wp_s12_baseline.json",
+        "docs/evidence/waves/WP-S12/gate_s_wp_s12_after_fix.json"
+      ]
+    }
+  },
+  "notes": [
+    "Register D04's two existing frozen cases (`C-AUDIT-D04-partname-fast`, `B-J-partname`) are NOT edited by this WP; they change verdict because the product changed.",
+    "The new occt D04 case needs `docs/challenge_exam/models/probe_fillet.aether` (already in tree) so the handle is OCCT-owned; a plain box is analytic even in the occt build (AutoKernel row 1-2 routes primitives to the analytic backend first).",
+    "`docs/evidence/gate_s/coverage.json` must be regenerated by whoever merges this file so that D04/M26 keep their register coverage references; WP-S12 did not run coverage (to avoid editing a frozen baseline artefact)."
+  ]
+}

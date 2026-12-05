@@ -4,7 +4,11 @@
 //! test (see `docs/evidence/waves/WP-S1/proven_red.json`):
 //!
 //! 1. `POST /api/export/igs` answered `200` with a **0-byte** body for an ordinary analytic part
-//!    (the IGES channel is unavailable there, and the `unavailable` reason was dropped);
+//!    (the IGES channel is unavailable there, and the `unavailable` reason was dropped). After
+//!    WP-S12 (register M26) the analytic IGES writer really emits Type 190/192 entity records for a
+//!    plane/cylinder part, so the "empty channel must be a loud refusal" control now uses the
+//!    sheet-metal flat pattern (`/api/export/dxf`), which is still genuinely unavailable for a
+//!    plain box; the IGES channel is asserted as a real, non-empty delivery instead.
 //! 2. `POST /api/evaluate` answered `200` even when the JSON-RPC evaluation came back as an
 //!    `error` (25/25 semantic and syntax errors were reported as HTTP success);
 //! 3. after a failed evaluation the **previous** solid stayed exportable — `/api/export/stp`
@@ -17,7 +21,8 @@
 use aether_app::server::LiveAppBackend;
 use serde_json::{json, Value};
 
-/// A plain analytic box: no exact NURBS faces, so the IGES channel has nothing to write.
+/// A plain analytic box: plane-only faces, so the sheet-metal flat pattern is genuinely empty while
+/// the STEP/IGES channels are real deliverables.
 const BOX_SOURCE: &str = "let b = box(dx = 20.0mm, dy = 20.0mm, dz = 10.0mm);";
 
 /// Two-step pipeline (two constructive snapshots) used to prove stale state is dropped.
@@ -84,17 +89,39 @@ fn export_igs_empty_payload_is_error() {
         String::from_utf8_lossy(&eval_body)
     );
 
+    // (ii) A box is plane/cylinder geometry, so after WP-S12 (M26) IGES is a real delivery: it must
+    // be 200 with actual IGES entity records — not 200 + 0 bytes, and not "unavailable".
+    let (igs_status, igs_ct, igs_body) =
+        backend.dispatch_http("POST", "/api/export/igs", br#"{"part_name":"ProbeBox"}"#);
+    assert_eq!(
+        igs_status, 200,
+        "IGES export of an evaluated box must be a real 200 delivery after M26, got {}: {}",
+        igs_status,
+        String::from_utf8_lossy(&igs_body)
+    );
+    assert_eq!(igs_ct, "text/plain");
+    let igs_text = String::from_utf8_lossy(&igs_body);
+    let de_records = igs_text.lines().filter(|line| line.len() == 80 && &line[72..73] == "D").count();
+    assert!(
+        de_records >= 2,
+        "M26: the IGES delivery must carry directory-entry records, got {de_records} in {} bytes",
+        igs_body.len()
+    );
+    println!("T-WP-S1-A2 POST /api/export/igs (box) -> 200 ({} bytes, {de_records} DE lines)", igs_body.len());
+
+    // (ii-b) The S1 control that still applies: a channel that genuinely has no payload must be a
+    // loud 4xx/5xx refusal carrying the kernel's reason, never a 200 with zero bytes.
     let refusal = assert_refusal(
-        "POST /api/export/igs with an empty IGES payload",
-        backend.dispatch_http("POST", "/api/export/igs", br#"{"part_name":"ProbeBox"}"#),
+        "POST /api/export/dxf with an empty sheet-metal payload",
+        backend.dispatch_http("POST", "/api/export/dxf", br#"{"part_name":"ProbeBox"}"#),
     );
     let reason = refusal["error"].as_str().unwrap();
     let lowered = reason.to_ascii_lowercase();
     assert!(
-        lowered.contains("iges") || lowered.contains("nurbs"),
-        "the IGES refusal must name the missing channel, got: {reason}"
+        lowered.contains("sheet") || lowered.contains("flat pattern") || lowered.contains("bend"),
+        "the empty-payload refusal must name the missing channel, got: {reason}"
     );
-    println!("T-WP-S1-A2 POST /api/export/igs (box) -> {}", refusal["error"]);
+    println!("T-WP-S1-A2b POST /api/export/dxf (box) -> {}", refusal["error"]);
 
     // (iii) Success path must not regress: STEP export of the same part stays 200 + real bytes.
     let (stp_status, stp_ct, stp_body) =

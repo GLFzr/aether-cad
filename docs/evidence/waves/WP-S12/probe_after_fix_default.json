@@ -1,0 +1,448 @@
+{
+  "label": "after_fix",
+  "build": "default",
+  "binary": {
+    "path": "G:\\newcad\\target\\wt\\WP-S12\\debug\\aether-app.exe",
+    "bytes": 6992896,
+    "sha256": "06190e3873f13b72c8d271e4f3fba480f439538aabff4b0796e601b9ba412365"
+  },
+  "part_name_requested": "GBX-45-HOUSING",
+  "probes": {
+    "box": {
+      "evaluate": {
+        "http": 200,
+        "content_type": "application/json",
+        "bytes": 6085,
+        "json_ok": true
+      },
+      "stp": {
+        "http": 200,
+        "content_type": "text/plain",
+        "bytes": 15643,
+        "metadata": {
+          "file_schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+          "file_name": "GBX-45-HOUSING.stp",
+          "products": [
+            [
+              "GBX-45-HOUSING",
+              "GBX-45-HOUSING"
+            ]
+          ]
+        },
+        "head": "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('AETHER-CAD Industrial Exact B-Rep Export'),'2;1');\nFILE_NAME('GBX-45-HOUSING.stp','2026-11-26T00:00:00',('AETHER-CAD AI Engine'),('AETHER Industrial Kernel'),'AETHER-KERNEL-1.0','AETHER-CAD','');\nFILE_SCHEMA(('AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }'));\nENDSEC;\nDATA;\n#1 = APPLICATION_CONTEXT('core data for automotive mechanic"
+      },
+      "igs": {
+        "http": 200,
+        "content_type": "text/plain",
+        "bytes": 2349,
+        "body_head": "AETHER-CAD Industrial IGES 5.3 Analytic Solid Export                    S0000001\n1H,,1H;,18HGBX-45-HOUSING.igs,10HAETHER-CAD,17HAETHER-KERNEL-1.0,32,38, G0000001\n6,308,15,18HGBX-45-HOUSING.igs,1.0,2,2HMM,1,0.01,15H20261126.000000,    G0000002\n1.0E-07,10000.0,6HAETHER,6HAETHER,11,0;                  ",
+        "parse": {
+          "is_iges": true,
+          "line_count": 29,
+          "all_lines_80_cols": true,
+          "sections": {
+            "S": 1,
+            "G": 3,
+            "D": 12,
+            "P": 12
+          },
+          "de_line_count": 12,
+          "entity_count": 6,
+          "entity_types": {
+            "190": 6
+          },
+          "t_reached": false,
+          "sample_de_type_fields": [
+            190,
+            190,
+            190,
+            190,
+            190,
+            190
+          ]
+        }
+      },
+      "bundle": {
+        "http": 200,
+        "schema": "AP242",
+        "schema_error": null,
+        "schema_source": "bundle.stp FILE_SCHEMA (contract D17)",
+        "ap242_requested": true,
+        "bundle_stp_metadata": {
+          "file_schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+          "file_name": "GBX-45-HOUSING.stp",
+          "products": [
+            [
+              "GBX-45-HOUSING",
+              "GBX-45-HOUSING"
+            ]
+          ]
+        },
+        "bundle_info": {
+          "hlr_segments": 8,
+          "igs_bytes": 2349,
+          "igs_entity_count": 6,
+          "igs_nurbs_surfaces": 0,
+          "igs_rational_patches": 0,
+          "igs_representation": {
+            "entity_types": [
+              {
+                "count": 6,
+                "type": 190
+              }
+            ],
+            "kind": "ANALYTIC_SURFACE_RECORDS",
+            "trimmed": false
+          },
+          "stl_triangles": 12,
+          "stp_bytes": 15643
+        },
+        "unavailable_keys": [
+          "sheetmetal_dxf"
+        ],
+        "igs_bytes": 2349,
+        "igs_report": {
+          "hlr_segments": 8,
+          "igs_bytes": 2349,
+          "igs_entity_count": 6,
+          "igs_nurbs_surfaces": 0,
+          "igs_rational_patches": 0,
+          "igs_representation": {
+            "entity_types": [
+              {
+                "count": 6,
+                "type": 190
+              }
+            ],
+            "kind": "ANALYTIC_SURFACE_RECORDS",
+            "trimmed": false
+          },
+          "stl_triangles": 12,
+          "stp_bytes": 15643
+        }
+      }
+    },
+    "bore": {
+      "evaluate": {
+        "http": 200,
+        "content_type": "application/json",
+        "bytes": 104139,
+        "json_ok": true
+      },
+      "stp": {
+        "http": 200,
+        "content_type": "text/plain",
+        "bytes": 25989,
+        "metadata": {
+          "file_schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+          "file_name": "GBX-45-HOUSING.stp",
+          "products": [
+            [
+              "GBX-45-HOUSING",
+              "GBX-45-HOUSING"
+            ]
+          ]
+        },
+        "head": "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('AETHER-CAD Industrial Exact B-Rep Export'),'2;1');\nFILE_NAME('GBX-45-HOUSING.stp','2026-11-26T00:00:00',('AETHER-CAD AI Engine'),('AETHER Industrial Kernel'),'AETHER-KERNEL-1.0','AETHER-CAD','');\nFILE_SCHEMA(('AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }'));\nENDSEC;\nDATA;\n#1 = APPLICATION_CONTEXT('core data for automotive mechanic"
+      },
+      "igs": {
+        "http": 200,
+        "content_type": "text/plain",
+        "bytes": 2673,
+        "body_head": "AETHER-CAD Industrial IGES 5.3 Analytic Solid Export                    S0000001\n1H,,1H;,18HGBX-45-HOUSING.igs,10HAETHER-CAD,17HAETHER-KERNEL-1.0,32,38, G0000001\n6,308,15,18HGBX-45-HOUSING.igs,1.0,2,2HMM,1,0.01,15H20261126.000000,    G0000002\n1.0E-07,10000.0,6HAETHER,6HAETHER,11,0;                  ",
+        "parse": {
+          "is_iges": true,
+          "line_count": 33,
+          "all_lines_80_cols": true,
+          "sections": {
+            "S": 1,
+            "G": 3,
+            "D": 14,
+            "P": 14
+          },
+          "de_line_count": 14,
+          "entity_count": 7,
+          "entity_types": {
+            "192": 1,
+            "190": 6
+          },
+          "t_reached": false,
+          "sample_de_type_fields": [
+            192,
+            190,
+            190,
+            190,
+            190,
+            190,
+            190
+          ]
+        }
+      },
+      "bundle": {
+        "http": 200,
+        "schema": "AP242",
+        "schema_error": null,
+        "schema_source": "bundle.stp FILE_SCHEMA (contract D17)",
+        "ap242_requested": true,
+        "bundle_stp_metadata": {
+          "file_schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+          "file_name": "GBX-45-HOUSING.stp",
+          "products": [
+            [
+              "GBX-45-HOUSING",
+              "GBX-45-HOUSING"
+            ]
+          ]
+        },
+        "bundle_info": {
+          "hlr_segments": 8,
+          "igs_bytes": 2673,
+          "igs_entity_count": 7,
+          "igs_nurbs_surfaces": 0,
+          "igs_rational_patches": 0,
+          "igs_representation": {
+            "entity_types": [
+              {
+                "count": 6,
+                "type": 190
+              },
+              {
+                "count": 1,
+                "type": 192
+              }
+            ],
+            "kind": "ANALYTIC_SURFACE_RECORDS",
+            "trimmed": false
+          },
+          "stl_triangles": 176,
+          "stp_bytes": 25989
+        },
+        "unavailable_keys": [
+          "sheetmetal_dxf"
+        ],
+        "igs_bytes": 2673,
+        "igs_report": {
+          "hlr_segments": 8,
+          "igs_bytes": 2673,
+          "igs_entity_count": 7,
+          "igs_nurbs_surfaces": 0,
+          "igs_rational_patches": 0,
+          "igs_representation": {
+            "entity_types": [
+              {
+                "count": 6,
+                "type": 190
+              },
+              {
+                "count": 1,
+                "type": 192
+              }
+            ],
+            "kind": "ANALYTIC_SURFACE_RECORDS",
+            "trimmed": false
+          },
+          "stl_triangles": 176,
+          "stp_bytes": 25989
+        }
+      }
+    },
+    "cylinder": {
+      "evaluate": {
+        "http": 200,
+        "content_type": "application/json",
+        "bytes": 64176,
+        "json_ok": true
+      },
+      "stp": {
+        "http": 200,
+        "content_type": "text/plain",
+        "bytes": 6340,
+        "metadata": {
+          "file_schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+          "file_name": "GBX-45-HOUSING.stp",
+          "products": [
+            [
+              "GBX-45-HOUSING",
+              "GBX-45-HOUSING"
+            ]
+          ]
+        },
+        "head": "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('AETHER-CAD Industrial Exact B-Rep Export'),'2;1');\nFILE_NAME('GBX-45-HOUSING.stp','2026-11-26T00:00:00',('AETHER-CAD AI Engine'),('AETHER Industrial Kernel'),'AETHER-KERNEL-1.0','AETHER-CAD','');\nFILE_SCHEMA(('AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }'));\nENDSEC;\nDATA;\n#1 = APPLICATION_CONTEXT('core data for automotive mechanic"
+      },
+      "igs": {
+        "http": 200,
+        "content_type": "text/plain",
+        "bytes": 1296,
+        "body_head": "AETHER-CAD Industrial IGES 5.3 Analytic Solid Export                    S0000001\n1H,,1H;,18HGBX-45-HOUSING.igs,10HAETHER-CAD,17HAETHER-KERNEL-1.0,32,38, G0000001\n6,308,15,18HGBX-45-HOUSING.igs,1.0,2,2HMM,1,0.01,15H20261126.000000,    G0000002\n1.0E-07,10000.0,6HAETHER,6HAETHER,11,0;                  ",
+        "parse": {
+          "is_iges": true,
+          "line_count": 16,
+          "all_lines_80_cols": true,
+          "sections": {
+            "S": 1,
+            "G": 3,
+            "D": 6,
+            "P": 5
+          },
+          "de_line_count": 6,
+          "entity_count": 3,
+          "entity_types": {
+            "192": 1,
+            "190": 2
+          },
+          "t_reached": false,
+          "sample_de_type_fields": [
+            192,
+            190,
+            190
+          ]
+        }
+      },
+      "bundle": {
+        "http": 200,
+        "schema": "AP242",
+        "schema_error": null,
+        "schema_source": "bundle.stp FILE_SCHEMA (contract D17)",
+        "ap242_requested": true,
+        "bundle_stp_metadata": {
+          "file_schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+          "file_name": "GBX-45-HOUSING.stp",
+          "products": [
+            [
+              "GBX-45-HOUSING",
+              "GBX-45-HOUSING"
+            ]
+          ]
+        },
+        "bundle_info": {
+          "hlr_segments": 80,
+          "igs_bytes": 1296,
+          "igs_entity_count": 3,
+          "igs_nurbs_surfaces": 0,
+          "igs_rational_patches": 0,
+          "igs_representation": {
+            "entity_types": [
+              {
+                "count": 2,
+                "type": 190
+              },
+              {
+                "count": 1,
+                "type": 192
+              }
+            ],
+            "kind": "ANALYTIC_SURFACE_RECORDS",
+            "trimmed": false
+          },
+          "stl_triangles": 156,
+          "stp_bytes": 6340
+        },
+        "unavailable_keys": [
+          "sheetmetal_dxf"
+        ],
+        "igs_bytes": 1296,
+        "igs_report": {
+          "hlr_segments": 80,
+          "igs_bytes": 1296,
+          "igs_entity_count": 3,
+          "igs_nurbs_surfaces": 0,
+          "igs_rational_patches": 0,
+          "igs_representation": {
+            "entity_types": [
+              {
+                "count": 2,
+                "type": 190
+              },
+              {
+                "count": 1,
+                "type": 192
+              }
+            ],
+            "kind": "ANALYTIC_SURFACE_RECORDS",
+            "trimmed": false
+          },
+          "stl_triangles": 156,
+          "stp_bytes": 6340
+        }
+      }
+    },
+    "fillet": {
+      "evaluate": {
+        "http": 200,
+        "content_type": "application/json",
+        "bytes": 282995,
+        "json_ok": true
+      },
+      "stp": {
+        "http": 200,
+        "content_type": "text/plain",
+        "bytes": 229394,
+        "metadata": {
+          "file_schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+          "file_name": "GBX-45-HOUSING.stp",
+          "products": [
+            [
+              "GBX-45-HOUSING",
+              "GBX-45-HOUSING"
+            ]
+          ]
+        },
+        "head": "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('AETHER-CAD Faceted B-Rep Export [DEGRADED: exact analytic B-Rep unavailable, FACETED_BREP approximation]'),'2;1');\nFILE_NAME('GBX-45-HOUSING.stp','2026-11-26T00:00:00',('AETHER-CAD AI Engine'),('AETHER Industrial Kernel'),'AETHER-KERNEL-1.0','AETHER-CAD','');\nFILE_SCHEMA(('AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }'));\nENDSEC;\nD"
+      },
+      "igs": {
+        "http": 501,
+        "content_type": "application/json",
+        "bytes": 253,
+        "body_head": "{\"error\":\"the kernel's IGES writer encodes exact plane/cylinder records (IGES type 190/192) and exact NURBS surfaces (type 128); the active solid has neither, because its polyhedral faces cannot be coalesced into an exact analytic B-Rep\",\"export\":\"igs\"}",
+        "parse": null,
+        "error": "the kernel's IGES writer encodes exact plane/cylinder records (IGES type 190/192) and exact NURBS surfaces (type 128); the active solid has neither, because its polyhedral faces cannot be coalesced into an exact analytic B-Rep"
+      },
+      "bundle": {
+        "http": 200,
+        "schema": "AP242",
+        "schema_error": null,
+        "schema_source": "bundle.stp FILE_SCHEMA (contract D17)",
+        "ap242_requested": true,
+        "bundle_stp_metadata": {
+          "file_schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+          "file_name": "GBX-45-HOUSING.stp",
+          "products": [
+            [
+              "GBX-45-HOUSING",
+              "GBX-45-HOUSING"
+            ]
+          ]
+        },
+        "bundle_info": {
+          "hlr_segments": 288,
+          "igs_bytes": 0,
+          "igs_entity_count": 0,
+          "igs_nurbs_surfaces": 0,
+          "igs_rational_patches": 0,
+          "igs_representation": null,
+          "stl_triangles": 514,
+          "stp_bytes": 229394
+        },
+        "unavailable_keys": [
+          "igs",
+          "sheetmetal_dxf"
+        ],
+        "igs_bytes": 0,
+        "igs_report": {
+          "hlr_segments": 288,
+          "igs_bytes": 0,
+          "igs_entity_count": 0,
+          "igs_nurbs_surfaces": 0,
+          "igs_rational_patches": 0,
+          "igs_representation": null,
+          "stl_triangles": 514,
+          "stp_bytes": 229394
+        }
+      }
+    }
+  },
+  "server_log": "G:\\newcad\\target\\tmp\\wp_s12_probe_after_fix_default.log",
+  "dump_dir": "G:/newcad/target/tmp/wp_s12_dump",
+  "repo_head": "7d0ed2dfdbe1cadbe9f49b206fab6e3838a6b6ac",
+  "repo_dirty": true
+}

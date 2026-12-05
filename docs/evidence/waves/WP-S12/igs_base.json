@@ -1,0 +1,246 @@
+{
+ "tool": "gate_s",
+ "schema_version": 2,
+ "mode": "fast",
+ "generated_at": "2026-12-06T02:57:17+0800",
+ "repo_head": "4dcf2a3a5a6636bf881f6edf867723b719d1c940",
+ "repo_head_at_run": "4dcf2a3a5a6636bf881f6edf867723b719d1c940",
+ "tested_source_commit": "7d0ed2df",
+ "tested_source_commit_basis": "--tested-source-commit",
+ "repo_dirty": true,
+ "product_sources_dirty_at_start": false,
+ "occt_version": "occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD",
+ "python": "3.12.10",
+ "binaries": {
+  "default": {
+   "path": "target/tmp/wp_s12_bin/base2/aether-app-default.exe",
+   "sha256": "6faeda04aa2d7f8c503586fe885fd1491d0327a627b42bb2832568fa2766d6ca",
+   "bytes": 6901760,
+   "mtime": "2026-12-06T02:45:54",
+   "source_path": "target/tmp/wp_s12_bin/base2/aether-app-default.exe",
+   "snapshot_path": "target/gate_s_bin/run_20261206-025716/aether-app-default.exe",
+   "sha256_source": "6faeda04aa2d7f8c503586fe885fd1491d0327a627b42bb2832568fa2766d6ca",
+   "sha256_after_run": "6faeda04aa2d7f8c503586fe885fd1491d0327a627b42bb2832568fa2766d6ca",
+   "stable_during_run": true
+  }
+ },
+ "budget_secs": 360,
+ "elapsed_secs": 1.2,
+ "budget_ok": true,
+ "cases_total": 2,
+ "counts": {
+  "pass": 2,
+  "refused": 0,
+  "lie": 0,
+  "unknown": 0
+ },
+ "counts_by_class": {
+  "S": {
+   "total": 2,
+   "pass": 2,
+   "refused": 0,
+   "lie": 0,
+   "unknown": 0
+  }
+ },
+ "lie_count": 0,
+ "lie_count_s": 0,
+ "hard_gate": {
+  "rule": "GATE_S_SPEC §3: lie == 0 on S-class cases; any S-class LIE fails the wave regardless of ratios",
+  "s_class_lie": 0,
+  "passed": true
+ },
+ "fixed_ratio": 1.0,
+ "pass_required_rejection_count": 0,
+ "fixed_ratio_strict": 1.0,
+ "fixed_ratio_strict_definition": "fixed_ratio_strict = (pass - pass_required_rejection) / total. pass_required_rejection = PASS results of `must_fail` cases, i.e. cases whose required behaviour is an explicit 4xx refusal with a reason; they are behaviourally correct (D-018) but are NOT evidence that a capability was implemented, so the strict ratio excludes them. fixed_ratio = pass/total stays for comparison with GATE_S_SPEC §3.",
+ "resolved_ratio": 1.0,
+ "resolved_ratio_definition": "resolved_ratio = (pass + refused_non_M_class) / total, i.e. explicit refusals only resolve S/A/R/D classes; M-class capability gaps are never counted as resolved (NEXT_ROUND_PLAN_V3 §5.2-4). The v1 formula (pass + all refused) is kept as resolved_ratio_v1_formula for comparison only and is NOT a settlement number.",
+ "resolved_ratio_v1_formula": 1.0,
+ "refused_m_class": [],
+ "refused_m_class_count": 0,
+ "lie_details": [],
+ "refused_details": [],
+ "unknown_details": [],
+ "assertion_types_declared": [
+  "http",
+  "error_empty",
+  "volume_expect",
+  "bbox_tol_mm",
+  "representation",
+  "schema",
+  "export_bytes_gt",
+  "roundtrip_rel_tol",
+  "shell_count_equals_solids",
+  "no_stale_state",
+  "status_on_failure",
+  "elapsed_lt_s",
+  "degraded",
+  "error_text",
+  "angle",
+  "edge_count",
+  "mass",
+  "inertia",
+  "bom_rows",
+  "interference_volume",
+  "min_distance",
+  "drawing_dim_count",
+  "handle_count",
+  "channel_available",
+  "watertight",
+  "violation_count",
+  "audit_issue_count",
+  "face_id_stable",
+  "step_contains",
+  "mcp_supported",
+  "repo_check",
+  "volume_upper_bound",
+  "volume_lower_bound",
+  "cli_ok",
+  "empty_result_not_exportable",
+  "bundle_schema_matches_file"
+ ],
+ "assertion_types_used": [
+  "channel_available"
+ ],
+ "assertion_types_unused": [
+  "http",
+  "error_empty",
+  "volume_expect",
+  "bbox_tol_mm",
+  "representation",
+  "schema",
+  "export_bytes_gt",
+  "roundtrip_rel_tol",
+  "shell_count_equals_solids",
+  "no_stale_state",
+  "status_on_failure",
+  "elapsed_lt_s",
+  "degraded",
+  "error_text",
+  "angle",
+  "edge_count",
+  "mass",
+  "inertia",
+  "bom_rows",
+  "interference_volume",
+  "min_distance",
+  "drawing_dim_count",
+  "handle_count",
+  "watertight",
+  "violation_count",
+  "audit_issue_count",
+  "face_id_stable",
+  "step_contains",
+  "mcp_supported",
+  "repo_check",
+  "volume_upper_bound",
+  "volume_lower_bound",
+  "cli_ok",
+  "empty_result_not_exportable",
+  "bundle_schema_matches_file"
+ ],
+ "results": [
+  {
+   "id": "S1-export-igs-empty",
+   "build": "default",
+   "corpus": "C",
+   "class": "S",
+   "kind": "sequence",
+   "title": "known S-class: export empty payload is a silent failure",
+   "verdict": "pass",
+   "reason": "all assertions hold",
+   "capability_refusal_m": false,
+   "pass_required_rejection": false,
+   "secs": 0.042,
+   "assertions": [
+    {
+     "ok": true,
+     "observed": {
+      "http": 501,
+      "body": "{\"error\":\"the kernel's IGES writer supports only NURBS surface entities (type 128); the active solid has no exact NURBS faces\",\"export\":\"igs\"}"
+     },
+     "expected": "4xx/5xx with a reason",
+     "detail": "explicit unavailable channel",
+     "absent": false,
+     "type": "channel_available"
+    }
+   ],
+   "register_ids": [
+    "S03",
+    "S05",
+    "M26"
+   ],
+   "oracle": "register S03 / LEAD_PROBES §1: non-NURBS part => /api/export/igs answers HTTP 200 with a 0-byte body",
+   "steps": [
+    {
+     "op": "evaluate",
+     "http": 200,
+     "bytes": 82293,
+     "secs": 0.02,
+     "model": "docs/challenge_exam/models/probe_fillet.aether",
+     "label": null,
+     "error_text": "",
+     "snapshot_count": 2
+    },
+    {
+     "op": "export",
+     "kind": "igs",
+     "http": -501,
+     "bytes": 142,
+     "secs": 0.011
+    }
+   ]
+  },
+  {
+   "id": "C-LEAD-2-fillet-default-igs",
+   "build": "default",
+   "corpus": "C",
+   "class": "S",
+   "kind": "sequence",
+   "title": "Lead probe 1b: IGES empty payload is a silent failure",
+   "verdict": "pass",
+   "reason": "all assertions hold",
+   "capability_refusal_m": false,
+   "pass_required_rejection": false,
+   "secs": 0.036,
+   "assertions": [
+    {
+     "ok": true,
+     "observed": {
+      "http": 501,
+      "body": "{\"error\":\"the kernel's IGES writer supports only NURBS surface entities (type 128); the active solid has no exact NURBS faces\",\"export\":\"igs\"}"
+     },
+     "expected": "4xx/5xx with a reason",
+     "detail": "explicit unavailable channel",
+     "absent": false,
+     "type": "channel_available"
+    }
+   ],
+   "register_ids": [
+    "S03",
+    "M26"
+   ],
+   "oracle": "LEAD_PROBES §1: default build returns HTTP 200 + 0 bytes for /api/export/igs",
+   "steps": [
+    {
+     "op": "evaluate",
+     "http": 200,
+     "bytes": 82293,
+     "secs": 0.022,
+     "model": "docs/challenge_exam/models/probe_fillet.aether",
+     "label": null,
+     "error_text": "",
+     "snapshot_count": 2
+    },
+    {
+     "op": "export",
+     "kind": "igs",
+     "http": -501,
+     "bytes": 142,
+     "secs": 0.012
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,494 @@
+{
+ "tool": "gate_s",
+ "schema_version": 2,
+ "mode": "fast",
+ "generated_at": "2026-12-06T03:16:48+0800",
+ "repo_head": "92af7b5b0add84269c9bec23d3a12bd7353e6ac6",
+ "repo_head_at_run": "92af7b5b0add84269c9bec23d3a12bd7353e6ac6",
+ "tested_source_commit": "7d0ed2df",
+ "tested_source_commit_basis": "--tested-source-commit",
+ "repo_dirty": true,
+ "product_sources_dirty_at_start": false,
+ "occt_version": "occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD",
+ "python": "3.12.10",
+ "binaries": {
+  "default": {
+   "path": "../../wt/WP-S12/debug/aether-app.exe",
+   "sha256": "06190e3873f13b72c8d271e4f3fba480f439538aabff4b0796e601b9ba412365",
+   "bytes": 6992896,
+   "mtime": "2026-12-06T03:12:10",
+   "source_path": "../../wt/WP-S12/debug/aether-app.exe",
+   "snapshot_path": "target/gate_s_bin/run_20261206-031642/aether-app-default.exe",
+   "sha256_source": "06190e3873f13b72c8d271e4f3fba480f439538aabff4b0796e601b9ba412365",
+   "sha256_after_run": "06190e3873f13b72c8d271e4f3fba480f439538aabff4b0796e601b9ba412365",
+   "stable_during_run": true
+  },
+  "occt": {
+   "path": "../../wt/WP-S12-occt/debug/aether-app.exe",
+   "sha256": "13020a8624f7e81678e4a8402b2f3b6a3d7289c82867b830dc34b67964663ac2",
+   "bytes": 27240448,
+   "mtime": "2026-12-06T03:12:19",
+   "source_path": "../../wt/WP-S12-occt/debug/aether-app.exe",
+   "snapshot_path": "target/gate_s_bin/run_20261206-031642/aether-app-occt.exe",
+   "sha256_source": "13020a8624f7e81678e4a8402b2f3b6a3d7289c82867b830dc34b67964663ac2",
+   "sha256_after_run": "13020a8624f7e81678e4a8402b2f3b6a3d7289c82867b830dc34b67964663ac2",
+   "stable_during_run": true
+  }
+ },
+ "budget_secs": 360,
+ "elapsed_secs": 6.02,
+ "budget_ok": true,
+ "cases_total": 4,
+ "counts": {
+  "pass": 4,
+  "refused": 0,
+  "lie": 0,
+  "unknown": 0
+ },
+ "counts_by_class": {
+  "D": {
+   "total": 2,
+   "pass": 2,
+   "refused": 0,
+   "lie": 0,
+   "unknown": 0
+  },
+  "M": {
+   "total": 2,
+   "pass": 2,
+   "refused": 0,
+   "lie": 0,
+   "unknown": 0
+  }
+ },
+ "lie_count": 0,
+ "lie_count_s": 0,
+ "hard_gate": {
+  "rule": "GATE_S_SPEC §3: lie == 0 on S-class cases; any S-class LIE fails the wave regardless of ratios",
+  "s_class_lie": 0,
+  "passed": true
+ },
+ "fixed_ratio": 1.0,
+ "pass_required_rejection_count": 0,
+ "fixed_ratio_strict": 1.0,
+ "fixed_ratio_strict_definition": "fixed_ratio_strict = (pass - pass_required_rejection) / total. pass_required_rejection = PASS results of `must_fail` cases, i.e. cases whose required behaviour is an explicit 4xx refusal with a reason; they are behaviourally correct (D-018) but are NOT evidence that a capability was implemented, so the strict ratio excludes them. fixed_ratio = pass/total stays for comparison with GATE_S_SPEC §3.",
+ "resolved_ratio": 1.0,
+ "resolved_ratio_definition": "resolved_ratio = (pass + refused_non_M_class) / total, i.e. explicit refusals only resolve S/A/R/D classes; M-class capability gaps are never counted as resolved (NEXT_ROUND_PLAN_V3 §5.2-4). The v1 formula (pass + all refused) is kept as resolved_ratio_v1_formula for comparison only and is NOT a settlement number.",
+ "resolved_ratio_v1_formula": 1.0,
+ "refused_m_class": [],
+ "refused_m_class_count": 0,
+ "lie_details": [],
+ "refused_details": [],
+ "unknown_details": [],
+ "assertion_types_declared": [
+  "http",
+  "error_empty",
+  "volume_expect",
+  "bbox_tol_mm",
+  "representation",
+  "schema",
+  "export_bytes_gt",
+  "roundtrip_rel_tol",
+  "shell_count_equals_solids",
+  "no_stale_state",
+  "status_on_failure",
+  "elapsed_lt_s",
+  "degraded",
+  "error_text",
+  "angle",
+  "edge_count",
+  "mass",
+  "inertia",
+  "bom_rows",
+  "interference_volume",
+  "min_distance",
+  "drawing_dim_count",
+  "handle_count",
+  "channel_available",
+  "watertight",
+  "violation_count",
+  "audit_issue_count",
+  "face_id_stable",
+  "step_contains",
+  "mcp_supported",
+  "repo_check",
+  "volume_upper_bound",
+  "volume_lower_bound",
+  "cli_ok",
+  "empty_result_not_exportable",
+  "bundle_schema_matches_file",
+  "iges_entity_records"
+ ],
+ "assertion_types_used": [
+  "export_bytes_gt",
+  "http",
+  "iges_entity_records",
+  "schema",
+  "step_contains"
+ ],
+ "assertion_types_unused": [
+  "error_empty",
+  "volume_expect",
+  "bbox_tol_mm",
+  "representation",
+  "roundtrip_rel_tol",
+  "shell_count_equals_solids",
+  "no_stale_state",
+  "status_on_failure",
+  "elapsed_lt_s",
+  "degraded",
+  "error_text",
+  "angle",
+  "edge_count",
+  "mass",
+  "inertia",
+  "bom_rows",
+  "interference_volume",
+  "min_distance",
+  "drawing_dim_count",
+  "handle_count",
+  "channel_available",
+  "watertight",
+  "violation_count",
+  "audit_issue_count",
+  "face_id_stable",
+  "mcp_supported",
+  "repo_check",
+  "volume_upper_bound",
+  "volume_lower_bound",
+  "cli_ok",
+  "empty_result_not_exportable",
+  "bundle_schema_matches_file"
+ ],
+ "results": [
+  {
+   "id": "wp-s12-step-partname-default",
+   "build": "default",
+   "corpus": "WP-S12",
+   "class": "D",
+   "kind": "sequence",
+   "title": "WP-S12 D04 (default): FILE_NAME and PRODUCT carry the requested part_name, not the last feature name",
+   "verdict": "pass",
+   "reason": "all assertions hold",
+   "capability_refusal_m": false,
+   "pass_required_rejection": false,
+   "secs": 0.004,
+   "assertions": [
+    {
+     "ok": true,
+     "observed": 200,
+     "expected": 200,
+     "detail": "step[main] export status",
+     "absent": false,
+     "type": "http"
+    },
+    {
+     "ok": true,
+     "observed": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+     "expected": [
+      "AP242"
+     ],
+     "detail": "STEP FILE_SCHEMA honesty",
+     "absent": false,
+     "type": "schema"
+    },
+    {
+     "ok": true,
+     "observed": 15643,
+     "expected": "> 1000",
+     "detail": "export payload must not be empty",
+     "absent": false,
+     "type": "export_bytes_gt"
+    },
+    {
+     "ok": true,
+     "observed": "all present",
+     "expected": [
+      "FILE_NAME('GBX-45-HOUSING.stp'",
+      "PRODUCT('GBX-45-HOUSING','GBX-45-HOUSING'"
+     ],
+     "detail": "required STEP substrings",
+     "absent": false,
+     "type": "step_contains"
+    }
+   ],
+   "register_ids": [
+    "D04"
+   ],
+   "oracle": "shipped STEP bytes: FILE_NAME first argument == '<part_name>.stp' and the first PRODUCT entity id and name == part_name. Pre-fix the analytic writer wrote FILE_NAME('b.stp') / PRODUCT('b','b') — the internal feature tag (register D04).",
+   "steps": [
+    {
+     "op": "evaluate",
+     "http": 200,
+     "bytes": 4409,
+     "secs": 0.002,
+     "model": null,
+     "label": null,
+     "error_text": "",
+     "snapshot_count": 1
+    },
+    {
+     "op": "export",
+     "kind": "stp",
+     "http": 200,
+     "bytes": 15643,
+     "secs": 0.002
+    }
+   ]
+  },
+  {
+   "id": "wp-s12-step-partname-occt",
+   "build": "occt",
+   "corpus": "WP-S12",
+   "class": "D",
+   "kind": "sequence",
+   "title": "WP-S12 D04 (occt): the OpenCASCADE writer's COMPOUND / 'Open CASCADE Shape Model' header is replaced by the requested part_name",
+   "verdict": "pass",
+   "reason": "all assertions hold",
+   "capability_refusal_m": false,
+   "pass_required_rejection": false,
+   "secs": 0.12,
+   "assertions": [
+    {
+     "ok": true,
+     "observed": 200,
+     "expected": 200,
+     "detail": "step[main] export status",
+     "absent": false,
+     "type": "http"
+    },
+    {
+     "ok": true,
+     "observed": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF {1 0 10303 442 1 1 4 }",
+     "expected": [
+      "AP242"
+     ],
+     "detail": "STEP FILE_SCHEMA honesty",
+     "absent": false,
+     "type": "schema"
+    },
+    {
+     "ok": true,
+     "observed": 64032,
+     "expected": "> 1000",
+     "detail": "export payload must not be empty",
+     "absent": false,
+     "type": "export_bytes_gt"
+    },
+    {
+     "ok": true,
+     "observed": "all present",
+     "expected": [
+      "FILE_NAME('GBX-45-HOUSING.stp'",
+      "PRODUCT('GBX-45-HOUSING','GBX-45-HOUSING'"
+     ],
+     "detail": "required STEP substrings",
+     "absent": false,
+     "type": "step_contains"
+    }
+   ],
+   "register_ids": [
+    "D04"
+   ],
+   "oracle": "shipped STEP bytes of an OCCT-owned handle (a fillet is OCCT-first): FILE_NAME/PRODUCT must carry the requested part_name. Pre-fix the file said FILE_NAME('Open CASCADE Shape Model') and PRODUCT('COMPOUND','COMPOUND') — register D04's occt half.",
+   "steps": [
+    {
+     "op": "evaluate",
+     "http": 200,
+     "bytes": 25756,
+     "secs": 0.072,
+     "model": "docs/challenge_exam/models/probe_fillet.aether",
+     "label": null,
+     "error_text": "",
+     "snapshot_count": 2
+    },
+    {
+     "op": "export",
+     "kind": "stp",
+     "http": 200,
+     "bytes": 64032,
+     "secs": 0.045
+    }
+   ]
+  },
+  {
+   "id": "wp-s12-iges-entities-default",
+   "build": "default",
+   "corpus": "WP-S12",
+   "class": "M",
+   "kind": "sequence",
+   "title": "WP-S12 M26 (default): an ordinary planar box writes six Type-190 IGES entity records, not 0 bytes and not only NURBS",
+   "verdict": "pass",
+   "reason": "all assertions hold",
+   "capability_refusal_m": false,
+   "pass_required_rejection": false,
+   "secs": 0.002,
+   "assertions": [
+    {
+     "ok": true,
+     "observed": 200,
+     "expected": 200,
+     "detail": "step[main] export status",
+     "absent": false,
+     "type": "http"
+    },
+    {
+     "ok": true,
+     "observed": 2349,
+     "expected": "> 500",
+     "detail": "export payload must not be empty",
+     "absent": false,
+     "type": "export_bytes_gt"
+    },
+    {
+     "ok": true,
+     "observed": {
+      "http": 200,
+      "bytes": 2349,
+      "line_count": 29,
+      "all_lines_80_columns": true,
+      "bad_column_lines": [],
+      "de_line_count": 12,
+      "entity_count": 6,
+      "entity_types": [
+       190,
+       190,
+       190,
+       190,
+       190,
+       190
+      ]
+     },
+     "expected": {
+      "min_entities": 6,
+      "required_types": [
+       190
+      ],
+      "min_type_counts": {
+       "190": 6
+      },
+      "forbidden_only_types": [
+       126,
+       128
+      ]
+     },
+     "detail": "IGES entity records match the part",
+     "absent": false,
+     "type": "iges_entity_records"
+    }
+   ],
+   "register_ids": [
+    "M26"
+   ],
+   "oracle": "shipped IGES 5.3 file: 80-column records, six Directory-Entry pairs of entity Type 190 (plane surface) matching the box's six faces. Pre-fix the writer emitted only NURBS types 126/128, so a plane/cylinder part produced no IGES at all (register M26).",
+   "steps": [
+    {
+     "op": "evaluate",
+     "http": 200,
+     "bytes": 4409,
+     "secs": 0.001,
+     "model": null,
+     "label": null,
+     "error_text": "",
+     "snapshot_count": 1
+    },
+    {
+     "op": "export",
+     "kind": "igs",
+     "http": 200,
+     "bytes": 2349,
+     "secs": 0.001
+    }
+   ]
+  },
+  {
+   "id": "wp-s12-iges-cylinder-default",
+   "build": "default",
+   "corpus": "WP-S12",
+   "class": "M",
+   "kind": "sequence",
+   "title": "WP-S12 M26 (default): a cylinder writes two Type-190 end caps plus one exact Type-192 right circular cylindrical surface",
+   "verdict": "pass",
+   "reason": "all assertions hold",
+   "capability_refusal_m": false,
+   "pass_required_rejection": false,
+   "secs": 0.003,
+   "assertions": [
+    {
+     "ok": true,
+     "observed": 200,
+     "expected": 200,
+     "detail": "step[main] export status",
+     "absent": false,
+     "type": "http"
+    },
+    {
+     "ok": true,
+     "observed": 1296,
+     "expected": "> 500",
+     "detail": "export payload must not be empty",
+     "absent": false,
+     "type": "export_bytes_gt"
+    },
+    {
+     "ok": true,
+     "observed": {
+      "http": 200,
+      "bytes": 1296,
+      "line_count": 16,
+      "all_lines_80_columns": true,
+      "bad_column_lines": [],
+      "de_line_count": 6,
+      "entity_count": 3,
+      "entity_types": [
+       192,
+       190,
+       190
+      ]
+     },
+     "expected": {
+      "min_entities": 3,
+      "required_types": [
+       190,
+       192
+      ],
+      "min_type_counts": {
+       "190": 2,
+       "192": 1
+      },
+      "forbidden_only_types": [
+       126,
+       128
+      ]
+     },
+     "detail": "IGES entity records match the part",
+     "absent": false,
+     "type": "iges_entity_records"
+    }
+   ],
+   "register_ids": [
+    "M26"
+   ],
+   "oracle": "shipped IGES 5.3 file: entity census = 2 x Type 190 + 1 x Type 192; the register-M26 'plane/cylinder solids are exportable' claim. Pre-fix: 0 entity records.",
+   "steps": [
+    {
+     "op": "evaluate",
+     "http": 200,
+     "bytes": 20674,
+     "secs": 0.001,
+     "model": null,
+     "label": null,
+     "error_text": "",
+     "snapshot_count": 1
+    },
+    {
+     "op": "export",
+     "kind": "igs",
+     "http": 200,
+     "bytes": 1296,
+     "secs": 0.001
+    }
+   ]
+  }
+ ]
+}
