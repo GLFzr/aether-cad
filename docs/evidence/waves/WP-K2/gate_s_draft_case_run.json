@@ -96,7 +96,7 @@
      "type": "watertight"
     }
    ],
-   "secs": 0.016
+   "secs": 0.002
   },
   {
    "id": "WP-K2-invalid-local-selector-is-refused",
@@ -136,7 +136,7 @@
      "type": "error_text"
     }
    ],
-   "secs": 0.015
+   "secs": 0.012
   }
  ]
 }

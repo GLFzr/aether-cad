@@ -36,9 +36,9 @@
 | 2 | `local_selector_is_available_in_dsl` 绿 | `test ... ok`：`edges(convex && within_sphere(...))` 圆角模型（体 399,790.35 mm³，8 棱窗口）与 `faces(normal_parallel(+Z))` 抽壳模型（73,068 mm³ 闭式）都端到端求值成功 | `cargo test -j 1 -p aether-lang --test wp_k2_local_selectors local_selector_is_available_in_dsl` | 通过 |
 | 3 | `faces_axis_extreme_returns_extreme_faces_only` 绿（A10 另一半；盒+孔期望 1 个顶面） | `test ... ok`：parser 默认输出 `top_k = 0`；盒+孔 `query_selector` 返回 1 个 `z = 50` 顶面（面积≈7549.47，8000−π·144±10）；显式 `top_k = 4` 仍返回 4；盒的 `edges(axis_max(+Z))` 仍 4 条并列顶棱 | `cargo test -j 1 -p aether-lang --test wp_k2_local_selectors faces_axis_extreme_returns_extreme_faces_only` | 通过 |
 | 4 | 三条都有 proven-red（基线 master 上红） | 基线 `92af7b5`：4/4 lang 测试红（`Unknown selector predicate 'within_sphere'`；`top_k` 断言 4≠0）；kernel 默认 2 红 / occt 变体 4 红（`top_k=0`→空集、负半径→`Ok([])`）。详见 `proven_red.json`（含 raw 日志） | `cargo test -j 1 -p aether-lang --test wp_k2_local_selectors`（基线）；kernel 两变体 | 通过 |
-| 5 | `cargo test -j 1 -p aether-lang -p aether-kernel` + occt 变体全绿；既有测试一个不少 | 5 次全量套件（合并 `master`=`fe48a35` 后复跑，merge commit `5e69f88`，见下表）合计 **348 passed / 0 failed**；既有测试文件 0 改动、0 删除、0 放宽 | `docs/evidence/waves/WP-K2/raw/postmerge_*.log` | 通过 |
+| 5 | `cargo test -j 1 -p aether-lang -p aether-kernel` + occt 变体全绿；既有测试一个不少 | 5 次全量套件（合并 `master`=`9af3f97` 后复跑，merge commit `136cd2f`，见下表）合计 **348 passed / 0 failed**；既有测试文件 0 改动、0 删除、0 放宽 | `docs/evidence/waves/WP-K2/raw/postmerge_*.log` | 通过 |
 
-全量套件（合并 master 后复跑，`raw/postmerge_*.log`）：
+全量套件（最终 master `9af3f97` 合入后复跑，`raw/final_*.log`）：
 
 | 套件 | 命令 | passed | failed |
 |---|---|---|---|
@@ -50,15 +50,17 @@
 | app 回归（既有 DSL `axis_max` 用户） | `cargo test -j 1 -p aether-app --test capability_boundary_eval --test golden_cad_benchmarks --test wp_d1_mass_properties` | 1+11+4 | 0 |
 
 （合并前在本 WP 自身基线 `92af7b5` 上的同 5 套件合计 318 passed / 0 failed，见 `raw/green_*.log`；
-两套数字的差异全部来自 master 合入的新测试，本 WP 的 3 个新测试在两套数字里都存在。）
+中间一轮 `fe48a35` 合并为 348，最终 `9af3f97` 合并同样 348 —— 差异全部来自 master 合入的新测试，
+本 WP 的 3 个新测试在每套数字里都存在。）
 
 另：`cargo fmt --all -- --check` 通过；`cargo clippy --all-targets -- -D warnings` 在
 `-p aether-lang -p aether-kernel -p aether-kernel-occt` 默认与 `--features occt` 两种构建下均为 0 警告
-（合并 master 后复跑同样为 0，见 `raw/postmerge_clippy_*.log`、`raw/postmerge_fmt_check.log`）。
+（合并 master 后复跑同样为 0，见 `raw/postmerge_clippy_*.log`、`raw/postmerge_fmt_check.log`、`raw/final_clippy_*.log`、`raw/final_fmt_check.log`）。
 
-**合并 master**：`fe48a35`（WP-S7/WP-S12/WP-I5 等）→ merge commit `5e69f88`，无冲突；合并后上述套件、
-3 条 Gate-S draft 用例（`gate_s_draft_case_run.json` 已按 post-merge 构建刷新为 pass/pass/pass）与 app
-回归全部复跑通过。
+**合并 master（收尾必做，共两轮）**：`fe48a35`（WP-S7/WP-S12/WP-I5 等）→ merge `5e69f88`；
+随后 master 又推进到 `9af3f97`（WP-I10 等）→ merge `136cd2f`。两次均无冲突；每轮合并后上述 5 套件、
+3 条 Gate-S draft 用例（`gate_s_draft_case_run.json` 最终按 `9af3f97` 构建刷新为 pass/pass/pass）
+与 app 回归全部复跑通过。
 
 ## 3. proven-red（commit sha / 用例名 / 修复前输出摘要）
 

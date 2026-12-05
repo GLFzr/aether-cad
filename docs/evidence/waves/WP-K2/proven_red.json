@@ -98,5 +98,5 @@
     "aether-kernel --features occt --test wp_k2_selector": "2 passed / 4 failed",
     "Gate-S draft cases (master binary, default build)": "pass 0 / refused 1 / lie 2 / unknown 0"
   },
-  "fixed_head": "5e69f88 (merge master fe48a35 into task/WP-K2; WP-K2 product commit 4e65fa1)"
+  "fixed_head": "136cd2f (merge master 9af3f97 into task/WP-K2; WP-K2 product commit 4e65fa1)"
 }
