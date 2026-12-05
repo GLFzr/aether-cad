@@ -1,11 +1,16 @@
- M crates/aether-kernel-occt/src/boolean.rs
- M crates/aether-kernel-occt/src/features.rs
- M crates/aether-kernel-occt/src/io.rs
- M crates/aether-kernel-occt/src/lib.rs
- M crates/aether-kernel/src/auto_kernel.rs
-?? crates/aether-kernel-occt/src/budget.rs
-?? crates/aether-kernel-occt/tests/handle_lifecycle.rs
-?? crates/aether-kernel-occt/tests/request_budget.rs
-?? crates/aether-kernel/tests/wp_k3_diagnostics.rs
-?? crates/aether-kernel/tests/wp_k3_lifecycle_budget.rs
-?? docs/evidence/waves/WP-K3/
+commit 4767d9a05b838874917817cb5c53e627dd5c0929
+
+M	crates/aether-kernel-occt/src/boolean.rs
+A	crates/aether-kernel-occt/src/budget.rs
+M	crates/aether-kernel-occt/src/features.rs
+M	crates/aether-kernel-occt/src/io.rs
+M	crates/aether-kernel-occt/src/lib.rs
+A	crates/aether-kernel-occt/tests/handle_lifecycle.rs
+A	crates/aether-kernel-occt/tests/request_budget.rs
+M	crates/aether-kernel/src/auto_kernel.rs
+A	crates/aether-kernel/tests/wp_k3_diagnostics.rs
+A	crates/aether-kernel/tests/wp_k3_lifecycle_budget.rs
+A	docs/evidence/waves/WP-K3/REPORT.md
+A	docs/evidence/waves/WP-K3/changed_files.txt
+A	docs/evidence/waves/WP-K3/diff_numstat.txt
+A	docs/evidence/waves/WP-K3/proven_red.json

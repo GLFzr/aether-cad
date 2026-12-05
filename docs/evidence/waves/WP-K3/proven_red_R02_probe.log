@@ -1,0 +1,44 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling autocfg v1.5.1
+   Compiling num-traits v0.2.19
+   Compiling paste v1.0.15
+   Compiling safe_arch v0.7.4
+   Compiling matrixmultiply v0.3.11
+   Compiling wide v0.7.33
+   Compiling num-complex v0.4.6
+   Compiling num-integer v0.1.47
+   Compiling approx v0.5.1
+   Compiling syn v2.0.119
+   Compiling rawpointer v0.2.1
+   Compiling nalgebra-macros v0.2.2
+   Compiling simba v0.9.1
+   Compiling num-rational v0.4.2
+   Compiling typenum v1.20.1
+   Compiling nalgebra v0.33.3
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-K3-red\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K3-red\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-K3-red\crates\aether-lang)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 12s
+     Running tests\probe_k3_red.rs (G:/newcad/target/wt/WP-K3-red\debug\deps\probe_k3_red-0aca381f7a0190d1.exe)
+
+running 1 test
+test probe_failed_evaluation_discards_completed_steps ... PROBE R02: evaluation failed with: Chamfer failed: distance=40 does not fit the local geometry on 4 edge(s): BRepFilletAPI_MakeChamfer did not complete
+PROBE R02: the `Err` carries **no** partial results — `IncrementalDagEvaluator::evaluate` returns `Result<EvaluationReport, String>` and the report (with its completed snapshots) never exists on the error path
+PROBE R02: at 0f8e5cc there is no partial-result/checkpoint channel at the kernel layer either: `AutoKernel` exposes no accessor for the steps that already completed before the failure
+
+thread 'probe_failed_evaluation_discards_completed_steps' (48680) panicked at crates\aether-lang\tests\probe_k3_red.rs:46:13:
+R02 red: a failed evaluation lost every completed step (no partial results, no checkpoint)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    probe_failed_evaluation_discards_completed_steps
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+error: test failed, to rerun pass `-p aether-lang --test probe_k3_red`
+red_probe_lang_exit=101

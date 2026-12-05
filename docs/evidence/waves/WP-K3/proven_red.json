@@ -68,7 +68,7 @@
     }
   ],
   "green_after_fix": {
-    "commit": "see REPORT §3 / task/WP-K3 head",
+    "commit": "4767d9a05b838874917817cb5c53e627dd5c0929",
     "commands": [
       "cargo test -j 1 -p aether-kernel-occt --features occt",
       "cargo test -j 1 -p aether-kernel --features occt",

@@ -1,0 +1,32 @@
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-K3\crates\aether-contracts)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.01s
+     Running unittests src\lib.rs (G:/newcad/target/wt/WP-K3\debug\deps\aether_contracts-1647c66741f22806.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\contract_v3.rs (G:/newcad/target/wt/WP-K3\debug\deps\contract_v3-d2a247b1acc8a285.exe)
+
+running 11 tests
+test accuracy_kind_value_and_unit_are_cross_validated ... ok
+test edge_parallel_curved_edge_is_false_not_error ... ok
+test edge_parallel_degenerate_edge_still_errs ... ok
+test analytic_accessor_is_scoped_and_refuses_occt_handles ... ok
+test edge_parallel_straight_edge_uses_bidirectional_tolerance ... ok
+test faceted_representation_must_be_marked_degraded ... ok
+test representation_honesty_rejects_reason_without_degradation ... ok
+test representation_honesty_requires_reason_when_degraded ... ok
+test representation_honesty_json_carries_the_five_contract_fields ... ok
+test schema_must_match_step_file_schema ... ok
+test read_only_diagnostic_accessors_do_not_change_kernel_state ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+   Doc-tests aether_contracts
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+contracts_exit=0

@@ -1,0 +1,21 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K3\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.29s
+     Running tests\wp_k3_diagnostics.rs (G:/newcad/target/wt/WP-K3\debug\deps\wp_k3_diagnostics-c0f039e13678e50c.exe)
+
+running 2 tests
+test analytic_accessor_is_scoped_and_refuses_occt_handles ... ok
+test auto_kernel_read_only_diagnostics_preserve_state ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests\wp_k3_lifecycle_budget.rs (G:/newcad/target/wt/WP-K3\debug\deps\wp_k3_lifecycle_budget-72312fe60fc16bd3.exe)
+
+running 4 tests
+test auto_kernel_releases_bridge_intermediates_after_20_occt_first_features ... ok
+test failure_returns_partial_results_and_error ... ok
+test occt_feature_refuses_an_expired_request_deadline_without_allocating ... ok
+test timeout_returns_partial_and_error ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.61s
+
+exit=0

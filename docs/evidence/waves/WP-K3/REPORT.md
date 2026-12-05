@@ -1,6 +1,7 @@
 # WP-K3 报告（OCCT 生命周期 / 预算：R02 / R03 / R04 + 契约 v3 D10）
 
 > 分支：`task/WP-K3`（基线 `0f8e5cc`，前置合并 `7c222b7` = WP0.1 契约 v3，Lead 已批准）。
+> 代码+证据提交：`4767d9a`（`feat(kernel): WP-K3 …`）。
 > 证据目录：`docs/evidence/waves/WP-K3/`。proven-red 探针在独立 worktree `.worktrees/WP-K3-red`（detached at `0f8e5cc`，只加未跟踪探针文件）实跑。
 
 ## 1. 做了什么（逐条对应 V3 §4.3 WP-K3 动作 + Lead 补充 D10）
