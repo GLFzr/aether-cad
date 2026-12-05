@@ -3,6 +3,8 @@
 - **base commit**：`4aed0b889800b28fc215b6e25f5928db82982462`（`task/WP-K4` 从 master 拉出；即 `4aed0b8`，WP-S7 合并后）
 - **分支**：`task/WP-K4`（未提交 master）
 - **修复 commit**：`65fbaaa feat(occt): per-edge fillet feasibility precheck with structured diagnosis (B5c, WP-K4)`
+- **证据 commit**：`a3d40d4 docs(evidence): WP-K4 report, proven-red record and Gate-S case drafts (B5c)`
+- **merge commit**：`552f221 Merge branch 'master' into task/WP-K4`（收尾要求：先 `git merge master`，master 已前进到 `73a61e8`，无冲突）
 - **范围**：`crates/aether-kernel-occt/src/features.rs`（唯一产品文件）、本 WP 新增两个测试文件、`docs/evidence/waves/WP-K4/**`、`docs/evidence/gate_s/case_change_records/WP-K4.json`
 - **契约**：未改动（`docs/evidence/T15.0b_contract.md` / `crates/aether-contracts/**` 0 改动）
 - **报数（V3 §1 口径）**：`fixed = 1`、`resolved = 2`、`not_covered = 3`（定义见 §5 开头；本 WP 不宣称 R01/S09 整体修好）
@@ -34,6 +36,10 @@
 | 6 | 既有测试一个不少 | 与 W1 冻结基线 `docs/evidence/waves/W1/list_occt.now` 比对：OCCT crate 基线 63 个测试名 → 当前 86，**missing = 0**；新增 23 条全部可解释（WP-K3 预算/生命周期 15 条 + WP-K1 2 条 + WP-S3 1 条 + WP-K4 3 条 + primitives 2 条）。`git status` 亦确认本 WP 未修改任何既有测试文件 | `python …/compare_names`（输出 `raw/test_name_diff.txt`） | **通过** |
 | 7 | （仓内门禁附加）格式 / 静态检查 / 无 occt 构建 | `cargo fmt --all -- --check` exit 0；`cargo clippy -j 1 -p aether-kernel-occt --all-targets --features occt -- -D warnings` exit 0；`cargo check -j 1 -p aether-kernel-occt --no-default-features` exit 0 | 见 `raw/green_fmt_check.log`、`raw/green_clippy_occt.log`、`raw/green_occt_no_default_features.log` | **通过** |
 
+**`git merge master` 后复跑（最终树 `552f221`，master `73a61e8`）**：判据 1/2 的定向两文件仍是 `2 passed + 1 passed`（`raw/green_after_merge_wp_k4_tests.log`）；判据 4 `90 passed / 0 failed / 0 ignored`（`raw/green_after_merge_occt_full_suite.log`，16 个 `test result` 块）；判据 5 `75 passed / 0 failed / 0 ignored`（`raw/green_after_merge_kernel_default.log`，20 块）；判据 7 fmt/clippy/无 occt 构建全 exit 0（`raw/green_after_merge_*.log`）；判据 6 的测试名比对改用合并后清单（`raw/occt_test_list_after_merge.log`），`missing = 0`（`raw/test_name_diff.txt`）。**合并未引入任何数值变化。**
+
+**跨 crate 附加回归（非本 WP 必过项，供 Lead 判断影响面）**：`cargo test -j 1 -p aether-kernel --features occt` 在合并树上 `101 passed / 0 failed / 0 ignored`（20 块，exit 0，`raw/after_merge_kernel_with_occt_suite.log`）——即 `AutoKernel` 的 OCCT 桥接路径（含 `fillet_r60` 的“OCCT 失败→解析自愈”契约 D15.2 用例）未被本次预检改变。
+
 **判据 1 实测输出摘录**（`raw/green_wp_k4_tests.log` 同源）：
 
 ```
@@ -56,7 +62,7 @@ the largest radius every selected edge accepts is 9.761 mm). Suggestion: fillet(
 
 ## 3. proven-red（commit sha / 用例名 / 修复前输出摘要）
 
-red commit：`4aed0b889800b28fc215b6e25f5928db82982462`（= 分支点；本次红测只把 `crates/aether-kernel-occt/src/features.rs` 回退到该 commit，测试文件保留，产品代码未改）。结构化记录：`proven_red.json`；原始日志：`raw/proven_red_wp_k4_fillet_feasibility.log`（exit 101，`0 passed; 2 failed`）。
+red commit：`4aed0b889800b28fc215b6e25f5928db82982462`（= 分支点；本次红测只把 `crates/aether-kernel-occt/src/features.rs` 回退到该 commit，测试文件保留，产品代码未改；红测在合并 master 之前采集，修复后并在 `552f221` 合并树上复跑绿）。结构化记录：`proven_red.json`；原始日志：`raw/proven_red_wp_k4_fillet_feasibility.log`（exit 101，`0 passed; 2 failed`）。
 
 | 编号 | 用例 | 修复前（exit 101）输出摘要 |
 |---|---|---|
