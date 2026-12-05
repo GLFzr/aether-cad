@@ -6,9 +6,12 @@
  "trigger": "docs/evidence/waves/WP0.2/REVIEW.md §①-1 / §④-1（阻塞 1）：v1 冻结后 3 条 fast 审计探针被删除且无 case_change_record。",
  "history": {
   "frozen_at": "bd767e2 (gate-s v1 freeze state)",
-  "deleted_in": "b29d38f (\"gate-s late case fixes\")",
+  "deleted_in": "b29d38f (\"style: cargo fmt on merged WP-S1/S5/0.1; gate-s late case fixes; W1 gate logs\")",
+  "deleted_by": "b29d38f 的作者（本仓提交身份 GLFzr <auditor@local>；即 WP0.2 首轮代理 gate-build 的后续提交）。REVIEW rev-02 §⑤-9 指出：删除未经 Lead 批准、无记录，因此不存在“谁批”。",
+  "deletion_basis": "无。提交信息只写 \"gate-s late case fixes\"，未给出删除理由，也没有 case_change_record；REVIEW rev-02 判定这违反 GATE_S_SPEC §4.1 / V3 §5.2-2（“不改 Gate-S 基线；确需改断言 → 写 case_change_record，否则视为作弊”）。事后可复核的动机只能是：这 3 条把 M 类能力缺失判成 LIE，删掉后 lie 81→78、fast 覆盖 62/63→59/63。",
   "deletion_evidence": "git diff bd767e2..5a64300 -- tools/gate_s/gen_cases.py = −24 lines; -- tools/gate_s/cases/c_honesty.json = −86 lines; 全仓无 case_change_record",
-  "effect_of_deletion": "v1 语料 168→165、fast 结果 141→138、lie_count 81→78、fast register 覆盖 62/63→59/63"
+  "effect_of_deletion": "v1 语料 168→165、fast 结果 141→138、lie_count 81→78、fast register 覆盖 62/63→59/63",
+  "restoration_basis": "REVIEW rev-02 §①-1/§④-1（阻塞 1）+ Lead D-013 派单（恢复为默认处置）；恢复方式 = 从 bd767e2 原样取回用例定义（parsed-identical），不是重新设计断言。"
  },
  "action": "从 bd767e2 原样恢复三条用例（gen_cases.py 的生成逻辑 + 重新生成 c_honesty.json），不改任何断言/容差/oracle。",
  "cases": [

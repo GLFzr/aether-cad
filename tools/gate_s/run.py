@@ -229,6 +229,7 @@ def run(args):
                     "verdict": verdict["verdict"],
                     "reason": verdict.get("reason"),
                     "capability_refusal_m": bool(verdict.get("capability_refusal_m")),
+                    "pass_required_rejection": bool(verdict.get("pass_required_rejection")),
                     "secs": round(obs.get("total_secs", time.time() - t0), 3),
                     "assertions": verdict.get("assertions") or [],
                     "register_ids": case.get("register_ids") or [],
@@ -285,6 +286,11 @@ def run(args):
     refused_m_class = [r for r in results
                        if r.get("capability_refusal_m") or (r["verdict"] == "refused"
                                                             and r["class"] == "M")]
+    # D-018: a must_fail case whose required behaviour IS an explicit refusal is a
+    # PASS (behaviour correct), but it is not a "capability fixed".  Flag those
+    # passes so the report can give both `fixed_ratio` and `fixed_ratio_strict`.
+    pass_required_rejection = [r for r in results
+                               if r["verdict"] == "pass" and r.get("pass_required_rejection")]
     by_class = {}
     for record in results:
         cls = record["class"] or "?"
@@ -301,6 +307,12 @@ def run(args):
     # counted as resolved, whichever bucket they ended in (v2 puts them in
     # UNKNOWN, so the four-bucket counts stay honest).
     resolved_numerator = counts.get("pass", 0) + len(refused_non_m)
+    # D-018: `fixed_ratio` counts every PASS; `fixed_ratio_strict` excludes the
+    # PASSes that are "the required behaviour is an explicit refusal" (must_fail
+    # cases), so it measures capability actually delivered.  `resolved_ratio`
+    # keeps its v2 definition and is unchanged by this split.
+    fixed_ratio_strict = ((counts.get("pass", 0) - len(pass_required_rejection)) / total
+                          if total else None)
     s_class_lie = len(lie_s)
     hard_gate_ok = s_class_lie == 0
     report = {
@@ -333,6 +345,16 @@ def run(args):
             "passed": hard_gate_ok,
         },
         "fixed_ratio": round(counts.get("pass", 0) / total, 6) if total else None,
+        "pass_required_rejection_count": len(pass_required_rejection),
+        "fixed_ratio_strict": (round(fixed_ratio_strict, 6)
+                               if fixed_ratio_strict is not None else None),
+        "fixed_ratio_strict_definition":
+            "fixed_ratio_strict = (pass - pass_required_rejection) / total. "
+            "pass_required_rejection = PASS results of `must_fail` cases, i.e. cases "
+            "whose required behaviour is an explicit 4xx refusal with a reason; they are "
+            "behaviourally correct (D-018) but are NOT evidence that a capability was "
+            "implemented, so the strict ratio excludes them. fixed_ratio = pass/total "
+            "stays for comparison with GATE_S_SPEC §3.",
         "resolved_ratio": round(resolved_numerator / total, 6) if total else None,
         "resolved_ratio_definition":
             "resolved_ratio = (pass + refused_non_M_class) / total, i.e. explicit "
@@ -390,9 +412,13 @@ def run(args):
     print("Gate-S %s: total=%d pass=%d refused=%d LIE=%d unknown=%d  (S-class LIE=%d)  %.1fs"
           % (args.mode, total, counts.get("pass", 0), counts.get("refused", 0),
              counts.get("lie", 0), counts.get("unknown", 0), len(lie_s), elapsed))
-    print("ratios: fixed=pass/total=%s  resolved=(pass+refused_non_M)/total=%s  "
+    print("ratios: fixed=pass/total=%s  fixed_strict=(pass-required_rejection)/total=%s  "
+          "resolved=(pass+refused_non_M)/total=%s  "
           "M-class capability refusals listed separately: %d"
-          % (report["fixed_ratio"], report["resolved_ratio"], len(refused_m_class)))
+          % (report["fixed_ratio"], report["fixed_ratio_strict"],
+             report["resolved_ratio"], len(refused_m_class)))
+    print("required-rejection PASS (D-018, must_fail cases that correctly refused): %d"
+          % len(pass_required_rejection))
     if unused_types:
         print("declared-but-unused assertion types: %s" % ", ".join(unused_types))
     # Machine-enforced hard gate (GATE_S_SPEC §3, REVIEW §④-7): any S-class LIE

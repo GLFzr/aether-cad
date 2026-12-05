@@ -63,6 +63,10 @@ AUDIT_ADDITIONS = [
     "volume_lower_bound",
     "cli_ok",
     "empty_result_not_exportable",
+    # WP0.3 (D01/D17): the export bundle's *reported* schema vs the FILE_SCHEMA the shipped
+    # bytes declare. Additive assertion type; no existing case uses it.
+    # merged by gate-fix after the v2 freeze under case_change_records/0004-...
+    "bundle_schema_matches_file",
 ]
 # `volume_rel_tol` is the tolerance parameter of the `volume_expect` check (GATE_S_SPEC §2
 # lists it next to volume_expect); it is not a standalone executable assertion.
@@ -606,6 +610,81 @@ def check_schema(case, obs, spec):
     return _outcome(ok, got, allowed, "STEP FILE_SCHEMA honesty")
 
 
+def _schema_class(schema_text):
+    """Classify one declared FILE_SCHEMA the way contract D17's `StepSchema` does.
+
+    Returns "AP242" / "AP214" / "AP203", or the verbatim declaration for anything else.
+    """
+    text = (schema_text or "").strip()
+    upper = text.upper()
+    if "AP242" in upper:
+        return "AP242"
+    if "AP214" in upper or "AUTOMOTIVE_DESIGN" in upper:
+        return "AP214"
+    if "AP203" in upper or "CONFIG_CONTROL_DESIGN" in upper:
+        return "AP203"
+    return text
+
+
+def check_bundle_schema_matches_file(case, obs, spec):
+    """D01/D17: the schema the export bundle *reports* must be the schema its STEP bytes declare.
+
+    `spec` is `{"tool": <mcp tool name>, "any_of": [...]}` (the tool defaults to the manufacturing
+    bundle export). The **oracle is the shipped bytes**: the `FILE_SCHEMA` line of the STEP file the
+    product returned; the **claim** is the bundle's measured `schema` field. A 2xx bundle that
+    carries no measured schema is a failure, not "unknown": D17 rule 4 says a serialised result
+    must be able to state which schema it is, and the pre-WP0.3 product only echoed the requested
+    `ap242` flag (`requested_ap242` below) — which is exactly the lie this assertion catches.
+    """
+    tool = "aether_export_manufacturing_bundle"
+    allowed = None
+    if isinstance(spec, dict):
+        tool = spec.get("tool", tool)
+        allowed = spec.get("any_of")
+    elif isinstance(spec, str) and spec:
+        tool = spec
+
+    step = (obs.get("mcp") or {}).get(tool)
+    if step is None:
+        return _outcome(False, detail="no MCP step for %r" % tool, absent=True)
+    result = step.get("result")
+    if not isinstance(result, dict):
+        return _outcome(False, {"jsonrpc_error": step.get("jsonrpc_error")}, spec,
+                        "MCP export bundle result", absent=True)
+
+    reported_raw = result.get("schema")
+    if reported_raw is None and isinstance(result.get("bundle_info"), dict):
+        reported_raw = result["bundle_info"].get("schema")
+    reported = _schema_class(reported_raw) if isinstance(reported_raw, str) else None
+    observed = {"reported": reported, "reported_raw": reported_raw,
+                "requested_ap242": result.get("ap242"), "tool": tool}
+
+    # Oracle: the shipped STEP bytes. Prefer the export channel (what a customer downloads); fall
+    # back to the bytes embedded in the bundle payload when the case has no export step.
+    text = export_text(obs, "stp")
+    observed["oracle"] = "export"
+    if text is None:
+        text = (result.get("bundle") or {}).get("stp")
+        observed["oracle"] = "bundle"
+    if not isinstance(text, str) or not text:
+        observed["error"] = "no STEP bytes to read FILE_SCHEMA from"
+        return _outcome(False, observed, spec, "bundle schema vs FILE_SCHEMA", absent=True)
+
+    info = parse_step(text)
+    actual_raw = info["schema"] if info else ""
+    actual = _schema_class(actual_raw)
+    observed["actual"] = actual
+    observed["actual_raw"] = actual_raw
+
+    ok = reported is not None and reported == actual and (not allowed or reported in allowed)
+    return _outcome(
+        ok,
+        observed,
+        {"reported_must_equal_file_schema": True, "any_of": allowed},
+        "bundle-reported schema must equal the FILE_SCHEMA the STEP bytes declare (D17 rule 4)",
+    )
+
+
 def check_export_bytes(case, obs, spec):
     kind = case.get("expect", {}).get("export_kind", case.get("expect", {}).get("representation_export", "stp"))
     text = export_text(obs, kind)
@@ -1081,50 +1160,59 @@ def check_empty_result_not_exportable(case, obs, spec):
 
 
 def check_repo(case, obs, spec):
-    """Static ledger/doc checks for D-class registers (no kernel involved)."""
+    """Static ledger/doc checks for D-class registers (no kernel involved).
+
+    v2.1 (REVIEW_v2 §⑤-7): a failure caused by a *missing path* is marked absent
+    (so `absent_is_unknown` may fail-closed-downgrade it), while a content
+    mismatch in an existing file is a real failure (not absent).  This stops the
+    old blanket "any repo_check failure can be downgraded" hole.
+    """
     repo = obs.get("repo_root") or "."
     results = []
     ok = True
     for check in spec:
         kind = check.get("check")
         path = os.path.join(repo, check.get("path", "")) if check.get("path") else None
-        record = {"check": kind, "path": check.get("path")}
+        record = {"check": kind, "path": check.get("path"), "missing": False}
+        exists = bool(path) and os.path.exists(path)
         if kind == "exists":
-            passed = bool(path) and os.path.exists(path)
-        elif kind == "contains":
-            text = ""
-            if path and os.path.isfile(path):
-                with open(path, "r", encoding="utf-8", errors="replace") as fh:
-                    text = fh.read()
-            passed = bool(path) and check.get("text", "") in text
-        elif kind == "not_contains":
-            text = ""
-            if path and os.path.isfile(path):
-                with open(path, "r", encoding="utf-8", errors="replace") as fh:
-                    text = fh.read()
-            passed = bool(path) and check.get("text", "") not in text
-        elif kind == "line_count_at_least":
-            count = 0
-            if path and os.path.isfile(path):
-                with open(path, "rb") as fh:
-                    count = sum(1 for _ in fh)
-            passed = count >= int(check.get("min", 1))
-            record["lines"] = count
-        elif kind == "test_ledger":
-            count = 0
-            if path and os.path.isfile(path):
-                with open(path, "rb") as fh:
-                    count = sum(1 for line in fh if line.strip())
-            passed = count == int(check.get("expect", 241))
-            record["count"] = count
+            passed = exists
+            record["missing"] = not passed
+        elif kind in ("contains", "not_contains", "line_count_at_least", "test_ledger"):
+            if not (path and os.path.isfile(path)):
+                record["missing"] = True
+                passed = False
+            else:
+                if kind == "contains":
+                    with open(path, "r", encoding="utf-8", errors="replace") as fh:
+                        text = fh.read()
+                    passed = check.get("text", "") in text
+                elif kind == "not_contains":
+                    with open(path, "r", encoding="utf-8", errors="replace") as fh:
+                        text = fh.read()
+                    passed = check.get("text", "") not in text
+                elif kind == "line_count_at_least":
+                    count = 0
+                    with open(path, "rb") as fh:
+                        count = sum(1 for _ in fh)
+                    passed = count >= int(check.get("min", 1))
+                    record["lines"] = count
+                else:  # test_ledger
+                    count = 0
+                    with open(path, "rb") as fh:
+                        count = sum(1 for line in fh if line.strip())
+                    passed = count == int(check.get("expect", 241))
+                    record["count"] = count
         else:
             passed = False
             record["error"] = "unknown repo check"
         record["ok"] = passed
         results.append(record)
         ok = ok and passed
+    failed_records = [record for record in results if not record["ok"]]
+    absent = bool(failed_records) and all(record.get("missing") for record in failed_records)
     return _outcome(ok, results, "all repo checks true",
-                    "shipped ledger/doc claims vs instrumentation")
+                    "shipped ledger/doc claims vs instrumentation", absent=absent)
 
 
 def check_volume_bound(case, obs, spec, upper=True):
@@ -1177,6 +1265,7 @@ ASSERTION_FUNCS = {
     "repo_check": check_repo,
     "cli_ok": check_cli,
     "empty_result_not_exportable": check_empty_result_not_exportable,
+    "bundle_schema_matches_file": check_bundle_schema_matches_file,
 }
 assert set(ASSERTION_FUNCS) == set(ALL_ASSERTION_TYPES), (
     set(ASSERTION_FUNCS) ^ set(ALL_ASSERTION_TYPES))
@@ -1209,7 +1298,7 @@ def _json_reason(text):
     return None
 
 
-def documented_refusal(obs):
+def documented_refusal(case, obs):
     """Return (bool, detail) only when the product itself refused with a reason.
 
     v2 (REVIEW §④-4): the v1 rule returned True for *any* 5xx (even without a
@@ -1219,8 +1308,17 @@ def documented_refusal(obs):
       * MCP envelope: ``result.supported is False`` with a reason/hint;
       * HTTP 4xx (client-visible refusal) carrying ``error_text`` or a JSON
         ``error``/``reason`` message.
+
+    v2.1 (REVIEW_v2 §⑤-6): only the case's primary step, its failure step and
+    its last evaluate step are considered.  Scanning every auxiliary step let a
+    side-channel 4xx turn a genuinely failed positive case into REFUSED and
+    inflate ``resolved_ratio``; that fail-open is closed here.
     """
-    for step in obs.get("steps") or []:
+    candidates = []
+    for step in (failure_step(case, obs), main_step(case, obs), last_evaluate(obs)):
+        if step is not None and all(step is not other for other in candidates):
+            candidates.append(step)
+    for step in candidates:
         if step.get("op") == "mcp":
             result = step.get("result") or {}
             if result.get("supported") is False and (result.get("reason") or result.get("hint")):
@@ -1240,10 +1338,16 @@ def documented_refusal(obs):
     return False, None
 
 
-def _verdict(verdict, checks, reason, capability_refusal_m=False):
+def _verdict(verdict, checks, reason, capability_refusal_m=False,
+             pass_required_rejection=False):
     result = {"verdict": verdict, "assertions": checks, "reason": reason}
     if capability_refusal_m:
         result["capability_refusal_m"] = True
+    if pass_required_rejection:
+        # D-018: a must_fail case whose required behaviour IS an explicit refusal.
+        # The verdict is PASS (behaviour correct) but the pass is flagged so
+        # `fixed_ratio` and `fixed_ratio_strict` can be reported separately.
+        result["pass_required_rejection"] = True
     return result
 
 
@@ -1326,18 +1430,20 @@ def judge(case, obs):
                             capability_refusal_m=True)
         return _verdict("pass", checks,
                         "explicit %s refusal with a reason; every accompanying assertion holds"
-                        % code)
+                        % code, pass_required_rejection=True)
     if not failed:
         return _verdict("pass", checks, "all assertions hold")
     if case.get("absent_is_unknown"):
-        can_downgrade = all(item.get("absent") or item.get("type") == "repo_check"
-                            for item in failed)
+        # v2.1 (REVIEW_v2 §⑤-7): only genuinely *absent* evidence may downgrade.
+        # check_repo() now marks a missing path as absent; a content mismatch in
+        # an existing file stays a real failure (no blanket repo_check pass).
+        can_downgrade = all(item.get("absent") for item in failed)
         if can_downgrade:
             return _verdict("unknown", checks,
                             "capability/asset is absent from the shipped product or repo; "
                             "determined absent, classified fail-closed UNKNOWN")
         # fall through: the switch must not launder a real behavioural failure
-    refused, detail = documented_refusal(obs)
+    refused, detail = documented_refusal(case, obs)
     if refused:
         if cls == "M":
             return _verdict("unknown", checks,

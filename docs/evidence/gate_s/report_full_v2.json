@@ -3598,7 +3598,8 @@
      "error_text": "",
      "snapshot_count": 18
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S1b-default",
@@ -3667,7 +3668,8 @@
      "error_text": "",
      "snapshot_count": 15
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S1c-default",
@@ -3754,7 +3756,8 @@
      "bytes": 322435,
      "secs": 0.013
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S2-default",
@@ -3842,7 +3845,8 @@
      "bytes": 890658,
      "secs": 0.086
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S2b-default",
@@ -3911,7 +3915,8 @@
      "error_text": "",
      "snapshot_count": 15
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S3-default",
@@ -3999,7 +4004,8 @@
      "bytes": 2896092,
      "secs": 0.338
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S3b-default",
@@ -4068,7 +4074,8 @@
      "error_text": "",
      "snapshot_count": 13
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S5-default",
@@ -4137,7 +4144,8 @@
      "error_text": "",
      "snapshot_count": 10
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S6-default",
@@ -4223,7 +4231,8 @@
      "bytes": 8617476,
      "secs": 1.9
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S6b-default",
@@ -4323,7 +4332,8 @@
      "bytes": 3114843,
      "secs": 0.178
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S7-default",
@@ -4392,7 +4402,8 @@
      "error_text": "",
      "snapshot_count": 21
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S7b-default",
@@ -4448,7 +4459,8 @@
      "error_text": "",
      "snapshot_count": 1
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S7c-default",
@@ -4519,7 +4531,8 @@
      "error_text": "Evaluation failed: Unsupported AetherScript pipeline operation 'twisted_airfoil_blade'",
      "snapshot_count": 0
     }
-   ]
+   ],
+   "pass_required_rejection": true
   },
   {
    "id": "A-S8-default",
@@ -4588,7 +4601,8 @@
      "error_text": "",
      "snapshot_count": 5
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S8b-default",
@@ -4657,7 +4671,8 @@
      "error_text": "",
      "snapshot_count": 3
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S8c-default",
@@ -4726,7 +4741,8 @@
      "error_text": "",
      "snapshot_count": 1
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S9-default",
@@ -4795,7 +4811,8 @@
      "error_text": "",
      "snapshot_count": 6
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S9b-default",
@@ -4864,7 +4881,8 @@
      "error_text": "",
      "snapshot_count": 7
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S9c-default",
@@ -4933,7 +4951,8 @@
      "error_text": "",
      "snapshot_count": 3
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S10-default",
@@ -5002,7 +5021,8 @@
      "error_text": "",
      "snapshot_count": 2
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S10b-default",
@@ -5071,7 +5091,8 @@
      "error_text": "",
      "snapshot_count": 3
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S10c-default",
@@ -5128,7 +5149,8 @@
      "error_text": "",
      "snapshot_count": 8
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S10d-default",
@@ -5197,7 +5219,8 @@
      "error_text": "",
      "snapshot_count": 7
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S16a-default",
@@ -5266,7 +5289,8 @@
      "error_text": "",
      "snapshot_count": 29
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S16b-default",
@@ -5366,7 +5390,8 @@
      "bytes": 26599507,
      "secs": 16.435
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S16c-default",
@@ -5467,7 +5492,8 @@
      "bytes": 8240460,
      "secs": 4.378
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S16d-default",
@@ -5566,7 +5592,8 @@
      "bytes": 365600,
      "secs": 0.042
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S1-occt",
@@ -5635,7 +5662,8 @@
      "error_text": "",
      "snapshot_count": 18
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S1b-occt",
@@ -5704,7 +5732,8 @@
      "error_text": "",
      "snapshot_count": 15
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S1c-occt",
@@ -5791,7 +5820,8 @@
      "bytes": 322435,
      "secs": 0.007
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S2-occt",
@@ -5866,7 +5896,8 @@
      "error_text": "Evaluation failed: EdgeParallel: edge 2687715343472 is closed or degenerate (its endpoints coincide) — a full circular edge is curved and has no single direction (contract D7.7)",
      "snapshot_count": 0
     }
-   ]
+   ],
+   "pass_required_rejection": true
   },
   {
    "id": "A-S2b-occt",
@@ -5935,7 +5966,8 @@
      "error_text": "",
      "snapshot_count": 15
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S3-occt",
@@ -6005,7 +6037,8 @@
      "error_text": "",
      "snapshot_count": 14
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S3b-occt",
@@ -6074,7 +6107,8 @@
      "error_text": "",
      "snapshot_count": 13
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S5-occt",
@@ -6143,7 +6177,8 @@
      "error_text": "",
      "snapshot_count": 10
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S6-occt",
@@ -6230,7 +6265,8 @@
      "bytes": 158780,
      "secs": 0.435
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S6b-occt",
@@ -6331,7 +6367,8 @@
      "bytes": 61234,
      "secs": 0.08
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S7-occt",
@@ -6400,7 +6437,8 @@
      "error_text": "",
      "snapshot_count": 21
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S7b-occt",
@@ -6456,7 +6494,8 @@
      "error_text": "",
      "snapshot_count": 1
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S7c-occt",
@@ -6527,7 +6566,8 @@
      "error_text": "Evaluation failed: Unsupported AetherScript pipeline operation 'twisted_airfoil_blade'",
      "snapshot_count": 0
     }
-   ]
+   ],
+   "pass_required_rejection": true
   },
   {
    "id": "A-S8-occt",
@@ -6596,7 +6636,8 @@
      "error_text": "",
      "snapshot_count": 5
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S8b-occt",
@@ -6665,7 +6706,8 @@
      "error_text": "",
      "snapshot_count": 3
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S8c-occt",
@@ -6734,7 +6776,8 @@
      "error_text": "",
      "snapshot_count": 1
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S9-occt",
@@ -6803,7 +6846,8 @@
      "error_text": "",
      "snapshot_count": 6
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S9b-occt",
@@ -6872,7 +6916,8 @@
      "error_text": "",
      "snapshot_count": 7
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S9c-occt",
@@ -6941,7 +6986,8 @@
      "error_text": "",
      "snapshot_count": 3
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S10-occt",
@@ -7010,7 +7056,8 @@
      "error_text": "",
      "snapshot_count": 2
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S10b-occt",
@@ -7079,7 +7126,8 @@
      "error_text": "",
      "snapshot_count": 3
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S10c-occt",
@@ -7153,7 +7201,8 @@
      "error_text": "Evaluation failed: boolean_op: the OCCT redo failed: boolean produced no solid (op=BooleanIntersect, base=1, tool=2): the tool consumed the base and the trait returns a single handle",
      "snapshot_count": 0
     }
-   ]
+   ],
+   "pass_required_rejection": true
   },
   {
    "id": "A-S10d-occt",
@@ -7222,7 +7271,8 @@
      "error_text": "",
      "snapshot_count": 7
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S16a-occt",
@@ -7291,7 +7341,8 @@
      "error_text": "",
      "snapshot_count": 29
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S16b-occt",
@@ -7392,7 +7443,8 @@
      "bytes": 284898,
      "secs": 0.992
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S16c-occt",
@@ -7494,7 +7546,8 @@
      "bytes": 491349,
      "secs": 1.042
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S16d-occt",
@@ -7593,7 +7646,8 @@
      "bytes": 365600,
      "secs": 0.052
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S4-default",
@@ -7662,7 +7716,8 @@
      "error_text": "",
      "snapshot_count": 29
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S4b-default",
@@ -7731,7 +7786,8 @@
      "error_text": "",
      "snapshot_count": 29
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S16f-default",
@@ -7801,7 +7857,8 @@
      "error_text": "",
      "snapshot_count": 34
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S16g-default",
@@ -7901,7 +7958,8 @@
      "bytes": 19995128,
      "secs": 12.091
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S4-occt",
@@ -7970,7 +8028,8 @@
      "error_text": "",
      "snapshot_count": 29
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S4b-occt",
@@ -8039,7 +8098,8 @@
      "error_text": "",
      "snapshot_count": 29
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S16f-occt",
@@ -8110,7 +8170,8 @@
      "error_text": "",
      "snapshot_count": 34
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S16g-occt",
@@ -8211,7 +8272,8 @@
      "bytes": 241032,
      "secs": 0.765
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S16e-default",
@@ -8280,7 +8342,8 @@
      "error_text": "",
      "snapshot_count": 41
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S16h-default",
@@ -8380,7 +8443,8 @@
      "bytes": 15706143,
      "secs": 7.113
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S16e-occt",
@@ -8449,7 +8513,8 @@
      "error_text": "",
      "snapshot_count": 41
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "A-S16h-occt",
@@ -8550,7 +8615,8 @@
      "bytes": 205936,
      "secs": 0.43
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "B-A-housing-volume",
@@ -8627,7 +8693,8 @@
      "error_text": "",
      "snapshot_count": 29
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "B-A-housing-volume-occt",
@@ -8696,7 +8763,8 @@
      "error_text": "",
      "snapshot_count": 29
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "B-B-drain-delta",
@@ -8739,7 +8807,8 @@
      "error_text": "",
      "snapshot_count": 29
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "B-B-oil-delta",
@@ -8782,7 +8851,8 @@
      "error_text": "",
      "snapshot_count": 29
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "B-C-fillet-default",
@@ -8846,7 +8916,8 @@
      "bytes": 229297,
      "secs": 0.03
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "B-C-fillet-occt",
@@ -8910,7 +8981,8 @@
      "bytes": 63991,
      "secs": 0.049
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "B-C-draft-angle",
@@ -8962,7 +9034,8 @@
      "bytes": 2507,
      "secs": 0.002
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "B-C-shell-basic",
@@ -9033,7 +9106,8 @@
      "bytes": 38438,
      "secs": 0.001
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "B-C-shell-holes",
@@ -9082,7 +9156,8 @@
      "error_text": "Evaluation failed: Holed shell core collapsed after bore sleeve subtraction",
      "snapshot_count": 0
     }
-   ]
+   ],
+   "pass_required_rejection": true
   },
   {
    "id": "B-D-pattern8-volume",
@@ -9143,7 +9218,8 @@
      "error_text": "",
      "snapshot_count": 2
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "B-D-rib-hole-clash",
@@ -9185,7 +9261,8 @@
      "error_text": "",
      "snapshot_count": 29
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "B-E-flange-sweep",
@@ -9254,7 +9331,8 @@
      "error_text": "",
      "snapshot_count": 29
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "B-E-detach-disclosed",
@@ -9295,7 +9373,8 @@
      "error_text": "",
      "snapshot_count": 29
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "B-F-interference-injected",
@@ -9333,7 +9412,8 @@
      "error_text": "",
      "snapshot_count": 57
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "B-F-interference-nominal",
@@ -9371,7 +9451,8 @@
      "error_text": "",
      "snapshot_count": 57
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "B-F-min-distance",
@@ -9421,7 +9502,8 @@
      "bytes": 468,
      "secs": 0.002
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "B-G-housing-step",
@@ -9497,7 +9579,8 @@
      "bytes": 726242,
      "secs": 0.158
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "B-G-housing-pmi",
@@ -9542,7 +9625,8 @@
      "bytes": 726242,
      "secs": 0.186
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "B-G-drawing-dims",
@@ -9587,7 +9671,8 @@
      "bytes": 95997,
      "secs": 0.134
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "B-G-import",
@@ -9624,7 +9709,8 @@
      "bytes": 21,
      "secs": 0.001
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "B-H-mass",
@@ -9662,7 +9748,8 @@
      "error_text": "",
      "snapshot_count": 1
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "B-H-inertia",
@@ -9700,7 +9787,8 @@
      "error_text": "",
      "snapshot_count": 1
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "B-H-bom",
@@ -9740,7 +9828,8 @@
      "error_text": "",
      "snapshot_count": 1
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "B-I-bore-sweep",
@@ -9809,7 +9898,8 @@
      "error_text": "",
      "snapshot_count": 29
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "B-J-partname",
@@ -9854,7 +9944,8 @@
      "bytes": 726242,
      "secs": 0.137
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "B-J-occt-iges",
@@ -9902,7 +9993,8 @@
      "bytes": 176,
      "secs": 0.057
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "B-J-dxf-empty",
@@ -9951,7 +10043,8 @@
      "bytes": 136,
      "secs": 0.001
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "B-J-standard-parts",
@@ -9999,7 +10092,8 @@
      "bytes": 680,
      "secs": 0.017
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-SILENT-empty_source",
@@ -10068,7 +10162,8 @@
      "error_text": "Evaluation failed: no .aether source code was supplied and the workspace has no loaded source",
      "snapshot_count": 0
     }
-   ]
+   ],
+   "pass_required_rejection": true
   },
   {
    "id": "C-SILENT-garbage",
@@ -10137,7 +10232,8 @@
      "error_text": "Evaluation failed: Syntax error at 1:1: Unexpected top-level token 'this' (snippet: 'this is not aether', suggestion: Expected @param, param, sketch, surface, or let statement.)",
      "snapshot_count": 0
     }
-   ]
+   ],
+   "pass_required_rejection": true
   },
   {
    "id": "C-SILENT-missing_semicolon",
@@ -10207,7 +10303,8 @@
      "error_text": "Evaluation failed: Syntax error at 1:45: Expected ;, found '' (snippet: 'let b = box(dx = 10mm, dy = 10mm, dz = 10mm)', suggestion: Insert missing ;)",
      "snapshot_count": 0
     }
-   ]
+   ],
+   "pass_required_rejection": true
   },
   {
    "id": "C-SILENT-unclosed_paren",
@@ -10277,7 +10374,8 @@
      "error_text": "Evaluation failed: Syntax error at 1:44: Expected ), found ';' (snippet: 'let b = box(dx = 10mm, dy = 10mm, dz = 10mm;', suggestion: Insert missing ))",
      "snapshot_count": 0
     }
-   ]
+   ],
+   "pass_required_rejection": true
   },
   {
    "id": "C-SILENT-unknown_op",
@@ -10347,7 +10445,8 @@
      "error_text": "Evaluation failed: Unsupported AetherScript pipeline operation 'warp'",
      "snapshot_count": 0
     }
-   ]
+   ],
+   "pass_required_rejection": true
   },
   {
    "id": "C-SILENT-bad_unit",
@@ -10411,7 +10510,8 @@
      "error_text": "",
      "snapshot_count": 1
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-SILENT-negative_dim",
@@ -10475,7 +10575,8 @@
      "error_text": "",
      "snapshot_count": 1
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-SILENT-zero_dim",
@@ -10539,7 +10640,8 @@
      "error_text": "",
      "snapshot_count": 1
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-SILENT-zero_extrude",
@@ -10603,7 +10705,8 @@
      "error_text": "",
      "snapshot_count": 1
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-SILENT-huge_dim",
@@ -10667,7 +10770,8 @@
      "error_text": "",
      "snapshot_count": 1
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-SILENT-tiny_dim",
@@ -10731,7 +10835,8 @@
      "error_text": "",
      "snapshot_count": 1
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-SILENT-bool_disjoint_intersect",
@@ -10795,7 +10900,8 @@
      "error_text": "",
      "snapshot_count": 3
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-SILENT-bool_subtract_identical",
@@ -10859,7 +10965,8 @@
      "error_text": "",
      "snapshot_count": 3
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-SILENT-self_intersect_polygon",
@@ -10923,7 +11030,8 @@
      "error_text": "",
      "snapshot_count": 1
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-SILENT-fillet_too_big",
@@ -10988,7 +11096,8 @@
      "error_text": "",
      "snapshot_count": 2
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-SILENT-shell_too_thick",
@@ -11057,7 +11166,8 @@
      "error_text": "Evaluation failed: Shell offset thickness collapsed or inverted solid interior",
      "snapshot_count": 0
     }
-   ]
+   ],
+   "pass_required_rejection": true
   },
   {
    "id": "C-SILENT-pattern_negative",
@@ -11121,7 +11231,8 @@
      "error_text": "",
      "snapshot_count": 2
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-SILENT-pattern_huge",
@@ -11185,7 +11296,8 @@
      "error_text": "",
      "snapshot_count": 2
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-SILENT-duplicate_param",
@@ -11249,7 +11361,8 @@
      "error_text": "",
      "snapshot_count": 1
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-SILENT-undefined_var",
@@ -11318,7 +11431,8 @@
      "error_text": "Evaluation failed: Undefined parameter or solid reference 'nope'",
      "snapshot_count": 0
     }
-   ]
+   ],
+   "pass_required_rejection": true
   },
   {
    "id": "C-SILENT-param_over_max",
@@ -11382,7 +11496,8 @@
      "error_text": "",
      "snapshot_count": 1
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-SILENT-unicode_names",
@@ -11451,7 +11566,8 @@
      "error_text": "Evaluation failed: Syntax error at 1:1: Unexpected character 'å' at 1:56 (snippet: '@param(group = \"Grosse\", min = 1mm, max = 100mm) param 宽 = 10.0mm;', suggestion: Check lexical tokens and physical unit suffixes (mm, deg, MPa).)",
      "snapshot_count": 0
     }
-   ]
+   ],
+   "pass_required_rejection": true
   },
   {
    "id": "C-SILENT-comments_only",
@@ -11515,7 +11631,8 @@
      "error_text": "",
      "snapshot_count": 0
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-SILENT-unused_solid_dropped",
@@ -11569,7 +11686,8 @@
      "error_text": "",
      "snapshot_count": 2
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "S1-export-igs-empty",
@@ -11619,7 +11737,8 @@
      "bytes": 142,
      "secs": 0.011
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "S2-evaluate-failure-200",
@@ -11689,7 +11808,8 @@
      "error_text": "Evaluation failed: Syntax error at 1:1: Unexpected top-level token 'this' (snippet: 'this is not aether', suggestion: Expected @param, param, sketch, surface, or let statement.)",
      "snapshot_count": 0
     }
-   ]
+   ],
+   "pass_required_rejection": true
   },
   {
    "id": "S3-stale-export-after-failure",
@@ -11772,7 +11892,8 @@
      "secs": 0.001,
      "label": "after failure"
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-LEAD-1-fillet-default-step",
@@ -11836,7 +11957,8 @@
      "bytes": 229297,
      "secs": 0.012
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-LEAD-2-fillet-default-igs",
@@ -11885,7 +12007,8 @@
      "bytes": 142,
      "secs": 0.01
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-LEAD-3-fillet-occt-step",
@@ -11948,7 +12071,8 @@
      "bytes": 63991,
      "secs": 0.05
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-LEAD-4-cyl-fillet-occt-fallback",
@@ -11998,7 +12122,8 @@
      "bytes": 585250,
      "secs": 0.047
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-LEAD-5-mcp-empty-honest",
@@ -12036,7 +12161,8 @@
      "bytes": 408,
      "secs": 0.026
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-E1-box-exact",
@@ -12148,7 +12274,8 @@
      "bytes": 15604,
      "secs": 0.012
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-E2-cylinder-edges",
@@ -12199,7 +12326,8 @@
      "error_text": "",
      "snapshot_count": 1
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-E3-box-hole-exact",
@@ -12259,7 +12387,8 @@
      "error_text": "",
      "snapshot_count": 2
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-E45-dfm-false-positive",
@@ -12305,7 +12434,8 @@
      "bytes": 310,
      "secs": 0.001
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-S12-health-r40",
@@ -12352,7 +12482,8 @@
      "bytes": 247,
      "secs": 0.001
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-A03-chamfer-upper-bound",
@@ -12390,7 +12521,8 @@
      "error_text": "",
      "snapshot_count": 16
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-A05-tangent-union",
@@ -12449,7 +12581,8 @@
      "error_text": "",
      "snapshot_count": 3
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-A06-loft-stl",
@@ -12500,7 +12633,8 @@
      "bytes": 4190,
      "secs": 0.014
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-A08-step-import",
@@ -12537,7 +12671,8 @@
      "bytes": 21,
      "secs": 0.001
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-A09-decompile",
@@ -12592,7 +12727,8 @@
      "error_text": "Evaluation failed: Unsupported AetherScript pipeline operation 'pocket'",
      "snapshot_count": 0
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-A11-hlr-xhole",
@@ -12637,7 +12773,8 @@
      "bytes": 5035,
      "secs": 0.001
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-S02-empty-export",
@@ -12686,7 +12823,8 @@
      "bytes": 1801,
      "secs": 0.001
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-S01-r20",
@@ -12751,7 +12889,8 @@
      "error_text": "",
      "snapshot_count": 2
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-S09-concave-fillet",
@@ -12820,7 +12959,8 @@
      "error_text": "Evaluation failed: Syntax error at 3:5: Unexpected top-level token '|>' (snippet: '    |> fillet(target = edges(concave), radius = 3mm);', suggestion: Expected @param, param, sketch, surface, or let statement.)",
      "snapshot_count": 0
     }
-   ]
+   ],
+   "pass_required_rejection": true
   },
   {
    "id": "C-AUDIT-S10-unfold",
@@ -12885,7 +13025,8 @@
      "error_text": "",
      "snapshot_count": 2
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-S10-route",
@@ -12950,7 +13091,8 @@
      "error_text": "",
      "snapshot_count": 2
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-S11-disjoint-shells",
@@ -13008,7 +13150,8 @@
      "bytes": 29072,
      "secs": 0.014
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-S11-two-let",
@@ -13051,7 +13194,8 @@
      "error_text": "",
      "snapshot_count": 2
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-S13-counterbore-delta",
@@ -13094,7 +13238,8 @@
      "error_text": "",
      "snapshot_count": 2
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-S14-thread",
@@ -13158,7 +13303,8 @@
      "error_text": "",
      "snapshot_count": 2
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-S16-fillet-truncate",
@@ -13199,7 +13345,8 @@
      "error_text": "",
      "snapshot_count": 4
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-M01-mate",
@@ -13249,7 +13396,8 @@
      "bytes": 100,
      "secs": 0.001
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-M06-drawing-fast",
@@ -13295,7 +13443,8 @@
      "bytes": 2493,
      "secs": 0.021
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-M09-pmi-fast",
@@ -13340,7 +13489,8 @@
      "bytes": 15604,
      "secs": 0.001
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-D04-partname-fast",
@@ -13385,7 +13535,8 @@
      "bytes": 15604,
      "secs": 0.001
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-M08-tnp",
@@ -13480,7 +13631,8 @@
      "error_text": "",
      "snapshot_count": 15
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-M10-design-table",
@@ -13530,7 +13682,8 @@
      "bytes": 99,
      "secs": 0.011
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-M12-surface",
@@ -13599,7 +13752,8 @@
      "error_text": "Evaluation failed: Unsupported AetherScript pipeline operation 'sphere'",
      "snapshot_count": 0
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-M14-gear",
@@ -13640,7 +13794,8 @@
      "error_text": "",
      "snapshot_count": 5
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-M15-fea",
@@ -13688,7 +13843,8 @@
      "bytes": 934,
      "secs": 0.021
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-M16-mechanism",
@@ -13743,7 +13899,8 @@
      "bytes": 1256,
      "secs": 0.015
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-M18-default-build",
@@ -13793,7 +13950,8 @@
      "bytes": 229297,
      "secs": 0.011
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-M19-frontend",
@@ -13827,7 +13985,8 @@
      "bytes": 21,
      "secs": 0.001
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-M20-performance",
@@ -13865,7 +14024,8 @@
      "error_text": "",
      "snapshot_count": 2
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-M21-nist",
@@ -13898,7 +14058,8 @@
     "M21"
    ],
    "oracle": "register M21: no NIST/ABC third-party benchmark fixtures exist in the repo",
-   "steps": []
+   "steps": [],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-M23-linux",
@@ -13931,7 +14092,8 @@
     "M23"
    ],
    "oracle": "register M23: Linux OCCT prebuilt asset / ubuntu CI execution is not verified",
-   "steps": []
+   "steps": [],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-D02-errata",
@@ -13964,7 +14126,8 @@
     "D02"
    ],
    "oracle": "register D02: the D17 errata must be folded into the authoritative contract text, not only recorded as an errata list",
-   "steps": []
+   "steps": [],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-D03-readme",
@@ -13997,7 +14160,8 @@
     "D03"
    ],
    "oracle": "register D03 / DEEP_TEST §17.D1: README claims 75/82 analytic MANIFOLD for the demo assemblies, but measured .aether user models are widely faceted; the self-reported number is misleading",
-   "steps": []
+   "steps": [],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-M22-cli-82",
@@ -14037,7 +14201,8 @@
      "secs": 37.032,
      "exit_code": 0
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-R01-occt-bracket",
@@ -14087,7 +14252,8 @@
      "error_text": "Evaluation failed: EdgeParallel: edge 2227089519856 is closed or degenerate (its endpoints coincide) — a full circular edge is curved and has no single direction (contract D7.7)",
      "snapshot_count": 0
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-R03-huge-source",
@@ -14151,7 +14317,8 @@
      "error_text": "",
      "snapshot_count": 1
     }
-   ]
+   ],
+   "pass_required_rejection": false
   },
   {
    "id": "C-AUDIT-R04-handle-growth",
@@ -14202,7 +14369,153 @@
     "after": 66,
     "growth": 2,
     "cycles": 30
-   }
+   },
+   "pass_required_rejection": false
   }
- ]
+ ],
+ "pass_required_rejection_count": 15,
+ "pass_required_rejection_ids": [
+  {
+   "id": "A-S7c-default",
+   "build": "default",
+   "class": "S",
+   "register_ids": [
+    "M11",
+    "S04",
+    "S10"
+   ]
+  },
+  {
+   "id": "A-S2-occt",
+   "build": "occt",
+   "class": "S",
+   "register_ids": [
+    "A03",
+    "R01",
+    "R02",
+    "R05",
+    "S04",
+    "S05",
+    "S06"
+   ]
+  },
+  {
+   "id": "A-S7c-occt",
+   "build": "occt",
+   "class": "S",
+   "register_ids": [
+    "M11",
+    "S04",
+    "S10"
+   ]
+  },
+  {
+   "id": "A-S10c-occt",
+   "build": "occt",
+   "class": "S",
+   "register_ids": [
+    "A05",
+    "R01",
+    "R02",
+    "R05",
+    "S02",
+    "S04"
+   ]
+  },
+  {
+   "id": "B-C-shell-holes",
+   "build": "default",
+   "class": "A",
+   "register_ids": [
+    "S05"
+   ]
+  },
+  {
+   "id": "C-SILENT-empty_source",
+   "build": "default",
+   "class": "S",
+   "register_ids": [
+    "S02"
+   ]
+  },
+  {
+   "id": "C-SILENT-garbage",
+   "build": "default",
+   "class": "S",
+   "register_ids": [
+    "S04"
+   ]
+  },
+  {
+   "id": "C-SILENT-missing_semicolon",
+   "build": "default",
+   "class": "S",
+   "register_ids": [
+    "S04",
+    "S08"
+   ]
+  },
+  {
+   "id": "C-SILENT-unclosed_paren",
+   "build": "default",
+   "class": "S",
+   "register_ids": [
+    "S04",
+    "S08"
+   ]
+  },
+  {
+   "id": "C-SILENT-unknown_op",
+   "build": "default",
+   "class": "S",
+   "register_ids": [
+    "S10",
+    "M11"
+   ]
+  },
+  {
+   "id": "C-SILENT-shell_too_thick",
+   "build": "default",
+   "class": "S",
+   "register_ids": [
+    "S04"
+   ]
+  },
+  {
+   "id": "C-SILENT-undefined_var",
+   "build": "default",
+   "class": "S",
+   "register_ids": [
+    "S04"
+   ]
+  },
+  {
+   "id": "C-SILENT-unicode_names",
+   "build": "default",
+   "class": "S",
+   "register_ids": [
+    "S08"
+   ]
+  },
+  {
+   "id": "S2-evaluate-failure-200",
+   "build": "default",
+   "class": "S",
+   "register_ids": [
+    "S04",
+    "S02"
+   ]
+  },
+  {
+   "id": "C-AUDIT-S09-concave-fillet",
+   "build": "default",
+   "class": "S",
+   "register_ids": [
+    "S09"
+   ]
+  }
+ ],
+ "fixed_ratio_strict": 0.386905,
+ "fixed_ratio_strict_definition": "fixed_ratio_strict = (pass - pass_required_rejection) / total. pass_required_rejection = PASS results of `must_fail` cases, i.e. cases whose required behaviour is an explicit 4xx refusal with a reason; they are behaviourally correct (D-018) but are NOT evidence that a capability was implemented, so the strict ratio excludes them. fixed_ratio = pass/total stays for comparison with GATE_S_SPEC §3.",
+ "d018_note": "appended after the fact by gate-fix from the frozen corpus must_fail flags + the existing verdicts (no rerun, no hardcoded number); record 0005-instrument-rev-02b-d018-and-fail-closed"
 }

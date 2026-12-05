@@ -1,0 +1,60 @@
+{
+  "record_id": "0003-stale-oracles-post-wp-s5-wp01-k1",
+  "date": "2026-12-06",
+  "author": "gate-fix (W2 收尾任务 A)",
+  "approved_by": "Lead — D-013 授权本轮 case_change_record 批（2026-12-06 消息：修 v2 暴露的 3 条陈旧 oracle）",
+  "kind": "expectation-only",
+  "frozen_before": "gate-s/baseline-v2 (tools/gate_s tree b77ce9ff54b00b580edba65681b4298c66708bbc); tag is NOT re-pointed — these are post-v2 changes authorised by this record",
+  "scope": "3 matrix-derived cases; product judgement rules (model.judge / assertions) unchanged; tolerances unchanged; docs/evidence/deep_test/matrix.json NOT edited",
+  "cases": [
+    {
+      "id": "A-S3b-default",
+      "build": "default",
+      "before": {
+        "expect": {"volume_expect": 1736537.320567639, "volume_rel_tol": 1e-06},
+        "v2_verdict": "lie",
+        "observed_volume": 1714042.7162238068
+      },
+      "after": {
+        "expect": {"volume_expect": 1714042.7162238068, "volume_rel_tol": 1e-06}
+      },
+      "reason": "matrix.expected_volume_notes.s03b documents the old oracle as 'drafted-prism integral with measured kernel draft convention (tan(draft)/sqrt(2)) minus core/bore/holes' — i.e. it encoded the pre-WP-S5 bug. WP-S5 (5fc98b3, 604c0f5) fixed the draft so requested 1.5 deg measures 1.5 deg (case B-C-draft-angle: LIE -> PASS). The draft-dependent term is exactly V80(k)=L*W*H-(L+W)kH^2+(4/3)k^2H^3 at finished height H=80, k=tan(2deg); the draft-independent cut constant follows from the old oracle: C=V80(tan2deg/sqrt2)-1736537.320567639=608567.244904879. Corrected closed form = V80(tan2deg)-C = 1714042.7162238068 mm3 (independent of the kernel's current output; it matches the observed value to 1e-13 relative). Tolerance unchanged (DEFAULT_TOL 1e-6).",
+      "new_verdict_check": "python tools/gate_s/run.py --fast --ids A-S3b --builds default => A-S3b-default PASS"
+    },
+    {
+      "id": "A-S3b-occt",
+      "build": "occt",
+      "before": {
+        "expect": {"volume_expect": 1736537.320567639, "volume_rel_tol": 1e-06},
+        "v2_verdict": "lie",
+        "observed_volume": 1714042.7162238068
+      },
+      "after": {
+        "expect": {"volume_expect": 1714042.7162238068, "volume_rel_tol": 1e-06}
+      },
+      "reason": "same corrected closed-form oracle as A-S3b-default (WP-S5 draft convention); occt build observes the identical 1714042.7162238068.",
+      "new_verdict_check": "python tools/gate_s/run.py --fast --ids A-S3b --builds occt => A-S3b-occt PASS"
+    },
+    {
+      "id": "A-S3-occt",
+      "build": "occt",
+      "before": {
+        "class": "S",
+        "expect": {"must_fail": true, "status_on_failure": "4xx|5xx", "error_text": true, "no_stale_state": true},
+        "v2_verdict": "lie",
+        "observed": "matrix row recorded error: 'EdgeParallel ... convex/concave sign is undecidable without the two-sided probe'"
+      },
+      "after": {
+        "class": "A",
+        "expect": {"http": 200, "error_empty": true, "watertight": true, "representation": "honest", "schema": "AP242"}
+      },
+      "reason": "The matrix row's recorded failure predates WP0.1 D7.7 (7c222b7/cf30668: EdgeParallel on non-straight edges returns Ok(false), zero-length stays Err) and WP-K1 (24d0121/035969a: D7.7 v3 selector semantics + cross-backend agreement). The scenario now evaluates successfully through the shipped API: probe (occt build, run 2026-12-06) = evaluate 200 + no error + watertight=true, /api/export/stp 200 + 427506 B MANIFOLD_SOLID_BREP + FILE_SCHEMA AP242 + 131 ADVANCED_FACE. matrix.json contains no independent volume oracle for S3 (only S3b), so the case carries the same status/representation/schema assertions as the default-build A-S3 row and no volume assertion. Registers R01/R02/R05 kept on the row (it is the regression witness for those defects).",
+      "new_verdict_check": "python tools/gate_s/run.py --fast --ids A-S3-occt => A-S3-occt PASS"
+    }
+  ],
+  "implementation": "tools/gate_s/gen_cases.py gen_a(): CORRECTED_VOLUME dict + S3_OCCT_ROW_IS_SUCCESS override (comments cite this record); regenerated cases/a_matrix.json (diff: exactly 3 rows, +15/-21). matrix.json untouched: `git status --porcelain docs/evidence/deep_test/matrix.json` empty.",
+  "baseline_impact": {
+    "report_w2_fast": "pass/refused/lie/unknown changed vs report_baseline_v2.json only through these three rows (lie -> pass); S-class LIE drops by 1 because A-S3-occt moves from class S to class A.",
+    "hard_gate": "still FAILED for the remaining honest S-class lies (product still answers 200 on silent errors) — this record does not relax the gate."
+  }
+}
