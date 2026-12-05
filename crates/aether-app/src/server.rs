@@ -1,5 +1,6 @@
 use aether_contracts::SpatialAnchorContract;
 use aether_mcp::server::AetherMcpServer;
+use aether_mcp::tools::dispatch_mcp_tool;
 use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -280,6 +281,49 @@ impl LiveAppBackend {
                     return (501, "application/json", json_bytes(&payload));
                 }
                 (200, content_type, data)
+            }
+            // WP-I10 / M10: design table + parameter sweep over the HTTP product channel.
+            // The body is the `aether_parameter_sweep` argument object (`source_code`, `table` or
+            // `ranges`, optional `density_kg_m3` / `max_configs`). A response with per-row `ok:
+            // false` entries is still HTTP 200 — the batch ran and each bad row carries its own
+            // explicit reason; only a request that cannot be honoured at all (empty table,
+            // unknown parameter, malformed body) is a 4xx.
+            ("POST", "/api/scan") => {
+                let req_json: Value = match serde_json::from_slice(body) {
+                    Ok(v) => v,
+                    Err(e) => {
+                        let msg = json!({ "error": format!("Invalid JSON body: {}", e) });
+                        return (400, "application/json", json_bytes(&msg));
+                    }
+                };
+                if !req_json.is_object() {
+                    let msg = json!({
+                        "error": "POST /api/scan expects a JSON object body: {\"source_code\": ..., \
+                                  \"table\": ...} or {\"source_code\": ..., \"ranges\": ...}"
+                    });
+                    return (400, "application/json", json_bytes(&msg));
+                }
+                match dispatch_mcp_tool(&mut srv.state, "aether_parameter_sweep", &req_json) {
+                    Err(reason) => {
+                        let msg = json!({ "error": format!("Parameter sweep failed: {}", reason) });
+                        (400, "application/json", json_bytes(&msg))
+                    }
+                    Ok(result) if result["supported"].as_bool() == Some(false) => {
+                        let reason = result["reason"]
+                            .as_str()
+                            .unwrap_or("the parameter sweep cannot run on this request");
+                        let hint = result["hint"].as_str().unwrap_or("");
+                        let msg = json!({ "error": reason, "hint": hint });
+                        (400, "application/json", json_bytes(&msg))
+                    }
+                    Ok(mut result) => {
+                        // Drop the MCP text-content envelope; the HTTP channel returns the payload.
+                        if let Some(map) = result.as_object_mut() {
+                            map.remove("content");
+                        }
+                        (200, "application/json", json_bytes(&result))
+                    }
+                }
             }
             ("POST", "/api/mcp") => {
                 let req_json: Value = match serde_json::from_slice(body) {
@@ -1037,5 +1081,124 @@ mod tests {
 
         // Unknown routes stay 404 rather than being swallowed by the anchor prefix.
         assert_eq!(backend.dispatch_http("DELETE", "/api/not-anchors", b"").0, 404);
+    }
+
+    /// WP-I10 / M10: `POST /api/scan` is the HTTP face of `aether_parameter_sweep`. One model,
+    /// three design-table rows, closed-form box volume per row; a bad row is HTTP 200 with its own
+    /// `ok: false` + reason (the batch ran), while a request that cannot be honoured is a 4xx.
+    const SCAN_MODEL: &str = "@param(group = \"Body\", min = 10mm, max = 200mm)\n\
+param w = 100.0mm;\n\
+@param(group = \"Body\", min = 10mm, max = 200mm)\n\
+param h = 50.0mm;\n\
+let plate = box(dx = w, dy = 80.0mm, dz = h);";
+
+    #[test]
+    fn test_api_scan_returns_per_configuration_summaries() {
+        let backend = LiveAppBackend::new();
+        let body = serde_json::to_vec(&json!({
+            "source_code": SCAN_MODEL,
+            "density_kg_m3": 7850.0,
+            "table": [
+                {"w": 10.0, "h": 20.0},
+                {"w": 20.0, "h": 40.0},
+                {"w": 5.0, "h": 20.0},
+            ],
+        }))
+        .unwrap();
+        let (status, content_type, response) = backend.dispatch_http("POST", "/api/scan", &body);
+        assert_eq!(status, 200, "{}", String::from_utf8_lossy(&response));
+        assert_eq!(content_type, "application/json");
+        let payload: Value = serde_json::from_slice(&response).expect("scan must return JSON");
+        assert_eq!(payload["tool"], "aether_parameter_sweep");
+        assert_eq!(payload["supported"], true);
+        assert_eq!(payload["config_count"], 3);
+        assert_eq!(payload["ok_count"], 2, "{}", payload);
+        assert_eq!(payload["error_count"], 1, "{}", payload);
+        assert_eq!(payload["mesh_included"], false, "a sweep must not ship tessellations");
+        assert!(
+            payload.get("content").is_none(),
+            "the HTTP channel must not ship the MCP text envelope: {}",
+            payload
+        );
+
+        let configs = payload["configs"].as_array().expect("configs");
+        assert_eq!(configs.len(), 3);
+        for (index, (w, h)) in [(10.0f64, 20.0f64), (20.0, 40.0)].iter().enumerate() {
+            assert_eq!(configs[index]["ok"], true, "row {index}: {}", configs[index]);
+            let expected = w * 80.0 * h;
+            let volume = configs[index]["volume_mm3"].as_f64().expect("volume");
+            assert!(
+                (volume - expected).abs() / expected <= 1e-9,
+                "row {index}: volume {volume} vs closed form {expected}"
+            );
+        }
+        assert_eq!(
+            configs[2]["ok"], false,
+            "the below-min row must be an error: {}",
+            configs[2]
+        );
+        assert!(
+            configs[2]["error"].as_str().unwrap_or("").contains("'w'"),
+            "the row error must name the parameter: {}",
+            configs[2]
+        );
+
+        // The workspace state is untouched by a sweep: no source, no snapshots, no final handle.
+        let state = backend.mcp.lock().unwrap();
+        assert!(
+            state.state.source_code.is_empty(),
+            "a sweep must not load the source into the workspace"
+        );
+        assert!(
+            state.state.snapshots.is_empty(),
+            "a sweep must not leave snapshots in the workspace"
+        );
+        assert_eq!(state.state.last_final_handle, None);
+    }
+
+    #[test]
+    fn test_api_scan_rejects_requests_it_cannot_honour() {
+        let backend = LiveAppBackend::new();
+
+        // Malformed JSON body.
+        let (bad_json, bad_ct, bad_json_body) = backend.dispatch_http("POST", "/api/scan", b"{truncated");
+        assert_eq!(bad_json, 400);
+        assert_eq!(bad_ct, "application/json");
+        let error: Value = serde_json::from_slice(&bad_json_body).expect("400 must return JSON");
+        assert!(
+            error["error"].as_str().unwrap_or("").contains("Invalid JSON"),
+            "{}",
+            error
+        );
+
+        // Non-object body.
+        assert_eq!(backend.dispatch_http("POST", "/api/scan", b"[]").0, 400);
+
+        // No model: an honest 400 (unsupported refusal), not an empty successful scan.
+        let (no_model, _, no_model_body) =
+            backend.dispatch_http("POST", "/api/scan", &json_body_of(&json!({"table": [{"w": 10.0}]})));
+        assert_eq!(no_model, 400);
+        let error: Value = serde_json::from_slice(&no_model_body).expect("400 must return JSON");
+        assert!(!error["error"].as_str().unwrap_or("").is_empty(), "{}", error);
+
+        // Empty table is a pre-sweep defect, not HTTP 200 with zero configurations.
+        let (empty, _, empty_body) = backend.dispatch_http(
+            "POST",
+            "/api/scan",
+            &json_body_of(&json!({"source_code": SCAN_MODEL, "table": []})),
+        );
+        assert_eq!(empty, 400);
+        let error: Value = serde_json::from_slice(&empty_body).expect("400 must return JSON");
+        assert!(error["error"].as_str().unwrap_or("").contains("empty"), "{}", error);
+
+        // Unknown parameter name is a table-definition defect -> whole-call 400.
+        let (unknown, _, unknown_body) = backend.dispatch_http(
+            "POST",
+            "/api/scan",
+            &json_body_of(&json!({"source_code": SCAN_MODEL, "table": [{"bogus": 1.0}]})),
+        );
+        assert_eq!(unknown, 400);
+        let error: Value = serde_json::from_slice(&unknown_body).expect("400 must return JSON");
+        assert!(error["error"].as_str().unwrap_or("").contains("bogus"), "{}", error);
     }
 }

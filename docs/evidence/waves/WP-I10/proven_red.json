@@ -1,0 +1,218 @@
+{
+  "work_package": "WP-I10",
+  "title": "Design table / multi-configuration (M10): parameter override API in aether-lang, `aether_parameter_sweep` MCP tool + design_table module in aether-mcp, POST /api/scan in aether-app",
+  "branch": "task/WP-I10",
+  "base_commit": "92af7b5b0add84269c9bec23d3a12bd7353e6ac6",
+  "base_commit_short": "92af7b5",
+  "base_commit_note": "master at worktree creation. master advanced three times while this WP ran: 4aed0b889800b28fc215b6e25f5928db82982462 (WP-S7), 73a61e8454af6b2bbd1331baff39486338492b15 (WP-S10 round 5), fe48a359b27bd034bfd5af91bac19bf1a5bff800 (WP-I5 UI + WP-S12 STEP/IGES). All three merges were clean (git ort auto-merged the overlapping app/server.rs and mcp/tools.rs regions); the merge-tree gates were rerun after the last merge as required by review ④-0.",
+  "fix_commits": [
+    "dda1416d9144cfdb0dfcfe3934509757ac93e1c2 (initial code + tests)",
+    "e0747498fa00d3340b0ac50a8b201290972ada5e (review fixes: non-box measurement oracle + honest sweep wording)"
+  ],
+  "fix_commit": "e0747498fa00d3340b0ac50a8b201290972ada5e",
+  "merge_commit": "2a77a16cca8d7c4d9b9a0db0cb3a7588a4aaaae1 (third merge; final tree under test)",
+  "merge_history": [
+    "17ebbe972352cc8d3dbc73c348753ea9a68efc7e <- master 4aed0b889800b28fc215b6e25f5928db82982462 (WP-S7), no conflict, no overlapping file",
+    "58f130208b695732a5f2d2d189bbbcaa1b406a8d <- master 73a61e8454af6b2bbd1331baff39486338492b15 (WP-S10 round 5 + W0/W1 evidence), no conflict, only a master test file + docs changed",
+    "2a77a16cca8d7c4d9b9a0db0cb3a7588a4aaaae1 <- master fe48a359b27bd034bfd5af91bac19bf1a5bff800 (WP-I5 UI prebuilt bundle + WP-S12 STEP/IGES metadata), `ort` auto-merged crates/aether-app/src/server.rs and crates/aether-mcp/src/tools.rs (different regions); merge-tree gates rerun afterwards"
+  ],
+  "recorded_at": "2026-12-06",
+  "cargo": "cargo 1.99.0, always `-j 1`",
+  "target_dir": "G:/newcad/target/wt/WP-I10",
+  "protocol": "Tests were written first. The red run was executed on the WP's base sources: the four modified production files were checked out from 92af7b5 in this worktree (`git checkout 92af7b5 -- crates/aether-lang/src/evaluator.rs crates/aether-mcp/src/lib.rs crates/aether-mcp/src/tools.rs crates/aether-mcp/src/server.rs`) while the new test file stayed in place, then restored with `git checkout HEAD -- <same files>` and the green run repeated. The new integration test only uses pre-existing public API (`aether_mcp::tools::dispatch_mcp_tool` + `McpWorkspaceState`) plus the tool-name string, so it compiles against the base tree and fails there on behaviour, not on compilation. Same protocol as WP-S6 batch 2.",
+  "baseline_red_run": {
+    "command": "cargo test -j 1 -p aether-mcp --test wp_i10_design_table",
+    "commit_under_test": "92af7b5b0add84269c9bec23d3a12bd7353e6ac6 (production sources; test file from e074749)",
+    "exit_code": 101,
+    "summary": "test result: FAILED. 0 passed; 6 failed; 0 ignored",
+    "evidence": "docs/evidence/waves/WP-I10/raw/proven_red_base_92af7b5_v2.txt"
+  },
+  "cases": [
+    {
+      "id": "design_table_drives_5_configs",
+      "criterion": "required",
+      "register_ids": ["M10"],
+      "test": "crates/aether-mcp/tests/wp_i10_design_table.rs::design_table_drives_5_configs",
+      "red_command": "cargo test -j 1 -p aether-mcp --test wp_i10_design_table",
+      "red_commit": "92af7b5b0add84269c9bec23d3a12bd7353e6ac6",
+      "red_exit_code": 101,
+      "red_output_summary": "thread 'design_table_drives_5_configs' panicked: a valid sweep request must dispatch: \"Unknown MCP tool 'aether_parameter_sweep'\". Base master has no design-table/sweep entry point at all (register M10: '18 APIs and not one can drive multi-configuration evaluation').",
+      "red_evidence": "docs/evidence/waves/WP-I10/raw/proven_red_base_92af7b5_v2.txt",
+      "green_command": "cargo test -j 1 -p aether-mcp --test wp_i10_design_table",
+      "green_exit_code": 0,
+      "green_output_summary": "test result: ok. 6 passed; 0 failed (whole file). The checked-in assertion is 5 configurations -> 5 distinct volumes, each equal to the closed-form box volume w*80*h within rel 1e-9 (measured relative error 0.0), mass = volume * 7850e-9 kg within 1e-12, bbox = [0,0,0]..[w,80,h] within 1e-6, density_source=Assigned.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-I10/raw/targeted_green_final2.txt",
+        "docs/evidence/waves/WP-I10/raw/gate_s_probe_mcp_stdio.json",
+        "docs/evidence/waves/WP-I10/raw/gate_s_probe_console.txt"
+      ]
+    },
+    {
+      "id": "design_table_non_box_boolean_config_matches_closed_form",
+      "criterion": "required (review ④-1 fix: pins the volume to a real kernel measurement; a bbox-derived number cannot pass)",
+      "register_ids": ["M10"],
+      "test": "crates/aether-mcp/tests/wp_i10_design_table.rs::design_table_non_box_boolean_config_matches_closed_form",
+      "red_command": "cargo test -j 1 -p aether-mcp --test wp_i10_design_table",
+      "red_commit": "92af7b5b0add84269c9bec23d3a12bd7353e6ac6",
+      "red_exit_code": 101,
+      "red_output_summary": "panicked: a valid sweep request must dispatch: \"Unknown MCP tool 'aether_parameter_sweep'\" (no sweep entry point on base).",
+      "red_evidence": "docs/evidence/waves/WP-I10/raw/proven_red_base_92af7b5_v2.txt",
+      "green_command": "cargo test -j 1 -p aether-mcp --test wp_i10_design_table",
+      "green_exit_code": 0,
+      "green_output_summary": "test result: ok (6/6 file run). Model: plate box(dx=w, dy=60, dz=50) |> drill_hole(center=[50,30,0], diameter=20, depth=50); table w=80/100/120. Measured volumes 224292.036732051 / 284292.036732051 / 344292.03673205106 mm^3 vs closed form w*60*50 - pi*10^2*50: rel error 1.3e-16 / 2.0e-16 / 0 (tol 1e-9). distinct_volume_count=3. For every row |bbox_product - volume - pi*10^2*50| <= 1e-6 (measured bbox_product 240000/300000/360000 and difference 15707.963267949 mm^3), so a bbox-derived or subtract-ignoring volume fails by construction.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-I10/raw/targeted_green_final2.txt",
+        "docs/evidence/waves/WP-I10/raw/gate_s_probe_mcp_stdio.json",
+        "docs/evidence/waves/WP-I10/raw/gate_s_probe_console.txt"
+      ]
+    },
+    {
+      "id": "parameter_sweep_reports_errors_per_row",
+      "criterion": "required",
+      "register_ids": ["M10", "S08"],
+      "test": "crates/aether-mcp/tests/wp_i10_design_table.rs::parameter_sweep_reports_errors_per_row",
+      "red_command": "cargo test -j 1 -p aether-mcp --test wp_i10_design_table",
+      "red_commit": "92af7b5b0add84269c9bec23d3a12bd7353e6ac6",
+      "red_exit_code": 101,
+      "red_output_summary": "panicked: a valid sweep request must dispatch: \"Unknown MCP tool 'aether_parameter_sweep'\".",
+      "red_evidence": "docs/evidence/waves/WP-I10/raw/proven_red_base_92af7b5_v2.txt",
+      "green_command": "cargo test -j 1 -p aether-mcp --test wp_i10_design_table",
+      "green_exit_code": 0,
+      "green_output_summary": "test result: ok (6/6 file run). Measured on the shipped MCP entry point (`aether-app --mcp-stdio`): config_count=4, ok_count=2, error_count=2, mesh_included=false; rows 1/3 carry the S08 `@param` reason (\"Parameter 'w': override value 5 is outside the declared min = 10 ...\"), rows 0/2 still evaluate to 16000/192000 mm^3 — a bad row does not abort the batch.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-I10/raw/targeted_green_final2.txt",
+        "docs/evidence/waves/WP-I10/raw/gate_s_probe_mcp_stdio.json",
+        "docs/evidence/waves/WP-I10/raw/gate_s_probe_console.txt"
+      ]
+    },
+    {
+      "id": "parameter_ranges_expand_to_a_cartesian_product",
+      "criterion": "supporting",
+      "register_ids": ["M10"],
+      "test": "crates/aether-mcp/tests/wp_i10_design_table.rs::parameter_ranges_expand_to_a_cartesian_product",
+      "red_commit": "92af7b5b0add84269c9bec23d3a12bd7353e6ac6",
+      "red_exit_code": 101,
+      "red_output_summary": "panicked: a valid sweep request must dispatch: \"Unknown MCP tool 'aether_parameter_sweep'\".",
+      "red_evidence": "docs/evidence/waves/WP-I10/raw/proven_red_base_92af7b5_v2.txt",
+      "green_command": "cargo test -j 1 -p aether-mcp --test wp_i10_design_table",
+      "green_exit_code": 0,
+      "green_output_summary": "2 w-values x 3 h-samples = 6 configurations; deterministic order [(10,10),(20,10),(10,20),(20,20),(10,30),(20,30)]; volumes 8000/16000/16000/32000/24000/48000 mm^3 all match w*80*h; two identical calls produce byte-identical payloads. Shipped-binary probe confirms the same order/volumes.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-I10/raw/targeted_green_final2.txt",
+        "docs/evidence/waves/WP-I10/raw/gate_s_probe_console.txt"
+      ]
+    },
+    {
+      "id": "unknown_parameter_and_empty_table_are_explicit_errors",
+      "criterion": "supporting",
+      "register_ids": ["M10", "S08"],
+      "test": "crates/aether-mcp/tests/wp_i10_design_table.rs::unknown_parameter_and_empty_table_are_explicit_errors",
+      "red_commit": "92af7b5b0add84269c9bec23d3a12bd7353e6ac6",
+      "red_exit_code": 101,
+      "red_output_summary": "panicked: the error must name the unknown parameter: Unknown MCP tool 'aether_parameter_sweep'.",
+      "red_evidence": "docs/evidence/waves/WP-I10/raw/proven_red_base_92af7b5_v2.txt",
+      "green_command": "cargo test -j 1 -p aether-mcp --test wp_i10_design_table",
+      "green_exit_code": 0,
+      "green_output_summary": "unknown column -> Err naming 'bogus' and listing declared parameters; empty table -> Err containing 'empty'; single row above max -> row error naming 'h' and 'max'; table+ranges together -> Err ('either ... not both'). Shipped-binary probe: MCP JSON-RPC errors read \"design table is empty: ...\" and \"Unknown parameter(s) 'h': ... Declared parameters: w.\".",
+      "green_evidence": [
+        "docs/evidence/waves/WP-I10/raw/targeted_green_final2.txt",
+        "docs/evidence/waves/WP-I10/raw/gate_s_probe_mcp_stdio.json"
+      ]
+    },
+    {
+      "id": "sweep_on_an_empty_workspace_is_an_honest_refusal",
+      "criterion": "supporting",
+      "register_ids": ["M10"],
+      "test": "crates/aether-mcp/tests/wp_i10_design_table.rs::sweep_on_an_empty_workspace_is_an_honest_refusal",
+      "red_commit": "92af7b5b0add84269c9bec23d3a12bd7353e6ac6",
+      "red_exit_code": 101,
+      "red_output_summary": "panicked: a missing model is a refusal, not a protocol error: \"Unknown MCP tool 'aether_parameter_sweep'\".",
+      "red_evidence": "docs/evidence/waves/WP-I10/raw/proven_red_base_92af7b5_v2.txt",
+      "green_command": "cargo test -j 1 -p aether-mcp --test wp_i10_design_table",
+      "green_exit_code": 0,
+      "green_output_summary": "No source_code + empty workspace -> supported=false / status=unsupported / non-empty reason + hint (never an invented sweep). Shipped-binary probe confirms supported=False for the same request.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-I10/raw/targeted_green_final2.txt",
+        "docs/evidence/waves/WP-I10/raw/gate_s_probe_console.txt"
+      ]
+    }
+  ],
+  "shipped_product_probe": {
+    "binary": "G:/newcad/target/wt/WP-I10/debug/aether-app.exe (default build, built from the merge tree)",
+    "how": "python docs/evidence/waves/WP-I10/probe_i10.py --exe <aether-app.exe> --outdir docs/evidence/waves/WP-I10/raw (drives `aether-app --mcp-stdio` for MCP JSON-RPC and `aether-app --serve` for POST /api/scan; no kernel API is imported)",
+    "mcp_observations": "docs/evidence/waves/WP-I10/raw/gate_s_probe_mcp_stdio.json",
+    "http_observations": "docs/evidence/waves/WP-I10/raw/gate_s_probe_scan_http.json",
+    "console_summary": "docs/evidence/waves/WP-I10/raw/gate_s_probe_console.txt",
+    "result": "5 box configs -> 16000/64000/192000/640000/2560000 mm^3 (closed form, rel 1e-9); non-box hole configs -> 224292.036732051 / 284292.036732051 / 344292.03673205106 mm^3 (closed form rel <= 2e-16, bbox product 240000/300000/360000); bad row -> 2 ok + 2 per-row errors with S08 reasons; ranges -> 6 configs in deterministic order; empty table / unknown parameter -> JSON-RPC errors; POST /api/scan -> 200 for a batch (per-row errors inside) and 400 for empty table / unknown parameter / missing model / malformed JSON."
+  },
+  "test_inventory": {
+    "new_tests": 12,
+    "new_tests_breakdown": {
+      "crates/aether-mcp/src/design_table.rs": 4,
+      "crates/aether-mcp/tests/wp_i10_design_table.rs": 6,
+      "crates/aether-app/src/server.rs": 2
+    },
+    "removed_or_skipped_existing_tests": 0,
+    "removed_test_evidence": "`git diff 92af7b5..HEAD -U0 -- '*.rs' | grep -E '^-.*#\\[test\\]'` returns nothing; no `#[ignore]` was added.",
+    "existing_assertion_updates": [
+      "crates/aether-mcp/src/tools.rs::tool_count_and_names_are_stable: 25 -> 26 (+ pinned name `aether_parameter_sweep`)",
+      "crates/aether-mcp/src/server.rs::test_mcp_tool_list_is_stable_and_structurally_valid: 25 -> 26 (+ pinned name in the expected-name set)"
+    ],
+    "existing_assertion_update_reason": "The MCP tool list is a public contract pinned with exact counts (the same maintenance WP-D1 did for 24 -> 25). Adding the WP-I10 tool necessarily changes the count; the assertions stay exact (not relaxed) and the new name is pinned in both places. Recorded in REPORT.md §4."
+  },
+  "suite_results_after_final_merge_master": {
+    "required_command": {
+      "command": "cargo test -j 1 -p aether-mcp -p aether-app -p aether-kernel",
+      "exit_code": 0,
+      "binaries_run": 42,
+      "passed": 203,
+      "failed": 0,
+      "evidence": "docs/evidence/waves/WP-I10/raw/full_suite_required_final2.txt"
+    },
+    "aether_lang_command": {
+      "command": "cargo test -j 1 -p aether-lang",
+      "exit_code": 0,
+      "passed": 29,
+      "failed": 0,
+      "evidence": "docs/evidence/waves/WP-I10/raw/lang_build_fmt_clippy_final2.txt",
+      "why": "the parameter-override API landed in crates/aether-lang/src/evaluator.rs, so its own suite is part of the change surface"
+    },
+    "targeted_wp_i10": {
+      "command": "cargo test -j 1 -p aether-mcp --test wp_i10_design_table",
+      "exit_code": 0,
+      "passed": 6,
+      "failed": 0,
+      "evidence": "docs/evidence/waves/WP-I10/raw/targeted_green_final2.txt"
+    },
+    "occt_feature": {
+      "command": "cargo test -j 1 -p aether-mcp --features occt --test wp_i10_design_table; cargo test -j 1 -p aether-app --features occt --lib api_scan",
+      "exit_code": 0,
+      "passed": 8,
+      "failed": 0,
+      "detail": "mcp wp_i10 6 passed; app api_scan 2 passed (23 filtered out)",
+      "evidence": "docs/evidence/waves/WP-I10/raw/occt_feature_wp_i10.txt"
+    },
+    "fmt": {
+      "command": "cargo fmt --all -- --check",
+      "exit_code": 0,
+      "evidence": "docs/evidence/waves/WP-I10/raw/lang_build_fmt_clippy_final2.txt (fmt_exit=0)"
+    },
+    "clippy_wp_i10_code": {
+      "command": "cargo clippy -j 1 -p aether-lang -p aether-mcp -p aether-app --lib -- -D warnings; cargo clippy -j 1 -p aether-mcp --test wp_i10_design_table -- -D warnings",
+      "exit_code": 0,
+      "evidence": "docs/evidence/waves/WP-I10/raw/clippy_lib_and_wp_i10_test.txt"
+    },
+    "clippy_all_targets_inherited_failure": {
+      "command": "cargo clippy -j 1 -p aether-lang -p aether-mcp -p aether-app --all-targets -- -D warnings",
+      "exit_code": 101,
+      "cause": "pre-existing on master: crates/aether-mcp/src/tools.rs:3137 `if de_lines.len() % 2 != 0` (clippy::manual_is_multiple_of) inside the #[cfg(test)] module introduced by WP-S12 commit 2c8b681. The exact line is present on master (tools.rs line 3099 in `git show master:...`). Not modified by WP-I10 (WP-S12 write scope).",
+      "evidence": "docs/evidence/waves/WP-I10/raw/lang_build_fmt_clippy_final2.txt"
+    }
+  },
+  "not_covered": [
+    "Full OCCT gate: only the WP-I10-touched tests were run with --features occt (mcp 6/6, app api_scan 2/2 green); the complete `-p aether-app -p aether-kernel -p aether-kernel-occt --features occt` gate is Lead/merge scope.",
+    "No DSL design-table statement was added: the task chose the JSON/CSV route ('DSL 或 JSON'), so the lexer/parser is unchanged and the design table is JSON/CSV + the evaluator parameter-override API.",
+    "Performance: the sweep payload is summary-only, but each configuration still performs a full evaluation including export_snapshot/tessellation (declared honestly in the tool text/module docs and REPORT §5). No release-mode benchmark of large sweeps or a metrics-only evaluation path is delivered.",
+    "Gate-S: the 5 draft cases + the additive `sweep_summary` assertion proposal are delivered, but tools/gate_s/** is Lead/gate-fix scope, so the cases are not yet imported and M10 is not yet counted by the Gate-S instrument."
+  ]
+}
