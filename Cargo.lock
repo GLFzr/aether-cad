@@ -50,6 +50,7 @@ version = "0.1.0"
 dependencies = [
  "aether-contracts",
  "aether-kernel",
+ "aether-lang",
  "nalgebra",
  "serde",
 ]

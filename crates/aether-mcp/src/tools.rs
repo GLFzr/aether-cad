@@ -6,9 +6,7 @@ use aether_contracts::{
     SemanticPredicateContract, SemanticSelectorContract, SolidMetricsContract, SpatialAnchorContract,
     TessellatedSolidContract, TopologyDomain,
 };
-use aether_decompiler::aag::AttributedAdjacencyGraph;
-use aether_decompiler::codegen::generate_aether_dsl;
-use aether_decompiler::recognizer::FeatureRecognizer;
+use aether_decompiler::honesty::{decompile_snapshot_verified, DecompileError};
 // The analytic-only export/analysis helpers below consume the concrete `BRepSolid`. They exist
 // only in the default build: the OCCT-mode workspace kernel (`AutoKernel`) exposes geometry
 // exclusively through `GeometryKernelTrait` and deliberately keeps both backend handle tables
@@ -1711,23 +1709,88 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 ));
             };
             let part_name = args["part_name"].as_str().unwrap_or("DecompiledPart");
-            let mut aag = AttributedAdjacencyGraph::from_contracts(&snap.faces, &snap.edges);
-            let features = FeatureRecognizer::recognize_features(&mut aag);
-            let dsl = generate_aether_dsl(part_name, &features);
+            // Honest decompilation: the emitted DSL is re-evaluated and its volume compared with the
+            // source snapshot. A private kernel/evaluator pair is used so verification solids never
+            // leak into the workspace state. `decompile_snapshot_verified` refuses (instead of
+            // reporting success) when the DSL cannot be re-evaluated or when generated parameter
+            // names collide, because the evaluator would silently keep only the last declaration.
+            let verify_kernel = WorkspaceKernel::new();
+            let mut verify_evaluator = IncrementalDagEvaluator::new();
+            let verified = decompile_snapshot_verified(part_name, &snap, |dsl| {
+                let ast = parse_aether_module(dsl).map_err(|diagnostic| diagnostic.to_string())?;
+                let report = verify_evaluator.evaluate(&ast, &verify_kernel)?;
+                report
+                    .snapshots
+                    .last()
+                    .map(|snapshot| snapshot.volume_after_mm3)
+                    .ok_or_else(|| "decompiled DSL evaluated to no solid".to_string())
+            });
+            let report = match verified {
+                Ok(report) => report,
+                Err(DecompileError::DuplicateParameter {
+                    name: parameter,
+                    occurrences,
+                }) => {
+                    return Ok(tool_unsupported(
+                        name,
+                        format!(
+                            "the recognised features cannot be emitted as a sound .aether module: parameter \
+                             `{parameter}` would be declared {occurrences} times and the evaluator silently keeps \
+                             only the last declaration, so the decompiled part would rebuild a different solid"
+                        ),
+                        "this part does not decompile without loss on the parameter-name axis; model it directly \
+                         in .aether, or decompile a part whose duplicate feature families do not collide",
+                    ));
+                }
+                Err(DecompileError::Unverifiable { reason }) => {
+                    return Ok(tool_unsupported(
+                        name,
+                        format!(
+                            "the emitted DSL could not be re-evaluated, so the round-trip volume error cannot be \
+                             measured: {reason}"
+                        ),
+                        "no lossy/exact verdict is reported for a reconstruction that could not run; treat the \
+                         decompiled DSL as unverified",
+                    ));
+                }
+            };
+            let lossy = report.lossy;
+            let degraded_reason = lossy.then(|| {
+                format!(
+                    "the decompiled DSL rebuilds a solid with a {:+.4}% volume error ({:+.3} mm^3), above the {}% \
+                     lossy threshold",
+                    report.volume_error_percent, report.volume_error_mm3, report.threshold_percent
+                )
+            });
             Ok(tool_ok(
                 name,
                 SOURCE_KERNEL,
                 json!({
-                    "dsl": dsl,
-                    "recognized_feature_count": features.len(),
+                    "dsl": report.dsl,
+                    "recognized_feature_count": report.feature_count,
                     "source_step_index": snap.step_index,
                     "source_face_count": snap.faces.len(),
                     "source_edge_count": snap.edges.len(),
                     "part_name": part_name,
+                    "parameters": report.parameters,
+                    "lossy": report.lossy,
+                    "degraded": report.lossy,
+                    "degraded_reason": degraded_reason,
+                    "volume_error_mm3": report.volume_error_mm3,
+                    "volume_error_percent": report.volume_error_percent,
+                    "absolute_volume_error_percent": report.absolute_volume_error_percent,
+                    "source_volume_mm3": report.source_volume_mm3,
+                    "reconstructed_volume_mm3": report.reconstructed_volume_mm3,
+                    "lossy_threshold_percent": report.threshold_percent,
                 }),
                 Some(format!(
-                    "Recognised {} feature(s) from the active B-Rep snapshot and emitted .aether DSL.",
-                    features.len()
+                    "Recognised {} feature(s) from the active B-Rep snapshot and emitted .aether DSL; re-evaluated \
+                     round trip: {:.3} mm^3 vs {:.3} mm^3 source ({:+.4}% volume error, lossy: {}).",
+                    report.feature_count,
+                    report.reconstructed_volume_mm3,
+                    report.source_volume_mm3,
+                    report.volume_error_percent,
+                    report.lossy
                 )),
             ))
         }
