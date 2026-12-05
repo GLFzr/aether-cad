@@ -1,0 +1,284 @@
+{
+ "tool": "gate_s",
+ "schema_version": 1,
+ "mode": "fast",
+ "generated_at": "2026-12-06T01:35:03+0800",
+ "repo_head": "bd767e2abfed607135acb88d99cb68ec6b4c1922",
+ "repo_dirty": true,
+ "occt_version": "occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD",
+ "python": "3.12.10",
+ "binaries": {
+  "occt": {
+   "path": "../../target/tmp/aether-app-occt-PREFIX.exe",
+   "sha256": "6a3bec2e6ebdd68c09d4d2e33587c8724d79b5872ac6e54255e0545c1891e4af",
+   "bytes": 27060224,
+   "mtime": "2026-12-06T01:34:22"
+  }
+ },
+ "budget_secs": 360,
+ "elapsed_secs": 0.91,
+ "budget_ok": true,
+ "cases_total": 1,
+ "counts": {
+  "pass": 0,
+  "refused": 0,
+  "lie": 1,
+  "unknown": 0
+ },
+ "lie_count": 1,
+ "lie_count_s": 0,
+ "fixed_ratio": 0.0,
+ "resolved_ratio": 0.0,
+ "lie_details": [
+  {
+   "id": "wp03-schema-occt",
+   "build": "occt",
+   "class": "D",
+   "corpus": "WP0.3",
+   "reason": "product returned success but 2 assertion(s) failed: schema, bundle_schema_matches_file",
+   "register_ids": [
+    "D01"
+   ],
+   "failed_assertions": [
+    {
+     "type": "schema",
+     "observed": "AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }",
+     "expected": [
+      "AP242"
+     ],
+     "detail": "STEP FILE_SCHEMA honesty"
+    },
+    {
+     "type": "bundle_schema_matches_file",
+     "observed": {
+      "reported": null,
+      "reported_raw": null,
+      "requested_ap242": true,
+      "tool": "aether_export_manufacturing_bundle",
+      "oracle": "export",
+      "actual": "AP214",
+      "actual_raw": "AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }"
+     },
+     "expected": {
+      "reported_must_equal_file_schema": true,
+      "any_of": [
+       "AP242"
+      ]
+     },
+     "detail": "bundle-reported schema must equal the FILE_SCHEMA the STEP bytes declare (D17 rule 4)"
+    }
+   ],
+   "steps": [
+    {
+     "op": "evaluate",
+     "http": 200,
+     "bytes": 90668,
+     "secs": 0.188,
+     "model": "docs/evidence/deep_test/models/s06b_manifold_ref.aether",
+     "label": null,
+     "error_text": "",
+     "snapshot_count": 7
+    },
+    {
+     "op": "mcp",
+     "name": "aether_export_manufacturing_bundle",
+     "http": 200,
+     "bytes": 464143,
+     "secs": 0.082
+    },
+    {
+     "op": "export",
+     "kind": "stp",
+     "http": 200,
+     "bytes": 61234,
+     "secs": 0.076
+    }
+   ]
+  }
+ ],
+ "refused_details": [],
+ "unknown_details": [],
+ "assertion_types_declared": [
+  "http",
+  "error_empty",
+  "volume_expect",
+  "bbox_tol_mm",
+  "representation",
+  "schema",
+  "export_bytes_gt",
+  "roundtrip_rel_tol",
+  "shell_count_equals_solids",
+  "no_stale_state",
+  "status_on_failure",
+  "elapsed_lt_s",
+  "degraded",
+  "error_text",
+  "angle",
+  "edge_count",
+  "mass",
+  "inertia",
+  "bom_rows",
+  "interference_volume",
+  "min_distance",
+  "drawing_dim_count",
+  "handle_count",
+  "channel_available",
+  "watertight",
+  "violation_count",
+  "audit_issue_count",
+  "face_id_stable",
+  "step_contains",
+  "mcp_supported",
+  "repo_check",
+  "volume_upper_bound",
+  "volume_lower_bound",
+  "cli_ok",
+  "empty_result_not_exportable",
+  "bundle_schema_matches_file"
+ ],
+ "assertion_types_used": [
+  "bundle_schema_matches_file",
+  "export_bytes_gt",
+  "representation",
+  "schema",
+  "step_contains"
+ ],
+ "assertion_types_unused": [
+  "http",
+  "error_empty",
+  "volume_expect",
+  "bbox_tol_mm",
+  "roundtrip_rel_tol",
+  "shell_count_equals_solids",
+  "no_stale_state",
+  "status_on_failure",
+  "elapsed_lt_s",
+  "degraded",
+  "error_text",
+  "angle",
+  "edge_count",
+  "mass",
+  "inertia",
+  "bom_rows",
+  "interference_volume",
+  "min_distance",
+  "drawing_dim_count",
+  "handle_count",
+  "channel_available",
+  "watertight",
+  "violation_count",
+  "audit_issue_count",
+  "face_id_stable",
+  "mcp_supported",
+  "repo_check",
+  "volume_upper_bound",
+  "volume_lower_bound",
+  "cli_ok",
+  "empty_result_not_exportable"
+ ],
+ "results": [
+  {
+   "id": "wp03-schema-occt",
+   "build": "occt",
+   "corpus": "WP0.3",
+   "class": "D",
+   "kind": "sequence",
+   "title": "WP0.3 B: the OCCT-computed handle declares AP242 too (was AP214, register D01) and the bundle reports the measured schema",
+   "verdict": "lie",
+   "reason": "product returned success but 2 assertion(s) failed: schema, bundle_schema_matches_file",
+   "secs": 0.362,
+   "assertions": [
+    {
+     "ok": true,
+     "observed": {
+      "kind": "MANIFOLD",
+      "degraded": null,
+      "MANIFOLD": 1,
+      "FACETED": 0
+     },
+     "expected": "not_faceted",
+     "detail": "STEP must not be a faceted approximation",
+     "absent": false,
+     "type": "representation"
+    },
+    {
+     "ok": false,
+     "observed": "AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }",
+     "expected": [
+      "AP242"
+     ],
+     "detail": "STEP FILE_SCHEMA honesty",
+     "absent": false,
+     "type": "schema"
+    },
+    {
+     "ok": true,
+     "observed": 61234,
+     "expected": "> 1000",
+     "detail": "export payload must not be empty",
+     "absent": false,
+     "type": "export_bytes_gt"
+    },
+    {
+     "ok": true,
+     "observed": 11,
+     "expected": ">= 1 ADVANCED_FACE",
+     "detail": "required STEP entities",
+     "absent": false,
+     "type": "step_contains"
+    },
+    {
+     "ok": false,
+     "observed": {
+      "reported": null,
+      "reported_raw": null,
+      "requested_ap242": true,
+      "tool": "aether_export_manufacturing_bundle",
+      "oracle": "export",
+      "actual": "AP214",
+      "actual_raw": "AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }"
+     },
+     "expected": {
+      "reported_must_equal_file_schema": true,
+      "any_of": [
+       "AP242"
+      ]
+     },
+     "detail": "bundle-reported schema must equal the FILE_SCHEMA the STEP bytes declare (D17 rule 4)",
+     "absent": false,
+     "type": "bundle_schema_matches_file"
+    }
+   ],
+   "register_ids": [
+    "D01"
+   ],
+   "oracle": "shipped STEP bytes from the OCCT writer: FILE_SCHEMA == AP242 and MANIFOLD_SOLID_BREP/ADVANCED_FACE (not FACE_SURFACE); bundle.schema must equal the bytes' FILE_SCHEMA",
+   "steps": [
+    {
+     "op": "evaluate",
+     "http": 200,
+     "bytes": 90668,
+     "secs": 0.188,
+     "model": "docs/evidence/deep_test/models/s06b_manifold_ref.aether",
+     "label": null,
+     "error_text": "",
+     "snapshot_count": 7
+    },
+    {
+     "op": "mcp",
+     "name": "aether_export_manufacturing_bundle",
+     "http": 200,
+     "bytes": 464143,
+     "secs": 0.082
+    },
+    {
+     "op": "export",
+     "kind": "stp",
+     "http": 200,
+     "bytes": 61234,
+     "secs": 0.076
+    }
+   ]
+  }
+ ]
+}
