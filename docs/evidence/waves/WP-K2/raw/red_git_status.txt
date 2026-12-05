@@ -1,0 +1,6 @@
+?? crates/aether-kernel/tests/wp_k2_selector.rs
+?? crates/aether-kernel/tests/zz_probe_k2.rs
+?? crates/aether-kernel/tests/zz_probe_k2b.rs
+?? crates/aether-kernel/tests/zz_probe_k2c.rs
+?? crates/aether-lang/tests/wp_k2_local_selectors.rs
+?? docs/evidence/waves/WP-K2/

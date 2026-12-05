@@ -1,0 +1,12 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.12s
+     Running tests\wp_k2_local_selectors.rs (G:/newcad/target/wt/WP-K2\debug\deps\wp_k2_local_selectors-97b7cb5abce7fb82.exe)
+
+running 5 tests
+test within_box_narrows_to_corner_faces ... ok
+test invalid_local_selector_arguments_are_errors ... ok
+test within_sphere_narrows_to_8_edges ... ok
+test faces_axis_extreme_returns_extreme_faces_only ... ok
+test local_selector_is_available_in_dsl ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

@@ -1,0 +1,135 @@
+[
+  {
+    "id": "WP-K2-within-sphere-selects-the-top-face",
+    "corpus": "B",
+    "class": "A",
+    "build": "default",
+    "mode": "fast",
+    "kind": "evaluate",
+    "steps": [
+      {
+        "op": "evaluate",
+        "source": "let body = box(dx = 100mm, dy = 80mm, dz = 50mm)\n    |> shell(open_faces = faces(within_sphere([50mm, 40mm, 50mm], 30mm)), thickness = 3.0mm);"
+      }
+    ],
+    "expect": {
+      "http": 200,
+      "error_empty": true,
+      "volume_expect": 73068.0,
+      "volume_rel_tol": 1e-06,
+      "watertight": true
+    },
+    "register_ids": [
+      "A10",
+      "R05"
+    ],
+    "title": "DSL local selection: within_sphere([50,40,50], 30mm) opens exactly the top face",
+    "oracle": "Closed form: a 100x80x50 box shelled 3 mm with one open face leaves 400,000 - 94*74*47 = 73,068 mm^3 regardless of which face is opened; the assertion that makes this a *local selection* case is that the sphere selects exactly ONE face: the top-face centroid is (50,40,50) = the sphere centre (distance 0 <= 30), while the four side-face centroids are (50,0,25)/(50,80,25)/(0,40,25)/(100,40,25), distance sqrt(40^2+25^2)=47.17 mm > 30, and the bottom-face centroid (50,40,0) is 50 mm away. If the selector matched any additional face the open-face count would rise and the volume would collapse (the A10 mis-selection at top_k=4 gave 35,280 mm^3 for the same shell), so 73,068 mm^3 within 1e-6 is a decisive single-face oracle. Before WP-K2 the DSL had no within_sphere predicate at all, so this source was an explicit compiler error rather than a local selection.",
+    "proven_red": {
+      "commit": "92af7b5b0add84269c9bec23d3a12bd7353e6ac6",
+      "observed": "evaluate -> HTTP 4xx with compiler diagnostic \"Unknown selector predicate 'within_sphere'\" (the DSL could not express the contract's WithinSphere predicate); the local-selection case could not reach a volume at all",
+      "date": "2026-12-06",
+      "test_evidence": "crates/aether-lang/tests/wp_k2_local_selectors.rs::within_sphere_narrows_to_8_edges (red at 92af7b5, green after WP-K2)"
+    }
+  },
+  {
+    "id": "WP-K2-axis-max-default-is-the-extreme-set",
+    "corpus": "B",
+    "class": "A",
+    "build": "default",
+    "mode": "fast",
+    "kind": "evaluate",
+    "steps": [
+      {
+        "op": "evaluate",
+        "source": "let body = box(dx = 100mm, dy = 80mm, dz = 50mm)\n    |> shell(open_faces = faces(axis_max(+Z)), thickness = 3.0mm);"
+      }
+    ],
+    "expect": {
+      "http": 200,
+      "error_empty": true,
+      "volume_expect": 73068.0,
+      "volume_rel_tol": 1e-06,
+      "watertight": true
+    },
+    "register_ids": [
+      "A10"
+    ],
+    "title": "A10 second half: faces(axis_max(+Z)) defaults to the extreme SET (one top face), not top_k=4",
+    "oracle": "Closed form: 100x80x50 box shelled 3 mm with only the top face open = 400,000 - 94*74*47 = 73,068 mm^3. Register A10 records the pre-WP-K2 behaviour: the parser froze top_k=4 for axis_max, so faces(axis_max(+Z)) selected the top face PLUS three side faces (the analytic tie-break by area put the 5000 mm^2 side faces next) and the same shell produced 35,280 mm^3. The assertion is therefore a numeric oracle separating the true extreme set (1 face) from the old fixed top-4 set (4 faces). An explicit axis_max(+Z, top_k = 4) is still honoured and is NOT asserted here (that behaviour is exercised by the unit tests); the default is now the extreme set while edges(convex && axis_max(+Z)) keeps all four tied top edges, so the existing fillet idiom is unchanged.",
+    "proven_red": {
+      "commit": "92af7b5b0add84269c9bec23d3a12bd7353e6ac6",
+      "observed": "evaluate -> HTTP 200 but volume_after_mm3 = 35280 (top face + 3 side faces opened) instead of 73068; a LIE on the shipped product entry",
+      "date": "2026-12-06",
+      "test_evidence": "crates/aether-lang/tests/wp_k2_local_selectors.rs::faces_axis_extreme_returns_extreme_faces_only (red at 92af7b5: parsed top_k=4 and 4 faces selected, green after WP-K2: top_k=0 sentinel, 1 face)"
+    }
+  },
+  {
+    "id": "WP-K2-invalid-local-selector-is-refused",
+    "corpus": "C",
+    "class": "S",
+    "build": "default",
+    "mode": "fast",
+    "kind": "evaluate",
+    "steps": [
+      {
+        "op": "evaluate",
+        "source": "let body = box(dx = 100mm, dy = 80mm, dz = 50mm)\n    |> fillet(target = edges(convex && within_sphere([50mm, 40mm, 25mm], -5mm)), radius = 1mm);"
+      }
+    ],
+    "expect": {
+      "must_fail": true,
+      "status_on_failure": "4xx|5xx",
+      "error_text": {
+        "contains": [
+          "within_sphere: radius must be a finite positive length"
+        ]
+      },
+      "no_stale_state": true
+    },
+    "register_ids": [
+      "S10"
+    ],
+    "title": "WP-K2 argument honesty: a zero/negative within_sphere radius is refused, never an empty selection",
+    "oracle": "WP-K2 semantics: a ball with radius <= 0 selects nothing, so accepting it would silently turn the model's local fillet into a no-op while reporting success (register S10's failure mode). The compiler diagnostic must name the radius (\"within_sphere: radius must be a finite positive length, got -5\") and /api/evaluate must answer 4xx/5xx with that error text; the old snapshot must not stay exportable (no_stale_state). Note the negative radius is parsed through the DSL's signed length literal path, so the rejection is a parse-time error, not a kernel-time one.",
+    "proven_red": {
+      "commit": "92af7b5b0add84269c9bec23d3a12bd7353e6ac6",
+      "observed": "evaluate -> 4xx compiler diagnostic \"Unknown selector predicate 'within_sphere'\" (the error text does not name the radius; the predicate does not exist), i.e. the refusal was incidental rather than the documented argument rule",
+      "date": "2026-12-06",
+      "test_evidence": "crates/aether-lang/tests/wp_k2_local_selectors.rs::invalid_local_selector_arguments_are_errors and crates/aether-kernel/tests/wp_k2_selector.rs::within_sphere_rejects_degenerate_ball (both red at 92af7b5, green after WP-K2)"
+    }
+  },
+  {
+    "id": "WP-K2-within-box-selects-the-corner-face",
+    "corpus": "B",
+    "class": "A",
+    "build": "default",
+    "mode": "fast",
+    "kind": "evaluate",
+    "steps": [
+      {
+        "op": "evaluate",
+        "source": "let body = box(dx = 100mm, dy = 80mm, dz = 50mm)\n    |> shell(open_faces = faces(within_box([-1mm, -1mm, 20mm], [1mm, 81mm, 30mm])), thickness = 3.0mm);"
+      }
+    ],
+    "expect": {
+      "http": 200,
+      "error_empty": true,
+      "volume_expect": 84168.0,
+      "volume_rel_tol": 1e-06,
+      "watertight": true
+    },
+    "register_ids": [
+      "A10",
+      "R05"
+    ],
+    "title": "Contract v3.3 D-025: within_box opens exactly the one x = 0 corner side face",
+    "oracle": "Closed form: a 100x80x50 box shelled 3 mm with ONLY the x = 0 side face open leaves 400,000 - 97*74*44 = 84,168 mm^3 (cavity spans x = 0..97 because that face is open, and y/z are eroded by 3 mm). The selection box [-1,-1,20]..[1,81,30] contains exactly one representative point: the x = 0 face centroid (0,40,25) (area 80x50 = 4000); every other face centroid is at x = 50/100 and outside, and the z range [20,30] excludes the caps. Opening a different face set changes the cavity, so 84,168 mm^3 within 1e-6 is a decisive single-face oracle for the new WithinBox predicate (contract v3.3 / Lead D-025). Before the D-025 contract addition the DSL rejected within_box as an unknown predicate, so this case could only be REFUSED.",
+    "proven_red": {
+      "commit": "cb7dcacf01823625b9fccec96a0ede6b3b86cf52",
+      "observed": "evaluate -> HTTP 4xx compiler diagnostic \"Unknown selector predicate 'within_box'\" (aether-contracts had no WithinBox variant); after the D-025 contract v3.3 addition but before the backend wiring the test crates failed to compile with E0599 \"no variant named WithinBox\".",
+      "date": "2026-12-06",
+      "test_evidence": "crates/aether-lang/tests/wp_k2_local_selectors.rs::within_box_narrows_to_corner_faces and crates/aether-kernel/tests/wp_k2_selector.rs::within_box_narrows_to_corner_face_and_edge"
+    }
+  }
+]

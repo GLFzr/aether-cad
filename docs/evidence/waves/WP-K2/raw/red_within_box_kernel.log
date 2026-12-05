@@ -1,0 +1,10 @@
+    Blocking waiting for file lock on build directory
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K2\crates\aether-kernel)
+error[E0599]: no variant named `WithinBox` found for enum `SemanticPredicateContract`
+   --> crates\aether-kernel\tests\wp_k2_selector.rs:525:20
+    |
+525 |     sel(domain, P::WithinBox { min, max })
+    |                    ^^^^^^^^^ variant not found in `SemanticPredicateContract`
+
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `aether-kernel` (test "wp_k2_selector") due to 1 previous error

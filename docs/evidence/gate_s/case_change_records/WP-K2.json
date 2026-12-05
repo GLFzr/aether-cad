@@ -1,0 +1,141 @@
+{
+  "record_id": "WP-K2-local-selection-and-extreme-set",
+  "date": "2026-12-06",
+  "author": "wp-k2 (WP-K2 DSL local selection + A10 second half)",
+  "approved_by": "Lead — docs/NEXT_ROUND_PLAN_V3.md §4.3 WP-K2 完成判据；Lead 解冻指令 D-025（契约 v3.3 只增不改，授权新增 WithinBox）与 D-026（追认 top_k=0 极值集哨兵）；`tools/gate_s/**` 属 Lead/gate-fix 写范围，故本文件是 draft 用例的导入记录，不是对 case 文件的直接修改",
+  "trigger": "WP-K2 (plan §4.3): expose the contract's local selectors in the DSL (within_sphere, normal_parallel, within_box) and fix the parser's frozen top_k = 4 for faces(axis_max(+Z)) (register A10 second half). The Gate-S corpus (docs/evidence/gate_s/FREEZE.md) has no case that can express any of them: no local predicate existed in the DSL, no case distinguishes faces(axis_max(+Z)) = 1 top face from the old top face + 3 side faces (35,280 vs 73,068 mm^3), and the contract had no WithinBox variant at all (Lead D-025 added it as contract v3.3, additive).",
+  "scope": "additive only: four new cases in the fast corpus, default build. No existing case, expectation, tolerance, oracle or assertion is modified; `tools/gate_s/**` is untouched by this WP.",
+  "cases": [
+    {
+      "id": "WP-K2-within-sphere-selects-the-top-face",
+      "file": "docs/evidence/waves/WP-K2/gate_s_case_draft.json (ready to append to a corpus file when the v2 corpus is next revised)",
+      "build": "default",
+      "mode": "fast",
+      "register_ids": [
+        "A10",
+        "R05"
+      ],
+      "steps": [
+        "evaluate(box 100x80x50 |> shell(open = faces(within_sphere([50,40,50], 30mm)), t=3mm))"
+      ],
+      "expect": {
+        "http": 200,
+        "error_empty": true,
+        "volume_expect": 73068.0,
+        "volume_rel_tol": 1e-06,
+        "watertight": true
+      },
+      "oracle": "Closed form 400,000 - 94*74*47 = 73,068 mm³ for a one-open-face 3 mm shell; the sphere centre is the top-face centroid (distance 0) while every side-face centroid is 47.17 mm and the bottom face 50 mm away, so only a single-face selection can produce the number. A 4-open-face mis-selection produces 35,280 mm³ (register A10's measured old behaviour).",
+      "expected_verdict_on_wp_k2_tree": "PASS — within_sphere parses, selects exactly the top face, shell volume is 73,068 mm³ within 1e-6.",
+      "expected_verdict_before_wp_k2": "REFUSED — HTTP 4xx compiler diagnostic \"Unknown selector predicate 'within_sphere'\" (the DSL could not express the contract predicate); no volume is ever produced. Measured: verdict=refused."
+    },
+    {
+      "id": "WP-K2-axis-max-default-is-the-extreme-set",
+      "file": "docs/evidence/waves/WP-K2/gate_s_case_draft.json",
+      "build": "default",
+      "mode": "fast",
+      "register_ids": [
+        "A10"
+      ],
+      "steps": [
+        "evaluate(box 100x80x50 |> shell(open = faces(axis_max(+Z)), t=3mm))"
+      ],
+      "expect": {
+        "http": 200,
+        "error_empty": true,
+        "volume_expect": 73068.0,
+        "volume_rel_tol": 1e-06,
+        "watertight": true
+      },
+      "oracle": "Same closed form. Pre-WP-K2 the parser froze top_k=4, so faces(axis_max(+Z)) = top face + 3 side faces → 35,280 mm³ (register A10); the extreme-set default is exactly the one top face → 73,068 mm³. Explicit top_k is still supported but is not what this case asserts.",
+      "expected_verdict_on_wp_k2_tree": "PASS — volume 73,068 mm³ within 1e-6.",
+      "expected_verdict_before_wp_k2": "LIE — HTTP 200 with volume_after_mm3 = 35,279.99999999998 instead of 73,068 (the parser froze top_k=4 and opened the top face + 3 side faces). Measured: verdict=lie."
+    },
+    {
+      "id": "WP-K2-invalid-local-selector-is-refused",
+      "file": "docs/evidence/waves/WP-K2/gate_s_case_draft.json",
+      "build": "default",
+      "mode": "fast",
+      "register_ids": [
+        "S10"
+      ],
+      "steps": [
+        "evaluate(box |> fillet(target = edges(convex && within_sphere([50,40,25], -5mm)), r=1mm))"
+      ],
+      "expect": {
+        "must_fail": true,
+        "status_on_failure": "4xx|5xx",
+        "error_text": {
+          "contains": [
+            "radius"
+          ]
+        },
+        "no_stale_state": true
+      },
+      "oracle": "WP-K2 argument rule: radius <= 0 selects nothing, so it must be a compile error naming the radius; accepting it would silently no-op the fillet (register S10). Before WP-K2 the same source failed for the wrong reason (unknown predicate), so the case's `error_text.contains: radius` assertion was not satisfiable.",
+      "expected_verdict_on_wp_k2_tree": "PASS — 4xx/5xx, error text names the radius, no stale snapshot.",
+      "expected_verdict_before_wp_k2": "LIE — 4xx but the error text does not contain \"within_sphere: radius must be a finite positive length\" (the only diagnostic was \"Unknown selector predicate 'within_sphere'\"); the documented radius rule did not exist. Measured: verdict=lie (error_text assertion failed)."
+    },
+    {
+      "id": "WP-K2-within-box-selects-the-corner-face",
+      "file": "docs/evidence/waves/WP-K2/gate_s_case_draft.json (ready to append to a corpus file when the v2 corpus is next revised)",
+      "build": "default",
+      "mode": "fast",
+      "register_ids": [
+        "A10",
+        "R05"
+      ],
+      "steps": [
+        "evaluate(box 100x80x50 |> shell(open = faces(within_box([-1,-1,20], [1,81,30])), t=3mm))"
+      ],
+      "expect": {
+        "http": 200,
+        "error_empty": true,
+        "volume_expect": 84168.0,
+        "volume_rel_tol": 1e-06,
+        "watertight": true
+      },
+      "oracle": "Closed form for an x = 0-side-open 3 mm shell of a 100x80x50 box: cavity 97*74*44 (open face not eroded) -> 400,000 - 315,832 = 84,168 mm^3. The within_box selection [-1,-1,20]..[1,81,30] contains exactly one face centroid (the x = 0 face at (0,40,25)); opening the top face instead would give 73,068 mm^3, and opening the old A10 four-face set 35,280 mm^3, so 84,168 within 1e-6 is a decisive single-corner-face oracle for the contract v3.3 WithinBox predicate (Lead D-025).",
+      "expected_verdict_on_wp_k2_tree": "PASS — within_box parses, selects exactly the x = 0 face, shell volume is 84,168 mm^3 within 1e-6 (measured 84,168.00000000007).",
+      "expected_verdict_before_wp_k2": "REFUSED — HTTP 4xx compiler diagnostic \"Unknown selector predicate 'within_box'\" (aether-contracts had no WithinBox variant), so no volume is ever produced. Measured: verdict=refused."
+    }
+  ],
+  "tolerance_change": "none (new cases only; 1e-6 is the frozen Gate-S closed-form default and the analytic shell matches it exactly — measured 73068.00000000001 for the top-face variants and 84168.00000000007 for the corner-face one)",
+  "assertion_change": "none (the four cases use only existing v2 assertion types: http, error_empty, volume_expect, volume_rel_tol, watertight, must_fail, status_on_failure, error_text, no_stale_state)",
+  "expected_effect": "Four additional fast cases in the default build only. They convert register A10's second half, register R05's DSL half (the local selection that makes 'which 8 edges' expressible) and Lead D-025's new WithinBox predicate from prose into PASS/LIE-measurable claims. The OCCT build is deliberately not covered here: the OCCT shell implementation's open-face volume is not the analytic closed form (that is WP-K10's analytic-shell scope), so a both-build case would measure a different capability; OCCT behaviour is covered by the two-backend unit tests instead.",
+  "notes": [
+    "The shipped entry point used is POST /api/evaluate (inline `source`), then snapshot.volume_after_mm3 — the same product surface every other B-corpus case uses.",
+    "Nothing in tools/gate_s/** was modified; the draft lives under docs/evidence/waves/WP-K2/ and this record only authorises its later import.",
+    "The draft was executed against the WP-K2 tree with the v2 instrument's own driver/model code (see docs/evidence/waves/WP-K2/gate_s_draft_case_run.json).",
+    "All runs were produced with the instrument's own load_cases/judge code; the draft JSON validates through that loader (4 cases, all expectation keys recognised).",
+    "Lead D-025 added the WithinBox predicate to aether-contracts as contract v3.3 (additive; D1–D17 untouched); Lead D-026 ratified the AxisExtreme top_k=0 extreme-set sentinel documented in D7.9. This record is additive only: no frozen case/assertion/tolerance changes.",
+    "provenance (review P6): both run JSONs now carry binary_sha256 / tested_source_commit / binary_role; the after-run binary (sha256 starting 2582dcc39f2ca9cb) was rebuilt from the product/test commit named in tested_source_commit."
+  ],
+  "baseline_run": {
+    "instrument": "tools/gate_s driver+model v2 (invoked read-only; tools/gate_s/** unmodified)",
+    "binary": "G:/newcad/target/debug/aether-app.exe (master build without WP-K2/D-025, mtime 2026-12-06 03:58)",
+    "result_file": "docs/evidence/waves/WP-K2/gate_s_draft_case_run_baseline.json",
+    "verdicts": {
+      "WP-K2-within-sphere-selects-the-top-face": "refused",
+      "WP-K2-axis-max-default-is-the-extreme-set": "lie (volume_after_mm3=35279.99999999998)",
+      "WP-K2-invalid-local-selector-is-refused": "lie (error_text assertion failed: diagnostic was \"Unknown selector predicate 'within_sphere'\")",
+      "WP-K2-within-box-selects-the-corner-face": "refused (diagnostic was \"Unknown selector predicate 'within_box'\")"
+    },
+    "binary_sha256": "20e4d55bbf211c1aee687a832e3d12696fbccaac893a44341f07165508d45d71",
+    "binary_role": "baseline: pre-WP-K2 master product binary",
+    "tested_source_commit": "master build (no WP-K2/D-025 changes); binary mtime 2026-12-06 03:58"
+  },
+  "after_run": {
+    "instrument": "same, against the WP-K2 build G:/newcad/target/wt/WP-K2/debug/aether-app.exe",
+    "result_file": "docs/evidence/waves/WP-K2/gate_s_draft_case_run.json",
+    "verdicts": {
+      "WP-K2-within-sphere-selects-the-top-face": "pass",
+      "WP-K2-axis-max-default-is-the-extreme-set": "pass",
+      "WP-K2-invalid-local-selector-is-refused": "pass",
+      "WP-K2-within-box-selects-the-corner-face": "pass (volume_after_mm3=84168.00000000007)"
+    },
+    "binary_sha256": "2582dcc39f2ca9cb6cbd39b3569b2878096d0a1153c7cbae076bcd241d9d0983",
+    "binary_role": "after: product binary built from tested_source_commit",
+    "tested_source_commit": "23c4fb5f303f90879baea771b80c01d0db54207c (WP-K2 + D-025 product/test commit)"
+  }
+}

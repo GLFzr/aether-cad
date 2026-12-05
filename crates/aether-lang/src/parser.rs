@@ -2,6 +2,7 @@ use aether_contracts::{
     EdgeConvexityTag, SemanticPredicateContract, SemanticSelectorContract, SourceSpanContract, SurfaceTypeTag,
     TopologyDomain,
 };
+use aether_math::units::{Dimension, Quantity};
 use serde::{Deserialize, Serialize};
 
 use crate::ast::{
@@ -34,6 +35,21 @@ struct Parser<'a> {
     tokens: Vec<Token>,
     pos: usize,
 }
+
+/// Sentinel `top_k` written by the parser when `axis_max`/`axis_min` is used **without** an explicit
+/// `top_k` argument (WP-K2, register A10).
+///
+/// `AxisExtreme`'s contract field is a plain `usize`, so the DSL's "return the true extreme set"
+/// default needs a representation. `top_k = 0` is that sentinel: both selector backends interpret it
+/// as "keep every element whose projection score is tied with the maximum (within the selector's own
+/// score tie tolerance)", which is what `faces(axis_max(+Z))` must mean — a single top face on a
+/// bored plate, all four tied top edges on a box. A **written** `top_k` must be `>= 1`; the parser
+/// rejects `top_k = 0` so the sentinel is never user-reachable and can never be confused with "keep
+/// zero elements".
+const EXTREME_SET_TOP_K: usize = 0;
+/// Angular tolerance (degrees) the DSL assigns to the `normal ~ +Z` / `normal_parallel(+Z)` face
+/// predicates when no explicit tolerance is written.
+const NORMAL_PARALLEL_ANGLE_TOL_DEG: f64 = 5.0;
 
 pub fn parse_aether_module(src: &str) -> Result<ModuleAst, CompilerDiagnostic> {
     let tokens = tokenize(src).map_err(|msg| CompilerDiagnostic {
@@ -704,32 +720,43 @@ impl<'a> Parser<'a> {
                 let dir = self.parse_axis_vec()?;
                 Ok(SemanticPredicateContract::NormalParallel {
                     dir,
-                    angle_tol_deg: 5.0,
+                    angle_tol_deg: NORMAL_PARALLEL_ANGLE_TOL_DEG,
                     bidirectional: false,
                 })
             }
+            // WP-K2: the contract's `NormalParallel` predicate under its plan spelling
+            // (`normal_parallel(+Z)`), so local face selection reads like the other predicates
+            // (`within_sphere(...)`, `axis_max(...)`). Same semantics as `normal ~ +Z`: one-sided
+            // outward normal, 5 deg tolerance.
+            "normal_parallel" => {
+                let dir = self.parse_normal_parallel_axis()?;
+                Ok(SemanticPredicateContract::NormalParallel {
+                    dir,
+                    angle_tol_deg: NORMAL_PARALLEL_ANGLE_TOL_DEG,
+                    bidirectional: false,
+                })
+            }
+            // WP-K2: the contract's `WithinSphere` predicate — the "local selection" the DSL could
+            // not express before (FEASIBILITY_AUDIT §B5: `edges(concave && within_sphere([x,y,z], 12))`).
+            "within_sphere" => {
+                let (center, radius_mm) = self.parse_within_sphere_args()?;
+                Ok(SemanticPredicateContract::WithinSphere { center, radius_mm })
+            }
+            // Lead D-025 (contract v3.3, additive): the axis-aligned counterpart of within_sphere.
+            "within_box" => {
+                let (min, max) = self.parse_within_box_args()?;
+                Ok(SemanticPredicateContract::WithinBox { min, max })
+            }
+            // WP-K2 / register A10: no explicit `top_k` means the true extreme set, not a frozen 4.
+            "axis_max" => self.parse_axis_extreme(true),
+            "axis_min" => self.parse_axis_extreme(false),
             "parallel" => {
                 self.expect_kind(&TokenKind::LParen, "(")?;
                 let axis = self.parse_axis_vec()?;
                 self.expect_kind(&TokenKind::RParen, ")")?;
                 Ok(SemanticPredicateContract::EdgeParallel {
                     axis,
-                    angle_tol_deg: 5.0,
-                })
-            }
-            "axis_max" => {
-                self.expect_kind(&TokenKind::LParen, "(")?;
-                let axis = self.parse_axis_vec()?;
-                self.expect_kind(&TokenKind::RParen, ")")?;
-                Ok(SemanticPredicateContract::AxisExtreme { axis, top_k: 4 })
-            }
-            "axis_min" => {
-                self.expect_kind(&TokenKind::LParen, "(")?;
-                let axis = self.parse_axis_vec()?;
-                self.expect_kind(&TokenKind::RParen, ")")?;
-                Ok(SemanticPredicateContract::AxisExtreme {
-                    axis: [-axis[0], -axis[1], -axis[2]],
-                    top_k: 4,
+                    angle_tol_deg: NORMAL_PARALLEL_ANGLE_TOL_DEG,
                 })
             }
             "from_feature" => {
@@ -754,11 +781,21 @@ impl<'a> Parser<'a> {
             }
             other => Err(self.diag(
                 &format!("Unknown selector predicate '{}'", other),
-                "Use convex, concave, normal ~ +Z, from_feature(...), adjacent_to(...), axis_max(+Z).",
+                "Use convex, concave, smooth, plane, cylinder, normal ~ +Z, normal_parallel(+Z), \
+                 within_sphere([x, y, z], r), within_box([min_x, min_y, min_z], [max_x, max_y, max_z]), \
+                 parallel(+Z), axis_max(+Z), axis_min(+Z), from_feature(...), adjacent_to(...).",
             )),
         }
     }
 
+    /// Signed axis / vector literal for the axis-taking predicates (`normal ~ +Z`, `parallel(+Z)`,
+    /// `axis_max(+Z)`, `axis_min(+Z)`).
+    ///
+    /// Lead review round (rev-k2): this helper used to silently fall back to `+Z` for an unknown
+    /// axis name and returned `[0,0,0]` for a zero vector, so `axis_max(+Q)` / `axis_max([0,0,0])`
+    /// parsed as `+Z` while a hand-built zero-axis `AxisExtreme` is an OCCT error — the DSL hid a
+    /// cross-backend disagreement. Unknown names, zero vectors and non-finite components are compile
+    /// errors now; valid models (x/y/z and non-zero vectors) are unaffected.
     fn parse_axis_vec(&mut self) -> Result<[f64; 3], CompilerDiagnostic> {
         let sign = if self.peek().kind == TokenKind::Plus {
             self.advance();
@@ -778,16 +815,376 @@ impl<'a> Parser<'a> {
                         v[i] = *value;
                     }
                 }
-                return Ok(v);
+                let v = [sign * v[0], sign * v[1], sign * v[2]];
+                return self.validate_axis_vector(v);
             }
+            return Err(self.diag("Expected an axis vector after the sign", "Write e.g. `[0, 0, 1]`."));
         }
         let ax = self.expect_ident(None)?;
         match ax.lexeme.as_str() {
             "X" | "x" => Ok([sign, 0.0, 0.0]),
             "Y" | "y" => Ok([0.0, sign, 0.0]),
             "Z" | "z" => Ok([0.0, 0.0, sign]),
-            _ => Ok([0.0, 0.0, sign]),
+            other => Err(self.diag(
+                &format!("selector axis must be x, y or z, found '{other}'"),
+                "Write `+Z` / `-X` (or an explicit non-zero `[x, y, z]` direction); a non-x/y/z axis \
+                 is not silently treated as +Z.",
+            )),
         }
+    }
+
+    /// Rejects a zero or non-finite axis vector (Lead review round). A zero axis cannot be
+    /// normalised; substituting `+Z` would query a different selector than the model wrote.
+    fn validate_axis_vector(&self, vector: [f64; 3]) -> Result<[f64; 3], CompilerDiagnostic> {
+        let norm_sq: f64 = vector.iter().map(|component| component * component).sum();
+        if !vector.iter().all(|component| component.is_finite()) || norm_sq <= 0.0 {
+            return Err(self.diag(
+                &format!("selector axis must be a finite non-zero direction, got {vector:?}"),
+                "Write e.g. `+Z` (or an explicit non-zero `[x, y, z]` direction).",
+            ));
+        }
+        Ok(vector)
+    }
+
+    /// `normal_parallel(+Z)` / `normal_parallel(-X)` / `normal_parallel(axis = +Z)` /
+    /// `normal_parallel([0, 0, 1])`.
+    ///
+    /// WP-K2: unlike the legacy `normal ~ +Z` helper, an unknown axis name or a zero vector is a
+    /// **compile error** here. Silently mapping `+Q` to `+Z` (the legacy `parse_axis_vec` fallback)
+    /// would build a different selector than the model wrote; WP-K2's argument rules say a non-x/y/z
+    /// axis must be rejected.
+    fn parse_normal_parallel_axis(&mut self) -> Result<[f64; 3], CompilerDiagnostic> {
+        self.expect_kind(&TokenKind::LParen, "(")?;
+        // Both `normal_parallel(+Z)` and `normal_parallel(axis = +Z)` are accepted.
+        let axis = if matches!(self.peek().kind, TokenKind::Ident(_))
+            && self.tokens.get(self.pos + 1).is_some_and(|t| t.kind == TokenKind::Eq)
+        {
+            let name = self.expect_ident(None)?;
+            if name.lexeme != "axis" {
+                return Err(self.diag(
+                    &format!(
+                        "normal_parallel takes a single `axis` argument, found '{}'",
+                        name.lexeme
+                    ),
+                    "Write `normal_parallel(+Z)` or `normal_parallel(axis = +Z)`.",
+                ));
+            }
+            self.expect_kind(&TokenKind::Eq, "=")?;
+            self.parse_axis_unit_vector("normal_parallel")?
+        } else {
+            self.parse_axis_unit_vector("normal_parallel")?
+        };
+        self.expect_kind(&TokenKind::RParen, ")")?;
+        Ok(axis)
+    }
+
+    /// Signed axis/vector literal whose direction must be a real unit direction: `+X`/`-Z`/`x` or
+    /// `[x, y, z]`. A zero or non-finite vector is a compile error.
+    fn parse_axis_unit_vector(&mut self, predicate: &str) -> Result<[f64; 3], CompilerDiagnostic> {
+        let sign = if self.peek().kind == TokenKind::Plus {
+            self.advance();
+            1.0
+        } else if self.peek().kind == TokenKind::Minus {
+            self.advance();
+            -1.0
+        } else {
+            1.0
+        };
+        let vector = if self.peek().kind == TokenKind::LBracket {
+            self.parse_selector_point(&format!("{predicate}: axis"))?
+        } else {
+            let ax = self.expect_ident(None)?;
+            match ax.lexeme.as_str() {
+                "X" | "x" => [1.0, 0.0, 0.0],
+                "Y" | "y" => [0.0, 1.0, 0.0],
+                "Z" | "z" => [0.0, 0.0, 1.0],
+                other => {
+                    return Err(self.diag(
+                        &format!("{predicate}: axis must be x, y or z, found '{other}'"),
+                        "Write `normal_parallel(+Z)` / `normal_parallel(-X)` (or an explicit \
+                         `[x, y, z]` direction).",
+                    ))
+                }
+            }
+        };
+        let vector = [sign * vector[0], sign * vector[1], sign * vector[2]];
+        let norm_sq: f64 = vector.iter().map(|c| c * c).sum();
+        if !vector.iter().all(|c| c.is_finite()) || norm_sq <= 0.0 {
+            return Err(self.diag(
+                &format!("{predicate}: axis must be a finite non-zero direction, got {vector:?}"),
+                "Write e.g. `normal_parallel(+Z)`.",
+            ));
+        }
+        Ok(vector)
+    }
+
+    /// `axis_max(+Z)` / `axis_max(+Z, top_k = 2)` / `axis_min(...)`.
+    ///
+    /// WP-K2 (register A10, second half): with no explicit `top_k`, the predicate carries the
+    /// extreme-set sentinel [`EXTREME_SET_TOP_K`] — "every element tied at the maximum projection
+    /// score". The old parser froze `top_k = 4`, which made `faces(axis_max(+Z))` open the top face
+    /// **plus three side faces** (`shell(open = faces(axis_max(+Z)))` gave 35,280 mm³ instead of
+    /// 73,068 mm³ on a 100 x 80 x 50 box). An explicit `top_k` keeps the documented top-k meaning.
+    fn parse_axis_extreme(&mut self, max: bool) -> Result<SemanticPredicateContract, CompilerDiagnostic> {
+        let predicate = if max { "axis_max" } else { "axis_min" };
+        self.expect_kind(&TokenKind::LParen, "(")?;
+        let axis = self.parse_axis_vec()?;
+        let mut top_k = EXTREME_SET_TOP_K;
+        if self.peek().kind == TokenKind::Comma {
+            self.advance();
+            let name = self.expect_ident(None)?;
+            if name.lexeme != "top_k" {
+                return Err(self.diag(
+                    &format!(
+                        "{predicate} only takes a `top_k` argument after its axis, found '{}'",
+                        name.lexeme
+                    ),
+                    &format!("Write `{predicate}(+Z)` or `{predicate}(+Z, top_k = 2)`."),
+                ));
+            }
+            self.expect_kind(&TokenKind::Eq, "=")?;
+            let token = self.advance();
+            let value = match token.kind {
+                TokenKind::Number {
+                    value,
+                    unit: aether_contracts::PhysicalUnit::Dimensionless,
+                } => value,
+                _ => {
+                    return Err(self.diag(
+                        &format!("{predicate}: top_k must be a positive integer literal"),
+                        &format!("Write e.g. `{predicate}(+Z, top_k = 2)`."),
+                    ))
+                }
+            };
+            if !value.is_finite() || value < 1.0 || (value - value.round()).abs() > 1e-9 {
+                return Err(self.diag(
+                    &format!(
+                        "{predicate}: top_k must be a positive integer (>= 1), got {value}; \
+                         `top_k = 0` is the internal extreme-set sentinel and is not user-reachable"
+                    ),
+                    &format!("Write e.g. `{predicate}(+Z, top_k = 2)`, or omit top_k for the extreme set."),
+                ));
+            }
+            top_k = value.round() as usize;
+        }
+        self.expect_kind(&TokenKind::RParen, ")")?;
+        let axis = if max { axis } else { [-axis[0], -axis[1], -axis[2]] };
+        Ok(SemanticPredicateContract::AxisExtreme { axis, top_k })
+    }
+
+    /// `within_sphere([x, y, z], r)` or `within_sphere(center = [x, y, z], radius = r)`.
+    ///
+    /// The centred predicate is WP-K2's local-selection primitive (contract `WithinSphere`,
+    /// allegedly present since v1; it had no DSL surface). Centre coordinates and the radius are
+    /// **length** literals (mm by default, `cm`/`m`/`in` converted) — a degree/mass/stress literal or
+    /// a non-finite value is a compile error, and so is a zero/negative radius: such a ball selects
+    /// nothing, so accepting it would make a model silently fillet/shell nothing.
+    fn parse_within_sphere_args(&mut self) -> Result<([f64; 3], f64), CompilerDiagnostic> {
+        self.expect_kind(&TokenKind::LParen, "(")?;
+        let mut center: Option<[f64; 3]> = None;
+        let mut radius_mm: Option<f64> = None;
+        let mut positional = 0usize;
+        while self.peek().kind != TokenKind::RParen && self.peek().kind != TokenKind::Eof {
+            let is_named = matches!(self.peek().kind, TokenKind::Ident(_))
+                && self.tokens.get(self.pos + 1).is_some_and(|t| t.kind == TokenKind::Eq);
+            let name = if is_named {
+                let name = self.expect_ident(None)?;
+                self.expect_kind(&TokenKind::Eq, "=")?;
+                name.lexeme
+            } else {
+                let name = match positional {
+                    0 => "center".to_string(),
+                    1 => "radius".to_string(),
+                    _ => {
+                        return Err(self.diag(
+                            "within_sphere takes at most two arguments (center, radius)",
+                            "Write `within_sphere([x, y, z], radius)`.",
+                        ))
+                    }
+                };
+                positional += 1;
+                name
+            };
+            match name.as_str() {
+                "center" => center = Some(self.parse_selector_point("within_sphere: center")?),
+                "radius" => radius_mm = Some(self.parse_selector_length("within_sphere: radius")?),
+                other => {
+                    return Err(self.diag(
+                        &format!("Unknown within_sphere argument '{other}'"),
+                        "Write `within_sphere(center = [x, y, z], radius = r)`.",
+                    ))
+                }
+            }
+            if self.peek().kind == TokenKind::Comma {
+                self.advance();
+            } else {
+                break;
+            }
+        }
+        self.expect_kind(&TokenKind::RParen, ")")?;
+        let center = center.ok_or_else(|| {
+            self.diag(
+                "within_sphere is missing its center",
+                "Write `within_sphere([x, y, z], radius)`.",
+            )
+        })?;
+        let radius_mm = radius_mm.ok_or_else(|| {
+            self.diag(
+                "within_sphere is missing its radius",
+                "Write `within_sphere([x, y, z], radius)`.",
+            )
+        })?;
+        if !center.iter().all(|component| component.is_finite()) {
+            return Err(self.diag(
+                &format!("within_sphere: center must be finite, got {center:?}"),
+                "Give a finite [x, y, z] centre in mm.",
+            ));
+        }
+        if !radius_mm.is_finite() || radius_mm <= 0.0 {
+            return Err(self.diag(
+                &format!("within_sphere: radius must be a finite positive length, got {radius_mm}"),
+                "A zero/negative radius selects nothing, which would silently turn the feature into \
+                 a no-op; use a positive length such as `25mm`.",
+            ));
+        }
+        Ok((center, radius_mm))
+    }
+
+    /// `within_box([min_x, min_y, min_z], [max_x, max_y, max_z])` or
+    /// `within_box(min = [...], max = [...])` (Lead D-025, contract v3.3).
+    ///
+    /// Semantics frozen by the contract appendix D7.8: the selection box is axis-aligned and closed
+    /// (`min[i] <= point[i] <= max[i]`, inclusive), matched against the element's representative
+    /// point. All six bounds are length literals; `min > max` on any axis or a non-finite bound is a
+    /// compile error, because an inverted box can never match and would silently turn the local
+    /// fillet/shell into a no-op. `min == max` stays legal (a degenerate point/plane box).
+    fn parse_within_box_args(&mut self) -> Result<([f64; 3], [f64; 3]), CompilerDiagnostic> {
+        self.expect_kind(&TokenKind::LParen, "(")?;
+        let mut min: Option<[f64; 3]> = None;
+        let mut max: Option<[f64; 3]> = None;
+        let mut positional = 0usize;
+        while self.peek().kind != TokenKind::RParen && self.peek().kind != TokenKind::Eof {
+            let is_named = matches!(self.peek().kind, TokenKind::Ident(_))
+                && self.tokens.get(self.pos + 1).is_some_and(|t| t.kind == TokenKind::Eq);
+            let name = if is_named {
+                let name = self.expect_ident(None)?;
+                self.expect_kind(&TokenKind::Eq, "=")?;
+                name.lexeme
+            } else {
+                let name = match positional {
+                    0 => "min".to_string(),
+                    1 => "max".to_string(),
+                    _ => {
+                        return Err(self.diag(
+                            "within_box takes at most two arguments (min, max)",
+                            "Write `within_box([min_x, min_y, min_z], [max_x, max_y, max_z])`.",
+                        ))
+                    }
+                };
+                positional += 1;
+                name
+            };
+            match name.as_str() {
+                "min" => min = Some(self.parse_selector_point("within_box: min")?),
+                "max" => max = Some(self.parse_selector_point("within_box: max")?),
+                other => {
+                    return Err(self.diag(
+                        &format!("Unknown within_box argument '{other}'"),
+                        "Write `within_box(min = [x, y, z], max = [x, y, z])`.",
+                    ))
+                }
+            }
+            if self.peek().kind == TokenKind::Comma {
+                self.advance();
+            } else {
+                break;
+            }
+        }
+        self.expect_kind(&TokenKind::RParen, ")")?;
+        let min = min.ok_or_else(|| {
+            self.diag(
+                "within_box is missing its min corner",
+                "Write `within_box([min_x, min_y, min_z], [max_x, max_y, max_z])`.",
+            )
+        })?;
+        let max = max.ok_or_else(|| {
+            self.diag(
+                "within_box is missing its max corner",
+                "Write `within_box([min_x, min_y, min_z], [max_x, max_y, max_z])`.",
+            )
+        })?;
+        if !min.iter().chain(max.iter()).all(|component| component.is_finite()) {
+            return Err(self.diag(
+                &format!("within_box: bounds must be finite, got min={min:?} max={max:?}"),
+                "Give finite min/max corners in mm.",
+            ));
+        }
+        for axis in 0..3 {
+            if min[axis] > max[axis] {
+                return Err(self.diag(
+                    &format!(
+                        "within_box: min must be <= max on every axis, got min={min:?} max={max:?} \
+                         (axis {axis}: {} > {}); an inverted box selects nothing, so accepting it \
+                         would silently turn the feature into a no-op",
+                        min[axis], max[axis]
+                    ),
+                    "Swap the corners (or use a degenerate min == max for a point/plane box).",
+                ));
+            }
+        }
+        Ok((min, max))
+    }
+
+    /// Parses one `[x, y, z]` point whose components are length literals (mm after conversion).
+    fn parse_selector_point(&mut self, what: &str) -> Result<[f64; 3], CompilerDiagnostic> {
+        self.expect_kind(&TokenKind::LBracket, "[")?;
+        let mut point = [0.0; 3];
+        for (index, slot) in point.iter_mut().enumerate() {
+            *slot = self.parse_selector_length(&format!("{what}[{index}]"))?;
+            if index < 2 {
+                self.expect_kind(&TokenKind::Comma, ",")?;
+            }
+        }
+        self.expect_kind(&TokenKind::RBracket, "]")?;
+        Ok(point)
+    }
+
+    /// Parses one signed **length** literal (mm, `cm`, `m`, `in`, or a dimensionless number read as
+    /// mm, exactly like the evaluator reads scalar literals). Any other physical unit is a compile
+    /// error rather than a silent unit mix.
+    fn parse_selector_length(&mut self, what: &str) -> Result<f64, CompilerDiagnostic> {
+        let sign = if self.peek().kind == TokenKind::Minus {
+            self.advance();
+            -1.0
+        } else if self.peek().kind == TokenKind::Plus {
+            self.advance();
+            1.0
+        } else {
+            1.0
+        };
+        let token = self.peek().clone();
+        let (value, unit) = match token.kind {
+            TokenKind::Number { value, unit } => (value, unit),
+            _ => {
+                return Err(self.diag(
+                    &format!("{what} expects a length literal"),
+                    "Write e.g. `60mm` (plain numbers are read as millimetres).",
+                ))
+            }
+        };
+        self.advance();
+        let quantity = Quantity::from_contract_unit(value, unit);
+        if quantity.dim != Dimension::LENGTH && quantity.dim != Dimension::SCALAR {
+            return Err(self.diag(
+                &format!(
+                    "{what} must be a length (mm/cm/m/in or a dimensionless number read as mm), \
+                     found a literal with unit {:?}",
+                    unit
+                ),
+                "Write e.g. `60mm`.",
+            ));
+        }
+        Ok(sign * quantity.value)
     }
 }
 

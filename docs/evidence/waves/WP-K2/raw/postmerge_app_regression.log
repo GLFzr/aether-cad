@@ -1,0 +1,36 @@
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-K2\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 13.77s
+     Running tests\capability_boundary_eval.rs (G:/newcad/target/wt/WP-K2\debug\deps\capability_boundary_eval-cd27e0cd454ab62c.exe)
+
+running 1 test
+test run_capability_and_boundary_evaluation ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.66s
+
+     Running tests\golden_cad_benchmarks.rs (G:/newcad/target/wt/WP-K2\debug\deps\golden_cad_benchmarks-0185940ddd7846de.exe)
+
+running 11 tests
+test gold_02_class_a_gsd_g3_drone_wing_blending ... ok
+test gold_07_spatial_anchor_selector_synthesis ... ok
+test gold_09_kinematics_clash_and_dfm_audit ... ok
+test gold_08_step_dumb_solid_aag_decompile_and_recompile ... ok
+test gold_11_live_http_ipc_and_exact_step_export ... ok
+test gold_05_headless_4view_vlm_sheet ... ok
+test gold_06_bidirectional_ast_and_incremental_dag ... ok
+test gold_04_ai_spatial_mistake_and_self_healing_loop ... ok
+test gold_10_3d_git_volumetric_diff_and_zero_copy_binary_ipc ... ok
+test gold_03_zero_tnp_extreme_topology_survival ... ok
+test gold_01_aerospace_hydraulic_servo_valve_pipeline ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+
+     Running tests\wp_d1_mass_properties.rs (G:/newcad/target/wt/WP-K2\debug\deps\wp_d1_mass_properties-ec9a4d403ed42eb3.exe)
+
+running 4 tests
+test analytic_backend_inertia_is_none_with_reason ... ok
+test box_100x80x50_density7850_mass_3p14kg ... ok
+test default_material_density_is_disclosed_as_an_assumption ... ok
+test density_argument_and_null_reset_are_honoured ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

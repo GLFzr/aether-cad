@@ -110,6 +110,24 @@ pub enum SemanticPredicateContract {
         center: [f64; 3],
         radius_mm: f64,
     },
+    /// Axis-aligned local selection box (contract v3.3 / Lead D-025, additive): an element matches
+    /// when its **representative point** is inside the closed box
+    /// `min[i] <= point[i] <= max[i]` (all three components; bounds inclusive).
+    ///
+    /// * face representative point = area-weighted centroid; edge representative point =
+    ///   arc-length midpoint; vertex domain = the vertex point itself (the "corner" case);
+    /// * bounds are mm, all six components finite, and `min[i] <= max[i]` for every axis —
+    ///   `min > max` on any axis and any non-finite bound are caller errors, never an empty
+    ///   selection (a box that can never match would silently no-op a local fillet/shell);
+    /// * `min == max` (a degenerate point/plane box) is well defined and matches a representative
+    ///   point exactly on it.
+    ///
+    /// Both selector backends implement the same containment table; see
+    /// `docs/evidence/T15.0b_contract.md` §「Contract v3.3」D7.8.
+    WithinBox {
+        min: [f64; 3],
+        max: [f64; 3],
+    },
     SurfaceKind(SurfaceTypeTag),
     EdgeConvexity(EdgeConvexityTag),
     EdgeParallel {
