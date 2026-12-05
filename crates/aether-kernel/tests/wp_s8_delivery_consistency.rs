@@ -462,13 +462,13 @@ fn face_surface_kinds_match_geometry() {
     let mut planar = 0usize;
     let mut cylindrical = 0usize;
     for face in &st.solid.faces {
-        let (label, is_plane, mut max_violation) = match &face.surface {
+        let (label, max_violation) = match &face.surface {
             aether_kernel::brep::AnalyticalSurface::Plane { origin, normal } => {
                 let n = nalgebra::Vector3::from(*normal);
                 let o = nalgebra::Vector3::from(*origin);
                 let mut worst: f64 = 0.0;
                 for tri in &face.triangles {
-                    let v = nalgebra::Vector3::from(st.solid.vertices[tri[0] as usize]);
+                    let v = nalgebra::Vector3::from(st.solid.vertices[tri[0]]);
                     worst = worst.max((v - o).dot(&n).abs());
                 }
                 // A planar face must be flat, and its stored outward normal must be parallel to
@@ -486,7 +486,7 @@ fn face_surface_kinds_match_geometry() {
                     face.face_id
                 );
                 planar += 1;
-                ("Planar", true, worst)
+                ("Planar", worst)
             }
             aether_kernel::brep::AnalyticalSurface::Cylinder { origin, axis, radius } => {
                 let a = nalgebra::Vector3::from(*axis).normalize();
@@ -494,7 +494,7 @@ fn face_surface_kinds_match_geometry() {
                 let mut dr: f64 = 0.0;
                 for tri in &face.triangles {
                     for idx in tri {
-                        let v = nalgebra::Vector3::from(st.solid.vertices[*idx as usize]);
+                        let v = nalgebra::Vector3::from(st.solid.vertices[*idx]);
                         let rel = v - o;
                         let r = (rel - a * rel.dot(&a)).norm();
                         dr = dr.max((r - *radius).abs());
@@ -507,19 +507,19 @@ fn face_surface_kinds_match_geometry() {
                     face.face_id
                 );
                 cylindrical += 1;
-                ("Cylindrical", false, dr)
+                ("Cylindrical", dr)
             }
             other => {
                 // No curved non-cylindrical face is expected in this fixture; if one appears the
                 // surface-kind check below still runs through the metadata channel.
                 let _ = other;
-                ("Other", false, 0.0)
+                ("Other", 0.0)
             }
         };
         // A flat face is exact; a cylindrical face's *vertices* lie on the analytic cylinder and
         // only its chords fall inside by the (reported) sagitta. The delivered mesh never leaves
         // the declared surface by more than the applied tolerance.
-        let allowed = if is_plane { 1e-6 } else { 1e-6 };
+        let allowed = 1e-6;
         assert!(
             max_violation <= allowed,
             "face {} declares surface kind {label} but its geometry violates it: max deviation \

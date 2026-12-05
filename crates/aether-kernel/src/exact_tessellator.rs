@@ -1164,12 +1164,18 @@ impl FacetToleranceReport {
 /// effective deviation is measured and reported, so this floor is visible, not hidden.
 fn arc_segments_for_tolerance(radius: f64, sweep_rad: f64, chord_tol_mm: f64) -> usize {
     const HISTORICAL_FIXED_SEGMENTS: usize = 40;
-    if !radius.is_finite() || radius <= 0.0 || !sweep_rad.is_finite() || sweep_rad <= 0.0 || !(chord_tol_mm > 0.0) {
+    if !radius.is_finite()
+        || radius <= 0.0
+        || !sweep_rad.is_finite()
+        || sweep_rad <= 0.0
+        || !chord_tol_mm.is_finite()
+        || chord_tol_mm <= 0.0
+    {
         return HISTORICAL_FIXED_SEGMENTS;
     }
     let ratio = (1.0 - chord_tol_mm / radius).clamp(-1.0, 1.0);
     let d_theta = 2.0 * ratio.acos();
-    if !(d_theta > 1e-12) {
+    if !d_theta.is_finite() || d_theta <= 1e-12 {
         return MAX_FACET_SEGMENTS_PER_CURVE;
     }
     let derived = (sweep_rad / d_theta).ceil();
@@ -1178,7 +1184,7 @@ fn arc_segments_for_tolerance(radius: f64, sweep_rad: f64, chord_tol_mm: f64) ->
     } else {
         MAX_FACET_SEGMENTS_PER_CURVE
     };
-    derived.max(HISTORICAL_FIXED_SEGMENTS).min(MAX_FACET_SEGMENTS_PER_CURVE)
+    derived.clamp(HISTORICAL_FIXED_SEGMENTS, MAX_FACET_SEGMENTS_PER_CURVE)
 }
 
 /// Divergence-integral volume of a triangle mesh: `sum dot(v0, cross(v1, v2)) / 6`.
@@ -1216,7 +1222,8 @@ fn direction_chord_segments(
 ) -> usize {
     const PROBE_STEPS: usize = 8;
     const CROSS_SAMPLES: usize = 5;
-    if !(chord_tol_mm > 0.0) || !lo.is_finite() || !hi.is_finite() || (hi - lo).abs() < 1e-12 {
+    if !chord_tol_mm.is_finite() || chord_tol_mm <= 0.0 || !lo.is_finite() || !hi.is_finite() || (hi - lo).abs() < 1e-12
+    {
         return 2;
     }
     let span = hi - lo;
@@ -1611,7 +1618,7 @@ fn tessellate_exact_brep_to_solid_impl(
             }
         };
 
-        let aligned_inners = align_inners(&outer_raw, inner_uvs.clone());
+        let aligned_inners = align_inners(&outer_raw, inner_uvs);
         let ear_clip_del_2d =
             |outer_in: Vec<Point2<f64>>, inners_in: Vec<Vec<Point2<f64>>>| -> (Vec<Point2<f64>>, Vec<[usize; 3]>) {
                 let interior_grid = compute_interior_steiner_dims(&face.surface, &outer_in);
@@ -1694,12 +1701,8 @@ fn tessellate_exact_brep_to_solid_impl(
                             // tolerance demands it, and cap the per-direction count so a runaway
                             // request cannot explode the mesh.
                             (
-                                direction_chord_segments(&face.surface, true, u0, u1, v0, v1, tol)
-                                    .max(16)
-                                    .min(2048),
-                                direction_chord_segments(&face.surface, false, v0, v1, u0, u1, tol)
-                                    .max(16)
-                                    .min(2048),
+                                direction_chord_segments(&face.surface, true, u0, u1, v0, v1, tol).clamp(16, 2048),
+                                direction_chord_segments(&face.surface, false, v0, v1, u0, u1, tol).clamp(16, 2048),
                             )
                         }
                         None => (16, 16),
