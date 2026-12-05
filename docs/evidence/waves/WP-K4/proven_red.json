@@ -1,0 +1,56 @@
+{
+  "wp": "WP-K4",
+  "title": "圆角可行性预检（B5c）：逐边 max-safe 估算、不可行边剔除、结构化诊断与建议半径",
+  "branch": "task/WP-K4",
+  "worktree": "G:/newcad/.worktrees/WP-K4",
+  "cargo_target_dir": "G:/newcad/target/wt/WP-K4",
+  "occt_root": "G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD",
+  "crate": "aether-kernel-occt (default feature `occt`)",
+  "base_commit": "4aed0b889800b28fc215b6e25f5928db82982462",
+  "base_commit_subject": "Merge task/WP-S7 into master: reject empty/zero-gap/degenerate bodies; validation errors never masked by OCCT fallback (S02/S15, WP-S7)",
+  "fix_commit": "65fbaaa",
+  "fix_commit_subject": "feat(occt): per-edge fillet feasibility precheck with structured diagnosis (B5c, WP-K4)",
+  "proven_red_method": "The fix commit 65fbaaa carries features.rs plus the two test files. For the red run only crates/aether-kernel-occt/src/features.rs was reverted to base 4aed0b8 (`git checkout 4aed0b8 -- crates/aether-kernel-occt/src/features.rs`), so the committed tests ran against the untouched pre-fix production code (base and branch point are the same commit). The fixed file was restored from a saved copy afterwards; `git diff --stat` shows the fix again and `git status` was clean of product edits before/after (only the new test files and evidence were untracked). The preview test target was not built during the red run because it names the new `preview_fillet_feasibility` API (it is a separate integration-test file, built only when selected).",
+  "commands": {
+    "red": "cd /g/newcad/.worktrees/WP-K4 && CARGO_TARGET_DIR=G:/newcad/target/wt/WP-K4 OCCT_ROOT='G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD' cargo test -j 1 -p aether-kernel-occt --features occt --test wp_k4_fillet_feasibility",
+    "green": "cd /g/newcad/.worktrees/WP-K4 && CARGO_TARGET_DIR=G:/newcad/target/wt/WP-K4 OCCT_ROOT='G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD' cargo test -j 1 -p aether-kernel-occt --features occt --test wp_k4_fillet_feasibility --test wp_k4_fillet_preview"
+  },
+  "cases": [
+    {
+      "id": "(a)",
+      "requirement": "全不可行选择 → 显式 Err，列出不可行边号 + 每条边的 max safe 半径 + 建议半径（B5c 失败诊断；§4.3 WP-K4 动作 2）",
+      "test": "occt_fillet_failure_lists_edges_and_suggests_radius",
+      "crate": "aether-kernel-occt",
+      "command": "cargo test -j 1 -p aether-kernel-occt --features occt --test wp_k4_fillet_feasibility",
+      "exit_code": 101,
+      "result": "FAILED (0 passed / 2 failed in the file; this test failed)",
+      "output_summary": "thread 'occt_fillet_failure_lists_edges_and_suggests_radius' panicked at crates\\aether-kernel-occt\\tests\\wp_k4_fillet_feasibility.rs:124:9: the refusal must name dense edge id 1 together with its max safe radius; got: Fillet failed: radius=10 does not fit the local geometry on 12 edge(s): BRepFilletAPI_MakeFillet did not complete",
+      "note": "修复前 OCCT 只回 'Fillet failed: radius=10 ... on 12 edge(s)'：没有边号、没有被钉住的 max safe 半径、没有可执行的建议半径；测试要求三者齐全且不改变几何。夹具 = 100x80x6 板，12 条凸边，估计上限 6*0.98 = 5.88 mm。",
+      "log": "docs/evidence/waves/WP-K4/raw/proven_red_wp_k4_fillet_feasibility.log"
+    },
+    {
+      "id": "(b)",
+      "requirement": "部分可行 → 只对可行边圆角，结果带 skipped_edges 列表（degraded=true + reason，D17 出口；§4.3 WP-K4 动作 3）",
+      "test": "partially_feasible_fillet_reports_skipped_edges",
+      "crate": "aether-kernel-occt",
+      "command": "cargo test -j 1 -p aether-kernel-occt --features occt --test wp_k4_fillet_feasibility",
+      "exit_code": 101,
+      "result": "FAILED (0 passed / 2 failed in the file; this test failed)",
+      "output_summary": "thread 'partially_feasible_fillet_reports_skipped_edges' panicked at crates\\aether-kernel-occt\\tests\\wp_k4_fillet_feasibility.rs:211:10: one of the two selected edges fits r = 20, so the request must be applied partially, not refused: \"Fillet failed: radius=20 does not fit the local geometry on 2 edge(s): BRepFilletAPI_MakeFillet did not complete\"",
+      "note": "修复前：两条选中边（块顶外棱 / ⌀10 孔口圆边）中只要有一条容不下 r=20，整单即失败、0 条边被圆角。修复后：外棱按请求半径 20 圆角，孔口边进入 skipped 列表并带 degraded reason + 建议半径，输入实体不变。",
+      "log": "docs/evidence/waves/WP-K4/raw/proven_red_wp_k4_fillet_feasibility.log"
+    }
+  ],
+  "red_run_summary": {
+    "commit": "4aed0b889800b28fc215b6e25f5928db82982462",
+    "command": "cargo test -j 1 -p aether-kernel-occt --features occt --test wp_k4_fillet_feasibility",
+    "test_result": "FAILED. 0 passed; 2 failed; 0 ignored",
+    "exit_code": 101
+  },
+  "restore": "features.rs restored from the saved copy of the fixed file (G:/newcad/target/tmp/wp-k4_features_fixed.rs); the green re-run after restore is docs/evidence/waves/WP-K4/raw/green_wp_k4_tests.log (both test files: 2 + 1 passed, exit 0).",
+  "additional_green": [
+    "docs/evidence/waves/WP-K4/raw/green_occt_full_suite.log (full `cargo test -p aether-kernel-occt --features occt`)",
+    "docs/evidence/waves/WP-K4/raw/green_kernel_default_suite.log (`cargo test -p aether-kernel`)",
+    "docs/evidence/waves/WP-K4/raw/green_clippy_occt.log (`cargo clippy -p aether-kernel-occt --all-targets --features occt -- -D warnings`)"
+  ]
+}

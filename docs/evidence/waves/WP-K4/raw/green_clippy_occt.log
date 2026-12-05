@@ -1,0 +1,4 @@
+    Checking aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-K4\crates\aether-contracts)
+    Checking aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-K4\crates\aether-kernel-occt)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.23s
+CLIPPY_EXIT=0
