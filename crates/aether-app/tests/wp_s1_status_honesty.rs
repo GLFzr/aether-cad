@@ -104,7 +104,8 @@ fn export_igs_empty_payload_is_error() {
         let (igs_status, igs_ct, igs_body) =
             backend.dispatch_http("POST", "/api/export/igs", br#"{"part_name":"ProbeBox"}"#);
         assert_eq!(
-            igs_status, 200,
+            igs_status,
+            200,
             "IGES export of an evaluated box must be a real 200 delivery after M26, got {}: {}",
             igs_status,
             String::from_utf8_lossy(&igs_body)

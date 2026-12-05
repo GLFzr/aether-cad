@@ -1,8 +1,9 @@
 # WP-S12 报告 — STEP schema/元数据（D01/D04、M26 的一半）
 
 > 代理：wp-s12 · 基线 HEAD `7d0ed2df`（master：WP0.3/WP-S1/WP-S6/WP-S2/WP-K1/WP-S13 之后）· 日期 2026-12-06
-> **合并/整改**：审查轮后 `git merge master`（`7a47a95`，含 WP-S7）→ merge commit `91d6f32`（无文本冲突；S7 的 fail-closed 校验在 STEP 字节产生之前生效，
-> D04 retitle 仍对两 writer 生效）；审查整改 commit `a59c590`。**§2 的所有「修复后」测量均在合并树 `a59c590` 上重跑**（`--tested-source-commit a59c590`）。
+> **合并/整改**：审查轮后两次 `git merge master`：`7a47a95`（含 WP-S7）→ merge `91d6f32`；其后 master 的 `73a61e8`（含 WP-S10 的 occt 测试修复）→ merge `90ea2ec`。
+> 两次均**无文本冲突**（S7 的 fail-closed 校验在 STEP 字节产生之前生效，D04 retitle 仍对两 writer 生效；S10 只改其自身测试）。审查整改 commit：`a59c590`、`acd5577`。
+> **§2 的所有「修复后」测量均在最新合并树（merge `90ea2ec`，产品代码与 `73a61e8` 一致）上重跑**；基线测量仍为 `7d0ed2df`。
 > 写范围实际使用：`crates/aether-kernel/src/step_io.rs`、`crates/aether-mcp/src/tools.rs`、`crates/aether-kernel-occt/src/io.rs`（仅模块文档）、
 > 新增测试 `crates/aether-kernel/tests/wp_s12_step_metadata.rs`、`crates/aether-mcp/src/tools.rs` 测试模块、
 > `docs/evidence/waves/WP-S12/**`、`docs/evidence/gate_s/case_change_records/WP-S12.json`。
@@ -51,7 +52,7 @@
 
 环境（所有命令前）：`cd /g/newcad/.worktrees/WP-S12`、`PATH+=/c/Users/zsfzr/.cargo/bin`、`TMP/TEMP=G:\newcad\target\tmp`、
 `CARGO_TARGET_DIR=G:/newcad/target/wt/WP-S12`（occt 变体 `.../WP-S12-occt`）、`OCCT_ROOT=...occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD`、`cargo -j 1 --offline`。
-二进制（合并树 `a59c590` 提交树构建；产品代码与 `91d6f32` 合并树一致，`a59c590` 只改文档/测试注释）：
+二进制（最新合并树 `90ea2ec` 的产品代码构建；`acd5577`/后续整改只改文档与测试，产品代码未变，故二进制 sha256 与 `91d6f32` 树一致）：
 
 | 构建 | 路径 | 字节 | sha256 |
 |---|---|---|---|
@@ -65,12 +66,12 @@
 | 2 | `iges_entity_written`（default 构建） | PASS：盒 200/2349 B、**6 条 DE 记录、类型 {190:6}**；柱 200/1296 B、{190:2, 192:1}（192 半径 20 mm、轴 ±Z）；盒+孔 200/2673 B、{190:6,192:1}；`bundle_info.igs_entity_count` = 6/3/7 与文件实测一致；`igs_representation={kind:ANALYTIC_SURFACE_RECORDS, trimmed:false}` | 同上 probe（`probe_after_fix_default.json`） | 通过 |
 | 2b | `iges_entity_written` 负向：不可写件显式失败 | fillet 件 501 + 原因；无 exact B-Rep / 球面 / 空 B-Rep 三个负向单测全部显式拒绝（无空载荷） | `cargo test -j 1 -p aether-mcp --lib -- iges_refuses_unwritable`；`cargo test -j 1 -p aether-mcp --lib -- iges_entity_written` | 通过 |
 | 2c | 新 Gate-S 断言 `iges_entity_records` 判定力 | 用真实发货字节正向 → `ok=true`；注入 `forbidden_only_types=[190]` → `ok=false`（"IGES consists only of types [190]"）；无导出 → `absent=true, ok=false`（非空断言） | `python -`（导入 `model.py` 草稿后直接调用，日志见 §3） | 通过 |
-| 2c-2 | **4 条新用例端到端**（打补丁的 scratch 仪器，仓库 `tools/gate_s/**` 未改） | 基线二进制：**LIE=4 / pass=0**（`--tested-source-commit 7d0ed2df`）；修复后二进制（合并树）：**PASS=4 / LIE=0**（`--tested-source-commit a59c590`，两构建）；报告 `gate_s_wp_s12_baseline.json` / `gate_s_wp_s12_after_fix.json` | `cd G:/newcad/target/tmp/wp_s12_gs2 && python tools/gate_s/run.py --fast --ids wp-s12 --builds default,occt --no-coverage --binary-default <base2|final> --binary-occt <base2|final> --tested-source-commit <7d0ed2df|a59c590>` | 通过 |
+| 2c-2 | **4 条新用例端到端**（打补丁的 scratch 仪器，仓库 `tools/gate_s/**` 未改） | 基线二进制：**LIE=4 / pass=0**（`--tested-source-commit 7d0ed2df`）；修复后二进制（最新合并树）：**PASS=4 / LIE=0**（`--tested-source-commit 90ea2ec`，两构建）；报告 `gate_s_wp_s12_baseline.json` / `gate_s_wp_s12_after_fix.json` | `cd G:/newcad/target/tmp/wp_s12_gs2 && python tools/gate_s/run.py --fast --ids wp-s12 --builds default,occt --no-coverage --binary-default <base2|final> --binary-occt <base2|final> --tested-source-commit <7d0ed2df|90ea2ec>` | 通过 |
 | 2d | 旧冻结仪器无法见证 M26（为什么必须加断言） | `S1-export-igs-empty`、`C-LEAD-2-fillet-default-igs` 在**基线**与**修复后**二进制上都是 PASS（`channel_available` 把 501+reason 当可用）；两次运行 lie=0 | `python tools/gate_s/run.py --fast --ids S1-export-igs-empty,C-LEAD-2-fillet-default-igs --builds default --no-coverage --binary-default <base2|fixed>`（`igs_base.json`/`igs_fix.json`） | 通过（证据） |
 | 3 | `bundle_reports_schema` | **已由 WP0.3 满足**（复跑）：两构建 `bundle.schema="AP242"`，`schema_error=null`，`schema_source="bundle.stp FILE_SCHEMA (contract D17)"`，且 == 发货字节 `FILE_SCHEMA`；对照：pre-WP0.3 二进制（`0f8e5cc`）`bundle.schema=null` 而 `ap242=true` → 红（`probe_pre_wp03_*.json`） | 同上 probe（`probe_after_fix_*`、`probe_pre_wp03_*`） | 通过（前序 WP 满足 + 复跑证据） |
 | 4 | `cargo test -j 1 -p aether-kernel -p aether-mcp`（合并树） | **24 个测试目标 / 115 passed / 0 failed / 0 ignored**（含 WP-S7 合并进来的新目标；kernel 新测试文件 5 条、mcp 新测试 3 条默认可见；既有测试一条未删、未 skip） | `CARGO_TARGET_DIR=...WP-S12 cargo test -j 1 -p aether-kernel -p aether-mcp --offline --no-fail-fast`（日志 `G:/newcad/target/tmp/wp_s12_merge_test_default.log`） | 通过 |
-| 5 | occt 变体（合并树） | **38 个测试目标 / 222 passed / 1 failed / 0 ignored**；WP-S12 的 9 条新测试在 occt 下全绿（含 `step_product_name_is_part_name_on_an_occt_written_step`）。唯一失败是既有 `wp_s10_mcp_decompile::mcp_decompile_reports_lossy`——**与 WP-S12 无关**（stash 掉本 WP 全部改动后逐字复现同一失败；rev-s12 在 base commit `7d0ed2d` 临时 worktree 重编译后也逐字复现），属 WP-S10 测试的跨 feature 期望值缺陷，详见 §5-1 | `CARGO_TARGET_DIR=...WP-S12-occt cargo test -j 1 -p aether-kernel -p aether-kernel-occt -p aether-mcp --features occt --offline --no-fail-fast`（日志 `G:/newcad/target/tmp/wp_s12_merge_test_occt.log`） | 部分（唯一失败为既有跨 feature 缺陷，见 §5-1） |
-| 5b | `cargo test -j 1 -p aether-app --features occt`（合并树，Lead 要求） | 见待填 | `CARGO_TARGET_DIR=...WP-S12-occt-app cargo test -j 1 -p aether-app --features occt --offline --no-fail-fast`（日志 `G:/newcad/target/tmp/wp_s12_merge_test_app_occt.log`） | 待填 |
+| 5 | occt 变体（最新合并树） | **38 个测试目标 / 223 passed / 0 failed / 0 ignored** —— **全绿**。原先的 `wp_s10_mcp_decompile::mcp_decompile_reports_lossy`（S10 跨 feature 红）已由 master `73a61e8`（WP-S10 round 5 的 per-backend pins）修复并随本次 merge 进入合并树，本轮实测 `... ok`；WP-S12 的 9 条新测试在 occt 下全绿（含 `step_product_name_is_part_name_on_an_occt_written_step`） | `CARGO_TARGET_DIR=...WP-S12-occt cargo test -j 1 -p aether-kernel -p aether-kernel-occt -p aether-mcp --features occt --offline --no-fail-fast`（日志 `G:/newcad/target/tmp/wp_s12_final2_test_occt.log`） | 通过 |
+| 5b | `cargo test -j 1 -p aether-app --features occt`（最新合并树，Lead 要求） | **16 个测试目标 / 71 passed / 0 failed / 0 ignored——全绿**；wp_s1 三条在 occt feature 下也全绿（`export_igs_empty_payload_is_error` 在该构建断言显式 501 + analytic 原因；`evaluate_failure_is_not_200`、`stale_snapshot_not_exportable` 不变） | `CARGO_TARGET_DIR=...WP-S12-occt-app cargo test -j 1 -p aether-app --features occt --offline --no-fail-fast`（日志 `G:/newcad/target/tmp/wp_s12_final2_test_app_occt.log`） | 通过 |
 | 6 | 新增测试数 | **9 个测试函数**（默认构建可见 8 个；1 个 `#[cfg(feature = "occt")]` 仅在 occt 套件可见）：`step_product_name_is_part_name`（kernel + mcp 各 1）、`retitle_carries_part_name_into_an_opencascade_style_header`、`retitle_escapes_part_names_and_encodes_non_ascii`、`retitle_refuses_payloads_it_cannot_name`、`analytic_writer_without_retitle_still_names_the_export_after_the_feature`、`iges_entity_written`、`iges_refuses_unwritable_solids_instead_of_shipping_an_empty_payload`、`step_product_name_is_part_name_on_an_occt_written_step`（occt） | `cargo test -p aether-kernel --test wp_s12_step_metadata`；`cargo test -p aether-mcp --lib` | 通过 |
 
 `fixed / resolved / not_covered`（Gate-S 口径，在范围内 3 条 register 行）：
@@ -108,7 +109,7 @@
 | `docs/evidence/waves/WP-S12/**` | 新增 | REPORT、proven_red、probe.py、4 组 probe JSON、Gate-S case draft/patch、`d04_*`/`igs_*` 报告 |
 | `docs/evidence/gate_s/case_change_records/WP-S12.json` | 新增 | 新断言类型/4 条新用例/负向对照/基线影响说明 |
 | `crates/aether-mcp/src/server.rs` | ±18（**既有测试断言最小更新**） | `test_dispatch_17_real_tools_structure` 的 bundle 单元格原断言 `bundle["igs"].is_null()` + `unavailable["igs"]` 是 **M26 缺陷本身**；改为断言"IGES 非空 + `igs_entity_count>0` + 不再 unavailable"（**加强而非放宽**）。不更新则 `cargo test -p aether-mcp` 必红（该判据要求的一条）。 |
-| `crates/aether-app/tests/wp_s1_status_honesty.rs` | ±41（**既有测试断言最小更新**） | `export_igs_empty_payload_is_error` 的 (ii) 控制原以"IGES 空载荷"为题材；M26 修复后盒子件 IGES 成为真实交付。更新为：(ii) 断言 IGES 200 + ≥2 条 DE 记录（M26 正向证据）；(ii-b) 用**仍然真正为空**的 `/api/export/dxf`（钣金展开）保持 S1 的"空载荷必须显式 4xx/5xx"控制。测试名/数量不变，保护语义不变（理由已写入文件头注释）。 |
+| `crates/aether-app/tests/wp_s1_status_honesty.rs` | ±52（**既有测试断言最小更新**） | `export_igs_empty_payload_is_error` 的 (ii) 控制原以"IGES 空载荷"为题材；M26 修复后盒子件 IGES 成为真实交付。更新为：(ii) **按构建分支**——analytic 构建断言 IGES 200 + ≥2 条 DE 记录（M26 正向证据），occt-feature 构建断言显式 501 + analytic 原因（该构建仍无解析通道，契约 D10）；(ii-b) 用**仍然真正为空**的 `/api/export/dxf`（钣金展开）在两个构建里保持 S1 的"空载荷必须显式 4xx/5xx"控制；(ii-c) 旧测试名加注释说明历史 id。测试名/数量不变，保护语义不变。 |
 
 - **契约**：未触碰（`aether-contracts/**`、`T15.0b_contract.md` 零改动；`retitle_step_part_name` 遵守 D17 rule 4：只改元数据不改 `FILE_SCHEMA`，测试用 `step_file_schema` 复核）。
 - **既有断言/容差**：0 条放宽、0 条删除、0 条 skip/ignore；上述 2 处为"缺陷被修掉后原断言变成钉缺陷"的最小必要更新（§5.2-1 例外 + 本节理由）。
@@ -117,10 +118,9 @@
 
 ## 5. 未解决 / 风险 / 需要 Lead 决策的点
 
-1. **occt 变体有 1 条既有测试红，与本 WP 无关（需 Lead 决策归属）**：`crates/aether-mcp/tests/wp_s10_mcp_decompile.rs::mcp_decompile_reports_lossy` 在 `--features occt` 下失败
-   （实测 `+49.623444%`，断言要求 `+48.4404%±1.0`）。原因是该测试的期望值写死了**解析内核**的 `183,092.39 mm³` 重建体积，而 occt feature 下 `apply_code_fillet` 路由到 OCCT（`184,551.66 mm³`）；
-   在 WP-S12 改动全部 `git stash` 后逐字复现同一失败（`the merged-kernel shaft round trip is +48.4404%, got +49.623444%`），rev-s12 另在 base commit `7d0ed2d` 的临时 worktree 独立复现 —— 故属 WP-S10 测试的跨 feature 缺陷，不属本 WP 写范围（改它的期望值需要 WP-S10 的 ledger）。
-   合并树 occt 套件 = **38 目标 / 222 passed / 1 failed**，本 WP 的 9 条新测试在 occt 下全部通过。**请 Lead 决定**：由 WP-S10 补 occt 变体的期望/`#[cfg(not(feature="occt"))]` 语义，或接受"occt 变体除该条外全绿"。
+1. **occt 变体的既有 S10 红已在最新合并树消失（无需 Lead 决策）**：`crates/aether-mcp/tests/wp_s10_mcp_decompile.rs::mcp_decompile_reports_lossy`
+   原在 `--features occt` 下失败（`+49.623444%` vs `+48.4404%±1`，期望值写死解析内核体积）；该问题属 WP-S10，**已由 master `73a61e8`（WP-S10 round 5 per-backend pins）修复**，
+   本 WP 把 `73a61e8` merge 进分支后实测该测试 `... ok`，occt 套件 **38/223/0 全绿**。本 WP 未改该测试（历史复现证据：stash 掉本 WP 改动后逐字复现；rev-s12 亦在 base `7d0ed2d` 独立复现）。
 2. **M26 的另一半不在本 WP**：OCCT 模式的 IGES 通道需要 WP-K5 的 `with_analytic_solid` 只读接入（契约 D10 v3 已留口），本 WP 保持显式 501 + 原因，未做假装可用。
 3. **IGES 只写出未裁剪的精确支撑曲面（无 Type 142/144），属后续能力——按 Lead D-022 口径"接受现状"**：Type 190/192 按面写出精确几何
    （盒/柱由 6 个面/2 面 1 柱面唯一确定），但**未做裁剪支撑曲面**（不写 Type 142/144 的曲线在面裁剪拓扑），因此：
@@ -131,9 +131,10 @@
 5. **两处既有测试断言的更新需 Lead 复核**（§4 表）：`aether-mcp/src/server.rs`、`aether-app/tests/wp_s1_status_honesty.rs`。两处都是"缺陷被修掉后原断言钉的是缺陷"，改动方向为加强/改换题材，未降低任何保护；若 Lead 认为必须保持原文件原样，请回退这两处并接受对应测试红。
 6. **Gate-S 并入**：`gate_s_patch.diff` 已**归一化为 LF**（rev-s12 P6），并以合并后 master 的 `tools/gate_s/model.py`（md5 `32e1ddc8…`，与 patch 基线一致）做了 `git apply --check` 通过验证；
    本 WP 已用**打补丁的 scratch 仪器**端到端验证 4 条新用例（基线 `LIE=4` → 修复 `PASS=4`，两构建），仓库 `tools/gate_s/**` 未被改动。并入后只需重跑 `coverage.py`（D04/M26 的 register 引用）与最终复绿。
-7. **app 套件**：本 WP 判据不含 app 全量；合并树已按 Lead 要求跑 `cargo test -j 1 -p aether-app --features occt`（结果见 §2-5b），并单独跑 `cargo test -p aether-app --test wp_s1_status_honesty`：合并树 **3 passed / 0 failed**（日志 `G:/newcad/target/tmp/wp_s12_merge_test_app_wp_s1.log`）。
-8. **证据与最终二进制一致性**：§2 的 Gate-S 复跑（`d04_after_fix_default.json`、`igs_fix.json`、`gate_s_wp_s12_after_fix.json`）与 4 组 probe JSON 均用**合并树 `a59c590`** 构建的二进制
-   （default `445b824b…` / occt `7858ab48…`）并显式记录 `--tested-source-commit a59c590`（基线测量仍标 `7d0ed2df`）；`proven_red.json` 内的 sha256/字节数与之一致。
+7. **app 套件**：本 WP 判据不含 app 全量；已按 Lead 要求在最新合并树跑 `cargo test -j 1 -p aether-app --features occt`：**16 目标 / 71 passed / 0 failed**（含 wp_s1 三条；wp_s1 在 occt feature 下断言显式 501，见 §2-5b）；
+   另在默认构建跑 `cargo test -p aether-app --test wp_s1_status_honesty`：**3 passed / 0 failed**（日志 `G:/newcad/target/tmp/wp_s12_merge_test_app_wp_s1.log`）。
+8. **证据与最终二进制一致性**：§2 的 Gate-S 复跑（`d04_after_fix_default.json`、`igs_fix.json`、`gate_s_wp_s12_after_fix.json`）与 4 组 probe JSON 均用**最新合并树 `90ea2ec`** 的产品代码构建的二进制
+   （default `445b824b…` / occt `7858ab48…`）并显式记录 `--tested-source-commit 90ea2ec`（基线测量仍标 `7d0ed2df`）；`proven_red.json` 内的 sha256/字节数与之一致。
    注：probe 的 `repo_dirty` 字段：default 运行为 `false`；occt 运行为 `true`，原因是同一脚本在之前一轮已改写 `docs/evidence` 下的受控文件（测量本身仍按二进制 sha 可审计）。
 9. **full 模式 D04 残余 1 条 `B-J-partname`（用例侧缺口，不计入本 WP 收益）**：该用例的 export 步骤**不带 `part_name`**，HTTP 走默认 `AetherPart`，
    因此即使产品已修，`step_contains("GBX-45-HOUSING")` 仍不可能成立 —— 实测修复后仍 **LIE**（rev-s12 复核：`G:/newcad/target/tmp/rev/rev_bj_fixed.json`）。

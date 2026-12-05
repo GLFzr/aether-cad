@@ -250,7 +250,7 @@
       "evaluate": {
         "http": 200,
         "content_type": "application/json",
-        "bytes": 64572,
+        "bytes": 64585,
         "json_ok": true
       },
       "stp": {
@@ -370,7 +370,7 @@
       "evaluate": {
         "http": 200,
         "content_type": "application/json",
-        "bytes": 283786,
+        "bytes": 283784,
         "json_ok": true
       },
       "stp": {
@@ -443,6 +443,6 @@
   },
   "server_log": "G:\\newcad\\target\\tmp\\wp_s12_probe_after_fix_default.log",
   "dump_dir": "G:/newcad/target/tmp/wp_s12_dump",
-  "repo_head": "a59c5900b9547c1e55cf7f57619f0570b876fc6a",
-  "repo_dirty": false
+  "repo_head": "90ea2ec4687995c7c87be15237477476b60958ee",
+  "repo_dirty": true
 }

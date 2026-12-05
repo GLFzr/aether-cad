@@ -195,9 +195,23 @@
     "command": "cd G:/newcad/target/tmp/wp_s12_gs && python tools/gate_s/run.py --fast --ids wp-s12 --builds default,occt --no-coverage --port-base 19150 --binary-default <final default> --binary-occt <final occt> --tested-source-commit 7d0ed2df --json <report>"
   },
   "merged_tree": {
-    "master_merged": "7a47a95",
-    "merge_commit": "91d6f32",
-    "review_fix_commit": "a59c590",
-    "note": "After the Lead review round, master 7a47a95 (WP-S7) was merged (no textual conflicts: S7 fail-closed validation runs before any STEP bytes and the D04 retitle still applies to both writers). All evidence in this file was re-measured on the merged tree with --tested-source-commit a59c590; baseline binaries remain the unmodified 7d0ed2d build."
+    "master_merges": [
+      {
+        "master": "7a47a95",
+        "merge_commit": "91d6f32",
+        "note": "WP-S7 merged; no textual conflicts (S7 fail-closed validation runs before any STEP bytes; the D04 retitle still applies to both writers)"
+      },
+      {
+        "master": "73a61e8",
+        "merge_commit": "90ea2ec",
+        "note": "WP-S10 round-5 occt test fix merged; product code unchanged, so the same binaries remain valid; the S10 occt red disappears"
+      }
+    ],
+    "review_fix_commits": [
+      "a59c590",
+      "acd5577"
+    ],
+    "tested_source_commit_for_after_fix_evidence": "90ea2ec",
+    "note": "All 'after fix' evidence in this file was re-measured on the latest merged tree with --tested-source-commit 90ea2ec (product code identical to the built binaries: 445b824b... default / 7858ab48... occt). Baseline binaries remain the unmodified 7d0ed2d build."
   }
 }

@@ -2,10 +2,10 @@
  "tool": "gate_s",
  "schema_version": 2,
  "mode": "fast",
- "generated_at": "2026-12-06T03:44:08+0800",
- "repo_head": "73a61e8454af6b2bbd1331baff39486338492b15",
- "repo_head_at_run": "73a61e8454af6b2bbd1331baff39486338492b15",
- "tested_source_commit": "a59c590",
+ "generated_at": "2026-12-06T03:59:57+0800",
+ "repo_head": "851f8eede3babe38882197bb96a7af684d8fba10",
+ "repo_head_at_run": "851f8eede3babe38882197bb96a7af684d8fba10",
+ "tested_source_commit": "90ea2ec",
  "tested_source_commit_basis": "--tested-source-commit",
  "repo_dirty": true,
  "product_sources_dirty_at_start": false,
@@ -18,14 +18,14 @@
    "bytes": 7070720,
    "mtime": "2026-12-06T03:41:40",
    "source_path": "target/wt/WP-S12/debug/aether-app.exe",
-   "snapshot_path": "target/gate_s_bin/run_20261206-034407/aether-app-default.exe",
+   "snapshot_path": "target/gate_s_bin/run_20261206-035956/aether-app-default.exe",
    "sha256_source": "445b824b7d561d07499472cad12645cc14aa570a0ef0adce0bd6a6565fad597d",
    "sha256_after_run": "445b824b7d561d07499472cad12645cc14aa570a0ef0adce0bd6a6565fad597d",
    "stable_during_run": true
   }
  },
  "budget_secs": 360,
- "elapsed_secs": 0.84,
+ "elapsed_secs": 0.7,
  "budget_ok": true,
  "cases_total": 2,
  "counts": {
@@ -152,7 +152,7 @@
    "reason": "all assertions hold",
    "capability_refusal_m": false,
    "pass_required_rejection": false,
-   "secs": 0.058,
+   "secs": 0.034,
    "assertions": [
     {
      "ok": true,
@@ -176,7 +176,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 83060,
+     "bytes": 83073,
      "secs": 0.019,
      "model": "docs/challenge_exam/models/probe_fillet.aether",
      "label": null,
@@ -188,7 +188,7 @@
      "kind": "igs",
      "http": -501,
      "bytes": 253,
-     "secs": 0.03
+     "secs": 0.012
     }
    ]
   },
@@ -226,7 +226,7 @@
     {
      "op": "evaluate",
      "http": 200,
-     "bytes": 83060,
+     "bytes": 83073,
      "secs": 0.002,
      "model": "docs/challenge_exam/models/probe_fillet.aether",
      "label": null,
