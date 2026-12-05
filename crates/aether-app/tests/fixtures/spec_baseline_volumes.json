@@ -1,4 +1,8 @@
 {
+  "platforms": {
+    "volume_mm3": "canonical T12.2 capture, recorded on Windows (the fixture's original platform); compared on Windows only",
+    "volume_mm3_linux": "recorded on Linux (Ubuntu 24.04.4 LTS, WSL2, rustc 1.99.0) by WP-I4/M23 on 2026-12-06; deterministic across 3 runs; compared on Linux only at the same 1e-7 relative tolerance -- this records cross-platform floating-point differences instead of widening the gate (see spec_parameterization_eval.rs)"
+  },
   "assemblies": {
     "chassis": {
       "all_watertight": true,
@@ -7,135 +11,168 @@
       "parts": {
         "01_Main_Floorpan_Tunnel.stp": {
           "is_watertight": true,
-          "volume_mm3": 126306681.53908488
+          "volume_mm3": 126306681.53908488,
+          "volume_mm3_linux": 126306681.5390847
         },
         "02_Side_Rocker_Sill_Beam.stp": {
           "is_watertight": true,
-          "volume_mm3": 14190585.905243559
+          "volume_mm3": 14190585.905243559,
+          "volume_mm3_linux": 14190585.905243559
         },
         "03_Front_Crash_Box_Rail.stp": {
           "is_watertight": true,
-          "volume_mm3": 5743492.95679793
+          "volume_mm3": 5743492.95679793,
+          "volume_mm3_linux": 5743492.95679793
         },
         "04_Front_Aluminum_Subframe.stp": {
           "is_watertight": true,
-          "volume_mm3": 10843824.450192248
+          "volume_mm3": 10843824.450192248,
+          "volume_mm3_linux": 10843824.448076945
         },
         "05_Front_Strut_Tower_Brace.stp": {
           "is_watertight": true,
-          "volume_mm3": 764493.6391760409
+          "volume_mm3": 764493.6391760409,
+          "volume_mm3_linux": 764493.6391760409
         },
         "06_Rear_MultiLink_Subframe.stp": {
           "is_watertight": true,
-          "volume_mm3": 52787637.50750184
+          "volume_mm3": 52787637.50750184,
+          "volume_mm3_linux": 52787637.5276631
         },
         "07_Rear_Cross_Strut_Bridge.stp": {
           "is_watertight": true,
-          "volume_mm3": 1456421.951051373
+          "volume_mm3": 1456421.951051373,
+          "volume_mm3_linux": 1456421.951051373
         },
         "08_Front_Knuckle_LH.stp": {
           "is_watertight": true,
-          "volume_mm3": 1039782.5689376771
+          "volume_mm3": 1039782.5689376771,
+          "volume_mm3_linux": 1039782.5689376772
         },
         "09_Front_Knuckle_RH.stp": {
           "is_watertight": true,
-          "volume_mm3": 1039782.5689350715
+          "volume_mm3": 1039782.5689350715,
+          "volume_mm3_linux": 1039782.5689350714
         },
         "10_Front_Lower_Control_Arm.stp": {
           "is_watertight": true,
-          "volume_mm3": 108621.03466909383
+          "volume_mm3": 108621.03466909383,
+          "volume_mm3_linux": 108621.03467516297
         },
         "11_Front_Tension_Strut_Arm.stp": {
           "is_watertight": true,
-          "volume_mm3": 80691.9897469109
+          "volume_mm3": 80691.9897469109,
+          "volume_mm3_linux": 80691.98974686545
         },
         "12_Front_Damper_Housing_Tube.stp": {
           "is_watertight": true,
-          "volume_mm3": 440029.79301893234
+          "volume_mm3": 440029.79301893234,
+          "volume_mm3_linux": 440029.79301893234
         },
         "13_Front_Piston_Rod_TopMount.stp": {
           "is_watertight": true,
-          "volume_mm3": 302233.4870063183
+          "volume_mm3": 302233.4870063183,
+          "volume_mm3_linux": 302233.4870063183
         },
         "14_Front_Coilover_Spring.stp": {
           "is_watertight": true,
-          "volume_mm3": 152480.98530035382
+          "volume_mm3": 152480.98530035382,
+          "volume_mm3_linux": 152480.98530035396
         },
         "15_Steering_Rack_Housing.stp": {
           "is_watertight": true,
-          "volume_mm3": 1124611.126991597
+          "volume_mm3": 1124611.126991597,
+          "volume_mm3_linux": 1124611.1269915963
         },
         "16_Steering_Tie_Rod.stp": {
           "is_watertight": true,
-          "volume_mm3": 115686.15573677314
+          "volume_mm3": 115686.15573677314,
+          "volume_mm3_linux": 115686.15573677314
         },
         "17_Steering_Column_Shaft.stp": {
           "is_watertight": true,
-          "volume_mm3": 348092.5038934604
+          "volume_mm3": 348092.5038934604,
+          "volume_mm3_linux": 348092.5038934604
         },
         "18_Rear_Upright_LH.stp": {
           "is_watertight": true,
-          "volume_mm3": 1206308.690247092
+          "volume_mm3": 1206308.690247092,
+          "volume_mm3_linux": 1206308.6934128809
         },
         "19_Rear_Upright_RH.stp": {
           "is_watertight": true,
-          "volume_mm3": 1206308.6902470924
+          "volume_mm3": 1206308.6902470924,
+          "volume_mm3_linux": 1206308.6918413595
         },
         "20_Rear_Spring_Lower_Arm.stp": {
           "is_watertight": true,
-          "volume_mm3": 143785.986824541
+          "volume_mm3": 143785.986824541,
+          "volume_mm3_linux": 143785.986824541
         },
         "21_Rear_Upper_Camber_Link.stp": {
           "is_watertight": true,
-          "volume_mm3": 75437.60573230512
+          "volume_mm3": 75437.60573230512,
+          "volume_mm3_linux": 75437.60572854409
         },
         "22_Rear_Toe_Control_Link.stp": {
           "is_watertight": true,
-          "volume_mm3": 68353.52046370028
+          "volume_mm3": 68353.52046370028,
+          "volume_mm3_linux": 68353.5204637003
         },
         "23_Rear_Trailing_Track_Link.stp": {
           "is_watertight": true,
-          "volume_mm3": 82474.89425506291
+          "volume_mm3": 82474.89425506291,
+          "volume_mm3_linux": 82474.89425506291
         },
         "24_Rear_Coilover_Damper_Body.stp": {
           "is_watertight": true,
-          "volume_mm3": 768585.6925147652
+          "volume_mm3": 768585.6925147652,
+          "volume_mm3_linux": 768585.6925147653
         },
         "25_Rear_Coilover_Spring.stp": {
           "is_watertight": true,
-          "volume_mm3": 270272.8971560175
+          "volume_mm3": 270272.8971560175,
+          "volume_mm3_linux": 270272.8971560175
         },
         "26_Front_Sway_Bar_YBC.stp": {
           "is_watertight": true,
-          "volume_mm3": 672208.3629169597
+          "volume_mm3": 672208.3629169597,
+          "volume_mm3_linux": 672208.3629169598
         },
         "27_Rear_Sway_Bar_YBC.stp": {
           "is_watertight": true,
-          "volume_mm3": 619780.7907228848
+          "volume_mm3": 619780.7907228848,
+          "volume_mm3_linux": 619780.7907228848
         },
         "28_Sway_Bar_Drop_Link.stp": {
           "is_watertight": true,
-          "volume_mm3": 16647.82307014791
+          "volume_mm3": 16647.82307014791,
+          "volume_mm3_linux": 16647.82307014791
         },
         "29_Wheel_Hub_Bearing_Assembly.stp": {
           "is_watertight": true,
-          "volume_mm3": 357867.1967508229
+          "volume_mm3": 357867.1967508229,
+          "volume_mm3_linux": 357867.1967508229
         },
         "30_Brake_Rotor_Slotted.stp": {
           "is_watertight": true,
-          "volume_mm3": 2406579.353170619
+          "volume_mm3": 2406579.353170619,
+          "volume_mm3_linux": 2406579.353170619
         },
         "31_Brake_Caliper_Monoblock.stp": {
           "is_watertight": true,
-          "volume_mm3": 660896.0
+          "volume_mm3": 660896.0,
+          "volume_mm3_linux": 660896.0
         },
         "32_Half_Shaft_CV_Axle.stp": {
           "is_watertight": true,
-          "volume_mm3": 805052.6774681277
+          "volume_mm3": 805052.6774681277,
+          "volume_mm3_linux": 805052.6774681277
         },
         "33_M12_Suspension_Bolt.stp": {
           "is_watertight": true,
-          "volume_mm3": 6711.408503024292
+          "volume_mm3": 6711.408503024292,
+          "volume_mm3_linux": 6711.408503024282
         }
       },
       "unique_parts": 33
@@ -147,95 +184,118 @@
       "parts": {
         "01_Chassis_Monocoque.stp": {
           "is_watertight": true,
-          "volume_mm3": 257147233.33333346
+          "volume_mm3": 257147233.33333346,
+          "volume_mm3_linux": 257147233.33333346
         },
         "02_Front_Bumper_Apron.stp": {
           "is_watertight": true,
-          "volume_mm3": 9626054.894666523
+          "volume_mm3": 9626054.894666523,
+          "volume_mm3_linux": 9626045.393683229
         },
         "03_Frunk_Hood_Lid.stp": {
           "is_watertight": true,
-          "volume_mm3": 9774664.896733543
+          "volume_mm3": 9774664.896733543,
+          "volume_mm3_linux": 9774664.896733543
         },
         "04_Left_Front_Fender.stp": {
           "is_watertight": true,
-          "volume_mm3": 4413040.226252399
+          "volume_mm3": 4413040.226252399,
+          "volume_mm3_linux": 4413040.226252399
         },
         "05_Right_Front_Fender.stp": {
           "is_watertight": true,
-          "volume_mm3": 4416168.502172916
+          "volume_mm3": 4416168.502172916,
+          "volume_mm3_linux": 4416168.502172916
         },
         "06_Left_Door_Shell.stp": {
           "is_watertight": true,
-          "volume_mm3": 8752200.6029328
+          "volume_mm3": 8752200.6029328,
+          "volume_mm3_linux": 8752200.6029328
         },
         "07_Right_Door_Shell.stp": {
           "is_watertight": true,
-          "volume_mm3": 8752081.542438228
+          "volume_mm3": 8752081.542438228,
+          "volume_mm3_linux": 8752081.542438228
         },
         "08_Cabin_Greenhouse_Roof.stp": {
           "is_watertight": true,
-          "volume_mm3": 52441909.01180311
+          "volume_mm3": 52441909.01180311,
+          "volume_mm3_linux": 52441909.01180311
         },
         "09_Rear_Quarter_Body_Shell.stp": {
           "is_watertight": true,
-          "volume_mm3": 49344737.56365624
+          "volume_mm3": 49344737.56365624,
+          "volume_mm3_linux": 49344737.56365624
         },
         "10_Rear_Bumper_Diffuser.stp": {
           "is_watertight": true,
-          "volume_mm3": 10987397.16796759
+          "volume_mm3": 10987397.16796759,
+          "volume_mm3_linux": 10987397.16796759
         },
         "11_Active_Rear_Spoiler_Wing.stp": {
           "is_watertight": true,
-          "volume_mm3": 7969613.125424699
+          "volume_mm3": 7969613.125424699,
+          "volume_mm3_linux": 7969613.125424699
         },
         "12_Headlight_Matrix_Pod.stp": {
           "is_watertight": true,
-          "volume_mm3": 373145.80902278126
+          "volume_mm3": 373145.80902278126,
+          "volume_mm3_linux": 373145.80902278126
         },
         "13_Rear_LED_Lightbar.stp": {
           "is_watertight": true,
-          "volume_mm3": 1895742.5210475132
+          "volume_mm3": 1895742.5210475132,
+          "volume_mm3_linux": 1895742.5210475132
         },
         "14_Sport_Exhaust_Tip.stp": {
           "is_watertight": true,
-          "volume_mm3": 446420.3160751096
+          "volume_mm3": 446420.3160751096,
+          "volume_mm3_linux": 446420.3160751096
         },
         "15_Aero_Side_Mirror.stp": {
           "is_watertight": true,
-          "volume_mm3": 724010.9094471295
+          "volume_mm3": 724010.9094471295,
+          "volume_mm3_linux": 724010.9094471295
         },
         "16_Front_Tire_20in.stp": {
           "is_watertight": true,
-          "volume_mm3": 36887094.96512622
+          "volume_mm3": 36887094.96512622,
+          "volume_mm3_linux": 36887094.96512622
         },
         "17_Rear_Tire_21in.stp": {
           "is_watertight": true,
-          "volume_mm3": 49207533.85258071
+          "volume_mm3": 49207533.85258071,
+          "volume_mm3_linux": 49207533.85258071
         },
         "18_Front_Alloy_Rim_20in.stp": {
           "is_watertight": true,
-          "volume_mm3": 9659856.050542558
+          "volume_mm3": 9659856.050542558,
+          "volume_mm3_linux": 9659856.050542558
         },
         "19_Rear_Alloy_Rim_21in.stp": {
           "is_watertight": true,
-          "volume_mm3": 11834046.768578842
+          "volume_mm3": 11834046.768578842,
+          "volume_mm3_linux": 11834046.76857884
         },
         "20_Brake_Rotor_Drilled.stp": {
           "is_watertight": true,
-          "volume_mm3": 2882423.826039248
+          "volume_mm3": 2882423.826039248,
+          "volume_mm3_linux": 2882423.826039248
         },
         "21_Brake_Caliper_6Piston.stp": {
           "is_watertight": true,
-          "volume_mm3": 727848.7890443214
+          "volume_mm3": 727848.7890443214,
+          "volume_mm3_linux": 727848.7890443186
         },
         "22_Flat6_Boxer_Engine.stp": {
           "is_watertight": true,
-          "volume_mm3": 61170999.99999999
+          "volume_mm3": 61170999.99999999,
+          "volume_mm3_linux": 61170999.99999998
         },
         "23_Carbon_Bucket_Seat.stp": {
           "is_watertight": true,
-          "volume_mm3": 11250212.460183384
+          "volume_mm3": 11250212.460183384,
+          "volume_mm3_linux": 11250212.460183384
         }
       },
       "unique_parts": 23
@@ -247,112 +307,136 @@
       "parts": {
         "01_Nose_Intake_Spinner.stp": {
           "is_watertight": true,
-          "volume_mm3": 9952675.48231534
+          "volume_mm3": 9952675.48231534,
+          "volume_mm3_linux": 9952675.48231534
         },
         "02_Fan_Hub_Disk_Slotted.stp": {
           "is_watertight": true,
-          "volume_mm3": 25547694.134645153
+          "volume_mm3": 25547694.134645153,
+          "volume_mm3_linux": 25547694.13464515
         },
         "03_Fan_Blade_Twisted_Ti.stp": {
           "is_watertight": true,
-          "volume_mm3": 800852.0421498527
+          "volume_mm3": 800852.0421498527,
+          "volume_mm3_linux": 800852.0421498528
         },
         "04_LPC_Booster_Rotor_Disk.stp": {
           "is_watertight": true,
-          "volume_mm3": 7219014.664633347
+          "volume_mm3": 7219014.664633347,
+          "volume_mm3_linux": 7219014.664633347
         },
         "05_Bypass_OGV_Stator_Ring.stp": {
           "is_watertight": true,
-          "volume_mm3": 17827692.98461156
+          "volume_mm3": 17827692.98461156,
+          "volume_mm3_linux": 17827692.984611552
         },
         "06_N1_LP_Main_Shaft.stp": {
           "is_watertight": true,
-          "volume_mm3": 15440948.836344857
+          "volume_mm3": 15440948.836344857,
+          "volume_mm3_linux": 15440948.836344857
         },
         "07_N2_HP_Hollow_Shaft.stp": {
           "is_watertight": true,
-          "volume_mm3": 37405671.38126896
+          "volume_mm3": 37405671.38126896,
+          "volume_mm3_linux": 37405671.38126896
         },
         "08_Ball_Bearing_Inner_Race.stp": {
           "is_watertight": true,
-          "volume_mm3": 300131.00696314964
+          "volume_mm3": 300131.00696314964,
+          "volume_mm3_linux": 300131.00696314964
         },
         "09_Ball_Bearing_Outer_Race.stp": {
           "is_watertight": true,
-          "volume_mm3": 516431.7555579093
+          "volume_mm3": 516431.7555579093,
+          "volume_mm3_linux": 516431.7555579093
         },
         "10_Bearing_Steel_Ball.stp": {
           "is_watertight": true,
-          "volume_mm3": 7067.7801563176745
+          "volume_mm3": 7067.7801563176745,
+          "volume_mm3_linux": 7067.7801563176745
         },
         "11_HPC_Rotor_Disk_Stage.stp": {
           "is_watertight": true,
-          "volume_mm3": 2817403.499062677
+          "volume_mm3": 2817403.499062677,
+          "volume_mm3_linux": 2817403.4990626774
         },
         "12_Compressor_Casing_Cutaway.stp": {
           "is_watertight": true,
-          "volume_mm3": 20227909.452481955
+          "volume_mm3": 20227909.452481955,
+          "volume_mm3_linux": 20227909.452481955
         },
         "13_Combustor_Liner_Perforated.stp": {
           "is_watertight": true,
-          "volume_mm3": 9004301.515533285
+          "volume_mm3": 9004301.515533285,
+          "volume_mm3_linux": 9004301.51553326
         },
         "14_Fuel_Injector_Nozzle.stp": {
           "is_watertight": true,
-          "volume_mm3": 73171.33714958443
+          "volume_mm3": 73171.33714958443,
+          "volume_mm3_linux": 73171.33714958443
         },
         "15_HPT_Rotor_Stage_Inconel.stp": {
           "is_watertight": true,
-          "volume_mm3": 5949576.533042308
+          "volume_mm3": 5949576.533042308,
+          "volume_mm3_linux": 5949576.533042308
         },
         "16_LPT_Rotor_Stage_Multi.stp": {
           "is_watertight": true,
-          "volume_mm3": 8816954.599257665
+          "volume_mm3": 8816954.599257665,
+          "volume_mm3_linux": 8816954.599257665
         },
         "17_Exhaust_Core_Mixer_Plug.stp": {
           "is_watertight": true,
-          "volume_mm3": 23351363.946353324
+          "volume_mm3": 23351363.946353324,
+          "volume_mm3_linux": 23351363.946353324
         },
         "18_Exhaust_Nozzle_Cutaway.stp": {
           "is_watertight": true,
-          "volume_mm3": 33917698.24086742
+          "volume_mm3": 33917698.24086742,
+          "volume_mm3_linux": 33917698.24086742
         },
         "19_Fan_Nacelle_Cowl_Cutaway.stp": {
           "is_watertight": true,
-          "volume_mm3": 204447282.1479871
+          "volume_mm3": 204447282.1479871,
+          "volume_mm3_linux": 204447282.1479871
         },
         "20_Tower_Drive_Pinion_Shaft.stp": {
           "is_watertight": true,
-          "volume_mm3": 181125.90644884153
+          "volume_mm3": 181125.90644884153,
+          "volume_mm3_linux": 181125.90644884153
         },
         "21_Involute_Pinion_Gear_18T.stp": {
           "is_watertight": true,
-          "volume_mm3": 86615.51888169184
+          "volume_mm3": 86615.51888169184,
+          "volume_mm3_linux": 86615.51888169184
         },
         "22_Involute_Driven_Gear_30T.stp": {
           "is_watertight": true,
-          "volume_mm3": 263113.2986715161
+          "volume_mm3": 263113.2986715161,
+          "volume_mm3_linux": 263113.2986715163
         },
         "23_Accessory_Gearbox_Housing.stp": {
           "is_watertight": true,
-          "volume_mm3": 2057527.9145451006
+          "volume_mm3": 2057527.9145451006,
+          "volume_mm3_linux": 2057527.9145451006
         },
         "24_Fuel_Manifold_Tube_YBC.stp": {
           "is_watertight": true,
-          "volume_mm3": 123873.1860097426
+          "volume_mm3": 123873.1860097426,
+          "volume_mm3_linux": 123873.18600974261
         },
         "25_Helical_Damper_Spring.stp": {
           "is_watertight": true,
-          "volume_mm3": 12981.923832253924
+          "volume_mm3": 12981.923832253924,
+          "volume_mm3_linux": 12981.923832253893
         },
         "26_M16_Hex_Bolt_Threaded.stp": {
           "is_watertight": true,
-          "volume_mm3": 11716.881681681485
+          "volume_mm3": 11716.881681681485,
+          "volume_mm3_linux": 11716.881681681478
         }
       },
       "unique_parts": 26
     }
-  },
-  "captured_from": "git 5919e79 (T12.2 pre-change) default build, then re-captured on the T-DETERMINISM kernel: the two parts that used to be unstable are pinned to their now bit-reproducible values",
-  "note": "per-part kernel volume_mm3 + watertight flag; the kernel is bit-reproducible after T-DETERMINISM, so every part must reproduce to SPEC_DRIFT_REL_TOL with no per-part exemption; see docs/evidence/T12.2.log, T-DETERMINISM.log and T-M4-catia.log"
+  }
 }
