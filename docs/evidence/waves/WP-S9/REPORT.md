@@ -121,7 +121,7 @@ DFM 指向该步时 `status: unsupported`（reason 说明是构造工具体不�
   `aether-app`/`aether-lang` 套件全绿证明无回归（`gold_04` 仍断言到 `WARN_FILLET_DEGRADED`）。
 - **契约**：未触碰 `aether-contracts`、`docs/evidence/T15.0b_contract.md`、`tools/gate_s/**`；
   snapshot 结构体未加字段（角色只存在于 MCP 工作区状态，不进交付契约）。
-- **Gate-S**：未改 Gate-S 基线/用例（本 WP 未运行 gate_s，Lead 门禁负责）。
+- **Gate-S**：未改 `tools/gate_s/**`（红线）；按 §3 四件套提供候选用例草稿 `gate_s_cases_draft.json`（2 条：R40 健康审计、环槽工具体 DFM 拒绝），结构照 `tools/gate_s/cases/` 现有 schema（`kind: sequence` + `audit_issue_count`/`mcp_supported`），Lead 可原样并入 cases 后由 gate 跑；本 WP 未运行 gate_s。
 
 ## 5. 未解决 / 风险 / 需要 Lead 决策的点
 
