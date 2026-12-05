@@ -9,7 +9,11 @@
 //!    and the remaining rows still evaluate (one malformed configuration never aborts the batch).
 //!
 //! They are complemented by the range-expansion, unknown-name/empty-table and fresh-workspace
-//! tests below. All of them go through the product entry point
+//! tests below, plus a **non-box** oracle ([`design_table_non_box_boolean_config_matches_closed_form`]):
+//! a plain box's kernel volume coincides with its bbox product, so a bbox-derived implementation
+//! would satisfy a box-only criterion. The through-hole part's closed-form volume
+//! `w*60*50 - pi*10^2*50` differs from its bbox product by the whole hole volume, which pins the
+//! number to a real kernel measurement. All of them go through the product entry point
 //! (`aether_mcp::tools::dispatch_mcp_tool`) — never through a private kernel helper.
 
 use aether_mcp::tools::{dispatch_mcp_tool, McpWorkspaceState};
@@ -28,6 +32,17 @@ param h = 50.0mm;
 let plate = box(dx = w, dy = 80.0mm, dz = h);
 "#;
 
+/// Non-box model for the measurement-source oracle: a plate with a through bore. The hole is
+/// concentric-free (center [50,30,0]) and stays inside every table row (w in 80..120), so the
+/// closed-form volume is `w*60*50 - pi*10^2*50` for every configuration while the bbox product is
+/// `w*60*50` — a bbox self-computation would be wrong by exactly the hole volume.
+const HOLE_MODEL: &str = r#"
+@param(group = "Body", min = 50mm, max = 150mm)
+param w = 100.0mm;
+let plate = box(dx = w, dy = 60.0mm, dz = 50.0mm)
+    |> drill_hole(center = [50.0mm, 30.0mm, 0.0mm], diameter = 20.0mm, depth = 50.0mm);
+"#;
+
 fn sweep(args: Value) -> Value {
     let mut state = McpWorkspaceState::default();
     dispatch_mcp_tool(&mut state, TOOL, &args).expect("a valid sweep request must dispatch")
@@ -36,6 +51,11 @@ fn sweep(args: Value) -> Value {
 /// Closed-form volume of the BOX_MODEL box (mm^3).
 fn closed_form_volume(w: f64, h: f64) -> f64 {
     w * 80.0 * h
+}
+
+/// Closed-form volume of one HOLE_MODEL plate (mm^3): plate minus through bore.
+fn closed_form_hole_volume(w: f64) -> f64 {
+    w * 60.0 * 50.0 - std::f64::consts::PI * 10.0 * 10.0 * 50.0
 }
 
 #[test]
@@ -321,4 +341,91 @@ fn sweep_on_an_empty_workspace_is_an_honest_refusal() {
         "the refusal must carry an actionable hint: {}",
         result
     );
+}
+
+/// WP-I10 review ④-1: the box-only criterion above cannot distinguish "volume measured from the
+/// kernel" from "volume computed from the bounding box" — for a plain box the two are equal, and
+/// the reviewer's destructive experiment (replacing the reported volume with the bbox product)
+/// stayed green. This configuration removes that ambiguity: the design table drives a **through
+/// hole** part, whose closed-form volume `w*60*50 - pi*10^2*50` differs from the bbox product
+/// `w*60*50` by the whole hole volume (15707.963267948966 mm^3, ~7% of the smallest row). A
+/// bbox-derived or model-literal shortcut therefore fails this assertion by construction, while a
+/// real kernel measurement passes it.
+#[test]
+fn design_table_non_box_boolean_config_matches_closed_form() {
+    // Three widths, all inside the declared 50..150 mm bounds; the fixed hole (center x = 50mm,
+    // radius 10mm) stays inside every row (40..60 < [0, w] for w >= 80).
+    let table = json!([{"w": 80.0}, {"w": 100.0}, {"w": 120.0}]);
+    let result = sweep(json!({
+        "source_code": HOLE_MODEL,
+        "table": table,
+        "density_kg_m3": 7850.0,
+    }));
+
+    assert_eq!(result["supported"], true, "{}", result);
+    assert_eq!(result["status"], "ok");
+    assert_eq!(result["config_count"], 3);
+    assert_eq!(
+        result["ok_count"], 3,
+        "every hole configuration must evaluate: {result}"
+    );
+    assert_eq!(result["error_count"], 0);
+    assert_eq!(
+        result["distinct_volume_count"], 3,
+        "three widths -> three distinct hole volumes"
+    );
+
+    let configs = result["configs"].as_array().expect("configs");
+    assert_eq!(configs.len(), 3);
+    for (index, config) in configs.iter().enumerate() {
+        assert_eq!(config["ok"], true, "configuration {index} failed: {config}");
+        assert_eq!(
+            config["step_count"].as_u64(),
+            Some(2),
+            "box + drill_hole is a two-step pipeline"
+        );
+
+        let w = config["params"]["w"].as_f64().expect("w echo");
+        let hole_volume = std::f64::consts::PI * 10.0 * 10.0 * 50.0;
+        let expected = closed_form_hole_volume(w);
+        let volume = config["volume_mm3"].as_f64().expect("volume_mm3");
+        let rel_error = (volume - expected).abs() / expected;
+        assert!(
+            rel_error <= 1e-9,
+            "configuration {index} (w={w}): hole volume {volume} vs closed form {expected} \
+             (rel error {rel_error:e})"
+        );
+
+        // The measurement-source pin: the reported volume must differ from the bbox product by
+        // exactly the hole volume. A bbox self-computation, or any shortcut that ignores the
+        // boolean subtraction, lands on the bbox product and fails here.
+        let bbox_min = config["bbox_min_mm"].as_array().expect("bbox_min_mm");
+        let bbox_max = config["bbox_max_mm"].as_array().expect("bbox_max_mm");
+        let extents: Vec<f64> = (0..3)
+            .map(|axis| {
+                bbox_max[axis].as_f64().expect("bbox max component")
+                    - bbox_min[axis].as_f64().expect("bbox min component")
+            })
+            .collect();
+        let bbox_product = extents[0] * extents[1] * extents[2];
+        let plate_volume = w * 60.0 * 50.0;
+        assert!(
+            (bbox_product - plate_volume).abs() <= 1e-6,
+            "the bbox product of configuration {index} must be the full plate \
+             ({bbox_product} vs {plate_volume})"
+        );
+        assert!(
+            (bbox_product - volume - hole_volume).abs() <= 1e-6,
+            "configuration {index}: kernel volume {volume} must differ from the bbox product \
+             {bbox_product} by the hole volume {hole_volume} — a bbox-derived number cannot pass"
+        );
+
+        // Mass still follows the measured volume at the assigned density (WP-D1 channel).
+        let mass = config["mass_kg"].as_f64().expect("mass_kg");
+        let expected_mass = volume * 1e-9 * 7850.0;
+        assert!(
+            (mass - expected_mass).abs() / expected_mass <= 1e-12,
+            "configuration {index}: mass {mass} kg vs {expected_mass} kg"
+        );
+    }
 }

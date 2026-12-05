@@ -7,9 +7,13 @@
 //! [`aether_lang::evaluator::IncrementalDagEvaluator::evaluate_with_overrides`] — the "parameter
 //! override API" that this work package adds on top of the S08 validation path.
 //!
-//! Only a cheap per-configuration summary is returned (volume / bbox / centroid / mass / surface
-//! area). A sweep of N configurations must not ship N tessellations and N full snapshots over
-//! MCP, so `mesh_included` is explicitly `false` and the payload says so.
+//! Only the per-configuration **summary** is returned (volume / bbox / centroid / mass / surface
+//! area): a sweep of N configurations must not ship N tessellations and N full snapshots over
+//! MCP, so `mesh_included` is explicitly `false` and the payload says so. The summaries are cheap
+//! to *return*, not cheap to *compute*: every configuration is still fully evaluated, and the
+//! evaluator builds a complete constructive snapshot (including its tessellation) per row before
+//! the sweep discards everything except the summary. A sweep therefore costs one full evaluation
+//! per configuration — it is a summary-reporting path, not a metrics-only evaluation path.
 //!
 //! Honesty rules pinned by this module's tests:
 //!
@@ -764,7 +768,12 @@ pub fn dispatch_parameter_sweep(state: &mut McpWorkspaceState, name: &str, args:
         payload,
         Some(format!(
             "Design table ({encoding}): {config_count} configuration(s) — {ok_count} ok, {error_count} \
-             error(s). Each entry carries volume/bbox/centroid/mass only; no meshes were generated."
+             error(s). Each entry carries a volume/bbox/centroid/mass summary only; tessellation and \
+             constructive snapshots are not returned. Honesty note: every configuration is still \
+             fully evaluated — the evaluator builds a complete constructive snapshot (including its \
+             tessellation) per row and the sweep then discards everything except the summary, so a \
+             sweep costs one full evaluation per configuration. This is a summary-reporting path, \
+             not a metrics-only evaluation path."
         )),
     ))
 }
