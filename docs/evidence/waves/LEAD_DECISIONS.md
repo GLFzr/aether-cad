@@ -1,0 +1,45 @@
+# Phase 16 Lead 决策记录（可审计）
+
+> 每个"扩大 write scope / 改动既有期望值 / 接受降级"的裁决都在此留痕，供审查代理交叉核对。
+
+## D-001 WP-S5 扩范围（2026-12-06）
+批准 WP-S5 在以下范围外新增写权限（原 scope：exact_features.rs + evaluator.rs）：
+- `crates/aether-kernel/src/brep.rs`（仅 `extrude_polygon_brep` 顶点内缩 hunk）
+- `crates/aether-kernel/src/exact_boolean.rs`（仅 `extrude_polygon_exact` 顶点内缩 hunk）
+- `crates/aether-kernel/tests/auto_kernel.rs`（仅 1 条 occt-gated 既有测试期望值 `d=h·tanα/√2` → `d=h·tanα`；容差 1e-9 不放宽）
+依据：wp-s5 实测根因不在 exact_features.rs；两处副本同修是正确性要求；旧期望值断言的是缺陷值（旧体积 391724.83 与旧几何 rel 1e-15），改期望值是修复必然结果，非"改绿"。
+
+## D-002 WP-S3 扩范围 + 凸性口径（2026-12-06）
+- 批准新增 `crates/aether-kernel/src/exact_tessellator.rs`（仅按 `TopoOrientedCoEdge.orientation` 修正切向符号的 ~3 行）。
+- 确认口径：**孔口圆边是凸边**（材料楔角 90°/外二面角 270°），期望凸边数 = 12 箱棱 + 2 孔口圈 = **14**；审计 E45「孔口实为凹」结论判为错误，REPORT §2 必须给独立推导。
+- 要求：15 条边中的 1 条柱面缝边必须显式处理/断言，不许静默混入 convex 计数。
+
+## D-003 WP-S6 扩范围 + 补 S08（2026-12-06）
+- 批准新增 `crates/aether-mcp/src/tools.rs`（rollback 越界 `requested.min(last)` 夹取 → 显式错误；`server.rs:348-353` 既有断言该夹取的测试允许改期望值并写理由）、`crates/aether-kernel-occt/src/primitives.rs`（create_box 负 extent → Err）。
+- S08 补齐为判据：未知单位 Err、重名参数 Err、@param min/max 生效、非 ASCII 标识符 Err，各带 proven-red。
+- 更正 scope：`crates/aether-kernel/src/primitives.rs` 不存在；解析内核守卫落在 `tessellator.rs`、chamfer 落在 `healing.rs`（接受）。
+
+## D-004 WP0.4 文档裁决（2026-12-06）
+- README 原「导出可复现的 AP242 STEP」降调为「schema 未统一（OCCT=AP214）」：**接受**。理由：WP0.3 的 B 路线（真 AP242）未完成前，README 不得声称 AP242（诚实优先）；D01 条目即"schema 随句柄所有者分叉"。
+- README tagline「assembly/simulation toolkit」与 §2.3「不是装配设计」的冲突：**推迟到 WP-X2** 统一改写，WP0.4 已加"tagline 不构成能力承诺"注记。
+- README 自述数字（57/25 vs 75/7 等）：**归 WP-S13** 用 docs_consistency_gate 自动生成，禁止手改。
+
+## D-005 WP-S1 dxf 行为变更（2026-12-06）
+接受 `dxf 导出 200+0B → 501`（空载荷是错误，不是合法产物）；仓库内无测试/前端依赖空 dxf。
+
+## D-007 WP0.1 扩范围追认（2026-12-06）
+V3 §4.1 的 scope 列只写 `docs/evidence/T15.0b_contract.md`，但 WP0.1 的判据要求"每条款有对应测试名"，测试必须可执行。
+**追认**：允许在 `crates/aether-contracts/**` 新增契约的可执行形式（`src/contract_v3.rs` + `tests/contract_v3.rs`）与 lib.rs 导出；产品代码（kernel/lang/app）仍 0 改动（已由审查复核）。
+审查提出的低危缺陷（五条通道笔误、clause_to_test 不存在的测试名、Percent 未校验、内存 schema None 未强制）要求 wp01 在合并前修掉。
+
+## D-008 文档/契约包的 proven-red 豁免（2026-12-06）
+V3 §3 要求每个 WP 交 `proven_red.json`。对**纯文档/契约规格包**（WP0.1、WP0.4、WP-S13、WP-X2 一类）没有"修复前跑红"的可执行判据，允许以**对抗性变异证据**替代：把新增校验逻辑改坏 → 对应测试变红 → 按 sha256 还原 → 复绿（WP0.1 已交 mutation1/2 日志）。
+豁免必须写进该 WP 的 REPORT §3，且变异记录落盘可复核；**产品代码包不适用本豁免**。
+
+## D-009 Gate-S 用例补录节奏（2026-12-06）
+WP0.2 在基线时不存在，因此 W0/W1 期间的 WP（S1/S3/S5/S6/S10/D1）的"四件套第 4 件（Gate-S 用例）"由 **W1 收尾后的统一补录任务**完成（一个 agent 把各 WP 的判据映射成 `tools/gate_s/cases/w1_<WP>_*.json` 并跑 fast 核对 lie 不升）。补录任务必须：①每条用例挂 register_id；②`--fast` 四数记录；③新增用例若对修复前状态为 LIE，则它同时也是该 WP 的"产品级 proven-red"。
+
+## D-006 合并与基线纪律（2026-12-06）
+- **任何改产品代码的合并都必须在 Gate-S baseline（WP0.2）产出之后**，保证 baseline 是"修复前"状态，是本轮唯一有效对照起点。
+- 纯文档包（WP0.4 等）可先合并，但必须 `git diff --name-only` 证明只动文档。
+- 合并后立刻跑 `tools/lead_gate/gates.sh <wave>`；红则回滚该合并。

@@ -1,0 +1,283 @@
+   Compiling aether-app v0.1.0 (G:\newcad\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.57s
+     Running unittests src\lib.rs (target\debug\deps\aether_app-aa06803971ce893f.exe)
+chassis::watertight_regression::non_watertight_part_is_reported_as_error_not_warning: test
+chassis::watertight_regression::rear_upright_lh_boolean_chain_stays_watertight: test
+pose_export::tests::exported_step_transform_carries_solved_pose_not_raw_placement: test
+pose_export::tests::pose_euler_roundtrip_matches_step_writer_convention: test
+pose_export::tests::pose_export_rejects_mismatched_instance_lists: test
+server::tests::test_anchor_channel_delete_removes_one_and_404s_when_absent: test
+server::tests::test_anchor_channel_duplicate_id_returns_409_and_never_overwrites: test
+server::tests::test_anchor_channel_post_get_round_trip_feeds_the_mcp_tool: test
+server::tests::test_anchor_channel_rejects_malformed_bodies_with_400_and_appends_nothing: test
+server::tests::test_evaluate_include_mesh_false_strips_mesh_payload_but_keeps_metadata: test
+server::tests::test_fragmented_large_content_length_body_not_truncated: test
+server::tests::test_invalid_json_returns_400_and_cors_restricts_origins: test
+server::tests::test_snapshot_binary_endpoint_rejects_invalid_and_out_of_range_indices: test
+
+13 tests, 0 benchmarks
+     Running unittests src\main.rs (target\debug\deps\aether_app-f6e8fce32e33e333.exe)
+tests::non_watertight_build_fails_for_all_82_parts: test
+
+1 test, 0 benchmarks
+     Running tests\capability_boundary_eval.rs (target\debug\deps\capability_boundary_eval-ae1708aee0e49725.exe)
+run_capability_and_boundary_evaluation: test
+
+1 test, 0 benchmarks
+     Running tests\catia_volume_regression.rs (target\debug\deps\catia_volume_regression-4b72bc14723498ed.exe)
+catia_volume_baseline_gate: test
+fixture_totals_and_derived_gates_are_self_consistent: test
+
+2 tests, 0 benchmarks
+     Running tests\chassis_boundary_eval.rs (target\debug\deps\chassis_boundary_eval-4111b838f6bb3c30.exe)
+run_chassis_and_suspension_boundary_evaluation: test
+
+1 test, 0 benchmarks
+     Running tests\export_roundtrip_gate.rs (target\debug\deps\export_roundtrip_gate-54515d5129b45581.exe)
+a_faceted_export_is_rejected_unless_whitelisted: test
+every_feature_combination_roundtrips_within_1e_9: test
+the_gate_would_have_caught_the_un_shelled_export: test
+
+3 tests, 0 benchmarks
+     Running tests\golden_cad_benchmarks.rs (target\debug\deps\golden_cad_benchmarks-a2ebc66440b383be.exe)
+gold_01_aerospace_hydraulic_servo_valve_pipeline: test
+gold_02_class_a_gsd_g3_drone_wing_blending: test
+gold_03_zero_tnp_extreme_topology_survival: test
+gold_04_ai_spatial_mistake_and_self_healing_loop: test
+gold_05_headless_4view_vlm_sheet: test
+gold_06_bidirectional_ast_and_incremental_dag: test
+gold_07_spatial_anchor_selector_synthesis: test
+gold_08_step_dumb_solid_aag_decompile_and_recompile: test
+gold_09_kinematics_clash_and_dfm_audit: test
+gold_10_3d_git_volumetric_diff_and_zero_copy_binary_ipc: test
+
+10 tests, 0 benchmarks
+     Running tests\industrial_stp_export_verification.rs (target\debug\deps\industrial_stp_export_verification-d84b66d90cb655d3.exe)
+test_export_iso10303_step_ap242_with_exact_analytical_surfaces_and_pmi: test
+test_export_sheetmetal_flat_pattern_laser_dxf_and_iges_128: test
+
+2 tests, 0 benchmarks
+     Running tests\occt_capability_eval.rs (target\debug\deps\occt_capability_eval-df2600a685ba3190.exe)
+a_concave_fillet_adds_material_instead_of_silently_doing_nothing: test
+a_disjoint_union_is_reported_not_silently_truncated: test
+a_multi_shell_body_keeps_the_documented_watertight_false_negative: test
+a_shell_that_changes_nothing_is_an_error_not_a_success: test
+occt_bodies_carry_world_origin_inertia: test
+the_extracted_shell_is_what_the_step_file_contains: test
+the_fillet_is_a_true_rolling_ball_arc_not_a_two_facet_prism: test
+
+7 tests, 0 benchmarks
+     Running tests\occt_mcp_smoke.rs (target\debug\deps\occt_mcp_smoke-9424f22d2c6b21f9.exe)
+occt_mode_reports_analytic_only_export_channels_as_explicit_errors: test
+occt_workspace_routes_snapshot_and_step_export_through_the_autokernel: test
+
+2 tests, 0 benchmarks
+     Running tests\phase6_app_wiring_eval.rs (target\debug\deps\phase6_app_wiring_eval-8de2417f37fbe9f2.exe)
+chassis_sill_hole_count_and_radius_drive_exact_geometry: test
+chassis_spec_wheelbase_and_tracks_drive_wheel_end_placements: test
+exported_step_transform_proves_solver_pose_not_placement_seed: test
+fan_tip_clearance_sweep_is_positive_by_default_and_detects_oversized_blade: test
+front_jounce_clearance_sweep_is_non_vacuous_with_negative_control: test
+jounce_sweep_with_real_damper_body_obstacle_is_the_binding_clearance: test
+porsche_spec_threads_wheelbase_track_and_ride_height: test
+turbofan_spec_threads_fan_diameter_and_blade_count: test
+
+8 tests, 0 benchmarks
+     Running tests\spec_parameterization_eval.rs (target\debug\deps\spec_parameterization_eval-99ca82dff5d11917.exe)
+chassis_sill_sweeps_stay_watertight_with_monotone_volume: test
+chassis_spec_validation_rejects_invalid_and_accepts_boundary_values: test
+chassis_tower_and_crash_box_sweeps_stay_watertight_with_monotone_volume: test
+default_specs_derive_historical_constants_exactly: test
+default_specs_reproduce_the_recorded_baseline_assemblies: test
+porsche_spec_validation_rejects_invalid_and_accepts_boundary_values: test
+porsche_wheel_end_sweeps_stay_watertight_with_monotone_volume: test
+turbofan_module_sweeps_stay_watertight_with_monotone_volume: test
+turbofan_spec_validation_rejects_invalid_and_accepts_boundary_values: test
+
+9 tests, 0 benchmarks
+     Running unittests src\lib.rs (target\debug\deps\aether_kernel-8be86467c1c26958.exe)
+brep::tests::test_diagnose_open_edges_matches_manifold_counters: test
+brep::tests::test_exact_kernel_and_step_volume_consistency: test
+brep::tests::test_knuckle_carrier_union_and_shutline_split_are_watertight: test
+hlr_drafting::tests::test_export_section_cut_svg_slices_actual_non_rect_mesh_loops: test
+
+4 tests, 0 benchmarks
+     Running tests\analytic_shell.rs (target\debug\deps\analytic_shell-88cff27cfbac4f70.exe)
+analytic_shell_of_conical_frustum_has_constant_wall: test
+analytic_shell_of_hollow_tube_has_constant_wall: test
+analytic_shell_of_sphere_is_exactly_offset: test
+
+3 tests, 0 benchmarks
+     Running tests\auto_kernel.rs (target\debug\deps\auto_kernel-f64b67da39189a4b.exe)
+analytic_only_methods_fail_honestly_and_never_reach_occt: test
+auto_kernel_is_send_and_sync: test
+chamfer_does_not_fall_back_to_silent_clamping: test
+clean_box_goes_through_the_analytic_path_without_fallback: test
+draft_extrude_never_silently_loses_draft: test
+duplicate_union_returns_the_base_and_records_nothing: test
+export_snapshot_reports_the_real_volume_before_for_occt_handles: test
+fillet_falls_back_to_analytic_self_healing_when_occt_errors: test
+fillet_goes_to_occt_first: test
+handles_never_collide_across_backends: test
+mixed_handles_route_by_ownership: test
+read_step_returns_the_backend_that_actually_parsed_it: test
+shell_goes_to_occt_first_on_an_analytic_base: test
+the_bridge_preserves_volume_within_1e_9: test
+transforms_follow_the_occt_handle: test
+
+15 tests, 0 benchmarks
+     Running tests\boolean_determinism.rs (target\debug\deps\boolean_determinism-fd8c1d3afd1c1edb.exe)
+builds_in_fresh_processes_are_identical: test
+repeated_builds_in_one_process_are_identical: test
+
+2 tests, 0 benchmarks
+     Running tests\brep_ssi_suite.rs (target\debug\deps\brep_ssi_suite-cb938235f4d39e2b.exe)
+test_analytical_hlr_projection: test
+test_boolean_subtract_and_ghost_volume: test
+test_class_a_rolling_ball_fillet_and_zebra_continuity: test
+test_class_a_surfacing_and_exact_nurbs_step_assembly: test
+test_exact_boolean_step_ap242_cylinder_preservation_and_features: test
+test_exact_brep_euler_poincare_and_three_curve_consistency: test
+test_fillet_binary_search_self_healing: test
+test_gsd_sheet_wheel_arch_trim_hole_and_exact_thicken_step: test
+test_mechanical_involute_gear_helix_bolt_airfoil_tube_and_sector_revolve: test
+test_orthogonal_and_oblique_cylinder_ssi_4d_saddle_curve: test
+test_rigid_transform_planar_annular_exact_boolean_and_ybc_spring_upgrades: test
+test_thickened_sheet_ruled_side_wall_pcurves_are_parameter_consistent: test
+test_zero_tnp_under_topology_mutation: test
+
+13 tests, 0 benchmarks
+     Running tests\exact_boolean_multiaxis.rs (target\debug\deps\exact_boolean_multiaxis-fe90fcc805d22a20.exe)
+boolean_disjoint_shells_split_passes_euler_gate: test
+boolean_forged_link_all_steps_exact_and_manifold: test
+boolean_knuckle_union_and_tilted_boss_watertight_exact: test
+boolean_multi_band_rim_with_spoke_window_exact: test
+boolean_rack_clamp_and_reservoir_canister_coaxial_conical_exact: test
+boolean_t13b_fallback_gate_clears_exact_brep_with_reason: test
+plane_cone_section_is_exact_ellipse_with_zero_residual: test
+plane_cone_symmetry_both_argument_orders_agree: test
+plane_sphere_section_is_exact_circle: test
+plane_torus_section_is_bspline_with_stated_residual: test
+seed_discovery_finds_cross_bore_the_hardcoded_grid_misses: test
+seed_discovery_is_domain_aware_for_oblique_cylinders: test
+
+12 tests, 0 benchmarks
+     Running tests\sdf_surface_nets.rs (target\debug\deps\sdf_surface_nets-0225b94db3976dd3.exe)
+analytic_sdf_matches_mesh_sdf: test
+bvh_matches_brute_force: test
+surface_nets_beats_voxel_legacy: test
+surface_nets_enclosed_volume_is_positive_and_accurate: test
+surface_nets_mesh_is_closed_two_manifold: test
+surface_nets_normals_are_not_axis_aligned: test
+surface_nets_resolution_24_builds_in_reasonable_time: test
+surface_nets_sphere_envelope_fit: test
+surface_nets_vertex_attributes_are_geometric: test
+
+9 tests, 0 benchmarks
+     Running tests\shell_export_honesty.rs (target\debug\deps\shell_export_honesty-3596a02b569f6016.exe)
+shelled_solid_declares_no_parent_analytic_brep: test
+shelled_solid_exports_its_own_geometry_not_the_parent_block: test
+un_shelled_analytic_parts_still_export_real_analytic_brep: test
+
+3 tests, 0 benchmarks
+     Running tests\step_ap242_roundtrip.rs (target\debug\deps\step_ap242_roundtrip-993eeb000d6fd5db.exe)
+test_ap242_seam_curve_pcurve_roundtrip_strict_three_curve: test
+test_external_ap214_dollar_default_placement_and_comments_parsing: test
+test_faceted_brep_honest_export_and_roundtrip_on_fallback_solid: test
+test_iges_80_columns_and_3mf_stl_export: test
+test_step_ap242_export_and_lossless_parser_roundtrip: test
+
+5 tests, 0 benchmarks
+     Running unittests src\lib.rs (target\debug\deps\aether_kernel_occt-e35ef9ac9b7a317c.exe)
+features::tests::sealed_box_shell_with_thirty_mm_collapses: test
+features::tests::sealed_box_shell_with_two_mm_is_a_closed_hollow_body: test
+features::tests::semantic_selector_finds_the_80_mm_top_edge_and_true_features_add_a_face: test
+io::read_step_multi_solid::a_payload_with_two_solids_is_refused: test
+metrics::watertight_shell_cases::a_sealed_shell_reports_a_false_negative: test
+metrics::watertight_shell_cases::an_open_top_shell_is_watertight: test
+
+6 tests, 0 benchmarks
+     Running tests\boolean_step.rs (target\debug\deps\boolean_step-1b2d14d01f5c25b9.exe)
+disjoint_union_is_reported_not_silently_truncated: test
+duplicate_solid_union_is_an_error_not_a_panic: test
+externally_tangent_tool_leaves_volume_exactly: test
+intersect_gives_300: test
+read_step_refuses_a_payload_with_no_solid: test
+step_roundtrip_preserves_volume: test
+subtract_gives_700: test
+subtract_that_consumes_everything_is_an_error: test
+union_gives_1700: test
+
+9 tests, 0 benchmarks
+     Running tests\fatal_defects.rs (target\debug\deps\fatal_defects-06961f8981adba43.exe)
+chamfer_is_really_applied: test
+concave_fillet_adds_material_and_is_not_rejected: test
+empty_selector_is_an_error_not_a_silent_success: test
+fillet_is_a_true_arc: test
+fillet_r49_succeeds_and_r60_errors: test
+fillet_that_fits_the_material_is_still_accepted: test
+fillet_that_occt_accepts_but_produces_invalid_geometry_is_rejected: test
+inertia_is_about_world_origin_at_unit_density: test
+open_top_shell_feasibility_is_per_axis: test
+shell_is_inward_and_matches_the_analytic_volume: test
+shell_that_changes_nothing_is_rejected: test
+the_same_base_with_two_selectors_picks_different_edges: test
+
+12 tests, 0 benchmarks
+     Running tests\mesh_metadata.rs (target\debug\deps\mesh_metadata-e31a7be401bd90ed.exe)
+degenerate_edges_do_not_poison_edge_metadata: test
+export_snapshot_works_for_an_occt_solid: test
+face_and_edge_metadata_are_populated: test
+mesh_is_deterministic_on_the_same_solid: test
+mesh_maps_to_the_contract_with_default_tessellation: test
+tighter_angular_deflection_adds_vertices: test
+
+6 tests, 0 benchmarks
+     Running tests\primitives.rs (target\debug\deps\primitives-73ef123c0f0b922a.exe)
+box_volume_is_exact: test
+cylinder_volume_is_exact: test
+rotated_cylinder_is_placed_correctly: test
+
+3 tests, 0 benchmarks
+     Running tests\selector.rs (target\debug\deps\selector-d86543faadef5b12.exe)
+adjacent_to_faces_and_area_range_work: test
+and_or_not_compose_and_a_child_error_is_never_swallowed: test
+area_range_filters_faces_by_area_and_is_an_error_on_edges: test
+axis_extreme_takes_the_top_k_elements_along_the_axis: test
+concave_edges_of_an_l_shape_are_detected_and_filletable: test
+dense_ids_are_one_based_and_match_the_edge_index: test
+edge_convexity_classifies_a_box_as_twelve_convex_edges: test
+edge_convexity_composes_with_other_edge_predicates: test
+edge_parallel_on_a_circular_edge_is_an_error_not_false: test
+edge_parallel_selects_only_edges_running_along_the_axis: test
+from_feature_is_unsupported: test
+ids_are_stable_across_two_calls: test
+normal_parallel_on_a_curved_face_is_an_error_not_false: test
+normal_parallel_selects_only_faces_whose_plane_matches_the_direction: test
+predicates_on_the_wrong_domain_are_errors_not_empty_sets: test
+resolve_edges_rejects_an_empty_result: test
+resolve_edges_requires_an_edge_selector: test
+resolve_edges_returns_ids_for_one_top_edge: test
+seam_edges_are_smooth_not_an_error: test
+surface_kind_maps_the_analytic_surfaces_one_to_one: test
+the_handover_example_selects_two_edges_and_the_narrowed_one_selects_one: test
+vertex_domain_is_unsupported: test
+within_sphere_uses_the_representative_point_of_faces_and_edges: test
+
+23 tests, 0 benchmarks
+     Running tests\send_sync.rs (target\debug\deps\send_sync-9eda5cdb2e33606c.exe)
+handle_table_survives_a_thread_boundary: test
+occt_kernel_is_send_and_sync: test
+
+2 tests, 0 benchmarks
+     Running tests\watertight.rs (target\debug\deps\watertight-fb05a118155f0fa8.exe)
+a_closed_box_is_watertight: test
+the_watertight_proxy_documents_its_false_negative: test
+
+2 tests, 0 benchmarks
+   Doc-tests aether_app
+0 tests, 0 benchmarks
+   Doc-tests aether_kernel
+0 tests, 0 benchmarks
+   Doc-tests aether_kernel_occt
+0 tests, 0 benchmarks
