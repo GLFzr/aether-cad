@@ -1,21 +1,16 @@
-   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I5\crates\aether-kernel)
-   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-I5\crates\aether-lang)
-   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-I5\crates\aether-assembly)
-   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-I5\crates\aether-decompiler)
    Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-I5\crates\aether-app)
-   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-I5\crates\aether-mcp)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 37.34s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.05s
      Running tests\wp_i5_offline_ui.rs (G:/newcad/target/wt/WP-I5\debug\deps\wp_i5_offline_ui-aa3ec8f31e5ae32a.exe)
 
 running 8 tests
-test integrity_manifest_check_goes_red_on_tampered_entries ... ok
 test ui_handler_stays_out_of_the_api_namespace ... ok
+test integrity_manifest_check_goes_red_on_tampered_entries ... ok
 test packaged_ui_has_no_external_cdn_dependency ... ok
-test ui_is_served_from_embedded_bytes_only ... ok
 test committed_prebuilt_integrity_manifest_binds_the_embedded_bundle ... ok
+test ui_is_served_from_embedded_bytes_only ... ok
 test committed_dist_assets_match_the_build_time_fingerprints ... ok
 test asset_integrity_check_goes_red_on_a_corrupted_byte ... ok
 test packaged_app_runs_offline ... ok
 
-test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.58s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s
 

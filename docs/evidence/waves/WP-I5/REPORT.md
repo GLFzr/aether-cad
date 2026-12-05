@@ -1,6 +1,6 @@
 # WP-I5 — 前端交付 / 桌面壳（M19，档 3）执行报告
 
-- 分支：`task/WP-I5`（worktree `G:\newcad\.worktrees\WP-I5`）。历史：开发基线 `dca095a` → rebase `master@1db3c0a` → merge `master@7d0ed2d`（WP-S13 文档门禁）→ 审查整改（P1/P2/P3/P5/P7/P8）→ merge 最新 `master@7a47a95`（WP-S7 等，代码零冲突）并在合并树上重跑全部门禁
+- 分支：`task/WP-I5`（worktree `G:\newcad\.worktrees\WP-I5`）。历史：开发基线 `dca095a` → rebase `master@1db3c0a` → merge `master@7d0ed2d`（WP-S13 文档门禁）→ 审查整改（P1/P2/P3/P5/P7/P8）→ merge 最新 `master@73a61e8`（WP-S7 / WP-S10 round 5 等，代码零冲突）并在合并树上重跑全部门禁
 - 判据：`packaged_app_runs_offline` —— 不需要 Node/Vite/网络即可启动程序并在浏览器打开 Workbench UI
 - 结论：**绿灯**（独立审查结论"可信，0 阻塞"；审查整改后集成测试 **8/8** 通过；HTTP 级 `GET /` 200 + 标准检出字节；`env -i PATH=''` 下启动并渲染成功；破坏性复现 D3a 由"全绿"变为"构建失败"）
 - 修订：本版为 **审查整改版**（P1 EOL 固定、P2 完整性指纹+负控、P3 端口文案、P5 HEAD 语义、§4 行数订正），整改明细见 §6
@@ -177,7 +177,7 @@ exit code: 101   <-- 红（整改前：4/4 全绿）
 
 补充说明：`cargo test --workspace -- --list` 在最终合并树上得到 362 条测试名，是"241 条基线 + 后续各 WP
 已合入的测试 + 本 WP 新增 8 条 + sha256 单测 3 条"；本 WP 只新增测试文件，不修改任何既有测试源文件
-（见 §4 改动清单）。最终树 = 本分支 + merge 最新 `master@7a47a95`（WP-D1/I4/K6/W2b/S7 等，代码零冲突；
+（见 §4 改动清单）。最终树 = 本分支 + merge 最新 `master@73a61e8`（WP-D1/I4/K6/W2b/S7/S10-r5 等，代码零冲突；
 合并后重跑上表全部门禁）。
 
 ### 2.6 证据文件索引（`docs/evidence/waves/WP-I5/`）

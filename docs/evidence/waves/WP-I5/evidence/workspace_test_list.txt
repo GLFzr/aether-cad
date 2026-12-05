@@ -1,4 +1,4 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.33s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.41s
      Running unittests src\lib.rs (G:/newcad/target/wt/WP-I5\debug\deps\aether_app-efc32b49b21ffd73.exe)
 chassis::watertight_regression::non_watertight_part_is_reported_as_error_not_warning: test
 chassis::watertight_regression::rear_upright_lh_boolean_chain_stays_watertight: test
