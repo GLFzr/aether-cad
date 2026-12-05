@@ -13,7 +13,8 @@ use crate::brep::{
 };
 use crate::exact_boolean::{boolean_exact_brep, extrude_polygon_exact};
 use crate::exact_features::{
-    loft_sections_brep, mirror_brep_solid, revolve_profile_brep, sweep_profile_brep, translate_brep_solid,
+    loft_sections_brep, mirror_brep_solid, revolve_profile_brep, rotate_brep_solid, scale_brep_solid,
+    sweep_profile_brep, translate_brep_solid,
 };
 use crate::exact_tessellator::tessellate_exact_brep_to_solid;
 use crate::healing::{apply_chamfer_geometry, apply_fillet_with_self_healing_report, apply_shell_with_self_healing};
@@ -167,11 +168,56 @@ impl HybridGeometryKernel {
     }
 
     pub fn translate_solid(&self, base_handle: u64, delta: [f64; 3], feature_tag: &str) -> Result<u64, String> {
+        // WP-K6 (D-017 Q4 / action 4): a non-finite delta would propagate NaN into every vertex
+        // and still report success. Refuse it before the B-Rep is touched, matching the OCCT
+        // backend's `translate_solid` guard.
+        if !delta.iter().all(|c| c.is_finite()) {
+            return Err(format!(
+                "translate_solid: delta must be finite, got {delta:?}; a NaN/infinite translation \
+                 would produce NaN geometry while reporting success"
+            ));
+        }
         let t0 = Instant::now();
         let base = self.get_solid(base_handle)?;
         let moved = translate_brep_solid(&base.solid, delta, feature_tag);
         Ok(self.alloc_solid(StoredSolidState {
             solid: moved,
+            ghost: None,
+            volume_before_mm3: base.solid.volume_mm3,
+            execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
+            warning: None,
+        }))
+    }
+
+    /// Rotate about `axis` through the world origin by `angle_deg` degrees (contract v3.2, D11 #21).
+    ///
+    /// The rotation is a proper isometry: volume is preserved and the analytical B-Rep survives.
+    pub fn rotate_solid(
+        &self,
+        base_handle: u64,
+        axis: [f64; 3],
+        angle_deg: f64,
+        feature_tag: &str,
+    ) -> Result<u64, String> {
+        let t0 = Instant::now();
+        let base = self.get_solid(base_handle)?;
+        let rotated = rotate_brep_solid(&base.solid, axis, angle_deg, feature_tag)?;
+        Ok(self.alloc_solid(StoredSolidState {
+            solid: rotated,
+            ghost: None,
+            volume_before_mm3: base.solid.volume_mm3,
+            execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
+            warning: None,
+        }))
+    }
+
+    /// Uniformly scale about the world origin by `factor` (contract v3.2, D11 #22).
+    pub fn scale_solid(&self, base_handle: u64, factor: f64, feature_tag: &str) -> Result<u64, String> {
+        let t0 = Instant::now();
+        let base = self.get_solid(base_handle)?;
+        let scaled = scale_brep_solid(&base.solid, factor, feature_tag)?;
+        Ok(self.alloc_solid(StoredSolidState {
+            solid: scaled,
             ghost: None,
             volume_before_mm3: base.solid.volume_mm3,
             execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
@@ -385,6 +431,14 @@ impl GeometryKernelTrait for HybridGeometryKernel {
 
     fn translate_solid(&self, base_handle: u64, delta: [f64; 3], feature_tag: &str) -> Result<u64, String> {
         HybridGeometryKernel::translate_solid(self, base_handle, delta, feature_tag)
+    }
+
+    fn rotate_solid(&self, base_handle: u64, axis: [f64; 3], angle_deg: f64, feature_tag: &str) -> Result<u64, String> {
+        HybridGeometryKernel::rotate_solid(self, base_handle, axis, angle_deg, feature_tag)
+    }
+
+    fn scale_solid(&self, base_handle: u64, factor: f64, feature_tag: &str) -> Result<u64, String> {
+        HybridGeometryKernel::scale_solid(self, base_handle, factor, feature_tag)
     }
 
     fn apply_shell(

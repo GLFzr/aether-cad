@@ -355,6 +355,20 @@ impl GeometryKernelTrait for OcctKernel {
         primitives::translate_solid(self, base_handle, delta)
     }
 
+    fn rotate_solid(
+        &self,
+        base_handle: u64,
+        axis: [f64; 3],
+        angle_deg: f64,
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        primitives::rotate_solid(self, base_handle, axis, angle_deg)
+    }
+
+    fn scale_solid(&self, base_handle: u64, factor: f64, _feature_tag: &str) -> Result<u64, String> {
+        primitives::scale_solid(self, base_handle, factor)
+    }
+
     fn solid_metrics(&self, h: u64) -> Result<SolidMetricsContract, String> {
         metrics::solid_metrics(self, h)
     }
@@ -605,6 +619,20 @@ impl GeometryKernelTrait for OcctKernel {
     }
 
     fn translate_solid(&self, _base_handle: u64, _delta: [f64; 3], _feature_tag: &str) -> Result<u64, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn rotate_solid(
+        &self,
+        _base_handle: u64,
+        _axis: [f64; 3],
+        _angle_deg: f64,
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn scale_solid(&self, _base_handle: u64, _factor: f64, _feature_tag: &str) -> Result<u64, String> {
         Err(BUILT_WITHOUT_OCCT.into())
     }
 
