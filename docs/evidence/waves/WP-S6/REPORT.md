@@ -3,7 +3,8 @@
 - 分支 `task/WP-S6`，基线 `0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69`（master）
 - 修复提交：`b836ca1`（批次 1）+ `2454364`（批次 2，含扩范围四项）+ 夹具声明/台账提交（批次 3，仅 docs）+ 生成器去重提交（批次 4，仅 docs）+ 最终提交（批次 5：解析内核 `create_cylinder` 负 height 拒绝 + merge master `78b17e3` + 最终证据）
 - 最终提交（含审查整改）：`99e4aaa6ce6f3ce1d236a0f5a910d43404697cf4`
-- 合并：`8e695bb Merge branch 'master' into task/WP-S6`（master 已含 WP-S1/S3/S5/K3/gate-s；`ledger.jsonl` 冲突已解决为 **2 行 WP-S3 + 10 行 WP-S6 = 12 行**，append-only，无丢失）
+- 合并 1：`8e695bb Merge branch 'master' into task/WP-S6`（master `78b17e3`，含 WP-S1/S3/S5/K3/gate-s；`ledger.jsonl` 解决为 2 行 WP-S3 + 10 行 WP-S6 = 12 行）
+- 合并 2：`7216580 Merge branch 'master' into task/WP-S6`（master 其后前进到 `dca095a`，含 WP-S10；`ledger.jsonl` 再解决为 **2 行 WP-S3 + 3 行 WP-S10 + 10 行 WP-S6 = 15 行**，append-only，逐行 JSON 校验无丢失）
 - 环境：cargo 1.99.0、`-j 1`；target：`G:/newcad/target/wt/WP-S6`（lang/kernel/mcp）、`G:/newcad/target/wt/WP-S6-occt`（occt）
 - 证据：`docs/evidence/waves/WP-S6/`（`proven_red.json` + `raw/*.txt`）
 
@@ -52,7 +53,7 @@
 | 7 | `non_ascii_ident_is_error`（**诊断质量改进**：基线已拒绝非 ASCII，只报字节级 `Unexpected character`；不是行为修复） | 1 passed / 0 failed，Exit 0 | 同上，测试名替换 | 通过（性质已明示，非产品级行为判据） |
 | 8 | 扩范围：`rollback_out_of_range_is_error` | 1 passed / 0 failed，Exit 0 | `cargo test -j 1 -p aether-mcp rollback_out_of_range_is_error` | 通过 |
 | 9 | 扩范围：OCCT `negative_or_zero_box_extent_is_error` | 1 passed / 0 failed，Exit 0 | `cargo test -j 1 -p aether-kernel-occt --features occt negative_or_zero_box_extent_is_error -- --exact` | 通过 |
-| 10 | 三条测试命令全绿（merge master 后） | lang+kernel **77 passed/0 failed**；mcp **29 passed/0 failed**；occt **80 passed/0 failed**；全部 Exit 0 | 见下表 | 通过 |
+| 10 | 三条测试命令全绿（merge master 后） | lang+kernel **77 passed/0 failed**；mcp **31 passed/0 failed**；occt **80 passed/0 failed**；全部 Exit 0 | 见下表 | 通过 |
 | 11 | 所有判据都有 proven-red（基线 0f8e5cc） | 13 条用例在基线代码上红（Exit 101），见 §3 | 见 `proven_red.json` | 通过 |
 | 12 | 既有测试一个不少 | merge 前分支 72/29/64；merge master 增加 4 条 lang+kernel 与 16 条 occt 测试；本次再加 `negative_cylinder_height_is_error` → 77/29/80；0 failed；无删除/跳过/放宽 | 三条命令 | 通过 |
 | 13 | 4 个夹具改声明后默认构建求值成功（不再 Err） | 4/4 Ok（snapshots 9/55/30/42），且改前/改后几何逐位相同 | committed harness `harness/fixture_geometry_proof.rs`，日志 `raw/fixture_geometry_proof.txt`、复跑 `raw/harness_replay_declaration.txt` | 通过 |
@@ -63,7 +64,7 @@
 
 三条测试命令原文与计数（merge master 后）：
 - `cargo test -j 1 -p aether-lang -p aether-kernel` → 77 passed / 0 failed / Exit 0（`raw/full_suite_after_s08.txt`）
-- `cargo test -j 1 -p aether-mcp` → 29 passed / 0 failed / Exit 0（`raw/mcp_suite.txt`）
+- `cargo test -j 1 -p aether-mcp` → 31 passed / 0 failed / Exit 0（`raw/mcp_suite.txt`，含 master/WP-S10 新增 2 条）
 - `cargo test -j 1 -p aether-kernel-occt --features occt` → 80 passed / 0 failed / Exit 0（`raw/occt_suite.txt`）
 
 ## 3. proven-red
@@ -152,5 +153,5 @@
 5. **回归范围**：按裁决只跑三条命令（lang+kernel、mcp、occt）。`aether-app` 等其它 crate 未跑（不在规定命令内）：其测试若把参数改写越过显式 `@param` 界、或使用未知单位/重名参数，现在会 Err；静态扫描仓库内 `.aether` 夹具已无未知单位、无边界越界，原 4 个 composite 重名夹具已由生成器去重解决（仅 `p_inter_asm_simple.aether` 为无生成器的一次性产物，见 §5.2），app 侧风险主要在“参数拖拽越过声明的 min/max”这条新语义上，最终以 Lead 全量门禁为准。
 6. **解析内核 `create_cylinder` 负 height（审查 P2，已修 + 表述已改正）。** 解析后端**没有**“负 height=反向”的约定：修复前 `create_cylinder(10,-50,..)` 返回 `Ok` 且 signed volume 为负（`-15643.45`，静默错件）。现已按“与 `create_box` 一致”改为 `height ≤ 0 → Err`，新增判据测试 `negative_cylinder_height_is_error`（proven-red：基线 `Ok`+负体积）。OCCT 后端 `crates/aether-kernel-occt/src/primitives.rs` 的签名 height 语义保留（其文件注释声明该方向约定，负 height 得到正体积的反向实体）；因为 `AutoKernel::create_cylinder` 先在解析后端尝试、失败后回落 OCCT，所以负 height 在 AutoKernel 上最终会由 OCCT 返回**合法的反向实体**并记录回落——这是刻意的后端差异，不再是“analytic 静默负体积”。DSL 层（evaluator `positive_dimension`）仍先拒绝负 height。
 7. **性能备注**：`pattern_count_over_32_is_error` 内含一条 count=32 的合法路径（32 次布尔），单测约 10–13s；复合夹具几何证明 harness 全跑约 2 分钟；属既有内核性能。
-8. **合并状态（审查 P1 已解决）**：已 `git merge master`（`78b17e3`，含 WP-S1/S3/S5/K3/gate-s）；唯一冲突 `docs/evidence/baseline_changes/ledger.jsonl` 解决为 **12 行（2 WP-S3 + 10 WP-S6）**，逐行 JSON 校验、无丢失；合并后三条测试套件 77/29/80 全绿。`evaluator.rs` 与 WP-S5 的改动自动合并（不同分支区域），未动拔模/几何主流程。审查报告原件已随本 WP 提交到 `docs/evidence/waves/WP-S6/REVIEW.md`。
+8. **合并状态（审查 P1 已解决）**：已 `git merge master`（`78b17e3`，含 WP-S1/S3/S5/K3/gate-s）；唯一冲突 `docs/evidence/baseline_changes/ledger.jsonl` 解决为 **12 行（2 WP-S3 + 10 WP-S6）**，逐行 JSON 校验、无丢失；合并后三条测试套件 77/31/80 全绿。`evaluator.rs` 与 WP-S5 的改动自动合并（不同分支区域），未动拔模/几何主流程。审查报告原件已随本 WP 提交到 `docs/evidence/waves/WP-S6/REVIEW.md`。
 9. **审查 P3 其余项（不阻塞，未在本次改动内）**：误导性错误文本（`drill_hole(diameter=-10)` 报的是半径 `-5`；counterbore 同理）建议后续 UX 小修；`case_change_records/` 目录是仓内新目录，格式需 Lead/ Gate-S 确认接受（本 WP 已按“原内容/新内容/依据/影响面/证据”组织并提供 `generator_upgrade` 段）。
