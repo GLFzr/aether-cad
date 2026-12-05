@@ -1,5 +1,5 @@
    Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S3\crates\aether-kernel)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 30.52s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.44s
      Running tests\wp_s3_convexity.rs (G:/newcad/target/wt/WP-S3\debug\deps\wp_s3_convexity-b3ec98af0206e4e4.exe)
 
 running 2 tests

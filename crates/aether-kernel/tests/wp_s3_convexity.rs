@@ -52,9 +52,11 @@ use aether_kernel::tessellator::HybridGeometryKernel;
 /// Box: a rectangular prism has exactly 12 edges, and every one of them is convex (theta = 90 deg).
 const BOX_OUTER_EDGES: usize = 12;
 /// Bore: the top and bottom faces each meet the cylindrical wall in **one full circle**. In the
-/// exact B-Rep each circle is a single closed edge, so 2 loops = 2 edges. A rim is convex because
-/// its local material cross-section is one quadrant (see module docs): both rims are convex.
-const HOLE_RIM_EDGES: usize = 2 * 1;
+/// exact B-Rep each circle is a single closed edge. A rim is convex because its local material
+/// cross-section is one quadrant (see module docs): both rims are convex.
+const HOLE_RIM_LOOPS: usize = 2;
+const EDGES_PER_RIM_LOOP: usize = 1;
+const HOLE_RIM_EDGES: usize = HOLE_RIM_LOOPS * EDGES_PER_RIM_LOOP;
 /// Bore: the cylindrical face closes on itself along one seam edge (exterior dihedral 180 deg =>
 /// `SmoothTangent`), which is neither convex nor concave.
 const BORE_SEAM_EDGES: usize = 1;

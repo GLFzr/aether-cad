@@ -68,6 +68,8 @@ WP-S3 是「四件套」里的代码+测试+证明红+报告交付。本报告�
 | 7 | 既有测试一个不少 / 不删不 skip / 不放宽断言 / 不改容差 | `git diff` 只含本 WP 文件；无既有测试断言/容差被改 | 既有测试断言逻辑 0 改动、0 删除、0 `#[ignore]`、0 容差放宽；仅 2 个基线体积按 Lead 批准重采（见 §4.1 + 台账），其它 80/82 件逐位不变；新增测试文件 2 个 + 产品文件 2 个（1 个仅注释） | 通过 |
 | 8 | 工作区默认套件不回归 | `cargo test -j 1 --workspace` | `243 passed; 0 failed`（48 个 test binary）；基线 241 + 本 WP 新增 2（kernel box 测试 + occt crate 测试）= 243，逐一对上 | 通过 |
 | 9 | T12.2 基线套件（含 2 个重采体积）全绿 | `cargo test -j 1 -p aether-app --test spec_parameterization_eval` | `9 passed; 0 failed`（含 `default_specs_reproduce_the_recorded_baseline_assemblies`） | 通过 |
+| 10 | 格式 | `cargo fmt --all -- --check` | exit 0 | 通过 |
+| 11 | 静态（本 WP 触碰的两个 crate，含 occt 特性） | `cargo clippy -j 1 -p aether-kernel --all-targets --features occt -- -D warnings`；`cargo clippy -j 1 -p aether-kernel-occt --all-targets -- -D warnings` | 两个均 exit 0 | 通过 |
 
 **审计 E45 纠错（Lead 要求，独立推导，不依赖被修代码）**：审计 E45 表把 2 条孔口圆边标为「实为凹」，
 register A02 的 why 写「`box+hole` 的 `edges(convex)` 选中数 = 12」。这两处都不对，应为 **凸、14**。独立论证：
@@ -108,7 +110,10 @@ register A02 的 why 写「`box+hole` 的 `edges(convex)` 选中数 = 12」。�
 - **契约**：未触碰 `crates/aether-contracts`、`docs/evidence/T15.0b_contract.md`。
 - **未动**：`tools/gate_s/**`、`docs/evidence/waves/W0/**`、`crates/aether-kernel-occt/src/topology.rs`、
   `crates/aether-kernel-occt/src/selector.rs`（核过不需要改）。
-- 提交：`task/WP-S3` 分支，未提交 master。
+- 提交：`task/WP-S3` 分支，未提交 master。三个 commit（顺序：修复 → 基线重采/台账/报告/证据 → clippy 清理与
+  自检记录，最后一个是分支 HEAD）：`5015f1a`（修复本体 + 3 个新测试 + brep.rs 注释）、`c80d0ea`（2 个基线体积
+  重采 + 行为基线台账 + 本报告 + `raw/` 证据日志）、HEAD（口径常量 clippy 清理 + fmt/clippy 自检记录）。
+  合入前 Lead 可 `git diff 0f8e5cc..HEAD --stat` 核对改动面。
 
 ### 4.1 行为基线变更（Lead 批准的唯一「既有期望值」变更；台账见 `docs/evidence/baseline_changes/ledger.jsonl`）
 
