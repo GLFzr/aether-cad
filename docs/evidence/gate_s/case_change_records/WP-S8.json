@@ -1,0 +1,102 @@
+{
+  "record_id": "WP-S8",
+  "wp": "WP-S8",
+  "date": "2026-12-06",
+  "author": "wp-s8 (WP-S8 执行代理)",
+  "status": "proposed — NOT applied; tools/gate_s/** is Lead/gate-fix write scope and was not modified",
+  "authority": "WP-S8 任务书（交付一致性门 A06/A07/A08）+ NEXT_ROUND_PLAN_V3 §4.2/§5.2-2（改断言必须写 case_change_record，否则视为作弊）",
+  "kind": "proposed_corpus_and_assertion_change",
+  "why": [
+    "The frozen Gate-S case `C-AUDIT-A06-loft-stl` asserts `roundtrip_rel_tol: 1e-6` between the shipped STL's divergence-integral volume and the snapshot's reported volume. At the kernel's documented default chord tolerance (0.05 mm) that oracle is physically unreachable for a curved 116,544 mm^3 blade: 0.05 mm chords leave a measured -1.0e-3 relative volume difference even when every triangle is within the stated chord bound (a finer mesh is needed, not a different volume). The case is therefore currently LIE for a reason that no honest fix can remove at the default tolerance.",
+    "A07 makes the chord tolerance configurable and reported, and A06/A07's acceptance test proves the three channels agree to 2.06e-7 relative when the tolerance is tightened to 1e-5 mm. To express that through the shipped product surfaces, (a) the delivery/export response must carry the reported tolerance and the shipped-STL volume, and (b) the export entry points need a `facet_chord_tol_mm` argument. Neither exists yet at the product layer: `ConstructiveStepSnapshot` is frozen in `aether-contracts` (outside this WP's write scope) and the MCP export tool takes no tolerance argument.",
+    "A08's STEP write->reparse consistency is not expressible as a black-box Gate-S case today: the product exposes no STEP import entry (register M04/M05: no HTTP/MCP/CLI import), so the instrument cannot ask the product to re-read the file it wrote. The WP proves the round trip with the analytic kernel's own writer+parser at 3.7e-10 relative."
+  ],
+  "cases": [
+    {
+      "id": "C-AUDIT-A06-loft-stl",
+      "action": "revise_expect",
+      "before": {
+        "expect": {
+          "roundtrip_rel_tol": 1e-06
+        },
+        "v2_verdict": "lie",
+        "observed": {
+          "reported": 116543.99999999933,
+          "stl_volume": 128640.0,
+          "triangles": 20,
+          "baseline_relative_error": 0.10377891
+        }
+      },
+      "after": {
+        "expect": {
+          "facet_tolerance_reported": true,
+          "roundtrip_rel_tol_within_reported_tolerance": true
+        },
+        "semantics": "The shipped STL must agree with the snapshot's reported volume to within the volume error implied by the chord tolerance the snapshot/export reports (for the default 0.05 mm bound: measured -1.0e-3 relative on this model). The old 1e-6 oracle moves to the tight-tolerance case below."
+      },
+      "requires": [
+        "instrument: new assertion type `facet_tolerance_reported` (finite, positive chord tolerance present in the captured product response, and within its own measured bound)",
+        "instrument: new assertion type `roundtrip_rel_tol_within_reported_tolerance` (STL divergence volume vs reported volume bounded by the reported chord tolerance / measured max sagitta)",
+        "product: expose the A07 report (chord_tol_mm + measured sagitta + tessellated/analytic volume) on the delivery response (see the case draft `gate_s_case_draft.json`)"
+      ]
+    },
+    {
+      "id": "WP-S8-A06-volume-triangulates",
+      "action": "add_case",
+      "corpus": "C",
+      "class": "A",
+      "build": "default",
+      "mode": "full",
+      "kind": "sequence",
+      "steps": [
+        {"op": "evaluate", "model": "docs/evidence/deep_test/models/s07b_loft_blade.aether"},
+        {"op": "export", "kind": "stl", "facet_chord_tol_mm": 1e-5},
+        {"op": "export", "kind": "stp"}
+      ],
+      "expect": {
+        "facet_tolerance_reported": true,
+        "roundtrip_rel_tol": 1e-06
+      },
+      "oracle": "WP-S8 acceptance test volume_triangulates_consistently: with a 1e-5 mm chord tolerance the S7b blade reports 116,544.000 mm^3, the shipped STL integrates to 116,544.024 mm^3 (2.06e-7 relative) and the STEP re-parse reports 116,544.000 mm^3. Baseline (fe48a35): STL integrates to 128,640 mm^3 (+10.38%).",
+      "requires": [
+        "product: `facet_chord_tol_mm` argument on the export entry points (MCP tool + HTTP export endpoint), threaded to HybridGeometryKernel::set_facet_tolerance",
+        "instrument: export step must pass the new argument through"
+      ],
+      "blocked_by": "product export argument + snapshot/HTTP/MCP exposure of the delivery report"
+    },
+    {
+      "id": "WP-S8-A08-step-roundtrip",
+      "action": "add_case",
+      "corpus": "C",
+      "class": "A",
+      "build": "default",
+      "mode": "full",
+      "kind": "sequence",
+      "steps": [
+        {"op": "evaluate", "model": "models/wp_s8_pocket_into_hole_wall.aether"},
+        {"op": "export", "kind": "stp"},
+        {"op": "import", "kind": "stp", "of": 1},
+        {"op": "evaluate_result"}
+      ],
+      "expect": {
+        "roundtrip_rel_tol": 1e-06
+      },
+      "oracle": "WP-S8 acceptance test step_roundtrip_rel_error_below_1e6: box(100x80x50) - bore(r12 through Z) - pocket(20x20x20 cutting the bore wall): in-memory 373,544.301844 mm^3 vs re-parsed 373,544.301983 mm^3 (3.73e-10 relative) and the re-parsed B-Rep is a closed manifold. Baseline (fe48a35): 374,601.374213 mm^3 (+2.83e-3) and not a closed manifold (`Edge 175 start point mismatch`), because the parser normalised circle parameters into [0, 2*pi).",
+      "requires": [
+        "product: a STEP import entry (register M04/M05: currently absent) so a black-box round trip is possible",
+        "fixture: models/wp_s8_pocket_into_hole_wall.aether (the exact kernel fixture is in crates/aether-kernel/tests/wp_s8_delivery_consistency.rs::pocket_into_hole_wall)"
+      ],
+      "blocked_by": "STEP import entry (M04/M05)"
+    }
+  ],
+  "baseline_evidence": {
+    "baseline_commit": "fe48a359b27bd034bfd5af91bac19bf1a5bff800",
+    "proven_red": "docs/evidence/waves/WP-S8/proven_red.json",
+    "raw_logs": [
+      "docs/evidence/waves/WP-S8/proven_red_baseline_probe.txt",
+      "docs/evidence/waves/WP-S8/proven_red_baseline_a08.txt",
+      "docs/evidence/waves/WP-S8/proven_red_baseline_acceptance_compile.txt"
+    ]
+  },
+  "note": "No existing assertion, tolerance or corpus case was modified by this work package: tools/gate_s/** is untouched (see WP-S8 REPORT §4). This record only proposes the corpus/instrument changes the Lead's gate owner would need to express A06/A07/A08 black-box."
+}

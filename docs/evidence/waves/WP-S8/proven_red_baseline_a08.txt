@@ -1,0 +1,22 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S8-red\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.20s
+     Running tests\zz_probe_a08_baseline.rs (G:/newcad/target/wt/WP-S8-red\debug\deps\zz_probe_a08_baseline-04511473618ef706.exe)
+
+running 1 test
+test step_roundtrip_rel_error_below_1e6 ... validate_closed_manifold = Err("Edge 175 start point mismatch: dist=12.5400 > tol=0.0500")
+A08 baseline: in_memory=373544.301875 reimported=374601.374213 relative=2.829845e-3 watertight=false
+
+thread 'step_roundtrip_rel_error_below_1e6' (136408) panicked at crates\aether-kernel\tests\zz_probe_a08_baseline.rs:34:5:
+STEP write+reparse changed the volume: in memory 373544.301875 mm^3, re-parsed 374601.374213 mm^3, relative error 2.830e-3 > 1e-6 (register A08)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    step_roundtrip_rel_error_below_1e6
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+error: test failed, to rerun pass `-p aether-kernel --test zz_probe_a08_baseline`
+a08_exit=101

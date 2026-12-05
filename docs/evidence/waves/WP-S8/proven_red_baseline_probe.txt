@@ -1,0 +1,19 @@
+=== baseline commit: fe48a359b27bd034bfd5af91bac19bf1a5bff800 ===
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-S8-red\crates\aether-contracts)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-S8-red\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S8-red\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 57.67s
+     Running tests\zz_probe_s8_baseline.rs (G:/newcad/target/wt/WP-S8-red\debug\deps\zz_probe_s8_baseline-88df0dbac6af5ea2.exe)
+
+running 2 tests
+test probe_a06_channel_mismatch ... A06 baseline cylinder-r12: snapshot=22619.467105847 stl_divergence=22526.562503935 rel=-4.107285e-3 tris=156
+A07 baseline cylinder-r12: ring_points=40 max_chord_sagitta=0.036992 mm
+A06 baseline cylinder-r500: snapshot=15707963.267948965 stl_divergence=15643446.767768420 rel=-4.107248e-3 tris=156
+A07 baseline cylinder-r500: ring_points=40 max_chord_sagitta=1.541333 mm
+ok
+test probe_a06_loft_mismatch ... A06 baseline loft-blade: snapshot=116543.999999999 stl_divergence=128640.000000000 rel=+1.037891e-1 tris=20
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+probe_exit=0

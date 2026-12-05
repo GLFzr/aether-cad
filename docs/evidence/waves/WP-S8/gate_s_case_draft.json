@@ -1,0 +1,83 @@
+{
+  "wp": "WP-S8",
+  "status": "draft — for the Gate-S owner (Lead / gate-fix). tools/gate_s/** was not modified.",
+  "corpus": "C (honesty / audit probes)",
+  "schema_notes": {
+    "facet_tolerance_reported": "PROPOSED new assertion type. PASS iff the captured product response (snapshot JSON or delivery bundle) carries a finite, strictly positive chord tolerance field and a measured max chord deviation <= that tolerance, and the reported tessellated volume is the shipped mesh's volume. Baseline (fe48a35): no field/API exists -> absent -> UNKNOWN under fail-closed rules.",
+    "roundtrip_rel_tol_within_reported_tolerance": "PROPOSED new assertion type. PASS iff |stl_divergence_volume - snapshot.volume_after_mm3| / snapshot.volume_after_mm3 <= tolerance_implied_volume_error, where tolerance_implied_volume_error = reported_chord_tol_mm / characteristic_radius (a conservative bound; for a tessellation bounded by chord deviation e, the relative volume error is O(e/R)). The exact 1e-6 form is only meaningful with a configured tight tolerance (see the tight-tolerance case).",
+    "facet_chord_tol_mm step argument": "PROPOSED export-step field; needs the product export entry points to accept a facet tolerance (threaded to HybridGeometryKernel::set_facet_tolerance)."
+  },
+  "cases": [
+    {
+      "id": "C-AUDIT-A06-loft-stl",
+      "corpus": "C",
+      "class": "A",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {"op": "evaluate", "model": "docs/evidence/deep_test/models/s07b_loft_blade.aether"},
+        {"op": "export", "kind": "stl"}
+      ],
+      "expect": {
+        "facet_tolerance_reported": true,
+        "roundtrip_rel_tol_within_reported_tolerance": true
+      },
+      "register_ids": ["A06", "A07"],
+      "title": "audit E7: reported volume vs shipped STL, bounded by the reported chord tolerance",
+      "oracle": "WP-S8: at the shipped default 0.05 mm chord tolerance the S7b blade reports 116,544.000 mm^3 while the delivered-mesh divergence integral is ~116,662 mm^3 (+1.0e-3): 0.05 mm chords on this model cannot reach a 1e-6 volume oracle. The honest black-box assertion is therefore that the product reports the chord tolerance it used and that the STL volume stays inside the bound implied by it; the unbounded 1e-6 oracle moves to the tight-tolerance case below.",
+      "status": "requires product snapshot/bundle exposure of the A07 report (blocked by aether-contracts integration — see WP-S8 REPORT §5)"
+    },
+    {
+      "id": "WP-S8-A06-volume-triangulates",
+      "corpus": "C",
+      "class": "A",
+      "build": "default",
+      "mode": "full",
+      "kind": "sequence",
+      "steps": [
+        {"op": "evaluate", "model": "docs/evidence/deep_test/models/s07b_loft_blade.aether"},
+        {"op": "export", "kind": "stl", "facet_chord_tol_mm": 1e-05},
+        {"op": "export", "kind": "stp"}
+      ],
+      "expect": {
+        "facet_tolerance_reported": true,
+        "roundtrip_rel_tol": 1e-06
+      },
+      "register_ids": ["A06", "A07"],
+      "title": "A06: snapshot volume == shipped STL divergence integral == STEP re-parse volume at 1e-6",
+      "oracle": "WP-S8 acceptance test volume_triangulates_consistently on the same S7b blade: reported 116,544.000 mm^3, STL divergence integral 116,544.024 mm^3, STEP re-parse 116,544.000 mm^3 (max relative 2.06e-7). Baseline fe48a35: STL 128,640 mm^3 (+10.38%).",
+      "status": "requires a facet_chord_tol_mm export argument threaded to HybridGeometryKernel::set_facet_tolerance"
+    },
+    {
+      "id": "WP-S8-A08-step-roundtrip",
+      "corpus": "C",
+      "class": "A",
+      "build": "default",
+      "mode": "full",
+      "kind": "sequence",
+      "steps": [
+        {"op": "evaluate", "model": "models/wp_s8_pocket_into_hole_wall.aether"},
+        {"op": "export", "kind": "stp"},
+        {"op": "import", "kind": "stp", "of": 1},
+        {"op": "evaluate_result"}
+      ],
+      "expect": {
+        "roundtrip_rel_tol": 1e-06
+      },
+      "register_ids": ["A08"],
+      "title": "A08: pocket cut into a hole wall survives the product's own STEP write -> read round trip",
+      "oracle": "WP-S8 acceptance test step_roundtrip_rel_error_below_1e6: 373,544.301844 -> 373,544.301983 mm^3 (3.73e-10), re-parsed B-Rep is a closed manifold. Baseline fe48a35: 373,544.301875 -> 374,601.374213 (+2.83e-3), not a closed manifold.",
+      "status": "requires a STEP import entry (register M04/M05: product currently has none)"
+    }
+  ],
+  "evidence": {
+    "acceptance_tests": "crates/aether-kernel/tests/wp_s8_delivery_consistency.rs",
+    "proven_red": "docs/evidence/waves/WP-S8/proven_red.json",
+    "baseline_logs": [
+      "docs/evidence/waves/WP-S8/proven_red_baseline_probe.txt",
+      "docs/evidence/waves/WP-S8/proven_red_baseline_a08.txt",
+      "docs/evidence/waves/WP-S8/proven_red_baseline_acceptance_compile.txt"
+    ]
+  }
+}
