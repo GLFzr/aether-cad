@@ -27,12 +27,15 @@
 |---|---|---|
 | 1 | `cargo fmt --all -- --check` | ✅ EXIT=0 |
 | 2 | `cargo clippy -j 2 --workspace --all-targets -- -D warnings` | ✅ EXIT=0（0 warning） |
-| 3 | `cargo test -j 1 --workspace`（默认 = 解析后端） | ✅ **240 passed / 0 failed**（46 套件） |
-| 4 | `cargo test -j 1 -p aether-app -p aether-kernel -p aether-kernel-occt --features occt` | ✅ **186 passed / 0 failed**（32 套件） |
-| 5 | `cargo test -j 1 -p aether-mcp --features occt` | ✅ **25 passed / 0 failed** |
-| 6 | 既有 178 按**测试名**核对 | ✅ baseline 178 个名字在当前集合里 **missing = 0**，新增恰好 **62** |
-| 7 | 82 件三总装重建 | ✅ 三个 **exit 0**；`FACETED_BREP` 仍 **7/82**（chassis 2 + turbofan 3 + porsche 2） |
-| 8 | 默认构建不拉 OCCT | ✅ `cargo tree -p aether-app` 里 `cadrum` = **0**；`--features occt` = 1 |
+| 3 | `cargo clippy ... --features occt -- -D warnings`（4 个相关 crate） | ✅ EXIT=0 |
+| 4 | `cargo test -j 1 --workspace`（默认 = 解析后端） | ✅ **240 passed / 0 failed**（46 套件） |
+| 5 | `cargo test -j 1 -p aether-app -p aether-kernel -p aether-kernel-occt --features occt` | ✅ **187 passed / 0 failed**（32 套件） |
+| 6 | `cargo test -j 1 -p aether-mcp --features occt` | ✅ **25 passed / 0 failed** |
+| 7 | 既有 178 按**测试名**核对 | ✅ baseline 178 个名字在当前集合里 **missing = 0**，新增恰好 **62** |
+| 8 | 82 件三总装重建 | ✅ 三个 **exit 0**；`FACETED_BREP` 仍 **7/82**（chassis 2 + turbofan 3 + porsche 2） |
+| 9 | 默认构建不拉 OCCT | ✅ `cargo tree -p aether-app` 里 `cadrum` = **0**；`--features occt` = 1 |
+
+证据：`docs/evidence/T11_final_gates.log`（最终树、确定性重跑）。
 
 `catia_volume_regression::catia_volume_baseline_gate`（断言 `EXPECTED_EXACT_PARTS=75` / `EXPECTED_FACETED_PARTS=7` / `75+7=82`）在门禁 3 中通过。
 
@@ -121,11 +124,11 @@ STEP 导出改走 `kernel.write_step`。
 
 | # | 限制 | 后果 | 状态 |
 |---|---|---|---|
-| **C** | STEP 桥引入**缝边**（1 邻面边）；契约 D7.5 要求"非恰好两面相邻 → `Err`"，导致 `EdgeConvexity` 让**整条选择器**失败 | **带孔/带圆柱面的桥接体上，DSL 默认圆角选择器会回退解析后端 → 用户拿到折面圆角**（有 `FallbackRecord`，非静默）。所以**不能声称"所有 DSL 圆角已是真圆弧"** | 登记；修法需改契约 D7.5 语义 |
-| **A** | `"changed nothing"` 不变量在**桥接体**上不触发 | 开顶盒 `t=-40` 在桥接产品路径返回 `Ok` 349629.63（直建体才是 `Err`） | 登记未修 |
-| **P1** | `AutoKernel` 不暴露解析句柄只读访问器（D10 要求句柄表私有） | OCCT 模式下 5 项解析专属能力（精确剖面/G0–G2/曲率/SDF/IGES+HLR）显式 `tool_unsupported`；3 条 mcp 测试按 `cfg` 门停 | 登记；修法要加 `AutoKernel` 只读诊断接口 |
+| ~~**C**~~ | ~~STEP 桥引入**缝边**（1 邻面边）；契约 D7.5 要求"非恰好两面相邻 → `Err`"，导致 `EdgeConvexity` 让**整条选择器**失败~~ | ~~带孔/带圆柱面的桥接体上，DSL 默认圆角选择器回退解析 → 折面圆角~~ | ✅ **已修**（勘误 #7）：1 邻面边分类为 `SmoothTangent`，与解析后端 `brep.rs:829` 及本 crate `edge_metadata` 的既有语义一致。修后 `capability_boundary_eval` 的 live 管线（`extrude→drill→fillet→chamfer`）在 `--features occt` 下通过，该文件的 `cfg` 门停已撤销 |
+| ~~**A**~~ | ~~`"changed nothing"` 不变量在桥接体上不触发~~ | ~~开顶盒 `t=-40` 在桥接产品路径返回 `Ok` 349629.63~~ | ✅ **已修**：`apply_shell` 增加几何前条件「向内抽壳需 `2·|t| <` 最小尺寸」，在 no-op 守卫之后判定（不改变直建盒的既有诊断），违反即 `Err("apply_shell: impossible thickness: …")`；`AutoKernel` 对该前缀不回退解析（避免用解析后端更误导的文案掩盖真因） |
+| **P1** | `AutoKernel` 不暴露解析句柄只读访问器（D10 要求句柄表私有） | OCCT 模式下 5 项解析专属能力（精确剖面/G0–G2/曲率/SDF/IGES+HLR）显式 `tool_unsupported`；3 条 mcp 测试按 `cfg` 门停 | 登记；修法要加 `AutoKernel` 只读诊断接口（属 T5 写域 + 契约变更），留待后续 |
 | **D** | OCCT 倒角对桥接阀体 4 条底边 `d=1/0.5` 拒绝 | `Err`（D15.4 禁止静默夹紧，行为正确） | OCCT 几何限制 |
-| **CI** | 未实跑 | ubuntu 上 cadrum 预编译能否编译/链接/测试未知 | 如实声明；Linux 资产本身已实测可下载 |
+| **CI** | 未实跑 | ubuntu 上 cadrum 预编译能否编译/链接/测试未知 | 如实声明；Linux 资产本身已实测可下载且 sha256 与 release 一致 |
 | 内存 | 桥接中间 OCCT 句柄不回收 | 每次解析 base 上的 OCCT-first 特征泄漏 1 个不可达 `cadrum::Solid` | 需 kernel-occt 的 delete/GC API |
 | 测试 | `apply_shell` 的 OCCT→解析回退分支无测试 | 无稳定公开夹具 | 如实声明 |
 

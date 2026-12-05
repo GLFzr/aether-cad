@@ -1,19 +1,56 @@
-########## T11 FINAL GATE @ e9aab1c + concave-fillet fix ##########
+########## T11 FINAL GATE — Phase 15A delivery tree ##########
 
-注：本文件由 Lead 在**最终交付树**上确定性重跑（每条 cargo 输出重定向到文件后再汇总，避免 `tee | tail` 提前关管道造成的 SIGPIPE 截断——首版 T11_final_gates.log 曾因此把 occt 套件误记成 14 套件/65 passed，实际 32 套件/186 passed）。
+执行者：Lead（未派发 subagent）
+环境：Windows · Rust 1.99.0 · `-j 1`（clippy `-j 2`）· `OCCT_ROOT` 预置（472 MB 预编译 OCCT 8.0.1）
+target：`G:/newcad/target/t11-final`（私有、无并发；共享 target 实测会串产物）
+方式：每条 cargo 先重定向到文件再汇总（避免 `tee | tail` 提前关管道造成的 SIGPIPE 截断）
 
-########## T11 FINAL GATE (deterministic) ##########
+## 结论
+
 FMT_EXIT=0
-CLIPPY_EXIT=0
+CLIPPY_DEFAULT_EXIT=0
+CLIPPY_OCCT_EXIT=0
 DEFAULT_EXIT=0
 OCCT_EXIT=0
 MCP_EXIT=0
 
-=== 汇总 ===
-默认 workspace: 46 套件 / passed=240 failed=0
-occt (app+kernel+kernel-occt): 32 套件 / passed=186 failed=0
-occt (mcp): 2 套件 / passed=25 failed=0
+## 套件与计数
 
-=== 相对 T11.log 的增量 ===
-默认 239 → **240**（+1：新增凹圆角回归测试 concave_fillet_adds_material_and_is_not_rejected）
-occt 185 → **186**（同上 +1）；mcp 25 不变
+| 命令 | 套件 | passed | failed |
+|---|---|---|---|
+| `cargo test -j 1 --workspace` | 46 | **240** | **0** |
+| `cargo test -j 1 -p aether-app -p aether-kernel -p aether-kernel-occt --features occt` | 32 | **187** | **0** |
+| `cargo test -j 1 -p aether-mcp --features occt` | 2 | **25** | **0** |
+
+`grep -h FAILED` 三段日志 → 空。
+
+## 既有 178 按测试名核对
+
+```text
+current_named = 240
+baseline_named = 178
+baseline 名字在 current 中缺失 = 0      ← 既有 178 一个不少
+current 多出的名字 = 62                 ← 新增（aether-kernel-occt 62 条）
+```
+
+## 相对上一轮的增量
+
+- 默认：240（上一轮 239/240，取决于是否已并入凹圆角回归测试）→ **240**
+- occt：186 → **187**（`capability_boundary_eval` 的 live 管线在 OCCT 模式下恢复通过，撤销了该文件的 `cfg` 门停）
+- mcp occt：25 → **25**
+
+## 本轮修复（Phase 15A 计划内遗留项）
+
+1. **勘误 #7 / 缺陷 C**：1 邻面边（缝边/边界边）不再让 `EdgeConvexity` 整查询 `Err`，改为按解析后端
+   既有语义分类为 `SmoothTangent`。修后带孔件的 DSL 默认圆角选择器可在 OCCT 上求值，
+   `capability_boundary_eval` 的 `extrude→drill→fillet→chamfer` 管线在 `--features occt` 下通过。
+2. **缺陷 A**：`apply_shell` 增加几何前条件「向内抽壳需 `2·|t| <` 最小尺寸」（在 no-op 守卫之后判定，
+   保留直建盒的 "changed nothing" 诊断）；`AutoKernel` 对 `apply_shell: impossible thickness:` 前缀
+   不回退解析，避免用解析后端更误导的文案掩盖真因。
+3. **T3b 阻断项**：`fillet/chamfer` 的体积不变量改为**仅当所选边全为凸边**时启用
+   （凹圆角合法增加材料），补回归护栏 `concave_fillet_adds_material_and_is_not_rejected`。
+4. **CI**：`.github/workflows/ci.yml` 的 OCCT 下载步骤增加 sha256 校验（`OCCT_ASSET_SHA256`，
+   值为实测的 Linux asset 摘要 `93ab1605…e406`；镜像换字节时置空并显式告警）。
+   YAML 用 PyYAML 解析通过、20 个 `run` 块 `bash -n` 全过、0 tab。
+5. **mcp 门停收窄**（T6.5 审查意见）：`aether-mcp/src/server.rs` 由整模块门停改为逐函数门停
+   （只门 3 个解析专属断言），OCCT 模式下 mcp 从 21 → **25** 条测试在跑。

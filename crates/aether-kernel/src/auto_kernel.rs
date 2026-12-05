@@ -718,6 +718,17 @@ impl GeometryKernelTrait for AutoKernel {
                 match self.occt.apply_shell(bridged, open_faces, thickness_mm, feature_tag) {
                     Ok(result) => Ok(self.alloc(BackendRef::Occt(result), base_volume)),
                     Err(occt_error) => {
+                        // A *deterministic geometry precondition* is not a backend limitation: if
+                        // the request itself is impossible (e.g. an inward shell thicker than half
+                        // the body), the analytic backend cannot satisfy it either — it only
+                        // answers with a more misleading message ("thickness must be > 0.05 mm" for
+                        // a request that is too *large*). OCCT reports exactly that case with a
+                        // stable `apply_shell: impossible thickness: ` prefix, so surface it
+                        // directly instead of degrading. A plain "changed nothing" answer is a
+                        // different diagnosis and still falls back (contract D16 #13).
+                        if occt_error.starts_with("apply_shell: impossible thickness: ") {
+                            return Err(occt_error);
+                        }
                         // Contract D16 #13: record the degradation before trying the analytic
                         // shell; an unchanged analytic result is an error, never `Ok(base)`.
                         self.record(

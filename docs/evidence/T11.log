@@ -11,18 +11,18 @@
 | # | 门禁 | 命令 | 结果 |
 |---|---|---|---|
 | 1 | 格式 | `cargo fmt --all -- --check` | ✅ **EXIT=0** |
-| 2 | 静态检查 | `cargo clippy -j 2 --workspace --all-targets -- -D warnings` | ✅ **EXIT=0**（0 warning） |
-| 3 | 默认构建（解析后端） | `cargo test -j 1 --workspace` | ✅ **240 passed / 0 failed**（46 套件） |
-| 4 | OCCT 路径 | `cargo test -j 1 -p aether-app -p aether-kernel -p aether-kernel-occt --features occt` | ✅ **186 passed / 0 failed**（32 套件） |
-| 5 | OCCT 路径（mcp） | `cargo test -j 1 -p aether-mcp --features occt` | ✅ **25 passed / 0 failed** |
-| 6 | 既有 178 按**测试名**核对 | 见 §3 | ✅ **missing = 0，新增 62** |
-| 7 | 82 件三总装重建 | 见 §4 | ✅ 三个 **exit 0**；`FACETED_BREP` 仍 **7/82** |
+| 2 | 静态检查（默认） | `cargo clippy -j 2 --workspace --all-targets -- -D warnings` | ✅ **EXIT=0**（0 warning） |
+| 3 | 静态检查（OCCT） | `cargo clippy -j 2 -p aether-app -p aether-mcp -p aether-kernel -p aether-kernel-occt --all-targets --features occt -- -D warnings` | ✅ **EXIT=0** |
+| 4 | 默认构建（解析后端） | `cargo test -j 1 --workspace` | ✅ **240 passed / 0 failed**（46 套件） |
+| 5 | OCCT 路径 | `cargo test -j 1 -p aether-app -p aether-kernel -p aether-kernel-occt --features occt` | ✅ **187 passed / 0 failed**（32 套件） |
+| 6 | OCCT 路径（mcp） | `cargo test -j 1 -p aether-mcp --features occt` | ✅ **25 passed / 0 failed** |
+| 7 | 既有 178 按**测试名**核对 | 见 §3 | ✅ **missing = 0，新增 62** |
+| 8 | 82 件三总装重建 | 见 §4 | ✅ 三个 **exit 0**；`FACETED_BREP` 仍 **7/82** |
 
-> **最终数字口径**：本文件初版在 `f8499cd` 上是 239 / 185 / 25。T3b 之后 Lead 又做了一次修复
-> （凹圆角被「体积不得增大」不变量误杀 → 改为仅在**所选边全为凸边**时启用该不变量，见 §9），
-> 并补了 1 条回归测试 `concave_fillet_adds_material_and_is_not_rejected`，故最终树为
-> **240 / 186 / 25**。最终树上的确定性重跑见 `docs/evidence/T11_final_gates.log`
-> （每条 cargo 输出先重定向到文件再汇总，避免 `tee | tail` 提前关管道造成 SIGPIPE 截断）。
+> **最终数字口径**：本文件初版在 `f8499cd` 上是 239 / 185 / 25。之后又做了三处计划内收尾
+> （见 §9），最终树为 **240 / 187 / 25**。最终树上的确定性重跑见
+> `docs/evidence/T11_final_gates.log`（每条 cargo 输出先重定向到文件再汇总，避免
+> `tee | tail` 提前关管道造成 SIGPIPE 截断）。
 
 ## 1. gate 1–2：fmt 与 clippy
 

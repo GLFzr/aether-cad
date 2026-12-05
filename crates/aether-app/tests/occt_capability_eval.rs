@@ -579,28 +579,25 @@ fn a_shell_that_changes_nothing_is_an_error_not_a_success() {
         }
     }
 
-    // Recorded defect, deliberately not asserted as expected behaviour: the plan's original control
-    // was `t = -40` (exactly half of the 80 mm width). On a directly created OCCT box the kernel
-    // turns OCCT's untouched-input result into `Err("changed nothing")`
-    // (`aether-kernel-occt/tests/fatal_defects.rs`), but through `AutoKernel`'s STEP bridge the
-    // bridged body makes OCCT return a *changed* body instead, so that invariant never fires.
-    // Measured through the product path: `Ok` with 349_629.629629630 mm^3. This is a real
-    // `aether-kernel-occt`/bridge defect recorded in `docs/evidence/T6.5.log` §5; asserting it
-    // here would pin the bug, and asserting the contract instead would leave the suite red.
-    let degraded = kernel.apply_shell(base, &top_face_selector(), -40.0, "shell-minus-40");
-    match degraded {
-        Ok(handle) => {
-            let volume = kernel.solid_metrics(handle).map(|metrics| metrics.volume_mm3);
-            println!(
-                "[T6.5] row 4 RECORDED DEFECT: t=-40 through the bridging product path returned Ok \
-                 with volume {volume:?}; the direct OCCT kernel reports Err(\"changed nothing\")"
-            );
-        }
-        Err(error) => println!(
-            "[T6.5] row 4 RECORDED DEFECT now behaves per contract (t=-40 -> Err): {error}; update \
-             docs/evidence/T6.5.log §5 and T6.5_assertion_ownership.md"
-        ),
-    }
+    // Row 4's original control was `t = -40` (more than half of the 80 mm width) — a shell that
+    // cannot leave a cavity. It used to be a *recorded defect*: on a directly created OCCT box the
+    // kernel turned OCCT's untouched-input answer into `Err("changed nothing")`, but through
+    // `AutoKernel`'s STEP bridge the bridged body made OCCT return a **changed but nonsensical**
+    // body (`Ok` 349_629.629629630 mm^3), so that no-op invariant never fired.
+    //
+    // That is fixed: `aether-kernel-occt`'s `apply_shell` now enforces the geometric precondition
+    // "an inward shell of |t| needs 2|t| < the smallest extent", evaluated **after** the no-op guard
+    // so the direct-box diagnosis is unchanged. This is asserted (not printed) here.
+    let collapsed = kernel.apply_shell(base, &top_face_selector(), -40.0, "shell-minus-40");
+    let error = collapsed.expect_err(
+        "a 40 mm inward shell on an 80 mm-wide body cannot leave a cavity, so it must be an error in \
+         every route (direct OCCT handle or one-way STEP bridge)",
+    );
+    assert!(
+        !error.is_empty(),
+        "the collapsed-shell error must explain itself, got an empty message"
+    );
+    println!("[T6.5] row 4 collapse control (bridging path, t=-40) -> Err: {error}");
 }
 
 // ============================================================================

@@ -788,31 +788,58 @@ fn concave_edges_of_an_l_shape_are_detected_and_filletable() {
     );
 }
 
+/// A seam/boundary edge (one adjacent face) has no dihedral angle, so it is classified as
+/// **`SmoothTangent`** rather than aborting the whole query.
+///
+/// This deliberately matches the analytic backend, which sets `convexity: SmoothTangent` and
+/// `dihedral_angle_deg: 180.0` for its single-adjacent-face edges
+/// (`crates/aether-kernel/src/brep.rs:829`), and matches this crate's own `edge_metadata`
+/// channel (D9.2's convention for the same edges). The earlier behaviour — returning `Err` for
+/// the whole predicate — made **any** `EdgeConvexity(Convex)` query on a body with a seam fail,
+/// which included the DSL's default fillet selector; that made `AutoKernel` fall back to the
+/// faceted analytic fillet, i.e. it resurrected the exact defect Phase 15A removes. See errata #7
+/// in `docs/PHASE15_HANDOVER.md` §12b.
 #[test]
-fn seam_edges_cannot_be_classified() {
+fn seam_edges_are_smooth_not_an_error() {
     let (kernel, handle) = cylinder_kernel();
     let all = query_all(&kernel, handle, TopologyDomain::Edges);
     assert!(
         all.len() >= 3,
         "a closed cylinder has two rim edges plus a seam edge; got {all:?}"
     );
-    let error = query(
+
+    // `Convex` no longer aborts: the seam edge is simply not selected, the two circular rims are.
+    let convex = query(
         &kernel,
         handle,
         TopologyDomain::Edges,
         P::EdgeConvexity(EdgeConvexityTag::Convex),
     )
-    .expect_err("the cylinder's seam edge has a single adjacent face, so convexity is undecidable");
+    .expect("a seam edge must not abort a Convex query");
     assert!(
-        error.contains("EdgeConvexity"),
-        "the error must name the predicate: {error}"
-    );
-    assert!(
-        error.contains("adjacent face"),
-        "the error must explain the seam-edge limitation: {error}"
+        !convex.is_empty() && convex.len() < all.len(),
+        "Convex must select the rims but not the seam: convex={convex:?} all={all:?}"
     );
 
-    // `Any` does not filter and does not need adjacency, so it still succeeds on the same solid.
+    // The seam edge is exactly the one selected by `SmoothTangent` and by neither Convex nor Concave.
+    let smooth = query(
+        &kernel,
+        handle,
+        TopologyDomain::Edges,
+        P::EdgeConvexity(EdgeConvexityTag::SmoothTangent),
+    )
+    .expect("SmoothTangent must select the seam edge");
+    assert_eq!(smooth.len(), 1, "exactly the seam edge is smooth: {smooth:?}");
+    let concave = query(
+        &kernel,
+        handle,
+        TopologyDomain::Edges,
+        P::EdgeConvexity(EdgeConvexityTag::Concave),
+    )
+    .expect("a seam edge must not abort a Concave query");
+    assert!(concave.is_empty(), "a cylinder has no concave edge: {concave:?}");
+
+    // `Any` does not filter and does not need adjacency, so it still returns everything.
     let any = query(
         &kernel,
         handle,
@@ -821,6 +848,11 @@ fn seam_edges_cannot_be_classified() {
     )
     .unwrap();
     assert_eq!(any, all);
+    assert_eq!(
+        convex.len() + smooth.len() + concave.len(),
+        all.len(),
+        "every edge is classified exactly once"
+    );
 }
 
 #[test]

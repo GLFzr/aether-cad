@@ -299,6 +299,30 @@ pub(crate) fn apply_shell(
         }
     }
 
+    // Invariant 3 (defect A, found by the T5.5 review): an *inward* shell of |t| must still leave a
+    // cavity, so on every axis it needs 2|t| < extent. OCCT does not enforce this: for a body that
+    // reached it through the one-way STEP bridge it answers `Ok` with a **changed but nonsensical**
+    // volume (the T5.5 probe measured `Ok` 349629.63 mm^3 for a 40 mm offset on a 100x80x50 box,
+    // i.e. a body whose walls would have to be thicker than the part), which the no-op check above
+    // cannot see because the volume *did* move. Refusing it here is a geometry precondition, not a
+    // measurement, so it is deterministic and does not need an OCCT round-trip.
+    //
+    // Checked *after* the no-op guard so an untouched-input answer keeps its own diagnosis
+    // ("changed nothing"); a direct OCCT box hits that branch first (contract D4.4), while a
+    // bridged body — which does return a moved volume — lands here.
+    let min_extent = (0..3)
+        .map(|axis| input_bbox[1][axis] - input_bbox[0][axis])
+        .fold(f64::INFINITY, f64::min);
+    let requested = signed_thickness.abs();
+    if min_extent.is_finite() && 2.0 * requested >= min_extent {
+        return Err(format!(
+            "apply_shell: impossible thickness: a {requested:.6} mm inward shell cannot leave a \
+             cavity in this body (its smallest extent is {min_extent:.6} mm, so the walls would have \
+             to be more than half of it); OCCT returned Ok for a collapsed offset, refusing to \
+             accept it"
+        ));
+    }
+
     Ok(kernel.insert_new(shelled))
 }
 

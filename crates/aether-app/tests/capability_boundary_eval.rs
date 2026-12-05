@@ -1,6 +1,14 @@
-// This suite pins analytic-backend behaviour. Under `--features occt` the product path runs
-// `AutoKernel`, so these assertions are out of scope by design; see
-// `docs/evidence/T6.5_assertion_ownership.md` (T6.5).
+// NOTE (Phase 15A, T11): this suite is **not** gated on `not(feature = "occt")` any more.
+// It used to be, because the live `/api/evaluate` pipeline assertions inside it failed under
+// `--features occt`: the OCCT backend treated a seam edge (one adjacent face) as an
+// `EdgeConvexity` error, which aborted the DSL's default fillet selector on any body with a
+// bore, so `AutoKernel` fell back to the analytic backend and the pipeline produced a snapshot
+// with a different shape. `aether-kernel-occt` now classifies such edges as `SmoothTangent`
+// (matching the analytic backend's own convention, see errata #7 in docs/PHASE15_HANDOVER.md
+// §12b), so the pipelines run on OCCT and this suite passes in **both** modes.
+//
+// The white-box assertions below still exercise the analytic kernel directly (they instantiate
+// `HybridGeometryKernel` and pin exact-B-Rep face counts); that is intentional and unchanged.
 //
 // This file is a **white-box boundary benchmark of the analytic fast path**, not a test of the
 // product kernel: it instantiates `HybridGeometryKernel` directly (17 `get_solid` calls) and pins
@@ -12,7 +20,6 @@
 // `docs/evidence/T6.5.log` §2.4/§5 (STEP-bridge seam edges break `EdgeConvexity`, and a 1 mm chamfer on
 // the bridged valve body is rejected by OCCT). The OCCT capability claims live in
 // `occt_capability_eval.rs` and `export_roundtrip_gate.rs`; this file stays analytic by design.
-#![cfg(not(feature = "occt"))]
 
 use aether_app::commands::BinaryMeshPacketHeader;
 use aether_app::server::LiveAppBackend;

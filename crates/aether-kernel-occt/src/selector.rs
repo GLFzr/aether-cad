@@ -492,6 +492,21 @@ impl<'a> EvalContext<'a> {
             return Ok(true);
         }
         let adjacency = self.adjacency.as_ref().ok_or_else(adjacency_index_missing)?;
+        // A seam or boundary edge (fewer than two adjacent faces) has no dihedral angle to measure.
+        // The **analytic backend already classifies exactly these edges as `SmoothTangent`**
+        // (`crates/aether-kernel/src/brep.rs:829` sets `convexity: SmoothTangent`,
+        // `dihedral_angle_deg: 180.0` for its single-adjacent-face edges), and so does this crate's
+        // own `edge_metadata` channel. Treating them as an *error* instead made any query over a
+        // body with a seam fail outright — including the DSL's default fillet selector, which then
+        // fell back to the faceted analytic fillet (the very defect Phase 15A exists to remove).
+        // Classifying them as smooth keeps the two backends consistent: `Convex`/`Concave` simply
+        // do not select a seam edge, while `SmoothTangent` does.
+        // (This is errata #7 over contract D7.5 (b), whose "return Err for edges that are not
+        // exactly two-face adjacent" conflicts with the analytic backend's existing behaviour and
+        // with D9.2's edge-metadata convention. Recorded in docs/PHASE15_HANDOVER.md §12b.)
+        if adjacency.faces_of_edge(edge.id()).len() != 2 {
+            return Ok(tag == EdgeConvexityTag::SmoothTangent);
+        }
         if tag == EdgeConvexityTag::SmoothTangent {
             // Only the normal comparison is needed; the probe direction is degenerate on a tangent
             // edge, so do not run it.
