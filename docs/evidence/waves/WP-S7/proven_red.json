@@ -1,0 +1,216 @@
+{
+  "wp": "WP-S7",
+  "title": "空件/零间隙/退化拒绝（S02/S15）",
+  "classes": ["S02", "S15"],
+  "branch": "task/WP-S7",
+  "worktree": "G:/newcad/.worktrees/WP-S7",
+  "cargo_target_dir": "G:/newcad/target/wt/WP-S7",
+  "toolchain": "cargo 1.99.0 (5f94df478 2026-08-27) / rustc 1.99.0 (b940084d7 2026-09-28)",
+  "features": "default build (no `occt` feature: pure-Rust HybridGeometryKernel)",
+  "base_commit": "b29d38fc62fdf1e99a2bb184a9778cc741ef76e4",
+  "base_commit_subject": "style: cargo fmt on merged WP-S1/S5/0.1; gate-s late case fixes; W1 gate logs (fmt/clippy green, 260 default + 194 occt tests, 0 name loss)",
+  "fix_commit": "56fbb9bb76bf19fc72c3e9c37cb97b4b497d378e",
+  "proven_red_method": "the fix commit 56fbb9b adds the two test files and the kernel fix; for the red run only crates/aether-kernel/src/{tessellator,step_io}.rs were reverted to base b29d38f (`git checkout b29d38f -- <files>`), so the committed tests ran against the untouched pre-fix production code. Sources restored with `git checkout HEAD -- <files>` (worktree clean before/after).",
+  "commands": {
+    "reproduce": "cd /g/newcad/.worktrees/WP-S7 && CARGO_TARGET_DIR=G:/newcad/target/wt/WP-S7 cargo test -j 1 -p aether-app --test wp_s7_probe -- --nocapture   (throw-away probe at base commit b29d38f; file deleted before commit)",
+    "red_app": "cd /g/newcad/.worktrees/WP-S7 && CARGO_TARGET_DIR=G:/newcad/target/wt/WP-S7 cargo test -j 1 -p aether-app --test wp_s7_degenerate_rejection -- --nocapture",
+    "red_kernel": "cd /g/newcad/.worktrees/WP-S7 && CARGO_TARGET_DIR=G:/newcad/target/wt/WP-S7 cargo test -j 1 -p aether-kernel --test wp_s7_degenerate_rejection -- --nocapture",
+    "green_app": "cd /g/newcad/.worktrees/WP-S7 && CARGO_TARGET_DIR=G:/newcad/target/wt/WP-S7 cargo test -j 1 -p aether-app --test wp_s7_degenerate_rejection -- --nocapture",
+    "green_kernel": "cd /g/newcad/.worktrees/WP-S7 && CARGO_TARGET_DIR=G:/newcad/target/wt/WP-S7 cargo test -j 1 -p aether-kernel --test wp_s7_degenerate_rejection -- --nocapture"
+  },
+  "reproduction_before_fix": {
+    "log": "docs/evidence/waves/WP-S7/reproduction_probe_before_fix.log",
+    "commit": "b29d38f (clean sources, no fix)",
+    "cases": [
+      {
+        "case": "zero-gap intersect (two 20 mm cubes sharing one face)",
+        "evaluate": "HTTP 200; final snapshot volume=0.0, faces=0, watertight=false",
+        "export_stp": "HTTP 200, text/plain, 1801 B, FACETED_BREP (empty shell)",
+        "export_stl": "HTTP 200, 27 B (header only)",
+        "verdict": "RED — the audited 1,801 B 'legal' STEP lie reproduced"
+      },
+      {
+        "case": "disjoint intersect (100 mm apart)",
+        "evaluate": "HTTP 200; final snapshot volume=0.0, faces=0",
+        "export_stp": "HTTP 200, 1801 B, FACETED_BREP",
+        "verdict": "RED — empty intersection == 'no interference'"
+      },
+      {
+        "case": "zero-size box box(dx=0, dy=10, dz=10)",
+        "evaluate": "HTTP 200; volume=0.0, faces=2, watertight=false",
+        "export_stp": "HTTP 200, 15452 B, MANIFOLD_SOLID_BREP",
+        "verdict": "RED — volume-0 body exported as a true B-Rep"
+      },
+      {
+        "case": "negative box box(dx=-10, dy=10, dz=10)",
+        "evaluate": "HTTP 200; volume=-1000.0",
+        "export_stp": "HTTP 200, 15621 B, MANIFOLD_SOLID_BREP",
+        "verdict": "RED — negative-volume body accepted and exported (S15 vol −1000)"
+      },
+      {
+        "case": "zero-radius cylinder cylinder(radius=0, height=10)",
+        "evaluate": "HTTP 200; volume=0.0, faces=0",
+        "export_stp": "HTTP 200, 6322 B",
+        "verdict": "RED — 0-face body accepted and exported"
+      },
+      {
+        "case": "negative-height cylinder cylinder(radius=10, height=-10)",
+        "evaluate": "HTTP 200; volume=-3128.6893008046177",
+        "export_stp": "HTTP 200, 6326 B",
+        "verdict": "RED — inverted body accepted and exported"
+      },
+      {
+        "case": "negative extrusion distance extrude(distance=-10)",
+        "evaluate": "HTTP 200; volume=-4000.0",
+        "export_stp": "HTTP 200, 15749 B, MANIFOLD_SOLID_BREP",
+        "verdict": "RED — negative-volume prism accepted and exported"
+      },
+      {
+        "case": "self-intersecting (bow-tie) sketch profile",
+        "evaluate": "HTTP 200; volume=0.0, faces=4, watertight=false",
+        "export_stp": "HTTP 200, 15766 B, MANIFOLD_SOLID_BREP",
+        "verdict": "RED — self-intersecting profile accepted and exported as a manifold B-Rep"
+      },
+      {
+        "case": "sketch with a zero-length line (degenerate edge)",
+        "evaluate": "HTTP 200; volume=2000.0, faces=5 (degenerate geometry silently repaired away)",
+        "export_stp": "HTTP 200, 15695 B",
+        "verdict": "RED — degenerate edge silently accepted"
+      }
+    ]
+  },
+  "before_fix": {
+    "app": {
+      "exit_code": 101,
+      "summary": "test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out",
+      "log": "docs/evidence/waves/WP-S7/test_run_before_fix_app.log",
+      "tests": [
+        {
+          "name": "empty_solid_never_exports",
+          "status": "FAILED",
+          "observed": {
+            "box_dx0_evaluate_status": 200,
+            "box_dx0_evaluate_bytes": 2885,
+            "export_stp_status": 200,
+            "export_stp_bytes": 15452,
+            "export_stl_status": 200,
+            "export_stl_bytes": 841,
+            "writer_empty_body_bytes": 1741
+          },
+          "panic": "a zero-size box (volume 0) must not evaluate successfully; got 200 with 2885 bytes: {\"evaluation\":{...,\"status\":\"ok\"...}}",
+          "lie": "a volume-0 box evaluates 200 and exports a MANIFOLD_SOLID_BREP STEP (15,452 B) and an STL (841 B); the STEP writer also compiles a 0-face body to a 1,741 B legal-looking Part 21 file"
+        },
+        {
+          "name": "zero_gap_intersect_exports_nothing",
+          "status": "FAILED",
+          "observed": {
+            "evaluate_status": 200,
+            "evaluate_bytes": 12844,
+            "final_snapshot_volume_mm3": 0.0,
+            "final_snapshot_faces": 0,
+            "export_stp_status": 200,
+            "export_stp_content_type": "text/plain",
+            "export_stp_bytes": 1801,
+            "export_stl_status": 200,
+            "export_stl_bytes": 27,
+            "export_igs_status": 501
+          },
+          "panic": "a zero-gap intersection has no volume and must not evaluate successfully; got 200 with 12844 bytes: {\"evaluation\":{...,\"status\":\"ok\"...}}",
+          "lie": "zero-gap boolean_intersect evaluates 200 with volume 0 / 0 faces and exports HTTP 200 + 1,801 B FACETED_BREP — exactly the audited 1,801 B empty STEP; 'no interference' and 'the boolean is broken' are indistinguishable"
+        },
+        {
+          "name": "degenerate_and_negative_geometry_is_rejected",
+          "status": "FAILED",
+          "observed": {"negative_box_evaluate_status": 200, "negative_box_evaluate_bytes": 7216},
+          "panic": "a negative box dimension must be rejected at construction; got 200 with 7216 bytes: {\"evaluation\":{...}}",
+          "lie": "box(dx=-10) evaluates 200 (volume −1000 before)"
+        }
+      ]
+    },
+    "kernel": {
+      "exit_code": 101,
+      "summary": "test result: FAILED. 1 passed; 8 failed; 0 ignored; 0 measured; 0 filtered out",
+      "log": "docs/evidence/waves/WP-S7/test_run_before_fix_kernel.log",
+      "notes": "the 1 passing test is the zero-regression control boolean_union_of_overlapping_bodies_still_succeeds",
+      "tests": [
+        {"name": "boolean_intersect_zero_gap_is_error", "status": "FAILED", "panic": "a zero-gap intersection must be an error, not an empty solid: Ok(4)"},
+        {"name": "boolean_intersect_disjoint_is_error", "status": "FAILED", "panic": "a disjoint intersection must be an error, not an empty solid: Ok(4)"},
+        {"name": "boolean_subtract_consuming_the_base_is_error", "status": "FAILED", "panic": "subtracting the whole base must be an error, not an empty solid: Ok(3)"},
+        {"name": "degenerate_edge_is_rejected_with_location", "status": "FAILED", "panic": "a profile with a zero-length edge must be rejected: Ok(1)"},
+        {"name": "coincident_non_adjacent_vertices_are_rejected", "status": "FAILED", "panic": "a pinched profile with coincident vertices must be rejected: Ok(1) (signed_vol=1000.00, 8 faces)"},
+        {"name": "self_intersecting_profile_is_rejected", "status": "FAILED", "panic": "a self-intersecting profile must be rejected: Ok(1)"},
+        {"name": "construction_rejects_non_positive_dimensions", "status": "FAILED", "panic": "a zero box dimension must be rejected: Ok(1)"},
+        {"name": "step_writer_refuses_degenerate_bodies", "status": "FAILED", "panic": "the STEP writer must emit no bytes for an empty body, got 1741 bytes (a legal-looking empty Part 21 file is exactly the audited lie)"}
+      ]
+    }
+  },
+  "after_fix": {
+    "app": {
+      "exit_code": 0,
+      "summary": "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out",
+      "log": "docs/evidence/waves/WP-S7/test_run_after_fix_app.log",
+      "observed": [
+        {"case": "zero-gap boolean_intersect evaluate", "status": 422, "error": "Evaluation failed: boolean_intersect('boolean_intersect') produced an empty solid: the operands do not overlap as bodies (disjoint, or touching with a zero-gap contact so the intersection encloses no volume); an empty intersection is not a body (base volume 8000.000000 mm^3, tool volume 8000.000000 mm^3)"},
+        {"case": "disjoint boolean_intersect evaluate", "status": 422},
+        {"case": "export stp/stl/igs after zero-gap intersect", "status": 409, "error": "no evaluated solid is available to export", "note": "no STEP/STL/IGES bytes, no 200"},
+        {"case": "box(dx=0) evaluate", "status": 422, "error": "Evaluation failed: box('b'): dx must be positive, got 0; a zero or negative dimension cannot define a solid"},
+        {"case": "cylinder(radius=0) evaluate", "status": 422, "error": "Evaluation failed: cylinder('cylinder'): radius must be positive, got 0; a zero or negative dimension cannot define a solid"},
+        {"case": "box(dx=-10) evaluate", "status": 422},
+        {"case": "extrude(distance=-10) evaluate", "status": 422, "error": "Evaluation failed: extrude('extrude'): distance must be positive, got -10; a zero or negative extrusion height cannot define a solid"},
+        {"case": "bow-tie profile evaluate", "status": 422, "error": "Evaluation failed: extrude('extrude'): self-intersecting profile: edge 0 (vertex 0 -> vertex 1) crosses edge 2 (vertex 2 -> vertex 3) at [10.000000, 10.000000]"},
+        {"case": "STEP writer on 0-face body", "bytes": 0, "note": "no Part 21 header"},
+        {"case": "STEP writer on volume-0 body", "bytes": 0},
+        {"case": "STEP writer on real box", "bytes": 15742, "note": "success path unchanged"},
+        {"case": "real overlap intersect (control)", "status": 200, "volume_mm3": 19634.95408493625, "closed_form": 19634.954084936215, "export_stp": "200, 13014 B, MANIFOLD_SOLID_BREP", "export_stl": "200, 33093 B"},
+        {"case": "plain box (control)", "status": 200, "export_stp": "200, 15604 B"}
+      ]
+    },
+    "kernel": {
+      "exit_code": 0,
+      "summary": "test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out",
+      "log": "docs/evidence/waves/WP-S7/test_run_after_fix_kernel.log",
+      "observed": [
+        {"case": "zero-gap intersect", "result": "Err: boolean_intersect('zero-gap') produced an empty solid: the operands do not overlap as bodies (disjoint, or touching with a zero-gap contact so the intersection encloses no volume); an empty intersection is not a body (base volume 8000.000000 mm^3, tool volume 8000.000000 mm^3)"},
+        {"case": "disjoint intersect", "result": "Err"},
+        {"case": "base-consuming subtract", "result": "Err: boolean_subtract('consume') produced an empty solid: the tool removed the entire base solid, leaving no body; refusing to report an empty result as a successful cut (base volume 1000.000000 mm^3, tool volume 1000.000000 mm^3)"},
+        {"case": "zero-length edge", "result": "Err: extrude('dup-vertex'): degenerate edge 0 (vertex 0 -> vertex 1) has zero length at [0.000000, 0.000000]; consecutive profile vertices must be distinct"},
+        {"case": "pinched profile", "result": "Err: coincident vertices ...; a pinched profile is not a valid closed loop"},
+        {"case": "bow-tie profile", "result": "Err: extrude('bowtie'): self-intersecting profile: edge 0 (vertex 0 -> vertex 1) crosses edge 2 (vertex 2 -> vertex 3) at [10.000000, 10.000000]"},
+        {"case": "non-positive dimensions", "result": "Err for box dx 0/-10, cylinder radius 0/-10, height 0/-10, extrude distance -10"},
+        {"case": "STEP writer on degenerate bodies", "result": "0 bytes"},
+        {"case": "overlapping union (control)", "result": "Ok, volume 12000.000000 mm^3"}
+      ]
+    }
+  },
+  "integration_after_merge": {
+    "why": "master moved to 78b17e3 (WP-K3/WP-S3) while this WP ran; a local trial merge checked the fix against the newest tree",
+    "method": "git merge --no-commit --no-ff master (no conflicts, no commit); tests run in the merged tree; git merge --abort afterwards (branch history unchanged)",
+    "merged_master_commit": "78b17e3e9fbf0ccad32c376d75c7dd4001d6dc58",
+    "results": {
+      "wp_s7_kernel_targeted": "9 passed / 0 failed",
+      "wp_s7_app_targeted": "3 passed / 0 failed",
+      "full_kernel_suite": "64 passed / 0 failed",
+      "full_app_suite": "54 passed / 0 failed"
+    },
+    "logs": [
+      "docs/evidence/waves/WP-S7/test_run_after_merge_master_kernel_targeted.log",
+      "docs/evidence/waves/WP-S7/test_run_after_merge_master_app_targeted.log",
+      "docs/evidence/waves/WP-S7/test_run_after_merge_master_kernel_suite.log",
+      "docs/evidence/waves/WP-S7/test_run_after_merge_master_app_suite.log"
+    ]
+  },
+  "fix_scope": {
+    "production_code": [
+      "crates/aether-kernel/src/tessellator.rs (construction + boolean gate, export precondition call in write_step)",
+      "crates/aether-kernel/src/step_io.rs (validate_step_exportable_solid + fail-closed writer guards)"
+    ],
+    "tests_added": [
+      "crates/aether-app/tests/wp_s7_degenerate_rejection.rs (3 tests: zero_gap_intersect_exports_nothing, empty_solid_never_exports, degenerate_and_negative_geometry_is_rejected)",
+      "crates/aether-kernel/tests/wp_s7_degenerate_rejection.rs (9 tests)"
+    ],
+    "existing_tests_modified": 0,
+    "tolerances_changed": 0,
+    "contract_files_touched": 0,
+    "baseline_changes_ledger_needed": false
+  }
+}

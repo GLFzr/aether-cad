@@ -1,0 +1,69 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S7\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 34.19s
+     Running tests\wp_s7_degenerate_rejection.rs (G:/newcad/target/wt/WP-S7\debug\deps\wp_s7_degenerate_rejection-8c9a8017b51d19c3.exe)
+
+running 9 tests
+Watertight warning on 'Empty': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0
+thread 'degenerate_edge_is_rejected_with_location' (126412) panicked at crates\aether-kernel\tests\wp_s7_degenerate_rejection.rs:102:10:
+a profile with a zero-length edge must be rejected: 1
+, signed_vol=note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+0.00, 0 faces, 0 verts
+Watertight warning on 'bad-box': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 2 faces, 4 verts
+Watertight warning on 'pinched
+thread 'construction_rejects_non_positive_dimensions' (128448) panicked at crates\aether-kernel\tests\wp_s7_degenerate_rejection.rs:176:14:
+a zero box dimension must be rejected: 1
+': tri_boundary=0, tri_non_manifold=
+thread 'step_writer_refuses_degenerate_bodies' (122264) panicked at crates\aether-kernel\tests\wp_s7_degenerate_rejection.rs:227:5:
+the STEP writer must emit no bytes for an empty body, got 1741 bytes (a legal-looking empty Part 21 file is exactly the audited lie)
+1test degenerate_edge_is_rejected_with_location ... , tri_misoriented=FAILED0
+, poly_boundary=0test construction_rejects_non_positive_dimensions ... FAILED
+, poly_non_manifold=3, signed_vol=test step_writer_refuses_degenerate_bodies ... FAILED
+1000.00, 8 faces, 10 verts
+Watertight warning on 'bowtie': tri_boundary=
+thread 'coincident_non_adjacent_vertices_are_rejected' (123036) panicked at crates\aether-kernel\tests\wp_s7_degenerate_rejection.rs:135:10:
+a pinched profile with coincident vertices must be rejected: 1
+8, tri_non_manifold=0, tri_misoriented=0, poly_boundary=8, poly_non_manifold=0, signed_vol=0.00, 4 faces, 8 verts
+Watertight warning on 'disjointtest coincident_non_adjacent_vertices_are_rejected ... ': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0
+thread 'self_intersecting_profile_is_rejected' (117388) panicked at crates\aether-kernel\tests\wp_s7_degenerate_rejection.rs:157:10:
+a self-intersecting profile must be rejected: 1
+FAILED faces, 
+0test self_intersecting_profile_is_rejected ...  verts
+FAILEDWatertight warning on '
+zero-gap': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'consume': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'disjoint': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'zero-gap': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'disjoint': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.T-WP-S7-K4 overlap union -> Ok vol=12000.000000
+00, 0 faces, 0 verts
+Watertight warning on 'zero-gap
+thread 'boolean_intersect_disjoint_is_error' (119012) panicked at crates\aether-kernel\tests\wp_s7_degenerate_rejection.rs:48:10:
+a disjoint intersection must be an error, not an empty solid: 4
+': tri_boundary=0, tri_non_manifold=0, tri_misoriented=test boolean_union_of_overlapping_bodies_still_succeeds ... 0ok, poly_boundary=
+0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0test boolean_intersect_disjoint_is_error ... FAILED
+ verts
+Watertight warning on '
+thread 'boolean_intersect_zero_gap_is_error' (127496) panicked at crates\aether-kernel\tests\wp_s7_degenerate_rejection.rs:27:10:
+a zero-gap intersection must be an error, not an empty solid: 4
+consume': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=test boolean_intersect_zero_gap_is_error ... FAILED0.
+00, 0 faces, 0 verts
+Watertight warning on 'consume': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+
+thread 'boolean_subtract_consuming_the_base_is_error' (119236) panicked at crates\aether-kernel\tests\wp_s7_degenerate_rejection.rs:61:10:
+subtracting the whole base must be an error, not an empty solid: 3
+test boolean_subtract_consuming_the_base_is_error ... FAILED
+
+failures:
+
+failures:
+    boolean_intersect_disjoint_is_error
+    boolean_intersect_zero_gap_is_error
+    boolean_subtract_consuming_the_base_is_error
+    coincident_non_adjacent_vertices_are_rejected
+    construction_rejects_non_positive_dimensions
+    degenerate_edge_is_rejected_with_location
+    self_intersecting_profile_is_rejected
+    step_writer_refuses_degenerate_bodies
+
+test result: FAILED. 1 passed; 8 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-kernel --test wp_s7_degenerate_rejection`

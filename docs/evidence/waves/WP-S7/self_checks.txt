@@ -1,0 +1,17 @@
+== cargo fmt --all -- --check ==
+fmt_exit=0
+
+== cargo clippy -j 1 -p aether-kernel -p aether-app --all-targets -- -D warnings ==
+    Checking aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S7\crates\aether-lang)
+    Checking aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-S7\crates\aether-mcp)
+    Checking aether-app v0.1.0 (G:\newcad\.worktrees\WP-S7\crates\aether-app)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 20.75s
+
+== git diff --name-status master...HEAD ==
+A	crates/aether-app/tests/wp_s7_degenerate_rejection.rs
+M	crates/aether-kernel/src/step_io.rs
+M	crates/aether-kernel/src/tessellator.rs
+A	crates/aether-kernel/tests/wp_s7_degenerate_rejection.rs
+
+== git log -1 ==
+56fbb9bb76bf19fc72c3e9c37cb97b4b497d378e fix(kernel): S02/S15 refuse empty, zero-gap and degenerate bodies (WP-S7)
