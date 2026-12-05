@@ -19,6 +19,8 @@
 //! OCCT process-global state is not thread-safe to initialise from two tests at once, so this
 //! binary serialises its tests.
 
+#![cfg(feature = "occt")]
+
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 

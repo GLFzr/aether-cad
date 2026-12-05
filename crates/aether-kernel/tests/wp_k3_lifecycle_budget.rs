@@ -75,8 +75,17 @@ fn overrun_until_deadline(deadline: Option<Instant>, handle: u64) -> Result<u64,
     Ok(handle)
 }
 
+/// V3 acceptance criterion (R04): 20 OCCT-first features through the **product** `AutoKernel` must
+/// not grow the number of bridge intermediates.
+///
+/// This is deliberately the test that carries the acceptance name. It drives the real routing path
+/// (`AutoKernel::apply_fillet` → `bridge_to_occt` → `BridgedHandle`), so reverting the actual fix —
+/// the guard's `Drop` that calls `OcctKernel::release_handle` — makes this test fail: every
+/// iteration would leave one bridged input in the OCCT table, and the live count would be
+/// `2 * (iteration + 1)` instead of `iteration + 1` (review M4). The lower-level primitive test
+/// lives under the distinct name `bridge_drop_releases_intermediate` in the OCCT crate.
 #[test]
-fn auto_kernel_releases_bridge_intermediates_after_20_occt_first_features() {
+fn no_handle_growth_after_20_bridges() {
     let _serial = occt_test_lock();
     let kernel = AutoKernel::new();
     let base = kernel
@@ -108,11 +117,18 @@ fn auto_kernel_releases_bridge_intermediates_after_20_occt_first_features() {
         );
         // R04: exactly one new live OCCT solid per feature — its result. The bridged input must be
         // gone; otherwise the count would be 2 x (iteration + 1).
+        let live = kernel.occt_live_handles();
+        let expected_results = iteration + 1;
         assert_eq!(
-            kernel.occt_live_handles(),
-            iteration + 1,
-            "iteration {iteration}: the bridge intermediate leaked (expected {} live OCCT solid(s))",
-            iteration + 1
+            live - expected_results,
+            0,
+            "iteration {iteration}: {} bridge intermediate(s) leaked (live OCCT solids {live}, expected \
+             only the {expected_results} result(s))",
+            live - expected_results
+        );
+        assert_eq!(
+            live, expected_results,
+            "iteration {iteration}: the bridge intermediate leaked (expected {expected_results} live OCCT solid(s))"
         );
         let metrics = kernel.solid_metrics(filleted).expect("the result must be measurable");
         assert_rel(
@@ -122,6 +138,16 @@ fn auto_kernel_releases_bridge_intermediates_after_20_occt_first_features() {
             "filleted volume measured after the bridge input was released",
         );
     }
+
+    let live_after_20 = kernel.occt_live_handles();
+    assert_eq!(
+        live_after_20, 20,
+        "after 20 OCCT-first features the OCCT table must hold exactly the 20 results (no bridges)"
+    );
+    println!(
+        "R04 no_handle_growth_after_20_bridges: 20 OCCT-first features through AutoKernel -> \
+         {live_after_20} live OCCT solid(s) (20 results + 0 leaked bridge intermediates)"
+    );
 
     // A *failing* OCCT-first feature must release its bridge on the error path too. `apply_chamfer`
     // has no analytic fallback (contract D15.4/D16 #12), so an OCCT refusal is final.
@@ -153,12 +179,6 @@ fn auto_kernel_releases_bridge_intermediates_after_20_occt_first_features() {
         kernel.occt_live_handles(),
         before_boolean + 1,
         "the boolean bridged the analytic tool and must release it; only the result may be new"
-    );
-
-    println!(
-        "R04 auto_kernel_releases_bridge_intermediates_after_20_occt_first_features: 20 features -> {} live OCCT \
-         solid(s) (20 results, 0 leaked bridges)",
-        20
     );
 }
 

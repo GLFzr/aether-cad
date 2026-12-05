@@ -288,12 +288,12 @@ impl OcctKernel {
     /// The one-way analytic → OCCT bridge is `write_step` + `read_step`; both are deadline-aware so
     /// a request that already spent its budget does not pay for the bridge before failing.
     pub fn read_step_with_deadline(&self, bytes: &[u8], deadline: Option<Instant>) -> Result<u64, String> {
-        io::read_step(self, bytes, deadline)
+        io::read_step_with_deadline(self, bytes, deadline)
     }
 
     /// [`GeometryKernelTrait::write_step`] with a request wall-clock `deadline` (R03).
     pub fn write_step_with_deadline(&self, handle: u64, deadline: Option<Instant>) -> Result<Vec<u8>, String> {
-        io::write_step(self, handle, deadline)
+        io::write_step_with_deadline(self, handle, deadline)
     }
 }
 
@@ -372,11 +372,11 @@ impl GeometryKernelTrait for OcctKernel {
     }
 
     fn write_step(&self, h: u64) -> Result<Vec<u8>, String> {
-        io::write_step(self, h, None)
+        io::write_step(self, h)
     }
 
     fn read_step(&self, bytes: &[u8]) -> Result<u64, String> {
-        io::read_step(self, bytes, None)
+        io::read_step(self, bytes)
     }
 
     // ---- Pending: T3 (features) --------------------------------------------

@@ -15,6 +15,16 @@
 //! OCCT process-global state is not safe to initialise from two threads at once (the Phase 15A
 //! smoke test aborted with `STATUS_HEAP_CORRUPTION` on a parallel harness), so this binary
 //! serialises its tests.
+//!
+//! # Acceptance-test naming (review C1)
+//!
+//! The V3 acceptance name `no_handle_growth_after_20_bridges` belongs to the **AutoKernel
+//! integration** test in `crates/aether-kernel/tests/wp_k3_lifecycle_budget.rs`: that is the test
+//! that goes through `AutoKernel::bridge_to_occt`/`BridgedHandle`, so reverting the real R04 fix
+//! (the guard's `Drop`) makes the named test red. This file keeps the lower-level primitive test
+//! under the distinct name `bridge_drop_releases_intermediate`.
+
+#![cfg(feature = "occt")]
 
 use std::sync::{Mutex, MutexGuard};
 
@@ -61,7 +71,7 @@ fn top_edge_selector() -> SemanticSelectorContract {
 }
 
 #[test]
-fn no_handle_growth_after_20_bridges() {
+fn bridge_drop_releases_intermediate() {
     let _serial = occt_test_lock();
     let kernel = OcctKernel::new();
     assert_eq!(kernel.handle_count(), 0, "a new kernel owns no solids");
@@ -122,7 +132,7 @@ fn no_handle_growth_after_20_bridges() {
     }
 
     println!(
-        "R04 no_handle_growth_after_20_bridges: after 20 bridge+fillet+release cycles the OCCT table \
+        "R04 bridge_drop_releases_intermediate: after 20 bridge+fillet+release cycles the OCCT table \
          holds {} solid(s) (the base box); every intermediate was reclaimed",
         kernel.handle_count()
     );

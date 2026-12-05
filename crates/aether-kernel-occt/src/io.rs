@@ -22,11 +22,19 @@ use crate::budget::check_deadline;
 use crate::OcctKernel;
 
 /// Exports the solid behind `handle` as text STEP bytes (contract D16 #19).
+pub(crate) fn write_step(kernel: &OcctKernel, handle: u64) -> Result<Vec<u8>, String> {
+    write_step_with_deadline(kernel, handle, None)
+}
+
+/// [`write_step`] with a request wall-clock deadline (R03).
 ///
-/// `deadline` is the caller's request wall-clock deadline (R03): the writer is not started when the
-/// request budget has already run out, which matters because the one-way analytic → OCCT bridge
-/// runs this call on every OCCT-first feature.
-pub(crate) fn write_step(kernel: &OcctKernel, handle: u64, deadline: Option<Instant>) -> Result<Vec<u8>, String> {
+/// The writer is not started when the request budget has already run out, which matters because
+/// the one-way analytic → OCCT bridge runs this call on every OCCT-first feature.
+pub(crate) fn write_step_with_deadline(
+    kernel: &OcctKernel,
+    handle: u64,
+    deadline: Option<Instant>,
+) -> Result<Vec<u8>, String> {
     check_deadline(deadline, "write_step", "the STEP writer")?;
     let written = kernel.with_solid(handle, |solid| {
         let mut buffer: Vec<u8> = Vec::new();
@@ -46,10 +54,18 @@ pub(crate) fn write_step(kernel: &OcctKernel, handle: u64, deadline: Option<Inst
 }
 
 /// Imports STEP bytes and returns a handle to the single imported solid (contract D11).
+pub(crate) fn read_step(kernel: &OcctKernel, bytes: &[u8]) -> Result<u64, String> {
+    read_step_with_deadline(kernel, bytes, None)
+}
+
+/// [`read_step`] with a request wall-clock deadline (R03).
 ///
-/// `deadline` is the caller's request wall-clock deadline (R03); a request over its budget does not
-/// pay for parsing the payload it bridged.
-pub(crate) fn read_step(kernel: &OcctKernel, bytes: &[u8], deadline: Option<Instant>) -> Result<u64, String> {
+/// A request over its budget does not pay for parsing the payload it bridged.
+pub(crate) fn read_step_with_deadline(
+    kernel: &OcctKernel,
+    bytes: &[u8],
+    deadline: Option<Instant>,
+) -> Result<u64, String> {
     check_deadline(deadline, "read_step", "the STEP reader")?;
     if bytes.is_empty() {
         return Err("read_step: got an empty STEP buffer (0 bytes); refusing to import nothing".into());
@@ -126,7 +142,7 @@ mod read_step_multi_solid {
         );
 
         let kernel = OcctKernel::new();
-        match read_step(&kernel, &payload, None) {
+        match read_step(&kernel, &payload) {
             Ok(handle) => panic!("a STEP payload with two solids must be refused, got handle {handle}"),
             Err(error) => {
                 println!("[T2] read_step(two solids) error = {error}");

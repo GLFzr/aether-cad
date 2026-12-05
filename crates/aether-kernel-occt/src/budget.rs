@@ -168,13 +168,28 @@ impl RequestOutcome {
 
 /// A request-scoped budget plus the ledger of completed steps (R02/R03).
 ///
-/// ```ignore
-/// let mut request = kernel.request(RequestBudget::from_millis(5_000));
-/// let base = request.run_step("create_box", |_| kernel.create_box(100.0, 80.0, 50.0, "body"))?;
-/// let filleted = request.run_step("apply_fillet", |deadline| {
-///     kernel.apply_fillet_with_deadline(base, &selector, 6.0, "fillet", deadline).map(|(h, _)| h)
-/// })?;
-/// let outcome = request.finish(); // Ok(…) only if no step stopped the request
+/// The closure of [`Self::run_step`] runs the actual kernel call; `finish` hands the caller **both**
+/// halves of the outcome — the steps that completed and the reason the request stopped — so a
+/// failure or a timeout never discards finished work (R02):
+///
+/// ```
+/// use aether_kernel_occt::budget::{BudgetedRequest, RequestBudget};
+///
+/// let mut request = BudgetedRequest::new(RequestBudget::from_millis(60_000));
+/// let base = request.run_step("create_box", |_deadline| Ok::<u64, String>(7)).unwrap();
+/// let moved = request.run_step("translate_solid", |_deadline| Ok::<u64, String>(8)).unwrap();
+///
+/// // Do not propagate a step failure with `?`: that would throw the ledger away. The request
+/// // records the failure itself, and `finish()` still returns the steps that completed.
+/// let failed = request.run_step("apply_chamfer", |_deadline| {
+///     Err::<u64, String>("chamfer failed: distance does not fit".into())
+/// });
+/// assert!(failed.is_err());
+///
+/// let outcome = request.finish();
+/// assert_eq!(outcome.completed_handles(), vec![base, moved]);
+/// assert!(outcome.error().unwrap().contains("chamfer failed"));
+/// assert!(!outcome.timed_out);
 /// ```
 ///
 /// The type is not tied to a particular backend: it only records `u64` handles, so `OcctKernel`
