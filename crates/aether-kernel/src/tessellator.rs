@@ -181,18 +181,22 @@ impl GeometryKernelTrait for HybridGeometryKernel {
         axis: [f64; 3],
         feature_tag: &str,
     ) -> Result<u64, String> {
-        // S15: same domain guard as `create_box`. The OCCT backend already documents a
-        // signed height there (negative = shaft points the other way), so the analytic
-        // backend keeps accepting a negative height as a direction but still rejects a
-        // negative radius and a zero extent.
+        // S15: a non-positive radius/height would build a degenerate or negative-volume solid.
+        // The OCCT backend documents a signed height there (negative = shaft points the other way),
+        // but the analytic backend has no such direction convention: `make_cylinder_brep` with a
+        // negative height produced a watertight solid whose signed volume is negative (silent
+        // wrong part). It is therefore refused here, consistently with `create_box`. DSL callers
+        // are additionally guarded by the evaluator's `positive_dimension` check.
         if !radius.is_finite() || radius <= 0.0 {
             return Err(format!(
                 "create_cylinder: radius must be a finite positive dimension, got {radius}"
             ));
         }
-        if !height.is_finite() || height == 0.0 {
+        if !height.is_finite() || height <= 0.0 {
             return Err(format!(
-                "create_cylinder: height must be finite and non-zero, got {height}"
+                "create_cylinder: height must be a finite positive dimension, got {height}; \
+                 the analytic backend has no reverse-direction convention, so a negative height \
+                 would build a negative-volume solid"
             ));
         }
         if !center.iter().all(|c| c.is_finite()) || !axis.iter().all(|c| c.is_finite()) {

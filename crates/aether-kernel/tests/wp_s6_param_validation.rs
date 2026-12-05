@@ -98,3 +98,33 @@ fn chamfer_safe_d_silent_shrink_is_error() {
         metrics.volume_mm3
     );
 }
+
+/// S15 (public kernel trait): the analytic backend's `create_cylinder` used to accept a negative
+/// height and return a watertight solid whose signed volume was negative (`create_cylinder(10,
+/// -50, ..)` -> Ok, `signed_vol=-15643.45`). Unlike OCCT it has no reverse-direction convention, so
+/// a negative height is a silent wrong part and must be an explicit error.
+#[test]
+fn negative_cylinder_height_is_error() {
+    let kernel = HybridGeometryKernel::new();
+    for height in [-50.0, 0.0] {
+        let error = kernel
+            .create_cylinder(10.0, height, [0.0, 0.0, 0.0], [0.0, 0.0, 1.0], "invalid_cylinder")
+            .expect_err("a non-positive cylinder height must be an explicit error");
+        assert!(
+            error.contains("height") && (error.contains("positive") || error.contains("non-positive")),
+            "the error must name the height domain, got: {error}"
+        );
+    }
+
+    // Regression: a positive cylinder still reports its exact analytic volume.
+    let handle = kernel
+        .create_cylinder(10.0, 50.0, [0.0, 0.0, 0.0], [0.0, 0.0, 1.0], "legal_cylinder")
+        .expect("a positive cylinder must still build");
+    let metrics = kernel.solid_metrics(handle).expect("metrics");
+    let expected = std::f64::consts::PI * 100.0 * 50.0;
+    assert!(
+        (metrics.volume_mm3 - expected).abs() <= 1e-6 * expected,
+        "positive cylinder volume must stay {expected}, got {}",
+        metrics.volume_mm3
+    );
+}

@@ -1,38 +1,46 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.91s
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-S6\crates\aether-contracts)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-S6\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S6\crates\aether-kernel)
+   Compiling aether-render v0.1.0 (G:\newcad\.worktrees\WP-S6\crates\aether-render)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-S6\crates\aether-decompiler)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S6\crates\aether-lang)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-S6\crates\aether-assembly)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-S6\crates\aether-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 27s
      Running unittests src\lib.rs (G:/newcad/target/wt/WP-S6\debug\deps\aether_mcp-1670224ee8edcc48.exe)
 
 running 29 tests
-test honesty::tests::generated_content_excludes_itself ... ok
-test honesty::tests::tool_ok_marks_source_and_content ... ok
-test honesty::tests::unsupported_shape_is_explicit ... ok
 test honesty::tests::mock_results_are_always_marked_degraded ... ok
+test honesty::tests::unsupported_shape_is_explicit ... ok
+test honesty::tests::generated_content_excludes_itself ... ok
 test catalog::tests::catalog_rows_are_unique_and_populated ... ok
 test section::tests::plane_missing_solid_errors_instead_of_faking ... ok
-test section::tests::box_mid_section_is_exact ... ok
-test catalog::tests::generated_snippets_are_valid_aether_source ... ok
-test surfaces::tests::curve_fit_interpolates_when_enough_control_points ... ok
 test surfaces::tests::nurbs_patch_roundtrip_expands_knots ... ok
+test honesty::tests::tool_ok_marks_source_and_content ... ok
+test surfaces::tests::curve_fit_interpolates_when_enough_control_points ... ok
+test surfaces::tests::curve_fit_recovers_a_circle_with_small_residual ... ok
+test tools::tests::voxel_grid_follows_the_part_extents ... ok
 test tools::tests::fresh_workspace_stub_tools_are_unsupported_not_fabricated ... ok
+test tools::tests::spatial_anchors_report_an_honest_list_instead_of_unsupported ... ok
+test section::tests::box_mid_section_is_exact ... ok
+test tools::tests::joint_kind_parser_accepts_aliases_and_rejects_garbage ... ok
+test catalog::tests::search_matches_real_rows_and_rejects_unknown_queries ... ok
 test tools::tests::tool_count_and_names_are_stable ... ok
 test server::tests::test_mcp_tool_list_is_stable_and_structurally_valid ... ok
-test catalog::tests::search_matches_real_rows_and_rejects_unknown_queries ... ok
-test tools::tests::voxel_grid_follows_the_part_extents ... ok
-test surfaces::tests::curve_fit_recovers_a_circle_with_small_residual ... ok
+test catalog::tests::generated_snippets_are_valid_aether_source ... ok
 test server::tests::test_former_stub_tools_are_unsupported_on_empty_workspace ... ok
-test tools::tests::spatial_anchors_report_an_honest_list_instead_of_unsupported ... ok
-test tools::tests::joint_kind_parser_accepts_aliases_and_rejects_garbage ... ok
-test surfaces::tests::surface_fit_interpolates_coarse_grid ... ok
 test server::tests::test_mock_derived_results_are_always_marked ... ok
+test surfaces::tests::surface_fit_interpolates_coarse_grid ... ok
 test section::tests::box_with_bore_section_has_hole ... ok
 test server::tests::rollback_out_of_range_is_error ... ok
 test surfaces::tests::box_continuity_reports_real_right_angles ... ok
 test server::tests::test_former_stub_tools_compute_real_geometry_when_inputs_exist ... ok
 test server::tests::test_ai_mistake_noop_boolean_and_auto_heal ... ok
-test surfaces::tests::loft_nurbs_patches_yield_real_seams_and_curvature ... ok
 test server::tests::test_loft_nurbs_continuity_and_curvature_are_real ... ok
+test surfaces::tests::loft_nurbs_patches_yield_real_seams_and_curvature ... ok
 test server::tests::test_dispatch_17_real_tools_structure ... ok
 
-test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
 
    Doc-tests aether_mcp
 
