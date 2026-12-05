@@ -1,0 +1,33 @@
+########## 0) 环境 ##########
+3f0554c fix(wp-s13): rev-2 review fixes — CRLF-safe gate, single-source numbers, v1/v2 split, 7 errata machine checks, CI/lead-gate wiring
+README.md: text: set
+README.md: eol: lf
+docs/CAPABILITY_SCOPE.md: text: set
+docs/CAPABILITY_SCOPE.md: eol: lf
+
+########## 1) fresh worktree（merge/checkout 实际写出的字节） ##########
+worktree add exit=0
+README.md: crlf=0 lone_lf=58
+docs/CAPABILITY_SCOPE.md: crlf=0 lone_lf=142
+==============================================================================
+RESULT: PASS — 数字块 8/8 一致，repo_check 2/2，D02 勘误判据 7/7，块外数字 2/2 干净，禁用旧自述 8/8
+fresh check exit=0  （期望 0 = PASS）
+
+########## 2) fresh worktree 里强制 CRLF 字节 → 仍须 PASS ##########
+README.md: crlf=58 lone_lf=0
+docs/CAPABILITY_SCOPE.md: crlf=142 lone_lf=0
+==============================================================================
+RESULT: PASS — 数字块 8/8 一致，repo_check 2/2，D02 勘误判据 7/7，块外数字 2/2 干净，禁用旧自述 8/8
+CRLF check exit=0  （期望 0 = PASS）
+
+########## 3) 当前 worktree：git checkout -- 重物化后 → 仍须 PASS ##########
+git checkout exit=0
+README.md: crlf=0 lone_lf=58
+docs/CAPABILITY_SCOPE.md: crlf=0 lone_lf=142
+==============================================================================
+RESULT: PASS — 数字块/必需块 8/8，repo_check 2/2，D02 勘误判据 7/7，块外数字 2/2 干净，禁用旧自述 8/8
+checkout check exit=0  （期望 0 = PASS）
+
+########## 4) 汇总 ##########
+FRESH=0 CRLF=0 CHECKOUT=0
+RESULT: PASS — fresh checkout / CRLF / git checkout 三种字节状态均 PASS
