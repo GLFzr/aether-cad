@@ -1,0 +1,6 @@
+ crates/aether-kernel-occt/src/boolean.rs  |   8 +
+ crates/aether-kernel-occt/src/features.rs |  20 +
+ crates/aether-kernel-occt/src/io.rs       |  17 +-
+ crates/aether-kernel-occt/src/lib.rs      | 138 ++++++-
+ crates/aether-kernel/src/auto_kernel.rs   | 587 ++++++++++++++++++++++--------
+ 5 files changed, 617 insertions(+), 153 deletions(-)

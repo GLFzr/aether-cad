@@ -1,0 +1,88 @@
+{
+  "wp": "WP-K3",
+  "title": "OCCT lifecycle / request budget (R02 / R03 / R04) + contract v3 D10 read-only diagnostics",
+  "baseline_commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
+  "baseline_commit_short": "0f8e5cc",
+  "fixed_branch": "task/WP-K3",
+  "fixed_branch_base": "0f8e5cc + merge 7c222b7 (WP0.1 contract v3, lead-approved prerequisite)",
+  "reproduction_worktree": ".worktrees/WP-K3-red — detached HEAD at 0f8e5cc, product code untouched; only untracked probe test files added",
+  "environment": {
+    "os": "Windows 10/11, MSYS2/Git-Bash",
+    "cargo": "cargo test -j 1",
+    "CARGO_TARGET_DIR_red": "G:/newcad/target/wt/WP-K3-red",
+    "OCCT_ROOT": "G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD",
+    "rustc": "workspace toolchain at 0f8e5cc"
+  },
+  "method": "Each defect was reproduced on the unfixed tree at 0f8e5cc by an untracked probe test that uses only the public API available at that commit (so it compiles and runs at the baseline). The probes are deleted from the fixed branch; their full stdout is stored next to this file. The two named acceptance tests additionally cannot even compile at 0f8e5cc because the API they pin does not exist (compile evidence included).",
+  "cases": [
+    {
+      "id": "R04-bridge-intermediates-never-released",
+      "finding": "R04",
+      "acceptance_test": "no_handle_growth_after_20_bridges",
+      "probe": "crates/aether-kernel-occt/tests/probe_k3_red.rs::probe_bridge_intermediates_are_never_released",
+      "command": "cargo test -j 1 -p aether-kernel-occt --test probe_k3_red -- --nocapture --test-threads=1",
+      "exit_code": 101,
+      "output_summary": "20 OCCT-first features (bridge via write_step+read_step, then true rolling-ball fillet) took 0.134 s. Bridge handles [2,4,6,...,40] all stayed live: `after 20 bridges, 20/20 bridge intermediates are still live in the OCCT handle table` (their paired results are [3,5,...,41]). `assert_eq!(alive, 0)` failed with left=20, right=0. The probe also records that the 0f8e5cc public surface has no release/delete/GC entry point for an OcctKernel handle.",
+      "red": true,
+      "evidence_file": "proven_red_R04_R03_probe.log"
+    },
+    {
+      "id": "R03-no-request-budget-no-cancellation",
+      "finding": "R03",
+      "acceptance_test": "timeout_returns_partial_and_error",
+      "probes": [
+        "crates/aether-kernel-occt/tests/probe_k3_red.rs::probe_no_request_budget_or_cancel_api",
+        "API-surface grep (R03_api_absence_grep.log)"
+      ],
+      "command": "cargo test -j 1 -p aether-kernel-occt --test probe_k3_red -- --nocapture --test-threads=1",
+      "exit_code": 0,
+      "output_summary": "Behavioral absence: a 20-step OCCT-first feature chain ran 0.123 s start-to-finish with zero interruption points, and no public method on OcctKernel/AutoKernel accepts a Duration, Instant, deadline, budget or cancellation flag at 0f8e5cc. Grep confirms it: `grep -nE 'Instant|Duration|deadline|timeout|budget|cancel' auto_kernel.rs lib.rs` has zero matches; the only inherent public methods are AutoKernel::{new,fallbacks,backend_of} and OcctKernel::{new}. A measured 83–177 s evaluation therefore cannot be bounded or cancelled by any request-level budget.",
+      "red": true,
+      "evidence_file": "R03_api_absence_grep.log"
+    },
+    {
+      "id": "R02-failed-evaluation-discards-completed-steps",
+      "finding": "R02",
+      "acceptance_tests": ["failure_returns_partial_results_and_error", "timeout_returns_partial_and_error"],
+      "probe": "crates/aether-lang/tests/probe_k3_red.rs::probe_failed_evaluation_discards_completed_steps",
+      "command": "cargo test -j 1 -p aether-lang --features occt --test probe_k3_red -- --nocapture --test-threads=1",
+      "exit_code": 101,
+      "output_summary": "A 3-step module (box -> true OCCT fillet -> chamfer that cannot fit) fails on the chamfer after the fillet already completed: `evaluation failed with: Chamfer failed: distance=40 does not fit the local geometry on 4 edge(s): BRepFilletAPI_MakeChamfer did not complete`. The Err carries no partial results: IncrementalDagEvaluator::evaluate returns Result<EvaluationReport, String> and the report (with its completed snapshots) never exists on the error path; the kernel layer exposes no partial-result/checkpoint channel either. The probe panics deliberately: `R02 red: a failed evaluation lost every completed step`.",
+      "red": true,
+      "evidence_file": "proven_red_R02_probe.log"
+    },
+    {
+      "id": "acceptance-tests-do-not-compile-at-baseline",
+      "finding": "R02/R03/R04 + D10",
+      "tests": [
+        "crates/aether-kernel-occt/tests/handle_lifecycle.rs::no_handle_growth_after_20_bridges",
+        "crates/aether-kernel-occt/tests/request_budget.rs::timeout_returns_partial_and_error",
+        "crates/aether-kernel/tests/wp_k3_lifecycle_budget.rs::timeout_returns_partial_and_error",
+        "crates/aether-kernel/tests/wp_k3_diagnostics.rs::auto_kernel_read_only_diagnostics_preserve_state"
+      ],
+      "command": "cargo test -j 1 -p aether-kernel-occt|aether-kernel --features occt --test <file> --no-run  (each test binary, at 0f8e5cc)",
+      "exit_codes": [101, 101, 101, 101],
+      "output_summary": "E0599: no method named `handle_count` / `release_handle` / `request` / `apply_fillet_with_deadline` found for `OcctKernel`; E0599: no method named `boolean_op_with_deadline` / `occt_live_handles` found for `AutoKernel`; `aether_contracts::contract_v3` does not exist at 0f8e5cc. The acceptance tests are red-by-construction at the baseline: every API they exercise was added by this WP.",
+      "red": true,
+      "evidence_file": "proven_red_acceptance_tests_api_absent.log"
+    }
+  ],
+  "green_after_fix": {
+    "commit": "see REPORT §3 / task/WP-K3 head",
+    "commands": [
+      "cargo test -j 1 -p aether-kernel-occt --features occt",
+      "cargo test -j 1 -p aether-kernel --features occt",
+      "cargo test -j 1 -p aether-kernel"
+    ],
+    "acceptance_results": [
+      "no_handle_growth_after_20_bridges: ok (aether-kernel-occt handle_lifecycle.rs)",
+      "timeout_returns_partial_and_error: ok (aether-kernel-occt request_budget.rs AND aether-kernel wp_k3_lifecycle_budget.rs)",
+      "failure_returns_partial_results_and_error: ok (both crates)",
+      "auto_kernel_read_only_diagnostics_preserve_state: ok (aether-kernel wp_k3_diagnostics.rs)",
+      "analytic_accessor_is_scoped_and_refuses_occt_handles: ok (aether-kernel wp_k3_diagnostics.rs)",
+      "occt_feature_refuses_an_expired_request_deadline_without_allocating: ok (aether-kernel wp_k3_lifecycle_budget.rs)",
+      "expired_deadline_refuses_the_expensive_feature_without_allocating: ok (aether-kernel-occt request_budget.rs)",
+      "cancel_stops_the_request_and_keeps_partial_results: ok (aether-kernel-occt request_budget.rs)"
+    ]
+  }
+}

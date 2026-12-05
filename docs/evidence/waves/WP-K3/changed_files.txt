@@ -1,0 +1,11 @@
+ M crates/aether-kernel-occt/src/boolean.rs
+ M crates/aether-kernel-occt/src/features.rs
+ M crates/aether-kernel-occt/src/io.rs
+ M crates/aether-kernel-occt/src/lib.rs
+ M crates/aether-kernel/src/auto_kernel.rs
+?? crates/aether-kernel-occt/src/budget.rs
+?? crates/aether-kernel-occt/tests/handle_lifecycle.rs
+?? crates/aether-kernel-occt/tests/request_budget.rs
+?? crates/aether-kernel/tests/wp_k3_diagnostics.rs
+?? crates/aether-kernel/tests/wp_k3_lifecycle_budget.rs
+?? docs/evidence/waves/WP-K3/
