@@ -1,0 +1,23 @@
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-K2\crates\aether-lang)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.89s
+     Running tests\wp_k2_local_selectors.rs (G:/newcad/target/wt/WP-K2\debug\deps\wp_k2_local_selectors-97b7cb5abce7fb82.exe)
+
+running 1 test
+test invalid_local_selector_arguments_are_errors ... FAILED
+
+failures:
+
+---- invalid_local_selector_arguments_are_errors stdout ----
+
+thread 'invalid_local_selector_arguments_are_errors' (141120) panicked at crates\aether-lang\tests\wp_k2_local_selectors.rs:372:18:
+expected a compile error, but the module parsed: let b = box(dx = 100mm, dy = 80mm, dz = 50mm)
+    |> fillet(target = faces(axis_max(+Q)), radius = 1mm);
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    invalid_local_selector_arguments_are_errors
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-lang --test wp_k2_local_selectors`

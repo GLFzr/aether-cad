@@ -1,0 +1,95 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S8-red\crates\aether-kernel)
+error[E0432]: unresolved imports `aether_kernel::FacetTolerance`, `aether_kernel::FacetToleranceReport`
+  --> crates\aether-kernel\tests\wp_s8_delivery_consistency.rs:29:21
+   |
+29 | use aether_kernel::{FacetTolerance, FacetToleranceReport};
+   |                     ^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^ no `FacetToleranceReport` in the root
+   |                     |
+   |                     no `FacetTolerance` in the root
+
+error[E0599]: no method named `set_facet_tolerance` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_s8_delivery_consistency.rs:187:10
+    |
+186 | /     kernel
+187 | |         .set_facet_tolerance(tolerance)
+    | |         -^^^^^^^^^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `facet_tolerance_report` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_s8_delivery_consistency.rs:232:10
+    |
+231 |       let report = kernel
+    |  __________________-
+232 | |         .facet_tolerance_report(handle)
+    | |         -^^^^^^^^^^^^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `facet_tolerance` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_s8_delivery_consistency.rs:343:16
+    |
+343 |         kernel.facet_tolerance().chord_tol_mm,
+    |                ^^^^^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+
+error[E0599]: no method named `facet_tolerance_report` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_s8_delivery_consistency.rs:355:10
+    |
+354 |       let big_report = kernel
+    |  ______________________-
+355 | |         .facet_tolerance_report(big)
+    | |         -^^^^^^^^^^^^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `facet_tolerance_report` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_s8_delivery_consistency.rs:385:32
+    |
+385 |     let coarse_report = kernel.facet_tolerance_report(r12).expect("R12 cylinder facet report");
+    |                                ^^^^^^^^^^^^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+
+error[E0599]: no method named `set_facet_tolerance` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_s8_delivery_consistency.rs:388:10
+    |
+387 |       let previous = kernel
+    |  ____________________-
+388 | |         .set_facet_tolerance(tightened)
+    | |         -^^^^^^^^^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `facet_tolerance` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_s8_delivery_consistency.rs:394:23
+    |
+394 |     assert_eq!(kernel.facet_tolerance().chord_tol_mm, 1e-4);
+    |                       ^^^^^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+
+error[E0599]: no method named `facet_tolerance_report` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_s8_delivery_consistency.rs:396:30
+    |
+396 |     let fine_report = kernel.facet_tolerance_report(r12).expect("tightened R12 facet report");
+    |                              ^^^^^^^^^^^^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+
+error[E0599]: no method named `set_facet_tolerance` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_s8_delivery_consistency.rs:427:14
+    |
+426 | /         kernel
+427 | |             .set_facet_tolerance(FacetTolerance { chord_tol_mm: f64::NAN })
+    | |             -^^^^^^^^^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+    | |_____________|
+    |
+
+error[E0599]: no method named `facet_tolerance_report` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_s8_delivery_consistency.rs:457:10
+    |
+456 |       let report = kernel
+    |  __________________-
+457 | |         .facet_tolerance_report(handle)
+    | |         -^^^^^^^^^^^^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+    | |_________|
+    |
+
+Some errors have detailed explanations: E0432, E0599.
+For more information about an error, try `rustc --explain E0432`.
+error: could not compile `aether-kernel` (test "wp_s8_delivery_consistency") due to 11 previous errors
+acceptance_compile_exit=101

@@ -602,37 +602,45 @@ impl StepPart21Parser {
                 }
             }
             ExactCurve3D::Circle { placement, .. } | ExactCurve3D::Ellipse { placement, .. } => {
-                if v_start == v_end {
-                    (0.0, std::f64::consts::TAU)
-                } else {
-                    let x_ax = placement.ref_direction_x;
-                    let y_ax = placement.axis_y();
-                    let rel_s = p_s - placement.location;
-                    let rel_e = p_e - placement.location;
-                    let mut a_s = rel_s.dot(&y_ax).atan2(rel_s.dot(&x_ax));
-                    if a_s < -1e-9 {
-                        a_s += std::f64::consts::TAU;
-                    } else if a_s < 0.0 {
-                        a_s = 0.0;
-                    }
-                    let a_e = rel_e.dot(&y_ax).atan2(rel_e.dot(&x_ax));
-                    let dt = if sense {
-                        let d = (a_e - a_s).rem_euclid(std::f64::consts::TAU);
-                        if d < 1e-9 {
-                            std::f64::consts::TAU
-                        } else {
-                            d
-                        }
+                // The circle/ellipse parameter is the *curve's own* angle measured from the
+                // placement's reference direction; the step file (correctly) stores no trim
+                // parameters, so the interval has to be recovered from the two edge vertices.
+                //
+                // Never normalise that angle into `[0, 2*pi)`: the angle the geometry actually
+                // has is `atan2`'s natural branch `(-pi, pi]`, and the writer's PCURVEs are
+                // parameterised over exactly the same interval as the 3D curve. Forcing the
+                // start angle to `[0, 2*pi)` silently moves it by one full turn (an arc from
+                // u = -0.985 to +0.985 came back as 5.298 -> 7.268), and every PCURVE whose
+                // knot domain is the original interval then evaluates *outside* its domain and
+                // clamps to a constant. That is the defect behind the unstable
+                // "pocket cut into a hole wall" STEP round trip (register A08): the cylindrical
+                // face's trim loops collapsed to straight chords and the re-imported volume was
+                // 1.6 % high. Closed edges (start vertex == end vertex) are the same formula
+                // with `a_e == a_s`: the seam parameter must stay at the vertex angle, so the
+                // edge starts at its own vertex and sweeps one full turn.
+                let x_ax = placement.ref_direction_x;
+                let y_ax = placement.axis_y();
+                let rel_s = p_s - placement.location;
+                let a_s = rel_s.dot(&y_ax).atan2(rel_s.dot(&x_ax));
+                let a_e = (p_e - placement.location)
+                    .dot(&y_ax)
+                    .atan2((p_e - placement.location).dot(&x_ax));
+                let dt = if sense {
+                    let d = (a_e - a_s).rem_euclid(std::f64::consts::TAU);
+                    if d < 1e-9 {
+                        std::f64::consts::TAU
                     } else {
-                        let d = (a_s - a_e).rem_euclid(std::f64::consts::TAU);
-                        if d < 1e-9 {
-                            -std::f64::consts::TAU
-                        } else {
-                            -d
-                        }
-                    };
-                    (a_s, a_s + dt)
-                }
+                        d
+                    }
+                } else {
+                    let d = (a_s - a_e).rem_euclid(std::f64::consts::TAU);
+                    if d < 1e-9 {
+                        -std::f64::consts::TAU
+                    } else {
+                        -d
+                    }
+                };
+                (a_s, a_s + dt)
             }
             ExactCurve3D::BSplineWithKnots { unique_knots, .. } => (
                 *unique_knots.first().unwrap_or(&0.0),

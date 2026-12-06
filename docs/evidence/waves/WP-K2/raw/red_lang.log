@@ -1,0 +1,45 @@
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-K2\crates\aether-lang)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.95s
+     Running tests\wp_k2_local_selectors.rs (G:/newcad/target/wt/WP-K2\debug\deps\wp_k2_local_selectors-abaaf5c811a28b2a.exe)
+
+running 4 tests
+test local_selector_is_available_in_dsl ... FAILED
+test faces_axis_extreme_returns_extreme_faces_only ... FAILED
+test invalid_local_selector_arguments_are_errors ... FAILED
+test within_sphere_narrows_to_8_edges ... FAILED
+
+failures:
+
+---- local_selector_is_available_in_dsl stdout ----
+
+thread 'local_selector_is_available_in_dsl' (109744) panicked at crates\aether-lang\tests\wp_k2_local_selectors.rs:202:47:
+within_sphere(...) must parse: CompilerDiagnostic { message: "Unknown selector predicate 'within_sphere'", line: 3, col: 53, snippet: "    |> fillet(target = edges(convex && within_sphere(center = [50mm, 40mm, 25mm], radius = 60mm)), radius = 1mm);", suggestion: "Use convex, concave, normal ~ +Z, from_feature(...), adjacent_to(...), axis_max(+Z)." }
+
+---- faces_axis_extreme_returns_extreme_faces_only stdout ----
+
+thread 'faces_axis_extreme_returns_extreme_faces_only' (54924) panicked at crates\aether-lang\tests\wp_k2_local_selectors.rs:286:13:
+assertion `left == right` failed: no explicit top_k must mean the extreme-set sentinel (0), not a frozen 4 (A10)
+  left: 4
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- invalid_local_selector_arguments_are_errors stdout ----
+
+thread 'invalid_local_selector_arguments_are_errors' (135248) panicked at crates\aether-lang\tests\wp_k2_local_selectors.rs:389:9:
+invalid selector argument `edges(within_sphere([50, 40, 25], 0))` must be rejected with a message naming 'radius', got: Unknown selector predicate 'within_sphere'
+
+---- within_sphere_narrows_to_8_edges stdout ----
+
+thread 'within_sphere_narrows_to_8_edges' (133128) panicked at crates\aether-lang\tests\wp_k2_local_selectors.rs:103:40:
+the DSL must parse within_sphere(...) — WP-K2 exposes the contract's WithinSphere predicate: CompilerDiagnostic { message: "Unknown selector predicate 'within_sphere'", line: 4, col: 43, snippet: "    |> fillet(target = edges(within_sphere([35mm, 20mm, 25mm], 60mm)), radius = 1mm);", suggestion: "Use convex, concave, normal ~ +Z, from_feature(...), adjacent_to(...), axis_max(+Z)." }
+
+
+failures:
+    faces_axis_extreme_returns_extreme_faces_only
+    invalid_local_selector_arguments_are_errors
+    local_selector_is_available_in_dsl
+    within_sphere_narrows_to_8_edges
+
+test result: FAILED. 0 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-lang --test wp_k2_local_selectors`
