@@ -1,0 +1,95 @@
+=== PROVEN-RED: WP-K7 on untouched baseline master 3e489d2 ===
+worktree: G:/newcad/.worktrees/WP-K7-red (detached HEAD)
+commit: 3e489d2657508e1b7a4845165949ee22ab76e854 feat(assembly): constraint solver, DOF diagnosis, generic mechanisms and assembly tree with nested-pose fix (M16 crate-level, WP-I3)
+test files copied from the WP-K7 branch (representation-neutral):
+  crates/aether-kernel/tests/wp_k7_surface_primitives.rs
+  crates/aether-lang/tests/wp_k7_surface_dsl.rs
+
+--- command: cargo test -j 1 -p aether-kernel --test wp_k7_surface_primitives ---
+error[E0599]: no method named `sphere_solid` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k7_surface_primitives.rs:585:14
+    |
+584 |           let err = kernel
+    |  ___________________-
+585 | |             .sphere_solid(radius, center, "bad")
+    | |_____________-^^^^^^^^^^^^
+    |
+help: there is a method `scale_solid` with a similar name
+    |
+585 -             .sphere_solid(radius, center, "bad")
+585 +             .scale_solid(radius, center, "bad")
+    |
+
+error[E0599]: no method named `cone_solid` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k7_surface_primitives.rs:600:14
+    |
+599 |           let err = kernel
+    |  ___________________-
+600 | |             .cone_solid(r1, r2, h, [0.0, 0.0, 0.0], axis, "bad")
+    | |_____________-^^^^^^^^^^
+    |
+help: there is a method `scale_solid` with a similar name, but with different arguments
+   --> crates\aether-kernel\src\tessellator.rs:616:5
+    |
+616 |     pub fn scale_solid(&self, base_handle: u64, factor: f64, feature_tag: &str) -> Result<u64, String> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `torus_solid` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k7_surface_primitives.rs:614:14
+    |
+613 |           let err = kernel
+    |  ___________________-
+614 | |             .torus_solid(major, minor, [0.0, 0.0, 0.0], axis, "bad")
+    | |             -^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+    | |_____________|
+    |
+
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `aether-kernel` (test "wp_k7_surface_primitives") due to 20 previous errors
+EXIT_CODE_AETHER_KERNEL=101
+
+--- command: cargo test -j 1 -p aether-lang --test wp_k7_surface_dsl ---
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-K7-red\crates\aether-lang)
+error[E0599]: no variant, associated function, or constant named `SurfacePrimitive` found for enum `ConstructiveOpKind` in the current scope
+  --> crates\aether-lang\tests\wp_k7_surface_dsl.rs:54:51
+   |
+54 |             aether_contracts::ConstructiveOpKind::SurfacePrimitive,
+   |                                                   ^^^^^^^^^^^^^^^^ variant, associated function, or constant not found in `ConstructiveOpKind`
+
+error[E0599]: no variant, associated function, or constant named `SurfacePrimitive` found for enum `ConstructiveOpKind` in the current scope
+  --> crates\aether-lang\tests\wp_k7_surface_dsl.rs:58:72
+   |
+58 |     assert_eq!(snapshot.op_kind, aether_contracts::ConstructiveOpKind::SurfacePrimitive);
+   |                                                                        ^^^^^^^^^^^^^^^^ variant, associated function, or constant not found in `ConstructiveOpKind`
+
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `aether-lang` (test "wp_k7_surface_dsl") due to 2 previous errors
+EXIT_CODE_AETHER_LANG=101
+
+--- command: cargo test -j 1 -p aether-kernel-occt --test wp_k7_surface_primitives ---
+   --> crates\aether-contracts\src\lib.rs:645:5
+    |
+645 |     fn scale_solid(&self, _base_handle: u64, _factor: f64, _feature_tag: &str) -> Result<u64, String> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `torus_solid` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel-occt\tests\wp_k7_surface_primitives.rs:151:30
+    |
+151 |         ("torus R=0", kernel.torus_solid(0.0, 1.0, [0.0; 3], axis, "t")),
+    |                              ^^^^^^^^^^^ method not found in `OcctKernel`
+
+error[E0599]: no method named `torus_solid` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel-occt\tests\wp_k7_surface_primitives.rs:152:30
+    |
+152 |         ("torus r=0", kernel.torus_solid(10.0, 0.0, [0.0; 3], axis, "t")),
+    |                              ^^^^^^^^^^^ method not found in `OcctKernel`
+
+error[E0599]: no method named `torus_solid` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel-occt\tests\wp_k7_surface_primitives.rs:153:31
+    |
+153 |         ("torus r>=R", kernel.torus_solid(10.0, 12.0, [0.0; 3], axis, "t")),
+    |                               ^^^^^^^^^^^ method not found in `OcctKernel`
+
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `aether-kernel-occt` (test "wp_k7_surface_primitives") due to 17 previous errors
+EXIT_CODE_AETHER_KERNEL_OCCT=101
