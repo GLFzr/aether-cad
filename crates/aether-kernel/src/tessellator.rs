@@ -359,6 +359,114 @@ impl HybridGeometryKernel {
         self.facet_tolerance_reports.read().unwrap().get(&handle).cloned()
     }
 
+    /// WP-K11 (M20): N-ary subtract — remove every tool from `base` with **one** exact boolean
+    /// fold and **one** final tessellation.
+    ///
+    /// This is an inherent method, deliberately not a new `GeometryKernelTrait` member (the
+    /// contract is frozen; a bulk-boolean trait addition would be a contract change). Callers that
+    /// hold the concrete kernel can use it; everybody else keeps the trait's one-boolean-per-tool
+    /// behaviour. The evaluator reaches it through [`aether_contracts`]-typed downcasting in
+    /// `aether_lang::evaluator::BatchKernel`, exactly like WP-I1's persistent-id accessors.
+    ///
+    /// Semantics are identical to `N` consecutive `boolean_op(.., BooleanSubtract)` calls:
+    /// * the exact fast path folds the tools into the retained exact B-Rep (each intermediate is
+    ///   audited with `validate_closed_manifold`, so a partially folded B-Rep is never returned);
+    /// * any tool that the exact path cannot fold (or that produces a non-manifold intermediate)
+    ///   falls back to the historical sequential loop — never to an approximating substitute.
+    pub fn boolean_subtract_many(
+        &self,
+        base_handle: u64,
+        tool_handles: &[u64],
+        feature_tag: &str,
+    ) -> Result<u64, String> {
+        if tool_handles.is_empty() {
+            return Ok(base_handle);
+        }
+        let t0 = Instant::now();
+        let base_st = self.get_solid(base_handle)?;
+
+        // -- fast path: fold every tool into the retained exact B-Rep, tessellate once ---------
+        let mut folded = base_st.solid.exact_brep.clone();
+        let mut foldable = folded.is_some();
+        // The sequential path keeps the *last* boolean's ghost tool body on the final handle
+        // (`export_snapshot` ships it as `ghost_tool_mesh`). The batch must not silently drop it,
+        // so the ghost of the last fold travels with the batched result.
+        let mut last_ghost = None;
+        if let Some(exact) = folded.as_mut() {
+            for &tool_handle in tool_handles {
+                let Ok(tool_st) = self.get_solid(tool_handle) else {
+                    foldable = false;
+                    break;
+                };
+                let Some(tool_exact) = tool_st.solid.exact_brep.as_ref() else {
+                    foldable = false;
+                    break;
+                };
+                match boolean_exact_brep(exact, tool_exact, ConstructiveOpKind::BooleanSubtract, feature_tag) {
+                    Ok((result, ghost)) if result.validate_closed_manifold().is_ok() => {
+                        last_ghost = ghost;
+                        *exact = result;
+                    }
+                    _ => {
+                        foldable = false;
+                        break;
+                    }
+                }
+            }
+        }
+        if foldable {
+            let exact = folded.expect("checked above");
+            let (solid, report) = self.tessellate_exact_result_with_report(&exact);
+            if solid.is_watertight && solid.volume_mm3 > 1e-6 {
+                let ghost = last_ghost.map(|ghost| tessellate_exact_brep_to_solid(&ghost));
+                let handle = self.alloc_solid(StoredSolidState {
+                    solid,
+                    ghost,
+                    volume_before_mm3: base_st.solid.volume_mm3,
+                    execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
+                    warning: None,
+                });
+                if let Some(report) = report {
+                    self.store_facet_tolerance_report(handle, report);
+                }
+                return Ok(handle);
+            }
+        }
+
+        // -- fallback: the historical sequence, one boolean per tool -------------------------
+        let mut handle = base_handle;
+        for &tool_handle in tool_handles {
+            handle = GeometryKernelTrait::boolean_op(
+                self,
+                handle,
+                tool_handle,
+                ConstructiveOpKind::BooleanSubtract,
+                feature_tag,
+            )?;
+        }
+        Ok(handle)
+    }
+
+    /// WP-K11 (M20): tessellate an exact boolean result **once**, at the delivery chord tolerance.
+    ///
+    /// The mesh is the one the product actually delivers, and the measured report travels with it.
+    /// When chord refinement would break watertightness or 2-manifoldness the historical internal
+    /// tessellation is used instead (same guard as
+    /// [`crate::exact_tessellator::tessellate_exact_brep_to_solid_chord_refined_checked`]), and the
+    /// caller stores no report so `delivery_tessellation` re-tessellates as before.
+    fn tessellate_exact_result_with_report(
+        &self,
+        exact: &crate::exact_brep::ExactManifoldSolidBRep,
+    ) -> (BRepSolid, Option<FacetToleranceReport>) {
+        let (refined, report) = tessellate_exact_brep_with_facet_tolerance(exact, self.facet_tolerance());
+        let (b_cnt, nm_cnt, mo_cnt) = crate::brep::validate_triangle_mesh_manifold(&refined.faces);
+        if refined.is_watertight && b_cnt == 0 && nm_cnt == 0 && mo_cnt == 0 && refined.volume_mm3 > 1e-6 {
+            (refined, Some(report))
+        } else {
+            (tessellate_exact_brep_to_solid(exact), None)
+        }
+    }
+
     // ========================================================================
     // WP-I1 (register M08, R55): TNP — persistent topology ids and selector rebinding.
     //
@@ -422,13 +530,29 @@ impl HybridGeometryKernel {
     /// (and its measured report), never the historical internal mesh: the delivered triangles are
     /// then a representation of the analytic solid whose chord deviation is known. A mesh-only
     /// solid keeps its own triangles and reports no chord bound.
+    ///
+    /// WP-K11 (M20): when the handle already carries a delivery tessellation *at the tolerance the
+    /// caller is asking for* — which is what [`HybridGeometryKernel::boolean_op`] just produced for
+    /// its result — the same triangles are converted and returned instead of re-triangulating the
+    /// exact B-Rep a second time. A 29-step chain used to triangulate every intermediate solid
+    /// twice (once for the handle, once for its snapshot); on a plate whose face carries one inner
+    /// loop per hole that second pass dominated the rebuild.
     fn delivery_tessellation(
         &self,
+        handle: u64,
         solid: &crate::brep::BRepSolid,
     ) -> (TessellatedSolidContract, Option<FacetToleranceReport>) {
+        let requested = self.facet_tolerance();
+        if solid.exact_brep.is_some() {
+            if let Some(report) = self.facet_tolerance_report(handle) {
+                if (report.requested_chord_tol_mm - requested.chord_tol_mm).abs() <= 1e-15 {
+                    return (crate::brep::tessellate_brep_solid(solid), Some(report));
+                }
+            }
+        }
         match solid.exact_brep.as_ref() {
             Some(exact) => {
-                let (tessellated, report) = tessellate_exact_brep_with_facet_tolerance(exact, self.facet_tolerance());
+                let (tessellated, report) = tessellate_exact_brep_with_facet_tolerance(exact, requested);
                 (crate::brep::tessellate_brep_solid(&tessellated), Some(report))
             }
             None => (crate::brep::tessellate_brep_solid(solid), None),
@@ -879,16 +1003,21 @@ impl GeometryKernelTrait for HybridGeometryKernel {
             _ => None,
         };
 
-        let (solid, ghost) = if let Some((exact_res, exact_ghost)) = exact_attempt {
-            let exact_solid = tessellate_exact_brep_to_solid(&exact_res);
+        let (solid, ghost, facet_report) = if let Some((exact_res, exact_ghost)) = exact_attempt {
+            // WP-K11 (M20): tessellate the exact result once at the delivery chord tolerance and
+            // keep the report on the handle, so `delivery_tessellation` can hand the identical
+            // triangles to the snapshot instead of triangulating the same exact B-Rep again.
+            let (exact_solid, report) = self.tessellate_exact_result_with_report(&exact_res);
             if exact_solid.is_watertight && exact_solid.volume_mm3 > 1e-6 {
                 let ghost_solid = exact_ghost.map(|eg| tessellate_exact_brep_to_solid(&eg));
-                (exact_solid, ghost_solid)
+                (exact_solid, ghost_solid, report)
             } else {
-                boolean_brep(&base_st.solid, &tool_st.solid, op, feature_tag)?
+                let (solid, ghost) = boolean_brep(&base_st.solid, &tool_st.solid, op, feature_tag)?;
+                (solid, ghost, None)
             }
         } else {
-            boolean_brep(&base_st.solid, &tool_st.solid, op, feature_tag)?
+            let (solid, ghost) = boolean_brep(&base_st.solid, &tool_st.solid, op, feature_tag)?;
+            (solid, ghost, None)
         };
 
         // S02: an empty boolean result (disjoint operands, a zero-gap/tangent contact, or a tool
@@ -903,13 +1032,17 @@ impl GeometryKernelTrait for HybridGeometryKernel {
             tool_st.solid.volume_mm3,
         )?;
 
-        Ok(self.alloc_solid(StoredSolidState {
+        let handle = self.alloc_solid(StoredSolidState {
             solid,
             ghost,
             volume_before_mm3: base_st.solid.volume_mm3,
             execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
             warning: None,
-        }))
+        });
+        if let Some(report) = facet_report {
+            self.store_facet_tolerance_report(handle, report);
+        }
+        Ok(handle)
     }
 
     fn apply_fillet(
@@ -1046,7 +1179,7 @@ impl GeometryKernelTrait for HybridGeometryKernel {
         // A07/A06: deliver the tolerance-driven tessellation of the exact B-Rep (when there is
         // one) and keep its measured chord/volume report on the handle. The ghost/tool body is
         // never delivered as a part, so it keeps the internal mesh.
-        let (main_mesh, facet_report) = self.delivery_tessellation(&st.solid);
+        let (main_mesh, facet_report) = self.delivery_tessellation(handle, &st.solid);
         if let Some(report) = facet_report {
             self.store_facet_tolerance_report(handle, report);
         }
@@ -1160,7 +1293,7 @@ impl GeometryKernelTrait for HybridGeometryKernel {
 
     fn solid_mesh(&self, handle: u64) -> Result<TessellatedSolidContract, String> {
         let st = self.get_solid(handle)?;
-        let (mesh, facet_report) = self.delivery_tessellation(&st.solid);
+        let (mesh, facet_report) = self.delivery_tessellation(handle, &st.solid);
         if let Some(report) = facet_report {
             self.store_facet_tolerance_report(handle, report);
         }
