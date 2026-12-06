@@ -1,0 +1,89 @@
+{
+  "record_id": "WP-D5-step-import-cases",
+  "date": "2026-12-06",
+  "author": "wp-d5 (WP-D5 STEP import + third-party benchmark, M04/M05/M27)",
+  "approved_by": "PENDING — Lead / gate-fix own tools/gate_s/**; this is the required case_change_record for an additive corpus + instrument extension request",
+  "kind": "additive cases + three additive assertion types + one additive http step field (no existing case, assertion, tolerance or oracle is modified)",
+  "frozen_before": "gate-s/baseline-v3 (docs/evidence/gate_s/FREEZE_v3.md)",
+  "source": {
+    "draft": "docs/evidence/waves/WP-D5/gate_s_cases_draft.json",
+    "proven_red": "docs/evidence/waves/WP-D5/proven_red.json",
+    "wp_commits": [
+      "b5cf89673aaaf43cd38e7166fee13c8d8268d7c9 (STEP import product entry + NIST fixtures + product gates)",
+      "658ff99f0072b6d37e260ca72bc174986b1b0829 (MCP import gates + payload-argument resolution fix)"
+    ],
+    "product_change": "POST /api/import/stp + MCP aether_import_step; AutoKernel::read_step_occt (OCCT-authoritative import entry)"
+  },
+  "new_case_file": "tools/gate_s/cases/wp_d5_step_import.json",
+  "corpus": "WP-D5",
+  "cases": [
+    {
+      "id": "WP-D5-M04-import-own-roundtrip",
+      "build": "default",
+      "class": "M",
+      "register_ids": ["M04"],
+      "expect": ["http 200", "import_volume rel 1e-6 vs in-memory body", "import_honesty MANIFOLD/AP242/degraded=false"],
+      "why": "register M04: 6 endpoints / 24 tools / CLI, none accepts STEP; the own-export round trip is the smallest end-to-end proof that imported bytes describe the body the workspace exported"
+    },
+    {
+      "id": "WP-D5-M05-nist-ctc01/ctc03/ctc04/ftc11/stc06",
+      "build": "default",
+      "class": "M",
+      "register_ids": ["M05", "M27"],
+      "expect": ["http 200", "import_volume rel 1e-5 vs CATIA V5 reference", "import_honesty", "import_topology face/edge minimums"],
+      "why": "register M05: no third-party STEP has ever been imported; register M27: no third-party CAD was used to validate an import. The five NIST AP242 samples are third-party CAD exports and the reference volume is CATIA V5's own mass-properties answer."
+    },
+    {
+      "id": "WP-D5-M27-nist-ap203-schema",
+      "build": "default",
+      "class": "M",
+      "register_ids": ["M27", "M05"],
+      "expect": ["http 200", "import_honesty schema=AP203", "import_volume rel 1e-5"],
+      "why": "D17 schema honesty: an AP203 file must be reported AP203, not rounded to AP242; the reader must handle a file no AETHER writer could emit"
+    },
+    {
+      "id": "WP-D5-M04-import-unreadable-explicit",
+      "build": "default",
+      "class": "M",
+      "must_fail": true,
+      "register_ids": ["M04", "M05"],
+      "expect": ["http 4xx", "status_on_failure", "error_text"],
+      "why": "S-class requirement carried by the M04 entry: an unreadable payload must be a refusal with a reason, never a 200/empty part"
+    },
+    {
+      "id": "WP-D5-M04-import-bad-request-explicit",
+      "build": "default",
+      "class": "M",
+      "must_fail": true,
+      "register_ids": ["M04"],
+      "expect": ["http 4xx", "status_on_failure", "error_text"],
+      "why": "the exactly-one-payload rule must be enforced at the product boundary"
+    }
+  ],
+  "instrument_change_requested": {
+    "step_field": {
+      "op": "http",
+      "field": "body_from_export",
+      "why": "the own-export round trip needs the exported bytes as the next request body; no existing op can chain two steps (the export record stores text, but it is not a body source)"
+    },
+    "driver_record": {
+      "op": "http",
+      "fields": ["json", "error_text"],
+      "why": "import cases need the response values (volume_mm3, face_count, schema) and the refusal reason; evaluate already records both, http does not"
+    },
+    "assertions": [
+      {"name": "import_volume", "why": "volume of an /api/import/stp response against the CATIA reference within a frozen rel_tol; absent volume fails closed"},
+      {"name": "import_honesty", "why": "the five D17 representation-honesty keys must be present and consistent (representation/schema/degraded); a plain schema string would not prove D17"},
+      {"name": "import_topology", "why": "face/edge census of the imported body; a null edge count is only accepted with an explicit reason"}
+    ],
+    "compatibility": "All three assertions and the step field are additive; no existing assertion semantics, tolerance or verdict rule changes. The cases themselves are additive (new file, new ids)."
+  },
+  "tolerance_change": "none for any existing case. The new cases carry their own tolerances: 1e-6 (own round trip, the task contract) and 1e-5 (NIST volume vs CATIA V5). The 1e-5 basis is documented in docs/evidence/waves/WP-D5/nist_samples/PROVENANCE.md §Tolerance: 500x tighter than the repo's 0.5% exact-B-Rep CATIA catalogue (crates/aether-app/tests/fixtures/catia_volume_baselines.json / scripts/catia_audit_common.evaluate_volume_gate) and 16x above the largest measured deviation (6.2e-7); it is frozen in three places that must agree (PROVENANCE.md, reference_volumes.json, NIST_VOLUME_REL_TOL in the rust test).",
+  "assertion_change": "three additive assertion types requested (import_volume / import_honesty / import_topology) plus the additive http fields body_from_export, json, error_text. No existing assertion is modified, removed or relaxed.",
+  "expected_effect": "Nine additional M-class import cases in the default build, fast mode (each NIST import measures ~1-6 s on the WP-D5 host; total < 30 s). They convert register M04/M05/M27 from 'absent capability' to measured, third-party-CAD-validated behaviour. They cannot change the verdict of any existing case.",
+  "notes": [
+    "The case bodies reference committed fixtures under docs/evidence/waves/WP-D5/nist_samples/ (SHA-256 in reference_volumes.json); Gate-S drives a server on the same host, so the server-side `path` form works.",
+    "Before WP-D5 every one of these cases is UNKNOWN/absent (no entry point). Proven-red logs: docs/evidence/waves/WP-D5/raw/proven_red_app_baseline.log and proven_red_mcp_baseline.log.",
+    "The import entry calls OCCT directly rather than the analytic-first trait `read_step`: the analytic parser silently returns a wrong body for third-party STEP (+0.083% / +19.8% measured on the NIST samples) and panics on one valid AP242 file. That is a product-path decision (AutoKernel::read_step_occt, additive; contract D16 #20 untouched) — see WP-D5 REPORT.md §5."
+  ]
+}

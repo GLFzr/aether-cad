@@ -1,0 +1,266 @@
+{
+  "wp": "WP-D5",
+  "date": "2026-12-06",
+  "status": "DRAFT — for the Lead / gate-fix to merge; WP-D5 must not modify the frozen tools/gate_s/** tree",
+  "proposed_case_file": "tools/gate_s/cases/wp_d5_step_import.json",
+  "freeze_note": "The frozen corpus (docs/evidence/gate_s/FREEZE_v3.md, tag gate-s/baseline-v3) requires any corpus change to carry a case_change_record + Lead approval. Every case below is ADDITIVE (new file, new case ids); no existing case, tolerance, assertion or oracle is touched. Two SMALL instrument extensions are requested (see instrument_additions_requested) because import cases need (a) the exported STEP bytes of the previous step and (b) the import response JSON; both are additive driver/assertion capabilities, not changes to existing assertions.",
+  "instrument_additions_requested": [
+    {
+      "kind": "step-field",
+      "op": "http",
+      "field": "body_from_export",
+      "semantics": "When present, the step body is the raw bytes of the named previous `export` step's payload (e.g. `\"body_from_export\": \"stp\"`), so the own-export round trip can be driven end-to-end through the shipped HTTP channel. No other op is changed."
+    },
+    {
+      "kind": "driver-record",
+      "op": "http",
+      "field": "json / error_text",
+      "semantics": "Record `json` (parsed body when the response is JSON) and `error_text` (the `error`/`reason` it carries) on `http` steps, exactly as `evaluate` already records them. Required by the unreadable-import case (must be a 4xx that also explains itself) and by the import value assertions below."
+    },
+    {
+      "kind": "assertion",
+      "name": "import_volume",
+      "semantics": "Reads the JSON body of an `http` step that called `/api/import/stp` and compares `volume_mm3` to `{value, rel_tol}` (or `{selector: {step: N, field: \"volume_mm3\"}}`). Fail-closed: a missing/non-numeric volume is a failure, never a skip."
+    },
+    {
+      "kind": "assertion",
+      "name": "import_honesty",
+      "semantics": "Reads `representation`, `degraded`, `schema` and the presence of the five D17 keys from the import JSON of an `http` step; compares against `{representation: \"MANIFOLD_SOLID_BREP\", schema: \"AP242\", degraded: false}` and fails if any D17 key is absent."
+    },
+    {
+      "kind": "assertion",
+      "name": "import_topology",
+      "semantics": "Reads `face_count` / `edge_count` (+ `edge_count_unavailable_reason`) from the import JSON; `{face_min: N, edge_min: M, allow_unavailable_edge_reason: bool}`. A null edge count is only accepted when `edge_count_unavailable_reason` is a non-empty string."
+    }
+  ],
+  "cases": [
+    {
+      "id": "WP-D5-M04-import-own-roundtrip",
+      "corpus": "WP-D5",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        { "op": "evaluate", "model": "docs/challenge_exam/models/probe_fillet.aether" },
+        { "op": "export", "kind": "stp", "part_name": "WP-D5-RT" },
+        { "op": "http", "method": "POST", "path": "/api/import/stp", "body_from_export": "stp" }
+      ],
+      "expect": {
+        "http": 200,
+        "import_volume": { "selector": { "step": 2, "field": "volume_mm3" }, "value": 393181.661776905, "rel_tol": 1e-6 },
+        "import_honesty": { "step": 2, "representation": "MANIFOLD_SOLID_BREP", "schema": "AP242", "degraded": false }
+      },
+      "register_ids": ["M04"],
+      "title": "WP-D5/M04: our own AP242 STEP export imports back through POST /api/import/stp within 1e-6 relative volume",
+      "oracle": "The in-memory body's own volume is the oracle (measured on the post-WP-D5 tree: before 393181.661776905 mm^3, after 393181.661776910 mm^3, relative 1.288e-14). The fixture is a rolling-ball fillet, i.e. an OCCT-owned body, so the import cannot be served by the analytic parser — it must be OCCT `read_step`. Before WP-D5 the route answers 404 'Not found' (proven-red: docs/evidence/waves/WP-D5/raw/proven_red_app_baseline.log).",
+      "proven_red": {
+        "commit": "bca6b0b",
+        "observed": "POST /api/import/stp -> 404 {\"error\":\"Not found\"}; no STEP import product entry exists"
+      }
+    },
+    {
+      "id": "WP-D5-M05-nist-ctc01",
+      "corpus": "WP-D5",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {
+          "op": "http",
+          "method": "POST",
+          "path": "/api/import/stp",
+          "body": "{\"path\": \"docs/evidence/waves/WP-D5/nist_samples/nist_ctc_01_asme1_ap242-e1.stp\"}",
+          "timeout_s": 300
+        }
+      ],
+      "expect": {
+        "http": 200,
+        "import_volume": { "selector": { "step": 0, "field": "volume_mm3" }, "value": 14644823.575, "rel_tol": 1e-5 },
+        "import_honesty": { "step": 0, "representation": "MANIFOLD_SOLID_BREP", "schema": "AP242", "degraded": false },
+        "import_topology": { "step": 0, "face_min": 100, "edge_min": 300, "allow_unavailable_edge_reason": false }
+      },
+      "register_ids": ["M05", "M27"],
+      "title": "WP-D5/M05+M27: NIST third-party AP242 sample 1/5 imports to the CATIA V5 reference volume",
+      "oracle": "CATIA V5 (independent commercial CAD) volume of the same NIST file: 14644823.575 mm^3 (reference_volumes.json). Frozen tolerance 1e-5: 500x tighter than the repo's 0.5% exact-B-Rep CATIA catalogue and 16x above the largest measured deviation. Measured post-WP-D5: 14644823.305613 mm^3, rel 1.839e-08, 117 faces / 322 edges."
+    },
+    {
+      "id": "WP-D5-M05-nist-ctc03",
+      "corpus": "WP-D5",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {
+          "op": "http",
+          "method": "POST",
+          "path": "/api/import/stp",
+          "body": "{\"path\": \"docs/evidence/waves/WP-D5/nist_samples/nist_ctc_03_asme1_ap242-e2.stp\"}"
+        }
+      ],
+      "expect": {
+        "http": 200,
+        "import_volume": { "selector": { "step": 0, "field": "volume_mm3" }, "value": 332122.9015, "rel_tol": 1e-5 },
+        "import_honesty": { "step": 0, "representation": "MANIFOLD_SOLID_BREP", "schema": "AP242", "degraded": false },
+        "import_topology": { "step": 0, "face_min": 100, "edge_min": 300, "allow_unavailable_edge_reason": false }
+      },
+      "register_ids": ["M05", "M27"],
+      "title": "WP-D5/M05+M27: NIST third-party AP242 sample 2/5 imports to the CATIA V5 reference volume",
+      "oracle": "CATIA V5 volume 332122.9015 mm^3. Measured post-WP-D5: 332122.907627 mm^3 (rel 1.845e-08), 120 faces / 354 edges."
+    },
+    {
+      "id": "WP-D5-M05-nist-ctc04",
+      "corpus": "WP-D5",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {
+          "op": "http",
+          "method": "POST",
+          "path": "/api/import/stp",
+          "body": "{\"path\": \"docs/evidence/waves/WP-D5/nist_samples/nist_ctc_04_asme1_ap242-e1.stp\"}",
+          "timeout_s": 300
+        }
+      ],
+      "expect": {
+        "http": 200,
+        "import_volume": { "selector": { "step": 0, "field": "volume_mm3" }, "value": 17519779.4866, "rel_tol": 1e-5 },
+        "import_honesty": { "step": 0, "representation": "MANIFOLD_SOLID_BREP", "schema": "AP242", "degraded": false },
+        "import_topology": { "step": 0, "face_min": 400, "edge_min": 1000, "allow_unavailable_edge_reason": false }
+      },
+      "register_ids": ["M05", "M27"],
+      "title": "WP-D5/M05+M27: NIST third-party AP242 sample 3/5 imports to the CATIA V5 reference volume",
+      "oracle": "CATIA V5 volume 17519779.4866 mm^3. Measured post-WP-D5: 17519780.218756 mm^3 (rel 4.179e-08), 483 faces / 1174 edges. This sample is also the sharpest anti-analytic-parser probe: the analytic-first trait path silently returned 20,984,858.475012 mm^3 (+19.8%) for the same file, which is exactly why the import entry asks OCCT directly."
+    },
+    {
+      "id": "WP-D5-M05-nist-ftc11",
+      "corpus": "WP-D5",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {
+          "op": "http",
+          "method": "POST",
+          "path": "/api/import/stp",
+          "body": "{\"path\": \"docs/evidence/waves/WP-D5/nist_samples/nist_ftc_11_asme1_ap242-e2.stp\"}"
+        }
+      ],
+      "expect": {
+        "http": 200,
+        "import_volume": { "selector": { "step": 0, "field": "volume_mm3" }, "value": 5135.0552, "rel_tol": 1e-5 },
+        "import_honesty": { "step": 0, "representation": "MANIFOLD_SOLID_BREP", "schema": "AP242", "degraded": false },
+        "import_topology": { "step": 0, "face_min": 40, "edge_min": 100, "allow_unavailable_edge_reason": false }
+      },
+      "register_ids": ["M05", "M27"],
+      "title": "WP-D5/M05+M27: NIST third-party AP242 sample 4/5 imports to the CATIA V5 reference volume",
+      "oracle": "CATIA V5 volume 5135.0552 mm^3. Measured post-WP-D5: 5135.058392 mm^3 (rel 6.217e-07 — the largest deviation of the five, still 16x under the tolerance), 42 faces / 112 edges."
+    },
+    {
+      "id": "WP-D5-M05-nist-stc06",
+      "corpus": "WP-D5",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {
+          "op": "http",
+          "method": "POST",
+          "path": "/api/import/stp",
+          "body": "{\"path\": \"docs/evidence/waves/WP-D5/nist_samples/nist_stc_06_asme1_ap242-e3.stp\"}"
+        }
+      ],
+      "expect": {
+        "http": 200,
+        "import_volume": { "selector": { "step": 0, "field": "volume_mm3" }, "value": 3323540.4856, "rel_tol": 1e-5 },
+        "import_honesty": { "step": 0, "representation": "MANIFOLD_SOLID_BREP", "schema": "AP242", "degraded": false },
+        "import_topology": { "step": 0, "face_min": 140, "edge_min": 350, "allow_unavailable_edge_reason": false }
+      },
+      "register_ids": ["M05", "M27"],
+      "title": "WP-D5/M05+M27: NIST third-party AP242 sample 5/5 imports to the CATIA V5 reference volume",
+      "oracle": "CATIA V5 volume 3323540.4856 mm^3. Measured post-WP-D5: 3323540.520294 mm^3 (rel 1.044e-08), 144 faces / 370 edges. This sample also panics the analytic STEP parser (`step_parser.rs:182`, index out of bounds) if the import is routed through the analytic-first trait path; the OCCT-authoritative import entry imports it."
+    },
+    {
+      "id": "WP-D5-M27-nist-ap203-schema",
+      "corpus": "WP-D5",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {
+          "op": "http",
+          "method": "POST",
+          "path": "/api/import/stp",
+          "body": "{\"path\": \"docs/evidence/waves/WP-D5/nist_samples/nist_ftc_11_asme1_rb.stp\"}"
+        }
+      ],
+      "expect": {
+        "http": 200,
+        "import_volume": { "selector": { "step": 0, "field": "volume_mm3" }, "value": 5129.3845, "rel_tol": 1e-5 },
+        "import_honesty": { "step": 0, "representation": "MANIFOLD_SOLID_BREP", "schema": "AP203", "degraded": false },
+        "import_topology": { "step": 0, "face_min": 6, "edge_min": 12, "allow_unavailable_edge_reason": false }
+      },
+      "register_ids": ["M27", "M05"],
+      "title": "WP-D5/M27: a third-party AP203 export is imported and classified AP203 (schema is read from the file, never assumed AP242)",
+      "oracle": "CATIA V5 volume of the AP203 file 5129.3845 mm^3; measured post-WP-D5: 5129.386136 mm^3 (rel 3.190e-07), 6 faces / 12 edges."
+    },
+    {
+      "id": "WP-D5-M04-import-unreadable-explicit",
+      "corpus": "WP-D5",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "must_fail": true,
+      "steps": [
+        {
+          "op": "http",
+          "method": "POST",
+          "path": "/api/import/stp",
+          "body": "ISO-10303-21;\nHEADER;\nFILE_SCHEMA(('AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF'));\nENDSEC;\nDATA;\n#1=THIS_IS_NOT_A_VALID_STEP_ENTITY;\nENDSEC;\nEND-ISO-10303-21;\n"
+        }
+      ],
+      "expect": {
+        "http": "4xx",
+        "status_on_failure": "4xx",
+        "error_text": { "contains": "STEP" }
+      },
+      "register_ids": ["M04", "M05"],
+      "title": "WP-D5/M04: an unreadable STEP payload is an explicit 4xx with a reason — never a 200 with an empty part",
+      "oracle": "Post-WP-D5 measurement: HTTP 422 {\"error\":\"STEP import failed: the STEP payload carries no readable FILE_SCHEMA ...\"}; no handle and no volume in the body, workspace body unchanged. Before WP-D5 the route answered 404 (the case cannot pass either way on the baseline; proven-red evidence in the WP record)."
+    },
+    {
+      "id": "WP-D5-M04-import-bad-request-explicit",
+      "corpus": "WP-D5",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "must_fail": true,
+      "steps": [
+        { "op": "http", "method": "POST", "path": "/api/import/stp", "body": "{\"part_name\": \"no-payload\"}" }
+      ],
+      "expect": {
+        "http": "4xx",
+        "status_on_failure": "4xx",
+        "error_text": { "contains": "exactly one" }
+      },
+      "register_ids": ["M04"],
+      "title": "WP-D5/M04: an import request without exactly one payload form is a 400 that says so",
+      "oracle": "Post-WP-D5 measurement: HTTP 400 {\"error\":\"POST /api/import/stp needs exactly one STEP payload field (path / step_base64 / step_text); the JSON body supplied 0\"}."
+    }
+  ],
+  "expected_effect": "Additive only: 9 new M-class import cases (own round trip 1, NIST third-party volume/topology 6, explicit refusals 2). They convert register M04/M05/M27 from 'absent capability' to measured behaviour. They cannot change the verdict of any existing case.",
+  "notes": [
+    "The NIST fixture files are committed under docs/evidence/waves/WP-D5/nist_samples/ (5 AP242 + 1 AP203, 5.2 MB) with SHA-256 digests, the NIST README and the CATIA V5 reference measurements in reference_volumes.json. The case bodies use a path relative to the repo root; the server must therefore run on the same host (it always does in Gate-S).",
+    "Tolerance: 1e-5 is frozen in three places (PROVENANCE.md, reference_volumes.json, the rust test constant) and the rust test cross-checks them. The gate instrument proposal above hard-codes the same 1e-5 in each case, so a corpus edit that widens it is visible in review.",
+    "`import_honesty` deliberately requires all five D17 keys: 'schema string present' alone would let a result omit degraded_reason."
+  ]
+}
