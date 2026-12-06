@@ -1,0 +1,91 @@
+{
+  "wp": "WP-K5",
+  "title": "OCCT 默认化 + 6 通道（M17/M18）：默认 feature 含 occt、AutoKernel 产品路径、六条解析通道经只读解析句柄、D-023 降级接线、D-024 契约 v3.4 更正、默认套件逐条重基线",
+  "branch": "task/WP-K5",
+  "worktree": "G:/newcad/.worktrees/WP-K5",
+  "cargo_target_dir": "G:/newcad/target/wt/WP-K5",
+  "occt_root": "G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD",
+  "base_commit": "20354e0",
+  "base_commit_subject": "chore: restore lead workspace (docs numbers 362/277, D-021..D-028 decisions, gates.sh GS hard gate, ledger continuation)",
+  "proven_red_method": "All three acceptance criteria are new tests, so each proved-red was produced by restoring the pre-WP-K5 condition and running the NEW test (the committed expectation) against it:\n1. `default_build_manifold_step_for_fillet` — the change under test IS the default feature set. The red run builds the same commit with `--no-default-features` (byte-for-byte the pre-change default product build: the analytic kernel; `crates/aether-app/Cargo.toml` before WP-K5 had no `default` key). The test then asserts the post-change contract (MANIFOLD_SOLID_BREP) and fails with the observed FACETED_BREP.\n2. `six_channels_available_in_occt_mode` — the pre-change channel code was restored for the red run only: `git show 20354e0:crates/aether-mcp/src/tools.rs` was copied over the branch's tools.rs (the base commit's file), the OCCT-mode build was rebuilt, and the new test ran against it. The fixed file was restored from a saved copy afterwards.\n3. `baseline_changes_ledger_complete` — the ledger/corpus audit itself is the change. Red runs (a) removed every WP-K5 ledger row and (b) removed only the row for the one rebaselined test (`export_igs_empty_payload_is_error`); both make the audit fail with a specific message. The full ledger was restored from a saved copy afterwards.",
+  "env": {
+    "red_default_build": "CARGO_TARGET_DIR=G:/newcad/target/k5-analytic (analytic build of the same commit), cargo test -j 1 -p aether-app --test wp_k5_default_occt --no-default-features",
+    "green_default_build": "CARGO_TARGET_DIR=G:/newcad/target/wt/WP-K5, cargo test -j 1 -p aether-app --test wp_k5_default_occt",
+    "red_six_channels": "CARGO_TARGET_DIR=G:/newcad/target/wt/WP-K5, cargo test -j 1 -p aether-app --test wp_k5_default_occt (with tools.rs reverted to 20354e0)",
+    "green_six_channels": "CARGO_TARGET_DIR=G:/newcad/target/wt/WP-K5, cargo test -j 1 -p aether-app --test wp_k5_default_occt",
+    "red_ledger": "CARGO_TARGET_DIR=G:/newcad/target/wt/WP-K5, cargo test -j 1 -p aether-app --test wp_k5_baseline_ledger (with a WP-K5 ledger row removed)",
+    "green_ledger": "CARGO_TARGET_DIR=G:/newcad/target/wt/WP-K5, cargo test -j 1 -p aether-app --test wp_k5_baseline_ledger"
+  },
+  "cases": [
+    {
+      "id": "(1)",
+      "requirement": "§4.3 WP-K5 判据 `default_build_manifold_step_for_fillet`：默认构建（默认 feature 含 occt）下圆角件导出 STEP 为真 MANIFOLD_SOLID_BREP/ADVANCED_FACE，不是 FACETED（register M18）",
+      "test": "default_build_manifold_step_for_fillet",
+      "file": "crates/aether-app/tests/wp_k5_default_occt.rs",
+      "pre_change_condition": "same commit built with --no-default-features = the pre-WP-K5 default product build (analytic kernel)",
+      "command": "CARGO_TARGET_DIR=G:/newcad/target/k5-analytic cargo test -j 1 -p aether-app --test wp_k5_default_occt --no-default-features",
+      "exit_code": 101,
+      "result": "FAILED (1 passed / 2 failed; this test failed)",
+      "output_summary": "thread 'default_build_manifold_step_for_fillet' panicked at crates\\aether-app\\tests\\wp_k5_default_occt.rs:101: the default build's fillet snapshot must declare the true B-Rep representation, got: {\"accuracy\":{\"kind\":\"APPROXIMATE\",\"unit\":\"MILLIMETER\",\"value\":0.15224093497742652},\"degraded\":true,\"degraded_reason\":\"analytic fillet fallback: the rolling-ball arc of every filleted edge is approximated by 2 planar chord facet(s) (max chord deviation 0.152 mm); actual blend radius 2.000 mm, requested 2.000 mm, max safe 49.000 mm\",\"representation\":\"FACETED_BREP\",\"schema\":null} — left: FACETED_BREP, right: MANIFOLD_SOLID_BREP",
+      "note": "The red output is also the first proof of the D-023 wiring: the snapshot itself now carries representation=FACETED_BREP + degraded=true + the measured chord deviation (0.152 mm) instead of a clean-looking success. Post-change the same test passes and the STEP bytes contain MANIFOLD_SOLID_BREP + ADVANCED_FACE and no FACETED_BREP.",
+      "log": "docs/evidence/waves/WP-K5/raw/proven_red_default_build_manifold.log"
+    },
+    {
+      "id": "(2)",
+      "requirement": "§4.3 WP-K5 判据 `six_channels_available_in_occt_mode`：IGES / HLR / 平面剖切 / G0-G2 连续性 / 曲率 / SDF 六通道在 OCCT 模式对 analytic-owned 句柄返回可用结果（不再是 501）；OCCT-owned 句柄仍必须显式拒绝（register M17, contract v3.4 D10 接线）",
+      "test": "six_channels_available_in_occt_mode",
+      "file": "crates/aether-app/tests/wp_k5_default_occt.rs",
+      "pre_change_condition": "the branch's tools.rs replaced by `git show 20354e0:crates/aether-mcp/src/tools.rs` (pre-WP-K5 channel code: unconditional OCCT-mode refusal), everything else at the branch tip",
+      "command": "CARGO_TARGET_DIR=G:/newcad/target/wt/WP-K5 cargo test -j 1 -p aether-app --test wp_k5_default_occt",
+      "exit_code": 101,
+      "result": "FAILED (2 passed / 1 failed; this test failed)",
+      "output_summary": "thread 'six_channels_available_in_occt_mode' panicked at crates\\aether-app\\tests\\wp_k5_default_occt.rs:167: IGES must be available in the OCCT-mode build for an analytic-owned handle: {\"error\":\"IGES export requires the analytic B-Rep; the OCCT-mode workspace kernel (AutoKernel) exposes geometry only through GeometryKernelTrait (contract D10)\",\"export\":\"igs\"}",
+      "note": "The other two tests in the file pass in that run (default_build_manifold_step_for_fillet passes because the default feature is already flipped in that build; occt_owned_handle_channel_refusal_is_explicit passes because a refusal is what the old code does everywhere). Only the availability criterion is red, which is exactly the WP-K5 delta.",
+      "log": "docs/evidence/waves/WP-K5/raw/proven_red_six_channels.log"
+    },
+    {
+      "id": "(3a)",
+      "requirement": "§4.3 WP-K5 判据 `baseline_changes_ledger_complete`：每个变化测试都有 ledger 行（V3 §3 四件套；baseline_changes/README 的合法重基线出口）",
+      "test": "baseline_changes_ledger_complete",
+      "file": "crates/aether-app/tests/wp_k5_baseline_ledger.rs",
+      "pre_change_condition": "all nine WP-K5 ledger rows removed from docs/evidence/baseline_changes/ledger.jsonl (the default-feature switch and the 8 changed tests unrecorded)",
+      "command": "CARGO_TARGET_DIR=G:/newcad/target/wt/WP-K5 cargo test -j 1 -p aether-app --test wp_k5_baseline_ledger",
+      "exit_code": 101,
+      "result": "FAILED",
+      "output_summary": "thread 'baseline_changes_ledger_complete' panicked at crates\\aether-app\\tests\\wp_k5_baseline_ledger.rs:93: there must be at least one WP-K5 ledger row (the default-feature switch itself)",
+      "log": "docs/evidence/waves/WP-K5/raw/proven_red_ledger.log"
+    },
+    {
+      "id": "(3b)",
+      "requirement": "same criterion, the completeness check itself: a *declared* changed test whose ledger row is missing must fail, not just an empty ledger",
+      "test": "baseline_changes_ledger_complete",
+      "file": "crates/aether-app/tests/wp_k5_baseline_ledger.rs",
+      "pre_change_condition": "only the ledger row for the one rebaselined test (`export_igs_empty_payload_is_error`) removed; the other eight WP-K5 rows kept",
+      "command": "CARGO_TARGET_DIR=G:/newcad/target/wt/WP-K5 cargo test -j 1 -p aether-app --test wp_k5_baseline_ledger",
+      "exit_code": 101,
+      "result": "FAILED",
+      "output_summary": "thread 'baseline_changes_ledger_complete' panicked at crates\\aether-app\\tests\\wp_k5_baseline_ledger.rs:160: changed test `export_igs_empty_payload_is_error` has no WP-K5 ledger row naming it (baseline_changes_ledger_incomplete)",
+      "log": "docs/evidence/waves/WP-K5/raw/proven_red_ledger2.log"
+    }
+  ],
+  "green_runs": {
+    "default_build_manifold_step_for_fillet": "cargo test -j 1 -p aether-app --test wp_k5_default_occt => 3 passed / 0 failed",
+    "six_channels_available_in_occt_mode": "cargo test -j 1 -p aether-app --test wp_k5_default_occt => 3 passed / 0 failed (see raw/default_gate_after.log for the full workspace run)",
+    "baseline_changes_ledger_complete": "cargo test -j 1 -p aether-app --test wp_k5_baseline_ledger => 1 passed / 0 failed; standalone script `python docs/evidence/waves/WP-K5/verify_baseline_ledger.py` => PASS"
+  },
+  "d023_extra_witnesses": [
+    {
+      "test": "partial_fillet_carries_a_degradation_warning",
+      "file": "crates/aether-kernel/tests/wp_k5_degradation_wiring.rs",
+      "kind": "not proven-red by this WP (the kernel warning existed since WP-K4); this WP proves the warning now reaches the snapshot",
+      "command": "CARGO_TARGET_DIR=G:/newcad/target/wt/WP-K5 cargo test -j 1 -p aether-kernel --features occt --test wp_k5_degradation_wiring",
+      "result": "5 passed / 0 failed (partial fillet snapshot: healing_warning=Some + representation_honesty.degraded=true with requested/applied values)"
+    },
+    {
+      "test": "analytic_fillet_snapshot_is_degraded_faceted_with_measured_reason",
+      "file": "crates/aether-kernel/tests/wp_k5_degradation_wiring.rs",
+      "kind": "witnesses the second half of D-023: the analytic self-healing/faceting honesty record produced by WP-S2 is no longer dropped at the snapshot boundary",
+      "result": "passes in both builds; the pre-change red output is visible in the criterion (1) log above (snapshot carried FACETED_BREP + no honesty before, FACETED_BREP + degraded + measured reason now)"
+    }
+  ]
+}

@@ -339,6 +339,7 @@ mod tests {
             mass_property_accuracy: None,
             mass_property_note: None,
             density_source: None,
+            representation_honesty: None,
         }
     }
 

@@ -822,6 +822,7 @@ mod tests {
             mass_property_accuracy: None,
             mass_property_note: None,
             density_source: None,
+            representation_honesty: None,
         };
         let viols = DfmAuditor::audit_snapshot(&snap, ManufacturingProcess::Cnc3Axis);
         assert!(viols.iter().any(|v| v.code == "DFM-CNC-001"));

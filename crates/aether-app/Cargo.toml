@@ -7,10 +7,19 @@ authors.workspace = true
 repository.workspace = true
 description = "CLI, HTTP/binary IPC server, and assembly verification apps for AETHER-CAD"
 
-# Opt-in OCCT authority (contract D14). This is the product-level switch that turns the
-# OCCT-backed `AutoKernel` path on; without it the default build is the pure-Rust kernel and no
-# `cadrum` is compiled or linked (plan §T10b1, four-level propagation).
+# OCCT authority is the **product default** as of WP-K5 (register M18): the default build of the
+# app compiles and links `cadrum` and drives the OCCT-aware `AutoKernel`, so a user who runs the
+# product without flags gets true rolling-ball B-Rep features and authoritative STEP export instead
+# of the analytic fast path's 2-facet approximations. The pure-analytic kernel remains reachable
+# for library consumers (`aether-kernel` keeps its own opt-in `occt` feature) and for
+# `cargo build -p aether-app --no-default-features`.
+#
+# Contract D14 said "explicit opt-in, default analytic"; WP-K5 reverses that decision for the
+# **product** crate only and records the reversal in the Contract v3.4 appendix (D-024 authorised
+# the appendix; register M18 was the missing task). The library crates keep opt-in defaults so
+# their own unit tests still pin the analytic backend.
 [features]
+default = ["occt"]
 occt = ["aether-kernel/occt", "aether-mcp/occt", "aether-lang/occt"]
 
 [dependencies]

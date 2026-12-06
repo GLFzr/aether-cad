@@ -1,0 +1,84 @@
+{
+  "record_id": "WP-K5-001",
+  "wp": "WP-K5",
+  "created_at": "2026-12-06T11:05:00+08:00",
+  "commit_at_change": "20354e0 (WP-K5 base) — the WP-K5 branch tip is recorded in proven_red.json",
+  "kind": "draft_only + build-procedure change request",
+  "frozen_before": "gate-s/baseline-v2 (`tools/gate_s` tree b77ce9ff54b00b580edba65681b4298c66708bbc)",
+  "authorised_by": "docs/NEXT_ROUND_PLAN_V3.md §4.3 WP-K5（Gate-S 用例草案 + case_change_record；红线 3 明确不改 tools/gate_s/**）",
+  "files_modified_in_gate_s": [],
+  "case_drafts": "docs/evidence/waves/WP-K5/gate_s_cases_draft.json",
+  "draft_case_file_proposed": "tools/gate_s/cases/wp_k5_channels.json",
+  "draft_cases": [
+    {
+      "id": "WP-K5-M18-default-manifold",
+      "build": "default",
+      "class": "M",
+      "steps": "evaluate docs/challenge_exam/models/probe_fillet.aether; export stp",
+      "expect": ["http=200", "representation=MANIFOLD", "step_contains ADVANCED_FACE>=1"],
+      "register_ids": ["M18"],
+      "oracle": "the default product build must export a true MANIFOLD_SOLID_BREP fillet without any feature flag; pre-WP-K5 it exported FACETED_BREP (LEAD_PROBES #1)"
+    },
+    {
+      "id": "WP-K5-M17-{iges,hlr_svg,hlr_dxf,section,continuity,curvature,sdf}-occt",
+      "build": "occt",
+      "class": "M",
+      "steps": "evaluate docs/evidence/deep_test/models/iso_b0_box.aether (analytic-owned); one export or MCP call per case",
+      "expect": ["channel_available {channel, probe=export|mcp_tool}"],
+      "register_ids": ["M17"],
+      "oracle": "each of the six analytic-only channels must deliver a real result in the OCCT-mode build for an analytic-owned handle (contract v3.4 D10 with_analytic_solid wiring); pre-WP-K5 all seven delivery points answered 501/supported:false"
+    },
+    {
+      "id": "WP-K5-M17-occt-owned-{iges,section}-refusal",
+      "build": "occt",
+      "class": "S",
+      "steps": "evaluate docs/challenge_exam/models/probe_fillet.aether (OCCT-owned handle); export igs / MCP section",
+      "expect": ["http=501", "channel_available igs (4xx with reason)", "mcp_supported {tool, expect=false}"],
+      "register_ids": ["M17", "S03"],
+      "oracle": "the honest half of the six-channel wiring: an OCCT-owned handle has no analytic representation (D10 v3 invariant 3), so the channels must refuse explicitly — availability must not be faked by a mesh slice"
+    }
+  ],
+  "assertion_types_used": ["http", "representation", "step_contains", "channel_available", "mcp_supported"],
+  "existing_cases_modified": [],
+  "tolerances_modified": [],
+  "baseline_impact": "none in this WP's own measurement: almost all draft cases are M/S-class additions and the six-channel cases pass. The one measured, pre-existing S-class LIE set is unchanged (details below).",
+  "measurement": {
+    "command": "python tools/gate_s/run.py --fast --builds default,occt --binary-default <WP-K5 occt binary> --binary-occt <WP-K5 occt binary> --port-base 28080 --json target/tmp/k5-gate-s-fast.json",
+    "note": "MEASURED WITH A KNOWN-WRONG BUILD PAIRING (both binaries OCCT-mode), see build_procedure_change below; it is reported only as a smoke measurement and as M18 evidence, not as a valid two-build Gate-S report.",
+    "w2_fast_baseline": { "counts": {"pass": 92, "refused": 9, "lie": 29, "unknown": 13}, "lie_count_s": 12 },
+    "wp_k5_smoke": { "counts": {"pass": 99, "refused": 9, "lie": 24, "unknown": 11}, "lie_count_s": 10 },
+    "verdict_flips_vs_w2_fast": [
+      "A-S1c-default lie->pass", "A-S1c-occt lie->pass", "B-H-mass unknown->pass",
+      "C-AUDIT-D04-partname-fast lie->pass", "C-AUDIT-M19-frontend unknown->pass",
+      "C-AUDIT-S11-disjoint-shells lie->pass", "C-SILENT-self_intersect_polygon lie->pass"
+    ],
+    "verdict_flips_attributable_to_wp_k5": [
+      "C-AUDIT-M18-default-build (frozen M18 case): PASS, observed {kind: MANIFOLD, degraded: false, MANIFOLD: 1, FACETED: 0}"
+    ],
+    "lie_count_did_not_increase": true
+  },
+  "build_procedure_change": {
+    "why": "WP-K5 flips `crates/aether-app`'s default feature to occt (register M18, contract v3.4 D14 product-level revision). Gate-S builds its two test binaries externally: the `default` binary with `cargo build -p aether-app` and the `occt` binary with `--features occt`. After WP-K5 the plain build IS the OCCT build, so every frozen case with build=\"default\" would run against the OCCT kernel and the frozen analytic volume oracles would be re-baselined by a build artifact — exactly what FREEZE.md §4 forbids.",
+    "required_change": "the `default` Gate-S binary must be built with --no-default-features (analytic kernel, i.e. the same kernel the frozen corpus was captured on)",
+    "files_to_change": ["tools/lead_gate/gates.sh", "tools/gate_s/run.py (build hint text only)"],
+    "proposed_patch": [
+      {
+        "file": "tools/lead_gate/gates.sh",
+        "line_hint": "line 65 (`cargo build -j 1 -p aether-app >> \"$LOG\" 2>&1; B1=$?`)",
+        "before": "cargo build -j 1 -p aether-app \n  CARGO_TARGET_DIR=G:/newcad/target/occt-feat cargo build -j 1 -p aether-app --features occt",
+        "after": "cargo build -j 1 -p aether-app --no-default-features\n  CARGO_TARGET_DIR=G:/newcad/target/occt-feat cargo build -j 1 -p aether-app --features occt",
+        "binaries": "target/debug/aether-app.exe (analytic, unchanged path) + target/occt-feat/debug/aether-app.exe (OCCT, unchanged path)",
+        "note": "the abilities `--no-default-features` build is byte-for-byte the pre-WP-K5 default product build (same code, same kernel); the only difference is that the default is now explicit."
+      },
+      {
+        "file": "tools/gate_s/run.py",
+        "line_hint": "lines 127-128 (missing-binary hint)",
+        "before": "print(\"build it first: cargo build -p aether-app \" + (\"--features occt\" if build == \"occt\" else \"\"), file=sys.stderr)",
+        "after": "print(\"build it first: cargo build -p aether-app \" + (\"--features occt\" if build == \"occt\" else \"--no-default-features\"), file=sys.stderr)"
+      }
+    ],
+    "who_must_apply": "Lead / gate-fix — WP-K5 is forbidden to edit tools/gate_s/** and is not the owner of tools/lead_gate/gates.sh",
+    "until_applied": "Gate-S's `default` build is the OCCT build; all `build:\"default\"` cases measure the OCCT kernel. The frozen corpus must NOT be re-baselined because of this; apply the pinning first, then re-run Gate-S as usual."
+  },
+  "why_not_merged_now": "WP-K5 红线 3：只许改 aether-app/aether-kernel auto_kernel/aether-mcp/必要 kernel-occt 通道/契约 v3.4 附录/ledger/新测试/docs/evidence/waves/WP-K5/**；tools/gate_s/** 明确禁止改动。因此草案与记录落在 docs/evidence/waves/WP-K5/，由 Lead 决定并由 Gate-S owner 并入。"
+}
