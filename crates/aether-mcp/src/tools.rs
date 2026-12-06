@@ -1119,46 +1119,52 @@ fn resolve_step_import_payload(tool: &str, args: &Value) -> Result<StepImportPay
              `step_base64` (base64 bytes) or `step_text` (inline ISO 10303-21 text)",
             "pass one payload; a request without bytes cannot import a body and must not invent one",
         )),
-        1 if path.is_some() => {
-            let path = path.expect("supplied == 1 and the filter above proved path is the one");
-            match std::fs::read(path) {
-                Ok(bytes) => Ok(StepImportPayload {
-                    bytes,
-                    origin: format!("file:{path}"),
-                }),
-                Err(error) => Err(tool_unsupported(
-                    tool,
-                    format!("the STEP file at `{path}` could not be read: {error}"),
-                    "pass a path this process can read, or send the bytes with step_base64 / step_text",
-                )),
+        1 => {
+            if let Some(path) = path {
+                return match std::fs::read(path) {
+                    Ok(bytes) => Ok(StepImportPayload {
+                        bytes,
+                        origin: format!("file:{path}"),
+                    }),
+                    Err(error) => Err(tool_unsupported(
+                        tool,
+                        format!("the STEP file at `{path}` could not be read: {error}"),
+                        "pass a path this process can read, or send the bytes with step_base64 / step_text",
+                    )),
+                };
             }
-        }
-        1 if base64_text.is_some() => {
-            use base64::Engine as _;
-            let encoded: String = base64_text
-                .expect("supplied == 1 and the filter above proved step_base64 is the one")
-                .chars()
-                .filter(|character| !character.is_whitespace())
-                .collect();
-            match base64::engine::general_purpose::STANDARD.decode(&encoded) {
-                Ok(bytes) => Ok(StepImportPayload {
-                    bytes,
-                    origin: "base64".to_string(),
-                }),
-                Err(error) => Err(tool_unsupported(
-                    tool,
-                    format!("`step_base64` is not valid base64: {error}"),
-                    "encode the ISO 10303-21 bytes with standard base64 (RFC 4648 §4), or pass `path`",
-                )),
+            if let Some(base64_text) = base64_text {
+                use base64::Engine as _;
+                let encoded: String = base64_text
+                    .chars()
+                    .filter(|character| !character.is_whitespace())
+                    .collect();
+                return match base64::engine::general_purpose::STANDARD.decode(&encoded) {
+                    Ok(bytes) => Ok(StepImportPayload {
+                        bytes,
+                        origin: "base64".to_string(),
+                    }),
+                    Err(error) => Err(tool_unsupported(
+                        tool,
+                        format!("`step_base64` is not valid base64: {error}"),
+                        "encode the ISO 10303-21 bytes with standard base64 (RFC 4648 \u{a7}4), or pass `path`",
+                    )),
+                };
             }
-        }
-        _ => {
-            let text = step_text.expect("supplied == 1 and the filter above proved step_text is the one");
+            let text = step_text.expect("supplied == 1 and all three filters proved step_text is the one");
             Ok(StepImportPayload {
                 bytes: text.as_bytes().to_vec(),
                 origin: "text".to_string(),
             })
         }
+        ambiguous => Err(tool_unsupported(
+            tool,
+            format!(
+                "{ambiguous} STEP payloads were supplied (`path` / `step_base64` / `step_text`); exactly one is \
+                 allowed, otherwise which bytes to import would be ambiguous"
+            ),
+            "pass exactly one of path / step_base64 / step_text",
+        )),
     }
 }
 

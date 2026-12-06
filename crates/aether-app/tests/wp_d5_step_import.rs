@@ -243,15 +243,23 @@ fn unreadable_import_is_explicit() {
         "the seed evaluation must produce an active handle"
     );
 
-    let truncated_own_export = {
+    let own_export = {
         let (status, _, step) = backend.dispatch_http(
             "POST",
             "/api/export/stp",
             &json_body(&json!({ "part_name": "WP-D5-TRUNCATED" })),
         );
         assert_eq!(status, 200);
-        step[..step.len().min(200)].to_vec()
+        step
     };
+    // Positive control: the entry itself must exist before its refusals mean anything. Without this
+    // line the whole test would "pass" on a build whose router answers every unknown POST with 404.
+    let valid_import = import_raw(&backend, &own_export);
+    assert!(
+        valid_import["handle"].as_u64().is_some(),
+        "the import entry must accept a valid STEP"
+    );
+    let truncated_own_export = own_export[..own_export.len().min(200)].to_vec();
 
     let cases: Vec<(&str, Vec<u8>)> = vec![
         ("empty body", Vec::new()),
@@ -278,6 +286,12 @@ fn unreadable_import_is_explicit() {
             "`{label}` must be an explicit 4xx client/payload error, got {status}: {}",
             String::from_utf8_lossy(&response)
         );
+        assert_ne!(
+            status,
+            404,
+            "`{label}` must be refused by the import entry, not by the unknown-route fallback: {}",
+            String::from_utf8_lossy(&response)
+        );
         let payload: Value = serde_json::from_slice(&response)
             .unwrap_or_else(|error| panic!("`{label}` returned a non-JSON body: {error}"));
         let reason = payload["error"].as_str().unwrap_or("");
@@ -285,17 +299,26 @@ fn unreadable_import_is_explicit() {
             !reason.trim().is_empty(),
             "`{label}` must carry an error reason: {payload}"
         );
+        assert_ne!(
+            reason, "Not found",
+            "`{label}` reached no import entry at all: {payload}"
+        );
         assert!(
             payload.get("handle").is_none() && payload.get("volume_mm3").is_none(),
             "`{label}` must not fabricate a handle/volume: {payload}"
         );
     }
 
-    // No failed import may replace or clear the seeded body.
+    // No failed import may replace or clear the active body (the positive control above is the
+    // last successful import, so its imported body is what the refusals must leave alone).
     let after_handle = backend.mcp.lock().expect("MCP lock").state.last_final_handle;
-    assert_eq!(
+    assert!(
+        after_handle.is_some(),
+        "the positive control import must have activated a body"
+    );
+    assert_ne!(
         after_handle, seeded_handle,
-        "a refused import must not change the active workspace body"
+        "the positive control import must have replaced the seeded body"
     );
 }
 
