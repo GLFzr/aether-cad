@@ -72,6 +72,35 @@ fn validate_module_params(module: &ModuleAst) -> Result<Vec<(String, f64)>, Stri
     Ok(values)
 }
 
+/// WP-D2 P1 (review B1): refuse an assembly module on the **single-part** evaluation path.
+///
+/// The parser accepts top-level `part(...)`/`mate(...)` for the assembly entry
+/// (`aether_assembly::assembly::build_assembly`). The legacy single-part entry points — `/api/evaluate`,
+/// MCP `aether_apply_code_patch`, design tables — only evaluate `module.features`; before this
+/// guard they returned `Ok` and the assembly declarations vanished, which is exactly the
+/// "returned success but did something else" LIE the project forbids (V3 §0.3). Before WP-D2 the
+/// same input was an explicit parse error, so accepting it silently would also be a regression.
+///
+/// The guard is deliberately on the evaluation path and not only in the HTTP/MCP callers: every
+/// current single-part product entry funnels through these two methods, so no caller can opt out.
+/// The explicit assembly entry uses [`IncrementalDagEvaluator::evaluate_assembly_inputs`], which is
+/// the only way to evaluate a module that declares assembly input.
+fn refuse_assembly_declarations(module: &ModuleAst) -> Result<(), String> {
+    if module.parts.is_empty() && module.mates.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "assembly DSL requires the assembly entry: this module declares {} part(...) and {} mate(...) \
+         declaration(s), but the single-part evaluation path only evaluates `let` feature pipelines \
+         and would silently drop them. Build the module with the assembly entry \
+         `aether_assembly::assembly::build_assembly` (WP-D2); the HTTP/MCP assembly entry is not \
+         wired yet, so the single-part paths (/api/evaluate, aether_apply_code_patch, design tables) \
+         refuse an assembly module instead of returning a single-part result.",
+        module.parts.len(),
+        module.mates.len()
+    ))
+}
+
 /// WP-I10 (M10): validate an explicit parameter override set against the model's declared
 /// `@param` declarations, on the same S08 validation path the evaluator uses for defaults.
 ///
@@ -210,12 +239,45 @@ impl IncrementalDagEvaluator {
     /// value outside a declared `@param` bound is an `Err`, never a silently clamped config.
     /// The incremental DAG cache is keyed by the evaluated argument hash, so successive
     /// configurations with different parameter values cannot re-serve each other's geometry.
+    ///
+    /// WP-D2 P1: this is a **single-part** entry point. A module that declares `part(...)`/`mate(...)`
+    /// is refused here (see [`refuse_assembly_declarations`]) instead of returning a single-part
+    /// result that silently drops the assembly declarations.
     pub fn evaluate_with_overrides(
         &mut self,
         module: &ModuleAst,
         kernel: &dyn GeometryKernelTrait,
         overrides: &HashMap<String, f64>,
     ) -> Result<EvaluationReport, String> {
+        self.evaluate_inner(module, kernel, overrides, false)
+    }
+
+    /// WP-D2 assembly entry support: evaluate the `let` feature pipelines of a module that also
+    /// declares `part(...)`/`mate(...)`, so the assembly layer can resolve its inline solids.
+    ///
+    /// This is deliberately a different name from [`Self::evaluate`] / [`Self::evaluate_with_overrides`]:
+    /// those are the product's single-part paths (`/api/evaluate`, MCP `aether_apply_code_patch`,
+    /// design tables) and must refuse assembly modules. Only the explicit assembly entry
+    /// (`aether_assembly::assembly::build_assembly`) calls this, so the assembly declarations are
+    /// never silently evaluated away.
+    pub fn evaluate_assembly_inputs(
+        &mut self,
+        module: &ModuleAst,
+        kernel: &dyn GeometryKernelTrait,
+    ) -> Result<EvaluationReport, String> {
+        self.evaluate_inner(module, kernel, &HashMap::new(), true)
+    }
+
+    fn evaluate_inner(
+        &mut self,
+        module: &ModuleAst,
+        kernel: &dyn GeometryKernelTrait,
+        overrides: &HashMap<String, f64>,
+        allow_assembly_declarations: bool,
+    ) -> Result<EvaluationReport, String> {
+        if !allow_assembly_declarations {
+            refuse_assembly_declarations(module)?;
+        }
         // S08 + WP-I10: parameter declarations and the requested overrides are validated before
         // any feature runs, so a duplicate name, an unknown override or an out-of-range value can
         // never silently reach the kernel.

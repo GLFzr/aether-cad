@@ -303,8 +303,13 @@ pub fn build_assembly_with(
 
     // Parameter environment for the `at` / `material` / `density` / mate parameters, and the
     // feature evaluation that resolves every inline `let` solid.
+    //
+    // `evaluate_assembly_inputs` is the explicit assembly-entry evaluation: the ordinary
+    // single-part paths (`evaluate` / `evaluate_with_overrides`, used by `/api/evaluate` and MCP
+    // `aether_apply_code_patch`) refuse a module that declares `part(...)`/`mate(...)` instead of
+    // silently dropping the declarations (review P1).
     let env = parameter_env(module, &HashMap::new())?;
-    let report = IncrementalDagEvaluator::new().evaluate(module, kernel)?;
+    let report = IncrementalDagEvaluator::new().evaluate_assembly_inputs(module, kernel)?;
 
     let mut parts: Vec<AssemblyPart> = Vec::with_capacity(module.parts.len());
     for decl in &module.parts {
