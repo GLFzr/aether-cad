@@ -1,0 +1,40 @@
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-S9\crates\aether-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.86s
+     Running tests\wp_s9_honesty.rs (G:/newcad/target/wt/WP-S9\debug\deps\wp_s9_honesty-143f9617a3de6af2.exe)
+
+running 9 tests
+test counterbore_volume_fields_agree ... ok
+test dfm_no_false_positive_on_groove_tool ... ok
+test empty_timeline_audit_is_explicitly_unsupported ... ok
+test fillet_radius_reduction_is_flagged ... FAILED
+test health_audit_flags_52pct_shrink ... ok
+test legit_polygon_extrusion_fillet_not_flagged ... ok
+test pattern_volume_fields_cover_every_hole ... ok
+test slanted_face_fillet_not_flagged ... FAILED
+test unverifiable_fillet_is_reported_as_unknown ... ok
+
+failures:
+
+---- fillet_radius_reduction_is_flagged stdout ----
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=54116.67, 10 faces, 243 verts
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=54926.79, 11 faces, 225 verts
+Watertight warning on 'fillet': tri_boundary=5, tri_non_manifold=7, tri_misoriented=0, poly_boundary=6, poly_non_manifold=7, signed_vol=54920.08, 12 faces, 288 verts
+Watertight warning on 'fillet': tri_boundary=2, tri_non_manifold=7, tri_misoriented=0, poly_boundary=3, poly_non_manifold=7, signed_vol=54920.08, 12 faces, 258 verts
+
+thread 'fillet_radius_reduction_is_flagged' (149232) panicked at crates\aether-mcp\tests\wp_s9_honesty.rs:301:5:
+a disclosed reduction must not be duplicated as an ERROR: {"content":[{"text":"Audited 2 snapshot(s): 3 issue(s); 0 construction tool body step(s) were not judged as manufactured parts; 1 fillet step(s) checked against their request.","type":"text"}],"fillet_checks":[{"contact_span":"not_checked","detail":null,"feature_name":"fillet","measured_radius_mm":7.681336181640624,"radius_identity":"fail","requested_radius_mm":20.0,"status":"error","step_index":1}],"issue_count":3,"issues":[{"code":"WARN_FILLET_DEGRADED","feature_name":"fillet","message":"Fillet 'fillet' requested 20.00mm but auto-degraded to 7.68mm: analytic fillet fallback: the rolling-ball arc of every filleted edge is approximated by 2 planar chord facet(s) (max chord deviation 0.585 mm); actual blend radius 7.681 mm, requested 20.000 mm, max safe 7.840 mm; the requested radius was reduced to the geometric wall/face span (7.840 mm); 4 of 12 selected edge(s) were not filleted (skipped ids: [])","severity":"WARNING","step_index":1,"suggested_fix":"fillet(radius = 7.68mm)"},{"code":"WARN_FILLET_BBOX_SHRINK","feature_name":"fillet","message":"Fillet 'fillet' moved the solid's bounding box inward by 1.5249 mm on X, 1.5249 mm on Y. This is a hint only, not an error: a legal fillet that rounds a sharp vertex legitimately moves the box (the audited triangular extrusion does), so no verdict is derived from it; the geometric request checks decide correctness.","severity":"WARNING","step_index":1,"suggested_fix":"No action required if the fillet is legal; inspect the request checks (`ERR_FILLET_*`) and the fillet_checks record."},{"code":"ERR_FILLET_RADIUS_NOT_BUILT","feature_name":"fillet","message":"Fillet 'fillet' requested 20.000 mm but the result's blend radius is only 7.681 mm (38.4% of the request); the engine reduced the radius, which the audit refuses to report as a successful fillet (register S09/S12).","severity":"ERROR","step_index":1,"suggested_fix":"Reduce the radius to what the geometry supports and rebuild; the produced body is not the requested fillet (7.681 mm measured against 20.000 mm requested)."}],"not_audited_as_part":[],"snapshots_audited":2,"source":"workspace","status":"ok","supported":true,"tool":"aether_audit_geometry_health","tool_body_steps":[]}
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- slanted_face_fillet_not_flagged stdout ----
+
+thread 'slanted_face_fillet_not_flagged' (169132) panicked at crates\aether-mcp\tests\wp_s9_honesty.rs:384:5:
+trapezoid R51: a legal slanted-face fillet must not be an ERROR, got [Object {"code": String("WARN_FILLET_BBOX_SHRINK"), "feature_name": String("fillet"), "message": String("Fillet 'fillet' moved the solid's bounding box inward by 5.6075 mm on X. This is a hint only, not an error: a legal fillet that rounds a sharp vertex legitimately moves the box (the audited triangular extrusion does), so no verdict is derived from it; the geometric request checks decide correctness."), "severity": String("WARNING"), "step_index": Number(1), "suggested_fix": String("No action required if the fillet is legal; inspect the request checks (`ERR_FILLET_*`) and the fillet_checks record.")}, Object {"code": String("ERR_FILLET_RADIUS_INFEASIBLE"), "feature_name": String("fillet"), "message": String("Fillet 'fillet' requested 51.000 mm, which cannot fit the input: face #4 is only 100.000 mm across and carries 4 selected edge(s), so the feature needs 102.000 mm of tangent contact there. Executing it anyway produces a body of 450000000.0 -> 443046181.23305225 mm^3 while reporting success (the audited R40 silent shrink; register S09/S12)."), "severity": String("ERROR"), "step_index": Number(1), "suggested_fix": String("Request at most 50.000 mm, split the selection with axis/sphere filters, or thicken the part; the same radius on a wider face is accepted.")}]
+
+
+failures:
+    fillet_radius_reduction_is_flagged
+    slanted_face_fillet_not_flagged
+
+test result: FAILED. 7 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+error: test failed, to rerun pass `-p aether-mcp --test wp_s9_honesty`

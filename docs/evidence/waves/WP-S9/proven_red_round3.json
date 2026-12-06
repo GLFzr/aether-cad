@@ -1,0 +1,57 @@
+{
+  "wp": "WP-S9",
+  "round": 3,
+  "title": "P1' fix: fillet request-fit span measured in the face plane between the actual selected edge lines (not a face-bbox projection); single authoritative severity for a disclosed radius reduction",
+  "branch": "task/WP-S9",
+  "old_criterion_commit": "82e6b9c (round-2 WP-S9 tip, i.e. the `min bbox extent` span the independent re-review found P1' on)",
+  "old_criterion_note": "Pre-fix runs revert only `crates/aether-mcp/src/introspection.rs` to its round-2 code (`git stash push -- crates/aether-mcp/src/introspection.rs`), keeping the round-3 test file. Post-fix runs restore the round-3 implementation.",
+  "proven_red": true,
+  "blocking_issue": "P1' (independent re-review REVIEW.md round 2): the round-2 request-fit proof used the smallest face-bbox extent as the 'face span'. Any slanted face under-reports its width in an axis-aligned box: (a) trapezoidal extrusion 1000/800/1000, extruded 500 (slanted side face 1005 x 500 mm, bbox 100 mm across) + fillet(edges(convex), r=51): the legal body was flagged ERROR 'face #4 is only 100.000 mm across ... needs 102.000' although the engine produced exactly R51.000 with no degradation warning (boundary move: r=49 passed, r=51 failed); (b) rhombus extrusion (diagonals 40 x 80, extruded 30, side 44.72 mm; side face 44.72 x 30 mm, bbox 20 mm across) + r=13 (2r=26) was flagged on the same 20 mm bbox reading.",
+  "fix": "The request-fit proof now measures the span **in the face plane**: for each planar face carrying >=2 selected convex edges, only pairs whose tangent lines are parallel (|t1.t2| >= 1-1e-6) are used as provable opposite pairs, and the span is the distance between those two edge lines measured along the in-plane perpendicular (t1 x face_normal) through the edge midpoints. 2r > that distance -> ERR_FILLET_RADIUS_INFEASIBLE. Non-parallel (vertex-adjacent) pairs and curved faces are excluded (no span claim); if no provable pair exists the record says `contact_span: not_provable` with status `radius_verified_span_unchecked` instead of guessing. The bbox remains a WARNING hint only. The trapezoid and rhombus spans become 500/1005 mm and 30/44.72 mm respectively -> 2r fits; R40 box side-face opposite edge lines are 50 mm apart -> 2r = 80 does not fit (detection kept).",
+  "secondary_fix": "Authoritative-severity policy for a disclosed radius reduction (no duplicate reports): when `healing_warning` is present the engine has disclosed the degradation, so WARN_FILLET_DEGRADED is the single report for the step and the per-fillet record carries `status: degraded` / `radius_identity: fail`; only a *silent* reduction (no warning) raises ERR_FILLET_RADIUS_NOT_BUILT. This also keeps the pre-existing `gold_04` assertion (WARN_FILLET_DEGRADED present) intact.",
+  "method": "Pre-fix: stash round-3 introspection.rs, run `cargo test -j 1 -p aether-mcp --test wp_s9_honesty -- --test-threads=1` -> exit 101, 2/9 FAILED. Post-fix: restore, same command -> exit 0, 9/9 passed. Raw logs: docs/evidence/waves/WP-S9/proven_red_round3_output.txt and after_merge_round3_suite.txt.",
+  "entries": [
+    {
+      "criterion": "slanted_face_fillet_not_flagged",
+      "register": "S12 (P1' false positive introduced by the round-2 fix)",
+      "test": "crates/aether-mcp/tests/wp_s9_honesty.rs::slanted_face_fillet_not_flagged",
+      "status": "red under the round-2 criterion -> green",
+      "pre_fix": {
+        "exit_code": 101,
+        "output_summary": "FAILED: `trapezoid R51: a legal slanted-face fillet must not be an ERROR, got [WARN_FILLET_BBOX_SHRINK(...5.6075 mm on X...), {code: \"ERR_FILLET_RADIUS_INFEASIBLE\", message: \"Fillet 'fillet' requested 51.000 mm, which cannot fit the input: face #4 is only 100.000 mm across and carries 4 selected edge(s), so the feature needs 102.000 mm ... volume 450000000.0 -> 443046181.23305225 mm^3\"}]`. This is exactly the re-review's P1' reproduction (bbox 100 mm vs the 1005 x 500 mm slanted face; engine measured R51.000 with no warning)."
+      },
+      "after_fix": {
+        "exit_code": 0,
+        "output_summary": "ok for both fixtures: trapezoid R51 -> no ERROR/ERR_*, fillet record {status: verified, radius_identity: pass, contact_span: pass, requested 51.0, measured 51.0}; rhombus R13 -> same with 13.0 (2r = 26 fits the 30 mm and 44.72 mm in-plane spans the bbox had compressed to 20/40 mm)."
+      }
+    },
+    {
+      "criterion": "fillet_radius_reduction_is_flagged",
+      "register": "S09 (authoritative-severity policy)",
+      "test": "crates/aether-mcp/tests/wp_s9_honesty.rs::fillet_radius_reduction_is_flagged",
+      "status": "red under the round-2 duplicate-report policy -> green with a single authoritative WARNING",
+      "pre_fix": {
+        "exit_code": 101,
+        "output_summary": "FAILED at `a disclosed reduction must not be duplicated as an ERROR` — the round-2 audit emitted WARN_FILLET_DEGRADED *and* ERR_FILLET_RADIUS_NOT_BUILT for the same disclosed reduction."
+      },
+      "after_fix": {
+        "exit_code": 0,
+        "output_summary": "ok: exactly the engine's WARN_FILLET_DEGRADED is reported (no ERROR for this step), the record is {status: degraded, radius_identity: fail, measured 7.681 mm}; silent reductions still raise ERR_FILLET_RADIUS_NOT_BUILT."
+      }
+    }
+  ],
+  "unchanged_red_green_entries": {
+    "note": "All other round-2 tests pass under both criteria (they do not depend on the span formula): health_audit_flags_52pct_shrink (R40 still caught by the 50 mm in-plane opposite-edge distance vs 80 mm 2r), legit_polygon_extrusion_fillet_not_flagged, counterbore_volume_fields_agree, pattern_volume_fields_cover_every_hole, dfm_no_false_positive_on_groove_tool, unverifiable_fillet_is_reported_as_unknown, empty_timeline_audit_is_explicitly_unsupported."
+  },
+  "detection_kept": {
+    "R40_fit": "input box 100x80x50, face y=0 carries two parallel selected edges (top/bottom) whose in-plane line distance is 50 mm; needed 2r = 80 mm > 50 mm -> ERR_FILLET_RADIUS_INFEASIBLE (ERROR). Confirmed green in the same run.",
+    "legal_boundaries": "legal R2 box, R4.9 cube (2r = 9.8 <= 10) and the round-2 triangle R2 stay free of ERRORs."
+  },
+  "merged_tree_verification": {
+    "master_merged": "cd3e41b (W3 gates evidence; merge commit c2432a4, no conflicts)",
+    "fmt": "cargo fmt --all -- --check -> exit 0 (fmt_round3.txt)",
+    "clippy": "cargo clippy -j 1 -p aether-mcp -p aether-assembly -p aether-lang --all-targets -- -D warnings -> exit 0 (clippy_round3.txt)",
+    "suites": "cargo test -j 1 -p aether-mcp -p aether-assembly -> aether-assembly 29 / aether-mcp lib 37 / wp_i10 6 / wp_s10 2 / wp_s9_honesty 9 passed, 0 failed (after_merge_round3_suite.txt)",
+    "app": "cargo test -j 1 -p aether-app -> all green, 0 failed (aether_app_round3_suite.txt)"
+  }
+}

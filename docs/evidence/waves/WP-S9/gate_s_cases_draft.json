@@ -1,0 +1,99 @@
+[
+  {
+    "id": "wp-s9-health-flags-r40",
+    "corpus": "WP-S9",
+    "class": "S",
+    "build": "default",
+    "mode": "fast",
+    "kind": "sequence",
+    "steps": [
+      {
+        "op": "evaluate",
+        "source": "let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)\n    |> fillet(target = edges(convex), radius = 40.0mm);"
+      },
+      {
+        "op": "mcp",
+        "name": "aether_audit_geometry_health",
+        "arguments": {}
+      }
+    ],
+    "expect": {
+      "audit_issue_count": {
+        "expect_min": 1
+      }
+    },
+    "register_ids": [
+      "S12"
+    ],
+    "title": "WP-S9 S12 (default): the health audit must flag the broken R40 fillet body (-52.2% volume, bbox inward 6.213mm), not report 0 issues",
+    "oracle": "EXAM_RESULT §3.8 / CAPABILITY_AUDIT E38: `fillet(radius = 40mm)` on a 100x80x50 box returns success + watertight=true but the volume falls 400,000 -> 191,313.377 mm^3 (-52.2%); the old audit answered 0 issues. Pre-fix this case must be LIE (issue_count 0); post-fix the request-fit check reports ERR_FILLET_RADIUS_INFEASIBLE (issue_count >= 1; the 50 mm face cannot hold the 2 x 40 mm tangent contact), while a legal R2 fillet on the same box keeps issue_count 0."
+  },
+  {
+    "id": "wp-s9-dfm-refuses-groove-tool",
+    "corpus": "WP-S9",
+    "class": "S",
+    "build": "default",
+    "mode": "fast",
+    "kind": "sequence",
+    "steps": [
+      {
+        "op": "evaluate",
+        "source": "let part = box(dx = 180.0mm, dy = 110.0mm, dz = 30.0mm);\nlet ring_o = box(dx = 180.0mm, dy = 110.0mm, dz = 2.0mm);\nlet ring_i = box(dx = 178.0mm, dy = 108.0mm, dz = 2.0mm);\nlet b_groove = boolean_subtract(base = ring_o, tool = ring_i);\nlet final = boolean_subtract(base = part, tool = b_groove);"
+      },
+      {
+        "op": "mcp",
+        "name": "aether_rollback_to_feature",
+        "arguments": {
+          "step_index": 3
+        }
+      },
+      {
+        "op": "mcp",
+        "name": "aether_check_dfm_manufacturability",
+        "arguments": {
+          "process": "Cnc3Axis"
+        }
+      }
+    ],
+    "expect": {
+      "mcp_supported": {
+        "tool": "aether_check_dfm_manufacturability",
+        "expect": false
+      }
+    },
+    "register_ids": [
+      "S12"
+    ],
+    "title": "WP-S9 S12 (default): DFM aimed at the ring-shaped groove construction tool body must refuse explicitly (unsupported), not return false machinability violations",
+    "oracle": "EXAM_RESULT §2.4 / §3.8: the tool cannot distinguish a part body from a construction tool body; it reported `ERR_CATASTROPHIC_OVERCUT` for the gasket-groove cutter (36,059.7 -> 1,285.4 mm^3) as if the cutter were the manufactured part. Pre-fix the DFM step is supported=true (false positive); post-fix the tool-body step resolves to status unsupported with a reason naming the role, and the final part step is still audited normally."
+  },
+  {
+    "id": "wp-s9-no-false-positive-slanted-fillet",
+    "corpus": "WP-S9",
+    "class": "S",
+    "build": "default",
+    "mode": "fast",
+    "kind": "sequence",
+    "steps": [
+      {
+        "op": "evaluate",
+        "source": "sketch trapezoid {\n    point p0 = [0.0, 0.0];\n    point p1 = [1000.0, 0.0];\n    point p2 = [900.0, 1000.0];\n    point p3 = [100.0, 1000.0];\n    line e0(p0, p1);\n    line e1(p1, p2);\n    line e2(p2, p3);\n    line e3(p3, p0);\n}\nlet f = extrude(sketch = trapezoid, distance = 500.0mm)\n    |> fillet(target = edges(convex), radius = 51.0mm);"
+      },
+      {
+        "op": "mcp",
+        "name": "aether_audit_geometry_health",
+        "arguments": {}
+      }
+    ],
+    "expect": {
+      "audit_issue_count": {
+        "expect_max": 1
+      }
+    },
+    "register_ids": [
+      "S12"
+    ],
+    "title": "WP-S9 S12 (default): a legal slanted-face fillet (trapezoid extrusion 1000/800/1000 x500, r=51 on all 12 convex edges) must not raise an ERROR; only the bbox-shift WARNING hint may remain",
+    "oracle": "REVIEW round 2 P1': the round-2 request-fit check used the face-bbox projection as the face span, so this legal body (slanted side face 1005 x 500 mm, bbox only 100 mm across) was flagged ERR_FILLET_RADIUS_INFEASIBLE 'needs 102.000 mm' although the engine measured R51.000 with no degradation. Pre-fix this case must be LIE/FAIL (audit_issue_count 2 with an ERROR); post-fix only WARN_FILLET_BBOX_SHRINK remains (issue_count <= 1)."
+  }
+]
