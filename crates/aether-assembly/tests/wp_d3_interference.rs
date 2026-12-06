@@ -223,8 +223,8 @@ fn gap_0p5mm_not_detected() {
     assert_eq!(report.interference_volume_mm3, 0.0);
     let gap = report.min_distance_mm.expect("two bodies");
     assert!(
-        (gap - 1e-6).abs() < 1e-6 || (gap - 0.5).abs() < 1e-6,
-        "the reported gap must be the 0.5 mm clearance (or the 1e-6 contact filter), got {gap}"
+        (gap - 0.5).abs() < 1e-6,
+        "the reported gap must be the 0.5 mm clearance itself — a near-zero gap would mean the          clearance was collapsed to contact, got {gap}"
     );
     let solved = asm.solve_mates(0, 1e-3);
     assert!(
@@ -245,6 +245,51 @@ fn gap_0p5mm_not_detected() {
         "control: the 10 mm 3-axis corner overlap must be detected: {control_report:?}"
     );
     assert!((control_report.pairs[0].penetration_depth_mm - 10.0).abs() < 1e-6);
+    assert!(
+        (control_report.pairs[0].interference_volume_mm3 - 1000.0).abs() < 1.0,
+        "control: the 10^3 mm overlap volume must be 1,000 mm^3, got {}",
+        control_report.pairs[0].interference_volume_mm3
+    );
+}
+
+#[test]
+fn contained_but_touching_is_reported_through_the_surface_branch() {
+    // Documented semantics (review R4.3): containment is detected only when the inner
+    // mesh does NOT touch the outer surface. A body that is wholly inside *and* shares a
+    // face with the container has triangle contacts, so it is reported through the
+    // surface-interpenetration branch: containment = false, depth = sampled penetration
+    // depth, volume = the sampled AABB-intersection volume (which equals the inner body's
+    // volume here because the AABB intersection is the inner body itself).
+    // Outer = 100^3, Inner = [20,80]^2 x [0,50] with its bottom face on the shell floor.
+    let mut asm = AssemblyGraph::default();
+    asm.add_part(box_part("Outer", [0.0; 3], [100.0; 3]));
+    asm.add_part(box_part("Inner", [20.0, 20.0, 0.0], [80.0, 80.0, 50.0]));
+    let report = asm.interference_report();
+    assert_eq!(
+        report.pairs.len(),
+        1,
+        "the touching containment must be reported: {report:?}"
+    );
+    let pair = &report.pairs[0];
+    assert!(
+        pair.triangles > 0,
+        "a touching containment has triangle contacts (surface branch), got {}",
+        pair.triangles
+    );
+    assert!(
+        !pair.containment,
+        "containment = true is reserved for a body that does not touch the container surface"
+    );
+    assert!(
+        (pair.interference_volume_mm3 - 180_000.0).abs() < 1.0,
+        "the inner body volume 60 x 60 x 50 = 180,000 mm^3 must be reported, got {}",
+        pair.interference_volume_mm3
+    );
+    assert!((pair.penetration_depth_mm - 20.0).abs() < 1e-6);
+    // The historical clash list keeps reporting the bbox penetration depth for this pair.
+    let solved = asm.solve_mates(0, 1e-3);
+    assert_eq!(solved.clashes.len(), 1);
+    assert!((solved.clashes[0].2 - 50.0).abs() < 1e-6);
 }
 
 #[test]

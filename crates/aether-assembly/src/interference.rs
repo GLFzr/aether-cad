@@ -924,6 +924,16 @@ fn aabb_contains(outer: &Aabb, inner: &Aabb) -> bool {
     (0..3).all(|k| inner.min[k] >= outer.min[k] - PLANE_EPS_MM && inner.max[k] <= outer.max[k] + PLANE_EPS_MM)
 }
 
+/// True when every sampled point of `inner`'s surface lies inside `outer`.
+///
+/// Sampling limitation (stated, not hidden): this is a *sampling* criterion — up to
+/// [`MAX_DEPTH_SAMPLES`] triangles of the inner mesh are visited with a deterministic
+/// stride and each contributes its 3 vertices + centroid; inside-ness is the fixed-
+/// direction ray-parity test with parameter welding. A large or pathological mesh (a
+/// thin protrusion carried by an unsampled triangle, a ray grazing a feature, extreme
+/// coordinates) could in principle be mis-classified. The acceptance suite covers
+/// boxes, concave L-shapes, hollow shells, rotated bodies and a 1e5 mm translation with
+/// no false containment, but this is not an exhaustive proof.
 fn mesh_contained(inner: &TriBvh, outer: &TriBvh) -> bool {
     if inner.is_empty() || outer.is_empty() {
         return false;
@@ -998,6 +1008,15 @@ pub fn evaluate_pair_bvh(ba: &TriBvh, bb: &TriBvh) -> Option<PairEvaluation> {
         // No surface intersection: either the bodies are separated/contacting, or one
         // body lies wholly inside the other. Containment is still material overlap and
         // used to be dropped here silently (review blocker B1).
+        //
+        // NOTE (containment vs. contact): a body that is wholly inside *and* shares a
+        // face/edge/corner with the container surface does have triangle contacts, so it
+        // is reported by the surface branch below with `containment = false`. That is
+        // deliberate: `containment = true` means "material overlap without any surface
+        // intersection". The volume stays correct in both paths (the surface branch's
+        // AABB-intersection sample equals the inner body volume when the inner body is
+        // the whole AABB intersection), see the acceptance test
+        // `contained_but_touching_is_reported_through_the_surface_branch`.
         let (depth, volume) = containment_metrics(ba, bb)?;
         return Some(PairEvaluation {
             triangles: 0,

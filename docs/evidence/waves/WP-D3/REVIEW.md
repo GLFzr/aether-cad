@@ -1,5 +1,7 @@
 # WP-D3 独立审查报告（REVIEW）
 
+> **复审更新（2026-12-06，B1/B2 修复后，tip `9efed64` / master `67224f2`）见文末「复审」章；最终判定以文末为准（可信，0 阻塞）。**
+
 - 审查对象：`task/WP-D3` @ `837df17`（父提交 `04a2389`），基线 `master` @ `20354e0`，worktree `G:/newcad/.worktrees/WP-D3`
 - 审查代理：`rev-d3`（无项目历史记忆）；日期 2026-12-06
 - 审查方式：只读代码 + 独立复跑判据 + 临时破坏性变异（每次变异后 `git checkout --` 还原，最终 `git status` 干净）+ 临时探针（用后删除）。**未提交、未改动任何交付代码/测试。** 唯一新增文件即本 REVIEW.md。
@@ -113,3 +115,65 @@ cargo test -j 1 -p aether-assembly
 - **体积**：1 mm 叠板真实相交体积 = 1×100×100 = **10,000 mm³**；50 mm 三轴 = 50³ = **125,000 mm³**，与实测一致；实现是 AABB 交集的 16³ 分层采样（`:885-908`），这两例因 AABB 交集整体在双方内部而**精确**，REPORT §5-1 如实说明“任意形状精确体积需布尔交、未交付”。
 - **最小距离**：`mesh_min_distance_bvh` 分支定界（`:991-1051`）+ `tri_tri_distance`（顶点-三角形 6 组 + 边-边 9 组，相交即 0，`:733-759`），对称且与 bbox 距离无关；frame+window 用例 bbox 距离 0 → 实测 2.0。
 - **根因命中**：旧判据 `seg_strictly_pierces_tri`/`tris_strictly_intersect`（master 版 `mates.rs`，本分支删除）只认“边严格穿过三角形内部”，对平行面/边界线接触全部沉默；`mates.rs:639-654` 新判据改为 `meshes_interfere`，1 mm/50 mm 由 0 → 1 的真实原因即此（基线探针 + M5 变异双向证明）。
+
+---
+
+# 复审（2026-12-06，B1/B2 修复后）— tip `9efed64` / master `67224f2`
+
+## R0. 复审对象与 delta
+
+- 新 tip `9efed64`：`f66944c`（B1/B2 修复）→ `a335c76`（证据）→ `0402643`（合并 master `67224f2`）→ `9efed64`（刷新日志）。master 已从首轮 `20354e0` 前进到 `67224f2`。
+- 对当前 master 的净 delta 仍限于允许面：`interference.rs`、`mates.rs`、`lib.rs`、`tests/wp_d3_interference.rs`、`Cargo.toml`/`Cargo.lock`、证据；`git diff master...HEAD --name-status -- crates/aether-contracts docs/evidence/T15.0b_contract.md tools/ apps/ crates/aether-kernel crates/aether-app crates/aether-mcp crates/aether-lang` 为空；`mates.rs` 既有测试模块零改动（diff 无 `assert` 增删）。
+- 方法同首轮：独立复跑 + 真跑破坏性变异（每次 `git checkout --` 还原，终态 `git status` 干净）+ 临时探针（用后删除）。**未提交、未改交付代码/测试。**
+- 首轮 4 条注记的处置：N1 措辞已改（REPORT §1-1/§1-5/§5-4 改为“本验收几何上必检出”并披露采样依赖）；N3 `measured_values.txt` 已用修复后构建重生成；N2/N4 维持披露/无变化。
+
+## R1. B1 复核（整件包含）— 真修，判定正确
+
+- 代码：`evaluate_pair_bvh`（`interference.rs:992`）在 `contacts.pairs == 0` 时调用新增 `containment_metrics`（`:959`，AABB 包含 + `mesh_contained` 射线奇偶采样）；命中返回 `PairEvaluation{containment:true, triangles:0, penetration_depth_mm=包含余量, interference_volume_mm3=内件 mesh_volume()(散度定理), volume_method:"exact_inner_mesh_volume"}`（`:997-1011`）。`interference_report`（`:1245-1253`）对任何 `evaluate_pair_bvh` 命中的对把 `min_distance` 记为 0（材料重叠），并给 `InterferencePair` 序列化 `containment` 字段（`#[serde(default)]`，向后兼容）。`mates.rs` 改用同一 `evaluate_pair`：containment → 余量 depth，表面互穿 → 历史 bbox `min_pen`；旧 `containment_depth`/`mesh_fully_inside`/`ray_crosses_triangle`/`PARITY_RAY` 与不可达的包含体积分支已删除。
+- 独立探针（tip 上临时测试，输出原文）：
+  1. 真包含 `Outer=100³ ⊃ Inner=[25,75]³`：`pairs=1, containment=true, triangles=0, depth=25.000000, volume=125000.000000 (exact_inner_mesh_volume), min_distance=0, clashes=[("Outer","Inner",25.0)]` —— 与交付测试 `contained_body_is_reported_with_exact_volume` 一致，B1 泄漏消除。
+  2. 旋转内件（30° 绕 z，仍在体内）：`containment=true, depth=36.339746（AABB 余量）, volume=8000` → 射线奇偶对旋转网格有效。
+  3. 旋转外壳（45° 绕 z）+ 轴对齐内件：`containment=true, depth=40, volume=8000`。
+  4. 大坐标（整体平移 1e5 mm）：`containment=true, depth=25, volume=125000` → 射线焊接容差（随 |t| 缩放）未导致误判。
+  5. 假包含反例：①空心壳（外盒+反向内盒，内件在空腔）→ `pairs=[]、min_distance=15`；②L 形件（两相邻盒，内件在缺失角、在 L 的世界 AABB 内）→ `pairs=[]、min_distance=5`；③旋转外壳角部空区 → `pairs=[]、min_distance=27.78`；④既有 frame+window（AABB 全嵌套、2 mm 间隙）仍静默。**在覆盖的凹形/空腔/旋转/大坐标场景未发现假包含。**
+- 破坏性验证（修复被测试钉住）：
+  | # | 变异 | 结果 |
+  |---|---|---|
+  | R1 | 还原首轮前行为：`contacts.pairs==0 → None`（去掉包含探测） | lib **2 failed**（`containment_is_reported_with_the_exact_inner_volume`；既有 `mates::tests::test_containment_without_piercing_is_detected_as_clash`）+ 验收 **1 failed**（`contained_body_is_reported_with_exact_volume`，`tests:260`）；1 mm/50 mm/其余照常绿 → 修复同时被新旧测试钉住 |
+  | R2 | `containment_metrics` 只留 `aabb_contains`、删 `mesh_contained`（仅 bbox 判包含） | 验收 **2 failed**：`aabb_overlapping_but_clear_bodies_are_not_interference`（`:323`，frame 内窗板被误报 containment，volume 31360）与 `min_distance_is_triangle_level_not_bbox_distance`（`:346`，min_distance 被置 0）→ “假包含”会被既有负例抓住，射线奇偶检查是必要的 |
+  | R5 | 去掉“命中对 min_distance=0”覆盖，改回只用表面距离 | 验收 **1 failed**：`contained_body_is_reported_with_exact_volume`（`:285`，期望 0 得 25）→ 零间隙语义被钉住 |
+- 结论：**B1 真修**；检测路径（表面相交优先，无相交才做包含探测）与 `mates.rs` 统一窄相均合理。
+
+## R2. B2 复核（0.5 mm 负例）— 真补，负例有效（一处断言可收紧）
+
+- 新验收 `gap_0p5mm_not_detected`（`tests:211`）：0.5 mm 间隙 → `pairs=[]、triangle_pairs=0、volume=0、min_distance=0.5、clashes=[]`；同测试 10 mm 角部正例控制 `pairs=1、depth=10`（`:242-247`，实测 volume=1000 见 measured_values）。
+- 破坏性验证：
+  | # | 变异 | 结果 |
+  |---|---|---|
+  | R3 | 死检测器（`evaluate_pair_bvh` 恒 `None`，模拟旧能力缺失） | `gap_0p5mm_not_detected` **FAILED at `:242`**（10 mm 正例控制 pairs 0≠1），同时 1 mm/50 mm/containment 红 → “0.5 mm 静默”不是空断言 |
+  | R4 | 亚毫米阈值误放大（contacts=0 且表面距离<1 mm 时误报干涉） | **仅** `gap_0p5mm_not_detected` **FAILED at `:218`**（0.5 mm 被误报为 pair），其余绿 → 负例能抓住最相关的“阈值混淆”回归 |
+- proven-red：在 master worktree（`cd3e41b`，detached）用交付的 `baseline_probe_m03.rs` 重建复跑：`gap_clashes=0（对但无信息）、overlap_x_1mm=0（应为 1）` → 判别式红、exit 101，与 `proven_red_baseline_probe_cd3e41b.txt` 一致；`git diff --stat cd3e41b 67224f2 -- crates/aether-assembly` 只有 WP-S9 的 `dfm.rs`（检测器逐字节同），基线等价成立。
+- **小问题（非阻塞）**：`tests:225-228` 的 gap 断言为 `|gap-1e-6|<1e-6 || |gap-0.5|<1e-6`，第一支允许 `gap∈(0,2e-6)`——把 0.5 mm 报成“近零/接触”也能通过第一支；建议收紧为 `|gap-0.5|<1e-6`，正例控制可加 `volume≈1000` 断言（REPORT 写了 1000 但测试只断言 depth）。
+
+## R3. 复跑结果（tip `9efed64`，独立执行）
+
+| 项 | 实测 |
+|---|---|
+| `cargo test -j 1 -p aether-assembly --test wp_d3_interference` | **10 passed / 0 failed**（含首轮 8 条 + B1/B2 两条；1 mm/50 mm/min_distance/反 bbox 仍绿） |
+| `cargo test -j 1 -p aether-assembly` | **39 passed（lib）+ 10 passed（验收）+ 0**，0 failed |
+| `cargo test -j 1 -p aether-kernel` | **92 passed / 0 failed / 24 个 result 二进制** |
+| `aether-app`：chassis / phase6 / capability | **1 / 8 / 1 passed**（chassis 31.07 s，与首轮 30.14 s 同量级） |
+| `cargo fmt --all -- --check` / `clippy -p aether-assembly --all-targets -D warnings` | exit 0 / exit 0 |
+| 基线 | `cd3e41b` 上交付探针重建复跑：判别式红、exit 101（同交付日志） |
+| 首轮三条判据 | 1 mm（36 对/depth 1/vol 10000）、50 mm（18/50/125000）、min_distance 2.0 均保持绿 |
+
+## R4. 非阻塞问题（0 阻塞）
+
+1. **证据文件过期**：`docs/evidence/waves/WP-D3/acceptance_tests_green.txt` 仍是首轮 `running 8 tests` 的旧日志，而 `REPORT.md:32/38` 用它作 10 条验收的依据；实际复跑 10/10 绿、`assembly_suite_green_merged.txt` 亦为 10。建议重生成该日志（证据卫生，不影响代码）。
+2. **0.5 mm gap 断言 OR 支偏宽**：见 R2 末（`tests:225-228`）。
+3. **“包含且表面贴合”走表面互穿分支**：内件完全在壳体内但与外表面共面/相切时，`contacts.pairs>0` 使包含探测不触发 → `containment=false`、depth 为采样深度；探针：外壳 100³、内件 [20,80]²×[0,50]（底面贴壳底）→ `pairs=1、containment=false、triangles=12、depth=20、volume=180000（=内件体积，数值正确）、clashes depth=50`；而旧 `containment_depth` 会给余量 0。REPORT §1-3/§4 “整件包含用包含余量（与旧 containment_depth 同值）”只对**非贴合**包含严格成立；建议文档注明或补一条贴合包含测试。无既有测试回归（28 基线全绿、既有包含单测 40 mm 绿、chassis 0 clash）。
+4. **残余采样/奇偶风险（未证明穷尽）**：`mesh_contained` 是采样判定（每实体 ≤4096 三角形 stride，顶点+质心；固定方向射线奇偶 + t 焊接），超大/病态网格（射线擦边、超大坐标薄特征）理论上仍可能误判；本轮实测覆盖盒体/凹形/空腔/旋转/1e5 mm 场景，未发现假包含。
+
+## R5. 最终判定
+
+**可信（0 阻塞）。** B1 已从“结构化报告漏报纯包含、`exact_inner_mesh_volume` 不可达”改为“无表面相交时包含探测 + 精确内件体积 + `min_distance=0`”，并被 R1/R2/R5 三个方向的变异和独立探针验证钉住；B2 的 0.5 mm 负例带正例控制，R3/R4 证明其对“死检测器”和“宽松阈值”两类回归都有判别力，master 判别式红也在 `cd3e41b` 独立复现。首轮 N1/N3 已按承诺处置。剩余 4 条均为非阻塞（1 条证据文件重生成、1 条断言收紧、1 条贴合包含语义注释、1 条残余采样风险披露），不影响合并；建议合并前顺手处理第 1/2 条。
