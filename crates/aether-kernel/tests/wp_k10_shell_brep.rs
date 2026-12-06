@@ -83,7 +83,9 @@ fn step_entities(text: &str) -> BTreeMap<u32, StepEntity> {
     for line in text.lines() {
         let line = line.trim();
         let Some(rest) = line.strip_prefix('#') else { continue };
-        let Some((head, body)) = rest.split_once('=') else { continue };
+        let Some((head, body)) = rest.split_once('=') else {
+            continue;
+        };
         let Ok(id) = head.trim().parse::<u32>() else { continue };
         let body = body.trim().trim_end_matches(';');
         let Some(open) = body.find('(') else { continue };
@@ -225,7 +227,11 @@ fn shell_with_holes_step_is_manifold() {
     let solid = &shelled_st.solid;
 
     let expected = 148_000.0 + 4_000.0 * std::f64::consts::PI;
-    assert_closed_form(solid.volume_mm3, expected, "closed shell of a 100x80x50 box with a Ø20 bore");
+    assert_closed_form(
+        solid.volume_mm3,
+        expected,
+        "closed shell of a 100x80x50 box with a Ø20 bore",
+    );
     assert!(solid.is_watertight, "the shelled body must stay watertight");
 
     let exact = solid
@@ -351,7 +357,10 @@ fn shell_volume_matches_closed_form() {
         .expect("the cylindrical closed shell must carry an exact B-Rep (R09)");
     assert_eq!(cyl_exact.void_shells.len(), 1, "closed cylinder shell: one void shell");
     assert_eq!(
-        count_entity(&step_entities(&StepPart21Writer::new(false).compile_brep_solid_to_stp_string(&cyl_shell)), "CYLINDRICAL_SURFACE"),
+        count_entity(
+            &step_entities(&StepPart21Writer::new(false).compile_brep_solid_to_stp_string(&cyl_shell)),
+            "CYLINDRICAL_SURFACE"
+        ),
         2,
         "the shelled cylinder keeps two cylindrical surfaces: the outer wall and the offset void wall"
     );
@@ -374,12 +383,14 @@ fn open_top_shell_is_allowed() {
 
     for (t, expected) in [(30.0f64, 384_000.0f64), (35.0, 395_500.0), (39.0, 399_516.0)] {
         let base = kernel.create_box(100.0, 80.0, 50.0, "box").expect("box");
-        let shelled = kernel.apply_shell(base, &open_top_selector(), t, "open_top").unwrap_or_else(|e| {
-            panic!(
-                "F08 regression: the legal open-top 100x80x50 shell at t={t} mm was rejected ({e}); \
+        let shelled = kernel
+            .apply_shell(base, &open_top_selector(), t, "open_top")
+            .unwrap_or_else(|e| {
+                panic!(
+                    "F08 regression: the legal open-top 100x80x50 shell at t={t} mm was rejected ({e}); \
                  the open +Z axis only needs t < 50, the closed y axis 2t < 80"
-            )
-        });
+                )
+            });
         let solid = kernel.get_solid(shelled).expect("open top shell state").solid.clone();
         assert!(solid.is_watertight, "open-top shell t={t}: must stay watertight");
         assert_closed_form(solid.volume_mm3, expected, &format!("open-top 100x80x50 shell, t={t}"));
@@ -408,7 +419,10 @@ fn open_top_shell_is_allowed() {
         match rejected {
             Err(_) => {}
             Ok(handle) => {
-                let volume = kernel.get_solid(handle).map(|st| st.solid.volume_mm3).unwrap_or(f64::NAN);
+                let volume = kernel
+                    .get_solid(handle)
+                    .map(|st| st.solid.volume_mm3)
+                    .unwrap_or(f64::NAN);
                 panic!(
                     "an open-top 2 mm plate shelled by t={t} mm has no floor left and must be refused; \
                      got Ok with volume {volume:.3} mm^3 (the unchanged 16,000 mm^3 input is a silent no-op)"

@@ -822,14 +822,20 @@ impl GeometryKernelTrait for HybridGeometryKernel {
         let t0 = Instant::now();
         let base_st = self.get_solid(base_handle)?;
         let mut solid = apply_shell_with_self_healing(&base_st.solid, open_faces, thickness_mm, feature_tag)?;
-        // The shell is currently produced as a mesh: `apply_shell_with_self_healing` never emits an
-        // `ExactManifoldSolidBRep`, so any `exact_brep` on this solid would be the *parent's* pre-shell
-        // B-Rep, i.e. the un-hollowed block. Inheriting it here made STEP export write the original
-        // solid (a 100x80x50 box shelled 2 mm measured 400,000 mm^3 after export vs 49,792 mm^3 in
-        // memory, still labelled MANIFOLD_SOLID_BREP). Declaring no analytic B-Rep is the honest
-        // outcome: the STEP writer then emits FACETED_BREP + POLY_LOOP for the real shelled mesh.
-        // When analytic offset shelling learns to emit an ExactManifoldSolidBRep, set it here instead.
-        solid.exact_brep = None;
+        // WP-K10 / R09: a **closed** shell (no face removed) keeps the base body's outer boundary and
+        // adds an analytic offset void, so the result is exactly representable. Rebuild it as a real
+        // B-Rep (outer shell + void shell) and deliver its exact tessellation: that is what makes the
+        // analytic volume exact to 1e-6 and STEP export a `BREP_WITH_VOIDS` instead of a
+        // `FACETED_BREP` approximation (register R09/F01). Open-face shells (a tray) have no void
+        // shell and stay on the mesh path; for those, inheriting the parent's analytic B-Rep would be
+        // the F01 lie, so `exact_brep` is cleared explicitly (honest `FACETED_BREP` export).
+        solid = match crate::exact_brep::closed_shell_exact_brep(&base_st.solid, &solid) {
+            Some(exact) => tessellate_exact_brep_to_solid(&exact),
+            None => {
+                solid.exact_brep = None;
+                solid
+            }
+        };
         Ok(self.alloc_solid(StoredSolidState {
             solid,
             ghost: None,

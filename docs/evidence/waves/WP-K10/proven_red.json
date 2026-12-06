@@ -1,0 +1,61 @@
+{
+  "wp": "WP-K10",
+  "register_ids": ["R09", "F01", "F08", "F05"],
+  "date": "2026-12-06",
+  "agent": "wp-k10",
+  "summary": "All three witnesses were red on baseline master 20354e0 before the fix: a closed shell of the 100x80x50 box with a Ø20 through hole measured 160,514.757 mm^3 (closed form 160,566.370, relative error 3.214e-4) and exported a FACETED_BREP of two disconnected bodies; closed shells carried no exact B-Rep at all (a closed cylinder shell volume used the 40-gon facets); and an impossible open-top shell (2 mm plate, t=2.5) returned Ok with the unchanged 16,000 mm^3 input body. The red run is reproducible at commit 6082337d8a9baadcca27d6fdd098a8182d5b360b (test file only; product code = master 20354e0).",
+  "baseline": {
+    "repo_head": "20354e0",
+    "repo_head_subject": "chore: restore lead workspace (docs numbers 362/277, D-021..D-028 decisions, gates.sh GS hard gate, ledger continuation)",
+    "test_only_commit": "6082337d8a9baadcca27d6fdd098a8182d5b360b",
+    "test_only_commit_subject": "test(wp-k10): failing shell analytic-B-Rep witnesses (R09/F01/F08)",
+    "branch": "task/WP-K10",
+    "env": {
+      "CARGO_TARGET_DIR": "G:/newcad/target/wt/WP-K10",
+      "command": "cargo test -j 1 -p aether-kernel --test wp_k10_shell_brep",
+      "cwd": ".worktrees/WP-K10"
+    }
+  },
+  "cases": [
+    {
+      "test": "shell_with_holes_step_is_manifold",
+      "file": "crates/aether-kernel/tests/wp_k10_shell_brep.rs",
+      "red_commit": "6082337d8a9baadcca27d6fdd098a8182d5b360b",
+      "command": "CARGO_TARGET_DIR=G:/newcad/target/wt/WP-K10 cargo test -j 1 -p aether-kernel --test wp_k10_shell_brep",
+      "red_exit_code": 101,
+      "red_failure": "closed shell of a 100x80x50 box with a Ø20 bore: measured volume 160514.757203218 mm^3 vs closed form 160566.370614359 mm^3 (relative error 3.214e-4 > 1e-6)",
+      "red_test_result": "test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out",
+      "red_log": "docs/evidence/waves/WP-K10/proven_red_baseline.log",
+      "root_cause": "`HybridGeometryKernel::apply_shell` cleared `exact_brep`, so a closed shell was a mesh: its volume came from the tessellated 40-gon bore (3.2e-4 off the closed form) and the STEP writer emitted FACETED_BREP, splitting the outer boundary and the hollow interior into two disconnected FACETED_BREP bodies. The internal void was not represented as a shell partition at all.",
+      "green_evidence": "docs/evidence/waves/WP-K10/green_after_fix.log"
+    },
+    {
+      "test": "shell_volume_matches_closed_form",
+      "file": "crates/aether-kernel/tests/wp_k10_shell_brep.rs",
+      "red_commit": "6082337d8a9baadcca27d6fdd098a8182d5b360b",
+      "command": "CARGO_TARGET_DIR=G:/newcad/target/wt/WP-K10 cargo test -j 1 -p aether-kernel --test wp_k10_shell_brep",
+      "red_exit_code": 101,
+      "red_failure": "the planar closed shell must carry an exact B-Rep (exact_brep was None on a closed 100x80x50 box shell that measured 64,384 mm^3); the cylindrical control would have been 0.41 % off because the 40-gon facet volume was used",
+      "red_test_result": "test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out",
+      "red_log": "docs/evidence/waves/WP-K10/proven_red_baseline.log",
+      "root_cause": "Same missing analytic representation: a closed shell kept only its triangle mesh, so no analytic volume channel existed and nothing could be exact to 1e-6 on a curved body.",
+      "green_evidence": "docs/evidence/waves/WP-K10/green_after_fix.log"
+    },
+    {
+      "test": "open_top_shell_is_allowed",
+      "file": "crates/aether-kernel/tests/wp_k10_shell_brep.rs",
+      "red_commit": "6082337d8a9baadcca27d6fdd098a8182d5b360b",
+      "command": "CARGO_TARGET_DIR=G:/newcad/target/wt/WP-K10 cargo test -j 1 -p aether-kernel --test wp_k10_shell_brep",
+      "red_exit_code": 101,
+      "red_failure": "an open-top 2 mm plate shelled by t=2 mm has no floor left and must be refused; got Ok with volume 16000.000 mm^3 (the unchanged 16,000 mm^3 input is a silent no-op)",
+      "red_test_result": "test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out",
+      "red_log": "docs/evidence/waves/WP-K10/proven_red_baseline.log",
+      "root_cause": "The analytic shell had no feasibility precondition at all: `apply_shell_with_self_healing` only rejected t <= 0.05 mm, so a request whose offset removes nothing (open-top plate, t >= plate thickness) fell through the boolean and returned the unchanged input as `Ok` — the F05 class of silent no-op. Adding the naive single-axis `2t < min_extent` rule instead would re-introduce the F08 mis-kill (a legal open-top 100x80x50 shell at t=30/35/39 has 2t > 50 on the open z axis), which is why the implemented rule is per axis and open-face aware.",
+      "green_evidence": "docs/evidence/waves/WP-K10/green_after_fix.log"
+    }
+  ],
+  "notes": [
+    "The three tests were added by the test-only commit 6082337 and are unchanged by the fix commit; the baseline log is the run with the tests present and the product code still at master 20354e0.",
+    "The F08 legal-open-top assertions (t=30/35/39 -> 384,000 / 395,500 / 399,516) inside `open_top_shell_is_allowed` are green on master; the *witness* that makes the test red on master is the over-thick open-top plate (silent no-op). Both halves stay in the same test so the per-axis rule cannot be 'fixed' by reintroducing the F08 mis-kill."
+  ]
+}
