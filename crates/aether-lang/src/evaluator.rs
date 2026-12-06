@@ -5,10 +5,67 @@ use aether_contracts::{
 };
 use aether_math::sketch_solver::{PlanarSketchSolver, SketchConstraint};
 use aether_math::units::Quantity;
+use std::any::Any;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 
 use crate::ast::{BinaryOp, Expr, ModuleAst, PipelineCall, SketchDecl, SketchItemAst};
+
+/// WP-K11 (M20): the optional **N-ary boolean** capability of the concrete kernel.
+///
+/// `GeometryKernelTrait` is frozen (contract D3 has no bulk-boolean member), so the batched cut
+/// is an **inherent** method of the concrete kernels — the same deliberate pattern WP-I1 used for
+/// persistent topology ids: the capability lives on the kernel type, never on the contract. The
+/// evaluator recovers it by downcasting the concrete `&K` it was handed; a kernel with no such
+/// method keeps the historical sequential loop, so behaviour is identical everywhere else.
+pub enum BatchKernel<'a> {
+    /// No bulk capability: use one `boolean_op` per tool (the historical path).
+    Unavailable,
+    /// Pure-Rust exact kernel (`HybridGeometryKernel`).
+    Analytic(&'a aether_kernel::tessellator::HybridGeometryKernel),
+    /// OCCT-authority router (`AutoKernel`, the product default).
+    #[cfg(feature = "occt")]
+    Auto(&'a aether_kernel::auto_kernel::AutoKernel),
+}
+
+impl<'a> BatchKernel<'a> {
+    /// Recover the concrete kernel behind `&K` without changing the kernel contract.
+    fn resolve<K: GeometryKernelTrait + 'static>(kernel: &'a K) -> Self {
+        let any: &dyn Any = kernel;
+        if let Some(k) = any.downcast_ref::<aether_kernel::tessellator::HybridGeometryKernel>() {
+            return Self::Analytic(k);
+        }
+        #[cfg(feature = "occt")]
+        if let Some(k) = any.downcast_ref::<aether_kernel::auto_kernel::AutoKernel>() {
+            return Self::Auto(k);
+        }
+        Self::Unavailable
+    }
+
+    /// Subtract every tool from `base` in one batch when the kernel can, otherwise with the
+    /// historical one-boolean-per-tool loop. Both routes return the same geometry; only the
+    /// intermediate re-tessellations differ.
+    fn subtract_many(
+        &self,
+        kernel: &dyn GeometryKernelTrait,
+        base: u64,
+        tools: &[u64],
+        feature_tag: &str,
+    ) -> Result<u64, String> {
+        match self {
+            Self::Analytic(k) => k.boolean_subtract_many(base, tools, feature_tag),
+            #[cfg(feature = "occt")]
+            Self::Auto(k) => k.boolean_subtract_many(base, tools, feature_tag),
+            Self::Unavailable => {
+                let mut handle = base;
+                for &tool in tools {
+                    handle = kernel.boolean_op(handle, tool, ConstructiveOpKind::BooleanSubtract, feature_tag)?;
+                }
+                Ok(handle)
+            }
+        }
+    }
+}
 
 /// S08: validate the `param` / `@param` declarations before any feature runs.
 ///
@@ -233,12 +290,13 @@ impl IncrementalDagEvaluator {
         self.cache.clear();
     }
 
-    pub fn evaluate(
+    pub fn evaluate<K: GeometryKernelTrait + 'static>(
         &mut self,
         module: &ModuleAst,
-        kernel: &dyn GeometryKernelTrait,
+        kernel: &K,
     ) -> Result<EvaluationReport, String> {
-        self.evaluate_with_overrides(module, kernel, &HashMap::new())
+        let batch = BatchKernel::resolve(kernel);
+        self.evaluate_inner(module, kernel, &batch, &HashMap::new(), false)
     }
 
     /// WP-I10 (M10): evaluate the module with an explicit parameter override set — one design
@@ -258,7 +316,11 @@ impl IncrementalDagEvaluator {
         kernel: &dyn GeometryKernelTrait,
         overrides: &HashMap<String, f64>,
     ) -> Result<EvaluationReport, String> {
-        self.evaluate_inner(module, kernel, overrides, false)
+        // Object-safe overload kept for callers that only have `&dyn` (design tables, assemblies):
+        // it has no concrete-kernel capability handle, so its features take the historical
+        // per-tool boolean loop. [`Self::evaluate`] is the concrete-kernel entry the product
+        // `/api/evaluate` path uses, and it is the one that gets the batched cut.
+        self.evaluate_inner(module, kernel, &BatchKernel::Unavailable, overrides, false)
     }
 
     /// WP-D2 assembly entry support: evaluate the `let` feature pipelines of a module that also
@@ -274,13 +336,16 @@ impl IncrementalDagEvaluator {
         module: &ModuleAst,
         kernel: &dyn GeometryKernelTrait,
     ) -> Result<EvaluationReport, String> {
-        self.evaluate_inner(module, kernel, &HashMap::new(), true)
+        // The assembly entry keeps the object-safe `&dyn` signature; it deliberately has no N-ary
+        // capability handle, so its features take the historical per-tool boolean loop.
+        self.evaluate_inner(module, kernel, &BatchKernel::Unavailable, &HashMap::new(), true)
     }
 
     fn evaluate_inner(
         &mut self,
         module: &ModuleAst,
         kernel: &dyn GeometryKernelTrait,
+        batch: &BatchKernel<'_>,
         overrides: &HashMap<String, f64>,
         allow_assembly_declarations: bool,
     ) -> Result<EvaluationReport, String> {
@@ -338,6 +403,7 @@ impl IncrementalDagEvaluator {
                 let mut feature_warning = None;
                 let (new_handle, op_kind, feat_name) = execute_call_on_kernel(
                     kernel,
+                    batch,
                     current_handle,
                     call,
                     &eval_args,
@@ -2114,6 +2180,7 @@ fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 
 fn execute_call_on_kernel(
     kernel: &dyn GeometryKernelTrait,
+    batch: &BatchKernel<'_>,
     cur_handle: Option<u64>,
     call: &PipelineCall,
     args: &[(String, EvalVal)],
@@ -2339,34 +2406,34 @@ fn execute_call_on_kernel(
             Ok((h2, ConstructiveOpKind::BooleanSubtract, "counterbore".into()))
         }
         "pattern_circular" => {
-            let mut base = cur_handle.ok_or("pattern_circular requires an existing base solid")?;
+            let base = cur_handle.ok_or("pattern_circular requires an existing base solid")?;
             let count = pattern_count("pattern_circular", "count", get_scalar(args, "count", 6.0)?, 32)?;
             let pcd_r = positive_dimension("pattern_circular", "pcd", get_scalar(args, "pcd", 80.0)?)? * 0.5;
             let r = positive_dimension("pattern_circular", "hole_diam", get_scalar(args, "hole_diam", 8.0)?)? * 0.5;
             let center = get_vec3(args, "center", [50.0, 40.0, 0.0])?;
             let depth = positive_dimension("pattern_circular", "depth", get_scalar(args, "depth", 55.0)?)?;
+            // WP-K11 (M20): build every tool first and cut the whole pattern in ONE batched
+            // boolean. A per-instance loop re-tessellated the growing solid once per hole (a
+            // 48-hole disc spent most of a minute inside the exact tessellator alone); the batch
+            // folds the tools into the exact B-Rep and tessellates the final body once.
+            let mut tools = Vec::with_capacity(count);
             for k in 0..count {
                 let ang = std::f64::consts::TAU * (k as f64) / (count as f64);
                 let cx = center[0] + pcd_r * ang.cos();
                 let cy = center[1] + pcd_r * ang.sin();
-                let tool = kernel.create_cylinder(
+                tools.push(kernel.create_cylinder(
                     r,
                     depth,
                     [cx, cy, center[2]],
                     [0.0, 0.0, 1.0],
                     &format!("pat_hole_{}", k),
-                )?;
-                base = kernel.boolean_op(
-                    base,
-                    tool,
-                    ConstructiveOpKind::BooleanSubtract,
-                    &format!("pat_hole_{}", k),
-                )?;
+                )?);
             }
+            let base = batch.subtract_many(kernel, base, &tools, "pattern_circular")?;
             Ok((base, ConstructiveOpKind::CircularPattern, "pattern_circular".into()))
         }
         "linear_pattern" => {
-            let mut base = cur_handle.ok_or("linear_pattern requires an existing base solid")?;
+            let base = cur_handle.ok_or("linear_pattern requires an existing base solid")?;
             let cx = pattern_count("linear_pattern", "count_x", get_scalar(args, "count_x", 3.0)?, 16)?;
             let cy = pattern_count("linear_pattern", "count_y", get_scalar(args, "count_y", 1.0)?, 16)?;
             let sx = get_scalar(args, "spacing_x", 25.0)?;
@@ -2374,19 +2441,21 @@ fn execute_call_on_kernel(
             let r = positive_dimension("linear_pattern", "hole_diam", get_scalar(args, "hole_diam", 6.0)?)? * 0.5;
             let origin = get_vec3(args, "origin", [20.0, 20.0, 0.0])?;
             let depth = positive_dimension("linear_pattern", "depth", get_scalar(args, "depth", 55.0)?)?;
+            // WP-K11 (M20): one batched cut for the whole grid (see `pattern_circular`).
+            let mut tools = Vec::with_capacity(cx * cy);
             for ix in 0..cx {
                 for iy in 0..cy {
                     let pt = [origin[0] + ix as f64 * sx, origin[1] + iy as f64 * sy, origin[2]];
-                    let tool =
-                        kernel.create_cylinder(r, depth, pt, [0.0, 0.0, 1.0], &format!("lin_hole_{}_{}", ix, iy))?;
-                    base = kernel.boolean_op(
-                        base,
-                        tool,
-                        ConstructiveOpKind::BooleanSubtract,
+                    tools.push(kernel.create_cylinder(
+                        r,
+                        depth,
+                        pt,
+                        [0.0, 0.0, 1.0],
                         &format!("lin_hole_{}_{}", ix, iy),
-                    )?;
+                    )?);
                 }
             }
+            let base = batch.subtract_many(kernel, base, &tools, "linear_pattern")?;
             Ok((base, ConstructiveOpKind::LinearPattern, "linear_pattern".into()))
         }
         "mirror" => {

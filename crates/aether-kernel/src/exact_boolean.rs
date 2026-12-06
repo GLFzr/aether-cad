@@ -1193,17 +1193,66 @@ pub fn boolean_exact_brep(
     Err("Exact B-Rep direct boolean requires further trimming; delegate to hybrid kernel".into())
 }
 
-/// Detect whether `tool` is a cylindrical solid intersecting planar top/bottom or interior faces of `base`.
+/// Detect whether `tool` is a cylindrical solid that the direct analytic cylinder trim can remove
+/// from `base` — i.e. a bore through the planar caps of a body whose curved boundary is **coaxial**
+/// with the cut.
+///
+/// WP-K11 (M20) made this predicate **stricter**, and the reason needs to be recorded:
+///
+/// 1. The trim itself was fixed so that the cylinder side face traverses each shared circle in the
+///    direction opposite to the plane face that owns it. Before the fix every through/blind bore
+///    produced a non-manifold B-Rep, so the closed-manifold audit rejected the shortcut and this
+///    predicate's looseness (it only asked "is there some cylinder and some plane") never showed:
+///    the worst case was a slower BSP fallback that produced the *right* geometry.
+/// 2. With the audit passing, the shortcut actually runs, so the precondition has to be spelled
+///    out: a cylinder pushed through **unrelated curved material** (a suspension knuckle's bearing
+///    carrier and strut boss, whose axes are not the bore axis) is not a "hole in planar caps".
+///    The analytic trim only splits the planar faces, so it cannot represent the bore's real
+///    boundary there and silently changes the volume (measured −3.0 % on the CATIA-checked front
+///    knuckle). Such operands must keep the BSP path — hence the stricter predicate below.
+///
+/// Concretely the shortcut is admitted only when
+/// * the tool is cylindrical (every cylindrical face of the tool shares one axis direction — sign
+///   irrelevant), and
+/// * every face of the base is either a plane or a cylinder **parallel to that axis**.
+///
+/// A drilled box/plate (the WP-K11 benchmark family: planar caps plus coaxial bores) satisfies
+/// this; a multi-axis casting does not and falls back to the general exact/BSP boolean.
 fn is_cylinder_inside_box_faces(base: &ExactManifoldSolidBRep, tool: &ExactManifoldSolidBRep) -> bool {
-    let has_cyl = tool
-        .faces
-        .values()
-        .any(|f| matches!(f.surface, ExactSurface3D::Cylindrical { .. }));
-    let has_plane = base
-        .faces
-        .values()
-        .any(|f| matches!(f.surface, ExactSurface3D::Plane { .. }));
-    has_cyl && has_plane
+    let mut tool_axis: Option<Vector3<f64>> = None;
+    for face in tool.faces.values() {
+        if let ExactSurface3D::Cylindrical { placement, .. } = &face.surface {
+            match tool_axis {
+                None => tool_axis = Some(placement.axis_z),
+                Some(axis) => {
+                    if axis.cross(&placement.axis_z).norm() > 1e-9 {
+                        return false;
+                    }
+                }
+            }
+        }
+    }
+    let Some(tool_axis) = tool_axis else {
+        return false;
+    };
+    let mut has_plane = false;
+    for face in base.faces.values() {
+        match &face.surface {
+            ExactSurface3D::Plane { .. } => has_plane = true,
+            // A coaxial **cavity** wall (a previously drilled hole) keeps the shape family valid.
+            // `same_sense == false` means the face's normal points into the cavity, i.e. the face
+            // is an inner wall. A `true` face is an outer wall of a boss/ring that the union left
+            // on the boundary — exactly the "unrelated curved material" case this shortcut must
+            // not touch (a strut-tower brace's ring: the BSP path is the recorded geometry there).
+            ExactSurface3D::Cylindrical { placement, .. } => {
+                if face.same_sense || placement.axis_z.cross(&tool_axis).norm() > 1e-9 {
+                    return false;
+                }
+            }
+            _ => return false,
+        }
+    }
+    has_plane
 }
 
 /// Exact analytical B-Rep subtraction of a cylindrical tool (through-hole or blind-hole) from an
@@ -1398,7 +1447,7 @@ fn subtract_cylinder_from_exact_brep(
     };
 
     // Update axial bounds to actual cut entry/exit planes when both ends cut through planar faces
-    let mut cut_edges: Vec<(f64, u32, u32)> = Vec::new();
+    let mut cut_edges: Vec<(f64, u32, u32, bool)> = Vec::new();
     for cut in &plane_cuts {
         let vid = next_vid;
         next_vid += 1;
@@ -1476,30 +1525,38 @@ fn subtract_cylinder_from_exact_brep(
                 orientation: true,
             });
         }
-        cut_edges.push((cut.t_axis, eid, vid));
+        cut_edges.push((cut.t_axis, eid, vid, inner_ori));
     }
 
     let cut_bot_edge = if cut_edges.len() >= 2 {
         z_lo = cut_edges.first().unwrap().0;
-        Some((cut_edges.first().unwrap().1, cut_edges.first().unwrap().2))
+        Some((
+            cut_edges.first().unwrap().1,
+            cut_edges.first().unwrap().2,
+            cut_edges.first().unwrap().3,
+        ))
     } else if (cut_edges[0].0 - z_lo).abs() < (z_hi - cut_edges[0].0).abs() {
         z_lo = cut_edges[0].0;
-        Some((cut_edges[0].1, cut_edges[0].2))
+        Some((cut_edges[0].1, cut_edges[0].2, cut_edges[0].3))
     } else {
         None
     };
     let cut_top_edge = if cut_edges.len() >= 2 {
         z_hi = cut_edges.last().unwrap().0;
-        Some((cut_edges.last().unwrap().1, cut_edges.last().unwrap().2))
+        Some((
+            cut_edges.last().unwrap().1,
+            cut_edges.last().unwrap().2,
+            cut_edges.last().unwrap().3,
+        ))
     } else if cut_bot_edge.is_none() {
         z_hi = cut_edges[0].0;
-        Some((cut_edges[0].1, cut_edges[0].2))
+        Some((cut_edges[0].1, cut_edges[0].2, cut_edges[0].3))
     } else {
         None
     };
 
     // Check whether this cylinder cleanly cross-intersects an existing cylindrical bore in `base` (T1.4!)
-    if let (Some((eid_lo, v_lo)), Some((eid_hi, v_hi))) = (cut_bot_edge, cut_top_edge) {
+    if let (Some((eid_lo, v_lo, _)), Some((eid_hi, v_hi, _))) = (cut_bot_edge, cut_top_edge) {
         if try_cross_cylinder_exact_trim(
             &mut out,
             cyl_place,
@@ -1534,8 +1591,8 @@ fn subtract_cylinder_from_exact_brep(
     }
 
     // Create missing cap edge if blind hole
-    let (eid_bot, v_bot_id) = if let Some((e, v)) = cut_bot_edge {
-        (e, Some(v))
+    let (eid_bot, v_bot_id, ori_bot) = if let Some((e, v, ori)) = cut_bot_edge {
+        (e, Some(v), ori)
     } else {
         let p_bot = cyl_place.location + cyl_place.axis_z * z_lo;
         let vid = next_vid;
@@ -1597,11 +1654,11 @@ fn subtract_cylinder_from_exact_brep(
             },
         );
         out.outer_shell.face_ids.push(floor_fid);
-        (eid, Some(vid))
+        (eid, Some(vid), true)
     };
 
-    let (eid_top, v_top_id) = if let Some((e, v)) = cut_top_edge {
-        (e, Some(v))
+    let (eid_top, v_top_id, ori_top) = if let Some((e, v, ori)) = cut_top_edge {
+        (e, Some(v), ori)
     } else {
         let p_top = cyl_place.location + cyl_place.axis_z * z_hi;
         let vid = next_vid;
@@ -1662,7 +1719,7 @@ fn subtract_cylinder_from_exact_brep(
             },
         );
         out.outer_shell.face_ids.push(ceil_fid);
-        (eid, Some(vid))
+        (eid, Some(vid), false)
     };
 
     // Add seam vertical edge between v_bot and v_top + exact Cylindrical inner wall face (same_sense = false!)
@@ -1704,7 +1761,9 @@ fn subtract_cylinder_from_exact_brep(
                 coedges: vec![
                     TopoOrientedCoEdge {
                         edge_id: eid_bot,
-                        orientation: true,
+                        // The side face shares this circle with the plane/floor face; a closed
+                        // solid requires the two traversals to be opposite (WP-K11).
+                        orientation: !ori_bot,
                         pcurve_uv: Some(ParametricCurve2D::Line2D {
                             origin: Point2::new(0.0, z_lo),
                             dir: Vector2::new(1.0, 0.0),
@@ -1720,7 +1779,7 @@ fn subtract_cylinder_from_exact_brep(
                     },
                     TopoOrientedCoEdge {
                         edge_id: eid_top,
-                        orientation: false,
+                        orientation: !ori_top,
                         pcurve_uv: Some(ParametricCurve2D::Line2D {
                             origin: Point2::new(0.0, z_hi),
                             dir: Vector2::new(1.0, 0.0),
