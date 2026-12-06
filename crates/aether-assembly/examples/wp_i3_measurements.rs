@@ -13,6 +13,7 @@ use aether_assembly::constraint_solver::SolveOptions;
 use aether_assembly::dof_solver::{diagnose_dof, solve_assembly, DofOptions};
 use aether_assembly::mates::{AssemblyGraph, AssemblyPartInstance, MateConstraint};
 use aether_assembly::mechanism::{MechanismDriver, PlanarBody, PlanarJoint, PlanarMechanism, PlanarPose};
+use aether_assembly::tree::{transform_translation, AssemblyTree};
 use nalgebra::{Isometry3, Point3, Translation3, Unit, UnitQuaternion, Vector3};
 
 fn part(name: &str, grounded: bool, pose: Isometry3<f64>) -> AssemblyPartInstance {
@@ -275,6 +276,181 @@ fn main() {
         assert!(error <= 1e-6);
         previous = Some(solution.poses);
     }
+
+    // ---- 4. review P2 regressions: direction semantics, singular angles, absolute bound ---------
+    println!("\n[4] review P2-1: plane mate direction semantics (anti-parallel required)");
+    let mut plane_graph = AssemblyGraph::default();
+    plane_graph.add_part(part("BASE", true, Isometry3::identity()));
+    plane_graph.add_part(part(
+        "FLAP",
+        false,
+        Isometry3::from_parts(
+            Translation3::new(0.0, 0.0, 20.0),
+            UnitQuaternion::from_axis_angle(&Unit::new_normalize(Vector3::x()), 0.4),
+        ),
+    ));
+    plane_graph.add_mate(MateConstraint::CoincidentPlanes {
+        part_a: 0,
+        local_origin_a: [0.0, 0.0, 50.0],
+        local_normal_a: [0.0, 0.0, 1.0],
+        part_b: 1,
+        local_origin_b: [0.0, 0.0, 0.0],
+        local_normal_b: [0.0, 0.0, 1.0],
+    });
+    let plane_report = solve_assembly(&mut plane_graph, &options).expect("anti-parallel flip must solve");
+    let normal_dot = plane_graph.parts[0]
+        .pose
+        .transform_vector(&Vector3::z())
+        .normalize()
+        .dot(&plane_graph.parts[1].pose.transform_vector(&Vector3::z()).normalize());
+    println!(
+        "    tilted start (dot=+0.921) -> solved dot = {normal_dot:.9}, residual = {:.3e} mm, iterations = {}",
+        plane_report.residuals.max_residual_mm, plane_report.iterations
+    );
+    assert!(
+        normal_dot <= -0.999999,
+        "plane mate must converge anti-parallel, got {normal_dot}"
+    );
+
+    let mut parallel_graph = AssemblyGraph::default();
+    parallel_graph.add_part(part("BASE", true, Isometry3::identity()));
+    parallel_graph.add_part(part("FLAP", false, Isometry3::identity()));
+    parallel_graph.add_mate(MateConstraint::CoincidentPlanes {
+        part_a: 0,
+        local_origin_a: [0.0, 0.0, 50.0],
+        local_normal_a: [0.0, 0.0, 1.0],
+        part_b: 1,
+        local_origin_b: [0.0, 0.0, 50.0],
+        local_normal_b: [0.0, 0.0, 1.0],
+    });
+    let parallel_failure =
+        solve_assembly(&mut parallel_graph, &options).expect_err("exact parallel start is ambiguous");
+    println!(
+        "    exact-parallel start      -> explicit {}: {}",
+        parallel_failure.kind_string(),
+        parallel_failure.reason.chars().take(96).collect::<String>()
+    );
+
+    println!("\n[5] review P2-2: angle mate singular targets");
+    let mut angle_graph = AssemblyGraph::default();
+    angle_graph.add_part(part("BASE", true, Isometry3::identity()));
+    angle_graph.add_part(part(
+        "FLAP",
+        false,
+        Isometry3::from_parts(
+            Translation3::new(0.0, 0.0, 30.0),
+            UnitQuaternion::from_axis_angle(&Unit::new_normalize(Vector3::x()), std::f64::consts::PI),
+        ),
+    ));
+    angle_graph.add_mate(MateConstraint::AngleBetweenPlanes {
+        part_a: 0,
+        local_normal_a: [0.0, 0.0, 1.0],
+        part_b: 1,
+        local_normal_b: [0.0, 0.0, 1.0],
+        angle_deg: 0.0,
+    });
+    let angle_failure = solve_assembly(&mut angle_graph, &options).expect_err("a 0 degree target is ambiguous");
+    println!(
+        "    0 deg target, anti start  -> explicit {}: {}",
+        angle_failure.kind_string(),
+        angle_failure.reason.chars().take(96).collect::<String>()
+    );
+
+    println!("\n[6] review P2-3: nested assembly-tree write-back (world vs parent-local)");
+    let mut nested_graph = AssemblyGraph::default();
+    nested_graph.add_part(part("BASE", true, Isometry3::identity()));
+    nested_graph.add_part(part(
+        "LINK",
+        false,
+        Isometry3::from_parts(Translation3::new(10.0, 0.0, 0.0), Default::default()),
+    ));
+    nested_graph.add_mate(MateConstraint::CoincidentPoints {
+        part_a: 0,
+        local_pt_a: [10.0, 0.0, 0.0],
+        part_b: 1,
+        local_pt_b: [0.0, 0.0, 0.0],
+    });
+    solve_assembly(&mut nested_graph, &options).expect("nested fixture must solve");
+    let mut nested_tree = AssemblyTree::new_product("ASM-NESTED");
+    let root = nested_tree.root_id();
+    nested_tree
+        .add_part(
+            root,
+            "BASE",
+            Some("BASE-001"),
+            aether_assembly::tree::identity_transform(),
+        )
+        .expect("base leaf");
+    let frame = nested_tree
+        .add_group(
+            root,
+            "FRAME",
+            aether_assembly::tree::translation_transform([0.0, 0.0, 100.0]),
+        )
+        .expect("frame group");
+    let link = nested_tree
+        .add_part(
+            frame,
+            "LINK",
+            Some("LINK-002"),
+            aether_assembly::tree::identity_transform(),
+        )
+        .expect("link leaf");
+    nested_tree.apply_assembly_poses(&nested_graph).expect("write-back");
+    let nested_world = nested_tree.world_transform(link).expect("world");
+    let nested_local = nested_tree.node(link).expect("node").local_transform;
+    println!(
+        "    solved world (10,0,0) -> leaf local {:?}, composed world {:?}",
+        transform_translation(&nested_local),
+        transform_translation(&nested_world)
+    );
+    let world = transform_translation(&nested_world);
+    let local = transform_translation(&nested_local);
+    assert!((world[0] - 10.0).abs() <= 1e-6 && world[2].abs() <= 1e-6);
+    assert!((local[2] + 100.0).abs() <= 1e-6);
+
+    println!("\n[7] review P2-4: absolute residual bound (relative criterion alone is not enough)");
+    #[derive(Clone)]
+    struct HugeScale {
+        value: f64,
+    }
+    impl aether_assembly::constraint_solver::ConstraintSystem for HugeScale {
+        fn variable_count(&self) -> usize {
+            1
+        }
+        fn residuals(&self) -> Vec<aether_assembly::constraint_solver::ScalarRow> {
+            vec![
+                aether_assembly::constraint_solver::ScalarRow {
+                    value_mm: self.value,
+                    group: 0,
+                },
+                aether_assembly::constraint_solver::ScalarRow {
+                    value_mm: self.value - 0.5,
+                    group: 1,
+                },
+            ]
+        }
+        fn jacobian(&self) -> nalgebra::DMatrix<f64> {
+            nalgebra::DMatrix::from_row_slice(2, 1, &[1.0, 1.0])
+        }
+        fn apply_delta(&mut self, delta: &nalgebra::DVector<f64>) {
+            self.value += delta[0];
+        }
+        fn characteristic_length_mm(&self) -> f64 {
+            1.0e6
+        }
+    }
+    let mut huge = HugeScale { value: 0.0 };
+    let huge_failure = aether_assembly::constraint_solver::solve(&mut huge, &options)
+        .expect_err("relative 2.5e-7 must not mask a 0.25 mm absolute residual");
+    println!(
+        "    relative {:.3e} / absolute {:.6} mm -> {} (absolute bound {:.1e} mm enforced)",
+        huge_failure.residuals.relative_residual,
+        huge_failure.residuals.max_residual_mm,
+        huge_failure.kind_string(),
+        options.absolute_tolerance_mm
+    );
+    assert!(huge_failure.residuals.max_residual_mm > 0.1);
 }
 
 /// Tiny helper so the probe can print the failure kind without importing the enum publicly twice.

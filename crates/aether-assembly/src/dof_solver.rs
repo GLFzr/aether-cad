@@ -35,8 +35,8 @@ use nalgebra::{DMatrix, Isometry3, Matrix3, Point3, Translation3, UnitQuaternion
 use serde::{Deserialize, Serialize};
 
 use crate::constraint_solver::{
-    left_null_residual, matrix_rank, null_space_component, null_space_dimension, solve, ConstraintSystem,
-    ResidualSummary, ScalarRow, SolveFailure, SolveOptions, SolveReport,
+    left_null_residual, matrix_rank, null_space_component, null_space_dimension, solve, summarize, ConstraintSystem,
+    ResidualSummary, ScalarRow, SolveFailure, SolveFailureKind, SolveOptions, SolveReport,
 };
 use crate::mates::{AssemblyGraph, AssemblyPartInstance, MateConstraint, ANGULAR_RESIDUAL_LENGTH_MM};
 
@@ -258,6 +258,26 @@ fn mate_rows(mate: &MateConstraint, parts: &[AssemblyPartInstance]) -> Vec<MateR
                     (*part_b, grad6(gradient_b, normal_a)),
                 ],
             });
+            // Direction semantics (legacy `mates.rs`): the two normals must be *anti-parallel*
+            // (dot = -1), not merely collinear. The cross-product block above cannot distinguish
+            // +1 from -1; this row removes the +1 branch. It is stationary at the solution (dot is
+            // an extremum there), so it adds cost without adding constraint rank.
+            let direction_value = ANGULAR_RESIDUAL_LENGTH_MM * (1.0 + normal_a.dot(&normal_b));
+            let mut direction_gradient_a = Vector3::zeros();
+            let mut direction_gradient_b = Vector3::zeros();
+            for column in 0..3 {
+                let delta_a = d_normal_a.column(column).into_owned();
+                let delta_b = d_normal_b.column(column).into_owned();
+                direction_gradient_a[column] = ANGULAR_RESIDUAL_LENGTH_MM * delta_a.dot(&normal_b);
+                direction_gradient_b[column] = ANGULAR_RESIDUAL_LENGTH_MM * normal_a.dot(&delta_b);
+            }
+            rows.push(MateRow {
+                value_mm: direction_value,
+                gradients: vec![
+                    (*part_a, grad6(direction_gradient_a, zero_translation())),
+                    (*part_b, grad6(direction_gradient_b, zero_translation())),
+                ],
+            });
             rows
         }
         MateConstraint::PlaneMateDistance {
@@ -281,8 +301,14 @@ fn mate_rows(mate: &MateConstraint, parts: &[AssemblyPartInstance]) -> Vec<MateR
                 },
                 parts,
             );
-            if let Some(last) = rows.last_mut() {
-                last.value_mm -= distance_mm;
+            // Row layout: 0..=2 alignment block, 3 coplanarity offset, 4 anti-parallel direction.
+            debug_assert_eq!(
+                rows.len(),
+                5,
+                "plane-pair rows are cross x3 + coplanarity + anti-parallel direction"
+            );
+            if let Some(offset_row) = rows.get_mut(3) {
+                offset_row.value_mm -= distance_mm;
             }
             rows
         }
@@ -371,27 +397,19 @@ fn mate_rows(mate: &MateConstraint, parts: &[AssemblyPartInstance]) -> Vec<MateR
             let sine = (1.0 - cosine * cosine).sqrt();
             let d_normal_a = direction_derivative(&parts[*part_a], *local_normal_a);
             let d_normal_b = direction_derivative(&parts[*part_b], *local_normal_b);
-            if sine > 1e-9 {
-                let mut gradient_a = Vector3::zeros();
-                let mut gradient_b = Vector3::zeros();
-                for column in 0..3 {
-                    let delta_a = d_normal_a.column(column).into_owned();
-                    let delta_b = d_normal_b.column(column).into_owned();
-                    gradient_a[column] = -ANGULAR_RESIDUAL_LENGTH_MM * normal_b.dot(&delta_a) / sine;
-                    gradient_b[column] = -ANGULAR_RESIDUAL_LENGTH_MM * normal_a.dot(&delta_b) / sine;
-                }
-                vec![MateRow {
-                    value_mm: ANGULAR_RESIDUAL_LENGTH_MM * (angle - target),
-                    gradients: vec![
-                        (*part_a, grad6(gradient_a, zero_translation())),
-                        (*part_b, grad6(gradient_b, zero_translation())),
-                    ],
-                }]
-            } else {
-                // Singular configuration (the normals are parallel or anti-parallel): the scalar
-                // angle has no gradient, so fall back to the 2-constraint cross-product form.
+            let target_singular = target <= ANGLE_SINGULAR_EPS || target >= std::f64::consts::PI - ANGLE_SINGULAR_EPS;
+            if target_singular {
+                // 0°/180° targets are *directional* relations (parallel / anti-parallel) that the
+                // unsigned angle cannot express. The solver refuses such targets as ambiguous
+                // before iterating; these rows keep the diagnosis residual honest (the direction
+                // row is zero only on the required branch, 2L on the opposite one).
+                let (sign, signed) = if target <= ANGLE_SINGULAR_EPS {
+                    (-1.0, 1.0 - cosine)
+                } else {
+                    (1.0, 1.0 + cosine)
+                };
                 let cross = normal_a.cross(&normal_b);
-                let mut rows = Vec::with_capacity(3);
+                let mut rows = Vec::with_capacity(4);
                 for axis in 0..3 {
                     let mut gradient_a = Vector3::zeros();
                     let mut gradient_b = Vector3::zeros();
@@ -409,7 +427,50 @@ fn mate_rows(mate: &MateConstraint, parts: &[AssemblyPartInstance]) -> Vec<MateR
                         ],
                     });
                 }
+                let mut gradient_a = Vector3::zeros();
+                let mut gradient_b = Vector3::zeros();
+                for column in 0..3 {
+                    let delta_a = d_normal_a.column(column).into_owned();
+                    let delta_b = d_normal_b.column(column).into_owned();
+                    gradient_a[column] = sign * ANGULAR_RESIDUAL_LENGTH_MM * delta_a.dot(&normal_b);
+                    gradient_b[column] = sign * ANGULAR_RESIDUAL_LENGTH_MM * normal_a.dot(&delta_b);
+                }
+                rows.push(MateRow {
+                    value_mm: ANGULAR_RESIDUAL_LENGTH_MM * signed,
+                    gradients: vec![
+                        (*part_a, grad6(gradient_a, zero_translation())),
+                        (*part_b, grad6(gradient_b, zero_translation())),
+                    ],
+                });
                 rows
+            } else if sine > ANGLE_SINGULAR_EPS {
+                let mut gradient_a = Vector3::zeros();
+                let mut gradient_b = Vector3::zeros();
+                for column in 0..3 {
+                    let delta_a = d_normal_a.column(column).into_owned();
+                    let delta_b = d_normal_b.column(column).into_owned();
+                    gradient_a[column] = -ANGULAR_RESIDUAL_LENGTH_MM * normal_b.dot(&delta_a) / sine;
+                    gradient_b[column] = -ANGULAR_RESIDUAL_LENGTH_MM * normal_a.dot(&delta_b) / sine;
+                }
+                vec![MateRow {
+                    value_mm: ANGULAR_RESIDUAL_LENGTH_MM * (angle - target),
+                    gradients: vec![
+                        (*part_a, grad6(gradient_a, zero_translation())),
+                        (*part_b, grad6(gradient_b, zero_translation())),
+                    ],
+                }]
+            } else {
+                // Generic target started exactly parallel/anti-parallel: the scalar angle residual
+                // is stationary here (zero gradient). The solver refuses this state as ambiguous
+                // before iterating; the honest scalar residual stops the diagnosis from calling the
+                // configuration satisfied.
+                vec![MateRow {
+                    value_mm: ANGULAR_RESIDUAL_LENGTH_MM * (angle - target),
+                    gradients: vec![
+                        (*part_a, grad6(Vector3::zeros(), zero_translation())),
+                        (*part_b, grad6(Vector3::zeros(), zero_translation())),
+                    ],
+                }]
             }
         }
     }
@@ -551,6 +612,94 @@ impl ConstraintSystem for AssemblyMateSystem {
     }
 }
 
+/// Threshold below which two normals are treated as exactly parallel/anti-parallel.
+const PARALLEL_DOT_EPS: f64 = 1e-6;
+
+/// Threshold below which the angle residual's gradient is considered singular.
+const ANGLE_SINGULAR_EPS: f64 = 1e-9;
+
+/// Detect constraints the solver must not silently guess (review P2-1 / P2-2).
+fn detect_ambiguous_mates(graph: &AssemblyGraph) -> Option<(String, String)> {
+    for (index, mate) in graph.mates.iter().enumerate() {
+        match mate {
+            MateConstraint::CoincidentPlanes {
+                part_a,
+                local_normal_a,
+                part_b,
+                local_normal_b,
+                ..
+            }
+            | MateConstraint::PlaneMateDistance {
+                part_a,
+                local_normal_a,
+                part_b,
+                local_normal_b,
+                ..
+            } => {
+                let normal_a = world_dir(&graph.parts[*part_a], *local_normal_a);
+                let normal_b = world_dir(&graph.parts[*part_b], *local_normal_b);
+                let dot = normal_a.dot(&normal_b);
+                if dot > 1.0 - PARALLEL_DOT_EPS {
+                    return Some((
+                        format!(
+                            "mate #{} ({}) is direction-ambiguous: the plane mate requires \
+                             anti-parallel normals (legacy semantics, dot = -1) but the assembly \
+                             starts with parallel normals (dot = {dot:.6}); the required 180° \
+                             flip is a discrete choice the solver must not guess",
+                            index,
+                            mate.kind_name()
+                        ),
+                        "flip the part explicitly to the anti-parallel side and solve again, or \
+                         model the intended relation with a parallel mate"
+                            .to_string(),
+                    ));
+                }
+            }
+            MateConstraint::AngleBetweenPlanes {
+                part_a,
+                local_normal_a,
+                part_b,
+                local_normal_b,
+                angle_deg,
+            } => {
+                let normal_a = world_dir(&graph.parts[*part_a], *local_normal_a);
+                let normal_b = world_dir(&graph.parts[*part_b], *local_normal_b);
+                let target = angle_deg.to_radians().clamp(0.0, std::f64::consts::PI);
+                let sine = normal_a.cross(&normal_b).norm();
+                if target <= ANGLE_SINGULAR_EPS || target >= std::f64::consts::PI - ANGLE_SINGULAR_EPS {
+                    return Some((
+                        format!(
+                            "mate #{} (angle) target {:.6}° is a singular direction: at 0°/180° \
+                             the unsigned angle residual cannot distinguish parallel from \
+                             anti-parallel, so the request is ambiguous",
+                            index, angle_deg
+                        ),
+                        "use a parallel or a coincident/offset plane mate for the 0°/180° \
+                         relation, or request a target strictly between 0° and 180°"
+                            .to_string(),
+                    ));
+                }
+                if sine <= ANGLE_SINGULAR_EPS {
+                    return Some((
+                        format!(
+                            "mate #{} (angle) is at a singular configuration: its normals are \
+                             parallel or anti-parallel (|na×nb| = {sine:.3e}), where the scalar \
+                             angle residual has a vanishing gradient and the target {:.6}° cannot \
+                             be reached from this start",
+                            index, angle_deg
+                        ),
+                        "rotate the part by a non-zero angle about an axis perpendicular to the \
+                         normals before solving (use a non-singular initial pose)"
+                            .to_string(),
+                    ));
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
 /// Solve every mate of `graph` in place.
 ///
 /// On success the part poses hold the converged solution. On failure the poses hold the best
@@ -560,7 +709,18 @@ impl ConstraintSystem for AssemblyMateSystem {
 /// The declared convergence criterion is the relative residual, default `1e-6`
 /// ([`SolveOptions::relative_tolerance`]).
 pub fn solve_assembly(graph: &mut AssemblyGraph, options: &SolveOptions) -> Result<SolveReport, Box<SolveFailure>> {
-    let mut system = AssemblyMateSystem::new(graph.clone());
+    let system = AssemblyMateSystem::new(graph.clone());
+    if let Some((reason, suggestion)) = detect_ambiguous_mates(system.graph()) {
+        let summary = summarize(&system, &system.residuals());
+        return Err(Box::new(SolveFailure {
+            iterations: 0,
+            residuals: summary,
+            kind: SolveFailureKind::AmbiguousDirection,
+            reason,
+            suggestion,
+        }));
+    }
+    let mut system = system;
     let outcome = solve(&mut system, options);
     let solved = system.into_graph();
     graph.parts = solved.parts;
@@ -826,6 +986,64 @@ pub fn diagnose_dof(graph: &AssemblyGraph, options: &DofOptions) -> DofDiagnosis
         .collect();
 
     let mut notes = Vec::new();
+    for (mate_index, mate) in graph.mates.iter().enumerate() {
+        match mate {
+            MateConstraint::CoincidentPlanes {
+                part_a,
+                local_normal_a,
+                part_b,
+                local_normal_b,
+                ..
+            }
+            | MateConstraint::PlaneMateDistance {
+                part_a,
+                local_normal_a,
+                part_b,
+                local_normal_b,
+                ..
+            } => {
+                let normal_a = world_dir(&graph.parts[*part_a], *local_normal_a);
+                let normal_b = world_dir(&graph.parts[*part_b], *local_normal_b);
+                let dot = normal_a.dot(&normal_b);
+                if dot > 1.0 - PARALLEL_DOT_EPS {
+                    notes.push(format!(
+                        "mate #{mate_index} ({}) is direction-ambiguous: its normals are parallel \
+                         (dot = {dot:.6}) but the plane mate requires anti-parallel normals \
+                         (legacy semantics, dot = -1); the solver refuses this discrete 180° \
+                         choice as AmbiguousDirection — flip the part or use a parallel mate",
+                        mate.kind_name()
+                    ));
+                }
+            }
+            MateConstraint::AngleBetweenPlanes {
+                part_a,
+                local_normal_a,
+                part_b,
+                local_normal_b,
+                angle_deg,
+            } => {
+                let normal_a = world_dir(&graph.parts[*part_a], *local_normal_a);
+                let normal_b = world_dir(&graph.parts[*part_b], *local_normal_b);
+                let target = angle_deg.to_radians().clamp(0.0, std::f64::consts::PI);
+                let sine = normal_a.cross(&normal_b).norm();
+                if target <= ANGLE_SINGULAR_EPS || target >= std::f64::consts::PI - ANGLE_SINGULAR_EPS {
+                    notes.push(format!(
+                        "mate #{mate_index} (angle) target {angle_deg:.6}° is a singular \
+                         directional request: at 0°/180° the unsigned angle cannot distinguish \
+                         parallel from anti-parallel; the solver refuses it as AmbiguousDirection"
+                    ));
+                } else if sine <= ANGLE_SINGULAR_EPS {
+                    notes.push(format!(
+                        "mate #{mate_index} (angle) is at a singular configuration (normals \
+                         parallel or anti-parallel, |na×nb| = {sine:.3e}): the scalar angle \
+                         residual has a vanishing gradient; the solver refuses this start as \
+                         AmbiguousDirection"
+                    ));
+                }
+            }
+            _ => {}
+        }
+    }
     if grounded_dof > 0 {
         notes.push(format!(
             "{} part(s) are grounded: their 6 DOF each are removed by the fixture, not by a mate",

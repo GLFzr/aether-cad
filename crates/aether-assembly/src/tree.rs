@@ -160,6 +160,54 @@ pub fn transform_translation(transform: &Transform4) -> [f64; 3] {
     [transform[0][3], transform[1][3], transform[2][3]]
 }
 
+/// Inverse of a **rigid** transform (orthonormal rotation, determinant +1): `R⁻¹ = Rᵀ`,
+/// `t⁻¹ = −Rᵀt`.
+///
+/// A non-rigid matrix is refused explicitly instead of being silently mis-inverted; the assembly
+/// tree only ever stores rigid transforms (poses and translations), so this is the exact inverse
+/// needed to convert a world pose into a parent-relative local transform.
+pub fn invert_rigid_transform(transform: &Transform4) -> Result<Transform4, String> {
+    let rotation = [
+        [transform[0][0], transform[0][1], transform[0][2]],
+        [transform[1][0], transform[1][1], transform[1][2]],
+        [transform[2][0], transform[2][1], transform[2][2]],
+    ];
+    let translation = [transform[0][3], transform[1][3], transform[2][3]];
+    for row in 0..3 {
+        for column in 0..3 {
+            let dot: f64 = (0..3).map(|k| rotation[row][k] * rotation[column][k]).sum();
+            let expected = if row == column { 1.0 } else { 0.0 };
+            if (dot - expected).abs() > 1e-9 {
+                return Err(format!(
+                    "transform is not rigid (row {row} · row {column} = {dot}, expected \
+                     {expected}); cannot invert it into a parent-relative local transform"
+                ));
+            }
+        }
+    }
+    let determinant = rotation[0][0] * (rotation[1][1] * rotation[2][2] - rotation[1][2] * rotation[2][1])
+        - rotation[0][1] * (rotation[1][0] * rotation[2][2] - rotation[1][2] * rotation[2][0])
+        + rotation[0][2] * (rotation[1][0] * rotation[2][1] - rotation[1][1] * rotation[2][0]);
+    if (determinant - 1.0).abs() > 1e-9 {
+        return Err(format!(
+            "transform is not a proper rigid rotation (determinant {determinant}); cannot invert \
+             it into a parent-relative local transform"
+        ));
+    }
+    let mut inverse = [[0.0_f64; 4]; 4];
+    for row in 0..3 {
+        for column in 0..3 {
+            inverse[row][column] = rotation[column][row];
+        }
+    }
+    for inverse_row in inverse.iter_mut().take(3) {
+        let value: f64 = (0..3).map(|k| inverse_row[k] * translation[k]).sum();
+        inverse_row[3] = -value;
+    }
+    inverse[3] = [0.0, 0.0, 0.0, 1.0];
+    Ok(inverse)
+}
+
 impl AssemblyTree {
     /// Create a tree whose root is a product node at the identity transform.
     pub fn new_product(name: &str) -> Self {
@@ -334,12 +382,18 @@ impl AssemblyTree {
         tree
     }
 
-    /// Update the local transform of every part leaf from an [`AssemblyGraph`]'s current poses.
+    /// Update the local transform of every part leaf from an [`AssemblyGraph`]'s current **world**
+    /// poses.
     ///
     /// This is how a solved assembly reaches the tree: pattern
-    /// `solve_constraints(&mut graph)` then `apply_assembly_poses(&graph)`. Every graph part must be
-    /// a leaf of this tree, otherwise the call fails and names the missing part (it never reports
-    /// success while silently skipping a part).
+    /// `solve_constraints(&mut graph)` then `apply_assembly_poses(&graph)`. The graph stores world
+    /// poses, while a tree leaf stores a **parent-relative** local transform, so the pose is
+    /// converted through the inverse of the composed parent chain (`local = parent_world⁻¹ ·
+    /// world`). For a root-level leaf the parent is the identity and the conversion is a no-op.
+    ///
+    /// Every graph part must be a leaf of this tree, otherwise the call fails and names the missing
+    /// part (it never reports success while silently skipping a part). A parent chain that is not a
+    /// rigid transform is refused rather than silently mis-inverted.
     pub fn apply_assembly_poses(&mut self, graph: &AssemblyGraph) -> Result<usize, String> {
         let mut updated = 0usize;
         for part in &graph.parts {
@@ -350,9 +404,26 @@ impl AssemblyTree {
                     part.name
                 )
             })?;
+            let path = self.path_ids(node_id).ok_or_else(|| {
+                format!(
+                    "node #{node_id} for part '{}' is not reachable from the product root",
+                    part.name
+                )
+            })?;
+            // Compose the parent chain (everything up to, but excluding, the leaf itself).
+            let mut parent_world = identity_transform();
+            for parent_id in &path[..path.len() - 1] {
+                let parent = self
+                    .node(*parent_id)
+                    .ok_or_else(|| format!("parent node #{parent_id} of part '{}' disappeared", part.name))?;
+                parent_world = compose(&parent_world, &parent.local_transform);
+            }
+            let parent_inverse = invert_rigid_transform(&parent_world)
+                .map_err(|error| format!("assembly part '{}': {error}", part.name))?;
+            let local_transform = compose(&parent_inverse, &transform_from_isometry(&part.pose));
             let node = find_node_mut(&mut self.root, node_id)
                 .ok_or_else(|| format!("node #{node_id} disappeared while writing poses back"))?;
-            node.local_transform = transform_from_isometry(&part.pose);
+            node.local_transform = local_transform;
             updated += 1;
         }
         Ok(updated)

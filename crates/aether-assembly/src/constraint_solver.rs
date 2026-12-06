@@ -85,8 +85,13 @@ pub struct SolveOptions {
     /// Hard iteration cap. Hitting it with a residual above tolerance is a failure, never a
     /// silently accepted result.
     pub max_iterations: usize,
-    /// Declared convergence criterion: `relative_residual <= relative_tolerance` (default `1e-6`).
+    /// Declared convergence criterion (relative): `relative_residual <= relative_tolerance`
+    /// (default `1e-6`).
     pub relative_tolerance: f64,
+    /// Declared convergence criterion (absolute): `max_residual_mm <= absolute_tolerance_mm`
+    /// (default `1e-6` mm). **Both** bounds must hold for convergence, so a large characteristic
+    /// length cannot mask a macroscopic absolute residual (review P2-4).
+    pub absolute_tolerance_mm: f64,
     /// The solver keeps improving while it can, down to this much tighter target (default `1e-10`),
     /// so a converged pose is well inside the declared criterion instead of sitting on its edge.
     pub target_relative_residual: f64,
@@ -109,6 +114,7 @@ impl Default for SolveOptions {
         Self {
             max_iterations: 80,
             relative_tolerance: 1e-6,
+            absolute_tolerance_mm: 1e-6,
             target_relative_residual: 1e-10,
             absolute_floor_mm: 1e-9,
             initial_damping: 1e-3,
@@ -155,6 +161,11 @@ pub enum SolveFailureKind {
     Stalled,
     /// The system has residual equations but no free variables (everything is grounded).
     NoFreeVariables,
+    /// A constraint has a direction ambiguity the solver must not guess: a plane mate that
+    /// requires anti-parallel normals but starts parallel, or an angle mate at a 0°/180° target
+    /// (and a generic angle target started exactly parallel/anti-parallel). The caller has to make
+    /// the discrete choice explicitly.
+    AmbiguousDirection,
 }
 
 /// A failed solve. Carries the last evaluated residual and an actionable suggestion.
@@ -207,10 +218,18 @@ pub fn summarize<S: ConstraintSystem>(system: &S, rows: &[ScalarRow]) -> Residua
     }
 }
 
+/// The documented convergence contract: **both** the relative criterion
+/// (`relative_residual <= relative_tolerance`) and the absolute bound
+/// (`max_residual_mm <= absolute_tolerance_mm`) must hold.
+pub fn is_converged(summary: &ResidualSummary, options: &SolveOptions) -> bool {
+    summary.relative_residual <= options.relative_tolerance && summary.max_residual_mm <= options.absolute_tolerance_mm
+}
+
 /// Solve `system` with damped Gauss–Newton (Levenberg–Marquardt).
 ///
-/// The declared convergence criterion is `relative_residual <= options.relative_tolerance`
-/// (1e-6 by default). On success the state has been advanced to the accepted pose; on failure the
+/// The declared convergence criterion is the conjunction of
+/// `relative_residual <= options.relative_tolerance` (1e-6 by default) and
+/// `max_residual_mm <= options.absolute_tolerance_mm` (1e-6 mm by default). On success the state has been advanced to the accepted pose; on failure the
 /// state holds the best iterate found and the error carries its residual.
 pub fn solve<S: ConstraintSystem>(system: &mut S, options: &SolveOptions) -> Result<SolveReport, Box<SolveFailure>> {
     let variable_count = system.variable_count();
@@ -238,7 +257,7 @@ pub fn solve<S: ConstraintSystem>(system: &mut S, options: &SolveOptions) -> Res
         });
     }
     if variable_count == 0 {
-        if summary.relative_residual <= options.relative_tolerance {
+        if is_converged(&summary, options) {
             return Ok(SolveReport {
                 iterations: 0,
                 residuals: summary,
@@ -248,11 +267,13 @@ pub fn solve<S: ConstraintSystem>(system: &mut S, options: &SolveOptions) -> Res
         }
         let reason = format!(
             "the system has {} residual equation(s) but no free variables (every part is \
-             grounded or fixed), and the fixed state violates them: relative residual {:.6e} > \
-             {:.1e}",
+             grounded or fixed), and the fixed state violates them: relative residual {:.6e} \
+             (bound {:.1e}) and absolute residual {:.6} mm (bound {:.1e} mm)",
             rows.len(),
             summary.relative_residual,
-            options.relative_tolerance
+            options.relative_tolerance,
+            summary.max_residual_mm,
+            options.absolute_tolerance_mm
         );
         return Err(Box::new(SolveFailure {
             iterations: 0,
@@ -272,15 +293,13 @@ pub fn solve<S: ConstraintSystem>(system: &mut S, options: &SolveOptions) -> Res
     let mut stopping_reason = String::new();
 
     while iterations < options.max_iterations {
-        if summary.relative_residual <= options.target_relative_residual
-            || summary.max_residual_mm <= options.absolute_floor_mm
-        {
+        if summary.max_residual_mm <= options.absolute_floor_mm {
             stopping_reason = format!(
-                "converged: relative residual {:.3e} <= target {:.1e} (absolute {:.3e} mm, \
+                "converged: absolute residual {:.3e} mm <= floor {:.1e} mm (relative {:.3e}, \
                  characteristic length {:.3} mm)",
-                summary.relative_residual,
-                options.target_relative_residual,
                 summary.max_residual_mm,
+                options.absolute_floor_mm,
+                summary.relative_residual,
                 summary.characteristic_length_mm
             );
             break;
@@ -340,11 +359,14 @@ pub fn solve<S: ConstraintSystem>(system: &mut S, options: &SolveOptions) -> Res
     }
 
     summary = summarize(system, &rows);
-    if summary.relative_residual <= options.relative_tolerance {
+    if is_converged(&summary, options) {
         if stopping_reason.is_empty() {
             stopping_reason = format!(
-                "converged: relative residual {:.3e} <= {:.1e}",
-                summary.relative_residual, options.relative_tolerance
+                "converged: relative residual {:.3e} <= {:.1e} and absolute residual {:.3e} mm <= {:.1e} mm",
+                summary.relative_residual,
+                options.relative_tolerance,
+                summary.max_residual_mm,
+                options.absolute_tolerance_mm
             );
         }
         return Ok(SolveReport {
@@ -358,6 +380,22 @@ pub fn solve<S: ConstraintSystem>(system: &mut S, options: &SolveOptions) -> Res
         SolveFailureKind::MaxIterations
     } else {
         SolveFailureKind::Stalled
+    };
+    let criterion_failure = if summary.relative_residual > options.relative_tolerance {
+        format!(
+            "relative residual {:.3e} > {:.1e}",
+            summary.relative_residual, options.relative_tolerance
+        )
+    } else {
+        format!(
+            "absolute residual {:.6} mm > absolute bound {:.1e} mm (the relative residual {:.3e} is \
+             inside {:.1e}, but a large characteristic length must not mask a macroscopic \
+             absolute residual)",
+            summary.max_residual_mm,
+            options.absolute_tolerance_mm,
+            summary.relative_residual,
+            options.relative_tolerance
+        )
     };
     let worst_group = summary
         .per_group_residuals_mm
@@ -374,16 +412,16 @@ pub fn solve<S: ConstraintSystem>(system: &mut S, options: &SolveOptions) -> Res
         residuals: summary.clone(),
         kind,
         reason: format!(
-            "not converged after {iterations} iteration(s) ({kind:?}): max residual {:.6} mm \
-             (relative {:.3e} > {:.1e}); worst constraint: {worst_group_text}",
-            summary.max_residual_mm, summary.relative_residual, options.relative_tolerance
+            "not converged after {iterations} iteration(s) ({kind:?}): max residual {:.6} mm; \
+             {criterion_failure}; worst constraint: {worst_group_text}",
+            summary.max_residual_mm
         ),
         suggestion: format!(
             "the constraint set has no common solution within tolerance from this state: check the \
              DOF diagnosis for locally contradictory constraints, remove or relax the worst one, or \
-             raise max_iterations (currently {}) / relative_tolerance (currently {:.1e}) only if the \
-             geometry really is looser than that",
-            options.max_iterations, options.relative_tolerance
+             raise max_iterations (currently {}) / relative_tolerance (currently {:.1e}) / \
+             absolute_tolerance_mm (currently {:.1e}) only if the geometry really is looser than that",
+            options.max_iterations, options.relative_tolerance, options.absolute_tolerance_mm
         ),
     }))
 }
