@@ -308,7 +308,11 @@ fn assembly_tree_nested_leaf_write_back_uses_parent_frame() {
     )
     .expect("base leaf");
     let group = tree
-        .add_group(root, "FRAME", aether_assembly::tree::translation_transform([0.0, 0.0, 100.0]))
+        .add_group(
+            root,
+            "FRAME",
+            aether_assembly::tree::translation_transform([0.0, 0.0, 100.0]),
+        )
         .expect("group under the product root");
     let link = tree
         .add_part(

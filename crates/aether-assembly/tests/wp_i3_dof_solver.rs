@@ -416,7 +416,12 @@ fn world_direction(graph: &AssemblyGraph, part: usize, local: [f64; 3]) -> Vecto
         .normalize()
 }
 
-fn failing_message(result: Result<aether_assembly::constraint_solver::SolveReport, Box<aether_assembly::constraint_solver::SolveFailure>>) -> String {
+fn failing_message(
+    result: Result<
+        aether_assembly::constraint_solver::SolveReport,
+        Box<aether_assembly::constraint_solver::SolveFailure>,
+    >,
+) -> String {
     match result {
         Ok(report) => format!("solver unexpectedly reported success: {report:?}"),
         Err(failure) => format!("{} / {}", failure.reason, failure.suggestion),
@@ -454,10 +459,19 @@ fn coincident_planes_enforce_antiparallel_normals() {
         "P2-1: coincident planes must converge to anti-parallel normals (dot = -1, legacy mates.rs), got dot = {dot}"
     );
     let separation = world_direction(&graph, 0, [0.0, 0.0, 1.0]).dot(
-        &(graph.parts[1].pose.transform_point(&nalgebra::Point3::new(0.0, 0.0, 0.0)).coords
-            - graph.parts[0].pose.transform_point(&nalgebra::Point3::new(0.0, 0.0, 50.0)).coords),
+        &(graph.parts[1]
+            .pose
+            .transform_point(&nalgebra::Point3::new(0.0, 0.0, 0.0))
+            .coords
+            - graph.parts[0]
+                .pose
+                .transform_point(&nalgebra::Point3::new(0.0, 0.0, 50.0))
+                .coords),
     );
-    assert!(separation.abs() <= 1e-6, "planes must be coplanar, offset {separation} mm");
+    assert!(
+        separation.abs() <= 1e-6,
+        "planes must be coplanar, offset {separation} mm"
+    );
 
     // Case B: exactly parallel start — the 180° flip is a discrete choice the solver must not
     // guess silently; it must be reported as an ambiguous direction with an actionable reason.
@@ -512,14 +526,10 @@ fn parallel_axes_mate_allows_either_direction() {
 /// rejected as ambiguous instead of being accepted as already satisfied.
 #[test]
 fn angle_mate_at_singular_targets_is_reported_ambiguous() {
-    for (target_deg, initial_rotation) in [
-        (0.0_f64, std::f64::consts::PI),
-        (180.0, 0.0),
-    ] {
+    for (target_deg, initial_rotation) in [(0.0_f64, std::f64::consts::PI), (180.0, 0.0)] {
         let mut graph = AssemblyGraph::default();
         graph.add_part(identity_part("BASE", true));
-        let rotation =
-            UnitQuaternion::from_axis_angle(&Unit::new_normalize(Vector3::x()), initial_rotation);
+        let rotation = UnitQuaternion::from_axis_angle(&Unit::new_normalize(Vector3::x()), initial_rotation);
         graph.add_part(part(
             "FLAP",
             false,
