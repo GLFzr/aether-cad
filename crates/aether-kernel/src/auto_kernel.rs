@@ -881,8 +881,91 @@ impl GeometryKernelTrait for AutoKernel {
         }
     }
 
-    // ---- row 3-4: extrude_polygon is analytic-only (contract D8/D16) -----------------
+    // ---- Contract v3.5 (D18): surface primitives, analytic first (WP-K7) -------------
+    //
+    // Both backends implement the three primitives, so the router runs the analytic exact
+    // representation first (it owns the closed-form volume and the AP242 analytic STEP) and only
+    // falls back to OCCT on a *backend* failure. A tagged validation refusal is surfaced unchanged:
+    // retrying a non-positive radius on OCCT could build a differently-shaped body.
 
+    fn sphere_solid(&self, radius: f64, center: [f64; 3], feature_tag: &str) -> Result<u64, String> {
+        match self.analytic.sphere_solid(radius, center, feature_tag) {
+            Ok(handle) => Ok(self.alloc(BackendRef::Analytic(handle), 0.0)),
+            Err(analytic_error) => {
+                if crate::tessellator::is_invalid_argument(&analytic_error) {
+                    return Err(crate::tessellator::invalid_argument_reason(&analytic_error));
+                }
+                self.record(
+                    "sphere_solid",
+                    BackendKind::Analytic,
+                    BackendKind::Occt,
+                    FallbackReason::BackendError(analytic_error),
+                );
+                let handle = self.occt.sphere_solid(radius, center, feature_tag)?;
+                Ok(self.alloc(BackendRef::Occt(handle), 0.0))
+            }
+        }
+    }
+
+    fn cone_solid(
+        &self,
+        r1: f64,
+        r2: f64,
+        height: f64,
+        center: [f64; 3],
+        axis: [f64; 3],
+        feature_tag: &str,
+    ) -> Result<u64, String> {
+        match self.analytic.cone_solid(r1, r2, height, center, axis, feature_tag) {
+            Ok(handle) => Ok(self.alloc(BackendRef::Analytic(handle), 0.0)),
+            Err(analytic_error) => {
+                if crate::tessellator::is_invalid_argument(&analytic_error) {
+                    return Err(crate::tessellator::invalid_argument_reason(&analytic_error));
+                }
+                self.record(
+                    "cone_solid",
+                    BackendKind::Analytic,
+                    BackendKind::Occt,
+                    FallbackReason::BackendError(analytic_error),
+                );
+                let handle = self.occt.cone_solid(r1, r2, height, center, axis, feature_tag)?;
+                Ok(self.alloc(BackendRef::Occt(handle), 0.0))
+            }
+        }
+    }
+
+    fn torus_solid(
+        &self,
+        major_radius: f64,
+        minor_radius: f64,
+        center: [f64; 3],
+        axis: [f64; 3],
+        feature_tag: &str,
+    ) -> Result<u64, String> {
+        match self
+            .analytic
+            .torus_solid(major_radius, minor_radius, center, axis, feature_tag)
+        {
+            Ok(handle) => Ok(self.alloc(BackendRef::Analytic(handle), 0.0)),
+            Err(analytic_error) => {
+                if crate::tessellator::is_invalid_argument(&analytic_error) {
+                    return Err(crate::tessellator::invalid_argument_reason(&analytic_error));
+                }
+                self.record(
+                    "torus_solid",
+                    BackendKind::Analytic,
+                    BackendKind::Occt,
+                    FallbackReason::BackendError(analytic_error),
+                );
+                let handle = self
+                    .occt
+                    .torus_solid(major_radius, minor_radius, center, axis, feature_tag)?;
+                Ok(self.alloc(BackendRef::Occt(handle), 0.0))
+            }
+        }
+    }
+
+    // ---- row 3-4: extrude_polygon is analytic-only (contract D8/D16) -----------------
     fn extrude_polygon(
         &self,
         pts_2d: &[[f64; 2]],

@@ -1619,4 +1619,375 @@ impl ExactManifoldSolidBRep {
             pmi_annotations: vec![],
         }
     }
+
+    /// Build an exact closed Dual-Domain B-Rep **cone / frustum** (WP-K7, contract v3.5 D18 #2).
+    ///
+    /// `placement.location` is the **base** circle centre; the top circle (radius `r2`) sits at
+    /// `placement.location + placement.axis_z * height`. `r2 == 0` is the apex cone: the lateral
+    /// face then closes through the two seam coedges and there is no top cap (V=2, E=2, F=2).
+    /// For `r2 > 0` the topology is the cylinder's (V=2, E=3, F=3) with a `CONICAL_SURFACE` in
+    /// place of the cylindrical sleeve and a `CIRCLE` of radius `r2` on top.
+    ///
+    /// The seam is a straight generator; its 3D parameter is arc length (`t in [0, L]`) while the
+    /// surface parameter `v` is the axial coordinate, so its pcurve direction is `height / L` in
+    /// `v` — this is what keeps the Three-Curve invariant exact instead of off by `cos(alpha)`.
+    pub fn make_exact_cone(
+        r1: f64,
+        r2: f64,
+        height: f64,
+        placement: Axis2Placement3D,
+        name: &str,
+        feature_tag: &str,
+    ) -> Self {
+        let axis_z = placement.axis_z;
+        let x_axis = placement.ref_direction_x;
+        let apex = r2 <= 1e-12;
+        let p_bot = placement.location + x_axis * r1;
+        let p_top = placement.location + axis_z * height + x_axis * r2;
+        let semi_angle_rad = ((r2 - r1) / height).atan();
+        let seam_len = (((r2 - r1) * (r2 - r1)) + height * height).sqrt();
+        let seam_dir = (p_top - p_bot) / seam_len;
+
+        let mut vertices = BTreeMap::new();
+        vertices.insert(
+            1,
+            TopoVertex {
+                id: 1,
+                point: p_bot,
+                tolerance: 1e-7,
+            },
+        );
+        vertices.insert(
+            2,
+            TopoVertex {
+                id: 2,
+                point: p_top,
+                tolerance: 1e-7,
+            },
+        );
+
+        let top_placement = Axis2Placement3D::new(placement.location + axis_z * height, axis_z, x_axis);
+        let mut edges = BTreeMap::new();
+        edges.insert(
+            1,
+            TopoEdge {
+                id: 1,
+                start_vertex_id: 1,
+                end_vertex_id: 1,
+                curve_3d: ExactCurve3D::Circle { placement, radius: r1 },
+                t_start: 0.0,
+                t_end: std::f64::consts::TAU,
+                same_sense: true,
+                tolerance: 1e-7,
+                provenance_feature: feature_tag.to_string(),
+            },
+        );
+        let mut next_edge = 2u32;
+        if !apex {
+            edges.insert(
+                next_edge,
+                TopoEdge {
+                    id: next_edge,
+                    start_vertex_id: 2,
+                    end_vertex_id: 2,
+                    curve_3d: ExactCurve3D::Circle {
+                        placement: top_placement,
+                        radius: r2,
+                    },
+                    t_start: 0.0,
+                    t_end: std::f64::consts::TAU,
+                    same_sense: true,
+                    tolerance: 1e-7,
+                    provenance_feature: feature_tag.to_string(),
+                },
+            );
+            next_edge += 1;
+        }
+        let seam_edge = next_edge;
+        edges.insert(
+            seam_edge,
+            TopoEdge {
+                id: seam_edge,
+                start_vertex_id: 1,
+                end_vertex_id: 2,
+                curve_3d: ExactCurve3D::Line {
+                    origin: p_bot,
+                    dir: seam_dir,
+                },
+                t_start: 0.0,
+                t_end: seam_len,
+                same_sense: true,
+                tolerance: 1e-7,
+                provenance_feature: feature_tag.to_string(),
+            },
+        );
+
+        // Lateral conical face. `v` of `ExactSurface3D::Conical` is the axial coordinate; the
+        // bottom circle (v=0) and the seam (u=const) carry the pcurves listed below.
+        let v_over_t = height / seam_len;
+        let mut lateral_coedges = vec![
+            TopoOrientedCoEdge {
+                edge_id: 1,
+                orientation: true,
+                pcurve_uv: Some(ParametricCurve2D::Line2D {
+                    origin: Point2::new(0.0, 0.0),
+                    dir: Vector2::new(1.0, 0.0),
+                }),
+            },
+            TopoOrientedCoEdge {
+                edge_id: seam_edge,
+                orientation: true,
+                pcurve_uv: Some(ParametricCurve2D::Line2D {
+                    origin: Point2::new(std::f64::consts::TAU, 0.0),
+                    dir: Vector2::new(0.0, v_over_t),
+                }),
+            },
+        ];
+        if !apex {
+            lateral_coedges.push(TopoOrientedCoEdge {
+                edge_id: 2,
+                orientation: false,
+                pcurve_uv: Some(ParametricCurve2D::Line2D {
+                    origin: Point2::new(0.0, height),
+                    dir: Vector2::new(1.0, 0.0),
+                }),
+            });
+        }
+        lateral_coedges.push(TopoOrientedCoEdge {
+            edge_id: seam_edge,
+            orientation: false,
+            pcurve_uv: Some(ParametricCurve2D::Line2D {
+                origin: Point2::new(0.0, 0.0),
+                dir: Vector2::new(0.0, v_over_t),
+            }),
+        });
+
+        let mut faces = BTreeMap::new();
+        faces.insert(
+            1,
+            TopoAdvancedFace {
+                id: 1,
+                surface: ExactSurface3D::Conical {
+                    placement,
+                    radius: r1,
+                    semi_angle_rad,
+                },
+                same_sense: true,
+                bounds: vec![TopoLoop {
+                    id: 10,
+                    is_outer_bound: true,
+                    coedges: lateral_coedges,
+                    orientation: true,
+                }],
+                provenance_feature: feature_tag.to_string(),
+                rgb_color: Some([0.70, 0.76, 0.85]),
+            },
+        );
+        // Bottom cap (outward normal -axis_z, same_sense = false).
+        faces.insert(
+            2,
+            TopoAdvancedFace {
+                id: 2,
+                surface: ExactSurface3D::Plane { placement },
+                same_sense: false,
+                bounds: vec![TopoLoop {
+                    id: 20,
+                    is_outer_bound: true,
+                    coedges: vec![TopoOrientedCoEdge {
+                        edge_id: 1,
+                        orientation: false,
+                        pcurve_uv: Some(ParametricCurve2D::Circle2D {
+                            center: Point2::origin(),
+                            radius: r1,
+                        }),
+                    }],
+                    orientation: true,
+                }],
+                provenance_feature: feature_tag.to_string(),
+                rgb_color: Some([0.70, 0.76, 0.85]),
+            },
+        );
+        if !apex {
+            faces.insert(
+                3,
+                TopoAdvancedFace {
+                    id: 3,
+                    surface: ExactSurface3D::Plane {
+                        placement: top_placement,
+                    },
+                    same_sense: true,
+                    bounds: vec![TopoLoop {
+                        id: 30,
+                        is_outer_bound: true,
+                        coedges: vec![TopoOrientedCoEdge {
+                            edge_id: 2,
+                            orientation: true,
+                            pcurve_uv: Some(ParametricCurve2D::Circle2D {
+                                center: Point2::origin(),
+                                radius: r2,
+                            }),
+                        }],
+                        orientation: true,
+                    }],
+                    provenance_feature: feature_tag.to_string(),
+                    rgb_color: Some([0.70, 0.76, 0.85]),
+                },
+            );
+        }
+
+        let face_ids: Vec<u32> = if apex { vec![1, 2] } else { vec![1, 2, 3] };
+        Self {
+            name: name.to_string(),
+            outer_shell: TopoShell {
+                id: 1,
+                is_closed: true,
+                face_ids,
+            },
+            void_shells: vec![],
+            vertices,
+            edges,
+            faces,
+            pmi_annotations: vec![],
+        }
+    }
+
+    /// Build an exact closed Dual-Domain B-Rep **torus** (WP-K7, contract v3.5 D18 #3).
+    ///
+    /// Topology is the canonical torus (V=1, E=2, F=1, L=1, genus 1): one vertex on the u-seam
+    /// at `u=0, v=0`, the u-circle (major ring at tube angle 0) and the v-circle (meridian). The
+    /// single face's loop uses both edges twice, which is exactly the closed 2-manifold pairing
+    /// the validator requires. UV parameterisation is `u` = angle about the axis,
+    /// `v` = angle about the tube, both in `[0, 2*pi)`; the loop's pcurves therefore cover the
+    /// full `[0, 2*pi] x [0, 2*pi]` square in CCW order (so the Gauss volume integrand keeps its
+    /// sign).
+    pub fn make_exact_torus(
+        major_radius: f64,
+        minor_radius: f64,
+        placement: Axis2Placement3D,
+        name: &str,
+        feature_tag: &str,
+    ) -> Self {
+        let x_axis = placement.ref_direction_x;
+        let y_axis = placement.axis_y();
+        let seed = placement.location + x_axis * (major_radius + minor_radius);
+
+        let mut vertices = BTreeMap::new();
+        vertices.insert(
+            1,
+            TopoVertex {
+                id: 1,
+                point: seed,
+                tolerance: 1e-7,
+            },
+        );
+
+        let mut edges = BTreeMap::new();
+        // u-circle: the major ring at v = 0 (tube angle 0).
+        edges.insert(
+            1,
+            TopoEdge {
+                id: 1,
+                start_vertex_id: 1,
+                end_vertex_id: 1,
+                curve_3d: ExactCurve3D::Circle {
+                    placement,
+                    radius: major_radius + minor_radius,
+                },
+                t_start: 0.0,
+                t_end: std::f64::consts::TAU,
+                same_sense: true,
+                tolerance: 1e-7,
+                provenance_feature: feature_tag.to_string(),
+            },
+        );
+        // v-circle: the meridian at u = 0, centred on the ring line. Its parameter runs so that
+        // `v_angle = t` (the surface's second parameter), which keeps the pcurve a unit-speed line.
+        let meridian_placement = Axis2Placement3D::new(placement.location + x_axis * major_radius, -y_axis, x_axis);
+        edges.insert(
+            2,
+            TopoEdge {
+                id: 2,
+                start_vertex_id: 1,
+                end_vertex_id: 1,
+                curve_3d: ExactCurve3D::Circle {
+                    placement: meridian_placement,
+                    radius: minor_radius,
+                },
+                t_start: 0.0,
+                t_end: std::f64::consts::TAU,
+                same_sense: true,
+                tolerance: 1e-7,
+                provenance_feature: feature_tag.to_string(),
+            },
+        );
+
+        let tau = std::f64::consts::TAU;
+        let faces = BTreeMap::from([(
+            1u32,
+            TopoAdvancedFace {
+                id: 1,
+                surface: ExactSurface3D::Toroidal {
+                    placement,
+                    major_radius,
+                    minor_radius,
+                },
+                same_sense: true,
+                bounds: vec![TopoLoop {
+                    id: 10,
+                    is_outer_bound: true,
+                    coedges: vec![
+                        TopoOrientedCoEdge {
+                            edge_id: 1,
+                            orientation: true,
+                            pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                origin: Point2::new(0.0, 0.0),
+                                dir: Vector2::new(1.0, 0.0),
+                            }),
+                        },
+                        TopoOrientedCoEdge {
+                            edge_id: 2,
+                            orientation: true,
+                            pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                origin: Point2::new(tau, 0.0),
+                                dir: Vector2::new(0.0, 1.0),
+                            }),
+                        },
+                        TopoOrientedCoEdge {
+                            edge_id: 1,
+                            orientation: false,
+                            pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                origin: Point2::new(0.0, tau),
+                                dir: Vector2::new(1.0, 0.0),
+                            }),
+                        },
+                        TopoOrientedCoEdge {
+                            edge_id: 2,
+                            orientation: false,
+                            pcurve_uv: Some(ParametricCurve2D::Line2D {
+                                origin: Point2::new(0.0, 0.0),
+                                dir: Vector2::new(0.0, 1.0),
+                            }),
+                        },
+                    ],
+                    orientation: true,
+                }],
+                provenance_feature: feature_tag.to_string(),
+                rgb_color: Some([0.70, 0.76, 0.85]),
+            },
+        )]);
+
+        Self {
+            name: name.to_string(),
+            outer_shell: TopoShell {
+                id: 1,
+                is_closed: true,
+                face_ids: vec![1],
+            },
+            void_shells: vec![],
+            vertices,
+            edges,
+            faces,
+            pmi_annotations: vec![],
+        }
+    }
 }

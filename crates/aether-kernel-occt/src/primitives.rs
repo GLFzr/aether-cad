@@ -94,6 +94,113 @@ fn rotate_from_z(solid: Solid, direction: DVec3) -> Solid {
     }
 }
 
+/// `sphere_solid(radius, center)` — closed ball of `radius` about `center` (WP-K7, contract v3.5
+/// D18 #1), built by `BRepPrimAPI_MakeSphere` through cadrum.
+pub(crate) fn sphere_solid(kernel: &OcctKernel, radius: f64, center: [f64; 3]) -> Result<u64, String> {
+    if !radius.is_finite() || radius <= 0.0 {
+        return Err(format!(
+            "sphere_solid: radius must be finite and positive, got {radius}; a non-positive radius \
+             would build a degenerate or inverted ball"
+        ));
+    }
+    if !center.iter().all(|c| c.is_finite()) {
+        return Err(format!("sphere_solid: center must be finite, got {center:?}"));
+    }
+    let solid = Solid::sphere(radius).translate(DVec3::new(center[0], center[1], center[2]));
+    Ok(kernel.insert_new(solid))
+}
+
+/// `cone_solid(r1, r2, height, center, axis)` — right circular frustum (or apex cone when
+/// `r2 == 0`) whose base circle is centred at `center` and whose top circle is at
+/// `center + axis_unit*height` (WP-K7, contract v3.5 D18 #2), built by
+/// `BRepPrimAPI_MakeCone`.
+pub(crate) fn cone_solid(
+    kernel: &OcctKernel,
+    r1: f64,
+    r2: f64,
+    height: f64,
+    center: [f64; 3],
+    axis: [f64; 3],
+) -> Result<u64, String> {
+    if !r1.is_finite() || r1 <= 0.0 {
+        return Err(format!(
+            "cone_solid: base radius r1 must be finite and positive, got {r1}"
+        ));
+    }
+    if !r2.is_finite() || r2 < 0.0 {
+        return Err(format!(
+            "cone_solid: top radius r2 must be finite and >= 0 (0 = apex cone), got {r2}"
+        ));
+    }
+    if !height.is_finite() || height <= 0.0 {
+        return Err(format!("cone_solid: height must be finite and positive, got {height}"));
+    }
+    let base = DVec3::new(center[0], center[1], center[2]);
+    if !center.iter().all(|c| c.is_finite()) || !base.is_finite() {
+        return Err(format!("cone_solid: centre must be finite, got {center:?}"));
+    }
+    if !axis.iter().all(|c| c.is_finite()) {
+        return Err(format!("cone_solid: axis must be finite, got {axis:?}"));
+    }
+    let raw_axis = DVec3::new(axis[0], axis[1], axis[2]);
+    let axis_unit = if raw_axis.length() <= 1e-12 {
+        DVec3::Z
+    } else {
+        raw_axis.normalize()
+    };
+    let solid = Solid::cone(r1, r2, DVec3::new(0.0, 0.0, height));
+    let solid = rotate_from_z(solid, axis_unit).translate(base);
+    Ok(kernel.insert_new(solid))
+}
+
+/// `torus_solid(major_radius, minor_radius, center, axis)` — ring of tube radius `r` swept at
+/// distance `R` about `axis` through `center` (WP-K7, contract v3.5 D18 #3), built by
+/// `BRepPrimAPI_MakeTorus`.
+///
+/// `minor_radius >= major_radius` is refused: such a torus intersects itself and OCCT would
+/// either throw through the FFI boundary or return a non-solid.
+pub(crate) fn torus_solid(
+    kernel: &OcctKernel,
+    major_radius: f64,
+    minor_radius: f64,
+    center: [f64; 3],
+    axis: [f64; 3],
+) -> Result<u64, String> {
+    if !major_radius.is_finite() || major_radius <= 0.0 {
+        return Err(format!(
+            "torus_solid: major radius must be finite and positive, got {major_radius}"
+        ));
+    }
+    if !minor_radius.is_finite() || minor_radius <= 0.0 {
+        return Err(format!(
+            "torus_solid: minor radius must be finite and positive, got {minor_radius}"
+        ));
+    }
+    if minor_radius >= major_radius {
+        return Err(format!(
+            "torus_solid: the tube must be thinner than the ring (minor_radius < major_radius); got \
+             minor_radius={minor_radius}, major_radius={major_radius} — a self-intersecting torus is \
+             not a valid solid"
+        ));
+    }
+    let base = DVec3::new(center[0], center[1], center[2]);
+    if !center.iter().all(|c| c.is_finite()) || !base.is_finite() {
+        return Err(format!("torus_solid: centre must be finite, got {center:?}"));
+    }
+    if !axis.iter().all(|c| c.is_finite()) {
+        return Err(format!("torus_solid: axis must be finite, got {axis:?}"));
+    }
+    let raw_axis = DVec3::new(axis[0], axis[1], axis[2]);
+    let axis_unit = if raw_axis.length() <= 1e-12 {
+        DVec3::Z
+    } else {
+        raw_axis.normalize()
+    };
+    let solid = Solid::torus(major_radius, minor_radius, DVec3::Z);
+    let solid = rotate_from_z(solid, axis_unit).translate(base);
+    Ok(kernel.insert_new(solid))
+}
+
 /// `mirror_solid`: reflects the body in the plane and, when `merge_union` is set, fuses the image
 /// with the source body into one solid.
 ///

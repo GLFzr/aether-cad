@@ -1,0 +1,638 @@
+//! WP-K7: closed analytic **surface primitives** — sphere / cone (frustum & apex) / torus
+//! (contract v3.5 D18; register R21 and M12 "half": user-reachable surface primitives).
+//!
+//! The three witness tests are the required completion criteria:
+//!
+//! * [`sphere_volume_matches_closed_form`] — the ball volume is `4/3*pi*r^3` on **both** backends
+//!   to rel 1e-6: the analytic backend integrates its exact analytic surface (and carries the
+//!   closed form of the represented sphere), the OCCT backend integrates the B-Rep OCCT built
+//!   (`BRepGProp`), so the two numbers are independent witnesses of the same closed form.
+//! * [`cone_torus_step_is_analytic`] — a cone/frustum and a torus enclose
+//!   `pi*h*(r1^2+r1*r2+r2^2)/3` and `2*pi^2*R*r^2`; their STEP export is an analytic
+//!   `MANIFOLD_SOLID_BREP` with `CONICAL_SURFACE` / `TOROIDAL_SURFACE` faces (never only a
+//!   `FACETED_BREP`), and the re-parsed body measures the same volume.
+//! * [`surface_primitives_normals_are_correct`] — the G1/G2 derivative channels are measurable to
+//!   1e-6: sphere normal is exactly radial, cone normal makes the cone half-angle with the axis,
+//!   torus normal is the analytic `cos(v)*radial + sin(v)*axis`, and the Gaussian / principal
+//!   curvatures match their closed forms.
+//!
+//! Illegal parameters are explicit `Err` (never a degenerate body), and the DSL exposes all three
+//! primitives through the product kernel. The OCCT half of each witness lives behind
+//! `--features occt` because that is the only build in which the OCCT backend is linked.
+
+use aether_contracts::{GeometryKernelTrait, SurfaceTypeTag};
+use aether_kernel::brep::AnalyticalSurface;
+use aether_kernel::tessellator::HybridGeometryKernel;
+
+/// Contract tolerance for every volume witness (both backends).
+const REL: f64 = 1e-6;
+/// Curvature channels are closed-form, so they may be asserted much tighter than the volume.
+const CURV_REL: f64 = 1e-9;
+
+fn assert_rel(actual: f64, expected: f64, tol: f64, what: &str) {
+    let scale = expected.abs().max(1.0);
+    let rel = (actual - expected).abs() / scale;
+    assert!(
+        rel <= tol,
+        "{what}: actual={actual:.15e}, expected={expected:.15e}, rel={rel:.3e} > {tol:.1e}"
+    );
+}
+
+fn sphere_volume(r: f64) -> f64 {
+    4.0 / 3.0 * std::f64::consts::PI * r * r * r
+}
+fn cone_volume(r1: f64, r2: f64, h: f64) -> f64 {
+    std::f64::consts::PI * h * (r1 * r1 + r1 * r2 + r2 * r2) / 3.0
+}
+fn torus_volume(major: f64, minor: f64) -> f64 {
+    2.0 * std::f64::consts::PI * std::f64::consts::PI * major * minor * minor
+}
+
+/// Unit vector from `from` to `to`.
+fn unit(from: [f64; 3], to: [f64; 3]) -> [f64; 3] {
+    let d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+    let n = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+    [d[0] / n, d[1] / n, d[2] / n]
+}
+
+fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+/// Radial direction at azimuth `u` about the given axis (independent re-derivation from the one in
+/// `brep.rs`: it uses the same documented `+X` hint rule, so it is the same reference frame but a
+/// separate expression).
+fn radial(u: f64, axis: [f64; 3]) -> [f64; 3] {
+    let ax = {
+        let n = dot(axis, axis).sqrt();
+        [axis[0] / n, axis[1] / n, axis[2] / n]
+    };
+    let hint = if ax[0].abs() < 0.9 {
+        [1.0, 0.0, 0.0]
+    } else {
+        [0.0, 1.0, 0.0]
+    };
+    let hd = dot(hint, ax);
+    let mut x = [hint[0] - ax[0] * hd, hint[1] - ax[1] * hd, hint[2] - ax[2] * hd];
+    let xn = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
+    x = [x[0] / xn, x[1] / xn, x[2] / xn];
+    let y = [
+        ax[1] * x[2] - ax[2] * x[1],
+        ax[2] * x[0] - ax[0] * x[2],
+        ax[0] * x[1] - ax[1] * x[0],
+    ];
+    [
+        x[0] * u.cos() + y[0] * u.sin(),
+        x[1] * u.cos() + y[1] * u.sin(),
+        x[2] * u.cos() + y[2] * u.sin(),
+    ]
+}
+
+// ---------------------------------------------------------------------------
+// Criterion 1: sphere volume == 4/3*pi*r^3 on both backends (rel 1e-6)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn sphere_volume_matches_closed_form() {
+    // ---- analytic backend: exact analytic surface, closed-form volume -------------------
+    let kernel = HybridGeometryKernel::new();
+    // Radius/centre sweeps (one case translated off the origin so a placement bug cannot hide).
+    let cases: [(f64, [f64; 3]); 4] = [
+        (1.0, [0.0, 0.0, 0.0]),
+        (12.5, [3.0, -4.0, 5.0]),
+        (30.0, [0.0, 0.0, 0.0]),
+        (100.0, [120.0, -80.0, 42.0]),
+    ];
+    for (radius, center) in cases {
+        let handle = kernel
+            .sphere_solid(radius, center, "sphere")
+            .unwrap_or_else(|e| panic!("analytic sphere_solid(r={radius}) must build: {e}"));
+        let metrics = kernel.solid_metrics(handle).expect("sphere metrics");
+        assert_rel(
+            metrics.volume_mm3,
+            sphere_volume(radius),
+            REL,
+            &format!("analytic sphere volume r={radius}"),
+        );
+        assert!(
+            metrics.is_watertight,
+            "the analytic sphere delivery mesh must be closed"
+        );
+        // The exact surface (not the mesh) fixes the placement: centroid and bbox are the ball's.
+        for axis in 0..3 {
+            let centroid_error = (metrics.centroid_mm[axis] - center[axis]).abs();
+            assert!(
+                centroid_error <= 1e-9 * radius.max(1.0),
+                "sphere centroid[{axis}]: |{:.15e} - {:.15e}| = {centroid_error:.3e} > 1e-9*R",
+                metrics.centroid_mm[axis],
+                center[axis]
+            );
+            assert_rel(
+                metrics.bbox_min_mm[axis] - center[axis],
+                -radius,
+                REL,
+                "sphere bbox_min - center",
+            );
+            assert_rel(
+                metrics.bbox_max_mm[axis] - center[axis],
+                radius,
+                REL,
+                "sphere bbox_max - center",
+            );
+        }
+        // Honesty: a full sphere has degenerate poles, so the analytic B-Rep cannot be exact here;
+        // the result must say it is a faceted delivery of the analytic surface (contract D17), not
+        // claim a closed B-Rep it does not have.
+        let snapshot = kernel
+            .export_snapshot(
+                handle,
+                0,
+                "sphere",
+                aether_contracts::ConstructiveOpKind::SurfacePrimitive,
+                aether_contracts::SourceSpanContract::default(),
+            )
+            .expect("sphere snapshot");
+        let honesty = snapshot
+            .representation_honesty
+            .as_ref()
+            .expect("the sphere snapshot must state its representation (contract D17)");
+        assert!(
+            honesty.degraded,
+            "a full sphere has no closed 2-manifold exact topology here, so its snapshot must              report the faceted delivery as degraded instead of claiming an exact B-Rep"
+        );
+        assert_eq!(snapshot.volume_after_mm3, metrics.volume_mm3);
+    }
+
+    // ---- OCCT backend (independent BRepGProp integration of the BRepPrimAPI ball) -------
+    #[cfg(feature = "occt")]
+    {
+        use aether_kernel_occt::OcctKernel;
+        let occt = OcctKernel::new();
+        for (radius, center) in cases {
+            let handle = occt
+                .sphere_solid(radius, center, "sphere")
+                .unwrap_or_else(|e| panic!("OCCT sphere_solid(r={radius}) must build: {e}"));
+            let metrics = occt.solid_metrics(handle).expect("occt sphere metrics");
+            assert_rel(
+                metrics.volume_mm3,
+                sphere_volume(radius),
+                REL,
+                &format!("OCCT sphere volume r={radius}"),
+            );
+            // Contract D5: OCCT integrates second moments about the **world origin** at unit
+            // density. A solid ball has I_cm = (2/5) V R^2 per axis, and the parallel-axis term
+            // V*(d^2) is already included by the backend.
+            let inertia = metrics
+                .inertia_world_origin_unit_density
+                .expect("OCCT must integrate inertia");
+            let v = sphere_volume(radius);
+            let base = 0.4 * v * radius * radius;
+            let [cx, cy, cz] = center;
+            let expected = [
+                base + v * (cy * cy + cz * cz),
+                base + v * (cx * cx + cz * cz),
+                base + v * (cx * cx + cy * cy),
+            ];
+            for axis in 0..3 {
+                assert_rel(
+                    inertia[axis][axis],
+                    expected[axis],
+                    REL,
+                    &format!("OCCT sphere I{axis}{axis} about the world origin"),
+                );
+            }
+        }
+        // AutoKernel routing: the closed form is what the product path returns.
+        let auto = aether_kernel::auto_kernel::AutoKernel::new();
+        let handle = auto
+            .sphere_solid(25.0, [0.0, 0.0, 0.0], "world_sphere")
+            .expect("AutoKernel sphere");
+        assert_eq!(
+            auto.backend_of(handle),
+            Some(aether_kernel::auto_kernel::BackendKind::Analytic),
+            "the router must prefer the analytic closed-form sphere"
+        );
+        assert_rel(
+            auto.solid_metrics(handle).expect("auto metrics").volume_mm3,
+            sphere_volume(25.0),
+            REL,
+            "AutoKernel sphere volume",
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Criterion 2: cone/torus STEP is analytic (surface B-Rep, not FACETED) + closed-form volumes
+// ---------------------------------------------------------------------------
+
+#[test]
+fn cone_torus_step_is_analytic() {
+    let kernel = HybridGeometryKernel::new();
+    let axis = [0.0, 0.0, 1.0];
+    let center = [10.0, -20.0, 30.0];
+
+    // ---- cone (frustum): volume == pi*h*(r1^2+r1*r2+r2^2)/3 -----------------------------
+    let cone = kernel
+        .cone_solid(20.0, 12.0, 50.0, center, axis, "cone")
+        .expect("analytic cone");
+    let cone_metrics = kernel.solid_metrics(cone).expect("cone metrics");
+    assert_rel(
+        cone_metrics.volume_mm3,
+        cone_volume(20.0, 12.0, 50.0),
+        REL,
+        "analytic cone volume",
+    );
+    assert!(cone_metrics.is_watertight, "the exact cone B-Rep must be closed");
+    // The apex cone is also a legal request (r2 == 0); its volume is pi*h*r1^2/3.
+    let apex = kernel
+        .cone_solid(20.0, 0.0, 50.0, center, axis, "cone_apex")
+        .expect("analytic apex cone");
+    assert_rel(
+        kernel.solid_metrics(apex).expect("apex metrics").volume_mm3,
+        cone_volume(20.0, 0.0, 50.0),
+        REL,
+        "analytic apex-cone volume",
+    );
+
+    // ---- torus: volume == 2*pi^2*R*r^2 ------------------------------------------------
+    let torus = kernel
+        .torus_solid(40.0, 10.0, center, axis, "torus")
+        .expect("analytic torus");
+    let torus_metrics = kernel.solid_metrics(torus).expect("torus metrics");
+    assert_rel(
+        torus_metrics.volume_mm3,
+        torus_volume(40.0, 10.0),
+        REL,
+        "analytic torus volume",
+    );
+    assert!(torus_metrics.is_watertight, "the exact torus B-Rep must be closed");
+    // Genus-1 sanity: the exact B-Rep is a closed 2-manifold of genus 1.
+    if let Some(exact) = kernel.get_solid(torus).expect("torus handle").solid.exact_brep.as_ref() {
+        assert_eq!(
+            exact
+                .validate_closed_manifold()
+                .expect("torus must be a closed 2-manifold"),
+            1,
+            "a torus is genus 1"
+        );
+    } else {
+        panic!("the analytic torus must carry an exact B-Rep");
+    }
+
+    // ---- STEP export: analytic surfaces, AP242, and no faceted fallback ----------------
+    for (name, handle) in [("cone", cone), ("torus", torus)] {
+        let bytes = kernel.write_step(handle).unwrap_or_else(|e| panic!("{name} STEP: {e}"));
+        let text = std::str::from_utf8(&bytes).expect("STEP is ASCII");
+        assert!(
+            text.contains("MANIFOLD_SOLID_BREP"),
+            "{name} STEP must be an analytic MANIFOLD_SOLID_BREP, got length {}",
+            bytes.len()
+        );
+        assert!(
+            text.contains("ADVANCED_FACE"),
+            "{name} STEP must carry ADVANCED_FACE (analytic B-Rep), not only FACE_SURFACE"
+        );
+        assert!(
+            !text.contains("FACETED_BREP"),
+            "{name} STEP must not fall back to FACETED_BREP when the exact B-Rep exists"
+        );
+        assert!(
+            text.contains("FILE_SCHEMA(('AP242"),
+            "{name} STEP must declare AP242 for the analytic writer"
+        );
+        let surface_token = if name == "cone" {
+            "CONICAL_SURFACE"
+        } else {
+            "TOROIDAL_SURFACE"
+        };
+        assert!(
+            text.contains(surface_token),
+            "{name} STEP must encode {surface_token} (analytic surface), stepped entity list missing"
+        );
+        // Re-parsing our own AP242 file must reproduce the same closed-form volume (the parser
+        // rebuilds the exact B-Rep from the analytic surface entities).
+        let reread = kernel
+            .read_step(&bytes)
+            .unwrap_or_else(|e| panic!("{name} STEP roundtrip: {e}"));
+        let expected = if name == "cone" {
+            cone_volume(20.0, 12.0, 50.0)
+        } else {
+            torus_volume(40.0, 10.0)
+        };
+        assert_rel(
+            kernel.solid_metrics(reread).expect("reread metrics").volume_mm3,
+            expected,
+            REL,
+            &format!("{name} STEP roundtrip volume"),
+        );
+    }
+
+    // ---- OCCT backend: same closed form, same analytic surface entity classes ----------
+    #[cfg(feature = "occt")]
+    {
+        use aether_kernel_occt::OcctKernel;
+        let occt = OcctKernel::new();
+        let cone = occt
+            .cone_solid(20.0, 12.0, 50.0, center, axis, "cone")
+            .expect("OCCT cone");
+        assert_rel(
+            occt.solid_metrics(cone).expect("occt cone metrics").volume_mm3,
+            cone_volume(20.0, 12.0, 50.0),
+            REL,
+            "OCCT cone volume",
+        );
+        let torus = occt.torus_solid(40.0, 10.0, center, axis, "torus").expect("OCCT torus");
+        assert_rel(
+            occt.solid_metrics(torus).expect("occt torus metrics").volume_mm3,
+            torus_volume(40.0, 10.0),
+            REL,
+            "OCCT torus volume",
+        );
+        for (name, handle, token) in [("cone", cone, "CONICAL_SURFACE"), ("torus", torus, "TOROIDAL_SURFACE")] {
+            let text = String::from_utf8(occt.write_step(handle).expect("occt STEP")).expect("STEP is ASCII");
+            assert!(
+                text.contains(token),
+                "OCCT {name} STEP must encode {token}, got {} bytes",
+                text.len()
+            );
+            assert!(
+                !text.contains("FACETED_BREP"),
+                "OCCT {name} STEP must be a surface B-Rep"
+            );
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Criterion 3: normals (and the G2 curvature channel) are correct to 1e-6
+// ---------------------------------------------------------------------------
+
+#[test]
+fn surface_primitives_normals_are_correct() {
+    // ---- sphere: outward normal is exactly radial (u = azimuth, v = elevation) ---------
+    let sphere = AnalyticalSurface::Sphere {
+        center: [3.0, -4.0, 5.0],
+        radius: 30.0,
+    };
+    for i in 0..12 {
+        let u = std::f64::consts::TAU * (i as f64) / 12.0;
+        for j in 1..4 {
+            let v = -1.2 + 0.8 * (j as f64);
+            let n = sphere.normal_at(u, v).expect("sphere normal is closed-form");
+            // Independent radial direction from the parameterisation: p - center.
+            let p = [
+                3.0 + 30.0 * u.cos() * v.cos(),
+                -4.0 + 30.0 * u.sin() * v.cos(),
+                5.0 + 30.0 * v.sin(),
+            ];
+            let expected = unit([3.0, -4.0, 5.0], p);
+            for k in 0..3 {
+                assert_rel(n[k], expected[k], 1e-6, "sphere radial normal component");
+            }
+        }
+    }
+    // G0: every sampled point is at distance R from the centre.
+    // G1: the unit normal is the same radial direction (above).
+    // G2: Gaussian curvature 1/R^2 and principal curvatures [1/R, 1/R].
+    for (u, v) in [(0.3, -0.7), (2.1, 0.0), (4.0, 1.1)] {
+        assert_rel(
+            sphere.gaussian_curvature_at(u, v).expect("sphere K"),
+            1.0 / (30.0 * 30.0),
+            CURV_REL,
+            "sphere Gaussian curvature",
+        );
+        let k = sphere.principal_curvatures_at(u, v).expect("sphere principal");
+        assert_rel(k[0], 1.0 / 30.0, CURV_REL, "sphere k_min");
+        assert_rel(k[1], 1.0 / 30.0, CURV_REL, "sphere k_max");
+    }
+    // The built ball's face normals are radial per latitude band (the analytic surface is what the
+    // faces represent; the facet normals are not allowed to disagree with it).
+    let kernel = HybridGeometryKernel::new();
+    let center = [-7.0, 11.0, 3.0];
+    let handle = kernel.sphere_solid(30.0, center, "sphere").expect("sphere");
+    let faces = kernel.face_metadata(handle).expect("sphere faces");
+    assert!(!faces.is_empty());
+    for face in &faces {
+        assert_eq!(face.surface_kind, SurfaceTypeTag::Sphere);
+        let expected = unit(center, face.centroid_mm);
+        assert!(
+            dot(face.normal, expected) >= 1.0 - 1e-9,
+            "sphere face {} normal {:?} must be radial (expected ~{expected:?})",
+            face.face_id,
+            face.normal
+        );
+    }
+
+    // ---- cone (frustum): normal = cos(alpha)*radial - sin(alpha)*axis ---------------
+    let (r1, r2, h): (f64, f64, f64) = (20.0, 12.0, 50.0);
+    let alpha = ((r2 - r1) / h).atan();
+    let cone = AnalyticalSurface::Cone {
+        origin: [0.0, 0.0, 0.0],
+        axis: [0.0, 0.0, 1.0],
+        radius: r1,
+        semi_angle_deg: alpha.to_degrees(),
+    };
+    for i in 0..12 {
+        let u = std::f64::consts::TAU * (i as f64) / 12.0;
+        for v in [0.0, h * 0.25, h * 0.5, h] {
+            let n = cone.normal_at(u, v).expect("cone normal is closed-form");
+            let rad = radial(u, [0.0, 0.0, 1.0]);
+            // Independent construction: outward normal of r(v) generator.
+            let expected = [alpha.cos() * rad[0], alpha.cos() * rad[1], -alpha.sin()];
+            for k in 0..3 {
+                assert_rel(n[k], expected[k], 1e-6, "cone lateral normal component");
+            }
+            // "cone angle correct": the normal makes exactly the half-angle with the base plane,
+            // i.e. n . radial == cos(alpha) and n . axis == -sin(alpha).
+            assert_rel(dot(n, rad), alpha.cos(), 1e-6, "cone normal radial component");
+            assert_rel(
+                dot(n, [0.0, 0.0, 1.0]),
+                -alpha.sin(),
+                1e-6,
+                "cone normal axial component",
+            );
+            // G2: a cone is developable (K == 0) and its nonzero principal curvature is
+            // cos(alpha)/r(v) with r(v) = r1 + v*tan(alpha).
+            assert_eq!(
+                cone.gaussian_curvature_at(u, v).expect("cone K"),
+                0.0,
+                "a cone is developable (K = 0)"
+            );
+            let k = cone.principal_curvatures_at(u, v).expect("cone principal");
+            let rv = r1 + v * alpha.tan();
+            assert_rel(k[0], 0.0, 1e-12, "cone k_min");
+            assert_rel(k[1], alpha.cos() / rv, 1e-6, "cone k_max = cos(alpha)/r(v)");
+        }
+    }
+    // The built frustum carries a Cone face whose tangent plane is the analytic one: the face
+    // normal must satisfy the same cone-angle relation for some azimuth (the stored normal is a
+    // representative direction of the full-ring face).
+    let cone_handle = kernel
+        .cone_solid(r1, r2, h, [0.0, 0.0, 0.0], [0.0, 0.0, 1.0], "cone")
+        .expect("cone");
+    let cone_faces = kernel.face_metadata(cone_handle).expect("cone faces");
+    let cone_face = cone_faces
+        .iter()
+        .find(|f| f.surface_kind == SurfaceTypeTag::Cone)
+        .expect("cone solid must carry a Cone face");
+    let horizontal = (cone_face.normal[0] * cone_face.normal[0] + cone_face.normal[1] * cone_face.normal[1]).sqrt();
+    assert_rel(
+        horizontal,
+        alpha.cos(),
+        1e-9,
+        "cone face normal magnitude off-axis must be cos(alpha)",
+    );
+    assert_rel(
+        cone_face.normal[2],
+        -alpha.sin(),
+        1e-9,
+        "cone face normal axial component must be -sin(alpha) (outward on a narrow-up cone)",
+    );
+
+    // ---- torus: normal = cos(v)*radial + sin(v)*axis ---------------------------------
+    let (major, minor) = (40.0, 10.0);
+    let torus = AnalyticalSurface::Torus {
+        center: [0.0, 0.0, 0.0],
+        axis: [0.0, 0.0, 1.0],
+        major_radius: major,
+        minor_radius: minor,
+    };
+    for i in 0..10 {
+        let u = std::f64::consts::TAU * (i as f64) / 10.0;
+        for j in 0..8 {
+            let v = std::f64::consts::TAU * (j as f64) / 8.0;
+            let n = torus.normal_at(u, v).expect("torus normal is closed-form");
+            let rad = radial(u, [0.0, 0.0, 1.0]);
+            let expected = [v.cos() * rad[0], v.cos() * rad[1], v.sin()];
+            for k in 0..3 {
+                assert_rel(n[k], expected[k], 1e-6, "torus normal component");
+            }
+            // G0: the point lies on the torus (tube distance to the ring circle == r).
+            let p = [
+                (major + minor * v.cos()) * u.cos(),
+                (major + minor * v.cos()) * u.sin(),
+                minor * v.sin(),
+            ];
+            let ring_dist = ((p[0] * p[0] + p[1] * p[1]).sqrt() - major).powi(2) + p[2] * p[2];
+            assert_rel(ring_dist.sqrt(), minor, 1e-12, "torus point tube distance");
+            // G2: analytic Gaussian curvature cos(v)/(r*(R + r*cos(v))) and principal
+            // curvatures [cos(v)/(R + r*cos(v)), 1/r].
+            let k_expected = v.cos() / (minor * (major + minor * v.cos()));
+            assert_rel(
+                torus.gaussian_curvature_at(u, v).expect("torus K"),
+                k_expected,
+                CURV_REL,
+                "torus Gaussian curvature",
+            );
+            let k = torus.principal_curvatures_at(u, v).expect("torus principal");
+            assert_rel(k[0], v.cos() / (major + minor * v.cos()), CURV_REL, "torus k1");
+            assert_rel(k[1], 1.0 / minor, CURV_REL, "torus k2");
+        }
+    }
+    // The built torus carries a Torus face (the analytic surface tag feeds the G0/G1/G2 and
+    // selector channels) and is a unit-normal representative.
+    let torus_handle = kernel
+        .torus_solid(major, minor, [0.0, 0.0, 0.0], [0.0, 0.0, 1.0], "torus")
+        .expect("torus");
+    let torus_faces = kernel.face_metadata(torus_handle).expect("torus faces");
+    assert_eq!(torus_faces.len(), 1, "the exact torus has one toroidal face");
+    assert_eq!(torus_faces[0].surface_kind, SurfaceTypeTag::Torus);
+    assert_rel(
+        (dot(torus_faces[0].normal, torus_faces[0].normal)).sqrt(),
+        1.0,
+        1e-12,
+        "torus face representative normal must be a unit vector",
+    );
+    // The representative normal must be the real analytic torus normal at a real vertex of the
+    // face (independent derivation from that vertex's position), not a degenerate average.
+    let torus_solid = kernel.get_solid(torus_handle).expect("torus handle").solid.clone();
+    let torus_brep_face = &torus_solid.faces[0];
+    let vertex = torus_solid.vertices[torus_brep_face.triangles[0][0]];
+    let local = [vertex[0], vertex[1], vertex[2]];
+    let axial = local[2];
+    let radial_mag = (local[0] * local[0] + local[1] * local[1]).sqrt();
+    let v_angle = axial.atan2(radial_mag - major);
+    let u_angle = local[1].atan2(local[0]);
+    let rad = radial(u_angle, [0.0, 0.0, 1.0]);
+    let expected = [v_angle.cos() * rad[0], v_angle.cos() * rad[1], v_angle.sin()];
+    for (k, expected_component) in expected.iter().enumerate() {
+        assert_rel(
+            torus_faces[0].normal[k],
+            *expected_component,
+            1e-6,
+            "torus face representative normal component",
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Illegal parameters -> Err on both backends (never a degenerate body)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn surface_primitives_reject_illegal_parameters() {
+    let kernel = HybridGeometryKernel::new();
+    let axis = [0.0, 0.0, 1.0];
+
+    let sphere_cases = [
+        (0.0, [0.0, 0.0, 0.0]),
+        (-5.0, [0.0, 0.0, 0.0]),
+        (f64::NAN, [0.0, 0.0, 0.0]),
+        (10.0, [f64::INFINITY, 0.0, 0.0]),
+    ];
+    for (radius, center) in sphere_cases {
+        let err = kernel
+            .sphere_solid(radius, center, "bad")
+            .expect_err("an illegal sphere request must Err");
+        assert!(!err.is_empty(), "the refusal must carry a reason");
+    }
+
+    let cone_cases = [
+        (0.0, 5.0, 10.0),  // r1 must be > 0
+        (-1.0, 5.0, 10.0), // r1 negative
+        (5.0, -1.0, 10.0), // r2 negative
+        (5.0, f64::NAN, 10.0),
+        (5.0, 5.0, 0.0), // height must be > 0
+        (5.0, 5.0, -10.0),
+    ];
+    for (r1, r2, h) in cone_cases {
+        let err = kernel
+            .cone_solid(r1, r2, h, [0.0, 0.0, 0.0], axis, "bad")
+            .expect_err("an illegal cone request must Err");
+        assert!(!err.is_empty(), "the refusal must carry a reason");
+    }
+
+    let torus_cases = [
+        (0.0, 5.0),   // major must be > 0
+        (10.0, 0.0),  // minor must be > 0
+        (10.0, 10.0), // self-intersecting: minor >= major
+        (10.0, 12.0),
+        (10.0, -1.0),
+    ];
+    for (major, minor) in torus_cases {
+        let err = kernel
+            .torus_solid(major, minor, [0.0, 0.0, 0.0], axis, "bad")
+            .expect_err("an illegal torus request must Err");
+        assert!(!err.is_empty(), "the refusal must carry a reason");
+    }
+
+    // The tagged validation refusals must be reported *without* a silent OCCT retry that could
+    // build a differently-shaped body (contract D16 / WP-S7 rule).
+    #[cfg(feature = "occt")]
+    {
+        use aether_kernel::auto_kernel::AutoKernel;
+        let auto = AutoKernel::new();
+        let err = auto
+            .sphere_solid(-1.0, [0.0, 0.0, 0.0], "bad")
+            .expect_err("AutoKernel must surface the validation refusal");
+        assert!(
+            err.contains("radius"),
+            "the refusal must mention the offending argument, got: {err}"
+        );
+        assert!(
+            auto.fallbacks().is_empty(),
+            "a validation refusal must not be retried on OCCT, got {:?}",
+            auto.fallbacks()
+        );
+    }
+}

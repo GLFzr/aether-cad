@@ -377,6 +377,11 @@ pub enum ConstructiveOpKind {
     /// A rigid or uniform transform step — `translate` / `rotate` / `scale` (Contract v3.2,
     /// D11 #21/#22). The concrete operator is carried by the snapshot's `feature_name`.
     Transform,
+    /// A closed analytic *surface* primitive — `sphere` / `cone` (frustum or apex) / `torus`
+    /// (Contract v3.5, D18). The concrete primitive is carried by the snapshot's
+    /// `feature_name`; `volume_after_mm3` is the closed form of the analytic surface, not a
+    /// faceted approximation, whenever the owning backend carries the exact representation.
+    SurfacePrimitive,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -558,6 +563,63 @@ pub trait GeometryKernelTrait: Send + Sync {
         draft_deg: f64,
         feature_tag: &str,
     ) -> Result<u64, String>;
+
+    // ========================================================================
+    // Contract v3.5 (D18, additive): the three closed analytic *surface* primitives.
+    //
+    // Parameter domains and the normal convention are normative in
+    // `docs/evidence/T15.0b_contract.md` §「Contract v3.5」D18. In short:
+    //
+    // * `sphere_solid(radius, center)`: ball of `radius` about `center`; outward unit normal at
+    //   surface point `p` is `(p - center)/|p - center|`; Gauss curvature `1/radius^2`.
+    // * `cone_solid(r1, r2, height, center, axis)`: right circular frustum whose **base** circle
+    //   (radius `r1`) is centred at `center` and whose top circle (radius `r2`) is at
+    //   `center + axis_unit*height`; `r2 == 0` is the apex cone. Outward unit normal of the
+    //   lateral surface makes the half-angle `alpha = atan((r2-r1)/height)` with the base plane
+    //   normal: `n = cos(alpha)*radial - sin(alpha)*axis_unit`; volume
+    //   `pi*h*(r1^2 + r1*r2 + r2^2)/3`.
+    // * `torus_solid(major_radius, minor_radius, center, axis)`: ring of tube radius `r` swept at
+    //   distance `R` about `axis` through `center`; outward unit normal at the tube point with
+    //   tube angle `v` is `cos(v)*radial + sin(v)*axis_unit`; volume `2*pi^2*R*r^2`; Gaussian
+    //   curvature `cos(v)/(r*(R + r*cos v))`.
+    //
+    // Every method validates its parameters and returns `Err` (never a degenerate body) for a
+    // non-finite or non-positive radius/dimension, `r1 <= 0`, `r2 < 0`, `minor_radius >=
+    // major_radius` (self-intersecting torus), or a zero-length axis. The defaults are explicit
+    // `Err(Unsupported)` per contract D17 so a backend that cannot build a surface primitive
+    // refuses instead of returning a faceted stand-in under the analytic name.
+    // ========================================================================
+
+    /// Closed ball of `radius` about `center` (contract v3.5 D18 #1). The default is `Err`.
+    fn sphere_solid(&self, _radius: f64, _center: [f64; 3], _feature_tag: &str) -> Result<u64, String> {
+        Err("sphere_solid: unsupported by this kernel (contract v3.5 D18 #1)".into())
+    }
+
+    /// Right circular frustum / apex cone (contract v3.5 D18 #2). The default is `Err`.
+    fn cone_solid(
+        &self,
+        _r1: f64,
+        _r2: f64,
+        _height: f64,
+        _center: [f64; 3],
+        _axis: [f64; 3],
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        Err("cone_solid: unsupported by this kernel (contract v3.5 D18 #2)".into())
+    }
+
+    /// Torus of major radius `R` and minor radius `r < R` (contract v3.5 D18 #3). Default `Err`.
+    fn torus_solid(
+        &self,
+        _major_radius: f64,
+        _minor_radius: f64,
+        _center: [f64; 3],
+        _axis: [f64; 3],
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        Err("torus_solid: unsupported by this kernel (contract v3.5 D18 #3)".into())
+    }
+
     fn boolean_op(
         &self,
         base_handle: u64,

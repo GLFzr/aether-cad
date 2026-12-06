@@ -373,6 +373,35 @@ impl GeometryKernelTrait for OcctKernel {
         primitives::mirror_solid(self, base_handle, plane_origin, plane_normal, merge_union)
     }
 
+    // ---- Contract v3.5 (D18): closed analytic surface primitives (WP-K7) ---
+
+    fn sphere_solid(&self, radius: f64, center: [f64; 3], _feature_tag: &str) -> Result<u64, String> {
+        primitives::sphere_solid(self, radius, center)
+    }
+
+    fn cone_solid(
+        &self,
+        r1: f64,
+        r2: f64,
+        height: f64,
+        center: [f64; 3],
+        axis: [f64; 3],
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        primitives::cone_solid(self, r1, r2, height, center, axis)
+    }
+
+    fn torus_solid(
+        &self,
+        major_radius: f64,
+        minor_radius: f64,
+        center: [f64; 3],
+        axis: [f64; 3],
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        primitives::torus_solid(self, major_radius, minor_radius, center, axis)
+    }
+
     fn translate_solid(&self, base_handle: u64, delta: [f64; 3], _feature_tag: &str) -> Result<u64, String> {
         primitives::translate_solid(self, base_handle, delta)
     }
@@ -643,6 +672,33 @@ impl GeometryKernelTrait for OcctKernel {
         _plane_origin: [f64; 3],
         _plane_normal: [f64; 3],
         _merge_union: bool,
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn sphere_solid(&self, _radius: f64, _center: [f64; 3], _feature_tag: &str) -> Result<u64, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn cone_solid(
+        &self,
+        _r1: f64,
+        _r2: f64,
+        _height: f64,
+        _center: [f64; 3],
+        _axis: [f64; 3],
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn torus_solid(
+        &self,
+        _major_radius: f64,
+        _minor_radius: f64,
+        _center: [f64; 3],
+        _axis: [f64; 3],
         _feature_tag: &str,
     ) -> Result<u64, String> {
         Err(BUILT_WITHOUT_OCCT.into())
