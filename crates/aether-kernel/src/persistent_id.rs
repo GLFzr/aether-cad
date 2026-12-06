@@ -43,18 +43,33 @@
 //! every entity, so the lexicographic order of normalized positions is preserved and the tie index
 //! stays stable.
 //!
+//! # Comparison rule: names are only comparable inside a population of the same size
+//!
+//! A tie rank (and therefore an id) is an index inside the *collision group* of one signature. The
+//! group's **cardinality is hashed into the id**, so a name can only ever match another build in
+//! which the same signature class has the same number of members. Concretely: a plate with one bore
+//! wall cannot produce the id of a plate with two bore walls, because the old id carried
+//! `group_size = 1` while the rebuilt population has size 2 — the old id is reported **missing**.
+//! Witness: `hole_count_change_reports_lost_not_misbound`.
+//!
 //! # Honest limitations
 //!
 //! * The signature is **geometric**, not a full history-based naming scheme (as in commercial
-//!   kernels): a change that *alters topology itself* (a pocket breaking through, a feature
-//!   reordered/renamed, a face split) can legitimately make an entity's signature change; the
-//!   rematch report then shows a survival rate below 100 % instead of silently binding the wrong
-//!   face. [`rematch`] never guesses: an id that is not present in the rebuilt solid is reported as
-//!   missing, and [`BoundSelection::rebind`] returns `Err` instead of applying a feature to a
-//!   partially re-resolved selection.
+//!   kernels). A change that *alters topology itself* (a pocket breaking through, a feature
+//!   reordered/renamed, a face split, a pattern count change) changes the signature or the
+//!   population size, so the affected entities are reported **lost** (missing / unverified) rather
+//!   than matched: [`rematch`] never guesses, and [`BoundSelection::rebind`] refuses a partial or
+//!   aliased result with `Err`. Correctness first: losing a selection is recoverable (the caller
+//!   re-selects), silently binding a feature to the wrong face is not.
+//! * Even inside an unchanged population the geometric name is **verified** on rebind, not trusted
+//!   blindly: the rebuilt entity must still have the same signature class and population size, a
+//!   normalized relative position within [`REBIND_POSITION_TOL`], a dimensionless size within
+//!   [`REBIND_SIZE_RATIO_MAX`], and it must be the *unique nearest* member of its signature class to
+//!   the recorded anchor. A failure is reported as unverified and fails the rebind.
 //! * A change that *rotates* a face (e.g. a draft angle that crosses 45°, the threshold used to
 //!   classify a direction sign) can move a face between signature bins; that is a disclosed limit,
-//!   measured by the WP-I1 regression, not a silent aliasing.
+//!   measured by the WP-I1 regression, and — per the rule above — it surfaces as a lost id, not as a
+//!   silent alias.
 //! * Vertices are not part of this layer (register M08/R55 name faces and edges); selecting the
 //!   `Vertices` domain through [`BoundSelection::bind`] is an explicit `Err`.
 //! * One persistent id space is per solid. Matching is deliberately *within* the rebuilt solid of
@@ -98,6 +113,17 @@ const DIRECTION_SIGN_TOL: f64 = 0.5;
 /// *position-inconsistent* so a caller can inspect it. It is deliberately a report, not an
 /// acceptance rule — the criterion tests use a fixture-specific oracle instead.
 pub const POSITION_CONTINUITY_TOL: f64 = 0.2;
+/// Acceptance tolerance used by [`BoundSelection::rebind`]'s identity verification: the rebuilt
+/// entity's normalized relative position (bbox fraction per axis) may move by at most this much from
+/// the position recorded when the selection was bound. This is deliberately the same number as the
+/// rematch audit threshold; a legitimately re-bound same-cardinality rebuild stays far below it.
+pub const REBIND_POSITION_TOL: f64 = 0.2;
+/// Acceptance ratio used by [`BoundSelection::rebind`]'s identity verification: the rebuilt entity's
+/// dimensionless size (face area / bbox-diagonal^2, edge length / bbox-diagonal) may change by at
+/// most this factor from the bound value. A parameter change that resizes one entity by more than
+/// 4x relative to the whole part is treated as a different entity and must be re-confirmed by the
+/// user, never silently accepted.
+pub const REBIND_SIZE_RATIO_MAX: f64 = 4.0;
 
 /// A persistent identifier of one topological entity (face or edge) of one solid.
 ///
@@ -196,6 +222,12 @@ pub struct PersistentEntry {
     /// Face area (`mm^2`) or edge length (`mm`), for the audit table only — never hashed into the
     /// id (it scales with the parameters).
     pub size_mm2_or_mm: f64,
+    /// Dimensionless size used by the rebind identity verification: face area / bbox-diagonal^2,
+    /// edge length / bbox-diagonal. Also never hashed into the id.
+    pub normalized_size: f64,
+    /// Hash of the whole signature (fingerprint) without the tie rank / population size; the
+    /// structural group key used by the rebind identity verification.
+    pub structural_hash: u64,
     /// `provenance_feature` of the owning face (faces) / of the first adjacent face (edges).
     pub provenance: String,
 }
@@ -214,6 +246,8 @@ pub struct PersistentIdEvidenceRow {
     pub tie_index: u32,
     pub normalized_position: [f64; 3],
     pub size_mm2_or_mm: f64,
+    pub normalized_size: f64,
+    pub structural_hash: String,
     pub provenance: String,
 }
 
@@ -221,6 +255,11 @@ pub struct PersistentIdEvidenceRow {
 #[derive(Clone, Debug, Default)]
 pub struct SolidPersistentIds {
     entries: Vec<PersistentEntry>,
+    /// `PersistentId -> index in entries` (O(1) lookups for rematch / rebind).
+    by_id: HashMap<PersistentId, usize>,
+    /// Structural fingerprint hash -> indices of the entities that share it (the population a
+    /// tie-rank name is comparable inside).
+    structural_groups: HashMap<u64, Vec<usize>>,
     face_by_entity: HashMap<u32, PersistentId>,
     edge_by_entity: HashMap<u32, PersistentId>,
     face_by_id: HashMap<PersistentId, u32>,
@@ -237,6 +276,10 @@ impl SolidPersistentIds {
             (solid.bbox_max[1] - solid.bbox_min[1]).max(0.0),
             (solid.bbox_max[2] - solid.bbox_min[2]).max(0.0),
         ];
+        // The bbox diagonal is the length scale used to make sizes dimensionless; a zero-length
+        // solid cannot provide one, so the normalized size stays 0 (and the rebind size check is
+        // then skipped for it).
+        let diagonal = (span[0] * span[0] + span[1] * span[1] + span[2] * span[2]).sqrt();
 
         // Pass 1: per-entity canonical direction + kind, needed by both the entity's own fingerprint
         // and its neighbours' adjacency tags.
@@ -350,12 +393,24 @@ impl SolidPersistentIds {
             // position lexicographically (affine-invariant under a bbox resize), then size, then a
             // position-derived fallback that is stable for non-degenerate geometry.
             group.sort_by(tie_break_compare);
+            let structural_hash = fingerprint_structural_hash(&group[0].fingerprint);
             for (tie_index, candidate) in group.into_iter().enumerate() {
-                let id = fingerprint_id(&candidate.fingerprint, tie_index as u32);
+                // The collision-group cardinality is part of the name: a tie rank is only
+                // comparable inside a population of the same size, so a population change (e.g.
+                // one bore wall becoming two) cannot alias an old name onto a different member.
+                let id = fingerprint_id(&candidate.fingerprint, group_size, tie_index as u32);
                 let kind = if candidate.fingerprint.domain == 1 {
                     TopologyEntityKind::Face
                 } else {
                     TopologyEntityKind::Edge
+                };
+                let normalized_size = if diagonal > 1e-12 {
+                    match kind {
+                        TopologyEntityKind::Face => candidate.size / (diagonal * diagonal),
+                        TopologyEntityKind::Edge => candidate.size / diagonal,
+                    }
+                } else {
+                    0.0
                 };
                 entries.push(PersistentEntry {
                     id,
@@ -366,6 +421,8 @@ impl SolidPersistentIds {
                     tie_index: tie_index as u32,
                     normalized_position: candidate.normalized_position,
                     size_mm2_or_mm: candidate.size,
+                    normalized_size,
+                    structural_hash,
                     provenance: candidate.provenance,
                 });
             }
@@ -373,29 +430,52 @@ impl SolidPersistentIds {
 
         let mut map = SolidPersistentIds {
             entries,
+            by_id: HashMap::new(),
+            structural_groups: HashMap::new(),
             face_by_entity: HashMap::new(),
             edge_by_entity: HashMap::new(),
             face_by_id: HashMap::new(),
             edge_by_id: HashMap::new(),
         };
-        for entry in &map.entries {
+        for (index, entry) in map.entries.iter().enumerate() {
+            map.by_id.insert(entry.id, index);
+            map.structural_groups
+                .entry(entry.structural_hash)
+                .or_default()
+                .push(index);
             match entry.kind {
                 TopologyEntityKind::Face => {
-                    map.face_by_entity.insert(entry.entity_id, entry.id);
+                    debug_assert!(
+                        map.face_by_entity.insert(entry.entity_id, entry.id).is_none(),
+                        "duplicate face ordinal in one solid"
+                    );
                     map.face_by_id.insert(entry.id, entry.entity_id);
                 }
                 TopologyEntityKind::Edge => {
-                    map.edge_by_entity.insert(entry.entity_id, entry.id);
+                    debug_assert!(
+                        map.edge_by_entity.insert(entry.entity_id, entry.id).is_none(),
+                        "duplicate edge ordinal in one solid"
+                    );
                     map.edge_by_id.insert(entry.id, entry.entity_id);
                 }
             }
         }
+        debug_assert_eq!(
+            map.by_id.len(),
+            map.entries.len(),
+            "persistent ids must be unique inside one solid"
+        );
         map
     }
 
     /// All entries (faces and edges), sorted by kind then entity id.
     pub fn entries(&self) -> &[PersistentEntry] {
         &self.entries
+    }
+
+    /// The entry behind a persistent id, when this build contains it (O(1)).
+    pub fn entry(&self, id: PersistentId) -> Option<&PersistentEntry> {
+        self.by_id.get(&id).map(|index| &self.entries[*index])
     }
 
     /// Persistent ids of all faces, in entity-id order.
@@ -460,6 +540,8 @@ impl SolidPersistentIds {
                 tie_index: entry.tie_index,
                 normalized_position: entry.normalized_position,
                 size_mm2_or_mm: entry.size_mm2_or_mm,
+                normalized_size: entry.normalized_size,
+                structural_hash: format!("{:016x}", entry.structural_hash),
                 provenance: entry.provenance,
             })
             .collect()
@@ -575,43 +657,35 @@ pub fn rematch(old: &BRepSolid, rebuilt: &BRepSolid) -> RematchReport {
     let mut new_edge_ids = Vec::new();
 
     for entry in old_map.entries() {
+        // O(1) lookup: matching is *id equality*, and the id carries the signature class, the
+        // population size and the tie rank (see the module docs), so an old name either exists in
+        // the rebuilt map or it is genuinely lost.
+        let Some(new_entry) = new_map.entry(entry.id) else {
+            match entry.kind {
+                TopologyEntityKind::Face => missing_face_ids.push(entry.id),
+                TopologyEntityKind::Edge => missing_edge_ids.push(entry.id),
+            }
+            continue;
+        };
+        debug_assert_eq!(
+            new_entry.kind, entry.kind,
+            "an id match must not cross the face/edge domain"
+        );
+        let delta = normalized_position_delta(entry.normalized_position, new_entry.normalized_position);
+        let pair = RematchedEntity {
+            id: entry.id,
+            kind: entry.kind,
+            old_entity_id: entry.entity_id,
+            new_entity_id: new_entry.entity_id,
+            normalized_position_delta: delta,
+            position_consistent: delta <= POSITION_CONTINUITY_TOL,
+        };
+        if !pair.position_consistent {
+            position_inconsistent.push(pair.clone());
+        }
         match entry.kind {
-            TopologyEntityKind::Face => match new_map.resolve_face(entry.id) {
-                Some(new_id) => {
-                    let delta = normalized_delta(entry.normalized_position, &new_map, entry.id, true);
-                    let pair = RematchedEntity {
-                        id: entry.id,
-                        kind: TopologyEntityKind::Face,
-                        old_entity_id: entry.entity_id,
-                        new_entity_id: new_id,
-                        normalized_position_delta: delta,
-                        position_consistent: delta <= POSITION_CONTINUITY_TOL,
-                    };
-                    if !pair.position_consistent {
-                        position_inconsistent.push(pair.clone());
-                    }
-                    matched_faces.push(pair);
-                }
-                None => missing_face_ids.push(entry.id),
-            },
-            TopologyEntityKind::Edge => match new_map.resolve_edge(entry.id) {
-                Some(new_id) => {
-                    let delta = normalized_delta(entry.normalized_position, &new_map, entry.id, false);
-                    let pair = RematchedEntity {
-                        id: entry.id,
-                        kind: TopologyEntityKind::Edge,
-                        old_entity_id: entry.entity_id,
-                        new_entity_id: new_id,
-                        normalized_position_delta: delta,
-                        position_consistent: delta <= POSITION_CONTINUITY_TOL,
-                    };
-                    if !pair.position_consistent {
-                        position_inconsistent.push(pair.clone());
-                    }
-                    matched_edges.push(pair);
-                }
-                None => missing_edge_ids.push(entry.id),
-            },
+            TopologyEntityKind::Face => matched_faces.push(pair),
+            TopologyEntityKind::Edge => matched_edges.push(pair),
         }
     }
 
@@ -638,23 +712,48 @@ pub fn rematch(old: &BRepSolid, rebuilt: &BRepSolid) -> RematchReport {
     }
 }
 
-fn normalized_delta(old_position: [f64; 3], new_map: &SolidPersistentIds, id: PersistentId, face: bool) -> f64 {
-    let Some(entry) = new_map.entries().iter().find(|entry| entry.id == id) else {
-        return f64::INFINITY;
-    };
-    debug_assert_eq!(face, entry.kind == TopologyEntityKind::Face, "rematch kind must agree");
+/// Largest per-axis movement between two normalized relative positions (the metric shared by the
+/// rematch continuity audit and the rebind identity verification).
+fn normalized_position_delta(a: [f64; 3], b: [f64; 3]) -> f64 {
     let mut delta = 0.0_f64;
-    for (axis, old_component) in old_position.iter().enumerate() {
-        delta = delta.max((entry.normalized_position[axis] - old_component).abs());
+    for axis in 0..3 {
+        delta = delta.max((a[axis] - b[axis]).abs());
     }
     delta
+}
+
+/// Geometric anchor recorded when a selection is bound, so that re-resolving it can verify
+/// **identity**, not merely the existence of a name.
+///
+/// Every field is parameter-invariant in the same sense as the signature: the normalized relative
+/// position and the normalized size move only by the (small) amount a legitimate resize causes, and
+/// the structural hash / population size are topological.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct EntityAnchor {
+    /// Normalized relative position (bbox fraction per axis) of the entity's representative point.
+    pub normalized_position: [f64; 3],
+    /// Dimensionless size: face area / bbox-diagonal^2, edge length / bbox-diagonal.
+    pub normalized_size: f64,
+    /// Hash of the whole signature (structural class) the entity belonged to.
+    pub structural_hash: u64,
+    /// Population size of that signature class when the entity was bound.
+    pub collision_group_size: u32,
+    pub kind: TopologyEntityKind,
+}
+
+/// One entity of a bound selection: its persistent name and the anchor used to verify identity.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct BoundEntity {
+    pub persistent_id: PersistentId,
+    pub anchor: EntityAnchor,
 }
 
 /// A `faces(...)` / `edges(...)` selection frozen onto persistent ids.
 ///
 /// This is the stored-selection half of TNP: instead of remembering ordinal ids (`Face.5`,
-/// `Edge.17`) that dangle on the next rebuild, the caller stores the persistent ids of the selected
-/// entities and re-resolves them against the rebuilt solid with [`Self::rebind`].
+/// `Edge.17`) that dangle on the next rebuild, the caller stores the persistent ids (plus the
+/// geometric anchors) of the selected entities and re-resolves them against the rebuilt solid with
+/// [`Self::rebind`].
 #[derive(Clone, Debug)]
 pub struct BoundSelection {
     /// The selector that produced the selection (kept for diagnostics / audit).
@@ -662,6 +761,15 @@ pub struct BoundSelection {
     pub domain: TopologyDomain,
     /// Persistent ids in the original selection order.
     pub persistent_ids: Vec<PersistentId>,
+    /// Identity anchors aligned with `persistent_ids`.
+    pub anchors: Vec<EntityAnchor>,
+}
+
+/// One bound entity that resolved by name but failed identity verification.
+#[derive(Clone, Debug)]
+pub struct UnverifiedBinding {
+    pub persistent_id: PersistentId,
+    pub reason: String,
 }
 
 /// Result of re-resolving a [`BoundSelection`] on a rebuilt solid.
@@ -671,17 +779,115 @@ pub struct RebindReport {
     pub resolved: Vec<u32>,
     /// Persistent ids that the rebuilt solid does not contain, in the original selection order.
     pub missing_ids: Vec<PersistentId>,
+    /// Persistent ids that exist in the rebuilt solid but whose identity could not be verified.
+    pub unverified: Vec<UnverifiedBinding>,
 }
 
 impl RebindReport {
-    /// Every selected entity re-resolved.
+    /// Every selected entity re-resolved *and* passed identity verification.
     pub fn is_complete(&self) -> bool {
-        self.missing_ids.is_empty()
+        self.missing_ids.is_empty() && self.unverified.is_empty()
+    }
+
+    /// Number of selected entities that were lost (missing or unverified).
+    pub fn lost_count(&self) -> usize {
+        self.missing_ids.len() + self.unverified.len()
     }
 }
 
+/// Why one bound entity could not be accepted.
+enum VerifyFailure {
+    Missing,
+    Unverified(String),
+}
+
+/// Identity verification for one resolved persistent id (see the module docs, "Comparison rule").
+///
+/// The name alone is not trusted: a match is accepted only when the rebuilt entity still has the
+/// same structural class and population size (defensive: both are already hashed into the id), a
+/// normalized relative position within [`REBIND_POSITION_TOL`], a dimensionless size within
+/// [`REBIND_SIZE_RATIO_MAX`], and it is the *unique nearest* member of its structural class to the
+/// anchor point. Anything else is returned as unverified — the caller must lose the selection rather
+/// than apply a feature to a different entity.
+fn verify_anchor(map: &SolidPersistentIds, id: PersistentId, anchor: &EntityAnchor) -> Result<u32, VerifyFailure> {
+    let Some(entry) = map.entry(id) else {
+        return Err(VerifyFailure::Missing);
+    };
+    if entry.kind != anchor.kind {
+        return Err(VerifyFailure::Unverified(format!(
+            "kind changed from {:?} to {:?}",
+            anchor.kind, entry.kind
+        )));
+    }
+    if entry.structural_hash != anchor.structural_hash {
+        return Err(VerifyFailure::Unverified(
+            "signature class changed (structural hash mismatch)".to_string(),
+        ));
+    }
+    if entry.collision_group_size != anchor.collision_group_size {
+        return Err(VerifyFailure::Unverified(format!(
+            "signature population changed from {} to {} (a tie rank is not comparable across              population sizes)",
+            anchor.collision_group_size, entry.collision_group_size
+        )));
+    }
+    let position_delta = normalized_position_delta(entry.normalized_position, anchor.normalized_position);
+    if !position_delta.is_finite() || position_delta > REBIND_POSITION_TOL {
+        return Err(VerifyFailure::Unverified(format!(
+            "normalized position moved by {position_delta:.6} > REBIND_POSITION_TOL =              {REBIND_POSITION_TOL:.3}"
+        )));
+    }
+    match (anchor.normalized_size, entry.normalized_size) {
+        (a, e) if a > 1e-12 && e > 1e-12 => {
+            let ratio = e / a;
+            if ratio > REBIND_SIZE_RATIO_MAX || ratio < 1.0 / REBIND_SIZE_RATIO_MAX {
+                return Err(VerifyFailure::Unverified(format!(
+                    "dimensionless size changed by x{ratio:.3} (allowed x1/{REBIND_SIZE_RATIO_MAX} ..                      x{REBIND_SIZE_RATIO_MAX})"
+                )));
+            }
+        }
+        _ => {}
+    }
+    // Distinguishability: inside the structural class, the resolved entity must be the unique
+    // nearest candidate to the recorded anchor. A tie or a closer alternative means the ranking
+    // cannot be trusted for this binding.
+    let Some(group) = map.structural_groups.get(&entry.structural_hash) else {
+        return Err(VerifyFailure::Unverified(
+            "internal: structural group missing for a resolved id".to_string(),
+        ));
+    };
+    let mut best_distance = f64::INFINITY;
+    let mut best_index: Option<usize> = None;
+    let mut tied = false;
+    for &index in group {
+        let candidate = &map.entries[index];
+        let distance = normalized_position_delta(candidate.normalized_position, anchor.normalized_position);
+        if distance < best_distance - 1e-12 {
+            best_distance = distance;
+            best_index = Some(index);
+            tied = false;
+        } else if (distance - best_distance).abs() <= 1e-12 && Some(index) != best_index {
+            tied = true;
+        }
+    }
+    let resolved_index = map.by_id[&id];
+    match best_index {
+        Some(index) if index == resolved_index && !tied => {}
+        Some(_) => {
+            return Err(VerifyFailure::Unverified(format!(
+                "ambiguous: the resolved member is not the unique nearest candidate of its signature                  class (its distance to the bound position is {position_delta:.6}, the class best is                  {best_distance:.6})"
+            )));
+        }
+        None => {
+            return Err(VerifyFailure::Unverified(
+                "internal: empty structural group for a resolved id".to_string(),
+            ));
+        }
+    }
+    Ok(entry.entity_id)
+}
+
 impl BoundSelection {
-    /// Evaluate `selector` on `solid` and freeze the result onto persistent ids.
+    /// Evaluate `selector` on `solid` and freeze the result onto persistent ids + identity anchors.
     ///
     /// * An empty selection is kept as an empty [`BoundSelection`] (the selector legitimately
     ///   matched nothing; it is the caller's decision whether that is an error).
@@ -693,8 +899,8 @@ impl BoundSelection {
         SolidPersistentIds::bind_selector_result(solid, selector, &ids)
     }
 
-    /// Freeze an *already evaluated* selector result onto persistent ids. Used by the handle-level
-    /// kernel entry point where the ids were resolved from another build/snapshot.
+    /// Freeze an *already evaluated* selector result onto persistent ids + identity anchors. Used by
+    /// the handle-level kernel entry point where the ids were resolved from another build/snapshot.
     pub fn bind_ids(
         solid: &BRepSolid,
         selector: &SemanticSelectorContract,
@@ -708,6 +914,7 @@ impl BoundSelection {
         }
         let map = SolidPersistentIds::build(solid);
         let mut persistent_ids = Vec::with_capacity(entity_ids.len());
+        let mut anchors = Vec::with_capacity(entity_ids.len());
         for &entity_id in entity_ids {
             let found = match domain {
                 TopologyDomain::Faces => map.face_persistent_id(entity_id),
@@ -725,60 +932,85 @@ impl BoundSelection {
                     entity_id
                 ));
             };
+            let Some(entry) = map.entry(id) else {
+                return Err(format!(
+                    "TNP: internal error — persistent id {id} of entity {entity_id} has no entry"
+                ));
+            };
+            anchors.push(EntityAnchor {
+                normalized_position: entry.normalized_position,
+                normalized_size: entry.normalized_size,
+                structural_hash: entry.structural_hash,
+                collision_group_size: entry.collision_group_size,
+                kind: entry.kind,
+            });
             persistent_ids.push(id);
         }
         Ok(Self {
             selector: selector.clone(),
             domain,
             persistent_ids,
+            anchors,
         })
     }
 
-    /// Re-resolve the frozen selection on the rebuilt solid.
+    /// Re-resolve the frozen selection on the rebuilt solid and **verify the identity** of every
+    /// resolved entity.
     ///
-    /// Returns `Err` when any persistent id is absent from the rebuilt solid: applying a feature to
-    /// a *partially* re-resolved selection would silently change which faces/edges the feature hits,
-    /// exactly the silent-wrong-answer class this work package exists to remove. Use
-    /// [`Self::rebind_report`] to inspect the missing ids instead.
+    /// Returns `Err` when any persistent id is absent from the rebuilt solid *or* cannot be verified
+    /// as the same entity: applying a feature to a partially re-resolved or aliased selection would
+    /// silently change which faces/edges the feature hits — exactly the silent-wrong-answer class
+    /// this work package exists to remove. Losing a selection is recoverable; binding the wrong
+    /// face is not. Use [`Self::rebind_report`] to inspect the missing / unverified ids instead.
     pub fn rebind(&self, rebuilt: &BRepSolid) -> Result<Vec<u32>, String> {
         let report = self.rebind_report(rebuilt);
         if !report.is_complete() {
-            let listed: Vec<String> = report.missing_ids.iter().take(8).map(|id| id.to_hex()).collect();
+            let noun = match self.domain {
+                TopologyDomain::Faces => "faces",
+                TopologyDomain::Edges => "edges",
+                TopologyDomain::Vertices => "vertices",
+            };
+            let missing: Vec<String> = report.missing_ids.iter().take(8).map(|id| id.to_hex()).collect();
+            let unverified: Vec<String> = report
+                .unverified
+                .iter()
+                .take(8)
+                .map(|binding| format!("{} ({})", binding.persistent_id.to_hex(), binding.reason))
+                .collect();
             return Err(format!(
-                "TNP: {} of {} selected {} did not survive the rebuild (missing PersistentIds: {}{}); \
-                 refusing a partial rebind",
-                report.missing_ids.len(),
+                "TNP: {} of {} selected {} did not survive the rebuild or could not be verified                  (missing PersistentIds: {}; unverified: {}); refusing a partial or aliased rebind",
+                report.lost_count(),
                 self.persistent_ids.len(),
-                match self.domain {
-                    TopologyDomain::Faces => "faces",
-                    TopologyDomain::Edges => "edges",
-                    TopologyDomain::Vertices => "vertices",
-                },
-                listed.join(", "),
-                if report.missing_ids.len() > 8 { ", ..." } else { "" },
+                noun,
+                if missing.is_empty() { "none".to_string() } else { missing.join(", ") },
+                if unverified.is_empty() { "none".to_string() } else { unverified.join(", ") },
             ));
         }
         Ok(report.resolved)
     }
 
-    /// Re-resolve the frozen selection on the rebuilt solid, reporting missing ids instead of
-    /// failing.
+    /// Re-resolve the frozen selection on the rebuilt solid, reporting missing / unverified entities
+    /// instead of failing.
     pub fn rebind_report(&self, rebuilt: &BRepSolid) -> RebindReport {
         let map = SolidPersistentIds::build(rebuilt);
         let mut resolved = Vec::new();
         let mut missing_ids = Vec::new();
-        for id in &self.persistent_ids {
-            let found = match self.domain {
-                TopologyDomain::Faces => map.resolve_face(*id),
-                TopologyDomain::Edges => map.resolve_edge(*id),
-                TopologyDomain::Vertices => None,
-            };
-            match found {
-                Some(entity_id) => resolved.push(entity_id),
-                None => missing_ids.push(*id),
+        let mut unverified = Vec::new();
+        for (id, anchor) in self.persistent_ids.iter().zip(self.anchors.iter()) {
+            match verify_anchor(&map, *id, anchor) {
+                Ok(entity_id) => resolved.push(entity_id),
+                Err(VerifyFailure::Missing) => missing_ids.push(*id),
+                Err(VerifyFailure::Unverified(reason)) => unverified.push(UnverifiedBinding {
+                    persistent_id: *id,
+                    reason,
+                }),
             }
         }
-        RebindReport { resolved, missing_ids }
+        RebindReport {
+            resolved,
+            missing_ids,
+            unverified,
+        }
     }
 }
 
@@ -1058,7 +1290,9 @@ fn splitmix_finalize(mut value: u64) -> u64 {
 
 /// Hash of the signature + tie index. Every field of [`EntityFingerprint`] participates; the version
 /// salt keeps ids from an older signature definition from aliasing onto a newer one.
-fn fingerprint_id(fingerprint: &EntityFingerprint, tie_index: u32) -> PersistentId {
+/// FNV-1a over the whole signature, *without* the tie rank and population size: the structural
+/// class key. Two entities share a structural hash exactly when their signature field tuple is equal.
+fn fingerprint_structural_hash(fingerprint: &EntityFingerprint) -> u64 {
     let mut hash = FNV_OFFSET_BASIS;
     fnv_mix_u64(&mut hash, PERSISTENT_ID_VERSION as u64);
     fnv_mix_byte(&mut hash, fingerprint.domain);
@@ -1076,6 +1310,18 @@ fn fingerprint_id(fingerprint: &EntityFingerprint, tie_index: u32) -> Persistent
         }
         fnv_mix_byte(&mut hash, tag.shared_edge_convexity);
     }
+    hash
+}
+
+/// Full persistent id: structural hash ^ population size ^ tie rank.
+///
+/// The **collision-group cardinality is part of the name** (see the module docs): a tie rank is an
+/// index inside a population, so a name is only comparable across builds that have the same
+/// population size. This is what makes "one bore wall -> two bore walls" report the old name as
+/// missing instead of aliasing it onto another hole.
+fn fingerprint_id(fingerprint: &EntityFingerprint, group_size: u32, tie_index: u32) -> PersistentId {
+    let mut hash = fingerprint_structural_hash(fingerprint);
+    fnv_mix_u64(&mut hash, group_size as u64);
     fnv_mix_u64(&mut hash, tie_index as u64);
     PersistentId(splitmix_finalize(hash))
 }

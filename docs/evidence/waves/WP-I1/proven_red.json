@@ -2,13 +2,39 @@
   "wp": "WP-I1",
   "title": "TNP：PersistentId 层 + 参数变化重匹配 + 选择器重绑（register M08/R55，档 2）",
   "contract": "docs/NEXT_ROUND_PLAN_V3.md §4.5 WP-I1; register M08/R55; 未改契约（aether-contracts 与 T15.0b_contract.md 未动；trait 未扩，见 REPORT §4）",
-  "red_commit": "cd3e41b6b0e4ba3ba3a1e5d5d5b0b4e0f6a0c5e1 (recorded as `cd3e41b`; tree = master, WP-I1 work stashed — `git status` at capture empty)",
-  "red_commit_subject": "docs(evidence): W3 gates green (docs-gate/default/occt all 0, test names missing 0, +161/+114 tests)",
-  "red_state": "product sources exactly at master cd3e41b with all WP-I1 changes stashed (`git stash -u`); no `persistent_id` module, no `bind_selector`/`rebind_selection`/`persistent_ids` methods. `STATUS_AT_RED` recorded empty in docs/evidence/waves/WP-I1/raw/meta.txt.",
-  "captured_at": "2026-12-06T10:45:00+08:00",
+  "commit_provenance": {
+    "note": "本文件此前有伪造/矛盾的 commit 记录（Lead 审查 B2）。以下全部字段按 `git rev-parse` 真实值订正，并写清每个 sha 的角色，不再混用。",
+    "red_capture_tree": {
+      "commit": "cd3e41b7e0bbdc298fe8e144b7e75e0e44a6b0ff",
+      "short": "cd3e41b",
+      "subject": "docs(evidence): W3 gates green (docs-gate/default/occt all 0, test names missing 0, +161/+114 tests)",
+      "role": "proven-red 采集时的工作树（WP-I1 改动已 `git stash -u`，`git status --porcelain` 为空；记录在 raw/meta.txt 的 HEAD_AT_RED/STATUS_AT_RED）",
+      "how_verified": "raw/meta.txt 记录了 HEAD_BEFORE / HEAD_AT_RED / HEAD_AFTER 均为 cd3e41b，且 STATUS_AT_RED 为空"
+    },
+    "delivery_branch_base": {
+      "commit": "92d26d425dace4bda708b3c5fe1b4b8526532863",
+      "short": "92d26d4",
+      "role": "交付分支合并的 master 基线（Lead 指定；`git merge master` 产生 merge commit bbda167e92cd01a0f1b7adcadd80cc58ab465547）"
+    },
+    "master_line_during_work": [
+      "f88b3f3 (branch 初始基线)",
+      "20354e0",
+      "cd3e41b (red 采集树)",
+      "67224f2 (首版提交 7e3c38f 的 master 基线)",
+      "92d26d4 (本次交付的 master 基线)"
+    ],
+    "first_commit": "7e3c38f7a39ccac057277f6160ede98ef416a95b",
+    "note_on_previous_error": "上一版 `red_commit` 的 sha `cd3e41b6b0e4ba3ba3a1e5d5d5b0b4e0f6a0c5e1` 是编造的（真实后缀 7e0bb…）；REPORT/probe 里的 20354e0/f88b3f3 说法已统一删除或改写。",
+    "binary_used_for_product_red": {
+      "path": "C:/Users/zsfzr/AppData/Local/Temp/aether-app-master.exe（从 target/wt/WP-I1/debug/aether-app.exe 复制）",
+      "sha256": "0aaf5a07d72231a7a299528e1d3f6cd74ac101f4e9edf3ddfd7c0d01628b016b",
+      "built_from": "cd3e41b 工作树（WP-I1 改动已 stash）的 `cargo build -p aether-app`；构建日志 raw/red_appbuild.log；二进制来源的可自证性限制见 REVIEW.md §⑤-1"
+    }
+  },
+  "captured_at": "2026-12-06T10:45:00+08:00 (red a-c/d), 2026-12-06T12:10:00+08:00 (red e)",
   "toolchain": {
     "cargo_target_dir": "G:/newcad/target/wt/WP-I1",
-    "occt_root": "G:\newcad\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD",
+    "occt_root": "G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD",
     "cargo_flags": "-j 1"
   },
   "cases": [
@@ -20,9 +46,8 @@
       "command": "cargo test -j 1 -p aether-kernel --test wp_i1_persistent_id",
       "exit_code": 101,
       "result": "FAILED (compile)",
-      "output_summary": "error[E0432]: unresolved import `aether_kernel::persistent_id` (+ error[E0599]: no method named `bind_selector` found for struct `HybridGeometryKernel`): before WP-I1 there is no persistent-identity layer at all — ids are the `u32` ordinals only. Log: docs/evidence/waves/WP-I1/raw/red_compile.log",
-      "note": "基线红的第一层证据：能力不存在（模块/方法缺失）。第二层行为证据见 (c)/(d)：序号 id 在参数变化后指向别的面。",
-      "log": "docs/evidence/waves/WP-I1/raw/red_compile.log"
+      "output_summary": "error[E0432]: unresolved import `aether_kernel::persistent_id` (+ error[E0599]: no method named `bind_selector` found for struct `HybridGeometryKernel`)：基线没有持久标识能力。日志 raw/red_compile.log（采集树 cd3e41b）",
+      "note": "静态核对同样成立：`git show cd3e41b:crates/aether-kernel/src/lib.rs` 无 persistent_id；master 的 tests 目录 0 个 wp_i1 文件。"
     },
     {
       "id": "(b)",
@@ -32,52 +57,85 @@
       "command": "cargo test -j 1 -p aether-kernel --test wp_i1_persistent_id",
       "exit_code": 101,
       "result": "FAILED (compile)",
-      "output_summary": "error[E0599]: no method named `bind_selector` / `rebind_selection` found for struct `HybridGeometryKernel` — 基线没有任何「冻结选择 → 重绑」通道，选择器结果只能按当次 build 的 u32 序号使用。Log: docs/evidence/waves/WP-I1/raw/red_compile.log",
-      "log": "docs/evidence/waves/WP-I1/raw/red_compile.log"
+      "output_summary": "error[E0599]: no method named `bind_selector` / `rebind_selection` found for struct `HybridGeometryKernel` —— 基线没有「冻结选择 → 重绑」通道。日志 raw/red_compile.log。"
     },
     {
       "id": "(c)",
       "requirement": "M08 根因的行为级证明（基线可编译运行的探针）：序号 id 在参数变化后指向不同的拓扑实体",
       "test": "legacy_ordinal_face_ids_move_when_a_parameter_changes",
-      "probe_source": "docs/evidence/waves/WP-I1/raw/red_baseline_ordinal_probe.rs",
+      "probe_source": "raw/red_baseline_ordinal_probe.rs",
       "crate": "aether-kernel",
       "command": "cargo test -j 1 -p aether-kernel --test wp_i1_legacy_ordinal_probe -- --nocapture",
       "exit_code": 0,
-      "result": "PROBE PASSED (its assertion is `moved_ordinals > 0`, i.e. it proves the defect)",
-      "output_summary": "planar pocket fixture (box 100x80xH minus a corner pocket), H 50 -> 70: 9 faces both builds, ordinal ids [1..9] both builds, but `Face.3` changed from +Z plane at the top to +X side and `Face.4` from +X side to +Z top — 2 of 9 shared face_id values point at a different semantic face after the height parameter changed. Log: docs/evidence/waves/WP-I1/raw/red_baseline_ordinal_ids.log",
-      "note": "同一文件在修复后仍可跑（它只断言基线缺陷存在）；WP-I1 不改变 u32 序号语义，新增的是并列的 PersistentId 层。永久形态（带 PersistentId 对照断言）见测试 `ordinal_ids_are_not_parameter_stable_where_tnp_is_needed`。",
-      "log": "docs/evidence/waves/WP-I1/raw/red_baseline_ordinal_ids.log"
+      "result": "PROBE PASSED（该探针的断言是 `moved_ordinals > 0`，即证明缺陷存在）",
+      "output_summary": "平面凹槽件 H 50→70：两次构建都是 9 个面、序号 [1..9]，但 `Face.3` 从 +Z 顶面变成 +X 侧面、`Face.4` 反向 —— 9 个共享序号中 2 个指向不同语义面。日志 raw/red_baseline_ordinal_ids.log（采集树 cd3e41b）",
+      "note": "永久形态见测试 `ordinal_ids_are_not_parameter_stable_where_tnp_is_needed`；WP-I1 不改变 u32 序号语义。"
     },
     {
       "id": "(d)",
-      "requirement": "产品级（Gate-S v2 仪器只读实跑）：拟议断言 face_semantics_stable 在 master 构建上是 LIE —— 序号 id 列表相同但 8/21 个 id 指向不同面",
-      "case": "draft wp-i1-face-semantics-across-a-real-parameter-change（替代 shipped C-AUDIT-M08-tnp 的断言）",
-      "binary": "aether-app.exe sha256 0aaf5a07d72231a7a299528e1d3f6cd74ac101f4e9edf3ddfd7c0d01628b016b（cd3e41b 构建，WP-I1 改动已 stash）",
+      "requirement": "产品级（Gate-S v2 仪器只读实跑）：**shipped `C-AUDIT-M08-tnp` 用例自身的扰动**（L 200→220）下，`face_id_stable` 断言 PASS 但 id 指向的实体已改变",
+      "case": "tools/gate_s/cases/c_honesty.json :: C-AUDIT-M08-tnp（build=occt）",
+      "binary": "aether-app.exe sha256 0aaf5a07d72231a7a299528e1d3f6cd74ac101f4e9edf3ddfd7c0d01628b016b（cd3e41b 工作树构建）",
+      "command": "python docs/evidence/waves/WP-I1/raw/red_gate_s_shipped_case_perturbation.py",
+      "result": "LIE under the mapping-level assertion；shipped `face_id_stable` = PASS",
+      "observed": {
+        "step1": "docs/evidence/deep_test/models/s02b_bracket_nochamfer.aether（param L = 200.0mm）",
+        "step2": "该 case 的内联源文（param L = 220.0mm）",
+        "id_lists_equal": true,
+        "before_face_ids": "[1..21]",
+        "after_face_ids": "[1..21]",
+        "volume_before_mm3": 545147.3502999656,
+        "volume_after_mm3": 590147.3502999657,
+        "shipped_face_id_stable_assertion_ok": true,
+        "moved_count": 6,
+        "shared_count": 21,
+        "detail": "参数确实变了（体积 545,147→590,147 mm³），id 列表完全相同，但 6/21 个 id 换了面（11,12,13,15,16,17）。结论：shipped case 不是空转，是**断言只比 id 列表、对 M08 盲**。"
+      },
+      "log": "raw/red_gate_s_shipped_case_perturbation.json",
+      "probe_source": "raw/red_gate_s_shipped_case_perturbation.py"
+    },
+    {
+      "id": "(d2)",
+      "requirement": "产品级补充：作者独立扰动（T 25→30）同样 LIE，且给出 8/21 换面",
+      "binary": "同 (d)",
       "command": "python docs/evidence/waves/WP-I1/raw/red_gate_s_face_semantics.py --binary /tmp/aether-app-master.exe --out docs/evidence/waves/WP-I1/raw/red_gate_s_face_semantics.json",
       "result": "LIE under the proposed mapping-level assertion",
       "observed": {
-        "before_face_ids": "[1..21]",
-        "after_face_ids": "[1..21]",
-        "shipped_face_id_stable_assertion_ok": true,
+        "id_lists_equal": true,
         "volume_before_mm3": 545147.3502999656,
         "volume_after_mm3": 682282.5283835155,
         "moved_count": 8,
-        "shared_count": 21,
-        "detail": "Face.10: -Y 侧面 -> +Z 顶面；Face.11: +X 面 -> +Z 面；Face.14/15/16/17/19/21 同样换面。参数变化真实（体积变了 25%），id 列表却完全相同 —— 证明 shipped `face_id_stable` 断言对 M08 是盲的。"
+        "shared_count": 21
       },
-      "log": "docs/evidence/waves/WP-I1/raw/red_gate_s_face_semantics.json"
+      "log": "raw/red_gate_s_face_semantics.json"
+    },
+    {
+      "id": "(e)",
+      "requirement": "Lead 审查 P1-1 alias defect（基线 = WP-I1 首版提交 7e3c38f，修复前）：同签名面**种群变化**时 id 仍存在、rebind 静默绑到别的孔",
+      "probe_source": "raw/red_alias_probe.rs（只使用 7e3c38f 已有 API，断言「必须丢失/必须 Err」）",
+      "crate": "aether-kernel",
+      "command": "cargo test -j 1 -p aether-kernel --test wp_i1_alias_probe -- --nocapture",
+      "exit_code": 101,
+      "result": "FAILED（断言被违反 → 复现静默错绑）",
+      "red_commit": "7e3c38f7a39ccac057277f6160ede98ef416a95b（WP-I1 首版，修复前）",
+      "output_summary": "板 100×80×50 减通孔 r=8：1 孔(x=50) → 2 孔(x=30,70)。旧孔壁 id 仍存在；`rebind` 返回 Ok([1])，重绑到的面 centroid x = 29.999999999999996（是 x=30 的另一个孔）；rematch 给出 `faces 5/7 (71.4%) edges 15/15`，position_inconsistent=0、delta=0.19999999999999973 恰好等于阈值 → 无告警。2 孔→3 孔时两个旧孔壁同样静默错绑。",
+      "log": "raw/red_alias_probe.log",
+      "fix": "碰撞组**基数进入 id**（种群大小不同的名字不可比较 → 旧 id 变成 missing）+ rebind **身份校验**（结构 hash/种群大小/归一化位置 ≤0.2/无量纲尺寸比 ≤4/同签名类内唯一最近候选），失败 → unverified + Err；回归 `hole_count_change_reports_lost_not_misbound` 钉住。"
     }
   ],
   "red_suite_totals": {
-    "aether-kernel --test wp_i1_persistent_id (baseline)": "0 passed / 1 failed to compile",
-    "baseline-only probe (baseline)": "1 passed (proves 2/9 ordinals moved)",
-    "Gate-S draft case under proposed assertion (master binary)": "lie (8/21 face ids name another face)"
+    "aether-kernel --test wp_i1_persistent_id (cd3e41b)": "0 passed / 1 failed to compile",
+    "baseline-only probe (cd3e41b)": "1 passed (proves 2/9 ordinals moved)",
+    "Gate-S shipped-case perturbation under mapping assertion (master build)": "lie（6/21 face ids name another face；shipped id-list assertion PASS）",
+    "alias probe (7e3c38f, pre-fix)": "0 passed / 1 failed（复现 1→2、2→3 孔的静默错绑）"
   },
-  "fixed_head": "branch tip task/WP-I1（产品 commit 见 git log；测试全绿证据 docs/evidence/waves/WP-I1/raw/green_*.log）",
+  "fixed_head": "branch tip task/WP-I1（含 merge master 92d26d4 的 bbda167；最终提交见 git log）",
   "green_after_fix": {
-    "persistent_ids_survive_param_change": "PASS：板+孔 H∈{50,60,72} 三次重建 7 面/15 边全部 100% 存活、错配 0；孔径 12->15 仍 100%；沉孔件 9 面/18 边 100%",
-    "selector_rebinds_after_rebuild": "PASS：旧 build 上绑定的 faces(axis_max(+Z))/edges(convex ∧ parallel(+Z)) 在 H=64、孔半径 16 的重建件上重绑到新的顶面（z=64、面积=6400-π·16²）与 4 条新竖棱（长 64），与新建 build 上直接求选择器的结果一致；无法完整重绑时显式 Err",
-    "regression_74_models": "PASS：拓扑保持子集 35/49 模型、492 面 + 2600 边 = 100% 存活；全测量语料 85.61%（14 个模型的扰动改变拓扑，逐条披露）"
+    "persistent_ids_survive_param_change": "PASS：板+孔 H∈{50,60,72} 三次重建 7 面/15 边 100% 存活、丢失 0、错配 0（0/3 重建对；66 个实体配对全部通过独立 oracle）；孔径 12→15 仍 100%；沉孔件 9 面/18 边 100%",
+    "selector_rebinds_after_rebuild": "PASS：旧 build 上绑定的 faces(axis_max(+Z))/edges(convex ∧ parallel(+Z)) 在 H=64、孔半径 16 的重建件上重绑到新顶面与 4 条新竖棱，与在新 build 上直接求选择器一致；无法完整重绑时显式 Err",
+    "selector_rebinds_across_ordinal_renumbering": "PASS（Lead P2-1）：平面凹槽件 H 50→70 上顶面序号确实 3→4，显式断言序号移动、旧序号在新 build 指向非顶面；持久化选择重绑到新顶面（z=70、面积 6400）与 6 条新竖棱（70/42/28 mm）",
+    "hole_count_change_reports_lost_not_misbound": "PASS（Lead P1-1）：1→2、2→3 孔种群变化 → 旧孔壁 id 全部 missing/unverified，rebind 显式 Err；同基数 resize（H 50→64）仍正确重绑到 x=50、r=8 的孔",
+    "regression_74_models": "PASS：拓扑保持子集 35/49 模型、492 面 + 2600 边 = 100% 存活；全测量语料 55.21%（14 个拓扑变化模型逐条披露——基数规则把此前的静默 alias 改为如实计为丢失）"
   },
   "frozen": {
     "status": "未冻结（Lead 审查后按需增补；本分支只提交 task/WP-I1）",

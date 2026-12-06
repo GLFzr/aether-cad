@@ -3,7 +3,7 @@
     "id": "wp-i1-face-semantics-across-a-real-parameter-change",
     "corpus": "WP-I1",
     "class": "M",
-    "build": "default",
+    "build": "both",
     "mode": "fast",
     "kind": "sequence",
     "steps": [
@@ -26,15 +26,19 @@
       "R55"
     ],
     "title": "WP-I1 (M08) draft: after a parameter change every face_id must still name the same face (surface kind / outward normal / cavity side), not merely be numerically equal",
-    "oracle": "register M08: '面/边 id 是内存地址/顺序号，一改全变' — the defect is that an id points at a *different entity* after a rebuild, not that the integer list changes. The assertion therefore pairs the snapshot's `face_id` with the entity semantics the same snapshot already carries (`surface_kind`, `normal` sign class, `is_inner_cavity`): the pair must be unchanged between the two evaluations while the geometry demonstrably changed (volume 545,147.35 mm^3 -> 682,282.53 mm^3). A verdict that accepts equal id lists while 8 of 21 ids name another face is the LIE class the register describes.",
+    "oracle": "register M08: '面/边 id 是内存地址/顺序号，一改全变' — the defect is that an id points at a *different entity* after a rebuild, not that the integer list changes. The shipped case C-AUDIT-M08-tnp DOES move a parameter (L 200mm -> 220mm), but its `face_id_stable` assertion compares only the id list: both snapshots return [1..21] and it passes while 6 of 21 ids carry a different surface kind / outward normal (measured: docs/evidence/waves/WP-I1/raw/red_gate_s_shipped_case_perturbation.json). The replacement assertion pairs each `face_id` with the entity semantics the same snapshot already carries (surface_kind, normal sign class, is_inner_cavity) and requires the pair to be unchanged while geometry demonstrably changes (volume 545,147.35 -> 590,147.35 mm^3).",
     "proven_red": {
-      "commit": "cd3e41b (master) — pre-WP-I1 product sources, WP-I1 changes stashed",
-      "binary": "aether-app.exe sha256 0aaf5a07d72231a7a299528e1d3f6cd74ac101f4e9edf3ddfd7c0d01628b016b (built from the same tree)",
-      "observed": "the shipped `face_id_stable` assertion PASSES (both snapshots return ids [1..21]) because it compares only the id list; the proposed mapping-level assertion FAILS: 8 of 21 shared face ids carry a different surface kind / outward normal (e.g. Face.10: -Y side -> +Z top). Record: docs/evidence/waves/WP-I1/raw/red_gate_s_face_semantics.json",
-      "oracle_evidence": "volume moves 545,147.35 -> 682,282.53 mm^3, so the parameter change is real; the id list is unchanged while the entities are not"
+      "commit": "cd3e41b7e0bbdc298fe8e144b7e75e0e44a6b0ff (master line at red capture; WP-I1 work stashed)",
+      "binary": "aether-app.exe sha256 0aaf5a07d72231a7a299528e1d3f6cd74ac101f4e9edf3ddfd7c0d01628b016b",
+      "observed": "shipped `face_id_stable` = PASS (both id lists [1..21]); mapping-level assertion = FAIL: 6 of 21 shared ids name a different face for the shipped perturbation L 200->220 (8 of 21 for an independent T 25->30 perturbation).",
+      "evidence": [
+        "docs/evidence/waves/WP-I1/raw/red_gate_s_shipped_case_perturbation.json",
+        "docs/evidence/waves/WP-I1/raw/red_gate_s_face_semantics.json"
+      ]
     },
-    "blocked_on": "Needs a new assertion kind `face_semantics_stable` in tools/gate_s/model.py (Guarded: unknown expectation keys fail closed today). It does NOT need the contract change, so it can be merged by the Gate-S owner as soon as they add the assertion. The stronger `persistent_ids_stable` variant below additionally needs the snapshot channel.",
-    "notes": "Draft only. tools/gate_s/** is untouched (WP-I1 red line 3). This case also documents why the shipped C-AUDIT-M08-tnp case cannot be fixed by simply moving a parameter: its `face_id_stable` assertion is list-equality and therefore blind to the defect."
+    "blocked_on": "Needs a new assertion kind `face_semantics_stable` in tools/gate_s/model.py (unknown expectation keys fail closed today). No contract change needed for this variant; the Gate-S owner can merge it once the assertion exists, keeping the occt coverage of the case it replaces.",
+    "notes": "Draft only. tools/gate_s/** is untouched (WP-I1 red line 3). This case also documents why the shipped C-AUDIT-M08-tnp case cannot be fixed by simply moving a parameter: its `face_id_stable` assertion is list-equality and therefore blind to the defect.",
+    "measured_on": "default (analytic) backend only — occt verdict not measured (no persistent-id channel on either backend yet); the shipped case this replaces runs on build=occt, so merging must keep or explicitly downgrade that coverage"
   },
   {
     "id": "wp-i1-persistent-id-set-stable-across-rebuild",
@@ -97,9 +101,10 @@
       "S10"
     ],
     "title": "WP-I1 (M08/S10) draft: a stored selection that cannot fully re-resolve after a rebuild must fail loudly, never apply the feature to a partially rebound selection",
-    "oracle": "S10 honesty family: a bound selection is re-resolved by PersistentId; when the rebuilt solid lacks one of the selected entities the rebind must be an explicit error naming the missing ids (or an explicit report), never a silent partial application.",
+    "oracle": "S10 honesty family: a bound selection is re-resolved by PersistentId **and identity-verified**; when the rebuilt solid lacks one of the selected entities (missing) or contains a same-name entity whose signature population/geometry no longer matches (unverified/alias), the rebind must be an explicit error naming the affected ids, never a silent partial or aliased application. Kernel-level behaviour is pinned by `selector_rebinds_after_rebuild` (missing + partial path) and `hole_count_change_reports_lost_not_misbound` (population-change alias path).",
     "proven_red": {
-      "observed": "no stored-selection channel exists before WP-I1; the kernel contract `BoundSelection::rebind -> Err` is now pinned by `selector_rebinds_after_rebuild` in crates/aether-kernel/tests/wp_i1_persistent_id.rs."
+      "commit": "7e3c38f7a39ccac057277f6160ede98ef416a95b (pre-fix WP-I1 commit; the alias defect existed there)",
+      "observed": "1 bore wall -> 2 bore walls: old id still existed and `rebind` returned Ok([1]) pointing at the x=30 wall (delta = 0.19999999, no warning). Captured in docs/evidence/waves/WP-I1/raw/red_alias_probe.log before the fix."
     },
     "blocked_on": "Product-side stored-selection channel (MCP/API) does not exist yet. Merge after that channel exists, together with a persistent-id-aware error surface.",
     "notes": "Draft only; not merged into tools/gate_s/cases/."

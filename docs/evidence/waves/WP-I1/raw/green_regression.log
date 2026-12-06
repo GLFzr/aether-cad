@@ -1,4 +1,4 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.13s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
      Running tests\wp_i1_regression.rs (G:/newcad/target/wt/WP-I1\debug\deps\wp_i1_regression-2e9004f365efcf63.exe)
 
 running 1 test
@@ -119,14 +119,14 @@ Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, t
 
 === WP-I1 regression: parameter perturbation over 74 deep-test models ===
 iso_b0_box                   f   6->  6 e  12-> 12  matched   18/18    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
-iso_b1_step                  f   8-> 10 e  22-> 32  matched   24/30    missing   6  pos-incon   5  survival  80.00%  [first <number>mm literal x1.15]
-iso_b2_pocket_step           f  13-> 15 e  44-> 52  matched   48/57    missing   9  pos-incon  14  survival  84.21%  [first <number>mm literal x1.15]
-iso_b2b_full_no_chamfer      f  21-> 23 e  54-> 60  matched   72/75    missing   3  pos-incon   9  survival  96.00%  [first <number>mm literal x1.15]
+iso_b1_step                  f   8-> 10 e  22-> 32  matched   10/30    missing  20  pos-incon   0  survival  33.33%  [first <number>mm literal x1.15]
+iso_b2_pocket_step           f  13-> 15 e  44-> 52  matched   25/57    missing  32  pos-incon   2  survival  43.86%  [first <number>mm literal x1.15]
+iso_b2b_full_no_chamfer      f  21-> 23 e  54-> 60  matched   61/75    missing  14  pos-incon   6  survival  81.33%  [first <number>mm literal x1.15]
 iso_b4_dowel                 f   8->  8 e  18-> 18  matched   26/26    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
 iso_b6_drill                 f  10-> 10 e  24-> 24  matched   34/34    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
-iso_b7_pocket_only           f  11-> 11 e  34-> 32  matched   40/45    missing   5  pos-incon   1  survival  88.89%  [first <number>mm literal x1.15]
+iso_b7_pocket_only           f  11-> 11 e  34-> 32  matched   32/45    missing  13  pos-incon   0  survival  71.11%  [first <number>mm literal x1.15]
 iso_b9_lh_only               f   8->  8 e  18-> 18  matched   26/26    missing   0  pos-incon   2  survival 100.00%  [first <number>mm literal x1.15]
-iso_cross3                   f   9-> 10 e 795-> 30  matched   12/804   missing 792  pos-incon   7  survival   1.49%  [first <number>mm literal x1.15]
+iso_cross3                   f   9-> 10 e 795-> 30  matched    5/804   missing 799  pos-incon   0  survival   0.62%  [first <number>mm literal x1.15]
 p01_box                      f   7->  7 e  15-> 15  matched   22/22    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
 p02_revolve_step             f  10-> 10 e 360->360  matched  370/370   missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
 p03_sketch_poly              f   8->  8 e  18-> 18  matched   26/26    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
@@ -135,7 +135,7 @@ p05_sweep                    f   6->  6 e  16-> 16  matched   22/22    missing  
 p07_shell                    f  11-> 11 e  34-> 34  matched   45/45    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
 p08_gear_poly                f   6->  6 e  12-> 12  matched   18/18    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
 p09_surface_pmi              f   6->  6 e  12-> 12  matched   18/18    missing   0  pos-incon   0  survival 100.00%  [@param w -> 104]
-p10_multi_let                f   6->  6 e  12-> 16  matched   14/18    missing   4  pos-incon   0  survival  77.78%  [first <number>mm literal x1.15]
+p10_multi_let                f   6->  6 e  12-> 16  matched   10/18    missing   8  pos-incon   0  survival  55.56%  [first <number>mm literal x1.15]
 p11_rev_rect                 f   3->  3 e  80-> 80  matched   83/83    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
 p12_rev_step_nocone          f   5->  5 e 160->160  matched  165/165   missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
 p13_rev_step_cone            f   4->  4 e 120->120  matched  124/124   missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
@@ -143,22 +143,22 @@ p14_rev_partial              f   5->  5 e  88-> 88  matched   93/93    missing  
 p15_extrude_concave          f  11-> 11 e  30-> 30  matched   41/41    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
 p16_rev_tube360              f   4->  4 e 160->160  matched  164/164   missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
 p17_rev_builtin              f   4->  4 e 160->160  matched  164/164   missing   0  pos-incon  16  survival 100.00%  [first <number>mm literal x1.15]
-p21_shell_hole               f  13-> 13 e 406->408  matched  416/419   missing   3  pos-incon   7  survival  99.28%  [first <number>mm literal x1.15]
-p22_fillet_box_hole          f  18-> 19 e 473->520  matched  446/491   missing  45  pos-incon 208  survival  90.84%  [first <number>mm literal x1.15]
-s01_shaft                    f  23-> 24 e  37-> 39  matched   53/60    missing   7  pos-incon  14  survival  88.33%  [@param r1 -> 13.5]
+p21_shell_hole               f  13-> 13 e 406->408  matched  356/419   missing  63  pos-incon   4  survival  84.96%  [first <number>mm literal x1.15]
+p22_fillet_box_hole          f  18-> 19 e 473->520  matched  113/491   missing 378  pos-incon  17  survival  23.01%  [first <number>mm literal x1.15]
+s01_shaft                    f  23-> 24 e  37-> 39  matched   32/60    missing  28  pos-incon   1  survival  53.33%  [@param r1 -> 13.5]
 s01b_shaft_ref               f  19-> 19 e  31-> 31  matched   50/50    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
 s01c_shaft_revolve           f  10-> 10 e 360->360  matched  370/370   missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
-s02_bracket                  f  29-> 29 e 966->976  matched  982/995   missing  13  pos-incon 398  survival  98.69%  [@param L -> 210]
+s02_bracket                  f  29-> 29 e 966->976  matched  827/995   missing 168  pos-incon 338  survival  83.12%  [@param L -> 210]
 s02b_bracket_nochamfer       f  21-> 21 e  54-> 54  matched   75/75    missing   0  pos-incon   2  survival 100.00%  [@param L -> 210]
-s03_cast                     f  22-> 22 e 1455->1475  matched 1457/1477  missing  20  pos-incon 688  survival  98.65%  [@param L -> 211]
+s03_cast                     f  22-> 22 e 1455->1475  matched  558/1477  missing 919  pos-incon 250  survival  37.78%  [@param L -> 211]
 s03b_cast_nofillet           f  18-> 18 e  45-> 45  matched   63/63    missing   0  pos-incon   4  survival 100.00%  [@param L -> 211]
 s04_injection                f  71-> 71 e 164->164  matched  235/235   missing   0  pos-incon   6  survival 100.00%  [@param L -> 130]
 s04b_injection_nodraft       f  71-> 71 e 164->164  matched  235/235   missing   0  pos-incon   6  survival 100.00%  [@param L -> 130]
-s06_manifold                 f  21-> 21 e 2797->2783  matched 2753/2818  missing  65  pos-incon 641  survival  97.69%  [@param L -> 128]
-s06b_manifold_ref            f   9-> 10 e 800-> 30  matched   12/809   missing 797  pos-incon   7  survival   1.48%  [first <number>mm literal x1.15]
+s06_manifold                 f  21-> 21 e 2797->2783  matched  698/2818  missing 2120  pos-incon  41  survival  24.77%  [@param L -> 128]
+s06b_manifold_ref            f   9-> 10 e 800-> 30  matched    5/809   missing 804  pos-incon   0  survival   0.62%  [first <number>mm literal x1.15]
 s07_impeller                 f  46-> 46 e 105->105  matched  151/151   missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
 s07b_loft_blade              f   6->  6 e  16-> 16  matched   22/22    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
-s08_gear                     f 286->287 e 852->852  matched 1129/1138  missing   9  pos-incon 104  survival  99.21%  [first <number>mm literal x1.15]
+s08_gear                     f 286->287 e 852->852  matched  982/1138  missing 156  pos-incon   4  survival  86.29%  [first <number>mm literal x1.15]
 s08c_spline                  f  34-> 34 e  96-> 96  matched  130/130   missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
 s09_frame                    f  14-> 14 e  56-> 56  matched   70/70    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
 s09_frame_gusset             f  17-> 17 e  71-> 71  matched   88/88    missing   0  pos-incon   8  survival 100.00%  [first <number>mm literal x1.15]
@@ -185,30 +185,30 @@ unbuildable on the analytic kernel (13):
   s08b_thread: evaluation error: drill_hole: argument 'thread' ("M8") is not implemented — thread modelling is not supported, so silently drilling a plain clearance hole instead would deliver the wrong feature. Use a plain hole (drill_hole with an explicit `diameter`) plus a drawing annotation for M8, or the mechanical-feature thread route.
   s10c_asm_clearance: evaluation error: boolean_intersect('boolean_intersect') produced an empty solid: the operands do not overlap as bodies (disjoint, or touching with a zero-gap contact so the intersection encloses no volume); an empty intersection is not a body (base volume 602190.275490 mm^3, tool volume 107686.913167 mm^3)
 
-whole measured corpus: 49 models, 981 faces, 11347 edges; faces 870/981 (88.69%), edges 9680/11347 (85.31%), total 10550/12328 = 85.58%; position-inconsistent pairs 2147
+whole measured corpus: 49 models, 981 faces, 11347 edges; faces 866/981 (88.28%), edges 5940/11347 (52.35%), total 6806/12328 = 55.21%; position-inconsistent pairs 707
 
 topology-preserved subset: 35 of 49 measured models; 492 faces, 2600 edges; faces 492/492 (100.00%), edges 2600/2600 (100.00%), total 3092/3092 = 100.00%; position-inconsistent pairs 44
 
 topology changed by the perturbation (14 models; excluded from the survival gate and disclosed here):
-  iso_b1_step: faces 8 -> 10, edges 22 -> 32, survival 80.00%
-  iso_b2_pocket_step: faces 13 -> 15, edges 44 -> 52, survival 84.21%
-  iso_b2b_full_no_chamfer: faces 21 -> 23, edges 54 -> 60, survival 96.00%
-  iso_b7_pocket_only: faces 11 -> 11, edges 34 -> 32, survival 88.89%
-  iso_cross3: faces 9 -> 10, edges 795 -> 30, survival 1.49%
-  p10_multi_let: faces 6 -> 6, edges 12 -> 16, survival 77.78%
-  p21_shell_hole: faces 13 -> 13, edges 406 -> 408, survival 99.28%
-  p22_fillet_box_hole: faces 18 -> 19, edges 473 -> 520, survival 90.84%
-  s01_shaft: faces 23 -> 24, edges 37 -> 39, survival 88.33%
-  s02_bracket: faces 29 -> 29, edges 966 -> 976, survival 98.69%
-  s03_cast: faces 22 -> 22, edges 1455 -> 1475, survival 98.65%
-  s06_manifold: faces 21 -> 21, edges 2797 -> 2783, survival 97.69%
-  s06b_manifold_ref: faces 9 -> 10, edges 800 -> 30, survival 1.48%
-  s08_gear: faces 286 -> 287, edges 852 -> 852, survival 99.21%
+  iso_b1_step: faces 8 -> 10, edges 22 -> 32, survival 33.33%
+  iso_b2_pocket_step: faces 13 -> 15, edges 44 -> 52, survival 43.86%
+  iso_b2b_full_no_chamfer: faces 21 -> 23, edges 54 -> 60, survival 81.33%
+  iso_b7_pocket_only: faces 11 -> 11, edges 34 -> 32, survival 71.11%
+  iso_cross3: faces 9 -> 10, edges 795 -> 30, survival 0.62%
+  p10_multi_let: faces 6 -> 6, edges 12 -> 16, survival 55.56%
+  p21_shell_hole: faces 13 -> 13, edges 406 -> 408, survival 84.96%
+  p22_fillet_box_hole: faces 18 -> 19, edges 473 -> 520, survival 23.01%
+  s01_shaft: faces 23 -> 24, edges 37 -> 39, survival 53.33%
+  s02_bracket: faces 29 -> 29, edges 966 -> 976, survival 83.12%
+  s03_cast: faces 22 -> 22, edges 1455 -> 1475, survival 37.78%
+  s06_manifold: faces 21 -> 21, edges 2797 -> 2783, survival 24.77%
+  s06b_manifold_ref: faces 9 -> 10, edges 800 -> 30, survival 0.62%
+  s08_gear: faces 286 -> 287, edges 852 -> 852, survival 86.29%
 
 models with >= 90% persistent-id survival in the topology-preserved subset: 35/35
 
 coverage: 74 corpus models; 12 skipped-slow; 13 unbuildable; 0 perturbed-build-failed; 0 no-perturbation; 49 measured (parameter perturbation)
 test parameter_perturbation_regression_over_the_deep_test_corpus ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.88s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.81s
 

@@ -75,6 +75,45 @@ fn counterbored_plate(kernel: &HybridGeometryKernel, height: f64, bore_radius: f
         .expect("cut the counterbore")
 }
 
+/// Plate with a through bore at every `x` in `hole_xs` (same `r`, same `feature_tag`), built by a
+/// chain of boolean subtractions. Used by the alias regression: the population of same-signature
+/// bore-wall faces changes between builds, which must never be re-bound silently.
+fn plate_with_holes(kernel: &HybridGeometryKernel, height: f64, bore_radius: f64, hole_xs: &[f64]) -> u64 {
+    let mut handle = kernel.create_box(LENGTH, WIDTH, height, "plate").expect("plate");
+    for (index, x) in hole_xs.iter().enumerate() {
+        let bore = kernel
+            .create_cylinder(
+                bore_radius,
+                height + 10.0,
+                [*x, WIDTH / 2.0, -5.0],
+                [0.0, 0.0, 1.0],
+                "drill",
+            )
+            .unwrap_or_else(|error| panic!("bore tool {index}: {error}"));
+        handle = kernel
+            .boolean_op(handle, bore, ConstructiveOpKind::BooleanSubtract, "drill")
+            .unwrap_or_else(|error| panic!("drill hole {index} at x={x}: {error}"));
+    }
+    handle
+}
+
+/// A plate with a 40 x 40 corner pocket cut down from the top (`z in [0.6*H, H]`). Used by the
+/// ordinal-renumbering regression: the coalesced planar boolean renumbers the top face (Face.3 at
+/// H=50, Face.4 at H=70) even though the persistent identity is stable.
+fn pocketed_plate(kernel: &HybridGeometryKernel, height: f64) -> BRepSolid {
+    let base = kernel.create_box(LENGTH, WIDTH, height, "plate").expect("plate");
+    let pocket = kernel
+        .create_box(40.0, 40.0, height * 0.4, "pocket")
+        .expect("pocket tool");
+    let translated = kernel
+        .translate_solid(pocket, [0.0, 0.0, height * 0.6], "pocket_moved")
+        .expect("translate the pocket tool");
+    let cut = kernel
+        .boolean_op(base, translated, ConstructiveOpKind::BooleanSubtract, "pocket_cut")
+        .expect("cut the corner pocket");
+    solid_of(kernel, cut)
+}
+
 fn solid_of(kernel: &HybridGeometryKernel, handle: u64) -> BRepSolid {
     kernel
         .get_solid(handle)
@@ -896,4 +935,274 @@ fn crop_survival(report: &RematchReport) -> String {
         report.matched_faces.len() + report.matched_edges.len(),
         report.old_face_count + report.old_edge_count
     )
+}
+
+// ============================================================================
+// Alias regression (Lead review P1-1): a signature population change must not
+// silently re-bind to a different entity
+// ============================================================================
+
+/// When a parameter/topology edit changes the *population* of same-signature entities, an old
+/// `PersistentId` must be reported as lost — never re-bound to another member of the population.
+///
+/// The concrete alias found in review: a plate with one bore wall (`x = 50`) rebuilt with two bore
+/// walls (`x = 30, 70`). A signature-only name could not tell the old wall from the new population
+/// and an existence-only `rebind` returned the `x = 30` wall as a successful binding
+/// (`delta = 0.2`, exactly at the old position-audit threshold). The fix makes the collision-group
+/// cardinality part of the id (a name is only comparable inside a population of the same size) and
+/// makes `rebind` verify identity (adjacency digest, normalized position/size tolerance, nearest
+/// candidate uniqueness).
+#[test]
+fn hole_count_change_reports_lost_not_misbound() {
+    let kernel = HybridGeometryKernel::new();
+    let bore_faces = Sel {
+        domain: TopologyDomain::Faces,
+        predicate: P::SurfaceKind(aether_contracts::SurfaceTypeTag::Cylinder),
+    };
+
+    // ---- 1 bore wall -> 2 bore walls: the old wall must be LOST, not re-bound ------------
+    let one = plate_with_holes(&kernel, 50.0, 8.0, &[50.0]);
+    let two = plate_with_holes(&kernel, 50.0, 8.0, &[30.0, 70.0]);
+    let bound_one = kernel
+        .bind_selector(one, &bore_faces)
+        .expect("the single bore wall must bind");
+    assert_eq!(
+        bound_one.persistent_ids.len(),
+        1,
+        "one through bore has exactly one wall face; got {:?}",
+        bound_one.persistent_ids
+    );
+    let old_wall_id = bound_one.persistent_ids[0];
+
+    let two_solid = solid_of(&kernel, two);
+    let report = bound_one.rebind_report(&two_solid);
+    assert!(
+        report.resolved.is_empty(),
+        "a 1 -> 2 bore-population change must not resolve the old wall (silent mis-binding): {:?}",
+        report
+    );
+    assert_eq!(
+        report.missing_ids.len() + report.unverified.len(),
+        1,
+        "the old bore wall must be reported lost or unverified; got {:?}",
+        report
+    );
+    let error = kernel
+        .rebind_selection(two, &bound_one)
+        .expect_err("rebinding a 1-bore selection onto a 2-bore plate must fail loudly");
+    assert!(
+        error.contains("did not survive") || error.contains("could not be verified"),
+        "the rebind error must name the lost/unverified entity, got: {error}"
+    );
+
+    // The rematch report must classify the old wall as missing (its id is gone), and it must not
+    // report the x=30 wall as its successor.
+    let one_solid = solid_of(&kernel, one);
+    let rematch_report = rematch(&one_solid, &two_solid);
+    eprintln!("1 bore -> 2 bores rematch: {}", rematch_report.summary());
+    assert!(
+        rematch_report.missing_face_ids.contains(&old_wall_id),
+        "the old bore-wall id must be missing in the 2-bore build"
+    );
+    assert!(
+        !rematch_report.matched_faces.iter().any(|pair| pair.id == old_wall_id),
+        "the old bore-wall id must not be matched to another hole"
+    );
+    let new_wall_faces = two_solid
+        .faces
+        .iter()
+        .filter(|face| matches!(face.surface, AnalyticalSurface::Cylinder { .. }))
+        .count();
+    assert_eq!(new_wall_faces, 2, "the rebuilt plate must expose two bore walls");
+
+    // ---- 2 bore walls -> 3 bore walls: both old walls must be LOST -----------------------
+    let three = plate_with_holes(&kernel, 50.0, 8.0, &[20.0, 50.0, 80.0]);
+    let bound_two = kernel
+        .bind_selector(two, &bore_faces)
+        .expect("the two bore walls must bind");
+    assert_eq!(bound_two.persistent_ids.len(), 2);
+    let three_solid = solid_of(&kernel, three);
+    let report3 = bound_two.rebind_report(&three_solid);
+    assert!(
+        report3.resolved.is_empty(),
+        "a 2 -> 3 bore-population change must not resolve either old wall: {:?}",
+        report3
+    );
+    assert_eq!(report3.missing_ids.len() + report3.unverified.len(), 2);
+    assert!(
+        kernel.rebind_selection(three, &bound_two).is_err(),
+        "2 -> 3 bores must fail the rebind"
+    );
+
+    // ---- Positive control: same population, real parameter change still rebinds -----------
+    // The fix must not over-reject: resizing the plate (height 50 -> 64) keeps the bore-wall
+    // population at one, so the selection must re-resolve onto the same bore (x = 50, r = 8).
+    let one_tall = plate_with_holes(&kernel, 64.0, 8.0, &[50.0]);
+    let bound_tall = kernel.bind_selector(one, &bore_faces).expect("bind before the rebuild");
+    let resolved = kernel
+        .rebind_selection(one_tall, &bound_tall)
+        .expect("a same-cardinality rebuild must still rebind");
+    assert_eq!(resolved.len(), 1);
+    let tall_solid = solid_of(&kernel, one_tall);
+    let face = tall_solid
+        .faces
+        .iter()
+        .find(|face| face.face_id == resolved[0])
+        .expect("resolved face must exist");
+    match face.surface {
+        AnalyticalSurface::Cylinder { radius, .. } => {
+            assert!(
+                (radius - 8.0).abs() < 1e-9,
+                "the rebound wall must keep r = 8, got {radius}"
+            )
+        }
+        ref other => panic!("the rebound face must be the bore wall, got {other:?}"),
+    }
+    assert!(
+        (face.centroid[0] - 50.0).abs() < 1e-6 && (face.centroid[1] - 40.0).abs() < 1e-6,
+        "the rebound wall must still be the bore at (50, 40), got centroid {:?}",
+        face.centroid
+    );
+}
+
+// ============================================================================
+// Criterion 2, positive form: the ordinal ids really are renumbered
+// ============================================================================
+
+/// The positive half of criterion 2: a *frozen* selection must re-resolve correctly across a rebuild
+/// whose ordinal ids **do** change (Lead review P2-1). The plate pocket fixture renumbers the top
+/// face (Face.3 at H=50, Face.4 at H=70); a stored ordinal would hit a side face after the rebuild,
+/// while the persistent selection still resolves to the top face. The test asserts the ordinal
+/// movement explicitly, so "rebind worked" cannot be satisfied by reusing an ordinal that happened
+/// to stay put.
+#[test]
+fn selector_rebinds_across_ordinal_renumbering() {
+    let kernel = HybridGeometryKernel::new();
+    let short = pocketed_plate(&kernel, 50.0);
+    let tall = pocketed_plate(&kernel, 70.0);
+    let top_face = top_face_selector();
+
+    // ---- faces: the selected ordinal moves (3 -> 4) while the entity stays the top face ----
+    let old_ordinals = evaluate_selector(&short, &top_face).expect("top-face selector on the short build");
+    let new_ordinals = evaluate_selector(&tall, &top_face).expect("top-face selector on the tall build");
+    assert_eq!(old_ordinals.len(), 1, "axis_max(+Z) must select exactly the top face");
+    assert_eq!(new_ordinals.len(), 1);
+    assert_ne!(
+        old_ordinals[0], new_ordinals[0],
+        "this fixture exists to exercise ordinal renumbering; the top face ordinal did not move          (old {:?} -> new {:?})",
+        old_ordinals, new_ordinals
+    );
+    // Naively reusing the old ordinal on the rebuilt solid hits a different face: that is the
+    // concrete damage a stored ordinal does.
+    let naively_reused = tall
+        .faces
+        .iter()
+        .find(|face| face.face_id == old_ordinals[0])
+        .expect("the old ordinal still exists in the rebuilt solid");
+    match naively_reused.surface {
+        AnalyticalSurface::Plane { normal, .. } => assert!(
+            normal[2].abs() < 0.5,
+            "the old ordinal must point at a non-top face in the rebuilt solid (ordinals are              build slots); got normal {normal:?}"
+        ),
+        ref other => panic!("the old ordinal unexpectedly points at {other:?}"),
+    }
+
+    // Build the two pocket fixtures through the kernel handles so the binding uses the public path.
+    let short_handle = {
+        let base = kernel.create_box(LENGTH, WIDTH, 50.0, "plate").expect("plate");
+        let pocket = kernel.create_box(40.0, 40.0, 20.0, "pocket").expect("pocket tool");
+        let translated = kernel
+            .translate_solid(pocket, [0.0, 0.0, 30.0], "pocket_moved")
+            .expect("translate");
+        kernel
+            .boolean_op(base, translated, ConstructiveOpKind::BooleanSubtract, "pocket_cut")
+            .expect("cut")
+    };
+    let tall_handle = {
+        let base = kernel.create_box(LENGTH, WIDTH, 70.0, "plate").expect("plate");
+        let pocket = kernel.create_box(40.0, 40.0, 28.0, "pocket").expect("pocket tool");
+        let translated = kernel
+            .translate_solid(pocket, [0.0, 0.0, 42.0], "pocket_moved")
+            .expect("translate");
+        kernel
+            .boolean_op(base, translated, ConstructiveOpKind::BooleanSubtract, "pocket_cut")
+            .expect("cut")
+    };
+    let bound = kernel
+        .bind_selector(short_handle, &top_face)
+        .expect("bind the top-face selection on the short build");
+    assert_eq!(bound.persistent_ids.len(), 1);
+    let rebound = kernel
+        .rebind_selection(tall_handle, &bound)
+        .expect("the top-face selection must rebind across the ordinal renumbering");
+    assert_eq!(rebound.len(), 1);
+    let tall_solid = solid_of(&kernel, tall_handle);
+    let face = tall_solid
+        .faces
+        .iter()
+        .find(|face| face.face_id == rebound[0])
+        .expect("the rebound face must exist");
+    assert_eq!(
+        rebound[0], new_ordinals[0],
+        "the rebound face must be the top face of the rebuilt solid (ordinal {})",
+        new_ordinals[0]
+    );
+    assert!(
+        (face.centroid[2] - 70.0).abs() < 1e-6,
+        "the rebound face must sit on z = 70, got {}",
+        face.centroid[2]
+    );
+    assert!(
+        (face.area_mm2 - 6400.0).abs() < 1e-3,
+        "the rebound top face must keep the 6400 mm^2 pocketed area, got {}",
+        face.area_mm2
+    );
+
+    // ---- edges: the convex +Z edge selection is also renumbered on this fixture ----------
+    let vertical_edges = vertical_edges_selector();
+    let old_edges = evaluate_selector(&short, &vertical_edges).expect("vertical edges on the short build");
+    let new_edges = evaluate_selector(&tall, &vertical_edges).expect("vertical edges on the tall build");
+    assert!(
+        old_edges != new_edges,
+        "the edge ordinals must move on this fixture; old {:?} new {:?}",
+        old_edges,
+        new_edges
+    );
+    let bound_edges = kernel
+        .bind_selector(short_handle, &vertical_edges)
+        .expect("bind the vertical-edge selection");
+    let rebound_edges = kernel
+        .rebind_selection(tall_handle, &bound_edges)
+        .expect("the vertical-edge selection must rebind across the ordinal renumbering");
+    assert_eq!(
+        sorted(rebound_edges.clone()),
+        sorted(new_edges),
+        "the rebound edge selection must equal a fresh selector evaluation on the rebuilt solid"
+    );
+    let mut rebound_edge_lengths = Vec::new();
+    for edge_id in &rebound_edges {
+        let edge = tall_solid
+            .edges
+            .iter()
+            .find(|edge| edge.edge_id == *edge_id)
+            .expect("the rebound edge must exist");
+        assert!(
+            edge.tangent[2].abs() > 0.99,
+            "every rebound edge must be vertical, got tangent {:?}",
+            edge.tangent
+        );
+        rebound_edge_lengths.push(edge.length_mm);
+    }
+    // H = 70 with a 40 x 40 x 28 corner pocket: three box corner verticals keep 70 mm; the fourth
+    // corner vertical is truncated by the pocket floor at z = 0.6*70 = 42 mm; the two pocket-wall
+    // verticals are 0.4*70 = 28 mm. Every rebound edge must have one of those rebuilt lengths.
+    rebound_edge_lengths.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let expected_lengths = [28.0_f64, 28.0, 42.0, 70.0, 70.0, 70.0];
+    assert_eq!(rebound_edge_lengths.len(), expected_lengths.len());
+    for (actual, expected) in rebound_edge_lengths.iter().zip(expected_lengths.iter()) {
+        assert!(
+            (actual - expected).abs() < 1e-6,
+            "the rebound vertical edges must have the rebuilt lengths {expected_lengths:?}, got              {rebound_edge_lengths:?}"
+        );
+    }
 }
