@@ -34,6 +34,7 @@ dependencies = [
  "aether-kernel",
  "nalgebra",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
