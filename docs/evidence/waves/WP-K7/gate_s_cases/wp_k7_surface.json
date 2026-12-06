@@ -1,0 +1,146 @@
+[
+ {
+  "id": "WP-K7-R21-sphere-volume",
+  "corpus": "WP-K7",
+  "class": "M",
+  "build": "default",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/waves/WP-K7/models/sphere_r30.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "volume_expect": 113097.33552923254,
+   "volume_rel_tol": 1e-06,
+   "watertight": true,
+   "representation": "MANIFOLD",
+   "schema": "AP242",
+   "step_contains": {
+    "entity": "SPHERICAL_SURFACE",
+    "min": 1
+   }
+  },
+  "register_ids": [
+   "M12"
+  ],
+  "title": "WP-K7/R21: sphere(radius = 30mm) is a true manifold spherical B-Rep in the product default build and encloses 4/3*pi*r^3",
+  "oracle": "INDUSTRIAL_BAR R21 half (not a register.json id; tracked via M12 here): a user-reachable sphere primitive; volume closed form 4/3*pi*30^3 = 113097.33552923255 mm^3 to rel 1e-6. Lead decision D-034 (review P3-1): the product default build is OCCT (WP-K5), so the sphere must be delivered as a true MANIFOLD_SOLID_BREP with SPHERICAL_SURFACE under AP242; the faceted, D17-degraded sphere is reserved for the pure-analytic build (`--no-default-features`). Pre-WP-K7 the DSL had no sphere operator at all, so this case could not run.",
+  "proven_red": {
+   "commit": "3e489d2 (baseline master)",
+   "observed": "the DSL has no sphere operator and GeometryKernelTrait has no sphere_solid; the witness test cannot compile (exit 101) — docs/evidence/waves/WP-K7/proven_red_kernel.log"
+  }
+ },
+ {
+  "id": "WP-K7-R21-cone-volume-ap242",
+  "corpus": "WP-K7",
+  "class": "M",
+  "build": "default",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/waves/WP-K7/models/cone_frustum.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "volume_expect": 41050.14400690685,
+   "volume_rel_tol": 1e-06,
+   "watertight": true,
+   "representation": "MANIFOLD",
+   "schema": "AP242",
+   "step_contains": {
+    "entity": "CONICAL_SURFACE",
+    "min": 1
+   }
+  },
+  "register_ids": [
+   "M12"
+  ],
+  "title": "WP-K7/R21: cone(r1=20,r2=12,h=50) is an exact conical B-Rep and exports analytic AP242 (CONICAL_SURFACE)",
+  "oracle": "INDUSTRIAL_BAR R21 half (not a register.json id; tracked via M12 here): cone volume pi*h*(r1^2+r1*r2+r2^2)/3 = 41050.1440069 mm^3 to rel 1e-6; the analytic backend carries an exact Dual-Domain B-Rep with a CONICAL_SURFACE face, so the STEP export must be MANIFOLD_SOLID_BREP + ADVANCED_FACE + CONICAL_SURFACE under AP242 (Contract v3.5 D18.4), never a faceted fallback. Pre-WP-K7 no cone operator/entity existed.",
+  "proven_red": {
+   "commit": "3e489d2 (baseline master)",
+   "observed": "no cone operator, no cone_solid trait method, no CONICAL_SURFACE writer path reachable from the DSL — witness compile red (exit 101), docs/evidence/waves/WP-K7/proven_red_kernel.log"
+  }
+ },
+ {
+  "id": "WP-K7-R21-torus-volume-ap242",
+  "corpus": "WP-K7",
+  "class": "M",
+  "build": "default",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/waves/WP-K7/models/torus_r40_10.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "volume_expect": 78956.83520871482,
+   "volume_rel_tol": 1e-06,
+   "watertight": true,
+   "representation": "MANIFOLD",
+   "schema": "AP242",
+   "step_contains": {
+    "entity": "TOROIDAL_SURFACE",
+    "min": 1
+   }
+  },
+  "register_ids": [
+   "M12"
+  ],
+  "title": "WP-K7/R21: torus(R=40,r=10) is an exact genus-1 toroidal B-Rep and exports analytic AP242 (TOROIDAL_SURFACE)",
+  "oracle": "INDUSTRIAL_BAR R21 half (not a register.json id; tracked via M12 here): torus volume 2*pi^2*R*r^2 = 78956.8352087 mm^3 to rel 1e-6; exact Dual-Domain B-Rep (genus 1, one TOROIDAL_SURFACE face) so the STEP export must be analytic under AP242 (Contract v3.5 D18.4). Pre-WP-K7 no torus operator/entity existed.",
+  "proven_red": {
+   "commit": "3e489d2 (baseline master)",
+   "observed": "no torus operator / torus_solid / exact torus topology — witness compile red (exit 101), docs/evidence/waves/WP-K7/proven_red_kernel.log"
+  }
+ },
+ {
+  "id": "WP-K7-M12-illegal-primitive-refused",
+  "corpus": "WP-K7",
+  "class": "S",
+  "build": "default",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/waves/WP-K7/models/sphere_illegal_radius.aether"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "error_text": "radius"
+  },
+  "register_ids": [
+   "M12"
+  ],
+  "title": "WP-K7/M12: sphere(radius = -10mm) is refused with a reason naming the argument (never a degenerate body)",
+  "oracle": "Contract v3.5 D18.1: every illegal surface-primitive parameter (non-positive radius, r1 <= 0, r2 < 0, non-positive height, self-intersecting torus, non-finite placement) is an explicit Err naming the offending argument; a negative radius must never build a negative-volume ball or export a 'legal' empty STEP (WP-S7/D17 honesty rules). Pre-WP-K7 the operator itself did not exist.",
+  "proven_red": {
+   "commit": "3e489d2 (baseline master)",
+   "observed": "the model does not parse (unknown `sphere` operator), so the refusal path cannot even be exercised — compile red on the witness test"
+  }
+ }
+]
