@@ -72,18 +72,10 @@ impl ViewBasis {
                 let s3 = 1.0 / 3.0_f64.sqrt();
                 let s2 = 1.0 / 2.0_f64.sqrt();
                 let s6 = 1.0 / 6.0_f64.sqrt();
-                (
-                    [-s3, s3, -s3],
-                    [s2, s2, 0.0],
-                    [-s6, s6, 2.0 * s6],
-                )
+                ([-s3, s3, -s3], [s2, s2, 0.0], [-s6, s6, 2.0 * s6])
             }
         };
-        Self {
-            view_dir,
-            right,
-            up,
-        }
+        Self { view_dir, right, up }
     }
 
     #[inline]
@@ -229,10 +221,7 @@ impl HlrPlacedView {
     }
 
     fn sheet_bbox(&self) -> (Point2<f64>, Point2<f64>) {
-        (
-            self.to_sheet(self.bbox_min),
-            self.to_sheet(self.bbox_max),
-        )
+        (self.to_sheet(self.bbox_min), self.to_sheet(self.bbox_max))
     }
 
     pub fn sheet_width(&self) -> f64 {
@@ -624,7 +613,10 @@ impl AnalyticalHlrEngine {
             .collect();
         let open_segments: Vec<(Point2<f64>, Point2<f64>)> =
             slice.open_segments.iter().map(|&(a, b)| (map(a), map(b))).collect();
-        let (mut bmin, mut bmax) = (Point2::new(f64::INFINITY, f64::INFINITY), Point2::new(f64::NEG_INFINITY, f64::NEG_INFINITY));
+        let (mut bmin, mut bmax) = (
+            Point2::new(f64::INFINITY, f64::INFINITY),
+            Point2::new(f64::NEG_INFINITY, f64::NEG_INFINITY),
+        );
         for lp in &loops {
             for p in lp {
                 bmin.x = bmin.x.min(p.x);
@@ -654,7 +646,11 @@ impl AnalyticalHlrEngine {
         let front = Self::project_view(solid, OrthoProjectionView::Front);
         let right = Self::project_view(solid, OrthoProjectionView::Right);
         let top = Self::project_view(solid, OrthoProjectionView::Top);
-        let iso = Self::project_with_basis(solid, OrthoProjectionView::Iso, ViewBasis::for_view(OrthoProjectionView::Iso));
+        let iso = Self::project_with_basis(
+            solid,
+            OrthoProjectionView::Iso,
+            ViewBasis::for_view(OrthoProjectionView::Iso),
+        );
         Self::layout_views(vec![front, right, top, iso])
     }
 
@@ -697,11 +693,7 @@ fn slice_solid_at(solid: &BRepSolid, axis: usize, offset: f64) -> SliceResult {
     for f in &solid.faces {
         for tri in &f.triangles {
             let pts = [solid.vertices[tri[0]], solid.vertices[tri[1]], solid.vertices[tri[2]]];
-            let d = [
-                pts[0][axis] - offset,
-                pts[1][axis] - offset,
-                pts[2][axis] - offset,
-            ];
+            let d = [pts[0][axis] - offset, pts[1][axis] - offset, pts[2][axis] - offset];
             // Offset vertices sitting exactly on the slice plane consistently to +eps
             let ds = [
                 if d[0].abs() < 1e-7 { 1e-7 } else { d[0] },
@@ -868,18 +860,11 @@ fn fit_closed_curve_2d(points: &[Point2<f64>]) -> Option<(Point2<f64>, f64, f64,
 }
 
 /// Build the 2D curve(s) for one exact edge from its projected samples and per-subsegment layers.
-fn curve_from_samples(
-    samples_2d: &[Point2<f64>],
-    layers: &[HlrLineLayer],
-    closed: bool,
-) -> Vec<HlrCurve2D> {
+fn curve_from_samples(samples_2d: &[Point2<f64>], layers: &[HlrLineLayer], closed: bool) -> Vec<HlrCurve2D> {
     let all_visible = layers.iter().all(|l| *l == HlrLineLayer::VisibleOutline);
     let all_hidden = layers.iter().all(|l| *l == HlrLineLayer::HiddenDashed);
-    let visible_fraction = layers
-        .iter()
-        .filter(|l| **l == HlrLineLayer::VisibleOutline)
-        .count() as f64
-        / layers.len() as f64;
+    let visible_fraction =
+        layers.iter().filter(|l| **l == HlrLineLayer::VisibleOutline).count() as f64 / layers.len() as f64;
     if closed {
         // A closed curve seen edge-on projects to a straight line; drawing it as a single line
         // segment avoids the pixel noise of a grazing ray-cast (which would otherwise chop the
@@ -990,8 +975,10 @@ fn sample_exact_edge(edge: &TopoEdge) -> Option<(Vec<Point3<f64>>, bool)> {
     }
     let range = edge.t_end - edge.t_start;
     let closed = closed_curve
-        || (matches!(&edge.curve_3d, ExactCurve3D::Circle { .. } | ExactCurve3D::Ellipse { .. })
-            && range.abs() >= std::f64::consts::TAU - 1e-6);
+        || (matches!(
+            &edge.curve_3d,
+            ExactCurve3D::Circle { .. } | ExactCurve3D::Ellipse { .. }
+        ) && range.abs() >= std::f64::consts::TAU - 1e-6);
     let n = if closed { 96 } else { 48 };
     let mut pts = Vec::with_capacity(n + 1);
     for i in 0..=n {
@@ -1040,11 +1027,7 @@ fn point_on_face_surface(face: &BRepFace, p: Point3<f64>) -> bool {
 
 /// QI used for exact curves: like [`compute_quantitative_invisibility`] but every face the sampled
 /// point lies on is skipped instead of relying on a caller-supplied adjacent-face list.
-fn compute_curve_quantitative_invisibility(
-    solid: &BRepSolid,
-    mid_3d: Point3<f64>,
-    view_dir: Vector3<f64>,
-) -> usize {
+fn compute_curve_quantitative_invisibility(solid: &BRepSolid, mid_3d: Point3<f64>, view_dir: Vector3<f64>) -> usize {
     let ray_dir = -view_dir;
     let ray_origin = mid_3d + ray_dir * 1e-3;
     let mut hits = 0usize;
@@ -1100,8 +1083,7 @@ fn same_exact_surface(a: &crate::exact_brep::ExactSurface3D, b: &crate::exact_br
                 return false;
             }
             let offset = (pb.location - pa.location).dot(&na);
-            (offset).abs() < 1e-6
-                && ((pb.location - pa.location) - na * offset).norm() < 1e-6
+            (offset).abs() < 1e-6 && ((pb.location - pa.location) - na * offset).norm() < 1e-6
         }
         (
             S::Cylindrical {
@@ -1165,7 +1147,12 @@ fn smooth_seam_edges(exact: &crate::exact_brep::ExactManifoldSolidBRep) -> Vec<u
 /// its centre lies strictly inside the face's axial extent (a rim always sits at the extent ends).
 fn is_internal_cylinder_ring(solid: &BRepSolid, center: Point3<f64>, normal: Vector3<f64>, radius: f64) -> bool {
     for face in &solid.faces {
-        let AnalyticalSurface::Cylinder { origin, axis, radius: face_radius } = &face.surface else {
+        let AnalyticalSurface::Cylinder {
+            origin,
+            axis,
+            radius: face_radius,
+        } = &face.surface
+        else {
             continue;
         };
         if (face_radius - radius).abs() > 1e-6 {
@@ -1207,12 +1194,7 @@ fn extract_exact_curves_2d(solid: &BRepSolid, basis: &ViewBasis) -> Vec<HlrCurve
         if let ExactCurve3D::Circle { placement, radius } = &edge.curve_3d {
             let range = (edge.t_end - edge.t_start).abs();
             if range >= std::f64::consts::TAU - 1e-6
-                && is_internal_cylinder_ring(
-                    solid,
-                    placement.location,
-                    placement.axis_z,
-                    *radius,
-                )
+                && is_internal_cylinder_ring(solid, placement.location, placement.axis_z, *radius)
             {
                 continue;
             }
@@ -1269,7 +1251,8 @@ fn dedupe_curves(curves: &mut Vec<HlrCurve2D>) {
         match curve_geometry_key(&curve) {
             Some(key) => {
                 if let Some(pos) = keys.iter().position(|k| *k == key) {
-                    if kept[pos].layer() == HlrLineLayer::HiddenDashed && curve.layer() == HlrLineLayer::VisibleOutline {
+                    if kept[pos].layer() == HlrLineLayer::HiddenDashed && curve.layer() == HlrLineLayer::VisibleOutline
+                    {
                         kept[pos].set_layer(HlrLineLayer::VisibleOutline);
                     }
                 } else {
@@ -1833,7 +1816,11 @@ impl ComposedDrawing {
                 )
             };
 
-            let loops: Vec<Vec<Point2<f64>>> = sv.loops.iter().map(|lp| lp.iter().map(|&p| to_sheet(p)).collect()).collect();
+            let loops: Vec<Vec<Point2<f64>>> = sv
+                .loops
+                .iter()
+                .map(|lp| lp.iter().map(|&p| to_sheet(p)).collect())
+                .collect();
             let open_segments: Vec<(Point2<f64>, Point2<f64>)> = sv
                 .open_segments
                 .iter()
@@ -1844,10 +1831,8 @@ impl ComposedDrawing {
             let cut_line = if axis == 2 {
                 layout.view(OrthoProjectionView::Front).map(|v| {
                     let z = offset;
-                    let y = (v.origin.y + (z - v.bbox_min.y) * v.scale).clamp(
-                        v.origin.y - 5.0,
-                        v.origin.y + v.sheet_height() + 5.0,
-                    );
+                    let y = (v.origin.y + (z - v.bbox_min.y) * v.scale)
+                        .clamp(v.origin.y - 5.0, v.origin.y + v.sheet_height() + 5.0);
                     (
                         Point2::new(v.origin.x - 8.0, y),
                         Point2::new(v.origin.x + v.sheet_width() + 8.0, y),
@@ -2128,7 +2113,11 @@ impl ComposedDrawing {
             }
             let text_pos = dimension_text_position(dim);
             let p = y_down(text_pos);
-            let rotation = if dim.kind == DrawingDimensionKind::Vertical { "-90" } else { "0" };
+            let rotation = if dim.kind == DrawingDimensionKind::Vertical {
+                "-90"
+            } else {
+                "0"
+            };
             writeln!(
                 svg,
                 r##"<text x="{:.3}" y="{:.3}" fill="#b91c1c" font-size="3.2" font-family="monospace" transform="rotate({} {:.3} {:.3})">{}</text>"##,
@@ -2344,7 +2333,10 @@ fn dimension_graphic(dim: &PlacedDimension) -> Vec<((Point2<f64>, Point2<f64>), 
             let y = dim.view_bbox_min.y - offset;
             out.push(((dim.a, Point2::new(dim.a.x, y + 1.5)), HlrLineLayer::CenterAxis));
             out.push(((dim.b, Point2::new(dim.b.x, y + 1.5)), HlrLineLayer::CenterAxis));
-            out.push(((Point2::new(dim.a.x, y), Point2::new(dim.b.x, y)), HlrLineLayer::CenterAxis));
+            out.push((
+                (Point2::new(dim.a.x, y), Point2::new(dim.b.x, y)),
+                HlrLineLayer::CenterAxis,
+            ));
             out
         }
         DrawingDimensionKind::Vertical => {
@@ -2352,7 +2344,10 @@ fn dimension_graphic(dim: &PlacedDimension) -> Vec<((Point2<f64>, Point2<f64>), 
             let x = dim.view_bbox_min.x - offset;
             out.push(((dim.a, Point2::new(x - 1.5, dim.a.y)), HlrLineLayer::CenterAxis));
             out.push(((dim.b, Point2::new(x - 1.5, dim.b.y)), HlrLineLayer::CenterAxis));
-            out.push(((Point2::new(x, dim.a.y), Point2::new(x, dim.b.y)), HlrLineLayer::CenterAxis));
+            out.push((
+                (Point2::new(x, dim.a.y), Point2::new(x, dim.b.y)),
+                HlrLineLayer::CenterAxis,
+            ));
             out
         }
         DrawingDimensionKind::Diameter | DrawingDimensionKind::Radius => {
@@ -2361,7 +2356,10 @@ fn dimension_graphic(dim: &PlacedDimension) -> Vec<((Point2<f64>, Point2<f64>), 
             let dir = (rim - center).try_normalize(1e-9).unwrap_or_else(Vector2::x);
             let leader_len = 18.0;
             let leader_end = rim + dir * leader_len;
-            out.push(((center - dir * ((rim - center).norm() + 2.0), leader_end), HlrLineLayer::CenterAxis));
+            out.push((
+                (center - dir * ((rim - center).norm() + 2.0), leader_end),
+                HlrLineLayer::CenterAxis,
+            ));
             let text_anchor = leader_end;
             out.push(((rim, text_anchor), HlrLineLayer::CenterAxis));
             out
@@ -2393,7 +2391,12 @@ fn dimension_text_position(dim: &PlacedDimension) -> Point2<f64> {
 fn render_dimension(index: usize, dim: &PlacedDimension, handles: &mut u32) -> (String, String, String) {
     let block_name = format!("*D{}", index);
     let mut block = String::new();
-    write!(block, "0\nBLOCK\n8\n0\n2\n{}\n70\n0\n10\n0.0\n20\n0.0\n30\n0.0\n3\n{}\n1\n\n", block_name, block_name).unwrap();
+    write!(
+        block,
+        "0\nBLOCK\n8\n0\n2\n{}\n70\n0\n10\n0.0\n20\n0.0\n30\n0.0\n3\n{}\n1\n\n",
+        block_name, block_name
+    )
+    .unwrap();
     for (seg, layer) in dimension_graphic(dim) {
         *handles += 1;
         write!(
@@ -2408,7 +2411,11 @@ fn render_dimension(index: usize, dim: &PlacedDimension, handles: &mut u32) -> (
         .unwrap();
     }
     let text_pos = dimension_text_position(dim);
-    let text_rotation = if dim.kind == DrawingDimensionKind::Vertical { 90.0 } else { 0.0 };
+    let text_rotation = if dim.kind == DrawingDimensionKind::Vertical {
+        90.0
+    } else {
+        0.0
+    };
     write!(
         block,
         "0\nTEXT\n8\nDIMENSIONS\n10\n{:.6}\n20\n{:.6}\n30\n0.0\n40\n3.0\n1\n{}\n50\n{:.3}\n7\nSTANDARD\n",
@@ -2473,12 +2480,7 @@ fn render_dimension(index: usize, dim: &PlacedDimension, handles: &mut u32) -> (
         )
         .unwrap();
     }
-    write!(
-        entity,
-        "1001\nAETHER\n1000\n{}\n1000\n{:.6}\n",
-        dim.label, dim.value_mm
-    )
-    .unwrap();
+    write!(entity, "1001\nAETHER\n1000\n{}\n1000\n{:.6}\n", dim.label, dim.value_mm).unwrap();
     (block, String::new(), entity)
 }
 
@@ -2487,10 +2489,7 @@ fn render_dimension(index: usize, dim: &PlacedDimension, handles: &mut u32) -> (
 // ---------------------------------------------------------------------------
 
 fn title_block_marker(_layout: &ThreeViewLayout) -> (f64, f64) {
-    (
-        A3_WIDTH_MM - SHEET_MARGIN_MM - TITLE_BLOCK_WIDTH_MM,
-        SHEET_MARGIN_MM,
-    )
+    (A3_WIDTH_MM - SHEET_MARGIN_MM - TITLE_BLOCK_WIDTH_MM, SHEET_MARGIN_MM)
 }
 
 fn title_block_lines(_layout: &ThreeViewLayout) -> Vec<(Point2<f64>, Point2<f64>)> {
@@ -2514,7 +2513,10 @@ fn title_block_lines(_layout: &ThreeViewLayout) -> Vec<(Point2<f64>, Point2<f64>
     out
 }
 
-fn title_block_entities(spec: &DrawingSpec, layout: &ThreeViewLayout) -> Vec<(&'static str, Point2<f64>, String, f64, f64)> {
+fn title_block_entities(
+    spec: &DrawingSpec,
+    layout: &ThreeViewLayout,
+) -> Vec<(&'static str, Point2<f64>, String, f64, f64)> {
     let (x0, y0) = title_block_marker(layout);
     let rows = TITLE_BLOCK_HEIGHT_MM / 4.0;
     let mut out = Vec::new();
@@ -2539,7 +2541,12 @@ fn title_block_entities(spec: &DrawingSpec, layout: &ThreeViewLayout) -> Vec<(&'
     );
     push(x0 + 3.0, y0 + 5.0, format!("DATE: {}", spec.date), 3.2);
     let xm = x0 + TITLE_BLOCK_WIDTH_MM * 0.55;
-    push(xm + 3.0, y0 + rows * 3.0 + 5.0, format!("SCALE: 1:{}", layout.scale_denominator), 4.5);
+    push(
+        xm + 3.0,
+        y0 + rows * 3.0 + 5.0,
+        format!("SCALE: 1:{}", layout.scale_denominator),
+        4.5,
+    );
     push(xm + 3.0, y0 + rows * 2.0 + 5.0, format!("REV: {}", spec.revision), 3.2);
     push(
         xm + 3.0,
@@ -2565,10 +2572,7 @@ pub fn hatch_lines(contours: &[Vec<Point2<f64>>], spacing_mm: f64, angle_rad: f6
     let mut max_y = f64::NEG_INFINITY;
     let mut min_x = f64::INFINITY;
     let mut max_x = f64::NEG_INFINITY;
-    let rotated: Vec<Vec<Point2<f64>>> = contours
-        .iter()
-        .map(|lp| lp.iter().map(|&p| rot(p)).collect())
-        .collect();
+    let rotated: Vec<Vec<Point2<f64>>> = contours.iter().map(|lp| lp.iter().map(|&p| rot(p)).collect()).collect();
     for lp in &rotated {
         for p in lp {
             min_y = min_y.min(p.y);
@@ -2606,10 +2610,7 @@ pub fn hatch_lines(contours: &[Vec<Point2<f64>>], spacing_mm: f64, angle_rad: f6
         while i + 1 < xs.len() {
             let (x0, x1) = (xs[i], xs[i + 1]);
             if x1 - x0 > 1e-6 {
-                out.push((
-                    unrot(Point2::new(x0, y)),
-                    unrot(Point2::new(x1, y)),
-                ));
+                out.push((unrot(Point2::new(x0, y)), unrot(Point2::new(x1, y))));
             }
             i += 2;
         }
@@ -2651,12 +2652,7 @@ fn write_dxf_preamble(dxf: &mut String) {
         ("DEFPOINTS", 8, "CONTINUOUS"),
         ("0", 7, "CONTINUOUS"),
     ] {
-        write!(
-            dxf,
-            "0\nLAYER\n2\n{}\n70\n0\n62\n{}\n6\n{}\n",
-            name, color, ltype
-        )
-        .unwrap();
+        write!(dxf, "0\nLAYER\n2\n{}\n70\n0\n62\n{}\n6\n{}\n", name, color, ltype).unwrap();
     }
     write!(
         dxf,

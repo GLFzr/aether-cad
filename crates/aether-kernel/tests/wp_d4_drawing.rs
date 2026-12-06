@@ -18,8 +18,8 @@
 use aether_contracts::{ConstructiveOpKind, GeometryKernelTrait};
 use aether_kernel::brep::BRepSolid;
 use aether_kernel::hlr_drafting::{
-    AnalyticalHlrEngine, DimensionSeed, DrawingDimensionKind, DrawingSpec, HlrCurve2D, HlrLineLayer,
-    HlrViewProjection, OrthoProjectionView, ViewBasis,
+    AnalyticalHlrEngine, DimensionSeed, DrawingDimensionKind, DrawingSpec, HlrCurve2D, HlrLineLayer, HlrViewProjection,
+    OrthoProjectionView, ViewBasis,
 };
 use aether_kernel::tessellator::HybridGeometryKernel;
 
@@ -197,8 +197,14 @@ fn hlr_curved_edge_correct() {
             "oblique exit-ellipse semi-major must be r/cos45 = {:.6}, got {a}",
             4.0 * std::f64::consts::SQRT_2
         );
-        assert!((*bb - 4.0).abs() < 1e-6, "oblique exit-ellipse semi-minor must be r = 4, got {bb}");
-        assert!((*cx - 50.0).abs() < 1e-6, "oblique ellipse must be centred at x = 50, got {cx}");
+        assert!(
+            (*bb - 4.0).abs() < 1e-6,
+            "oblique exit-ellipse semi-minor must be r = 4, got {bb}"
+        );
+        assert!(
+            (*cx - 50.0).abs() < 1e-6,
+            "oblique ellipse must be centred at x = 50, got {cx}"
+        );
         assert!(
             (*cy - 20.0).abs() < 1e-6 || (*cy - 50.0).abs() < 1e-6,
             "oblique ellipses must be centred on the oblique-hole exits y = 20 / 50, got {cy}"
@@ -306,7 +312,10 @@ fn section_view_exists() {
         dxf.contains("SECTION_HATCH"),
         "drawing must hatch the cut area (SECTION_HATCH layer)"
     );
-    assert!(dxf.contains("SECTION_VIEW"), "drawing must carry the section contour geometry");
+    assert!(
+        dxf.contains("SECTION_VIEW"),
+        "drawing must carry the section contour geometry"
+    );
     assert!(
         dxf.contains("SECTION_LINE"),
         "drawing must carry the A-A cutting line in the parent view"
@@ -317,7 +326,6 @@ fn section_view_exists() {
         "the DXF section must contain real hatch lines, got {hatch_lines} SECTION_HATCH records"
     );
 }
-
 
 /// Minimal DXF reader: `(entity type, group code -> values)` for the ENTITIES and BLOCKS sections.
 fn parse_dxf_entities(dxf: &str) -> Vec<(String, std::collections::BTreeMap<i32, Vec<String>>)> {
@@ -377,7 +385,12 @@ fn drawing_dims_match_3d_1e6() {
         "every source seed must anchor to a 3D measurement, unmatched: {:?}",
         report.unmatched_seeds
     );
-    assert_eq!(report.dimensions.len(), 4, "four source dimensions expected: {:?}", report.dimensions);
+    assert_eq!(
+        report.dimensions.len(),
+        4,
+        "four source dimensions expected: {:?}",
+        report.dimensions
+    );
 
     // Independent 3D measurements, recomputed from the final B-Rep (not from the matcher).
     let ex = solid.bbox_max[0] - solid.bbox_min[0];
@@ -400,12 +413,15 @@ fn drawing_dims_match_3d_1e6() {
 
     let mut seen_hole = false;
     for dim in &report.dimensions {
-        assert!(dim.residual_mm <= 1e-6, "dimension {} residual {}", dim.label, dim.residual_mm);
+        assert!(
+            dim.residual_mm <= 1e-6,
+            "dimension {} residual {}",
+            dim.label,
+            dim.residual_mm
+        );
         let matched_3d = match dim.kind {
             DrawingDimensionKind::Horizontal => (ex - dim.value_mm).abs(),
-            DrawingDimensionKind::Vertical if dim.view == OrthoProjectionView::Top => {
-                (ey - dim.value_mm).abs()
-            }
+            DrawingDimensionKind::Vertical if dim.view == OrthoProjectionView::Top => (ey - dim.value_mm).abs(),
             DrawingDimensionKind::Vertical => (ez - dim.value_mm).abs(),
             DrawingDimensionKind::Diameter | DrawingDimensionKind::Radius => cylinder_diameters
                 .iter()
@@ -427,7 +443,11 @@ fn drawing_dims_match_3d_1e6() {
         );
         if matches!(dim.kind, DrawingDimensionKind::Diameter) {
             seen_hole = true;
-            assert_eq!(dim.view, OrthoProjectionView::Front, "the Y-hole diameter is dimensioned in the front view");
+            assert_eq!(
+                dim.view,
+                OrthoProjectionView::Front,
+                "the Y-hole diameter is dimensioned in the front view"
+            );
         }
     }
     assert!(seen_hole, "the hole diameter must be one of the dimensions");
@@ -451,7 +471,11 @@ fn drawing_dims_match_3d_1e6() {
     ];
     let report2 = aether_kernel::hlr_drafting::match_dimension_seeds(&solid2, &seeds2);
     let values: Vec<f64> = report2.dimensions.iter().map(|d| d.value_mm).collect();
-    assert_eq!(values.len(), 4, "second parameter set must produce four dimensions: {values:?}");
+    assert_eq!(
+        values.len(),
+        4,
+        "second parameter set must produce four dimensions: {values:?}"
+    );
     for expected in [120.0, 90.0, 25.0, 20.0] {
         assert!(
             values.iter().any(|v| (v - expected).abs() < 1e-9),
@@ -461,7 +485,10 @@ fn drawing_dims_match_3d_1e6() {
     // A source value that the model does not contain must be reported, never invented.
     let bogus = vec![DimensionSeed::parameter("ghost", 77.0)];
     let report3 = aether_kernel::hlr_drafting::match_dimension_seeds(&solid2, &bogus);
-    assert!(report3.dimensions.is_empty(), "no dimension may be invented for an unanchored source");
+    assert!(
+        report3.dimensions.is_empty(),
+        "no dimension may be invented for an unanchored source"
+    );
     assert_eq!(report3.unmatched_seeds, vec!["ghost".to_string()]);
 }
 
@@ -535,7 +562,10 @@ fn dxf_has_dimension_and_text() {
     // SVG output is a second, independent delivery channel with the same content.
     let svg = AnalyticalHlrEngine::export_drawing_svg(&solid, &params(&solid), &drawing_spec()).text;
     assert!(svg.starts_with("<svg"), "drawing SVG must be a real SVG document");
-    assert!(svg.contains("<circle"), "drawing SVG must contain native circles for hole rims");
+    assert!(
+        svg.contains("<circle"),
+        "drawing SVG must contain native circles for hole rims"
+    );
     assert!(svg.contains("SECTION A-A"), "drawing SVG must contain the section view");
     assert!(
         svg.contains("PART NAME: WP-D4-TEST-PLATE"),

@@ -71,12 +71,17 @@ fn export(backend: &LiveAppBackend, kind: &str, extra: Value) -> (u16, &'static 
     if !body.is_object() {
         body = json!({});
     }
-    backend.dispatch_http("POST", &format!("/api/export/{}", kind), &serde_json::to_vec(&body).unwrap())
+    backend.dispatch_http(
+        "POST",
+        &format!("/api/export/{}", kind),
+        &serde_json::to_vec(&body).unwrap(),
+    )
 }
 
 fn summary(backend: &LiveAppBackend, extra: Value) -> (u16, Value) {
     let (status, _, body) = backend.dispatch_http("POST", "/api/drawing/summary", &serde_json::to_vec(&extra).unwrap());
-    let payload: Value = serde_json::from_slice(&body).unwrap_or_else(|_| json!({ "raw": String::from_utf8_lossy(&body) }));
+    let payload: Value =
+        serde_json::from_slice(&body).unwrap_or_else(|_| json!({ "raw": String::from_utf8_lossy(&body) }));
     (status, payload)
 }
 
@@ -189,10 +194,17 @@ fn drawing_dims_match_3d_1e6_via_http() {
     assert_eq!(summary_status, 200, "summary failed: {payload}");
     assert_eq!(payload["supported"], true);
     assert_eq!(payload["dimension_count"], 4, "{payload}");
-    assert_eq!(payload["unmatched_seeds"].as_array().map(|a| a.len()), Some(0), "{payload}");
+    assert_eq!(
+        payload["unmatched_seeds"].as_array().map(|a| a.len()),
+        Some(0),
+        "{payload}"
+    );
     for dimension in payload["dimensions"].as_array().expect("dimensions") {
         let residual = dimension["residual_mm"].as_f64().expect("residual");
-        assert!(residual <= 1e-6, "dimension is not 1e-6-exact against the 3D model: {dimension}");
+        assert!(
+            residual <= 1e-6,
+            "dimension is not 1e-6-exact against the 3D model: {dimension}"
+        );
     }
 
     // Parametric: change L 120 -> 150 and re-evaluate; the drawing must follow the model.
@@ -248,7 +260,10 @@ fn dxf_has_dimension_and_text_via_http() {
     );
 
     // Section view: boundary geometry, 45-degree hatch lines and the A-A cutting line.
-    assert!(texts.iter().any(|t| t.contains("SECTION A-A")), "section view label missing: {texts:?}");
+    assert!(
+        texts.iter().any(|t| t.contains("SECTION A-A")),
+        "section view label missing: {texts:?}"
+    );
     assert!(dxf.contains("SECTION_VIEW"), "section contour layer missing");
     assert!(dxf.contains("SECTION_LINE"), "A-A cutting line layer missing");
     let hatch = dxf.matches("SECTION_HATCH").count();
@@ -256,7 +271,10 @@ fn dxf_has_dimension_and_text_via_http() {
 
     // A11: the Z-axis bore's rim is a native CIRCLE in the top view of the delivered DXF, and the
     // SVG channel shows the same circle as an <circle> element.
-    assert!(dxf.contains("\nCIRCLE\n"), "the bore rim must be a native DXF CIRCLE entity");
+    assert!(
+        dxf.contains("\nCIRCLE\n"),
+        "the bore rim must be a native DXF CIRCLE entity"
+    );
     let (svg_status, svg_ct, svg_body) = export(&backend, "drawing_svg", title("AETHER-D4-TITLEBLOCK"));
     assert_eq!(svg_status, 200, "{}", String::from_utf8_lossy(&svg_body));
     assert_eq!(svg_ct, "image/svg+xml");
@@ -264,7 +282,10 @@ fn dxf_has_dimension_and_text_via_http() {
     assert!(svg.starts_with("<svg"), "drawing SVG must be a real SVG document");
     assert!(svg.contains("<circle"), "SVG must carry native circles for hole rims");
     assert!(svg.contains("SECTION A-A"), "SVG must carry the section view");
-    assert!(svg.contains("PART NAME: AETHER-D4-TITLEBLOCK"), "SVG title block must print the part name");
+    assert!(
+        svg.contains("PART NAME: AETHER-D4-TITLEBLOCK"),
+        "SVG title block must print the part name"
+    );
 }
 
 /// M06 `尺寸源定义`: the drawing's dimensions come from `@param` **and** sketch constraints, and the
@@ -294,7 +315,10 @@ fn drawing_dimension_source_includes_sketch_constraints() {
         .iter()
         .filter(|d| d["source"].as_str() == Some("Parameter"))
         .count();
-    assert_eq!(parameter_dims, 2, "@param T and hole_d must supply the other two: {payload}");
+    assert_eq!(
+        parameter_dims, 2,
+        "@param T and hole_d must supply the other two: {payload}"
+    );
     for dimension in dimensions {
         assert!(
             dimension["residual_mm"].as_f64().unwrap() <= 1e-6,
@@ -317,7 +341,12 @@ fn drawing_channel_refuses_without_a_dimension_source() {
 
     // 1. Nothing evaluated yet.
     let (status, content_type, body) = export(&backend, "drawing_dxf", json!({}));
-    assert_eq!(status, 409, "an empty workspace must be refused: {}", String::from_utf8_lossy(&body));
+    assert_eq!(
+        status,
+        409,
+        "an empty workspace must be refused: {}",
+        String::from_utf8_lossy(&body)
+    );
     assert_eq!(content_type, "application/json");
     let error: Value = serde_json::from_slice(&body).expect("refusal must be JSON");
     assert!(
@@ -328,7 +357,12 @@ fn drawing_channel_refuses_without_a_dimension_source() {
     // 2. A model whose source declares no dimension source at all.
     evaluate(&backend, "let plate = box(dx = 50.0mm, dy = 50.0mm, dz = 50.0mm);");
     let (status, _, body) = export(&backend, "drawing_dxf", json!({}));
-    assert_eq!(status, 409, "a source without dimensions must be refused: {}", String::from_utf8_lossy(&body));
+    assert_eq!(
+        status,
+        409,
+        "a source without dimensions must be refused: {}",
+        String::from_utf8_lossy(&body)
+    );
     let error: Value = serde_json::from_slice(&body).expect("refusal must be JSON");
     assert!(
         error["error"].as_str().unwrap_or("").contains("dimension source"),

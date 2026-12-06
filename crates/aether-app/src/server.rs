@@ -497,7 +497,12 @@ fn drawing_seeds_from_source(source: &str) -> Result<(Vec<DimensionSeed>, Vec<St
     }
     for sketch in &module.sketches {
         for (index, item) in sketch.items.iter().enumerate() {
-            if let aether_lang::ast::SketchItemAst::Constraint { kind, scalar: Some(value), .. } = item {
+            if let aether_lang::ast::SketchItemAst::Constraint {
+                kind,
+                scalar: Some(value),
+                ..
+            } = item
+            {
                 if kind == "distance" || kind == "dist_line" {
                     if value.is_finite() && *value > 0.0 {
                         seeds.push(DimensionSeed::sketch_distance(
@@ -505,7 +510,10 @@ fn drawing_seeds_from_source(source: &str) -> Result<(Vec<DimensionSeed>, Vec<St
                             *value,
                         ));
                     } else {
-                        skipped.push(format!("sketch '{}' constraint #{} has a non-positive distance", sketch.name, index));
+                        skipped.push(format!(
+                            "sketch '{}' constraint #{} has a non-positive distance",
+                            sketch.name, index
+                        ));
                     }
                 }
             }
@@ -526,7 +534,8 @@ fn resolve_drawing_request(state: &McpWorkspaceState, body: &[u8]) -> Result<Dra
     if state.last_final_handle.is_none() {
         return Err((
             409,
-            "no evaluated solid is available to draw: call aether_apply_code_patch / POST /api/evaluate first".to_string(),
+            "no evaluated solid is available to draw: call aether_apply_code_patch / POST /api/evaluate first"
+                .to_string(),
         ));
     }
     let Some(solid) = active_drawing_solid(state) else {
@@ -549,8 +558,7 @@ fn resolve_drawing_request(state: &McpWorkspaceState, body: &[u8]) -> Result<Dra
     let request: Value = if body.is_empty() {
         json!({})
     } else {
-        serde_json::from_slice(body)
-            .map_err(|error| (400u16, format!("Invalid JSON body: {}", error)))?
+        serde_json::from_slice(body).map_err(|error| (400u16, format!("Invalid JSON body: {}", error)))?
     };
     let part_name = request["part_name"]
         .as_str()
@@ -563,19 +571,23 @@ fn resolve_drawing_request(state: &McpWorkspaceState, body: &[u8]) -> Result<Dra
                 solid.name.clone()
             }
         });
-    let material = request["material"]
-        .as_str()
-        .map(str::to_string)
-        .unwrap_or_else(|| match state.kernel.mass_density_kg_m3() {
-            Some(density) => format!("DENSITY {:.0} kg/m^3 (WORKSPACE ASSIGNMENT)", density),
-            None => "UNSPECIFIED (DEFAULT STRUCTURAL STEEL 7850 kg/m^3 ASSUMED FOR MASS)".to_string(),
-        });
+    let material =
+        request["material"]
+            .as_str()
+            .map(str::to_string)
+            .unwrap_or_else(|| match state.kernel.mass_density_kg_m3() {
+                Some(density) => format!("DENSITY {:.0} kg/m^3 (WORKSPACE ASSIGNMENT)", density),
+                None => "UNSPECIFIED (DEFAULT STRUCTURAL STEEL 7850 kg/m^3 ASSUMED FOR MASS)".to_string(),
+            });
     let spec = DrawingSpec {
         part_name,
         material,
         // A drawing never fabricates a date: an undated drawing says so instead of printing today.
         date: request["date"].as_str().unwrap_or("NOT SPECIFIED").to_string(),
-        drawing_number: request["drawing_number"].as_str().unwrap_or("AETHER-DRAWING-001").to_string(),
+        drawing_number: request["drawing_number"]
+            .as_str()
+            .unwrap_or("AETHER-DRAWING-001")
+            .to_string(),
         revision: request["revision"].as_str().unwrap_or("A").to_string(),
         units: "mm".to_string(),
         section_axis: request["section_axis"].as_u64().unwrap_or(2).min(2) as usize,
@@ -595,7 +607,11 @@ fn handle_drawing_export(srv: &AetherMcpServer, kind: &str, body: &[u8]) -> (u16
     let request = match resolve_drawing_request(&srv.state, body) {
         Ok(request) => request,
         Err((status, reason)) => {
-            return (status, "application/json", json_bytes(&json!({ "error": reason, "export": kind })));
+            return (
+                status,
+                "application/json",
+                json_bytes(&json!({ "error": reason, "export": kind })),
+            );
         }
     };
     let export = if kind == "drawing_svg" {
