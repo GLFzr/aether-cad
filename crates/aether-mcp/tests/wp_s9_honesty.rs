@@ -270,9 +270,12 @@ let f = extrude(sketch = tri, distance = 20.0mm)
 }
 
 /// Register S09 (same request-verification layer): a fillet whose requested radius the engine
-/// silently reduced (R20 on an 8 mm plate -> 7.68 mm, disclosed only by the healing warning) must
-/// be an ERROR in the audit, not a "successful fillet". This is the geometric-evidence half of the
-/// criterion: measured blend radius < requested radius beyond tolerance.
+/// reduced (R20 on an 8 mm plate -> 7.68 mm) must be reported — but exactly once.
+///
+/// Authoritative-severity policy: the engine's own `WARN_FILLET_DEGRADED` is the report for a
+/// disclosed reduction, so the audit does not duplicate it with an ERROR; the per-fillet record
+/// keeps `radius_identity: fail` / `status: degraded`. A *silent* reduction (no warning) is the
+/// case that raises `ERR_FILLET_RADIUS_NOT_BUILT` (see the code path in `introspection.rs`).
 #[test]
 fn fillet_radius_reduction_is_flagged() {
     let source = "let housing = box(dx = 100.0mm, dy = 80.0mm, dz = 8.0mm)\n    |> fillet(target = edges(convex), radius = 20.0mm);";
@@ -290,30 +293,118 @@ fn fillet_radius_reduction_is_flagged() {
         return;
     }
     let audit_result = audit(&mut state);
-    let flagged = find_code(&audit_result, "ERR_FILLET_RADIUS_NOT_BUILT").unwrap_or_else(|| {
-        panic!(
-            "the silently reduced blend radius must be an ERROR, got {:?}",
-            issues(&audit_result)
-        )
-    });
-    assert_eq!(flagged["severity"], "ERROR", "{flagged}");
-    let message = flagged["message"].as_str().expect("message text");
-    assert!(
-        message.contains("20.000"),
-        "the message must name the requested radius, got: {message}"
-    );
-    // The disclosed degradation warning keeps working next to the ERROR.
+    // The disclosed degradation is the authoritative report: one WARN, no duplicate ERROR.
     assert!(
         has_code(&audit_result, "WARN_FILLET_DEGRADED"),
         "the degradation warning must be preserved: {audit_result}"
     );
+    assert!(
+        !has_code(&audit_result, "ERR_FILLET_RADIUS_NOT_BUILT"),
+        "a disclosed reduction must not be duplicated as an ERROR: {audit_result}"
+    );
+    assert!(
+        !issues(&audit_result).iter().any(|issue| issue["severity"] == "ERROR"),
+        "the disclosed degradation is a WARNING-severity report: {audit_result}"
+    );
     let record = fillet_check(&audit_result, 1).expect("per-fillet check record");
-    assert_eq!(record["status"], "error", "{record}");
+    assert_eq!(record["status"], "degraded", "{record}");
     assert_eq!(record["radius_identity"], "fail", "{record}");
     let measured = record["measured_radius_mm"].as_f64().expect("measured radius");
     assert!(
         measured < 20.0 && measured > 0.0,
         "the measured blend must be below the request, got {measured}"
+    );
+}
+
+/// P1′ regression (independent re-review of the round-2 fix): the request-fit proof must measure the
+/// face width **in the face plane between the actual selected edge lines**, not a face-bbox
+/// projection. The round-2 check used the smallest bbox extent of the face, which under-reports the
+/// width of any slanted face:
+/// * trapezoidal extrusion (bottom 1000, top 800, height 1000, extruded 500): the slanted side face
+///   is 1005 x 500 mm, but its bbox is only 100 mm across, so a legal `r = 51` (2r = 102) was
+///   reported as infeasible — even though the requested radius was measured at 51.000 mm with no
+///   degradation warning;
+/// * rhombus extrusion (diagonals 40 x 80, extruded 30, side 44.72 mm): the side face is
+///   44.72 x 30 mm, but its bbox is 20 mm across, so a legal `r = 13` (2r = 26) was reported as
+///   infeasible.
+///
+/// Both bodies are legal (0 ERROR) and must be `verified` by the in-plane parallel-edge-pair proof.
+#[test]
+fn slanted_face_fillet_not_flagged() {
+    let trapezoid = r#"
+sketch trapezoid {
+    point p0 = [0.0, 0.0];
+    point p1 = [1000.0, 0.0];
+    point p2 = [900.0, 1000.0];
+    point p3 = [100.0, 1000.0];
+    line e0(p0, p1);
+    line e1(p1, p2);
+    line e2(p2, p3);
+    line e3(p3, p0);
+}
+let f = extrude(sketch = trapezoid, distance = 500.0mm)
+    |> fillet(target = edges(convex), radius = 51.0mm);
+"#;
+    assert_slanted_fillet_verified("trapezoid R51", trapezoid, 51.0);
+
+    let rhombus = r#"
+sketch rhombus {
+    point p0 = [40.0, 40.0];
+    point p1 = [20.0, 80.0];
+    point p2 = [0.0, 40.0];
+    point p3 = [20.0, 0.0];
+    line e0(p0, p1);
+    line e1(p1, p2);
+    line e2(p2, p3);
+    line e3(p3, p0);
+}
+let f = extrude(sketch = rhombus, distance = 30.0mm)
+    |> fillet(target = edges(convex), radius = 13.0mm);
+"#;
+    assert_slanted_fillet_verified("rhombus R13", rhombus, 13.0);
+}
+
+fn assert_slanted_fillet_verified(label: &str, source: &str, expected_radius: f64) {
+    let mut state = McpWorkspaceState::default();
+    let applied = dispatch(&mut state, "aether_apply_code_patch", json!({ "source_code": source }));
+    assert!(
+        applied["supported"] == true,
+        "{label}: a legal slanted-face fillet must evaluate, got {applied}"
+    );
+    let fillet_step_index = state
+        .snapshots
+        .iter()
+        .find(|snapshot| snapshot.op_kind == ConstructiveOpKind::Fillet)
+        .expect("the fixture must produce a Fillet snapshot")
+        .step_index;
+    let audit_result = audit(&mut state);
+    let audit_issues = issues(&audit_result);
+    assert!(
+        !audit_issues.iter().any(|issue| issue["severity"] == "ERROR"),
+        "{label}: a legal slanted-face fillet must not be an ERROR, got {audit_issues:?}"
+    );
+    assert!(
+        !audit_issues
+            .iter()
+            .any(|issue| issue["code"].as_str().unwrap_or("").starts_with("ERR_")),
+        "{label}: no ERR_* issue may be raised, got {audit_issues:?}"
+    );
+    let record =
+        fillet_check(&audit_result, fillet_step_index).unwrap_or_else(|| panic!("{label}: per-fillet check record"));
+    assert_eq!(record["status"], "verified", "{label}: {record}");
+    assert_eq!(record["radius_identity"], "pass", "{label}: {record}");
+    assert_eq!(record["contact_span"], "pass", "{label}: {record}");
+    assert_eq!(
+        record["requested_radius_mm"].as_f64(),
+        Some(expected_radius),
+        "{label}: {record}"
+    );
+    let measured = record["measured_radius_mm"]
+        .as_f64()
+        .unwrap_or_else(|| panic!("{label}: measured radius"));
+    assert!(
+        (measured - expected_radius).abs() < 1e-6,
+        "{label}: the legal fillet really produced R{expected_radius}, got {measured}"
     );
 }
 

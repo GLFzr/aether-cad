@@ -1,9 +1,10 @@
 use aether_contracts::{
-    ConstructiveOpKind, ConstructiveStepSnapshot, EdgeConvexityTag, EdgeMetadataContract, FaceMetadataContract,
-    SemanticPredicateContract, SemanticSelectorContract, TopologyDomain,
+    ConstructiveOpKind, ConstructiveStepSnapshot, EdgeConvexityTag, EdgeMetadataContract, SemanticPredicateContract,
+    SemanticSelectorContract, SurfaceTypeTag, TopologyDomain,
 };
 use aether_lang::ast::{Expr, ModuleAst};
 use aether_lang::evaluator::{eval_expr_scalar, parameter_env};
+use nalgebra::Vector3;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
@@ -221,8 +222,11 @@ const FILLET_FIT_REL_TOL: f64 = 1.0e-9;
 /// vertex that a legal fillet rounds off — see the audited triangular-extrusion case).
 const FILLET_BBOX_HINT_REL_TOL: f64 = 1.0e-6;
 
-/// Faces whose narrowest non-degenerate bbox extent is below this are not usable as span evidence.
-const FILLET_MIN_FACE_SPAN_MM: f64 = 1.0e-4;
+/// Edge-direction parallelism tolerance for the request-fit proof: two selected edges on one face
+/// count as a provable opposite pair only when their tangent lines are parallel to this relative
+/// tolerance (a pair of non-parallel edges meets at a vertex and is handled by a vertex blend, not
+/// by a span bound).
+const FILLET_EDGE_PARALLEL_REL_TOL: f64 = 1.0e-6;
 
 /// A convex edge whose exterior dihedral angle is within this many degrees of flat has no corner
 /// to bevel; it is left out of the request-fit proof (the span formula is singular there).
@@ -499,15 +503,30 @@ fn fillet_step_audit(
     record.measured_radius_mm = Some(smallest);
 
     // (a) measured blend radius == requested radius.
+    //
+    // Authoritative-severity policy (no duplicate reports): when the engine itself disclosed the
+    // reduction (`healing_warning` -> WARN_FILLET_DEGRADED), that warning is the single report for
+    // the step and this check only records `radius_identity = fail`. Only a *silent* mismatch (no
+    // warning) is raised here as an ERROR.
     let radius_tolerance = FILLET_RADIUS_REL_TOL * requested.abs().max(1.0) + 1e-12;
     if measured.iter().any(|radius| *radius < requested - radius_tolerance) {
         record.radius_identity = "fail".to_string();
-        record.status = "error".to_string();
         let ratio = if requested > 0.0 {
             smallest / requested
         } else {
             f64::NAN
         };
+        if snap.healing_warning.is_some() {
+            record.status = "degraded".to_string();
+            record.detail = Some(format!(
+                "the engine disclosed the radius reduction ({:.3} mm measured against {:.3} mm requested); \
+                 WARN_FILLET_DEGRADED is the authoritative report for this step, so no duplicate error is \
+                 emitted (register S09/S12)",
+                smallest, requested
+            ));
+            return Some(FilletStepOutcome { record, issues });
+        }
+        record.status = "error".to_string();
         issues.push(GeometryDiagnosticIssue {
             code: "ERR_FILLET_RADIUS_NOT_BUILT".into(),
             severity: "ERROR".into(),
@@ -515,8 +534,8 @@ fn fillet_step_audit(
             feature_name: snap.feature_name.clone(),
             message: format!(
                 "Fillet '{}' requested {:.3} mm but the result's blend radius is only {:.3} mm ({:.1}% of the \
-                 request); the engine reduced the radius, which the audit refuses to report as a successful \
-                 fillet (register S09/S12).",
+                 request); the engine silently reduced the radius without disclosing it, which the audit refuses \
+                 to report as a successful fillet (register S09/S12).",
                 snap.feature_name,
                 requested,
                 smallest,
@@ -543,40 +562,57 @@ fn fillet_step_audit(
         );
         return Some(FilletStepOutcome { record, issues });
     }
-    match fillet_request_fit_violation(base, requested) {
-        Some(violation) => {
-            record.contact_span = "infeasible".to_string();
-            record.status = "error".to_string();
-            issues.push(GeometryDiagnosticIssue {
-                code: "ERR_FILLET_RADIUS_INFEASIBLE".into(),
-                severity: "ERROR".into(),
-                step_index: snap.step_index,
-                feature_name: snap.feature_name.clone(),
-                message: format!(
-                    "Fillet '{}' requested {:.3} mm, which cannot fit the input: face #{} is only {:.3} mm across \
-                     and carries {} selected edge(s), so the feature needs {:.3} mm of tangent contact there. \
-                     Executing it anyway produces a body of {:?} -> {:?} mm^3 while reporting success (the \
-                     audited R40 silent shrink; register S09/S12).",
-                    snap.feature_name,
-                    requested,
-                    violation.face_id,
-                    violation.face_span_mm,
-                    violation.selected_edges_on_face,
-                    violation.needed_mm,
-                    snap.volume_before_mm3,
-                    snap.volume_after_mm3
-                ),
-                suggested_fix: format!(
-                    "Request at most {:.3} mm, split the selection with axis/sphere filters, or thicken the part; \
-                     the same radius on a wider face is accepted.",
-                    violation.face_span_mm / violation.contacts
-                ),
-            });
-        }
-        None => {
-            record.contact_span = "pass".to_string();
-            record.status = "verified".to_string();
-        }
+    let proof = fillet_request_fit_proof(base, requested);
+    if let Some(violation) = proof.violation {
+        record.contact_span = "infeasible".to_string();
+        record.status = "error".to_string();
+        issues.push(GeometryDiagnosticIssue {
+            code: "ERR_FILLET_RADIUS_INFEASIBLE".into(),
+            severity: "ERROR".into(),
+            step_index: snap.step_index,
+            feature_name: snap.feature_name.clone(),
+            message: format!(
+                "Fillet '{}' requested {:.3} mm, which cannot fit the input: on planar face #{}, the two selected \
+                 edges #{} and #{} are parallel and their tangent lines are only {:.3} mm apart in the face plane, \
+                 but two r = {:.3} mm fillets need {:.3} mm of tangent contact (2r). Executing it anyway produces a \
+                 body of {:.1} -> {:.1} mm^3 while reporting success (the audited R40 silent shrink; register \
+                 S09/S12).",
+                snap.feature_name,
+                requested,
+                violation.face_id,
+                violation.edge_a,
+                violation.edge_b,
+                violation.line_distance_mm,
+                requested,
+                violation.needed_mm,
+                snap.volume_before_mm3,
+                snap.volume_after_mm3
+            ),
+            suggested_fix: format!(
+                "Request at most {:.3} mm, split the selection with axis/sphere filters, or thicken the part; \
+                 the same radius on a wider face is accepted (in-plane edge-line distance {:.3} mm).",
+                violation.line_distance_mm / 2.0,
+                violation.line_distance_mm
+            ),
+        });
+    } else if proof.parallel_pairs_checked == 0 {
+        // No planar face with a provable parallel selected-edge pair: the span is unproven, not
+        // healthy. The radius identity above was verified.
+        record.contact_span = "not_provable".to_string();
+        record.status = "radius_verified_span_unchecked".to_string();
+        record.detail = Some(
+            "no planar face carries two parallel selected edges, so the tangent-contact span cannot be proven \
+             geometrically; the radius identity was verified"
+                .into(),
+        );
+    } else {
+        record.contact_span = "pass".to_string();
+        record.status = "verified".to_string();
+        record.detail = Some(format!(
+            "radius identity verified and {} parallel selected-edge pair(s) across planar faces fit the request \
+             (2r <= in-plane edge-line distance)",
+            proof.parallel_pairs_checked
+        ));
     }
     Some(FilletStepOutcome { record, issues })
 }
@@ -641,19 +677,34 @@ fn new_blend_radii(base: &ConstructiveStepSnapshot, result: &ConstructiveStepSna
 
 struct FitViolation {
     face_id: u32,
-    face_span_mm: f64,
-    selected_edges_on_face: usize,
-    contacts: f64,
+    edge_a: u32,
+    edge_b: u32,
+    /// Distance between the two parallel edge lines measured *in the face plane*, in mm.
+    line_distance_mm: f64,
+    /// Tangent contact the request needs between the two fillets (`2 * radius`), in mm.
     needed_mm: f64,
+}
+
+#[derive(Default)]
+struct FitProof {
+    violation: Option<FitViolation>,
+    /// Number of provable parallel selected-edge pairs that were measured.
+    parallel_pairs_checked: usize,
 }
 
 /// Prove whether `radius` can fit the input when every convex edge is selected.
 ///
-/// A rolling-ball fillet of radius `r` is tangent to both adjacent faces, i.e. its contact sits `r`
-/// mm from the edge on each face; a face that carries two selected edges must therefore span at
-/// least `2r`. This is a property of the *input* and is backend independent. It is evaluated only
-/// for the `edges(convex)` selector, where the selected set is exactly the convex edge set.
-fn fillet_request_fit_violation(base: &ConstructiveStepSnapshot, radius: f64) -> Option<FitViolation> {
+/// A rolling-ball fillet of radius `r` is tangent to both adjacent faces, i.e. its contact strip on
+/// a face runs `r` mm inside, parallel to the beveled edge. For two **parallel** selected edges on
+/// one planar face (the common "opposite sides" pair), the two strips face each other from both
+/// sides, so the face must span at least `2r` *between the two edge lines measured in the face
+/// plane*. That in-plane line distance is the only correct span — a face's axis-aligned bbox
+/// projection is **not** its width when the face is slanted (the audited P1' trapezoid face is
+/// 1005 mm wide but only 100 mm across its bbox, and the rhombus face is 44.72 mm wide but 20 mm in
+/// its bbox). Non-parallel selected edges meet at a vertex and are blended there, so no span bound
+/// is derived for them; curved faces are excluded because their "line distance" is not planar.
+fn fillet_request_fit_proof(base: &ConstructiveStepSnapshot, radius: f64) -> FitProof {
+    let mut proof = FitProof::default();
     let selected: Vec<&EdgeMetadataContract> = base
         .edges
         .iter()
@@ -661,54 +712,78 @@ fn fillet_request_fit_violation(base: &ConstructiveStepSnapshot, radius: f64) ->
         .filter(|edge| (edge.dihedral_angle_deg - 180.0).abs() >= FILLET_FIT_FLAT_EDGE_SKIP_DEG)
         .collect();
     if selected.is_empty() {
-        return None;
+        return proof;
     }
-    let mut per_face: HashMap<u32, usize> = HashMap::new();
+    let mut per_face: HashMap<u32, Vec<&EdgeMetadataContract>> = HashMap::new();
     for edge in &selected {
         for face_id in &edge.adjacent_face_ids {
-            *per_face.entry(*face_id).or_insert(0) += 1;
+            per_face.entry(*face_id).or_default().push(edge);
         }
     }
-    let mut worst: Option<FitViolation> = None;
-    for (face_id, count) in per_face {
+    let needed_mm = 2.0 * radius;
+    for (face_id, face_edges) in per_face {
+        if face_edges.len() < 2 {
+            continue;
+        }
         let Some(face) = base.faces.iter().find(|face| face.face_id == face_id) else {
             continue;
         };
-        let Some(span) = face_min_span(face) else {
+        if face.surface_kind != SurfaceTypeTag::Plane {
             continue;
-        };
-        let contacts = if count >= 2 { 2.0 } else { 1.0 };
-        let needed = contacts * radius;
-        if needed > span * (1.0 + FILLET_FIT_REL_TOL) + 1e-12 {
-            let violation = FitViolation {
-                face_id,
-                face_span_mm: span,
-                selected_edges_on_face: count,
-                contacts,
-                needed_mm: needed,
-            };
-            let replace = match &worst {
-                Some(current) => needed - span > current.needed_mm - current.face_span_mm,
-                None => true,
-            };
-            if replace {
-                worst = Some(violation);
+        }
+        let normal = unit3(face.normal);
+        for first in 0..face_edges.len() {
+            for second in (first + 1)..face_edges.len() {
+                let edge_a = face_edges[first];
+                let edge_b = face_edges[second];
+                let tangent_a = unit3(edge_a.tangent);
+                let tangent_b = unit3(edge_b.tangent);
+                // Only provable opposite (parallel) edge pairs get a span bound.
+                if tangent_a.dot(&tangent_b).abs() < 1.0 - FILLET_EDGE_PARALLEL_REL_TOL {
+                    continue;
+                }
+                let perpendicular = tangent_a.cross(&normal);
+                if perpendicular.norm() < 1e-9 {
+                    continue;
+                }
+                let perpendicular = perpendicular.normalize();
+                let delta = Vector3::new(
+                    edge_b.midpoint_mm[0] - edge_a.midpoint_mm[0],
+                    edge_b.midpoint_mm[1] - edge_a.midpoint_mm[1],
+                    edge_b.midpoint_mm[2] - edge_a.midpoint_mm[2],
+                );
+                let line_distance_mm = delta.dot(&perpendicular).abs();
+                proof.parallel_pairs_checked += 1;
+                if needed_mm > line_distance_mm * (1.0 + FILLET_FIT_REL_TOL) + 1e-12 {
+                    let replace = match &proof.violation {
+                        Some(current) => needed_mm - line_distance_mm > current.needed_mm - current.line_distance_mm,
+                        None => true,
+                    };
+                    if replace {
+                        proof.violation = Some(FitViolation {
+                            face_id,
+                            edge_a: edge_a.edge_id,
+                            edge_b: edge_b.edge_id,
+                            line_distance_mm,
+                            needed_mm,
+                        });
+                    }
+                }
             }
         }
     }
-    worst
+    proof
 }
 
-/// Narrowest non-degenerate extent of a face's bounding box, in mm.
-fn face_min_span(face: &FaceMetadataContract) -> Option<f64> {
-    let mut min = f64::INFINITY;
-    for axis in 0..3 {
-        let extent = (face.bbox_max_mm[axis] - face.bbox_min_mm[axis]).abs();
-        if extent > FILLET_MIN_FACE_SPAN_MM {
-            min = min.min(extent);
-        }
+/// Normalise a 3-vector; a degenerate vector stays zero (callers check the norm).
+fn unit3(value: [f64; 3]) -> Vector3<f64> {
+    let vector = Vector3::new(value[0], value[1], value[2]);
+    let norm = vector.norm();
+    if norm > 1e-12 {
+        vector / norm
+    } else {
+        vector
     }
-    min.is_finite().then_some(min)
 }
 
 /// WARNING-only hint: the fillet moved the solid's bounding box inward.
