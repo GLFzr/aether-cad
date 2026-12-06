@@ -1,0 +1,77 @@
+   Compiling autocfg v1.5.1
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling num-traits v0.2.19
+   Compiling serde_core v1.0.229
+   Compiling syn v3.0.10
+   Compiling serde v1.0.229
+   Compiling serde_derive v1.0.229
+   Compiling paste v1.0.15
+   Compiling zmij v1.0.23
+   Compiling bytemuck v1.25.2
+   Compiling safe_arch v0.7.4
+   Compiling matrixmultiply v0.3.11
+   Compiling serde_json v1.0.154
+   Compiling wide v0.7.33
+   Compiling num-complex v0.4.6
+   Compiling num-integer v0.1.47
+   Compiling approx v0.5.1
+   Compiling syn v2.0.119
+   Compiling itoa v1.0.19
+   Compiling rawpointer v0.2.1
+   Compiling memchr v2.8.3
+   Compiling nalgebra-macros v0.2.2
+   Compiling simba v0.9.1
+   Compiling num-rational v0.4.2
+   Compiling typenum v1.20.1
+   Compiling crc32fast v1.5.6
+   Compiling nalgebra v0.33.3
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-D4-red\crates\aether-contracts)
+   Compiling cfg-if v1.0.5
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-D4-red\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-D4-red\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 30s
+     Running tests\zz_wp_d4_baseline_probe.rs (G:/newcad/target/wt/WP-D4-red\debug\deps\zz_wp_d4_baseline_probe-c39ba57f872b71ed.exe)
+
+running 5 tests
+test baseline_drawing_dims_match_3d_1e6 ... BASELINE drawing_dims_match_3d_1e6: DXF DIMENSION=0; master has no dimension source, no measurement and no dimension writer at all, so there is no dimension value that could equal a 3D measurement within 1e-6.
+
+thread 'baseline_drawing_dims_match_3d_1e6' (139816) panicked at crates\aether-kernel\tests\zz_wp_d4_baseline_probe.rs:63:5:
+baseline M06: the drawing has no DIMENSION entities to compare with the 3D model (0)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test baseline_dxf_has_dimension_and_text ... BASELINE dxf_has_dimension_and_text: DXF DIMENSION=0 TEXT=0 (audit capability E25/E26: "0 DIMENSION, 0 TEXT, no title block"); part name "WP-D4-TEST-PLATE" cannot appear anywhere.
+
+thread 'baseline_dxf_has_dimension_and_text' (173828) panicked at crates\aether-kernel\tests\zz_wp_d4_baseline_probe.rs:79:5:
+baseline M06: no DIMENSION/TEXT title block in the drawing DXF (0 DIMENSION, 0 TEXT)
+FAILED
+test baseline_hlr_curved_edge_correct ... BASELINE hlr_curved_edge_correct: DXF CIRCLE=1 LINE=153 (analytic expectation for this fixture is 3 native rims: Y-hole r8, X-hole r6, Z-hole r5 -> one circle per orthographic view). Master only hard-codes Z-axis circles (hlr_drafting.rs:295-310) and drops every rim edge whose start == end, so the X/Y hole circles are absent.
+
+thread 'baseline_hlr_curved_edge_correct' (162036) panicked at crates\aether-kernel\tests\zz_wp_d4_baseline_probe.rs:48:5:
+baseline A11: X/Y-axis hole rims are missing from the DXF (only 1 CIRCLE record(s))
+FAILED
+test baseline_projection_alignment_and_paper_size ... BASELINE projection alignment: DRAWING_LABELS layers=0 TITLE_BLOCK layers=0 $INSUNITS present=true
+
+thread 'baseline_projection_alignment_and_paper_size' (91476) panicked at crates\aether-kernel\tests\zz_wp_d4_baseline_probe.rs:117:5:
+baseline A11: no title block / sheet layout exists (fixed-offset views only)
+FAILED
+test baseline_section_view_exists ... BASELINE section_view_exists: drawing DXF SECTION_HATCH=0 SECTION_VIEW=0 SECTION_LINE=0; the only section on master is a standalone SVG (2870 bytes, ansi31 pattern) that is not part of any drawing document, has no cutting line and cannot be delivered as a section view of the drawing.
+
+thread 'baseline_section_view_exists' (180632) panicked at crates\aether-kernel\tests\zz_wp_d4_baseline_probe.rs:99:5:
+baseline M06/A11: the drawing has no section view with hatch lines / A-A cutting line
+FAILED
+
+failures:
+
+failures:
+    baseline_drawing_dims_match_3d_1e6
+    baseline_dxf_has_dimension_and_text
+    baseline_hlr_curved_edge_correct
+    baseline_projection_alignment_and_paper_size
+    baseline_section_view_exists
+
+test result: FAILED. 0 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+error: test failed, to rerun pass `-p aether-kernel --test zz_wp_d4_baseline_probe`
+exit=101
