@@ -1,0 +1,2 @@
+    Checking aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-D3\crates\aether-assembly)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.77s
