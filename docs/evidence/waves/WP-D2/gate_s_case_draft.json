@@ -6,9 +6,9 @@
     "build": "default",
     "mode": "fast",
     "kind": "sequence",
-    "instrumentation_status": "draft_blocked",
+    "instrumentation_status": "pending_gate_owner_assembly_op",
     "instrumentation_blockers": [
-      "tools/gate_s/driver.py has no `assembly` step op (supported ops: evaluate / export / mcp / http / cli / snapshot); WP-D2 may not modify tools/gate_s/**",
+      "pending (待 gate owner 接 assembly op): tools/gate_s/driver.py has no `assembly` step op (supported ops: evaluate / export / mcp / http / cli / snapshot); WP-D2 may not modify tools/gate_s/**",
       "tools/gate_s/model.py has no assembly-BOM assertion family (the existing `bom_rows` assertion reads an MCP tool surface, and WP-D2 does not add an MCP tool)"
     ],
     "steps": [
@@ -41,7 +41,9 @@
       "assembly_total_mass_rel_tol": 1e-06,
       "unsatisfied_mates": 0
     },
-    "register_ids": ["M01", "M02", "M07"],
+    "register_ids": ["M01", "M02"],
+    "register_ids_reference_only": ["M07"],
+    "register_ids_note": "M07 belongs to WP-D1 (the mass channel this case consumes); it is a dependency reference, not a WP-D2 coverage claim.",
     "title": "3-part assembly BOM: 件号 / 数量 / 材料 / 质量 with closed-form mass and labelled default density",
     "oracle": "M02: the product must export a real BOM (not the 33-line demo manifest). Three distinct parts at the documented densities are 0.628 kg / 0.157 kg / 0.035325 kg (volume × 1e-9 × 7850 kg/m³); the part without a material must disclose density_source=AssumedDefault instead of presenting 7850 as measured. Assertions: row count, part numbers, quantity, material, density provenance and every mass to 1e-6 relative — plus the closed-form identity above, so a wrong-but-consistent number cannot pass."
   },
@@ -52,9 +54,9 @@
     "build": "default",
     "mode": "fast",
     "kind": "sequence",
-    "instrumentation_status": "draft_blocked",
+    "instrumentation_status": "pending_gate_owner_assembly_op",
     "instrumentation_blockers": [
-      "tools/gate_s/driver.py has no `assembly` step op",
+      "pending (待 gate owner 接 assembly op): tools/gate_s/driver.py has no `assembly` step op",
       "tools/gate_s/model.py has no mate-satisfaction assertion family"
     ],
     "steps": [
@@ -84,9 +86,9 @@
     "build": "default",
     "mode": "fast",
     "kind": "sequence",
-    "instrumentation_status": "draft_blocked",
+    "instrumentation_status": "pending_gate_owner_assembly_op",
     "instrumentation_blockers": [
-      "tools/gate_s/driver.py has no `assembly` step op; the existing export op exports the evaluated single solid, not the positioned multi-part assembly",
+      "pending (待 gate owner 接 assembly op): tools/gate_s/driver.py has no `assembly` step op; the existing export op exports the evaluated single solid, not the positioned multi-part assembly",
       "the existing `shell_count_equals_solids` assertion can be reused unchanged once an `assembly` build+step step exists"
     ],
     "steps": [
@@ -113,9 +115,9 @@
     "build": "default",
     "mode": "fast",
     "kind": "sequence",
-    "instrumentation_status": "draft_blocked",
+    "instrumentation_status": "pending_gate_owner_assembly_op",
     "instrumentation_blockers": [
-      "same missing `assembly` driver op as WP-D2-three-part-step-one-solid-per-part"
+      "pending (待 gate owner 接 assembly op): same missing `assembly` driver op as WP-D2-three-part-step-one-solid-per-part"
     ],
     "steps": [
       { "op": "assembly", "action": "build", "source_from_case": "model" },

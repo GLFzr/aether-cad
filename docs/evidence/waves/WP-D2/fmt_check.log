@@ -1,0 +1,2 @@
+# command: cargo fmt --all -- --check
+# exit 0, no diff (empty output) at fix commit 4b19e26

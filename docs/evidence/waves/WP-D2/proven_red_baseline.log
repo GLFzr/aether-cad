@@ -1,0 +1,29 @@
+# WP-D2 proven-red evidence — proven_red_baseline.log
+# generated 2026-12-06 10:49:36 by agent wp-d2
+
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-D2\crates\aether-assembly)
+error[E0432]: unresolved import `aether_assembly::assembly`
+  --> crates\aether-assembly\tests\wp_d2_assembly.rs:23:22
+   |
+23 | use aether_assembly::assembly::{build_assembly, build_assembly_with, AssemblyOptions};
+   |                      ^^^^^^^^ could not find `assembly` in `aether_assembly`
+
+error[E0433]: cannot find module or crate `aether_lang` in this scope
+  --> crates\aether-assembly\tests\wp_d2_assembly.rs:29:5
+   |
+29 | use aether_lang::parser::parse_aether_module;
+   |     ^^^^^^^^^^^ use of unresolved module or unlinked crate `aether_lang`
+   |
+   = help: if you wanted to use a crate named `aether_lang`, use `cargo add aether_lang` to add it to your `Cargo.toml`
+
+error[E0432]: unresolved import `aether_assembly::mates::MateSatisfaction`
+  --> crates\aether-assembly\tests\wp_d2_assembly.rs:24:5
+   |
+24 | use aether_assembly::mates::MateSatisfaction;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^----------------
+   |                             |
+   |                             no `MateSatisfaction` in `mates`
+
+Some errors have detailed explanations: E0432, E0433.
+For more information about an error, try `rustc --explain E0432`.
+error: could not compile `aether-assembly` (test "wp_d2_assembly") due to 3 previous errors
