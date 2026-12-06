@@ -1,4 +1,4 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s
      Running tests\wp_i1_regression.rs (G:/newcad/target/wt/WP-I1\debug\deps\wp_i1_regression-2e9004f365efcf63.exe)
 
 running 1 test
@@ -210,5 +210,5 @@ models with >= 90% persistent-id survival in the topology-preserved subset: 35/3
 coverage: 74 corpus models; 12 skipped-slow; 13 unbuildable; 0 perturbed-build-failed; 0 no-perturbation; 49 measured (parameter perturbation)
 test parameter_perturbation_regression_over_the_deep_test_corpus ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.81s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.34s
 

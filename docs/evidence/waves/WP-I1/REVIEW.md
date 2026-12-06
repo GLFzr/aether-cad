@@ -1,5 +1,7 @@
 # WP-I1（TNP：PersistentId / 重匹配 / 选择器重绑；register M08/R55）独立审查报告
 
+> **第二轮复审（fix tip `f2fdd6a`，merge master `92d26d4`）见 §⑦。最终结论 = 可信，阻塞项 0；§①②③④⑤ 为第一轮（旧 tip `7e3c38f`）记录，保留作修复前基线。**
+>
 > 审查人：`rev-i1`（独立审查代理，无项目历史记忆；不认识作者）。
 > 审查对象：`task/WP-I1` @ `7e3c38f`，merge-base = `master` @ `67224f2`，`git diff master...HEAD --stat` = 23 files / +4275 / −0。
 > 审查方式：只读仓库 + 复跑判据 + 临时改码做破坏性验证；**未提交、未改产品代码/测试（所有临时改动已 `git checkout` 还原，临时探针文件已删除；最终 `git status --short` 为空）**。
@@ -133,3 +135,87 @@
 3. **P2-1..P2-3** 至少改数字与披露（0/60、85.61、4 个单元测试、44 个 position-inconsistent、82→74 的替代口径）。
 
 **代码能力**（PersistentId 签名层、id 相等匹配、missing→Err、两条判据、既有测试全绿、契约 0 改动）**本身通过审查**。
+
+---
+
+## ⑦ 第二轮复审（Lead 复审请求：B1 静默错绑 / B2 证据不实 修复后）
+
+> 对象：`task/WP-I1` tip **`f2fdd6a`**（`fix(kernel): verify TNP rebind identity…`；父 `bbda167` = merge master `92d26d4`；前一版 `7e3c38f`）。
+> `git diff 92d26d4...HEAD --stat` = 28 files / +5319 / −0（仅 WP-I1 范围：kernel 新模块 + `lib.rs`/`tessellator.rs` 两处小改、2 个新测试文件、`docs/evidence/waves/WP-I1/**`、Gate-S case_change_record；契约/`tools/gate_s/**` diff 为空）。
+> 方式：复跑 + 破坏性改码（全部 `git checkout` 还原）+ 独立临时探针（已删除）；最终 `git status --short` 为空、未提交。
+
+### ⑦-A 判定：**可信，阻塞项 0**
+
+B1/B2 均复核通过：原静默错绑根因（种群基数变化 + 存在性即接受）已在代码、测试、证据三处闭环，且我用独立探针验证了身份校验确实能区分同签名候选/秩交换；B2 的真实 sha、基线叙述、shipped-case 订正均与 `git`/自测一致。剩余 3 条 **P2 建议**（不阻塞合并，见 ⑦-E）与 3 条 P3。
+
+### ⑦-B B1 复核（代码 + 测试 + 独立探针）
+
+| 检查 | 结论 | 证据（新 tip 行号） |
+|---|---|---|
+| 种群基数进入 id | 成立。id = structural_hash ^ group_size ^ tie_index；1→2/2→3 孔时旧 id 直接 missing | `persistent_id.rs:401`（build 传 group_size）、`:1322-1330`（fingerprint_id）、`:1295-1320`（structural_hash） |
+| 几何锚 + 身份校验 | 成立。锚 = 归一化位置/无量纲尺寸/结构 hash/种群大小/kind；校验 kind、结构 hash、种群大小、位置 Δ≤0.2、尺寸比≤4×、同签名类唯一最近；失败→`unverified`→`rebind` `Err` | `EntityAnchor` :732；`verify_anchor` :812-879；`UnverifiedBinding` :770；`rebind` :965；`rebind_report` :994；`is_complete` 含 unverified |
+| 孔数变化回归 | **真断言**：1→2、2→3 全部 resolved 为空、lost=1/2、rematch missing 旧 id、rebind 显式 Err；且同基数 H 50→64 正控必须 Ok（防“一律拒绝”） | `tests/wp_i1_persistent_id.rs:956-1066`（关键断言 979-1035、正控 1037-1065） |
+| 序号重编号正向证据 | **真断言**：`assert_ne!(old_ordinals[0], new_ordinals[0])`（3→4），旧序号在新 build 指向非顶面；重绑到 z=70、面积 6400 与新序号；6 条竖棱长度 70/42/28 | `tests/wp_i1_persistent_id.rs:1079-1207`（assert_ne 1090-1094、旧序号侧面 1097-1108、长度 1200-1207） |
+| criterion 套件 | **5 passed / 0 failed**（含上述 2 个新测试 + 原 3 个），且 `hole_count` 的 rematch 输出 `faces 4/7 missing 3`（诚实丢失） | `review2_criterion.log` |
+| 独立探针：同签名秩交换 | **身份校验真的生效**：old 孔 [x=10(tag a), x=80(tag b)] → new [x=10(tag b), x=28(tag a)]，旧 tie0 解析到 a@28（Δ=0.18<0.2）但类内最近是旧位置 a?（class best 0.000），返回 `unverified: ambiguous: resolved member is not the unique nearest candidate` → `Err` | 临时探针 `review2_probe2b.log`（已删） |
+| 独立探针：种群 1→2 | missing=1、rebind Err（与作者回归一致） | `review2_probe.log` D 段 |
+| 独立探针：合法小 resize | 同基数 H 50→64 孔壁正确重绑（作者正控亦覆盖） | 作者测试 1037-1065 |
+| 独立探针：合法非比例 resize | **过度拒绝**（P2-2）：板 L=100→200、孔固定 x=90；PersistentId **不变**（id_stable=true），但 rebind `Err: normalized position moved by 0.450000 > 0.200` | `review2_probe.log` B 段 |
+| 独立探针：同种群“移动”孔 | 1 孔 x=10→x=30：id 不变、rebind Ok 到 x=30（按“同特征参数移动”接受；几何签名无法区分“移动”与“删除+新增”，属固有限制） | `review2_probe.log` A 段 |
+
+**破坏性复核**（改 `persistent_id.rs`，全部还原）：
+
+| ID | 改动 | 实测 | 说明 |
+|---|---|---|---|
+| D4 | `verify_anchor` 只保留“id 存在”后直接 `Ok`（关闭全部身份校验） | criterion 套件 **5/5 仍绿** | **身份校验的拒绝路径没有任何测试兜底**（P2-1） |
+| D5 | id 中去掉 `group_size`（身份校验保留） | `hole_count_change_reports_lost_not_misbound` **红**（`tests:1003` rematch missing 断言） | 基数规则被 rematch 断言钉住 |
+| D6 | D4 + D5（两处都拆） | 同测试 **红**（`tests:979` resolved 非空） | 新回归确为原 alias 缺陷的真实守卫 |
+| 恢复 | `git checkout` | 5/5 复绿、`git status` 空 | — |
+
+### ⑦-C B2 复核（证据不实订正）
+
+| 检查 | 结论 | 证据 |
+|---|---|---|
+| 真实全 sha | 成立。`git rev-parse cd3e41b` = `cd3e41b7e0bbdc298fe8e144b7e75e0e44a6b0ff`；`git rev-parse 92d26d4` = `92d26d425dace4bda708b3c5fe1b4b8526532863`；`7e3c38f` = `7e3c38f7a39ccac057277f6160ede98ef416a95b`；red 采集树/交付基线/首版各自角色写清 | `proven_red.json:5-32`；与 `git rev-parse` 核对一致；此前伪造串已在 `:27` 明示 |
+| shipped case 不是空转 | 成立。**我用仍存在的 master 二进制（sha256 `0aaf5a07…8b016b`）独立重跑**：两步 id 列表均 [1..21]、shipped `face_id_stable` PASS，体积 545147.3503→590147.3503，**6/21 换面且 moved ids = [11,12,13,15,16,17]** | 我的 `review2_shipped_case_probe.json`；`proven_red.json:75-96`；`case_change_record:17-22` |
+| case_change_record 订正 | 成立。“无参数变化→空转”前提已删除并解释（L 220 vs 200 确实变参）；branch base 改为 92d26d4；草案 `build: both` + `build_impact` 说明 occt 未测 | `case_change_record:5-11,17-31`；`gate_s_cases/wp_i1_cases_draft.json:6` |
+| B1 proven-red | 成立。`raw/red_alias_probe.log` 显示 pre-fix `7e3c38f`：1→2 孔 `rebind` 返回 `Ok([1])` 且 x=29.999999999999996、delta=0.19999999999999973、position_inconsistent=0；2→3 两个都错绑 | `raw/red_alias_probe.log`；`proven_red.json:112-124` |
+| 残余证据串 | **未清干净（P2-3）**：`raw/red_gate_s_face_semantics.py:92`、`raw/red_gate_s_face_semantics.json:14`、`raw/run_wp_i1_draft_cases.py:17` 仍写二进制来自 “master (20354e0)”，与 `proven_red.json:28-32` 的 “built_from cd3e41b” 矛盾；而 `proven_red.json:27` 声称此类说法“已统一删除或改写”——不实（测量本身我已复现，不影响结论） | 见上列行号 |
+
+### ⑦-D 判据/数字复跑（本审查实测，与作者日志逐项一致）
+
+| 项 | 实测 | 作者声明 |
+|---|---|---|
+| `cargo test -j 1 -p aether-kernel` | **102 passed / 0 failed / 0 ignored**（25 二进制；含 5 单元 + 5 集成新测试） | 102/0 ✓（`review2_kernel_suite.log`） |
+| `cargo test -j 1 -p aether-lang` | **45 passed / 0 failed / 0 ignored** | 45/0 ✓（`review2_lang_suite.log`） |
+| criterion 套件 | **5 passed / 0 failed** | 5/5 ✓（`review2_criterion.log`） |
+| 74 件回归 | 49 measured；门限 35/49，面 **492/492** + 边 **2600/2600** = 100%；全语料 **6806/12328 = 55.21%**（面 88.28%、边 52.35%）；14 个拓扑变化逐条列出；门限子集 `position-inconsistent 44` 已披露 | 55.21% ✓（`review2_regression.log`；REPORT:53,73,80-81） |
+| 一阶段 P2 订正 | 0/3 口径（66 实体配对）✓；44 pos-incon 披露 ✓；85.61→55.21 ✓；“4 个单元测试”→5 ✓；criterion2 序号显式断言 ✓；draft build both ✓ | REPORT:48,50,53,80-81；draft:6 |
+| fmt / clippy | `cargo fmt --all -- --check` = **0**；`cargo clippy -j 1 -p aether-kernel -p aether-lang --all-targets -- -D warnings` = **0** | 均 ✓（`review2_fmt2/fmt3.log`、`review2_clippy.log`） |
+| 范围 / 红线 | 契约 0 改动、`tools/gate_s/**` 0 改动；既有测试文件 0 改/删/ignore；只提交 task/WP-I1（未提交 master） | 均 ✓ |
+
+### ⑦-E 残余问题（不阻塞 → 建议合并前顺手修，或 Lead 明确接受）
+
+**P2-1（建议最强）身份校验的拒绝路径零测试**：`persistent_id.rs:812-879` 的 kind/结构 hash/种群大小/位置/尺寸/唯一最近 六项校验，没有任何测试断言过 `unverified` 非空（测试只断言 `missing+unverified` 之和与错误文案）。破坏性 D4 证明：整段校验删掉，criterion 5/5 仍绿。若未来重构误删，B1 的“身份层”会静默退化而不被门禁发现。
+ → 建议加一个测试：非重叠双孔 + 特征改名造成秩交换（我探针的 fixture：old `[x=10 tag a, x=80 tag b]` → new `[x=10 tag b, x=28 tag a]`），断言 `unverified` 非空且 reason 含 "unique nearest candidate"；或给 `verify_anchor` 写单元测试。
+
+**P2-2 过度拒绝 / 绝对化措辞**：
+- `persistent_id.rs:118-120` 注释“a legitimately re-bound same-cardinality rebuild stays far below it”与实测不符：板 L 100→200、孔固定 x=90 时 PersistentId 完全不变，但 rebind 被 `Δ=0.45 > 0.2` 拒绝（合法参数变化被当别名）。同理 `REBIND_SIZE_RATIO_MAX=4`（:122-126）会拒绝 >4× 的合法尺寸变化。
+- `REPORT.md:119` “**不再存在** ‘100% 存活却错绑’的路径”过于绝对：同种群、新实体落在旧锚点 0.2 内且为唯一最近候选时仍会按“特征移动”接受（探针 A：1 孔 x=10→x=30 返回 Ok）——这在“同一孔位置参数变化”语义下正确，但无法区分“删除+新增”；应写成“种群变化/秩交换/位移>0.2 均拒绝；同种群近邻替换按特征移动接受（几何签名固有限制）”。
+- 建议把“合法非比例 resize 会被拒（需重新选择）”写进 REPORT §5 的 not_covered/风险，并补一个“正确 id 但 Δ>0.2 → Err”的测试钉住该语义（当前无测试覆盖，属有意行为但未固化）。
+
+**P2-3 证据串未清干净**：`raw/red_gate_s_face_semantics.py:92` / 同名 `.json:14` / `raw/run_wp_i1_draft_cases.py:17` 仍写 “master (20354e0)” 构建，与 `proven_red.json` 的 red 树 `cd3e41b` 冲突；`proven_red.json:27` 的“已统一删除或改写”与事实不符。建议重生成/改正这两条字符串（二进制 sha 已是权威，测量我已复现）。
+
+**P3（可后补）**：
+1. `PERSISTENT_ID_VERSION` 仍=1（`persistent_id.rs:98`），但 id 定义已改（`fingerprint_id` 加 group_size，`:1322`）；模块文档 `:81-83` 要求“签名定义变必须 bump”。旧格式 id 现在只会 missing（不会 alias），语义可接受，但版本纪律应执行或在报告中说明。
+2. `BoundSelection` 的 `persistent_ids` 与 `anchors` 均为 pub 且 `rebind_report` 用 `zip`（`:994-1004`）：外部手构一个 anchors 比 ids 短的结构会静默截断、`rebind` 返回 Ok 且少解析——建议 `assert_eq!(len)` 或封装字段。
+3. `rematch` 的 matched 现在是“名字存活”，不再等于“身份已验证”（秩交换时可能 matched 但 rebind unverified）；REPORT 已大体区分，建议在 `RematchReport`/文档一句话写明“matched ≠ identity-verified”。
+4. 全语料 55.21% 下降归因于“此前静默 alias 现计丢失”是合理但未逐模型证明的解释；`REPORT.md:53` 已用“预期效果”措辞，可保留。
+
+### ⑦-F 未验证（续）
+
+1. (d) 产品级 LIE 行为已用同 sha 二进制独立复现（6/21、8/21 均复现）；但二进制对应的源码树 sha 仍只能依赖作者自述（`proven_red` 已写明 cd3e41b，我无法从 exe 反证；exe 仍在且 sha 未变）。
+2. OCCT 通道、非均匀缩放、82 件 world2 语料仍与第一轮相同未测（REPORT §5 已披露，属 not_covered）。
+3. 大模型 build/rematch 性能仍未压测（`rematch` 已改 O(1) 查表，方向正确；`build` 的 structural_groups 成本未计时）。
+4. P2-1/P2-2 的行为证据来自我在仓库外运行的临时探针（已删除）；仓库内目前没有对应测试（这正是 P2-1/P2-2 的建议）。
+
