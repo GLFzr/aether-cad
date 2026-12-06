@@ -40,8 +40,8 @@
 <!-- AUTO:test-counts -->
 **测试数量（自动生成，禁止手改；单一数据源 `docs/evidence/docs_gate/test_counts.json`，由 Lead 每波门禁更新）**
 
-- 默认构建 **362** / OCCT 构建 **277**
-- 来源：`cargo test --workspace -- --list @ 851f8ee (Lead-measured, W3)`；更新于 `2026-12-06T04:00:51+08:00`
+- 默认构建 **568** / OCCT 构建 **327**
+- 来源：`WP-K5 follow-up measured --list @ 573653f (Lead-accepted); default=product OCCT 568, occt crate suite 327, analytic(no-default-features) 564`；更新于 `2026-12-06T13:55:45+08:00`
 - 说明：Lead 每波门禁后用 cargo test -- --list 实测覆盖本文件（单一数据源）；docs_gate 只读本文件，不再自带任何测试数。
 <!-- /AUTO:test-counts -->
 

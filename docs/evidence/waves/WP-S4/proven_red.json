@@ -1,0 +1,177 @@
+{
+  "wp": "WP-S4",
+  "defect": "S09/A03 - a fillet/chamfer result was never measured against the request at the evaluator layer (the only invariants lived in the OCCT-only module): an infeasible radius silently produced a broken body (R40 plate -52.2 %, R20 cube -88 %), a self-healed radius was reported as success (R6 -> R0.49), and a 2 mm chamfer on the audited bracket ADDED +46.28 mm^3 instead of removing ~220 mm^3.",
+  "register": [
+    "docs/evidence/plan_audit/register.json#S09",
+    "docs/evidence/plan_audit/register.json#A03",
+    "docs/evidence/plan_audit/register.json#F07"
+  ],
+  "baseline_commit": "92af7b5b0add84269c9bec23d3a12bd7353e6ac6",
+  "baseline_commit_short": "92af7b5",
+  "baseline_subject": "docs(evidence): W2b gate run green (clippy/docs-gate/default+occt tests all 0, test names missing 0, +89/+54 new) = master at task start",
+  "fix_commit": "3b5ac70b26087a78ad18d724dae1a8a7b800fc6e",
+  "fix_commit_short": "3b5ac70",
+  "review_round2_old_check_commit": "077d870 (task/WP-S4 tip judged NOT trustworthy by the independent review: bbox-min-span false kills, chained-tag false kill, concave F07 extension)",
+  "final_merge_commit": "7401e33 (merge master 20354e0; earlier merges d824594, cd6b88f)",
+  "master_at_final_merge": "20354e0ef30609f5f9c14ff29ff4d8f957bed897",
+  "branch": "task/WP-S4",
+  "reproduction_state": "Product code at baseline_commit was NOT modified; only the new test file was present in a detached worktree (.worktrees/WP-S4-red, since removed). The review-round-2 red was produced by adding only the three regression tests to the then-committed tree 077d870 (old invariant implementation) and running them; no product code was changed for that run.",
+  "environment": {
+    "cwd": "G:/newcad/.worktrees/WP-S4",
+    "cargo_target_dir": "G:/newcad/target/wt/WP-S4",
+    "command_prefix": "export PATH=\"/c/Users/zsfzr/.cargo/bin:$PATH\"; export TMP='G:\\newcad\\target\\tmp'; export TEMP=\"$TMP\"; export CARGO_TARGET_DIR=G:/newcad/target/wt/WP-S4; export OCCT_ROOT='G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_msvc_MD'"
+  },
+  "proven_red": {
+    "original_behaviour": {
+      "command": "cd <baseline worktree> && cargo test -j 1 -p aether-lang --test wp_s4_invariants -- --nocapture",
+      "exit_code": 101,
+      "summary": "test result: FAILED. 0 passed; 2 failed.",
+      "raw_log": "docs/evidence/waves/WP-S4/raw/proven_red_runtime.txt",
+      "cases": [
+        {
+          "case": "R40_fillet_is_error_not_silent_shrink",
+          "before": {
+            "status": "FAILED",
+            "http": 200,
+            "evaluation": "Ok with 2 snapshots",
+            "final_volume_mm3": 191313.3772625807,
+            "delta_mm3": -208686.6227374193,
+            "fraction_of_plate_volume": -0.521716,
+            "requested_radius_mm": 40.0,
+            "healing_warning": null,
+            "assertion": "fillet(radius = 40mm) on a 50 mm-thick plate must be an explicit error, but the evaluation reported success"
+          },
+          "after": {
+            "status": "PASSED",
+            "error_text": "fillet: requested 40.000 mm cannot be built on this selection: on planar face #<id> the two selected straight edges #<a> and #<b> are parallel and their tangent lines are only 50.000 mm apart in the face plane, while the two tangent contacts need 80.000 mm between them ... (WP-S4 geometric invariant, register S09). Round-4 final design: the narrowed straight-edge contact gate is a hard Err again and the same cut-through body is independently refused by the structural extreme-face evidence (result bbox loses 6.213 mm on the y axis although the plate has planar faces at y = 0 and y = 80); the global volume band is no longer the gate for this case (its 12-edge selection has contact overlap, so the report says band:not_applicable), and the earlier 0.9x/0.8x global-floor claims are superseded (see REPORT §4.1)"
+          }
+        },
+        {
+          "case": "chamfer_volume_change_sign_is_correct",
+          "before": {
+            "status": "FAILED",
+            "http": 200,
+            "evaluation": "Ok with 6 snapshots",
+            "final_volume_mm3": 699115.2333269655,
+            "before_volume_mm3": 699106.199012,
+            "delta_mm3": 9.034315,
+            "assertion": "a chamfer that adds material (A03) must be an explicit error, but the evaluation reported success"
+          },
+          "after": {
+            "status": "PASSED",
+            "error_text": "chamfer: a chamfer of convex edges may only remove material, but the result gained 9.034315 mm^3 ... (WP-S4 geometric invariant, register A03)"
+          }
+        }
+      ],
+      "s02_bracket_baseline": {
+        "source": "docs/evidence/gate_s/report_baseline_v2.json (case C-AUDIT-A03-chamfer-upper-bound, tested_source_commit 78b17e3)",
+        "observed_volume_after_mm3": 545193.632902112,
+        "upper_bound_mm3": 545147.3502999657,
+        "delta_mm3": 46.282602,
+        "verdict": "lie",
+        "note": "Corrected evidence reference (the previous raw/baseline_s02_chamfer_plus46.txt was a WP-I10 sweep log, not this measurement)."
+      }
+    },
+    "f07_guard_compile_red": {
+      "command": "cargo test -j 1 -p aether-lang --test wp_s4_invariants (full new test file on the baseline tree)",
+      "exit_code": 101,
+      "summary": "error[E0432]: unresolved import `aether_lang::evaluator::verify_bevel_result` - the invariant layer did not exist at baseline.",
+      "raw_log": "docs/evidence/waves/WP-S4/raw/proven_red_concave_compile_error.txt"
+    },
+    "review_round2_regressions": {
+      "old_check_commit": "077d870",
+      "note": "The three independent-review regressions were added as tests to the then-committed tree (old invariant: direction-agnostic bbox-min-span bound + all-tagged radius comparison) and observed red with exactly the review's failure modes.",
+      "default_command": "cargo test -j 1 -p aether-lang --test wp_s4_invariants",
+      "default_raw_log": "docs/evidence/waves/WP-S4/raw/review2_regressions_red_default.txt",
+      "occt_command": "cargo test -j 1 -p aether-lang --features occt --test wp_s4_invariants",
+      "occt_raw_log": "docs/evidence/waves/WP-S4/raw/review2_regressions_red_occt.txt",
+      "cases": [
+        {
+          "case": "legit_vertical_edge_fillet_not_rejected",
+          "scenario": "box(400x300x20) |> fillet(edges(convex && parallel(+Z)), 12mm) - legal; analytic kernel dV=-3374.1298807305284 with blend radii [12,12,12,12], OCCT kernel dV=-2472.213157661259",
+          "old": "FAILED: fillet: requested fillet 12.000 mm cannot be built ... face 3 is only 20.000 mm across and carries 2 selected edge(s) ... needs 24.000 mm (the 20 mm plate thickness, parallel to the edge, was read as the limiting span)",
+          "new": "PASSED: Ok; 4 measured blend radii all 12; volume bounds enforced"
+        },
+        {
+          "case": "chained_fillet_different_radii_ok",
+          "scenario": "box(100x80x50) |> fillet(top edges, 6mm) |> fillet(bottom edges, 2mm) - the most common multi-radius program",
+          "old": "FAILED: fillet: the result's blend radius is 6.000000000 mm, but the requested radius is 2.000000000 mm (300.0000% of the request) - the second call re-judged the first call's 6 mm blend because both default to tag \"fillet\"",
+          "new": "PASSED: Ok; per-step reports measure {6} for step 1 and the newly added {2} for step 2"
+        },
+        {
+          "case": "concave_fillet_on_L_shape_occt_ok",
+          "scenario": "10 mm thick L-shape (100x20x10 + 20x100x10) |> fillet(edges(concave && parallel(+Z)), 6mm) - legal concave rolling-ball fillet, gain = 10*36*(1-pi/4) = +77.256661",
+          "old": "FAILED: fillet: requested fillet 6.000 mm cannot be built ... face 5 is only 10.000 mm across and carries 3 selected edge(s) ... needs 12.000 mm (the convex fit bound was applied to a concave selection, F07 extension)",
+          "new": "PASSED: Ok; gain = +77.256661 (analytic formula, 1e-6 relative)"
+        }
+      ]
+    },
+    "d024_degraded_success": {
+      "case": "degraded_success_skips_magnitude_bound_but_keeps_sign",
+      "note": "A kernel-reported partial/degraded success (contract D17/D-024) must not be rejected by the closed-form magnitude bound; the direction check stays. Tests both directions: full-application claim with a tiny removal -> Err; degraded claim -> Ok with volume_check_disabled_reason citing D17/D-024; degraded result that added material -> Err."
+    }
+  },
+  "existing_tests": {
+    "note": "Two existing tests pinned the audited defect as a product capability (a self-healed fillet reported as success + warning). Their expectations were updated to the WP-S4 semantics under Lead decision D-027; no test was deleted, skipped or loosened. See docs/evidence/gate_s/case_change_records/WP-S4.json and docs/evidence/baseline_changes/ledger.jsonl.",
+    "cases": [
+      {
+        "test": "crates/aether-app/tests/golden_cad_benchmarks.rs::gold_04_ai_spatial_mistake_and_self_healing_loop",
+        "before": "apply_code_patch(R20 on 100x80x8) succeeded with healing_warning; audit reported WARN_FILLET_DEGRADED; loop applied 1 patch.",
+        "after": "apply_code_patch is an explicit JSON-RPC error (measured/fit mismatch); no degraded snapshot; the loop is still called on a clean workspace and reports 0 patches (the in-test '1 patch' assertion moved to the mcp test's synthetic feasible warning)."
+      },
+      {
+        "test": "crates/aether-mcp/src/server.rs::test_ai_mistake_noop_boolean_and_auto_heal",
+        "before": "apply_code_patch(R12 on 100x80x6) succeeded and wrote healing_warning into snapshots[1]; loop applied 1 patch.",
+        "after": "apply_code_patch is an explicit JSON-RPC error; the loop mechanism is covered with a synthetic feasible healing warning (12 -> 2.0), still applies exactly 1 patch, asserts patched_source now contains radius = 2.000mm, and clears the warning after re-evaluation."
+      }
+    ]
+  },
+  "after_fix": {
+    "new_tests": [
+      "crates/aether-lang/tests/wp_s4_invariants.rs::R40_fillet_is_error_not_silent_shrink",
+      "crates/aether-lang/tests/wp_s4_invariants.rs::chamfer_volume_change_sign_is_correct",
+      "crates/aether-lang/tests/wp_s4_invariants.rs::invariant_does_not_kill_concave_fillet",
+      "crates/aether-lang/tests/wp_s4_invariants.rs::legit_vertical_edge_fillet_not_rejected",
+      "crates/aether-lang/tests/wp_s4_invariants.rs::chained_fillet_different_radii_ok",
+      "crates/aether-lang/tests/wp_s4_invariants.rs::degraded_success_skips_magnitude_bound_but_keeps_sign",
+      "crates/aether-lang/tests/wp_s4_invariants.rs::invariant_does_not_kill_concave_fillet_occt_end_to_end (cfg(feature = \"occt\"))",
+      "crates/aether-lang/tests/wp_s4_invariants.rs::concave_fillet_on_L_shape_occt_ok (cfg(feature = \"occt\"))"
+    ],
+    "wp_s4_default": {
+      "command": "cargo test -j 1 -p aether-lang --test wp_s4_invariants",
+      "result": "6 passed; 0 failed",
+      "raw_log": "docs/evidence/waves/WP-S4/raw/after_fix_wp_s4_default.txt"
+    },
+    "wp_s4_occt": {
+      "command": "cargo test -j 1 -p aether-lang --features occt --test wp_s4_invariants",
+      "result": "8 passed; 0 failed",
+      "raw_log": "docs/evidence/waves/WP-S4/raw/occt_invariants.txt"
+    },
+    "suite_default": {
+      "command": "cargo test -j 1 -p aether-kernel -p aether-lang",
+      "result": "33 test targets, 0 failed (final merged tree)",
+      "raw_log": "docs/evidence/waves/WP-S4/raw/after_fix_kernel_lang.txt"
+    },
+    "suite_workspace": {
+      "command": "cargo test -j 1 --workspace --no-fail-fast",
+      "result": "84 test targets, 0 failed (final merged tree)",
+      "raw_log": "docs/evidence/waves/WP-S4/raw/after_fix_workspace_default.txt"
+    },
+    "suite_occt": {
+      "command": "cargo test -j 1 -p aether-app -p aether-kernel -p aether-kernel-occt --features occt --no-fail-fast -- --test-threads=1",
+      "result": "57 test targets, 0 failed (final merged tree, serial test threads)",
+      "raw_log": "docs/evidence/waves/WP-S4/raw/after_fix_occt_gate_serial.txt",
+      "exact_gate_command_note": "The Lead gate command without --test-threads crashed 3x in the aether-kernel auto_kernel test binary with STATUS_HEAP_CORRUPTION (0xc0000374) - a pre-existing OCCT/cadrum threaded-test flake documented in WP-S2 REPORT §5-4, not caused by this WP: the same binary passes 15/15 standalone (raw/occt_auto_kernel_standalone_green.txt) and the full command passes with --test-threads=1. Flake log: raw/after_fix_occt_gate_exact_flake.txt"
+    },
+    "fmt": {
+      "command": "cargo fmt --all -- --check",
+      "result": "rc=0",
+      "raw_log": "docs/evidence/waves/WP-S4/raw/fmt_check.txt"
+    },
+    "clippy": {
+      "command": "cargo clippy -j 1 --workspace --all-targets -- -D warnings",
+      "result": "rc=0 on the final merged tree",
+      "raw_log": "docs/evidence/waves/WP-S4/raw/clippy_workspace.txt"
+    }
+  }
+}

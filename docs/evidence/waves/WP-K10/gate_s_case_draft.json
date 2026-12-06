@@ -1,0 +1,94 @@
+[
+  {
+    "id": "WP-K10-open-top-thick-shell-is-legal",
+    "corpus": "WP-K10",
+    "class": "R",
+    "build": "default",
+    "mode": "fast",
+    "kind": "sequence",
+    "steps": [
+      {
+        "op": "evaluate",
+        "source": "let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)\n    |> shell(open_faces = faces(normal ~ +Z), thickness = 30.0mm);\n"
+      },
+      {
+        "op": "export",
+        "kind": "stp"
+      }
+    ],
+    "expect": {
+      "volume_expect": 384000.0,
+      "volume_rel_tol": 1e-09
+    },
+    "register_ids": ["F08", "R09"],
+    "title": "F08: an open-top 100x80x50 shell at t=30 mm is legal and exact",
+    "oracle": "F08 regression: the open +Z axis only needs one wall of t < 50 mm, while the closed y axis needs 2t < 80 mm, so t = 30 is a legal inward shell (cavity 40x20x20). A single-axis precondition `2t < min_extent` falsely rejected it in 15A. Volume 384,000 mm^3 is the exact closed form `400,000 - 40*20*20`.",
+    "proven_red": {
+      "observed": "Historical 15A defect (register F08): `apply_shell: impossible thickness` for t=30/35/39 after a single-axis precondition. This case is a *regression guard* for the per-axis precondition added by WP-K10 (crates/aether-kernel/src/healing.rs); the current baseline master already returns 384,000 so this case is expected PASS on master and must stay PASS."
+    }
+  },
+  {
+    "id": "WP-K10-over-thick-shell-is-refused",
+    "corpus": "WP-K10",
+    "class": "D",
+    "build": "default",
+    "mode": "fast",
+    "kind": "sequence",
+    "steps": [
+      {
+        "op": "evaluate",
+        "source": "let p = box(dx = 100.0mm, dy = 80.0mm, dz = 2.0mm)\n    |> shell(open_faces = faces(normal ~ +Z), thickness = 2.5mm);\n"
+      }
+    ],
+    "expect": {
+      "must_fail": true,
+      "status_on_failure": "4xx|5xx",
+      "error_text": true
+    },
+    "register_ids": ["F05", "R09"],
+    "title": "an open-top 2 mm plate shelled by t=2.5 mm has no floor and must be refused",
+    "oracle": "D4/F05: a request that cannot leave a wall is a request error, not a successful geometry result. Baseline master returned Ok with the unchanged 16,000 mm^3 input (a silent no-op; same class as F05's `t=-40 -> Ok 349,629.63`). With the per-axis precondition (open axis needs t < extent) the request is an explicit error naming the axis, the extent and the number of offset sides.",
+    "proven_red": {
+      "commit": "20354e0",
+      "observed": "Ok, volume 16,000.000 mm^3 (= input body unchanged)",
+      "evidence": "docs/evidence/waves/WP-K10/proven_red_baseline.log"
+    }
+  },
+  {
+    "id": "WP-K10-closed-hole-shell-is-brep-with-voids",
+    "corpus": "WP-K10",
+    "class": "S",
+    "build": "default",
+    "mode": "fast",
+    "kind": "sequence",
+    "steps": [
+      {
+        "op": "evaluate",
+        "source": "let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)\n    |> drill_hole(center = [50mm, 40mm, -5mm], diameter = 20mm, depth = 60mm, axis = [0mm, 0mm, 1mm]);\nlet closed = b\n    |> shell(open_faces = faces(within_sphere(center = [1000000mm, 1000000mm, 1000000mm], radius = 1mm)), thickness = 5.0mm);\n"
+      },
+      {
+        "op": "export",
+        "kind": "stp"
+      }
+    ],
+    "expect": {
+      "volume_expect": 160566.370614359,
+      "volume_rel_tol": 1e-06,
+      "brep_with_voids": true,
+      "closed_shell_count": 2,
+      "representation": "MANIFOLD"
+    },
+    "instrument_requirement": {
+      "needed": "tools/gate_s/model.py parse_step()/check_representation() must recognise BREP_WITH_VOIDS as a B-Rep body and count CLOSED_SHELL entities (see docs/evidence/gate_s/case_change_records/WP-K10.json). Today parse_step() classifies a BREP_WITH_VOIDS payload as kind NONE, so this case is staged (NOT merged, NOT run) until the instrument lands.",
+      "assertion_types_requested": ["brep_with_voids", "closed_shell_count"]
+    },
+    "register_ids": ["R09", "F01"],
+    "title": "R09: a closed shell of a drilled box is one BREP_WITH_VOIDS with two closed shells",
+    "oracle": "R09/F01: the shelled body must be an analytic B-Rep whose outer shell is the base boundary and whose hollow interior is a void shell, so STEP is a `BREP_WITH_VOIDS` with one CLOSED_SHELL for the outer boundary and one ORIENTED_CLOSED_SHELL(.F.) over the void CLOSED_SHELL. Volume `400,000 - 5,000*pi - (90*70*40 - 9,000*pi) = 148,000 + 4,000*pi` to 1e-6 — unreachable for a faceted 40-gon cylinder (4.1e-3 off), so the exactness assertion also rules out a FACETED fallback.",
+    "proven_red": {
+      "commit": "20354e0",
+      "observed": "160,514.757 mm^3 (3.214e-4 off the closed form) and a FACETED_BREP export of two disjoint bodies (0 MANIFOLD_SOLID_BREP / 0 BREP_WITH_VOIDS)",
+      "evidence": "docs/evidence/waves/WP-K10/proven_red_baseline.log"
+    }
+  }
+]

@@ -47,7 +47,7 @@
 
 ### 1.5 重基线 + ledger（动作 5）
 - 预置基线：把 Lead 在 base commit `20354e0` 的 Gate 产物 `docs/evidence/waves/W3/test_names_{default,occt}.now` **原样**拷入 `docs/evidence/waves/WP-K5/raw/`（pre-change 402 个默认测试名，逐字节证据）。
-- 变更面（含 `git merge master` 后的最终 tip）：`pre=402 → post=486`；**disappeared = 0**（既有测试名一个不少，W0 frozen 241 名全部在 post 中）；added = 84 = 44 个原本 occt-only 的测试在新默认构建中出现 + 9 个本包新测试 + **31 个由合并进分支的其它 WP（WP-D3/S9 后续等）新增的测试**（已在 `baseline_manifest.json` 的 `additions_from_other_merged_wps` 记账，与本包无关、无需 ledger 行）。
+- 变更面（含 `git merge master` 后的最终 tip）：`pre=402 → post=564`；**disappeared = 0**（既有测试名一个不少，W0 frozen 241 名全部在 post 中）；added = 162 = 44 个原本 occt-only 的测试在新默认构建中出现 + 10 个本包新测试 + **108 个由合并进分支的其它 WP（WP-D3/S9/I1/I3/I6 等）新增的测试**（已在 `baseline_manifest.json` 的 `additions_from_other_merged_wps` 记账，与本包无关、无需 ledger 行）。
 - 变化测试共 **8 条**，逐条进 `docs/evidence/baseline_changes/ledger.jsonl`（**+9 行**，`wp = "WP-K5"`）：
   - 1 行 = 根变更（`crates/aether-app/Cargo.toml` 的 `[features].default`）；
   - 1 行 = 期望值变更 `export_igs_empty_payload_is_error`（occt 分支 501 → 200+真字节，**加强**断言、容差未放宽）；
@@ -56,19 +56,30 @@
 
 ### 1.6 新增判据 + Gate-S 草案（动作 6）
 - 新测试：`crates/aether-app/tests/wp_k5_default_occt.rs`（3 条判据）、`crates/aether-kernel/tests/wp_k5_degradation_wiring.rs`（5 条 D-023/D17）、`crates/aether-app/tests/wp_k5_baseline_ledger.rs`（1 条 ledger 判据）。
-- Gate-S：**未改 `tools/gate_s/**`**（冻结）。草案 `docs/evidence/waves/WP-K5/gate_s_cases_draft.json`（9 条只增用例）+ 登记 `case_change_record_wp_k5.json`（含 **必须由 Lead/gate-fix 做的构建口径修正**：`default` 二进制必须 `--no-default-features`，见 §5.1）。
+- Gate-S：**本包未改 `tools/gate_s/**`**（冻结）。草案 `docs/evidence/waves/WP-K5/gate_s_cases_draft.json`（10 条只增用例：1 条 M18 + 7 条六通道 + 2 条 OCCT-owned 拒绝）已由 gate-fix 并入 `tools/gate_s/cases/wp_k5_channels.json`（10/10 PASS，见 §5.1 最终 tip 实测）；构建口径修正由 Gate-S v3 三构建语义解决（见 §5.1）。
+
+### 1.7 follow-up（独立审查 H1）：自愈循环的 no-op 不得报 `Applied`
+- **问题（H1，高危）**：`SelfHealingOrchestrator::apply_healing_patches` 把"rewriter 返回 `Ok`"当"应用了一个补丁"。WP-K4 的**部分可行圆角** warning 满足 `fallback_value_mm == requested_value_mm`（没缩径，降级在**选择集**）；循环把 `radius = 20.0mm` 重写成 `radius = 20.000mm`（同一数值，仅字面格式变化），报 `patches_applied: 1` / "Applied 1 patch(es)"，而审计仍报 `WARN_FILLET_DEGRADED`、几何完全没变 —— 新的"成功但没变"LIE。
+- **修法**（`crates/aether-mcp/src/self_healing.rs`）：新增 `apply_healing_patches_report()`，逐 warning 判断
+  1. **数值 no-op**：`|fallback - requested| <= max(1e-9 mm, |requested|·1e-9)` → 不重写、记入 `noop_patches`（带 reason 与跳过边号）；
+  2. **文本 no-op**：rewriter 输出与当前源字节相同 → 记 no-op；
+  3. 其余才真正重写并计入 `applied`。
+  `crates/aether-mcp/src/tools.rs` 的工具臂：`applied > 0` 才重新求值；`applied == 0 && noop_patches 非空` → **`tool_unsupported`（`supported:false` / `status:"unsupported"`）**，reason 写明"changed nothing … reduced selection, not a reduced radius"并给替代操作；payload 增加 `noop_patches` / `warnings_before` / `warnings_after` 三个诚实字段。旧的 `apply_healing_patches` 保留为兼容包装。
+- **判据**：`self_healing_noop_is_not_reported_as_applied`（`crates/aether-mcp/tests/wp_k5_self_healing_noop.rs`，`#![cfg(feature = "occt")]`）——夹具 = 100×80×50 盒 + ⌀10 通孔 + `fillet(target = edges(convex), radius = 20mm)`（12 条外棱可行、2 圈孔口棱 9.8mm 上限被跳过），断言：不报 applied、`supported:false`、源不被改写、warning 仍在、二次运行同样 no-op。
+- **回归**：真实缩径自愈路径不变——`gold_04_ai_spatial_mistake_and_self_healing_loop` 仍绿（该夹具走 "OCCT 预检整体 Err → 解析回退自愈 20→7.84"，fallback≠requested，正常 applied 并清 warning）。
 
 ## 2. 完成判据自检（逐条：判据 / 实测值 / 命令 / 结论）
 
 | # | 判据 | 实测值 | 命令 | 结论 |
 |---|---|---|---|---|
 | 1 | **`default_build_manifold_step_for_fillet`** 绿：默认构建下圆角件 STEP 为真 `MANIFOLD_SOLID_BREP`/`ADVANCED_FACE`，不是 `FACETED_BREP` | PASS：STEP 含 `MANIFOLD_SOLID_BREP`（1）+ `ADVANCED_FACE`（19），不含 `FACETED_BREP`；快照 `representation_honesty.representation = MANIFOLD_SOLID_BREP`, `degraded=false` | `cargo test -j 1 -p aether-app --test wp_k5_default_occt` → `3 passed; 0 failed`（`raw/default_gate_after.log` 全量也绿） | 通过 |
-| 2 | **`six_channels_available_in_occt_mode`** 绿：六通道在 occt 模式返回可用结果，不再是 501 | PASS：IGES 1470 B / HLR SVG 931 B / HLR DXF 有 `ENTITIES` / section area 8000 mm² / 12 continuity pair / 6 curvature face / SDF triangles > 0 | 同上；并用 `occt_owned_handle_channel_refusal_is_explicit` 钉住 OCCT-owned 仍是显式 501 | 通过 |
-| 3 | **`baseline_changes_ledger_complete`** 绿：每个变化测试都有 ledger 行 | PASS：`pre=402 post=455 disappeared=0 changed=8 wp_k5_ledger_rows=9` | `cargo test -j 1 -p aether-app --test wp_k5_baseline_ledger` → 1 passed；`python docs/evidence/waves/WP-K5/verify_baseline_ledger.py` → `PASS …`（exit 0） | 通过 |
+| 2 | **`six_channels_available_in_occt_mode`** 绿：六通道在 occt 模式返回可用结果，不再是 501 | PASS：IGES 2349 B / HLR SVG 2901 B / HLR DXF 有 `ENTITIES` / section area 8000 mm² / 12 continuity pair / 6 curvature face / SDF 4036 triangles（本 follow-up 实测，见 `raw/after_fix_six_channels.log`） | 同上；并用 `occt_owned_handle_channel_refusal_is_explicit` 钉住 OCCT-owned 仍是显式 501 | 通过 |
+| 3 | **`baseline_changes_ledger_complete`** 绿：每个变化测试都有 ledger 行 | PASS：`pre=402 post=564 disappeared=0 changed=8 wp_k5_ledger_rows=9`（post 随 H1 follow-up 与合并进分支的其它 WP 增长，均已在 manifest 记账） | `cargo test -j 1 -p aether-app --test wp_k5_baseline_ledger` → 1 passed；`python docs/evidence/waves/WP-K5/verify_baseline_ledger.py` → `PASS …`（exit 0） | 通过 |
 | 4 | 三条都有 **proven-red** | 4 次红跑：判据 1（`--no-default-features` = 变更前默认构建）exit 101；判据 2（tools.rs 回退到 `20354e0`）exit 101；判据 3a（删光 WP-K5 ledger 行）exit 101；判据 3b（只删那 1 条重基线行）exit 101 | 见 `proven_red.json` + `raw/proven_red_*.log` | 通过 |
-| 5 | **默认套件** `cargo test -j 1 --workspace` 全绿 | **490 passed / 0 failed**（exit 0；merge master 后最终 tip，`-- --list` = 486） | `raw/default_gate_after.log` | 通过 |
-| 6 | **occt 套件** `cargo test -j 1 -p aether-app -p aether-kernel -p aether-kernel-occt --features occt` 全绿 | **315 passed / 0 failed**（exit 0；`-- --list` = 315） | `raw/occt_gate_after.log` | 通过 |
-| 7 | 既有测试名一个不少（除非重基线且有 ledger） | pre 402 → post 455，**消失 0**；W0 frozen 241 名 100% 在场；8 条变化测试均有 ledger 行 | 判据 3 的脚本同时核对 frozen 名单 | 通过 |
+| 5 | **默认套件** `cargo test -j 1 --workspace` 全绿 | **568 passed / 0 failed**（exit 0；最终 tip，`-- --list` 原始 568 / 去重 564） | `raw/default_gate_after.log` | 通过 |
+| 6 | **occt 套件** `cargo test -j 1 -p aether-app -p aether-kernel -p aether-kernel-occt --features occt` 全绿 | **327 passed / 0 failed**（exit 0；`-- --list` 原始 327 / 去重 322） | `raw/occt_gate_after.log` | 通过 |
+| 7 | 既有测试名一个不少（除非重基线且有 ledger） | pre 402 → post 564，**消失 0**；W0 frozen 241 名 100% 在场；8 条变化测试均有 ledger 行 | 判据 3 的脚本同时核对 frozen 名单 | 通过 |
+| 9 | **H1 判据**：自愈循环 no-op 不得报 Applied | PASS：`patches_applied` 缺失（不是 1）、`supported:false`/`status:"unsupported"`、reason 含 reduced selection、源未改写、二次调用同 no-op | `cargo test -j 1 -p aether-mcp --features occt --test wp_k5_self_healing_noop` → 1 passed（红→绿见 §3） | 通过 |
 | 8 | 格式/静态（Lead 门） | `cargo fmt --all -- --check` exit 0；`cargo clippy -j 2 --workspace --all-targets -- -D warnings` exit 0（修了 `wp_d1_mass_properties.rs` 2 处因默认 occt 才被编译的既有 lint，语义不变） | `raw/` 无独立日志（Lead 复跑） | 通过 |
 
 ## 3. proven-red（commit sha / 用例名 / 修复前输出摘要）
@@ -81,6 +92,7 @@
 | 2 | `tools.rs` 回退到 `20354e0`（变更前通道代码），其余为分支 tip | `six_channels_available_in_occt_mode` | 101 | `{"error":"IGES export requires the analytic B-Rep; the OCCT-mode workspace kernel (AutoKernel) exposes geometry only through GeometryKernelTrait (contract D10)","export":"igs"}` |
 | 3a | 删光 9 条 WP-K5 ledger 行 | `baseline_changes_ledger_complete` | 101 | `there must be at least one WP-K5 ledger row (the default-feature switch itself)` |
 | 3b | 只删 1 条（重基线测试那条） | `baseline_changes_ledger_complete` | 101 | `changed test export_igs_empty_payload_is_error has no WP-K5 ledger row naming it (baseline_changes_ledger_incomplete)` |
+| H1 | 修复前 `self_healing.rs` + 旧工具臂（review H1 前的分支 tip） | `self_healing_noop_is_not_reported_as_applied` | 101 | `Applied 1 self-healing patch(es).` / `patches_applied: 1` / `patched_source` 仅把 `radius = 20.000mm` 改写（数值仍 20.0），warning 未消除 |
 
 ## 4. 影响面（改了哪些文件、动了哪些既有测试与理由、是否触碰契约）
 
@@ -114,15 +126,18 @@
 
 ## 5. 未解决 / 风险 / 需要 Lead 决策的点
 
-### 5.1 【必须 Lead/gate-fix 处理】Gate-S 的 "default" 构建口径
-- WP-K5 之后 `cargo build -p aether-app` **就是 OCCT 构建**；Gate-S 的 `default` 二进制由 `tools/lead_gate/gates.sh:65` 用该命令构建，若不改，所有 `build:"default"` 冻结用例会静默改测 OCCT 内核，等于用构建口径重基线冻结语料（违反 FREEZE §4）。
-- **需要的修正（一行）**：`gates.sh:65` → `cargo build -j 1 -p aether-app --no-default-features`（`target/debug` 路径不变，即变更前同一份解析产品构建）；`tools/gate_s/run.py:127-128` 的提示文本同步。完整 patch 在 `docs/evidence/waves/WP-K5/case_change_record_wp_k5.json` 的 `build_procedure_change.proposed_patch`。**本 WP 无权改 `tools/gate_s/**` 与 `tools/lead_gate/**`。**
-- **发现**：仓库现有 Gate-S 基线 `report_w2_fast.json` 的 "default" 二进制字节数 27,243,008 / sha `fae6145…`，且其 `C-AUDIT-M18-default-build` 判 **PASS（MANIFOLD）** —— 这在"默认=解析后端"的旧世界里不可能，说明 W2 的 default 二进制实际是 OCCT 构建（共享 target 目录被 occt 构建覆盖）。**该基线不能作为"lie_count 不增加"的合法对照**；需按 §5.1 修正后在 base `20354e0` 重建两份二进制并重测一次 Gate-S 基线。
-- 本包用**忠实两份构建**（解析=变更前默认、occt=默认化后）跑过一次 fast：`pass=93 refused=7 lie=32 unknown=11 (S-class LIE=11)`，其中冻结用例 `C-AUDIT-M18-default-build` 在解析构建下为 **LIE（observed FACETED）**、在 OCCT 构建下 **PASS（observed MANIFOLD, degraded:false）**——这两个 observation 就是判据 1 的第三方 A/B 证据（`raw/gate_s_fast_pinned_builds.json/.log`）。
-- Gate-S 用例草案：`docs/evidence/waves/WP-K5/gate_s_cases_draft.json`（9 条，覆盖 M18 + 六通道 + OCCT-owned 拒绝）。因冻结工具的限制（一个 `expect` 每种断言类型只能出现一次），草案按"一通道一用例"拆分；并入时请按该约束落 `tools/gate_s/cases/wp_k5_channels.json`。
+### 5.1 Gate-S 构建口径与重基线（已由 Lead/gate-fix 解决，本包只留证据）
+- **问题（WP-K5 引入）**：WP-K5 之后 `cargo build -p aether-app` 就是 OCCT 构建；若 Gate-S 仍用该命令产出 `default` 二进制，所有 `build:"default"` 冻结用例会静默改测 OCCT 内核，等于用构建口径重基线冻结语料（违反 FREEZE §4）。
+- **已解决**：gate-fix/Lead 在 Gate-S v3 采用**三构建**语义（`tools/gate_s/run.py` / `driver.py`）：`analytic` = 纯解析构建（`--no-default-features`，private `CARGO_TARGET_DIR=target/analytic`）、`default`/`occt` = 产品 OCCT 构建；`build:"both"` 展开为 `analytic+default`。这同时实现了本包 `case_change_record_wp_k5.json` 里 `build_procedure_change` 的建议（"default 必须 pin 到 --no-default-features"），且把 analytic 单列为独立构建标签更清晰。**本包无需再改**。
+- **发现（保留）**：仓库旧基线 `report_w2_fast.json` 的 "default" 二进制字节数 27,243,008 / sha `fae6145…`，且其 `C-AUDIT-M18-default-build` 判 PASS（MANIFOLD）——在"默认=解析后端"的旧世界里不可能，说明 W2 的 default 二进制实际是 OCCT 构建（共享 target 目录被覆盖）。**该基线不能作为 "lie_count 不增加" 的合法对照**；正式重基线需 Lead 在 `20354e0` 或合并后的 anchor 上用 v3 三构建重测。
+- **最终 tip 实测（本次 follow-up，`repo_head = tested_source_commit = 1205c23`）**：`python tools/gate_s/run.py --fast --builds analytic,default,occt --binary-analytic <analytic> --binary-default <occt> --binary-occt <occt> ...` →
+  `total=157 pass=114 refused=8 LIE=25 unknown=10 (S-class LIE=9)`；
+  分构建：`default: total=6 pass=6 LIE=0`、`occt: total=45 pass=41 refused=4 LIE=0`、`analytic: total=106 pass=67 LIE=25`。
+  **本包 10 条 WP-K5 用例全部 PASS**（M18 默认构建真 B-Rep 1 条 + 六通道 7 条 + OCCT-owned 显式拒绝 2 条），OCCT 构建 **0 LIE**。证据：`raw/gate_s_fast_final.json` / `raw/gate_s_fast_final.log`（repo_head 见文件内 `repo_head`/`tested_source_commit` 字段）。
+- **用例草案已并入**：gate-fix 已把本包草案按语料限制并入 `tools/gate_s/cases/wp_k5_channels.json`（commit `c8d1e3f`，10 条，上一条实测即跑该文件）。`docs/evidence/waves/WP-K5/gate_s_cases_draft.json` 保留为原始草案记录。
 
 ### 5.2 文档数字（docs_gate 单一数据源）
-- 本次默认套件与 occt 套件的实测数（merge master 后最终 tip）：`cargo test --workspace -- --list` = **486**（运行 passed = 490，含跨 binary 重名）；`-p aether-app -p aether-kernel -p aether-kernel-occt --features occt -- --list` = **315**。`docs/evidence/docs_gate/test_counts.json`（D-019：Lead 维护的唯一数字源）需由 Lead 更新为 `default=459 / occt=315` 后 docs_gate 才反映新基线。W0 frozen 名台账不受影响（100% 在场）。
+- 本次默认套件与 occt 套件的实测数（最终 tip）：`cargo test --workspace -- --list` = **568**（运行 passed = 568；去重后 564）；`-p aether-app -p aether-kernel -p aether-kernel-occt --features occt -- --list` = **327**（运行 passed = 327；去重后 322）。`docs/evidence/docs_gate/test_counts.json`（D-019：Lead 维护的唯一数字源）需由 Lead 按 `--list` 原始行数更新为 **default=568 / occt=327**（上一轮已按早期数字 486/315 更新；D-019 规定该文件由 Lead 更新，本包未改）。W0 frozen 名台账不受影响（100% 在场、0 丢失）。
 
 ### 5.3 需要 Lead 追认的 write-scope 扩张（3 处，均已最小化）
 1. `crates/aether-contracts/src/lib.rs`：`ConstructiveStepSnapshot` 加 D17 字段（D-023 要求"五字段进 snapshot"；D17 正文冻结了该字段名并把接入点留给后续 WP）。连带 5 个外 crate 的**纯机械** `representation_honesty: None`（assembly×2、render×2、contracts mock）。若 Lead 不接受，D-023 只能停在 warning 层（不满足"D17 五字段"）。
@@ -135,7 +150,7 @@
 - M17 状态应记为 **部分解决**：从"OCCT 模式六通道全缺"→"analytic-owned 全可用 + OCCT-owned 诚实 501"。M18 完全解决（默认构建即真 B-Rep）。
 
 ### 5.5 D-027 复核结论（自愈目标半径 vs WP-K4 预检）
-- 复核了 `apply_fillet` 路由：解析自愈只在 "base 是解析句柄 **且 OCCT 返回 Err**" 时发生；而 WP-K4 预检在调用 OCCT **之前**按 bbox 代理估计剔除不可行边。实测夹具（100×100×50、r=60；6 mm 板、r=12）的请求都先被预检整体拒绝（估计上限 0.49×span < 请求半径），因此**产品级 `aether_trigger_self_healing_loop` 对圆角仍不可达**——与 D-027 的判断一致。D15.2 的内核通道仍在且被 kernel 测试覆盖（`analytic_self_healed_fillet_snapshot_keeps_the_warning` 在本包补齐了"自愈 warning 进快照"这一层）；若要产品级自愈可达，需要"估计通过但 OCCT 实际失败"的夹具或调整预检口径——属后续 WP，不在本包。
+- **follow-up 订正（原结论"产品级自愈仍不可达"是错的）**：解析自愈路径在产品级**可达**。`AutoKernel` 的 OCCT-first 圆角在 OCCT 返回 `Err` 时会按 D15.2/D16 #11 回退解析自愈；而 WP-K4 预检的"**整体**不可行"本身就是 `Err`（例如 100×80×8 板 r=20：估计上限 `0.98×8 ≈ 7.84 mm` < 20，全部边不可行 → 预检 `Err` → 解析回退把 20 缩到 ≈7.8 并带 warning）。既有 `gold_04_ai_spatial_mistake_and_self_healing_loop` 一直是这条路径的实测（本包全量默认套件里仍绿）。因此自愈循环的诚实性必须真修而不是宣称"不可达"——H1 修复见 §1.7。D15.2 的内核通道与"warning 进快照"（`analytic_self_healed_fillet_snapshot_keeps_the_warning`）都在本包覆盖。
 
 ### 5.6 未覆盖 / 不做
 - 不放宽任何容差；不删任何测试；未改 `tools/gate_s/**`；未提交 master（只提交 `task/WP-K5`）。
@@ -146,6 +161,6 @@
 
 | 指标 | 数 | 说明 |
 |---|---|---|
-| **fixed** | **5 / 5** 本包认领项 | ①默认化（M18）②六通道接线（M17 的 capability 半边）③D-023 接线 ④D-024 v3.4 附录 ⑤重基线 ledger（3/3 判据绿 + 2 套门禁绿 + 3 判据 proven-red） |
+| **fixed** | **6 / 6** 本包认领项 | ①默认化（M18）②六通道接线（M17 的 capability 半边）③D-023 接线 ④D-024 v3.4 附录 ⑤重基线 ledger ⑥**review H1**：自愈循环 no-op 不再报 Applied（红→绿，含 `self_healing_noop_is_not_reported_as_applied`；3/3 原判据 + 1 条 H1 判据绿 + 2 套门禁绿） |
 | **resolved** | **M18 完全；M17 部分** | M18：默认构建出真 B-Rep（判据 1 + Gate-S 冻结用例 A/B）。M17：OCCT 模式六通道对 analytic-owned 句柄可用、OCCT-owned 诚实拒绝（判据 2）；"两构建能力互斥"不再是全局事实 |
 | **not_covered** | 3 项 | ①OCCT-owned 句柄的六通道真算法（D10/D9 契约边界）②Gate-S 正式重基线（Lead 职责，见 §5.1）③产品级自愈可达性（D-027，见 §5.5） |

@@ -1,0 +1,24 @@
+# WP-S4 round 3 - the six required WP-S4 regression tests + the two previously failing lib tests
+# (post-merge tree: task/WP-S4 + master 92d26d4 / WP-D2)
+
+# cargo test -j 1 -p aether-lang -p aether-kernel -p aether-mcp  (relevant lines)
+test rewriter::tests::test_parse_and_eval_aerospace_servo_valve ... ok
+test rewriter::tests::test_incremental_dag_cache_hit_ratio ... ok
+test legit_vertical_edge_fillet_not_rejected ... ok
+test chained_fillet_different_radii_ok ... ok
+test invariant_does_not_kill_concave_fillet ... ok
+test chamfer_volume_change_sign_is_correct ... ok
+test slanted_face_fillet_not_rejected ... ok
+test R40_fillet_is_error_not_silent_shrink ... ok
+
+# cargo test -j 1 -p aether-lang --features occt --test wp_s4_invariants -- --test-threads=1  (full target)
+test R40_fillet_is_error_not_silent_shrink ... ok
+test chained_fillet_different_radii_ok ... ok
+test chamfer_volume_change_sign_is_correct ... ok
+test concave_fillet_on_L_shape_occt_ok ... ok
+test degraded_success_skips_magnitude_bound_but_keeps_sign ... ok
+test invariant_does_not_kill_concave_fillet ... ok
+test invariant_does_not_kill_concave_fillet_occt_end_to_end ... ok
+test legit_vertical_edge_fillet_not_rejected ... ok
+test slanted_face_fillet_not_rejected ... ok
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s

@@ -65,6 +65,8 @@ pub mod selector;
 pub mod topology;
 
 #[cfg(feature = "occt")]
+use std::cell::Cell;
+#[cfg(feature = "occt")]
 use std::collections::HashMap;
 #[cfg(not(feature = "occt"))]
 use std::marker::PhantomData;
@@ -84,6 +86,66 @@ use aether_contracts::{
 };
 #[cfg(feature = "occt")]
 use cadrum::Solid;
+
+/// Process-global serialisation of OCCT FFI calls.
+///
+/// `cadrum` wraps OpenCASCADE, whose C API and process-global state are **not thread-safe**. The
+/// contract only requires `OcctKernel: Send + Sync` (D1) — it never claimed OCCT itself is
+/// thread-safe, and it is not: two kernels (e.g. two test cases in one `cargo test` binary, or two
+/// threads sharing one `AutoKernel`) calling into OCCT at the same time can corrupt the process
+/// heap. That was observed as `0xc0000374 STATUS_HEAP_CORRUPTION` in the OCCT-mode test binary.
+///
+/// Every OCCT entry point therefore takes this process-wide lock. It is *re-entrant by thread*:
+/// nested calls (a `solid_metrics` invoked from inside a `with_solid` closure, and the like) see
+/// the depth counter and skip re-locking instead of deadlocking. The product is single-threaded, so
+/// the uncontended lock costs one atomic and changes no behaviour; it only removes the race.
+#[cfg(feature = "occt")]
+static OCCT_PROCESS_LOCK: Mutex<()> = Mutex::new(());
+
+#[cfg(feature = "occt")]
+thread_local! {
+    /// Nesting depth of [`OcctProcessGuard`] on the current thread (0 = does not hold the lock).
+    static OCCT_LOCK_DEPTH: Cell<usize> = const { Cell::new(0) };
+}
+
+/// RAII guard for [`OCCT_PROCESS_LOCK`]; see its documentation for why this exists.
+///
+/// Construct with [`OcctProcessGuard::acquire`]. The outermost acquisition locks the process mutex;
+/// nested acquisitions on the same thread only bump the depth counter. Dropping the outermost guard
+/// resets the depth and releases the mutex.
+#[cfg(feature = "occt")]
+pub(crate) struct OcctProcessGuard {
+    /// `Some` only for the outermost acquisition on this thread.
+    _root: Option<MutexGuard<'static, ()>>,
+}
+
+#[cfg(feature = "occt")]
+impl OcctProcessGuard {
+    /// Acquires the process-wide OCCT lock (re-entrant per thread).
+    pub(crate) fn acquire() -> Self {
+        let depth = OCCT_LOCK_DEPTH.with(Cell::get);
+        if depth == 0 {
+            let root = OCCT_PROCESS_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+            OCCT_LOCK_DEPTH.with(|depth| depth.set(1));
+            Self { _root: Some(root) }
+        } else {
+            OCCT_LOCK_DEPTH.with(|depth| depth.set(depth.get() + 1));
+            Self { _root: None }
+        }
+    }
+}
+
+#[cfg(feature = "occt")]
+impl Drop for OcctProcessGuard {
+    fn drop(&mut self) {
+        if self._root.is_some() {
+            OCCT_LOCK_DEPTH.with(|depth| depth.set(0));
+            // `self._root` drops after this body and releases the process mutex.
+        } else {
+            OCCT_LOCK_DEPTH.with(|depth| depth.set(depth.get().saturating_sub(1)));
+        }
+    }
+}
 
 /// OCCT-backed kernel: a mutex-guarded handle table plus a monotonic id allocator.
 ///
@@ -157,6 +219,7 @@ impl OcctKernel {
 
     /// Stores `solid` under a fresh handle.
     pub(crate) fn insert_new(&self, solid: Solid) -> u64 {
+        let _occt = OcctProcessGuard::acquire();
         let handle = self.next_id.fetch_add(1, Ordering::Relaxed);
         self.table().insert(handle, solid);
         handle
@@ -175,6 +238,7 @@ impl OcctKernel {
     /// The borrow never escapes this call: `cadrum::Solid` is `!Sync`, so handing `&Solid` to
     /// code that outlives the guard is not allowed.
     pub(crate) fn with_solid<T>(&self, handle: u64, f: impl FnOnce(&Solid) -> T) -> Result<T, String> {
+        let _occt = OcctProcessGuard::acquire();
         let table = self.table();
         let solid = table.get(&handle).ok_or_else(|| invalid_handle(handle))?;
         Ok(f(solid))
@@ -187,6 +251,7 @@ impl OcctKernel {
         hb: u64,
         f: impl FnOnce(&Solid, &Solid) -> T,
     ) -> Result<T, String> {
+        let _occt = OcctProcessGuard::acquire();
         let table = self.table();
         let a = table.get(&ha).ok_or_else(|| invalid_handle(ha))?;
         let b = table.get(&hb).ok_or_else(|| invalid_handle(hb))?;
@@ -234,6 +299,7 @@ impl OcctKernel {
     /// solid only decrements those counts. `AutoKernel` relies on exactly that when it releases a
     /// bridge intermediate right after the feature call.
     pub fn release_handle(&self, handle: u64) -> bool {
+        let _occt = OcctProcessGuard::acquire();
         // The `Solid` is dropped when the `MutexGuard` (and the temporary `Option<Solid>`) go out
         // of scope; the OCCT destructor runs refcount decrements, not a global teardown.
         let removed = self.table().remove(&handle);

@@ -97,6 +97,7 @@ pub(crate) fn read_step_with_deadline(
     if bytes.is_empty() {
         return Err("read_step: got an empty STEP buffer (0 bytes); refusing to import nothing".into());
     }
+    let _occt = crate::OcctProcessGuard::acquire();
 
     let mut cursor = Cursor::new(bytes);
     let solids = Solid::read_step(&mut cursor)

@@ -1,0 +1,24 @@
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-K5\crates\aether-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.50s
+     Running tests\wp_k5_self_healing_noop.rs (G:/newcad/target/wt/WP-K5\debug\deps\wp_k5_self_healing_noop-e966cd88556a1c19.exe)
+
+running 1 test
+test self_healing_noop_is_not_reported_as_applied ... FAILED
+
+failures:
+
+---- self_healing_noop_is_not_reported_as_applied stdout ----
+
+thread 'self_healing_noop_is_not_reported_as_applied' (179728) panicked at crates\aether-mcp\tests\wp_k5_self_healing_noop.rs:67:5:
+assertion `left == right` failed: H1: rewriting `radius = 20.0mm` to the same 20.0 mm is not an applied patch: {"content":[{"text":"Applied 1 self-healing patch(es).","type":"text"}],"patched_source":"\nlet valve = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)\n    |> drill_hole(center = [50.0mm, 40.0mm, 0.0mm], diameter = 10.0mm, depth = 50.0mm)\n    |> fillet(target = edges(convex), radius = 20.000mm);\n","patches_applied":1,"snapshot_count":3,"source":"workspace","status":"ok","supported":true,"tool":"aether_trigger_self_healing_loop"}
+  left: Number(1)
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    self_healing_noop_is_not_reported_as_applied
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+error: test failed, to rerun pass `-p aether-mcp --test wp_k5_self_healing_noop`

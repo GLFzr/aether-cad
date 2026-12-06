@@ -1,7 +1,7 @@
 use aether_math::nurbs_math::{ders_basis_funs, find_span};
 use nalgebra::{Isometry3, Point2, Point3, Vector2, Vector3};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 /// Industrial local right-handed orthogonal reference frame (maps directly to STEP `AXIS2_PLACEMENT_3D`).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -1990,4 +1990,258 @@ impl ExactManifoldSolidBRep {
             pmi_annotations: vec![],
         }
     }
+    /// WP-K10 / R09: append `void` (the boundary of a hollow interior, built as a normal solid) as a
+    /// **void shell** of this solid, with every face flipped so it is material-outward.
+    ///
+    /// Orientation contract: the faces of a stored void shell are the mirror image of a standalone
+    /// solid's faces — their `same_sense` is inverted while their trim loops stay untouched. This is
+    /// what makes
+    ///
+    /// * the signed divergence volume of the whole B-Rep equal `outer - void` (the STEP writer and
+    ///   `exact_tessellator` both integrate every face with its `same_sense`, so no extra rule is
+    ///   needed), and
+    /// * the delivered mesh carry material-outward normals on the cavity wall,
+    ///
+    /// while the STEP writer can still emit the ISO 10303-21 form: the void `CLOSED_SHELL` holds the
+    /// faces with their `same_sense` inverted back (a positively oriented solid boundary) and is
+    /// attached through `ORIENTED_CLOSED_SHELL(.F.)` (ISO 10303-42 requires every void oriented shell
+    /// to be `.F.`).
+    ///
+    /// All vertex/edge/face/loop ids of `void` are renumbered so they cannot collide with this body's
+    /// ids. Returns `Err` when `void` is empty or itself carries voids (a nested void is not a shell
+    /// of this solid).
+    pub fn add_flipped_void_shell(&mut self, void: &ExactManifoldSolidBRep) -> Result<(), String> {
+        if void.faces.is_empty() || !void.void_shells.is_empty() {
+            return Err("add_flipped_void_shell: the void body must be a non-empty, void-free closed solid".into());
+        }
+        let vertex_offset = self.vertices.keys().next_back().copied().unwrap_or(0) + 1;
+        let edge_offset = self.edges.keys().next_back().copied().unwrap_or(0) + 1;
+        let face_offset = self.faces.keys().next_back().copied().unwrap_or(0) + 1;
+        let loop_offset = self
+            .faces
+            .values()
+            .flat_map(|face| face.bounds.iter().map(|lp| lp.id))
+            .next_back()
+            .unwrap_or(0)
+            + 1;
+
+        for (&id, vertex) in &void.vertices {
+            self.vertices.insert(
+                id + vertex_offset,
+                TopoVertex {
+                    id: id + vertex_offset,
+                    point: vertex.point,
+                    tolerance: vertex.tolerance,
+                },
+            );
+        }
+        for (&id, edge) in &void.edges {
+            self.edges.insert(
+                id + edge_offset,
+                TopoEdge {
+                    id: id + edge_offset,
+                    start_vertex_id: edge.start_vertex_id + vertex_offset,
+                    end_vertex_id: edge.end_vertex_id + vertex_offset,
+                    curve_3d: edge.curve_3d.clone(),
+                    t_start: edge.t_start,
+                    t_end: edge.t_end,
+                    same_sense: edge.same_sense,
+                    tolerance: edge.tolerance,
+                    provenance_feature: edge.provenance_feature.clone(),
+                },
+            );
+        }
+        let mut face_ids = Vec::with_capacity(void.faces.len());
+        for (&id, face) in &void.faces {
+            let fid = id + face_offset;
+            let bounds = face
+                .bounds
+                .iter()
+                .map(|lp| TopoLoop {
+                    id: lp.id + loop_offset,
+                    is_outer_bound: lp.is_outer_bound,
+                    coedges: lp
+                        .coedges
+                        .iter()
+                        .map(|ce| TopoOrientedCoEdge {
+                            edge_id: ce.edge_id + edge_offset,
+                            orientation: ce.orientation,
+                            pcurve_uv: ce.pcurve_uv.clone(),
+                        })
+                        .collect(),
+                    orientation: lp.orientation,
+                })
+                .collect();
+            self.faces.insert(
+                fid,
+                TopoAdvancedFace {
+                    id: fid,
+                    surface: face.surface.clone(),
+                    // The only reversal: material-outward is the opposite of a standalone solid's
+                    // outward. Trim loops keep their winding, so `same_sense` fully determines the
+                    // face normal — and hence the sign of this shell's volume contribution.
+                    same_sense: !face.same_sense,
+                    bounds,
+                    provenance_feature: face.provenance_feature.clone(),
+                    rgb_color: face.rgb_color,
+                },
+            );
+            face_ids.push(fid);
+        }
+        face_ids.sort_unstable();
+        let shell_id = 2 + self.void_shells.len() as u32;
+        self.void_shells.push(TopoShell {
+            id: shell_id,
+            is_closed: true,
+            face_ids,
+        });
+        Ok(())
+    }
+}
+
+/// Signed volume (divergence integral `sum dot(v0, cross(v1, v2)) / 6`) of the triangles of the
+/// given mesh faces. Positive when those faces enclose their volume with outward normals.
+fn component_signed_volume(solid: &crate::brep::BRepSolid, faces: &[usize]) -> f64 {
+    let mut six_volume = 0.0_f64;
+    for &face_index in faces {
+        for tri in &solid.faces[face_index].triangles {
+            let a = Vector3::from(solid.vertices[tri[0]]);
+            let b = Vector3::from(solid.vertices[tri[1]]);
+            let c = Vector3::from(solid.vertices[tri[2]]);
+            six_volume += a.dot(&b.cross(&c));
+        }
+    }
+    six_volume / 6.0
+}
+
+/// Build a watertight `BRepSolid` from a subset of `solid`'s faces (one connected component),
+/// remapping the shared vertex array. `reverse` swaps the triangle winding, which turns the stored
+/// material-outward void component into a normally oriented solid whose volume is positive.
+fn component_solid(
+    solid: &crate::brep::BRepSolid,
+    faces: &[usize],
+    reverse: bool,
+    name: &str,
+) -> crate::brep::BRepSolid {
+    let mut remap: HashMap<usize, usize> = HashMap::new();
+    let mut vertices: Vec<[f64; 3]> = Vec::new();
+    let mut out_faces: Vec<crate::brep::BRepFace> = Vec::with_capacity(faces.len());
+    let mut bbox_min = [f64::INFINITY; 3];
+    let mut bbox_max = [f64::NEG_INFINITY; 3];
+    let mut surface_area_mm2 = 0.0_f64;
+    for &face_index in faces {
+        let face = &solid.faces[face_index];
+        let mut triangles = Vec::with_capacity(face.triangles.len());
+        for tri in &face.triangles {
+            let mut indices = [0usize; 3];
+            for (slot, &vertex) in tri.iter().enumerate() {
+                let id = *remap.entry(vertex).or_insert_with(|| {
+                    vertices.push(solid.vertices[vertex]);
+                    vertices.len() - 1
+                });
+                indices[slot] = id;
+                let point = solid.vertices[vertex];
+                for axis in 0..3 {
+                    bbox_min[axis] = bbox_min[axis].min(point[axis]);
+                    bbox_max[axis] = bbox_max[axis].max(point[axis]);
+                }
+            }
+            if reverse {
+                indices.swap(1, 2);
+            }
+            triangles.push(indices);
+        }
+        surface_area_mm2 += face.area_mm2;
+        let mut out_face = face.clone();
+        out_face.triangles = triangles;
+        out_face.is_inner_cavity = false;
+        out_faces.push(out_face);
+    }
+    let mut volume_mm3 = 0.0_f64;
+    for face in &out_faces {
+        for tri in &face.triangles {
+            let a = Vector3::from(vertices[tri[0]]);
+            let b = Vector3::from(vertices[tri[1]]);
+            let c = Vector3::from(vertices[tri[2]]);
+            volume_mm3 += a.dot(&b.cross(&c));
+        }
+    }
+    crate::brep::BRepSolid {
+        name: name.to_string(),
+        vertices,
+        faces: out_faces,
+        edges: Vec::new(),
+        exact_brep: None,
+        volume_mm3: volume_mm3 / 6.0,
+        surface_area_mm2,
+        center_of_mass: [0.0; 3],
+        bbox_min,
+        bbox_max,
+        is_watertight: true,
+    }
+}
+
+/// WP-K10 / R09: exact analytic B-Rep of a **closed** shelled solid, or `None` when the result is
+/// not exactly representable (an open-face shell, a base body without an analytic B-Rep, a void the
+/// analytic coalescer cannot certify, or a mesh that is not one outer + one void component).
+///
+/// Why this is exact: a closed shell keeps the base body's boundary unchanged and removes the
+/// material within `t` of it, so the solid is `base - erosion(base, t)`. The outer boundary is
+/// therefore literally `base.exact_brep`, and the erosion's boundary is an analytic offset body
+/// (planes/cylinders/spheres/cones moved by exactly `t`) that the shell builder already emits as a
+/// watertight mesh; re-attributing that mesh to its exact surfaces (the same analytic coalescer the
+/// boolean pipeline uses) turns it into the void shell. Attaching it flipped makes the divergence
+/// volume of the whole B-Rep `outer - void` and keeps the cavity wall material-outward.
+pub fn closed_shell_exact_brep(
+    base: &crate::brep::BRepSolid,
+    shell: &crate::brep::BRepSolid,
+) -> Option<ExactManifoldSolidBRep> {
+    let base_exact = base.exact_brep.as_ref()?;
+    if !shell.is_watertight || shell.faces.len() < 2 {
+        return None;
+    }
+    // Exactly one outer boundary component plus one hollow interior. More than one void (or a
+    // multi-body result) is left to the honest mesh path until it has its own witness.
+    let components = crate::brep::partition_faceted_brep_bodies(shell);
+    if components.len() != 2 {
+        return None;
+    }
+    let volumes = [
+        component_signed_volume(shell, &components[0]),
+        component_signed_volume(shell, &components[1]),
+    ];
+    let (outer_index, void_index) = if volumes[0] > volumes[1] { (0, 1) } else { (1, 0) };
+    if volumes[outer_index] <= 0.0 || volumes[void_index] >= 0.0 {
+        return None;
+    }
+
+    // The outer component must be the base body's boundary, otherwise `base_exact` is not its B-Rep
+    // and attaching it would write a body that is not this shell (the F01 defect in reverse).
+    let outer = component_solid(shell, &components[outer_index], false, "shell_outer");
+    for axis in 0..3 {
+        let extent = (base.bbox_max[axis] - base.bbox_min[axis]).abs().max(1.0);
+        if (outer.bbox_min[axis] - base.bbox_min[axis]).abs() > 1e-6 * extent
+            || (outer.bbox_max[axis] - base.bbox_max[axis]).abs() > 1e-6 * extent
+        {
+            return None;
+        }
+    }
+    let reference = base.volume_mm3.abs().max(1.0);
+    if (outer.volume_mm3 - base.volume_mm3).abs() > 0.02 * reference {
+        return None;
+    }
+
+    let void_body = component_solid(shell, &components[void_index], true, "shell_void");
+    let void_exact =
+        crate::exact_boolean::coalesce_solid_to_analytic_exact_brep(&void_body, &format!("{}_void", shell.name))
+            .ok()?;
+    if !void_exact.void_shells.is_empty() {
+        return None;
+    }
+    let mut exact = base_exact.clone();
+    exact.name = shell.name.clone();
+    exact.add_flipped_void_shell(&void_exact).ok()?;
+    // V - E + F - (L - F) = 2*(S - G) must stay satisfiable with one extra closed shell.
+    exact.validate_closed_manifold().ok()?;
+    Some(exact)
 }
