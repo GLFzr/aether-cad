@@ -1,0 +1,11 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.60s
+     Running tests\wp_d4_drawing_export.rs (G:/newcad/target/wt/WP-D4\debug\deps\wp_d4_drawing_export-0655814c448cacb3.exe)
+
+running 4 tests
+test drawing_channel_refuses_without_a_dimension_source ... ok
+test drawing_dimension_source_includes_sketch_constraints ... ok
+test drawing_dims_match_3d_1e6_via_http ... ok
+test dxf_has_dimension_and_text_via_http ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+

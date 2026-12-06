@@ -1,0 +1,14 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-D4\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 31.01s
+     Running tests\wp_d4_drawing.rs (G:/newcad/target/wt/WP-D4\debug\deps\wp_d4_drawing-2da9c6ac5f7e8442.exe)
+
+running 6 tests
+test drawing_dims_match_3d_1e6 ... ok
+test dxf_has_dimension_and_text ... ok
+test hlr_curved_edge_correct ... ok
+test iso_view_basis_is_a_valid_camera ... ok
+test section_view_exists ... ok
+test view_layout_is_projection_aligned ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+

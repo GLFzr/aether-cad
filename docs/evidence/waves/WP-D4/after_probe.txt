@@ -1,0 +1,17 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-D4\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 46.32s
+     Running tests\zz_wp_d4_after_probe.rs (G:/newcad/target/wt/WP-D4\debug\deps\zz_wp_d4_after_probe-d4b44a9ba6759160.exe)
+
+running 1 test
+test after_probe ... AFTER three-hole hlr_dxf: CIRCLE=3 LINE=513 DIMENSION=0 TEXT=4
+AFTER three-hole drawing_dxf: bytes=70982 CIRCLE=3 DIMENSION=4 TEXT=20 SECTION_HATCH=21 SECTION_VIEW=159 SECTION_LINE=4 dims=[120.0, 90.0, 40.0, 16.0]
+AFTER A11 x-hole hlr_dxf: CIRCLE=1
+AFTER A11 x-hole drawing_dxf: CIRCLE=1 DIMENSION=2 TEXT=18
+AFTER three-hole drawing_svg: bytes=50278 circle=3 ellipse=6 path=113 text=17
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+

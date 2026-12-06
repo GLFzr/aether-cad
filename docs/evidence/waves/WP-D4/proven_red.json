@@ -1,0 +1,194 @@
+{
+  "wp": "WP-D4",
+  "title": "2D drawing closure (M06/A11): dimension source (@param + sketch constraints) -> views + dimensions + title block -> DXF -> HLR geometry fixes -> section view",
+  "register_entries": [
+    "docs/evidence/plan_audit/register.json#M06",
+    "docs/evidence/plan_audit/register.json#A11"
+  ],
+  "audit_evidence": [
+    "docs/INDUSTRIAL_AUDIT.md#3.2 (DXF three views: 96 LINE + 4 CIRCLE, 0 DIMENSION / 0 TEXT / no title block; fixed-offset views)",
+    "docs/INDUSTRIAL_AUDIT.md#3.2 (DXF curve correctness: only edge.start->end drawn, circular rim start==end dropped, only Z-axis cylinders hard-coded back as CIRCLE, X-axis hole circles missing)",
+    "docs/evidence/independent_audit/CAPABILITY_AUDIT.md#E25 (wireframe only: 24 LINE for a box, no DIMENSION/TEXT/title block)",
+    "docs/evidence/deep_test/DEEP_TEST_MATRIX.md#11 (engineering drawing: 0 dimensions, 0 TEXT, 0 annotations)"
+  ],
+  "baseline_commit": "3e489d2",
+  "baseline_subject": "feat(assembly): constraint solver, DOF diagnosis, generic mechanisms and assembly tree with nested-pose fix (M16 crate-level, WP-I3)",
+  "baseline_worktree": "G:/newcad/.worktrees/WP-D4-red (detached HEAD 3e489d2; product code untouched, only the baseline probe file copied in)",
+  "branch": "task/WP-D4",
+  "worktree": "G:/newcad/.worktrees/WP-D4",
+  "merge_commits": [
+    "153f3ac (merge master 4482858 into task/WP-D4)", "ef72338 (final merge master c85be59 = the Lead's shell-error wording fix; full suite then 0 failed)"
+  ],
+  "environment": {
+    "cwd": "G:/newcad/.worktrees/WP-D4",
+    "cargo_target_dir": "G:/newcad/target/wt/WP-D4",
+    "cargo_target_dir_baseline": "G:/newcad/target/wt/WP-D4-red",
+    "cargo_jobs": 1
+  },
+  "defect": {
+    "id": "M06 (critical) + A11 (medium)",
+    "summary": "The shipped engineering-drawing channel was a wireframe preview, not a drawing: `export_three_view_dxf` wrote only LINE and (hard-coded) CIRCLE entities, so a delivered DXF had 0 DIMENSION and 0 TEXT and no title block/section. The HLR projection itself dropped every curved edge whose `start == end` (a circular rim), patched back only Z-axis cylinders as DXF CIRCLE entities, and placed the three orthographic views at fixed offsets with per-view scales, so the views were not projection-aligned. There was no dimension source, no measurement pass and no section view inside the drawing document.",
+    "root_cause": "crates/aether-kernel/src/hlr_drafting.rs (master 3e489d2): straight-line-only projection of BRepEdge start/end, hard-coded Z-cylinder CIRCLE block (lines 295-310), no DIMENSION/TEXT writer, no dimension API, fixed view offsets, section result only available as a standalone SVG."
+  },
+  "proven_red": [
+    {
+      "case": "drawing_dims_match_3d_1e6",
+      "kind": "runtime-red (baseline probe uses only master public API: AnalyticalHlrEngine::export_three_view_dxf)",
+      "test_file": "crates/aether-kernel/tests/wp_d4_drawing.rs",
+      "baseline_probe_file": "docs/evidence/waves/WP-D4/baseline_probe_wp_d4.rs",
+      "command": "cargo test -j 1 -p aether-kernel --test zz_wp_d4_baseline_probe baseline_drawing_dims_match_3d_1e6 -- --nocapture",
+      "baseline_worktree": "G:/newcad/.worktrees/WP-D4-red @ 3e489d2",
+      "exit_code": 101,
+      "baseline_summary": "BASELINE drawing_dims_match_3d_1e6: DXF DIMENSION=0 -- master has no dimension source, no measurement and no dimension writer, so no dimension value can equal a 3D measurement within 1e-6. `test result: FAILED. 0 passed; 5 failed`.",
+      "raw_log": "docs/evidence/waves/WP-D4/proven_red_baseline_3e489d2.txt",
+      "before": {
+        "dxf_dimension_entities": 0,
+        "dimensions_matching_3d_within_1e6": 0
+      },
+      "after": {
+        "status": "PASSED",
+        "dimensions": 4,
+        "values_mm": [120.0, 90.0, 40.0, 16.0],
+        "max_residual_mm": 0.0,
+        "tolerance_mm": 1e-6,
+        "param_change_follows": "L 120 -> 150 moves the drawing dimension to 150.0 and removes 120.0"
+      }
+    },
+    {
+      "case": "dxf_has_dimension_and_text",
+      "kind": "runtime-red (baseline probe, master public API)",
+      "test_file": "crates/aether-app/tests/wp_d4_drawing_export.rs",
+      "baseline_probe_file": "docs/evidence/waves/WP-D4/baseline_probe_wp_d4.rs",
+      "command": "cargo test -j 1 -p aether-kernel --test zz_wp_d4_baseline_probe baseline_dxf_has_dimension_and_text -- --nocapture",
+      "baseline_worktree": "G:/newcad/.worktrees/WP-D4-red @ 3e489d2",
+      "exit_code": 101,
+      "baseline_summary": "BASELINE dxf_has_dimension_and_text: DXF DIMENSION=0 TEXT=0 -- the audit capability E25/E26 failure ('0 DIMENSION, 0 TEXT, no title block'); the part name cannot appear anywhere.",
+      "raw_log": "docs/evidence/waves/WP-D4/proven_red_baseline_3e489d2.txt",
+      "before": {
+        "dxf_dimension_entities": 0,
+        "dxf_text_entities": 0,
+        "dxf_contains_part_name": false
+      },
+      "after": {
+        "status": "PASSED",
+        "dxf_dimension_entities": 4,
+        "dxf_text_entities": 20,
+        "dxf_text_contains_part_name": true,
+        "title_block_fields": ["PART NAME", "MATERIAL", "DRAWING NO", "SCALE", "REV", "DATE", "UNITS/THIRD ANGLE"],
+        "section_label": "SECTION A-A",
+        "section_hatch_records": 21
+      }
+    },
+    {
+      "case": "hlr_curved_edge_correct",
+      "kind": "runtime-red (baseline probe using master public API: export_three_view_dxf)",
+      "test_file": "crates/aether-kernel/tests/wp_d4_drawing.rs",
+      "baseline_probe_file": "docs/evidence/waves/WP-D4/baseline_probe_wp_d4.rs",
+      "command": "cargo test -j 1 -p aether-kernel --test zz_wp_d4_baseline_probe baseline_hlr_curved_edge_correct -- --nocapture",
+      "baseline_worktree": "G:/newcad/.worktrees/WP-D4-red @ 3e489d2",
+      "exit_code": 101,
+      "baseline_summary": "BASELINE hlr_curved_edge_correct: DXF CIRCLE=1 LINE=153 for a plate with one Y-axis (r8), one X-axis (r6) and one Z-axis (r5) through hole; analytic expectation is 3 native rims (one circle per view). Master hard-codes only Z-axis cylinders and drops every rim edge whose start == end, so the X/Y hole circles are absent.",
+      "raw_log": "docs/evidence/waves/WP-D4/proven_red_baseline_3e489d2.txt",
+      "before": {
+        "dxf_circle_entities": 1,
+        "analytic_expected_circles": 3,
+        "front_view_y_hole_circle": "absent (no curve representation at all)",
+        "right_view_x_hole_circle": "absent",
+        "top_view_z_hole_circle": "present (hard-coded Z-cylinder patch)"
+      },
+      "after": {
+        "status": "PASSED",
+        "front_view_circles": 1,
+        "front_view_circle_radius_mm": 8.0,
+        "right_view_circles": 1,
+        "right_view_circle_radius_mm": 6.0,
+        "top_view_circles": 1,
+        "top_view_circle_radius_mm": 5.0,
+        "oblique_exit_native_ellipse": {
+          "semi_major_mm": 5.656854249492379,
+          "semi_minor_mm": 4.0,
+          "analytic": "r/cos45 = 5.656854249492381, r = 4"
+        },
+        "note": "curves are native CIRCLE/ELLIPSE entities, never chord polylines; the projection is a real third-angle layout (see view_layout_is_projection_aligned)"
+      }
+    },
+    {
+      "case": "section_view_exists",
+      "kind": "runtime-red (baseline probe, master public API: export_three_view_dxf + export_section_cut_svg)",
+      "test_file": "crates/aether-kernel/tests/wp_d4_drawing.rs",
+      "baseline_probe_file": "docs/evidence/waves/WP-D4/baseline_probe_wp_d4.rs",
+      "command": "cargo test -j 1 -p aether-kernel --test zz_wp_d4_baseline_probe baseline_section_view_exists -- --nocapture",
+      "baseline_worktree": "G:/newcad/.worktrees/WP-D4-red @ 3e489d2",
+      "exit_code": 101,
+      "baseline_summary": "BASELINE section_view_exists: drawing DXF SECTION_HATCH=0 SECTION_VIEW=0 SECTION_LINE=0; the only section on master is a standalone SVG (2,870 bytes, ANSI31 pattern) that is not part of any drawing document, has no cutting line and cannot be delivered as a section view of the drawing.",
+      "raw_log": "docs/evidence/waves/WP-D4/proven_red_baseline_3e489d2.txt",
+      "before": {
+        "drawing_dxf_section_hatch_records": 0,
+        "drawing_dxf_section_contours": 0,
+        "drawing_dxf_cutting_line": 0,
+        "standalone_section_svg_bytes": 2870
+      },
+      "after": {
+        "status": "PASSED",
+        "section_loops": 2,
+        "section_area_mm2": 6921.8,
+        "analytic_area_mm2": 6921.4602,
+        "chord_error_mm2": 0.34,
+        "hatch_lines": 21,
+        "cutting_line": "A-A line on the SECTION_LINE layer in the front view",
+        "section_label": "SECTION A-A"
+      }
+    },
+    {
+      "case": "view_layout_is_projection_aligned (A11 third defect)",
+      "kind": "runtime-red (baseline probe: master writer has no title block/labels and fixed per-view offsets)",
+      "baseline_probe_file": "docs/evidence/waves/WP-D4/baseline_probe_wp_d4.rs",
+      "command": "cargo test -j 1 -p aether-kernel --test zz_wp_d4_baseline_probe baseline_projection_alignment_and_paper_size -- --nocapture",
+      "baseline_worktree": "G:/newcad/.worktrees/WP-D4-red @ 3e489d2",
+      "exit_code": 101,
+      "baseline_summary": "BASELINE projection alignment: DRAWING_LABELS layers=0 TITLE_BLOCK layers=0 -- no sheet layout/title block exists; the three views are translated by fixed offsets (0,200)/(250,200)/(0,0) and scaled independently, so they are not projection-aligned.",
+      "raw_log": "docs/evidence/waves/WP-D4/proven_red_baseline_3e489d2.txt",
+      "before": {
+        "drawing_labels_layers": 0,
+        "title_block_layers": 0,
+        "views_share_one_scale": false
+      },
+      "after": {
+        "status": "PASSED",
+        "views_share_one_scale": true,
+        "front_top_share_x": true,
+        "front_right_share_z": true,
+        "isometric_view": "present",
+        "title_block": "A3 sheet, 180 x 40 mm, part name / material / scale / date / number / revision / units / third angle"
+      }
+    }
+  ],
+  "after_probe_measurements": {
+    "raw_log": "docs/evidence/waves/WP-D4/after_probe.txt",
+    "three_hole_plate_hlr_dxf": {"CIRCLE": 3, "LINE": 513, "DIMENSION": 0, "TEXT": 4},
+    "three_hole_plate_drawing_dxf": {"bytes": 70982, "CIRCLE": 3, "DIMENSION": 4, "TEXT": 20, "SECTION_HATCH": 21, "SECTION_VIEW": 159, "SECTION_LINE": 4, "dimension_values_mm": [120.0, 90.0, 40.0, 16.0]},
+    "a11_x_hole_plate_hlr_dxf": {"CIRCLE": 1},
+    "a11_x_hole_plate_drawing_dxf": {"CIRCLE": 1, "DIMENSION": 2, "TEXT": 18},
+    "three_hole_plate_drawing_svg": {"bytes": 50278, "circle": 3, "ellipse": 6, "path": 113, "text": 17},
+    "note": "probe source: crates/aether-kernel/tests/zz_wp_d4_after_probe.rs (temporary, deleted before the WP-D4 commit); the measured values are reproduced by the committed acceptance tests."
+  },
+  "green_runs": [
+    {
+      "command": "cargo test -j 1 -p aether-kernel --test wp_d4_drawing -- --test-threads=1",
+      "exit_code": 0,
+      "summary": "6 passed / 0 failed: drawing_dims_match_3d_1e6, dxf_has_dimension_and_text, hlr_curved_edge_correct, section_view_exists, view_layout_is_projection_aligned, iso_view_basis_is_a_valid_camera",
+      "raw_log": "docs/evidence/waves/WP-D4/acceptance_kernel_green.txt"
+    },
+    {
+      "command": "cargo test -j 1 -p aether-app --test wp_d4_drawing_export -- --test-threads=1",
+      "exit_code": 0,
+      "summary": "4 passed / 0 failed: drawing_dims_match_3d_1e6_via_http, dxf_has_dimension_and_text_via_http, drawing_dimension_source_includes_sketch_constraints, drawing_channel_refuses_without_a_dimension_source",
+      "raw_log": "docs/evidence/waves/WP-D4/acceptance_app_green.txt"
+    }
+  ],
+  "notes": [
+    "The acceptance criteria named in the task are pinned twice: at kernel level (crates/aether-kernel/tests/wp_d4_drawing.rs) and through the product HTTP channel (crates/aether-app/tests/wp_d4_drawing_export.rs).",
+    "The dimension source is the loaded .aether source: @param length declarations plus planar-sketch distance constraints. The kernel matcher takes plain DimensionSeed values, measures the 3D B-Rep (extents, parallel-plane gaps, cylinder diameters/radii) and pairs them within 1e-6; a source value the model does not contain is reported as unmatched and never drawn (an entirely unanchored drawing is refused with HTTP 409).",
+    "No tolerance was relaxed, no existing test was deleted/skipped, no contract file and no tools/gate_s/** file was modified. The drawing module lives in the file that already owned the DXF/SVG writers (hlr_drafting.rs); aether-render needed no change because the 2D drawing is vector output, not raster/GPU rendering (documented in REPORT section 5)."
+  ]
+}
