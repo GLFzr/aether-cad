@@ -585,7 +585,10 @@ pub trait GeometryKernelTrait: Send + Sync {
     //
     // Every method validates its parameters and returns `Err` (never a degenerate body) for a
     // non-finite or non-positive radius/dimension, `r1 <= 0`, `r2 < 0`, `minor_radius >=
-    // major_radius` (self-intersecting torus), or a zero-length axis. The defaults are explicit
+    // major_radius` (self-intersecting torus), or a zero-length axis. A zero-length axis is an
+    // explicit `Err` and is **never** substituted with `+Z` (contract v3.5.1 D18.1 erratum); a
+    // backend that cannot honour the requested frame must refuse instead of silently rotating the
+    // body. The defaults are explicit
     // `Err(Unsupported)` per contract D17 so a backend that cannot build a surface primitive
     // refuses instead of returning a faceted stand-in under the analytic name.
     // ========================================================================

@@ -1620,13 +1620,17 @@ impl ExactManifoldSolidBRep {
         }
     }
 
-    /// Build an exact closed Dual-Domain B-Rep **cone / frustum** (WP-K7, contract v3.5 D18 #2).
+    /// Build an exact closed Dual-Domain B-Rep **cone frustum** (WP-K7, contract v3.5 D18 #2).
+    ///
+    /// **Precondition: `r2 > 0`** (a frustum). The apex cone (`r2 == 0`) has no closed top loop and
+    /// is delivered by `brep::make_apex_cone_brep` as a faceted body (D17 degraded), so the
+    /// degenerate branch that used to live here was dead code after the review (P1 fix); the
+    /// precondition is enforced by the single caller.
     ///
     /// `placement.location` is the **base** circle centre; the top circle (radius `r2`) sits at
-    /// `placement.location + placement.axis_z * height`. `r2 == 0` is the apex cone: the lateral
-    /// face then closes through the two seam coedges and there is no top cap (V=2, E=2, F=2).
-    /// For `r2 > 0` the topology is the cylinder's (V=2, E=3, F=3) with a `CONICAL_SURFACE` in
-    /// place of the cylindrical sleeve and a `CIRCLE` of radius `r2` on top.
+    /// `placement.location + placement.axis_z * height`. The topology is the cylinder's
+    /// (V=2, E=3, F=3) with a `CONICAL_SURFACE` in place of the cylindrical sleeve and a `CIRCLE`
+    /// of radius `r2` on top.
     ///
     /// The seam is a straight generator; its 3D parameter is arc length (`t in [0, L]`) while the
     /// surface parameter `v` is the axial coordinate, so its pcurve direction is `height / L` in
@@ -1639,9 +1643,12 @@ impl ExactManifoldSolidBRep {
         name: &str,
         feature_tag: &str,
     ) -> Self {
+        debug_assert!(
+            r2 > 1e-12,
+            "make_exact_cone needs a frustum (r2 > 0); apex cones are faceted"
+        );
         let axis_z = placement.axis_z;
         let x_axis = placement.ref_direction_x;
-        let apex = r2 <= 1e-12;
         let p_bot = placement.location + x_axis * r1;
         let p_top = placement.location + axis_z * height + x_axis * r2;
         let semi_angle_rad = ((r2 - r1) / height).atan();
@@ -1682,28 +1689,25 @@ impl ExactManifoldSolidBRep {
                 provenance_feature: feature_tag.to_string(),
             },
         );
-        let mut next_edge = 2u32;
-        if !apex {
-            edges.insert(
-                next_edge,
-                TopoEdge {
-                    id: next_edge,
-                    start_vertex_id: 2,
-                    end_vertex_id: 2,
-                    curve_3d: ExactCurve3D::Circle {
-                        placement: top_placement,
-                        radius: r2,
-                    },
-                    t_start: 0.0,
-                    t_end: std::f64::consts::TAU,
-                    same_sense: true,
-                    tolerance: 1e-7,
-                    provenance_feature: feature_tag.to_string(),
+        let next_edge = 2u32;
+        edges.insert(
+            next_edge,
+            TopoEdge {
+                id: next_edge,
+                start_vertex_id: 2,
+                end_vertex_id: 2,
+                curve_3d: ExactCurve3D::Circle {
+                    placement: top_placement,
+                    radius: r2,
                 },
-            );
-            next_edge += 1;
-        }
-        let seam_edge = next_edge;
+                t_start: 0.0,
+                t_end: std::f64::consts::TAU,
+                same_sense: true,
+                tolerance: 1e-7,
+                provenance_feature: feature_tag.to_string(),
+            },
+        );
+        let seam_edge = next_edge + 1;
         edges.insert(
             seam_edge,
             TopoEdge {
@@ -1743,16 +1747,14 @@ impl ExactManifoldSolidBRep {
                 }),
             },
         ];
-        if !apex {
-            lateral_coedges.push(TopoOrientedCoEdge {
-                edge_id: 2,
-                orientation: false,
-                pcurve_uv: Some(ParametricCurve2D::Line2D {
-                    origin: Point2::new(0.0, height),
-                    dir: Vector2::new(1.0, 0.0),
-                }),
-            });
-        }
+        lateral_coedges.push(TopoOrientedCoEdge {
+            edge_id: 2,
+            orientation: false,
+            pcurve_uv: Some(ParametricCurve2D::Line2D {
+                origin: Point2::new(0.0, height),
+                dir: Vector2::new(1.0, 0.0),
+            }),
+        });
         lateral_coedges.push(TopoOrientedCoEdge {
             edge_id: seam_edge,
             orientation: false,
@@ -1807,35 +1809,33 @@ impl ExactManifoldSolidBRep {
                 rgb_color: Some([0.70, 0.76, 0.85]),
             },
         );
-        if !apex {
-            faces.insert(
-                3,
-                TopoAdvancedFace {
-                    id: 3,
-                    surface: ExactSurface3D::Plane {
-                        placement: top_placement,
-                    },
-                    same_sense: true,
-                    bounds: vec![TopoLoop {
-                        id: 30,
-                        is_outer_bound: true,
-                        coedges: vec![TopoOrientedCoEdge {
-                            edge_id: 2,
-                            orientation: true,
-                            pcurve_uv: Some(ParametricCurve2D::Circle2D {
-                                center: Point2::origin(),
-                                radius: r2,
-                            }),
-                        }],
-                        orientation: true,
-                    }],
-                    provenance_feature: feature_tag.to_string(),
-                    rgb_color: Some([0.70, 0.76, 0.85]),
+        faces.insert(
+            3,
+            TopoAdvancedFace {
+                id: 3,
+                surface: ExactSurface3D::Plane {
+                    placement: top_placement,
                 },
-            );
-        }
+                same_sense: true,
+                bounds: vec![TopoLoop {
+                    id: 30,
+                    is_outer_bound: true,
+                    coedges: vec![TopoOrientedCoEdge {
+                        edge_id: 2,
+                        orientation: true,
+                        pcurve_uv: Some(ParametricCurve2D::Circle2D {
+                            center: Point2::origin(),
+                            radius: r2,
+                        }),
+                    }],
+                    orientation: true,
+                }],
+                provenance_feature: feature_tag.to_string(),
+                rgb_color: Some([0.70, 0.76, 0.85]),
+            },
+        );
 
-        let face_ids: Vec<u32> = if apex { vec![1, 2] } else { vec![1, 2, 3] };
+        let face_ids: Vec<u32> = vec![1, 2, 3];
         Self {
             name: name.to_string(),
             outer_shell: TopoShell {

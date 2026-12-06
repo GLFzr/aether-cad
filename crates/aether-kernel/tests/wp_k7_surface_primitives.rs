@@ -23,6 +23,7 @@
 use aether_contracts::{GeometryKernelTrait, SurfaceTypeTag};
 use aether_kernel::brep::AnalyticalSurface;
 use aether_kernel::tessellator::HybridGeometryKernel;
+use nalgebra::Vector3;
 
 /// Contract tolerance for every volume witness (both backends).
 const REL: f64 = 1e-6;
@@ -202,15 +203,18 @@ fn sphere_volume_matches_closed_form() {
                 );
             }
         }
-        // AutoKernel routing: the closed form is what the product path returns.
+        // Router policy (Lead review P3-1 / D-034): the product default build is OCCT, so the
+        // closed-form volume must be produced by the *OCCT* body (which is also a real manifold),
+        // not by the analytic faceted fallback. The faceted analytic sphere is reserved for the
+        // pure-analytic build (`HybridGeometryKernel` directly, i.e. `--no-default-features`).
         let auto = aether_kernel::auto_kernel::AutoKernel::new();
         let handle = auto
             .sphere_solid(25.0, [0.0, 0.0, 0.0], "world_sphere")
             .expect("AutoKernel sphere");
         assert_eq!(
             auto.backend_of(handle),
-            Some(aether_kernel::auto_kernel::BackendKind::Analytic),
-            "the router must prefer the analytic closed-form sphere"
+            Some(aether_kernel::auto_kernel::BackendKind::Occt),
+            "the product-default router must build the sphere on OCCT, not on the analytic faceted path"
         );
         assert_rel(
             auto.solid_metrics(handle).expect("auto metrics").volume_mm3,
@@ -412,12 +416,30 @@ fn surface_primitives_normals_are_correct() {
     let handle = kernel.sphere_solid(30.0, center, "sphere").expect("sphere");
     let faces = kernel.face_metadata(handle).expect("sphere faces");
     assert!(!faces.is_empty());
+    let sphere_solid = kernel.get_solid(handle).expect("sphere handle").solid.clone();
     for face in &faces {
         assert_eq!(face.surface_kind, SurfaceTypeTag::Sphere);
-        let expected = unit(center, face.centroid_mm);
+        // The representative normal must be the real radial direction at a real point of the face
+        // (the first triangle's centroid). Deriving it from the face centroid instead would
+        // degenerate to +/-Z, because a full latitude band's centroid lies on the axis.
+        let brep_face = sphere_solid
+            .faces
+            .iter()
+            .find(|f| f.face_id == face.face_id)
+            .expect("face id must exist in the B-Rep");
+        let tri = brep_face.triangles[0];
+        let tri_centroid = [
+            (sphere_solid.vertices[tri[0]][0] + sphere_solid.vertices[tri[1]][0] + sphere_solid.vertices[tri[2]][0])
+                / 3.0,
+            (sphere_solid.vertices[tri[0]][1] + sphere_solid.vertices[tri[1]][1] + sphere_solid.vertices[tri[2]][1])
+                / 3.0,
+            (sphere_solid.vertices[tri[0]][2] + sphere_solid.vertices[tri[1]][2] + sphere_solid.vertices[tri[2]][2])
+                / 3.0,
+        ];
+        let expected = unit(center, tri_centroid);
         assert!(
             dot(face.normal, expected) >= 1.0 - 1e-9,
-            "sphere face {} normal {:?} must be radial (expected ~{expected:?})",
+            "sphere face {} normal {:?} must be radial at its first triangle centroid (expected ~{expected:?})",
             face.face_id,
             face.normal
         );
@@ -633,6 +655,329 @@ fn surface_primitives_reject_illegal_parameters() {
             auto.fallbacks().is_empty(),
             "a validation refusal must not be retried on OCCT, got {:?}",
             auto.fallbacks()
+        );
+    }
+}
+// ---------------------------------------------------------------------------
+// Lead review fixes (D-034): product routing, axis-following centroid, zero-axis Err,
+// faceted-delivery accuracy claim
+// ---------------------------------------------------------------------------
+
+/// Lead review P3-1: in the product-default build (OCCT available) the closed surface primitives
+/// must be true manifold bodies, not the analytic backend's faceted fallback. The pure-analytic
+/// build (this same test's `HybridGeometryKernel` half) remains the only place where a faceted,
+/// D17-degraded sphere is allowed.
+#[cfg(feature = "occt")]
+#[test]
+fn occt_default_sphere_is_manifold() {
+    use aether_kernel::auto_kernel::AutoKernel;
+
+    let kernel = AutoKernel::new();
+    let cases: [(&str, u64, f64); 3] = [
+        (
+            "sphere",
+            kernel
+                .sphere_solid(30.0, [0.0, 0.0, 0.0], "sphere")
+                .expect("product sphere"),
+            4.0 / 3.0 * std::f64::consts::PI * 27000.0,
+        ),
+        (
+            "cone-frustum",
+            kernel
+                .cone_solid(20.0, 12.0, 50.0, [0.0, 0.0, 0.0], [0.0, 0.0, 1.0], "cone")
+                .expect("product cone"),
+            std::f64::consts::PI * 50.0 * (400.0 + 240.0 + 144.0) / 3.0,
+        ),
+        (
+            "torus",
+            kernel
+                .torus_solid(40.0, 10.0, [0.0, 0.0, 0.0], [0.0, 0.0, 1.0], "torus")
+                .expect("product torus"),
+            2.0 * std::f64::consts::PI * std::f64::consts::PI * 40.0 * 100.0,
+        ),
+    ];
+    for (name, handle, expected) in cases {
+        assert_eq!(
+            kernel.backend_of(handle),
+            Some(aether_kernel::auto_kernel::BackendKind::Occt),
+            "the product-default router must build {name} on OCCT (P3-1)"
+        );
+        assert_rel(
+            kernel.solid_metrics(handle).expect("product metrics").volume_mm3,
+            expected,
+            REL,
+            &format!("product {name} volume"),
+        );
+        let bytes = kernel.write_step(handle).expect("product STEP");
+        let text = String::from_utf8(bytes).expect("STEP is ASCII");
+        let entity = match name {
+            "sphere" => "SPHERICAL_SURFACE",
+            "cone-frustum" => "CONICAL_SURFACE",
+            _ => "TOROIDAL_SURFACE",
+        };
+        assert!(
+            text.contains("MANIFOLD_SOLID_BREP"),
+            "product {name} STEP must be a true MANIFOLD_SOLID_BREP"
+        );
+        assert!(
+            text.contains(entity),
+            "product {name} STEP must carry the analytic {entity} entity"
+        );
+        assert!(
+            !text.contains("FACETED_BREP"),
+            "product {name} must not ship a faceted approximation in the OCCT default build"
+        );
+        // D17: a clean manifold delivery must not be flagged degraded.
+        let snapshot = kernel
+            .export_snapshot(
+                handle,
+                0,
+                name,
+                aether_contracts::ConstructiveOpKind::SurfacePrimitive,
+                aether_contracts::SourceSpanContract::default(),
+            )
+            .expect("product snapshot");
+        let honesty = snapshot
+            .representation_honesty
+            .as_ref()
+            .expect("product snapshot must state its representation");
+        assert!(
+            !honesty.degraded,
+            "the OCCT-delivered {name} is a true manifold body and must not be marked degraded"
+        );
+    }
+
+    // Scope check: the faceted fallback is still what the *pure analytic* backend delivers — the
+    // two builds differ deliberately (P3-1), and the facet path stays honest about itself.
+    let analytic = HybridGeometryKernel::new();
+    let faceted = analytic
+        .sphere_solid(30.0, [0.0, 0.0, 0.0], "analytic_sphere")
+        .expect("analytic sphere");
+    let faceted_solid = analytic.get_solid(faceted).expect("analytic handle").solid.clone();
+    assert!(
+        faceted_solid.exact_brep.is_none(),
+        "the pure-analytic sphere has no exact B-Rep (degenerate poles) and must say so"
+    );
+    let faceted_step = String::from_utf8(analytic.write_step(faceted).expect("analytic STEP")).expect("ASCII");
+    assert!(
+        faceted_step.contains("FACETED_BREP"),
+        "the pure-analytic build still exports the faceted sphere (honest degradation)"
+    );
+}
+
+/// Lead review P1-1: the apex cone's centre of mass must follow the requested axis. The old
+/// implementation hard-coded `base.z + height/4`, which silently disagreed with the OCCT backend
+/// for every non-Z axis.
+#[test]
+fn cone_centroid_follows_axis() {
+    let analytic = HybridGeometryKernel::new();
+    let center = [10.0, -20.0, 30.0];
+    let height = 50.0;
+    let axes: [[f64; 3]; 4] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 2.0, 3.0]];
+    for axis in axes {
+        let axis_len = dot(axis, axis).sqrt();
+        let unit_axis = [axis[0] / axis_len, axis[1] / axis_len, axis[2] / axis_len];
+        let handle = analytic
+            .cone_solid(20.0, 0.0, height, center, axis, "apex_cone")
+            .expect("analytic apex cone");
+        let metrics = analytic.solid_metrics(handle).expect("analytics metrics");
+        // Closed form: solid right cone -> centroid at h/4 above the base, along the request axis.
+        for (component, unit_component) in unit_axis.iter().enumerate() {
+            let expected = center[component] + unit_component * height * 0.25;
+            let actual = metrics.centroid_mm[component];
+            assert!(
+                (actual - expected).abs() <= 1e-6,
+                "apex-cone centroid[{component}] for axis {axis:?}: actual={actual:.15e}, \
+                 expected={expected:.15e}"
+            );
+        }
+
+        #[cfg(feature = "occt")]
+        {
+            use aether_kernel_occt::OcctKernel;
+            let occt = OcctKernel::new();
+            let occt_handle = occt
+                .cone_solid(20.0, 0.0, height, center, axis, "apex_cone")
+                .expect("OCCT apex cone");
+            let occt_metrics = occt.solid_metrics(occt_handle).expect("OCCT metrics");
+            for component in 0..3 {
+                let delta = (metrics.centroid_mm[component] - occt_metrics.centroid_mm[component]).abs();
+                assert!(
+                    delta <= 1e-6,
+                    "two-backend apex-cone centroid[{component}] for axis {axis:?}: \
+                     analytic={:.15e}, OCCT={:.15e}, |delta|={delta:.3e}",
+                    metrics.centroid_mm[component],
+                    occt_metrics.centroid_mm[component]
+                );
+            }
+        }
+    }
+}
+
+/// Lead review P1-3: a zero-length `axis` is an explicit `Err` on both backends, never a silent
+/// `+Z` substitution (contract v3.5.1 D18.1 erratum).
+#[test]
+fn zero_axis_is_error() {
+    let analytic = HybridGeometryKernel::new();
+    let center = [0.0, 0.0, 0.0];
+    let bad_axes: [[f64; 3]; 4] = [
+        [0.0, 0.0, 0.0],
+        [1e-15, 0.0, 0.0],
+        [f64::NAN, 0.0, 1.0],
+        [0.0, f64::INFINITY, 0.0],
+    ];
+    for axis in bad_axes {
+        let cone_err = analytic
+            .cone_solid(5.0, 5.0, 10.0, center, axis, "bad_axis")
+            .expect_err("a zero/non-finite axis must be refused by the analytic cone");
+        assert!(
+            cone_err.contains("axis"),
+            "cone refusal must name the axis, got: {cone_err}"
+        );
+        let torus_err = analytic
+            .torus_solid(10.0, 2.0, center, axis, "bad_axis")
+            .expect_err("a zero/non-finite axis must be refused by the analytic torus");
+        assert!(
+            torus_err.contains("axis"),
+            "torus refusal must name the axis, got: {torus_err}"
+        );
+    }
+
+    #[cfg(feature = "occt")]
+    {
+        use aether_kernel::auto_kernel::AutoKernel;
+        let auto = AutoKernel::new();
+        for axis in bad_axes {
+            let cone_err = auto
+                .cone_solid(5.0, 5.0, 10.0, center, axis, "bad_axis")
+                .expect_err("the product router must refuse a zero axis before OCCT");
+            assert!(
+                cone_err.contains("axis"),
+                "product cone refusal must name the axis: {cone_err}"
+            );
+            let torus_err = auto
+                .torus_solid(10.0, 2.0, center, axis, "bad_axis")
+                .expect_err("the product router must refuse a zero axis before OCCT");
+            assert!(
+                torus_err.contains("axis"),
+                "product torus refusal must name the axis: {torus_err}"
+            );
+        }
+    }
+}
+
+/// Lead review P1-2: the faceted analytic delivery claims a 0.05 mm chord accuracy in its D17
+/// record, so the delivered mesh must actually honour it — measured on the delivered triangles, not
+/// restated from the construction. The mesh volume is reported next to the exact closed form as a
+/// sanity trend (the exact value stays the analytic volume).
+#[test]
+fn sphere_delivery_accuracy_claim_is_met() {
+    let kernel = HybridGeometryKernel::new();
+    let declared = 0.05_f64; // EXACT_TESSELLATION_CHORD_TOL_MM, mirrored by the D17 record.
+    let center = [0.0, 0.0, 0.0];
+
+    for radius in [1.0, 12.5, 30.0, 100.0] {
+        let handle = kernel.sphere_solid(radius, center, "sphere").expect("analytic sphere");
+        let solid = kernel.get_solid(handle).expect("sphere handle").solid.clone();
+        let c = Vector3::from(center);
+        let mut worst = 0.0_f64;
+        for face in &solid.faces {
+            for tri in &face.triangles {
+                for k in 0..3 {
+                    let a = Vector3::from(solid.vertices[tri[k]]);
+                    let b = Vector3::from(solid.vertices[tri[(k + 1) % 3]]);
+                    let mid = (a + b) * 0.5;
+                    let dev = (radius - (mid - c).norm()).abs();
+                    worst = worst.max(dev);
+                }
+            }
+        }
+        assert!(
+            worst <= declared + 1e-9,
+            "sphere r={radius}: measured max chord deviation {worst:.6} mm exceeds the declared \
+             {declared:.3} mm accuracy (D17 / A07)"
+        );
+        // The D17 record must state the same bound that the mesh was measured against.
+        let snapshot = kernel
+            .export_snapshot(
+                handle,
+                0,
+                "sphere",
+                aether_contracts::ConstructiveOpKind::SurfacePrimitive,
+                aether_contracts::SourceSpanContract::default(),
+            )
+            .expect("sphere snapshot");
+        let honesty = snapshot.representation_honesty.as_ref().expect("honesty");
+        assert!(honesty.degraded, "a faceted sphere delivery must be marked degraded");
+        assert_eq!(
+            honesty.accuracy.value,
+            Some(declared),
+            "the D17 accuracy record must declare the 0.05 mm chord bound the mesh honours"
+        );
+        let reason = honesty.degraded_reason.as_deref().unwrap_or("");
+        assert!(
+            reason.contains("0.05"),
+            "the degraded reason should mention the chord bound, got: {reason}"
+        );
+        // Mesh divergence volume should be a close approximation of the exact closed form now that
+        // the chord bound is met (it is reported only as a trend; the exact value is the claim).
+        let mesh = kernel.solid_mesh(handle).expect("sphere mesh");
+        let verts: Vec<[f64; 3]> = mesh
+            .positions
+            .chunks_exact(3)
+            .map(|c| [c[0] as f64, c[1] as f64, c[2] as f64])
+            .collect();
+        let tris: Vec<[usize; 3]> = mesh
+            .indices
+            .chunks_exact(3)
+            .map(|c| [c[0] as usize, c[1] as usize, c[2] as usize])
+            .collect();
+        let mesh_volume = aether_kernel::exact_tessellator::mesh_divergence_volume(&verts, &tris);
+        assert_rel(
+            mesh_volume,
+            4.0 / 3.0 * std::f64::consts::PI * radius * radius * radius,
+            5e-3,
+            &format!("sphere r={radius} delivered-mesh volume trend"),
+        );
+    }
+
+    // The apex cone is the other faceted primitive: its lateral generators are exact straight lines,
+    // so the only chords are the base polygon edges, which the adaptive sector count bounds.
+    for r1 in [20.0, 100.0] {
+        let h = 50.0;
+        let handle = kernel
+            .cone_solid(r1, 0.0, h, center, [0.0, 0.0, 1.0], "apex_cone")
+            .expect("analytic apex cone");
+        let solid = kernel.get_solid(handle).expect("apex handle").solid.clone();
+        // Only the lateral (conical) faces are chords of the cone; the base disk is a plane face,
+        // not part of the lateral surface, so it must not be measured against `r(z)`.
+        let slant = (r1 * r1 + h * h).sqrt();
+        let normal_projection = h / slant; // perpendicular distance = |delta_radial| * cos(half-angle)
+        let mut worst = 0.0_f64;
+        for face in &solid.faces {
+            if !matches!(face.surface, AnalyticalSurface::Cone { .. }) {
+                continue;
+            }
+            for tri in &face.triangles {
+                for k in 0..3 {
+                    let a = Vector3::from(solid.vertices[tri[k]]);
+                    let b = Vector3::from(solid.vertices[tri[(k + 1) % 3]]);
+                    let mid = (a + b) * 0.5;
+                    let radial = (mid.x * mid.x + mid.y * mid.y).sqrt();
+                    let axial = mid.z;
+                    let surface_r = r1 * (1.0 - axial / h);
+                    let deviation = (radial - surface_r).abs() * normal_projection;
+                    assert!(
+                        deviation.is_finite(),
+                        "apex cone chord deviation must be finite, got {deviation}"
+                    );
+                    worst = worst.max(deviation);
+                }
+            }
+        }
+        assert!(
+            worst <= declared + 1e-9,
+            "apex cone r1={r1}: measured max chord deviation {worst:.6} mm exceeds {declared:.3} mm"
         );
     }
 }

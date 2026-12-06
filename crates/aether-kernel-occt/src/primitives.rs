@@ -141,15 +141,7 @@ pub(crate) fn cone_solid(
     if !center.iter().all(|c| c.is_finite()) || !base.is_finite() {
         return Err(format!("cone_solid: centre must be finite, got {center:?}"));
     }
-    if !axis.iter().all(|c| c.is_finite()) {
-        return Err(format!("cone_solid: axis must be finite, got {axis:?}"));
-    }
-    let raw_axis = DVec3::new(axis[0], axis[1], axis[2]);
-    let axis_unit = if raw_axis.length() <= 1e-12 {
-        DVec3::Z
-    } else {
-        raw_axis.normalize()
-    };
+    let axis_unit = primitive_axis("cone_solid", axis)?;
     let solid = Solid::cone(r1, r2, DVec3::new(0.0, 0.0, height));
     let solid = rotate_from_z(solid, axis_unit).translate(base);
     Ok(kernel.insert_new(solid))
@@ -189,15 +181,7 @@ pub(crate) fn torus_solid(
     if !center.iter().all(|c| c.is_finite()) || !base.is_finite() {
         return Err(format!("torus_solid: centre must be finite, got {center:?}"));
     }
-    if !axis.iter().all(|c| c.is_finite()) {
-        return Err(format!("torus_solid: axis must be finite, got {axis:?}"));
-    }
-    let raw_axis = DVec3::new(axis[0], axis[1], axis[2]);
-    let axis_unit = if raw_axis.length() <= 1e-12 {
-        DVec3::Z
-    } else {
-        raw_axis.normalize()
-    };
+    let axis_unit = primitive_axis("torus_solid", axis)?;
     let solid = Solid::torus(major_radius, minor_radius, DVec3::Z);
     let solid = rotate_from_z(solid, axis_unit).translate(base);
     Ok(kernel.insert_new(solid))
@@ -310,4 +294,23 @@ pub(crate) fn scale_solid(kernel: &OcctKernel, base_handle: u64, factor: f64) ->
     }
     let scaled = kernel.clone_solid(base_handle)?.scale(DVec3::ZERO, factor);
     Ok(kernel.insert_new(scaled))
+}
+
+/// Validated unit axis of a surface primitive of revolution (contract v3.5.1 D18.1 erratum).
+///
+/// A zero-length axis is an explicit `Err`, matching the analytic backend and the trait
+/// documentation. Before that erratum this backend silently substituted `+Z`; besides being
+/// undocumented, the OCCT `gp_Dir(0,0,0)` constructor would abort the process through the FFI
+/// boundary, so the refusal has to happen here.
+fn primitive_axis(op: &str, axis: [f64; 3]) -> Result<DVec3, String> {
+    if !axis.iter().all(|c| c.is_finite()) {
+        return Err(format!("{op}: axis must be finite, got {axis:?}"));
+    }
+    let raw = DVec3::new(axis[0], axis[1], axis[2]);
+    if raw.length() <= 1e-12 {
+        return Err(format!(
+            "{op}: axis {axis:?} is zero-length; a solid of revolution needs a non-zero axis              direction and this backend does not substitute a default (contract v3.5.1 D18.1)"
+        ));
+    }
+    Ok(raw.normalize())
 }

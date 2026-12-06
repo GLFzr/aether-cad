@@ -135,7 +135,7 @@ fn occt_surface_primitives_reject_illegal_parameters() {
     let kernel = OcctKernel::new();
     let axis = [0.0, 0.0, 1.0];
     // Every one of these would abort the process or build a non-solid if it reached OCCT.
-    let cases: [(&str, Result<u64, String>); 12] = [
+    let cases: [(&str, Result<u64, String>); 16] = [
         ("sphere r=0", kernel.sphere_solid(0.0, [0.0; 3], "s")),
         ("sphere r<0", kernel.sphere_solid(-3.0, [0.0; 3], "s")),
         ("sphere r=NaN", kernel.sphere_solid(f64::NAN, [0.0; 3], "s")),
@@ -151,6 +151,22 @@ fn occt_surface_primitives_reject_illegal_parameters() {
         ("torus R=0", kernel.torus_solid(0.0, 1.0, [0.0; 3], axis, "t")),
         ("torus r=0", kernel.torus_solid(10.0, 0.0, [0.0; 3], axis, "t")),
         ("torus r>=R", kernel.torus_solid(10.0, 12.0, [0.0; 3], axis, "t")),
+        (
+            "cone zero axis",
+            kernel.cone_solid(5.0, 5.0, 10.0, [0.0; 3], [0.0, 0.0, 0.0], "c"),
+        ),
+        (
+            "cone NaN axis",
+            kernel.cone_solid(5.0, 5.0, 10.0, [0.0; 3], [f64::NAN, 0.0, 1.0], "c"),
+        ),
+        (
+            "torus zero axis",
+            kernel.torus_solid(10.0, 2.0, [0.0; 3], [0.0, 0.0, 0.0], "t"),
+        ),
+        (
+            "torus tiny axis",
+            kernel.torus_solid(10.0, 2.0, [0.0; 3], [1e-15, 0.0, 0.0], "t"),
+        ),
     ];
     for (what, result) in cases {
         let err = result.expect_err(&format!("{what} must be refused before OCCT"));

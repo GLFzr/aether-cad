@@ -186,6 +186,24 @@ fn validate_profile_2d(stage: &str, feature_tag: &str, pts: &[[f64; 2]]) -> Resu
     Ok(())
 }
 
+/// Validate the axis of a surface primitive of revolution (contract v3.5.1 D18.1 erratum).
+///
+/// The trait documentation, the contract appendix and both backends agree that a zero-length axis
+/// is an **explicit `Err`** — silently substituting `+Z` made the placement depend on an
+/// undocumented convention and was exactly the kind of two-backend divergence the review flagged.
+fn validate_primitive_axis(op: &str, axis: [f64; 3]) -> Result<(), String> {
+    if !axis.iter().all(|c| c.is_finite()) {
+        return Err(invalid_argument(format!("{op}: axis must be finite, got {axis:?}")));
+    }
+    let norm_sq = axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2];
+    if norm_sq <= 1e-24 {
+        return Err(invalid_argument(format!(
+            "{op}: axis {axis:?} is zero-length; a solid of revolution needs a non-zero axis              direction and this kernel does not substitute a default (contract v3.5.1 D18.1)"
+        )));
+    }
+    Ok(())
+}
+
 /// Validate a freshly-built solid before it gets a handle: it must enclose a positive, finite
 /// volume and carry at least one triangulable face.
 fn validate_constructed_solid(stage: &str, feature_tag: &str, solid: &BRepSolid) -> Result<(), String> {
@@ -749,13 +767,9 @@ impl GeometryKernelTrait for HybridGeometryKernel {
                 "cone_solid: center must be finite, got {center:?}"
             )));
         }
-        if !axis.iter().all(|c| c.is_finite()) {
-            return Err(invalid_argument(format!(
-                "cone_solid: axis must be finite, got {axis:?}"
-            )));
-        }
+        validate_primitive_axis("cone_solid", axis)?;
         let t0 = Instant::now();
-        let solid = make_cone_brep(r1, r2, height, center, axis, feature_tag);
+        let solid = make_cone_brep(r1, r2, height, center, axis, feature_tag)?;
         validate_constructed_solid("cone", feature_tag, &solid)?;
         Ok(self.alloc_solid(StoredSolidState {
             solid,
@@ -796,13 +810,9 @@ impl GeometryKernelTrait for HybridGeometryKernel {
                 "torus_solid: center must be finite, got {center:?}"
             )));
         }
-        if !axis.iter().all(|c| c.is_finite()) {
-            return Err(invalid_argument(format!(
-                "torus_solid: axis must be finite, got {axis:?}"
-            )));
-        }
+        validate_primitive_axis("torus_solid", axis)?;
         let t0 = Instant::now();
-        let solid = make_torus_brep(major_radius, minor_radius, center, axis, feature_tag);
+        let solid = make_torus_brep(major_radius, minor_radius, center, axis, feature_tag)?;
         validate_constructed_solid("torus", feature_tag, &solid)?;
         Ok(self.alloc_solid(StoredSolidState {
             solid,
