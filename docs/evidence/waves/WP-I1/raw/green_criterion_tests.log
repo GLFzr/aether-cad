@@ -1,11 +1,13 @@
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
      Running tests\wp_i1_persistent_id.rs (G:/newcad/target/wt/WP-I1\debug\deps\wp_i1_persistent_id-e64ae62a89e477d4.exe)
 
-running 5 tests
+running 7 tests
 planar pocket 50 -> 70: faces 9/9 (100.0%) edges 24/24 (100.0%) total 100.0% missing f=0 e=0 new f=0 e=0 position_inconsistent=0
 planar pocket: 2 of 9 shared ordinal face ids point at a different semantic face after the height change (persistent ids: 9 faces, 33/33 survive)
 test ordinal_ids_are_not_parameter_stable_where_tnp_is_needed ... ok
 test selector_rebinds_across_ordinal_renumbering ... ok
+non-proportional resize: id survived and matched (old entity 1 -> new entity 1), rebind refused: normalized position moved by 0.450000 > REBIND_POSITION_TOL =              0.200
+test nonproportional_resize_is_rejected_not_misbound ... ok
 selector rebind: old face ordinals [4] -> rebound [4]; old edge ordinals [5, 7, 9, 15] -> rebound [5, 7, 9, 15]; ordinal moved = false
 test selector_rebinds_after_rebuild ... ok
 plate rebuild 50 -> 60: faces 7/7 (100.0%) edges 15/15 (100.0%) total 100.0% missing f=0 e=0 new f=0 e=0 position_inconsistent=0
@@ -14,9 +16,11 @@ plate rebuild 60 -> 72: faces 7/7 (100.0%) edges 15/15 (100.0%) total 100.0% mis
 plate (heights [50.0, 60.0, 72.0]): mean face survival = 1.0000, mean edge survival = 1.0000, mismatch rate = 0 / 3 pairs
 1 bore -> 2 bores rematch: faces 4/7 (57.1%) edges 12/15 (80.0%) total 72.7% missing f=3 e=3 new f=4 e=6 position_inconsistent=0
 bore radius 12 -> 15: faces 7/7 (100.0%) edges 15/15 (100.0%) total 100.0% missing f=0 e=0 new f=0 e=0 position_inconsistent=0
+rank swap: resolved=[] missing=[] unverified=["ambiguous: the resolved member is not the unique nearest candidate of its signature                  class (its distance to the bound position is 0.180000, the class best is                  0.000000)", "normalized position moved by 0.700000 > REBIND_POSITION_TOL =              0.200"]
+test rank_swap_is_unverified_not_misbound ... ok
 test hole_count_change_reports_lost_not_misbound ... ok
 counterbored plate 50 -> 74: faces 9/9 (100.0%) edges 18/18 (100.0%) total 100.0% missing f=0 e=0 new f=0 e=0 position_inconsistent=0
 test persistent_ids_survive_param_change ... ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
 

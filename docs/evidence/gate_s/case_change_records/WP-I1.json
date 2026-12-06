@@ -44,8 +44,14 @@
       "merge_condition": "产品侧 stored-selection 通道存在后合并。"
     }
   ],
-  "assertion_types_used": ["face_id_stable"],
-  "assertion_types_proposed": ["face_semantics_stable", "persistent_ids_stable", "persistent_id_rebind_error"],
+  "assertion_types_used": [
+    "face_id_stable"
+  ],
+  "assertion_types_proposed": [
+    "face_semantics_stable",
+    "persistent_ids_stable",
+    "persistent_id_rebind_error"
+  ],
   "existing_cases_modified": [],
   "baseline_impact": "none（未改动任何冻结 case 文件）",
   "blocked_on": "新断言 kind 需要 Gate-S owner 实现；persistent-id/rebind 变体另需契约级通道（D-0xx）。WP-I1 交付内核能力、判据测试与证据；草案不并入，避免把已知产品缺口误报成 WP-I1 回归。",
@@ -53,5 +59,6 @@
     "module": "crates/aether-kernel/src/persistent_id.rs",
     "criterion_tests": "crates/aether-kernel/tests/wp_i1_persistent_id.rs（persistent_ids_survive_param_change / selector_rebinds_after_rebuild / selector_rebinds_across_ordinal_renumbering / hole_count_change_reports_lost_not_misbound / ordinal 不稳定性对照）",
     "regression": "crates/aether-lang/tests/wp_i1_regression.rs（74 件 deep-test 语料：拓扑保持子集 35/49 模型 100%；全语料 55.21%，14 个拓扑变化模型逐条披露）"
-  }
+  },
+  "follow_up_note": "第三轮 follow-up：raw/red_gate_s_face_semantics.{py,json} 与 raw/run_wp_i1_draft_cases.py 中残留的 “master (20354e0)” 字样已改为真实 red 采集树 cd3e41b7e0bb…；草案第 3 条的 alias 分支在 kernel 侧已由 `rank_swap_is_unverified_not_misbound` + `hole_count_change_reports_lost_not_misbound` 钉住（含破坏性 D4 守卫红：身份校验被关时测试变红，raw/red_identity_verification_disabled.log）。"
 }
