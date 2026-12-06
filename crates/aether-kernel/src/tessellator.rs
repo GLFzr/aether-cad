@@ -1,7 +1,8 @@
 use aether_contracts::{
-    ConstructiveOpKind, ConstructiveStepSnapshot, EdgeMetadataContract, FaceMetadataContract, GeometryKernelTrait,
-    MaterialDensitySource, RepresentationHonesty, SelfHealingWarningContract, SemanticSelectorContract,
-    SolidMetricsContract, SourceSpanContract, TessellatedSolidContract, DEFAULT_MATERIAL_DENSITY_KG_M3,
+    AccuracyContract, AccuracyUnit, ConstructiveOpKind, ConstructiveStepSnapshot, EdgeMetadataContract,
+    FaceMetadataContract, GeometryKernelTrait, MaterialDensitySource, RepresentationHonesty, RepresentationKind,
+    SelfHealingWarningContract, SemanticSelectorContract, SolidMetricsContract, SourceSpanContract,
+    TessellatedSolidContract, DEFAULT_MATERIAL_DENSITY_KG_M3,
 };
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
@@ -338,6 +339,59 @@ impl HybridGeometryKernel {
     /// carries an exact B-Rep (a mesh-only solid cannot state a chord bound).
     pub fn facet_tolerance_report(&self, handle: u64) -> Option<FacetToleranceReport> {
         self.facet_tolerance_reports.read().unwrap().get(&handle).cloned()
+    }
+
+    // ========================================================================
+    // WP-I1 (register M08, R55): TNP — persistent topology ids and selector rebinding.
+    //
+    // These are *inherent* methods, deliberately not new `GeometryKernelTrait` members: the
+    // contract is untouched (no D-0xx authorisation was granted for a trait change). The `u64`
+    // handle semantics and the `u32` face/edge ordinals are unchanged; the persistent ids live
+    // beside them, so every existing consumer of `query_selector` / `face_metadata` keeps working.
+    // ========================================================================
+
+    /// Persistent-id map of the solid behind `handle` (faces + edges).
+    ///
+    /// The ids are derived from a coarse parameter-invariant signature (surface type, outward
+    /// direction, adjacency topology, inner-cavity flag) plus a stable tie rank inside a collision
+    /// group — see [`crate::persistent_id`]. They survive a dimension change, unlike `face_id` /
+    /// `edge_id`.
+    pub fn persistent_ids(&self, handle: u64) -> Result<crate::persistent_id::SolidPersistentIds, String> {
+        let st = self.get_solid(handle)?;
+        Ok(crate::persistent_id::SolidPersistentIds::build(&st.solid))
+    }
+
+    /// Freeze a `faces(...)` / `edges(...)` selector result onto persistent ids.
+    pub fn bind_selector(
+        &self,
+        handle: u64,
+        selector: &SemanticSelectorContract,
+    ) -> Result<crate::persistent_id::BoundSelection, String> {
+        let st = self.get_solid(handle)?;
+        crate::persistent_id::BoundSelection::bind(&st.solid, selector)
+    }
+
+    /// Re-resolve a frozen selection on the solid behind `handle` (e.g. after a parameter change
+    /// rebuilt it). `Err` when any selected entity did not survive — never a partial rebind.
+    pub fn rebind_selection(
+        &self,
+        handle: u64,
+        selection: &crate::persistent_id::BoundSelection,
+    ) -> Result<Vec<u32>, String> {
+        let st = self.get_solid(handle)?;
+        selection.rebind(&st.solid)
+    }
+
+    /// Persistent-id rematch report between the solid behind `old_handle` and the rebuilt solid
+    /// behind `rebuilt_handle`.
+    pub fn rematch_persistent_ids(
+        &self,
+        old_handle: u64,
+        rebuilt_handle: u64,
+    ) -> Result<crate::persistent_id::RematchReport, String> {
+        let old = self.get_solid(old_handle)?;
+        let rebuilt = self.get_solid(rebuilt_handle)?;
+        Ok(crate::persistent_id::rematch(&old.solid, &rebuilt.solid))
     }
 
     fn store_facet_tolerance_report(&self, handle: u64, report: FacetToleranceReport) {
@@ -864,6 +918,35 @@ impl GeometryKernelTrait for HybridGeometryKernel {
         let faces = to_face_metadata(&st.solid.faces);
         let edges = to_edge_metadata(&st.solid.edges);
 
+        // D-023 / contract D17: the snapshot must carry the representation honesty of its result.
+        // A feature that degraded the geometry (the analytic fillet's faceted blend, a reduced
+        // radius) stored the record on the handle; otherwise a body with an `exact_brep` is the
+        // closed-form analytic representation, and a body without one is a faceted approximation
+        // that must say so instead of claiming an exact B-Rep.
+        let honesty = self.representation_honesty(handle).unwrap_or_else(|| {
+            if st.solid.exact_brep.is_some() {
+                RepresentationHonesty::exact(RepresentationKind::AnalyticExact, AccuracyContract::exact())
+            } else {
+                RepresentationHonesty::degraded(
+                    RepresentationKind::FacetedBrep,
+                    AccuracyContract::approximate(
+                        crate::exact_tessellator::EXACT_TESSELLATION_CHORD_TOL_MM,
+                        AccuracyUnit::Millimeter,
+                    ),
+                    format!(
+                        "the analytic backend produced a faceted body ({} faces, no exact B-Rep): the \
+                         curved geometry is a triangle mesh within {:.3} mm chord deviation, not the \
+                         closed-form surface, so the STEP export can only be FACETED_BREP",
+                        st.solid.faces.len(),
+                        crate::exact_tessellator::EXACT_TESSELLATION_CHORD_TOL_MM
+                    ),
+                )
+                .unwrap_or_else(|_| {
+                    RepresentationHonesty::exact(RepresentationKind::AnalyticExact, AccuracyContract::exact())
+                })
+            }
+        });
+
         let mut snapshot = ConstructiveStepSnapshot {
             step_index,
             feature_name: feature_name.to_string(),
@@ -893,6 +976,7 @@ impl GeometryKernelTrait for HybridGeometryKernel {
             mass_property_accuracy: None,
             mass_property_note: None,
             density_source: None,
+            representation_honesty: Some(honesty),
         };
         // WP-D1 / M07: an explicitly assigned density is used as-is; with no assignment the
         // documented default material (structural steel) is used and labelled as an assumption.

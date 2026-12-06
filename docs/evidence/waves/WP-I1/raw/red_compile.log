@@ -1,0 +1,80 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I1\crates\aether-kernel)
+error[E0432]: unresolved import `aether_kernel::persistent_id`
+  --> crates\aether-kernel\tests\wp_i1_persistent_id.rs:34:20
+   |
+34 | use aether_kernel::persistent_id::{rematch, BoundSelection, PersistentId, RematchReport, SolidPersistentIds};
+   |                    ^^^^^^^^^^^^^ could not find `persistent_id` in `aether_kernel`
+
+error[E0599]: no method named `bind_selector` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_i1_persistent_id.rs:635:10
+    |
+634 |       let bound_faces = kernel
+    |  _______________________-
+635 | |         .bind_selector(old_handle, &face_selector)
+    | |         -^^^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `bind_selector` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_i1_persistent_id.rs:638:10
+    |
+637 |       let bound_edges = kernel
+    |  _______________________-
+638 | |         .bind_selector(old_handle, &edge_selector)
+    | |         -^^^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `rebind_selection` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_i1_persistent_id.rs:666:10
+    |
+665 |       let rebound_faces = kernel
+    |  _________________________-
+666 | |         .rebind_selection(rebuilt_handle, &bound_faces)
+    | |         -^^^^^^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `rebind_selection` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_i1_persistent_id.rs:707:10
+    |
+706 |       let rebound_edges = kernel
+    |  _________________________-
+707 | |         .rebind_selection(rebuilt_handle, &bound_edges)
+    | |         -^^^^^^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `rebind_selection` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_i1_persistent_id.rs:757:10
+    |
+756 |       let error = kernel
+    |  _________________-
+757 | |         .rebind_selection(plain_box_handle, &bound_faces)
+    | |         -^^^^^^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `bind_selector` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_i1_persistent_id.rs:778:10
+    |
+777 |       let empty_binding = kernel
+    |  _________________________-
+778 | |         .bind_selector(old_handle, &empty_selector)
+    | |         -^^^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `rebind_selection` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_i1_persistent_id.rs:782:10
+    |
+781 |       let rebound_empty = kernel
+    |  _________________________-
+782 | |         .rebind_selection(rebuilt_handle, &empty_binding)
+    | |         -^^^^^^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+    | |_________|
+    |
+
+Some errors have detailed explanations: E0432, E0599.
+For more information about an error, try `rustc --explain E0432`.
+error: could not compile `aether-kernel` (test "wp_i1_persistent_id") due to 8 previous errors

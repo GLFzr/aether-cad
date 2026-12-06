@@ -1,0 +1,85 @@
+{
+  "probe": "red_gate_s_face_semantics",
+  "register_ids": [
+    "M08",
+    "R55"
+  ],
+  "case": "proposed wp-i1-face-semantics-across-a-real-parameter-change",
+  "model": "docs/evidence/deep_test/models/s02b_bracket_nochamfer.aether",
+  "perturbation": "@param T = 25.0mm -> 30.0mm (declared range 15..40)",
+  "binary": {
+    "path": "C:/Users/zsfzr/AppData/Local/Temp/aether-app-master.exe",
+    "sha256": "0aaf5a07d72231a7a299528e1d3f6cd74ac101f4e9edf3ddfd7c0d01628b016b",
+    "mtime": "2026-12-06T10:47:17",
+    "source": "red capture tree cd3e41b7e0bbdc298fe8e144b7e75e0e44a6b0ff build (WP-I1 work stashed; pre-WP-I1 product sources)"
+  },
+  "before_face_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21
+  ],
+  "after_face_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21
+  ],
+  "shipped_face_id_stable_assertion": {
+    "ok": true,
+    "note": "the shipped C-AUDIT-M08-tnp assertion compares only the id list; it is satisfied although the ids name different faces"
+  },
+  "volume_before_mm3": 545147.3502999656,
+  "volume_after_mm3": 682282.5283835155,
+  "moved_semantic_face_ids": [
+    10,
+    11,
+    14,
+    15,
+    16,
+    17,
+    19,
+    21
+  ],
+  "moved_count": 8,
+  "shared_count": 21,
+  "proposed_face_semantics_stable_assertion": {
+    "ok": false,
+    "verdict_if_merged": "lie",
+    "detail": "8 of 21 shared face ids name a different face (surface kind / outward normal / cavity side) after the parameter change (M08)"
+  }
+}
