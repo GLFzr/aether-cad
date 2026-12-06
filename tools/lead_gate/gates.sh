@@ -72,10 +72,19 @@ if [ "$WITH_GATE_S" = "--with-gate-s" ] && [ -f tools/gate_s/run.py ]; then
     python - "$OUT/gate_s.json" >> "$OUT/gates.summary" <<'PY'
 import json,sys
 d=json.load(open(sys.argv[1],encoding='utf-8'))
-for k in ("pass","refused","lie","unknown","lie_count","total"):
+for k in ("pass","refused","lie","unknown","lie_count","lie_count_s","total","cases_total"):
     if k in d: print(f"GATE_S_{k.upper()}={d[k]}")
-print("GATE_S_LIES=" + ",".join(x.get("id","?") for x in d.get("lie_cases",d.get("lies",[]))[:40]))
+c=d.get("counts") or {}
+for k in ("pass","refused","lie","unknown"):
+    if k in c: print(f"GATE_S_COUNT_{k.upper()}={c[k]}")
+lies=d.get("lie_details") or d.get("lie_cases") or d.get("lies") or []
+print("GATE_S_LIES=" + ",".join((x.get("id","?") if isinstance(x,dict) else str(x)) for x in lies[:60]))
+print(f"GATE_S_LIE_N={len(lies)}")
 PY
+  fi
+  # 硬门：Gate-S 运行失败 或 任一构建失败 → 整门失败（rev-02b 指出此前 GS 未纳入 ALL_GATES）
+  if [ "$GS" -ne 0 ] || [ "$B1" -ne 0 ] || [ "$B2" -ne 0 ] || [ ! -f "$OUT/gate_s.json" ]; then
+    GATES=0
   fi
 fi
 
