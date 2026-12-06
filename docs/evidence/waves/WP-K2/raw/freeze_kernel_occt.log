@@ -1,0 +1,18 @@
+   Compiling cadrum v0.9.2 (G:\newcad\.worktrees\WP-K2\vendor\cadrum)
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-K2\crates\aether-contracts)
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-K2\crates\aether-kernel-occt)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-K2\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K2\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 10s
+     Running tests\wp_k2_selector.rs (G:/newcad/target/wt/WP-K2\debug\deps\wp_k2_selector-2adc70348f15411c.exe)
+
+running 6 tests
+test within_sphere_rejects_degenerate_ball ... ok
+test convex_sphere_selection_is_the_local_fillet_window ... ok
+test occt_backend::within_sphere_rejects_degenerate_ball_on_occt_backend ... ok
+test axis_extreme_extreme_set_selects_only_extreme_elements ... ok
+test occt_backend::axis_extreme_extreme_set_matches_occt_backend ... ok
+test occt_backend::within_sphere_narrows_to_8_edges_on_both_backends ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

@@ -1,0 +1,35 @@
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-S11\crates\aether-contracts)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-S11\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S11\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 03s
+     Running tests\wp_s11_multi_body_shells.rs (G:/newcad/target/wt/WP-S11\debug\deps\wp_s11_multi_body_shells-371bd516485eb8f6.exe)
+
+running 2 tests
+test shell_count_equals_solid_count ... FAILED
+test disjoint_union_of_2_has_2_shells ... FAILED
+
+failures:
+
+---- shell_count_equals_solid_count stdout ----
+
+thread 'shell_count_equals_solid_count' (139340) panicked at crates\aether-kernel\tests\wp_s11_multi_body_shells.rs:198:5:
+assertion `left == right` failed: the file must contain one CLOSED_SHELL per body of the model (1 shells for 2 bodies)
+  left: 1
+ right: 2
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- disjoint_union_of_2_has_2_shells stdout ----
+
+thread 'disjoint_union_of_2_has_2_shells' (141476) panicked at crates\aether-kernel\tests\wp_s11_multi_body_shells.rs:152:5:
+assertion `left == right` failed: S11: the union of two disjoint solids must write TWO MANIFOLD_SOLID_BREP (one per body), not one header that silently claims both
+  left: 1
+ right: 2
+
+
+failures:
+    disjoint_union_of_2_has_2_shells
+    shell_count_equals_solid_count
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-kernel --test wp_s11_multi_body_shells`

@@ -1,0 +1,60 @@
+[
+  {
+    "id": "WP-S11-disjoint-union-two-shells",
+    "corpus": "WP-S11",
+    "class": "S",
+    "build": "default",
+    "mode": "fast",
+    "kind": "sequence",
+    "steps": [
+      {
+        "op": "evaluate",
+        "model": "docs/evidence/deep_test/models/s10b_union_disjoint.aether"
+      },
+      {
+        "op": "export",
+        "kind": "stp"
+      }
+    ],
+    "expect": {
+      "shell_count_equals_solids": 2,
+      "volume_expect": 128000.0,
+      "volume_rel_tol": 1e-09,
+      "representation": "MANIFOLD"
+    },
+    "register_ids": [
+      "S11"
+    ],
+    "title": "disjoint union: one CLOSED_SHELL per body, exact representation",
+    "oracle": "S11/B8: two disjoint 40 mm cubes united by `boolean_union` are 128,000 mm^3 in memory and must ship two connected CLOSED_SHELL / MANIFOLD_SOLID_BREP bodies (one per connected component), never one shell mixing both. Companion of the frozen C-AUDIT-S11-disjoint-shells, additionally pinning the representation (a faceted fallback cannot satisfy this case)."
+  },
+  {
+    "id": "WP-S11-single-body-one-shell",
+    "corpus": "WP-S11",
+    "class": "R",
+    "build": "default",
+    "mode": "fast",
+    "kind": "sequence",
+    "steps": [
+      {
+        "op": "evaluate",
+        "source": "let single = box(dx = 40mm, dy = 40mm, dz = 40mm);\n"
+      },
+      {
+        "op": "export",
+        "kind": "stp"
+      }
+    ],
+    "expect": {
+      "shell_count_equals_solids": 1,
+      "volume_expect": 64000.0,
+      "volume_rel_tol": 1e-09,
+      "representation": "MANIFOLD"
+    },
+    "register_ids": [
+      "S11"
+    ],
+    "title": "control: a single body still ships exactly one CLOSED_SHELL",
+    "oracle": "S11 no-regression control: the shell partition must not inflate a single-body export. One 40 mm cube = 64,000 mm^3 and exactly one CLOSED_SHELL / MANIFOLD_SOLID_BREP; `shell_count_equals_solids: 1` also fails if the partition ever emitted an empty shell."
+  }
+]

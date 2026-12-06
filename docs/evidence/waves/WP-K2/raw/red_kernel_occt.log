@@ -1,0 +1,49 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K2\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.30s
+     Running tests\wp_k2_selector.rs (G:/newcad/target/wt/WP-K2\debug\deps\wp_k2_selector-b8f732f72fcac914.exe)
+
+running 6 tests
+test convex_sphere_selection_is_the_local_fillet_window ... ok
+test axis_extreme_extreme_set_selects_only_extreme_elements ... FAILED
+test within_sphere_rejects_degenerate_ball ... FAILED
+test occt_backend::within_sphere_rejects_degenerate_ball_on_occt_backend ... FAILED
+test occt_backend::axis_extreme_extreme_set_matches_occt_backend ... FAILED
+test occt_backend::within_sphere_narrows_to_8_edges_on_both_backends ... ok
+
+failures:
+
+---- axis_extreme_extreme_set_selects_only_extreme_elements stdout ----
+
+thread 'axis_extreme_extreme_set_selects_only_extreme_elements' (130560) panicked at crates\aether-kernel\tests\wp_k2_selector.rs:172:5:
+assertion `left == right` failed: the box's +Z extreme set is the single top face, got []
+  left: 0
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- within_sphere_rejects_degenerate_ball stdout ----
+
+thread 'within_sphere_rejects_degenerate_ball' (109644) panicked at crates\aether-kernel\tests\wp_k2_selector.rs:118:14:
+WithinSphere with radius_mm = 0 must be a caller error (WP-K2: a zero/negative ball selects nothing and would silently behave like an empty selection): []
+
+---- occt_backend::within_sphere_rejects_degenerate_ball_on_occt_backend stdout ----
+
+thread 'occt_backend::within_sphere_rejects_degenerate_ball_on_occt_backend' (134900) panicked at crates\aether-kernel\tests\wp_k2_selector.rs:427:18:
+OCCT WithinSphere with radius_mm = 0 must be a caller error (WP-K2): []
+
+---- occt_backend::axis_extreme_extreme_set_matches_occt_backend stdout ----
+
+thread 'occt_backend::axis_extreme_extreme_set_matches_occt_backend' (128184) panicked at crates\aether-kernel\tests\wp_k2_selector.rs:369:13:
+assertion `left == right` failed: analytic faces(axis [0.0, 0.0, 1.0]) extreme set is the single cap
+  left: 0
+ right: 1
+
+
+failures:
+    axis_extreme_extreme_set_selects_only_extreme_elements
+    occt_backend::axis_extreme_extreme_set_matches_occt_backend
+    occt_backend::within_sphere_rejects_degenerate_ball_on_occt_backend
+    within_sphere_rejects_degenerate_ball
+
+test result: FAILED. 2 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+error: test failed, to rerun pass `-p aether-kernel --test wp_k2_selector`

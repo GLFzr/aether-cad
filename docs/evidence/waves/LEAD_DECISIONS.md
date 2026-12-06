@@ -105,6 +105,37 @@ WP-S12 使 IGES 真正写出实体后，两处既有断言被更新：
 2) `crates/aether-app/tests/wp_s1_status_honesty.rs` 空载荷控制：IGS 因已能写实体而不再空，改用仍为空的 `/api/export/dxf` 作为空载荷控制，IGES 改证 200+DE 记录。
 **追认**：两处均属"M26 修复后期望值必须随产品行为变更"，且没有放宽断言（第一条加强、第二条保留同等强度的"空载荷→非 2xx"覆盖）。记录进 REPORT §4 与 case_change_records。
 
+## D-023 WP-K4 产品接线缺口记账（2026-12-06）
+WP-K4 的圆角可行性预检在库层完成，但**产品快照拿不到降级通道**：`auto_kernel.rs:630/647` 把 `Some(warning)` 丢成 `None`，`evaluator.rs:997` 解构时丢弃。
+**裁决**：本 WP 不扩到该接线（K4 写域只有 features.rs），但这是**诚实缺口**，必须由 **WP-K5**（六通道 + AutoKernel 诚实化）接入：把 OCCT 的 warning/degraded 传进 snapshot（D17 五字段）。在 K5 复查前，register 的 S05/S09 不算完全关闭。
+另记录：K4 的 max-safe 估算器是解析侧 bbox 代理移植（曲面弦近似、凹边同公式、多圆角干涉不计、未复测 469 边真实件），保守方向可接受，但 REPORT 必须写明"非真滚动球证明"。
+
+## D-024 WP-K4 D15 语义偏离追认（2026-12-06）
+`docs/evidence/T15.0b_contract.md:222`（D15 决策1）写"成功返回 `(handle, None)`"，而 WP-K4 的 `features.rs:176-181` 在"部分可行圆角"时返回 `(handle, Some(warning))`。
+**裁决**：接受该偏离。理由：D17 要求降级必须显式；部分圆角成功但跳过了边，属于"成功但降级"，必须带 reason。**后续以 Contract v3.3 附录更正 D15**（把"成功即 None"改为"成功且无降级为 None；部分成功必须带 warning/degraded"），由 WP-K5 或专门勘误包完成。
+同时重申 D-023：产品快照目前丢弃该 warning，**在 K5 接线前，对外不得声称 S09 已在产品层修好**；register S09 保持 open。
+
+## D-025 WP-K2 契约 v3.3 只增不改授权（2026-12-06）
+V3 §4.3 要求 WP-K2 暴露 `within_sphere/within_box/normal_parallel`，但契约无 `WithinBox` 变体。**授权**：`crates/aether-contracts/src/lib.rs` **只增不改**地加 `WithinBox { min, max }` 变体 + 必要方法/默认实现；`T15.0b_contract.md` 文末追加 **Contract v3.3 附录**（包含判定、min>max→Err、非有限→Err）；允许改两后端 selector.rs 与 parser/evaluator 接线 + 新测试。所有受影响文件在 REPORT §4 全列。
+
+## D-026 WP-K2 top_k=0 极值集哨兵追认（2026-12-06）
+`faces(axis_max(+Z))` 原默认 `top_k=4` 是 A10 的另一半根因。WP-K2 把默认改为 `top_k=0` 哨兵，语义="与最大投影分并列的全部元素"（显式 `top_k>0` 保持旧语义）。
+**追认**：文档/注释必须写清；REPORT §2 必须给对照（`faces(axis_max)` 盒+孔=1 个顶面；`edges(convex && axis_max(+Z))` 盒+孔=5 条并列边——注意这比旧行为多 1 条，必须显式披露并有测试，不许静默变化）。
+
+## D-027 WP-S4 既有期望值更新追认（2026-12-06）
+WP-S4 的不变量层让"静默自愈/静默缩径"变成显式 Err，因此两处既有测试期望值必须更新（均在 WP-S4 声明 scope 外，同 D-022 先例）：
+1) `golden_cad_benchmarks::gold_04`；
+2) `aether-mcp server::test_ai_mistake_noop_boolean_and_auto_heal`。
+**追认**：两处均为"从静默成功 → 显式拒绝"的**加强**（机制仍被 kernel 级测试覆盖，不是删除覆盖）。REPORT 已写理由 + `baseline_changes/ledger.jsonl` 2 行。
+另记账：产品级 `aether_trigger_self_healing_loop` 对圆角实际不再可达（analytic 自愈目标半径 0.98*span 仍大于几何可行上界）——D15.2 内核通道仍在且被 kernel 测试覆盖；**需 WP-K5 复核自愈目标半径与 WP-K4 预检估计的一致性**，在此之前不宣称自愈在产品层可用。
+
+## D-028 WP-S8 A06 口径裁决（2026-12-06）
+`volume_triangulates_consistently`（snapshot == STL 散度积分 == STEP 重解析，1e-6）在**默认弦高 0.05mm** 下物理不可达（实测 STL vs 报告 1.016e-3，B-spline/loft 尤甚）。
+**裁决**：判据成立的口径 = **用户显式配置足够紧的弦高容差**（1e-5mm 时实测 2.056e-7 ≤1e-6）。这不是放宽标准，而是明确"体积一致性门的适用条件"：
+1) A07 必须提供可配置弦高通道（已实现，内核 handle API 级）；
+2) REPORT 必须如实披露"默认 0.05mm 下 STL 体积差 1.016e-3，1e-6 门需配置 1e-5mm"；
+3) 契约/snapshot 中暴露该容差与报告值——**推迟到契约小 WP**（与 WP-S2 的 D17 snapshot 缺口同批），在此之前不宣称"默认交付即满足 1e-6"。
+
 ## D-006 合并与基线纪律（2026-12-06）
 - **任何改产品代码的合并都必须在 Gate-S baseline（WP0.2）产出之后**，保证 baseline 是"修复前"状态，是本轮唯一有效对照起点。
 - 纯文档包（WP0.4 等）可先合并，但必须 `git diff --name-only` 证明只动文档。

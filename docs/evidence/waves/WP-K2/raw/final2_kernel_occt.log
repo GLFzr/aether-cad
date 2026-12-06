@@ -1,0 +1,19 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.19s
+     Running tests\wp_k2_selector.rs (G:/newcad/target/wt/WP-K2\debug\deps\wp_k2_selector-2adc70348f15411c.exe)
+
+running 12 tests
+test axis_extreme_rejects_degenerate_axis ... ok
+test within_box_narrows_to_corner_face_and_edge ... ok
+test occt_backend_disclosure::axis_extreme_rejects_degenerate_axis_on_occt_backend ... ok
+test convex_sphere_selection_is_the_local_fillet_window ... ok
+test within_sphere_rejects_degenerate_ball ... ok
+test occt_backend::within_sphere_rejects_degenerate_ball_on_occt_backend ... ok
+test occt_backend_within_box::within_box_selection_matches_occt_backend ... ok
+test axis_extreme_extreme_set_selects_only_extreme_elements ... ok
+test axis_max_on_a_bored_plate_selects_the_tied_bore_rim ... ok
+test occt_backend::axis_extreme_extreme_set_matches_occt_backend ... ok
+test occt_backend::within_sphere_narrows_to_8_edges_on_both_backends ... ok
+test occt_backend_disclosure::bored_plate_axis_max_disclosure_matches_occt_backend ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

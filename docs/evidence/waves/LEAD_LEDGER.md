@@ -29,9 +29,32 @@
 基线对照：v1 修复前 lie=81（S-lie 48）；v2 W1 lie=60（S-lie 30）。
 > 硬门要求 S 类 lie=0；当前 12 条 S-lie 是剩余 S 类缺陷（S11/S12/S07/S08 等），由后续 WP 消除。
 
-## 在跑/未开工
-- 在跑：WP-S7（occt 负值掩盖修复）、WP-S12（IGES/元数据）、WP-I5（待评审批次）、WP-K2（DSL 局部选择）、WP-S4（不变量）、WP-S8（三通道一致）、WP-I10（设计表）。
-- 未开工：K4、K5、K7、K8、K9、K10、K11、S9、S11、D2、D3、D4、D5、D6、I1、I2、I3、I6、I7、I8、I9、X1、X2。
+## 合并记录（续 2）
+
+| # | WP | HEAD | 审查 | 备注 |
+|---|---|---|---|---|
+| 21 | WP-S13 文档门禁 | `7d0ed2d` | rev-13 有条件可信→修 | CRLF/数据源/负控；docs_gate 接入 ci+lead gate |
+| 22 | WP-K6 变换 | `3330e66` | — | 契约 v3.2（D-017）、AutoKernel 路由（D-020） |
+| 23 | WP-D1 质量惯量 | `d6d4eca` | rev-d1 有条件可信→修 | mass 3.14kg rel0；惯量 rel 3.5e-10；平台/文档一致（D-021 前身） |
+| 24 | WP-S10 轮4/5 | `30b9899`,`73a61e8` | rev-s10 有条件可信 | 重名拒绝发射；occt 特性 per-backend pin |
+| 25 | WP-I4 ubuntu | `0b5bcb2` | rev-i4 有条件可信→修 | WSL 262/262；平台分档 fixture（D-021）；ledger 17 行 |
+| 26 | WP-S7 | `4aed0b8` | rev-s7 有条件可信→修 | occt 负值不再被回退掩盖；校验类 Err 不回退 |
+| 27 | WP-S12 | `fe48a35` | rev-s12 可信→修 | part_name 两后端 + IGES 实体；B-J 残余如实记账 |
+| 28 | WP-I5 | `851f8ee` | rev-i5 可信→P1/P2 修 | 离线内嵌 UI + sha256 完整性；workspace 362 tests |
+| 29 | WP-I10 | `9af3f97` | rev-i10 0 阻塞→修 | 设计表/扫描 + 非盒 oracle |
+| 30 | WP-K4 | `e306129` | rev-k4 有条件可信 | 逐边可行性预检；D-023/D-024（产品接线缺口记 K5） |
+| 31 | WP-S8 | `084826a` | rev-s8 有条件可信 | A06/A07/A08 三通道；D-028 口径 |
+| 32 | WP-S11 | `2b6ecbe` | rev-s11 可信有条件 | 2 体=2 shell；**S11 不关闭**（two-let 残余） |
+| — | 待合并 | — | — | WP-K2（等 rev-k2 delta 签字）、WP-S4（审查判不可信→修复中）、WP-S9（P1 误报→修复中）、WP-D3（在跑） |
+
+## 当前测试规模（Lead 实测 @ 851f8ee）
+默认 **362**、occt **277**（`docs/evidence/docs_gate/test_counts.json` 已更新；文档数字块已重生成 PASS）。
+
+## 剩余 WP（未开工/在跑）
+在跑：S4（修复）、S9（修复）、D3（实现）、K2（待签字）。
+未开工：K5（关键路径）、K7、K8、K9、K10、K11、D2、D4、D5、D6、I1、I2、I3、I6、I7、I8、I9、X1、X2。
+依赖：K5 ← K1✓K2✓K3✓S12✓；D2 ← D1✓D3；D4/D5 ← K5；K11 ← S4；S11 残余 ← 多体句柄（需契约）；K10 ← S11✓（多壳）; I1 ← S11✓；I6/I3 ← D2；K7 ← K5；K8 ← K7；K9 ← K8；I7 ← K7+D4；I2 ← D4；D6 ← D5；I8 ← K8；I9 ← K9；X1/X2 ← 全部。
+
 
 
 | # | 分支/提交 | WP | HEAD | 备注 |

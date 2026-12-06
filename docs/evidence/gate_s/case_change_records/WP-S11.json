@@ -1,0 +1,103 @@
+{
+  "wp": "WP-S11",
+  "agent": "wp-s11",
+  "date": "2026-12-06",
+  "decision": "No existing Gate-S assertion and no existing case needs editing. The frozen case C-AUDIT-S11-disjoint-shells already names the exact assertion WP-S11 makes pass (`shell_count_equals_solids: 2` on the s10b union model); this record is additive only and hands over a 2-case draft for Lead merge. tools/gate_s/** was not touched.",
+  "kind": "additive",
+  "handoff": {
+    "why": "The shell-partition fix is witnessable with an existing frozen assertion type (`shell_count_equals_solids`, model.py check_shell_count). No new assertion type is required: the baseline failure of C-AUDIT-S11-disjoint-shells is exactly `shell_count_equals_solids observed 1 expected 2` (docs/evidence/gate_s/report_baseline.json), and the fixed writer emits 2.",
+    "case_draft": "docs/evidence/waves/WP-S11/gate_s_case_draft.json (2 cases: 1 x S11 disjoint-union shell count + representation, 1 x R-class single-body control)",
+    "merge_recipe": "drop the array into a new tools/gate_s/cases/wp_s11_multi_body.json; no model.py change, no gen_cases.py change (the file is hand-written like cases/wp03_schema.json); re-run `python tools/gate_s/coverage.py` only if coverage must absorb the new case ids (S11 register coverage already exists via the frozen C-AUDIT cases).",
+    "instrument": "tools/gate_s/model.py unchanged; PLAN_V3 §5.2-2 (frozen baseline) respected."
+  },
+  "existing_cases_modified": [],
+  "existing_assertions_modified": [],
+  "new_assertion_types": [],
+  "new_case_files": [
+    {
+      "path": "docs/evidence/waves/WP-S11/gate_s_case_draft.json (staged for Lead merge)",
+      "corpus": "WP-S11",
+      "cases": [
+        {
+          "id": "WP-S11-disjoint-union-two-shells",
+          "class": "S",
+          "build": "default",
+          "steps": [
+            "evaluate(model=s10b_union_disjoint.aether)",
+            "export(stp)"
+          ],
+          "expect": [
+            "shell_count_equals_solids 2",
+            "volume_expect 128000.0 (rel_tol 1e-9)",
+            "representation MANIFOLD"
+          ],
+          "relation_to_frozen_corpus": "companion of frozen C-AUDIT-S11-disjoint-shells; adds the representation assertion so a FACETED fallback cannot satisfy the case while the shell count is 2"
+        },
+        {
+          "id": "WP-S11-single-body-one-shell",
+          "class": "R",
+          "build": "default",
+          "steps": [
+            "evaluate(source=box 40mm cube)",
+            "export(stp)"
+          ],
+          "expect": [
+            "shell_count_equals_solids 1",
+            "volume_expect 64000.0 (rel_tol 1e-9)",
+            "representation MANIFOLD"
+          ],
+          "purpose": "no-regression control: the partition must not inflate a single body to >1 shell"
+        }
+      ]
+    }
+  ],
+  "baseline_impact": {
+    "expected_flip": [
+      {
+        "case": "C-AUDIT-S11-disjoint-shells",
+        "before": {
+          "verdict": "LIE",
+          "failed_assertion": "shell_count_equals_solids observed 1, expected 2",
+          "evidence": "docs/evidence/gate_s/report_baseline.json (frozen baseline, corpus C)"
+        },
+        "after": "PASS (product change only; the case text and its expectations are unchanged)",
+        "product_change": "crates/aether-kernel/src/{brep,step_io}.rs: union-find shell partition + one CLOSED_SHELL/MANIFOLD_SOLID_BREP per connected body",
+        "witness": "crates/aether-kernel/tests/wp_s11_multi_body_shells.rs::{disjoint_union_of_2_has_2_shells,shell_count_equals_solid_count} plus crates/aether-lang/tests/wp_s11_multi_body_export.rs (end-to-end DSL -> write_step)"
+      }
+    ],
+    "unchanged_still_lie": [
+      {
+        "case": "C-AUDIT-S11-two-let",
+        "why": "Two independent `let` pipelines with no boolean (`let keep = box(10mm); let drop = box(20mm);`) are a multi-body *result* problem, not a writer problem: the evaluator publishes only the last pipeline handle as `final_handle` and the snapshot volume is that one body (8000 instead of 9000). Fixing it requires a multi-body solid handle in the kernel/contracts plus evaluator root-aggregation semantics — outside WP-S11's write scope (crates/aether-kernel/src/{brep,step_io}.rs) and its no-contract-edit rule.",
+        "classification": "residual S11 work, explicitly listed as not_covered in docs/evidence/waves/WP-S11/REPORT.md §5 and proven_red.json; NOT a WP-S11 yield"
+      },
+      {
+        "case": "C-SILENT-unused_solid_dropped",
+        "why": "Same independent-`let` semantics as C-AUDIT-S11-two-let (expects volume 9000 + degraded flag); not the disjoint-union export defect this WP fixes.",
+        "classification": "residual S11 work (same follow-up WP); NOT a WP-S11 yield"
+      }
+    ]
+  },
+  "negative_controls": {
+    "nc1_pre_fix_writer": {
+      "what": "the two new kernel witnesses at commit 2a916705ffdebcd4fca4e07c18d58fdb0c4f9b9f (test file only; product = master e3061298cb5f33c2e75a0cbbcf9a4209390d42ef)",
+      "result": "test result: FAILED. 0 passed; 2 failed — 1 MANIFOLD_SOLID_BREP and 1 CLOSED_SHELL for a 2-body union",
+      "evidence": "docs/evidence/waves/WP-S11/proven_red_disjoint_union.log"
+    },
+    "nc2_post_fix_writer": {
+      "what": "the same witnesses on the fixed writer",
+      "result": "test result: ok. 2 passed; 0 failed — 2 MANIFOLD_SOLID_BREP / 2 CLOSED_SHELL, per-body volumes 1000 mm^3 + 8000 mm^3 reconstructed from the STEP bytes",
+      "evidence": "docs/evidence/waves/WP-S11/green_after_fix.log"
+    },
+    "nc3_single_body_not_inflated": {
+      "what": "the writer must stay byte-identical for single-body exports (existing STEP roundtrip / metadata / honesty suites)",
+      "result": "green: cargo test -j 1 -p aether-kernel --no-fail-fast (whole crate) after the fix; single-body exact path emits one CLOSED_SHELL as before",
+      "evidence": "docs/evidence/waves/WP-S11/kernel_suite_after_fix.log"
+    }
+  },
+  "notes": [
+    "No frozen case text, no assertion implementation and no baseline artefact is edited by this WP; the only corpus-side artefact is the additive draft under docs/evidence/waves/WP-S11/.",
+    "The frozen baseline already counted C-AUDIT-S11-disjoint-shells as LIE; the flip to PASS is product movement and must be re-measured by running `python tools/gate_s/run.py --fast` after merge (not run inside this WP to keep hidden builds out of the gate evidence).",
+    "The 2 residual LIE cases belong to the independent-`let` multi-body semantics (follow-up), not to the disjoint-union shell partition fixed here; they must stay in the ledger until the follow-up lands."
+  ]
+}
