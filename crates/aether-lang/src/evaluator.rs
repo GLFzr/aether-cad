@@ -1,6 +1,6 @@
 use aether_contracts::{
-    ConstructiveOpKind, ConstructiveStepSnapshot, GeometryKernelTrait, PhysicalUnit, SemanticPredicateContract,
-    SemanticSelectorContract, TopologyDomain,
+    ConstructiveOpKind, ConstructiveStepSnapshot, GeometryKernelTrait, PhysicalUnit, SelfHealingWarningContract,
+    SemanticPredicateContract, SemanticSelectorContract, TopologyDomain,
 };
 use aether_math::sketch_solver::{PlanarSketchSolver, SketchConstraint};
 use aether_math::units::Quantity;
@@ -243,6 +243,13 @@ impl IncrementalDagEvaluator {
 
                 // Cache miss: execute real kernel call and invalidate downstream steps
                 kernel_calls += 1;
+                // D-023: a feature can report a degradation out of band (WP-K4's partially feasible
+                // fillet: some selected edges skipped; the analytic self-healing fillet: faceted
+                // blend / reduced radius). The frozen trait signature carries it in the return
+                // value, and discarding it here would make the snapshot below look like a clean
+                // full success. It is collected here and attached to the snapshot after
+                // `export_snapshot` (which also re-derives it from the owning backend).
+                let mut feature_warning = None;
                 let (new_handle, op_kind, feat_name) = execute_call_on_kernel(
                     kernel,
                     current_handle,
@@ -250,9 +257,13 @@ impl IncrementalDagEvaluator {
                     &eval_args,
                     &pipeline.var_name,
                     &solved_sketches,
+                    &mut feature_warning,
                 )?;
                 let mut snap = kernel.export_snapshot(new_handle, step_index, &feat_name, op_kind, call.span)?;
                 snap.feature_name = feat_name;
+                if snap.healing_warning.is_none() {
+                    snap.healing_warning = feature_warning;
+                }
 
                 self.cache.insert(
                     step_index,
@@ -818,6 +829,8 @@ fn execute_call_on_kernel(
     args: &[(String, EvalVal)],
     var_name: &str,
     solved_sketches: &HashMap<String, Vec<[f64; 2]>>,
+    // D-023 out-of-band degradation channel: set when the executed feature reported a warning.
+    feature_warning: &mut Option<SelfHealingWarningContract>,
 ) -> Result<(u64, ConstructiveOpKind, String), String> {
     let tag = get_text(args, "tag", call.op_name.as_str())?;
     match call.op_name.as_str() {
@@ -1093,7 +1106,8 @@ fn execute_call_on_kernel(
             let base = cur_handle.ok_or("fillet requires an existing base solid")?;
             let sel = get_selector(args, "target")?;
             let r = positive_dimension("fillet", "radius", get_scalar(args, "radius", 2.0)?)?;
-            let (h, _) = kernel.apply_fillet(base, &sel, r, &tag)?;
+            let (h, warning) = kernel.apply_fillet(base, &sel, r, &tag)?;
+            *feature_warning = warning;
             Ok((h, ConstructiveOpKind::Fillet, tag))
         }
         "chamfer" => {

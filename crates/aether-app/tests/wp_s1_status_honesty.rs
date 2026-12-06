@@ -97,48 +97,38 @@ fn export_igs_empty_payload_is_error() {
 
     // (ii) A box is plane/cylinder geometry, so after WP-S12 (M26) the analytic build delivers real
     // IGES entity records: 200 + Directory-Entry lines, not 200 + 0 bytes and not "unavailable".
-    // The OCCT-feature build still has no analytic B-Rep channel (contract D10; the channel belongs
-    // to WP-K5), so the same request must stay an explicit refusal there — never a silent 0 bytes.
-    #[cfg(not(feature = "occt"))]
-    {
-        let (igs_status, igs_ct, igs_body) =
-            backend.dispatch_http("POST", "/api/export/igs", br#"{"part_name":"ProbeBox"}"#);
-        assert_eq!(
-            igs_status,
-            200,
-            "IGES export of an evaluated box must be a real 200 delivery after M26, got {}: {}",
-            igs_status,
-            String::from_utf8_lossy(&igs_body)
-        );
-        assert_eq!(igs_ct, "text/plain");
-        let igs_text = String::from_utf8_lossy(&igs_body);
-        let de_records = igs_text
-            .lines()
-            .filter(|line| line.len() == 80 && &line[72..73] == "D")
-            .count();
-        assert!(
-            de_records >= 2,
-            "M26: the IGES delivery must carry directory-entry records, got {de_records} in {} bytes",
-            igs_body.len()
-        );
-        println!(
-            "T-WP-S1-A2 POST /api/export/igs (box) -> 200 ({} bytes, {de_records} DE lines)",
-            igs_body.len()
-        );
-    }
-    #[cfg(feature = "occt")]
-    {
-        let refusal = assert_refusal(
-            "POST /api/export/igs with the OCCT-mode kernel",
-            backend.dispatch_http("POST", "/api/export/igs", br#"{"part_name":"ProbeBox"}"#),
-        );
-        let reason = refusal["error"].as_str().unwrap();
-        assert!(
-            reason.contains("analytic"),
-            "the OCCT-mode IGES refusal must name the missing analytic B-Rep channel, got: {reason}"
-        );
-        println!("T-WP-S1-A2 POST /api/export/igs (occt build) -> 501 ({reason})");
-    }
+    //
+    // WP-K5 (register M17) wires the analytic IGES channel through the contract-v3 D10 read-only
+    // accessor, so the **OCCT-mode build** (the product default since WP-K5/M18) delivers the very
+    // same bytes for an analytic-owned handle. The old expectation — "the OCCT build must refuse
+    // with 501" — described the pre-WP-K5 capability gap, not desired behaviour, and it is now
+    // rebaselined to the stronger assertion (real delivery in both builds). The explicit-refusal
+    // half still exists for OCCT-*owned* handles and is pinned by
+    // `wp_k5_default_occt::occt_owned_handle_channel_refusal_is_explicit`.
+    let (igs_status, igs_ct, igs_body) =
+        backend.dispatch_http("POST", "/api/export/igs", br#"{"part_name":"ProbeBox"}"#);
+    assert_eq!(
+        igs_status,
+        200,
+        "IGES export of an evaluated box must be a real 200 delivery after M26/WP-K5, got {}: {}",
+        igs_status,
+        String::from_utf8_lossy(&igs_body)
+    );
+    assert_eq!(igs_ct, "text/plain");
+    let igs_text = String::from_utf8_lossy(&igs_body);
+    let de_records = igs_text
+        .lines()
+        .filter(|line| line.len() == 80 && &line[72..73] == "D")
+        .count();
+    assert!(
+        de_records >= 2,
+        "M26: the IGES delivery must carry directory-entry records, got {de_records} in {} bytes",
+        igs_body.len()
+    );
+    println!(
+        "T-WP-S1-A2 POST /api/export/igs (box) -> 200 ({} bytes, {de_records} DE lines)",
+        igs_body.len()
+    );
 
     // (ii-b) The S1 control that applies in every build: a channel that genuinely has no payload
     // must be a loud 4xx/5xx refusal carrying the kernel's reason, never a 200 with zero bytes.

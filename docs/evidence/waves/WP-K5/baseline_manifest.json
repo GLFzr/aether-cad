@@ -1,0 +1,161 @@
+{
+  "wp": "WP-K5",
+  "date": "2026-12-06",
+  "description": "'Changed suite' audit backing the baseline_changes_ledger_complete criterion. 'Changed test' = (a) a test name that disappears from the default workspace suite, (b) a test whose pinned expectation had to change, or (c) an existing test whose build gate was removed so it runs in the new default build. A test that keeps its name, body and expectations and still passes is verified-not-changed by the full-suite run (raw/default_gate_after.log).",
+  "pre_change": {
+    "commit": "20354e0",
+    "default_suite": "docs/evidence/waves/WP-K5/raw/pre_change_test_names_default.txt",
+    "default_suite_count": 402,
+    "default_suite_source": "docs/evidence/waves/W3/test_names_default.now (Lead gate run at 20354e0, copied verbatim before WP-K5 touched the tree)",
+    "occt_gate_suite": "docs/evidence/waves/WP-K5/raw/pre_change_test_names_occt.txt"
+  },
+  "post_change": {
+    "default_suite": "docs/evidence/waves/WP-K5/raw/post_change_test_names_default.txt",
+    "default_suite_count": 455,
+    "default_gate": "docs/evidence/waves/WP-K5/raw/default_gate_after.log",
+    "default_gate_result": "459 passed / 0 failed (cargo test -j 1 --workspace)"
+  },
+  "frozen_name_ledger": "docs/evidence/waves/W0/test_names_default.txt",
+  "frozen_name_ledger_missing_from_post": [],
+  "changed_tests": [
+    {
+      "test": "export_igs_empty_payload_is_error",
+      "file": "crates/aether-app/tests/wp_s1_status_honesty.rs",
+      "kind": "expectation_changed",
+      "old": "OCCT-mode branch expected HTTP 501 (explicit refusal)",
+      "new": "OCCT-mode branch expects HTTP 200 + >=2 IGES DE records (real delivery)",
+      "why": "register M17 six-channel wiring: analytic-owned handles are readable in the OCCT-mode build through the contract-v3 D10 accessor, so IGES really delivers. Assertion strengthened, tolerance unchanged."
+    },
+    {
+      "test": "gold_11_live_http_ipc_and_exact_step_export",
+      "file": "crates/aether-app/tests/golden_cad_benchmarks.rs",
+      "kind": "gate_removed_restored_to_default_suite",
+      "old": "cfg(not(feature=\"occt\")): not compiled/run in the OCCT-mode build",
+      "new": "runs in both builds; assertions unchanged",
+      "why": "register M17: the channel it exercises is available in the OCCT-mode build now; removing the build gate keeps the test name in the default suite (no coverage loss)."
+    },
+    {
+      "test": "server::tests::rollback_out_of_range_is_error",
+      "file": "crates/aether-mcp/src/server.rs",
+      "kind": "gate_removed_restored_to_default_suite",
+      "old": "cfg(not(feature=\"occt\")): not compiled/run in the OCCT-mode build",
+      "new": "runs in both builds; assertions unchanged",
+      "why": "register M17: the channel it exercises is available in the OCCT-mode build now; removing the build gate keeps the test name in the default suite (no coverage loss)."
+    },
+    {
+      "test": "server::tests::test_dispatch_17_real_tools_structure",
+      "file": "crates/aether-mcp/src/server.rs",
+      "kind": "gate_removed_restored_to_default_suite",
+      "old": "cfg(not(feature=\"occt\")): not compiled/run in the OCCT-mode build",
+      "new": "runs in both builds; assertions unchanged",
+      "why": "register M17: the channel it exercises is available in the OCCT-mode build now; removing the build gate keeps the test name in the default suite (no coverage loss)."
+    },
+    {
+      "test": "server::tests::test_former_stub_tools_compute_real_geometry_when_inputs_exist",
+      "file": "crates/aether-mcp/src/server.rs",
+      "kind": "gate_removed_restored_to_default_suite",
+      "old": "cfg(not(feature=\"occt\")): not compiled/run in the OCCT-mode build",
+      "new": "runs in both builds; assertions unchanged",
+      "why": "register M17: the channel it exercises is available in the OCCT-mode build now; removing the build gate keeps the test name in the default suite (no coverage loss)."
+    },
+    {
+      "test": "server::tests::test_loft_nurbs_continuity_and_curvature_are_real",
+      "file": "crates/aether-mcp/src/server.rs",
+      "kind": "gate_removed_restored_to_default_suite",
+      "old": "cfg(not(feature=\"occt\")): not compiled/run in the OCCT-mode build",
+      "new": "runs in both builds; assertions unchanged",
+      "why": "register M17: the channel it exercises is available in the OCCT-mode build now; removing the build gate keeps the test name in the default suite (no coverage loss)."
+    },
+    {
+      "test": "tools::tests::iges_entity_written",
+      "file": "crates/aether-mcp/src/tools.rs",
+      "kind": "gate_removed_restored_to_default_suite",
+      "old": "cfg(not(feature=\"occt\")): not compiled/run in the OCCT-mode build",
+      "new": "runs in both builds; assertions unchanged",
+      "why": "register M17: the channel it exercises is available in the OCCT-mode build now; removing the build gate keeps the test name in the default suite (no coverage loss)."
+    },
+    {
+      "test": "tools::tests::iges_refuses_unwritable_solids_instead_of_shipping_an_empty_payload",
+      "file": "crates/aether-mcp/src/tools.rs",
+      "kind": "gate_removed_restored_to_default_suite",
+      "old": "cfg(not(feature=\"occt\")): not compiled/run in the OCCT-mode build",
+      "new": "runs in both builds; assertions unchanged",
+      "why": "register M17: the channel it exercises is available in the OCCT-mode build now; removing the build gate keeps the test name in the default suite (no coverage loss)."
+    }
+  ],
+  "removed_tests": [],
+  "restored_gated_tests": [
+    "gold_11_live_http_ipc_and_exact_step_export",
+    "server::tests::rollback_out_of_range_is_error",
+    "server::tests::test_dispatch_17_real_tools_structure",
+    "server::tests::test_former_stub_tools_compute_real_geometry_when_inputs_exist",
+    "server::tests::test_loft_nurbs_continuity_and_curvature_are_real",
+    "tools::tests::iges_entity_written",
+    "tools::tests::iges_refuses_unwritable_solids_instead_of_shipping_an_empty_payload"
+  ],
+  "occt_gated_tests_now_in_the_default_suite": [
+    "a_concave_fillet_adds_material_instead_of_silently_doing_nothing",
+    "a_disjoint_union_is_reported_not_silently_truncated",
+    "a_faceted_export_is_rejected_unless_whitelisted",
+    "a_multi_shell_body_keeps_the_documented_watertight_false_negative",
+    "a_shell_that_changes_nothing_is_an_error_not_a_success",
+    "analytic_only_methods_fail_honestly_and_never_reach_occt",
+    "auto_kernel_is_send_and_sync",
+    "auto_kernel_read_only_diagnostics_preserve_state",
+    "auto_kernel_transforms_follow_the_handle",
+    "chamfer_does_not_fall_back_to_silent_clamping",
+    "clean_box_goes_through_the_analytic_path_without_fallback",
+    "draft_extrude_never_silently_loses_draft",
+    "duplicate_union_returns_the_base_and_records_nothing",
+    "every_feature_combination_roundtrips_within_1e_9",
+    "export_snapshot_reports_the_real_volume_before_for_occt_handles",
+    "fillet_falls_back_to_analytic_self_healing_when_occt_errors",
+    "fillet_goes_to_occt_first",
+    "handles_never_collide_across_backends",
+    "mixed_handles_route_by_ownership",
+    "no_handle_growth_after_20_bridges",
+    "occt::inertia_world_origin_consistent",
+    "occt::occt_workspace_still_reports_analytic_inertia_as_unavailable",
+    "occt_backend::axis_extreme_extreme_set_matches_occt_backend",
+    "occt_backend::axis_extreme_top_k_matches_analytic_backend",
+    "occt_backend::edge_parallel_matches_analytic_backend",
+    "occt_backend::within_sphere_narrows_to_8_edges_on_both_backends",
+    "occt_backend::within_sphere_rejects_degenerate_ball_on_occt_backend",
+    "occt_backend_disclosure::axis_extreme_rejects_degenerate_axis_on_occt_backend",
+    "occt_backend_disclosure::bored_plate_axis_max_disclosure_matches_occt_backend",
+    "occt_backend_within_box::within_box_selection_matches_occt_backend",
+    "occt_bodies_carry_world_origin_inertia",
+    "occt_feature_refuses_an_expired_request_deadline_without_allocating",
+    "occt_mode_reports_analytic_only_export_channels_as_explicit_errors",
+    "occt_routing::validation_error_is_not_masked_by_occt_fallback",
+    "occt_workspace_routes_snapshot_and_step_export_through_the_autokernel",
+    "read_step_returns_the_backend_that_actually_parsed_it",
+    "shell_goes_to_occt_first_on_an_analytic_base",
+    "the_bridge_preserves_volume_within_1e_9",
+    "the_extracted_shell_is_what_the_step_file_contains",
+    "the_fillet_is_a_true_rolling_ball_arc_not_a_two_facet_prism",
+    "the_gate_would_have_caught_the_un_shelled_export",
+    "tools::tests::step_product_name_is_part_name_on_an_occt_written_step",
+    "transforms_follow_the_occt_handle",
+    "two_backends_convexity_agree"
+  ],
+  "new_tests_this_wp": [
+    "default_build_manifold_step_for_fillet",
+    "six_channels_available_in_occt_mode",
+    "occt_owned_handle_channel_refusal_is_explicit",
+    "analytic_exact_body_snapshot_declares_analytic_exact_honesty",
+    "analytic_fillet_snapshot_is_degraded_faceted_with_measured_reason",
+    "analytic_self_healed_fillet_snapshot_keeps_the_warning",
+    "occt_wiring::clean_fillet_snapshot_is_exact_brep_honesty",
+    "occt_wiring::partial_fillet_carries_a_degradation_warning",
+    "baseline_changes_ledger_complete"
+  ],
+  "counts": {
+    "pre_default": 402,
+    "post_default": 455,
+    "disappeared": 0,
+    "added": 53,
+    "changed_tests": 8,
+    "rebaselined": 1
+  }
+}

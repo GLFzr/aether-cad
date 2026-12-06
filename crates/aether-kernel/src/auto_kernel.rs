@@ -89,9 +89,9 @@ use std::time::Instant;
 
 use aether_contracts::contract_v3::diagnostics::KernelReadOnlyDiagnostics;
 use aether_contracts::{
-    ConstructiveOpKind, ConstructiveStepSnapshot, EdgeMetadataContract, FaceMetadataContract, GeometryKernelTrait,
-    SelfHealingWarningContract, SemanticSelectorContract, SolidMetricsContract, SourceSpanContract,
-    TessellatedSolidContract,
+    AccuracyContract, ConstructiveOpKind, ConstructiveStepSnapshot, EdgeMetadataContract, FaceMetadataContract,
+    GeometryKernelTrait, RepresentationHonesty, RepresentationKind, SelfHealingWarningContract,
+    SemanticSelectorContract, SolidMetricsContract, SourceSpanContract, TessellatedSolidContract,
 };
 use aether_kernel_occt::budget::{check_deadline, BudgetedRequest, RequestBudget};
 use aether_kernel_occt::OcctKernel;
@@ -217,6 +217,16 @@ pub struct AutoKernel {
     next_id: AtomicU64,
     fallbacks: Mutex<Vec<FallbackRecord>>,
     before_volumes: Mutex<HashMap<u64, f64>>,
+    /// D-023/D17: per-handle degradation warnings produced by a feature call.
+    ///
+    /// The trait returns `Some(SelfHealingWarningContract)` out of band, but the snapshot for the
+    /// resulting handle is built later (and, for OCCT-owned handles, by a backend that never sees
+    /// the warning). This table is the router's memory of "this handle is a degraded result": it
+    /// is read only by [`GeometryKernelTrait::export_snapshot`] while composing that handle's
+    /// snapshot. It is **not** a public accessor and it never changes routing (contract D10 v3
+    /// invariant 4); a handle that had no warning is absent, and an old entry is overwritten by a
+    /// later feature applied on top of the same handle id only if that feature itself warns.
+    warnings: Mutex<HashMap<u64, SelfHealingWarningContract>>,
 }
 
 impl Default for AutoKernel {
@@ -235,6 +245,7 @@ impl AutoKernel {
             next_id: AtomicU64::new(1),
             fallbacks: Mutex::new(Vec::new()),
             before_volumes: Mutex::new(HashMap::new()),
+            warnings: Mutex::new(HashMap::new()),
         }
     }
 
@@ -344,6 +355,31 @@ impl AutoKernel {
 
     fn before_volumes(&self) -> MutexGuard<'_, HashMap<u64, f64>> {
         self.before_volumes.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn warning_log(&self) -> MutexGuard<'_, HashMap<u64, SelfHealingWarningContract>> {
+        self.warnings.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Remembers the degradation warning a feature produced for `handle` (D-023 / contract D17).
+    ///
+    /// Only called from the feature paths that *return* a warning channel (`apply_fillet`); a
+    /// `None` warning is a clean success and leaves no entry, so a stale warning can never be
+    /// inherited by a later handle (handles are never reused: `next_id` is monotonic).
+    fn record_feature_warning(&self, handle: u64, warning: Option<&SelfHealingWarningContract>) {
+        match warning {
+            Some(warning) => {
+                self.warning_log().insert(handle, warning.clone());
+            }
+            None => {
+                self.warning_log().remove(&handle);
+            }
+        }
+    }
+
+    /// The warning recorded for `handle`, if its producing feature reported a degradation.
+    fn warning_of(&self, handle: u64) -> Option<SelfHealingWarningContract> {
+        self.warning_log().get(&handle).cloned()
     }
 
     /// Allocates the only kind of handle the outside world ever sees: an `AutoKernel` id.
@@ -623,11 +659,19 @@ impl AutoKernel {
         match base_ref {
             // R2: an OCCT-owned base that fails is a failure. The analytic backend cannot replay an
             // OCCT feature result, and the bridge is one-way (contract D9).
+            //
+            // D-023: the OCCT backend's warning channel is **not** discarded. WP-K4's per-edge
+            // feasibility precheck reports a partially feasible request through exactly this
+            // channel (the frozen trait signature has no other non-`Err` slot); swallowing it
+            // would turn "some selected edges were skipped" into a silent full success, which is
+            // the LIE D17 forbids.
             BackendRef::Occt(base_occt) => {
-                let (result, _warning) =
+                let (result, warning) =
                     self.occt
                         .apply_fillet_with_deadline(base_occt, selector, radius_mm, feature_tag, deadline)?;
-                Ok((self.alloc(BackendRef::Occt(result), base_volume), None))
+                let handle = self.alloc(BackendRef::Occt(result), base_volume);
+                self.record_feature_warning(handle, warning.as_ref());
+                Ok((handle, warning))
             }
             BackendRef::Analytic(base_analytic) => {
                 // Contract D16 #11: OCCT is the designated primary backend for a true rolling-ball
@@ -641,10 +685,14 @@ impl AutoKernel {
                     .occt
                     .apply_fillet_with_deadline(bridged.handle(), selector, radius_mm, feature_tag, deadline)
                 {
-                    Ok((result, _warning)) => {
-                        // Contract D15.1: an OCCT success never carries a self-healing warning.
+                    Ok((result, warning)) => {
+                        // Contract D15.1 (as corrected by the v3.4 appendix / D-024): a clean OCCT
+                        // success carries no warning, but a **partially feasible** request does.
+                        // The warning travels with the handle instead of being dropped.
                         drop(bridged);
-                        Ok((self.alloc(BackendRef::Occt(result), base_volume), None))
+                        let handle = self.alloc(BackendRef::Occt(result), base_volume);
+                        self.record_feature_warning(handle, warning.as_ref());
+                        Ok((handle, warning))
                     }
                     Err(occt_error) => {
                         // Contract D15.2: only now (analytic base, OCCT failed) may the analytic
@@ -665,7 +713,9 @@ impl AutoKernel {
                                     .to_string(),
                             );
                         }
-                        Ok((self.alloc(BackendRef::Analytic(result), base_volume), warning))
+                        let handle = self.alloc(BackendRef::Analytic(result), base_volume);
+                        self.record_feature_warning(handle, warning.as_ref());
+                        Ok((handle, warning))
                     }
                 }
             }
@@ -1072,8 +1122,16 @@ impl GeometryKernelTrait for AutoKernel {
         match self.resolve(handle)? {
             // Contract D16 #15: the analytic backend tracks its own per-step before-volume.
             BackendRef::Analytic(analytic) => {
-                self.analytic
-                    .export_snapshot(analytic, step_index, feature_name, op_kind, span)
+                let mut snapshot = self
+                    .analytic
+                    .export_snapshot(analytic, step_index, feature_name, op_kind, span)?;
+                // D-023: the analytic fallback may have produced a self-healing warning on this
+                // handle; its own snapshot already reads the stored warning, but the router's
+                // record is authoritative when both exist (they are the same value here).
+                if let Some(warning) = self.warning_of(handle) {
+                    snapshot.healing_warning = Some(warning);
+                }
+                Ok(snapshot)
             }
             BackendRef::Occt(occt) => {
                 let mut snapshot = self
@@ -1088,6 +1146,35 @@ impl GeometryKernelTrait for AutoKernel {
                 };
                 snapshot.volume_before_mm3 = before;
                 snapshot.volume_delta_mm3 = snapshot.volume_after_mm3 - before;
+                // D-023 / contract D17: the OCCT backend's result is an exact B-Rep
+                // (`MANIFOLD_SOLID_BREP`), but a feature that skipped part of its selection is a
+                // **degraded** success and must say so in the snapshot itself — not only in a log.
+                // The warning channel is the only place the OCCT feature reports the reduced
+                // selection, so the two are joined here.
+                let warning = self.warning_of(handle);
+                snapshot.healing_warning = warning.clone();
+                snapshot.representation_honesty = Some(match &warning {
+                    None => {
+                        RepresentationHonesty::exact(RepresentationKind::ManifoldSolidBrep, AccuracyContract::exact())
+                    }
+                    Some(warning) => {
+                        let reason = format!(
+                            "the {} result is degraded: requested {} mm, applied {} mm (measured); {}",
+                            warning.feature_name, warning.requested_value_mm, warning.fallback_value_mm, warning.reason
+                        );
+                        RepresentationHonesty::degraded(
+                            RepresentationKind::ManifoldSolidBrep,
+                            AccuracyContract::exact(),
+                            reason,
+                        )
+                        .unwrap_or_else(|_| {
+                            RepresentationHonesty::exact(
+                                RepresentationKind::ManifoldSolidBrep,
+                                AccuracyContract::exact(),
+                            )
+                        })
+                    }
+                });
                 Ok(snapshot)
             }
         }

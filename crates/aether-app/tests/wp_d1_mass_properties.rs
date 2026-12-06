@@ -634,10 +634,10 @@ mod occt {
             }
         }
         // Symmetry is part of the tensor contract, not an accident of the closed form.
-        for row in 0..3 {
-            for col in row + 1..3 {
+        for (row, measured_row) in measured.iter().enumerate() {
+            for (col, upper) in measured_row.iter().enumerate().skip(row + 1) {
                 assert_rel_eq(
-                    measured[row][col],
+                    *upper,
                     measured[col][row],
                     1e-15,
                     &format!("inertia symmetry [{row}][{col}] vs [{col}][{row}]"),

@@ -1,7 +1,8 @@
 use aether_contracts::{
-    ConstructiveOpKind, ConstructiveStepSnapshot, EdgeMetadataContract, FaceMetadataContract, GeometryKernelTrait,
-    MaterialDensitySource, RepresentationHonesty, SelfHealingWarningContract, SemanticSelectorContract,
-    SolidMetricsContract, SourceSpanContract, TessellatedSolidContract, DEFAULT_MATERIAL_DENSITY_KG_M3,
+    AccuracyContract, AccuracyUnit, ConstructiveOpKind, ConstructiveStepSnapshot, EdgeMetadataContract,
+    FaceMetadataContract, GeometryKernelTrait, MaterialDensitySource, RepresentationHonesty, RepresentationKind,
+    SelfHealingWarningContract, SemanticSelectorContract, SolidMetricsContract, SourceSpanContract,
+    TessellatedSolidContract, DEFAULT_MATERIAL_DENSITY_KG_M3,
 };
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
@@ -864,6 +865,35 @@ impl GeometryKernelTrait for HybridGeometryKernel {
         let faces = to_face_metadata(&st.solid.faces);
         let edges = to_edge_metadata(&st.solid.edges);
 
+        // D-023 / contract D17: the snapshot must carry the representation honesty of its result.
+        // A feature that degraded the geometry (the analytic fillet's faceted blend, a reduced
+        // radius) stored the record on the handle; otherwise a body with an `exact_brep` is the
+        // closed-form analytic representation, and a body without one is a faceted approximation
+        // that must say so instead of claiming an exact B-Rep.
+        let honesty = self.representation_honesty(handle).unwrap_or_else(|| {
+            if st.solid.exact_brep.is_some() {
+                RepresentationHonesty::exact(RepresentationKind::AnalyticExact, AccuracyContract::exact())
+            } else {
+                RepresentationHonesty::degraded(
+                    RepresentationKind::FacetedBrep,
+                    AccuracyContract::approximate(
+                        crate::exact_tessellator::EXACT_TESSELLATION_CHORD_TOL_MM,
+                        AccuracyUnit::Millimeter,
+                    ),
+                    format!(
+                        "the analytic backend produced a faceted body ({} faces, no exact B-Rep): the \
+                         curved geometry is a triangle mesh within {:.3} mm chord deviation, not the \
+                         closed-form surface, so the STEP export can only be FACETED_BREP",
+                        st.solid.faces.len(),
+                        crate::exact_tessellator::EXACT_TESSELLATION_CHORD_TOL_MM
+                    ),
+                )
+                .unwrap_or_else(|_| {
+                    RepresentationHonesty::exact(RepresentationKind::AnalyticExact, AccuracyContract::exact())
+                })
+            }
+        });
+
         let mut snapshot = ConstructiveStepSnapshot {
             step_index,
             feature_name: feature_name.to_string(),
@@ -893,6 +923,7 @@ impl GeometryKernelTrait for HybridGeometryKernel {
             mass_property_accuracy: None,
             mass_property_note: None,
             density_source: None,
+            representation_honesty: Some(honesty),
         };
         // WP-D1 / M07: an explicitly assigned density is used as-is; with no assignment the
         // documented default material (structural steel) is used and labelled as an assumption.
