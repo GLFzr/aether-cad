@@ -19,7 +19,7 @@ use aether_assembly::tree::{
 };
 use aether_kernel::tessellator::HybridGeometryKernel;
 use aether_lang::parser::parse_aether_module;
-use nalgebra::{Isometry3, Translation3};
+use nalgebra::{Isometry3, Translation3, Vector3};
 
 const TOL: f64 = 1e-9;
 /// The solver's documented absolute stop floor for solved poses is 1e-9 mm; accept the mate-level
@@ -268,5 +268,74 @@ part("CAP-003", solid = cap, at = [50mm, 40mm, 10mm]);
         transform_translation(&cap_row.world_transform),
         [50.0, 40.0, 10.0],
         "CAP-003 declared placement",
+    );
+}
+
+/// P2-3: `apply_assembly_poses` must convert the graph's **world** pose into the leaf's
+/// **parent-relative** local transform. For a nested leaf (product → group → part) writing the
+/// world pose into `local_transform` double-applies the parent chain and silently misplaces the
+/// part (observed before the fix: world pose (10,0,0) came out as world (10,0,100) under a group
+/// translated by (0,0,100)).
+#[test]
+fn assembly_tree_nested_leaf_write_back_uses_parent_frame() {
+    let mut graph = AssemblyGraph::default();
+    graph.add_part(part("BASE", true, Isometry3::identity()));
+    graph.add_part(part(
+        "LINK",
+        false,
+        Isometry3::from_parts(Translation3::new(10.0, 0.0, 0.0), Default::default()),
+    ));
+    graph.add_mate(MateConstraint::CoincidentPoints {
+        part_a: 0,
+        local_pt_a: [10.0, 0.0, 0.0],
+        part_b: 1,
+        local_pt_b: [0.0, 0.0, 0.0],
+    });
+    solve_assembly(&mut graph, &SolveOptions::default()).expect("the link mate must solve");
+    assert!(
+        (graph.parts[1].pose.translation.vector - Vector3::new(10.0, 0.0, 0.0)).norm() <= 1e-6,
+        "fixture: the solved LINK world pose must be (10,0,0), got {:?}",
+        graph.parts[1].pose.translation.vector
+    );
+
+    let mut tree = AssemblyTree::new_product("ASM-NESTED");
+    let root = tree.root_id();
+    tree.add_part(
+        root,
+        "BASE",
+        Some("BASE-001"),
+        aether_assembly::tree::identity_transform(),
+    )
+    .expect("base leaf");
+    let group = tree
+        .add_group(root, "FRAME", aether_assembly::tree::translation_transform([0.0, 0.0, 100.0]))
+        .expect("group under the product root");
+    let link = tree
+        .add_part(
+            group,
+            "LINK",
+            Some("LINK-002"),
+            aether_assembly::tree::translation_transform([0.0, 0.0, 0.0]),
+        )
+        .expect("part under a group");
+
+    tree.apply_assembly_poses(&graph)
+        .expect("every graph part is a leaf of the tree");
+
+    // The solved world pose of LINK is (10,0,0). Parent frame is translated (0,0,100), so the
+    // leaf's *local* transform must be (10,0,-100) and the composed world transform (10,0,0).
+    let world = tree.world_transform(link).expect("link world transform");
+    assert_translation_with(
+        transform_translation(&world),
+        [10.0, 0.0, 0.0],
+        "nested LINK world transform after write-back",
+        1e-6,
+    );
+    let local = tree.node(link).expect("link node").local_transform;
+    assert_translation_with(
+        transform_translation(&local),
+        [10.0, 0.0, -100.0],
+        "nested LINK local transform (parent-relative)",
+        1e-6,
     );
 }

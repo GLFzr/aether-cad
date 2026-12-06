@@ -401,3 +401,219 @@ fn all_grounded_violated_mates_report_no_free_variables() {
     let report = solve_assembly(&mut graph, &SolveOptions::default());
     assert!(report.is_err());
 }
+
+// ============================================================================
+// Review-fix regressions (P2): direction semantics, angle singularities and the
+// absolute residual bound. These tests are behavioural: they compile on the
+// pre-fix implementation and fail there, so the red is a wrong-behaviour red,
+// not only a missing-symbol red.
+// ============================================================================
+
+fn world_direction(graph: &AssemblyGraph, part: usize, local: [f64; 3]) -> Vector3<f64> {
+    graph.parts[part]
+        .pose
+        .transform_vector(&Vector3::from(local))
+        .normalize()
+}
+
+fn failing_message(result: Result<aether_assembly::constraint_solver::SolveReport, Box<aether_assembly::constraint_solver::SolveFailure>>) -> String {
+    match result {
+        Ok(report) => format!("solver unexpectedly reported success: {report:?}"),
+        Err(failure) => format!("{} / {}", failure.reason, failure.suggestion),
+    }
+}
+
+/// P2-1: the coincident-planes mate keeps the legacy `mates.rs` semantics — the two normals must
+/// be **anti-parallel**. A part started on the parallel side must be driven to the anti-parallel
+/// side, and an exactly parallel start must be rejected as an ambiguous 180° choice instead of
+/// being accepted as an already-satisfied mate.
+#[test]
+fn coincident_planes_enforce_antiparallel_normals() {
+    // Case A: tilted start (dot = cos 0.4 = +0.921) on the *wrong* side; the solver must flip it.
+    let mut graph = AssemblyGraph::default();
+    graph.add_part(identity_part("BASE", true));
+    let tilted = Isometry3::from_parts(
+        Translation3::new(0.0, 0.0, 20.0),
+        UnitQuaternion::from_axis_angle(&Unit::new_normalize(Vector3::x()), 0.4),
+    );
+    graph.add_part(part("FLAP", false, tilted));
+    graph.add_mate(MateConstraint::CoincidentPlanes {
+        part_a: 0,
+        local_origin_a: [0.0, 0.0, 50.0],
+        local_normal_a: [0.0, 0.0, 1.0],
+        part_b: 1,
+        local_origin_b: [0.0, 0.0, 0.0],
+        local_normal_b: [0.0, 0.0, 1.0],
+    });
+    let report = solve_assembly(&mut graph, &SolveOptions::default())
+        .unwrap_or_else(|failure| panic!("the anti-parallel flip must be solvable: {failure:?}"));
+    assert!(report.residuals.max_residual_mm <= 1e-6);
+    let dot = world_direction(&graph, 0, [0.0, 0.0, 1.0]).dot(&world_direction(&graph, 1, [0.0, 0.0, 1.0]));
+    assert!(
+        dot <= -0.999999,
+        "P2-1: coincident planes must converge to anti-parallel normals (dot = -1, legacy mates.rs), got dot = {dot}"
+    );
+    let separation = world_direction(&graph, 0, [0.0, 0.0, 1.0]).dot(
+        &(graph.parts[1].pose.transform_point(&nalgebra::Point3::new(0.0, 0.0, 0.0)).coords
+            - graph.parts[0].pose.transform_point(&nalgebra::Point3::new(0.0, 0.0, 50.0)).coords),
+    );
+    assert!(separation.abs() <= 1e-6, "planes must be coplanar, offset {separation} mm");
+
+    // Case B: exactly parallel start — the 180° flip is a discrete choice the solver must not
+    // guess silently; it must be reported as an ambiguous direction with an actionable reason.
+    let mut parallel = AssemblyGraph::default();
+    parallel.add_part(identity_part("BASE", true));
+    parallel.add_part(identity_part("FLAP", false));
+    parallel.add_mate(MateConstraint::CoincidentPlanes {
+        part_a: 0,
+        local_origin_a: [0.0, 0.0, 50.0],
+        local_normal_a: [0.0, 0.0, 1.0],
+        part_b: 1,
+        local_origin_b: [0.0, 0.0, 50.0],
+        local_normal_b: [0.0, 0.0, 1.0],
+    });
+    let message = failing_message(solve_assembly(&mut parallel, &SolveOptions::default()));
+    assert!(
+        message.to_ascii_lowercase().contains("ambiguous") || message.to_ascii_lowercase().contains("anti-parallel"),
+        "P2-1: an exactly parallel coincident-planes start must be rejected as ambiguous, got: {message}"
+    );
+}
+
+/// P2-1 (documented semantics): parallel-axis mates are genuinely bidirectional (parallel or
+/// anti-parallel are both satisfied), unlike the directional coincident-planes mate.
+#[test]
+fn parallel_axes_mate_allows_either_direction() {
+    for flip in [0.0, std::f64::consts::PI] {
+        let mut graph = AssemblyGraph::default();
+        graph.add_part(identity_part("BASE", true));
+        let rotation = UnitQuaternion::from_axis_angle(&Unit::new_normalize(Vector3::x()), flip);
+        graph.add_part(part(
+            "SHAFT",
+            false,
+            Isometry3::from_parts(Translation3::new(10.0, 0.0, 0.0), rotation),
+        ));
+        graph.add_mate(MateConstraint::ParallelAxes {
+            part_a: 0,
+            local_axis_a: [0.0, 0.0, 1.0],
+            part_b: 1,
+            local_axis_b: [0.0, 0.0, 1.0],
+        });
+        let measured = aether_assembly::dof_solver::measure_assembly_residuals(&graph);
+        assert!(
+            measured.max_residual_mm <= 1e-9,
+            "parallel-axis mate is bidirectional by design; flip {flip} gave residual {} mm",
+            measured.max_residual_mm
+        );
+    }
+}
+
+/// P2-2: an angle-between-planes mate with a 0° or 180° target is a singular direction choice
+/// (at 0° the opposite branch is indistinguishable to the unsigned angle residual); it must be
+/// rejected as ambiguous instead of being accepted as already satisfied.
+#[test]
+fn angle_mate_at_singular_targets_is_reported_ambiguous() {
+    for (target_deg, initial_rotation) in [
+        (0.0_f64, std::f64::consts::PI),
+        (180.0, 0.0),
+    ] {
+        let mut graph = AssemblyGraph::default();
+        graph.add_part(identity_part("BASE", true));
+        let rotation =
+            UnitQuaternion::from_axis_angle(&Unit::new_normalize(Vector3::x()), initial_rotation);
+        graph.add_part(part(
+            "FLAP",
+            false,
+            Isometry3::from_parts(Translation3::new(0.0, 0.0, 30.0), rotation),
+        ));
+        graph.add_mate(MateConstraint::AngleBetweenPlanes {
+            part_a: 0,
+            local_normal_a: [0.0, 0.0, 1.0],
+            part_b: 1,
+            local_normal_b: [0.0, 0.0, 1.0],
+            angle_deg: target_deg,
+        });
+        let message = failing_message(solve_assembly(&mut graph, &SolveOptions::default()));
+        assert!(
+            message.to_ascii_lowercase().contains("singular")
+                || message.to_ascii_lowercase().contains("ambiguous"),
+            "P2-2: angle mate target {target_deg}° at the singular branch must be rejected as ambiguous/singular, got: {message}"
+        );
+    }
+}
+
+/// P2-2 (generic target): an angle mate with a generic target started from exactly parallel or
+/// anti-parallel normals is a stationary point of the scalar angle residual (zero gradient); the
+/// solver must say so instead of stalling with a generic message.
+#[test]
+fn angle_mate_singular_start_is_named_not_generic_stall() {
+    let mut graph = AssemblyGraph::default();
+    graph.add_part(identity_part("BASE", true));
+    graph.add_part(identity_part("FLAP", false));
+    graph.add_mate(MateConstraint::AngleBetweenPlanes {
+        part_a: 0,
+        local_normal_a: [0.0, 0.0, 1.0],
+        part_b: 1,
+        local_normal_b: [0.0, 0.0, 1.0],
+        angle_deg: 63.0,
+    });
+    let message = failing_message(solve_assembly(&mut graph, &SolveOptions::default()));
+    assert!(
+        message.to_ascii_lowercase().contains("singular") || message.to_ascii_lowercase().contains("ambiguous"),
+        "P2-2: a singular angle start must be named (singular/ambiguous), got: {message}"
+    );
+}
+
+/// P2-4: the relative-residual criterion alone can be satisfied while the absolute residual is
+/// macroscopic on a large assembly. The convergence contract must carry an absolute bound too:
+/// this contradiction (0.5 mm apart) on a 1,000,000 mm characteristic length has relative residual
+/// 2.5e-7 (< 1e-6) but cannot converge in absolute terms.
+#[test]
+fn relative_residual_cannot_mask_an_absolute_violation() {
+    #[derive(Clone)]
+    struct HugeScaleContradiction {
+        value: f64,
+    }
+    impl aether_assembly::constraint_solver::ConstraintSystem for HugeScaleContradiction {
+        fn variable_count(&self) -> usize {
+            1
+        }
+        fn residuals(&self) -> Vec<aether_assembly::constraint_solver::ScalarRow> {
+            vec![
+                aether_assembly::constraint_solver::ScalarRow {
+                    value_mm: self.value,
+                    group: 0,
+                },
+                aether_assembly::constraint_solver::ScalarRow {
+                    value_mm: self.value - 0.5,
+                    group: 1,
+                },
+            ]
+        }
+        fn jacobian(&self) -> nalgebra::DMatrix<f64> {
+            nalgebra::DMatrix::from_row_slice(2, 1, &[1.0, 1.0])
+        }
+        fn apply_delta(&mut self, delta: &nalgebra::DVector<f64>) {
+            self.value += delta[0];
+        }
+        fn characteristic_length_mm(&self) -> f64 {
+            1.0e6
+        }
+    }
+    let mut system = HugeScaleContradiction { value: 0.0 };
+    let options = SolveOptions::default();
+    match aether_assembly::constraint_solver::solve(&mut system, &options) {
+        Ok(report) => panic!(
+            "P2-4: relative residual {} passed the criterion while the absolute residual is {} mm; \
+             convergence must also require an absolute bound",
+            report.residuals.relative_residual, report.residuals.max_residual_mm
+        ),
+        Err(failure) => {
+            let message = format!("{} / {}", failure.reason, failure.suggestion).to_ascii_lowercase();
+            assert!(
+                message.contains("absolute"),
+                "P2-4: the failure must name the absolute bound, got: {message}"
+            );
+            assert!(failure.residuals.max_residual_mm > 0.1);
+        }
+    }
+}
