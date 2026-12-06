@@ -1,0 +1,24 @@
+[package]
+name = "aether-standards"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Parametric standard-part and structural-profile library (fasteners, RHS/SHS/CHS, bearings, connectors) generated from dimension tables"
+
+# WP-I6 (register M25, 档 2): a standard-part library is data, not 50 hand-written models.
+# The crate owns the dimension tables (`data/standards.json`), one parametric generator per part
+# family, a query API that refuses unknown families/sizes with an explicit Err, and two emitters
+# over the very same recipe: a direct kernel-API build (`StandardPart::build_handle`) and a
+# `.aether` model fragment (`StandardPart::aether_module_source`) so a library part is referenced
+# by the ordinary `part(...)` entry and assembled by WP-D2's `build_assembly`.
+[dependencies]
+aether-contracts = { path = "../aether-contracts" }
+aether-kernel = { path = "../aether-kernel" }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+aether-assembly = { path = "../aether-assembly" }
+aether-lang = { path = "../aether-lang" }

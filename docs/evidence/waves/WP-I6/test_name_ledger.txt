@@ -1,0 +1,25 @@
+# WP-I6 new test ledger (assertions added by this WP; no existing test was changed, removed or ignored)
+
+## unit tests (crates/aether-standards/src/catalog.rs)
+  embedded_catalog_loads_and_every_row_builds_a_recipe
+  unknown_family_size_and_category_are_explicit_errors
+  a_dimension_row_with_a_non_positive_value_is_refused
+  a_physically_impossible_size_is_refused_not_silently_built
+
+## integration tests
+crates/aether-standards/tests/wp_i6_catalog.rs:
+  standard_parts_catalog_50
+  standard_part_volumes_match_closed_form
+  standard_parts_all_assemblable_in_one_assembly
+crates/aether-standards/tests/wp_i6_assembly.rs:
+  standard_part_assembly_end_to_end
+  standard_assembly_refuses_unknown_part_and_unknown_mate_reference
+
+## doctest
+  crates/aether-standards/src/lib.rs query-API example
+
+## counts
+  new tests = 10 (4 unit + 5 integration + 1 doctest)
+  existing tests changed = 0
+  existing tests deleted/skipped/ignored = 0
+  aether-assembly suite on this branch = 66 passed / 0 failed (master had the same 66; crate untouched)
