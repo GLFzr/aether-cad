@@ -1,0 +1,4 @@
+# WP-S4 round 4 - aether-app golden benchmarks (final; master 79b76c8 makes the app's default feature occt)
+# cargo test -j 1 -p aether-app --test golden_cad_benchmarks
+running 11 tests
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s

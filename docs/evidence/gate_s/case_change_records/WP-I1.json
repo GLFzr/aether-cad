@@ -1,0 +1,64 @@
+{
+  "record_id": "WP-I1-001",
+  "wp": "WP-I1",
+  "created_at": "2026-12-06T11:05:00+08:00",
+  "updated_at": "2026-12-06T12:20:00+08:00",
+  "update_reason": "Lead 审查 B2：删除不成立的「shipped case 无参数变化→空转」前提；统一真实 commit 记录；按 Lead P2-4 订正草案 build 标签。",
+  "kind": "draft_only",
+  "commit_at_change": {
+    "delivery_branch_base": "92d26d425dace4bda708b3c5fe1b4b8526532863 (master, `git merge master` → merge commit bbda167e92cd01a0f1b7adcadd80cc58ab465547)",
+    "red_capture_tree": "cd3e41b7e0bbdc298fe8e144b7e75e0e44a6b0ff (proven-red 采集时的工作树，WP-I1 改动已 stash)",
+    "note": "此前本记录写 “master baseline at capture; WP-I1 branch base” 与实际不符，已改为上列两个真实 sha。"
+  },
+  "frozen_before": "gate-s/baseline-v2 (`tools/gate_s` tree b77ce9ff54b00b580edba65681b4298c66708bbc; report_baseline_v2.json)",
+  "authorised_by": "docs/NEXT_ROUND_PLAN_V3.md §4.5 WP-I1（Gate-S 用例草案 + case_change_record；红线 3 明确不改 tools/gate_s/**）",
+  "files_modified_in_gate_s": [],
+  "case_drafts": "docs/evidence/waves/WP-I1/gate_s_cases/wp_i1_cases_draft.json",
+  "finding_on_existing_case": {
+    "existing_case": "tools/gate_s/cases/c_honesty.json :: C-AUDIT-M08-tnp (class M, build occt, expect face_id_stable=true)",
+    "correction_of_previous_claim": "上一版本记录称该 case 「两步求值的是同一段源文、没有参数变化 → 空转」。此前提不成立，已删除：shipped case 第二步的内联源文是 param L = 220.0mm（tools/gate_s/cases/c_honesty.json:1836），第一步模型文件默认 L = 200.0mm（docs/evidence/deep_test/models/s02b_bracket_nochamfer.aether:5），参数确实变了（体积 545,147.35 → 590,147.35 mm³）。",
+    "defect_that_does_hold": "断言 `face_id_stable` 只比较两个快照的 face-id **列表**（tools/gate_s/model.py:1073-1083），不比较 id 指向的实体。shipped case 的两边都返回 [1..21]，断言 PASS；但 21 个共享 id 中 6 个指向不同面（surface_kind / outward normal / inner_cavity 变化，例如 Face.11、12、13、15、16、17）。即该 case 不是空转，而是**断言对 M08 是盲的**。",
+    "measured_evidence": "docs/evidence/waves/WP-I1/raw/red_gate_s_shipped_case_perturbation.json（probe: raw/red_gate_s_shipped_case_perturbation.py，read-only 使用 tools/gate_s/driver.py；master 构建二进制 sha256 0aaf5a07…8b016b）",
+    "conclusion": "用映射级断言（id + 实体语义配对）替换 face_id_stable 即可让该 case 真正承重；该替换需要新断言 kind，不在 WP-I1 write scope。"
+  },
+  "draft_cases": [
+    {
+      "id": "wp-i1-face-semantics-across-a-real-parameter-change",
+      "relation": "replaces the assertion of the existing shipped case C-AUDIT-M08-tnp",
+      "needs_new_assertion_kind": "face_semantics_stable",
+      "baseline_verdict_if_merged": "lie（shipped 的 L 200→220 扰动下：id 列表相同但 6/21 个 id 换面；用作者独立扰动 T 25→30 时为 8/21 换面）",
+      "build_impact": "shipped case 是 build: occt，本草案标 build: both；**已测通道只有 default（解析内核）**，occt 通道的映射级断言未测（两个后端目前都没有 persistent-id 通道）。合并时应至少保留 occt 覆盖或由 Gate-S owner 明确降级。",
+      "merge_condition": "Gate-S owner 增加断言 kind；本变体不需要契约/产品改动。"
+    },
+    {
+      "id": "wp-i1-persistent-id-set-stable-across-rebuild",
+      "relation": "new case for the register's own acceptance wording",
+      "needs_new_assertion_kind": "persistent_ids_stable",
+      "merge_condition": "断言 kind + 快照携带 persistent id（契约 D-0xx；WP-I1 红线 2 停手上报）。"
+    },
+    {
+      "id": "wp-i1-selector-rebind-is-explicit",
+      "relation": "new case for the stored-selection honesty path (missing AND alias branches)",
+      "needs_new_assertion_kind": "persistent_id_rebind_error (or error_text on a stored-selection API)",
+      "alias_branch": "不仅「id 缺失 → Err」，还要覆盖「id 仍存在但种群/几何不符 → unverified → Err」：Lead 审查 P1-1 的 1→2 孔、2→3 孔场景。kernel 侧已由 `hole_count_change_reports_lost_not_misbound` 钉住；产品通道不存在。",
+      "merge_condition": "产品侧 stored-selection 通道存在后合并。"
+    }
+  ],
+  "assertion_types_used": [
+    "face_id_stable"
+  ],
+  "assertion_types_proposed": [
+    "face_semantics_stable",
+    "persistent_ids_stable",
+    "persistent_id_rebind_error"
+  ],
+  "existing_cases_modified": [],
+  "baseline_impact": "none（未改动任何冻结 case 文件）",
+  "blocked_on": "新断言 kind 需要 Gate-S owner 实现；persistent-id/rebind 变体另需契约级通道（D-0xx）。WP-I1 交付内核能力、判据测试与证据；草案不并入，避免把已知产品缺口误报成 WP-I1 回归。",
+  "kernel_evidence": {
+    "module": "crates/aether-kernel/src/persistent_id.rs",
+    "criterion_tests": "crates/aether-kernel/tests/wp_i1_persistent_id.rs（persistent_ids_survive_param_change / selector_rebinds_after_rebuild / selector_rebinds_across_ordinal_renumbering / hole_count_change_reports_lost_not_misbound / ordinal 不稳定性对照）",
+    "regression": "crates/aether-lang/tests/wp_i1_regression.rs（74 件 deep-test 语料：拓扑保持子集 35/49 模型 100%；全语料 55.21%，14 个拓扑变化模型逐条披露）"
+  },
+  "follow_up_note": "第三轮 follow-up：raw/red_gate_s_face_semantics.{py,json} 与 raw/run_wp_i1_draft_cases.py 中残留的 “master (20354e0)” 字样已改为真实 red 采集树 cd3e41b7e0bb…；草案第 3 条的 alias 分支在 kernel 侧已由 `rank_swap_is_unverified_not_misbound` + `hole_count_change_reports_lost_not_misbound` 钉住（含破坏性 D4 守卫红：身份校验被关时测试变红，raw/red_identity_verification_disabled.log）。"
+}

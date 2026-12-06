@@ -77,8 +77,9 @@
 use std::time::Instant;
 
 use aether_contracts::{
-    ConstructiveOpKind, ConstructiveStepSnapshot, EdgeMetadataContract, FaceMetadataContract, MaterialDensitySource,
-    SourceSpanContract, TessellatedSolidContract, DEFAULT_MATERIAL_DENSITY_KG_M3,
+    AccuracyContract, ConstructiveOpKind, ConstructiveStepSnapshot, EdgeMetadataContract, FaceMetadataContract,
+    MaterialDensitySource, RepresentationHonesty, RepresentationKind, SourceSpanContract, TessellatedSolidContract,
+    DEFAULT_MATERIAL_DENSITY_KG_M3,
 };
 use cadrum::{Mesh, Solid, Tessellation};
 
@@ -236,6 +237,13 @@ pub(crate) fn export_snapshot(
         mass_property_accuracy: None,
         mass_property_note: None,
         density_source: None,
+        // D-023 / contract D17: the OCCT backend produces a true B-Rep, so a clean result is an
+        // exact `MANIFOLD_SOLID_BREP`. A *degraded* OCCT feature (a partially feasible fillet) is
+        // joined onto this snapshot by `AutoKernel`, which owns the feature-warning channel.
+        representation_honesty: Some(RepresentationHonesty::exact(
+            RepresentationKind::ManifoldSolidBrep,
+            AccuracyContract::exact(),
+        )),
     };
     // WP-D1 / M07: one place converts the backend's unit-density second moment into kg·m² at the
     // workspace material density (or reports the missing density/integrator explicitly).

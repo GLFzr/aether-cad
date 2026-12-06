@@ -1,7 +1,7 @@
 use aether_contracts::{
     ConstructiveOpKind, ConstructiveStepSnapshot, EdgeConvexityTag, EdgeMetadataContract, FaceMetadataContract,
-    GeometryKernelTrait, PhysicalUnit, SemanticPredicateContract, SemanticSelectorContract, SurfaceTypeTag,
-    TopologyDomain,
+    GeometryKernelTrait, PhysicalUnit, SelfHealingWarningContract, SemanticPredicateContract, SemanticSelectorContract,
+    SurfaceTypeTag, TopologyDomain,
 };
 use aether_math::sketch_solver::{PlanarSketchSolver, SketchConstraint};
 use aether_math::units::Quantity;
@@ -329,6 +329,13 @@ impl IncrementalDagEvaluator {
                 // Cache miss: execute real kernel call and invalidate downstream steps
                 kernel_calls += 1;
                 let mut step_reports: Vec<FeatureInvariantReport> = Vec::new();
+                // D-023: a feature can report a degradation out of band (WP-K4's partially feasible
+                // fillet: some selected edges skipped; the analytic self-healing fillet: faceted
+                // blend / reduced radius). The frozen trait signature carries it in the return
+                // value, and discarding it here would make the snapshot below look like a clean
+                // full success. It is collected here and attached to the snapshot after
+                // `export_snapshot` (which also re-derives it from the owning backend).
+                let mut feature_warning = None;
                 let (new_handle, op_kind, feat_name) = execute_call_on_kernel(
                     kernel,
                     current_handle,
@@ -337,9 +344,13 @@ impl IncrementalDagEvaluator {
                     &pipeline.var_name,
                     &solved_sketches,
                     &mut step_reports,
+                    &mut feature_warning,
                 )?;
                 let mut snap = kernel.export_snapshot(new_handle, step_index, &feat_name, op_kind, call.span)?;
                 snap.feature_name = feat_name;
+                if snap.healing_warning.is_none() {
+                    snap.healing_warning = feature_warning;
+                }
 
                 // WP-S9 (register S13): `volume_before_mm3` / `volume_delta_mm3` must describe the
                 // WHOLE feature step, not just the last internal boolean the feature performs.
@@ -1952,6 +1963,8 @@ fn execute_call_on_kernel(
     var_name: &str,
     solved_sketches: &HashMap<String, Vec<[f64; 2]>>,
     feature_invariants: &mut Vec<FeatureInvariantReport>,
+    // D-023 out-of-band degradation channel: set when the executed feature reported a warning.
+    feature_warning: &mut Option<SelfHealingWarningContract>,
 ) -> Result<(u64, ConstructiveOpKind, String), String> {
     let tag = get_text(args, "tag", call.op_name.as_str())?;
     match call.op_name.as_str() {
@@ -2228,6 +2241,10 @@ fn execute_call_on_kernel(
             let sel = get_selector(args, "target")?;
             let r = positive_dimension("fillet", "radius", get_scalar(args, "radius", 2.0)?)?;
             let (h, warning) = kernel.apply_fillet(base, &sel, r, &tag)?;
+            // D-023: surface the out-of-band degradation warning (the snapshot must not look like a
+            // clean full success when the backend reported a partial application).
+            let kernel_reported_degradation = warning.is_some();
+            *feature_warning = warning;
             // WP-S4: an `Ok` is still a claim. Measure the produced blend and refuse a result that
             // does not have the requested radius / change the volume in the requested direction
             // (register S09/A03). This lives here, not in the OCCT-only feature module, so the
@@ -2241,7 +2258,7 @@ fn execute_call_on_kernel(
                 &sel,
                 r,
                 &tag,
-                warning.is_some(),
+                kernel_reported_degradation,
             )?);
             Ok((h, ConstructiveOpKind::Fillet, tag))
         }

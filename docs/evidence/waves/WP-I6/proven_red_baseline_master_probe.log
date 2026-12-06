@@ -1,0 +1,15 @@
+=== WP-I6 proven-red probe on the post-merge master tip (79b76c8) ===
+date: 2026-12-06T12:23:21+08:00
+
+branch base (where this WP started): 92d26d425dace4bda708b3c5fe1b4b8526532863
+master tip merged into task/WP-I6 : 79b76c8a7c0f6917f533080296e1dd36e3e7efad
+
+$ git show 79b76c8:crates/aether-standards
+fatal: path 'crates/aether-standards' does not exist in '79b76c8'
+
+$ cargo test -j 1 -p aether-standards   (79b76c8 package graph, WP-I6 target dir)
+error: package ID specification `aether-standards` did not match any packages
+exit=101
+
+$ grep -rn 'aether-standards|aether_standards' --include=*.toml --include=*.json .   (79b76c8, excluding target/ and worktrees/)
+(no output above = the post-merge master tip also has no standard-part library)

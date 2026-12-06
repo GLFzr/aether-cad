@@ -1,0 +1,16 @@
+# WP-S4 round 4 - OCCT-gated invariants (final)
+# cargo test -j 1 -p aether-lang --features occt --test wp_s4_invariants -- --test-threads=1
+running 12 tests
+test R40_fillet_is_error_not_silent_shrink ... ok
+test chained_fillet_different_radii_ok ... ok
+test chamfer_volume_change_sign_is_correct ... ok
+test concave_fillet_on_L_shape_occt_ok ... ok
+test degraded_success_skips_magnitude_bound_but_keeps_sign ... ok
+test invariant_does_not_kill_concave_fillet ... ok
+test invariant_does_not_kill_concave_fillet_occt_end_to_end ... ok
+test legal_half_span_fillet_not_rejected ... ok
+test legit_vertical_edge_fillet_not_rejected ... ok
+test overlapping_fillet_request_is_hard_error ... ok
+test slanted_face_fillet_not_rejected ... ok
+test structural_bbox_evidence_refuses_cut_through_fillet ... ok
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s

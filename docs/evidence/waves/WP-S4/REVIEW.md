@@ -233,3 +233,21 @@
 - **"同侧面平行边"（非对边）是否会造成收窄模型假阳性未表征**：收窄模型只按切线方向平行 + 面内距离判定，不区分两边的接触带是否相向；未构造该几何。
 - **Linux/CI 未验证**（本机 Windows/MSVC + OCCT prebuilt）；浮点容差跨平台未测。
 - 独立探针 `crates/aether-lang/tests/zz_audit_probe*.rs`、`crates/aether-kernel-occt/tests/zz_audit_probe.rs` 均为审查临时文件，已删除；本轮全部破坏性改动已 `git checkout` 恢复；最终 `git status` 仅本 REVIEW.md 被修改（且为追踪文件），产品代码/测试零残留。
+
+---
+
+# 第四轮处置（终审意见的闭环；`task/WP-S4` 终版树）
+
+> 对象：第四轮修复提交 `7f30e31` + `git merge master`（`79b76c8`）；原始输出见
+> `raw/round4_b1_b2_red.txt`、`raw/round4_b1_measured.txt`、`raw/round4_after_fix_workspace_default.txt`、
+> `raw/round4_occt_invariants.txt`、`raw/round4_app_golden.txt`、`raw/round4_merge.txt`。
+
+| 终审项 | 处置 | 实测 |
+|---|---|---|
+| **B1 体积带 0.8 全局下限误杀合法近半跨圆角** | **不调数值**：体积带资格化（全凸 + 选中边两两不共享角点 + 全为直线平面-平面且无自由曲面 + fillet 半径恒等可执行）；不满足 → `band:not_applicable(<原因>)`，不做量级判定 | `box(10) R4.9` -> Ok，去料 487.473679（0.788391×），12 个半径=4.9，bbox 逐位保持，`band:not_applicable(contact overlap)`；`box(40) R19.6`、`box(10) R5.0` 同 Ok；OCCT 权威件 Ok（review 实测 removal 460.751237） |
+| **B2 收窄模型降级 WARN 是不必要放宽** | 收窄模型（`is_straight_planar_edge`）**恢复硬 Err**；降级撤销 | R26/R28/R30/R32/R35（50mm 板）全部 `Err "cannot be built ... in the face plane"`；`-p aether-lang` 含两条伺服阀夹具全绿；破坏性验证（只改回 Err）无合法测试变红 |
+| **R40 的新结构证据** | 新增 `extreme_face_shortfalls`：切点式去料不能把实体从输入极端平面面剥离；对输入 bbox 极值由平面面承载的方向，要求结果 bbox 仍达到同一坐标 | R40 结果 bbox y `0..80` -> `6.213203..73.786797`（内缩 6.213203 mm，双向）-> `Err "bounding box detached ... extreme planar face plane(s)"`；合法 `box(10) R4.9` 六向 bbox 逐位保持；梯形 R51/菱形 R13 仅在无极端平面面的 x/y 向收缩（z 向 cap 面保持）故不误杀 |
+| **M1 证据文本** | REPORT 全量重写（§4.1 改为第四轮纠错论证；删除"最低合法 0.887×/10.9% 裕度"说法并更正为 0.7884×/0.7766×）；`proven_red.json` R40 after 文本改为终版行为；`case_change_records/WP-S4-002.json` 的历史数值叙述更正并标记 superseded，新增 `WP-S4-003.json` | 见 `REPORT.md` §2/§4.1、`proven_red.json`、`case_change_records/WP-S4-00{2,3}.json` |
+| **M2 `warnings` 零测试/零产品可见** | 第三轮的 `FeatureInvariantReport::warnings` 字段删除（恢复硬 Err 后无生产者）；新增 `band:not_applicable` 原因断言（`R40` 合法环、`slanted`、`legal_half_span`）与结构证据回归 | 全部在 `wp_s4_invariants.rs` 有非空断言 |
+| **M3 破坏性矩阵** | 接受：降级不必要（E3 复现）；R40 的真正承重已由硬接触门 + 结构证据接替；band 仅资格内兜底 | 见 `raw/round4_b1_b2_red.txt` |
+| **证据链小瑕疵（L2/`--test-threads=1`）** | 本报告所有 occt 命令写作 `-- --test-threads=1`；§2 行 9 的"8 passed"历史数字已更新为终版 12 passed（历史轮保留说明） | `REPORT.md` §2/§4.1 |

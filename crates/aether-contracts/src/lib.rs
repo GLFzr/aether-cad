@@ -443,6 +443,22 @@ pub struct ConstructiveStepSnapshot {
     /// the documented default (structural steel, 7850 kg/m³) was assumed — not measured (D17).
     #[serde(default)]
     pub density_source: Option<MaterialDensitySource>,
+    /// Contract D17 representation honesty of the step's resulting geometry.
+    ///
+    /// The field name is frozen by [`SNAPSHOT_HONESTY_FIELD`] (`"representation_honesty"`) and the
+    /// value is the five-field [`RepresentationHonesty`] envelope
+    /// (`representation / degraded / degraded_reason / accuracy / schema`). It is `None` only for
+    /// synthetic snapshots that describe no real geometry result (mock/deterministic-mock fixtures
+    /// and hand-built test data); every backend-produced snapshot fills it.
+    ///
+    /// WP-K5 (D-023 wiring) integrates the field: an OCCT-owned result that lost edges to the
+    /// per-edge fillet precheck carries `degraded: true` plus the reason (measured/requested
+    /// radius and skipped edge ids), and a faceted (non-exact) analytic body is `FacetedBrep` +
+    /// degraded instead of silently claiming an exact B-Rep. `serde(default)` keeps old cached
+    /// snapshots deserialisable; a consumer must treat a missing key as "not stateable", never as
+    /// `degraded: false`.
+    #[serde(default)]
+    pub representation_honesty: Option<RepresentationHonesty>,
 }
 
 impl ConstructiveStepSnapshot {
@@ -833,6 +849,7 @@ impl GeometryKernelTrait for DeterministicMockKernel {
             mass_property_accuracy: None,
             mass_property_note: Some(NO_DENSITY_ASSIGNED_REASON.to_string()),
             density_source: None,
+            representation_honesty: None,
         })
     }
 }

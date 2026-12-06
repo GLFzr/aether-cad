@@ -80,7 +80,7 @@
 | 7 | **B2 回归（第四轮）：收窄模型恢复硬 Err** | `box(100,80,50) R26/R28/R30/R32/R35` 全部 `Err "cannot be built ... in the face plane"`（第四轮前它们 `Ok`，ratio 0.810–0.950 且 band 不触发）；`-p aether-lang` 含两条伺服阀夹具全绿（收窄已独立修掉弦边误杀，不需要降级） | 同上 `overlapping_fillet_request` + `--lib` | 通过 |
 | 8 | **结构证据回归（第四轮）** | `verify_bevel_result` 直接喂"y 向内缩 6.213 mm"的合成结果（R40 bbox 签名）→ `Err "bounding box detached from ... extreme planar face plane(s): y- 6.213203 mm ..."`（请求 2 mm 通过接触门，证明结构证据独立承重） | 同上 `structural_bbox_evidence` | 通过 |
 | 9 | occt 套件 + occt 不变量 | `--test-threads=1`：**57 个 test target 全 ok、0 failed**（历史轮，见 `raw/after_fix_occt_gate_serial.txt`）；`cargo test -j 1 -p aether-lang --features occt --test wp_s4_invariants -- --test-threads=1` **12 passed**（终版含 10 条默认 + 2 条 occt-only） | `raw/round3_occt_invariants.txt`、`raw/round4_occt_invariants.txt` | 通过（需串行参数） |
-| 10 | `-p aether-lang -p aether-kernel -p aether-mcp` 全绿 | 终版：**41 个 `test result:` 全 ok、0 failed**（含 WP-D2 合入后的 `wp_d2_*`） | `raw/round4_after_fix_workspace_default.txt` | 通过 |
+| 10 | `-p aether-lang -p aether-kernel -p aether-mcp` 全绿 | 终版（`git merge master 79b76c8` 之后）：**43 个 `test result:` 全 ok、0 failed**（含 WP-D2 的 `wp_d2_*`、WP-I1 的 persistent-id 测试、WP-K5 的 degradation-wiring 测试） | `raw/round4_after_fix_workspace_default.txt` | 通过 |
 | 11 | `aether-app --test golden_cad_benchmarks` | **11 passed**（`gold_04` 的 R20-8mm 被硬接触门拒，接受消息路径含 `cannot be built`） | `raw/round4_app_golden.txt` | 通过 |
 | 12 | fmt / clippy | `cargo fmt --all -- --check` rc=0；`cargo clippy -j 1 --workspace --all-targets -- -D warnings` **rc=0** | `raw/round4_fmt_clippy.txt` | 通过 |
 | 13 | 既有夹具（第三轮红）回归 | `rewriter::tests::test_parse_and_eval_aerospace_servo_valve` / `test_incremental_dag_cache_hit_ratio` **ok**（`-p aether-lang --lib` 11 passed） | `raw/round4_after_fix_workspace_default.txt` | 通过 |
@@ -155,8 +155,11 @@ F07 原始保护条（默认构建决策记录）仍为编译期红→绿（同�
   `gold_04`/WP-S9 接受既有诚实拒绝形态）。第三轮曾误杀的两条 `rewriter` 单测由红转绿。全部变更
   记录在 case_change_record + ledger。
 - **合并**：本分支已多次 `git merge master`（`fe48a35`、`e306129`、`20354e0`、`e627859`(92d26d4)）；
-  终版提交前再 `git merge master`（`79b76c8`），冲突仅 `EvaluationReport` 字段（WP-S4 的
-  `feature_invariants` 与 WP-D2 的 `solids` 均保留），合并后全部门禁复跑绿（见 §2 行 10-12）。
+  终版提交前再 `git merge master`（`79b76c8`）：冲突 2 个文件——`evaluator.rs` 的组合点（导入并集；
+  cache-miss 同时保留 WP-S4 的 `step_reports` 不变量收集与 master WP-K4/K5 的 D-023
+  `feature_warning` 通道；fillet 分支同时写 warning 与跑不变量）与 `ledger.jsonl`（双方追加行都保留，
+  重新校验 JSONL）；合并后另修一处编译期：WP-S4 的 mcp 合成快照补 `representation_honesty: None`
+  （master 新增冻结字段）。合并后全部门禁复跑绿（§2 行 10-12，`raw/round4_merge.txt`）。
 - **Gate-S（推理，未修改 Gate-S）**：`C-SILENT-fillet_too_big`（must_fail，R20）错误文本变为硬接触门
   → 仍 PASS(required_rejection)；`C-AUDIT-S12-health-r40` 求值阶段即被拒 → LIE→REFUSED；
   `C-AUDIT-A03-chamfer-upper-bound` 仍 REFUSED（理由改为 A03 方向）；正例

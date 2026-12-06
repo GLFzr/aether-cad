@@ -1,0 +1,27 @@
+# WP-S4 round 4 - git merge master (79b76c8, "test(tnp): identity-verification negative tests ...")
+# Branch before merge: 7f30e31 (round-4 fix commit on top of e627859).
+#
+# Conflicts (2 files):
+#  * crates/aether-lang/src/evaluator.rs - both sides evolved the same integration points:
+#      - imports: union of WP-S4 (EdgeConvexityTag / EdgeMetadataContract / FaceMetadataContract /
+#        SurfaceTypeTag) and master's WP-K4/K5 (SelfHealingWarningContract).
+#      - cache-miss block: keep BOTH the WP-S4 `step_reports` invariant collection and master's
+#        D-023 `feature_warning` out-of-band degradation channel; `execute_call_on_kernel` now takes
+#        both `&mut Vec<FeatureInvariantReport>` and `&mut Option<SelfHealingWarningContract>`.
+#      - "fillet" arm: set `*feature_warning = warning` (D-023) AND push the WP-S4
+#        `verify_bevel_result(..., kernel_reported_degradation)` report.
+#  * docs/evidence/baseline_changes/ledger.jsonl - both sides appended entries: kept both blocks
+#    (WP-S4 round-3 row and master's WP-K5 rows); the file re-validated as JSONL (29 lines, 0 bad).
+# Post-merge compile fix: the WP-S4 synthetic snapshot in crates/aether-mcp/src/server.rs needed
+# master's new contract field `representation_honesty: None` (synthetic snapshot, no real geometry).
+#
+# Post-merge gates:
+#  * cargo test -j 1 -p aether-lang -p aether-kernel -p aether-mcp: 43 "test result: ok", 0 FAILED
+#  * cargo test -j 1 -p aether-app --test golden_cad_benchmarks: 11 passed (app default feature is
+#    now occt after master's WP-K5, so this runs the OCCT-mode product)
+#  * cargo test -j 1 -p aether-lang --features occt --test wp_s4_invariants -- --test-threads=1:
+#    12 passed (10 default + 2 occt-only)
+#  * cargo fmt --all -- --check rc=0; cargo clippy -j 1 --workspace --all-targets -- -D warnings rc=0
+#    (post-merge feature unification now compiles aether-lang's occt-gated tests under
+#    --workspace/all-targets; added #[allow(non_snake_case)] to
+#    concave_fillet_on_L_shape_occt_ok to keep the clippy gate green - name kept for the test ledger)

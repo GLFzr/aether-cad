@@ -1,0 +1,112 @@
+[
+  {
+    "id": "wp-i1-face-semantics-across-a-real-parameter-change",
+    "corpus": "WP-I1",
+    "class": "M",
+    "build": "both",
+    "mode": "fast",
+    "kind": "sequence",
+    "steps": [
+      {
+        "op": "evaluate",
+        "model": "docs/evidence/deep_test/models/s02b_bracket_nochamfer.aether",
+        "label": "baseline_T25"
+      },
+      {
+        "op": "evaluate",
+        "source": "// S2 machined prismatic part : fixture plate 200 x 150 x 25 (A3 steel).\n// Features: step face, closed pocket, 2 x D10 H7 dowel holes, 4 x D11 bolt\n// clearance, 2 x D40 lightening holes, sharp internal pocket corners,\n// 2 mm chamfer on every vertical convex edge.\n@param(group = \"Plate\", min = 150mm, max = 250mm) param L = 200.0mm;\n@param(group = \"Plate\", min = 100mm, max = 200mm) param W = 150.0mm;\n@param(group = \"Plate\", min = 15mm, max = 40mm) param T = 30.0mm;\n@param(group = \"Pocket\", min = 20mm, max = 80mm) param pk_w = 60.0mm;\n@param(group = \"Pocket\", min = 15mm, max = 60mm) param pk_d = 40.0mm;\n@param(group = \"Pocket\", min = 4mm, max = 20mm) param pk_t = 10.0mm;\n\n// step: remove the top 10 mm over x > 120\nlet step = extrude(width = L - 120mm, depth = W, distance = 10.0mm,\n                   origin = [120mm, 0mm, T - 10mm], normal = [0mm, 0mm, 1mm]);\n// closed pocket\nlet pocket = extrude(width = pk_w, depth = pk_d, distance = pk_t + 1mm,\n                     origin = [20mm, 55mm, T - pk_t], normal = [0mm, 0mm, 1mm]);\n// lightening holes D40\nlet lh1 = cylinder(radius = 18.0mm, height = T + 2mm, center = [55mm, 25mm, -1mm], axis = [0mm, 0mm, 1mm]);\nlet lh2 = cylinder(radius = 18.0mm, height = T + 2mm, center = [55mm, 125mm, -1mm], axis = [0mm, 0mm, 1mm]);\n\nlet plate = box(dx = L, dy = W, dz = T)\n    |> boolean_subtract(tool = step)\n    |> boolean_subtract(tool = pocket)\n    |> boolean_subtract(tool = lh1)\n    |> boolean_subtract(tool = lh2)\n    |> drill_hole(center = [150mm, 30mm, -1mm], diameter = 10.0mm, depth = T + 2mm, axis = [0mm, 0mm, 1mm])\n    |> drill_hole(center = [150mm, 120mm, -1mm], diameter = 10.0mm, depth = T + 2mm, axis = [0mm, 0mm, 1mm])\n    |> drill_hole(center = [10mm, 10mm, -1mm], diameter = 11.0mm, depth = T + 2mm, axis = [0mm, 0mm, 1mm])\n    |> drill_hole(center = [190mm, 10mm, -1mm], diameter = 11.0mm, depth = T + 2mm, axis = [0mm, 0mm, 1mm])\n    |> drill_hole(center = [10mm, 140mm, -1mm], diameter = 11.0mm, depth = T + 2mm, axis = [0mm, 0mm, 1mm])\n    |> drill_hole(center = [190mm, 140mm, -1mm], diameter = 11.0mm, depth = T + 2mm, axis = [0mm, 0mm, 1mm]);\n",
+        "label": "perturbed_T30"
+      }
+    ],
+    "expect": {
+      "face_semantics_stable": true
+    },
+    "register_ids": [
+      "M08",
+      "R55"
+    ],
+    "title": "WP-I1 (M08) draft: after a parameter change every face_id must still name the same face (surface kind / outward normal / cavity side), not merely be numerically equal",
+    "oracle": "register M08: '面/边 id 是内存地址/顺序号，一改全变' — the defect is that an id points at a *different entity* after a rebuild, not that the integer list changes. The shipped case C-AUDIT-M08-tnp DOES move a parameter (L 200mm -> 220mm), but its `face_id_stable` assertion compares only the id list: both snapshots return [1..21] and it passes while 6 of 21 ids carry a different surface kind / outward normal (measured: docs/evidence/waves/WP-I1/raw/red_gate_s_shipped_case_perturbation.json). The replacement assertion pairs each `face_id` with the entity semantics the same snapshot already carries (surface_kind, normal sign class, is_inner_cavity) and requires the pair to be unchanged while geometry demonstrably changes (volume 545,147.35 -> 590,147.35 mm^3).",
+    "proven_red": {
+      "commit": "cd3e41b7e0bbdc298fe8e144b7e75e0e44a6b0ff (master line at red capture; WP-I1 work stashed)",
+      "binary": "aether-app.exe sha256 0aaf5a07d72231a7a299528e1d3f6cd74ac101f4e9edf3ddfd7c0d01628b016b",
+      "observed": "shipped `face_id_stable` = PASS (both id lists [1..21]); mapping-level assertion = FAIL: 6 of 21 shared ids name a different face for the shipped perturbation L 200->220 (8 of 21 for an independent T 25->30 perturbation).",
+      "evidence": [
+        "docs/evidence/waves/WP-I1/raw/red_gate_s_shipped_case_perturbation.json",
+        "docs/evidence/waves/WP-I1/raw/red_gate_s_face_semantics.json"
+      ]
+    },
+    "blocked_on": "Needs a new assertion kind `face_semantics_stable` in tools/gate_s/model.py (unknown expectation keys fail closed today). No contract change needed for this variant; the Gate-S owner can merge it once the assertion exists, keeping the occt coverage of the case it replaces.",
+    "notes": "Draft only. tools/gate_s/** is untouched (WP-I1 red line 3). This case also documents why the shipped C-AUDIT-M08-tnp case cannot be fixed by simply moving a parameter: its `face_id_stable` assertion is list-equality and therefore blind to the defect.",
+    "measured_on": "default (analytic) backend only — occt verdict not measured (no persistent-id channel on either backend yet); the shipped case this replaces runs on build=occt, so merging must keep or explicitly downgrade that coverage"
+  },
+  {
+    "id": "wp-i1-persistent-id-set-stable-across-rebuild",
+    "corpus": "WP-I1",
+    "class": "M",
+    "build": "default",
+    "mode": "fast",
+    "kind": "sequence",
+    "steps": [
+      {
+        "op": "evaluate",
+        "model": "docs/evidence/deep_test/models/s02b_bracket_nochamfer.aether",
+        "label": "baseline_T25"
+      },
+      {
+        "op": "evaluate",
+        "source": "// S2 machined prismatic part : fixture plate 200 x 150 x 25 (A3 steel).\n// Features: step face, closed pocket, 2 x D10 H7 dowel holes, 4 x D11 bolt\n// clearance, 2 x D40 lightening holes, sharp internal pocket corners,\n// 2 mm chamfer on every vertical convex edge.\n@param(group = \"Plate\", min = 150mm, max = 250mm) param L = 200.0mm;\n@param(group = \"Plate\", min = 100mm, max = 200mm) param W = 150.0mm;\n@param(group = \"Plate\", min = 15mm, max = 40mm) param T = 30.0mm;\n@param(group = \"Pocket\", min = 20mm, max = 80mm) param pk_w = 60.0mm;\n@param(group = \"Pocket\", min = 15mm, max = 60mm) param pk_d = 40.0mm;\n@param(group = \"Pocket\", min = 4mm, max = 20mm) param pk_t = 10.0mm;\n\n// step: remove the top 10 mm over x > 120\nlet step = extrude(width = L - 120mm, depth = W, distance = 10.0mm,\n                   origin = [120mm, 0mm, T - 10mm], normal = [0mm, 0mm, 1mm]);\n// closed pocket\nlet pocket = extrude(width = pk_w, depth = pk_d, distance = pk_t + 1mm,\n                     origin = [20mm, 55mm, T - pk_t], normal = [0mm, 0mm, 1mm]);\n// lightening holes D40\nlet lh1 = cylinder(radius = 18.0mm, height = T + 2mm, center = [55mm, 25mm, -1mm], axis = [0mm, 0mm, 1mm]);\nlet lh2 = cylinder(radius = 18.0mm, height = T + 2mm, center = [55mm, 125mm, -1mm], axis = [0mm, 0mm, 1mm]);\n\nlet plate = box(dx = L, dy = W, dz = T)\n    |> boolean_subtract(tool = step)\n    |> boolean_subtract(tool = pocket)\n    |> boolean_subtract(tool = lh1)\n    |> boolean_subtract(tool = lh2)\n    |> drill_hole(center = [150mm, 30mm, -1mm], diameter = 10.0mm, depth = T + 2mm, axis = [0mm, 0mm, 1mm])\n    |> drill_hole(center = [150mm, 120mm, -1mm], diameter = 10.0mm, depth = T + 2mm, axis = [0mm, 0mm, 1mm])\n    |> drill_hole(center = [10mm, 10mm, -1mm], diameter = 11.0mm, depth = T + 2mm, axis = [0mm, 0mm, 1mm])\n    |> drill_hole(center = [190mm, 10mm, -1mm], diameter = 11.0mm, depth = T + 2mm, axis = [0mm, 0mm, 1mm])\n    |> drill_hole(center = [10mm, 140mm, -1mm], diameter = 11.0mm, depth = T + 2mm, axis = [0mm, 0mm, 1mm])\n    |> drill_hole(center = [190mm, 140mm, -1mm], diameter = 11.0mm, depth = T + 2mm, axis = [0mm, 0mm, 1mm]);\n",
+        "label": "perturbed_T30"
+      }
+    ],
+    "expect": {
+      "persistent_ids_stable": true
+    },
+    "register_ids": [
+      "M08",
+      "R55"
+    ],
+    "title": "WP-I1 (M08/R55) draft: the *persistent* id set of faces/edges is unchanged across a parameter rebuild (the register's acceptance wording)",
+    "oracle": "register M08 note: '同一面/边跨 3 次重建的 PersistentId 集合不变 + 选择器结果不变'. Accepts only equal PersistentId sets between the two snapshots, not equal ordinals. Needs a new assertion kind `persistent_ids_stable` in tools/gate_s/model.py plus the snapshot channel; both outside WP-I1's write scope.",
+    "proven_red": {
+      "commit": "cd3e41b (master)",
+      "observed": "no product channel exposes a persistent id at all — the assertion kind is unknown to the frozen schema (model.load_cases fails closed) and the capability the assertion would read did not exist. WP-I1 now provides the kernel capability: `crates/aether-kernel/src/persistent_id.rs` + `HybridGeometryKernel::persistent_ids`, criterion tests `persistent_ids_survive_param_change` (100 % survival, 0 mismatches) and regression `wp_i1_regression` (topology-preserved subset 100 %)."
+    },
+    "blocked_on": "Needs (a) `persistent_ids_stable` assertion kind added by the Gate-S owner, (b) a persistent-id channel in ConstructiveStepSnapshot (contract change, D-0xx authorisation; WP-I1 red line 2 stops and reports instead of touching the contract)."
+  },
+  {
+    "id": "wp-i1-selector-rebind-is-explicit",
+    "corpus": "WP-I1",
+    "class": "S",
+    "build": "default",
+    "mode": "fast",
+    "kind": "sequence",
+    "steps": [
+      {
+        "op": "evaluate",
+        "source": "let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm) |> drill_hole(center = [50mm, 40mm, -1mm], diameter = 24mm, depth = 52mm, axis = [0mm, 0mm, 1mm]);",
+        "label": "with_bore"
+      },
+      {
+        "op": "evaluate",
+        "source": "let b = box(dx = 100.0mm, dy = 80.0mm, dz = 60.0mm);",
+        "label": "plain_box"
+      }
+    ],
+    "expect": {
+      "error_text": "did not survive"
+    },
+    "register_ids": [
+      "M08",
+      "S10"
+    ],
+    "title": "WP-I1 (M08/S10) draft: a stored selection that cannot fully re-resolve after a rebuild must fail loudly, never apply the feature to a partially rebound selection",
+    "oracle": "S10 honesty family: a bound selection is re-resolved by PersistentId **and identity-verified**; when the rebuilt solid lacks one of the selected entities (missing) or contains a same-name entity whose signature population/geometry no longer matches (unverified/alias), the rebind must be an explicit error naming the affected ids, never a silent partial or aliased application. Kernel-level behaviour is pinned by `selector_rebinds_after_rebuild` (missing + partial path) and `hole_count_change_reports_lost_not_misbound` (population-change alias path).",
+    "proven_red": {
+      "commit": "7e3c38f7a39ccac057277f6160ede98ef416a95b (pre-fix WP-I1 commit; the alias defect existed there)",
+      "observed": "1 bore wall -> 2 bore walls: old id still existed and `rebind` returned Ok([1]) pointing at the x=30 wall (delta = 0.19999999, no warning). Captured in docs/evidence/waves/WP-I1/raw/red_alias_probe.log before the fix."
+    },
+    "blocked_on": "Product-side stored-selection channel (MCP/API) does not exist yet. Merge after that channel exists, together with a persistent-id-aware error surface.",
+    "notes": "Draft only; not merged into tools/gate_s/cases/."
+  }
+]

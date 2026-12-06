@@ -125,9 +125,8 @@ mod tests {
         ConstructiveOpKind, ConstructiveStepSnapshot, SelfHealingWarningContract, SourceSpanContract,
         TessellatedSolidContract,
     };
-    // Only the analytic-only test below anchors a spatial selector; gate the import with it so the
-    // OCCT build has no unused import (finding P1 in T6.5_assertion_ownership.md).
-    #[cfg(not(feature = "occt"))]
+    // Used by the spatial-anchor round-trip in the tool menu test (which now runs in both builds).
+    #[allow(unused_imports)]
     use aether_contracts::SpatialAnchorContract;
     use serde_json::{json, Value};
 
@@ -146,7 +145,6 @@ mod tests {
         "aether_check_dfm_manufacturability",
     ];
 
-    #[cfg(not(feature = "occt"))]
     const VALVE_SOURCE: &str = "@param(group = \"Body\", min = 40mm, max = 250mm)\n\
 param length = 100.0mm;\n\
 let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
@@ -182,7 +180,6 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
         resp["result"].clone()
     }
 
-    #[cfg(not(feature = "occt"))]
     fn apply_valve_source(srv: &mut AetherMcpServer) {
         let result = call_tool(srv, "aether_apply_code_patch", json!({ "source_code": VALVE_SOURCE }));
         assert!(flag(&result["supported"]), "apply failed: {}", result);
@@ -275,10 +272,10 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
     }
 
     #[test]
-    // Analytics-only assertions: the OCCT-mode workspace kernel exposes geometry only through
-    // the trait, so the analytic section/continuity/curvature channels are unreachable by design.
-    // See docs/evidence/T6.5_assertion_ownership.md (finding P1).
-    #[cfg(not(feature = "occt"))]
+    // WP-K5 (register M17): the analytic section/continuity/curvature channels are reachable in
+    // the OCCT-mode build through the contract-v3 D10 read-only accessor for analytic-owned
+    // handles, so this test now runs in **both** builds. The fixture (`VALVE_SOURCE`) is a box
+    // with a drilled hole, which stays analytic-owned (contract D16 #1/#5).
     fn test_dispatch_17_real_tools_structure() {
         let mut srv = AetherMcpServer::new();
         apply_valve_source(&mut srv);
@@ -544,10 +541,13 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
     }
 
     #[test]
-    // Analytics-only assertions: the OCCT-mode workspace kernel exposes geometry only through
-    // the trait, so the analytic section/continuity/curvature channels are unreachable by design.
-    // See docs/evidence/T6.5_assertion_ownership.md (finding P1).
-    #[cfg(not(feature = "occt"))]
+    // WP-K5 (register M17): section / continuity / curvature are served from the analytic B-Rep
+    // in the OCCT-mode build too (contract v3 D10 accessor), so this test runs in both builds.
+    // WP-K4/D-027 note: the *fillet self-healing* part of the older scenario is no longer
+    // reachable in the OCCT-mode product path (the per-edge precheck refuses before OCCT runs);
+    // that path is covered by the kernel-level tests and by
+    // `wp_k5_degradation_wiring::partial_fillet_*`, and the remaining assertions here do not
+    // depend on it.
     fn test_former_stub_tools_compute_real_geometry_when_inputs_exist() {
         let mut srv = AetherMcpServer::new();
         apply_valve_source(&mut srv);
@@ -796,6 +796,7 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
             mass_property_accuracy: None,
             mass_property_note: None,
             density_source: None,
+            representation_honesty: None,
         }];
         let audit = call_tool(&mut srv, "aether_audit_geometry_health", json!({}));
         let issues = audit["issues"].as_array().unwrap();
@@ -866,6 +867,7 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
             mass_property_accuracy: None,
             mass_property_note: None,
             density_source: None,
+            representation_honesty: None,
         }];
         let heal = call_tool(&mut srv, "aether_trigger_self_healing_loop", json!({}));
         assert_eq!(
@@ -892,10 +894,9 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
     }
 
     #[test]
-    // Analytics-only assertions: the OCCT-mode workspace kernel exposes geometry only through
-    // the trait, so the analytic section/continuity/curvature channels are unreachable by design.
-    // See docs/evidence/T6.5_assertion_ownership.md (finding P1).
-    #[cfg(not(feature = "occt"))]
+    // WP-K5 (register M17): the NURBS/analytic continuity and curvature channels are reachable in
+    // the OCCT-mode build through the contract-v3 D10 read-only accessor; `loft_g3` is an
+    // analytic-only operator (contract D16 #8), so its result is analytic-owned. Both builds run.
     fn test_loft_nurbs_continuity_and_curvature_are_real() {
         let mut srv = AetherMcpServer::new();
         let source = "let blended = loft_g3(width = 100.0mm, depth = 60.0mm, height = 40.0mm, taper = 0.65);";
@@ -931,7 +932,6 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
     /// step (`requested.min(last)`) and report success. It must be an explicit error that reports
     /// both the requested index and the supported range.
     #[test]
-    #[cfg(not(feature = "occt"))]
     fn rollback_out_of_range_is_error() {
         let mut srv = AetherMcpServer::new();
         apply_valve_source(&mut srv);

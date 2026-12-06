@@ -1,0 +1,31 @@
+# WP-S4 round 4 - final measured behaviour (post-fix tree, default analytic kernel)
+#
+# B1 legal near-half-span fillets are ACCEPTED and the band is recorded as not applicable:
+#   box(10,10,10) R4.9 -> Ok; removal 487.473679 (0.788391x of linear 618.310812);
+#     12 blend radii = 4.9; watertight; bbox [0,0,0]..[10,10,10] preserved bit-for-bit;
+#     report.volume_bounds_mm3 = None; reason = "band:not_applicable(contact overlap: selected edges
+#     #.. and #.. share a corner, ...)"
+#   box(10,10,10) R5.0 (exact half span) -> Ok; removal 500.000000; bbox preserved
+#   box(40,40,40) R19.6 -> Ok; removal 31198.315446 (0.788391x); bbox preserved
+#
+# B2 the narrowed contact gate is a hard Err again:
+#   box(100,80,50) R26/R28/R30/R32/R35 -> Err
+#     "fillet: requested 26.000 mm cannot be built on this selection: on planar face #4 the two
+#      selected straight edges #1 and #10 are parallel and their tangent lines are only 50.000 mm
+#      apart in the face plane, while the two tangent contacts need 52.000 mm between them ..."
+#   R40 -> Err the same gate (needs 80.000 mm between lines 50.000 mm apart)
+#
+# Structural B-Rep evidence (replacement for the global band):
+#   R40 direct kernel result: result bbox y = 6.213203..73.786797 vs input 0..80
+#     -> shrink 6.213203 mm on BOTH y sides although the plate has planar faces at y=0 and y=80;
+#        verify_bevel_result -> Err "bounding box detached from the input's extreme planar face
+#        plane(s): y- 6.213203 mm ... y+ 6.213203 mm ..."
+#   legal half-span / vertical-edge / slanted fixtures: bbox extremes carried by an input planar
+#     face are preserved exactly (box R4.9: all six; trapezoid R51/rhombus R13: z only, because
+#     their x/y extremes are carried by slanted edges/vertices, not by an axis-planar face).
+#
+# Band qualification in action:
+#   plate 400x300x20, edges(convex && parallel(+Z)), R12 -> Ok, ratio 3374.129881/2472.213158 =
+#     1.364822, band applied (no shared corner: 4 vertical edges); report.volume_bounds_mm3 = Some.
+#   12-edge box selections -> band:not_applicable(contact overlap), verified by
+#     legal_half_span_fillet_not_rejected / slanted_face_fillet_not_rejected / R40 legal-radius loop.

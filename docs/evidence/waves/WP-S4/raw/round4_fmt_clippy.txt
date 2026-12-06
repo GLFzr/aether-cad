@@ -1,0 +1,5 @@
+# WP-S4 round 4 - fmt + clippy (final)
+# cargo fmt --all -- --check -> rc=0 (no output)
+# cargo clippy -j 1 --workspace --all-targets -- -D warnings
+    Checking aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-S4\crates\aether-contracts)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.17s

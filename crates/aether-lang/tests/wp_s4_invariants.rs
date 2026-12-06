@@ -538,6 +538,7 @@ fn chained_fillet_different_radii_ok() {
 /// thickness as the limiting face span and refused it ("needs 12").
 #[cfg(feature = "occt")]
 #[test]
+#[allow(non_snake_case)]
 fn concave_fillet_on_L_shape_occt_ok() {
     use aether_kernel::auto_kernel::AutoKernel;
 
