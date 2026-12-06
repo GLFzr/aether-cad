@@ -1,0 +1,26 @@
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-D3\crates\aether-assembly)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.81s
+     Running tests\zz_capture_values.rs (G:/newcad/target/wt/WP-D3\debug\deps\zz_capture_values-7a78213a60c26c33.exe)
+
+running 1 test
+test capture_wp_d3_values ... --- plate_overlap_1mm
+    volume=10000.000000 mm3 min_distance=Some(0.0) pair=Some(["PlateA", "PlateB"]) accuracy=exact_triangle_mesh triangle_pairs=36
+    pair PlateA vs PlateB: triangles=36 depth=1.000000000 volume=10000.000000 (stratified_aabb_sample) aabb_overlap=1.000000 repr=triangle_mesh
+    clashes=[("PlateA", "PlateB", 1.0)]
+--- plate_overlap_50mm
+    volume=125000.000000 mm3 min_distance=Some(0.0) pair=Some(["CubeA", "CubeB"]) accuracy=exact_triangle_mesh triangle_pairs=18
+    pair CubeA vs CubeB: triangles=18 depth=50.000000000 volume=125000.000000 (stratified_aabb_sample) aabb_overlap=50.000000 repr=triangle_mesh
+    clashes=[("CubeA", "CubeB", 50.0)]
+--- entity_distance_2mm
+    volume=-0.000000 mm3 min_distance=Some(2.0) pair=Some(["PlateA", "PlateB"]) accuracy=exact_triangle_mesh triangle_pairs=0
+    clashes=[]
+--- touching_plates
+    volume=-0.000000 mm3 min_distance=Some(0.0) pair=Some(["PlateA", "PlateB"]) accuracy=exact_triangle_mesh triangle_pairs=0
+    clashes=[("PlateA", "PlateB", 0.0)]
+--- frame_window_clearance_2mm
+    volume=-0.000000 mm3 min_distance=Some(2.0) pair=Some(["Frame", "InnerPlate"]) accuracy=exact_triangle_mesh triangle_pairs=0
+    clashes=[]
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

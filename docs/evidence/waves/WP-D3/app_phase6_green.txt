@@ -1,0 +1,24 @@
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-D3\crates\aether-contracts)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-D3\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-D3\crates\aether-kernel)
+   Compiling aether-render v0.1.0 (G:\newcad\.worktrees\WP-D3\crates\aether-render)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-D3\crates\aether-lang)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-D3\crates\aether-decompiler)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-D3\crates\aether-assembly)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-D3\crates\aether-mcp)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-D3\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 27s
+     Running tests\phase6_app_wiring_eval.rs (G:/newcad/target/wt/WP-D3\debug\deps\phase6_app_wiring_eval-20db7e6f594a90b6.exe)
+
+running 8 tests
+test chassis_spec_wheelbase_and_tracks_drive_wheel_end_placements ... ok
+test porsche_spec_threads_wheelbase_track_and_ride_height ... ok
+test front_jounce_clearance_sweep_is_non_vacuous_with_negative_control ... ok
+test exported_step_transform_proves_solver_pose_not_placement_seed ... ok
+test jounce_sweep_with_real_damper_body_obstacle_is_the_binding_clearance ... ok
+test turbofan_spec_threads_fan_diameter_and_blade_count ... ok
+test fan_tip_clearance_sweep_is_positive_by_default_and_detects_oversized_blade ... ok
+test chassis_sill_hole_count_and_radius_drive_exact_geometry ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s
+

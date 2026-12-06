@@ -1,0 +1,201 @@
+{
+  "wp": "WP-D3",
+  "title": "干涉窄相（M03 / audit P0-2）: BVH + 三角形对求交、实体最小距离、修 mates.rs 判据",
+  "register_entries": [
+    "docs/evidence/plan_audit/register.json#M03"
+  ],
+  "audit_evidence": [
+    "docs/INDUSTRIAL_AUDIT.md#P0-2",
+    "docs/AETHER_CAD_ASSESSMENT.md#4.2"
+  ],
+  "baseline_commit": "20354e0ef30609f5f9c14ff29ff4d8f957bed897",
+  "baseline_commit_short": "20354e0",
+  "baseline_subject": "chore: restore lead workspace (docs numbers 362/277, D-021..D-028 decisions, gates.sh GS hard gate, ledger continuation) — master merged into task/WP-D3 before final validation",
+  "branch": "task/WP-D3",
+  "worktree": "G:/newcad/.worktrees/WP-D3",
+  "fix_commit": "04a2389",
+  "merge_commits": ["merge master 20354e0 into task/WP-D3 (no conflicts; master did not touch crates/aether-assembly)"],
+  "baseline_worktree": "G:/newcad/.worktrees/WP-D3-red (detached HEAD 20354e0; product code untouched, only the baseline probe file copied in)",
+  "product_code_identity_note": "git diff --stat 084826a 20354e0 -- crates/aether-assembly is empty: the P0-2 detector code is byte-identical on the old and the merged master, so the probe measured at 084826a and at 20354e0 is the same product code. Both logs are kept.",
+  "environment": {
+    "cwd_fixed": "G:/newcad/.worktrees/WP-D3",
+    "cwd_baseline": "G:/newcad/.worktrees/WP-D3-red",
+    "cargo_target_dir_fixed": "G:/newcad/target/wt/WP-D3",
+    "cargo_target_dir_baseline": "G:/newcad/target/wt/WP-D3-red",
+    "cargo_jobs": 1
+  },
+  "defect": {
+    "id": "M03 / P0-2",
+    "summary": "The narrow phase in mates.rs only asked two questions: 'does an edge of one triangle strictly pierce the interior of the other' and 'is one mesh wholly contained in the other'. For the dominant industrial interference shape — parallel faces that interpenetrate — every face pair is either parallel or meets only on a shared boundary line, so no edge strictly pierces a triangle interior and the volumes still overlap. Master therefore reported 0 clashes for a 1 mm and for a 50 mm plate/cube interpenetration, and had no solid-to-solid distance entry at all.",
+    "root_cause": "crates/aether-assembly/src/mates.rs (084826a..20354e0, lines ~605-619): surface-piercing test `meshes_strictly_intersect` + `containment_depth` only; no arbitrary triangle/triangle intersection and no entity-distance query."
+  },
+  "proven_red": [
+    {
+      "case": "plate_overlap_1mm_detected",
+      "kind": "runtime-red (baseline probe uses only APIs that exist on master: AssemblyGraph::solve_mates -> MateSolveReport::clashes)",
+      "test_file": "crates/aether-assembly/tests/wp_d3_interference.rs",
+      "baseline_probe_file": "docs/evidence/waves/WP-D3/baseline_probe_m03.rs",
+      "command": "cargo test -j 1 -p aether-assembly --test zz_wp_d3_baseline_probe -- --nocapture --test-threads=1",
+      "baseline_worktree": "G:/newcad/.worktrees/WP-D3-red @ 20354e0",
+      "exit_code": 101,
+      "baseline_summary": "overlap_x_1mm: clashes=0 (expected 1); overlap_y_1mm: clashes=0; plate_stack_overlap_1mm: clashes=0. `test result: FAILED. 0 passed; 2 failed`.",
+      "raw_log": "docs/evidence/waves/WP-D3/proven_red_baseline_probe_20354e0.txt",
+      "before": {
+        "clashes_1mm_along_x": 0,
+        "clashes_1mm_along_y": 0,
+        "clashes_stacked_plates_1mm": 0
+      },
+      "after": {
+        "status": "PASSED",
+        "clashes": 1,
+        "clash_depth_mm": 1.0,
+        "pairs": 1,
+        "intersecting_triangle_pairs": 36,
+        "penetration_depth_mm": 1.000000000,
+        "interference_volume_mm3": 10000.0,
+        "volume_method": "stratified_aabb_sample",
+        "representation": "triangle_mesh",
+        "min_distance_mm": 0.0
+      }
+    },
+    {
+      "case": "plate_overlap_50mm_detected",
+      "kind": "runtime-red (baseline probe, public master API)",
+      "test_file": "crates/aether-assembly/tests/wp_d3_interference.rs",
+      "baseline_probe_file": "docs/evidence/waves/WP-D3/baseline_probe_m03.rs",
+      "command": "cargo test -j 1 -p aether-assembly --test zz_wp_d3_baseline_probe -- --nocapture --test-threads=1",
+      "baseline_worktree": "G:/newcad/.worktrees/WP-D3-red @ 20354e0",
+      "exit_code": 101,
+      "baseline_summary": "overlap_3axis_50mm: clashes=0 (expected 1). Control on the same run: overlap_3axis_10mm: clashes=1 (10.0) and gap_0_5mm: clashes=0 — the probe reproduces the audit table, it is not a broken harness.",
+      "raw_log": "docs/evidence/waves/WP-D3/proven_red_baseline_probe_20354e0.txt",
+      "before": {
+        "clashes_3axis_50mm": 0,
+        "clashes_3axis_10mm_control": 1,
+        "clashes_gap_0_5mm_control": 0
+      },
+      "after": {
+        "status": "PASSED",
+        "clashes": 1,
+        "clash_depth_mm": 50.0,
+        "pairs": 1,
+        "intersecting_triangle_pairs": 18,
+        "penetration_depth_mm": 50.000000000,
+        "interference_volume_mm3": 125000.0,
+        "volume_method": "stratified_aabb_sample",
+        "representation": "triangle_mesh",
+        "min_distance_mm": 0.0
+      }
+    },
+    {
+      "case": "entity_distance_is_min_gap",
+      "kind": "compile-red (master exposes no entity/solid-to-solid minimum-distance API; the acceptance test is expressed against AssemblyGraph::interference_report().min_distance_mm, which is the deliverable) + absence evidence recorded by the compiling probe",
+      "test_file": "crates/aether-assembly/tests/wp_d3_interference.rs",
+      "baseline_probe_file": "docs/evidence/waves/WP-D3/baseline_probe_m03.rs",
+      "command_baseline_compile": "cargo test -j 1 -p aether-assembly --test wp_d3_interference --no-run  # against 20354e0",
+      "exit_code": 101,
+      "baseline_summary": "Against master the acceptance file cannot compile: `no method named interference_report` / `unresolved import aether_assembly::interference` (the module is the deliverable). The compiling probe records the behavioural absence: `MateSolveReport` carries only `clashes: Vec<(String,String,f64)>` (bbox penetration depth), the 2 mm gap case returns clashes=0 and no distance field; the only distance entry points on master are the kernel's per-point `BrepMeshDistanceIndex::unsigned_distance` and the MCP point-to-point `aether_measure_spatial_distance` (Gate-S case B-F-min-distance is UNKNOWN/absent for exactly this reason).",
+      "raw_log": "docs/evidence/waves/WP-D3/proven_red_baseline_probe_20354e0.txt",
+      "before": {
+        "solid_to_solid_distance_entry": null,
+        "min_distance_for_2mm_gap": null
+      },
+      "after": {
+        "status": "PASSED",
+        "min_distance_mm": 2.0,
+        "min_distance_pair": ["PlateA", "PlateB"],
+        "distance_accuracy": "exact_triangle_mesh",
+        "pairs": 0,
+        "interference_volume_mm3": 0.0,
+        "no_false_positive": "same 2 mm gap inside fully overlapping AABBs (frame+window): min_distance=2.0 while the bbox distance is 0; triangle_pairs=0"
+      }
+    }
+  ],
+  "green_runs": [
+    {
+      "command": "cargo test -j 1 -p aether-assembly --test wp_d3_interference",
+      "exit_code": 0,
+      "summary": "8 passed; 0 failed (plate_overlap_1mm_detected / plate_overlap_50mm_detected / entity_distance_is_min_gap / aabb_overlapping_but_clear_bodies_are_not_interference / min_distance_is_triangle_level_not_bbox_distance / parallel_plate_contact_is_not_interference / interference_report_is_structured / aabb_only_fallback_is_labelled_not_silently_trusted)",
+      "raw_log": "docs/evidence/waves/WP-D3/acceptance_tests_green.txt"
+    },
+    {
+      "command": "cargo test -j 1 -p aether-assembly",
+      "exit_code": 0,
+      "summary": "37 passed / 0 failed (unit+integration in the lib) + 8 passed / 0 failed (wp_d3_interference). Baseline at 20354e0 = 28 passed / 0 failed; delta is exactly the 9 new interference unit tests + the 8 new acceptance tests, no existing test removed, skipped or relaxed.",
+      "raw_log": "docs/evidence/waves/WP-D3/assembly_suite_green_merged.txt"
+    },
+    {
+      "command": "cargo test -j 1 -p aether-kernel",
+      "exit_code": 0,
+      "summary": "92 passed / 0 failed across 24 test binaries (kernel untouched by this WP; run on the merged tree as the regression gate).",
+      "raw_log": "docs/evidence/waves/WP-D3/kernel_suite_green_merged.txt"
+    },
+    {
+      "command": "cargo test -j 1 -p aether-app --test chassis_boundary_eval",
+      "exit_code": 0,
+      "summary": "1 passed / 0 failed — the real chassis assembly still reports 0 static/jounce/steer/car-body clashes with the fixed narrow phase (no false positives on real CAD).",
+      "raw_log": "docs/evidence/waves/WP-D3/app_chassis_green.txt"
+    },
+    {
+      "command": "cargo test -j 1 -p aether-app --test phase6_app_wiring_eval",
+      "exit_code": 0,
+      "summary": "8 passed / 0 failed — kinematic sweep clash semantics (nominal sweeps clear, deliberate blocker detected) unchanged.",
+      "raw_log": "docs/evidence/waves/WP-D3/app_phase6_green.txt"
+    },
+    {
+      "command": "cargo test -j 1 -p aether-app --test capability_boundary_eval",
+      "exit_code": 0,
+      "summary": "1 passed / 0 failed — crank-slider kinematic clash list still empty on the nominal stroke.",
+      "raw_log": "docs/evidence/waves/WP-D3/app_capability_green.txt"
+    },
+    {
+      "command": "cargo fmt --all -- --check",
+      "exit_code": 0,
+      "raw_log": "docs/evidence/waves/WP-D3/fmt_check_green.txt"
+    },
+    {
+      "command": "cargo clippy -j 1 -p aether-assembly --all-targets -- -D warnings",
+      "exit_code": 0,
+      "raw_log": "docs/evidence/waves/WP-D3/clippy_assembly_green.txt"
+    }
+  ],
+  "measured_values": {
+    "raw_log": "docs/evidence/waves/WP-D3/measured_values.txt",
+    "plate_overlap_1mm": {
+      "interference_volume_mm3": 10000.0,
+      "penetration_depth_mm": 1.0,
+      "triangle_pairs": 36,
+      "clashes": [["PlateA", "PlateB", 1.0]]
+    },
+    "plate_overlap_50mm": {
+      "interference_volume_mm3": 125000.0,
+      "penetration_depth_mm": 50.0,
+      "triangle_pairs": 18,
+      "clashes": [["CubeA", "CubeB", 50.0]]
+    },
+    "entity_distance_2mm": {
+      "min_distance_mm": 2.0,
+      "distance_accuracy": "exact_triangle_mesh",
+      "pairs": 0,
+      "clashes": []
+    },
+    "frame_window_clearance_2mm": {
+      "min_distance_mm": 2.0,
+      "bbox_distance_mm": 0.0,
+      "pairs": 0,
+      "clashes": []
+    },
+    "touching_plates": {
+      "min_distance_mm": 0.0,
+      "pairs": 0,
+      "note": "contact is not interference; mates.rs keeps its documented coplanar-contact clash with depth 0.0"
+    },
+    "note": "the two clearance rows printed `-0.000000` for the empty volume sum before the final normalisation fix (f64::sum of an empty iterator is -0.0 on this toolchain); the delivered report normalises it to +0.0. The numbers above are the measured ones from the same run."
+  },
+  "notes": [
+    "Detection is the BVH + triangle-pair narrow phase, never bounding-box overlap: every detection test asserts `triangles > 0`, and the negative control has fully overlapping AABBs with a 2 mm clearance and must stay silent.",
+    "The interference volume is exact when the AABB intersection is itself inside both bodies (the two duty overlap cases: 10,000 mm^3 and 125,000 mm^3 measured exactly) and is a deterministic 16^3 stratified sample of the AABB intersection otherwise; `volume_method` names which. Exact boolean intersection volume for arbitrary shapes is NOT delivered (see REPORT §5).",
+    "Bodies without a triangle mesh still fall back to bounding-box judging for the historical `clashes` list, but the structured report labels them `representation = bbox_only` and marks `distance_accuracy = partial_bbox_fallback` instead of presenting them as narrow phase.",
+    "No kernel change was required: assembly parts already carry `local_triangles` (the app's `solid_local_triangles` converts a `BRepSolid` through chord-refined tessellation), so WP-D3 keeps `crates/aether-kernel/**` untouched.",
+    "No contract, no tools/gate_s/**, no existing assertion/tolerance was modified."
+  ]
+}

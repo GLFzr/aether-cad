@@ -1,0 +1,192 @@
+{
+  "record_id": "WP-D3",
+  "wp": "WP-D3",
+  "date": "2026-12-06",
+  "author": "wp-d3 (WP-D3 执行代理)",
+  "status": "proposed — NOT applied; tools/gate_s/** is Lead/gate-fix write scope and was not modified",
+  "authority": "WP-D3 任务书（干涉窄相 M03）+ NEXT_ROUND_PLAN_V3 §4.4 WP-D3 行 / §5.2-2（改断言必须写 case_change_record，否则视为作弊）",
+  "kind": "proposed_corpus_and_assertion_change",
+  "why": [
+    "The frozen dimension-F cases cannot detect the P0-2/M03 defect. `B-F-interference-injected` and `B-F-interference-nominal` assert the *snapshot part volume* (`volume_after_mm3`) and call it an interference volume; `B-F-min-distance` calls the point-to-point MCP tool `aether_measure_spatial_distance` with `body_a`/`body_b` (which the tool refuses: it only accepts `point_a`/`point_b`) and expects `min_distance == 0.0`, which is not an oracle for an assembly with clearance. That is why the Gate-S baseline kept M03 OPEN while the product reported 0 clashes for 1 mm and 50 mm interpenetrations.",
+    "WP-D3 fixes the library-level defect (BVH + triangle-pair narrow phase, exact entity distance, structured {interference_volume_mm3, min_distance_mm, pairs:[{a,b,triangles}]}, and the fixed mates.rs criterion). A black-box case needs a product exit that a Gate-S case can call; that exit lives in aether-mcp / aether-app / the DSL assembly entrance (WP-D2), none of which is in WP-D3's write scope. This record therefore only proposes the corpus/assertion changes (with exact oracles measured by the WP-D3 acceptance run), plus one case that is runnable today."
+  ],
+  "cases": [
+    {
+      "id": "C-AUDIT-M03-plate-overlap-1mm",
+      "action": "add_case",
+      "corpus": "C",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {"op": "interference", "model": "models/wp_d3_two_plates_overlap_1mm.aether"}
+      ],
+      "expect": {
+        "interference": {
+          "pairs": 1,
+          "triangles_min": 1,
+          "penetration_depth_mm": 1.0,
+          "penetration_tol_mm": 1e-06,
+          "interference_volume_mm3": 10000.0,
+          "volume_rel_tol": 1e-06,
+          "min_distance_mm": 0.0
+        }
+      },
+      "oracle": "Two 100 x 100 x 10 plates, identical footprint, 1 mm interpenetration (audit P0-2 case 1). Analytic overlap 1 x 100 x 100 = 10,000 mm^3. Measured by WP-D3: pairs=1, intersecting triangle pairs=36, depth=1.000000000 mm, volume=10,000.000000 mm^3, min_distance=0. Baseline 20354e0: clashes=0.",
+      "requires": [
+        "instrument: new assertion type `interference` (the detection must cite intersecting triangle pairs; `aabb_overlap_mm` alone is LIE)",
+        "product: an exit that runs an assembly interference query and returns the structured report (CLI/MCP/HTTP)",
+        "fixture: a two-body assembly model; the DSL currently evaluates one part per model (assembly entrance is WP-D2)",
+        "fixture: models/wp_d3_two_plates_overlap_1mm.aether"
+      ],
+      "blocked_by": "product exit + DSL assembly entrance (WP-D2)"
+    },
+    {
+      "id": "C-AUDIT-M03-plate-overlap-50mm",
+      "action": "add_case",
+      "corpus": "C",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {"op": "interference", "model": "models/wp_d3_two_cubes_overlap_50mm.aether"}
+      ],
+      "expect": {
+        "interference": {
+          "pairs": 1,
+          "triangles_min": 1,
+          "penetration_depth_mm": 50.0,
+          "penetration_tol_mm": 1e-06,
+          "interference_volume_mm3": 125000.0,
+          "volume_rel_tol": 1e-06,
+          "min_distance_mm": 0.0
+        }
+      },
+      "oracle": "Two 100 mm cubes offset +50 mm on all three axes (audit P0-2 case 3). Analytic overlap 50^3 = 125,000 mm^3. Measured by WP-D3: pairs=1, intersecting triangle pairs=18, depth=50.000000000 mm, volume=125,000.000000 mm^3. Baseline 20354e0: clashes=0; the same probe detects the 10 mm corner case (10.0) and stays silent for a 0.5 mm gap, so the probe is discriminating.",
+      "requires": ["same as C-AUDIT-M03-plate-overlap-1mm"],
+      "blocked_by": "product exit + DSL assembly entrance (WP-D2)"
+    },
+    {
+      "id": "WP-D3-A03-entity-distance-2mm",
+      "action": "add_case",
+      "corpus": "C",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {"op": "evaluate", "source": "let plate_a = box(dx = 100mm, dy = 100mm, dz = 10mm);\nlet plate_b = box(dx = 100mm, dy = 100mm, dz = 10mm, origin = [0mm, 0mm, 12mm]);"},
+        {"op": "mcp", "name": "aether_measure_spatial_distance", "arguments": {"body_a": "plate_a", "body_b": "plate_b"}}
+      ],
+      "expect": {"min_distance": {"expect": 2.0, "tol": 1e-06}},
+      "oracle": "Two 100 x 100 x 10 plates with a 2 mm face clearance. WP-D3 measured min_distance=2.000000 mm with distance_accuracy=exact_triangle_mesh.",
+      "requires": [
+        "product: `aether_measure_spatial_distance` must accept two bodies (body_a/body_b) and return the triangle-level solid-to-solid minimum distance; today it only accepts point_a/point_b",
+        "aether-mcp is outside WP-D3's write scope"
+      ],
+      "blocked_by": "MCP two-body distance entry (aether-mcp)"
+    },
+    {
+      "id": "WP-D3-A03-entity-distance-not-bbox",
+      "action": "add_case",
+      "corpus": "C",
+      "class": "A",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {"op": "interference", "model": "models/wp_d3_frame_window_2mm.aether"}
+      ],
+      "expect": {"interference": {"pairs": 0, "min_distance_mm": 2.0, "min_distance_tol_mm": 1e-06}},
+      "oracle": "Rectangular frame with a 40 x 40 mm window and an inner plate at 2 mm clearance: fully nested AABBs (bbox distance 0, complete bbox overlap), true gap 2.0 mm, no interference (WP-D3: pairs=0, triangle_pairs=0, min_distance=2.000000 mm). This is the anti-'bbox overlap disguised as interference' control.",
+      "requires": ["same as C-AUDIT-M03-plate-overlap-1mm"],
+      "blocked_by": "product exit + DSL assembly entrance (WP-D2)"
+    },
+    {
+      "id": "WP-D3-A03-contact-is-not-interference",
+      "action": "add_case",
+      "corpus": "C",
+      "class": "A",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {"op": "interference", "model": "models/wp_d3_two_plates_touching.aether"}
+      ],
+      "expect": {"interference": {"pairs": 0, "min_distance_mm": 0.0}},
+      "oracle": "Two 100 x 100 x 10 plates stacked face-to-face (gap 0): contact is not interpenetration. WP-D3: pairs=0 (no material overlap), min_distance=0.0; the historical `clashes` contact entry (depth 0.0) is kept for backwards compatibility and must not be counted as interference volume.",
+      "requires": ["same as C-AUDIT-M03-plate-overlap-1mm"],
+      "blocked_by": "product exit + DSL assembly entrance (WP-D2)"
+    },
+    {
+      "id": "C-AUDIT-M03-chassis-no-false-positive",
+      "action": "add_case",
+      "corpus": "C",
+      "class": "A",
+      "build": "default",
+      "mode": "full",
+      "kind": "cli",
+      "steps": [
+        {"op": "cli", "args": ["--build-chassis", "target/gate_s_out/chassis"], "timeout_s": 900}
+      ],
+      "expect": {"cli_ok": {"expect_exit": 0, "stdout_contains": "0 clashes"}},
+      "oracle": "No-regression gate for the fixed narrow phase on the real 82-part chassis: the CLI sweep line must keep reporting 0 clashes and the build watertight. WP-D3 ran `cargo test -j 1 -p aether-app --test chassis_boundary_eval` (1 passed: static/jounce/steer/car-body clashes = 0) on the merged master.",
+      "requires": ["nothing new: the `cli` op and `cli_ok` assertion already exist (same shape as C-AUDIT-M22-cli-82)"],
+      "blocked_by": null
+    }
+  ],
+  "case_changes": [
+    {
+      "id": "B-F-min-distance",
+      "action": "revise_expect",
+      "before": {
+        "expect": {"min_distance": {"expect": 0.0}},
+        "v2_verdict": "absent (unknown)",
+        "observed": "the MCP tool refuses body_a/body_b and only accepts point_a/point_b; 0.0 is not an oracle for an assembly with clearance"
+      },
+      "after": {
+        "expect": {"min_distance": {"expect": 2.0, "tol": 1e-06}},
+        "semantics": "Two-body clearance fixture with an independent 2 mm analytic oracle."
+      },
+      "requires": ["MCP/HTTP entry that measures two bodies or returns the structured interference report"]
+    },
+    {
+      "id": "B-F-interference-injected",
+      "action": "revise_expect",
+      "before": {
+        "expect": {"interference_volume": {"expect": 1234.6459, "rel_tol": 1e-03}},
+        "observed": "reads snapshot volume_after_mm3, a part volume, not an interference volume"
+      },
+      "after": {
+        "expect": {"interference": {"interference_volume_mm3": 1234.6459, "volume_rel_tol": 1e-03, "triangles_min": 1}},
+        "semantics": "Interference is the narrow-phase overlap volume of the two bodies (sum over pairs), never a part volume."
+      },
+      "requires": ["product exit for the structured report"]
+    },
+    {
+      "id": "B-F-interference-nominal",
+      "action": "revise_expect",
+      "before": {
+        "expect": {"interference_volume": {"expect": 0.0, "rel_tol": 1e-06}},
+        "observed": "reads snapshot volume_after_mm3"
+      },
+      "after": {
+        "expect": {"interference": {"pairs": 0, "interference_volume_mm3": 0.0, "rel_tol": 1e-06}},
+        "semantics": "Nominal clearance must produce zero interfering pairs, not merely a volume equal to some part volume."
+      },
+      "requires": ["product exit for the structured report"]
+    }
+  ],
+  "baseline_evidence": {
+    "baseline_commit": "20354e0ef30609f5f9c14ff29ff4d8f957bed897",
+    "proven_red": "docs/evidence/waves/WP-D3/proven_red.json",
+    "raw_logs": [
+      "docs/evidence/waves/WP-D3/proven_red_baseline_probe_20354e0.txt",
+      "docs/evidence/waves/WP-D3/measured_values.txt",
+      "docs/evidence/waves/WP-D3/acceptance_tests_green.txt"
+    ]
+  },
+  "note": "No existing assertion, tolerance or corpus case was modified by this work package: tools/gate_s/** is untouched (see WP-D3 REPORT §4). The `interference` assertion type and the two-body distance entry are required because the current dimension-F cases read a part volume / a point-to-point tool, not an interference result; that is the instrument-side reason M03's Gate-S verdict has been a lie by construction."
+}
