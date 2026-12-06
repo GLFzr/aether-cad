@@ -50,7 +50,17 @@ fn final_volume_mm3(kernel: &AutoKernel, report: &EvaluationReport) -> f64 {
 /// `sqrt(2)/2` — the *exact* rational representation of the sphere (see contract v3.6 D19.2).
 fn exact_sphere_dsl(radius: f64, variable: &str) -> String {
     let root2_over_2 = std::f64::consts::FRAC_1_SQRT_2;
-    let weights_u = [1.0, root2_over_2, 1.0, root2_over_2, 1.0, root2_over_2, 1.0, root2_over_2, 1.0];
+    let weights_u = [
+        1.0,
+        root2_over_2,
+        1.0,
+        root2_over_2,
+        1.0,
+        root2_over_2,
+        1.0,
+        root2_over_2,
+        1.0,
+    ];
     let weights_v = [1.0, root2_over_2, 1.0, root2_over_2, 1.0];
     let meridian_rho = [0.0, radius, radius, radius, 0.0];
     let meridian_z = [radius, radius, 0.0, -radius, -radius];
@@ -139,7 +149,10 @@ fn dsl_rejects_invalid_nurbs_net() {
     let error = evaluator
         .evaluate(&ast, &kernel)
         .expect_err("a short knot vector must fail the evaluation");
-    assert!(error.contains("knots_u"), "the evaluation error must name the knot vector, got: {error}");
+    assert!(
+        error.contains("knots_u"),
+        "the evaluation error must name the knot vector, got: {error}"
+    );
     println!("DSL invalid knots -> {error}");
 
     // Non-positive thickness.
@@ -150,7 +163,10 @@ fn dsl_rejects_invalid_nurbs_net() {
     let error = evaluator
         .evaluate(&ast, &kernel)
         .expect_err("a zero thickness must fail the evaluation");
-    assert!(error.contains("thickness"), "the evaluation error must name the thickness, got: {error}");
+    assert!(
+        error.contains("thickness"),
+        "the evaluation error must name the thickness, got: {error}"
+    );
     println!("DSL invalid thickness -> {error}");
 
     // The analytic-only backend must refuse the reachable source instead of approximating.
@@ -163,6 +179,9 @@ fn dsl_rejects_invalid_nurbs_net() {
     let error = analytic_evaluator
         .evaluate(&ast, &analytic)
         .expect_err("the analytic backend must refuse the NURBS patch");
-    assert!(error.contains("unsupported"), "the analytic refusal must say unsupported, got: {error}");
+    assert!(
+        error.contains("unsupported"),
+        "the analytic refusal must say unsupported, got: {error}"
+    );
     println!("DSL analytic refusal -> {error}");
 }

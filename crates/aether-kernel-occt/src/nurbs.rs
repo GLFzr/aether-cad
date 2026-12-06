@@ -32,10 +32,11 @@
 //! Every rejection is an explicit `Err`; nothing is repaired, clamped or approximated.
 
 use aether_contracts::NurbsPatchInput;
-#[cfg(has_nurbs_ffi)]
+#[cfg(all(feature = "occt", has_nurbs_ffi))]
 use std::os::raw::c_int;
 
 /// Which kind of body the NURBS patch becomes. Mirrors the C ABI's `mode` argument.
+#[cfg_attr(not(feature = "occt"), allow(dead_code))]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum NurbsBuildMode {
     /// Open patch thickened into a one-sided wall solid on the `+du x +dv` side.
@@ -46,6 +47,7 @@ pub(crate) enum NurbsBuildMode {
 
 /// Validates the control net and knot/weight layout. Returns `Err` with a self-describing
 /// message for every contract violation; never panics on user input.
+#[cfg_attr(not(feature = "occt"), allow(dead_code))]
 pub(crate) fn validate_net(net: &NurbsPatchInput<'_>, op: &str) -> Result<(), String> {
     let this = net;
     if this.nu < 2 || this.nv < 2 {
@@ -93,7 +95,7 @@ pub(crate) fn validate_net(net: &NurbsPatchInput<'_>, op: &str) -> Result<(), St
             return Err(format!(
                 "{op}: weights must carry one value per control point ({}), got {}",
                 this.nu.saturating_mul(this.nv),
-                    weights.len()
+                weights.len()
             ));
         }
         for (index, weight) in weights.iter().enumerate() {
@@ -106,10 +108,11 @@ pub(crate) fn validate_net(net: &NurbsPatchInput<'_>, op: &str) -> Result<(), St
         }
     }
     Ok(())
-    }
+}
 
 /// One direction of the clamped knot-vector contract: length `poles + degree + 1`, sorted, with
 /// `degree + 1` repeats at both ends and interior multiplicity never above the degree.
+#[cfg_attr(not(feature = "occt"), allow(dead_code))]
 fn validate_knots(op: &str, axis: &str, poles: usize, degree: usize, knots: &[f64]) -> Result<(), String> {
     let expected = poles + degree + 1;
     if knots.len() != expected {
@@ -157,6 +160,7 @@ fn validate_knots(op: &str, axis: &str, poles: usize, degree: usize, knots: &[f6
 }
 
 /// A built NURBS body: OCCT mass properties (mm³ / mm²) and the STEP serialisation.
+#[cfg_attr(not(feature = "occt"), allow(dead_code))]
 pub(crate) struct NurbsBuiltBody {
     pub volume_mm3: f64,
     pub area_mm2: f64,
@@ -164,7 +168,7 @@ pub(crate) struct NurbsBuiltBody {
 }
 
 /// C ABI mirrored from `src/nurbs_ffi.cpp`.
-#[cfg(has_nurbs_ffi)]
+#[cfg(all(feature = "occt", has_nurbs_ffi))]
 mod ffi {
     use std::os::raw::c_char;
 
@@ -195,6 +199,7 @@ mod ffi {
 }
 
 /// Packing of a validated net into the flat arrays the C ABI takes.
+#[cfg_attr(not(feature = "occt"), allow(dead_code))]
 fn flatten_net(input: &NurbsPatchInput<'_>) -> Vec<f64> {
     let mut poles = Vec::with_capacity(input.control_points.len() * 3);
     for point in input.control_points {
@@ -207,7 +212,12 @@ fn flatten_net(input: &NurbsPatchInput<'_>) -> Vec<f64> {
 ///
 /// `mode` selects an open sheet (thickened by the given thickness) or a closed shell (the enclosed
 /// solid). Validation runs first and for every build; a net that cannot be built is an `Err`.
-pub(crate) fn build_nurbs_body(input: &NurbsPatchInput<'_>, mode: NurbsBuildMode, op: &str) -> Result<NurbsBuiltBody, String> {
+#[cfg_attr(not(feature = "occt"), allow(dead_code))]
+pub(crate) fn build_nurbs_body(
+    input: &NurbsPatchInput<'_>,
+    mode: NurbsBuildMode,
+    op: &str,
+) -> Result<NurbsBuiltBody, String> {
     validate_net(input, op)?;
     if let NurbsBuildMode::Sheet { thickness_mm } = mode {
         if !thickness_mm.is_finite() || thickness_mm <= 0.0 {
@@ -223,7 +233,7 @@ pub(crate) fn build_nurbs_body(input: &NurbsPatchInput<'_>, mode: NurbsBuildMode
     build_through_occt(input, &poles, &uknots, &vknots, weights.as_deref(), mode, op)
 }
 
-#[cfg(has_nurbs_ffi)]
+#[cfg(all(feature = "occt", has_nurbs_ffi))]
 fn build_through_occt(
     input: &NurbsPatchInput<'_>,
     poles: &[f64],
@@ -306,7 +316,8 @@ fn build_through_occt(
     })
 }
 
-#[cfg(not(has_nurbs_ffi))]
+#[cfg(not(all(feature = "occt", has_nurbs_ffi)))]
+#[cfg_attr(not(feature = "occt"), allow(dead_code))]
 fn build_through_occt(
     _input: &NurbsPatchInput<'_>,
     _poles: &[f64],
@@ -359,10 +370,7 @@ pub(crate) fn kernel_nurbs_patch(
 
 /// `GeometryKernelTrait::nurbs_surface_solid` for the OCCT backend (contract v3.6 D19 #2).
 #[cfg(feature = "occt")]
-pub(crate) fn kernel_nurbs_surface_solid(
-    kernel: &crate::OcctKernel,
-    net: &NurbsPatchInput<'_>,
-) -> Result<u64, String> {
+pub(crate) fn kernel_nurbs_surface_solid(kernel: &crate::OcctKernel, net: &NurbsPatchInput<'_>) -> Result<u64, String> {
     let body = build_nurbs_body(net, NurbsBuildMode::Solid, "nurbs_surface_solid")?;
     import_and_verify(kernel, &body, "nurbs_surface_solid")
 }

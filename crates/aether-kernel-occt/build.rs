@@ -51,7 +51,12 @@ fn find_msvc_tools_dir() -> Option<PathBuf> {
     }
     if let Some(cl) = find_on_path("cl.exe") {
         // <tools>/bin/Hostx64/x64/cl.exe
-        if let Some(tools) = cl.parent().and_then(Path::parent).and_then(Path::parent).and_then(Path::parent) {
+        if let Some(tools) = cl
+            .parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+        {
             if tools.join("include").is_dir() {
                 return Some(tools.to_path_buf());
             }
@@ -65,7 +70,15 @@ fn find_msvc_tools_dir() -> Option<PathBuf> {
         return None;
     }
     let output = Command::new(&vswhere)
-        .args(["-latest", "-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"])
+        .args([
+            "-latest",
+            "-products",
+            "*",
+            "-requires",
+            "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+            "-property",
+            "installationPath",
+        ])
         .output()
         .ok()?;
     if !output.status.success() {
@@ -93,18 +106,32 @@ fn find_windows_sdk() -> Option<(PathBuf, PathBuf, String)> {
     if let Some(root) = env_first(&["AETHER_WINDOWS_SDK_DIR"]) {
         let root = PathBuf::from(root);
         let version = newest_dir(&root.join("Include"))?;
-        return Some((root.join("Include").join(&version), root.join("Lib").join(&version), version));
+        return Some((
+            root.join("Include").join(&version),
+            root.join("Lib").join(&version),
+            version,
+        ));
     }
     if let (Ok(root), Ok(version)) = (env::var("WindowsSdkDir"), env::var("WindowsSDKVersion")) {
         let version = version.trim_end_matches('\\').to_string();
         let root = PathBuf::from(root);
         if root.join("Include").join(&version).is_dir() {
-            return Some((root.join("Include").join(&version), root.join("Lib").join(&version), version));
+            return Some((
+                root.join("Include").join(&version),
+                root.join("Lib").join(&version),
+                version,
+            ));
         }
     }
-    let kits = PathBuf::from(env::var("ProgramFiles(x86)").ok()?).join("Windows Kits").join("10");
+    let kits = PathBuf::from(env::var("ProgramFiles(x86)").ok()?)
+        .join("Windows Kits")
+        .join("10");
     let version = newest_dir(&kits.join("Include"))?;
-    Some((kits.join("Include").join(&version), kits.join("Lib").join(&version), version))
+    Some((
+        kits.join("Include").join(&version),
+        kits.join("Lib").join(&version),
+        version,
+    ))
 }
 
 /// Newest lexicographic entry of `dir` that is a directory (SDK/toolset versions sort that way).
@@ -222,20 +249,22 @@ fn main() {
         return;
     }
 
-    let mut include = Vec::new();
-    include.push(tools.join("include"));
-    include.push(sdk_include.join("ucrt"));
-    include.push(sdk_include.join("um"));
-    include.push(sdk_include.join("shared"));
-    include.push(sdk_include.join("winrt"));
-    include.push(occt_include);
+    let include = [
+        tools.join("include"),
+        sdk_include.join("ucrt"),
+        sdk_include.join("um"),
+        sdk_include.join("shared"),
+        sdk_include.join("winrt"),
+        occt_include,
+    ];
     let include = env::join_paths(include.iter()).expect("no ';' inside the include paths");
 
-    let mut lib_path = Vec::new();
-    lib_path.push(tools.join("lib").join("x64"));
-    lib_path.push(sdk_lib.join("ucrt").join("x64"));
-    lib_path.push(sdk_lib.join("um").join("x64"));
-    lib_path.push(occt_lib);
+    let lib_path = [
+        tools.join("lib").join("x64"),
+        sdk_lib.join("ucrt").join("x64"),
+        sdk_lib.join("um").join("x64"),
+        occt_lib,
+    ];
     let lib_path_env = env::join_paths(lib_path.iter()).expect("no ';' inside the lib paths");
 
     let object = out_dir.join("nurbs_ffi.obj");
@@ -265,7 +294,10 @@ fn main() {
             return;
         }
         Err(error) => {
-            println!("cargo:warning=aether-kernel-occt: could not run {}: {error}", cl.display());
+            println!(
+                "cargo:warning=aether-kernel-occt: could not run {}: {error}",
+                cl.display()
+            );
             return;
         }
     }
@@ -288,7 +320,10 @@ fn main() {
             return;
         }
         Err(error) => {
-            println!("cargo:warning=aether-kernel-occt: could not run {}: {error}", lib_tool.display());
+            println!(
+                "cargo:warning=aether-kernel-occt: could not run {}: {error}",
+                lib_tool.display()
+            );
             return;
         }
     }
@@ -298,6 +333,9 @@ fn main() {
     println!("cargo:rustc-cfg=has_nurbs_ffi");
     println!(
         "cargo:warning=aether-kernel-occt: NURBS bridge built against OCCT {sdk_version} SDK headers (MSVC toolset {})",
-        tools.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
+        tools
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default()
     );
 }

@@ -705,7 +705,6 @@ fn get_selector(args: &[(String, EvalVal)], key: &str) -> Result<SemanticSelecto
     })
 }
 
-
 // ---------------------------------------------------------------------------
 // Contract v3.6 (D19) argument readers: NURBS control-net input (WP-K8).
 // ---------------------------------------------------------------------------
@@ -775,40 +774,47 @@ fn uniform_clamped_knots(poles: usize, degree: usize) -> Result<Vec<f64>, String
     }
     let spans = poles - degree;
     let mut knots = Vec::with_capacity(poles + degree + 1);
-    for _ in 0..=degree {
-        knots.push(0.0);
-    }
+    knots.extend(std::iter::repeat_n(0.0, degree + 1));
     for value in 1..spans {
         knots.push(value as f64);
     }
-    for _ in 0..=degree {
-        knots.push(spans as f64);
-    }
+    knots.extend(std::iter::repeat_n(spans as f64, degree + 1));
     debug_assert_eq!(knots.len(), poles + degree + 1);
     Ok(knots)
 }
 
-/// Builds a [`NurbsPatchInput`] from the DSL arguments of `nurbs_patch` / `nurbs_surface`.
+struct OwnedNurbsPatchArgs {
+    points: Vec<[f64; 3]>,
+    nu: usize,
+    nv: usize,
+    degree_u: usize,
+    degree_v: usize,
+    knots_u: Vec<f64>,
+    knots_v: Vec<f64>,
+    weights: Option<Vec<f64>>,
+}
+
+impl OwnedNurbsPatchArgs {
+    fn as_input(&self) -> aether_contracts::NurbsPatchInput<'_> {
+        aether_contracts::NurbsPatchInput {
+            control_points: &self.points,
+            nu: self.nu,
+            nv: self.nv,
+            degree_u: self.degree_u,
+            degree_v: self.degree_v,
+            knots_u: &self.knots_u,
+            knots_v: &self.knots_v,
+            weights: self.weights.as_deref(),
+        }
+    }
+}
+
+/// Builds an [`OwnedNurbsPatchArgs`] from the DSL arguments of `nurbs_patch` / `nurbs_surface`.
 ///
 /// `points`, `nu`, `nv`, `degree_u` and `degree_v` are required; `knots_u` / `knots_v` default to
 /// the uniform clamped vector and `weights` defaults to the non-rational surface. Every value is
 /// passed through unchanged — the kernel validates the net and returns the explicit `Err`.
-fn nurbs_input_from_args(
-    args: &[(String, EvalVal)],
-    op: &str,
-) -> Result<
-    (
-        Vec<[f64; 3]>,
-        usize,
-        usize,
-        usize,
-        usize,
-        Vec<f64>,
-        Vec<f64>,
-        Option<Vec<f64>>,
-    ),
-    String,
-> {
+fn nurbs_input_from_args(args: &[(String, EvalVal)], op: &str) -> Result<OwnedNurbsPatchArgs, String> {
     let points = get_points(args, "points")?
         .ok_or_else(|| format!("{op} is missing its control net: write points = [[x, y, z], ...]"))?;
     let nu = get_index(args, "nu", None)?.ok_or_else(|| format!("{op} is missing nu (control-point columns in u)"))?;
@@ -824,7 +830,16 @@ fn nurbs_input_from_args(
         None => uniform_clamped_knots(nv, degree_v)?,
     };
     let weights = get_numbers(args, "weights")?;
-    Ok((points, nu, nv, degree_u, degree_v, knots_u, knots_v, weights))
+    Ok(OwnedNurbsPatchArgs {
+        points,
+        nu,
+        nv,
+        degree_u,
+        degree_v,
+        knots_u,
+        knots_v,
+        weights,
+    })
 }
 
 /// Read an argument that must carry a solid emitted earlier in the evaluation.
@@ -2301,35 +2316,15 @@ fn execute_call_on_kernel(
         // hand the net to the kernel unchanged: validation and the explicit refusal live in the
         // backend, so the DSL can never silently repair a bad net.
         "nurbs_patch" => {
-            let (points, nu, nv, degree_u, degree_v, knots_u, knots_v, weights) =
-                nurbs_input_from_args(args, "nurbs_patch")?;
+            let owned = nurbs_input_from_args(args, "nurbs_patch")?;
             let thickness = positive_dimension("nurbs_patch", "thickness", get_scalar(args, "thickness", 1.0)?)?;
-            let net = aether_contracts::NurbsPatchInput {
-                control_points: &points,
-                nu,
-                nv,
-                degree_u,
-                degree_v,
-                knots_u: &knots_u,
-                knots_v: &knots_v,
-                weights: weights.as_deref(),
-            };
+            let net = owned.as_input();
             let h = kernel.nurbs_patch(&net, thickness, &tag)?;
             Ok((h, ConstructiveOpKind::NurbsPatch, tag))
         }
         "nurbs_surface" => {
-            let (points, nu, nv, degree_u, degree_v, knots_u, knots_v, weights) =
-                nurbs_input_from_args(args, "nurbs_surface")?;
-            let net = aether_contracts::NurbsPatchInput {
-                control_points: &points,
-                nu,
-                nv,
-                degree_u,
-                degree_v,
-                knots_u: &knots_u,
-                knots_v: &knots_v,
-                weights: weights.as_deref(),
-            };
+            let owned = nurbs_input_from_args(args, "nurbs_surface")?;
+            let net = owned.as_input();
             let h = kernel.nurbs_surface_solid(&net, &tag)?;
             Ok((h, ConstructiveOpKind::NurbsSurface, tag))
         }

@@ -13,10 +13,7 @@ use aether_contracts::{GeometryKernelTrait, NurbsPatchInput};
 use aether_kernel_occt::OcctKernel;
 
 /// A tiny valid planar net; validation passes, so the refusal must come from the missing backend.
-fn planar_net<'a>(
-    points: &'a [[f64; 3]],
-    knots: &'a [f64],
-) -> NurbsPatchInput<'a> {
+fn planar_net<'a>(points: &'a [[f64; 3]], knots: &'a [f64]) -> NurbsPatchInput<'a> {
     NurbsPatchInput {
         control_points: points,
         nu: 2,

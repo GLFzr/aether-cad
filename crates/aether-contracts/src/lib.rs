@@ -415,7 +415,6 @@ pub struct NurbsPatchInput<'a> {
     pub weights: Option<&'a [f64]>,
 }
 
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SelfHealingWarningContract {
     pub feature_name: String,
@@ -675,12 +674,7 @@ pub trait GeometryKernelTrait: Send + Sync {
     // ========================================================================
 
     /// Open NURBS patch thickened into a wall solid (contract v3.6 D19 #1). Default `Err`.
-    fn nurbs_patch(
-        &self,
-        _net: &NurbsPatchInput<'_>,
-        _thickness_mm: f64,
-        _feature_tag: &str,
-    ) -> Result<u64, String> {
+    fn nurbs_patch(&self, _net: &NurbsPatchInput<'_>, _thickness_mm: f64, _feature_tag: &str) -> Result<u64, String> {
         Err("nurbs_patch: unsupported by this kernel (contract v3.6 D19 #1)".into())
     }
 
@@ -688,7 +682,6 @@ pub trait GeometryKernelTrait: Send + Sync {
     fn nurbs_surface_solid(&self, _net: &NurbsPatchInput<'_>, _feature_tag: &str) -> Result<u64, String> {
         Err("nurbs_surface_solid: unsupported by this kernel (contract v3.6 D19 #2)".into())
     }
-
 
     fn boolean_op(
         &self,

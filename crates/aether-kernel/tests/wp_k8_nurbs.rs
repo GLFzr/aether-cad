@@ -74,7 +74,17 @@ fn planar_net() -> (Vec<[f64; 3]>, Vec<f64>, Vec<f64>) {
 /// approximation of it. The first and last `u` columns coincide, so the clamped net is closed.
 fn exact_sphere_net(radius: f64) -> (Vec<[f64; 3]>, Vec<f64>, Vec<f64>, Vec<f64>) {
     let root2_over_2 = std::f64::consts::FRAC_1_SQRT_2;
-    let weights_u = [1.0, root2_over_2, 1.0, root2_over_2, 1.0, root2_over_2, 1.0, root2_over_2, 1.0];
+    let weights_u = [
+        1.0,
+        root2_over_2,
+        1.0,
+        root2_over_2,
+        1.0,
+        root2_over_2,
+        1.0,
+        root2_over_2,
+        1.0,
+    ];
     let weights_v = [1.0, root2_over_2, 1.0, root2_over_2, 1.0];
     // Exact meridian half-circle control polygon in the (rho, z) plane: north pole -> equator ->
     // south pole. `rho` is the radius of that latitude circle, `z` its height.
@@ -140,7 +150,12 @@ fn nurbs_patch_volume_matches_reference() {
         .nurbs_patch(&planar, 4.0, "nurbs_planar_patch")
         .expect("planar NURBS patch should build a wall solid");
     let metrics = kernel.solid_metrics(handle).expect("planar NURBS patch metrics");
-    assert_rel(metrics.volume_mm3, 100.0 * 50.0 * 4.0, REL_EXACT, "planar NURBS wall volume");
+    assert_rel(
+        metrics.volume_mm3,
+        100.0 * 50.0 * 4.0,
+        REL_EXACT,
+        "planar NURBS wall volume",
+    );
     assert_rel(
         metrics.surface_area_mm2,
         2.0 * 100.0 * 50.0 + 2.0 * (100.0 + 50.0) * 4.0,
@@ -237,17 +252,18 @@ fn nurbs_boolean_through_occt() {
     let sphere = net(&points, 9, 5, 2, 2, &knots_u, &knots_v, Some(&weights));
 
     // ---- NURBS x NURBS: two balls of radius 10 whose centres are 10 apart ----------------------
-    let ball_a = kernel
-        .nurbs_surface_solid(&sphere, "nurbs_ball_a")
-        .expect("ball A");
-    let ball_b = kernel
-        .nurbs_surface_solid(&sphere, "nurbs_ball_b")
-        .expect("ball B");
+    let ball_a = kernel.nurbs_surface_solid(&sphere, "nurbs_ball_a").expect("ball A");
+    let ball_b = kernel.nurbs_surface_solid(&sphere, "nurbs_ball_b").expect("ball B");
     let ball_b = kernel
         .translate_solid(ball_b, [10.0, 0.0, 0.0], "nurbs_ball_b_moved")
         .expect("translate NURBS ball");
     let lens = kernel
-        .boolean_op(ball_a, ball_b, aether_contracts::ConstructiveOpKind::BooleanIntersect, "nurbs_lens")
+        .boolean_op(
+            ball_a,
+            ball_b,
+            aether_contracts::ConstructiveOpKind::BooleanIntersect,
+            "nurbs_lens",
+        )
         .expect("NURBS-NURBS boolean must run on OCCT");
     let lens_metrics = kernel.solid_metrics(lens).expect("lens metrics");
     // Closed form of the intersection of two balls radius R whose centres are d apart:
@@ -255,7 +271,12 @@ fn nurbs_boolean_through_occt() {
     let radius = 10.0_f64;
     let distance = 10.0_f64;
     let lens_reference = std::f64::consts::PI * (4.0 * radius + distance) * (2.0 * radius - distance).powi(2) / 12.0;
-    assert_rel(lens_metrics.volume_mm3, lens_reference, REL_BOOLEAN, "NURBS-NURBS lens volume");
+    assert_rel(
+        lens_metrics.volume_mm3,
+        lens_reference,
+        REL_BOOLEAN,
+        "NURBS-NURBS lens volume",
+    );
     println!(
         "NURBS x NURBS lens: volume={:.9} reference={:.9} relative={:.3e}",
         lens_metrics.volume_mm3,
@@ -275,9 +296,16 @@ fn nurbs_boolean_through_occt() {
     let ball = kernel
         .translate_solid(ball, [10.0, 10.0, 10.0], "nurbs_ball_half_moved")
         .expect("translate third NURBS ball");
-    let slab = kernel.create_box(30.0, 30.0, 10.0, "analytic_slab").expect("analytic box");
+    let slab = kernel
+        .create_box(30.0, 30.0, 10.0, "analytic_slab")
+        .expect("analytic box");
     let half = kernel
-        .boolean_op(ball, slab, aether_contracts::ConstructiveOpKind::BooleanIntersect, "nurbs_half_ball")
+        .boolean_op(
+            ball,
+            slab,
+            aether_contracts::ConstructiveOpKind::BooleanIntersect,
+            "nurbs_half_ball",
+        )
         .expect("NURBS x analytic boolean must run on OCCT");
     let half_metrics = kernel.solid_metrics(half).expect("half ball metrics");
     assert_rel(
@@ -329,7 +357,10 @@ fn invalid_nurbs_input_is_error() {
     let error = kernel
         .nurbs_patch(&bad_knots, 1.0, "bad")
         .expect_err("non-monotonic knots must be refused");
-    assert!(error.contains("non-decreasing"), "expected the ordering rule, got: {error}");
+    assert!(
+        error.contains("non-decreasing"),
+        "expected the ordering rule, got: {error}"
+    );
     println!("invalid (knot order) -> {error}");
 
     // (4) unclamped ends (multiplicity 1 instead of degree + 1).
@@ -338,7 +369,10 @@ fn invalid_nurbs_input_is_error() {
     let error = kernel
         .nurbs_patch(&bad_knots, 1.0, "bad")
         .expect_err("an unclamped knot vector must be refused");
-    assert!(error.contains("clamped"), "expected the clamped-form rule, got: {error}");
+    assert!(
+        error.contains("clamped"),
+        "expected the clamped-form rule, got: {error}"
+    );
     println!("invalid (unclamped) -> {error}");
 
     // (5) zero weight and (6) negative weight.
@@ -376,7 +410,10 @@ fn invalid_nurbs_input_is_error() {
     let error = kernel
         .nurbs_patch(&bad_points, 1.0, "bad")
         .expect_err("a NaN control point must be refused");
-    assert!(error.contains("finite"), "expected the finite-coordinate rule, got: {error}");
+    assert!(
+        error.contains("finite"),
+        "expected the finite-coordinate rule, got: {error}"
+    );
     println!("invalid (NaN point) -> {error}");
 
     // (9) control-point count disagreeing with nu*nv.
@@ -391,7 +428,10 @@ fn invalid_nurbs_input_is_error() {
     let error = kernel
         .nurbs_patch(&bad_net, 1.0, "bad")
         .expect_err("nu*nv mismatch must be refused");
-    assert!(error.contains("control points are required"), "expected the count rule, got: {error}");
+    assert!(
+        error.contains("control points are required"),
+        "expected the count rule, got: {error}"
+    );
     println!("invalid (nu*nv) -> {error}");
 
     // (10) non-positive thickness.
@@ -428,6 +468,9 @@ fn invalid_nurbs_input_is_error() {
     let error = analytic
         .nurbs_surface_solid(&good, "bad")
         .expect_err("the analytic backend must not implement NURBS solids");
-    assert!(error.contains("unsupported"), "analytic solid refusal must say unsupported, got: {error}");
+    assert!(
+        error.contains("unsupported"),
+        "analytic solid refusal must say unsupported, got: {error}"
+    );
     println!("analytic backend -> {error}");
 }
