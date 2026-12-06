@@ -47,8 +47,33 @@
 | 32 | WP-S11 | `2b6ecbe` | rev-s11 可信有条件 | 2 体=2 shell；**S11 不关闭**（two-let 残余） |
 | — | 待合并 | — | — | WP-K2（等 rev-k2 delta 签字）、WP-S4（审查判不可信→修复中）、WP-S9（P1 误报→修复中）、WP-D3（在跑） |
 
-## 当前测试规模（Lead 实测 @ 851f8ee）
-默认 **362**、occt **277**（`docs/evidence/docs_gate/test_counts.json` 已更新；文档数字块已重生成 PASS）。
+## 合并记录（续 3，2026-12-06 下半场）
+
+| # | WP | HEAD | 审查 | 备注 |
+|---|---|---|---|---|
+| 33 | WP-S9 | `67224f2` | rev-s9 终审 可信 | P1/P1′ 假阳性两轮修复（几何证据判据）；M25 无关 |
+| 34 | WP-D2 | `92d26d4` | rev-d2 有条件→P1/P2 修 | part/mate/BOM + 单件路径拒绝装配 DSL（防静默丢声明） |
+| 35 | WP-D3 | `c75b893`,`3bc575f` | rev-d3 终审 可信 | BVH 窄相 + 包含判定 + 0.5mm 负例 |
+| 36 | WP-K10 | 待合并（重审中） | rev-k10 **不可信**（ORIENTED_CLOSED_SHELL 缺 `*` → OCCT 读回崩溃） | 已修 + 真实 reparse 测试；等重审签字 |
+| 37 | WP-K5 | `0c4c9f2` | rev-k5 有条件通过 | **OCCT 默认化 + 六通道 + D17 接线 + 契约 v3.4**；H1 自愈 LIE 待 follow-up |
+| 38 | WP-I1 | `7da123e`,`79b76c8` | rev-i1 终审 可信 | TNP 持久 id + 身份校验（宁可丢失不错绑）|
+| 39 | WP-I6 | `f47acd3` | rev-i6 有条件→修 | 63 件标准件；M25 partial 记账 |
+| 40 | WP-I3 | `3e489d2` | rev-i3 有条件→修 | DOF/机构/装配树 crate 层；M16 仍 open（缺产品接线 I3b）|
+| 41 | WP-K6/D1/I4/I5/I10/S8/S11/S12/S13 | 见前 | 已审 | — |
+
+## Gate-S 权威基线（v3，2026-12-06 12:45，tag `gate-s/baseline-v3`）
+**v3 fast（157 结果）**：`pass=114 / refused=8 / lie=25 / unknown=10`，S-lie=**9**，required-rejection=30，`fixed_ratio=0.726`，`fixed_ratio_strict=0.535`，`resolved=0.777`。
+**按构建拆分**：analytic 25 lie / **default(产品默认 OCCT) 0 lie / occt 0 lie**。
+**v3 full（184 结果）**：pass=125 / refused=9 / lie=38 / unknown=12（early freeze; 该 full 采于 K5 前口径，X1 将重跑）。
+**9 条解析 S-lie 映射**：S2（B-C-fillet / C-LEAD-1 / S16-truncate）、S4（S01-r20 / fillet_too_big）、S7（huge_dim / comments_only）、S11（unused_solid_dropped / two-let）。
+**裁决 D-034**：硬门以**产品默认构建**为准（0 S-lie）；解析模式 9 条逐条披露、不得声称清零。
+
+## 测试规模
+默认(产品 OCCT) 约 **486+**；analytic 约 **241+147**；occt crate 套件 315。`docs_gate/test_counts.json` 每波门禁后由 Lead 更新（最近 486/315，下次 gates 后刷新）。
+
+## 未开工（依赖链）
+K8←K7、K9←K8、D6←D5、I2←D4、I7←K7+D4、I8←K8、I9←K9；S4（第 3 轮修复中）、K10（重审）、K4/K11（在跑）；X1/X2 收尾。
+
 
 ## 剩余 WP（未开工/在跑）
 在跑：S4（修复）、S9（修复）、D3（实现）、K2（待签字）。
