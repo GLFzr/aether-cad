@@ -264,7 +264,7 @@ fn mcp_import_reads_a_nist_third_party_file_by_path() {
     assert_eq!(result["representation"], "MANIFOLD_SOLID_BREP");
     let volume = result["volume_mm3"].as_f64().expect("volume");
     // CATIA V5 reference for this file (docs/evidence/waves/WP-D5/raw/catia_reference_measurements.json).
-    let reference = 332_122.9015_f64;
+    let reference = 332_122.901_5_f64;
     let relative = (volume - reference).abs() / reference;
     assert!(
         relative <= 1e-5,

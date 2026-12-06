@@ -1,0 +1,20 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-lang)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-assembly)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-decompiler)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-mcp)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 42.98s
+     Running tests\occt_capability_eval.rs (G:/newcad/target/wt/WP-D5\debug\deps\occt_capability_eval-c93b798fb5e6e9bc.exe)
+
+running 7 tests
+test a_concave_fillet_adds_material_instead_of_silently_doing_nothing ... ok
+test a_disjoint_union_is_reported_not_silently_truncated ... ok
+test a_multi_shell_body_keeps_the_documented_watertight_false_negative ... ok
+test a_shell_that_changes_nothing_is_an_error_not_a_success ... ok
+test occt_bodies_carry_world_origin_inertia ... ok
+test the_extracted_shell_is_what_the_step_file_contains ... ok
+test the_fillet_is_a_true_rolling_ball_arc_not_a_two_facet_prism ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+

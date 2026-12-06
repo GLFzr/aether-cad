@@ -59,14 +59,14 @@ const NIST_VOLUME_REL_TOL: f64 = 1e-5;
 /// the fixture cannot silently relax the gate.
 const NIST_BENCHMARKS: [(&str, f64); 5] = [
     ("nist_ctc_01_asme1_ap242-e1.stp", 14_644_823.575),
-    ("nist_ctc_03_asme1_ap242-e2.stp", 332_122.9015),
-    ("nist_ctc_04_asme1_ap242-e1.stp", 17_519_779.4866),
-    ("nist_ftc_11_asme1_ap242-e2.stp", 5_135.0552),
-    ("nist_stc_06_asme1_ap242-e3.stp", 3_323_540.4856),
+    ("nist_ctc_03_asme1_ap242-e2.stp", 332_122.901_5),
+    ("nist_ctc_04_asme1_ap242-e1.stp", 17_519_779.486_6),
+    ("nist_ftc_11_asme1_ap242-e2.stp", 5_135.055_2),
+    ("nist_stc_06_asme1_ap242-e3.stp", 3_323_540.485_6),
 ];
 
 /// AP203 geometry-only probe sample plus its own CATIA V5 reference volume.
-const AP203_PROBE: (&str, f64) = ("nist_ftc_11_asme1_rb.stp", 5_129.3845);
+const AP203_PROBE: (&str, f64) = ("nist_ftc_11_asme1_rb.stp", 5_129.384_5);
 
 fn nist_samples_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/evidence/waves/WP-D5/nist_samples")
@@ -81,7 +81,7 @@ fn json_body(value: &Value) -> Vec<u8> {
 /// set just to exercise a wire form.
 fn base64_standard(bytes: &[u8]) -> String {
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity((bytes.len() + 2) / 3 * 4);
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for chunk in bytes.chunks(3) {
         let byte = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
         let triple = ((byte[0] as u32) << 16) | ((byte[1] as u32) << 8) | byte[2] as u32;

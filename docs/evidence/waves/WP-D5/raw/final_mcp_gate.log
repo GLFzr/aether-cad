@@ -1,0 +1,13 @@
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.72s
+     Running tests\wp_d5_import_step.rs (G:/newcad/target/wt/WP-D5\debug\deps\wp_d5_import_step-0fa39dff4ded2cfb.exe)
+
+running 5 tests
+test mcp_import_activates_and_clears_previous_program ... ok
+test mcp_import_argument_forms_are_explicit_and_exactly_one ... ok
+test mcp_import_reads_a_nist_third_party_file_by_path ... ok
+test mcp_import_step_reports_handle_metrics_and_d17_fields ... ok
+test mcp_unreadable_import_is_an_error_not_an_empty_part ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.08s
+

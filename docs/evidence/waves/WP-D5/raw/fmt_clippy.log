@@ -1,0 +1,14 @@
+    Checking aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-kernel)
+    Checking aether-lang v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-lang)
+    Checking aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-assembly)
+    Checking aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-decompiler)
+    Checking aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-mcp)
+    Checking aether-app v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-app)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.79s
+CLIPPY_LIB_EXIT=0
+    Checking aether-app v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-app)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.47s
+CLIPPY_APP_TEST_EXIT=0
+    Checking aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-mcp)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.45s
+CLIPPY_MCP_TEST_EXIT=0
