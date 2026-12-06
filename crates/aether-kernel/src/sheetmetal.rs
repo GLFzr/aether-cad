@@ -230,27 +230,10 @@ enum ProfileSeg {
     Arc {
         center: [f64; 3],
         radius: f64,
-        a: [f64; 3],
-        b: [f64; 3],
         /// Angle (in the circle frame below) of the start/end point.
         t_start: f64,
         t_end: f64,
     },
-}
-
-impl ProfileSeg {
-    fn start(&self) -> [f64; 3] {
-        match self {
-            Self::Line { a, .. } => *a,
-            Self::Arc { a, .. } => *a,
-        }
-    }
-    fn end(&self) -> [f64; 3] {
-        match self {
-            Self::Line { b, .. } => *b,
-            Self::Arc { b, .. } => *b,
-        }
-    }
 }
 
 /// The circle frame used for every bend arc: `axis_z = −Y`, `ref_x = −Z`.
@@ -303,8 +286,6 @@ pub fn build_l_bend_exact_brep(spec: &SheetMetalBendSpec) -> Result<ExactManifol
         ProfileSeg::Arc {
             center: c0.into(),
             radius: outer,
-            a: v1.into(),
-            b: v2.into(),
             t_start: 0.0,
             t_end: theta,
         },
@@ -323,8 +304,6 @@ pub fn build_l_bend_exact_brep(spec: &SheetMetalBendSpec) -> Result<ExactManifol
         ProfileSeg::Arc {
             center: c0.into(),
             radius: r,
-            a: v5.into(),
-            b: v6.into(),
             t_start: theta,
             t_end: 0.0,
         },
@@ -571,9 +550,7 @@ pub fn build_l_bend_exact_brep(spec: &SheetMetalBendSpec) -> Result<ExactManifol
     face_ids.push(fid);
 
     // Bend cylinder frame: axis along −Y through the bend centre, reference radial = −Z, so the
-    // surface parameter `u` equals the profile angle used by the two bend arcs.
-    let mut cylinder_placement = Axis2Placement3D::new(Point3::from(c0), -Vector3::y(), -Vector3::z());
-    cylinder_placement.location = Point3::from(c0);
+    // surface parameter `u` equals the profile angle used by the two bend arcs:
     // `−Y` × `−Z` = +X, so S(u, v) = C + (r·sin u, −v, −r·cos u): u is the profile angle and v is
     // the axial coordinate measured against +Y (negative towards the front cap).
     for (i, seg) in segs.iter().enumerate() {

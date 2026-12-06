@@ -62,7 +62,7 @@ impl SheetMetal3DPart {
             0 | 2 => (self.base_width_mm, self.base_length_mm),
             _ => (self.base_length_mm, self.base_width_mm),
         };
-        if !(leg_a > 0.0) || !(strip_width > 0.0) {
+        if !leg_a.is_finite() || leg_a <= 0.0 || !strip_width.is_finite() || strip_width <= 0.0 {
             return Ok(None);
         }
         let spec = SheetMetalBendSpec {

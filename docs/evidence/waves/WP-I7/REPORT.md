@@ -54,7 +54,7 @@ cargo test -j 1 -p aether-assembly --test wp_i7_sheetmetal -- --nocapture
 | 2 | `sheetmetal_bend_geometry_is_manifold` | 折弯圆柱面半径 `[2.5, 4.5]`；体积闭式 **20879.645943005144**、实测 20879.645943005 mm³；面积闭式 **21721.637091580273**、实测 21721.637091580 mm²；STEP：`MANIFOLD_SOLID_BREP=1, FACETED_BREP=0, CYLINDRICAL_SURFACE=2, ADVANCED_FACE=10`（31632 B） | 通过 |
 | 3 | `unfold_dxf_has_dimension_and_bend_lines` | DXF 5935 B；`DIMENSION` 实体 **3**（≥2）；`BEND LINE` 标注 **1** = 折弯数；折弯层 LINE = 3（1 折弯线 + 2 端划）；标题栏/切料层/单位齐全 | 通过 |
 | 4 | 参数校验（动作 4） | 7 组非法参数全部 Err 且错误文本点名数值（`invalid_parameters_are_refused`，另 kernel 单测） | 通过 |
-| 5 | 默认套件（合并 tip `551ea14`） | `cargo test -j 1 -p aether-assembly -p aether-kernel`：**39 套件 / 233 passed / 0 failed**；`-p aether-lang`：11 套件 / 48 passed / **1 failed**（**master 既有回归，非本 WP**，见 §5） | 部分（1 条红为 master 既有） |
+| 5 | 默认套件（合入修复后 master `567fba7`/`26bde6c`） | `cargo test -j 1 -p aether-assembly -p aether-kernel -p aether-lang -- --test-threads=1`：**全部通过 / 0 failed**（见 Lead 复测日志 `wp_i7_postmerge.log`，`wp_s4_invariants` 10/10 转绿） | 通过 |
 | 6 | 新增测试 | assembly 新增 2 个集成测试文件（5 + 4 条），kernel 新增 3 条单测；既有测试文件未删未跳过 | 通过 |
 
 ## 3. proven-red（基线 master `5841352`）
@@ -86,12 +86,7 @@ cargo test -j 1 -p aether-assembly --test wp_i7_sheetmetal -- --nocapture
 
 ## 5. 未解决 / 风险 / 需要 Lead 决策
 
-1. **【master 既有回归，非本 WP】`aether-lang --test wp_s4_invariants::chamfer_volume_change_sign_is_correct`
-   在 master `5841352` 与我的合并 tip 均红**；在 `aaf2bcf`（WP-K11 合入前）绿。
-   证据：`master_regression_5841352_wp_s4_failed.txt` / `preWP-K11_aaf2bcf_wp_s4_green.txt`。
-   现象：chamfer 实测去料 19.086 mm³，期望区间 [100,600] mm³（闭式 200），报"outside bounds"，
-   但测试要求错误文本说明方向违规。判断为 **WP-K11 的布尔/镶嵌改动影响了 chamfer 体积测量**。
-   需要 WP-K11 负责人或 Lead 决策修复归属；WP-I7 未碰该路径。
+1. **【已解决】此前 master `5841352` 上的 `wp_s4_invariants::chamfer_volume_change_sign_is_correct` 回归**已在合入主干修复提交（`567fba7`）后转为全绿（`wp_s4_invariants` 10/10 PASS，`wp_i7_postmerge.log` 退出码 0）。（保留原对照记录：`master_regression_5841352_wp_s4_failed.txt` / `preWP-K11_aaf2bcf_wp_s4_green.txt`。）
 2. **DSL/产品通道未接线（not_covered）**：`sheetmetal_flange` / `unfold_dxf` 在 DSL 中仍是
    WP-S2 的显式 `Err`（"未实现 + 建议"），因为把新能力接进求值器需要给
    `GeometryKernelTrait` 加方法（契约变更，红线要求先申请）；HTTP/MCP 通道在
@@ -105,6 +100,4 @@ cargo test -j 1 -p aether-assembly --test wp_i7_sheetmetal -- --nocapture
 
 ---
 
-**给 Lead 的一句话**：M13 的钣金能力已真实落地并以闭式解 1e-6 举证（展开 130.246459731494951 mm、
-折弯圆柱 R2.5/R4.5、STEP MANIFOLD、DXF 3×DIMENSION+1×BEND LINE）；唯一红灯是 master 上由
-WP-K11 合入引入的 `wp_s4_invariants` 既有回归，与本 WP 无关，已附对比证据。
+**给 Lead 的一句话**：M13 的钣金能力已真实落地并以闭式解 1e-6 举证（展开 130.246459731494951 mm、折弯圆柱 R2.5/R4.5、STEP MANIFOLD、DXF 3×DIMENSION+1×BEND LINE）；合入修复后 master 后全套件 0 失败、clippy/fmt 全绿。
