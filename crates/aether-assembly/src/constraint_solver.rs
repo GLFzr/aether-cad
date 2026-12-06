@@ -102,9 +102,6 @@ pub struct SolveOptions {
     pub max_damping: f64,
     /// Maximum damping attempts per iteration (default `24`).
     pub max_damping_attempts: usize,
-    /// Relative singular-value threshold used by the DOF diagnosis rank computations (default
-    /// `1e-9`). It is *not* used to relax the residual convergence criterion.
-    pub rank_relative_tolerance: f64,
 }
 
 impl Default for SolveOptions {
@@ -119,7 +116,6 @@ impl Default for SolveOptions {
             damping_decrease: 1.0 / 3.0,
             max_damping: 1e12,
             max_damping_attempts: 24,
-            rank_relative_tolerance: 1e-9,
         }
     }
 }
