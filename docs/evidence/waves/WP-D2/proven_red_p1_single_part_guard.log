@@ -1,0 +1,33 @@
+# WP-D2 P1 proven-red — the single-part path silently accepts assembly declarations (pre-fix tip 5236e5f7ede8593b53419ecf62161488dae38b30)
+# command: cargo test -j 1 -p aether-lang --test wp_d2_single_part_guard
+
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-D2\crates\aether-lang)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.40s
+     Running tests\wp_d2_single_part_guard.rs (G:/newcad/target/wt/WP-D2\debug\deps\wp_d2_single_part_guard-e1a3ecb31bc951ce.exe)
+
+running 3 tests
+test plain_single_part_model_still_evaluates_on_single_part_path ... ok
+test assembly_dsl_on_single_part_path_is_rejected ... FAILED
+test assembly_dsl_with_overrides_is_rejected_too ... FAILED
+
+failures:
+
+---- assembly_dsl_on_single_part_path_is_rejected stdout ----
+
+thread 'assembly_dsl_on_single_part_path_is_rejected' (178204) panicked at crates\aether-lang\tests\wp_d2_single_part_guard.rs:55:27:
+P1 LIE: the single-part evaluation path returned Ok for a part(...) model (1 snapshot(s), final_handle=Some(1)) and silently dropped the assembly declarations; it must return an explicit Err pointing at the assembly entry
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- assembly_dsl_with_overrides_is_rejected_too stdout ----
+
+thread 'assembly_dsl_with_overrides_is_rejected_too' (176112) panicked at crates\aether-lang\tests\wp_d2_single_part_guard.rs:72:23:
+P1 LIE: evaluate_with_overrides returned Ok for a part(...) model (1 snapshot(s)) and silently dropped the assembly declaration; the override path used by design tables must refuse it as well
+
+
+failures:
+    assembly_dsl_on_single_part_path_is_rejected
+    assembly_dsl_with_overrides_is_rejected_too
+
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-lang --test wp_d2_single_part_guard`
