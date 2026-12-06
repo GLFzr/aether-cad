@@ -21,21 +21,34 @@
 //!    surface of one body is *strictly inside* the other, and that inside distance is
 //!    the reported penetration depth. Contact therefore stays silent (depth 0) while a
 //!    1 mm interpenetration reports depth 1 mm.
-//! 4. **Minimum distance** — exact triangle-to-triangle minimum distance
+//! 4. **Whole-body containment** — a body wholly inside another one produces *no*
+//!    triangle/triangle intersection at all (its surface never crosses the container's
+//!    surface), so it is detected separately: AABB containment plus a ray-parity test
+//!    that every sampled point of the inner mesh is inside the outer solid. Such a pair
+//!    is reported with `containment = true`, `triangles = 0`, the containment margin as
+//!    the depth, and the contained body's *exact* mesh volume as the interference volume.
+//! 5. **Minimum distance** — exact triangle-to-triangle minimum distance
 //!    (vertex/triangle + edge/edge candidates, zero when the meshes intersect),
 //!    branch-and-bound pruned through the two BVHs. This is a face/surface distance,
-//!    not a centre or bounding-box distance.
-//! 5. **Structured report** — [`InterferenceReport`] carries
-//!    `{interference_volume_mm3, min_distance_mm, pairs:[{a, b, triangles, ...}]}`.
+//!    not a centre or bounding-box distance. A whole-body containment has no surface
+//!    intersection, so the surface distance is the wall thickness; the assembly report
+//!    reports **zero** clearance for it because the material overlaps.
+//! 6. **Structured report** — [`InterferenceReport`] carries
+//!    `{interference_volume_mm3, min_distance_mm, pairs:[{a, b, triangles, containment, ...}]}`.
 //!
 //! Honesty notes (see `docs/evidence/waves/WP-D3/REPORT.md`):
 //! * `triangles` counts genuinely intersecting triangle pairs; it is never derived
-//!   from bounding-box overlap.
-//! * The interference volume is computed from the exact mesh volume when one body is
-//!   fully contained in the other, and from a deterministic stratified sample of the
-//!   AABB intersection otherwise; `volume_method` says which, and the sampled value is
-//!   exact whenever the AABB intersection is itself fully inside both bodies (as in the
-//!   plate-overlap duty cases).
+//!   from bounding-box overlap. It is `0` for a whole-body containment (which has no
+//!   surface intersection by definition) — `containment = true` is the evidence there.
+//! * The interference volume of a pair is the contained body's exact mesh volume
+//!   (divergence theorem) when one body is wholly contained in the other, and a
+//!   deterministic stratified sample of the AABB intersection otherwise; `volume_method`
+//!   says which, and the sampled value is exact whenever the AABB intersection is itself
+//!   fully inside both bodies (as in the plate-overlap duty cases).
+//! * The detection of a *thin* interpenetration relies on sampling the surface of the
+//!   triangles that actually intersect (vertices + centroid). It is exact for the
+//!   acceptance geometries (plates/cubes) but is a sampling criterion for arbitrary
+//!   shapes, not a proof that every conceivable sliver is caught.
 //! * Bodies without a triangle mesh fall back to a bounding-box result and are marked
 //!   `representation = "bbox_only"` instead of being presented as narrow phase.
 
@@ -926,15 +939,32 @@ fn mesh_contained(inner: &TriBvh, outer: &TriBvh) -> bool {
     true
 }
 
-fn estimate_interference_volume(ba: &TriBvh, bb: &TriBvh) -> (f64, String) {
+/// How deeply the inner AABB sits inside the outer AABB (>= 0).
+fn containment_margin(outer: &Aabb, inner: &Aabb) -> f64 {
+    (0..3)
+        .map(|k| (inner.min[k] - outer.min[k]).min(outer.max[k] - inner.max[k]))
+        .fold(f64::INFINITY, f64::min)
+        .max(0.0)
+}
+
+/// Whole-body containment probe: `Some((containment_margin_mm, exact_inner_volume_mm3))`
+/// when one closed mesh lies entirely inside the other.
+///
+/// Containment produces no triangle/triangle intersection at all — the inner surface
+/// never crosses the outer surface — so it has to be detected separately from the
+/// surface narrow phase. The margin is measured on the world AABBs (the same value
+/// `mates.rs` reports as the containment clash depth) and the volume is the contained
+/// body's exact mesh volume (divergence theorem), because the overlap region is the
+/// whole inner body.
+fn containment_metrics(ba: &TriBvh, bb: &TriBvh) -> Option<(f64, f64)> {
     let (box_a, box_b) = (ba.bounds(), bb.bounds());
     if aabb_contains(&box_a, &box_b) && mesh_contained(bb, ba) {
-        return (mesh_volume(&bb.tris), "exact_inner_mesh_volume".to_string());
+        return Some((containment_margin(&box_a, &box_b), mesh_volume(&bb.tris)));
     }
     if aabb_contains(&box_b, &box_a) && mesh_contained(ba, bb) {
-        return (mesh_volume(&ba.tris), "exact_inner_mesh_volume".to_string());
+        return Some((containment_margin(&box_b, &box_a), mesh_volume(&ba.tris)));
     }
-    (sample_intersection_volume(ba, bb), "stratified_aabb_sample".to_string())
+    None
 }
 
 /// Narrow-phase evaluation of one body pair.
@@ -944,7 +974,13 @@ pub struct PairEvaluation {
     pub triangles: usize,
     /// True when the triangle-pair scan hit [`MAX_INTERSECTING_PAIRS`].
     pub triangles_capped: bool,
+    /// True when one body lies wholly inside the other. Containment produces no
+    /// surface intersection at all (`triangles == 0`); the volume is then the exact
+    /// inner mesh volume and the depth is the containment margin.
+    pub containment: bool,
     /// Deepest sampled surface point of one body found strictly inside the other (mm).
+    /// For a containment this is the containment margin (the smallest distance from
+    /// the contained body's bounding box to the container's bounding box).
     pub penetration_depth_mm: f64,
     /// Interference-volume estimate (mm^3).
     pub interference_volume_mm3: f64,
@@ -959,19 +995,30 @@ pub fn evaluate_pair_bvh(ba: &TriBvh, bb: &TriBvh) -> Option<PairEvaluation> {
     }
     let contacts = collect_contacts(ba, bb);
     if contacts.pairs == 0 {
-        return None;
+        // No surface intersection: either the bodies are separated/contacting, or one
+        // body lies wholly inside the other. Containment is still material overlap and
+        // used to be dropped here silently (review blocker B1).
+        let (depth, volume) = containment_metrics(ba, bb)?;
+        return Some(PairEvaluation {
+            triangles: 0,
+            triangles_capped: false,
+            containment: true,
+            penetration_depth_mm: depth,
+            interference_volume_mm3: volume,
+            volume_method: "exact_inner_mesh_volume".to_string(),
+        });
     }
     let depth = deepest_penetration(ba, bb, &contacts.tris_a).max(deepest_penetration(bb, ba, &contacts.tris_b));
     if depth <= CONTACT_EPS_MM {
         return None;
     }
-    let (volume, method) = estimate_interference_volume(ba, bb);
     Some(PairEvaluation {
         triangles: contacts.pairs,
         triangles_capped: contacts.capped,
+        containment: false,
         penetration_depth_mm: depth,
-        interference_volume_mm3: volume,
-        volume_method: method,
+        interference_volume_mm3: sample_intersection_volume(ba, bb),
+        volume_method: "stratified_aabb_sample".to_string(),
     })
 }
 
@@ -986,8 +1033,13 @@ pub fn meshes_interfere(a: &[Tri], b: &[Tri]) -> bool {
     evaluate_pair(a, b).is_some()
 }
 
-/// Exact minimum distance between two triangle meshes (`0.0` when they intersect or
-/// interpenetrate).
+/// Exact minimum distance between two triangle meshes (`0.0` when their surfaces
+/// intersect).
+///
+/// Note this is a *surface* distance: for a whole-body containment the surfaces do not
+/// intersect and the value is the wall thickness. The assembly-level
+/// [`interference_report`] reports zero clearance for a contained pair because the
+/// material overlaps; use [`evaluate_pair`] to see the `containment` flag.
 pub fn mesh_min_distance_bvh(ba: &TriBvh, bb: &TriBvh) -> f64 {
     if ba.is_empty() || bb.is_empty() {
         return f64::INFINITY;
@@ -1095,14 +1147,20 @@ impl PartMesh {
 pub struct InterferencePair {
     pub a: String,
     pub b: String,
-    /// Intersecting triangle pairs found by the narrow phase (0 for `bbox_only`).
+    /// Intersecting triangle pairs found by the narrow phase (0 for `bbox_only` and
+    /// for whole-body containment, where no surfaces intersect at all).
     pub triangles: usize,
     /// True when the triangle scan was capped (typo-scale overlaps only).
     pub triangles_capped: bool,
+    /// True when one body lies wholly inside the other (material overlap without any
+    /// surface intersection). The volume is then the exact inner mesh volume.
+    #[serde(default)]
+    pub containment: bool,
     /// Bounding-box penetration along the least overlapping axis (mm). This is an
     /// upper bound and is never the sole basis of the detection.
     pub aabb_overlap_mm: f64,
-    /// Mesh penetration depth: deepest surface point of one body inside the other (mm).
+    /// Mesh penetration depth: deepest surface point of one body inside the other (mm);
+    /// for a containment, the containment margin.
     pub penetration_depth_mm: f64,
     pub interference_volume_mm3: f64,
     pub volume_method: String,
@@ -1121,7 +1179,8 @@ pub struct InterferenceReport {
     pub min_distance_mm: Option<f64>,
     /// Names of the closest pair (absent when the assembly has fewer than two bodies).
     pub min_distance_pair: Option<[String; 2]>,
-    /// Every interfering pair, ordered by pair index.
+    /// Every interfering pair, ordered by pair index. A pair is included when its
+    /// surfaces interpenetrate *or* when one body is wholly contained in the other.
     pub pairs: Vec<InterferencePair>,
     /// Total intersecting triangle pairs counted over all body pairs.
     pub triangle_pairs: usize,
@@ -1164,6 +1223,7 @@ pub fn interference_report(parts: &[PartMesh]) -> InterferenceReport {
                         b: parts[j].name.clone(),
                         triangles: 0,
                         triangles_capped: false,
+                        containment: false,
                         aabb_overlap_mm: min_pen,
                         penetration_depth_mm: min_pen,
                         interference_volume_mm3: aabb_volume,
@@ -1179,19 +1239,27 @@ pub fn interference_report(parts: &[PartMesh]) -> InterferenceReport {
                 continue;
             }
 
-            // Triangle-level minimum distance (0 when the bodies interfere).
-            let distance = mesh_min_distance_bvh(&bvhs[i], &bvhs[j]);
+            // Evaluate interference first: an interfering pair (including a whole-body
+            // containment, where the surfaces are 25 mm apart) has zero clearance, so the
+            // surface-to-surface distance must not be used for its min_distance entry.
+            let evaluation = evaluate_pair_bvh(&bvhs[i], &bvhs[j]);
+            let distance = if evaluation.is_some() {
+                0.0
+            } else {
+                mesh_min_distance_bvh(&bvhs[i], &bvhs[j])
+            };
             if distance < min_distance {
                 min_distance = distance;
                 min_pair = Some([parts[i].name.clone(), parts[j].name.clone()]);
             }
-            if let Some(evaluation) = evaluate_pair_bvh(&bvhs[i], &bvhs[j]) {
+            if let Some(evaluation) = evaluation {
                 triangle_pairs += evaluation.triangles;
                 pairs.push(InterferencePair {
                     a: parts[i].name.clone(),
                     b: parts[j].name.clone(),
                     triangles: evaluation.triangles,
                     triangles_capped: evaluation.triangles_capped,
+                    containment: evaluation.containment,
                     aabb_overlap_mm: if min_pen.is_finite() { min_pen } else { 0.0 },
                     penetration_depth_mm: evaluation.penetration_depth_mm,
                     interference_volume_mm3: evaluation.interference_volume_mm3,
@@ -1374,6 +1442,32 @@ mod tests {
         assert!(!meshes_interfere(&a, &separated));
         assert!((mesh_min_distance(&a, &separated) - 2.5).abs() < 1e-12);
         assert_eq!(mesh_min_distance(&a, &touching), 0.0, "contact distance is zero");
+    }
+
+    #[test]
+    fn containment_is_reported_with_the_exact_inner_volume() {
+        // A wholly contained body has no triangle/triangle intersection at all; the
+        // containment branch must still report it (review blocker B1).
+        let report = interference_report(&[
+            part_mesh("Outer", [0.0; 3], [100.0; 3]),
+            part_mesh("Inner", [25.0; 3], [75.0; 3]),
+        ]);
+        assert_eq!(report.pairs.len(), 1);
+        let pair = &report.pairs[0];
+        assert!(pair.containment, "containment must be flagged");
+        assert_eq!(pair.triangles, 0, "containment has no surface intersection");
+        assert_eq!(pair.volume_method, "exact_inner_mesh_volume");
+        assert!((pair.interference_volume_mm3 - 125_000.0).abs() < 1.0);
+        assert!((pair.penetration_depth_mm - 25.0).abs() < 1e-6);
+        assert_eq!(report.min_distance_mm, Some(0.0), "material overlaps => zero clearance");
+
+        // Containment must not fire for separated bodies (10 mm face-to-face gap).
+        let separated = interference_report(&[
+            part_mesh("A", [0.0; 3], [10.0; 3]),
+            part_mesh("B", [20.0, 0.0, 0.0], [30.0, 10.0, 10.0]),
+        ]);
+        assert!(separated.pairs.is_empty());
+        assert_eq!(separated.min_distance_mm, Some(10.0));
     }
 
     #[test]

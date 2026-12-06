@@ -207,6 +207,93 @@ fn entity_distance_is_min_gap() {
     assert_eq!(report.distance_accuracy, "exact_triangle_mesh");
 }
 
+#[test]
+fn gap_0p5mm_not_detected() {
+    // Register M03 note: "平板互穿 1/50 mm 必须检出、0.5 mm 间隙必须不检出". This is the
+    // delivered negative case: a 0.5 mm clearance must stay silent, and it must be
+    // distinguishable from an interpenetration (on master the old detector returned
+    // 0 clashes for *both*, so its silence was not evidence of clearance).
+    let mut asm = stacked_plates(-0.5);
+    let report = asm.interference_report();
+    assert!(
+        report.pairs.is_empty(),
+        "a 0.5 mm clearance must not be reported as interference: {report:?}"
+    );
+    assert_eq!(report.triangle_pairs, 0);
+    assert_eq!(report.interference_volume_mm3, 0.0);
+    let gap = report.min_distance_mm.expect("two bodies");
+    assert!(
+        (gap - 1e-6).abs() < 1e-6 || (gap - 0.5).abs() < 1e-6,
+        "the reported gap must be the 0.5 mm clearance (or the 1e-6 contact filter), got {gap}"
+    );
+    let solved = asm.solve_mates(0, 1e-3);
+    assert!(
+        solved.clashes.is_empty(),
+        "0.5 mm clearance must not clash: {:?}",
+        solved.clashes
+    );
+
+    // Positive control from the same audit table: the 10 mm corner overlap IS detected,
+    // so "silent for 0.5 mm" is a discrimination result, not a dead detector.
+    let mut control = AssemblyGraph::default();
+    control.add_part(box_part("CubeA", [0.0; 3], [100.0; 3]));
+    control.add_part(box_part("CubeB", [90.0; 3], [190.0; 3]));
+    let control_report = control.interference_report();
+    assert_eq!(
+        control_report.pairs.len(),
+        1,
+        "control: the 10 mm 3-axis corner overlap must be detected: {control_report:?}"
+    );
+    assert!((control_report.pairs[0].penetration_depth_mm - 10.0).abs() < 1e-6);
+}
+
+#[test]
+fn contained_body_is_reported_with_exact_volume() {
+    // Review blocker B1: a body wholly inside another one has no surface intersection,
+    // so the triangle narrow phase alone sees nothing. The structured report must still
+    // report it (material overlap), with containment = true, the exact inner mesh volume
+    // and the containment margin as the depth. Outer = 100^3, Inner = [25,75]^3.
+    let mut asm = AssemblyGraph::default();
+    asm.add_part(box_part("Outer", [0.0; 3], [100.0; 3]));
+    asm.add_part(box_part("Inner", [25.0; 3], [75.0; 3]));
+    let report = asm.interference_report();
+    assert_eq!(
+        report.pairs.len(),
+        1,
+        "a wholly contained body must be reported: {report:?}"
+    );
+    let pair = &report.pairs[0];
+    assert_eq!(sorted_names(pair), ["Inner", "Outer"]);
+    assert!(pair.containment, "the pair must be flagged as containment");
+    assert_eq!(
+        pair.triangles, 0,
+        "containment has no surface intersection by definition"
+    );
+    assert_eq!(pair.representation, "triangle_mesh");
+    assert!(
+        (pair.penetration_depth_mm - 25.0).abs() < 1e-6,
+        "containment margin (outer 100^3, inner 50^3 centered) must be 25 mm, got {}",
+        pair.penetration_depth_mm
+    );
+    assert!(
+        (pair.interference_volume_mm3 - 125_000.0).abs() < 1.0,
+        "contained volume must be the exact inner mesh volume 50^3 = 125,000 mm^3, got {} ({})",
+        pair.interference_volume_mm3,
+        pair.volume_method
+    );
+    assert_eq!(pair.volume_method, "exact_inner_mesh_volume");
+    assert_eq!(
+        report.min_distance_mm,
+        Some(0.0),
+        "a contained pair has zero clearance (material overlaps)"
+    );
+
+    // The historical clash list reports the same containment pair with the same margin.
+    let solved = asm.solve_mates(0, 1e-3);
+    assert_eq!(solved.clashes.len(), 1);
+    assert!((solved.clashes[0].2 - 25.0).abs() < 1e-6);
+}
+
 // ---------------------------------------------------------------------------
 // Anti-bounding-box controls
 // ---------------------------------------------------------------------------
@@ -295,6 +382,7 @@ fn interference_report_is_structured() {
         "a",
         "b",
         "triangles",
+        "containment",
         "aabb_overlap_mm",
         "penetration_depth_mm",
         "interference_volume_mm3",
