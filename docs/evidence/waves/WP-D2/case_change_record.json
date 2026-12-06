@@ -1,0 +1,73 @@
+{
+  "record_id": "WP-D2-assembly-draft-cases",
+  "date": "2026-12-06",
+  "author": "wp-d2 (WP-D2 装配入口子集 + BOM)",
+  "approved_by": "NOT YET APPROVED — pending (待 gate owner 接 assembly op) after review C1; Lead decides whether WP-X1 instruments the four draft cases now",
+  "scope": "WP-D2 only. Adds NEW draft cases; does NOT modify any existing Gate-S case, assertion, tolerance, oracle or baseline. `git diff master -- tools/gate_s` is empty, so the instrument stays frozen exactly as WP0.2 left it. Revision 2 (post-review) only renames the draft status from `draft_blocked` to `pending_gate_owner_assembly_op` and records the register accounting; no case expectation changed.",
+  "register_accounting": {
+    "counted_fixed": ["M02"],
+    "counted_not_covered": ["M01"],
+    "reference_only": ["M07"],
+    "note": "WP-D2 is in scope for register M01 (partial coverage) and M02 (full). fixed=1 is M02's BOM product exit; resolved=1 is the same single entry (M02); not_covered=1 is the residual half of M01 (assembly tree / constraint editing / DOF diagnostics, assigned to WP-I3). M07 is WP-D1's and appears only as the mass-channel dependency this WP consumes."
+  },
+  "default_disposition": "assert",
+  "why_this_record": "NEXT_ROUND_PLAN_V3 §5.2-2 / GATE_S_SPEC §4.1: every change to the Gate-S corpus must be recorded (original assertion / new assertion / basis) so a corpus edit can never silently change verdicts. WP-D2 adds four new draft cases for the assembly/BOM capability and needs the Lead to see exactly what they assert before the Gate-S owner instruments them.",
+  "changes": [
+    {
+      "id": "CHG-WP-D2-1",
+      "file": "docs/evidence/waves/WP-D2/gate_s_case_draft.json (new file, outside tools/gate_s)",
+      "before": "no Gate-S case exercises an assembly model: the corpus has no `part(...)`/`mate(...)` input, no BOM-with-mass assertion, no assembly STEP body count.",
+      "after": "four draft cases (see cases[].id): one M-class BOM/mass case, one S-class unsatisfied-mate-reason case, one M-class 3-part STEP body-count case and one R-class single-part control.",
+      "basis": "register M01 (no assembly product entry) and M02 (no BOM product entry); WP-D2 completion criteria `three_part_assembly_bom_has_masses`, `unsatisfied_mate_reports_reason`, `assembly_step_has_one_solid_per_part`."
+    }
+  ],
+  "cases": [
+    {
+      "id": "WP-D2-three-part-bom-masses",
+      "class": "M",
+      "register_ids": ["M01", "M02", "M07"],
+      "would_be_verdict_on_baseline_master": "PENDING (待 gate owner 接 assembly op) — the driver has no assembly op, so the case cannot be evaluated yet (it is not a LIE: the capability is absent, not silently wrong).",
+      "asserts_after_instrumentation": "bom_rows=3; part numbers {CAP-003, PLATE-001, POST-002}; quantity=1 each; materials/densities; density_source {AssumedDefault for the material-less part, Assigned otherwise}; every unit_mass_kg == unit_volume_mm3 × 1e-9 × density (1e-6); total 0.820325 kg (1e-6).",
+      "tolerance_note": "1e-6 relative on masses — the same tolerance as the WP-D2 acceptance criterion; it is not a loosened assertion (the closed-form identity is asserted in addition to the numbers)."
+    },
+    {
+      "id": "WP-D2-unsatisfied-mate-reports-reason",
+      "class": "S",
+      "register_ids": ["M01"],
+      "would_be_verdict_on_baseline_master": "PENDING (待 gate owner 接 assembly op) — no assembly op on baseline.",
+      "asserts_after_instrumentation": "mate_count=1; satisfied=false; residual=40 mm (1e-9); tol <= 0.01 mm; reason contains {not satisfied, residual, coincident, A, B, no DOF solver}; both part poses unchanged [0,0,0] / [0,0,40].",
+      "tolerance_note": "residual 40 mm is an exact closed-form distance of the declared poses; no tolerance relaxation."
+    },
+    {
+      "id": "WP-D2-three-part-step-one-solid-per-part",
+      "class": "M",
+      "register_ids": ["M01", "M02"],
+      "would_be_verdict_on_baseline_master": "PENDING (待 gate owner 接 assembly op) — the existing export op writes the evaluated single solid, not a positioned multi-part assembly.",
+      "asserts_after_instrumentation": "MANIFOLD_SOLID_BREP=3; CLOSED_SHELL=3; representation=MANIFOLD (non-degraded); reconstructed body volumes {1000, 3375, 8000} mm³ at 1e-9.",
+      "tolerance_note": "body volumes are closed forms of the declared boxes; 1e-9 is the engine's exact-B-Rep reconstruction tolerance already used by the S11 cases."
+    },
+    {
+      "id": "WP-D2-single-part-assembly-one-body-control",
+      "class": "R",
+      "register_ids": ["M01"],
+      "would_be_verdict_on_baseline_master": "PENDING (待 gate owner 接 assembly op) — no assembly op on baseline.",
+      "asserts_after_instrumentation": "a one-part assembly exports exactly 1 body at 64,000 mm³; the partition must not inflate every export.",
+      "tolerance_note": "closed-form control, 1e-9."
+    }
+  ],
+  "instrumentation_request": {
+    "owner": "Gate-S owner (WP0.2 / WP-X1) — out of WP-D2 write scope",
+    "needed_driver": {
+      "op": "assembly",
+      "actions": ["build", "step"],
+      "why": "build a .aether assembly module through `aether_assembly::assembly::build_assembly` and return {parts, bom, mates, step_text}; the existing ops only evaluate one final solid."
+    },
+    "needed_assertions": [
+      "assembly_bom (rows, part_number set, quantities, materials, densities, density_source, unit/total masses vs closed form)",
+      "assembly_mate_satisfaction (count, satisfied flags, residuals vs oracle, reason substrings, poses)",
+      "assembly_step_bodies (reuse shell_count_equals_solids + manifold count + reconstruct body volumes)"
+    ],
+    "what_wp_d2_provides_instead": "cargo witnesses at crates/aether-assembly/tests/wp_d2_assembly.rs (the three completion criteria plus controls), proven red on master and green on 4b19e26.",
+    "note": "Until instrumented, these four cases must not be counted as PASS or REFUSED in any Gate-S ratio; they are draft-only."
+  }
+}

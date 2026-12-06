@@ -10,5 +10,9 @@ description = "Assembly mate solver, kinematics, voxel FEA, DFM, sheet metal, an
 [dependencies]
 aether-contracts = { path = "../aether-contracts" }
 aether-kernel = { path = "../aether-kernel" }
+aether-lang = { path = "../aether-lang" }
 nalgebra.workspace = true
 serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

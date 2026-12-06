@@ -6,8 +6,8 @@ use aether_math::units::{Dimension, Quantity};
 use serde::{Deserialize, Serialize};
 
 use crate::ast::{
-    BinaryOp, Expr, FeaturePipeline, ModuleAst, NamedArg, ParamDecl, PipelineCall, PmiAnnotationDecl, SketchDecl,
-    SketchItemAst, SurfaceDecl,
+    BinaryOp, Expr, FeaturePipeline, MateDecl, MateKindDecl, ModuleAst, NamedArg, ParamDecl, PartDecl, PartSourceDecl,
+    PipelineCall, PmiAnnotationDecl, SketchDecl, SketchItemAst, SurfaceDecl,
 };
 use crate::lexer::{tokenize, Token, TokenKind};
 
@@ -134,6 +134,8 @@ impl<'a> Parser<'a> {
         let mut surfaces = Vec::new();
         let mut features = Vec::new();
         let mut pmi_tags = Vec::new();
+        let mut parts = Vec::new();
+        let mut mates = Vec::new();
 
         while self.peek().kind != TokenKind::Eof {
             match &self.peek().kind {
@@ -301,11 +303,22 @@ impl<'a> Parser<'a> {
                         semi_span: semi.span,
                     });
                 }
+                // WP-D2 / M01: assembly entry subset. `part(...)` / `mate(...)` are top-level
+                // declarations like `let`, so an assembly module is still one ordered module and
+                // the existing feature evaluation is unchanged.
+                TokenKind::Ident(kw) if kw == "part" => {
+                    let start = self.advance();
+                    parts.push(self.parse_part_decl(start.span)?);
+                }
+                TokenKind::Ident(kw) if kw == "mate" => {
+                    let start = self.advance();
+                    mates.push(self.parse_mate_decl(start.span)?);
+                }
                 _ => {
                     let t = self.peek().clone();
                     return Err(self.diag(
                         &format!("Unexpected top-level token '{}'", t.lexeme),
-                        "Expected @param, param, sketch, surface, or let statement.",
+                        "Expected @param, param, sketch, surface, let, part, or mate statement.",
                     ));
                 }
             }
@@ -317,6 +330,177 @@ impl<'a> Parser<'a> {
             surfaces,
             features,
             pmi_tags,
+            parts,
+            mates,
+        })
+    }
+
+    /// WP-D2 / M01: `part("NAME", solid = <let>);` or `part("NAME", file = "part.stp", ...);`.
+    ///
+    /// Accepted arguments: the first positional (or `name`-shaped) argument is the part name; the
+    /// geometry source is exactly one of `solid = <let name>` / `file = "<path>"` (the second
+    /// positional argument is shorthand: an identifier is an inline solid, a string is a file);
+    /// `part_number`, `material`, `density` and `at` are carried through as expressions for the
+    /// assembly layer, which evaluates them (so they may reference `@param` values).
+    fn parse_part_decl(&mut self, start: SourceSpanContract) -> Result<PartDecl, CompilerDiagnostic> {
+        let args = self.parse_arg_list()?;
+        let semi = self.expect_kind(&TokenKind::Semi, ";")?;
+
+        let mut name: Option<String> = None;
+        let mut inline: Option<String> = None;
+        let mut file: Option<String> = None;
+        let mut rest: Vec<NamedArg> = Vec::new();
+        for arg in args {
+            match arg.name.as_str() {
+                "arg0" => name = Some(self.name_from_expr(&arg.value, "the first part(...) argument (the part name)")?),
+                "arg1" => match &arg.value {
+                    Expr::Ident(id, _) => inline = Some(id.clone()),
+                    Expr::String(path, _) => file = Some(path.clone()),
+                    _ => {
+                        return Err(self.diag(
+                            "the second part(...) argument must be an inline solid name or a STEP file path",
+                            "Write `part(\"NAME\", solid = <let name>)` or `part(\"NAME\", file = \"part.stp\")`.",
+                        ))
+                    }
+                },
+                "solid" => match &arg.value {
+                    Expr::Ident(id, _) => inline = Some(id.clone()),
+                    _ => {
+                        return Err(self.diag(
+                            "`solid = ...` must name a `let` pipeline of this module",
+                            "Write `part(\"NAME\", solid = plate)` where `let plate = ...` exists.",
+                        ))
+                    }
+                },
+                "file" => match &arg.value {
+                    Expr::String(path, _) => file = Some(path.clone()),
+                    _ => {
+                        return Err(self.diag(
+                            "`file = ...` must be a quoted STEP file path",
+                            "Write `part(\"NAME\", file = \"parts/plate.stp\")`.",
+                        ))
+                    }
+                },
+                "part_number" | "material" | "density" | "at" => rest.push(arg),
+                other => {
+                    return Err(self.diag(
+                        &format!("Unknown part(...) argument '{other}'"),
+                        "Accepted part(...) arguments: solid, file, part_number, material, density, at.",
+                    ))
+                }
+            }
+        }
+
+        let name = name.ok_or_else(|| {
+            self.diag(
+                "part(...) needs a part name as its first argument",
+                "Write e.g. part(\"PLATE-001\", solid = plate);",
+            )
+        })?;
+        let source =
+            match (inline, file) {
+                (Some(solid), None) => PartSourceDecl::Inline { solid },
+                (None, Some(path)) => PartSourceDecl::File { path },
+                (Some(_), Some(_)) => {
+                    return Err(self.diag(
+                        "part(...) declares both an inline solid and a file; a part has exactly one geometry source",
+                        "Keep either `solid = <let name>` or `file = \"...\"`, not both.",
+                    ))
+                }
+                (None, None) => return Err(self.diag(
+                    "part(...) declares no geometry source: give either `solid = <let name>` or `file = \"path.stp\"`",
+                    "Write e.g. part(\"PLATE-001\", solid = plate);",
+                )),
+            };
+        Ok(PartDecl {
+            name,
+            source,
+            args: rest,
+            span: merge_span(start, semi.span),
+        })
+    }
+
+    /// WP-D2 / M01: `mate("A", "B", type = "coincident", ...);`.
+    ///
+    /// The two positional authors are the part names; the constraint type is either the third
+    /// positional argument or `type = "..."`. Every other named argument is carried through to the
+    /// assembly layer, which validates the parameter set per constraint type (a misspelled
+    /// argument is an explicit error, never a silently dropped constraint).
+    fn parse_mate_decl(&mut self, start: SourceSpanContract) -> Result<MateDecl, CompilerDiagnostic> {
+        let args = self.parse_arg_list()?;
+        let semi = self.expect_kind(&TokenKind::Semi, ";")?;
+
+        let mut part_a: Option<String> = None;
+        let mut part_b: Option<String> = None;
+        let mut kind: Option<MateKindDecl> = None;
+        let mut rest: Vec<NamedArg> = Vec::new();
+        for arg in args {
+            match arg.name.as_str() {
+                "arg0" => part_a = Some(self.name_from_expr(&arg.value, "the first mate(...) argument (part a)")?),
+                "arg1" => part_b = Some(self.name_from_expr(&arg.value, "the second mate(...) argument (part b)")?),
+                "arg2" | "type" => kind = Some(self.mate_kind_from_expr(&arg.value)?),
+                _ => rest.push(arg),
+            }
+        }
+
+        let part_a = part_a.ok_or_else(|| {
+            self.diag(
+                "mate(...) needs two part names as its first two arguments",
+                "Write e.g. mate(\"PLATE-001\", \"POST-002\", type = \"coincident\");",
+            )
+        })?;
+        let part_b = part_b.ok_or_else(|| {
+            self.diag(
+                "mate(...) needs two part names; the second part name is missing",
+                "Write e.g. mate(\"PLATE-001\", \"POST-002\", type = \"coincident\");",
+            )
+        })?;
+        let kind = kind.ok_or_else(|| {
+            self.diag(
+                "mate(...) needs a constraint type",
+                "Set `type = \"coincident\"` (supported: coincident, offset, angle, parallel).",
+            )
+        })?;
+        Ok(MateDecl {
+            part_a,
+            part_b,
+            kind,
+            args: rest,
+            span: merge_span(start, semi.span),
+        })
+    }
+
+    /// A part/mate name is written as a quoted string (`"PLATE-001"`) or a bare identifier.
+    fn name_from_expr(&self, value: &Expr, what: &str) -> Result<String, CompilerDiagnostic> {
+        match value {
+            Expr::String(name, _) => Ok(name.clone()),
+            Expr::Ident(name, _) => Ok(name.clone()),
+            _ => Err(self.diag(
+                &format!("{what} must be a quoted name or an identifier"),
+                "Write e.g. part(\"PLATE-001\", ...) / mate(\"PLATE-001\", \"POST-002\", ...).",
+            )),
+        }
+    }
+
+    /// A mate type is written as `"coincident"` or the bare keyword `coincident`.
+    fn mate_kind_from_expr(&self, value: &Expr) -> Result<MateKindDecl, CompilerDiagnostic> {
+        let keyword = match value {
+            Expr::String(name, _) => name.clone(),
+            Expr::Ident(name, _) => name.clone(),
+            _ => {
+                return Err(self.diag(
+                    "the mate type must be a quoted keyword or an identifier",
+                    "Supported mate types: coincident, offset, angle, parallel.",
+                ))
+            }
+        };
+        MateKindDecl::parse(&keyword).ok_or_else(|| {
+            let supported: Vec<&str> = MateKindDecl::ALL.iter().map(|kind| kind.as_str()).collect();
+            let supported = supported.join(", ");
+            self.diag(
+                &format!("mate type '{keyword}' is not supported; supported mate types: {supported}"),
+                &format!("Replace '{keyword}' with one of: {supported}."),
+            )
         })
     }
 

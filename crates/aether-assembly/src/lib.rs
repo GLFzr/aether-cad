@@ -1,5 +1,7 @@
+pub mod assembly;
 pub mod dfm;
 pub mod fea_lite;
+pub mod interference;
 pub mod kinematics;
 pub mod mates;
 pub mod routing_piping;
