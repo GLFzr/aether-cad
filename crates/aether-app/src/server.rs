@@ -386,7 +386,7 @@ const EVALUATE_RESPONSE_BUDGET_BYTES: usize = 5 * 1024 * 1024;
 /// Headroom left for the metadata (snapshots, faces, edges, parameters) + JSON framing when the
 /// mesh is included by default: an ordinary part stays well under the 5 MB budget, while a heavy
 /// multi-step scene is answered metadata-only.
-const EVALUATE_RESPONSE_HEADROOM_BYTES: usize = 1 * 1024 * 1024;
+const EVALUATE_RESPONSE_HEADROOM_BYTES: usize = 1024 * 1024;
 
 /// Conservative JSON size of every tessellation array in `snapshots`.
 ///
