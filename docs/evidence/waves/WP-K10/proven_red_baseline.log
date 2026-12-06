@@ -1,0 +1,31 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K10\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.07s
+     Running tests\wp_k10_shell_brep.rs (G:/newcad/target/wt/WP-K10\debug\deps\wp_k10_shell_brep-45fe697197528cf5.exe)
+
+running 3 tests
+
+thread 'shell_volume_matches_closed_form' (175252) panicked at crates\aether-kernel\tests\wp_k10_shell_brep.rs:329:10:
+the planar closed shell must carry an exact B-Rep
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test shell_volume_matches_closed_form ... FAILED
+Watertight warning on 'collapsed_core': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 2 faces, 4 verts
+Watertight warning on 'collapsed_core': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 2 faces, 4 verts
+
+thread 'open_top_shell_is_allowed' (143728) panicked at crates\aether-kernel\tests\wp_k10_shell_brep.rs:412:17:
+an open-top 2 mm plate shelled by t=2 mm has no floor left and must be refused; got Ok with volume 16000.000 mm^3 (the unchanged 16,000 mm^3 input is a silent no-op)
+test open_top_shell_is_allowed ... FAILED
+
+thread 'shell_with_holes_step_is_manifold' (160240) panicked at crates\aether-kernel\tests\wp_k10_shell_brep.rs:40:5:
+closed shell of a 100x80x50 box with a Ø20 bore: measured volume 160514.757203218 mm^3 vs closed form 160566.370614359 mm^3 (relative error 3.214e-4 > 1e-6)
+test shell_with_holes_step_is_manifold ... FAILED
+
+failures:
+
+failures:
+    open_top_shell_is_allowed
+    shell_volume_matches_closed_form
+    shell_with_holes_step_is_manifold
+
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p aether-kernel --test wp_k10_shell_brep`
