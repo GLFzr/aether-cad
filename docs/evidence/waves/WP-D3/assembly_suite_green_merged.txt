@@ -1,0 +1,70 @@
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-D3\crates\aether-assembly)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.51s
+     Running unittests src\lib.rs (G:/newcad/target/wt/WP-D3\debug\deps\aether_assembly-30ede574b21872c5.exe)
+
+running 39 tests
+test dfm::tests::test_deep_narrow_bore_along_x_axis_is_flagged ... ok
+test dfm::tests::groove_tool_body_is_refused_instead_of_audited_as_a_part ... ok
+test dfm::tests::test_thick_wall_bore_passes ... ok
+test interference::tests::bvh_unsigned_distance_matches_brute_force ... ok
+test dfm::tests::test_short_large_bore_along_x_axis_passes ... ok
+test interference::tests::mesh_volume_of_a_unit_cube_is_one ... ok
+test interference::tests::tri_tri_intersect_rejects_parallel_separated ... ok
+test kinematics::tests::test_crank_slider_kinematics_and_clash ... ok
+test kinematics::tests::test_prismatic_joint_axis_directs_swept_aabb ... ok
+test fea_lite::tests::test_voxel_hollow_geometry_reduces_occupied_count ... ok
+test interference::tests::containment_is_reported_with_the_exact_inner_volume ... ok
+test fea_lite::tests::test_voxel_grid_dims_scale_with_part_length ... ok
+test kinematics::tests::test_slider_world_origin_is_used_for_clash_sweep ... ok
+test interference::tests::point_tri_distance_matches_analytic ... ok
+test interference::tests::tri_tri_intersect_detects_shared_boundary_segment ... ok
+test fea_lite::tests::test_voxel_static_responds_to_hollow_geometry ... ok
+test dfm::tests::test_thin_wall_between_bore_and_outer_face_is_flagged ... ok
+test kinematics::tests::test_obstacle_outside_swept_path_yields_positive_clearance ... ok
+test mates::tests::test_angle_between_planes_mate_reaches_target ... ok
+test mates::tests::test_coplanar_face_overlap_of_touching_boxes_is_detected ... ok
+test mates::tests::test_assembly_mates_concentric_plane_clash_and_bom ... ok
+test mates::tests::test_distance_points_mate_hits_target_separation ... ok
+test mates::tests::test_containment_without_piercing_is_detected_as_clash ... ok
+test interference::tests::tri_tri_intersect_detects_transversal_crossing ... ok
+test mates::tests::test_coincident_planes_mate_flips_and_flushes ... ok
+test mates::tests::test_grounded_part_never_moves_and_free_part_takes_full_correction ... ok
+test interference::tests::tri_tri_intersect_detects_coplanar_overlap ... ok
+test mates::tests::test_over_constrained_assembly_is_flagged ... ok
+test fea_lite::tests::test_voxel_static_stress_scales_with_beam_length ... ok
+test mates::tests::test_two_free_parts_split_correction_and_solve_deterministically ... ok
+test mates::tests::test_zero_iterations_is_never_converged ... ok
+test routing_piping::tests::test_tube_ybc_table_and_dfm_guard ... ok
+test sheetmetal_dxf::tests::test_sheetmetal_unfold_and_dxf ... ok
+test interference::tests::meshes_interfere_distinguishes_contact_from_interpenetration ... ok
+test interference::tests::interference_volume_is_exact_when_the_aabb_intersection_is_inside_both ... ok
+test mates::tests::test_genuine_piercing_boxes_are_reported ... ok
+test mates::tests::test_narrow_phase_mesh_clash_vs_nested_aabb ... ok
+test fea_lite::tests::test_dfm_and_voxel_fea_cantilever ... ok
+test sheetmetal_3d::tests::test_sheetmetal_3d_bend_unfold_and_dxf ... ok
+
+test result: ok. 39 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests\wp_d3_interference.rs (G:/newcad/target/wt/WP-D3\debug\deps\wp_d3_interference-2c94cb366995c53e.exe)
+
+running 11 tests
+test aabb_only_fallback_is_labelled_not_silently_trusted ... ok
+test entity_distance_is_min_gap ... ok
+test contained_body_is_reported_with_exact_volume ... ok
+test min_distance_is_triangle_level_not_bbox_distance ... ok
+test aabb_overlapping_but_clear_bodies_are_not_interference ... ok
+test parallel_plate_contact_is_not_interference ... ok
+test interference_report_is_structured ... ok
+test gap_0p5mm_not_detected ... ok
+test plate_overlap_1mm_detected ... ok
+test plate_overlap_50mm_detected ... ok
+test contained_but_touching_is_reported_through_the_surface_branch ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_assembly
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

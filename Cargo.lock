@@ -35,6 +35,7 @@ dependencies = [
  "aether-lang",
  "nalgebra",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
