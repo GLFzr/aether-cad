@@ -953,6 +953,31 @@ impl GeometryKernelTrait for AutoKernel {
         Ok(self.alloc(BackendRef::Occt(handle), 0.0))
     }
 
+    // ---- Contract v3.6 (D19): NURBS control-net input (WP-K8) ----------------
+    //
+    // NURBS patches are OCCT-only: there is no analytic representation for an arbitrary control
+    // net, so the router hands the request straight to the OCCT backend. When the OCCT backend
+    // cannot build the exact surface it returns `Err`; this router never degrades the request to a
+    // faceted or sampled stand-in (contract D17 #3).
+    fn nurbs_patch(
+        &self,
+        net: &aether_contracts::NurbsPatchInput<'_>,
+        thickness_mm: f64,
+        feature_tag: &str,
+    ) -> Result<u64, String> {
+        let handle = self.occt.nurbs_patch(net, thickness_mm, feature_tag)?;
+        Ok(self.alloc(BackendRef::Occt(handle), 0.0))
+    }
+
+    fn nurbs_surface_solid(
+        &self,
+        net: &aether_contracts::NurbsPatchInput<'_>,
+        feature_tag: &str,
+    ) -> Result<u64, String> {
+        let handle = self.occt.nurbs_surface_solid(net, feature_tag)?;
+        Ok(self.alloc(BackendRef::Occt(handle), 0.0))
+    }
+
     // ---- row 3-4: extrude_polygon is analytic-only (contract D8/D16) -----------------
     fn extrude_polygon(
         &self,
