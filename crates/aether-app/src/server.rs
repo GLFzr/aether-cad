@@ -395,16 +395,14 @@ const EVALUATE_RESPONSE_HEADROOM_BYTES: usize = 1 * 1024 * 1024;
 /// payload rather than shipping an over-budget response.
 fn estimated_snapshot_mesh_json_bytes(snapshots: &[aether_contracts::ConstructiveStepSnapshot]) -> usize {
     fn mesh_bytes(mesh: &aether_contracts::TessellatedSolidContract) -> usize {
-        (mesh.positions.len() + mesh.normals.len() + mesh.dist_to_intersection.len() + mesh.edge_polylines.len())
-            * 16
+        (mesh.positions.len() + mesh.normals.len() + mesh.dist_to_intersection.len() + mesh.edge_polylines.len()) * 16
             + (mesh.indices.len() + mesh.triangle_face_ids.len()) * 12
             + 256
     }
     snapshots
         .iter()
         .map(|snapshot| {
-            mesh_bytes(&snapshot.main_solid_mesh)
-                + snapshot.ghost_tool_mesh.as_ref().map(mesh_bytes).unwrap_or(0)
+            mesh_bytes(&snapshot.main_solid_mesh) + snapshot.ghost_tool_mesh.as_ref().map(mesh_bytes).unwrap_or(0)
         })
         .sum()
 }

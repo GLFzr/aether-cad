@@ -644,19 +644,17 @@ impl AutoKernel {
             }
             if all_analytic {
                 let base_volume = self.volume_of(base_handle)?;
-                if let Ok(result) = self.analytic.boolean_subtract_many(analytic_base, &analytic_tools, feature_tag) {
+                if let Ok(result) = self
+                    .analytic
+                    .boolean_subtract_many(analytic_base, &analytic_tools, feature_tag)
+                {
                     return Ok(self.alloc(BackendRef::Analytic(result), base_volume));
                 }
             }
         }
         let mut handle = base_handle;
         for &tool_handle in tool_handles {
-            handle = self.boolean_op(
-                handle,
-                tool_handle,
-                ConstructiveOpKind::BooleanSubtract,
-                feature_tag,
-            )?;
+            handle = self.boolean_op(handle, tool_handle, ConstructiveOpKind::BooleanSubtract, feature_tag)?;
         }
         Ok(handle)
     }

@@ -161,11 +161,8 @@ fn evaluate_response_under_5mb() {
     let warmup = serde_json::json!({
         "source_code": "let w = box(dx = 20.0mm, dy = 20.0mm, dz = 10.0mm)\n    |> drill_hole(center = [10.0mm, 10.0mm, 0.0mm], diameter = 5.0mm, depth = 10.0mm);"
     });
-    let (warm_status, _, warm_body) = backend.dispatch_http(
-        "POST",
-        "/api/evaluate",
-        &serde_json::to_vec(&warmup).unwrap(),
-    );
+    let (warm_status, _, warm_body) =
+        backend.dispatch_http("POST", "/api/evaluate", &serde_json::to_vec(&warmup).unwrap());
     assert_eq!(
         warm_status,
         200,
@@ -190,7 +187,12 @@ fn evaluate_response_under_5mb() {
     let volume = snapshots
         .last()
         .and_then(|snapshot| snapshot["volume_after_mm3"].as_f64())
-        .unwrap_or_else(|| panic!("no final volume in the response: {}", String::from_utf8_lossy(&response)));
+        .unwrap_or_else(|| {
+            panic!(
+                "no final volume in the response: {}",
+                String::from_utf8_lossy(&response)
+            )
+        });
     println!(
         "WP-K11 evaluate_response: default body = {} bytes ({:.3} s), mesh_included={}, {} snapshots",
         response.len(),
@@ -213,7 +215,9 @@ fn evaluate_response_under_5mb() {
         "a heavy scene's default response must disclose that the mesh was omitted"
     );
     assert!(
-        document["mesh_hint"].as_str().is_some_and(|hint| hint.contains("/api/snapshot/")),
+        document["mesh_hint"]
+            .as_str()
+            .is_some_and(|hint| hint.contains("/api/snapshot/")),
         "an omitted mesh must point at the per-step binary mesh channel"
     );
 }
