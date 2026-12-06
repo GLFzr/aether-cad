@@ -1,0 +1,152 @@
+{
+  "wp": "WP-K11",
+  "title": "N-ary boolean + performance (register M20)",
+  "date": "2026-12-06",
+  "machine": "local dev host (Windows, MSYS2/Git Bash), same machine for every number below",
+  "profile": "cargo dev profile (debug), RUST_TEST_THREADS=1, CARGO_TARGET_DIR=G:/newcad/target/wt/WP-K11",
+  "baseline": {
+    "commit": "b2cd361",
+    "branch": "master",
+    "note": "baseline master merged into task/WP-K11; the WP-K11 commits (acb8790, b35020f, b72aee8, 0c5624a) are not in it",
+    "test_source": "crates/aether-app/tests/wp_k11_nary_boolean.rs (the WP-K11 acceptance test file) copied into the baseline worktree — the test is new, so proven-red means 'the new test is red on baseline code'",
+    "command": "cargo test -j 1 -p aether-app --test wp_k11_nary_boolean --no-run; then the built test binary with each test name filtered",
+    "raw_log": "target/tmp/k11-proven-red.log (host-local)"
+  },
+  "proven_red": [
+    {
+      "criterion": "twenty_nine_step_chain_under_2s",
+      "baseline_commit": "b2cd361",
+      "exit_code": 101,
+      "verdict": "FAILED (red)",
+      "measured": {
+        "runs_seconds": [
+          14.0790699,
+          14.4797096,
+          14.3243318
+        ],
+        "best_seconds": 14.079,
+        "threshold_seconds": 2.0,
+        "snapshots": 29,
+        "volume_mm3": 1460415.932565
+      },
+      "output_summary": "panicked at wp_k11_nary_boolean.rs:148: the 29-step chain must rebuild in <= 2 s after warm-up, measured 14.079 s (runs [14.0790699, 14.4797096, 14.3243318])"
+    },
+    {
+      "criterion": "evaluate_response_under_5mb",
+      "baseline_commit": "b2cd361",
+      "exit_code": 101,
+      "verdict": "FAILED (red)",
+      "measured": {
+        "default_response_bytes": 22062649,
+        "threshold_bytes": 5242880,
+        "seconds": 14.945,
+        "snapshots": 29
+      },
+      "output_summary": "panicked at wp_k11_nary_boolean.rs:205: default /api/evaluate response must be <= 5 MB, got 22062649 bytes"
+    },
+    {
+      "criterion": "forty_eight_holes_under_2s",
+      "baseline_commit": "b2cd361",
+      "exit_code": 101,
+      "verdict": "FAILED (red)",
+      "measured": {
+        "runs_seconds": [
+          83.492173,
+          80.3885753,
+          80.1064472
+        ],
+        "best_seconds": 80.106,
+        "threshold_seconds": 2.0,
+        "snapshots": 2,
+        "volume_mm3": 813150.444078
+      },
+      "output_summary": "panicked at wp_k11_nary_boolean.rs:129: 48 holes must rebuild in <= 2 s after warm-up, measured 80.106 s (runs [83.492173, 80.3885753, 80.1064472])"
+    }
+  ],
+  "before_after_http": {
+    "note": "shipped product path (POST /api/evaluate on the aether-app --serve binary, default build = OCCT product build), same machine, same models. 'before' = baseline bca6b0b product binary built before any WP-K11 change; 'after' = WP-K11 tip. The evaluator DAG cache is invalidated between measurements by posting a small model first, so each number is a full cold rebuild. include_mesh=true (the product default at the time) for 'before'; 'after' reports the default (auto) response.",
+    "rows": [
+      {
+        "model": "48 holes (linear_pattern 12 x 4, plate 260x160x20)",
+        "before_seconds": 80.153,
+        "after_seconds": 0.549,
+        "before_response_bytes": 2319152,
+        "after_response_bytes": 2194300,
+        "speedup": 146.0
+      },
+      {
+        "model": "s16_pattern50 (linear_pattern 10 x 5, 50 holes)",
+        "before_seconds": 40.8,
+        "after_seconds": 0.562,
+        "before_response_bytes": 1205880,
+        "after_response_bytes": 2277761,
+        "speedup": 72.6
+      },
+      {
+        "model": "s16_box29 (1 box + 28 drill_hole = 29 steps)",
+        "before_seconds": 13.927,
+        "after_seconds": 1.324,
+        "before_response_bytes": 22187064,
+        "after_response_bytes": 495168,
+        "speedup": 10.5
+      },
+      {
+        "model": "p01_box (small control)",
+        "before_seconds": 0.002,
+        "after_seconds": 0.014,
+        "before_response_bytes": 155524,
+        "after_response_bytes": 92326,
+        "speedup": 0.1
+      }
+    ],
+    "before_raw_log": "target/tmp/bench_baseline_product.log (host-local)",
+    "after_raw_log": "target/tmp/bench_final.log (host-local)",
+    "small_model_note": "the one-bore control moved from 2 ms/155 KB to 14 ms/92 KB: the exact path tessellates the result once with the delivery chord tolerance and audits the closed manifold (a fixed per-boolean cost that buys the 10-143x speedups above), and the exact B-Rep carries fewer faces than the old BSP+coalesce body, so its metadata/mesh payload is smaller. 14 ms absolute is not a regression risk."
+  },
+  "after_acceptance_tests": {
+    "commit": "WP-K11 tip",
+    "command": "cargo test -j 1 -p aether-app --test wp_k11_nary_boolean -- --nocapture --test-threads=1",
+    "raw_log": "target/tmp/k11-final-tests.log (host-local)",
+    "test_results": {
+      "forty_eight_holes_under_2s": {
+        "verdict": "PASS",
+        "measured_seconds": 0.499,
+        "threshold_seconds": 2.0
+      },
+      "twenty_nine_step_chain_under_2s": {
+        "verdict": "PASS",
+        "measured_seconds": 1.49,
+        "threshold_seconds": 2.0
+      },
+      "evaluate_response_under_5mb": {
+        "verdict": "PASS",
+        "measured_bytes": 496126,
+        "threshold_bytes": 5242880,
+        "mesh_included": false
+      },
+      "nary_boolean_volume_matches_sequential_subtract": {
+        "verdict": "PASS",
+        "batched_volume_mm3": 813150.444078,
+        "sequential_volume_mm3": 813150.444078,
+        "relative_error": 0.0,
+        "batched_faces": 54,
+        "sequential_faces": 54
+      }
+    }
+  },
+  "root_cause_notes": [
+    "The dominant baseline cost was not the boolean itself but a topology defect: subtract_cylinder_from_exact_brep emitted the cylindrical side face traversing each shared circle edge in the SAME direction as the adjacent plane face, so validate_closed_manifold rejected every exact drill result (fwd=2, rev=0) and every drill_hole fell back to the BSP path (~600 ms per cut at 28 holes).",
+    "Second cost: the exact tessellation of a plane face with N bridged circular holes was O(n^3) in the ear-clipper (rescanning every active vertex per candidate ear). A static vertex grid keeps the same best-ear choice (identical triangles) and cut the 1222-vertex face from 167 ms to 23 ms.",
+    "Third cost: each boolean result was tessellated twice (once for the handle, once for its snapshot); the delivery tessellation + measured facet report are now produced once and reused.",
+    "Response size: the default /api/evaluate payload shipped every step's mesh (19.4 MB for 29 steps). Above a 5 MB estimated budget the mesh is omitted by default with an explicit mesh_included/mesh_omitted_reason/mesh_hint disclosure; an explicit include_mesh=true still returns everything."
+  ],
+  "after_full_suite": {
+    "command": "cargo test -j 1 -p aether-kernel -p aether-app",
+    "result": "241 passed / 0 failed / 0 ignored across 46 test binaries (SUITE_RC=0)",
+    "raw_log": "target/tmp/wp-k11-final-suite.log (host-local)"
+  },
+  "fmt_clippy": {
+    "fmt": "cargo fmt --all -- --check -> exit 0",
+    "clippy": "cargo clippy -j 1 --workspace --all-targets -- -D warnings -> exit 0"
+  }
+}
