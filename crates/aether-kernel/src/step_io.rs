@@ -2,8 +2,9 @@ use crate::exact_brep::{
     interpolate_cubic_bspline_2d, Axis2Placement3D, ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D,
     ParametricCurve2D, StepPmiAnnotation,
 };
-use aether_contracts::{step_file_schema, AccuracyContract, RepresentationHonesty, RepresentationKind};
+use aether_contracts::{step_file_schema, AccuracyContract, RepresentationHonesty, RepresentationKind, StepSchema};
 use nalgebra::{Point2, Point3, Vector2, Vector3};
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
 
@@ -1251,6 +1252,259 @@ pub fn retitle_step_part_name(stp: &str, part_name: &str) -> Result<String, Stri
     let escaped = encode_step_string(part_name)?;
     let out = rewrite_entity_strings(stp, "FILE_NAME(", 1, &format!("{escaped}.stp"))?;
     rewrite_entity_strings(&out, "PRODUCT(", 2, &escaped)
+}
+
+/// Census of the AP242 PMI entities present in a serialised STEP payload (register M09/R56).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StepPmiCensus {
+    pub datum_features: usize,
+    pub geometric_tolerances: usize,
+    pub dimensional_sizes: usize,
+    pub total: usize,
+}
+
+/// Count the AP242 PMI entities of a STEP payload by their entity names.
+///
+/// This is a *text census*, not a semantic import: it answers "how many PMI entities does this
+/// file carry" for a caller that cannot run a full PMI-aware STEP reader. The names counted are
+/// exactly those [`attach_ap242_pmi`] writes (`DATUM_FEATURE`, `GEOMETRIC_TOLERANCE`,
+/// `DIMENSIONAL_SIZE_WITH_PATH`), so the count cannot drift from the writer.
+pub fn census_step_pmi(stp: &str) -> StepPmiCensus {
+    // Count only entity definitions (`#id = NAME(`) so a header string that happens to contain the
+    // word cannot inflate the count.
+    let count = |entity: &str| -> usize {
+        let needle = format!("= {entity}(");
+        stp.match_indices(&needle).count()
+    };
+    let datum_features = count("DATUM_FEATURE");
+    let geometric_tolerances = count("GEOMETRIC_TOLERANCE");
+    let dimensional_sizes = count("DIMENSIONAL_SIZE_WITH_PATH");
+    StepPmiCensus {
+        datum_features,
+        geometric_tolerances,
+        dimensional_sizes,
+        total: datum_features + geometric_tolerances + dimensional_sizes,
+    }
+}
+
+/// Attach the model's AP242 PMI annotations (tolerance-driven dimensional sizes, GD&T tolerances
+/// and datum features) to an already serialised **AP242** STEP payload (register M09/R56).
+///
+/// Both export backends write the geometry with their own writer (analytic exact B-rep / OCCT
+/// `write_step`), and neither writer channel can carry PMI — `GeometryKernelTrait::write_step`
+/// takes no annotations (contract D16 #19). The export layer is the only place that knows the
+/// model's tolerance snapshot, so the PMI entities are appended here, once, for both backends.
+///
+/// # Contract
+/// * `annotations` empty → the payload is returned **unchanged**: a model without tolerated
+///   parameters/files without GD&T carries no PMI entity (task WP-I2 action 3, "无公差的参数默认无
+///   PMI"). This function never invents an annotation.
+/// * non-AP242 payload → `Err`: PMI is AP242 semantics; writing `GEOMETRIC_TOLERANCE` into an
+///   AP214 file would produce a file whose declared schema does not support it.
+/// * a payload with no `DATA` section, or with no entity that can anchor the PMI (no
+///   `PRODUCT_DEFINITION_SHAPE`, no shape representation, no `MANIFOLD_SOLID_BREP`) → `Err`
+///   instead of dangling references.
+///
+/// # What is written (AETHER PMI profile)
+/// The shape of the entities matches what [`StepPart21Writer`] writes when a solid already carries
+/// [`StepPmiAnnotation`]s, and what the kernel's own [`crate::step_parser`] reads back:
+///
+/// * `DATUM_FEATURE('A',#anchor,.T.)`
+/// * `GEOMETRIC_TOLERANCE('FLATNESS','FLATNESS',#length_measure,#anchor)`
+/// * `DIMENSIONAL_SIZE_WITH_PATH('bore_d','plus_minus_bounds:24/0.021/-0.021',#anchor)`
+///
+/// It is a *recognisable PMI subset* attached to the shape representation, not a fully populated
+/// AP242 tolerance-zone graph (no `TOLERANCE_ZONE`/`SHAPE_ASPECT` instances): the count and the
+/// tolerance values are verifiable, the complete semantic model is not claimed.
+pub fn attach_ap242_pmi(stp: &str, annotations: &[StepPmiAnnotation]) -> Result<String, String> {
+    if annotations.is_empty() {
+        return Ok(stp.to_string());
+    }
+    if stp.trim().is_empty() {
+        return Err(
+            "attach_ap242_pmi: the STEP payload is empty; refusing to attach PMI to an export that \
+             has no geometry"
+                .to_string(),
+        );
+    }
+    let schema = step_file_schema(stp.as_bytes()).map_err(|error| {
+        format!(
+            "attach_ap242_pmi: the STEP payload carries no readable FILE_SCHEMA ({error}); refusing \
+             to attach PMI to a file whose schema cannot be verified"
+        )
+    })?;
+    if schema != StepSchema::Ap242 {
+        return Err(format!(
+            "attach_ap242_pmi: the STEP payload declares {} instead of AP242; PMI entities are AP242 \
+             semantics and are not attached to a file whose declared schema does not support them",
+            schema.as_str()
+        ));
+    }
+    let end_iso = stp
+        .rfind("END-ISO-10303-21;")
+        .ok_or_else(|| "attach_ap242_pmi: the payload has no END-ISO-10303-21 terminator".to_string())?;
+    let data_end = stp[..end_iso]
+        .rfind("ENDSEC;")
+        .ok_or_else(|| "attach_ap242_pmi: the payload has no DATA-section ENDSEC to insert before".to_string())?;
+    let data_start = stp
+        .find("DATA;")
+        .ok_or_else(|| "attach_ap242_pmi: the payload has no DATA section".to_string())?;
+    let data = &stp[data_start..data_end];
+    let mut next_id = max_entity_id(data) + 1;
+    // Prefer the product-definition shape the PMI is attached to; fall back to the shape
+    // representation / the solid when a writer does not emit one (all three are legal anchors for
+    // the profile this function writes, which references the shape by entity id).
+    let anchor = ["PRODUCT_DEFINITION_SHAPE", "ADVANCED_BREP_SHAPE_REPRESENTATION", "SHAPE_REPRESENTATION", "MANIFOLD_SOLID_BREP"]
+        .iter()
+        .find_map(|entity| entity_id_of(data, entity))
+        .ok_or_else(|| {
+            "attach_ap242_pmi: the payload has no PRODUCT_DEFINITION_SHAPE, shape representation \
+             or MANIFOLD_SOLID_BREP to reference from the PMI entities; refusing to write dangling \
+             references"
+                .to_string()
+        })?;
+    let len_unit = entity_id_of(data, "(LENGTH_UNIT");
+    let mut entities: Vec<String> = Vec::new();
+    for annotation in annotations {
+        match annotation {
+            StepPmiAnnotation::DatumFeature { label, .. } => {
+                let escaped = encode_step_string(label)?;
+                entities.push(format!("DATUM_FEATURE('{escaped}',#{anchor},.T.)"));
+            }
+            StepPmiAnnotation::GeometricTolerance {
+                kind,
+                tolerance_zone_mm,
+                datum_refs,
+                ..
+            } => {
+                if !tolerance_zone_mm.is_finite() || *tolerance_zone_mm <= 0.0 {
+                    return Err(format!(
+                        "attach_ap242_pmi: geometric tolerance '{kind}' has zone {tolerance_zone_mm}, \
+                         which is not a finite positive length; refusing to write it"
+                    ));
+                }
+                let unit = match len_unit {
+                    Some(unit) => unit,
+                    None => {
+                        let unit = next_id;
+                        next_id += 1;
+                        entities.push(
+                            "(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))".to_string(),
+                        );
+                        unit
+                    }
+                };
+                let measure = next_id;
+                next_id += 1;
+                entities.push(format!(
+                    "LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE({}),#{})",
+                    StepPart21Writer::fmt_real(*tolerance_zone_mm),
+                    unit
+                ));
+                let kind = encode_step_string(kind)?;
+                // Datum references are carried in the description field (`KIND|datums:A,B`) rather
+                // than appended as a Part 21 comment, so the kernel's own parser keeps reading the
+                // entity as `GEOMETRIC_TOLERANCE(name, description, #measure, #anchor)`.
+                let description = if datum_refs.is_empty() {
+                    kind.clone()
+                } else {
+                    format!("{kind}|datums:{}", datum_refs.join(","))
+                };
+                entities.push(format!(
+                    "GEOMETRIC_TOLERANCE('{kind}','{description}',#{measure},#{anchor})"
+                ));
+            }
+            StepPmiAnnotation::DimensionalSizeWithTolerance {
+                name,
+                nominal_mm,
+                upper_dev_mm,
+                lower_dev_mm,
+                ..
+            } => {
+                if !nominal_mm.is_finite() || !upper_dev_mm.is_finite() || !lower_dev_mm.is_finite() {
+                    return Err(format!(
+                        "attach_ap242_pmi: dimensional size '{name}' has a non-finite nominal or \
+                         deviation ({nominal_mm}, {upper_dev_mm}, {lower_dev_mm}); refusing to write it"
+                    ));
+                }
+                if upper_dev_mm < lower_dev_mm {
+                    return Err(format!(
+                        "attach_ap242_pmi: dimensional size '{name}' has upper deviation \
+                         {upper_dev_mm} below its lower deviation {lower_dev_mm}; the band is empty"
+                    ));
+                }
+                let escaped = encode_step_string(name)?;
+                entities.push(format!(
+                    "DIMENSIONAL_SIZE_WITH_PATH('{escaped}','plus_minus_bounds:{}/{}/{}',#{anchor})",
+                    StepPart21Writer::fmt_real(*nominal_mm),
+                    StepPart21Writer::fmt_real(*upper_dev_mm),
+                    StepPart21Writer::fmt_real(*lower_dev_mm)
+                ));
+            }
+        }
+    }
+    let mut out = String::with_capacity(stp.len() + entities.len() * 96);
+    out.push_str(&stp[..data_end]);
+    if !out.ends_with('\n') {
+        out.push('\n');
+    }
+    for body in entities {
+        let id = next_id;
+        next_id += 1;
+        let _ = writeln!(out, "#{id} = {body};");
+    }
+    out.push_str(&stp[data_end..]);
+    Ok(out)
+}
+
+/// Highest `#<id>` referenced/defined in a STEP DATA chunk; `0` when there is none.
+fn max_entity_id(data: &str) -> u32 {
+    let bytes = data.as_bytes();
+    let mut index = 0;
+    let mut max = 0_u32;
+    while index < bytes.len() {
+        if bytes[index] == b'#' {
+            let start = index + 1;
+            let mut end = start;
+            while end < bytes.len() && bytes[end].is_ascii_digit() {
+                end += 1;
+            }
+            if end > start {
+                if let Ok(value) = data[start..end].parse::<u32>() {
+                    max = max.max(value);
+                }
+                index = end;
+                continue;
+            }
+        }
+        index += 1;
+    }
+    max
+}
+
+/// Id of the first entity whose definition starts with `entity_name` (`#12 = NAME(...)`).
+///
+/// `starts_with` matches the text right after the `=`, so `MANIFOLD_SOLID_BREP` and
+/// `ADVANCED_MANIFOLD_SOLID_BREP` cannot be confused, and the anchor lookup for
+/// `(LENGTH_UNIT` (a unit context starts with a parenthesis) works on the writer's own layout.
+fn entity_id_of(data: &str, entity_name: &str) -> Option<u32> {
+    let needle = format!("= {entity_name}");
+    let mut search_from = 0;
+    while let Some(found) = data[search_from..].find(&needle) {
+        let absolute = search_from + found;
+        // The `#id` must immediately precede the `=` (whitespace allowed).
+        let before = data[..absolute].trim_end();
+        if let Some(hash) = before.rfind('#') {
+            let digits = before[hash + 1..].trim();
+            if !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()) {
+                if let Ok(id) = digits.parse::<u32>() {
+                    return Some(id);
+                }
+            }
+        }
+        search_from = absolute + needle.len();
+    }
+    None
 }
 
 #[cfg(test)]
