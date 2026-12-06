@@ -1,0 +1,64 @@
+{
+ "record_id": "0009-a09-decompile-unsupported-semantics",
+ "date": "2026-12-06",
+ "author": "gate-fix (WP0.2 Gate-S owner)",
+ "approved_by": "Lead — 2026-12-06 消息：A09-decompile case 的 source_from_mcp.field=\"dsl\" 需更新为按 unsupported 语义断言（refused/unknown 都可，但要与产品行为一致）",
+ "kind": "case expectation update (steps + assertion; no tolerance change)",
+ "frozen_before": "gate-s/baseline-v3 (tools/gate_s tree e829c9cc7feaed33001c59d431e70cddaad39001); tag is NOT re-pointed — v3-allowed post-freeze record batch",
+ "case": "C-AUDIT-A09-decompile",
+ "register_ids": [
+  "A09"
+ ],
+ "before": {
+  "steps": [
+   "evaluate(docs/evidence/deep_test/models/s02b_bracket_nochamfer.aether)",
+   "mcp(aether_decompile_step_to_dsl)",
+   "evaluate(source_from_mcp: tool=aether_decompile_step_to_dsl, field=dsl)"
+  ],
+  "expect": {
+   "volume_expect": 545147.3502999657,
+   "volume_rel_tol": 0.001
+  },
+  "v2/v3_verdict": "v2 refused (pre-WP-S10 surface), W2/v3 unknown: 'no aether_decompile_step_to_dsl.dsl from aether_decompile_step_to_dsl'"
+ },
+ "after": {
+  "steps": [
+   "evaluate(docs/evidence/deep_test/models/s02b_bracket_nochamfer.aether)",
+   "mcp(aether_decompile_step_to_dsl)"
+  ],
+  "expect": {
+   "mcp_supported": {
+    "tool": "aether_decompile_step_to_dsl",
+    "expect": true
+   }
+  },
+  "expected_verdict": "REFUSED (class A): the product explicitly refuses the capability with a machine-readable reason; per D-018/V3 §5.2-4 an S/A/R/D explicit refusal is a resolution, not a LIE"
+ },
+ "product_behaviour_evidence": {
+  "probe": "target/review_tmp/probe_a09.py analytic (2026-12-06)",
+  "mcp_http": 200,
+  "result": {
+   "tool": "aether_decompile_step_to_dsl",
+   "supported": false,
+   "status": "unsupported",
+   "reason": "the recognised features cannot be emitted as a sound .aether module: parameter `hole_diam_1` would be declared 2 times; the .aether evaluator requires unique parameter names and rejects duplicates, so the decompiled module would be invalid",
+   "hint": "this part does not decompile without loss on the parameter-name axis; model it directly in .aether, or decompile a part whose duplicate feature families do not collide"
+  },
+  "why": "WP-S10 replaced the silent +31.7% volume lossy rebuild with an explicit unsupported envelope when the emitted .aether would be unsound (duplicate parameter families). The old case consumed result.dsl via source_from_mcp, which no longer exists on the refusal path."
+ },
+ "basis": {
+  "wp": "WP-S10 (A09 honest decompilation)",
+  "commits": [
+   "76e5ea7 feat(decompiler): WP-S10 honest decompilation - lossy reporting (A09) + duplicate parameter rejection",
+   "7ddc171 feat(mcp,decompiler): WP-S10 round 2 - wire honest decompile into MCP + deterministic recognition order",
+   "dca095a fix(decompiler+mcp): honest lossy, duplicate-param rejection, deterministic output, supported pocket DSL (A09, WP-S10)",
+   "b5c3174 fix(decompiler+mcp): WP-S10 x WP-S6 interaction - refuse duplicate-parameter DSL, re-pin determinism (review follow-up)"
+  ],
+  "assertion_semantics": "mcp_supported(expect=true) fails against supported:false, then judge() sees the MCP step is the case's main step and documented_refusal() accepts supported:false + reason => REFUSED for class A. No new assertion type needed."
+ },
+ "why_not_a_lie": "The product does not answer 2xx success with a wrong artefact: it returns supported:false + status:unsupported + a concrete reason and hint. The requirement (lossless decompile) is not met, so it is an honest refusal (REFUSED), exactly the class GATE_S_SPEC §3 assigns to explicit refusals.",
+ "verification": {
+  "command": "python tools/gate_s/run.py --fast --ids C-AUDIT-A09 --json target/review_tmp/v3b_a09_check.json --no-coverage --tested-source-commit <HEAD>",
+  "result": "v3 fast rerun 2026-12-06 (tested_source_commit=df80327): C-AUDIT-A09-decompile (analytic) = REFUSED, reason 'product explicitly refused the capability: mcp aether_decompile_step_to_dsl: the recognised features cannot be emitted as a sound .aether module: parameter hole_diam_1 would be declared 2 times...'. No longer unknown; no LIE."
+ }
+}
