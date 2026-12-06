@@ -1,0 +1,33 @@
+# WP-S4 round 4 - the two blocking red states of the round-3 tree (tip e627859 / commit 8ceaf6c)
+# Reproduced through the product evaluator (public API, default analytic kernel) and direct kernel calls.
+#
+# B1 (volume band 0.8 global floor false-kills legal fillets; default tree, evaluator path):
+#   box(10,10,10) |> fillet(edges(convex), 4.9)
+#     Err: "fillet: the measured material removal is 487.473679 mm^3, outside the accepted bounds
+#           [494.648649, 1854.932435] mm^3 around the closed-form 618.310812 mm^3 ... "
+#     measured ratio = 487.473679 / 618.310812 = 0.788391
+#     master (no invariant): Ok. OCCT authority (review): Ok, removal 460.751237, all 14 radii 4.9.
+#   box(40,40,40) |> fillet(4.9 -> 19.6)
+#     Err: removal 31198.315446 outside [31657.513555, 118715.675831] around 39571.891944 (0.788391x)
+#   box(20,20,19) |> fillet(9.6)
+#     Err: removal 3690.090659 outside [3734.030753, 14002.615325] around 4667.538442 (0.790580x)
+#   box(10,10,10) |> fillet(5.0)  (exact half span)
+#     Err: removal 500.000000 outside [515.044408, 1931.416529] around 643.805510 (0.776594x)
+#   box(40,40,40) |> fillet(19.2)
+#     Ok, ratio 0.800160 - only 0.02% above the floor (the calibration claim "lowest legal 0.887x"
+#     in the round-3 REPORT was wrong: 0.887x is the rhombus R13 overlap selection, not the lowest).
+#
+# B2 (demoting the narrowed contact model to WARN was an unnecessary relaxation; round-3 tree):
+#   box(100,80,50) |> fillet(edges(convex), R) for R = 26/28/30/32/35:  all "Ok"
+#     R26 removal 126794.800341 / linear 133465.174220 = 0.950
+#     R28 144218.993544 / 154788.012705 = 0.932
+#     R30 159340.067512 / 177690.320707 = 0.897
+#     R32 174170.544070 / 202172.098227 = 0.862
+#     R35 195785.257445 / 241856.269851 = 0.810
+#     (measured blend radii = request; the band did not trigger; the round-3 warnings were dropped
+#     by the product). OCCT authority (review): R40 "Fillet failed: radius=40 does not fit the local
+#     geometry"; R26/R30/R35 returned self-intersecting bodies and were refused by the OCCT guard.
+#   Destructive check (review): changing only `report.warnings.push(message)` back to
+#   `return Err(message)` (narrowing unchanged) keeps every `-p aether-lang` lib test green,
+#   including the two servo-valve `rewriter` fixtures -> the narrowing alone already fixed the
+#   chord-segment false kill; the WARN demotion had no legitimate counterexample.

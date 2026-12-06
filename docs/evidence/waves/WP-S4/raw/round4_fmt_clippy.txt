@@ -1,0 +1,5 @@
+# WP-S4 final gates - fmt + clippy on the merged tree
+# cargo fmt --all -- --check -> rc=0 (no output; final_fmt.log is empty)
+# cargo clippy -j 1 --workspace --all-targets -- -D warnings -> rc=0
+    Checking aether-standards v0.1.0 (G:\newcad\.worktrees\WP-S4\crates\aether-standards)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 17.14s

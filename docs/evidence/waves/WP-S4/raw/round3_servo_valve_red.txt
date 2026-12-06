@@ -1,0 +1,21 @@
+# WP-S4 round 3 - the pre-build contact rule false-kills the legal servo-valve fixture (BEFORE fix)
+# Command (worktree .worktrees/WP-S4, branch task/WP-S4, tree = e5f0db1 + previous agents' uncommitted work):
+#   cargo test -j 1 -p aether-lang --lib
+running 11 tests
+test rewriter::tests::test_incremental_dag_cache_hit_ratio ... FAILED
+test rewriter::tests::test_parse_and_eval_aerospace_servo_valve ... FAILED
+thread 'rewriter::tests::test_incremental_dag_cache_hit_ratio' panicked at crates\aether-lang\src\rewriter.rs:200:48:
+called `Result::unwrap()` on an `Err` value: "chamfer: requested 1.000 mm cannot be built on this selection: on planar face #2 the two selected edges #24 and #179 are parallel and their tangent lines are only 0.489 mm apart in the face plane, but the feature needs 2.000 mm of tangent contact between them. Executing it anyway produces a body cut through itself while reporting success (the audited R40/R20 silent shrink, WP-S4 geometric invariant, register S09). Suggestion: request at most 0.245 mm, split the selection with axis/sphere filters, or widen the part; the same radius on a wider face is accepted (in-plane edge-line distance 0.489 mm)."
+thread 'rewriter::tests::test_parse_and_eval_aerospace_servo_valve' panicked at crates\aether-lang\src\rewriter.rs:189:51:
+called `Result::unwrap()` on an `Err` value: "chamfer: requested 1.000 mm cannot be built on this selection: on planar face #2 the two selected edges #24 and #179 are parallel ... 0.489 mm ... 2.000 mm ..."
+test result: FAILED. 9 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+# Root cause (AETHER_DEBUG_FIT probe on the same tree): the chamfer's base solid reports the four
+# drilled-hole rims as 40 chord segments each (40 x 4 = 160 tiny selected edges, length 0.4708 mm),
+# not as circles: e.g. edge #24 mid [84.765, 17.982, 0], tangent [0.9969, 0.0785, 0], adjacent faces
+# [1, 2] where face #1 is the hole wall (Cylinder) and face #2 the bottom plane. Edges #24/#179 are
+# chord segments of (different) hole rims; their straight tangent lines happen to be 0.489 mm apart,
+# so the straight-edge contact model "needs" 2 x 1 mm. The real contact strips are annular around
+# each hole and never meet, and the analytic bevel engine only cuts planar-planar edges
+# (healing.rs::is_planar_planar), so these 160 chord edges are not beveled at all. The fixture is a
+# pre-existing legal fixture (it builds on master; rewriter tests assert it evaluates).

@@ -1,0 +1,9 @@
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S4-red\crates\aether-lang)
+error[E0432]: unresolved import `aether_lang::evaluator::verify_bevel_result`
+  --> crates\aether-lang\tests\wp_s4_invariants.rs:22:30
+   |
+22 | use aether_lang::evaluator::{verify_bevel_result, EvaluationReport, IncrementalDagEvaluator};
+   |                              ^^^^^^^^^^^^^^^^^^^ no `verify_bevel_result` in `evaluator`
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `aether-lang` (test "wp_s4_invariants") due to 1 previous error

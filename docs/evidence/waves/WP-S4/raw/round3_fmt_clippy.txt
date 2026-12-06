@@ -1,0 +1,5 @@
+# WP-S4 round 3 - fmt + clippy
+# cargo fmt --all -- --check -> rc=0
+# cargo clippy -j 1 --workspace --all-targets -- -D warnings
+    Checking aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-S4\crates\aether-decompiler)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 22.23s
