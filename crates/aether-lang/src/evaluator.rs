@@ -171,6 +171,13 @@ pub struct EvaluationReport {
     pub final_handle: Option<u64>,
     pub cache_hits: usize,
     pub kernel_calls: usize,
+    /// WP-D2 / M01: every `let` pipeline's final solid handle, keyed by its declared name.
+    ///
+    /// An assembly module's `part("NAME", solid = <let name>)` declarations address their geometry
+    /// through this map (the assembly crate then reads the owning backend's solid). A plain
+    /// single-part model simply exposes its `let` names here; nothing about the existing evaluation
+    /// changed.
+    pub solids: HashMap<String, u64>,
 }
 
 /// Incremental Feature DAG Evaluator with deterministic structural hashing.
@@ -282,6 +289,7 @@ impl IncrementalDagEvaluator {
             final_handle: current_handle,
             cache_hits,
             kernel_calls,
+            solids: solid_env,
         })
     }
 }

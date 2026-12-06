@@ -23,8 +23,8 @@ use std::path::PathBuf;
 use aether_assembly::assembly::{build_assembly, build_assembly_with, AssemblyOptions};
 use aether_assembly::mates::MateSatisfaction;
 use aether_contracts::{GeometryKernelTrait, MaterialDensitySource, RepresentationKind};
-use aether_kernel::step_parser::StepPart21Parser;
 use aether_kernel::exact_tessellator::tessellate_exact_brep_to_solid;
+use aether_kernel::step_parser::StepPart21Parser;
 use aether_kernel::tessellator::HybridGeometryKernel;
 use aether_lang::parser::parse_aether_module;
 
@@ -65,8 +65,16 @@ part("CAP-003", solid = cap);
 fn three_part_assembly_bom_has_masses() {
     let module = parse_aether_module(THREE_PART_MODEL).expect("the three-part assembly model must parse");
     let build = build_assembly(&module, &kernel()).expect("the three-part assembly must build");
-    assert_eq!(build.parts.len(), 3, "three part(...) declarations must produce three instances");
-    assert_eq!(build.bom.len(), 3, "three distinct part numbers produce three BOM lines");
+    assert_eq!(
+        build.parts.len(),
+        3,
+        "three part(...) declarations must produce three instances"
+    );
+    assert_eq!(
+        build.bom.len(),
+        3,
+        "three distinct part numbers produce three BOM lines"
+    );
 
     struct Expected {
         part_number: &'static str,
@@ -115,7 +123,12 @@ fn three_part_assembly_bom_has_masses() {
         let density = line
             .density_kg_m3
             .unwrap_or_else(|| panic!("BOM mass requires a density for {}", row.part_number));
-        assert_rel(density, 7_850.0, 1e-15, "default/steel density (documented default material)");
+        assert_rel(
+            density,
+            7_850.0,
+            1e-15,
+            "default/steel density (documented default material)",
+        );
         assert_eq!(
             line.density_source,
             Some(row.density_source),
@@ -124,7 +137,9 @@ fn three_part_assembly_bom_has_masses() {
         );
         if row.material.is_none() {
             assert!(
-                line.density_note.as_deref().is_some_and(|note| note.contains("assumed")),
+                line.density_note
+                    .as_deref()
+                    .is_some_and(|note| note.contains("assumed")),
                 "a default-material mass must be labelled as an assumption, got {:?}",
                 line.density_note
             );
@@ -141,10 +156,20 @@ fn three_part_assembly_bom_has_masses() {
         let total_mass = line
             .total_mass_kg
             .unwrap_or_else(|| panic!("BOM must carry the line total mass of {}", row.part_number));
-        assert_rel(total_mass, expected_mass * line.quantity as f64, 1e-6, "line total mass");
+        assert_rel(
+            total_mass,
+            expected_mass * line.quantity as f64,
+            1e-6,
+            "line total mass",
+        );
         expected_total += expected_mass;
     }
-    assert_rel(build.total_mass_kg, expected_total, 1e-6, "assembly total mass = Σ line totals");
+    assert_rel(
+        build.total_mass_kg,
+        expected_total,
+        1e-6,
+        "assembly total mass = Σ line totals",
+    );
     assert!(
         (build.total_mass_kg - 0.820_325).abs() / 0.820_325 <= 1e-6,
         "the three-part assembly weighs 0.820325 kg at the documented default density, got {}",
@@ -159,8 +184,8 @@ let plate = box(dx = 100mm, dy = 80mm, dz = 10mm);
 let post = box(dx = 20mm, dy = 20mm, dz = 50mm);
 
 part("PLATE-001", solid = plate, material = "steel");
-part("POST-002", solid = post, material = "steel", at = [0mm, 0mm, 0mm]);
-part("POST-002", solid = post, material = "steel", at = [50mm, 0mm, 0mm]);
+part("POST-002-a", solid = post, part_number = "POST-002", material = "steel", at = [0mm, 0mm, 0mm]);
+part("POST-002-b", solid = post, part_number = "POST-002", material = "steel", at = [50mm, 0mm, 0mm]);
 "#;
 
 #[test]
@@ -168,12 +193,21 @@ fn bom_quantity_groups_repeated_part_numbers() {
     let module = parse_aether_module(REPEATED_PART_MODEL).expect("repeated part numbers must parse");
     let build = build_assembly(&module, &kernel()).expect("repeated part numbers must build");
     assert_eq!(build.parts.len(), 3, "three instances");
-    assert_eq!(build.bom.len(), 2, "two distinct part numbers aggregate three instances");
+    assert_eq!(
+        build.bom.len(),
+        2,
+        "two distinct part numbers aggregate three instances"
+    );
     let post = build.bom_line("POST-002").expect("POST-002 line");
     assert_eq!(post.quantity, 2, "two POST-002 instances are one line of quantity 2");
     let unit = post.unit_mass_kg.expect("unit mass");
     assert_rel(unit, 20_000.0 * 1e-9 * 7_850.0, 1e-6, "one post mass");
-    assert_rel(post.total_mass_kg.expect("line total"), unit * 2.0, 1e-12, "quantity × unit mass");
+    assert_rel(
+        post.total_mass_kg.expect("line total"),
+        unit * 2.0,
+        1e-12,
+        "quantity × unit mass",
+    );
     let plate = build.bom_line("PLATE-001").expect("PLATE-001 line");
     assert_rel(
         build.total_mass_kg,
@@ -227,8 +261,16 @@ fn unsatisfied_mate_reports_reason() {
     let mate: &MateSatisfaction = &build.mates[0];
     assert_eq!(mate.mate_kind, "coincident", "the declared mate type is reported");
     assert_eq!((mate.part_a.as_str(), mate.part_b.as_str()), ("A", "B"));
-    assert!(!mate.satisfied, "a 40 mm residual at 1e-3 mm tolerance is not satisfied");
-    assert_rel(mate.residual_mm, 40.0, 1e-9, "measured residual is the declared pose distance");
+    assert!(
+        !mate.satisfied,
+        "a 40 mm residual at 1e-3 mm tolerance is not satisfied"
+    );
+    assert_rel(
+        mate.residual_mm,
+        40.0,
+        1e-9,
+        "measured residual is the declared pose distance",
+    );
     assert!(
         mate.tol_mm > 0.0 && mate.tol_mm <= 1e-2,
         "the default mate tolerance must be a small positive length, got {}",
@@ -252,30 +294,45 @@ fn unsatisfied_mate_reports_reason() {
 
     // No silent solver: the whole point of "report the reason" is that the product does not move
     // parts behind the caller's back to fake convergence.
-    let b_pose = build.parts.iter().find(|p| p.instance_name == "B").expect("part B").translation_mm;
+    let b_pose = build
+        .parts
+        .iter()
+        .find(|p| p.instance_name == "B")
+        .expect("part B")
+        .translation_mm;
     assert_eq!(b_pose, [0.0, 0.0, 40.0], "part B must stay at its declared pose");
 
-    assert_eq!(build.unsatisfied_mates().len(), 1, "exactly one unsatisfied mate is reported");
     assert_eq!(
-        build.unsatisfied_mates()[0].mate_index, 0,
+        build.unsatisfied_mates().len(),
+        1,
+        "exactly one unsatisfied mate is reported"
+    );
+    assert_eq!(
+        build.unsatisfied_mates()[0].mate_index,
+        0,
         "the report keeps the declaration index"
     );
 
     // A partially satisfied model: only the bad mate is listed.
-    let mixed = format!(
-        "{UNSATISFIED_MATE_MODEL}\nmate(\"A\", \"B\", type = \"offset\", distance = 40mm);\n"
-    );
+    let mixed = format!("{UNSATISFIED_MATE_MODEL}\nmate(\"A\", \"B\", type = \"offset\", distance = 40mm);\n");
     let build = build_assembly(&parse_aether_module(&mixed).expect("mixed model parses"), &kernel()).expect("build");
     assert_eq!(build.mates.len(), 2, "two mates");
     assert!(!build.mates[0].satisfied, "coincident-points mate is unsatisfied");
-    assert!(build.mates[1].satisfied, "the offset mate (planes 40 mm apart) is satisfied");
+    assert!(
+        build.mates[1].satisfied,
+        "the offset mate (planes 40 mm apart) is satisfied"
+    );
     assert_eq!(
         build.mates[1].reason, None,
         "a satisfied mate carries no failure reason: {:?}",
         build.mates[1].reason
     );
     assert_eq!(
-        build.unsatisfied_mates().iter().map(|m| m.mate_index).collect::<Vec<_>>(),
+        build
+            .unsatisfied_mates()
+            .iter()
+            .map(|m| m.mate_index)
+            .collect::<Vec<_>>(),
         vec![0],
         "only the unsatisfied mate is listed"
     );
@@ -303,10 +360,19 @@ mate("A", "B", type = "parallel", axis_a = [0mm, 0mm, 1mm], axis_b = [0mm, 0mm, 
         "the four supported constraint types are reportable by name"
     );
     // The declared geometry: A at the origin with a 10 mm cube (top face z = 10), B at z = 40.
-    assert!(!build.mates[0].satisfied, "coincident points at [0,0,0] and [0,0,40] are 40 mm apart");
+    assert!(
+        !build.mates[0].satisfied,
+        "coincident points at [0,0,0] and [0,0,40] are 40 mm apart"
+    );
     assert_rel(build.mates[0].residual_mm, 40.0, 1e-9, "coincident residual");
-    assert!(build.mates[1].satisfied, "offset 40 mm matches the declared 40 mm pose gap");
-    assert!(build.mates[2].satisfied, "both normals are +Z, so the angle is 0 deg as requested");
+    assert!(
+        build.mates[1].satisfied,
+        "offset 40 mm matches the declared 40 mm pose gap"
+    );
+    assert!(
+        build.mates[2].satisfied,
+        "both normals are +Z, so the angle is 0 deg as requested"
+    );
     assert!(build.mates[3].satisfied, "both axes are +Z, so they are parallel");
 }
 
@@ -351,7 +417,8 @@ part("B", solid = a);
 mate("A", "B", type = "parallel", axis_a = [0mm, 0mm, 0mm], axis_b = [0mm, 0mm, 1mm]);
 "#;
     let module = parse_aether_module(zero_axis).expect("zero axis parses");
-    let error = build_assembly(&module, &kernel).expect_err("a zero-length axis is not a direction and must be refused");
+    let error =
+        build_assembly(&module, &kernel).expect_err("a zero-length axis is not a direction and must be refused");
     assert!(
         error.contains("zero") || error.contains("axis"),
         "the zero-axis refusal must explain the offending direction: {error}"
@@ -403,7 +470,9 @@ fn assembly_step_has_one_solid_per_part() {
         ..Default::default()
     };
     let build = build_assembly_with(&module, &kernel(), &options).expect("the three-part assembly must build");
-    let export = build.export_step().expect("a three-part exact-B-Rep assembly must export STEP");
+    let export = build
+        .export_step()
+        .expect("a three-part exact-B-Rep assembly must export STEP");
 
     assert!(
         !export.honesty.degraded,
@@ -423,18 +492,33 @@ fn assembly_step_has_one_solid_per_part() {
         "M01/M02: a three-part assembly exports THREE MANIFOLD_SOLID_BREP (one per part), got {manifolds}"
     );
     assert_eq!(shells, 3, "each part body keeps its own CLOSED_SHELL, got {shells}");
-    assert_eq!(export.body_count, 3, "the export reports the body count it actually wrote");
-    assert_eq!(export.shell_count, 3, "the export reports the shell count it actually wrote");
+    assert_eq!(
+        export.body_count, 3,
+        "the export reports the body count it actually wrote"
+    );
+    assert_eq!(
+        export.shell_count, 3,
+        "the export reports the shell count it actually wrote"
+    );
 
     let mut volumes: Vec<f64> = step_body_volumes(&export.text)
         .into_iter()
         .map(|(_, volume)| volume)
         .collect();
-    assert_eq!(volumes.len(), 3, "three bodies must be reconstructable from the STEP bytes");
+    assert_eq!(
+        volumes.len(),
+        3,
+        "three bodies must be reconstructable from the STEP bytes"
+    );
     volumes.sort_by(|a, b| a.partial_cmp(b).unwrap());
     let expected = [1_000.0, 3_375.0, 8_000.0];
     for (index, (observed, expected)) in volumes.iter().zip(expected).enumerate() {
-        assert_rel(*observed, expected, 1e-9, &format!("reconstructed body #{index} volume"));
+        assert_rel(
+            *observed,
+            expected,
+            1e-9,
+            &format!("reconstructed body #{index} volume"),
+        );
     }
 }
 
@@ -483,9 +567,7 @@ fn part_from_step_file_enters_bom_with_mass() {
     std::fs::write(&path, &bytes).expect("write the part file");
 
     let file_arg = path.display().to_string().replace('\\', "/");
-    let source = format!(
-        "part(\"POST-002\", file = \"{file_arg}\", material = \"steel\");\n"
-    );
+    let source = format!("part(\"POST-002\", file = \"{file_arg}\", material = \"steel\");\n");
     let module = parse_aether_module(&source).expect("a file-backed part must parse");
     let build = build_assembly(&module, &kernel).expect("a file-backed part must build");
     assert_eq!(build.parts.len(), 1, "one instance from one file");
@@ -583,7 +665,10 @@ part("A", solid = a);
 "#;
     let module = parse_aether_module(duplicate).expect("duplicate names parse");
     let error = build_assembly(&module, &kernel).expect_err("duplicate instance names must be refused");
-    assert!(error.contains("A"), "the duplicate-name error names the instance: {error}");
+    assert!(
+        error.contains("A"),
+        "the duplicate-name error names the instance: {error}"
+    );
 }
 
 /// A part without material is reported in BOM with the documented default and its provenance, not
@@ -629,7 +714,10 @@ part("TITANIUM", solid = a, material = "titanium");
         "a material resolved through the documented density table is an explicit assignment"
     );
     let density = line.density_kg_m3.expect("density");
-    assert!(density > 4_000.0 && density < 5_000.0, "titanium density is a handbook value, got {density}");
+    assert!(
+        density > 4_000.0 && density < 5_000.0,
+        "titanium density is a handbook value, got {density}"
+    );
     assert_rel(
         line.unit_mass_kg.expect("mass"),
         1_000.0 * 1e-9 * density,

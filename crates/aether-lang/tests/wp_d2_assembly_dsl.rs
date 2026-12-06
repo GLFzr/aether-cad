@@ -30,7 +30,10 @@ fn assembly_module_parses_part_and_mate_declarations() {
 
     assert_eq!(module.parts.len(), 3, "three part(...) declarations");
     let first = &module.parts[0];
-    assert_eq!(first.name, "BASE-001", "the first positional argument is the instance name");
+    assert_eq!(
+        first.name, "BASE-001",
+        "the first positional argument is the instance name"
+    );
     match &first.source {
         PartSourceDecl::Inline { solid } => assert_eq!(solid, "base", "inline source names the `let` solid"),
         other => panic!("expected an inline part source, got {other:?}"),
@@ -129,7 +132,10 @@ mate("A", "B", type = "weld");
             "the diagnostic must list the supported mate type {supported}: {text}"
         );
     }
-    assert!(text.contains("weld"), "the diagnostic must name the rejected type: {text}");
+    assert!(
+        text.contains("weld"),
+        "the diagnostic must name the rejected type: {text}"
+    );
 }
 
 /// A part declaration without a geometry source (or with both) is a parse error that names both
