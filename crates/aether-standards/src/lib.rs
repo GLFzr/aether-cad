@@ -42,11 +42,13 @@
 //! # Known limitations (stated, not hidden)
 //!
 //! * **Threads are not modelled** (WP-I8 owns them): a screw's shaft is the nominal major diameter
-//!   and a nut's bore is the nominal minor diameter.
+//!   and a nut's bore is the approximate coarse-thread tapping-drill diameter (about `0.85 d`).
 //! * **Hollow sections are square-cornered envelopes**: the outer corner radius and the wall
 //!   thickness tolerance of EN 10219 are not modelled.
 //! * **Bearings are envelopes**: one ring between bore and outside diameter; races and rolling
-//!   elements are deliberately absent (M25 asks for a bearing envelope).
+//!   elements are absent. Register M25 lists 「轴承仅包络」 as a gap and this library does **not**
+//!   close it — the report books that item as `not_covered`. There is likewise no weld model and
+//!   no structural analysis (M25's third item, also `not_covered`).
 //! * **No DOF solver**: assembling is WP-D2's `part()`/`mate()` entry, which *measures* mates on the
 //!   declared placements; moving parts to satisfy a mate belongs to WP-I3.
 

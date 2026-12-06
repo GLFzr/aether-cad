@@ -32,7 +32,8 @@ use aether_standards::{Catalog, Category, StandardPart, StandardPartInstance};
 /// relative, see `docs/evidence/waves/WP-I6/criteria_green.log`), *including* the two families whose
 /// bore cuts a hexagon (`iso4762` hex socket pocket, `iso4032` nut) and therefore integrate a
 /// trimmed cylindrical face. The limit is set six orders above that measurement so it still fails
-/// outright for a bounding-box stand-in (which misses an M8x30 screw by ~107%).
+/// outright for a bounding-box stand-in (which overstates an M8x30 screw by +162.6%:
+/// 13 x 13 x 38 = 6,422 mm³ of bounding box for a 2,445.115 mm³ solid).
 const CATALOG_CLOSED_FORM_TOLERANCE: f64 = 1e-9;
 
 fn load_catalog() -> Catalog {
@@ -282,9 +283,10 @@ fn hex_area(across_flats: f64) -> f64 {
 /// The analytic volume of one catalog part, in mm³, derived from the governing standard's
 /// dimensions by hand — independently of the generators under test.
 ///
-/// This is the leg that separates "a real modelled part" from "a filled bounding box": a box around
-/// an M8 x 30 socket screw is ~13 x 13 x 30 = 5,070 mm³, the screw is 2,445 mm³, so a bbox-style
-/// generator misses by ~107% while the modelled volume is within the documented tolerance.
+/// This is the leg that separates "a real modelled part" from "a filled bounding box": the true
+/// bounding box of an M8 x 30 socket screw is 13 x 13 x 38 = 6,422 mm³ (head 8 mm + shaft 30 mm)
+/// against a 2,445.115 mm³ solid, so a bbox-style generator overstates it by +162.6% while the
+/// modelled volume is within the documented tolerance.
 fn closed_form_volume(part: &StandardPart) -> f64 {
     use std::f64::consts::PI;
     let dim = part.dimensions();
@@ -303,7 +305,7 @@ fn closed_form_volume(part: &StandardPart) -> f64 {
             let (d, l, s, k) = (g("d"), g("L"), g("s"), g("k"));
             hex_area(s) * k + PI * (d * 0.5).powi(2) * l
         }
-        // Hex prism minus the nominal minor-diameter bore (0.425 d).
+        // Hex prism minus the approximate coarse-thread tapping-drill bore (0.85 d).
         "iso4032" => {
             let (d, s, m) = (g("d"), g("s"), g("m"));
             hex_area(s) * m - PI * (0.425 * d).powi(2) * m

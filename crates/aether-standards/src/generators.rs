@@ -226,16 +226,22 @@ fn hex_head_bolt(p: &Params<'_>) -> Result<Vec<Op>> {
     ])
 }
 
-/// ISO 4032 hexagon nut: hex prism with the nominal **minor**-diameter bore (thread not modelled).
+/// ISO 4032 hexagon nut: hex prism with the approximate coarse-thread **tapping-drill** bore.
+///
+/// The bore is the ISO tapping drill for a coarse metric thread (about `0.85 d`, e.g. 6.8 mm for
+/// M8), i.e. the hole a nut is drilled and tapped from — not the thread minor diameter. The
+/// thread itself is not modelled (WP-I8).
 fn hex_nut(p: &Params<'_>) -> Result<Vec<Op>> {
     let d = p.positive("d")?;
     let across_flats = p.positive("s")?;
     let height = p.positive("m")?;
-    let bore_radius = d * 0.425; // nominal minor diameter / 2 for a coarse metric thread
+    // Approximate coarse-thread tapping drill (about 0.85 d, e.g. 6.8 mm for M8), NOT the thread
+    // minor diameter. Threads are not modelled (WP-I8).
+    let bore_radius = d * 0.425;
     let circumradius = across_flats / 3.0_f64.sqrt();
     if bore_radius >= circumradius {
         return Err(p.inconsistent(format!(
-            "the nominal minor-diameter bore (radius {bore_radius} mm) does not fit inside the \
+            "the tapping-drill bore (radius {bore_radius} mm) does not fit inside the \
              across-flats hexagon (circumradius {circumradius} mm)"
         )));
     }
@@ -356,8 +362,9 @@ fn circular_hollow_section(p: &Params<'_>) -> Result<Vec<Op>> {
 
 /// Deep groove ball bearing **envelope**: one ring between the bore and the outside diameter.
 ///
-/// This is the space that a bearing occupies in an assembly (register M25 asks for a bearing
-/// envelope, not for rolling elements). Races and balls are not modelled; the report says so.
+/// This is the space a bearing occupies in an assembly, nothing more. Register M25 records
+/// 「轴承仅包络」 as a capability gap and this family does **not** close it: races and rolling
+/// elements are absent, so the report books that item as `not_covered`.
 fn bearing_envelope(p: &Params<'_>) -> Result<Vec<Op>> {
     let outer_diameter = p.positive("od")?;
     let bore_diameter = p.positive("id")?;

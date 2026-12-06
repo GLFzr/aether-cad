@@ -1,6 +1,6 @@
 {
   "schema": "aether-standards/1.0",
-  "note": "Dimension series for the WP-I6 standard-part library. Every length is in millimetres. A `generator` names the parametric family builder in `src/generators.rs`; the library is the tables below, not one hand-written model per row. Threads are not modelled (WP-I8 owns threads): a fastener's shaft uses the nominal major diameter and a nut's bore the nominal minor diameter, and the report names that limitation.",
+  "note": "Dimension series for the WP-I6 standard-part library. Every length is in millimetres. A `generator` names the parametric family builder in `src/generators.rs`; the library is the tables below, not one hand-written model per row. Threads are not modelled (WP-I8 owns threads): a fastener's shaft uses the nominal major diameter and a nut's bore the approximate coarse-thread tapping drill (about 0.85 d), and the report names that limitation.",
   "families": [
     {
       "family": "iso4762",
@@ -498,7 +498,7 @@
       "family": "angle_bracket",
       "category": "connector",
       "subcategory": "angle_bracket",
-      "standard": "DIN 7976 style angle bracket",
+      "standard": "EN 10056-1 equal-leg angle, cut to length (reference dimensions; not a standard part number)",
       "title": "Equal-leg angle bracket (L profile, extruded thickness)",
       "material": "steel",
       "generator": "angle_bracket",

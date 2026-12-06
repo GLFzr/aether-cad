@@ -1,7 +1,9 @@
 # WP-I6 报告
 
 **标准件/型材库（register M25，档 2）** — 分支 `task/WP-I6`，基线 master `92d26d4`。
-`fixed = 1`（M25） / `resolved = 1`（M25） / `not_covered = 0`。
+`fixed = 1`（M25 的「无 RHS 型材」项） / `resolved = 1`（M25 条目本身） / `not_covered = 2`（M25 的「轴承仅包络」项与「无焊缝/结构分析」项）。
+
+M25 原文（`docs/evidence/plan_audit/register.json`）：「标准件/型材库不足（无 RHS 型材；轴承仅包络；无焊缝/结构分析）」——**三项缺口**。本 WP 只关闭第一项（RHS/SHS/CHS 型材已落地）；轴承仍**只到包络**、且**没有**焊缝模型与结构分析，这两项原样保留为缺口并计入 `not_covered`，不得被读成「M25 已全部关闭」。
 
 ## 1. 做了什么（逐条对应 §4 的动作编号）
 
@@ -11,7 +13,7 @@
    - 紧固件（36）：ISO 4762 内六角圆柱头螺钉 15 件（M3–M12）、ISO 4017 六角头螺栓 5 件、
      ISO 4032 六角螺母 8 件、ISO 7089 平垫圈 8 件；
    - 型材（14）：RHS 方矩管 6 件、SHS 方管 4 件、CHS 圆管 4 件；
-   - 轴承（6）：6001/6002/6003/6004/6005/6205 深沟球轴承**包络**（内圈孔＋外径之间的环体；滚道与滚动体按 M25 的「包络」要求不建模）；
+   - 轴承（6）：6001/6002/6003/6004/6005/6205 深沟球轴承**包络**（内圈孔＋外径之间的环体；滚道与滚动体不建模——M25 原文即把「轴承仅包络」列为**缺口**，本 WP 未关闭该项，见 §5-3）；
    - 连接件（7）：等边角码 3 件、方形连接板/法兰板 4 件（中孔 + 四角安装孔）。
 
 2. **一份形状定义，两条消费者（`src/recipe.rs`）。** 每个族生成器返回有序的 `Op` 列表
@@ -21,7 +23,7 @@
    - `PartRecipe::emit_dsl` 写出等价的 `.aether` `sketch`/`let` 管线 → 同一件活体可被普通
      `part("...", solid = <let>)` 引用。
    `standard_part_volumes_match_closed_form` 逐件把体积对上手算闭式（63/63，最差偏差
-   4.0e-15 相对），这是「真几何」而不是包围盒的独立证据（M8x30 螺钉若用包围盒会偏 ~107%）。
+   4.0e-15 相对），这是「真几何」而不是包围盒的独立证据（M8x30 螺钉若用包围盒会偏 **+162.6%**：真实包围盒 13×13×38 = 6,422 mm³，实体 2,445.115 mm³）。
 
 3. **查询 API（`src/catalog.rs`，`src/error.rs`）**：按类目（`by_category`）、按族
    （`by_family`）、按族+规格（`find`）、按件号（`find_id`）、子串检索（`search`）；
@@ -46,9 +48,10 @@
 
 | # | 判据 | 实测值 | 命令 | 结论 |
 |---|------|--------|------|------|
-| 1 | `standard_parts_catalog_50` 绿：≥50 件，逐件可生成、体积>0、可导出，列出清单 | **63 件**，四类十族齐全；63/63 体积>0 且 watertight；63/63 表示为非降级精确 B-Rep；63/63 STEP 至少 1 个 `MANIFOLD_SOLID_BREP`；63/63 经 `part(...)` 引用后体积与直接生成一致（≤1e-9 相对） | `cargo test -j 1 -p aether-standards --test wp_i6_catalog -- --nocapture` → `test result: ok. 2 passed; 0 failed`（1.85 s） | 通过 |
+| 1 | `standard_parts_catalog_50` 绿：≥50 件，逐件可生成、体积>0、可导出，列出清单 | **63 件**，四类十族齐全；63/63 体积>0 且 watertight；63/63 表示为非降级精确 B-Rep；63/63 STEP 至少 1 个 `MANIFOLD_SOLID_BREP`；63/63 经 `part(...)` 引用后体积与直接生成一致（≤1e-9 相对） | `cargo test -j 1 -p aether-standards --test wp_i6_catalog -- --nocapture` → `test result: ok. 3 passed; 0 failed`（1.9 s） | 通过 |
 | 1b | 体积必须来自真几何（非包围盒） | 63/63 与手算闭式一致，最差偏差 **4.012e-15** 相对（限 1e-9） | 同上（`standard_part_volumes_match_closed_form`） | 通过 |
 | 1c | 「≥50 件**可装配**」的字面检查：整库一次性装进同一份装配模块 | **63/63 件**同处一份 `.aether` 装配（63 个 `part(...)`），由 WP-D2 装配入口全部解析成功（每件都过 `validate_step_exportable_solid`），63 行 BOM，总质量 14.945905 kg | `cargo test -j 1 -p aether-standards --test wp_i6_catalog -- --nocapture`（`standard_parts_all_assemblable_in_one_assembly`） | 通过 |
+| 1d | **判据口径**：`standard_parts_catalog_50` 是**阈值**判据（`catalog.len() >= 50`），Rust 见证**不把件数钉到 63**（62 件仍绿、49 件才红）；把交付件数钉死的职责在 Gate-S 草案：`WP-I6-standard-parts-catalog-50` 用 `family_size_counts_exact`（十族逐个精确件数）+ `category_counts_min` 钉，缩减系列必须走一次记录在案的语料变更 | `grep -n "catalog.len() >= 50" crates/aether-standards/tests/wp_i6_catalog.rs`（断言原文）；63 是本 WP 的实测交付值 | 说明 |
 | 2 | `standard_part_assembly_end_to_end` 绿：≥3 标准件装配 + BOM + STEP 每件一 solid | **5 件**标准件；BOM **5 行**（件号/数量/材料/单件体积/单件质量/行质量）；**6 条 mate 全部 satisfied**；总质量 **0.715963 kg**；STEP **5 个 MANIFOLD_SOLID_BREP / 5 个 CLOSED_SHELL**，非降级 | `cargo test -j 1 -p aether-standards --test wp_i6_assembly -- --nocapture` → `test result: ok. 2 passed; 0 failed`（0.41 s） | 通过 |
 | 3 | 两条都有 proven-red（基线 master 上红） | master `92d26d4` 上无 `crates/aether-standards`（`git show master:...` → path does not exist；`cargo test -p aether-standards` → exit 101）；test-only commit `4dfcaa3` 上两条用例 compile-red（2 个 `E0432`），exit 101 | 见 §3 与 `proven_red.json`、`proven_red_baseline*.log` | 通过 |
 | 4 | `cargo test -j 1 -p aether-standards` 全绿 | `4 passed`(单元) + `3 passed`(catalog) + `2 passed`(assembly) + `1 passed`(doctest) = **10 passed / 0 failed** | `cargo test -j 1 -p aether-standards` | 通过 |
@@ -111,12 +114,16 @@
    `tools/gate_s/driver.py` 没有 `standards` op，WP-I6 又无权改 `tools/gate_s/**`。四条草案已按
    WP-D2 的先例标 `instrumentation_status = pending_gate_owner_standards_op` 并写清所需 op/断言；
    在插桩前它们**不得**计入任何 PASS/REFUSED 比例。另：WP-D2 记录的 `assembly` op 缺口同样适用于本 WP 的装配用例。
-2. **螺纹未建模（明确声明，非隐瞒）**：螺钉杆为公称大径、螺母孔为公称小径；螺纹真几何属 WP-I8。
+2. **螺纹未建模（明确声明，非隐瞒）**：螺钉杆为公称大径，螺母孔为**粗牙攻丝底孔**（≈0.85 d，M8 即 6.8 mm；这是攻丝前的钻孔直径，**不是**螺纹小径）；螺纹真几何属 WP-I8。
    因此装配用例里螺母与螺钉是「同轴分离放置」（刚性无 DOF 求解器，WP-D2 只测量不解算）。
-3. **型材为方角包络**：EN 10219 的外圆角与壁厚公差未建模；**轴承为包络**（M25 原文要求 envelope）。
-   若后续要求「可下料/可制造」的型材，需要外圆角与负公差，应在 WP-X2 能力声明里保持现状措辞。
+3. **M25 未关闭的两项（`not_covered = 2`）**：
+   - **轴承仅包络**：M25 原文就把「轴承仅包络」列为缺口，本 WP 仍是包络（内孔到外径一环，无滚道/滚动体），因此该项**保持为缺口**，不得写成「M25 要求包络、已实现」；
+   - **无焊缝/结构分析**：本 crate 不提供焊缝几何、焊件组合或结构分析能力，该项**未被触碰**。
+   另：型材为方角包络（EN 10219 的外圆角与壁厚公差未建模），若后续要求「可下料/可制造」需补外圆角与负公差；
+   这些措辞在 WP-X2 重写能力声明时必须保持「已做 RHS/SHS/CHS 型材；轴承仅包络；无焊缝/结构分析」。
 4. **`Cargo.lock` 变更**：新增 workspace 成员的必要机械改动，无新增外部依赖；如果 Lead 的合并流程
    对 `Cargo.lock` 有额外要求，请复核该 hunk。
-5. **未跑全 workspace 的测试套件**（按 WP 要求只跑 `-p aether-standards` / `-p aether-assembly`，
+5. **数据标签口径**（本轮审查订正）：螺母孔按**粗牙攻丝底孔**（≈0.85 d）建模，不称「公称小径」；角码族的 `standard` 字段标为 **EN 10056-1 等边角钢截面、按长度切料（参考尺寸，非标准件号）**，不再误引 `DIN 7976`（那是六角头自攻螺钉标准）；包围盒高估比例订正为 **+162.6%**。
+6. **未跑全 workspace 的测试套件**（按 WP 要求只跑 `-p aether-standards` / `-p aether-assembly`，
    分别 10 / 66 passed）；额外的回归门是 `cargo check -j 1 --workspace`（exit 0，证明新增 workspace
    member 未破坏任何其他 crate 的编译）与 `cargo fmt -p aether-standards -- --check`（exit 0），日志见本目录。

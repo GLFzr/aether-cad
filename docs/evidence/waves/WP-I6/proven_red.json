@@ -3,7 +3,7 @@
   "register_ids": [
     "M25"
   ],
-  "register_ids_note": "M25 is the only register entry in this WP's scope: '标准件/型材库不足（无 RHS 型材，无轴承世界；无焊接/结构件库）'. No other register id is consumed or claimed.",
+  "register_ids_note": "M25 is the only register entry in this WP's scope. Its title names THREE gaps, verbatim: 「标准件/型材库不足（无 RHS 型材；轴承仅包络；无焊缝/结构分析）」. WP-I6 closes the first (RHS/SHS/CHS 型材). It does NOT close the other two: the library still ships a bearing envelope only, and it provides no weld / structural analysis. Accounting: fixed=1 (RHS 型材 item), resolved=1 (the M25 entry the RHS item resolves), not_covered=2 (轴承精确几何, 焊缝/结构分析).",
   "date": "2026-12-06",
   "agent": "wp-i6",
   "revision": "1",
@@ -69,5 +69,23 @@
       "green_test_result": "test standard_part_assembly_end_to_end ... ok / test result: ok. 2 passed; 0 failed  (5 parts / 5 BOM lines / 6 mates satisfied / STEP 5 bodies 5 shells, 0.41 s)"
     }
   ],
-  "note": "Both witnesses are the WP's own acceptance tests, not new Gate-S assertions; no existing test, tolerance or baseline was touched. `git diff master -- tools/gate_s` is empty. The provenance of the library's real geometry is witnessed independently by `standard_part_volumes_match_closed_form` (all 63 volumes match hand-derived closed forms; worst deviation 4.0e-15 relative), which is what rules out a bounding-box stand-in."
+  "note": "Both witnesses are the WP's own acceptance tests, not new Gate-S assertions; no existing test, tolerance or baseline was touched. `git diff master -- tools/gate_s` is empty. The provenance of the library's real geometry is witnessed independently by `standard_part_volumes_match_closed_form` (all 63 volumes match hand-derived closed forms; worst deviation 4.0e-15 relative), which is what rules out a bounding-box stand-in.",
+  "register_accounting": {
+    "fixed": 1,
+    "resolved": 1,
+    "not_covered": 2,
+    "composition": {
+      "fixed": [
+        "M25 item 1 — 无 RHS 型材 (closed by RHS/SHS/CHS in crates/aether-standards)"
+      ],
+      "resolved": [
+        "M25 — the register entry whose item 1 is resolved"
+      ],
+      "not_covered": [
+        "M25 item 2 — 轴承仅包络 (the library keeps a bore-to-OD ring; no races / rolling elements)",
+        "M25 item 3 — 无焊缝/结构分析 (no weld model, no structural analysis in this WP)"
+      ]
+    },
+    "warning": "not_covered=2 is deliberate: no part of this WP may be reported as 'M25 fully closed'."
+  }
 }
