@@ -272,6 +272,45 @@ impl IncrementalDagEvaluator {
                 let mut snap = kernel.export_snapshot(new_handle, step_index, &feat_name, op_kind, call.span)?;
                 snap.feature_name = feat_name;
 
+                // WP-S9 (register S13): `volume_before_mm3` / `volume_delta_mm3` must describe the
+                // WHOLE feature step, not just the last internal boolean the feature performs.
+                // A composite feature runs several kernel booleans internally — `counterbore` cuts a
+                // through bore and then a counterbore pocket, `pattern_circular` / `linear_pattern`
+                // cut one hole per instance — so the kernel's per-handle before-volume is the
+                // previous *intermediate* and the exported delta under-counted every earlier cut
+                // (the audited 109.579 -> 36.945 mm^3 counterbore case). Two more cases lose the
+                // hand-off entirely: a boolean that names its input explicitly (`base = a` on an
+                // already-built solid) and a backend that de-duplicates an operand and hands the
+                // same handle back (register E46: `volume_before = 0` on that chain). In all three
+                // cases the step's real input is a solid we can measure, so rewrite the pair from
+                // it: `delta == after - before` and `before == the consumed solid's volume`.
+                let explicit_base_handle = eval_args.iter().find_map(|(name, value)| match value {
+                    EvalVal::Solid(handle) if name == "base" || name == "target" => Some(*handle),
+                    _ => None,
+                });
+                // Composite features always operate on the pipeline's current solid.
+                let composite_feature = matches!(
+                    call.op_name.as_str(),
+                    "counterbore" | "pattern_circular" | "linear_pattern"
+                );
+                let step_base_handle = if composite_feature {
+                    current_handle
+                } else if explicit_base_handle.is_some() {
+                    explicit_base_handle
+                } else if snap.volume_before_mm3 == 0.0 {
+                    // A consumed current handle whose reported before-volume is the documented
+                    // placeholder 0 is the E46 dishonesty; measure the real input instead.
+                    current_handle
+                } else {
+                    None
+                };
+                if let Some(base_handle) = step_base_handle {
+                    if let Ok(base_metrics) = kernel.solid_metrics(base_handle) {
+                        snap.volume_before_mm3 = base_metrics.volume_mm3;
+                        snap.volume_delta_mm3 = snap.volume_after_mm3 - base_metrics.volume_mm3;
+                    }
+                }
+
                 self.cache.insert(
                     step_index,
                     CachedStepEntry {

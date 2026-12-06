@@ -1,0 +1,59 @@
+    Blocking waiting for file lock on build directory
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S9\crates\aether-lang)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-S9\crates\aether-assembly)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-S9\crates\aether-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 41.82s
+     Running tests\wp_s9_honesty.rs (G:/newcad/target/wt/WP-S9\debug\deps\wp_s9_honesty-143f9617a3de6af2.exe)
+
+running 5 tests
+test counterbore_volume_fields_agree ... FAILED
+test dfm_no_false_positive_on_groove_tool ... FAILED
+test empty_timeline_audit_is_explicitly_unsupported ... FAILED
+test health_audit_flags_52pct_shrink ... FAILED
+test pattern_volume_fields_cover_every_hole ... FAILED
+
+failures:
+
+---- counterbore_volume_fields_agree stdout ----
+
+thread 'counterbore_volume_fields_agree' (129408) panicked at crates\aether-mcp\tests\wp_s9_honesty.rs:163:5:
+volume_before must equal the consuming solid's volume (32000.000000000), got 31607.300918301
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- dfm_no_false_positive_on_groove_tool stdout ----
+
+thread 'dfm_no_false_positive_on_groove_tool' (137232) panicked at crates\aether-mcp\tests\wp_s9_honesty.rs:276:5:
+the groove tool body must not be reported with part errors, got [Object {"code": String("ERR_CATASTROPHIC_OVERCUT"), "feature_name": String("boolean_subtract"), "message": String("BooleanSubtract 'boolean_subtract' removed >90% of base volume (39600.0 -> 1152.0 mm^3)."), "severity": String("ERROR"), "step_index": Number(3), "suggested_fix": String("Reduce tool cutter dimensions or check boolean direction.")}] (register S12)
+
+---- empty_timeline_audit_is_explicitly_unsupported stdout ----
+
+thread 'empty_timeline_audit_is_explicitly_unsupported' (113416) panicked at crates\aether-mcp\tests\wp_s9_honesty.rs:351:5:
+assertion `left != right` failed: an empty audit must not claim support: {"content":[{"text":"Audited 0 snapshot(s): 0 issue(s).","type":"text"}],"issue_count":0,"issues":[],"snapshots_audited":0,"source":"workspace","status":"ok","supported":true,"tool":"aether_audit_geometry_health"}
+  left: Bool(true)
+ right: true
+
+---- health_audit_flags_52pct_shrink stdout ----
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=185239.81, 8 faces, 197 verts
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=185239.81, 8 faces, 173 verts
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=191313.38, 9 faces, 224 verts
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=188661.77, 10 faces, 302 verts
+
+thread 'health_audit_flags_52pct_shrink' (116060) panicked at crates\aether-mcp\tests\wp_s9_honesty.rs:76:13:
+the -52.2% R40 body must be flagged by the health audit, got [] (register S12)
+
+---- pattern_volume_fields_cover_every_hole stdout ----
+
+thread 'pattern_volume_fields_cover_every_hole' (138564) panicked at crates\aether-mcp\tests\wp_s9_honesty.rs:221:5:
+volume_before must be the plate volume, got 97486.725877128 vs 100000.000000000
+
+
+failures:
+    counterbore_volume_fields_agree
+    dfm_no_false_positive_on_groove_tool
+    empty_timeline_audit_is_explicitly_unsupported
+    health_audit_flags_52pct_shrink
+    pattern_volume_fields_cover_every_hole
+
+test result: FAILED. 0 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+error: test failed, to rerun pass `-p aether-mcp --test wp_s9_honesty`
