@@ -112,9 +112,51 @@
   ],
   "evidence_logs": [
     "docs/evidence/waves/WP-K7/proven_red_kernel.log",
+    "docs/evidence/waves/WP-K7/proven_red_review_fixes.log",
     "docs/evidence/waves/WP-K7/final_suite_merged.log",
-    "docs/evidence/waves/WP-K7/gate_occt_suite.log",
-    "docs/evidence/waves/WP-K7/default_suite.log",
-    "docs/evidence/waves/WP-K7/test_name_ledger.txt"
-  ]
+    "docs/evidence/waves/WP-K7/test_name_ledger.txt",
+    "docs/evidence/waves/WP-K7/REVIEW.md"
+  ],
+  "review_fixes": {
+    "review": "docs/evidence/waves/WP-K7/REVIEW.md (independent review: conditional trust, 3 blockers + 1 Lead decision)",
+    "review_fix_commit": "ad79e1d",
+    "review_fix_subject": "fix(wp-k7): review P3-1/P1-1/P1-2/P1-3 — OCCT-first product routing for surface primitives, axis-following apex-cone centroid, adaptive chord-honest faceted delivery, zero-axis Err on both backends (contract v3.5.1 erratum)",
+    "review_fix_evidence": "docs/evidence/waves/WP-K7/proven_red_review_fixes.log",
+    "pre_fix_tip": "34861dd (merge master into task/WP-K7, immediately before ad79e1d)",
+    "witnesses": [
+      {
+        "finding": "P3-1 (Lead decision D-034): product default build must route sphere/apex-cone/torus to OCCT for true manifold B-Rep",
+        "test": "occt_default_sphere_is_manifold",
+        "pre_fix_observation": "assertion failed: the product-default router must build sphere on OCCT (P3-1) — left: Some(Analytic)",
+        "pre_fix_exit": 101,
+        "after_fix": "green: AutoKernel sphere/cone/torus are BackendKind::Occt; STEP = MANIFOLD_SOLID_BREP + SPHERICAL/CONICAL/TOROIDAL_SURFACE, no FACETED; snapshot honesty not degraded; pure-analytic HybridGeometryKernel still delivers the honest FACETED sphere"
+      },
+      {
+        "finding": "P1-1: apex-cone centre of mass was hard-coded to +Z instead of following the requested axis",
+        "test": "cone_centroid_follows_axis",
+        "pre_fix_observation": "apex-cone centroid[0] for axis [1.0, 0.0, 0.0]: actual=1.000000000000000e1, expected=2.250000000000000e1 (and two-backend cross-check would disagree with OCCT)",
+        "pre_fix_exit": 101,
+        "after_fix": "green: analytic apex-cone centroid = base + axis_unit*height/4 and agrees with OCCT for +X/+Y/+Z/oblique axes to 1e-6"
+      },
+      {
+        "finding": "P1-2: faceted sphere claimed 0.05 mm D17 accuracy while the fixed 12x48 grid deviated ~0.257 mm (edge/diagonal measure 0.319 mm) and the delivered mesh volume was ~1.98% low",
+        "test": "sphere_delivery_accuracy_claim_is_met",
+        "pre_fix_observation": "sphere r=30: measured max chord deviation 0.319232 mm exceeds the declared 0.050 mm accuracy (D17 / A07)",
+        "pre_fix_exit": 101,
+        "after_fix": "green: adaptive UV grid keeps the measured max chord deviation <= 0.05 mm for r in {1, 12.5, 30, 100} mm (and the apex-cone base fan likewise); delivered-mesh volume within 0.5% trend; the D17 accuracy field declares exactly the measured-bound 0.05 mm"
+      },
+      {
+        "finding": "P1-3 (review P2-1): zero-length axis was silently substituted with +Z while the trait docs promised an Err",
+        "test": "zero_axis_is_error",
+        "pre_fix_observation": "a zero/non-finite axis must be refused by the analytic cone: 1 (i.e. Ok(handle=1) for axis=[0,0,0])",
+        "pre_fix_exit": 101,
+        "after_fix": "green: analytic + OCCT + product AutoKernel all return an Err naming the axis for [0,0,0], 1e-15, NaN and infinite axes; contract v3.5.1 D18.1 erratum appended so lib.rs docs, appendix and both implementations agree"
+      }
+    ],
+    "other_review_items": [
+      "P3-2 evidence fixes: stale log references replaced by the real files (final_suite_merged.log / proven_red_kernel.log / proven_red_review_fixes.log); Gate-S draft register_ids reduced from the unknown R21 to the real register id M12 (R21 remains cited in prose as an INDUSTRIAL_BAR entry); proven_red_kernel.log header now lists all three baseline test commands.",
+      "P3-3 test-strength fixes: the sphere face-normal witness now independently checks the delivered triangle mesh (every vertex on the sphere, every facet normal radial at its own centroid); the analytic sphere volume witness also checks the delivered-mesh divergence volume against the closed form (5e-3 trend), which the old constant-vs-constant assertion lacked. The zero-axis/apex-arbitrary-axis cases are now covered.",
+      "P3-2 dead code: the unreachable apex branch of ExactManifoldSolidBRep::make_exact_cone was removed (frustum-only, debug_assert precondition); the apex cone is delivered by brep::make_apex_cone_brep as documented."
+    ]
+  }
 }

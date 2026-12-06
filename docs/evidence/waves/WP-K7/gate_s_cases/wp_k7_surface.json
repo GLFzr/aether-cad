@@ -18,24 +18,24 @@
   ],
   "expect": {
    "http": 200,
-   "volume_expect": 113097.33552923255,
-   "volume_rel_tol": 1e-6,
+   "volume_expect": 113097.33552923254,
+   "volume_rel_tol": 1e-06,
    "watertight": true,
-   "representation": "honest",
+   "representation": "MANIFOLD",
+   "schema": "AP242",
    "step_contains": {
-    "entity": "FACETED_BREP",
+    "entity": "SPHERICAL_SURFACE",
     "min": 1
    }
   },
   "register_ids": [
-   "R21",
    "M12"
   ],
-  "title": "WP-K7/R21: sphere(radius = 30mm) encloses 4/3*pi*r^3 and reports its faceted delivery honestly",
-  "oracle": "register R21 half: a user-reachable sphere primitive; volume closed form 4/3*pi*30^3 = 113097.33552923255 mm^3 to rel 1e-6. A full sphere has two degenerate poles, so the analytic backend delivers a faceted body with the exact closed-form volume and must mark the representation degraded (contract v3.5 D18.3 + D17): STEP is FACETED_BREP but the bundle must carry `degraded: true` (assertion spec `honest`). Pre-WP-K7 the DSL had no sphere operator at all (parse/evaluate error), so this case could not run.",
+  "title": "WP-K7/R21: sphere(radius = 30mm) is a true manifold spherical B-Rep in the product default build and encloses 4/3*pi*r^3",
+  "oracle": "INDUSTRIAL_BAR R21 half (not a register.json id; tracked via M12 here): a user-reachable sphere primitive; volume closed form 4/3*pi*30^3 = 113097.33552923255 mm^3 to rel 1e-6. Lead decision D-034 (review P3-1): the product default build is OCCT (WP-K5), so the sphere must be delivered as a true MANIFOLD_SOLID_BREP with SPHERICAL_SURFACE under AP242; the faceted, D17-degraded sphere is reserved for the pure-analytic build (`--no-default-features`). Pre-WP-K7 the DSL had no sphere operator at all, so this case could not run.",
   "proven_red": {
    "commit": "3e489d2 (baseline master)",
-   "observed": "the DSL has no sphere operator and GeometryKernelTrait has no sphere_solid; the witness test cannot compile (exit 101) — docs/evidence/waves/WP-K7/proven_red.log"
+   "observed": "the DSL has no sphere operator and GeometryKernelTrait has no sphere_solid; the witness test cannot compile (exit 101) — docs/evidence/waves/WP-K7/proven_red_kernel.log"
   }
  },
  {
@@ -58,7 +58,7 @@
   "expect": {
    "http": 200,
    "volume_expect": 41050.14400690685,
-   "volume_rel_tol": 1e-6,
+   "volume_rel_tol": 1e-06,
    "watertight": true,
    "representation": "MANIFOLD",
    "schema": "AP242",
@@ -68,14 +68,13 @@
    }
   },
   "register_ids": [
-   "R21",
    "M12"
   ],
   "title": "WP-K7/R21: cone(r1=20,r2=12,h=50) is an exact conical B-Rep and exports analytic AP242 (CONICAL_SURFACE)",
-  "oracle": "register R21 half: cone volume pi*h*(r1^2+r1*r2+r2^2)/3 = 41050.1440069 mm^3 to rel 1e-6; the analytic backend carries an exact Dual-Domain B-Rep with a CONICAL_SURFACE face, so the STEP export must be MANIFOLD_SOLID_BREP + ADVANCED_FACE + CONICAL_SURFACE under AP242 (Contract v3.5 D18.4), never a faceted fallback. Pre-WP-K7 no cone operator/entity existed.",
+  "oracle": "INDUSTRIAL_BAR R21 half (not a register.json id; tracked via M12 here): cone volume pi*h*(r1^2+r1*r2+r2^2)/3 = 41050.1440069 mm^3 to rel 1e-6; the analytic backend carries an exact Dual-Domain B-Rep with a CONICAL_SURFACE face, so the STEP export must be MANIFOLD_SOLID_BREP + ADVANCED_FACE + CONICAL_SURFACE under AP242 (Contract v3.5 D18.4), never a faceted fallback. Pre-WP-K7 no cone operator/entity existed.",
   "proven_red": {
    "commit": "3e489d2 (baseline master)",
-   "observed": "no cone operator, no cone_solid trait method, no CONICAL_SURFACE writer path reachable from the DSL — witness compile red (exit 101), docs/evidence/waves/WP-K7/proven_red.log"
+   "observed": "no cone operator, no cone_solid trait method, no CONICAL_SURFACE writer path reachable from the DSL — witness compile red (exit 101), docs/evidence/waves/WP-K7/proven_red_kernel.log"
   }
  },
  {
@@ -98,7 +97,7 @@
   "expect": {
    "http": 200,
    "volume_expect": 78956.83520871482,
-   "volume_rel_tol": 1e-6,
+   "volume_rel_tol": 1e-06,
    "watertight": true,
    "representation": "MANIFOLD",
    "schema": "AP242",
@@ -108,14 +107,13 @@
    }
   },
   "register_ids": [
-   "R21",
    "M12"
   ],
   "title": "WP-K7/R21: torus(R=40,r=10) is an exact genus-1 toroidal B-Rep and exports analytic AP242 (TOROIDAL_SURFACE)",
-  "oracle": "register R21 half: torus volume 2*pi^2*R*r^2 = 78956.8352087 mm^3 to rel 1e-6; exact Dual-Domain B-Rep (genus 1, one TOROIDAL_SURFACE face) so the STEP export must be analytic under AP242 (Contract v3.5 D18.4). Pre-WP-K7 no torus operator/entity existed.",
+  "oracle": "INDUSTRIAL_BAR R21 half (not a register.json id; tracked via M12 here): torus volume 2*pi^2*R*r^2 = 78956.8352087 mm^3 to rel 1e-6; exact Dual-Domain B-Rep (genus 1, one TOROIDAL_SURFACE face) so the STEP export must be analytic under AP242 (Contract v3.5 D18.4). Pre-WP-K7 no torus operator/entity existed.",
   "proven_red": {
    "commit": "3e489d2 (baseline master)",
-   "observed": "no torus operator / torus_solid / exact torus topology — witness compile red (exit 101), docs/evidence/waves/WP-K7/proven_red.log"
+   "observed": "no torus operator / torus_solid / exact torus topology — witness compile red (exit 101), docs/evidence/waves/WP-K7/proven_red_kernel.log"
   }
  },
  {

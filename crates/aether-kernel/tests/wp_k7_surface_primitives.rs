@@ -445,6 +445,36 @@ fn surface_primitives_normals_are_correct() {
         );
     }
 
+    // Independent mesh-geometry check (review P3-3): the delivered *triangles* must themselves be
+    // a radial tessellation of the sphere — every vertex on the sphere (G0) and every facet normal
+    // radial at its own centroid (G1). This does not reuse the `face.normal` construction and so
+    // catches a stored-but-wrong representative normal / a collapsed mesh.
+    let mut worst_facet_angle = 0.0_f64;
+    for face in &sphere_solid.faces {
+        for tri in &face.triangles {
+            let p0 = Vector3::from(sphere_solid.vertices[tri[0]]);
+            let p1 = Vector3::from(sphere_solid.vertices[tri[1]]);
+            let p2 = Vector3::from(sphere_solid.vertices[tri[2]]);
+            let facet = (p1 - p0).cross(&(p2 - p0));
+            assert!(facet.norm() > 1e-12, "sphere triangle must be non-degenerate");
+            let centroid = (p0 + p1 + p2) / 3.0;
+            let radial = (centroid - Vector3::from(center)).normalize();
+            let angle = facet.normalize().dot(&radial).clamp(-1.0, 1.0).acos();
+            worst_facet_angle = worst_facet_angle.max(angle);
+        }
+    }
+    assert!(
+        worst_facet_angle <= 0.1,
+        "sphere facet normals must point radially (worst angle {worst_facet_angle:.6} rad)"
+    );
+    for vertex in &sphere_solid.vertices {
+        let radius = (Vector3::from(*vertex) - Vector3::from(center)).norm();
+        assert!(
+            (radius - 30.0).abs() <= 1e-9,
+            "every sphere vertex must lie on the analytic sphere: |v-c|={radius:.15e}"
+        );
+    }
+
     // ---- cone (frustum): normal = cos(alpha)*radial - sin(alpha)*axis ---------------
     let (r1, r2, h): (f64, f64, f64) = (20.0, 12.0, 50.0);
     let alpha = ((r2 - r1) / h).atan();
@@ -876,7 +906,9 @@ fn sphere_delivery_accuracy_claim_is_met() {
     let declared = 0.05_f64; // EXACT_TESSELLATION_CHORD_TOL_MM, mirrored by the D17 record.
     let center = [0.0, 0.0, 0.0];
 
-    for radius in [1.0, 12.5, 30.0, 100.0] {
+    // The 30 mm case is the one the review measured at 0.257 mm on the old fixed 12x48 grid, so it
+    // is listed first: the red evidence for this witness points straight at the accuracy defect.
+    for radius in [30.0, 12.5, 1.0, 100.0] {
         let handle = kernel.sphere_solid(radius, center, "sphere").expect("analytic sphere");
         let solid = kernel.get_solid(handle).expect("sphere handle").solid.clone();
         let c = Vector3::from(center);

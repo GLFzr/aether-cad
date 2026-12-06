@@ -4,6 +4,7 @@ commit: 3e489d2657508e1b7a4845165949ee22ab76e854 feat(assembly): constraint solv
 test files copied from the WP-K7 branch (representation-neutral):
   crates/aether-kernel/tests/wp_k7_surface_primitives.rs
   crates/aether-lang/tests/wp_k7_surface_dsl.rs
+  crates/aether-kernel-occt/tests/wp_k7_surface_primitives.rs (third command below)
 
 --- command: cargo test -j 1 -p aether-kernel --test wp_k7_surface_primitives ---
 error[E0599]: no method named `sphere_solid` found for struct `HybridGeometryKernel` in the current scope

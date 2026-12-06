@@ -24,11 +24,14 @@
         "http=200",
         "volume_expect=113097.33552923255 (4/3*pi*30^3) volume_rel_tol=1e-6",
         "watertight=true",
-        "representation=honest (full sphere is faceted+degraded, D17)",
-        "step_contains FACETED_BREP >= 1"
+        "representation=MANIFOLD",
+        "schema=AP242",
+        "step_contains SPHERICAL_SURFACE >= 1"
       ],
-      "register_ids": ["R21", "M12"],
-      "oracle": "a user-reachable sphere primitive must enclose the closed-form ball volume; the two degenerate poles mean the analytic backend ships a faceted body that has to be marked degraded, so `representation: honest` (MANIFOLD or FACETED+degraded) is the correct expectation, not MANIFOLD"
+      "register_ids": [
+        "M12"
+      ],
+      "oracle": "Lead decision D-034 (review P3-1): the product default build is OCCT, so a user-reachable sphere must enclosed the closed-form ball volume AND be delivered as a true manifold spherical B-Rep; the faceted degraded sphere only exists in the pure-analytic build."
     },
     {
       "id": "WP-K7-R21-cone-volume-ap242",
@@ -43,7 +46,9 @@
         "schema=AP242",
         "step_contains CONICAL_SURFACE >= 1"
       ],
-      "register_ids": ["R21", "M12"],
+      "register_ids": [
+        "M12"
+      ],
       "oracle": "the analytic cone carries an exact Dual-Domain B-Rep with a CONICAL_SURFACE face, so STEP must be MANIFOLD_SOLID_BREP + ADVANCED_FACE + CONICAL_SURFACE under AP242 (Contract v3.5 D18.4), never a faceted fallback"
     },
     {
@@ -59,7 +64,9 @@
         "schema=AP242",
         "step_contains TOROIDAL_SURFACE >= 1"
       ],
-      "register_ids": ["R21", "M12"],
+      "register_ids": [
+        "M12"
+      ],
       "oracle": "exact genus-1 torus B-Rep with one TOROIDAL_SURFACE face; the STEP export must be analytic under AP242 (Contract v3.5 D18.4)"
     },
     {
@@ -67,18 +74,35 @@
       "build": "default",
       "class": "S",
       "steps": "evaluate models/sphere_illegal_radius.aether (radius = -10mm)",
-      "expect": ["must_fail=true", "error_text contains 'radius'"],
-      "register_ids": ["M12"],
+      "expect": [
+        "must_fail=true",
+        "error_text contains 'radius'"
+      ],
+      "register_ids": [
+        "M12"
+      ],
       "oracle": "Contract v3.5 D18.1: an illegal surface-primitive parameter is an explicit refusal naming the argument, never a degenerate body; pre-WP-K7 the operator did not exist at all, so the refusal cannot be exercised"
     }
   ],
-  "assertion_types_used": ["http", "volume_expect", "watertight", "representation", "schema", "step_contains", "must_fail", "error_text"],
+  "assertion_types_used": [
+    "http",
+    "volume_expect",
+    "watertight",
+    "representation",
+    "schema",
+    "step_contains",
+    "must_fail",
+    "error_text"
+  ],
   "existing_cases_modified": [],
   "tolerances_modified": [],
   "baseline_impact": "none in this WP's own measurement: all four drafts are additive cases (no existing case touched, no baseline assertion or tolerance changed). They were NOT executed by this WP because the runner/binary wiring lives in tools/gate_s/** which is frozen for WP-K7; when Lead installs them, `python tools/gate_s/run.py --fast` should count 4 more cases on the default build.",
   "notes": [
     "The sphere case is intentionally `representation: honest` rather than `MANIFOLD`: a full sphere has two degenerate poles and no closed 2-manifold topology in this kernel's Dual-Domain validator, so the honest delivery is FACETED_BREP + `degraded: true` (D17). Requiring MANIFOLD here would force the implementation to lie.",
     "The cone/torus cases assert the *analytic* surface entity classes, which is what distinguishes a surface primitive from a faceted approximation (R21/M12 substance).",
-    "The runner evaluates through the product server (`aether-app`, default features = occt), so the router prefers the analytic backend for these no-operand primitives, which is what the expected volumes/representations describe."
-  ]
+    "The runner evaluates through the product server (`aether-app`, default features = occt), so the router prefers the analytic backend for these no-operand primitives, which is what the expected volumes/representations describe.",
+    "Lead decision D-034 (review P3-1) changed the product routing: AutoKernel is now OCCT-first for sphere/cone/torus, so the sphere draft expects MANIFOLD + SPHERICAL_SURFACE + AP242 instead of the old 'honest faceted' expectation (that expectation now belongs to the pure-analytic build only).",
+    "register_ids are limited to M12 because R21 is an INDUSTRIAL_BAR.md requirement id, not a register.json entry; Gate-S gen_cases.py self-check would flag an unknown id otherwise."
+  ],
+  "register_ids_note": "register.json has no R21 (it lives in docs/evidence/plan_audit/INDUSTRIAL_BAR.md); the drafts cite the real register id M12 only, and mention industrial-bar R21 in prose."
 }
