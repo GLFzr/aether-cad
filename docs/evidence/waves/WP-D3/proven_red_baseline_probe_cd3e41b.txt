@@ -1,0 +1,44 @@
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-D3-red\crates\aether-assembly)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.63s
+     Running tests\zz_wp_d3_baseline_probe.rs (G:/newcad/target/wt/WP-D3-red\debug\deps\zz_wp_d3_baseline_probe-26d33d74d0e8731a.exe)
+
+running 3 tests
+test baseline_gap_0p5mm_discrimination ... BASELINE gap_0_5mm: translation=[100.5, 0.0, 0.0] clashes=0 (expected detection=false) []
+BASELINE overlap_x_1mm: translation=[99.0, 0.0, 0.0] clashes=0 (expected detection=true) []
+BASELINE gap_0p5mm_discrimination: gap_clashes=0 (correct: 0), overlap_clashes=0 (correct: 1)
+
+thread 'baseline_gap_0p5mm_discrimination' (177164) panicked at crates\aether-assembly\tests\zz_wp_d3_baseline_probe.rs:113:5:
+assertion `left == right` failed: B2 discrimination: master cannot tell a 0.5 mm gap from a 1 mm interpenetration - both report 0 clashes
+  left: 0
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test baseline_has_no_solid_to_solid_distance_entry ... BASELINE solid_to_solid_min_distance: aether-assembly exposes no entity-distance API; AssemblyGraph has parts/mates only, MateSolveReport carries clashes: Vec<(String,String,f64)> with bbox pen depth and no distance field.
+BASELINE gap_2mm: clashes=0 — a genuine 2 mm minimum gap cannot be reported by any master API (clashes carries penetration depth only)
+
+thread 'baseline_has_no_solid_to_solid_distance_entry' (174136) panicked at crates\aether-assembly\tests\zz_wp_d3_baseline_probe.rs:139:5:
+P0-2/M03: master exposes NO entity (solid-to-solid) minimum-distance entry — the two plates' 2 mm gap cannot be measured at all. The acceptance test `entity_distance_is_min_gap` therefore cannot be expressed against the master API (documented compile-red).
+FAILED
+test baseline_p0_2_parallel_face_interpenetration ... BASELINE overlap_x_1mm (audit case 1): translation=[99.0, 0.0, 0.0] clashes=0 (expected detection=true) []
+BASELINE overlap_y_1mm (audit case 2): translation=[0.0, 99.0, 0.0] clashes=0 (expected detection=true) []
+BASELINE overlap_3axis_50mm (audit case 3): translation=[50.0, 50.0, 50.0] clashes=0 (expected detection=true) []
+BASELINE overlap_3axis_10mm (audit control: detected on master): translation=[90.0, 90.0, 90.0] clashes=1 (expected detection=true) [("CubeA", "CubeB", 10.0)]
+BASELINE gap_0_5mm (must stay silent): translation=[100.5, 0.0, 0.0] clashes=0 (expected detection=false) []
+BASELINE plate_stack_overlap_1mm: clashes=0 []
+
+thread 'baseline_p0_2_parallel_face_interpenetration' (176908) panicked at crates\aether-assembly\tests\zz_wp_d3_baseline_probe.rs:88:5:
+assertion `left == right` failed: P0-2: 1 mm parallel-face interpenetration must be detected (baseline reports 0)
+  left: 0
+ right: 1
+FAILED
+
+failures:
+
+failures:
+    baseline_gap_0p5mm_discrimination
+    baseline_has_no_solid_to_solid_distance_entry
+    baseline_p0_2_parallel_face_interpenetration
+
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-assembly --test zz_wp_d3_baseline_probe`

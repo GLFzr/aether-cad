@@ -1,0 +1,42 @@
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-D3-red\crates\aether-assembly)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.43s
+     Running unittests src\lib.rs (G:/newcad/target/wt/WP-D3-red\debug\deps\aether_assembly-b481d2ffab1edd62.exe)
+
+running 28 tests
+test dfm::tests::test_deep_narrow_bore_along_x_axis_is_flagged ... ok
+test dfm::tests::test_thick_wall_bore_passes ... ok
+test dfm::tests::test_thin_wall_between_bore_and_outer_face_is_flagged ... ok
+test kinematics::tests::test_prismatic_joint_axis_directs_swept_aabb ... ok
+test fea_lite::tests::test_voxel_grid_dims_scale_with_part_length ... ok
+test mates::tests::test_coincident_planes_mate_flips_and_flushes ... ok
+test mates::tests::test_distance_points_mate_hits_target_separation ... ok
+test kinematics::tests::test_obstacle_outside_swept_path_yields_positive_clearance ... ok
+test sheetmetal_dxf::tests::test_sheetmetal_unfold_and_dxf ... ok
+test mates::tests::test_angle_between_planes_mate_reaches_target ... ok
+test kinematics::tests::test_slider_world_origin_is_used_for_clash_sweep ... ok
+test mates::tests::test_assembly_mates_concentric_plane_clash_and_bom ... ok
+test mates::tests::test_containment_without_piercing_is_detected_as_clash ... ok
+test mates::tests::test_coplanar_face_overlap_of_touching_boxes_is_detected ... ok
+test dfm::tests::test_short_large_bore_along_x_axis_passes ... ok
+test mates::tests::test_grounded_part_never_moves_and_free_part_takes_full_correction ... ok
+test mates::tests::test_genuine_piercing_boxes_are_reported ... ok
+test fea_lite::tests::test_voxel_hollow_geometry_reduces_occupied_count ... ok
+test fea_lite::tests::test_voxel_static_responds_to_hollow_geometry ... ok
+test mates::tests::test_over_constrained_assembly_is_flagged ... ok
+test mates::tests::test_zero_iterations_is_never_converged ... ok
+test mates::tests::test_two_free_parts_split_correction_and_solve_deterministically ... ok
+test routing_piping::tests::test_tube_ybc_table_and_dfm_guard ... ok
+test mates::tests::test_narrow_phase_mesh_clash_vs_nested_aabb ... ok
+test kinematics::tests::test_crank_slider_kinematics_and_clash ... ok
+test fea_lite::tests::test_voxel_static_stress_scales_with_beam_length ... ok
+test fea_lite::tests::test_dfm_and_voxel_fea_cantilever ... ok
+test sheetmetal_3d::tests::test_sheetmetal_3d_bend_unfold_and_dxf ... ok
+
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+   Doc-tests aether_assembly
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
