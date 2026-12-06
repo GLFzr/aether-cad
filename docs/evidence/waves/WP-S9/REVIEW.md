@@ -91,3 +91,66 @@
 - counterbore/pattern 的 dV 在**求值器层**按“被消费实体”实测重写（`evaluator.rs:257-294`），是 S13 旧值（只记最后一次内部布尔）的正确层位；破坏性实验②证明该 hunk 是判据必需，且只改 snapshot 字段、未改几何语义。
 - 工具体识别是 AST 结构判定 + payload 显式排除记录，不是静默少报；DFM 对工具体 `unsupported`（带 reason+hint），最终件仍 `supported`。
 - 既有测试零删除/零放宽；契约 0 改动；HEAD 未提交其它内容。
+
+---
+
+# 第二轮复审（P1 修复后；2026-12-06）
+
+- 对象更新：tip `82e6b9c`（`4aad691` 修复 + `411d1c6` merge master `20354e0` + 证据 `82e6b9c`）；worktree 干净，HEAD `82e6b9c`；第一轮 REVIEW.md 已随分支提交（`82e6b9c` 内含本文件）。
+- 审查方式：读新 diff（`introspection.rs` +661/−13、`tools.rs` +97、测试 589 行 8 个）+ 合并树复跑 + 四次破坏性回滚 + 仓外探针（`G:/newcad/target/tmp/s9probe`，走 shipped `dispatch_mcp_tool`，未进仓）。
+- **判定（第二轮）：有条件可信，1 个阻塞项（P1′）。** 第一轮 P1（`ERR_FILLET_BBOX_SHRINK` 对合法多边形拉伸圆角误报）已修复并有回归钉住；R40 改用「请求半径 vs 实测混合半径 + 请求贴合输入面」几何证据，UNKNOWN 显式化落地；但替换后的 `ERR_FILLET_RADIUS_INFEASIBLE` 仍有**可复现的合法几何误报**：面跨度取 face 的 bbox 最小投影，斜置侧面（梯形/菱形拉伸）会被低估，引擎精确成型了请求半径的合法体仍被报 ERROR。修 span 计算并补回归后可签「可信」。
+
+## ①② 判据复跑与破坏性验证（第二轮）
+
+环境同第一轮；每次破坏后 `cargo` 均重新编译（日志有 `Compiling aether-mcp`），恢复后全绿。
+
+| 项 | 命令/改动 | 实测 |
+|---|---|---|
+| 全量 | `cargo test -j 1 -p aether-mcp -p aether-assembly` | 29 + 37 + 6 + 2 + 8 passed / 0 failed，exit 0（与 REPORT `after_merge_round2_suite.txt` 一致） |
+| 判据 1-3 | `health_audit_flags_52pct_shrink` / `counterbore_volume_fields_agree` / `dfm_no_false_positive_on_groove_tool`（`--exact`） | 各 1 passed；R40 −52.17% → `ERR_FILLET_RADIUS_INFEASIBLE`（ERROR，step 1，radius_identity=pass 40.000、contact_span=infeasible）+ `WARN_FILLET_BBOX_SHRINK`（WARNING） |
+| 新增 1 | `legit_polygon_extrusion_fillet_not_flagged` | 1 passed；三角拉伸 r2：−3.046%、bbox 内缩 1.9737/1.6056 mm、0 ERROR / 0 ERR_*、`fillet_checks` verified（2.000/span pass） |
+| 新增 2 | `fillet_radius_reduction_is_flagged` | 1 passed；R20→7.681 报 `ERR_FILLET_RADIUS_NOT_BUILT`（ERROR），`WARN_FILLET_DEGRADED` 保留，radius_identity=fail |
+| 新增 3 | `unverifiable_fillet_is_reported_as_unknown` | 1 passed；context-free `audit_timeline()` 报 `UNKNOWN_FILLET_UNVERIFIED`（severity UNKNOWN），MCP 路径 verified |
+| 上游 | `cargo test -j 1 -p aether-app`；`fmt`；`clippy -p aether-mcp -p aether-assembly -p aether-lang --all-targets -- -D warnings` | 全绿 0 failed / fmt exit 0 / clippy exit 0（自跑，与 `aether_app_round2_suite.txt`、`fmt_round2.txt`、`clippy_round2.txt` 一致） |
+| 破坏 E1 | `introspection.rs:682` 条件加 `false`（请求贴合检查失效） | `health_audit_flags_52pct_shrink` **FAILED**（`wp_s9_honesty.rs:111`：`got [WARN_FILLET_BBOX_SHRINK]`），exit 101 → 恢复后绿 |
+| 破坏 E2 | `introspection.rs:503` 半径同一性条件加 `false` | `fillet_radius_reduction_is_flagged` **FAILED**（`:294`：无 `ERR_FILLET_RADIUS_NOT_BUILT`，只剩 WARN 类 + `ERR_FILLET_RADIUS_INFEASIBLE`），exit 101 → 恢复后绿 |
+| 破坏 E3 | `fillet_bbox_warning` 的 code/severity 改回 `ERR_FILLET_BBOX_SHRINK`/`ERROR`（第一轮判据） | `legit_polygon_extrusion_fillet_not_flagged` **FAILED**（`:246`，复现第一轮 P1 原文，bbox 1.9737/1.6056 mm），exit 101 → 恢复后绿 |
+| 破坏 E4 | 不可核验分支 `return Some(FilletStepOutcome{..})` → `return None`（不再产出 UNKNOWN） | `unverifiable_fillet_is_reported_as_unknown` **FAILED**（`:337`：`got []`），exit 101 → 恢复后绿 |
+| 恢复 | `git checkout -- crates/aether-mcp/src/introspection.rs` + 全量套件 | 29/37/6/2/8 绿、0 failed，exit 0；`git status` 仅本文件（追加） |
+
+## ③ 探针证据（仓外，走 shipped `dispatch_mcp_tool`）
+
+- R40（100×80×50 + `fillet(edges(convex), 40)`）：audit 报 `ERR_FILLET_RADIUS_INFEASIBLE`（radius_identity=pass(40.000)、contact_span=infeasible）+ `WARN_FILLET_BBOX_SHRINK`；与测试一致，几何证据而非 bbox 决定 ERROR。✅
+- 三角拉伸 r2 / r8：0 ERROR，`fillet_checks=verified`（2.000/8.000，span pass）；菱形拉伸 r3：verified、0 ERROR。第一轮 P1 已修。✅
+- **P1′（阻塞，合法几何误报）**：梯形拉伸（底 1000 / 顶 800 / 高 1000，拉伸 500；4 侧面共 12 条凸边，未超引擎 12 边上限）`fillet(edges(convex), r=51)`：apply supported=true、实测混合半径 **51.000**（无降级 WARN，体积 450,000,000→443,046,181），audit 却报
+  `ERR_FILLET_RADIUS_INFEASIBLE: ... face #2 is only 100.000 mm across and carries 4 selected edge(s), so the feature needs 102.000 mm of tangent contact there`。
+  该面是斜面侧壁，实际面内尺寸 1005×500 mm，100 mm 只是其 bbox 在 X 向的投影；2r=102 ≤ 500 且 ≤ 1005，贴合可行。对照 r=49：verified、无 ERROR——在 50 mm 处出现不连续误报（引擎对 49/51 都精确成型）。菱形拉伸（对角线 80×40）r=13 同样被报 `face #3 is only 20.000 mm`（斜面 bbox 投影），而该面实际为 44.72×30，2r=26 可行、引擎实测 13.000。❌
+- 其它：diamond r20/r25、triangle r10.5/r11 被正确报 `ERR_FILLET_RADIUS_NOT_BUILT` 或 `ERR_FILLET_RADIUS_INFEASIBLE`（含强降级），说明新判据主体有效。
+
+## ④ 问题清单（第二轮，按严重度）
+
+**P1′（阻塞级）`ERR_FILLET_RADIUS_INFEASIBLE` 的「面跨度」是 bbox 投影，不是面内切触跨度**
+- 代码：`crates/aether-mcp/src/introspection.rs:656-700`（`fillet_request_fit_violation`）、`:702-712`（`face_min_span` 取面 bbox 最小非退化边长）、`:556-568`（message 断言「face 只有 X mm 宽」）；`:408-414` 的注释与 `REPORT.md:18` 称其为 “geometric proof / 可证明”。
+- 复现：上述梯形 r=51（apply 成功、实测 51.000、无降级）→ 误报 ERROR；菱形 r=13 同理。旧的第一轮 P1（bbox ERROR）已修，但这是同一类「合法体被审计判错」的新假阳性，且 reports 的「可证明」表述过强。
+- 修复方向：不要用 face bbox 投影；对每条被选边，在面平面内算它与「对面/相邻被选边」的真实距离（平行边取线距，相邻边按二面角几何），或只在可证明的平行边对上启用；同时把三角回归扩展到梯形/菱形拉伸（现有 `legit_polygon_extrusion_fillet_not_flagged` 只覆盖三角，恰好三角的 bbox 投影≈min(面宽) 未暴露问题）。
+- 影响：合法梯形/菱形等斜置面拉伸体在 `aether_apply_code_patch.health_issues` 与 `aether_audit_geometry_health` 都会出现 ERROR；Gate-S/语料若含此类模型会响。
+
+**P2′（低）新判据的反向不完备**：非矩形顶/底面用 bbox min 跨度会高估真实最小宽度（分析上可漏报不可行请求）；另 `edges(convex && parallel(+Z))` 等选择器只做半径同一性检查（`radius_verified_span_unchecked` 显式记录）。与 REPORT §5.1 的边界披露方向一致，但不应表述为「可证明」。
+
+**P3′（低）降级半径政策**：引擎显式降级（带 `WARN_FILLET_DEGRADED`）的请求现在同时产生 `ERR_FILLET_RADIUS_NOT_BUILT`（apply payload 从 WARN 升级出 ERROR）。这是本 WP 有意的判据（测试 `fillet_radius_reduction_is_flagged` 钉住），但属「披露过的降级是否仍算错误」的政策选择，Lead 需确认；REPORT 动作 1.2 已写明。
+
+**P4′（低）新 severity `UNKNOWN` 与计数语义**：`issues` 里新增 `severity: "UNKNOWN"`，`issue_count` 把它计入；`WARN_FILLET_BBOX_SHRINK` 会让「多边形拉伸 + 合法圆角」模型 `audit_issue_count` +1（REPORT §4 已提示 Gate-S 基线需复核）。下游按 ERROR/WARNING 过滤的消费者与 Gate-S 基线需要确认。
+
+**P5′（低）测试的条件兼容**：`health_audit_flags_52pct_shrink` 与 `fillet_radius_reduction_is_flagged` 在 `apply` 返回 unsupported 时提前 return（为未来 WP-S4 求值器拒绝做兼容；REPORT §5.3 披露）。本分支 apply 均 supported、主路径已实际执行；但若将来求值器先拒绝，这两条测试不再检查审计层，需 Lead 知晓。
+
+**P6′（未验证，同第一轮）**：OCCT 后端（`new_blend_radii` 对 OCCT 面可能无 provenance/无圆柱标注 → UNKNOWN 或测量不到；REPORT `not_covered=1` 只覆盖 E46，本条未覆盖）；Gate-S 未跑（含新 WARN/UNKNOWN 的基线漂移风险）；S4 合入后双保险行为（`git merge-tree --write-tree task/WP-S9 task/WP-S4` 文本 clean，exit 0，S4 tip 已到 `7401e33`；语义合并未验证）；复杂语料（`probe_housing_fillet.aether` 解析内核 >10 min 未完成，已中止）。
+
+**P7′（流程，已如实披露）**：写范围仍超 `NEXT_ROUND_PLAN_V3.md:117` 的 scope（`introspection.rs`、`tools.rs`；`evaluator.rs` 轻量 hunk 本任务书允许）；`honesty.rs` 实际 0 改动；REPORT §4 已列出并请 Lead 显式接受——本项非技术阻塞。
+
+## ⑤ 第二轮结论
+
+- 第一轮 P1（bbox ERROR 误报合法多边形圆角）已修复：`ERR_FILLET_BBOX_SHRINK` 删除、降为 `WARN_FILLET_BBOX_SHRINK`；三角/菱形合法圆角 0 ERROR；破坏 E3 证明旧判据会红、新回归有效。
+- R40 不再靠 bbox：由「实测混合半径 == 请求半径 + 面跨度装不下 2r」判定 `ERR_FILLET_RADIUS_INFEASIBLE`（实测 40.000、face 50 mm、needs 80 mm；破坏 E1 证其必要性）；UNKNOWN 路径（坏请求/坏 hand-off）显式化（破坏 E4 证其必要性）。
+- 三条原判据、P1 回归、UNKNOWN 测试、全量套件、app、fmt、clippy 全部绿；第二轮 proven-red（旧判据 4/8 红、恢复 8/8 绿）自洽；REPORT 的 S4/honesty.rs/行数/“5-class” 失实已订正；契约 0 改动、无既有测试删改。
+- **阻塞项 1 条（P1′）**：新 `ERR_FILLET_RADIUS_INFEASIBLE` 对斜置面用 bbox 投影当跨度，合法梯形/菱形拉伸圆角被误报 ERROR（引擎实测半径等于请求、无降级）。修 span 计算（面内真实切触距离）并补梯形/菱形回归后，可签「可信」；若 Lead 选择保留启发式，则必须在 REPORT §5 明示「非证明、斜置面可能误报」，并按「有条件可信」接受。
+- 本轮红线：只追加本文件；未改代码/测试、未提交；4 次临时改动均已 `git checkout` 恢复；探针在仓外 `G:/newcad/target/tmp/s9probe`。

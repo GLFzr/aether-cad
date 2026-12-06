@@ -66,5 +66,34 @@
     ],
     "title": "WP-S9 S12 (default): DFM aimed at the ring-shaped groove construction tool body must refuse explicitly (unsupported), not return false machinability violations",
     "oracle": "EXAM_RESULT §2.4 / §3.8: the tool cannot distinguish a part body from a construction tool body; it reported `ERR_CATASTROPHIC_OVERCUT` for the gasket-groove cutter (36,059.7 -> 1,285.4 mm^3) as if the cutter were the manufactured part. Pre-fix the DFM step is supported=true (false positive); post-fix the tool-body step resolves to status unsupported with a reason naming the role, and the final part step is still audited normally."
+  },
+  {
+    "id": "wp-s9-no-false-positive-slanted-fillet",
+    "corpus": "WP-S9",
+    "class": "S",
+    "build": "default",
+    "mode": "fast",
+    "kind": "sequence",
+    "steps": [
+      {
+        "op": "evaluate",
+        "source": "sketch trapezoid {\n    point p0 = [0.0, 0.0];\n    point p1 = [1000.0, 0.0];\n    point p2 = [900.0, 1000.0];\n    point p3 = [100.0, 1000.0];\n    line e0(p0, p1);\n    line e1(p1, p2);\n    line e2(p2, p3);\n    line e3(p3, p0);\n}\nlet f = extrude(sketch = trapezoid, distance = 500.0mm)\n    |> fillet(target = edges(convex), radius = 51.0mm);"
+      },
+      {
+        "op": "mcp",
+        "name": "aether_audit_geometry_health",
+        "arguments": {}
+      }
+    ],
+    "expect": {
+      "audit_issue_count": {
+        "expect_max": 1
+      }
+    },
+    "register_ids": [
+      "S12"
+    ],
+    "title": "WP-S9 S12 (default): a legal slanted-face fillet (trapezoid extrusion 1000/800/1000 x500, r=51 on all 12 convex edges) must not raise an ERROR; only the bbox-shift WARNING hint may remain",
+    "oracle": "REVIEW round 2 P1': the round-2 request-fit check used the face-bbox projection as the face span, so this legal body (slanted side face 1005 x 500 mm, bbox only 100 mm across) was flagged ERR_FILLET_RADIUS_INFEASIBLE 'needs 102.000 mm' although the engine measured R51.000 with no degradation. Pre-fix this case must be LIE/FAIL (audit_issue_count 2 with an ERROR); post-fix only WARN_FILLET_BBOX_SHRINK remains (issue_count <= 1)."
   }
 ]
