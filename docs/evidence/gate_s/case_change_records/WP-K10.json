@@ -1,0 +1,84 @@
+{
+  "wp": "WP-K10",
+  "agent": "wp-k10",
+  "date": "2026-12-06",
+  "decision": "No existing Gate-S case text, assertion implementation or baseline artefact is edited by this WP; tools/gate_s/** was not touched. This record is additive (2 runnable case drafts) plus one **instrument change request** that the Lead must apply inside tools/gate_s before the R09 closed-shell case can be merged and run.",
+  "kind": "additive + instrument-change-request",
+  "handoff": {
+    "why": "WP-K10 changes the STEP representation of a *closed* shell: it is now a real analytic B-Rep written as BREP_WITH_VOIDS (2 CLOSED_SHELL) instead of FACETED_BREP. The frozen Gate-S instrument (tools/gate_s/model.py) only counts MANIFOLD_SOLID_BREP / FACETED_BREP in parse_step(), so it classifies the new (correct) payload as kind NONE and no existing assertion can witness it.",
+    "case_draft": "docs/evidence/waves/WP-K10/gate_s_case_draft.json (3 cases: F08 legal open-top t=30 volume; over-thick open-top shell must be refused; closed bounded-hole shell is BREP_WITH_VOIDS + 1e-6 closed-form volume)",
+    "merge_recipe": "drop the first two cases into a new tools/gate_s/cases/wp_k10_shell_brep.json (hand-written like cases/wp03_schema.json) — both only use existing assertion types (`volume_expect`/`volume_rel_tol`, `must_fail`/`status_on_failure`/`error_text`). Merge the third case only after the instrument change below; until then keep it in the draft (staged, not run).",
+    "instrument": "tools/gate_s/model.py unchanged by this WP (PLAN_V3 §5.2-2). The requested change is described under instrument_change_request and must be approved/merged by the Lead (WP0.2 owner)."
+  },
+  "existing_cases_modified": [],
+  "existing_assertions_modified": [],
+  "new_assertion_types": [
+    {
+      "id": "brep_with_voids",
+      "status": "requested-not-merged",
+      "where": "tools/gate_s/model.py: parse_step() + check_representation()",
+      "why": "R09/F01: a body with internal voids is represented in ISO 10303-21 as BREP_WITH_VOIDS, not MANIFOLD_SOLID_BREP. Without counting it, the correct (analytic) shell export is classified NONE — worse than the old wrong FACETED export, which at least parsed as FACETED.",
+      "proposed_change": [
+        "parse_step(): count BREP_WITH_VOIDS entities; expose `BREP_WITH_VOIDS` and `CLOSED_SHELL` in the returned census; classify kind as MANIFOLD when MANIFOLD_SOLID_BREP + BREP_WITH_VOIDS > 0 and FACETED_BREP == 0.",
+        "check_representation(): accept spec value `BODY_WITH_VOIDS` (or treat BREP_WITH_VOIDS as MANIFOLD for an opt-in `representation: MANIFOLD`); keep the existing strict equality for MANIFOLD/FACETED so no baseline verdict moves.",
+        "coverage.json: register R09's new case id when the case is actually merged (this WP does not touch the coverage file)."
+      ],
+      "baseline_impact_if_merged": "None of the 2 runnable drafts changes an existing verdict: the F08 case already passes on master (frozen product behaviour) and the over-thick case is a new class-D witness that flips LIE->PASS because the product changed. The R09 case is new coverage (register R09 had no case before)."
+    }
+  ],
+  "baseline_impact": {
+    "expected_flip": [
+      {
+        "case": "WP-K10-over-thick-shell-is-refused (new draft)",
+        "before": {
+          "verdict": "LIE (would be, if run on baseline master)",
+          "observed": "Ok + unchanged 16,000 mm^3 body for an open-top 2 mm plate shelled by 2.5 mm",
+          "evidence": "docs/evidence/waves/WP-K10/proven_red_baseline.log"
+        },
+        "after": "PASS (explicit 4xx/5xx refusal with an error naming the axis, its extent and the number of offset sides)",
+        "product_change": "crates/aether-kernel/src/healing.rs: per-axis, open-face-aware impossible-thickness precondition (open axis needs t < extent, closed axis needs 2t < extent)",
+        "witness": "crates/aether-kernel/tests/wp_k10_shell_brep.rs::open_top_shell_is_allowed"
+      },
+      {
+        "case": "WP-K10-closed-hole-shell-is-brep-with-voids (new draft, needs instrument)",
+        "before": {
+          "verdict": "LIE (would be, if run on baseline master)",
+          "observed": "FACETED_BREP of two disconnected bodies + volume 160,514.757 mm^3 (3.214e-4 off closed form)",
+          "evidence": "docs/evidence/waves/WP-K10/proven_red_baseline.log"
+        },
+        "after": "PASS: BREP_WITH_VOIDS + 2 CLOSED_SHELL, volume 148,000 + 4,000*pi within 1e-6",
+        "product_change": "crates/aether-kernel/src/{exact_brep,tessellator,step_io}.rs: closed-shell exact B-Rep (outer shell = base boundary, void shell = flipped analytic erosion) + BREP_WITH_VOIDS writer",
+        "witness": "crates/aether-kernel/tests/wp_k10_shell_brep.rs::shell_with_holes_step_is_manifold and ::shell_volume_matches_closed_form"
+      }
+    ],
+    "unchanged_still_lie": [
+      {
+        "case": "S05 shell(盒+通孔) open-top (deep-test matrix row)",
+        "why": "WP-K10 upgrades **closed** shells only. An open-face (tray) shell has no void shell, and its exact B-Rep needs the open-face trim topology (outer boundary minus the open face + rim edges) which is outside this WP's write scope and has no witness yet. It stays honestly FACETED_BREP (degraded=true with reason), so the S05 silent-OCCT-fallback concern is unchanged for that shape.",
+        "classification": "not_covered by WP-K10; listed in REPORT.md §5"
+      }
+    ]
+  },
+  "negative_controls": {
+    "nc1_pre_fix_witness": {
+      "what": "the three new kernel witnesses at commit 6082337d8a9baadcca27d6fdd098a8182d5b360b (test file only; product = master 20354e0)",
+      "result": "test result: FAILED. 0 passed; 3 failed — 160,514.757 vs 160,566.370 mm^3; no exact B-Rep on either closed shell; over-thick open-top plate returned Ok 16,000 mm^3",
+      "evidence": "docs/evidence/waves/WP-K10/proven_red_baseline.log"
+    },
+    "nc2_post_fix_witness": {
+      "what": "the same witnesses on the fixed kernel",
+      "result": "test result: ok. 3 passed; 0 failed (green log pinned by REPORT.md §2)",
+      "evidence": "docs/evidence/waves/WP-K10/green_after_fix.log"
+    },
+    "nc3_no_regression_on_open_shells": {
+      "what": "existing `shell_export_honesty` witnesses (an open-top shell must not inherit the parent's B-Rep and must export its own geometry)",
+      "result": "green in the whole-crate suite: single-component (open-face) shells keep exact_brep = None and the honest FACETED path",
+      "evidence": "docs/evidence/waves/WP-K10/kernel_suite_after_fix.log"
+    }
+  },
+  "notes": [
+    "The frozen corpus is not edited: the only corpus-side artefacts are additive drafts under docs/evidence/waves/WP-K10/.",
+    "The third draft case uses an empty face selection to express a closed shell (the analytic kernel accepts it; contract D15.5 makes it an Err on the OCCT path). It is staged deliberately and must not be merged until both the instrument change and the product-surface decision (DSL-level closed-shell syntax) are settled by the Lead.",
+    "The baseline already contained no R09 case; the flip list above is about the two additive witnesses, not about moving an existing frozen verdict."
+  ]
+}

@@ -87,7 +87,11 @@ def build_worktree_binary(commit, build, log_path, keep):
     if os.path.isdir(occt):
         env["OCCT_ROOT"] = occt
     cmd = ["cargo", "build", "-j", "1", "-p", "aether-app"]
-    if build == "occt":
+    if build == "analytic":
+        # WP-K5 / D-032: the parser build is now explicit (product default = OCCT).
+        cmd.append("--no-default-features")
+    elif build == "occt":
+        # legacy label: the product default build already includes occt after WP-K5
         cmd.append("--features")
         cmd.append("occt")
     started = time.time()

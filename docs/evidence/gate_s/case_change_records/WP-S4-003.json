@@ -1,0 +1,35 @@
+{
+  "record_id": "WP-S4-003",
+  "wp": "WP-S4",
+  "created_at": "2026-12-06T13:10:00+08:00",
+  "kind": "assertion_path_update_and_qualified_band",
+  "authorised_by": "WP-S4 终审（Lead 第四轮指派）：按\"资格条件\"收窄（不是继续调 band 数值）；收窄模型恢复硬 Err；补 B1 回归；REPORT 订正\"最低合法 0.887x\"与 proven_red 陈旧文本；完成后 git merge master（79b76c8）并复跑",
+  "date": "2026-12-06",
+  "supersedes": "WP-S4-002 的 (b) 降级为 WARN 与 (c) 全局体积带 0.8 承重两项（第三轮方向被终审推翻）",
+  "why": "终审发现两个阻塞：(B1) 第三轮把解析圆角体积带下限全局调到 0.8，误杀合法近半跨圆角 box(10,10,10) R4.9（去料 487.473679 = 线性和 618.310812 的 0.7884x，master 与 OCCT 权威件均 Ok、半径全 4.9），box(40) R19.6 同理；\"最低合法 0.887x\"（菱形 R13，来自 12 边全选的重叠选择）不是最低合法值，精确半跨 R5 实测 0.7766x。(B2) 收窄模型（is_straight_planar_edge）作为硬拒绝不破坏任何既有/合法测试（破坏性验证：只把 WARN 改回 Err，-p aether-lang 全绿含两条伺服阀夹具），降级是不必要的放宽；且降级后 R26/R28/R30/R32/R35（50mm 板）全部 Ok（ratio 0.81-0.95、半径=请求）而 OCCT 权威件判其不可行——\"band 兜底\"被推翻。修法（不调 band 数值）：（1）收窄模型恢复硬 Err（弦/曲面边不判决，弦边误杀已由收窄独立修掉）；（2）体积带资格化：仅当 (a) 全凸、(b) 选中边两两不共享角点（无 contact overlap）、(c) 选中边全为直线平面-平面且输入无自由曲面、(d) fillet 实测半径恒等可执行 时才启用；否则不做量级判定并记 band:not_applicable(<原因>)；（3）新增结构 B-Rep 证据替代全局 band 的承重：切点式去料不能把实体从输入极端平面面剥离，若输入某方向 bbox 极值由平面面承载，则结果 bbox 必须仍达到同一坐标（R40 结果 y 向内缩 6.213 mm 而板有 y=0/80 平面面；合法 0.788x 半跨圆角 bbox 逐位保持；斜面件只在没有极端平面面的方向收缩）。",
+  "files": [
+    {
+      "file": "crates/aether-lang/src/evaluator.rs",
+      "test": "(product) contact gate / qualified band / structural evidence",
+      "original_assertion": "第三轮：预构建接触模型警告不阻断（FeatureInvariantReport::warnings）；解析体积带 [0.8,3]x 全局承重；无结构证据。",
+      "new_assertion": "收窄模型恢复硬 Err（FitVerdict::Infeasible -> return Err；删除 warnings 字段）；体积带经 volume_band_not_applicable_reasons 资格化（不满足 -> band:not_applicable(...)，不做量级判定）；新增 extreme_face_shortfalls 结构证据（输入极端平面面不得脱离结果 bbox）在方向检查之后、band 之前硬 Err；band 下限保持 0.8 但仅资格内。",
+      "assertion_strength": "收紧/纠错：R40 由接触门（构建前）+ 结构证据（构建后，bbox 6.213 mm 内缩）双重拒绝；R26..R35 由接触门拒绝；合法半跨圆角不再被误杀；0.788x 半跨件 bbox 逐位保持证明结构证据与去除率尺度无关。",
+      "proven_red": "docs/evidence/waves/WP-S4/raw/round4_b1_b2_red.txt"
+    },
+    {
+      "file": "crates/aether-lang/tests/wp_s4_invariants.rs",
+      "test": "R40_fillet_is_error_not_silent_shrink / invariant_does_not_kill_concave_fillet / slanted_face_fillet_not_rejected / degraded_success_skips_magnitude_bound_but_keeps_sign",
+      "original_assertion": "第三轮：R40 必须出现 measured material removal/outside the accepted bounds（体积带文本）；R20 必须 newly produced blend radius；12 边全选夹具的 volume_bounds 断言为 Some（slanted 与 concave 激活对照）；degraded 夹具选择器为 edges(convex) 全 12 边。",
+      "new_assertion": "R40 必须出现 cannot be built + in the face plane（硬接触门）；R20 接受 newly produced blend radius 或硬接触门；12 边全选（slanted/concave 对照/box R2..R20 合法环）断言 volume_bounds.is_none() + reason 含 band:not_applicable 与 contact overlap；degraded 夹具改用 convex && parallel(+Z)（4 条竖边，无角点重叠，band 资格内）保持量级带路径覆盖；新增 legal_half_span_fillet_not_rejected、overlapping_fillet_request_is_hard_error、structural_bbox_evidence_refuses_cut_through_fillet 三条回归。",
+      "assertion_strength": "0 删除/0 skip；断言整体更强（R40/R20 必须点名具体证据；band 资格与 not_applicable 原因被断言；新增 B1/B2/结构三条非空回归）。",
+      "proven_red": "docs/evidence/waves/WP-S4/raw/round4_b1_b2_red.txt"
+    }
+  ],
+  "tolerance_change": "无（第四轮未调任何 band 数值；解析仍 [0.8,3]x、OCCT/chamfer 仍 [0.5,3]x，但只在资格内启用）。",
+  "assertion_change": "0 删除/0 skip/0 ignore；R40/R20 断言改为点名接触门/实测证据；12 边全选夹具的 volume_bounds 断言改为 band:not_applicable（带资格化）；degraded 夹具选择器换为竖边选择；新增 3 条回归。第三轮的两条 rewriter 既有单测保持绿。",
+  "notes": [
+    "REPORT §4.1 以\"纠错不是放宽\"重写：(1) 收窄后硬 Err 不破坏合法测试 → 降级不必要；(2) 全局 band 无法校准（合法 0.7884x vs 谎 0.6606x）→ 资格化，不调数值；(3) R40 的新承重证据是结构极端面回缩 6.213 mm（与去除率尺度无关）；(4) 证据层级未降（R40/R20/A03 仍 Err、6 条回归 + 新增回归全绿、0 删除）；(5) 残余边界显式记账（重叠选择量级不判、曲面/弦边不做接触门判决）。",
+    "更正：第三轮 REPORT 的\"最低合法 0.887x、0.8 距最低合法 10.9%/距谎 21.0%\"不成立——0.887x 来自重叠选择，合法的半跨圆角 0.7884x/0.7766x；proven_red.json 的 R40 after 文本已从第二轮 fit 文案改为终版行为。",
+    "未修改 tools/gate_s/**、aether-contracts、crates/aether-kernel*/**。"
+  ]
+}

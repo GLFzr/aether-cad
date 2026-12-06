@@ -45,11 +45,11 @@ grep -E ": test$" "$OUT/list_default.now" | sed 's/: test$//' | sort -u > "$OUT/
 export CARGO_TARGET_DIR=G:/newcad/target/analytic
 mkdir -p "$CARGO_TARGET_DIR"
 hdr "CLIPPY_ANALYTIC"
-cargo clippy -j 2 -p aether-app -p aether-kernel -p aether-lang -p aether-mcp --no-default-features --all-targets -- -D warnings >> "$LOG" 2>&1; CLIPPY_A=$?
+cargo clippy -j 2 --workspace --no-default-features --all-targets -- -D warnings >> "$LOG" 2>&1; CLIPPY_A=$?
 hdr "TEST_ANALYTIC"
-cargo test -j 1 -p aether-app -p aether-kernel -p aether-lang -p aether-mcp --no-default-features >> "$LOG" 2>&1; TST_A=$?
+cargo test -j 1 --workspace --no-default-features >> "$LOG" 2>&1; TST_A=$?
 hdr "TEST_ANALYTIC_LIST"
-cargo test -j 1 -p aether-app -p aether-kernel -p aether-lang -p aether-mcp --no-default-features -- --list > "$OUT/list_analytic.now" 2>&1; TLIST_A=$?
+cargo test -j 1 --workspace --no-default-features -- --list > "$OUT/list_analytic.now" 2>&1; TLIST_A=$?
 grep -E ": test$" "$OUT/list_analytic.now" | sed 's/: test$//' | sort -u > "$OUT/test_names_analytic.now"
 
 # ---- 3) occt crate 套件 ----

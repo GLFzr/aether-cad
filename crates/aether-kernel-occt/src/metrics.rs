@@ -656,6 +656,8 @@ mod watertight_shell_cases {
 
     #[test]
     fn an_open_top_shell_is_watertight() {
+        // Serialise against the other OCCT unit tests in this binary (see OcctProcessGuard).
+        let _occt = crate::OcctProcessGuard::acquire();
         let cube = Solid::cube(DVec3::ZERO, DVec3::new(100.0, 80.0, 50.0));
         // `Face` has no `Clone` and must not outlive the solid it was borrowed from, so the top
         // face is borrowed and consumed inside this expression (contract D1).
@@ -684,6 +686,8 @@ mod watertight_shell_cases {
 
     #[test]
     fn a_sealed_shell_reports_a_false_negative() {
+        // Serialise against the other OCCT unit tests in this binary (see OcctProcessGuard).
+        let _occt = crate::OcctProcessGuard::acquire();
         let cube = Solid::cube(DVec3::ZERO, DVec3::new(100.0, 80.0, 50.0));
         // No opening: cadrum builds the outer shell plus a reversed inner shell and makes a single
         // solid out of both (OCCT permits multi-shell solids).

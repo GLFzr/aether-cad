@@ -1,0 +1,27 @@
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-K5\crates\aether-mcp)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-K5\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 28.15s
+     Running tests\wp_k5_default_occt.rs (G:/newcad/target/wt/WP-K5\debug\deps\wp_k5_default_occt-82e8dbea886121c5.exe)
+
+running 3 tests
+test default_build_manifold_step_for_fillet ... ok
+test occt_owned_handle_channel_refusal_is_explicit ... ok
+test six_channels_available_in_occt_mode ... FAILED
+
+failures:
+
+---- six_channels_available_in_occt_mode stdout ----
+
+thread 'six_channels_available_in_occt_mode' (174860) panicked at crates\aether-app\tests\wp_k5_default_occt.rs:167:5:
+assertion `left == right` failed: IGES must be available in the OCCT-mode build for an analytic-owned handle: {"error":"IGES export requires the analytic B-Rep; the OCCT-mode workspace kernel (AutoKernel) exposes geometry only through GeometryKernelTrait (contract D10)","export":"igs"}
+  left: 501
+ right: 200
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    six_channels_available_in_occt_mode
+
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+error: test failed, to rerun pass `-p aether-app --test wp_k5_default_occt`

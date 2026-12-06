@@ -89,6 +89,7 @@ fn assert_supported(result: &Value, tool: &str) {
     assert_ne!(result["source"], "mock", "{tool} must not be mock-derived: {result}");
 }
 
+#[cfg(feature = "occt")]
 #[test]
 fn default_build_manifold_step_for_fillet() {
     let _serial = app_lock();

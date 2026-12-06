@@ -87,5 +87,25 @@
       "kind": "witnesses the second half of D-023: the analytic self-healing/faceting honesty record produced by WP-S2 is no longer dropped at the snapshot boundary",
       "result": "passes in both builds; the pre-change red output is visible in the criterion (1) log above (snapshot carried FACETED_BREP + no honesty before, FACETED_BREP + degraded + measured reason now)"
     }
-  ]
+  ],
+  "follow_up_round": {
+    "review": "independent review of 0c4c9f2: conditional pass; H1 (high) + 4 medium follow-ups",
+    "cases": [
+      {
+        "id": "(H1)",
+        "requirement": "review H1: `aether_trigger_self_healing_loop` must not report a no-op patch as applied (the WP-K4 partial-fillet warning has fallback == requested: the selection is reduced, the radius is not)",
+        "test": "self_healing_noop_is_not_reported_as_applied",
+        "file": "crates/aether-mcp/tests/wp_k5_self_healing_noop.rs",
+        "pre_change_condition": "the pre-fix self-healing code (self_healing.rs before this follow-up commit)",
+        "command": "CARGO_TARGET_DIR=G:/newcad/target/wt/WP-K5 cargo test -j 1 -p aether-mcp --features occt --test wp_k5_self_healing_noop",
+        "exit_code": 101,
+        "result": "FAILED (0 passed / 1 failed)",
+        "output_summary": "H1: rewriting `radius = 20.0mm` to the same 20.0 mm is not an applied patch: {\"content\":[{\"text\":\"Applied 1 self-healing patch(es).\",\"type\":\"text\"}],\"patched_source\":\"...|> fillet(target = edges(convex), radius = 20.000mm);\n\",\"patches_applied\":1,\"snapshot_count\":3,\"status\":\"ok\",\"supported\":true,...} — left: 1, right: 0",
+        "note": "The red output is the LIE itself: patches_applied=1, status ok, and the only source change is the literal reformatting 20.0mm -> 20.000mm (same numeric value); the audit still reports WARN_FILLET_DEGRADED.",
+        "log": "docs/evidence/waves/WP-K5/raw/proven_red_self_healing_noop.log"
+      }
+    ],
+    "green_run": "cargo test -j 1 -p aether-mcp --features occt --test wp_k5_self_healing_noop => 1 passed / 0 failed; log docs/evidence/waves/WP-K5/raw/after_fix_self_healing_noop.log",
+    "regression": "gold_04_ai_spatial_mistake_and_self_healing_loop (the genuine analytic self-healing path via OCCT-precheck Err -> analytic fallback) stays green in the full default gate"
+  }
 }

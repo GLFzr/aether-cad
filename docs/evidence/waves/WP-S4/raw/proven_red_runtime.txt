@@ -1,0 +1,48 @@
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-S4-red\crates\aether-contracts)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-S4-red\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S4-red\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S4-red\crates\aether-lang)
+warning: unused import: `GeometryKernelTrait`
+  --> crates\aether-lang\tests\wp_s4_invariants.rs:19:23
+   |
+19 |     EdgeConvexityTag, GeometryKernelTrait, SemanticPredicateContract, SemanticSelectorContract, TopologyDomain,
+   |                       ^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `edges_all_of` is never used
+  --> crates\aether-lang\tests\wp_s4_invariants.rs:44:4
+   |
+44 | fn edges_all_of(tag: EdgeConvexityTag) -> SemanticSelectorContract {
+   |    ^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aether-lang` (test "wp_s4_invariants") generated 2 warnings (run `cargo fix --test "wp_s4_invariants" -p aether-lang` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 52.36s
+     Running tests\wp_s4_invariants.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_s4_invariants-86b0c942dd4ea3d8.exe)
+
+running 2 tests
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=185239.81, 8 faces, 197 verts
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=185239.81, 8 faces, 173 verts
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=191313.38, 9 faces, 224 verts
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=188661.77, 10 faces, 302 verts
+
+thread 'R40_fillet_is_error_not_silent_shrink' (137520) panicked at crates\aether-lang\tests\wp_s4_invariants.rs:34:23:
+fillet(radius = 40mm) on a 50 mm-thick plate must be an explicit error, but the evaluation reported success with 2 snapshot(s) and a final volume of Some(191313.3772625807) mm^3
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test R40_fillet_is_error_not_silent_shrink ... FAILED
+
+thread 'chamfer_volume_change_sign_is_correct' (134304) panicked at crates\aether-lang\tests\wp_s4_invariants.rs:34:23:
+a chamfer that adds material (A03) must be an explicit error, but the evaluation reported success with 6 snapshot(s) and a final volume of Some(699115.2333269655) mm^3
+test chamfer_volume_change_sign_is_correct ... FAILED
+
+failures:
+
+failures:
+    R40_fillet_is_error_not_silent_shrink
+    chamfer_volume_change_sign_is_correct
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+error: test failed, to rerun pass `-p aether-lang --test wp_s4_invariants`
