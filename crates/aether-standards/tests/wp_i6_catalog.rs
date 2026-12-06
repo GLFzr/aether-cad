@@ -251,9 +251,7 @@ fn standard_parts_catalog_50() {
             .collect();
         let first = volumes[0];
         assert!(
-            volumes
-                .iter()
-                .any(|volume| relative_error(*volume, first) > 1e-6),
+            volumes.iter().any(|volume| relative_error(*volume, first) > 1e-6),
             "family '{family}' has {} sizes whose volumes are all {first} mm³ — the series is not \
              actually parametric",
             family_parts.len()
@@ -335,9 +333,7 @@ fn closed_form_volume(part: &StandardPart) -> f64 {
         // Square plate, less the central bore and the four fixing holes.
         "cleat_plate" => {
             let (big_w, thickness, dc, dh) = (g("W"), g("T"), g("dc"), g("dh"));
-            big_w * big_w * thickness
-                - PI * 0.25 * dc * dc * thickness
-                - 4.0 * PI * 0.25 * dh * dh * thickness
+            big_w * big_w * thickness - PI * 0.25 * dc * dc * thickness - 4.0 * PI * 0.25 * dh * dh * thickness
         }
         other => panic!("no closed form registered for family '{other}'"),
     }

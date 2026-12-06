@@ -30,9 +30,7 @@ use std::collections::BTreeMap;
 use aether_assembly::assembly::{build_assembly, AssemblyBuild};
 use aether_kernel::tessellator::HybridGeometryKernel;
 use aether_lang::parser::parse_aether_module;
-use aether_standards::{
-    assembly_module_source, Catalog, StandardMateSpec, StandardPartInstance,
-};
+use aether_standards::{assembly_module_source, Catalog, StandardMateSpec, StandardPartInstance};
 
 fn kernel() -> HybridGeometryKernel {
     HybridGeometryKernel::new()
@@ -115,8 +113,8 @@ fn bolted_cleat_joint() -> (Vec<StandardPartInstance>, Vec<StandardMateSpec>) {
 
 fn build_joint(catalog: &Catalog, kernel: &HybridGeometryKernel) -> (AssemblyBuild, String) {
     let (instances, mates) = bolted_cleat_joint();
-    let source = assembly_module_source(catalog, &instances, &mates)
-        .expect("the standard-part assembly module must generate");
+    let source =
+        assembly_module_source(catalog, &instances, &mates).expect("the standard-part assembly module must generate");
     // The generated module must actually be an assembly: one part(...) and one mate(...) per request.
     assert_eq!(
         source.matches("part(\"").count(),
@@ -129,9 +127,7 @@ fn build_joint(catalog: &Catalog, kernel: &HybridGeometryKernel) -> (AssemblyBui
         "the generated module must declare one mate(...) per mate\n--- generated model ---\n{source}"
     );
     let module = parse_aether_module(&source).unwrap_or_else(|error| {
-        panic!(
-            "the generated standard-parts assembly must parse: {error:?}\n--- generated model ---\n{source}"
-        )
+        panic!("the generated standard-parts assembly must parse: {error:?}\n--- generated model ---\n{source}")
     });
     let build = build_assembly(&module, kernel).unwrap_or_else(|error| {
         panic!(
@@ -240,11 +236,7 @@ fn standard_part_assembly_end_to_end() {
     }
 
     // ---- 3. Mates: every declared mate is measured and satisfied -------------------------------
-    assert_eq!(
-        build.mates.len(),
-        mates.len(),
-        "every declared mate must be reported"
-    );
+    assert_eq!(build.mates.len(), mates.len(), "every declared mate must be reported");
     for mate in &build.mates {
         assert!(
             mate.satisfied,
@@ -348,8 +340,8 @@ fn standard_assembly_refuses_unknown_part_and_unknown_mate_reference() {
         StandardPartInstance::new("TUBE", "CHS42.4x3.2").at([0.0; 3]),
         StandardPartInstance::new("TUBE", "ISO4017-M8x30").at([0.0; 3]),
     ];
-    let error = assembly_module_source(&catalog, &duplicated, &[])
-        .expect_err("duplicate instance names must be refused");
+    let error =
+        assembly_module_source(&catalog, &duplicated, &[]).expect_err("duplicate instance names must be refused");
     assert!(
         error.to_string().contains("TUBE"),
         "the refusal must name the duplicated instance: {error}"
