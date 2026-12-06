@@ -43,8 +43,8 @@
         "merged_wp": "WP-D4 drawing; merge clean, all suites re-run on the merged tree"
       }
     ],
-    "final_code_tip": "7e49e621b0f636babf46039efce8f890dae75285",
-    "final_code_tip_subject": "test(wp-k7)+docs(evidence): final review-fixed evidence (evidence/test-only tip; product code = merge de6304b, master 60db96a)"
+    "final_code_tip": "de6304b (code-under-test; later commits are test-lint/evidence only)",
+    "final_code_tip_subject": "Merge branch 'master' into task/WP-K7 (master 60db96a)"
   },
   "proven_red": [
     {
@@ -85,7 +85,7 @@
     }
   ],
   "after_fix_suites": {
-    "final_tip": "7e49e621b0f636babf46039efce8f890dae75285 (evidence/test-only tip; code under test = merge de6304b, master 60db96a)",
+    "final_tip": "code-under-test de6304b (merge master 60db96a); later commits test-lint/evidence only",
     "gate_occt_suite": {
       "command": "cargo test -j 1 -p aether-kernel -p aether-kernel-occt --features occt",
       "result": "exit 0: 254 passed / 0 failed (47 suites), log docs/evidence/waves/WP-K7/final_suite_review_fixed.log"
