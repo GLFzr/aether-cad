@@ -13,6 +13,7 @@ use crate::brep::{
     make_torus_brep, tessellate_brep_solid, to_edge_metadata, to_face_metadata, BRepSolid,
 };
 use crate::exact_boolean::{boolean_exact_brep, extrude_polygon_exact};
+use crate::exact_brep::{ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D};
 use crate::exact_features::{
     loft_sections_brep, mirror_brep_solid, revolve_profile_brep, rotate_brep_solid, scale_brep_solid,
     sweep_profile_brep, translate_brep_solid,
@@ -447,18 +448,75 @@ impl HybridGeometryKernel {
         Ok(handle)
     }
 
-    /// WP-K11 (M20): tessellate an exact boolean result **once**, at the delivery chord tolerance.
+    /// Guard for [`HybridGeometryKernel::tessellate_exact_result_with_report`]: true when the
+    /// historical 40-segment internal triangulation already equals the delivery tessellation at
+    /// `tolerance` (every face is `Plane` or a full 2*pi `Cylindrical` sleeve whose radius keeps
+    /// 40-segment chord sagitta within `tolerance`, and all curves are lines or full circles within
+    /// the same bound). Only then can the boolean handle cache the delivery triangles directly
+    /// without altering internal `BRepSolid` face bounds / BSP operands (`WP-S8` vs `WP-K11`).
+    fn exact_internal_matches_delivery_tolerance(exact: &ExactManifoldSolidBRep, tolerance: FacetTolerance) -> bool {
+        const HISTORICAL_FIXED_SEGMENTS: f64 = 40.0;
+        let tol = tolerance.chord_tol_mm;
+        if !tol.is_finite() || tol <= 0.0 {
+            return false;
+        }
+        let max_sagitta_factor = 1.0 - (std::f64::consts::PI / HISTORICAL_FIXED_SEGMENTS).cos();
+        let radius_fits_40 =
+            |radius: f64| -> bool { radius.is_finite() && radius.abs() * max_sagitta_factor <= tol * 0.999 };
+
+        for edge in exact.edges.values() {
+            match &edge.curve_3d {
+                ExactCurve3D::Line { .. } => {}
+                ExactCurve3D::Circle { radius, .. } => {
+                    let sweep = (edge.t_end - edge.t_start).abs();
+                    if sweep < std::f64::consts::TAU - 1e-4 || !radius_fits_40(*radius) {
+                        return false;
+                    }
+                }
+                ExactCurve3D::Ellipse { .. } | ExactCurve3D::BSplineWithKnots { .. } => {
+                    return false;
+                }
+            }
+        }
+
+        for face in exact.faces.values() {
+            match &face.surface {
+                ExactSurface3D::Plane { .. } => {}
+                ExactSurface3D::Cylindrical { radius, .. } => {
+                    let is_full_sleeve = face.bounds.len() == 1
+                        && face.bounds[0].coedges.len() == 4
+                        && face.bounds[0].coedges[1].edge_id == face.bounds[0].coedges[3].edge_id
+                        && radius_fits_40(*radius);
+                    if !is_full_sleeve {
+                        return false;
+                    }
+                }
+                ExactSurface3D::Conical { .. }
+                | ExactSurface3D::Spherical { .. }
+                | ExactSurface3D::Toroidal { .. }
+                | ExactSurface3D::BSplineSurfaceWithKnots { .. } => return false,
+            }
+        }
+        true
+    }
+
+    /// WP-K11 (M20): tessellate an exact boolean result **once**, at the delivery chord tolerance,
+    /// when the internal 40-segment discretization already coincides with the delivery tolerance
+    /// (so e.g. drilled bolt-hole chains keep single-tessellation speed without changing the
+    /// internal `BRepSolid` bounds/meshes on large-radius cylinders or free-form faces).
     ///
-    /// The mesh is the one the product actually delivers, and the measured report travels with it.
-    /// When chord refinement would break watertightness or 2-manifoldness the historical internal
-    /// tessellation is used instead (same guard as
-    /// [`crate::exact_tessellator::tessellate_exact_brep_to_solid_chord_refined_checked`]), and the
-    /// caller stores no report so `delivery_tessellation` re-tessellates as before.
+    /// Otherwise keeps the historical internal triangulation (`tessellate_exact_brep_to_solid`) and
+    /// leaves `facet_report = None` so [`Self::delivery_tessellation`] performs the chord-refined
+    /// delivery pass on demand (per WP-S8).
     fn tessellate_exact_result_with_report(
         &self,
-        exact: &crate::exact_brep::ExactManifoldSolidBRep,
+        exact: &ExactManifoldSolidBRep,
     ) -> (BRepSolid, Option<FacetToleranceReport>) {
-        let (refined, report) = tessellate_exact_brep_with_facet_tolerance(exact, self.facet_tolerance());
+        let tolerance = self.facet_tolerance();
+        if !Self::exact_internal_matches_delivery_tolerance(exact, tolerance) {
+            return (tessellate_exact_brep_to_solid(exact), None);
+        }
+        let (refined, report) = tessellate_exact_brep_with_facet_tolerance(exact, tolerance);
         let (b_cnt, nm_cnt, mo_cnt) = crate::brep::validate_triangle_mesh_manifold(&refined.faces);
         if refined.is_watertight && b_cnt == 0 && nm_cnt == 0 && mo_cnt == 0 && refined.volume_mm3 > 1e-6 {
             (refined, Some(report))
