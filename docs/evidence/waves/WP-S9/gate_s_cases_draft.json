@@ -11,14 +11,22 @@
         "op": "evaluate",
         "source": "let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)\n    |> fillet(target = edges(convex), radius = 40.0mm);"
       },
-      { "op": "mcp", "name": "aether_audit_geometry_health", "arguments": {} }
+      {
+        "op": "mcp",
+        "name": "aether_audit_geometry_health",
+        "arguments": {}
+      }
     ],
     "expect": {
-      "audit_issue_count": { "expect_min": 1 }
+      "audit_issue_count": {
+        "expect_min": 1
+      }
     },
-    "register_ids": ["S12"],
+    "register_ids": [
+      "S12"
+    ],
     "title": "WP-S9 S12 (default): the health audit must flag the broken R40 fillet body (-52.2% volume, bbox inward 6.213mm), not report 0 issues",
-    "oracle": "EXAM_RESULT §3.8 / CAPABILITY_AUDIT E38: `fillet(radius = 40mm)` on a 100x80x50 box returns success + watertight=true but the volume falls 400,000 -> 191,313.377 mm^3 (-52.2%) and the bbox Y shrinks [0,80] -> [6.213,73.787]; the old audit answered 0 issues. Pre-fix this case must be LIE (issue_count 0); post-fix it reports ERR_FILLET_BBOX_SHRINK (issue_count >= 1), while a legal R2 fillet on the same box keeps issue_count 0."
+    "oracle": "EXAM_RESULT §3.8 / CAPABILITY_AUDIT E38: `fillet(radius = 40mm)` on a 100x80x50 box returns success + watertight=true but the volume falls 400,000 -> 191,313.377 mm^3 (-52.2%); the old audit answered 0 issues. Pre-fix this case must be LIE (issue_count 0); post-fix the request-fit check reports ERR_FILLET_RADIUS_INFEASIBLE (issue_count >= 1; the 50 mm face cannot hold the 2 x 40 mm tangent contact), while a legal R2 fillet on the same box keeps issue_count 0."
   },
   {
     "id": "wp-s9-dfm-refuses-groove-tool",
@@ -32,8 +40,20 @@
         "op": "evaluate",
         "source": "let part = box(dx = 180.0mm, dy = 110.0mm, dz = 30.0mm);\nlet ring_o = box(dx = 180.0mm, dy = 110.0mm, dz = 2.0mm);\nlet ring_i = box(dx = 178.0mm, dy = 108.0mm, dz = 2.0mm);\nlet b_groove = boolean_subtract(base = ring_o, tool = ring_i);\nlet final = boolean_subtract(base = part, tool = b_groove);"
       },
-      { "op": "mcp", "name": "aether_rollback_to_feature", "arguments": { "step_index": 3 } },
-      { "op": "mcp", "name": "aether_check_dfm_manufacturability", "arguments": { "process": "Cnc3Axis" } }
+      {
+        "op": "mcp",
+        "name": "aether_rollback_to_feature",
+        "arguments": {
+          "step_index": 3
+        }
+      },
+      {
+        "op": "mcp",
+        "name": "aether_check_dfm_manufacturability",
+        "arguments": {
+          "process": "Cnc3Axis"
+        }
+      }
     ],
     "expect": {
       "mcp_supported": {
@@ -41,7 +61,9 @@
         "expect": false
       }
     },
-    "register_ids": ["S12"],
+    "register_ids": [
+      "S12"
+    ],
     "title": "WP-S9 S12 (default): DFM aimed at the ring-shaped groove construction tool body must refuse explicitly (unsupported), not return false machinability violations",
     "oracle": "EXAM_RESULT §2.4 / §3.8: the tool cannot distinguish a part body from a construction tool body; it reported `ERR_CATASTROPHIC_OVERCUT` for the gasket-groove cutter (36,059.7 -> 1,285.4 mm^3) as if the cutter were the manufactured part. Pre-fix the DFM step is supported=true (false positive); post-fix the tool-body step resolves to status unsupported with a reason naming the role, and the final part step is still audited normally."
   }

@@ -50,7 +50,7 @@ fn find_code<'a>(payload: &'a Value, code: &str) -> Option<&'a Value> {
     issues(payload).iter().find(|issue| issue["code"] == code)
 }
 
-fn fillet_check<'a>(payload: &'a Value, step_index: usize) -> Option<&'a Value> {
+fn fillet_check(payload: &Value, step_index: usize) -> Option<&Value> {
     payload["fillet_checks"]
         .as_array()?
         .iter()
