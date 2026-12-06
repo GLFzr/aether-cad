@@ -172,6 +172,11 @@ Gate-S v3（2026-12-06）实测：**解析构建 25 lie（其中 S 类 9）/ 产
 3) PHASE16_REPORT 与 CAPABILITY_SCOPE 必须同时给出两组数（product-default / analytic），并说明"解析模式为库级非默认路径"；
 4) 这 9 条作为 **X1/X2 的 not_covered 显式清单**，不得用"产品默认 0"掩盖。
 
+## D-035 WP-D5 越界 additive 追认（2026-12-06）
+- 追认 `crates/aether-kernel/src/auto_kernel.rs:279-305` 的 additive 改动（`read_step_occt` 固有方法路由）：D16 #20 trait 语义未动、仅新增导入权威路径；第三方 STEP 用解析器读会静默错体（实测 +19.8%）甚至 panic，因此该路由必要。
+- 要求：非 occt 构建下 `aether_import_step` 必须**显式 refusal**（supported:false + reason）或拒收第三方文件，不得静默返回错体（审查 C1）。
+- `read_step_occt` 为固有方法（非 trait 变更），契约 v4 时可考虑升格为 trait 语义（记录备查）。
+
 ## D-006 合并与基线纪律（2026-12-06）
 - **任何改产品代码的合并都必须在 Gate-S baseline（WP0.2）产出之后**，保证 baseline 是"修复前"状态，是本轮唯一有效对照起点。
 - 纯文档包（WP0.4 等）可先合并，但必须 `git diff --name-only` 证明只动文档。

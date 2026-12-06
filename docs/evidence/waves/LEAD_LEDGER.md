@@ -71,8 +71,30 @@
 ## 测试规模
 默认(产品 OCCT) 约 **486+**；analytic 约 **241+147**；occt crate 套件 315。`docs_gate/test_counts.json` 每波门禁后由 Lead 更新（最近 486/315，下次 gates 后刷新）。
 
-## 未开工（依赖链）
-K8←K7、K9←K8、D6←D5、I2←D4、I7←K7+D4、I8←K8、I9←K9；S4（第 3 轮修复中）、K10（重审）、K4/K11（在跑）；X1/X2 收尾。
+## 合并记录（续 4，2026-12-06 15:00-16:00）
+
+| # | WP | HEAD | 审查 | 备注 |
+|---|---|---|---|---|
+| 42 | WP-K10 | `ee474c4` | rev-k10 复审 有条件可信 0 阻塞 | STEP 实体语法修复 + 真实 reparse witness |
+| 43 | WP-K5 follow-up | `4482858` | — | 自愈 no-op 诚实 + OCCT 进程串行化（flake 修复）+ 报告订正 |
+| 44 | WP-S4 | `1d2ad9b` | rev-s4b 终审 **可信** | 资格化体积带 + R40 结构证据；B1 假阳性闭环 |
+| 45 | (gate 修复) | `c85be59`,`b2cd361` | — | shell "collapse" 文案回归修复；README 数字块 |
+| 46 | WP-D5 | `ce63ed1` | rev-d5 有条件可信→C1 已修 | STEP 导入走 OCCT 权威；NIST 5 件 vs CATIA V5 参考 |
+| 47 | WP-I3 | `3e489d2` | rev-i3 有条件可信→修 | DOF/机构/装配树（crate 层）|
+| 48 | WP-I6 | `f47acd3` | rev-i6 有条件可信→修 | 63 件标准件；M25 partial |
+| — | 待合并 | — | — | WP-D4（角度约定修复中）、WP-K7（审查中）、WP-K11（在跑）、WP-D6（新派）|
+
+## 收尾计划（2026-12-06 17:00 起）
+1. 在跑：WP-K11（修复 1 行 cfg + M20 partial 记账）、WP-D6（DXF/IGES 导入）、WP-I2（公差/GD&T/PMI）、WP-K8（NURBS）、WP-I7（钣金）。
+2. K8 合并后：派 **K9**（全局容差体系）、**I8**（齿轮/螺纹）。K9 合并后：派 **I9**（FEA）；若不可行 → 带证据的不可行结论（允许，须进 CAPABILITY_SCOPE）。
+3. 全部合并后：**X1** = Gate-S `--full` 两真实构建（analytic + default OCCT）→ `report_final.json`；**X2** = README + CAPABILITY_SCOPE 8 条解禁台账逐条状态 + `docs/PHASE16_REPORT.md`（fixed/resolved/not_covered 三数 + 两组 lie 数 + 测试数）。
+4. 最终验收（HANDOVER §6.3 六条）逐条核对：46 WP 有 REPORT+REVIEW、档 1 判据全绿且产品默认 S-lie=0、档 2/3 全部执行或带证据不可行、台账每条有状态、report_final 与报告一致、测试全绿且 W0 241/188 名不丢。
+5. 已知深度缺口（须在报告如实列）：解析模式 9 条 S-lie（D-034）、R02/R03 端到端未接线、M16 产品接线（I3b）、S09 部分产品接线、M25 轴承/焊缝、M17 OCCT-owned 六通道 501（契约 D9/D10）、K4 估算器 bbox 代理。
+
+## 门禁现状（最近一次全绿 @ 3e489d2 前后）
+default(occt) / analytic / occt crate 三套测试均可编译通过；W4b 的 occt crate 失败为 chassis scratch 目录 flake（单独重跑通过）。最终 X1 门禁在无并发代理时跑。
+
+
 
 
 ## 剩余 WP（未开工/在跑）
