@@ -741,7 +741,8 @@ pub fn apply_shell_with_self_healing(
             return Err(format!(
                 "shell: impossible thickness: a {thickness_mm:.6} mm inward shell cannot leave a cavity \
                  in this body (axis {axis} spans {extent:.6} mm, {walls:.0} side(s) offset, so the walls \
-                 would need {needed:.6} mm of it)"
+                 would need {needed:.6} mm of it); the inner offsets self-intersect and the shell \
+                 collapses (contract D4.4)"
             ));
         }
     }
