@@ -1,14 +1,15 @@
-# WP-K7 test-name ledger (final merged tip 36b7681cee8e1bced85abbbc1b12d06c549b4c5f)
+# WP-K7 test-name ledger (final merged tip de6304b013bd66b57bda03333e4d8ff7dc7e9d06)
 #
 # Claim: every pre-existing test name is still present. Evidence:
 #  1) `git diff master...HEAD --name-status -- crates` contains NO 'D' (delete) and NO
-#     modification of any existing file under crates/*/tests/ — the only test-tree entries
-#     are 'A' (new WP-K7 test files).
+#     modification/deletion of any existing file under crates/*/tests/ - the only test-tree
+#     entries are 'A' (the WP-K7 test files).
 #  2) This ledger lists the post-merge test-name inventory captured by
 #     `cargo test -j 1 -p aether-kernel -p aether-kernel-occt -p aether-lang --features occt -- --list`
-#     (path: docs/evidence/waves/WP-K7/final_suite_merged.log, section '=== TEST-NAME LEDGER').
-#  3) Post-merge total = 299 test names; WP-K7 additions = 9; derived pre-change total = 290;
+#     (path: docs/evidence/waves/WP-K7/final_suite_review_fixed.log, section '=== TEST-NAME LEDGER').
+#  3) Post-merge total = 310 test names; WP-K7 additions = 13; derived pre-change total = 297;
 #     removed = 0 (nothing to remove: no deletion/modification in the diff).
+#  4) WP-K7 additions include the four review-fix witnesses (P3-1/P1-1/P1-2/P1-3).
 #
 === git diff master...HEAD --name-status -- crates ===
 M	crates/aether-contracts/src/lib.rs
@@ -23,18 +24,22 @@ A	crates/aether-kernel/tests/wp_k7_surface_primitives.rs
 M	crates/aether-lang/src/evaluator.rs
 A	crates/aether-lang/tests/wp_k7_surface_dsl.rs
 
-=== WP-K7 added test names (9) ===
-+ cone_torus_step_is_analytic
-+ dsl_exposes_sphere_cone_torus
-+ dsl_rejects_illegal_surface_primitive_parameters
-+ occt_cone_torus_step_is_analytic
-+ occt_surface_primitive_volumes_match_closed_form
-+ occt_surface_primitives_reject_illegal_parameters
+=== WP-K7 added test names (13) ===
 + sphere_volume_matches_closed_form
++ cone_torus_step_is_analytic
 + surface_primitives_normals_are_correct
 + surface_primitives_reject_illegal_parameters
++ occt_default_sphere_is_manifold
++ cone_centroid_follows_axis
++ zero_axis_is_error
++ sphere_delivery_accuracy_claim_is_met
++ occt_surface_primitive_volumes_match_closed_form
++ occt_cone_torus_step_is_analytic
++ occt_surface_primitives_reject_illegal_parameters
++ dsl_exposes_sphere_cone_torus
++ dsl_rejects_illegal_surface_primitive_parameters
 
-=== post-merge test-name inventory (299 names) ===
+=== post-merge test-name inventory (310 names) ===
 R40_fillet_is_error_not_silent_shrink
 a_bridged_intermediate_can_be_released_before_the_result_is_queried
 a_closed_box_is_watertight
@@ -102,6 +107,7 @@ concave_edges_of_an_l_shape_are_detected_and_filletable
 concave_fillet_adds_material_and_is_not_rejected
 concave_fillet_noop_is_error
 concave_fillet_on_L_shape_occt_ok
+cone_centroid_follows_axis
 cone_torus_step_is_analytic
 construction_rejects_non_positive_dimensions
 convex_sphere_selection_is_the_local_fillet_window
@@ -118,11 +124,13 @@ draft_1p5_measured_1p5
 draft_2_measured_2
 draft_extrude_never_silently_loses_draft
 draft_zero_keeps_the_straight_prism
+drawing_dims_match_3d_1e6
 dsl_exposes_sphere_cone_torus
 dsl_rejects_illegal_surface_primitive_parameters
 duplicate_param_is_error
 duplicate_solid_union_is_an_error_not_a_panic
 duplicate_union_returns_the_base_and_records_nothing
+dxf_has_dimension_and_text
 edge_convexity_classifies_a_box_as_twelve_convex_edges
 edge_convexity_composes_with_other_edge_predicates
 edge_parallel_on_a_circular_edge_is_an_error_not_false
@@ -156,7 +164,9 @@ fillet_that_occt_accepts_but_produces_invalid_geometry_is_rejected
 from_feature_is_unsupported
 handle_table_survives_a_thread_boundary
 handles_never_collide_across_backends
+hlr_curved_edge_correct
 hlr_drafting::tests::test_export_section_cut_svg_slices_actual_non_rect_mesh_loops
+hlr_drafting::tests::test_view_basis_is_orthonormal_right_handed
 hole_count_change_reports_lost_not_misbound
 ids_are_stable_across_two_calls
 inertia_is_about_world_origin_at_unit_density
@@ -166,6 +176,7 @@ invariant_does_not_kill_concave_fillet
 invariant_does_not_kill_concave_fillet_occt_end_to_end
 io::read_step_multi_solid::a_payload_with_two_solids_is_refused
 io::step_schema_ap242::occt_step_declares_ap242_and_roundtrips
+iso_view_basis_is_a_valid_camera
 kernel_primitive_negative_or_zero_extent_is_error
 legal_half_span_fillet_not_rejected
 legit_vertical_edge_fillet_not_rejected
@@ -198,6 +209,7 @@ occt_backend_disclosure::axis_extreme_rejects_degenerate_axis_on_occt_backend
 occt_backend_disclosure::bored_plate_axis_max_disclosure_matches_occt_backend
 occt_backend_within_box::within_box_selection_matches_occt_backend
 occt_cone_torus_step_is_analytic
+occt_default_sphere_is_manifold
 occt_feature_refuses_an_expired_request_deadline_without_allocating
 occt_fillet_failure_lists_edges_and_suggests_radius
 occt_invalid_transform_arguments_are_errors
@@ -257,6 +269,7 @@ rotate_preserves_volume
 rotated_cylinder_is_placed_correctly
 scale_sets_bbox
 seam_edges_are_smooth_not_an_error
+section_view_exists
 seed_discovery_finds_cross_bore_the_hardcoded_grid_misses
 seed_discovery_is_domain_aware_for_oblique_cylinders
 selector_rebinds_across_ordinal_renumbering
@@ -271,6 +284,7 @@ shell_with_holes_step_is_manifold
 shelled_solid_declares_no_parent_analytic_brep
 shelled_solid_exports_its_own_geometry_not_the_parent_block
 slanted_face_fillet_not_rejected
+sphere_delivery_accuracy_claim_is_met
 sphere_volume_matches_closed_form
 step_io::wp03_ap242_schema::analytic_export_is_ap242_and_roundtrips_through_the_kernel
 step_product_name_is_part_name
@@ -328,9 +342,11 @@ unknown_mate_type_is_rejected_with_supported_list
 unknown_rotation_axis_is_error
 unknown_unit_is_error
 vertex_domain_is_unsupported
+view_layout_is_projection_aligned
 volume_triangulates_consistently
 within_box_narrows_to_corner_face_and_edge
 within_box_narrows_to_corner_faces
 within_sphere_narrows_to_8_edges
 within_sphere_rejects_degenerate_ball
 within_sphere_uses_the_representative_point_of_faces_and_edges
+zero_axis_is_error

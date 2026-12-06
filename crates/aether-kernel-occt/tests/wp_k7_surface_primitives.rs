@@ -53,13 +53,11 @@ fn occt_surface_primitive_volumes_match_closed_form() {
             &format!("OCCT sphere volume r={radius}"),
         );
         // BRepPrimAPI_MakeSphere builds the ball at the origin; the handle must be translated.
-        for axis in 0..3 {
-            let centroid_error = (metrics.centroid_mm[axis] - center[axis]).abs();
+        for (axis, (actual, expected)) in metrics.centroid_mm.iter().zip(center.iter()).enumerate() {
+            let centroid_error = (actual - expected).abs();
             assert!(
                 centroid_error <= REL * radius.max(1.0),
-                "OCCT sphere centroid[{axis}]: |{:.15e} - {:.15e}| = {centroid_error:.3e} > {REL:.1e}*R",
-                metrics.centroid_mm[axis],
-                center[axis]
+                "OCCT sphere centroid[{axis}]: |{actual:.15e} - {expected:.15e}| = {centroid_error:.3e} > {REL:.1e}*R"
             );
         }
     }

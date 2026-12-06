@@ -36,10 +36,15 @@
         "merge_commit": "36b7681",
         "merged_master": "c85be59",
         "merged_wp": "WP-K10 shell void shells + WP-K5 follow-up docs; conflict in exact_brep.rs resolved keeping both WP-K7 constructors and WP-K10 add_flipped_void_shell"
+      },
+      {
+        "merge_commit": "de6304b (final merged tree)",
+        "merged_master": "60db96a",
+        "merged_wp": "WP-D4 drawing; merge clean, all suites re-run on the merged tree"
       }
     ],
-    "final_code_tip": "36b7681 (merged tree the final evidence was captured on)",
-    "final_code_tip_subject": "Merge branch master into task/WP-K7 (WP-K10 shell void + WP-K5 follow-up)"
+    "final_code_tip": "7e49e621b0f636babf46039efce8f890dae75285",
+    "final_code_tip_subject": "test(wp-k7)+docs(evidence): final review-fixed evidence (evidence/test-only tip; product code = merge de6304b, master 60db96a)"
   },
   "proven_red": [
     {
@@ -80,29 +85,26 @@
     }
   ],
   "after_fix_suites": {
+    "final_tip": "7e49e621b0f636babf46039efce8f890dae75285 (evidence/test-only tip; code under test = merge de6304b, master 60db96a)",
     "gate_occt_suite": {
       "command": "cargo test -j 1 -p aether-kernel -p aether-kernel-occt --features occt",
-      "result": "exit 0 at final tip 36b7681: 243 passed / 0 failed (46 test binaries/suites), log: docs/evidence/waves/WP-K7/final_suite_merged.log"
+      "result": "exit 0: 254 passed / 0 failed (47 suites), log docs/evidence/waves/WP-K7/final_suite_review_fixed.log"
     },
-    "new_tests": [
-      "aether-kernel: sphere_volume_matches_closed_form",
-      "aether-kernel: cone_torus_step_is_analytic",
-      "aether-kernel: surface_primitives_normals_are_correct",
-      "aether-kernel: surface_primitives_reject_illegal_parameters",
-      "aether-kernel-occt: occt_surface_primitive_volumes_match_closed_form",
-      "aether-kernel-occt: occt_cone_torus_step_is_analytic",
-      "aether-kernel-occt: occt_surface_primitives_reject_illegal_parameters",
-      "aether-lang: dsl_exposes_sphere_cone_torus",
-      "aether-lang: dsl_rejects_illegal_surface_primitive_parameters"
-    ],
     "default_suite": {
-      "command": "cargo test -j 1 -p aether-kernel -p aether-lang   (pure analytic build, no occt feature)",
-      "result": "exit 0 at final tip 36b7681: 171 passed / 0 failed (42 suites), log: docs/evidence/waves/WP-K7/final_suite_merged.log"
+      "command": "cargo test -j 1 -p aether-kernel -p aether-lang (pure analytic build)",
+      "result": "exit 0: 181 passed / 0 failed (43 suites), same log"
     },
     "app_suite": {
-      "command": "cargo test -j 1 -p aether-app   (product default features = occt)",
-      "result": "exit 0 at final tip 36b7681: 96 passed / 0 failed (19 suites), log: docs/evidence/waves/WP-K7/final_suite_merged.log"
-    }
+      "command": "cargo test -j 1 -p aether-app (product default = occt)",
+      "result": "exit 0: 105 passed / 0 failed (21 suites), same log"
+    },
+    "fmt": {
+      "result": "cargo fmt --all -- --check exit 0"
+    },
+    "clippy": {
+      "result": "cargo clippy -j 2 --workspace --all-targets -- -D warnings exit 0"
+    },
+    "new_tests": 13
   },
   "honesty_notes": [
     "The analytic sphere and the apex cone are delivered as faceted bodies carrying the exact closed-form volume and the exact AnalyticalSurface tag; their snapshots are `FACETED_BREP / degraded=true` per D17. They never claim an exact B-Rep they do not have, and their STEP export is FACETED_BREP (sphere/apex cone) — only the frustum cone and the torus carry the exact Dual-Domain B-Rep and export ANALYTIC surfaces.",
@@ -113,7 +115,7 @@
   "evidence_logs": [
     "docs/evidence/waves/WP-K7/proven_red_kernel.log",
     "docs/evidence/waves/WP-K7/proven_red_review_fixes.log",
-    "docs/evidence/waves/WP-K7/final_suite_merged.log",
+    "docs/evidence/waves/WP-K7/final_suite_review_fixed.log",
     "docs/evidence/waves/WP-K7/test_name_ledger.txt",
     "docs/evidence/waves/WP-K7/REVIEW.md"
   ],

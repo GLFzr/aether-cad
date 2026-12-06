@@ -120,27 +120,26 @@ fn sphere_volume_matches_closed_form() {
             "the analytic sphere delivery mesh must be closed"
         );
         // The exact surface (not the mesh) fixes the placement: centroid and bbox are the ball's.
-        for axis in 0..3 {
-            let centroid_error = (metrics.centroid_mm[axis] - center[axis]).abs();
+        for (axis, (actual, expected)) in metrics.centroid_mm.iter().zip(center.iter()).enumerate() {
+            let centroid_error = (actual - expected).abs();
             assert!(
                 centroid_error <= 1e-9 * radius.max(1.0),
-                "sphere centroid[{axis}]: |{:.15e} - {:.15e}| = {centroid_error:.3e} > 1e-9*R",
-                metrics.centroid_mm[axis],
-                center[axis]
+                "sphere centroid[{axis}]: |{actual:.15e} - {expected:.15e}| = {centroid_error:.3e} > 1e-9*R"
             );
             assert_rel(
-                metrics.bbox_min_mm[axis] - center[axis],
+                metrics.bbox_min_mm[axis] - expected,
                 -radius,
                 REL,
                 "sphere bbox_min - center",
             );
             assert_rel(
-                metrics.bbox_max_mm[axis] - center[axis],
+                metrics.bbox_max_mm[axis] - expected,
                 radius,
                 REL,
                 "sphere bbox_max - center",
             );
         }
+
         // Honesty: a full sphere has degenerate poles, so the analytic B-Rep cannot be exact here;
         // the result must say it is a faceted delivery of the analytic surface (contract D17), not
         // claim a closed B-Rep it does not have.
@@ -956,12 +955,16 @@ fn sphere_delivery_accuracy_claim_is_met() {
         let mesh = kernel.solid_mesh(handle).expect("sphere mesh");
         let verts: Vec<[f64; 3]> = mesh
             .positions
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|c| [c[0] as f64, c[1] as f64, c[2] as f64])
             .collect();
         let tris: Vec<[usize; 3]> = mesh
             .indices
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|c| [c[0] as usize, c[1] as usize, c[2] as usize])
             .collect();
         let mesh_volume = aether_kernel::exact_tessellator::mesh_divergence_volume(&verts, &tris);

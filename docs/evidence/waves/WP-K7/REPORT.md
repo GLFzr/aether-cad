@@ -55,10 +55,12 @@
 | 2 | `cone_torus_step_is_analytic` 绿（锥/环体积闭式；STEP 含曲面实体，不是 FACETED） | 解析锥 `πh(r1²+r1r2+r2²)/3` rel=7.1e-16、尖锥 `πh r1²/3` rel=0；环 `2π²Rr²` rel=2.2e-15。STEP：`MANIFOLD_SOLID_BREP`+`ADVANCED_FACE`+`CONICAL_SURFACE`/`TOROIDAL_SURFACE`+AP242，`FACETED_BREP` 计数 0；往返体积 rel 2.9e-9（锥）/0（环）。OCCT 侧同闭式 rel ≤1e-16 且 STEP 实体类相同 | `cargo test -j 1 -p aether-kernel --features occt --test wp_k7_surface_primitives cone_torus_step_is_analytic`；`cargo test -j 1 -p aether-kernel-occt --test wp_k7_surface_primitives occt_cone_torus_step_is_analytic` → 各 1 passed | 通过 |
 | 3 | `surface_primitives_normals_are_correct` 绿（球=径向、锥=锥半角、环=解析，1e-6） | 12×3 球采样法向=径向 1e-6；锥 12×4 采样 `n·radial=cos α`、`n·axis=−sin α`（1e-6）且面法向 `horizontal=cos α`、`n_z=−sin α`（1e-9）；环 10×8 采样法向=解析式（1e-6）且面法向由面内真实顶点独立复算（1e-6）；G2：球 `K=1/r²`、锥 `K=0`、环 `K=cos v/(r(R+r cos v))` 与主曲率均 1e-9 | `cargo test -j 1 -p aether-kernel --features occt --test wp_k7_surface_primitives surface_primitives_normals_are_correct` → 1 passed | 通过 |
 | 4 | 三条都有 proven-red（基线 master 上红） | 基线 `3e489d2`（未改 master 的独立 worktree `.worktrees/WP-K7-red`）上三个 witness 二进制**全部编译红 exit 101**：`E0599 no method sphere_solid/cone_solid/torus_solid`、`E0599 no variant SurfacePrimitive`（共 20+2+17 errors） | 见 `proven_red.json` + `docs/evidence/waves/WP-K7/proven_red_kernel.log` | 通过 |
-| 5 | `cargo test -j 1 -p aether-kernel -p aether-kernel-occt --features occt` 全绿；既有测试一个不少 | **最终 tip `36b7681`**：GATE OCCT 套件 exit 0，**243 passed / 0 failed**（46 suites）；新增 9 条测试全绿（kernel 4 + occt 3 + lang 2）。既有测试文件零修改、零删除（`git diff master...HEAD --name-status -- crates` 无 D、tests/ 只有 A） | `docs/evidence/waves/WP-K7/final_suite_merged.log` | 通过 |
-| 6 | 默认（非 occt feature）套件 + app 套件不回归 | 最终 tip `36b7681`：`cargo test -j 1 -p aether-kernel -p aether-lang`（纯解析构建）**171 passed / 0 failed**；`cargo test -j 1 -p aether-app`（默认 occt 产品构建）**96 passed / 0 failed** | `docs/evidence/waves/WP-K7/final_suite_merged.log` | 通过 |
-| 7 | 格式 | `cargo fmt --all` 在最终 tip 已执行（`cargo fmt --all -- --check` exit 0 于合并后复跑） | 本机 | 通过 |
+| 5 | `cargo test -j 1 -p aether-kernel -p aether-kernel-occt --features occt` 全绿；既有测试一个不少 | **最终 tip `7e49e62`**（审查修复 + merge master `60db96a`；末提交仅证据/测试 lint 修复）：GATE OCCT 套件 exit 0，**254 passed / 0 failed**（47 suites）；新增 13 条测试全绿（kernel 8 + occt 3 + lang 2）。既有测试文件零修改、零删除（`git diff master...HEAD --name-status -- crates` 无 D、tests/ 只有 A） | `docs/evidence/waves/WP-K7/final_suite_review_fixed.log` | 通过 |
+| 6 | 默认（非 occt feature）套件 + app 套件不回归 | 最终 tip `7e49e62`：`cargo test -j 1 -p aether-kernel -p aether-lang`（纯解析构建）**181 passed / 0 failed**（43 suites）；`cargo test -j 1 -p aether-app`（默认 occt 产品构建）**105 passed / 0 failed**（21 suites） | `docs/evidence/waves/WP-K7/final_suite_review_fixed.log` | 通过 |
+| 7 | 格式 + 静态 | 最终 tip：`cargo fmt --all -- --check` exit 0；`cargo clippy -j 2 --workspace --all-targets -- -D warnings` exit 0 | `final_suite_review_fixed.log` | 通过 |
 | 8 | 契约只增不改 | 契约改动 = 3 个带默认 `Err` 的 trait 方法 + 1 个 enum 变体；`T15.0b_contract.md` 仅文末追加 “Contract v3.5 附录”（+89 行，既有正文零改动，`git diff` 可见纯追加） | `git show 6455d85 -- crates/aether-contracts ; git show 7fd20b1 --stat` | 通过 |
+
+**最终 tip**：`7e49e621b0f636babf46039efce8f890dae75285`（审查修复 + 证据提交；被测代码树 = merge `de6304b`，master `60db96a`），工作树干净、已 `git merge master`。
 
 **fixed / resolved / not_covered（三个数）**：
 
@@ -123,8 +125,14 @@
 
 ## 5. 未解决 / 风险 / 需要 Lead 决策的点
 
-1. **not_covered（明确不声称）**：R21/M12 的 NURBS 半边（WP-K8/K9）；NURBS-NURBS 布尔；自由曲面件。两者都不在本 WP 的完成声明内。
-2. **球 / 尖锥的表示降级**：两退化极点/尖点使本仓库闭 2-流形校验无法接受其"整面"精确拓扑，当前交付"面片体 + 解析曲面闭式体积 + D17 `degraded=true`"；解析 STEP 为 `FACETED_BREP`（诚实，不冒充 MANIFOLD）。若 Lead 要求球/尖锥也出 `MANIFOLD_SOLID_BREP` + `SPHERICAL_SURFACE`/`CONICAL_SURFACE`，需要先扩展 Dual-Domain 校验以接受退化边（属 WP-K9 容差体系范畴），本包不擅自改契约校验。
-3. **Gate-S 草案未安装**：按红线 3 未改 `tools/gate_s/**`；4 条草案在 `docs/evidence/waves/WP-K7/gate_s_cases/`，需 Lead/gate-fix 决定是否并入冻结基线（`case_change_record.json` 已声明零既有断言改动）。球用例期望 `representation: honest`（FACETED + degraded），不是 MANIFOLD——否则会逼实现说谎。
-4. **OCCT `is_watertight` 假阴性**：OCCT 的 sew 单壳代理对整球/整环面返回 false（`metrics.rs` 既有 D6 已知假阴性，非本包引入）；体积/STEP/拓扑判据不受影响，但若未来有 Gate-S 断言要求 OCCT 球 `watertight=true`，需按 D6 口径处理。
-5. **曲面-曲面解析布尔**：球/环面参与 `boolean_op` 时走既有 BSP/OCCT 路由，不声称解析精确（D18.6 已写明）。
+1. **独立审查 `REVIEW.md` 的三条阻塞项与一条拍板项均已关闭**（commit `ad79e1d`，证据 `proven_red_review_fixes.log`）：
+   - **P3-1（Lead 拍板 D-034）**：产品默认构建改 OCCT-first，球/锥/环出真 `MANIFOLD_SOLID_BREP`（witness `occt_default_sphere_is_manifold`）；面片球/尖锥只存在于纯解析构建。
+   - **P1-1**：尖锥质心 `base + axis_unit*h/4`（witness `cone_centroid_follows_axis`，四轴 vs OCCT 1e-6）。
+   - **P1-2**：球/尖锥面片按 0.05 mm 弦高自适应，实测交付三角形弦高 ≤0.05 mm 且 D17 accuracy 字段与之一致（witness `sphere_delivery_accuracy_claim_is_met`）。
+   - **P1-3/P2-1**：零长度轴统一 `Err`（witness `zero_axis_is_error`），契约追加 v3.5.1 勘误 D18.1，trait 文档/附录/两后端实现三处一致。
+   - P3-2 证据引用/未知 register id/死代码、P3-3 测试强度（球面法向与体积加独立网格校验）一并处理。
+2. **not_covered（明确不声称）**：R21/M12 的 NURBS 半边（WP-K8/K9）；NURBS-NURBS 布尔；自由曲面件。两者都不在本 WP 的完成声明内。
+3. **纯解析构建的球 / 尖锥仍是面片体**：两退化极点/尖点使本仓库闭 2-流形校验无法接受其"整面"精确拓扑，纯解析构建（`--no-default-features`）交付"面片体 + 解析曲面闭式体积 + D17 `degraded=true`"、STEP 为 `FACETED_BREP`（诚实，不冒充 MANIFOLD）。产品默认构建由 OCCT 出真 B-Rep（D-034），因此这只影响无 OCCT 的构建。若要纯解析构建也出 `SPHERICAL_SURFACE` 精确体，需先扩展 Dual-Domain 校验以接受退化边（属 WP-K9 容差体系范畴），本包不擅自改契约校验。
+4. **Gate-S 草案未安装**：按红线 3 未改 `tools/gate_s/**`；4 条草案在 `docs/evidence/waves/WP-K7/gate_s_cases/`（`register_ids` 用真实 id `M12`；R21 只在正文引用——R21 在 `INDUSTRIAL_BAR.md` 而非 `register.json`），需 Lead/gate-fix 决定是否并入冻结基线（`case_change_record.json` 已声明零既有断言改动）。球用例期望已按 D-034 改为 `MANIFOLD` + `SPHERICAL_SURFACE` + AP242。
+5. **OCCT `is_watertight` 假阴性**：OCCT 的 sew 单壳代理对整球/整环面返回 false（`metrics.rs` 既有 D6 已知假阴性，非本包引入）；体积/STEP/拓扑判据不受影响，但若未来有 Gate-S 断言要求 OCCT 球 `watertight=true`，需按 D6 口径处理（本包 Gate-S 草案的 `watertight` 断言因此只用于解析后端面片体，产品默认球的候选断言应改用 `representation/schema/step_contains`）。
+6. **曲面-曲面解析布尔**：球/环面参与 `boolean_op` 时走既有 BSP/OCCT 路由，不声称解析精确（D18.6 已写明）。
