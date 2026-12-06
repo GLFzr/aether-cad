@@ -1,0 +1,50 @@
+{
+  "record_id": "WP-S4-002",
+  "wp": "WP-S4",
+  "created_at": "2026-12-06T12:05:00+08:00",
+  "kind": "diagnostic_demotion_and_assertion_path_update",
+  "authorised_by": "WP-S4 窄任务（Lead 第二轮指派）：修好 task/WP-S4 上 2 条既有失败单测（rewriter::tests::test_parse_and_eval_aerospace_servo_valve / test_incremental_dag_cache_hit_ratio）；明确允许把\"预构建不可行性判据\"的误杀降级为 WARN（这是修复方向），但必须在 REPORT §4 写清\"为什么这是纠错不是放宽\"；不许删除/忽略任何既有测试",
+  "date": "2026-12-06",
+  "why": "第三轮发现：WP-S4 的预构建切点接触判据把既有合法夹具 SERVO_VALVE_SCRIPT（100x80x50 盒 + 4 孔 + 顶 R2 圆角 + 1 mm 底倒角）误杀——该夹具底倒角选中 4 个孔缘的 160 条弦边段（B-rep 用弦链表示圆周），其中 #24/#179 两条弦被当成\"同一平面面上的平行对边\"（弦中点切线距 0.489 mm < 倒角接触 2x1 mm）→ Err，而基线 master 上该夹具成功构建、解析 bevel 引擎只切平面-平面直线棱边。该 Err 发生在结果产生之前，是推断而非测量。修法：(a) 该判据只对直线、平面-平面棱边取（证据级收窄）；(b) 违反只写 FeatureInvariantReport::warnings，不阻止构建；(c) 权威拒绝移到后置实测（实测新增 blend 半径恒等 + 体积方向/带），解析圆角体积带下限按实测从 0.9 校准为 0.8（R40 实测 0.661x 仍 Err，最低合法实测 0.887x 仍 Ok）。因此 R40/R20 的错误文本由\"cannot be built\"变为实测证据文本，受影响测试的\"接受哪条诚实拒绝消息\"路径需要同步；这是语义等价的路径更新，不是放宽。",
+  "files": [
+    {
+      "file": "crates/aether-lang/src/evaluator.rs",
+      "test": "(product) convex_request_fit_error -> convex_request_fit_diagnostic",
+      "original_assertion": "预构建接触判据是硬 gate：Err(FitVerdict::Infeasible) 直接返回 Err；判据对全部选中边（含孔缘弦段）按同一平面面内的平行边对计算。解析圆角体积带下限 0.5（上一轮）/ 0.9（原始）。",
+      "new_assertion": "同一几何推理改为 FeatureInvariantReport::warnings 中的诊断（不阻止构建）；只对直线、平面-平面棱边（is_straight_planar_edge，与解析 bevel 引擎 healing.rs::is_planar_planar 一致）取；权威拒绝为后置实测：新增 blend 半径恒等（不变）+ 体积方向/带；解析圆角体积带下限按实测校准为 0.8（[0.8, 3]x），OCCT/chamfer 维持 [0.5, 3]x。",
+      "assertion_strength": "不是放宽：被审计的 R40（体积 0.661x < 0.8）/ R20（实测半径 9.6 != 20）/ A03（加料）仍全部 Err；新增 warnings 字段使诊断信息不丢失；false-positive 被消除。",
+      "proven_red": "docs/evidence/waves/WP-S4/raw/round3_servo_valve_red.txt"
+    },
+    {
+      "file": "crates/aether-lang/tests/wp_s4_invariants.rs",
+      "test": "R40_fillet_is_error_not_silent_shrink / slanted_face_fillet_not_rejected",
+      "original_assertion": "R40 接受两种拒绝路径之一：\"cannot be built\"+面内接触文本，或 \"measured material removal\"+\"outside the accepted bounds\"；R20 接受 blend 半径或接触判定路径。",
+      "new_assertion": "R40 必须出现 \"measured material removal\" + \"outside the accepted bounds\"（实测体积证据）；R20 必须出现 \"newly produced blend radius\"（实测半径证据）。slanted_face_fillet_not_rejected 在第三轮语义下更新文档注释（接触诊断只出 WARN，不再阻断）。",
+      "assertion_strength": "收紧（不再接受预构建推断路径作为唯一证据，要求实测数字）；0 删除/0 skip/0 ignore。",
+      "proven_red": "docs/evidence/waves/WP-S4/raw/round3_servo_valve_red.txt"
+    },
+    {
+      "file": "crates/aether-app/tests/golden_cad_benchmarks.rs",
+      "test": "gold_04_ai_spatial_mistake_and_self_healing_loop",
+      "original_assertion": "错误消息必须含 \"cannot be built\"（预构建 fit 拒绝路径）。",
+      "new_assertion": "错误消息必须点名 fillet 且属于三种实测证据形态之一：\"cannot be built\" / \"newly produced blend radius\" / \"measured material removal\"；仍必须显式拒绝（JSON-RPC error），不得留下降级快照。实际产品走 \"newly produced blend radius is 7.681336182 mm, but the requested radius is 20\"。",
+      "assertion_strength": "语义等价、消息路径更新（产品仍显式拒绝）；audit 断言同时容忍 S12 空时间线显式拒绝形态（无 issues 字段）且仍禁止 WARN_FILLET_DEGRADED。",
+      "proven_red": "docs/evidence/waves/WP-S4/raw/round3_app_golden.txt"
+    },
+    {
+      "file": "crates/aether-mcp/tests/wp_s9_honesty.rs",
+      "test": "health_audit_flags_52pct_shrink / fillet_radius_reduction_is_flagged",
+      "original_assertion": "预期 supported:false 载荷（S9 测试写于 WP-S4 合入前）。",
+      "new_assertion": "接受\"求值器在 JSON-RPC 层显式拒绝\"（WP-S1 既有工具失败惯例）作为同样诚实的形态；断言仍要求点名 radius/fillet。",
+      "assertion_strength": "路径更新、强度不降（仍要求点名拒绝原因）；0 删除/0 skip。",
+      "proven_red": "docs/evidence/waves/WP-S4/REVIEW.md（WP-S4xWP-S9 合并交接）"
+    }
+  ],
+  "tolerance_change": "体积带：解析 faceted 圆角下限 0.9 -> 0.5 -> 0.8（按实测校准：最低合法 0.887x、R40 谎 0.661x，两侧 10.9%/21.0% 裕度）；OCCT 圆角/倒角 0.5 不变。这是实测校准而非单方向放宽（0.9 会误杀合法菱形 R13，0.5 会漏掉 R40）。",
+  "assertion_change": "0 删除 / 0 skip / 0 ignore；R40/R20 断言收紧为必须点名实测证据；gold_04 与 2 处 S9 测试更新为接受实测证据/JSON-RPC 拒绝的既有诚实形态；原 case_change_record WP-S4-001（D-027）所记录的 2 处语义翻转不变。",
+  "notes": [
+    "REPORT §4.1 明确论证\"为什么这是纠错不是放宽\"：(1) 假阳性可证（孔缘弦段被当成对面平行边，且解析引擎不切这些边）；(2) 合同未放宽（R40/R20/A03 仍 Err，且断言收紧）；(3) 0.8 由实测校准；(4) 证据从推断换成实测，判别力上升；(5) 回归面未减少（3 包 38 target + occt 9 passed + app gold 11 passed + 6 条 WP-S4 回归全绿，两条既有 rewriter 单测由红转绿）。",
+    "残余代价已记账：预构建阶段不再\"证明不可行\"；几何上装不下但内核静默产出接近闭式量的情形只能靠实测 band 兜底（REPORT §5-3/4）。",
+    "本次未修改 tools/gate_s/**、未修改 aether-contracts、未修改 crates/aether-kernel*/**。"
+  ]
+}

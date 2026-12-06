@@ -62,13 +62,16 @@ fn edges_all_of(tag: EdgeConvexityTag) -> SemanticSelectorContract {
 ///   self-healing path silently replaced R20 by R9.6.
 ///
 /// The two cases are caught by independent measured-evidence checks:
-/// * the **direction-aware fit bound**: on the 50 mm-high side faces of the plate two selected
-///   edges need 2 x 40 mm of perpendicular tangent contact (only 50 mm available), and the 10 mm
-///   cube needs 40 mm (only 10 available);
-/// * the **newly produced blend radius** (R20's self-healing path actually produces R9.6);
-/// * the **volume floor** (defence in depth): R40 keeps a 40 mm annotation but its body is cut
-///   open — it only removes 208,686.62 mm^3 where the closed form for 12 convex 90 deg edges of
-///   R40 is 315,893.90 mm^3 (0.66x, below the 0.9x analytic floor).
+/// * the **volume band** (the authoritative refusal): R40 keeps a 40 mm annotation but its body is
+///   cut open — it only removes 208,686.62 mm^3 where the closed form for 12 convex 90 deg edges
+///   of R40 is 315,893.90 mm^3 (0.661x, below the 0.8x calibrated floor);
+/// * the **newly produced blend radius** (R20's self-healing path actually produces R9.6).
+///
+/// The pre-build tangent-contact model is deliberately *not* the gate any more: it is only a
+/// `report.warnings` diagnostic (see `convex_request_fit_diagnostic` in the evaluator), because
+/// the straight-tangent model false-killed a legal fixture (a drilled-hole rim is a chain of chord
+/// edges whose tangent lines can be closer than the contact width even though the curved strips
+/// never meet). The measured numbers above are what refuse these two audited lies.
 #[test]
 #[allow(non_snake_case)]
 fn R40_fillet_is_error_not_silent_shrink() {
@@ -82,9 +85,9 @@ fn R40_fillet_is_error_not_silent_shrink() {
         "the error must name the feature and the requested radius, got: {r40}"
     );
     assert!(
-        (r40.contains("cannot be built") && r40.contains("perpendicular face width"))
-            || (r40.contains("measured material removal") && r40.contains("outside the accepted bounds")),
-        "the error must explain the measured/fit mismatch (perpendicular contact or volume), got: {r40}"
+        r40.contains("measured material removal") && r40.contains("outside the accepted bounds"),
+        "R40 must be refused on measured evidence (the volume band below the 0.8x calibrated \
+         floor), got: {r40}"
     );
     assert!(
         r40.contains("WP-S4") && r40.contains("S09"),
@@ -97,10 +100,9 @@ fn R40_fillet_is_error_not_silent_shrink() {
         "fillet(radius = 20mm) on a 10 mm cube",
     );
     assert!(
-        r20.contains("20")
-            && (r20.contains("newly produced blend radius")
-                || (r20.contains("cannot be built") && r20.contains("perpendicular"))),
-        "the R20 silent shrink must be refused on measured evidence (blend radius or 2*contact          fit), got: {r20}"
+        r20.contains("20") && r20.contains("newly produced blend radius"),
+        "the R20 silent shrink must be refused on measured evidence (the radius the result \
+         actually produced), got: {r20}"
     );
 
     // The fix must not refuse everything: legal radii on the very same body still evaluate, remove
@@ -491,7 +493,7 @@ fn chained_fillet_different_radii_ok() {
 
 /// Review F07 extension: a real concave rolling-ball fillet on a **10 mm thick** L-shaped part
 /// with R6 is legal (the reflex corner fills by L*r^2*(1-pi/4) = 10*36*0.2146 = +77.2566 mm^3) and
-/// must stay accepted on the OCCT path. The old direction-agnostic fit bound read the 10 mm
+/// must stay accepted on the OCCT path. The old direction-agnostic bound read the 10 mm
 /// thickness as the limiting face span and refused it ("needs 12").
 #[cfg(feature = "occt")]
 #[test]
@@ -509,7 +511,7 @@ let l_shape = boolean_union(base = leg_a, tool = leg_b)
     let mut evaluator = IncrementalDagEvaluator::new();
     let report = evaluator.evaluate(&ast, &kernel).expect(
         "a legal concave rolling-ball fillet (R6) on a 10 mm thick L-shape must keep evaluating; \
-         the volume invariant and any fit bound are F07-protected for concave selections",
+         the volume invariant and the contact diagnostic are F07-protected for concave selections",
     );
     let last = report.snapshots.last().expect("concave fillet snapshot");
     let gain = last.volume_delta_mm3;
@@ -586,4 +588,79 @@ fn degraded_success_skips_magnitude_bound_but_keeps_sign() {
         error.contains("may only remove material") || error.contains("gained"),
         "the direction check must stay enforced for degraded successes, got: {error}"
     );
+}
+
+/// Review round 2 / WP-S9 P1-prime interaction (generalised): a legal fillet on a **slanted**
+/// face must not be refused by a face-width inference. The pre-build contact diagnostic measures
+/// the span **in the face plane between the actual selected edge lines**, never with an
+/// axis-aligned face-bbox projection: a slanted face's bbox is far narrower than the face (the
+/// audited trapezoid side face is 1005 x 500 mm but only 100 mm across its bbox, the rhombus side
+/// face 44.72 x 30 mm but 20 mm across its bbox). Both are legal builds (R51 / R13) whose measured
+/// blend radius equals the request exactly; the contact diagnostic is only a warning, so what this
+/// test pins is that neither the diagnostic nor the volume band refuses them.
+#[test]
+fn slanted_face_fillet_not_rejected() {
+    let trapezoid = r#"
+sketch trapezoid {
+    point p0 = [0.0, 0.0];
+    point p1 = [1000.0, 0.0];
+    point p2 = [900.0, 1000.0];
+    point p3 = [100.0, 1000.0];
+    line e0(p0, p1);
+    line e1(p1, p2);
+    line e2(p2, p3);
+    line e3(p3, p0);
+}
+let f = extrude(sketch = trapezoid, distance = 500.0mm)
+    |> fillet(target = edges(convex), radius = 51.0mm);
+"#;
+    let rhombus = r#"
+sketch rhombus {
+    point p0 = [40.0, 40.0];
+    point p1 = [20.0, 80.0];
+    point p2 = [0.0, 40.0];
+    point p3 = [20.0, 0.0];
+    line e0(p0, p1);
+    line e1(p1, p2);
+    line e2(p2, p3);
+    line e3(p3, p0);
+}
+let f = extrude(sketch = rhombus, distance = 30.0mm)
+    |> fillet(target = edges(convex), radius = 13.0mm);
+"#;
+    for (label, source, requested) in [
+        ("trapezoid R51", trapezoid, 51.0_f64),
+        ("rhombus R13", rhombus, 13.0_f64),
+    ] {
+        let report = evaluate(source).unwrap_or_else(|error| {
+            panic!(
+                "{label}: a legal fillet on a slanted face must evaluate (the face plane span is \
+                 the in-plane edge-line distance, not the axis-aligned bbox width); got: {error}"
+            )
+        });
+        let last = report.snapshots.last().expect("fillet snapshot");
+        assert!(last.volume_delta_mm3 < 0.0, "{label}: the fillet must remove material");
+        let radii: Vec<f64> = last
+            .faces
+            .iter()
+            .filter(|face| face.provenance_feature == "fillet")
+            .filter_map(|face| face.cylinder_radius_mm)
+            .collect();
+        assert!(!radii.is_empty(), "{label}: the blend must be measurable");
+        for radius in &radii {
+            assert!(
+                (radius - requested).abs() <= 1e-9 * requested,
+                "{label}: measured blend radius {radius} != requested {requested}"
+            );
+        }
+        assert_eq!(
+            report.feature_invariants.len(),
+            1,
+            "{label}: the fit/radius report must be surfaced"
+        );
+        assert!(
+            report.feature_invariants[0].volume_bounds_mm3.is_some(),
+            "{label}: a provably convex selection must be volume-checked"
+        );
+    }
 }

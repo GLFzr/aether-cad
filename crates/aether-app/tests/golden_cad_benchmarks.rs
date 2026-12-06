@@ -157,8 +157,11 @@ let housing = box(dx = 100.0mm, dy = 80.0mm, dz = 8.0mm)
     );
     let message = refused["error"]["message"].as_str().unwrap_or_default();
     assert!(
-        message.contains("fillet") && message.contains("cannot be built"),
-        "the refusal must name the feature and the fit failure, got: {message}"
+        message.contains("fillet")
+            && (message.contains("cannot be built")
+                || message.contains("newly produced blend radius")
+                || message.contains("measured material removal")),
+        "the refusal must name the feature and the measured/fit mismatch, got: {message}"
     );
 
     // No degraded "success" may have reached the workspace audit.
@@ -170,12 +173,12 @@ let housing = box(dx = 100.0mm, dy = 80.0mm, dz = 8.0mm)
             "params": { "name": "aether_audit_geometry_health", "arguments": {} }
         }))
         .unwrap();
+    // The refused patch leaves the workspace empty; S12's audit refuses an empty timeline
+    // explicitly instead of reporting it as healthy. Either way no degraded body may be reported.
+    let audit_payload = &audit["result"];
+    let audit_issues = audit_payload["issues"].as_array().cloned().unwrap_or_default();
     assert!(
-        !audit["result"]["issues"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|i| i["code"] == "WARN_FILLET_DEGRADED"),
+        !audit_issues.iter().any(|i| i["code"] == "WARN_FILLET_DEGRADED"),
         "a refused fillet must not leave a degraded body behind: {audit}"
     );
 
