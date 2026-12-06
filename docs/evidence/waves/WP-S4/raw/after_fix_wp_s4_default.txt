@@ -1,0 +1,13 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
+     Running tests\wp_s4_invariants.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_s4_invariants-86b0c942dd4ea3d8.exe)
+
+running 6 tests
+test degraded_success_skips_magnitude_bound_but_keeps_sign ... ok
+test legit_vertical_edge_fillet_not_rejected ... ok
+test chained_fillet_different_radii_ok ... ok
+test invariant_does_not_kill_concave_fillet ... ok
+test chamfer_volume_change_sign_is_correct ... ok
+test R40_fillet_is_error_not_silent_shrink ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+

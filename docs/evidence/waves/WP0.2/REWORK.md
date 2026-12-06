@@ -478,3 +478,126 @@ python tools/gate_s/run.py --fast --json docs/evidence/gate_s/report_w2_fast.jso
 - 新增：`tools/gate_s/cases/wp03_schema.json`、`case_change_records/{0003,0004,0005}-…json`、`docs/evidence/gate_s/report_w2_fast.json`
 - **tag `gate-s/baseline-v2` 未重指**（仍 `65bda45`，parent `615782c`）；以上均为 v2 之后的 case_change_record 批（0003/0004/0005 均声明）。
 - 未改：`crates/**`、`apps/**`、既有测试、`docs/evidence/deep_test/matrix.json`、`gates.sh`（Lead 改）。
+
+---
+
+## 13. Gate-S 构建口径改造（WP-K5 默认化）+ 重冻结 v3（2026-12-06）
+
+> 触发：WP-K5（OCCT 作为产品默认，register M18，契约 v3.4 D14 反转）合并 `0c4c9f2`；Lead D-031/D-032 + 2026-12-06 派单。旧 v1/v2 报告与 tag `gate-s/baseline-v2` 全部保留未覆盖。
+
+### 13.1 构建语义（v3 的核心变化）
+
+WP-K5 后 `crates/aether-app/Cargo.toml: [features] default = ["occt"]`，因此 v2 的 “default vs occt” 两构建实际是同一个 OCCT 内核（v2 的 default 列作废）。v3 的两个真实构建：
+
+| build | 含义 | 构建命令 | 二进制 |
+|---|---|---|---|
+| `analytic` | 纯 Rust 解析内核（= WP-K5 前产品默认） | `CARGO_TARGET_DIR=G:/newcad/target/analytic cargo build -j 1 -p aether-app --no-default-features` | `target/analytic/debug/aether-app.exe` |
+| `default` | **产品默认 = OCCT** | `cargo build -j 1 -p aether-app` | `target/debug/aether-app.exe` |
+| `occt` | `default` 的遗留别名（同二进制/同 sha） | 同 default | `target/debug/aether-app.exe` |
+| `both` | 解析 vs OCCT 对照（analytic + default） | 两者 | 两者 |
+
+- 改动：`driver.py`（`DEFAULT_BINARIES` 三路映射 + `BUILD_HINTS`/`BUILD_SEMANTICS`）、`run.py`（build family 归一、`both`→[analytic,default]、`--binary-analytic`、`counts_by_build`/`build_semantics` 报告字段、三种 build 独立端口偏移、schema_version=3）、`proven_red.py`（analytic 用 `--no-default-features`）。`gates.sh` 未改（Lead 自己改，D-032）。
+- 127 条既有 case 的 `build` 字段重映射（123 `default→analytic`、4 `default→both`）；M18 两条保留 `default`；case id 保持历史后缀（v2→v3 可按 id 对照），`build` 字段为准。记录：`case_change_records/0006-k5-build-semantics.json`。
+- 语料 170→180：并入 WP-K5 的 10 条草案（M18 默认 MANIFOLD + M17 六通道 + 2 条 OCCT-owned 诚实拒绝）。记录：`case_change_records/0007-wp-k5-case-drafts-merged.json`。
+- 断言类型 35→36（含 WP0.3 的 `bundle_schema_matches_file`）；容差表与 v2 完全一致，未放宽。
+
+### 13.2 v3 报告（两个真实构建）
+
+构建：`tested_source_commit=7da123e`（`7da123e feat(tnp): persistent topology ids ... WP-I1`）；二进制 `analytic=c70a2aa1408281e6…`（8.6 MB，无 OCCT）、`default=occt=0337248e5ff0fd37…`（29.3 MB，OCCT）；`stable_during_run=true`（两构建）。
+
+| 报告 | results | pass | refused | lie | unknown | S-lie | required-rejection | fixed_ratio | **fixed_ratio_strict** | resolved_ratio | elapsed |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `report_baseline_v3.json`（fast） | 157 | 110 | 7 | 29 | 11 | **9** | 30 | 0.700637 | **0.509554**（80/157） | 0.745223 | 101.45 s |
+| `report_full_v3.json`（full） | 184 | 125 | 9 | 38 | 12 | **9** | 31 | 0.679348 | **0.510870**（94/184） | 0.728261 | 533.21 s |
+
+构建分布（fast / full）：
+
+| build | fast（total/pass/refused/lie/unknown） | full |
+|---|---|---|
+| `analytic`（解析） | 106 / 65 / 3 / **27** / 11 | 127 / 75 / 4 / **36** / 12 |
+| `default`（产品默认=OCCT，M18 两条） | 6 / 6 / 0 / **0** / 0 | 6 / 6 / 0 / **0** / 0 |
+| `occt`（OCCT 产品构建） | 45 / 39 / 4 / **2** / 0 | 51 / 44 / 5 / **2** / 0 |
+
+- **解析 vs OCCT 的 lie 分布**：fast 29 条 LIE 中 27 条在 analytic、2 条在 occt、0 条在 default；full 38 条中 36 条 analytic、2 条 occt。**OCCT 产品构建在 fast 档 S 类 LIE=0**，9 条 S 类 LIE 全部来自解析内核（诚实报告，硬门仍 FAILED，exit=1）。
+- 关键翻转：`C-AUDIT-M18-default-build`（v2 LIE）在 v3 产品默认构建 **PASS**（默认构建现在导出 MANIFOLD）；`both` 的 4 条（E1/S1/S2/S3）在 analytic 与 default 上 **全部 PASS**；WP-K5 10/10 PASS（M18 + 六通道 + 2 条诚实拒绝）。
+- 解析 vs OCCT 差异样例：analytic 的 S 类 LIE 为 `C-SILENT-huge_dim/fillet_too_big/comments_only`（仍 200 静默成功）、`C-AUDIT-S01-r20`（R20 圆角 200）、`C-AUDIT-S16-fillet-truncate`（degraded 未标记）、`B-C-fillet-default`/`C-LEAD-1`（faceted 表示不诚实）等；OCCT 侧 2 条 LIE 均为 `A-S4/A-S4b` 体积与 40M 采样 Monte-Carlo oracle 的偏差（S4: 32695.02 vs 32825.93 = −0.40%；S4b: 33182.83 vs 33175.27 = +0.023% > 1e-4 容差）——是 kernel/oracle 偏差，不是新静默失败，**需 Lead 决定下轮是核 oracle 还是核 OCCT 体积**（未擅改容差/期望值）。
+
+### 13.3 与 v2 的关系 / 遗留
+
+- v2 fast 60 LIE 中大量条目在 v3 变为 PASS（WP-S1/S5/S3/S6/S10/K1/WP0.3/WP-S2 等产品修复 + 3 条 oracle 更新 0003）；v3 新增 analytic 列的 27 条 LIE 是**解析内核**的真实缺陷（v2 的 default 列测的是 OCCT，从未真正测过解析内核，所以不能直接说“变差”）。
+- 仍遗留（v2 复审已列，未在本轮擅改）：`C-AUDIT-A09-decompile` 在 analytic 上 unknown（WP-S10 改了 decompile MCP 结果形状，case 的 `source_from_mcp.field="dsl"` 需更新，属下一轮 case_change_record）；`A-S5/A-S8b` 等 REFUSED 是 WP-S6/S2 的诚实拒绝。
+- 局限：v3 二进制由 `7da123e` 构建；full 运行期间 master 前进到 `79b76c8`（含产品代码），未进二进制（报告 `tested_source_commit=7da123e` / `repo_head_at_run=7da123e` / `product_sources_dirty_at_start=false` 已如实记录）。若要按最新 master 结算需重建重跑。
+
+### 13.4 冻结 v3
+
+- tag **`gate-s/baseline-v3`** → commit `1fd0ba9243c443b9b5397a233db1d5d0a189155f`，tree `0d9e28abfc90746ec4166b78c367b52996f8676a`，`tools/gate_s` subtree `e829c9cc7feaed33001c59d431e70cddaad39001`，parent `79b76c8a7c0f6917f533080296e1dd36e3e7efad`（轻量 tag，不在 master 上；Lead 提交工作区）。
+- 冻结内容：`tools/gate_s/**`（含 `cases/wp_k5_channels.json`）+ `FREEZE_v3.md` + `case_change_records/**`；无 `__pycache__`。工作区与 tag 的 `tools/gate_s` 逐文件一致（`wp_k5_channels.json` 为未跟踪新文件，blob `1cae7e70…` 与 tag 一致）。
+- v1（`report_baseline.json`/`report_full.json`）、v2（`*_v2.json` + tag `gate-s/baseline-v2`）、W2（`report_w2_fast.json`）均保留未覆盖；用途见 `FREEZE_v3.md` §7。
+
+### 13.5 本轮文件变更（相对 HEAD `79b76c8`，未提交）
+
+- 修改：`tools/gate_s/{driver.py,run.py,proven_red.py,gen_cases.py,README.md}`、`tools/gate_s/cases/{a_matrix.json,b_delivery.json,c_honesty.json,wp03_schema.json}`、`docs/evidence/gate_s/coverage.json`
+- 新增：`tools/gate_s/cases/wp_k5_channels.json`、`docs/evidence/gate_s/{FREEZE_v3.md,report_baseline_v3.json,report_full_v3.json}`、`case_change_records/{0006-k5-build-semantics.json,0007-wp-k5-case-drafts-merged.json}`
+- 未改：`crates/**`、`apps/**`、既有测试、`docs/evidence/deep_test/matrix.json`、`tools/lead_gate/gates.sh`（Lead 改）；未 commit master。
+
+---
+
+## 14. post-v3 收尾批（S4 oracle / A09 语义 / 解析 S-lie 规划，2026-12-06）
+
+> Lead 复审后指令：① A-S4/A-S4b 两条 OCCT LIE 是 oracle 问题（先算 MC 标准误，可解析则换闭式解，否则按噪声上限设容差）；② A09 按 WP-S10 的 unsupported 语义更新；③ 更新 coverage + 重跑 v3 fast；④ 给解析内核 9 条 S-lie 的缺陷→未来 WP 映射。tag `gate-s/baseline-v3` 保持 `1fd0ba92…` **不重指**（本批写入 FREEZE_v3.md §10 + records 0008/0009）。
+
+### 14.1 A-S4 / A-S4b：MC 标准误 + 闭式解 oracle（record 0008）
+
+- **MC 标准误**（`injection()`，N=40,000,000，bbox=135×175×31=732,375 mm³；`p=V/bbox`，`rel_sigma=sqrt(p(1-p)/N)`）：
+  - S4：p=0.0448212 → rel_sigma=**3.2716e-5**（abs 1.074 mm³，1σ）；
+  - S4b：p=0.0452982 → rel_sigma=**3.2881e-5**（abs 1.091 mm³，1σ）。
+  - 旧 oracle 偏差：S4 −130.91 mm³ = **−121.9σ**；S4b +7.56 mm³ = **+6.9σ** → 不是采样噪声。根因同 0003：`injection():209` 用 pre-WP-S5 的 `k=tan/√2` 约定；且 S4b 在 draft=0 时仍偏 7.56（matrix 用的是更老几何版本）。
+- **闭式解**（`gen_cases._s4_closed_form`，几何完全可解析）：drafted outer prism − clipped drafted cavity + ribs/bosses/hook − windows/pilots；与两个构建实测一致到 **1e-10 相对**：
+  - S4 = **32,695.016330327486**（实测 32,695.016330327424）；
+  - S4b = **33,182.831233416975**（实测 33,182.83123341705）。
+- **容差未改**（仍 1e-4）：旧值本身错 0.40%（> 容差 40 倍、122σ），换闭式解是**加强** oracle，不是放宽标准。
+
+### 14.2 A09-decompile：按 WP-S10 的 unsupported 语义（record 0009）
+
+- 产品实测（analytic）：MCP `aether_decompile_step_to_dsl` 返回 `supported:false / status:"unsupported" / reason:"parameter hole_diam_1 would be declared 2 times ..." / hint`（WP-S10 的诚实拒绝）。
+- case 更新：步骤去掉 `source_from_mcp(field="dsl")`，改为 `[evaluate, mcp]` + `mcp_supported{expect:true}`；产品显式拒绝 → **REFUSED**（A 类），不再是 unknown/LIE。
+
+### 14.3 v3 fast 重跑结果（`report_baseline_v3.json`，`tested_source_commit=df80327`，bins analytic `2bf3cdd3…` / default=occt `643ee412…`，stable=true）
+
+| 指标 | v3 冻结时点 | **本批重跑** |
+|---|---|---|
+| results | 157 | 157 |
+| pass / refused / lie / unknown | 110 / 7 / 29 / 11 | **114 / 8 / 25 / 10** |
+| S-class LIE | 9 | **9** |
+| required-rejection | 30 | **30** |
+| fixed_ratio | 0.700637 | **0.726115** |
+| fixed_ratio_strict | 0.509554 | **0.535032**（84/157） |
+| resolved_ratio | 0.745223 | **0.77707** |
+| lie by build | analytic 27 / default 0 / occt 2 | **analytic 25 / default 0 / occt 0** |
+| elapsed | 101.45 s | 108.88 s |
+
+- 变化仅：A-S4/A-S4b 四条 LIE→PASS；A09 unknown→REFUSED（refused 7→8，unknown 11→10）。OCCT 构建 fast 档 **lie=0**。
+- `coverage.json` 重生成：180 用例（A66/B28/C74/WP0.3 2/WP-K5 10）、36 断言类型全引用、fast 可执行覆盖 62/63。
+- `report_full_v3.json` **未重跑**（保持 v3 冻结时点 full 值 125/9/38/12）；如需 full 新口径需另跑。
+
+### 14.4 解析内核 9 条 S-lie → 未来 WP 映射（供 W5 规划）
+
+| # | S-lie case（build=analytic） | 失败断言 | register | 缺陷 | 未来 WP |
+|---|---|---|---|---|---|
+| 1 | `B-C-fillet-default` | volume_expect, representation | S05,S06 | 解析内核圆角折面 STEP 未标 degraded（默认/解析构建表示不诚实） | **WP-S2**（表示诚实 S05/S06，跟进解析侧） |
+| 2 | `C-SILENT-huge_dim` | must_fail（200 成功） | S15 | 1e6 mm 超大尺寸被接受 | **WP-S7**（S15 非法几何/退化拒绝） |
+| 3 | `C-SILENT-fillet_too_big` | must_fail（200 成功） | S01,S09 | 10 mm 立方体 R20 圆角静默成功 | **WP-S4**（R40/R20 必须 Err） |
+| 4 | `C-SILENT-comments_only` | must_fail（200 成功） | S02 | 空程序（仅注释）返回成功 | **WP-S7**（S02 空件必须拒绝） |
+| 5 | `C-SILENT-unused_solid_dropped` | volume_expect, degraded | S11 | 两个 `let` 只保留最后一个、无 degraded | **WP-S11**（多体语义；导出侧已修，求值器保留待补） |
+| 6 | `C-LEAD-1-fillet-default-step` | volume_expect, representation | S05,S06 | 解析构建 fillet STEP 折面未告知 | **WP-S2** |
+| 7 | `C-AUDIT-S01-r20` | must_fail（200 成功） | S01,S09 | R20 圆角 200 + 体积 118.54（−88%） | **WP-S4** |
+| 8 | `C-AUDIT-S11-two-let` | volume_expect | S11 | 两个 `let` 体积应 9000，实得 8000 | **WP-S11** |
+| 9 | `C-AUDIT-S16-fillet-truncate` | degraded | S16 | `touched_edges.truncate(12)` 静默丢边 | **WP-S2**（S16 截断→Err/degraded） |
+
+补充（unknown 类，供规划参考）：`C-AUDIT-A08-step-import`/`B-G-import`/`C-AUDIT-M21-nist` → **WP-D5**（STEP 导入/第三方基准）；`B-F-min-distance` → **WP-D3**（实体最小距离）；`B-H-inertia` → **WP-D1**（惯量入口；解析后端返回 None 属预期）；`B-H-bom`/`C-AUDIT-M01-mate` → **WP-D2**（BOM/装配）；`C-AUDIT-M10-design-table` → **WP-I10**；`C-AUDIT-M12-surface` → **WP-K7**（曲面图元）；`C-AUDIT-M23-linux` → **WP-I4**。
+
+### 14.5 本批文件（未提交）
+
+- 修改：`tools/gate_s/gen_cases.py`（`_s4_closed_form` + A09 case）、`tools/gate_s/cases/{a_matrix.json,c_honesty.json}`、`docs/evidence/gate_s/{report_baseline_v3.json,coverage.json,FREEZE_v3.md}`
+- 新增：`docs/evidence/gate_s/case_change_records/{0008-s4-closed-form-oracle.json,0009-a09-decompile-unsupported-semantics.json}`
+- tag `gate-s/baseline-v3` 未重指；`report_full_v3.json` 未重跑；未改产品代码/测试，未 commit master。

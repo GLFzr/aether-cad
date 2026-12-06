@@ -1,0 +1,480 @@
+warning: constant `BOX_SOURCE` is never used
+  --> crates\aether-app\tests\wp_k5_default_occt.rs:44:7
+   |
+44 | const BOX_SOURCE: &str = r#"
+   |       ^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `call_tool` is never used
+  --> crates\aether-app\tests\wp_k5_default_occt.rs:60:4
+   |
+60 | fn call_tool(backend: &LiveAppBackend, tool: &str, arguments: Value) -> Value {
+   |    ^^^^^^^^^
+
+warning: function `assert_supported` is never used
+  --> crates\aether-app\tests\wp_k5_default_occt.rs:81:4
+   |
+81 | fn assert_supported(result: &Value, tool: &str) {
+   |    ^^^^^^^^^^^^^^^^
+
+warning: `aether-app` (test "wp_k5_default_occt") generated 3 warnings
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.26s
+     Running unittests src\lib.rs (target/analytic\debug\deps\aether_app-119a826500202cf2.exe)
+chassis::watertight_regression::non_watertight_part_is_reported_as_error_not_warning: test
+chassis::watertight_regression::rear_upright_lh_boolean_chain_stays_watertight: test
+pose_export::tests::exported_step_transform_carries_solved_pose_not_raw_placement: test
+pose_export::tests::pose_euler_roundtrip_matches_step_writer_convention: test
+pose_export::tests::pose_export_rejects_mismatched_instance_lists: test
+server::tests::test_anchor_channel_delete_removes_one_and_404s_when_absent: test
+server::tests::test_anchor_channel_duplicate_id_returns_409_and_never_overwrites: test
+server::tests::test_anchor_channel_post_get_round_trip_feeds_the_mcp_tool: test
+server::tests::test_anchor_channel_rejects_malformed_bodies_with_400_and_appends_nothing: test
+server::tests::test_api_scan_rejects_requests_it_cannot_honour: test
+server::tests::test_api_scan_returns_per_configuration_summaries: test
+server::tests::test_evaluate_include_mesh_false_strips_mesh_payload_but_keeps_metadata: test
+server::tests::test_fragmented_large_content_length_body_not_truncated: test
+server::tests::test_invalid_json_returns_400_and_cors_restricts_origins: test
+server::tests::test_snapshot_binary_endpoint_rejects_invalid_and_out_of_range_indices: test
+sha256::tests::hex_is_64_lowercase_chars_and_length_sensitive: test
+sha256::tests::matches_nist_test_vectors: test
+sha256::tests::message_length_boundaries_are_handled: test
+ui::tests::api_paths_are_never_swallowed_by_the_ui_handler: test
+ui::tests::embedded_asset_fingerprints_match_the_compiled_bytes: test
+ui::tests::head_returns_the_same_bytes_as_get_so_content_length_is_honest: test
+ui::tests::index_aliases_serve_the_entry_document: test
+ui::tests::integrity_check_rejects_a_same_length_corruption: test
+ui::tests::query_string_does_not_break_asset_lookup: test
+ui::tests::real_bundle_is_embedded_and_served_at_root: test
+
+25 tests, 0 benchmarks
+     Running unittests src\main.rs (target/analytic\debug\deps\aether_app-a8782d8274c09cd0.exe)
+tests::non_watertight_build_fails_for_all_82_parts: test
+
+1 test, 0 benchmarks
+     Running tests\capability_boundary_eval.rs (target/analytic\debug\deps\capability_boundary_eval-609d3b613b1c93bf.exe)
+run_capability_and_boundary_evaluation: test
+
+1 test, 0 benchmarks
+     Running tests\catia_volume_regression.rs (target/analytic\debug\deps\catia_volume_regression-148be694eebcb6ce.exe)
+catia_volume_baseline_gate: test
+fixture_totals_and_derived_gates_are_self_consistent: test
+
+2 tests, 0 benchmarks
+     Running tests\chassis_boundary_eval.rs (target/analytic\debug\deps\chassis_boundary_eval-d5576871bba52366.exe)
+run_chassis_and_suspension_boundary_evaluation: test
+
+1 test, 0 benchmarks
+     Running tests\export_roundtrip_gate.rs (target/analytic\debug\deps\export_roundtrip_gate-53ef342039fced16.exe)
+0 tests, 0 benchmarks
+     Running tests\golden_cad_benchmarks.rs (target/analytic\debug\deps\golden_cad_benchmarks-e14cc54f4145ce62.exe)
+gold_01_aerospace_hydraulic_servo_valve_pipeline: test
+gold_02_class_a_gsd_g3_drone_wing_blending: test
+gold_03_zero_tnp_extreme_topology_survival: test
+gold_04_ai_spatial_mistake_and_self_healing_loop: test
+gold_05_headless_4view_vlm_sheet: test
+gold_06_bidirectional_ast_and_incremental_dag: test
+gold_07_spatial_anchor_selector_synthesis: test
+gold_08_step_dumb_solid_aag_decompile_and_recompile: test
+gold_09_kinematics_clash_and_dfm_audit: test
+gold_10_3d_git_volumetric_diff_and_zero_copy_binary_ipc: test
+gold_11_live_http_ipc_and_exact_step_export: test
+
+11 tests, 0 benchmarks
+     Running tests\industrial_stp_export_verification.rs (target/analytic\debug\deps\industrial_stp_export_verification-b3d668670903b99a.exe)
+test_export_iso10303_step_ap242_with_exact_analytical_surfaces_and_pmi: test
+test_export_sheetmetal_flat_pattern_laser_dxf_and_iges_128: test
+
+2 tests, 0 benchmarks
+     Running tests\occt_capability_eval.rs (target/analytic\debug\deps\occt_capability_eval-22817ff67a04cd85.exe)
+0 tests, 0 benchmarks
+     Running tests\occt_mcp_smoke.rs (target/analytic\debug\deps\occt_mcp_smoke-8c4c574b9d548827.exe)
+0 tests, 0 benchmarks
+     Running tests\phase6_app_wiring_eval.rs (target/analytic\debug\deps\phase6_app_wiring_eval-69ce4efdc3eadb3d.exe)
+chassis_sill_hole_count_and_radius_drive_exact_geometry: test
+chassis_spec_wheelbase_and_tracks_drive_wheel_end_placements: test
+exported_step_transform_proves_solver_pose_not_placement_seed: test
+fan_tip_clearance_sweep_is_positive_by_default_and_detects_oversized_blade: test
+front_jounce_clearance_sweep_is_non_vacuous_with_negative_control: test
+jounce_sweep_with_real_damper_body_obstacle_is_the_binding_clearance: test
+porsche_spec_threads_wheelbase_track_and_ride_height: test
+turbofan_spec_threads_fan_diameter_and_blade_count: test
+
+8 tests, 0 benchmarks
+     Running tests\spec_parameterization_eval.rs (target/analytic\debug\deps\spec_parameterization_eval-7ca165118cb70a0d.exe)
+chassis_sill_sweeps_stay_watertight_with_monotone_volume: test
+chassis_spec_validation_rejects_invalid_and_accepts_boundary_values: test
+chassis_tower_and_crash_box_sweeps_stay_watertight_with_monotone_volume: test
+default_specs_derive_historical_constants_exactly: test
+default_specs_reproduce_the_recorded_baseline_assemblies: test
+porsche_spec_validation_rejects_invalid_and_accepts_boundary_values: test
+porsche_wheel_end_sweeps_stay_watertight_with_monotone_volume: test
+turbofan_module_sweeps_stay_watertight_with_monotone_volume: test
+turbofan_spec_validation_rejects_invalid_and_accepts_boundary_values: test
+
+9 tests, 0 benchmarks
+     Running tests\wp_d1_mass_properties.rs (target/analytic\debug\deps\wp_d1_mass_properties-987d53d2d6e7132f.exe)
+analytic_backend_inertia_is_none_with_reason: test
+box_100x80x50_density7850_mass_3p14kg: test
+default_material_density_is_disclosed_as_an_assumption: test
+density_argument_and_null_reset_are_honoured: test
+
+4 tests, 0 benchmarks
+     Running tests\wp_i5_offline_ui.rs (target/analytic\debug\deps\wp_i5_offline_ui-0a4ee42fd9da9f02.exe)
+asset_integrity_check_goes_red_on_a_corrupted_byte: test
+committed_dist_assets_match_the_build_time_fingerprints: test
+committed_prebuilt_integrity_manifest_binds_the_embedded_bundle: test
+integrity_manifest_check_goes_red_on_tampered_entries: test
+packaged_app_runs_offline: test
+packaged_ui_has_no_external_cdn_dependency: test
+ui_handler_stays_out_of_the_api_namespace: test
+ui_is_served_from_embedded_bytes_only: test
+
+8 tests, 0 benchmarks
+     Running tests\wp_k5_baseline_ledger.rs (target/analytic\debug\deps\wp_k5_baseline_ledger-53a23428dc1b3c4f.exe)
+baseline_changes_ledger_complete: test
+
+1 test, 0 benchmarks
+     Running tests\wp_k5_default_occt.rs (target/analytic\debug\deps\wp_k5_default_occt-a5f15bd960115886.exe)
+default_build_manifold_step_for_fillet: test
+
+1 test, 0 benchmarks
+     Running tests\wp_s1_status_honesty.rs (target/analytic\debug\deps\wp_s1_status_honesty-989a30debfc50ec4.exe)
+evaluate_failure_is_not_200: test
+export_igs_empty_payload_is_error: test
+stale_snapshot_not_exportable: test
+
+3 tests, 0 benchmarks
+     Running tests\wp_s7_degenerate_rejection.rs (target/analytic\debug\deps\wp_s7_degenerate_rejection-217ba6a7fa462144.exe)
+degenerate_and_negative_geometry_is_rejected: test
+empty_solid_never_exports: test
+zero_gap_intersect_exports_nothing: test
+
+3 tests, 0 benchmarks
+     Running unittests src\lib.rs (target/analytic\debug\deps\aether_kernel-54f997ea74b92d8e.exe)
+brep::tests::test_diagnose_open_edges_matches_manifold_counters: test
+brep::tests::test_exact_kernel_and_step_volume_consistency: test
+brep::tests::test_knuckle_carrier_union_and_shutline_split_are_watertight: test
+hlr_drafting::tests::test_export_section_cut_svg_slices_actual_non_rect_mesh_loops: test
+persistent_id::tests::binding_vertices_is_an_explicit_error: test
+persistent_id::tests::box_persistent_ids_survive_a_dimension_change: test
+persistent_id::tests::full_circle_edge_is_classified_as_closed_circle: test
+persistent_id::tests::persistent_ids_are_unique_within_one_solid: test
+persistent_id::tests::polygonal_cylinder_edges_are_classified_as_lines: test
+step_io::wp03_ap242_schema::analytic_export_is_ap242_and_roundtrips_through_the_kernel: test
+
+10 tests, 0 benchmarks
+     Running tests\analytic_shell.rs (target/analytic\debug\deps\analytic_shell-e6d2da94e9d64e9a.exe)
+analytic_shell_of_conical_frustum_has_constant_wall: test
+analytic_shell_of_hollow_tube_has_constant_wall: test
+analytic_shell_of_sphere_is_exactly_offset: test
+
+3 tests, 0 benchmarks
+     Running tests\auto_kernel.rs (target/analytic\debug\deps\auto_kernel-3a792053ec28db01.exe)
+0 tests, 0 benchmarks
+     Running tests\boolean_determinism.rs (target/analytic\debug\deps\boolean_determinism-a339923539106463.exe)
+builds_in_fresh_processes_are_identical: test
+repeated_builds_in_one_process_are_identical: test
+
+2 tests, 0 benchmarks
+     Running tests\brep_ssi_suite.rs (target/analytic\debug\deps\brep_ssi_suite-127b733157ac46e5.exe)
+test_analytical_hlr_projection: test
+test_boolean_subtract_and_ghost_volume: test
+test_class_a_rolling_ball_fillet_and_zebra_continuity: test
+test_class_a_surfacing_and_exact_nurbs_step_assembly: test
+test_exact_boolean_step_ap242_cylinder_preservation_and_features: test
+test_exact_brep_euler_poincare_and_three_curve_consistency: test
+test_fillet_binary_search_self_healing: test
+test_gsd_sheet_wheel_arch_trim_hole_and_exact_thicken_step: test
+test_mechanical_involute_gear_helix_bolt_airfoil_tube_and_sector_revolve: test
+test_orthogonal_and_oblique_cylinder_ssi_4d_saddle_curve: test
+test_rigid_transform_planar_annular_exact_boolean_and_ybc_spring_upgrades: test
+test_thickened_sheet_ruled_side_wall_pcurves_are_parameter_consistent: test
+test_zero_tnp_under_topology_mutation: test
+
+13 tests, 0 benchmarks
+     Running tests\exact_boolean_multiaxis.rs (target/analytic\debug\deps\exact_boolean_multiaxis-75cf8f2bf1219202.exe)
+boolean_disjoint_shells_split_passes_euler_gate: test
+boolean_forged_link_all_steps_exact_and_manifold: test
+boolean_knuckle_union_and_tilted_boss_watertight_exact: test
+boolean_multi_band_rim_with_spoke_window_exact: test
+boolean_rack_clamp_and_reservoir_canister_coaxial_conical_exact: test
+boolean_t13b_fallback_gate_clears_exact_brep_with_reason: test
+plane_cone_section_is_exact_ellipse_with_zero_residual: test
+plane_cone_symmetry_both_argument_orders_agree: test
+plane_sphere_section_is_exact_circle: test
+plane_torus_section_is_bspline_with_stated_residual: test
+seed_discovery_finds_cross_bore_the_hardcoded_grid_misses: test
+seed_discovery_is_domain_aware_for_oblique_cylinders: test
+
+12 tests, 0 benchmarks
+     Running tests\sdf_surface_nets.rs (target/analytic\debug\deps\sdf_surface_nets-b840df27ae5ca9ae.exe)
+analytic_sdf_matches_mesh_sdf: test
+bvh_matches_brute_force: test
+surface_nets_beats_voxel_legacy: test
+surface_nets_enclosed_volume_is_positive_and_accurate: test
+surface_nets_mesh_is_closed_two_manifold: test
+surface_nets_normals_are_not_axis_aligned: test
+surface_nets_resolution_24_builds_in_reasonable_time: test
+surface_nets_sphere_envelope_fit: test
+surface_nets_vertex_attributes_are_geometric: test
+
+9 tests, 0 benchmarks
+     Running tests\shell_export_honesty.rs (target/analytic\debug\deps\shell_export_honesty-4cb8618e7e202396.exe)
+shelled_solid_declares_no_parent_analytic_brep: test
+shelled_solid_exports_its_own_geometry_not_the_parent_block: test
+un_shelled_analytic_parts_still_export_real_analytic_brep: test
+
+3 tests, 0 benchmarks
+     Running tests\step_ap242_roundtrip.rs (target/analytic\debug\deps\step_ap242_roundtrip-f90bd4bdb09546fc.exe)
+test_ap242_seam_curve_pcurve_roundtrip_strict_three_curve: test
+test_external_ap214_dollar_default_placement_and_comments_parsing: test
+test_faceted_brep_honest_export_and_roundtrip_on_fallback_solid: test
+test_iges_80_columns_and_3mf_stl_export: test
+test_step_ap242_export_and_lossless_parser_roundtrip: test
+
+5 tests, 0 benchmarks
+     Running tests\wp_i1_persistent_id.rs (target/analytic\debug\deps\wp_i1_persistent_id-ba6e74be30297cf9.exe)
+hole_count_change_reports_lost_not_misbound: test
+nonproportional_resize_is_rejected_not_misbound: test
+ordinal_ids_are_not_parameter_stable_where_tnp_is_needed: test
+persistent_ids_survive_param_change: test
+rank_swap_is_unverified_not_misbound: test
+selector_rebinds_across_ordinal_renumbering: test
+selector_rebinds_after_rebuild: test
+
+7 tests, 0 benchmarks
+     Running tests\wp_k1_selector.rs (target/analytic\debug\deps\wp_k1_selector-4553e6b55d25f355.exe)
+degenerate_edge_still_errs: test
+normal_parallel_degenerate_normal_errs: test
+
+2 tests, 0 benchmarks
+     Running tests\wp_k2_selector.rs (target/analytic\debug\deps\wp_k2_selector-5b63e7b2a6a2f9cf.exe)
+axis_extreme_extreme_set_selects_only_extreme_elements: test
+axis_extreme_rejects_degenerate_axis: test
+axis_max_on_a_bored_plate_selects_the_tied_bore_rim: test
+convex_sphere_selection_is_the_local_fillet_window: test
+within_box_narrows_to_corner_face_and_edge: test
+within_sphere_rejects_degenerate_ball: test
+
+6 tests, 0 benchmarks
+     Running tests\wp_k3_diagnostics.rs (target/analytic\debug\deps\wp_k3_diagnostics-dededa44e49d3fec.exe)
+0 tests, 0 benchmarks
+     Running tests\wp_k3_lifecycle_budget.rs (target/analytic\debug\deps\wp_k3_lifecycle_budget-27760cff26c6d1a1.exe)
+0 tests, 0 benchmarks
+     Running tests\wp_k5_degradation_wiring.rs (target/analytic\debug\deps\wp_k5_degradation_wiring-2d9824b71d22d6d5.exe)
+analytic_exact_body_snapshot_declares_analytic_exact_honesty: test
+analytic_fillet_snapshot_is_degraded_faceted_with_measured_reason: test
+analytic_self_healed_fillet_snapshot_keeps_the_warning: test
+
+3 tests, 0 benchmarks
+     Running tests\wp_k6_transforms_auto.rs (target/analytic\debug\deps\wp_k6_transforms_auto-d9f97e1b723ba254.exe)
+0 tests, 0 benchmarks
+     Running tests\wp_s11_multi_body_shells.rs (target/analytic\debug\deps\wp_s11_multi_body_shells-59e63e75d0c1cf7a.exe)
+disjoint_union_of_2_has_2_shells: test
+shell_count_equals_solid_count: test
+
+2 tests, 0 benchmarks
+     Running tests\wp_s12_step_metadata.rs (target/analytic\debug\deps\wp_s12_step_metadata-abc3ab44d80c93ad.exe)
+analytic_writer_without_retitle_still_names_the_export_after_the_feature: test
+retitle_carries_part_name_into_an_opencascade_style_header: test
+retitle_escapes_part_names_and_encodes_non_ascii: test
+retitle_refuses_payloads_it_cannot_name: test
+step_product_name_is_part_name: test
+
+5 tests, 0 benchmarks
+     Running tests\wp_s2_honest_failures.rs (target/analytic\debug\deps\wp_s2_honest_failures-3193c3a435ab6a76.exe)
+concave_fillet_noop_is_error: test
+edge_truncation_is_error_or_complete: test
+faceted_export_file_declares_degraded: test
+
+3 tests, 0 benchmarks
+     Running tests\wp_s2_representation_honesty.rs (target/analytic\debug\deps\wp_s2_representation_honesty-22780351a3908957.exe)
+faceted_step_marks_degraded: test
+fillet_fallback_reports_actual_radius: test
+
+2 tests, 0 benchmarks
+     Running tests\wp_s3_convexity.rs (target/analytic\debug\deps\wp_s3_convexity-04d39cdd98dae999.exe)
+box_with_hole_convex_edge_count_matches_analytic: test
+
+1 test, 0 benchmarks
+     Running tests\wp_s5_draft_angle.rs (target/analytic\debug\deps\wp_s5_draft_angle-e909c276d4b66805.exe)
+draft_1p5_measured_1p5: test
+draft_2_measured_2: test
+draft_zero_keeps_the_straight_prism: test
+
+3 tests, 0 benchmarks
+     Running tests\wp_s6_param_validation.rs (target/analytic\debug\deps\wp_s6_param_validation-8f373dba606722e4.exe)
+chamfer_safe_d_silent_shrink_is_error: test
+kernel_primitive_negative_or_zero_extent_is_error: test
+negative_cylinder_height_is_error: test
+
+3 tests, 0 benchmarks
+     Running tests\wp_s7_degenerate_rejection.rs (target/analytic\debug\deps\wp_s7_degenerate_rejection-aae631ff100f6eed.exe)
+boolean_intersect_disjoint_is_error: test
+boolean_intersect_zero_gap_is_error: test
+boolean_subtract_consuming_the_base_is_error: test
+boolean_union_of_overlapping_bodies_still_succeeds: test
+coincident_non_adjacent_vertices_are_rejected: test
+construction_rejects_non_positive_dimensions: test
+degenerate_edge_is_rejected_with_location: test
+self_intersecting_profile_is_rejected: test
+step_writer_refuses_degenerate_bodies: test
+
+9 tests, 0 benchmarks
+     Running tests\wp_s8_delivery_consistency.rs (target/analytic\debug\deps\wp_s8_delivery_consistency-81ffc51ac36335ad.exe)
+face_surface_kinds_match_geometry: test
+facet_tolerance_is_reported: test
+step_roundtrip_rel_error_below_1e6: test
+volume_triangulates_consistently: test
+
+4 tests, 0 benchmarks
+     Running unittests src\lib.rs (target/analytic\debug\deps\aether_lang-2e96ae44dcb10310.exe)
+evaluator::tests::test_solid_reference_is_not_coerced_to_scalar: test
+evaluator::tests::test_solid_reference_participates_in_step_hash: test
+rewriter::tests::test_constrained_sketch_extrude_revolve_mirror_rib_hole_wizard: test
+rewriter::tests::test_cross_entity_subtract_uses_parent_solid: test
+rewriter::tests::test_cross_entity_union_of_two_named_solids: test
+rewriter::tests::test_incremental_dag_cache_hit_ratio: test
+rewriter::tests::test_parse_and_eval_aerospace_servo_valve: test
+rewriter::tests::test_sketch_dsl_circle_tangent_symmetric_and_dist_line: test
+rewriter::tests::test_three_level_bidirectional_ast_rewriter: test
+rewriter::tests::test_undefined_entity_still_errors: test
+rewriter::tests::test_upstream_parameter_change_invalidates_downstream_hashes: test
+
+11 tests, 0 benchmarks
+     Running tests\wp_d2_assembly_dsl.rs (target/analytic\debug\deps\wp_d2_assembly_dsl-da3737841866d195.exe)
+assembly_module_parses_part_and_mate_declarations: test
+mate_requires_two_parts_and_a_type: test
+part_accepts_positional_file_or_inline_source: test
+part_requires_exactly_one_of_solid_or_file: test
+plain_part_module_has_no_assembly_declarations: test
+unknown_mate_type_is_rejected_with_supported_list: test
+
+6 tests, 0 benchmarks
+     Running tests\wp_d2_single_part_guard.rs (target/analytic\debug\deps\wp_d2_single_part_guard-27de4c0611794764.exe)
+assembly_dsl_on_single_part_path_is_rejected: test
+assembly_dsl_with_overrides_is_rejected_too: test
+plain_single_part_model_still_evaluates_on_single_part_path: test
+
+3 tests, 0 benchmarks
+     Running tests\wp_i1_regression.rs (target/analytic\debug\deps\wp_i1_regression-128ec554ede3f89c.exe)
+parameter_perturbation_regression_over_the_deep_test_corpus: test
+
+1 test, 0 benchmarks
+     Running tests\wp_k2_local_selectors.rs (target/analytic\debug\deps\wp_k2_local_selectors-10c0a64322cfffb2.exe)
+faces_axis_extreme_returns_extreme_faces_only: test
+invalid_local_selector_arguments_are_errors: test
+local_selector_is_available_in_dsl: test
+within_box_narrows_to_corner_faces: test
+within_sphere_narrows_to_8_edges: test
+
+5 tests, 0 benchmarks
+     Running tests\wp_k6_transforms.rs (target/analytic\debug\deps\wp_k6_transforms-c1b957001e691b4f.exe)
+non_positive_or_non_finite_scale_is_error: test
+rotate_preserves_volume: test
+scale_sets_bbox: test
+transform_without_a_solid_is_error: test
+translate_positional_arguments_match_named_arguments: test
+translate_then_measure_is_exact: test
+unknown_rotation_axis_is_error: test
+
+7 tests, 0 benchmarks
+     Running tests\wp_k6_transforms_contract.rs (target/analytic\debug\deps\wp_k6_transforms_contract-e3a7a0dda6fd23b9.exe)
+non_finite_kernel_arguments_are_errors: test
+transform_steps_are_classified_as_transform: test
+
+2 tests, 0 benchmarks
+     Running tests\wp_s11_multi_body_export.rs (target/analytic\debug\deps\wp_s11_multi_body_export-773de593ff4ce305.exe)
+two_disjoint_lets_united_export_two_shells_end_to_end: test
+
+1 test, 0 benchmarks
+     Running tests\wp_s2_fake_features.rs (target/analytic\debug\deps\wp_s2_fake_features-d1d358a5bcaacef6.exe)
+fake_feature_is_rejected: test
+
+1 test, 0 benchmarks
+     Running tests\wp_s6_param_validation.rs (target/analytic\debug\deps\wp_s6_param_validation-6bcdcd0f8116d8dc.exe)
+duplicate_param_is_error: test
+linear_pattern_count_over_16_is_error: test
+negative_dimension_is_error: test
+non_ascii_ident_is_error: test
+param_bounds_enforced: test
+pattern_count_over_32_is_error: test
+thread_is_rejected_with_hint: test
+unknown_unit_is_error: test
+
+8 tests, 0 benchmarks
+     Running unittests src\lib.rs (target/analytic\debug\deps\aether_mcp-1330f729e0909a27.exe)
+catalog::tests::catalog_rows_are_unique_and_populated: test
+catalog::tests::generated_snippets_are_valid_aether_source: test
+catalog::tests::search_matches_real_rows_and_rejects_unknown_queries: test
+design_table::tests::csv_table_parses_headers_and_rows: test
+design_table::tests::empty_table_is_an_error: test
+design_table::tests::malformed_rows_are_kept_as_row_errors: test
+design_table::tests::range_expansion_is_deterministic_and_capped: test
+honesty::tests::generated_content_excludes_itself: test
+honesty::tests::mock_results_are_always_marked_degraded: test
+honesty::tests::tool_ok_marks_source_and_content: test
+honesty::tests::unsupported_shape_is_explicit: test
+section::tests::box_mid_section_is_exact: test
+section::tests::box_with_bore_section_has_hole: test
+section::tests::plane_missing_solid_errors_instead_of_faking: test
+server::tests::rollback_out_of_range_is_error: test
+server::tests::test_ai_mistake_noop_boolean_and_auto_heal: test
+server::tests::test_dispatch_17_real_tools_structure: test
+server::tests::test_former_stub_tools_are_unsupported_on_empty_workspace: test
+server::tests::test_former_stub_tools_compute_real_geometry_when_inputs_exist: test
+server::tests::test_loft_nurbs_continuity_and_curvature_are_real: test
+server::tests::test_mcp_tool_list_is_stable_and_structurally_valid: test
+server::tests::test_mock_derived_results_are_always_marked: test
+surfaces::tests::box_continuity_reports_real_right_angles: test
+surfaces::tests::curve_fit_interpolates_when_enough_control_points: test
+surfaces::tests::curve_fit_recovers_a_circle_with_small_residual: test
+surfaces::tests::loft_nurbs_patches_yield_real_seams_and_curvature: test
+surfaces::tests::nurbs_patch_roundtrip_expands_knots: test
+surfaces::tests::surface_fit_interpolates_coarse_grid: test
+tools::tests::bundle_reports_the_schema_its_step_bytes_declare: test
+tools::tests::fresh_workspace_stub_tools_are_unsupported_not_fabricated: test
+tools::tests::iges_entity_written: test
+tools::tests::iges_refuses_unwritable_solids_instead_of_shipping_an_empty_payload: test
+tools::tests::joint_kind_parser_accepts_aliases_and_rejects_garbage: test
+tools::tests::spatial_anchors_report_an_honest_list_instead_of_unsupported: test
+tools::tests::step_product_name_is_part_name: test
+tools::tests::tool_count_and_names_are_stable: test
+tools::tests::voxel_grid_follows_the_part_extents: test
+
+37 tests, 0 benchmarks
+     Running tests\wp_i10_design_table.rs (target/analytic\debug\deps\wp_i10_design_table-703d80cf39c370f0.exe)
+design_table_drives_5_configs: test
+design_table_non_box_boolean_config_matches_closed_form: test
+parameter_ranges_expand_to_a_cartesian_product: test
+parameter_sweep_reports_errors_per_row: test
+sweep_on_an_empty_workspace_is_an_honest_refusal: test
+unknown_parameter_and_empty_table_are_explicit_errors: test
+
+6 tests, 0 benchmarks
+     Running tests\wp_s10_mcp_decompile.rs (target/analytic\debug\deps\wp_s10_mcp_decompile-d70082897f31eb3b.exe)
+mcp_decompile_duplicate_params_is_refused: test
+mcp_decompile_reports_lossy: test
+
+2 tests, 0 benchmarks
+     Running tests\wp_s9_honesty.rs (target/analytic\debug\deps\wp_s9_honesty-23535cb46754d74c.exe)
+counterbore_volume_fields_agree: test
+dfm_no_false_positive_on_groove_tool: test
+empty_timeline_audit_is_explicitly_unsupported: test
+fillet_radius_reduction_is_flagged: test
+health_audit_flags_52pct_shrink: test
+legit_polygon_extrusion_fillet_not_flagged: test
+pattern_volume_fields_cover_every_hole: test
+slanted_face_fillet_not_flagged: test
+unverifiable_fillet_is_reported_as_unknown: test
+
+9 tests, 0 benchmarks
+   Doc-tests aether_app
+0 tests, 0 benchmarks
+   Doc-tests aether_kernel
+0 tests, 0 benchmarks
+   Doc-tests aether_lang
+0 tests, 0 benchmarks
+   Doc-tests aether_mcp
+0 tests, 0 benchmarks

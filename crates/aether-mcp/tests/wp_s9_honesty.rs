@@ -76,13 +76,24 @@ const R40_SOURCE: &str =
 #[test]
 fn health_audit_flags_52pct_shrink() {
     let mut state = McpWorkspaceState::default();
-    let applied = dispatch(
+    let applied = match dispatch_mcp_tool(
         &mut state,
         "aether_apply_code_patch",
-        json!({ "source_code": R40_SOURCE }),
-    );
-    // WP-S4 (in flight, not on this branch) may refuse the infeasible fillet inside the evaluator.
-    // Then the same register entry is resolved by an explicit refusal, which is equally honest.
+        &json!({ "source_code": R40_SOURCE }),
+    ) {
+        Ok(applied) => applied,
+        Err(error) => {
+            // WP-S4 (now merged) refuses the infeasible R40 fillet inside the evaluator. The MCP
+            // convention for a failing tool call is a JSON-RPC error (WP-S1), and that refusal is
+            // an equally honest resolution of register S12/S09: assert it names the request.
+            assert!(
+                error.contains("fillet") && (error.contains("radius") || error.contains("40")),
+                "a refused R40 fillet must explain the radius, got: {error}"
+            );
+            return;
+        }
+    };
+    // A structured refusal result is also accepted (older product shape / other refusals).
     if applied["supported"] != true {
         let reason = applied["reason"].as_str().unwrap_or_default();
         assert!(
@@ -280,7 +291,18 @@ let f = extrude(sketch = tri, distance = 20.0mm)
 fn fillet_radius_reduction_is_flagged() {
     let source = "let housing = box(dx = 100.0mm, dy = 80.0mm, dz = 8.0mm)\n    |> fillet(target = edges(convex), radius = 20.0mm);";
     let mut state = McpWorkspaceState::default();
-    let applied = dispatch(&mut state, "aether_apply_code_patch", json!({ "source_code": source }));
+    let applied = match dispatch_mcp_tool(&mut state, "aether_apply_code_patch", &json!({ "source_code": source })) {
+        Ok(applied) => applied,
+        Err(error) => {
+            // WP-S4 refuses the silent self-heal inside the evaluator (JSON-RPC error, WP-S1
+            // convention); the refusal names the radius and resolves the same register entry.
+            assert!(
+                error.contains("radius") || error.contains("fillet"),
+                "a refused degraded fillet must explain the radius, got: {error}"
+            );
+            return;
+        }
+    };
     let refused = applied["supported"] != true;
     if refused {
         // WP-S4 (in flight) refuses the silent self-heal inside the evaluator; the refusal must name

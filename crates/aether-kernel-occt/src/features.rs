@@ -834,6 +834,8 @@ mod tests {
 
     #[test]
     fn sealed_box_shell_with_two_mm_is_a_closed_hollow_body() {
+        // Serialise against the other OCCT unit tests in this binary (see OcctProcessGuard).
+        let _occt = crate::OcctProcessGuard::acquire();
         // Contract D4.4: "a sealed box always errors" is wrong. OCCT's empty-`open_faces` branch
         // builds an outer shell plus a reversed inner shell; -2 on a 100x80x50 box is a valid
         // 2 mm-wall closed hollow body: 400000 - 96*76*46 = 64384 mm^3.
@@ -858,6 +860,8 @@ mod tests {
 
     #[test]
     fn sealed_box_shell_with_thirty_mm_collapses() {
+        // Serialise against the other OCCT unit tests in this binary (see OcctProcessGuard).
+        let _occt = crate::OcctProcessGuard::acquire();
         // Contract D4.4: the failure criterion is geometric collapse, not "sealed". A 30 mm wall is
         // thicker than half of the 50 mm plate, so the two offsets self-intersect.
         let solid = sealed_box();
@@ -873,6 +877,8 @@ mod tests {
 
     #[test]
     fn semantic_selector_finds_the_80_mm_top_edge_and_true_features_add_a_face() {
+        // Serialise against the other OCCT unit tests in this binary (see OcctProcessGuard).
+        let _occt = crate::OcctProcessGuard::acquire();
         // T4.5 replaced the temporary picker with the real selector here too: this is the same
         // selector the integration tests hand to `apply_fillet`, so the unit test pins the
         // "exactly one edge" property of the production path, not of a geometric guess.

@@ -1,0 +1,10 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K10\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.75s
+     Running tests\wp_k10_shell_step_reparse.rs (G:/newcad/target/wt/WP-K10\debug\deps\wp_k10_shell_step_reparse-06b77b808982001c.exe)
+
+running 2 tests
+test closed_box_shell_step_reimports_through_occt ... ok
+test closed_hole_shell_step_reimports_through_occt ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+

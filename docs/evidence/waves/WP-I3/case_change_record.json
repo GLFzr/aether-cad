@@ -1,0 +1,172 @@
+{
+  "record_id": "WP-I3-assembly-solver-draft-cases",
+  "date": "2026-12-06",
+  "author": "wp-i3 (WP-I3 装配树/DOF/机构)",
+  "approved_by": "NOT YET APPROVED — pending (待 gate owner 接 assembly_solver / mechanism op); Lead decides whether WP-X1 instruments the five draft cases",
+  "scope": "WP-I3 only. Adds NEW draft cases under docs/evidence/waves/WP-I3/ and does NOT modify any existing Gate-S case, assertion, tolerance, oracle or baseline. `git diff master -- tools/gate_s` is empty (0 lines), so the instrument stays frozen exactly as WP0.2 left it.",
+  "reporting": {
+    "fixed": 1,
+    "resolved": 0,
+    "not_covered": 1,
+    "note": "fixed=1 is the crate-level capability (constraint solver / DOF diagnosis / generic mechanism / assembly tree implemented and green against the declared criteria). resolved=0 because register M16 is still open at the product surface: aether-mcp's aether_simulate_mechanism_motion and aether-app still call the legacy hard-coded kinematics::MechanismAssembly, and the new generic mechanism API has zero consumers outside the crate. not_covered=1 is the product entry wiring (MCP/HTTP joint/mechanism + app switch to the new mechanism), to be done in a follow-up wiring WP (I3b). This matches the independent review's P1-1 verdict and the Lead's accounting decision."
+  },
+  "register_accounting": {
+    "counted_fixed": [
+      "M16 (crate-level capability only)"
+    ],
+    "counted_resolved": [],
+    "counted_not_covered": [
+      "M16 product wiring + M01 product entry (follow-up WP I3b)"
+    ],
+    "partial_advance_not_counted": {
+      "M01": "assembly tree, convergent constrained mate solver and Jacobian-rank DOF/over-constraint/conflict diagnosis now exist in crates/aether-assembly; the product-entry half (MCP joint = bounding-box rigid body, no constraint editing API/DSL) remains out of this WP's scope."
+    },
+    "note": "The earlier rev1 accounting (fixed=1/resolved=1 for M16) overstated the product semantics and is withdrawn; see docs/evidence/waves/WP-I3/REVIEW.md P1-1 and REPORT.md rev3 header."
+  },
+  "default_disposition": "assert",
+  "why_this_record": "NEXT_ROUND_PLAN_V3 §5.2-2 / GATE_S_SPEC §4.1: every change to the Gate-S corpus must be recorded (original assertion / new assertion / basis) so a corpus edit can never silently change verdicts. WP-I3 adds five draft cases for the assembly-solver capability and needs the Lead to see exactly what they assert before the Gate-S owner instruments them.",
+  "changes": [
+    {
+      "id": "CHG-WP-I3-1",
+      "file": "docs/evidence/waves/WP-I3/gate_s_cases_draft.json (new file, outside tools/gate_s)",
+      "before": "no Gate-S case exercises a constraint solver, a DOF diagnosis or a mechanism: the corpus has no assembly-graph fixture, no convergence/residual assertion, no DOF/over-constraint assertion and no driver-angle -> follower-pose assertion.",
+      "after": "five draft cases (see cases[].id): two M-class assembly-solver cases (convergence to analytic poses; DOF = 6+6+6 - independent constraints with conflict location), one M-class mechanism case (closed-form crank-rocker follower), and two S-class honesty cases (conflicting mates must be an explicit error with the last residual; a fully grounded violated assembly must report 'no free variables').",
+      "basis": "register M16 (mechanism kinematics only a hard-coded crank-slider) and M01 (no assembly modelling entry / DOF diagnostics); WP-I3 completion criteria dof_solver_converges_3parts, dof_diagnosis_reports_degrees_of_freedom, mechanism_kinematics_crank_rocker."
+    },
+    {
+      "id": "CHG-WP-I3-2",
+      "file": "docs/evidence/waves/WP-I3/gate_s_cases_draft.json (new file, outside tools/gate_s)",
+      "before": "after the review there was no Gate-S case for the plane-mate direction ambiguity or for the relative-vs-absolute residual bound; the solver case expected only a relative residual.",
+      "after": "two S-class draft cases added (WP-I3-ambiguous-plane-direction-is-error, WP-I3-relative-residual-absolute-bound) and the solver case now asserts absolute_residual_max_mm = 1e-6 alongside the relative criterion.",
+      "basis": "review P2-1/P2-2 (explicit ambiguous-direction refusal) and review P2-4 / Lead instruction (relative residual criterion must carry an absolute bound; tests and Gate-S draft)."
+    }
+  ],
+  "cases": [
+    {
+      "id": "WP-I3-dof-solver-converges-3parts",
+      "class": "M",
+      "register_ids": [
+        "M16",
+        "M01"
+      ],
+      "would_be_verdict_on_baseline_master": "PENDING (待 gate owner 接 assembly_solver op) — the driver has no assembly op, so the case cannot be evaluated yet (it is not a LIE: the capability is absent, not silently wrong).",
+      "asserts_after_instrumentation": "converged=true; iterations>=1; relative residual <= 1e-6; every mate residual <= 1e-6 mm; remaining_dof=0; conflicted_mates=0; LINK-B pose [40,25,15] / axis-angle (0.2,0.3,0.9,0.55), LINK-C pose [95,60,5] / axis-angle (-0.4,0.7,0.2,-0.75) both at 1e-6 (mm/rad).",
+      "tolerance_note": "1e-6 is the WP-I3 declared convergence criterion and the analytic-pose tolerance; it is not a loosened assertion (the linearised residual identity is asserted in addition to the numbers)."
+    },
+    {
+      "id": "WP-I3-dof-diagnosis-reports-dof",
+      "class": "M",
+      "register_ids": [
+        "M01",
+        "M16"
+      ],
+      "would_be_verdict_on_baseline_master": "PENDING (待 gate owner 接 assembly_solver op) — no DOF diagnosis exists on baseline (the old combinatorial dof_remaining neither measures Jacobian rank nor names conflicts).",
+      "asserts_after_instrumentation": "total_dof=18; grounded_dof=6; independent_constraints=6; remaining_dof=6 and remaining_dof == total_dof - grounded_dof - independent_constraints; under_constrained=true; over_constrained=false; zero conflicts; conflict fixture: over_constrained=true, redundancy>=1, conflicted mate indexes {1,2}.",
+      "tolerance_note": "rank decisions use the documented relative singular-value threshold 1e-9; conflict residual threshold 1e-6 mm. No assertion is relaxed."
+    },
+    {
+      "id": "WP-I3-mechanism-crank-rocker",
+      "class": "M",
+      "register_ids": [
+        "M16"
+      ],
+      "would_be_verdict_on_baseline_master": "PENDING (待 gate owner 接 mechanism op) — baseline only exposes the hard-coded crank-slider sweep, not a user-defined mechanism.",
+      "asserts_after_instrumentation": "joint residual <= 1e-6; planar DOF 1 before / 0 after the driver; rocker angle matches phi = atan2(dy,dx) + sigma*acos(K/r) to 1e-6 rad at 0/90/217/359 deg; rocker pin [140,0] at 1e-6 mm.",
+      "tolerance_note": "1e-6 rad / 1e-6 mm against the independent closed form; the branch is pinned by a full-revolution continuity sweep in the crate witness."
+    },
+    {
+      "id": "WP-I3-conflicting-mates-are-error",
+      "class": "S",
+      "register_ids": [
+        "M01",
+        "M16"
+      ],
+      "would_be_verdict_on_baseline_master": "PENDING (待 gate owner 接 assembly_solver op) — no solver op on baseline.",
+      "asserts_after_instrumentation": "solved=false; non-empty error/suggestion; last residual >= 1.0 mm; one residual per mate (3).",
+      "tolerance_note": "the 1.0 mm lower bound is a LIE guard: the true unavoidable residual is 5 mm per distance mate and 10 mm apart in the residuals, so any 'small residual success' is impossible by construction."
+    },
+    {
+      "id": "WP-I3-fully-grounded-violated-is-error",
+      "class": "S",
+      "register_ids": [
+        "M01"
+      ],
+      "would_be_verdict_on_baseline_master": "PENDING (待 gate owner 接 assembly_solver op) — no solver op on baseline.",
+      "asserts_after_instrumentation": "solved=false; failure kind NoFreeVariables; residual 10.0 mm at 1e-9 (an exact closed-form distance of the declared poses).",
+      "tolerance_note": "10 mm is the exact Euclidean distance of the two grounded points; the 1e-9 tolerance is the engine's exact-arithmetic tolerance, not a relaxation."
+    },
+    {
+      "id": "WP-I3-ambiguous-plane-direction-is-error",
+      "class": "S",
+      "register_ids": [
+        "M16",
+        "M01"
+      ],
+      "would_be_verdict_on_baseline_master": "PENDING (待 gate owner 接 assembly_solver op) — no assembly solver op on baseline.",
+      "asserts_after_instrumentation": "solved=false; failure kind AmbiguousDirection; error contains ambiguous/anti-parallel; last residual >= 90 mm (the anti-parallel direction row is 2*50 mm at a parallel start).",
+      "tolerance_note": "the 90 mm lower bound is a LIE guard derived from the documented angular lever arm (50 mm); no relaxation."
+    },
+    {
+      "id": "WP-I3-relative-residual-absolute-bound",
+      "class": "S",
+      "register_ids": [
+        "M16",
+        "M01"
+      ],
+      "would_be_verdict_on_baseline_master": "PENDING (待 gate owner 接 assembly_solver op) — no assembly solver op on baseline.",
+      "asserts_after_instrumentation": "solved=false; relative residual <= 1e-6 but absolute residual >= 0.1 mm; error names the absolute bound.",
+      "tolerance_note": "closed form: characteristic length 1e6 mm, contradictions 0.5 mm -> least-squares residual 0.25 mm each side, relative 2.5e-7. Exact numbers, no relaxation."
+    }
+  ],
+  "instrumentation_request": {
+    "owner": "Gate-S owner (WP0.2 / WP-X1) — out of WP-I3 write scope",
+    "needed_driver": {
+      "ops": [
+        {
+          "op": "assembly_solver",
+          "actions": [
+            "solve",
+            "diagnose"
+          ],
+          "why": "build an in-memory AssemblyGraph fixture (parts with poses/grounding, mates), run aether_assembly::dof_solver::solve_assembly / diagnose_dof and return {converged, iterations, residuals, poses, dof diagnosis, conflicts}"
+        },
+        {
+          "op": "mechanism",
+          "action": "solve_at_driver_angle",
+          "why": "build an in-memory PlanarMechanism fixture (bodies/joints/drivers) and run aether_assembly::mechanism::PlanarMechanism::solve_at_driver_angle, returning poses + residuals + Gruebler DOF"
+        }
+      ],
+      "fixtures_needed": [
+        "three_part_pinned (grounded base + two parts pinned by three non-collinear point mates each; analytic poses in the case expectation)",
+        "three_part_two_point_mates (grounded base + two links joined by one point mate each; DOF counting fixture)",
+        "three_part_conflicting_distances (grounded base + point mate + two distance mates demanding 10 mm and 20 mm for the same point pair)",
+        "two_grounded_parts_10mm_apart (honesty control: no free variable)",
+        "crank_rocker_30_120_90_140 (crank-rocker four-bar with one rotation driver)",
+        "coincident_planes_parallel_start (grounded base + free flap, both plane normals +z, exactly parallel start)",
+        "huge_scale_contradiction (1 variable, two residuals 0.5 mm apart, characteristic length 1e6 mm)"
+      ]
+    },
+    "needed_assertions": [
+      "assembly_solve (converged, iterations, relative_residual, per-mate residual, poses vs analytic closed forms, last residual + suggestion on failure)",
+      "assembly_dof (total_dof, grounded_dof, movable_dof, independent_constraints, remaining_dof, under/over/exactly flags, redundancy, conflicted_mates, free_motion_parts)",
+      "mechanism_pose (driver angle -> body poses vs closed form, joint residual, Gruebler DOF before/after drivers, explicit failure on conflicting drivers)"
+    ],
+    "what_wp_i3_provides_instead": "cargo witnesses at crates/aether-assembly/tests/wp_i3_dof_solver.rs, wp_i3_mechanism.rs and wp_i3_tree.rs (the three completion criteria plus controls), proven red on the test-only commit and green on the fix commit.",
+    "note": "Until instrumented, these seven cases must not be counted as PASS or REFUSED in any Gate-S ratio; they are draft-only. Review P2-1..P2-4 are covered by crate witnesses (crates/aether-assembly/tests/) with behavioural proven-red in proven_red_p2.log, independent of Gate-S instrumentation."
+  },
+  "revision": "2 (review fix: accounting reclassified per Lead verdict; relative+absolute convergence bound; two new S-class draft cases for direction ambiguity and the absolute bound)",
+  "review_response": {
+    "review_file": "docs/evidence/waves/WP-I3/REVIEW.md",
+    "reviewed_tip": "08e03d2",
+    "p1_accounting": "Reclassified to fixed=1 (crate level) / resolved=0 (M16 still open) / not_covered=1 (product wiring, I3b), per the Lead's verdict.",
+    "p2_1_plane_direction": "CoincidentPlanes/PlaneMateDistance now enforce legacy anti-parallel normals (dot = -1) with an explicit direction row, and refuse an exactly parallel start as SolveFailureKind::AmbiguousDirection; ParallelAxes/ConcentricAxes stay bidirectional by documented design. Witness: coincident_planes_enforce_antiparallel_normals (+ parallel_axes_mate_allows_either_direction control), behavioural red at 22a0940 -> green at 81d97ba.",
+    "p2_2_angle_singularity": "AngleBetweenPlanes targets at 0/180 degrees are refused as AmbiguousDirection (the unsigned angle cannot express the direction), and a generic target started exactly parallel/anti-parallel is refused the same way instead of being silently reported satisfied; the DOF diagnosis notes the configuration. Witness: angle_mate_at_singular_targets_is_reported_ambiguous + angle_mate_singular_start_is_named_not_generic_stall.",
+    "p2_3_nested_tree": "AssemblyTree::apply_assembly_poses converts the graph world pose through the inverse parent chain into a parent-relative local transform (local = parent_world^-1 * world); a non-rigid parent chain is an explicit Err. Witness: assembly_tree_nested_leaf_write_back_uses_parent_frame (world pose (10,0,0) -> local (10,0,-100) -> composed world (10,0,0)).",
+    "p2_4_absolute_bound": "SolveOptions::absolute_tolerance_mm (default 1e-6 mm) added; convergence now requires relative_residual <= relative_tolerance AND max_residual_mm <= absolute_tolerance_mm (single is_converged entry point). Witness: relative_residual_cannot_mask_an_absolute_violation. Gate-S draft case added.",
+    "p3_1_behavioural_red": "Provided for the review-fix tests: proven_red_p2.log shows five behavioural FAILED cases at 22a0940 on the pre-fix implementation (not compile-level).",
+    "p3_2_tautology": "Disclosed in REPORT.md rev3 §5: remaining_dof == total - grounded - independent is the definition in the implementation; the load-bearing assertions are the hard-coded 6 and the free-motion cross-check.",
+    "p3_3_not_covered_wording": "Performance is now listed as an untested risk, not counted in not_covered; not_covered is the M16/M01 product wiring only.",
+    "p3_4_merge": "master merged before the review fix: merge 1f4dfdf <- df80327 (K5/I1/I6 ...), clean; assembly suite re-run 95/0 after the merge.",
+    "p3_5_characteristic_length": "Absolute bound (P2-4) now bounds the effect of the bbox/pose-derived characteristic length."
+  }
+}

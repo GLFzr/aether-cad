@@ -1,0 +1,23 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S4\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.17s
+     Running tests\auto_kernel.rs (G:/newcad/target/wt/WP-S4\debug\deps\auto_kernel-2dc25a6122329759.exe)
+
+running 15 tests
+test auto_kernel_is_send_and_sync ... ok
+test analytic_only_methods_fail_honestly_and_never_reach_occt ... ok
+test clean_box_goes_through_the_analytic_path_without_fallback ... ok
+test duplicate_union_returns_the_base_and_records_nothing ... ok
+test draft_extrude_never_silently_loses_draft ... ok
+test fillet_falls_back_to_analytic_self_healing_when_occt_errors ... ok
+test fillet_goes_to_occt_first ... ok
+test transforms_follow_the_occt_handle ... ok
+test chamfer_does_not_fall_back_to_silent_clamping ... ok
+test shell_goes_to_occt_first_on_an_analytic_base ... ok
+test mixed_handles_route_by_ownership ... ok
+test handles_never_collide_across_backends ... ok
+test export_snapshot_reports_the_real_volume_before_for_occt_handles ... ok
+test read_step_returns_the_backend_that_actually_parsed_it ... ok
+test the_bridge_preserves_volume_within_1e_9 ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+

@@ -141,6 +141,37 @@ WP-S4 的不变量层让"静默自愈/静默缩径"变成显式 Err，因此两�
 - **P1 修法追认**：撤销 `ERR_FILLET_BBOX_SHRINK`（bbox 内缩降为 WARN），改以**几何证据**判定（AST 请求半径 + 实测混合半径/全凸面跨度）；不可核验路径 → `UNKNOWN_FILLET_UNVERIFIED`。
 - 覆盖声明：fit 检查只覆盖"可证明 `edges(convex)`"的集合，其它选择器只核半径并记 `radius_verified_span_unchecked`（不得宣称全面）。
 
+## D-030 WP-K10 写范围追认 + STEP 复合实体缺陷处置（2026-12-06）
+- 追认 WP-K10 写范围扩到 `crates/aether-kernel/src/healing.rs`、`tessellator.rs`（R09 解析壳表示所需的最小 hunk）。
+- 独立审查抓出 P0：`step_io.rs` 写 `ORIENTED_CLOSED_SHELL('',#964,.F.)` **缺派生属性占位 `*`** → 本项目自己的 OCCT 导入器读回 `STATUS_ACCESS_VIOLATION`。已修为 `ORIENTED_CLOSED_SHELL('',*,#{},.F.)`，并新增**真实 STEP 重解析测试**（OCCT read_step 读回）。
+- **教训入台账**："只数实体名 + 内存体积"不算 STEP 合规；今后所有 STEP 写出改动必须有"自己导入器读回不崩溃 + 体积正确"的测试。K10 的 resolved 收窄为"bbox 跨度级"（F05 OCCT 不变量未动）。
+
+## D-031 WP-K5 范围/默认化追认（2026-12-06）
+- 追认 WP-K5 最小写范围扩张：`aether-contracts` 快照加 D17 五字段（D-023 要求"进 snapshot"）+ assembly/render 各 1 行机械 init、`aether-lang/evaluator.rs`（D-023 点名丢弃点）、`wp_d1_mass_properties.rs` 2 处 lint（默认 occt 后才进 clippy 视野）。
+- **产品默认 = OCCT** 追认（register M18）：`aether-app` 默认 features 含 occt；**库 crate 保持 opt-in**（kernel/lang/mcp 的默认仍是解析），契约 v3.4 附录已记录 D14 反转。
+- D-023 接线完成：AutoKernel 不再丢 OCCT warning；snapshot 携 degraded/degraded_reason/accuracy。
+- **H1 新增诚实话柄**（复审发现）：`aether_trigger_self_healing_loop` 对部分可行圆角反复报 "Applied 1 patch" 却只把 radius 20.0→20.000（`self_healing.rs:20-28` fallback==requested），审计仍 WARN → **在修复前不得对外宣称 S09 完全关闭**。列入 K5 follow-up。
+
+## D-032 门禁三分构建口径（2026-12-06）
+WP-K5 后 `cargo build -p aether-app` 默认即 OCCT，原"default vs --features occt"两构建失去意义（Gate-S v2 的 default 列实际测的是 OCCT）。
+**新口径（gates.sh 已实现）**：
+1) **default(occt)**：`cargo test --workspace`（产品默认，含 occt）→ 对照 W0 occt 台账 188 名不得丢失；
+2) **analytic**：`cargo test -p aether-app -p aether-kernel -p aether-lang -p aether-mcp --no-default-features`（独立 target `target/analytic`）→ 对照 W0 default 台账 241 名不得丢失；
+3) **occt crate 套件**：`cargo test -p aether-app -p aether-kernel -p aether-kernel-occt --features occt`。
+测试一律 `RUST_TEST_THREADS=1`（OCCT 并发 flake 0xc0000005，10 跑 4 崩）。
+Gate-S 需 gate-fix 改 driver 构建映射并重冻结 **v3 基线**（旧 v2 的 default 列不可用作 lie 对照）。
+
+## D-033 WP-K7 契约 v3.5 只增不改授权（2026-12-06）
+V3 §4.3 WP-K7 要求球/锥/环图元 + trait 方法 + 两后端实现，但 `GeometryKernelTrait` 在契约 crate。**授权**：`aether-contracts/src/lib.rs` 只增不改地加 `sphere_solid/cone_solid/torus_solid`（带默认 `Err(Unsupported)`）+ 必要 op 变体；`T15.0b_contract.md` 文末追加 Contract v3.5 附录；允许改两后端图元实现 + DSL 接线 + 新测试。受影响文件在 REPORT §4 全列。
+
+## D-034 S 类 LIE 的最终测量口径（2026-12-06）
+Gate-S v3（2026-12-06）实测：**解析构建 25 lie（其中 S 类 9）/ 产品默认构建 0 lie / OCCT 构建 0 lie**。
+**裁决（最终口径）**：
+1) **硬门 `S 类 lie = 0` 以"产品默认构建（shipped product）"为准** —— 当前已满足（default 0 / occt 0）；
+2) 解析内核（library 模式，非产品默认）仍有 **9 条 S-lie**，必须**逐条披露**并映射到负责 WP（S2/S4/S7/S11 的解析侧残余），**不得声称已清零**；
+3) PHASE16_REPORT 与 CAPABILITY_SCOPE 必须同时给出两组数（product-default / analytic），并说明"解析模式为库级非默认路径"；
+4) 这 9 条作为 **X1/X2 的 not_covered 显式清单**，不得用"产品默认 0"掩盖。
+
 ## D-006 合并与基线纪律（2026-12-06）
 - **任何改产品代码的合并都必须在 Gate-S baseline（WP0.2）产出之后**，保证 baseline 是"修复前"状态，是本轮唯一有效对照起点。
 - 纯文档包（WP0.4 等）可先合并，但必须 `git diff --name-only` 证明只动文档。
