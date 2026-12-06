@@ -1,0 +1,67 @@
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-D6\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 27.08s
+     Running tests\wp_d6_dxf_iges_import.rs (G:/newcad/target/wt/WP-D6\debug\deps\wp_d6_dxf_iges_import-8249d86419bee8a7.exe)
+
+running 6 tests
+test drawing_import_does_not_replace_the_workspace_body ... FAILED
+test dxf_json_forms_and_argument_errors_are_explicit ... FAILED
+test import_dxf_profile ... FAILED
+test import_iges_curves ... FAILED
+test own_iges_export_is_refused_as_surface_only ... FAILED
+test unreadable_dxf_iges_is_explicit ... FAILED
+
+failures:
+
+---- drawing_import_does_not_replace_the_workspace_body stdout ----
+
+thread 'drawing_import_does_not_replace_the_workspace_body' (152664) panicked at crates\aether-app\tests\wp_d6_dxf_iges_import.rs:56:5:
+assertion `left == right` failed: POST /api/import/dxf refused the drawing: {"error":"Not found"}
+  left: 404
+ right: 200
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- dxf_json_forms_and_argument_errors_are_explicit stdout ----
+
+thread 'dxf_json_forms_and_argument_errors_are_explicit' (176724) panicked at crates\aether-app\tests\wp_d6_dxf_iges_import.rs:412:5:
+assertion `left == right` failed: an open chain stays refused at a tight tolerance: {"error":"Not found"}
+  left: 404
+ right: 422
+
+---- import_dxf_profile stdout ----
+
+thread 'import_dxf_profile' (178068) panicked at crates\aether-app\tests\wp_d6_dxf_iges_import.rs:56:5:
+assertion `left == right` failed: POST /api/import/dxf refused the drawing: {"error":"Not found"}
+  left: 404
+ right: 200
+
+---- import_iges_curves stdout ----
+
+thread 'import_iges_curves' (171832) panicked at crates\aether-app\tests\wp_d6_dxf_iges_import.rs:56:5:
+assertion `left == right` failed: POST /api/import/igs refused the drawing: {"error":"Not found"}
+  left: 404
+ right: 200
+
+---- own_iges_export_is_refused_as_surface_only stdout ----
+
+thread 'own_iges_export_is_refused_as_surface_only' (180664) panicked at crates\aether-app\tests\wp_d6_dxf_iges_import.rs:460:5:
+assertion `left == right` failed: a surface-only IGES must not import as a drawing: {"error":"Not found"}
+  left: 404
+ right: 422
+
+---- unreadable_dxf_iges_is_explicit stdout ----
+
+thread 'unreadable_dxf_iges_is_explicit' (108828) panicked at crates\aether-app\tests\wp_d6_dxf_iges_import.rs:309:9:
+the DXF open chain refusal must mention `closed profile`, got: {"error":"Not found"}
+
+
+failures:
+    drawing_import_does_not_replace_the_workspace_body
+    dxf_json_forms_and_argument_errors_are_explicit
+    import_dxf_profile
+    import_iges_curves
+    own_iges_export_is_refused_as_surface_only
+    unreadable_dxf_iges_is_explicit
+
+test result: FAILED. 0 passed; 6 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p aether-app --test wp_d6_dxf_iges_import`

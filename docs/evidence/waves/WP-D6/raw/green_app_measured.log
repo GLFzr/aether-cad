@@ -1,0 +1,15 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.35s
+     Running tests\wp_d6_dxf_iges_import.rs (G:/newcad/target/wt/WP-D6\debug\deps\wp_d6_dxf_iges_import-8249d86419bee8a7.exe)
+
+running 6 tests
+test drawing_import_does_not_replace_the_workspace_body ... ok
+test dxf_json_forms_and_argument_errors_are_explicit ... ok
+test import_dxf_profile ... [WP-D6] plate-with-hole area 7685.840734641020390 mm^2 vs closed form 7685.840734641020390 (delta 0.000e0)
+ok
+test import_iges_curves ... [WP-D6] IGES area 16314.159265358979610 mm^2 vs closed form 16314.159265358979610 (delta 0.000e0)
+ok
+test own_iges_export_is_refused_as_surface_only ... ok
+test unreadable_dxf_iges_is_explicit ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

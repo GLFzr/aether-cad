@@ -89,7 +89,10 @@ fn dxf_open_chain_and_bowtie_are_refused() {
 
     let bowtie = import_dxf_profile(&read_fixture("bowtie.dxf")).expect_err("a bow-tie must be refused");
     assert!(bowtie.contains("crosses itself"), "bow-tie error: {bowtie}");
-    assert!(bowtie.contains("5.000000"), "the refusal must quote the crossing point: {bowtie}");
+    assert!(
+        bowtie.contains("5.000000"),
+        "the refusal must quote the crossing point: {bowtie}"
+    );
 
     assert!(import_dxf_profile(&read_fixture("garbage.dxf")).is_err());
 }
@@ -126,18 +129,32 @@ fn iges_fixture_curve_counts_and_transform() {
     assert_eq!(report.arc_count, 2);
     assert_eq!(report.nurbs_curve_count, 0);
     assert_eq!(report.transformation_count, 1, "one type-124 matrix");
-    assert_eq!(report.transformed_curve_count, 4, "the four lines of the placed rectangle");
+    assert_eq!(
+        report.transformed_curve_count, 4,
+        "the four lines of the placed rectangle"
+    );
     assert_eq!(report.curve_count, report.curves.len());
     assert!(report.declaration_mismatch.is_none());
 
     // The transform really moved the second rectangle: the bbox now reaches x = 300.
-    assert!((report.bbox_max[0] - 300.0).abs() < 1e-9, "bbox_max.x = {}", report.bbox_max[0]);
+    assert!(
+        (report.bbox_max[0] - 300.0).abs() < 1e-9,
+        "bbox_max.x = {}",
+        report.bbox_max[0]
+    );
     // The arcs are bounded conservatively (centre ± radius per axis), so the R10 circle at (0, 200)
     // sets the lower x bound to -10 rather than 0. The report says so via
     // `bbox_includes_control_polygons`-style disclosure for curves; here the bound is a circle hull.
-    assert!((report.bbox_min[0] + 10.0).abs() < 1e-9, "bbox_min.x = {}", report.bbox_min[0]);
+    assert!(
+        (report.bbox_min[0] + 10.0).abs() < 1e-9,
+        "bbox_min.x = {}",
+        report.bbox_min[0]
+    );
     assert!((report.bbox_min[1] - 0.0).abs() < 1e-9);
-    assert!((report.bbox_max[1] - 210.0).abs() < 1e-9, "the R10 circle at y = 200 reaches 210");
+    assert!(
+        (report.bbox_max[1] - 210.0).abs() < 1e-9,
+        "the R10 circle at y = 200 reaches 210"
+    );
 
     assert_eq!(report.closed_loop_count(), 3, "two rectangles + one circle");
     let expected = 16000.0 + std::f64::consts::PI * 100.0;
@@ -167,7 +184,10 @@ fn iges_surfaces_only_and_garbage_are_refused() {
     let surfaces = import_iges_curves(&read_fixture("surfaces_only.igs"))
         .expect_err("a surface-only IGES has no curves to import");
     assert!(surfaces.contains("no supported curve"), "surface error: {surfaces}");
-    assert!(surfaces.contains("128"), "the refusal must name the skipped type: {surfaces}");
+    assert!(
+        surfaces.contains("128"),
+        "the refusal must name the skipped type: {surfaces}"
+    );
 
     let garbage = import_iges_curves(&read_fixture("garbage.igs")).expect_err("garbage must be refused");
     assert!(
@@ -184,8 +204,15 @@ fn imported_profile_extrudes_to_area_times_height() {
     let profile = &report.profile.extrusion_profiles[0];
     assert_eq!(profile.holes.len(), 0);
     let height = 25.0;
-    let solid = extrude_polygon_brep(&profile.outer, [0.0, 0.0, 0.0], [0.0, 0.0, 1.0], height, 0.0, "dxf-profile")
-        .expect("the imported profile must extrude");
+    let solid = extrude_polygon_brep(
+        &profile.outer,
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0],
+        height,
+        0.0,
+        "dxf-profile",
+    )
+    .expect("the imported profile must extrude");
     let expected = report.profile.net_area_mm2 * height;
     let relative = (solid.volume_mm3 - expected).abs() / expected;
     println!(

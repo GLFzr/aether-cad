@@ -65,8 +65,8 @@ fn assert_honesty_envelope(result: &Value, tool: &str) {
 fn mcp_import_dxf_reports_exact_profile() {
     let mut state = McpWorkspaceState::default();
     let text = String::from_utf8(fixture("plate_with_hole.dxf")).expect("the fixture is ASCII");
-    let result = call(&mut state, "aether_import_dxf", &json!({ "dxf_text": text }))
-        .expect("a well-formed DXF must import");
+    let result =
+        call(&mut state, "aether_import_dxf", &json!({ "dxf_text": text })).expect("a well-formed DXF must import");
     assert_honesty_envelope(&result, "aether_import_dxf");
 
     assert_eq!(result["format"], "DXF");
@@ -76,7 +76,12 @@ fn mcp_import_dxf_reports_exact_profile() {
     assert_eq!(result["hole_count"], 1);
     assert_eq!(result["entity_counts"]["LINE"], 4);
     assert_eq!(result["entity_counts"]["CIRCLE"], 1);
-    assert_eq!(result["workspace_effect"].as_str().map(|t| t.contains("does not allocate")), Some(true));
+    assert_eq!(
+        result["workspace_effect"]
+            .as_str()
+            .map(|t| t.contains("does not allocate")),
+        Some(true)
+    );
     assert_eq!(result["profile_representation"], "EXACT_LINE_AND_ARC_PROFILE");
     assert_eq!(result["degraded"], false);
     let area = result["area_mm2"].as_f64().expect("area_mm2");
@@ -90,15 +95,18 @@ fn mcp_import_dxf_reports_exact_profile() {
     assert_eq!(result["extrusion_profiles"][0]["hole_count"], 1);
 
     // No solid handle is allocated by a drawing import (contract D10: only real bodies get handles).
-    assert!(result.get("handle").is_none(), "a sketch profile must not report a solid handle: {result}");
+    assert!(
+        result.get("handle").is_none(),
+        "a sketch profile must not report a solid handle: {result}"
+    );
 }
 
 #[test]
 fn mcp_import_iges_counts_curves_and_applies_transforms() {
     let mut state = McpWorkspaceState::default();
     let text = String::from_utf8(fixture("rect_and_circle.igs")).expect("the fixture is ASCII");
-    let result = call(&mut state, "aether_import_iges", &json!({ "iges_text": text }))
-        .expect("a well-formed IGES must import");
+    let result =
+        call(&mut state, "aether_import_iges", &json!({ "iges_text": text })).expect("a well-formed IGES must import");
     assert_honesty_envelope(&result, "aether_import_iges");
 
     assert_eq!(result["format"], "IGES");
@@ -157,7 +165,10 @@ fn payload_forms_and_argument_errors_are_explicit() {
         &json!({ "path": dxf_path.display().to_string() }),
     )
     .expect("the path form must import");
-    assert_eq!(result["payload_origin"].as_str().map(|t| t.starts_with("file:")), Some(true));
+    assert_eq!(
+        result["payload_origin"].as_str().map(|t| t.starts_with("file:")),
+        Some(true)
+    );
     assert_eq!(result["area_mm2"], 1600.0);
 
     // exactly one payload: none, two, or an invalid base64 are `supported: false` refusals
@@ -212,7 +223,10 @@ fn tolerances_and_layer_filter_reach_the_reader() {
         &json!({ "dxf_text": text, "chord_tolerance_mm": 0.001 }),
     )
     .expect("import");
-    assert_eq!(coarse["area_mm2"], fine["area_mm2"], "the exact area must not depend on the chord tolerance");
+    assert_eq!(
+        coarse["area_mm2"], fine["area_mm2"],
+        "the exact area must not depend on the chord tolerance"
+    );
     assert_eq!(coarse["chord_tolerance_mm"], 0.5);
     assert_eq!(fine["chord_tolerance_mm"], 0.001);
 
@@ -259,7 +273,11 @@ fn unreadable_drawings_are_errors_not_profiles() {
         } else {
             "aether_import_iges"
         };
-        let key = if name.ends_with(".dxf") { "dxf_text" } else { "iges_text" };
+        let key = if name.ends_with(".dxf") {
+            "dxf_text"
+        } else {
+            "iges_text"
+        };
         let error = call(&mut state, tool, &json!({ key: text })).expect_err(name);
         assert!(
             error.contains(expected),

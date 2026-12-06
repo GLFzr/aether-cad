@@ -118,10 +118,7 @@ impl ProfileSegment {
                 sweep,
             } => {
                 let angle = start_angle + sweep;
-                [
-                    center[0] + radius * angle.cos(),
-                    center[1] + radius * angle.sin(),
-                ]
+                [center[0] + radius * angle.cos(), center[1] + radius * angle.sin()]
             }
         }
     }
@@ -253,10 +250,7 @@ impl ProfileSegment {
                 for index in 0..chords {
                     let t = index as f64 / chords as f64;
                     let angle = start_angle + sweep * t;
-                    out.push([
-                        center[0] + radius * angle.cos(),
-                        center[1] + radius * angle.sin(),
-                    ]);
+                    out.push([center[0] + radius * angle.cos(), center[1] + radius * angle.sin()]);
                 }
             }
         }
@@ -267,7 +261,9 @@ impl ProfileSegment {
     pub fn is_degenerate(&self, endpoint_tolerance_mm: f64) -> bool {
         match self {
             Self::Line { start, end } => distance(*start, *end) <= endpoint_tolerance_mm,
-            Self::Arc { radius, sweep, .. } => !radius.is_finite() || *radius <= 0.0 || !sweep.is_finite() || *sweep == 0.0,
+            Self::Arc { radius, sweep, .. } => {
+                !radius.is_finite() || *radius <= 0.0 || !sweep.is_finite() || *sweep == 0.0
+            }
         }
     }
 }
@@ -285,10 +281,7 @@ impl RawLoop {
     /// Exact signed area (`+` counter clockwise, `-` clockwise) — see
     /// [`ProfileSegment::signed_area_contribution`].
     pub fn signed_area_mm2(&self) -> f64 {
-        self.segments
-            .iter()
-            .map(ProfileSegment::signed_area_contribution)
-            .sum()
+        self.segments.iter().map(ProfileSegment::signed_area_contribution).sum()
     }
 
     /// Exact unsigned area in mm².
@@ -557,10 +550,7 @@ pub struct CompositeProfile {
 /// meaning. The point-in-polygon test uses the loop's tessellated polygon; a loop that sits exactly
 /// on another loop's boundary is not classified as inside it (a shared edge belongs to neither).
 pub fn assemble_composite(loops: &[RawLoop], chord_tolerance_mm: f64) -> CompositeProfile {
-    let polygons: Vec<Vec<[f64; 2]>> = loops
-        .iter()
-        .map(|loop_| loop_.polygon(chord_tolerance_mm))
-        .collect();
+    let polygons: Vec<Vec<[f64; 2]>> = loops.iter().map(|loop_| loop_.polygon(chord_tolerance_mm)).collect();
 
     let mut depths = vec![0usize; loops.len()];
     for (index, polygon) in polygons.iter().enumerate() {
@@ -579,9 +569,8 @@ pub fn assemble_composite(loops: &[RawLoop], chord_tolerance_mm: f64) -> Composi
         depths[index] = depth;
     }
 
-    let area_sum = |indices: &mut dyn Iterator<Item = usize>| -> f64 {
-        indices.map(|index| loops[index].signed_area_mm2()).sum()
-    };
+    let area_sum =
+        |indices: &mut dyn Iterator<Item = usize>| -> f64 { indices.map(|index| loops[index].signed_area_mm2()).sum() };
     let signed = area_sum(&mut (0..loops.len()));
     // Winding direction is arbitrary in a drawing, so the *sign convention* is decided by the depth
     // parity and the loop's own orientation is irrelevant — but the whole set's orientation is
@@ -597,7 +586,7 @@ pub fn assemble_composite(loops: &[RawLoop], chord_tolerance_mm: f64) -> Composi
     let mut chord_limit_reason = None;
     for (index, loop_) in loops.iter().enumerate() {
         let area = loop_.area_mm2();
-        let is_hole = depths[index] % 2 == 1;
+        let is_hole = !depths[index].is_multiple_of(2);
         net_area += if is_hole { -area } else { area };
         let (min, max) = loop_.bbox();
         bbox_min[0] = bbox_min[0].min(min[0]);
@@ -637,13 +626,15 @@ pub fn assemble_composite(loops: &[RawLoop], chord_tolerance_mm: f64) -> Composi
     // Extrusion form: every even-depth loop is an outer boundary; a hole belongs to the smallest
     // even-depth loop that contains it.
     let mut extrusion_profiles = Vec::new();
-    let outer_indices: Vec<usize> = (0..loops.len()).filter(|index| depths[*index] % 2 == 0).collect();
+    let outer_indices: Vec<usize> = (0..loops.len())
+        .filter(|index| depths[*index].is_multiple_of(2))
+        .collect();
     for outer in &outer_indices {
         let mut outer_polygon = polygons[*outer].clone();
         orient_polygon(&mut outer_polygon, true);
         let mut holes = Vec::new();
         for hole_candidate in 0..loops.len() {
-            if depths[hole_candidate] % 2 == 0 {
+            if depths[hole_candidate].is_multiple_of(2) {
                 continue;
             }
             let Some(probe) = representative_point(&polygons[hole_candidate]) else {
@@ -681,8 +672,8 @@ pub fn assemble_composite(loops: &[RawLoop], chord_tolerance_mm: f64) -> Composi
     }
 
     CompositeProfile {
-        region_count: geometry.iter().filter(|loop_| loop_.depth % 2 == 0).count(),
-        hole_count: geometry.iter().filter(|loop_| loop_.depth % 2 == 1).count(),
+        region_count: geometry.iter().filter(|loop_| loop_.depth.is_multiple_of(2)).count(),
+        hole_count: geometry.iter().filter(|loop_| !loop_.depth.is_multiple_of(2)).count(),
         loops: geometry,
         net_area_mm2: net_area,
         bbox_min,
@@ -727,12 +718,9 @@ pub fn find_self_intersections(loops: &[RawLoop], chord_tolerance_mm: f64) -> Ve
                 if second == first + 1 || (first == 0 && second + 1 == edges) {
                     continue;
                 }
-                if let Some(point) = strict_segment_crossing(
-                    polygon[first],
-                    polygon[first + 1],
-                    polygon[second],
-                    polygon[second + 1],
-                ) {
+                if let Some(point) =
+                    strict_segment_crossing(polygon[first], polygon[first + 1], polygon[second], polygon[second + 1])
+                {
                     found.push(SelfIntersection {
                         loop_index,
                         edge_a: first,
@@ -775,7 +763,7 @@ pub fn point_in_polygon(point: [f64; 2], polygon: &[[f64; 2]]) -> bool {
 }
 
 /// Reverse a closed polygon in place when its winding does not match `counter_clockwise`.
-fn orient_polygon(polygon: &mut Vec<[f64; 2]>, counter_clockwise: bool) {
+fn orient_polygon(polygon: &mut [[f64; 2]], counter_clockwise: bool) {
     if polygon.len() < 4 {
         return;
     }
@@ -866,7 +854,10 @@ fn deduplicate_segments(segments: &[ProfileSegment], tolerance_mm: f64) -> (Vec<
     let mut kept: Vec<ProfileSegment> = Vec::with_capacity(segments.len());
     let mut duplicates = 0usize;
     for segment in segments {
-        if kept.iter().any(|existing| segments_coincide(*existing, *segment, tolerance_mm)) {
+        if kept
+            .iter()
+            .any(|existing| segments_coincide(*existing, *segment, tolerance_mm))
+        {
             duplicates += 1;
             continue;
         }
@@ -879,8 +870,14 @@ fn deduplicate_segments(segments: &[ProfileSegment], tolerance_mm: f64) -> (Vec<
 fn segments_coincide(a: ProfileSegment, b: ProfileSegment, tolerance_mm: f64) -> bool {
     match (a, b) {
         (
-            ProfileSegment::Line { start: a_start, end: a_end },
-            ProfileSegment::Line { start: b_start, end: b_end },
+            ProfileSegment::Line {
+                start: a_start,
+                end: a_end,
+            },
+            ProfileSegment::Line {
+                start: b_start,
+                end: b_end,
+            },
         ) => {
             (distance(a_start, b_start) <= tolerance_mm && distance(a_end, b_end) <= tolerance_mm)
                 || (distance(a_start, b_end) <= tolerance_mm && distance(a_end, b_start) <= tolerance_mm)
@@ -1123,7 +1120,10 @@ mod tests {
             let b = polygon[(index + 1) % polygon.len()];
             let midpoint = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
             let sagitta = 10.0 - midpoint[0].hypot(midpoint[1]);
-            assert!(sagitta <= 1e-4 + 1e-12, "sagitta {sagitta} exceeds the requested tolerance");
+            assert!(
+                sagitta <= 1e-4 + 1e-12,
+                "sagitta {sagitta} exceeds the requested tolerance"
+            );
         }
     }
 

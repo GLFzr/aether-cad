@@ -59,14 +59,21 @@ fn import_drawing(backend: &LiveAppBackend, path: &str, bytes: &[u8]) -> Value {
         "POST {path} refused the drawing: {}",
         String::from_utf8_lossy(&body)
     );
-    assert_eq!(content_type, "application/json", "an import success must be a JSON payload");
+    assert_eq!(
+        content_type, "application/json",
+        "an import success must be a JSON payload"
+    );
     serde_json::from_slice(&body).expect("the import response must be JSON")
 }
 
 /// POST a drawing and return `(status, content_type, body text)` for the refusal assertions.
 fn refuse_drawing(backend: &LiveAppBackend, path: &str, bytes: &[u8]) -> (u16, String, String) {
     let (status, content_type, body) = backend.dispatch_http("POST", path, bytes);
-    (status, content_type.to_string(), String::from_utf8_lossy(&body).into_owned())
+    (
+        status,
+        content_type.to_string(),
+        String::from_utf8_lossy(&body).into_owned(),
+    )
 }
 
 /// [`refuse_drawing`] for a JSON request body.
@@ -79,7 +86,12 @@ fn lose_args(backend: &LiveAppBackend, path: &str, body: &[u8]) -> (u16, String)
 fn evaluate(backend: &LiveAppBackend, source: &str) -> Value {
     let (status, _, body) =
         backend.dispatch_http("POST", "/api/evaluate", &json_body(&json!({ "source_code": source })));
-    assert_eq!(status, 200, "POST /api/evaluate failed: {}", String::from_utf8_lossy(&body));
+    assert_eq!(
+        status,
+        200,
+        "POST /api/evaluate failed: {}",
+        String::from_utf8_lossy(&body)
+    );
     serde_json::from_slice(&body).expect("evaluate response must be JSON")
 }
 
@@ -118,7 +130,10 @@ fn import_dxf_profile() {
     );
     let own = import_drawing(&backend, "/api/import/dxf", own_dxf.as_bytes());
     assert_eq!(own["format"], "DXF");
-    assert_eq!(own["profile_count"], 1, "the TOP view of a box is one closed rectangle: {own}");
+    assert_eq!(
+        own["profile_count"], 1,
+        "the TOP view of a box is one closed rectangle: {own}"
+    );
     assert_eq!(own["region_count"], 1);
     assert_eq!(own["hole_count"], 0);
     let own_area = own["area_mm2"].as_f64().expect("the import must report area_mm2");
@@ -144,7 +159,12 @@ fn import_dxf_profile() {
     // declared unit to honour and must say it assumed millimetres instead of silently claiming one.
     assert_eq!(own["units_source"], "assumed_mm");
     assert_eq!(own["length_scale_to_mm"], 1.0);
-    assert_eq!(own["workspace_effect"].as_str().map(|text| text.contains("does not allocate")), Some(true));
+    assert_eq!(
+        own["workspace_effect"]
+            .as_str()
+            .map(|text| text.contains("does not allocate")),
+        Some(true)
+    );
 
     // ---- 1b. a plate with a hole: 2 loops, 1 region, 1 hole, area = 8000 - 100*pi ------------
     let plate = import_drawing(&backend, "/api/import/dxf", &fixture("plate_with_hole.dxf"));
@@ -203,7 +223,12 @@ fn import_dxf_profile() {
         "/api/import/dxf",
         &json_body(&json!({ "dxf_text": text, "chord_tolerance_mm": 0.01 })),
     );
-    assert_eq!(status, 200, "the dxf_text form must import: {}", String::from_utf8_lossy(&body));
+    assert_eq!(
+        status,
+        200,
+        "the dxf_text form must import: {}",
+        String::from_utf8_lossy(&body)
+    );
     let via_text: Value = serde_json::from_slice(&body).expect("JSON");
     assert_eq!(via_text["area_mm2"], 1600.0);
     assert_eq!(via_text["chord_tolerance_mm"], 0.01);
@@ -216,7 +241,10 @@ fn import_iges_curves() {
     let report = import_drawing(&backend, "/api/import/igs", &fixture("rect_and_circle.igs"));
 
     assert_eq!(report["format"], "IGES");
-    assert_eq!(report["curve_count"], 10, "8 type-110 lines + 2 type-100 arcs: {report}");
+    assert_eq!(
+        report["curve_count"], 10,
+        "8 type-110 lines + 2 type-100 arcs: {report}"
+    );
     assert_eq!(report["line_count"], 8);
     assert_eq!(report["arc_count"], 2);
     assert_eq!(report["nurbs_curve_count"], 0);
@@ -250,14 +278,26 @@ fn import_iges_curves() {
         "IGES area {area} != {expected} (delta {:.3e} > 1e-6)",
         (area - expected).abs()
     );
-    assert_eq!(report["degraded"], false, "the fixture is exact and fully converted: {report}");
-    assert_eq!(report["workspace_effect"].as_str().map(|text| text.contains("does not allocate")), Some(true));
+    assert_eq!(
+        report["degraded"], false,
+        "the fixture is exact and fully converted: {report}"
+    );
+    assert_eq!(
+        report["workspace_effect"]
+            .as_str()
+            .map(|text| text.contains("does not allocate")),
+        Some(true)
+    );
 
     // The `iges_text` JSON form is the same import.
     let text = String::from_utf8(fixture("rect_and_circle.igs")).expect("the fixture is ASCII");
-    let (status, _, body) =
-        backend.dispatch_http("POST", "/api/import/igs", &json_body(&json!({ "iges_text": text })));
-    assert_eq!(status, 200, "the iges_text form must import: {}", String::from_utf8_lossy(&body));
+    let (status, _, body) = backend.dispatch_http("POST", "/api/import/igs", &json_body(&json!({ "iges_text": text })));
+    assert_eq!(
+        status,
+        200,
+        "the iges_text form must import: {}",
+        String::from_utf8_lossy(&body)
+    );
     let via_text: Value = serde_json::from_slice(&body).expect("JSON");
     assert_eq!(via_text["curve_count"], 10);
 
@@ -336,7 +376,10 @@ fn unreadable_dxf_iges_is_explicit() {
 
     // ---- IGES refusals -------------------------------------------------------------------
     let (status, _, body) = refuse_drawing(&backend, "/api/import/igs", &fixture("garbage.igs"));
-    assert!((400..=499).contains(&status), "a garbage IGES must be a client error: {body}");
+    assert!(
+        (400..=499).contains(&status),
+        "a garbage IGES must be a client error: {body}"
+    );
     assert!(body.contains("IGES"), "the refusal must say IGES: {body}");
 
     let (status, _, body) = refuse_drawing(&backend, "/api/import/igs", &fixture("surfaces_only.igs"));
@@ -392,7 +435,12 @@ fn drawing_import_does_not_replace_the_workspace_body() {
         "/api/export/stp",
         &json_body(&json!({ "part_name": "WP-D6-AFTER-DXF" })),
     );
-    assert_eq!(status, 200, "the workspace body must still export: {}", String::from_utf8_lossy(&step));
+    assert_eq!(
+        status,
+        200,
+        "the workspace body must still export: {}",
+        String::from_utf8_lossy(&step)
+    );
     assert!(!step.is_empty());
 }
 

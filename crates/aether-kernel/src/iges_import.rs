@@ -70,21 +70,25 @@ impl IgesTransform {
     /// Apply the transform to a point.
     pub fn transform_point(&self, point: [f64; 3]) -> [f64; 3] {
         let mut out = self.translation;
-        for row in 0..3 {
-            for column in 0..3 {
-                out[row] += self.linear[row][column] * point[column];
-            }
+        for (row, component) in out.iter_mut().enumerate() {
+            *component += self.linear[row]
+                .iter()
+                .zip(point.iter())
+                .map(|(coefficient, coordinate)| coefficient * coordinate)
+                .sum::<f64>();
         }
         out
     }
 
     /// Apply the linear part to a direction (no translation).
     pub fn transform_vector(&self, vector: [f64; 3]) -> [f64; 3] {
-        let mut out = [0.0; 3];
-        for row in 0..3 {
-            for column in 0..3 {
-                out[row] += self.linear[row][column] * vector[column];
-            }
+        let mut out = [0.0_f64; 3];
+        for (row, component) in out.iter_mut().enumerate() {
+            *component = self.linear[row]
+                .iter()
+                .zip(vector.iter())
+                .map(|(coefficient, coordinate)| coefficient * coordinate)
+                .sum::<f64>();
         }
         out
     }
@@ -92,13 +96,9 @@ impl IgesTransform {
     /// `self ∘ inner`: apply `inner` first, then `self`.
     pub fn compose(&self, inner: &Self) -> Self {
         let mut linear = [[0.0_f64; 3]; 3];
-        for row in 0..3 {
-            for column in 0..3 {
-                let mut value = 0.0;
-                for k in 0..3 {
-                    value += self.linear[row][k] * inner.linear[k][column];
-                }
-                linear[row][column] = value;
+        for (row, output_row) in linear.iter_mut().enumerate() {
+            for (column, value) in output_row.iter_mut().enumerate() {
+                *value = (0..3).map(|k| self.linear[row][k] * inner.linear[k][column]).sum();
             }
         }
         Self {
@@ -123,9 +123,9 @@ impl IgesTransform {
     /// circular arc would become an ellipse, which this reader cannot represent as a profile arc.
     pub fn similarity_scale(&self) -> Option<(f64, f64)> {
         let mut columns = [[0.0_f64; 3]; 3];
-        for column in 0..3 {
-            for row in 0..3 {
-                columns[column][row] = self.linear[row][column];
+        for (row, coefficients) in self.linear.iter().enumerate() {
+            for (column, coefficient) in coefficients.iter().enumerate() {
+                columns[column][row] = *coefficient;
             }
         }
         let lengths = columns.map(|column| (column[0].powi(2) + column[1].powi(2) + column[2].powi(2)).sqrt());
@@ -199,7 +199,9 @@ impl IgesCurveGeometry {
         match self {
             Self::Line { start, .. } => *start,
             Self::CircularArc { start, .. } => *start,
-            Self::RationalBsplineCurve { first_control_point, .. } => *first_control_point,
+            Self::RationalBsplineCurve {
+                first_control_point, ..
+            } => *first_control_point,
         }
     }
 
@@ -293,7 +295,10 @@ pub struct IgesCurveImport {
 impl IgesCurveImport {
     /// Number of closed loops (outer boundaries + holes) in the planar profile.
     pub fn closed_loop_count(&self) -> usize {
-        self.planar_profile.as_ref().map(|profile| profile.loops.len()).unwrap_or(0)
+        self.planar_profile
+            .as_ref()
+            .map(|profile| profile.loops.len())
+            .unwrap_or(0)
     }
 
     /// Net area of the planar profile in mm², when there is one.
@@ -394,7 +399,7 @@ pub fn import_iges_curves(text: &str) -> Result<IgesCurveImport, String> {
                 .to_string(),
         );
     }
-    if directory_records.len() % 2 != 0 {
+    if !directory_records.len().is_multiple_of(2) {
         return Err(format!(
             "the IGES payload has an odd number of directory-entry records ({}); every entity occupies exactly \
              two D records, so the file is truncated",
@@ -637,8 +642,7 @@ pub fn import_iges_curves(text: &str) -> Result<IgesCurveImport, String> {
                 planar_curves += 1;
             }
             Ok(None) => {}
-            Err(non_planar) => {
-                let _ = non_planar;
+            Err(()) => {
                 non_planar_curve_count += 1;
             }
         }
@@ -782,9 +786,8 @@ fn read_global_units(global_data: &str) -> Result<(String, f64, &'static str), S
     // later), so a second candidate position is accepted — but only when the value there is a valid
     // IGES units flag and the standard position is not. Which one was used is reported through
     // `units_source`, so a caller never has to guess.
-    let is_units_flag = |text: &str| -> Option<i32> {
-        text.trim().parse::<i32>().ok().filter(|flag| (1..=11).contains(flag))
-    };
+    let is_units_flag =
+        |text: &str| -> Option<i32> { text.trim().parse::<i32>().ok().filter(|flag| (1..=11).contains(flag)) };
     let (flag, label) = if let Some(flag) = is_units_flag(&fields[11]) {
         (Some(flag), fields[12].trim().to_string())
     } else if fields.len() > 13 {
@@ -874,9 +877,9 @@ fn parse_directory_usize(field: &str, what: &str, entry: usize) -> Result<usize,
     if trimmed.is_empty() {
         return Ok(0);
     }
-    trimmed.parse::<usize>().map_err(|_| {
-        format!("the IGES directory entry {entry} has a non-integer {what} field (`{trimmed}`)")
-    })
+    trimmed
+        .parse::<usize>()
+        .map_err(|_| format!("the IGES directory entry {entry} has a non-integer {what} field (`{trimmed}`)"))
 }
 
 /// Concatenate an entity's parameter records and split them into parameter fields.
@@ -953,7 +956,14 @@ fn parse_terminator_counts(data: &str) -> Option<[usize; 4]> {
     if characters.len() < 32 {
         return None;
     }
-    let read = |start: usize| characters[start..start + 8].iter().collect::<String>().trim().parse::<usize>().ok();
+    let read = |start: usize| {
+        characters[start..start + 8]
+            .iter()
+            .collect::<String>()
+            .trim()
+            .parse::<usize>()
+            .ok()
+    };
     Some([read(1)?, read(9)?, read(17)?, read(25)?])
 }
 
@@ -1034,11 +1044,7 @@ fn parse_composite_curve(parameters: &str, entry: &DirectoryEntry) -> Result<Vec
     Ok(members)
 }
 
-fn parse_line_110(
-    parameters: &str,
-    transform: &IgesTransform,
-    pointer: usize,
-) -> Result<IgesCurveGeometry, String> {
+fn parse_line_110(parameters: &str, transform: &IgesTransform, pointer: usize) -> Result<IgesCurveGeometry, String> {
     let fields = split_parameters(parameters);
     if fields.len() < 7 {
         return Err(format!(
@@ -1202,13 +1208,7 @@ fn parse_parameter(fields: &[String], index: usize, pointer: usize, what: &str) 
 /// `θ* = atan2(B, A)` and `θ* + π` whenever they fall inside the sweep. Reporting `centre ± radius`
 /// on every axis instead would put a flat drawing's Z range at `±radius`, which is not geometry the
 /// file contains.
-fn arc_bbox(
-    center: [f64; 3],
-    radius: f64,
-    start: [f64; 3],
-    normal: [f64; 3],
-    sweep_rad: f64,
-) -> ([f64; 3], [f64; 3]) {
+fn arc_bbox(center: [f64; 3], radius: f64, start: [f64; 3], normal: [f64; 3], sweep_rad: f64) -> ([f64; 3], [f64; 3]) {
     let mut min = [f64::INFINITY; 3];
     let mut max = [f64::NEG_INFINITY; 3];
     let mut include = |point: [f64; 3]| {
@@ -1476,7 +1476,10 @@ mod tests {
         let fields = ["124", "1", "0.5", "0", "0", "0", "1", "0", "0", "0", "0", "1", "0"].join(",");
         let transform = parse_transformation(&fields).expect("a valid 124 must parse");
         let (_, error) = transform.similarity_scale().expect("still a similarity candidate");
-        assert!(error > 1e-6, "a shear must not be accepted as a similarity, error was {error}");
+        assert!(
+            error > 1e-6,
+            "a shear must not be accepted as a similarity, error was {error}"
+        );
     }
 
     #[test]

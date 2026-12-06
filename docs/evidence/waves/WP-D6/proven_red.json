@@ -1,0 +1,275 @@
+{
+  "work_package": "WP-D6",
+  "title": "DXF/IGES drawing import (M05/M26): ASCII DXF LINE/ARC/CIRCLE/LWPOLYLINE and IGES 110/100/102/124 readers, exact closed-profile chaining with closed-form area, POST /api/import/dxf + POST /api/import/igs, MCP aether_import_dxf + aether_import_iges",
+  "branch": "task/WP-D6",
+  "base_commit": "ce63ed19ad9c3bc0a5b0dd0c9d5f7ba4f1e7a2f5",
+  "base_commit_short": "ce63ed1",
+  "base_commit_note": "master at worktree creation (the WP-D5 STEP-import commit is the base). All WP-D6 code was committed on top of it: e99614b (readers) and 154e0e1 (product entries + gates). master advanced while this WP ran and was merged at the end (see REPORT.md §4).",
+  "fix_commits": [
+    "e99614b (aether-kernel: profile2d chaining/area/self-intersection core, dxf_import ASCII reader, iges_import fixed-column reader, 36 lib unit tests + 9 kernel integration tests)",
+    "154e0e1 (product entries: POST /api/import/dxf + /api/import/igs, MCP aether_import_dxf + aether_import_iges, tool-count updates, 6 app gates + 5 mcp gates, fixtures)"
+  ],
+  "protocol": "Mirrors WP-D5: the new test targets were kept in the worktree while the **production sources were reverted to the base commit**, then the gate command was run (red), then the sources were restored with `git checkout HEAD -- <files>` and the same command was run green. Two variations, both documented below: (a) the app and MCP gates fail **behaviourally** (404 / unknown tool) because their test files only use pre-existing public API, so they compile against the base tree; (b) the kernel gate cannot compile against the base tree at all, because the reader modules do not exist there — that absence is itself the honest red for `aether_kernel::{dxf_import, iges_import, profile2d}`, and it is recorded as a compile-time red rather than being dressed up as a behavioural one.",
+  "recorded_at": "2026-12-06",
+  "cargo": "cargo 1.99.0, always `-j 1`",
+  "target_dir": "G:/newcad/target/wt/WP-D6",
+  "environment": {
+    "CARGO_TARGET_DIR": "G:/newcad/target/wt/WP-D6",
+    "OCCT_ROOT": "G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD",
+    "RUST_TEST_THREADS": "1"
+  },
+  "red_runs": [
+    {
+      "command": "cargo test -j 1 -p aether-app --test wp_d6_dxf_iges_import",
+      "production_sources": "ce63ed1 (production sources) + new test file from 154e0e1",
+      "reverted_files": [
+        "crates/aether-app/src/server.rs"
+      ],
+      "exit_code": 101,
+      "summary": "test result: FAILED. 0 passed; 6 failed; 0 ignored; 0 measured; 0 filtered out",
+      "representative_output": "panicked at crates/aether-app/tests/wp_d6_dxf_iges_import.rs:56: POST /api/import/dxf refused the drawing: {\"error\":\"Not found\"}; panicked at ...:309: an SPLINE refusal expected 422 (the route 404s)",
+      "evidence": "docs/evidence/waves/WP-D6/raw/proven_red_app_baseline.log"
+    },
+    {
+      "command": "cargo test -j 1 -p aether-mcp --test wp_d6_import_dxf_iges",
+      "production_sources": "ce63ed1 (production sources) + new test file from 154e0e1",
+      "reverted_files": [
+        "crates/aether-mcp/src/tools.rs",
+        "crates/aether-mcp/src/server.rs"
+      ],
+      "exit_code": 101,
+      "summary": "test result: FAILED. 0 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out",
+      "representative_output": "a well-formed DXF must import: \"Unknown MCP tool 'aether_import_dxf'\"; a well-formed IGES must import: \"Unknown MCP tool 'aether_import_iges'\"",
+      "evidence": "docs/evidence/waves/WP-D6/raw/proven_red_mcp_baseline.log"
+    },
+    {
+      "command": "cargo test -j 1 -p aether-kernel --test wp_d6_dxf_iges_import",
+      "production_sources": "ce63ed1 (production sources) + new test file from e99614b",
+      "reverted_files": [
+        "crates/aether-kernel/src/lib.rs",
+        "crates/aether-kernel/src/{profile2d,dxf_import,iges_import}.rs (moved out of the tree)"
+      ],
+      "exit_code": 101,
+      "summary": "error: could not compile `aether-kernel` (test \"wp_d6_dxf_iges_import\") due to 4 previous errors",
+      "representative_output": "error[E0432]: unresolved import `aether_kernel::dxf_import`; error[E0432]: unresolved import `aether_kernel::iges_import`; error[E0433]: cannot find `dxf_import` in `aether_kernel` (x2)",
+      "note": "A compile-time red, and it is the honest one: on the base commit there is no DXF parser, no IGES parser and no 2-D profile layer, so there is nothing for the integration test to call. It is NOT presented as a behavioural failure.",
+      "evidence": "docs/evidence/waves/WP-D6/raw/proven_red_kernel_baseline.log"
+    }
+  ],
+  "cases": [
+    {
+      "id": "import_dxf_profile",
+      "criterion": "required",
+      "register_ids": [
+        "M05"
+      ],
+      "test": "crates/aether-app/tests/wp_d6_dxf_iges_import.rs::import_dxf_profile",
+      "red_command": "cargo test -j 1 -p aether-app --test wp_d6_dxf_iges_import",
+      "red_exit_code": 101,
+      "red_output_summary": "POST /api/import/dxf answered {\"error\":\"Not found\"} (404) for every case: the base master has no DXF import product entry at all (register M05: no third-party drawing can enter the product).",
+      "red_evidence": "docs/evidence/waves/WP-D6/raw/proven_red_app_baseline.log",
+      "green_command": "cargo test -j 1 -p aether-app --test wp_d6_dxf_iges_import import_dxf_profile",
+      "green_exit_code": 0,
+      "green_output_summary": "The product's own TOP-view DXF of a 100 x 80 x 50 box imports to 1 closed loop, area 8000.000000 mm^2, bbox [0,0]..[100,80], duplicate_segment_count 4 (the HLR writer emits each outline edge twice), entity_record_count 8, units_source assumed_mm (the HLR writer declares no $INSUNITS). The plate-with-hole fixture imports to 2 loops / 1 region / 1 hole, area 7685.840734641020390 mm^2 vs the closed form 7685.840734641020390 (delta 0.000e0 <= 1e-6). The ARC+LINE semicircle imports to 628.3185307179587 (200*pi). The closed LWPOLYLINE imports to 1600 exactly. The JSON dxf_text form agrees.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-D6/raw/green_app.log",
+        "docs/evidence/waves/WP-D6/raw/green_app_measured.log"
+      ]
+    },
+    {
+      "id": "import_iges_curves",
+      "criterion": "required",
+      "register_ids": [
+        "M26",
+        "M05"
+      ],
+      "test": "crates/aether-app/tests/wp_d6_dxf_iges_import.rs::import_iges_curves",
+      "red_command": "cargo test -j 1 -p aether-app --test wp_d6_dxf_iges_import",
+      "red_exit_code": 101,
+      "red_output_summary": "POST /api/import/igs answered {\"error\":\"Not found\"} (404): no IGES reading path exists on the base.",
+      "red_evidence": "docs/evidence/waves/WP-D6/raw/proven_red_app_baseline.log",
+      "green_command": "cargo test -j 1 -p aether-app --test wp_d6_dxf_iges_import import_iges_curves",
+      "green_exit_code": 0,
+      "green_output_summary": "The IGES fixture imports as 10 curve entities (8 type-110 lines, 2 type-100 arcs, 0 type-126), 1 type-124 matrix applied to 4 curves, bbox [-10,0,0]..[300,210,0], 3 closed loops, area 16314.159265358979610 mm^2 vs the closed form 16000 + 100*pi = 16314.159265358979610 (delta 0.000e0 <= 1e-6). AETHER-CAD's own IGES export (types 190/192/128, no curves) is refused 422 'no supported curve'.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-D6/raw/green_app.log",
+        "docs/evidence/waves/WP-D6/raw/green_app_measured.log"
+      ],
+      "oracle_note": "The expected constant is written analytically in the test, not taken from the reader. The rectangle part of the area comes from independent shoelace terms; only the pi factor is shared with the reader's arc integral by construction, which is why the test also asserts the entity census (which cannot be self-consistent by accident)."
+    },
+    {
+      "id": "unreadable_dxf_iges_is_explicit",
+      "criterion": "required",
+      "register_ids": [
+        "M05",
+        "M26"
+      ],
+      "test": "crates/aether-app/tests/wp_d6_dxf_iges_import.rs::unreadable_dxf_iges_is_explicit",
+      "red_command": "cargo test -j 1 -p aether-app --test wp_d6_dxf_iges_import",
+      "red_exit_code": 101,
+      "red_output_summary": "The route 404s, so none of the refusal cases can even reach a reader; the first refusal assertion (status in 400..=499 on the empty body) passes accidentally on 404 but the very next assertion (body mentions 'closed profile') fails, which is why the red is real and not a vacuous pass.",
+      "red_evidence": "docs/evidence/waves/WP-D6/raw/proven_red_app_baseline.log",
+      "green_command": "cargo test -j 1 -p aether-app --test wp_d6_dxf_iges_import unreadable_dxf_iges_is_explicit",
+      "green_exit_code": 0,
+      "green_output_summary": "11 ill-formed requests are all non-2xx with a JSON reason and no geometry fields: open chain 422 'does not form a closed profile … 80.000000 mm', bow-tie 422 'crosses itself at [5.000000, 5.000000]', garbage DXF 422, empty body 400, binary DXF 422, in-section SPLINE 422 naming SPLINE, garbage IGES 4xx, surface-only IGES 422 naming type 128, empty IGES 400, and the three bad argument sets 400 'exactly one'. The seeded workspace handle is unchanged by every refusal.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-D6/raw/green_app.log"
+      ]
+    },
+    {
+      "id": "drawing_import_does_not_replace_the_workspace_body",
+      "criterion": "supporting (honesty of the sketch-profile channel)",
+      "register_ids": [
+        "M05"
+      ],
+      "test": "crates/aether-app/tests/wp_d6_dxf_iges_import.rs::drawing_import_does_not_replace_the_workspace_body",
+      "red_exit_code": 101,
+      "red_output_summary": "404 'Not found' on the positive control (no entry to reach).",
+      "red_evidence": "docs/evidence/waves/WP-D6/raw/proven_red_app_baseline.log",
+      "green_command": "cargo test -j 1 -p aether-app --test wp_d6_dxf_iges_import drawing_import_does_not_replace_the_workspace_body",
+      "green_exit_code": 0,
+      "green_output_summary": "A successful DXF import leaves last_final_handle equal to the pre-import handle and the workspace still exports its original box as STEP; the response states workspace_effect = none.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-D6/raw/green_app.log"
+      ]
+    },
+    {
+      "id": "dxf_json_forms_and_argument_errors_are_explicit",
+      "criterion": "supporting",
+      "register_ids": [
+        "M05"
+      ],
+      "test": "crates/aether-app/tests/wp_d6_dxf_iges_import.rs::dxf_json_forms_and_argument_errors_are_explicit",
+      "red_exit_code": 101,
+      "red_output_summary": "404 'Not found' on the positive control.",
+      "red_evidence": "docs/evidence/waves/WP-D6/raw/proven_red_app_baseline.log",
+      "green_command": "cargo test -j 1 -p aether-app --test wp_d6_dxf_iges_import dxf_json_forms_and_argument_errors_are_explicit",
+      "green_exit_code": 0,
+      "green_output_summary": "A zero chord tolerance, an empty `layers` array, a layer filter that matches nothing and an unreadable `path` are each 422 with a reason naming the argument; a tight endpoint tolerance does not glue a real 80 mm gap.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-D6/raw/green_app.log"
+      ]
+    },
+    {
+      "id": "own_iges_export_is_refused_as_surface_only",
+      "criterion": "supporting (M26 honesty)",
+      "register_ids": [
+        "M26",
+        "M05"
+      ],
+      "test": "crates/aether-app/tests/wp_d6_dxf_iges_import.rs::own_iges_export_is_refused_as_surface_only",
+      "red_exit_code": 101,
+      "red_output_summary": "404 'Not found' on the positive control.",
+      "red_evidence": "docs/evidence/waves/WP-D6/raw/proven_red_app_baseline.log",
+      "green_command": "cargo test -j 1 -p aether-app --test wp_d6_dxf_iges_import own_iges_export_is_refused_as_surface_only",
+      "green_exit_code": 0,
+      "green_output_summary": "The bundle channel's IGES bytes for a box are refused 422 with a reason that says the file carries no supported curve and names the surface type (190) it does carry.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-D6/raw/green_app.log"
+      ]
+    },
+    {
+      "id": "mcp_import_dxf_reports_exact_profile",
+      "criterion": "supporting (MCP half of the product entry)",
+      "register_ids": [
+        "M05"
+      ],
+      "test": "crates/aether-mcp/tests/wp_d6_import_dxf_iges.rs::mcp_import_dxf_reports_exact_profile",
+      "red_exit_code": 101,
+      "red_output_summary": "\"Unknown MCP tool 'aether_import_dxf'\" on the base master.",
+      "red_evidence": "docs/evidence/waves/WP-D6/raw/proven_red_mcp_baseline.log",
+      "green_command": "cargo test -j 1 -p aether-mcp --test wp_d6_import_dxf_iges",
+      "green_exit_code": 0,
+      "green_output_summary": "5/5 passed: exact plate profile (2 loops / 1 region / 1 hole, area 7685.840734641021), IGES census and matrix application, all three payload forms, tolerance/layer plumbing, and every unreadable drawing as an Err.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-D6/raw/green_mcp.log"
+      ]
+    },
+    {
+      "id": "kernel_reader_suite",
+      "criterion": "supporting (reader semantics behind the product gates)",
+      "register_ids": [
+        "M05",
+        "M26"
+      ],
+      "test": "crates/aether-kernel/tests/wp_d6_dxf_iges_import.rs (9 tests) + the 36 new lib unit tests",
+      "red_command": "cargo test -j 1 -p aether-kernel --test wp_d6_dxf_iges_import",
+      "red_exit_code": 101,
+      "red_output_summary": "Does not compile on the base: unresolved import `aether_kernel::dxf_import` / `iges_import`.",
+      "red_evidence": "docs/evidence/waves/WP-D6/raw/proven_red_kernel_baseline.log",
+      "green_command": "cargo test -j 1 -p aether-kernel --test wp_d6_dxf_iges_import",
+      "green_exit_code": 0,
+      "green_output_summary": "9/9 passed: exact areas and bboxes for the four DXF fixtures, IGES census + transform + exact area, refusals for open/bow-tie/garbage/surface-only, and the extracted L-profile extrudes to 40000.000000000 mm^3 = area x height (relative 0.000e0 <= 1e-6), which is the 'extrudable profile' promise measured rather than described.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-D6/raw/green_kernel.log",
+        "docs/evidence/waves/WP-D6/raw/green_kernel_measured.log",
+        "docs/evidence/waves/WP-D6/raw/green_kernel_lib.log"
+      ]
+    }
+  ],
+  "suite_results": {
+    "required_command": {
+      "command": "cargo test -j 1 -p aether-kernel -p aether-app -p aether-mcp --no-fail-fast",
+      "tree": "final tree: merge 5f386be6faef3648f616a7ae3d3954fea7b2a49c (master aaf2bcf)",
+      "exit_code": 0,
+      "test_binaries": 61,
+      "passed": 383,
+      "failed": 0,
+      "ignored": 0,
+      "evidence": "docs/evidence/waves/WP-D6/raw/final_suite_merged.log",
+      "evidence_also_exact_command": "docs/evidence/waves/WP-D6/raw/final_suite_required_command.log (the literal required command, without --no-fail-fast: same 61 binaries / 383 passed / 0 failed / 0 ignored)"
+    },
+    "product_gates": {
+      "kernel": "cargo test -j 1 -p aether-kernel --test wp_d6_dxf_iges_import -> 9 passed / 0 failed (raw/green_kernel.log)",
+      "kernel_lib": "cargo test -j 1 -p aether-kernel --lib -> 36 new unit tests in profile2d / dxf_import / iges_import, 0 failed (raw/green_kernel_lib.log)",
+      "app": "cargo test -j 1 -p aether-app --test wp_d6_dxf_iges_import -> 6 passed / 0 failed (raw/green_app.log)",
+      "mcp": "cargo test -j 1 -p aether-mcp --test wp_d6_import_dxf_iges -> 5 passed / 0 failed (raw/green_mcp.log)",
+      "fmt": "cargo fmt --all -- --check -> exit 0 (raw/fmt_check.log)",
+      "clippy": "cargo clippy -j 1 -p aether-kernel -p aether-mcp -p aether-app --lib -- -D warnings -> exit 0; new test targets clippy exit 0 (raw/fmt_clippy.log)",
+      "non_occt_build": "cargo test -j 1 -p aether-app --no-default-features --test wp_d6_dxf_iges_import -> 6 passed / 0 failed (raw/green_app_nocct.log); cargo test -j 1 -p aether-mcp --no-default-features --test wp_d6_import_dxf_iges -> 5 passed / 0 failed (raw/green_mcp_nocct.log). The 2-D readers are not feature-gated, so both build families behave identically."
+    },
+    "required_command_pre_merge": {
+      "command": "cargo test -j 1 -p aether-kernel -p aether-app -p aether-mcp --no-fail-fast",
+      "tree": "pre-merge task/WP-D6 (base ce63ed1 + WP-D6 commits e99614b, 154e0e1)",
+      "exit_code": 0,
+      "test_binaries": 58,
+      "passed": 364,
+      "failed": 0,
+      "ignored": 0,
+      "evidence": "docs/evidence/waves/WP-D6/raw/full_suite_occt.log"
+    }
+  },
+  "test_inventory": {
+    "test_attributes_base": 594,
+    "test_attributes_branch": 650,
+    "new_tests": 56,
+    "new_tests_breakdown": {
+      "crates/aether-kernel/src/profile2d.rs": 12,
+      "crates/aether-kernel/src/dxf_import.rs": 12,
+      "crates/aether-kernel/src/iges_import.rs": 12,
+      "crates/aether-kernel/tests/wp_d6_dxf_iges_import.rs": 9,
+      "crates/aether-app/tests/wp_d6_dxf_iges_import.rs": 6,
+      "crates/aether-mcp/tests/wp_d6_import_dxf_iges.rs": 5
+    },
+    "counted_with": "git grep -h -E '^\\s*#\\[(tokio::)?test\\]' <rev> -- 'crates/*.rs' 'crates/**/*.rs' | wc -l  => 594 at ce63ed1, 650 at HEAD",
+    "removed_or_skipped_existing_tests": 0,
+    "ignore_attributes_base": 0,
+    "ignore_attributes_branch": 0,
+    "existing_assertion_updates": [
+      "crates/aether-mcp/src/tools.rs::tool_count_and_names_are_stable: 27 -> 29 (+ pinned names `aether_import_dxf`, `aether_import_iges`)",
+      "crates/aether-mcp/src/server.rs::test_mcp_tool_list_is_stable_and_structurally_valid: 27 -> 29 (+ the same two names in the expected-name set)"
+    ],
+    "existing_assertion_update_reason": "The MCP tool list is a public contract pinned with exact counts; adding the two required WP-D6 drawing-import tools necessarily changes the count. The assertions stay exact (not relaxed) and both names are pinned in both places. Same maintenance WP-D1 (24->25), WP-I10 (25->26) and WP-D5 (26->27) did. Recorded in REPORT.md §4.",
+    "counted_on_tree": "594 test attributes at ce63ed1 vs 650 on task/WP-D6 before the master merge; the merged tree carries master's own additions on top (383 passed vs 364 pre-merge for the required command)."
+  },
+  "merge_commits": [
+    "5f386be6faef3648f616a7ae3d3954fea7b2a49c (merge of master aaf2bcf — WP-K7 sphere/cone/torus + contract v3.5 + WP-D4 evidence — into task/WP-D6; no conflicts; final tree under test)"
+  ],
+  "gate_s": {
+    "cases": 7,
+    "pass_refused_lie_unknown": "not run by WP-D6 (the frozen tools/gate_s/** is owned by gate-fix); the draft + case_change_record are delivered for merge",
+    "draft": "docs/evidence/waves/WP-D6/gate_s_cases_draft.json",
+    "case_change_record": "docs/evidence/gate_s/case_change_records/WP-D6.json"
+  },
+  "note_on_merge_sha": "5f386be6faef3648f616a7ae3d3954fea7b2a49c is the merge commit the final full suite was run on (docs/evidence/waves/WP-D6/raw/final_suite_merged.log). master aaf2bcf is the sha that was merged in."
+}

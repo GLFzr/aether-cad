@@ -1,0 +1,19 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-D6\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-D6\crates\aether-lang)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-D6\crates\aether-assembly)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-D6\crates\aether-decompiler)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-D6\crates\aether-mcp)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-D6\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 12s
+     Running tests\wp_d6_dxf_iges_import.rs (G:/newcad/target/wt/WP-D6\debug\deps\wp_d6_dxf_iges_import-8249d86419bee8a7.exe)
+
+running 6 tests
+test drawing_import_does_not_replace_the_workspace_body ... ok
+test dxf_json_forms_and_argument_errors_are_explicit ... ok
+test import_dxf_profile ... ok
+test import_iges_curves ... ok
+test own_iges_export_is_refused_as_surface_only ... ok
+test unreadable_dxf_iges_is_explicit ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

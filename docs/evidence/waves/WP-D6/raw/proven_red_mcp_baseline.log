@@ -1,0 +1,50 @@
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-D6\crates\aether-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.25s
+     Running tests\wp_d6_import_dxf_iges.rs (G:/newcad/target/wt/WP-D6\debug\deps\wp_d6_import_dxf_iges-8d1ccbc211b1953d.exe)
+
+running 5 tests
+test mcp_import_dxf_reports_exact_profile ... FAILED
+test mcp_import_iges_counts_curves_and_applies_transforms ... FAILED
+test payload_forms_and_argument_errors_are_explicit ... FAILED
+test tolerances_and_layer_filter_reach_the_reader ... FAILED
+test unreadable_drawings_are_errors_not_profiles ... FAILED
+
+failures:
+
+---- mcp_import_dxf_reports_exact_profile stdout ----
+
+thread 'mcp_import_dxf_reports_exact_profile' (154272) panicked at crates\aether-mcp\tests\wp_d6_import_dxf_iges.rs:69:10:
+a well-formed DXF must import: "Unknown MCP tool 'aether_import_dxf'"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- mcp_import_iges_counts_curves_and_applies_transforms stdout ----
+
+thread 'mcp_import_iges_counts_curves_and_applies_transforms' (172612) panicked at crates\aether-mcp\tests\wp_d6_import_dxf_iges.rs:101:10:
+a well-formed IGES must import: "Unknown MCP tool 'aether_import_iges'"
+
+---- payload_forms_and_argument_errors_are_explicit stdout ----
+
+thread 'payload_forms_and_argument_errors_are_explicit' (159572) panicked at crates\aether-mcp\tests\wp_d6_import_dxf_iges.rs:140:6:
+the base64 form must import: "Unknown MCP tool 'aether_import_dxf'"
+
+---- tolerances_and_layer_filter_reach_the_reader stdout ----
+
+thread 'tolerances_and_layer_filter_reach_the_reader' (176904) panicked at crates\aether-mcp\tests\wp_d6_import_dxf_iges.rs:208:6:
+import: "Unknown MCP tool 'aether_import_dxf'"
+
+---- unreadable_drawings_are_errors_not_profiles stdout ----
+
+thread 'unreadable_drawings_are_errors_not_profiles' (15956) panicked at crates\aether-mcp\tests\wp_d6_import_dxf_iges.rs:264:9:
+open_chain.dxf refusal must mention `closed profile`, got: Unknown MCP tool 'aether_import_dxf'
+
+
+failures:
+    mcp_import_dxf_reports_exact_profile
+    mcp_import_iges_counts_curves_and_applies_transforms
+    payload_forms_and_argument_errors_are_explicit
+    tolerances_and_layer_filter_reach_the_reader
+    unreadable_drawings_are_errors_not_profiles
+
+test result: FAILED. 0 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-mcp --test wp_d6_import_dxf_iges`

@@ -152,10 +152,7 @@ pub fn import_dxf_profile(text: &str) -> Result<DxfImportReport, String> {
 }
 
 /// [`import_dxf_profile`] with explicit tolerances and an optional layer filter.
-pub fn import_dxf_profile_with_options(
-    text: &str,
-    options: &DxfImportOptions,
-) -> Result<DxfImportReport, String> {
+pub fn import_dxf_profile_with_options(text: &str, options: &DxfImportOptions) -> Result<DxfImportReport, String> {
     if text.trim().is_empty() {
         return Err("the DXF payload is empty (0 bytes); refusing to import nothing".to_string());
     }
@@ -280,11 +277,7 @@ pub fn import_dxf_profile_with_options(
             .map(|chain| {
                 format!(
                     "{:.6} mm (from [{:.6}, {:.6}] to [{:.6}, {:.6}])",
-                    chain.gap_mm,
-                    chain.start[0],
-                    chain.start[1],
-                    chain.end[0],
-                    chain.end[1]
+                    chain.gap_mm, chain.start[0], chain.start[1], chain.end[0], chain.end[1]
                 )
             })
             .collect();
@@ -300,7 +293,11 @@ pub fn import_dxf_profile_with_options(
         let worst = chained
             .open_chains
             .iter()
-            .max_by(|left, right| left.gap_mm.partial_cmp(&right.gap_mm).unwrap_or(std::cmp::Ordering::Equal))
+            .max_by(|left, right| {
+                left.gap_mm
+                    .partial_cmp(&right.gap_mm)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
             .expect("open_chains is not empty");
         return Err(format!(
             "the DXF drawing holds {} closed loop(s) and {} chain(s) that do not close (largest gap {:.6} mm, \
@@ -324,7 +321,10 @@ pub fn import_dxf_profile_with_options(
         return Err(format!(
             "the DXF drawing's loop {} crosses itself at [{:.6}, {:.6}] ({} proper crossing(s) found); a \
              self-intersecting profile has no single filled region, so it is refused instead of being repaired",
-            first.loop_index, first.point[0], first.point[1], crossings.len()
+            first.loop_index,
+            first.point[0],
+            first.point[1],
+            crossings.len()
         ));
     }
 
@@ -417,7 +417,7 @@ fn parse_groups(text: &str) -> Result<Vec<DxfGroup>, String> {
     while matches!(lines.last(), Some(line) if line.trim().is_empty()) {
         lines.pop();
     }
-    if lines.len() % 2 != 0 {
+    if !lines.len().is_multiple_of(2) {
         return Err(format!(
             "the DXF payload has an odd number of lines ({}); an ASCII DXF is a sequence of (group code, value) \
              line pairs, so the file is truncated or is not a DXF",
@@ -616,7 +616,10 @@ fn read_lwpolyline(fields: &[(i32, String)]) -> Result<Vec<ProfileSegment>, Stri
             _ => {}
         }
     }
-    if vertices.iter().any(|(vertex, _)| vertex[0].is_nan() || vertex[1].is_nan()) {
+    if vertices
+        .iter()
+        .any(|(vertex, _)| vertex[0].is_nan() || vertex[1].is_nan())
+    {
         return Err("the DXF LWPOLYLINE entity has an incomplete vertex (a missing coordinate)".to_string());
     }
     if let Some(count) = declared_count {
@@ -655,8 +658,7 @@ fn bulge_span(start: [f64; 2], end: [f64; 2], bulge: f64) -> Result<ProfileSegme
     let chord = dx.hypot(dy);
     if chord == 0.0 {
         return Err(
-            "the DXF LWPOLYLINE entity has a zero-length span; a degenerate span cannot bound a region"
-                .to_string(),
+            "the DXF LWPOLYLINE entity has a zero-length span; a degenerate span cannot bound a region".to_string(),
         );
     }
     // `included` is the signed angle swept from `start` to `end`.
@@ -887,9 +889,8 @@ mod tests {
     #[test]
     fn lwpolyline_bulges_reproduce_a_circle() {
         // Two vertices, bulge 1 on both: two semicircles, i.e. a full circle of radius 10.
-        let dxf = drawing(
-            "0\nLWPOLYLINE\n8\nOUTLINE\n90\n2\n70\n1\n10\n0.0\n20\n0.0\n42\n1.0\n10\n20.0\n20\n0.0\n42\n1.0\n",
-        );
+        let dxf =
+            drawing("0\nLWPOLYLINE\n8\nOUTLINE\n90\n2\n70\n1\n10\n0.0\n20\n0.0\n42\n1.0\n10\n20.0\n20\n0.0\n42\n1.0\n");
         let report = import_dxf_profile(&dxf).expect("the bulge circle must import");
         assert_eq!(report.profile_count(), 1);
         let expected = std::f64::consts::PI * 100.0;

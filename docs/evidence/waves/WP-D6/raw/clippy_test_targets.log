@@ -1,0 +1,64 @@
+    Checking num-traits v0.2.19
+    Checking serde v1.0.229
+    Checking bytemuck v1.25.2
+    Checking safe_arch v0.7.4
+    Checking wide v0.7.33
+    Checking num-complex v0.4.6
+    Checking approx v0.5.1
+    Checking num-integer v0.1.47
+    Checking num-rational v0.4.2
+    Checking simba v0.9.1
+    Checking nalgebra v0.33.3
+    Checking aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-D6\crates\aether-contracts)
+    Checking aether-math v0.1.0 (G:\newcad\.worktrees\WP-D6\crates\aether-math)
+    Checking aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-D6\crates\aether-kernel)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.94s
+    Checking aether-app v0.1.0 (G:\newcad\.worktrees\WP-D6\crates\aether-app)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.56s
+   Compiling syn v3.0.10
+   Compiling bytemuck_derive v1.12.1
+    Checking bytemuck v1.25.2
+    Checking foldhash v0.2.0
+    Checking hashbrown v0.17.2
+   Compiling thiserror-impl v2.0.21
+   Compiling serde_derive v1.0.229
+   Compiling windows-interface v0.59.3
+   Compiling windows-implement v0.60.2
+    Checking windows-core v0.62.2
+    Checking serde v1.0.229
+    Checking thiserror v2.0.21
+    Checking indexmap v2.14.2
+    Checking safe_arch v0.7.4
+   Compiling zerocopy-derive v0.8.66
+    Checking zerocopy v0.8.66
+    Checking wide v0.7.33
+    Checking naga-types v30.0.2
+    Checking num-complex v0.4.6
+    Checking windows-future v0.3.2
+    Checking simba v0.9.1
+    Checking half v2.7.1
+    Checking windows-numerics v0.3.1
+    Checking windows-collections v0.3.2
+    Checking nalgebra v0.33.3
+    Checking naga v30.0.2
+    Checking wgpu-types v30.0.2
+    Checking hashbrown v0.16.1
+    Checking windows v0.62.2
+    Checking aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-D6\crates\aether-contracts)
+    Checking gpu-allocator v0.28.0
+    Checking wgpu-naga-bridge v30.0.2
+    Checking wgpu-hal v30.0.2
+    Checking aether-math v0.1.0 (G:\newcad\.worktrees\WP-D6\crates\aether-math)
+    Checking aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-D6\crates\aether-kernel)
+    Checking wgpu-core-deps-windows-linux-android v30.0.2
+   Compiling thiserror-impl v1.0.69
+    Checking thiserror v1.0.69
+    Checking wgpu-core v30.0.2
+    Checking naga v0.19.2
+    Checking wgpu v30.0.2
+    Checking aether-lang v0.1.0 (G:\newcad\.worktrees\WP-D6\crates\aether-lang)
+    Checking aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-D6\crates\aether-assembly)
+    Checking aether-render v0.1.0 (G:\newcad\.worktrees\WP-D6\crates\aether-render)
+    Checking aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-D6\crates\aether-decompiler)
+    Checking aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-D6\crates\aether-mcp)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 47.58s

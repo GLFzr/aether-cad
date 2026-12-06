@@ -1510,7 +1510,8 @@ fn resolve_drawing_import_payload(
         .get(text_key)
         .and_then(Value::as_str)
         .filter(|value| !value.trim().is_empty());
-    let supplied = usize::from(path.is_some()) + usize::from(base64_text.is_some()) + usize::from(inline_text.is_some());
+    let supplied =
+        usize::from(path.is_some()) + usize::from(base64_text.is_some()) + usize::from(inline_text.is_some());
     match supplied {
         0 => Err(tool_unsupported(
             tool,
@@ -3751,16 +3752,24 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 Ok(payload) => payload,
                 Err(response) => return Ok(response),
             };
-            let endpoint_tolerance_mm =
-                match optional_tolerance_mm(name, args, "endpoint_tolerance_mm", aether_kernel::profile2d::DEFAULT_ENDPOINT_TOLERANCE_MM) {
-                    Ok(value) => value,
-                    Err(response) => return Ok(response),
-                };
-            let chord_tolerance_mm =
-                match optional_tolerance_mm(name, args, "chord_tolerance_mm", aether_kernel::profile2d::DEFAULT_CHORD_TOLERANCE_MM) {
-                    Ok(value) => value,
-                    Err(response) => return Ok(response),
-                };
+            let endpoint_tolerance_mm = match optional_tolerance_mm(
+                name,
+                args,
+                "endpoint_tolerance_mm",
+                aether_kernel::profile2d::DEFAULT_ENDPOINT_TOLERANCE_MM,
+            ) {
+                Ok(value) => value,
+                Err(response) => return Ok(response),
+            };
+            let chord_tolerance_mm = match optional_tolerance_mm(
+                name,
+                args,
+                "chord_tolerance_mm",
+                aether_kernel::profile2d::DEFAULT_CHORD_TOLERANCE_MM,
+            ) {
+                Ok(value) => value,
+                Err(response) => return Ok(response),
+            };
             let layers = match dxf_layer_filter(name, args) {
                 Ok(layers) => layers,
                 Err(response) => return Ok(response),

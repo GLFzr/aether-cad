@@ -1,0 +1,28 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-D6\crates\aether-kernel)
+error[E0432]: unresolved import `aether_kernel::dxf_import`
+  --> crates\aether-kernel\tests\wp_d6_dxf_iges_import.rs:15:20
+   |
+15 | use aether_kernel::dxf_import::{import_dxf_profile, DxfImportOptions};
+   |                    ^^^^^^^^^^ could not find `dxf_import` in `aether_kernel`
+
+error[E0432]: unresolved import `aether_kernel::iges_import`
+  --> crates\aether-kernel\tests\wp_d6_dxf_iges_import.rs:16:20
+   |
+16 | use aether_kernel::iges_import::import_iges_curves;
+   |                    ^^^^^^^^^^^ could not find `iges_import` in `aether_kernel`
+
+error[E0433]: cannot find `dxf_import` in `aether_kernel`
+   --> crates\aether-kernel\tests\wp_d6_dxf_iges_import.rs:112:84
+    |
+112 | fn import_dxf_profile_with_layers(text: &str, layers: Vec<&str>) -> aether_kernel::dxf_import::DxfImportReport {
+    |                                                                                    ^^^^^^^^^^ could not find `dxf_import` in `aether_kernel`
+
+error[E0433]: cannot find `dxf_import` in `aether_kernel`
+   --> crates\aether-kernel\tests\wp_d6_dxf_iges_import.rs:117:20
+    |
+117 |     aether_kernel::dxf_import::import_dxf_profile_with_options(text, &options)
+    |                    ^^^^^^^^^^ could not find `dxf_import` in `aether_kernel`
+
+Some errors have detailed explanations: E0432, E0433.
+For more information about an error, try `rustc --explain E0432`.
+error: could not compile `aether-kernel` (test "wp_d6_dxf_iges_import") due to 4 previous errors
