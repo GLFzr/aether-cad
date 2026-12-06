@@ -1,0 +1,27 @@
+===== cargo test -j 1 -p aether-mcp --test wp_s9_honesty health_audit_flags_52pct_shrink -- --exact
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.21s
+     Running tests\wp_s9_honesty.rs (G:/newcad/target/wt/WP-S9\debug\deps\wp_s9_honesty-143f9617a3de6af2.exe)
+
+running 1 test
+test health_audit_flags_52pct_shrink ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.04s
+
+===== cargo test -j 1 -p aether-mcp --test wp_s9_honesty counterbore_volume_fields_agree -- --exact
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.21s
+     Running tests\wp_s9_honesty.rs (G:/newcad/target/wt/WP-S9\debug\deps\wp_s9_honesty-143f9617a3de6af2.exe)
+
+running 1 test
+test counterbore_volume_fields_agree ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.03s
+
+===== cargo test -j 1 -p aether-mcp --test wp_s9_honesty dfm_no_false_positive_on_groove_tool -- --exact
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.21s
+     Running tests\wp_s9_honesty.rs (G:/newcad/target/wt/WP-S9\debug\deps\wp_s9_honesty-143f9617a3de6af2.exe)
+
+running 1 test
+test dfm_no_false_positive_on_groove_tool ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
