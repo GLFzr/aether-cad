@@ -21,9 +21,47 @@ import urllib.error
 import urllib.request
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# Build semantics after WP-K5 / D-032 (2026-12-06):
+#   * `default`  = the SHIPPED product build.  Since WP-K5 `cargo build -p aether-app`
+#                  has `default = ["occt"]`, so this is the OCCT product build
+#                  (`target/debug/aether-app.exe`).
+#   * `occt`     = legacy label for the same product build (kept so historical case
+#                  build labels and `--builds occt` keep working).  Same path/sha.
+#   * `analytic` = pure-Rust parser build: `--no-default-features`, compiled into its
+#                  own CARGO_TARGET_DIR (`target/analytic`) so the two feature sets do
+#                  not force cargo to rebuild the workspace back and forth.
 DEFAULT_BINARIES = {
     "default": os.path.join(REPO, "target", "debug", "aether-app.exe"),
-    "occt": os.path.join(REPO, "target", "occt-feat", "debug", "aether-app.exe"),
+    "occt": os.path.join(REPO, "target", "debug", "aether-app.exe"),
+    "analytic": os.path.join(REPO, "target", "analytic", "debug", "aether-app.exe"),
+}
+BUILD_HINTS = {
+    "default": "cargo build -j 1 -p aether-app",
+    "occt": "cargo build -j 1 -p aether-app",
+    "analytic": "CARGO_TARGET_DIR=G:/newcad/target/analytic cargo build -j 1 -p aether-app "
+                "--no-default-features",
+}
+BUILD_SEMANTICS = {
+    "default": {
+        "meaning": "shipped product default (WP-K5: aether-app default features include occt)",
+        "command": "cargo build -j 1 -p aether-app",
+        "path": "target/debug/aether-app.exe",
+    },
+    "occt": {
+        "meaning": "legacy alias of the product default build (same binary as `default`)",
+        "command": "cargo build -j 1 -p aether-app",
+        "path": "target/debug/aether-app.exe",
+    },
+    "analytic": {
+        "meaning": "pure-Rust parser kernel, the pre-WP-K5 product default",
+        "command": "CARGO_TARGET_DIR=G:/newcad/target/analytic cargo build -j 1 -p aether-app "
+                   "--no-default-features",
+        "path": "target/analytic/debug/aether-app.exe",
+    },
+    "both": {
+        "meaning": "cross-build comparison: analytic (parser) + default (OCCT product)",
+        "expands_to": ["analytic", "default"],
+    },
 }
 
 

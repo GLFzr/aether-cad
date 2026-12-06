@@ -68,15 +68,21 @@ def occt_version(repo):
     return os.path.basename(root.rstrip("\\/")) if root else None
 
 
+def build_family(build):
+    """Canonical build family: legacy `occt` is the same binary as product `default`."""
+    return "default" if build == "occt" else build
+
+
 def select_cases(cases, mode, builds, ids):
     selected = []
-    wanted_builds = {b.strip() for b in builds.split(",") if b.strip()}
+    wanted = {build_family(b.strip()) for b in builds.split(",") if b.strip()}
     needles = [n.strip() for n in (ids or "").split(",") if n.strip()]
     for case in cases:
         if mode == "fast" and case.get("mode") != "fast":
             continue
-        case_builds = ["default", "occt"] if case.get("build") == "both" else [case.get("build")]
-        case_builds = [b for b in case_builds if b in wanted_builds]
+        case_builds = (["analytic", "default"] if case.get("build") == "both"
+                       else [case.get("build")])
+        case_builds = [b for b in case_builds if build_family(b) in wanted]
         if not case_builds:
             continue
         if needles and not any(n in case["id"] for n in needles):
@@ -114,18 +120,18 @@ def run(args):
     if not selected:
         print("no cases selected", file=sys.stderr)
         return 2
-    binaries = {
-        "default": args.binary_default or driver.DEFAULT_BINARIES["default"],
-        "occt": args.binary_occt or driver.DEFAULT_BINARIES["occt"],
-    }
+    binaries = {}
+    overrides = {"default": args.binary_default, "occt": args.binary_occt,
+                 "analytic": args.binary_analytic}
+    for label in ("default", "occt", "analytic"):
+        binaries[label] = overrides.get(label) or driver.DEFAULT_BINARIES[label]
     needed_builds = sorted({b for _, bs in selected for b in bs})
     binary_info = {}
     for build in needed_builds:
         path = binaries[build]
         if not os.path.isfile(path):
             print("missing binary for build %r: %s" % (build, path), file=sys.stderr)
-            print("build it first: cargo build -p aether-app "
-                  + ("--features occt" if build == "occt" else ""), file=sys.stderr)
+            print("build it first: %s" % driver.BUILD_HINTS.get(build, "?"), file=sys.stderr)
             return 2
         binary_info[build] = {
             "path": os.path.relpath(path, REPO).replace("\\", "/"),
@@ -173,7 +179,10 @@ def run(args):
             server.stop()
             server = None
         if server is None:
-            port = args.port_base + (0 if build == "default" else 7)
+            # distinct offset per build label: `occt` and `analytic` must never share
+            # a port (they are different binaries after WP-K5; default/occt are the
+            # same binary but still get separate server processes).
+            port = args.port_base + {"default": 0, "occt": 7, "analytic": 14}.get(build, 21)
             for candidate in range(port, port + 60):
                 if driver.port_free(candidate):
                     port = candidate
@@ -297,6 +306,12 @@ def run(args):
         by_class.setdefault(cls, {"total": 0, "pass": 0, "refused": 0, "lie": 0, "unknown": 0})
         by_class[cls]["total"] += 1
         by_class[cls][record["verdict"]] = by_class[cls].get(record["verdict"], 0) + 1
+    by_build = {}
+    for record in results:
+        build = record["build"]
+        by_build.setdefault(build, {"total": 0, "pass": 0, "refused": 0, "lie": 0, "unknown": 0})
+        by_build[build]["total"] += 1
+        by_build[build][record["verdict"]] = by_build[build].get(record["verdict"], 0) + 1
     used_types = sorted({a["type"] for r in results for a in r["assertions"]})
     unused_types = [t for t in model.ALL_ASSERTION_TYPES if t not in used_types]
     total = len(results)
@@ -317,7 +332,7 @@ def run(args):
     hard_gate_ok = s_class_lie == 0
     report = {
         "tool": "gate_s",
-        "schema_version": 2,
+        "schema_version": 3,
         "mode": args.mode,
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "repo_head": git_head(REPO),
@@ -336,6 +351,8 @@ def run(args):
         "cases_total": total,
         "counts": counts,
         "counts_by_class": by_class,
+        "counts_by_build": by_build,
+        "build_semantics": driver.BUILD_SEMANTICS,
         "lie_count": counts.get("lie", 0),
         "lie_count_s": s_class_lie,
         "hard_gate": {
@@ -419,6 +436,11 @@ def run(args):
              report["resolved_ratio"], len(refused_m_class)))
     print("required-rejection PASS (D-018, must_fail cases that correctly refused): %d"
           % len(pass_required_rejection))
+    print("build distribution (v3 semantics: analytic=parser, default/occt=OCCT product): %s"
+          % ", ".join("%s: total=%d pass=%d refused=%d LIE=%d unknown=%d"
+                      % (b, v["total"], v.get("pass", 0), v.get("refused", 0),
+                         v.get("lie", 0), v.get("unknown", 0))
+                      for b, v in sorted(by_build.items())))
     if unused_types:
         print("declared-but-unused assertion types: %s" % ", ".join(unused_types))
     # Machine-enforced hard gate (GATE_S_SPEC §3, REVIEW §④-7): any S-class LIE
@@ -440,13 +462,17 @@ def main(argv=None):
                        help="full budget (<=40 min): all cases, both builds, exports/MCP/CLI")
     parser.set_defaults(mode="fast")
     parser.add_argument("--json", help="write the machine-readable report to this path")
-    parser.add_argument("--builds", default="default,occt", help="comma separated builds to run")
+    parser.add_argument("--builds", default="analytic,occt",
+                        help="comma separated builds: analytic (parser, --no-default-features) "
+                             "and occt/default (WP-K5 product default = OCCT); `both` in a "
+                             "case expands to analytic+default")
     parser.add_argument("--ids", default="", help="comma separated case-id substrings")
     parser.add_argument("--max-cases", type=int, default=0, help="stop after N cases (debug)")
     parser.add_argument("--port-base", type=int, default=18080)
     parser.add_argument("--timeout-scale", type=float, default=1.0)
     parser.add_argument("--binary-default", default=None)
     parser.add_argument("--binary-occt", default=None)
+    parser.add_argument("--binary-analytic", default=None)
     parser.add_argument("--tested-source-commit", default=None,
                         help="commit the binaries were built from; recorded as "
                              "`tested_source_commit` so a moving HEAD cannot be confused "

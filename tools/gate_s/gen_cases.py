@@ -72,6 +72,29 @@ CORRECTED_VOLUME = {
 #   default-build A-S3 row has.
 S3_OCCT_ROW_IS_SUCCESS = True
 
+# ---------------------------------------------------------------------------
+# [v3 / D-032] build semantics after WP-K5 (OCCT is the product default)
+# ---------------------------------------------------------------------------
+# Before WP-K5 the corpus label `default` meant the pure-Rust parser kernel (the
+# app's default features then).  After WP-K5 `cargo build -p aether-app` IS the
+# OCCT product build, so the two real Gate-S builds are:
+#   old `default` -> `analytic` (--no-default-features, target/analytic/debug)
+#   old `occt`    -> `occt`     (product default = OCCT, target/debug)
+# Case ids keep their historical suffix (e.g. `A-S1c-default`) so v2 -> v3
+# verdicts stay comparable by id; the `build` field is authoritative.
+# Provenance: docs/evidence/gate_s/case_change_records/0006-k5-build-semantics.json
+BUILD_MAP = {"default": "analytic", "occt": "occt"}
+# Cases that intentionally exercise the SHIPPED product default (now OCCT).
+PRODUCT_DEFAULT_IDS = {"C-AUDIT-M18-default-build"}
+# Core cross-build (parser vs OCCT) cases: build both -> results for `analytic`
+# and `default`.  These expectations are build-independent invariants.
+BOTH_BUILD_IDS = {
+    "C-AUDIT-E1-box-exact",
+    "S1-export-igs-empty",
+    "S2-evaluate-failure-200",
+    "S3-stale-export-after-failure",
+}
+
 SCEN_REGISTERS = {
     "S1c": ["S05", "S06"],
     "S2": ["S05", "S06", "A03"],
@@ -135,6 +158,14 @@ def http(method, path, body=None):
 def make(cid, corpus, cls, build, mode, steps, expect, registers=None,
          kind=None, fresh=None, oracle=None, title=None, absent_is_unknown=False,
          proven_red=None):
+    # [v3 / D-032] build label mapping (see BUILD_MAP above): old `default`
+    # meant the parser kernel; after WP-K5 the product default is OCCT.
+    if cid in BOTH_BUILD_IDS:
+        build = "both"
+    elif cid in PRODUCT_DEFAULT_IDS:
+        build = "default"
+    else:
+        build = BUILD_MAP.get(build, build)
     case = {
         "id": cid,
         "corpus": corpus,

@@ -1,8 +1,10 @@
 # Gate-S acceptance instrument (`tools/gate_s/`)
 
-> Owner: WP0.2 (gate-build; v2 rework by gate-fix) · **frozen v1**: `bd767e2` /
-> tag `gate-s/baseline` (historical) · **frozen v2**: tag `gate-s/baseline-v2`,
-> see `docs/evidence/gate_s/FREEZE.md` and `case_change_records/` · design:
+> Owner: WP0.2 (gate-build; v2 rework by gate-fix; v3 build-semantics refreeze) ·
+> **frozen v1**: `bd767e2` / tag `gate-s/baseline` (historical) · **frozen v2**:
+> tag `gate-s/baseline-v2`, see `docs/evidence/gate_s/FREEZE.md` · **frozen v3**:
+> tag `gate-s/baseline-v3` (WP-K5 build semantics: analytic vs OCCT), see
+> `docs/evidence/gate_s/FREEZE_v3.md` · design:
 > `docs/evidence/plan_audit/GATE_S_SPEC.md`, `docs/NEXT_ROUND_PLAN_V3.md` §4.1/§5.2.
 
 Gate-S turns "we fixed 90%" into one measurement. It drives the **shipped
@@ -33,6 +35,24 @@ D-018 (must_fail PASS accounting): a `must_fail` case whose required behaviour
 and also emits `fixed_ratio_strict = (pass - pass_required_rejection)/total` —
 capability actually delivered. `resolved_ratio` is unchanged.
 
+## Build semantics (v3, after WP-K5)
+
+WP-K5 made OCCT the **product default** (`crates/aether-app/Cargo.toml:
+[features] default = ["occt"]`), so the two Gate-S builds are:
+
+| build | meaning | build command | binary |
+|---|---|---|---|
+| `analytic` | pure-Rust parser kernel (the pre-WP-K5 product default) | `CARGO_TARGET_DIR=G:/newcad/target/analytic cargo build -j 1 -p aether-app --no-default-features` | `target/analytic/debug/aether-app.exe` |
+| `default` | **shipped product default = OCCT** | `cargo build -j 1 -p aether-app` | `target/debug/aether-app.exe` |
+| `occt` | legacy alias of `default` (same binary and sha) | same as `default` | `target/debug/aether-app.exe` |
+| `both` | cross-build comparison: analytic + default | both of the above | both |
+
+A case's `build` field selects one of these; `both` runs it twice. Every report
+records `build_semantics`, `counts_by_build` (lie distribution per build) and
+each binary's sha256 + `stable_during_run`. v2's `default` column actually
+measured the OCCT kernel (D-032), so only v3 reports are valid analytic-vs-OCCT
+comparisons — see `case_change_records/0006-k5-build-semantics.json`.
+
 No solver/kernel API is imported. `python tools/gate_s/run.py --fast` returns a
 JSON report with a concrete `lie_count`; `--full` adds exports, STEP/STL
 oracles, MCP/CLI probes, performance and both-build comparison.
@@ -48,22 +68,25 @@ built from when `git HEAD` has moved on; the report records both
 Reproducing the **v1 (pre-fix) baseline** with the restored 168-case corpus
 (binaries preserved under `target/gate_s_bin/0f8e5cc/`, untracked).  Write the
 output to `target/…`, never over `docs/evidence/gate_s/report_baseline.json`:
-that file is the preserved v1 artefact (see `FREEZE.md` §6):
+that file is the preserved v1 artefact (see `FREEZE.md` §6).  The corpus build
+labels are v3 semantics (`analytic` = the pre-WP-K5 default binary), so the old
+default binary is passed as `--binary-analytic`:
 
 ```
 python tools/gate_s/run.py --fast \
    --tested-source-commit 0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69 \
-   --binary-default target/gate_s_bin/0f8e5cc/aether-app-default.exe \
-   --binary-occt    target/gate_s_bin/0f8e5cc/aether-app-occt.exe \
+   --binary-analytic target/gate_s_bin/0f8e5cc/aether-app-default.exe \
+   --binary-occt     target/gate_s_bin/0f8e5cc/aether-app-occt.exe \
    --json target/gate_s_v1_remeasure.json
 ```
 
 On the restored corpus this returns `lie=81` (v1 file said 78 because three LIE
 cases had been deleted; see `case_change_records/0001-…`).
 
-If those copies are lost, rebuild the same commit in a detached worktree with
-`cargo build -j 1 -p aether-app` (+`--features occt`) and pass the result via
-`--binary-default/--binary-occt`.
+If those copies are lost, rebuild the same commit in a detached worktree:
+`cargo build -j 1 -p aether-app --no-default-features` for the analytic binary
+and `cargo build -j 1 -p aether-app --features occt` for the OCCT binary, then
+pass them via `--binary-analytic/--binary-occt`.
 
 ## Layout
 
@@ -71,7 +94,7 @@ If those copies are lost, rebuild the same commit in a detached worktree with
 |---|---|
 | `run.py` | runner: `--fast` (<=6 min) / `--full` (<=40 min), both builds, JSON report |
 | `driver.py` | owned `aether-app --serve` processes, HTTP/MCP/CLI transport, handle-count probe |
-| `model.py` | case schema, 35 atomic assertion types, shipped-byte parsers (STEP/STL/DXF/SVG), verdict classifier |
+| `model.py` | case schema, 36 atomic assertion types, shipped-byte parsers (STEP/STL/DXF/SVG), verdict classifier |
 | `gen_cases.py` | generator for all three corpora (Corpus-A mechanically from `matrix.json`) |
 | `cases/a_matrix.json` | Corpus-A: 66 cases = `matrix.json` 66 rows (33 scenarios x 2 builds) |
 | `cases/b_delivery.json` | Corpus-B: 28 cases = the 10 grading dimensions A–J of `INDUSTRIAL_CHALLENGE.md` |
@@ -111,10 +134,12 @@ Step ops: `evaluate` (`model` or inline `source`, optional `source_pad`,
 (method/path/body), `snapshot` (index), `cli` (args). `repo`-kind cases assert
 shipped-ledger facts (docs/CI/assets) and need no server.
 
-`mode` is the minimum budget that runs the case; `build` is `default`, `occt`
-or `both`. A case is `must_fail: true` when the expectation is a refusal.
+`mode` is the minimum budget that runs the case; `build` is `analytic`
+(pure parser), `default` (shipped product default = OCCT), `occt` (legacy alias
+of `default`) or `both` (analytic + default). A case is `must_fail: true` when
+the expectation is a refusal.
 
-## Atomic assertion types (35 executable)
+## Atomic assertion types (36 executable)
 
 The Gate-S spec lists 13 keys; `volume_rel_tol` is the tolerance parameter of
 `volume_expect`, so 12 are standalone checks. WP0.2 required "13 -> 20"; we
@@ -190,20 +215,26 @@ assertion, or duplicate ids.
 
 ## Budgets
 
-* `--fast`: 141 results (the 141 fast-mode cases on their own builds), v2 measured
-  **127.6 s** on `tested_source_commit=78b17e3` (budget 360 s). Slow scale cases
-  (`S16b/c/d/g/h`, housing/asm models, CLI builder, 48-hole performance) are
-  `mode:"full"` and are reported as not run.
-* `--full`: 168 results (whole corpus), v2 measured **780.0 s** (budget 2400 s).
-  The report records `elapsed_secs` and `budget_ok` from the run.
+* `--fast`: **157 results** (153 fast-mode cases; the 4 `both` cases run on
+  analytic + default), v3 measured **101.5 s** on `tested_source_commit=7da123e`
+  (budget 360 s). Slow scale cases (`S16b/c/d/g/h`, housing/asm models, CLI
+  builder, 48-hole performance) are `mode:"full"` and are reported as not run.
+* `--full`: **184 results** (180 cases + the 4 `both` extra builds), v3 measured
+  **533.2 s** (budget 2400 s). The report records `elapsed_secs` and
+  `budget_ok` from the run.
+* Historical: v2 (`tested_source_commit=78b17e3`) measured 127.6 s / 780.0 s for
+  141 / 168 results; its `default` column actually ran the OCCT kernel (D-032),
+  so only v3 is a valid analytic-vs-OCCT comparison.
 
-## Freeze v2
+## Freeze v3
 
-`tools/gate_s/**` is frozen by tag `gate-s/baseline-v2`; the tag points to a
+`tools/gate_s/**` is frozen by tag `gate-s/baseline-v3`; the tag points to a
 freeze commit that is **not on master** (Lead owns the master commit). See
-`docs/evidence/gate_s/FREEZE.md` for the frozen scope, case/assertion/tolerance
-tables, and the v1→v2 change list; any later case/tolerance change requires a
-`case_change_records/` entry (GATE_S_SPEC §4.1, V3 §5.2-2).
+`docs/evidence/gate_s/FREEZE_v3.md` for the build semantics (analytic vs
+default/OCCT), frozen scope, case/assertion/tolerance tables and the v2→v3
+change list; any later case/tolerance/build change requires a
+`case_change_records/` entry (GATE_S_SPEC §4.1, V3 §5.2-2). The v2 freeze is
+preserved in `FREEZE.md` (historical).
 
 ## Register coverage
 

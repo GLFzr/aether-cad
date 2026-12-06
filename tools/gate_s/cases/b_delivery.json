@@ -3,7 +3,7 @@
   "id": "B-A-housing-volume",
   "corpus": "B",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "full",
   "kind": "evaluate",
   "steps": [
@@ -59,7 +59,7 @@
   "id": "B-B-drain-delta",
   "corpus": "B",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "full",
   "kind": "evaluate",
   "steps": [
@@ -86,7 +86,7 @@
   "id": "B-B-oil-delta",
   "corpus": "B",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "full",
   "kind": "evaluate",
   "steps": [
@@ -113,7 +113,7 @@
   "id": "B-C-fillet-default",
   "corpus": "B",
   "class": "S",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "sequence",
   "steps": [
@@ -171,7 +171,7 @@
   "id": "B-C-draft-angle",
   "corpus": "B",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "sequence",
   "steps": [
@@ -201,7 +201,7 @@
   "id": "B-C-shell-basic",
   "corpus": "B",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "sequence",
   "steps": [
@@ -230,7 +230,7 @@
   "id": "B-C-shell-holes",
   "corpus": "B",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "full",
   "kind": "evaluate",
   "steps": [
@@ -254,7 +254,7 @@
   "id": "B-D-pattern8-volume",
   "corpus": "B",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "evaluate",
   "steps": [
@@ -279,7 +279,7 @@
   "id": "B-D-rib-hole-clash",
   "corpus": "B",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "full",
   "kind": "evaluate",
   "steps": [
@@ -302,7 +302,7 @@
   "id": "B-E-flange-sweep",
   "corpus": "B",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "full",
   "kind": "evaluate",
   "steps": [
@@ -328,7 +328,7 @@
   "id": "B-E-detach-disclosed",
   "corpus": "B",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "full",
   "kind": "evaluate",
   "steps": [
@@ -350,7 +350,7 @@
   "id": "B-F-interference-injected",
   "corpus": "B",
   "class": "M",
-  "build": "default",
+  "build": "analytic",
   "mode": "full",
   "kind": "evaluate",
   "steps": [
@@ -375,7 +375,7 @@
   "id": "B-F-interference-nominal",
   "corpus": "B",
   "class": "M",
-  "build": "default",
+  "build": "analytic",
   "mode": "full",
   "kind": "evaluate",
   "steps": [
@@ -400,7 +400,7 @@
   "id": "B-F-min-distance",
   "corpus": "B",
   "class": "M",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "sequence",
   "steps": [
@@ -432,7 +432,7 @@
   "id": "B-G-housing-step",
   "corpus": "B",
   "class": "M",
-  "build": "default",
+  "build": "analytic",
   "mode": "full",
   "kind": "sequence",
   "steps": [
@@ -464,7 +464,7 @@
   "id": "B-G-housing-pmi",
   "corpus": "B",
   "class": "M",
-  "build": "default",
+  "build": "analytic",
   "mode": "full",
   "kind": "sequence",
   "steps": [
@@ -493,7 +493,7 @@
   "id": "B-G-drawing-dims",
   "corpus": "B",
   "class": "M",
-  "build": "default",
+  "build": "analytic",
   "mode": "full",
   "kind": "sequence",
   "steps": [
@@ -522,7 +522,7 @@
   "id": "B-G-import",
   "corpus": "B",
   "class": "M",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "http",
   "steps": [
@@ -549,7 +549,7 @@
   "id": "B-H-mass",
   "corpus": "B",
   "class": "M",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "evaluate",
   "steps": [
@@ -574,7 +574,7 @@
   "id": "B-H-inertia",
   "corpus": "B",
   "class": "M",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "evaluate",
   "steps": [
@@ -596,7 +596,7 @@
   "id": "B-H-bom",
   "corpus": "B",
   "class": "M",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "evaluate",
   "steps": [
@@ -620,7 +620,7 @@
   "id": "B-I-bore-sweep",
   "corpus": "B",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "full",
   "kind": "evaluate",
   "steps": [
@@ -646,7 +646,7 @@
   "id": "B-J-partname",
   "corpus": "B",
   "class": "D",
-  "build": "default",
+  "build": "analytic",
   "mode": "full",
   "kind": "sequence",
   "steps": [
@@ -701,7 +701,7 @@
   "id": "B-J-dxf-empty",
   "corpus": "B",
   "class": "S",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "sequence",
   "steps": [
@@ -731,7 +731,7 @@
   "id": "B-J-standard-parts",
   "corpus": "B",
   "class": "M",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "sequence",
   "steps": [
