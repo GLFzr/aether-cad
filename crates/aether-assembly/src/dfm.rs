@@ -1,4 +1,5 @@
 use aether_contracts::{ConstructiveStepSnapshot, EdgeConvexityTag, FaceMetadataContract, SurfaceTypeTag};
+use aether_lang::tolerance::{ParameterTolerance, ToleranceDimension};
 use serde::{Deserialize, Serialize};
 
 /// Maximum drillable depth-to-diameter ratio for a straight 3-axis bore before
@@ -51,6 +52,39 @@ impl DfmBodyRole {
     }
 }
 
+/// What tolerance band a manufacturing process can hold **without special measures**.
+///
+/// The numbers are the documented defaults of the audit (they are policy, not physics): a normal
+/// 3-axis CNC shop holds a `0.1 mm` band on a milled feature, gets expensive below `0.1 mm` and
+/// needs grinding/EDM/honing + full inspection below `0.02 mm`; injection moulding is coarser
+/// (`0.2 mm` normal, `0.05 mm` special). They are revisited in `REPORT.md` of WP-I2 rather than
+/// being hidden inside a message string.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct ToleranceCapability {
+    pub process: &'static str,
+    /// A band narrower than this needs a precision finishing operation (cost +, still feasible).
+    pub warning_below_band_mm: f64,
+    /// A band narrower than this is outside the process's normal capability: grinding / EDM /
+    /// honing and 100 % inspection, or loosen the tolerance.
+    pub error_below_band_mm: f64,
+}
+
+/// Documented tolerance capability of a manufacturing process (see [`ToleranceCapability`]).
+pub fn tolerance_capability(process: ManufacturingProcess) -> ToleranceCapability {
+    match process {
+        ManufacturingProcess::Cnc3Axis => ToleranceCapability {
+            process: "Cnc3Axis",
+            warning_below_band_mm: 0.1,
+            error_below_band_mm: 0.02,
+        },
+        ManufacturingProcess::InjectionMolding { .. } => ToleranceCapability {
+            process: "InjectionMolding",
+            warning_below_band_mm: 0.2,
+            error_below_band_mm: 0.05,
+        },
+    }
+}
+
 impl DfmAuditor {
     /// Audit one snapshot as a manufactured part (the historical, unchanged behaviour).
     pub fn audit_snapshot(snap: &ConstructiveStepSnapshot, process: ManufacturingProcess) -> Vec<DfmViolation> {
@@ -77,6 +111,115 @@ impl DfmAuditor {
                 snap.feature_name, snap.step_index
             )),
         }
+    }
+
+    /// WP-I2 / M09 / R56 — the **tolerance half of DFM**: is the declared tolerance band
+    /// manufacturable by this process without an unstated special operation?
+    ///
+    /// This is what makes tolerance a first-class citizen instead of metadata (register M09: "±0.02
+    /// only metadata, does not participate in any analysis"). Only *linear* tolerances are judged
+    /// here; an angular tolerance is a different process question and stays in the inspection plan.
+    ///
+    /// * a parameter **without** a tolerance produces no finding;
+    /// * a band narrower than [`ToleranceCapability::warning_below_band_mm`] produces
+    ///   `DFM-TOL-001` (WARNING: precision finishing / cost);
+    /// * a band narrower than [`ToleranceCapability::error_below_band_mm`] produces `DFM-TOL-002`
+    ///   (ERROR: outside normal process capability, needs grinding/EDM/honing + 100 % inspection).
+    ///
+    /// The message names the parameter, the band and the capability so the finding is checkable
+    /// without re-deriving the thresholds.
+    pub fn audit_tolerance_feasibility(
+        tolerances: &[ParameterTolerance],
+        process: ManufacturingProcess,
+    ) -> Vec<DfmViolation> {
+        let capability = tolerance_capability(process);
+        let mut violations = Vec::new();
+        for tolerance in tolerances {
+            if tolerance.dimension != ToleranceDimension::Linear {
+                continue;
+            }
+            let Some(band_mm) = tolerance.band_width_mm() else {
+                continue;
+            };
+            if !(band_mm.is_finite() && band_mm >= 0.0) {
+                // A non-finite/non-positive band cannot reach this point through the validated
+                // tolerance model; if a caller hand-builds one, report it instead of guessing.
+                violations.push(DfmViolation {
+                    code: "DFM-TOL-000".into(),
+                    severity: "ERROR".into(),
+                    message: format!(
+                        "Tolerance '{}' has a non-physical band width ({band_mm} mm); a \
+                         manufacturability verdict cannot be derived from it.",
+                        tolerance.name
+                    ),
+                    affected_ids: vec![],
+                    auto_fix_dsl_snippet: format!(
+                        "// Fix the `@param` tolerance of '{}' (finite deviations, upper >= lower)",
+                        tolerance.name
+                    ),
+                });
+                continue;
+            }
+            if band_mm >= capability.warning_below_band_mm {
+                continue;
+            }
+            let narrow = band_mm < capability.error_below_band_mm;
+            let (code, severity, requirement) = if narrow {
+                (
+                    "DFM-TOL-002",
+                    "ERROR",
+                    format!(
+                        "needs grinding / EDM / honing and 100 % inspection: the band is narrower than \
+                         the {} normal capability of {:.3} mm",
+                        capability.process, capability.error_below_band_mm
+                    ),
+                )
+            } else {
+                (
+                    "DFM-TOL-001",
+                    "WARNING",
+                    format!(
+                        "needs a precision finishing pass and a capability study: the band is narrower \
+                         than the {} normal capability of {:.3} mm",
+                        capability.process, capability.warning_below_band_mm
+                    ),
+                )
+            };
+            violations.push(DfmViolation {
+                code: code.into(),
+                severity: severity.into(),
+                message: format!(
+                    "Parameter '{}' carries {} {:?} (band {:.4} mm): {}.",
+                    tolerance.name,
+                    tolerance.format_deviations(),
+                    tolerance.unit,
+                    band_mm,
+                    requirement
+                ),
+                affected_ids: vec![],
+                auto_fix_dsl_snippet: format!(
+                    "// Widen the tolerance of '{}' above {:.3} mm band to stay inside normal {} \
+                     capability, or route the feature through the special process named in the message",
+                    tolerance.name, capability.warning_below_band_mm, capability.process
+                ),
+            });
+        }
+        violations
+    }
+
+    /// Full part DFM audit: the geometric rules **plus** the tolerance feasibility rules.
+    ///
+    /// A construction tool body keeps its explicit refusal (the role check runs first), so a
+    /// tolerance finding can never be the "only" output for a body that was not audited as a part.
+    pub fn audit_part_with_tolerances(
+        snap: &ConstructiveStepSnapshot,
+        process: ManufacturingProcess,
+        role: DfmBodyRole,
+        tolerances: &[ParameterTolerance],
+    ) -> Result<Vec<DfmViolation>, String> {
+        let mut violations = Self::audit_snapshot_for_role(snap, process, role)?;
+        violations.extend(Self::audit_tolerance_feasibility(tolerances, process));
+        Ok(violations)
     }
 
     fn audit_part_snapshot(snap: &ConstructiveStepSnapshot, process: ManufacturingProcess) -> Vec<DfmViolation> {

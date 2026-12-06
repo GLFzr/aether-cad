@@ -10,4 +10,5 @@ pub mod mechanism;
 pub mod routing_piping;
 pub mod sheetmetal_3d;
 pub mod sheetmetal_dxf;
+pub mod tolerance;
 pub mod tree;
