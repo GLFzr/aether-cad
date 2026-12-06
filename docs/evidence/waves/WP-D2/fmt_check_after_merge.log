@@ -1,0 +1,2 @@
+# post-merge (master 3bc575f): cargo fmt --all -- --check
+# exit=0

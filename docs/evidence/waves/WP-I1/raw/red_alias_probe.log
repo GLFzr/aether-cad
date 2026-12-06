@@ -1,0 +1,22 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I1\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.67s
+     Running tests\wp_i1_alias_probe.rs (G:/newcad/target/wt/WP-I1\debug\deps\wp_i1_alias_probe-a745bb28d6451d7a.exe)
+
+running 1 test
+1->2 rebind report: resolved=[1] missing=[]
+1->2 rematch: faces 5/7 (71.4%) edges 15/15 (100.0%) total 90.9% missing f=2 e=0 new f=3 e=3 position_inconsistent=0
+1->2 rebind returned Ok([1]) -> bore wall centroid x = 29.999999999999996 (old bore was at x = 50; a silent alias to another hole is the defect)
+
+thread 'alias_population_change_must_not_rebind_silently' (166300) panicked at crates\aether-kernel\tests\wp_i1_alias_probe.rs:69:5:
+ALIAS DEFECT: the old bore-wall id survived the 1->2 hole population change (rematch matched it: [RematchedEntity { id: PersistentId(15120989052244823813), kind: Face, old_entity_id: 1, new_entity_id: 1, normalized_position_delta: 0.19999999999999973, position_consistent: true }])
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test alias_population_change_must_not_rebind_silently ... FAILED
+
+failures:
+
+failures:
+    alias_population_change_must_not_rebind_silently
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+error: test failed, to rerun pass `-p aether-kernel --test wp_i1_alias_probe`

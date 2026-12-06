@@ -1,0 +1,25 @@
+# WP-D2 proven-red evidence — proven_red_baseline_probe.log
+# generated 2026-12-06 10:49:36 by agent wp-d2
+
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-D2-baseline\crates\aether-lang)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.42s
+     Running tests\probe_wp_d2_red.rs (G:/newcad/target/wt/WP-D2-baseline\debug\deps\probe_wp_d2_red-b068b7a7accd7b70.exe)
+
+running 1 test
+test assembly_module_parses_on_baseline ... FAILED
+
+failures:
+
+---- assembly_module_parses_on_baseline stdout ----
+
+thread 'assembly_module_parses_on_baseline' (168024) panicked at crates\aether-lang\tests\probe_wp_d2_red.rs:22:10:
+RED on baseline: an assembly module with part(...) declarations must parse: CompilerDiagnostic { message: "Unexpected top-level token 'part'", line: 6, col: 1, snippet: "part(\"PLATE-001\", solid = plate, material = \"steel\");", suggestion: "Expected @param, param, sketch, surface, or let statement." }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    assembly_module_parses_on_baseline
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-lang --test probe_wp_d2_red`
