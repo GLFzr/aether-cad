@@ -1,0 +1,6 @@
+// WP-K11 (M20) 48-hole performance fixture: 12 x 4 through holes in one linear pattern.
+// Closed-form volume: 260*160*20 - 48*pi*(5/2)^2*20 = 813150.4440784613 mm^3.
+// gate-level criterion: `forty_eight_holes_under_2s` (Gate-S case C-AUDIT-M20-performance-v2).
+let plate = box(dx = 260.0mm, dy = 160.0mm, dz = 20.0mm)
+    |> linear_pattern(count_x = 12, count_y = 4, spacing_x = 20.0mm, spacing_y = 30.0mm,
+                      hole_diam = 5.0mm, origin = [20mm, 25mm, -1mm], depth = 22mm);
