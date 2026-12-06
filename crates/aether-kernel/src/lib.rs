@@ -14,6 +14,7 @@ pub mod mesh_3mf_stl;
 pub mod persistent_id;
 pub mod sdf;
 pub mod selector;
+pub mod sheetmetal;
 pub mod ssi_fillet;
 pub mod step_io;
 pub mod step_parser;
