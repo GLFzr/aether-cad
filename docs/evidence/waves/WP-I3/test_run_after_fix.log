@@ -1,59 +1,59 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.19s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.13s
      Running unittests src\lib.rs (G:/newcad/target/wt/WP-I3\debug\deps\aether_assembly-e4754dee1a5732f0.exe)
 
 running 54 tests
-test assembly::tests::explicit_density_wins_over_the_material_label ... ok
 test assembly::tests::default_density_is_labelled_as_an_assumption ... ok
+test assembly::tests::explicit_density_wins_over_the_material_label ... ok
 test constraint_solver::tests::rank_detects_duplicate_rows ... ok
-test constraint_solver::tests::solver_converges_to_target_and_reports_zero_iterations_when_already_satisfied ... ok
 test constraint_solver::tests::null_space_helpers_have_expected_dimensions_and_contents ... ok
-test assembly::tests::material_table_resolves_case_and_separators ... ok
-test dfm::tests::test_short_large_bore_along_x_axis_passes ... ok
 test constraint_solver::tests::solver_never_reports_convergence_for_an_unsatisfiable_target ... ok
-test dof_solver::tests::grounded_parts_have_no_variables_and_are_not_moved ... ok
-test dfm::tests::test_deep_narrow_bore_along_x_axis_is_flagged ... ok
-test fea_lite::tests::test_voxel_hollow_geometry_reduces_occupied_count ... ok
-test dfm::tests::test_thick_wall_bore_passes ... ok
-test dof_solver::tests::analytic_jacobian_matches_central_differences_for_every_mate_kind ... ok
-test dfm::tests::test_thin_wall_between_bore_and_outer_face_is_flagged ... ok
-test constraint_solver::tests::left_null_residual_separates_redundant_from_conflicting_rows ... ok
-test dof_solver::tests::analytic_jacobian_matches_oracle_near_the_converged_configuration ... ok
+test dfm::tests::test_short_large_bore_along_x_axis_passes ... ok
+test constraint_solver::tests::solver_converges_to_target_and_reports_zero_iterations_when_already_satisfied ... ok
 test dfm::tests::groove_tool_body_is_refused_instead_of_audited_as_a_part ... ok
-test fea_lite::tests::test_voxel_static_responds_to_hollow_geometry ... ok
+test dfm::tests::test_deep_narrow_bore_along_x_axis_is_flagged ... ok
+test assembly::tests::material_table_resolves_case_and_separators ... ok
+test dfm::tests::test_thick_wall_bore_passes ... ok
+test dfm::tests::test_thin_wall_between_bore_and_outer_face_is_flagged ... ok
+test interference::tests::tri_tri_intersect_detects_shared_boundary_segment ... ok
+test interference::tests::tri_tri_intersect_detects_transversal_crossing ... ok
+test dof_solver::tests::grounded_parts_have_no_variables_and_are_not_moved ... ok
+test dof_solver::tests::analytic_jacobian_matches_oracle_near_the_converged_configuration ... ok
 test fea_lite::tests::test_voxel_grid_dims_scale_with_part_length ... ok
-test interference::tests::bvh_unsigned_distance_matches_brute_force ... ok
+test interference::tests::tri_tri_intersect_rejects_parallel_separated ... ok
 test interference::tests::containment_is_reported_with_the_exact_inner_volume ... ok
+test interference::tests::mesh_volume_of_a_unit_cube_is_one ... ok
+test kinematics::tests::test_crank_slider_kinematics_and_clash ... ok
 test interference::tests::point_tri_distance_matches_analytic ... ok
 test interference::tests::tri_tri_intersect_detects_coplanar_overlap ... ok
-test interference::tests::tri_tri_intersect_detects_transversal_crossing ... ok
-test kinematics::tests::test_prismatic_joint_axis_directs_swept_aabb ... ok
-test mates::tests::test_containment_without_piercing_is_detected_as_clash ... ok
+test dof_solver::tests::analytic_jacobian_matches_central_differences_for_every_mate_kind ... ok
+test constraint_solver::tests::left_null_residual_separates_redundant_from_conflicting_rows ... ok
+test fea_lite::tests::test_voxel_static_responds_to_hollow_geometry ... ok
+test interference::tests::bvh_unsigned_distance_matches_brute_force ... ok
 test kinematics::tests::test_obstacle_outside_swept_path_yields_positive_clearance ... ok
-test mates::tests::test_distance_points_mate_hits_target_separation ... ok
-test interference::tests::tri_tri_intersect_detects_shared_boundary_segment ... ok
-test kinematics::tests::test_slider_world_origin_is_used_for_clash_sweep ... ok
+test kinematics::tests::test_prismatic_joint_axis_directs_swept_aabb ... ok
 test mates::tests::test_angle_between_planes_mate_reaches_target ... ok
-test mates::tests::test_assembly_mates_concentric_plane_clash_and_bom ... ok
-test mates::tests::test_coincident_planes_mate_flips_and_flushes ... ok
-test interference::tests::tri_tri_intersect_rejects_parallel_separated ... ok
-test mates::tests::test_coplanar_face_overlap_of_touching_boxes_is_detected ... ok
-test interference::tests::mesh_volume_of_a_unit_cube_is_one ... ok
+test fea_lite::tests::test_voxel_hollow_geometry_reduces_occupied_count ... ok
+test kinematics::tests::test_slider_world_origin_is_used_for_clash_sweep ... ok
 test fea_lite::tests::test_voxel_static_stress_scales_with_beam_length ... ok
-test mechanism::tests::planar_dof_of_a_four_bar_is_one_before_and_zero_after_the_driver ... ok
+test mates::tests::test_coincident_planes_mate_flips_and_flushes ... ok
+test mates::tests::test_assembly_mates_concentric_plane_clash_and_bom ... ok
+test mates::tests::test_coplanar_face_overlap_of_touching_boxes_is_detected ... ok
+test mates::tests::test_containment_without_piercing_is_detected_as_clash ... ok
+test mates::tests::test_distance_points_mate_hits_target_separation ... ok
 test mates::tests::test_grounded_part_never_moves_and_free_part_takes_full_correction ... ok
 test mates::tests::test_over_constrained_assembly_is_flagged ... ok
 test mates::tests::test_two_free_parts_split_correction_and_solve_deterministically ... ok
 test mates::tests::test_zero_iterations_is_never_converged ... ok
-test kinematics::tests::test_crank_slider_kinematics_and_clash ... ok
 test mechanism::tests::analytic_jacobian_matches_central_differences ... ok
-test interference::tests::interference_volume_is_exact_when_the_aabb_intersection_is_inside_both ... ok
+test mechanism::tests::planar_dof_of_a_four_bar_is_one_before_and_zero_after_the_driver ... ok
+test routing_piping::tests::test_tube_ybc_table_and_dfm_guard ... ok
 test sheetmetal_dxf::tests::test_sheetmetal_unfold_and_dxf ... ok
 test tree::tests::transform_composition_matches_manual_math ... ok
-test routing_piping::tests::test_tube_ybc_table_and_dfm_guard ... ok
-test interference::tests::meshes_interfere_distinguishes_contact_from_interpenetration ... ok
+test interference::tests::interference_volume_is_exact_when_the_aabb_intersection_is_inside_both ... ok
 test mechanism::tests::unreachable_driver_angle_fails_instead_of_returning_a_pose ... ok
-test mates::tests::test_narrow_phase_mesh_clash_vs_nested_aabb ... ok
 test mates::tests::test_genuine_piercing_boxes_are_reported ... ok
+test interference::tests::meshes_interfere_distinguishes_contact_from_interpenetration ... ok
+test mates::tests::test_narrow_phase_mesh_clash_vs_nested_aabb ... ok
 test fea_lite::tests::test_dfm_and_voxel_fea_cantilever ... ok
 test sheetmetal_3d::tests::test_sheetmetal_3d_bend_unfold_and_dxf ... ok
 
@@ -64,17 +64,17 @@ test result: ok. 54 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 running 13 tests
 test conflicting_duplicate_part_number_is_error ... ok
 test part_declaration_validation ... ok
-test assembly_dsl_supports_four_mate_types ... ok
 test bom_quantity_groups_repeated_part_numbers ... ok
-test invalid_mate_is_rejected_explicitly ... ok
-test three_part_assembly_bom_has_masses ... ok
-test material_density_provenance_is_honest ... ok
 test part_source_errors_are_explicit ... ok
+test invalid_mate_is_rejected_explicitly ... ok
+test assembly_dsl_supports_four_mate_types ... ok
+test material_density_provenance_is_honest ... ok
+test three_part_assembly_bom_has_masses ... ok
 test unsatisfied_mate_reports_reason ... ok
 test single_part_assembly_exports_one_solid ... ok
 test assembly_step_has_one_solid_per_part ... ok
-test part_from_step_file_enters_bom_with_mass ... ok
 test assembly_step_carries_assembly_name ... ok
+test part_from_step_file_enters_bom_with_mass ... ok
 
 test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
@@ -82,47 +82,53 @@ test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 
 running 11 tests
 test aabb_only_fallback_is_labelled_not_silently_trusted ... ok
+test aabb_overlapping_but_clear_bodies_are_not_interference ... ok
+test contained_body_is_reported_with_exact_volume ... ok
 test entity_distance_is_min_gap ... ok
 test min_distance_is_triangle_level_not_bbox_distance ... ok
-test contained_body_is_reported_with_exact_volume ... ok
-test aabb_overlapping_but_clear_bodies_are_not_interference ... ok
 test parallel_plate_contact_is_not_interference ... ok
-test interference_report_is_structured ... ok
-test plate_overlap_1mm_detected ... ok
 test gap_0p5mm_not_detected ... ok
-test contained_but_touching_is_reported_through_the_surface_branch ... ok
+test interference_report_is_structured ... ok
 test plate_overlap_50mm_detected ... ok
+test plate_overlap_1mm_detected ... ok
+test contained_but_touching_is_reported_through_the_surface_branch ... ok
 
-test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
      Running tests\wp_i3_dof_solver.rs (G:/newcad/target/wt/WP-I3\debug\deps\wp_i3_dof_solver-019c21375693346c.exe)
 
-running 5 tests
+running 10 tests
 test all_grounded_violated_mates_report_no_free_variables ... ok
+test angle_mate_singular_start_is_named_not_generic_stall ... ok
+test angle_mate_at_singular_targets_is_reported_ambiguous ... ok
 test duplicate_mate_is_redundant_but_not_conflicted ... ok
-test dof_diagnosis_reports_degrees_of_freedom ... ok
+test parallel_axes_mate_allows_either_direction ... ok
+test coincident_planes_enforce_antiparallel_normals ... ok
+test relative_residual_cannot_mask_an_absolute_violation ... ok
 test dof_solver_reports_nonconvergence_instead_of_fake_convergence ... ok
+test dof_diagnosis_reports_degrees_of_freedom ... ok
 test dof_solver_converges_3parts ... ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
      Running tests\wp_i3_mechanism.rs (G:/newcad/target/wt/WP-I3\debug\deps\wp_i3_mechanism-38d72dabde34af55.exe)
 
 running 3 tests
 test mechanism_reports_conflicting_drivers_as_failure ... ok
-test mechanism_kinematics_crank_rocker ... ok
 test mechanism_kinematics_slider_crank_matches_closed_form ... ok
+test mechanism_kinematics_crank_rocker ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
      Running tests\wp_i3_tree.rs (G:/newcad/target/wt/WP-I3\debug\deps\wp_i3_tree-55bd289263285965.exe)
 
-running 3 tests
+running 4 tests
+test assembly_tree_nested_leaf_write_back_uses_parent_frame ... ok
 test assembly_tree_hierarchy_composes_transforms ... ok
 test assembly_tree_writes_back_solved_poses ... ok
 test assembly_tree_from_build_assembly_lists_bom_identity ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
    Doc-tests aether_assembly
 

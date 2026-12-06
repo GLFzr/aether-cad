@@ -1,3 +1,3 @@
 $ cargo clippy -j 1 --workspace --all-targets -- -D warnings
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.52s
-CLIPPY_RC=0
+    Checking aether-standards v0.1.0 (G:\newcad\.worktrees\WP-I3\crates\aether-standards)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 29.75s

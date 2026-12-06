@@ -1,0 +1,41 @@
+WP-I3 review P2 — behavioural proven-red at commit 22a0940ccfe2a6b72f1b785a68bdf9171a403a2a (tests added, implementation UNFIXED)
+rustc/cargo: cargo 1.99.0 (5f94df478 2026-08-27)
+
+===== coincident_planes_enforce_antiparallel_normals =====
+$ cargo test -j 1 -p aether-assembly --test wp_i3_dof_solver coincident_planes_enforce_antiparallel_normals -- --exact
+EXIT=101
+test coincident_planes_enforce_antiparallel_normals ... FAILED
+thread 'coincident_planes_enforce_antiparallel_normals' (171412) panicked at crates\aether-assembly\tests\wp_i3_dof_solver.rs:452:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+===== angle_mate_at_singular_targets_is_reported_ambiguous =====
+$ cargo test -j 1 -p aether-assembly --test wp_i3_dof_solver angle_mate_at_singular_targets_is_reported_ambiguous -- --exact
+EXIT=101
+test angle_mate_at_singular_targets_is_reported_ambiguous ... FAILED
+thread 'angle_mate_at_singular_targets_is_reported_ambiguous' (104828) panicked at crates\aether-assembly\tests\wp_i3_dof_solver.rs:536:9:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+===== angle_mate_singular_start_is_named_not_generic_stall =====
+$ cargo test -j 1 -p aether-assembly --test wp_i3_dof_solver angle_mate_singular_start_is_named_not_generic_stall -- --exact
+EXIT=101
+test angle_mate_singular_start_is_named_not_generic_stall ... FAILED
+thread 'angle_mate_singular_start_is_named_not_generic_stall' (178408) panicked at crates\aether-assembly\tests\wp_i3_dof_solver.rs:560:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+===== relative_residual_cannot_mask_an_absolute_violation =====
+$ cargo test -j 1 -p aether-assembly --test wp_i3_dof_solver relative_residual_cannot_mask_an_absolute_violation -- --exact
+EXIT=101
+test relative_residual_cannot_mask_an_absolute_violation ... FAILED
+thread 'relative_residual_cannot_mask_an_absolute_violation' (178960) panicked at crates\aether-assembly\tests\wp_i3_dof_solver.rs:605:23:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+===== assembly_tree_nested_leaf_write_back_uses_parent_frame =====
+$ cargo test -j 1 -p aether-assembly --test wp_i3_tree assembly_tree_nested_leaf_write_back_uses_parent_frame -- --exact
+EXIT=101
+test assembly_tree_nested_leaf_write_back_uses_parent_frame ... FAILED
+thread 'assembly_tree_nested_leaf_write_back_uses_parent_frame' (179712) panicked at crates\aether-assembly\tests\wp_i3_tree.rs:35:9:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+===== control: parallel_axes_mate_allows_either_direction (documented bidirectional semantics, green before and after) =====
+test parallel_axes_mate_allows_either_direction ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s

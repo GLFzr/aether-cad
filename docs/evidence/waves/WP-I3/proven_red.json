@@ -7,8 +7,8 @@
   "register_ids_note": "M16 (mechanism kinematics was a hard-coded crank-slider unrelated to user parts) is the primary register entry of this work package. M01 (no assembly modelling product entry: part tree / mate / DOF missing, over-constraint not locatable) is advanced at the assembly-crate level (assembly tree + convergent mate solver + Jacobian-rank DOF diagnosis) but is NOT counted as closed: the MCP/product wiring and a DSL joint/mechanism syntax remain out of this WP's scope (see REPORT.md §5). No other register entry is claimed.",
   "date": "2026-12-06",
   "agent": "wp-i3",
-  "revision": "1",
-  "summary": "On untouched baseline master 92d26d4 the three completion witnesses did not exist and could not even link: aether-assembly had no constraint_solver / dof_solver / mechanism / tree modules, so every witness failed at compile time (exit 101, E0432 unresolved imports). The fix commit f92d713 adds the damped Gauss-Newton mate solver with analytic Jacobians, the Jacobian-rank DOF/over-constraint/conflict diagnosis, generic planar mechanism kinematics (revolute/prismatic/rigid joints + drivers, closed-form crank-rocker and crank-slider oracles) and the assembly tree with composed world transforms. All three witnesses are green on the fix commit; the full aether-assembly suite is 89 passed / 0 failed with 0 baseline test names missing (66 -> 89, +23 new tests).",
+  "revision": "3 (review fix: Lead-verdict accounting, P2-1..P2-4 behavioural red->green, relative+absolute convergence bound)",
+  "summary": "On untouched baseline master 92d26d4 the three completion witnesses could not link (no constraint_solver / dof_solver / mechanism / tree modules; compile red at 0de92ed, exit 101). Fix f92d713 adds the damped Gauss-Newton mate solver with analytic Jacobians, Jacobian-rank DOF/over-constraint/conflict diagnosis, generic planar mechanism kinematics and the assembly tree; three witnesses green. Independent review (REVIEW.md) found 1 accounting overclaim (P1-1) and 3 semantic/write-back defects (P2-1 plane direction, P2-2 angle singularity, P2-3 nested tree write-back) plus a relative-only convergence criterion (P2-4). Review-fix commit 81d97ba (tests first at 22a0940, behavioural red) enforces legacy anti-parallel plane semantics with explicit AmbiguousDirection refusal, refuses singular angle targets, converts solved world poses into parent-relative local transforms for nested tree leaves, and adds an absolute residual bound (relative AND absolute must hold). Final assembly suite 95 passed / 0 failed, 0 of the 66 baseline test names missing.",
   "baseline": {
     "repo_head": "92d26d425dace4bda708b3c5fe1b4b8526532863",
     "repo_head_subject": "feat(assembly): part()/mate() DSL entry subset, BOM with masses, single-part guard against silent assembly drop (M01/M02 half, WP-D2)",
@@ -17,7 +17,7 @@
     "test_only_commit_subject": "test(wp-i3): failing witnesses for DOF solver, DOF diagnosis, mechanism kinematics and assembly tree (M01/M16)",
     "fix_commit": "f92d7138055ab1285b35e53ba585dba66f71c91a",
     "fix_commit_subject": "feat(assembly): Gauss-Newton mate solver, Jacobian-rank DOF diagnosis, generic planar mechanism kinematics and assembly tree (M01/M16, WP-I3)",
-    "merge_master": "git merge master executed twice before the final evidence capture: merge 6f6f6df merged master 0c4c9f2 (WP-K5), merge beb885b merged master 7da123e (WP-I1); both merges were clean (no conflicts). The full assembly suite and the three criteria were re-run on the merged tree.",
+    "merge_master": "git merge master executed before each round of work: 6f6f6df <- 0c4c9f2 (WP-K5), beb885b <- 7da123e (WP-I1), and for the review fix 1f4dfdf <- df80327 (master 79b76c8+, contains K5/I1/I6); all three merges were clean (no conflicts) and the assembly suite and criteria were re-run on the merged tree.",
     "branch": "task/WP-I3",
     "env": {
       "CARGO_TARGET_DIR": "G:/newcad/target/wt/WP-I3",
@@ -37,11 +37,28 @@
         "merge_commit": "beb885b",
         "merged_master": "7da123e",
         "merged_wp": "WP-I1 (persistent topology ids)"
+      },
+      {
+        "merge_commit": "1f4dfdf",
+        "merged_master": "df80327",
+        "merged_wp": "WP-K5 gate fixes + WP-I1 + WP-I6 (master after the review)"
+      },
+      {
+        "merge_commit": "e8a79ad",
+        "merged_master": "c8d1e3f",
+        "merged_wp": "gate-s v3 case updates (S4/A09), master after the review fix"
       }
     ],
-    "final_code_tip": "be57128e39929b3cb21fbd206e0e12734244682f",
-    "final_code_tip_subject": "refactor(assembly): drop the unused SolveOptions rank-tolerance knob (the DOF diagnosis owns its own DofOptions threshold)",
-    "final_code_tip_note": "The fix commit f92d713 is the feature change proven red->green; beb885b/6f6f6df are the required master merges and be57128 removes one unused configuration field (no behaviour/test change). All evidence logs were re-captured on the final tip."
+    "final_code_tip": "e8a79ad (merged tree that final evidence was captured on; code = f92d713 + review-fix 81d97ba + rustfmt f6767b8)",
+    "final_code_tip_subject": "Merge branch master into task/WP-I3 (final evidence capture tree)",
+    "final_code_tip_note": "The fix commit f92d713 is the feature change proven red->green; beb885b/6f6f6df are the required master merges and be57128 removes one unused configuration field (no behaviour/test change). All evidence logs were re-captured on the final tip.",
+    "review_tip": "08e03d2 (tip reviewed by rev-i3)",
+    "review_report": "docs/evidence/waves/WP-I3/REVIEW.md",
+    "p2_test_only_commit": "22a0940ccfe2a6b72f1b785a68bdf9171a403a2a",
+    "p2_test_only_commit_subject": "test(wp-i3): behavioural regressions for review P2 defects (plane direction, angle singularities, absolute bound, nested tree write-back)",
+    "p2_fix_commit": "81d97ba6942ca4c1a37cb6976451d285e35923ac",
+    "p2_fix_commit_subject": "fix(assembly): review P2-1/2/3/4 — anti-parallel plane-mate semantics with explicit AmbiguousDirection refusal, singular angle-target refusal, nested tree world->parent-local write-back, absolute residual bound (relative criterion can no longer mask large absolute residuals)",
+    "p2_style_commit": "f6767b8 (rustfmt on the P2 witnesses; no assertion change)"
   },
   "cases": [
     {
@@ -94,7 +111,13 @@
       "mechanism_reports_conflicting_drivers_as_failure (two drivers on a 1-DOF loop -> Err with last residual)",
       "assembly_tree_hierarchy_composes_transforms (product -> group -> part, composed world transforms, paths/depth/find, deterministic DFS export, duplicate name/unknown parent errors, serde export)",
       "assembly_tree_writes_back_solved_poses (solved graph poses reach the tree leaves; a missing part is an explicit error)",
-      "assembly_tree_from_build_assembly_lists_bom_identity (WP-D2 build_assembly -> product root + 3 part leaves with BOM part numbers and declared placements)"
+      "assembly_tree_from_build_assembly_lists_bom_identity (WP-D2 build_assembly -> product root + 3 part leaves with BOM part numbers and declared placements)",
+      "coincident_planes_enforce_antiparallel_normals (review P2-1)",
+      "parallel_axes_mate_allows_either_direction (documented bidirectional semantics control)",
+      "angle_mate_at_singular_targets_is_reported_ambiguous (review P2-2)",
+      "angle_mate_singular_start_is_named_not_generic_stall (review P2-2)",
+      "relative_residual_cannot_mask_an_absolute_violation (review P2-4)",
+      "assembly_tree_nested_leaf_write_back_uses_parent_frame (review P2-3)"
     ],
     "unit_tests_in_new_modules": [
       "constraint_solver::tests::rank_detects_duplicate_rows",
@@ -112,13 +135,13 @@
     ]
   },
   "existing_tests": {
-    "note": "No existing test was deleted, skipped, relaxed or had its tolerance changed. The baseline aether-assembly suite (66 tests: 42 unit + 13 WP-D2 + 11 WP-D3) is a strict subset of the green suite (89 tests); 0 baseline test names are missing.",
+    "note": "No existing test was deleted, skipped, relaxed or had its tolerance changed. The baseline aether-assembly suite (66 tests) is a strict subset of the green suite (95 tests: 54 unit + 13 WP-D2 + 11 WP-D3 + 10 dof + 3 mechanism + 4 tree); 0 baseline test names are missing. The review fix only edited WP-I3's own two test files (new regressions + rustfmt, no assertion/tolerance change).",
     "ledger": "docs/evidence/waves/WP-I3/test_name_ledger.txt",
     "baseline_log": "docs/evidence/waves/WP-I3/baseline_suite_master.log",
     "green_log": "docs/evidence/waves/WP-I3/test_run_after_fix.log",
     "baseline_count": 66,
-    "green_count": 89,
-    "added_count": 23,
+    "green_count": 95,
+    "added_count": 29,
     "missing_baseline_count": 0
   },
   "scope_check": {
@@ -141,7 +164,7 @@
   "measured_values": {
     "file": "docs/evidence/waves/WP-I3/measured_values.log",
     "command": "cargo run -j 1 -p aether-assembly --example wp_i3_measurements",
-    "code_commit": "be57128",
+    "code_commit": "81d97ba (+ rustfmt f6767b8); evidence captured on merged tip e8a79ad",
     "note": "The probe is measurement evidence added after the fix commit; it is NOT a proven-red witness. It re-derives every printed value from the public API and panics if a documented acceptance bound is violated.",
     "summary": {
       "dof_solver_converges_3parts": {
@@ -209,9 +232,121 @@
           330.0,
           359.0
         ],
-        "max_abs_rocker_angle_error_rad": 2.916e-10,
-        "max_joint_residual_mm": 1.016e-08
+        "max_abs_rocker_angle_error_rad": 2.341e-12,
+        "max_joint_residual_mm": 7.908e-11
+      },
+      "review_p2": {
+        "coincident_planes_tilted_start": {
+          "solved_dot": -1.0,
+          "max_residual_mm": 4.159e-15,
+          "iterations": 7
+        },
+        "coincident_planes_exactly_parallel": "AmbiguousDirection (explicit)",
+        "angle_target_0deg_from_antiparallel": "AmbiguousDirection (explicit)",
+        "nested_tree": {
+          "leaf_local_translation_mm": [
+            10.0,
+            0.0,
+            -100.0
+          ],
+          "composed_world_translation_mm": [
+            10.0,
+            0.0,
+            0.0
+          ]
+        },
+        "absolute_bound": {
+          "relative_residual": 2.5e-07,
+          "absolute_residual_mm": 0.25,
+          "outcome": "Err(Stalled), absolute bound named"
+        }
       }
     }
-  }
+  },
+  "reporting": {
+    "fixed": 1,
+    "resolved": 0,
+    "not_covered": 1,
+    "note": "fixed=1 = crate-level capability (solver/DOF/mechanism/assembly tree implemented and green against the declared criteria). resolved=0 = register M16 is still open: aether-mcp's aether_simulate_mechanism_motion and aether-app still use the legacy hard-coded kinematics::MechanismAssembly and the new generic mechanism has zero consumers outside the crate. not_covered=1 = product entry wiring (MCP/HTTP joint/mechanism + app switch), follow-up WP I3b. This supersedes the rev1 fixed=1/resolved=1 accounting (review P1-1)."
+  },
+  "review_fix_cases": [
+    {
+      "test": "coincident_planes_enforce_antiparallel_normals",
+      "file": "crates/aether-assembly/tests/wp_i3_dof_solver.rs",
+      "criterion": "coincident-planes mate keeps legacy mates.rs semantics: normals must be anti-parallel (dot=-1). A 0.4 rad tilted start (dot=+0.921) must be driven to dot<=-1+1e-6 and coplanarity; an exactly parallel start must be refused as AmbiguousDirection instead of being accepted at dot=+1.",
+      "red_commit": "22a0940",
+      "red_phase": "run (behavioural)",
+      "red_exit_code": 101,
+      "red_failure": "panic: P2-1: coincident planes must converge to anti-parallel normals (dot = -1, legacy mates.rs), got dot = 1",
+      "red_log": "docs/evidence/waves/WP-I3/proven_red_p2.log",
+      "green_commit": "81d97ba",
+      "green_evidence": "docs/evidence/waves/WP-I3/measured_values.log",
+      "green_test_result": "ok (solved dot = -1.000000000, residual 4.159e-15 mm, 7 iterations; parallel start -> AmbiguousDirection)"
+    },
+    {
+      "test": "angle_mate_at_singular_targets_is_reported_ambiguous",
+      "file": "crates/aether-assembly/tests/wp_i3_dof_solver.rs",
+      "criterion": "AngleBetweenPlanes targets at 0 deg / 180 deg are singular direction choices: both must be refused as ambiguous/singular instead of reporting success (the 0 deg target at an anti-parallel start had initial residual 6.123e-15 mm before the fix).",
+      "red_commit": "22a0940",
+      "red_phase": "run (behavioural)",
+      "red_exit_code": 101,
+      "red_failure": "panic: P2-2: ... got: solver unexpectedly reported success: SolveReport { iterations: 0, residuals: { max_residual_mm: 6.123233995736766e-15, relative_residual: 3.535e-17 ... }, ... }",
+      "red_log": "docs/evidence/waves/WP-I3/proven_red_p2.log",
+      "green_commit": "81d97ba",
+      "green_evidence": "docs/evidence/waves/WP-I3/measured_values.log",
+      "green_test_result": "ok (explicit AmbiguousDirection for 0 deg and 180 deg targets)"
+    },
+    {
+      "test": "angle_mate_singular_start_is_named_not_generic_stall",
+      "file": "crates/aether-assembly/tests/wp_i3_dof_solver.rs",
+      "criterion": "a generic angle target (63 deg) started from exactly parallel normals must be named singular/ambiguous, not reported as a zero-residual success or a generic stall.",
+      "red_commit": "22a0940",
+      "red_phase": "run (behavioural)",
+      "red_exit_code": 101,
+      "red_failure": "panic: P2-2: a singular angle start must be named (singular/ambiguous), got: solver unexpectedly reported success (max_residual_mm 0.0)",
+      "red_log": "docs/evidence/waves/WP-I3/proven_red_p2.log",
+      "green_commit": "81d97ba",
+      "green_evidence": "docs/evidence/waves/WP-I3/measured_values.log",
+      "green_test_result": "ok (explicit AmbiguousDirection naming the singular configuration)"
+    },
+    {
+      "test": "relative_residual_cannot_mask_an_absolute_violation",
+      "file": "crates/aether-assembly/tests/wp_i3_dof_solver.rs",
+      "criterion": "convergence requires relative_residual <= 1e-6 AND max_residual_mm <= 1e-6: a 0.5 mm contradiction on a 1e6 mm characteristic length (relative 2.5e-7) must fail and name the absolute bound.",
+      "red_commit": "22a0940",
+      "red_phase": "run (behavioural)",
+      "red_exit_code": 101,
+      "red_failure": "panic: P2-4: relative residual 2.5e-7 passed the criterion while the absolute residual is 0.25 mm; convergence must also require an absolute bound",
+      "red_log": "docs/evidence/waves/WP-I3/proven_red_p2.log",
+      "green_commit": "81d97ba",
+      "green_evidence": "docs/evidence/waves/WP-I3/measured_values.log",
+      "green_test_result": "ok (Err(Stalled) with reason naming the 1e-6 mm absolute bound)"
+    },
+    {
+      "test": "assembly_tree_nested_leaf_write_back_uses_parent_frame",
+      "file": "crates/aether-assembly/tests/wp_i3_tree.rs",
+      "criterion": "apply_assembly_poses converts the graph world pose into the leaf parent-relative local transform: product -> group (0,0,100) -> part solved at world (10,0,0) must write local (10,0,-100) and compose back to world (10,0,0).",
+      "red_commit": "22a0940",
+      "red_phase": "run (behavioural)",
+      "red_exit_code": 101,
+      "red_failure": "panic: nested LINK world transform after write-back: translation axis 2 is 100 but expected 0 (world/local mix-up; (10,0,0) -> world (10,0,100))",
+      "red_log": "docs/evidence/waves/WP-I3/proven_red_p2.log",
+      "green_commit": "81d97ba",
+      "green_evidence": "docs/evidence/waves/WP-I3/measured_values.log",
+      "green_test_result": "ok (local [10,0,-100], composed world [10,0,0])"
+    },
+    {
+      "test": "parallel_axes_mate_allows_either_direction",
+      "file": "crates/aether-assembly/tests/wp_i3_dof_solver.rs",
+      "criterion": "control for the documented semantics: parallel-axis mates are bidirectional (both +axis and -axis satisfy), unlike the directional coincident-planes mate.",
+      "red_commit": "(control, green before and after by design)",
+      "red_phase": "n/a",
+      "red_exit_code": 0,
+      "red_failure": "n/a",
+      "red_log": "docs/evidence/waves/WP-I3/proven_red_p2.log",
+      "green_commit": "81d97ba",
+      "green_evidence": "docs/evidence/waves/WP-I3/proven_red_p2.log",
+      "green_test_result": "ok"
+    }
+  ]
 }
