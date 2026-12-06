@@ -6,6 +6,10 @@ use aether_contracts::{
     MassPropertyAccuracy, SemanticPredicateContract, SemanticSelectorContract, SolidMetricsContract,
     SpatialAnchorContract, TessellatedSolidContract, TopologyDomain, DEFAULT_MATERIAL_DENSITY_KG_M3,
 };
+// Only the OCCT-gated STEP import report/classification helpers need these; a non-OCCT build must not
+// even compile a schema/honesty path it cannot honestly satisfy (review C1).
+#[cfg(feature = "occt")]
+use aether_contracts::{step_file_schema, AccuracyContract, RepresentationHonesty, RepresentationKind, StepSchema};
 use aether_decompiler::honesty::{decompile_snapshot_verified, DecompileError};
 // The analytic-only export/analysis helpers below consume the concrete `BRepSolid`. They exist
 // only in the default build: the OCCT-mode workspace kernel (`AutoKernel`) exposes geometry
@@ -367,6 +371,31 @@ pub fn list_mcp_tools() -> Vec<McpToolSpec> {
             description: "Apply all self-healing fillet radius degradations and DFM patches atomically to .aether source.",
             input_schema: empty_obj(),
         },
+        McpToolSpec {
+            name: "aether_import_step",
+            description: "Import an ISO 10303-21 (STEP) file from a server-side path or inline bytes into the workspace as a real OCCT B-Rep solid. Returns the handle plus volume, bounding box, face/edge topology, and the D17 representation honesty fields (representation / degraded / degraded_reason / accuracy / schema) verified against the payload's own FILE_SCHEMA. An unreadable, empty or multi-solid payload is an explicit error, never an empty part. Requires an OCCT-enabled build (the product default): a non-OCCT build answers an explicit unsupported refusal because its analytic STEP parser is not an import authority for third-party files.",
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "Path to a .stp/.step file on the machine running this server. Exactly one of path / step_base64 / step_text must be supplied."
+                    },
+                    "step_base64": {
+                        "type": "string",
+                        "description": "The STEP bytes, standard base64 (RFC 4648 §4). Exactly one of path / step_base64 / step_text must be supplied."
+                    },
+                    "step_text": {
+                        "type": "string",
+                        "description": "The STEP file as ISO 10303-21 text. Exactly one of path / step_base64 / step_text must be supplied."
+                    },
+                    "activate": {
+                        "type": ["boolean", "null"],
+                        "description": "Make the imported solid the workspace's active body (default true); the previous program's constructive snapshots are cleared so no tool can mix them with the imported geometry. false imports the body and returns its handle without touching the workspace."
+                    }
+                }
+            }),
+        },
     ]
 }
 
@@ -380,7 +409,8 @@ pub fn list_mcp_tools() -> Vec<McpToolSpec> {
 /// `Arc<StoredSolidState>` and therefore could only ever describe analytic-owned handles. Every
 /// field except the display `name` comes from a Phase-15A trait channel (`solid_metrics` /
 /// `solid_mesh` / `face_metadata` / `edge_metadata` / `write_step`; the sixth addition,
-/// `read_step`, has no workspace consumer because the MCP surface exposes no import tool). By
+/// `read_step`, has its product consumer in the WP-D5 `aether_import_step` tool, which asks the
+/// authoritative OCCT reader directly instead of going through this view). By
 /// contract D16 #15–#19 each channel follows the handle's owning backend and never blends the two.
 ///
 /// `name` is a label, not geometry: the analytic backend stores the feature tag in
@@ -1055,6 +1085,331 @@ fn build_iges_channel(
         json!(entity_count),
         representation,
     )
+}
+
+// ---------------------------------------------------------------------------
+// WP-D5 / M04–M05: STEP import (product entry)
+// ---------------------------------------------------------------------------
+
+/// One decoded `aether_import_step` payload plus the provenance label echoed in the report.
+struct StepImportPayload {
+    bytes: Vec<u8>,
+    origin: String,
+}
+
+/// Resolve **exactly one** of `path` / `step_base64` / `step_text` into payload bytes.
+///
+/// A malformed argument is the caller's problem and becomes an explicit `unsupported` refusal (the
+/// MCP convention for "the request cannot be honoured"), never a fabricated empty import.
+fn resolve_step_import_payload(tool: &str, args: &Value) -> Result<StepImportPayload, Value> {
+    let path = args
+        .get("path")
+        .and_then(Value::as_str)
+        .filter(|value| !value.trim().is_empty());
+    let base64_text = args
+        .get("step_base64")
+        .and_then(Value::as_str)
+        .filter(|value| !value.trim().is_empty());
+    let step_text = args
+        .get("step_text")
+        .and_then(Value::as_str)
+        .filter(|value| !value.trim().is_empty());
+    let supplied = usize::from(path.is_some()) + usize::from(base64_text.is_some()) + usize::from(step_text.is_some());
+    match supplied {
+        0 => Err(tool_unsupported(
+            tool,
+            "no STEP payload was supplied: this tool needs exactly one of `path` (a file on this host), \
+             `step_base64` (base64 bytes) or `step_text` (inline ISO 10303-21 text)",
+            "pass one payload; a request without bytes cannot import a body and must not invent one",
+        )),
+        1 => {
+            if let Some(path) = path {
+                return match std::fs::read(path) {
+                    Ok(bytes) => Ok(StepImportPayload {
+                        bytes,
+                        origin: format!("file:{path}"),
+                    }),
+                    Err(error) => Err(tool_unsupported(
+                        tool,
+                        format!("the STEP file at `{path}` could not be read: {error}"),
+                        "pass a path this process can read, or send the bytes with step_base64 / step_text",
+                    )),
+                };
+            }
+            if let Some(base64_text) = base64_text {
+                use base64::Engine as _;
+                let encoded: String = base64_text
+                    .chars()
+                    .filter(|character| !character.is_whitespace())
+                    .collect();
+                return match base64::engine::general_purpose::STANDARD.decode(&encoded) {
+                    Ok(bytes) => Ok(StepImportPayload {
+                        bytes,
+                        origin: "base64".to_string(),
+                    }),
+                    Err(error) => Err(tool_unsupported(
+                        tool,
+                        format!("`step_base64` is not valid base64: {error}"),
+                        "encode the ISO 10303-21 bytes with standard base64 (RFC 4648 \u{a7}4), or pass `path`",
+                    )),
+                };
+            }
+            let text = step_text.expect("supplied == 1 and all three filters proved step_text is the one");
+            Ok(StepImportPayload {
+                bytes: text.as_bytes().to_vec(),
+                origin: "text".to_string(),
+            })
+        }
+        ambiguous => Err(tool_unsupported(
+            tool,
+            format!(
+                "{ambiguous} STEP payloads were supplied (`path` / `step_base64` / `step_text`); exactly one is \
+                 allowed, otherwise which bytes to import would be ambiguous"
+            ),
+            "pass exactly one of path / step_base64 / step_text",
+        )),
+    }
+}
+
+/// D17 representation honesty of an imported STEP payload, verified against the bytes.
+///
+/// The representation is classified from the entities the file really carries — never from the
+/// request or from what the reader "probably did":
+///
+/// * `ADVANCED_FACE` present → exact `MANIFOLD_SOLID_BREP` (`AccuracyContract::exact`);
+/// * only `FACE_SURFACE`/faceted geometry → `FACETED_BREP`, **degraded** with the face count;
+/// * neither entity → `Unknown`, **degraded** (an unnamed representation must not be reported as
+///   exact, contract D17 rule 3).
+///
+/// The declared schema is attached and both D17 rule 5 halves are enforced here: the structural
+/// validation and the file-backed equality against the payload's own `FILE_SCHEMA`.
+#[cfg(feature = "occt")]
+fn imported_step_honesty(
+    bytes: &[u8],
+    schema: &StepSchema,
+    face_count: usize,
+) -> Result<RepresentationHonesty, String> {
+    let text = String::from_utf8_lossy(bytes);
+    let (representation, degraded_reason) = if text.contains("ADVANCED_FACE") {
+        (RepresentationKind::ManifoldSolidBrep, None)
+    } else if text.contains("FACE_SURFACE") {
+        (
+            RepresentationKind::FacetedBrep,
+            Some(format!(
+                "the STEP payload encodes its {face_count} faces as FACE_SURFACE (faceted) and carries no \
+                 ADVANCED_FACE, so the imported body is a faceted B-rep approximation, not the exact B-rep an \
+                 ADVANCED_FACE export carries"
+            )),
+        )
+    } else {
+        (
+            RepresentationKind::Unknown,
+            Some(format!(
+                "the STEP payload carries neither ADVANCED_FACE nor FACE_SURFACE entities, so the representation \
+                 of the imported {face_count}-face body cannot be named from its bytes; the body was imported but \
+                 its exactness is unknown"
+            )),
+        )
+    };
+    let accuracy = match representation {
+        RepresentationKind::ManifoldSolidBrep => AccuracyContract::exact(),
+        _ => AccuracyContract::unknown(),
+    };
+    let mut honesty = match degraded_reason {
+        Some(reason) => RepresentationHonesty::degraded(representation, accuracy, reason)
+            .map_err(|error| format!("the import result could not carry its degradation honestly: {error}"))?,
+        None => RepresentationHonesty::exact(representation, accuracy),
+    };
+    honesty.schema = Some(schema.clone());
+    honesty
+        .validate()
+        .map_err(|error| format!("the import result is not a valid D17 honesty record: {error}"))?;
+    honesty.validate_schema_against_step(bytes).map_err(|error| {
+        format!("the import result's schema claim does not match the payload's FILE_SCHEMA: {error}")
+    })?;
+    Ok(honesty)
+}
+
+/// Import STEP bytes through the product entry and build the D17/geometry report.
+///
+/// Shared by the MCP tool and `POST /api/import/stp` (the HTTP layer passes the raw request body
+/// straight in, so a caller never has to base64-encode a file it already has).
+///
+/// Failure policy:
+/// * a **non-OCCT build** (the OCCT backend is not compiled in) is an explicit
+///   [`tool_unsupported`] refusal: the analytic parser is not an import authority for third-party
+///   STEP files (it silently returns wrong bodies — measured -0.083 % / +19.8 % volume on the NIST
+///   samples), and this tool must never report that as a successful import (review C1);
+/// * an **argument** problem is [`tool_unsupported`] (`Ok` with `supported: false`), see
+///   [`resolve_step_import_payload`];
+/// * an **unreadable payload** (empty bytes, no `FILE_SCHEMA`, OCCT parse failure, no solid,
+///   more than one solid) is an `Err` with the reader's own reason — the JSON-RPC error / HTTP 4xx
+///   the caller can act on. It never becomes a handle or an empty body.
+///
+/// On success the imported solid becomes the workspace's active body (`activate = true`, the
+/// default): the previous program's constructive snapshots/files are cleared so no tool can mix the
+/// old program with the imported geometry. `activate = false` imports the body and returns its
+/// handle without touching the workspace.
+pub fn import_step_bytes(
+    state: &mut McpWorkspaceState,
+    tool: &str,
+    bytes: &[u8],
+    origin: &str,
+    activate: bool,
+) -> Result<Value, String> {
+    // Review C1 (WP-D5): a build without the OCCT backend must **refuse** the import instead of
+    // running the analytic parser. The analytic parser is not an import authority for third-party
+    // STEP: on the NIST samples committed under `docs/evidence/waves/WP-D5/nist_samples` it
+    // silently returns a wrong body (measured volume errors -0.083 % on `nist_ctc_01` and +19.8 %
+    // on `nist_ctc_04`) and the pre-review tool reported that as `supported:true/degraded:false` —
+    // exactly the LIE this WP exists to remove. The product default build is OCCT
+    // (`aether-app` default = ["occt"]); a non-OCCT build answers an explicit unsupported refusal
+    // (review fix option (a)). The alternative — route to OCCT — is impossible here because the
+    // OCCT backend is not compiled in.
+    #[cfg(not(feature = "occt"))]
+    {
+        let _ = (state, bytes, origin, activate, tool);
+        Ok(tool_unsupported(
+            tool,
+            "third-party STEP import requires the OCCT build: this build has no OCCT backend, and the analytic \
+             STEP parser is not an import authority for third-party files (measured on the NIST samples it \
+             silently rebuilds a wrong body — -0.083 % and +19.8 % volume — without any degradation marker)",
+            "run the product with its default features (aether-app default = [\"occt\"] / `--features occt`), or \
+             import via a channel that provides the OCCT reader",
+        ))
+    }
+    #[cfg(feature = "occt")]
+    {
+        if bytes.is_empty() {
+            return Err("the STEP payload is empty (0 bytes); refusing to import nothing".to_string());
+        }
+        // D17 rule 5: a file-backed result must report the schema the file really declares. A missing
+        // FILE_SCHEMA is refused instead of guessing one.
+        let schema = step_file_schema(bytes).map_err(|error| {
+            format!(
+                "the STEP payload carries no readable FILE_SCHEMA declaration ({error}); a file-backed import \
+             result must report the schema the file really declares and a guessed schema is not allowed \
+             (contract D17 rule 5)"
+            )
+        })?;
+
+        // WP-D5: the authoritative reader. The generic `AutoKernel::read_step` keeps the contract
+        // D16 #20 analytic-first policy for in-process bridges, but the analytic parser silently
+        // rebuilds an approximating body for third-party STEP (measured volume errors +0.083 % and
+        // +19.8 % on the NIST samples) and panics on some valid AP242 files; an import entry must land
+        // in the real B-Rep, so it asks OCCT directly (see `AutoKernel::read_step_occt`).
+        let imported = state.kernel.read_step_occt(bytes);
+        let handle = imported.map_err(|error| format!("the STEP payload could not be imported: {error}"))?;
+
+        let metrics = state.kernel.solid_metrics(handle).map_err(|error| {
+            format!(
+            "the imported solid (handle {handle}) cannot be measured: {error}; refusing to report an unmeasured import"
+        )
+        })?;
+        let face_count = state
+            .kernel
+            .face_metadata(handle)
+            .map_err(|error| {
+                format!(
+                    "the imported solid (handle {handle}) cannot report its faces: {error}; refusing to report a \
+             topology it could not read"
+                )
+            })?
+            .len();
+        // The edge channel of an imported third-party solid can be unavailable on one edge whose
+        // convex/concave sign the two-sided probe cannot decide. That is a measured limitation of the
+        // metadata channel, not an unsuccessful import: report the count as null plus the reason
+        // instead of a fabricated 0 (a zero would read as "a body with no edges").
+        let (edge_count, edge_count_unavailable_reason) = match state.kernel.edge_metadata(handle) {
+            Ok(edges) => (Some(edges.len()), None),
+            Err(error) => (
+                None,
+                Some(format!(
+                    "the imported solid's edge metadata channel is unavailable: {error}"
+                )),
+            ),
+        };
+
+        let honesty = imported_step_honesty(bytes, &schema, face_count)?;
+
+        let activated = if activate {
+            // The imported body replaces the active workspace geometry: a constructive snapshot list
+            // that still describes a previous program would let repo tools mix the old program with
+            // this body. Clearing it is the honest state (the response says so).
+            state.source_code.clear();
+            state.snapshots.clear();
+            state.snapshot_roles.clear();
+            state.snapshot_fillet_requests.clear();
+            state.active_step_index = 0;
+            state.last_final_handle = Some(handle);
+            true
+        } else {
+            false
+        };
+
+        let edge_summary = match edge_count {
+            Some(count) => format!("{count} edges"),
+            None => "edges unavailable".to_string(),
+        };
+        let text = format!(
+            "imported {} bytes from {origin}: handle {handle}, volume {:.6} mm^3, bbox [{:.6}, {:.6}, {:.6}]..[{:.6}, \
+         {:.6}, {:.6}] mm, {face_count} faces, {edge_summary}; representation {:?} (degraded: {}), accuracy {:?}, \
+         schema {}; activated: {activated}",
+            bytes.len(),
+            metrics.volume_mm3,
+            metrics.bbox_min_mm[0],
+            metrics.bbox_min_mm[1],
+            metrics.bbox_min_mm[2],
+            metrics.bbox_max_mm[0],
+            metrics.bbox_max_mm[1],
+            metrics.bbox_max_mm[2],
+            honesty.representation,
+            honesty.degraded,
+            honesty.accuracy.kind,
+            schema.as_str(),
+        );
+
+        Ok(tool_ok(
+            tool,
+            SOURCE_KERNEL,
+            json!({
+                "handle": handle,
+                "payload_origin": origin,
+                "payload_bytes": bytes.len(),
+                // D17: the five mandatory representation-honesty fields, flat (contract field names).
+                "representation": honesty.representation,
+                "degraded": honesty.degraded,
+                "degraded_reason": honesty.degraded_reason,
+                "accuracy": honesty.accuracy,
+                "schema": schema.as_str(),
+                "schema_declaration": declared_file_schema_text(bytes),
+                // Geometry and topology of the imported body, measured on the handle itself.
+                "volume_mm3": metrics.volume_mm3,
+                "surface_area_mm2": metrics.surface_area_mm2,
+                "centroid_mm": metrics.centroid_mm,
+                "bbox_min_mm": metrics.bbox_min_mm,
+                "bbox_max_mm": metrics.bbox_max_mm,
+                "is_watertight": metrics.is_watertight,
+                "face_count": face_count,
+                "edge_count": edge_count,
+                "edge_count_unavailable_reason": edge_count_unavailable_reason,
+                "activated": activated,
+                "units": { "length": "mm", "volume": "mm^3", "area": "mm^2" },
+            }),
+            Some(text),
+        ))
+    }
+}
+
+/// The raw `FILE_SCHEMA` declaration of the payload, for evidence (the classified short name is in
+/// the `schema` field; this is the declared text itself).
+#[cfg(feature = "occt")]
+fn declared_file_schema_text(bytes: &[u8]) -> Option<String> {
+    let text = String::from_utf8_lossy(bytes);
+    let start = text.find("FILE_SCHEMA")?;
+    let rest = &text[start..];
+    let statement_end = rest.find(';').unwrap_or(rest.len());
+    Some(rest[..statement_end].trim().to_string())
 }
 
 // ---------------------------------------------------------------------------
@@ -2861,6 +3216,17 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 }),
             ))
         }
+        // WP-D5 / M04–M05: STEP import product entry. The payload is resolved here (path read /
+        // base64 / inline text) and imported by `import_step_bytes`, which is also what
+        // `POST /api/import/stp` calls with its raw request body.
+        "aether_import_step" => {
+            let payload = match resolve_step_import_payload(name, args) {
+                Ok(payload) => payload,
+                Err(response) => return Ok(response),
+            };
+            let activate = args.get("activate").and_then(Value::as_bool).unwrap_or(true);
+            import_step_bytes(state, name, &payload.bytes, &payload.origin, activate)
+        }
         // WP-I10 / M10: design table + parameter sweep. One model, one cheap summary per
         // configuration (volume / bbox / centroid / mass); a bad row is that row's own error and
         // never aborts the batch. Runs on a private kernel, so the workspace state is untouched.
@@ -2944,19 +3310,21 @@ mod tests {
     #[test]
     fn tool_count_and_names_are_stable() {
         let tools = list_mcp_tools();
-        // 26 since WP-I10 added `aether_parameter_sweep` (design table / parameter sweep, M10).
-        // Before that: 25 after WP-D1 added `aether_mass_properties`, 24 before it. The assertion
+        // 27 since WP-D5 added `aether_import_step` (STEP import product entry, M04/M05).
+        // Before that: 26 after WP-I10 added `aether_parameter_sweep` (design table / parameter
+        // sweep, M10); 25 after WP-D1 added `aether_mass_properties`; 24 before it. The assertion
         // stays exact — the count is pinned, not approximated; adding a tool must update the count
-        // and the pinned name list in the same change (see WP-I10 REPORT §4).
-        assert_eq!(tools.len(), 26);
+        // and the pinned name list in the same change (see WP-D5 REPORT §4).
+        assert_eq!(tools.len(), 27);
         let names: Vec<&str> = tools.iter().map(|t| t.name).collect();
         assert!(names.contains(&"aether_render_section_cut"));
         assert!(names.contains(&"aether_search_standard_parts"));
         assert!(names.contains(&"aether_mass_properties"));
         assert!(names.contains(&"aether_parameter_sweep"));
+        assert!(names.contains(&"aether_import_step"));
         assert_eq!(
             names.iter().collect::<std::collections::HashSet<_>>().len(),
-            26,
+            27,
             "tool names must be unique"
         );
     }

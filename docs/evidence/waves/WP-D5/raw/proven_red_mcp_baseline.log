@@ -1,0 +1,50 @@
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.77s
+     Running tests\wp_d5_import_step.rs (G:/newcad/target/wt/WP-D5\debug\deps\wp_d5_import_step-0fa39dff4ded2cfb.exe)
+
+running 5 tests
+test mcp_import_activates_and_clears_previous_program ... FAILED
+test mcp_import_argument_forms_are_explicit_and_exactly_one ... FAILED
+test mcp_import_reads_a_nist_third_party_file_by_path ... FAILED
+test mcp_import_step_reports_handle_metrics_and_d17_fields ... FAILED
+test mcp_unreadable_import_is_an_error_not_an_empty_part ... FAILED
+
+failures:
+
+---- mcp_import_activates_and_clears_previous_program stdout ----
+
+thread 'mcp_import_activates_and_clears_previous_program' (167900) panicked at crates\aether-mcp\tests\wp_d5_import_step.rs:237:6:
+import must dispatch: "Unknown MCP tool 'aether_import_step'"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- mcp_import_argument_forms_are_explicit_and_exactly_one stdout ----
+
+thread 'mcp_import_argument_forms_are_explicit_and_exactly_one' (87960) panicked at crates\aether-mcp\tests\wp_d5_import_step.rs:190:37:
+`no payload` must be an explicit refusal, not a JSON-RPC error: Unknown MCP tool 'aether_import_step'
+
+---- mcp_import_reads_a_nist_third_party_file_by_path stdout ----
+
+thread 'mcp_import_reads_a_nist_third_party_file_by_path' (177648) panicked at crates\aether-mcp\tests\wp_d5_import_step.rs:261:10:
+a committed NIST sample must import: "Unknown MCP tool 'aether_import_step'"
+
+---- mcp_import_step_reports_handle_metrics_and_d17_fields stdout ----
+
+thread 'mcp_import_step_reports_handle_metrics_and_d17_fields' (124896) panicked at crates\aether-mcp\tests\wp_d5_import_step.rs:57:6:
+a readable STEP payload must dispatch, not error: "Unknown MCP tool 'aether_import_step'"
+
+---- mcp_unreadable_import_is_an_error_not_an_empty_part stdout ----
+
+thread 'mcp_unreadable_import_is_an_error_not_an_empty_part' (179008) panicked at crates\aether-mcp\tests\wp_d5_import_step.rs:119:6:
+the import tool must exist and accept a readable STEP payload: "Unknown MCP tool 'aether_import_step'"
+
+
+failures:
+    mcp_import_activates_and_clears_previous_program
+    mcp_import_argument_forms_are_explicit_and_exactly_one
+    mcp_import_reads_a_nist_third_party_file_by_path
+    mcp_import_step_reports_handle_metrics_and_d17_fields
+    mcp_unreadable_import_is_an_error_not_an_empty_part
+
+test result: FAILED. 0 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-mcp --test wp_d5_import_step`

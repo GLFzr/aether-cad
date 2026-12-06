@@ -1,0 +1,65 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-lang)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-assembly)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-decompiler)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-mcp)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 21.96s
+     Running tests\wp_d5_step_import.rs (G:/newcad/target/wt/WP-D5\debug\deps\wp_d5_step_import-e18c3d7b755227b0.exe)
+
+running 5 tests
+test import_own_step_roundtrip_1e6 ... FAILED
+test import_payload_forms_and_argument_errors_are_explicit ... FAILED
+test nist_ap203_import_reports_ap203_schema ... FAILED
+test nist_benchmark_volume_within_tol ... FAILED
+test unreadable_import_is_explicit ... FAILED
+
+failures:
+
+---- import_own_step_roundtrip_1e6 stdout ----
+
+thread 'import_own_step_roundtrip_1e6' (176340) panicked at crates\aether-app\tests\wp_d5_step_import.rs:120:5:
+assertion `left == right` failed: POST /api/import/stp refused the payload: {"error":"Not found"}
+  left: 404
+ right: 200
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- import_payload_forms_and_argument_errors_are_explicit stdout ----
+
+thread 'import_payload_forms_and_argument_errors_are_explicit' (47068) panicked at crates\aether-app\tests\wp_d5_step_import.rs:120:5:
+assertion `left == right` failed: POST /api/import/stp refused the payload: {"error":"Not found"}
+  left: 404
+ right: 200
+
+---- nist_ap203_import_reports_ap203_schema stdout ----
+
+thread 'nist_ap203_import_reports_ap203_schema' (172580) panicked at crates\aether-app\tests\wp_d5_step_import.rs:120:5:
+assertion `left == right` failed: POST /api/import/stp refused the payload: {"error":"Not found"}
+  left: 404
+ right: 200
+
+---- nist_benchmark_volume_within_tol stdout ----
+
+thread 'nist_benchmark_volume_within_tol' (178548) panicked at crates\aether-app\tests\wp_d5_step_import.rs:120:5:
+assertion `left == right` failed: POST /api/import/stp refused the payload: {"error":"Not found"}
+  left: 404
+ right: 200
+
+---- unreadable_import_is_explicit stdout ----
+
+thread 'unreadable_import_is_explicit' (180740) panicked at crates\aether-app\tests\wp_d5_step_import.rs:120:5:
+assertion `left == right` failed: POST /api/import/stp refused the payload: {"error":"Not found"}
+  left: 404
+ right: 200
+
+
+failures:
+    import_own_step_roundtrip_1e6
+    import_payload_forms_and_argument_errors_are_explicit
+    nist_ap203_import_reports_ap203_schema
+    nist_benchmark_volume_within_tol
+    unreadable_import_is_explicit
+
+test result: FAILED. 0 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+error: test failed, to rerun pass `-p aether-app --test wp_d5_step_import`

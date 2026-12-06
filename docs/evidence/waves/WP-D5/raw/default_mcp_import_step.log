@@ -1,0 +1,10 @@
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.73s
+     Running tests\wp_d5_import_step.rs (G:/newcad/target/wt/WP-D5\debug\deps\wp_d5_import_step-34e64df68f4c159a.exe)
+
+running 2 tests
+test mcp_import_argument_forms_are_explicit_and_exactly_one ... ok
+test non_occt_import_refuses_or_routes_to_occt ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.15s
+
