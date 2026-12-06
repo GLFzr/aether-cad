@@ -1565,25 +1565,18 @@ fn tessellate_exact_brep_to_solid_impl(
         // refine simple rectangles into a resolution-matched UV grid.
         // For Cylindrical/Conical, only refine full 2*pi single-seam sleeves (so partial patches sharing
         // straight Line edges with Plane faces never introduce T-junctions along the boundary).
-        let is_single_seam_sleeve = matches!(
+        let is_full_seam_sleeve = matches!(
             face.surface,
             ExactSurface3D::Cylindrical { .. } | ExactSurface3D::Conical { .. }
         ) && face.bounds.len() == 1
+            && face.bounds[0].coedges.len() == 4
+            && face.bounds[0].coedges[1].edge_id == face.bounds[0].coedges[3].edge_id
             && face.bounds[0].coedges.iter().all(|ce| {
                 exact
                     .edges
                     .get(&ce.edge_id)
                     .is_some_and(|e| matches!(e.curve_3d, ExactCurve3D::Circle { .. } | ExactCurve3D::Line { .. }))
             });
-        // Frustum/cylinder sleeves have four coedges (bottom circle, seam, top circle, seam). An
-        // apex cone (WP-K7) closes through the two seam coedges only — three coedges, one Circle
-        // and one Line used twice — and is still a full 2*pi single-seam sleeve for the same
-        // T-junction argument.
-        let is_full_seam_sleeve = is_single_seam_sleeve
-            && ((face.bounds[0].coedges.len() == 4
-                && face.bounds[0].coedges[1].edge_id == face.bounds[0].coedges[3].edge_id)
-                || (face.bounds[0].coedges.len() == 3
-                    && face.bounds[0].coedges[1].edge_id == face.bounds[0].coedges[2].edge_id));
 
         let align_inners = |outer: &[Point2<f64>], inners: Vec<Vec<Point2<f64>>>| -> Vec<Vec<Point2<f64>>> {
             let is_u_per = matches!(
