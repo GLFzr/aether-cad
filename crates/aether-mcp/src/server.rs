@@ -820,14 +820,18 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
         );
         let message = refused["error"]["message"].as_str().unwrap_or_default();
         assert!(
-            message.contains("fillet") && message.contains("cannot be built"),
-            "the refusal must name the feature and the fit failure, got: {message}"
+            message.contains("fillet")
+                && (message.contains("cannot be built")
+                    || message.contains("newly produced blend radius")
+                    || message.contains("measured material removal")),
+            "the refusal must name the feature and the measured/fit mismatch, got: {message}"
         );
 
-        // 3. The self-healing loop itself stays covered: feed it a real healing warning whose
-        // fallback radius is feasible (2 mm on this 6 mm plate), and it must patch the source,
-        // re-evaluate it successfully and clear the warning. (The kernel's old fallback target,
-        // 0.98 * face span, is still above the geometric bound; that estimate belongs to WP-K4.)
+        // 3. The self-healing loop itself stays covered with a *synthetic* healing warning whose
+        // fallback radius is feasible (2 mm on this 6 mm plate): it must patch the source,
+        // re-evaluate it successfully and clear the warning. (A real analytic self-heal target,
+        // 0.98 * face span, is still above the geometric bound; that estimate belongs to WP-K4, so
+        // the product loop cannot be driven by a real fillet warning until that is fixed.)
         srv.state.source_code = src.to_string();
         srv.state.snapshots = vec![ConstructiveStepSnapshot {
             step_index: 1,
@@ -868,6 +872,18 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
             heal["patches_applied"].as_u64().unwrap(),
             1,
             "the loop must patch the one healing warning: {heal}"
+        );
+        // The patch must actually rewrite the *radius* argument to the warning's fallback value
+        // (`rewrite_step_argument` formats it as `{:.3}{unit}`), and the re-evaluation must clear
+        // the warning. This is the patched_source half the case_change_record claims.
+        let patched = heal["patched_source"].as_str().expect("patched source text");
+        assert!(
+            patched.contains("radius = 2.000mm"),
+            "the healing loop must rewrite the fillet radius to the warning's fallback 2 mm, got: {patched}"
+        );
+        assert!(
+            !patched.contains("radius = 12.0mm"),
+            "the infeasible 12 mm request must be gone after healing, got: {patched}"
         );
         assert!(
             srv.state.snapshots.iter().all(|snap| snap.healing_warning.is_none()),

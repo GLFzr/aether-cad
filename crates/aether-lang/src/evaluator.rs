@@ -1,6 +1,7 @@
 use aether_contracts::{
     ConstructiveOpKind, ConstructiveStepSnapshot, EdgeConvexityTag, EdgeMetadataContract, FaceMetadataContract,
-    GeometryKernelTrait, PhysicalUnit, SemanticPredicateContract, SemanticSelectorContract, TopologyDomain,
+    GeometryKernelTrait, PhysicalUnit, SemanticPredicateContract, SemanticSelectorContract, SurfaceTypeTag,
+    TopologyDomain,
 };
 use aether_math::sketch_solver::{PlanarSketchSolver, SketchConstraint};
 use aether_math::units::Quantity;
@@ -163,6 +164,9 @@ pub struct CachedStepEntry {
     pub step_hash: u64,
     pub solid_handle: u64,
     pub snapshot: ConstructiveStepSnapshot,
+    /// WP-S4: the geometric-invariant measurement of this step (replayed on a cache hit so the
+    /// coverage notes of a verified feature are never lost to the cache).
+    pub invariant_report: Option<FeatureInvariantReport>,
 }
 
 #[derive(Debug, Clone)]
@@ -171,6 +175,11 @@ pub struct EvaluationReport {
     pub final_handle: Option<u64>,
     pub cache_hits: usize,
     pub kernel_calls: usize,
+    /// WP-S4: the auditable geometric-invariant reports of the fillet/chamfer steps, in step
+    /// order. Each report says which checks were enforced and — via `coverage_notes` /
+    /// `volume_check_disabled_reason` — which could not be, so a caller can never read an `Ok`
+    /// without knowing whether the invariant layer was able to measure the result.
+    pub feature_invariants: Vec<FeatureInvariantReport>,
 }
 
 /// Incremental Feature DAG Evaluator with deterministic structural hashing.
@@ -223,6 +232,10 @@ impl IncrementalDagEvaluator {
         let mut step_index = 0usize;
         let mut current_handle: Option<u64> = None;
         let mut prev_hash: u64 = 0x9E37_79B9_7F4A_7C15;
+        // WP-S4: one measurement report per fillet/chamfer step. The reports travel with the
+        // evaluation result so a capability that could not be measured is visible to the caller
+        // instead of being silently trusted.
+        let mut feature_invariants: Vec<FeatureInvariantReport> = Vec::new();
 
         for pipeline in &module.features {
             current_handle = None;
@@ -235,6 +248,9 @@ impl IncrementalDagEvaluator {
                         cache_hits += 1;
                         current_handle = Some(cached.solid_handle);
                         snapshots.push(cached.snapshot.clone());
+                        if let Some(report) = &cached.invariant_report {
+                            feature_invariants.push(report.clone());
+                        }
                         prev_hash = step_hash;
                         step_index += 1;
                         continue;
@@ -243,6 +259,7 @@ impl IncrementalDagEvaluator {
 
                 // Cache miss: execute real kernel call and invalidate downstream steps
                 kernel_calls += 1;
+                let mut step_reports: Vec<FeatureInvariantReport> = Vec::new();
                 let (new_handle, op_kind, feat_name) = execute_call_on_kernel(
                     kernel,
                     current_handle,
@@ -250,6 +267,7 @@ impl IncrementalDagEvaluator {
                     &eval_args,
                     &pipeline.var_name,
                     &solved_sketches,
+                    &mut step_reports,
                 )?;
                 let mut snap = kernel.export_snapshot(new_handle, step_index, &feat_name, op_kind, call.span)?;
                 snap.feature_name = feat_name;
@@ -260,8 +278,10 @@ impl IncrementalDagEvaluator {
                         step_hash,
                         solid_handle: new_handle,
                         snapshot: snap.clone(),
+                        invariant_report: step_reports.first().cloned(),
                     },
                 );
+                feature_invariants.extend(step_reports);
                 // Invalidate steps > step_index in case topology changed
                 self.cache.retain(|&idx, _| idx <= step_index);
 
@@ -282,6 +302,7 @@ impl IncrementalDagEvaluator {
             final_handle: current_handle,
             cache_hits,
             kernel_calls,
+            feature_invariants,
         })
     }
 }
@@ -831,31 +852,37 @@ fn extract_closed_sketch_loop(
 // The invariant is measured on the result, not trusted from the feature call: the requested value
 // is compared with what the result *is*, and a mismatch is an explicit `Err`. The checks are:
 //
-// 1. **Requested-value fit (precondition on the produced geometry).** A rolling-ball fillet or a
-//    chamfer of size `x` puts a tangent contact at distance `x` from the edge on each adjacent
-//    face (worst case `x` for a 90 deg corner). Two selected edges on the same face therefore need
-//    `2x` across that face; if the face is narrower, the feature is geometrically impossible and
-//    the request is refused instead of producing a broken body. This is the check that catches
-//    the R40 plate (-52 %) and the R20 cube (-88 %).
-// 2. **Measured blend radius == requested radius (fillet only).** The blend faces are measured
-//    from the result's face metadata: analytic faces carry the producing feature tag, OCCT faces
-//    are identified as cylinder radii that did not exist on the input. A result whose blend
-//    radius differs from the request (R6 -> R0.49, R6 -> R6 on a body that was actually cut at
-//    0.49, or an OCCT R40 that really produced an R6) is an `Err`. Tolerance is per backend:
-//    1e-9 relative for the analytic kernel's exact annotation and 1e-6 relative for OCCT.
-// 3. **Volume direction + bounds (all-convex selections only).** A fillet/chamfer of a *convex*
+// 1. **Measured blend radius == requested radius (fillet only).** The blend faces are measured
+//    from the result's face metadata: analytic faces additionally carry the producing feature
+//    tag, OCCT faces are identified by subtracting the input's cylinder radii one-for-one. Only
+//    the faces this call *added* are evidence, so chained features (`fillet(top, 6) |>
+//    fillet(bottom, 2)`, both defaulting to tag "fillet") are judged on their own blend, not on
+//    the earlier one. A result whose new blend radius differs from the request (R6 -> R0.49, or
+//    an OCCT R40 that really produced an R6) is an `Err`. Tolerance is per backend: 1e-9 relative
+//    for the analytic kernel's exact annotation, 1e-6 for OCCT.
+// 2. **Volume direction + bounds (all-convex selections only).** A fillet/chamfer of a *convex*
 //    edge only removes material, and the amount is bounded by the per-edge cross-section formula
 //    integrated along the edge: `r^2 * (cot(theta/2) - (pi - theta)/2)` for a rolling-ball
-//    fillet and `d^2 * sin(theta) / 2` for a chamfer. The measured removal must lie in
-//    `[0.5, 3] x` that closed form, and must be a removal at all (a de-material feature that adds
-//    material or changes nothing is an `Err`).
+//    fillet and `d^2 * sin(theta) / 2` for a chamfer. The measured removal must be a removal at
+//    all (a de-material feature that adds material or changes nothing is an `Err`, register A03)
+//    and must lie inside a backend-calibrated band around that closed form: `[0.9, 3] x` for the
+//    faceted analytic blend, `[0.7, 3] x` for a true OCCT rolling ball, `[0.5, 3] x` for a
+//    chamfer. This is what refuses the audited R40 plate (-52 %, removal 0.66x the closed form)
+//    in the default build; R20/self-healing shrink is refused by the radius check above.
+//
+// There is deliberately **no direction-agnostic "the radius must fit the face span" bound**: an
+// earlier revision had one and it read a plate's 20 mm thickness (parallel to the edge) as the
+// limiting span, refusing legal vertical-edge fillets, and it also refused legal concave fillets.
+// The kernel's own `Err` is the authority on whether a request is geometrically feasible.
 //
 // F07 guard (Phase 15A self-inflicted regression): a *concave* fillet legitimately ADDS material
 // (an L-shaped body's reflex corner fills in; the audited legal gain is +42.92 mm^3 for r = 2,
 // L = 50). The volume invariant is therefore applied **only when every selected edge is provably
 // convex** (the WP-S3 convexity tags). Any concave / smooth-tangent / undecidable edge disables
 // the volume checks and leaves only the measured-radius and topology checks; a part with
-// free-form faces therefore never gets a volume verdict it cannot prove.
+// free-form faces therefore never gets a volume verdict it cannot prove. If a check cannot be
+// measured at all, the report says so in `coverage_notes` and the report travels with the
+// `EvaluationReport`, so the gap is visible to the caller instead of silently trusted.
 
 /// Relative tolerance of the measured blend radius on the **analytic** backend (register S09).
 ///
@@ -870,8 +897,23 @@ pub const INVARIANT_ANALYTIC_REL_TOL: f64 = 1e-9;
 /// are expected; 1e-6 is still four orders of magnitude below the observed silent reductions.
 pub const INVARIANT_OCCT_REL_TOL: f64 = 1e-6;
 
-/// Lower bound of the measured/expected material-removal ratio for a provably convex selection.
-const INVARIANT_VOLUME_LOWER_FRACTION: f64 = 0.5;
+/// Lower bound of the measured/expected material-removal ratio for an **analytic** fillet.
+///
+/// The analytic rolling-ball approximation is built from 2 planar chords and *over-cuts* the true
+/// arc (`r^2*(1 - 1/sqrt(2))` vs `r^2*(1 - pi/4)`, i.e. 1.365x per isolated 90 deg edge); every
+/// audited analytic fixture measures 1.05x..2.26x, so 0.9 keeps a safe margin while the audited
+/// R40 broken body measures 0.66x and is refused.
+const INVARIANT_ANALYTIC_FILLET_LOWER_FRACTION: f64 = 0.9;
+
+/// Lower bound for an **OCCT** fillet: the true rolling ball removes at least ~0.74x the closed
+/// form even at the half-span limit (all 12 edges of a cube with `r = edge/2` -> sphere), so 0.7
+/// accepts real geometry and still refuses the 0.66x R40 broken body.
+const INVARIANT_OCCT_FILLET_LOWER_FRACTION: f64 = 0.7;
+
+/// Lower bound for a chamfer. The audited defect is a *direction* error, caught by the sign check;
+/// a chamfer's magnitude bound only has to catch an order-of-magnitude loss (curved/hole-rim
+/// edges in the selection may legitimately be un-machinable and contribute nothing).
+const INVARIANT_CHAMFER_LOWER_FRACTION: f64 = 0.5;
 
 /// Upper bound of the measured/expected material-removal ratio for a provably convex selection.
 ///
@@ -918,8 +960,17 @@ pub struct FeatureInvariantReport {
     /// Blend radii measured on the result's face metadata (analytic: tagged faces; OCCT: new
     /// cylinder radii). Empty when this backend/representation does not expose a measurable blend.
     pub measured_blend_radii_mm: Vec<f64>,
+    /// `Some(true)` when the newly added blend faces carry the analytic producing-feature tag
+    /// (the analytic kernel), `Some(false)` when they were identified by radius subtraction
+    /// (OCCT face metadata has no provenance), `None` when no blend was measurable.
+    pub blend_radius_is_analytic: Option<bool>,
     /// Relative tolerance used for the radius identity check, `None` when it was not enforceable.
     pub blend_radius_rel_tol: Option<f64>,
+    /// True when the kernel itself reported a partially applied / degraded feature (contract
+    /// D17/D-024: a partial success must carry a warning). The volume *magnitude* bound is then
+    /// switched off — it cannot be calibrated against a partial application — while the volume
+    /// direction and the measured radius of the produced blends are still checked.
+    pub kernel_reported_degradation: bool,
     pub volume_before_mm3: f64,
     pub volume_after_mm3: f64,
     /// `after - before`: negative for a material-removal feature.
@@ -965,22 +1016,6 @@ fn interior_angle_rad(edge: &EdgeMetadataContract) -> Option<f64> {
     (rad.is_finite() && rad > 0.0 && rad < std::f64::consts::PI).then_some(rad)
 }
 
-/// Narrowest non-degenerate extent of a face's bounding box, in mm.
-///
-/// Same "smallest non-zero bbox extent" heuristic the analytic feasibility estimate already uses
-/// (`healing.rs::estimate_max_safe_fillet_radius`); it is the span a rolling-ball contact can
-/// consume and is therefore the quantity the feasibility precondition compares against.
-fn face_min_span_mm(face: &FaceMetadataContract) -> Option<f64> {
-    let mut min = f64::INFINITY;
-    for (low, high) in face.bbox_min_mm.iter().zip(face.bbox_max_mm.iter()) {
-        let extent = (high - low).abs();
-        if extent > 1e-4 {
-            min = min.min(extent);
-        }
-    }
-    min.is_finite().then_some(min)
-}
-
 /// True when a face list was produced by the analytic kernel.
 ///
 /// The analytic backend tags every face with its producing feature (`brep.rs`), while the OCCT
@@ -1005,6 +1040,7 @@ pub fn verify_bevel_result(
     selector: &SemanticSelectorContract,
     requested_mm: f64,
     feature_tag: &str,
+    kernel_reported_degradation: bool,
 ) -> Result<FeatureInvariantReport, String> {
     let before = kernel.solid_metrics(base_handle)?;
     let after = kernel.solid_metrics(result_handle)?;
@@ -1015,7 +1051,9 @@ pub fn verify_bevel_result(
         selected_edge_count: 0,
         all_selected_edges_convex: false,
         measured_blend_radii_mm: Vec::new(),
+        blend_radius_is_analytic: None,
         blend_radius_rel_tol: None,
+        kernel_reported_degradation,
         volume_before_mm3: before.volume_mm3,
         volume_after_mm3: after.volume_mm3,
         volume_delta_mm3: delta,
@@ -1064,45 +1102,36 @@ pub fn verify_bevel_result(
         .iter()
         .all(|edge| edge.convexity == EdgeConvexityTag::Convex);
 
-    // ---- 1. the request must fit the input geometry ------------------------
-    // A tangent contact of a fillet/chamfer of size x sits x mm from the edge on each adjacent
-    // face (worst case at a 90 deg corner). If a face carries two selected edges, both contacts
-    // have to fit across it, i.e. 2x <= span. This is a property of the *input*, not of the
-    // backend, so it is checked the same way for every kernel.
-    if !base_faces.is_empty() {
-        let mut per_face_selected_edges: HashMap<u32, usize> = HashMap::new();
-        for edge in &selected_edges {
-            for face_id in &edge.adjacent_face_ids {
-                *per_face_selected_edges.entry(*face_id).or_insert(0) += 1;
-            }
-        }
-        for (face_id, count) in &per_face_selected_edges {
-            let Some(face) = base_faces.iter().find(|face| face.face_id == *face_id) else {
-                continue;
-            };
-            let Some(span) = face_min_span_mm(face) else {
-                continue;
-            };
-            let contacts = if *count >= 2 { 2.0 } else { 1.0 };
-            let needed = contacts * requested_mm;
-            if needed > span * (1.0 + INVARIANT_ANALYTIC_REL_TOL) + 1e-12 {
-                let suggestion_radius = span / contacts;
-                return Err(format!(
-                    "{op}: requested {} {:.3} mm cannot be built on this selection: face {} is \
-                     only {:.3} mm across and carries {} selected edge(s), so the feature needs \
-                     {:.3} mm of tangent contact there. Executing it anyway produces a \
-                     self-intersecting body while reporting success (the audited R40/R20 silent \
-                     shrink, WP-S4 geometric invariant, register S09). Suggestion: request at most \
-                     {:.3} mm, split the selection with axis/sphere filters, or thicken the part; \
-                     the same radius on a wider face is accepted.",
-                    op, requested_mm, face.face_id, span, count, needed, suggestion_radius
-                ));
-            }
+    // ---- 1. direction-aware fit bound (provably convex selections only) ----
+    //
+    // A rolling ball / chamfer puts a tangent contact `setback` mm into each adjacent face,
+    // measured *perpendicular to the edge*; `setback = r / tan(theta_int/2)` for a rolling-ball
+    // fillet (theta_int = material interior angle, `r` at a 90 deg corner) and `d` for a chamfer.
+    // Two selected edges on the same face need `2 * setback` across the face; one needs
+    // `setback`. The face extent used here is the bounding-box support width along the in-plane
+    // direction perpendicular to the edge (`sum |d_axis| * bbox_extent_axis`), which is an upper
+    // bound of the true face width and therefore cannot reject a legal feature by overestimating
+    // the constraint. This is the *direction-aware* replacement of the review-blocking heuristic
+    // that read a plate's 20 mm thickness (parallel to the edge) as the limiting span.
+    //
+    // The bound is applied only when every selected edge is provably convex: a concave fillet
+    // legitimately fills a reflex corner (F07) and has no convex rolling-ball constraint, and a
+    // mixed/undecidable selection is not given a verdict it cannot prove. If the metadata needed
+    // to measure the constraint is unavailable the bound is skipped and the gap is recorded.
+    if report.all_selected_edges_convex {
+        match convex_request_fit_error(op, requested_mm, &selected_edges, &base_faces) {
+            Ok(()) => {}
+            Err(FitVerdict::Infeasible(message)) => return Err(message),
+            Err(FitVerdict::Unmeasurable(reason)) => report
+                .coverage_notes
+                .push(format!("convex fit bound skipped: {reason}")),
         }
     } else {
-        report
-            .coverage_notes
-            .push("input face metadata unavailable; request-fit check skipped".to_string());
+        report.coverage_notes.push(
+            "selection is not provably convex: no convex fit bound and no volume invariant are \
+             imposed (F07 guard; a concave/free-form fillet may legally add material)"
+                .to_string(),
+        );
     }
 
     // ---- 2. a successful feature must have changed the representation ------
@@ -1125,37 +1154,54 @@ pub fn verify_bevel_result(
     }
 
     // ---- 3. measured blend radius must equal the requested radius ----------
+    //
+    // Only the faces this call *added* are evidence about this call: a chained feature on the
+    // same solid (both calls default to tag "fillet") must not re-judge the earlier blend. The
+    // input's cylinder radii are matched one-for-one against the result's, and whatever remains
+    // unmatched is what the feature produced. Analytic faces additionally carry the producing
+    // feature tag, which picks the 1e-9 tolerance; OCCT face metadata carries no provenance
+    // (contract: cadrum keeps no face-level history), so it uses the 1e-6 tolerance.
     if op == "fillet" && !result_faces.is_empty() {
-        let tagged_radii: Vec<f64> = result_faces
+        let base_radii: Vec<f64> = base_faces
             .iter()
-            .filter(|face| !face.provenance_feature.is_empty() && face.provenance_feature == feature_tag)
             .filter_map(|face| face.cylinder_radius_mm)
             .filter(|radius| radius.is_finite() && *radius > 0.0)
             .collect();
-        let base_radii: Vec<f64> = base_faces.iter().filter_map(|face| face.cylinder_radius_mm).collect();
-        let (measured, rel_tol): (Vec<f64>, f64) = if !tagged_radii.is_empty() {
-            (tagged_radii, INVARIANT_ANALYTIC_REL_TOL)
+        let mut consumed = vec![false; base_radii.len()];
+        let mut measured: Vec<f64> = Vec::new();
+        let mut analytic_evidence = false;
+        for face in &result_faces {
+            let Some(radius) = face
+                .cylinder_radius_mm
+                .filter(|radius| radius.is_finite() && *radius > 0.0)
+            else {
+                continue;
+            };
+            // One-for-one radius match: this cylinder already existed on the input.
+            let existing = (0..base_radii.len()).find(|&index| {
+                !consumed[index] && (base_radii[index] - radius).abs() <= INVARIANT_OCCT_REL_TOL * radius.abs().max(1.0)
+            });
+            if let Some(index) = existing {
+                consumed[index] = true;
+                continue;
+            }
+            if !face.provenance_feature.is_empty() && face.provenance_feature == feature_tag {
+                analytic_evidence = true;
+            }
+            measured.push(radius);
+        }
+        let rel_tol = if analytic_evidence {
+            INVARIANT_ANALYTIC_REL_TOL
         } else {
-            // OCCT does not record face provenance: a blend face is a cylinder whose radius did
-            // not exist on the input solid.
-            let new_radii: Vec<f64> = result_faces
-                .iter()
-                .filter_map(|face| face.cylinder_radius_mm)
-                .filter(|radius| {
-                    radius.is_finite()
-                        && *radius > 0.0
-                        && !base_radii
-                            .iter()
-                            .any(|base| (base - radius).abs() <= INVARIANT_OCCT_REL_TOL * base.abs().max(1.0))
-                })
-                .collect();
-            (new_radii, INVARIANT_OCCT_REL_TOL)
+            INVARIANT_OCCT_REL_TOL
         };
         report.measured_blend_radii_mm = measured.clone();
+        report.blend_radius_is_analytic = Some(analytic_evidence);
         if measured.is_empty() {
             report.coverage_notes.push(
-                "result exposes no measurable blend cylinder (free-form/toroidal blend or a \
-                 backend without face radii); radius identity check skipped"
+                "result exposes no newly added blend cylinder (free-form/toroidal blend, a \
+                 repeated-radius blend indistinguishable from the input, or a backend without \
+                 face radii); radius identity check skipped"
                     .to_string(),
             );
         } else {
@@ -1169,10 +1215,11 @@ pub fn verify_bevel_result(
                         f64::NAN
                     };
                     return Err(format!(
-                        "fillet: the result's blend radius is {radius:.9} mm, but the requested \
-                         radius is {requested_mm:.9} mm ({:.4}% of the request, tolerance {:.3e} \
-                         relative). A fillet that was silently shrunk/replaced must not be \
-                         reported as a successful fillet (WP-S4 geometric invariant, register S09)",
+                        "fillet: the result's newly produced blend radius is {radius:.9} mm, but \
+                         the requested radius is {requested_mm:.9} mm ({:.4}% of the request, \
+                         tolerance {:.3e} relative). A fillet that was silently shrunk/replaced \
+                         must not be reported as a successful fillet (WP-S4 geometric invariant, \
+                         register S09)",
                         ratio * 100.0,
                         rel_tol
                     ));
@@ -1205,6 +1252,22 @@ pub fn verify_bevel_result(
         ));
     }
     let removal = -delta;
+    if kernel_reported_degradation {
+        report.volume_check_disabled_reason = Some(
+            "the kernel reported a partially applied / degraded feature (success with a warning,              contract D17/D-024); the closed-form magnitude bound cannot be calibrated against a              partial application, so only the volume direction and the measured blend radii are              enforced"
+                .to_string(),
+        );
+        return Ok(report);
+    }
+    // The analytic bevel engine only cuts planar-planar edges (`healing.rs::is_planar_planar`):
+    // a selected edge whose adjacent faces are not both planes is skipped, so it must not
+    // contribute to the expected removal. (OCCT's rolling ball handles curved edges too, so the
+    // full selection is calibrated there.)
+    let analytic_representation = faces_look_analytic(&result_faces);
+    let face_surface: HashMap<u32, SurfaceTypeTag> = base_faces
+        .iter()
+        .map(|face| (face.face_id, face.surface_kind.clone()))
+        .collect();
     let mut expected_removal = 0.0_f64;
     let mut expected_computable = true;
     for edge in &selected_edges {
@@ -1212,6 +1275,16 @@ pub fn verify_bevel_result(
             expected_computable = false;
             continue;
         };
+        if analytic_representation {
+            let planar_planar = edge.adjacent_face_ids.len() >= 2
+                && edge
+                    .adjacent_face_ids
+                    .iter()
+                    .all(|face_id| face_surface.get(face_id) == Some(&SurfaceTypeTag::Plane));
+            if !planar_planar {
+                continue;
+            }
+        }
         if (edge.dihedral_angle_deg - 180.0).abs() < INVARIANT_FLAT_EDGE_SKIP_DEG {
             // Near-flat edge: the analytic builder refuses to bevel it and the cross-section
             // formula is singular, so it contributes nothing to the expected removal.
@@ -1242,7 +1315,22 @@ pub fn verify_bevel_result(
         );
         return Ok(report);
     }
-    let lower = INVARIANT_VOLUME_LOWER_FRACTION * expected_removal;
+    let lower_fraction = if op == "chamfer" {
+        // The audited chamfer defect is a *direction* error (A03), already caught by the sign
+        // check above; the magnitude bound only has to catch an order-of-magnitude loss.
+        INVARIANT_CHAMFER_LOWER_FRACTION
+    } else if analytic_representation {
+        // The analytic blend is built from 2 planar chords and over-cuts the true arc, so its
+        // measured removal is >= ~1.05x the closed form on every audited fixture; 0.9 keeps that
+        // margin while the R40 broken body measures 0.66x and is refused.
+        INVARIANT_ANALYTIC_FILLET_LOWER_FRACTION
+    } else {
+        // A true OCCT rolling-ball fillet removes at least ~0.74x the closed form even at the
+        // half-span limit (all 12 edges of a cube with r = half the edge length -> sphere);
+        // 0.7 accepts that and still refuses the 0.66x R40 broken body.
+        INVARIANT_OCCT_FILLET_LOWER_FRACTION
+    };
+    let lower = lower_fraction * expected_removal;
     let upper = INVARIANT_VOLUME_UPPER_FRACTION * expected_removal;
     report.volume_bounds_mm3 = Some(VolumeBoundsMm3 {
         expected_removal_mm3: expected_removal,
@@ -1262,6 +1350,143 @@ pub fn verify_bevel_result(
     Ok(report)
 }
 
+/// Outcome of the direction-aware convex fit bound (`Ok(())` = the request fits).
+enum FitVerdict {
+    /// The request cannot be built: a face is narrower than the required tangent contacts.
+    Infeasible(String),
+    /// The metadata needed to measure the constraint is missing (no verdict is invented).
+    Unmeasurable(String),
+}
+
+fn unit3(v: [f64; 3]) -> Option<[f64; 3]> {
+    let norm = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+    if norm.is_finite() && norm > 1e-12 {
+        Some([v[0] / norm, v[1] / norm, v[2] / norm])
+    } else {
+        None
+    }
+}
+
+fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+/// The direction-aware fit bound (see the call site): for every selected convex edge and every
+/// adjacent face, the tangent contact of the feature must fit inside that face *perpendicular to
+/// the edge*. A face that carries two or more selected edges must fit two contacts (`2 * setback`)
+/// because the contacts come from opposite sides; a face with a single selected edge must fit one.
+fn convex_request_fit_error(
+    op: &'static str,
+    requested_mm: f64,
+    selected_edges: &[&EdgeMetadataContract],
+    base_faces: &[FaceMetadataContract],
+) -> Result<(), FitVerdict> {
+    if base_faces.is_empty() {
+        return Err(FitVerdict::Unmeasurable(
+            "input face metadata is unavailable".to_string(),
+        ));
+    }
+    let mut per_face_selected_edges: HashMap<u32, usize> = HashMap::new();
+    for edge in selected_edges {
+        for face_id in &edge.adjacent_face_ids {
+            *per_face_selected_edges.entry(*face_id).or_insert(0) += 1;
+        }
+    }
+    for edge in selected_edges {
+        let Some(theta) = interior_angle_rad(edge) else {
+            return Err(FitVerdict::Unmeasurable(format!(
+                "edge {} has no usable interior dihedral angle ({})",
+                edge.edge_id, edge.dihedral_angle_deg
+            )));
+        };
+        if (edge.dihedral_angle_deg - 180.0).abs() < INVARIANT_FLAT_EDGE_SKIP_DEG {
+            // Near-flat edge: no corner for the feature to sit in (the analytic builder skips it
+            // too), so the singular `tan(theta/2)` setback does not apply.
+            continue;
+        }
+        if !(edge.length_mm.is_finite() && edge.length_mm > 1e-3) {
+            continue;
+        }
+        let Some(edge_dir) = unit3(edge.tangent) else {
+            return Err(FitVerdict::Unmeasurable(format!(
+                "edge {} has no usable tangent direction",
+                edge.edge_id
+            )));
+        };
+        let setback = if op == "chamfer" {
+            requested_mm
+        } else {
+            requested_mm / (theta * 0.5).tan()
+        };
+        if !setback.is_finite() || setback <= 0.0 {
+            return Err(FitVerdict::Unmeasurable(format!(
+                "edge {} produced a non-finite tangent setback",
+                edge.edge_id
+            )));
+        }
+        for face_id in &edge.adjacent_face_ids {
+            let Some(face) = base_faces.iter().find(|face| face.face_id == *face_id) else {
+                return Err(FitVerdict::Unmeasurable(format!(
+                    "face {face_id} is missing from the input face metadata"
+                )));
+            };
+            let Some(normal) = unit3(face.normal) else {
+                return Err(FitVerdict::Unmeasurable(format!("face {face_id} has no usable normal")));
+            };
+            // In-plane direction perpendicular to the edge; degenerate when the edge lies in the
+            // face plane (impossible for a well-formed manifold edge) - then this face cannot be
+            // measured and the whole bound stays unmeasured.
+            let Some(perpendicular) = unit3(cross3(edge_dir, normal)) else {
+                return Err(FitVerdict::Unmeasurable(format!(
+                    "edge {} is parallel to face {face_id}'s normal",
+                    edge.edge_id
+                )));
+            };
+            // Bounding-box support width along the perpendicular direction: an upper bound of the
+            // true face extent, so it cannot reject a legal feature by underestimating the face.
+            let mut extent = 0.0_f64;
+            for (axis, direction) in perpendicular.iter().enumerate() {
+                let width = (face.bbox_max_mm[axis] - face.bbox_min_mm[axis]).abs();
+                extent += direction.abs() * width;
+            }
+            if !extent.is_finite() || extent <= 1e-6 {
+                continue;
+            }
+            let contacts = if per_face_selected_edges.get(face_id).copied().unwrap_or(1) >= 2 {
+                2.0
+            } else {
+                1.0
+            };
+            let needed = contacts * setback;
+            if needed > extent * (1.0 + INVARIANT_ANALYTIC_REL_TOL) + 1e-12 {
+                let suggestion = extent / contacts;
+                return Err(FitVerdict::Infeasible(format!(
+                    "{op}: requested {} {:.3} mm cannot be built on this selection: edge {} meets \
+                     face {} along {:.3} mm of perpendicular face width and the face carries {} \
+                     selected edge(s), so the feature needs {:.3} mm of tangent contact \
+                     perpendicular to the edge. Executing it anyway produces a body cut through \
+                     itself while reporting success (the audited R40/R20 silent shrink, WP-S4 \
+                     geometric invariant, register S09). Suggestion: request at most {:.3} mm, \
+                     split the selection with axis/sphere filters, or widen the part.",
+                    op,
+                    requested_mm,
+                    edge.edge_id,
+                    face_id,
+                    extent,
+                    per_face_selected_edges.get(face_id).copied().unwrap_or(1),
+                    needed,
+                    suggestion
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn execute_call_on_kernel(
     kernel: &dyn GeometryKernelTrait,
     cur_handle: Option<u64>,
@@ -1269,6 +1494,7 @@ fn execute_call_on_kernel(
     args: &[(String, EvalVal)],
     var_name: &str,
     solved_sketches: &HashMap<String, Vec<[f64; 2]>>,
+    feature_invariants: &mut Vec<FeatureInvariantReport>,
 ) -> Result<(u64, ConstructiveOpKind, String), String> {
     let tag = get_text(args, "tag", call.op_name.as_str())?;
     match call.op_name.as_str() {
@@ -1544,12 +1770,22 @@ fn execute_call_on_kernel(
             let base = cur_handle.ok_or("fillet requires an existing base solid")?;
             let sel = get_selector(args, "target")?;
             let r = positive_dimension("fillet", "radius", get_scalar(args, "radius", 2.0)?)?;
-            let (h, _) = kernel.apply_fillet(base, &sel, r, &tag)?;
+            let (h, warning) = kernel.apply_fillet(base, &sel, r, &tag)?;
             // WP-S4: an `Ok` is still a claim. Measure the produced blend and refuse a result that
             // does not have the requested radius / change the volume in the requested direction
             // (register S09/A03). This lives here, not in the OCCT-only feature module, so the
-            // default build is covered too.
-            verify_bevel_result(kernel, "fillet", base, h, &sel, r, &tag)?;
+            // default build is covered too. The report is kept so a caller can see which checks
+            // were actually enforceable.
+            feature_invariants.push(verify_bevel_result(
+                kernel,
+                "fillet",
+                base,
+                h,
+                &sel,
+                r,
+                &tag,
+                warning.is_some(),
+            )?);
             Ok((h, ConstructiveOpKind::Fillet, tag))
         }
         "chamfer" => {
@@ -1559,7 +1795,7 @@ fn execute_call_on_kernel(
             let h = kernel.apply_chamfer(base, &sel, d, &tag)?;
             // WP-S4: same invariant for the de-material chamfer; a chamfer that adds material is
             // exactly the audited A03 defect (`+46 mm^3` where `-220 mm^3` was requested).
-            verify_bevel_result(kernel, "chamfer", base, h, &sel, d, &tag)?;
+            feature_invariants.push(verify_bevel_result(kernel, "chamfer", base, h, &sel, d, &tag, false)?);
             Ok((h, ConstructiveOpKind::Chamfer, tag))
         }
         "shell" => {
