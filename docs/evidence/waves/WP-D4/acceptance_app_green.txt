@@ -1,10 +1,4 @@
-   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-D4\crates\aether-kernel)
-   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-D4\crates\aether-lang)
-   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-D4\crates\aether-assembly)
-   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-D4\crates\aether-decompiler)
-   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-D4\crates\aether-mcp)
-   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-D4\crates\aether-app)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 51.12s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.32s
      Running tests\wp_d4_drawing_export.rs (G:/newcad/target/wt/WP-D4\debug\deps\wp_d4_drawing_export-0655814c448cacb3.exe)
 
 running 4 tests

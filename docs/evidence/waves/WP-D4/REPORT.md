@@ -1,7 +1,7 @@
 # WP-D4 报告 — 2D 图纸闭环（M06 / A11）
 
 - 分支：`task/WP-D4`（worktree `G:/newcad/.worktrees/WP-D4`）
-- 提交：`1c04a74`（内核 HLR 曲线 + 尺寸源匹配 + 图纸 DXF/SVG）、`f55d282`（HTTP 图纸通道 + 摘要/拒绝）、`153f3ac`/`ef72338`（merge master）、`b0b4a27`（证据包）、`bf1dbe7`（收尾 merge master `b2cd361`，含审查修复）；收尾再次 `git merge master`。
+- 提交：`1c04a74`（内核 HLR 曲线 + 尺寸源匹配 + 图纸 DXF/SVG）、`f55d282`（HTTP 图纸通道 + 摘要/拒绝）、`153f3ac`/`ef72338`（merge master）、`b0b4a27`（证据包）、`bf1dbe7`（收尾 merge master `b2cd361`，含审查修复）、`1105e37`（merge master `ce63ed1`/WP-D5，`server.rs` 一组路由冲突按“都保留”解决）；收尾再次 `git merge master`。
 - 基线（proven-red 用）：master `3e489d2`（worktree `G:/newcad/.worktrees/WP-D4-red`，detached HEAD；产品代码未改，只拷入基线探针）。
 - 私有构建目标：`G:/newcad/target/wt/WP-D4`（基线 `G:/newcad/target/wt/WP-D4-red`）；cargo 一律 `-j 1`。
 - 证据目录：`docs/evidence/waves/WP-D4/`（REPORT.md、proven_red.json、baseline 探针与日志、after_probe、green 日志、gate_s_case_draft.json）+ `docs/evidence/gate_s/case_change_records/WP-D4.json`
@@ -28,7 +28,7 @@
 | A11 投影对正（附加守卫） | 三正交视图同一 scale；front/right 共享 Z（底边同 y）；front/top 共享 X（左边同 x）；right 在 front 右侧；**top 在 front 上方（第三角）**；且标题栏 `THIRD ANGLE` 与 `TOP VIEW` 标签 y 坐标高于 `FRONT VIEW` 由同一用例断言（符号与摆位一致，不再钉死错误摆位） | `cargo test -j 1 -p aether-kernel --test wp_d4_drawing view_layout_is_projection_aligned` | **通过** |
 | 四条判据都有 proven-red（基线 master 红） | 有，见 §3：基线 `3e489d2` 上 5 条基线探针全部 FAILED（exit 101）：CIRCLE=1（只有 Z 硬编码补丁）、DIMENSION=0、TEXT=0、SECTION_*=0、无标题栏/视图标签 | `cargo test -j 1 -p aether-kernel --test zz_wp_d4_baseline_probe -- --nocapture`（基线 worktree） | **通过** |
 | 既有测试一个不少 | 基线 kernel 套件 92 passed（WP-D3 报告口径）；本 WP 后 `-p aether-kernel` 全绿（见日志，0 failed），新增 6 条验收 + 2 条 lib 单测（view basis）；app 新增 4 条验收；未删除/skip/ignore 任何既有测试、未改任何既有断言的期望值 | `cargo test -j 1 -p aether-kernel` / `-p aether-app` | **通过（除一条 master 预存红，见 §5）** |
-| `cargo test -j 1 -p aether-kernel -p aether-render -p aether-app` | 收尾合并树（含 master `c85be59`）**全绿：51 个测试二进制 / 259 passed / 0 failed / exit 0**（含 WP-D4 新验收 6+4），见 `full_suite_final_green.txt`（见 §5-1 关于本轮中段 master 预存红的说明） | 见日志 | **通过** |
+| `cargo test -j 1 -p aether-kernel -p aether-render -p aether-app` | 收尾合并树（含 master `ce63ed1`/WP-D5；merge `1105e37`）**全绿：52 个测试二进制 / 264 passed / 0 failed / exit 0**（含 WP-D4 新验收 6+4），见 `full_suite_final_green.txt`（见 §5-1 关于本轮中段 master 预存红的说明） | 见日志 | **通过** |
 | fmt / clippy | `cargo fmt --all -- --check` exit 0；`cargo clippy -p aether-kernel -p aether-app --all-targets -- -D warnings`（见日志） | 见证据日志 | **通过** |
 
 日志：`acceptance_kernel_green.txt`、`acceptance_app_green.txt`、`full_suite_final_green.txt`、`full_suite_skip_green.txt`、`full_suite_unfiltered.txt`（本轮中段、含当时 master 预存红的原始记录）、`fmt_check.txt`、`clippy.txt`、`after_probe.txt`、`proven_red_baseline_3e489d2.txt`。
@@ -59,7 +59,7 @@
 
 ## 5. 未覆盖 / 限制 / 需要 Lead 决策
 
-1. **master 预存红测试（已由 Lead 在 master `c85be59` 修复，不属 WP-D4）**：本轮中段 `cargo test -p aether-app --test occt_capability_eval` 的 `a_shell_that_changes_nothing_is_an_error_not_a_success` 曾红——测试断言 `error.to_lowercase().contains("collaps")`（`occt_capability_eval.rs:576`），而 WP-K5 follow-up 之后内核错误文本是 `shell: impossible thickness: ...`（`healing.rs:742` / `kernel-occt/features.rs:735`）。证明其非 WP-D4 引入：`git diff master -- <这4个文件>` 为空，且 master tip 同时含两段文本。Lead 随后以 `c85be59 fix(kernel): restore 'collapse' wording ...` 在 master 修复；WP-D4 合并该提交后三 crate 套件**全绿：51 个测试二进制 / 259 passed / 0 failed**（`full_suite_final_green.txt`），无需任何 skip。
+1. **master 预存红测试（已由 Lead 在 master `c85be59` 修复，不属 WP-D4）**：本轮中段 `cargo test -p aether-app --test occt_capability_eval` 的 `a_shell_that_changes_nothing_is_an_error_not_a_success` 曾红——测试断言 `error.to_lowercase().contains("collaps")`（`occt_capability_eval.rs:576`），而 WP-K5 follow-up 之后内核错误文本是 `shell: impossible thickness: ...`（`healing.rs:742` / `kernel-occt/features.rs:735`）。证明其非 WP-D4 引入：`git diff master -- <这4个文件>` 为空，且 master tip 同时含两段文本。Lead 随后以 `c85be59 fix(kernel): restore 'collapse' wording ...` 在 master 修复；WP-D4 合并该提交后三 crate 套件**全绿：52 个测试二进制 / 264 passed / 0 failed**（`full_suite_final_green.txt`；259 是合并 WP-D5 前的计数，WP-D5 自带 +5 测试），无需任何 skip。
 2. **审查提出的“两条未解释隐藏椭圆”——已定位为夹具 bug，不是内核泄漏**：`create_cylinder(radius, height, center, axis)` 的 `center` 是圆柱**底面中心**，原“45° 通孔”夹具从板中面开始，实际是**从板内开始的盲孔**；因此它只有 1 个真实出口椭圆，另两条 HIDDEN_DASHED 椭圆是**盲孔平底环**（真实隐藏边，中心 (50,35)/(50,15)，半轴 4.0×2.828）。已把夹具改成真正通孔（底面移到板下方、高度 200），俯视图现在给出**2 个**原生椭圆：近孔口可见 + 远孔口隐藏，与原审查中“斜孔第二出口椭圆未做”的表述一并撤销（该项不是内核缺陷）。广义内部参数环过滤（对所有闭合曲线类型、严格位于圆柱面轴向区间内部才过滤）保留，用于真正的 seam ring 泄漏。
 3. **A11 表示粒度残余（2 项，不阻塞主症状）**：①球/锥/环面 silhouette 未生成（圆柱孔口/圆柱轮廓/斜孔出口已修）；②部分可见或侧向的闭合曲线回退为 Polyline 弦线，且没有 `ARC` 实体（原生实体只覆盖全可见/全隐藏闭合曲线）。
 4. **剖视轮廓精度 = 交付三角网格精度**：平面剖切对平面精确；圆柱孔的切口是 32 面多边形，面积弦高误差 <0.5%（实测 6921.8 vs 解析 6921.4602）。未做基于 exact 曲线的解析切口。

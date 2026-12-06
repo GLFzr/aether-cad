@@ -34,9 +34,9 @@
 | Gate-S 提案覆盖面/期望下调 | `gate_s_case_draft.json` 的 `dxf_contains` 补计数口径说明；新增 `B-G-drawing-dims-housing-corpus` 冒烟用例（真实 `gbx45_housing.aether` 语料，≥1 尺寸 + 2xx，数值 oracle 留给门禁 owner 钉值）；`C-AUDIT-A11-hlr-xhole` 的 2→1 写明是"通孔两孔口投影重合"的去重设计选择（基线 0 在 2/1 下都红），并建议后续加圆心/半径断言。 |
 | master 已到 `b2cd361` | 已 `git merge master`（merge commit `bf1dbe7`），随后复跑三 crate 全套。 |
 
-## 复跑（收尾合并 master `b2cd361` 后，merge commit `bf1dbe7`）
+## 复跑（收尾合并 master 后：`bf1dbe7` = b2cd361；`1105e37` = ce63ed1/WP-D5，server.rs 一处冲突已按“两组路由都保留”解决）
 
-- `cargo test -j 1 -p aether-kernel -p aether-render -p aether-app`：**51 个测试二进制 / 259 passed / 0 failed / exit 0**（`full_suite_final_green.txt`）。
+- `cargo test -j 1 -p aether-kernel -p aether-render -p aether-app`：**52 个测试二进制 / 264 passed / 0 failed / exit 0**（最终合并树，含 WP-D5；合并 WP-D5 前为 51/259）。
 - 验收：`wp_d4_drawing` **6/6**、`wp_d4_drawing_export` **4/4** 全绿（`acceptance_kernel_green.txt`、`acceptance_app_green.txt`）。
 - fmt / clippy：`cargo fmt --all -- --check` = 0；`cargo clippy -p aether-kernel -p aether-app --all-targets -- -D warnings` = 0（`fmt_check.txt`、`clippy.txt`）。
 - 阻塞 1 修法的实测：`front=(97.93,61.00)`、`top=(97.93,232.77)`、`right=(261.52,61.00)`；`THIRD ANGLE printed=true` 且 `TOP VIEW` 标签 y > `FRONT VIEW` 标签 y。

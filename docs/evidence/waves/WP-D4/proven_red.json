@@ -17,7 +17,7 @@
   "branch": "task/WP-D4",
   "worktree": "G:/newcad/.worktrees/WP-D4",
   "merge_commits": [
-    "153f3ac (merge master 4482858 into task/WP-D4)", "ef72338 (merge master c85be59 = the Lead's shell-error wording fix)", "bf1dbe7 (review fixes: third-angle layout, DXF-subset wording/group fix, oblique through-hole fixture; final merge master b2cd361; 51 binaries / 259 passed / 0 failed)"
+    "153f3ac (merge master 4482858 into task/WP-D4)", "ef72338 (merge master c85be59 = the Lead's shell-error wording fix)", "bf1dbe7 (review fixes: third-angle layout, DXF-subset wording/group fix, oblique through-hole fixture; merge master b2cd361), 1105e37 (merge master ce63ed1/WP-D5; final suite 52 binaries / 264 passed / 0 failed)"
   ],
   "environment": {
     "cwd": "G:/newcad/.worktrees/WP-D4",
