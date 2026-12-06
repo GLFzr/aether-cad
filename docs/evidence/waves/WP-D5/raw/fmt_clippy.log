@@ -1,22 +1,15 @@
-    Checking aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-mcp)
-    Checking aether-app v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-app)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.36s
+== cargo fmt --all -- --check
+FMT_EXIT=0
+== clippy lib (kernel+mcp+app)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.77s
 CLIPPY_LIB_EXIT=0
-    Checking aether-app v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-app)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.54s
+== clippy app wp_d5 test
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.29s
 CLIPPY_APP_TEST_EXIT=0
+== clippy mcp wp_d5 test (occt)
     Checking aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-mcp)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.53s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.63s
 CLIPPY_MCP_OCCT_TEST_EXIT=0
-    Checking aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-mcp)
-error: unused variable: `volume`
-   --> crates\aether-mcp\tests\wp_d5_import_step.rs:213:19
-    |
-213 |     let (_, step, volume) = own_step_export(&mut export_state, 40.0, 40.0, 40.0);
-    |                   ^^^^^^ help: if this is intentional, prefix it with an underscore: `_volume`
-    |
-    = note: `-D unused-variables` implied by `-D warnings`
-    = help: to override `-D warnings` add `#[allow(unused_variables)]`
-
-error: could not compile `aether-mcp` (test "wp_d5_import_step") due to 1 previous error
-CLIPPY_MCP_DEFAULT_TEST_EXIT=101
+== clippy mcp wp_d5 test (default)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.25s
+CLIPPY_MCP_DEFAULT_TEST_EXIT=0
