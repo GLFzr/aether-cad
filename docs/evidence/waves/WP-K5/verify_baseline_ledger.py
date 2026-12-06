@@ -116,6 +116,8 @@ def main() -> int:
         "new_tests_this_wp",
         "occt_gated_tests_now_in_the_default_suite",
         "restored_gated_tests",
+        # additions from other work packages merged into this branch after the pre-change baseline
+        "additions_from_other_merged_wps",
     ):
         accounted.update(manifest.get(collection, []))
     for name in sorted(post - pre):

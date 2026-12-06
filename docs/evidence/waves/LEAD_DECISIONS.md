@@ -136,6 +136,11 @@ WP-S4 的不变量层让"静默自愈/静默缩径"变成显式 Err，因此两�
 2) REPORT 必须如实披露"默认 0.05mm 下 STL 体积差 1.016e-3，1e-6 门需配置 1e-5mm"；
 3) 契约/snapshot 中暴露该容差与报告值——**推迟到契约小 WP**（与 WP-S2 的 D17 snapshot 缺口同批），在此之前不宣称"默认交付即满足 1e-6"。
 
+## D-029 WP-S9 扩范围 + P1 修法追认（2026-12-06）
+- 追认 WP-S9 写范围扩大：`crates/aether-mcp/src/introspection.rs`、`tools.rs`（诚实审计/DFM 输出）、`crates/aether-lang/src/evaluator.rs` 轻量 hunk（体积字段生产）。
+- **P1 修法追认**：撤销 `ERR_FILLET_BBOX_SHRINK`（bbox 内缩降为 WARN），改以**几何证据**判定（AST 请求半径 + 实测混合半径/全凸面跨度）；不可核验路径 → `UNKNOWN_FILLET_UNVERIFIED`。
+- 覆盖声明：fit 检查只覆盖"可证明 `edges(convex)`"的集合，其它选择器只核半径并记 `radius_verified_span_unchecked`（不得宣称全面）。
+
 ## D-006 合并与基线纪律（2026-12-06）
 - **任何改产品代码的合并都必须在 Gate-S baseline（WP0.2）产出之后**，保证 baseline 是"修复前"状态，是本轮唯一有效对照起点。
 - 纯文档包（WP0.4 等）可先合并，但必须 `git diff --name-only` 证明只动文档。

@@ -1,0 +1,81 @@
+{
+  "wp": "WP-S9",
+  "round": 2,
+  "title": "P1 fix: legal polygon-extrusion fillet must not be flagged; audit verdict moves to geometric evidence (request radius vs measured blend / request fit), bbox shift is a WARNING hint only",
+  "branch": "task/WP-S9",
+  "old_criterion_commit": "d4bcf225 (round-1 WP-S9 tip, i.e. the code the independent review found P1 on)",
+  "old_criterion_note": "The pre-fix binaries for this round are built from the round-1 tip with the round-2 implementation reverted by `git stash push -- crates/aether-mcp/src/introspection.rs crates/aether-mcp/src/tools.rs`; the round-2 test file stays in the worktree. Master merges that happened after d4bcf22 do not touch the audit judgement being tested.",
+  "proven_red": true,
+  "blocking_issue": "P1 (independent review REVIEW.md): the round-1 `ERR_FILLET_BBOX_SHRINK` criterion reported ERROR 'the requested radius does not fit the body' for a legal triangular extrusion 40x30x20 + fillet(edges(convex), r=2): measured blend radius 2.000 mm, volume 12000 -> 11634.452 mm^3 (-3.04%), no degradation warning. A legal rolling-ball fillet rounds the sharp profile vertices, so a polygon-extrusion bbox legitimately moves inward (1.9737 mm X / 1.6056 mm Y) — the bbox premise 'a valid fillet cannot shrink an extreme face' is false for polygon extrusions.",
+  "fix": "The audit no longer derives an ERROR from the bbox. It recovers the request from the parsed .aether source (`classify_snapshot_fillet_requests`: radius evaluated on declared @param defaults, `edges(convex)` selector detection), then (a) compares the measured blend radius this step added against the request (silent shrink -> ERR_FILLET_RADIUS_NOT_BUILT), (b) for the provable all-convex selector proves the tangent-contact fit on the input faces (2r <= face span; R40 plate needs 80 mm on a 50 mm face -> ERR_FILLET_RADIUS_INFEASIBLE), (c) keeps the bbox inward move as WARN_FILLET_BBOX_SHRINK (hint only), and (d) reports a fillet whose request/input cannot be recovered as UNKNOWN_FILLET_UNVERIFIED instead of a silent pass.",
+  "method": "Pre-fix: `git stash push -- crates/aether-mcp/src/introspection.rs crates/aether-mcp/src/tools.rs` (round-1 criterion returns), keep the round-2 test file, run `cargo test -j 1 -p aether-mcp --test wp_s9_honesty -- --test-threads=1` -> exit 101, 4/8 FAILED. Post-fix: `git stash pop`, same command -> exit 0, 8/8 passed. Raw logs: docs/evidence/waves/WP-S9/proven_red_round2_output.txt and after_merge_round2_suite.txt.",
+  "entries": [
+    {
+      "criterion": "legit_polygon_extrusion_fillet_not_flagged",
+      "register": "S12 (P1 false positive introduced by round 1)",
+      "test": "crates/aether-mcp/tests/wp_s9_honesty.rs::legit_polygon_extrusion_fillet_not_flagged",
+      "status": "red under the round-1 criterion -> green",
+      "pre_fix": {
+        "exit_code": 101,
+        "output_summary": "FAILED at `a legal polygon-extrusion fillet must not be an ERROR, got [{\"code\":\"ERR_FILLET_BBOX_SHRINK\",\"step_index\":1,\"severity\":\"ERROR\",\"message\":\"... pulled the solid's bounding box inward by 1.9737 mm on X, 1.6056 mm on Y ... the requested radius does not fit the body (reported blend radius 2.000 mm; volume 12000.0 -> 11634.5 mm^3, -3.0%)\"}]`. This is exactly the review's P1 reproduction."
+      },
+      "after_fix": {
+        "exit_code": 0,
+        "output_summary": "ok. The legal body (volume -3.046%, bbox inward, measured blend 2.000 mm) raises no ERROR and no ERR_* issue; the bbox move is WARN_FILLET_BBOX_SHRINK (WARNING) if present; the per-fillet record is {status: verified, radius_identity: pass, contact_span: pass, requested 2.0, measured 2.0}."
+      }
+    },
+    {
+      "criterion": "health_audit_flags_52pct_shrink",
+      "register": "S12",
+      "test": "crates/aether-mcp/tests/wp_s9_honesty.rs::health_audit_flags_52pct_shrink",
+      "status": "red under the round-1 criterion (wrong code) -> green with the geometric fit verdict",
+      "pre_fix": {
+        "exit_code": 101,
+        "output_summary": "FAILED: `the infeasible R40 fillet must be flagged by the geometric fit check, got [{\"code\":\"ERR_FILLET_BBOX_SHRINK\", ...}] (register S12)` — the round-1 code flagged the body only via the bbox heuristic, not via the request fit."
+      },
+      "after_fix": {
+        "exit_code": 0,
+        "output_summary": "ok. R40 volume 400000 -> 191313.377 (-52.17%); audit reports ERR_FILLET_RADIUS_INFEASIBLE (ERROR, step 1, message names the 2 x 40 mm tangent contact that does not fit the 50 mm face) plus WARN_FILLET_BBOX_SHRINK (WARNING); the fillet record is {radius_identity: pass (measured 40), contact_span: infeasible}; legal R2 / R4.9 remain free of ERROR."
+      }
+    },
+    {
+      "criterion": "fillet_radius_reduction_is_flagged",
+      "register": "S09 (same request-verification layer)",
+      "test": "crates/aether-mcp/tests/wp_s9_honesty.rs::fillet_radius_reduction_is_flagged",
+      "status": "red under the round-1 criterion -> green",
+      "pre_fix": {
+        "exit_code": 101,
+        "output_summary": "FAILED: `the silently reduced blend radius must be an ERROR, got [WARN_FILLET_DEGRADED, ERR_FILLET_BBOX_SHRINK]` — the 20 mm request reduced to 7.681 mm was not reported as a request mismatch."
+      },
+      "after_fix": {
+        "exit_code": 0,
+        "output_summary": "ok. ERR_FILLET_RADIUS_NOT_BUILT (ERROR) names the 20.000 mm request, the 7.681 mm measured blend is reported, WARN_FILLET_DEGRADED is preserved, and the record says radius_identity: fail."
+      }
+    },
+    {
+      "criterion": "unverifiable_fillet_is_reported_as_unknown",
+      "register": "S12 honesty rule (P3: cannot-check != healthy)",
+      "test": "crates/aether-mcp/tests/wp_s9_honesty.rs::unverifiable_fillet_is_reported_as_unknown",
+      "status": "red under the round-1 criterion -> green",
+      "pre_fix": {
+        "exit_code": 101,
+        "output_summary": "FAILED: `an unverifiable fillet must be an explicit UNKNOWN, got []` — the context-free `GeometryHealthAuditor::audit_timeline(&snapshots)` reported an empty (= healthy) issue list for a fillet it had no request for."
+      },
+      "after_fix": {
+        "exit_code": 0,
+        "output_summary": "ok. The context-free audit reports UNKNOWN_FILLET_UNVERIFIED (severity UNKNOWN, message 'could not be verified: ...'); the request-aware MCP path verifies the same snapshots (fillet_checks status verified, no UNKNOWN)."
+      }
+    }
+  ],
+  "unchanged_red_green_entries": {
+    "note": "The round-1 proven-red entries still hold: counterbore_volume_fields_agree, pattern_volume_fields_cover_every_hole, dfm_no_false_positive_on_groove_tool and empty_timeline_audit_is_explicitly_unsupported pass in both the round-1 and round-2 runs (they are independent of the P1 change). See proven_red.json.",
+    "round2_pre_fix_passes": "counterbore_volume_fields_agree, dfm_no_false_positive_on_groove_tool, empty_timeline_audit_is_explicitly_unsupported, pattern_volume_fields_cover_every_hole"
+  },
+  "merged_tree_verification": {
+    "master_merged": "20354e0 (WP-K2/WP-S11/lead-workspace commits included; merge commit 411d1c6, no conflicts)",
+    "fmt": "cargo fmt --all -- --check -> exit 0 (fmt_round2.txt)",
+    "clippy": "cargo clippy -j 1 -p aether-mcp -p aether-assembly -p aether-lang --all-targets -- -D warnings -> exit 0 (clippy_round2.txt)",
+    "suites": "cargo test -j 1 -p aether-mcp -p aether-assembly -> aether-assembly 29 / aether-mcp lib 37 / wp_i10 6 / wp_s10 2 / wp_s9_honesty 8 passed, 0 failed (after_merge_round2_suite.txt)",
+    "app": "cargo test -j 1 -p aether-app -> all green, 0 failed (aether_app_round2_suite.txt)"
+  }
+}

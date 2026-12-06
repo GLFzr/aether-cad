@@ -26,8 +26,60 @@ pub struct DfmViolation {
 
 pub struct DfmAuditor;
 
+/// What kind of body a DFM audit is pointed at.
+///
+/// DFM judges bodies that are **manufactured**. A solid that is built only so that a later boolean
+/// can consume it as `tool = ...` — the ring-shaped gasket-groove cutter is the audited example —
+/// is never manufactured, so reporting its sharp concave corners or its "undercuts" is a false
+/// positive. The role is decided by the caller that owns the feature DAG; this module refuses
+/// explicitly instead of inventing a verdict (and never returns an empty list as "healthy").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DfmBodyRole {
+    /// A deliverable part: the full DFM rule set applies.
+    #[default]
+    ManufacturedPart,
+    /// An auxiliary construction solid consumed as a boolean tool, not a manufactured part.
+    ConstructionToolBody,
+}
+
+impl DfmBodyRole {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::ManufacturedPart => "manufactured_part",
+            Self::ConstructionToolBody => "construction_tool_body",
+        }
+    }
+}
+
 impl DfmAuditor {
+    /// Audit one snapshot as a manufactured part (the historical, unchanged behaviour).
     pub fn audit_snapshot(snap: &ConstructiveStepSnapshot, process: ManufacturingProcess) -> Vec<DfmViolation> {
+        Self::audit_part_snapshot(snap, process)
+    }
+
+    /// Role-aware entry point.
+    ///
+    /// Returns `Err` naming the body and the reason when it is a construction tool body: a DFM
+    /// verdict for such a body would be a false positive (register S12). It never answers "no
+    /// violations" for a body it did not audit.
+    pub fn audit_snapshot_for_role(
+        snap: &ConstructiveStepSnapshot,
+        process: ManufacturingProcess,
+        role: DfmBodyRole,
+    ) -> Result<Vec<DfmViolation>, String> {
+        match role {
+            DfmBodyRole::ManufacturedPart => Ok(Self::audit_part_snapshot(snap, process)),
+            DfmBodyRole::ConstructionToolBody => Err(format!(
+                "the evaluated body '{}' (step {}) is a construction tool body, not a manufactured part: it \
+                 exists only to be consumed as the `tool` of a boolean operation (e.g. the ring-shaped \
+                 gasket-groove cutter), so a manufacturability verdict on it would be a false positive \
+                 (register S12). Select the final part step before asking for a DFM audit.",
+                snap.feature_name, snap.step_index
+            )),
+        }
+    }
+
+    fn audit_part_snapshot(snap: &ConstructiveStepSnapshot, process: ManufacturingProcess) -> Vec<DfmViolation> {
         let mut violations = Vec::new();
         match process {
             ManufacturingProcess::Cnc3Axis => {
@@ -417,6 +469,90 @@ mod tests {
             !violations.iter().any(|v| v.code == "DFM-CNC-004"),
             "16mm bore wall must not be flagged, got {:?}",
             codes(&violations)
+        );
+    }
+
+    /// Register S12 (audited false positive): the ring-shaped gasket-groove **tool body** was fed to
+    /// the DFM audit and answered with machinability violations, as if the cutter itself were the
+    /// part being manufactured. A construction tool body is not a manufactured part; the role-aware
+    /// entry point must say so explicitly instead of returning violations (or an empty list that
+    /// would read as "healthy").
+    #[test]
+    fn groove_tool_body_is_refused_instead_of_audited_as_a_part() {
+        // Ring tool body: a thin rectangular ring (outer prism minus inner prism). Its inner walls
+        // are cavity faces and its internal vertical corners are "sharp concave" — exactly the
+        // shape that produced the DFM-CNC-001 / DFM-CNC-003 false positives on a tool.
+        let ring_faces = vec![
+            face(
+                1,
+                SurfaceTypeTag::Plane,
+                [0.0, 0.0, 2.0],
+                [0.0, 0.0, 1.0],
+                [0.0, 0.0, 2.0],
+                [180.0, 110.0, 2.0],
+                true,
+                None,
+            ),
+            face(
+                2,
+                SurfaceTypeTag::Plane,
+                [0.0, 0.0, 0.0],
+                [0.0, 0.0, -1.0],
+                [0.0, 0.0, 0.0],
+                [180.0, 110.0, 0.0],
+                true,
+                None,
+            ),
+            face(
+                3,
+                SurfaceTypeTag::Cylinder,
+                [0.0, 55.0, 1.0],
+                [1.0, 0.0, 0.0],
+                [0.0, 54.0, 0.0],
+                [0.0, 56.0, 2.0],
+                true,
+                Some(1.2),
+            ),
+            face(
+                4,
+                SurfaceTypeTag::Plane,
+                [90.0, 55.0, 1.0],
+                [0.0, 0.0, -1.0],
+                [0.0, 0.0, 0.0],
+                [180.0, 110.0, 2.0],
+                true,
+                None,
+            ),
+        ];
+        let snap = snapshot(ring_faces);
+
+        let refusal = DfmAuditor::audit_snapshot_for_role(
+            &snap,
+            ManufacturingProcess::Cnc3Axis,
+            DfmBodyRole::ConstructionToolBody,
+        )
+        .expect_err("a construction tool body must be refused, not audited as a part");
+        assert!(
+            refusal.contains("construction tool body"),
+            "the refusal must name the role: {refusal}"
+        );
+        assert!(
+            refusal.contains("not a manufactured part"),
+            "the refusal must say why a verdict would be false: {refusal}"
+        );
+        assert!(
+            refusal.contains("S12"),
+            "the refusal must cite the audited register entry: {refusal}"
+        );
+
+        // The historical manufactured-part path is untouched for the very same snapshot.
+        let as_part =
+            DfmAuditor::audit_snapshot_for_role(&snap, ManufacturingProcess::Cnc3Axis, DfmBodyRole::ManufacturedPart)
+                .expect("a manufactured part is audited");
+        assert_eq!(
+            codes(&as_part),
+            codes(&DfmAuditor::audit_snapshot(&snap, ManufacturingProcess::Cnc3Axis)),
+            "audit_snapshot must stay the manufactured-part path"
         );
     }
 }

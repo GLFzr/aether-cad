@@ -1,0 +1,22 @@
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-D3\crates\aether-assembly)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.19s
+     Running tests\zz_prefix_containment.rs (G:/newcad/target/wt/WP-D3\debug\deps\zz_prefix_containment-48827292c1e2ff6f.exe)
+
+running 1 test
+test prefix_containment_must_be_reported_by_the_structured_exit ... PRE-FIX containment: pairs=0 triangle_pairs=0 volume=0 min_distance=Some(25.0) accuracy=exact_triangle_mesh clashes=[("Outer", "Inner", 25.0)]
+
+thread 'prefix_containment_must_be_reported_by_the_structured_exit' (177932) panicked at crates\aether-assembly\tests\zz_prefix_containment.rs:70:5:
+assertion `left == right` failed: B1: a wholly contained body must be reported by interference_report() (got pairs=0, volume=0, min_distance=Some(25.0))
+  left: 0
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    prefix_containment_must_be_reported_by_the_structured_exit
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-assembly --test zz_prefix_containment`

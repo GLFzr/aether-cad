@@ -1,0 +1,75 @@
+   Compiling autocfg v1.5.1
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling num-traits v0.2.19
+   Compiling serde_core v1.0.229
+   Compiling syn v3.0.10
+   Compiling serde v1.0.229
+   Compiling serde_derive v1.0.229
+   Compiling bytemuck v1.25.2
+   Compiling paste v1.0.15
+   Compiling zmij v1.0.23
+   Compiling safe_arch v0.7.4
+   Compiling matrixmultiply v0.3.11
+   Compiling serde_json v1.0.154
+   Compiling wide v0.7.33
+   Compiling num-complex v0.4.6
+   Compiling approx v0.5.1
+   Compiling num-integer v0.1.47
+   Compiling syn v2.0.119
+   Compiling rawpointer v0.2.1
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.3
+   Compiling nalgebra-macros v0.2.2
+   Compiling num-rational v0.4.2
+   Compiling simba v0.9.1
+   Compiling typenum v1.20.1
+   Compiling crc32fast v1.5.6
+   Compiling nalgebra v0.33.3
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-D3\crates\aether-contracts)
+   Compiling cfg-if v1.0.5
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-D3\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-D3\crates\aether-kernel)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-D3\crates\aether-assembly)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 27s
+     Running unittests src\lib.rs (G:/newcad/target/wt/WP-D3\debug\deps\aether_assembly-b481d2ffab1edd62.exe)
+
+running 28 tests
+test dfm::tests::test_short_large_bore_along_x_axis_passes ... ok
+test dfm::tests::test_deep_narrow_bore_along_x_axis_is_flagged ... ok
+test dfm::tests::test_thick_wall_bore_passes ... ok
+test dfm::tests::test_thin_wall_between_bore_and_outer_face_is_flagged ... ok
+test fea_lite::tests::test_voxel_grid_dims_scale_with_part_length ... ok
+test mates::tests::test_coplanar_face_overlap_of_touching_boxes_is_detected ... ok
+test mates::tests::test_grounded_part_never_moves_and_free_part_takes_full_correction ... ok
+test kinematics::tests::test_obstacle_outside_swept_path_yields_positive_clearance ... ok
+test mates::tests::test_angle_between_planes_mate_reaches_target ... ok
+test kinematics::tests::test_prismatic_joint_axis_directs_swept_aabb ... ok
+test fea_lite::tests::test_voxel_hollow_geometry_reduces_occupied_count ... ok
+test sheetmetal_dxf::tests::test_sheetmetal_unfold_and_dxf ... ok
+test mates::tests::test_containment_without_piercing_is_detected_as_clash ... ok
+test mates::tests::test_distance_points_mate_hits_target_separation ... ok
+test mates::tests::test_genuine_piercing_boxes_are_reported ... ok
+test mates::tests::test_over_constrained_assembly_is_flagged ... ok
+test mates::tests::test_zero_iterations_is_never_converged ... ok
+test routing_piping::tests::test_tube_ybc_table_and_dfm_guard ... ok
+test kinematics::tests::test_crank_slider_kinematics_and_clash ... ok
+test mates::tests::test_two_free_parts_split_correction_and_solve_deterministically ... ok
+test mates::tests::test_narrow_phase_mesh_clash_vs_nested_aabb ... ok
+test kinematics::tests::test_slider_world_origin_is_used_for_clash_sweep ... ok
+test mates::tests::test_coincident_planes_mate_flips_and_flushes ... ok
+test mates::tests::test_assembly_mates_concentric_plane_clash_and_bom ... ok
+test fea_lite::tests::test_voxel_static_responds_to_hollow_geometry ... ok
+test fea_lite::tests::test_voxel_static_stress_scales_with_beam_length ... ok
+test fea_lite::tests::test_dfm_and_voxel_fea_cantilever ... ok
+test sheetmetal_3d::tests::test_sheetmetal_3d_bend_unfold_and_dxf ... ok
+
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+   Doc-tests aether_assembly
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

@@ -182,6 +182,10 @@ fn baseline_changes_ledger_complete() {
         "new_tests_this_wp",
         "occt_gated_tests_now_in_the_default_suite",
         "restored_gated_tests",
+        // Additions landed by other work packages merged into this branch after the pre-change
+        // baseline; they are not this WP's changes and need no ledger row, but they must stay
+        // accounted for so a rename cannot hide behind them.
+        "additions_from_other_merged_wps",
     ] {
         if let Some(names) = manifest[collection].as_array() {
             for name in names {

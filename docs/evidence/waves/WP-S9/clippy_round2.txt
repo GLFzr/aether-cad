@@ -1,0 +1,4 @@
+    Checking aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-S9\crates\aether-mcp)
+    Checking aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S9\crates\aether-lang)
+    Checking aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-S9\crates\aether-assembly)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.49s

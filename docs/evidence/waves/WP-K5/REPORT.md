@@ -47,7 +47,7 @@
 
 ### 1.5 重基线 + ledger（动作 5）
 - 预置基线：把 Lead 在 base commit `20354e0` 的 Gate 产物 `docs/evidence/waves/W3/test_names_{default,occt}.now` **原样**拷入 `docs/evidence/waves/WP-K5/raw/`（pre-change 402 个默认测试名，逐字节证据）。
-- 变更面：`pre=402 → post=455`；**disappeared = 0**（既有测试名一个不少，W0 frozen 241 名全部在 post 中）；added = 53 = 44 个原本 occt-only 的测试在新默认构建中出现 + 9 个本包新测试。
+- 变更面（含 `git merge master` 后的最终 tip）：`pre=402 → post=486`；**disappeared = 0**（既有测试名一个不少，W0 frozen 241 名全部在 post 中）；added = 84 = 44 个原本 occt-only 的测试在新默认构建中出现 + 9 个本包新测试 + **31 个由合并进分支的其它 WP（WP-D3/S9 后续等）新增的测试**（已在 `baseline_manifest.json` 的 `additions_from_other_merged_wps` 记账，与本包无关、无需 ledger 行）。
 - 变化测试共 **8 条**，逐条进 `docs/evidence/baseline_changes/ledger.jsonl`（**+9 行**，`wp = "WP-K5"`）：
   - 1 行 = 根变更（`crates/aether-app/Cargo.toml` 的 `[features].default`）；
   - 1 行 = 期望值变更 `export_igs_empty_payload_is_error`（occt 分支 501 → 200+真字节，**加强**断言、容差未放宽）；
@@ -66,8 +66,8 @@
 | 2 | **`six_channels_available_in_occt_mode`** 绿：六通道在 occt 模式返回可用结果，不再是 501 | PASS：IGES 1470 B / HLR SVG 931 B / HLR DXF 有 `ENTITIES` / section area 8000 mm² / 12 continuity pair / 6 curvature face / SDF triangles > 0 | 同上；并用 `occt_owned_handle_channel_refusal_is_explicit` 钉住 OCCT-owned 仍是显式 501 | 通过 |
 | 3 | **`baseline_changes_ledger_complete`** 绿：每个变化测试都有 ledger 行 | PASS：`pre=402 post=455 disappeared=0 changed=8 wp_k5_ledger_rows=9` | `cargo test -j 1 -p aether-app --test wp_k5_baseline_ledger` → 1 passed；`python docs/evidence/waves/WP-K5/verify_baseline_ledger.py` → `PASS …`（exit 0） | 通过 |
 | 4 | 三条都有 **proven-red** | 4 次红跑：判据 1（`--no-default-features` = 变更前默认构建）exit 101；判据 2（tools.rs 回退到 `20354e0`）exit 101；判据 3a（删光 WP-K5 ledger 行）exit 101；判据 3b（只删那 1 条重基线行）exit 101 | 见 `proven_red.json` + `raw/proven_red_*.log` | 通过 |
-| 5 | **默认套件** `cargo test -j 1 --workspace` 全绿 | **459 passed / 0 failed**（exit 0） | `raw/default_gate_after.log` | 通过 |
-| 6 | **occt 套件** `cargo test -j 1 -p aether-app -p aether-kernel -p aether-kernel-occt --features occt` 全绿 | **315 passed / 0 failed**（exit 0） | `raw/occt_gate_after.log` | 通过 |
+| 5 | **默认套件** `cargo test -j 1 --workspace` 全绿 | **490 passed / 0 failed**（exit 0；merge master 后最终 tip，`-- --list` = 486） | `raw/default_gate_after.log` | 通过 |
+| 6 | **occt 套件** `cargo test -j 1 -p aether-app -p aether-kernel -p aether-kernel-occt --features occt` 全绿 | **315 passed / 0 failed**（exit 0；`-- --list` = 315） | `raw/occt_gate_after.log` | 通过 |
 | 7 | 既有测试名一个不少（除非重基线且有 ledger） | pre 402 → post 455，**消失 0**；W0 frozen 241 名 100% 在场；8 条变化测试均有 ledger 行 | 判据 3 的脚本同时核对 frozen 名单 | 通过 |
 | 8 | 格式/静态（Lead 门） | `cargo fmt --all -- --check` exit 0；`cargo clippy -j 2 --workspace --all-targets -- -D warnings` exit 0（修了 `wp_d1_mass_properties.rs` 2 处因默认 occt 才被编译的既有 lint，语义不变） | `raw/` 无独立日志（Lead 复跑） | 通过 |
 
@@ -122,7 +122,7 @@
 - Gate-S 用例草案：`docs/evidence/waves/WP-K5/gate_s_cases_draft.json`（9 条，覆盖 M18 + 六通道 + OCCT-owned 拒绝）。因冻结工具的限制（一个 `expect` 每种断言类型只能出现一次），草案按"一通道一用例"拆分；并入时请按该约束落 `tools/gate_s/cases/wp_k5_channels.json`。
 
 ### 5.2 文档数字（docs_gate 单一数据源）
-- 本次默认套件与 occt 套件的实测数：`cargo test --workspace -- --list` = **459**；`-p aether-app -p aether-kernel -p aether-kernel-occt --features occt -- --list` = **315**（行数同 passed 数）。`docs/evidence/docs_gate/test_counts.json`（D-019：Lead 维护的唯一数字源）需由 Lead 更新为 `default=459 / occt=315` 后 docs_gate 才反映新基线。W0 frozen 名台账不受影响（100% 在场）。
+- 本次默认套件与 occt 套件的实测数（merge master 后最终 tip）：`cargo test --workspace -- --list` = **486**（运行 passed = 490，含跨 binary 重名）；`-p aether-app -p aether-kernel -p aether-kernel-occt --features occt -- --list` = **315**。`docs/evidence/docs_gate/test_counts.json`（D-019：Lead 维护的唯一数字源）需由 Lead 更新为 `default=459 / occt=315` 后 docs_gate 才反映新基线。W0 frozen 名台账不受影响（100% 在场）。
 
 ### 5.3 需要 Lead 追认的 write-scope 扩张（3 处，均已最小化）
 1. `crates/aether-contracts/src/lib.rs`：`ConstructiveStepSnapshot` 加 D17 字段（D-023 要求"五字段进 snapshot"；D17 正文冻结了该字段名并把接入点留给后续 WP）。连带 5 个外 crate 的**纯机械** `representation_honesty: None`（assembly×2、render×2、contracts mock）。若 Lead 不接受，D-023 只能停在 warning 层（不满足"D17 五字段"）。
