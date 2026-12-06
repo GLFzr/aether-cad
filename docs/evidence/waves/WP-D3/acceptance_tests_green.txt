@@ -1,15 +1,18 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.18s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
      Running tests\wp_d3_interference.rs (G:/newcad/target/wt/WP-D3\debug\deps\wp_d3_interference-2c94cb366995c53e.exe)
 
-running 8 tests
+running 11 tests
 test aabb_only_fallback_is_labelled_not_silently_trusted ... ok
-test aabb_overlapping_but_clear_bodies_are_not_interference ... ok
 test entity_distance_is_min_gap ... ok
-test interference_report_is_structured ... ok
+test contained_body_is_reported_with_exact_volume ... ok
+test aabb_overlapping_but_clear_bodies_are_not_interference ... ok
 test min_distance_is_triangle_level_not_bbox_distance ... ok
 test parallel_plate_contact_is_not_interference ... ok
+test interference_report_is_structured ... ok
+test gap_0p5mm_not_detected ... ok
 test plate_overlap_1mm_detected ... ok
+test contained_but_touching_is_reported_through_the_surface_branch ... ok
 test plate_overlap_50mm_detected ... ok
 
-test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
