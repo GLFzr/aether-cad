@@ -1,0 +1,2 @@
+// WP-K7 probe: analytic torus primitive, R = 40 mm, r = 10 mm
+let ring = torus(major_radius = 40.0mm, minor_radius = 10.0mm);

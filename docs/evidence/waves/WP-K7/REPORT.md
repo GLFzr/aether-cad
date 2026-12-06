@@ -1,0 +1,112 @@
+# WP-K7 报告 — 曲面图元（R21 的一半 / M12 的一半）
+
+> 分支：`task/WP-K7`（worktree 从 `df80327` 建出；`git merge master` 两次：先到 `3e489d2`，最终 tip `36b7681` = 再合入 master `c85be59`，冲突仅 `exact_brep.rs` 且保留双方）｜worktree：`.worktrees/WP-K7`｜私有 target：`G:/newcad/target/wt/WP-K7`
+> 契约授权：Lead **D-033**（`crates/aether-contracts` 只增不改 + `T15.0b_contract.md` 文末追加 v3.5 附录）。
+> 交付物：代码+测试提交 `6455d85`、契约附录 `7fd20b1`、`proven_red.json`、Gate-S 用例草案 + `case_change_record.json`、本报告。
+
+## 1. 做了什么（逐条对应 §4.3 WP-K7 动作编号）
+
+### 1.1 DSL/内核 `sphere(radius)`、`cone(r1,r2,height)`、`torus(major_r,minor_r)`（动作 1）
+- **契约（只增不改，D-033）** `crates/aether-contracts/src/lib.rs`：
+  - `GeometryKernelTrait` 增加 `sphere_solid(radius, center, tag)`、`cone_solid(r1, r2, height, center, axis, tag)`、`torus_solid(major_radius, minor_radius, center, axis, tag)`，**三个都带默认 `Err(Unsupported)` 实现**（D17：不能实现的后端必须拒绝，不许回面片替身）；
+  - `ConstructiveOpKind` 增加 additive 变体 `SurfacePrimitive`（快照 `feature_name` 承载具体图元名）。
+- **解析后端** `crates/aether-kernel/src/{brep,exact_brep,exact_tessellator,tessellator}.rs`：
+  - cone（frustum）：精确 Dual-Domain B-Rep（`make_exact_cone`，V=2/E=3/F=3，`CONICAL_SURFACE` + 两个 `PLANE` 端盖，seam 是直线母线且 pcurve 的 v 方向 = `height/L`，保持 Three-Curve 一致）；
+  - torus：精确 Dual-Domain B-Rep（`make_exact_torus`，V=1/E=2/F=1/L=1，genus 1，单 `TOROIDAL_SURFACE` 面，UV 环 = `[0,2π]²` 的 CCW 边界）；
+  - sphere：两退化极点使本仓库的闭 2-流形校验无法接受"整个球一个面"的拓扑，故按 **面片体 + 精确闭式体积** 交付（12 个纬度带面，每面带径向代表法向；体积 `4/3πr³`、面积 `4πr²` 取所表示解析曲面的闭式，D17 标 degraded）；
+  - 尖锥（`r2=0`）：同理以面片体交付（48 扇区 Cone 面 + 底盘），体积 `πh r1²/3`、侧面积 `π r1 √(r1²+h²)` 闭式；
+  - 两者体积都不是"面片散度积分近似"：cone/torus 走 `exact_tessellator` 的解析曲面 Gauss 曲面积分（实测与闭式 rel ~1e-15），球/尖锥体积取解析曲面闭式并标降级。
+- **OCCT 后端** `crates/aether-kernel-occt/src/{primitives,lib}.rs`：`BRepPrimAPI_MakeSphere/MakeCone/MakeTorus`（cadrum `Solid::sphere/cone/torus`），先做参数校验再进 FFI（非法输入不能穿过 FFI 触发进程 abort），支持任意 `center`/`axis`（`rotate_from_z` + `translate`）。
+- **路由** `crates/aether-kernel/src/auto_kernel.rs`：三方法 analytic-first；带 `INVALID_ARGUMENT` 标记的校验拒绝直接上抛、**不重试 OCCT**（与 WP-S7 同规则），其余后端失败才回落并记账。
+- **DSL** `crates/aether-lang/src/evaluator.rs`：新增 `sphere` / `cone`（别名 `frustum`）/ `torus` 算子，参数 `radius/r1/r2/height/major_radius/minor_radius/center/axis`，走 `positive_dimension`/`non_negative_dimension` 校验，快照 `op_kind = SurfacePrimitive`。
+
+### 1.2 导数/法向：面法向、曲率（G0–G2 通道可测）（动作 2）
+- `AnalyticalSurface` 新增三个**解析闭式**通道（`brep.rs`）：
+  - `normal_at(u,v)`：sphere = 径向；cone = `cos α·radial − sin α·axis`；torus = `cos v·radial + sin v·axis`；cylinder/plane 同式；`NurbsPatch` 返回 `None`（不编造）。
+  - `gaussian_curvature_at(u,v)`：sphere `1/r²`；cone/cylinder/plane `0`；torus `cos v/(r(R+r cos v))`。
+  - `principal_curvatures_at(u,v)`：sphere `[1/r,1/r]`；cone `[0, cos α/r(v)]`；torus `[cos v/(R+r cos v), 1/r]`。
+- **面法向刷新**：通用精确 tessellator 对"整环"面用三角形叉积求和取平均，径向分量相消后留下轴向假法向（甚至不与曲面相切）。`make_cone_brep`/`make_torus_brep` 现在用面内一个真实顶点的解析法向刷新 `BRepFace.normal`，G1/渲染/法向选择器通道拿到的是真法向。
+- G0 由体本身（watertight 精确 B-Rep / 解析曲面点距）钉住；G1 由法向；G2 由曲率通道；三者均在 `surface_primitives_normals_are_correct` 中以 1e-6（曲率 1e-9）实测。
+
+### 1.3 非法参数 → Err（动作 3）
+- `radius ≤ 0`/非有限、`center`/`axis` 非有限、`cone: r1 ≤ 0、r2 < 0、height ≤ 0`、`torus: R ≤ 0、r ≤ 0、r ≥ R（自交）`、`0/NaN` 一律 `Err` 且错误文本点名参数；解析侧加 `INVALID_ARGUMENT` 标记，`AutoKernel` 不重试。
+- DSL 侧 `sphere(radius=-10mm)` 等在求值器 `positive_dimension` 处即 Err（test: `dsl_rejects_illegal_surface_primitive_parameters`）。
+
+### 1.4 STEP 导出（动作 4）
+- 解析 cone（frustum）/torus：`write_step` 走解析 AP242 writer → `MANIFOLD_SOLID_BREP` + `ADVANCED_FACE` + `CONICAL_SURFACE`/`TOROIDAL_SURFACE`，`FILE_SCHEMA(('AP242…`，**无** `FACETED_BREP`；自解析往返体积与闭式 rel ≤1e-6（cone 实测 2.9e-9，torus 精确）。
+- OCCT 后端：STEP 实体类同样是 `CONICAL_SURFACE`/`TOROIDAL_SURFACE`（schema 归 WP0.3/D01）。
+- 球/尖锥 STEP 诚实为 `FACETED_BREP` + `degraded`，不冒充 MANIFOLD（D17；见 §5 not_covered）。
+
+### 1.5 Gate-S 用例草案 + case_change_record（动作 5）
+- 草案 `docs/evidence/waves/WP-K7/gate_s_cases/wp_k7_surface.json`（4 条：球体积+诚实表示、锥体积+AP242 CONICAL_SURFACE、环体积+AP242 TOROIDAL_SURFACE、非法半径拒绝）+ 探针模型 `docs/evidence/waves/WP-K7/models/*.aether`。
+- `docs/evidence/waves/WP-K7/case_change_record.json`：声明 `files_modified_in_gate_s = []`、既有断言/容差零改动、草案待 Lead/gate-fix 安装。
+- **未改 `tools/gate_s/**`**（红线 3）。
+
+## 2. 完成判据自检（逐条：判据 / 实测值 / 命令 / 结论）
+
+| # | 判据 | 实测值 | 命令 | 结论 |
+|---|---|---|---|---|
+| 1 | `sphere_volume_matches_closed_form` 绿（两后端，rel 1e-6） | 解析：r∈{1,12.5,30,100} mm 体积对 `4/3πr³` 全部 rel=0（闭式），质心/包围盒 rel ≤1e-9；OCCT：体积 rel ≤1.3e-16，惯量对平行轴闭式 rel ≤1e-6；AutoKernel 路由到解析 | `cargo test -j 1 -p aether-kernel --features occt --test wp_k7_surface_primitives sphere_volume_matches_closed_form` → 1 passed | 通过 |
+| 2 | `cone_torus_step_is_analytic` 绿（锥/环体积闭式；STEP 含曲面实体，不是 FACETED） | 解析锥 `πh(r1²+r1r2+r2²)/3` rel=7.1e-16、尖锥 `πh r1²/3` rel=0；环 `2π²Rr²` rel=2.2e-15。STEP：`MANIFOLD_SOLID_BREP`+`ADVANCED_FACE`+`CONICAL_SURFACE`/`TOROIDAL_SURFACE`+AP242，`FACETED_BREP` 计数 0；往返体积 rel 2.9e-9（锥）/0（环）。OCCT 侧同闭式 rel ≤1e-16 且 STEP 实体类相同 | `cargo test -j 1 -p aether-kernel --features occt --test wp_k7_surface_primitives cone_torus_step_is_analytic`；`cargo test -j 1 -p aether-kernel-occt --test wp_k7_surface_primitives occt_cone_torus_step_is_analytic` → 各 1 passed | 通过 |
+| 3 | `surface_primitives_normals_are_correct` 绿（球=径向、锥=锥半角、环=解析，1e-6） | 12×3 球采样法向=径向 1e-6；锥 12×4 采样 `n·radial=cos α`、`n·axis=−sin α`（1e-6）且面法向 `horizontal=cos α`、`n_z=−sin α`（1e-9）；环 10×8 采样法向=解析式（1e-6）且面法向由面内真实顶点独立复算（1e-6）；G2：球 `K=1/r²`、锥 `K=0`、环 `K=cos v/(r(R+r cos v))` 与主曲率均 1e-9 | `cargo test -j 1 -p aether-kernel --features occt --test wp_k7_surface_primitives surface_primitives_normals_are_correct` → 1 passed | 通过 |
+| 4 | 三条都有 proven-red（基线 master 上红） | 基线 `3e489d2`（未改 master 的独立 worktree `.worktrees/WP-K7-red`）上三个 witness 二进制**全部编译红 exit 101**：`E0599 no method sphere_solid/cone_solid/torus_solid`、`E0599 no variant SurfacePrimitive`（共 20+2+17 errors） | 见 `proven_red.json` + `docs/evidence/waves/WP-K7/proven_red_kernel.log` | 通过 |
+| 5 | `cargo test -j 1 -p aether-kernel -p aether-kernel-occt --features occt` 全绿；既有测试一个不少 | **最终 tip `36b7681`**：GATE OCCT 套件 exit 0，**243 passed / 0 failed**（46 suites）；新增 9 条测试全绿（kernel 4 + occt 3 + lang 2）。既有测试文件零修改、零删除（`git diff master...HEAD --name-status -- crates` 无 D、tests/ 只有 A） | `docs/evidence/waves/WP-K7/final_suite_merged.log` | 通过 |
+| 6 | 默认（非 occt feature）套件 + app 套件不回归 | 最终 tip `36b7681`：`cargo test -j 1 -p aether-kernel -p aether-lang`（纯解析构建）**171 passed / 0 failed**；`cargo test -j 1 -p aether-app`（默认 occt 产品构建）**96 passed / 0 failed** | `docs/evidence/waves/WP-K7/final_suite_merged.log` | 通过 |
+| 7 | 格式 | `cargo fmt --all` 在最终 tip 已执行（`cargo fmt --all -- --check` exit 0 于合并后复跑） | 本机 | 通过 |
+| 8 | 契约只增不改 | 契约改动 = 3 个带默认 `Err` 的 trait 方法 + 1 个 enum 变体；`T15.0b_contract.md` 仅文末追加 “Contract v3.5 附录”（+89 行，既有正文零改动，`git diff` 可见纯追加） | `git show 6455d85 -- crates/aether-contracts ; git show 7fd20b1 --stat` | 通过 |
+
+**fixed / resolved / not_covered（三个数）**：
+
+| 数 | 值 | 说明 |
+|---|---|---|
+| **fixed** | **0** | 没有整条 register 条目被关闭：R21 与 M12 都只交付"曲面图元"半边，NURBS 半边仍在 WP-K8/K9。不把半条当整条（V3 §5.2-4）。 |
+| **resolved** | **0** | 同上；本包不认领任何整条 S/A/M/R 条目为 resolved。 |
+| **not_covered** | **2** | ① R21 的 NURBS 控制网输入半边（WP-K8/K9）；② M12 的 NURBS 输入/NURBS-NURBS 布尔/自由曲面件半边（WP-K8/K9 + 范围声明）。另附 2 条本包内的技术 not_covered：球/尖锥的精确 B-Rep 与解析 STEP（退化拓扑，当前以面片+闭式体积+D17 降级交付）；曲面-曲面解析布尔（超出本 WP，走既有 BSP/OCCT 路由，不声称解析精确）。 |
+
+## 3. proven-red（commit sha / 用例名 / 修复前输出摘要）
+
+> 基线：`3e489d2`（未改动 master 的独立 worktree `.worktrees/WP-K7-red`，detached HEAD；测试文件原样拷入，不改产品代码）。日志：`docs/evidence/waves/WP-K7/proven_red_kernel.log`。
+
+| 判据 | 基线 sha | 用例 | exit | 修复前输出摘要 |
+|---|---|---|---|---|
+| 1 sphrere 体积 | `3e489d2` | `sphere_volume_matches_closed_form` | 101 | `error[E0599]: no method named 'sphere_solid' found for struct 'HybridGeometryKernel'`（occt-gated 半边同样 `OcctKernel` 无该方法），20 errors |
+| 2 锥/环体积+STEP | `3e489d2` | `cone_torus_step_is_analytic`（+ OCCT 同名） | 101 | `error[E0599]: no method named 'cone_solid'/'torus_solid'`；`OcctKernel` 17 errors；DSL 无算子、`CONICAL_SURFACE`/`TOROIDAL_SURFACE` 路径不可达 |
+| 3 法向/曲率 | `3e489d2` | `surface_primitives_normals_are_correct` | 101 | 同上编译红：`AnalyticalSurface::normal_at/gaussian_curvature_at/principal_curvatures_at` 在基线不存在，三个图元也无法构造 |
+| DSL 可达性（支撑） | `3e489d2` | `dsl_exposes_sphere_cone_torus` | 101 | `error[E0599]: no variant ... 'SurfacePrimitive' found for enum 'ConstructiveOpKind'`（2 errors） |
+
+修复后：四个 witness 全绿（见 §2）。另有 `surface_primitives_reject_illegal_parameters`、`occt_*` 三条与 DSL 拒绝用例同时转绿。
+
+## 4. 影响面（改了哪些文件、动了哪些既有测试与理由、是否触碰契约）
+
+### 4.1 文件（`git diff master...HEAD --stat`；产品代码 9 个 + 新测试 3 个 + 契约/证据）
+
+| 文件 | 改动 |
+|---|---|
+| `crates/aether-contracts/src/lib.rs` | **additive**：3 个 trait 方法（默认 `Err`）+ `ConstructiveOpKind::SurfacePrimitive`；无既有定义/语义改动 |
+| `crates/aether-kernel/src/brep.rs` | `AnalyticalSurface::{normal_at,gaussian_curvature_at,principal_curvatures_at}`；`make_sphere_brep`/`make_cone_brep`/`make_apex_cone_brep`/`make_torus_brep`/`refresh_surface_primitive_face_normals` |
+| `crates/aether-kernel/src/exact_brep.rs` | `ExactManifoldSolidBRep::make_exact_cone`、`make_exact_torus`（+ 辅助） |
+| `crates/aether-kernel/src/tessellator.rs` | `HybridGeometryKernel` 实现 3 个新 trait 方法（含参数校验与 `INVALID_ARGUMENT` 标记） |
+| `crates/aether-kernel/src/auto_kernel.rs` | `AutoKernel` 三方法 analytic-first 路由 + 校验拒绝不重试 |
+| `crates/aether-kernel-occt/src/primitives.rs` | `sphere_solid`/`cone_solid`/`torus_solid`（BRepPrimAPI + 前置校验） |
+| `crates/aether-kernel-occt/src/lib.rs` | 两个 feature 形态（occt / 无 occt shell）都实现新方法；shell 形态返回 `BUILT_WITHOUT_OCCT` |
+| `crates/aether-lang/src/evaluator.rs` | `sphere`/`cone`|`frustum`/`torus` 算子（+ `SurfacePrimitive` 快照类型） |
+| `docs/evidence/T15.0b_contract.md` | **仅文末追加** Contract v3.5 附录 D18（+89 行；语义/参数域/法向曲率约定/STEP/测试映射/not_covered） |
+| `crates/aether-kernel/tests/wp_k7_surface_primitives.rs` | 新（4 tests） |
+| `crates/aether-kernel-occt/tests/wp_k7_surface_primitives.rs` | 新（3 tests） |
+| `crates/aether-lang/tests/wp_k7_surface_dsl.rs` | 新（2 tests） |
+| `docs/evidence/waves/WP-K7/**` | 新：REPORT、proven_red.json、proven_red_kernel.log、gate_occt_suite.log、default_suite.log、test_name_ledger.txt、gate_s_cases/、models/、case_change_record.json |
+
+### 4.2 既有测试/断言/容差
+- **零改动**：没有修改、删除、跳过任何既有测试；没有放宽任何断言或容差（`git diff master...HEAD -- '*tests*'` 只出现三个新增测试文件）。
+- 既有测试名一个不少：见 §2 #5 与 `test_name_ledger.txt`（added = 9，removed = 0）。
+
+### 4.3 契约
+- 触碰契约，但**严格限定在 Lead D-033 授权范围内**：`aether-contracts` additive（3 方法 + 1 变体）、`T15.0b_contract.md` 仅追加 v3.5 附录。无既有条款语义变更；无冲突需要上报。
+
+## 5. 未解决 / 风险 / 需要 Lead 决策的点
+
+1. **not_covered（明确不声称）**：R21/M12 的 NURBS 半边（WP-K8/K9）；NURBS-NURBS 布尔；自由曲面件。两者都不在本 WP 的完成声明内。
+2. **球 / 尖锥的表示降级**：两退化极点/尖点使本仓库闭 2-流形校验无法接受其"整面"精确拓扑，当前交付"面片体 + 解析曲面闭式体积 + D17 `degraded=true`"；解析 STEP 为 `FACETED_BREP`（诚实，不冒充 MANIFOLD）。若 Lead 要求球/尖锥也出 `MANIFOLD_SOLID_BREP` + `SPHERICAL_SURFACE`/`CONICAL_SURFACE`，需要先扩展 Dual-Domain 校验以接受退化边（属 WP-K9 容差体系范畴），本包不擅自改契约校验。
+3. **Gate-S 草案未安装**：按红线 3 未改 `tools/gate_s/**`；4 条草案在 `docs/evidence/waves/WP-K7/gate_s_cases/`，需 Lead/gate-fix 决定是否并入冻结基线（`case_change_record.json` 已声明零既有断言改动）。球用例期望 `representation: honest`（FACETED + degraded），不是 MANIFOLD——否则会逼实现说谎。
+4. **OCCT `is_watertight` 假阴性**：OCCT 的 sew 单壳代理对整球/整环面返回 false（`metrics.rs` 既有 D6 已知假阴性，非本包引入）；体积/STEP/拓扑判据不受影响，但若未来有 Gate-S 断言要求 OCCT 球 `watertight=true`，需按 D6 口径处理。
+5. **曲面-曲面解析布尔**：球/环面参与 `boolean_op` 时走既有 BSP/OCCT 路由，不声称解析精确（D18.6 已写明）。

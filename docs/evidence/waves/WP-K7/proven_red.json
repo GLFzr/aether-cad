@@ -1,0 +1,120 @@
+{
+  "wp": "WP-K7",
+  "title": "Closed analytic surface primitives: sphere / cone (frustum & apex) / torus (contract v3.5 D18; register R21 half + M12 half)",
+  "register_ids": [
+    "R21",
+    "M12"
+  ],
+  "register_ids_note": "R21 'user-reachable surface expression (sphere/cone/torus primitives, NURBS control-net input)' — this WP delivers the primitive half (sphere/cone/torus); the NURBS half stays with WP-K8/K9. M12 'no surface modelling (sphere/cone/torus primitives, NURBS input, NURBS-NURBS boolean)' — this WP delivers the primitive half; NURBS input/boolean and free-form parts remain out of scope (REPORT §5). Contract D18.6 records the not_covered list.",
+  "date": "2026-12-06",
+  "agent": "wp-k7",
+  "revision": "1 (initial delivery)",
+  "summary": "On untouched baseline master 3e489d2 the three required witness tests cannot even compile: GeometryKernelTrait has no sphere_solid/cone_solid/torus_solid, ConstructiveOpKind has no SurfacePrimitive, the DSL has no sphere/cone/torus operators and the exact-B-Rep layer has no cone/torus constructors (all three witness binaries exit 101). Feature commit 6455d85 adds the additive contract methods, the analytic exact cone/torus B-Reps (+ honest faceted sphere and apex cone with exact closed-form volumes and D17 degraded honesty), the OCCT BRepPrimAPI implementations, the AutoKernel routing, the DSL operators and the G1/G2 normal/curvature channels; all three witnesses are green (analytic + OCCT, rel 1e-6).",
+  "baseline": {
+    "repo_head": "3e489d2a67b350d95d2ff9b47b4c66ae9a4e8e3f",
+    "repo_head_subject": "feat(assembly): constraint solver, DOF diagnosis, generic mechanisms and assembly tree with nested-pose fix (M16 crate-level, WP-I3)",
+    "branch": "task/WP-K7",
+    "branch_base": "df80327 (master at worktree creation); master merged in before work: 3e489d2",
+    "proven_red_worktree": ".worktrees/WP-K7-red (detached HEAD 3e489d2 = untouched master)",
+    "test_files_copied_unaltered": [
+      "crates/aether-kernel/tests/wp_k7_surface_primitives.rs",
+      "crates/aether-lang/tests/wp_k7_surface_dsl.rs",
+      "crates/aether-kernel-occt/tests/wp_k7_surface_primitives.rs"
+    ],
+    "env": {
+      "CARGO_TARGET_DIR": "G:/newcad/target/wt/WP-K7",
+      "RUST_TEST_THREADS": "1",
+      "cwd": ".worktrees/WP-K7-red",
+      "command": "cargo test -j 1 -p aether-kernel --test wp_k7_surface_primitives ; cargo test -j 1 -p aether-lang --test wp_k7_surface_dsl ; cargo test -j 1 -p aether-kernel-occt --test wp_k7_surface_primitives"
+    },
+    "fix_commit": "6455d85",
+    "fix_commit_subject": "feat(kernel): sphere/cone/torus surface primitives on both backends + derivative/normal/curvature channels (R21/M12 half, WP-K7)",
+    "contract_commit": "7fd20b1",
+    "contract_commit_subject": "docs(contract): Contract v3.5 appendix D18 — surface primitives semantics, parameter domains, normal/curvature conventions (WP-K7, Lead D-033)",
+    "merges": [
+      {
+        "merge_commit": "36b7681",
+        "merged_master": "c85be59",
+        "merged_wp": "WP-K10 shell void shells + WP-K5 follow-up docs; conflict in exact_brep.rs resolved keeping both WP-K7 constructors and WP-K10 add_flipped_void_shell"
+      }
+    ],
+    "final_code_tip": "36b7681 (merged tree the final evidence was captured on)",
+    "final_code_tip_subject": "Merge branch master into task/WP-K7 (WP-K10 shell void + WP-K5 follow-up)"
+  },
+  "proven_red": [
+    {
+      "criterion": "sphere_volume_matches_closed_form",
+      "test": "crates/aether-kernel/tests/wp_k7_surface_primitives.rs::sphere_volume_matches_closed_form",
+      "baseline_commit": "3e489d2",
+      "baseline_observation": "compile red: error[E0599] no method named `sphere_solid` found for struct `HybridGeometryKernel` (also for OcctKernel in the occt-gated half); 20 errors total",
+      "baseline_exit_code": 101,
+      "log": "docs/evidence/waves/WP-K7/proven_red_kernel.log",
+      "after_fix": "green: analytic sphere r in {1, 12.5, 30, 100} mm and OCCT sphere on both backends match 4/3*pi*r^3 to rel <= 1e-6 (OCCT inertia also matches the parallel-axis closed form)"
+    },
+    {
+      "criterion": "cone_torus_step_is_analytic",
+      "test": "crates/aether-kernel/tests/wp_k7_surface_primitives.rs::cone_torus_step_is_analytic (+ crates/aether-kernel-occt/tests/wp_k7_surface_primitives.rs::occt_cone_torus_step_is_analytic)",
+      "baseline_commit": "3e489d2",
+      "baseline_observation": "compile red: error[E0599] no method named `cone_solid` / `torus_solid` found for struct `HybridGeometryKernel` / `OcctKernel`; no CONICAL_SURFACE/TOROIDAL_SURFACE path reachable from the DSL",
+      "baseline_exit_code": 101,
+      "log": "docs/evidence/waves/WP-K7/proven_red_kernel.log",
+      "after_fix": "green: cone frustum volume pi*h*(r1^2+r1*r2+r2^2)/3 and apex-cone pi*h*r1^2/3, torus 2*pi^2*R*r^2, all rel <= 1e-6; analytic backend STEP = MANIFOLD_SOLID_BREP + ADVANCED_FACE + CONICAL_SURFACE/TOROIDAL_SURFACE under AP242 (no FACETED_BREP), STEP roundtrip volume rel <= 1e-6; OCCT STEP carries the same analytic entity classes"
+    },
+    {
+      "criterion": "surface_primitives_normals_are_correct",
+      "test": "crates/aether-kernel/tests/wp_k7_surface_primitives.rs::surface_primitives_normals_are_correct",
+      "baseline_commit": "3e489d2",
+      "baseline_observation": "compile red: the derivative/curvature channels (`AnalyticalSurface::normal_at` / `gaussian_curvature_at` / `principal_curvatures_at`) do not exist on the baseline; the sphere/cone/torus bodies cannot be built either",
+      "baseline_exit_code": 101,
+      "log": "docs/evidence/waves/WP-K7/proven_red_kernel.log",
+      "after_fix": "green: sphere normal == radial, cone normal satisfies n.radial == cos(alpha) and n.axis == -sin(alpha), torus normal == cos(v)*radial + sin(v)*axis, all 1e-6; Gaussian/principal curvatures match 1/r^2, 0, cos(alpha)/r(v), cos(v)/(r(R+r cos v)), 1/r to 1e-9"
+    },
+    {
+      "criterion": "DSL reachability (supporting)",
+      "test": "crates/aether-lang/tests/wp_k7_surface_dsl.rs::dsl_exposes_sphere_cone_torus",
+      "baseline_commit": "3e489d2",
+      "baseline_observation": "compile red: error[E0599] no variant `SurfacePrimitive` on ConstructiveOpKind; the DSL evaluator has no sphere/cone/torus arms so the models do not evaluate",
+      "baseline_exit_code": 101,
+      "log": "docs/evidence/waves/WP-K7/proven_red_kernel.log",
+      "after_fix": "green: sphere(radius=30mm), cone(r1=20mm,r2=12mm,height=50mm,center=...), torus(major_radius=40mm,minor_radius=10mm) evaluate through the DSL with closed-form volumes; illegal parameters Err naming the argument"
+    }
+  ],
+  "after_fix_suites": {
+    "gate_occt_suite": {
+      "command": "cargo test -j 1 -p aether-kernel -p aether-kernel-occt --features occt",
+      "result": "exit 0 at final tip 36b7681: 243 passed / 0 failed (46 test binaries/suites), log: docs/evidence/waves/WP-K7/final_suite_merged.log"
+    },
+    "new_tests": [
+      "aether-kernel: sphere_volume_matches_closed_form",
+      "aether-kernel: cone_torus_step_is_analytic",
+      "aether-kernel: surface_primitives_normals_are_correct",
+      "aether-kernel: surface_primitives_reject_illegal_parameters",
+      "aether-kernel-occt: occt_surface_primitive_volumes_match_closed_form",
+      "aether-kernel-occt: occt_cone_torus_step_is_analytic",
+      "aether-kernel-occt: occt_surface_primitives_reject_illegal_parameters",
+      "aether-lang: dsl_exposes_sphere_cone_torus",
+      "aether-lang: dsl_rejects_illegal_surface_primitive_parameters"
+    ],
+    "default_suite": {
+      "command": "cargo test -j 1 -p aether-kernel -p aether-lang   (pure analytic build, no occt feature)",
+      "result": "exit 0 at final tip 36b7681: 171 passed / 0 failed (42 suites), log: docs/evidence/waves/WP-K7/final_suite_merged.log"
+    },
+    "app_suite": {
+      "command": "cargo test -j 1 -p aether-app   (product default features = occt)",
+      "result": "exit 0 at final tip 36b7681: 96 passed / 0 failed (19 suites), log: docs/evidence/waves/WP-K7/final_suite_merged.log"
+    }
+  },
+  "honesty_notes": [
+    "The analytic sphere and the apex cone are delivered as faceted bodies carrying the exact closed-form volume and the exact AnalyticalSurface tag; their snapshots are `FACETED_BREP / degraded=true` per D17. They never claim an exact B-Rep they do not have, and their STEP export is FACETED_BREP (sphere/apex cone) — only the frustum cone and the torus carry the exact Dual-Domain B-Rep and export ANALYTIC surfaces.",
+    "Volumes of the exact cone/torus are the Gauss boundary integral of the exact analytic surface (`exact_tessellator`), not a hard-coded constant: the measured values agree with the closed forms to ~1e-15 relative for the cone and ~2e-15 for the torus.",
+    "The OCCT half is an independent witness: its volume comes from OCCT BRepGProp on the BRepPrimAPI body, and it agrees with the same closed forms to ~1e-16 relative.",
+    "Every full-ring curved face's representative `BRepFace.normal` was refreshed to a real analytic unit normal (the generic tessellator's summed-cross-product average degenerates to the axis direction on a closed ring, which is not even tangent to the surface)."
+  ],
+  "evidence_logs": [
+    "docs/evidence/waves/WP-K7/proven_red_kernel.log",
+    "docs/evidence/waves/WP-K7/final_suite_merged.log",
+    "docs/evidence/waves/WP-K7/gate_occt_suite.log",
+    "docs/evidence/waves/WP-K7/default_suite.log",
+    "docs/evidence/waves/WP-K7/test_name_ledger.txt"
+  ]
+}
