@@ -75,11 +75,18 @@ fn tolerance_participates_in_dfm() {
     apply(&mut state, NARROW_BORE_SOURCE);
     let narrow = dfm(&mut state, "Cnc3Axis", json!({}));
     let findings = tolerance_findings(&narrow);
-    assert_eq!(findings.len(), 1, "one narrow tolerance must produce one finding: {narrow}");
+    assert_eq!(
+        findings.len(),
+        1,
+        "one narrow tolerance must produce one finding: {narrow}"
+    );
     assert_eq!(findings[0]["code"], "DFM-TOL-002");
     assert_eq!(findings[0]["severity"], "ERROR");
     let message = findings[0]["message"].as_str().expect("finding message");
-    assert!(message.contains("bore_d"), "the finding must name the parameter: {message}");
+    assert!(
+        message.contains("bore_d"),
+        "the finding must name the parameter: {message}"
+    );
     assert!(message.contains("±0.001"), "the finding must state the band: {message}");
     assert!(
         message.contains("grinding") || message.contains("EDM"),
@@ -87,7 +94,10 @@ fn tolerance_participates_in_dfm() {
     );
     // The finding is part of the combined DFM verdict, not a side channel.
     assert!(narrow["violation_count"].as_u64().unwrap_or(0) >= 1);
-    assert_eq!(narrow["tolerance_count"], 1, "the snapshot row for the toleranced parameter");
+    assert_eq!(
+        narrow["tolerance_count"], 1,
+        "the snapshot row for the toleranced parameter"
+    );
     assert_eq!(narrow["tolerance_policy"]["process"], "Cnc3Axis");
     assert_eq!(narrow["tolerance_policy"]["error_below_band_mm"], 0.02);
 
@@ -99,7 +109,10 @@ fn tolerance_participates_in_dfm() {
         tolerance_findings(&wide).is_empty(),
         "a ±0.2 mm band must not produce a tolerance finding: {wide}"
     );
-    assert_eq!(wide["tolerance_count"], 1, "the band is still part of the model snapshot");
+    assert_eq!(
+        wide["tolerance_count"], 1,
+        "the band is still part of the model snapshot"
+    );
 
     // 3. No tolerance: no row, no finding (not a zero-width band).
     let mut nominal_state = McpWorkspaceState::default();
@@ -108,6 +121,21 @@ fn tolerance_participates_in_dfm() {
     assert!(tolerance_findings(&nominal).is_empty());
     assert_eq!(nominal["tolerance_count"], 0);
     assert_eq!(nominal["tolerances"].as_array().map(Vec::len), Some(0));
+
+    // 4. Gate-S draft `C-AUDIT-M09-dfm-tol-fast` fixture: a plain box (no geometric DFM findings)
+    //    whose only tolerated parameter is unused by the geometry still gets exactly the
+    //    tolerance finding — the band participates in DFM independent of the feature it qualifies.
+    let gate_fixture = "@param(group = \"Bore\", min = 1mm, max = 30mm) param bore_d: mm = 10.0mm +-0.001mm;\n\
+                        let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm);";
+    let mut gate_state = McpWorkspaceState::default();
+    apply(&mut gate_state, gate_fixture);
+    let gate = dfm(&mut gate_state, "Cnc3Axis", json!({}));
+    assert_eq!(
+        gate["violation_count"], 1,
+        "a plain box plus one ±0.001 band must produce exactly the tolerance finding: {gate}"
+    );
+    assert_eq!(tolerance_findings(&gate).len(), 1);
+    assert_eq!(tolerance_findings(&gate)[0]["code"], "DFM-TOL-002");
 }
 
 /// Worst-case clearance stack-up through the same DFM tool: at the tolerance extremes two features
@@ -133,7 +161,10 @@ fn worst_case_clearance_is_answered_from_the_tolerance_snapshot() {
         }),
     );
     let stack = &payload["worst_case_clearance"];
-    assert_eq!(stack["interference_possible"], true, "worst case must be reported: {payload}");
+    assert_eq!(
+        stack["interference_possible"], true,
+        "worst case must be reported: {payload}"
+    );
     let min = stack["min_clearance_mm"].as_f64().expect("min clearance");
     assert!((min + 0.025).abs() < 1e-12, "min clearance was {min}");
     let max = stack["max_clearance_mm"].as_f64().expect("max clearance");
@@ -145,7 +176,10 @@ fn worst_case_clearance_is_answered_from_the_tolerance_snapshot() {
 
     // A contribution whose parameter carries no tolerance is refused instead of assumed exact.
     let mut state = McpWorkspaceState::default();
-    apply(&mut state, "param hole_d: mm = 10.0mm +-0.02mm;\nlet b = box(dx = 10.0mm, dy = 10.0mm, dz = 10.0mm);");
+    apply(
+        &mut state,
+        "param hole_d: mm = 10.0mm +-0.02mm;\nlet b = box(dx = 10.0mm, dy = 10.0mm, dz = 10.0mm);",
+    );
     let refusal = dfm(
         &mut state,
         "Cnc3Axis",
@@ -156,11 +190,11 @@ fn worst_case_clearance_is_answered_from_the_tolerance_snapshot() {
             }
         }),
     );
-    assert_eq!(refusal["supported"], false, "an untoleranced contribution must be refused");
-    assert!(refusal["reason"]
-        .as_str()
-        .unwrap_or("")
-        .contains("ghost"));
+    assert_eq!(
+        refusal["supported"], false,
+        "an untoleranced contribution must be refused"
+    );
+    assert!(refusal["reason"].as_str().unwrap_or("").contains("ghost"));
 }
 
 /// The inspection plan (parameter / nominal / upper / lower / method) is part of the model
@@ -217,8 +251,14 @@ fn step_pmi_entities_count() {
     let entity_count = pmi["entity_count"].as_u64().expect("PMI entity count");
     assert!(entity_count >= 1, "the AP242 file must carry PMI entities, got {pmi}");
     assert_eq!(pmi["datum_features"], 1, "one @datum tag -> one DATUM_FEATURE: {pmi}");
-    assert_eq!(pmi["geometric_tolerances"], 1, "one @geometric_tolerance -> one GEOMETRIC_TOLERANCE: {pmi}");
-    assert_eq!(pmi["dimensional_sizes"], 1, "one tolerated @param -> one DIMENSIONAL_SIZE: {pmi}");
+    assert_eq!(
+        pmi["geometric_tolerances"], 1,
+        "one @geometric_tolerance -> one GEOMETRIC_TOLERANCE: {pmi}"
+    );
+    assert_eq!(
+        pmi["dimensional_sizes"], 1,
+        "one tolerated @param -> one DIMENSIONAL_SIZE: {pmi}"
+    );
     assert!(
         pmi["entities"]
             .as_array()
@@ -226,8 +266,14 @@ fn step_pmi_entities_count() {
             .unwrap_or(false),
         "the PMI entities must name the source parameter: {pmi}"
     );
-    assert!(stp.contains("DIMENSIONAL_SIZE_WITH_PATH('bore_d'"), "parameter-named dimensional size");
-    assert!(stp.contains("GEOMETRIC_TOLERANCE('FLATNESS'"), "GD&T tag as a geometric tolerance");
+    assert!(
+        stp.contains("DIMENSIONAL_SIZE_WITH_PATH('bore_d'"),
+        "parameter-named dimensional size"
+    );
+    assert!(
+        stp.contains("GEOMETRIC_TOLERANCE('FLATNESS'"),
+        "GD&T tag as a geometric tolerance"
+    );
     assert!(stp.contains("DATUM_FEATURE('A'"), "datum tag as a datum feature");
 
     // The values correspond to the model tolerance, verified by reading the file back.
@@ -268,7 +314,11 @@ fn step_pmi_entities_count() {
         "let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm);",
     );
     let plain = export_bundle(&mut nominal_state, "WP-I2-NO-PMI");
-    assert_eq!(plain["pmi"]["entity_count"], 0, "a nominal-only model must carry no PMI: {}", plain["pmi"]);
+    assert_eq!(
+        plain["pmi"]["entity_count"], 0,
+        "a nominal-only model must carry no PMI: {}",
+        plain["pmi"]
+    );
     let plain_stp = plain["bundle"]["stp"].as_str().expect("STEP text");
     assert!(!plain_stp.contains("DIMENSIONAL_SIZE_WITH_PATH"));
     assert!(!plain_stp.contains("GEOMETRIC_TOLERANCE("));
@@ -286,7 +336,10 @@ fn bundle_drawing_carries_tolerance() {
     apply(&mut state, source);
     let bundle = export_bundle(&mut state, "WP-I2-TOL-PLATE");
     let drawing = &bundle["drawing"];
-    assert_eq!(drawing["available"], true, "the drawing channel must be available: {drawing}");
+    assert_eq!(
+        drawing["available"], true,
+        "the drawing channel must be available: {drawing}"
+    );
     assert_eq!(drawing["dimension_count"], 1);
     assert_eq!(drawing["tolerance_dimension_count"], 1);
     assert_eq!(drawing["dimensions"][0]["label"], "L");
@@ -308,15 +361,23 @@ fn invalid_tolerance_is_rejected_by_apply() {
          let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm);"
     );
     let mut state = McpWorkspaceState::default();
-    let error = dispatch_mcp_tool(&mut state, "aether_apply_code_patch", &json!({ "source_code": non_finite }))
-        .expect_err("a non-finite tolerance must fail the patch");
+    let error = dispatch_mcp_tool(
+        &mut state,
+        "aether_apply_code_patch",
+        &json!({ "source_code": non_finite }),
+    )
+    .expect_err("a non-finite tolerance must fail the patch");
     assert!(error.contains("not finite"), "unexpected error: {error}");
 
     let inverted = "@param(upper_tol = 0.01mm, lower_tol = 0.02mm) param bore_d: mm = 24.0mm;\n\
                     let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm);";
     let mut state = McpWorkspaceState::default();
-    let error = dispatch_mcp_tool(&mut state, "aether_apply_code_patch", &json!({ "source_code": inverted }))
-        .expect_err("upper < lower must fail the patch");
+    let error = dispatch_mcp_tool(
+        &mut state,
+        "aether_apply_code_patch",
+        &json!({ "source_code": inverted }),
+    )
+    .expect_err("upper < lower must fail the patch");
     assert!(error.contains("upper deviation"), "unexpected error: {error}");
 
     // And a valid unilateral band is accepted (not over-rejected).

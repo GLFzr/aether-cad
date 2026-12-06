@@ -108,7 +108,8 @@ impl ParameterTolerance {
     pub fn to_mm(&self, value: f64) -> Option<f64> {
         match self.dimension {
             ToleranceDimension::Linear => {
-                let millimetres = Quantity::from_contract_unit(value, self.unit).to_contract_unit(PhysicalUnit::Millimeter);
+                let millimetres =
+                    Quantity::from_contract_unit(value, self.unit).to_contract_unit(PhysicalUnit::Millimeter);
                 millimetres.ok()
             }
             ToleranceDimension::Angular => None,
@@ -147,7 +148,10 @@ impl ParameterTolerance {
             if rounded.abs() < 1e-12 {
                 "0".to_string()
             } else {
-                format!("{rounded:.3}").trim_end_matches('0').trim_end_matches('.').to_string()
+                format!("{rounded:.3}")
+                    .trim_end_matches('0')
+                    .trim_end_matches('.')
+                    .to_string()
             }
         };
         if self.is_symmetric() {
@@ -432,7 +436,10 @@ pub fn pmi_from_module(module: &ModuleAst) -> Result<PmiMapping, String> {
                     datum_refs,
                     target_face_ids: Vec::new(),
                 });
-                mapping.interpreted.push(ModelPmiTag { kind: kind, label: kind_label(tag) });
+                mapping.interpreted.push(ModelPmiTag {
+                    kind,
+                    label: kind_label(tag),
+                });
             }
             other => {
                 mapping.ignored.push(format!(
@@ -640,8 +647,12 @@ mod tests {
     #[test]
     fn tolerance_unit_dimension_mismatch_is_an_error() {
         let module = parse_aether_module("param d: mm = 10.0mm +-0.02deg;").expect("the lexer accepts the literal");
-        let error = ToleranceModel::from_module(&module).expect_err("a deg tolerance on a mm parameter must be refused");
-        assert!(error.contains("does not match the parameter unit"), "unexpected error: {error}");
+        let error =
+            ToleranceModel::from_module(&module).expect_err("a deg tolerance on a mm parameter must be refused");
+        assert!(
+            error.contains("does not match the parameter unit"),
+            "unexpected error: {error}"
+        );
     }
 
     #[test]
@@ -651,7 +662,10 @@ mod tests {
         assert_eq!(tolerance.dimension, ToleranceDimension::Angular);
         assert!((tolerance.upper_deviation - 0.5).abs() < 1e-12);
         assert!(tolerance.nominal_mm().is_none());
-        assert!(model.dimensional_size_pmi().is_empty(), "angular tolerances have no linear PMI size");
+        assert!(
+            model.dimensional_size_pmi().is_empty(),
+            "angular tolerances have no linear PMI size"
+        );
     }
 
     #[test]
@@ -664,7 +678,12 @@ mod tests {
         )
         .expect("parse");
         let mapping = pmi_from_module(&module).expect("pmi mapping");
-        assert_eq!(mapping.ignored.len(), 0, "no tag should be dropped: {:?}", mapping.ignored);
+        assert_eq!(
+            mapping.ignored.len(),
+            0,
+            "no tag should be dropped: {:?}",
+            mapping.ignored
+        );
         match &mapping.annotations[0] {
             StepPmiAnnotation::DatumFeature { label, .. } => assert_eq!(label, "A"),
             other => panic!("expected a datum feature, got {other:?}"),

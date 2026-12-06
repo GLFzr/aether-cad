@@ -1,0 +1,163 @@
+{
+  "wp": "WP-I2",
+  "title": "Tolerance / GD&T / PMI as first-class model citizens (M09/R56, wave 2): tolerance participates in DFM / clearance / drawing / inspection plan, and the model tolerance reaches the AP242 STEP as countable PMI entities",
+  "register_entries": [
+    "docs/evidence/plan_audit/register.json#M09",
+    "docs/evidence/plan_audit/INDUSTRIAL_BAR.md#R56"
+  ],
+  "audit_evidence": [
+    "docs/evidence/plan_audit/register.json#M09: 'no tolerance/GD&T model and no AP242 PMI (±0.02 is metadata only; the STEP has no PMI entity)'",
+    "docs/evidence/plan_audit/FEASIBILITY_AUDIT.md#D2: 'the DSL already parses @param ± (parser.rs:198-199) and a PMI writer exists (step_io.rs:463-501), but pmi_annotations is always empty in the whole repo; the real work is defining the tolerance semantics'",
+    "docs/INDUSTRIAL_AUDIT.md#237: 'dimensions/tolerance/GD&T/PMI absent: pmi_annotations is 0 on every generation path'",
+    "docs/evidence/independent_audit/CAPABILITY_AUDIT.md#P2-1: '@param +-0.05mm is only metadata; no GD&T'",
+    "docs/evidence/plan_audit/INDUSTRIAL_BAR.md#R56: 'tolerance model first class (DFM/assembly/clearance/drawing/inspection table)'"
+  ],
+  "baseline_commit": "60db96a",
+  "baseline_subject": "feat(drawing): dimensioned 2D drawing with HLR curved edges, DXF R2000 subset export and section view (M06/A11, WP-D4) — the master WP-I2 started from",
+  "baseline_worktree": "G:/newcad/.worktrees/WP-I2-red (detached HEAD 60db96a; product code untouched, only the two baseline probe files copied into crates/aether-{mcp,kernel}/tests/zz_wp_i2_baseline_probe.rs and deleted from the task branch afterwards)",
+  "baseline_note": "master advanced to aaf2bcf (WP-K7 surface primitives) while WP-I2 was in flight; the WP-K7 delta changes only crates/aether-kernel/src/exact_brep.rs (+ surface variants), crates/aether-lang/src/evaluator.rs and its test file, i.e. none of the tolerance/PMI/drawing paths this WP touches, so the 60db96a baseline remains representative of master for M09/R56. The final WP-I2 tree is master aaf2bcf + this branch (merge commit 2ac9913).",
+  "task_branch": "task/WP-I2",
+  "worktree": "G:/newcad/.worktrees/WP-I2",
+  "merge_commits": [
+    "2ac9913 Merge branch 'master' into task/WP-I2 (master aaf2bcf = WP-K7 surface primitives; no conflicts)"
+  ],
+  "environment": {
+    "cwd": "G:/newcad/.worktrees/WP-I2",
+    "cargo_target_dir": "G:/newcad/target/wt/WP-I2",
+    "cargo_target_dir_baseline": "G:/newcad/target/wt/WP-I2-red",
+    "cargo_jobs": 1,
+    "rust_test_threads": 1
+  },
+  "defect": {
+    "id": "M09 (high) + R56 (must)",
+    "summary": "The DSL parsed `@param ... +-0.02mm` into two Option<f64> metadata fields that nothing consumed, and `@datum`/`@geometric_tolerance` tags were parsed into ModuleAst::pmi_tags that nothing read. Consequently (a) the DFM audit returned the identical verdict for a ±0.001 mm band and for a nominal-only model, (b) there was no worst-case clearance/tolerance stack-up at all, (c) the WP-D4 drawing printed bare nominal dimension text with no tolerance band, (d) the inspection plan did not exist, and (e) the AP242 STEP export of a tolerance/GD&T model carried 0 DIMENSIONAL_SIZE / GEOMETRIC_TOLERANCE / DATUM entities even though the shape/PMI writer existed (pmi_annotations was empty on every generation path).",
+    "root_cause": "crates/aether-lang/src/parser.rs stored the ± literal as tolerance_upper/lower metadata and ignored the literal's unit; no model-level tolerance type existed; crates/aether-assembly/src/dfm.rs had no tolerance input; crates/aether-kernel/src/hlr_drafting.rs DimensionSeed had no tolerance field; crates/aether-kernel/src/step_io.rs could write PMI only for a hand-built ExactManifoldSolidBRep with pre-filled pmi_annotations, and nothing mapped the parsed @param tolerance / pmi_tags into it."
+  },
+  "proven_red": [
+    {
+      "case": "tolerance_participates_in_dfm",
+      "kind": "runtime-red (baseline probe drives the shipped /api/mcp tool dispatcher on master)",
+      "test_file": "crates/aether-mcp/tests/wp_i2_tolerance_pmi.rs",
+      "baseline_probe_file": "docs/evidence/waves/WP-I2/baseline_probe_mcp.rs",
+      "command": "cargo test -j 1 -p aether-mcp --test zz_wp_i2_baseline_probe baseline_tolerance_participates_in_dfm -- --nocapture --test-threads=1",
+      "baseline_worktree": "G:/newcad/.worktrees/WP-I2-red @ 60db96a",
+      "exit_code": 101,
+      "baseline_summary": "BASELINE tolerance_participates_in_dfm: the DFM payload carries no tolerance findings (0); its keys are [content, feature_name, process, snapshot_step, source, status, supported, tool, violation_count, violations]. Master parses `+-0.001mm` into ParamDecl::tolerance_upper/lower and no consumer ever reads it, so the DFM verdict equals the nominal-only model's. `test result: FAILED. 0 passed; 2 failed`.",
+      "raw_log": "docs/evidence/waves/WP-I2/proven_red_baseline_mcp_60db96a.log",
+      "before": {
+        "tolerance_findings": 0,
+        "dfm_payload_has_tolerance_fields": false,
+        "narrow_vs_wide_band_verdict": "identical to a nominal-only model"
+      },
+      "after": {
+        "status": "PASSED",
+        "narrow_band_0.001": "1 finding DFM-TOL-002 (ERROR): Parameter 'bore_d' carries ±0.001 mm (band 0.0020 mm): needs grinding / EDM / honing and 100 % inspection",
+        "wide_band_0.2": "0 tolerance findings",
+        "nominal_only": "0 tolerance findings, tolerance_count 0",
+        "plain_box_with_one_narrow_band": "violation_count = 1 (exactly the tolerance finding; Gate-S draft C-AUDIT-M09-dfm-tol-fast fixture)",
+        "worst_case_clearance": "0.01 mm nominal with hole ±0.02 / shaft ±0.015 => min -0.025 mm, max +0.045 mm, interference_possible = true"
+      }
+    },
+    {
+      "case": "step_pmi_entities_count",
+      "kind": "runtime-red (baseline probe: shipped manufacturing-bundle export on master; the AP242 file carries 0 PMI entities)",
+      "test_file": "crates/aether-mcp/tests/wp_i2_tolerance_pmi.rs",
+      "baseline_probe_file": "docs/evidence/waves/WP-I2/baseline_probe_mcp.rs",
+      "command": "cargo test -j 1 -p aether-mcp --test zz_wp_i2_baseline_probe baseline_step_pmi_entities_count -- --nocapture --test-threads=1",
+      "baseline_worktree": "G:/newcad/.worktrees/WP-I2-red @ 60db96a",
+      "exit_code": 101,
+      "baseline_summary": "BASELINE step_pmi_entities_count: STEP bytes=15723, PMI entity-name occurrences=0. The exported file declares AP242 but carries no DIMENSIONAL_SIZE_WITH_PATH / GEOMETRIC_TOLERANCE / DATUM_FEATURE entity even though the model declares `param bore_d = 24.0mm +-0.021mm`, `@datum(letter = \"A\")` and `@geometric_tolerance(kind = \"FLATNESS\", zone = 0.05mm, datum = \"A\")`. `test result: FAILED. 0 passed; 2 failed`.",
+      "raw_log": "docs/evidence/waves/WP-I2/proven_red_baseline_mcp_60db96a.log",
+      "before": {
+        "ap242_file_bytes": 15723,
+        "pmi_entities": 0,
+        "tolerance_in_step": false
+      },
+      "after": {
+        "status": "PASSED",
+        "ap242_schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF",
+        "pmi_entities": 3,
+        "entities": ["datum:A", "geometric_tolerance:FLATNESS", "dimensional_size:bore_d"],
+        "read_back": "StepPart21Parser parses the 3 entities back: bore_d nominal 24.0, upper +0.021, lower -0.021 mm",
+        "nominal_only_model": "0 PMI entities (no fabricated annotation)",
+        "non_ap242_payload": "attach_ap242_pmi refuses an AP214 payload instead of writing unsupported entities"
+      }
+    },
+    {
+      "case": "drawing_dimension_carries_tolerance",
+      "kind": "capability-absence red (baseline probe uses only master public API: AnalyticalHlrEngine::export_drawing_dxf + DimensionSeed::parameter; master's DimensionSeed has no tolerance field and the drawing text has no band)",
+      "test_file": "crates/aether-kernel/tests/wp_i2_tolerance_pmi.rs",
+      "baseline_probe_file": "docs/evidence/waves/WP-I2/baseline_probe_kernel.rs",
+      "command": "cargo test -j 1 -p aether-kernel --test zz_wp_i2_baseline_probe baseline_drawing_dimension_carries_tolerance -- --nocapture",
+      "baseline_worktree": "G:/newcad/.worktrees/WP-I2-red @ 60db96a",
+      "exit_code": 101,
+      "baseline_summary": "BASELINE drawing_dimension_carries_tolerance: DXF bytes=11853, tolerance band markers=0. Master's DimensionSeed carries label/value_mm/source only, so the dimension text can only be a bare nominal (e.g. `100`); a ±0.02 model parameter cannot reach the drawing. `test result: FAILED. 0 passed; 1 failed`.",
+      "raw_log": "docs/evidence/waves/WP-I2/proven_red_baseline_kernel_60db96a.log",
+      "before": {
+        "dxf_bytes": 11853,
+        "dxf_tolerance_band_markers": 0,
+        "dimension_seed_tolerance_channel": "does not exist"
+      },
+      "after": {
+        "status": "PASSED",
+        "dxf_symmetric_band": "dimension text `90 %%p0.02` (DXF R2000 plus/minus control code) for a ±0.02 mm parameter",
+        "dxf_unilateral_band": "dimension text `40 +0.05/0` for a +0.05/0 band",
+        "svg_band": "dimension text `90 ±0.02`",
+        "nominal_only_dimension": "bare `120`, no band glyph",
+        "report": "DimensionMatchReport.dimensions[i].tolerance = ±0.02 (same snapshot as the STEP PMI / inspection plan)"
+      }
+    }
+  ],
+  "after_measurements": {
+    "product_surface": {
+      "command": "cargo test -j 1 -p aether-lang -p aether-mcp -p aether-kernel",
+      "wp_tests": {
+        "aether-lang::tolerance (lib)": 13,
+        "aether-assembly::tolerance (lib)": 6,
+        "aether-assembly/tests/wp_i2_tolerance.rs": 4,
+        "aether-kernel/tests/wp_i2_tolerance_pmi.rs": 5,
+        "aether-mcp/tests/wp_i2_tolerance_pmi.rs": 6
+      }
+    },
+    "inspection_plan": "parameter / nominal / upper / lower / method per tolerated @param; ±0.001 band => CMM / air gauge 100% inspection (cost class high), ±0.2 band => steel rule (general)",
+    "note": "the measured values above are reproduced by the committed acceptance tests (logs under docs/evidence/waves/WP-I2/acceptance_*.txt)"
+  },
+  "green_runs": [
+    {
+      "command": "cargo test -j 1 -p aether-lang -p aether-mcp -p aether-kernel",
+      "exit_code": 0,
+      "summary": "merged tree (master aaf2bcf + WP-I2): 52 test binaries / 261 passed / 0 failed; includes the WP-I2 acceptance tests tolerance_participates_in_dfm, step_pmi_entities_count, drawing_dimension_carries_tolerance",
+      "raw_log": "docs/evidence/waves/WP-I2/acceptance_required_suite_merged.txt"
+    },
+    {
+      "command": "cargo test -j 1 -p aether-assembly -p aether-app",
+      "exit_code": 0,
+      "summary": "merged tree: 29 test binaries / 210 passed / 0 failed (no regression in the consumers of the changed DFM/PMI/drawing paths)",
+      "raw_log": "docs/evidence/waves/WP-I2/acceptance_app_asm_suite_merged.txt"
+    },
+    {
+      "command": "aether-app --serve 18977 (shipped HTTP + /api/mcp entry points, real bytes)",
+      "exit_code": 0,
+      "summary": "AP242 STEP 15,909 B with DIMENSIONAL_SIZE_WITH_PATH=1 / GEOMETRIC_TOLERANCE=1 / DATUM_FEATURE=1 for the tolerance+GD&T model; DFM violation_count=1 with DFM-TOL-002 for ±0.001; bundle.drawing_dxf 11,870 B containing `100 %%p0.02`; invalid tolerance -> HTTP 422 with explicit reason (inf / upper<lower / unit mismatch); nominal-only model -> 0 PMI",
+      "raw_log": "docs/evidence/waves/WP-I2/product_surface_probe.txt",
+      "artifacts": [
+        "docs/evidence/waves/WP-I2/product_pmi_export.stp",
+        "docs/evidence/waves/WP-I2/product_dfm_payload.json",
+        "docs/evidence/waves/WP-I2/product_drawing.dxf",
+        "docs/evidence/waves/WP-I2/product_bundle_summary.json"
+      ]
+    },
+    {
+      "command": "cargo fmt --all -- --check ; cargo clippy -j 1 -p aether-lang -p aether-assembly -p aether-mcp -p aether-kernel --all-targets -- -D warnings",
+      "exit_code": 0,
+      "summary": "format clean; clippy clean with -D warnings",
+      "raw_log": "docs/evidence/waves/WP-I2/clippy.txt"
+    }
+  ],
+  "notes": [
+    "Proven-red discipline: the two MCP probes use only master APIs (dispatch_mcp_tool / /api/mcp surface) and measure the missing capability; the drawing probe uses only master's export_drawing_dxf + DimensionSeed::parameter and measures that no tolerance band can be written (the fprintf/size analogue of WP-D4's baseline probes).",
+    "No existing test was deleted, skipped or relaxed: `git diff 60db96a..HEAD -- crates | grep '^-' | grep -c '#[test]\\|#\\[ignore\\]'` = 0.",
+    "No contract file was touched: crates/aether-contracts/** and docs/evidence/T15.0b_contract.md are byte-identical to master.",
+    "No tools/gate_s/** file was touched; the Gate-S cases are a draft (docs/evidence/waves/WP-I2/gate_s_case_draft.json) plus docs/evidence/gate_s/case_change_records/WP-I2.json."
+  ]
+}

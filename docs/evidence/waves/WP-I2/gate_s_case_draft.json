@@ -1,0 +1,122 @@
+{
+  "wp": "WP-I2",
+  "register_entries": [
+    "M09",
+    "R56"
+  ],
+  "generated_by": "wp-i2 (task/WP-I2)",
+  "date": "2026-12-06",
+  "baseline_commit": "60db96a",
+  "statement": "Draft only: tools/gate_s/** is NOT modified by WP-I2 (task red line). The Lead/gate owner can apply these cases and the accompanying case_change_records/WP-I2.json.",
+  "assertion_types_used": [
+    "step_contains",
+    "violation_count"
+  ],
+  "case_changes": [
+    {
+      "action": "modify",
+      "id": "C-AUDIT-M09-pmi-fast",
+      "old": {
+        "id": "C-AUDIT-M09-pmi-fast",
+        "corpus": "C",
+        "class": "M",
+        "build": "analytic",
+        "mode": "fast",
+        "kind": "sequence",
+        "steps": [
+          {
+            "op": "evaluate",
+            "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);"
+          },
+          {
+            "op": "export",
+            "kind": "stp"
+          }
+        ],
+        "expect": {
+          "step_contains": {
+            "entity": "GEOMETRIC_TOLERANCE",
+            "min": 1
+          }
+        },
+        "register_ids": [
+          "M09"
+        ],
+        "title": "audit: STEP tolerance/PMI entities",
+        "oracle": "register M09: @param tolerance metadata never reaches STEP; a plain box STEP has 0 GEOMETRIC_TOLERANCE/DIMENSIONAL_SIZE entities"
+      },
+      "new": {
+        "id": "C-AUDIT-M09-pmi-fast",
+        "corpus": "C",
+        "class": "M",
+        "build": "analytic",
+        "mode": "fast",
+        "kind": "sequence",
+        "steps": [
+          {
+            "op": "evaluate",
+            "source": "@param(group = \"Bore\", min = 20mm, max = 30mm)\nparam bore_d: mm = 24.0mm +-0.021mm;\n@datum(letter = \"A\");\n@geometric_tolerance(kind = \"FLATNESS\", zone = 0.05mm, datum = \"A\");\nlet b = box(dx = 100mm, dy = 80mm, dz = 50mm);"
+          },
+          {
+            "op": "export",
+            "kind": "stp"
+          }
+        ],
+        "expect": {
+          "step_contains": [
+            "DIMENSIONAL_SIZE_WITH_PATH('bore_d'",
+            "GEOMETRIC_TOLERANCE('FLATNESS'",
+            "DATUM_FEATURE('A'"
+          ]
+        },
+        "register_ids": [
+          "M09",
+          "R56"
+        ],
+        "title": "audit: STEP tolerance/PMI entities from a tolerance/GD&T model",
+        "oracle": "M09/R56: the ±0.021 mm @param tolerance and the @datum/@geometric_tolerance declarations must reach the AP242 STEP as a parameter-named DIMENSIONAL_SIZE_WITH_PATH, a GEOMETRIC_TOLERANCE and a DATUM_FEATURE entity; a nominal-only model correctly carries none (assertion is on a tolerance-bearing model, not on a plain box)."
+      },
+      "reason": "Task WP-I2 action 3 / action 1: the requirement is '无公差的参数默认无 PMI'. The frozen case evaluates a plain box with no tolerance and no GD&T tag, so a correct implementation MUST still export 0 PMI entities for it; the old case could only be satisfied by fabricating PMI on an untoleranced model. The model is therefore changed to a tolerance/GD&T model (the capability's actual input), and the oracle is strengthened from a bare entity-count to three parameter-named entity substrings (the entity must correspond to the declared parameter/tag, not merely exist).",
+      "assertion_change": "step_contains spec `{entity: GEOMETRIC_TOLERANCE, min: 1}` -> list of three exact substrings naming the parameter (`'bore_d'`), the GD&T kind (`'FLATNESS'`) and the datum (`'A'`). Stricter, no tolerance relaxed.",
+      "baseline_verdict_on_master": "LIE (the tolerance/GD&T model exports an AP242 file with 0 PMI entities; verified by the WP-I2 baseline probe in docs/evidence/waves/WP-I2)"
+    }
+  ],
+  "new_cases": [
+    {
+      "case": {
+        "id": "C-AUDIT-M09-dfm-tol-fast",
+        "corpus": "C",
+        "class": "M",
+        "build": "analytic",
+        "mode": "fast",
+        "kind": "sequence",
+        "steps": [
+          {
+            "op": "evaluate",
+            "source": "@param(group = \"Bore\", min = 1mm, max = 30mm)\nparam bore_d: mm = 10.0mm +-0.001mm;\nlet b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm);"
+          },
+          {
+            "op": "mcp",
+            "name": "aether_check_dfm_manufacturability",
+            "arguments": {
+              "process": "Cnc3Axis"
+            }
+          }
+        ],
+        "expect": {
+          "violation_count": 1
+        },
+        "register_ids": [
+          "M09",
+          "R56"
+        ],
+        "title": "audit: ± tolerance participates in DFM",
+        "oracle": "M09/R56: a ±0.001 mm band (0.002 mm total) is below the documented normal 3-axis CNC capability (error threshold 0.02 mm band), so the DFM verdict must carry exactly the tolerance finding DFM-TOL-002; the plain box contributes no geometric DFM finding. On master the tolerance is pure metadata and violation_count is 0."
+      },
+      "reason": "The DFM half of M09/R56 has no Gate-S case: the tolerance must participate in the manufacturability verdict, which is exactly the register's 'only metadata' complaint. A plain box keeps the fixture free of geometric DFM findings so the count isolates the tolerance finding.",
+      "baseline_verdict_on_master": "LIE (violation_count = 0; the ±0.001 mm band is parsed and then never read by DFM)"
+    }
+  ],
+  "tolerance_change": "none",
+  "coverage_note": "M09 stays covered by C-AUDIT-M09-pmi-fast (modified) and gains C-AUDIT-M09-dfm-tol-fast; R56 has the same two cases."
+}

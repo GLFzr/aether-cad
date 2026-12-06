@@ -1487,7 +1487,10 @@ impl DimensionTolerance {
             if rounded.abs() < 1e-12 {
                 "0".to_string()
             } else {
-                format!("{rounded:.3}").trim_end_matches('0').trim_end_matches('.').to_string()
+                format!("{rounded:.3}")
+                    .trim_end_matches('0')
+                    .trim_end_matches('.')
+                    .to_string()
             }
         };
         if self.is_symmetric() {
@@ -1555,11 +1558,7 @@ impl DimensionSeed {
     }
 
     /// A dimension whose model parameter carries a tolerance band (WP-I2).
-    pub fn parameter_with_tolerance(
-        label: impl Into<String>,
-        value_mm: f64,
-        tolerance: DimensionTolerance,
-    ) -> Self {
+    pub fn parameter_with_tolerance(label: impl Into<String>, value_mm: f64, tolerance: DimensionTolerance) -> Self {
         Self {
             label: label.into(),
             value_mm,

@@ -12,9 +12,7 @@
 use aether_contracts::GeometryKernelTrait;
 use aether_kernel::brep::BRepSolid;
 use aether_kernel::exact_brep::StepPmiAnnotation;
-use aether_kernel::hlr_drafting::{
-    AnalyticalHlrEngine, DimensionSeed, DimensionTolerance, DrawingSpec,
-};
+use aether_kernel::hlr_drafting::{AnalyticalHlrEngine, DimensionSeed, DimensionTolerance, DrawingSpec};
 use aether_kernel::step_io::{attach_ap242_pmi, census_step_pmi};
 use aether_kernel::step_parser::StepPart21Parser;
 use aether_kernel::tessellator::HybridGeometryKernel;
@@ -75,7 +73,10 @@ fn step_pmi_entities_count() {
     assert_eq!(census.datum_features, 1, "DATUM_FEATURE count");
     assert_eq!(census.geometric_tolerances, 1, "GEOMETRIC_TOLERANCE count");
     assert_eq!(census.dimensional_sizes, 1, "DIMENSIONAL_SIZE_WITH_PATH count");
-    assert_eq!(census.total, 3, "PMI entity count must be >= 1 and exact for this fixture");
+    assert_eq!(
+        census.total, 3,
+        "PMI entity count must be >= 1 and exact for this fixture"
+    );
     assert!(
         annotated.contains("DIMENSIONAL_SIZE_WITH_PATH('bore_d'"),
         "the PMI entity must name the model parameter it came from"
@@ -91,7 +92,11 @@ fn step_pmi_entities_count() {
 
     // The values must be readable back: count-only would not prove the tolerance data survived.
     let reparsed = StepPart21Parser::parse_stp_to_solid(&annotated).expect("the annotated AP242 payload must parse");
-    assert_eq!(reparsed.pmi_annotations.len(), 3, "all three entities must be parsed back");
+    assert_eq!(
+        reparsed.pmi_annotations.len(),
+        3,
+        "all three entities must be parsed back"
+    );
     let size = reparsed
         .pmi_annotations
         .iter()
@@ -111,7 +116,11 @@ fn step_pmi_entities_count() {
     assert!((size.2 + 0.021).abs() < 1e-9, "lower deviation round-trip: {}", size.2);
 
     // The geometry is untouched by the annotation: the re-parsed exact body is still the box.
-    assert_eq!(reparsed.faces.len(), 6, "the PMI entities must not disturb the 6-face box geometry");
+    assert_eq!(
+        reparsed.faces.len(),
+        6,
+        "the PMI entities must not disturb the 6-face box geometry"
+    );
 }
 
 /// A non-AP242 payload cannot carry PMI: refusing is the honest answer (the entity names would
@@ -122,8 +131,8 @@ fn pmi_is_refused_on_a_non_ap242_payload() {
     let handle = kernel.create_box(120.0, 90.0, 40.0, "plate").expect("box");
     let solid = kernel.get_solid(handle).expect("stored solid").solid.clone();
     let mut writer = aether_kernel::step_io::StepPart21Writer::new(false);
-    let ap214 = String::from_utf8(writer.compile_brep_solid_to_stp_string(&solid).into_bytes())
-        .expect("STEP text is UTF-8");
+    let ap214 =
+        String::from_utf8(writer.compile_brep_solid_to_stp_string(&solid).into_bytes()).expect("STEP text is UTF-8");
     let error = attach_ap242_pmi(&ap214, &pmi_annotations()).expect_err("AP214 must be refused");
     assert!(error.contains("AP242"), "unexpected error: {error}");
 }
@@ -151,7 +160,11 @@ fn drawing_dimension_carries_tolerance() {
 
     // Every seed was anchored to a measured 3D quantity (otherwise there would be nothing to
     // inspect below; the matcher reports residual so this is checkable).
-    assert_eq!(export.dimension_report.dimensions.len(), 3, "all three dimensions must be drawn");
+    assert_eq!(
+        export.dimension_report.dimensions.len(),
+        3,
+        "all three dimensions must be drawn"
+    );
     assert!(export.dimension_report.unmatched_seeds.is_empty());
 
     // Symmetric ±0.02 on the 90 mm width: the DXF text carries `%%p0.02` (the DXF R2000 plus/minus
@@ -204,7 +217,10 @@ fn drawing_without_tolerance_has_no_band_text() {
         DimensionSeed::parameter("T", 40.0),
     ];
     let export = AnalyticalHlrEngine::export_drawing_dxf(&solid, &seeds, &DrawingSpec::default());
-    assert!(!export.text.contains("%%p"), "no plus/minus control code may be written");
+    assert!(
+        !export.text.contains("%%p"),
+        "no plus/minus control code may be written"
+    );
     assert!(!export.text.contains("±"), "no Unicode plus/minus may be written");
     assert!(export
         .dimension_report
@@ -216,7 +232,13 @@ fn drawing_without_tolerance_has_no_band_text() {
 /// Invalid band values are refused before anything is printed.
 #[test]
 fn invalid_dimension_tolerance_is_refused() {
-    assert!(DimensionTolerance::new(0.01, 0.02).is_err(), "upper < lower must be refused");
-    assert!(DimensionTolerance::new(f64::INFINITY, 0.0).is_err(), "non-finite must be refused");
+    assert!(
+        DimensionTolerance::new(0.01, 0.02).is_err(),
+        "upper < lower must be refused"
+    );
+    assert!(
+        DimensionTolerance::new(f64::INFINITY, 0.0).is_err(),
+        "non-finite must be refused"
+    );
     assert!(DimensionTolerance::new(f64::NAN, 0.0).is_err(), "NaN must be refused");
 }

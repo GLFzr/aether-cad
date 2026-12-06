@@ -25,9 +25,9 @@ use aether_kernel::hlr_drafting::{
 use aether_kernel::iges_io::Iges53Exporter;
 use aether_kernel::mesh_3mf_stl::{export_3mf_bytes, export_ascii_stl};
 use aether_kernel::sdf::{generate_lattice_infill_mesh, LatticeKind};
-use aether_kernel::step_io::{attach_ap242_pmi, census_step_pmi};
 #[cfg(not(feature = "occt"))]
 use aether_kernel::step_io::StepPart21Writer;
+use aether_kernel::step_io::{attach_ap242_pmi, census_step_pmi};
 #[cfg(not(feature = "occt"))]
 use aether_kernel::tessellator::HybridGeometryKernel;
 use aether_lang::ast::ModuleAst;
@@ -599,10 +599,7 @@ fn length_to_mm(value: f64, unit: PhysicalUnit) -> Option<f64> {
 /// band) plus planar-sketch distance constraints. This is the same source definition the HTTP
 /// drawing channel uses, extended with the WP-I2 tolerance snapshot so the delivered DXF states
 /// the band instead of only the nominal value.
-fn drawing_seeds_from_model(
-    ast: &ModuleAst,
-    tolerance_model: &ToleranceModel,
-) -> (Vec<DimensionSeed>, Vec<String>) {
+fn drawing_seeds_from_model(ast: &ModuleAst, tolerance_model: &ToleranceModel) -> (Vec<DimensionSeed>, Vec<String>) {
     let mut seeds = Vec::new();
     let mut skipped = Vec::new();
     for param in &ast.params {
@@ -610,10 +607,7 @@ fn drawing_seeds_from_model(
             Some(mm) if mm.is_finite() && mm > 0.0 => {
                 let seed = DimensionSeed::parameter(param.name.clone(), mm);
                 let seed = match tolerance_model.tolerance_of(&param.name) {
-                    Some(tolerance) => match (
-                        tolerance.upper_deviation_mm(),
-                        tolerance.lower_deviation_mm(),
-                    ) {
+                    Some(tolerance) => match (tolerance.upper_deviation_mm(), tolerance.lower_deviation_mm()) {
                         (Some(upper), Some(lower)) => match DimensionTolerance::new(upper, lower) {
                             Ok(band) => seed.with_tolerance(Some(band)),
                             Err(reason) => {
@@ -675,10 +669,7 @@ fn parse_worst_case_request(args: &Value, model: &ToleranceModel) -> Result<Valu
         return Ok(Value::Null);
     };
     let Some(nominal_mm) = request["nominal_mm"].as_f64() else {
-        return Err(
-            "worst_case_clearance.nominal_mm is required (the nominal clearance in millimetres)"
-                .to_string(),
-        );
+        return Err("worst_case_clearance.nominal_mm is required (the nominal clearance in millimetres)".to_string());
     };
     let Some(rows) = request["contributions"].as_array() else {
         return Err(
@@ -703,7 +694,8 @@ fn parse_worst_case_request(args: &Value, model: &ToleranceModel) -> Result<Valu
         });
     }
     let stack = worst_case_clearance(nominal_mm, model, &contributions)?;
-    serde_json::to_value(stack).map_err(|error| format!("the worst-case clearance result cannot be serialised: {error}"))
+    serde_json::to_value(stack)
+        .map_err(|error| format!("the worst-case clearance result cannot be serialised: {error}"))
 }
 
 /// Human-readable name of the kernel the workspace drives (used in tool prose only).
@@ -2520,7 +2512,13 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
             // optional worst-case clearance request is answered from the same snapshot.
             let tolerance_model = match tolerance_model_of_state(state) {
                 Ok(model) => model,
-                Err(reason) => return Ok(tool_unsupported(name, reason, "fix the tolerance declarations in the loaded source")),
+                Err(reason) => {
+                    return Ok(tool_unsupported(
+                        name,
+                        reason,
+                        "fix the tolerance declarations in the loaded source",
+                    ))
+                }
             };
             let violations = match DfmAuditor::audit_part_with_tolerances(
                 &snap,
@@ -2550,7 +2548,13 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 .collect();
             let worst_case = match parse_worst_case_request(args, &tolerance_model) {
                 Ok(value) => value,
-                Err(reason) => return Ok(tool_unsupported(name, reason, "check the worst_case_clearance arguments and the model's tolerances")),
+                Err(reason) => {
+                    return Ok(tool_unsupported(
+                        name,
+                        reason,
+                        "check the worst_case_clearance arguments and the model's tolerances",
+                    ))
+                }
             };
             Ok(tool_ok(
                 name,
@@ -3130,9 +3134,9 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                         aether_kernel::exact_brep::StepPmiAnnotation::GeometricTolerance { kind, .. } => {
                             format!("geometric_tolerance:{kind}")
                         }
-                        aether_kernel::exact_brep::StepPmiAnnotation::DimensionalSizeWithTolerance {
-                            name, ..
-                        } => format!("dimensional_size:{name}"),
+                        aether_kernel::exact_brep::StepPmiAnnotation::DimensionalSizeWithTolerance { name, .. } => {
+                            format!("dimensional_size:{name}")
+                        }
                     })
                     .collect();
                 Ok((

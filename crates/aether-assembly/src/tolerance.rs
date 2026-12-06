@@ -314,11 +314,19 @@ mod tests {
             "param hole_d: mm = 10.0mm +-0.02mm;\n\
              param shaft_d: mm = 9.9mm +-0.015mm;",
         );
-        let stack = worst_case_clearance(0.1, &model, &contributions(&[("hole_d", 1.0), ("shaft_d", -1.0)]))
-            .expect("stack-up");
+        let stack =
+            worst_case_clearance(0.1, &model, &contributions(&[("hole_d", 1.0), ("shaft_d", -1.0)])).expect("stack-up");
         assert!((stack.nominal_clearance_mm - 0.1).abs() < 1e-12);
-        assert!((stack.min_clearance_mm - 0.065).abs() < 1e-12, "min was {}", stack.min_clearance_mm);
-        assert!((stack.max_clearance_mm - 0.135).abs() < 1e-12, "max was {}", stack.max_clearance_mm);
+        assert!(
+            (stack.min_clearance_mm - 0.065).abs() < 1e-12,
+            "min was {}",
+            stack.min_clearance_mm
+        );
+        assert!(
+            (stack.max_clearance_mm - 0.135).abs() < 1e-12,
+            "max was {}",
+            stack.max_clearance_mm
+        );
         assert!((stack.worst_case_band_mm - 0.07).abs() < 1e-12);
         assert!(!stack.interference_possible);
     }
@@ -331,8 +339,16 @@ mod tests {
         );
         let stack = worst_case_clearance(0.01, &model, &contributions(&[("hole_d", 1.0), ("shaft_d", -1.0)]))
             .expect("stack-up");
-        assert!(stack.interference_possible, "min clearance should be negative: {}", stack.min_clearance_mm);
-        assert!((stack.min_clearance_mm + 0.025).abs() < 1e-12, "min was {}", stack.min_clearance_mm);
+        assert!(
+            stack.interference_possible,
+            "min clearance should be negative: {}",
+            stack.min_clearance_mm
+        );
+        assert!(
+            (stack.min_clearance_mm + 0.025).abs() < 1e-12,
+            "min was {}",
+            stack.min_clearance_mm
+        );
     }
 
     #[test]
@@ -340,7 +356,10 @@ mod tests {
         let model = model("param hole_d: mm = 10.0mm +-0.02mm;\nparam shaft_d = 9.9mm;");
         let error = worst_case_clearance(0.1, &model, &contributions(&[("hole_d", 1.0), ("shaft_d", -1.0)]))
             .expect_err("a dimension without a tolerance must not be assumed exact");
-        assert!(error.contains("not a toleranced parameter"), "unexpected error: {error}");
+        assert!(
+            error.contains("not a toleranced parameter"),
+            "unexpected error: {error}"
+        );
     }
 
     #[test]

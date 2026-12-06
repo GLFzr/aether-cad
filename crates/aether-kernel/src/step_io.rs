@@ -1354,15 +1354,20 @@ pub fn attach_ap242_pmi(stp: &str, annotations: &[StepPmiAnnotation]) -> Result<
     // Prefer the product-definition shape the PMI is attached to; fall back to the shape
     // representation / the solid when a writer does not emit one (all three are legal anchors for
     // the profile this function writes, which references the shape by entity id).
-    let anchor = ["PRODUCT_DEFINITION_SHAPE", "ADVANCED_BREP_SHAPE_REPRESENTATION", "SHAPE_REPRESENTATION", "MANIFOLD_SOLID_BREP"]
-        .iter()
-        .find_map(|entity| entity_id_of(data, entity))
-        .ok_or_else(|| {
-            "attach_ap242_pmi: the payload has no PRODUCT_DEFINITION_SHAPE, shape representation \
+    let anchor = [
+        "PRODUCT_DEFINITION_SHAPE",
+        "ADVANCED_BREP_SHAPE_REPRESENTATION",
+        "SHAPE_REPRESENTATION",
+        "MANIFOLD_SOLID_BREP",
+    ]
+    .iter()
+    .find_map(|entity| entity_id_of(data, entity))
+    .ok_or_else(|| {
+        "attach_ap242_pmi: the payload has no PRODUCT_DEFINITION_SHAPE, shape representation \
              or MANIFOLD_SOLID_BREP to reference from the PMI entities; refusing to write dangling \
              references"
-                .to_string()
-        })?;
+            .to_string()
+    })?;
     let len_unit = entity_id_of(data, "(LENGTH_UNIT");
     let mut entities: Vec<String> = Vec::new();
     for annotation in annotations {
@@ -1388,9 +1393,7 @@ pub fn attach_ap242_pmi(stp: &str, annotations: &[StepPmiAnnotation]) -> Result<
                     None => {
                         let unit = next_id;
                         next_id += 1;
-                        entities.push(
-                            "(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))".to_string(),
-                        );
+                        entities.push("(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))".to_string());
                         unit
                     }
                 };

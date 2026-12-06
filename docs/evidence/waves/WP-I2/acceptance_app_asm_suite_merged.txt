@@ -1,0 +1,385 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.58s
+     Running unittests src\lib.rs (G:/newcad/target/wt/WP-I2\debug\deps\aether_app-37176c68e37874d0.exe)
+
+running 25 tests
+test chassis::watertight_regression::non_watertight_part_is_reported_as_error_not_warning ... ok
+test chassis::watertight_regression::rear_upright_lh_boolean_chain_stays_watertight ... ok
+test pose_export::tests::exported_step_transform_carries_solved_pose_not_raw_placement ... ok
+test pose_export::tests::pose_euler_roundtrip_matches_step_writer_convention ... ok
+test pose_export::tests::pose_export_rejects_mismatched_instance_lists ... ok
+test server::tests::test_anchor_channel_delete_removes_one_and_404s_when_absent ... ok
+test server::tests::test_anchor_channel_duplicate_id_returns_409_and_never_overwrites ... ok
+test server::tests::test_anchor_channel_post_get_round_trip_feeds_the_mcp_tool ... ok
+test server::tests::test_anchor_channel_rejects_malformed_bodies_with_400_and_appends_nothing ... ok
+test server::tests::test_api_scan_rejects_requests_it_cannot_honour ... ok
+test server::tests::test_api_scan_returns_per_configuration_summaries ... ok
+test server::tests::test_evaluate_include_mesh_false_strips_mesh_payload_but_keeps_metadata ... ok
+test server::tests::test_fragmented_large_content_length_body_not_truncated ... ok
+test server::tests::test_invalid_json_returns_400_and_cors_restricts_origins ... ok
+test server::tests::test_snapshot_binary_endpoint_rejects_invalid_and_out_of_range_indices ... ok
+test sha256::tests::hex_is_64_lowercase_chars_and_length_sensitive ... ok
+test sha256::tests::matches_nist_test_vectors ... ok
+test sha256::tests::message_length_boundaries_are_handled ... ok
+test ui::tests::api_paths_are_never_swallowed_by_the_ui_handler ... ok
+test ui::tests::embedded_asset_fingerprints_match_the_compiled_bytes ... ok
+test ui::tests::head_returns_the_same_bytes_as_get_so_content_length_is_honest ... ok
+test ui::tests::index_aliases_serve_the_entry_document ... ok
+test ui::tests::integrity_check_rejects_a_same_length_corruption ... ok
+test ui::tests::query_string_does_not_break_asset_lookup ... ok
+test ui::tests::real_bundle_is_embedded_and_served_at_root ... ok
+
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.82s
+
+     Running unittests src\main.rs (G:/newcad/target/wt/WP-I2\debug\deps\aether_app-5aea73db03891bd1.exe)
+
+running 1 test
+test tests::non_watertight_build_fails_for_all_82_parts ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\capability_boundary_eval.rs (G:/newcad/target/wt/WP-I2\debug\deps\capability_boundary_eval-fa7f0f198e43a42f.exe)
+
+running 1 test
+test run_capability_and_boundary_evaluation ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.31s
+
+     Running tests\catia_volume_regression.rs (G:/newcad/target/wt/WP-I2\debug\deps\catia_volume_regression-ce6c762e4552adab.exe)
+
+running 2 tests
+test catia_volume_baseline_gate ... ok
+test fixture_totals_and_derived_gates_are_self_consistent ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\chassis_boundary_eval.rs (G:/newcad/target/wt/WP-I2\debug\deps\chassis_boundary_eval-4cf1f27028d93fdb.exe)
+
+running 1 test
+test run_chassis_and_suspension_boundary_evaluation ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 31.96s
+
+     Running tests\export_roundtrip_gate.rs (G:/newcad/target/wt/WP-I2\debug\deps\export_roundtrip_gate-ad0022bd5eb2c159.exe)
+
+running 3 tests
+test a_faceted_export_is_rejected_unless_whitelisted ... ok
+test every_feature_combination_roundtrips_within_1e_9 ... ok
+test the_gate_would_have_caught_the_un_shelled_export ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests\golden_cad_benchmarks.rs (G:/newcad/target/wt/WP-I2\debug\deps\golden_cad_benchmarks-ee063a4ff8eb16fc.exe)
+
+running 11 tests
+test gold_01_aerospace_hydraulic_servo_valve_pipeline ... ok
+test gold_02_class_a_gsd_g3_drone_wing_blending ... ok
+test gold_03_zero_tnp_extreme_topology_survival ... ok
+test gold_04_ai_spatial_mistake_and_self_healing_loop ... ok
+test gold_05_headless_4view_vlm_sheet ... ok
+test gold_06_bidirectional_ast_and_incremental_dag ... ok
+test gold_07_spatial_anchor_selector_synthesis ... ok
+test gold_08_step_dumb_solid_aag_decompile_and_recompile ... ok
+test gold_09_kinematics_clash_and_dfm_audit ... ok
+test gold_10_3d_git_volumetric_diff_and_zero_copy_binary_ipc ... ok
+test gold_11_live_http_ipc_and_exact_step_export ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s
+
+     Running tests\industrial_stp_export_verification.rs (G:/newcad/target/wt/WP-I2\debug\deps\industrial_stp_export_verification-743c2804e6cbdd5f.exe)
+
+running 2 tests
+test test_export_iso10303_step_ap242_with_exact_analytical_surfaces_and_pmi ... ok
+test test_export_sheetmetal_flat_pattern_laser_dxf_and_iges_128 ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\occt_capability_eval.rs (G:/newcad/target/wt/WP-I2\debug\deps\occt_capability_eval-c93b798fb5e6e9bc.exe)
+
+running 7 tests
+test a_concave_fillet_adds_material_instead_of_silently_doing_nothing ... ok
+test a_disjoint_union_is_reported_not_silently_truncated ... ok
+test a_multi_shell_body_keeps_the_documented_watertight_false_negative ... ok
+test a_shell_that_changes_nothing_is_an_error_not_a_success ... ok
+test occt_bodies_carry_world_origin_inertia ... ok
+test the_extracted_shell_is_what_the_step_file_contains ... ok
+test the_fillet_is_a_true_rolling_ball_arc_not_a_two_facet_prism ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests\occt_mcp_smoke.rs (G:/newcad/target/wt/WP-I2\debug\deps\occt_mcp_smoke-1fa764be1f4214ab.exe)
+
+running 2 tests
+test occt_mode_reports_analytic_only_export_channels_as_explicit_errors ... ok
+test occt_workspace_routes_snapshot_and_step_export_through_the_autokernel ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests\phase6_app_wiring_eval.rs (G:/newcad/target/wt/WP-I2\debug\deps\phase6_app_wiring_eval-c74e9dee9238c959.exe)
+
+running 8 tests
+test chassis_sill_hole_count_and_radius_drive_exact_geometry ... ok
+test chassis_spec_wheelbase_and_tracks_drive_wheel_end_placements ... ok
+test exported_step_transform_proves_solver_pose_not_placement_seed ... ok
+test fan_tip_clearance_sweep_is_positive_by_default_and_detects_oversized_blade ... ok
+test front_jounce_clearance_sweep_is_non_vacuous_with_negative_control ... ok
+test jounce_sweep_with_real_damper_body_obstacle_is_the_binding_clearance ... ok
+test porsche_spec_threads_wheelbase_track_and_ride_height ... ok
+test turbofan_spec_threads_fan_diameter_and_blade_count ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.73s
+
+     Running tests\spec_parameterization_eval.rs (G:/newcad/target/wt/WP-I2\debug\deps\spec_parameterization_eval-e81b9963e08cbbb0.exe)
+
+running 9 tests
+test chassis_sill_sweeps_stay_watertight_with_monotone_volume ... ok
+test chassis_spec_validation_rejects_invalid_and_accepts_boundary_values ... ok
+test chassis_tower_and_crash_box_sweeps_stay_watertight_with_monotone_volume ... ok
+test default_specs_derive_historical_constants_exactly ... ok
+test default_specs_reproduce_the_recorded_baseline_assemblies ... ok
+test porsche_spec_validation_rejects_invalid_and_accepts_boundary_values ... ok
+test porsche_wheel_end_sweeps_stay_watertight_with_monotone_volume ... ok
+test turbofan_module_sweeps_stay_watertight_with_monotone_volume ... ok
+test turbofan_spec_validation_rejects_invalid_and_accepts_boundary_values ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 49.37s
+
+     Running tests\wp_d1_mass_properties.rs (G:/newcad/target/wt/WP-I2\debug\deps\wp_d1_mass_properties-6555d8b449b44b64.exe)
+
+running 6 tests
+test analytic_backend_inertia_is_none_with_reason ... ok
+test box_100x80x50_density7850_mass_3p14kg ... ok
+test default_material_density_is_disclosed_as_an_assumption ... ok
+test density_argument_and_null_reset_are_honoured ... ok
+test occt::inertia_world_origin_consistent ... ok
+test occt::occt_workspace_still_reports_analytic_inertia_as_unavailable ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests\wp_d4_drawing_export.rs (G:/newcad/target/wt/WP-I2\debug\deps\wp_d4_drawing_export-0655814c448cacb3.exe)
+
+running 4 tests
+test drawing_channel_refuses_without_a_dimension_source ... ok
+test drawing_dimension_source_includes_sketch_constraints ... ok
+test drawing_dims_match_3d_1e6_via_http ... ok
+test dxf_has_dimension_and_text_via_http ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests\wp_d5_step_import.rs (G:/newcad/target/wt/WP-I2\debug\deps\wp_d5_step_import-e18c3d7b755227b0.exe)
+
+running 5 tests
+test import_own_step_roundtrip_1e6 ... ok
+test import_payload_forms_and_argument_errors_are_explicit ... ok
+test nist_ap203_import_reports_ap203_schema ... ok
+test nist_benchmark_volume_within_tol ... ok
+test unreadable_import_is_explicit ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 28.30s
+
+     Running tests\wp_i5_offline_ui.rs (G:/newcad/target/wt/WP-I2\debug\deps\wp_i5_offline_ui-09bea03acc09cb4e.exe)
+
+running 8 tests
+test asset_integrity_check_goes_red_on_a_corrupted_byte ... ok
+test committed_dist_assets_match_the_build_time_fingerprints ... ok
+test committed_prebuilt_integrity_manifest_binds_the_embedded_bundle ... ok
+test integrity_manifest_check_goes_red_on_tampered_entries ... ok
+test packaged_app_runs_offline ... ok
+test packaged_ui_has_no_external_cdn_dependency ... ok
+test ui_handler_stays_out_of_the_api_namespace ... ok
+test ui_is_served_from_embedded_bytes_only ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s
+
+     Running tests\wp_k5_baseline_ledger.rs (G:/newcad/target/wt/WP-I2\debug\deps\wp_k5_baseline_ledger-3dde35bd6c0bb7f7.exe)
+
+running 1 test
+test baseline_changes_ledger_complete ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_k5_default_occt.rs (G:/newcad/target/wt/WP-I2\debug\deps\wp_k5_default_occt-6fff94798990c38a.exe)
+
+running 3 tests
+test default_build_manifold_step_for_fillet ... ok
+test occt_owned_handle_channel_refusal_is_explicit ... ok
+test six_channels_available_in_occt_mode ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests\wp_s1_status_honesty.rs (G:/newcad/target/wt/WP-I2\debug\deps\wp_s1_status_honesty-190f987d4479c00b.exe)
+
+running 3 tests
+test evaluate_failure_is_not_200 ... ok
+test export_igs_empty_payload_is_error ... ok
+test stale_snapshot_not_exportable ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests\wp_s7_degenerate_rejection.rs (G:/newcad/target/wt/WP-I2\debug\deps\wp_s7_degenerate_rejection-0e247cd467fed04f.exe)
+
+running 3 tests
+test degenerate_and_negative_geometry_is_rejected ... ok
+test empty_solid_never_exports ... ok
+test zero_gap_intersect_exports_nothing ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running unittests src\lib.rs (G:/newcad/target/wt/WP-I2\debug\deps\aether_assembly-3fd5ee124f0244de.exe)
+
+running 60 tests
+test assembly::tests::default_density_is_labelled_as_an_assumption ... ok
+test assembly::tests::explicit_density_wins_over_the_material_label ... ok
+test assembly::tests::material_table_resolves_case_and_separators ... ok
+test constraint_solver::tests::left_null_residual_separates_redundant_from_conflicting_rows ... ok
+test constraint_solver::tests::null_space_helpers_have_expected_dimensions_and_contents ... ok
+test constraint_solver::tests::rank_detects_duplicate_rows ... ok
+test constraint_solver::tests::solver_converges_to_target_and_reports_zero_iterations_when_already_satisfied ... ok
+test constraint_solver::tests::solver_never_reports_convergence_for_an_unsatisfiable_target ... ok
+test dfm::tests::groove_tool_body_is_refused_instead_of_audited_as_a_part ... ok
+test dfm::tests::test_deep_narrow_bore_along_x_axis_is_flagged ... ok
+test dfm::tests::test_short_large_bore_along_x_axis_passes ... ok
+test dfm::tests::test_thick_wall_bore_passes ... ok
+test dfm::tests::test_thin_wall_between_bore_and_outer_face_is_flagged ... ok
+test dof_solver::tests::analytic_jacobian_matches_central_differences_for_every_mate_kind ... ok
+test dof_solver::tests::analytic_jacobian_matches_oracle_near_the_converged_configuration ... ok
+test dof_solver::tests::grounded_parts_have_no_variables_and_are_not_moved ... ok
+test fea_lite::tests::test_dfm_and_voxel_fea_cantilever ... ok
+test fea_lite::tests::test_voxel_grid_dims_scale_with_part_length ... ok
+test fea_lite::tests::test_voxel_hollow_geometry_reduces_occupied_count ... ok
+test fea_lite::tests::test_voxel_static_responds_to_hollow_geometry ... ok
+test fea_lite::tests::test_voxel_static_stress_scales_with_beam_length ... ok
+test interference::tests::bvh_unsigned_distance_matches_brute_force ... ok
+test interference::tests::containment_is_reported_with_the_exact_inner_volume ... ok
+test interference::tests::interference_volume_is_exact_when_the_aabb_intersection_is_inside_both ... ok
+test interference::tests::mesh_volume_of_a_unit_cube_is_one ... ok
+test interference::tests::meshes_interfere_distinguishes_contact_from_interpenetration ... ok
+test interference::tests::point_tri_distance_matches_analytic ... ok
+test interference::tests::tri_tri_intersect_detects_coplanar_overlap ... ok
+test interference::tests::tri_tri_intersect_detects_shared_boundary_segment ... ok
+test interference::tests::tri_tri_intersect_detects_transversal_crossing ... ok
+test interference::tests::tri_tri_intersect_rejects_parallel_separated ... ok
+test kinematics::tests::test_crank_slider_kinematics_and_clash ... ok
+test kinematics::tests::test_obstacle_outside_swept_path_yields_positive_clearance ... ok
+test kinematics::tests::test_prismatic_joint_axis_directs_swept_aabb ... ok
+test kinematics::tests::test_slider_world_origin_is_used_for_clash_sweep ... ok
+test mates::tests::test_angle_between_planes_mate_reaches_target ... ok
+test mates::tests::test_assembly_mates_concentric_plane_clash_and_bom ... ok
+test mates::tests::test_coincident_planes_mate_flips_and_flushes ... ok
+test mates::tests::test_containment_without_piercing_is_detected_as_clash ... ok
+test mates::tests::test_coplanar_face_overlap_of_touching_boxes_is_detected ... ok
+test mates::tests::test_distance_points_mate_hits_target_separation ... ok
+test mates::tests::test_genuine_piercing_boxes_are_reported ... ok
+test mates::tests::test_grounded_part_never_moves_and_free_part_takes_full_correction ... ok
+test mates::tests::test_narrow_phase_mesh_clash_vs_nested_aabb ... ok
+test mates::tests::test_over_constrained_assembly_is_flagged ... ok
+test mates::tests::test_two_free_parts_split_correction_and_solve_deterministically ... ok
+test mates::tests::test_zero_iterations_is_never_converged ... ok
+test mechanism::tests::analytic_jacobian_matches_central_differences ... ok
+test mechanism::tests::planar_dof_of_a_four_bar_is_one_before_and_zero_after_the_driver ... ok
+test mechanism::tests::unreachable_driver_angle_fails_instead_of_returning_a_pose ... ok
+test routing_piping::tests::test_tube_ybc_table_and_dfm_guard ... ok
+test sheetmetal_3d::tests::test_sheetmetal_3d_bend_unfold_and_dxf ... ok
+test sheetmetal_dxf::tests::test_sheetmetal_unfold_and_dxf ... ok
+test tolerance::tests::inspection_plan_is_empty_for_a_nominal_only_model ... ok
+test tolerance::tests::inspection_plan_rows_carry_method_for_each_band_width ... ok
+test tolerance::tests::worst_case_clearance_detects_possible_interference ... ok
+test tolerance::tests::worst_case_clearance_refuses_a_bad_sign ... ok
+test tolerance::tests::worst_case_clearance_refuses_a_nominal_only_dimension ... ok
+test tolerance::tests::worst_case_clearance_uses_the_worst_limit_combination ... ok
+test tree::tests::transform_composition_matches_manual_math ... ok
+
+test result: ok. 60 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests\wp_d2_assembly.rs (G:/newcad/target/wt/WP-I2\debug\deps\wp_d2_assembly-7002b4fb34df7814.exe)
+
+running 13 tests
+test assembly_dsl_supports_four_mate_types ... ok
+test assembly_step_carries_assembly_name ... ok
+test assembly_step_has_one_solid_per_part ... ok
+test bom_quantity_groups_repeated_part_numbers ... ok
+test conflicting_duplicate_part_number_is_error ... ok
+test invalid_mate_is_rejected_explicitly ... ok
+test material_density_provenance_is_honest ... ok
+test part_declaration_validation ... ok
+test part_from_step_file_enters_bom_with_mass ... ok
+test part_source_errors_are_explicit ... ok
+test single_part_assembly_exports_one_solid ... ok
+test three_part_assembly_bom_has_masses ... ok
+test unsatisfied_mate_reports_reason ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests\wp_d3_interference.rs (G:/newcad/target/wt/WP-I2\debug\deps\wp_d3_interference-f6569190f983a029.exe)
+
+running 11 tests
+test aabb_only_fallback_is_labelled_not_silently_trusted ... ok
+test aabb_overlapping_but_clear_bodies_are_not_interference ... ok
+test contained_body_is_reported_with_exact_volume ... ok
+test contained_but_touching_is_reported_through_the_surface_branch ... ok
+test entity_distance_is_min_gap ... ok
+test gap_0p5mm_not_detected ... ok
+test interference_report_is_structured ... ok
+test min_distance_is_triangle_level_not_bbox_distance ... ok
+test parallel_plate_contact_is_not_interference ... ok
+test plate_overlap_1mm_detected ... ok
+test plate_overlap_50mm_detected ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests\wp_i2_tolerance.rs (G:/newcad/target/wt/WP-I2\debug\deps\wp_i2_tolerance-1b2ff44a856695c1.exe)
+
+running 4 tests
+test inspection_plan_lists_nominal_and_method_per_parameter ... ok
+test tolerance_dfm_severity_follows_the_capability_threshold ... ok
+test tolerance_participates_in_dfm_at_the_auditor ... ok
+test worst_case_clearance_catches_tolerance_interference ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_i3_dof_solver.rs (G:/newcad/target/wt/WP-I2\debug\deps\wp_i3_dof_solver-8b3adddda5bbf798.exe)
+
+running 10 tests
+test all_grounded_violated_mates_report_no_free_variables ... ok
+test angle_mate_at_singular_targets_is_reported_ambiguous ... ok
+test angle_mate_singular_start_is_named_not_generic_stall ... ok
+test coincident_planes_enforce_antiparallel_normals ... ok
+test dof_diagnosis_reports_degrees_of_freedom ... ok
+test dof_solver_converges_3parts ... ok
+test dof_solver_reports_nonconvergence_instead_of_fake_convergence ... ok
+test duplicate_mate_is_redundant_but_not_conflicted ... ok
+test parallel_axes_mate_allows_either_direction ... ok
+test relative_residual_cannot_mask_an_absolute_violation ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_i3_mechanism.rs (G:/newcad/target/wt/WP-I2\debug\deps\wp_i3_mechanism-6a1715abc36441af.exe)
+
+running 3 tests
+test mechanism_kinematics_crank_rocker ... ok
+test mechanism_kinematics_slider_crank_matches_closed_form ... ok
+test mechanism_reports_conflicting_drivers_as_failure ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_i3_tree.rs (G:/newcad/target/wt/WP-I2\debug\deps\wp_i3_tree-9fb949194aa9a77c.exe)
+
+running 4 tests
+test assembly_tree_from_build_assembly_lists_bom_identity ... ok
+test assembly_tree_hierarchy_composes_transforms ... ok
+test assembly_tree_nested_leaf_write_back_uses_parent_frame ... ok
+test assembly_tree_writes_back_solved_poses ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_app
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_assembly
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

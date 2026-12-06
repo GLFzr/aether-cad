@@ -40,12 +40,14 @@ fn tolerance_participates_in_dfm_at_the_auditor() {
 
     let wide = model("param bore_d: mm = 10.0mm +-0.2mm;");
     let findings = DfmAuditor::audit_tolerance_feasibility(&wide.parameters, ManufacturingProcess::Cnc3Axis);
-    assert!(findings.is_empty(), "a wide tolerance must not produce a DFM finding: {findings:?}");
+    assert!(
+        findings.is_empty(),
+        "a wide tolerance must not produce a DFM finding: {findings:?}"
+    );
 
     // A parameter with no tolerance is "no requirement" (not a zero-width band).
     let nominal = model("param bore_d: mm = 10.0mm;");
-    assert!(DfmAuditor::audit_tolerance_feasibility(&nominal.parameters, ManufacturingProcess::Cnc3Axis)
-        .is_empty());
+    assert!(DfmAuditor::audit_tolerance_feasibility(&nominal.parameters, ManufacturingProcess::Cnc3Axis).is_empty());
 
     // The process capability is documented, not hidden in a message: the thresholds are readable.
     let capability = tolerance_capability(ManufacturingProcess::Cnc3Axis);
