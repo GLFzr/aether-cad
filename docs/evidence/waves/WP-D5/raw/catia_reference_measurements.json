@@ -1,0 +1,52 @@
+{
+  "work_package": "WP-D5",
+  "purpose": "Independent reference volumes for the NIST third-party STEP benchmark. Measured in CATIA V5 (commercial CAD, not the kernel under test), 2026-12-06, through the CATIA V5 automation session of this WP.",
+  "catia": {
+    "caption": "CATIA V5",
+    "release": 32,
+    "service_pack": 6,
+    "executable": "G:\\Program Files\\Dassault Systemes\\B32\\win_b64\\code\\bin\\CNEXT.exe",
+    "diagnose_evidence": "catia_diagnose returned: {\"caption\":\"CATIA V5\",\"version\":5,\"release\":32,\"service_pack\":6}"
+  },
+  "method": "For each file: CATIA File > Open of the committed sample (CATIA's own STEP reader), then mass-properties readback (volume at unit density). No AETHER kernel is involved. Raw tool responses below are verbatim (trimmed to the volume/area/centroid fields that matter here).",
+  "raw_readbacks": [
+    {
+      "file": "nist_ctc_01_asme1_ap242-e1.stp",
+      "volume_mm3": 14644823.575,
+      "area_mm2": 807080.819,
+      "center_of_gravity_mm": { "x": -2.2926, "y": -1.3635, "z": -32.2974 }
+    },
+    {
+      "file": "nist_ctc_03_asme1_ap242-e2.stp",
+      "volume_mm3": 332122.9015,
+      "area_mm2": 354787.6521,
+      "center_of_gravity_mm": { "x": -118.3297, "y": 242.8642, "z": 69.3169 }
+    },
+    {
+      "file": "nist_ctc_04_asme1_ap242-e1.stp",
+      "volume_mm3": 17519779.4866,
+      "area_mm2": 1022497.0562,
+      "center_of_gravity_mm": { "x": -0.008, "y": 360.9459, "z": -7.8767 }
+    },
+    {
+      "file": "nist_ftc_11_asme1_ap242-e2.stp",
+      "volume_mm3": 5135.0552,
+      "area_mm2": 5473.6569,
+      "center_of_gravity_mm": { "x": 0.0083, "y": 0.0001, "z": -0.3504 }
+    },
+    {
+      "file": "nist_stc_06_asme1_ap242-e3.stp",
+      "volume_mm3": 3323540.4856,
+      "area_mm2": 283414.4545,
+      "center_of_gravity_mm": { "x": 109.6001, "y": -0.0001, "z": 29.0087 }
+    },
+    {
+      "file": "nist_ftc_11_asme1_rb.stp",
+      "schema": "AP203",
+      "volume_mm3": 5129.3845,
+      "area_mm2": 5474.477,
+      "center_of_gravity_mm": { "x": 0.0, "y": 0.0, "z": -0.3513 }
+    }
+  ],
+  "screenshot": "raw/catia_nist_ftc11_ap203.jpg (CATIA V5 displaying nist_ftc_11_asme1_rb.stp after the mass-properties readback)"
+}

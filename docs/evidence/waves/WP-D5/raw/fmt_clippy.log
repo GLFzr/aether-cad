@@ -1,0 +1,15 @@
+== cargo fmt --all -- --check
+FMT_EXIT=0
+== clippy lib (kernel+mcp+app)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.77s
+CLIPPY_LIB_EXIT=0
+== clippy app wp_d5 test
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.29s
+CLIPPY_APP_TEST_EXIT=0
+== clippy mcp wp_d5 test (occt)
+    Checking aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-mcp)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.63s
+CLIPPY_MCP_OCCT_TEST_EXIT=0
+== clippy mcp wp_d5 test (default)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.25s
+CLIPPY_MCP_DEFAULT_TEST_EXIT=0
