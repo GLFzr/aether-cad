@@ -21,9 +21,7 @@
 //! pattern and the test use.
 
 use aether_kernel::brep::BRepSolid;
-use aether_kernel::sheetmetal::{
-    build_l_bend_solid, build_flat_plate_solid, SheetMetalBendSpec, SheetMetalFlatBlank,
-};
+use aether_kernel::sheetmetal::{build_flat_plate_solid, build_l_bend_solid, SheetMetalBendSpec, SheetMetalFlatBlank};
 
 use crate::sheetmetal_3d::{EdgeFlangeSpec, SheetMetal3DPart};
 use crate::sheetmetal_dxf::{SheetMetalFlatPattern, SheetMetalRule};
@@ -65,7 +63,10 @@ impl SheetMetalBentPart {
 }
 
 /// Build the flat pattern / DXF of one bend specification without generating the 3-D body.
-fn flat_pattern_of(spec: &SheetMetalBendSpec, part_name: &str) -> Result<(SheetMetalFlatPattern, SheetMetalFlatBlank), String> {
+fn flat_pattern_of(
+    spec: &SheetMetalBendSpec,
+    part_name: &str,
+) -> Result<(SheetMetalFlatPattern, SheetMetalFlatBlank), String> {
     spec.validate()?;
     let blank = SheetMetalFlatBlank::from_spec(spec)?;
     // Reuse the assembly part model so the flat pattern and the 3-D body can never disagree about

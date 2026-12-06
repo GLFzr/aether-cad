@@ -1,0 +1,115 @@
+{
+  "wp": "WP-I7",
+  "title": "Sheet metal (M13): real bend geometry with K-factor, true cylindrical bend, developed flat pattern + shop DXF",
+  "register_entries": [
+    "docs/evidence/plan_audit/register.json#M13",
+    "docs/evidence/plan_audit/register.json#S10 (the DSL fake-feature half stays an explicit refusal; the capability half is now real)"
+  ],
+  "baseline_commit": "5841352",
+  "baseline_commit_subject": "perf(kernel+app): N-ary exact boolean, single-tessellation reuse, 5MB response budget — 48 holes 80s->0.52s, 29 steps 14s->1.35s (M20 partial, WP-K11)",
+  "baseline_branch": "master",
+  "fix_commit": "40cf507",
+  "fix_commit_subject": "feat(sheetmetal): real K-factor unfold + shop DXF (DIMENSION/BEND LINE) + flange feature API (WP-I7)",
+  "branch": "task/WP-I7",
+  "baseline_worktree": "G:/newcad/.worktrees/WP-I7-red (detached HEAD 5841352, only crates/aether-assembly/tests/wp_i7_sheetmetal.rs copied in)",
+  "reproduction_state": "Product code in the baseline worktree was NOT modified; only the WP-I7 criterion test file was copied in. The tests use only pre-WP-I7 public API (SheetMetal3DPart / SheetMetalRule / EdgeFlangeSpec / unfold_to_flat_pattern / export_to_laser_dxf / StepPart21Writer), so the red is a runtime assertion failure, not a compile error.",
+  "environment": {
+    "cwd_baseline": "G:/newcad/.worktrees/WP-I7-red",
+    "cwd_fixed": "G:/newcad/.worktrees/WP-I7",
+    "cargo_target_dir_baseline": "G:/newcad/target/wt/WP-I7-red",
+    "cargo_target_dir_fixed": "G:/newcad/target/wt/WP-I7",
+    "cargo_jobs": 1,
+    "rust_test_threads": 1,
+    "command": "cargo test -j 1 -p aether-assembly --test wp_i7_sheetmetal -- --nocapture"
+  },
+  "proven_red": [
+    {
+      "case": "sheetmetal_unfold_matches_closed_form",
+      "defect": "M13: the unfold developed length is short by r + t (4.5 mm here). Baseline computed `length - r - t + BA` instead of `length + BA` for the flange extension, so the blank cannot be formed into the folded part.",
+      "test_file": "crates/aether-assembly/tests/wp_i7_sheetmetal.rs",
+      "kind": "runtime-red (compiles on the baseline; only pre-WP-I7 APIs are used)",
+      "exit_code": 101,
+      "before": {
+        "status": "FAILED",
+        "measured_developed_length_mm": 125.74645973149495,
+        "closed_form_developed_length_mm": 130.24645973149495,
+        "bend_allowance_mm": 5.246459731494954,
+        "relative_error": 0.03454988342314116,
+        "observed": "developed length 125.74645973149495 mm != leg_a + leg_b + BA = 130.24645973149495 mm"
+      },
+      "after": {
+        "status": "PASSED",
+        "measured_developed_length_mm": 130.246459731494951,
+        "closed_form_developed_length_mm": 130.246459731494951,
+        "second_case_135deg_k0p33": {
+          "measured_developed_length_mm": 132.445574589007805,
+          "closed_form_developed_length_mm": 132.445574589007805
+        }
+      },
+      "raw_log_baseline": "docs/evidence/waves/WP-I7/proven_red_baseline_wp_i7_sheetmetal.txt",
+      "raw_log_fixed": "docs/evidence/waves/WP-I7/green_wp_i7_sheetmetal.txt"
+    },
+    {
+      "case": "sheetmetal_bend_geometry_is_manifold",
+      "defect": "M13: `sheetmetal_flange` produced a plain plate/lofted mix with NO cylindrical bend surface at all (`cylindrical bend surfaces: []`), so the STEP can never be a real bend and volume/area cannot match the sheet-metal closed forms.",
+      "test_file": "crates/aether-assembly/tests/wp_i7_sheetmetal.rs",
+      "kind": "runtime-red (compiles on the baseline; only pre-WP-I7 APIs are used)",
+      "exit_code": 101,
+      "before": {
+        "status": "FAILED",
+        "panic": "the bend must carry the inner cylindrical surface R = 2.5 mm, got []",
+        "observed_cylinder_radii": [],
+        "step_before": "no exact analytic B-Rep attached -> STEP would be FACETED_BREP/text-faceted, not MANIFOLD_SOLID_BREP with CYLINDRICAL_SURFACE"
+      },
+      "after": {
+        "status": "PASSED",
+        "observed_cylinder_radii": [2.5, 4.5],
+        "volume_closed_form_mm3": 20879.645943005144,
+        "volume_measured_mm3": 20879.645943005,
+        "surface_area_closed_form_mm2": 21721.637091580273,
+        "surface_area_measured_mm2": 21721.637091580,
+        "step": {
+          "MANIFOLD_SOLID_BREP": 1,
+          "FACETED_BREP": 0,
+          "CYLINDRICAL_SURFACE": 2,
+          "ADVANCED_FACE": 10,
+          "bytes": 31632
+        },
+        "independent_check": "the exact tessellator's Gauss/divergence volume of the analytic faces equals the closed form to < 1e-9 relative (kernel unit test exact_brep_volume_and_area_match_the_closed_form)"
+      },
+      "raw_log_baseline": "docs/evidence/waves/WP-I7/proven_red_baseline_wp_i7_sheetmetal.txt",
+      "raw_log_fixed": "docs/evidence/waves/WP-I7/green_wp_i7_sheetmetal.txt"
+    },
+    {
+      "case": "unfold_dxf_has_dimension_and_bend_lines",
+      "defect": "M13: the flat-pattern DXF was bare geometry — 0 native DIMENSION entities, no BEND LINE annotation, no shop information.",
+      "test_file": "crates/aether-assembly/tests/wp_i7_sheetmetal.rs",
+      "kind": "runtime-red (compiles on the baseline; only pre-WP-I7 APIs are used)",
+      "exit_code": 101,
+      "before": {
+        "status": "FAILED",
+        "dxf_bytes": 825,
+        "dimension_entities": 0,
+        "bend_line_labels": 0,
+        "bend_layer_line_entities": 1,
+        "panic": "the DXF must be a real drawing, got 825 bytes"
+      },
+      "after": {
+        "status": "PASSED",
+        "dxf_bytes": 5935,
+        "dimension_entities": 3,
+        "bend_line_labels": 1,
+        "bend_layer_line_entities": 3,
+        "title_block": true,
+        "layers": ["CUT_OUTER", "CUT_INNER", "BEND_UP", "BEND_DOWN", "DIMENSIONS", "TITLE_BLOCK"]
+      },
+      "raw_log_baseline": "docs/evidence/waves/WP-I7/proven_red_baseline_wp_i7_sheetmetal.txt",
+      "raw_log_fixed": "docs/evidence/waves/WP-I7/green_wp_i7_sheetmetal.txt"
+    }
+  ],
+  "non_regression": {
+    "compound_part_still_builds_watertight": "the historical two-flange + hole part still builds a closed body (legacy lofted path is only kept where the exact single-bend path does not apply)",
+    "existing_tests": "crates/aether-assembly keeps all pre-WP-I7 tests (test_sheetmetal_3d_bend_unfold_and_dxf, test_sheetmetal_unfold_and_dxf) with unchanged assertions",
+    "assembly_suite_after_fix": "56 lib + 13 + 11 + 10 + 3 + 4 + 5 + 4 test binaries all green (see REPORT.md §2)"
+  }
+}

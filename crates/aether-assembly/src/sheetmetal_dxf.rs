@@ -134,9 +134,14 @@ impl SheetMetalFlatPattern {
         ];
         for (i, bl) in self.bend_lines.iter().enumerate() {
             let horizontal = (bl.end.y - bl.start.y).abs() < (bl.end.x - bl.start.x).abs();
-            let offset = if horizontal { bl.start.y - min.y } else { bl.start.x - min.x };
+            let offset = if horizontal {
+                bl.start.y - min.y
+            } else {
+                bl.start.x - min.x
+            };
             // Distance to the nearer blank edge, so the number reads like a shop offset.
-            let offset = offset.min(if horizontal { max.y } else { max.x } - if horizontal { bl.start.y } else { bl.start.x });
+            let offset =
+                offset.min(if horizontal { max.y } else { max.x } - if horizontal { bl.start.y } else { bl.start.x });
             out.push(FlatPatternDimension {
                 label: format!("BEND {} LINE OFFSET", i + 1),
                 value_mm: offset.abs(),
@@ -187,9 +192,9 @@ impl SheetMetalFlatPattern {
             write_dxf_line(&mut dxf, layer, bl.start, bl.end);
             // Bend-line marker: short perpendicular ticks at both ends, so the line is visibly a
             // bend and not a cut edge when the file is opened in any CAM package.
-            let dir = (bl.end - bl.start).try_normalize(1e-9).unwrap_or_else(|| {
-                nalgebra::Vector2::new(0.0, 1.0)
-            });
+            let dir = (bl.end - bl.start)
+                .try_normalize(1e-9)
+                .unwrap_or_else(|| nalgebra::Vector2::new(0.0, 1.0));
             let perp = nalgebra::Vector2::new(-dir.y, dir.x);
             for anchor in [bl.start, bl.end] {
                 write_dxf_line(&mut dxf, layer, anchor - perp * 1.5, anchor + perp * 1.5);
@@ -308,7 +313,14 @@ impl SheetMetalFlatPattern {
         let tb_x = max.x + 8.0;
         let tb_y = max.y + 8.0;
         write_dxf_frame(&mut dxf, tb_x - 4.0, tb_y - 4.0, tb_x + 104.0, tb_y + 26.0);
-        write_dxf_text(&mut dxf, "TITLE_BLOCK", Point2::new(tb_x, tb_y + 20.0), &format!("PART: {}", self.part_name), 3.2, 0.0);
+        write_dxf_text(
+            &mut dxf,
+            "TITLE_BLOCK",
+            Point2::new(tb_x, tb_y + 20.0),
+            &format!("PART: {}", self.part_name),
+            3.2,
+            0.0,
+        );
         write_dxf_text(
             &mut dxf,
             "TITLE_BLOCK",
@@ -388,11 +400,7 @@ struct LinearDimSpec<'a> {
 }
 
 /// Emit one `DIMENSION` entity plus its anonymous `*D<n>` graphics block.
-fn push_linear_dimension(
-    blocks: &mut Vec<String>,
-    entities: &mut String,
-    spec: LinearDimSpec<'_>,
-) {
+fn push_linear_dimension(blocks: &mut Vec<String>, entities: &mut String, spec: LinearDimSpec<'_>) {
     let index = blocks.len() + 1;
     let block_name = format!("*D{index}");
     let mut block = String::new();
@@ -428,7 +436,14 @@ fn push_linear_dimension(
     write_dxf_line(&mut block, "DIMENSIONS", dim_a, dim_b);
     write_arrowhead(&mut block, dim_a, dim_b, spec.vertical);
     write_arrowhead(&mut block, dim_b, dim_a, spec.vertical);
-    write_dxf_text(&mut block, "DIMENSIONS", text_pos, &format!("{:.3}", spec.value), 2.5, if spec.vertical { 90.0 } else { 0.0 });
+    write_dxf_text(
+        &mut block,
+        "DIMENSIONS",
+        text_pos,
+        &format!("{:.3}", spec.value),
+        2.5,
+        if spec.vertical { 90.0 } else { 0.0 },
+    );
     block.push_str("0\nENDBLK\n");
     blocks.push(block);
 
@@ -596,7 +611,10 @@ mod tests {
         assert!(dxf.contains("0\nCIRCLE\n8\nCUT_INNER"));
         // WP-I7: real dimensions, not bare geometry.
         let dimension_entities = dxf.matches("0\nDIMENSION\n").count();
-        assert!(dimension_entities >= 2, "expected native DIMENSION entities, got {dimension_entities}");
+        assert!(
+            dimension_entities >= 2,
+            "expected native DIMENSION entities, got {dimension_entities}"
+        );
         assert!(dxf.contains("BEND LINE UP"), "bend lines must be labelled");
         assert!(dxf.split("0\nSECTION").count() >= 4, "frame tables blocks entities");
     }

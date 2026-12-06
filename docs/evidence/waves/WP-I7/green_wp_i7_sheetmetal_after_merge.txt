@@ -1,0 +1,82 @@
+warning: variable `cylinder_placement` is assigned to, but never used
+   --> crates\aether-kernel\src\sheetmetal.rs:575:9
+    |
+575 |     let mut cylinder_placement = Axis2Placement3D::new(Point3::from(c0), -Vector3::y(), -Vector3::z());
+    |         ^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: consider using `_cylinder_placement` instead
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `cylinder_placement` is never read
+   --> crates\aether-kernel\src\sheetmetal.rs:576:5
+    |
+576 |     cylinder_placement.location = Point3::from(c0);
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: maybe it is overwritten before being read?
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: fields `a` and `b` are never read
+   --> crates\aether-kernel\src\sheetmetal.rs:233:9
+    |
+230 |     Arc {
+    |     --- fields in this variant
+...
+233 |         a: [f64; 3],
+    |         ^
+234 |         b: [f64; 3],
+    |         ^
+    |
+    = note: `ProfileSeg` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: methods `start` and `end` are never used
+   --> crates\aether-kernel\src\sheetmetal.rs:242:8
+    |
+241 | impl ProfileSeg {
+    | --------------- methods in this implementation
+242 |     fn start(&self) -> [f64; 3] {
+    |        ^^^^^
+...
+248 |     fn end(&self) -> [f64; 3] {
+    |        ^^^
+
+warning: `aether-kernel` (lib) generated 4 warnings
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
+     Running tests\wp_i7_sheetmetal.rs (G:/newcad/target/wt/WP-I7\debug\deps\wp_i7_sheetmetal-864104b0b41baad6.exe)
+
+running 5 tests
+test compound_part_still_builds_watertight ... ok
+test helper_checks::rel_err_is_zero_for_identical_values ... ok
+test sheetmetal_bend_geometry_is_manifold ... cylindrical bend surfaces: [2.5, 4.5]
+volume closed form = 20879.645943005 mm^3, measured = 20879.645943005; area closed form = 21721.637091580 mm^2, measured = 21721.637091580
+STEP: MANIFOLD_SOLID_BREP = 1, FACETED_BREP = 0, CYLINDRICAL_SURFACE = 2, ADVANCED_FACE = 10, bytes = 31632
+ok
+test sheetmetal_unfold_matches_closed_form ... BA = 5.246459731494954 mm; developed (closed form) = 130.246459731494951 mm; measured = 130.246459731494951 mm
+second case: BA = 7.445574589007810 mm; developed = 132.445574589007805 mm; measured = 132.445574589007805 mm
+ok
+test unfold_dxf_has_dimension_and_bend_lines ... DXF bytes = 5935, DIMENSION entities = 3
+bends = 1, BEND LINE labels = 1
+LINE entities on BEND_UP/BEND_DOWN = 3
+ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests\wp_i7_sheetmetal_feature.rs (G:/newcad/target/wt/WP-I7\debug\deps\wp_i7_sheetmetal_feature-97e1cf5fca5f4418.exe)
+
+running 4 tests
+test invalid_parameters_are_refused ... thickness <= 0 -> Err: sheet metal: thickness must be a finite positive dimension, got 0 mm
+thickness < 0 -> Err: sheet metal: thickness must be a finite positive dimension, got -2 mm
+radius < 0 -> Err: sheet metal: the inner bend radius must be a finite non-negative dimension, got -1 mm
+angle == 0 -> Err: sheet metal: the bend angle must lie in (0, 180] degrees, got 0 deg
+angle > 180 -> Err: sheet metal: the bend angle must lie in (0, 180] degrees, got 180.5 deg
+K < 0 -> Err: sheet metal: the K-factor must lie in [0, 1] (neutral axis inside the sheet), got -0.1
+K > 1 -> Err: sheet metal: the K-factor must lie in [0, 1] (neutral axis inside the sheet), got 1.01
+ok
+test sheetmetal_flange_feature_is_real ... ok
+test sheetmetal_plate_feature_is_a_real_blank ... ok
+test unfold_dxf_matches_the_closed_form_and_has_dimensions ... unfold_dxf: developed = 130.246459731494951 mm (bbox 130.246459731494951), single-bend closed form = 130.246459731494951 mm, BA = 5.246459731494954
+ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

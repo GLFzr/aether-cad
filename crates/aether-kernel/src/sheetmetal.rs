@@ -28,8 +28,8 @@
 
 use crate::brep::BRepSolid;
 use crate::exact_brep::{
-    Axis2Placement3D, ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D, TopoAdvancedFace, TopoEdge,
-    TopoLoop, TopoOrientedCoEdge, TopoShell, TopoVertex,
+    Axis2Placement3D, ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D, TopoAdvancedFace, TopoEdge, TopoLoop,
+    TopoOrientedCoEdge, TopoShell, TopoVertex,
 };
 use crate::exact_tessellator::tessellate_exact_brep_to_solid;
 use nalgebra::{Point3, Vector3};
@@ -101,10 +101,7 @@ impl SheetMetalBendSpec {
                 self.bend_radius_mm
             ));
         }
-        if !finite(self.bend_angle_deg)
-            || self.bend_angle_deg <= 0.0
-            || self.bend_angle_deg > MAX_BEND_ANGLE_DEG
-        {
+        if !finite(self.bend_angle_deg) || self.bend_angle_deg <= 0.0 || self.bend_angle_deg > MAX_BEND_ANGLE_DEG {
             return Err(format!(
                 "sheet metal: the bend angle must lie in (0, {MAX_BEND_ANGLE_DEG}] degrees, got {} deg",
                 self.bend_angle_deg
@@ -155,8 +152,7 @@ impl SheetMetalBendSpec {
     pub fn cross_section_area_mm2(&self) -> f64 {
         let r = self.bend_radius_mm;
         let outer = self.outer_radius_mm();
-        self.thickness_mm * (self.leg_a_mm + self.leg_b_mm)
-            + 0.5 * self.bend_angle_rad() * (outer * outer - r * r)
+        self.thickness_mm * (self.leg_a_mm + self.leg_b_mm) + 0.5 * self.bend_angle_rad() * (outer * outer - r * r)
     }
 
     /// Exact enclosed volume of the folded solid (`A · width`).
@@ -175,8 +171,7 @@ impl SheetMetalBendSpec {
         let t = self.thickness_mm;
         let w = self.width_mm;
         let a = self.cross_section_area_mm2();
-        2.0 * a
-            + w * (2.0 * self.leg_a_mm + 2.0 * self.leg_b_mm + 2.0 * t + self.bend_angle_rad() * (outer + r))
+        2.0 * a + w * (2.0 * self.leg_a_mm + 2.0 * self.leg_b_mm + 2.0 * t + self.bend_angle_rad() * (outer + r))
     }
 
     /// Exact centre of mass of the folded solid (mm, world coordinates).
@@ -301,7 +296,10 @@ pub fn build_l_bend_exact_brep(spec: &SheetMetalBendSpec) -> Result<ExactManifol
     let ring = [v0, v1, v2, v3, v4, v5, v6, v7];
 
     let segs = [
-        ProfileSeg::Line { a: v0.into(), b: v1.into() },
+        ProfileSeg::Line {
+            a: v0.into(),
+            b: v1.into(),
+        },
         ProfileSeg::Arc {
             center: c0.into(),
             radius: outer,
@@ -310,9 +308,18 @@ pub fn build_l_bend_exact_brep(spec: &SheetMetalBendSpec) -> Result<ExactManifol
             t_start: 0.0,
             t_end: theta,
         },
-        ProfileSeg::Line { a: v2.into(), b: v3.into() },
-        ProfileSeg::Line { a: v3.into(), b: v4.into() },
-        ProfileSeg::Line { a: v4.into(), b: v5.into() },
+        ProfileSeg::Line {
+            a: v2.into(),
+            b: v3.into(),
+        },
+        ProfileSeg::Line {
+            a: v3.into(),
+            b: v4.into(),
+        },
+        ProfileSeg::Line {
+            a: v4.into(),
+            b: v5.into(),
+        },
         ProfileSeg::Arc {
             center: c0.into(),
             radius: r,
@@ -321,8 +328,14 @@ pub fn build_l_bend_exact_brep(spec: &SheetMetalBendSpec) -> Result<ExactManifol
             t_start: theta,
             t_end: 0.0,
         },
-        ProfileSeg::Line { a: v6.into(), b: v7.into() },
-        ProfileSeg::Line { a: v7.into(), b: v0.into() },
+        ProfileSeg::Line {
+            a: v6.into(),
+            b: v7.into(),
+        },
+        ProfileSeg::Line {
+            a: v7.into(),
+            b: v0.into(),
+        },
     ];
     let n = segs.len();
 
@@ -368,7 +381,12 @@ pub fn build_l_bend_exact_brep(spec: &SheetMetalBendSpec) -> Result<ExactManifol
                     dir: (bv - av).normalize(),
                 }
             }
-            ProfileSeg::Arc { center, radius, t_start, .. } => {
+            ProfileSeg::Arc {
+                center,
+                radius,
+                t_start,
+                ..
+            } => {
                 let mut placement = frame;
                 placement.location = Point3::from(*center);
                 // `ref_direction_x` is fixed to `frame`'s −Z radial, so the curve parameter is the
@@ -402,7 +420,9 @@ pub fn build_l_bend_exact_brep(spec: &SheetMetalBendSpec) -> Result<ExactManifol
     let edge_len = |seg: &ProfileSeg| -> f64 {
         match seg {
             ProfileSeg::Line { a, b } => (Vector3::from(*b) - Vector3::from(*a)).norm(),
-            ProfileSeg::Arc { radius, t_start, t_end, .. } => radius * (t_end - t_start).abs(),
+            ProfileSeg::Arc {
+                radius, t_start, t_end, ..
+            } => radius * (t_end - t_start).abs(),
         }
     };
     for i in 0..n {
@@ -606,7 +626,9 @@ pub fn build_l_bend_exact_brep(spec: &SheetMetalBendSpec) -> Result<ExactManifol
                     },
                 );
             }
-            ProfileSeg::Arc { radius, t_start, t_end, .. } => {
+            ProfileSeg::Arc {
+                radius, t_start, t_end, ..
+            } => {
                 // Outward normal of a convex (CCW) bend arc is the radial direction outwards; of a
                 // concave (CW) arc it points back to the centre. The surface's own normal is always
                 // radial-outward, so `same_sense` says which side the material is on.
@@ -829,7 +851,11 @@ mod tests {
         let s = l_spec();
         // BA = (pi/2) * (2.5 + 0.42*2) = (pi/2)*3.34
         let expected = std::f64::consts::FRAC_PI_2 * 3.34;
-        assert!((s.bend_allowance_mm() - expected).abs() < 1e-12, "{}", s.bend_allowance_mm());
+        assert!(
+            (s.bend_allowance_mm() - expected).abs() < 1e-12,
+            "{}",
+            s.bend_allowance_mm()
+        );
         assert!((s.develop_length_mm() - (100.0 + 25.0 + expected)).abs() < 1e-12);
     }
 
@@ -842,7 +868,13 @@ mod tests {
         // an independent check of the geometry, not a restatement of the closed form.
         let solid = tessellate_exact_brep_to_solid(&exact);
         let rel = (solid.volume_mm3 - s.volume_closed_form_mm3()).abs() / s.volume_closed_form_mm3();
-        assert!(rel < 1e-9, "gauss volume {} vs closed form {} (rel {})", solid.volume_mm3, s.volume_closed_form_mm3(), rel);
+        assert!(
+            rel < 1e-9,
+            "gauss volume {} vs closed form {} (rel {})",
+            solid.volume_mm3,
+            s.volume_closed_form_mm3(),
+            rel
+        );
     }
 
     #[test]

@@ -1,0 +1,117 @@
+[
+ {
+  "id": "WP-I7-M13-sheetmetal-unfold-length",
+  "corpus": "WP-I7",
+  "class": "M",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "channel_status": "blocked_on_product_channel",
+  "channel_blocker": "The M13 capability lives in crates/aether-assembly (SheetMetal3DPart / sheetmetal::unfold_dxf). Gate-S drives the product through the HTTP/MCP surface (crates/aether-app), and WP-I7's write scope explicitly excludes crates/aether-app/**. The DSL operations `sheetmetal_flange` / `unfold_dxf` deliberately remain explicit `Err` refusals (WP-S2, register S10): wiring them to the new assembly API requires a new GeometryKernelTrait method in aether-contracts, i.e. a contract change that needs Lead approval (plan §5.2 rule 3). This case therefore cannot be executed by tools/gate_s/run.py until a product channel exposes the API; it is a DRAFT handed to WP0.2 / the Lead with the expected assertion kinds.",
+  "steps": [
+   {
+    "op": "plumbing_note",
+    "detail": "The equivalent of the criterion is executed directly by `cargo test -p aether-assembly --test wp_i7_sheetmetal` today (case name sheetmetal_unfold_matches_closed_form)."
+   }
+  ],
+  "expect": {
+   "sheetmetal_unfold_matches_closed_form": {
+    "thickness_mm": 2.0,
+    "leg_a_mm": 100.0,
+    "leg_b_mm": 25.0,
+    "bend_radius_mm": 2.5,
+    "bend_angle_deg": 90.0,
+    "k_factor": 0.42,
+    "closed_form_develop_length_mm": 130.24645973149495,
+    "rel_tol": 1e-06
+   }
+  },
+  "register_ids": [
+   "M13"
+  ],
+  "title": "Sheet metal: L-bracket developed length must equal straight legs + K-factor bend allowance",
+  "oracle": "M13 / WP-I7: BA = theta*(r + K*t) = (pi/2)*(2.5+0.42*2) = 5.246459731494954 mm; developed = 100 + 25 + BA = 130.24645973149495 mm. The pre-WP-I7 baseline measured 125.74645973149495 mm (short by r+t = 4.5 mm).",
+  "proven_red": {
+   "commit": "5841352",
+   "observed": "125.746459731494951 mm (rel err 3.45e-2 vs closed form) — docs/evidence/waves/WP-I7/proven_red_baseline_wp_i7_sheetmetal.txt"
+  }
+ },
+ {
+  "id": "WP-I7-M13-sheetmetal-bend-manifold",
+  "corpus": "WP-I7",
+  "class": "M",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "channel_status": "blocked_on_product_channel",
+  "channel_blocker": "Same as WP-I7-M13-sheetmetal-unfold-length: no product channel exists for the assembly sheet-metal API inside WP-I7's write scope.",
+  "steps": [
+   {
+    "op": "plumbing_note",
+    "detail": "Executed today by `cargo test -p aether-assembly --test wp_i7_sheetmetal` (case name sheetmetal_bend_geometry_is_manifold)."
+   }
+  ],
+  "expect": {
+   "step_contains": {
+    "entity": "MANIFOLD_SOLID_BREP",
+    "min": 1
+   },
+   "step_forbids": {
+    "entity": "FACETED_BREP"
+   },
+   "step_surface_count": {
+    "entity": "CYLINDRICAL_SURFACE",
+    "min": 2
+   },
+   "solid_cylinder_radii_mm": [2.5, 4.5],
+   "volume_closed_form_mm3": 20879.645943005144,
+   "surface_area_closed_form_mm2": 21721.637091580273,
+   "rel_tol": 1e-06
+  },
+  "register_ids": [
+   "M13"
+  ],
+  "title": "Sheet metal: bend zone must be a true cylindrical surface in a MANIFOLD_SOLID_BREP, volume/area = closed form",
+  "oracle": "M13 / WP-I7: the folded L-bracket (t=2, r=2.5, theta=90deg, 100+25 mm legs, 80 mm strip) carries cylinder radii {2.5, r+t=4.5}; V = t*(leg_a+leg_b) + theta/2*((r+t)^2-r^2), times width; S = 2A + w*(2*leg_a+2*leg_b+2t+theta*((r+t)+r)).",
+  "proven_red": {
+   "commit": "5841352",
+   "observed": "cylindrical bend surfaces: [] and no exact analytic B-Rep attached — docs/evidence/waves/WP-I7/proven_red_baseline_wp_i7_sheetmetal.txt"
+  }
+ },
+ {
+  "id": "WP-I7-M13-sheetmetal-flat-pattern-dxf",
+  "corpus": "WP-I7",
+  "class": "M",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "channel_status": "blocked_on_product_channel",
+  "channel_blocker": "Same as above. The historical B-J-dxf-empty case only checks that the HTTP DXF channel never answers 200 with 0 bytes; a real flat-pattern DXF needs the sheet-metal payload exposed by the product layer.",
+  "steps": [
+   {
+    "op": "plumbing_note",
+    "detail": "Executed today by `cargo test -p aether-assembly --test wp_i7_sheetmetal` (case name unfold_dxf_has_dimension_and_bend_lines) and by `--test wp_i7_sheetmetal_feature` (unfold_dxf_matches_the_closed_form_and_has_dimensions)."
+   }
+  ],
+  "expect": {
+   "dxf_dimension_count": {
+    "min": 2
+   },
+   "dxf_bend_line_count": {
+    "min": 1
+   },
+   "dxf_bend_line_label": "BEND LINE UP 90.0 DEG R2.5",
+   "dxf_bytes_gt": 1024
+  },
+  "register_ids": [
+   "M13",
+   "S03"
+  ],
+  "title": "Sheet metal: the developed flat-pattern DXF must carry native DIMENSION entities and labelled bend lines",
+  "oracle": "M13 / DEEP_TEST §17.B20: the pre-WP-I7 flat-pattern DXF had 0 DIMENSION entities and no bend-line annotation (825 bytes of bare geometry); a shop-ready flat pattern needs dimensions + bend lines.",
+  "proven_red": {
+   "commit": "5841352",
+   "observed": "DXF 825 bytes, 0 DIMENSION, 0 'BEND LINE' labels — docs/evidence/waves/WP-I7/proven_red_baseline_wp_i7_sheetmetal.txt"
+  }
+ }
+]

@@ -81,11 +81,7 @@ impl SheetMetal3DPart {
         // Map that frame into the base rectangle: `x_img` points from the base's free edge towards
         // the flange, `y_img` runs along the flange edge, `z_img` is up.
         let (x_img, y_img, origin) = match fl.edge_index {
-            0 | 2 => (
-                Vector3::y(),
-                -Vector3::x(),
-                Vector3::new(self.base_length_mm, 0.0, 0.0),
-            ),
+            0 | 2 => (Vector3::y(), -Vector3::x(), Vector3::new(self.base_length_mm, 0.0, 0.0)),
             1 => (Vector3::x(), Vector3::y(), Vector3::zeros()),
             _ => (
                 -Vector3::x(),
@@ -102,10 +98,7 @@ impl SheetMetal3DPart {
         // the strip back onto +Y.
         let flip = Isometry3::from_parts(
             Translation3::new(0.0, strip_width, 0.0),
-            UnitQuaternion::from_rotation_matrix(&Rotation3::from_axis_angle(
-                &Vector3::x_axis(),
-                std::f64::consts::PI,
-            )),
+            UnitQuaternion::from_rotation_matrix(&Rotation3::from_axis_angle(&Vector3::x_axis(), std::f64::consts::PI)),
         );
         let iso = if fl.bend_angle_deg >= 0.0 { place } else { place * flip };
 

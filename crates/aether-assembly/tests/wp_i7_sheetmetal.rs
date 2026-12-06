@@ -9,7 +9,7 @@
 //! red by assertion — the proven-red evidence is a real runtime failure, not a compile error.
 
 use aether_assembly::sheetmetal_3d::{EdgeFlangeSpec, SheetMetal3DPart};
-use aether_assembly::sheetmetal_dxf::{SheetMetalRule};
+use aether_assembly::sheetmetal_dxf::SheetMetalRule;
 use aether_kernel::brep::{AnalyticalSurface, BRepSolid};
 use aether_kernel::step_io::StepPart21Writer;
 use nalgebra::Point2;
@@ -86,7 +86,11 @@ fn sheetmetal_unfold_matches_closed_form() {
         rel_err(developed, expected_developed)
     );
     // The strip width (X extent) is untouched by the bend.
-    assert!((x_max - x_min - 80.0).abs() <= 1e-9, "strip width changed: {}", x_max - x_min);
+    assert!(
+        (x_max - x_min - 80.0).abs() <= 1e-9,
+        "strip width changed: {}",
+        x_max - x_min
+    );
 
     // The bend line sits on the bend-zone centreline: BA/2 beyond the base edge (y = 0).
     assert_eq!(flat.bend_lines.len(), 1, "one bend must develop one bend line");
@@ -114,7 +118,11 @@ fn sheetmetal_unfold_matches_closed_form() {
         lo = lo.min(p.y);
         hi = hi.max(p.y);
     }
-    println!("second case: BA = {ba2:.15} mm; developed = {:.15} mm; measured = {:.15} mm", expected2, hi - lo);
+    println!(
+        "second case: BA = {ba2:.15} mm; developed = {:.15} mm; measured = {:.15} mm",
+        expected2,
+        hi - lo
+    );
     assert!(
         rel_err(hi - lo, expected2) <= 1e-6,
         "135° / K=0.33 developed length {:.9} != {:.9}",
@@ -172,8 +180,7 @@ fn sheetmetal_bend_geometry_is_manifold() {
     let width = 80.0_f64;
     let area = t * (leg_a + leg_b) + 0.5 * theta * ((r + t) * (r + t) - r * r);
     let expected_volume = area * width;
-    let expected_surface = 2.0 * area
-        + width * (2.0 * leg_a + 2.0 * leg_b + 2.0 * t + theta * ((r + t) + r));
+    let expected_surface = 2.0 * area + width * (2.0 * leg_a + 2.0 * leg_b + 2.0 * t + theta * ((r + t) + r));
     println!(
         "volume closed form = {expected_volume:.9} mm^3, measured = {:.9}; area closed form = {expected_surface:.9} mm^2, measured = {:.9}",
         solid.volume_mm3, solid.surface_area_mm2
@@ -206,15 +213,27 @@ fn sheetmetal_bend_geometry_is_manifold() {
         step.len()
     );
     assert!(manifold >= 1, "STEP must contain a MANIFOLD_SOLID_BREP");
-    assert_eq!(faceted, 0, "STEP must not fall back to FACETED_BREP (the exact B-Rep exists)");
-    assert!(cylinders >= 2, "the bend zone must be written as CYLINDRICAL_SURFACE, got {cylinders}");
+    assert_eq!(
+        faceted, 0,
+        "STEP must not fall back to FACETED_BREP (the exact B-Rep exists)"
+    );
+    assert!(
+        cylinders >= 2,
+        "the bend zone must be written as CYLINDRICAL_SURFACE, got {cylinders}"
+    );
     assert!(
         advanced_faces >= 8,
         "the exact B-Rep must be written as ADVANCED_FACE topology, got {advanced_faces}"
     );
     // The bend radius itself must be in the file, not just a generic cylinder.
-    assert!(step.contains("2.5") || step.contains("2.500"), "inner bend radius missing from STEP");
-    assert!(step.contains("4.5") || step.contains("4.500"), "outer bend radius missing from STEP");
+    assert!(
+        step.contains("2.5") || step.contains("2.500"),
+        "inner bend radius missing from STEP"
+    );
+    assert!(
+        step.contains("4.5") || step.contains("4.500"),
+        "outer bend radius missing from STEP"
+    );
 }
 
 /// Criterion 3 — `unfold_dxf_has_dimension_and_bend_lines`
@@ -229,13 +248,20 @@ fn unfold_dxf_has_dimension_and_bend_lines() {
 
     let dimension_count = dxf.matches("0\nDIMENSION\n").count();
     println!("DXF bytes = {}, DIMENSION entities = {dimension_count}", dxf.len());
-    assert!(dxf.len() > 1024, "the DXF must be a real drawing, got {} bytes", dxf.len());
+    assert!(
+        dxf.len() > 1024,
+        "the DXF must be a real drawing, got {} bytes",
+        dxf.len()
+    );
     assert!(
         dimension_count >= 2,
         "the flat-pattern DXF must carry >= 2 native DIMENSION entities, got {dimension_count}"
     );
     // Every DIMENSION entity must reference its anonymous *D graphics block.
-    assert!(dxf.contains("0\nSECTION\n2\nBLOCKS\n"), "DIMENSION entities need their BLOCKS section");
+    assert!(
+        dxf.contains("0\nSECTION\n2\nBLOCKS\n"),
+        "DIMENSION entities need their BLOCKS section"
+    );
     assert!(dxf.matches("0\nBLOCK\n").count() >= dimension_count);
 
     // --- bend lines --------------------------------------------------------------------------
@@ -247,19 +273,31 @@ fn unfold_dxf_has_dimension_and_bend_lines() {
         bend_labels, bend_count,
         "one labelled BEND LINE per bend, got {bend_labels}"
     );
-    assert!(dxf.contains("BEND LINE UP 90.0 DEG R2.5"), "bend annotation must carry direction/angle/radius");
+    assert!(
+        dxf.contains("BEND LINE UP 90.0 DEG R2.5"),
+        "bend annotation must carry direction/angle/radius"
+    );
 
     // Each bend is drawn as: the bend line itself + two perpendicular end ticks, on a bend layer.
     // Count them structurally: LINE entities whose layer group (8) is a bend layer.
     let mut line_entities_on_bend_layers = 0usize;
-    for chunk in dxf.split("0
+    for chunk in dxf
+        .split(
+            "0
 LINE
-").skip(1) {
-        if chunk.starts_with("8
+",
+        )
+        .skip(1)
+    {
+        if chunk.starts_with(
+            "8
 BEND_UP
-") || chunk.starts_with("8
+",
+        ) || chunk.starts_with(
+            "8
 BEND_DOWN
-") {
+",
+        ) {
             line_entities_on_bend_layers += 1;
         }
     }

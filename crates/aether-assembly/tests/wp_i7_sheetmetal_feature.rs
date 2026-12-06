@@ -24,7 +24,10 @@ fn sheetmetal_flange_feature_is_real() {
     assert!((part.bend_allowance_mm() - ba).abs() <= 1e-12);
     assert!((part.develop_length_mm() - (50.0 + 50.0 + ba)).abs() <= 1e-12);
     assert_eq!(part.bend_line_count(), 1);
-    assert!(part.dxf_dimension_count() >= 2, "the feature DXF must carry native dimensions");
+    assert!(
+        part.dxf_dimension_count() >= 2,
+        "the feature DXF must carry native dimensions"
+    );
     assert!(part.solid.is_watertight);
     let cylinder_radii: Vec<f64> = part
         .solid
@@ -35,8 +38,14 @@ fn sheetmetal_flange_feature_is_real() {
             _ => None,
         })
         .collect();
-    assert!(cylinder_radii.iter().any(|r| (*r - 2.5).abs() < 1e-9), "inner bend surface missing: {cylinder_radii:?}");
-    assert!(cylinder_radii.iter().any(|r| (*r - 4.5).abs() < 1e-9), "outer bend surface missing: {cylinder_radii:?}");
+    assert!(
+        cylinder_radii.iter().any(|r| (*r - 2.5).abs() < 1e-9),
+        "inner bend surface missing: {cylinder_radii:?}"
+    );
+    assert!(
+        cylinder_radii.iter().any(|r| (*r - 4.5).abs() < 1e-9),
+        "outer bend surface missing: {cylinder_radii:?}"
+    );
     // Volume of the symmetric L: t·(50+50) + θ/2·((r+t)²−r²), times the strip width (= length).
     let area = 2.0 * 100.0 + 0.5 * std::f64::consts::FRAC_PI_2 * ((4.5_f64) * 4.5 - 2.5 * 2.5);
     let expected_volume = area * 50.0;
@@ -55,8 +64,14 @@ fn sheetmetal_plate_feature_is_a_real_blank() {
     assert!(plate.is_watertight);
     assert!((plate.volume_mm3 - 120.0 * 80.0 * 2.0).abs() < 1e-9);
     assert!(plate.surface_area_mm2 > 2.0 * 120.0 * 80.0);
-    assert!(plate.faces.iter().all(|f| matches!(f.surface, AnalyticalSurface::Plane { .. })));
-    assert!(plate.exact_brep.is_some(), "the blank must export as MANIFOLD_SOLID_BREP");
+    assert!(plate
+        .faces
+        .iter()
+        .all(|f| matches!(f.surface, AnalyticalSurface::Plane { .. })));
+    assert!(
+        plate.exact_brep.is_some(),
+        "the blank must export as MANIFOLD_SOLID_BREP"
+    );
 }
 
 /// `unfold_dxf` must develop a part and return a DXF carrying dimensions and bend lines; the
@@ -111,18 +126,30 @@ fn unfold_dxf_matches_the_closed_form_and_has_dimensions() {
 #[test]
 fn invalid_parameters_are_refused() {
     let cases: [(&str, Result<(), String>); 7] = [
-        ("thickness <= 0", sheetmetal_flange(0.0, 50.0, 2.5, 90.0, 0.42).map(|_| ())),
-        ("thickness < 0", sheetmetal_flange(-2.0, 50.0, 2.5, 90.0, 0.42).map(|_| ())),
+        (
+            "thickness <= 0",
+            sheetmetal_flange(0.0, 50.0, 2.5, 90.0, 0.42).map(|_| ()),
+        ),
+        (
+            "thickness < 0",
+            sheetmetal_flange(-2.0, 50.0, 2.5, 90.0, 0.42).map(|_| ()),
+        ),
         ("radius < 0", sheetmetal_flange(2.0, 50.0, -1.0, 90.0, 0.42).map(|_| ())),
         ("angle == 0", sheetmetal_flange(2.0, 50.0, 2.5, 0.0, 0.42).map(|_| ())),
-        ("angle > 180", sheetmetal_flange(2.0, 50.0, 2.5, 180.5, 0.42).map(|_| ())),
+        (
+            "angle > 180",
+            sheetmetal_flange(2.0, 50.0, 2.5, 180.5, 0.42).map(|_| ()),
+        ),
         ("K < 0", sheetmetal_flange(2.0, 50.0, 2.5, 90.0, -0.1).map(|_| ())),
         ("K > 1", sheetmetal_flange(2.0, 50.0, 2.5, 90.0, 1.01).map(|_| ())),
     ];
     for (label, result) in cases {
         let err = result.expect_err(&format!("{label} must be refused"));
         println!("{label} -> Err: {err}");
-        assert!(err.to_lowercase().contains("sheet metal"), "{label}: error must be explicit, got {err}");
+        assert!(
+            err.to_lowercase().contains("sheet metal"),
+            "{label}: error must be explicit, got {err}"
+        );
     }
     assert!(sheetmetal_plate(0.0, 10.0, 10.0).is_err(), "zero-thickness plate");
     assert!(sheetmetal_plate(1.0, 0.0, 10.0).is_err(), "zero-length plate");
