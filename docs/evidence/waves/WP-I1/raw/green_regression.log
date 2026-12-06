@@ -1,0 +1,214 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.13s
+     Running tests\wp_i1_regression.rs (G:/newcad/target/wt/WP-I1\debug\deps\wp_i1_regression-2e9004f365efcf63.exe)
+
+running 1 test
+[ 1/74] default    iso_b0_box
+[ 1/74] perturbed  iso_b0_box
+[ 2/74] default    iso_b10_pocket_lh
+[ 3/74] default    iso_b1_step
+[ 3/74] perturbed  iso_b1_step
+[ 4/74] default    iso_b2_pocket
+[ 5/74] default    iso_b2_pocket_step
+[ 5/74] perturbed  iso_b2_pocket_step
+[ 6/74] default    iso_b2b_full_no_chamfer
+[ 6/74] perturbed  iso_b2b_full_no_chamfer
+[ 7/74] default    iso_b3_lh
+[ 8/74] default    iso_b4_dowel
+[ 8/74] perturbed  iso_b4_dowel
+[ 9/74] default    iso_b5_bolt
+[10/74] default    iso_b6_drill
+[10/74] perturbed  iso_b6_drill
+[11/74] default    iso_b7_pocket_only
+[11/74] perturbed  iso_b7_pocket_only
+[12/74] default    iso_b8_step_box
+[13/74] default    iso_b9_lh_only
+[13/74] perturbed  iso_b9_lh_only
+[14/74] default    iso_cross3
+[14/74] perturbed  iso_cross3
+[15/74] default    p01_box
+[15/74] perturbed  p01_box
+[16/74] default    p02_revolve_step
+[16/74] perturbed  p02_revolve_step
+[17/74] default    p03_sketch_poly
+[17/74] perturbed  p03_sketch_poly
+[18/74] default    p04_loft
+[18/74] perturbed  p04_loft
+[19/74] default    p05_sweep
+[19/74] perturbed  p05_sweep
+[20/74] default    p06_sheetmetal
+[21/74] default    p07_shell
+[21/74] perturbed  p07_shell
+[22/74] default    p08_gear_poly
+[22/74] perturbed  p08_gear_poly
+[23/74] default    p09_surface_pmi
+[23/74] perturbed  p09_surface_pmi
+[24/74] default    p10_multi_let
+[24/74] perturbed  p10_multi_let
+[25/74] default    p11_rev_rect
+[25/74] perturbed  p11_rev_rect
+[26/74] default    p12_rev_step_nocone
+[26/74] perturbed  p12_rev_step_nocone
+[27/74] default    p13_rev_step_cone
+[27/74] perturbed  p13_rev_step_cone
+[28/74] default    p14_rev_partial
+[28/74] perturbed  p14_rev_partial
+[29/74] default    p15_extrude_concave
+[29/74] perturbed  p15_extrude_concave
+[30/74] default    p16_rev_tube360
+[30/74] perturbed  p16_rev_tube360
+[31/74] default    p17_rev_builtin
+[31/74] perturbed  p17_rev_builtin
+[32/74] default    p18_chamfer_end
+[33/74] default    p19_chamfer_all
+[34/74] default    p20_fillet_shaft
+[35/74] default    p21_shell_hole
+[35/74] perturbed  p21_shell_hole
+[36/74] default    p22_fillet_box_hole
+Watertight warning on 'fillet': tri_boundary=4, tri_non_manifold=0, tri_misoriented=0, poly_boundary=4, poly_non_manifold=0, signed_vol=382132.91, 18 faces, 482 verts
+[36/74] perturbed  p22_fillet_box_hole
+[37/74] default    s01_shaft
+[37/74] perturbed  s01_shaft
+[38/74] default    s01b_shaft_ref
+[38/74] perturbed  s01b_shaft_ref
+[39/74] default    s01c_shaft_revolve
+[39/74] perturbed  s01c_shaft_revolve
+[40/74] default    s02_bracket
+[40/74] perturbed  s02_bracket
+[41/74] default    s02b_bracket_nochamfer
+[41/74] perturbed  s02b_bracket_nochamfer
+[42/74] default    s03_cast
+[42/74] perturbed  s03_cast
+[43/74] default    s03b_cast_nofillet
+[43/74] perturbed  s03b_cast_nofillet
+[44/74] default    s04_injection
+[44/74] perturbed  s04_injection
+[45/74] default    s04b_injection_nodraft
+[45/74] perturbed  s04b_injection_nodraft
+[46/74] default    s05_sheetmetal
+[47/74] default    s06_manifold
+[47/74] perturbed  s06_manifold
+[48/74] default    s06b_manifold_ref
+[48/74] perturbed  s06b_manifold_ref
+[49/74] default    s07_impeller
+[49/74] perturbed  s07_impeller
+[50/74] default    s07b_loft_blade
+[50/74] perturbed  s07b_loft_blade
+[51/74] default    s07c_airfoil_op
+[52/74] default    s08_gear
+[52/74] perturbed  s08_gear
+[53/74] default    s08b_thread
+[54/74] default    s08c_spline
+[54/74] perturbed  s08c_spline
+[55/74] default    s09_frame
+[55/74] perturbed  s09_frame
+[56/74] default    s09_frame_gusset
+[56/74] perturbed  s09_frame_gusset
+[57/74] default    s09_tube_rhs
+[57/74] perturbed  s09_tube_rhs
+[58/74] default    s10a_multibody
+[58/74] perturbed  s10a_multibody
+[59/74] default    s10b_union_disjoint
+[59/74] perturbed  s10b_union_disjoint
+[60/74] default    s10c_asm_clearance
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+Watertight warning on 'boolean_intersect': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+[61/74] default    s10d_asm_interf
+[61/74] perturbed  s10d_asm_interf
+[62/74] default    s14_plate
+[62/74] perturbed  s14_plate
+
+=== WP-I1 regression: parameter perturbation over 74 deep-test models ===
+iso_b0_box                   f   6->  6 e  12-> 12  matched   18/18    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
+iso_b1_step                  f   8-> 10 e  22-> 32  matched   24/30    missing   6  pos-incon   5  survival  80.00%  [first <number>mm literal x1.15]
+iso_b2_pocket_step           f  13-> 15 e  44-> 52  matched   48/57    missing   9  pos-incon  14  survival  84.21%  [first <number>mm literal x1.15]
+iso_b2b_full_no_chamfer      f  21-> 23 e  54-> 60  matched   72/75    missing   3  pos-incon   9  survival  96.00%  [first <number>mm literal x1.15]
+iso_b4_dowel                 f   8->  8 e  18-> 18  matched   26/26    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
+iso_b6_drill                 f  10-> 10 e  24-> 24  matched   34/34    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
+iso_b7_pocket_only           f  11-> 11 e  34-> 32  matched   40/45    missing   5  pos-incon   1  survival  88.89%  [first <number>mm literal x1.15]
+iso_b9_lh_only               f   8->  8 e  18-> 18  matched   26/26    missing   0  pos-incon   2  survival 100.00%  [first <number>mm literal x1.15]
+iso_cross3                   f   9-> 10 e 795-> 30  matched   12/804   missing 792  pos-incon   7  survival   1.49%  [first <number>mm literal x1.15]
+p01_box                      f   7->  7 e  15-> 15  matched   22/22    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
+p02_revolve_step             f  10-> 10 e 360->360  matched  370/370   missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
+p03_sketch_poly              f   8->  8 e  18-> 18  matched   26/26    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
+p04_loft                     f   6->  6 e  16-> 16  matched   22/22    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
+p05_sweep                    f   6->  6 e  16-> 16  matched   22/22    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
+p07_shell                    f  11-> 11 e  34-> 34  matched   45/45    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
+p08_gear_poly                f   6->  6 e  12-> 12  matched   18/18    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
+p09_surface_pmi              f   6->  6 e  12-> 12  matched   18/18    missing   0  pos-incon   0  survival 100.00%  [@param w -> 104]
+p10_multi_let                f   6->  6 e  12-> 16  matched   14/18    missing   4  pos-incon   0  survival  77.78%  [first <number>mm literal x1.15]
+p11_rev_rect                 f   3->  3 e  80-> 80  matched   83/83    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
+p12_rev_step_nocone          f   5->  5 e 160->160  matched  165/165   missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
+p13_rev_step_cone            f   4->  4 e 120->120  matched  124/124   missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
+p14_rev_partial              f   5->  5 e  88-> 88  matched   93/93    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
+p15_extrude_concave          f  11-> 11 e  30-> 30  matched   41/41    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
+p16_rev_tube360              f   4->  4 e 160->160  matched  164/164   missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
+p17_rev_builtin              f   4->  4 e 160->160  matched  164/164   missing   0  pos-incon  16  survival 100.00%  [first <number>mm literal x1.15]
+p21_shell_hole               f  13-> 13 e 406->408  matched  416/419   missing   3  pos-incon   7  survival  99.28%  [first <number>mm literal x1.15]
+p22_fillet_box_hole          f  18-> 19 e 473->520  matched  446/491   missing  45  pos-incon 208  survival  90.84%  [first <number>mm literal x1.15]
+s01_shaft                    f  23-> 24 e  37-> 39  matched   53/60    missing   7  pos-incon  14  survival  88.33%  [@param r1 -> 13.5]
+s01b_shaft_ref               f  19-> 19 e  31-> 31  matched   50/50    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
+s01c_shaft_revolve           f  10-> 10 e 360->360  matched  370/370   missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
+s02_bracket                  f  29-> 29 e 966->976  matched  982/995   missing  13  pos-incon 398  survival  98.69%  [@param L -> 210]
+s02b_bracket_nochamfer       f  21-> 21 e  54-> 54  matched   75/75    missing   0  pos-incon   2  survival 100.00%  [@param L -> 210]
+s03_cast                     f  22-> 22 e 1455->1475  matched 1457/1477  missing  20  pos-incon 688  survival  98.65%  [@param L -> 211]
+s03b_cast_nofillet           f  18-> 18 e  45-> 45  matched   63/63    missing   0  pos-incon   4  survival 100.00%  [@param L -> 211]
+s04_injection                f  71-> 71 e 164->164  matched  235/235   missing   0  pos-incon   6  survival 100.00%  [@param L -> 130]
+s04b_injection_nodraft       f  71-> 71 e 164->164  matched  235/235   missing   0  pos-incon   6  survival 100.00%  [@param L -> 130]
+s06_manifold                 f  21-> 21 e 2797->2783  matched 2753/2818  missing  65  pos-incon 641  survival  97.69%  [@param L -> 128]
+s06b_manifold_ref            f   9-> 10 e 800-> 30  matched   12/809   missing 797  pos-incon   7  survival   1.48%  [first <number>mm literal x1.15]
+s07_impeller                 f  46-> 46 e 105->105  matched  151/151   missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
+s07b_loft_blade              f   6->  6 e  16-> 16  matched   22/22    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
+s08_gear                     f 286->287 e 852->852  matched 1129/1138  missing   9  pos-incon 104  survival  99.21%  [first <number>mm literal x1.15]
+s08c_spline                  f  34-> 34 e  96-> 96  matched  130/130   missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
+s09_frame                    f  14-> 14 e  56-> 56  matched   70/70    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
+s09_frame_gusset             f  17-> 17 e  71-> 71  matched   88/88    missing   0  pos-incon   8  survival 100.00%  [first <number>mm literal x1.15]
+s09_tube_rhs                 f   8->  8 e  28-> 28  matched   36/36    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
+s10a_multibody               f   6->  6 e  12-> 12  matched   18/18    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
+s10b_union_disjoint          f  12-> 12 e  24-> 24  matched   36/36    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
+s10d_asm_interf              f   4->  4 e   6->  6  matched   10/10    missing   0  pos-incon   0  survival 100.00%  [first <number>mm literal x1.15]
+s14_plate                    f   7->  7 e  15-> 15  matched   22/22    missing   0  pos-incon   0  survival 100.00%  [@param L -> 112]
+
+skipped by name as too slow for the regression budget (12): ["s16_100box", "s16_box29", "s16_pattern48_circ", "s16_pattern50", "s16_plate29", "s16_plate30", "s16_plate31", "s16_plate32", "s16_plate33", "s16_plate40", "s16_plate50", "s16_ribs20"]
+
+unbuildable on the analytic kernel (13):
+  iso_b10_pocket_lh: evaluation error: Unsupported AetherScript pipeline operation 'plate'
+  iso_b2_pocket: evaluation error: Unsupported AetherScript pipeline operation 'plate'
+  iso_b3_lh: evaluation error: Unsupported AetherScript pipeline operation 'plate'
+  iso_b5_bolt: evaluation error: Unsupported AetherScript pipeline operation 'plate'
+  iso_b8_step_box: evaluation error: Unsupported AetherScript pipeline operation 'plate'
+  p06_sheetmetal: evaluation error: AetherScript operation 'sheetmetal_flange' is NOT IMPLEMENTED by this kernel (register S10): a sheet-metal edge flange (the old implementation silently returned a plain box). Refusing to report success for a feature that would change nothing; an unimplemented operation must never silently no-op. Suggestion: model the flange explicitly with extrude(...) plus a boolean union, or use the sheet-metal module of `aether-assembly`.
+  p18_chamfer_end: evaluation error: apply_chamfer: the selector matches 40 machinable edges on solid 'cylinder', which exceeds the per-call limit of 12; beveling only the first 12 would silently drop edges [4, 20, 22, 36, 42, 56, 62, 66, 70, 5, 12, 14, 32, 40, 44, 58, 64, 8, 60, 68, 30, 78, 16, 34, 74, 52, 24, 46] (register S16). Suggestion: split the feature into several calls with narrower selectors.
+  p19_chamfer_all: evaluation error: apply_chamfer: the selector matches 80 machinable edges on solid 'cylinder', which exceeds the per-call limit of 12; beveling only the first 12 would silently drop edges [27, 28, 53, 54, 71, 72, 17, 18, 37, 38, 79, 80, 1, 4, 19, 20, 21, 22, 35, 36, 41, 42, 55, 56, 61, 62, 65, 66, 69, 70, 3, 5, 11, 12, 13, 14, 31, 32, 39, 40, 43, 44, 57, 58, 63, 64, 7, 8, 59, 60, 67, 68, 29, 30, 77, 78, 15, 16, 33, 34, 73, 74, 51, 52, 23, 24, 45, 46] (register S16). Suggestion: split the feature into several calls with narrower selectors.
+  p20_fillet_shaft: evaluation error: apply_fillet: the selector matches 40 machinable edges on solid 'cylinder', which exceeds the per-call limit of 12; filletting only the first 12 would silently drop edges [4, 20, 22, 36, 42, 56, 62, 66, 70, 5, 12, 14, 32, 40, 44, 58, 64, 8, 60, 68, 30, 78, 16, 34, 74, 52, 24, 46] (register S16). Suggestion: split the feature into several fillet calls with narrower selectors, e.g. edges(convex && axis_max(+Z)) then edges(convex && axis_min(+Z)), or use within_sphere(...) to work one region at a time.
+  s05_sheetmetal: evaluation error: AetherScript operation 'sheetmetal_flange' is NOT IMPLEMENTED by this kernel (register S10): a sheet-metal edge flange (the old implementation silently returned a plain box). Refusing to report success for a feature that would change nothing; an unimplemented operation must never silently no-op. Suggestion: model the flange explicitly with extrude(...) plus a boolean union, or use the sheet-metal module of `aether-assembly`.
+  s07c_airfoil_op: evaluation error: Unsupported AetherScript pipeline operation 'twisted_airfoil_blade'
+  s08b_thread: evaluation error: drill_hole: argument 'thread' ("M8") is not implemented — thread modelling is not supported, so silently drilling a plain clearance hole instead would deliver the wrong feature. Use a plain hole (drill_hole with an explicit `diameter`) plus a drawing annotation for M8, or the mechanical-feature thread route.
+  s10c_asm_clearance: evaluation error: boolean_intersect('boolean_intersect') produced an empty solid: the operands do not overlap as bodies (disjoint, or touching with a zero-gap contact so the intersection encloses no volume); an empty intersection is not a body (base volume 602190.275490 mm^3, tool volume 107686.913167 mm^3)
+
+whole measured corpus: 49 models, 981 faces, 11347 edges; faces 870/981 (88.69%), edges 9680/11347 (85.31%), total 10550/12328 = 85.58%; position-inconsistent pairs 2147
+
+topology-preserved subset: 35 of 49 measured models; 492 faces, 2600 edges; faces 492/492 (100.00%), edges 2600/2600 (100.00%), total 3092/3092 = 100.00%; position-inconsistent pairs 44
+
+topology changed by the perturbation (14 models; excluded from the survival gate and disclosed here):
+  iso_b1_step: faces 8 -> 10, edges 22 -> 32, survival 80.00%
+  iso_b2_pocket_step: faces 13 -> 15, edges 44 -> 52, survival 84.21%
+  iso_b2b_full_no_chamfer: faces 21 -> 23, edges 54 -> 60, survival 96.00%
+  iso_b7_pocket_only: faces 11 -> 11, edges 34 -> 32, survival 88.89%
+  iso_cross3: faces 9 -> 10, edges 795 -> 30, survival 1.49%
+  p10_multi_let: faces 6 -> 6, edges 12 -> 16, survival 77.78%
+  p21_shell_hole: faces 13 -> 13, edges 406 -> 408, survival 99.28%
+  p22_fillet_box_hole: faces 18 -> 19, edges 473 -> 520, survival 90.84%
+  s01_shaft: faces 23 -> 24, edges 37 -> 39, survival 88.33%
+  s02_bracket: faces 29 -> 29, edges 966 -> 976, survival 98.69%
+  s03_cast: faces 22 -> 22, edges 1455 -> 1475, survival 98.65%
+  s06_manifold: faces 21 -> 21, edges 2797 -> 2783, survival 97.69%
+  s06b_manifold_ref: faces 9 -> 10, edges 800 -> 30, survival 1.48%
+  s08_gear: faces 286 -> 287, edges 852 -> 852, survival 99.21%
+
+models with >= 90% persistent-id survival in the topology-preserved subset: 35/35
+
+coverage: 74 corpus models; 12 skipped-slow; 13 unbuildable; 0 perturbed-build-failed; 0 no-perturbation; 49 measured (parameter perturbation)
+test parameter_perturbation_regression_over_the_deep_test_corpus ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.88s
+

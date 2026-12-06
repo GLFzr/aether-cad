@@ -340,6 +340,59 @@ impl HybridGeometryKernel {
         self.facet_tolerance_reports.read().unwrap().get(&handle).cloned()
     }
 
+    // ========================================================================
+    // WP-I1 (register M08, R55): TNP — persistent topology ids and selector rebinding.
+    //
+    // These are *inherent* methods, deliberately not new `GeometryKernelTrait` members: the
+    // contract is untouched (no D-0xx authorisation was granted for a trait change). The `u64`
+    // handle semantics and the `u32` face/edge ordinals are unchanged; the persistent ids live
+    // beside them, so every existing consumer of `query_selector` / `face_metadata` keeps working.
+    // ========================================================================
+
+    /// Persistent-id map of the solid behind `handle` (faces + edges).
+    ///
+    /// The ids are derived from a coarse parameter-invariant signature (surface type, outward
+    /// direction, adjacency topology, inner-cavity flag) plus a stable tie rank inside a collision
+    /// group — see [`crate::persistent_id`]. They survive a dimension change, unlike `face_id` /
+    /// `edge_id`.
+    pub fn persistent_ids(&self, handle: u64) -> Result<crate::persistent_id::SolidPersistentIds, String> {
+        let st = self.get_solid(handle)?;
+        Ok(crate::persistent_id::SolidPersistentIds::build(&st.solid))
+    }
+
+    /// Freeze a `faces(...)` / `edges(...)` selector result onto persistent ids.
+    pub fn bind_selector(
+        &self,
+        handle: u64,
+        selector: &SemanticSelectorContract,
+    ) -> Result<crate::persistent_id::BoundSelection, String> {
+        let st = self.get_solid(handle)?;
+        crate::persistent_id::BoundSelection::bind(&st.solid, selector)
+    }
+
+    /// Re-resolve a frozen selection on the solid behind `handle` (e.g. after a parameter change
+    /// rebuilt it). `Err` when any selected entity did not survive — never a partial rebind.
+    pub fn rebind_selection(
+        &self,
+        handle: u64,
+        selection: &crate::persistent_id::BoundSelection,
+    ) -> Result<Vec<u32>, String> {
+        let st = self.get_solid(handle)?;
+        selection.rebind(&st.solid)
+    }
+
+    /// Persistent-id rematch report between the solid behind `old_handle` and the rebuilt solid
+    /// behind `rebuilt_handle`.
+    pub fn rematch_persistent_ids(
+        &self,
+        old_handle: u64,
+        rebuilt_handle: u64,
+    ) -> Result<crate::persistent_id::RematchReport, String> {
+        let old = self.get_solid(old_handle)?;
+        let rebuilt = self.get_solid(rebuilt_handle)?;
+        Ok(crate::persistent_id::rematch(&old.solid, &rebuilt.solid))
+    }
+
     fn store_facet_tolerance_report(&self, handle: u64, report: FacetToleranceReport) {
         self.facet_tolerance_reports.write().unwrap().insert(handle, report);
     }

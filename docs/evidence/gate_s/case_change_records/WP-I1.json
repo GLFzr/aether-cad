@@ -1,0 +1,55 @@
+{
+  "record_id": "WP-I1-001",
+  "wp": "WP-I1",
+  "created_at": "2026-12-06T11:05:00+08:00",
+  "commit_at_change": "cd3e41b (master baseline at capture; WP-I1 branch base)",
+  "kind": "draft_only",
+  "frozen_before": "gate-s/baseline-v2 (`tools/gate_s` tree b77ce9ff54b00b580edba65681b4298c66708bbc; report_baseline_v2.json)",
+  "authorised_by": "docs/NEXT_ROUND_PLAN_V3.md §4.5 WP-I1（Gate-S 用例草案 + case_change_record；红线 3 明确不改 tools/gate_s/**）",
+  "files_modified_in_gate_s": [],
+  "case_drafts": "docs/evidence/waves/WP-I1/gate_s_cases/wp_i1_cases_draft.json",
+  "finding_on_existing_case": {
+    "existing_case": "tools/gate_s/cases/c_honesty.json :: C-AUDIT-M08-tnp (class M, build occt, expect face_id_stable=true)",
+    "defect_1_vacuous": "the case evaluates `docs/evidence/deep_test/models/s02b_bracket_nochamfer.aether` and then evaluates the identical source text again — no parameter moves, so the assertion cannot discriminate a persistent id from a build slot.",
+    "defect_2_assertion_too_weak": "even with a real parameter change the assertion `face_id_stable` compares only the *id lists*. Measured on a master-source build: with @param T moved 25 -> 30 mm the two evaluations return ids [1..21] both times (assertion passes) while 8 of those 21 ids carry a different surface kind / outward normal — the exact M08 failure. The correct assertion pairs ids with entity semantics.",
+    "measured_evidence": "docs/evidence/waves/WP-I1/raw/red_gate_s_face_semantics.json (+ .py probe, read-only driver use)",
+    "conclusion": "the existing case does not test TNP and cannot be repaired by only moving a parameter; the draft case `wp-i1-face-semantics-across-a-real-parameter-change` replaces the assertion. It is not merged because the assertion kind is new and tools/gate_s/** is outside WP-I1's write scope."
+  },
+  "draft_cases": [
+    {
+      "id": "wp-i1-face-semantics-across-a-real-parameter-change",
+      "relation": "replaces the assertion of the existing shipped case C-AUDIT-M08-tnp",
+      "needs_new_assertion_kind": "face_semantics_stable",
+      "baseline_verdict_if_merged": "lie (8 of 21 shared face ids name a different face; id list itself equal)",
+      "merge_condition": "Gate-S owner adds the assertion kind; no contract change and no product change is needed for this variant."
+    },
+    {
+      "id": "wp-i1-persistent-id-set-stable-across-rebuild",
+      "relation": "new case for the register's own acceptance wording",
+      "needs_new_assertion_kind": "persistent_ids_stable",
+      "merge_condition": "assertion kind + a persistent-id channel in ConstructiveStepSnapshot (contract D-0xx; WP-I1 red line 2 forbids touching the contract, so it stops and reports)."
+    },
+    {
+      "id": "wp-i1-selector-rebind-is-explicit",
+      "relation": "new case for the stored-selection honesty path",
+      "needs_new_assertion_kind": "persistent_id_rebind_error (or error_text on a stored-selection API)",
+      "merge_condition": "a product stored-selection channel must exist first."
+    }
+  ],
+  "assertion_types_used": [
+    "face_id_stable"
+  ],
+  "assertion_types_proposed": [
+    "face_semantics_stable",
+    "persistent_ids_stable",
+    "persistent_id_rebind_error"
+  ],
+  "existing_cases_modified": [],
+  "baseline_impact": "none (no frozen case file is touched by WP-I1)",
+  "blocked_on": "New assertion kind(s) are needed in tools/gate_s/model.py; the persistent-id/rebind variants additionally need a contract-level channel (D-0xx). WP-I1 delivers the kernel capability and its criterion tests; the Gate-S cases are drafts so the instrument can never silently classify a known product gap as a WP-I1 regression.",
+  "kernel_evidence": {
+    "module": "crates/aether-kernel/src/persistent_id.rs",
+    "criterion_tests": "crates/aether-kernel/tests/wp_i1_persistent_id.rs (persistent_ids_survive_param_change, selector_rebinds_after_rebuild)",
+    "regression": "crates/aether-lang/tests/wp_i1_regression.rs (74-model deep-test corpus: topology-preserved subset 100 % survival, whole corpus 85.61 % with topology-changing models disclosed)"
+  }
+}

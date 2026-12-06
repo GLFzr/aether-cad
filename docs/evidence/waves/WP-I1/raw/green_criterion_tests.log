@@ -1,0 +1,19 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.12s
+     Running tests\wp_i1_persistent_id.rs (G:/newcad/target/wt/WP-I1\debug\deps\wp_i1_persistent_id-e64ae62a89e477d4.exe)
+
+running 3 tests
+planar pocket 50 -> 70: faces 9/9 (100.0%) edges 24/24 (100.0%) total 100.0% missing f=0 e=0 new f=0 e=0 position_inconsistent=0
+planar pocket: 2 of 9 shared ordinal face ids point at a different semantic face after the height change (persistent ids: 9 faces, 33/33 survive)
+test ordinal_ids_are_not_parameter_stable_where_tnp_is_needed ... ok
+selector rebind: old face ordinals [4] -> rebound [4]; old edge ordinals [5, 7, 9, 15] -> rebound [5, 7, 9, 15]; ordinal moved = false
+test selector_rebinds_after_rebuild ... ok
+plate rebuild 50 -> 60: faces 7/7 (100.0%) edges 15/15 (100.0%) total 100.0% missing f=0 e=0 new f=0 e=0 position_inconsistent=0
+plate rebuild 50 -> 72: faces 7/7 (100.0%) edges 15/15 (100.0%) total 100.0% missing f=0 e=0 new f=0 e=0 position_inconsistent=0
+plate rebuild 60 -> 72: faces 7/7 (100.0%) edges 15/15 (100.0%) total 100.0% missing f=0 e=0 new f=0 e=0 position_inconsistent=0
+plate (heights [50.0, 60.0, 72.0]): mean face survival = 1.0000, mean edge survival = 1.0000, mismatch rate = 0 / 3 pairs
+bore radius 12 -> 15: faces 7/7 (100.0%) edges 15/15 (100.0%) total 100.0% missing f=0 e=0 new f=0 e=0 position_inconsistent=0
+counterbored plate 50 -> 74: faces 9/9 (100.0%) edges 18/18 (100.0%) total 100.0% missing f=0 e=0 new f=0 e=0 position_inconsistent=0
+test persistent_ids_survive_param_change ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
