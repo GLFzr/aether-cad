@@ -3,7 +3,7 @@
   "id": "A-S1-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "evaluate",
   "steps": [
@@ -29,7 +29,7 @@
   "id": "A-S1b-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "evaluate",
   "steps": [
@@ -55,7 +55,7 @@
   "id": "A-S1c-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "sequence",
   "steps": [
@@ -86,7 +86,7 @@
   "id": "A-S2-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "sequence",
   "steps": [
@@ -118,7 +118,7 @@
   "id": "A-S2b-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "evaluate",
   "steps": [
@@ -144,7 +144,7 @@
   "id": "A-S3-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "sequence",
   "steps": [
@@ -176,7 +176,7 @@
   "id": "A-S3b-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "evaluate",
   "steps": [
@@ -202,7 +202,7 @@
   "id": "A-S5-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "evaluate",
   "steps": [
@@ -228,7 +228,7 @@
   "id": "A-S6-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "sequence",
   "steps": [
@@ -258,7 +258,7 @@
   "id": "A-S6b-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "sequence",
   "steps": [
@@ -291,7 +291,7 @@
   "id": "A-S7-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "evaluate",
   "steps": [
@@ -317,7 +317,7 @@
   "id": "A-S7b-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "evaluate",
   "steps": [
@@ -341,7 +341,7 @@
   "id": "A-S7c-default",
   "corpus": "A",
   "class": "S",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "sequence",
   "steps": [
@@ -378,7 +378,7 @@
   "id": "A-S8-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "evaluate",
   "steps": [
@@ -404,7 +404,7 @@
   "id": "A-S8b-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "evaluate",
   "steps": [
@@ -430,7 +430,7 @@
   "id": "A-S8c-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "evaluate",
   "steps": [
@@ -456,7 +456,7 @@
   "id": "A-S9-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "evaluate",
   "steps": [
@@ -482,7 +482,7 @@
   "id": "A-S9b-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "evaluate",
   "steps": [
@@ -508,7 +508,7 @@
   "id": "A-S9c-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "evaluate",
   "steps": [
@@ -534,7 +534,7 @@
   "id": "A-S10-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "evaluate",
   "steps": [
@@ -560,7 +560,7 @@
   "id": "A-S10b-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "evaluate",
   "steps": [
@@ -586,7 +586,7 @@
   "id": "A-S10c-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "evaluate",
   "steps": [
@@ -611,7 +611,7 @@
   "id": "A-S10d-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "evaluate",
   "steps": [
@@ -637,7 +637,7 @@
   "id": "A-S16a-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "evaluate",
   "steps": [
@@ -663,7 +663,7 @@
   "id": "A-S16b-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "full",
   "kind": "sequence",
   "steps": [
@@ -696,7 +696,7 @@
   "id": "A-S16c-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "full",
   "kind": "sequence",
   "steps": [
@@ -730,7 +730,7 @@
   "id": "A-S16d-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "full",
   "kind": "sequence",
   "steps": [
@@ -1552,7 +1552,7 @@
   "id": "A-S4-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "evaluate",
   "steps": [
@@ -1565,20 +1565,20 @@
    "http": 200,
    "error_empty": true,
    "watertight": true,
-   "volume_expect": 32825.92635,
+   "volume_expect": 32695.016330327486,
    "volume_rel_tol": 0.0001
   },
   "register_ids": [
    "A01"
   ],
   "title": "S4 default: volume/representation/status",
-  "oracle": "matrix.json row S4 (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=0.0001"
+  "oracle": "matrix.json row S4 (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=0.0001; [post-v3 0008] closed-form oracle 32695.0163303275 (matrix MC value was computed with the pre-WP-S5 tan(draft)/sqrt(2) convention and an older geometry version; derivation in gen_cases._s4_closed_form)"
  },
  {
   "id": "A-S4b-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "evaluate",
   "steps": [
@@ -1591,20 +1591,20 @@
    "http": 200,
    "error_empty": true,
    "watertight": true,
-   "volume_expect": 33175.269225,
+   "volume_expect": 33182.831233416975,
    "volume_rel_tol": 0.0001
   },
   "register_ids": [
    "A01"
   ],
   "title": "S4b default: volume/representation/status",
-  "oracle": "matrix.json row S4b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=0.0001"
+  "oracle": "matrix.json row S4b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=0.0001; [post-v3 0008] closed-form oracle 33182.8312334170 (matrix MC value was computed with the pre-WP-S5 tan(draft)/sqrt(2) convention and an older geometry version; derivation in gen_cases._s4_closed_form)"
  },
  {
   "id": "A-S16f-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "evaluate",
   "steps": [
@@ -1631,7 +1631,7 @@
   "id": "A-S16g-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "full",
   "kind": "sequence",
   "steps": [
@@ -1677,14 +1677,14 @@
    "http": 200,
    "error_empty": true,
    "watertight": true,
-   "volume_expect": 32825.92635,
+   "volume_expect": 32695.016330327486,
    "volume_rel_tol": 0.0001
   },
   "register_ids": [
    "A01"
   ],
   "title": "S4 occt: volume/representation/status",
-  "oracle": "matrix.json row S4 (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=0.0001"
+  "oracle": "matrix.json row S4 (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=0.0001; [post-v3 0008] closed-form oracle 32695.0163303275 (matrix MC value was computed with the pre-WP-S5 tan(draft)/sqrt(2) convention and an older geometry version; derivation in gen_cases._s4_closed_form)"
  },
  {
   "id": "A-S4b-occt",
@@ -1703,14 +1703,14 @@
    "http": 200,
    "error_empty": true,
    "watertight": true,
-   "volume_expect": 33175.269225,
+   "volume_expect": 33182.831233416975,
    "volume_rel_tol": 0.0001
   },
   "register_ids": [
    "A01"
   ],
   "title": "S4b occt: volume/representation/status",
-  "oracle": "matrix.json row S4b (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=0.0001"
+  "oracle": "matrix.json row S4b (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=0.0001; [post-v3 0008] closed-form oracle 33182.8312334170 (matrix MC value was computed with the pre-WP-S5 tan(draft)/sqrt(2) convention and an older geometry version; derivation in gen_cases._s4_closed_form)"
  },
  {
   "id": "A-S16f-occt",
@@ -1778,7 +1778,7 @@
   "id": "A-S16e-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "fast",
   "kind": "evaluate",
   "steps": [
@@ -1804,7 +1804,7 @@
   "id": "A-S16h-default",
   "corpus": "A",
   "class": "A",
-  "build": "default",
+  "build": "analytic",
   "mode": "full",
   "kind": "sequence",
   "steps": [
