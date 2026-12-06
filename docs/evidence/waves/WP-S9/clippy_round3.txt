@@ -1,0 +1,2 @@
+    Checking aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-S9\crates\aether-mcp)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.20s
