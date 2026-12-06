@@ -43,7 +43,7 @@
           },
           "after": {
             "status": "PASSED",
-            "error_text": "fillet: requested fillet 40.000 mm cannot be built on this selection: edge 1 meets face 4 along 50.000 mm of perpendicular face width and the face carries 4 selected edge(s), so the feature needs 80.000 mm of tangent contact perpendicular to the edge ... (WP-S4 geometric invariant, register S09); defence in depth: the same body measures 208686.622737 mm^3 removal = 0.66x the closed form 315893.903479, below the analytic 0.9x floor"
+            "error_text": "fillet: requested 40.000 mm cannot be built on this selection: on planar face #<id> the two selected straight edges #<a> and #<b> are parallel and their tangent lines are only 50.000 mm apart in the face plane, while the two tangent contacts need 80.000 mm between them ... (WP-S4 geometric invariant, register S09). Round-4 final design: the narrowed straight-edge contact gate is a hard Err again and the same cut-through body is independently refused by the structural extreme-face evidence (result bbox loses 6.213 mm on the y axis although the plate has planar faces at y = 0 and y = 80); the global volume band is no longer the gate for this case (its 12-edge selection has contact overlap, so the report says band:not_applicable), and the earlier 0.9x/0.8x global-floor claims are superseded (see REPORT §4.1)"
           }
         },
         {

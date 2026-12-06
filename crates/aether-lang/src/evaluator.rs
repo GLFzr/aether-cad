@@ -207,9 +207,7 @@ pub struct EvaluationReport {
     /// WP-S4: the auditable geometric-invariant reports of the fillet/chamfer steps, in step
     /// order. Each report says which checks were enforced and — via `coverage_notes` /
     /// `volume_check_disabled_reason` — which could not be, so a caller can never read an `Ok`
-    /// without knowing whether the invariant layer was able to measure the result. `warnings`
-    /// carries the pre-build contact diagnostics that did not block the build (they are hints,
-    /// the measured checks are the gate).
+    /// without knowing whether the invariant layer was able to measure the result.
     pub feature_invariants: Vec<FeatureInvariantReport>,
     /// WP-D2 / M01: every `let` pipeline's final solid handle, keyed by its declared name.
     ///
@@ -971,24 +969,44 @@ fn extract_closed_sketch_loop(
 //    the earlier one. A result whose new blend radius differs from the request (R6 -> R0.49, or
 //    an OCCT R40 that really produced an R6) is an `Err`. Tolerance is per backend: 1e-9 relative
 //    for the analytic kernel's exact annotation, 1e-6 for OCCT.
-// 2. **Volume direction + bounds (all-convex selections only).** A fillet/chamfer of a *convex*
-//    edge only removes material, and the amount is bounded by the per-edge cross-section formula
-//    integrated along the edge: `r^2 * (cot(theta/2) - (pi - theta)/2)` for a rolling-ball
-//    fillet and `d^2 * sin(theta) / 2` for a chamfer. The measured removal must be a removal at
-//    all (a de-material feature that adds material or changes nothing is an `Err`, register A03)
-//    and must lie inside the band calibrated on measured legal results: `[0.8, 3] x` for the
-//    analytic faceted blend, `[0.5, 3] x` for a true OCCT rolling ball and for a chamfer. This
-//    measured band is the **authoritative** refusal for a body cut through itself: the audited
-//    R40 plate removes 0.66x the closed form (-52 %) and is refused here; the R20 self-healing
-//    shrink is refused by the measured radius in check 1.
+// 2. **Volume direction + qualified magnitude band (all-convex selections only).** A fillet/chamfer
+//    of a *convex* edge only removes material (a de-material feature that adds material or changes
+//    nothing is an `Err`, register A03). The per-edge cross-section formula
+//    `r^2 * (cot(theta/2) - (pi - theta)/2)` (fillet) / `d^2 * sin(theta) / 2` (chamfer) is a
+//    *linear* sum: it is only exact when the selected features do not interact. So the magnitude
+//    band is applied **only when every qualification condition holds** (round 4 review):
+//    (a) every selected edge is provably convex (the whole section runs only then);
+//    (b) the selection has **no contact overlap**: no two selected edges share a corner (shared
+//        vertices make the per-edge sums overlap — legal half-span fillets such as
+//        `box(10)^3 |> fillet(convex, 4.9)` legitimately measure 0.788x of the linear sum, so a
+//        global band false-kills them);
+//    (c) the closed form is applicable: every selected edge is a straight planar-planar edge and
+//        the input has no free-form surface (only planes/cylinders);
+//    (d) for a fillet, the measured-radius identity was enforceable (a fillet whose produced blend
+//        could not be measured has no independent radius evidence).
+//    When a condition fails the band does not run; the report says
+//    `band:not_applicable(<reasons>)` and only the measured-radius/topology/direction checks judge
+//    the result. The band floor stays 0.8x (it was **not** re-tuned); for the qualified,
+//    non-overlapping analytic selections the measured ratio is ~1.36x (2-chord over-cut) or 1.0x
+//    (chamfer), so the floor is a gross-loss net, not the feasibility proof.
+// 3. **Structural B-Rep evidence (all-convex selections): extreme-face preservation.** A tangent
+//    fillet/chamfer only trims the faces it touches; it cannot detach the body from a face's plane.
+//    So for every axis direction where the *input* has a planar face lying on the input bounding
+//    box (normal parallel to the axis and plane at the bbox extreme), the result bounding box must
+//    still reach that same coordinate. A shrunk bounding box means the feature consumed faces it
+//    cannot legitimately reach — the audited R40 cut-through loses **6.213 mm** off the 80 mm side
+//    although the plate has faces at y = 0 and y = 80 (the 0.788x legal half-span fillet keeps its
+//    bbox exactly). This is the structural replacement for the global band: it catches R40/R26..R35
+//    type cut-throughs with a geometry invariant that is independent of the removal-ratio scale.
 //
-// The pre-build tangent-contact model (`convex_request_fit_diagnostic`) is deliberately **a
-// warning, not a gate**. It reasons with straight tangent lines, but a real B-rep represents a
-// circular boundary (a drilled-hole rim) as a chain of short chord edges whose tangent lines can
+// The pre-build tangent-contact model (`convex_request_fit_error`) is a **hard gate for straight
+// planar-planar edges only**. It reasons with straight tangent lines, while a real B-rep represents
+// a circular boundary (a drilled-hole rim) as a chain of short chord edges whose tangent lines can
 // be closer than the contact width even though the actual curved strips never meet; an earlier
 // revision refused such a legal fixture on that model (the servo-valve fixture: 0.489 mm chord
-// distance vs a 2 mm chamfer contact, false kill). A warning is kept because it is a useful hint,
-// and the authoritative verdict stays on the measured result, never on a pre-build inference.
+// distance vs a 2 mm chamfer contact, false kill). The round-4 fix is the narrowing: only the
+// straight planar-planar edges the analytic engine actually cuts get a verdict, and for those the
+// contact span is an exact necessary condition, so the narrowed model is a hard `Err` again.
 //
 // There is deliberately **no direction-agnostic "the radius must fit the face span" bound**: an
 // earlier revision had one and it read a plate's 20 mm thickness (parallel to the edge) as the
@@ -1019,15 +1037,16 @@ pub const INVARIANT_OCCT_REL_TOL: f64 = 1e-6;
 
 /// Lower bound of the measured/expected material-removal ratio for an **analytic** fillet.
 ///
-/// This band is the **authoritative post-build refusal** now that the pre-build tangent-contact
-/// model is only a diagnostic: a body that was cut through itself is recognised by the amount of
-/// material it actually removed. The floor is calibrated on measured legal analytic results — the
-/// audited convex fixtures measure 1.05x..2.26x, and the worst legal case is the
-/// sharp-corner-dominated rhombus R13 at **0.887x** (per-edge closed forms overlap at the acute
-/// vertices, so the measured removal is legitimately below their sum) — while the audited R40
-/// broken body measures **0.661x** (208,686.62 mm^3 against a 315,893.90 mm^3 closed form,
-/// -52 %). 0.8 leaves ~10 % margin below the lowest legal measurement and ~21 % above the lie, so
-/// neither a legal fixture nor the R40 defect can drift across it.
+/// This band is only applied to **qualified** selections (no contact overlap, straight
+/// planar-planar edges, no free-form surface, radius identity enforceable — see
+/// `verify_bevel_result`). It is a gross-loss net, not the feasibility proof: the structural
+/// extreme-face check and the pre-build contact gate are the geometry proofs. For a qualified
+/// analytic 2-chord blend the measured removal is ~1.36x the linear closed form (the chords
+/// over-cut the true arc), and a chamfer measures ~1.0x. The 0.8 floor was deliberately **not**
+/// re-tuned in round 4: the round-3 claim that 0.887x was the lowest legal measurement was wrong
+/// (legal half-span fillets measure 0.788x — they are now excluded from the band by the contact-
+/// overlap qualification instead of by a lower floor, which is the correct fix: a global band
+/// cannot be calibrated across interacting and non-interacting selections).
 const INVARIANT_ANALYTIC_FILLET_LOWER_FRACTION: f64 = 0.8;
 
 /// Lower bound for an **OCCT** fillet: the true rolling ball removes at least ~0.74x the closed
@@ -1107,16 +1126,6 @@ pub struct FeatureInvariantReport {
     pub volume_check_disabled_reason: Option<String>,
     /// Checks that could not be evaluated because the backend could not describe the solid.
     pub coverage_notes: Vec<String>,
-    /// Diagnostics that did not block the build but that a caller should look at.
-    ///
-    /// The only producer today is the pre-build tangent-contact model
-    /// (`convex_request_fit_diagnostic`): it says the straight-edge contact strips of the request
-    /// *may* not fit the selected faces. It is deliberately **not** a refusal, because that model
-    /// cannot prove infeasibility for faceted curved boundaries (the audited servo-valve fixture
-    /// is a legal build that it used to false-kill). The authoritative refusal is always the
-    /// measured evidence (blend-radius identity and the volume band), so an empty list is normal
-    /// and a non-empty list is a hint, not a failure.
-    pub warnings: Vec<String>,
 }
 
 /// The removal cross-section of a rolling-ball fillet of `radius` at interior material angle
@@ -1195,7 +1204,6 @@ pub fn verify_bevel_result(
         volume_bounds_mm3: None,
         volume_check_disabled_reason: None,
         coverage_notes: Vec::new(),
-        warnings: Vec::new(),
     };
 
     // ---- topology evidence -------------------------------------------------
@@ -1238,34 +1246,37 @@ pub fn verify_bevel_result(
         .iter()
         .all(|edge| edge.convexity == EdgeConvexityTag::Convex);
 
-    // ---- 1. pre-build tangent-contact diagnostic (provably convex selections only) ----
+    // ---- 1. pre-build tangent-contact gate (provably convex selections only) ----
     //
-    // The contact model below says the request's tangent strips *may* not fit the faces they are
-    // measured against. It is recorded as a `warnings` entry and deliberately **does not block
-    // the build** (WP-S4 review round 3): the model reasons about straight tangent lines while a
-    // real B-rep represents a circular boundary as a chain of short chord edges, so it can
-    // derive a "violation" between two chords of the same hole rim that never meet in the actual
-    // geometry. The audited legal servo-valve fixture (box + 4 holes + top fillet + 1 mm bottom
-    // chamfer) is exactly that case and an earlier revision refused it (false kill, see
-    // `convex_request_fit_diagnostic`). What a caller gets from `warnings` is a hint; what makes
-    // a result an `Err` is the *measured* evidence below (steps 3 and 4: the blend-radius
-    // identity and the volume direction/band). R40/R20 stay refused there on measured numbers.
+    // The contact model below is a **hard gate for the geometry it can speak about**: straight,
+    // planar-planar edges that the analytic bevel engine actually cuts. A model verdict on such
+    // an edge is an exact necessary condition for the request to fit, so a violation refuses the
+    // build before the kernel can silently produce a cut-through body.
     //
-    // The diagnostic is only run when every selected edge is provably convex: a concave fillet
+    // Curved boundaries are deliberately not given a verdict (round 4 correction): a real B-rep
+    // represents a drilled-hole rim as a chain of short chord edges, and the straight-tangent
+    // strip model can derive a "violation" between two chords that never meet in the actual
+    // (annular) contact geometry. The round-3 revision narrowed the model to
+    // `is_straight_planar_edge` and demoted it to a warning on the (wrong) assumption that the
+    // narrowing alone was not enough; the review's destructive check showed the narrowed model
+    // is a hard gate without breaking any legal fixture (the servo-valve fixture and the
+    // `rewriter` tests stay green). So: narrowed model = hard `Err`, the false kill stays fixed.
+    //
+    // The gate is only run when every selected edge is provably convex: a concave fillet
     // legitimately fills a reflex corner (F07) and has no convex rolling-ball constraint, and a
     // mixed/undecidable selection is not given a verdict it cannot prove. If the metadata needed
     // to measure the constraint is unavailable the gap is recorded in `coverage_notes`.
     if report.all_selected_edges_convex {
-        match convex_request_fit_diagnostic(op, requested_mm, &selected_edges, &base_faces) {
+        match convex_request_fit_error(op, requested_mm, &selected_edges, &base_faces) {
             Ok(()) => {}
-            Err(FitDiagnostic::MayNotFit(message)) => report.warnings.push(message),
-            Err(FitDiagnostic::Unmeasurable(reason)) => report
+            Err(FitVerdict::Infeasible(message)) => return Err(message),
+            Err(FitVerdict::Unmeasurable(reason)) => report
                 .coverage_notes
-                .push(format!("convex contact diagnostic skipped: {reason}")),
+                .push(format!("convex contact gate skipped: {reason}")),
         }
     } else {
         report.coverage_notes.push(
-            "selection is not provably convex: no convex contact diagnostic and no volume \
+            "selection is not provably convex: no convex contact gate and no volume \
              invariant are imposed (F07 guard; a concave/free-form fillet may legally add material)"
                 .to_string(),
         );
@@ -1365,7 +1376,8 @@ pub fn verify_bevel_result(
         }
     }
 
-    // ---- 4. volume direction + bounds (provably convex selections only) ----
+    // ---- 4. volume direction + structural evidence + qualified band -----------
+    //    (provably convex selections only; see the module-level invariant contract above) ----
     if !report.all_selected_edges_convex {
         report.volume_check_disabled_reason = Some(
             "the selected edges are not all provably convex (WP-S3 convexity tags): a concave or \
@@ -1389,6 +1401,27 @@ pub fn verify_bevel_result(
         ));
     }
     let removal = -delta;
+
+    // ---- 4a. structural B-Rep evidence (round 4) ------------------------------
+    // A tangent fillet/chamfer trims the faces it touches but cannot move or delete their planes.
+    // So the result must still reach every input bounding-box extreme that is carried by an
+    // extreme planar face; a shrinking bbox means the feature consumed faces it cannot legally
+    // reach (R40 cut-through: -6.213 mm on the 80 mm side). This replaces the global volume band
+    // as the scale-free structural refusal — the band is only a qualified magnitude net (4b).
+    let shortfalls = extreme_face_shortfalls(&base_faces, &before, &after);
+    if !shortfalls.is_empty() {
+        return Err(format!(
+            "{op}: the result's bounding box detached from the input's extreme planar face \
+             plane(s): {}. A tangent {op} only trims the faces it touches and cannot detach the \
+             body from a face plane, so the feature consumed faces it cannot legitimately reach \
+             and the body was cut through itself (the audited R40 plate loses 6.213 mm off its \
+             80 mm side and removes only 0.661x the closed form, while the legal half-span \
+             box(10,10,10) R4.9 fillet keeps its bbox bit-for-bit). Refusing the silent shrink \
+             (WP-S4 structural invariant, register S09)",
+            shortfalls.join("; ")
+        ));
+    }
+
     if kernel_reported_degradation {
         report.volume_check_disabled_reason = Some(
             "the kernel reported a partially applied / degraded feature (success with a warning,              contract D17/D-024); the closed-form magnitude bound cannot be calibrated against a              partial application, so only the volume direction and the measured blend radii are              enforced"
@@ -1401,6 +1434,18 @@ pub fn verify_bevel_result(
     // contribute to the expected removal. (OCCT's rolling ball handles curved edges too, so the
     // full selection is calibrated there.)
     let analytic_representation = faces_look_analytic(&result_faces);
+
+    // ---- 4b. qualified magnitude band (round 4) --------------------------------
+    // The linear per-edge cross-section sum is exact only for non-interacting features of the
+    // analytic bevel engine: no shared corners (contact overlap), all selected edges straight
+    // planar-planar, no free-form input surfaces, and (for a fillet) an enforceable measured
+    // radius identity. Anything else records `band:not_applicable(<reasons>)` and leaves the
+    // verdict to the radius / direction / structural checks instead of a global ratio band.
+    let band_reasons = volume_band_not_applicable_reasons(op, &selected_edges, &base_faces, &report);
+    if !band_reasons.is_empty() {
+        report.volume_check_disabled_reason = Some(format!("band:not_applicable({})", band_reasons.join("; ")));
+        return Ok(report);
+    }
     let face_surface: HashMap<u32, SurfaceTypeTag> = base_faces
         .iter()
         .map(|face| (face.face_id, face.surface_kind.clone()))
@@ -1457,10 +1502,9 @@ pub fn verify_bevel_result(
         // check above; the magnitude bound only has to catch an order-of-magnitude loss.
         INVARIANT_CHAMFER_LOWER_FRACTION
     } else if analytic_representation {
-        // The measured band is the authoritative refusal now that the pre-build contact model is
-        // only a diagnostic: legal analytic fixtures measure 1.05x..2.26x (the sharp-corner
-        // dominated rhombus R13 at 0.887x is the worst legal case), while the R40 broken body
-        // measures 0.661x and is refused by the 0.8 floor.
+        // Qualified analytic selections have no contact overlap (see 4b), so the measured ratio is
+        // the 2-chord over-cut (~1.36x) and the floor is a gross-loss net only; it was not
+        // re-tuned in round 4 (a global band could not be calibrated for interacting selections).
         INVARIANT_ANALYTIC_FILLET_LOWER_FRACTION
     } else {
         // A true OCCT rolling-ball fillet removes at least ~0.74x the closed form even at the
@@ -1488,24 +1532,23 @@ pub fn verify_bevel_result(
     Ok(report)
 }
 
-/// Outcome of the pre-build tangent-contact diagnostic (`Ok(())` = the model found no concern).
+/// Outcome of the pre-build tangent-contact gate (`Ok(())` = the request fits).
 #[derive(Debug, Clone, PartialEq)]
-enum FitDiagnostic {
-    /// The straight-edge contact model says the request *may* not fit. A **warning**, never a
-    /// refusal: the model cannot prove infeasibility for faceted curved boundaries (see the
-    /// function docs), so the build proceeds and the measured checks judge the result.
-    MayNotFit(String),
+enum FitVerdict {
+    /// The request cannot be built: a straight planar-planar face carries less in-plane span
+    /// between two parallel selected edge lines than the two tangent contacts need.
+    Infeasible(String),
     /// The metadata needed to measure the constraint is missing (no verdict is invented).
     Unmeasurable(String),
 }
 
-/// Pre-build tangent-contact **diagnostic** (a hint; never a build gate).
+/// Pre-build tangent-contact **gate** (a hard refusal; straight planar-planar edges only).
 ///
 /// A rolling-ball fillet of radius `r` is tangent to both adjacent faces, so its contact strip on a
 /// face runs `setback` mm inside that face, parallel to the beveled edge
 /// (`setback = r / tan(theta_int/2)`, i.e. `r` at a 90 deg corner; for a chamfer the leg is `d`).
 /// For two **parallel** selected edges on one planar face (the common "opposite sides" pair) the
-/// two strips face each other, so the face would have to span at least `setback_a + setback_b`
+/// two strips face each other, so the face has to span at least `setback_a + setback_b`
 /// *between the two edge lines measured in the face plane*. That in-plane line distance is the
 /// only correct span: a slanted face's axis-aligned bbox projection is not its width (the audited
 /// trapezoid face is 1005 mm wide but 100 mm across its bbox, the rhombus face 44.72 mm vs 20 mm
@@ -1514,32 +1557,33 @@ enum FitDiagnostic {
 /// meet at a vertex and are blended there; curved faces are excluded because their "line distance"
 /// is not planar.
 ///
-/// **Why this is only a diagnostic.** The straight-line model is a statement about tangent lines,
-/// while a real B-rep approximates a circular boundary (every drilled-hole rim) by a chain of
-/// short chord edges, each with its own midpoint tangent. Two chords of the same or of two
-/// different rims can have parallel tangent lines that are closer than the contact width even
-/// though the actual (curved) contact strips never touch. The audited servo-valve fixture
-/// (100 x 80 x 50 box + 4 holes + a top fillet + a 1 mm bottom chamfer) is exactly that: its
-/// bottom chamfer selection contains 160 chord edges of four hole rims, two of them (#24/#179)
-/// report tangent lines 0.489 mm apart in the bottom plane while the chamfer "needs" 2 x 1 mm —
-/// and the fixture is a legal build (the analytic bevel engine only cuts its four straight
-/// planar-planar bottom edges). An earlier revision returned `Err` here and refused that legal
-/// fixture: a false kill. So a contact-span violation is reported as a warning and the
-/// authoritative refusal is the *measured* result (`verify_bevel_result` steps 3/4: blend-radius
-/// identity and the volume direction/band), which is where the audited R40/R20 lies are caught.
+/// **Why only straight planar-planar edges get a verdict.** The straight-line model is a statement
+/// about tangent lines, while a real B-rep approximates a circular boundary (every drilled-hole
+/// rim) by a chain of short chord edges, each with its own midpoint tangent. Two chords of the
+/// same or of two different rims can have parallel tangent lines that are closer than the contact
+/// width even though the actual (curved) contact strips never touch. The audited servo-valve
+/// fixture (100 x 80 x 50 box + 4 holes + a top fillet + a 1 mm bottom chamfer) is exactly that:
+/// its bottom chamfer selection contains 160 chord edges of four hole rims, two of them
+/// (#24/#179) report tangent lines 0.489 mm apart in the bottom plane while the chamfer "needs"
+/// 2 x 1 mm — and the fixture is a legal build (the analytic bevel engine only cuts its four
+/// straight planar-planar bottom edges). Round 3 first refused it (false kill) and then demoted
+/// the whole model to a warning; round 4 fixed the actual defect by **narrowing** the model to the
+/// edges the analytic engine actually cuts (`is_straight_planar_edge`) and keeping it a hard gate
+/// for those (the narrowed model rejects nothing legal: the servo-valve fixture, the vertical-edge
+/// R12, the chained and the slanted-face fixtures all stay green).
 ///
-/// To keep the hint sound it is measured only on edges the analytic bevel engine can actually
-/// cut — straight, provably convex, planar-planar edges (`healing.rs::is_planar_planar`) — and
-/// only for planar parallel pairs. When the metadata needed is missing the gap is recorded as
-/// `Unmeasurable` instead of a verdict being invented.
-fn convex_request_fit_diagnostic(
+/// For a straight planar-planar edge the contact span is an exact necessary condition, so a
+/// violation is a hard `Err` (the audited R40 plate: 50 mm between the two parallel edge lines on
+/// a 50 mm-high side face, needs 2 x 40 mm). If the metadata needed is missing the gap is recorded
+/// as `Unmeasurable` (a coverage note), never a verdict.
+fn convex_request_fit_error(
     op: &'static str,
     requested_mm: f64,
     selected_edges: &[&EdgeMetadataContract],
     base_faces: &[FaceMetadataContract],
-) -> Result<(), FitDiagnostic> {
+) -> Result<(), FitVerdict> {
     if base_faces.is_empty() {
-        return Err(FitDiagnostic::Unmeasurable(
+        return Err(FitVerdict::Unmeasurable(
             "input face metadata is unavailable".to_string(),
         ));
     }
@@ -1566,7 +1610,7 @@ fn convex_request_fit_diagnostic(
             unmeasurable.push(format!("face {face_id} is missing from the input face metadata"));
             continue;
         };
-        // Curved faces have no planar in-plane line distance: no hint is derived from them.
+        // Curved faces have no planar in-plane line distance: no verdict is derived from them.
         if face.surface_kind != SurfaceTypeTag::Plane {
             continue;
         }
@@ -1591,7 +1635,7 @@ fn convex_request_fit_diagnostic(
                 let (Some(tangent_a), Some(tangent_b)) = (unit3(edge_a.tangent), unit3(edge_b.tangent)) else {
                     continue;
                 };
-                // Only provable opposite (parallel) edge pairs get a span hint.
+                // Only provable opposite (parallel) edge pairs get a span verdict.
                 let parallel = tangent_a[0] * tangent_b[0] + tangent_a[1] * tangent_b[1] + tangent_a[2] * tangent_b[2];
                 if parallel.abs() < 1.0 - 1e-6 {
                     continue;
@@ -1613,26 +1657,23 @@ fn convex_request_fit_diagnostic(
                 if line_distance <= 1e-6 {
                     // Two collinear selected-edge segments of the same boundary line (a boolean
                     // can split one edge into pieces). They are not an opposite-side pair, so no
-                    // span hint is derived from them.
+                    // span bound is derived from them.
                     continue;
                 }
                 pairs_checked += 1;
                 let needed = setbacks[first] + setbacks[second];
                 if needed > line_distance * (1.0 + INVARIANT_ANALYTIC_REL_TOL) + 1e-12 {
                     let suggestion = line_distance * 0.5;
-                    return Err(FitDiagnostic::MayNotFit(format!(
-                        "{op}: the pre-build straight-edge contact model suggests the requested \
-                         {:.3} mm may not fit: on planar face #{} the selected edges #{} and #{} \
-                         are straight and parallel and their tangent lines are only {:.3} mm \
-                         apart in the face plane, while two tangent contacts need {:.3} mm \
-                         between them. This is a diagnostic only, not a refusal: the model does \
-                         not apply to faceted curved boundaries (a drilled-hole rim is a chain of \
-                         chord edges), so the build proceeds and the result is judged on measured \
-                         evidence instead (WP-S4 geometric invariant, register S09). If the body \
-                         really was cut through, the measured blend radius / volume checks will \
-                         refuse it; otherwise request at most {:.3} mm, split the selection with \
-                         axis/sphere filters, or widen the part (in-plane edge-line distance {:.3} \
-                         mm).",
+                    return Err(FitVerdict::Infeasible(format!(
+                        "{op}: requested {:.3} mm cannot be built on this selection: on planar face \
+                         #{} the two selected straight edges #{} and #{} are parallel and their \
+                         tangent lines are only {:.3} mm apart in the face plane, while the two \
+                         tangent contacts need {:.3} mm between them. Executing it anyway produces \
+                         a body cut through itself while reporting success (the audited R40/R20 \
+                         silent shrink, WP-S4 geometric invariant, register S09). Suggestion: \
+                         request at most {:.3} mm, split the selection with axis/sphere filters, or \
+                         widen the part; the same radius on a wider face is accepted (in-plane \
+                         edge-line distance {:.3} mm).",
                         requested_mm,
                         face_id,
                         edge_a.edge_id,
@@ -1647,13 +1688,13 @@ fn convex_request_fit_diagnostic(
         }
     }
     if pairs_checked == 0 {
-        let mut reason = "no provable straight planar-planar parallel selected-edge pair on a \
-                          planar face; the pre-build contact diagnostic is unproven"
+        let mut reason = "no straight planar-planar parallel selected-edge pair on a planar face, \
+                          so the contact span is unproven"
             .to_string();
         if !unmeasurable.is_empty() {
             reason.push_str(&format!(" ({})", unmeasurable.join("; ")));
         }
-        return Err(FitDiagnostic::Unmeasurable(reason));
+        return Err(FitVerdict::Unmeasurable(reason));
     }
     Ok(())
 }
@@ -1662,8 +1703,8 @@ fn convex_request_fit_diagnostic(
 /// it has at least two adjacent faces and all of them are planes.
 ///
 /// A curved boundary (a drilled-hole rim) has a cylindrical adjacent face, so its tangent-line
-/// contact model is not the straight-strip model this diagnostic is built on; including it is
-/// what produced the chord-pair false kill this diagnostic must not repeat.
+/// contact model is not the straight-strip model this gate is built on; including it is what
+/// produced the chord-pair false kill that the narrowing fixes.
 fn is_straight_planar_edge(edge: &EdgeMetadataContract, face_surface: &HashMap<u32, SurfaceTypeTag>) -> bool {
     edge.adjacent_face_ids.len() >= 2
         && edge
@@ -1675,7 +1716,7 @@ fn is_straight_planar_edge(edge: &EdgeMetadataContract, face_surface: &HashMap<u
 /// Tangent contact distance of a fillet (`r / tan(theta_int/2)`) or chamfer (`d`), in mm.
 ///
 /// Returns `None` for an edge whose dihedral angle is too close to flat to bevel (the analytic
-/// builder skips it too) — such an edge contributes no contact and no pair hint.
+/// builder skips it too) — such an edge contributes no contact and no pair bound.
 fn contact_setback_mm(op: &'static str, requested_mm: f64, edge: &EdgeMetadataContract) -> Option<f64> {
     if (edge.dihedral_angle_deg - 180.0).abs() < INVARIANT_FLAT_EDGE_SKIP_DEG {
         return None;
@@ -1690,6 +1731,200 @@ fn contact_setback_mm(op: &'static str, requested_mm: f64, edge: &EdgeMetadataCo
         requested_mm / (theta * 0.5).tan()
     };
     (setback.is_finite() && setback > 0.0).then_some(setback)
+}
+
+/// Endpoints of a straight edge reconstructed from its contract metadata (`midpoint ± tangent *
+/// length / 2`). The contract does not carry vertices, and for the analytic bevel engine's inputs
+/// the straight planar-planar edges are exactly the ones this reconstruction is exact for.
+fn straight_edge_endpoints(edge: &EdgeMetadataContract) -> Option<[[f64; 3]; 2]> {
+    let tangent = unit3(edge.tangent)?;
+    if !(edge.length_mm.is_finite() && edge.length_mm > 1e-3) {
+        return None;
+    }
+    let half = edge.length_mm * 0.5;
+    let mut out = [[0.0; 3]; 2];
+    for (index, sign) in [-1.0_f64, 1.0].iter().enumerate() {
+        out[index] = [
+            edge.midpoint_mm[0] + sign * tangent[0] * half,
+            edge.midpoint_mm[1] + sign * tangent[1] * half,
+            edge.midpoint_mm[2] + sign * tangent[2] * half,
+        ];
+    }
+    Some(out)
+}
+
+fn same_point(a: [f64; 3], b: [f64; 3]) -> bool {
+    let d2 = (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2);
+    d2 <= 1e-12
+}
+
+/// Qualification of the per-edge linear volume band (round 4 review). Returns the reasons the
+/// band must **not** be applied; an empty vector means the band is applicable.
+///
+/// The linear closed form `sum(L * cross_section)` is exact only when the selected features do not
+/// interact and the analytic engine can represent every one of them:
+///
+/// * **no contact overlap**: two selected edges sharing a corner have interacting fillet/chamfer
+///   surfaces, which the linear sum cannot model. Legal half-span fillets (`box(10)^3 |>
+///   fillet(convex, 4.9)`) measure 0.788x of the linear sum, so a global band false-kills them —
+///   the qualification (not a lower floor) is the correct fix.
+/// * **closed form applicable**: every selected edge must be a straight planar-planar edge (the
+///   analytic bevel engine cuts only those; a curved/chord edge's expected contribution is not
+///   representable) and the input must not contain free-form surfaces.
+/// * **radius identity enforceable** (fillet only): a fillet whose produced blend could not be
+///   measured has no independent radius evidence; the band must not be the only check.
+fn volume_band_not_applicable_reasons(
+    op: &'static str,
+    selected_edges: &[&EdgeMetadataContract],
+    base_faces: &[FaceMetadataContract],
+    report: &FeatureInvariantReport,
+) -> Vec<String> {
+    let mut reasons = Vec::new();
+    let face_surface: HashMap<u32, SurfaceTypeTag> = base_faces
+        .iter()
+        .map(|face| (face.face_id, face.surface_kind.clone()))
+        .collect();
+
+    // (c) closed form applicable: straight planar-planar edges + no free-form input surface.
+    let non_straight: Vec<u32> = selected_edges
+        .iter()
+        .filter(|edge| !is_straight_planar_edge(edge, &face_surface))
+        .map(|edge| edge.edge_id)
+        .collect();
+    if !non_straight.is_empty() {
+        reasons.push(format!(
+            "closed form not exact: {} selected edge(s) are curved or not planar-planar ({:?}); the \
+             analytic bevel engine does not cut them",
+            non_straight.len(),
+            non_straight
+        ));
+    }
+    let free_form: Vec<u32> = base_faces
+        .iter()
+        .filter(|face| !matches!(face.surface_kind, SurfaceTypeTag::Plane | SurfaceTypeTag::Cylinder))
+        .map(|face| face.face_id)
+        .collect();
+    if !free_form.is_empty() {
+        reasons.push(format!(
+            "closed form not applicable: the input carries free-form face(s) {:?}",
+            free_form
+        ));
+    }
+
+    // (b) no contact overlap: no two selected straight edges share a corner.
+    if non_straight.is_empty() {
+        let mut endpoints: Vec<([[f64; 3]; 2], u32)> = Vec::new();
+        for edge in selected_edges {
+            match straight_edge_endpoints(edge) {
+                Some(points) => endpoints.push((points, edge.edge_id)),
+                None => reasons.push(format!(
+                    "edge {} has no usable straight-edge geometry, so contact overlap cannot be excluded",
+                    edge.edge_id
+                )),
+            }
+        }
+        'pairs: for first in 0..endpoints.len() {
+            for second in (first + 1)..endpoints.len() {
+                let (a, a_id) = endpoints[first];
+                let (b, b_id) = endpoints[second];
+                for point_a in a {
+                    for point_b in b {
+                        if same_point(point_a, point_b) {
+                            reasons.push(format!(
+                                "contact overlap: selected edges #{a_id} and #{b_id} share a corner, \
+                                 so their fillet/chamfer surfaces interact and the linear closed-form \
+                                 sum is not exact"
+                            ));
+                            break 'pairs;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // (d) fillet: the measured radius identity must have been enforceable.
+    if op == "fillet" && report.measured_blend_radii_mm.is_empty() {
+        reasons.push(
+            "no newly produced blend radius was measurable, so the measured-radius identity could \
+             not be enforced"
+                .to_string(),
+        );
+    }
+    reasons
+}
+
+/// Structural B-Rep evidence: a tangent material-removal feature only trims the faces it touches,
+/// so it cannot detach the body from an **extreme planar face plane** of the input.
+///
+/// For every axis direction where the input has a planar face lying on the input bounding box
+/// (its normal parallel to the axis and its plane at the bbox extreme), the result's bounding box
+/// must still reach that same coordinate. A shrinking bbox means faces were consumed that the
+/// feature cannot legitimately reach: the audited R40 plate loses 6.213 mm off the 80 mm side
+/// while it has planar faces at y = 0 and y = 80, whereas the legal 0.788x half-span fillet
+/// (`box(10)^3 |> fillet(convex, 4.9)`) keeps its bbox bit-for-bit. This is the structural
+/// replacement for the global volume band: it is independent of the removal-ratio scale.
+fn extreme_face_shortfalls(
+    base_faces: &[FaceMetadataContract],
+    before: &aether_contracts::SolidMetricsContract,
+    after: &aether_contracts::SolidMetricsContract,
+) -> Vec<String> {
+    let axis_names = ["x", "y", "z"];
+    let mut required: Vec<(usize, bool)> = Vec::new();
+    for axis in 0..3 {
+        let span = (before.bbox_max_mm[axis] - before.bbox_min_mm[axis]).abs();
+        let tol = 1e-6 * span.max(1.0) + 1e-9;
+        let mut min_hit = false;
+        let mut max_hit = false;
+        for face in base_faces {
+            if face.surface_kind != SurfaceTypeTag::Plane {
+                continue;
+            }
+            let normal = face.normal[axis];
+            if normal.abs() < 1.0 - 1e-6 {
+                continue;
+            }
+            if normal > 0.0 {
+                if (face.bbox_max_mm[axis] - before.bbox_max_mm[axis]).abs() <= tol {
+                    max_hit = true;
+                }
+            } else if (face.bbox_min_mm[axis] - before.bbox_min_mm[axis]).abs() <= tol {
+                min_hit = true;
+            }
+        }
+        if min_hit {
+            required.push((axis, false));
+        }
+        if max_hit {
+            required.push((axis, true));
+        }
+    }
+    let mut shortfalls = Vec::new();
+    for (axis, is_max) in required {
+        let span = (before.bbox_max_mm[axis] - before.bbox_min_mm[axis]).abs();
+        let tol = 1e-6 * span.max(1.0) + 1e-9;
+        let (before_coord, after_coord) = if is_max {
+            (before.bbox_max_mm[axis], after.bbox_max_mm[axis])
+        } else {
+            (before.bbox_min_mm[axis], after.bbox_min_mm[axis])
+        };
+        let shortfall = if is_max {
+            before_coord - after_coord
+        } else {
+            after_coord - before_coord
+        };
+        if shortfall > tol {
+            shortfalls.push(format!(
+                "{}{} {:.6} mm (input extreme {:.6}, result reaches {:.6})",
+                axis_names[axis],
+                if is_max { "+" } else { "-" },
+                shortfall,
+                before_coord,
+                after_coord
+            ));
+        }
+    }
+    shortfalls
 }
 
 fn unit3(v: [f64; 3]) -> Option<[f64; 3]> {

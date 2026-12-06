@@ -48,6 +48,23 @@ fn edges_all_of(tag: EdgeConvexityTag) -> SemanticSelectorContract {
     }
 }
 
+/// The vertical convex edges of a plate: a selection whose edges share no corner, i.e. one for
+/// which the per-edge linear volume band **is** qualified (no contact overlap). Used to keep the
+/// band path covered after the round-4 qualification (an all-12-edge box selection overlaps at
+/// every corner and must not be given a global ratio band).
+fn convex_vertical_edges() -> SemanticSelectorContract {
+    SemanticSelectorContract {
+        domain: TopologyDomain::Edges,
+        predicate: SemanticPredicateContract::And(vec![
+            SemanticPredicateContract::EdgeConvexity(EdgeConvexityTag::Convex),
+            SemanticPredicateContract::EdgeParallel {
+                axis: [0.0, 0.0, 1.0],
+                angle_tol_deg: 1.0,
+            },
+        ]),
+    }
+}
+
 // ---------------------------------------------------------------------------
 // S09: a fillet must equal the request or be refused — never silently shrunk.
 // ---------------------------------------------------------------------------
@@ -61,17 +78,19 @@ fn edges_all_of(tag: EdgeConvexityTag) -> SemanticSelectorContract {
 /// * `box(10, 10, 10) |> fillet(radius = 20)`: volume 1,000 -> **118.536768** (-88.1 %), the
 ///   self-healing path silently replaced R20 by R9.6.
 ///
-/// The two cases are caught by independent measured-evidence checks:
-/// * the **volume band** (the authoritative refusal): R40 keeps a 40 mm annotation but its body is
-///   cut open — it only removes 208,686.62 mm^3 where the closed form for 12 convex 90 deg edges
-///   of R40 is 315,893.90 mm^3 (0.661x, below the 0.8x calibrated floor);
-/// * the **newly produced blend radius** (R20's self-healing path actually produces R9.6).
+/// The two cases are caught by independent evidence checks (round-4 design):
+/// * R40 — the **pre-build tangent-contact gate**: on the 50 mm-high side faces the two parallel
+///   selected edge lines are 50 mm apart and two R40 contacts need 80 mm, so the request cannot
+///   fit. The **structural extreme-face check** independently refuses the same body (its bbox
+///   loses 6.213 mm off the 80 mm side although the plate has faces at y = 0 and y = 80; see
+///   `structural_bbox_evidence_refuses_cut_through_fillet`).
+/// * R20 — the **newly produced blend radius** (self-healing actually produces R9.6).
 ///
-/// The pre-build tangent-contact model is deliberately *not* the gate any more: it is only a
-/// `report.warnings` diagnostic (see `convex_request_fit_diagnostic` in the evaluator), because
-/// the straight-tangent model false-killed a legal fixture (a drilled-hole rim is a chain of chord
-/// edges whose tangent lines can be closer than the contact width even though the curved strips
-/// never meet). The measured numbers above are what refuse these two audited lies.
+/// A **global volume band is deliberately not the gate** (round-4 correction): legal half-span
+/// fillets measure 0.788x of the linear closed form (`box(10,10,10) R4.9`), so the band only runs
+/// for qualified non-overlapping selections (see `volume_band_not_applicable_reasons` in the
+/// evaluator). The R40-specific structural evidence above is scale-free and catches the cut-through
+/// without false-killing those legal fillets.
 #[test]
 #[allow(non_snake_case)]
 fn R40_fillet_is_error_not_silent_shrink() {
@@ -85,9 +104,8 @@ fn R40_fillet_is_error_not_silent_shrink() {
         "the error must name the feature and the requested radius, got: {r40}"
     );
     assert!(
-        r40.contains("measured material removal") && r40.contains("outside the accepted bounds"),
-        "R40 must be refused on measured evidence (the volume band below the 0.8x calibrated \
-         floor), got: {r40}"
+        r40.contains("cannot be built") && r40.contains("in the face plane"),
+        "R40 must be refused by the pre-build contact gate (the straight-edge span proof), got: {r40}"
     );
     assert!(
         r40.contains("WP-S4") && r40.contains("S09"),
@@ -100,9 +118,12 @@ fn R40_fillet_is_error_not_silent_shrink() {
         "fillet(radius = 20mm) on a 10 mm cube",
     );
     assert!(
-        r20.contains("20") && r20.contains("newly produced blend radius"),
-        "the R20 silent shrink must be refused on measured evidence (the radius the result \
-         actually produced), got: {r20}"
+        r20.contains("20")
+            && (r20.contains("newly produced blend radius")
+                || (r20.contains("cannot be built") && r20.contains("in the face plane"))),
+        "the R20 silent shrink must be refused on measured/contact evidence (a 10 mm cube cannot \
+         carry a 2r = 40 mm contact on its 10 mm faces, and the self-healing path would otherwise \
+         produce R9.6), got: {r20}"
     );
 
     // The fix must not refuse everything: legal radii on the very same body still evaluate, remove
@@ -139,6 +160,19 @@ fn R40_fillet_is_error_not_silent_shrink() {
                  (measured on the result), which is not the requested radius"
             );
         }
+        // Round 4: a 12-edge box selection has contact overlap at every corner, so the linear
+        // volume band is not qualified for it — the measured radius and the structural checks are
+        // what judge the result (a global band would false-kill legal half-span fillets).
+        let invariant = &report.feature_invariants[0];
+        assert!(
+            invariant.volume_bounds_mm3.is_none(),
+            "an all-12-edge box selection has contact overlap and must not be given a global band: {invariant:?}"
+        );
+        let reason = invariant.volume_check_disabled_reason.as_deref().unwrap_or_default();
+        assert!(
+            reason.contains("band:not_applicable") && reason.contains("contact overlap"),
+            "the report must state why the band was not applied, got: {reason}"
+        );
     }
 }
 
@@ -310,7 +344,9 @@ fn invariant_does_not_kill_concave_fillet() {
         "the activation control must fail on the volume direction, got: {error}"
     );
 
-    // And a real fillet on the same box must still be accepted with its measured removals.
+    // And a real fillet on the same box must still be accepted with its measured removals. Round 4:
+    // the 12-edge selection overlaps at every corner, so the linear band is `not_applicable`; the
+    // acceptance is pinned to the measured radius identity (and the structural bbox check).
     let (filleted, _warning) = kernel
         .apply_fillet(box_base, &convex, 2.0, "fillet-r2")
         .expect("a 2 mm fillet on a 100x80x50 box must build");
@@ -318,8 +354,13 @@ fn invariant_does_not_kill_concave_fillet() {
         .expect("a real 2 mm convex fillet must be accepted");
     assert!(report.all_selected_edges_convex);
     assert!(
-        report.volume_bounds_mm3.is_some(),
-        "a provably convex fillet must be volume-checked"
+        report.volume_bounds_mm3.is_none(),
+        "an overlapping 12-edge selection must not be given a global band: {report:?}"
+    );
+    let reason = report.volume_check_disabled_reason.as_deref().unwrap_or_default();
+    assert!(
+        reason.contains("band:not_applicable") && reason.contains("contact overlap"),
+        "the disabled band must explain the contact overlap, got: {reason}"
     );
     assert!(report.volume_delta_mm3 < 0.0);
 }
@@ -535,10 +576,14 @@ fn degraded_success_skips_magnitude_bound_but_keeps_sign() {
 
     let kernel = HybridGeometryKernel::new();
     let base = kernel.create_box(100.0, 80.0, 50.0, "base").unwrap();
-    let convex = edges_all_of(EdgeConvexityTag::Convex);
+    // Round 4: the band only runs for qualified (non-overlapping) selections, so this fixture uses
+    // the four vertical edges — the same box's 12-edge selection overlaps at every corner and is
+    // `band:not_applicable`. The closed form for a 10 mm chamfer on the four 50 mm vertical edges
+    // is 4 * 50 * (10^2 / 2) = 10,000 mm^3.
+    let convex = convex_vertical_edges();
     // A "chamfer result" that only removed a tiny 2x2x2 corner (8 mm^3) while the closed form for
-    // a 10 mm chamfer on 12 convex edges is 46,000 mm^3: the magnitude bound must refuse it while
-    // the kernel reports a full application ...
+    // a 10 mm chamfer on the four vertical edges is 10,000 mm^3: the magnitude bound must refuse it
+    // while the kernel reports a full application ...
     let cutter = kernel.create_box(2.0, 2.0, 2.0, "cutter").unwrap();
     let partial = kernel
         .boolean_op(base, cutter, ConstructiveOpKind::BooleanSubtract, "partial-chamfer")
@@ -590,14 +635,15 @@ fn degraded_success_skips_magnitude_bound_but_keeps_sign() {
     );
 }
 
-/// Review round 2 / WP-S9 P1-prime interaction (generalised): a legal fillet on a **slanted**
-/// face must not be refused by a face-width inference. The pre-build contact diagnostic measures
-/// the span **in the face plane between the actual selected edge lines**, never with an
+/// Review round 2 / WP-S9 P1-prime interaction (generalised), round-4 semantics: a legal fillet
+/// on a **slanted** face must not be refused by a face-width inference. The pre-build contact gate
+/// measures the span **in the face plane between the actual selected edge lines**, never with an
 /// axis-aligned face-bbox projection: a slanted face's bbox is far narrower than the face (the
 /// audited trapezoid side face is 1005 x 500 mm but only 100 mm across its bbox, the rhombus side
 /// face 44.72 x 30 mm but 20 mm across its bbox). Both are legal builds (R51 / R13) whose measured
-/// blend radius equals the request exactly; the contact diagnostic is only a warning, so what this
-/// test pins is that neither the diagnostic nor the volume band refuses them.
+/// blend radius equals the request exactly. Their 12-edge selections overlap at every corner, so
+/// the linear volume band is `band:not_applicable` (round 4): acceptance here is pinned to the
+/// contact gate, the measured radius and the structural bbox check — not to a global ratio band.
 #[test]
 fn slanted_face_fillet_not_rejected() {
     let trapezoid = r#"
@@ -658,9 +704,181 @@ let f = extrude(sketch = rhombus, distance = 30.0mm)
             1,
             "{label}: the fit/radius report must be surfaced"
         );
+        let invariant = &report.feature_invariants[0];
         assert!(
-            report.feature_invariants[0].volume_bounds_mm3.is_some(),
-            "{label}: a provably convex selection must be volume-checked"
+            invariant.volume_bounds_mm3.is_none(),
+            "{label}: a selection with contact overlap at its corners must not get a global band: {invariant:?}"
+        );
+        let reason = invariant.volume_check_disabled_reason.as_deref().unwrap_or_default();
+        assert!(
+            reason.contains("band:not_applicable") && reason.contains("contact overlap"),
+            "{label}: the report must say why the band is not applicable, got: {reason}"
         );
     }
+}
+
+/// Round-4 B1 regression: legal **near-half-span** fillets legitimately measure only **0.788x** of
+/// the linear closed form and were false-killed by the global 0.8x band in the round-3 tree.
+///
+/// `box(10,10,10) |> fillet(edges(convex), 4.9)` removes 487.473679 mm^3 where the linear per-edge
+/// sum is 618.310812 mm^3 (0.7884x); `box(40,40,40) R19.6` behaves identically (0.7884x). Both are
+/// legal builds: the analytic kernel produces a watertight body with the requested blend radius on
+/// every blend face (the OCCT rolling ball builds `box(10) R4.9` too, removal 460.75 mm^3). Their
+/// 12-edge selections overlap at every corner, so the round-4 qualification marks the band
+/// `not_applicable` instead of using a lower floor (a global band cannot be calibrated across
+/// interacting and non-interacting selections).
+#[test]
+fn legal_half_span_fillet_not_rejected() {
+    let cases = [
+        (
+            "box(10,10,10) R4.9",
+            "let b = box(dx = 10.0mm, dy = 10.0mm, dz = 10.0mm)\n    \
+             |> fillet(target = edges(convex), radius = 4.9mm);",
+            4.9_f64,
+        ),
+        (
+            "box(10,10,10) R5.0 (exact half span)",
+            "let b = box(dx = 10.0mm, dy = 10.0mm, dz = 10.0mm)\n    \
+             |> fillet(target = edges(convex), radius = 5.0mm);",
+            5.0_f64,
+        ),
+        (
+            "box(40,40,40) R19.6",
+            "let b = box(dx = 40.0mm, dy = 40.0mm, dz = 40.0mm)\n    \
+             |> fillet(target = edges(convex), radius = 19.6mm);",
+            19.6_f64,
+        ),
+    ];
+    for (label, source, requested) in cases {
+        let report = evaluate(source).unwrap_or_else(|error| {
+            panic!(
+                "{label}: a legal half-span fillet must not be refused (its removal is legitimately \
+                 below the linear per-edge sum because the fillets interact at the corners); got: {error}"
+            )
+        });
+        let last = report.snapshots.last().expect("fillet snapshot");
+        assert!(
+            last.volume_delta_mm3 < 0.0,
+            "{label}: the fillet must remove material, got delta {}",
+            last.volume_delta_mm3
+        );
+        assert!(last.is_watertight, "{label}: the accepted body must stay watertight");
+        // A legal half-span fillet keeps the input bbox (the structural extreme-face check relies on
+        // this; R40/R26..R35 type cut-throughs shrink it instead).
+        let first = report.snapshots.first().expect("box snapshot");
+        for axis in 0..3 {
+            let tol = 1e-6 * (first.bbox_max_mm[axis] - first.bbox_min_mm[axis]).max(1.0) + 1e-9;
+            assert!(
+                (last.bbox_min_mm[axis] - first.bbox_min_mm[axis]).abs() <= tol
+                    && (last.bbox_max_mm[axis] - first.bbox_max_mm[axis]).abs() <= tol,
+                "{label}: a legal fillet must keep the input bbox (axis {axis}), got {:?}..{:?} vs {:?}..{:?}",
+                last.bbox_min_mm,
+                last.bbox_max_mm,
+                first.bbox_min_mm,
+                first.bbox_max_mm
+            );
+        }
+        let radii: Vec<f64> = last
+            .faces
+            .iter()
+            .filter(|face| face.provenance_feature == "fillet")
+            .filter_map(|face| face.cylinder_radius_mm)
+            .collect();
+        assert!(!radii.is_empty(), "{label}: the blend must be measurable");
+        for radius in &radii {
+            assert!(
+                (radius - requested).abs() <= 1e-9 * requested,
+                "{label}: measured blend radius {radius} != requested {requested}"
+            );
+        }
+        let invariant = &report.feature_invariants[0];
+        assert!(
+            invariant.volume_bounds_mm3.is_none(),
+            "{label}: a 12-edge box selection overlaps at every corner and must not get a global band, \
+             report: {invariant:?}"
+        );
+        let reason = invariant.volume_check_disabled_reason.as_deref().unwrap_or_default();
+        assert!(
+            reason.contains("band:not_applicable") && reason.contains("contact overlap"),
+            "{label}: the band must be recorded as not applicable, got: {reason}"
+        );
+    }
+}
+
+/// Round-4 B2 regression: the narrowed contact gate is a **hard refusal** again. A 50 mm-thick
+/// plate cannot take R26..R35 on all 12 convex edges: the two parallel selected edge lines on a
+/// 50 mm-high side face are only 50 mm apart while two tangent contacts need 2r = 52..70 mm.
+///
+/// Round 3 demoted this model to a warning, and all of these built "successfully" with a removal
+/// of 0.81..0.95x the linear sum — a ratio the band did not catch even though the OCCT authority
+/// refuses them (`R26/R30/R35` return self-intersecting bodies, `R40` does not fit). The narrowed
+/// model is a hard `Err` again.
+#[test]
+fn overlapping_fillet_request_is_hard_error() {
+    for radius in [26.0_f64, 28.0, 30.0, 32.0, 35.0] {
+        let source = format!(
+            "let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)\n    \
+             |> fillet(target = edges(convex), radius = {radius}mm);"
+        );
+        let error = expect_error(
+            &source,
+            &format!("R{radius} on all 12 edges of a 50 mm-thick plate (contact overlap)"),
+        );
+        assert!(
+            error.contains("cannot be built") && error.contains("in the face plane"),
+            "R{radius} must be refused by the narrowed straight-edge contact gate, got: {error}"
+        );
+        assert!(
+            error.contains("WP-S4") && error.contains("S09"),
+            "the refusal must cite the invariant/register entry, got: {error}"
+        );
+    }
+}
+
+/// Round-4 structural evidence: a material-removal result that **detaches from an extreme planar
+/// face plane** of the input is a cut-through body, independent of any removal-ratio band.
+///
+/// This test feeds `verify_bevel_result` a synthetic corrupted result (the same style as the
+/// existing direction-check fixtures): the result is 6.213 mm inset on the y axis although the
+/// input plate has planar faces at y = 0 and y = 80. The audited R40 cut-through has exactly this
+/// signature (bbox loses 6.213 mm off the 80 mm side, removal only 0.661x the closed form). The
+/// requested 2 mm radius passes the pre-build contact gate on the base box, so the structural
+/// check is what must refuse the result.
+#[test]
+fn structural_bbox_evidence_refuses_cut_through_fillet() {
+    use aether_contracts::ConstructiveOpKind;
+
+    let kernel = HybridGeometryKernel::new();
+    let base = kernel.create_box(100.0, 80.0, 50.0, "plate").expect("plate");
+    // y extent 80 -> 67.5736, inset 6.2132 on both sides: the R40 bbox-loss signature.
+    let inset = kernel.create_box(100.0, 67.573_593, 50.0, "inset").expect("inset box");
+    let inset = kernel
+        .translate_solid(inset, [0.0, 6.213_203, 0.0], "inset-y")
+        .expect("translate inset");
+    let notch = kernel.create_box(2.0, 2.0, 2.0, "notch").expect("notch");
+    let notch = kernel
+        .translate_solid(notch, [0.0, 6.213_203, 0.0], "notch-y")
+        .expect("translate notch into the inset corner");
+    let result = kernel
+        .boolean_op(inset, notch, ConstructiveOpKind::BooleanSubtract, "cut-through")
+        .expect("cut-through result");
+    let error = verify_bevel_result(
+        &kernel,
+        "fillet",
+        base,
+        result,
+        &edges_all_of(EdgeConvexityTag::Convex),
+        2.0,
+        "fillet",
+        false,
+    )
+    .expect_err("a result whose bbox detached from the input's extreme face plane must be refused");
+    assert!(
+        error.contains("bounding box") && error.contains("extreme planar face"),
+        "the refusal must name the structural extreme-face evidence, got: {error}"
+    );
+    assert!(
+        error.contains("WP-S4") && error.contains("S09"),
+        "the structural refusal must cite the invariant/register entry, got: {error}"
+    );
 }
