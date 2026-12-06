@@ -1,0 +1,10 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
+     Running tests\wp_k10_shell_brep.rs (G:/newcad/target/wt/WP-K10\debug\deps\wp_k10_shell_brep-45fe697197528cf5.exe)
+
+running 3 tests
+test open_top_shell_is_allowed ... ok
+test shell_volume_matches_closed_form ... ok
+test shell_with_holes_step_is_manifold ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
