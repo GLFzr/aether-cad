@@ -536,11 +536,56 @@ fn merge_outer_and_holes_2d(mut outer: Vec<Point2<f64>>, holes: Vec<Vec<Point2<f
 }
 
 /// 2D ear-clipping triangulation returning index triples into `poly`.
+///
+/// ## Complexity (WP-K11 / M20)
+///
+/// The historical implementation rescanned *every* active vertex for containment once per
+/// candidate ear, i.e. `O(m^2)` work per ear and `O(m^3)` for the polygon. A drilled plate's face
+/// is a rectangle with `k` bridged circular holes, so `m` grows with the hole count and the
+/// factorial-ish growth made one face take hundreds of milliseconds. This version keeps the exact
+/// same predicate and - crucially - the exact same "best quality ear" choice, but answers the
+/// containment question through a uniform grid over the active vertices: the grid build is
+/// `O(m)`, and for a candidate ear only the vertices inside the triangle's bounding box are
+/// tested. The chosen ear is therefore bit-identical to the historical one (the predicate is
+/// unchanged), which is why every existing mesh/volume expectation stays valid.
 fn ear_clip_2d(poly: &[Point2<f64>]) -> Vec<[usize; 3]> {
     let n = poly.len();
     if n < 3 {
         return vec![];
     }
+    // WP-K11 (M20): static uniform grid over the polygon vertices. The historical implementation
+    // rebuilt nothing but rescanned every active vertex for containment once per candidate ear,
+    // i.e. O(m^3) for the polygon. A drilled plate's face is a rectangle with `k` bridged circular
+    // holes, so `m` grows with the hole count and one face took hundreds of milliseconds. This
+    // version keeps the exact same predicate and the exact same "best quality ear" choice (so the
+    // produced triangles are unchanged), but answers the containment question from the grid: only
+    // vertices whose cell overlaps the candidate triangle's bounding box are tested, and retired
+    // vertices are skipped through `alive`. A vertex inside a triangle always lies inside its
+    // bounding box, so the predicate outcome is identical.
+    let (mut xmin, mut ymin) = (f64::INFINITY, f64::INFINITY);
+    let (mut xmax, mut ymax) = (f64::NEG_INFINITY, f64::NEG_INFINITY);
+    for p in poly {
+        xmin = xmin.min(p.x);
+        ymin = ymin.min(p.y);
+        xmax = xmax.max(p.x);
+        ymax = ymax.max(p.y);
+    }
+    let span = (xmax - xmin).max(ymax - ymin).max(1e-12);
+    let nbins = ((n as f64).sqrt().ceil() as usize).clamp(1, 64);
+    let cell = (span / nbins as f64).max(1e-12);
+    let gx = ((xmax - xmin) / cell).floor() as i32 + 1;
+    let gy = ((ymax - ymin) / cell).floor() as i32 + 1;
+    let to_cell = |p: Point2<f64>| -> (i32, i32) {
+        (
+            (((p.x - xmin) / cell).floor() as i32).clamp(0, gx - 1),
+            (((p.y - ymin) / cell).floor() as i32).clamp(0, gy - 1),
+        )
+    };
+    let mut grid: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
+    for (i, p) in poly.iter().enumerate() {
+        grid.entry(to_cell(*p)).or_default().push(i);
+    }
+    let mut alive = vec![true; n];
     let mut active: Vec<usize> = (0..n).collect();
     let mut tris = Vec::with_capacity(n.saturating_sub(2));
     let mut guard = 0usize;
@@ -548,11 +593,12 @@ fn ear_clip_2d(poly: &[Point2<f64>]) -> Vec<[usize; 3]> {
     while active.len() > 3 && guard < n * n + 16 {
         guard += 1;
         let m = active.len();
+        let active_snapshot: Vec<usize> = active.clone();
         let mut best_ear: Option<(usize, f64)> = None;
         for idx in 0..m {
-            let i_prev = active[(idx + m - 1) % m];
-            let i_curr = active[idx];
-            let i_next = active[(idx + 1) % m];
+            let i_prev = active_snapshot[(idx + m - 1) % m];
+            let i_curr = active_snapshot[idx];
+            let i_next = active_snapshot[(idx + 1) % m];
             let a = poly[i_prev];
             let b = poly[i_curr];
             let c = poly[i_next];
@@ -560,19 +606,32 @@ fn ear_clip_2d(poly: &[Point2<f64>]) -> Vec<[usize; 3]> {
             if cross <= 1e-15 {
                 continue;
             }
-            // Check no other vertex inside OR on the open edges/diagonal of triangle (a, b, c)
+            // Any vertex that can satisfy `point_in_or_on_tri_2d` lies in the triangle's bbox.
+            let (tx0, ty0) = (a.x.min(b.x).min(c.x), a.y.min(b.y).min(c.y));
+            let (tx1, ty1) = (a.x.max(b.x).max(c.x), a.y.max(b.y).max(c.y));
+            let (cx0, cy0) = to_cell(Point2::new(tx0, ty0));
+            let (cx1, cy1) = to_cell(Point2::new(tx1, ty1));
             let mut has_inside = false;
-            for &other_i in &active {
-                if other_i == i_prev || other_i == i_curr || other_i == i_next {
-                    continue;
-                }
-                let p = poly[other_i];
-                if (p - a).norm_squared() < 1e-18 || (p - b).norm_squared() < 1e-18 || (p - c).norm_squared() < 1e-18 {
-                    continue;
-                }
-                if point_in_or_on_tri_2d(p, a, b, c) {
-                    has_inside = true;
-                    break;
+            'cells: for cx in cx0..=cx1 {
+                for cy in cy0..=cy1 {
+                    if let Some(bucket) = grid.get(&(cx, cy)) {
+                        for &other_i in bucket {
+                            if !alive[other_i] || other_i == i_prev || other_i == i_curr || other_i == i_next {
+                                continue;
+                            }
+                            let p = poly[other_i];
+                            if (p - a).norm_squared() < 1e-18
+                                || (p - b).norm_squared() < 1e-18
+                                || (p - c).norm_squared() < 1e-18
+                            {
+                                continue;
+                            }
+                            if point_in_or_on_tri_2d(p, a, b, c) {
+                                has_inside = true;
+                                break 'cells;
+                            }
+                        }
+                    }
                 }
             }
             if !has_inside {
@@ -584,10 +643,11 @@ fn ear_clip_2d(poly: &[Point2<f64>]) -> Vec<[usize; 3]> {
             }
         }
         if let Some((idx, _)) = best_ear {
-            let i_prev = active[(idx + m - 1) % m];
-            let i_curr = active[idx];
-            let i_next = active[(idx + 1) % m];
+            let i_prev = active_snapshot[(idx + m - 1) % m];
+            let i_curr = active_snapshot[idx];
+            let i_next = active_snapshot[(idx + 1) % m];
             tris.push([i_prev, i_curr, i_next]);
+            alive[i_curr] = false;
             active.remove(idx);
         } else {
             // Degenerate bridge fallback: accept smallest positive-area ear
@@ -611,6 +671,7 @@ fn ear_clip_2d(poly: &[Point2<f64>]) -> Vec<[usize; 3]> {
                 let i_curr = active[idx];
                 let i_next = active[(idx + 1) % m];
                 tris.push([i_prev, i_curr, i_next]);
+                alive[i_curr] = false;
                 active.remove(idx);
             } else {
                 break;

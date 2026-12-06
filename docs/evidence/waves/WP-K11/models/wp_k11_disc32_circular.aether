@@ -1,0 +1,13 @@
+// WP-K11 (M20) disc-family performance fixture: 32 circular-pattern through-holes.
+//
+// This is the closest expressible descendant of the audited `s16_pattern48_circ` model:
+// WP-S6/S07 rejects `pattern_circular(count = 48)` (the cap is 32), and the frozen A-S16d
+// volume oracle 305111.4785166407 is exactly this 32-hole disc (the historical clamp of 48).
+// Closed form: pi*100^2*10 - 32*pi*(6/2)^2*10 = 305111.4785166407 mm^3.
+//
+// CURRENT STATUS on the WP-K11 tip: 6.62 s, i.e. still over the 2 s budget — this case is
+// deliberately in the corpus to expose that residual defect (see
+// docs/evidence/waves/WP-K11/REPORT.md §5 and case_change_records/WP-K11.json).
+let disc = cylinder(radius = 100.0mm, height = 10.0mm, center = [0mm, 0mm, 0mm], axis = [0mm, 0mm, 1mm])
+    |> pattern_circular(count = 32, pcd = 160.0mm, hole_diam = 6.0mm,
+                        center = [0mm, 0mm, -1mm], depth = 12.0mm);
