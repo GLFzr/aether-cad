@@ -1,7 +1,7 @@
 # WP-K11 报告（N 元布尔 + 性能，M20）
 
-> 工作树 `.worktrees/WP-K11`（分支 `task/WP-K11`），基线 `bca6b0b`，收尾已 `git merge master`（`b2cd361`，
-> 合并提交 `b6c7ab8`）。所有数字为同一台机器、同一 `debug` 构建、同一模型实测，原始日志在
+> 工作树 `.worktrees/WP-K11`（分支 `task/WP-K11`），基线 `bca6b0b`，收尾已两次 `git merge master`：
+> `b2cd361`（合并提交 `b6c7ab8`）与最新 `ce63ed1`（合并提交 `6c7cda2`，最终 tip）。所有数字为同一台机器、同一 `debug` 构建、同一模型实测，原始日志在
 > `target/tmp/wp-k11-*.log`（本机）。报数规则：§5 同时给出 `fixed` / `resolved` / `not_covered` 三个数。
 
 ## 1. 做了什么（逐条对应计划 §4.3 WP-K11 动作编号）
@@ -54,11 +54,11 @@
 
 | # | 判据 | 实测值（WP-K11 tip） | 命令 | 结论 |
 |---|---|---|---|---|
-| 1 | `forty_eight_holes_under_2s`（warm-up 后计时） | **0.499 s**（基线 b2cd361：80.106 s） | `cargo test -j 1 -p aether-app --test wp_k11_nary_boolean -- --nocapture --test-threads=1` | 通过 |
-| 2 | `twenty_nine_step_chain_under_2s` | **1.490 s**（基线：14.079 s） | 同上 | 通过 |
-| 3 | `evaluate_response_under_5mb`（默认响应字节） | **496 126 B**（基线：22 062 649 B） | 同上 | 通过 |
+| 1 | `forty_eight_holes_under_2s`（warm-up 后计时） | **0.501 s**（合并后复跑；基线 b2cd361：80.106 s） | `cargo test -j 1 -p aether-app --test wp_k11_nary_boolean -- --nocapture --test-threads=1` | 通过 |
+| 2 | `twenty_nine_step_chain_under_2s` | **1.380 s**（合并后复跑；基线：14.079 s） | 同上 | 通过 |
+| 3 | `evaluate_response_under_5mb`（默认响应字节） | **496 171 B**（合并后复跑；基线：22 062 649 B） | 同上 | 通过 |
 | 4 | 精度：N 元 vs 逐次 rel ≤ 1e-6 | **rel = 0.0**，体积/面数完全一致 | 同上（`nary_boolean_volume_matches_sequential_subtract`） | 通过 |
-| 5 | `cargo test -j 1 -p aether-kernel -p aether-app` 全绿；既有测试一个不少 | **246 passed / 0 failed / 0 ignored**（48 个 test binary；无删除/跳过） | 见 §6 | 通过 |
+| 5 | `cargo test -j 1 -p aether-kernel -p aether-app` 全绿；既有测试一个不少 | **251 passed / 0 failed / 0 ignored**（49 个 test binary，合并最新 master 后；无删除/跳过） | 见 §6 | 通过 |
 | 6 | `cargo fmt --all -- --check` | exit 0 | 见 §6 | 通过 |
 | 7 | `cargo clippy -j 1 --workspace --all-targets -- -D warnings` | exit 0 | 见 §6 | 通过 |
 | 8 | 性能对照（同机、同模型、同构建） | 见下表 | 见 §6 | 通过 |
@@ -159,21 +159,21 @@ export RUST_TEST_THREADS=1
 
 # 三条判据 + 精度（全部绿）
 cargo test -j 1 -p aether-app --test wp_k11_nary_boolean -- --nocapture --test-threads=1
-#   forty_eight_holes_under_2s ............ 0.499 s (runs=[0.4985])
-#   twenty_nine_step_chain_under_2s ........ 1.490 s (runs=[1.4905])
-#   evaluate_response_under_5mb ............ 496126 bytes (1.376 s), mesh_included=false, 29 snapshots
+#   forty_eight_holes_under_2s ............ 0.501 s (runs=[0.5011])
+#   twenty_nine_step_chain_under_2s ........ 1.380 s (runs=[1.3798])
+#   evaluate_response_under_5mb ............ 496171 bytes (1.400 s), mesh_included=false, 29 snapshots
 #   nary_boolean_volume_matches_sequential_subtract: 813150.444078 == 813150.444078, 54 == 54 faces
 
 # 既有套件（零删除、零跳过）
-cargo test -j 1 -p aether-kernel -p aether-app      # 246 passed / 0 failed / 0 ignored (48 binaries)
+cargo test -j 1 -p aether-kernel -p aether-app      # 251 passed / 0 failed / 0 ignored (49 binaries)
 
 # 门禁
 cargo fmt --all -- --check                          # exit 0
 cargo clippy -j 1 --workspace --all-targets -- -D warnings   # exit 0
 
 # 合并基线 master
-git merge master                                    # b2cd361 -> merge commit b6c7ab8, 无冲突
+git merge master   # b2cd361 -> b6c7ab8；master 前进到 ce63ed1 后再 merge -> 6c7cda2，均无冲突
 ```
 
-> 收尾状态：分支 `task/WP-K11`，已合并 master `b2cd361`；未提交 master。Gate-S 用例与 instrument 追加待
-> Lead/ Gate-S WP 合并（见 §5.6）。
+> 收尾状态：分支 `task/WP-K11`，最终 tip `6c7cda2`（已合并 master `ce63ed1`）；未提交 master。Gate-S 用例与
+> instrument 追加待 Lead/Gate-S WP 合并（见 §5.6）。
