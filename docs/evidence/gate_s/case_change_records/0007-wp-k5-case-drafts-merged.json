@@ -1,0 +1,156 @@
+{
+ "record_id": "0007-wp-k5-case-drafts-merged",
+ "date": "2026-12-06",
+ "author": "gate-fix (WP0.2 Gate-S owner; case drafts authored by wp-k5)",
+ "approved_by": "Lead — D-031（WP-K5 追认）/ D-032 与 2026-12-06 派单（Gate-S 构建口径改造 + 重冻结 v3；M18/六通道类用例标 default 或 occt）",
+ "kind": "additive cases (new file only)",
+ "frozen_before": "gate-s/baseline-v2 (tools/gate_s tree b77ce9ff54b00b580edba65681b4298c66708bbc)",
+ "source": {
+  "draft": "docs/evidence/waves/WP-K5/gate_s_cases_draft.json (on merged commit 0c4c9f2)",
+  "wp_record": "docs/evidence/waves/WP-K5/case_change_record_wp_k5.json",
+  "wp_commit": "0c4c9f2 feat(kernel+app+mcp): OCCT as product default, six analytic channels in OCCT mode, D17 honesty wiring, contract v3.4 appendix (M17/M18, WP-K5)"
+ },
+ "new_case_file": "tools/gate_s/cases/wp_k5_channels.json",
+ "corpus": "WP-K5",
+ "cases": [
+  {
+   "id": "WP-K5-M18-default-manifold",
+   "build": "default",
+   "class": "M",
+   "register_ids": [
+    "M18"
+   ],
+   "expect": [
+    "http 200",
+    "representation MANIFOLD",
+    "step_contains ADVANCED_FACE>=1"
+   ],
+   "why": "register M18: the shipped product default must export a true MANIFOLD_SOLID_BREP fillet; pre-WP-K5 the default build was the analytic kernel and exported FACETED_BREP (LEAD_PROBES #1)"
+  },
+  {
+   "id": "WP-K5-M17-iges-occt",
+   "build": "occt",
+   "class": "M",
+   "register_ids": [
+    "M17"
+   ],
+   "expect": [
+    "channel_available igs/export"
+   ],
+   "why": "six-channel wiring: IGES for an analytic-owned handle in the OCCT-mode build (was 501)"
+  },
+  {
+   "id": "WP-K5-M17-hlr-svg-occt",
+   "build": "occt",
+   "class": "M",
+   "register_ids": [
+    "M17",
+    "M06"
+   ],
+   "expect": [
+    "channel_available hlr_svg/export"
+   ],
+   "why": "HLR SVG available in OCCT-mode build for analytic-owned handle"
+  },
+  {
+   "id": "WP-K5-M17-hlr-dxf-occt",
+   "build": "occt",
+   "class": "M",
+   "register_ids": [
+    "M17",
+    "M06"
+   ],
+   "expect": [
+    "channel_available hlr_dxf/export"
+   ],
+   "why": "HLR DXF available in OCCT-mode build"
+  },
+  {
+   "id": "WP-K5-M17-section-occt",
+   "build": "occt",
+   "class": "M",
+   "register_ids": [
+    "M17"
+   ],
+   "expect": [
+    "channel_available section/mcp_tool"
+   ],
+   "why": "planar section channel available in OCCT-mode build"
+  },
+  {
+   "id": "WP-K5-M17-continuity-occt",
+   "build": "occt",
+   "class": "M",
+   "register_ids": [
+    "M17"
+   ],
+   "expect": [
+    "channel_available continuity/mcp_tool"
+   ],
+   "why": "G0-G2 continuity channel available in OCCT-mode build"
+  },
+  {
+   "id": "WP-K5-M17-curvature-occt",
+   "build": "occt",
+   "class": "M",
+   "register_ids": [
+    "M17",
+    "M10"
+   ],
+   "expect": [
+    "channel_available curvature/mcp_tool"
+   ],
+   "why": "curvature channel available in OCCT-mode build"
+  },
+  {
+   "id": "WP-K5-M17-sdf-occt",
+   "build": "occt",
+   "class": "M",
+   "register_ids": [
+    "M17"
+   ],
+   "expect": [
+    "channel_available sdf/mcp_tool"
+   ],
+   "why": "SDF lattice channel available in OCCT-mode build"
+  },
+  {
+   "id": "WP-K5-M17-occt-owned-iges-refusal",
+   "build": "occt",
+   "class": "S",
+   "register_ids": [
+    "M17",
+    "S03"
+   ],
+   "expect": [
+    "http 501",
+    "channel_available igs (4xx with reason)"
+   ],
+   "why": "honest half of the wiring: an OCCT-owned handle has no analytic representation (D10 invariant 3), the channel must refuse explicitly, not fake availability with a mesh slice"
+  },
+  {
+   "id": "WP-K5-M17-occt-owned-section-refusal",
+   "build": "occt",
+   "class": "S",
+   "register_ids": [
+    "M17",
+    "S03"
+   ],
+   "expect": [
+    "mcp_supported {tool, expect=false}"
+   ],
+   "why": "same honest-refusal invariant for the MCP section channel"
+  }
+ ],
+ "existing_cases_modified": [],
+ "assertions_modified": [],
+ "tolerances_modified": [],
+ "baseline_impact": {
+  "claim": "additive only; the 170 pre-existing cases keep their expectations (their build fields are remapped by record 0006, not their assertions).",
+  "expected": "10 new results in fast mode (all mode=fast); if any fails on the rebuilt master binaries it is a real finding and is reported in REWORK §13 rather than hidden"
+ },
+ "verification": {
+  "command": "python tools/gate_s/run.py --fast --ids WP-K5 --json target/review_tmp/v3_wp_k5_check.json --no-coverage --tested-source-commit <HEAD>",
+  "result": "10/10 PASS in both v3 fast (157 results) and v3 full (184 results): WP-K5-M18-default-manifold PASS on the product default (OCCT) build; the seven six-channel availability cases PASS on the OCCT build; the two OCCT-owned refusal cases PASS (explicit 501/unsupported with reason)."
+ }
+}

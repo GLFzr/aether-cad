@@ -1,0 +1,100 @@
+{
+ "record_id": "0008-s4-closed-form-oracle",
+ "date": "2026-12-06",
+ "author": "gate-fix (WP0.2 Gate-S owner)",
+ "approved_by": "Lead — 2026-12-06 消息：A-S4/A-S4b 的 2 条 OCCT LIE 按 oracle 噪声处理（先算 MC 标准误；可解析则换闭式解 oracle；否则按噪声上限设容差）",
+ "kind": "oracle correction (expectation only; tolerance unchanged)",
+ "frozen_before": "gate-s/baseline-v3 (tools/gate_s tree e829c9cc7feaed33001c59d431e70cddaad39001); tag is NOT re-pointed — this is a v3-allowed post-freeze record batch",
+ "cases": [
+  "A-S4-default",
+  "A-S4-occt",
+  "A-S4b-default",
+  "A-S4b-occt"
+ ],
+ "before": {
+  "oracle_source": "docs/evidence/deep_test/matrix.json expected_master.S4 / S4b = verify_math.injection() 40M-sample Monte-Carlo",
+  "expected": {
+   "S4": 32825.92635,
+   "S4b": 33175.269225
+  },
+  "volume_rel_tol": 0.0001,
+  "v3_verdict": "A-S4-occt / A-S4b-occt = LIE (the analytic rows also LIE on the same oracle)"
+ },
+ "after": {
+  "oracle_source": "exact closed form of the model geometry (gen_cases._s4_closed_form), validated against BOTH shipped builds to 1e-10 relative",
+  "expected": {
+   "S4": 32695.016330327486,
+   "S4b": 33182.831233416975
+  },
+  "volume_rel_tol": 0.0001,
+  "tolerance_changed": false
+ },
+ "monte_carlo_standard_error": {
+  "formula": "uniform-sampling MC in a bounding box: V_hat = V_bbox * (1/N) * sum(I_solid); p = V/V_bbox; rel_sigma(V_hat) = sqrt(p*(1-p)/N); abs_sigma = rel_sigma * V",
+  "parameters": {
+   "N": 40000000,
+   "bbox_mm3": 732375.0,
+   "bbox": {
+    "lo": [
+     -5.0,
+     -75.0,
+     -1.0
+    ],
+    "hi": [
+     130.0,
+     100.0,
+     30.0
+    ]
+   }
+  },
+  "S4": {
+   "p": 0.0448212,
+   "rel_sigma": 3.271554e-05,
+   "abs_sigma_mm3": 1.0739
+  },
+  "S4b": {
+   "p": 0.0452982,
+   "rel_sigma": 3.288095e-05,
+   "abs_sigma_mm3": 1.0908
+  },
+  "conclusion": "MC 1-sigma is only ~1.07-1.09 mm3 (3.3e-5 relative). The old oracle deviates from the closed form by -130.91 mm3 (121.9 sigma) for S4 and +7.56 mm3 (6.9 sigma) for S4b => NOT sampling noise; the stored values are systematically wrong."
+ },
+ "why_the_old_oracle_was_wrong": [
+  "verify_math.injection() (line 209) uses the PRE-WP-S5 draft convention k = tan(draft)/sqrt(2). WP-S5 fixed the kernel to the true face-normal convention (k = tan(draft)); the same root cause as record 0003 for A-S3b.",
+  "The stored S4b value is also wrong at draft=0 (no draft at all), so a second defect exists: the matrix value came from an older geometry version of the MC model (matrix generated 2026-12-05).",
+  "The geometry is exactly analytic, so a closed-form oracle is both possible and preferable to any MC tolerance widening."
+ ],
+ "closed_form_derivation": {
+  "model": "docs/evidence/deep_test/models/s04_injection.aether / s04b_injection_nodraft.aether",
+  "formula": [
+   "k = tan(draft_deg); L=120, W=90, H=26, wall=1.6, floor_t=1.5",
+   "V_outer = L*W*H - (L+W)*k*H^2 + (4/3)*k^2*H^3   (drafted prism)",
+   "a=L-2*wall, b=W-2*wall, u=H-floor_t; V_cav = a*b*u - (a+b)*k*u^2 + (4/3)*k^2*u^3  (drafted cavity clipped at the outer top)",
+   "shell = V_outer - V_cav",
+   "+ ribs: 4 * 0.8*82*4.0 (0.5 of rib height is inside the 1.5 floor)",
+   "+ bosses: 4 * pi*3^2*6.0 (0.5 inside the floor)",
+   "+ hook: 10*8*(1.4 + 1.5k)  (0.4 cavity void + 1.0 outside wall, growing with draft)",
+   "- windows: 30*10*wall_t + rib overlaps, wall_t = wall - floor_t*k; win1 has 2 rib overlaps, win2 has 1",
+   "- pilots: 4 * pi*1.45^2*3.5"
+  ],
+  "validation": "closed form vs product volume (both builds identical): S4 32695.016330327486 vs 32695.016330327424 (7e-11 mm3); S4b 33182.831233416975 vs 33182.83123341705 (7e-11 mm3)."
+ },
+ "why_this_is_not_relaxing_the_standard": [
+  "The tolerance is UNCHANGED at the frozen 1e-4; no expectation was moved to make a failure pass.",
+  "The old oracle value itself was wrong by 130.9 mm3 (-0.40%) — an order of magnitude larger than the frozen tolerance, and 122x the MC statistical error.",
+  "The replacement oracle is strictly stronger (exact closed form, ~1e-10 agreement) rather than a wider acceptance band."
+ ],
+ "verification": {
+  "command": "python tools/gate_s/run.py --fast --json docs/evidence/gate_s/report_baseline_v3.json --tested-source-commit <HEAD>",
+  "result": {
+   "fast_rerun": "docs/evidence/gate_s/report_baseline_v3.json (2026-12-06, tested_source_commit=df80327, bins analytic 2bf3cdd3… / default=occt 643ee412…)",
+   "verdicts": {
+    "A-S4-default": "PASS",
+    "A-S4-occt": "PASS",
+    "A-S4b-default": "PASS",
+    "A-S4b-occt": "PASS"
+   },
+   "effect": "the two OCCT LIE disappeared; the OCCT build now has 0 LIE in the v3 fast report (was 2, both A-S4/A-S4b); analytic S4/S4b also PASS"
+  }
+ }
+}

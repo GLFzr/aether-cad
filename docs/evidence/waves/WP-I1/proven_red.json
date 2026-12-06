@@ -24,11 +24,17 @@
       "92d26d4 (本次交付的 master 基线)"
     ],
     "first_commit": "7e3c38f7a39ccac057277f6160ede98ef416a95b",
-    "note_on_previous_error": "上一版 `red_commit` 的 sha `cd3e41b6b0e4ba3ba3a1e5d5d5b0b4e0f6a0c5e1` 是编造的（真实后缀 7e0bb…）；REPORT/probe 里的 20354e0/f88b3f3 说法已统一删除或改写。",
+    "note_on_previous_error": "上一版 `red_commit` 的 sha `cd3e41b6b0e4ba3ba3a1e5d5d5b0b4e0f6a0c5e1` 是编造的（真实后缀 7e0bb…）。REPORT/probe 里曾出现的 20354e0/f88b3f3 字样已在第二轮 follow-up 中**实际**统一改为真实 red 采集树 `cd3e41b7e0bbdc298fe8e144b7e75e0e44a6b0ff`（raw/red_gate_s_face_semantics.{py,json}、raw/run_wp_i1_draft_cases.py 已逐处改；`grep 20354e0 docs/evidence/waves/WP-I1/raw/` 为空）。",
     "binary_used_for_product_red": {
       "path": "C:/Users/zsfzr/AppData/Local/Temp/aether-app-master.exe（从 target/wt/WP-I1/debug/aether-app.exe 复制）",
       "sha256": "0aaf5a07d72231a7a299528e1d3f6cd74ac101f4e9edf3ddfd7c0d01628b016b",
       "built_from": "cd3e41b 工作树（WP-I1 改动已 stash）的 `cargo build -p aether-app`；构建日志 raw/red_appbuild.log；二进制来源的可自证性限制见 REVIEW.md §⑤-1"
+    },
+    "delivery_branch_base_after_merge": {
+      "commit": "7da123ebfef8287efd4519427da6dabdaaf041a7",
+      "short": "7da123e",
+      "role": "Lead 合并 WP-I1 后的 master tip；follow-up 分支从它合并（本 follow-up 提交在其上）",
+      "note": "master 已包含 WP-I1 首版（7e3c38f）与修复（f2fdd6a）的内容；follow-up 只在其上加拒绝路径测试、措辞与证据清理。"
     }
   },
   "captured_at": "2026-12-06T10:45:00+08:00 (red a-c/d), 2026-12-06T12:10:00+08:00 (red e)",
@@ -121,6 +127,17 @@
       "output_summary": "板 100×80×50 减通孔 r=8：1 孔(x=50) → 2 孔(x=30,70)。旧孔壁 id 仍存在；`rebind` 返回 Ok([1])，重绑到的面 centroid x = 29.999999999999996（是 x=30 的另一个孔）；rematch 给出 `faces 5/7 (71.4%) edges 15/15`，position_inconsistent=0、delta=0.19999999999999973 恰好等于阈值 → 无告警。2 孔→3 孔时两个旧孔壁同样静默错绑。",
       "log": "raw/red_alias_probe.log",
       "fix": "碰撞组**基数进入 id**（种群大小不同的名字不可比较 → 旧 id 变成 missing）+ rebind **身份校验**（结构 hash/种群大小/归一化位置 ≤0.2/无量纲尺寸比 ≤4/同签名类内唯一最近候选），失败 → unverified + Err；回归 `hole_count_change_reports_lost_not_misbound` 钉住。"
+    },
+    {
+      "id": "(f)",
+      "requirement": "拒绝路径守卫（Lead follow-up P2-1）：身份校验层被整段关闭时，新测试必须红",
+      "test": "rank_swap_is_unverified_not_misbound",
+      "kind": "destructive-diff check on the fixed tip（仓库外临时改码，已还原）",
+      "command": "（临时把 `verify_anchor` 在 id 解析后直接 `return Ok(entry.entity_id)`，其余不变）cargo test -j 1 -p aether-kernel --test wp_i1_persistent_id rank_swap_is_unverified_not_misbound -- --nocapture",
+      "exit_code": 101,
+      "result": "FAILED（resolved=[1, 2]，拒绝路径未被调用）→ 证明新测试真的钉住身份校验层",
+      "output_summary": "rank swap: resolved=[1, 2] missing=[] unverified=[]；assertion `a rank swap must resolve to nothing, got [1, 2]` 失败。恢复 `verify_anchor` 后 7/7 测试复绿。日志 raw/red_identity_verification_disabled.log",
+      "note": "此外 `hole_count_change_reports_lost_not_misbound` 钉住种群基数规则（去掉 group_size 即红）。"
     }
   ],
   "red_suite_totals": {
@@ -135,10 +152,25 @@
     "selector_rebinds_after_rebuild": "PASS：旧 build 上绑定的 faces(axis_max(+Z))/edges(convex ∧ parallel(+Z)) 在 H=64、孔半径 16 的重建件上重绑到新顶面与 4 条新竖棱，与在新 build 上直接求选择器一致；无法完整重绑时显式 Err",
     "selector_rebinds_across_ordinal_renumbering": "PASS（Lead P2-1）：平面凹槽件 H 50→70 上顶面序号确实 3→4，显式断言序号移动、旧序号在新 build 指向非顶面；持久化选择重绑到新顶面（z=70、面积 6400）与 6 条新竖棱（70/42/28 mm）",
     "hole_count_change_reports_lost_not_misbound": "PASS（Lead P1-1）：1→2、2→3 孔种群变化 → 旧孔壁 id 全部 missing/unverified，rebind 显式 Err；同基数 resize（H 50→64）仍正确重绑到 x=50、r=8 的孔",
-    "regression_74_models": "PASS：拓扑保持子集 35/49 模型、492 面 + 2600 边 = 100% 存活；全测量语料 55.21%（14 个拓扑变化模型逐条披露——基数规则把此前的静默 alias 改为如实计为丢失）"
+    "regression_74_models": "PASS：拓扑保持子集 35/49 模型、492 面 + 2600 边 = 100% 存活；全测量语料 55.21%（14 个拓扑变化模型逐条披露——基数规则把此前的静默 alias 改为如实计为丢失）。",
+    "rank_swap_is_unverified_not_misbound": "PASS（Lead P2-1）：old [x=10 tag hole_a, x=80 tag hole_b] → new [x=10 tag hole_b, x=28 tag hole_a]，两个旧 id 都能 resolve（种群/签名不变）但 rebind 报 unverified：一个 `ambiguous: ... not the unique nearest candidate`、一个 `normalized position moved by 0.700000 > REBIND_POSITION_TOL`，`rebind` 显式 Err。",
+    "nonproportional_resize_is_rejected_not_misbound": "PASS（Lead P2-2，固化有意过度拒绝）：板 L 100→200、孔固定在绝对 x=90，PersistentId 不变（rematch matched），但归一化位置 0.90→0.45（Δ=0.45>0.2）→ rebind 显式 Err（`normalized position moved by 0.450000`），需重新选择。"
   },
   "frozen": {
     "status": "未冻结（Lead 审查后按需增补；本分支只提交 task/WP-I1）",
     "product_commit": "见 tip"
+  },
+  "signature_version": {
+    "constant": "PERSISTENT_ID_VERSION = 2",
+    "why": "follow-up 把碰撞组基数（population size）加入 id 定义；按模块文档要求 bump 版本盐，旧 v1 id 在 v2 下只会 missing、不会 alias。"
+  },
+  "follow_up": {
+    "trigger": "Lead 第三轮：审查可信 0 阻塞，剩 3 条 P2 建议做 follow-up commit（master 7da123e）",
+    "p2_1_identity_rejection_test": "新增 `rank_swap_is_unverified_not_misbound`（审查的秩交换 fixture）与破坏性 D4 守卫红（见 case (f)）。",
+    "p2_2_over_rejection": "REPORT 措辞从“不再存在错绑路径”改为“种群变化/秩交换/位移>0.2/尺寸>4× 均拒绝；同种群近邻替换按‘特征移动’接受（几何签名固有限制）”；并在 REPORT §5 与 `REBIND_POSITION_TOL`/`REBIND_SIZE_RATIO_MAX` 注释中披露**合法非比例 resize 会被作为过度拒绝拒绝**；新增 `nonproportional_resize_is_rejected_not_misbound` 固化该语义。",
+    "p2_3_residual_sha": "raw/red_gate_s_face_semantics.{py,json} 与 raw/run_wp_i1_draft_cases.py 的 `20354e0` 字样已改为真实 red 采集树；proven_red 的原“已统一”声明改为可复核的事实（grep 为空）。",
+    "p3_1_version_bump": "PERSISTENT_ID_VERSION 1 → 2（id 定义加入 population size）。",
+    "p3_2_anchor_len": "BoundSelection 的 ids/anchors 长度不一致时不再被 `zip` 静默截断：缺锚点的 id 记为 unverified。",
+    "p3_3_matched_vs_verified": "`rematch` 文档明确 `matched ≠ identity-verified`（身份校验是 rebind 的职责）。"
   }
 }

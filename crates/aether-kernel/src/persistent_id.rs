@@ -95,7 +95,7 @@ use crate::selector::evaluate_selector;
 
 /// Version salt of the fingerprint format: bump it whenever the signature definition changes, so
 /// ids persisted by an older build cannot silently alias onto a new definition.
-pub const PERSISTENT_ID_VERSION: u32 = 1;
+pub const PERSISTENT_ID_VERSION: u32 = 2;
 
 /// Relative tolerance used to decide that an edge is closed (`start == end`): a full bore rim has a
 /// zero chord but a positive length, unlike the degenerate zero-length edge rejected by D7.7.
@@ -115,14 +115,22 @@ const DIRECTION_SIGN_TOL: f64 = 0.5;
 pub const POSITION_CONTINUITY_TOL: f64 = 0.2;
 /// Acceptance tolerance used by [`BoundSelection::rebind`]'s identity verification: the rebuilt
 /// entity's normalized relative position (bbox fraction per axis) may move by at most this much from
-/// the position recorded when the selection was bound. This is deliberately the same number as the
-/// rematch audit threshold; a legitimately re-bound same-cardinality rebuild stays far below it.
+/// the position recorded when the selection was bound.
+///
+/// This is deliberately conservative: **legitimate non-proportional parameter changes can be
+/// rejected**. E.g. a plate resized `L = 100 -> 200 mm` with a bore whose absolute centre stays at
+/// `x = 90 mm` keeps its `PersistentId` (the signature does not contain absolute positions) but the
+/// bore's normalized x moves from 0.90 to 0.45 (delta 0.45 > 0.2), so `rebind` refuses it and the
+/// caller must re-select. That trade-off is intended: losing a selection is recoverable, silently
+/// applying a feature to a different entity is not. See `REPORT.md` §5-3 and the test
+/// `nonproportional_resize_is_rejected_not_misbound`.
 pub const REBIND_POSITION_TOL: f64 = 0.2;
 /// Acceptance ratio used by [`BoundSelection::rebind`]'s identity verification: the rebuilt entity's
 /// dimensionless size (face area / bbox-diagonal^2, edge length / bbox-diagonal) may change by at
 /// most this factor from the bound value. A parameter change that resizes one entity by more than
 /// 4x relative to the whole part is treated as a different entity and must be re-confirmed by the
-/// user, never silently accepted.
+/// user, never silently accepted. Like [`REBIND_POSITION_TOL`] this can reject a legitimate >4x
+/// size change (over-rejection, acceptable: lose rather than mis-bind).
 pub const REBIND_SIZE_RATIO_MAX: f64 = 4.0;
 
 /// A persistent identifier of one topological entity (face or edge) of one solid.
@@ -642,8 +650,14 @@ fn survival(matched: usize, old: usize) -> f64 {
 /// Match the persistent ids of `old` against the rebuilt solid.
 ///
 /// Matching is **id equality**, not nearest-neighbour guessing: an old entity is reported as matched
-/// only when the rebuilt solid contains the same signature at the same tie rank. Missing ids are
-/// reported, never silently dropped.
+/// only when the rebuilt solid contains the same signature class at the same tie rank *inside a
+/// population of the same size*. Missing ids are reported, never silently dropped.
+///
+/// **`matched` means "the name survived", not "the identity was verified".** Identity verification
+/// (position/size/nearest-candidate) is the job of [`BoundSelection::rebind`]; a rank swap can make a
+/// name resolve to a different entity, which `rematch` still reports as matched while `rebind`
+/// refuses it as unverified. Do not use `RematchReport` alone as a correctness gate for a stored
+/// selection.
 pub fn rematch(old: &BRepSolid, rebuilt: &BRepSolid) -> RematchReport {
     let old_map = SolidPersistentIds::build(old);
     let new_map = SolidPersistentIds::build(rebuilt);
@@ -996,7 +1010,17 @@ impl BoundSelection {
         let mut resolved = Vec::new();
         let mut missing_ids = Vec::new();
         let mut unverified = Vec::new();
-        for (id, anchor) in self.persistent_ids.iter().zip(self.anchors.iter()) {
+        // `persistent_ids` and `anchors` are public; a hand-built `BoundSelection` can desynchronise
+        // them. Never let that silently shorten the selection: an id without an anchor cannot be
+        // identity-verified, so it is reported as unverified instead of being skipped.
+        for (index, id) in self.persistent_ids.iter().enumerate() {
+            let Some(anchor) = self.anchors.get(index) else {
+                unverified.push(UnverifiedBinding {
+                    persistent_id: *id,
+                    reason: "bound selection is malformed: no identity anchor for this id".to_string(),
+                });
+                continue;
+            };
             match verify_anchor(&map, *id, anchor) {
                 Ok(entity_id) => resolved.push(entity_id),
                 Err(VerifyFailure::Missing) => missing_ids.push(*id),

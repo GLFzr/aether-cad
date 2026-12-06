@@ -1,0 +1,59 @@
+== WP-I3 measurement probe (max residual / pose error, mm and rad) ==
+
+[1] dof_solver_converges_3parts
+    initial max residual      : 7.493041e1 mm
+    solver iterations         : 5
+    relative residual         : 2.133258e-12  (criterion 1e-6)
+    max residual              : 3.694911e-10 mm (criterion 1e-6)
+    per-mate residuals (mm)   : [3.694911043794491e-10, 3.6903280431488383e-10, 8.825651320876204e-11, 3.069722254167573e-11, 6.579625733138528e-12, 2.027533696491446e-11]
+    LINK-B translation error  : 3.695451e-10 mm
+    LINK-B rotation error     : 3.575586e-11 rad
+    LINK-C translation error  : 1.696490e-9 mm
+    LINK-C rotation error     : 3.473115e-11 rad
+
+[2] dof_diagnosis_reports_degrees_of_freedom (solved 3-part assembly)
+    total DOF                 : 18
+    grounded DOF              : 6
+    movable DOF               : 12
+    independent constraints   : 12
+    redundancy                : 6
+    remaining DOF             : 0
+    free-motion DOF           : 0
+    over/under constrained    : true/false
+
+[2b] DOF diagnosis (three parts, one point mate per pair)
+    18 total - 6 grounded - 6 independent = 6 remaining (expected 6)
+    under_constrained         : true
+    free-motion parts         : ["LINK-B", "LINK-C"]
+
+[2c] over-constrained conflict fixture
+    over_constrained          : true
+    redundancy                : 1
+    redundant mates           : [2]
+    conflicted mates          : [(1, 5.000000000000002), (2, 4.999999999999998)]
+    solve failure residual    : 5.000000e0 mm (Stalled), suggestion: the constraint set has no common solution within tolerance f
+
+[3] mechanism_kinematics_crank_rocker
+    driver(deg) | residual(mm) | rocker analytic(rad) | solved(rad) | abs error(rad)
+           0.0 |   7.501e-14 |       1.868085417036 | 1.868085417036 | 4.441e-15
+          37.0 |   1.667e-12 |       1.778715086390 | 1.778715086390 | 3.642e-14
+          90.0 |   2.256e-11 |       1.943245780111 | 1.943245780110 | 7.816e-13
+         143.0 |   4.548e-12 |       2.242424145012 | 2.242424145012 | 1.199e-13
+         180.0 |   1.157e-12 |       2.401731377536 | 2.401731377535 | 3.109e-14
+         217.0 |   1.331e-12 |      -3.821413677452 | 2.461771629727 | 3.020e-14
+         270.0 |   4.338e-12 |      -3.917752860623 | 2.365432446556 | 1.457e-13
+         330.0 |   7.908e-11 |      -4.240450586941 | 2.042734720241 | 2.341e-12
+         359.0 |   5.183e-13 |      -4.410288996403 | 1.872896310776 | 2.309e-14
+
+[4] review P2-1: plane mate direction semantics (anti-parallel required)
+    tilted start (dot=+0.921) -> solved dot = -1.000000000, residual = 4.159e-15 mm, iterations = 7
+    exact-parallel start      -> explicit AmbiguousDirection: mate #0 (coincident_planes) is direction-ambiguous: the plane mate requires anti-parallel normal
+
+[5] review P2-2: angle mate singular targets
+    0 deg target, anti start  -> explicit AmbiguousDirection: mate #0 (angle) target 0.000000° is a singular direction: at 0°/180° the unsigned angle residual
+
+[6] review P2-3: nested assembly-tree write-back (world vs parent-local)
+    solved world (10,0,0) -> leaf local [10.0, 0.0, -100.0], composed world [10.0, 0.0, 0.0]
+
+[7] review P2-4: absolute residual bound (relative criterion alone is not enough)
+    relative 2.500e-7 / absolute 0.250000 mm -> Stalled (absolute bound 1.0e-6 mm enforced)

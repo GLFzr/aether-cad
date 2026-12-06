@@ -89,7 +89,7 @@ def main():
             "path": binary.replace("\\", "/"),
             "sha256": driver.sha256_file(binary),
             "mtime": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(os.path.getmtime(binary))),
-            "source": "master (20354e0) build, WP-I1 work stashed — pre-WP-I1 product sources",
+            "source": "red capture tree cd3e41b7e0bbdc298fe8e144b7e75e0e44a6b0ff build (WP-I1 work stashed; pre-WP-I1 product sources)",
         },
         "before_face_ids": sorted(before),
         "after_face_ids": sorted(after),

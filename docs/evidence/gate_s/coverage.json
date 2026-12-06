@@ -183,7 +183,9 @@
     "C-AUDIT-A08-step-import"
    ],
    "M06": [
-    "C-AUDIT-M06-drawing-fast"
+    "C-AUDIT-M06-drawing-fast",
+    "WP-K5-M17-hlr-svg-occt",
+    "WP-K5-M17-hlr-dxf-occt"
    ],
    "M07": [
     "B-H-mass",
@@ -196,7 +198,8 @@
     "C-AUDIT-M09-pmi-fast"
    ],
    "M10": [
-    "C-AUDIT-M10-design-table"
+    "C-AUDIT-M10-design-table",
+    "WP-K5-M17-curvature-occt"
    ],
    "M11": [
     "A-S7c-default",
@@ -227,10 +230,20 @@
     "C-AUDIT-M16-mechanism"
    ],
    "M17": [
-    "B-J-occt-iges"
+    "B-J-occt-iges",
+    "WP-K5-M17-iges-occt",
+    "WP-K5-M17-hlr-svg-occt",
+    "WP-K5-M17-hlr-dxf-occt",
+    "WP-K5-M17-section-occt",
+    "WP-K5-M17-continuity-occt",
+    "WP-K5-M17-curvature-occt",
+    "WP-K5-M17-sdf-occt",
+    "WP-K5-M17-occt-owned-iges-refusal",
+    "WP-K5-M17-occt-owned-section-refusal"
    ],
    "M18": [
-    "C-AUDIT-M18-default-build"
+    "C-AUDIT-M18-default-build",
+    "WP-K5-M18-default-manifold"
    ],
    "M19": [
     "C-AUDIT-M19-frontend"
@@ -314,7 +327,9 @@
    "S03": [
     "B-J-dxf-empty",
     "S1-export-igs-empty",
-    "C-LEAD-2-fillet-default-igs"
+    "C-LEAD-2-fillet-default-igs",
+    "WP-K5-M17-occt-owned-iges-refusal",
+    "WP-K5-M17-occt-owned-section-refusal"
    ],
    "S04": [
     "A-S7c-default",
@@ -443,12 +458,13 @@
    "covered_open": 4
   }
  },
- "cases_total": 170,
+ "cases_total": 180,
  "cases_by_corpus": {
   "A": 66,
   "B": 28,
   "C": 74,
-  "WP0.3": 2
+  "WP0.3": 2,
+  "WP-K5": 10
  },
  "cases_without_register_ids": [],
  "assertion_types_referenced_by_cases": [

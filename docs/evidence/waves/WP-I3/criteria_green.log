@@ -1,0 +1,28 @@
+WP-I3 completion criteria — green runs on task/WP-I3, code tip e8a79ad (fix f92d713, review-fix 81d97ba; merged master df80327 + c8d1e3f)
+
+== dof_solver_converges_3parts ==
+$ cargo test -j 1 -p aether-assembly --test wp_i3_dof_solver dof_solver_converges_3parts -- --exact
+running 1 test
+test dof_solver_converges_3parts ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+RC=0
+
+== dof_diagnosis_reports_degrees_of_freedom ==
+$ cargo test -j 1 -p aether-assembly --test wp_i3_dof_solver dof_diagnosis_reports_degrees_of_freedom -- --exact
+running 1 test
+test dof_diagnosis_reports_degrees_of_freedom ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+RC=0
+
+== mechanism_kinematics_crank_rocker ==
+$ cargo test -j 1 -p aether-assembly --test wp_i3_mechanism mechanism_kinematics_crank_rocker -- --exact
+running 1 test
+test mechanism_kinematics_crank_rocker ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+RC=0
+
+== review P2 regression suite ==
+$ cargo test -j 1 -p aether-assembly --test wp_i3_dof_solver --test wp_i3_tree
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+RC=0

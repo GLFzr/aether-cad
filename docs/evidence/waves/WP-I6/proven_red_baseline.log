@@ -1,0 +1,19 @@
+   Compiling aether-standards v0.1.0 (G:\newcad\.worktrees\WP-I6\crates\aether-standards)
+error[E0432]: unresolved imports `aether_standards::Catalog`, `aether_standards::Category`, `aether_standards::StandardPart`
+  --> crates\aether-standards\tests\wp_i6_catalog.rs:26:24
+   |
+26 | use aether_standards::{Catalog, Category, StandardPart};
+   |                        ^^^^^^^  ^^^^^^^^  ^^^^^^^^^^^^ no `StandardPart` in the root
+   |                        |        |
+   |                        |        no `Category` in the root
+   |                        no `Catalog` in the root
+
+error[E0689]: can't call method `powi` on ambiguous numeric type `{float}`
+   --> crates\aether-standards\tests\wp_i6_catalog.rs:310:48
+    |
+310 |             hex_area(s) * m - PI * (0.425 * d).powi(2) * m
+    |                                                ^^^^
+
+Some errors have detailed explanations: E0432, E0689.
+For more information about an error, try `rustc --explain E0432`.
+error: could not compile `aether-standards` (test "wp_i6_catalog") due to 2 previous errors

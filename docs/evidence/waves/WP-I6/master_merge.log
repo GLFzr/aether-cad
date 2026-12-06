@@ -1,0 +1,19 @@
+=== WP-I6 收尾：git merge master ===
+date: 2026-12-06
+
+before merge: branch task/WP-I6 tip cc4ad01, master tip 79b76c8a7c0f6917f533080296e1dd36e3e7efad
+git merge master -> 'Merge made by the ort strategy' (no conflicts, no manual resolution)
+after merge : merge commit e429871d8338e57d98922c8bb04615a7c02a5a77
+
+master 79b76c8a7c0f6917f533080296e1dd36e3e7efad 带进来的是 WP-K5 / WP-I1 的提交（aether-kernel / aether-lang /
+aether-app / aether-mcp / aether-contracts 等）；本 WP 的 crate 与证据目录无冲突。
+
+merge 后复跑（全部绿）：
+  cargo test -j 1 -p aether-standards                 -> 4+2+3+1 = 10 passed / 0 failed
+  cargo test -j 1 -p aether-assembly                  -> 42+13+11 = 66 passed / 0 failed
+  cargo fmt -p aether-standards -- --check            -> exit 0 (no output)
+  cargo check -j 1 --workspace                        -> exit 0
+
+post-merge absence probe on the new master tip (crates/aether-standards does not exist there):
+  git show 79b76c8a7c0f6917f533080296e1dd36e3e7efad:crates/aether-standards -> fatal: path 'crates/aether-standards' does not exist
+  cargo test -j 1 -p aether-standards (79b76c8 package graph) -> 'did not match any packages', exit 101

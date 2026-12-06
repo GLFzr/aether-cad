@@ -1,0 +1,112 @@
+{
+  "wp": "WP-I6",
+  "register_ids": [
+    "M25"
+  ],
+  "register_ids_note": "M25 is the only register entry in this WP's scope. Its title names THREE gaps, verbatim: 「标准件/型材库不足（无 RHS 型材；轴承仅包络；无焊缝/结构分析）」. WP-I6 closes the first (RHS/SHS/CHS 型材). It does NOT close the other two: the library still ships a bearing envelope only, and it provides no weld / structural analysis. Accounting: fixed=1 (RHS 型材 item), resolved=1 (the M25 entry the RHS item resolves), not_covered=2 (轴承精确几何, 焊缝/结构分析).",
+  "date": "2026-12-06",
+  "agent": "wp-i6",
+  "revision": "2 (post-review: M25 accounting 1/1/2, data-label corrections, master 79b76c8 merged)",
+  "summary": "The two completion witnesses did not exist as a product capability on baseline master 92d26d4: there was no standard-part library crate at all (`git show master:crates/aether-standards` -> path does not exist; `cargo test -p aether-standards` -> 'package ID specification did not match any packages', exit 101). Both witnesses are pinned on a test-only commit 4dfcaa3, where the crate exists only as a placeholder `src/lib.rs`, and fail at compile level with E0432 unresolved imports (`aether_standards::Catalog` / `Category` / `StandardPart` plus the assembly bridge symbols), exit 101. They are green at fix commit 3680d98, where the library ships 63 parts and the end-to-end assembly exports 5 bodies for 5 parts, and they were re-run green after merging master 79b76c8a7c0f6917f533080296e1dd36e3e7efad (WP-K5 + WP-I1) at merge commit e429871d8338e57d98922c8bb04615a7c02a5a77.",
+  "baseline": {
+    "repo_head": "92d26d425dace4bda708b3c5fe1b4b8526532863",
+    "repo_head_subject": "feat(assembly): part()/mate() DSL entry subset, BOM with masses, single-part guard against silent assembly drop (M01/M02 half, WP-D2)",
+    "branch_base": "master",
+    "test_only_commit": "4dfcaa3070b71ae288084accb751e1f7feee7445",
+    "test_only_commit_subject": "test(wp-i6): failing standard-parts catalog + assembly witnesses (M25)",
+    "fix_commit": "3680d98868eb63fc84dc13184c548a68ab8f29b7",
+    "fix_commit_subject": "feat(standards): dimension-table standard-part library with part()/mate() assembly emitter (M25, WP-I6)",
+    "branch": "task/WP-I6",
+    "env": {
+      "CARGO_TARGET_DIR": "G:/newcad/target/wt/WP-I6",
+      "cwd": ".worktrees/WP-I6",
+      "cargo": "-j 1",
+      "commands": [
+        "cargo test -j 1 -p aether-standards",
+        "cargo test -j 1 -p aether-assembly"
+      ]
+    },
+    "green_tip": "e429871d8338e57d98922c8bb04615a7c02a5a77",
+    "green_tip_subject": "Merge branch 'master' into task/WP-I6 (master 79b76c8 = WP-K5 + WP-I1); both witnesses re-run green on the merged tip",
+    "master_merge": "git merge master -> 'Merge made by the ort strategy' at commit e429871d8338e57d98922c8bb04615a7c02a5a77; no conflicts. The absent-crate probe was re-run against the new master tip 79b76c8a7c0f6917f533080296e1dd36e3e7efad and still shows no standard-part library (git show -> path does not exist; cargo test -p aether-standards -> exit 101).",
+    "green_tip_note": "the code tip where both witnesses are green; the branch tip is the evidence commit that carries this file (not pinned here because amending evidence changes its sha)",
+    "master_tip_after_merge": "79b76c8a7c0f6917f533080296e1dd36e3e7efad"
+  },
+  "master_absence_probe": {
+    "commands": [
+      "git show master:crates/aether-standards  -> fatal: path 'crates/aether-standards' does not exist in 'master'",
+      "cargo test -j 1 -p aether-standards (master package graph) -> error: package ID specification `aether-standards` did not match any packages (exit 101)",
+      "grep -rn 'aether-standards|aether_standards' --include=*.toml --include=*.json . (master, excluding target/ and worktrees/) -> no matches"
+    ],
+    "log": "docs/evidence/waves/WP-I6/proven_red_baseline_master_probe.log",
+    "post_merge_rerun": "the same probe was repeated against the merged master tip 79b76c8a7c0f6917f533080296e1dd36e3e7efad: git show 79b76c8:crates/aether-standards -> path does not exist; cargo test -p aether-standards -> exit 101"
+  },
+  "cases": [
+    {
+      "test": "standard_parts_catalog_50",
+      "file": "crates/aether-standards/tests/wp_i6_catalog.rs",
+      "criterion": ">=50 assemblable standard parts from a dimension series; every part: parametric recipe, real non-degraded exact B-Rep solid with volume > 0, exportable STEP with >=1 MANIFOLD_SOLID_BREP, and referenceable by an ordinary part(...) declaration whose volume equals the directly built volume (1e-9)",
+      "red_commit": "4dfcaa3070b71ae288084accb751e1f7feee7445",
+      "red_phase": "compile",
+      "red_exit_code": 101,
+      "red_failure": "error[E0432]: unresolved imports `aether_standards::Catalog`, `aether_standards::Category`, `aether_standards::StandardPart` — on the baseline there is no standard-part library, so the witness cannot link against any product API. (A second error, E0689 `powi` on an ambiguous float, is a cascade of the unresolved type in the same expression; it disappears once the import resolves.)",
+      "red_test_result": "error: could not compile `aether-standards` (test \"wp_i6_catalog\") due to 2 previous errors",
+      "red_log": "docs/evidence/waves/WP-I6/proven_red_baseline.log",
+      "green_commit": "e429871d8338e57d98922c8bb04615a7c02a5a77",
+      "green_evidence": "docs/evidence/waves/WP-I6/criteria_catalog_green.log",
+      "green_test_result": "test standard_parts_catalog_50 ... ok / test result: ok. 3 passed; 0 failed  (63 parts listed, 1.82 s)",
+      "green_commit_note": "merge commit after merging master 79b76c8; the fix commit was 3680d98"
+    },
+    {
+      "test": "standard_part_assembly_end_to_end",
+      "file": "crates/aether-standards/tests/wp_i6_assembly.rs",
+      "criterion": ">=3 standard parts assembled with mates: WP-D2 BOM (part number / quantity / material / unit volume / unit mass), every mate measured satisfied, and WP-S11 STEP export with exactly one MANIFOLD_SOLID_BREP and one CLOSED_SHELL per part",
+      "red_commit": "4dfcaa3070b71ae288084accb751e1f7feee7445",
+      "red_phase": "compile",
+      "red_exit_code": 101,
+      "red_failure": "error[E0432]: unresolved imports `aether_standards::assembly_module_source`, `aether_standards::StandardMateSpec`, `aether_standards::StandardPartInstance` (the same failed crate compilation as the catalog witness) — on the baseline there is no way to put a standard part into a part(...) declaration, so the end-to-end assembly cannot exist.",
+      "red_test_result": "error: could not compile `aether-standards` (test \"wp_i6_assembly\") — the package has no library targets, so neither integration test compiles",
+      "red_log": "docs/evidence/waves/WP-I6/proven_red_baseline.log",
+      "green_commit": "e429871d8338e57d98922c8bb04615a7c02a5a77",
+      "green_evidence": "docs/evidence/waves/WP-I6/criteria_assembly_green.log",
+      "green_test_result": "test standard_part_assembly_end_to_end ... ok / test result: ok. 2 passed; 0 failed  (5 parts / 5 BOM lines / 6 mates satisfied / STEP 5 bodies 5 shells, 0.41 s)",
+      "green_commit_note": "merge commit after merging master 79b76c8; the fix commit was 3680d98"
+    }
+  ],
+  "note": "Both witnesses are the WP's own acceptance tests, not new Gate-S assertions; no existing test, tolerance or baseline was touched. `git diff master -- tools/gate_s` is empty. The provenance of the library's real geometry is witnessed independently by `standard_part_volumes_match_closed_form` (all 63 volumes match hand-derived closed forms; worst deviation 4.0e-15 relative), which is what rules out a bounding-box stand-in.",
+  "register_accounting": {
+    "fixed": 1,
+    "resolved": 1,
+    "not_covered": 2,
+    "composition": {
+      "fixed": [
+        "M25 item 1 — 无 RHS 型材 (closed by RHS/SHS/CHS in crates/aether-standards)"
+      ],
+      "resolved": [
+        "M25 — the register entry whose item 1 is resolved"
+      ],
+      "not_covered": [
+        "M25 item 2 — 轴承仅包络 (the library keeps a bore-to-OD ring; no races / rolling elements)",
+        "M25 item 3 — 无焊缝/结构分析 (no weld model, no structural analysis in this WP)"
+      ]
+    },
+    "warning": "not_covered=2 is deliberate: no part of this WP may be reported as 'M25 fully closed'."
+  },
+  "review_rounds": [
+    {
+      "round": 1,
+      "date": "2026-12-06",
+      "reviewer": "lead",
+      "verdict": "有条件可信：1 阻塞（M25 记账 overclaim）+ 3 处数据标签",
+      "blocking_fixed": "M25's title names THREE gaps 「无 RHS 型材；轴承仅包络；无焊缝/结构分析」; WP-I6 closes only the first. Accounting is now fixed=1 (RHS 型材项) / resolved=1 (M25) / not_covered=2 (轴承精确几何, 焊缝/结构分析), and the four places that mis-cited M25 as *requiring* a bearing envelope now state the opposite (the envelope is the gap this WP leaves open). See REPORT.md header + §5-3.",
+      "data_labels_fixed": [
+        "nut bore is a coarse-thread TAPPING DRILL (~0.85 d) — not the thread minor diameter (generators.rs, lib.rs, standards.json note, test closed-form comment)",
+        "angle bracket standard: EN 10056-1 equal-leg angle cut to length (reference dimensions, not a standard part number) — DIN 7976 is hex-head self-tapping screws",
+        "bbox overestimate of an M8x30 socket screw: +162.6% (13x13x38 = 6422 mm^3 bbox vs 2445.115 mm^3 solid), not ~107%"
+      ],
+      "criterion_note_added": "standard_parts_catalog_50 is a THRESHOLD (>= 50); the Rust witness does not pin 63 (62 would still be green). The delivered series is pinned by the Gate-S draft's family_size_counts_exact.",
+      "review_file": "docs/evidence/waves/WP-I6/REVIEW.md",
+      "fix_commit": "cc4ad01"
+    }
+  ]
+}

@@ -1,0 +1,281 @@
+[
+  {
+    "id": "WP-I6-standard-parts-catalog-50",
+    "corpus": "WP-I6",
+    "class": "M",
+    "build": "default",
+    "mode": "fast",
+    "kind": "sequence",
+    "instrumentation_status": "pending_gate_owner_standards_op",
+    "instrumentation_blockers": [
+      "pending (待 gate owner 接 standards op): tools/gate_s/driver.py has no `standards` step op (supported ops: evaluate / export / mcp / http / cli / snapshot); WP-I6 may not modify tools/gate_s/**",
+      "tools/gate_s/model.py has no catalog assertion family (part count per category, per-part volume, per-part STEP body count). The existing export op exports one evaluated solid, not a library part."
+    ],
+    "steps": [
+      {
+        "op": "standards",
+        "action": "catalog",
+        "catalog": "embedded"
+      },
+      {
+        "op": "standards",
+        "action": "build_all"
+      },
+      {
+        "op": "standards",
+        "action": "export_all"
+      }
+    ],
+    "expect": {
+      "catalog_size_min": 50,
+      "category_counts_min": {
+        "fastener": 1,
+        "profile": 1,
+        "bearing": 1,
+        "connector": 1
+      },
+      "subcategories_required": [
+        "socket_head_cap_screw",
+        "hex_head_bolt",
+        "hex_nut",
+        "plain_washer",
+        "rectangular_hollow_section",
+        "square_hollow_section",
+        "circular_hollow_section",
+        "deep_groove_ball_bearing",
+        "angle_bracket",
+        "cleat_plate"
+      ],
+      "all_volumes_positive": true,
+      "all_watertight": true,
+      "all_representations_non_degraded": true,
+      "step_manifold_solid_brep_min_per_part": 1,
+      "closed_form_volume_rel_tol": 1e-09,
+      "closed_form_examples_mm3": {
+        "ISO7089-M8": 233.0307766726765,
+        "CHS42.4x3.2": 39408.13824663036,
+        "RHS40x40x3": 44400.0,
+        "BEARING-6001": 4021.238596594935,
+        "ANGLE-L40x40x4-80": 24320.0,
+        "CP80x80x8": 48403.98253830508
+      },
+      "ids_unique": true,
+      "counts_note": "`catalog_size_min` is the register floor (M25 says >= 50); the delivered series is pinned exactly by `family_size_counts_exact`, because a shrinking library must be a recorded corpus change rather than a silently still-green threshold.",
+      "family_size_counts_exact": {
+        "iso4762": 15,
+        "iso4017": 5,
+        "iso4032": 8,
+        "iso7089": 8,
+        "rhs": 6,
+        "shs": 4,
+        "chs": 4,
+        "bearing": 6,
+        "angle_bracket": 3,
+        "cleat_plate": 4
+      },
+      "family_size_counts_exact_total": 63
+    },
+    "register_ids": [
+      "M25"
+    ],
+    "title": "Standard-part library: >=50 dimension-series parts, four categories, real closed-form volumes, every part exportable",
+    "oracle": "M25 delivers the RHS-item capability: a standard-part library of at least 50 assemblable parts spanning fasteners, structural hollow sections and connectors. Each part's volume is checked against a hand-derived closed form (annulus, regular-hex prism minus bore, hollow rectangle, L profile, plate minus bores) to 1e-9 relative, so a filled bounding box cannot pass: a bounding-box stand-in overstates an M8x30 socket screw by +162.6% (13 x 13 x 38 = 6422 mm^3 bbox vs 2445.115 mm^3 solid). A repeated single model cannot pass either, because `ids_unique` stops two different parts sharing one part number and the closed forms differ per size. The delivered series is pinned exactly by `family_size_counts_exact` (total 63); M25's other two items (轴承仅包络, 无焊缝/结构分析) are NOT covered by this case and stay open.",
+    "proven_red": {
+      "commit": "92d26d4",
+      "observed": "no `crates/aether-standards` package exists on baseline master (`git show master:crates/aether-standards` -> path does not exist; `cargo test -p aether-standards` -> 'package ID specification did not match any packages', exit 101), and no product surface returns a standard part, so the catalog assertions have no observation: the case is UNKNOWN (fail-closed), never PASS."
+    }
+  },
+  {
+    "id": "WP-I6-standard-part-assembly-end-to-end",
+    "corpus": "WP-I6",
+    "class": "M",
+    "build": "default",
+    "mode": "fast",
+    "kind": "sequence",
+    "instrumentation_status": "pending_gate_owner_standards_op",
+    "instrumentation_blockers": [
+      "pending (待 gate owner 接 standards op): one op is needed that generates a standard-parts assembly module and returns {parts, bom, mates, step_text}; the existing assembly gap recorded by WP-D2 (no `assembly` op) also applies here",
+      "`shell_count_equals_solids` and the STEP body-count assertions already exist and can be reused unchanged once the op exists"
+    ],
+    "steps": [
+      {
+        "op": "standards",
+        "action": "assembly_module",
+        "assembly": "bolted_cleat_joint"
+      },
+      {
+        "op": "assembly",
+        "action": "build",
+        "source_from_case": "model"
+      },
+      {
+        "op": "assembly",
+        "action": "step"
+      }
+    ],
+    "expect": {
+      "parts": 5,
+      "bom_rows": 5,
+      "bom_part_numbers": [
+        "CHS42.4x3.2",
+        "ISO4032-M8",
+        "CP80x80x8",
+        "ISO7089-M8",
+        "ISO4762-M8x30"
+      ],
+      "bom_quantities": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "mate_count": 6,
+      "mate_satisfied": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "mate_residual_mm_max": 1e-06,
+      "assembly_total_mass_kg": 0.7159634601761037,
+      "assembly_total_mass_rel_tol": 1e-06,
+      "shell_count_equals_solids": 5,
+      "manifold_solid_brep_count": 5,
+      "closed_shell_count": 5,
+      "representation": "MANIFOLD",
+      "unit_volumes_mm3": {
+        "CHS42.4x3.2": 39408.13824663036,
+        "ISO4032-M8": 715.2696340664688,
+        "CP80x80x8": 48403.98253830508,
+        "ISO7089-M8": 233.0307766726765,
+        "ISO4762-M8x30": 2445.1151324914917
+      }
+    },
+    "register_ids": [
+      "M25"
+    ],
+    "title": "A standard-parts bolted cleat joint assembles through part()/mate(), reports a mass BOM and exports one solid per part",
+    "oracle": "M25's '可装配' half plus WP-D2/WP-S11: five library parts (tube, cleat plate, screw, nut, washer) generated from the dimension tables must become five part(...) instances with a real BOM and six measured mates, and the STEP export must carry exactly five MANIFOLD_SOLID_BREP / five CLOSED_SHELL (one per part). The layout keeps 0.1-0.2 mm clearance between touching faces and clearance fits through every bore, so 'one body per part' is a geometric property, not an assumption that touching bodies get counted twice. Total mass is the closed-form sum of five volume x density values at the documented 7850 kg/m³.",
+    "proven_red": {
+      "commit": "92d26d4",
+      "observed": "on baseline master there is neither a standard-part library to source the five parts from nor the `part(...)`/`mate(...)` assembly entry's standard-part bridge; the assembly observation is absent, so the case is UNKNOWN (fail-closed), never PASS."
+    }
+  },
+  {
+    "id": "WP-I6-invalid-spec-is-refused",
+    "corpus": "WP-I6",
+    "class": "S",
+    "build": "default",
+    "mode": "fast",
+    "kind": "sequence",
+    "instrumentation_status": "pending_gate_owner_standards_op",
+    "instrumentation_blockers": [
+      "pending (待 gate owner 接 standards op): the op must be able to return the explicit Err text for a lookup that does not resolve, not only the happy path"
+    ],
+    "steps": [
+      {
+        "op": "standards",
+        "action": "resolve",
+        "family": "iso4762",
+        "designation": "M7x30"
+      },
+      {
+        "op": "standards",
+        "action": "resolve",
+        "family": "iso9999",
+        "designation": "M8"
+      },
+      {
+        "op": "standards",
+        "action": "resolve",
+        "family": "iso7089",
+        "designation": "M8"
+      }
+    ],
+    "expect": {
+      "outcomes": [
+        {
+          "ok": false,
+          "error_kind": "UnknownSize",
+          "error_contains": [
+            "M8x30",
+            "available sizes"
+          ]
+        },
+        {
+          "ok": false,
+          "error_kind": "UnknownFamily",
+          "error_contains": [
+            "known families",
+            "iso4762"
+          ]
+        },
+        {
+          "ok": true,
+          "catalog_id": "ISO7089-M8"
+        }
+      ]
+    },
+    "register_ids": [
+      "M25"
+    ],
+    "title": "A standard part that is not in the tables is refused by name, never substituted by the nearest size",
+    "oracle": "S class (silent substitution): the library is a closed catalog, so a size that does not exist must be an explicit Err naming the sizes that do exist. Returning the nearest size, a scaled part, or an empty part would put a wrong 件号 on a BOM while every downstream number looks plausible — the third step is the positive control proving the same call resolves a size that really exists.",
+    "proven_red": {
+      "commit": "92d26d4",
+      "observed": "no lookup surface exists on baseline master, so the case is UNKNOWN (fail-closed), never PASS."
+    }
+  },
+  {
+    "id": "WP-I6-parametric-series-control",
+    "corpus": "WP-I6",
+    "class": "R",
+    "build": "default",
+    "mode": "fast",
+    "kind": "sequence",
+    "instrumentation_status": "pending_gate_owner_standards_op",
+    "instrumentation_blockers": [
+      "pending (待 gate owner 接 standards op): needs per-part volumes grouped by family"
+    ],
+    "steps": [
+      {
+        "op": "standards",
+        "action": "catalog",
+        "catalog": "embedded"
+      },
+      {
+        "op": "standards",
+        "action": "build_all"
+      }
+    ],
+    "expect": {
+      "families_with_multiple_sizes_must_have_distinct_volumes": true,
+      "distinct_volume_rel_tol": 1e-06,
+      "family_size_counts_exact": {
+        "iso4762": 15,
+        "iso4017": 5,
+        "iso4032": 8,
+        "iso7089": 8,
+        "rhs": 6,
+        "shs": 4,
+        "chs": 4,
+        "bearing": 6,
+        "angle_bracket": 3,
+        "cleat_plate": 4
+      },
+      "note": "Exact per-family counts pin the delivered series: shrinking the library must be a recorded corpus change, not a silently still-green threshold (the Rust witness only asserts >= 50)."
+    },
+    "register_ids": [
+      "M25"
+    ],
+    "title": "Control: the library is a dimension series, not one model repeated under 63 names",
+    "oracle": "No-regression / anti-fake control: within every family that has more than one size, at least one pair of sizes must differ in volume by more than 1e-6 relative. A library that returns the same generated model for every row (or hard-codes 50 copies) would satisfy the count but fail this control, which is exactly the failure mode '≥50 件可装配' is meant to exclude.",
+    "proven_red": {
+      "commit": "92d26d4",
+      "observed": "no library exists on baseline master, so the case is UNKNOWN (fail-closed), never PASS."
+    }
+  }
+]

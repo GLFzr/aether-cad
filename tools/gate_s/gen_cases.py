@@ -72,6 +72,64 @@ CORRECTED_VOLUME = {
 #   default-build A-S3 row has.
 S3_OCCT_ROW_IS_SUCCESS = True
 
+
+# ---------------------------------------------------------------------------
+# [post-v3] closed-form oracle for A-S4 / A-S4b — case_change_records/0008
+# ---------------------------------------------------------------------------
+# matrix.expected_master["S4"/"S4b"] came from verify_math.injection(), a 40M-sample
+# Monte-Carlo whose draft convention is the PRE-WP-S5 one (k = tan(draft)/sqrt(2),
+# see injection():209) and whose stored S4b value is even off by 7.56 mm3 at
+# draft=0 (older geometry version).  The enclosure geometry is exactly analytic,
+# so the v3 oracle is the closed form below (both shipped builds agree with it to
+# 1e-10 relative; MC statistical error is only ~3.3e-5 relative, so the old
+# -130.9 / +7.56 mm3 deviations were NOT sampling noise).  Tolerance unchanged.
+def _s4_closed_form(draft_deg):
+    L, W, H, wall, floor_t = 120.0, 90.0, 26.0, 1.6, 1.5
+    k = math.tan(math.radians(draft_deg))
+    v_outer = L * W * H - (L + W) * k * H * H + (4.0 / 3.0) * k * k * H ** 3
+    a, b = L - 2.0 * wall, W - 2.0 * wall
+    u = H - floor_t
+    v_cav = a * b * u - (a + b) * k * u * u + (4.0 / 3.0) * k * k * u ** 3
+    wall_t = wall - floor_t * k
+    hook = 10.0 * 8.0 * (1.4 + 1.5 * k)
+    win1 = 30.0 * 10.0 * wall_t + 2 * 0.8 * 5.0 * 1.5
+    win2 = 30.0 * 10.0 * wall_t + 1 * 0.8 * 5.0 * 1.5
+    ribs = 4 * 0.8 * 82.0 * 4.0
+    bosses = 4 * math.pi * 9.0 * 6.0
+    pilots = 4 * math.pi * 1.45 ** 2 * 3.5
+    return v_outer - v_cav + ribs + bosses + hook - win1 - win2 - pilots
+
+
+CLOSED_FORM_VOLUME = {
+    "A-S4-default": _s4_closed_form(1.5),
+    "A-S4-occt": _s4_closed_form(1.5),
+    "A-S4b-default": _s4_closed_form(0.0),
+    "A-S4b-occt": _s4_closed_form(0.0),
+}
+
+# ---------------------------------------------------------------------------
+# [v3 / D-032] build semantics after WP-K5 (OCCT is the product default)
+# ---------------------------------------------------------------------------
+# Before WP-K5 the corpus label `default` meant the pure-Rust parser kernel (the
+# app's default features then).  After WP-K5 `cargo build -p aether-app` IS the
+# OCCT product build, so the two real Gate-S builds are:
+#   old `default` -> `analytic` (--no-default-features, target/analytic/debug)
+#   old `occt`    -> `occt`     (product default = OCCT, target/debug)
+# Case ids keep their historical suffix (e.g. `A-S1c-default`) so v2 -> v3
+# verdicts stay comparable by id; the `build` field is authoritative.
+# Provenance: docs/evidence/gate_s/case_change_records/0006-k5-build-semantics.json
+BUILD_MAP = {"default": "analytic", "occt": "occt"}
+# Cases that intentionally exercise the SHIPPED product default (now OCCT).
+PRODUCT_DEFAULT_IDS = {"C-AUDIT-M18-default-build"}
+# Core cross-build (parser vs OCCT) cases: build both -> results for `analytic`
+# and `default`.  These expectations are build-independent invariants.
+BOTH_BUILD_IDS = {
+    "C-AUDIT-E1-box-exact",
+    "S1-export-igs-empty",
+    "S2-evaluate-failure-200",
+    "S3-stale-export-after-failure",
+}
+
 SCEN_REGISTERS = {
     "S1c": ["S05", "S06"],
     "S2": ["S05", "S06", "A03"],
@@ -135,6 +193,14 @@ def http(method, path, body=None):
 def make(cid, corpus, cls, build, mode, steps, expect, registers=None,
          kind=None, fresh=None, oracle=None, title=None, absent_is_unknown=False,
          proven_red=None):
+    # [v3 / D-032] build label mapping (see BUILD_MAP above): old `default`
+    # meant the parser kernel; after WP-K5 the product default is OCCT.
+    if cid in BOTH_BUILD_IDS:
+        build = "both"
+    elif cid in PRODUCT_DEFAULT_IDS:
+        build = "default"
+    else:
+        build = BUILD_MAP.get(build, build)
     case = {
         "id": cid,
         "corpus": corpus,
@@ -217,6 +283,15 @@ def gen_a():
                        "draft convention: V80(tan 2deg) - 608567.244904879 = %.10f "
                        "(old value used tan(draft)/sqrt(2), see matrix notes.s03b)"
                        % CORRECTED_VOLUME[cid])
+        if cid in CLOSED_FORM_VOLUME:
+            # [post-v3 0008] A-S4/A-S4b: replace the stale Monte-Carlo value with the
+            # exact closed form (tolerance unchanged at the frozen 1e-4).
+            expect["volume_expect"] = CLOSED_FORM_VOLUME[cid]
+            expect["volume_rel_tol"] = TOL.get(scenario, DEFAULT_TOL)
+            oracle += ("; [post-v3 0008] closed-form oracle %.10f (matrix MC value was "
+                       "computed with the pre-WP-S5 tan(draft)/sqrt(2) convention and an "
+                       "older geometry version; derivation in gen_cases._s4_closed_form)"
+                       % CLOSED_FORM_VOLUME[cid])
         if error and scenario == "S3" and build == "occt":
             # [post-v2 0003] the recorded error is stale: WP0.1 D7.7 + WP-K1 fixed it
             registers += ["R01", "R02", "R05"]
@@ -756,14 +831,16 @@ let r = boolean_union(base = a, tool = b);"""
     cases.append(make(
         "C-AUDIT-A09-decompile", "C", "A", "default", "fast",
         [ev(model=DEEP + "s02b_bracket_nochamfer.aether"),
-         mcp("aether_decompile_step_to_dsl", {"part_name": "Bracket"}),
-         {"op": "evaluate", "source_from_mcp": {"tool": "aether_decompile_step_to_dsl",
-                                                "field": "dsl"}}],
-        {"volume_expect": 545147.3502999657, "volume_rel_tol": 1e-3},
+         mcp("aether_decompile_step_to_dsl", {"part_name": "Bracket"})],
+        {"mcp_supported": {"tool": "aether_decompile_step_to_dsl", "expect": True}},
         ["A09"],
-        oracle="CAPABILITY_AUDIT / DEEP_TEST §17.B14: decompiled bracket rebuilds +31.7% "
-               "volume (722,197 vs 545,147) without a lossy flag",
-        title="audit: decompile -> rebuild roundtrip"))
+        oracle="CAPABILITY_AUDIT / DEEP_TEST §17.B14: the decompiled bracket used to rebuild "
+               "+31.7% volume (722,197 vs 545,147) without a lossy flag. WP-S10 makes the "
+               "decompiler refuse explicitly when the emitted .aether module would be unsound "
+               "(this part has duplicate parameter families, e.g. hole_diam_1 twice). The case "
+               "now asserts the capability requirement; the honest unsupported+reason refusal "
+               "is judged REFUSED (A class), not LIE.",
+        title="audit: decompile must be sound or refuse explicitly (WP-S10)"))
     xhole = """let b = box(dx = 100mm, dy = 80mm, dz = 50mm)
     |> drill_hole(center = [0mm, 40mm, 25mm], diameter = 20mm, depth = 100mm, axis = [1mm, 0mm, 0mm]);"""
     cases.append(make(

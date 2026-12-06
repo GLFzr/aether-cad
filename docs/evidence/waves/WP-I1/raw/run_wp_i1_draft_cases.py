@@ -14,8 +14,9 @@ Usage (from the repository root, with a Python 3 interpreter):
         --case wp-i1-face-ids-across-a-real-parameter-change \
         --out docs/evidence/waves/WP-I1/raw/red_gate_s_strengthened_m08.json
 
-The baseline capture in `proven_red.json` used the binary built from `master` (20354e0) while
-the WP-I1 worktree changes were stashed, i.e. exactly the pre-WP-I1 product sources.
+The baseline capture in `proven_red.json` used the binary built from the red capture tree
+`cd3e41b7e0bbdc298fe8e144b7e75e0e44a6b0ff` (see `raw/meta.txt`) while the WP-I1 worktree changes
+were stashed, i.e. exactly the pre-WP-I1 product sources.
 """
 import argparse
 import json
