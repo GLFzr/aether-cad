@@ -1,0 +1,19 @@
+# WP-D2 completion criteria + P1 guard — green run at merged tip (each witness alone, --exact)
+Sun Dec  6 11:26:52     2026
+5be67b5854f03923cd968908b25dfe2b55d4ef10
+=== three_part_assembly_bom_has_masses
+running 1 test
+test three_part_assembly_bom_has_masses ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+=== unsatisfied_mate_reports_reason
+running 1 test
+test unsatisfied_mate_reports_reason ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+=== assembly_step_has_one_solid_per_part
+running 1 test
+test assembly_step_has_one_solid_per_part ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+=== assembly_dsl_on_single_part_path_is_rejected
+running 1 test
+test assembly_dsl_on_single_part_path_is_rejected ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s

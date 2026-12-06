@@ -1,0 +1,8 @@
+    Checking aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-D2\crates\aether-contracts)
+    Checking aether-math v0.1.0 (G:\newcad\.worktrees\WP-D2\crates\aether-math)
+    Checking aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-D2\crates\aether-kernel)
+    Checking aether-lang v0.1.0 (G:\newcad\.worktrees\WP-D2\crates\aether-lang)
+    Checking aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-D2\crates\aether-assembly)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.50s
+# cargo clippy -j 2 -p aether-assembly -p aether-lang --all-targets -- -D warnings
+# exit=0 (clean)

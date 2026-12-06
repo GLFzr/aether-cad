@@ -1,6 +1,7 @@
 use crate::interference::{
     evaluate_pair, interference_report as build_interference_report, Aabb, InterferenceReport, PartMesh,
 };
+use aether_contracts::MaterialDensitySource;
 use nalgebra::{Isometry3, Point3, Translation3, Unit, UnitQuaternion, Vector3};
 use serde::{Deserialize, Serialize};
 
@@ -115,6 +116,19 @@ impl MateConstraint {
             Self::AngleBetweenPlanes { .. } => 1,
         }
     }
+
+    /// WP-D2 / M01: the human-readable constraint kind, used in mate satisfaction reports.
+    pub fn kind_name(&self) -> &'static str {
+        match self {
+            Self::CoincidentPoints { .. } => "coincident",
+            Self::ConcentricAxes { .. } => "concentric",
+            Self::PlaneMateDistance { .. } => "offset",
+            Self::ParallelAxes { .. } => "parallel",
+            Self::CoincidentPlanes { .. } => "coincident_planes",
+            Self::DistancePoints { .. } => "distance",
+            Self::AngleBetweenPlanes { .. } => "angle",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -122,6 +136,50 @@ pub struct BomItem {
     pub part_number: String,
     pub name: String,
     pub quantity: usize,
+    // ---- WP-D2 / M02: material + mass columns ---------------------------------------------
+    /// Material name as declared by the model (`material = "steel"`), if any.
+    #[serde(default)]
+    pub material: Option<String>,
+    /// Density the mass column was computed at, kg/m³.
+    #[serde(default)]
+    pub density_kg_m3: Option<f64>,
+    /// Provenance of that density (D17: an assumption must be labelled).
+    #[serde(default)]
+    pub density_source: Option<MaterialDensitySource>,
+    /// Human-readable note when the density is an assumption (no material assigned).
+    #[serde(default)]
+    pub density_note: Option<String>,
+    /// Volume of **one** instance of this part, mm³.
+    #[serde(default)]
+    pub unit_volume_mm3: Option<f64>,
+    /// Mass of **one** instance, kg: `unit_volume_mm3 × 1e-9 × density_kg_m3`.
+    #[serde(default)]
+    pub unit_mass_kg: Option<f64>,
+    /// Mass of this line, kg: `unit_mass_kg × quantity`.
+    #[serde(default)]
+    pub total_mass_kg: Option<f64>,
+}
+
+/// WP-D2 / M01: the measured satisfaction of one mate (no solver — the residuals are *measured*
+/// on the declared part poses, and an unsatisfied mate carries an explicit reason).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MateSatisfaction {
+    /// Index of the mate in `AssemblyGraph::mates` (the declaration order).
+    pub mate_index: usize,
+    /// The constraint kind, as reported to the user: `coincident` | `offset` | `angle` | `parallel`
+    /// (or the assembly model's other kinds when a caller builds those directly).
+    pub mate_kind: String,
+    pub part_a: String,
+    pub part_b: String,
+    /// Residual measured on the declared poses, in mm (angular residuals are converted to mm by
+    /// the existing `ANGULAR_RESIDUAL_LENGTH_MM` lever, exactly as the solver path does).
+    pub residual_mm: f64,
+    /// The tolerance the residual was compared against, mm.
+    pub tol_mm: f64,
+    pub satisfied: bool,
+    /// Explicit failure reason; `None` iff `satisfied`.
+    #[serde(default)]
+    pub reason: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -255,6 +313,83 @@ impl AssemblyGraph {
             over_constrained,
             per_mate_residuals,
             unsolved_parts,
+            reason,
+        }
+    }
+
+    /// WP-D2 / M01: measure every mate residual on the **declared** poses, without moving anything.
+    ///
+    /// This is deliberately *not* a solver: `mate_pass(false)` only measures, so the caller gets the
+    /// honest residual of the assembly as modelled. WP-I3 owns DOF solving; until then a product
+    /// assembly must report "mate X is unsatisfied by Y mm" instead of silently translating parts to
+    /// fake convergence. Returns one residual per mate, in declaration order.
+    pub fn measure_mate_residuals(&self) -> Vec<f64> {
+        // `mate_pass` takes `&mut self` only because its correcting mode mutates; the measuring
+        // mode mutates nothing, so a clone keeps the caller's graph untouched.
+        let mut probe = self.clone();
+        probe.mate_pass(false)
+    }
+
+    /// WP-D2 / M01: measure and judge every mate against `tol_mm`, with an explicit reason for
+    /// every unsatisfied constraint (the `unsatisfied_mate_reports_reason` product behaviour).
+    pub fn evaluate_mate_satisfaction(&self, tol_mm: f64) -> Vec<MateSatisfaction> {
+        let residuals = self.measure_mate_residuals();
+        residuals
+            .iter()
+            .enumerate()
+            .map(|(index, &residual)| self.satisfaction_row(index, residual, tol_mm.max(0.0)))
+            .collect()
+    }
+
+    /// WP-D2 / M01: like [`Self::evaluate_mate_satisfaction`] but each mate has its own tolerance
+    /// (the DSL allows per-mate `tol = ...`). The tolerance list must have one entry per mate; a
+    /// mismatch is an explicit error instead of a silently reused default.
+    pub fn evaluate_mate_satisfaction_with_tolerances(
+        &self,
+        tolerances_mm: &[f64],
+    ) -> Result<Vec<MateSatisfaction>, String> {
+        if tolerances_mm.len() != self.mates.len() {
+            return Err(format!(
+                "mate tolerance list has {} entries but the assembly declares {} mate(s); \
+                 every mate needs exactly one tolerance",
+                tolerances_mm.len(),
+                self.mates.len()
+            ));
+        }
+        let residuals = self.measure_mate_residuals();
+        Ok(residuals
+            .iter()
+            .enumerate()
+            .map(|(index, &residual)| self.satisfaction_row(index, residual, tolerances_mm[index].max(0.0)))
+            .collect())
+    }
+
+    fn satisfaction_row(&self, index: usize, residual: f64, tol: f64) -> MateSatisfaction {
+        let mate = &self.mates[index];
+        let [a, b] = mate.part_indices();
+        let satisfied = residual <= tol;
+        let reason = if satisfied {
+            None
+        } else {
+            Some(format!(
+                "mate #{} ({} between '{}' and '{}') is not satisfied: residual {:.6} mm > tol {:.6} mm; \
+                 parts keep their declared poses because WP-D2 has no DOF solver (WP-I3 owns it)",
+                index,
+                mate.kind_name(),
+                self.parts[a].name,
+                self.parts[b].name,
+                residual,
+                tol
+            ))
+        };
+        MateSatisfaction {
+            mate_index: index,
+            mate_kind: mate.kind_name().to_string(),
+            part_a: self.parts[a].name.clone(),
+            part_b: self.parts[b].name.clone(),
+            residual_mm: residual,
+            tol_mm: tol,
+            satisfied,
             reason,
         }
     }
@@ -683,6 +818,16 @@ impl AssemblyGraph {
                     part_number: p.part_number.clone(),
                     name: p.name.clone(),
                     quantity: 1,
+                    // This legacy graph-only collector has no geometry/density channel; the
+                    // WP-D2 mass-aware BOM is built by `aether_assembly::assembly` (which owns the
+                    // solids and the WP-D1 mass properties). Unset here, never a fabricated 0 kg.
+                    material: None,
+                    density_kg_m3: None,
+                    density_source: None,
+                    density_note: None,
+                    unit_volume_mm3: None,
+                    unit_mass_kg: None,
+                    total_mass_kg: None,
                 });
         }
         map.into_values().collect()

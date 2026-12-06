@@ -10,6 +10,15 @@ pub struct ModuleAst {
     pub surfaces: Vec<SurfaceDecl>,
     pub features: Vec<FeaturePipeline>,
     pub pmi_tags: Vec<PmiAnnotationDecl>,
+    /// WP-D2 / M01: top-level `part(...)` declarations of an assembly module.
+    ///
+    /// An empty list keeps every single-part model bit-for-bit unchanged (the assembly layer is
+    /// only entered when a model actually declares assemblies).
+    #[serde(default)]
+    pub parts: Vec<PartDecl>,
+    /// WP-D2 / M01: top-level `mate(...)` declarations of an assembly module.
+    #[serde(default)]
+    pub mates: Vec<MateDecl>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -100,6 +109,88 @@ pub struct PipelineCall {
 pub struct NamedArg {
     pub name: String,
     pub value: Expr,
+    pub span: SourceSpanContract,
+}
+
+// ============================================================================
+// WP-D2 / M01: assembly entry subset — `part(...)` and `mate(...)`
+// ============================================================================
+
+/// Where one assembly part's geometry comes from (`part(name, file_or_inline)`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PartSourceDecl {
+    /// `part("NAME", solid = <let name>)` (or the positional form `part("NAME", <let name>)`):
+    /// the part is the solid a `let` pipeline in this module emitted.
+    Inline { solid: String },
+    /// `part("NAME", file = "<path>")` (or the positional form `part("NAME", "<path>")`): the
+    /// part is imported from a STEP file at build time.
+    File { path: String },
+}
+
+/// One `part(...)` declaration of an assembly module.
+///
+/// The first positional argument is the part/instance name; the geometry source is exactly one of
+/// [`PartSourceDecl`]. The remaining named arguments (`part_number`, `material`, `density`, `at`)
+/// are kept as expressions so they can reference `@param` values and are evaluated by the assembly
+/// layer (`aether-assembly`), which keeps this crate free of assembly/BOM policy.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PartDecl {
+    pub name: String,
+    pub source: PartSourceDecl,
+    pub args: Vec<NamedArg>,
+    pub span: SourceSpanContract,
+}
+
+/// The four mate constraint types of the WP-D2 entry subset.
+///
+/// This is deliberately a *subset* of the assembly model's constraints: no DOF solver is part of
+/// the work package (WP-I3 owns that), so the DSL only exposes the constraints that can be
+/// measured and reported.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MateKindDecl {
+    /// Two points coincide (point-on-point).
+    Coincident,
+    /// Two planar faces are kept at a signed distance along the first face's normal.
+    Offset,
+    /// The angle between two planar-face normals is driven to `angle` degrees.
+    Angle,
+    /// Two axes stay parallel.
+    Parallel,
+}
+
+impl MateKindDecl {
+    /// The canonical lower-case keyword used in the DSL and in reports.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Coincident => "coincident",
+            Self::Offset => "offset",
+            Self::Angle => "angle",
+            Self::Parallel => "parallel",
+        }
+    }
+
+    /// Parse a DSL mate-type keyword (case-insensitive). `None` for an unsupported type.
+    pub fn parse(keyword: &str) -> Option<Self> {
+        match keyword.trim().to_ascii_lowercase().as_str() {
+            "coincident" => Some(Self::Coincident),
+            "offset" => Some(Self::Offset),
+            "angle" => Some(Self::Angle),
+            "parallel" => Some(Self::Parallel),
+            _ => None,
+        }
+    }
+
+    /// Every keyword this subset accepts, in the order error messages should list them.
+    pub const ALL: [Self; 4] = [Self::Coincident, Self::Offset, Self::Angle, Self::Parallel];
+}
+
+/// One `mate("A", "B", type = "...", ...)` declaration of an assembly module.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MateDecl {
+    pub part_a: String,
+    pub part_b: String,
+    pub kind: MateKindDecl,
+    pub args: Vec<NamedArg>,
     pub span: SourceSpanContract,
 }
 

@@ -80,6 +80,7 @@
 | 8 | occt 套件 + occt 不变量 | `--test-threads=1`：**57 个 test target 全 ok、0 failed**；`--features occt --test wp_s4_invariants` **8 passed**。注意：Lead 门禁命令原样（并行 test 线程）在本机连续 3 次在 `aether-kernel --test auto_kernel` 二进制上 `STATUS_HEAP_CORRUPTION` 崩溃（既有 OCCT 线程安全抖动，WP-S2 REPORT §5-4 已记录并建议 occt 门用 `--test-threads=1`；standalone 该二进制 15/15 通过，与本 WP 改动无关，证据 `raw/after_fix_occt_gate_exact_flake.txt` / `raw/occt_auto_kernel_standalone_green.txt` / `raw/after_fix_occt_gate_serial.txt`） | `raw/after_fix_occt_gate_serial.txt`、`raw/occt_invariants.txt` | 通过（需串行参数） |
 | 9 | fmt / clippy | `cargo fmt --all -- --check` rc=0；`cargo clippy -j 1 --workspace --all-targets -- -D warnings` **rc=0** | `raw/fmt_check.txt`、`raw/clippy_workspace.txt` | 通过 |
 | 10 | **第三轮：既有夹具误杀修复** | 修复前：`rewriter::tests::test_parse_and_eval_aerospace_servo_valve` / `test_incremental_dag_cache_hit_ratio` FAILED（`chamfer ... face #2 edges #24/#179 ... 0.489 mm < 2.000 mm`，`raw/round3_servo_valve_red.txt`）。修复后：`-p aether-lang -p aether-kernel -p aether-mcp` **38 个 test result 全 ok、0 failed**（`raw/round3_after_fix_workspace_default.txt`）；`--features occt --test wp_s4_invariants --test-threads=1` **9 passed**（`raw/round3_occt_invariants.txt`）；`aether-app --test golden_cad_benchmarks` **11 passed**（`raw/round3_app_golden.txt`）；`cargo fmt --all -- --check` rc=0、`cargo clippy -j 1 --workspace --all-targets -- -D warnings` rc=0（`raw/round3_fmt_clippy.txt`） | 见 §2.1 表 R3 行 | 通过 |
+| 11 | **第三轮：`git merge master`（92d26d4 / WP-D2）后复跑** | 冲突 1 文件 2 处（`EvaluationReport` 的 `feature_invariants` 与 `solids` 均保留）解完后：`-p aether-lang -p aether-kernel -p aether-mcp` **40 个 test result 全 ok、0 failed**（含 WP-D2 新增的 `wp_d2_assembly_dsl` / `wp_d2_single_part_guard`）；app gold **11 passed**；occt invariants **9 passed**；fmt/clippy rc=0；6 条要求回归 + 2 条原失败单测逐条点名通过（`raw/round3_named_tests.txt`） | `raw/round3_after_merge_gates.txt`、`raw/round3_named_tests.txt` | 通过 |
 
 ### 2.1 审查三项阻塞的闭环
 
@@ -148,8 +149,12 @@ F07 原始保护条（默认构建决策记录）仍为编译期红→绿（同�
   （R40/R20 反而收紧为必须点名实测证据；`gold_04` 接受三条实测证据消息中任一条，仍是显式拒绝）；
   第三轮把既有 `rewriter` 两条单测从红修绿（它们本就断言构建成功，原实现因假阳性拒绝而红）。
 - **合并**：`git merge master` 三次：`fe48a35`(d824594)、`e306129`(cd6b88f)、`20354e0`(7401e33)；
-  第三轮工作树基线 `e5f0db1` 已含 `master 3bc575f` 的合并（`git merge master` → Already up to date），
-  冲突为 0。
+  第三轮工作树基线 `e5f0db1` 已含 `master 3bc575f` 的合并；本轮结束时 `git merge master` 再次执行
+  （master 已被 Lead 推进到 `92d26d4`，含 WP-D2 的 `part()/mate()` DSL + BOM + 单件保护）：
+  **冲突 1 个文件 2 处**（`EvaluationReport` 同时新增 `feature_invariants`(WP-S4) 与
+  `solids`(WP-D2)，两字段均保留；`Ok(EvaluationReport{..})` 构造处两字段同时赋值），
+  其余自动合并。合并后复跑全部闸门：**40 test result 全 ok / 0 failed**、app gold 11 passed、
+  occt 9 passed、fmt/clippy rc=0（`raw/round3_after_merge_gates.txt`）。
 - **Gate-S（推理，未修改 Gate-S）**：`C-SILENT-fillet_too_big`（must_fail，R20）错误文本变为实测
   `newly produced blend radius` → 仍 PASS(required_rejection)；`C-AUDIT-S12-health-r40` 求值阶段即被拒 →
   LIE→REFUSED；`C-AUDIT-A03-chamfer-upper-bound` 仍 REFUSED（理由改为 A03 方向）；正例

@@ -1,3 +1,4 @@
+pub mod assembly;
 pub mod dfm;
 pub mod fea_lite;
 pub mod interference;
