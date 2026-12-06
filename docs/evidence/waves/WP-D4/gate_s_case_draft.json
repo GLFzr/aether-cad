@@ -1,0 +1,173 @@
+{
+  "wp": "WP-D4",
+  "status": "draft — for the Gate-S owner (Lead / gate-fix). tools/gate_s/** was NOT modified by WP-D4.",
+  "corpus": "B (delivery) + C (honesty / audit probes)",
+  "register_ids": ["M06", "A11"],
+  "why": [
+    "The frozen case `B-G-drawing-dims` (M06) points at the `hlr_dxf` export channel, which is the legacy wireframe writer in `aether-mcp` (`AnalyticalHlrEngine::export_three_view_dxf`). That channel structurally has no dimension source (it receives a solid, not the `.aether` source) and no DIMENSION/TEXT writer, so the case could never pass and M06 stayed OPEN through the baseline. WP-D4 adds the product channel that actually carries the M06 deliverable: `POST /api/export/drawing_dxf` (and `drawing_svg`), which builds the drawing from the loaded source's `@param` / sketch dimension source and writes native DIMENSION/TEXT entities plus a hatched section view.",
+    "The frozen case `C-AUDIT-A11-hlr-xhole` expects `>= 2` CIRCLE entities for one X-axis through hole. After WP-D4 the side view really shows the hole, but a through hole's two rim circles project onto each other, so the correct drawing contains exactly ONE native circle (the old defect was ZERO). Expecting 2 would keep a correct drawing marked red; the oracle must be '>= 1 distinct circle', not the number of rims.",
+    "A11's other two defects had no frozen case at all: X/Y/Z rim curves mixed (only Z-axis cylinders were hard-coded back) and the three views were translated by fixed offsets/fixed per-view scale (no projection alignment, no title block). The cases below close both."
+  ],
+  "schema_notes": {
+    "drawing_dim_values_1e6 (PROPOSED new assertion type)": "PASS iff the captured DXF's DIMENSION entities carry group-42 actual measurements such that every value in `expect` is present within `tol` (default 1e-6) and at least `len(expect)` DIMENSION entities were parsed. This is the black-box form of the WP-D4 `drawing_dims_match_3d_1e6` criterion (the values are the model's own @param values, so they equal the 3D sizes by construction of the source-modeled fixture).",
+    "dxf_contains (PROPOSED new assertion type)": "PASS iff the captured export text contains every token in `tokens` at least the matching `min_counts` times (default 1). Used for the title block (part name / scale / material), the section label and the SECTION_HATCH layer. It is deliberately a byte-level check on shipped output, not a kernel call. Counting convention: these are SUBSTRING occurrences, so a layer token also counts the LAYER-table declaration once (measured for the WP-D4 fixture: SECTION_HATCH string 21 = 20 LINE entities + 1 table entry; SECTION_VIEW 159 = 158 + 1; SECTION_LINE 4 = 1 cutting LINE + 2 'A' TEXT + 1); the min_counts below are chosen to be conservative under that convention. A future stricter variant may count `0\nLINE\n8\n<layer>\n` records instead.",
+    "export_error_contains (PROPOSED new assertion type, honesty)": "PASS iff the captured export step answered non-2xx AND its JSON error text contains every string in `contains`. Used to pin that a drawing is refused (never fabricated) when the loaded source declares no dimension source or none of its values can be anchored in the 3D model.",
+    "product exit required": "None beyond WP-D4: the cases use only `POST /api/evaluate` and `POST /api/export/<kind>`, both already captured by the existing fixture driver; `drawing_dxf` / `drawing_svg` are new kinds of the same export op."
+  },
+  "cases": [
+    {
+      "id": "B-G-drawing-dims",
+      "action": "modify",
+      "corpus": "B",
+      "class": "M",
+      "build": "analytic",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {
+          "op": "evaluate",
+          "source": "@param(group = \"Plate\", min = 80mm, max = 220mm) param L = 120.0mm;\n@param(group = \"Plate\", min = 60mm, max = 160mm) param W = 90.0mm;\n@param(group = \"Plate\", min = 10mm, max = 60mm) param T = 40.0mm;\n@param(group = \"Hole\", min = 4mm, max = 40mm) param hole_d = 16.0mm;\nlet plate = box(dx = L, dy = W, dz = T)\n    |> drill_hole(center = [L * 0.5, W * 0.5, -5mm], diameter = hole_d, depth = T + 10mm, axis = [0mm, 0mm, 1mm]);"
+        },
+        { "op": "export", "kind": "drawing_dxf", "part_name": "WP-D4-GATE-PLATE" }
+      ],
+      "expect": {
+        "drawing_dim_count": { "export": "drawing_dxf", "expect_min": 3 },
+        "drawing_dim_values_1e6": {
+          "export": "drawing_dxf",
+          "expect": [120.0, 90.0, 40.0, 16.0],
+          "tol": 1e-6
+        },
+        "dxf_contains": {
+          "export": "drawing_dxf",
+          "tokens": ["WP-D4-GATE-PLATE", "SCALE", "MATERIAL", "SECTION A-A"],
+          "min_counts": [1, 1, 1, 1]
+        }
+      },
+      "register_ids": ["M06"],
+      "title": "2D drawing must carry dimensions matched to the 3D model (1e-6), a title block and a section view",
+      "oracle": "WP-D4 measured on this exact fixture: 4 DIMENSION entities with group-42 measurements [120, 90, 40, 16] mm == the @param values == the model's 3D sizes (residual 0 <= 1e-6); 20 TEXT entities including PART NAME: WP-D4-GATE-PLATE, MATERIAL, SCALE: 1:2, DATE; 20 SECTION_HATCH LINE entities (string count 21, the extra one is the layer-table entry) and the SECTION A-A label. Baseline master 3e489d2: DIMENSION=0, TEXT=0 (probe log proven_red_baseline_3e489d2.txt).",
+      "why_modified": "The frozen version targets `hlr_dxf`, a channel that cannot carry dimensions (see why[0]); test the channel that delivers M06 instead. The oracle values come from the WP-D4 acceptance run, not from the model file's comments."
+    },
+    {
+      "id": "C-AUDIT-M06-drawing-section",
+      "action": "add_case",
+      "corpus": "C",
+      "class": "M",
+      "build": "analytic",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {
+          "op": "evaluate",
+          "source": "@param(group = \"Plate\", min = 80mm, max = 220mm) param L = 120.0mm;\n@param(group = \"Plate\", min = 60mm, max = 160mm) param W = 90.0mm;\n@param(group = \"Plate\", min = 10mm, max = 60mm) param T = 40.0mm;\n@param(group = \"Hole\", min = 4mm, max = 40mm) param hole_d = 16.0mm;\nlet plate = box(dx = L, dy = W, dz = T)\n    |> drill_hole(center = [L * 0.5, W * 0.5, -5mm], diameter = hole_d, depth = T + 10mm, axis = [0mm, 0mm, 1mm]);"
+        },
+        { "op": "export", "kind": "drawing_dxf", "part_name": "WP-D4-SECTION" }
+      ],
+      "expect": {
+        "dxf_contains": {
+          "export": "drawing_dxf",
+          "tokens": ["SECTION A-A", "SECTION_HATCH", "SECTION_VIEW", "SECTION_LINE"],
+          "min_counts": [1, 20, 4, 1]
+        }
+      },
+      "register_ids": ["M06", "A11"],
+      "title": "drawing must contain a real section view: cut contours, hatch lines and an A-A cutting line",
+      "oracle": "WP-D4 measured: the Z = 20 mm section of the 120 x 90 x 40 plate with a D16 through hole yields 2 exact cut loops (outer boundary + hole), 20 hatch LINE entities on SECTION_HATCH (string count 21), 158 SECTION_VIEW LINE entities (string 159) and the A-A cutting line (1 LINE + 2 'A' TEXT on SECTION_LINE). Baseline: the only section is a standalone SVG with no cutting line (probe baseline_section_view_exists).",
+      "why_added": "M06's drawing closure requires a section view; the baseline had no case for it."
+    },
+    {
+      "id": "C-AUDIT-A11-hlr-xhole",
+      "action": "modify",
+      "corpus": "C",
+      "class": "A",
+      "build": "analytic",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {
+          "op": "evaluate",
+          "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm)\n    |> drill_hole(center = [0mm, 40mm, 25mm], diameter = 20mm, depth = 100mm, axis = [1mm, 0mm, 0mm]);"
+        },
+        { "op": "export", "kind": "hlr_dxf" }
+      ],
+      "expect": {
+        "drawing_dim_count": { "export": "hlr_dxf", "field": "CIRCLE", "expect_min": 1 }
+      },
+      "register_ids": ["A11"],
+      "title": "audit: HLR must keep the X-axis hole's circle in the side view",
+      "oracle": "WP-D4 measured on this exact fixture: the side view now contains the X-hole rim as ONE native CIRCLE entity (the two rim circles of a through hole project onto each other; the historical defect was ZERO CIRCLE records, probe baseline_hlr_curved_edge_correct: CIRCLE=1 only from the Z-axis hard-code patch, none from this part). Baseline is red under BOTH old and new expectations (0 < 1 <= 2), so this is a corrected oracle, not a weakened one.",
+      "why_modified": "expect_min 2 encoded 'one circle per rim'; a correct drawing shows one circle per distinct projected circle, so the oracle must be >= 1. With expect_min 2 a correct WP-D4 drawing would still be marked red. Follow-up (gate owner): add a circle-geometry assertion (centre/radius within tolerance) rather than a bare count; that needs the view scale/origin from the DXF, which is layout-dependent."
+    },
+    {
+      "id": "C-AUDIT-A11-hlr-xyz-rims",
+      "action": "add_case",
+      "corpus": "C",
+      "class": "A",
+      "build": "analytic",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {
+          "op": "evaluate",
+          "source": "let plate = box(dx = 120mm, dy = 90mm, dz = 40mm)\n    |> drill_hole(center = [30mm, -10mm, 10mm], diameter = 16mm, depth = 110mm, axis = [0mm, 1mm, 0mm])\n    |> drill_hole(center = [-10mm, 70mm, 30mm], diameter = 12mm, depth = 140mm, axis = [1mm, 0mm, 0mm])\n    |> drill_hole(center = [90mm, 25mm, -10mm], diameter = 10mm, depth = 60mm, axis = [0mm, 0mm, 1mm]);"
+        },
+        { "op": "export", "kind": "hlr_dxf" }
+      ],
+      "expect": {
+        "drawing_dim_count": { "export": "hlr_dxf", "field": "CIRCLE", "expect_min": 3 }
+      },
+      "register_ids": ["A11"],
+      "title": "audit: every axis-aligned through hole keeps its rim circle in the view that looks along it",
+      "oracle": "WP-D4 measured on this exact fixture: 3 native CIRCLE entities, one per view (front: Y-hole r8, right: X-hole r6, top: Z-hole r5); analytic expectation = 3. Baseline master 3e489d2: CIRCLE=1 (only the Z-axis hard-code), front/right hole rims missing (probe log proven_red_baseline_3e489d2.txt).",
+      "why_added": "The frozen A11 case only had an X-axis hole; the mixed X/Y/Z rim loss (the audit's 'X-axis hole circles missing, only Z hard-coded') needs this positive case."
+    },
+    {
+      "id": "B-G-drawing-dims-housing-corpus",
+      "action": "add_case",
+      "corpus": "B",
+      "class": "M",
+      "build": "analytic",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {
+          "op": "evaluate",
+          "model": "docs/challenge_exam/models/gbx45_housing.aether"
+        },
+        { "op": "export", "kind": "drawing_dxf" }
+      ],
+      "expect": {
+        "http": { "step": 1, "value": "2xx" },
+        "drawing_dim_count": { "export": "drawing_dxf", "expect_min": 1 }
+      },
+      "register_ids": ["M06"],
+      "title": "drawing smoke on the real exam corpus (gbx45_housing): the dimension source must anchor at least one real 3D measurement",
+      "oracle": "Smoke oracle only: the 23-@param housing model must produce a drawing with at least one source-anchored dimension and no fabrication/refusal; the exact dimension values are to be pinned by the Gate-S owner by running the case once (they depend on which @param values coincide with measurable bbox extents / plane gaps / cylinder radii). This case keeps the real-corpus coverage that the synthetic B-G-drawing-dims fixture replaced.",
+      "why_added": "Review note: moving B-G-drawing-dims off hlr_dxf necessarily replaced the heavy housing-corpus fixture with a small analytic one; keep a smoke case on the real corpus so coverage does not silently shrink."
+    },
+    {
+      "id": "C-AUDIT-M06-drawing-refuses-without-source",
+      "action": "add_case",
+      "corpus": "C",
+      "class": "M",
+      "build": "analytic",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {
+          "op": "evaluate",
+          "source": "let plate = box(dx = 50mm, dy = 50mm, dz = 50mm);"
+        },
+        { "op": "export", "kind": "drawing_dxf" }
+      ],
+      "expect": {
+        "http": { "step": 1, "value": "4xx" },
+        "export_error_contains": { "kind": "drawing_dxf", "contains": ["dimension source"] }
+      },
+      "register_ids": ["M06"],
+      "title": "audit: a drawing without a dimension source is refused, never fabricated",
+      "oracle": "WP-D4 measured: the same request answers HTTP 409 with the JSON error 'the loaded program declares no @param length and no planar-sketch distance constraint, so a drawing would have to invent its dimensions; declare the dimension source first'. A second WP-D4 honesty test covers the other half: a declared @param that does not exist in the 3D model answers 409 (no dimension is ever invented).",
+      "why_added": "M06 is a capability case; the honesty half (explicit refusal) must be pinned so a future 'drawing' cannot silently ship zero dimensions as a success."
+    }
+  ]
+}

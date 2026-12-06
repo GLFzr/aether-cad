@@ -2045,6 +2045,31 @@ fn execute_call_on_kernel(
             let h = kernel.create_cylinder(r, height, center, axis, &tag)?;
             Ok((h, ConstructiveOpKind::Extrude, tag))
         }
+        // ---- Contract v3.5 (D18): closed analytic surface primitives (WP-K7) -------------
+        "sphere" => {
+            let r = positive_dimension("sphere", "radius", get_scalar(args, "radius", 20.0)?)?;
+            let center = get_vec3(args, "center", [0.0, 0.0, 0.0])?;
+            let h = kernel.sphere_solid(r, center, &tag)?;
+            Ok((h, ConstructiveOpKind::SurfacePrimitive, tag))
+        }
+        "cone" | "frustum" => {
+            let op = call.op_name.as_str();
+            let r1 = positive_dimension(op, "r1", get_scalar(args, "r1", 20.0)?)?;
+            let r2 = non_negative_dimension(op, "r2", get_scalar(args, "r2", 0.0)?)?;
+            let height = positive_dimension(op, "height", get_scalar(args, "height", 50.0)?)?;
+            let center = get_vec3(args, "center", [0.0, 0.0, 0.0])?;
+            let axis = get_vec3(args, "axis", [0.0, 0.0, 1.0])?;
+            let h = kernel.cone_solid(r1, r2, height, center, axis, &tag)?;
+            Ok((h, ConstructiveOpKind::SurfacePrimitive, tag))
+        }
+        "torus" => {
+            let major = positive_dimension("torus", "major_radius", get_scalar(args, "major_radius", 40.0)?)?;
+            let minor = positive_dimension("torus", "minor_radius", get_scalar(args, "minor_radius", 10.0)?)?;
+            let center = get_vec3(args, "center", [0.0, 0.0, 0.0])?;
+            let axis = get_vec3(args, "axis", [0.0, 0.0, 1.0])?;
+            let h = kernel.torus_solid(major, minor, center, axis, &tag)?;
+            Ok((h, ConstructiveOpKind::SurfacePrimitive, tag))
+        }
         // ---- Cross-entity booleans (T12.1) -------------------------------
         // `base` (alias `target`) and `tool` may name solids emitted by
         // earlier pipelines; when absent the historical behaviour (current

@@ -49,6 +49,145 @@ impl AnalyticalSurface {
             Self::NurbsPatch => SurfaceTypeTag::NurbsFreeform,
         }
     }
+
+    /// The surface normal at `(u, v)` for the parameterisation used by the surface types that
+    /// carry one (WP-K7, contract v3.5 D18).
+    ///
+    /// * `Sphere { center, radius }`: `u` = azimuth about world +Z, `v` = elevation;
+    ///   the outward unit normal is `(p - center)/radius`, i.e. exactly radial.
+    /// * `Cone { origin, axis, radius, semi_angle_deg }`: `u` = azimuth about `axis`,
+    ///   `v` = axial offset from `origin`; the outward unit normal is
+    ///   `cos(alpha)*radial - sin(alpha)*axis_unit` with `alpha = semi_angle_deg` in radians.
+    /// * `Torus { center, axis, major_radius, minor_radius }`: `u` = angle about `axis`
+    ///   (starting from an arbitrary but deterministic reference), `v` = angle about the tube;
+    ///   the outward unit normal is `cos(v)*radial + sin(v)*axis_unit`.
+    /// * `Cylinder`: `cos(0)*radial` case of the cone convention.
+    /// * `Plane`: the stored normal (parameterisation-independent).
+    /// * `NurbsPatch`: `None` — a free-form patch has no closed-form normal here, and inventing
+    ///   one would be a LIE (the NURBS evaluator owns that channel).
+    pub fn normal_at(&self, u: f64, v: f64) -> Option<[f64; 3]> {
+        match self {
+            Self::Plane { normal, .. } => {
+                let n = Vector3::from(*normal);
+                Some(
+                    if n.norm_squared() > 1e-24 {
+                        n.normalize()
+                    } else {
+                        Vector3::z()
+                    }
+                    .into(),
+                )
+            }
+            Self::Cylinder { axis, .. } => {
+                let ax = unit_or_z(*axis);
+                let radial = radial_at(ax, u);
+                Some(radial.normalize().into())
+            }
+            Self::Cone {
+                axis, semi_angle_deg, ..
+            } => {
+                let ax = unit_or_z(*axis);
+                let radial = radial_at(ax, u).normalize();
+                let a = semi_angle_deg.to_radians();
+                Some((radial * a.cos() - ax * a.sin()).normalize().into())
+            }
+            Self::Sphere { center, radius } => {
+                let c = Vector3::from(*center);
+                let dir = Vector3::new(u.cos() * v.cos(), u.sin() * v.cos(), v.sin());
+                let p = c + dir * *radius;
+                Some((p - c).normalize().into())
+            }
+            Self::Torus { axis, .. } => {
+                let ax = unit_or_z(*axis);
+                let radial = radial_at(ax, u).normalize();
+                Some((radial * v.cos() + ax * v.sin()).normalize().into())
+            }
+            Self::NurbsPatch => None,
+        }
+    }
+
+    /// Gaussian curvature `K` (1/mm²) at `(u, v)` where a closed form exists for the parameter
+    /// domains documented on [`Self::normal_at`] (WP-K7, contract v3.5 D18).
+    ///
+    /// * sphere: `1/R²`; cylinder/cone: `0` (developable); plane: `0`;
+    /// * torus: `cos(v) / (r*(R + r*cos v))` — positive on the outer half, negative inside the ring;
+    /// * `NurbsPatch`: `None` (the NURBS differential evaluator owns that channel).
+    pub fn gaussian_curvature_at(&self, _u: f64, v: f64) -> Option<f64> {
+        match self {
+            Self::Plane { .. } | Self::Cylinder { .. } | Self::Cone { .. } => Some(0.0),
+            Self::Sphere { radius, .. } => Some(1.0 / (radius * radius)),
+            Self::Torus {
+                major_radius,
+                minor_radius,
+                ..
+            } => {
+                let denom = minor_radius * (major_radius + minor_radius * v.cos());
+                if denom.abs() < 1e-12 {
+                    None
+                } else {
+                    Some(v.cos() / denom)
+                }
+            }
+            Self::NurbsPatch => None,
+        }
+    }
+
+    /// Principal curvatures `[k_min, k_max]` (1/mm) at `(u, v)` where a closed form exists.
+    ///
+    /// * sphere: `[1/R, 1/R]`; cylinder: `[0, 1/R]`;
+    /// * cone at axial offset `v`: `[0, cos(alpha)/r(v)]` with `r(v) = radius + v*tan(alpha)`;
+    /// * torus: `[cos(v)/(R + r*cos v), 1/r]`.
+    pub fn principal_curvatures_at(&self, _u: f64, v: f64) -> Option<[f64; 2]> {
+        match self {
+            Self::Plane { .. } => Some([0.0, 0.0]),
+            Self::Cylinder { radius, .. } => Some([0.0, 1.0 / radius.abs().max(1e-12)]),
+            Self::Cone {
+                radius, semi_angle_deg, ..
+            } => {
+                let a = semi_angle_deg.to_radians();
+                let rv = radius + v * a.tan();
+                if rv.abs() < 1e-12 {
+                    return None;
+                }
+                Some([0.0, a.cos() / rv])
+            }
+            Self::Sphere { radius, .. } => {
+                let k = 1.0 / radius.abs().max(1e-12);
+                Some([k, k])
+            }
+            Self::Torus {
+                major_radius,
+                minor_radius,
+                ..
+            } => {
+                let denom = major_radius + minor_radius * v.cos();
+                if denom.abs() < 1e-12 {
+                    return None;
+                }
+                Some([v.cos() / denom, 1.0 / minor_radius.abs().max(1e-12)])
+            }
+            Self::NurbsPatch => None,
+        }
+    }
+}
+
+/// Unit `axis` or world +Z for a zero-length axis (the documented fallback of the primitives).
+fn unit_or_z(axis: [f64; 3]) -> Vector3<f64> {
+    let v = Vector3::from(axis);
+    if v.norm_squared() > 1e-24 {
+        v.normalize()
+    } else {
+        Vector3::z()
+    }
+}
+
+/// Deterministic radial direction at azimuth `u` about `axis` (same 0.9 hint rule the primitive
+/// constructors use, so `u = 0` is a reproducible reference direction).
+fn radial_at(axis: Vector3<f64>, u: f64) -> Vector3<f64> {
+    let hint = if axis.x.abs() < 0.9 { Vector3::x() } else { Vector3::y() };
+    let x = (hint - axis * hint.dot(&axis)).normalize();
+    let y = axis.cross(&x).normalize();
+    x * u.cos() + y * u.sin()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1642,6 +1781,355 @@ pub fn make_cylinder_brep(radius: f64, height: f64, center: [f64; 3], axis: [f64
     }
     solid.exact_brep = Some(exact);
     solid
+}
+
+/// Build the analytic **sphere** primitive (WP-K7, contract v3.5 D18 #1).
+///
+/// The returned [`BRepSolid`] is a *faceted* body (one face per latitude band, each carrying the
+/// exact `AnalyticalSurface::Sphere` descriptor and a real radial representative normal) whose
+/// volume/surface area are the closed forms of the sphere they represent:
+/// `V = 4/3*pi*R^3`, `A = 4*pi*R^2`. It deliberately carries **no** `exact_brep`: a full sphere
+/// has two degenerate poles and therefore no closed 2-manifold topology in the Dual-Domain
+/// representation this kernel validates (a tolerant STEP reader still reconstructs the ball from
+/// the faceted shell, and the snapshot reports the degradation per contract D17).
+///
+/// The UV grid is **adaptive**: the latitude/longitude step is chosen so the chord sagitta
+/// `R*(1 - cos(step/2))` stays within [`crate::exact_tessellator::EXACT_TESSELLATION_CHORD_TOL_MM`]
+/// (0.05 mm), which is the accuracy the D17 honesty record declares for a faceted delivery
+/// (Lead review P1-2). The step is capped so a pathological radius cannot explode the mesh; the
+/// cap is documented here and the measured deviation is pinned by the `sphere_delivery_*` test.
+/// The body is built directly (vertices + triangles + per-band faces) instead of going through the
+/// polygon-soup T-junction healer, so the finer grid stays cheap.
+pub fn make_sphere_brep(radius: f64, center: [f64; 3], feature_tag: &str) -> BRepSolid {
+    let tol = crate::exact_tessellator::EXACT_TESSELLATION_CHORD_TOL_MM;
+    let r = radius;
+    let c = Vector3::from(center);
+    // A triangle edge between adjacent grid points spans up to `sqrt(2)*step` in angle (u and v
+    // steps add in quadrature on the unit sphere), and its chord sagitta is R*(1-cos(theta/2)).
+    // Choose `step` so even that worst-case diagonal stays within the declared chord tolerance.
+    let chord_step = if r > tol {
+        std::f64::consts::SQRT_2 * (1.0 - tol / r).acos()
+    } else {
+        std::f64::consts::TAU
+    };
+    // Secondary quality bound: a chord tolerance alone is a poor volume approximation for a small
+    // radius (0.05 mm on a 1 mm ball is 5% of R). Cap the angular step as well so the delivered mesh
+    // volume tracks the exact closed form to a few 1e-3 relative for every radius, which is what the
+    // trend assertion in `sphere_delivery_accuracy_claim_is_met` pins. This is a delivery-quality
+    // choice; the D17 accuracy claim itself remains the 0.05 mm chord bound.
+    let step = chord_step.min(0.09);
+    let n_lat = (std::f64::consts::PI / step).ceil().clamp(12.0, 256.0) as usize;
+    let n_lon = (std::f64::consts::TAU / step).ceil().clamp(24.0, 512.0) as usize;
+
+    // Vertex layout: index 0 = south pole, then interior latitude rings (lat = 1..n_lat), then the
+    // north pole. `ring(lat, lon)` is only valid for 1 <= lat <= n_lat - 1.
+    let mut vertices: Vec<[f64; 3]> = Vec::with_capacity(2 + (n_lat - 1) * n_lon);
+    vertices.push([c.x, c.y, c.z - r]);
+    let ring_index = |lat: usize, lon: usize| -> usize { 1 + (lat - 1) * n_lon + lon };
+    let ring_point = |lat: usize, lon: usize| -> Vector3<f64> {
+        let v = -std::f64::consts::FRAC_PI_2 + std::f64::consts::PI * (lat as f64) / (n_lat as f64);
+        let u = std::f64::consts::TAU * (lon as f64) / (n_lon as f64);
+        c + Vector3::new(u.cos() * v.cos(), u.sin() * v.cos(), v.sin()) * r
+    };
+    for lat in 1..n_lat {
+        for lon in 0..n_lon {
+            let p = ring_point(lat, lon);
+            vertices.push([p.x, p.y, p.z]);
+        }
+    }
+    let north_index = vertices.len();
+    vertices.push([c.x, c.y, c.z + r]);
+
+    let surf = AnalyticalSurface::Sphere { center, radius };
+    let mut faces = Vec::with_capacity(n_lat);
+    for band in 0..n_lat {
+        let first = faces.len();
+        let mut triangles: Vec<[usize; 3]> = Vec::with_capacity(n_lon * 2);
+        for lon in 0..n_lon {
+            let lon1 = (lon + 1) % n_lon;
+            if band == 0 {
+                // South pole fan. Winding is the mirror of the north fan so the shared ring edges
+                // run in opposite directions and the mesh stays 2-manifold.
+                triangles.push([0, ring_index(1, lon1), ring_index(1, lon)]);
+            } else if band == n_lat - 1 {
+                triangles.push([ring_index(n_lat - 1, lon), ring_index(n_lat - 1, lon1), north_index]);
+            } else {
+                let a = ring_index(band, lon);
+                let b = ring_index(band, lon1);
+                let d = ring_index(band + 1, lon1);
+                let e = ring_index(band + 1, lon);
+                triangles.push([a, b, d]);
+                triangles.push([a, d, e]);
+            }
+        }
+        // Representative normal: the radial direction at the first triangle's centroid — a real
+        // point of the face. The centroid of a full latitude ring lies on the axis, so deriving the
+        // normal from the face centroid would degenerate to +/-Z (not radial anywhere but a pole).
+        let first_tri = triangles[0];
+        let tri_centroid = (Vector3::from(vertices[first_tri[0]])
+            + Vector3::from(vertices[first_tri[1]])
+            + Vector3::from(vertices[first_tri[2]]))
+            / 3.0;
+        let normal = (tri_centroid - c).normalize();
+        let mut area_sum = 0.0;
+        let mut centroid_acc = Vector3::zeros();
+        let mut f_min = [f64::INFINITY; 3];
+        let mut f_max = [f64::NEG_INFINITY; 3];
+        for tri in &triangles {
+            let p0 = Vector3::from(vertices[tri[0]]);
+            let p1 = Vector3::from(vertices[tri[1]]);
+            let p2 = Vector3::from(vertices[tri[2]]);
+            let area = 0.5 * (p1 - p0).cross(&(p2 - p0)).norm();
+            area_sum += area;
+            centroid_acc += (p0 + p1 + p2) / 3.0 * area;
+            for p in [p0, p1, p2] {
+                for axis in 0..3 {
+                    f_min[axis] = f_min[axis].min(p[axis]);
+                    f_max[axis] = f_max[axis].max(p[axis]);
+                }
+            }
+        }
+        faces.push(BRepFace {
+            face_id: (first + 1) as u32,
+            surface: surf.clone(),
+            triangles,
+            normal: [normal.x, normal.y, normal.z],
+            centroid: (centroid_acc / area_sum).into(),
+            area_mm2: area_sum,
+            bbox_min: f_min,
+            bbox_max: f_max,
+            provenance_feature: feature_tag.to_string(),
+            is_inner_cavity: false,
+            cylinder_radius_mm: None,
+        });
+    }
+
+    // Exact closed forms of the represented surface. The mesh is the *delivery* representation;
+    // the volume of the analytic surface it stands for is exact, and the snapshot marks the body as
+    // a faceted representation of the analytic sphere (contract D17). The UV grid above keeps the
+    // delivered triangles within the declared 0.05 mm chord tolerance.
+    let (boundary, non_manifold, misoriented) = validate_triangle_mesh_manifold(&faces);
+    let is_watertight = !faces.is_empty() && boundary == 0 && non_manifold == 0 && misoriented == 0;
+    BRepSolid {
+        name: feature_tag.to_string(),
+        vertices,
+        faces,
+        edges: Vec::new(),
+        exact_brep: None,
+        volume_mm3: 4.0 / 3.0 * std::f64::consts::PI * r * r * r,
+        surface_area_mm2: 4.0 * std::f64::consts::PI * r * r,
+        center_of_mass: center,
+        bbox_min: [center[0] - r, center[1] - r, center[2] - r],
+        bbox_max: [center[0] + r, center[1] + r, center[2] + r],
+        is_watertight,
+    }
+}
+
+/// Build the analytic **cone / frustum** primitive (WP-K7, contract v3.5 D18 #2).
+///
+/// `center` is the **base** circle centre and the top circle (radius `r2`) is at
+/// `center + axis_unit*height`; `r2 == 0` builds the apex cone. The exact Dual-Domain B-Rep
+/// (`ExactManifoldSolidBRep::make_exact_cone`) is tessellated by the shared exact tessellator, so
+/// the volume is the Gauss boundary integral of the analytic surface — `pi*h*(r1^2 + r1*r2 +
+/// r2^2)/3` — not a mesh approximation, and the STEP export writes `CONICAL_SURFACE`.
+pub fn make_cone_brep(
+    r1: f64,
+    r2: f64,
+    height: f64,
+    center: [f64; 3],
+    axis: [f64; 3],
+    feature_tag: &str,
+) -> Result<BRepSolid, String> {
+    if r2 <= 1e-12 {
+        return make_apex_cone_brep(r1, height, center, axis, feature_tag);
+    }
+    let placement = primitive_placement(center, axis)?;
+    let exact = ExactManifoldSolidBRep::make_exact_cone(r1, r2, height, placement, feature_tag, feature_tag);
+    let mut solid = crate::exact_tessellator::tessellate_exact_brep_to_solid(&exact);
+    refresh_surface_primitive_face_normals(&mut solid);
+    Ok(solid)
+}
+
+/// Apex cone (`r2 == 0`) as a faceted body (WP-K7, contract v3.5 D18 #2).
+///
+/// The exact Dual-Domain representation of a frustum needs a closed top loop; at the apex that
+/// loop degenerates to a point and the resulting parameter polygon is not a simple rectangle the
+/// tessellator can integrate. The apex cone is therefore delivered as a faceted body — one
+/// `AnalyticalSurface::Cone` sector face per longitude step, with the exact normal direction
+/// available from [`AnalyticalSurface::normal_at`] — whose volume and lateral area are the closed
+/// forms of the represented surface (`V = pi*h*r1^2/3`, lateral area `pi*r1*sqrt(r1^2+h^2)`).
+/// It carries no `exact_brep`, so the snapshot/STEP layers report the degradation honestly (D17).
+pub fn make_apex_cone_brep(
+    r1: f64,
+    height: f64,
+    center: [f64; 3],
+    axis: [f64; 3],
+    feature_tag: &str,
+) -> Result<BRepSolid, String> {
+    // The delivered fan must honour the 0.05 mm chord tolerance the faceted D17 record declares,
+    // so the sector count follows the base circle's sagitta `r1*(1 - cos(pi/n))` (Lead review P1-2
+    // fixes the same class for the sphere; the apex cone is the other faceted primitive).
+    let tol = crate::exact_tessellator::EXACT_TESSELLATION_CHORD_TOL_MM;
+    let step = if r1 > tol {
+        2.0 * (1.0 - tol / r1).acos()
+    } else {
+        std::f64::consts::TAU
+    };
+    let n_lon = (std::f64::consts::TAU / step).ceil().clamp(48.0, 512.0) as usize;
+    let placement = primitive_placement(center, axis)?;
+    let c = placement.location.coords;
+    let z = placement.axis_z;
+    let x = placement.ref_direction_x;
+    let y = placement.axis_y();
+    let apex = c + z * height;
+    let ring = |lon: usize| -> Vector3<f64> {
+        let u = std::f64::consts::TAU * (lon as f64) / (n_lon as f64);
+        c + (x * u.cos() + y * u.sin()) * r1
+    };
+    let surf = AnalyticalSurface::Cone {
+        origin: [c.x, c.y, c.z],
+        axis: [z.x, z.y, z.z],
+        radius: r1,
+        semi_angle_deg: (-r1 / height).atan().to_degrees(),
+    };
+    let mut polys = Vec::with_capacity(n_lon);
+    for lon in 0..n_lon {
+        let b0 = ring(lon);
+        let b1 = ring((lon + 1) % n_lon);
+        // Real facet normal of the lateral fan triangle (outward: the winding is b0 -> b1 -> apex).
+        let normal = (b1 - b0).cross(&(apex - b0)).try_normalize(1e-12).unwrap_or(z);
+        polys.push(CsgPoly {
+            verts: vec![b0, b1, apex],
+            normal,
+            surface: surf.clone(),
+            provenance_feature: feature_tag.to_string(),
+            is_inner_cavity: false,
+            group_key: stable_group_key(feature_tag, &surf, lon as u64),
+        });
+    }
+    // Base disk, one face (facing -axis).
+    let base_surf = AnalyticalSurface::Plane {
+        origin: [c.x, c.y, c.z],
+        normal: [-z.x, -z.y, -z.z],
+    };
+    polys.push(CsgPoly {
+        verts: (0..n_lon).rev().map(ring).collect(),
+        normal: -z,
+        surface: base_surf.clone(),
+        provenance_feature: feature_tag.to_string(),
+        is_inner_cavity: false,
+        group_key: stable_group_key(feature_tag, &base_surf, 0),
+    });
+
+    let mut solid = build_brep_solid_from_polys(feature_tag, polys);
+    solid.volume_mm3 = std::f64::consts::PI * r1 * r1 * height / 3.0;
+    solid.surface_area_mm2 =
+        std::f64::consts::PI * r1 * (r1 * r1 + height * height).sqrt() + std::f64::consts::PI * r1 * r1;
+    // Centroid of a solid right cone is 1/4 of the height above the base, measured **along the
+    // request axis** (Lead review P1-1: a hard-coded `+Z` shift silently reported the wrong centroid
+    // for every non-Z axis and contradicted the OCCT backend).
+    let com = c + z * (height * 0.25);
+    solid.center_of_mass = [com.x, com.y, com.z];
+    Ok(solid)
+}
+
+/// Build the analytic **torus** primitive (WP-K7, contract v3.5 D18 #3).
+///
+/// Exact Dual-Domain B-Rep (genus 1, one `TOROIDAL_SURFACE` face); the volume is the Gauss boundary
+/// integral of the analytic torus — `2*pi^2*R*r^2` — and the STEP export writes `TOROIDAL_SURFACE`.
+pub fn make_torus_brep(
+    major_radius: f64,
+    minor_radius: f64,
+    center: [f64; 3],
+    axis: [f64; 3],
+    feature_tag: &str,
+) -> Result<BRepSolid, String> {
+    let placement = primitive_placement(center, axis)?;
+    let exact =
+        ExactManifoldSolidBRep::make_exact_torus(major_radius, minor_radius, placement, feature_tag, feature_tag);
+    let mut solid = crate::exact_tessellator::tessellate_exact_brep_to_solid(&exact);
+    refresh_surface_primitive_face_normals(&mut solid);
+    Ok(solid)
+}
+
+/// Replace the representative normal of a full-ring cone/torus face with a **real** unit normal
+/// of the analytic surface it represents (WP-K7, contract v3.5 D18).
+///
+/// The generic exact tessellator derives a face normal from the summed triangle cross products.
+/// For a closed ring (a cone sleeve, the single torus face) those radial components cancel, so the
+/// stored normal degenerates to the axis direction — a direction that is not even tangent to the
+/// surface and would mislead every normal-consuming channel (G1 continuity, render shading, normal
+/// selectors). For a surface primitive the honest representative is the analytic normal at one
+/// real vertex of the face, so that is what is stored here. Planar caps are left untouched.
+fn refresh_surface_primitive_face_normals(solid: &mut BRepSolid) {
+    let BRepSolid { faces, vertices, .. } = solid;
+    for face in faces.iter_mut() {
+        let Some([a, _, _]) = face.triangles.first().copied() else {
+            continue;
+        };
+        let Some(&p) = vertices.get(a) else { continue };
+        let p = Vector3::from(p);
+        let normal = match &face.surface {
+            AnalyticalSurface::Cone {
+                origin,
+                axis,
+                semi_angle_deg,
+                ..
+            } => {
+                let ax = unit_or_z(*axis);
+                let d = p - Vector3::from(*origin);
+                let axial = d.dot(&ax);
+                let radial_vec = d - ax * axial;
+                if radial_vec.norm_squared() < 1e-18 {
+                    continue;
+                }
+                let radial_unit = radial_vec.normalize();
+                let alpha = semi_angle_deg.to_radians();
+                (radial_unit * alpha.cos() - ax * alpha.sin()).normalize()
+            }
+            AnalyticalSurface::Torus {
+                center,
+                axis,
+                major_radius,
+                minor_radius,
+            } => {
+                let ax = unit_or_z(*axis);
+                let d = p - Vector3::from(*center);
+                let axial = d.dot(&ax);
+                let radial_vec = d - ax * axial;
+                if radial_vec.norm_squared() < 1e-18 {
+                    continue;
+                }
+                let cos_v = (radial_vec.norm() - major_radius) / minor_radius;
+                let sin_v = axial / minor_radius;
+                let v_angle = sin_v.atan2(cos_v);
+                (radial_vec.normalize() * v_angle.cos() + ax * v_angle.sin()).normalize()
+            }
+            _ => continue,
+        };
+        face.normal = [normal.x, normal.y, normal.z];
+    }
+}
+
+/// The deterministic local frame the cone/torus constructors use: a unit `axis` and a `+X`
+/// reference direction.
+///
+/// A zero-length axis is an explicit `Err` (contract v3.5.1 erratum / Lead review P1-3): the trait
+/// documentation, the appendix and both backends agree that a solid of revolution needs a non-zero
+/// axis, instead of silently substituting `+Z`.
+fn primitive_placement(center: [f64; 3], axis: [f64; 3]) -> Result<crate::exact_brep::Axis2Placement3D, String> {
+    let ax_raw = Vector3::from(axis);
+    if ax_raw.norm_squared() <= 1e-24 {
+        return Err(format!(
+            "surface primitive: axis {axis:?} is zero-length; a solid of revolution needs a non-zero              axis direction (contract v3.5.1 D18.1)"
+        ));
+    }
+    let z = ax_raw.normalize();
+    Ok(crate::exact_brep::Axis2Placement3D::new(
+        Point3::from(Vector3::from(center)),
+        z,
+        Vector3::x(),
+    ))
 }
 
 /// Extrude a 2D polygon along `plane_normal` using the same right-handed local frame

@@ -1,0 +1,2 @@
+// WP-K7 probe: analytic cone/frustum primitive, r1 = 20 mm, r2 = 12 mm, h = 50 mm
+let funnel = cone(r1 = 20.0mm, r2 = 12.0mm, height = 50.0mm);
