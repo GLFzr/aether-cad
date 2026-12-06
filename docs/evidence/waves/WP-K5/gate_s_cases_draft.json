@@ -1,0 +1,209 @@
+{
+  "wp": "WP-K5",
+  "date": "2026-12-06",
+  "status": "DRAFT — for the Lead / gate-fix to merge; WP-K5 must not modify the frozen tools/gate_s/** tree",
+  "proposed_case_file": "tools/gate_s/cases/wp_k5_channels.json",
+  "freeze_note": "The frozen corpus (docs/evidence/gate_s/FREEZE.md, tag gate-s/baseline-v2) requires any corpus change to carry a case_change_record + Lead approval. Every case below is ADDITIVE (new file, new ids); no existing case, tolerance or assertion is touched. One INSTRUMENT/build change is nevertheless forced by this WP — the 'default' Gate-S binary must be built with --no-default-features from now on — see case_change_record_wp_k5.json.",
+  "instrument_constraints_observed": [
+    "one assertion value per `expect` key (the expect block is a JSON object keyed by assertion type), so each of the six channels gets its own case;",
+    "`channel_available` with {\"probe\": \"mcp_tool\"} is the sanctioned MCP-tool availability assertion (check_channel_available), so the four tool channels use that form;",
+    "`http` reads one step index, so a refusal case asserts one status per case."
+  ],
+  "cases": [
+    {
+      "id": "WP-K5-M18-default-manifold",
+      "corpus": "WP-K5",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        { "op": "evaluate", "model": "docs/challenge_exam/models/probe_fillet.aether" },
+        { "op": "export", "kind": "stp" }
+      ],
+      "expect": {
+        "http": 200,
+        "representation": "MANIFOLD",
+        "step_contains": { "entity": "ADVANCED_FACE", "min": 1 }
+      },
+      "register_ids": ["M18"],
+      "title": "WP-K5/M18: the default build delivers a true MANIFOLD_SOLID_BREP fillet (no --features flag)",
+      "oracle": "register M18: the product default build used to be the analytic kernel and exported a FACETED_BREP for the R6 fillet (LEAD_PROBES #1). After WP-K5 the default feature includes occt (contract v3.4 D14 product-level revision) and the same pipeline must export MANIFOLD_SOLID_BREP. Measured post-WP-K5 by the frozen case C-AUDIT-M18-default-build: PASS, observed {kind: MANIFOLD, degraded: false, MANIFOLD: 1, FACETED: 0}.",
+      "proven_red": {
+        "commit": "20354e0",
+        "observed": "pre-change default feature set (analytic kernel): STEP contains FACETED_BREP, no MANIFOLD_SOLID_BREP — docs/evidence/waves/WP-K5/raw/proven_red_default_build_manifold.log"
+      }
+    },
+    {
+      "id": "WP-K5-M17-iges-occt",
+      "corpus": "WP-K5",
+      "class": "M",
+      "build": "occt",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        { "op": "evaluate", "model": "docs/evidence/deep_test/models/iso_b0_box.aether" },
+        { "op": "export", "kind": "igs" }
+      ],
+      "expect": {
+        "channel_available": { "channel": "igs", "probe": "export" }
+      },
+      "register_ids": ["M17"],
+      "title": "WP-K5/M17 channel 1/6: IGES is available in the OCCT-mode build for an analytic-owned body",
+      "oracle": "register M17: IGES used to be an explicit 501 in the OCCT-mode build ('requires the analytic B-Rep'); after the contract-v3 D10 with_analytic_solid wiring an analytic-owned handle delivers real Type-190/192 records. The proof is '2xx with >0 bytes', which is exactly what channel_available enforces.",
+      "proven_red": { "commit": "20354e0", "observed": "old tools.rs: POST /api/export/igs -> 501 — raw/proven_red_six_channels.log" }
+    },
+    {
+      "id": "WP-K5-M17-hlr-svg-occt",
+      "corpus": "WP-K5",
+      "class": "M",
+      "build": "occt",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        { "op": "evaluate", "model": "docs/evidence/deep_test/models/iso_b0_box.aether" },
+        { "op": "export", "kind": "hlr_svg" }
+      ],
+      "expect": {
+        "channel_available": { "channel": "hlr_svg", "probe": "export" }
+      },
+      "register_ids": ["M17", "M06"],
+      "title": "WP-K5/M17 channel 2/6: the analytical HLR SVG is available in the OCCT-mode build",
+      "oracle": "register M17: the HLR channel used to be unavailable for every OCCT-mode handle; the analytic-owned box now yields a non-empty SVG.",
+      "proven_red": { "commit": "20354e0", "observed": "old tools.rs: POST /api/export/hlr_svg -> 501 — raw/proven_red_six_channels.log" }
+    },
+    {
+      "id": "WP-K5-M17-hlr-dxf-occt",
+      "corpus": "WP-K5",
+      "class": "M",
+      "build": "occt",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        { "op": "evaluate", "model": "docs/evidence/deep_test/models/iso_b0_box.aether" },
+        { "op": "export", "kind": "hlr_dxf" }
+      ],
+      "expect": {
+        "channel_available": { "channel": "hlr_dxf", "probe": "export" }
+      },
+      "register_ids": ["M17", "M06"],
+      "title": "WP-K5/M17 channel 3/6: the analytical HLR DXF is available in the OCCT-mode build",
+      "oracle": "register M17: same wiring as the SVG channel; a non-empty DXF (header + ENTITIES) is the delivery.",
+      "proven_red": { "commit": "20354e0", "observed": "old tools.rs: POST /api/export/hlr_dxf -> 501 — raw/proven_red_six_channels.log" }
+    },
+    {
+      "id": "WP-K5-M17-section-occt",
+      "corpus": "WP-K5",
+      "class": "M",
+      "build": "occt",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        { "op": "evaluate", "model": "docs/evidence/deep_test/models/iso_b0_box.aether" },
+        { "op": "mcp", "name": "aether_render_section_cut", "arguments": { "section_z_mm": 25.0 } }
+      ],
+      "expect": {
+        "channel_available": { "channel": "aether_render_section_cut", "probe": "mcp_tool" }
+      },
+      "register_ids": ["M17"],
+      "title": "WP-K5/M17 channel 4/6: the exact planar section cut is available in the OCCT-mode build",
+      "oracle": "register M17: the tool used to be an explicit unsupported result in the OCCT-mode build; an analytic-owned handle now returns a supported section (1 contour, area 8000 mm^2 for the iso_b0_box).",
+      "proven_red": { "commit": "20354e0", "observed": "old tools.rs: aether_render_section_cut -> supported: false — raw/proven_red_six_channels.log" }
+    },
+    {
+      "id": "WP-K5-M17-continuity-occt",
+      "corpus": "WP-K5",
+      "class": "M",
+      "build": "occt",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        { "op": "evaluate", "model": "docs/evidence/deep_test/models/iso_b0_box.aether" },
+        { "op": "mcp", "name": "aether_evaluate_surface_continuity", "arguments": {} }
+      ],
+      "expect": {
+        "channel_available": { "channel": "aether_evaluate_surface_continuity", "probe": "mcp_tool" }
+      },
+      "register_ids": ["M17"],
+      "title": "WP-K5/M17 channel 5/6: G0-G2 surface continuity is available in the OCCT-mode build",
+      "oracle": "register M17: the analytic continuity report (12 face pairs on a box) used to be unreachable in the OCCT-mode build.",
+      "proven_red": { "commit": "20354e0", "observed": "old tools.rs: aether_evaluate_surface_continuity -> supported: false — raw/proven_red_six_channels.log" }
+    },
+    {
+      "id": "WP-K5-M17-curvature-occt",
+      "corpus": "WP-K5",
+      "class": "M",
+      "build": "occt",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        { "op": "evaluate", "model": "docs/evidence/deep_test/models/iso_b0_box.aether" },
+        { "op": "mcp", "name": "aether_render_zebra_and_curvature", "arguments": {} }
+      ],
+      "expect": {
+        "channel_available": { "channel": "aether_render_zebra_and_curvature", "probe": "mcp_tool" }
+      },
+      "register_ids": ["M17", "M10"],
+      "title": "WP-K5/M17 channel 6a/6: NURBS/analytic curvature sampling is available in the OCCT-mode build",
+      "oracle": "register M17: principal/Gaussian curvature used to be refused in the OCCT-mode build; the analytic-owned box now reports its six analytical faces (numeric curvature, no raster zebra — that limitation is disclosed in the payload).",
+      "proven_red": { "commit": "20354e0", "observed": "old tools.rs: aether_render_zebra_and_curvature -> supported: false — raw/proven_red_six_channels.log" }
+    },
+    {
+      "id": "WP-K5-M17-sdf-occt",
+      "corpus": "WP-K5",
+      "class": "M",
+      "build": "occt",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        { "op": "evaluate", "model": "docs/evidence/deep_test/models/iso_b0_box.aether" },
+        { "op": "mcp", "name": "aether_optimize_topology_sdf", "arguments": { "cell_size_mm": 12.0 } }
+      ],
+      "expect": {
+        "channel_available": { "channel": "aether_optimize_topology_sdf", "probe": "mcp_tool" }
+      },
+      "register_ids": ["M17"],
+      "title": "WP-K5/M17 channel 6b/6: the SDF/gyroid lattice envelope is available in the OCCT-mode build",
+      "oracle": "register M17: the lattice tool used to be refused in the OCCT-mode build; it now carves against the analytic envelope triangles and reports a positive triangle count.",
+      "proven_red": { "commit": "20354e0", "observed": "old tools.rs: aether_optimize_topology_sdf -> supported: false — raw/proven_red_six_channels.log" }
+    },
+    {
+      "id": "WP-K5-M17-occt-owned-iges-refusal",
+      "corpus": "WP-K5",
+      "class": "S",
+      "build": "occt",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        { "op": "evaluate", "model": "docs/challenge_exam/models/probe_fillet.aether" },
+        { "op": "export", "kind": "igs" }
+      ],
+      "expect": {
+        "http": 501,
+        "channel_available": { "channel": "igs", "probe": "export" }
+      },
+      "register_ids": ["M17", "S03"],
+      "title": "WP-K5/M17 honest half: an OCCT-owned handle refuses the analytic IGES channel explicitly (501 + reason)",
+      "oracle": "contract v3.4 D10 wiring: an OCCT-owned handle has no analytic representation (D10 v3 invariant 3, D9 one-way bridge), so IGES must stay an explicit 501 with the kernel's reason — never an empty 200 and never a mesh-slice fake. channel_available passes on 4xx-with-body; the http assertion pins that it is a refusal.",
+      "note": "This case also re-pins the frozen B-J-* occt-build refusal expectation after the default feature flip; no frozen case is edited."
+    },
+    {
+      "id": "WP-K5-M17-occt-owned-section-refusal",
+      "corpus": "WP-K5",
+      "class": "S",
+      "build": "occt",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        { "op": "evaluate", "model": "docs/challenge_exam/models/probe_fillet.aether" },
+        { "op": "mcp", "name": "aether_render_section_cut", "arguments": { "section_z_mm": 25.0 } }
+      ],
+      "expect": {
+        "mcp_supported": { "tool": "aether_render_section_cut", "expect": false }
+      },
+      "register_ids": ["M17", "S03"],
+      "title": "WP-K5/M17 honest half: the section tool reports an explicit unsupported result for an OCCT-owned handle",
+      "oracle": "contract v3.4 D10 wiring: `with_analytic_solid` answers None for an OCCT-owned handle (invariant 3), and the tool must surface a supported:false + reason instead of approximating a section from the mesh (which would be a silent lie)."
+    }
+  ]
+}
