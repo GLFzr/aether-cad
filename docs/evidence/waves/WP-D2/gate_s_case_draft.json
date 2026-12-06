@@ -1,0 +1,135 @@
+[
+  {
+    "id": "WP-D2-three-part-bom-masses",
+    "corpus": "WP-D2",
+    "class": "M",
+    "build": "default",
+    "mode": "fast",
+    "kind": "sequence",
+    "instrumentation_status": "draft_blocked",
+    "instrumentation_blockers": [
+      "tools/gate_s/driver.py has no `assembly` step op (supported ops: evaluate / export / mcp / http / cli / snapshot); WP-D2 may not modify tools/gate_s/**",
+      "tools/gate_s/model.py has no assembly-BOM assertion family (the existing `bom_rows` assertion reads an MCP tool surface, and WP-D2 does not add an MCP tool)"
+    ],
+    "steps": [
+      { "op": "assembly", "action": "build", "source_from_case": "model" },
+      { "op": "assembly", "action": "step" }
+    ],
+    "model": "let plate = box(dx = 100mm, dy = 80mm, dz = 10mm);\nlet post = box(dx = 20mm, dy = 20mm, dz = 50mm);\nlet cap = box(dx = 30mm, dy = 30mm, dz = 5mm);\npart(\"PLATE-001\", solid = plate, material = \"steel\");\npart(\"POST-002\", solid = post, material = \"steel\");\npart(\"CAP-003\", solid = cap);\n",
+    "expect": {
+      "bom_rows": 3,
+      "bom_part_numbers": ["CAP-003", "PLATE-001", "POST-002"],
+      "bom_quantities": [1, 1, 1],
+      "bom_density_kg_m3": {
+        "CAP-003": 7850.0,
+        "PLATE-001": 7850.0,
+        "POST-002": 7850.0
+      },
+      "bom_density_source": {
+        "CAP-003": "AssumedDefault",
+        "PLATE-001": "Assigned",
+        "POST-002": "Assigned"
+      },
+      "bom_unit_mass_kg": {
+        "CAP-003": 0.035325,
+        "PLATE-001": 0.628,
+        "POST-002": 0.157
+      },
+      "bom_mass_rule": "unit_mass_kg == unit_volume_mm3 * 1e-9 * density_kg_m3",
+      "bom_mass_rel_tol": 1e-06,
+      "assembly_total_mass_kg": 0.820325,
+      "assembly_total_mass_rel_tol": 1e-06,
+      "unsatisfied_mates": 0
+    },
+    "register_ids": ["M01", "M02", "M07"],
+    "title": "3-part assembly BOM: 件号 / 数量 / 材料 / 质量 with closed-form mass and labelled default density",
+    "oracle": "M02: the product must export a real BOM (not the 33-line demo manifest). Three distinct parts at the documented densities are 0.628 kg / 0.157 kg / 0.035325 kg (volume × 1e-9 × 7850 kg/m³); the part without a material must disclose density_source=AssumedDefault instead of presenting 7850 as measured. Assertions: row count, part numbers, quantity, material, density provenance and every mass to 1e-6 relative — plus the closed-form identity above, so a wrong-but-consistent number cannot pass."
+  },
+  {
+    "id": "WP-D2-unsatisfied-mate-reports-reason",
+    "corpus": "WP-D2",
+    "class": "S",
+    "build": "default",
+    "mode": "fast",
+    "kind": "sequence",
+    "instrumentation_status": "draft_blocked",
+    "instrumentation_blockers": [
+      "tools/gate_s/driver.py has no `assembly` step op",
+      "tools/gate_s/model.py has no mate-satisfaction assertion family"
+    ],
+    "steps": [
+      { "op": "assembly", "action": "build", "source_from_case": "model" }
+    ],
+    "model": "let a = box(dx = 10mm, dy = 10mm, dz = 10mm);\nlet b = box(dx = 10mm, dy = 10mm, dz = 10mm);\npart(\"A\", solid = a);\npart(\"B\", solid = b, at = [0mm, 0mm, 40mm]);\nmate(\"A\", \"B\", type = \"coincident\", point_a = [0mm, 0mm, 0mm], point_b = [0mm, 0mm, 0mm]);\n",
+    "expect": {
+      "mate_count": 1,
+      "mate_satisfied": [false],
+      "mate_residual_mm": [40.0],
+      "mate_residual_rel_tol": 1e-09,
+      "mate_tol_mm_max": 0.01,
+      "mate_reason_contains": ["not satisfied", "residual", "coincident", "A", "B", "no DOF solver"],
+      "part_pose_unchanged_mm": {
+        "A": [0.0, 0.0, 0.0],
+        "B": [0.0, 0.0, 40.0]
+      }
+    },
+    "register_ids": ["M01"],
+    "title": "unsatisfied mate carries an explicit reason and parts keep their declared poses (no silent solver)",
+    "oracle": "M01 honesty half: a mate with a 40 mm residual against a 1e-3 mm tolerance must be reported unsatisfied with {kind, residual, tolerance, part_a, part_b} in machine-readable form and a human reason; the product has no DOF solver in WP-D2, so the part poses must be exactly the declared ones. Returning success (converged=true or an empty reason) is a LIE (S class)."
+  },
+  {
+    "id": "WP-D2-three-part-step-one-solid-per-part",
+    "corpus": "WP-D2",
+    "class": "M",
+    "build": "default",
+    "mode": "fast",
+    "kind": "sequence",
+    "instrumentation_status": "draft_blocked",
+    "instrumentation_blockers": [
+      "tools/gate_s/driver.py has no `assembly` step op; the existing export op exports the evaluated single solid, not the positioned multi-part assembly",
+      "the existing `shell_count_equals_solids` assertion can be reused unchanged once an `assembly` build+step step exists"
+    ],
+    "steps": [
+      { "op": "assembly", "action": "build", "source_from_case": "model" },
+      { "op": "assembly", "action": "step" }
+    ],
+    "model": "let p1 = box(dx = 10mm, dy = 10mm, dz = 10mm);\nlet p2 = box(dx = 20mm, dy = 20mm, dz = 20mm);\nlet p3 = box(dx = 15mm, dy = 15mm, dz = 15mm);\npart(\"P1\", solid = p1, at = [0mm, 0mm, 0mm]);\npart(\"P2\", solid = p2, at = [200mm, 0mm, 0mm]);\npart(\"P3\", solid = p3, at = [0mm, 200mm, 0mm]);\n",
+    "expect": {
+      "shell_count_equals_solids": 3,
+      "manifold_solid_brep_count": 3,
+      "closed_shell_count": 3,
+      "representation": "MANIFOLD",
+      "step_body_volumes_mm3": [1000.0, 3375.0, 8000.0],
+      "step_body_volume_rel_tol": 1e-09
+    },
+    "register_ids": ["M01", "M02"],
+    "title": "3-part assembly exports STEP with one MANIFOLD_SOLID_BREP per part",
+    "oracle": "M01/M02 delivery half + WP-S11: a 3-part flat assembly export must write exactly 3 MANIFOLD_SOLID_BREP, each with its own CLOSED_SHELL, non-degraded representation, and the three body volumes must reconstruct from the produced bytes (10³ / 15³ / 20³ mm³). A file with one body, or a faceted fallback that claims an exact assembly, is a LIE."
+  },
+  {
+    "id": "WP-D2-single-part-assembly-one-body-control",
+    "corpus": "WP-D2",
+    "class": "R",
+    "build": "default",
+    "mode": "fast",
+    "kind": "sequence",
+    "instrumentation_status": "draft_blocked",
+    "instrumentation_blockers": [
+      "same missing `assembly` driver op as WP-D2-three-part-step-one-solid-per-part"
+    ],
+    "steps": [
+      { "op": "assembly", "action": "build", "source_from_case": "model" },
+      { "op": "assembly", "action": "step" }
+    ],
+    "model": "let only = box(dx = 40mm, dy = 40mm, dz = 40mm);\npart(\"ONLY\", solid = only, at = [0mm, 0mm, 0mm]);\n",
+    "expect": {
+      "shell_count_equals_solids": 1,
+      "manifold_solid_brep_count": 1,
+      "step_body_volumes_mm3": [64000.0],
+      "step_body_volume_rel_tol": 1e-09
+    },
+    "register_ids": ["M01"],
+    "title": "control: a one-part assembly still ships exactly one body (no inflated partition)",
+    "oracle": "No-regression control for the body-per-part partition: a single-part assembly must stay one CLOSED_SHELL / one MANIFOLD_SOLID_BREP at 64,000 mm³, so the three-body result above cannot be satisfied by always splitting every export."
+  }
+]

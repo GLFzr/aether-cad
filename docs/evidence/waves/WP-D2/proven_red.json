@@ -1,0 +1,81 @@
+{
+  "wp": "WP-D2",
+  "register_ids": ["M01", "M02", "M07"],
+  "date": "2026-12-06",
+  "agent": "wp-d2",
+  "summary": "The three completion witnesses did not exist as a product capability on baseline master cd3e41b: the DSL parser rejected any `part(...)`/`mate(...)` declaration (behavioural probe, exit 101), the `aether-assembly::assembly` entry point (BOM/mass/mate-satisfaction/STEP export) did not exist (compile-level red, exit 101), and `BomItem`/`MateSatisfaction` carried no material/mass/residual fields. All three witnesses are green at fix commit 4b19e26.",
+  "baseline": {
+    "repo_head": "cd3e41b7e0bbdc298fe8e144b7e75e0e44a6b0ff",
+    "repo_head_subject": "docs(evidence): W3 gates green (docs-gate/default/occt all 0, test names missing 0, +161/+114 tests)",
+    "branch_base": "master",
+    "test_only_commit": "39765f1",
+    "test_only_commit_subject": "test(wp-d2): failing assembly entry + BOM + multi-body STEP witnesses (M01/M02)",
+    "fix_commit": "4b19e26",
+    "fix_commit_subject": "feat(assembly): DSL part()/mate() entry subset + mass-aware BOM + multi-body assembly STEP (M01/M02, WP-D2)",
+    "branch": "task/WP-D2",
+    "env": {
+      "CARGO_TARGET_DIR": "G:/newcad/target/wt/WP-D2",
+      "cwd": ".worktrees/WP-D2",
+      "command": "cargo test -j 1 -p aether-assembly -p aether-lang"
+    }
+  },
+  "cases": [
+    {
+      "test": "three_part_assembly_bom_has_masses",
+      "file": "crates/aether-assembly/tests/wp_d2_assembly.rs",
+      "criterion": "3-part assembly BOM: 件号 / 数量 / 材料 / 质量; mass = volume × 1e-9 × density (WP-D1 channel) at 1e-6; no material → documented default 7850 kg/m³ labelled density_source=AssumedDefault",
+      "red_commit": "39765f1",
+      "red_phase": "compile",
+      "red_exit_code": 101,
+      "red_failure": "error[E0432]: unresolved import `aether_assembly::assembly` (and `aether_assembly::mates::MateSatisfaction`, and `aether_lang` is not a dependency of aether-assembly yet): on baseline there is no mass-aware BOM entry point, so the witness cannot even link against a product API.",
+      "red_test_result": "error: could not compile `aether-assembly` (test \"wp_d2_assembly\") due to 3 previous errors",
+      "red_log": "docs/evidence/waves/WP-D2/proven_red_baseline.log",
+      "green_commit": "4b19e26",
+      "green_evidence": "docs/evidence/waves/WP-D2/criteria_green.log",
+      "green_test_result": "test three_part_assembly_bom_has_masses ... ok / test result: ok. 1 passed; 0 failed"
+    },
+    {
+      "test": "unsatisfied_mate_reports_reason",
+      "file": "crates/aether-assembly/tests/wp_d2_assembly.rs",
+      "criterion": "an unsatisfied mate is reported as unsatisfied WITH an explicit reason (kind, residual, tol, both part names, and the no-DOF-solver statement); parts keep their declared poses",
+      "red_commit": "39765f1",
+      "red_phase": "compile",
+      "red_exit_code": 101,
+      "red_failure": "error[E0432]: unresolved import `aether_assembly::mates::MateSatisfaction` / `aether_assembly::assembly`: baseline has no per-mate satisfaction report, so an unsatisfied mate has no reason to report.",
+      "red_test_result": "error: could not compile `aether-assembly` (test \"wp_d2_assembly\") due to 3 previous errors",
+      "red_log": "docs/evidence/waves/WP-D2/proven_red_baseline.log",
+      "green_commit": "4b19e26",
+      "green_evidence": "docs/evidence/waves/WP-D2/criteria_green.log",
+      "green_test_result": "test unsatisfied_mate_reports_reason ... ok / test result: ok. 1 passed; 0 failed"
+    },
+    {
+      "test": "assembly_step_has_one_solid_per_part",
+      "file": "crates/aether-assembly/tests/wp_d2_assembly.rs",
+      "criterion": "a 3-part assembly STEP export carries 3 MANIFOLD_SOLID_BREP / 3 CLOSED_SHELL (one per part, reusing the WP-S11 body-per-shell partition) and every body volume reconstructs from the produced bytes",
+      "red_commit": "39765f1",
+      "red_phase": "compile",
+      "red_exit_code": 101,
+      "red_failure": "error[E0432]: unresolved import `aether_assembly::assembly`: baseline has no assembly STEP export entry point (WP-S11's partition exists at the kernel level, but nothing positions N parts and writes one body per part).",
+      "red_test_result": "error: could not compile `aether-assembly` (test \"wp_d2_assembly\") due to 3 previous errors",
+      "red_log": "docs/evidence/waves/WP-D2/proven_red_baseline.log",
+      "green_commit": "4b19e26",
+      "green_evidence": "docs/evidence/waves/WP-D2/criteria_green.log",
+      "green_test_result": "test assembly_step_has_one_solid_per_part ... ok / test result: ok. 1 passed; 0 failed"
+    }
+  ],
+  "behavioural_probe": {
+    "what": "On the untouched baseline commit, an assembly module was fed to the existing public parser through a throwaway worktree test, so the red is behavioural (not only a missing symbol).",
+    "file": ".worktrees/WP-D2-baseline/crates/aether-lang/tests/probe_wp_d2_red.rs (throwaway checkout at cd3e41b; the file was never committed)",
+    "on_commit": "cd3e41b7e0bbdc298fe8e144b7e75e0e44a6b0ff",
+    "command": "CARGO_TARGET_DIR=G:/newcad/target/wt/WP-D2-baseline cargo test -j 1 -p aether-lang --test probe_wp_d2_red",
+    "exit_code": 101,
+    "failure": "thread 'assembly_module_parses_on_baseline' panicked: RED on baseline: an assembly module with part(...) declarations must parse: CompilerDiagnostic { message: \"Unexpected top-level token 'part'\", line: 6, col: 1, suggestion: \"Expected @param, param, sketch, surface, or let statement.\" }",
+    "log": "docs/evidence/waves/WP-D2/proven_red_baseline_probe.log"
+  },
+  "existing_tests": {
+    "note": "No existing test was deleted, skipped, relaxed or had its tolerance changed. The baseline suite (63 tests across aether-assembly + aether-lang) is a strict subset of the green suite (85 tests); 0 baseline test names are missing.",
+    "ledger": "docs/evidence/waves/WP-D2/test_name_ledger.txt",
+    "baseline_log": "docs/evidence/waves/WP-D2/baseline_suite_master.log",
+    "green_log": "docs/evidence/waves/WP-D2/test_run_after_fix.log"
+  }
+}

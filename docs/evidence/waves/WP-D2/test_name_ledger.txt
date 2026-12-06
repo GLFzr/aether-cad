@@ -1,0 +1,39 @@
+# WP-D2 test-name ledger (existing tests must all still exist)
+# baseline: cd3e41b (master) -> 63 tests run: assembly 28 unit + lang 11 unit + lang 24 integration
+# green:    4b19e26 (task/WP-D2) -> 85 tests run: assembly 31 unit + assembly 13 integration + lang 11 unit + lang 30 integration
+
+baseline_test_count=63
+green_test_count=85
+missing_from_green=0
+added_in_green=22
+
+## added tests (green only)
+assembly::tests::default_density_is_labelled_as_an_assumption
+assembly::tests::explicit_density_wins_over_the_material_label
+assembly::tests::material_table_resolves_case_and_separators
+assembly_dsl_supports_four_mate_types
+assembly_module_parses_part_and_mate_declarations
+assembly_step_carries_assembly_name
+assembly_step_has_one_solid_per_part
+bom_quantity_groups_repeated_part_numbers
+conflicting_duplicate_part_number_is_error
+invalid_mate_is_rejected_explicitly
+mate_requires_two_parts_and_a_type
+material_density_provenance_is_honest
+part_accepts_positional_file_or_inline_source
+part_declaration_validation
+part_from_step_file_enters_bom_with_mass
+part_requires_exactly_one_of_solid_or_file
+part_source_errors_are_explicit
+plain_part_module_has_no_assembly_declarations
+single_part_assembly_exports_one_solid
+three_part_assembly_bom_has_masses
+unknown_mate_type_is_rejected_with_supported_list
+unsatisfied_mate_reports_reason
+
+## missing tests (baseline only; must be empty)
+
+## post-merge check (master 67224f2 = WP-S9 merged into task/WP-D2)
+merged_test_count=86
+missing_from_merged=0
+merged_log=test_run_after_merge.log
