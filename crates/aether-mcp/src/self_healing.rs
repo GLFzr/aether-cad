@@ -79,13 +79,9 @@ impl SelfHealingOrchestrator {
                 continue;
             }
             let ast = parse_aether_module(&cur_src).map_err(|e| e.to_string())?;
-            let Ok(updated) = BidirectionalAstRewriter::rewrite_step_argument(
-                &cur_src,
-                &ast,
-                snap.step_index,
-                "radius",
-                fallback,
-            ) else {
+            let Ok(updated) =
+                BidirectionalAstRewriter::rewrite_step_argument(&cur_src, &ast, snap.step_index, "radius", fallback)
+            else {
                 noop_patches.push(HealingNoOp {
                     step_index: snap.step_index,
                     requested_value_mm: requested,

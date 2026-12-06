@@ -39,7 +39,10 @@ fn self_healing_noop_is_not_reported_as_applied() {
         &json!({ "source_code": PARTIAL_FILLET_SOURCE }),
     )
     .expect("aether_apply_code_patch must dispatch");
-    assert_eq!(evaluated["supported"], true, "the partial fillet must evaluate: {evaluated}");
+    assert_eq!(
+        evaluated["supported"], true,
+        "the partial fillet must evaluate: {evaluated}"
+    );
 
     // The fixture must really be the "partial fillet" shape: a warning whose fallback radius equals
     // the requested radius (a reduced *selection*, not a reduced radius).
@@ -73,7 +76,8 @@ fn self_healing_noop_is_not_reported_as_applied() {
     );
     assert_eq!(healed["status"], "unsupported", "H1: no-op status: {healed}");
     assert_eq!(
-        healed["patches_applied"], serde_json::Value::Null,
+        healed["patches_applied"],
+        serde_json::Value::Null,
         "H1: a refused no-op must not claim any applied patch: {healed}"
     );
     let reason = healed["reason"].as_str().unwrap_or("");
