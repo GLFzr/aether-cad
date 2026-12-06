@@ -1,0 +1,11 @@
+HEAD_BEFORE=cd3e41b docs(evidence): W3 gates green (docs-gate/default/occt all 0, test names missing 0, +161/+114 tests)
+STASH_EXIT=0
+HEAD_AT_RED=cd3e41b docs(evidence): W3 gates green (docs-gate/default/occt all 0, test names missing 0, +161/+114 tests)
+STATUS_AT_RED=
+RED_COMPILE_EXIT=101
+RED_PROBE_EXIT=0
+RED_APPBUILD_EXIT=0
+0aaf5a07d72231a7a299528e1d3f6cd74ac101f4e9edf3ddfd7c0d01628b016b */tmp/aether-app-master.exe
+RED_GATE_S_EXIT=1
+STASH_POP_EXIT=0
+HEAD_AFTER=cd3e41b docs(evidence): W3 gates green (docs-gate/default/occt all 0, test names missing 0, +161/+114 tests)

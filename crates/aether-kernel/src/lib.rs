@@ -11,6 +11,7 @@ pub mod hlr_drafting;
 pub mod iges_io;
 pub mod mechanical_features;
 pub mod mesh_3mf_stl;
+pub mod persistent_id;
 pub mod sdf;
 pub mod selector;
 pub mod ssi_fillet;
