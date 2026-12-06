@@ -42,7 +42,9 @@ use std::sync::Mutex;
 
 use crate::catalog;
 use crate::honesty::{tool_mock, tool_ok, tool_unsupported, SOURCE_CATALOG, SOURCE_KERNEL, SOURCE_WORKSPACE};
-use crate::introspection::{classify_snapshot_body_roles, BodyRole, GeometryHealthAuditor};
+use crate::introspection::{
+    classify_snapshot_body_roles, classify_snapshot_fillet_requests, BodyRole, FilletRequest, GeometryHealthAuditor,
+};
 #[cfg(not(feature = "occt"))]
 use crate::section::slice_solid_at_z;
 use crate::self_healing::SelfHealingOrchestrator;
@@ -72,6 +74,10 @@ pub struct McpWorkspaceState {
     /// [`classify_snapshot_body_roles`]. Empty means "unknown" and is treated as a part body, so
     /// hand-assembled timelines keep the historical audit behaviour.
     pub snapshot_roles: Vec<BodyRole>,
+    /// Requested radius/selector of every `fillet(...)` step, recovered from the parsed source by
+    /// [`classify_snapshot_fillet_requests`]. `None` means the request could not be recovered; the
+    /// audit then reports the fillet as `UNKNOWN_FILLET_UNVERIFIED` instead of assuming health.
+    pub snapshot_fillet_requests: Vec<Option<FilletRequest>>,
     pub active_step_index: usize,
     pub spatial_anchors: Vec<SpatialAnchorContract>,
     pub git_branches: HashMap<String, ConstructiveStepSnapshot>,
@@ -88,6 +94,7 @@ impl Default for McpWorkspaceState {
             source_code: String::new(),
             snapshots: Vec::new(),
             snapshot_roles: Vec::new(),
+            snapshot_fillet_requests: Vec::new(),
             active_step_index: 0,
             spatial_anchors: Vec::new(),
             git_branches: HashMap::new(),
@@ -229,7 +236,7 @@ pub fn list_mcp_tools() -> Vec<McpToolSpec> {
         },
         McpToolSpec {
             name: "aether_audit_geometry_health",
-            description: "Run 5-class AI spatial error and topology health audit on all timeline snapshots.",
+            description: "Run the geometry-health audit on all timeline snapshots: no-op/catastrophic boolean cuts, fillet degradation, non-manifold shells, sliver faces, fillet request verification (measured blend radius vs request, tangent-contact fit; unverifiable fillets are reported as UNKNOWN) and a bounding-box shift hint.",
             input_schema: empty_obj(),
         },
         McpToolSpec {
@@ -1107,9 +1114,16 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
             // S12: the audit must distinguish a manufactured part body from an auxiliary solid that
             // exists only as a boolean `tool`; the feature DAG is the only place that knows.
             state.snapshot_roles = classify_snapshot_body_roles(&ast, step_count);
+            // S12/S09: the audit judges a fillet against its *request* (radius + selector), which is
+            // only recoverable from the source the evaluator just ran.
+            state.snapshot_fillet_requests = classify_snapshot_fillet_requests(&ast, step_count);
             state.last_final_handle = final_handle;
             state.active_step_index = step_count.saturating_sub(1);
-            let audit = GeometryHealthAuditor::audit_timeline_with_roles(&state.snapshots, &state.snapshot_roles);
+            let audit = GeometryHealthAuditor::audit_timeline_with_context(
+                &state.snapshots,
+                &state.snapshot_roles,
+                &state.snapshot_fillet_requests,
+            );
             let issues = audit.issues;
             Ok(tool_ok(
                 name,
@@ -1122,6 +1136,7 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     "health_issues": issues,
                     "tool_body_steps": audit.tool_body_steps,
                     "not_audited_as_part": audit.not_audited_as_part,
+                    "fillet_checks": audit.fillet_checks,
                 }),
                 Some(format!(
                     "Evaluated {} step(s) on {} ({} cache hit(s), {} kernel call(s)).",
@@ -1560,7 +1575,11 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     "call aether_apply_code_patch first; an empty audit is not reported as a healthy model",
                 ));
             }
-            let audit = GeometryHealthAuditor::audit_timeline_with_roles(&state.snapshots, &state.snapshot_roles);
+            let audit = GeometryHealthAuditor::audit_timeline_with_context(
+                &state.snapshots,
+                &state.snapshot_roles,
+                &state.snapshot_fillet_requests,
+            );
             let audited = state.snapshots.len();
             let excluded = audit.not_audited_as_part.len();
             Ok(tool_ok(
@@ -1574,13 +1593,17 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     // the exclusion is stated instead of being hidden behind a short issue list.
                     "tool_body_steps": audit.tool_body_steps,
                     "not_audited_as_part": audit.not_audited_as_part,
+                    // Per-fillet geometric evidence (requested vs measured radius, request fit).
+                    // `status: unverifiable` is an explicit unknown, never a silent "healthy".
+                    "fillet_checks": audit.fillet_checks,
                 }),
                 Some(format!(
                     "Audited {} snapshot(s): {} issue(s); {} construction tool body step(s) were not \
-                     judged as manufactured parts.",
+                     judged as manufactured parts; {} fillet step(s) checked against their request.",
                     audited,
                     audit.issues.len(),
-                    excluded
+                    excluded,
+                    audit.fillet_checks.len()
                 )),
             ))
         }
@@ -2783,6 +2806,7 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     .evaluate(&ast, &state.kernel)?;
                 state.snapshots = report.snapshots;
                 state.snapshot_roles = classify_snapshot_body_roles(&ast, state.snapshots.len());
+                state.snapshot_fillet_requests = classify_snapshot_fillet_requests(&ast, state.snapshots.len());
                 state.last_final_handle = report.final_handle;
                 state.active_step_index = state.snapshots.len().saturating_sub(1);
             }

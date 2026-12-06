@@ -5,37 +5,56 @@
 //! the assertions pin the user-visible payloads, not an internal helper.
 
 use aether_contracts::ConstructiveOpKind;
+use aether_mcp::introspection::GeometryHealthAuditor;
 use aether_mcp::tools::{dispatch_mcp_tool, McpWorkspaceState};
 use serde_json::{json, Value};
 
+fn dispatch(state: &mut McpWorkspaceState, tool: &str, arguments: Value) -> Value {
+    dispatch_mcp_tool(state, tool, &arguments).expect("MCP tool must dispatch")
+}
+
 fn apply(state: &mut McpWorkspaceState, source: &str) -> Value {
-    let result = dispatch_mcp_tool(state, "aether_apply_code_patch", &json!({ "source_code": source }))
-        .expect("aether_apply_code_patch must dispatch");
+    let result = dispatch(state, "aether_apply_code_patch", json!({ "source_code": source }));
     assert_eq!(result["supported"], true, "failed to evaluate the fixture: {result}");
     result
 }
 
 fn audit(state: &mut McpWorkspaceState) -> Value {
-    dispatch_mcp_tool(state, "aether_audit_geometry_health", &json!({}))
-        .expect("aether_audit_geometry_health must dispatch")
+    dispatch(state, "aether_audit_geometry_health", json!({}))
 }
 
 fn dfm(state: &mut McpWorkspaceState, process: &str) -> Value {
-    dispatch_mcp_tool(
+    dispatch(
         state,
         "aether_check_dfm_manufacturability",
-        &json!({ "process": process }),
+        json!({ "process": process }),
     )
-    .expect("aether_check_dfm_manufacturability must dispatch")
 }
 
 fn rollback(state: &mut McpWorkspaceState, step_index: usize) -> Value {
-    dispatch_mcp_tool(
-        state,
-        "aether_rollback_to_feature",
-        &json!({ "step_index": step_index }),
-    )
-    .expect("aether_rollback_to_feature must dispatch")
+    dispatch(state, "aether_rollback_to_feature", json!({ "step_index": step_index }))
+}
+
+fn issues(payload: &Value) -> &[Value] {
+    payload["issues"]
+        .as_array()
+        .map(|issues| issues.as_slice())
+        .expect("the audit payload must carry an issue list")
+}
+
+fn has_code(payload: &Value, code: &str) -> bool {
+    issues(payload).iter().any(|issue| issue["code"] == code)
+}
+
+fn find_code<'a>(payload: &'a Value, code: &str) -> Option<&'a Value> {
+    issues(payload).iter().find(|issue| issue["code"] == code)
+}
+
+fn fillet_check<'a>(payload: &'a Value, step_index: usize) -> Option<&'a Value> {
+    payload["fillet_checks"]
+        .as_array()?
+        .iter()
+        .find(|record| record["step_index"].as_u64() == Some(step_index as u64))
 }
 
 const R40_SOURCE: &str =
@@ -43,22 +62,39 @@ const R40_SOURCE: &str =
 
 /// Register S12: `fillet(radius = 40mm)` on a 100x80x50 box is geometrically impossible, yet the
 /// analytic engine returned success + `watertight = true` and the body lost 52.2% of its volume
-/// (400,000 -> 191,313.377 mm^3, bbox pulled in 6.213 mm on Y). The health audit reported 0 issues.
+/// (400,000 -> 191,313.377 mm^3). The health audit reported 0 issues.
 ///
-/// The invariant pinned here: a rolling-ball fillet is tangent to the faces it trims, so a valid
-/// fillet cannot pull the solid's bounding box inward. Any inward bbox move on a Fillet step is
-/// therefore proof that material was removed beyond the fillet's reach, and the audit must report
-/// it as an error — not present the broken body as healthy.
+/// The audit verdict now rests on geometric evidence recovered from the step's *request*:
+/// * the measured blend radius must equal the requested radius (a silent shrink is an ERROR);
+/// * for the `edges(convex)` selector the request must fit the input faces: a tangent contact sits
+///   `r` mm from each beveled edge, so a face carrying two selected edges needs `2r <= span`.
+///   The 50 mm side faces of the R40 box cannot hold `2 x 40 = 80 mm`, which is the proof that the
+///   requested radius does not fit — the body was cut by an impossible fillet.
+///
+/// The bounding-box shift is kept as a WARNING hint only; it is not an error by itself (see the
+/// polygon-extrusion regression below).
 #[test]
 fn health_audit_flags_52pct_shrink() {
     let mut state = McpWorkspaceState::default();
-    let applied = apply(&mut state, R40_SOURCE);
-    // The body is still *produced* on this branch (turning the evaluator refusal on is WP-S4); the
-    // audit is what must stop calling it healthy.
+    let applied = dispatch(
+        &mut state,
+        "aether_apply_code_patch",
+        json!({ "source_code": R40_SOURCE }),
+    );
+    // WP-S4 (in flight, not on this branch) may refuse the infeasible fillet inside the evaluator.
+    // Then the same register entry is resolved by an explicit refusal, which is equally honest.
+    if applied["supported"] != true {
+        let reason = applied["reason"].as_str().unwrap_or_default();
+        assert!(
+            reason.contains("fillet") && (reason.contains("radius") || reason.contains("cannot")),
+            "a refused R40 fillet must explain the radius, got: {reason}"
+        );
+        return;
+    }
     let fillet_snapshot = state
         .snapshots
         .iter()
-        .find(|s| s.op_kind == ConstructiveOpKind::Fillet)
+        .find(|snapshot| snapshot.op_kind == ConstructiveOpKind::Fillet)
         .expect("the fixture must produce a Fillet snapshot");
     let fillet_step_index = fillet_snapshot.step_index;
     let removed_fraction =
@@ -71,15 +107,12 @@ fn health_audit_flags_52pct_shrink() {
 
     let audit_result = audit(&mut state);
     assert_eq!(audit_result["supported"], true, "the audit ran: {audit_result}");
-    let issues = audit_result["issues"]
-        .as_array()
-        .expect("the audit payload must carry an issue list");
-    let flagged = issues
-        .iter()
-        .find(|issue| issue["code"] == "ERR_FILLET_BBOX_SHRINK")
-        .unwrap_or_else(|| {
-            panic!("the -52.2% R40 body must be flagged by the health audit, got {issues:?} (register S12)")
-        });
+    let flagged = find_code(&audit_result, "ERR_FILLET_RADIUS_INFEASIBLE").unwrap_or_else(|| {
+        panic!(
+            "the infeasible R40 fillet must be flagged by the geometric fit check, got {:?} (register S12)",
+            issues(&audit_result)
+        )
+    });
     assert_eq!(
         flagged["severity"], "ERROR",
         "the wrong-body finding is an error: {flagged}"
@@ -91,37 +124,55 @@ fn health_audit_flags_52pct_shrink() {
     );
     let message = flagged["message"].as_str().expect("message text");
     assert!(
-        message.contains("bounding box") && message.contains("52.2"),
-        "the message must state the measured shrink evidence, got: {message}"
+        message.contains("tangent contact") && message.contains("40.000"),
+        "the message must state the measured fit evidence, got: {message}"
+    );
+
+    // The bounding-box evidence is retained as a WARNING hint (never an ERROR of its own).
+    let hint = find_code(&audit_result, "WARN_FILLET_BBOX_SHRINK")
+        .expect("the bbox shift hint must still be reported for this body");
+    assert_eq!(hint["severity"], "WARNING", "{hint}");
+    assert!(
+        !has_code(&audit_result, "ERR_FILLET_BBOX_SHRINK"),
+        "the bbox shift must not be an ERROR code anymore: {audit_result}"
     );
     assert!(
         audit_result["issue_count"].as_u64().unwrap() >= 1,
         "a broken body must not be reported as 0 issues: {audit_result}"
     );
+
+    // The explicit record shows which evidence decided, instead of a bare verdict.
+    let record = fillet_check(&audit_result, fillet_step_index).expect("per-fillet check record");
+    assert_eq!(record["status"], "error", "{record}");
+    assert_eq!(
+        record["radius_identity"], "pass",
+        "R40 really has a 40mm blend: {record}"
+    );
+    assert_eq!(record["contact_span"], "infeasible", "{record}");
+    assert_eq!(record["requested_radius_mm"].as_f64(), Some(40.0), "{record}");
+    assert_eq!(record["measured_radius_mm"].as_f64(), Some(40.0), "{record}");
+
     // `aether_apply_code_patch` runs the same audit, so the finding is visible on the evaluation
     // result as well (this is what an agent reads right after modelling).
     let apply_issues = applied["health_issues"].as_array().expect("health_issues array");
     assert!(
         apply_issues
             .iter()
-            .any(|issue| issue["code"] == "ERR_FILLET_BBOX_SHRINK"),
+            .any(|issue| issue["code"] == "ERR_FILLET_RADIUS_INFEASIBLE"),
         "the evaluation result must carry the finding, got {apply_issues:?}"
     );
 
     // The other direction of honesty: a legal fillet with the *same* selector must not be flagged.
-    // (Guarding the invariant against becoming a blanket "any fillet is broken" alarm.)
     let mut legal = McpWorkspaceState::default();
     apply(
         &mut legal,
         "let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)\n    |> fillet(target = edges(convex), radius = 2.0mm);",
     );
     let legal_audit = audit(&mut legal);
-    let legal_issues = legal_audit["issues"].as_array().unwrap();
     assert!(
-        !legal_issues
-            .iter()
-            .any(|issue| issue["code"] == "ERR_FILLET_BBOX_SHRINK"),
-        "a legal R2 fillet preserves the bounding box and must pass, got {legal_issues:?}"
+        !issues(&legal_audit).iter().any(|issue| issue["severity"] == "ERROR"),
+        "a legal R2 fillet must not raise any ERROR, got {:?}",
+        issues(&legal_audit)
     );
     // A legal but very large fillet (48.7% of the volume, all 12 edges of a 10mm cube) is valid
     // geometry and must not be caught by a naive volume-fraction rule either.
@@ -132,13 +183,173 @@ fn health_audit_flags_52pct_shrink() {
     );
     let cube_audit = audit(&mut rounded_cube);
     assert!(
-        !cube_audit["issues"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|issue| issue["code"] == "ERR_FILLET_BBOX_SHRINK"),
-        "a legal 4.9mm fillet on a 10mm cube removes 48.7% of the volume but preserves the bbox, got {cube_audit}"
+        !issues(&cube_audit).iter().any(|issue| issue["severity"] == "ERROR"),
+        "a legal 4.9mm fillet on a 10mm cube removes 48.7% of the volume but is valid, got {cube_audit}"
     );
+}
+
+/// P1 regression (independent review of the first WP-S9 round): a legal rolling-ball fillet on a
+/// **polygonal extrusion** legitimately moves the solid's bounding box inward, because the bbox
+/// X/Y extremes are sharp profile vertices that the fillet rounds off. The first round's
+/// `ERR_FILLET_BBOX_SHRINK` criterion reported this legal body as an ERROR ("the requested radius
+/// does not fit the body"), which is a false positive introduced by the audit itself.
+///
+/// The fixed criterion must verify the request geometrically (measured blend == requested, and the
+/// contact span fits) and keep the bbox move as a WARNING hint only.
+#[test]
+fn legit_polygon_extrusion_fillet_not_flagged() {
+    // Triangular profile 40 x 30, extruded 20 mm, all convex edges filleted R2.
+    let source = r#"
+sketch tri {
+    point p0 = [0.0, 0.0];
+    point p1 = [40.0, 0.0];
+    point p2 = [20.0, 30.0];
+    line e0(p0, p1);
+    line e1(p1, p2);
+    line e2(p2, p0);
+}
+let f = extrude(sketch = tri, distance = 20.0mm)
+    |> fillet(target = edges(convex), radius = 2.0mm);
+"#;
+    let mut state = McpWorkspaceState::default();
+    let applied = apply(&mut state, source);
+    assert_eq!(
+        applied["supported"], true,
+        "the legal fillet body must evaluate: {applied}"
+    );
+    let fillet_snapshot = state
+        .snapshots
+        .iter()
+        .find(|snapshot| snapshot.op_kind == ConstructiveOpKind::Fillet)
+        .expect("the fixture must produce a Fillet snapshot");
+    let fillet_step_index = fillet_snapshot.step_index;
+    // Pin the exact situation that used to trip the false positive: a legitimate ~3% volume
+    // removal and an inward bbox move (the bbox extremes are sharp vertices here).
+    let removed = fillet_snapshot.volume_before_mm3 - fillet_snapshot.volume_after_mm3;
+    let removed_fraction = removed / fillet_snapshot.volume_before_mm3;
+    assert!(
+        (removed_fraction - 0.03046).abs() < 5e-3,
+        "the legal triangle fillet removes ~3.04% (got {:.5}); if this changed the regression no longer covers P1",
+        removed_fraction
+    );
+    let bbox_shrank = (0..3).any(|axis| {
+        (fillet_snapshot.bbox_min_mm[axis] - state.snapshots[0].bbox_min_mm[axis]) > 1e-3
+            || (state.snapshots[0].bbox_max_mm[axis] - fillet_snapshot.bbox_max_mm[axis]) > 1e-3
+    });
+    assert!(
+        bbox_shrank,
+        "the fixture must reproduce the legitimate bbox shift that the old ERROR criterion flagged"
+    );
+
+    let audit_result = audit(&mut state);
+    let audit_issues = issues(&audit_result);
+    assert!(
+        !audit_issues.iter().any(|issue| issue["severity"] == "ERROR"),
+        "a legal polygon-extrusion fillet must not be an ERROR, got {audit_issues:?}"
+    );
+    assert!(
+        !audit_issues
+            .iter()
+            .any(|issue| issue["code"].as_str().unwrap_or("").starts_with("ERR_")),
+        "no ERR_* issue may be raised for the legal body, got {audit_issues:?}"
+    );
+    // The bbox move may still be reported, but only as a hint with WARNING severity.
+    if let Some(hint) = find_code(&audit_result, "WARN_FILLET_BBOX_SHRINK") {
+        assert_eq!(hint["severity"], "WARNING", "the bbox hint must stay a warning: {hint}");
+    }
+    let record = fillet_check(&audit_result, fillet_step_index).expect("per-fillet check record");
+    assert_eq!(record["status"], "verified", "the request is verifiable: {record}");
+    assert_eq!(record["radius_identity"], "pass", "{record}");
+    assert_eq!(record["contact_span"], "pass", "{record}");
+    assert_eq!(record["requested_radius_mm"].as_f64(), Some(2.0), "{record}");
+    let measured = record["measured_radius_mm"].as_f64().expect("measured blend radius");
+    assert!(
+        (measured - 2.0).abs() < 1e-6,
+        "the legal fillet really produced R2, got {measured}"
+    );
+}
+
+/// Register S09 (same request-verification layer): a fillet whose requested radius the engine
+/// silently reduced (R20 on an 8 mm plate -> 7.68 mm, disclosed only by the healing warning) must
+/// be an ERROR in the audit, not a "successful fillet". This is the geometric-evidence half of the
+/// criterion: measured blend radius < requested radius beyond tolerance.
+#[test]
+fn fillet_radius_reduction_is_flagged() {
+    let source = "let housing = box(dx = 100.0mm, dy = 80.0mm, dz = 8.0mm)\n    |> fillet(target = edges(convex), radius = 20.0mm);";
+    let mut state = McpWorkspaceState::default();
+    let applied = dispatch(&mut state, "aether_apply_code_patch", json!({ "source_code": source }));
+    let refused = applied["supported"] != true;
+    if refused {
+        // WP-S4 (in flight) refuses the silent self-heal inside the evaluator; the refusal must name
+        // the radius and is an honest resolution of the same register entry.
+        let reason = applied["reason"].as_str().unwrap_or_default();
+        assert!(
+            reason.contains("radius") || reason.contains("fillet"),
+            "a refused degraded fillet must explain the radius, got: {reason}"
+        );
+        return;
+    }
+    let audit_result = audit(&mut state);
+    let flagged = find_code(&audit_result, "ERR_FILLET_RADIUS_NOT_BUILT").unwrap_or_else(|| {
+        panic!(
+            "the silently reduced blend radius must be an ERROR, got {:?}",
+            issues(&audit_result)
+        )
+    });
+    assert_eq!(flagged["severity"], "ERROR", "{flagged}");
+    let message = flagged["message"].as_str().expect("message text");
+    assert!(
+        message.contains("20.000"),
+        "the message must name the requested radius, got: {message}"
+    );
+    // The disclosed degradation warning keeps working next to the ERROR.
+    assert!(
+        has_code(&audit_result, "WARN_FILLET_DEGRADED"),
+        "the degradation warning must be preserved: {audit_result}"
+    );
+    let record = fillet_check(&audit_result, 1).expect("per-fillet check record");
+    assert_eq!(record["status"], "error", "{record}");
+    assert_eq!(record["radius_identity"], "fail", "{record}");
+    let measured = record["measured_radius_mm"].as_f64().expect("measured radius");
+    assert!(
+        measured < 20.0 && measured > 0.0,
+        "the measured blend must be below the request, got {measured}"
+    );
+}
+
+/// S12 honesty rule for the audit's own coverage: when the audit cannot recover the fillet request
+/// (the public `audit_timeline(&snapshots)` API has no AST context, e.g. a hand-assembled timeline),
+/// the fillet must be reported as `UNKNOWN_FILLET_UNVERIFIED` — "could not check" must never be
+/// presented as healthy. The request-aware MCP path verifies the same snapshots instead.
+#[test]
+fn unverifiable_fillet_is_reported_as_unknown() {
+    let source =
+        "let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)\n    |> fillet(target = edges(convex), radius = 2.0mm);";
+    let mut state = McpWorkspaceState::default();
+    apply(&mut state, source);
+
+    // Context-free public API: the request is not available, so the verdict must be an explicit
+    // unknown rather than an empty ("healthy") issue list.
+    let context_free = GeometryHealthAuditor::audit_timeline(&state.snapshots);
+    let unknown = context_free
+        .iter()
+        .find(|issue| issue.code == "UNKNOWN_FILLET_UNVERIFIED")
+        .unwrap_or_else(|| panic!("an unverifiable fillet must be an explicit UNKNOWN, got {context_free:?}"));
+    assert_eq!(unknown.severity, "UNKNOWN");
+    assert!(
+        unknown.message.contains("could not be verified"),
+        "the unknown must state why: {}",
+        unknown.message
+    );
+
+    // The shipped MCP path carries the request from the source and verifies it.
+    let verified = audit(&mut state);
+    assert!(
+        !has_code(&verified, "UNKNOWN_FILLET_UNVERIFIED"),
+        "the request-aware audit must verify a literal-radius fillet: {verified}"
+    );
+    let record = fillet_check(&verified, 1).expect("per-fillet check record");
+    assert_eq!(record["status"], "verified", "{record}");
 }
 
 /// Register S13: the constructive timeline reported `counterbore` dV as only the *second* internal
@@ -279,16 +490,16 @@ let final = boolean_subtract(base = part, tool = b_groove);
 
     // 1. No part-health error may be attached to the tool-body step.
     let audit_result = audit(&mut state);
-    let issues = audit_result["issues"].as_array().expect("issue list");
     assert!(
-        !issues
+        !issues(&audit_result)
             .iter()
             .any(|issue| issue["severity"] == "ERROR" && issue["step_index"].as_u64() == Some(tool_step as u64)),
-        "the groove tool body must not be reported with part errors, got {issues:?} (register S12)"
+        "the groove tool body must not be reported with part errors, got {:?} (register S12)",
+        issues(&audit_result)
     );
     assert!(
-        !issues.iter().any(|issue| issue["code"] == "ERR_CATASTROPHIC_OVERCUT"),
-        "a construction tool body's own gutting boolean is not a catastrophic overcut: {issues:?}"
+        !has_code(&audit_result, "ERR_CATASTROPHIC_OVERCUT"),
+        "a construction tool body's own gutting boolean is not a catastrophic overcut: {audit_result}"
     );
     // 2. The exclusion is explicit: the payload names the tool body and why it was not judged.
     let tool_steps = audit_result["tool_body_steps"]
@@ -339,7 +550,7 @@ let final = boolean_subtract(base = part, tool = b_groove);
         "a refused DFM audit must not invent a violation list: {dfm_tool}"
     );
     assert!(
-        dfm_tool["hint"].as_str().map(|h| !h.is_empty()) == Some(true),
+        dfm_tool["hint"].as_str().map(|hint| !hint.is_empty()) == Some(true),
         "{dfm_tool}"
     );
 
