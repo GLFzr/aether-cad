@@ -1,0 +1,64 @@
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-I3\crates\aether-assembly)
+error[E0432]: unresolved import `aether_assembly::constraint_solver`
+  --> crates\aether-assembly\tests\wp_i3_tree.rs:14:22
+   |
+14 | use aether_assembly::constraint_solver::SolveOptions;
+   |                      ^^^^^^^^^^^^^^^^^ could not find `constraint_solver` in `aether_assembly`
+
+error[E0432]: unresolved import `aether_assembly::dof_solver`
+  --> crates\aether-assembly\tests\wp_i3_tree.rs:15:22
+   |
+15 | use aether_assembly::dof_solver::solve_assembly;
+   |                      ^^^^^^^^^^ could not find `dof_solver` in `aether_assembly`
+
+error[E0432]: unresolved import `aether_assembly::tree`
+  --> crates\aether-assembly\tests\wp_i3_tree.rs:17:22
+   |
+17 | use aether_assembly::tree::{
+   |                      ^^^^ could not find `tree` in `aether_assembly`
+
+error[E0433]: cannot find `tree` in `aether_assembly`
+  --> crates\aether-assembly\tests\wp_i3_tree.rs:65:30
+   |
+65 |             aether_assembly::tree::translation_transform([0.0, 0.0, 100.0]),
+   |                              ^^^^ could not find `tree` in `aether_assembly`
+
+error[E0433]: cannot find `tree` in `aether_assembly`
+  --> crates\aether-assembly\tests\wp_i3_tree.rs:73:30
+   |
+73 |             aether_assembly::tree::translation_transform([10.0, 0.0, 0.0]),
+   |                              ^^^^ could not find `tree` in `aether_assembly`
+
+error[E0433]: cannot find `tree` in `aether_assembly`
+  --> crates\aether-assembly\tests\wp_i3_tree.rs:80:30
+   |
+80 |             aether_assembly::tree::translation_transform([50.0, 0.0, 0.0]),
+   |                              ^^^^ could not find `tree` in `aether_assembly`
+
+error[E0433]: cannot find `tree` in `aether_assembly`
+  --> crates\aether-assembly\tests\wp_i3_tree.rs:88:30
+   |
+88 |             aether_assembly::tree::translation_transform([0.0, 20.0, 0.0]),
+   |                              ^^^^ could not find `tree` in `aether_assembly`
+
+error[E0433]: cannot find `tree` in `aether_assembly`
+   --> crates\aether-assembly\tests\wp_i3_tree.rs:196:26
+    |
+196 |         aether_assembly::tree::translation_transform([0.0, 0.0, 0.0]),
+    |                          ^^^^ could not find `tree` in `aether_assembly`
+
+error[E0433]: cannot find `tree` in `aether_assembly`
+   --> crates\aether-assembly\tests\wp_i3_tree.rs:204:30
+    |
+204 |             aether_assembly::tree::translation_transform([40.0, 0.0, 0.0]),
+    |                              ^^^^ could not find `tree` in `aether_assembly`
+
+error[E0433]: cannot find `tree` in `aether_assembly`
+   --> crates\aether-assembly\tests\wp_i3_tree.rs:254:52
+    |
+254 |         .filter(|row| row.kind == aether_assembly::tree::AssemblyNodeKind::Part)
+    |                                                    ^^^^ could not find `tree` in `aether_assembly`
+
+Some errors have detailed explanations: E0432, E0433.
+For more information about an error, try `rustc --explain E0432`.
+error: could not compile `aether-assembly` (test "wp_i3_tree") due to 10 previous errors

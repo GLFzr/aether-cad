@@ -1,0 +1,49 @@
+    Blocking waiting for file lock on package cache
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.23s
+     Running `G:/newcad/target/wt/WP-I3\debug\examples\wp_i3_measurements.exe`
+== WP-I3 measurement probe (max residual / pose error, mm and rad) ==
+
+[1] dof_solver_converges_3parts
+    initial max residual      : 7.493041e1 mm
+    solver iterations         : 5
+    relative residual         : 2.133258e-12  (criterion 1e-6)
+    max residual              : 3.694911e-10 mm (criterion 1e-6)
+    per-mate residuals (mm)   : [3.694911043794491e-10, 3.6903280431488383e-10, 8.825651320876204e-11, 3.069722254167573e-11, 6.579625733138528e-12, 2.027533696491446e-11]
+    LINK-B translation error  : 3.695451e-10 mm
+    LINK-B rotation error     : 3.575586e-11 rad
+    LINK-C translation error  : 1.696490e-9 mm
+    LINK-C rotation error     : 3.473115e-11 rad
+
+[2] dof_diagnosis_reports_degrees_of_freedom (solved 3-part assembly)
+    total DOF                 : 18
+    grounded DOF              : 6
+    movable DOF               : 12
+    independent constraints   : 12
+    redundancy                : 6
+    remaining DOF             : 0
+    free-motion DOF           : 0
+    over/under constrained    : true/false
+
+[2b] DOF diagnosis (three parts, one point mate per pair)
+    18 total - 6 grounded - 6 independent = 6 remaining (expected 6)
+    under_constrained         : true
+    free-motion parts         : ["LINK-B", "LINK-C"]
+
+[2c] over-constrained conflict fixture
+    over_constrained          : true
+    redundancy                : 1
+    redundant mates           : [2]
+    conflicted mates          : [(1, 5.000000000000002), (2, 4.999999999999998)]
+    solve failure residual    : 5.000000e0 mm (Stalled), suggestion: the constraint set has no common solution within tolerance f
+
+[3] mechanism_kinematics_crank_rocker
+    driver(deg) | residual(mm) | rocker analytic(rad) | solved(rad) | abs error(rad)
+           0.0 |    1.943e-9 |       1.868085417036 | 1.868085416929 | 1.071e-10
+          37.0 |   1.667e-12 |       1.778715086390 | 1.778715086390 | 3.642e-14
+          90.0 |   2.256e-11 |       1.943245780111 | 1.943245780110 | 7.816e-13
+         143.0 |   4.548e-12 |       2.242424145012 | 2.242424145012 | 1.199e-13
+         180.0 |    8.805e-9 |       2.401731377536 | 2.401731377252 | 2.834e-10
+         217.0 |    1.016e-8 |      -3.821413677452 | 2.461771629436 | 2.916e-10
+         270.0 |   4.338e-12 |      -3.917752860623 | 2.365432446556 | 1.457e-13
+         330.0 |   7.908e-11 |      -4.240450586941 | 2.042734720241 | 2.341e-12
+         359.0 |    3.363e-9 |      -4.410288996403 | 1.872896310608 | 1.684e-10
