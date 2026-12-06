@@ -1160,7 +1160,7 @@ fn execute_call_on_kernel(
             Ok((h2, ConstructiveOpKind::BooleanSubtract, "counterbore".into()))
         }
         "pattern_circular" => {
-            let mut base = cur_handle.ok_or("pattern_circular requires an existing base solid")?;
+            let base = cur_handle.ok_or("pattern_circular requires an existing base solid")?;
             let count = pattern_count("pattern_circular", "count", get_scalar(args, "count", 6.0)?, 32)?;
             let pcd_r = positive_dimension("pattern_circular", "pcd", get_scalar(args, "pcd", 80.0)?)? * 0.5;
             let r = positive_dimension("pattern_circular", "hole_diam", get_scalar(args, "hole_diam", 8.0)?)? * 0.5;
@@ -1187,7 +1187,7 @@ fn execute_call_on_kernel(
             Ok((base, ConstructiveOpKind::CircularPattern, "pattern_circular".into()))
         }
         "linear_pattern" => {
-            let mut base = cur_handle.ok_or("linear_pattern requires an existing base solid")?;
+            let base = cur_handle.ok_or("linear_pattern requires an existing base solid")?;
             let cx = pattern_count("linear_pattern", "count_x", get_scalar(args, "count_x", 3.0)?, 16)?;
             let cy = pattern_count("linear_pattern", "count_y", get_scalar(args, "count_y", 1.0)?, 16)?;
             let sx = get_scalar(args, "spacing_x", 25.0)?;

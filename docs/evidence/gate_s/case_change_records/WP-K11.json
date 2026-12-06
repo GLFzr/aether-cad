@@ -1,0 +1,65 @@
+{
+  "record_id": "WP-K11",
+  "date": "2026-12-06",
+  "author": "wp-k11 (WP-K11 N-ary boolean + performance, M20)",
+  "approved_by": "pending Lead merge review — this record is a DRAFT: WP-K11's write scope excludes tools/gate_s/**",
+  "kind": "case replacement + case addition (no tolerance relaxation, no existing-case weakening)",
+  "frozen_before": "gate-s/baseline-v3 (tools/gate_s tree committed on master bca6b0b); WP-K11 does not modify tools/gate_s/**",
+  "cases": {
+    "C-AUDIT-M20-performance": {
+      "status": "replaced",
+      "before": {
+        "model": "docs/evidence/deep_test/models/s16_pattern48_circ.aether",
+        "expect": {
+          "elapsed_lt_s": 2.0
+        },
+        "problem": "the model uses pattern_circular(count = 48). WP-S6 (register S07) now rejects a circular-pattern count outside 1..=32 with an explicit error, so after WP-S6 this case can only measure the refusal path (HTTP 422, sub-millisecond) — it can never witness the 48-hole rebuild budget again. A green C-AUDIT-M20-performance after WP-S6 would be a false pass."
+      },
+      "after": {
+        "model": "docs/evidence/waves/WP-K11/models/wp_k11_pattern48_linear.aether",
+        "expect": {
+          "http": 200,
+          "error_empty": true,
+          "volume_expect": 813150.4440784613,
+          "volume_rel_tol": 1e-06,
+          "elapsed_lt_s": 2.0
+        },
+        "why_this_model": "48 through holes expressed as linear_pattern(12 x 4): both counts are inside the S07 caps (<=16 each), so the case measures the real rebuild. Volume oracle is the closed form 260*160*20 - 48*pi*2.5^2*20."
+      }
+    },
+    "C-AUDIT-M20-chain29": {
+      "status": "added",
+      "model": "docs/evidence/deep_test/models/s16_box29.aether",
+      "expect": {
+        "http": 200,
+        "error_empty": true,
+        "volume_expect": 1460415.9325647687,
+        "volume_rel_tol": 1e-06,
+        "elapsed_lt_s": 2.0
+      },
+      "why": "the WP-K11 criterion `twenty_nine_step_chain_under_2s` had no Gate-S case at all (register M20 records 10-11.6 s for this model). The model and its volume oracle already exist in the frozen A-matrix (A-S16a), so no new oracle is introduced."
+    },
+    "C-AUDIT-M20-response-size": {
+      "status": "blocked_on_instrument",
+      "model": "docs/evidence/deep_test/models/s16_box29.aether",
+      "expect_proposed": {
+        "response_bytes_lt": 5242880
+      },
+      "blocked_reason": "Gate-S v3 has no response-size assertion type: `tools/gate_s/model.py` ALL_ASSERTION_TYPES covers http/error/volume/bbox/representation/schema/export-bytes/roundtrip/shell/no-stale/status/elapsed plus the v3 additions, but nothing about the main evaluate response body size. `check_bytes`-style helpers only look at export payloads. An unknown expectation key fails closed as UNKNOWN, so this case cannot be merged before the instrument is extended.",
+      "requested_instrument_addition": {
+        "assertion_type": "response_bytes_lt",
+        "semantics": "the byte length of the main /api/evaluate response body (the same `bytes` the driver already records for kind=evaluate) must be <= the spec value",
+        "implementation_sketch": "add \"response_bytes_lt\" to model.ALL_ASSERTION_TYPES and ASSERTION_FUNCS: read the main evaluate step's `bytes` and compare with spec; same shape as check_elapsed",
+        "owner": "Gate-S instrument WP (WP0.2 follow-up / gate-fix), NOT WP-K11 (tools/gate_s/** is outside this WP's write scope)"
+      },
+      "why": "register M20 requires the default /api/evaluate response to be <= 5 MB; the WP-K11 fix measures 496215 bytes on this model after the change (22 187 064 bytes before), and the WP-K11 acceptance test `evaluate_response_under_5mb` covers it, but the plan wants the criterion in Gate-S as well."
+    }
+  },
+  "existing_case_expectations_modified": [],
+  "tolerance_changes": [],
+  "baseline_impact": {
+    "claim": "Once merged: C-AUDIT-M20-performance changes verdict from LIE/UNKNOWN (it can only see the WP-S6 refusal) to PASS; C-AUDIT-M20-chain29 is a new PASS; C-AUDIT-M20-response-size stays UNKNOWN until `response_bytes_lt` exists.",
+    "lie_count_delta": "no S-class lie is added or removed by these cases",
+    "note": "the two executable cases are also proven-red on master bca6b0b (see docs/evidence/waves/WP-K11/proven_red.json): the 48-hole rebuild takes 80.2 s and the 29-step chain 13.9 s there, both far over elapsed_lt_s = 2.0."
+  }
+}
