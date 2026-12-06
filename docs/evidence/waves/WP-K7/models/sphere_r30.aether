@@ -1,0 +1,2 @@
+// WP-K7 probe: analytic sphere primitive, r = 30 mm
+let ball = sphere(radius = 30.0mm);

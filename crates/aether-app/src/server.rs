@@ -1,6 +1,7 @@
-use aether_contracts::SpatialAnchorContract;
+use aether_contracts::{GeometryKernelTrait, SpatialAnchorContract};
+use aether_kernel::hlr_drafting::{AnalyticalHlrEngine, DimensionSeed, DrawingSpec};
 use aether_mcp::server::AetherMcpServer;
-use aether_mcp::tools::dispatch_mcp_tool;
+use aether_mcp::tools::{dispatch_mcp_tool, McpWorkspaceState};
 use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -237,6 +238,13 @@ impl LiveAppBackend {
             }
             ("POST", p) if p.starts_with("/api/export/") => {
                 let kind = p.trim_start_matches("/api/export/");
+                // WP-D4 / M06: the parametric 2D drawing channel. Unlike the manufacturing bundle
+                // it also needs the loaded *source* (the `@param` / sketch dimension source), so it
+                // is served by the drafting layer directly: views + dimensions + title block +
+                // section, with the DXF carrying native DIMENSION/TEXT entities.
+                if kind == "drawing_dxf" || kind == "drawing_svg" {
+                    return handle_drawing_export(&srv, kind, body);
+                }
                 // Validate the channel before the workspace is touched: an unknown kind is a
                 // client error regardless of how much state the workspace holds.
                 let (content_type, channel) = match kind {
@@ -353,6 +361,51 @@ impl LiveAppBackend {
                     }
                 }
             }
+            // WP-D4 / M06: metadata of the parametric drawing channel. The DXF is the deliverable;
+            // this JSON face lets a caller verify (without re-parsing DXF) that every dimension was
+            // matched to a measured 3D quantity and which source (`@param` / sketch) it came from.
+            ("POST", "/api/drawing/summary") => match resolve_drawing_request(&srv.state, body) {
+                Err((status, reason)) => (status, "application/json", json_bytes(&json!({ "error": reason }))),
+                Ok(request) => {
+                    let export = AnalyticalHlrEngine::export_drawing_dxf(&request.solid, &request.seeds, &request.spec);
+                    let report = &export.dimension_report;
+                    let dimensions: Vec<Value> = report
+                        .dimensions
+                        .iter()
+                        .map(|d| {
+                            json!({
+                                "label": d.label,
+                                "kind": d.kind,
+                                "view": d.view,
+                                "value_mm": d.value_mm,
+                                "measured_value_mm": d.measured_value_mm,
+                                "residual_mm": d.residual_mm,
+                                "source": d.source,
+                            })
+                        })
+                        .collect();
+                    let payload = json!({
+                        "supported": true,
+                        "part_name": request.spec.part_name,
+                        "material": request.spec.material,
+                        "date": request.spec.date,
+                        "drawing_number": request.spec.drawing_number,
+                        "revision": request.spec.revision,
+                        "scale_denominator": export.scale_denominator,
+                        "view_count": export.view_count,
+                        "section_present": export.section_present,
+                        "section_offset_mm": export.section_offset_mm,
+                        "dimension_count": report.dimensions.len(),
+                        "dimensions": dimensions,
+                        "unmatched_seeds": report.unmatched_seeds,
+                        "match_tolerance_mm": report.tolerance_mm,
+                        "skipped_sources": request.skipped_sources,
+                        "dimension_source": "loaded source: @param declarations and planar-sketch distance constraints",
+                        "verification": "every dimension equals an independently measured 3D quantity within match_tolerance_mm",
+                    });
+                    (200, "application/json", json_bytes(&payload))
+                }
+            },
             // WP-D5 / M04: STEP import product entry.
             //
             // Body forms:
@@ -534,6 +587,200 @@ fn evaluation_failure_reason(response: Option<&Value>) -> Option<String> {
         );
     }
     None
+}
+
+// ---------------------------------------------------------------------------
+// WP-D4 / M06: parametric 2D drawing export
+// ---------------------------------------------------------------------------
+
+/// The analytic `BRepSolid` of the active workspace handle.
+///
+/// In the OCCT-mode product build the handle may be OCCT-owned; contract D10 v3 says such a handle
+/// has no analytic representation, so this returns `None` and the HTTP layer refuses the drawing
+/// channel explicitly instead of drawing an approximation of the tessellation.
+fn active_drawing_solid(state: &McpWorkspaceState) -> Option<aether_kernel::brep::BRepSolid> {
+    let handle = state.last_final_handle?;
+    #[cfg(feature = "occt")]
+    {
+        use aether_contracts::contract_v3::diagnostics::KernelReadOnlyDiagnostics;
+        state.kernel.with_analytic_solid(handle, |solid| solid.clone())
+    }
+    #[cfg(not(feature = "occt"))]
+    {
+        state.kernel.get_solid(handle).ok().map(|stored| stored.solid.clone())
+    }
+}
+
+/// Convert a `PhysicalUnit`-annotated length to millimetres.
+fn length_to_mm(value: f64, unit: aether_contracts::PhysicalUnit) -> Option<f64> {
+    use aether_contracts::PhysicalUnit as U;
+    match unit {
+        U::Millimeter => Some(value),
+        U::Centimeter => Some(value * 10.0),
+        U::Meter => Some(value * 1000.0),
+        U::Inch => Some(value * 25.4),
+        _ => None,
+    }
+}
+
+/// The dimension source of a drawing: `@param` values plus planar-sketch distance constraints.
+///
+/// This is the M06 "尺寸源定义": a drawing dimension is never a hand-written constant, it is a
+/// model parameter (or a sketch constraint) whose value is later matched against a measured 3D
+/// quantity. Sources that are not linear lengths (angles, pressures, …) are reported as skipped.
+fn drawing_seeds_from_source(source: &str) -> Result<(Vec<DimensionSeed>, Vec<String>), String> {
+    let module = aether_lang::parser::parse_aether_module(source)
+        .map_err(|error| format!("cannot parse the loaded source for drawing dimensions: {:?}", error))?;
+    let mut seeds = Vec::new();
+    let mut skipped = Vec::new();
+    for param in &module.params {
+        match length_to_mm(param.default_value, param.unit) {
+            Some(mm) if mm.is_finite() && mm > 0.0 => seeds.push(DimensionSeed::parameter(param.name.clone(), mm)),
+            _ => skipped.push(format!(
+                "parameter '{}' (unit {:?}) is not a linear length and has no drawing dimension",
+                param.name, param.unit
+            )),
+        }
+    }
+    for sketch in &module.sketches {
+        for (index, item) in sketch.items.iter().enumerate() {
+            if let aether_lang::ast::SketchItemAst::Constraint {
+                kind,
+                scalar: Some(value),
+                ..
+            } = item
+            {
+                if kind == "distance" || kind == "dist_line" {
+                    if value.is_finite() && *value > 0.0 {
+                        seeds.push(DimensionSeed::sketch_distance(
+                            format!("sketch:{}:{}", sketch.name, index),
+                            *value,
+                        ));
+                    } else {
+                        skipped.push(format!(
+                            "sketch '{}' constraint #{} has a non-positive distance",
+                            sketch.name, index
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    Ok((seeds, skipped))
+}
+
+struct DrawingRequest {
+    solid: aether_kernel::brep::BRepSolid,
+    seeds: Vec<DimensionSeed>,
+    skipped_sources: Vec<String>,
+    spec: DrawingSpec,
+}
+
+/// Resolve the workspace into everything a drawing needs, or an explicit HTTP error.
+fn resolve_drawing_request(state: &McpWorkspaceState, body: &[u8]) -> Result<DrawingRequest, (u16, String)> {
+    if state.last_final_handle.is_none() {
+        return Err((
+            409,
+            "no evaluated solid is available to draw: call aether_apply_code_patch / POST /api/evaluate first"
+                .to_string(),
+        ));
+    }
+    let Some(solid) = active_drawing_solid(state) else {
+        return Err((
+            409,
+            "the 2D drawing needs the analytic B-Rep, and the active handle is owned by the OCCT backend \
+             (contract D10 v3 invariant 3: an OCCT-owned handle has no analytic representation)"
+                .to_string(),
+        ));
+    };
+    let (seeds, skipped_sources) = drawing_seeds_from_source(&state.source_code).map_err(|reason| (409u16, reason))?;
+    if seeds.is_empty() {
+        return Err((
+            409,
+            "the loaded program declares no @param length and no planar-sketch distance constraint, so a \
+             drawing would have to invent its dimensions; declare the dimension source first"
+                .to_string(),
+        ));
+    }
+    let request: Value = if body.is_empty() {
+        json!({})
+    } else {
+        serde_json::from_slice(body).map_err(|error| (400u16, format!("Invalid JSON body: {}", error)))?
+    };
+    let part_name = request["part_name"]
+        .as_str()
+        .map(str::to_string)
+        .filter(|name| !name.trim().is_empty())
+        .unwrap_or_else(|| {
+            if solid.name.trim().is_empty() {
+                "AetherPart".to_string()
+            } else {
+                solid.name.clone()
+            }
+        });
+    let material =
+        request["material"]
+            .as_str()
+            .map(str::to_string)
+            .unwrap_or_else(|| match state.kernel.mass_density_kg_m3() {
+                Some(density) => format!("DENSITY {:.0} kg/m^3 (WORKSPACE ASSIGNMENT)", density),
+                None => "UNSPECIFIED (DEFAULT STRUCTURAL STEEL 7850 kg/m^3 ASSUMED FOR MASS)".to_string(),
+            });
+    let spec = DrawingSpec {
+        part_name,
+        material,
+        // A drawing never fabricates a date: an undated drawing says so instead of printing today.
+        date: request["date"].as_str().unwrap_or("NOT SPECIFIED").to_string(),
+        drawing_number: request["drawing_number"]
+            .as_str()
+            .unwrap_or("AETHER-DRAWING-001")
+            .to_string(),
+        revision: request["revision"].as_str().unwrap_or("A").to_string(),
+        units: "mm".to_string(),
+        section_axis: request["section_axis"].as_u64().unwrap_or(2).min(2) as usize,
+        section_offset_mm: request["section_offset_mm"].as_f64(),
+        include_iso: request["include_iso"].as_bool().unwrap_or(true),
+    };
+    Ok(DrawingRequest {
+        solid,
+        seeds,
+        skipped_sources,
+        spec,
+    })
+}
+
+/// `POST /api/export/drawing_dxf` and `/api/export/drawing_svg`.
+fn handle_drawing_export(srv: &AetherMcpServer, kind: &str, body: &[u8]) -> (u16, &'static str, Vec<u8>) {
+    let request = match resolve_drawing_request(&srv.state, body) {
+        Ok(request) => request,
+        Err((status, reason)) => {
+            return (
+                status,
+                "application/json",
+                json_bytes(&json!({ "error": reason, "export": kind })),
+            );
+        }
+    };
+    let export = if kind == "drawing_svg" {
+        AnalyticalHlrEngine::export_drawing_svg(&request.solid, &request.seeds, &request.spec)
+    } else {
+        AnalyticalHlrEngine::export_drawing_dxf(&request.solid, &request.seeds, &request.spec)
+    };
+    if export.dimension_report.dimensions.is_empty() {
+        let payload = json!({
+            "error": "none of the model source dimensions could be anchored to a measured 3D quantity; \
+                      a drawing with invented dimensions is not exported",
+            "export": kind,
+            "unmatched_seeds": export.dimension_report.unmatched_seeds,
+        });
+        return (409, "application/json", json_bytes(&payload));
+    }
+    let content_type: &'static str = if kind == "drawing_svg" {
+        "image/svg+xml"
+    } else {
+        "text/plain"
+    };
+    (200, content_type, export.text.into_bytes())
 }
 
 /// Decode one percent-encoded path segment (the subset `encodeURIComponent` emits).

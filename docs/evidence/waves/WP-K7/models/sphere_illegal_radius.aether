@@ -1,0 +1,2 @@
+// WP-K7 probe: an illegal surface-primitive request must be refused, never built
+let bad = sphere(radius = -10.0mm);

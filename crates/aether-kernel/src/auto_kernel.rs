@@ -950,8 +950,54 @@ impl GeometryKernelTrait for AutoKernel {
         }
     }
 
-    // ---- row 3-4: extrude_polygon is analytic-only (contract D8/D16) -----------------
+    // ---- Contract v3.5 (D18): surface primitives, OCCT-first in the product build (WP-K7) ----
+    //
+    // Lead review P3-1 (D-034): the product default build is OCCT (contract v3.4 D14 / WP-K5), so
+    // the closed surface primitives must be true `MANIFOLD_SOLID_BREP` bodies there — the analytic
+    // backend's sphere/apex-cone can only be delivered as a faceted (honestly degraded) body, and
+    // that delivery is reserved for the pure-analytic build (`HybridGeometryKernel` directly,
+    // i.e. `--no-default-features`), where `AutoKernel` does not even exist.
+    //
+    // These are no-operand constructors: there is no handle whose ownership could decide routing
+    // (D16), so the product policy is the routing rule. OCCT is authoritative; the analytic
+    // fallback is deliberately NOT taken here, because a silent downgrade to a faceted sphere
+    // would make the product's representation depend on an OCCT failure. Parameter validation is
+    // repeated by the OCCT backend before the FFI boundary, so an illegal request is still an
+    // explicit `Err` and cannot abort the process.
 
+    fn sphere_solid(&self, radius: f64, center: [f64; 3], feature_tag: &str) -> Result<u64, String> {
+        let handle = self.occt.sphere_solid(radius, center, feature_tag)?;
+        Ok(self.alloc(BackendRef::Occt(handle), 0.0))
+    }
+
+    fn cone_solid(
+        &self,
+        r1: f64,
+        r2: f64,
+        height: f64,
+        center: [f64; 3],
+        axis: [f64; 3],
+        feature_tag: &str,
+    ) -> Result<u64, String> {
+        let handle = self.occt.cone_solid(r1, r2, height, center, axis, feature_tag)?;
+        Ok(self.alloc(BackendRef::Occt(handle), 0.0))
+    }
+
+    fn torus_solid(
+        &self,
+        major_radius: f64,
+        minor_radius: f64,
+        center: [f64; 3],
+        axis: [f64; 3],
+        feature_tag: &str,
+    ) -> Result<u64, String> {
+        let handle = self
+            .occt
+            .torus_solid(major_radius, minor_radius, center, axis, feature_tag)?;
+        Ok(self.alloc(BackendRef::Occt(handle), 0.0))
+    }
+
+    // ---- row 3-4: extrude_polygon is analytic-only (contract D8/D16) -----------------
     fn extrude_polygon(
         &self,
         pts_2d: &[[f64; 2]],

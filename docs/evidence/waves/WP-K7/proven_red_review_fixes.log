@@ -1,0 +1,31 @@
+=== REVIEW-FIX PROVEN-RED: WP-K7 review-fix witnesses on the PRE-FIX tip 34861dd ===
+worktree: G:/newcad/.worktrees/WP-K7-red2 (detached HEAD 34861dd = merge master into task/WP-K7, before review-fix commit ad79e1d)
+test files copied unaltered from the fixed branch:
+  crates/aether-kernel/tests/wp_k7_surface_primitives.rs
+  crates/aether-kernel-occt/tests/wp_k7_surface_primitives.rs (not needed for these four)
+
+--- cargo test -j 1 -p aether-kernel --features occt --test wp_k7_surface_primitives occt_default_sphere_is_manifold ---
+test occt_default_sphere_is_manifold ... FAILED
+thread 'occt_default_sphere_is_manifold' (92688) panicked at crates\aether-kernel\tests\wp_k7_surface_primitives.rs:700:9:
+assertion `left == right` failed: the product-default router must build sphere on OCCT (P3-1)
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.01s
+EXIT_occt_default_sphere_is_manifold=101
+
+--- cargo test -j 1 -p aether-kernel --features occt --test wp_k7_surface_primitives cone_centroid_follows_axis ---
+test cone_centroid_follows_axis ... FAILED
+thread 'cone_centroid_follows_axis' (132476) panicked at crates\aether-kernel\tests\wp_k7_surface_primitives.rs:788:13:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+EXIT_cone_centroid_follows_axis=101
+
+--- cargo test -j 1 -p aether-kernel --features occt --test wp_k7_surface_primitives zero_axis_is_error ---
+test zero_axis_is_error ... FAILED
+thread 'zero_axis_is_error' (175356) panicked at crates\aether-kernel\tests\wp_k7_surface_primitives.rs:832:14:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+EXIT_zero_axis_is_error=101
+
+--- cargo test -j 1 -p aether-kernel --features occt --test wp_k7_surface_primitives sphere_delivery_accuracy_claim_is_met ---
+test sphere_delivery_accuracy_claim_is_met ... FAILED
+thread 'sphere_delivery_accuracy_claim_is_met' (118172) panicked at crates\aether-kernel\tests\wp_k7_surface_primitives.rs:897:9:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+EXIT_sphere_delivery_accuracy_claim_is_met=101
+

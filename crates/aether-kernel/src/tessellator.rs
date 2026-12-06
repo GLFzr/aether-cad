@@ -9,8 +9,8 @@ use std::sync::{Arc, RwLock};
 use std::time::Instant;
 
 use crate::brep::{
-    boolean_brep, extrude_polygon_brep, make_box_brep, make_cylinder_brep, tessellate_brep_solid, to_edge_metadata,
-    to_face_metadata, BRepSolid,
+    boolean_brep, extrude_polygon_brep, make_box_brep, make_cone_brep, make_cylinder_brep, make_sphere_brep,
+    make_torus_brep, tessellate_brep_solid, to_edge_metadata, to_face_metadata, BRepSolid,
 };
 use crate::exact_boolean::{boolean_exact_brep, extrude_polygon_exact};
 use crate::exact_features::{
@@ -182,6 +182,24 @@ fn validate_profile_2d(stage: &str, feature_tag: &str, pts: &[[f64; 2]]) -> Resu
             "{stage}('{feature_tag}'): the profile encloses zero area; a collinear/degenerate \
              profile cannot become a solid"
         ));
+    }
+    Ok(())
+}
+
+/// Validate the axis of a surface primitive of revolution (contract v3.5.1 D18.1 erratum).
+///
+/// The trait documentation, the contract appendix and both backends agree that a zero-length axis
+/// is an **explicit `Err`** — silently substituting `+Z` made the placement depend on an
+/// undocumented convention and was exactly the kind of two-backend divergence the review flagged.
+fn validate_primitive_axis(op: &str, axis: [f64; 3]) -> Result<(), String> {
+    if !axis.iter().all(|c| c.is_finite()) {
+        return Err(invalid_argument(format!("{op}: axis must be finite, got {axis:?}")));
+    }
+    let norm_sq = axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2];
+    if norm_sq <= 1e-24 {
+        return Err(invalid_argument(format!(
+            "{op}: axis {axis:?} is zero-length; a solid of revolution needs a non-zero axis              direction and this kernel does not substitute a default (contract v3.5.1 D18.1)"
+        )));
     }
     Ok(())
 }
@@ -808,6 +826,118 @@ impl GeometryKernelTrait for HybridGeometryKernel {
         let t0 = Instant::now();
         let solid = make_cylinder_brep(radius, height, center, axis, feature_tag);
         validate_constructed_solid("cylinder", feature_tag, &solid)?;
+        Ok(self.alloc_solid(StoredSolidState {
+            solid,
+            ghost: None,
+            volume_before_mm3: 0.0,
+            execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
+            warning: None,
+        }))
+    }
+
+    // ---- Contract v3.5 (D18): closed analytic surface primitives (WP-K7) ------------------
+
+    fn sphere_solid(&self, radius: f64, center: [f64; 3], feature_tag: &str) -> Result<u64, String> {
+        if !radius.is_finite() || radius <= 0.0 {
+            return Err(invalid_argument(format!(
+                "sphere_solid: radius must be a finite positive dimension, got {radius}; a \
+                 non-positive radius would build a degenerate or inverted ball"
+            )));
+        }
+        if !center.iter().all(|c| c.is_finite()) {
+            return Err(invalid_argument(format!(
+                "sphere_solid: center must be finite, got {center:?}"
+            )));
+        }
+        let t0 = Instant::now();
+        let solid = make_sphere_brep(radius, center, feature_tag);
+        validate_constructed_solid("sphere", feature_tag, &solid)?;
+        Ok(self.alloc_solid(StoredSolidState {
+            solid,
+            ghost: None,
+            volume_before_mm3: 0.0,
+            execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
+            warning: None,
+        }))
+    }
+
+    fn cone_solid(
+        &self,
+        r1: f64,
+        r2: f64,
+        height: f64,
+        center: [f64; 3],
+        axis: [f64; 3],
+        feature_tag: &str,
+    ) -> Result<u64, String> {
+        if !r1.is_finite() || r1 <= 0.0 {
+            return Err(invalid_argument(format!(
+                "cone_solid: base radius r1 must be a finite positive dimension, got {r1}; a \
+                 cone needs a non-degenerate base circle"
+            )));
+        }
+        if !r2.is_finite() || r2 < 0.0 {
+            return Err(invalid_argument(format!(
+                "cone_solid: top radius r2 must be finite and >= 0 (0 = apex cone), got {r2}"
+            )));
+        }
+        if !height.is_finite() || height <= 0.0 {
+            return Err(invalid_argument(format!(
+                "cone_solid: height must be a finite positive dimension, got {height}"
+            )));
+        }
+        if !center.iter().all(|c| c.is_finite()) {
+            return Err(invalid_argument(format!(
+                "cone_solid: center must be finite, got {center:?}"
+            )));
+        }
+        validate_primitive_axis("cone_solid", axis)?;
+        let t0 = Instant::now();
+        let solid = make_cone_brep(r1, r2, height, center, axis, feature_tag)?;
+        validate_constructed_solid("cone", feature_tag, &solid)?;
+        Ok(self.alloc_solid(StoredSolidState {
+            solid,
+            ghost: None,
+            volume_before_mm3: 0.0,
+            execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
+            warning: None,
+        }))
+    }
+
+    fn torus_solid(
+        &self,
+        major_radius: f64,
+        minor_radius: f64,
+        center: [f64; 3],
+        axis: [f64; 3],
+        feature_tag: &str,
+    ) -> Result<u64, String> {
+        if !major_radius.is_finite() || major_radius <= 0.0 {
+            return Err(invalid_argument(format!(
+                "torus_solid: major radius must be a finite positive dimension, got {major_radius}"
+            )));
+        }
+        if !minor_radius.is_finite() || minor_radius <= 0.0 {
+            return Err(invalid_argument(format!(
+                "torus_solid: minor radius must be a finite positive dimension, got {minor_radius}"
+            )));
+        }
+        if minor_radius >= major_radius {
+            return Err(invalid_argument(format!(
+                "torus_solid: the tube must be thinner than the ring (minor_radius < major_radius); \
+                 got minor_radius={minor_radius}, major_radius={major_radius} — a self-intersecting \
+                 torus is not a valid solid"
+            )));
+        }
+        if !center.iter().all(|c| c.is_finite()) {
+            return Err(invalid_argument(format!(
+                "torus_solid: center must be finite, got {center:?}"
+            )));
+        }
+        validate_primitive_axis("torus_solid", axis)?;
+        let t0 = Instant::now();
+        let solid = make_torus_brep(major_radius, minor_radius, center, axis, feature_tag)?;
+        validate_constructed_solid("torus", feature_tag, &solid)?;
         Ok(self.alloc_solid(StoredSolidState {
             solid,
             ghost: None,
