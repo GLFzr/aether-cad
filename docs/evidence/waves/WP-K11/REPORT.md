@@ -1,7 +1,7 @@
 # WP-K11 报告（N 元布尔 + 性能，M20）—— **M20 结项：partial（部分达成）**
 
 > 工作树 `.worktrees/WP-K11`（分支 `task/WP-K11`），基线 `bca6b0b`；收尾已两次 `git merge master`
-> （`b2cd361` → `b6c7ab8`；`ce63ed1` → `6c7cda2`；审查修复后再合并 Lead 指定的 `aaf2bcf`）。
+> （`b2cd361` → `b6c7ab8`；`ce63ed1` → `6c7cda2`；审查修复后再合并 Lead 指定的 `aaf2bcf` → `adc01d5`）。
 > 所有数字为同一台机器、同一 `debug` 构建、同一模型实测；原始日志在 `target/tmp/wp-k11-*.log`（本机）。
 > 报数规则：§5 同时给出 `fixed` / `resolved` / `not_covered`，并按 Lead 审查意见把 M20 记为 **partial**。
 
@@ -56,7 +56,8 @@
    路径；新模型 `wp_k11_pattern48_linear.aether`（box + `linear_pattern` 12×4 = 48 孔）。
 2. 新增 29 步用例 `C-AUDIT-M20-chain29`（冻结模型 `s16_box29`）。
 3. **新增 disc 族用例 `C-AUDIT-M20-disc32-performance`**（disc + `pattern_circular(count=32)`，阈值 2.0 s，
-   **当前实测 6.62 s = FAIL**）：诚实暴露 disc 族残余缺陷，不让 box 模型自证。
+   **当前实测 6.62 s = FAIL**；独立审查代理在 master `60db96a` 实测 21.52 s，本 WP 已改善 3.3× 但仍未达标）：
+   诚实暴露 disc 族残余缺陷，不让 box 模型自证。
 4. 申请新断言 `response_bytes_lt`（Gate-S v3 无响应体积断言；属 instrument 变更，由 Gate-S WP 实施）。
 5. 全部草案 `build: both`（原用例是 `analytic`；只写 `default` 会静默丢掉 analytic 门禁覆盖）。
 
@@ -64,14 +65,14 @@
 
 | # | 判据 | 实测值（WP-K11 tip） | 命令 | 结论 |
 |---|---|---|---|---|
-| 1 | `forty_eight_holes_under_2s`（warm-up 后计时） | **0.521 s**（基线 b2cd361：80.106 s） | `cargo test -j 1 -p aether-app --test wp_k11_nary_boolean -- --nocapture --test-threads=1` | 通过（box+linear 族） |
-| 2 | `twenty_nine_step_chain_under_2s` | **1.340 s**（基线：14.079 s） | 同上 | 通过 |
-| 3 | `evaluate_response_under_5mb`（默认响应字节） | **495 255 B**（基线：22 062 649 B） | 同上 | 通过 |
+| 1 | `forty_eight_holes_under_2s`（warm-up 后计时） | **0.522 s**（合并 aaf2bcf 后复跑；基线 b2cd361：80.106 s；审查代理独立复跑 0.511 s） | `cargo test -j 1 -p aether-app --test wp_k11_nary_boolean -- --nocapture --test-threads=1` | 通过（box+linear 族） |
+| 2 | `twenty_nine_step_chain_under_2s` | **1.350 s**（合并后复跑；基线：14.079 s；审查代理独立复跑 1.418 s） | 同上 | 通过 |
+| 3 | `evaluate_response_under_5mb`（默认响应字节） | **495 264 B**（合并后复跑；基线：22 062 649 B；审查代理独立复跑 496 164 B） | 同上 | 通过 |
 | 4 | 精度：N 元 vs 逐次 rel ≤ 1e-6 + ghost 通道一致 | **rel = 0.0**；体积/面数/ghost 全一致 | 同上（`nary_boolean_volume_matches_sequential_subtract`） | 通过 |
 | 5 | disc 族性能（M20 原始模型族） | **disc32 = 6.62 s > 2 s**（disc24 = 6.19 s） | `wpk11_disc_probe.py`（HTTP，product build） | **不通过（残余缺陷，已披露）** |
-| 6 | `cargo test -j 1 -p aether-kernel -p aether-app` 全绿；既有测试一个不少 | **见 §3 收尾复跑**（无删除/跳过） | 见 §6 | 通过 |
+| 6 | `cargo test -j 1 -p aether-kernel -p aether-app` 全绿；既有测试一个不少 | **274 passed / 0 failed / 0 ignored（53 个 test binary，合并 master aaf2bcf 后；无删除/跳过）** | 见 §6 | 通过 |
 | 7 | analytic 构建可编译（Lead 阻塞项） | `cargo test -j 1 -p aether-app --no-default-features --no-run` **exit 0** | 见 §6 | 通过 |
-| 8 | `cargo fmt --all -- --check` / `cargo clippy --workspace --all-targets -- -D warnings` | 均 exit 0 | 见 §6 | 通过 |
+| 8 | `cargo fmt --all -- --check` / `cargo clippy -j 1 --workspace --all-targets -- -D warnings` | 均 exit 0（最终合并树上复跑） | 见 §6 | 通过 |
 
 ### 性能对照（同机、同 `debug` 构建、同模型，product HTTP 路径 `POST /api/evaluate`）
 
@@ -81,7 +82,7 @@
 | 50 孔（s16_pattern50，10×5） | 40.800 s / 1.21 MB | **0.562 s** / 2.28 MB | **72.6×** |
 | 29 步链（s16_box29，28 孔） | 13.927 s / 22.19 MB | **1.32 s** / 0.50 MB | **10.5×** |
 | 小模型对照（p01_box，1 孔） | 0.002 s / 0.155 MB | 0.014 s / 0.092 MB | 绝对 +12 ms（§5 风险 4） |
-| **disc32（M20 原始模型族，count=32）** | —（48 孔 disc 已不可表达） | **6.62 s** / 1.78 MB | **未达标（残余缺陷）** |
+| **disc32（M20 原始模型族，count=32）** | 21.52 s（独立审查代理在 master `60db96a` 实测） | **6.62 s** / 1.78 MB | 改善 3.3×，但仍**未达标（残余缺陷）** |
 
 测量口径：先投一个小模型把 evaluator DAG cache 冲掉，再测目标模型的完整冷重建（不是 cache hit）。测试内计时：
 小模型 warm-up 后，在**全新** kernel+evaluator 上冷重建；单次超 2 s 时最多再测 2 次取最好（机器抖动防护）。
@@ -152,7 +153,8 @@
 1. **disc + circular 48 孔不可表达（not_covered）**：WP-S6/S07 把 `pattern_circular` 的 count 上限设为 32，
    审计原始模型 `s16_pattern48_circ(count=48)` 现在只会返回 422 拒绝；48 孔 disc 在 DSL 中**不存在合法表达**。
    替代的 48 孔证明只能用 box+linear（本 WP 的 `C-AUDIT-M20-performance-v2`）。
-2. **disc 族 32 孔仍 6.62 s > 2 s（残余性能缺陷，not_covered）**：disc 是实心圆柱，外壁 `same_sense == true`，
+2. **disc 族 32 孔仍 6.62 s > 2 s（残余性能缺陷，not_covered；master `60db96a` 为 21.52 s，已改善 3.3× 但未达标）**：
+   disc 是实心圆柱，外壁 `same_sense == true`，
    被 direct-trim 前提（只接受“平面 + 同轴内腔圆柱面”）排除，批量切整体回退逐次 BSP，每孔 ~200 ms。
    已加 Gate-S 用例 `C-AUDIT-M20-disc32-performance`（阈值 2.0 s，当前 FAIL）使其诚实暴露；修复方向：把
    “2 平面帽 + 1 个同轴外圆柱、且 tool 完全位于该半径内”的实心盘纳入 direct-trim 前提（未做，避免再碰 CATIA 基线）。
@@ -183,14 +185,14 @@ export RUST_TEST_THREADS=1
 
 # 三条判据 + 精度 + ghost parity（全部绿）
 cargo test -j 1 -p aether-app --test wp_k11_nary_boolean -- --nocapture --test-threads=1
-#   forty_eight_holes_under_2s ............ 0.521 s
-#   twenty_nine_step_chain_under_2s ........ 1.340 s
-#   evaluate_response_under_5mb ............ 495255 bytes (1.363 s), mesh_included=false, 29 snapshots
+#   forty_eight_holes_under_2s ............ 0.522 s
+#   twenty_nine_step_chain_under_2s ........ 1.350 s
+#   evaluate_response_under_5mb ............ 495264 bytes (1.368 s), mesh_included=false, 29 snapshots
 #   nary_boolean_volume_matches_sequential_subtract: 813150.444078 == 813150.444078, 54 == 54 faces,
 #       ghost parity batched=Some(1404) sequential=Some(1404)
 
 # 既有套件（零删除、零跳过）
-cargo test -j 1 -p aether-kernel -p aether-app
+cargo test -j 1 -p aether-kernel -p aether-app                 # 274 passed / 0 failed (53 binaries)
 
 # analytic 构建（Lead 阻塞项）
 cargo test -j 1 -p aether-app --no-default-features --no-run   # exit 0
@@ -200,7 +202,7 @@ cargo fmt --all -- --check                                     # exit 0
 cargo clippy -j 1 --workspace --all-targets -- -D warnings     # exit 0
 
 # 合并基线 master（审查后为 aaf2bcf）
-git merge master
+git merge master    # aaf2bcf -> adc01d5
 ```
 
 > 收尾状态：分支 `task/WP-K11`（最终 tip 见提交），已合并 Lead 指定 master；未提交 master。

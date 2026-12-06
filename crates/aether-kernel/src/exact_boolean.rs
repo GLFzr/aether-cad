@@ -1197,19 +1197,19 @@ pub fn boolean_exact_brep(
 /// from `base` — i.e. a bore through the planar caps of a body whose curved boundary is **coaxial**
 /// with the cut.
 ///
-/// WP-K11 (M20) widened what this predicate admits in two directions, and both need to be named:
+/// WP-K11 (M20) made this predicate **stricter**, and the reason needs to be recorded:
 ///
 /// 1. The trim itself was fixed so that the cylinder side face traverses each shared circle in the
 ///    direction opposite to the plane face that owns it. Before the fix every through/blind bore
 ///    produced a non-manifold B-Rep, so the closed-manifold audit rejected the shortcut and this
-///    predicate's weakness (it only asked "is there some cylinder and some plane") never showed:
+///    predicate's looseness (it only asked "is there some cylinder and some plane") never showed:
 ///    the worst case was a slower BSP fallback that produced the *right* geometry.
-/// 2. With the audit passing, the precondition has to be spelled out, because a cylinder pushed
-///    through **unrelated curved material** (a suspension knuckle's bearing carrier and strut
-///    boss, whose axes are not the bore axis) is not a "hole in planar caps": the analytic trim
-///    only splits the planar faces, so it cannot represent the bore's real boundary there and
-///    silently changes the volume (measured −3.0 % on the CATIA-checked front knuckle). Such
-///    operands must keep the BSP path.
+/// 2. With the audit passing, the shortcut actually runs, so the precondition has to be spelled
+///    out: a cylinder pushed through **unrelated curved material** (a suspension knuckle's bearing
+///    carrier and strut boss, whose axes are not the bore axis) is not a "hole in planar caps".
+///    The analytic trim only splits the planar faces, so it cannot represent the bore's real
+///    boundary there and silently changes the volume (measured −3.0 % on the CATIA-checked front
+///    knuckle). Such operands must keep the BSP path — hence the stricter predicate below.
 ///
 /// Concretely the shortcut is admitted only when
 /// * the tool is cylindrical (every cylindrical face of the tool shares one axis direction — sign

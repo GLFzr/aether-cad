@@ -222,5 +222,37 @@
       "before": "build label \"default\" (dropped analytic-gate coverage) and a reference to a nonexistent 0010-*.json record.",
       "after": "build label \"both\" for every case; companion record reference corrected to case_change_records/WP-K11.json; a disc-family FAIL case was added."
     }
+  },
+  "disc_family_residual": {
+    "model": "docs/evidence/waves/WP-K11/models/wp_k11_disc32_circular.aether (disc + pattern_circular count=32)",
+    "why_this_is_the_original_family": "the audited M20 model was a disc + pattern_circular; WP-S6/S07 caps the circular count at 32, so 32 is the largest expressible disc pattern (its volume equals the frozen A-S16d oracle 305111.4785166407, the historical clamp of the 48-hole model).",
+    "baseline_master_seconds": 21.52,
+    "baseline_measured_by": "independent review agent rev-k11 on master 60db96a (product build)",
+    "wp_k11_tip_seconds": 6.62,
+    "threshold_seconds": 2.0,
+    "verdict": "still FAIL (residual performance defect)",
+    "cause": "a solid disc outer wall has same_sense == true, which the direct cylinder-trim precondition rejects, so every hole of the pattern falls back to the per-hole BSP path (~200 ms each); the N-ary exact batch only covers planar-capped drilled bodies.",
+    "gate_case": "C-AUDIT-M20-disc32-performance (draft, expected FAIL until fixed)"
+  },
+  "independent_review": {
+    "reviewer": "rev-k11 (independent, no project history), report in docs/evidence/waves/WP-K11/REVIEW.md",
+    "verdict": "conditional trust: 1 blocking item (analytic-build compile), 1 scope decision (M20 disc family), 4 non-blocking items",
+    "reviewer_reruns": {
+      "forty_eight_holes_under_2s": 0.511,
+      "twenty_nine_step_chain_under_2s": 1.418,
+      "evaluate_response_under_5mb_bytes": 496164,
+      "nary_boolean_volume_matches_sequential_subtract": "rel 0.0",
+      "kernel_app_suite": "251 passed / 0 failed / 0 ignored, 49 binaries",
+      "fmt": "exit 0",
+      "analytic_gate": "FAILED before the fix (E0432), fixed in review round 1",
+      "disc32_master_baseline": 21.52
+    },
+    "fixes_in_review_round_1": [
+      "C0 (blocking): #![cfg(feature = \"occt\")] on the acceptance test target; analytic --no-run exits 0",
+      "C2: ghost_tool_mesh parity restored in the batched pattern (test asserts 1404 == 1404)",
+      "C3: Gate-S drafts use build \"both\"; record reference corrected; disc FAIL case added",
+      "C4: REPORT attribution corrected (A necessary but not sufficient, A-reverted 7.83 s); 29-step fixture now reproduces frozen s16_box29 exactly",
+      "C5: exact_boolean precondition comment corrected from \"widened\" to \"stricter\"; REPORT tip/clippy claims re-verified in the final run"
+    ]
   }
 }
