@@ -155,11 +155,14 @@ F07 原始保护条（默认构建决策记录）仍为编译期红→绿（同�
   `gold_04`/WP-S9 接受既有诚实拒绝形态）。第三轮曾误杀的两条 `rewriter` 单测由红转绿。全部变更
   记录在 case_change_record + ledger。
 - **合并**：本分支已多次 `git merge master`（`fe48a35`、`e306129`、`20354e0`、`e627859`(92d26d4)）；
-  终版提交前再 `git merge master`（`79b76c8`）：冲突 2 个文件——`evaluator.rs` 的组合点（导入并集；
-  cache-miss 同时保留 WP-S4 的 `step_reports` 不变量收集与 master WP-K4/K5 的 D-023
-  `feature_warning` 通道；fillet 分支同时写 warning 与跑不变量）与 `ledger.jsonl`（双方追加行都保留，
-  重新校验 JSONL）；合并后另修一处编译期：WP-S4 的 mcp 合成快照补 `representation_honesty: None`
-  （master 新增冻结字段）。合并后全部门禁复跑绿（§2 行 10-12，`raw/round4_merge.txt`）。
+  终版提交前再 `git merge master` 两次：第一次把 master 的 WP-K4/K5（D-023 降级通道 / 产品默认
+  occt）/WP-I1 合入（合并时 master 为 `df80327`），冲突 2 个文件——`evaluator.rs` 的组合点（导入
+  并集；cache-miss 同时保留 WP-S4 的 `step_reports` 不变量收集与 master 的 D-023
+  `feature_warning` 通道；fillet 分支同时写 warning 与跑不变量）与 `ledger.jsonl`（双方追加行都
+  保留，重新校验 JSONL）；合并后另修一处编译期：WP-S4 的 mcp 合成快照补
+  `representation_honesty: None`（master 新增冻结字段）。第二次合并 master **`3e489d2`**（WP-I3
+  装配求解器/DOF/机构）为 **clean auto-merge（0 冲突）**。最终 merge commit 的 parents 为 `01de22d`(WP-S4) + `3e489d2`(master)，合并后全部
+  门禁复跑绿（§2 行 10-12，`raw/round4_merge.txt`）。
 - **Gate-S（推理，未修改 Gate-S）**：`C-SILENT-fillet_too_big`（must_fail，R20）错误文本变为硬接触门
   → 仍 PASS(required_rejection)；`C-AUDIT-S12-health-r40` 求值阶段即被拒 → LIE→REFUSED；
   `C-AUDIT-A03-chamfer-upper-bound` 仍 REFUSED（理由改为 A03 方向）；正例

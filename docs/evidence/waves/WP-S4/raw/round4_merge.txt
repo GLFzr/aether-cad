@@ -25,3 +25,13 @@
 #    (post-merge feature unification now compiles aether-lang's occt-gated tests under
 #    --workspace/all-targets; added #[allow(non_snake_case)] to
 #    concave_fillet_on_L_shape_occt_ok to keep the clippy gate green - name kept for the test ledger)
+
+# Second merge (final): master 3e489d2 (WP-I3 assembly solver / DOF / mechanisms).
+#   git merge master --no-edit -> clean auto-merge (no conflicts, exit 0);
+#   final merge commit parents = 01de22d (WP-S4) + 3e489d2 (master).
+# Post-merge gates on the final merged tree:
+#   * cargo test -j 1 -p aether-lang -p aether-kernel -p aether-mcp: 43 result lines ok, 0 FAILED
+#   * cargo test -j 1 -p aether-lang --features occt --test wp_s4_invariants -- --test-threads=1:
+#     12 passed
+#   * cargo test -j 1 -p aether-app --test golden_cad_benchmarks: 11 passed
+#   * cargo fmt --all -- --check rc=0; cargo clippy -j 1 --workspace --all-targets -- -D warnings rc=0

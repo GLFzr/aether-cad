@@ -1,4 +1,4 @@
-# WP-S4 round 4 - OCCT-gated invariants (final)
+# WP-S4 final gates - OCCT-gated invariants on the merged tree
 # cargo test -j 1 -p aether-lang --features occt --test wp_s4_invariants -- --test-threads=1
 running 12 tests
 test R40_fillet_is_error_not_silent_shrink ... ok
@@ -13,4 +13,4 @@ test legit_vertical_edge_fillet_not_rejected ... ok
 test overlapping_fillet_request_is_hard_error ... ok
 test slanted_face_fillet_not_rejected ... ok
 test structural_bbox_evidence_refuses_cut_through_fillet ... ok
-test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s

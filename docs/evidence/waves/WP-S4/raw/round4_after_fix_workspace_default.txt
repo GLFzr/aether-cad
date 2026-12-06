@@ -1,11 +1,11 @@
-# WP-S4 round 4 - default 3-package gate AFTER the final fix (post-merge tree: task/WP-S4 + master 79b76c8)
+# WP-S4 final gates - default 3-package gate on the merged tree (task/WP-S4 + master 3e489d2 / WP-I3)
 # cargo test -j 1 -p aether-lang -p aether-kernel -p aether-mcp
-# 43 "test result: ok" lines, 0 FAILED, exit 0.
+# 43 "test result: ok" lines, 0 FAILED.
 test rewriter::tests::test_parse_and_eval_aerospace_servo_valve ... ok
 test rewriter::tests::test_incremental_dag_cache_hit_ratio ... ok
-test degraded_success_skips_magnitude_bound_but_keeps_sign ... ok
 test structural_bbox_evidence_refuses_cut_through_fillet ... ok
 test legit_vertical_edge_fillet_not_rejected ... ok
+test degraded_success_skips_magnitude_bound_but_keeps_sign ... ok
 test chained_fillet_different_radii_ok ... ok
 test invariant_does_not_kill_concave_fillet ... ok
 test chamfer_volume_change_sign_is_correct ... ok
