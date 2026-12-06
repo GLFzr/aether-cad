@@ -126,6 +126,10 @@ pub struct DxfImportReport {
     /// Number of `ENTITIES`-section records that carried a coordinate in Z outside the drawing
     /// plane. Non-zero means the profile was projected onto `Z = 0` (reported, not hidden).
     pub out_of_plane_entity_count: usize,
+    /// Segments that encoded a curve an earlier segment already encoded (see
+    /// [`crate::profile2d::ChainOutcome::duplicate_segments`]). `AETHER-CAD`'s own HLR TOP-view
+    /// export duplicates every outline edge, so a non-zero value here is normal for that channel.
+    pub duplicate_segment_count: usize,
 }
 
 impl DxfImportReport {
@@ -268,6 +272,7 @@ pub fn import_dxf_profile_with_options(
         }
     }
     let chained = chain_segments(&segments, options.endpoint_tolerance_mm);
+    let duplicate_segment_count = chained.duplicate_segments;
     if chained.loops.is_empty() {
         let gaps: Vec<String> = chained
             .open_chains
@@ -337,6 +342,7 @@ pub fn import_dxf_profile_with_options(
         entities,
         profile,
         out_of_plane_entity_count,
+        duplicate_segment_count,
     })
 }
 

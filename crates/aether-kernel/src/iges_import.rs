@@ -285,6 +285,9 @@ pub struct IgesCurveImport {
     pub open_curve_gap_max_mm: f64,
     /// Set when the `T` record contradicts the records actually present.
     pub declaration_mismatch: Option<String>,
+    /// Curves that encoded geometry an earlier curve already encoded (see
+    /// [`crate::profile2d::ChainOutcome::duplicate_segments`]); `0` when no planar profile was built.
+    pub duplicate_segment_count: usize,
 }
 
 impl IgesCurveImport {
@@ -594,17 +597,18 @@ pub fn import_iges_curves(text: &str) -> Result<IgesCurveImport, String> {
                 start,
                 end,
                 normal,
-                ..
+                sweep_rad,
             } => {
                 include_point(&mut bbox_min, &mut bbox_max, start);
                 include_point(&mut bbox_min, &mut bbox_max, end);
-                // Conservative-but-exact-for-a-circle bound: the arc lies on the sphere around the
-                // centre, so its box is inside `centre ± radius` on every axis.
+                // Exact box of the arc, not of its whole circle: a planar arc has a **constant**
+                // coordinate along its plane normal, and on the other axes the extremes are the
+                // sinusoid's turning points when the sweep passes them.
+                let (arc_min, arc_max) = arc_bbox(center, radius, start, normal, sweep_rad);
                 for axis in 0..3 {
-                    bbox_min[axis] = bbox_min[axis].min(center[axis] - radius);
-                    bbox_max[axis] = bbox_max[axis].max(center[axis] + radius);
+                    bbox_min[axis] = bbox_min[axis].min(arc_min[axis]);
+                    bbox_max[axis] = bbox_max[axis].max(arc_max[axis]);
                 }
-                let _ = normal;
             }
             IgesCurveGeometry::RationalBsplineCurve {
                 first_control_point,
@@ -639,9 +643,11 @@ pub fn import_iges_curves(text: &str) -> Result<IgesCurveImport, String> {
             }
         }
     }
+    let mut duplicate_segment_count = 0usize;
     let (planar_profile, planar_profile_unavailable_reason, open_curve_chain_count, open_curve_gap_max_mm) =
         if planar_segments.len() == curves.len() {
             let chained = chain_segments(&planar_segments, DEFAULT_ENDPOINT_TOLERANCE_MM);
+            duplicate_segment_count = chained.duplicate_segments;
             let open_gap = chained
                 .open_chains
                 .iter()
@@ -720,6 +726,7 @@ pub fn import_iges_curves(text: &str) -> Result<IgesCurveImport, String> {
         open_curve_chain_count,
         open_curve_gap_max_mm,
         declaration_mismatch,
+        duplicate_segment_count,
     })
 }
 
@@ -1185,6 +1192,78 @@ fn parse_parameter(fields: &[String], index: usize, pointer: usize, what: &str) 
             fields[index].trim()
         )
     })
+}
+
+/// Exact axis-aligned bounding box of a circular arc in world space.
+///
+/// With `u` the unit direction from the centre to the arc's start point and `v = normal × u`, the arc
+/// is `p(θ) = centre + r (cos θ · u + sin θ · v)` for `θ ∈ [0, sweep]`. Per axis that is
+/// `a + r (A cos θ + B sin θ)`, whose extremes are the endpoints plus the turning points
+/// `θ* = atan2(B, A)` and `θ* + π` whenever they fall inside the sweep. Reporting `centre ± radius`
+/// on every axis instead would put a flat drawing's Z range at `±radius`, which is not geometry the
+/// file contains.
+fn arc_bbox(
+    center: [f64; 3],
+    radius: f64,
+    start: [f64; 3],
+    normal: [f64; 3],
+    sweep_rad: f64,
+) -> ([f64; 3], [f64; 3]) {
+    let mut min = [f64::INFINITY; 3];
+    let mut max = [f64::NEG_INFINITY; 3];
+    let mut include = |point: [f64; 3]| {
+        for axis in 0..3 {
+            min[axis] = min[axis].min(point[axis]);
+            max[axis] = max[axis].max(point[axis]);
+        }
+    };
+    let to_start = [start[0] - center[0], start[1] - center[1], start[2] - center[2]];
+    let length = (to_start[0].powi(2) + to_start[1].powi(2) + to_start[2].powi(2)).sqrt();
+    if length == 0.0 || !length.is_finite() {
+        include(center);
+        return (min, max);
+    }
+    let u = [to_start[0] / length, to_start[1] / length, to_start[2] / length];
+    // v = normal x u, so that u x v = normal (the arc sweeps counter clockwise about `normal`).
+    let v = [
+        normal[1] * u[2] - normal[2] * u[1],
+        normal[2] * u[0] - normal[0] * u[2],
+        normal[0] * u[1] - normal[1] * u[0],
+    ];
+    include(start);
+    let end_angle = sweep_rad;
+    let end = [
+        center[0] + radius * (end_angle.cos() * u[0] + end_angle.sin() * v[0]),
+        center[1] + radius * (end_angle.cos() * u[1] + end_angle.sin() * v[1]),
+        center[2] + radius * (end_angle.cos() * u[2] + end_angle.sin() * v[2]),
+    ];
+    include(end);
+    let sweep_magnitude = sweep_rad.abs();
+    for axis in 0..3 {
+        let (a, b) = (u[axis], v[axis]);
+        if a.hypot(b) < 1e-12 {
+            // The axis is perpendicular to the arc's plane: this coordinate is constant.
+            continue;
+        }
+        let turning = b.atan2(a);
+        for candidate in [turning, turning + std::f64::consts::PI] {
+            // `sweep_rad` may be signed; normalise the candidate into the swept interval.
+            let offset = if sweep_rad >= 0.0 {
+                candidate.rem_euclid(std::f64::consts::TAU)
+            } else {
+                (-candidate).rem_euclid(std::f64::consts::TAU)
+            };
+            if offset <= sweep_magnitude + 1e-12 {
+                let angle = if sweep_rad >= 0.0 { offset } else { -offset };
+                include([
+                    center[0] + radius * (angle.cos() * u[0] + angle.sin() * v[0]),
+                    center[1] + radius * (angle.cos() * u[1] + angle.sin() * v[1]),
+                    center[2] + radius * (angle.cos() * u[2] + angle.sin() * v[2]),
+                ]);
+            }
+        }
+    }
+    (min, max)
 }
 
 fn include_point(min: &mut [f64; 3], max: &mut [f64; 3], point: [f64; 3]) {

@@ -364,6 +364,14 @@ pub struct ChainOutcome {
     /// two; a third end means the soup is ambiguous (a T junction) and the greedy walk below was
     /// not able to prove a unique loop for it.
     pub ambiguous_junctions: usize,
+    /// Number of segments dropped because they encode a curve an earlier segment already encodes.
+    ///
+    /// Drawings carry duplicates routinely — `AETHER-CAD`'s own HLR TOP-view export of a box writes
+    /// each outline edge twice, once for the top face and once for the bottom face — and two
+    /// identical curves are the *same* geometry, so counting them twice would turn an unambiguous
+    /// rectangle into a four-way junction. The count is reported so the caller can see that the
+    /// source file had duplicates rather than that the reader invented an edge.
+    pub duplicate_segments: usize,
 }
 
 impl ChainOutcome {
@@ -402,6 +410,9 @@ impl ChainOutcome {
 /// count *and* each loop's area.
 pub fn chain_segments(segments: &[ProfileSegment], endpoint_tolerance_mm: f64) -> ChainOutcome {
     let mut outcome = ChainOutcome::default();
+    let (segments, duplicate_segments) = deduplicate_segments(segments, endpoint_tolerance_mm);
+    outcome.duplicate_segments = duplicate_segments;
+    let segments = segments.as_slice();
     let mut used = vec![false; segments.len()];
     outcome.ambiguous_junctions = count_ambiguous_junctions(segments, endpoint_tolerance_mm);
 
@@ -844,6 +855,70 @@ fn max_angle_step(radius: f64, chord_tolerance_mm: f64) -> f64 {
     2.0 * cosine.acos()
 }
 
+/// Drop segments that encode a curve an earlier segment already encodes, keeping input order.
+///
+/// Two segments coincide when a point-wise traversal of one is a traversal of the other within
+/// `tolerance_mm` — for lines that means the same endpoints in either order, for arcs the same
+/// circle and the same angular extent in either direction. Coincident curves are the *same*
+/// geometry, so keeping both would make a plain rectangle look like a four-way junction; the exact
+/// fit tolerance is the endpoint-join tolerance the caller already chose.
+fn deduplicate_segments(segments: &[ProfileSegment], tolerance_mm: f64) -> (Vec<ProfileSegment>, usize) {
+    let mut kept: Vec<ProfileSegment> = Vec::with_capacity(segments.len());
+    let mut duplicates = 0usize;
+    for segment in segments {
+        if kept.iter().any(|existing| segments_coincide(*existing, *segment, tolerance_mm)) {
+            duplicates += 1;
+            continue;
+        }
+        kept.push(*segment);
+    }
+    (kept, duplicates)
+}
+
+/// True when the two segments are the same curve (possibly traversed in opposite directions).
+fn segments_coincide(a: ProfileSegment, b: ProfileSegment, tolerance_mm: f64) -> bool {
+    match (a, b) {
+        (
+            ProfileSegment::Line { start: a_start, end: a_end },
+            ProfileSegment::Line { start: b_start, end: b_end },
+        ) => {
+            (distance(a_start, b_start) <= tolerance_mm && distance(a_end, b_end) <= tolerance_mm)
+                || (distance(a_start, b_end) <= tolerance_mm && distance(a_end, b_start) <= tolerance_mm)
+        }
+        (
+            ProfileSegment::Arc {
+                center: a_center,
+                radius: a_radius,
+                start_angle: a_start,
+                sweep: a_sweep,
+            },
+            ProfileSegment::Arc {
+                center: b_center,
+                radius: b_radius,
+                start_angle: b_start,
+                sweep: b_sweep,
+            },
+        ) => {
+            if distance(a_center, b_center) > tolerance_mm
+                || (a_radius - b_radius).abs() > tolerance_mm
+                || (a_sweep - b_sweep).abs() > 1e-9
+            {
+                return false;
+            }
+            // Same start angle, or the same arc traversed the other way (`reversed` moves the start
+            // to the far end); a full circle has no distinguishing start, so any start matches.
+            let full_turn = (a_sweep.abs() - TAU).abs() <= 1e-9;
+            let angular_tolerance = (tolerance_mm / a_radius.max(1e-12)).max(1e-12);
+            if full_turn {
+                return true;
+            }
+            let forward = (a_start - b_start).rem_euclid(TAU);
+            forward <= angular_tolerance || TAU - forward <= angular_tolerance
+        }
+        _ => false,
+    }
+}
+
 /// Count vertices where more than two segment ends meet (a T junction).
 fn count_ambiguous_junctions(segments: &[ProfileSegment], endpoint_tolerance_mm: f64) -> usize {
     let mut ends: Vec<[f64; 2]> = Vec::with_capacity(segments.len() * 2);
@@ -1050,6 +1125,31 @@ mod tests {
             let sagitta = 10.0 - midpoint[0].hypot(midpoint[1]);
             assert!(sagitta <= 1e-4 + 1e-12, "sagitta {sagitta} exceeds the requested tolerance");
         }
+    }
+
+    #[test]
+    fn duplicated_edges_are_counted_once_and_still_form_the_rectangle() {
+        // `AETHER-CAD`'s own TOP-view HLR export writes each outline edge twice (top and bottom
+        // face of the box project onto the same line); that is one rectangle, not a 4-way junction.
+        let mut segments = rectangle(100.0, 80.0);
+        segments.extend(rectangle(100.0, 80.0));
+        let chained = chain_segments(&segments, DEFAULT_ENDPOINT_TOLERANCE_MM);
+        assert_eq!(chained.duplicate_segments, 4);
+        assert_eq!(chained.ambiguous_junctions, 0, "duplicates are not a junction");
+        assert_eq!(chained.loops.len(), 1);
+        let composite = assemble_composite(&chained.loops, DEFAULT_CHORD_TOLERANCE_MM);
+        assert_eq!(composite.net_area_mm2, 8000.0);
+    }
+
+    #[test]
+    fn a_reversed_duplicate_is_still_a_duplicate() {
+        let mut segments = rectangle(100.0, 80.0);
+        // The same four edges written in the opposite direction (the bottom face of the box is
+        // wound the other way relative to the projection).
+        segments.extend(rectangle(100.0, 80.0).iter().map(ProfileSegment::reversed));
+        let chained = chain_segments(&segments, DEFAULT_ENDPOINT_TOLERANCE_MM);
+        assert_eq!(chained.duplicate_segments, 4);
+        assert_eq!(chained.loops.len(), 1);
     }
 
     #[test]
