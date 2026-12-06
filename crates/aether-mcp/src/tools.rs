@@ -370,7 +370,7 @@ pub fn list_mcp_tools() -> Vec<McpToolSpec> {
         },
         McpToolSpec {
             name: "aether_import_step",
-            description: "Import an ISO 10303-21 (STEP) file from a server-side path or inline bytes into the workspace as a real OCCT B-Rep solid. Returns the handle plus volume, bounding box, face/edge topology, and the D17 representation honesty fields (representation / degraded / degraded_reason / accuracy / schema) verified against the payload's own FILE_SCHEMA. An unreadable, empty or multi-solid payload is an explicit error, never an empty part.",
+            description: "Import an ISO 10303-21 (STEP) file from a server-side path or inline bytes into the workspace as a real OCCT B-Rep solid. Returns the handle plus volume, bounding box, face/edge topology, and the D17 representation honesty fields (representation / degraded / degraded_reason / accuracy / schema) verified against the payload's own FILE_SCHEMA. An unreadable, empty or multi-solid payload is an explicit error, never an empty part. Requires an OCCT-enabled build (the product default): a non-OCCT build answers an explicit unsupported refusal because its analytic STEP parser is not an import authority for third-party files.",
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -1232,6 +1232,10 @@ fn imported_step_honesty(
 /// straight in, so a caller never has to base64-encode a file it already has).
 ///
 /// Failure policy:
+/// * a **non-OCCT build** (the OCCT backend is not compiled in) is an explicit
+///   [`tool_unsupported`] refusal: the analytic parser is not an import authority for third-party
+///   STEP files (it silently returns wrong bodies — measured -0.083 % / +19.8 % volume on the NIST
+///   samples), and this tool must never report that as a successful import (review C1);
 /// * an **argument** problem is [`tool_unsupported`] (`Ok` with `supported: false`), see
 ///   [`resolve_step_import_payload`];
 /// * an **unreadable payload** (empty bytes, no `FILE_SCHEMA`, OCCT parse failure, no solid,
@@ -1249,127 +1253,148 @@ pub fn import_step_bytes(
     origin: &str,
     activate: bool,
 ) -> Result<Value, String> {
-    if bytes.is_empty() {
-        return Err("the STEP payload is empty (0 bytes); refusing to import nothing".to_string());
+    // Review C1 (WP-D5): a build without the OCCT backend must **refuse** the import instead of
+    // running the analytic parser. The analytic parser is not an import authority for third-party
+    // STEP: on the NIST samples committed under `docs/evidence/waves/WP-D5/nist_samples` it
+    // silently returns a wrong body (measured volume errors -0.083 % on `nist_ctc_01` and +19.8 %
+    // on `nist_ctc_04`) and the pre-review tool reported that as `supported:true/degraded:false` —
+    // exactly the LIE this WP exists to remove. The product default build is OCCT
+    // (`aether-app` default = ["occt"]); a non-OCCT build answers an explicit unsupported refusal
+    // (review fix option (a)). The alternative — route to OCCT — is impossible here because the
+    // OCCT backend is not compiled in.
+    #[cfg(not(feature = "occt"))]
+    {
+        let _ = (state, bytes, origin, activate, tool);
+        Ok(tool_unsupported(
+            tool,
+            "third-party STEP import requires the OCCT build: this build has no OCCT backend, and the analytic \
+             STEP parser is not an import authority for third-party files (measured on the NIST samples it \
+             silently rebuilds a wrong body — -0.083 % and +19.8 % volume — without any degradation marker)",
+            "run the product with its default features (aether-app default = [\"occt\"] / `--features occt`), or \
+             import via a channel that provides the OCCT reader",
+        ))
     }
-    // D17 rule 5: a file-backed result must report the schema the file really declares. A missing
-    // FILE_SCHEMA is refused instead of guessing one.
-    let schema = step_file_schema(bytes).map_err(|error| {
-        format!(
-            "the STEP payload carries no readable FILE_SCHEMA declaration ({error}); a file-backed import \
+    #[cfg(feature = "occt")]
+    {
+        if bytes.is_empty() {
+            return Err("the STEP payload is empty (0 bytes); refusing to import nothing".to_string());
+        }
+        // D17 rule 5: a file-backed result must report the schema the file really declares. A missing
+        // FILE_SCHEMA is refused instead of guessing one.
+        let schema = step_file_schema(bytes).map_err(|error| {
+            format!(
+                "the STEP payload carries no readable FILE_SCHEMA declaration ({error}); a file-backed import \
              result must report the schema the file really declares and a guessed schema is not allowed \
              (contract D17 rule 5)"
-        )
-    })?;
+            )
+        })?;
 
-    // WP-D5: the authoritative reader. The generic `AutoKernel::read_step` keeps the contract
-    // D16 #20 analytic-first policy for in-process bridges, but the analytic parser silently
-    // rebuilds an approximating body for third-party STEP (measured volume errors +0.083 % and
-    // +19.8 % on the NIST samples) and panics on some valid AP242 files; an import entry must land
-    // in the real B-Rep, so it asks OCCT directly (see `AutoKernel::read_step_occt`).
-    #[cfg(feature = "occt")]
-    let imported = state.kernel.read_step_occt(bytes);
-    #[cfg(not(feature = "occt"))]
-    let imported = state.kernel.read_step(bytes);
-    let handle = imported.map_err(|error| format!("the STEP payload could not be imported: {error}"))?;
+        // WP-D5: the authoritative reader. The generic `AutoKernel::read_step` keeps the contract
+        // D16 #20 analytic-first policy for in-process bridges, but the analytic parser silently
+        // rebuilds an approximating body for third-party STEP (measured volume errors +0.083 % and
+        // +19.8 % on the NIST samples) and panics on some valid AP242 files; an import entry must land
+        // in the real B-Rep, so it asks OCCT directly (see `AutoKernel::read_step_occt`).
+        let imported = state.kernel.read_step_occt(bytes);
+        let handle = imported.map_err(|error| format!("the STEP payload could not be imported: {error}"))?;
 
-    let metrics = state.kernel.solid_metrics(handle).map_err(|error| {
-        format!(
+        let metrics = state.kernel.solid_metrics(handle).map_err(|error| {
+            format!(
             "the imported solid (handle {handle}) cannot be measured: {error}; refusing to report an unmeasured import"
         )
-    })?;
-    let face_count = state
-        .kernel
-        .face_metadata(handle)
-        .map_err(|error| {
-            format!(
-                "the imported solid (handle {handle}) cannot report its faces: {error}; refusing to report a \
+        })?;
+        let face_count = state
+            .kernel
+            .face_metadata(handle)
+            .map_err(|error| {
+                format!(
+                    "the imported solid (handle {handle}) cannot report its faces: {error}; refusing to report a \
              topology it could not read"
-            )
-        })?
-        .len();
-    // The edge channel of an imported third-party solid can be unavailable on one edge whose
-    // convex/concave sign the two-sided probe cannot decide. That is a measured limitation of the
-    // metadata channel, not an unsuccessful import: report the count as null plus the reason
-    // instead of a fabricated 0 (a zero would read as "a body with no edges").
-    let (edge_count, edge_count_unavailable_reason) = match state.kernel.edge_metadata(handle) {
-        Ok(edges) => (Some(edges.len()), None),
-        Err(error) => (
-            None,
-            Some(format!(
-                "the imported solid's edge metadata channel is unavailable: {error}"
-            )),
-        ),
-    };
+                )
+            })?
+            .len();
+        // The edge channel of an imported third-party solid can be unavailable on one edge whose
+        // convex/concave sign the two-sided probe cannot decide. That is a measured limitation of the
+        // metadata channel, not an unsuccessful import: report the count as null plus the reason
+        // instead of a fabricated 0 (a zero would read as "a body with no edges").
+        let (edge_count, edge_count_unavailable_reason) = match state.kernel.edge_metadata(handle) {
+            Ok(edges) => (Some(edges.len()), None),
+            Err(error) => (
+                None,
+                Some(format!(
+                    "the imported solid's edge metadata channel is unavailable: {error}"
+                )),
+            ),
+        };
 
-    let honesty = imported_step_honesty(bytes, &schema, face_count)?;
+        let honesty = imported_step_honesty(bytes, &schema, face_count)?;
 
-    let activated = if activate {
-        // The imported body replaces the active workspace geometry: a constructive snapshot list
-        // that still describes a previous program would let repo tools mix the old program with
-        // this body. Clearing it is the honest state (the response says so).
-        state.source_code.clear();
-        state.snapshots.clear();
-        state.snapshot_roles.clear();
-        state.snapshot_fillet_requests.clear();
-        state.active_step_index = 0;
-        state.last_final_handle = Some(handle);
-        true
-    } else {
-        false
-    };
+        let activated = if activate {
+            // The imported body replaces the active workspace geometry: a constructive snapshot list
+            // that still describes a previous program would let repo tools mix the old program with
+            // this body. Clearing it is the honest state (the response says so).
+            state.source_code.clear();
+            state.snapshots.clear();
+            state.snapshot_roles.clear();
+            state.snapshot_fillet_requests.clear();
+            state.active_step_index = 0;
+            state.last_final_handle = Some(handle);
+            true
+        } else {
+            false
+        };
 
-    let edge_summary = match edge_count {
-        Some(count) => format!("{count} edges"),
-        None => "edges unavailable".to_string(),
-    };
-    let text = format!(
-        "imported {} bytes from {origin}: handle {handle}, volume {:.6} mm^3, bbox [{:.6}, {:.6}, {:.6}]..[{:.6}, \
+        let edge_summary = match edge_count {
+            Some(count) => format!("{count} edges"),
+            None => "edges unavailable".to_string(),
+        };
+        let text = format!(
+            "imported {} bytes from {origin}: handle {handle}, volume {:.6} mm^3, bbox [{:.6}, {:.6}, {:.6}]..[{:.6}, \
          {:.6}, {:.6}] mm, {face_count} faces, {edge_summary}; representation {:?} (degraded: {}), accuracy {:?}, \
          schema {}; activated: {activated}",
-        bytes.len(),
-        metrics.volume_mm3,
-        metrics.bbox_min_mm[0],
-        metrics.bbox_min_mm[1],
-        metrics.bbox_min_mm[2],
-        metrics.bbox_max_mm[0],
-        metrics.bbox_max_mm[1],
-        metrics.bbox_max_mm[2],
-        honesty.representation,
-        honesty.degraded,
-        honesty.accuracy.kind,
-        schema.as_str(),
-    );
+            bytes.len(),
+            metrics.volume_mm3,
+            metrics.bbox_min_mm[0],
+            metrics.bbox_min_mm[1],
+            metrics.bbox_min_mm[2],
+            metrics.bbox_max_mm[0],
+            metrics.bbox_max_mm[1],
+            metrics.bbox_max_mm[2],
+            honesty.representation,
+            honesty.degraded,
+            honesty.accuracy.kind,
+            schema.as_str(),
+        );
 
-    Ok(tool_ok(
-        tool,
-        SOURCE_KERNEL,
-        json!({
-            "handle": handle,
-            "payload_origin": origin,
-            "payload_bytes": bytes.len(),
-            // D17: the five mandatory representation-honesty fields, flat (contract field names).
-            "representation": honesty.representation,
-            "degraded": honesty.degraded,
-            "degraded_reason": honesty.degraded_reason,
-            "accuracy": honesty.accuracy,
-            "schema": schema.as_str(),
-            "schema_declaration": declared_file_schema_text(bytes),
-            // Geometry and topology of the imported body, measured on the handle itself.
-            "volume_mm3": metrics.volume_mm3,
-            "surface_area_mm2": metrics.surface_area_mm2,
-            "centroid_mm": metrics.centroid_mm,
-            "bbox_min_mm": metrics.bbox_min_mm,
-            "bbox_max_mm": metrics.bbox_max_mm,
-            "is_watertight": metrics.is_watertight,
-            "face_count": face_count,
-            "edge_count": edge_count,
-            "edge_count_unavailable_reason": edge_count_unavailable_reason,
-            "activated": activated,
-            "units": { "length": "mm", "volume": "mm^3", "area": "mm^2" },
-        }),
-        Some(text),
-    ))
+        Ok(tool_ok(
+            tool,
+            SOURCE_KERNEL,
+            json!({
+                "handle": handle,
+                "payload_origin": origin,
+                "payload_bytes": bytes.len(),
+                // D17: the five mandatory representation-honesty fields, flat (contract field names).
+                "representation": honesty.representation,
+                "degraded": honesty.degraded,
+                "degraded_reason": honesty.degraded_reason,
+                "accuracy": honesty.accuracy,
+                "schema": schema.as_str(),
+                "schema_declaration": declared_file_schema_text(bytes),
+                // Geometry and topology of the imported body, measured on the handle itself.
+                "volume_mm3": metrics.volume_mm3,
+                "surface_area_mm2": metrics.surface_area_mm2,
+                "centroid_mm": metrics.centroid_mm,
+                "bbox_min_mm": metrics.bbox_min_mm,
+                "bbox_max_mm": metrics.bbox_max_mm,
+                "is_watertight": metrics.is_watertight,
+                "face_count": face_count,
+                "edge_count": edge_count,
+                "edge_count_unavailable_reason": edge_count_unavailable_reason,
+                "activated": activated,
+                "units": { "length": "mm", "volume": "mm^3", "area": "mm^2" },
+            }),
+            Some(text),
+        ))
+    }
 }
 
 /// The raw `FILE_SCHEMA` declaration of the payload, for evidence (the classified short name is in

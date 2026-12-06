@@ -15,7 +15,11 @@
 //! * a malformed argument set is an explicit `supported: false` refusal with a reason and a hint,
 //!   and exactly one payload form (`path` / `step_base64` / `step_text`) must be supplied;
 //! * a successful import becomes the workspace's active body (and clears a previous program's
-//!   constructive snapshots, so no tool can mix the two).
+//!   constructive snapshots, so no tool can mix the two);
+//! * **a non-OCCT build refuses the import with `supported: false`** instead of silently returning
+//!   the analytic parser's wrong body for third-party STEP (review C1; proven red by
+//!   [`non_occt_import_refuses_or_routes_to_occt`], which also measures the analytic parser's
+//!   wrong volume directly). The success-path tests are therefore `#[cfg(feature = "occt")]`.
 
 use std::path::Path;
 
@@ -41,6 +45,7 @@ fn call_import(state: &mut McpWorkspaceState, args: &Value) -> Result<Value, Str
 
 /// Success path: handle + measured geometry + topology + D17 five fields, all from one call.
 #[test]
+#[cfg(feature = "occt")]
 fn mcp_import_step_reports_handle_metrics_and_d17_fields() {
     let mut export_state = McpWorkspaceState::default();
     let (_, step, source_volume) = own_step_export(&mut export_state, 100.0, 80.0, 50.0);
@@ -105,6 +110,7 @@ fn mcp_import_step_reports_handle_metrics_and_d17_fields() {
 
 /// Unreadable payloads are errors with a reason — never a fabricated success or empty part.
 #[test]
+#[cfg(feature = "occt")]
 fn mcp_unreadable_import_is_an_error_not_an_empty_part() {
     let mut state = McpWorkspaceState::default();
 
@@ -201,7 +207,8 @@ fn mcp_import_argument_forms_are_explicit_and_exactly_one() {
         assert_eq!(state.last_final_handle, None, "`{label}` must not import anything");
     }
 
-    // One valid payload form still works after the refusals.
+    // One valid payload form is resolved after the refusals. What the build then does with it is
+    // build-specific: an OCCT build imports it; a non-OCCT build refuses it honestly (review C1).
     let mut export_state = McpWorkspaceState::default();
     let (_, step, volume) = own_step_export(&mut export_state, 40.0, 40.0, 40.0);
     let result = call_import(
@@ -209,13 +216,101 @@ fn mcp_import_argument_forms_are_explicit_and_exactly_one() {
         &json!({ "step_text": String::from_utf8_lossy(&step).into_owned() }),
     )
     .expect("a text-form payload must dispatch");
-    assert_eq!(result["supported"], true, "{result}");
-    let imported_volume = result["volume_mm3"].as_f64().expect("volume");
-    assert!((imported_volume - volume).abs() / volume <= 1e-6);
+    #[cfg(feature = "occt")]
+    {
+        assert_eq!(result["supported"], true, "{result}");
+        let imported_volume = result["volume_mm3"].as_f64().expect("volume");
+        assert!((imported_volume - volume).abs() / volume <= 1e-6);
+    }
+    #[cfg(not(feature = "occt"))]
+    {
+        assert_eq!(
+            result["supported"], false,
+            "a non-OCCT build must refuse the import: {result}"
+        );
+        assert_eq!(result["status"], "unsupported");
+        assert!(
+            result["reason"].as_str().map(|reason| reason.contains("OCCT build")) == Some(true),
+            "the refusal must name the missing OCCT build: {result}"
+        );
+    }
+}
+
+/// Review C1 (must-fix): in a build without the OCCT backend, `aether_import_step` must **refuse**
+/// the import instead of returning the analytic parser's body as a success.
+///
+/// The test first proves why: the analytic parser (the only reader in this build) **accepts** the
+/// committed third-party NIST `nist_ctc_04` sample and returns a body whose volume is +19.8 % away
+/// from the CATIA V5 reference (it silently rebuilds an approximating body, no degradation marker).
+/// The pre-review tool reported exactly that body as `supported: true / degraded: false` — the LIE
+/// this fix removes. The fixed tool must answer `supported: false` with a reason naming the OCCT
+/// build, and it must not hand out a handle or activate a body.
+#[test]
+#[cfg(not(feature = "occt"))]
+fn non_occt_import_refuses_or_routes_to_occt() {
+    // Committed third-party sample + its independent CATIA V5 reference volume
+    // (docs/evidence/waves/WP-D5/nist_samples/reference_volumes.json).
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/evidence/waves/WP-D5/nist_samples/nist_ctc_04_asme1_ap242-e1.stp");
+    let bytes = std::fs::read(&path).expect("the committed NIST sample must be readable");
+    let catia_volume = 17_519_779.486_6_f64;
+
+    // 1) The hazard this fix removes: the analytic parser accepts the third-party file and returns
+    //    a body that is nowhere near the real one (measured +19.8 %), with no degradation marker.
+    let mut state = McpWorkspaceState::default();
+    let analytic_handle = state
+        .kernel
+        .read_step(&bytes)
+        .expect("the analytic parser accepts this third-party file (that is the hazard)");
+    let analytic_volume = state
+        .kernel
+        .solid_metrics(analytic_handle)
+        .expect("the analytic body is measurable")
+        .volume_mm3;
+    let analytic_relative = (analytic_volume - catia_volume).abs() / catia_volume;
+    assert!(
+        analytic_relative > 1e-2,
+        "the analytic parser must be measurably wrong on this sample for the test to mean anything:          volume {analytic_volume} vs CATIA {catia_volume}, relative {analytic_relative:.3e}"
+    );
+    println!(
+        "[WP-D5] non-OCCT hazard: analytic parser accepts nist_ctc_04 with volume {analytic_volume:.6} \
+         vs CATIA {catia_volume:.6} (relative {analytic_relative:.3e})"
+    );
+
+    // 2) The fixed product entry must refuse — not report that wrong body as a success.
+    let encoded = base64::engine::general_purpose::STANDARD.encode(&bytes);
+    let result = call_import(&mut state, &json!({ "step_base64": encoded })).expect("the tool must answer, not crash");
+    assert_eq!(
+        result["supported"], false,
+        "a non-OCCT build must not report an analytic body as a successful third-party import: {result}"
+    );
+    assert_eq!(result["status"], "unsupported");
+    let reason = result["reason"].as_str().unwrap_or("");
+    assert!(
+        reason.contains("OCCT build"),
+        "the refusal must say the OCCT build is required: {result}"
+    );
+    assert!(
+        reason.contains("analytic"),
+        "the refusal must say the analytic parser is not the import authority: {result}"
+    );
+    assert!(
+        result["hint"].as_str().map(|hint| !hint.trim().is_empty()) == Some(true),
+        "the refusal must carry an actionable hint: {result}"
+    );
+    assert!(
+        result.get("handle").is_none(),
+        "a refusal must not hand out a handle: {result}"
+    );
+    assert_eq!(
+        state.last_final_handle, None,
+        "a refused import must not activate a body"
+    );
 }
 
 /// A successful import becomes the active body and clears a previous program's constructive state.
 #[test]
+#[cfg(feature = "occt")]
 fn mcp_import_activates_and_clears_previous_program() {
     let mut state = McpWorkspaceState::default();
     let applied = dispatch_mcp_tool(

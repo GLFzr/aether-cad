@@ -255,10 +255,9 @@ fn unreadable_import_is_explicit() {
     // Positive control: the entry itself must exist before its refusals mean anything. Without this
     // line the whole test would "pass" on a build whose router answers every unknown POST with 404.
     let valid_import = import_raw(&backend, &own_export);
-    assert!(
-        valid_import["handle"].as_u64().is_some(),
-        "the import entry must accept a valid STEP"
-    );
+    let control_handle = valid_import["handle"]
+        .as_u64()
+        .expect("the import entry must accept a valid STEP and return a handle");
     let truncated_own_export = own_export[..own_export.len().min(200)].to_vec();
 
     let cases: Vec<(&str, Vec<u8>)> = vec![
@@ -309,16 +308,19 @@ fn unreadable_import_is_explicit() {
         );
     }
 
-    // No failed import may replace or clear the active body (the positive control above is the
-    // last successful import, so its imported body is what the refusals must leave alone).
+    // No failed import may replace or clear the active body: it must still be **the exact handle
+    // the positive-control import activated** (a handle that merely "exists" is not enough — a
+    // refusal could clear or re-activate a different body and this assertion would miss it).
     let after_handle = backend.mcp.lock().expect("MCP lock").state.last_final_handle;
-    assert!(
-        after_handle.is_some(),
-        "the positive control import must have activated a body"
+    assert_eq!(
+        after_handle,
+        Some(control_handle),
+        "a refused import must leave the positive control's imported body untouched"
     );
     assert_ne!(
-        after_handle, seeded_handle,
-        "the positive control import must have replaced the seeded body"
+        Some(control_handle),
+        seeded_handle,
+        "the positive control import must have replaced the seeded body (otherwise the equality          above would also hold on a backend where imports are no-ops)"
     );
 }
 
