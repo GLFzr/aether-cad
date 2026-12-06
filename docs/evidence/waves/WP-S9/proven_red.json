@@ -1,0 +1,94 @@
+{
+  "wp": "WP-S9",
+  "title": "Audit / DFM / volume-field honesty (register S12, S13)",
+  "branch": "task/WP-S9",
+  "base_commit": "73a61e8454af6b2bbd1331baff39486338492b15",
+  "base_commit_note": "master at worktree creation (HEAD of G:/newcad). The pre-fix binaries are built from exactly this commit with the WP-S9 implementation files reverted (`git stash push -- crates/aether-assembly/src/dfm.rs crates/aether-lang/src/evaluator.rs crates/aether-mcp/src/introspection.rs crates/aether-mcp/src/tools.rs`); the only files present besides the base commit are the new WP-S9 test files. The post-fix run uses the same worktree/commit with the implementation applied.",
+  "proven_red": true,
+  "method": "Shipped MCP entry points only: each test drives `aether_mcp::tools::dispatch_mcp_tool` (the same dispatcher JSON-RPC `tools/call` reaches) with .aether source. Pre-fix logs: docs/evidence/waves/WP-S9/proven_red_output.txt (exit 101, 5/5 failed). Post-fix logs: docs/evidence/waves/WP-S9/after_fix_suite.txt (exit 0, 5/5 passed).",
+  "environment": {
+    "cwd": "G:/newcad/.worktrees/WP-S9",
+    "cargo_target_dir": "G:/newcad/target/wt/WP-S9",
+    "occt_root": "G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD",
+    "pre_fix_command": "cd /g/newcad/.worktrees/WP-S9 && git stash push -- crates/aether-assembly/src/dfm.rs crates/aether-lang/src/evaluator.rs crates/aether-mcp/src/introspection.rs crates/aether-mcp/src/tools.rs && cargo test -j 1 -p aether-mcp --test wp_s9_honesty -- --test-threads=1",
+    "post_fix_command": "cd /g/newcad/.worktrees/WP-S9 && git stash pop && cargo test -j 1 -p aether-mcp --test wp_s9_honesty -- --test-threads=1"
+  },
+  "entries": [
+    {
+      "criterion": "health_audit_flags_52pct_shrink",
+      "register": "S12",
+      "test": "crates/aether-mcp/tests/wp_s9_honesty.rs::health_audit_flags_52pct_shrink",
+      "status": "red -> green",
+      "pre_fix": {
+        "exit_code": 101,
+        "output_summary": "test health_audit_flags_52pct_shrink ... FAILED; panicked at crates/aether-mcp/tests/wp_s9_honesty.rs:76: the -52.2% R40 body must be flagged by the health audit, got [] (register S12). The audit ran on the broken body (volume 191,313.377 mm^3 from 400,000; bbox Y [6.213, 73.787]) and returned an empty issue list: exactly the audited S12 blind spot."
+      },
+      "after_fix": {
+        "exit_code": 0,
+        "output_summary": "test health_audit_flags_52pct_shrink ... ok. The audit reports ERR_FILLET_BBOX_SHRINK (severity ERROR, step 1) with the measured 6.213 mm Y shrink and -52.2% volume; `aether_apply_code_patch`'s health_issues carries the same finding. Legal R2 fillet on the same box and a legal R4.9 fillet on a 10 mm cube (which removes 48.7% of the volume) are NOT flagged."
+      }
+    },
+    {
+      "criterion": "counterbore_volume_fields_agree",
+      "register": "S13",
+      "test": "crates/aether-mcp/tests/wp_s9_honesty.rs::counterbore_volume_fields_agree",
+      "status": "red -> green",
+      "pre_fix": {
+        "exit_code": 101,
+        "output_summary": "test counterbore_volume_fields_agree ... FAILED; panicked at crates/aether-mcp/tests/wp_s9_honesty.rs:163: volume_before must equal the consuming solid's volume (32000.000000000), got 31607.300918301. The snapshot's before-volume was the intermediate after the internal through-bore boolean, so dV reported only the counterbore-pocket cut (235.619) and dropped the through bore (392.699): the audited 109.579 -> 36.945 class."
+      },
+      "after_fix": {
+        "exit_code": 0,
+        "output_summary": "test counterbore_volume_fields_agree ... ok. volume_before = 32,000 (the plate the counterbore consumed); volume_delta = -628.3185307 = through bore 392.6990817 + counterbore annulus 235.6194490; volume_delta == volume_after - volume_before."
+      }
+    },
+    {
+      "criterion": "dfm_no_false_positive_on_groove_tool",
+      "register": "S12",
+      "test": "crates/aether-mcp/tests/wp_s9_honesty.rs::dfm_no_false_positive_on_groove_tool",
+      "status": "red -> green",
+      "pre_fix": {
+        "exit_code": 101,
+        "output_summary": "test dfm_no_false_positive_on_groove_tool ... FAILED; panicked at crates/aether-mcp/tests/wp_s9_honesty.rs:276: the groove tool body must not be reported with part errors, got [{\"code\":\"ERR_CATASTROPHIC_OVERCUT\",\"step_index\":3,\"severity\":\"ERROR\",\"message\":\"BooleanSubtract 'boolean_subtract' removed >90% of base volume (39600.0 -> 1152.0 mm^3).\"}] (register S12). The ring-shaped groove cutter is a construction tool body; its own gutting boolean is not a part defect."
+      },
+      "after_fix": {
+        "exit_code": 0,
+        "output_summary": "test dfm_no_false_positive_on_groove_tool ... ok. The audit emits no ERROR for the tool-body step, lists step 3 in tool_body_steps, and records not_audited_as_part {role: construction_tool_body, skipped_checks: [ERR_CATASTROPHIC_OVERCUT], reason: ...never a manufactured part}. A DFM audit aimed at the tool body returns status unsupported with the role/reason and no fabricated violation list; rolling back to the final part still yields a supported Cnc3Axis verdict."
+      }
+    },
+    {
+      "criterion": "pattern_volume_fields_cover_every_hole",
+      "register": "S13 (same field-accounting class)",
+      "test": "crates/aether-mcp/tests/wp_s9_honesty.rs::pattern_volume_fields_cover_every_hole",
+      "status": "red -> green (extra coverage beyond the required three)",
+      "pre_fix": {
+        "exit_code": 101,
+        "output_summary": "test pattern_volume_fields_cover_every_hole ... FAILED; volume_before must be the plate volume, got 97486.725877128 vs 100000.000000000 (only the last of six pattern holes was accounted)."
+      },
+      "after_fix": {
+        "exit_code": 0,
+        "output_summary": "test pattern_volume_fields_cover_every_hole ... ok: volume_before = 100,000; removal = 6 x 502.654825 = 3,015.928949 mm^3; fields self-consistent."
+      }
+    },
+    {
+      "criterion": "empty_timeline_audit_is_explicitly_unsupported",
+      "register": "S12 (honesty rule: cannot-check != healthy)",
+      "test": "crates/aether-mcp/tests/wp_s9_honesty.rs::empty_timeline_audit_is_explicitly_unsupported",
+      "status": "red -> green (extra coverage beyond the required three)",
+      "pre_fix": {
+        "exit_code": 101,
+        "output_summary": "test empty_timeline_audit_is_explicitly_unsupported ... FAILED; an empty audit claimed support: {\"supported\":true,\"status\":\"ok\",\"issue_count\":0,\"issues\":[],\"snapshots_audited\":0} — an un-audited workspace read as healthy."
+      },
+      "after_fix": {
+        "exit_code": 0,
+        "output_summary": "test empty_timeline_audit_is_explicitly_unsupported ... ok: {\"supported\":false,\"status\":\"unsupported\",\"reason\":\"no evaluated constructive timeline exists, so no geometry could be audited\",\"hint\":\"call aether_apply_code_patch first; an empty audit is not reported as a healthy model\"}."
+      }
+    }
+  ],
+  "existing_test_baseline": {
+    "pre_fix_command": "cargo test -j 1 -p aether-mcp -p aether-assembly -- --test-threads=1 (implementation stashed)",
+    "pre_fix": "aether-assembly lib 28 passed / 0 failed; aether-mcp lib 30 passed / 0 failed; wp_s10_mcp_decompile 2 passed / 0 failed; wp_s9_honesty 0 passed / 5 failed",
+    "post_fix": "aether-assembly lib 29 passed / 0 failed (+1 new dfm.rs unit test); aether-mcp lib 30 passed / 0 failed; wp_s10_mcp_decompile 2 passed / 0 failed; wp_s9_honesty 5 passed / 0 failed",
+    "conclusion": "No existing test was deleted, renamed, ignored, skipped or loosened: every test present at the base commit still exists and passes."
+  }
+}

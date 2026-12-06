@@ -1,0 +1,59 @@
+    Blocking waiting for file lock on build directory
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-S9\crates\aether-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 49.67s
+     Running tests\wp_s9_honesty.rs (G:/newcad/target/wt/WP-S9\debug\deps\wp_s9_honesty-143f9617a3de6af2.exe)
+
+running 8 tests
+test counterbore_volume_fields_agree ... ok
+test dfm_no_false_positive_on_groove_tool ... ok
+test empty_timeline_audit_is_explicitly_unsupported ... ok
+test fillet_radius_reduction_is_flagged ... FAILED
+test health_audit_flags_52pct_shrink ... FAILED
+test legit_polygon_extrusion_fillet_not_flagged ... FAILED
+test pattern_volume_fields_cover_every_hole ... ok
+test unverifiable_fillet_is_reported_as_unknown ... FAILED
+
+failures:
+
+---- fillet_radius_reduction_is_flagged stdout ----
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=54116.67, 10 faces, 243 verts
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=54926.79, 11 faces, 225 verts
+Watertight warning on 'fillet': tri_boundary=5, tri_non_manifold=7, tri_misoriented=0, poly_boundary=6, poly_non_manifold=7, signed_vol=54920.08, 12 faces, 288 verts
+Watertight warning on 'fillet': tri_boundary=2, tri_non_manifold=7, tri_misoriented=0, poly_boundary=3, poly_non_manifold=7, signed_vol=54920.08, 12 faces, 258 verts
+
+thread 'fillet_radius_reduction_is_flagged' (144796) panicked at crates\aether-mcp\tests\wp_s9_honesty.rs:294:9:
+the silently reduced blend radius must be an ERROR, got [Object {"code": String("WARN_FILLET_DEGRADED"), "feature_name": String("fillet"), "message": String("Fillet 'fillet' requested 20.00mm but auto-degraded to 7.68mm: analytic fillet fallback: the rolling-ball arc of every filleted edge is approximated by 2 planar chord facet(s) (max chord deviation 0.585 mm); actual blend radius 7.681 mm, requested 20.000 mm, max safe 7.840 mm; the requested radius was reduced to the geometric wall/face span (7.840 mm); 4 of 12 selected edge(s) were not filleted (skipped ids: [])"), "severity": String("WARNING"), "step_index": Number(1), "suggested_fix": String("fillet(radius = 7.68mm)")}, Object {"code": String("ERR_FILLET_BBOX_SHRINK"), "feature_name": String("fillet"), "message": String("Fillet 'fillet' pulled the solid's bounding box inward by 1.5249 mm on X, 1.5249 mm on Y (base [0.0000, 0.0000, 0.0000]..[100.0000, 80.0000, 8.0000]). A rolling-ball fillet is tangent to the faces it trims, so a valid fillet cannot shrink an extreme face; the requested radius does not fit the body (reported blend radius 7.681 mm; volume 64000.0 -> 54926.8 mm^3, -14.2%)."), "severity": String("ERROR"), "step_index": Number(1), "suggested_fix": String("Reduce the fillet radius or split the selection: the audited engine silently cut the body instead of refusing (register S09/S12). Inspect `edges(convex)` against the body's wall thickness before retrying (reported blend radius 7.681 mm).")}]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- health_audit_flags_52pct_shrink stdout ----
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=185239.81, 8 faces, 197 verts
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=185239.81, 8 faces, 173 verts
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=191313.38, 9 faces, 224 verts
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=188661.77, 10 faces, 302 verts
+
+thread 'health_audit_flags_52pct_shrink' (145852) panicked at crates\aether-mcp\tests\wp_s9_honesty.rs:111:9:
+the infeasible R40 fillet must be flagged by the geometric fit check, got [Object {"code": String("ERR_FILLET_BBOX_SHRINK"), "feature_name": String("fillet"), "message": String("Fillet 'fillet' pulled the solid's bounding box inward by 6.2132 mm on Y (base [0.0000, 0.0000, 0.0000]..[100.0000, 80.0000, 50.0000]). A rolling-ball fillet is tangent to the faces it trims, so a valid fillet cannot shrink an extreme face; the requested radius does not fit the body (reported blend radius 40.000 mm; volume 400000.0 -> 191313.4 mm^3, -52.2%)."), "severity": String("ERROR"), "step_index": Number(1), "suggested_fix": String("Reduce the fillet radius or split the selection: the audited engine silently cut the body instead of refusing (register S09/S12). Inspect `edges(convex)` against the body's wall thickness before retrying (reported blend radius 40.000 mm).")}] (register S12)
+
+---- legit_polygon_extrusion_fillet_not_flagged stdout ----
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=11634.45, 13 faces, 223 verts
+
+thread 'legit_polygon_extrusion_fillet_not_flagged' (145032) panicked at crates\aether-mcp\tests\wp_s9_honesty.rs:246:5:
+a legal polygon-extrusion fillet must not be an ERROR, got [Object {"code": String("ERR_FILLET_BBOX_SHRINK"), "feature_name": String("fillet"), "message": String("Fillet 'fillet' pulled the solid's bounding box inward by 1.9737 mm on X, 1.6056 mm on Y (base [0.0000, 0.0000, 0.0000]..[40.0000, 30.0000, 20.0000]). A rolling-ball fillet is tangent to the faces it trims, so a valid fillet cannot shrink an extreme face; the requested radius does not fit the body (reported blend radius 2.000 mm; volume 12000.0 -> 11634.5 mm^3, -3.0%)."), "severity": String("ERROR"), "step_index": Number(1), "suggested_fix": String("Reduce the fillet radius or split the selection: the audited engine silently cut the body instead of refusing (register S09/S12). Inspect `edges(convex)` against the body's wall thickness before retrying (reported blend radius 2.000 mm).")}]
+
+---- unverifiable_fillet_is_reported_as_unknown stdout ----
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=399001.38, 17 faces, 206 verts
+Watertight warning on 'fillet': tri_boundary=9, tri_non_manifold=0, tri_misoriented=0, poly_boundary=9, poly_non_manifold=0, signed_vol=399001.38, 17 faces, 204 verts
+
+thread 'unverifiable_fillet_is_reported_as_unknown' (140168) panicked at crates\aether-mcp\tests\wp_s9_honesty.rs:337:28:
+an unverifiable fillet must be an explicit UNKNOWN, got []
+
+
+failures:
+    fillet_radius_reduction_is_flagged
+    health_audit_flags_52pct_shrink
+    legit_polygon_extrusion_fillet_not_flagged
+    unverifiable_fillet_is_reported_as_unknown
+
+test result: FAILED. 4 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+error: test failed, to rerun pass `-p aether-mcp --test wp_s9_honesty`
