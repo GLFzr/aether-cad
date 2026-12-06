@@ -1,0 +1,82 @@
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-I6\crates\aether-contracts)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-I6\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I6\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-I6\crates\aether-lang)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-I6\crates\aether-assembly)
+   Compiling aether-standards v0.1.0 (G:\newcad\.worktrees\WP-I6\crates\aether-standards)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 58.89s
+     Running tests\wp_i6_catalog.rs (G:/newcad/target/wt/WP-I6\debug\deps\wp_i6_catalog-a858ba0b0c9db6fa.exe)
+
+running 3 tests
+WP-I6 closed-form volume check: 63 parts, worst deviation 4.012e-15 (CHS48.3x3.2), tolerance 1.0e-9
+test standard_part_volumes_match_closed_form ... ok
+WP-I6 catalog-wide assembly: 63 library parts assembled in one module, 63 BOM lines, total mass 14.945905 kg
+test standard_parts_all_assemblable_in_one_assembly ... ok
+WP-I6 standard-part catalog: 63 parts (fastener=36 profile=14 bearing=6 connector=7)
+  ISO4762-M3x8                120.787 mm^3
+  ISO4762-M3x12               149.061 mm^3
+  ISO4762-M4x10               264.013 mm^3
+  ISO4762-M4x16               339.412 mm^3
+  ISO4762-M5x12               484.704 mm^3
+  ISO4762-M5x20               641.783 mm^3
+  ISO4762-M6x16               858.676 mm^3
+  ISO4762-M6x25              1113.145 mm^3
+  ISO4762-M8x20              1942.460 mm^3
+  ISO4762-M8x30              2445.115 mm^3
+  ISO4762-M8x40              2947.770 mm^3
+  ISO4762-M10x30             4089.686 mm^3
+  ISO4762-M10x40             4875.084 mm^3
+  ISO4762-M12x40             7057.906 mm^3
+  ISO4762-M12x50             8188.880 mm^3
+  ISO4017-M6x20               911.897 mm^3
+  ISO4017-M8x30              2283.663 mm^3
+  ISO4017-M10x40             4560.489 mm^3
+  ISO4017-M12x50             7759.309 mm^3
+  ISO4017-M16x60            17052.022 mm^3
+  ISO4032-M3                   50.617 mm^3
+  ISO4032-M4                  106.739 mm^3
+  ISO4032-M5                  193.825 mm^3
+  ISO4032-M6                  344.107 mm^3
+  ISO4032-M8                  715.270 mm^3
+  ISO4032-M10                1319.660 mm^3
+  ISO4032-M12                1988.794 mm^3
+  ISO4032-M16                4596.324 mm^3
+  ISO7089-M3                   15.221 mm^3
+  ISO7089-M4                   39.276 mm^3
+  ISO7089-M5                   56.478 mm^3
+  ISO7089-M6                  129.484 mm^3
+  ISO7089-M8                  233.031 mm^3
+  ISO7089-M10                 455.138 mm^3
+  ISO7089-M12                 799.143 mm^3
+  ISO7089-M16                1439.635 mm^3
+  RHS40x40x3                44400.000 mm^3
+  RHS50x50x3                56400.000 mm^3
+  RHS60x40x3                67680.000 mm^3
+  RHS80x40x4               134400.000 mm^3
+  RHS100x50x4              227200.000 mm^3
+  RHS120x60x5              425000.000 mm^3
+  SHS25x25x2                18400.000 mm^3
+  SHS30x30x3                32400.000 mm^3
+  SHS40x40x3                53280.000 mm^3
+  SHS50x50x4               110400.000 mm^3
+  CHS33.7x3.2               30661.944 mm^3
+  CHS42.4x3.2               39408.138 mm^3
+  CHS48.3x3.2               54407.358 mm^3
+  CHS60.3x3.6               96189.284 mm^3
+  BEARING-6001               4021.239 mm^3
+  BEARING-6002               5647.798 mm^3
+  BEARING-6003               7351.327 mm^3
+  BEARING-6004              12855.397 mm^3
+  BEARING-6005              14928.848 mm^3
+  BEARING-6205              24492.642 mm^3
+  ANGLE-L30x30x3-60         10260.000 mm^3
+  ANGLE-L40x40x4-80         24320.000 mm^3
+  ANGLE-L50x50x5-100        47500.000 mm^3
+  CP60x60x6                 20539.712 mm^3
+  CP80x80x8                 48403.983 mm^3
+  CP100x100x8               75897.080 mm^3
+  CP120x120x10             136923.563 mm^3
+test standard_parts_catalog_50 ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.89s
+

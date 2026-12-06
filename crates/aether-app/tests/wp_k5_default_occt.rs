@@ -19,6 +19,8 @@
 //!   D10 wiring): an OCCT-owned handle has **no** analytic representation, so those channels must
 //!   refuse explicitly (HTTP 501 / `supported: false` with the reason), never return empty bytes.
 
+#![cfg_attr(not(feature = "occt"), allow(dead_code))]
+
 use aether_app::server::LiveAppBackend;
 use serde_json::{json, Value};
 use std::sync::{Mutex, MutexGuard};
@@ -87,6 +89,7 @@ fn assert_supported(result: &Value, tool: &str) {
     assert_ne!(result["source"], "mock", "{tool} must not be mock-derived: {result}");
 }
 
+#[cfg(feature = "occt")]
 #[test]
 fn default_build_manifold_step_for_fillet() {
     let _serial = app_lock();

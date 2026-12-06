@@ -1,0 +1,29 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I1\crates\aether-kernel)
+warning: unused variable: `anchor`
+   --> crates\aether-kernel\src\persistent_id.rs:826:62
+    |
+826 | fn verify_anchor(map: &SolidPersistentIds, id: PersistentId, anchor: &EntityAnchor) -> Result<u32, VerifyFailure> {
+    |                                                              ^^^^^^ help: if this is intentional, prefix it with an underscore: `_anchor`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aether-kernel` (lib) generated 1 warning (run `cargo fix --lib -p aether-kernel` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 28.10s
+     Running tests\wp_i1_persistent_id.rs (G:/newcad/target/wt/WP-I1\debug\deps\wp_i1_persistent_id-e64ae62a89e477d4.exe)
+
+running 1 test
+rank swap: resolved=[1, 2] missing=[] unverified=[]
+
+thread 'rank_swap_is_unverified_not_misbound' (177468) panicked at crates\aether-kernel\tests\wp_i1_persistent_id.rs:1294:5:
+a rank swap must resolve to nothing, got [1, 2]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test rank_swap_is_unverified_not_misbound ... FAILED
+
+failures:
+
+failures:
+    rank_swap_is_unverified_not_misbound
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.03s
+
+error: test failed, to rerun pass `-p aether-kernel --test wp_i1_persistent_id`

@@ -1,12 +1,12 @@
    Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-I1\crates\aether-lang)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.45s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.34s
      Running unittests src\lib.rs (G:/newcad/target/wt/WP-I1\debug\deps\aether_lang-4b07a455453a9d6a.exe)
 
 running 11 tests
 test evaluator::tests::test_solid_reference_participates_in_step_hash ... ok
 test evaluator::tests::test_solid_reference_is_not_coerced_to_scalar ... ok
-test rewriter::tests::test_three_level_bidirectional_ast_rewriter ... ok
 test rewriter::tests::test_sketch_dsl_circle_tangent_symmetric_and_dist_line ... ok
+test rewriter::tests::test_three_level_bidirectional_ast_rewriter ... ok
 test rewriter::tests::test_cross_entity_union_of_two_named_solids ... ok
 test rewriter::tests::test_upstream_parameter_change_invalidates_downstream_hashes ... ok
 test rewriter::tests::test_cross_entity_subtract_uses_parent_solid ... ok
@@ -15,17 +15,17 @@ test rewriter::tests::test_constrained_sketch_extrude_revolve_mirror_rib_hole_wi
 test rewriter::tests::test_parse_and_eval_aerospace_servo_valve ... ok
 test rewriter::tests::test_incremental_dag_cache_hit_ratio ... ok
 
-test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
 
      Running tests\wp_d2_assembly_dsl.rs (G:/newcad/target/wt/WP-I1\debug\deps\wp_d2_assembly_dsl-24d56131d1ae0496.exe)
 
 running 6 tests
-test part_requires_exactly_one_of_solid_or_file ... ok
-test assembly_module_parses_part_and_mate_declarations ... ok
 test plain_part_module_has_no_assembly_declarations ... ok
 test part_accepts_positional_file_or_inline_source ... ok
 test unknown_mate_type_is_rejected_with_supported_list ... ok
 test mate_requires_two_parts_and_a_type ... ok
+test part_requires_exactly_one_of_solid_or_file ... ok
+test assembly_module_parses_part_and_mate_declarations ... ok
 
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
@@ -43,15 +43,15 @@ test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 running 1 test
 test parameter_perturbation_regression_over_the_deep_test_corpus ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.82s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.08s
 
      Running tests\wp_k2_local_selectors.rs (G:/newcad/target/wt/WP-I1\debug\deps\wp_k2_local_selectors-abaaf5c811a28b2a.exe)
 
 running 5 tests
-test within_box_narrows_to_corner_faces ... ok
 test invalid_local_selector_arguments_are_errors ... ok
-test within_sphere_narrows_to_8_edges ... ok
+test within_box_narrows_to_corner_faces ... ok
 test faces_axis_extreme_returns_extreme_faces_only ... ok
+test within_sphere_narrows_to_8_edges ... ok
 test local_selector_is_available_in_dsl ... ok
 
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
@@ -60,11 +60,11 @@ test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 running 7 tests
 test transform_without_a_solid_is_error ... ok
-test scale_sets_bbox ... ok
-test translate_positional_arguments_match_named_arguments ... ok
-test non_positive_or_non_finite_scale_is_error ... ok
-test unknown_rotation_axis_is_error ... ok
 test translate_then_measure_is_exact ... ok
+test translate_positional_arguments_match_named_arguments ... ok
+test unknown_rotation_axis_is_error ... ok
+test scale_sets_bbox ... ok
+test non_positive_or_non_finite_scale_is_error ... ok
 test rotate_preserves_volume ... ok
 
 test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
@@ -94,16 +94,16 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
      Running tests\wp_s6_param_validation.rs (G:/newcad/target/wt/WP-I1\debug\deps\wp_s6_param_validation-26d7429db70d3110.exe)
 
 running 8 tests
-test duplicate_param_is_error ... ok
-test negative_dimension_is_error ... ok
 test non_ascii_ident_is_error ... ok
+test duplicate_param_is_error ... ok
 test unknown_unit_is_error ... ok
+test negative_dimension_is_error ... ok
 test param_bounds_enforced ... ok
 test thread_is_rejected_with_hint ... ok
 test linear_pattern_count_over_16_is_error ... ok
 test pattern_count_over_32_is_error ... ok
 
-test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.08s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.79s
 
    Doc-tests aether_lang
 

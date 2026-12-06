@@ -1,0 +1,16 @@
+   Compiling aether-standards v0.1.0 (G:\newcad\.worktrees\WP-I6\crates\aether-standards)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.90s
+     Running tests\wp_i6_assembly.rs (G:/newcad/target/wt/WP-I6\debug\deps\wp_i6_assembly-79709afb27fbc88b.exe)
+
+running 2 tests
+test standard_assembly_refuses_unknown_part_and_unknown_mate_reference ... ok
+WP-I6 standard-part assembly: 5 parts, 5 BOM lines, 6 mates (0 unsatisfied), total mass 0.715963 kg, STEP 5 bodies / 5 shells
+  TUBE     CHS42.4x3.2        volume    39408.138 mm^3  mass  0.309354 kg  at [0.0, 0.0, 0.0]
+  NUT      ISO4032-M8         volume      715.270 mm^3  mass  0.005615 kg  at [0.0, 0.0, 72.0]
+  PLATE    CP80x80x8          volume    48403.983 mm^3  mass  0.379971 kg  at [0.0, 0.0, 100.2]
+  WASHER   ISO7089-M8         volume      233.031 mm^3  mass  0.001829 kg  at [0.0, 0.0, 108.3]
+  BOLT     ISO4762-M8x30      volume     2445.115 mm^3  mass  0.019194 kg  at [0.0, 0.0, 110.0]
+test standard_part_assembly_end_to_end ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.44s
+

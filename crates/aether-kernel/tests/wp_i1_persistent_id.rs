@@ -31,7 +31,9 @@ use aether_contracts::{
     SemanticSelectorContract as Sel, TopologyDomain,
 };
 use aether_kernel::brep::{AnalyticalSurface, BRepEdge, BRepFace, BRepSolid};
-use aether_kernel::persistent_id::{rematch, BoundSelection, PersistentId, RematchReport, SolidPersistentIds};
+use aether_kernel::persistent_id::{
+    rematch, BoundSelection, PersistentId, RematchReport, SolidPersistentIds, TopologyEntityKind,
+};
 use aether_kernel::selector::evaluate_selector;
 use aether_kernel::tessellator::HybridGeometryKernel;
 
@@ -112,6 +114,31 @@ fn pocketed_plate(kernel: &HybridGeometryKernel, height: f64) -> BRepSolid {
         .boolean_op(base, translated, ConstructiveOpKind::BooleanSubtract, "pocket_cut")
         .expect("cut the corner pocket");
     solid_of(kernel, cut)
+}
+
+/// Plate with through bores that carry **distinct feature tags** (provenance). Used by the rank-swap
+/// regression: provenance is the primary tie-breaker of the signature collision group, so tagging the
+/// same geometric hole differently on two builds deliberately produces the review's fixture
+/// `old [x=10 tag a, x=80 tag b] -> new [x=10 tag b, x=28 tag a]`, where the names survive but the
+/// nearest-candidate check must refuse the re-binding.
+fn plate_with_tagged_holes(
+    kernel: &HybridGeometryKernel,
+    length: f64,
+    width: f64,
+    height: f64,
+    bore_radius: f64,
+    holes: &[(f64, f64, &str)],
+) -> u64 {
+    let mut handle = kernel.create_box(length, width, height, "plate").expect("plate");
+    for (x, y, tag) in holes {
+        let bore = kernel
+            .create_cylinder(bore_radius, height + 10.0, [*x, *y, -5.0], [0.0, 0.0, 1.0], tag)
+            .unwrap_or_else(|error| panic!("bore tool at ({x}, {y}) tag {tag}: {error}"));
+        handle = kernel
+            .boolean_op(handle, bore, ConstructiveOpKind::BooleanSubtract, tag)
+            .unwrap_or_else(|error| panic!("drill at ({x}, {y}) tag {tag}: {error}"));
+    }
+    handle
 }
 
 fn solid_of(kernel: &HybridGeometryKernel, handle: u64) -> BRepSolid {
@@ -1205,4 +1232,174 @@ fn selector_rebinds_across_ordinal_renumbering() {
             "the rebound vertical edges must have the rebuilt lengths {expected_lengths:?}, got              {rebound_edge_lengths:?}"
         );
     }
+}
+
+// ============================================================================
+// Identity-verification rejection paths (Lead follow-up P2-1 / P2-2)
+// ============================================================================
+
+/// The identity layer must be able to **refuse** a name that resolves but no longer denotes the same
+/// entity. Fixture (rev-i1 second-round probe): the same geometric holes are re-tagged between the
+/// two builds, so the signature collision group has population 2 on both sides and every old id
+/// resolves — only the geometric anchor check can tell that the member at the recorded place is a
+/// different entity. Without the verification layer this test would silently accept the swap.
+#[test]
+fn rank_swap_is_unverified_not_misbound() {
+    let kernel = HybridGeometryKernel::new();
+    let bore_faces = Sel {
+        domain: TopologyDomain::Faces,
+        predicate: P::SurfaceKind(aether_contracts::SurfaceTypeTag::Cylinder),
+    };
+    // old: hole "a" at x=10, hole "b" at x=80. new: hole "b" at x=10, hole "a" at x=28.
+    let old = plate_with_tagged_holes(
+        &kernel,
+        LENGTH,
+        WIDTH,
+        50.0,
+        8.0,
+        &[(10.0, 40.0, "hole_a"), (80.0, 40.0, "hole_b")],
+    );
+    let rebuilt = plate_with_tagged_holes(
+        &kernel,
+        LENGTH,
+        WIDTH,
+        50.0,
+        8.0,
+        &[(10.0, 40.0, "hole_b"), (28.0, 40.0, "hole_a")],
+    );
+    let old_solid = solid_of(&kernel, old);
+    let rebuilt_solid = solid_of(&kernel, rebuilt);
+
+    let bound = kernel
+        .bind_selector(old, &bore_faces)
+        .expect("the two bore walls must bind");
+    assert_eq!(bound.persistent_ids.len(), 2, "the old build has two bore walls");
+    let old_map = SolidPersistentIds::build(&old_solid);
+    let new_map = SolidPersistentIds::build(&rebuilt_solid);
+    let old_bore_wall_ids: Vec<PersistentId> = old_map
+        .entries()
+        .iter()
+        .filter(|entry| entry.kind == TopologyEntityKind::Face && entry.fingerprint.kind == 1)
+        .map(|entry| entry.id)
+        .collect();
+    assert_eq!(old_bore_wall_ids.len(), 2);
+    // The names survive the rebuild (same signature class and population): this is why an
+    // existence-only rebind is unsafe and why the identity check is the load-bearing part.
+    for id in &old_bore_wall_ids {
+        assert!(
+            new_map.resolve_face(*id).is_some(),
+            "the rank-swap fixture requires the old names to resolve in the rebuilt solid; {id} did not"
+        );
+    }
+
+    let report = bound.rebind_report(&rebuilt_solid);
+    eprintln!(
+        "rank swap: resolved={:?} missing={:?} unverified={:?}",
+        report.resolved,
+        report.missing_ids,
+        report
+            .unverified
+            .iter()
+            .map(|binding| binding.reason.clone())
+            .collect::<Vec<_>>()
+    );
+    assert!(
+        report.resolved.is_empty(),
+        "a rank swap must resolve to nothing, got {:?}",
+        report.resolved
+    );
+    assert_eq!(
+        report.unverified.len(),
+        2,
+        "both swapped bore walls must be reported unverified, got {:?}",
+        report
+            .unverified
+            .iter()
+            .map(|binding| binding.reason.clone())
+            .collect::<Vec<_>>()
+    );
+    assert!(
+        report
+            .unverified
+            .iter()
+            .any(|binding| binding.reason.contains("unique nearest candidate")),
+        "the member sitting at the recorded position must be refused by the nearest-candidate check; \
+         reasons: {:?}",
+        report
+            .unverified
+            .iter()
+            .map(|binding| binding.reason.clone())
+            .collect::<Vec<_>>()
+    );
+    let error = kernel
+        .rebind_selection(rebuilt, &bound)
+        .expect_err("a rank swap must fail the rebind loudly");
+    assert!(
+        error.contains("could not be verified"),
+        "the rebind error must name the verification failure, got: {error}"
+    );
+}
+
+/// Pins the **intentional over-rejection** (Lead follow-up P2-2): a legitimate non-proportional
+/// parameter change keeps the `PersistentId` (absolute positions are not part of the signature) but
+/// moves the entity's normalized relative position by more than [`REBIND_POSITION_TOL`], so the
+/// rebind refuses it and the caller must re-select. Losing a selection is recoverable; accepting a
+/// maybe-different entity is not.
+#[test]
+fn nonproportional_resize_is_rejected_not_misbound() {
+    let kernel = HybridGeometryKernel::new();
+    let bore_faces = Sel {
+        domain: TopologyDomain::Faces,
+        predicate: P::SurfaceKind(aether_contracts::SurfaceTypeTag::Cylinder),
+    };
+    // Same hole at the same absolute x=90; only the plate length changes (100 -> 200).
+    let short = plate_with_tagged_holes(&kernel, 100.0, WIDTH, 50.0, 8.0, &[(90.0, 40.0, "hole")]);
+    let long = plate_with_tagged_holes(&kernel, 200.0, WIDTH, 50.0, 8.0, &[(90.0, 40.0, "hole")]);
+    let short_solid = solid_of(&kernel, short);
+    let long_solid = solid_of(&kernel, long);
+
+    let bound = kernel
+        .bind_selector(short, &bore_faces)
+        .expect("the single bore wall must bind");
+    assert_eq!(bound.persistent_ids.len(), 1);
+    let id = bound.persistent_ids[0];
+
+    // The persistent name is stable: the signature does not include absolute positions, so the id
+    // exists in the rebuilt solid ...
+    let rematch_report = rematch(&short_solid, &long_solid);
+    let matched = rematch_report
+        .matched_faces
+        .iter()
+        .find(|pair| pair.id == id)
+        .unwrap_or_else(|| {
+            panic!(
+                "the bore wall's PersistentId must survive a length-only resize; report: {}",
+                rematch_report.summary()
+            )
+        });
+    assert_eq!(matched.new_entity_id, matched.new_entity_id);
+    // ... and the normalized position moved from x=0.90 to x=0.45 (delta 0.45 > REBIND_POSITION_TOL),
+    // so the conservative identity check refuses the re-binding.
+    let report = bound.rebind_report(&long_solid);
+    assert!(
+        report.resolved.is_empty(),
+        "the over-conservative position check must refuse this binding, got {:?}",
+        report.resolved
+    );
+    assert_eq!(report.unverified.len(), 1);
+    let reason = &report.unverified[0].reason;
+    assert!(
+        reason.contains("normalized position moved"),
+        "the refusal reason must be the position tolerance, got: {reason}"
+    );
+    assert!(
+        kernel.rebind_selection(long, &bound).is_err(),
+        "a legitimate but over-conservatively rejected rebind must be an explicit error, not a \
+         silent acceptance"
+    );
+    eprintln!(
+        "non-proportional resize: id survived and matched (old entity {} -> new entity {}), \
+         rebind refused: {reason}",
+        matched.old_entity_id, matched.new_entity_id
+    );
 }
