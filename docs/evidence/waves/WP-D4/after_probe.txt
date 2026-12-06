@@ -1,16 +1,51 @@
-    Blocking waiting for file lock on package cache
-    Blocking waiting for file lock on package cache
-    Blocking waiting for file lock on package cache
-   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-D4\crates\aether-kernel)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 46.32s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s
      Running tests\zz_wp_d4_after_probe.rs (G:/newcad/target/wt/WP-D4\debug\deps\zz_wp_d4_after_probe-d4b44a9ba6759160.exe)
 
 running 1 test
-test after_probe ... AFTER three-hole hlr_dxf: CIRCLE=3 LINE=513 DIMENSION=0 TEXT=4
-AFTER three-hole drawing_dxf: bytes=70982 CIRCLE=3 DIMENSION=4 TEXT=20 SECTION_HATCH=21 SECTION_VIEW=159 SECTION_LINE=4 dims=[120.0, 90.0, 40.0, 16.0]
-AFTER A11 x-hole hlr_dxf: CIRCLE=1
-AFTER A11 x-hole drawing_dxf: CIRCLE=1 DIMENSION=2 TEXT=18
-AFTER three-hole drawing_svg: bytes=50278 circle=3 ellipse=6 path=113 text=17
+test after_fix_probe ... AFTER drawing_dxf: bytes=71100 scale=1:2 DIMENSION=4 TEXT=20 CIRCLE=3 ELLIPSE=6 section_hatch_LINE=20 section_view_LINE=158 section_line_LINE=1 section_line_TEXT=2
+AFTER title block: THIRD ANGLE printed=true PART NAME=true SCALE line=SCALE: 1:2 SECTION A-A=true
+AFTER string counts: SECTION_HATCH=21 SECTION_VIEW=159 SECTION_LINE=4 DIMENSIONS_layer=10
+AFTER layout: front=(97.93,61.00) w=74.29 h=58.79; top=(97.93,232.77); right=(261.52,61.00); top_above_front=true right_of_front=true section_origin=None
+edge 1 t=[1.5708,7.8540]
+  vs cyl face r=4.0000 origin=[50.0, -0.3553390593273775, -20.355339059327378] axis=[0.0, 0.7071067811865476, 0.7071067811865476]: t_range=[24.787,75.213] all_inside=false n=9
+edge 2 t=[-1.5708,4.7124]
+  vs cyl face r=4.0000 origin=[50.0, -0.3553390593273775, -20.355339059327378] axis=[0.0, 0.7071067811865476, 0.7071067811865476]: t_range=[24.787,75.213] all_inside=false n=9
+edge 3 t=[0.0000,42.4264]
+  vs cyl face r=4.0000 origin=[50.0, -0.3553390593273775, -20.355339059327378] axis=[0.0, 0.7071067811865476, 0.7071067811865476]: t_range=[24.787,75.213] all_inside=true n=9
+edge 4 t=[0.0000,100.0000]
+  vs cyl face r=4.0000 origin=[50.0, -0.3553390593273775, -20.355339059327378] axis=[0.0, 0.7071067811865476, 0.7071067811865476]: t_range=[24.787,75.213] all_inside=false n=9
+edge 5 t=[0.0000,70.0000]
+  vs cyl face r=4.0000 origin=[50.0, -0.3553390593273775, -20.355339059327378] axis=[0.0, 0.7071067811865476, 0.7071067811865476]: t_range=[24.787,75.213] all_inside=false n=9
+edge 6 t=[0.0000,100.0000]
+  vs cyl face r=4.0000 origin=[50.0, -0.3553390593273775, -20.355339059327378] axis=[0.0, 0.7071067811865476, 0.7071067811865476]: t_range=[24.787,75.213] all_inside=false n=9
+edge 7 t=[0.0000,70.0000]
+  vs cyl face r=4.0000 origin=[50.0, -0.3553390593273775, -20.355339059327378] axis=[0.0, 0.7071067811865476, 0.7071067811865476]: t_range=[24.787,75.213] all_inside=false n=9
+edge 8 t=[0.0000,100.0000]
+  vs cyl face r=4.0000 origin=[50.0, -0.3553390593273775, -20.355339059327378] axis=[0.0, 0.7071067811865476, 0.7071067811865476]: t_range=[24.787,75.213] all_inside=false n=9
+edge 9 t=[0.0000,30.0000]
+  vs cyl face r=4.0000 origin=[50.0, -0.3553390593273775, -20.355339059327378] axis=[0.0, 0.7071067811865476, 0.7071067811865476]: t_range=[24.787,75.213] all_inside=false n=9
+edge 10 t=[0.0000,30.0000]
+  vs cyl face r=4.0000 origin=[50.0, -0.3553390593273775, -20.355339059327378] axis=[0.0, 0.7071067811865476, 0.7071067811865476]: t_range=[24.787,75.213] all_inside=false n=9
+edge 11 t=[0.0000,100.0000]
+  vs cyl face r=4.0000 origin=[50.0, -0.3553390593273775, -20.355339059327378] axis=[0.0, 0.7071067811865476, 0.7071067811865476]: t_range=[24.787,75.213] all_inside=false n=9
+edge 12 t=[0.0000,70.0000]
+  vs cyl face r=4.0000 origin=[50.0, -0.3553390593273775, -20.355339059327378] axis=[0.0, 0.7071067811865476, 0.7071067811865476]: t_range=[24.787,75.213] all_inside=false n=9
+edge 13 t=[0.0000,70.0000]
+  vs cyl face r=4.0000 origin=[50.0, -0.3553390593273775, -20.355339059327378] axis=[0.0, 0.7071067811865476, 0.7071067811865476]: t_range=[24.787,75.213] all_inside=false n=9
+edge 14 t=[0.0000,30.0000]
+  vs cyl face r=4.0000 origin=[50.0, -0.3553390593273775, -20.355339059327378] axis=[0.0, 0.7071067811865476, 0.7071067811865476]: t_range=[24.787,75.213] all_inside=false n=9
+edge 15 t=[0.0000,30.0000]
+  vs cyl face r=4.0000 origin=[50.0, -0.3553390593273775, -20.355339059327378] axis=[0.0, 0.7071067811865476, 0.7071067811865476]: t_range=[24.787,75.213] all_inside=false n=9
+AFTER oblique Front: curves=2 circles=0 ellipse_visible=0 ellipse_hidden=0
+   POLY n=2 HiddenDashed first=Some([10.808164115469182, 0.0])
+   POLY n=2 HiddenDashed first=Some([10.808164115469175, 30.0])
+AFTER oblique Top: curves=2 circles=0 ellipse_visible=1 ellipse_hidden=1
+   ELLIPSE c=(50.0000,20.0000) a=5.6569 b=4.0000 rot=-90.00 HiddenDashed
+   ELLIPSE c=(50.0000,50.0000) a=5.6569 b=4.0000 rot=90.00 VisibleOutline
+AFTER oblique Right: curves=2 circles=0 ellipse_visible=0 ellipse_hidden=0
+   POLY n=2 HiddenDashed first=Some([-35.42562584220408, 0.0])
+   POLY n=2 HiddenDashed first=Some([-5.4256258422040915, 30.0])
+AFTER oblique drawing: DIMENSION=2 ELLIPSE=4 CIRCLE=0
 ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s

@@ -17,7 +17,7 @@
   "branch": "task/WP-D4",
   "worktree": "G:/newcad/.worktrees/WP-D4",
   "merge_commits": [
-    "153f3ac (merge master 4482858 into task/WP-D4)", "ef72338 (final merge master c85be59 = the Lead's shell-error wording fix; full suite then 0 failed)"
+    "153f3ac (merge master 4482858 into task/WP-D4)", "ef72338 (merge master c85be59 = the Lead's shell-error wording fix)", "bf1dbe7 (review fixes: third-angle layout, DXF-subset wording/group fix, oblique through-hole fixture; final merge master b2cd361; 51 binaries / 259 passed / 0 failed)"
   ],
   "environment": {
     "cwd": "G:/newcad/.worktrees/WP-D4",
@@ -72,11 +72,11 @@
       "after": {
         "status": "PASSED",
         "dxf_dimension_entities": 4,
-        "dxf_text_entities": 20,
+        "dxf_text_entities": 20, "projection_symbol": "THIRD ANGLE printed in the title block and the TOP VIEW label is above the FRONT VIEW label (third-angle layout)",
         "dxf_text_contains_part_name": true,
         "title_block_fields": ["PART NAME", "MATERIAL", "DRAWING NO", "SCALE", "REV", "DATE", "UNITS/THIRD ANGLE"],
         "section_label": "SECTION A-A",
-        "section_hatch_records": 21
+        "section_hatch_line_entities": 20, "section_hatch_string_count": 21, "section_view_line_entities": 158, "section_line_line_entities": 1, "section_line_text_entities": 2
       }
     },
     {
@@ -104,10 +104,13 @@
         "right_view_circle_radius_mm": 6.0,
         "top_view_circles": 1,
         "top_view_circle_radius_mm": 5.0,
-        "oblique_exit_native_ellipse": {
+        "oblique_through_hole_native_ellipses": {
+          "count": 2,
+          "layers": ["VisibleOutline (near rim)", "HiddenDashed (far rim, genuinely hidden from a top view of a 45-degree hole)"],
           "semi_major_mm": 5.656854249492379,
           "semi_minor_mm": 4.0,
-          "analytic": "r/cos45 = 5.656854249492381, r = 4"
+          "analytic": "r/cos45 = 5.656854249492381, r = 4",
+          "note": "the earlier fixture started the cylinder at the plate mid-plane (blind hole); it was corrected to a true through hole, which is why both entry/exit ellipses now exist"
         },
         "note": "curves are native CIRCLE/ELLIPSE entities, never chord polylines; the projection is a real third-angle layout (see view_layout_is_projection_aligned)"
       }
@@ -134,7 +137,7 @@
         "section_area_mm2": 6921.8,
         "analytic_area_mm2": 6921.4602,
         "chord_error_mm2": 0.34,
-        "hatch_lines": 21,
+        "hatch_line_entities": 20, "hatch_string_count": 21, "section_view_line_entities": 158, "section_line_line_entities": 1, "section_line_text_entities": 2,
         "cutting_line": "A-A line on the SECTION_LINE layer in the front view",
         "section_label": "SECTION A-A"
       }
@@ -159,6 +162,8 @@
         "front_top_share_x": true,
         "front_right_share_z": true,
         "isometric_view": "present",
+        "third_angle_layout": true,
+        "top_view_above_front_view": true,
         "title_block": "A3 sheet, 180 x 40 mm, part name / material / scale / date / number / revision / units / third angle"
       }
     }
@@ -189,6 +194,8 @@
   "notes": [
     "The acceptance criteria named in the task are pinned twice: at kernel level (crates/aether-kernel/tests/wp_d4_drawing.rs) and through the product HTTP channel (crates/aether-app/tests/wp_d4_drawing_export.rs).",
     "The dimension source is the loaded .aether source: @param length declarations plus planar-sketch distance constraints. The kernel matcher takes plain DimensionSeed values, measures the 3D B-Rep (extents, parallel-plane gaps, cylinder diameters/radii) and pairs them within 1e-6; a source value the model does not contain is reported as unmatched and never drawn (an entirely unanchored drawing is refused with HTTP 409).",
-    "No tolerance was relaxed, no existing test was deleted/skipped, no contract file and no tools/gate_s/** file was modified. The drawing module lives in the file that already owned the DXF/SVG writers (hlr_drafting.rs); aether-render needed no change because the 2D drawing is vector output, not raster/GPU rendering (documented in REPORT section 5)."
+    "The shipped DXF is a documented DXF R2000 (AC1015) subset: no entity handles (group 5), owner references (group 330) or subclass markers (group 100); no ARC entity (partially visible/side-on curves fall back to polylines); DIMENSION definition points follow the fixed convention documented on AnalyticalHlrEngine (42 = exact measurement, 1001/AETHER XDATA = source label).",
+    "No tolerance was relaxed, no existing test was deleted/skipped, no contract file and no tools/gate_s/** file was modified. The drawing module lives in the file that already owned the DXF/SVG writers (hlr_drafting.rs); aether-render needed no change because the 2D drawing is vector output, not raster/GPU rendering (documented in REPORT section 5).",
+    "The view layout is strict third angle (TOP above FRONT, RIGHT to the right of FRONT) and the title block prints THIRD ANGLE; both facts are asserted together in dxf_has_dimension_and_text so the symbol and the placement cannot drift apart again."
   ]
 }

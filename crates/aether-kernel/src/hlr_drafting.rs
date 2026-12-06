@@ -6,8 +6,9 @@
 //!    projection of a [`BRepSolid`] with quantitative invisibility (QI) and true view-dependent
 //!    line styles. Straight topological edges, cylindrical silhouette generators and cylinder
 //!    axes are projected; exact curved edges (`Circle` / `Ellipse` / B-spline) are recovered from
-//!    the solid's exact B-Rep and emitted as *native* 2D curves (`CIRCLE` / `ARC` / `ELLIPSE`
-//!    entities) instead of being silently dropped or discretised into chords.
+//!    the solid's exact B-Rep. Fully visible/hidden closed curves are emitted as native 2D
+//!    `CIRCLE` / `ELLIPSE` entities; partially visible or side-on curves fall back to polylines
+//!    (chords) — no `ARC` entity is written (see the DXF-subset note on [`AnalyticalHlrEngine`]).
 //! 2. **Minimum 2D drawing closure** (M06 / WP-D4): a parametric drawing whose dimensions are
 //!    derived from a [`DimensionSeed`] list (the caller maps `@param` declarations and planar
 //!    sketch distance constraints into seeds), matched against measurements taken from the 3D
@@ -115,8 +116,9 @@ pub struct HlrSegment2D {
 /// A *native* 2D curve recovered from an exact B-Rep edge.
 ///
 /// The straight-line `segments` of a projection intentionally keep their historical shape; curved
-/// geometry is carried here so a DXF/SVG writer can emit real `CIRCLE` / `ARC` / `ELLIPSE`
-/// entities instead of a chain of chords (register A11: "曲面边丢失 / 圆边起点=终点被丢弃").
+/// geometry is carried here so a DXF/SVG writer can emit real `CIRCLE` / `ELLIPSE` entities
+/// instead of a chain of chords (no `ARC` entity is produced; partially visible/side-on curves
+/// fall back to polylines) (register A11: "曲面边丢失 / 圆边起点=终点被丢弃").
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum HlrCurve2D {
     /// Full circle in view coordinates.
@@ -246,6 +248,9 @@ pub struct ThreeViewLayout {
     pub width_mm: f64,
     pub height_mm: f64,
     pub views: Vec<HlrPlacedView>,
+    /// Sheet position reserved for the section view (third-angle: upper row, right of `TOP VIEW`).
+    #[serde(default)]
+    pub section_origin: Option<Point2<f64>>,
 }
 
 impl ThreeViewLayout {
@@ -255,6 +260,19 @@ impl ThreeViewLayout {
 }
 
 /// Analytical Hidden Line Removal (HLR) engine with Silhouette Extraction & Quantitative Invisibility (QI).
+///
+/// # DXF output subset
+///
+/// The drawing writers emit a **DXF R2000 (AC1015) subset**: `HEADER` / `TABLES`
+/// (`LTYPE` / `LAYER` / `STYLE` / `DIMSTYLE` / `APPID`) / `BLOCKS` / `ENTITIES` / `EOF`, with
+/// `LINE`, `CIRCLE`, `ELLIPSE`, `TEXT`, `DIMENSION` and anonymous dimension blocks. The writer
+/// intentionally does **not** emit entity handles (group `5`), owner references (group `330`) or
+/// subclass markers (group `100`), and it writes no `ARC` entity (partially visible / side-on
+/// curves become `Polyline` chords). `DIMENSION` definition points follow this fixed convention:
+/// linear (`70 = 0`) uses `10` = dimension-line point and `13` / `14` = the two extension-line
+/// origins; diameter (`70 = 3`) uses `10` = a point on the circle and `15` = the centre; radius
+/// (`70 = 4`) uses `10` = a point on the circle, `15` = the centre and `40` = leader length.
+/// `42` carries the exact measurement and `1001/AETHER` XDATA carries the source label + value.
 pub struct AnalyticalHlrEngine;
 
 /// Standard A3 landscape sheet used by the drawing writers.
@@ -388,7 +406,7 @@ impl AnalyticalHlrEngine {
 
         // 3. Exact curved edges -> native 2D curves (register A11 fix). A rim circle stored as a
         //    single exact B-Rep edge (start == end) used to project to nothing (zero length in the
-        //    segment path); here it becomes a CIRCLE / ARC / ELLIPSE.
+        //    segment path); here it becomes a CIRCLE / ELLIPSE (or a clean polyline fallback).
         let mut curves = extract_exact_curves_2d(solid, &basis);
 
         // Coincident curves (e.g. the near and far rim of a through hole project onto each other)
@@ -473,8 +491,9 @@ impl AnalyticalHlrEngine {
         svg
     }
 
-    /// Generate 3-view (Front, Top, Right) engineering drawing in AutoCAD DXF R2000 format with
-    /// standard ISO layers, projection alignment and native curve entities.
+    /// Generate the 3-view (Front, Top, Right) engineering drawing as a DXF R2000 (AC1015)
+    /// **subset** with ISO layers, third-angle projection alignment and native curved entities
+    /// (see the DXF-subset note on [`AnalyticalHlrEngine`] for the exact group-code contract).
     pub fn export_three_view_dxf(solid: &BRepSolid) -> String {
         let layout = Self::three_view_layout(solid);
         let mut dxf = String::with_capacity(32768);
@@ -657,6 +676,15 @@ impl AnalyticalHlrEngine {
     /// Lay out already-projected views. The first three are assumed to be front / right / top.
     pub fn layout_views(views: Vec<HlrViewProjection>) -> ThreeViewLayout {
         layout_projected_views(views)
+    }
+
+    /// Lay out already-projected views in third-angle projection (TOP above FRONT) and reserve the
+    /// upper-row slot for a section view of the given view-local size in millimetres.
+    pub fn layout_views_with_section(
+        views: Vec<HlrViewProjection>,
+        section_size_mm: Option<(f64, f64)>,
+    ) -> ThreeViewLayout {
+        layout_projected_views_with_section(views, section_size_mm)
     }
 }
 
@@ -1142,33 +1170,37 @@ fn smooth_seam_edges(exact: &crate::exact_brep::ExactManifoldSolidBRep) -> Vec<u
     out
 }
 
-/// True when a full circle is an internal parameterisation ring of a cylindrical face rather than
-/// a real part edge: its plane is perpendicular to the bore/boss axis, it has the face radius, and
-/// its centre lies strictly inside the face's axial extent (a rim always sits at the extent ends).
-fn is_internal_cylinder_ring(solid: &BRepSolid, center: Point3<f64>, normal: Vector3<f64>, radius: f64) -> bool {
-    for face in &solid.faces {
-        let AnalyticalSurface::Cylinder {
-            origin,
-            axis,
-            radius: face_radius,
-        } = &face.surface
-        else {
+/// True when a closed exact curve is an internal parameterisation ring of a cylindrical face rather
+/// than a real part edge: every sampled point lies on the wall of one cylindrical face and strictly
+/// inside that face's axial extent (a real rim always sits at an extent end or at a face boundary).
+///
+/// This is applied to *every* closed curve type (circle, ellipse, closed B-spline) because the
+/// analytic-boolean exact B-Rep can carry such rings as any of them; without the filter they leak
+/// into the drawing as spurious hidden dashed circles/ellipses through the middle of a bore.
+fn is_internal_cylinder_ring(solid: &BRepSolid, samples: &[Point3<f64>]) -> bool {
+    if samples.len() < 8 {
+        return false;
+    }
+    'faces: for face in &solid.faces {
+        let AnalyticalSurface::Cylinder { origin, axis, radius } = &face.surface else {
             continue;
         };
-        if (face_radius - radius).abs() > 1e-6 {
-            continue;
-        }
         let ax = Vector3::from(*axis).normalize();
-        if normal.dot(&ax).abs() < 0.999 {
-            continue;
-        }
         let o = Point3::from(*origin);
-        let t = (center - o).dot(&ax);
         let (t_min, t_max) = face_axial_extent(solid, face, o, ax);
         let margin = ((t_max - t_min) * 0.01).max(1e-4);
-        if t > t_min + margin && t < t_max - margin {
-            return true;
+        for p in samples {
+            let d = p - o;
+            let t = d.dot(&ax);
+            if t <= t_min + margin || t >= t_max - margin {
+                continue 'faces;
+            }
+            let radial = (d - ax * t).norm();
+            if (radial - *radius).abs() > 1e-3 {
+                continue 'faces;
+            }
         }
+        return true;
     }
     false
 }
@@ -1191,13 +1223,8 @@ fn extract_exact_curves_2d(solid: &BRepSolid, basis: &ViewBasis) -> Vec<HlrCurve
         if samples_3d.len() < 2 {
             continue;
         }
-        if let ExactCurve3D::Circle { placement, radius } = &edge.curve_3d {
-            let range = (edge.t_end - edge.t_start).abs();
-            if range >= std::f64::consts::TAU - 1e-6
-                && is_internal_cylinder_ring(solid, placement.location, placement.axis_z, *radius)
-            {
-                continue;
-            }
+        if closed && is_internal_cylinder_ring(solid, &samples_3d) {
+            continue;
         }
         let samples_2d: Vec<Point2<f64>> = samples_3d.iter().map(|p| basis.project(*p)).collect();
         // Visibility of each sampled sub-segment (midpoint ray cast towards the camera).
@@ -1275,6 +1302,21 @@ fn standard_scale_denominators() -> [u32; 8] {
 }
 
 fn layout_projected_views(views: Vec<HlrViewProjection>) -> ThreeViewLayout {
+    layout_projected_views_with_section(views, None)
+}
+
+/// Lay out the views in **third-angle projection**, which is what the title block prints:
+///
+/// * lower row: `FRONT`, then `RIGHT` to its right (both bottom-aligned because they share the Z
+///   screen axis), then the isometric view;
+/// * upper row: `TOP` **above** the front view (third-angle: the top view is placed above the front
+///   view), with the optional section view to the right of the top view.
+///
+/// `section_size_mm` reserves the section slot so the chosen standard scale fits the whole sheet.
+fn layout_projected_views_with_section(
+    views: Vec<HlrViewProjection>,
+    section_size_mm: Option<(f64, f64)>,
+) -> ThreeViewLayout {
     let front = views
         .iter()
         .find(|v| v.view == OrthoProjectionView::Front)
@@ -1308,14 +1350,12 @@ fn layout_projected_views(views: Vec<HlrViewProjection>) -> ThreeViewLayout {
     let (iw, ih) = size(&iso);
 
     let gap = 15.0;
-    // Row 1: front | right | iso. Row 2: top | (section is placed by the drawing writer).
-    let row1_h = fh.max(rh).max(ih);
-    let row2_h = th;
-    let body_w = (fw + gap + rw).max(tw);
-    let iso_w = iw;
-    let total_w = body_w.max(fw + gap + rw.max(iso_w));
-    let total_w = total_w.max(fw + gap + rw + gap + iso_w);
-    let total_h = row1_h + gap + row2_h;
+    let (sw, sh) = section_size_mm.unwrap_or((0.0, 0.0));
+    let lower_row_h = fh.max(rh).max(ih);
+    let upper_row_h = th.max(sh);
+    let upper_row_w = tw + if section_size_mm.is_some() { gap + sw } else { 0.0 };
+    let total_w = (fw + gap + rw + gap + iw).max(upper_row_w);
+    let total_h = lower_row_h + gap + upper_row_h;
 
     let avail_w = A3_WIDTH_MM - 2.0 * SHEET_MARGIN_MM - 10.0;
     let avail_h = A3_HEIGHT_MM - DRAWING_AREA_BOTTOM_MM - SHEET_MARGIN_MM - 10.0;
@@ -1332,12 +1372,14 @@ fn layout_projected_views(views: Vec<HlrViewProjection>) -> ThreeViewLayout {
         denominator = n;
     }
 
-    // Place in a local y-up frame: row 2 at the bottom, row 1 above it.
-    let row2_y = 0.0;
-    let row1_y = row2_h + gap;
+    // Third-angle placement in a local y-up frame: front/right/iso in the lower row, top view in
+    // the upper row (above the front view), section slot to the right of the top view.
+    let lower_y = 0.0;
+    let upper_y = lower_row_h + gap;
     let front_x = 0.0;
     let right_x = fw + gap;
     let iso_x = fw + gap + rw + gap;
+    let section_origin = section_size_mm.map(|_| Point2::new(tw + gap, upper_y));
     let mut placed: Vec<HlrPlacedView> = Vec::new();
     let placed_view = |vp: HlrViewProjection, label: &str, x: f64, y: f64, scale: f64| -> HlrPlacedView {
         HlrPlacedView {
@@ -1352,10 +1394,10 @@ fn layout_projected_views(views: Vec<HlrViewProjection>) -> ThreeViewLayout {
             curves: vp.curves,
         }
     };
-    placed.push(placed_view(front, "FRONT VIEW", front_x, row1_y, scale));
-    placed.push(placed_view(right, "RIGHT VIEW", right_x, row1_y, scale));
-    placed.push(placed_view(top, "TOP VIEW", front_x, row2_y, scale));
-    placed.push(placed_view(iso, "ISOMETRIC VIEW", iso_x, row2_y, scale));
+    placed.push(placed_view(front, "FRONT VIEW", front_x, lower_y, scale));
+    placed.push(placed_view(right, "RIGHT VIEW", right_x, lower_y, scale));
+    placed.push(placed_view(iso, "ISOMETRIC VIEW", iso_x, lower_y, scale));
+    placed.push(placed_view(top, "TOP VIEW", front_x, upper_y, scale));
 
     // Shift the whole drawing into the sheet: centre it horizontally in the drawing area, put the
     // bottom at DRAWING_AREA_BOTTOM_MM and leave room for dimension lines.
@@ -1371,6 +1413,7 @@ fn layout_projected_views(views: Vec<HlrViewProjection>) -> ThreeViewLayout {
         width_mm: total_w * scale,
         height_mm: total_h * scale,
         views: placed,
+        section_origin: section_origin.map(|p| Point2::new(p.x + dx, p.y + dy)),
     }
 }
 
@@ -1753,10 +1796,39 @@ struct SectionDrawing {
 
 impl ComposedDrawing {
     fn compose(solid: &BRepSolid, seeds: &[DimensionSeed], spec: &DrawingSpec) -> Self {
-        let mut layout = AnalyticalHlrEngine::three_view_layout(solid);
-        if !spec.include_iso {
-            layout.views.retain(|v| v.view != OrthoProjectionView::Iso);
+        // 1. Project the orthographic views (+ optional isometric) in third-angle order.
+        let mut projections = vec![
+            AnalyticalHlrEngine::project_view(solid, OrthoProjectionView::Front),
+            AnalyticalHlrEngine::project_view(solid, OrthoProjectionView::Right),
+            AnalyticalHlrEngine::project_view(solid, OrthoProjectionView::Top),
+        ];
+        if spec.include_iso {
+            projections.push(AnalyticalHlrEngine::project_with_basis(
+                solid,
+                OrthoProjectionView::Iso,
+                ViewBasis::for_view(OrthoProjectionView::Iso),
+            ));
         }
+
+        // 2. Cut the section first: its footprint reserves the upper-row slot in the layout, so the
+        //    chosen standard scale always fits the sheet (no overflow when a section is added).
+        let axis = spec.section_axis.min(2);
+        let default_offset = (solid.bbox_min[axis] + solid.bbox_max[axis]) * 0.5;
+        let offset = spec.section_offset_mm.unwrap_or(default_offset);
+        let sv = AnalyticalHlrEngine::section_view_2d(solid, axis, offset);
+        let section_size = if sv.loops.is_empty() && sv.open_segments.is_empty() {
+            None
+        } else {
+            Some((
+                (sv.bbox_max.x - sv.bbox_min.x).max(1.0),
+                (sv.bbox_max.y - sv.bbox_min.y).max(1.0),
+            ))
+        };
+
+        // 3. Third-angle layout: TOP above FRONT (matching the printed THIRD ANGLE title block).
+        let layout = AnalyticalHlrEngine::layout_views_with_section(projections, section_size);
+
+        // 4. Place the source-matched dimensions into their views' sheet coordinates.
         let report = match_dimension_seeds(solid, seeds);
         let mut placed: Vec<PlacedDimension> = Vec::new();
         let mut stack_per_view: Vec<(OrthoProjectionView, usize)> = Vec::new();
@@ -1788,34 +1860,21 @@ impl ComposedDrawing {
             });
         }
 
-        // Section view: cut through the middle of the section axis unless requested otherwise.
-        let axis = spec.section_axis.min(2);
-        let default_offset = (solid.bbox_min[axis] + solid.bbox_max[axis]) * 0.5;
-        let offset = spec.section_offset_mm.unwrap_or(default_offset);
-        let sv = AnalyticalHlrEngine::section_view_2d(solid, axis, offset);
-        let section = if sv.loops.is_empty() && sv.open_segments.is_empty() {
-            None
-        } else {
-            // Place the section view next to the others, to the right of the top view.
-            let front = layout
-                .view(OrthoProjectionView::Front)
-                .cloned()
-                .unwrap_or_else(|| layout.views[0].clone());
-            let top = layout.view(OrthoProjectionView::Top).cloned();
-            let sw = (sv.bbox_max.x - sv.bbox_min.x).max(1.0);
-            let sh = (sv.bbox_max.y - sv.bbox_min.y).max(1.0);
+        // 5. Place the section view into the slot reserved by the layout.
+        let section = section_size.map(|_| {
             let scale = layout.scale;
-            let origin = match &top {
-                Some(t) => Point2::new(t.origin.x + top_width(&layout) + 25.0, t.origin.y),
-                None => Point2::new(front.origin.x + 25.0, front.origin.y),
-            };
+            let origin = layout
+                .section_origin
+                .unwrap_or_else(|| match layout.view(OrthoProjectionView::Top) {
+                    Some(top_view) => Point2::new(top_view.origin.x + top_width(&layout) + 15.0, top_view.origin.y),
+                    None => Point2::new(SHEET_MARGIN_MM, DRAWING_AREA_BOTTOM_MM),
+                });
             let to_sheet = |p: Point2<f64>| -> Point2<f64> {
                 Point2::new(
                     origin.x + (p.x - sv.bbox_min.x) * scale,
                     origin.y + (p.y - sv.bbox_min.y) * scale,
                 )
             };
-
             let loops: Vec<Vec<Point2<f64>>> = sv
                 .loops
                 .iter()
@@ -1827,7 +1886,9 @@ impl ComposedDrawing {
                 .map(|&(a, b)| (to_sheet(a), to_sheet(b)))
                 .collect();
             let bmin = to_sheet(sv.bbox_min);
-            // Cutting-plane line drawn on the front view: horizontal at the section plane position.
+            // The A-A cutting line is drawn on the FRONT view for a Z-normal section (the only axis
+            // whose cut line is drawn today; X/Y sections are labelled but carry no A-A line — see
+            // REPORT section 5).
             let cut_line = if axis == 2 {
                 layout.view(OrthoProjectionView::Front).map(|v| {
                     let z = offset;
@@ -1841,16 +1902,15 @@ impl ComposedDrawing {
             } else {
                 None
             };
-            let _ = (sw, sh);
-            Some(SectionDrawing {
+            SectionDrawing {
                 label: "SECTION A-A".to_string(),
                 loops,
                 open_segments,
                 bbox_min: bmin,
                 cut_line,
                 offset_mm: offset,
-            })
-        };
+            }
+        });
 
         Self {
             layout,
@@ -2386,8 +2446,9 @@ fn dimension_text_position(dim: &PlacedDimension) -> Point2<f64> {
     }
 }
 
-/// Anonymous block definition + entities for one DIMENSION entity (proper R2000 DXF structure: the
-/// dimension graphics live in the block the entity references).
+/// Anonymous block definition + entities for one DIMENSION entity (the dimension graphics live in
+/// the anonymous block the entity references; the exact group-code subset is documented on
+/// [`AnalyticalHlrEngine`]).
 fn render_dimension(index: usize, dim: &PlacedDimension, handles: &mut u32) -> (String, String, String) {
     let block_name = format!("*D{}", index);
     let mut block = String::new();
@@ -2428,22 +2489,51 @@ fn render_dimension(index: usize, dim: &PlacedDimension, handles: &mut u32) -> (
     write!(block, "0\nENDBLK\n").unwrap();
 
     // Entity referencing the block. 70 = linear/diameter/radius type; 42 = actual measurement.
+    //
+    // This is the documented DXF-R2000 *subset* (see the note on `AnalyticalHlrEngine`): no group
+    // 5/330/100, exactly one group 10 per entity, and group 40 is the leader length for
+    // diameter/radius (never the measured radius/diameter — the exact measurement is group 42).
     let type_code = match dim.kind {
         DrawingDimensionKind::Diameter => 3,
         DrawingDimensionKind::Radius => 4,
         _ => 0,
     };
+    let def_point = match dim.kind {
+        DrawingDimensionKind::Horizontal => {
+            let y = dim.view_bbox_min.y - (12.0 + 9.0 * dim.stack as f64);
+            Point2::new((dim.a.x + dim.b.x) * 0.5, y)
+        }
+        DrawingDimensionKind::Vertical => {
+            let x = dim.view_bbox_min.x - (14.0 + 9.0 * dim.stack as f64);
+            Point2::new(x, (dim.a.y + dim.b.y) * 0.5)
+        }
+        // Diameter/radius: group 10 is a point on the circle.
+        _ => dim.b,
+    };
     let mut entity = String::new();
     write!(
         entity,
         "0\nDIMENSION\n8\nDIMENSIONS\n2\n{}\n3\nSTANDARD\n10\n{:.6}\n20\n{:.6}\n30\n0.0\n11\n{:.6}\n21\n{:.6}\n31\n0.0\n",
-        block_name,
-        text_pos.x,
-        text_pos.y,
-        dimension_text_position(dim).x,
-        dimension_text_position(dim).y
+        block_name, def_point.x, def_point.y, text_pos.x, text_pos.y
     )
     .unwrap();
+    if type_code == 0 {
+        // Linear: 13/14 = the two extension-line origins.
+        write!(
+            entity,
+            "13\n{:.6}\n23\n{:.6}\n33\n0.0\n14\n{:.6}\n24\n{:.6}\n34\n0.0\n",
+            dim.a.x, dim.a.y, dim.b.x, dim.b.y
+        )
+        .unwrap();
+    } else {
+        // Diameter/radius: 15 = centre, 40 = leader length.
+        write!(
+            entity,
+            "15\n{:.6}\n25\n{:.6}\n35\n0.0\n40\n{:.6}\n",
+            dim.a.x, dim.a.y, 18.0
+        )
+        .unwrap();
+    }
     write!(
         entity,
         "70\n{}\n1\n{}\n42\n{:.6}\n",
@@ -2452,34 +2542,6 @@ fn render_dimension(index: usize, dim: &PlacedDimension, handles: &mut u32) -> (
         dim.value_mm
     )
     .unwrap();
-    if type_code == 0 {
-        write!(
-            entity,
-            "13\n{:.6}\n23\n{:.6}\n33\n0.0\n14\n{:.6}\n24\n{:.6}\n34\n0.0\n",
-            dim.a.x, dim.a.y, dim.b.x, dim.b.y
-        )
-        .unwrap();
-    } else if type_code == 3 {
-        // Diameter: group 10 = point on circle, group 15 = centre.
-        write!(
-            entity,
-            "10\n{:.6}\n20\n{:.6}\n30\n0.0\n15\n{:.6}\n25\n{:.6}\n35\n0.0\n40\n{:.6}\n",
-            dim.a.x,
-            dim.a.y,
-            dim.b.x,
-            dim.b.y,
-            (dim.b - dim.a).norm()
-        )
-        .unwrap();
-    } else {
-        // Radius: group 10 = point on circle, group 15 = centre, group 40 = leader length.
-        write!(
-            entity,
-            "10\n{:.6}\n20\n{:.6}\n30\n0.0\n15\n{:.6}\n25\n{:.6}\n35\n0.0\n40\n{:.6}\n",
-            dim.a.x, dim.a.y, dim.b.x, dim.b.y, 18.0
-        )
-        .unwrap();
-    }
     write!(entity, "1001\nAETHER\n1000\n{}\n1000\n{:.6}\n", dim.label, dim.value_mm).unwrap();
     (block, String::new(), entity)
 }

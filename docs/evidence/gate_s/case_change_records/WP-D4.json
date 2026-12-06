@@ -24,7 +24,7 @@
       "type": "dxf_contains",
       "action": "add",
       "spec": {"export": "drawing_dxf", "tokens": ["SECTION A-A", "SECTION_HATCH"], "min_counts": [1, 20]},
-      "semantics": "PASS iff the captured export text contains every token at least the matching min_count times.",
+      "semantics": "PASS iff the captured export text contains every token at least the matching min_count times. Counting is by substring occurrences, so a layer token also counts its LAYER-table declaration once (measured: SECTION_HATCH 21 = 20 LINE entities + 1 table entry; SECTION_VIEW 159 = 158 + 1; SECTION_LINE 4 = 1 LINE + 2 'A' TEXT + 1). min_counts are conservative under that convention; a stricter variant may count `0\nLINE\n8\n<layer>\n` records.",
       "why": "Title block (part name/material/scale), section label and hatch layer are byte-level facts of the shipped DXF; no existing assertion type expresses 'text token present with count' for DXF/SVG exports. Implemented next to `check_export_bytes` (gate-fix scope)."
     },
     {
@@ -63,7 +63,7 @@
           "min_counts": [1, 1, 1, 1]
         }
       },
-      "oracle": "WP-D4 measured: 4 DIMENSION entities with group-42 values [120,90,40,16] mm (== @param values == 3D sizes, residual 0); 20 TEXT entities (PART NAME/MATERIAL/DRAWING NO/SCALE/REV/DATE/UNITS); 21 SECTION_HATCH records; the same fixture on master 3e489d2 gives DIMENSION=0/TEXT=0.",
+      "oracle": "WP-D4 measured: 4 DIMENSION entities with group-42 values [120,90,40,16] mm (== @param values == 3D sizes, residual 0); 20 TEXT entities (PART NAME/MATERIAL/DRAWING NO/SCALE/REV/DATE/UNITS); 20 SECTION_HATCH LINE entities (string count 21); the same fixture on master 3e489d2 gives DIMENSION=0/TEXT=0.",
       "requires": ["instrument: drawing_dim_values_1e6 + dxf_contains (above)", "product: POST /api/export/drawing_dxf (WP-D4, delivered)"],
       "evidence": [
         "docs/evidence/waves/WP-D4/proven_red.json#dxf_has_dimension_and_text",
@@ -91,7 +91,7 @@
       "expect": {
         "drawing_dim_count": {"export": "hlr_dxf", "field": "CIRCLE", "expect_min": 1}
       },
-      "oracle": "WP-D4 measured on this exact fixture: 1 native CIRCLE (side view; the two rim circles of a through hole project onto each other, so a correct drawing shows one). Baseline 3e489d2: 0 circles for this part (only the Z-axis hard-code exists).",
+      "oracle": "WP-D4 measured on this exact fixture: 1 native CIRCLE (side view; the two rim circles of a through hole project onto each other, so a correct drawing shows one). Baseline 3e489d2: 0 circles for this part (only the Z-axis hard-code exists), so baseline is red under both 2 and 1. A future stricter assertion should check the circle centre/radius rather than only the count.",
       "requires": ["product: WP-D4 kernel HLR curve recovery (delivered)"],
       "evidence": ["docs/evidence/waves/WP-D4/proven_red.json#hlr_curved_edge_correct"]
     },
@@ -117,7 +117,7 @@
           "min_counts": [1, 20, 4, 1]
         }
       },
-      "oracle": "WP-D4 measured: Z=20 section = 2 exact cut loops, 21 hatch records on SECTION_HATCH, SECTION_VIEW contour records and the A-A cutting line on SECTION_LINE in the front view; baseline had only a standalone section SVG (no cutting line, not part of the drawing).",
+      "oracle": "WP-D4 measured: Z=20 section = 2 exact cut loops, 20 hatch LINE entities on SECTION_HATCH (string count 21), 158 SECTION_VIEW LINE entities and the A-A cutting line (1 LINE + 2 'A' TEXT) on SECTION_LINE in the front view; baseline had only a standalone section SVG (no cutting line, not part of the drawing).",
       "requires": ["instrument: dxf_contains (above)", "product: POST /api/export/drawing_dxf section view (WP-D4, delivered)"],
       "evidence": ["docs/evidence/waves/WP-D4/proven_red.json#section_view_exists"]
     },
@@ -142,6 +142,26 @@
       "oracle": "WP-D4 measured: 3 native circles, one per view (front Y-hole r8, right X-hole r6, top Z-hole r5); baseline 3e489d2: 1 circle (Z hard-code only), X/Y rims missing.",
       "requires": ["product: WP-D4 kernel HLR curve recovery (delivered)"],
       "evidence": ["docs/evidence/waves/WP-D4/proven_red.json#hlr_curved_edge_correct"]
+    },
+    {
+      "id": "B-G-drawing-dims-housing-corpus",
+      "action": "add_case",
+      "corpus": "B",
+      "class": "M",
+      "build": "analytic",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {"op": "evaluate", "model": "docs/challenge_exam/models/gbx45_housing.aether"},
+        {"op": "export", "kind": "drawing_dxf"}
+      ],
+      "expect": {
+        "http": {"step": 1, "value": "2xx"},
+        "drawing_dim_count": {"export": "drawing_dxf", "expect_min": 1}
+      },
+      "oracle": "Smoke oracle only (real-corpus coverage): the 23-@param housing model must produce a drawing with at least one source-anchored dimension; exact values are to be pinned by the Gate-S owner from the first run.",
+      "requires": ["product: POST /api/export/drawing_dxf (WP-D4, delivered)"],
+      "evidence": ["docs/evidence/waves/WP-D4/REPORT.md section 5-10"]
     },
     {
       "id": "C-AUDIT-M06-drawing-refuses-without-source",

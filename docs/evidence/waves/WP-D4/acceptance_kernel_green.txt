@@ -1,5 +1,5 @@
    Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-D4\crates\aether-kernel)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 31.01s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 36.49s
      Running tests\wp_d4_drawing.rs (G:/newcad/target/wt/WP-D4\debug\deps\wp_d4_drawing-2da9c6ac5f7e8442.exe)
 
 running 6 tests

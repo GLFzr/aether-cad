@@ -1,3 +1,9 @@
+   Compiling cadrum v0.9.2 (G:\newcad\.worktrees\WP-D4\vendor\cadrum)
+    Checking aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-D4\crates\aether-kernel-occt)
     Checking aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-D4\crates\aether-kernel)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7.11s
-exit=0
+    Checking aether-lang v0.1.0 (G:\newcad\.worktrees\WP-D4\crates\aether-lang)
+    Checking aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-D4\crates\aether-assembly)
+    Checking aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-D4\crates\aether-decompiler)
+    Checking aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-D4\crates\aether-mcp)
+    Checking aether-app v0.1.0 (G:\newcad\.worktrees\WP-D4\crates\aether-app)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 22.68s

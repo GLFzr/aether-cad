@@ -56,11 +56,19 @@ fn plate_with_axis_holes() -> BRepSolid {
 fn plate_with_oblique_hole() -> BRepSolid {
     let kernel = HybridGeometryKernel::new();
     let base = kernel.create_box(100.0, 70.0, 30.0, "oblique_plate").expect("box");
+    // The cylinder primitive starts at `center` and extends `height` along the axis, so the base
+    // must sit outside the plate below the bottom face for this to be a *through* hole: starting at
+    // the plate mid-plane would make it a blind hole (its flat bottom rim is then a real hidden
+    // edge, and only one entry/exit curve exists).
     let hole = kernel
         .create_cylinder(
             4.0,
-            100.0,
-            [50.0, 35.0, 15.0],
+            200.0,
+            [
+                50.0,
+                35.0 - 50.0 * std::f64::consts::FRAC_1_SQRT_2,
+                15.0 - 50.0 * std::f64::consts::FRAC_1_SQRT_2,
+            ],
             [0.0, std::f64::consts::FRAC_1_SQRT_2, std::f64::consts::FRAC_1_SQRT_2],
             "oblique_hole",
         )
@@ -96,6 +104,24 @@ fn ellipses(view: &HlrViewProjection) -> Vec<(f64, f64, f64, f64)> {
                 layer: HlrLineLayer::VisibleOutline,
                 ..
             } => Some((center.x, center.y, *semi_major, *semi_minor)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// All ellipses of a view with their layer (a through hole seen along its axis shows the near rim
+/// visible and the far rim hidden: both are reality, not leakage).
+fn ellipses_all_layers(view: &HlrViewProjection) -> Vec<(f64, f64, f64, f64, HlrLineLayer)> {
+    view.curves
+        .iter()
+        .filter_map(|c| match c {
+            HlrCurve2D::Ellipse {
+                center,
+                semi_major,
+                semi_minor,
+                layer,
+                ..
+            } => Some((center.x, center.y, *semi_major, *semi_minor, *layer)),
             _ => None,
         })
         .collect()
@@ -181,17 +207,30 @@ fn hlr_curved_edge_correct() {
     // face-on and must draw two native ellipses with semi-axes r/cos45 and r.
     let oblique = plate_with_oblique_hole();
     let oblique_top = AnalyticalHlrEngine::project_view(&oblique, OrthoProjectionView::Top);
-    let oblique_ellipses = ellipses(&oblique_top);
-    // The coalesced exact B-Rep of this fixture exposes one of the two oblique entry/exit curves as
-    // an ellipse edge (the other is disclosed as missing in REPORT section 5); what is delivered
-    // must be a *native* ellipse with the exact analytic semi-axes, not a chord chain or a wrong
-    // circle.
+    // A 45-degree *through* hole has two entry/exit curves; both are 3D ellipses and both project
+    // face-on in the top view. The near (upper) rim is visible, the far (lower) rim is genuinely
+    // hidden from a top view of a 45-degree hole, so the drawing shows two native ellipses with the
+    // exact analytic semi-axes (never a chord chain or a wrong circle).
+    let oblique_ellipses = ellipses_all_layers(&oblique_top);
     assert_eq!(
         oblique_ellipses.len(),
-        1,
-        "top view must draw the oblique exit curve as one native ellipse, got {oblique_ellipses:?}"
+        2,
+        "top view must draw both oblique entry/exit curves as native ellipses, got {oblique_ellipses:?}"
     );
-    for (cx, cy, a, bb) in &oblique_ellipses {
+    let visible = oblique_ellipses
+        .iter()
+        .filter(|(.., layer)| *layer == HlrLineLayer::VisibleOutline)
+        .count();
+    let hidden = oblique_ellipses
+        .iter()
+        .filter(|(.., layer)| *layer == HlrLineLayer::HiddenDashed)
+        .count();
+    assert_eq!(
+        visible, 1,
+        "exactly the near oblique rim is visible: {oblique_ellipses:?}"
+    );
+    assert_eq!(hidden, 1, "exactly the far oblique rim is hidden: {oblique_ellipses:?}");
+    for (cx, cy, a, bb, _layer) in &oblique_ellipses {
         assert!(
             (*a - 4.0 * std::f64::consts::SQRT_2).abs() < 1e-6,
             "oblique exit-ellipse semi-major must be r/cos45 = {:.6}, got {a}",
@@ -245,11 +284,16 @@ fn view_layout_is_projection_aligned() {
     );
     assert!(
         right.origin.x > front.origin.x + front.sheet_width(),
-        "the right view must be placed to the right of the front view"
+        "third-angle: the right view must be placed to the right of the front view"
     );
+    // Third-angle projection (what the title block prints): the top view sits ABOVE the front view.
+    // (First angle would place it below; the two must never be mixed, and the title-block symbol
+    // and the placement are asserted together in `dxf_has_dimension_and_text`.)
     assert!(
-        top.origin.y + top.sheet_height() < front.origin.y,
-        "the top view must be placed below the front view"
+        top.origin.y >= front.origin.y + front.sheet_height(),
+        "third-angle: the top view must be placed ABOVE the front view, got top bottom {} vs front top {}",
+        top.origin.y,
+        front.origin.y + front.sheet_height()
     );
 }
 
@@ -320,10 +364,36 @@ fn section_view_exists() {
         dxf.contains("SECTION_LINE"),
         "drawing must carry the A-A cutting line in the parent view"
     );
-    let hatch_lines = dxf.matches("SECTION_HATCH").count();
+    // Count real LIN Eentities per layer (an entity record starts with "0\nLINE\n8\n<layer>\n"),
+    // not raw substring occurrences (which also count the LAYER table definition).
+    let count_layer_entities = |layer: &str| -> usize { dxf.matches(&format!("0\nLINE\n8\n{}\n", layer)).count() };
+    let hatch_lines = count_layer_entities("SECTION_HATCH");
     assert!(
-        hatch_lines > 20,
-        "the DXF section must contain real hatch lines, got {hatch_lines} SECTION_HATCH records"
+        hatch_lines >= 20,
+        "the DXF section must contain real hatch LINE entities, got {hatch_lines} on SECTION_HATCH"
+    );
+    let section_contours = count_layer_entities("SECTION_VIEW");
+    assert!(
+        section_contours >= 50,
+        "the section contour must be real LINE entities, got {section_contours} on SECTION_VIEW"
+    );
+    let cut_lines = count_layer_entities("SECTION_LINE");
+    assert!(
+        cut_lines >= 1,
+        "the A-A cutting line must be a real LINE entity, got {cut_lines} on SECTION_LINE"
+    );
+    let cut_labels = dxf
+        .matches(
+            "0
+TEXT
+8
+SECTION_LINE
+",
+        )
+        .count();
+    assert!(
+        cut_labels >= 2,
+        "the A-A cutting line must carry two 'A' end marks, got {cut_labels} TEXT entities on SECTION_LINE"
     );
 }
 
@@ -558,6 +628,36 @@ fn dxf_has_dimension_and_text() {
     assert!(texts.iter().any(|t| t == "RIGHT VIEW"));
     assert!(export.scale_denominator >= 1);
     assert!(export.view_count >= 3, "front/right/top/(iso) views expected");
+
+    // The printed projection symbol must MATCH the actual view placement (register A11: a drawing
+    // whose title block says THIRD ANGLE while the top view sits below the front view is a
+    // first-angle layout with a false symbol). Third angle = TOP VIEW above FRONT VIEW.
+    assert!(
+        texts.iter().any(|t| t.contains("THIRD ANGLE")),
+        "the title block must print the projection symbol, got: {texts:?}"
+    );
+    let label_origin = |label: &str| -> Option<(f64, f64)> {
+        entities.iter().find_map(|(kind, groups)| {
+            if kind != "TEXT" {
+                return None;
+            }
+            let text = groups.get(&1)?.first()?;
+            if text != label {
+                return None;
+            }
+            let x = groups.get(&10)?.first()?.trim().parse::<f64>().ok()?;
+            let y = groups.get(&20)?.first()?.trim().parse::<f64>().ok()?;
+            Some((x, y))
+        })
+    };
+    let front_label = label_origin("FRONT VIEW").expect("FRONT VIEW label with a position");
+    let top_label = label_origin("TOP VIEW").expect("TOP VIEW label with a position");
+    assert!(
+        top_label.1 > front_label.1,
+        "THIRD ANGLE is printed, so the TOP VIEW label must be above the FRONT VIEW label on the          sheet (front y = {:.3}, top y = {:.3})",
+        front_label.1,
+        top_label.1
+    );
 
     // SVG output is a second, independent delivery channel with the same content.
     let svg = AnalyticalHlrEngine::export_drawing_svg(&solid, &params(&solid), &drawing_spec()).text;
