@@ -20,7 +20,8 @@
   },
   "merge_commits": [
     "0313591 (merge master cd3e41b into task/WP-D3)",
-    "earlier: merge master 20354e0 (no conflicts; master never touched crates/aether-assembly)"
+    "earlier: merge master 20354e0 (no conflicts; master never touched crates/aether-assembly)",
+    "0402643 (final merge master 67224f2: WP-S9 DFM; assembly suite 39 lib + 10 acceptance green)"
   ],
   "baseline_worktree": "G:/newcad/.worktrees/WP-D3-red (detached HEAD cd3e41b; product code untouched, only the baseline probe file copied in)",
   "product_code_identity_note": "git diff --stat 084826a cd3e41b -- crates/aether-assembly is empty: the P0-2 detector code is byte-identical on all three merged master states, so the probe measured at 084826a, at 20354e0 and at cd3e41b is the same product code. All logs are kept.",
@@ -51,7 +52,11 @@
       "exit_code": 101,
       "baseline_summary": "overlap_x_1mm: clashes=0 (expected 1); overlap_y_1mm: clashes=0; plate_stack_overlap_1mm: clashes=0. `test result: FAILED. 0 passed; 3 failed`.",
       "raw_log": "docs/evidence/waves/WP-D3/proven_red_baseline_probe_cd3e41b.txt",
-      "before": {"clashes_1mm_along_x": 0, "clashes_1mm_along_y": 0, "clashes_stacked_plates_1mm": 0},
+      "before": {
+        "clashes_1mm_along_x": 0,
+        "clashes_1mm_along_y": 0,
+        "clashes_stacked_plates_1mm": 0
+      },
       "after": {
         "status": "PASSED",
         "clashes": 1,
@@ -75,7 +80,11 @@
       "exit_code": 101,
       "baseline_summary": "overlap_3axis_50mm: clashes=0 (expected 1). Same run controls: overlap_3axis_10mm: clashes=1 (10.0) and gap_0_5mm: clashes=0 — the probe reproduces the audit table, it is not a broken harness.",
       "raw_log": "docs/evidence/waves/WP-D3/proven_red_baseline_probe_cd3e41b.txt",
-      "before": {"clashes_3axis_50mm": 0, "clashes_3axis_10mm_control": 1, "clashes_gap_0_5mm_control": 0},
+      "before": {
+        "clashes_3axis_50mm": 0,
+        "clashes_3axis_10mm_control": 1,
+        "clashes_gap_0_5mm_control": 0
+      },
       "after": {
         "status": "PASSED",
         "clashes": 1,
@@ -98,11 +107,17 @@
       "exit_code": 101,
       "baseline_summary": "Against master the acceptance file cannot compile: the `interference` module / `AssemblyGraph::interference_report` are the deliverable. The compiling probe records the behavioural absence: MateSolveReport carries only clashes: Vec<(String,String,f64)> (bbox penetration depth), the 2 mm gap case returns clashes=0 and no distance field; the only distance entries on master are the kernel's per-point BrepMeshDistanceIndex::unsigned_distance and the MCP point-to-point aether_measure_spatial_distance (Gate-S B-F-min-distance is UNKNOWN/absent for that reason).",
       "raw_log": "docs/evidence/waves/WP-D3/proven_red_baseline_probe_cd3e41b.txt",
-      "before": {"solid_to_solid_distance_entry": null, "min_distance_for_2mm_gap": null},
+      "before": {
+        "solid_to_solid_distance_entry": null,
+        "min_distance_for_2mm_gap": null
+      },
       "after": {
         "status": "PASSED",
         "min_distance_mm": 2.0,
-        "min_distance_pair": ["PlateA", "PlateB"],
+        "min_distance_pair": [
+          "PlateA",
+          "PlateB"
+        ],
         "distance_accuracy": "exact_triangle_mesh",
         "pairs": 0,
         "interference_volume_mm3": 0.0,
@@ -119,7 +134,18 @@
       "exit_code": 101,
       "baseline_summary": "PRE-FIX containment: pairs=0 triangle_pairs=0 volume=0 min_distance=Some(25.0) accuracy=exact_triangle_mesh clashes=[('Outer','Inner',25.0)] — the structured report silently dropped the whole-body containment while clashes still reported it.",
       "raw_log": "docs/evidence/waves/WP-D3/proven_red_containment_prefix.txt",
-      "before": {"pairs": 0, "interference_volume_mm3": 0.0, "min_distance_mm": 25.0, "clashes": [["Outer", "Inner", 25.0]]},
+      "before": {
+        "pairs": 0,
+        "interference_volume_mm3": 0.0,
+        "min_distance_mm": 25.0,
+        "clashes": [
+          [
+            "Outer",
+            "Inner",
+            25.0
+          ]
+        ]
+      },
       "after": {
         "status": "PASSED",
         "pairs": 1,
@@ -129,7 +155,13 @@
         "interference_volume_mm3": 125000.0,
         "volume_method": "exact_inner_mesh_volume",
         "min_distance_mm": 0.0,
-        "clashes": [["Outer", "Inner", 25.0]]
+        "clashes": [
+          [
+            "Outer",
+            "Inner",
+            25.0
+          ]
+        ]
       }
     },
     {
@@ -143,12 +175,29 @@
       "exit_code": 101,
       "baseline_summary": "BASELINE gap_0p5mm_discrimination: gap_clashes=0 (correct: 0), overlap_clashes=0 (correct: 1) — master cannot tell a 0.5 mm clearance from a 1 mm interpenetration, so '0 clashes' was not evidence of clearance.",
       "raw_log": "docs/evidence/waves/WP-D3/proven_red_baseline_probe_cd3e41b.txt",
-      "before": {"gap_0_5mm_clashes": 0, "overlap_1mm_clashes": 0},
+      "before": {
+        "gap_0_5mm_clashes": 0,
+        "overlap_1mm_clashes": 0
+      },
       "after": {
         "status": "PASSED",
-        "gap_0p5mm": {"pairs": 0, "triangle_pairs": 0, "interference_volume_mm3": 0.0, "min_distance_mm": 0.5, "clashes": []},
-        "control_overlap_10mm": {"pairs": 1, "depth_mm": 10.0, "volume_mm3": 1000.0, "triangle_pairs": 14},
-        "control_overlap_1mm": {"clashes": 1, "depth_mm": 1.0}
+        "gap_0p5mm": {
+          "pairs": 0,
+          "triangle_pairs": 0,
+          "interference_volume_mm3": 0.0,
+          "min_distance_mm": 0.5,
+          "clashes": []
+        },
+        "control_overlap_10mm": {
+          "pairs": 1,
+          "depth_mm": 10.0,
+          "volume_mm3": 1000.0,
+          "triangle_pairs": 14
+        },
+        "control_overlap_1mm": {
+          "clashes": 1,
+          "depth_mm": 1.0
+        }
       }
     }
   ],
@@ -162,7 +211,7 @@
     {
       "command": "cargo test -j 1 -p aether-assembly",
       "exit_code": 0,
-      "summary": "38 passed / 0 failed (lib unit+integration) + 10 passed / 0 failed (wp_d3_interference). Baseline at cd3e41b = 28 passed / 0 failed; delta is exactly 10 new lib tests + 10 new acceptance tests, no existing test removed, skipped or relaxed.",
+      "summary": "39 passed / 0 failed (lib unit+integration) + 10 passed / 0 failed (wp_d3_interference) on the final merged tree. Baseline at cd3e41b = 28 passed / 0 failed; delta = this WP's 10 new lib tests + 10 new acceptance tests, plus 1 DFM test merged from master WP-S9; no existing test removed, skipped or relaxed.",
       "raw_log": "docs/evidence/waves/WP-D3/assembly_suite_green_merged.txt"
     },
     {
@@ -174,7 +223,7 @@
     {
       "command": "cargo test -j 1 -p aether-app --test chassis_boundary_eval",
       "exit_code": 0,
-      "summary": "1 passed / 0 failed (30.14 s, same as the pre-fix round) — the real chassis assembly still reports 0 static/jounce/steer/car-body clashes with the containment-aware narrow phase.",
+      "summary": "1 passed / 0 failed (29.86 s on the final merged tree) — the real chassis assembly still reports 0 static/jounce/steer/car-body clashes with the containment-aware narrow phase.",
       "raw_log": "docs/evidence/waves/WP-D3/app_chassis_green.txt"
     },
     {
@@ -202,14 +251,81 @@
   ],
   "measured_values": {
     "raw_log": "docs/evidence/waves/WP-D3/measured_values.txt (regenerated after the B1/B2 fix)",
-    "plate_overlap_1mm": {"interference_volume_mm3": 10000.0, "penetration_depth_mm": 1.0, "triangle_pairs": 36, "clashes": [["PlateA", "PlateB", 1.0]]},
-    "plate_overlap_50mm": {"interference_volume_mm3": 125000.0, "penetration_depth_mm": 50.0, "triangle_pairs": 18, "clashes": [["CubeA", "CubeB", 50.0]]},
-    "entity_distance_2mm": {"min_distance_mm": 2.0, "distance_accuracy": "exact_triangle_mesh", "pairs": 0, "clashes": []},
-    "gap_0p5mm": {"min_distance_mm": 0.5, "pairs": 0, "triangle_pairs": 0, "interference_volume_mm3": 0.0, "clashes": []},
-    "control_overlap_10mm": {"penetration_depth_mm": 10.0, "interference_volume_mm3": 1000.0, "triangle_pairs": 14, "clashes": [["CubeA", "CubeB", 10.0]]},
-    "containment_outer_100_inner_50": {"containment": true, "triangles": 0, "penetration_depth_mm": 25.0, "interference_volume_mm3": 125000.0, "volume_method": "exact_inner_mesh_volume", "min_distance_mm": 0.0, "clashes": [["Outer", "Inner", 25.0]]},
-    "frame_window_clearance_2mm": {"min_distance_mm": 2.0, "bbox_distance_mm": 0.0, "pairs": 0, "clashes": []},
-    "touching_plates": {"min_distance_mm": 0.0, "pairs": 0, "note": "contact is not interference; mates.rs keeps its documented coplanar-contact clash with depth 0.0"}
+    "plate_overlap_1mm": {
+      "interference_volume_mm3": 10000.0,
+      "penetration_depth_mm": 1.0,
+      "triangle_pairs": 36,
+      "clashes": [
+        [
+          "PlateA",
+          "PlateB",
+          1.0
+        ]
+      ]
+    },
+    "plate_overlap_50mm": {
+      "interference_volume_mm3": 125000.0,
+      "penetration_depth_mm": 50.0,
+      "triangle_pairs": 18,
+      "clashes": [
+        [
+          "CubeA",
+          "CubeB",
+          50.0
+        ]
+      ]
+    },
+    "entity_distance_2mm": {
+      "min_distance_mm": 2.0,
+      "distance_accuracy": "exact_triangle_mesh",
+      "pairs": 0,
+      "clashes": []
+    },
+    "gap_0p5mm": {
+      "min_distance_mm": 0.5,
+      "pairs": 0,
+      "triangle_pairs": 0,
+      "interference_volume_mm3": 0.0,
+      "clashes": []
+    },
+    "control_overlap_10mm": {
+      "penetration_depth_mm": 10.0,
+      "interference_volume_mm3": 1000.0,
+      "triangle_pairs": 14,
+      "clashes": [
+        [
+          "CubeA",
+          "CubeB",
+          10.0
+        ]
+      ]
+    },
+    "containment_outer_100_inner_50": {
+      "containment": true,
+      "triangles": 0,
+      "penetration_depth_mm": 25.0,
+      "interference_volume_mm3": 125000.0,
+      "volume_method": "exact_inner_mesh_volume",
+      "min_distance_mm": 0.0,
+      "clashes": [
+        [
+          "Outer",
+          "Inner",
+          25.0
+        ]
+      ]
+    },
+    "frame_window_clearance_2mm": {
+      "min_distance_mm": 2.0,
+      "bbox_distance_mm": 0.0,
+      "pairs": 0,
+      "clashes": []
+    },
+    "touching_plates": {
+      "min_distance_mm": 0.0,
+      "pairs": 0,
+      "note": "contact is not interference; mates.rs keeps its documented coplanar-contact clash with depth 0.0"
+    }
   },
   "notes": [
     "Detection is the BVH + triangle-pair narrow phase, never bounding-box overlap: every detection test asserts `triangles > 0` for surface interpenetration, whole-body containment asserts `containment = true` with `triangles = 0` (no surface intersection by definition), and the negative control has fully overlapping AABBs with a 2 mm clearance and must stay silent.",

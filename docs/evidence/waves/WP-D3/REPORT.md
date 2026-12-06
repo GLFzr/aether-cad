@@ -1,7 +1,7 @@
 # WP-D3 报告 — 干涉窄相（M03 / 审计 P0-2）
 
 - 分支：`task/WP-D3`（worktree `G:/newcad/.worktrees/WP-D3`）
-- 提交：`04a2389`（窄相 + `mates.rs` 判据 + 结构化报告）、`837df17`（首轮证据）、**`f66944c`（审查 B1/B2 修复）**；合并 `master` = `0313591`（master `cd3e41b`）
+- 提交：`04a2389`（窄相 + `mates.rs` 判据 + 结构化报告）、`837df17`（首轮证据）、**`f66944c`（审查 B1/B2 修复）**、`a335c76`（审查修复证据）；合并 `master`：`0313591`（master `cd3e41b`）+ **`0402643`（收尾 master `67224f2`，WP-S9 DFM 合并）**
 - 基线（proven-red 用）：`cd3e41b`（worktree `G:/newcad/.worktrees/WP-D3-red`，detached HEAD；产品代码未改，只拷入基线探针）。补充：`git diff --stat 084826a cd3e41b -- crates/aether-assembly` 为空 —— P0-2 判据代码在 084826a/20354e0/cd3e41b 三个 master 上逐字节相同，三批探针测的是同一份产品代码。
 - 证据目录：`docs/evidence/waves/WP-D3/`（REPORT.md、REVIEW.md、proven_red.json、baseline 探针与日志、green 日志、measured_values.txt、gate_s_case_draft.json）+ `docs/evidence/gate_s/case_change_records/WP-D3.json`
 - 报数（V3 §1 口径）：**`fixed = 1`**（M03 真做出能力：BVH + 三角形对窄相、整件包含、实体最小距离、`mates.rs` 判据修复、结构化输出）；**`resolved = 0`**（没有用"拒绝/永远报无干涉"消解任何一条）；**`not_covered = 3`**（见 §5：任意形体精确干涉体积、产品出口/Gate-S 黑盒落地、OCCT 后端路径）
@@ -29,13 +29,13 @@
 | `contained_body_is_reported_with_exact_volume` 绿（审查 B1） | PASSED。Outer=100³ ⊃ Inner=[25,75]³：`pairs=1`、`containment=true`、`triangles=0`、`depth=25.0`、`volume=125,000.000000`（`exact_inner_mesh_volume`，即内件精确体积 50³）、`min_distance=0`；`clashes=[("Outer","Inner",25.0)]`（与包含余量一致） | 同上 | **通过** |
 | `gap_0p5mm_not_detected` 绿（审查 B2） | PASSED。0.5 mm 间隙：`pairs=[]、triangle_pairs=0、volume=0.0、min_distance=0.5`、`clashes=[]`；同测试 10 mm 角部正例控制：`pairs=1、depth=10.0、volume=1,000` | 同上 | **通过** |
 | 三条必过判据 + 两条审查新增都有 proven-red（基线 master / 修复前 tip 红） | 有，见 §3：1 mm/50 mm 为**运行期红**（公开 API 探针：0/0，exit 101）；实体距离**编译期红**+行为缺失；B1 **修复前 tip（837df17）运行期红**（`pairs=0、volume=0、min_distance=25`）；B2 **master cd3e41b 运行期红**（判别失败：0.5 mm 间隙=0 与 1 mm 互穿=0 不可区分） | 见 §3 | **通过** |
-| `cargo test -j 1 -p aether-assembly` 全绿 | 合并树：**38 passed / 0 failed**（lib 单测）+ **10 passed / 0 failed**（`wp_d3_interference` 验收） | `cargo test -j 1 -p aether-assembly` | **通过** |
+| `cargo test -j 1 -p aether-assembly` 全绿 | 收尾合并树（`0402643` = master `67224f2`）：**39 passed / 0 failed**（lib 单测）+ **10 passed / 0 failed**（`wp_d3_interference` 验收） | `cargo test -j 1 -p aether-assembly` | **通过** |
 | 相关 kernel 测试全绿 | 合并树 `cargo test -j 1 -p aether-kernel`：**92 passed / 0 failed / 24 个 test 二进制** | `cargo test -j 1 -p aether-kernel` | **通过** |
-| 既有测试一个不少 | 基线 `-p aether-assembly` = **28 passed / 0 failed**；合并树 = 38 + 10 → 增量恰为 **10 条新单测 + 10 条新验收**（9 条窄相/距离 + 1 条包含；8 条首轮验收 + 2 条审查新增），无删除、无 skip/ignore、无断言放宽、无期望值改动；`mates.rs` 既有包含单测（期望 40 mm）原样通过 | 基线日志 `G:/newcad/target/wt/WP-D3-red/_logs/*` | **通过** |
+| 既有测试一个不少 | 基线 `-p aether-assembly` = **28 passed / 0 failed**；收尾合并树 = 39 + 10 → 增量 = **本 WP 10 条新单测 + 10 条新验收**（9 条窄相/距离 + 1 条包含；8 条首轮验收 + 2 条审查新增）+ master WP-S9 带来的 1 条 DFM 测试；无删除、无 skip/ignore、无断言放宽、无期望值改动；`mates.rs` 既有包含单测（期望 40 mm）原样通过 | 基线日志 `G:/newcad/target/wt/WP-D3-red/_logs/*` | **通过** |
 | 相关 app 回归（窄相换了引擎，真实 CAD 不许冒出假干涉） | `--test chassis_boundary_eval` **1 passed**（30.14 s，与首轮同耗时；静态/jounce/steer/车身贴合 clashes 全 0）、`--test phase6_app_wiring_eval` **8 passed**、`--test capability_boundary_eval` **1 passed** | 见证据日志 | **通过** |
 | fmt / clippy | `cargo fmt --all -- --check` exit 0；`cargo clippy -p aether-assembly --all-targets -- -D warnings` exit 0 | 见证据日志 | **通过** |
 
-日志：`acceptance_tests_green.txt`、`assembly_suite_green_merged.txt`（38+10）、`kernel_suite_green_merged.txt`、`app_*_green.txt`、`fmt_check_green.txt`、`clippy_assembly_green.txt`、`measured_values.txt`（B1/B2 修复后重生成）。
+日志：`acceptance_tests_green.txt`、`assembly_suite_green_merged.txt`（39+10，收尾合并树）、`kernel_suite_green_merged.txt`、`app_*_green.txt`、`fmt_check_green.txt`、`clippy_assembly_green.txt`、`measured_values.txt`（B1/B2 修复后重生成）。
 
 ## 3. proven-red（基线 commit / 用例名 / 修复前输出摘要）
 
