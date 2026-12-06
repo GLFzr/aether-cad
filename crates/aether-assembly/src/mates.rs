@@ -1,3 +1,6 @@
+use crate::interference::{
+    evaluate_pair, interference_report as build_interference_report, Aabb, InterferenceReport, PartMesh,
+};
 use nalgebra::{Isometry3, Point3, Translation3, Unit, UnitQuaternion, Vector3};
 use serde::{Deserialize, Serialize};
 
@@ -13,11 +16,6 @@ const AXIS_RESIDUAL_LEVER_MM: f64 = 10.0;
 /// Tolerance used when deciding whether an axis-aligned box pair is *touching*
 /// (coplanar face contact) rather than genuinely overlapping / separated.
 const AABB_TOUCH_EPS_MM: f64 = 1e-4;
-
-/// Deterministic non-axis ray direction used by the point-in-mesh parity test.
-/// Its components are incommensurable with the axis-aligned geometry produced by
-/// typical CAD primitives, which avoids grazing edge/vertex hits.
-const PARITY_RAY: [f64; 3] = [0.312_529_1, 0.540_237_7, 0.781_831_4];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AssemblyPartInstance {
@@ -552,17 +550,42 @@ impl AssemblyGraph {
         (wmin, wmax)
     }
 
-    fn world_triangles(&self, p: &AssemblyPartInstance) -> Vec<[Vector3<f64>; 3]> {
+    fn world_triangles(&self, p: &AssemblyPartInstance) -> Vec<[[f64; 3]; 3]> {
         p.local_triangles
             .iter()
             .map(|tri| {
                 [
-                    p.pose.transform_point(&Point3::from(tri[0])).coords,
-                    p.pose.transform_point(&Point3::from(tri[1])).coords,
-                    p.pose.transform_point(&Point3::from(tri[2])).coords,
+                    p.pose.transform_point(&Point3::from(tri[0])).coords.into(),
+                    p.pose.transform_point(&Point3::from(tri[1])).coords.into(),
+                    p.pose.transform_point(&Point3::from(tri[2])).coords.into(),
                 ]
             })
             .collect()
+    }
+
+    /// Narrow-phase interference and minimum-clearance report for this assembly.
+    ///
+    /// Unlike [`AssemblyGraph::solve_mates`] (which keeps the historical
+    /// `clashes: Vec<(name, name, depth)>` shape for its report), this is the
+    /// structured exit demanded by M03:
+    /// `{interference_volume_mm3, min_distance_mm, pairs:[{a, b, triangles, ...}]}`.
+    /// Detection is the BVH + triangle-pair narrow phase of
+    /// [`crate::interference`], never bounding-box overlap; `min_distance_mm` is the
+    /// exact triangle-level gap. Bodies without a mesh are reported as `bbox_only`.
+    ///
+    /// This is deliberately **not** computed inside [`AssemblyGraph::solve_mates`]:
+    /// the exact pairwise minimum distance is a per-call heavy query and the app's
+    /// kinematic sweeps call `solve_mates` hundreds of times.
+    pub fn interference_report(&self) -> InterferenceReport {
+        let parts: Vec<PartMesh> = self
+            .parts
+            .iter()
+            .map(|p| {
+                let (wmin, wmax) = self.world_aabb(p);
+                PartMesh::new(p.name.clone(), self.world_triangles(p), Aabb { min: wmin, max: wmax })
+            })
+            .collect();
+        build_interference_report(&parts)
     }
 
     /// Detect interferences between every part pair.
@@ -570,8 +593,13 @@ impl AssemblyGraph {
     /// Four distinct detections are combined and reported through the same
     /// `(part_a, part_b, penetration_depth_mm)` shape:
     /// 1. **AABB volume overlap** for parts without tessellation.
-    /// 2. **Surface piercing** (`meshes_strictly_intersect`) for tessellated
-    ///    parts, preserving the historical narrow phase.
+    /// 2. **Volumetric interpenetration** (`meshes_interfere`) for tessellated parts:
+    ///    a BVH over each triangle mesh finds every intersecting triangle pair, and a
+    ///    pair is only reported when the sampled surface of one body is strictly
+    ///    inside the other. This replaces the old strict edge-piercing test, which was
+    ///    silent for parallel-face interpenetration (two plates overlapping 1 mm or
+    ///    50 mm share only boundary lines, so no edge ever strictly pierced a
+    ///    triangle interior) — the P0-2 defect.
     /// 3. **Containment**: a tessellated part swallowed by another part produces
     ///    no triangle piercing at all, so a deterministic ray-parity test detects
     ///    it (reported depth = enclosing AABB margin).
@@ -581,7 +609,7 @@ impl AssemblyGraph {
         let mut clashes = Vec::new();
         for i in 0..self.parts.len() {
             let (a0, a1) = self.world_aabb(&self.parts[i]);
-            let mut tris_a_cache: Option<Vec<[Vector3<f64>; 3]>> = None;
+            let mut tris_a_cache: Option<Vec<[[f64; 3]; 3]>> = None;
             for j in (i + 1)..self.parts.len() {
                 let (b0, b1) = self.world_aabb(&self.parts[j]);
 
@@ -607,10 +635,14 @@ impl AssemblyGraph {
                     if has_tris {
                         let ta = tris_a_cache.get_or_insert_with(|| self.world_triangles(&self.parts[i]));
                         let tb = self.world_triangles(&self.parts[j]);
-                        let depth = if meshes_strictly_intersect(ta, &tb) {
-                            Some(min_pen)
-                        } else {
-                            containment_depth(ta, &tb, &a0, &a1, &b0, &b1)
+                        // One narrow phase for both cases: a surface interpenetration
+                        // reports the historical bbox penetration depth, while a
+                        // whole-body containment reports the containment margin (the
+                        // same value the old `containment_depth` computed).
+                        let depth = match evaluate_pair(ta, &tb) {
+                            Some(evaluation) if evaluation.containment => Some(evaluation.penetration_depth_mm),
+                            Some(_) => Some(min_pen),
+                            None => None,
                         };
                         if let Some(depth) = depth {
                             clashes.push((self.parts[i].name.clone(), self.parts[j].name.clone(), depth));
@@ -657,10 +689,6 @@ impl AssemblyGraph {
     }
 }
 
-fn aabb_contains(outer_min: &[f64; 3], outer_max: &[f64; 3], inner_min: &[f64; 3], inner_max: &[f64; 3]) -> bool {
-    (0..3).all(|k| inner_min[k] >= outer_min[k] - AABB_TOUCH_EPS_MM && inner_max[k] <= outer_max[k] + AABB_TOUCH_EPS_MM)
-}
-
 /// True when the part is a pure-translation placement of exactly the 12
 /// triangles of its local bounding box, i.e. an axis-aligned box in world space.
 fn is_axis_aligned_box(p: &AssemblyPartInstance) -> bool {
@@ -685,66 +713,6 @@ fn is_axis_aligned_box(p: &AssemblyPartInstance) -> bool {
         tri.iter()
             .all(|v| corners.iter().any(|c| (0..3).all(|k| (v[k] - c[k]).abs() <= 1e-9)))
     })
-}
-
-/// Depth by which the inner AABB is enclosed by the outer AABB (>= 0).
-fn containment_margin(outer_min: &[f64; 3], outer_max: &[f64; 3], inner_min: &[f64; 3], inner_max: &[f64; 3]) -> f64 {
-    (0..3)
-        .map(|k| (inner_min[k] - outer_min[k]).min(outer_max[k] - inner_max[k]))
-        .fold(f64::INFINITY, f64::min)
-        .max(0.0)
-}
-
-/// True when every sampled point of `inner` lies strictly inside the closed mesh
-/// `outer`. Samples the AABB centre, the eight AABB corners and up to sixteen
-/// mesh vertices spread over the triangle list.
-fn mesh_fully_inside(
-    inner: &[[Vector3<f64>; 3]],
-    outer: &[[Vector3<f64>; 3]],
-    inner_min: &[f64; 3],
-    inner_max: &[f64; 3],
-) -> bool {
-    if outer.is_empty() {
-        return false;
-    }
-    let mut samples: Vec<Vector3<f64>> = Vec::with_capacity(25);
-    samples.push(Vector3::new(
-        (inner_min[0] + inner_max[0]) * 0.5,
-        (inner_min[1] + inner_max[1]) * 0.5,
-        (inner_min[2] + inner_max[2]) * 0.5,
-    ));
-    for x in [inner_min[0], inner_max[0]] {
-        for y in [inner_min[1], inner_max[1]] {
-            for z in [inner_min[2], inner_max[2]] {
-                samples.push(Vector3::new(x, y, z));
-            }
-        }
-    }
-    let step = (inner.len() / 16).max(1);
-    for tri in inner.iter().step_by(step).take(16) {
-        samples.push(tri[0]);
-    }
-    samples.iter().all(|p| point_inside_mesh(p, outer))
-}
-
-/// Returns a positive depth when one tessellated part is completely swallowed by
-/// the other: containment produces no surface piercing at all, so a ray-parity
-/// test is the only way to see it.
-fn containment_depth(
-    ta: &[[Vector3<f64>; 3]],
-    tb: &[[Vector3<f64>; 3]],
-    a0: &[f64; 3],
-    a1: &[f64; 3],
-    b0: &[f64; 3],
-    b1: &[f64; 3],
-) -> Option<f64> {
-    if aabb_contains(b0, b1, a0, a1) && mesh_fully_inside(ta, tb, a0, a1) {
-        return Some(containment_margin(b0, b1, a0, a1));
-    }
-    if aabb_contains(a0, a1, b0, b1) && mesh_fully_inside(tb, ta, b0, b1) {
-        return Some(containment_margin(a0, a1, b0, b1));
-    }
-    None
 }
 
 fn unit_or(v: Vector3<f64>, fallback: Vector3<f64>) -> Vector3<f64> {
@@ -779,110 +747,6 @@ fn rotation_aligning(from: &Vector3<f64>, to: &Vector3<f64>) -> UnitQuaternion<f
     }
     let axis = Unit::new_normalize(perpendicular_axis(&f));
     UnitQuaternion::from_axis_angle(&axis, std::f64::consts::PI)
-}
-
-/// Ray/triangle crossing test (Moeller-Trumbore, both face orientations count).
-fn ray_crosses_triangle(origin: &Vector3<f64>, dir: &Vector3<f64>, tri: &[Vector3<f64>; 3]) -> bool {
-    let e1 = tri[1] - tri[0];
-    let e2 = tri[2] - tri[0];
-    let h = dir.cross(&e2);
-    let det = e1.dot(&h);
-    if det.abs() < 1e-12 {
-        return false;
-    }
-    let inv_det = 1.0 / det;
-    let s = origin - tri[0];
-    let u = inv_det * s.dot(&h);
-    if !(-1e-12..=1.0 + 1e-12).contains(&u) {
-        return false;
-    }
-    let q = s.cross(&e1);
-    let v = inv_det * dir.dot(&q);
-    if v < -1e-12 || u + v > 1.0 + 1e-12 {
-        return false;
-    }
-    let t = inv_det * e2.dot(&q);
-    t > 1e-9
-}
-
-/// Parity test: is `point` inside the closed triangle mesh `tris`?
-fn point_inside_mesh(point: &Vector3<f64>, tris: &[[Vector3<f64>; 3]]) -> bool {
-    let dir = Vector3::new(PARITY_RAY[0], PARITY_RAY[1], PARITY_RAY[2]);
-    let mut crossings = 0usize;
-    for tri in tris {
-        if ray_crosses_triangle(point, &dir, tri) {
-            crossings += 1;
-        }
-    }
-    crossings % 2 == 1
-}
-
-fn tri_aabb(t: &[Vector3<f64>; 3]) -> ([f64; 3], [f64; 3]) {
-    let mut mn = [f64::INFINITY; 3];
-    let mut mx = [f64::NEG_INFINITY; 3];
-    for p in t {
-        for k in 0..3 {
-            mn[k] = mn[k].min(p[k]);
-            mx[k] = mx[k].max(p[k]);
-        }
-    }
-    (mn, mx)
-}
-
-fn seg_strictly_pierces_tri(seg0: Vector3<f64>, seg1: Vector3<f64>, t: &[Vector3<f64>; 3]) -> bool {
-    let e1 = t[1] - t[0];
-    let e2 = t[2] - t[0];
-    let dir = seg1 - seg0;
-    let h = dir.cross(&e2);
-    let a = e1.dot(&h);
-    if a.abs() < 1e-10 {
-        return false;
-    }
-    let f = 1.0 / a;
-    let s = seg0 - t[0];
-    let u = f * s.dot(&h);
-    if u <= 1e-3 || u >= 1.0 - 1e-3 {
-        return false;
-    }
-    let q = s.cross(&e1);
-    let v = f * dir.dot(&q);
-    if v <= 1e-3 || u + v >= 1.0 - 1e-3 {
-        return false;
-    }
-    let param = f * e2.dot(&q);
-    param > 1e-3 && param < 1.0 - 1e-3
-}
-
-fn tris_strictly_intersect(a: &[Vector3<f64>; 3], b: &[Vector3<f64>; 3]) -> bool {
-    for i in 0..3 {
-        if seg_strictly_pierces_tri(a[i], a[(i + 1) % 3], b) || seg_strictly_pierces_tri(b[i], b[(i + 1) % 3], a) {
-            return true;
-        }
-    }
-    false
-}
-
-fn meshes_strictly_intersect(ta: &[[Vector3<f64>; 3]], tb: &[[Vector3<f64>; 3]]) -> bool {
-    let bounds_b: Vec<([f64; 3], [f64; 3])> = tb.iter().map(tri_aabb).collect();
-    for a in ta {
-        let (a0, a1) = tri_aabb(a);
-        for (idx, b) in tb.iter().enumerate() {
-            let (b0, b1) = bounds_b[idx];
-            if a1[0] < b0[0] - 1e-3
-                || a0[0] > b1[0] + 1e-3
-                || a1[1] < b0[1] - 1e-3
-                || a0[1] > b1[1] + 1e-3
-                || a1[2] < b0[2] - 1e-3
-                || a0[2] > b1[2] + 1e-3
-            {
-                continue;
-            }
-            if tris_strictly_intersect(a, b) {
-                return true;
-            }
-        }
-    }
-    false
 }
 
 #[cfg(test)]
