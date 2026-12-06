@@ -2780,11 +2780,18 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     "call aether_apply_code_patch first",
                 ));
             }
-            let (patched, count) =
-                SelfHealingOrchestrator::apply_healing_patches(&state.source_code, &state.snapshots)?;
-            if count > 0 && !patched.is_empty() {
-                state.source_code = patched.clone();
-                let ast = parse_aether_module(&patched).map_err(|d| d.to_string())?;
+            // Review H1: a patch only counts when it really changes the model. WP-K4's partially
+            // feasible fillet reports `fallback_value_mm == requested_value_mm` (a reduced
+            // *selection*, not a reduced radius): rewriting the radius to the same number changes
+            // nothing, and the old code still answered "Applied 1 patch(es)" while the audit kept
+            // reporting WARN_FILLET_DEGRADED — a success-without-a-change lie. The orchestrator
+            // now separates applied patches from no-ops; a run whose every patch is a no-op is an
+            // explicit unsupported/no-op answer, never a success.
+            let outcome = SelfHealingOrchestrator::apply_healing_patches_report(&state.source_code, &state.snapshots)?;
+            let warnings_before = state.snapshots.iter().filter(|s| s.healing_warning.is_some()).count();
+            if outcome.applied > 0 && !outcome.source.is_empty() {
+                state.source_code = outcome.source.clone();
+                let ast = parse_aether_module(&outcome.source).map_err(|d| d.to_string())?;
                 let report = state
                     .evaluator
                     .lock()
@@ -2795,16 +2802,63 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 state.snapshot_fillet_requests = classify_snapshot_fillet_requests(&ast, state.snapshots.len());
                 state.last_final_handle = report.final_handle;
                 state.active_step_index = state.snapshots.len().saturating_sub(1);
+            } else if !outcome.noop_patches.is_empty() {
+                // Nothing could be changed: report the no-op explicitly (review H1).
+                let reasons: Vec<String> = outcome
+                    .noop_patches
+                    .iter()
+                    .map(|noop| format!("step {}: {}", noop.step_index, noop.reason))
+                    .collect();
+                return Ok(tool_unsupported(
+                    name,
+                    format!(
+                        "the self-healing loop changed nothing ({}/{} warning(s) are no-op patches): {}",
+                        outcome.noop_patches.len(),
+                        warnings_before,
+                        reasons.join("; ")
+                    ),
+                    "the degradation is not a radius that can be reduced — change the selection (drop the \
+                     skipped edges) or the requested radius instead of re-running the loop",
+                ));
             }
+            let warnings_after = state.snapshots.iter().filter(|s| s.healing_warning.is_some()).count();
+            let noop_payload: Vec<Value> = outcome
+                .noop_patches
+                .iter()
+                .map(|noop| {
+                    json!({
+                        "step_index": noop.step_index,
+                        "requested_value_mm": noop.requested_value_mm,
+                        "fallback_value_mm": noop.fallback_value_mm,
+                        "reason": noop.reason,
+                    })
+                })
+                .collect();
             Ok(tool_ok(
                 name,
                 SOURCE_WORKSPACE,
                 json!({
-                    "patches_applied": count,
+                    "patches_applied": outcome.applied,
+                    "noop_patches": noop_payload,
+                    "warnings_before": warnings_before,
+                    "warnings_after": warnings_after,
                     "patched_source": state.source_code,
                     "snapshot_count": state.snapshots.len(),
                 }),
-                Some(format!("Applied {} self-healing patch(es).", count)),
+                Some(if outcome.applied == 0 {
+                    "No self-healing warning needed a patch.".to_string()
+                } else {
+                    format!(
+                        "Applied {} self-healing patch(es); {} warning(s) remain{}.",
+                        outcome.applied,
+                        warnings_after,
+                        if outcome.noop_patches.is_empty() {
+                            String::new()
+                        } else {
+                            format!("; {} no-op patch(es) were not counted", outcome.noop_patches.len())
+                        }
+                    )
+                }),
             ))
         }
         // WP-I10 / M10: design table + parameter sweep. One model, one cheap summary per

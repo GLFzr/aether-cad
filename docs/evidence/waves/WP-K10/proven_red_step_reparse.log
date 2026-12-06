@@ -1,0 +1,10 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K10\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 33.01s
+     Running tests\wp_k10_shell_step_reparse.rs (G:/newcad/target/wt/WP-K10\debug\deps\wp_k10_shell_step_reparse-06b77b808982001c.exe)
+
+running 2 tests
+error: test failed, to rerun pass `-p aether-kernel --test wp_k10_shell_step_reparse`
+
+Caused by:
+  process didn't exit successfully: `G:/newcad/target/wt/WP-K10\debug\deps\wp_k10_shell_step_reparse-06b77b808982001c.exe` (exit code: 0xc0000005, STATUS_ACCESS_VIOLATION)
+note: test exited abnormally; to see the full output pass --no-capture to the harness.

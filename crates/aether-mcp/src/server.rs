@@ -122,7 +122,8 @@ impl AetherMcpServer {
 mod tests {
     use super::*;
     use aether_contracts::{
-        ConstructiveOpKind, ConstructiveStepSnapshot, SourceSpanContract, TessellatedSolidContract,
+        ConstructiveOpKind, ConstructiveStepSnapshot, SelfHealingWarningContract, SourceSpanContract,
+        TessellatedSolidContract,
     };
     // Used by the spatial-anchor round-trip in the tool menu test (which now runs in both builds).
     #[allow(unused_imports)]
@@ -802,19 +803,94 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
         assert!(issues.iter().any(|i| i["code"] == "ERR_NO_OP_BOOLEAN"));
         assert!(issues[0]["suggested_fix"].as_str().unwrap().contains("25.0 mm"));
 
-        // 2. Test fillet degradation + self-healing loop
+        // 2. WP-S4: an infeasible fillet radius is now refused by the evaluator-level geometric
+        // invariant instead of being silently self-healed to a different radius and reported as a
+        // success. The JSON-RPC answer must be an explicit error, not a degraded snapshot.
         let src = "let plate = box(dx = 100.0mm, dy = 80.0mm, dz = 6.0mm)\n    |> fillet(target = edges(convex), radius = 12.0mm);";
-        let _ = srv.handle_jsonrpc_request(&json!({
-            "jsonrpc": "2.0",
-            "id": 2,
-            "method": "tools/call",
-            "params": { "name": "aether_apply_code_patch", "arguments": { "source_code": src } }
-        }));
-        assert!(srv.state.snapshots[1].healing_warning.is_some());
+        let refused = srv
+            .handle_jsonrpc_request(&json!({
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/call",
+                "params": { "name": "aether_apply_code_patch", "arguments": { "source_code": src } }
+            }))
+            .expect("a JSON-RPC answer");
+        assert!(
+            refused.get("result").is_none(),
+            "an impossible fillet radius must not be reported as a successful patch: {refused}"
+        );
+        let message = refused["error"]["message"].as_str().unwrap_or_default();
+        assert!(
+            message.contains("fillet")
+                && (message.contains("cannot be built")
+                    || message.contains("newly produced blend radius")
+                    || message.contains("measured material removal")),
+            "the refusal must name the feature and the measured/fit mismatch, got: {message}"
+        );
 
+        // 3. The self-healing loop itself stays covered with a *synthetic* healing warning whose
+        // fallback radius is feasible (2 mm on this 6 mm plate): it must patch the source,
+        // re-evaluate it successfully and clear the warning. (A real analytic self-heal target,
+        // 0.98 * face span, is still above the geometric bound; that estimate belongs to WP-K4, so
+        // the product loop cannot be driven by a real fillet warning until that is fixed.)
+        srv.state.source_code = src.to_string();
+        srv.state.snapshots = vec![ConstructiveStepSnapshot {
+            step_index: 1,
+            feature_name: "fillet".into(),
+            op_kind: ConstructiveOpKind::Fillet,
+            source_span: SourceSpanContract::default(),
+            volume_before_mm3: 48_000.0,
+            volume_after_mm3: 47_159.479718,
+            volume_delta_mm3: -840.520282,
+            surface_area_mm2: 30_400.0,
+            center_of_mass_mm: [50.0, 40.0, 3.0],
+            bbox_min_mm: [0.0, 0.0, 0.0],
+            bbox_max_mm: [100.0, 80.0, 6.0],
+            is_watertight: true,
+            execution_time_ms: 1.0,
+            main_solid_mesh: TessellatedSolidContract::default(),
+            ghost_tool_mesh: None,
+            faces: vec![],
+            edges: vec![],
+            healing_warning: Some(SelfHealingWarningContract {
+                feature_name: "fillet".into(),
+                requested_value_mm: 12.0,
+                fallback_value_mm: 2.0,
+                reason: "synthetic feasible fallback for the self-healing loop test".into(),
+                offending_edge_ids: vec![],
+                suggested_code_patch: "fillet(radius = 2.00mm)".into(),
+            }),
+            density_kg_m3: None,
+            mass_kg: None,
+            inertia_world_origin_kg_m2: None,
+            inertia_components_kg_m2: None,
+            mass_property_accuracy: None,
+            mass_property_note: None,
+            density_source: None,
+            representation_honesty: None,
+        }];
         let heal = call_tool(&mut srv, "aether_trigger_self_healing_loop", json!({}));
-        assert_eq!(heal["patches_applied"].as_u64().unwrap(), 1);
-        assert!(srv.state.snapshots[1].healing_warning.is_none());
+        assert_eq!(
+            heal["patches_applied"].as_u64().unwrap(),
+            1,
+            "the loop must patch the one healing warning: {heal}"
+        );
+        // The patch must actually rewrite the *radius* argument to the warning's fallback value
+        // (`rewrite_step_argument` formats it as `{:.3}{unit}`), and the re-evaluation must clear
+        // the warning. This is the patched_source half the case_change_record claims.
+        let patched = heal["patched_source"].as_str().expect("patched source text");
+        assert!(
+            patched.contains("radius = 2.000mm"),
+            "the healing loop must rewrite the fillet radius to the warning's fallback 2 mm, got: {patched}"
+        );
+        assert!(
+            !patched.contains("radius = 12.0mm"),
+            "the infeasible 12 mm request must be gone after healing, got: {patched}"
+        );
+        assert!(
+            srv.state.snapshots.iter().all(|snap| snap.healing_warning.is_none()),
+            "after the loop re-evaluates the patched source no degraded snapshot may remain"
+        );
     }
 
     #[test]

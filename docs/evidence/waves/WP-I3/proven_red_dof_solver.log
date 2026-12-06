@@ -1,0 +1,28 @@
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-I3\crates\aether-assembly)
+error[E0432]: unresolved import `aether_assembly::constraint_solver`
+  --> crates\aether-assembly\tests\wp_i3_dof_solver.rs:19:22
+   |
+19 | use aether_assembly::constraint_solver::{SolveFailureKind, SolveOptions};
+   |                      ^^^^^^^^^^^^^^^^^ could not find `constraint_solver` in `aether_assembly`
+
+error[E0432]: unresolved import `aether_assembly::dof_solver`
+  --> crates\aether-assembly\tests\wp_i3_dof_solver.rs:20:22
+   |
+20 | use aether_assembly::dof_solver::{diagnose_dof, solve_assembly, DofOptions};
+   |                      ^^^^^^^^^^ could not find `dof_solver` in `aether_assembly`
+
+error[E0433]: cannot find `dof_solver` in `aether_assembly`
+   --> crates\aether-assembly\tests\wp_i3_dof_solver.rs:113:36
+    |
+113 |     let initial = aether_assembly::dof_solver::measure_assembly_residuals(&graph);
+    |                                    ^^^^^^^^^^ could not find `dof_solver` in `aether_assembly`
+
+error[E0433]: cannot find `dof_solver` in `aether_assembly`
+   --> crates\aether-assembly\tests\wp_i3_dof_solver.rs:152:40
+    |
+152 |     let re_measured = aether_assembly::dof_solver::measure_assembly_residuals(&graph);
+    |                                        ^^^^^^^^^^ could not find `dof_solver` in `aether_assembly`
+
+Some errors have detailed explanations: E0432, E0433.
+For more information about an error, try `rustc --explain E0432`.
+error: could not compile `aether-assembly` (test "wp_i3_dof_solver") due to 4 previous errors

@@ -6,12 +6,13 @@
 
 use cadrum::{DVec3, Solid};
 
-use crate::OcctKernel;
+use crate::{OcctKernel, OcctProcessGuard};
 
 /// `create_box(dx, dy, dz)` = the axis-aligned box from the origin to `(dx, dy, dz)`.
 ///
 /// This mirrors the analytic kernel (`make_box_brep` builds `[0, dx] × [0, dy] × [0, dz]`).
 pub(crate) fn create_box(kernel: &OcctKernel, dx: f64, dy: f64, dz: f64) -> Result<u64, String> {
+    let _occt = OcctProcessGuard::acquire();
     // S15: a non-positive extent builds a degenerate or negative-volume solid. `Solid::cube`
     // accepts a negative extent (it just extrudes the other way) and `BRepPrimAPI_MakeBox`
     // raises on a zero extent, which would abort the process through the FFI boundary — so
@@ -39,6 +40,7 @@ pub(crate) fn create_cylinder(
     center: [f64; 3],
     axis: [f64; 3],
 ) -> Result<u64, String> {
+    let _occt = OcctProcessGuard::acquire();
     // S15 (WP-S7): non-positive radius/height is refused here too. The OCCT backend used to accept
     // a negative height as "extrude the other way"; the analytic kernel refuses it (no
     // reverse-direction convention), so accepting it on a fallback would silently produce a
@@ -107,6 +109,7 @@ pub(crate) fn mirror_solid(
     plane_normal: [f64; 3],
     merge_union: bool,
 ) -> Result<u64, String> {
+    let _occt = OcctProcessGuard::acquire();
     if !plane_origin.iter().all(|c| c.is_finite()) || !plane_normal.iter().all(|c| c.is_finite()) {
         return Err(format!(
             "mirror_solid: plane origin {plane_origin:?} / normal {plane_normal:?} must be finite"
@@ -145,6 +148,7 @@ pub(crate) fn mirror_solid(
 
 /// `translate_solid`: rigid translation by `delta`, returned under a new handle.
 pub(crate) fn translate_solid(kernel: &OcctKernel, base_handle: u64, delta: [f64; 3]) -> Result<u64, String> {
+    let _occt = OcctProcessGuard::acquire();
     if !delta.iter().all(|c| c.is_finite()) {
         return Err(format!("translate_solid: delta must be finite, got {delta:?}"));
     }
@@ -165,6 +169,7 @@ pub(crate) fn rotate_solid(
     axis: [f64; 3],
     angle_deg: f64,
 ) -> Result<u64, String> {
+    let _occt = OcctProcessGuard::acquire();
     if !axis.iter().all(|c| c.is_finite()) {
         return Err(format!("rotate_solid: axis must be finite, got {axis:?}"));
     }
@@ -189,6 +194,7 @@ pub(crate) fn rotate_solid(
 /// A zero/negative factor would build a degenerate or mirrored solid while reporting success, so it
 /// is refused before OCCT is called.
 pub(crate) fn scale_solid(kernel: &OcctKernel, base_handle: u64, factor: f64) -> Result<u64, String> {
+    let _occt = OcctProcessGuard::acquire();
     if !factor.is_finite() || factor <= 0.0 {
         return Err(format!(
             "scale_solid: factor must be a finite positive dimensionless number, got {factor}; \

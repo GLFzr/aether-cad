@@ -1,0 +1,20 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Checking aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-S4\crates\aether-kernel)
+    Checking aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S4\crates\aether-lang)
+    Checking aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-S4\crates\aether-decompiler)
+    Checking aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-S4\crates\aether-assembly)
+    Checking aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-S4\crates\aether-mcp)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-S4\crates\aether-app)
+    Checking aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-S4\crates\aether-kernel-occt)
+error: manual implementation of `.is_multiple_of()`
+    --> crates\aether-mcp\src\tools.rs:3099:12
+     |
+3099 |         if de_lines.len() % 2 != 0 {
+     |            ^^^^^^^^^^^^^^^^^^^^^^^ help: replace with: `!de_lines.len().is_multiple_of(2)`
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#manual_is_multiple_of
+     = note: `-D clippy::manual-is-multiple-of` implied by `-D warnings`
+     = help: to override `-D warnings` add `#[allow(clippy::manual_is_multiple_of)]`
+
+error: could not compile `aether-mcp` (lib test) due to 1 previous error

@@ -1,0 +1,21 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.35s
+     Running tests\wp_k5_baseline_ledger.rs (G:/newcad/target/wt/WP-K5\debug\deps\wp_k5_baseline_ledger-c354bb3679184d9b.exe)
+
+running 1 test
+test baseline_changes_ledger_complete ... FAILED
+
+failures:
+
+---- baseline_changes_ledger_complete stdout ----
+
+thread 'baseline_changes_ledger_complete' (132396) panicked at crates\aether-app\tests\wp_k5_baseline_ledger.rs:160:9:
+changed test `export_igs_empty_payload_is_error` has no WP-K5 ledger row naming it (baseline_changes_ledger_incomplete)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    baseline_changes_ledger_complete
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p aether-app --test wp_k5_baseline_ledger`

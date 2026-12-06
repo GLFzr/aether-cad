@@ -1,0 +1,15 @@
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-I3\crates\aether-assembly)
+error[E0432]: unresolved import `aether_assembly::constraint_solver`
+  --> crates\aether-assembly\tests\wp_i3_mechanism.rs:18:22
+   |
+18 | use aether_assembly::constraint_solver::{SolveFailureKind, SolveOptions};
+   |                      ^^^^^^^^^^^^^^^^^ could not find `constraint_solver` in `aether_assembly`
+
+error[E0432]: unresolved import `aether_assembly::mechanism`
+  --> crates\aether-assembly\tests\wp_i3_mechanism.rs:19:22
+   |
+19 | use aether_assembly::mechanism::{MechanismDriver, PlanarBody, PlanarJoint, PlanarMechanism, PlanarPose};
+   |                      ^^^^^^^^^ could not find `mechanism` in `aether_assembly`
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `aether-assembly` (test "wp_i3_mechanism") due to 2 previous errors

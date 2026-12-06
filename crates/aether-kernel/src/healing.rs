@@ -706,6 +706,46 @@ pub fn apply_shell_with_self_healing(
     }
     let open_ids: HashSet<u32> = evaluate_selector(solid, open_faces)?.into_iter().collect();
 
+    // WP-K10 / D4: a request that cannot leave a cavity is a request error, not a geometry result.
+    // This must be judged **per axis and open-face aware** (register F08): a removed face only needs
+    // one wall of thickness `t` on its axis, a closed axis needs two (`2t`). A single global
+    // `2t < min_extent` precondition falsely rejects legal open-top shells (the 100x80x50 box
+    // legitimately takes t = 30/35/39: the open +Z axis only needs t < 50 while the closed y axis
+    // needs 2t < 80), and a missing precondition lets a collapsing request silently return the
+    // unchanged body (a 2 mm plate open-top shelled by t = 2/2.5 came back Ok at 16,000 mm^3).
+    let mut open_axis = [false; 3];
+    for face in &solid.faces {
+        if !open_ids.contains(&face.face_id) {
+            continue;
+        }
+        let normal = Vector3::from(face.normal);
+        let axis = if normal.x.abs() >= normal.y.abs() && normal.x.abs() >= normal.z.abs() {
+            0
+        } else if normal.y.abs() >= normal.z.abs() {
+            1
+        } else {
+            2
+        };
+        if normal[axis].abs() > 0.8 {
+            open_axis[axis] = true;
+        }
+    }
+    for (axis, &axis_is_open) in open_axis.iter().enumerate() {
+        let extent = solid.bbox_max[axis] - solid.bbox_min[axis];
+        if !extent.is_finite() || extent <= 0.0 {
+            continue;
+        }
+        let walls = if axis_is_open { 1.0 } else { 2.0 };
+        let needed = walls * thickness_mm;
+        if needed >= extent - 1e-9 {
+            return Err(format!(
+                "shell: impossible thickness: a {thickness_mm:.6} mm inward shell cannot leave a cavity \
+                 in this body (axis {axis} spans {extent:.6} mm, {walls:.0} side(s) offset, so the walls \
+                 would need {needed:.6} mm of it)"
+            ));
+        }
+    }
+
     // Preferred path: analytic constant-wall-thickness offset. Every vertex is placed at exactly
     // `thickness_mm` inside its incident analytic surfaces (plane / cylinder / sphere / cone), so the
     // wall thickness is exact rather than a facet-plane approximation, and inner cavities (bores) are
@@ -846,6 +886,41 @@ fn shell_signed_distance(
     }
 }
 
+/// The *unoriented* geometric normal of an analytic surface at `p` (i.e. the surface's own normal
+/// before it is oriented against the material side). Needed when a face's offset surface has to be
+/// re-tagged: a bore cylinder's own normal points *into* the material, so the stored surface must be
+/// offset outwards (radius + t), not inwards.
+fn shell_surface_normal(surface: &AnalyticalSurface, p: Vector3<f64>) -> Option<Vector3<f64>> {
+    match surface {
+        AnalyticalSurface::Plane { normal, .. } => Vector3::from(*normal).try_normalize(1e-12),
+        AnalyticalSurface::Cylinder { origin, axis, .. } => {
+            let ax = Vector3::from(*axis).try_normalize(1e-12)?;
+            let d = p - Vector3::from(*origin);
+            let perp = d - ax * d.dot(&ax);
+            perp.try_normalize(1e-12)
+        }
+        AnalyticalSurface::Sphere { center, .. } => (p - Vector3::from(*center)).try_normalize(1e-12),
+        AnalyticalSurface::Cone {
+            origin,
+            axis,
+            semi_angle_deg,
+            ..
+        } => {
+            let u = Vector3::from(*axis).try_normalize(1e-12)?;
+            let alpha = semi_angle_deg.to_radians();
+            let d = p - Vector3::from(*origin);
+            let h = d.dot(&u);
+            let perp = d - u * h;
+            let rho = perp.norm();
+            if rho < 1e-9 {
+                return None;
+            }
+            Some((perp / rho) * alpha.cos() - u * alpha.sin())
+        }
+        _ => None,
+    }
+}
+
 /// Analytic parameters of the surface at signed distance `shift` from `surface`, with `sign` the
 /// orientation of `surface` relative to the material (see [`shell_signed_distance`]).
 fn shell_offset_surface(surface: &AnalyticalSurface, sign: f64, shift: f64) -> AnalyticalSurface {
@@ -953,8 +1028,14 @@ fn build_analytic_inner_polys(
                 -thickness_mm
             };
             if offset_surfaces[*fi].is_none() {
-                let (_, n) = shell_signed_distance(&face.surface, &normal_hint, Vector3::from(*v))?;
-                let sign = if n.dot(&normal_hint) >= 0.0 { 1.0 } else { -1.0 };
+                // The offset surface's *parameters* must come from the surface's own normal vs the
+                // material-outward hint, not from `shell_signed_distance`'s already-oriented normal
+                // (which is always within 90 deg of the hint). Getting this from the oriented normal
+                // silently shrank every cavity cylinder by `t` instead of growing it (a Ø20 bore's
+                // offset bore came out at radius 5 instead of 15, which the tessellated volume could
+                // not see but the exact B-Rep attribution could not survive).
+                let own_normal = shell_surface_normal(&face.surface, Vector3::from(*v))?;
+                let sign = if own_normal.dot(&normal_hint) >= 0.0 { 1.0 } else { -1.0 };
                 offset_surfaces[*fi] = Some(shell_offset_surface(&face.surface, sign, shift));
             }
             constraints.push(ShellOffsetConstraint {

@@ -1,0 +1,24 @@
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-K5\crates\aether-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.99s
+     Running tests\wp_k5_self_healing_noop.rs (G:/newcad/target/wt/WP-K5\debug\deps\wp_k5_self_healing_noop-e966cd88556a1c19.exe)
+
+running 1 test
+test self_healing_noop_is_not_reported_as_applied ... FAILED
+
+failures:
+
+---- self_healing_noop_is_not_reported_as_applied stdout ----
+
+thread 'self_healing_noop_is_not_reported_as_applied' (160312) panicked at crates\aether-mcp\tests\wp_k5_self_healing_noop.rs:67:5:
+assertion `left == right` failed: H1: rewriting `radius = 20.0mm` to the same 20.0 mm is not an applied patch: {"content":[{"text":"aether_trigger_self_healing_loop is unsupported here: the self-healing loop changed nothing (1/1 warning(s) are no-op patches): step 2: the degradation warning requests 20.000000 mm but the warning's fallback is 20.000000 mm (delta <= 2.0e-8 mm): nothing was shrunk, so rewriting `radius` cannot change the source. The degradation is a reduced selection (skipped edge ids: [2, 3]), not a reduced radius. Hint: the degradation is not a radius that can be reduced — change the selection (drop the skipped edges) or the requested radius instead of re-running the loop","type":"text"}],"hint":"the degradation is not a radius that can be reduced — change the selection (drop the skipped edges) or the requested radius instead of re-running the loop","reason":"the self-healing loop changed nothing (1/1 warning(s) are no-op patches): step 2: the degradation warning requests 20.000000 mm but the warning's fallback is 20.000000 mm (delta <= 2.0e-8 mm): nothing was shrunk, so rewriting `radius` cannot change the source. The degradation is a reduced selection (skipped edge ids: [2, 3]), not a reduced radius","status":"unsupported","supported":false,"tool":"aether_trigger_self_healing_loop"}
+  left: Null
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    self_healing_noop_is_not_reported_as_applied
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+error: test failed, to rerun pass `-p aether-mcp --test wp_k5_self_healing_noop`

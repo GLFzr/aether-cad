@@ -1,0 +1,89 @@
+# WP-S4 round 3 - post-merge gate (task/WP-S4 + master 92d26d4 / WP-D2)
+# cargo test -j 1 -p aether-lang -p aether-kernel -p aether-mcp
+# 40 test result lines ok, 0 FAILED (now includes WP-D2's new aether-lang tests).
+target: unittests src\lib.rs (G:/newcad/target/wt/WP-S4\debug\deps\aether_kernel-54f997ea74b92d8e.exe)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.51s
+target: tests\analytic_shell.rs (G:/newcad/target/wt/WP-S4\debug\deps\analytic_shell-e6d2da94e9d64e9a.exe)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+target: tests\auto_kernel.rs (G:/newcad/target/wt/WP-S4\debug\deps\auto_kernel-3a792053ec28db01.exe)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+target: tests\boolean_determinism.rs (G:/newcad/target/wt/WP-S4\debug\deps\boolean_determinism-a339923539106463.exe)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+target: tests\brep_ssi_suite.rs (G:/newcad/target/wt/WP-S4\debug\deps\brep_ssi_suite-127b733157ac46e5.exe)
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.00s
+target: tests\exact_boolean_multiaxis.rs (G:/newcad/target/wt/WP-S4\debug\deps\exact_boolean_multiaxis-75cf8f2bf1219202.exe)
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.73s
+target: tests\sdf_surface_nets.rs (G:/newcad/target/wt/WP-S4\debug\deps\sdf_surface_nets-b840df27ae5ca9ae.exe)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+target: tests\shell_export_honesty.rs (G:/newcad/target/wt/WP-S4\debug\deps\shell_export_honesty-4cb8618e7e202396.exe)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+target: tests\step_ap242_roundtrip.rs (G:/newcad/target/wt/WP-S4\debug\deps\step_ap242_roundtrip-f90bd4bdb09546fc.exe)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+target: tests\wp_k1_selector.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_k1_selector-4553e6b55d25f355.exe)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+target: tests\wp_k2_selector.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_k2_selector-5b63e7b2a6a2f9cf.exe)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+target: tests\wp_k3_diagnostics.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_k3_diagnostics-dededa44e49d3fec.exe)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+target: tests\wp_k3_lifecycle_budget.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_k3_lifecycle_budget-27760cff26c6d1a1.exe)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+target: tests\wp_k6_transforms_auto.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_k6_transforms_auto-d9f97e1b723ba254.exe)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+target: tests\wp_s11_multi_body_shells.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_s11_multi_body_shells-59e63e75d0c1cf7a.exe)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+target: tests\wp_s12_step_metadata.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_s12_step_metadata-abc3ab44d80c93ad.exe)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+target: tests\wp_s2_honest_failures.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_s2_honest_failures-3193c3a435ab6a76.exe)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+target: tests\wp_s2_representation_honesty.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_s2_representation_honesty-22780351a3908957.exe)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+target: tests\wp_s3_convexity.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_s3_convexity-04d39cdd98dae999.exe)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+target: tests\wp_s5_draft_angle.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_s5_draft_angle-e909c276d4b66805.exe)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+target: tests\wp_s6_param_validation.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_s6_param_validation-8f373dba606722e4.exe)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+target: tests\wp_s7_degenerate_rejection.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_s7_degenerate_rejection-aae631ff100f6eed.exe)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+target: tests\wp_s8_delivery_consistency.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_s8_delivery_consistency-81ffc51ac36335ad.exe)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.83s
+target: unittests src\lib.rs (G:/newcad/target/wt/WP-S4\debug\deps\aether_lang-2e96ae44dcb10310.exe)
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+target: tests\wp_d2_assembly_dsl.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_d2_assembly_dsl-da3737841866d195.exe)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+target: tests\wp_d2_single_part_guard.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_d2_single_part_guard-27de4c0611794764.exe)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+target: tests\wp_k2_local_selectors.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_k2_local_selectors-10c0a64322cfffb2.exe)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+target: tests\wp_k6_transforms.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_k6_transforms-c1b957001e691b4f.exe)
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+target: tests\wp_k6_transforms_contract.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_k6_transforms_contract-e3a7a0dda6fd23b9.exe)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+target: tests\wp_s11_multi_body_export.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_s11_multi_body_export-773de593ff4ce305.exe)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+target: tests\wp_s2_fake_features.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_s2_fake_features-d1d358a5bcaacef6.exe)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+target: tests\wp_s4_invariants.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_s4_invariants-05cbe1db79169d59.exe)
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+target: tests\wp_s6_param_validation.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_s6_param_validation-6bcdcd0f8116d8dc.exe)
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.02s
+target: unittests src\lib.rs (G:/newcad/target/wt/WP-S4\debug\deps\aether_mcp-1330f729e0909a27.exe)
+test result: ok. 37 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+target: tests\wp_i10_design_table.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_i10_design_table-703d80cf39c370f0.exe)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+target: tests\wp_s10_mcp_decompile.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_s10_mcp_decompile-d70082897f31eb3b.exe)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+target: tests\wp_s9_honesty.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_s9_honesty-23535cb46754d74c.exe)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+# FAILED occurrences:
+0
+
+# cargo test -j 1 -p aether-app --test golden_cad_benchmarks
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+# cargo test -j 1 -p aether-lang --features occt --test wp_s4_invariants -- --test-threads=1
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+# cargo fmt --all -- --check -> rc=0; cargo clippy -j 1 --workspace --all-targets -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.98s

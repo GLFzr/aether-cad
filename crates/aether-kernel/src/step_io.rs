@@ -848,6 +848,17 @@ impl StepPart21Writer {
             face_surf_map.insert(fid, self.write_surface_3d(&face.surface));
         }
 
+        // WP-K10 / R09: the faces of an internal void shell are stored material-outward, i.e. with
+        // their `same_sense` inverted relative to a standalone solid's boundary. The ISO 10303-21
+        // void `CLOSED_SHELL` must hold them as a *positively oriented* solid boundary, so they are
+        // written with `same_sense` inverted back here and the shell is attached to the body through
+        // `ORIENTED_CLOSED_SHELL(.F.)` below (ISO 10303-42 requires `.F.` for every void).
+        let void_face_ids: std::collections::BTreeSet<u32> = solid
+            .void_shells
+            .iter()
+            .flat_map(|shell| shell.face_ids.iter().copied())
+            .collect();
+
         let mut edge_pcurves: HashMap<u32, Vec<(u32, u32, &ParametricCurve2D)>> = HashMap::new();
         for (&fid, face) in &solid.faces {
             let surf_step_id = face_surf_map[&fid];
@@ -924,7 +935,11 @@ impl StepPart21Writer {
                 };
                 bound_ids.push(format!("#{}", b_id));
             }
-            let face_sense = if face.same_sense { ".T." } else { ".F." };
+            let face_sense = if face.same_sense != void_face_ids.contains(&fid) {
+                ".T."
+            } else {
+                ".F."
+            };
             let af_id = self.push_entity(format!(
                 "ADVANCED_FACE('{}',({}),#{},{})",
                 face.provenance_feature,
@@ -939,19 +954,61 @@ impl StepPart21Writer {
         // is the canonical case). ISO 10303-21 has no "shell with two disconnected pieces": each
         // connected body needs its own CLOSED_SHELL inside its own MANIFOLD_SOLID_BREP. A
         // single-body solid yields exactly one partition, so its bytes are unchanged.
-        let shells = crate::brep::partition_exact_brep_shells(solid);
-        let mut brep_ids: Vec<u32> = Vec::with_capacity(shells.len().max(1));
-        for (body_index, shell) in shells.iter().enumerate() {
-            let shell_face_refs: Vec<&str> = shell.face_ids.iter().map(|fid| face_step_ids[fid].as_str()).collect();
-            let shell_id = self.push_entity(format!("CLOSED_SHELL('',({}))", shell_face_refs.join(",")));
-            // The first body keeps the part name so a single-body file stays byte-identical; the
-            // remaining bodies get a stable, human-readable suffix instead of an anonymous list.
-            let body_name = if body_index == 0 {
-                solid.name.clone()
-            } else {
-                format!("{}#{}", solid.name, body_index + 1)
-            };
-            brep_ids.push(self.push_entity(format!("MANIFOLD_SOLID_BREP('{}',#{})", body_name, shell_id)));
+        //
+        // WP-K10 / R09: a body with internal void shells is a different case — its shells are
+        // *nested*, not disjoint. ISO 10303-21 represents exactly that as BREP_WITH_VOIDS: one
+        // CLOSED_SHELL for the outer boundary plus one ORIENTED_CLOSED_SHELL(.F.) per void. Writing
+        // the void as a second MANIFOLD_SOLID_BREP would claim two overlapping solids.
+        let mut brep_ids: Vec<u32> = Vec::new();
+        if !solid.void_shells.is_empty() {
+            let outer_face_refs: Vec<&str> = solid
+                .outer_shell
+                .face_ids
+                .iter()
+                .filter_map(|fid| face_step_ids.get(fid))
+                .map(String::as_str)
+                .collect();
+            let outer_shell_id = self.push_entity(format!("CLOSED_SHELL('',({}))", outer_face_refs.join(",")));
+            let mut void_refs: Vec<String> = Vec::with_capacity(solid.void_shells.len());
+            for void in &solid.void_shells {
+                let void_face_refs: Vec<&str> = void
+                    .face_ids
+                    .iter()
+                    .filter_map(|fid| face_step_ids.get(fid))
+                    .map(String::as_str)
+                    .collect();
+                let void_shell_id = self.push_entity(format!("CLOSED_SHELL('',({}))", void_face_refs.join(",")));
+                // ISO 10303-21 writes the *derived* attribute `cfs_faces` (inherited from
+                // `connected_face_set` and redeclared DERIVE in `oriented_closed_shell`) as a `*`
+                // placeholder, so the entity has FOUR parameters:
+                // `ORIENTED_CLOSED_SHELL(name, cfs_faces(*), closed_shell_element, orientation)`.
+                // OCCT's own writer emits exactly that shape; omitting the placeholder makes the
+                // file unreadable by strict Part 21 readers (our OCCT importer crashed with
+                // STATUS_ACCESS_VIOLATION on the 3-parameter form).
+                let oriented_id = self.push_entity(format!("ORIENTED_CLOSED_SHELL('',*,#{},.F.)", void_shell_id));
+                void_refs.push(format!("#{}", oriented_id));
+            }
+            brep_ids.push(self.push_entity(format!(
+                "BREP_WITH_VOIDS('{}',#{},({}))",
+                solid.name,
+                outer_shell_id,
+                void_refs.join(",")
+            )));
+        } else {
+            let shells = crate::brep::partition_exact_brep_shells(solid);
+            brep_ids.reserve(shells.len().max(1));
+            for (body_index, shell) in shells.iter().enumerate() {
+                let shell_face_refs: Vec<&str> = shell.face_ids.iter().map(|fid| face_step_ids[fid].as_str()).collect();
+                let shell_id = self.push_entity(format!("CLOSED_SHELL('',({}))", shell_face_refs.join(",")));
+                // The first body keeps the part name so a single-body file stays byte-identical; the
+                // remaining bodies get a stable, human-readable suffix instead of an anonymous list.
+                let body_name = if body_index == 0 {
+                    solid.name.clone()
+                } else {
+                    format!("{}#{}", solid.name, body_index + 1)
+                };
+                brep_ids.push(self.push_entity(format!("MANIFOLD_SOLID_BREP('{}',#{})", body_name, shell_id)));
+            }
         }
         let world_ax = self.write_axis2_placement_3d(
             "WorldOrigin",

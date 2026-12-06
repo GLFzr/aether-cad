@@ -1,0 +1,178 @@
+{
+ "record_id": "0006-k5-build-semantics",
+ "date": "2026-12-06",
+ "author": "gate-fix (WP0.2 Gate-S owner)",
+ "approved_by": "Lead — D-031/D-032（WP-K5 默认化追认 + 门禁三分构建口径）与 2026-12-06 派单（Gate-S 构建口径改造 + 重冻结 v3）",
+ "kind": "build-semantics + case build-field remap (no assertion/oracle/tolerance change)",
+ "frozen_before": "gate-s/baseline-v2 (tools/gate_s tree b77ce9ff54b00b580edba65681b4298c66708bbc)",
+ "trigger": {
+  "wp": "WP-K5（OCCT 作为产品默认，register M18；契约 v3.4 附录 D14 反转）",
+  "merge_commit": "0c4c9f2 feat(kernel+app+mcp): OCCT as product default, six analytic channels in OCCT mode, D17 honesty wiring, contract v3.4 appendix (M17/M18, WP-K5)",
+  "wp_branch_commit": "f1dbb8a (task/WP-K5 tip before merge)",
+  "evidence": "crates/aether-app/Cargo.toml: [features] default = [\"occt\"]；因此 `cargo build -p aether-app` 现在产出 OCCT 产品构建，`--no-default-features` 才是纯解析构建。v2 的 `default` 列实际测的是 OCCT（D-032 原文），v2 报告不能再用作 analytic lie 对照。"
+ },
+ "build_semantics_v3": {
+  "default": {
+   "meaning": "shipped product default = OCCT (WP-K5)",
+   "command": "cargo build -j 1 -p aether-app",
+   "binary": "target/debug/aether-app.exe"
+  },
+  "occt": {
+   "meaning": "legacy alias for the same product default build (same path/sha as default)",
+   "command": "cargo build -j 1 -p aether-app",
+   "binary": "target/debug/aether-app.exe"
+  },
+  "analytic": {
+   "meaning": "pure-Rust parser kernel (the pre-WP-K5 product default)",
+   "command": "CARGO_TARGET_DIR=G:/newcad/target/analytic cargo build -j 1 -p aether-app --no-default-features",
+   "binary": "target/analytic/debug/aether-app.exe",
+   "why_separate_target": "两个 feature 集共用 target/ 会互相反复重建（Lead 派单明确要求独立 target dir）"
+  },
+  "both": {
+   "meaning": "cross-build comparison: analytic (parser) + default (OCCT product)",
+   "expands_to": [
+    "analytic",
+    "default"
+   ]
+  }
+ },
+ "instrument_changes": {
+  "tools/gate_s/driver.py": [
+   "DEFAULT_BINARIES: default->target/debug, occt->target/debug (alias), analytic->target/analytic/debug",
+   "BUILD_HINTS / BUILD_SEMANTICS: per-build command+meaning (written into every report)"
+  ],
+  "tools/gate_s/run.py": [
+   "select_cases(): canonical build families (occt==default) and `both` -> [analytic, default]",
+   "--builds default = 'analytic,occt'; new --binary-analytic override",
+   "missing-binary hint uses driver.BUILD_HINTS",
+   "report adds `counts_by_build` and `build_semantics`; console prints per-build distribution"
+  ],
+  "tools/gate_s/proven_red.py": [
+   "worktree build uses --no-default-features for build=analytic; occt stays --features occt (product default now already includes it)"
+  ]
+ },
+ "case_build_remap": {
+  "rule": "old `default` (parser kernel at corpus capture time) -> `analytic`; old `occt` stays `occt`; case ids keep their historical suffix so v2->v3 verdicts compare by id; `build` field is authoritative",
+  "changed_build_fields": {
+   "total": 127,
+   "default_to_analytic": 123,
+   "default_to_both": 4,
+   "breakdown_by_corpus": {
+    "A_matrix": "33 default->analytic (the 33 analytic rows of the 33x2 matrix; ids keep -default suffix)",
+    "B_delivery": "25 default->analytic (the 3 occt rows unchanged)",
+    "C_honesty": "64 default->analytic + 4 default->both (the 5 occt rows unchanged)",
+    "WP0.3_schema": "wp03-schema-default default->analytic (wp03-schema-occt unchanged)"
+   }
+  },
+  "unchanged_build_but_semantics_changed": [
+   "C-AUDIT-M18-default-build keeps build=default, which now means the OCCT product build (it is the M18 case: default build must deliver MANIFOLD_SOLID_BREP; expected to flip LIE->PASS after WP-K5)"
+  ],
+  "both_cases": [
+   "C-AUDIT-E1-box-exact (analytic box vs OCCT box: exact 400,000 mm3, MANIFOLD, AP242, bbox)",
+   "S1-export-igs-empty (channel honesty on both builds)",
+   "S2-evaluate-failure-200 (evaluation failure must be an explicit 4xx on both builds)",
+   "S3-stale-export-after-failure (no stale export after failure on both builds)"
+  ],
+  "why_both": "these four are build-independent honesty/geometry invariants; running them on analytic and product default gives the required 'parser vs OCCT' comparison without duplicating the whole corpus"
+ },
+ "expectations_tolerances_changed": "none",
+ "existing_cases_deleted": [],
+ "verification": {
+  "commands": [
+   "cargo build -j 1 -p aether-app",
+   "CARGO_TARGET_DIR=G:/newcad/target/analytic cargo build -j 1 -p aether-app --no-default-features",
+   "python tools/gate_s/run.py --fast --json docs/evidence/gate_s/report_baseline_v3.json --tested-source-commit <HEAD>",
+   "python tools/gate_s/run.py --full --json docs/evidence/gate_s/report_full_v3.json --tested-source-commit <HEAD>"
+  ],
+  "expected": "v3 reports carry two real builds: analytic (parser) and default/occt (OCCT product), each with its own binary sha256 and counts_by_build lie distribution; C-AUDIT-M18-default-build flips LIE->PASS",
+  "result": {
+   "fast": {
+    "report": "docs/evidence/gate_s/report_baseline_v3.json",
+    "total": 157,
+    "counts": {
+     "pass": 110,
+     "refused": 7,
+     "lie": 29,
+     "unknown": 11
+    },
+    "s_class_lie": 9,
+    "counts_by_build": {
+     "analytic": {
+      "total": 106,
+      "pass": 65,
+      "refused": 3,
+      "lie": 27,
+      "unknown": 11
+     },
+     "default": {
+      "total": 6,
+      "pass": 6,
+      "refused": 0,
+      "lie": 0,
+      "unknown": 0
+     },
+     "occt": {
+      "total": 45,
+      "pass": 39,
+      "refused": 4,
+      "lie": 2,
+      "unknown": 0
+     }
+    },
+    "elapsed_secs": 101.45,
+    "binaries": {
+     "analytic": "c70a2aa1408281e6...",
+     "default": "0337248e5ff0fd37...",
+     "occt": "0337248e5ff0fd37..."
+    },
+    "stable_during_run": true
+   },
+   "full": {
+    "report": "docs/evidence/gate_s/report_full_v3.json",
+    "total": 184,
+    "counts": {
+     "pass": 125,
+     "refused": 9,
+     "lie": 38,
+     "unknown": 12
+    },
+    "s_class_lie": 9,
+    "counts_by_build": {
+     "analytic": {
+      "total": 127,
+      "pass": 75,
+      "refused": 4,
+      "lie": 36,
+      "unknown": 12
+     },
+     "default": {
+      "total": 6,
+      "pass": 6,
+      "refused": 0,
+      "lie": 0,
+      "unknown": 0
+     },
+     "occt": {
+      "total": 51,
+      "pass": 44,
+      "refused": 5,
+      "lie": 2,
+      "unknown": 0
+     }
+    },
+    "elapsed_secs": 533.21,
+    "assertion_types_used": "36/36"
+   },
+   "key_flips": [
+    "C-AUDIT-M18-default-build lie->PASS (product default = OCCT now exports MANIFOLD)",
+    "both-build cases (E1/S1/S2/S3) PASS on analytic and default",
+    "OCCT build has 0 S-class LIE in fast (the 9 S-class lies are all analytic/parser build)"
+   ],
+   "tested_source_commit": "7da123ebfef8287efd4519427da6dabdaaf041a7"
+  }
+ },
+ "refreeze": {
+  "tag": "gate-s/baseline-v3",
+  "note": "v1/v2 reports and tag gate-s/baseline-v2 are preserved unchanged; v3 is the first baseline whose two builds are genuinely different kernels after WP-K5"
+ }
+}
