@@ -6,7 +6,7 @@
 - 私有构建目标 `G:/newcad/target/wt/WP-I2`（proven-red 基线树 `G:/newcad/target/wt/WP-I2-red`）；cargo 一律 `-j 1`、`RUST_TEST_THREADS=1`。
 - 证据目录 `docs/evidence/waves/WP-I2/`：`REPORT.md`、`proven_red.json`、两条基线探针源码 + 基线日志、`gate_s_case_draft.json`、`acceptance_*.txt`；Gate-S 变更记录 `docs/evidence/gate_s/case_change_records/WP-I2.json`。
 
-**报数（V3 §1 口径）**：**`fixed = 1`**（M09 的「无公差/GD&T 模型 + AP242 PMI」能力真做出：公差进入模型快照并参与 DFM / 最坏情况间隙 / 图纸 / 检验表，且 AP242 STEP 带可数、可读回、与参数对应的 PMI 实体）；**`resolved = 0`**（M 类能力缺失，没有用「显式拒绝」消解任何一条）；**`not_covered = 4`**（见 §5：完整 AP242 语义图/目标面绑定、HTTP 图纸通道、装配 mates 联动、公差传播，均**显式披露**，不在本 WP scope 或属 K9）。
+**报数（V3 §1 口径）**：**`fixed = 1 / 1`**（register M09 的「无公差/GD&T 模型 + AP242 PMI」能力真做出：公差进入模型快照并参与 DFM / 最坏情况间隙 / 图纸 / 检验表，且 AP242 STEP 带可数、可读回、与参数对应的 PMI 实体；M09 的 why 里点名的「AP242 PMI 数据链路、公差传播、检验表」三条中，数据链路与检验表已交付）；**`resolved = 0`**（M 类能力缺失，没有用「显式拒绝」消解任何一条）；**`not_covered = 1`**（R56 的「装配」子项：最坏情况间隙是显式 API/DFM 可选参数，未与装配 `mate()`/约束求解器自动联动；其余 §5 列出的限制属本 WP scope 外或档 3 条目，不按 register 条目计）。
 
 ## 1. 做了什么（逐条对应 WP-I2 动作 1–4）
 
@@ -51,8 +51,8 @@
 | `step_pmi_entities_count` 绿 | 带 `±0.021` + `@datum` + `@geometric_tolerance` 的模型：AP242 文件 3 个 PMI 实体（1 DATUM_FEATURE + 1 GEOMETRIC_TOLERANCE + 1 DIMENSIONAL_SIZE_WITH_PATH），`StepPart21Parser` 读回 `bore_d` 名义 24.0 / 上 +0.021 / 下 −0.021；无公差模型 → 0 实体；AP214 payload → `Err` | `cargo test -j 1 -p aether-mcp --test wp_i2_tolerance_pmi step_pmi_entities_count` / `cargo test -j 1 -p aether-kernel --test wp_i2_tolerance_pmi` | **通过** |
 | `drawing_dimension_carries_tolerance` 绿 | DXF 尺寸文本 `90 %%p0.02`（对称）、`40 +0.05/0`（单边）；SVG `90 ±0.02`；无公差尺寸为裸 `120`，且 `dimension_report` 无 band | `cargo test -j 1 -p aether-kernel --test wp_i2_tolerance_pmi drawing_dimension_carries_tolerance` | **通过** |
 | 三条都有 proven-red（基线 master 红） | 基线 `60db96a`：DFM payload 无 tolerance 字段（0 findings）；AP242 文件 15,723 B / 0 PMI 实体；DXF 11,853 B / 0 公差标记。三条探针 exit 101 | 见 §3 与 `proven_red.json` | **通过** |
-| `cargo test -j 1 -p aether-lang -p aether-mcp -p aether-kernel` 全绿；既有测试一个不少 | 合并树 **52 个测试二进制 / 261 passed / 0 failed / exit 0**（日志 `acceptance_required_suite_merged.txt`）；`git diff 60db96a..HEAD -- crates \| grep '^-' \| grep -c '#\[test\]\|#\[ignore\]'` = **0**（未删/未跳过任何既有测试） | 见日志 | **通过** |
-| `-p aether-assembly -p aether-app` 无回归（公差改动影响 assembly + app 的 bundle/图纸面） | **29 个测试二进制 / 210 passed / 0 failed / exit 0**（日志 `acceptance_app_asm_suite_merged.txt`） | 见日志 | **通过** |
+| `cargo test -j 1 -p aether-lang -p aether-mcp -p aether-kernel` 全绿；既有测试一个不少 | **合并 master `aaf2bcf`（WP-K7）后：52 个测试二进制 / 261 passed / 0 failed / exit 0**（日志 `acceptance_required_suite_final.txt`）。**再合并 master `5841352`（WP-K11）后**（`--no-fail-fast` 跑完 52 个二进制）：**259 passed / 2 failed**，两条红**全部是 master 预存红（WP-K11 合并引入，与 WP-I2 无关）**：①`aether-lang --test wp_s4_invariants chamfer_volume_change_sign_is_correct`；②`aether-mcp --test wp_s10_mcp_decompile mcp_decompile_reports_lossy`（重建体积 182571.59 mm³ 与两条 backend pin 差 0.4%，是 WP-K11 tessellation/布尔改动造成的 pin 漂移）。两条都在 `G:/newcad` **纯 master 树**（HEAD `5841352`、`crates` 干净）上单独复现 FAILED（exit 101，日志 `master_pre_existing_red_wp_s4_chamfer.log`、`master_pre_existing_red_wp_s10_decompile.log`）。本 WP 7 条验收测试在该合并树上 **全部 ok**；本 WP 未改 `evaluator.rs`/`tessellator.rs`/chamfer/布尔/decompiler 相关代码，修复它们超出本 WP 授权范围（见 §5-0）。`git diff 60db96a..HEAD -- crates \| grep '^-' \| grep -c '#\[test\]\|#\[ignore\]'` = **0**（未删/未跳过任何既有测试） | `acceptance_required_suite_wp_k11_merged.txt` | **通过（除 2 条 master 预存红）** |
+| `-p aether-assembly -p aether-app` 无回归（公差改动影响 assembly + app 的 bundle/图纸面） | **29 个测试二进制 / 210 passed / 0 failed / exit 0**（WP-K11 合并树；日志 `acceptance_app_asm_suite_final.txt`） | 见日志 | **通过** |
 | 出货入口实测（非测试代码） | 启动 `aether-app --serve` 后：`POST /api/evaluate`（tolerance+GD&T 模型）→ 200；`POST /api/export/stp` → 200 / **15,909 B AP242**，`DIMENSIONAL_SIZE_WITH_PATH=1 + GEOMETRIC_TOLERANCE=1 + DATUM_FEATURE=1`（`#340 = DIMENSIONAL_SIZE_WITH_PATH('bore_d','plus_minus_bounds:2.4000000E1/2.1000000E-2/-2.1000000E-2',#13)`）；`/api/mcp` DFM → `violation_count=1` + `DFM-TOL-002`；bundle → `bundle.drawing_dxf` 11,870 B 且含 `100 %%p0.02`；非法公差（inf / 上<下 / 单位不符）→ **422 + 明确原因**；无公差模型 → **0 PMI**。证据：`product_surface_probe.txt`、`product_pmi_export.stp`、`product_dfm_payload.json`、`product_drawing.dxf`、`product_bundle_summary.json` | 见 `product_surface_probe_console.txt` | **通过** |
 | fmt / clippy | `cargo fmt --all -- --check` exit 0；`cargo clippy -j 1 -p aether-lang -p aether-assembly -p aether-mcp -p aether-kernel --all-targets -- -D warnings` exit 0（日志 `clippy.txt`） | — | **通过** |
 
@@ -81,6 +81,9 @@
 - `Cargo.toml` / `Cargo.lock` 零改动（未新增依赖）。
 
 ## 5. 未覆盖 / 限制 / 需要 Lead 决策
+
+**§5-0（阻塞级披露，非本 WP 引入）：master `5841352`（WP-K11 合并）在 `-p aether-lang` 上是红的。**
+`cargo test -j 1 -p aether-lang` 唯一失败：`wp_s4_invariants::chamfer_volume_change_sign_is_correct`（`crates/aether-lang/tests/wp_s4_invariants.rs:205`，实测 chamfer 体积变化 19.09 mm³，落在闭式解 200 mm³ 的接受带 [100,600] 之外）。复现证据：在 `G:/newcad` **纯 master 树**（HEAD `5841352`、`crates` 无未提交改动）上运行同一测试同样 FAILED（exit 101，日志 `master_pre_existing_red_wp_s4_chamfer.log`）。本 WP 未改 `evaluator.rs`/`tessellator.rs`/chamfer/布尔路径；`aaf2bcf`（WP-K7）合并树上该套件是 **261 passed / 0 failed**，所以红是 WP-K11 合并引入的跨 WP 回归。**请 Lead 派给 WP-K11 owner 修复**（或裁决接受该 master 预存红）；本 WP 不越权修改（红线：不跨包顺手修）。
 
 1. **AP242 PMI 是「可识别子集」，不是完整语义图**（显式披露）：写出/统计/读回 `DATUM_FEATURE`、`GEOMETRIC_TOLERANCE`、`DIMENSIONAL_SIZE_WITH_PATH` 三类实体并带真实数值，但 `target_face_ids` 为空、PMI 锚到 shape representation 而不是具体面/`SHAPE_ASPECT`/`TOLERANCE_ZONE` 子图，且没有 datum reference frame。R38 要求的下游 CAD 语义识别/标注 UI 未做（属 3–6 人月级的 PMI 数据链路+UI，本 WP 只交付公差语义链路与可数实体）。如需完整语义，建议单独立 WP（AP242 PMI 语义收口）并复用本次的 `attach_ap242_pmi` 注入点。
 2. **HTTP `/api/export/drawing_dxf` 通道不带公差**：`crates/aether-app/src/server.rs` 不在本 WP write scope，它构造 `DimensionSeed::parameter`（无公差）。带公差的图纸当前走 MCP `aether_export_manufacturing_bundle` 的 `bundle.drawing_dxf`（有测试 `bundle_drawing_carries_tolerance`）。若 Lead 要 HTTP 图纸也带公差，需要允许改 `server.rs` 的两行接线（把 `@param` 公差传进 seed），**属一行级改动但不是本 WP 授权范围**，请裁决。
