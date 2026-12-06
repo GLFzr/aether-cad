@@ -1,0 +1,12 @@
+=== WP-I6 proven-red probe on baseline master (92d26d4) ===
+date: 2026-12-06T11:52:07+08:00
+
+$ git show master:crates/aether-standards   (run in G:/newcad, the master worktree)
+fatal: path 'crates/aether-standards' does not exist in 'master'
+
+$ cargo test -j 1 -p aether-standards   (master package graph, WP-I6 target dir)
+error: package ID specification `aether-standards` did not match any packages
+exit=101
+
+$ grep -rn 'aether-standards|aether_standards' --include=*.toml --include=*.json .   (master, excluding target/ and worktrees/)
+(no output above = baseline master has no standard-part library at all)

@@ -1,0 +1,4 @@
+code tip (all witnesses green): ba8157c5368d486b90c3b365534cad9b5e597c83
+branch tip: the evidence commit that carries this file (its sha changes when the evidence is
+           amended, so it is not recorded here)
+master merged: 92d26d425dace4bda708b3c5fe1b4b8526532863 ('Already up to date', master did not move)

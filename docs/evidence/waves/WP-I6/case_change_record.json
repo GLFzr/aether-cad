@@ -1,0 +1,76 @@
+{
+  "record_id": "WP-I6-standard-parts-draft-cases",
+  "date": "2026-12-06",
+  "author": "wp-i6 (WP-I6 标准件/型材库, register M25)",
+  "approved_by": "NOT YET APPROVED — pending (待 gate owner 接 standards op); Lead decides whether WP-X1 instruments these four draft cases",
+  "scope": "WP-I6 only. Adds NEW draft cases; does NOT modify any existing Gate-S case, assertion, tolerance, oracle or baseline. `git diff master -- tools/gate_s` is empty, so the instrument stays frozen exactly as WP0.2 left it.",
+  "register_accounting": {
+    "counted_fixed": ["M25"],
+    "counted_resolved": ["M25"],
+    "counted_not_covered": [],
+    "fixed": 1,
+    "resolved": 1,
+    "not_covered": 0,
+    "note": "M25 ('标准件/型材库不足: 无 RHS 型材, 无轴承世界, 无焊接/结构件库') is the only register entry in WP-I6's scope and the library closes it: RHS/SHS/CHS hollow sections, deep-groove bearing envelopes, and a fastener + structural-connector library now exist as product code (crates/aether-standards, 63 parts). Sub-items deliberately left outside the WP-I6 criterion are listed in REPORT.md §5 (threads are WP-I8; bearing rolling elements are out of M25's 'envelope' ask; weld-bead detailing is not a part-library concern)."
+  },
+  "default_disposition": "assert",
+  "why_this_record": "NEXT_ROUND_PLAN_V3 §5.2-2 / GATE_S_SPEC §4.1: every change to the Gate-S corpus must be recorded (original assertion / new assertion / basis) so a corpus edit can never silently change verdicts. WP-I6 adds four new draft cases for the standard-part library and needs the Lead to see exactly what they assert before the Gate-S owner instruments them.",
+  "changes": [
+    {
+      "id": "CHG-WP-I6-1",
+      "file": "docs/evidence/waves/WP-I6/gate_s_case_draft.json (new file, outside tools/gate_s)",
+      "before": "no Gate-S case exercises a standard-part / structural-profile library: the corpus has no catalog query, no per-part closed-form volume oracle, no 'library part assembled by part(...)' input and no invalid-spec refusal.",
+      "after": "four draft cases (see cases[].id): one M-class catalog case (>=50 parts / four categories / closed-form volumes / exportable), one M-class end-to-end assembly case (5 library parts + mates -> mass BOM + STEP one body per part), one S-class invalid-spec refusal case with a positive control, and one R-class anti-'one model repeated' control.",
+      "basis": "register M25; WP-I6 completion criteria `standard_parts_catalog_50` and `standard_part_assembly_end_to_end`; M25's '可装配' wording requires the WP-D2 `part()`/`mate()` path, which is why the assembly case reuses the existing `shell_count_equals_solids` assertion family."
+    }
+  ],
+  "cases": [
+    {
+      "id": "WP-I6-standard-parts-catalog-50",
+      "class": "M",
+      "register_ids": ["M25"],
+      "would_be_verdict_on_baseline_master": "PENDING (待 gate owner 接 standards op) — no catalog surface exists on baseline master, so the case cannot be evaluated (it is not a LIE: the capability is absent, not silently wrong).",
+      "asserts_after_instrumentation": "catalog_size >= 50; >=1 part in each of {fastener, profile, bearing, connector}; ten required sub-categories present; catalog ids unique; every part volume > 0, watertight, non-degraded representation, >=1 MANIFOLD_SOLID_BREP on export; every volume matches its hand-derived closed form to 1e-9 relative.",
+      "tolerance_note": "1e-9 relative is the measured worst case (4.0e-15) raised by six orders; it is an exactness check against a closed form, not a noise allowance. A bounding-box stand-in misses an M8x30 socket screw by ~107%, i.e. ten orders above the limit."
+    },
+    {
+      "id": "WP-I6-standard-part-assembly-end-to-end",
+      "class": "M",
+      "register_ids": ["M25"],
+      "would_be_verdict_on_baseline_master": "PENDING (待 gate owner 接 standards op) — the shared missing `assembly`/`standards` driver op; baseline has no library to source the parts from.",
+      "asserts_after_instrumentation": "5 parts; 5 BOM lines {CHS42.4x3.2, ISO4032-M8, CP80x80x8, ISO7089-M8, ISO4762-M8x30}; quantity 1 each; 6 mates all satisfied (residual <= 1e-6 mm); total mass 0.7159634601761037 kg from the per-part closed forms; STEP has 5 MANIFOLD_SOLID_BREP and 5 CLOSED_SHELL (one per part), representation MANIFOLD (non-degraded).",
+      "tolerance_note": "The mass is a closed-form sum at 7850 kg/m³ (tol 1e-6, the same tolerance as the WP-D2 BOM criterion); 5 bodies for 5 parts is an integer identity, not a tolerance. The layout uses 0.1-0.2 mm face clearances and clearance fits so 'one body per part' follows from the geometry."
+    },
+    {
+      "id": "WP-I6-invalid-spec-is-refused",
+      "class": "S",
+      "register_ids": ["M25"],
+      "would_be_verdict_on_baseline_master": "PENDING (待 gate owner 接 standards op) — no lookup surface on baseline.",
+      "asserts_after_instrumentation": "resolve('iso4762','M7x30') -> Err UnknownSize naming the available sizes (incl. M8x30); resolve('iso9999','M8') -> Err UnknownFamily naming the known families (incl. iso4762); resolve('iso7089','M8') -> Ok ISO7089-M8 (positive control).",
+      "tolerance_note": "Structural assertion (error kind + substring), no tolerance involved. This is the S-class 'silent substitution' guard: a nearest-size fallback would put a wrong 件号 on a BOM while every number stays plausible."
+    },
+    {
+      "id": "WP-I6-parametric-series-control",
+      "class": "R",
+      "register_ids": ["M25"],
+      "would_be_verdict_on_baseline_master": "PENDING (待 gate owner 接 standards op) — no catalog on baseline.",
+      "asserts_after_instrumentation": "per family with >1 size, at least one pair of sizes differs in volume by >1e-6 relative; family size counts >= {iso4762:15, iso4017:5, iso4032:8, iso7089:8, rhs:6, shs:4, chs:4, bearing:6, angle_bracket:3, cleat_plate:4}.",
+      "tolerance_note": "'Distinct' at 1e-6 is a floor against identical geometry; real sizes differ by many percent (an M8x30 screw is 2.6x an M8x20)."
+    }
+  ],
+  "instrumentation_request": {
+    "owner": "Gate-S owner (WP0.2 / WP-X1) — out of WP-I6 write scope",
+    "needed_driver": {
+      "op": "standards",
+      "actions": ["catalog", "build_all", "export_all", "resolve", "assembly_module"],
+      "why": "the library is a Rust crate, not an HTTP/MCP surface: gate_s/driver.py can only reach it through a new op that calls aether_standards::{Catalog, StandardPart::build_handle, assembly_module_source} and returns {catalog, volumes, step_text, errors, assembly:{parts,bom,mates}}."
+    },
+    "needed_assertions": [
+      "standards_catalog (size, category/sub-category coverage, unique ids, per-part closed-form volume, watertight, non-degraded, STEP body count)",
+      "standards_invalid_spec (error kind + available-sizes/families substring, with a resolvable positive control)",
+      "reuse shell_count_equals_solids + manifold count + BOM/mass assertions for the assembly case once an assembly op exists (the same gap WP-D2 recorded)"
+    ],
+    "what_wp_i6_provides_instead": "cargo witnesses at crates/aether-standards/tests/ (the two completion criteria, the closed-form volume oracle and the refusal tests), proven red on 4dfcaa3 (compile-level E0432 on master baseline) and green on 3680d98.",
+    "note": "Until instrumented, these four cases must not be counted as PASS or REFUSED in any Gate-S ratio; they are draft-only."
+  }
+}
