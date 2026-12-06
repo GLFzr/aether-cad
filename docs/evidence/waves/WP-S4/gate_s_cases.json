@@ -28,7 +28,7 @@
    "S09"
   ],
   "title": "WP-S4: R40 fillet on a 50 mm plate is refused instead of losing 52% of the volume",
-  "oracle": "register S09 / CAPABILITY_AUDIT E21 / Lead probe: fillet(edges(convex), 40mm) on 100x80x50 returned 200 with volume 191,313.377263 mm^3 (-52.2%), watertight=true, no warning. WP-S4's evaluator-level invariant refuses an infeasible radius (a 50 mm face cannot host two 40 mm tangent contacts).",
+  "oracle": "register S09 / CAPABILITY_AUDIT E21 / Lead probe: fillet(edges(convex), 40mm) on 100x80x50 returned 200 with volume 191,313.377263 mm^3 (-52.2%), watertight=true, no warning. WP-S4's direction-aware contact fit refuses it: the 50 mm-high side faces can host only one 40 mm tangent contact from opposite selected edges, not 2x40=80 mm. Defence in depth: the same body's measured removal is 0.66x its closed form (below the 0.9x analytic floor).",
   "proven_red": {
    "commit": "92af7b5",
    "observed": "HTTP 200, volume 191313.377263 (-52.2%), no healing warning; snapshots[1] kept a broken body"
@@ -63,7 +63,7 @@
    "S09"
   ],
   "title": "WP-S4: R20 fillet on a 10 mm cube is refused instead of losing 88% of the volume",
-  "oracle": "DEEP_TEST_MATRIX row 15 / register S09: R20 on a 10 mm cube returned 200 with volume 118.54 mm^3 (-88%); the self-healing path silently substituted R9.6. WP-S4 refuses the infeasible request.",
+  "oracle": "DEEP_TEST_MATRIX row 15 / register S09: R20 on a 10 mm cube returned 200 with volume 118.54 mm^3 (-88%); the self-healing path silently substituted R9.6. WP-S4 refuses it on measured evidence (2x20 mm contact on a 10 mm face; the self-healed blend radius 9.6 != 20).",
   "proven_red": {
    "commit": "92af7b5",
    "observed": "HTTP 200, volume 118.536768 (-88.1%), healing_warning Some(req=20 act=9.6) but still reported as a successful evaluate"
@@ -101,7 +101,7 @@
   "oracle": "DEEP_TEST_MATRIX §2 / register A03: the bracket's 2 mm chamfer on every vertical convex edge reported +54.79 mm^3 (WP-S5/WP-S2 tree: +46.282602 mm^3) where about -220 mm^3 was requested. WP-S4's volume-direction invariant refuses a de-material feature that adds material.",
   "proven_red": {
    "commit": "92af7b5",
-   "observed": "HTTP 200, volume 545147.350300 -> 545193.632902 (+46.282602 mm^3), watertight=true"
+   "observed": "HTTP 200, volume 545147.350300 -> 545193.632902 (+46.282602 mm^3), watertight=true; corroborated by docs/evidence/gate_s/report_baseline_v2.json (C-AUDIT-A03-chamfer-upper-bound, observed 545193.632902112, verdict lie)"
   }
  },
  {
@@ -159,6 +159,96 @@
   "oracle": "existing Gate-S B-C-fillet-default oracle (analytic faceted R6 fillet volume 390,953.735039 mm^3); WP-S4 must keep the feasible path green and its measured blend radii equal to the request."
  },
  {
+  "id": "S4-vertical-edge-fillet-accepted-default",
+  "corpus": "S4",
+  "class": "S",
+  "build": "default",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "label": "vertical_edge_r12",
+    "source": "let b = box(dx = 400.0mm, dy = 300.0mm, dz = 20.0mm) |> fillet(target = edges(convex && parallel(+Z)), radius = 12.0mm);"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true
+  },
+  "register_ids": [
+   "S09"
+  ],
+  "title": "WP-S4 review regression: legal vertical-edge R12 fillet on a 400x300x20 plate is NOT rejected",
+  "oracle": "Independent review blocking 1: the first invariant implementation read the 20 mm plate thickness (parallel to the edges) as the limiting face span and refused the legal R12; both kernels build it (analytic dV=-3374.13 with blend radii [12,12,12,12], OCCT dV=-2472.21). The direction-aware contact fit measures the perpendicular face width (300/400 mm).",
+  "proven_red": {
+   "commit": "077d870",
+   "observed": "HTTP 422 `fillet: requested fillet 12.000 mm cannot be built ... face is only 20.000 mm across ... needs 24.000 mm`"
+  }
+ },
+ {
+  "id": "S4-chained-fillet-different-radii-accepted-default",
+  "corpus": "S4",
+  "class": "S",
+  "build": "default",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "label": "chained",
+    "source": "let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm) |> fillet(target = edges(convex && axis_max(+Z)), radius = 6.0mm) |> fillet(target = edges(convex && axis_min(+Z)), radius = 2.0mm);"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true
+  },
+  "register_ids": [
+   "S09"
+  ],
+  "title": "WP-S4 review regression: chained fillets with different radii (default tag) are NOT rejected",
+  "oracle": "Independent review blocking 2: both calls default to feature tag \"fillet\", so the old radius check collected the first call's 6 mm blends and compared them with the second call's 2 mm request. The fix compares only the blend faces the call added.",
+  "proven_red": {
+   "commit": "077d870",
+   "observed": "HTTP 422 `fillet: the result's blend radius is 6.000000000 mm, but the requested radius is 2.000000000 mm`"
+  }
+ },
+ {
+  "id": "S4-concave-fillet-L10-accepted-occt",
+  "corpus": "S4",
+  "class": "S",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "label": "concave_L10",
+    "source": "let leg_a = box(dx = 100.0mm, dy = 20.0mm, dz = 10.0mm);\nlet leg_b = box(dx = 20.0mm, dy = 100.0mm, dz = 10.0mm);\nlet l = boolean_union(base = leg_a, tool = leg_b) |> fillet(target = edges(concave && parallel(+Z)), radius = 6.0mm);"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 36077.2566611769,
+   "volume_rel_tol": 1e-6
+  },
+  "register_ids": [
+   "S09",
+   "F07"
+  ],
+  "title": "WP-S4/F07 review extension: legal concave fillet on a 10 mm thick L-shape (gain +77.2566) is NOT rejected",
+  "oracle": "Review F07 extension: convex fit bound used to be applied to concave selections (10 mm face -> needs 12 mm), but AutoKernel builds the legal concave R6 fillet (gain 10*36*(1-pi/4) = +77.256661). Concave/mixed selections now bypass the fit bound and the volume invariant; only the measured radius and topology are checked. Base volume 100x20x10 + 20x100x10 - 20x20x10 = 36,000 mm^3.",
+  "proven_red": {
+   "commit": "077d870",
+   "observed": "HTTP 422 `fillet: requested fillet 6.000 mm cannot be built ... face is only 10.000 mm across ... needs 12.000 mm`"
+  }
+ },
+ {
   "id": "S4-concave-fillet-not-killed-occt",
   "corpus": "S4",
   "class": "S",
@@ -184,6 +274,6 @@
    "F07"
   ],
   "title": "WP-S4/F07: a legal concave fillet (gain +42.920367) is NOT killed by the volume invariant",
-  "oracle": "Phase 15A F07: a concave rolling-ball fillet legitimately adds L*r^2*(1-pi/4) = 50*(4-pi) = 42.920367320510 mm^3 (L=50, r=2); the volume invariant is applied only to provably convex selections. Pre-fix tree (WP-S4 branch before the guard) rejected this legal feature."
+  "oracle": "Phase 15A F07: a concave rolling-ball fillet legitimately adds L*r^2*(1-pi/4) = 50*(4-pi) = 42.920367320510 mm^3 (L=50, r=2); the volume invariant is applied only to provably convex selections."
  }
 ]

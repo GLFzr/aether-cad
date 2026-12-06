@@ -1,0 +1,32 @@
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-S4\crates\aether-lang)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.34s
+     Running tests\wp_s4_invariants.rs (G:/newcad/target/wt/WP-S4\debug\deps\wp_s4_invariants-86b0c942dd4ea3d8.exe)
+
+running 5 tests
+test legit_vertical_edge_fillet_not_rejected ... FAILED
+test chained_fillet_different_radii_ok ... FAILED
+test invariant_does_not_kill_concave_fillet ... ok
+test chamfer_volume_change_sign_is_correct ... ok
+test R40_fillet_is_error_not_silent_shrink ... ok
+
+failures:
+
+---- legit_vertical_edge_fillet_not_rejected stdout ----
+
+thread 'legit_vertical_edge_fillet_not_rejected' (142036) panicked at crates\aether-lang\tests\wp_s4_invariants.rs:359:35:
+a 12 mm fillet on the vertical edges of a 400 x 300 x 20 plate is geometrically legal (the relevant face span is 300/400 mm perpendicular to the edge, not the 20 mm thickness) and must not be rejected: "fillet: requested fillet 12.000 mm cannot be built on this selection: face 3 is only 20.000 mm across and carries 2 selected edge(s), so the feature needs 24.000 mm of tangent contact there. Executing it anyway produces a self-intersecting body while reporting success (the audited R40/R20 silent shrink, WP-S4 geometric invariant, register S09). Suggestion: request at most 10.000 mm, split the selection with axis/sphere filters, or thicken the part; the same radius on a wider face is accepted."
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- chained_fillet_different_radii_ok stdout ----
+
+thread 'chained_fillet_different_radii_ok' (140708) panicked at crates\aether-lang\tests\wp_s4_invariants.rs:397:35:
+two chained fillets on different edges with different radii are a legal, common program; the second feature must be measured against the faces it added, not against the first feature's blend: "fillet: the result's blend radius is 6.000000000 mm, but the requested radius is 2.000000000 mm (300.0000% of the request, tolerance 1.000e-9 relative). A fillet that was silently shrunk/replaced must not be reported as a successful fillet (WP-S4 geometric invariant, register S09)"
+
+
+failures:
+    chained_fillet_different_radii_ok
+    legit_vertical_edge_fillet_not_rejected
+
+test result: FAILED. 3 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+error: test failed, to rerun pass `-p aether-lang --test wp_s4_invariants`
