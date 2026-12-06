@@ -2,6 +2,7 @@
 
 **WP**：WP-I3 装配树/DOF/机构（档 3，register M16 主责 + M01 crate 层推进）
 **分支**：`task/WP-I3`（worktree `.worktrees/WP-I3`），基线 `master 92d26d4`
+**最终代码 tip**：`be57128`（fix `f92d713` + 两次 master 合并 `6f6f6df`/`beb885b`，合并后全套证据重跑）
 **报数**：`fixed = 1`（M16） / `resolved = 1`（M16） / `not_covered = 1`（M01 产品入口残留半条，crate 层推进不计 fixed）
 **结论**：完成判据三条全绿、各有 proven-red；`cargo test -j 1 -p aether-assembly` 89 passed / 0 failed，基线 66 条测试名 0 缺失。
 
@@ -40,11 +41,12 @@
 | 4 | 三条判据各有 proven-red（基线 master 红） | 测试先行 commit `0de92ed`；三个 target 均 `exit 101`，`error[E0432]: unresolved import aether_assembly::constraint_solver / dof_solver / mechanism / tree`（模块不存在，测试无法链接） | `cargo test -j 1 -p aether-assembly --test wp_i3_dof_solver`（mechanism/tree 同） | **通过**（`proven_red_*.log`、`proven_red.json`） |
 | 5 | `cargo test -j 1 -p aether-assembly` 全绿；既有测试一个不少 | **89 passed / 0 failed**（54 unit + 13 WP-D2 + 11 WP-D3 + 5 + 3 + 3）；基线 66 条测试名 **0 缺失**，新增 23 条 | `cargo test -j 1 -p aether-assembly` | **通过**（`test_run_after_fix.log`、`test_name_ledger.txt`） |
 | 6 | 门禁格式/静态（本 WP 自检，Lead 门另行复核） | `cargo fmt --all -- --check` rc=0；`cargo clippy -j 1 --workspace --all-targets -- -D warnings` rc=0 | 同左 | **通过**（`fmt_check.log`、`clippy_workspace.log`） |
-| 7 | 红线 | 未放宽/未删/未跳过任何既有测试，未改容差；未碰契约文档；`tools/gate_s/**` diff 0 行；改动仅 `crates/aether-assembly/**` + `docs/evidence/waves/WP-I3/**`；未提交 master | `git diff --stat master..HEAD`、`git diff --stat master -- tools/gate_s` | **通过** |
+| 7 | 收尾 `git merge master` 后复验 | 两次合并均 clean（`6f6f6df` ← master `0c4c9f2` WP-K5；`beb885b` ← master `7da123e` WP-I1）；合并后 assembly 套件 89 passed / 0 failed、三条判据仍 ok、fmt/clippy rc=0 | `git merge master` + 本表 1–6 命令 | **通过**（`criteria_green.log` 头部记录 tipped commit） |
+| 8 | 红线 | 未放宽/未删/未跳过任何既有测试，未改容差；未碰契约文档；`tools/gate_s/**` diff 0 行；改动仅 `crates/aether-assembly/**` + `docs/evidence/waves/WP-I3/**`；未提交 master | `git diff --stat master..HEAD`、`git diff --stat master -- tools/gate_s` | **通过** |
 
 ## 3. proven-red（commit sha / 用例名 / 修复前输出摘要）
 
-测试先行 commit：`0de92ed802a98f101341a56d1ce952daa7329af6`（该 commit 只含 3 个测试文件，实现被 stash 掉后运行）。修复 commit：`f92d7138055ab1285b35e53ba585dba66f71c91a`；量测探针 commit：`f988e79`。
+测试先行 commit：`0de92ed802a98f101341a56d1ce952daa7329af6`（该 commit 只含 3 个测试文件，实现被 stash 掉后运行）。修复 commit：`f92d7138055ab1285b35e53ba585dba66f71c91a`；量测探针 commit：`f988e79`。 最终代码 tip：`be57128`（功能修复后仅删除一个未被消费的配置字段，无行为/测试变化）；以下绿证据均在最终 tip 上重跑（`criteria_green.log` 头部记录 tip）。
 
 | 用例 | 红（`0de92ed`，exit 101） | 绿（`f92d713`） |
 |---|---|---|
@@ -56,11 +58,11 @@
 
 ## 4. 影响面
 
-- **改动文件**（`git diff --stat master..HEAD`）：`crates/aether-assembly/src/lib.rs`（+4 行模块声明）、新增 `src/constraint_solver.rs`、`src/dof_solver.rs`、`src/mechanism.rs`、`src/tree.rs`、`tests/wp_i3_dof_solver.rs`、`tests/wp_i3_mechanism.rs`、`tests/wp_i3_tree.rs`、`examples/wp_i3_measurements.rs`；`Cargo.toml` / `Cargo.lock` 未改（复用既有 `nalgebra 0.33` / `serde`）。
+- **改动文件**（相对 master 的净新增，合并提交不计）：`crates/aether-assembly/src/lib.rs`（+4 行模块声明）、新增 `src/constraint_solver.rs`、`src/dof_solver.rs`、`src/mechanism.rs`、`src/tree.rs`、`tests/wp_i3_dof_solver.rs`、`tests/wp_i3_mechanism.rs`、`tests/wp_i3_tree.rs`、`examples/wp_i3_measurements.rs`；`Cargo.toml` / `Cargo.lock` 未改（复用既有 `nalgebra 0.33` / `serde`）。
 - **既有测试**：未删除、未跳过、未放宽容差；66 条基线测试名全部仍在（`test_name_ledger.txt`：missing 0 / added 23）。既有 `mates::solve_mates`、`kinematics::MechanismAssembly` 的代码与语义未动，`aether-app` 的既有调用（chassis/turbo/phase6/capability-boundary 等）不受影响。
 - **契约**：未触碰任何契约文档/契约 crate。
 - **Gate-S**：未改 `tools/gate_s/**`（diff 0 行）；只新增 5 条草案（`gate_s_cases_draft.json`）与变更记录（`case_change_record.json`），待 gate owner 接 `assembly_solver` / `mechanism` 驱动 op 后才可入语料。
-- **分支**：只在 `task/WP-I3` 提交；修复 commit 前执行 `git merge master`（`Already up to date`，master 未前进）；未提交 master。
+- **分支**：只在 `task/WP-I3` 提交；收尾按规矩 `git merge master` 两次（`6f6f6df` ← `0c4c9f2` WP-K5，`beb885b` ← 7da123e WP-I1），均无冲突，合并后重跑套件/判据/门禁；未提交 master。
 - **环境**：`CARGO_TARGET_DIR=G:/newcad/target/wt/WP-I3`，`cargo -j 1`。
 
 ## 5. 未解决 / 风险 / 需要 Lead 决策的点

@@ -17,7 +17,7 @@
     "test_only_commit_subject": "test(wp-i3): failing witnesses for DOF solver, DOF diagnosis, mechanism kinematics and assembly tree (M01/M16)",
     "fix_commit": "f92d7138055ab1285b35e53ba585dba66f71c91a",
     "fix_commit_subject": "feat(assembly): Gauss-Newton mate solver, Jacobian-rank DOF diagnosis, generic planar mechanism kinematics and assembly tree (M01/M16, WP-I3)",
-    "merge_master": "git merge master executed before the fix commit: \"Already up to date\" (master 92d26d4 had not advanced since the worktree was cut)",
+    "merge_master": "git merge master executed twice before the final evidence capture: merge 6f6f6df merged master 0c4c9f2 (WP-K5), merge beb885b merged master 7da123e (WP-I1); both merges were clean (no conflicts). The full assembly suite and the three criteria were re-run on the merged tree.",
     "branch": "task/WP-I3",
     "env": {
       "CARGO_TARGET_DIR": "G:/newcad/target/wt/WP-I3",
@@ -26,7 +26,22 @@
       "rust": "rustc 1.99.0 (b940084d7 2026-09-28)"
     },
     "measurement_probe_commit": "f988e79",
-    "measurement_probe_subject": "chore(wp-i3): measured-values evidence probe for the solver, DOF diagnosis and mechanism witnesses"
+    "measurement_probe_subject": "chore(wp-i3): measured-values evidence probe for the solver, DOF diagnosis and mechanism witnesses",
+    "merges": [
+      {
+        "merge_commit": "6f6f6df",
+        "merged_master": "0c4c9f2",
+        "merged_wp": "WP-K5 (OCCT default + six channels)"
+      },
+      {
+        "merge_commit": "beb885b",
+        "merged_master": "7da123e",
+        "merged_wp": "WP-I1 (persistent topology ids)"
+      }
+    ],
+    "final_code_tip": "be57128e39929b3cb21fbd206e0e12734244682f",
+    "final_code_tip_subject": "refactor(assembly): drop the unused SolveOptions rank-tolerance knob (the DOF diagnosis owns its own DofOptions threshold)",
+    "final_code_tip_note": "The fix commit f92d713 is the feature change proven red->green; beb885b/6f6f6df are the required master merges and be57128 removes one unused configuration field (no behaviour/test change). All evidence logs were re-captured on the final tip."
   },
   "cases": [
     {
@@ -116,6 +131,7 @@
       "crates/aether-assembly/tests/wp_i3_dof_solver.rs",
       "crates/aether-assembly/tests/wp_i3_mechanism.rs",
       "crates/aether-assembly/tests/wp_i3_tree.rs",
+      "crates/aether-assembly/examples/wp_i3_measurements.rs",
       "docs/evidence/waves/WP-I3/**"
     ],
     "tools_gate_s_diff_lines": 0,
@@ -125,7 +141,7 @@
   "measured_values": {
     "file": "docs/evidence/waves/WP-I3/measured_values.log",
     "command": "cargo run -j 1 -p aether-assembly --example wp_i3_measurements",
-    "code_commit": "f988e79",
+    "code_commit": "be57128",
     "note": "The probe is measurement evidence added after the fix commit; it is NOT a proven-red witness. It re-derives every printed value from the public API and panics if a documented acceptance bound is violated.",
     "summary": {
       "dof_solver_converges_3parts": {
