@@ -1,5 +1,5 @@
    Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-app)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.64s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 10.91s
      Running tests\wp_d5_step_import.rs (G:/newcad/target/wt/WP-D5\debug\deps\wp_d5_step_import-e18c3d7b755227b0.exe)
 
 running 5 tests
@@ -9,5 +9,5 @@ test nist_ap203_import_reports_ap203_schema ... ok
 test nist_benchmark_volume_within_tol ... ok
 test unreadable_import_is_explicit ... ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 28.84s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 26.82s
 

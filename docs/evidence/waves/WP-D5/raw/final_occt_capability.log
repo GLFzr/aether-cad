@@ -1,10 +1,5 @@
-   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-kernel)
-   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-lang)
-   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-assembly)
-   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-decompiler)
-   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-mcp)
    Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-app)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 42.98s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.44s
      Running tests\occt_capability_eval.rs (G:/newcad/target/wt/WP-D5\debug\deps\occt_capability_eval-c93b798fb5e6e9bc.exe)
 
 running 7 tests

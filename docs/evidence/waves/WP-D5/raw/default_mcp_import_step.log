@@ -1,25 +1,10 @@
-   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-kernel)
-   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-lang)
-   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-assembly)
-   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-decompiler)
    Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-D5\crates\aether-mcp)
-warning: unused import: `std::path::Path`
-  --> crates\aether-mcp\tests\wp_d5_import_step.rs:20:5
-   |
-20 | use std::path::Path;
-   |     ^^^^^^^^^^^^^^^
-   |
-   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
-
-warning: `aether-mcp` (test "wp_d5_import_step") generated 1 warning (run `cargo fix --test "wp_d5_import_step" -p aether-mcp` to apply 1 suggestion)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 07s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.73s
      Running tests\wp_d5_import_step.rs (G:/newcad/target/wt/WP-D5\debug\deps\wp_d5_import_step-34e64df68f4c159a.exe)
 
-running 4 tests
-test mcp_import_activates_and_clears_previous_program ... ok
+running 2 tests
 test mcp_import_argument_forms_are_explicit_and_exactly_one ... ok
-test mcp_import_step_reports_handle_metrics_and_d17_fields ... ok
-test mcp_unreadable_import_is_an_error_not_an_empty_part ... ok
+test non_occt_import_refuses_or_routes_to_occt ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.15s
 

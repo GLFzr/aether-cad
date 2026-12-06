@@ -26,11 +26,27 @@ Dataset README excerpt (verbatim):
 | `nist_ctc_01_asme1_ap242-e1.stp` | AP242 e1 | 396,445 | benchmark 1/5 |
 | `nist_ctc_03_asme1_ap242-e2.stp` | AP242 e2 | 673,846 | benchmark 2/5 |
 | `nist_ctc_04_asme1_ap242-e1.stp` | AP242 e1 | 1,287,291 | benchmark 3/5 |
-| `nist_ftc_11_asme1_ap242-e2.stp` | AP242 e2 | 1,946,454 | benchmark 4/5 |
+| `nist_ftc_11_asme1_ap242-e2.stp` | AP242 **e1** internally (download name says e2, see note) | 1,946,454 | benchmark 4/5 |
 | `nist_stc_06_asme1_ap242-e3.stp` | AP242 e3 | 1,006,401 | benchmark 5/5 |
 | `nist_ftc_11_asme1_rb.stp` | AP203 | 7,634 | schema probe (AP203 classification) |
 
 (Full byte sizes and SHA-256 digests are in `reference_volumes.json`.)
+
+**Edition-label note (review ①).** The download's *file name* `nist_ftc_11_asme1_ap242-e2.stp`
+does not match the file's own identity: its `FILE_NAME` is `nist_ftc_11_asme1_ap242-e1.stp` and its
+`FILE_SCHEMA` version suffix is `{ 1 0 10303 442 1 1 4 }` — the AP242 **edition 1** object
+identifier (edition 2 files in this set use `{ 1 0 10303 442 3 1 4 }`, edition 3 `{ ... 4 1 4 }`).
+The byte content is committed unmodified; this table labels the file by what it declares, not by
+the zip's file name.
+
+**Entity survey of the committed samples (review ②).** The five AP242 files are exact B-Reps made
+of **analytic surfaces** (plane / cylinder / cone / sphere / torus) plus **B-spline curve**
+entities where curved rims need them (`B_SPLINE_CURVE_WITH_KNOTS`: ctc_01 14, ctc_04 226, ftc_11
+10; ctc_03 and stc_06 have none), and they carry real **AP242 PMI** the importer deliberately does
+not interpret (`DATUM`/`DATUM_FEATURE`/`DATUM_SYSTEM`, `DIMENSIONAL_SIZE`/`DIMENSIONAL_LOCATION`,
+form/position tolerances, `DRAUGHTING_CALLOUT` + `ANNOTATION_*` graphical PMI). There is **no**
+`B_SPLINE_SURFACE` and **no** `PCURVE` entity in any committed sample; the AP203 probe is a plain
+six-face analytic part.
 
 The five benchmark files are **single-solid exact B-Rep** AP242 files (`MANIFOLD_SOLID_BREP`,
 `ADVANCED_FACE`, no `FACE_SURFACE`). Two larger NIST AP242 samples were deliberately **not**
@@ -75,5 +91,7 @@ constant, so loosening one place fails the other).
 Every `.stp` under `exports/**` and `docs/evidence/deep_test/samples/**` was written by AETHER-CAD
 itself (checked: all 720 of them are AP242 exports of this project's writer). The files here carry
 the NIST CTC/FTC/STC geometry, were produced by third-party CAD software per the NIST README, and
-therefore exercise foreign entity encodings (semantic/graphical PMI, composite tolerances, B-spline
-surfaces, p-curves) that the project's own writer never emits.
+therefore exercise foreign entity encodings that the project's own writer never emits: AP242
+semantic/graphical PMI entities, analytic-surface exact B-Reps from another CAD kernel, and
+`B_SPLINE_CURVE_WITH_KNOTS` rim curves (see the entity survey above; the committed samples contain
+no B-spline *surfaces* and no p-curves).

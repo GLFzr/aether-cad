@@ -7,7 +7,8 @@
   "base_commit_note": "master at worktree creation. The WP-D5 code was committed on top of it (b5cf896, 658ff99); master advanced to 3e489d2 while this WP ran and was merged at the end (see REPORT.md §4).",
   "fix_commits": [
     "b5cf89673aaaf43cd38e7166fee13c8d8268d7c9 (STEP import product entry: AutoKernel::read_step_occt, aether_import_step MCP tool + import_step_bytes, POST /api/import/stp, NIST fixtures/reference volumes, product-entry gates)",
-    "658ff99f0072b6d37e260ca72bc174986b1b0829 (MCP import gate tests + payload-argument resolution fix)"
+    "658ff99f0072b6d37e260ca72bc174986b1b0829 (MCP import gate tests + payload-argument resolution fix)",
+    "c5f80dc8e670b6a85ea167a80ee1eeab84a9cdc4 (review fix C1: non-OCCT build refuses STEP import instead of returning the analytic parser's wrong body; review fix ③ unreadable-test handle equality)"
   ],
   "protocol": "Tests were written first, then the red run was executed with the **production sources reverted to the base commit** while the new test files stayed in the worktree: `git checkout bca6b0b -- crates/aether-kernel/src/auto_kernel.rs crates/aether-mcp/src/tools.rs crates/aether-mcp/src/server.rs crates/aether-app/src/server.rs`, then the two gate commands were run, then the files were restored with `git checkout HEAD -- <same files>` and the same commands were run green. The new tests compile against the base tree because they only use pre-existing public API plus the shipped HTTP/MCP entry-point strings; the failure is behavioural (404 / unknown tool), not a compile error.",
   "recorded_at": "2026-12-06",
@@ -129,6 +130,26 @@
       "green_evidence": [
         "docs/evidence/waves/WP-D5/raw/green_mcp.log"
       ]
+    },
+    {
+      "id": "non_occt_import_refuses_or_routes_to_occt",
+      "criterion": "required by review C1 (honesty of the non-OCCT build)",
+      "register_ids": [
+        "M04",
+        "M05"
+      ],
+      "test": "crates/aether-mcp/tests/wp_d5_import_step.rs::non_occt_import_refuses_or_routes_to_occt",
+      "red_command": "cargo test -j 1 -p aether-mcp --test wp_d5_import_step non_occt_import_refuses_or_routes_to_occt",
+      "red_production_sources": "crates/aether-mcp/src/tools.rs from 189ca580 (pre-C1 fix) in the non-OCCT build; test file from c5f80dc",
+      "red_exit_code": 101,
+      "red_output_summary": "The pre-review tool returned supported:true, status:ok, degraded:false, volume 20984858.475012362 for nist_ctc_04 while CATIA V5 says 17519779.4866 (+19.8%), and it activated the wrong body — exactly the silent-wrong-body LIE. The new test's refusal assertions fail on that output.",
+      "red_evidence": "docs/evidence/waves/WP-D5/raw/proven_red_non_occt.log",
+      "green_command": "cargo test -j 1 -p aether-mcp --test wp_d5_import_step",
+      "green_exit_code": 0,
+      "green_output_summary": "2/2 passed in the non-OCCT build: the test first measures the analytic parser's +19.8% wrong volume on nist_ctc_04 (documenting the hazard), then asserts aether_import_step answers supported:false / status:unsupported / reason contains 'OCCT build' and 'analytic' / hint non-empty / no handle / no activated body.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-D5/raw/default_mcp_import_step.log"
+      ]
     }
   ],
   "suite_results": {
@@ -139,33 +160,33 @@
       "passed": 252,
       "failed": 0,
       "ignored": 0,
-      "tree": "e9f95e4 (final merge tree, master c85be59)",
-      "evidence": "docs/evidence/waves/WP-D5/raw/final_suite_occt_nff.log",
-      "note": "First merge of master e0abf10 was red on one master-side test (occt_capability_eval::a_shell_that_changes_nothing_is_an_error_not_a_success, WP-K10 efcde07 shell message); proven on pure master in raw/master_pre_existing_red.log, reported to Lead, fixed by Lead commit c85be59 (message keeps 'collapse'), and the final merge tree is fully green."
+      "tree": "final tree: merge fbca941 (master b2cd361) + review fix c5f80dc + docs commit",
+      "evidence": "docs/evidence/waves/WP-D5/raw/final_suite_occt_nff.log"
     },
     "default_mcp_command": {
       "command": "cargo test -j 1 -p aether-mcp --test wp_d5_import_step",
       "exit_code": 0,
-      "passed": 4,
+      "passed": 2,
       "failed": 0,
       "ignored": 0,
-      "note": "Default (no-occt) build: the occt-only NIST-path test is cfg'd out; the own-export import gates are green through the analytic parser too.",
+      "note": "Non-OCCT build: argument-refusal test + review-C1 refusal test. Success-path tests are #[cfg(feature = \"occt\")] (product default build).",
       "evidence": "docs/evidence/waves/WP-D5/raw/default_mcp_import_step.log"
     },
-    "product_gates_after_final_merge": {
+    "product_gates": {
       "app": "cargo test -j 1 -p aether-app --test wp_d5_step_import -> 5 passed / 0 failed (raw/final_app_gate.log)",
       "mcp_occt": "cargo test -j 1 -p aether-mcp --features occt --test wp_d5_import_step -> 5 passed / 0 failed (raw/final_mcp_gate.log)",
       "occt_capability_eval": "cargo test -j 1 -p aether-app --test occt_capability_eval -> 7 passed / 0 failed (raw/final_occt_capability.log)",
       "fmt": "cargo fmt --all -- --check -> exit 0 (raw/fmt_check.log)",
-      "clippy": "cargo clippy -j 1 -p aether-kernel -p aether-mcp -p aether-app --lib -- -D warnings -> exit 0; new test targets clippy exit 0 (raw/fmt_clippy.log)"
+      "clippy": "cargo clippy -j 1 -p aether-kernel -p aether-mcp -p aether-app --lib -- -D warnings -> exit 0; new test targets clippy exit 0 in BOTH builds (raw/fmt_clippy.log)"
     }
   },
   "test_inventory": {
-    "new_tests": 10,
+    "new_tests": 11,
     "new_tests_breakdown": {
       "crates/aether-app/tests/wp_d5_step_import.rs": 5,
-      "crates/aether-mcp/tests/wp_d5_import_step.rs": 5
+      "crates/aether-mcp/tests/wp_d5_import_step.rs": 6
     },
+    "visibility": "occt build (product default): app 5/5 + mcp 5/5 visible; non-occt build: mcp 2/2 visible (argument refusals + review-C1 refusal test); the 4 positive MCP tests are #[cfg(feature = \"occt\")]",
     "removed_or_skipped_existing_tests": 0,
     "existing_assertion_updates": [
       "crates/aether-mcp/src/tools.rs::tool_count_and_names_are_stable: 26 -> 27 (+ pinned name `aether_import_step`)",
@@ -175,6 +196,19 @@
   },
   "merge_commits": [
     "3e8ca37df2344bb9bca06f94ae0a695f4e179878 (merge of master e0abf10 into task/WP-D5; no conflicts)",
-    "e9f95e4 (merge of master c85be59 — Lead's fix of the master-side red in healing.rs — into task/WP-D5; no conflicts; final tree under test)"
-  ]
+    "e9f95e4 (merge of master c85be59 — Lead's fix of the master-side red in healing.rs — into task/WP-D5; no conflicts; final tree under test)",
+    "fbca9417112ad7f269c7e02d987b8a031eb984f7 (merge of master b2cd361 into task/WP-D5; no conflicts; final tree under test)"
+  ],
+  "review_round": {
+    "reviewer": "Lead (WP-D5 review: 有条件可信，0 阻塞，2 条件)",
+    "conditions": {
+      "C2": "AutoKernel::read_step_occt additive routing ratified as D-035 (REPORT §4 discloses it) — no code change needed.",
+      "C1": "MUST FIX: without the OCCT backend the tool silently returned the analytic parser's wrong body (measured -0.083% / +19.8%) as supported:true/degraded:false. Fixed by refusing: import_step_bytes returns explicit unsupported (supported:false, reason says the OCCT build is required and the analytic parser is not an import authority, hint) in #[cfg(not(feature=\"occt\"))]; no analytic read is attempted in that build. New test non_occt_import_refuses_or_routes_to_occt proves the hazard numerically and the refusal."
+    },
+    "minor_fixes": {
+      "①": "nist_ftc_11_asme1_ap242-e2.stp is internally AP242 edition 1 (FILE_NAME ...-e1 and FILE_SCHEMA suffix {1 0 10303 442 1 1 4}); PROVENANCE table/note, REPORT benchmark table and reference_volumes.json now label it by what the file declares and note the download-name mismatch. Sample bytes unchanged.",
+      "②": "PROVENANCE claimed 'B-spline surfaces, p-curves' which the committed samples do not contain; replaced with the measured entity survey (analytic plane/cylinder/cone/sphere/torus surfaces + B_SPLINE_CURVE_WITH_KNOTS rim curves on 3 of 5 AP242 files; no B_SPLINE_SURFACE, no PCURVE; AP242 semantic/graphical PMI entities listed).",
+      "③": "unreadable_import_is_explicit now asserts the workspace handle equals the exact positive-control handle (assert_eq!(after, Some(control_handle))) instead of 'a handle exists and differs from the seed'."
+    }
+  }
 }

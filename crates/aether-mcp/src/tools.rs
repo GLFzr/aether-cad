@@ -2,11 +2,14 @@ use aether_assembly::dfm::{DfmAuditor, DfmBodyRole, ManufacturingProcess};
 use aether_assembly::fea_lite::FastVoxelFeaSolver;
 use aether_assembly::kinematics::{AssemblyJoint, JointKind, MechanismAssembly, RigidBodyPart};
 use aether_contracts::{
-    step_file_schema, AccuracyContract, ConstructiveOpKind, ConstructiveStepSnapshot, EdgeMetadataContract,
-    FaceMetadataContract, GeometryKernelTrait, MassPropertyAccuracy, RepresentationHonesty, RepresentationKind,
-    SemanticPredicateContract, SemanticSelectorContract, SolidMetricsContract, SpatialAnchorContract, StepSchema,
-    TessellatedSolidContract, TopologyDomain, DEFAULT_MATERIAL_DENSITY_KG_M3,
+    ConstructiveOpKind, ConstructiveStepSnapshot, EdgeMetadataContract, FaceMetadataContract, GeometryKernelTrait,
+    MassPropertyAccuracy, SemanticPredicateContract, SemanticSelectorContract, SolidMetricsContract,
+    SpatialAnchorContract, TessellatedSolidContract, TopologyDomain, DEFAULT_MATERIAL_DENSITY_KG_M3,
 };
+// Only the OCCT-gated STEP import report/classification helpers need these; a non-OCCT build must not
+// even compile a schema/honesty path it cannot honestly satisfy (review C1).
+#[cfg(feature = "occt")]
+use aether_contracts::{step_file_schema, AccuracyContract, RepresentationHonesty, RepresentationKind, StepSchema};
 use aether_decompiler::honesty::{decompile_snapshot_verified, DecompileError};
 // The analytic-only export/analysis helpers below consume the concrete `BRepSolid`. They exist
 // only in the default build: the OCCT-mode workspace kernel (`AutoKernel`) exposes geometry
@@ -1180,6 +1183,7 @@ fn resolve_step_import_payload(tool: &str, args: &Value) -> Result<StepImportPay
 ///
 /// The declared schema is attached and both D17 rule 5 halves are enforced here: the structural
 /// validation and the file-backed equality against the payload's own `FILE_SCHEMA`.
+#[cfg(feature = "occt")]
 fn imported_step_honesty(
     bytes: &[u8],
     schema: &StepSchema,
@@ -1399,6 +1403,7 @@ pub fn import_step_bytes(
 
 /// The raw `FILE_SCHEMA` declaration of the payload, for evidence (the classified short name is in
 /// the `schema` field; this is the declared text itself).
+#[cfg(feature = "occt")]
 fn declared_file_schema_text(bytes: &[u8]) -> Option<String> {
     let text = String::from_utf8_lossy(bytes);
     let start = text.find("FILE_SCHEMA")?;

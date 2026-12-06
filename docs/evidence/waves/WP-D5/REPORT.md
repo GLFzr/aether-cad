@@ -3,7 +3,8 @@
 > 代理：wp-d5 · 基线 `bca6b0b`（master）· 分支 `task/WP-D5` · 日期 2026-12-06
 > 提交：`b5cf896`（产品入口 + NIST 基准 + 产品门禁）、`658ff99`（MCP 门禁 + 参数解析修复）、
 > **merge master `3e8ca37`**（← master `e0abf10`）、**merge master `e9f95e4`**（← master `c85be59`，
-> Lead 修复 master 自带红）；两次均无文本冲突，合并后均重跑门禁。
+> Lead 修复 master 自带红）、**审查整改 `c5f80dc`**（C1 + 3 条瑕疵）、**merge master `fbca941`**
+> （← master `b2cd361`）；所有 merge 均无文本冲突，合并后均重跑门禁。**本报告所在 commit 即最终交付树**。
 > 写范围实际使用：`crates/aether-kernel/src/auto_kernel.rs`、`crates/aether-mcp/src/tools.rs`、
 > `crates/aether-mcp/src/server.rs`、`crates/aether-app/src/server.rs`、新增测试两个文件、
 > `docs/evidence/waves/WP-D5/**`、`docs/evidence/gate_s/case_change_records/WP-D5.json`。
@@ -47,8 +48,9 @@
 6. `AutoKernel::read_step_occt(bytes)`（`crates/aether-kernel/src/auto_kernel.rs`，纯新增）：
    直接调用 OCCT `read_step` 并把 handle 记到 OCCT 后端。**契约 D16 #20 的 trait `read_step`
    语义一字未改**（先解析、失败/空则 OCCT，仍服务于进程内一方向桥）；这是**新增的产品入口**，
-   不是对既有策略的重分类。`#[cfg(not(feature = "occt"))]` 退化构建仍走 trait `read_step`
-   （自有 AP242 导出可导入，第三方文件显式失败）。
+   不是对既有策略的重分类。**无 OCCT 的构建不做导入**：`aether_import_step` / `POST /api/import/stp`
+   显式 `supported:false` + reason（review C1，见动作 6），因为无 OCCT 时唯一可用的解析器不是第三方
+   STEP 的导入权威（实测静默错体）。产品默认构建 = OCCT（`aether-app` default = ["occt"]）。
 
 ### 动作 3 — 往返门
 
@@ -74,7 +76,7 @@
    | 1 | `nist_ctc_01_asme1_ap242-e1.stp` | AP242 e1 | 14 644 823.575 | 14 644 823.305613 | 1.839e-08 | 1e-5 | 117 / 322 |
    | 2 | `nist_ctc_03_asme1_ap242-e2.stp` | AP242 e2 | 332 122.9015 | 332 122.907627 | 1.845e-08 | 1e-5 | 120 / 354 |
    | 3 | `nist_ctc_04_asme1_ap242-e1.stp` | AP242 e1 | 17 519 779.4866 | 17 519 780.218756 | 4.179e-08 | 1e-5 | 483 / 1174 |
-   | 4 | `nist_ftc_11_asme1_ap242-e2.stp` | AP242 e2 | 5 135.0552 | 5 135.058392 | 6.217e-07 | 1e-5 | 42 / 112 |
+   | 4 | `nist_ftc_11_asme1_ap242-e2.stp` | AP242 e1（下载文件名含 e2，文件内部 `FILE_NAME`/`FILE_SCHEMA` 均为 e1，见 PROVENANCE ①） | 5 135.0552 | 5 135.058392 | 6.217e-07 | 1e-5 | 42 / 112 |
    | 5 | `nist_stc_06_asme1_ap242-e3.stp` | AP242 e3 | 3 323 540.4856 | 3 323 540.520294 | 1.044e-08 | 1e-5 | 144 / 370 |
    | 6 | `nist_ftc_11_asme1_rb.stp`（AP203 探针） | AP203 | 5 129.3845 | 5 129.386136 | 3.190e-07 | 1e-5 | 6 / 12 |
 
@@ -101,6 +103,32 @@
     `import_volume` / `import_honesty` / `import_topology` 三个**新增**断言）+ 变更记录
     `docs/evidence/gate_s/case_change_records/WP-D5.json`。全部 additive，**未改 `tools/gate_s/**`**。
 
+### 动作 6 — 审查整改（Lead review：C1 必须修 + 3 条轻微瑕疵）
+
+14. **C1（诚实性，must-fix）**：无 OCCT 构建下 `aether_import_step` 曾把解析器对第三方 STEP 的错误体
+    当成成功返回（`supported:true / degraded:false`，实测 `nist_ctc_01` −0.083%、`nist_ctc_04` +19.8%）——
+    这正是本 WP 要消灭的 LIE，而旧 REPORT 对退化构建的描述与实测相反。修法按 review 选项 **(a)**：
+    `import_step_bytes` 在 `#[cfg(not(feature = "occt"))]` 直接返回显式 `supported:false` + reason
+    （"third-party STEP import requires the OCCT build… the analytic STEP parser is not an import
+    authority for third-party files…"）+ hint，不再调用解析器；`aether_import_step` 与
+    `POST /api/import/stp` 同语义（HTTP 422 + reason）。新增测试
+    `non_occt_import_refuses_or_routes_to_occt`（仅非 occt 构建）：先直接测得解析器对 `nist_ctc_04`
+    返回 +19.8% 错体（证明风险真实存在），再断言工具显式拒绝、不返回 handle、不激活体。
+    proven-red 见 §3（旧工具下该测试失败并打印 `supported:true, volume 20984858.475012`）。
+15. **瑕疵①（样本 edition 标注）**：`nist_ftc_11_asme1_ap242-e2.stp` 的下载文件名写 e2，但文件内部
+    `FILE_NAME` 为 `nist_ftc_11_asme1_ap242-e1.stp`、`FILE_SCHEMA` 版本后缀 `{ 1 0 10303 442 1 1 4 }`
+    也是 edition 1 的对象标识符。PROVENANCE 表格/说明、REPORT 基准表、`reference_volumes.json` 均改为
+    **按文件自身声明标注（e1）并加注**；样本字节未改。
+16. **瑕疵②（实体普查与描述不符）**：原 PROVENANCE "B-spline surfaces/p-curves" 与实测不符。已改为
+    实测普查：5 件 AP242 为**解析曲面**（plane/cylinder/cone/sphere/torus）+ **B-spline 曲线**
+    （`B_SPLINE_CURVE_WITH_KNOTS`：ctc_01 14、ctc_04 226、ftc_11 10；ctc_03/stc_06 无），并带 AP242
+    语义/图形 PMI（`DATUM*`、`DIMENSIONAL_SIZE/LOCATION`、公差、`DRAUGHTING_CALLOUT`/`ANNOTATION_*`）；
+    **无 B-spline surface、无 PCURVE**。
+17. **瑕疵③（不可读测试的 workspace 断言）**：`unreadable_import_is_explicit` 原先只断言
+    "活动 handle 存在且 ≠ 播种 handle"，未钉住正控制导入的具体 handle。现改为
+    `assert_eq!(after_handle, Some(control_handle))`（同时保留 `≠ seeded_handle` 以证明正控制确实换过体），
+    拒绝路径若清空/改写共享状态即红。
+
 ## 2. 完成判据自检（判据 / 实测值 / 命令 / 结论）
 
 环境（所有命令前）：`cd /g/newcad/.worktrees/WP-D5`、`PATH+=/c/Users/zsfzr/.cargo/bin`、
@@ -116,13 +144,15 @@
 | 4 | 三条 required 的 proven-red | **3/3 红→绿**：基线 `bca6b0b` 上 app 门禁 0/5 通过（`POST /api/import/stp` → 404），MCP 门禁 0/5 通过（Unknown MCP tool）；证据见 §3 | 见 §3 | 通过 |
 | 5 | 产品门禁全量（app，合并树） | **5 passed / 0 failed**（含 3 条 required + AP203 + payload forms） | `cargo test -j 1 -p aether-app --test wp_d5_step_import`（`raw/final_app_gate.log`） | 通过 |
 | 6 | 产品门禁全量（MCP，occt，合并树） | **5 passed / 0 failed** | `cargo test -j 1 -p aether-mcp --features occt --test wp_d5_import_step`（`raw/final_mcp_gate.log`） | 通过 |
-| 7 | 默认构建（无 occt）MCP 门禁 | **4 passed / 0 failed**（第 5 条 NIST-path 测试 `#[cfg(feature="occt")]` 仅在 occt 套件可见；默认构建下自有导出经解析器导入仍绿） | `cargo test -j 1 -p aether-mcp --test wp_d5_import_step`（`raw/default_mcp_import_step.log`） | 通过 |
-| 8 | 要求套件 `-p aether-kernel-occt -p aether-app -p aether-mcp --features occt` | **全绿**：43 个测试目标 / **252 passed / 0 failed / 0 ignored**，exit 0（最终合并树 `e9f95e4`） | `cargo test -j 1 -p aether-kernel-occt -p aether-app -p aether-mcp --features occt --no-fail-fast`（`raw/final_suite_occt_nff.log`） | 通过 |
+| 7 | 默认构建（无 occt）MCP 门禁 | **2 passed / 0 failed**：参数拒绝用例 + `non_occt_import_refuses_or_routes_to_occt`（C1：非 occt 构建显式拒绝，不静默错体）；正路成功用例按构建 cfg 只在 occt 套件可见 | `cargo test -j 1 -p aether-mcp --test wp_d5_import_step`（`raw/default_mcp_import_step.log`） | 通过 |
+| 8 | 要求套件 `-p aether-kernel-occt -p aether-app -p aether-mcp --features occt` | **全绿**：43 个测试目标 / **252 passed / 0 failed / 0 ignored**，exit 0（最终树；merge `fbca941` ← master `b2cd361` + review `c5f80dc`） | `cargo test -j 1 -p aether-kernel-occt -p aether-app -p aether-mcp --features occt --no-fail-fast`（`raw/final_suite_occt_nff.log`） | 通过 |
 | 9 | 既有测试不减少、不 skip | `git diff bca6b0b..HEAD -U0 -- '*.rs' \| grep -E '^-.*#\\[test\\]'` **空**；`grep -E '^\\+.*#\\[ignore'` **空**；两处既有计数断言 26→27（§4） | 见 §4 | 通过 |
-| 10 | 新增测试数 | **10**（app 5 + mcp 5；其中 1 条 occt-only） | `grep -c '#\[test\]'` 两个新文件 | 通过 |
+| 10 | 新增测试数 | **11**（app 5 + mcp 6：4 条 occt-only 正路 + 1 条双构建参数用例 + 1 条 non-occt-only C1 用例） | `grep -c '#\[test\]'` 两个新文件 | 通过 |
 | 11 | fmt / clippy | `cargo fmt --all -- --check` **exit 0**；`cargo clippy -p aether-kernel -p aether-mcp -p aether-app --lib -- -D warnings` **exit 0**；新增测试目标 clippy **exit 0** | `raw/fmt_clippy.log` | 通过 |
 
-### 2.1 套件结果（最终合并树 `e9f95e4`）
+| 12 | C1 修复门禁（非 occt 构建） | **PASS**：解析器对 `nist_ctc_04` 实测 +19.8% 错体（17,519,779.4866 → 20,984,858.475012），工具此时必须 `supported:false` + reason 含 "OCCT build"/"analytic"、无 handle、不激活体；旧工具下同测试 101（`supported:true`） | `cargo test -j 1 -p aether-mcp --test wp_d5_import_step non_occt_import_refuses_or_routes_to_occt`（`raw/default_mcp_import_step.log`；proven-red `raw/proven_red_non_occt.log`） | 通过 |
+
+### 2.1 套件结果（最终树：merge `fbca941` ← master `b2cd361` + review `c5f80dc`）
 
 `cargo test -j 1 -p aether-kernel-occt -p aether-app -p aether-mcp --features occt --no-fail-fast`
 → **exit 0；43 个测试目标 / 252 passed / 0 failed / 0 ignored**（`raw/final_suite_occt_nff.log`）。
@@ -142,12 +172,13 @@
 再 `git checkout HEAD --` 恢复并重跑绿（与 WP-I10 同协议）。回退命令与完整日志在
 `raw/proven_red_app_baseline.log`、`raw/proven_red_mcp_baseline.log`，机器可读记录在 `proven_red.json`。
 
-| 用例 | 基线命令 | 基线结果（`bca6b0b`） | 修复后（最终合并树 `e9f95e4`） |
+| 用例 | 基线命令 | 基线结果（`bca6b0b`） | 修复后（最终树） |
 |---|---|---|---|
 | `import_own_step_roundtrip_1e6` | `cargo test -j 1 -p aether-app --test wp_d5_step_import` | **exit 101**，5/5 failed：`POST /api/import/stp` → **404 `{"error":"Not found"}`**（无导入入口） | **5/5 passed**，rel 1.288e-14 |
 | `nist_benchmark_volume_within_tol` | 同上 | **exit 101**，首个 NIST 样本导入 404 | **PASS**，5 件 ≤6.217e-7 |
 | `unreadable_import_is_explicit` | 同上 | **exit 101**：正控制导入 404（入口不存在，拒绝用例无从谈起） | **PASS**，8 例 4xx + reason |
 | （MCP 对应）`mcp_import_step_reports_handle_metrics_and_d17_fields` 等 5 条 | `cargo test -j 1 -p aether-mcp --features occt --test wp_d5_import_step` | **exit 101**，5/5 failed：`"Unknown MCP tool 'aether_import_step'"` | **5/5 passed** |
+| `non_occt_import_refuses_or_routes_to_occt`（review C1） | `cargo test -j 1 -p aether-mcp --test wp_d5_import_step non_occt_import_refuses_or_routes_to_occt`（无 occt 构建；生产源码为 C1 修复前 `189ca58`） | **exit 101**：旧工具 `supported:true`、volume **20,984,858.475012**（+19.8%）、degraded=false，测试断言拒绝 → 红（`raw/proven_red_non_occt.log`） | **passed**：supported:false + reason + 无 handle |
 
 说明：`unreadable_import_is_explicit` 与 MCP 不可读用例在基线"全是错误"的环境下本可误绿
 （404 / unknown-tool 也是 error），因此两条都前置了**正控制**（必须先成功导入一件合法 STEP），
@@ -158,11 +189,11 @@
 | 文件 | 改动 |
 |---|---|
 | `crates/aether-kernel/src/auto_kernel.rs` | **+25**：新增 `AutoKernel::read_step_occt`（additive 入口 + 文档说明 D16 #20 未改） |
-| `crates/aether-mcp/src/tools.rs` | **+350/-13**：`aether_import_step` 工具 spec + dispatch + `import_step_bytes` / `resolve_step_import_payload` / `imported_step_honesty` / `declared_file_schema_text`；`SolidView` 文档更新；既有工具计数测试 26→27 并 pin 新名字 |
-| `crates/aether-mcp/src/server.rs` | **+9/-9**：既有工具列表测试 26→27 + expected 名单加入 `aether_import_step`（精确断言，未放宽） |
+| `crates/aether-mcp/src/tools.rs` | **+449/-16**：`aether_import_step` 工具 spec + dispatch + `import_step_bytes` / `resolve_step_import_payload` / `imported_step_honesty` / `declared_file_schema_text`（D17/schema 分类 helper 与相关 import 均 `#[cfg(feature="occt")]`，非 occt 构建只保留显式拒绝路径，review C1）；`SolidView` 文档更新；既有工具计数测试 26→27 并 pin 新名字 |
+| `crates/aether-mcp/src/server.rs` | 本 WP **+5/-4**：既有工具列表测试 26→27 + expected 名单加入 `aether_import_step`（精确断言，未放宽；该文件另有 master 带入的其它测试改动，非本 WP） |
 | `crates/aether-app/src/server.rs` | **+93**：`POST /api/import/stp`（raw / JSON 两种 body，400/422/200 语义） |
-| `crates/aether-app/tests/wp_d5_step_import.rs` | 新增（5 测试）：三条 required + AP203 探针 + payload forms |
-| `crates/aether-mcp/tests/wp_d5_import_step.rs` | 新增（5 测试，其中 1 条 occt-only）：MCP 工具面 |
+| `crates/aether-app/tests/wp_d5_step_import.rs` | 新增（543 行 / 5 测试）：三条 required + AP203 探针 + payload forms；review ③ 的 handle 精确相等断言 |
+| `crates/aether-mcp/tests/wp_d5_import_step.rs` | 新增（370 行 / 6 测试）：MCP 工具面；4 条 occt-only 正路 + 1 条双构建参数用例 + 1 条 non-occt-only C1 用例 |
 | `docs/evidence/waves/WP-D5/**` | 基准样本 6 件（5.2 MB）+ PROVENANCE + reference_volumes + CATIA 原始回读/截图 + proven_red.json + raw 日志 + Gate-S 草稿 |
 | `docs/evidence/gate_s/case_change_records/WP-D5.json` | 变更记录（additive 用例 + 三个新断言 + 一个 http step 字段；PENDING Lead 批准） |
 
@@ -178,6 +209,8 @@
 - 未消耗/未改动其他 WP 的文件；未提交 master（只提交 `task/WP-D5`）。
 
 ## 5. 未解决 / 风险 / 需要 Lead 决策的点
+
+0. **【审查整改已完成】** Lead review 的 C1（非 occt 构建静默错体 → 改为显式拒绝，新增测试 + proven-red）与三条瑕疵（①样本 edition 标注、②实体普查描述、③不可读测试 handle 精确断言）已全部修复，证据见 §1 动作 6 / §2 判据 12 / §3；C2（`read_step_occt` additive 路由）已获 D-035 追认，无需回退。
 
 1. **【已解决，记录在案】master 自带红（非本 WP 引入）**：
    `occt_capability_eval::a_shell_that_changes_nothing_is_an_error_not_a_success` 在纯 master

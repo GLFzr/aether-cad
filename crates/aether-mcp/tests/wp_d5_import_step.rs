@@ -224,6 +224,7 @@ fn mcp_import_argument_forms_are_explicit_and_exactly_one() {
     }
     #[cfg(not(feature = "occt"))]
     {
+        let _ = volume;
         assert_eq!(
             result["supported"], false,
             "a non-OCCT build must refuse the import: {result}"
