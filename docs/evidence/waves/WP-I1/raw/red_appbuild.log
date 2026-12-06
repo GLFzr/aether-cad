@@ -1,0 +1,10 @@
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-I1\crates\aether-contracts)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-I1\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I1\crates\aether-kernel)
+   Compiling aether-render v0.1.0 (G:\newcad\.worktrees\WP-I1\crates\aether-render)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-I1\crates\aether-decompiler)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-I1\crates\aether-assembly)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-I1\crates\aether-lang)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-I1\crates\aether-app)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-I1\crates\aether-mcp)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 35s

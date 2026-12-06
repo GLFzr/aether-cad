@@ -1,0 +1,23 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I1\crates\aether-kernel)
+warning: unused import: `HashMap`
+  --> crates\aether-kernel\tests\wp_i1_legacy_ordinal_probe.rs:15:34
+   |
+15 | use std::collections::{BTreeMap, HashMap};
+   |                                  ^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aether-kernel` (test "wp_i1_legacy_ordinal_probe") generated 1 warning (run `cargo fix --test "wp_i1_legacy_ordinal_probe" -p aether-kernel` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.43s
+     Running tests\wp_i1_legacy_ordinal_probe.rs (G:/newcad/target/wt/WP-I1\debug\deps\wp_i1_legacy_ordinal_probe-0daeb6dda8e61f0b.exe)
+
+running 1 test
+short: 9 faces, ordinals [1, 2, 3, 4, 5, 6, 7, 8, 9]
+tall:  9 faces, ordinals [1, 2, 3, 4, 5, 6, 7, 8, 9]
+  Face.3: FaceOracle { kind: 0, direction: [0, 0, 1], inner_cavity: false, centre_side: [0, 0, 1] } -> FaceOracle { kind: 0, direction: [1, 0, 0], inner_cavity: false, centre_side: [1, 0, 0] }
+  Face.4: FaceOracle { kind: 0, direction: [1, 0, 0], inner_cavity: false, centre_side: [1, 0, 0] } -> FaceOracle { kind: 0, direction: [0, 0, 1], inner_cavity: false, centre_side: [0, 0, 1] }
+LEGACY ORDINAL IDS: 2 of 9 shared face_id values point at a different semantic face after the height parameter changed (M08: the id is bound to the build, not to the entity)
+test legacy_ordinal_face_ids_move_when_a_parameter_changes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

@@ -1,0 +1,113 @@
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-I1\crates\aether-lang)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.45s
+     Running unittests src\lib.rs (G:/newcad/target/wt/WP-I1\debug\deps\aether_lang-4b07a455453a9d6a.exe)
+
+running 11 tests
+test evaluator::tests::test_solid_reference_participates_in_step_hash ... ok
+test evaluator::tests::test_solid_reference_is_not_coerced_to_scalar ... ok
+test rewriter::tests::test_three_level_bidirectional_ast_rewriter ... ok
+test rewriter::tests::test_sketch_dsl_circle_tangent_symmetric_and_dist_line ... ok
+test rewriter::tests::test_cross_entity_union_of_two_named_solids ... ok
+test rewriter::tests::test_upstream_parameter_change_invalidates_downstream_hashes ... ok
+test rewriter::tests::test_cross_entity_subtract_uses_parent_solid ... ok
+test rewriter::tests::test_undefined_entity_still_errors ... ok
+test rewriter::tests::test_constrained_sketch_extrude_revolve_mirror_rib_hole_wizard ... ok
+test rewriter::tests::test_parse_and_eval_aerospace_servo_valve ... ok
+test rewriter::tests::test_incremental_dag_cache_hit_ratio ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests\wp_d2_assembly_dsl.rs (G:/newcad/target/wt/WP-I1\debug\deps\wp_d2_assembly_dsl-24d56131d1ae0496.exe)
+
+running 6 tests
+test part_requires_exactly_one_of_solid_or_file ... ok
+test assembly_module_parses_part_and_mate_declarations ... ok
+test plain_part_module_has_no_assembly_declarations ... ok
+test part_accepts_positional_file_or_inline_source ... ok
+test unknown_mate_type_is_rejected_with_supported_list ... ok
+test mate_requires_two_parts_and_a_type ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_d2_single_part_guard.rs (G:/newcad/target/wt/WP-I1\debug\deps\wp_d2_single_part_guard-e1a3ecb31bc951ce.exe)
+
+running 3 tests
+test assembly_dsl_with_overrides_is_rejected_too ... ok
+test assembly_dsl_on_single_part_path_is_rejected ... ok
+test plain_single_part_model_still_evaluates_on_single_part_path ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_i1_regression.rs (G:/newcad/target/wt/WP-I1\debug\deps\wp_i1_regression-2e9004f365efcf63.exe)
+
+running 1 test
+test parameter_perturbation_regression_over_the_deep_test_corpus ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.82s
+
+     Running tests\wp_k2_local_selectors.rs (G:/newcad/target/wt/WP-I1\debug\deps\wp_k2_local_selectors-abaaf5c811a28b2a.exe)
+
+running 5 tests
+test within_box_narrows_to_corner_faces ... ok
+test invalid_local_selector_arguments_are_errors ... ok
+test within_sphere_narrows_to_8_edges ... ok
+test faces_axis_extreme_returns_extreme_faces_only ... ok
+test local_selector_is_available_in_dsl ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\wp_k6_transforms.rs (G:/newcad/target/wt/WP-I1\debug\deps\wp_k6_transforms-4e20631c993cbeaf.exe)
+
+running 7 tests
+test transform_without_a_solid_is_error ... ok
+test scale_sets_bbox ... ok
+test translate_positional_arguments_match_named_arguments ... ok
+test non_positive_or_non_finite_scale_is_error ... ok
+test unknown_rotation_axis_is_error ... ok
+test translate_then_measure_is_exact ... ok
+test rotate_preserves_volume ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_k6_transforms_contract.rs (G:/newcad/target/wt/WP-I1\debug\deps\wp_k6_transforms_contract-bf9126bf33a1ce61.exe)
+
+running 2 tests
+test non_finite_kernel_arguments_are_errors ... ok
+test transform_steps_are_classified_as_transform ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_s11_multi_body_export.rs (G:/newcad/target/wt/WP-I1\debug\deps\wp_s11_multi_body_export-5aa967c39f0086af.exe)
+
+running 1 test
+test two_disjoint_lets_united_export_two_shells_end_to_end ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_s2_fake_features.rs (G:/newcad/target/wt/WP-I1\debug\deps\wp_s2_fake_features-345d7391ce458297.exe)
+
+running 1 test
+test fake_feature_is_rejected ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\wp_s6_param_validation.rs (G:/newcad/target/wt/WP-I1\debug\deps\wp_s6_param_validation-26d7429db70d3110.exe)
+
+running 8 tests
+test duplicate_param_is_error ... ok
+test negative_dimension_is_error ... ok
+test non_ascii_ident_is_error ... ok
+test unknown_unit_is_error ... ok
+test param_bounds_enforced ... ok
+test thread_is_rejected_with_hint ... ok
+test linear_pattern_count_over_16_is_error ... ok
+test pattern_count_over_32_is_error ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.08s
+
+   Doc-tests aether_lang
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
