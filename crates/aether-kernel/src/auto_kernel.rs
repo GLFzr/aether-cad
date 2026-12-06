@@ -278,6 +278,31 @@ impl AutoKernel {
         self.occt.handle_count()
     }
 
+    /// **Product STEP import entry (WP-D5 / M04–M05):** reads the payload with the **OCCT** reader
+    /// and returns an OCCT-owned handle.
+    ///
+    /// [`GeometryKernelTrait::read_step`] keeps the contract D16 #20 policy — analytic parser
+    /// first, OCCT on failure/empty — because that trait method also serves the in-process
+    /// analytic → OCCT bridge (D9). That policy is **not safe for third-party STEP files**, which
+    /// this entry exists for: the analytic `StepPart21Parser` does not refuse what it only partly
+    /// understands. It silently rebuilds an approximating analytic body — measured on the NIST
+    /// AP242 samples of `docs/evidence/waves/WP-D5` the volume error is **+0.083 %** on
+    /// `nist_ctc_01` and **+19.8 %** on `nist_ctc_04`, and the import result carried no
+    /// `degraded` flag — and it panics (`step_parser.rs:182`, index out of bounds) on the valid
+    /// AP242 payload `nist_stc_06`. Both are silent-wrong-body / crash defects for an import
+    /// product entry, so the entry asks the authoritative reader instead of trusting the fast
+    /// path. The trait method's semantics are untouched (contract D16 #20 unchanged, no v4 clause
+    /// required); this is an additive entry point, not a reclassification of `read_step`.
+    ///
+    /// The returned handle is owned by the OCCT backend, so every downstream channel follows the
+    /// owner (contract D16 #16). Empty / multi-solid / degenerate payloads are refused by the OCCT
+    /// reader itself (`aether_kernel_occt::io::read_step`, contract D9/D11 guards) — never turned
+    /// into a handle.
+    pub fn read_step_occt(&self, bytes: &[u8]) -> Result<u64, String> {
+        let handle = self.occt.read_step(bytes)?;
+        Ok(self.alloc(BackendRef::Occt(handle), 0.0))
+    }
+
     /// Starts a request under a wall-clock `budget` (R03).
     ///
     /// The returned `BudgetedRequest` owns the completed-step ledger and the deadline. Each step

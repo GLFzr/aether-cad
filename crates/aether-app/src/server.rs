@@ -325,6 +325,99 @@ impl LiveAppBackend {
                     }
                 }
             }
+            // WP-D5 / M04: STEP import product entry.
+            //
+            // Body forms:
+            //   * raw ISO 10303-21 bytes — anything whose first non-whitespace byte is not `{`.
+            //     The HTTP channel passes the body straight to the import entry, so a caller that
+            //     already has the file (e.g. the bytes of `POST /api/export/stp`) does not have to
+            //     base64-encode it;
+            //   * a JSON object with exactly one of `path` / `step_base64` / `step_text`, plus the
+            //     optional `activate` flag (default true).
+            //
+            // Success is 200 with the imported handle, volume, bbox, face/edge topology and the
+            // D17 five-field representation honesty (schema verified against the payload's own
+            // FILE_SCHEMA). A request-level problem is 400; an unreadable STEP payload is 422 with
+            // the reader's reason. It is never 200 with an empty / invented part.
+            ("POST", "/api/import/stp") | ("POST", "/api/import/step") => {
+                let first = body
+                    .iter()
+                    .position(|byte| !byte.is_ascii_whitespace())
+                    .unwrap_or(body.len());
+                let trimmed = &body[first..];
+                if trimmed.is_empty() {
+                    let payload = json!({
+                        "error": "POST /api/import/stp received an empty body: send the raw ISO 10303-21 \
+                                  bytes, or a JSON object with exactly one of path / step_base64 / step_text"
+                    });
+                    return (400, "application/json", json_bytes(&payload));
+                }
+                let outcome = if trimmed[0] == b'{' {
+                    let request: Value = match serde_json::from_slice(trimmed) {
+                        Ok(value) => value,
+                        Err(error) => {
+                            let payload = json!({ "error": format!("Invalid JSON body: {}", error) });
+                            return (400, "application/json", json_bytes(&payload));
+                        }
+                    };
+                    if !request.is_object() {
+                        let payload = json!({
+                            "error": "POST /api/import/stp expects a JSON object with exactly one of path / \
+                                      step_base64 / step_text, or raw ISO 10303-21 bytes as the body"
+                        });
+                        return (400, "application/json", json_bytes(&payload));
+                    }
+                    let supplied = ["path", "step_base64", "step_text"]
+                        .iter()
+                        .filter(|key| {
+                            request
+                                .get(**key)
+                                .and_then(Value::as_str)
+                                .map(|value| !value.trim().is_empty())
+                                .unwrap_or(false)
+                        })
+                        .count();
+                    if supplied != 1 {
+                        let payload = json!({
+                            "error": format!(
+                                "POST /api/import/stp needs exactly one STEP payload field (path / step_base64 / \
+                                 step_text); the JSON body supplied {supplied}"
+                            )
+                        });
+                        return (400, "application/json", json_bytes(&payload));
+                    }
+                    dispatch_mcp_tool(&mut srv.state, "aether_import_step", &request)
+                } else {
+                    // The raw-body form is the import entry itself; imports always land in the real
+                    // B-Rep and activate the body (same defaults as the MCP tool).
+                    aether_mcp::tools::import_step_bytes(
+                        &mut srv.state,
+                        "aether_import_step",
+                        trimmed,
+                        "http-body",
+                        true,
+                    )
+                };
+                match outcome {
+                    Err(reason) => {
+                        let payload = json!({ "error": format!("STEP import failed: {}", reason) });
+                        (422, "application/json", json_bytes(&payload))
+                    }
+                    Ok(result) if result["supported"].as_bool() == Some(false) => {
+                        let reason = result["reason"].as_str().unwrap_or("the STEP payload was refused");
+                        let hint = result["hint"].as_str().unwrap_or("");
+                        let payload = json!({ "error": reason, "hint": hint });
+                        (422, "application/json", json_bytes(&payload))
+                    }
+                    Ok(mut result) => {
+                        // Drop the MCP text-content envelope; the HTTP channel returns the payload.
+                        if let Some(map) = result.as_object_mut() {
+                            map.remove("content");
+                        }
+                        (200, "application/json", json_bytes(&result))
+                    }
+                }
+            }
             ("POST", "/api/mcp") => {
                 let req_json: Value = match serde_json::from_slice(body) {
                     Ok(v) => v,
