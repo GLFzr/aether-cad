@@ -615,6 +615,52 @@ impl AutoKernel {
     // The trait methods below delegate with `None` (unchanged product semantics); the public
     // `*_with_deadline` methods hand the deadline of a `BudgetedRequest` step in.
 
+    /// WP-K11 (M20): N-ary subtract over the ownership-routing kernel.
+    ///
+    /// Inherent (not a trait member: the contract is frozen). When the base and every tool are
+    /// analytic-owned, the pure-Rust kernel folds the whole pattern into its exact B-Rep and
+    /// tessellates once; any other ownership mix (or a failed fold) keeps the historical sequence
+    /// of `boolean_op` calls, so routing/fallback records and results are unchanged there.
+    pub fn boolean_subtract_many(
+        &self,
+        base_handle: u64,
+        tool_handles: &[u64],
+        feature_tag: &str,
+    ) -> Result<u64, String> {
+        if tool_handles.is_empty() {
+            return Ok(base_handle);
+        }
+        if let BackendRef::Analytic(analytic_base) = self.resolve(base_handle)? {
+            let mut analytic_tools = Vec::with_capacity(tool_handles.len());
+            let mut all_analytic = true;
+            for &tool_handle in tool_handles {
+                match self.resolve(tool_handle)? {
+                    BackendRef::Analytic(handle) => analytic_tools.push(handle),
+                    BackendRef::Occt(_) => {
+                        all_analytic = false;
+                        break;
+                    }
+                }
+            }
+            if all_analytic {
+                let base_volume = self.volume_of(base_handle)?;
+                if let Ok(result) = self.analytic.boolean_subtract_many(analytic_base, &analytic_tools, feature_tag) {
+                    return Ok(self.alloc(BackendRef::Analytic(result), base_volume));
+                }
+            }
+        }
+        let mut handle = base_handle;
+        for &tool_handle in tool_handles {
+            handle = self.boolean_op(
+                handle,
+                tool_handle,
+                ConstructiveOpKind::BooleanSubtract,
+                feature_tag,
+            )?;
+        }
+        Ok(handle)
+    }
+
     fn boolean_op_impl(
         &self,
         base_handle: u64,

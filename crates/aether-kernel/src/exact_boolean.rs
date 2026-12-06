@@ -1398,7 +1398,7 @@ fn subtract_cylinder_from_exact_brep(
     };
 
     // Update axial bounds to actual cut entry/exit planes when both ends cut through planar faces
-    let mut cut_edges: Vec<(f64, u32, u32)> = Vec::new();
+    let mut cut_edges: Vec<(f64, u32, u32, bool)> = Vec::new();
     for cut in &plane_cuts {
         let vid = next_vid;
         next_vid += 1;
@@ -1476,30 +1476,38 @@ fn subtract_cylinder_from_exact_brep(
                 orientation: true,
             });
         }
-        cut_edges.push((cut.t_axis, eid, vid));
+        cut_edges.push((cut.t_axis, eid, vid, inner_ori));
     }
 
     let cut_bot_edge = if cut_edges.len() >= 2 {
         z_lo = cut_edges.first().unwrap().0;
-        Some((cut_edges.first().unwrap().1, cut_edges.first().unwrap().2))
+        Some((
+            cut_edges.first().unwrap().1,
+            cut_edges.first().unwrap().2,
+            cut_edges.first().unwrap().3,
+        ))
     } else if (cut_edges[0].0 - z_lo).abs() < (z_hi - cut_edges[0].0).abs() {
         z_lo = cut_edges[0].0;
-        Some((cut_edges[0].1, cut_edges[0].2))
+        Some((cut_edges[0].1, cut_edges[0].2, cut_edges[0].3))
     } else {
         None
     };
     let cut_top_edge = if cut_edges.len() >= 2 {
         z_hi = cut_edges.last().unwrap().0;
-        Some((cut_edges.last().unwrap().1, cut_edges.last().unwrap().2))
+        Some((
+            cut_edges.last().unwrap().1,
+            cut_edges.last().unwrap().2,
+            cut_edges.last().unwrap().3,
+        ))
     } else if cut_bot_edge.is_none() {
         z_hi = cut_edges[0].0;
-        Some((cut_edges[0].1, cut_edges[0].2))
+        Some((cut_edges[0].1, cut_edges[0].2, cut_edges[0].3))
     } else {
         None
     };
 
     // Check whether this cylinder cleanly cross-intersects an existing cylindrical bore in `base` (T1.4!)
-    if let (Some((eid_lo, v_lo)), Some((eid_hi, v_hi))) = (cut_bot_edge, cut_top_edge) {
+    if let (Some((eid_lo, v_lo, _)), Some((eid_hi, v_hi, _))) = (cut_bot_edge, cut_top_edge) {
         if try_cross_cylinder_exact_trim(
             &mut out,
             cyl_place,
@@ -1534,8 +1542,8 @@ fn subtract_cylinder_from_exact_brep(
     }
 
     // Create missing cap edge if blind hole
-    let (eid_bot, v_bot_id) = if let Some((e, v)) = cut_bot_edge {
-        (e, Some(v))
+    let (eid_bot, v_bot_id, ori_bot) = if let Some((e, v, ori)) = cut_bot_edge {
+        (e, Some(v), ori)
     } else {
         let p_bot = cyl_place.location + cyl_place.axis_z * z_lo;
         let vid = next_vid;
@@ -1597,11 +1605,11 @@ fn subtract_cylinder_from_exact_brep(
             },
         );
         out.outer_shell.face_ids.push(floor_fid);
-        (eid, Some(vid))
+        (eid, Some(vid), true)
     };
 
-    let (eid_top, v_top_id) = if let Some((e, v)) = cut_top_edge {
-        (e, Some(v))
+    let (eid_top, v_top_id, ori_top) = if let Some((e, v, ori)) = cut_top_edge {
+        (e, Some(v), ori)
     } else {
         let p_top = cyl_place.location + cyl_place.axis_z * z_hi;
         let vid = next_vid;
@@ -1662,7 +1670,7 @@ fn subtract_cylinder_from_exact_brep(
             },
         );
         out.outer_shell.face_ids.push(ceil_fid);
-        (eid, Some(vid))
+        (eid, Some(vid), false)
     };
 
     // Add seam vertical edge between v_bot and v_top + exact Cylindrical inner wall face (same_sense = false!)
@@ -1704,7 +1712,9 @@ fn subtract_cylinder_from_exact_brep(
                 coedges: vec![
                     TopoOrientedCoEdge {
                         edge_id: eid_bot,
-                        orientation: true,
+                        // The side face shares this circle with the plane/floor face; a closed
+                        // solid requires the two traversals to be opposite (WP-K11).
+                        orientation: !ori_bot,
                         pcurve_uv: Some(ParametricCurve2D::Line2D {
                             origin: Point2::new(0.0, z_lo),
                             dir: Vector2::new(1.0, 0.0),
@@ -1720,7 +1730,7 @@ fn subtract_cylinder_from_exact_brep(
                     },
                     TopoOrientedCoEdge {
                         edge_id: eid_top,
-                        orientation: false,
+                        orientation: !ori_top,
                         pcurve_uv: Some(ParametricCurve2D::Line2D {
                             origin: Point2::new(0.0, z_hi),
                             dir: Vector2::new(1.0, 0.0),

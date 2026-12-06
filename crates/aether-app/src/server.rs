@@ -59,10 +59,7 @@ impl LiveAppBackend {
                         b"{\"error\":\"Missing string field 'source_code'\"}".to_vec(),
                     );
                 };
-                // Default `true`: every existing caller keeps receiving the full mesh.
-                // `false` drops the heavy tessellation arrays (the client then pulls
-                // each step from `/api/snapshot/:i/binary` on demand).
-                let include_mesh = req_json.get("include_mesh").and_then(Value::as_bool).unwrap_or(true);
+                let requested_include_mesh = req_json.get("include_mesh").and_then(Value::as_bool);
                 let resp = srv.handle_jsonrpc_request(&json!({
                     "jsonrpc": "2.0",
                     "id": 1,
@@ -100,25 +97,56 @@ impl LiveAppBackend {
                     .and_then(|v| v["result"]["params"].as_array().cloned())
                     .unwrap_or_default();
 
-                let lightweight = if include_mesh {
-                    None
+                // WP-K11 (M20): `/api/evaluate` response budget, decided on the snapshots this
+                // very request just produced.
+                //
+                // The historical default shipped every step's tessellation, which made a 29-step
+                // chain answer with ~19 MB of JSON. The default stays mesh-bearing for ordinary
+                // parts (so every existing caller that relied on it keeps working), but a scene
+                // whose tessellation alone would exceed the 5 MB response budget gets the
+                // metadata-only payload automatically: each step's mesh is still available from
+                // `GET /api/snapshot/:i/binary`, and an explicit `"include_mesh": true` still
+                // forces the full payload.
+                let estimated_mesh_bytes = estimated_snapshot_mesh_json_bytes(&srv.state.snapshots);
+                let auto_omitted = requested_include_mesh.is_none()
+                    && estimated_mesh_bytes + EVALUATE_RESPONSE_HEADROOM_BYTES > EVALUATE_RESPONSE_BUDGET_BYTES;
+                let include_mesh = requested_include_mesh.unwrap_or(!auto_omitted);
+                let mut out = if include_mesh {
+                    json!({
+                        "snapshots": srv.state.snapshots,
+                        "parameters": params,
+                        "evaluation": resp,
+                        "mesh_included": true,
+                    })
                 } else {
                     let mut snapshots = srv.state.snapshots.clone();
                     strip_snapshot_mesh_arrays(&mut snapshots);
-                    Some(snapshots)
-                };
-                let out = match lightweight {
-                    Some(snapshots) => json!({
+                    let reason = if auto_omitted {
+                        format!(
+                            "the default response would carry ~{:.1} MB of tessellation arrays, over the                              {:.1} MB /api/evaluate response budget; the full mesh of any step is available                              from GET /api/snapshot/<step_index>/binary, and \"include_mesh\": true forces it",
+                            estimated_mesh_bytes as f64 / (1024.0 * 1024.0),
+                            EVALUATE_RESPONSE_BUDGET_BYTES as f64 / (1024.0 * 1024.0)
+                        )
+                    } else {
+                        "the caller asked for include_mesh=false".to_string()
+                    };
+                    json!({
                         "snapshots": snapshots,
                         "parameters": params,
-                        "evaluation": resp
-                    }),
-                    None => json!({
-                        "snapshots": srv.state.snapshots,
-                        "parameters": params,
-                        "evaluation": resp
-                    }),
+                        "evaluation": resp,
+                        "mesh_included": false,
+                        "mesh_omitted_reason": reason,
+                        "mesh_hint": "GET /api/snapshot/<step_index>/binary returns the zero-copy binary                                       mesh of one step; POST /api/evaluate with \"include_mesh\": true returns                                       every step's arrays in JSON",
+                    })
                 };
+                // Defensive: the estimate is conservative by design, but a payload that still broke
+                // the budget after auto-omission would be a lie about the contract, so say so.
+                if auto_omitted && out["mesh_included"] == json!(false) {
+                    let bytes = serde_json::to_vec(&out).map(|v| v.len()).unwrap_or(0);
+                    if bytes > EVALUATE_RESPONSE_BUDGET_BYTES {
+                        out["response_budget_exceeded"] = json!(true);
+                    }
+                }
                 (200, "application/json", serde_json::to_vec(&out).unwrap())
             }
             // ------------------------------------------------------------------
@@ -353,6 +381,34 @@ impl LiveAppBackend {
 }
 
 /// Encode a JSON payload as an HTTP response body.
+/// WP-K11 (M20): response budget of `POST /api/evaluate` (5 MB).
+const EVALUATE_RESPONSE_BUDGET_BYTES: usize = 5 * 1024 * 1024;
+/// Headroom left for the metadata (snapshots, faces, edges, parameters) + JSON framing when the
+/// mesh is included by default: an ordinary part stays well under the 5 MB budget, while a heavy
+/// multi-step scene is answered metadata-only.
+const EVALUATE_RESPONSE_HEADROOM_BYTES: usize = 1 * 1024 * 1024;
+
+/// Conservative JSON size of every tessellation array in `snapshots`.
+///
+/// Deliberately an over-estimate (16 bytes per f32, 12 bytes per u32, both above the widest
+/// decimal form serde_json can emit) so the auto-omission threshold errs toward the metadata-only
+/// payload rather than shipping an over-budget response.
+fn estimated_snapshot_mesh_json_bytes(snapshots: &[aether_contracts::ConstructiveStepSnapshot]) -> usize {
+    fn mesh_bytes(mesh: &aether_contracts::TessellatedSolidContract) -> usize {
+        (mesh.positions.len() + mesh.normals.len() + mesh.dist_to_intersection.len() + mesh.edge_polylines.len())
+            * 16
+            + (mesh.indices.len() + mesh.triangle_face_ids.len()) * 12
+            + 256
+    }
+    snapshots
+        .iter()
+        .map(|snapshot| {
+            mesh_bytes(&snapshot.main_solid_mesh)
+                + snapshot.ghost_tool_mesh.as_ref().map(mesh_bytes).unwrap_or(0)
+        })
+        .sum()
+}
+
 fn json_bytes(payload: &Value) -> Vec<u8> {
     serde_json::to_vec(payload)
         .unwrap_or_else(|error| format!("{{\"error\":\"Failed to encode JSON response: {}\"}}", error).into_bytes())
