@@ -1,0 +1,201 @@
+{
+  "wp": "WP-I3",
+  "register_ids": [
+    "M16",
+    "M01"
+  ],
+  "register_ids_note": "M16 (mechanism kinematics was a hard-coded crank-slider unrelated to user parts) is the primary register entry of this work package. M01 (no assembly modelling product entry: part tree / mate / DOF missing, over-constraint not locatable) is advanced at the assembly-crate level (assembly tree + convergent mate solver + Jacobian-rank DOF diagnosis) but is NOT counted as closed: the MCP/product wiring and a DSL joint/mechanism syntax remain out of this WP's scope (see REPORT.md §5). No other register entry is claimed.",
+  "date": "2026-12-06",
+  "agent": "wp-i3",
+  "revision": "1",
+  "summary": "On untouched baseline master 92d26d4 the three completion witnesses did not exist and could not even link: aether-assembly had no constraint_solver / dof_solver / mechanism / tree modules, so every witness failed at compile time (exit 101, E0432 unresolved imports). The fix commit f92d713 adds the damped Gauss-Newton mate solver with analytic Jacobians, the Jacobian-rank DOF/over-constraint/conflict diagnosis, generic planar mechanism kinematics (revolute/prismatic/rigid joints + drivers, closed-form crank-rocker and crank-slider oracles) and the assembly tree with composed world transforms. All three witnesses are green on the fix commit; the full aether-assembly suite is 89 passed / 0 failed with 0 baseline test names missing (66 -> 89, +23 new tests).",
+  "baseline": {
+    "repo_head": "92d26d425dace4bda708b3c5fe1b4b8526532863",
+    "repo_head_subject": "feat(assembly): part()/mate() DSL entry subset, BOM with masses, single-part guard against silent assembly drop (M01/M02 half, WP-D2)",
+    "branch_base": "master",
+    "test_only_commit": "0de92ed802a98f101341a56d1ce952daa7329af6",
+    "test_only_commit_subject": "test(wp-i3): failing witnesses for DOF solver, DOF diagnosis, mechanism kinematics and assembly tree (M01/M16)",
+    "fix_commit": "f92d7138055ab1285b35e53ba585dba66f71c91a",
+    "fix_commit_subject": "feat(assembly): Gauss-Newton mate solver, Jacobian-rank DOF diagnosis, generic planar mechanism kinematics and assembly tree (M01/M16, WP-I3)",
+    "merge_master": "git merge master executed before the fix commit: \"Already up to date\" (master 92d26d4 had not advanced since the worktree was cut)",
+    "branch": "task/WP-I3",
+    "env": {
+      "CARGO_TARGET_DIR": "G:/newcad/target/wt/WP-I3",
+      "cwd": ".worktrees/WP-I3",
+      "command": "cargo test -j 1 -p aether-assembly",
+      "rust": "rustc 1.99.0 (b940084d7 2026-09-28)"
+    },
+    "measurement_probe_commit": "f988e79",
+    "measurement_probe_subject": "chore(wp-i3): measured-values evidence probe for the solver, DOF diagnosis and mechanism witnesses"
+  },
+  "cases": [
+    {
+      "test": "dof_solver_converges_3parts",
+      "file": "crates/aether-assembly/tests/wp_i3_dof_solver.rs",
+      "criterion": "a 3-part assembly (grounded base + two parts pinned by three non-collinear point mates each) started from a deliberately wrong pose converges to the analytic poses: every mate residual < 1e-6 mm, relative residual <= 1e-6, LINK-B/LINK-C translation and rotation match the constructed rigid poses to 1e-6 (mm / rad), the re-measured residual agrees with the solver report, and the solved assembly has 0 remaining DOF.",
+      "red_commit": "0de92ed802a98f101341a56d1ce952daa7329af6",
+      "red_phase": "compile",
+      "red_exit_code": 101,
+      "red_failure": "error[E0432]: unresolved import `aether_assembly::constraint_solver`; error[E0432]: unresolved import `aether_assembly::dof_solver`; error[E0433]: cannot find `dof_solver` in `aether_assembly` -- on baseline there is no mate solver and no DOF API, so the witness cannot link against a product entry point.",
+      "red_log": "docs/evidence/waves/WP-I3/proven_red_dof_solver.log",
+      "green_commit": "f92d7138055ab1285b35e53ba585dba66f71c91a",
+      "green_evidence": "docs/evidence/waves/WP-I3/criteria_green.log",
+      "green_test_result": "test dof_solver_converges_3parts ... ok / test result: ok. 1 passed; 0 failed"
+    },
+    {
+      "test": "dof_diagnosis_reports_degrees_of_freedom",
+      "file": "crates/aether-assembly/tests/wp_i3_dof_solver.rs",
+      "criterion": "for three parts the diagnosis reports total DOF 18 = 6+6+6, removes 6 grounded DOF, subtracts the 6 independent point-mate equations and reports the analytic remaining DOF 18-6-6 = 6 (under-constrained, both links listed as still movable, no invented conflict); a second assembly that demands the same point pair at 10 mm and 20 mm is reported over-constrained with redundancy >= 1, the duplicate mate listed as redundant, both distance mates listed as conflicting with their unavoidable residual and reason, and the solver refuses it with the real residual instead of a fake success.",
+      "red_commit": "0de92ed802a98f101341a56d1ce952daa7329af6",
+      "red_phase": "compile",
+      "red_exit_code": 101,
+      "red_failure": "error[E0432]: unresolved import `aether_assembly::constraint_solver`; error[E0432]: unresolved import `aether_assembly::dof_solver` -- baseline has no DOF diagnosis at all (the old combinatorial `dof_remaining` in `solve_mates` neither measures the Jacobian rank nor names conflicting constraints).",
+      "red_log": "docs/evidence/waves/WP-I3/proven_red_dof_solver.log",
+      "green_commit": "f92d7138055ab1285b35e53ba585dba66f71c91a",
+      "green_evidence": "docs/evidence/waves/WP-I3/criteria_green.log",
+      "green_test_result": "test dof_diagnosis_reports_degrees_of_freedom ... ok / test result: ok. 1 passed; 0 failed"
+    },
+    {
+      "test": "mechanism_kinematics_crank_rocker",
+      "file": "crates/aether-assembly/tests/wp_i3_mechanism.rs",
+      "criterion": "a user-defined Grashof crank-rocker four-bar (a=30, b=120, c=90, d=140; body/joint/driver data, no hard-coded linkage) swept over a full crank revolution drives the follower: at every driver angle the solved rocker angle matches the closed form phi = atan2(dy,dx) +/- acos(K/r), K=(dx^2+dy^2+c^2-b^2)/(2c) to 1e-6 rad, the rocker/coupler positions match to 1e-6 mm, the joint residuals stay <= 1e-6 and the mechanism reports Gruebler mobility 1 before and 0 after the driver.",
+      "red_commit": "0de92ed802a98f101341a56d1ce952daa7329af6",
+      "red_phase": "compile",
+      "red_exit_code": 101,
+      "red_failure": "error[E0432]: unresolved import `aether_assembly::constraint_solver`; error[E0432]: unresolved import `aether_assembly::mechanism` -- baseline only has the hard-coded `kinematics::MechanismAssembly::step_crank_slider_and_detect_clash` (fixed crank/rod lengths, slider only); there is no user-defined mechanism model to drive.",
+      "red_log": "docs/evidence/waves/WP-I3/proven_red_mechanism.log",
+      "green_commit": "f92d7138055ab1285b35e53ba585dba66f71c91a",
+      "green_evidence": "docs/evidence/waves/WP-I3/criteria_green.log",
+      "green_test_result": "test mechanism_kinematics_crank_rocker ... ok / test result: ok. 1 passed; 0 failed"
+    }
+  ],
+  "additional_new_tests": {
+    "note": "All new tests are red on the test-only commit 0de92ed for the same compile-level reason (their modules do not exist on baseline); the full red run is docs/evidence/waves/WP-I3/proven_red_full_suite.log (exit 101). Green results are in docs/evidence/waves/WP-I3/test_run_after_fix.log.",
+    "integration": [
+      "dof_solver_reports_nonconvergence_instead_of_fake_convergence (conflicting distance mates -> Err with last residual + suggestion, never Ok)",
+      "duplicate_mate_is_redundant_but_not_conflicted (redundancy disclosed, conflict not invented, consistent duplicate still solves)",
+      "all_grounded_violated_mates_report_no_free_variables (SolveFailureKind::NoFreeVariables with the exact 10 mm residual)",
+      "mechanism_kinematics_slider_crank_matches_closed_form (prismatic joint; x_s = a*cos(theta) + sqrt(b^2 - a^2 sin^2 theta) at 1e-6)",
+      "mechanism_reports_conflicting_drivers_as_failure (two drivers on a 1-DOF loop -> Err with last residual)",
+      "assembly_tree_hierarchy_composes_transforms (product -> group -> part, composed world transforms, paths/depth/find, deterministic DFS export, duplicate name/unknown parent errors, serde export)",
+      "assembly_tree_writes_back_solved_poses (solved graph poses reach the tree leaves; a missing part is an explicit error)",
+      "assembly_tree_from_build_assembly_lists_bom_identity (WP-D2 build_assembly -> product root + 3 part leaves with BOM part numbers and declared placements)"
+    ],
+    "unit_tests_in_new_modules": [
+      "constraint_solver::tests::rank_detects_duplicate_rows",
+      "constraint_solver::tests::left_null_residual_separates_redundant_from_conflicting_rows",
+      "constraint_solver::tests::null_space_helpers_have_expected_dimensions_and_contents",
+      "constraint_solver::tests::solver_converges_to_target_and_reports_zero_iterations_when_already_satisfied",
+      "constraint_solver::tests::solver_never_reports_convergence_for_an_unsatisfiable_target",
+      "dof_solver::tests::analytic_jacobian_matches_central_differences_for_every_mate_kind (all 7 mate kinds, one system, 18 variables)",
+      "dof_solver::tests::analytic_jacobian_matches_oracle_near_the_converged_configuration",
+      "dof_solver::tests::grounded_parts_have_no_variables_and_are_not_moved",
+      "mechanism::tests::analytic_jacobian_matches_central_differences",
+      "mechanism::tests::planar_dof_of_a_four_bar_is_one_before_and_zero_after_the_driver",
+      "mechanism::tests::unreachable_driver_angle_fails_instead_of_returning_a_pose",
+      "tree::tests::transform_composition_matches_manual_math"
+    ]
+  },
+  "existing_tests": {
+    "note": "No existing test was deleted, skipped, relaxed or had its tolerance changed. The baseline aether-assembly suite (66 tests: 42 unit + 13 WP-D2 + 11 WP-D3) is a strict subset of the green suite (89 tests); 0 baseline test names are missing.",
+    "ledger": "docs/evidence/waves/WP-I3/test_name_ledger.txt",
+    "baseline_log": "docs/evidence/waves/WP-I3/baseline_suite_master.log",
+    "green_log": "docs/evidence/waves/WP-I3/test_run_after_fix.log",
+    "baseline_count": 66,
+    "green_count": 89,
+    "added_count": 23,
+    "missing_baseline_count": 0
+  },
+  "scope_check": {
+    "changed_paths": [
+      "crates/aether-assembly/src/lib.rs",
+      "crates/aether-assembly/src/constraint_solver.rs",
+      "crates/aether-assembly/src/dof_solver.rs",
+      "crates/aether-assembly/src/mechanism.rs",
+      "crates/aether-assembly/src/tree.rs",
+      "crates/aether-assembly/tests/wp_i3_dof_solver.rs",
+      "crates/aether-assembly/tests/wp_i3_mechanism.rs",
+      "crates/aether-assembly/tests/wp_i3_tree.rs",
+      "docs/evidence/waves/WP-I3/**"
+    ],
+    "tools_gate_s_diff_lines": 0,
+    "contract_files_touched": false,
+    "master_commit_created": false
+  },
+  "measured_values": {
+    "file": "docs/evidence/waves/WP-I3/measured_values.log",
+    "command": "cargo run -j 1 -p aether-assembly --example wp_i3_measurements",
+    "code_commit": "f988e79",
+    "note": "The probe is measurement evidence added after the fix commit; it is NOT a proven-red witness. It re-derives every printed value from the public API and panics if a documented acceptance bound is violated.",
+    "summary": {
+      "dof_solver_converges_3parts": {
+        "initial_max_residual_mm": 74.93041,
+        "iterations": 5,
+        "relative_residual": 2.133258e-12,
+        "max_residual_mm": 3.694911e-10,
+        "per_mate_residuals_mm": [
+          3.694911e-10,
+          3.690328e-10,
+          8.825651e-11,
+          3.069722e-11,
+          6.579626e-12,
+          2.027534e-11
+        ],
+        "pose_errors": {
+          "LINK-B_translation_mm": 3.695451e-10,
+          "LINK-B_rotation_rad": 3.575586e-11,
+          "LINK-C_translation_mm": 1.69649e-09,
+          "LINK-C_rotation_rad": 3.473115e-11
+        }
+      },
+      "dof_diagnosis_reports_degrees_of_freedom": {
+        "fixture_two_point_mates": {
+          "total_dof": 18,
+          "grounded_dof": 6,
+          "independent_constraints": 6,
+          "remaining_dof": 6
+        },
+        "fixture_three_point_pinned_solved": {
+          "total_dof": 18,
+          "grounded_dof": 6,
+          "independent_constraints": 12,
+          "redundancy": 6,
+          "remaining_dof": 0
+        },
+        "conflict_fixture": {
+          "over_constrained": true,
+          "redundancy": 1,
+          "redundant_mates": [
+            2
+          ],
+          "conflicted_mates": [
+            [
+              1,
+              5.0
+            ],
+            [
+              2,
+              5.0
+            ]
+          ],
+          "solve_failure_residual_mm": 5.0
+        }
+      },
+      "mechanism_kinematics_crank_rocker": {
+        "angles_deg": [
+          0.0,
+          37.0,
+          90.0,
+          143.0,
+          180.0,
+          217.0,
+          270.0,
+          330.0,
+          359.0
+        ],
+        "max_abs_rocker_angle_error_rad": 2.916e-10,
+        "max_joint_residual_mm": 1.016e-08
+      }
+    }
+  }
+}

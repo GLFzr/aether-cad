@@ -1,0 +1,145 @@
+[
+  {
+    "id": "WP-I3-dof-solver-converges-3parts",
+    "corpus": "WP-I3",
+    "class": "M",
+    "build": "default",
+    "mode": "fast",
+    "kind": "sequence",
+    "instrumentation_status": "pending_gate_owner_assembly_solver_op",
+    "instrumentation_blockers": [
+      "tools/gate_s/driver.py has no assembly-solver step op (supported ops: evaluate / export / mcp / http / cli / snapshot); WP-I3 may not modify tools/gate_s/**",
+      "the WP-I3 solver is a library entry over an in-memory AssemblyGraph, not an .aether model; the driver needs a graph fixture builder (three parts, one grounded, six point mates) before it can be driven from the corpus"
+    ],
+    "steps": [
+      { "op": "assembly_solver", "action": "solve", "fixture": "three_part_pinned" }
+    ],
+    "expect": {
+      "converged": true,
+      "iterations_min": 1,
+      "relative_residual_max": 1e-06,
+      "mate_residual_max_mm": 1e-06,
+      "remaining_dof": 0,
+      "conflicted_mate_count": 0,
+      "pose_b_translation_mm": [40.0, 25.0, 15.0],
+      "pose_b_rotation_axis_angle_rad": [0.2, 0.3, 0.9, 0.55],
+      "pose_c_translation_mm": [95.0, 60.0, 5.0],
+      "pose_c_rotation_axis_angle_rad": [-0.4, 0.7, 0.2, -0.75],
+      "pose_abs_tol": 1e-06
+    },
+    "register_ids": ["M16", "M01"],
+    "title": "3-part assembly: mate solver converges to the analytic poses with residual < 1e-6",
+    "oracle": "M16/M01: the three non-collinear point coincidences pin each moving part to a unique rigid pose; the solver starts from the identity pose and must reach the constructed analytic pose at residual < 1e-6 (mm/rad). A 'converged' flag with a residual above 1e-6 is a LIE (the crate's own acceptance test dof_solver_converges_3parts asserts both)."
+  },
+  {
+    "id": "WP-I3-dof-diagnosis-reports-dof",
+    "corpus": "WP-I3",
+    "class": "M",
+    "build": "default",
+    "mode": "fast",
+    "kind": "sequence",
+    "instrumentation_status": "pending_gate_owner_assembly_solver_op",
+    "instrumentation_blockers": [
+      "tools/gate_s/driver.py has no DOF-diagnosis op; the assertion family must read {total_dof, grounded_dof, independent_constraints, remaining_dof, over_constrained, conflicted_mates}"
+    ],
+    "steps": [
+      { "op": "assembly_solver", "action": "diagnose", "fixture": "three_part_two_point_mates" },
+      { "op": "assembly_solver", "action": "diagnose", "fixture": "three_part_conflicting_distances" }
+    ],
+    "expect": {
+      "total_dof": 18,
+      "grounded_dof": 6,
+      "independent_constraints": 6,
+      "remaining_dof": 6,
+      "remaining_dof_rule": "remaining_dof == total_dof - grounded_dof - independent_constraints",
+      "under_constrained": true,
+      "over_constrained": false,
+      "conflicted_mates": 0,
+      "conflict_fixture_over_constrained": true,
+      "conflict_fixture_redundancy_min": 1,
+      "conflict_fixture_conflicted_mate_indexes": [1, 2]
+    },
+    "register_ids": ["M01", "M16"],
+    "title": "DOF diagnosis: 6+6+6 - independent constraints = remaining DOF; over-constrained conflict is located",
+    "oracle": "M01: the assembly must report its real (Jacobian-rank) DOF instead of only a combinatorial count, and an over-constrained assembly must name the conflicting constraints. The fixture has 18 DOF, 6 grounded DOF and 6 independent point-mate equations -> 6 rotation DOF remain; the conflicting fixture demands the same point pair at 10 mm and 20 mm, so it must report redundancy >= 1 and both distance mates as conflicts."
+  },
+  {
+    "id": "WP-I3-mechanism-crank-rocker",
+    "corpus": "WP-I3",
+    "class": "M",
+    "build": "default",
+    "mode": "fast",
+    "kind": "sequence",
+    "instrumentation_status": "pending_gate_owner_mechanism_op",
+    "instrumentation_blockers": [
+      "tools/gate_s/driver.py has no planar-mechanism op; the driver needs bodies/joints/drivers (not an .aether model) plus a driver-angle sweep"
+    ],
+    "steps": [
+      { "op": "mechanism", "action": "solve_at_driver_angle", "fixture": "crank_rocker_30_120_90_140", "driver_angle_deg": 0 },
+      { "op": "mechanism", "action": "solve_at_driver_angle", "fixture": "crank_rocker_30_120_90_140", "driver_angle_deg": 90 },
+      { "op": "mechanism", "action": "solve_at_driver_angle", "fixture": "crank_rocker_30_120_90_140", "driver_angle_deg": 217 },
+      { "op": "mechanism", "action": "solve_at_driver_angle", "fixture": "crank_rocker_30_120_90_140", "driver_angle_deg": 359 }
+    ],
+    "expect": {
+      "joint_residual_max_mm": 1e-06,
+      "planar_dof_without_drivers": 1,
+      "planar_dof_with_drivers": 0,
+      "rocker_angle_rule": "phi = atan2(dy, dx) + sigma*acos(K/r), dx=a*cos(theta)-d, dy=a*sin(theta), K=(dx^2+dy^2+c^2-b^2)/(2c)",
+      "rocker_angle_abs_tol_rad": 1e-06,
+      "rocker_position_mm": [140.0, 0.0],
+      "rocker_position_abs_tol_mm": 1e-06
+    },
+    "register_ids": ["M16"],
+    "title": "mechanism kinematics: driver angle -> follower pose matches the analytic four-bar closure",
+    "oracle": "M16: a user-defined mechanism (bodies + joints + driver), not the historical hard-coded crank-slider, must map a crank angle to the follower pose. The crank-rocker closed form is the independent oracle at 1e-6 rad; a pose that satisfies the joints at a different branch is caught by the branch-continuity sweep in the crate witness."
+  },
+  {
+    "id": "WP-I3-conflicting-mates-are-error",
+    "corpus": "WP-I3",
+    "class": "S",
+    "build": "default",
+    "mode": "fast",
+    "kind": "sequence",
+    "instrumentation_status": "pending_gate_owner_assembly_solver_op",
+    "instrumentation_blockers": [
+      "tools/gate_s/driver.py has no assembly-solver op; the assertion family must distinguish success from an explicit solved=false + residual + suggestion payload"
+    ],
+    "steps": [
+      { "op": "assembly_solver", "action": "solve", "fixture": "three_part_conflicting_distances" }
+    ],
+    "expect": {
+      "solved": false,
+      "error_not_empty": true,
+      "last_residual_mm_min": 1.0,
+      "suggestion_contains": ["constraint"],
+      "per_mate_residuals_len": 3
+    },
+    "register_ids": ["M01", "M16"],
+    "title": "conflicting mates are an explicit error with the last residual, never a fake converged pose",
+    "oracle": "S-class honesty: no pose can put the same point pair at 10 mm and 20 mm. Returning solved=true, an empty residual or a silently moved part is a LIE; the solver's documented contract is Err (or a reported failure with kind MaxIterations/Stalled) carrying the last residual, the per-mate residuals and an actionable suggestion."
+  },
+  {
+    "id": "WP-I3-fully-grounded-violated-is-error",
+    "corpus": "WP-I3",
+    "class": "S",
+    "build": "default",
+    "mode": "fast",
+    "kind": "sequence",
+    "instrumentation_status": "pending_gate_owner_assembly_solver_op",
+    "instrumentation_blockers": [
+      "tools/gate_s/driver.py has no assembly-solver op; the assertion must be able to require a specific failure kind (no free variables) with the exact residual"
+    ],
+    "steps": [
+      { "op": "assembly_solver", "action": "solve", "fixture": "two_grounded_parts_10mm_apart" }
+    ],
+    "expect": {
+      "solved": false,
+      "failure_kind": "NoFreeVariables",
+      "last_residual_mm": 10.0,
+      "last_residual_abs_tol_mm": 1e-09
+    },
+    "register_ids": ["M01"],
+    "title": "control: an assembly where nothing may move reports 'no free variables', not success",
+    "oracle": "S-class honesty control for the solver: two grounded parts with a 10 mm violated coincidence cannot be corrected. The only honest answer is an explicit 'no free variables' failure with the measured 10 mm residual."
+  }
+]
