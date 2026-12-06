@@ -49,7 +49,10 @@ fn assert_assembly_refusal(error: &str, what: &str) {
 #[test]
 fn assembly_dsl_on_single_part_path_is_rejected() {
     let kernel = HybridGeometryKernel::new();
-    for (model, what) in [(PART_MODEL, "part(...) model"), (MATE_MODEL, "part(...)+mate(...) model")] {
+    for (model, what) in [
+        (PART_MODEL, "part(...) model"),
+        (MATE_MODEL, "part(...)+mate(...) model"),
+    ] {
         let module = parse_aether_module(model).expect("the assembly DSL must parse");
         match IncrementalDagEvaluator::new().evaluate(&module, &kernel) {
             Ok(report) => panic!(
