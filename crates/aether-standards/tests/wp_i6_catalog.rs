@@ -23,7 +23,8 @@
 use aether_assembly::assembly::build_assembly;
 use aether_kernel::tessellator::HybridGeometryKernel;
 use aether_lang::parser::parse_aether_module;
-use aether_standards::{Catalog, Category, StandardPart};
+use aether_standards::assembly_module_source;
+use aether_standards::{Catalog, Category, StandardPart, StandardPartInstance};
 
 /// How far a kernel-constructed standard part may deviate from its hand-written closed-form volume.
 ///
@@ -372,5 +373,67 @@ fn standard_part_volumes_match_closed_form() {
     assert!(
         worst.1 < CATALOG_CLOSED_FORM_TOLERANCE,
         "the worst closed-form deviation must stay below the documented tolerance"
+    );
+}
+
+// ===========================================================================
+// 3. "50+ assemblable" means all of them, not just 50 separate parts:
+//    every catalog entry must survive one assembly module together
+// ===========================================================================
+
+#[test]
+fn standard_parts_all_assemblable_in_one_assembly() {
+    let catalog = load_catalog();
+    let kernel = kernel();
+
+    // Every catalog entry becomes an instance of one assembly. Instances are laid out on a coarse
+    // grid purely so the module is a *placed* assembly; the witness is about the assembly entry,
+    // not about the layout.
+    let instances: Vec<StandardPartInstance> = catalog
+        .parts()
+        .iter()
+        .enumerate()
+        .map(|(index, part)| {
+            let slot = index as f64 * 300.0;
+            StandardPartInstance::new(part.catalog_id(), part.catalog_id()).at([slot, 0.0, 0.0])
+        })
+        .collect();
+
+    let source =
+        assembly_module_source(&catalog, &instances, &[]).expect("the whole catalog must generate one assembly module");
+    let module = parse_aether_module(&source)
+        .unwrap_or_else(|error| panic!("the catalog-wide assembly module must parse: {error:?}"));
+    let build = build_assembly(&module, &kernel)
+        .expect("every catalog part must survive the WP-D2 assembly entry (step-exportable solid)");
+
+    assert_eq!(
+        build.parts.len(),
+        catalog.len(),
+        "all {} catalog parts must resolve as assembly instances",
+        catalog.len()
+    );
+    assert_eq!(
+        build.bom.len(),
+        catalog.len(),
+        "one BOM line per distinct catalog part number"
+    );
+    for part in &build.parts {
+        assert!(
+            part.volume_mm3 > 0.0,
+            "assembled library part '{}' must keep a positive volume",
+            part.instance_name
+        );
+        assert!(
+            part.mass_kg > 0.0,
+            "assembled library part '{}' must carry a mass (assigned material)",
+            part.instance_name
+        );
+    }
+    println!(
+        "WP-I6 catalog-wide assembly: {} library parts assembled in one module, {} BOM lines, \
+         total mass {:.6} kg",
+        build.parts.len(),
+        build.bom.len(),
+        build.total_mass_kg
     );
 }
