@@ -92,7 +92,7 @@
       "standards_invalid_spec (error kind + available-sizes/families substring, with a resolvable positive control)",
       "reuse shell_count_equals_solids + manifold count + BOM/mass assertions for the assembly case once an assembly op exists (the same gap WP-D2 recorded)"
     ],
-    "what_wp_i6_provides_instead": "cargo witnesses at crates/aether-standards/tests/ (the two completion criteria, the closed-form volume oracle and the refusal tests), proven red on 4dfcaa3 (compile-level E0432 on master baseline) and green on ba8157c. Note the Rust witness `standard_parts_catalog_50` asserts the register floor (>= 50) only; the exact delivered series is pinned by this record's Gate-S case via `family_size_counts_exact`, not by the Rust test.",
+    "what_wp_i6_provides_instead": "cargo witnesses at crates/aether-standards/tests/ (the two completion criteria, the closed-form volume oracle and the refusal tests), proven red on 4dfcaa3 (compile-level E0432 on master baseline) and green on the post-merge tip e429871d8338e57d98922c8bb04615a7c02a5a77. Note the Rust witness `standard_parts_catalog_50` asserts the register floor (>= 50) only; the exact delivered series is pinned by this record's Gate-S case via `family_size_counts_exact`, not by the Rust test.",
     "note": "Until instrumented, these four cases must not be counted as PASS or REFUSED in any Gate-S ratio; they are draft-only."
   }
 }

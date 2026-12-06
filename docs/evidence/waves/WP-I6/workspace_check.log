@@ -1,3 +1,13 @@
-   Compiling cadrum v0.9.2 (G:\newcad\.worktrees\WP-I6\vendor\cadrum)
+    Blocking waiting for file lock on package cache
+    Checking aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-I6\crates\aether-contracts)
     Checking aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-I6\crates\aether-kernel-occt)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.75s
+    Checking aether-math v0.1.0 (G:\newcad\.worktrees\WP-I6\crates\aether-math)
+    Checking aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I6\crates\aether-kernel)
+    Checking aether-lang v0.1.0 (G:\newcad\.worktrees\WP-I6\crates\aether-lang)
+    Checking aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-I6\crates\aether-assembly)
+    Checking aether-render v0.1.0 (G:\newcad\.worktrees\WP-I6\crates\aether-render)
+    Checking aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-I6\crates\aether-decompiler)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-I6\crates\aether-app)
+    Checking aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-I6\crates\aether-mcp)
+    Checking aether-standards v0.1.0 (G:\newcad\.worktrees\WP-I6\crates\aether-standards)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.24s

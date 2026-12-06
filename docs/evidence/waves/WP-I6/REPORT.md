@@ -89,10 +89,14 @@ M25 原文（`docs/evidence/plan_audit/register.json`）：「标准件/型材�
   `aether_standards::assembly_module_source / StandardMateSpec / StandardPartInstance`
   （`wp_i6_assembly.rs`）；`error: could not compile 'aether-standards'`。
   日志 `proven_red_baseline.log`。
-- 绿：修复 commit `3680d98868eb63fc84dc13184c548a68ab8f29b7`（合并 master 后**代码** tip
-  `ba8157c5368d486b90c3b365534cad9b5e597c83`；`git merge master` → `Already up to date`，
-  master 未前进；证据 commit 是分支末端、随证据 amend 会换 sha，故不钉在正文里），两条用例分别
-  `test result: ok. 2 passed; 0 failed`，日志 `criteria_catalog_green.log` / `criteria_assembly_green.log`。
+- 绿：修复 commit `3680d98868eb63fc84dc13184c548a68ab8f29b7`；收尾 `git merge master`（master
+  `79b76c8a7c0f6917f533080296e1dd36e3e7efad`，含 WP-K5 / WP-I1）→ merge commit
+  `e429871d8338e57d98922c8bb04615a7c02a5a77`，无冲突；**合并后**两条用例仍分别
+  `test result: ok. 3 passed; 0 failed`（catalog）/ `ok. 2 passed; 0 failed`（assembly），
+  日志 `criteria_catalog_green.log` / `criteria_assembly_green.log`。
+- 另：对**合并后的 master** `79b76c8` 重跑了缺能力探针（`git show 79b76c8:crates/aether-standards`
+  → path does not exist；`cargo test -p aether-standards` → exit 101），所以 proven-red 不只成立于
+  分支基点 `92d26d4`。日志 `proven_red_baseline_master_probe.log`。
 
 ## 4. 影响面
 
@@ -123,7 +127,11 @@ M25 原文（`docs/evidence/plan_audit/register.json`）：「标准件/型材�
    这些措辞在 WP-X2 重写能力声明时必须保持「已做 RHS/SHS/CHS 型材；轴承仅包络；无焊缝/结构分析」。
 4. **`Cargo.lock` 变更**：新增 workspace 成员的必要机械改动，无新增外部依赖；如果 Lead 的合并流程
    对 `Cargo.lock` 有额外要求，请复核该 hunk。
-5. **数据标签口径**（本轮审查订正）：螺母孔按**粗牙攻丝底孔**（≈0.85 d）建模，不称「公称小径」；角码族的 `standard` 字段标为 **EN 10056-1 等边角钢截面、按长度切料（参考尺寸，非标准件号）**，不再误引 `DIN 7976`（那是六角头自攻螺钉标准）；包围盒高估比例订正为 **+162.6%**。
-6. **未跑全 workspace 的测试套件**（按 WP 要求只跑 `-p aether-standards` / `-p aether-assembly`，
-   分别 10 / 66 passed）；额外的回归门是 `cargo check -j 1 --workspace`（exit 0，证明新增 workspace
-   member 未破坏任何其他 crate 的编译）与 `cargo fmt -p aether-standards -- --check`（exit 0），日志见本目录。
+5. **审查轮次**：第 1 轮 Lead（reviewer）结论「有条件可信：1 阻塞（M25 记账 overclaim）+ 3 处数据标签」，
+  全部按 §1/§5-3 所列改法处理（记账 1/1/2、轴承/焊缝措辞、攻丝底孔、EN 10056-1、+162.6%、阈值判据说明），
+  记录见 `proven_red.json.review_rounds` 与 `REVIEW.md`。
+6. **数据标签口径**（本轮审查订正）：螺母孔按**粗牙攻丝底孔**（≈0.85 d）建模，不称「公称小径」；角码族的 `standard` 字段标为 **EN 10056-1 等边角钢截面、按长度切料（参考尺寸，非标准件号）**，不再误引 `DIN 7976`（那是六角头自攻螺钉标准）；包围盒高估比例订正为 **+162.6%**。
+7. **未跑全 workspace 的测试套件**（按 WP 要求只跑 `-p aether-standards` / `-p aether-assembly`，
+   分别 10 / 66 passed，均为**合并 master 之后**在 `e429871` 上复跑）；额外的回归门是
+   `cargo check -j 1 --workspace`（exit 0，证明新增 workspace member 未破坏任何其他 crate 的编译）与
+   `cargo fmt -p aether-standards -- --check`（exit 0），日志见本目录（均为合并后复跑）。

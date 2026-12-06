@@ -60,13 +60,26 @@
         "CP80x80x8": 48403.98253830508
       },
       "ids_unique": true,
-      "counts_note": "`catalog_size_min` is the register floor (M25 says >= 50); the delivered series is pinned exactly by `family_size_counts_exact`, because a shrinking library must be a recorded corpus change rather than a silently still-green threshold."
+      "counts_note": "`catalog_size_min` is the register floor (M25 says >= 50); the delivered series is pinned exactly by `family_size_counts_exact`, because a shrinking library must be a recorded corpus change rather than a silently still-green threshold.",
+      "family_size_counts_exact": {
+        "iso4762": 15,
+        "iso4017": 5,
+        "iso4032": 8,
+        "iso7089": 8,
+        "rhs": 6,
+        "shs": 4,
+        "chs": 4,
+        "bearing": 6,
+        "angle_bracket": 3,
+        "cleat_plate": 4
+      },
+      "family_size_counts_exact_total": 63
     },
     "register_ids": [
       "M25"
     ],
     "title": "Standard-part library: >=50 dimension-series parts, four categories, real closed-form volumes, every part exportable",
-    "oracle": "M25 delivers the RHS-item capability: a standard-part library of at least 50 assemblable parts spanning fasteners, structural hollow sections and connectors. Each part's volume is checked against a hand-derived closed form (annulus, regular-hex prism minus bore, hollow rectangle, L profile, plate minus bores) to 1e-9 relative, so a filled bounding box (a bounding-box stand-in overstates an M8x30 socket screw by +162.6% (13 x 13 x 38 = 6422 mm^3 bbox vs 2445.115 mm^3 solid)) or a repeated single model cannot pass; `ids_unique` stops two different parts sharing one part number. The delivered series is pinned exactly by `family_size_counts_exact`; M25's other two items (轴承仅包络, 无焊缝/结构分析) are NOT covered by this case and stay open.",
+    "oracle": "M25 delivers the RHS-item capability: a standard-part library of at least 50 assemblable parts spanning fasteners, structural hollow sections and connectors. Each part's volume is checked against a hand-derived closed form (annulus, regular-hex prism minus bore, hollow rectangle, L profile, plate minus bores) to 1e-9 relative, so a filled bounding box cannot pass: a bounding-box stand-in overstates an M8x30 socket screw by +162.6% (13 x 13 x 38 = 6422 mm^3 bbox vs 2445.115 mm^3 solid). A repeated single model cannot pass either, because `ids_unique` stops two different parts sharing one part number and the closed forms differ per size. The delivered series is pinned exactly by `family_size_counts_exact` (total 63); M25's other two items (轴承仅包络, 无焊缝/结构分析) are NOT covered by this case and stay open.",
     "proven_red": {
       "commit": "92d26d4",
       "observed": "no `crates/aether-standards` package exists on baseline master (`git show master:crates/aether-standards` -> path does not exist; `cargo test -p aether-standards` -> 'package ID specification did not match any packages', exit 101), and no product surface returns a standard part, so the catalog assertions have no observation: the case is UNKNOWN (fail-closed), never PASS."
@@ -241,7 +254,7 @@
     "expect": {
       "families_with_multiple_sizes_must_have_distinct_volumes": true,
       "distinct_volume_rel_tol": 1e-06,
-      "family_size_counts_min": {
+      "family_size_counts_exact": {
         "iso4762": 15,
         "iso4017": 5,
         "iso4032": 8,
@@ -252,7 +265,8 @@
         "bearing": 6,
         "angle_bracket": 3,
         "cleat_plate": 4
-      }
+      },
+      "note": "Exact per-family counts pin the delivered series: shrinking the library must be a recorded corpus change, not a silently still-green threshold (the Rust witness only asserts >= 50)."
     },
     "register_ids": [
       "M25"

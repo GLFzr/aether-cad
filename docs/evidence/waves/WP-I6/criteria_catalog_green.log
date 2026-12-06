@@ -1,4 +1,10 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.13s
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-I6\crates\aether-contracts)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-I6\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I6\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-I6\crates\aether-lang)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-I6\crates\aether-assembly)
+   Compiling aether-standards v0.1.0 (G:\newcad\.worktrees\WP-I6\crates\aether-standards)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 58.89s
      Running tests\wp_i6_catalog.rs (G:/newcad/target/wt/WP-I6\debug\deps\wp_i6_catalog-a858ba0b0c9db6fa.exe)
 
 running 3 tests
@@ -72,5 +78,5 @@ WP-I6 standard-part catalog: 63 parts (fastener=36 profile=14 bearing=6 connecto
   CP120x120x10             136923.563 mm^3
 test standard_parts_catalog_50 ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.82s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.89s
 
