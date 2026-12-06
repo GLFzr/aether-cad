@@ -104,23 +104,23 @@
     "small_model_note": "the one-bore control moved from 2 ms/155 KB to 14 ms/92 KB: the exact path tessellates the result once with the delivery chord tolerance and audits the closed manifold (a fixed per-boolean cost that buys the 10-143x speedups above), and the exact B-Rep carries fewer faces than the old BSP+coalesce body, so its metadata/mesh payload is smaller. 14 ms absolute is not a regression risk."
   },
   "after_acceptance_tests": {
-    "commit": "WP-K11 tip",
+    "commit": "WP-K11 reviewed tip",
     "command": "cargo test -j 1 -p aether-app --test wp_k11_nary_boolean -- --nocapture --test-threads=1",
-    "raw_log": "target/tmp/k11-final-tests.log (host-local)",
+    "raw_log": "target/tmp/k11-tests-after-review.log (host-local)",
     "test_results": {
       "forty_eight_holes_under_2s": {
         "verdict": "PASS",
-        "measured_seconds": 0.499,
+        "measured_seconds": 0.521,
         "threshold_seconds": 2.0
       },
       "twenty_nine_step_chain_under_2s": {
         "verdict": "PASS",
-        "measured_seconds": 1.49,
+        "measured_seconds": 1.34,
         "threshold_seconds": 2.0
       },
       "evaluate_response_under_5mb": {
         "verdict": "PASS",
-        "measured_bytes": 496126,
+        "measured_bytes": 495255,
         "threshold_bytes": 5242880,
         "mesh_included": false
       },
@@ -130,7 +130,8 @@
         "sequential_volume_mm3": 813150.444078,
         "relative_error": 0.0,
         "batched_faces": 54,
-        "sequential_faces": 54
+        "sequential_faces": 54,
+        "ghost_parity": "batched=Some(1404 positions) sequential=Some(1404 positions)"
       }
     }
   },
@@ -148,5 +149,78 @@
   "fmt_clippy": {
     "fmt": "cargo fmt --all -- --check -> exit 0",
     "clippy": "cargo clippy -j 1 --workspace --all-targets -- -D warnings -> exit 0"
+  },
+  "after_http": {
+    "note": "same host / same debug build / product HTTP path, measured on the reviewed tip",
+    "rows": [
+      {
+        "model": "48 holes (box + linear_pattern 12x4)",
+        "seconds": 0.544,
+        "response_bytes": 2231221
+      },
+      {
+        "model": "50 holes (s16_pattern50)",
+        "seconds": 0.562,
+        "response_bytes": 2277761
+      },
+      {
+        "model": "29-step chain (s16_box29)",
+        "seconds": 1.32,
+        "response_bytes": 495168
+      },
+      {
+        "model": "p01_box control (1 hole)",
+        "seconds": 0.014,
+        "response_bytes": 92326
+      },
+      {
+        "model": "disc32 (disc + pattern_circular count=32, M20 original family)",
+        "seconds": 6.621,
+        "response_bytes": 1781817
+      }
+    ],
+    "raw_log": "target/tmp/k11_disc_probe2.log + target/tmp/bench_final.log (host-local)"
+  },
+  "m20_accounting": {
+    "verdict": "partial",
+    "fixed": 3,
+    "resolved": 0,
+    "not_covered": 3,
+    "fixed_criteria": [
+      "forty_eight_holes_under_2s (box + linear_pattern 48 holes): 80.1 s -> 0.52 s",
+      "twenty_nine_step_chain_under_2s: 14.1 s -> 1.34 s",
+      "evaluate_response_under_5mb: 22.06 MB -> 0.495 MB"
+    ],
+    "not_covered_items": [
+      "disc + circular 48 holes is not expressible after WP-S6/S07 (count cap 32): the audited model returns 422",
+      "disc family at 32 holes still measures 6.62 s > 2 s (residual performance defect; the direct cylinder trim precondition excludes a solid disc outer wall, so the batch falls back to per-hole BSP)",
+      "OCCT-side BOPAlgo batch is outside this WP write scope (aether-kernel-occt/**)"
+    ],
+    "lead_review_note": "Lead 2026-12-06 review: box+linear 48 holes is a fair substitute for the inexpressible disc+circular 48 model, but the disc family must stay visible and M20 cannot be closed as fully resolved."
+  },
+  "attribution_correction": {
+    "root_cause_a": "cylinder side-face shared-edge orientation fix (exact drill result becomes a closed manifold)",
+    "root_cause_b": "O(n^3) ear clipping -> static vertex grid, and one delivery tessellation per boolean instead of two",
+    "measured_with_a_reverted": 7.83,
+    "measured_a_and_b": 1.34,
+    "statement": "A is necessary but not sufficient: reverting A while keeping B measures 7.83 s (Lead verification; the local B-only range is 7.4-8.1 s). A takes 13.9 s -> ~7.8 s; B takes ~7.8 s -> 1.34 s."
+  },
+  "review_fixes": {
+    "analytic_build_compile": {
+      "before": "crates/aether-app/tests/wp_k11_nary_boolean.rs imported the occt-gated AutoKernel unconditionally; cargo test --no-default-features failed with E0432.",
+      "after": "file gated with #![cfg(feature = \"occt\")]; `cargo test -j 1 -p aether-app --no-default-features --no-run` exits 0."
+    },
+    "ghost_tool_mesh": {
+      "before": "the batched pattern stored ghost: None, silently dropping the last tool ghost body that the per-tool loop shipped.",
+      "after": "the batch keeps the last exact fold ghost and tessellates it onto the result; accuracy test asserts batched/sequential ghost parity."
+    },
+    "test_fixture_vs_frozen_model": {
+      "before": "29-step fixture used 7 x 4 holes on a 20 mm x-pitch (not s16_box29).",
+      "after": "fixture reproduces docs/evidence/deep_test/models/s16_box29.aether exactly (8+8+8+4 holes, 15 mm grid)."
+    },
+    "gate_s_draft": {
+      "before": "build label \"default\" (dropped analytic-gate coverage) and a reference to a nonexistent 0010-*.json record.",
+      "after": "build label \"both\" for every case; companion record reference corrected to case_change_records/WP-K11.json; a disc-family FAIL case was added."
+    }
   }
 }

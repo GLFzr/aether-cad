@@ -1,4 +1,10 @@
+#![cfg(feature = "occt")]
 //! WP-K11 (M20): N-ary boolean + performance acceptance tests.
+//!
+//! The file is gated on the product's `occt` feature because `AutoKernel` (the product kernel
+//! under test) only exists in that build. `cargo test -p aether-app --no-default-features`
+//! therefore compiles this target as an empty test binary instead of failing on a missing
+//! import; the analytic build's behaviour is covered by the kernel's own suite.
 //!
 //! These tests are the machine-checkable completion criteria of `docs/NEXT_ROUND_PLAN_V3.md`
 //! §4.3 WP-K11:
@@ -24,13 +30,15 @@ use aether_kernel::auto_kernel::AutoKernel;
 use aether_lang::evaluator::IncrementalDagEvaluator;
 use aether_lang::parser::parse_aether_module;
 
-/// The 29-step chain model (`docs/evidence/deep_test/models/s16_box29.aether`): one 200×150×50
-/// box plus 28 drilled through-holes — 29 constructive steps in total.
+/// The 29-step chain model, byte-for-byte the frozen `docs/evidence/deep_test/models/s16_box29.aether`:
+/// one 200×150×50 box plus 28 drilled ⌀6 through-holes laid out 8 + 8 + 8 + 4 on a 15 mm grid
+/// (x = 10..115, y = 10/25/40/55) — 29 constructive steps in total.
 fn chain_29_source() -> String {
     let mut source = String::from("let b = box(dx = 200.0mm, dy = 150.0mm, dz = 50.0mm)\n");
     for iy in 0..4 {
-        for ix in 0..7 {
-            let x = 10.0 + ix as f64 * 20.0;
+        let columns = if iy == 3 { 4 } else { 8 };
+        for ix in 0..columns {
+            let x = 10.0 + ix as f64 * 15.0;
             let y = 10.0 + iy as f64 * 15.0;
             source.push_str(&format!(
                 "    |> drill_hole(center = [{x:.2}mm, {y:.2}mm, -1mm], diameter = 6.0mm, depth = 52mm, axis = [0mm, 0mm, 1mm])\n"
@@ -271,4 +279,25 @@ fn nary_boolean_volume_matches_sequential_subtract() {
     );
     let batched_watertight = batched.snapshots.last().map(|s| s.is_watertight).unwrap_or(false);
     assert!(batched_watertight, "the batched 48-hole result must be a closed solid");
+    // WP-K11 review: the per-tool loop ships the LAST tool's ghost body in the pattern snapshot
+    // (`ghost_tool_mesh`); the batched cut must not silently drop that channel.
+    let batched_ghost = batched
+        .snapshots
+        .last()
+        .and_then(|s| s.ghost_tool_mesh.as_ref())
+        .map(|mesh| mesh.positions.len());
+    let sequential_ghost = sequential
+        .snapshots
+        .last()
+        .and_then(|s| s.ghost_tool_mesh.as_ref())
+        .map(|mesh| mesh.positions.len());
+    println!("WP-K11 ghost parity: batched={batched_ghost:?} sequential={sequential_ghost:?}");
+    assert_eq!(
+        batched_ghost, sequential_ghost,
+        "the batched pattern must carry the same ghost_tool_mesh channel as the per-tool loop"
+    );
+    assert!(
+        batched_ghost.is_some_and(|len| len > 0),
+        "the pattern snapshot must still expose the last tool's ghost body"
+    );
 }

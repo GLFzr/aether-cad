@@ -370,6 +370,10 @@ impl HybridGeometryKernel {
         // -- fast path: fold every tool into the retained exact B-Rep, tessellate once ---------
         let mut folded = base_st.solid.exact_brep.clone();
         let mut foldable = folded.is_some();
+        // The sequential path keeps the *last* boolean's ghost tool body on the final handle
+        // (`export_snapshot` ships it as `ghost_tool_mesh`). The batch must not silently drop it,
+        // so the ghost of the last fold travels with the batched result.
+        let mut last_ghost = None;
         if let Some(exact) = folded.as_mut() {
             for &tool_handle in tool_handles {
                 let Ok(tool_st) = self.get_solid(tool_handle) else {
@@ -381,7 +385,8 @@ impl HybridGeometryKernel {
                     break;
                 };
                 match boolean_exact_brep(exact, tool_exact, ConstructiveOpKind::BooleanSubtract, feature_tag) {
-                    Ok((result, _ghost)) if result.validate_closed_manifold().is_ok() => {
+                    Ok((result, ghost)) if result.validate_closed_manifold().is_ok() => {
+                        last_ghost = ghost;
                         *exact = result;
                     }
                     _ => {
@@ -395,9 +400,10 @@ impl HybridGeometryKernel {
             let exact = folded.expect("checked above");
             let (solid, report) = self.tessellate_exact_result_with_report(&exact);
             if solid.is_watertight && solid.volume_mm3 > 1e-6 {
+                let ghost = last_ghost.map(|ghost| tessellate_exact_brep_to_solid(&ghost));
                 let handle = self.alloc_solid(StoredSolidState {
                     solid,
-                    ghost: None,
+                    ghost,
                     volume_before_mm3: base_st.solid.volume_mm3,
                     execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
                     warning: None,

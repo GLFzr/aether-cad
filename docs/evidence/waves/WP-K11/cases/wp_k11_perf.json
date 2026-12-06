@@ -1,11 +1,11 @@
 {
-  "_draft": "WP-K11 (M20) Gate-S case drafts. NOT merged into tools/gate_s/cases/** by the WP author (tools/gate_s/** is outside this WP's write scope and is owned by the Gate-S instrument WP). The companion record docs/evidence/gate_s/case_change_records/0010-wp-k11-m20-performance-cases.json lists the exact before/after and the instrument addition the third case needs (`response_bytes_lt`).",
+  "_draft": "WP-K11 (M20) Gate-S case drafts. NOT merged into tools/gate_s/cases/** by the WP author (tools/gate_s/** is outside this WP's write scope and is owned by the Gate-S instrument WP). The companion record is docs/evidence/gate_s/case_change_records/WP-K11.json (same directory tree, named after the WP, not a numeric 0010-* slot). `build: both` is deliberate: the analytic gate (`--no-default-features`) must exercise the same performance cases as the shipped product build.",
   "cases": [
     {
       "id": "C-AUDIT-M20-performance-v2",
       "corpus": "C",
       "class": "M",
-      "build": "default",
+      "build": "both",
       "mode": "full",
       "kind": "evaluate",
       "steps": [
@@ -24,8 +24,8 @@
       "register_ids": [
         "M20"
       ],
-      "title": "audit: 48-hole pattern rebuild budget (N-ary boolean)",
-      "oracle": "NEXT_ROUND_PLAN_V3 WP-K11: 48 holes <= 2 s. Volume oracle = closed form 260*160*20 - 48*pi*2.5^2*20. Measured on the WP-K11 tip (default build): 0.53 s, volume rel 1.8e-14; baseline master (bca6b0b): 80.2 s (case C-AUDIT-M20-performance was red with a timeout).",
+      "title": "audit: 48-hole pattern rebuild budget (N-ary boolean, box + linear_pattern)",
+      "oracle": "NEXT_ROUND_PLAN_V3 WP-K11: 48 holes <= 2 s. Volume oracle = closed form 260*160*20 - 48*pi*2.5^2*20. Measured on the WP-K11 tip: 0.52 s (both builds), volume rel 1.8e-14; baseline master (b2cd361): 80.1 s.",
       "replaces": "C-AUDIT-M20-performance",
       "replaces_because": "The old case evaluated s16_pattern48_circ.aether, whose `pattern_circular(count = 48)` is now an explicit WP-S6 (S07) refusal (`count` must be in 1..=32), i.e. the old case can only ever measure the error path. The 48-hole fixture above expresses the same 48 holes through `linear_pattern` (12 x 4, both counts within the S07 caps) so the performance criterion is measured on a model the product accepts."
     },
@@ -33,7 +33,7 @@
       "id": "C-AUDIT-M20-chain29",
       "corpus": "C",
       "class": "M",
-      "build": "default",
+      "build": "both",
       "mode": "full",
       "kind": "evaluate",
       "steps": [
@@ -53,13 +53,44 @@
         "M20"
       ],
       "title": "audit: 29-step chain rebuild budget",
-      "oracle": "NEXT_ROUND_PLAN_V3 WP-K11: 29-step chain <= 2 s. Measured on the WP-K11 tip (default build): 1.37 s (direct kernel entry) / 1.40 s (/api/evaluate), volume rel 1.8e-15; baseline master (bca6b0b): 13.9 s."
+      "oracle": "NEXT_ROUND_PLAN_V3 WP-K11: 29-step chain <= 2 s. Measured on the WP-K11 tip: 1.34 s (direct kernel entry) / 1.32 s (/api/evaluate), volume rel 1.8e-15; baseline master (b2cd361): 14.1 s."
+    },
+    {
+      "id": "C-AUDIT-M20-disc32-performance",
+      "corpus": "C",
+      "class": "M",
+      "build": "both",
+      "mode": "full",
+      "kind": "evaluate",
+      "steps": [
+        {
+          "op": "evaluate",
+          "model": "docs/evidence/waves/WP-K11/models/wp_k11_disc32_circular.aether"
+        }
+      ],
+      "expect": {
+        "http": 200,
+        "error_empty": true,
+        "volume_expect": 305111.4785166407,
+        "volume_rel_tol": 1e-06,
+        "elapsed_lt_s": 2.0
+      },
+      "register_ids": [
+        "M20"
+      ],
+      "title": "audit: disc-family 32-hole circular pattern rebuild budget (KNOWN FAIL — exposes the residual defect)",
+      "oracle": "The audited M20 model is a disc + pattern_circular. WP-S6/S07 rejects count=48 (>32), so the largest expressible disc pattern is count=32 (the historical clamp; its volume is the frozen A-S16d oracle 305111.4785166407). Measured on the WP-K11 tip: 6.62 s -> this case is expected to FAIL elapsed_lt_s=2.0 until the disc family is handled by the N-ary exact path (the direct cylinder trim currently admits only drilled prismatic bodies: base faces must be planes or coaxial *cavity* cylinders, so a solid disc's outer wall disqualifies the batch and every hole falls back to the BSP path).",
+      "current_status": {
+        "measured_elapsed_s": 6.62,
+        "verdict_now": "FAIL",
+        "why_kept": "honest exposure: WP-K11's box+linear 48-hole case must not be the only performance witness. This case keeps the disc family visible and red until it is fixed."
+      }
     },
     {
       "id": "C-AUDIT-M20-response-size",
       "corpus": "C",
       "class": "M",
-      "build": "default",
+      "build": "both",
       "mode": "full",
       "kind": "evaluate",
       "steps": [
@@ -79,7 +110,7 @@
         "M20"
       ],
       "title": "audit: default /api/evaluate response budget (<= 5 MB)",
-      "oracle": "NEXT_ROUND_PLAN_V3 WP-K11: default /api/evaluate response <= 5 MB. Measured on the WP-K11 tip: 496215 bytes (mesh_included=false + explicit reason/hint); baseline master (bca6b0b): 22187064 bytes.",
+      "oracle": "NEXT_ROUND_PLAN_V3 WP-K11: default /api/evaluate response <= 5 MB. Measured on the WP-K11 tip: 495255 bytes (mesh_included=false + explicit reason/hint); baseline master (b2cd361): 22062649 bytes.",
       "requires_instrument_addition": {
         "assertion_type": "response_bytes_lt",
         "why": "Gate-S v3 (tools/gate_s/model.py ALL_ASSERTION_TYPES) has no response-size assertion; an unknown expectation key fails closed as UNKNOWN. The instrument needs one new atomic type, checked against the size of the main /api/evaluate response body — same shape as `elapsed_lt_s`/`export_bytes_gt`. Adding it is a tools/gate_s/** change and therefore NOT done by WP-K11 (write scope)."
