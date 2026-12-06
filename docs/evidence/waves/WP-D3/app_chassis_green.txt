@@ -1,9 +1,11 @@
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-D3\crates\aether-assembly)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-D3\crates\aether-mcp)
    Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-D3\crates\aether-app)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.06s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 17.73s
      Running tests\chassis_boundary_eval.rs (G:/newcad/target/wt/WP-D3\debug\deps\chassis_boundary_eval-85048e230916e5b5.exe)
 
 running 1 test
 test run_chassis_and_suspension_boundary_evaluation ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 29.60s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.14s
 

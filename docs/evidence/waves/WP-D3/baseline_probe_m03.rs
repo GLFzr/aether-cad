@@ -99,6 +99,24 @@ fn baseline_p0_2_parallel_face_interpenetration() {
 }
 
 #[test]
+fn baseline_gap_0p5mm_discrimination() {
+    // B2 / register M03 note: a 0.5 mm clearance must NOT be reported. Master passes
+    // that half only by accident - the old detector is silent for *both* a 0.5 mm gap
+    // and a 1 mm interpenetration, so "0 clashes" carries no information. The
+    // discrimination assertion below (gap silent AND overlap detected) is red on master.
+    let gap = report("gap_0_5mm", [100.5, 0.0, 0.0], false);
+    let overlap = report("overlap_x_1mm", [99.0, 0.0, 0.0], true);
+    println!(
+        "BASELINE gap_0p5mm_discrimination: gap_clashes={gap} (correct: 0), overlap_clashes={overlap} (correct: 1)"
+    );
+    assert_eq!(gap, 0, "a 0.5 mm gap must not be reported as interference");
+    assert_eq!(
+        overlap, 1,
+        "B2 discrimination: master cannot tell a 0.5 mm gap from a 1 mm interpenetration - both report 0 clashes"
+    );
+}
+
+#[test]
 fn baseline_has_no_solid_to_solid_distance_entry() {
     // The only distance entry point that exists on master is the per-point mesh distance
     // index of the kernel (`BrepMeshDistanceIndex::unsigned_distance`) and the MCP
