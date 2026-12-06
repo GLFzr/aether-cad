@@ -978,7 +978,14 @@ impl StepPart21Writer {
                     .map(String::as_str)
                     .collect();
                 let void_shell_id = self.push_entity(format!("CLOSED_SHELL('',({}))", void_face_refs.join(",")));
-                let oriented_id = self.push_entity(format!("ORIENTED_CLOSED_SHELL('',#{},.F.)", void_shell_id));
+                // ISO 10303-21 writes the *derived* attribute `cfs_faces` (inherited from
+                // `connected_face_set` and redeclared DERIVE in `oriented_closed_shell`) as a `*`
+                // placeholder, so the entity has FOUR parameters:
+                // `ORIENTED_CLOSED_SHELL(name, cfs_faces(*), closed_shell_element, orientation)`.
+                // OCCT's own writer emits exactly that shape; omitting the placeholder makes the
+                // file unreadable by strict Part 21 readers (our OCCT importer crashed with
+                // STATUS_ACCESS_VIOLATION on the 3-parameter form).
+                let oriented_id = self.push_entity(format!("ORIENTED_CLOSED_SHELL('',*,#{},.F.)", void_shell_id));
                 void_refs.push(format!("#{}", oriented_id));
             }
             brep_ids.push(self.push_entity(format!(

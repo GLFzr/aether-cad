@@ -101,8 +101,13 @@ fn reimport_through_occt(bytes: &str) -> (f64, usize, String) {
     let handle = reader
         .read_step(bytes.as_bytes())
         .expect("our own BREP_WITH_VOIDS export must re-import through the OCCT STEP reader (no crash)");
-    let metrics = reader.solid_metrics(handle).expect("the imported body must have metrics");
-    let faces = reader.face_metadata(handle).expect("the imported body must expose faces").len();
+    let metrics = reader
+        .solid_metrics(handle)
+        .expect("the imported body must have metrics");
+    let faces = reader
+        .face_metadata(handle)
+        .expect("the imported body must expose faces")
+        .len();
     let reexport = reader
         .write_step(handle)
         .expect("the imported body must re-export to STEP");

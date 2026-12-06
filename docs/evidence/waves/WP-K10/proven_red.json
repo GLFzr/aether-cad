@@ -1,9 +1,14 @@
 {
   "wp": "WP-K10",
-  "register_ids": ["R09", "F01", "F08", "F05"],
+  "register_ids": [
+    "R09",
+    "F01",
+    "F08",
+    "F05"
+  ],
   "date": "2026-12-06",
   "agent": "wp-k10",
-  "summary": "All three witnesses were red on baseline master 20354e0 before the fix: a closed shell of the 100x80x50 box with a Ø20 through hole measured 160,514.757 mm^3 (closed form 160,566.370, relative error 3.214e-4) and exported a FACETED_BREP of two disconnected bodies; closed shells carried no exact B-Rep at all (a closed cylinder shell volume used the 40-gon facets); and an impossible open-top shell (2 mm plate, t=2.5) returned Ok with the unchanged 16,000 mm^3 input body. The red run is reproducible at commit 6082337d8a9baadcca27d6fdd098a8182d5b360b (test file only; product code = master 20354e0).",
+  "summary": "All three witnesses were red on baseline master 20354e0 before the fix: a closed shell of the 100x80x50 box with a Ø20 through hole measured 160,514.757 mm^3 (closed form 160,566.370, relative error 3.214e-4) and exported a FACETED_BREP of two disconnected bodies; closed shells carried no exact B-Rep at all (a closed cylinder shell volume used the 40-gon facets); and an impossible open-top shell (2 mm plate, t=2.5) returned Ok with the unchanged 16,000 mm^3 input body. The red run is reproducible at commit 6082337d8a9baadcca27d6fdd098a8182d5b360b (test file only; product code = master 20354e0). 审查轮（独立审查判 P0）追加第 4 条 witness：首版 STEP 的 `ORIENTED_CLOSED_SHELL('',#964,.F.)` 缺派生属性占位 `*`（4 参数才合规），项目自己的 OCCT STEP 导入器读到该文件直接 0xC0000005 段错误；该 witness 用 OCCT `AutoKernel::read_step` 真实重解析导出字节，在旧输出上进程崩溃、修复后读回体积 64384 / 160566.3706（rel 5.6e-11）。",
   "baseline": {
     "repo_head": "20354e0",
     "repo_head_subject": "chore: restore lead workspace (docs numbers 362/277, D-021..D-028 decisions, gates.sh GS hard gate, ledger continuation)",
@@ -52,6 +57,30 @@
       "red_log": "docs/evidence/waves/WP-K10/proven_red_baseline.log",
       "root_cause": "The analytic shell had no feasibility precondition at all: `apply_shell_with_self_healing` only rejected t <= 0.05 mm, so a request whose offset removes nothing (open-top plate, t >= plate thickness) fell through the boolean and returned the unchanged input as `Ok` — the F05 class of silent no-op. Adding the naive single-axis `2t < min_extent` rule instead would re-introduce the F08 mis-kill (a legal open-top 100x80x50 shell at t=30/35/39 has 2t > 50 on the open z axis), which is why the implemented rule is per axis and open-face aware.",
       "green_evidence": "docs/evidence/waves/WP-K10/green_after_fix.log"
+    },
+    {
+      "test": "closed_box_shell_step_reimports_through_occt",
+      "also_covers": "closed_hole_shell_step_reimports_through_occt",
+      "file": "crates/aether-kernel/tests/wp_k10_shell_step_reparse.rs",
+      "red_commit": "9ad8997",
+      "red_commit_subject": "test(wp-k10): real OCCT STEP re-import witness for BREP_WITH_VOIDS (review round)",
+      "command": "CARGO_TARGET_DIR=G:/newcad/target/wt/WP-K10 cargo test -j 1 -p aether-kernel --features occt --test wp_k10_shell_step_reparse",
+      "red_exit_code": 139,
+      "red_failure": "process didn't exit successfully: `...wp_k10_shell_step_reparse-06b77b808982001c.exe` (exit code: 0xc0000005, STATUS_ACCESS_VIOLATION) — the project's own OCCT STEP importer crashed on the 3-parameter ORIENTED_CLOSED_SHELL instance",
+      "red_test_result": "running 2 tests -> process aborted (segmentation fault); no assertion ran to completion",
+      "red_log": "docs/evidence/waves/WP-K10/proven_red_step_reparse.log",
+      "root_cause": "step_io.rs wrote `ORIENTED_CLOSED_SHELL('',#964,.F.)` — oriented_closed_shell DERIVEs `cfs_faces` from closed_shell_element, so Part 21 requires the derived-attribute placeholder `*` and FOUR parameters: `ORIENTED_CLOSED_SHELL('',*,#964,.F.)` (the form OCCT's own writer emits). The 3-parameter form is invalid Part 21 and a strict importer reads the following argument in the wrong slot.",
+      "green_evidence": "docs/evidence/waves/WP-K10/reparse_green_after_fix.log",
+      "green_measured": {
+        "closed_box_shell_volume_mm3": 64383.99999999988,
+        "closed_hole_shell_volume_mm3": 160566.3706233336,
+        "closed_hole_shell_closed_form_mm3": 160566.370614359,
+        "closed_hole_shell_relative_error": 5.596e-11,
+        "occt_reexport_closed_shell_count": 2,
+        "occt_reexport_brep_with_voids": 1,
+        "occt_reexport_oriented_closed_shell": "ORIENTED_CLOSED_SHELL('',*,#430,.F.)"
+      },
+      "note": "This is the witness the review (docs/evidence/waves/WP-K10/REVIEW.md §④ P0/P1) demanded: the original three kernel witnesses checked entity names and the in-memory volume only, so the unreadable byte stream passed all of them."
     }
   ],
   "notes": [
