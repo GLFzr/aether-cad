@@ -19,6 +19,8 @@
 //!   D10 wiring): an OCCT-owned handle has **no** analytic representation, so those channels must
 //!   refuse explicitly (HTTP 501 / `supported: false` with the reason), never return empty bytes.
 
+#![cfg_attr(not(feature = "occt"), allow(dead_code))]
+
 use aether_app::server::LiveAppBackend;
 use serde_json::{json, Value};
 use std::sync::{Mutex, MutexGuard};
