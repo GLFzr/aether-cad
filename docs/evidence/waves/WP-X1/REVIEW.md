@@ -49,6 +49,8 @@ WP-X1 的三条完成判据经独立复核全部成立，且核心诚实性声�
 | 仪器/记录 | `tools/gate_s/**`（model/run/coverage/proven_red/selftest 等 10 文件改动）＋ `case_change_records/WP-X1{,-b-s16-and-strengthenings,-c-d046-multi-root-oracle-fix}.json` | `git diff 8609d58 4191694` 逐文件审阅 |
 | 参考格式 | `docs/evidence/waves/WP-K5/REVIEW.md` | — |
 
+> 注：本审开始时 master 头为 `5ee652a`；审查期间 Lead 又合入无关的 review 文档（`8bc369a` WP-K9 re-review），`git diff 5ee652a..8bc369a` 仅含 `docs/evidence/waves/WP-K9/REVIEW.md`，**WP-X1 合并对象未变**；本审提交即叠在其上。
+
 补充事实（用于判定"未被 WP-X1 偷改产品"）：
 
 - `git diff a881a35..00ee897 -- crates apps` = **0 行**（独立实测）。
@@ -108,6 +110,7 @@ REPORT §3.7/§4.3、SUMMARY、FREEZE_v4 §10 均写"2 条残余 → WP-S2，披
 - `WP-X1b-s16-and-strengthenings.json`：S16 改判（old/new 断言 + impl-slie 实测证据）、新增 S16 产品用例、M22/R04/D02 加强，逐条 old/new；批准人 "Lead (D-039/D-045)"。
 - `WP-X1c-d046-multi-root-oracle-fix.json`：A-S9/A-S10 期望 6,984,000→9,144,000、64,000→128,000，附 closed-form 算术与容差 1e-6 不变声明；批准人 "Lead (D-046)"。
 - 独立核对：117 条 `also_builds` 的 case id 集合与语料/报告 `build_expansion` 完全一致（双向差集为空）；9 条变更 case 全部被上述 record 覆盖；`git diff` 未发现第 10 条无记录的断言/期望改动。
+- 独立核对（record vs 实测）：`WP-X1.json` 的 117 条 `pilot_analytic`/`pilot_default` 结论与 `raw/x1_pilot_full_{analytic,default}.json` 的实际 verdict **逐条一致（0 mismatch）**；其中 lie→pass 4 条（A-S6/A-S6b/B-C-fillet/C-LEAD-1）、pass→lie 1 条（C-SILENT-tiny_dim，随后被 WP-SLIE 修复）与 triage 叙述一致，证明 `also_builds` 展开不是拍脑袋选择。
 
 **c) 有没有把 lie 改判成 pass/refused**：逐 case 比较 pilot 报告与最终报告的产品默认 verdict，**只有 6 条 lie→pass**：
 - 5 条来自 **WP-SLIE 产品修复**（`C-SILENT-huge_dim`、`C-SILENT-tiny_dim`、`C-SILENT-comments_only`、`C-SILENT-unused_solid_dropped`、`C-AUDIT-S11-two-let`）——WP-SLIE REPORT 有逐条 before/根因/改法/after 与产品源码改动；WP-X1 分支自身 0 个产品文件改动（§2）。
@@ -172,6 +175,7 @@ REPORT §3.7/§4.3、SUMMARY、FREEZE_v4 §10 均写"2 条残余 → WP-S2，披
 - **建议（F3）**：REPORT §3.5 的 gaps 说明被 `gen_report.py` 的 `[:220]` 截断——M08 行断在 `moved_semantic_face_ids=[10,1`、R04 行断在 `**该`，无省略号；完整理由在 `negative_controls.json`，但五段报告应完整呈现，建议去掉截断重新生成。
 - **建议（F5）**：`report_final.json.cases_total=303` 实际是 **results 数**（语料 181 条经 `also_builds`/`both` 展开），provenance 的 `case_total` 同；建议改名为 `results_total` 或补 `cases_in_corpus=181` 字段，避免 X2 误读。
 - **观察**：REPORT §0 "M 类能力拒绝（不计 resolved） 8" 实为 `verdict=unknown` 的 8 条 M 类能力拒绝（`refused_m_class` 字段），4 桶计数里它们在 unknown 桶；口径自洽，但措辞易被误读为 refused 桶，建议注明。
+- **观察**：`report_final.json` 的 `repo_dirty=true`（`repo_head_at_run=760ab6c`、`product_sources_dirty_at_start=false`）；原因是最终 run 的命令把 stdout 重定向到当时未跟踪的 `raw/report_final.log`（同一提交 `129163e` 后补入库），另有未跟踪 raw 日志。产品源码未脏（`product_sources_dirty_at_start=false` + 二进制 sha 与 canonical 一致），不影响测量；REPORT §3.1 可加一句解释，避免读者把 `repo_dirty=true` 误解为"被测源码脏"。
 
 ---
 
@@ -214,7 +218,7 @@ REPORT §3.7/§4.3、SUMMARY、FREEZE_v4 §10 均写"2 条残余 → WP-S2，披
 - S16-truncate 的 fresh 负向对照 verdict=`unknown`（非 lie）：按台账规则合规，但红证据强度弱于 lie；S16 的产品侧负向对照（`C-AUDIT-S16-fillet-product-no-truncation` = lie）是有效红证据。
 - per-register 负向对照为 59/63（4 gaps 已披露）；计划判据是"台账条目数 ≥ 覆盖条数"（157 ≥ 63），满足；若未来要求"每 register ≥1 条"，4 gaps 需由 WP-I1 新断言/契约决议补。
 - `A-S9/A-S10` 的期望值改动属 D-046 授权的"被 bug 冻结的期望"修正（容差不变、改前后均 PASS），已在 record 中如实记录，不构成放宽。
-- `C-AUDIT-A09-decompile` 断言数 2→1 是 WP-X1 之前的 record 0009 变更（Lead 2026-12-06 批准），非本包改动。
+- `C-AUDIT-A09-decompile` 断言数 2→1 是 WP-X1 之前的 record 0009 变更（`volume_expect` 改为 `mcp_supported:true`，Lead 2026-12-06 批准），非本包改动。
 
 ---
 
