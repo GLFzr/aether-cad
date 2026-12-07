@@ -299,7 +299,7 @@ raw 日志用 `git add -f` 入库（`.gitignore` 的 `*.log` 只被一级 `!docs
   2. **K8 证据提交后、合入 master 的树增量**（`3f463bf..9edb1d0`）：**20 files / +3384 / -0**（含证据）；
   3. **本轮 B-1/B-2 修复提交 `519e289`**（相对其父提交 `bbd9c6f`）：**28 files / +4454 / -77**
      ——18 个 raw 日志 `git add -f` 入库（`git ls-tree -r HEAD -- docs/evidence/waves/WP-K8/raw/`
-     可见 19 项 = 18 个日志 + `README.md`）、REPORT/proven_red/Gate-S 草案的报数订正、契约 D19.3 容差
+     可见 20 项 = 18 个日志 + `README.md` + `final_diff_stat.txt`）、REPORT/proven_red/Gate-S 草案的报数订正、契约 D19.3 容差
      说明、build.rs 工具链信息、加厚侧与无 `FACETED_BREP` 断言（B-7/B-10）。完整 `--stat`/`--numstat`
      见 `raw/final_diff_stat.txt`（文件头记录了被测 commit）。
 - 代码/测试文件（能力范围，口径 1）：
