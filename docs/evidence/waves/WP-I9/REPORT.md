@@ -1,7 +1,7 @@
 # WP-I9 报告 — B-Rep 网格 FEA（档 3）
 
 > **WP**: WP-I9（`docs/NEXT_ROUND_PLAN_V3.md` §4.5：目标「网格生成 + 求解器」，完成判据 `tet_mesh_converges_on_cantilever`，前置 WP-K9，scope「新 crate」）。
-> **分支**: `task/WP-I9`。**base**: `ac54ed3`（master 分支点）。**实现提交**: `72ef23d`、`8d869a0`、`d10cd45`、`88fb551`。**末次合并**: `09f738b`（merge master `243043d`，含 WP-K8 NURBS 与 WP-K2/K4/K6 的 REVIEW 回填；无冲突）；历史合并 `9060c49` = master `167f7b1`。**最终被测树**: `09f738b`。
+> **分支**: `task/WP-I9`。**base**: `ac54ed3`（master 分支点）。**实现提交**: `72ef23d`、`8d869a0`、`d10cd45`、`88fb551`。**末次合并**: `09f738b`（merge master `243043d`，含 WP-K8 NURBS 与 WP-K2/K4/K6 的 REVIEW 回填；无冲突）；历史合并 `9060c49` = master `167f7b1`。**代码与证据树**: `340b230`（此后只有一次"重跑 raw 日志并钉版"的提交，无代码/判据改动；分支最终 tip 以 `git log -1 task/WP-I9` 为准）。
 > **worktree**: `G:\newcad\.worktrees\WP-I9`｜**私有 target**: `G:/newcad/target/WP-I9`｜cargo 一律 `-j 1`（clippy `-j 2`）。
 > **一句话结论**：判据测试 `tet_mesh_converges_on_cantilever` **通过**——4 级网格端部挠度单调收敛，最细级相对 Euler–Bernoulli 闭式解误差 **3.410e-4（0.034%）**，四面体体积和与实体体积相对误差最差 **4.7e-14**；两构建编译绿、本 crate 32 测试全绿；证据包（proven-red 3 条真红、Gate-S 草案 6 条、case_change_record、raw 日志、收敛 JSON/CSV）齐全。不覆盖项逐条列在 §4.3，没有拿"拒绝"充"修好"。
 

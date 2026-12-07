@@ -118,7 +118,7 @@
   "suite_results": {
     "required_command": {
       "command": "cargo test -j 1 -p aether-fea",
-      "tree": "09f738be02a964a983b7bd4477af264f06ab9db6 (merged master 243043d: WP-K8 + REVIEW backfills)",
+      "tree": "340b230",
       "exit_code": 0,
       "test_binaries": 2,
       "passed": 32,
@@ -129,7 +129,7 @@
     },
     "analytic_command": {
       "command": "cargo test -j 1 -p aether-fea --no-default-features",
-      "tree": "09f738be02a964a983b7bd4477af264f06ab9db6",
+      "tree": "340b230",
       "exit_code": 0,
       "passed": 32,
       "failed": 0,
