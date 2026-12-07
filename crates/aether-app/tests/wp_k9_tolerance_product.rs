@@ -16,6 +16,7 @@
 //!
 //! These are the same numbers the Gate-S draft
 //! `docs/evidence/waves/WP-K9/gate_s_cases_draft.json` asserts through the HTTP driver.
+#![cfg_attr(not(feature = "occt"), allow(dead_code))]
 
 use aether_app::server::LiveAppBackend;
 use serde_json::Value;
