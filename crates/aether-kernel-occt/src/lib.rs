@@ -492,6 +492,78 @@ impl GeometryKernelTrait for OcctKernel {
 
     // ---- Pending: T2 (boolean + STEP IO) -----------------------------------
 
+    // ---- WP-K9 / R24: tolerance system (contract v3.7 D20) -----------------
+
+    /// Contract v3.7 D20.1: an OCCT body's tolerance is `Precision::Confusion()`.
+    ///
+    /// Only the **body level** is reportable: `cadrum` exposes no `BRep_Tool::Tolerance`, so the
+    /// per-entity lists are empty and the note names the limitation. Reporting a made-up per-face
+    /// number would be exactly the kind of silent lie D17 forbids.
+    fn tolerance_report(&self, handle: u64) -> Result<aether_contracts::ToleranceReportContract, String> {
+        self.with_solid(handle, |_| ())?;
+        let report = crate::mesh::occt_body_tolerance_report();
+        report.validate()?;
+        Ok(report)
+    }
+
+    /// Contract v3.7 D20.3: sew the body through OCCT's own sewing operator at the requested
+    /// target tolerance.
+    ///
+    /// `cadrum::Solid::sew` succeeds only when the faces form **exactly one closed shell** (contract
+    /// D6), so an `Ok` here is a real "OCCT closed it" answer, not a guess. What this backend cannot
+    /// do is say *how many* gaps were absorbed and what the largest residual was — the bridge
+    /// exposes no sewing diagnostics — so the report marks its accounting unavailable instead of
+    /// reporting zeroes that a caller would read as "there was nothing to sew".
+    fn sew_solid(
+        &self,
+        handle: u64,
+        target_tolerance_mm: f64,
+    ) -> Result<(u64, aether_contracts::SewReportContract), String> {
+        if !target_tolerance_mm.is_finite() || target_tolerance_mm <= 0.0 {
+            return Err(format!(
+                "sew_solid: target tolerance must be finite and > 0 mm, got {target_tolerance_mm}"
+            ));
+        }
+        if target_tolerance_mm > aether_contracts::MAX_ENTITY_TOLERANCE_MM {
+            return Err(format!(
+                "sew_solid: target tolerance {target_tolerance_mm} mm exceeds the maximum supported \
+                 {} mm",
+                aether_contracts::MAX_ENTITY_TOLERANCE_MM
+            ));
+        }
+        let attempt = self.with_solid(handle, |solid| {
+            cadrum::Solid::sew(solid.iter_face(), target_tolerance_mm)
+        })?;
+        match attempt {
+            Ok(sewn) => {
+                let new_handle = self.insert_new(sewn);
+                let report = aether_contracts::SewReportContract {
+                    target_tolerance_mm,
+                    gaps_found: 0,
+                    gaps_absorbed: 0,
+                    gaps_remaining: 0,
+                    max_residual_mm: 0.0,
+                    vertices_merged: 0,
+                    status: aether_contracts::SewStatusContract::Sealed,
+                    warning: None,
+                    accounting:
+                        "unavailable: cadrum exposes no sewing diagnostics; OCCT Sewing reported a \
+                         single closed shell at the requested tolerance (contract D6), but the \
+                         per-gap count and the largest residual are not measurable through the bridge"
+                            .to_string(),
+                    backend: "occt".to_string(),
+                    result_representation: "occt_sewed_brep".to_string(),
+                };
+                report.validate()?;
+                Ok((new_handle, report))
+            }
+            Err(error) => Err(format!(
+                "sew_solid(handle {handle}, target {target_tolerance_mm} mm): OCCT sewing did not \
+                 produce a single closed shell (cadrum: {error}); the body is left untouched"
+            )),
+        }
+    }
+
     fn boolean_op(
         &self,
         _base_handle: u64,
@@ -685,6 +757,21 @@ impl GeometryKernelTrait for OcctKernel {
         _op: ConstructiveOpKind,
         _feature_tag: &str,
     ) -> Result<u64, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn tolerance_report(
+        &self,
+        _handle: u64,
+    ) -> Result<aether_contracts::ToleranceReportContract, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn sew_solid(
+        &self,
+        _handle: u64,
+        _target_tolerance_mm: f64,
+    ) -> Result<(u64, aether_contracts::SewReportContract), String> {
         Err(BUILT_WITHOUT_OCCT.into())
     }
 
