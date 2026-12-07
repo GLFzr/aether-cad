@@ -354,6 +354,39 @@ impl HybridGeometryKernel {
         ))
     }
 
+    /// WP-K11 follow-up (WP-S8 review B1): true when `solid`'s **stored** triangles are the very
+    /// mesh the report describes.
+    ///
+    /// `facet_tolerance_reports` is written by two different producers:
+    /// * [`Self::tessellate_exact_result_with_report`] (boolean results) — there the stored
+    ///   `BRepSolid` **is** the chord-refined delivery mesh, so reusing it is a pure win;
+    /// * `export_snapshot` / `solid_mesh` — these only *measure* a delivery pass; the stored
+    ///   `BRepSolid` may still be the historical internal mesh. A loft is the canonical example:
+    ///   its feature attaches an exact B-Rep but keeps a 20-triangle skin as the stored mesh while
+    ///   the delivery tessellation has 604 triangles. Reusing the stored mesh there is what made
+    ///   `/api/export/stl` ship 20 triangles (128,640 mm³) next to a 604-triangle snapshot
+    ///   (116,662 mm³) — a +10.38 % mismatch between two channels of the same product.
+    ///
+    /// The check is independent of *who* wrote the report: it requires the stored triangle count
+    /// to equal the report's, and the stored mesh's divergence-integral volume to equal the
+    /// report's measured `tessellated_volume_mm3`. Both are properties of the mesh the report was
+    /// computed from, so a stale/other mesh can never pass. Cost is O(triangles) — far below the
+    /// tessellation it guards.
+    fn stored_mesh_matches_delivery_report(solid: &BRepSolid, report: &FacetToleranceReport) -> bool {
+        let mut triangle_count = 0usize;
+        let mut flat_tris: Vec<[usize; 3]> = Vec::new();
+        for face in &solid.faces {
+            triangle_count += face.triangles.len();
+            flat_tris.extend(face.triangles.iter().copied());
+        }
+        if triangle_count != report.triangle_count || flat_tris.is_empty() {
+            return false;
+        }
+        let mesh_volume = crate::exact_tessellator::mesh_divergence_volume(&solid.vertices, &flat_tris);
+        let scale = report.tessellated_volume_mm3.abs().max(1.0);
+        (mesh_volume - report.tessellated_volume_mm3).abs() <= 1e-9 * scale
+    }
+
     /// A07: the chord-tolerance report of the last mesh delivered for `handle`, when its solid
     /// carries an exact B-Rep (a mesh-only solid cannot state a chord bound).
     pub fn facet_tolerance_report(&self, handle: u64) -> Option<FacetToleranceReport> {
@@ -603,7 +636,9 @@ impl HybridGeometryKernel {
         let requested = self.facet_tolerance();
         if solid.exact_brep.is_some() {
             if let Some(report) = self.facet_tolerance_report(handle) {
-                if (report.requested_chord_tol_mm - requested.chord_tol_mm).abs() <= 1e-15 {
+                if (report.requested_chord_tol_mm - requested.chord_tol_mm).abs() <= 1e-15
+                    && Self::stored_mesh_matches_delivery_report(solid, &report)
+                {
                     return (crate::brep::tessellate_brep_solid(solid), Some(report));
                 }
             }
