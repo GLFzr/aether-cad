@@ -1,0 +1,55 @@
+{
+ "case_id": "WP-K5-M17-iges-occt",
+ "commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
+ "commit_input": "0f8e5cc",
+ "build": "occt",
+ "head": "672bb02a7d119898b81d094eef3b5e3f154fc140",
+ "started_at": "2026-12-07T19:59:55+0800",
+ "cargo_log": "target/proven_red/build_0f8e5ccd_occt.log",
+ "binary_source": "--binary override (preserved build supplied by caller)",
+ "binary_override": "target/gate_s_bin/0f8e5cc/aether-app-occt.exe",
+ "build_secs": 0,
+ "binary": {
+  "path": "target/gate_s_bin/0f8e5cc/aether-app-occt.exe",
+  "sha256": "1644606ee54945c8b86cae8835415488c211cdb2692aa0cc81b0caf825fa6a14",
+  "bytes": 27053056
+ },
+ "verdict": "pass",
+ "proven_red": false,
+ "output_summary": "[PASS] WP-K5-M17-iges-occt @ 0f8e5ccdecff (occt): all assertions hold | all assertions hold || steps: evaluate http=200 bytes=8644 snaps=2 -> export:igs http=-501 bytes=176",
+ "total_secs": 0.048,
+ "elapsed_secs": 0.48,
+ "assertions": [
+  {
+   "ok": true,
+   "observed": {
+    "http": 501,
+    "body": "{\"error\":\"IGES export requires the analytic B-Rep; the OCCT-mode workspace kernel (AutoKernel) exposes geometry only through GeometryKernelTrait (contract D10)\",\"export\":\"igs\"}"
+   },
+   "expected": "4xx/5xx with a reason",
+   "detail": "explicit unavailable channel",
+   "absent": false,
+   "type": "channel_available"
+  }
+ ],
+ "finished_at": "2026-12-07T19:59:55+0800",
+ "steps": [
+  {
+   "op": "evaluate",
+   "http": 200,
+   "bytes": 8644,
+   "secs": 0.016,
+   "model": "docs/evidence/deep_test/models/iso_b0_box.aether",
+   "label": null,
+   "error_text": "",
+   "snapshot_count": 2
+  },
+  {
+   "op": "export",
+   "kind": "igs",
+   "http": -501,
+   "bytes": 176,
+   "secs": 0.016
+  }
+ ]
+}
