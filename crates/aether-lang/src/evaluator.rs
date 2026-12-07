@@ -1291,6 +1291,15 @@ fn check_part_envelope(op: &str, key: &str, value: f64) -> Result<f64, String> {
 /// or negative-volume solid while the evaluation still reported success; that is
 /// exactly the silent-error class this evaluator must not have, so the argument
 /// is refused before the kernel is called.
+/// Reads a scalar that must be a whole count (teeth, profile segments); a fractional or negative
+/// value is an explicit `Err` naming the argument instead of being silently rounded.
+fn require_integer_argument(op: &str, key: &str, value: f64) -> Result<u32, String> {
+    if !value.is_finite() || value < 1.0 || value > 1_000_000.0 || value.fract() != 0.0 {
+        return Err(format!("{op}: {key} must be a positive whole number, got {value}"));
+    }
+    Ok(value as u32)
+}
+
 fn positive_dimension(op: &str, key: &str, value: f64) -> Result<f64, String> {
     if !value.is_finite() || value <= 0.0 {
         return Err(format!(
@@ -2695,6 +2704,82 @@ fn execute_call_on_kernel(
             let net = owned.as_input();
             let h = kernel.nurbs_surface_solid(&net, &tag)?;
             Ok((h, ConstructiveOpKind::NurbsSurface, tag))
+        }
+        // ---- Contract v3.7 (D20): involute gears / helical sweeps / metric threads (WP-I8) ----
+        //
+        // The DSL only parses and forwards the parameters; validation and the true-B-Rep build
+        // live in the backend, which returns an explicit `Err` for a non-physical specification
+        // and never falls back to a faceted flank or a plain cylinder (contract D17 #3).
+        "gear" | "involute_gear" => {
+            let op = call.op_name.as_str();
+            let module = positive_dimension(op, "module", get_scalar(args, "module", 2.0)?)?;
+            let teeth = require_integer_argument(op, "teeth", get_scalar(args, "teeth", 20.0)?)?;
+            let pressure_angle = get_scalar(args, "pressure_angle", get_scalar(args, "pressure_angle_deg", 20.0)?)?;
+            let width = positive_dimension(op, "width", get_scalar(args, "width", 10.0)?)?;
+            let bore = non_negative_dimension(op, "bore", get_scalar(args, "bore", 0.0)?)?;
+            let profile_shift = get_scalar(args, "profile_shift", 0.0)?;
+            let backlash = non_negative_dimension(op, "backlash", get_scalar(args, "backlash", 0.0)?)?;
+            let spec = aether_contracts::InvoluteGearSpec {
+                module_mm: module,
+                teeth,
+                pressure_angle_deg: pressure_angle,
+                face_width_mm: width,
+                bore_radius_mm: bore,
+                profile_shift,
+                backlash_mm: backlash,
+            };
+            let h = kernel.involute_gear_solid(&spec, &tag)?;
+            Ok((h, ConstructiveOpKind::InvoluteGear, tag))
+        }
+        "helix" | "helical_sweep" => {
+            let op = call.op_name.as_str();
+            let coil_radius = positive_dimension(op, "coil_radius", get_scalar(args, "coil_radius", 20.0)?)?;
+            let profile_radius = positive_dimension(op, "profile_radius", get_scalar(args, "profile_radius", 3.0)?)?;
+            let segments = require_integer_argument(op, "segments", get_scalar(args, "segments", 96.0)?)?;
+            let pitch = positive_dimension(op, "pitch", get_scalar(args, "pitch", 10.0)?)?;
+            let turns = get_scalar(args, "turns", 3.0)?;
+            let right_hand = match get_text(args, "hand", "right")?.to_ascii_lowercase().as_str() {
+                "right" | "rh" => true,
+                "left" | "lh" => false,
+                other => {
+                    return Err(format!(
+                        "{op}: hand must be 'right'/'left' (or 'rh'/'lh'), got '{other}'"
+                    ))
+                }
+            };
+            let spec = aether_contracts::HelicalSweepSpec {
+                coil_radius_mm: coil_radius,
+                profile_radius_mm: profile_radius,
+                profile_segments: segments,
+                pitch_mm: pitch,
+                turns,
+                right_hand,
+            };
+            let h = kernel.helical_solid(&spec, &tag)?;
+            Ok((h, ConstructiveOpKind::HelicalSweep, tag))
+        }
+        "thread" | "metric_thread" => {
+            let op = call.op_name.as_str();
+            let diameter = positive_dimension(op, "diameter", get_scalar(args, "diameter", 8.0)?)?;
+            let pitch = positive_dimension(op, "pitch", get_scalar(args, "pitch", 1.25)?)?;
+            let length = positive_dimension(op, "length", get_scalar(args, "length", 5.0)?)?;
+            let right_hand = match get_text(args, "hand", "right")?.to_ascii_lowercase().as_str() {
+                "right" | "rh" => true,
+                "left" | "lh" => false,
+                other => {
+                    return Err(format!(
+                        "{op}: hand must be 'right'/'left' (or 'rh'/'lh'), got '{other}'"
+                    ))
+                }
+            };
+            let spec = aether_contracts::MetricThreadSpec {
+                nominal_diameter_mm: diameter,
+                pitch_mm: pitch,
+                length_mm: length,
+                right_hand,
+            };
+            let h = kernel.metric_thread_solid(&spec, &tag)?;
+            Ok((h, ConstructiveOpKind::MetricThread, tag))
         }
         // ---- Cross-entity booleans (T12.1) -------------------------------
         // `base` (alias `target`) and `tool` may name solids emitted by

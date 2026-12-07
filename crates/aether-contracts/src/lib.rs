@@ -409,6 +409,142 @@ pub enum ConstructiveOpKind {
     /// the reason naming the bodies. This variant is never produced by a geometry kernel — it
     /// labels the synthetic aggregate snapshot the evaluator appends to the product response.
     MultiBodyAggregate,
+    /// An **involute spur gear** body — true involute flank curves, not a faceted flank polygon
+    /// (Contract v3.7, D20 #1). The concrete parameter set is carried by the feature name; the
+    /// volume is an integrated property of the true B-Rep, so the criterion
+    /// `involute_gear_volume_matches_closed_form` can compare it against the closed form of the
+    /// same definition.
+    InvoluteGear,
+    /// A **helical sweep** body — the screw sweep of a closed planar profile (Contract v3.7,
+    /// D20 #2). This is a true three-dimensional helical body (its lateral faces are swept
+    /// B-spline surfaces); it is not a stack of straight prisms and not a faceted helix.
+    HelicalSweep,
+    /// A **metric triangular thread** body — a core cylinder plus a helically swept trapezoidal
+    /// ridge (Contract v3.7, D20 #3). The ridge is a real helical solid; a plain cylinder (a
+    /// "光孔" or unthreaded shank) is *not* an acceptable representation of this op kind.
+    MetricThread,
+}
+
+// ============================================================================
+// Contract v3.7 (D20, additive): involute gears, helical sweeps, metric threads
+// (WP-I8). Every struct below is an input *specification*; a backend validates it and
+// either builds the true B-Rep or returns an explicit `Err`. None of them may be
+// silently replaced by a faceted stand-in (D17 honesty rule).
+// ============================================================================
+
+/// Specification of a standard **involute spur gear** (external, straight teeth).
+///
+/// # Geometry that is normative for the volume criterion
+///
+/// Let `r_p = m*z/2` (pitch radius), `r_b = r_p*cos(alpha)` (base radius),
+/// `r_a = r_p + m*(1 + x)` (tip radius), `r_f = r_p - m*(1.25 - x)` (root radius).
+/// The tooth thickness at the pitch circle is `m*(pi/2 + 2*x*tan(alpha))`; every flank is the
+/// **involute of the base circle** from the base circle out to the tip circle, and the root is a
+/// circular arc at `r_f` joined by a radial line when `r_f < r_b` (the standard simplified
+/// full-depth profile — the root trochoid/fillet of a hobbed gear is *not* modelled; see the
+/// WP-I8 report `not_covered`).
+///
+/// The closed-form cross-section area of that definition is
+/// `z * ( r_a^2*theta_a + I(r_a) - I(r_0) - r_0^2*theta_0 )` where
+/// `I(r) = (r^2 - r_b^2)^(3/2) / (3*r_b)`, `r_0 = max(r_b, r_f)`,
+/// `theta(r) = theta_p + inv(alpha) - inv(acos(r_b/r))`, `theta_p = (pi/2 + 2*x*tan(alpha))/z`,
+/// `inv(t) = tan(t) - t`; a central bore of radius `r_bore` subtracts `pi*r_bore^2`.
+/// The criterion test recomputes that area by an independent high-precision numerical
+/// integration (Green's theorem) before comparing the measured B-Rep volume.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct InvoluteGearSpec {
+    /// Module `m` in mm (the pitch diameter is `m*z`).
+    pub module_mm: f64,
+    /// Number of teeth `z`.
+    pub teeth: u32,
+    /// Pressure angle `alpha` in degrees (ISO standard full-depth is 20.0).
+    pub pressure_angle_deg: f64,
+    /// Face width in mm (the extrusion height of the gear body).
+    pub face_width_mm: f64,
+    /// Central bore radius in mm; `0.0` means "no bore" (a solid gear disk).
+    pub bore_radius_mm: f64,
+    /// Profile shift coefficient `x` (`0.0` = standard, unshifted profile).
+    pub profile_shift: f64,
+    /// Circumferential backlash in mm at the pitch circle (`0.0` = none). The backlash is taken
+    /// out of the tooth thickness symmetrically on both flanks.
+    pub backlash_mm: f64,
+}
+
+impl InvoluteGearSpec {
+    /// A standard, unshifted, backlash-free, bore-free full-depth gear with a 20° pressure angle.
+    pub fn standard(module_mm: f64, teeth: u32, face_width_mm: f64) -> Self {
+        Self {
+            module_mm,
+            teeth,
+            pressure_angle_deg: 20.0,
+            face_width_mm,
+            bore_radius_mm: 0.0,
+            profile_shift: 0.0,
+            backlash_mm: 0.0,
+        }
+    }
+}
+
+/// Specification of a **helical sweep** body: the screw sweep of a closed planar profile.
+///
+/// The profile is the regular `profile_segments`-gon inscribed in a circle of
+/// `profile_radius_mm` centred at `coil_radius_mm` in the axial half-plane; the sweep advances
+/// `pitch_mm` per turn over `turns` turns about the +Z axis. The volume of that definition is
+/// `2*pi*turns*centroid_radius*profile_area` (the screw sweep of a planar area is the Pappus
+/// volume of one turn times the number of turns), which the witness test recomputes in closed
+/// form from the polygon area and its exact radial centroid.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HelicalSweepSpec {
+    /// Radius of the helical centreline (the profile's radial position) in mm.
+    pub coil_radius_mm: f64,
+    /// Radius of the swept circular profile in mm.
+    pub profile_radius_mm: f64,
+    /// Number of straight segments of the swept profile polygon (>= 8; higher = closer to a
+    /// true circular cross-section). The polygon is the geometric definition, not a tessellation
+    /// of a circle.
+    pub profile_segments: u32,
+    /// Axial advance per full turn in mm.
+    pub pitch_mm: f64,
+    /// Number of turns (>= 1; an integer number of turns leaves planar end caps).
+    pub turns: f64,
+    /// `true` for a right-handed helix, `false` for a left-handed one.
+    pub right_hand: bool,
+}
+
+/// Specification of a **metric triangular thread** (external, ISO 68-1 basic profile).
+///
+/// The body is a core cylinder of the minor diameter plus a helically swept trapezoidal ridge.
+/// In the axial half-plane the ridge profile runs radially from `r_1 = d_1/2` to `r_2 = d/2` with
+/// the basic-profile flank angle of 30° from the radial direction (60° included thread angle):
+/// axial width `0.75*pitch` at the minor radius and `0.125*pitch` at the major radius — exactly
+/// `w(r) = pitch/2 + (d_2 - 2*r)/sqrt(3)` with `d_2 = d - 0.649519052838329*pitch` and
+/// `d_1 = d - 1.0825317547305483*pitch` (the rounded ISO coefficients). The volume of that
+/// definition is `pi*r_1^2*length + 2*pi*turns*centroid_radius*profile_area`.
+///
+/// The thread is a true helical body: a plain cylinder is **not** an acceptable stand-in, and a
+/// backend that cannot build the swept ridge must return `Err` (a "光孔" LIE is forbidden).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MetricThreadSpec {
+    /// Nominal major diameter `d` in mm.
+    pub nominal_diameter_mm: f64,
+    /// Thread pitch `p` in mm.
+    pub pitch_mm: f64,
+    /// Threaded length in mm; must be an integer number of pitches so the end caps are planar.
+    pub length_mm: f64,
+    /// `true` for a right-hand thread (the ISO default), `false` for a left-hand thread.
+    pub right_hand: bool,
+}
+
+impl MetricThreadSpec {
+    /// A right-hand metric thread of the given nominal diameter and pitch.
+    pub fn right_hand(nominal_diameter_mm: f64, pitch_mm: f64, length_mm: f64) -> Self {
+        Self {
+            nominal_diameter_mm,
+            pitch_mm,
+            length_mm,
+            right_hand: true,
+        }
+    }
 }
 
 /// Tensor-product NURBS control net handed to a kernel backend (Contract v3.6, D19).
@@ -740,6 +876,42 @@ pub trait GeometryKernelTrait: Send + Sync {
     /// Closed NURBS patch and the solid it encloses (contract v3.6 D19 #2). Default `Err`.
     fn nurbs_surface_solid(&self, _net: &NurbsPatchInput<'_>, _feature_tag: &str) -> Result<u64, String> {
         Err("nurbs_surface_solid: unsupported by this kernel (contract v3.6 D19 #2)".into())
+    }
+
+    // ========================================================================
+    // Contract v3.7 (D20, additive): involute gears, helical sweeps and metric
+    // threads (WP-I8).
+    //
+    // All three build **true curved B-Rep** bodies:
+    //
+    // * `involute_gear_solid`: the flanks are the involute of the base circle, built as real
+    //   curves (a B-spline curve interpolating the exact involute, or an exact representation if
+    //   a backend has one) — never a flank polyline. The body must export to STEP with real
+    //   curve/surface entities (`B_SPLINE_CURVE_WITH_KNOTS`, `CIRCLE`, `LINE`, ...), not only
+    //   `FACETED_BREP`/planar facets.
+    // * `helical_solid`: the screw sweep of a closed planar profile — a true helical body.
+    // * `metric_thread_solid`: a core cylinder plus a helically swept trapezoidal ridge. A plain
+    //   cylinder is NOT a thread and must never be returned in place of one.
+    //
+    // Every method's default implementation is an explicit `Err`, so a backend without the
+    // capability refuses instead of substituting a faceted approximation (contract D17 #3).
+    // ========================================================================
+
+    /// True involute spur gear body (contract v3.9 D22 #1). Default `Err`.
+    fn involute_gear_solid(&self, _spec: &InvoluteGearSpec, _feature_tag: &str) -> Result<u64, String> {
+        Err("involute_gear_solid: unsupported by this kernel (contract v3.9 D22 #1)".into())
+    }
+
+    /// Helical sweep body (screw sweep of a closed planar profile; contract v3.9 D22 #2).
+    /// Default `Err`.
+    fn helical_solid(&self, _spec: &HelicalSweepSpec, _feature_tag: &str) -> Result<u64, String> {
+        Err("helical_solid: unsupported by this kernel (contract v3.9 D22 #2)".into())
+    }
+
+    /// Metric triangular thread body (core cylinder + helically swept ridge; contract v3.9
+    /// D20 #3). Default `Err`.
+    fn metric_thread_solid(&self, _spec: &MetricThreadSpec, _feature_tag: &str) -> Result<u64, String> {
+        Err("metric_thread_solid: unsupported by this kernel (contract v3.9 D22 #3)".into())
     }
 
     fn boolean_op(
