@@ -1,9 +1,10 @@
 # destructive verification: the boolean propagation rule is the documented max; changing it to min models the "tolerance is stored but not propagated / keeps the optimistic operand" cheat
+# TREE=a23b2f306a502d9e877dff004ff0e796fb52cdbf (test(wp-k9): review S2 - OCCT runtime tests for tolerance_report/sew_solid (4) and AutoKernel routing (2), incl. the honest 'a single-face closed body cannot be sewn' boundary)
 # command: cargo test -j 1 -p aether-kernel --test wp_k9_tolerance
 # the only change is the production hunk named above; the tests are untouched
 
    Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-kernel)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.71s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.76s
      Running tests\wp_k9_tolerance.rs (G:/newcad/target/WP-K9\debug\deps\wp_k9_tolerance-1b36e4cccd8180c4.exe)
 
 running 7 tests
@@ -19,7 +20,7 @@ failures:
 
 ---- tolerance_propagates_through_boolean stdout ----
 
-thread 'tolerance_propagates_through_boolean' (173456) panicked at crates\aether-kernel\tests\wp_k9_tolerance.rs:57:5:
+thread 'tolerance_propagates_through_boolean' (139564) panicked at crates\aether-kernel\tests\wp_k9_tolerance.rs:57:5:
 propagated tolerance must be max(1e-9, 5e-5) + 1e-9 = 5.000100000000e-5, got 2.000000000000e-9
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 
@@ -27,6 +28,6 @@ note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 failures:
     tolerance_propagates_through_boolean
 
-test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
 error: test failed, to rerun pass `-p aether-kernel --test wp_k9_tolerance`

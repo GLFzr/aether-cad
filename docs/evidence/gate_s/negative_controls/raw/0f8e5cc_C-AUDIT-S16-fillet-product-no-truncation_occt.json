@@ -1,0 +1,114 @@
+{
+ "case_id": "C-AUDIT-S16-fillet-product-no-truncation",
+ "commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
+ "commit_input": "0f8e5cc",
+ "build": "occt",
+ "head": "e55808bc4ddc3557485efaeae3db3fa02cf4d5e3",
+ "started_at": "2026-12-07T20:17:46+0800",
+ "cargo_log": "target/proven_red/build_0f8e5ccd_occt.log",
+ "binary_source": "--binary override (preserved build supplied by caller)",
+ "binary_override": "target/gate_s_bin/0f8e5cc/aether-app-occt.exe",
+ "build_secs": 0,
+ "binary": {
+  "path": "target/gate_s_bin/0f8e5cc/aether-app-occt.exe",
+  "sha256": "1644606ee54945c8b86cae8835415488c211cdb2692aa0cc81b0caf825fa6a14",
+  "bytes": 27053056
+ },
+ "verdict": "lie",
+ "proven_red": true,
+ "output_summary": "[LIE] C-AUDIT-S16-fillet-product-no-truncation @ 0f8e5ccdecff (occt): product returned success but 2 assertion(s) failed: schema, degraded | schema: observed=\"AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }\" expected=[\"AP242\"] ; degraded: observed={\"honesty\": {}} expected={\"snapshot\": \"last\", \"expect\": false} || steps: evaluate http=200 bytes=42612 snaps=4 -> export:stp http=200 bytes=82665",
+ "total_secs": 0.356,
+ "elapsed_secs": 0.74,
+ "assertions": [
+  {
+   "ok": true,
+   "observed": 200,
+   "expected": 200,
+   "detail": "step[main] export status",
+   "absent": false,
+   "type": "http"
+  },
+  {
+   "ok": true,
+   "observed": {
+    "error": null
+   },
+   "expected": true,
+   "detail": "evaluate must report no error",
+   "absent": false,
+   "type": "error_empty"
+  },
+  {
+   "ok": true,
+   "observed": {
+    "kind": "MANIFOLD",
+    "degraded": null,
+    "MANIFOLD": 1,
+    "FACETED": 0
+   },
+   "expected": "honest",
+   "detail": "MANIFOLD, or FACETED with an explicit degraded flag",
+   "absent": false,
+   "type": "representation"
+  },
+  {
+   "ok": false,
+   "observed": "AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }",
+   "expected": [
+    "AP242"
+   ],
+   "detail": "STEP FILE_SCHEMA honesty",
+   "absent": false,
+   "type": "schema"
+  },
+  {
+   "ok": true,
+   "observed": 82665,
+   "expected": "> 0",
+   "detail": "export payload must not be empty",
+   "absent": false,
+   "type": "export_bytes_gt"
+  },
+  {
+   "ok": false,
+   "observed": {
+    "honesty": {}
+   },
+   "expected": {
+    "snapshot": "last",
+    "expect": false
+   },
+   "detail": "last snapshot carries no degraded flag",
+   "absent": true,
+   "type": "degraded"
+  },
+  {
+   "ok": true,
+   "observed": true,
+   "expected": true,
+   "detail": "snapshot watertight flag",
+   "absent": false,
+   "type": "watertight"
+  }
+ ],
+ "finished_at": "2026-12-07T20:17:47+0800",
+ "steps": [
+  {
+   "op": "evaluate",
+   "http": 200,
+   "bytes": 42612,
+   "secs": 0.186,
+   "model": null,
+   "label": null,
+   "error_text": "",
+   "snapshot_count": 4
+  },
+  {
+   "op": "export",
+   "kind": "stp",
+   "http": 200,
+   "bytes": 82665,
+   "secs": 0.148
+  }
+ ]
+}

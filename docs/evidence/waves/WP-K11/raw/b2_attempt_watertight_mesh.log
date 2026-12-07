@@ -1,0 +1,5 @@
+shape          snap_tri       snap_vol  stl_tri    stl_vol        rel_err   boundary snap_watertight
+loft_s07b          1196     118360.438     1196 118360.437      8.285e-09          0 True
+box                  12     400000.000       12 400000.000      0.000e+00          0 True
+cylinder            216     169277.246      216 169277.247      2.277e-09          0 True
+box_with_hole       176     384356.551      176 384356.551      8.788e-10          0 True

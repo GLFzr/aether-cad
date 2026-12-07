@@ -168,6 +168,13 @@ def main(argv=None):
     parser.add_argument("--commit", required=True, help="commit sha to run the case at")
     parser.add_argument("--case", required=True, dest="case_id", help="Gate-S case id")
     parser.add_argument("--build", default=None, help="default|occt (default: the case's own build)")
+    parser.add_argument("--binary", action="append", default=None, metavar="BUILD=PATH",
+                        help="reuse an already-built product binary for one build label instead "
+                             "of compiling the commit, e.g. "
+                             "--binary default=target/gate_s_bin/0f8e5cc/aether-app-default.exe "
+                             "(WP-X1 negative controls: the preserved pre-fix build). The "
+                             "collector records binary_source='--binary override' and does NOT "
+                             "claim to have verified that binary's source commit.")
     parser.add_argument("--out", default=None, help="JSON output path")
     parser.add_argument("--port", type=int, default=None)
     parser.add_argument("--timeout-scale", type=float, default=1.0)
@@ -188,8 +195,23 @@ def main(argv=None):
             "build": build, "head": head, "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
             "cargo_log": os.path.relpath(log_path, REPO).replace("\\", "/")}
     worktree = None
+    binary_overrides = {}
+    for item in args.binary or []:
+        label, _, path = item.partition("=")
+        if not _ or not label or not path:
+            print("bad --binary %r (expected BUILD=PATH)" % (item,), file=sys.stderr)
+            return 2
+        binary_overrides[label] = path
     try:
-        if commit == head and product_sources_clean() and os.path.isfile(current_binary(build)):
+        if build in binary_overrides:
+            binary = binary_overrides[build]
+            if not os.path.isfile(binary):
+                raise RuntimeError("--binary override for build %r is not a file: %s"
+                                   % (build, binary))
+            info["binary_source"] = "--binary override (preserved build supplied by caller)"
+            info["binary_override"] = os.path.relpath(binary, REPO).replace("\\", "/")
+            info["build_secs"] = 0
+        elif commit == head and product_sources_clean() and os.path.isfile(current_binary(build)):
             binary = current_binary(build)
             info["binary_source"] = "current target (commit == HEAD, product sources clean)"
             info["build_secs"] = 0

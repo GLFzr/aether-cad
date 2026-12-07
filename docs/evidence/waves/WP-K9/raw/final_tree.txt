@@ -1,1 +1,2 @@
-TREE=982f2c0679f12f26113c28df3b8eb0f0cd26498d 982f2c0 style(wp-k9): rustfmt after the final import cleanup (whitespace only)
+TREE=286fcfa70ff11f66b6e7efb7c4c11180e372a70c (docs(wp-k9): review round 1 S1/S2/S8 disposition in REPORT+proven_red (34 tests, mutation logs stamped with TREE, OCCT single-face sewing boundary))
+DATE=2026-12-07T20:53:54+08:00

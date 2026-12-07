@@ -1,0 +1,27 @@
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-I8\crates\aether-contracts)
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), MSVC toolset 14.44.35207, Windows SDK 10.0.26100.0
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-I8\crates\aether-kernel-occt)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-I8\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I8\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.82s
+     Running tests\wp_i8_gear.rs (G:/newcad/target/WP-I8\debug\deps\wp_i8_gear-5c1be0ce8ebfaadd.exe)
+
+running 5 tests
+test faceted_flank_polygon_fails_the_criterion ... faceted 4-sample profile: volume=12236.462198 truth=12261.056996 rel=2.006e-3
+mechanical_features::involute_gear_brep: volume=12236.462198 truth=12261.056996 rel=2.006e-3
+ok
+test helical_solid_volume_matches_screw_closed_form ... helix R=20 r=3 pitch=10 turns=3: volume=10651.561437229 expected=10651.564297733 rel=2.686e-7
+ok
+test involute_gear_rejects_invalid_parameters ... shifted gear (not gated): volume=9669.896029583 definition=9669.904645020 rel=8.910e-7
+ok
+test involute_gear_volume_matches_closed_form ... gear m=2 z=20 x=0 b=10: volume=12261.046199087868 expected=12261.056996095409 rel=8.806e-7
+gear STEP: 3969541 bytes, B_SPLINE_CURVE_WITH_KNOTS=1259, CIRCLE=160, LINE=1701, faceted=false
+gear m=2 z=24 x=0 b=8: volume=13298.436538177368 expected=13298.447668205114 rel=8.369e-7
+ok
+test metric_thread_is_real_helix_not_a_plain_cylinder ... thread M8x1.25 L=5: volume=208.548362716 naive_iso=206.798286212 rel=8.463e-3 plain_cylinder=251.327412
+thread removes 17.021% of the plain cylinder volume
+thread z extent: [-0.452751, 5.439730] (requested [0, 5])
+ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 89.19s
+

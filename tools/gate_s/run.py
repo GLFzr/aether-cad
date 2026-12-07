@@ -70,7 +70,26 @@ def occt_version(repo):
 
 def build_family(build):
     """Canonical build family: legacy `occt` is the same binary as product `default`."""
-    return "default" if build == "occt" else build
+    return model.build_family(build)
+
+
+def case_corpus_sha(cases_dir):
+    """SHA-256 over the frozen corpus bytes (sorted file names + contents).
+
+    Recorded in the report so a later reader can prove which corpus produced the
+    numbers without trusting a mutable working tree (WP-X1 / D-045).
+    """
+    import hashlib
+    digest = hashlib.sha256()
+    for name in sorted(os.listdir(cases_dir)):
+        if not name.endswith(".json"):
+            continue
+        digest.update(name.encode("utf-8"))
+        digest.update(b"\0")
+        with open(os.path.join(cases_dir, name), "rb") as fh:
+            digest.update(fh.read())
+        digest.update(b"\0")
+    return digest.hexdigest()
 
 
 def select_cases(cases, mode, builds, ids):
@@ -80,9 +99,10 @@ def select_cases(cases, mode, builds, ids):
     for case in cases:
         if mode == "fast" and case.get("mode") != "fast":
             continue
-        case_builds = (["analytic", "default"] if case.get("build") == "both"
-                       else [case.get("build")])
-        case_builds = [b for b in case_builds if build_family(b) in wanted]
+        # v3 frozen mapping (`build`) plus the WP-X1 additive `also_builds`
+        # expansion (D-039/D-045); identical to the v3 behaviour when the field
+        # is absent.
+        case_builds = [b for b in model.case_builds(case) if build_family(b) in wanted]
         if not case_builds:
             continue
         if needles and not any(n in case["id"] for n in needles):
@@ -106,7 +126,8 @@ def run(args):
     # when the product tree was clean at start; record both facts.
     head_at_run = git_head(REPO)
     product_sources_dirty_at_start = git_dirty_paths(REPO, ["crates", "apps"])
-    all_cases = model.load_cases(CASES_DIR)
+    cases_dir = args.cases_dir or CASES_DIR
+    all_cases = model.load_cases(cases_dir)
     if args.list:
         for case in all_cases:
             print("%-46s corpus=%s class=%s build=%-7s mode=%-4s kinds=%s regs=%s"
@@ -329,10 +350,37 @@ def run(args):
     fixed_ratio_strict = ((counts.get("pass", 0) - len(pass_required_rejection)) / total
                           if total else None)
     s_class_lie = len(lie_s)
-    hard_gate_ok = s_class_lie == 0
+    # D-034 (final measurement rule): the hard gate `S-class lie == 0` is measured
+    # on the SHIPPED PRODUCT DEFAULT build; the analytic parser is a library-mode,
+    # non-default path whose residual S-lies must be disclosed case by case, never
+    # claimed to be zero.  `s_lie_by_build` keeps the raw per-label split, and
+    # `s_lie_by_build_family` merges the legacy `occt` label into `default`.
+    s_lie_by_build = {}
+    s_lie_by_build_family = {}
+    for record in lie_s:
+        s_lie_by_build[record["build"]] = s_lie_by_build.get(record["build"], 0) + 1
+        family = build_family(record["build"])
+        s_lie_by_build_family[family] = s_lie_by_build_family.get(family, 0) + 1
+    product_default_measured = any(build_family(r["build"]) == "default" for r in results)
+    if product_default_measured:
+        hard_gate_ok = s_lie_by_build_family.get("default", 0) == 0
+        hard_gate_basis = "product-default (shipped build; D-034)"
+    else:
+        # single-build / analytic-only runs still fail on their own S-lies; a run
+        # that never measured the product default cannot certify the D-034 gate.
+        hard_gate_ok = s_class_lie == 0
+        hard_gate_basis = ("all measured builds (product default NOT measured in this run)"
+                           if s_class_lie else
+                           "vacuous: no build measured; the product-default gate is "
+                           "unverified, run --builds analytic,default")
+    try:
+        register_coverage = coverage_mod.register_coverage_from_results(results)
+    except Exception as exc:  # noqa: BLE001 - coverage must never lose the report
+        register_coverage = {"error": repr(exc)}
+    corpus_sha = case_corpus_sha(cases_dir)
     report = {
         "tool": "gate_s",
-        "schema_version": 3,
+        "schema_version": 4,
         "mode": args.mode,
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "repo_head": git_head(REPO),
@@ -342,6 +390,8 @@ def run(args):
                                        else "git HEAD captured at run start"),
         "repo_dirty": git_dirty(REPO),
         "product_sources_dirty_at_start": product_sources_dirty_at_start,
+        "case_corpus_sha": corpus_sha,
+        "cases_corpus_dir": os.path.relpath(cases_dir, REPO).replace("\\", "/"),
         "occt_version": occt_version(REPO),
         "python": sys.version.split()[0],
         "binaries": binary_info,
@@ -353,12 +403,30 @@ def run(args):
         "counts_by_class": by_class,
         "counts_by_build": by_build,
         "build_semantics": driver.BUILD_SEMANTICS,
+        "build_expansion": {
+            "primary_field": "build",
+            "additive_field": "also_builds",
+            "note": "case_builds = expand(build) + expand(also_builds) with build-family "
+                    "de-duplication (occt == default binary); D-039/D-045",
+            "cases_with_also_builds": sorted(c["id"] for c in all_cases if c.get("also_builds")),
+        },
         "lie_count": counts.get("lie", 0),
         "lie_count_s": s_class_lie,
+        "s_lie_count_by_build": s_lie_by_build,
+        "s_lie_count_by_build_family": s_lie_by_build_family,
+        "s_lie_count_product_default": (s_lie_by_build_family.get("default", 0)
+                                        if product_default_measured else None),
+        "s_lie_count_analytic": s_lie_by_build_family.get("analytic", 0),
         "hard_gate": {
-            "rule": "GATE_S_SPEC §3: lie == 0 on S-class cases; any S-class LIE fails "
-                    "the wave regardless of ratios",
+            "rule": "GATE_S_SPEC §3 + D-034: lie == 0 on S-class cases measured on the "
+                    "SHIPPED PRODUCT DEFAULT build; the analytic library-mode residual is "
+                    "disclosed in s_lie_count_analytic / lie_details and never claimed zero",
+            "basis": hard_gate_basis,
+            "product_default_measured": product_default_measured,
             "s_class_lie": s_class_lie,
+            "s_class_lie_product_default": (s_lie_by_build_family.get("default", 0)
+                                            if product_default_measured else None),
+            "s_class_lie_analytic": s_lie_by_build_family.get("analytic", 0),
             "passed": hard_gate_ok,
         },
         "fixed_ratio": round(counts.get("pass", 0) / total, 6) if total else None,
@@ -381,6 +449,7 @@ def run(args):
             "only and is NOT a settlement number.",
         "resolved_ratio_v1_formula": (round((counts.get("pass", 0) + counts.get("refused", 0))
                                             / total, 6) if total else None),
+        "register_coverage": register_coverage,
         "refused_m_class": [
             {"id": r["id"], "build": r["build"], "class": r["class"],
              "verdict": r["verdict"], "reason": r["reason"]}
@@ -415,7 +484,7 @@ def run(args):
         print("wrote %s" % os.path.relpath(path, REPO).replace("\\", "/"))
     if not args.no_coverage:
         try:
-            cov = coverage_mod.build_coverage(REPO, CASES_DIR)
+            cov = coverage_mod.build_coverage(REPO, cases_dir)
             cov_path = os.path.join(EVIDENCE_DIR, "coverage.json")
             os.makedirs(EVIDENCE_DIR, exist_ok=True)
             with open(cov_path, "w", encoding="utf-8") as fh:
@@ -441,14 +510,27 @@ def run(args):
                       % (b, v["total"], v.get("pass", 0), v.get("refused", 0),
                          v.get("lie", 0), v.get("unknown", 0))
                       for b, v in sorted(by_build.items())))
+    cov = register_coverage if isinstance(register_coverage, dict) else {}
+    for build, blk in sorted((cov.get("per_build") or {}).items()):
+        print("register coverage [%s]: %d/%d open registers covered by executed cases"
+              % (build, blk.get("covered_open", 0), cov.get("open_register_total", 0)))
+    print("S-class LIE: product-default=%s analytic=%s (D-034: hard gate is product-default)"
+          % (report["s_lie_count_product_default"], report["s_lie_count_analytic"]))
     if unused_types:
         print("declared-but-unused assertion types: %s" % ", ".join(unused_types))
-    # Machine-enforced hard gate (GATE_S_SPEC §3, REVIEW §④-7): any S-class LIE
-    # fails the run regardless of ratios.  The report is still written; the exit
-    # code is the gate.
+    # Machine-enforced hard gate (GATE_S_SPEC §3, REVIEW §④-7, D-034): the gate is
+    # the shipped product default build's S-class LIE count.  The analytic
+    # library-mode residual is printed above and listed in lie_details; it is
+    # disclosed, never silently tolerated.
     if not hard_gate_ok:
-        print("HARD GATE FAILED: %d S-class LIE case(s) — see lie_details in the report"
-              % s_class_lie, file=sys.stderr)
+        if product_default_measured:
+            print("HARD GATE FAILED: %d S-class LIE case(s) on the product-default build "
+                  "— see lie_details in the report" % s_lie_by_build_family.get("default", 0),
+                  file=sys.stderr)
+        else:
+            print("HARD GATE FAILED: %d S-class LIE case(s); the product-default build was "
+                  "not measured in this run (pass --builds analytic,default)"
+                  % s_class_lie, file=sys.stderr)
         return 1
     return 0
 
@@ -477,6 +559,9 @@ def main(argv=None):
                         help="commit the binaries were built from; recorded as "
                              "`tested_source_commit` so a moving HEAD cannot be confused "
                              "with the measured source")
+    parser.add_argument("--cases-dir", default=None,
+                        help="corpus directory (default: tools/gate_s/cases); a pilot "
+                             "corpus can be scored without touching the frozen one")
     parser.add_argument("--no-coverage", action="store_true")
     parser.add_argument("--list", action="store_true", help="list cases and exit")
     args = parser.parse_args(argv)

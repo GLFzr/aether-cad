@@ -1,0 +1,5 @@
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), MSVC toolset 14.44.35207, Windows SDK 10.0.26100.0
+    Checking aether-math v0.1.0 (G:\newcad\.worktrees\WP-I8\crates\aether-math)
+    Checking aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I8\crates\aether-kernel)
+    Checking aether-lang v0.1.0 (G:\newcad\.worktrees\WP-I8\crates\aether-lang)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 16.39s

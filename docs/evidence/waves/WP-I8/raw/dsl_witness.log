@@ -1,0 +1,16 @@
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), MSVC toolset 14.44.35207, Windows SDK 10.0.26100.0
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-I8\crates\aether-lang)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.67s
+     Running tests\wp_i8_gear_dsl.rs (G:/newcad/target/WP-I8\debug\deps\wp_i8_gear_dsl-7d75ece1e2a4e2a8.exe)
+
+running 4 tests
+test dsl_exposes_helical_sweep ... DSL helix volume=10651.561437229 expected=10651.564297733
+ok
+test dsl_exposes_involute_gear ... DSL gear volume=12261.046199088 expected=12261.056996095
+ok
+test dsl_exposes_metric_thread ... DSL thread volume=208.548362716 plain cylinder=251.327412287
+ok
+test dsl_rejects_bad_gear_specifications ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 683.48s
+

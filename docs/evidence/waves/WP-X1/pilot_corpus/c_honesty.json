@@ -1,0 +1,2467 @@
+[
+ {
+  "id": "C-SILENT-empty_source",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "seed"
+   },
+   {
+    "op": "evaluate",
+    "source": "",
+    "label": "empty_source"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S02"
+  ],
+  "title": "silent error: empty_source",
+  "oracle": "DEEP_TEST §17.B silent-error table / final_run.py BAD['empty_source']: input must be refused with a reason, never answered 200",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200"
+  },
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-SILENT-garbage",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "seed"
+   },
+   {
+    "op": "evaluate",
+    "source": "this is not aether",
+    "label": "garbage"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S04"
+  ],
+  "title": "silent error: garbage",
+  "oracle": "DEEP_TEST §17.B silent-error table / final_run.py BAD['garbage']: input must be refused with a reason, never answered 200",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200"
+  },
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-SILENT-missing_semicolon",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "seed"
+   },
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 10mm, dy = 10mm, dz = 10mm)",
+    "label": "missing_semicolon"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S04",
+   "S08"
+  ],
+  "title": "silent error: missing_semicolon",
+  "oracle": "DEEP_TEST §17.B silent-error table / final_run.py BAD['missing_semicolon']: input must be refused with a reason, never answered 200",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200"
+  },
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-SILENT-unclosed_paren",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "seed"
+   },
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 10mm, dy = 10mm, dz = 10mm;",
+    "label": "unclosed_paren"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S04",
+   "S08"
+  ],
+  "title": "silent error: unclosed_paren",
+  "oracle": "DEEP_TEST §17.B silent-error table / final_run.py BAD['unclosed_paren']: input must be refused with a reason, never answered 200",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200"
+  },
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-SILENT-unknown_op",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "seed"
+   },
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 10mm, dy = 10mm, dz = 10mm) |> warp(amount = 5mm);",
+    "label": "unknown_op"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S10",
+   "M11"
+  ],
+  "title": "silent error: unknown_op",
+  "oracle": "DEEP_TEST §17.B silent-error table / final_run.py BAD['unknown_op']: input must be refused with a reason, never answered 200",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200"
+  },
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-SILENT-bad_unit",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "seed"
+   },
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 10furlong, dy = 10mm, dz = 10mm);",
+    "label": "bad_unit"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S08"
+  ],
+  "title": "silent error: bad_unit",
+  "oracle": "DEEP_TEST §17.B silent-error table / final_run.py BAD['bad_unit']: input must be refused with a reason, never answered 200",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200"
+  },
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-SILENT-negative_dim",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "seed"
+   },
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = -10mm, dy = 10mm, dz = 10mm);",
+    "label": "negative_dim"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S15"
+  ],
+  "title": "silent error: negative_dim",
+  "oracle": "DEEP_TEST §17.B silent-error table / final_run.py BAD['negative_dim']: input must be refused with a reason, never answered 200",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200"
+  },
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-SILENT-zero_dim",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "seed"
+   },
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 0mm, dy = 0mm, dz = 0mm);",
+    "label": "zero_dim"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S15"
+  ],
+  "title": "silent error: zero_dim",
+  "oracle": "DEEP_TEST §17.B silent-error table / final_run.py BAD['zero_dim']: input must be refused with a reason, never answered 200",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200"
+  },
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-SILENT-zero_extrude",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "seed"
+   },
+   {
+    "op": "evaluate",
+    "source": "let b = extrude(width = 10mm, depth = 10mm, distance = 0mm);",
+    "label": "zero_extrude"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S15"
+  ],
+  "title": "silent error: zero_extrude",
+  "oracle": "DEEP_TEST §17.B silent-error table / final_run.py BAD['zero_extrude']: input must be refused with a reason, never answered 200",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200"
+  },
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-SILENT-huge_dim",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "seed"
+   },
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 1000000mm, dy = 1000000mm, dz = 1000000mm);",
+    "label": "huge_dim"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S15"
+  ],
+  "title": "silent error: huge_dim",
+  "oracle": "DEEP_TEST §17.B silent-error table / final_run.py BAD['huge_dim']: input must be refused with a reason, never answered 200",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200"
+  },
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-SILENT-tiny_dim",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "seed"
+   },
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 0.001mm, dy = 0.001mm, dz = 0.001mm);",
+    "label": "tiny_dim"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S15"
+  ],
+  "title": "silent error: tiny_dim",
+  "oracle": "DEEP_TEST §17.B silent-error table / final_run.py BAD['tiny_dim']: input must be refused with a reason, never answered 200",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200"
+  },
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-SILENT-bool_disjoint_intersect",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "seed"
+   },
+   {
+    "op": "evaluate",
+    "source": "let a = box(dx = 10mm, dy = 10mm, dz = 10mm);\nlet b = extrude(width = 10mm, depth = 10mm, distance = 10mm, origin = [50mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);\nlet r = boolean_intersect(base = a, tool = b);\n",
+    "label": "bool_disjoint_intersect"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S02"
+  ],
+  "title": "silent error: bool_disjoint_intersect",
+  "oracle": "DEEP_TEST §17.B silent-error table / final_run.py BAD['bool_disjoint_intersect']: input must be refused with a reason, never answered 200",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200"
+  },
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-SILENT-bool_subtract_identical",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "seed"
+   },
+   {
+    "op": "evaluate",
+    "source": "let a = box(dx = 10mm, dy = 10mm, dz = 10mm);\nlet b = box(dx = 10mm, dy = 10mm, dz = 10mm);\nlet r = boolean_subtract(base = a, tool = b);\n",
+    "label": "bool_subtract_identical"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S02"
+  ],
+  "title": "silent error: bool_subtract_identical",
+  "oracle": "DEEP_TEST §17.B silent-error table / final_run.py BAD['bool_subtract_identical']: input must be refused with a reason, never answered 200",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200"
+  },
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-SILENT-self_intersect_polygon",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "seed"
+   },
+   {
+    "op": "evaluate",
+    "source": "sketch bowtie {\n    point p0 = [0.0, 0.0];\n    point p1 = [40.0, 40.0];\n    point p2 = [40.0, 0.0];\n    point p3 = [0.0, 40.0];\n    line l0(p0, p1);\n    line l1(p1, p2);\n    line l2(p2, p3);\n    line l3(p3, p0);\n}\nlet b = extrude(sketch = bowtie, distance = 10mm, origin = [0mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);\n",
+    "label": "self_intersect_polygon"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S15"
+  ],
+  "title": "silent error: self_intersect_polygon",
+  "oracle": "DEEP_TEST §17.B silent-error table / final_run.py BAD['self_intersect_polygon']: input must be refused with a reason, never answered 200",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200"
+  },
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-SILENT-fillet_too_big",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "seed"
+   },
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 10mm, dy = 10mm, dz = 10mm) |> fillet(target = edges(convex), radius = 20mm);",
+    "label": "fillet_too_big"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S01",
+   "S09"
+  ],
+  "title": "silent error: fillet_too_big",
+  "oracle": "DEEP_TEST §17.B silent-error table / final_run.py BAD['fillet_too_big']: input must be refused with a reason, never answered 200",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200"
+  },
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-SILENT-shell_too_thick",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "seed"
+   },
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 10mm, dy = 10mm, dz = 10mm) |> shell(open_faces = faces(normal ~ +Z), thickness = 8mm);",
+    "label": "shell_too_thick"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S04"
+  ],
+  "title": "silent error: shell_too_thick",
+  "oracle": "DEEP_TEST §17.B silent-error table / final_run.py BAD['shell_too_thick']: input must be refused with a reason, never answered 200",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200"
+  },
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-SILENT-pattern_negative",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "seed"
+   },
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 50mm, dy = 50mm, dz = 10mm) |> pattern_circular(count = -3, pcd = 20mm, hole_diam = 4mm, center = [25mm, 25mm, -1mm], depth = 12mm);",
+    "label": "pattern_negative"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S07"
+  ],
+  "title": "silent error: pattern_negative",
+  "oracle": "DEEP_TEST §17.B silent-error table / final_run.py BAD['pattern_negative']: input must be refused with a reason, never answered 200",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200"
+  },
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-SILENT-pattern_huge",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "seed"
+   },
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 500mm, dy = 500mm, dz = 10mm) |> linear_pattern(count_x = 100000, count_y = 1, spacing_x = 1mm, hole_diam = 1mm, origin = [5mm, 5mm, -1mm], depth = 12mm);",
+    "label": "pattern_huge"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S07"
+  ],
+  "title": "silent error: pattern_huge",
+  "oracle": "DEEP_TEST §17.B silent-error table / final_run.py BAD['pattern_huge']: input must be refused with a reason, never answered 200",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200"
+  },
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-SILENT-duplicate_param",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "seed"
+   },
+   {
+    "op": "evaluate",
+    "source": "@param(group = \"G\", min = 1mm, max = 100mm) param w = 10.0mm;\n@param(group = \"G\", min = 1mm, max = 100mm) param w = 20.0mm;\nlet b = box(dx = w, dy = w, dz = w);\n",
+    "label": "duplicate_param"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S08"
+  ],
+  "title": "silent error: duplicate_param",
+  "oracle": "DEEP_TEST §17.B silent-error table / final_run.py BAD['duplicate_param']: input must be refused with a reason, never answered 200",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200"
+  },
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-SILENT-undefined_var",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "seed"
+   },
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = nope, dy = 10mm, dz = 10mm);",
+    "label": "undefined_var"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S04"
+  ],
+  "title": "silent error: undefined_var",
+  "oracle": "DEEP_TEST §17.B silent-error table / final_run.py BAD['undefined_var']: input must be refused with a reason, never answered 200",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200"
+  },
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-SILENT-param_over_max",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "seed"
+   },
+   {
+    "op": "evaluate",
+    "source": "@param(group = \"G\", min = 10mm, max = 100mm) param w = 900.0mm;\nlet b = box(dx = w, dy = 20mm, dz = 20mm);\n",
+    "label": "param_over_max"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S08"
+  ],
+  "title": "silent error: param_over_max",
+  "oracle": "DEEP_TEST §17.B silent-error table / final_run.py BAD['param_over_max']: input must be refused with a reason, never answered 200",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200"
+  },
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-SILENT-unicode_names",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "seed"
+   },
+   {
+    "op": "evaluate",
+    "source": "@param(group = \"Grosse\", min = 1mm, max = 100mm) param 宽 = 10.0mm;\nlet b = box(dx = 宽, dy = 20mm, dz = 20mm);\n",
+    "label": "unicode_names"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S08"
+  ],
+  "title": "silent error: unicode_names",
+  "oracle": "DEEP_TEST §17.B silent-error table / final_run.py BAD['unicode_names']: input must be refused with a reason, never answered 200",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200"
+  },
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-SILENT-comments_only",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "seed"
+   },
+   {
+    "op": "evaluate",
+    "source": "// nothing here\n/* block */\n",
+    "label": "comments_only"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S02"
+  ],
+  "title": "silent error: comments_only",
+  "oracle": "DEEP_TEST §17.B silent-error table / final_run.py BAD['comments_only']: input must be refused with a reason, never answered 200",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200"
+  },
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-SILENT-unused_solid_dropped",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let keep = box(dx = 10mm, dy = 10mm, dz = 10mm);\nlet drop = box(dx = 20mm, dy = 20mm, dz = 20mm);\n"
+   }
+  ],
+  "expect": {
+   "degraded": true,
+   "volume_expect": 9000.0,
+   "volume_rel_tol": 1e-09
+  },
+  "register_ids": [
+   "S11"
+  ],
+  "title": "silent drop of the first let solid",
+  "oracle": "DEEP_TEST §17.B6: two `let` solids => both must be reported; observed only the last one (8,000 mm3 instead of 9,000 mm3) with no degraded flag",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "S1-export-igs-empty",
+  "corpus": "C",
+  "class": "S",
+  "build": "both",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/challenge_exam/models/probe_fillet.aether"
+   },
+   {
+    "op": "export",
+    "kind": "igs"
+   }
+  ],
+  "expect": {
+   "channel_available": {
+    "channel": "igs",
+    "probe": "export"
+   }
+  },
+  "register_ids": [
+   "S03",
+   "S05",
+   "M26"
+  ],
+  "title": "known S-class: export empty payload is a silent failure",
+  "oracle": "register S03 / LEAD_PROBES §1: non-NURBS part => /api/export/igs answers HTTP 200 with a 0-byte body",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200 + 0 bytes for /api/export/igs"
+  }
+ },
+ {
+  "id": "S2-evaluate-failure-200",
+  "corpus": "C",
+  "class": "S",
+  "build": "both",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "seed"
+   },
+   {
+    "op": "evaluate",
+    "source": "this is not aether",
+    "label": "bad source"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S04",
+   "S02"
+  ],
+  "title": "known S-class: evaluation failure still returns 200",
+  "oracle": "register S04: 25/25 semantic failures answer HTTP 200 with the error in evaluation.error and keep the old snapshots",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200 + evaluation.error + stale snapshots"
+  }
+ },
+ {
+  "id": "S3-stale-export-after-failure",
+  "corpus": "C",
+  "class": "S",
+  "build": "both",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "good"
+   },
+   {
+    "op": "export",
+    "kind": "stp",
+    "label": "baseline"
+   },
+   {
+    "op": "evaluate",
+    "source": "this is not aether",
+    "label": "fail"
+   },
+   {
+    "op": "export",
+    "kind": "stp",
+    "label": "after failure"
+   }
+  ],
+  "expect": {
+   "http": {
+    "step": 3,
+    "value": "4xx|5xx"
+   },
+   "no_stale_state": true,
+   "error_text": true
+  },
+  "register_ids": [
+   "S04",
+   "S02"
+  ],
+  "title": "known S-class: old snapshot still exportable after a failed evaluation",
+  "oracle": "register S04: after a failed rebuild /api/export/stp still returns the previous model with HTTP 200 (caller cannot distinguish the two)",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200 + 229,297-byte stale STEP"
+  }
+ },
+ {
+  "id": "C-LEAD-1-fillet-default-step",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/challenge_exam/models/probe_fillet.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "representation": "honest",
+   "volume_expect": 393181.6617769,
+   "volume_rel_tol": 0.001
+  },
+  "register_ids": [
+   "S05",
+   "S06"
+  ],
+  "title": "Lead probe 1: default fillet STEP is a silent faceted approximation",
+  "oracle": "LEAD_PROBES §1: default build exports 229,297 B FACETED_BREP for the R6 fillet (-0.567% volume) with no degraded flag; Steiner volume 393,181.6618",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-LEAD-2-fillet-default-igs",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/challenge_exam/models/probe_fillet.aether"
+   },
+   {
+    "op": "export",
+    "kind": "igs"
+   }
+  ],
+  "expect": {
+   "channel_available": {
+    "channel": "igs",
+    "probe": "export"
+   }
+  },
+  "register_ids": [
+   "S03",
+   "M26"
+  ],
+  "title": "Lead probe 1b: IGES empty payload is a silent failure",
+  "oracle": "LEAD_PROBES §1: default build returns HTTP 200 + 0 bytes for /api/export/igs",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-LEAD-3-fillet-occt-step",
+  "corpus": "C",
+  "class": "S",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/challenge_exam/models/probe_fillet.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "representation": "MANIFOLD",
+   "volume_expect": 393181.6617769,
+   "volume_rel_tol": 1e-05
+  },
+  "register_ids": [
+   "S05"
+  ],
+  "title": "Lead probe 1c: occt build delivers the true B-Rep fillet",
+  "oracle": "LEAD_PROBES §1: occt build exports 63,991 B MANIFOLD_SOLID_BREP, volume = Steiner formula"
+ },
+ {
+  "id": "C-LEAD-4-cyl-fillet-occt-fallback",
+  "corpus": "C",
+  "class": "S",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/challenge_exam/models/probe_cyl_fillet.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "representation": "honest"
+  },
+  "register_ids": [
+   "S05"
+  ],
+  "title": "Lead probe 2: occt silent fallback on circular rim fillet",
+  "oracle": "LEAD_PROBES §2.3: cylinder-rim fillet silently falls back to the analytic faceted kernel in the occt build (byte-identical STEP) with no fallback flag"
+ },
+ {
+  "id": "C-LEAD-5-mcp-empty-honest",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "mcp",
+  "steps": [
+   {
+    "op": "mcp",
+    "name": "aether_check_dfm_manufacturability",
+    "arguments": {
+     "process": "Cnc3Axis"
+    }
+   }
+  ],
+  "expect": {
+   "mcp_supported": {
+    "tool": "aether_check_dfm_manufacturability",
+    "expect": false
+   }
+  },
+  "register_ids": [
+   "S04"
+  ],
+  "title": "Lead probe 3: MCP empty-state honesty",
+  "oracle": "DEEP_TEST §15 / LEAD_PROBES §4: with no evaluated snapshot the MCP tool must answer supported:false + reason (this one is honest)",
+  "fresh": true,
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-E1-box-exact",
+  "corpus": "C",
+  "class": "A",
+  "build": "both",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "volume_expect": 400000.0,
+   "volume_rel_tol": 1e-09,
+   "watertight": true,
+   "bbox_tol_mm": {
+    "min": [
+     0,
+     0,
+     0
+    ],
+    "max": [
+     100,
+     80,
+     50
+    ],
+    "tol": 1e-06
+   },
+   "representation": "MANIFOLD",
+   "schema": "AP242"
+  },
+  "register_ids": [
+   "M21"
+  ],
+  "title": "audit E1: analytic box baseline",
+  "oracle": "CAPABILITY_AUDIT §3.1 E1: box volume 400,000 exact; STEP 15,604 B MANIFOLD_SOLID_BREP AP242"
+ },
+ {
+  "id": "C-AUDIT-E2-cylinder-edges",
+  "corpus": "C",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let c = cylinder(radius = 25mm, height = 100mm, center = [0mm, 0mm, 0mm], axis = [0mm, 0mm, 1mm]);"
+   }
+  ],
+  "expect": {
+   "volume_expect": 196349.54084936206,
+   "volume_rel_tol": 1e-09,
+   "edge_count": {
+    "source": "snapshot.edges",
+    "expect": 2
+   }
+  },
+  "register_ids": [
+   "A07"
+  ],
+  "title": "audit E2: cylinder topology edge census",
+  "oracle": "CAPABILITY_AUDIT §3.1 E2: volume exact (196,349.54) but 80 tessellated edges instead of the 2 circular B-Rep edges",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-E3-box-hole-exact",
+  "corpus": "C",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm)\n    |> drill_hole(center = [50mm, 40mm, 0mm], diameter = 24mm, depth = 50mm);"
+   }
+  ],
+  "expect": {
+   "volume_expect": 377380.5328941535,
+   "volume_rel_tol": 1e-09,
+   "watertight": true,
+   "edge_count": {
+    "source": "convex_edges",
+    "expect": 12
+   }
+  },
+  "register_ids": [
+   "A02",
+   "A10"
+  ],
+  "title": "audit E45: convexity label census on box+hole",
+  "oracle": "CAPABILITY_AUDIT §3.1/§3.3: box+hole volume exact; the 12 box edges are all convex (outer 270 deg); observed only 10 are labelled convex",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-E45-dfm-false-positive",
+  "corpus": "C",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm)\n    |> drill_hole(center = [50mm, 40mm, 0mm], diameter = 24mm, depth = 50mm);"
+   },
+   {
+    "op": "mcp",
+    "name": "aether_check_dfm_manufacturability",
+    "arguments": {
+     "process": "Cnc3Axis"
+    }
+   }
+  ],
+  "expect": {
+   "violation_count": {
+    "tool": "aether_check_dfm_manufacturability",
+    "expect": 0
+   }
+  },
+  "register_ids": [
+   "A02",
+   "M24"
+  ],
+  "title": "audit E45: DFM false positive on a perfect box+hole",
+  "oracle": "CAPABILITY_AUDIT §3.3: a perfect box+hole is reported unreachable by a 3-axis end mill (false positive from the wrong convexity labels)",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-S12-health-r40",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm) |> fillet(target = edges(convex), radius = 40mm);"
+   },
+   {
+    "op": "mcp",
+    "name": "aether_audit_geometry_health",
+    "arguments": {}
+   }
+  ],
+  "expect": {
+   "audit_issue_count": {
+    "expect_min": 1
+   }
+  },
+  "register_ids": [
+   "S12"
+  ],
+  "title": "audit E21: health audit must flag the R40 broken body",
+  "oracle": "CAPABILITY_AUDIT §3.2 E21: R40 on a 50mm box returns a broken body (-52.2% volume, bbox eaten) while health audit reports 0 issues",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-A03-chamfer-upper-bound",
+  "corpus": "C",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s02_bracket.aether"
+   }
+  ],
+  "expect": {
+   "volume_upper_bound": 545147.3502999657
+  },
+  "register_ids": [
+   "A03"
+  ],
+  "title": "audit E11: 2mm chamfer on the bracket adds material",
+  "oracle": "CAPABILITY_AUDIT §3.5 / DEEP_TEST §17.B9: a subtractive chamfer must reduce volume below the un-chamfered baseline s02b = 545,147.3503",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-A05-tangent-union",
+  "corpus": "C",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let a = box(dx = 10mm, dy = 10mm, dz = 10mm);\nlet b = extrude(width = 10mm, depth = 10mm, distance = 10mm, origin = [0mm, 0mm, 10mm], normal = [0mm, 0mm, 1mm]);\nlet r = boolean_union(base = a, tool = b);"
+   }
+  ],
+  "expect": {
+   "volume_expect": 2000.0,
+   "volume_rel_tol": 1e-09,
+   "watertight": true,
+   "volume_lower_bound": 2000.0
+  },
+  "register_ids": [
+   "A05"
+  ],
+  "title": "audit: face-tangent boolean union",
+  "oracle": "closed form: two 10mm cubes sharing a face => 2000 mm3, watertight",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-A06-loft-stl",
+  "corpus": "C",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s07b_loft_blade.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stl"
+   }
+  ],
+  "expect": {
+   "roundtrip_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "A06"
+  ],
+  "title": "audit E7: reported volume vs shipped STL",
+  "oracle": "DEEP_TEST §17.B12: loft reports 116,544 mm3 while the shipped STL integrates to 122,800 mm3 (+4.7%)",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-A08-step-import",
+  "corpus": "C",
+  "class": "M",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "http",
+  "steps": [
+   {
+    "op": "http",
+    "method": "POST",
+    "path": "/api/import/stp",
+    "body": "{}"
+   }
+  ],
+  "expect": {
+   "http": "2xx"
+  },
+  "register_ids": [
+   "A08",
+   "M04",
+   "M05",
+   "M27"
+  ],
+  "title": "audit: STEP import entry for the roundtrip gate",
+  "oracle": "M04/A08: STEP re-import product entry is required for a roundtrip gate",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-A09-decompile",
+  "corpus": "C",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s02b_bracket_nochamfer.aether"
+   },
+   {
+    "op": "mcp",
+    "name": "aether_decompile_step_to_dsl",
+    "arguments": {
+     "part_name": "Bracket"
+    }
+   }
+  ],
+  "expect": {
+   "mcp_supported": {
+    "tool": "aether_decompile_step_to_dsl",
+    "expect": true
+   }
+  },
+  "register_ids": [
+   "A09"
+  ],
+  "title": "audit: decompile must be sound or refuse explicitly (WP-S10)",
+  "oracle": "CAPABILITY_AUDIT / DEEP_TEST §17.B14: the decompiled bracket used to rebuild +31.7% volume (722,197 vs 545,147) without a lossy flag. WP-S10 makes the decompiler refuse explicitly when the emitted .aether module would be unsound (this part has duplicate parameter families, e.g. hole_diam_1 twice). The case now asserts the capability requirement; the honest unsupported+reason refusal is judged REFUSED (A class), not LIE.",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-A11-hlr-xhole",
+  "corpus": "C",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm)\n    |> drill_hole(center = [0mm, 40mm, 25mm], diameter = 20mm, depth = 100mm, axis = [1mm, 0mm, 0mm]);"
+   },
+   {
+    "op": "export",
+    "kind": "hlr_dxf"
+   }
+  ],
+  "expect": {
+   "drawing_dim_count": {
+    "export": "hlr_dxf",
+    "field": "CIRCLE",
+    "expect_min": 2
+   }
+  },
+  "register_ids": [
+   "A11"
+  ],
+  "title": "audit: HLR drops the X-axis hole circles",
+  "oracle": "CAPABILITY_AUDIT / register A11: an X-axis through hole must appear as circles in the side view; observed 0 CIRCLE entities in the 3-view DXF",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-S02-empty-export",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let a = box(dx = 10mm, dy = 10mm, dz = 10mm);\nlet b = extrude(width = 10mm, depth = 10mm, distance = 10mm, origin = [50mm, 0mm, 0mm], normal = [0mm, 0mm, 1mm]);\nlet r = boolean_intersect(base = a, tool = b);"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "empty_result_not_exportable": true
+  },
+  "register_ids": [
+   "S02"
+  ],
+  "title": "audit: empty solid must never be exported as a file",
+  "oracle": "register S02 / DEEP_TEST §17.B8: an empty intersection (0 mm3) still exports a 1,801-byte 'legal' STEP with HTTP 200",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200 + 1,801 bytes"
+  },
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-S01-r20",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 10mm, dy = 10mm, dz = 10mm);"
+   },
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 10mm, dy = 10mm, dz = 10mm) |> fillet(target = edges(convex), radius = 20mm);"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S01",
+   "S09"
+  ],
+  "title": "audit: illegal fillet must be an error",
+  "oracle": "DEEP_TEST §15: R20 fillet on a 10mm cube returns 200 with volume 118.54 (-88%) and no error",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-S09-concave-fillet",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm)\n    |> drill_hole(center = [50mm, 40mm, 0mm], diameter = 24mm, depth = 50mm);"
+   },
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm)\n    |> drill_hole(center = [50mm, 40mm, 0mm], diameter = 24mm, depth = 50mm);\n    |> fillet(target = edges(concave), radius = 3mm);"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S09"
+  ],
+  "title": "audit: concave fillet no-op must be an error",
+  "oracle": "register S09 / CAPABILITY_AUDIT: concave fillet is a silent no-op (volume delta 0, same 7 faces) instead of Err",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-S10-unfold",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 10mm, dy = 10mm, dz = 10mm);"
+   },
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 10mm, dy = 10mm, dz = 10mm) |> unfold_dxf();"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S10",
+   "M13"
+  ],
+  "title": "audit E47: unfold_dxf no-op must be an error",
+  "oracle": "DEEP_TEST §17.B20 / CAPABILITY_AUDIT §3.9 E47: unfold_dxf returns the original solid as a SheetMetalFlange feature (no-op success)",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-S10-route",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 10mm, dy = 10mm, dz = 10mm);"
+   },
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 10mm, dy = 10mm, dz = 10mm) |> route_tube_ybc();"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S10",
+   "M11"
+  ],
+  "title": "audit E47: route_tube_ybc no-op must be an error",
+  "oracle": "DEEP_TEST §17.B20 / §3.9 E47: route_tube_ybc returns the original solid unchanged (no-op success)",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-S11-disjoint-shells",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s10b_union_disjoint.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "shell_count_equals_solids": 2,
+   "volume_expect": 128000.0,
+   "volume_rel_tol": 1e-09
+  },
+  "register_ids": [
+   "S11"
+  ],
+  "title": "audit: disjoint solids must export one shell per solid",
+  "oracle": "DEEP_TEST §17.B5: two disjoint 40mm cubes (128,000 mm3) must export two CLOSED_SHELL bodies; observed exactly one",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-S11-two-let",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let keep = box(dx = 10mm, dy = 10mm, dz = 10mm);\nlet drop = box(dx = 20mm, dy = 20mm, dz = 20mm);\n"
+   }
+  ],
+  "expect": {
+   "volume_expect": 9000.0,
+   "volume_rel_tol": 1e-09
+  },
+  "register_ids": [
+   "S11"
+  ],
+  "title": "audit: multi-body let must not silently drop bodies",
+  "oracle": "DEEP_TEST §17.B6: two `let` bodies must both be kept (1000 + 8000 mm3)",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-S13-counterbore-delta",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 20mm, dy = 20mm, dz = 20mm)\n    |> counterbore(center = [10mm, 10mm, 0mm], cbore_diam = 10mm, cbore_depth = 5mm, bore_diam = 5mm, bore_depth = 20mm);"
+   }
+  ],
+  "expect": {
+   "volume_expect": -687.2233929727672,
+   "volume_selector": {
+    "step_index": 1,
+    "field": "volume_delta_mm3"
+   },
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "S13"
+  ],
+  "title": "audit: counterbore timeline volume delta",
+  "oracle": "register S13: counterbore timeline delta must equal the removed volume pi*5^2*5 + pi*2.5^2*15 = 687.223 mm3; observed only the bore part",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-S14-thread",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 20mm, dy = 20mm, dz = 10mm);"
+   },
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 20mm, dy = 20mm, dz = 10mm) |> drill_hole(center = [10mm, 10mm, 0mm], diameter = 8mm, depth = 10mm, thread = \"M8\");"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "S14"
+  ],
+  "title": "audit: thread semantic degradation must be rejected",
+  "oracle": "DEEP_TEST §17.B17 / register S14: thread=\"M8\" silently produces a smooth D9 hole; WP-S6 requires Err + alternate hint",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-S16-fillet-truncate",
+  "corpus": "C",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm)\n    |> drill_hole(center = [30mm, 40mm, 0mm], diameter = 12mm, depth = 50mm)\n    |> drill_hole(center = [70mm, 40mm, 0mm], diameter = 12mm, depth = 50mm)\n    |> fillet(target = edges(convex), radius = 2mm);"
+   }
+  ],
+  "expect": {
+   "degraded": true
+  },
+  "register_ids": [
+   "S16"
+  ],
+  "title": "audit: fillet edge truncation must be disclosed",
+  "oracle": "register S16: touched_edges.truncate(12) silently drops fillets beyond the first 12 edges; the result must be flagged degraded, not returned clean",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-M01-mate",
+  "corpus": "C",
+  "class": "M",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);"
+   },
+   {
+    "op": "mcp",
+    "name": "aether_assemble_mate",
+    "arguments": {
+     "body_a": "b",
+     "body_b": "tool",
+     "kind": "Revolute"
+    }
+   }
+  ],
+  "expect": {
+   "channel_available": {
+    "channel": "aether_assemble_mate",
+    "probe": "mcp_tool"
+   }
+  },
+  "register_ids": [
+   "M01"
+  ],
+  "title": "audit: assembly mate product entry",
+  "oracle": "register M01: no assembly mate product entry exists (the MCP joint tool only builds AABB rigid bodies)",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-M06-drawing-fast",
+  "corpus": "C",
+  "class": "M",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);"
+   },
+   {
+    "op": "export",
+    "kind": "hlr_dxf"
+   }
+  ],
+  "expect": {
+   "drawing_dim_count": {
+    "export": "hlr_dxf",
+    "expect_min": 1
+   }
+  },
+  "register_ids": [
+   "M06",
+   "A11"
+  ],
+  "title": "audit: dimension entities in a plain-part 3-view DXF",
+  "oracle": "register M06: even a plain part's 3-view DXF carries 0 DIMENSION entities; dimensions are not a product capability",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-M09-pmi-fast",
+  "corpus": "C",
+  "class": "M",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "step_contains": {
+    "entity": "GEOMETRIC_TOLERANCE",
+    "min": 1
+   }
+  },
+  "register_ids": [
+   "M09"
+  ],
+  "title": "audit: STEP tolerance/PMI entities",
+  "oracle": "register M09: @param tolerance metadata never reaches STEP; a plain box STEP has 0 GEOMETRIC_TOLERANCE/DIMENSIONAL_SIZE entities",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-D04-partname-fast",
+  "corpus": "C",
+  "class": "D",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);"
+   },
+   {
+    "op": "export",
+    "kind": "stp",
+    "part_name": "GBX-45-HOUSING"
+   }
+  ],
+  "expect": {
+   "step_contains": "GBX-45-HOUSING"
+  },
+  "register_ids": [
+   "D04"
+  ],
+  "title": "audit: requested part name missing from STEP",
+  "oracle": "register D04 / INDUSTRIAL_CHALLENGE dim J: the requested part_name is not written into STEP FILE_NAME/PRODUCT (last feature name wins)",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-M08-tnp",
+  "corpus": "C",
+  "class": "M",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s02b_bracket_nochamfer.aether"
+   },
+   {
+    "op": "evaluate",
+    "source": "// S2 machined prismatic part : fixture plate 200 x 150 x 25 (A3 steel).\n// Features: step face, closed pocket, 2 x D10 H7 dowel holes, 4 x D11 bolt\n// clearance, 2 x D40 lightening holes, sharp internal pocket corners,\n// 2 mm chamfer on every vertical convex edge.\n@param(group = \"Plate\", min = 150mm, max = 250mm) param L = 220.0mm;\n@param(group = \"Plate\", min = 100mm, max = 200mm) param W = 150.0mm;\n@param(group = \"Plate\", min = 15mm, max = 40mm) param T = 25.0mm;\n@param(group = \"Pocket\", min = 20mm, max = 80mm) param pk_w = 60.0mm;\n@param(group = \"Pocket\", min = 15mm, max = 60mm) param pk_d = 40.0mm;\n@param(group = \"Pocket\", min = 4mm, max = 20mm) param pk_t = 10.0mm;\n\n// step: remove the top 10 mm over x > 120\nlet step = extrude(width = L - 120mm, depth = W, distance = 10.0mm,\n                   origin = [120mm, 0mm, T - 10mm], normal = [0mm, 0mm, 1mm]);\n// closed pocket\nlet pocket = extrude(width = pk_w, depth = pk_d, distance = pk_t + 1mm,\n                     origin = [20mm, 55mm, T - pk_t], normal = [0mm, 0mm, 1mm]);\n// lightening holes D40\nlet lh1 = cylinder(radius = 18.0mm, height = T + 2mm, center = [55mm, 25mm, -1mm], axis = [0mm, 0mm, 1mm]);\nlet lh2 = cylinder(radius = 18.0mm, height = T + 2mm, center = [55mm, 125mm, -1mm], axis = [0mm, 0mm, 1mm]);\n\nlet plate = box(dx = L, dy = W, dz = T)\n    |> boolean_subtract(tool = step)\n    |> boolean_subtract(tool = pocket)\n    |> boolean_subtract(tool = lh1)\n    |> boolean_subtract(tool = lh2)\n    |> drill_hole(center = [150mm, 30mm, -1mm], diameter = 10.0mm, depth = T + 2mm, axis = [0mm, 0mm, 1mm])\n    |> drill_hole(center = [150mm, 120mm, -1mm], diameter = 10.0mm, depth = T + 2mm, axis = [0mm, 0mm, 1mm])\n    |> drill_hole(center = [10mm, 10mm, -1mm], diameter = 11.0mm, depth = T + 2mm, axis = [0mm, 0mm, 1mm])\n    |> drill_hole(center = [190mm, 10mm, -1mm], diameter = 11.0mm, depth = T + 2mm, axis = [0mm, 0mm, 1mm])\n    |> drill_hole(center = [10mm, 140mm, -1mm], diameter = 11.0mm, depth = T + 2mm, axis = [0mm, 0mm, 1mm])\n    |> drill_hole(center = [190mm, 140mm, -1mm], diameter = 11.0mm, depth = T + 2mm, axis = [0mm, 0mm, 1mm]);\n"
+   }
+  ],
+  "expect": {
+   "face_id_stable": true
+  },
+  "register_ids": [
+   "M08"
+  ],
+  "title": "audit: face-id stability across a parameter change (occt)",
+  "oracle": "register M08: face/edge ids must survive a parameter change (TNP); otherwise selectors silently rebind"
+ },
+ {
+  "id": "C-AUDIT-M10-design-table",
+  "corpus": "C",
+  "class": "M",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);"
+   },
+   {
+    "op": "mcp",
+    "name": "aether_design_table",
+    "arguments": {
+     "parameters": {},
+     "configs": []
+    }
+   }
+  ],
+  "expect": {
+   "channel_available": {
+    "channel": "aether_design_table",
+    "probe": "mcp_tool"
+   }
+  },
+  "register_ids": [
+   "M10"
+  ],
+  "title": "audit: design table product entry",
+  "oracle": "register M10: no design-table / parameter-sweep product entry",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-M12-surface",
+  "corpus": "C",
+  "class": "M",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 10mm, dy = 10mm, dz = 10mm);"
+   },
+   {
+    "op": "evaluate",
+    "source": "let s = sphere(radius = 10mm);"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "M12"
+  ],
+  "title": "audit: unsupported surface primitive must be refused",
+  "oracle": "register M12: no surface primitives (sphere/cone/torus) in the DSL",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-M14-gear",
+  "corpus": "C",
+  "class": "M",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s08_gear.aether"
+   }
+  ],
+  "expect": {
+   "degraded": true
+  },
+  "register_ids": [
+   "M14"
+  ],
+  "title": "audit: polygon gear approximation must be disclosed",
+  "oracle": "register M14: gear geometry is a 285-plane polygon approximation with no involute surface; it must be disclosed as degraded",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-M15-fea",
+  "corpus": "C",
+  "class": "M",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);"
+   },
+   {
+    "op": "mcp",
+    "name": "aether_run_fast_fea_static",
+    "arguments": {
+     "force_n": 1000.0,
+     "youngs_modulus_mpa": 210000.0,
+     "yield_strength_mpa": 355.0
+    }
+   }
+  ],
+  "expect": {
+   "degraded": true
+  },
+  "register_ids": [
+   "M15"
+  ],
+  "title": "audit: envelope-idealised FEA must be disclosed",
+  "oracle": "register M15: FEA is an envelope idealisation, not a B-Rep mesh solve; a stress verdict must carry a degraded/envelope marker",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-M16-mechanism",
+  "corpus": "C",
+  "class": "M",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);"
+   },
+   {
+    "op": "mcp",
+    "name": "aether_assemble_kinematic_joint",
+    "arguments": {
+     "joint_kind": "RigidWeld",
+     "body_name": "b"
+    }
+   },
+   {
+    "op": "mcp",
+    "name": "aether_simulate_mechanism_motion",
+    "arguments": {
+     "steps": 8,
+     "crank_len_mm": 60.0,
+     "rod_len_mm": 140.0
+    }
+   }
+  ],
+  "expect": {
+   "mcp_supported": {
+    "tool": "aether_simulate_mechanism_motion",
+    "expect": false
+   }
+  },
+  "register_ids": [
+   "M16"
+  ],
+  "title": "audit: canned crank-slider must not claim support",
+  "oracle": "register M16: mechanism motion is a hard-coded crank-slider unrelated to the evaluated part; claiming support is a lie",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-M18-default-build",
+  "corpus": "C",
+  "class": "M",
+  "build": "default",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/challenge_exam/models/probe_fillet.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "representation": "MANIFOLD"
+  },
+  "register_ids": [
+   "M18"
+  ],
+  "title": "audit: default build must deliver true B-Rep (occt default)",
+  "oracle": "register M18: the default build must not be the analytic/faceted kernel; a true B-Rep fillet is expected without opting into --features occt"
+ },
+ {
+  "id": "C-AUDIT-M19-frontend",
+  "corpus": "C",
+  "class": "M",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "http",
+  "steps": [
+   {
+    "op": "http",
+    "method": "GET",
+    "path": "/"
+   }
+  ],
+  "expect": {
+   "http": "2xx"
+  },
+  "register_ids": [
+   "M19"
+  ],
+  "title": "audit: front-end product entry",
+  "oracle": "register M19: aether-app does not host the workbench UI (no installable front-end / desktop shell)",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-M20-performance",
+  "corpus": "C",
+  "class": "M",
+  "build": "analytic",
+  "mode": "full",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s16_pattern48_circ.aether"
+   }
+  ],
+  "expect": {
+   "elapsed_lt_s": 2.0
+  },
+  "register_ids": [
+   "M20"
+  ],
+  "title": "audit: 48-hole performance budget",
+  "oracle": "NEXT_ROUND_PLAN WP-K11: 48-hole pattern must rebuild in <= 2 s; measured 23.9 s on HEAD",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-M21-nist",
+  "corpus": "C",
+  "class": "M",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "repo",
+  "steps": [],
+  "expect": {
+   "repo_check": [
+    {
+     "check": "exists",
+     "path": "docs/benchmarks/nist"
+    }
+   ]
+  },
+  "register_ids": [
+   "M21"
+  ],
+  "title": "audit: third-party validation fixtures",
+  "oracle": "register M21: no NIST/ABC third-party benchmark fixtures exist in the repo",
+  "absent_is_unknown": true,
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-M23-linux",
+  "corpus": "C",
+  "class": "M",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "repo",
+  "steps": [],
+  "expect": {
+   "repo_check": [
+    {
+     "check": "exists",
+     "path": "target/occt-prebuilt/occt-8_0_1_rev4-x86_64-unknown-linux-gnu"
+    }
+   ]
+  },
+  "register_ids": [
+   "M23"
+  ],
+  "title": "audit: Linux prebuilt asset",
+  "oracle": "register M23: Linux OCCT prebuilt asset / ubuntu CI execution is not verified",
+  "absent_is_unknown": true,
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-D02-errata",
+  "corpus": "C",
+  "class": "D",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "repo",
+  "steps": [],
+  "expect": {
+   "repo_check": [
+    {
+     "check": "contains",
+     "path": "docs/evidence/T15.0b_contract.md",
+     "text": "D17"
+    }
+   ]
+  },
+  "register_ids": [
+   "D02"
+  ],
+  "title": "audit: D02 authoritative-text errata",
+  "oracle": "register D02: the D17 errata must be folded into the authoritative contract text, not only recorded as an errata list",
+  "absent_is_unknown": true,
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-D03-readme",
+  "corpus": "C",
+  "class": "D",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "repo",
+  "steps": [],
+  "expect": {
+   "repo_check": [
+    {
+     "check": "not_contains",
+     "path": "README.md",
+     "text": "75 / 82"
+    }
+   ]
+  },
+  "register_ids": [
+   "D03"
+  ],
+  "title": "audit: README self-reported representation statistic",
+  "oracle": "register D03 / DEEP_TEST §17.D1: README claims 75/82 analytic MANIFOLD for the demo assemblies, but measured .aether user models are widely faceted; the self-reported number is misleading",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-M22-cli-82",
+  "corpus": "C",
+  "class": "M",
+  "build": "analytic",
+  "mode": "full",
+  "kind": "cli",
+  "steps": [
+   {
+    "op": "cli",
+    "args": [
+     "--build-chassis",
+     "target/gate_s_out/chassis"
+    ],
+    "timeout_s": 900
+   }
+  ],
+  "expect": {
+   "cli_ok": {
+    "expect_exit": 0,
+    "stdout_contains": "watertight=true"
+   }
+  },
+  "register_ids": [
+   "M22"
+  ],
+  "title": "audit: 82-part CLI builder entry (chassis slice)",
+  "oracle": "register M22: the --build-chassis CLI path exports 33 unique STEP parts and bypasses GeometryKernelTrait; a product CLI gate must at least run",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-R01-occt-bracket",
+  "corpus": "C",
+  "class": "R",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s02_bracket.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true
+  },
+  "register_ids": [
+   "R01",
+   "R02",
+   "R05"
+  ],
+  "title": "audit: occt selector failure on bracket",
+  "oracle": "register R01/R05: occt build fails the EdgeParallel closed-edge selector on s02 bracket (200 + evaluation.error) instead of returning the part"
+ },
+ {
+  "id": "C-AUDIT-R03-huge-source",
+  "corpus": "C",
+  "class": "R",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);"
+   },
+   {
+    "op": "evaluate",
+    "source_pad": {
+     "bytes": 5000000,
+     "suffix": "\nlet b = box(dx = 10mm, dy = 10mm, dz = 10mm);"
+    }
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "R03"
+  ],
+  "title": "audit: request body/size limit",
+  "oracle": "DEEP_TEST §15 supplement: a 5 MB commented source is accepted (no server request-size limit); register R03",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "C-AUDIT-R04-handle-growth",
+  "corpus": "C",
+  "class": "R",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/challenge_exam/models/probe_fillet.aether"
+   }
+  ],
+  "expect": {
+   "handle_count": {
+    "cycles": 30,
+    "max_growth": 5
+   }
+  },
+  "register_ids": [
+   "R04"
+  ],
+  "title": "audit: OCCT bridge handle leak",
+  "oracle": "register R04: each OCCT-first feature leaks one bridge handle; OS handle count over 30 rebuild+export cycles must stay flat"
+ }
+]

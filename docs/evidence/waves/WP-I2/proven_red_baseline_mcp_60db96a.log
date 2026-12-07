@@ -1,0 +1,151 @@
+# WP-I2 proven-red baseline (B2 re-collection, review rev-i2)
+# baseline worktree: G:/newcad/.worktrees/WP-I2-red
+# baseline commit: 60db96adab267fc5d1f4df080a4536b6545e45ba  (60db96a feat(drawing): dimensioned 2D drawing with HLR curved edges, DXF R2000 subset export and section view (M06/A11, WP-D4))
+# probe file: crates/aether-mcp/tests/zz_wp_i2_baseline_probe.rs (copy of baseline_probe_mcp.rs, master product entries only)
+# command: CARGO_TARGET_DIR=G:/newcad/target/WP-I2-red cargo test -j 1 -p aether-mcp --test zz_wp_i2_baseline_probe -- --nocapture --test-threads=1
+# exit code: 101
+
+   Compiling unicode-ident v1.0.27
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling syn v2.0.119
+   Compiling syn v3.0.10
+   Compiling libm v0.2.16
+   Compiling windows-link v0.2.1
+   Compiling num-traits v0.2.19
+   Compiling bytemuck_derive v1.12.1
+   Compiling bytemuck v1.25.2
+   Compiling cfg_aliases v0.2.2
+   Compiling log v0.4.35
+   Compiling foldhash v0.2.0
+   Compiling equivalent v1.0.3
+   Compiling thiserror v2.0.21
+   Compiling hashbrown v0.17.2
+   Compiling windows-strings v0.5.1
+   Compiling windows-result v0.4.1
+   Compiling serde_derive v1.0.229
+   Compiling thiserror-impl v2.0.21
+   Compiling windows-implement v0.60.2
+   Compiling windows-interface v0.59.3
+   Compiling khronos_api v3.1.0
+   Compiling windows-core v0.62.2
+   Compiling serde v1.0.229
+   Compiling indexmap v2.14.2
+   Compiling unicode-width v0.1.14
+   Compiling bitflags v2.13.2
+   Compiling zerocopy v0.8.66
+   Compiling rustc-hash v1.1.0
+   Compiling safe_arch v0.7.4
+   Compiling zerocopy-derive v0.8.66
+   Compiling xml-rs v0.8.29
+   Compiling gl_generator v0.14.0
+   Compiling wide v0.7.33
+   Compiling naga-types v30.0.2
+   Compiling num-complex v0.4.6
+   Compiling naga v30.0.2
+   Compiling num-integer v0.1.47
+   Compiling approx v0.5.1
+   Compiling windows-threading v0.2.1
+   Compiling libloading v0.8.9
+   Compiling bit-vec v0.9.1
+   Compiling libc v0.2.191
+   Compiling ash v0.38.0+1.3.281
+   Compiling parking_lot_core v0.9.12
+   Compiling bit-set v0.10.0
+   Compiling windows-future v0.3.2
+   Compiling simba v0.9.1
+   Compiling num-rational v0.4.2
+   Compiling half v2.7.1
+   Compiling glutin_wgl_sys v0.6.1
+   Compiling spirv v0.4.0+sdk-1.4.341.0
+   Compiling codespan-reporting v0.13.1
+   Compiling windows-numerics v0.3.1
+   Compiling windows-collections v0.3.2
+   Compiling nalgebra-macros v0.2.2
+   Compiling static_assertions v1.1.0
+   Compiling khronos-egl v6.0.0
+   Compiling arrayvec v0.7.9
+   Compiling crossbeam-utils v0.8.23
+   Compiling allocator-api2 v0.2.22
+   Compiling raw-window-handle v0.6.2
+   Compiling once_cell v1.21.4
+   Compiling scopeguard v1.2.0
+   Compiling smallvec v1.16.6
+   Compiling lock_api v0.4.14
+   Compiling wgpu-types v30.0.2
+   Compiling hashbrown v0.16.1
+   Compiling nalgebra v0.33.3
+   Compiling windows v0.62.2
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-I2-red\crates\aether-contracts)
+   Compiling wgpu-hal v30.0.2
+   Compiling simd-adler32 v0.3.10
+   Compiling crossbeam-epoch v0.9.21
+   Compiling presser v0.3.1
+   Compiling gpu-allocator v0.28.0
+   Compiling wgpu-naga-bridge v30.0.2
+   Compiling parking_lot v0.12.5
+   Compiling ordered-float v5.5.1
+   Compiling windows-sys v0.61.2
+   Compiling profiling v1.0.18
+   Compiling glow v0.17.0
+   Compiling range-alloc v0.1.5
+   Compiling adler2 v2.0.1
+   Compiling crossbeam-deque v0.8.8
+   Compiling renderdoc-sys v1.1.0
+   Compiling winapi-util v0.1.11
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-I2-red\crates\aether-math)
+   Compiling wgpu-core v30.0.2
+   Compiling thiserror v1.0.69
+   Compiling litrs v1.1.0
+   Compiling rayon-core v1.13.0
+   Compiling document-features v0.2.12
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I2-red\crates\aether-kernel)
+   Compiling termcolor v1.4.1
+   Compiling wgpu-core-deps-windows-linux-android v30.0.2
+   Compiling miniz_oxide v0.9.1
+   Compiling wgpu v30.0.2
+   Compiling thiserror-impl v1.0.69
+   Compiling bit-vec v0.6.3
+   Compiling bit-set v0.5.3
+   Compiling flate2 v1.1.11
+   Compiling codespan-reporting v0.11.1
+   Compiling miniz_oxide v0.8.9
+   Compiling fdeflate v0.3.7
+   Compiling either v1.19.0
+   Compiling unicode-xid v0.2.6
+   Compiling bitflags v1.3.2
+   Compiling hexf-parse v0.2.1
+   Compiling naga v0.19.2
+   Compiling png v0.17.16
+   Compiling rayon v1.12.0
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-I2-red\crates\aether-lang)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-I2-red\crates\aether-assembly)
+   Compiling aether-render v0.1.0 (G:\newcad\.worktrees\WP-I2-red\crates\aether-render)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-I2-red\crates\aether-decompiler)
+   Compiling base64 v0.22.1
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-I2-red\crates\aether-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3m 40s
+     Running tests\zz_wp_i2_baseline_probe.rs (G:/newcad/target/WP-I2-red\debug\deps\zz_wp_i2_baseline_probe-b78dc0efa79cb490.exe)
+
+running 2 tests
+test baseline_step_pmi_entities_count ... BASELINE step_pmi_entities_count: STEP bytes=15723 PMI entity-name occurrences=0 (the file declares AP242 but carries no DIMENSIONAL_SIZE/GEOMETRIC_TOLERANCE/DATUM entity; register M09 "STEP 无 PMI 实体")
+
+thread 'baseline_step_pmi_entities_count' (158836) panicked at crates\aether-mcp\tests\zz_wp_i2_baseline_probe.rs:81:5:
+baseline M09: the exported AP242 file carries 0 PMI entities (0) although the model declares a ±0.021 mm tolerance and a datum/GD&T annotation
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test baseline_tolerance_participates_in_dfm ... BASELINE tolerance_participates_in_dfm: the DFM payload carries no tolerance findings (0); its keys are Some(["content", "feature_name", "process", "snapshot_step", "source", "status", "supported", "tool", "violation_count", "violations"]). Master parses `+-0.001mm` into ParamDecl::tolerance_upper/lower and no consumer ever reads it (register M09), so the DFM verdict is identical to a nominal-only model.
+
+thread 'baseline_tolerance_participates_in_dfm' (27340) panicked at crates\aether-mcp\tests\zz_wp_i2_baseline_probe.rs:54:5:
+baseline M09: a ±0.001 mm band does not participate in DFM (0 tolerance findings)
+FAILED
+
+failures:
+
+failures:
+    baseline_step_pmi_entities_count
+    baseline_tolerance_participates_in_dfm
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p aether-mcp --test zz_wp_i2_baseline_probe`

@@ -139,6 +139,54 @@ shipped-ledger facts (docs/CI/assets) and need no server.
 of `default`) or `both` (analytic + default). A case is `must_fail: true` when
 the expectation is a refusal.
 
+### `also_builds` (WP-X1, D-039/D-045)
+
+`build` is the case's **primary** build label. The optional, additive
+`also_builds` list makes the same assertion group also execute on extra builds:
+
+```json
+{"id": "B-A-housing-volume", "build": "analytic", "also_builds": ["default"], ...}
+```
+
+* expansion: `case_builds = expand(build) + expand(also_builds)`, order preserved,
+  `both` still expands to `analytic`+`default`;
+* **build-family de-duplication**: `occt` is the same shipped binary as `default`
+  (WP-K5/D-032), so a label whose family is already present is never run twice;
+* `load_cases` fails closed on unknown labels, non-list values, and
+  `also_builds` entries that are redundant with the primary build;
+* when the field is absent the selection is byte-identical to the v3 mapping —
+  the instrument change is backward compatible.
+
+Why it exists: after WP-K5 the product default is the OCCT build, and the v3
+mapping put 123 product-capability cases on `analytic` only, so the shipped
+build had real execution evidence for only 7/63 open register rows (D-039).
+`also_builds` lets a build-agnostic case be measured on both builds without
+losing its analytic-side measurement. Self-test:
+
+```
+python tools/gate_s/selftest_select.py        # schema/expansion/selection/corpus
+```
+
+Corpus changes that use the field are recorded in
+`docs/evidence/gate_s/case_change_records/` (WP-X1 batch record).
+
+## Report fields (schema_version 4)
+
+Besides the v3 fields, `run.py` writes:
+
+* `case_corpus_sha` — SHA-256 over the sorted corpus files (bytes), so a report
+  pins the corpus it measured;
+* `register_coverage` — per-build **executed** register coverage
+  (`per_build[family].covered_open`, `covered_open_ids`, `lie`, `s_lie`) plus the
+  union over builds; `occt` folds into `default` (same binary);
+* `s_lie_count_by_build` / `s_lie_count_by_build_family`,
+  `s_lie_count_product_default`, `s_lie_count_analytic`;
+* `hard_gate.basis` — per **D-034** the machine gate is the shipped
+  product-default build's S-class LIE count (0 required). A run that never
+  executed the product default cannot certify that gate; an analytic-only run
+  still fails on its own S-class LIE count, and the analytic residual is always
+  disclosed (never claimed zero).
+
 ## Atomic assertion types (36 executable)
 
 The Gate-S spec lists 13 keys; `volume_rel_tol` is the tolerance parameter of

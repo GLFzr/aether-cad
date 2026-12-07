@@ -276,6 +276,16 @@ fn step_pmi_entities_count() {
     );
     assert!(stp.contains("DATUM_FEATURE('A'"), "datum tag as a datum feature");
 
+    // B1 (review WP-I2): entity counting is not enough — the shipped AP242 entity graph must be
+    // closed (every `#N` reference defined), otherwise a strict reader drops the GD&T entity.
+    let graph = aether_kernel::step_io::check_step_entity_graph(stp).expect("STEP entity graph");
+    println!("[WP-I2 B1] product STEP entity graph: {graph:?}");
+    assert!(
+        graph.undefined_references.is_empty(),
+        "the exported AP242 payload has dangling entity references: {:?}",
+        graph.undefined_references
+    );
+
     // The values correspond to the model tolerance, verified by reading the file back.
     let reparsed = StepPart21Parser::parse_stp_to_solid(stp).expect("the exported AP242 payload must parse");
     let dimensional_sizes = reparsed
@@ -306,6 +316,23 @@ fn step_pmi_entities_count() {
     assert!((bore.0 - 24.0).abs() < 1e-9, "nominal: {}", bore.0);
     assert!((bore.1 - 0.021).abs() < 1e-9, "upper deviation: {}", bore.1);
     assert!((bore.2 + 0.021).abs() < 1e-9, "lower deviation: {}", bore.2);
+    // B1: the GD&T tolerance zone must read back as the written 0.05 mm (it read back as 0.0 when
+    // the measure entity id was dangling).
+    let zone = reparsed
+        .pmi_annotations
+        .iter()
+        .find_map(|annotation| match annotation {
+            aether_kernel::exact_brep::StepPmiAnnotation::GeometricTolerance { tolerance_zone_mm, .. } => {
+                Some(*tolerance_zone_mm)
+            }
+            _ => None,
+        })
+        .expect("the FLATNESS geometric tolerance must round-trip");
+    println!("[WP-I2 B1] GD&T zone read back from the product STEP = {zone} mm");
+    assert!(
+        (zone - 0.05).abs() <= 0.05 * 1e-12,
+        "the GD&T tolerance zone must read back as 0.05 mm, got {zone}"
+    );
 
     // A nominal-only model must not get a fabricated PMI entity (action 3).
     let mut nominal_state = McpWorkspaceState::default();

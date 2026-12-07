@@ -1,0 +1,151 @@
+Diff in \\?\G:\newcad\.worktrees\WP-SLIE\crates\aether-app\tests\wp_slie_lie_fixes.rs:71:
+ #[test]
+ fn huge_dimension_is_refused_with_reason_and_no_stale_snapshots() {
+     let backend = LiveAppBackend::new();
+-    let (seed_status, _seed) = evaluate(
+-        &backend,
+-        "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+-        false,
+-    );
++    let (seed_status, _seed) = evaluate(&backend, "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);", false);
+     assert_eq!(seed_status, 200, "the seed evaluation must succeed");
+ 
+     let (status, payload) = evaluate(
+Diff in \\?\G:\newcad\.worktrees\WP-SLIE\crates\aether-app\tests\wp_slie_lie_fixes.rs:106:
+ #[test]
+ fn tiny_dimension_is_refused_with_reason_and_no_stale_snapshots() {
+     let backend = LiveAppBackend::new();
+-    let (seed_status, _seed) = evaluate(
+-        &backend,
+-        "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+-        false,
+-    );
++    let (seed_status, _seed) = evaluate(&backend, "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);", false);
+     assert_eq!(seed_status, 200, "the seed evaluation must succeed");
+ 
+     let (status, payload) = evaluate(
+Diff in \\?\G:\newcad\.worktrees\WP-SLIE\crates\aether-app\tests\wp_slie_lie_fixes.rs:137:
+ #[test]
+ fn comments_only_program_is_refused_not_reported_successful() {
+     let backend = LiveAppBackend::new();
+-    let (seed_status, _seed) = evaluate(
+-        &backend,
+-        "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+-        false,
+-    );
++    let (seed_status, _seed) = evaluate(&backend, "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);", false);
+     assert_eq!(seed_status, 200, "the seed evaluation must succeed");
+ 
+     for (label, source) in [
+Diff in \\?\G:\newcad\.worktrees\WP-SLIE\crates\aether-app\tests\wp_slie_lie_fixes.rs:181:
+     assert_eq!(status, 200, "the two-let program must evaluate: {payload}");
+ 
+     let snapshots = payload["snapshots"].as_array().expect("snapshots array");
+-    assert_eq!(
+-        snapshots.len(),
+-        3,
+-        "two real steps + the aggregate snapshot: {payload}"
+-    );
++    assert_eq!(snapshots.len(), 3, "two real steps + the aggregate snapshot: {payload}");
+     assert_eq!(snapshot_of(&payload, 0)["volume_after_mm3"].as_f64(), Some(1000.0));
+     assert_eq!(snapshot_of(&payload, 1)["volume_after_mm3"].as_f64(), Some(8000.0));
+ 
+Diff in \\?\G:\newcad\.worktrees\WP-SLIE\crates\aether-app\tests\wp_slie_lie_fixes.rs:220:
+         "the tool result must carry the degraded flag: {result}"
+     );
+     assert_eq!(result["multi_body"]["body_count"].as_u64(), Some(2));
+-    assert_eq!(
+-        result["multi_body"]["aggregate_volume_mm3"].as_f64(),
+-        Some(9000.0)
+-    );
++    assert_eq!(result["multi_body"]["aggregate_volume_mm3"].as_f64(), Some(9000.0));
+     let bodies = result["multi_body"]["bodies"].as_array().expect("bodies array");
+     assert_eq!(bodies.len(), 2);
+     assert_eq!(bodies[0]["name"].as_str(), Some("keep"));
+Diff in \\?\G:\newcad\.worktrees\WP-SLIE\crates\aether-app\tests\wp_slie_lie_fixes.rs:256:
+ #[test]
+ fn single_root_program_is_unchanged() {
+     let backend = LiveAppBackend::new();
+-    let (status, payload) = evaluate(
+-        &backend,
+-        "let b = box(dx = 10mm, dy = 10mm, dz = 10mm);",
+-        false,
+-    );
++    let (status, payload) = evaluate(&backend, "let b = box(dx = 10mm, dy = 10mm, dz = 10mm);", false);
+     assert_eq!(status, 200, "{payload}");
+     let snapshots = payload["snapshots"].as_array().expect("snapshots");
+     assert_eq!(snapshots.len(), 1, "a single root body is one step: {payload}");
+Diff in \\?\G:\newcad\.worktrees\WP-SLIE\crates\aether-app\tests\wp_slie_lie_fixes.rs:321:
+             "the disjoint union STEP must carry one CLOSED_SHELL per body (>= 2), got {closed_shells}"
+         );
+     }
+-    println!(
+-        "T-WP-SLIE-S11 union export -> {stp_status} ({} bytes)",
+-        stp_body.len()
+-    );
++    println!("T-WP-SLIE-S11 union export -> {stp_status} ({} bytes)", stp_body.len());
+ }
+ 
+ /// The aggregate's single-handle export is **disclosed, not silent**: the evaluate response carries
+Diff in \\?\G:\newcad\.worktrees\WP-SLIE\crates\aether-app\tests\wp_slie_lie_fixes.rs:389:
+     // per-call bevel limit) and therefore MUST disclose the degradation; the OCCT product build
+     // fillets all 16 and stays exact. Either way the honesty field must be present.
+     let honesty = &fillet["representation_honesty"];
+-    assert!(honesty.is_object(), "the fillet snapshot must carry D17 honesty: {fillet}");
++    assert!(
++        honesty.is_object(),
++        "the fillet snapshot must carry D17 honesty: {fillet}"
++    );
+     if cfg!(feature = "occt") {
+         assert_eq!(
+             honesty["degraded"].as_bool(),
+Diff in \\?\G:\newcad\.worktrees\WP-SLIE\crates\aether-kernel-occt\tests\zz_scratch_slie.rs:3:
+ #![cfg(feature = "occt")]
+ 
+ use aether_contracts::{
+-    ConstructiveOpKind, EdgeConvexityTag, GeometryKernelTrait, SemanticPredicateContract,
+-    SemanticSelectorContract, SourceSpanContract, TopologyDomain,
++    ConstructiveOpKind, EdgeConvexityTag, GeometryKernelTrait, SemanticPredicateContract, SemanticSelectorContract,
++    SourceSpanContract, TopologyDomain,
+ };
+ use aether_kernel_occt::OcctKernel;
+ 
+Diff in \\?\G:\newcad\.worktrees\WP-SLIE\crates\aether-lang\src\evaluator.rs:1:
+ use aether_contracts::{
+-    AccuracyContract, ConstructiveOpKind, ConstructiveStepSnapshot, EdgeConvexityTag,
+-    EdgeMetadataContract, FaceMetadataContract, GeometryKernelTrait, PhysicalUnit, RepresentationHonesty,
+-    RepresentationKind, SelfHealingWarningContract, SemanticPredicateContract, SemanticSelectorContract,
+-    SourceSpanContract, SurfaceTypeTag, TopologyDomain,
++    AccuracyContract, ConstructiveOpKind, ConstructiveStepSnapshot, EdgeConvexityTag, EdgeMetadataContract,
++    FaceMetadataContract, GeometryKernelTrait, PhysicalUnit, RepresentationHonesty, RepresentationKind,
++    SelfHealingWarningContract, SemanticPredicateContract, SemanticSelectorContract, SourceSpanContract,
++    SurfaceTypeTag, TopologyDomain,
+ };
+ use aether_math::sketch_solver::{PlanarSketchSolver, SketchConstraint};
+ use aether_math::units::Quantity;
+Diff in \\?\G:\newcad\.worktrees\WP-SLIE\crates\aether-lang\src\evaluator.rs:673:
+         let face_offset = mesh.triangle_face_ids.iter().copied().max().unwrap_or(0) + 1;
+         mesh.positions.extend_from_slice(&snap.main_solid_mesh.positions);
+         mesh.normals.extend_from_slice(&snap.main_solid_mesh.normals);
+-        mesh.dist_to_intersection.extend_from_slice(&snap.main_solid_mesh.dist_to_intersection);
+-        mesh.indices.extend(snap.main_solid_mesh.indices.iter().map(|i| i + vertex_offset));
++        mesh.dist_to_intersection
++            .extend_from_slice(&snap.main_solid_mesh.dist_to_intersection);
++        mesh.indices
++            .extend(snap.main_solid_mesh.indices.iter().map(|i| i + vertex_offset));
+         mesh.triangle_face_ids.extend(
+             snap.main_solid_mesh
+                 .triangle_face_ids
+Diff in \\?\G:\newcad\.worktrees\WP-SLIE\crates\aether-lang\src\evaluator.rs:738:
+         inertia_total = None;
+         mass_notes.push("the root bodies carry different material densities".to_string());
+     }
+-    let names = bodies.iter().map(|body| body.name.clone()).collect::<Vec<_>>().join(", ");
++    let names = bodies
++        .iter()
++        .map(|body| body.name.clone())
++        .collect::<Vec<_>>()
++        .join(", ");
+     let last_name = bodies.last().map(|body| body.name.clone()).unwrap_or_default();
+     let reason = format!(
+         "multi-body aggregate (register S11): the program leaves {count} independent root bodies \

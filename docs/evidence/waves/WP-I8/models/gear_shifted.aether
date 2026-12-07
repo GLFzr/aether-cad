@@ -1,0 +1,4 @@
+// WP-I8 probe: profile-shifted gear with backlash (x = 0.2, backlash = 0.02 mm).
+// Its *geometry* is a true involute body; its product-reported volume is NOT gated (OCCT
+// non-adaptive GProp under-resolves the trimmed multi-span flanks; see REPORT not_covered).
+let part = gear(module = 1.5, teeth = 30, pressure_angle = 20.0, width = 6.0, profile_shift = 0.2, backlash = 0.02);

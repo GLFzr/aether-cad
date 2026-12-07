@@ -1,0 +1,52 @@
+{
+ "case_id": "C-AUDIT-M09-pmi-fast",
+ "commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
+ "commit_input": "0f8e5cc",
+ "build": "default",
+ "head": "672bb02a7d119898b81d094eef3b5e3f154fc140",
+ "started_at": "2026-12-07T19:59:42+0800",
+ "cargo_log": "target/proven_red/build_0f8e5ccd_default.log",
+ "binary_source": "--binary override (preserved build supplied by caller)",
+ "binary_override": "target/gate_s_bin/0f8e5cc/aether-app-default.exe",
+ "build_secs": 0,
+ "binary": {
+  "path": "target/gate_s_bin/0f8e5cc/aether-app-default.exe",
+  "sha256": "b1e4a3920960bda2d03816636c72195d20f9c10b80001546e4f4cc0ab1965d62",
+  "bytes": 6723072
+ },
+ "verdict": "lie",
+ "proven_red": true,
+ "output_summary": "[LIE] C-AUDIT-M09-pmi-fast @ 0f8e5ccdecff (default): product returned success but 1 assertion(s) failed: step_contains | step_contains: observed=0 expected=\">= 1 GEOMETRIC_TOLERANCE\" || steps: evaluate http=200 bytes=4422 snaps=1 -> export:stp http=200 bytes=15604",
+ "total_secs": 0.039,
+ "elapsed_secs": 0.41,
+ "assertions": [
+  {
+   "ok": false,
+   "observed": 0,
+   "expected": ">= 1 GEOMETRIC_TOLERANCE",
+   "detail": "required STEP entities",
+   "absent": false,
+   "type": "step_contains"
+  }
+ ],
+ "finished_at": "2026-12-07T19:59:42+0800",
+ "steps": [
+  {
+   "op": "evaluate",
+   "http": 200,
+   "bytes": 4422,
+   "secs": 0.021,
+   "model": null,
+   "label": null,
+   "error_text": "",
+   "snapshot_count": 1
+  },
+  {
+   "op": "export",
+   "kind": "stp",
+   "http": 200,
+   "bytes": 15604,
+   "secs": 0.015
+  }
+ ]
+}

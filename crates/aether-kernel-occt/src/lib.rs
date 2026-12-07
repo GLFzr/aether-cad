@@ -51,6 +51,13 @@ pub mod boolean;
 pub mod budget;
 #[cfg(feature = "occt")]
 pub mod features;
+/// Involute gears, helical sweeps and metric threads (WP-I8, contract v3.9 D22).
+///
+/// Compiled with and without the `occt` feature: the specifications, their validation and the
+/// closed-form definitions of the same bodies are backend-independent; the OCCT half degrades to
+/// an explicit `Err` when the feature (or the native bridge) is absent. It never substitutes a
+/// faceted flank for the involute profile.
+pub mod gear;
 #[cfg(feature = "occt")]
 pub mod io;
 #[cfg(feature = "occt")]
@@ -492,6 +499,28 @@ impl GeometryKernelTrait for OcctKernel {
         nurbs::kernel_nurbs_surface_solid(self, net)
     }
 
+    // ---- Contract v3.7 (D20): involute gears / helical sweeps / metric threads (WP-I8) ----
+
+    fn involute_gear_solid(
+        &self,
+        spec: &aether_contracts::InvoluteGearSpec,
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        gear::kernel_involute_gear_solid(self, spec)
+    }
+
+    fn helical_solid(&self, spec: &aether_contracts::HelicalSweepSpec, _feature_tag: &str) -> Result<u64, String> {
+        gear::kernel_helical_solid(self, spec)
+    }
+
+    fn metric_thread_solid(
+        &self,
+        spec: &aether_contracts::MetricThreadSpec,
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        gear::kernel_metric_thread_solid(self, spec)
+    }
+
     fn translate_solid(&self, base_handle: u64, delta: [f64; 3], _feature_tag: &str) -> Result<u64, String> {
         primitives::translate_solid(self, base_handle, delta)
     }
@@ -889,6 +918,26 @@ impl GeometryKernelTrait for OcctKernel {
     fn nurbs_surface_solid(
         &self,
         _net: &aether_contracts::NurbsPatchInput<'_>,
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn involute_gear_solid(
+        &self,
+        _spec: &aether_contracts::InvoluteGearSpec,
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn helical_solid(&self, _spec: &aether_contracts::HelicalSweepSpec, _feature_tag: &str) -> Result<u64, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn metric_thread_solid(
+        &self,
+        _spec: &aether_contracts::MetricThreadSpec,
         _feature_tag: &str,
     ) -> Result<u64, String> {
         Err(BUILT_WITHOUT_OCCT.into())
