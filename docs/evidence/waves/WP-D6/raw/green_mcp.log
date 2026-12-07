@@ -1,0 +1,17 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-D6\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-D6\crates\aether-lang)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-D6\crates\aether-assembly)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-D6\crates\aether-decompiler)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-D6\crates\aether-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 44.94s
+     Running tests\wp_d6_import_dxf_iges.rs (G:/newcad/target/wt/WP-D6\debug\deps\wp_d6_import_dxf_iges-8d1ccbc211b1953d.exe)
+
+running 5 tests
+test mcp_import_dxf_reports_exact_profile ... ok
+test mcp_import_iges_counts_curves_and_applies_transforms ... ok
+test payload_forms_and_argument_errors_are_explicit ... ok
+test tolerances_and_layer_filter_reach_the_reader ... ok
+test unreadable_drawings_are_errors_not_profiles ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

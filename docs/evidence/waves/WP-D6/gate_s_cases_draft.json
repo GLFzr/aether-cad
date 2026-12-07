@@ -1,0 +1,250 @@
+{
+  "wp": "WP-D6",
+  "date": "2026-12-06",
+  "status": "DRAFT — for the Lead / gate-fix to merge; WP-D6 must not modify the frozen tools/gate_s/** tree",
+  "proposed_case_file": "tools/gate_s/cases/wp_d6_dxf_iges_import.json",
+  "freeze_note": "The frozen corpus (docs/evidence/gate_s/FREEZE_v3.md, tag gate-s/baseline-v3) requires any corpus change to carry a case_change_record + Lead approval. Every case below is ADDITIVE (new file, new case ids); no existing case, tolerance, assertion or oracle is touched. Two additive `http` step fields and three additive assertion types are requested (see instrument_additions_requested); the `json` recording on http steps was already requested by docs/evidence/gate_s/case_change_records/WP-D5.json and WP-D6 depends on it.",
+  "instrument_additions_requested": [
+    {
+      "kind": "step-field",
+      "op": "http",
+      "field": "body_from_file",
+      "semantics": "When present, the request body is the raw bytes of the named repo-relative file (e.g. `\"body_from_file\": \"docs/evidence/waves/WP-D6/fixtures/plate_with_hole.dxf\"`). A drawing import's payload is a file, and base64-encoding it into a JSON string inside the case would make the case body unreadable and would not be the shipped channel's raw-body form. No other op is changed."
+    },
+    {
+      "kind": "step-field",
+      "op": "http",
+      "field": "body_from_step_json",
+      "semantics": "When present, the request body is the UTF-8 string the JSON pointer selects from the previous step's recorded `json` (e.g. `\"body_from_step_json\": {\"step\": 1, \"pointer\": \"/bundle/top_view_dxf\"}`), so the own-drawing round trip can be driven end to end: `mcp aether_export_manufacturing_bundle` -> `POST /api/import/dxf` with the bytes the product just wrote. Fail-closed: a missing pointer or a non-string value is a case error, never an empty body."
+    },
+    {
+      "kind": "driver-record",
+      "op": "http",
+      "field": "json / error_text",
+      "semantics": "Record `json` (the parsed body when the response is JSON) and `error_text` (the `error`/`reason`/`hint` it carries) on `http` steps, exactly as `evaluate` and `mcp` steps already do. Requested by WP-D5 for the STEP import cases; the WP-D6 cases need the same two fields (the area/loop assertions read `json`, the refusal cases read `error_text`)."
+    },
+    {
+      "kind": "assertion",
+      "name": "profile_summary",
+      "semantics": "Reads `profile_count`, `region_count` and `hole_count` from the JSON body of an `http` step that imported a drawing; compares each supplied field exactly (`{profile_count: 2, region_count: 1, hole_count: 1}`). Fail-closed: a missing or non-integer field is a failure, never a skip. A drawing import produces a sketch profile, so this is the only assertion that can see 'two loops, one of them a hole'."
+    },
+    {
+      "kind": "assertion",
+      "name": "profile_area",
+      "semantics": "Reads `area_mm2` from the JSON body of an `http` step that imported a drawing and compares it with an **absolute** tolerance in mm² (`{value: 7685.840734641021, abs_tol: 1e-6}`), because the WP-D6 acceptance criterion is stated as an absolute 1e-6 on a closed-form area, not a relative one. Fail-closed on a missing/non-numeric area. The closed form makes this an independent oracle: 8000 - 100*pi for the plate, 200*pi for the semicircle, 16000 + 100*pi for the IGES fixture."
+    },
+    {
+      "kind": "assertion",
+      "name": "curve_entity_counts",
+      "semantics": "Reads `curve_count` / `line_count` / `arc_count` / `transformation_count` / `transformed_curve_count` from the JSON body of an `http` step that imported an IGES file and compares every supplied field exactly. Fail-closed on a missing field. This is the M26 half of the gate: an IGES drawing must be counted entity by entity, and a reader that silently drops a type cannot pass."
+    }
+  ],
+  "cases": [
+    {
+      "id": "WP-D6-M05-dxf-own-top-view-roundtrip",
+      "corpus": "WP-D6",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        { "op": "evaluate", "model": "docs/evidence/deep_test/models/iso_b0_box.aether" },
+        { "op": "mcp", "name": "aether_export_manufacturing_bundle", "arguments": { "part_name": "WP-D6-OWN-DXF" } },
+        {
+          "op": "http",
+          "method": "POST",
+          "path": "/api/import/dxf",
+          "body_from_step_json": { "step": 1, "pointer": "/bundle/top_view_dxf" }
+        }
+      ],
+      "expect": {
+        "http": 200,
+        "profile_summary": { "profile_count": 1, "region_count": 1, "hole_count": 0 },
+        "profile_area": { "value": 8000.0, "abs_tol": 1e-6 },
+        "bbox_tol_mm": { "min": [0.0, 0.0], "max": [100.0, 80.0], "tol_mm": 1e-6 }
+      },
+      "register_ids": ["M05"],
+      "title": "WP-D6/M05: our own TOP-view DXF export imports back through POST /api/import/dxf as one closed 100 x 80 profile",
+      "oracle": "The 100 x 80 box the model evaluates is the oracle: its TOP-view HLR projection is a 100 x 80 rectangle of 8000 mm^2. The HLR writer emits each outline edge twice (top and bottom face project onto the same line), so the reader must fold 8 LINE records into 4 unique edges (`duplicate_segment_count` = 4) and still report one loop. Before WP-D6 the route answers 404 'Not found' (proven-red: docs/evidence/waves/WP-D6/raw/proven_red_app_baseline.log).",
+      "proven_red": {
+        "commit": "ce63ed1",
+        "observed": "POST /api/import/dxf -> 404 {\"error\":\"Not found\"}; no drawing import product entry exists"
+      }
+    },
+    {
+      "id": "WP-D6-M05-dxf-plate-with-hole",
+      "corpus": "WP-D6",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {
+          "op": "http",
+          "method": "POST",
+          "path": "/api/import/dxf",
+          "body_from_file": "docs/evidence/waves/WP-D6/fixtures/plate_with_hole.dxf"
+        }
+      ],
+      "expect": {
+        "http": 200,
+        "profile_summary": { "profile_count": 2, "region_count": 1, "hole_count": 1 },
+        "profile_area": { "value": 7685.840734641021, "abs_tol": 1e-6 }
+      },
+      "register_ids": ["M05"],
+      "title": "WP-D6/M05: a DXF plate with a hole imports as 2 nested loops whose net area is 8000 - 100*pi mm^2",
+      "oracle": "Closed form: a 100 x 80 mm rectangle minus a 10 mm-radius circle = 8000 - 100*pi = 7685.840734641021 mm^2. The area is integrated in closed form over the exact lines and the exact circle, so the 1e-6 mm^2 tolerance is a real check of the reader rather than of a chord polygon.",
+      "proven_red": {
+        "commit": "ce63ed1",
+        "observed": "POST /api/import/dxf -> 404 {\"error\":\"Not found\"}"
+      }
+    },
+    {
+      "id": "WP-D6-M05-dxf-half-disc-arc-area",
+      "corpus": "WP-D6",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {
+          "op": "http",
+          "method": "POST",
+          "path": "/api/import/dxf",
+          "body_from_file": "docs/evidence/waves/WP-D6/fixtures/half_disc.dxf"
+        }
+      ],
+      "expect": {
+        "http": 200,
+        "profile_summary": { "profile_count": 1, "region_count": 1, "hole_count": 0 },
+        "profile_area": { "value": 628.3185307179587, "abs_tol": 1e-6 }
+      },
+      "register_ids": ["M05"],
+      "title": "WP-D6/M05: a DXF ARC + LINE semicircle imports with its exact area 200*pi (a chord polygon would under-report it)",
+      "oracle": "Closed form: a 20 mm-radius semicircle = 200*pi = 628.3185307179587 mm^2. This case exists to make a tessellation-based area impossible to pass: the reader's tessellated extrusion polygon is *also* reported, and it is strictly smaller than the exact area, so a reader that integrated the polygon would fail the 1e-6 mm^2 tolerance.",
+      "proven_red": {
+        "commit": "ce63ed1",
+        "observed": "POST /api/import/dxf -> 404 {\"error\":\"Not found\"}"
+      }
+    },
+    {
+      "id": "WP-D6-M26-iges-line-arc-transform",
+      "corpus": "WP-D6",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {
+          "op": "http",
+          "method": "POST",
+          "path": "/api/import/igs",
+          "body_from_file": "docs/evidence/waves/WP-D6/fixtures/rect_and_circle.igs"
+        }
+      ],
+      "expect": {
+        "http": 200,
+        "curve_entity_counts": {
+          "curve_count": 10,
+          "line_count": 8,
+          "arc_count": 2,
+          "transformation_count": 1,
+          "transformed_curve_count": 4
+        },
+        "profile_summary": { "profile_count": 3 },
+        "profile_area": { "value": 16314.15926535898, "abs_tol": 1e-6 }
+      },
+      "register_ids": ["M26", "M05"],
+      "title": "WP-D6/M26: an IGES file's type-110 lines and type-100 arcs are counted exactly and its type-124 matrix is applied",
+      "oracle": "The fixture is generated by docs/evidence/waves/WP-D6/fixtures/generate.py: two 100 x 80 rectangles (the second placed by a (200,0,0) type-124 matrix) plus an R10 circle written as two type-100 semicircle arcs. Entity census 8 lines + 2 arcs = 10 curves, 1 matrix applied to the 4 lines of the placed rectangle; closed-form area 2 x 8000 + 100*pi = 16314.15926535898 mm^2. Register M26 records that the IGES writer only ever emitted type 126/128 — this is the first reader that counts curve entities at all.",
+      "proven_red": {
+        "commit": "ce63ed1",
+        "observed": "POST /api/import/igs -> 404 {\"error\":\"Not found\"}; no IGES reader exists"
+      }
+    },
+    {
+      "id": "WP-D6-M05-dxf-open-chain-refused",
+      "corpus": "WP-D6",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "must_fail": true,
+      "steps": [
+        {
+          "op": "http",
+          "method": "POST",
+          "path": "/api/import/dxf",
+          "body_from_file": "docs/evidence/waves/WP-D6/fixtures/open_chain.dxf"
+        }
+      ],
+      "expect": {
+        "http": 422,
+        "error_text": { "contains": ["closed profile", "80"] }
+      },
+      "register_ids": ["M05"],
+      "title": "WP-D6/M05: a DXF whose outline is not closed is refused with the measured 80 mm gap, never glued shut",
+      "oracle": "The fixture is three of a 100 x 80 rectangle's four sides, so the loose-end gap is exactly 80 mm. A profile importer that snapped a gap shut would extrude a different part than the one drawn; the required behaviour is an explicit non-2xx whose reason quotes the gap.",
+      "proven_red": {
+        "commit": "ce63ed1",
+        "observed": "POST /api/import/dxf -> 404 {\"error\":\"Not found\"} — the case could not even reach a reader"
+      }
+    },
+    {
+      "id": "WP-D6-M05-dxf-self-intersection-refused",
+      "corpus": "WP-D6",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "must_fail": true,
+      "steps": [
+        {
+          "op": "http",
+          "method": "POST",
+          "path": "/api/import/dxf",
+          "body_from_file": "docs/evidence/waves/WP-D6/fixtures/bowtie.dxf"
+        }
+      ],
+      "expect": {
+        "http": 422,
+        "error_text": { "contains": ["crosses itself", "5.000000"] }
+      },
+      "register_ids": ["M05"],
+      "title": "WP-D6/M05: a self-intersecting DXF loop is refused with its crossing point, not repaired into an even-odd region",
+      "oracle": "The fixture is the classic bow-tie A(0,0) B(10,10) C(10,0) D(0,10): the two crossing edges meet exactly at (5,5). Repairing it would pick one of the two interpretations, i.e. invent a part; the required behaviour is an explicit refusal quoting the crossing point.",
+      "proven_red": {
+        "commit": "ce63ed1",
+        "observed": "POST /api/import/dxf -> 404 {\"error\":\"Not found\"}"
+      }
+    },
+    {
+      "id": "WP-D6-M26-iges-surface-only-refused",
+      "corpus": "WP-D6",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "must_fail": true,
+      "steps": [
+        {
+          "op": "http",
+          "method": "POST",
+          "path": "/api/import/igs",
+          "body_from_file": "docs/evidence/waves/WP-D6/fixtures/surfaces_only.igs"
+        }
+      ],
+      "expect": {
+        "http": 422,
+        "error_text": { "contains": ["no supported curve", "128"] }
+      },
+      "register_ids": ["M26", "M05"],
+      "title": "WP-D6/M26: a surface-only IGES is refused with the entity types it actually carries, never a 0-curve success",
+      "oracle": "AETHER-CAD's own IGES export writes exact surface records (types 190/192/128) and no curves, so importing it as a 2-D drawing must be an explicit refusal that names the surface type the file holds. This is the honesty gate for M26: 'imported 0 curves successfully' would be the same LIE the register records.",
+      "proven_red": {
+        "commit": "ce63ed1",
+        "observed": "POST /api/import/igs -> 404 {\"error\":\"Not found\"}"
+      }
+    }
+  ]
+}
