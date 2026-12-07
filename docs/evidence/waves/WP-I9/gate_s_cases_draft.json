@@ -1,0 +1,341 @@
+{
+  "wp": "WP-I9",
+  "date": "2026-12-07",
+  "status": "DRAFT — for the Lead / a follow-up product-wiring task to merge; WP-I9 must not modify the frozen tools/gate_s/** tree (V3 §5.2.2). The cases are blocked on a product entry that WP-I9's declared scope ('新 crate') does not include: there is currently no HTTP/MCP channel that can run the FEA solver, and the instrument has no FEA assertion yet.",
+  "proposed_case_file": "tools/gate_s/cases/wp_i9_fea.json",
+  "freeze_note": "The frozen corpus (docs/evidence/gate_s/FREEZE_v3.md, tag gate-s/baseline-v3) requires any corpus change to carry a case_change_record + Lead approval. Every case below is ADDITIVE (new file, new case ids); no existing case, tolerance, assertion or oracle is touched. The cases request one additive MCP product tool and three additive instrument pieces (one step-op contract, two assertion kinds); until they exist the cases can only be drafted, exactly as WP-D5/WP-D6 drafted cases for step fields that did not exist yet.",
+  "capability_ref": {
+    "plan": "docs/NEXT_ROUND_PLAN_V3.md §4.5 WP-I9 (goal: 网格生成 + 求解器; criterion: tet_mesh_converges_on_cantilever; scope: 新 crate)",
+    "capability_scope_row": "B-Rep 网格 FEA — 解禁条件「与解析算例交叉验证」",
+    "register_ids": [],
+    "register_note": "WP-I9 is a new tier-3 capability in the §2.3 解禁台账, not one of the 63 audited defects in docs/evidence/plan_audit/register.json; its register_ids list is therefore empty by design (no invented id)."
+  },
+  "instrument_additions_requested": [
+    {
+      "kind": "product-entry",
+      "name": "MCP tool `aether_fea_analyze`",
+      "semantics": "Runs one linear-static FEA on a shape built by the kernel and returns the JSON report produced by aether-fea's benchmark/report types. Proposed arguments: `{ \"geometry\": {\"kind\": \"box\", \"dx_mm\": 100, \"dy_mm\": 10, \"dz_mm\": 10} | {\"kind\": \"sphere\", \"radius_mm\": 15}, \"analysis\": {\"kind\": \"cantilever\", \"cantilever_axis\": \"X\", \"load_axis\": \"Y\", \"tip_load_n\": 100, \"material\": {\"young_modulus_mpa\": 210000, \"poisson_ratio\": 0.3}, \"element\": \"quadratic_tet\" | \"linear_tet\", \"levels\": [{\"refinement_levels\": 0, \"layers\": 8}, ...]} }`. The tool must be a **product entry over the same `aether-fea` code path the cargo criterion exercises** (no second, divergent FEA implementation), and it must fail closed (non-2xx / `supported:false` + reason) for geometry the mesher refuses and for requests that cannot meet the convergence definition. NOT PART OF WP-I9's declared scope: wiring it needs a Lead decision (aether-mcp + tool-count contract updates, same pattern/precedent as WP-D1/D5/I10)."
+    },
+    {
+      "kind": "assertion",
+      "name": "fea_convergence_report",
+      "semantics": "Reads the JSON result of an `mcp` step named `aether_fea_analyze`. Recomputes the Euler-Bernoulli oracle **inside the instrument** from the case's own specification constants (I = b·h³/12, δ = P·L³/(3·E·I)) and fails closed unless ALL of the following hold: (1) `element_type` contains `quadratic` (acceptance solve); (2) `levels.len() >= min_levels` (>=3); (3) `dof_count` strictly increases level to level; (4) `tip_deflection_mm` strictly increases level to level; (5) each level's independently recomputed `|tip - delta|/delta` equals its reported `relative_error` within `oracle_agreement_tol` (1e-12) — this catches a fabricated oracle; (6) the finest independently recomputed error is <= `finest_rel_error_max` (0.05 = the WP criterion) and <= `credible_rel_error_max` (0.01 = measured bar); (7) the report's `analytic_tip_deflection_mm` equals the instrument's recomputed δ within `oracle_agreement_tol`; (8) every level's mesh passes the volume/inverted/conformity/boundary-node/interior-node invariants listed in the case; (9) every level's `(|reaction + applied| / |applied|) <= equilibrium_rel_tol`. Missing or non-numeric fields are FAIL, never a skip."
+    },
+    {
+      "kind": "assertion",
+      "name": "fea_mesh_report",
+      "semantics": "Reads the JSON mesh section of an `aether_fea_analyze` result and compares `tet_mesh_volume_mm3` against the closed-form volume supplied by the case (`closed_form_volume_mm3`, absolute-relative tolerance `volume_rel_tol`) plus the same inverted/zero/conformity/boundary-node/interior-node invariants. Fail-closed on missing fields. This is the mesh-quality half of WP-I9 separated from the convergence half."
+    },
+    {
+      "kind": "assertion",
+      "name": "absent_fields",
+      "semantics": "Given a JSON pointer prefix and a list of field names, fails if any of the listed fields is present (or if the prefix is present but not an object). Used by the refusal cases: a refusal that still ships `tip_deflection_mm` / `levels` / `max_von_mises_mpa` is a lie about having run the analysis and must not pass. Fail-closed: a missing prefix is a FAIL for this assertion (the caller passes the exact response shape it expects)."
+    },
+    {
+      "kind": "driver-record",
+      "note": "No new http/mcp body fields are needed beyond the `json` recording already requested by case_change_records/WP-D5.json and reused by WP-D6; if that request has landed, the FEA cases need nothing further from the driver."
+    }
+  ],
+  "cases": [
+    {
+      "id": "WP-I9-CAP-cantilever-convergence",
+      "corpus": "WP-I9",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {
+          "op": "mcp",
+          "name": "aether_fea_analyze",
+          "arguments": {
+            "geometry": { "kind": "box", "dx_mm": 100.0, "dy_mm": 10.0, "dz_mm": 10.0 },
+            "analysis": {
+              "kind": "cantilever",
+              "cantilever_axis": "X",
+              "load_axis": "Y",
+              "tip_load_n": 100.0,
+              "material": { "young_modulus_mpa": 210000.0, "poisson_ratio": 0.3 },
+              "element": "quadratic_tet",
+              "levels": [
+                { "refinement_levels": 0, "layers": 8 },
+                { "refinement_levels": 1, "layers": 16 },
+                { "refinement_levels": 2, "layers": 16 },
+                { "refinement_levels": 2, "layers": 32 }
+              ]
+            }
+          }
+        }
+      ],
+      "expect": {
+        "http": 200,
+        "fea_convergence_report": {
+          "closed_form": {
+            "tip_load_n": 100.0,
+            "length_mm": 100.0,
+            "width_mm": 10.0,
+            "height_mm": 10.0,
+            "young_modulus_mpa": 210000.0
+          },
+          "min_levels": 3,
+          "element_type_contains": "quadratic",
+          "finest_rel_error_max": 0.05,
+          "credible_rel_error_max": 0.01,
+          "oracle_agreement_tol": 1e-12,
+          "volume_rel_error_max": 1e-9,
+          "max_boundary_node_surface_distance_mm": 1e-6,
+          "equilibrium_rel_tol": 1e-6,
+          "forbid_unbounded_stress_claim": true
+        }
+      },
+      "register_ids": [],
+      "title": "WP-I9: the cantilever criterion — ≥3 levels of a quadratic-tet tetrahedral mesh converge monotonically to the independently recomputed Euler-Bernoulli deflection (<5 %, measured <1 %)",
+      "oracle": "Closed form computed by the instrument from the case constants: I = b·h³/12 = 10·10³/12 = 833.333… mm⁴; δ = P·L³/(3·E·I) = 100·100³/(3·210000·833.333…) = 0.19047619047619047 mm. The measured finest level of the shipped code is 0.1904112286582182 mm (3.410e-4 relative). The case fails if the tool reports 'converged' while the mesh never refines (dof/tip must strictly increase), if it fabricates the oracle (independent comparison at 1e-12), or if any level's mesh does not conserve volume / has inverted elements.",
+      "proven_red": {
+        "commit": "ac54ed3 (base master) / product wiring absent",
+        "observed": "There is no `aether_fea_analyze` product tool at all; the equivalent MCP call answers `Unknown MCP tool 'aether_fea_analyze'`, which is the honest red for this capability (same protocol as WP-D6's MCP half)."
+      }
+    },
+    {
+      "id": "WP-I9-CAP-mesh-volume-box",
+      "corpus": "WP-I9",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {
+          "op": "mcp",
+          "name": "aether_fea_analyze",
+          "arguments": {
+            "geometry": { "kind": "box", "dx_mm": 40.0, "dy_mm": 20.0, "dz_mm": 15.0 },
+            "analysis": {
+              "kind": "cantilever",
+              "cantilever_axis": "X",
+              "load_axis": "Y",
+              "tip_load_n": 100.0,
+              "material": { "young_modulus_mpa": 210000.0, "poisson_ratio": 0.3 },
+              "element": "quadratic_tet",
+              "levels": [
+                { "refinement_levels": 1, "layers": 24 },
+                { "refinement_levels": 2, "layers": 24 }
+              ]
+            }
+          }
+        }
+      ],
+      "expect": {
+        "http": 200,
+        "fea_mesh_report": {
+          "closed_form_volume_mm3": 12000.0,
+          "volume_rel_tol": 1e-9,
+          "max_boundary_node_surface_distance_mm": 1e-6,
+          "forbid_inverted": true,
+          "require_conforming": true
+        }
+      },
+      "register_ids": [],
+      "title": "WP-I9: tetrahedralization conserves the solid volume — 40x20x15 box, tet volume = 12000 mm³ within 1e-9 relative, no inverted elements",
+      "oracle": "Closed form: 40·20·15 = 12000 mm³. In the shipped code the measured relative volume error on this mesh is 1.546e-14 and the boundary-node-to-surface distance is 5.617e-15 mm (all values printed by the test the case mirrors).",
+      "proven_red": {
+        "commit": "ac54ed3",
+        "observed": "No tetrahedral mesher exists on the base; no `aether_fea_analyze` tool."
+      }
+    },
+    {
+      "id": "WP-I9-HON-curved-brep-refused",
+      "corpus": "WP-I9",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "must_fail": true,
+      "steps": [
+        {
+          "op": "mcp",
+          "name": "aether_fea_analyze",
+          "arguments": {
+            "geometry": { "kind": "sphere", "radius_mm": 15.0 },
+            "analysis": {
+              "kind": "cantilever",
+              "cantilever_axis": "X",
+              "load_axis": "Y",
+              "tip_load_n": 100.0,
+              "material": { "young_modulus_mpa": 210000.0, "poisson_ratio": 0.3 },
+              "element": "quadratic_tet",
+              "levels": [
+                { "refinement_levels": 1, "layers": 8 },
+                { "refinement_levels": 2, "layers": 8 },
+                { "refinement_levels": 2, "layers": 16 }
+              ]
+            }
+          }
+        }
+      ],
+      "expect": {
+        "http": 422,
+        "error_text": { "contains": ["not a prismatic solid", "per-axis"] },
+        "absent_fields": { "prefix": "/result", "fields": ["levels", "tip_deflection_mm", "max_von_mises_mpa"] }
+      },
+      "register_ids": [],
+      "title": "WP-I9 honesty: a curved (non-prismatic) B-Rep is refused with the measured per-axis reason, never silently boxed/approximated",
+      "oracle": "A faceted sphere tessellation is a valid closed B-Rep surface but is not a prismatic extrusion along any principal axis; the shipped mesher refuses it with `UnsupportedGeometry` naming each axis and the measured projection area. A tool that returned a box-shaped approximation with a deflection would be the LIE this case exists to catch.",
+      "proven_red": {
+        "commit": "ac54ed3",
+        "observed": "No tool; the refusal path itself is exercised by the WP-I9 cargo test `curved_b_rep_is_refused_explicitly` (evidence: raw/acceptance_tests_nocapture.log)."
+      }
+    },
+    {
+      "id": "WP-I9-HON-single-level-not-converged",
+      "corpus": "WP-I9",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "must_fail": true,
+      "steps": [
+        {
+          "op": "mcp",
+          "name": "aether_fea_analyze",
+          "arguments": {
+            "geometry": { "kind": "box", "dx_mm": 100.0, "dy_mm": 10.0, "dz_mm": 10.0 },
+            "analysis": {
+              "kind": "cantilever",
+              "cantilever_axis": "X",
+              "load_axis": "Y",
+              "tip_load_n": 100.0,
+              "material": { "young_modulus_mpa": 210000.0, "poisson_ratio": 0.3 },
+              "element": "quadratic_tet",
+              "levels": [{ "refinement_levels": 1, "layers": 16 }]
+            }
+          }
+        }
+      ],
+      "expect": {
+        "http": 422,
+        "error_text": { "contains": ["at least three", "refinement"] },
+        "absent_fields": { "prefix": "/result", "fields": ["finest_relative_error", "tip_deflection_mm"] }
+      },
+      "register_ids": [],
+      "title": "WP-I9 honesty: one mesh level is refused — 'converged' requires at least three levels",
+      "oracle": "The criterion is about convergence under refinement; a single mesh cannot demonstrate it. The proposed product entry must refuse a one-level request with a reason naming the three-level requirement instead of returning a single-mesh number labelled 'converged'.",
+      "proven_red": {
+        "commit": "ac54ed3",
+        "observed": "No tool. The cargo benchmark itself asserts `levels.len() >= 3` in the acceptance criterion."
+      }
+    },
+    {
+      "id": "WP-I9-HON-linear-tet-not-accepted",
+      "corpus": "WP-I9",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {
+          "op": "mcp",
+          "name": "aether_fea_analyze",
+          "arguments": {
+            "geometry": { "kind": "box", "dx_mm": 100.0, "dy_mm": 10.0, "dz_mm": 10.0 },
+            "analysis": {
+              "kind": "cantilever",
+              "cantilever_axis": "X",
+              "load_axis": "Y",
+              "tip_load_n": 100.0,
+              "material": { "young_modulus_mpa": 210000.0, "poisson_ratio": 0.3 },
+              "element": "linear_tet",
+              "levels": [
+                { "refinement_levels": 0, "layers": 8 },
+                { "refinement_levels": 1, "layers": 16 },
+                { "refinement_levels": 2, "layers": 16 },
+                { "refinement_levels": 2, "layers": 32 }
+              ]
+            }
+          }
+        }
+      ],
+      "expect": {
+        "http": 200,
+        "fea_convergence_report": {
+          "closed_form": {
+            "tip_load_n": 100.0,
+            "length_mm": 100.0,
+            "width_mm": 10.0,
+            "height_mm": 10.0,
+            "young_modulus_mpa": 210000.0
+          },
+          "min_levels": 3,
+          "element_type_contains": "linear",
+          "acceptance_criterion_met": false,
+          "finest_rel_error_min": 0.05
+        }
+      },
+      "register_ids": [],
+      "title": "WP-I9 honesty: when the (measurably too stiff) constant-strain element is requested, the report must say the criterion is NOT met, not recycle the quadratic numbers",
+      "oracle": "On identical meshes the 4-node constant-strain tet is 49 % / 21 % too stiff at the meshes in the cargo evidence (tip 0.0968 mm and 0.1501 mm vs the 0.190476… mm closed form), so the report must expose `element=linear_tet`, its own measured tip deflections, and `acceptance_criterion_met=false`. This is the negative control for '把未达到判据的求解器当作达到来报'.",
+      "proven_red": {
+        "commit": "ac54ed3",
+        "observed": "No tool; the element limitation itself is measured by the cargo test `constant_strain_tets_are_stiffer_than_quadratic_tets` (raw/acceptance_tests_nocapture.log)."
+      }
+    },
+    {
+      "id": "WP-I9-HON-unconstrained-refused",
+      "corpus": "WP-I9",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "must_fail": true,
+      "steps": [
+        {
+          "op": "mcp",
+          "name": "aether_fea_analyze",
+          "arguments": {
+            "geometry": { "kind": "box", "dx_mm": 100.0, "dy_mm": 10.0, "dz_mm": 10.0 },
+            "analysis": {
+              "kind": "cantilever",
+              "cantilever_axis": "X",
+              "load_axis": "Y",
+              "tip_load_n": 100.0,
+              "material": { "young_modulus_mpa": 210000.0, "poisson_ratio": 0.3 },
+              "element": "quadratic_tet",
+              "fixed_faces": [],
+              "levels": [
+                { "refinement_levels": 1, "layers": 16 },
+                { "refinement_levels": 2, "layers": 16 },
+                { "refinement_levels": 2, "layers": 32 }
+              ]
+            }
+          }
+        }
+      ],
+      "expect": {
+        "http": 422,
+        "error_text": { "contains": ["Dirichlet", "rigid"] },
+        "absent_fields": { "prefix": "/result", "fields": ["tip_deflection_mm", "max_von_mises_mpa"] }
+      },
+      "register_ids": [],
+      "title": "WP-I9 honesty: an unconstrained body is refused (rigid-body modes), never returned as zero stress",
+      "oracle": "The shipped solver returns `FeaError::SingularSystem` naming the three translations and three rotations when no Dirichlet constraint selects a node; the product entry must surface that as a refusal, not as a successful all-zero analysis.",
+      "proven_red": {
+        "commit": "ac54ed3",
+        "observed": "No tool; the refusal is exercised by cargo test `unconstrained_and_empty_load_problems_are_refused`."
+      }
+    }
+  ],
+  "tolerances": {
+    "finest_rel_error_max": "0.05 (the WP-I9 criterion, frozen; the shipped measured finest error is 3.410e-4)",
+    "credible_rel_error_max": "0.01 (measured credibility bar; NOT a substitute for the 0.05 criterion)",
+    "volume_rel_tol": "1e-9 relative (shipped measured worst 4.7e-14)",
+    "boundary_node_surface_distance_mm": "1e-6 mm (shipped measured 0.0 mm)",
+    "oracle_agreement_tol": "1e-12 (catches a fabricated Euler-Bernoulli value)",
+    "equilibrium_rel_tol": "1e-6 (shipped measured <= 3.6e-10)"
+  },
+  "no_existing_case_touched": true,
+  "notes": [
+    "All six cases are new case ids in a new corpus file; the frozen corpus files (a_matrix.json, b_delivery.json, c_honesty.json, wp03_schema.json, wp_k5_channels.json, ...) are untouched by this WP.",
+    "The cases cannot run until a product entry exists: WP-I9's declared scope is '新 crate', so this draft plus the case_change_record is the deliverable; wiring `aether_fea_analyze` itself needs a Lead decision (it touches aether-mcp + the exact tool-count contract, precedent WP-D1/D5/I10).",
+    "The executable evidence for WP-I9 today is the cargo criterion `tet_mesh_converges_on_cantilever` and its 31 sibling tests; the draft mirrors their assertions so the future product entry is held to the same numbers, not to a weaker Gate-S variant.",
+    "The `absent_fields` and `fea_convergence_report`/`fea_mesh_report` additions are fail-closed by construction: a missing/non-numeric field is a FAIL, never a skip, and a refusal carrying numeric result fields fails."
+  ]
+}

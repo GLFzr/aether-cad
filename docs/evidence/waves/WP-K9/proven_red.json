@@ -1,0 +1,213 @@
+{
+  "work_package": "WP-K9",
+  "title": "Global tolerance system (tier 3, register R24): per-entity/per-edge tolerance model, documented combination rules through boolean/isometry/scale/sew, tolerance-parameterised boolean whose coincidence decision changes the outcome, and sew/heal that absorbs gaps up to a target tolerance and reports what it absorbed and what it left open",
+  "branch": "task/WP-K9",
+  "base_commit": "ac54ed3960ec44e16f17f94a8133525936aa857f",
+  "base_commit_short": "ac54ed3",
+  "base_commit_note": "master at W6 dispatch (docs/evidence/waves/LEAD_DECISIONS.md D-036..D-039). All WP-K9 code is committed on top of it. WP-K8 is NOT a merge base: it was never merged (D-037: evidence package missing) and this work package does not depend on NURBS control-net input.",
+  "fix_commits": [
+    "c1d1114 (aether-kernel: tolerance model, combination rules, tolerance-aware sew/heal, 10 lib unit tests)",
+    "24eec56 (per-handle tolerance state wired into alloc/boolean/transform/scale/sew + 7 kernel criteria including tolerance_propagates_through_boolean)",
+    "79a82c8 (contract v3.7 D20 additive surface: ToleranceReportContract/SewReportContract, GeometryKernelTrait::tolerance_report + sew_solid with default Err, snapshot `tolerances` field, both backends wired)",
+    "c7d149c (AutoKernel routing by handle ownership, OCCT sew via cadrum, OCCT body-level tolerance report, 7 contract v3.7 pinning tests)",
+    "acd1f79 (6 product-surface tests on /api/evaluate + shipped pocket fixture + Gate-S draft numbers)",
+    "e8789e5 (fmt + clippy -D warnings cleanups)"
+  ],
+  "protocol": "Mirrors WP-D6: the new test targets stay in the worktree while the **production sources are reverted to the base commit**, then the gate command is run (red), then the sources are restored and the same command is run green. On `ac54ed3` there is no tolerance model at all (module absent, no per-handle tolerance state, no snapshot field), so the kernel criterion cannot even compile there — recorded as a compile-time red rather than dressed up as a behavioural one. Two **destructive verifications** additionally prove that the tests catch the two cheats this work package exists to prevent: 'tolerance is stored but keeps the optimistic operand' (min instead of max) and 'sewing silently reports success'.",
+  "recorded_at": "2026-12-07",
+  "cargo": "cargo 1.99.0, always `-j 1`",
+  "target_dir": "G:/newcad/target/WP-K9",
+  "environment": {
+    "CARGO_TARGET_DIR": "G:/newcad/target/WP-K9",
+    "OCCT_ROOT": "G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD",
+    "RUST_TEST_THREADS": "1"
+  },
+  "red_runs": [
+    {
+      "command": "cargo test -j 1 -p aether-kernel --test wp_k9_tolerance",
+      "production_sources": "ac54ed3 (production sources) + the new test file from HEAD",
+      "reverted_files": [
+        "crates/aether-kernel/src/lib.rs (module registration reverted)",
+        "crates/aether-kernel/src/tessellator.rs (per-handle tolerance state reverted)",
+        "crates/aether-kernel/src/tolerance.rs (module moved out of the tree)"
+      ],
+      "exit_code": 101,
+      "summary": "error: could not compile `aether-kernel` (test \"wp_k9_tolerance\") due to previous errors",
+      "representative_output": "error[E0432]: unresolved import `aether_kernel::tolerance`; error[E0433]: cannot find `tolerance` in `aether_kernel`; error[E0599]: no method named `tolerance_model` found for struct `HybridGeometryKernel` (x5); error[E0599]: no method named `set_tolerance_model` found for struct `HybridGeometryKernel`",
+      "note": "A compile-time red, and it is the honest one: on the base commit the kernel has no tolerance model, no per-handle tolerance state and no snapshot field, so there is nothing for the criterion to call. It is NOT presented as a behavioural failure.",
+      "evidence": "docs/evidence/waves/WP-K9/raw/proven_red_baseline.log"
+    }
+  ],
+  "destructive_verification": [
+    {
+      "id": "mutation_min_rule",
+      "change": "crates/aether-kernel/src/tolerance.rs: ToleranceModel::propagate_boolean used `.min()` instead of `.max()` for the two operands (the 'tolerance is stored but keeps the optimistic operand' cheat)",
+      "command": "cargo test -j 1 -p aether-kernel --test wp_k9_tolerance",
+      "exit_code": 101,
+      "which_test_turned_red": "tolerance_propagates_through_boolean",
+      "representative_output": "panicked at crates/aether-kernel/tests/wp_k9_tolerance.rs:57 (the propagated-tolerance assertion); test result: FAILED. 6 passed; 1 failed",
+      "restored": "git checkout HEAD -- crates/aether-kernel/src/tolerance.rs, then the same command exits 0 with 7 passed (docs/evidence/waves/WP-K9/raw/green_criterion.log)",
+      "evidence": "docs/evidence/waves/WP-K9/raw/mutation_min_rule.log"
+    },
+    {
+      "id": "mutation_silent_sew_success",
+      "change": "crates/aether-kernel/src/tolerance.rs: when no gap can be absorbed, the sewing report claimed gaps_absorbed = gaps_found, gaps_remaining = 0, status = sealed and warning = None while the geometry was returned untouched (the 'silently repaired' LIE that contract D4/D15 and register R24 forbid)",
+      "command": "cargo test -j 1 -p aether-kernel --test wp_k9_tolerance",
+      "exit_code": 101,
+      "which_test_turned_red": "sew_reports_absorbed_remaining_and_max_residual",
+      "representative_output": "panicked at crates/aether-kernel/tests/wp_k9_tolerance.rs:280 (the 'a failed sew must warn, never silently succeed' assertion); test result: FAILED. 6 passed; 1 failed",
+      "restored": "git checkout HEAD -- crates/aether-kernel/src/tolerance.rs, then the same command exits 0 with 7 passed",
+      "evidence": "docs/evidence/waves/WP-K9/raw/mutation_silent_sew_success.log"
+    }
+  ],
+  "cases": [
+    {
+      "id": "tolerance_propagates_through_boolean",
+      "criterion": "required (V3 §4.3 WP-K9 judge)",
+      "register_ids": [
+        "R24"
+      ],
+      "test": "crates/aether-kernel/tests/wp_k9_tolerance.rs::tolerance_propagates_through_boolean",
+      "red_command": "cargo test -j 1 -p aether-kernel --test wp_k9_tolerance",
+      "red_exit_code": 101,
+      "red_output_summary": "Does not compile on the base: unresolved import `aether_kernel::tolerance` / no `tolerance_model` on HybridGeometryKernel. There is no tolerance model to propagate on `ac54ed3`.",
+      "red_evidence": "docs/evidence/waves/WP-K9/raw/proven_red_baseline.log",
+      "green_command": "cargo test -j 1 -p aether-kernel --test wp_k9_tolerance tolerance_propagates_through_boolean",
+      "green_exit_code": 0,
+      "green_output_summary": "base 1e-9 mm (analytic_exact) + tool 5e-5 mm (declared) -> result 5.00000010e-5 mm == max(1e-9, 5e-5) + 1e-9 (abs err < 1e-18). The rule is not min (result > 4.9e-5) and not additive over operands (result < 5.1e-5). Every stored TopoVertex tolerance of the result's exact B-Rep equals the propagated value. A second boolean reports 5.00000020e-5 mm, i.e. one round-off step per operation, never a reset.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-K9/raw/criterion_tolerance_propagates_through_boolean.log",
+        "docs/evidence/waves/WP-K9/raw/green_criterion.log"
+      ]
+    },
+    {
+      "id": "boolean_outcome_depends_on_the_declared_tolerance",
+      "criterion": "required (proves the tolerance participates in the decision, not only in a field)",
+      "register_ids": [
+        "R24"
+      ],
+      "test": "crates/aether-kernel/tests/wp_k9_tolerance.rs::boolean_outcome_depends_on_the_declared_tolerance",
+      "red_exit_code": 101,
+      "red_output_summary": "Does not compile on the base (no boolean_with_tolerance / no ToleranceModel).",
+      "red_evidence": "docs/evidence/waves/WP-K9/raw/proven_red_baseline.log",
+      "green_command": "cargo test -j 1 -p aether-kernel --test wp_k9_tolerance boolean_outcome_depends_on_the_declared_tolerance",
+      "green_exit_code": 0,
+      "green_output_summary": "Two boxes differing by 5e-4 mm in x. At a 1e-3 mm declaration the union is a tolerance-relative no-op (duplicate_operand = true, bbox delta 5.000e-4 mm, warning present, volume 400000.000000 mm^3). At a 1e-9 mm declaration the same pair is a real union (duplicate_operand = false, volume 400002.000000 mm^3). The measured difference is 2.000000 mm^3, so tightening the tolerance changes the boolean's outcome.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-K9/raw/green_criterion.log"
+      ]
+    },
+    {
+      "id": "tolerance_combination_rules",
+      "criterion": "required (D20.2 rules: isometry preserves, scale multiplies, sew raises to the measured residual, edge-belongs-to-face uses the sum)",
+      "register_ids": [
+        "R24"
+      ],
+      "tests": [
+        "crates/aether-kernel/tests/wp_k9_tolerance.rs::tolerance_survives_transform_and_scales_with_scale",
+        "crates/aether-kernel/tests/wp_k9_tolerance.rs::tolerance_drives_point_and_edge_face_equivalence",
+        "crates/aether-kernel/src/tolerance.rs::tests::combination_rules_have_the_documented_numbers",
+        "crates/aether-kernel/src/tolerance.rs::tests::predicates_use_the_model_tolerance"
+      ],
+      "red_exit_code": 101,
+      "red_output_summary": "Does not compile on the base (no ToleranceModel, no after_isometry / after_scale / absorb).",
+      "green_command": "cargo test -j 1 -p aether-kernel --lib tolerance",
+      "green_exit_code": 0,
+      "green_output_summary": "10/10 lib unit tests pass: 1e-9 + 5e-5 -> 5.00000010e-5; isometry preserves 5e-5; scale 2.5 multiplies 1e-9 -> 2.5e-9; absorb(3e-6) raises the body value and absorb(0/NaN/2.0) is refused; point coincidence flips between 1e-9 and 1e-5; edge-belongs-to-face accepts 6.5e-6 and rejects 7.5e-6 on 3e-6 + 4e-6.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-K9/raw/green_kernel_lib.log"
+      ]
+    },
+    {
+      "id": "sew_reports_absorbed_remaining_and_max_residual",
+      "criterion": "required (V3: 缝合/修复 must absorb below the target tolerance and report absorbed / remaining / max residual)",
+      "register_ids": [
+        "R24"
+      ],
+      "tests": [
+        "crates/aether-kernel/tests/wp_k9_tolerance.rs::sew_reports_absorbed_remaining_and_max_residual",
+        "crates/aether-kernel/tests/wp_k9_tolerance.rs::reported_gaps_carry_both_half_edges",
+        "crates/aether-kernel/src/tolerance.rs::tests::sew_absorbs_gaps_within_target_and_reports_tolerance",
+        "crates/aether-kernel/src/tolerance.rs::tests::sew_refuses_to_absorb_gaps_above_target_and_says_so",
+        "crates/aether-kernel/src/tolerance.rs::tests::sew_partial_success_carries_warning_and_rejects_bad_targets"
+      ],
+      "red_exit_code": 101,
+      "red_output_summary": "Does not compile on the base (no find_gaps / sew_solid).",
+      "green_command": "cargo test -j 1 -p aether-kernel --lib tolerance ; cargo test -j 1 -p aether-kernel --test wp_k9_tolerance",
+      "green_exit_code": 0,
+      "green_output_summary": "A 5e-5 mm seam on a split 100x80x50 box: found 4 gaps, target 1e-4 absorbs 4/4 (remaining 0, residual 0, 4 vertices welded, watertight, volume 400000.4 = 100*80*(50+5e-5)); target 1e-6 absorbs 0/4 (remaining 4, max residual 5e-5, status not_sealed, warning names the count, geometry returned untouched). Partial case (8 absorbed / 4 remaining at 2e-3 residual) reports partially_sealed + warning. Bad targets (0, NaN, 5.0 mm) are Err.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-K9/raw/green_kernel_lib.log"
+      ]
+    },
+    {
+      "id": "contract_v3_7_surface",
+      "criterion": "required (contract v3.7 D20.1/D20.3/D20.5: the report is frozen and an invalid report is rejected)",
+      "register_ids": [
+        "R24"
+      ],
+      "test": "crates/aether-contracts/tests/contract_v3_7.rs (6 tests)",
+      "red_exit_code": 101,
+      "red_output_summary": "Does not compile on the base (no contract_v3_7 module, no `tolerances` field on ConstructiveStepSnapshot).",
+      "green_command": "cargo test -j 1 -p aether-contracts --test contract_v3_7",
+      "green_exit_code": 0,
+      "green_output_summary": "6/6: documented defaults; report validation rejects 0 / NaN / negative / > 1 mm / max_entity mismatch; a sew report cannot claim sealed with a remaining gap, an over-target residual, more absorbed than found, or a warning; a non-sealed report without a warning is rejected; the nine JSON keys are frozen and round-trip; a legacy snapshot without `tolerances` deserialises to None; the trait defaults refuse with errors naming D20.1/D20.3.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-K9/raw/green_contract.log"
+      ]
+    },
+    {
+      "id": "product_surface_tolerance_report",
+      "criterion": "required (the report must be observable, not an internal field: it must appear in the shipped /api/evaluate snapshot)",
+      "register_ids": [
+        "R24"
+      ],
+      "test": "crates/aether-app/tests/wp_k9_tolerance_product.rs (6 tests)",
+      "red_exit_code": 101,
+      "red_output_summary": "On the base the snapshot has no `tolerances` key at all.",
+      "green_command": "cargo test -j 1 -p aether-app --test wp_k9_tolerance_product",
+      "green_exit_code": 0,
+      "green_output_summary": "6/6: /api/evaluate snapshot 0 carries solid_tolerance_mm 1e-9 / analytic_exact / note null and still measures 400000 mm^3; the shipped fixture docs/evidence/waves/WP-K9/fixtures/wp_k9_pocket.aether reports [1e-9, 1e-9, 2e-9] with the last step propagated_boolean; adding the field does not disturb faces/edges/bbox; in the OCCT build a plain box still reports analytic_exact (routing follows the handle, not the build) while an OCCT-owned fillet body reports 1e-7 / occt_default with a note naming BRep_Tool::Tolerance.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-K9/raw/green_product.log",
+        "docs/evidence/waves/WP-K9/raw/green_product_nocct.log"
+      ]
+    }
+  ],
+  "suite_results": {
+    "tree": "see docs/evidence/waves/WP-K9/raw/final_tree.txt (git rev-parse HEAD of the tested tree)",
+    "fmt": "cargo fmt --all -- --check -> exit 0 (docs/evidence/waves/WP-K9/raw/fmt_check.log)",
+    "clippy": "cargo clippy -j 1 --workspace --all-targets -- -D warnings -> exit 0 (docs/evidence/waves/WP-K9/raw/clippy_workspace.log)",
+    "workspace_default": "cargo test -j 1 --workspace -> 126 test binaries / 762 passed / 0 failed / 0 ignored, exit 0 (docs/evidence/waves/WP-K9/raw/test_workspace_default.log)",
+    "analytic": "cargo test -j 1 -p aether-app -p aether-kernel -p aether-lang -p aether-mcp --no-default-features -> 81 test binaries / 423 passed / 0 failed, exit 0 (docs/evidence/waves/WP-K9/raw/test_analytic.log)",
+    "criterion_alone": "cargo test -j 1 -p aether-kernel --test wp_k9_tolerance tolerance_propagates_through_boolean -> 1 passed (docs/evidence/waves/WP-K9/raw/criterion_tolerance_propagates_through_boolean.log)",
+    "kernel_criterion_default": "cargo test -j 1 -p aether-kernel --test wp_k9_tolerance -> 7 passed (raw/green_kernel_criterion.log)",
+    "kernel_criterion_analytic": "cargo test -j 1 -p aether-kernel --no-default-features --test wp_k9_tolerance -> 7 passed (raw/green_kernel_nocct.log)",
+    "product_default": "cargo test -j 1 -p aether-app --test wp_k9_tolerance_product -> 6 passed (raw/green_product.log)",
+    "product_analytic": "cargo test -j 1 -p aether-app --no-default-features --test wp_k9_tolerance_product -> 4 passed (2 occt-gated by design; raw/green_product_nocct.log)",
+    "contract": "cargo test -j 1 -p aether-contracts --test contract_v3_7 -> 6 passed (raw/green_contract.log)",
+    "kernel_lib": "cargo test -j 1 -p aether-kernel --lib tolerance -> 10 passed (9 WP-K9 unit tests + 1 pre-existing profile2d test matched by the filter; raw/green_kernel_lib.log)"
+  },
+  "test_inventory": {
+    "new_tests": 28,
+    "new_tests_breakdown": {
+      "crates/aether-kernel/src/tolerance.rs (#[cfg(test)] mod)": 9,
+      "crates/aether-kernel/tests/wp_k9_tolerance.rs": 7,
+      "crates/aether-contracts/tests/contract_v3_7.rs": 6,
+      "crates/aether-app/tests/wp_k9_tolerance_product.rs": 6
+    },
+    "removed_or_skipped_existing_tests": 0,
+    "existing_assertion_updates": [],
+    "counted_with": "git grep -h -E '^\\s*#\\[(tokio::)?test\\]' HEAD -- 'crates/*.rs' 'crates/**/*.rs' | wc -l => 762 at the WP-K9 tip; the same command gives 726 at ac54ed3, and the +36 delta contains the 28 WP-K9 tests plus the tests merged in from task/WP-K8. Per-file: tolerance.rs 9, wp_k9_tolerance.rs 7, contract_v3_7.rs 6, wp_k9_tolerance_product.rs 6. NB the `cargo test --lib tolerance` filter reports 10 passed because it also matches an existing profile2d test whose name contains 'tolerance'."
+  },
+  "gate_s": {
+    "cases": 5,
+    "pass_refused_lie_unknown": "not run by WP-K9 (the frozen tools/gate_s/** is owned by gate-fix); the draft + case_change_record are delivered for merge",
+    "draft": "docs/evidence/waves/WP-K9/gate_s_cases_draft.json",
+    "case_change_record": "docs/evidence/gate_s/case_change_records/WP-K9.json"
+  },
+  "note_on_base_sha": "ac54ed3 is the master tip the branch was created from and the commit every red run was taken against (docs/evidence/waves/LEAD_DECISIONS.md D-036..D-039); the tolerance module, the per-handle state and the snapshot field do not exist there.",
+  "merge_commits": [
+    "4df6b71 (merge of master 167f7b1 — WP-K8 NURBS + D-040..D-043 — into task/WP-K9; contract appendices kept in order v3.6 then v3.7)"
+  ]
+}
