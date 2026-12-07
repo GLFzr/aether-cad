@@ -1,11 +1,7 @@
 # WP-I2 clippy check
-# HEAD: be91d23d7186db74ea7a5f707428cdaecfb30250
+# HEAD: 4918ffa014467e67cd8076c0a6f6272343c84750
 # command: cargo clippy -j 1 -p aether-lang -p aether-assembly -p aether-mcp -p aether-kernel --all-targets -- -D warnings
 # exit code: 0
 
     Checking aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I2\crates\aether-kernel)
-    Checking aether-lang v0.1.0 (G:\newcad\.worktrees\WP-I2\crates\aether-lang)
-    Checking aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-I2\crates\aether-assembly)
-    Checking aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-I2\crates\aether-decompiler)
-    Checking aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-I2\crates\aether-mcp)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 17.67s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.17s
