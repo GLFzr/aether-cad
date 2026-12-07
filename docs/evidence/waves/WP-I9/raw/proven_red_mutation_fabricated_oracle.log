@@ -1,0 +1,34 @@
+# base tree: 738ecdb fix(wp-i9): review follow-ups - explicit quadratic element_type assertion (B5), prune stale 3-tet module comment (B3), document negative_tet_count as post-normalization census (B8) (clean committed tree)
+# mutation: one-line uncommitted edit in crates/aether-fea/src/benchmark.rs:
+warning: in the working copy of 'crates/aether-fea/src/benchmark.rs', LF will be replaced by CRLF the next time Git touches it
+#   diff --git a/crates/aether-fea/src/benchmark.rs b/crates/aether-fea/src/benchmark.rs
+#   index 4be9754..9a73dc7 100644
+#   --- a/crates/aether-fea/src/benchmark.rs
+#   +++ b/crates/aether-fea/src/benchmark.rs
+#   @@ -136 +136 @@ impl CantileverSpec {
+#   -        self.width_mm * self.height_mm.powi(3) / 12.0
+#   +        self.width_mm * self.height_mm.powi(3) / 3.0
+$ cargo test -j 1 -p aether-fea --test wp_i9_fea tet_mesh_converges_on_cantilever
+   Compiling aether-fea v0.1.0 (G:\newcad\.worktrees\WP-I9\crates\aether-fea)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.15s
+     Running tests\wp_i9_fea.rs (G:/newcad/target/WP-I9\debug\deps\wp_i9_fea-a679c2038d82a584.exe)
+
+running 1 test
+test tet_mesh_converges_on_cantilever ... FAILED
+
+failures:
+
+---- tet_mesh_converges_on_cantilever stdout ----
+
+thread 'tet_mesh_converges_on_cantilever' (185140) panicked at crates\aether-fea\tests\wp_i9_fea.rs:106:5:
+the report's Euler-Bernoulli oracle 0.047619047619047616 disagrees with the independently computed 0.19047619047619047
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    tet_mesh_converges_on_cantilever
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 9.77s
+
+error: test failed, to rerun pass `-p aether-fea --test wp_i9_fea`
+exit=101

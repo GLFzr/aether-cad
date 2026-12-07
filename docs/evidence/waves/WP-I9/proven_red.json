@@ -9,9 +9,10 @@
     "72ef23d (aether-fea crate skeleton: welded closed surface mesh TriMesh + TetMesh quality/census core + 9 unit tests)",
     "8d869a0 (prismatic eight-tet mesher with detection/refinement/tet split, linear constant-strain FEM: element/assembly/PCG/Dirichlet/traction/stress, 24 unit tests)",
     "d10cd45 (ten-node quadratic tetrahedron solver, cantilever convergence benchmark, 5 integration acceptance tests incl. the required criterion)",
-    "88fb551 (acceptance test computes the Euler-Bernoulli oracle independently and rejects a fabricated one; evidence prints; pure-JSON convergence example)"
+    "88fb551 (acceptance test computes the Euler-Bernoulli oracle independently and rejects a fabricated one; evidence prints; pure-JSON convergence example)",
+    "738ecdb (review follow-ups: explicit quadratic element_type assertion (B5), stale 3-tet module comment removed (B3), negative_tet_count documented as a post-normalization census (B8); the two mutation reds were re-collected on this tree)"
   ],
-  "protocol": "This is a NEW-CAPABILITY work package: on the base commit there is no `aether-fea` crate at all, so the honest red baseline is the absence red — `cargo test -p aether-fea` cannot resolve the package (exit 101). Because a compile/absence red alone does not prove the acceptance test is non-vacuous, two adversarial mutation reds were also recorded after the implementation: (A) make the benchmark ignore every refinement level and always mesh the coarsest grid (a 'does not converge but reports convergence' lie) — the monotonicity assertion must go red; (B) fabricate the closed-form oracle inside the report (I = b·h³/3 instead of b·h³/12) — the test's independently computed Euler-Bernoulli value must catch it. Both mutations were reverted with `git checkout --` and the suite re-ran green (see suite_results).",
+  "protocol": "This is a NEW-CAPABILITY work package: on the base commit there is no `aether-fea` crate at all, so the honest red baseline is the absence red — `cargo test -p aether-fea` cannot resolve the package (exit 101). Because a compile/absence red alone does not prove the acceptance test is non-vacuous, two adversarial mutation reds were also recorded after the implementation: (A) make the benchmark ignore every refinement level and always mesh the coarsest grid (a 'does not converge but reports convergence' lie) — the monotonicity assertion must go red; (B) fabricate the closed-form oracle inside the report (I = b·h³/3 instead of b·h³/12) — the test's independently computed Euler-Bernoulli value must catch it. Both mutations were reverted with `git checkout --` and the suite re-ran green (see suite_results). Review follow-up (B1/B2): the two mutation reds were re-collected on the clean committed tree 738ecdb (with the per-log provenance header: base-tree sha, the one-line diff, the command, exit code), and the whole raw/ directory — all 13 *.log files — is now committed to the repository after merging the Lead's `!docs/evidence/**/*.log` .gitignore fix. The base-absence red was captured on the base commit itself and is unchanged.",
   "recorded_at": "2026-12-07",
   "cargo": "cargo 1.99.0, always `-j 1` for tests/builds and `-j 2` for clippy",
   "target_dir": "G:/newcad/target/WP-I9",
@@ -34,21 +35,21 @@
     {
       "id": "mutation-A-fake-convergence",
       "command": "cargo test -j 1 -p aether-fea --test wp_i9_fea tet_mesh_converges_on_cantilever",
-      "tree": "d10cd456b6dd98af349785aa2ad44bf7a918bff9 with a temporary one-line mutation in crates/aether-fea/src/benchmark.rs: `MeshOptions::new(level.refinement_levels, level.layers)` -> `MeshOptions::new(0, 8)`",
+      "tree": "738ecdb43ceda3c249c1559e246f4efb67223714 (clean committed tree) + one temporary one-line uncommitted edit of crates/aether-fea/src/benchmark.rs, reverted with `git checkout --` after the run; the log header records the base tree and the one-line diff",
       "exit_code": 101,
       "summary": "test result: FAILED. 0 passed; 1 failed — tip deflection is not monotonically increasing under refinement: [0.1874603714717081, 0.1874603714717081, 0.1874603714717081, 0.1874603714717081]",
-      "representative_output": "thread 'tet_mesh_converges_on_cantilever' panicked at crates\\aether-fea\\tests\\wp_i9_fea.rs:153:5:\ntip deflection is not monotonically increasing under refinement: [0.1874603714717081, 0.1874603714717081, 0.1874603714717081, 0.1874603714717081]",
-      "note": "The lie class this WP must not commit: report 'converged' while the mesh never refined. The assertion that catches it is the strictly increasing tip deflection (and the strictly increasing dof count) — the mutation made all four levels identical.",
+      "representative_output": "thread 'tet_mesh_converges_on_cantilever' panicked at crates\\aether-fea\\tests\\wp_i9_fea.rs:160:5:\ntip deflection is not monotonically increasing under refinement: [0.1874603714717081, 0.1874603714717081, 0.1874603714717081, 0.1874603714717081]",
+      "note": "The lie class this WP must not commit: report 'converged' while the mesh never refined. The assertion that catches it is the strictly increasing tip deflection (and the strictly increasing dof count) — the mutation made all four levels identical. Log header records: `# base tree: 738ecdb … (clean committed tree)` and the one-line diff.",
       "evidence": "docs/evidence/waves/WP-I9/raw/proven_red_mutation_fake_convergence.log"
     },
     {
       "id": "mutation-B-fabricated-oracle",
       "command": "cargo test -j 1 -p aether-fea --test wp_i9_fea tet_mesh_converges_on_cantilever",
-      "tree": "d10cd456b6dd98af349785aa2ad44bf7a918bff9 with a temporary one-line mutation in crates/aether-fea/src/benchmark.rs: I = b·h³/12 -> I = b·h³/3",
+      "tree": "738ecdb43ceda3c249c1559e246f4efb67223714 (clean committed tree) + one temporary one-line uncommitted edit of crates/aether-fea/src/benchmark.rs, reverted with `git checkout --` after the run; the log header records the base tree and the one-line diff",
       "exit_code": 101,
       "summary": "test result: FAILED. 0 passed; 1 failed — the report's Euler-Bernoulli oracle 0.047619047619047616 disagrees with the independently computed 0.19047619047619047",
       "representative_output": "thread 'tet_mesh_converges_on_cantilever' panicked at crates\\aether-fea\\tests\\wp_i9_fea.rs:106:5:\nthe report's Euler-Bernoulli oracle 0.047619047619047616 disagrees with the independently computed 0.19047619047619047",
-      "note": "The acceptance test recomputes δ = P·L³/(3·E·I) with I = b·h³/12 from the benchmark definition (never from the crate's report), so a fabricated closed form cannot make the 5 % criterion pass. This is the '不得伪造闭式解' guard, proven by mutation rather than asserted in prose.",
+      "note": "The acceptance test recomputes δ = P·L³/(3·E·I) with I = b·h³/12 from the benchmark definition (never from the crate's report), so a fabricated closed form cannot make the 5 % criterion pass. This is the '不得伪造闭式解' guard, proven by mutation rather than asserted in prose. Log header records: `# base tree: 738ecdb … (clean committed tree)` and the one-line diff.",
       "evidence": "docs/evidence/waves/WP-I9/raw/proven_red_mutation_fabricated_oracle.log"
     }
   ],
@@ -118,7 +119,7 @@
   "suite_results": {
     "required_command": {
       "command": "cargo test -j 1 -p aether-fea",
-      "tree": "340b230",
+      "tree": "738ecdb43ceda3c249c1559e246f4efb67223714 (clean committed tree; the two later evidence-repair commits are docs-only)",
       "exit_code": 0,
       "test_binaries": 2,
       "passed": 32,
@@ -129,7 +130,7 @@
     },
     "analytic_command": {
       "command": "cargo test -j 1 -p aether-fea --no-default-features",
-      "tree": "340b230",
+      "tree": "738ecdb43ceda3c249c1559e246f4efb67223714",
       "exit_code": 0,
       "passed": 32,
       "failed": 0,
@@ -164,7 +165,8 @@
   },
   "merge_commits": [
     "9060c49929a79f728c2ecfd49444f967b874fd67 (merge of master 167f7b1 — WP-K8 NURBS + contract + lead decisions — into task/WP-I9; no conflicts)",
-    "09f738be02a964a983b7bd4477af264f06ab9db6 (merge of master 243043d — WP-K2/K4/K6 REVIEW backfills, docs only — final tree under test; no conflicts)"
+    "09f738be02a964a983b7bd4477af264f06ab9db6 (merge of master 243043d — WP-K2/K4/K6 REVIEW backfills, docs only — final tree under test; no conflicts)",
+    "c1c5d43 (merge of master 95bfa6c — .gitignore evidence-log fix + WP-K9 tolerance system — into task/WP-I9; no conflicts; the WP-I9 code tree is unchanged)"
   ],
   "gate_s": {
     "cases": 6,
@@ -172,5 +174,18 @@
     "draft": "docs/evidence/waves/WP-I9/gate_s_cases_draft.json",
     "case_change_record": "docs/evidence/gate_s/case_change_records/WP-I9.json"
   },
-  "note_on_scope": "V3 §4.5 gives WP-I9 the scope '新 crate'. This implementation adds crates/aether-fea/** plus the minimal workspace plumbing required by V3 §5 (root Cargo.toml members; a documented dev-profile opt-level = 2 override in the same style as the T9.3 block, needed because the acceptance solve is a sparse PCG over ~37k DOF). It does not touch aether-contracts, the kernel, the app, the MCP server or tools/gate_s/**."
+  "note_on_scope": "V3 §4.5 gives WP-I9 the scope '新 crate'. This implementation adds crates/aether-fea/** plus the minimal workspace plumbing required by V3 §5 (root Cargo.toml members; a documented dev-profile opt-level = 2 override in the same style as the T9.3 block, needed because the acceptance solve is a sparse PCG over ~37k DOF). It does not touch aether-contracts, the kernel, the app, the MCP server or tools/gate_s/**.",
+  "review_followups": {
+    "review": "docs/evidence/waves/WP-I9/REVIEW.md (independent review rev-i9, PASS with conditions)",
+    "B1_raw_logs_not_committed": "FIXED: merged the Lead `!docs/evidence/**/*.log` .gitignore fix from master and committed all 13 raw *.log files (verified with `git ls-tree -r --name-only HEAD | grep WP-I9/raw/`).",
+    "B2_mutation_provenance": "FIXED by re-collection: both mutation logs were re-run on the clean committed tree 738ecdb43ceda3c249c1559e246f4efb67223714 with a provenance header (base tree + diff + command + exit code) and reverted with git checkout --; proven_red.json/raw/README now name that tree.",
+    "B3_stale_3tet_comment": "FIXED in the prism.rs module documentation (now states every prism is split into eight tets and why the 3-tet split was rejected, with the measured counting evidence).",
+    "B4_stale_merge_provenance": "FIXED in REPORT header (latest merge c1c5d43 = master 95bfa6c; code/evidence tree 738ecdb; later commits are evidence-only).",
+    "B5_element_type_assertion": "FIXED in the acceptance test: `report.element_type.contains(\"quadratic\")` is asserted explicitly.",
+    "B6_four_level_wording": "FIXED in REPORT: \"4 levels\" restated as 4 nested meshes (cross-section red 0/1/2 + the 4th level refines axial layers).",
+    "B7_workspace_warning_wording": "FIXED in REPORT and raw/README: the default product build has exactly one existing build-script warning (aether-kernel-occt NURBS bridge line) and no compiler warnings; the analytic build has none.",
+    "B8_negative_tet_count": "DOCUMENTED: MeshQuality::negative_tet_count is a post-normalization census (always 0 by construction because from_raw re-orients); the REPORT now states the meaningful invariants are zero-volume/conformity/volume conservation.",
+    "B9_gate_s_proven_red_text": "ACCEPTED as DRAFT boundary (no product entry exists; wiring is a Lead decision per D-044); the cases remain blocked_on product wiring and this is stated in both the draft and case_change_record.",
+    "B10_worst_quality_numbers": "FIXED in REPORT §4.4: 0.0497 / 10.68° is the worst of the four levels (level 2); the finest level is 0.0876 / 18.43°."
+  }
 }
