@@ -1,0 +1,14 @@
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built against OCCT 10.0.26100.0 SDK headers (MSVC toolset 14.44.35207)
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-SLIE\crates\aether-kernel-occt)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.45s
+     Running tests\zz_scratch_slie.rs (G:/newcad/target/WP-SLIE\debug\deps\zz_scratch_slie-3b9fe9275fb52b22.exe)
+
+running 1 test
+SCRATCH: 18 edges total, 16 convex: [(1, 50.0), (2, 80.0), (3, 50.0), (4, 80.0), (5, 100.0), (6, 50.0), (7, 100.0), (8, 100.0), (9, 80.0), (10, 37.6952059079662), (11, 37.69520590796618), (12, 100.0), (13, 50.0), (14, 80.0), (15, 37.6952059079662), (16, 37.69520590796618)]
+SCRATCH: selector edges(convex) -> 16 ids [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+SCRATCH: fillet Ok volume 388690.2664470767 -> 387772.1628466344 (delta -918.1036004422931), warning=None, honesty=Some(RepresentationHonesty { representation: ManifoldSolidBrep, degraded: false, degraded_reason: None, accuracy: AccuracyContract { kind: Exact, value: None, unit: Dimensionless }, schema: None })
+SCRATCH: face kinds {"Cylinder": 14, "Plane": 6, "Sphere": 8, "Torus": 4}, faces 32
+test scratch_s16_fixture ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+

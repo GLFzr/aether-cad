@@ -1,0 +1,22 @@
+# WP-SLIE S11 product-channel probe (private default binary, commit 2226e88)
+# POST /api/evaluate {"source_code":"let keep = box(dx=10mm,...); let drop = box(dx=20mm,...);","include_mesh":false}
+result keys: cache_hits, content, degraded=True, degraded_reason, fillet_checks,
+  final_handle, health_issues, kernel_calls, multi_body, not_audited_as_part, source,
+  status, step_count, supported, tool, tool_body_steps
+multi_body:
+  aggregate_volume_mm3 = 9000.0
+  body_count = 2
+  bodies = [ {handle:1, name:"keep", volume_mm3:1000.0},
+             {handle:2, name:"drop", volume_mm3:8000.0} ]
+  degraded = true
+  degraded_reason = "multi-body aggregate (register S11): the program leaves 2 independent root
+    bodies (keep, drop) that are not consumed by any later feature, so the workspace reports them
+    all instead of silently keeping only the last one. The aggregate volume 9000.000000 mm^3 is
+    the sum of each body's own volume ('keep' = 1000.000000 mm^3, 'drop' = 8000.000000 mm^3); a
+    single solid handle does not represent a compound, so this snapshot is a *report* over the
+    bodies - exports and single-handle measurements still serve the last body ('drop'). Use
+    boolean_union to merge the bodies into one multi-body solid, or evaluate them one at a time."
+snapshots: 3
+  0 keep Extrude 1000.0 honesty.degraded=false
+  1 drop Extrude 8000.0 honesty.degraded=false
+  2 __workspace_aggregate__ MultiBodyAggregate 9000.0 honesty.degraded=true
