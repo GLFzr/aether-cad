@@ -1,8 +1,10 @@
-# WP-K8 diff-stat evidence (REVIEW B-2③), re-measured after the master re-merge
-# measured_commit: 9a9c191 — evidence re-collection after 'git merge master' (merge commit 14748cd, master 1550024).
-# The commit that adds this file only appends it; no code or evidence number changes in that commit.
-# base: 3f463bf (master before WP-K8 was merged). WP-K8 commits: 1492e87, 0a1107f, 3ac5806 (merge), 9edb1d0,
-#       519e289 (B-1/B-2 fix), 4bf3fd7 (diff-stat), 14748cd (merge master 1550024), 9a9c191 (re-collected evidence).
+# WP-K8 diff-stat evidence (REVIEW B-2③), final state
+# measured_commit: 46fca75 (docs-only master-reference update). The commit that adds this file only
+# replaces this file's content; no code or evidence numbers change in it.
+# branch commits: 1492e87, 0a1107f, 3ac5806 (merge 3f463bf), 9edb1d0 (evidence), 519e289 (B-1/B-2 fix),
+#                 4bf3fd7 (diff-stat), 14748cd (merge master 1550024), 9a9c191 (re-collected evidence),
+#                 1c36c26 (post-merge diff-stat), e5c6514 (merge master 7339d8f, docs-only delta), 46fca75
+# base: 3f463bf (master before WP-K8 was merged). Current master: 7339d8f.
 
 ## A. code + contract only: git diff --stat 3f463bf..3ac5806
  crates/aether-contracts/src/lib.rs                 |  60 +++
@@ -86,13 +88,13 @@
  docs/evidence/waves/WP-K8/raw/witness_lang_dsl.log |  17 +
  28 files changed, 4454 insertions(+), 77 deletions(-)
 
-## D. final branch tip vs merged master: git diff --stat 1550024..9a9c191
+## D. final branch tip vs merged master: git diff --stat 7339d8f..46fca75
  crates/aether-kernel-occt/build.rs                 |  14 +-
  crates/aether-kernel-occt/src/nurbs_ffi.cpp        |   6 +-
  crates/aether-kernel/tests/wp_k8_nurbs.rs          |  48 +-
  docs/evidence/T15.0b_contract.md                   |   5 +-
  .../evidence/gate_s/case_change_records/WP-K8.json |  10 +-
- docs/evidence/waves/WP-K8/REPORT.md                |  75 +-
+ docs/evidence/waves/WP-K8/REPORT.md                |  76 +-
  .../waves/WP-K8/gate_s_cases/wp_k8_nurbs.json      |  27 +-
  docs/evidence/waves/WP-K8/gate_s_cases_draft.json  |  32 +-
  docs/evidence/waves/WP-K8/proven_red.json          |  43 +-
@@ -104,7 +106,7 @@
  docs/evidence/waves/WP-K8/raw/clippy_workspace.log |  14 +
  .../dxf_preexisting_crlf_diagnosis_lf_fixture.log  |   9 +
  .../WP-K8/raw/dxf_preexisting_isolated_failure.log |  19 +
- docs/evidence/waves/WP-K8/raw/final_diff_stat.txt  | 111 +++
+ docs/evidence/waves/WP-K8/raw/final_diff_stat.txt  | 145 ++++
  .../waves/WP-K8/raw/final_suite_merged.log         | 806 +++++++++++++++++++
  .../WP-K8/raw/final_suite_merged_first_attempt.log | 211 +++++
  .../waves/WP-K8/raw/final_suite_merged_green.log   | 777 ++++++++++++++++++
@@ -116,12 +118,12 @@
  .../waves/WP-K8/raw/proven_red_shell_baseline.log  |  44 ++
  .../waves/WP-K8/raw/witness_kernel_nurbs.log       |  32 +
  docs/evidence/waves/WP-K8/raw/witness_lang_dsl.log |  17 +
- 29 files changed, 4528 insertions(+), 77 deletions(-)
+ 29 files changed, 4563 insertions(+), 77 deletions(-)
 
-## D numeric: git diff --numstat 1550024..9a9c191 | awk sum
-files=29 added=4528 deleted=77
+## D numeric: git diff --numstat 7339d8f..46fca75 | awk sum
+files=29 added=4563 deleted=77
 
-## raw evidence committed at 9a9c191: git ls-tree -r 9a9c191 -- docs/evidence/waves/WP-K8/raw/ | wc -l
+## raw evidence committed at 46fca75: git ls-tree -r 46fca75 -- docs/evidence/waves/WP-K8/raw/ | wc -l
 20
 docs/evidence/waves/WP-K8/raw/README.md
 docs/evidence/waves/WP-K8/raw/analytic_build_kernel_lang.log
