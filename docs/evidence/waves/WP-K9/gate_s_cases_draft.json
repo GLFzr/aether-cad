@@ -1,0 +1,161 @@
+{
+  "wp": "WP-K9",
+  "date": "2026-12-07",
+  "status": "DRAFT — for the Lead / gate-fix to merge; WP-K9 must not modify the frozen tools/gate_s/** tree",
+  "proposed_case_file": "tools/gate_s/cases/wp_k9_tolerance.json",
+  "freeze_note": "The frozen corpus (docs/evidence/gate_s/FREEZE_v3.md, tag gate-s/baseline-v3) requires any corpus change to carry a case_change_record + Lead approval. Every case below is ADDITIVE (new file, new case ids); no existing case, tolerance, assertion or oracle is touched. One additive assertion type (`snapshot_tolerances`) and the already-requested-but-not-yet-implemented `json` recording on `evaluate` steps are needed (see instrument_additions_requested).",
+  "what_this_corpus_proves": "The tolerance report is a *product-observable* fact on the shipped `/api/evaluate` path: the snapshot of every constructive step carries `tolerances` with a `solid_tolerance_mm` that is derived from the operation chain, not a constant. The three lie-classes this corpus must catch are (a) the field is absent / null, (b) the field is a constant that never propagates (a box and a box-minus-box would both report 1e-9), (c) the OCCT backend reports the analytic default instead of its own Precision::Confusion. All three are FAIL, never UNKNOWN: a missing `tolerances` key is a failure by construction of the new assertion.",
+  "instrument_additions_requested": [
+    {
+      "kind": "assertion",
+      "name": "snapshot_tolerances",
+      "semantics": "Reads the `tolerances` object of the snapshot selected by `step` in an `evaluate` (or `mcp aether_evaluate_source`) step and compares: `solid_tolerance_mm` with an ABSOLUTE tolerance (`{value, abs_tol}` — the values here are 1e-9 and 2e-9, a relative comparison would be meaningless), `tolerance_source` as an exact string, `max_entity_tolerance_mm` with an absolute tolerance, and `note_present` (bool: whether `note` is non-null). Fail-closed in every direction: a missing `snapshots` array, a missing `tolerances` object, a missing key inside it, or a non-numeric value is a FAILURE of this assertion, never a skip and never UNKNOWN. This is what makes 'the field is stored but never filled' catchable.",
+      "why_no_existing_type_works": "`representation` reads `representation_honesty` only; `volume_expect`/`bbox_tol_mm` read numeric snapshot fields with relative tolerance; no existing assertion reaches a nested accuracy object, and none can assert an enum string plus a numeric value in one check."
+    },
+    {
+      "kind": "driver-record",
+      "op": "evaluate",
+      "field": "json",
+      "semantics": "Record the parsed JSON body of an `evaluate` step (WP-D5/WP-D6 already requested the same for `http` steps). The `snapshot_tolerances` assertion reads `/snapshots/<step>/tolerances` from it. Already requested by docs/evidence/gate_s/case_change_records/WP-D5.json and WP-D6.json; still unimplemented in the frozen driver, so this corpus shares that dependency."
+    }
+  ],
+  "cases": [
+    {
+      "id": "WP-K9-R24-analytic-box-tolerance",
+      "corpus": "WP-K9",
+      "class": "M",
+      "build": "analytic",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        { "op": "evaluate", "model": "docs/evidence/deep_test/models/iso_b0_box.aether" }
+      ],
+      "expect": {
+        "http": 200,
+        "snapshot_tolerances": {
+          "step": 0,
+          "solid_tolerance_mm": { "value": 1e-9, "abs_tol": 1e-21 },
+          "max_entity_tolerance_mm": { "value": 1e-9, "abs_tol": 1e-21 },
+          "tolerance_source": "analytic_exact",
+          "note_present": false
+        }
+      },
+      "register_ids": ["R24"],
+      "title": "WP-K9/R24: the analytic backend reports its 1e-9 mm closed-form tolerance on every step snapshot",
+      "oracle": "The analytic pipeline evaluates closed forms on f64 and the repository's exact-path assertions are rel <= 1e-12 on 100 mm parts, i.e. ~1e-10..1e-12 mm absolute; 1e-9 mm is the documented bound (contract v3.7 D20.4). Before WP-K9 the snapshot has no `tolerances` key at all (proven-red: docs/evidence/waves/WP-K9/raw/proven_red_baseline.log — the tolerance model does not exist on the base commit).",
+      "proven_red": {
+        "commit": "ac54ed3",
+        "observed": "no `tolerances` key exists in any snapshot; `cargo test -p aether-kernel --test wp_k9_tolerance` does not compile against the base (unresolved import aether_kernel::tolerance)"
+      }
+    },
+    {
+      "id": "WP-K9-R24-tolerance-propagates-through-boolean",
+      "corpus": "WP-K9",
+      "class": "M",
+      "build": "analytic",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        { "op": "evaluate", "model": "docs/evidence/deep_test/models/iso_b2_pocket.aether" }
+      ],
+      "expect": {
+        "http": 200,
+        "snapshot_tolerances": {
+          "step": 1,
+          "solid_tolerance_mm": { "value": 2e-9, "abs_tol": 1e-21 },
+          "max_entity_tolerance_mm": { "value": 2e-9, "abs_tol": 1e-21 },
+          "tolerance_source": "propagated_boolean",
+          "note_present": false
+        }
+      },
+      "register_ids": ["R24"],
+      "title": "WP-K9/R24: a boolean step's snapshot reports max(base, tool) + 1e-9 = 2e-9 mm with source propagated_boolean",
+      "oracle": "This is the case that kills the 'tolerance is stored but never propagated' cheat: both operands are the analytic default 1e-9, so the boolean rule (contract v3.7 D20.2.1) must add exactly one round-off step and report 2e-9 + source propagated_boolean. An implementation that writes a constant 1e-9 on every snapshot passes case 1 and fails this one. Measured in the kernel criterion `tolerance_propagates_through_boolean` (docs/evidence/waves/WP-K9/REPORT.md §2).",
+      "proven_red": {
+        "commit": "ac54ed3",
+        "observed": "no tolerance state exists on the base commit, so the boolean snapshot carries no `tolerances` key"
+      }
+    },
+    {
+      "id": "WP-K9-R24-occt-body-tolerance",
+      "corpus": "WP-K9",
+      "class": "M",
+      "build": "occt",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        { "op": "evaluate", "model": "docs/evidence/deep_test/models/iso_b0_box.aether" }
+      ],
+      "expect": {
+        "http": 200,
+        "snapshot_tolerances": {
+          "step": 0,
+          "solid_tolerance_mm": { "value": 1e-7, "abs_tol": 1e-21 },
+          "max_entity_tolerance_mm": { "value": 1e-7, "abs_tol": 1e-21 },
+          "tolerance_source": "occt_default",
+          "note_present": true
+        }
+      },
+      "register_ids": ["R24"],
+      "title": "WP-K9/R24: the OCCT build reports Precision::Confusion 1e-7 mm, body level only, and says why per-entity values are absent",
+      "oracle": "Contract v3.7 D20.4: OCCT's modelling accuracy is Precision::Confusion() = 1e-7 mm, and the cadrum bridge exposes no BRep_Tool::Tolerance, so the per-entity lists are empty and the report must carry a non-null `note` naming that limitation. An implementation that reports the analytic 1e-9 for an OCCT body (or that fabricates per-face numbers) fails here. A body that reports 1e-7 but with `note = null` also fails: silence about a known limitation is the defect class.",
+      "proven_red": {
+        "commit": "ac54ed3",
+        "observed": "no `tolerances` key and no OCCT tolerance channel exist on the base commit"
+      }
+    },
+    {
+      "id": "WP-K9-R24-tolerance-follows-the-handle-ownership",
+      "corpus": "WP-K9",
+      "class": "M",
+      "build": "occt",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        { "op": "evaluate", "model": "docs/evidence/deep_test/models/iso_b2_pocket.aether" },
+        { "op": "evaluate", "model": "docs/evidence/deep_test/models/iso_b0_box.aether" }
+      ],
+      "expect": {
+        "http": 200,
+        "no_stale_state": true,
+        "snapshot_tolerances": {
+          "step": 0,
+          "tolerance_source": "occt_default",
+          "note_present": true
+        }
+      },
+      "register_ids": ["R24"],
+      "title": "WP-K9/R24: the reported tolerance follows the handle's owning backend, not a global build-wide switch",
+      "oracle": "Contract D16 R1: a tolerance describes the geometry it belongs to, so the report is routed by handle ownership. In the product-default (OCCT) build every step is OCCT-owned, so the source is occt_default throughout; the case pins that the value is attached to the step's own geometry and that a second evaluate does not inherit the previous step's state (no_stale_state).",
+      "proven_red": {
+        "commit": "ac54ed3",
+        "observed": "no tolerance channel exists, so there is nothing to route"
+      }
+    },
+    {
+      "id": "WP-K9-R24-tolerance-report-does-not-disturb-the-delivery",
+      "corpus": "WP-K9",
+      "class": "M",
+      "build": "both",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        { "op": "evaluate", "model": "docs/evidence/deep_test/models/iso_b0_box.aether" },
+        { "op": "mcp", "name": "aether_export_manufacturing_bundle", "arguments": { "part_name": "WP-K9-DELIVERY" } }
+      ],
+      "expect": {
+        "http": 200,
+        "volume_expect": { "value": 400000.0, "rel_tol": 1e-6 },
+        "export_bytes_gt": { "channel": "step", "bytes": 1000 }
+      },
+      "register_ids": ["R24"],
+      "title": "WP-K9/R24: adding the tolerance report changes no delivered geometry, volume or STEP payload",
+      "oracle": "The tolerance system is additive reporting: a 100 x 80 x 50 box must still measure 400000 mm^3 in both builds and still export a non-trivial STEP payload. This case is the regression guard for the work package — it fails if the tolerance wiring accidentally changes the delivery path (e.g. if the exact B-Rep record were rewritten on every snapshot)."
+    }
+  ],
+  "notes": [
+    "All five cases are new case ids in a new corpus file; the frozen corpus files are untouched by this WP.",
+    "WP-K9 does not modify tools/gate_s/**; the repository-level gate for this WP is the cargo test suites recorded in docs/evidence/waves/WP-K9/REPORT.md §2.",
+    "The sewing (`sew`/`heal`) half of the work package has no product entry point: contract v3.7 D20.5 froze it as a `GeometryKernelTrait` member and an inherent kernel method, and the plan's scope for WP-K9 is `内核`. Its numbers are measured by `crates/aether-kernel/tests/wp_k9_tolerance.rs` (kernel-level), not by this HTTP-level corpus. Adding an HTTP/MCP sew entry would be a product-scope change for a later WP; recorded in REPORT.md §5 as not_covered."
+  ]
+}
