@@ -31,16 +31,6 @@ START = "<!-- AUTO:gate-s-final -->"
 END = "<!-- /AUTO:gate-s-final -->"
 
 
-def _counts(node):
-    if not isinstance(node, dict):
-        return None
-    c = node.get("counts") if isinstance(node.get("counts"), dict) else node
-    need = ("pass", "refused", "lie", "unknown")
-    if all(isinstance(c.get(k), int) for k in need):
-        return {k: c[k] for k in need}
-    return None
-
-
 def _int(data, *keys):
     for k in keys:
         v = data.get(k)
@@ -57,29 +47,45 @@ def _num(data, *keys):
     return None
 
 
+def _sum_counts(*nodes):
+    keys = ("pass", "refused", "lie", "unknown")
+    if not nodes or any(not isinstance(n, dict) or any(not isinstance(n.get(k), int) for k in keys) for n in nodes):
+        return None
+    return {k: sum(n[k] for n in nodes) for k in keys}
+
+
 def load_facts():
     if not os.path.isfile(REPORT):
         raise SystemExit(f"gen_final_block: missing {os.path.relpath(REPORT, REPO)}")
     data = json.loads(io.open(REPORT, encoding="utf-8").read())
-    per = data.get("per_build") or {}
-    by_family = data.get("per_build_family") or {}
-    product = _counts(per.get("default") or per.get("occt") or by_family.get("default"))
-    analytic = _counts(per.get("analytic") or by_family.get("analytic"))
-    total = _counts(data)
+    by_build = data.get("counts_by_build") or {}
+    # legacy `occt` label is the same shipped binary as `default` (D-032): sum into the product family.
+    product = _sum_counts(by_build.get("default"), by_build.get("occt"))
+    analytic = by_build.get("analytic")
+    total = data.get("counts")
+    coverage = data.get("register_coverage") or {}
+    per_build_cov = coverage.get("per_build") or {}
     facts = {
-        "cases_total": _int(data, "cases_total", "total"),
-        "tested_source_commit": str(data.get("tested_source_commit") or data.get("repo_head_at_run") or "")[:12],
+        "cases_total": _int(data, "cases_total"),
+        "tested_source_commit": str(data.get("tested_source_commit") or "")[:12],
+        "mode": str(data.get("mode") or ""),
+        "corpus_sha": str(data.get("case_corpus_sha") or "")[:12],
         "total": total,
         "product": product,
         "analytic": analytic,
-        "s_lie_product": _int(data, "s_lie_count_product_default", "s_lie_count_product", "s_lie_product_default"),
-        "s_lie_analytic": _int(data, "s_lie_count_analytic", "s_lie_analytic"),
+        "s_lie_product": _int(data, "s_lie_count_product_default"),
+        "s_lie_analytic": _int(data, "s_lie_count_analytic"),
+        "hard_gate_passed": bool((data.get("hard_gate") or {}).get("passed")),
+        "cov_default": (per_build_cov.get("default") or {}).get("covered_open"),
+        "cov_analytic": (per_build_cov.get("analytic") or {}).get("covered_open"),
+        "cov_union": coverage.get("union_covered_open"),
+        "cov_total": coverage.get("open_register_total"),
         "fixed_ratio": _num(data, "fixed_ratio"),
         "fixed_ratio_strict": _num(data, "fixed_ratio_strict"),
         "resolved_ratio": _num(data, "resolved_ratio"),
         "generated_at": str(data.get("generated_at") or ""),
     }
-    missing = [k for k, v in facts.items() if v in (None, "") and k not in ("total",)]
+    missing = [k for k, v in facts.items() if v in (None, "")]
     if missing:
         raise SystemExit("gen_final_block: report_final.json is missing fields: " + ", ".join(missing))
     return facts
@@ -88,13 +94,19 @@ def load_facts():
 def render(facts):
     fmt = lambda c: (f"pass {c['pass']} / refused {c['refused']} / lie {c['lie']} / unknown {c['unknown']}"
                      if c else "MISSING")
+    gate = "PASS（产品默认 S 类 lie = 0）" if facts["hard_gate_passed"] else "FAIL"
     lines = [
         "**Gate-S 最终测量（自动生成，禁止手改；数据源 `docs/evidence/gate_s/report_final.json`）**",
         "",
-        f"- 用例数 {facts['cases_total']}；被测源码 `{facts['tested_source_commit']}`；生成于 `{facts['generated_at']}`",
-        f"- 产品默认构建（硬门口径）：{fmt(facts['product'])}，**S 类 lie = {facts['s_lie_product']}**",
-        f"- 解析构建（库级非默认路径）：{fmt(facts['analytic'])}，S 类 lie = {facts['s_lie_analytic']}",
+        f"- {facts['mode']} 档、{facts['cases_total']} 条结果；被测源码 `{facts['tested_source_commit']}`；"
+        f"语料 sha `{facts['corpus_sha']}`；生成于 `{facts['generated_at']}`",
+        f"- 产品默认构建 family（硬门口径，D-034）：{fmt(facts['product'])}，**S 类 lie = {facts['s_lie_product']}** → "
+        f"硬门 **{gate}**",
+        f"- 解析构建（库级非默认路径，逐条披露、不声称清零）：{fmt(facts['analytic'])}，"
+        f"S 类残余 = {facts['s_lie_analytic']}",
         f"- 全量：{fmt(facts['total'])}",
+        f"- register 覆盖（open {facts['cov_total']} 条）：产品默认 {facts['cov_default']} / "
+        f"解析 {facts['cov_analytic']} / union {facts['cov_union']}",
         f"- fixed_ratio {facts['fixed_ratio']:.4f}、fixed_ratio_strict {facts['fixed_ratio_strict']:.4f}、"
         f"resolved_ratio {facts['resolved_ratio']:.4f}",
     ]

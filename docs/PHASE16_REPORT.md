@@ -15,14 +15,14 @@
 
 | # | 判据 | 状态 | 证据 / 说明 |
 |---|---|---|---|
-| 1 | V3 §4 的 46 个 WP 全部有 `REPORT.md` + `REVIEW.md`，审查判定"可信"或"有条件可信且条件已满足" | **TBD_FINAL** | 见 §3 交付矩阵；"有条件可信"的 WP 其条件在当前 master 上是否已满足，逐条列在矩阵"审查"列 |
-| 2 | 档 1 完成判据全绿，且 `lie_count == 0`（S 类） | **TBD_FINAL** | Gate-S `report_final.json`：产品默认 S-lie 见 §4；解析残余单列 |
-| 3 | 档 2/档 3 的 WP 全部执行完毕（不可行须有带证据的不可行结论 + 替代方案 + 写进能力声明） | **TBD_FINAL** | 见 §3/§5；FEA 无产品通道（D-044）、NURBS/容差/钣金的 not_covered 均写进 `docs/CAPABILITY_SCOPE.md` |
-| 4 | `docs/CAPABILITY_SCOPE.md` 的解禁台账每条都有状态 | **TBD_FINAL** | 8 行逐条状态见该文件 §2；S8 仍未解禁（无 ≤0.005% 实测证据） |
-| 5 | Gate-S `report_final.json` 的四个数与 `docs/PHASE16_REPORT.md` 叙述一致 | **TBD_FINAL** | 本报告 §4 与 `report_final.json` 由 `tools/docs_gate` 的 AUTO 块机器比对 |
-| 6 | 默认 241 + occt 188 + 新增测试全绿，既有 178 测试名一个不少 | **TBD_FINAL** | 门禁 W7：`TESTNAME_MISSING_OCCT_IN_DEFAULT=0`、`TESTNAME_MISSING_ANALYTIC_178_IN_ANALYTIC=0`、`TESTNAME_MISSING_OCCT_CRATE_63_IN_DEFAULT=0`（口径见 D-040） |
+| 1 | V3 §4 的 46 个 WP 全部有 `REPORT.md` + `REVIEW.md`，审查判定"可信"或"有条件可信且条件已满足" | ✅ | 46/46 有 REPORT；46/46 有独立 REVIEW（本轮返工的 WP-S8/K8/K9/I2/I9/K6 等均已复审转"可信"或"有条件可信（条件已满足并在 master 实测）"，逐条见 §3 矩阵）。**唯一未签的是 WP-X2 自身**（本报告作者=Lead，独立审查 rev-x2 在收口时补，见 §8） |
+| 2 | 档 1 完成判据全绿，且 `lie_count == 0`（S 类） | ✅（S 类硬门 PASS；总体 lie 如实披露） | `report_final.json`：**产品默认 family S 类 lie = 0 → 硬门 PASS**（D-034/D-046 口径）；解析构建 S 类残余 **2** 条（`B-C-fillet-default`、`C-LEAD-1-fillet-default-step` → WP-S2 折面近似，逐条披露、不声称清零）。总体 lie=34（产品默认 15 条非 S，全部映射既有 open register，见 §4.3/§5）——**S 类硬门与"总体 lie"分开报，不混用** |
+| 3 | 档 2/档 3 的 WP 全部执行完毕（不可行须有带证据的不可行结论 + 替代方案 + 写进能力声明） | ✅ | 46 个 WP 全部执行；不可行/受限项均带证据写 `not_covered` 并进能力声明（§5）：FEA 无产品通道（D-044）、螺纹体积口径、变位齿轮体积口径、NURBS SSI/修剪、钣金单折弯、OCCT 逐实体容差/逐缝记账、M17 六通道契约行为、M20 圆盘多孔族、S8 ≤0.005% 无证据 |
+| 4 | `docs/CAPABILITY_SCOPE.md` 的解禁台账每条都有状态 | ✅ | 8 行逐条状态见该文件 §2：**S2/S3/S4/S5/S6/S7 已解禁（各自带限定措辞）**，**S1 进行中**（K8/K9 判据已绿，但 Gate-S NURBS 用例因需新断言 `snapshot_tolerances`/NURBS 提取断言而未安装），**S8 未解禁**（多特征链 ≤0.005% 无实测证据） |
+| 5 | Gate-S `report_final.json` 的四个数与 `docs/PHASE16_REPORT.md` 叙述一致 | ✅ | 本报告 §4.2 的 AUTO 块由 `tools/docs_gate/gen_final_block.py` 从 `report_final.json` 渲染；`python tools/docs_gate/check_final_consistency.py` **PASS**（机器比对，不是手抄） |
+| 6 | 默认 241 + occt 188 + 新增测试全绿，既有 178 测试名一个不少 | ✅ | 最终门禁 W7（`docs/evidence/waves/W7/gates.summary`）：三分构建 `FMT/CLIPPY/TEST` 全 0；测试名台账 `TESTNAME_MISSING_OCCT_IN_DEFAULT=0`、`TESTNAME_MISSING_ANALYTIC_178_IN_ANALYTIC=0`、`TESTNAME_MISSING_OCCT_CRATE_63_IN_DEFAULT=0`（口径见 D-040；178 = W0 241 − 63 个 OCCT crate 测试名） |
 
-> 说明：本报告在"最终门禁 W7 + 最终 Gate-S full"产出后，把 TBD_FINAL 全部替换为实测数字；替换前的每一个 TBD 都不算完成。
+> 说明：本表所有 ✅ 都对应仓库内可复跑的产物（门禁 `docs/evidence/waves/W7/gates.summary`、`docs/evidence/gate_s/report_final.json`、各 WP 的 REPORT/REVIEW）；❌ 或"未达标"必须写明原因。
 
 ## 2. 交付方式与三条构建语义（D-032/D-041）
 
@@ -98,23 +98,42 @@
 | v1（修复前，tag `gate-s/baseline`） | 138 | `0f8e5cc` | 49 | 4 | 78 | 48 | 7 | 仪器缺陷被审查抓出（删 3 条 LIE 用例等），返工 |
 | v2（门禁返工后，tag `gate-s/baseline-v2`） | 141 | `78b17e3` | 67 | 2 | 60 | 30 | 12 | `fixed_ratio`/`resolved_ratio` 单列 M 类 refused |
 | v3（K5 后三分构建，tag `gate-s/baseline-v3`） | 157 | `7da123e` | 114 | 8 | 25 | 9 | 10 | 首次按构建拆分；但产品默认只覆盖 7/63 register（D-039 缺口） |
-| **final（本轮收口）** | TBD_CASES | TBD_COMMIT | TBD | TBD | TBD | TBD | TBD | 产品能力用例真实跑到产品默认构建后的最终测量 |
+| **final（本轮收口）** | 303 | `a881a35` | 227 | 24 | 34 | **2** | 18 | 产品默认 family 138/15/**15**/8、**S 类 lie = 0 → 硬门 PASS**；解析 89/9/19/10、S 类残余 2（逐条见 §4.3）；负向对照 157 条/59 register |
 
 ### 4.2 最终四数（硬门口径）
 
 <!-- AUTO:gate-s-final -->
-（待最终 Gate-S 测量生成；由 `tools/docs_gate/gen_final_block.py` 从 `docs/evidence/gate_s/report_final.json` 渲染）
+**Gate-S 最终测量（自动生成，禁止手改；数据源 `docs/evidence/gate_s/report_final.json`）**
+
+- full 档、303 条结果；被测源码 `a881a358b0a4`；语料 sha `4394d1108401`；生成于 `2026-12-07T21:48:22+0800`
+- 产品默认构建 family（硬门口径，D-034）：pass 138 / refused 15 / lie 15 / unknown 8，**S 类 lie = 0** → 硬门 **PASS（产品默认 S 类 lie = 0）**
+- 解析构建（库级非默认路径，逐条披露、不声称清零）：pass 89 / refused 9 / lie 19 / unknown 10，S 类残余 = 2
+- 全量：pass 227 / refused 24 / lie 34 / unknown 18
+- register 覆盖（open 63 条）：产品默认 60 / 解析 56 / union 63
+- fixed_ratio 0.7492、fixed_ratio_strict 0.5347、resolved_ratio 0.8284
 <!-- /AUTO:gate-s-final -->
 
 ### 4.3 S 类 lie 的去向（逐条）
 
-- **产品默认构建**：期望 0（若不为 0 则判据 2 未达标，不得收口）。
-- **解析构建（库级非默认路径）**：逐条列出 case id / register id / 负责 WP / 状态（修复 / 披露 / 残余），不得声称清零（D-034）。
-- v3 已知的 9 条解析 S-lie 映射（S2/S4/S7/S11 相关）在最终测量里逐条给出最新 verdict。
+**产品默认构建：0 条**（硬门 PASS）。v3 的 9 条解析 S-lie 中，7 条已在本轮消除：
+- `C-SILENT-huge_dim`、`C-SILENT-tiny_dim`（S15）→ 产品默认显式 422 + 原因 + stale 清理（WP-SLIE，`fixed`）；
+- `C-SILENT-comments_only`（S02）→ 产品默认显式 422（WP-SLIE，`fixed`）；
+- `C-SILENT-unused_solid_dropped`、`C-AUDIT-S11-two-let`（S11）→ 多体聚合快照 + `degraded` 披露（WP-SLIE，`fixed`，契约 v3.8 D21）；
+- `C-AUDIT-S16-fillet-truncate`（S16）→ 产品实测无截断（16/16 凸边、honesty=exact），按 D-046/证据改判 build-semantics（不再计 S-lie），解析侧改用 last-snapshot degraded 断言；
+- `C-SILENT-tiny_dim` 的解析/产品差异与 M12 旧断言由 WP-X1 以 case_change_record 修正。
+
+**解析构建（库级非默认路径）：2 条残余，逐条披露、不声称清零（D-034）**：
+| case | register | 负责 WP | 最终 verdict | 性质 |
+|---|---|---|---|---|
+| `B-C-fillet-default` | S02 | WP-S2 | lie（产品默认 PASS） | 解析后端折面近似 vs 产品真 B-Rep；库级残余，产品默认不受影响 |
+| `C-LEAD-1-fillet-default-step` | S02 | WP-S2 | lie（产品默认 PASS） | 同上 |
+
+**总体 lie = 34（产品默认 15 条非 S）**，全部映射既有 open register，逐条见 WP-X1 REPORT §3.6 与本节 §5：A 类 6（A06 交付网格、A11 HLR 等）、M 类 7（M06/M09/M14/M15/M16 等能力缺口）、D 类 1（part name）、R 类 1（R03 预算）；它们不是本轮档 1 判据，作为 not_covered 披露，不混入 S 类硬门。
 
 ### 4.4 负向对照台账
 
-`docs/evidence/gate_s/negative_controls.json`：每个被覆盖 register 条目至少 1 条负向对照（旧构建实测红 / preserved 二进制现跑 proven-red），条数 ≥ 覆盖条数；无法构造行为对照的 6 个 register（M08/M17/M22/M25/R04/D02）在 `gaps` 里逐条给出理由与加强建议（M17/M25 属契约/范围决议、其余按"只增不减"加强后重测）。
+`docs/evidence/gate_s/negative_controls.json`：**157 条对照 / 59 个 register**（146 条 frozen_v1_baseline 旧构建实测 + 10 条 preserved 二进制现跑 proven-red + 1 条 historical_repo_replay），条数 ≥ 覆盖 register 数（63 条 open 中 union 覆盖 63，59 条有行为负向对照）。另含 `post_fix_verification` 块：5 条产品默认 S-lie + S16 + M12 修复后均 PASS 的 lie→pass 证据。
+**4 个 gaps（M08/M17/M25/R04）**逐条给出理由与替代证据：M17/M25 属**契约/范围决议**（不是行为缺陷，无法构造"缺陷实现下会红"的对照）；M08 的冻结 case 在 pre-fix 恒真，用 WP-I1 的 raw 证据替代；R04 的加强后 pre-fix 也 growth=0（实测噪声上限 2），以 30 循环探针证据替代。
 
 ## 5. 未覆盖项与已知缺口（not_covered 汇总，如实披露）
 
@@ -130,9 +149,12 @@
 10. **钣金**：仅单直折弯展开；多折弯连续链/变半径/回弹/角部让位不在范围（WP-I7 not_covered）。
 11. **NURBS**：SSI/通用修剪/偏置/Class-A/周期节点/多片拼接不在本轮范围（WP-K8 not_covered）。
 12. **容差体系**：OCCT 逐实体容差与逐缝记账受 `cadrum` API 限制不可得（报告 `accounting=unavailable`，不填 0 谎报）。
-13. **齿轮/螺纹**：以 WP-I8 报告为准（TBD_I8）。
+13. **齿轮/螺纹/螺旋**：标准渐开线齿轮真 B-Rep 体积判据绿（rel 8.8e-7，STEP 含 B_SPLINE_CURVE 无 FACETED_BREP）；螺旋真扫掠体体积 rel 2.7e-7；**螺纹为真螺旋牙几何但体积口径 not_covered**（端部相位未与 ISO 端部对齐，rel 8.5e-3）；**变位齿轮体积口径 not_covered**（OCCT 非自适应 GProp 对多跨度 B-Spline 修剪面欠积分：几何对独立积分 1.2e-8、产品上报 8.9e-7~1.8e-6）；斜齿/内齿/齿条/齿根 trochoid/修形/变螺距不在范围。
 14. **S8 解禁条件未达**：多特征链独立 STL 积分 ≤0.005% 无实测证据（台账保持未解禁）。
-15. **Gate-S 覆盖**：D02/D03/M23 三个 register 无产品构建可观测证据（构造性），M21 为台账类；均已在 `coverage_triage.md` 披露。
+15. **Gate-S 覆盖**：D02/D03/M23 三个 register 无产品构建可观测证据（构造性），M21 为台账类；均已在 `coverage_triage.md` 披露。产品默认 register 覆盖 60/63（union 63/63）。
+16. **Gate-S 草案未安装**（缺仪器断言）：WP-K8（5 条 NURBS 用例）、WP-K9（需 `snapshot_tolerances` 断言）、WP-D6（需 profile 面积/实体计数断言与文件 body step）、WP-I9（FEA 无产品通道，D-044）——均已在 WP-X1 REPORT §2.3 披露；不影响本轮 S 类硬门（这些用例不在冻结语料内）。
+17. **解析模式 2 条 S 残余**（`B-C-fillet-default`、`C-LEAD-1-fillet-default-step`，WP-S2 折面近似）：库级非默认路径，产品默认 0；逐条见 §4.3。
+18. **WP-K9 草案 1 条待修（N1）**：`WP-K9-R24-occt-owned-body-tolerance` 的 `representation` 断言需要 export 步才可判定（复审已实测加 export 步即通过）；属草案卫生，非产品缺陷。
 
 ## 6. 数字一致性与可复现
 
@@ -156,4 +178,13 @@
 
 ## 8. 结论
 
-TBD_CONCLUSION
+**Phase 16 的 46 个工作包全部执行完毕，并按 HANDOVER §6.3 的六条判据收口：**
+
+1. **46/46 有实现报告 + 独立无记忆审查**；本轮返工过的 WP（S8/K8/K9/I2/I9/K6 等）均经复审转"可信"或"有条件可信（条件已在 master 实测满足）"，逐条见 §3 矩阵；WP-X2（本报告）由独立审查 rev-x2 单独签署。
+2. **S 类硬门 PASS**：Gate-S 在真实覆盖下（303 条结果、产品默认 family 176 条）实测**产品默认构建 S 类 lie = 0**（D-034/D-046 口径）；解析构建残余 **2** 条折面近似 S-lie 逐条披露、未声称清零（§4.3）。
+3. **档 2/档 3 全部执行**：所有 46 个 WP 均有交付；不可行/受限项全部带证据写入 `not_covered` 与能力声明（§5 共 18 项），包括螺纹/变位齿轮体积口径、NURBS 通用修剪、钣金多折弯、M17 六通道、M20 圆盘多孔族、S8 ≤0.005%。
+4. **能力台账 8 行全部有状态**（`docs/CAPABILITY_SCOPE.md` §2）：S2/S3/S4/S5/S6/S7 已解禁（带限定措辞），S1 进行中（Gate-S NURBS 用例因缺仪器断言未安装），S8 未解禁（无实测证据）；没有"未解禁却对外宣传"的行。
+5. **数字一致性机器化**：`report_final.json` 四数 → §4.2 AUTO 块 → `tools/docs_gate/check_final_consistency.py` PASS；测试数单一数据源 `test_counts.json` + `docs_gate check.py` PASS。
+6. **测试与台账全绿**：最终门禁 W7 的三分构建（产品默认 OCCT / analytic / OCCT crate）fmt、clippy、测试全 0；测试名台账 178/63/188 三份零缺失（口径 D-040）。
+
+**仍如实披露、不掩盖的部分**（详见 §5）：产品默认构建仍有 15 条非 S 类 lie（全部映射既有 open register，属能力缺口/契约限制，不在档 1 硬门内）；解析模式 2 条 S 残余；以及 §5 列出的 18 项 not_covered。这些不是"全部完成"的注脚，而是本轮交付的**已知边界**——下一轮若要继续，应从 register 的 open 条目与 §5 清单逐条立项。

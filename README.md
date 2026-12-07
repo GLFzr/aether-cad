@@ -10,7 +10,7 @@ A pure-Rust hybrid geometric kernel, parametric `.aether` DSL, assembly/simulati
 AETHER-CAD（Phase 16 收口，2026-12-07）当前是**参数化单件建模 + 装配入口子集 + 可自校验多格式交付**的 CAD 内核与 AI 原生工作台：
 
 - **几何内核（双后端，三种构建）**：产品默认构建走 OCCT（`aether-app` 默认 features 含 `occt`）；纯解析内核以 `--no-default-features`（analytic）作为库路径；`--features occt` 是 OCCT crate 套件。解析后端对无自由曲面的棱柱/回转件把体积/质心/面积算到闭式解级，OCCT 后端提供真 B-Rep 圆角/抽壳/布尔/NURBS。
-- **建模与选择**：直孔/沉孔/多边形拉伸/回转、布尔（含 N 元同轴多孔）、阵列、抽壳（解析含孔 B-Rep；OCCT 真 B-Rep）、圆角/倒角（逐边可行性预检 + 显式拒绝或降级）、球/锥/环图元、NURBS 控制网输入、变换（translate/rotate/scale，两后端）、语义选择器（含 DSL `within_sphere` / `within_box` / `normal_parallel` 局部选择）、全局容差体系（每实体/边容差、传播规则、按目标容差缝合与残差报告）。
+- **建模与选择**：直孔/沉孔/多边形拉伸/回转、布尔（含 N 元同轴多孔）、阵列、抽壳（解析含孔 B-Rep；OCCT 真 B-Rep）、圆角/倒角（逐边可行性预检 + 显式拒绝或降级）、球/锥/环图元、NURBS 控制网输入、变换（translate/rotate/scale，两后端）、语义选择器（含 DSL `within_sphere` / `within_box` / `normal_parallel` 局部选择）、全局容差体系（每实体/边容差、传播规则、按目标容差缝合与残差报告）、**标准渐开线齿轮 / 螺旋扫掠 / 真螺旋牙螺纹几何**（齿轮体积判据 8.8e-7；螺纹与变位齿轮的体积口径为 not_covered，见 CAPABILITY_SCOPE §2 S3）。
 - **交付与验证**：STEP 写出（自校验、多连通体、AP242 PMI、真实读回重解析测试）、STEP/DXF/IGES 导入（外部件走 OCCT 权威读回；不可读/不支持显式 4xx 拒绝，不静默降级）、2D 图纸闭环（尺寸/标题栏/DXF/剖视/HLR）、质量/惯量/密度、设计表/多配置、交付一致性门（snapshot 体积 = STL 散度积分 = STEP 重解析，1e-6 级）、文档数字自动门禁。
 - **装配/工业化**：装配入口子集（`part()` + 四种 mate 约束）、BOM（件号/数量/材料/质量）、干涉窄相、DOF 求解器/机构运动学、DFM、公差/GD&T/PMI（参与 DFM 与图纸，AP242 实体）、标准件库、钣金单直折弯与展开图 DXF、TNP 持久 ID（同基数编辑全存活、失配报错不误绑）。
 - **库级能力（无产品 HTTP/MCP 通道，如实披露）**：B-Rep 四面体网格线性静力 FEA（`aether-fea` crate；悬臂基准 4 个嵌套网格单调收敛、最细级对 Euler-Bernoulli 闭式解误差 0.034%，仅线性小变形静力、常应变/二次元两种单元）。
