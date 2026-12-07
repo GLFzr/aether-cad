@@ -22,9 +22,9 @@ WP-X1 的三条完成判据经独立复核全部成立，且核心诚实性声�
 
 **反作弊红线**：未发现把 LIE 改判成 pass/refused（唯一 S 类改判 S16 有独立证据链，见 §3.3）、未发现放宽断言/容差、未发现删用例（v3→v4 删除 0）、未发现用 build-semantics 掩盖产品缺陷。117 条 `also_builds` 全部有逐条 `case_change_record`（含 pilot 两构建实测结论与批准人）；全部 10 个断言/期望变更（9 个 WP-X1 + 1 个新增用例）逐条留档。
 
-**冻结纪律**：FREEZE_v4 §10、`report_final_provenance.json`、`tested_source_commit` 与最终 master 的等价性声明经独立 git 验证成立；但 FREEZE_v4 内部有 **2 处文档级不一致**（§3 语料哈希陈旧、§5/R04 阈值写 5→0 而实际 5→2），属冻结声明的自相矛盾，必须修正后才宜作为 X2 的唯一数据源（【必修】F1/F2）。另有 3 条【建议】。
+**冻结纪律**：FREEZE_v4 §10、`report_final_provenance.json`、`tested_source_commit` 与最终 master 的等价性声明经独立 git 验证成立；审查发现 FREEZE_v4 内部 **2 处文档级不一致**（§3 语料哈希陈旧、§5/R04 阈值写 5→0 而实际 5→2），已在审查后由 Lead 修复（`ed5527c`，见 §5），不涉及测量本身。另有 3 条【建议】。
 
-- **阻塞项：【必修】2（均为文档勘误，不涉及测量造假）；【建议】3。**
+- **阻塞项：【必修】2（均为文档勘误，不涉及测量造假；审查后已由 `ed5527c` 修复，见 §5）；【建议】3（F3 生成器已改、REPORT 待重生成；F4 tag 待 Lead；F5 语义建议）。**
 - **轻量复跑**（用最终 run 快照二进制）：5 条产品默认 S 类用例 **5/5 PASS、S-class LIE=0、exit 0**（§4-7）。
 - **未发现**：改测试变绿、放宽断言/容差、删测试、隐藏 LIE、build-semantics 掩盖产品缺陷、报告数字手写。
 
@@ -208,10 +208,20 @@ REPORT §3.7/§4.3、SUMMARY、FREEZE_v4 §10 均写"2 条残余 → WP-S2，披
 
 ## 5. 问题清单
 
-### 【必修】（文档勘误；不影响测量真实性，但须在 WP-X1 签字/X2 引用前修正）
+### 审查后跟进（post-review，2026-12-07 22:37，commit `ed5527c`）
 
-- **F1｜FREEZE_v4 §3 语料哈希陈旧**：`docs/evidence/gate_s/FREEZE_v4.md:46` 写 `3f20c7e9a110832d…`，而最终 corpus/report/§10 为 `4394d11084012b33…`。§3 是 v4 语料构成声明，其哈希与最终报告矛盾，会误导 X2 认为最终报告未跑在冻结语料上。修法：改为 `4394d110…`，或明确标注该行为 D-046 前草稿值并指向 §10。
-- **F2｜R04 阈值记录不一致**：FREEZE_v4 §5（`:70`）与 `case_change_records/WP-X1b-s16-and-strengthenings.json` 的 `violations_checked` 写 "max_growth 5→0"，实际语料/REPORT/gaps 为 **5→2**（git 历史：`c280abd` 曾 5→0，`5a57692` 因 OS 句柄噪声实测改回 5→2）。修法：两处文字改成 5→2（不改变"收紧"定性，也不影响负向对照结论）。
+- **F1 已修**：FREEZE_v4 §3 语料哈希改为 `4394d110…`，并注明旧草稿值 `3f20c7e9…` 作废、以 §10/最终报告为准。核对 diff：一致。
+- **F2 已修**：FREEZE_v4 §5 与 `WP-X1b` record 的 R04 均改为 `5 → 2`。核对 diff：一致。
+- **F3 部分处理**：`gen_report.py` 的 gaps 截断 220→400（M08 338 / R04 281 字符可完整容纳）；但 `REPORT.md` 尚未用新生成器重生成，当前版本仍是被截断的旧文本——建议 Lead 在最终打包前执行 `gen_report.py` 重生成 REPORT（仅文档，不改数字）。
+- **F4 未处理**：`gate-s/baseline-v4` tag 仍未创建（Lead 动作）。
+- **F5 未处理**（建议级）：`cases_total` 语义与 M 类措辞。
+
+> 结论不变：**F1/F2 两处【必修】已在审查后修复，阻塞项清零**；WP-X1 可在 F3 重生成（可选）后签字。
+
+### 【必修】（文档勘误；审查后已由 `ed5527c` 修复，见上）
+
+- **F1｜FREEZE_v4 §3 语料哈希陈旧**：`docs/evidence/gate_s/FREEZE_v4.md:46` 写 `3f20c7e9a110832d…`，而最终 corpus/report/§10 为 `4394d11084012b33…`。§3 是 v4 语料构成声明，其哈希与最终报告矛盾，会误导 X2 认为最终报告未跑在冻结语料上。修法：改为 `4394d110…`，或明确标注该行为 D-046 前草稿值并指向 §10。**（已修：`ed5527c`）**
+- **F2｜R04 阈值记录不一致**：FREEZE_v4 §5（`:70`）与 `case_change_records/WP-X1b-s16-and-strengthenings.json` 的 `violations_checked` 写 "max_growth 5→0"，实际语料/REPORT/gaps 为 **5→2**（git 历史：`c280abd` 曾 5→0，`5a57692` 因 OS 句柄噪声实测改回 5→2）。修法：两处文字改成 5→2（不改变"收紧"定性，也不影响负向对照结论）。**（已修：`ed5527c`）**
 
 ### 【建议】
 
@@ -232,7 +242,7 @@ REPORT §3.7/§4.3、SUMMARY、FREEZE_v4 §10 均写"2 条残余 → WP-S2，披
 
 ## 6. 结论
 
-**WP-X1 满足计划的完成判据，测量可信、叙述与 JSON 一致、反作弊红线未破。** 建议 Lead 在完成 F1/F2 两处文档勘误（建议 F3/F4/F5 一并处理）后签字。
+**WP-X1 满足计划的完成判据，测量可信、叙述与 JSON 一致、反作弊红线未破。** 审查提出的 F1/F2 两处文档不一致已由 Lead 在审查后修复（`ed5527c`，见 §5），阻塞项清零；建议仅剩 F3（用新生成器重生成 REPORT）/F4（补 tag）/F5（命名），均不阻塞签字。
 
 - 硬门（D-034）：产品默认构建 **S 类 LIE = 0 → PASS**；解析残余 2 条（`B-C-fillet-default`、`C-LEAD-1-fillet-default-step`）逐条披露、映射 WP-S2，未声称清零。
 - 数字：303 results（pass 227 / refused 24 / LIE 34 / unknown 18）；产品默认 family 176（138/15/15/8）；解析 127（89/9/19/10）；fixed 0.749175（strict 0.534653）、resolved 0.828383；覆盖 60/63 / 56/63 / 63/63。
