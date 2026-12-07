@@ -70,8 +70,15 @@ register，因为 123 条产品能力用例被映射到 `analytic` 构建。v4 �
 | `C-AUDIT-R04-handle-growth` | `max_growth` 5 → **0**（收紧） | WP-X1b；Lead 授权 |
 | `C-AUDIT-D02-errata` | `contains "D17"` → Contract v3.1 四个正文标记 + `errata_checks.json` 存在（加强） | WP-X1b；Lead 授权 |
 | `C-AUDIT-M12-surface` | 旧 must_fail（sphere 必须拒绝）→ 正面能力断言（体积 4/3πr³ + honest + AP242）；build `both` | WP-X1；WP-K7 已实现 sphere，旧前提过时 |
+| `A-S9-default` / `A-S9-occt` | `volume_expect` 6,984,000 → **9,144,000**（frame 6,984,000 + 未被消费的 col2 2,160,000；D-046 multi-root 聚合） | WP-X1c；D-046；容差 1e-6 不变 |
+| `A-S10-default` / `A-S10-occt` | `volume_expect` 64,000 → **128,000**（两个 40³ root 聚合；D-046） | WP-X1c；D-046；容差 1e-6 不变 |
 
-**没有任何容差被放宽**；上述全部是收紧或新增。其余 174 条用例的断言/期望值/容差一字未改。
+**没有任何容差被放宽**；上述全部是收紧、新增或"修正被 bug 冻结的期望"（D-046 多体聚合，有独立算术依据）。
+其余用例的断言/期望值/容差一字未改。
+
+case_change_record 索引：`WP-X1.json`（also_builds 117 + M12）、`WP-X1b-s16-and-strengthenings.json`
+（S16 改判+新用例、M22/R04/D02 加强、check_degraded 扩展）、`WP-X1c-d046-multi-root-oracle-fix.json`
+（A-S9/A-S10 volume oracle 修正，Lead (D-046)）。
 
 ## 6. 构建口径（与 v3 相同，未变）
 

@@ -66,6 +66,7 @@
 | build-semantics（S16 截断语义） | 1 | 产品默认不截断（EXACT/16 凸边），解析构建才 truncate(12) 且须标 degraded |
 | case-bug 修正 | 2 | `C-AUDIT-M12-surface`（WP-K7 已实现 sphere，旧 must_fail 过时）；`C-AUDIT-S16-*` 断言读错快照（仪器修复 + 用例拆分） |
 | 负向对照加强 | 3 | M22（CLI 输出结构）、R04（max_growth 收紧）、D02（契约正文标记） |
+| volume oracle 修正（D-046 多体聚合） | 4 | A-S9-default/-occt 6,984,000→9,144,000；A-S10-default/-occt 64,000→128,000（旧期望冻结了 S11 静默丢 root 的 bug；容差不变，WP-X1c 记录） |
 | 删除用例 | 0 | — |
 
 ### 2.3 其他 WP 的 Gate-S 草案审查（D-045 授权范围内的安装判断）

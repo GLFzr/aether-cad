@@ -517,14 +517,14 @@
    "http": 200,
    "error_empty": true,
    "watertight": true,
-   "volume_expect": 6984000,
+   "volume_expect": 9144000.0,
    "volume_rel_tol": 1e-06
   },
   "register_ids": [
    "M21"
   ],
   "title": "S9 default: volume/representation/status",
-  "oracle": "matrix.json row S9 (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "oracle": "D-046/WP-SLIE multi-root aggregate: s09_frame.aether declares col2 = 60x60x600 = 2,160,000 mm3 that is never consumed; the old oracle 6,984,000 froze the 'silent drop of an unconsumed root body' bug. Correct aggregate = frame 6,984,000 + col2 2,160,000 = 9,144,000 mm3 (rel_tol 1e-6 unchanged).",
   "also_builds": [
    "default"
   ]
@@ -604,14 +604,14 @@
    "http": 200,
    "error_empty": true,
    "watertight": true,
-   "volume_expect": 64000.0,
+   "volume_expect": 128000.0,
    "volume_rel_tol": 1e-06
   },
   "register_ids": [
    "S11"
   ],
   "title": "S10 default: volume/representation/status",
-  "oracle": "matrix.json row S10 (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "oracle": "D-046 multi-root aggregate: s10a_multibody.aether = 2 independent root boxes 40^3 = 64,000 mm3 each; the old oracle 64,000 froze the 'silent drop of the first root' bug. Correct aggregate = 128,000 mm3 (consistent with A-S10b explicit union).",
   "also_builds": [
    "default"
   ]
@@ -1323,14 +1323,14 @@
    "http": 200,
    "error_empty": true,
    "watertight": true,
-   "volume_expect": 6984000,
+   "volume_expect": 9144000.0,
    "volume_rel_tol": 1e-06
   },
   "register_ids": [
    "M21"
   ],
   "title": "S9 occt: volume/representation/status",
-  "oracle": "matrix.json row S9 (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+  "oracle": "D-046/WP-SLIE multi-root aggregate: s09_frame.aether declares col2 = 60x60x600 = 2,160,000 mm3 that is never consumed; the old oracle 6,984,000 froze the 'silent drop of an unconsumed root body' bug. Correct aggregate = frame 6,984,000 + col2 2,160,000 = 9,144,000 mm3 (rel_tol 1e-6 unchanged)."
  },
  {
   "id": "A-S9b-occt",
@@ -1401,14 +1401,14 @@
    "http": 200,
    "error_empty": true,
    "watertight": true,
-   "volume_expect": 64000.0,
+   "volume_expect": 128000.0,
    "volume_rel_tol": 1e-06
   },
   "register_ids": [
    "S11"
   ],
   "title": "S10 occt: volume/representation/status",
-  "oracle": "matrix.json row S10 (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+  "oracle": "D-046 multi-root aggregate: s10a_multibody.aether = 2 independent root boxes 40^3 = 64,000 mm3 each; the old oracle 64,000 froze the 'silent drop of the first root' bug. Correct aggregate = 128,000 mm3 (consistent with A-S10b explicit union)."
  },
  {
   "id": "A-S10b-occt",

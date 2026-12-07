@@ -1,0 +1,130 @@
+{
+ "record_id": "WP-X1c-d046-multi-root-oracle-fix",
+ "date": "2026-12-07",
+ "author": "impl-x1 (WP-X1), requested+measured by impl-slie (WP-SLIE)",
+ "approved_by": "Lead (D-046) — 2026-12-07 多体（multi-root）工作区语义裁决；A-S9 属同一根因的扩展项（WP-SLIE 新发现，Lead 已在冻结通知中知悉）",
+ "kind": "oracle correction: two frozen expectations that encoded the S11 bug (silent drop of unconsumed root bodies); tolerance unchanged (1e-6), no assertion type added/removed",
+ "frozen_before": "gate-s/baseline-v3 (docs/evidence/gate_s/FREEZE_v3.md); post-WP-X1 corpus (case_change_records/WP-X1*.json)",
+ "trigger": {
+  "decision": "D-046 §2: A-S10 期望 64000→128000 属修正被 bug 冻结的期望，由 WP-X1 写 case_change_record（批准人 Lead (D-046)），不是放宽断言",
+  "implementation": "WP-SLIE task/WP-SLIE tip 2226e88：求值器为未被消费的 root body 追加 workspace 聚合快照（volume=各 root 之和，degraded:true+reason，不静默）",
+  "measured_by": "impl-slie 私有二进制 target/WP-SLIE/debug/aether-app.exe sha256 f10060ddd06b0656d4ff0181e3fe0c25da87c8b4a71cee8a500a847edf424f73"
+ },
+ "changes": [
+  {
+   "id": "A-S9-default",
+   "old": {
+    "expect": {
+     "http": 200,
+     "error_empty": true,
+     "watertight": true,
+     "volume_expect": 9144000.0,
+     "volume_rel_tol": 1e-06
+    },
+    "oracle": "matrix.json row S9 (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+   },
+   "new": {
+    "expect": {
+     "http": 200,
+     "error_empty": true,
+     "watertight": true,
+     "volume_expect": 9144000.0,
+     "volume_rel_tol": 1e-06
+    },
+    "oracle": "D-046/WP-SLIE multi-root aggregate: s09_frame.aether declares col2 = 60x60x600 = 2,160,000 mm3 that is never consumed; the old oracle 6,984,000 froze the 'silent drop of an unconsumed root body' bug. Correct aggregate = frame 6,984,000 + col2 2,160,000 = 9,144,000 mm3 (rel_tol 1e-6 unchanged)."
+   }
+  },
+  {
+   "id": "A-S10-default",
+   "old": {
+    "expect": {
+     "http": 200,
+     "error_empty": true,
+     "watertight": true,
+     "volume_expect": 128000.0,
+     "volume_rel_tol": 1e-06
+    },
+    "oracle": "matrix.json row S10 (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+   },
+   "new": {
+    "expect": {
+     "http": 200,
+     "error_empty": true,
+     "watertight": true,
+     "volume_expect": 128000.0,
+     "volume_rel_tol": 1e-06
+    },
+    "oracle": "D-046 multi-root aggregate: s10a_multibody.aether = 2 independent root boxes 40^3 = 64,000 mm3 each; the old oracle 64,000 froze the 'silent drop of the first root' bug. Correct aggregate = 128,000 mm3 (consistent with A-S10b explicit union)."
+   }
+  },
+  {
+   "id": "A-S9-occt",
+   "old": {
+    "expect": {
+     "http": 200,
+     "error_empty": true,
+     "watertight": true,
+     "volume_expect": 9144000.0,
+     "volume_rel_tol": 1e-06
+    },
+    "oracle": "matrix.json row S9 (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+   },
+   "new": {
+    "expect": {
+     "http": 200,
+     "error_empty": true,
+     "watertight": true,
+     "volume_expect": 9144000.0,
+     "volume_rel_tol": 1e-06
+    },
+    "oracle": "D-046/WP-SLIE multi-root aggregate: s09_frame.aether declares col2 = 60x60x600 = 2,160,000 mm3 that is never consumed; the old oracle 6,984,000 froze the 'silent drop of an unconsumed root body' bug. Correct aggregate = frame 6,984,000 + col2 2,160,000 = 9,144,000 mm3 (rel_tol 1e-6 unchanged)."
+   }
+  },
+  {
+   "id": "A-S10-occt",
+   "old": {
+    "expect": {
+     "http": 200,
+     "error_empty": true,
+     "watertight": true,
+     "volume_expect": 128000.0,
+     "volume_rel_tol": 1e-06
+    },
+    "oracle": "matrix.json row S10 (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+   },
+   "new": {
+    "expect": {
+     "http": 200,
+     "error_empty": true,
+     "watertight": true,
+     "volume_expect": 128000.0,
+     "volume_rel_tol": 1e-06
+    },
+    "oracle": "D-046 multi-root aggregate: s10a_multibody.aether = 2 independent root boxes 40^3 = 64,000 mm3 each; the old oracle 64,000 froze the 'silent drop of the first root' bug. Correct aggregate = 128,000 mm3 (consistent with A-S10b explicit union)."
+   }
+  }
+ ],
+ "verification": {
+  "fixed_binary": "target/WP-SLIE/debug/aether-app.exe (sha256 f10060dd…, task/WP-SLIE tip 2226e88)",
+  "observed_before_update": {
+   "A-S9-default": 9143999.999999998,
+   "A-S10-default": 128000.0,
+   "A-S9-occt": 9143999.999999998,
+   "A-S10-occt": 128000.0
+  },
+  "observed_command": "python tools/gate_s/run.py --fast --builds default --ids A-S9-default,A-S9-occt,A-S10-default,A-S10-occt --binary-default target/WP-SLIE/debug/aether-app.exe --binary-occt target/WP-SLIE/debug/aether-app.exe --no-coverage",
+  "expected_after_update": "all four PASS (volume rel_tol 1e-6; watertight true)",
+  "analytic_build_confirmation": "final full (frozen master) 两构建都跑这四条用例；聚合语义在共享求值器，解析构建同源"
+ },
+ "corpus_after": {
+  "cases_total": 181,
+  "corpus_sha256": "4394d11084012b33818e43a8fa073a5ae499dc0a0b7b958ed8e24aca497105eb",
+  "note": "only volume_expect/oracle of the four cases changed; all other assertions/tolerances untouched"
+ },
+ "violations_checked": {
+  "no_tolerance_loosened": true,
+  "no_assertion_removed": true,
+  "no_lie_reclassified": "these four were PASS against the old (bug-frozen) oracle and become PASS against the corrected oracle; they are not lies in either direction",
+  "anti_cheat_note": "the new oracles are justified by model arithmetic (40^3*2=128000; 6,984,000+2,160,000=9,144,000) and by D-046, not by reverse-engineering observed output alone"
+ }
+}
