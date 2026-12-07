@@ -1,0 +1,4 @@
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built against OCCT 10.0.26100.0 SDK headers (MSVC toolset 14.44.35207)
+    Checking aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-contracts)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.79s
+EXIT=0
