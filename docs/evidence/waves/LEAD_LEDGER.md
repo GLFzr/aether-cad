@@ -2,6 +2,7 @@
 
 > Lead 每完成一次合并 / 每波收尾追加。任何"完成了"以此文件 + 门禁日志为准。
 > **续接指引**：先读本文件 → `docs/evidence/waves/LEAD_DECISIONS.md` → `git log --oneline -15` → `git worktree list` → `tools/lead_gate/gates.sh <wave>`。
+> **最新权威状态见文末「第五轮续跑（2026-12-07）」**；上文表格为历史留存。
 
 ## 基线
 - 起点：`0f8e5cc`（master，工作树干净），默认 **241** / occt **188** 测试，fmt/clippy 绿。冻结测试名台账 `docs/evidence/waves/W0/test_names_{default,occt}.txt`。
@@ -155,3 +156,29 @@ default(occt) / analytic / occt crate 三套测试均可编译通过；W4b 的 o
 3. 派 WP-K2（含 A10 top_k 另一半）、WP-S4（S2 合后）、WP-K6（S6 合后）、WP-S8（S2 合后）、WP-I10（D1 合后）、WP-I5。
 4. W0/W1 REPORT.md（`docs/evidence/waves/W0/REPORT.md`、`W1/REPORT.md`）。
 5. 后续波次按 V3 §7：W3 (S8/S9/S10/S12/S13/K2/K4/K5)、W4 (D2/D3/D4/D5/K11)、W5 (I1/I2/I4/I6/I10/K10)、W6 (K7/K8/K9/I3/I5/I7/I8/I9/D6)、W7 (X1/X2 + PHASE16_REPORT)。
+
+---
+
+# 第五轮续跑（2026-12-07）
+
+## 已合并（实现完成、独立审查进行中）
+
+| # | 分支 | WP | 合并提交 | 规模 | 证据 | 审查 |
+|---|---|---|---|---|---|---|
+| 49 | task/WP-I2 | WP-I2 公差/GD&T/PMI | `b659d03` | +7804/-16 / 10 commit | REPORT + proven_red + gate_s draft + case record + product 证据齐 | rev-i2（在跑） |
+| 50 | task/WP-D6 | WP-D6 DXF/IGES 导入 | `86e688f` | +9542/-11 / 6 commit | REPORT + proven_red + gate_s draft + case record + 8 fixtures + raw 日志齐 | rev-d6（在跑） |
+| 51 | task/WP-I7 | WP-I7 钣金 | `3f463bf` | +3004/-59 / 7 commit | REPORT + proven_red + case draft + raw 齐（附 WP-S4 回归线索，已由 `567fba7` 修复） | rev-i7（在跑） |
+
+## 本轮在跑
+- 门禁 **W6**（三分构建，master @`3f463bf`），日志 `docs/evidence/waves/W6/`。
+- **WP-K8**（NURBS 控制网）：分支 `task/WP-K8` tip `0a1107f`，代码 2399 行已就绪，缺 REPORT/proven_red/gate_s draft/case record → wp-k8 续跑补齐（D-037）。
+- **WP-K9**（全局容差体系，档 3）：impl-k9 已派。
+- **WP-I9**（B-Rep 网格 FEA，档 3）：impl-i9 已派。
+- 补审查：WP-K2/K4/K6（rev-bf1）、WP-S8/S11（rev-bf2）。
+
+## 后续顺序
+1. K8 证据齐 → 合并 → 跑门禁；随后派 **WP-I8**（齿轮/螺纹/螺旋，档 3，需 K8 曲面）。
+2. K9/I9 交付 → 独立审查 → 合并 → 门禁。
+3. **WP-X1**：Gate-S `--full` 两个真实构建（analytic + 产品默认 OCCT）→ `report_final.json`；同时修覆盖缺口（产品默认构建当前只覆盖 7/63 register 条目，需把 K 类/产品能力用例映射到 default 构建，否则 X1 的 negative-control 台账不达标）。
+4. **WP-X2**：README + `docs/CAPABILITY_SCOPE.md` 8 条解禁台账逐条状态 + `docs/PHASE16_REPORT.md`（fixed/resolved/not_covered + 两组 lie 数 + 测试数）。
+5. §6.3 六条逐条最终核对（含 X1/X2 自己的 REPORT+REVIEW）。
