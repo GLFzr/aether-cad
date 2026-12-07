@@ -20,7 +20,7 @@ LOG="$OUT/gates.log"
 : > "$OUT/gates.summary"
 
 hdr() { echo "== $* ==" >> "$LOG"; }
-res() { echo "$1=$2" | tee -a "$OUT/gates.summary"; echo "$1=$2"; }
+res() { echo "$1=$2" >> "$OUT/gates.summary"; echo "$1=$2"; }   # gate-fix: no tee (absent in some shells -> empty summary)
 
 hdr "PROVENANCE"
 { echo "HEAD: $(git log --oneline -1)"; echo "STATUS:"; git status --porcelain; echo "DATE: $(date -Is)"; } >> "$LOG" 2>&1

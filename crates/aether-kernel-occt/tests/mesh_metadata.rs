@@ -22,6 +22,7 @@
 //!
 //! Contract D9.2 placeholders pinned in [`export_snapshot_works_for_an_occt_solid`]:
 //! `provenance_feature == ""` and `is_inner_cavity == false`.
+#![cfg(feature = "occt")]
 
 use std::collections::BTreeSet;
 

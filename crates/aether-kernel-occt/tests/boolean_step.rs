@@ -8,6 +8,7 @@
 //! The error strings are asserted on **stable fragments** only (contract D12): `cadrum::Error`
 //! has neither `PartialEq` nor `Clone` and its `Display` concatenates several sources, so the
 //! backend must translate it into its own structured `Err(String)`.
+#![cfg(feature = "occt")]
 
 use aether_contracts::{ConstructiveOpKind, GeometryKernelTrait};
 use aether_kernel_occt::OcctKernel;

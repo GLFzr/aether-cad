@@ -17,6 +17,7 @@
 //! top edges are 50 mm from `(50,40,50)`, so it selects two edges. The selector used below narrows
 //! the sphere to radius 10 around `(0, 40, 50)`, which selects exactly one; see
 //! [`the_handover_example_selects_two_edges_and_the_narrowed_one_selects_one`].
+#![cfg(feature = "occt")]
 
 use aether_contracts::{
     EdgeConvexityTag, GeometryKernelTrait, SemanticPredicateContract as P, SemanticSelectorContract as Sel,

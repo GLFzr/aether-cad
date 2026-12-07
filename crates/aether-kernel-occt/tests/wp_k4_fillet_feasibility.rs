@@ -14,6 +14,7 @@
 //!
 //! Every expected geometry number below is the closed form of a rolling-ball fillet, not
 //! "whatever OCCT returned".
+#![cfg(feature = "occt")]
 
 use std::f64::consts::PI;
 
