@@ -1,0 +1,190 @@
+{
+  "work_package": "WP-I8",
+  "title": "True involute gear / helical sweep / metric thread geometry (register S3): involute flanks as real B-spline curves + exact arcs extruded to a B-Rep, helical screw sweeps with swept B-spline surfaces, metric thread groove cut, DSL gear/helix/thread operators, and the criterion involute_gear_volume_matches_closed_form against an independent definition-level oracle",
+  "branch": "task/WP-I8",
+  "base_commit": "db36fbc",
+  "base_commit_short": "db36fbc",
+  "base_commit_note": "master at the last merge before WP-I8 (K8 NURBS evidence merged). The WP commits are on top of it; the criterion test was reverted to this tree for the honest red.",
+  "fix_commits": [
+    "ee73497 (WIP: contract v3.7 additive, OCCT gear_ffi.cpp bridge, gear.rs, AutoKernel routing, DSL operators, witness tests)",
+    "1694ec0 (green: criterion rel 8.8e-7/8.4e-7, helix 2.7e-7, thread real geometry; witness suite 5/5)",
+    "7c904da (DSL witness + fmt clean + analytic-build refusal green in --no-default-features)"
+  ],
+  "protocol": "Two reds, both captured in this worktree with the private target dir G:/newcad/target/WP-I8 (logs in raw/): (1) **compile-time red** — every implementation file was reverted to base db36fbc (`git show db36fbc:<path>`) and the two new implementation files moved out of the tree, while the new witness test stayed; the required criterion target then fails to compile because the contract types/methods/op-kind do not exist. This is the honest red for a capability that did not exist. (2) **mutation red** — with the implementation restored, the flank sampling was mutated from 24 interpolated involute points to 4 (the historical faceted profile) and the criterion test was re-run: the measured body then misses the closed form by 8.15e-5 > 1e-6 and the test goes red. That mutation proves the criterion actually discriminates a faceted flank from a true one; it is NOT the red-for-development.",
+  "recorded_at": "2026-12-07",
+  "cargo": "cargo 1.99.0, always `-j 1`, RUST_TEST_THREADS=1",
+  "target_dir": "G:/newcad/target/WP-I8",
+  "environment": {
+    "CARGO_TARGET_DIR": "G:/newcad/target/WP-I8",
+    "OCCT_ROOT": "G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD",
+    "RUST_TEST_THREADS": "1"
+  },
+  "red_runs": [
+    {
+      "kind": "compile-time red (capability absent at base db36fbc)",
+      "command": "cargo test -j 1 -p aether-kernel --features occt --test wp_i8_gear --no-run",
+      "production_sources": "db36fbc (implementation files reverted; gear.rs/gear_ffi.cpp moved out of the tree; witness test kept)",
+      "reverted_files": [
+        "crates/aether-contracts/src/lib.rs",
+        "crates/aether-kernel-occt/src/lib.rs",
+        "crates/aether-kernel-occt/build.rs",
+        "crates/aether-kernel/src/auto_kernel.rs",
+        "crates/aether-lang/src/evaluator.rs",
+        "crates/aether-kernel-occt/src/gear.rs (removed)",
+        "crates/aether-kernel-occt/src/gear_ffi.cpp (removed)"
+      ],
+      "exit_code": 101,
+      "summary": "error: could not compile `aether-kernel` (test \"wp_i8_gear\"): unresolved imports `InvoluteGearSpec`/`HelicalSweepSpec`/`MetricThreadSpec`, no method `involute_gear_solid` on OcctKernel/AutoKernel, no variant `InvoluteGear` on ConstructiveOpKind",
+      "representative_output": "error[E0432]: unresolved imports `aether_contracts::HelicalSweepSpec`, `aether_contracts::InvoluteGearSpec`, `aether_contracts::MetricThreadSpec`; error[E0599]: no method named `involute_gear_solid` found for struct `OcctKernel`; error[E0599]: no variant ... named `InvoluteGear`",
+      "evidence": "docs/evidence/waves/WP-I8/raw/proven_red_compile.log"
+    },
+    {
+      "kind": "mutation red (faceted flank sampling must fail the criterion)",
+      "command": "cargo test -j 1 -p aether-kernel --features occt --test wp_i8_gear involute_gear_volume_matches_closed_form -- --nocapture --test-threads=1",
+      "production_sources": "task/WP-I8 with `const int flank_samples = 4;` (historical faceted profile) instead of 24",
+      "exit_code": 101,
+      "summary": "test result: FAILED. 0 passed; 1 failed  — involute gear volume (m=2, z=20, x=0, b=10): actual=1.226005750100366e4, expected=1.226105699609541e4, relative=8.152e-5 > 1.0e-6",
+      "representative_output": "panicked at crates/aether-kernel/tests/wp_i8_gear.rs:42: involute gear volume ... relative=8.152e-5 > 1.0e-6",
+      "evidence": "docs/evidence/waves/WP-I8/raw/proven_red_mutation.log"
+    }
+  ],
+  "cases": [
+    {
+      "id": "involute_gear_volume_matches_closed_form",
+      "criterion": "required (S3 acceptance criterion)",
+      "register_ids": [
+        "S3"
+      ],
+      "test": "crates/aether-kernel/tests/wp_i8_gear.rs::involute_gear_volume_matches_closed_form",
+      "red_kind": "compile-time red at db36fbc (the capability does not exist); mutation red with a faceted flank (8.152e-5) proves the assertion bites",
+      "red_evidence": [
+        "docs/evidence/waves/WP-I8/raw/proven_red_compile.log",
+        "docs/evidence/waves/WP-I8/raw/proven_red_mutation.log"
+      ],
+      "green_command": "cargo test -j 1 -p aether-kernel --features occt --test wp_i8_gear",
+      "green_exit_code": 0,
+      "green_output_summary": "5/5 passed in 89.91 s. Standard gear m=2 z=20 b=10: volume 12261.046199087868 vs independent closed form 12261.056996095409, relative 8.806e-7 <= 1e-6; bore gear m=2 z=24 b=8: relative 8.369e-7; the product route (AutoKernel) equals the direct OCCT call at 1e-9; STEP carries 1259 B_SPLINE_CURVE_WITH_KNOTS + 160 CIRCLE + 1701 LINE entities and no FACETED_BREP (3,969,541 bytes).",
+      "green_evidence": [
+        "docs/evidence/waves/WP-I8/raw/occt_witness_suite.log"
+      ]
+    },
+    {
+      "id": "faceted_flank_polygon_fails_the_criterion",
+      "criterion": "supporting (negative control: the criterion discriminates faceted from true)",
+      "register_ids": [
+        "S3"
+      ],
+      "test": "crates/aether-kernel/tests/wp_i8_gear.rs::faceted_flank_polygon_fails_the_criterion",
+      "green_output_summary": "The historical 4-sample faceted profile encloses 12236.462198 mm^3 vs the definition's 12261.056996095409 (relative 2.006e-3), and the shipped mechanical_features::involute_gear_brep demo measures the same 2.006e-3; both are >1e-6, so neither can pass the witness.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-I8/raw/occt_witness_suite.log"
+      ]
+    },
+    {
+      "id": "helical_solid_volume_matches_screw_closed_form",
+      "criterion": "supporting (helix half of S3)",
+      "register_ids": [
+        "S3"
+      ],
+      "test": "crates/aether-kernel/tests/wp_i8_gear.rs::helical_solid_volume_matches_screw_closed_form",
+      "green_output_summary": "R=20 r=3 pitch=10 turns=3: volume 10651.561437229 vs Pappus closed form 10651.564297733, relative 2.686e-7; left-hand mirror same volume at 1e-9; STEP carries >= segments ruled B-spline surfaces; overlapping pitch is an explicit Err naming pitch_mm.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-I8/raw/occt_witness_suite.log"
+      ]
+    },
+    {
+      "id": "metric_thread_is_real_helix_not_a_plain_cylinder",
+      "criterion": "supporting (thread honesty; volume NOT gated, see REPORT not_covered)",
+      "register_ids": [
+        "S3"
+      ],
+      "test": "crates/aether-kernel/tests/wp_i8_gear.rs::metric_thread_is_real_helix_not_a_plain_cylinder",
+      "green_output_summary": "M8x1.25 L=5: volume 208.548362716 vs naive ISO 206.798286212 (relative 8.463e-3, wide 2e-2 sanity band only), removes 17.021% of the plain cylinder, STEP carries swept B-spline flank surfaces, watertight; the z extent measured [-0.452751, 5.439730] against requested [0,5] and is printed as the documented end-fringe not_covered.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-I8/raw/occt_witness_suite.log"
+      ]
+    },
+    {
+      "id": "involute_gear_rejects_invalid_parameters",
+      "criterion": "supporting (explicit refusals)",
+      "register_ids": [
+        "S3"
+      ],
+      "test": "crates/aether-kernel/tests/wp_i8_gear.rs::involute_gear_rejects_invalid_parameters",
+      "green_output_summary": "negative module, 3 teeth, 75 deg pressure angle, a bore that leaves no tooth material and a tooth-eating backlash are each an Err naming the parameter; the valid shifted gear builds (volume printed: 9669.896 vs 9669.905, relative 8.9e-7 — not gated).",
+      "green_evidence": [
+        "docs/evidence/waves/WP-I8/raw/occt_witness_suite.log"
+      ]
+    },
+    {
+      "id": "analytic_backend_refuses_true_geometry_explicitly / historical_faceted_gear_demo_is_not_the_criterion",
+      "criterion": "supporting (both build families)",
+      "register_ids": [
+        "S3"
+      ],
+      "test": "crates/aether-kernel/tests/wp_i8_gear_analytic.rs (2 tests) — no cfg(feature = \"occt\") gate",
+      "green_output_summary": "Runs green in the default(product OCCT) build and in `cargo test -p aether-kernel --no-default-features`: the analytic HybridGeometryKernel refuses involute_gear_solid/helical_solid/metric_thread_solid with 'unsupported by this kernel (contract v3.7 D20 #N)', and the historical faceted demo gear remains a planar-only body 2.006e-3 off the closed form.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-I8/raw/analytic_default.log",
+        "docs/evidence/waves/WP-I8/raw/analytic_no_default_features.log"
+      ]
+    },
+    {
+      "id": "dsl_exposes_involute_gear / dsl_exposes_helical_sweep / dsl_exposes_metric_thread / dsl_rejects_bad_gear_specifications",
+      "criterion": "supporting (user reachability)",
+      "register_ids": [
+        "S3"
+      ],
+      "test": "crates/aether-lang/tests/wp_i8_gear_dsl.rs (4 tests, `--features occt`)",
+      "green_output_summary": "DSL gear volume 12261.046199088 vs closed form 12261.056996095 (1e-6); DSL helix 10651.561437229 vs 10651.564297733 (1e-6) and left/right handedness equal at 1e-9; DSL thread removes 17.0% of the plain cylinder; a fractional tooth count and a 3-tooth gear are explicit Errs naming `teeth`.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-I8/raw/dsl_witness.log"
+      ]
+    }
+  ],
+  "suite_results": {
+    "occt_witness_command": {
+      "command": "cargo test -j 1 -p aether-kernel --features occt --test wp_i8_gear -- --nocapture --test-threads=1",
+      "exit_code": 0,
+      "passed": 5,
+      "failed": 0,
+      "evidence": "docs/evidence/waves/WP-I8/raw/occt_witness_suite.log"
+    },
+    "analytic_build": {
+      "command": "cargo test -j 1 -p aether-kernel --no-default-features --test wp_i8_gear_analytic -- --nocapture --test-threads=1",
+      "exit_code": 0,
+      "passed": 2,
+      "failed": 0,
+      "evidence": "docs/evidence/waves/WP-I8/raw/analytic_no_default_features.log",
+      "also": "cargo test -p aether-kernel --no-default-features --test wp_i8_gear --no-run -> exit 0 (the OCCT witness compiles to an empty target in the analytic build; evidence raw/analytic_gear_compiles_empty.log)"
+    },
+    "dsl": {
+      "command": "cargo test -j 1 -p aether-lang --features occt --test wp_i8_gear_dsl -- --nocapture --test-threads=1",
+      "exit_code": 0,
+      "passed": 4,
+      "failed": 0,
+      "elapsed_s": 693.29,
+      "note": "The DSL evaluator builds the full per-step snapshot (tessellation + face/edge metadata) for every step; the true gear body has ~250 faces after the measurement-motivated split, so this suite is deliberately slow. It is run once as evidence, not in the fast Gate-S loop.",
+      "evidence": "docs/evidence/waves/WP-I8/raw/dsl_witness.log"
+    },
+    "fmt": "cargo fmt --all -- --check -> exit 0 (raw/fmt_check.log)",
+    "clippy": "see raw/clippy_*.log (recorded with the final tree)"
+  },
+  "test_inventory": {
+    "new_tests": {
+      "crates/aether-kernel/tests/wp_i8_gear.rs": 5,
+      "crates/aether-kernel/tests/wp_i8_gear_analytic.rs": 2,
+      "crates/aether-lang/tests/wp_i8_gear_dsl.rs": 4
+    },
+    "removed_or_skipped_existing_tests": 0,
+    "existing_assertion_updates": [],
+    "existing_assertion_update_reason": "none — every WP-I8 change is additive (new contract items with default Err, new trait methods, new op-kind variants with no exhaustive match, new DSL operators, new test targets)."
+  },
+  "gate_s": {
+    "cases": 6,
+    "pass_refused_lie_unknown": "not run by WP-I8 (tools/gate_s/** is frozen and owned by the gate owner); draft + case_change_record delivered",
+    "draft": "docs/evidence/waves/WP-I8/gate_s_cases_draft.json",
+    "case_change_record": "docs/evidence/gate_s/case_change_records/WP-I8.json",
+    "instrument_additions_requested": []
+  }
+}

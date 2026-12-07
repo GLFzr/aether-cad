@@ -1,0 +1,3 @@
+// WP-I8 probe: metric triangular thread M8x1.25, length 5 mm (4 pitches). Real helical thread
+// (swept B-spline flanks), NOT a plain cylinder. Its volume口径 is not_covered (see REPORT).
+let part = thread(diameter = 8.0, pitch = 1.25, length = 5.0);

@@ -268,7 +268,6 @@ fn main() {
     ];
     let lib_path_env = env::join_paths(lib_path.iter()).expect("no ';' inside the lib paths");
 
-    let object = out_dir.join("nurbs_ffi.obj");
     let archive = out_dir.join("aether_nurbs_ffi.lib");
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("cargo always sets the manifest dir"));
 

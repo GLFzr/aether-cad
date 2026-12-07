@@ -1,0 +1,126 @@
+{
+  "record_id": "WP-I8-gear-helix-thread-cases",
+  "date": "2026-12-07",
+  "author": "wp-i8 (WP-I8 involute gears / helical sweeps / metric threads, S3)",
+  "approved_by": "PENDING — Lead / gate owner own tools/gate_s/**; this is the required case_change_record for an additive corpus file",
+  "kind": "additive cases only (new file tools/gate_s/cases/wp_i8_gear.json; no existing case, assertion, tolerance, oracle or instrument code is modified)",
+  "frozen_before": "gate-s/baseline-v3 (docs/evidence/gate_s/FREEZE_v3.md)",
+  "source": {
+    "draft": "docs/evidence/waves/WP-I8/gate_s_cases_draft.json",
+    "proven_red": "docs/evidence/waves/WP-I8/proven_red.json",
+    "wp_commits": [
+      "implementation + witness commits on task/WP-I8 (tip recorded in REPORT.md)"
+    ],
+    "product_change": "three DSL operators (gear/helix/thread) over contract v3.7 D20 trait methods; OCCT builds the true B-Rep for the product route, the analytic route refuses explicitly"
+  },
+  "new_case_file": "tools/gate_s/cases/wp_i8_gear.json",
+  "corpus": "WP-I8",
+  "cases": [
+    {
+      "id": "WP-I8-S3-involute-gear-standard",
+      "build": "default",
+      "class": "M",
+      "register_ids": [
+        "S3"
+      ],
+      "expect": [
+        "http",
+        "representation",
+        "step_contains",
+        "volume_expect",
+        "volume_rel_tol",
+        "watertight"
+      ],
+      "why": "The oracle is the definition of the exported tooth profile integrated in the test, not the kernel's geometry: full root disk plus one tooth region per tooth (Green's theorem / measured 1.2e-8 agreement between the numeric and closed-form paths). Expected 12261.056996095409 mm^3 = 1226.1056996095415 mm^2 x 10 mm. The STEP census (>= 40 B_SPLINE_CURVE_WITH_KNOTS = two flanks per tooth, >= 40 CIRCLE "
+    },
+    {
+      "id": "WP-I8-S3-gear-bad-teeth-refused",
+      "build": "default",
+      "class": "M",
+      "register_ids": [
+        "S3"
+      ],
+      "expect": [
+        "error_text",
+        "http",
+        "must_fail"
+      ],
+      "why": "Contract v3.7 D20: every non-physical gear specification is an explicit Err naming the parameter; the kernel never clamps or repairs it."
+    },
+    {
+      "id": "WP-I8-S3-helical-sweep-3turn",
+      "build": "default",
+      "class": "M",
+      "register_ids": [
+        "S3"
+      ],
+      "expect": [
+        "http",
+        "representation",
+        "step_contains",
+        "volume_expect",
+        "volume_rel_tol",
+        "watertight"
+      ],
+      "why": "Screw sweep of a planar area A with radial centroid r_c over T turns encloses 2*pi*T*r_c*A; here A = 0.5*96*3^2*sin(2*pi/96) and r_c = 20 exactly. One ruled B-spline surface per profile edge is the 'true helical surface' half; a stack of straight prisms or a faceted tube cannot produce the volume coincidence."
+    },
+    {
+      "id": "WP-I8-S3-metric-thread-real-helix",
+      "build": "default",
+      "class": "M",
+      "register_ids": [
+        "S3"
+      ],
+      "expect": [
+        "http",
+        "representation",
+        "step_contains",
+        "volume_expect",
+        "volume_rel_tol",
+        "watertight"
+      ],
+      "why": "Honesty case: the body must be a true helical thread, not the old thread='M8' -> plain hole lie. The measured body removes 17.0% of the plain cylinder volume and exports swept B-spline flank surfaces. Its volume against the naive ISO 'core + full ridge turns' closed form is 8.5e-3 off (end-phase/boolean fringe), so this case pins a WIDE 2e-2 band and the WP-I8 report records the exact volume口径 as "
+    },
+    {
+      "id": "WP-I8-S3-gear-shifted-measured-not-gated",
+      "build": "default",
+      "class": "M",
+      "register_ids": [
+        "S3"
+      ],
+      "expect": [
+        "http",
+        "volume_expect",
+        "volume_rel_tol",
+        "watertight"
+      ],
+      "why": "Same definition-level closed form with the profile shift. The measured deviation is dominated by OCCT's non-adaptive mass-property quadrature on the trimmed multi-span flanks (the same body is 1.2e-8 from the closed form when integrated adaptively). Recorded as not_covered measurement口径; the 2e-5 band only pins that the body is not grossly wrong."
+    },
+    {
+      "id": "WP-I8-S3-gear-analytic-refused",
+      "build": "analytic",
+      "class": "M",
+      "register_ids": [
+        "S3"
+      ],
+      "expect": [
+        "error_text",
+        "http",
+        "must_fail"
+      ],
+      "why": "Contract v3.7 D20 honesty clause: a backend that cannot build the true involute B-Rep must return an explicit Err; it must never fall back to the historical faceted mechanical_features demo gear. Covered in both build families by crates/aether-kernel/tests/wp_i8_gear_analytic.rs."
+    }
+  ],
+  "instrument_additions_requested": [],
+  "tolerances": {
+    "gear_standard": "volume_rel_tol 1e-6 = the S3 acceptance criterion, frozen as stated; measured 8.8e-7, do not widen",
+    "helix": "volume_rel_tol 1e-6 (measured 2.7e-7)",
+    "thread": "volume_rel_tol 2e-2, explicitly documented as not gated (measured 8.5e-3 end-phase/fringe deviation); this is a real-geometry sanity band, not a volume criterion",
+    "shifted_gear": "volume_rel_tol 2e-5, supporting/not-gated (measured 8.9e-7; the same body is 1.2e-8 from the closed form under adaptive integration)"
+  },
+  "no_existing_case_touched": true,
+  "notes": [
+    "WP-I8 did not modify tools/gate_s/**; the repository-level gate for this WP is the cargo test suites recorded in the REPORT §3 raw logs.",
+    "The models are committed under docs/evidence/waves/WP-I8/models/ and are evaluable through the same `evaluate: {model: ...}` step the WP-K8 corpus uses."
+  ]
+}

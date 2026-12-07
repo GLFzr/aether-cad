@@ -102,7 +102,7 @@ pub(crate) fn validate_gear(spec: &InvoluteGearSpec, op: &str) -> Result<GearGeo
             spec.teeth
         ));
     }
-    if !spec.pressure_angle_deg.is_finite() || !(spec.pressure_angle_deg > 0.0) || spec.pressure_angle_deg >= 60.0 {
+    if !spec.pressure_angle_deg.is_finite() || spec.pressure_angle_deg <= 0.0 || spec.pressure_angle_deg >= 60.0 {
         return Err(format!(
             "{op}: pressure_angle_deg must be in (0, 60) degrees, got {}",
             spec.pressure_angle_deg
@@ -138,12 +138,12 @@ pub(crate) fn validate_gear(spec: &InvoluteGearSpec, op: &str) -> Result<GearGeo
     let base_radius = pitch_radius * alpha.cos();
     let tip_radius = pitch_radius + module * (1.0 + spec.profile_shift);
     let root_radius = pitch_radius - module * (1.25 - spec.profile_shift);
-    if !(root_radius > 0.0) {
+    if !(root_radius.is_finite() && root_radius > 0.0) {
         return Err(format!(
             "{op}: the root circle collapses to radius {root_radius} (teeth/module/profile_shift)"
         ));
     }
-    if !(tip_radius > base_radius) {
+    if !(tip_radius.is_finite() && tip_radius > base_radius) {
         return Err(format!(
             "{op}: the tip circle ({tip_radius}) must lie above the base circle ({base_radius})"
         ));
@@ -157,7 +157,7 @@ pub(crate) fn validate_gear(spec: &InvoluteGearSpec, op: &str) -> Result<GearGeo
     let half_thickness = std::f64::consts::FRAC_PI_4 + spec.profile_shift * alpha.tan();
     let mut psi_pitch = half_thickness / (0.5 * f64::from(spec.teeth));
     psi_pitch -= 0.5 * spec.backlash_mm / pitch_radius;
-    if !(psi_pitch > 0.0) {
+    if !(psi_pitch.is_finite() && psi_pitch > 0.0) {
         return Err(format!(
             "{op}: backlash_mm {} removes the entire tooth thickness at the pitch circle",
             spec.backlash_mm
@@ -197,7 +197,7 @@ pub(crate) fn validate_helical(spec: &HelicalSweepSpec, op: &str) -> Result<(), 
             spec.profile_radius_mm
         ));
     }
-    if !(spec.profile_radius_mm < spec.coil_radius_mm) {
+    if spec.profile_radius_mm >= spec.coil_radius_mm {
         return Err(format!(
             "{op}: profile_radius_mm {} must be smaller than coil_radius_mm {} (the profile would \
              cross the axis)",
@@ -216,7 +216,7 @@ pub(crate) fn validate_helical(spec: &HelicalSweepSpec, op: &str) -> Result<(), 
             spec.pitch_mm
         ));
     }
-    if !(spec.pitch_mm > 2.0 * spec.profile_radius_mm) {
+    if spec.pitch_mm <= 2.0 * spec.profile_radius_mm {
         return Err(format!(
             "{op}: pitch_mm {} must exceed the profile diameter {} (adjacent turns would overlap)",
             spec.pitch_mm,
@@ -281,7 +281,7 @@ pub(crate) fn validate_thread(spec: &MetricThreadSpec, op: &str) -> Result<Threa
         ));
     }
     let minor_radius = 0.5 * (spec.nominal_diameter_mm - ISO_MINOR_DIAMETER_COEFFICIENT * spec.pitch_mm);
-    if !(minor_radius > 0.0) {
+    if minor_radius <= 0.0 || !minor_radius.is_finite() {
         return Err(format!(
             "{op}: pitch_mm {} is too coarse for nominal_diameter_mm {} (the minor radius collapses)",
             spec.pitch_mm, spec.nominal_diameter_mm

@@ -1,0 +1,3 @@
+// WP-I8 probe: right-handed helical sweep (screw sweep of a 96-gon profile), R = 20 mm,
+// profile r = 3 mm, pitch = 10 mm, 3 turns. Volume = 2*pi*turns*R*A_96gon = 10651.564297733 mm^3.
+let part = helix(coil_radius = 20.0, profile_radius = 3.0, segments = 96, pitch = 10.0, turns = 3.0);
