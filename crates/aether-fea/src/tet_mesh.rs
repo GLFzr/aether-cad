@@ -317,7 +317,11 @@ pub struct MeshQuality {
     pub min_tet_volume_mm3: f64,
     /// Largest element volume in mm³.
     pub max_tet_volume_mm3: f64,
-    /// Elements with negative orientation (must be 0; `from_raw` re-orients them).
+    /// Elements with a negative signed volume in the **stored, already normalized** mesh. This is
+    /// a post-condition census, not an orientation-quality metric: [`TetMesh::from_raw`] re-orients
+    /// every inward element (the standard convention for linear tets), so this count is 0 by
+    /// construction and stays 0 unless a future constructor forgets to normalize. The meaningful
+    /// generator invariants are `zero_tet_count`, `is_conforming` and `total_volume_mm3`.
     pub negative_tet_count: usize,
     /// Elements with exactly zero volume (must be 0; refused at construction).
     pub zero_tet_count: usize,

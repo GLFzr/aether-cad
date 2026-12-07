@@ -1,0 +1,27 @@
+$ cargo test -j 1 -p aether-fea --test wp_i9_fea -- --nocapture --test-threads=1
+# tree: 738ecdb fix(wp-i9): review follow-ups - explicit quadratic element_type assertion (B5), prune stale 3-tet module comment (B3), document negative_tet_count as post-normalization census (B8)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
+     Running tests\wp_i9_fea.rs (G:/newcad/target/WP-I9\debug\deps\wp_i9_fea-a679c2038d82a584.exe)
+
+running 5 tests
+test constant_strain_tets_are_stiffer_than_quadratic_tets ... same mesh: linear-tet tip 9.684526502e-2 (error 4.916e-1), quadratic-tet tip 1.897517953e-1 (error 3.803e-3)
+ok
+test curved_b_rep_is_refused_explicitly ... sphere refusal: unsupported geometry for tetrahedral meshing: the surface mesh is not a prismatic solid along any principal axis; per-axis diagnosis: +X: triangle 0 is neither a cap (not planar perpendicular to the axis) nor a lateral face (its projection along the axis has area 3.639e-3 mm² instead of 0), so the surface is not an extrusion along +X | +Y: triangle 0 is neither a cap (not planar perpendicular to the axis) nor a lateral face (its projection along the axis has area 1.634e-4 mm² instead of 0), so the surface is not an extrusion along +Y | +Z: triangle 0 is neither a cap (not planar perpendicular to the axis) nor a lateral face (its projection along the axis has area 8.103e-2 mm² instead of 0), so the surface is not an extrusion along +Z
+ok
+test tet_mesh_converges_on_cantilever ... cantilever: L=100 mm b=10 mm h=10 mm E=210000 MPa nu=0.3 P=100 N; Euler-Bernoulli I=833.333333 mm^4, delta=1.904761904762e-1 mm
+level,refine,layers,corner_nodes,quad_nodes,tets,dofs,scalar_nnz,tip_mm,rel_error,iters,iters_res,vm_max_mpa,eq_rel
+0,0,8,52,265,128,795,52119,1.874603714717e-1,1.583305e-2,821,9.890e-12,45.238919,2.683e-11
+1,1,16,281,1721,1024,5163,384417,1.897517952720e-1,3.803075e-3,1632,9.535e-12,52.165109,2.253e-11
+2,2,16,937,6257,4096,18771,1480617,1.898899425871e-1,3.077801e-3,3445,9.498e-12,54.615522,3.612e-10
+3,2,32,1849,12433,8192,37299,2954025,1.904112286582e-1,3.410495e-4,3215,9.368e-12,55.828384,2.056e-10
+finest-vs-previous relative change: 2.745201e-3
+max von Mises / Euler-Bernoulli root stress at finest level: 0.9305
+ok
+test tet_mesh_volume_matches_solid_and_has_no_inverted_elements ... box 40x20x15: kernel_volume=12000.000000000 tet_volume=12000.000000000 rel=1.546e-14 min_quality=0.0294 min_dihedral=14.04deg boundary_area=3400.000000 boundary_node_surface_distance=5.617e-15
+L-profile (600 mm^2 x 20 mm): kernel_volume=12000.000000000 tet_volume=12000.000000000 rel=3.486e-14 cross_section_triangles=64 min_quality=0.0097 min_dihedral=8.13deg boundary_node_surface_distance=5.024e-15
+ok
+test unconstrained_and_empty_load_problems_are_refused ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.87s
+
+exit=0

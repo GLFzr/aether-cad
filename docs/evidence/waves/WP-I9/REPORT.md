@@ -1,9 +1,9 @@
 # WP-I9 报告 — B-Rep 网格 FEA（档 3）
 
 > **WP**: WP-I9（`docs/NEXT_ROUND_PLAN_V3.md` §4.5：目标「网格生成 + 求解器」，完成判据 `tet_mesh_converges_on_cantilever`，前置 WP-K9，scope「新 crate」）。
-> **分支**: `task/WP-I9`。**base**: `ac54ed3`（master 分支点）。**实现提交**: `72ef23d`、`8d869a0`、`d10cd45`、`88fb551`。**末次合并**: `09f738b`（merge master `243043d`，含 WP-K8 NURBS 与 WP-K2/K4/K6 的 REVIEW 回填；无冲突）；历史合并 `9060c49` = master `167f7b1`。**代码与证据树**: `340b230`（此后只有一次"重跑 raw 日志并钉版"的提交，无代码/判据改动；分支最终 tip 以 `git log -1 task/WP-I9` 为准）。
+> **分支**: `task/WP-I9`。**base**: `ac54ed3`（master 分支点）。**实现提交**: `72ef23d`、`8d869a0`、`d10cd45`、`88fb551`（review 跟进 `738ecdb`）。**末次合并**: `c1c5d43`（merge master `95bfa6c`，含 Lead 的 `.gitignore` 证据日志修复 + WP-K9 容差体系；无冲突）；历史合并 `9060c49`(master `167f7b1`)→`09f738b`(master `243043d`)→`e9a3b90`(master `152298d`)→`08da2b2`(master `9931347`)。**代码/判据树**: `738ecdb`；其后只有证据补录提交（review B1/B2：raw 日志入库 + mutation provenance 重采，**无代码/判据改动**），分支最终 tip 以 `git log -1 task/WP-I9` 为准。
 > **worktree**: `G:\newcad\.worktrees\WP-I9`｜**私有 target**: `G:/newcad/target/WP-I9`｜cargo 一律 `-j 1`（clippy `-j 2`）。
-> **一句话结论**：判据测试 `tet_mesh_converges_on_cantilever` **通过**——4 级网格端部挠度单调收敛，最细级相对 Euler–Bernoulli 闭式解误差 **3.410e-4（0.034%）**，四面体体积和与实体体积相对误差最差 **4.7e-14**；两构建编译绿、本 crate 32 测试全绿；证据包（proven-red 3 条真红、Gate-S 草案 6 条、case_change_record、raw 日志、收敛 JSON/CSV）齐全。不覆盖项逐条列在 §4.3，没有拿"拒绝"充"修好"。
+> **一句话结论**：判据测试 `tet_mesh_converges_on_cantilever` **通过**——4 个嵌套网格端部挠度单调收敛，最细级相对 Euler–Bernoulli 闭式解误差 **3.410e-4（0.034%）**，四面体体积和与实体体积相对误差最差 **4.7e-14**；两构建编译绿、本 crate 32 测试全绿；证据包（proven-red 3 条真红、Gate-S 草案 6 条、case_change_record、raw 日志、收敛 JSON/CSV）齐全。不覆盖项逐条列在 §4.3，没有拿"拒绝"充"修好"。
 
 ---
 
@@ -51,7 +51,7 @@
 
 - 悬臂：`L=100 mm`、`b=h=10 mm`、`E=210 GPa`、`ν=0.3`、端面均布面力合力 `P=100 N`，`x=0` 面全固定；全部几何来自内核 `create_box` 的 **B-Rep 三角化**（判据测试里不手搓盒子）。
 - **闭式解由测试独立计算**：`I = b·h³/12 = 833.3333… mm⁴`、`δ = P·L³/(3EI) = 0.19047619047619047 mm`；断言报告里的 `analytic_tip_deflection_mm` 与独立值一致到 1e-12，并逐级断言「报告的相对误差 == 独立计算的相对误差」（伪造闭式解会被抓住，见 §3 mutation B）。
-- 断言：(i) 端部挠度随 4 级细化**严格单调递增**；(ii) 相对误差逐级**严格下降**；(iii) 最细级误差 < 5%（判据）且 < 1%（实测可信门槛）；(iv) 自由度逐级严格增大；(v) 最细两级相对变化 < 1%（网格无关性证据）；(vi) 每级体积守恒 < 1e-9、无负/零体积、保形、边界节点贴合 < 1e-6 mm、内部节点全在实体内；(vii) 载荷精确 `+100 N`、支反力 `−100 N`（相对 1e-6）、平衡残差 < 1e-6；(viii) 应力有限且比值合理（只作证据，不作精度承诺）。
+- 断言：(i) 端部挠度随**4 个嵌套网格**（截面 red 0/1/2 级 + 第 4 级轴向层加密；不是 4 级截面细化）**严格单调递增**；(ii) 相对误差逐级**严格下降**；(iii) 最细级误差 < 5%（判据）且 < 1%（实测可信门槛）；(iv) 自由度逐级严格增大；(v) 最细两级相对变化 < 1%（网格无关性证据）；(vi) 每级体积守恒 < 1e-9、无负/零体积、保形、边界节点贴合 < 1e-6 mm、内部节点全在实体内；(vii) 载荷精确 `+100 N`、支反力 `−100 N`（相对 1e-6）、平衡残差 < 1e-6；(viii) 应力有限且比值合理（只作证据，不作精度承诺）。
 
 ---
 
@@ -83,6 +83,7 @@ Euler–Bernoulli 闭式解：`I=833.333333 mm⁴`，`δ_EB = 0.1904761904761904
 
 - 悬臂 4 级内部节点全部在实体内（`interior_nodes_outside_solid=0`）；L 形件 64 个截面三角形，边界面积普查 = 内核表面积到 1e-9（盒件 3400.000000 mm²）。
 - 边界面积/边界节点普查也作为"边界顶点落在实体上"的独立证据（`max_boundary_node_surface_distance_mm` 由 `TriMesh::distance_to_surface_mm` 直接测量）。
+- 口径说明（评审 B8）：`negative_tet_count` 是**归一化后的**普查——`TetMesh::from_raw` 会把内旋四面体按线性元惯例重排为正，因此该计数恒为 0；"无负/零体积"的实质不变量是 `zero_tet_count`、`is_conforming` 与体积守恒（三者都是对生成结果的真实测量，不是构造器保证的同义反复）。
 
 ### 3.3 判据测试与两构建
 
@@ -92,7 +93,7 @@ Euler–Bernoulli 闭式解：`I=833.333333 mm⁴`，`δ_EB = 0.1904761904761904
 | `cargo test -j 1 -p aether-fea` | **32 passed / 0 failed / 0 ignored**（27 lib + 5 integration） | `raw/test_default.log` |
 | `cargo test -j 1 -p aether-fea --no-default-features` | **32 passed / 0 failed** | `raw/test_analytic.log` |
 | `cargo test -j 1 -p aether-fea -- --list \| grep -c ': test$'` | 32（新测试普查） | `raw/test_census.log` |
-| `cargo check -j 1 --workspace`（**默认产品构建，aether-app 默认含 occt**） | exit 0，0 warning（新增 workspace 成员不破坏默认构建） | `raw/workspace_check_default.log` |
+| `cargo check -j 1 --workspace`（**默认产品构建，aether-app 默认含 occt**） | exit 0；**无 compiler warning**（仅 1 行既有 build-script 提示 `aether-kernel-occt: NURBS bridge built against OCCT … SDK headers`，与 WP-I9 无关），新增 workspace 成员不破坏默认构建 | `raw/workspace_check_default.log` |
 | `cargo check -j 1 --workspace --no-default-features`（解析构建） | exit 0（FEA crate 不链接 OCCT） | `raw/workspace_check_analytic.log` |
 | `cargo fmt --all -- --check` | exit 0 | `raw/fmt_check.log` |
 | `cargo clippy -j 2 -p aether-fea --all-targets -- -D warnings` | exit 0 | `raw/clippy_fea.log` |
@@ -107,7 +108,7 @@ Euler–Bernoulli 闭式解：`I=833.333333 mm⁴`，`δ_EB = 0.1904761904761904
 | 2 | **mutation A（假收敛）**：让 benchmark 忽略每级参数、永远用 (0,8) 的网格 | 同上 | exit 101：`tip deflection is not monotonically increasing under refinement: [0.1874603714717081, …]`（4 级完全相同）→ 单调性断言抓住"不收敛却报收敛" |
 | 3 | **mutation B（伪造闭式解）**：把报告里的 `I=b·h³/12` 改成 `/3` | 同上 | exit 101：`the report's Euler-Bernoulli oracle 0.047619… disagrees with the independently computed 0.190476…` → 测试独立算的闭式解抓住伪造 |
 
-两条 mutation 均用 `git checkout -- crates/aether-fea/src/benchmark.rs` 复原，并在同一棵树上复跑绿（`raw/test_default.log`）；mutation 日志保留原始 panic 文本。
+评审 B2 修复后，两条 mutation 均在**干净提交树 `738ecdb`** 上**重采**：每份日志头部记录 base-tree sha、临时一行 diff、命令与 exit code（mutation A 在最终测试文件第 160 行单调性断言处 panic；mutation B 在第 106 行独立 oracle 断言处 panic），随后 `git checkout -- crates/aether-fea/src/benchmark.rs` 复原并在同一棵树上复跑绿（`raw/test_default.log`）。评审 B1 修复后，`raw/` 下全部 13 个 `*.log` 已入库（合并 Lead 的 `!docs/evidence/**/*.log` .gitignore 修复后 `git add`；`git ls-tree -r --name-only HEAD | grep WP-I9/raw/` 可见）。
 
 ### 3.5 报数（V3 §1 口径，三个数必须同时出现）
 
@@ -116,6 +117,21 @@ Euler–Bernoulli 闭式解：`I=833.333333 mm⁴`，`δ_EB = 0.1904761904761904
 | **fixed** | **2** | 两条能力真做出来并被判据覆盖：①B-Rep 三角化 → 保形四面体网格（体积守恒最差 4.7e-14，无负/零体积，边界节点贴合 ≤1e-14 mm）；②线性/二次四面体 FEA（组装+PCG+约束/载荷+应力），悬臂判据最细级误差 3.410e-4（<5% 判据、<1% 实测门槛）。 |
 | **resolved** | **3** | 上两条 + 判据 `tet_mesh_converges_on_cantilever`（3 级以上细化单调收敛 + 独立闭式解 + 逐级严格下降），全部"真做出来"而非用拒绝顶替。 |
 | **not_covered** | **6 项** | 见 §4.3：①非棱柱/曲面 B-Rep 四面体化（显式拒绝，带实测理由）；②无自适应细分（仅均匀 red 细分+分层）；③仅线性小变形（无塑性/接触/屈曲/模态/动力）；④无产品通道（HTTP/MCP，Gate-S 用例只能草案）；⑤曲面件的网格是"faceting 的网格"，体积参考为 faceting 体积而非解析体积；⑥常应变元应力精度差（只报形心读数，不承诺峰值应力）。 |
+
+### 3.6 独立审查跟进（`docs/evidence/waves/WP-I9/REVIEW.md`，"有条件可信"）
+
+| 审查项 | 处置（本次） |
+|---|---|
+| **B1【必修】raw 日志未入库** | **已修**：merge master 取得 Lead 的 `!docs/evidence/**/*.log` 修复，`raw/` 下 13 个 `*.log` 全部入库（README/JSON/CSV 一并），`git ls-tree -r --name-only HEAD \| grep WP-I9/raw/` = 16 个文件 |
+| **B2【必修】mutation provenance 错误** | **已修（重采）**：两条 mutation 在干净提交树 `738ecdb` 上重跑，日志头部自带 base-tree sha + 一行 diff + 命令 + exit code；`proven_red.json`/`raw/README.md` 已改到真实树 |
+| B3 陈旧 3-tet 注释 | 已改（`prism.rs` 模块文档写明始终 8-tet 及 3-tet 被否的计数证据） |
+| B4 合并 provenance 陈旧 | 已改（本文件头部：末次合并 `c1c5d43`=master `95bfa6c`；代码/判据树 `738ecdb`） |
+| B5 未显式断言 quadratic | 已加（判据测试显式断言 `report.element_type` 含 `quadratic`） |
+| B6「4 级细化」措辞 | 已改（"4 个嵌套网格：截面 red 0/1/2 + 第 4 级轴向层加密"） |
+| B7 workspace "0 warning" 措辞 | 已改（无 compiler warning；仅 1 行既有 build-script 提示；解析构建 0 warning） |
+| B8 negative_tet_count 同义反复 | 已标注口径（归一化后普查；实质不变量为 zero_tet_count/is_conforming/体积守恒） |
+| B9 Gate-S 用例 proven_red 文字说明 | 接受为 DRAFT 边界（无产品入口；D-044 本轮不接线），草案/记录均标明 blocked_on |
+| B10 §4.4 最细级/最差级数字混淆 | 已改（最差为 level 2 的 0.0497/10.68°；最细 level 3 为 0.0876/18.43°） |
 
 ---
 
@@ -147,7 +163,7 @@ Euler–Bernoulli 闭式解：`I=833.333333 mm⁴`，`δ_EB = 0.1904761904761904
 
 1. **决策（scope）**：WP-I9 scope 写"新 crate"，我按此**没有**做 HTTP/MCP 产品接线。因此 Gate-S 6 条用例（带 `fea_convergence_report`/`fea_mesh_report`/`absent_fields` 3 个新增断言 + `aether_fea_analyze` 工具）**只能是 DRAFT**，和 WP-D5/D6 草案同一性质。若要本轮就让 FEA 进 Gate-S，需要 Lead 授权一个接线小 WP（`crates/aether-mcp/src/tools.rs` + `server.rs` 工具计数、可能还有 `aether-app/src/server.rs`），我可以按本报告 §3 的数字继续做；在此之前，本 WP 的可执行判据是 cargo 测试，**不在报告里假装 Gate-S 已通过**。
 2. **风险（工作空间配置）**：新增 workspace 成员需要根 `Cargo.toml` 两处最小改动——`members` 加 `crates/aether-fea`，以及 T9.3 同风格的 `[profile.dev.package.aether-fea] opt-level = 2`（判据求解是 ~37k 自由度稀疏 PCG，dev 默认 -O0 会让测试慢一个数量级；只改代码生成，不改断言/容差/几何）。已在 §4.5 影响面逐行列明。
-3. **风险（质量分布）**：中心点八四面体剖分保形且体积精确，但薄层/大长宽比时单元质量偏低（最细悬臂级最小归一化质量 0.0497、最小二面角 10.68°；L 形件 0.0097 / 8.13°）。判据只断言"无负/零体积、保形、体积守恒、边界贴合"，**没有**承诺工业级网格质量阈值；若要更好质量，需要 3-tet 兼容网格的匹配（本报告已证明一般不可能）或棱柱/六面体混合（未做）。
+3. **风险（质量分布）**：中心点八四面体剖分保形且体积精确，但薄层/大长宽比时单元质量偏低（**四个悬臂网格中最差**为 level 2 的归一化质量 0.0497 / 二面角 10.68°；**最细 level 3 为 0.0876 / 18.43°**；L 形件 0.0097 / 8.13°）。判据只断言"无负/零体积、保形、体积守恒、边界贴合"，**没有**承诺工业级网格质量阈值；若要更好质量，需要 3-tet 兼容网格的匹配（本报告已证明一般不可能）或棱柱/六面体混合（未做）。
 4. **风险（PCG 规模）**：最细级 37,299 自由度、2.95M 非零，PCG 3,215 次迭代；更大模型（>10^5 自由度）会变慢，但没有用"截断迭代"冒充收敛（不收敛即 `SolverNotConverged`）。
 
 ### 4.5 影响面（改了哪些文件、是否动既有测试/契约）
@@ -162,7 +178,7 @@ Euler–Bernoulli 闭式解：`I=833.333333 mm⁴`，`δ_EB = 0.1904761904761904
 
 ## 5. 结论
 
-- **判据 `tet_mesh_converges_on_cantilever` 通过**：4 级网格、端部挠度严格单调收敛、最细级客观误差 **3.410e-4**（判据门槛 5% 未放宽，另加 1% 实测可信门槛），闭式解由测试独立计算并经 mutation 验证不可伪造。
+- **判据 `tet_mesh_converges_on_cantilever` 通过**：4 个嵌套网格（截面 3 级 + 轴向层加密）、端部挠度严格单调收敛、最细级客观误差 **3.410e-4**（判据门槛 5% 未放宽，另加 1% 实测可信门槛），闭式解由测试独立计算并经 mutation 验证不可伪造。
 - **网格质量可测**：体积守恒相对误差最差 **4.7e-14**，无负/零体积四面体，全部保形，边界节点到输入曲面 ≤1e-14 mm，内部节点全部在实体内。
 - **两构建绿**：本 crate 默认与 `--no-default-features` 各 32 测试全绿；`cargo check --workspace` 在默认（产品/OCCT）与解析两种构建下都 exit 0 —— 新增成员不破坏其它 WP。
 - **诚实边界完整**：fixed=2 / resolved=3 / not_covered=6（§3.5、§4.3），其中"3-tet 棱柱剖分不可保形"与"4 节点常应变元在弯曲中偏刚"是**带推导与实测证据的负面结论**，代码里没有假装支持；非棱柱体显式拒绝。
