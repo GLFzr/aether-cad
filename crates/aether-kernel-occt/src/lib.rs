@@ -546,11 +546,10 @@ impl GeometryKernelTrait for OcctKernel {
                     vertices_merged: 0,
                     status: aether_contracts::SewStatusContract::Sealed,
                     warning: None,
-                    accounting:
-                        "unavailable: cadrum exposes no sewing diagnostics; OCCT Sewing reported a \
+                    accounting: "unavailable: cadrum exposes no sewing diagnostics; OCCT Sewing reported a \
                          single closed shell at the requested tolerance (contract D6), but the \
                          per-gap count and the largest residual are not measurable through the bridge"
-                            .to_string(),
+                        .to_string(),
                     backend: "occt".to_string(),
                     result_representation: "occt_sewed_brep".to_string(),
                 };
@@ -760,10 +759,7 @@ impl GeometryKernelTrait for OcctKernel {
         Err(BUILT_WITHOUT_OCCT.into())
     }
 
-    fn tolerance_report(
-        &self,
-        _handle: u64,
-    ) -> Result<aether_contracts::ToleranceReportContract, String> {
+    fn tolerance_report(&self, _handle: u64) -> Result<aether_contracts::ToleranceReportContract, String> {
         Err(BUILT_WITHOUT_OCCT.into())
     }
 

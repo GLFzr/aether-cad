@@ -1173,11 +1173,12 @@ impl GeometryKernelTrait for AutoKernel {
     // the geometry it belongs to, and sewing operates on that geometry. No bridge is created and
     // no `FallbackRecord` is written — the operation does not exchange geometry between backends.
 
-    fn tolerance_report(
-        &self,
-        handle: u64,
-    ) -> Result<aether_contracts::ToleranceReportContract, String> {
-        match *self.handles().get(&handle).ok_or_else(|| format!("Invalid solid handle {handle}"))? {
+    fn tolerance_report(&self, handle: u64) -> Result<aether_contracts::ToleranceReportContract, String> {
+        match *self
+            .handles()
+            .get(&handle)
+            .ok_or_else(|| format!("Invalid solid handle {handle}"))?
+        {
             BackendRef::Analytic(inner) => GeometryKernelTrait::tolerance_report(&self.analytic, inner),
             BackendRef::Occt(inner) => GeometryKernelTrait::tolerance_report(&self.occt, inner),
         }

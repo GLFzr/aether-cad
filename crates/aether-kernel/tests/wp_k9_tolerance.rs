@@ -74,7 +74,10 @@ fn tolerance_propagates_through_boolean() {
         .exact_brep
         .as_ref()
         .expect("a planar box-box boolean keeps its exact B-Rep");
-    assert!(report.stored_entities_updated > 0, "the reported model must reach the B-Rep record");
+    assert!(
+        report.stored_entities_updated > 0,
+        "the reported model must reach the B-Rep record"
+    );
     let stored: Vec<f64> = exact.vertices.values().map(|v| v.tolerance).collect();
     assert!(!stored.is_empty());
     for value in &stored {
@@ -146,15 +149,9 @@ fn boolean_outcome_depends_on_the_declared_tolerance() {
 
     // At a 1e-9 mm declaration the same pair is *not* the same part, and the union is a real op.
     let fine = ToleranceModel::analytic_default();
-    let (fine_result, fine_report) = boolean_with_tolerance(
-        &base,
-        &tool,
-        ConstructiveOpKind::BooleanUnion,
-        "fine",
-        &fine,
-        &fine,
-    )
-    .expect("the fine union must succeed");
+    let (fine_result, fine_report) =
+        boolean_with_tolerance(&base, &tool, ConstructiveOpKind::BooleanUnion, "fine", &fine, &fine)
+            .expect("the fine union must succeed");
     assert!(
         !fine_report.duplicate_operand,
         "5e-4 mm apart is a real difference at a 1e-9 mm declaration"
@@ -181,7 +178,9 @@ fn boolean_outcome_depends_on_the_declared_tolerance() {
 fn tolerance_survives_transform_and_scales_with_scale() {
     let kernel = HybridGeometryKernel::new();
     let handle = kernel.create_box(100.0, 80.0, 50.0, "wp_k9_box").expect("create_box");
-    let created = kernel.tolerance_model(handle).expect("a created body must carry a model");
+    let created = kernel
+        .tolerance_model(handle)
+        .expect("a created body must carry a model");
     assert_eq!(created.solid_tolerance_mm, ANALYTIC_EXACT_TOL_MM);
     assert_eq!(created.source, ToleranceSource::AnalyticExact);
 
@@ -194,7 +193,9 @@ fn tolerance_survives_transform_and_scales_with_scale() {
     assert_eq!(moved_model.source, ToleranceSource::PreservedIsometry);
 
     // A rotation is an isometry too.
-    let rotated = kernel.rotate_solid(moved, [0.0, 0.0, 1.0], 30.0, "wp_k9_rotate").expect("rotate");
+    let rotated = kernel
+        .rotate_solid(moved, [0.0, 0.0, 1.0], 30.0, "wp_k9_rotate")
+        .expect("rotate");
     let rotated_model = kernel.tolerance_model(rotated).expect("rotated body model");
     assert_eq!(rotated_model.solid_tolerance_mm, created.solid_tolerance_mm);
 
@@ -246,10 +247,14 @@ fn tolerance_propagates_through_the_kernel_boolean_handle() {
 #[test]
 fn sew_reports_absorbed_remaining_and_max_residual() {
     let kernel = HybridGeometryKernel::new();
-    let handle = kernel.create_box(100.0, 80.0, 50.0, "wp_k9_sew_box").expect("create_box");
+    let handle = kernel
+        .create_box(100.0, 80.0, 50.0, "wp_k9_sew_box")
+        .expect("create_box");
 
     // A closed body has nothing to sew: the report must say so instead of inventing a repair.
-    let (sealed_handle, sealed) = kernel.sew_solid_report(handle, 1e-6).expect("sewing a closed box cannot fail");
+    let (sealed_handle, sealed) = kernel
+        .sew_solid_report(handle, 1e-6)
+        .expect("sewing a closed box cannot fail");
     assert_eq!(sealed.gaps_found, 0);
     assert_eq!(sealed.gaps_absorbed, 0);
     assert_eq!(sealed.gaps_remaining, 0);
@@ -281,7 +286,10 @@ fn sew_reports_absorbed_remaining_and_max_residual() {
     assert_eq!(refused_report.gaps_remaining, 4);
     assert!((refused_report.max_residual_mm - 5e-5).abs() < 1e-12);
     assert_eq!(refused_report.status, SewStatus::NotSealed);
-    assert!(refused_report.warning.is_some(), "a failed sew must warn, never silently succeed");
+    assert!(
+        refused_report.warning.is_some(),
+        "a failed sew must warn, never silently succeed"
+    );
 
     // Bad targets are caller errors, not silent no-ops.
     assert!(kernel.sew_solid_report(handle, 0.0).is_err());
@@ -379,8 +387,8 @@ fn combine(name: &str, parts: Vec<BRepSolid>) -> BRepSolid {
         vertex_base = vertices.len();
     }
     for vertex in &mut vertices {
-        for axis in 0..3 {
-            vertex[axis] = (vertex[axis] * 1e6).round() / 1e6;
+        for value in vertex.iter_mut() {
+            *value = (*value * 1e6).round() / 1e6;
         }
     }
     rebuild(name, vertices, faces)
@@ -393,15 +401,15 @@ fn rebuild(name: &str, vertices: Vec<[f64; 3]>, faces: Vec<BRepFace>) -> BRepSol
     use aether_kernel::brep::{compute_mass_properties, validate_triangle_mesh_manifold};
     let mut clean: Vec<BRepFace> = Vec::new();
     for mut face in faces {
-        face.triangles.retain(|tri| tri[0] != tri[1] && tri[1] != tri[2] && tri[0] != tri[2]);
+        face.triangles
+            .retain(|tri| tri[0] != tri[1] && tri[1] != tri[2] && tri[0] != tri[2]);
         if !face.triangles.is_empty() {
             clean.push(face);
         }
     }
     let (volume, area, com, bmin, bmax) = compute_mass_properties(&vertices, &clean);
     let (boundary, non_manifold, misoriented) = validate_triangle_mesh_manifold(&clean);
-    let is_watertight =
-        boundary == 0 && non_manifold == 0 && misoriented == 0 && !clean.is_empty() && volume > 0.0;
+    let is_watertight = boundary == 0 && non_manifold == 0 && misoriented == 0 && !clean.is_empty() && volume > 0.0;
     BRepSolid {
         name: name.to_string(),
         vertices,
@@ -423,10 +431,8 @@ fn rebuild(name: &str, vertices: Vec<[f64; 3]>, faces: Vec<BRepFace>) -> BRepSol
 fn reported_gaps_carry_both_half_edges() {
     let gapped = seam_box(5e-5);
     let gaps = find_gaps(&gapped);
-    let seams: Vec<&aether_kernel::tolerance::GapRecord> = gaps
-        .iter()
-        .filter(|gap| gap.kind == GapKind::SeamGap)
-        .collect();
+    let seams: Vec<&aether_kernel::tolerance::GapRecord> =
+        gaps.iter().filter(|gap| gap.kind == GapKind::SeamGap).collect();
     assert_eq!(seams.len(), 4);
     for seam in &seams {
         assert!((seam.residual_mm - 5e-5).abs() < 1e-12);
@@ -437,7 +443,10 @@ fn reported_gaps_carry_both_half_edges() {
         // The mate closes the gap point-for-point in the opposite direction: a.start matches
         // b.end, a.end matches b.start, each within the residual.
         let span = ((b[1][0] - a[0][0]).powi(2) + (b[1][1] - a[0][1]).powi(2) + (b[1][2] - a[0][2]).powi(2)).sqrt();
-        assert!(span < 1e-3, "a seam's mate must sit on the same rim position, got {span:.6}");
+        assert!(
+            span < 1e-3,
+            "a seam's mate must sit on the same rim position, got {span:.6}"
+        );
     }
     assert!(!gapped.is_watertight);
 }

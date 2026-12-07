@@ -1463,10 +1463,7 @@ impl GeometryKernelTrait for HybridGeometryKernel {
         Ok(to_edge_metadata(&st.solid.edges))
     }
 
-    fn tolerance_report(
-        &self,
-        handle: u64,
-    ) -> Result<aether_contracts::ToleranceReportContract, String> {
+    fn tolerance_report(&self, handle: u64) -> Result<aether_contracts::ToleranceReportContract, String> {
         // WP-K9 / R24 (contract v3.7 D20.1): refuse an unknown handle instead of reporting the
         // backend default for a body that does not exist.
         let st = self.get_solid(handle)?;

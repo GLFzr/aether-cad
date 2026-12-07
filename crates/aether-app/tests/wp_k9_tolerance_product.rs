@@ -63,11 +63,7 @@ fn snapshot_tolerance(body: &Value, step: usize) -> Value {
         .unwrap_or_else(|| panic!("the evaluate response has no snapshot {step}: {body}"));
     snapshot
         .get("tolerances")
-        .unwrap_or_else(|| {
-            panic!(
-                "snapshot {step} carries no `tolerances` report (contract v3.7 D20.1): {snapshot}"
-            )
-        })
+        .unwrap_or_else(|| panic!("snapshot {step} carries no `tolerances` report (contract v3.7 D20.1): {snapshot}"))
         .clone()
 }
 
@@ -98,10 +94,16 @@ fn tolerance_is_reported_on_the_evaluate_snapshot() {
     );
     // The rule statement is a human-readable sentence, not an empty string.
     let rule = tolerance["rule"].as_str().expect("rule must be a string");
-    assert!(rule.contains("1.000e-9"), "the rule must quote the measured value: {rule}");
+    assert!(
+        rule.contains("1.000e-9"),
+        "the rule must quote the measured value: {rule}"
+    );
     // The report may not disturb the delivery: the box still measures 400000 mm^3.
     let volume = as_f64(&body["snapshots"][0]["volume_after_mm3"], "volume_after_mm3");
-    assert!((volume - 400_000.0).abs() < 1e-6, "volume must stay 400000 mm^3, got {volume}");
+    assert!(
+        (volume - 400_000.0).abs() < 1e-6,
+        "volume must stay 400000 mm^3, got {volume}"
+    );
 }
 
 #[test]
@@ -177,12 +179,21 @@ fn occt_owned_body_reports_precision_confusion() {
     // The per-entity lists are empty *on purpose* and the note names the limitation (contract v3.7
     // D20.4). Reporting a made-up per-face number, or reporting 1e-7 without saying that it is only
     // a body-level figure, both fail here.
-    assert!(tolerance["face_tolerances"].as_array().expect("face_tolerances").is_empty());
-    assert!(tolerance["edge_tolerances"].as_array().expect("edge_tolerances").is_empty());
+    assert!(tolerance["face_tolerances"]
+        .as_array()
+        .expect("face_tolerances")
+        .is_empty());
+    assert!(tolerance["edge_tolerances"]
+        .as_array()
+        .expect("edge_tolerances")
+        .is_empty());
     let note = tolerance["note"]
         .as_str()
         .unwrap_or_else(|| panic!("the OCCT report must state its limitation in `note`: {tolerance}"));
-    assert!(note.contains("BRep_Tool::Tolerance"), "note must name the real limitation: {note}");
+    assert!(
+        note.contains("BRep_Tool::Tolerance"),
+        "note must name the real limitation: {note}"
+    );
 }
 
 /// The Gate-S corpus draft (`docs/evidence/waves/WP-K9/gate_s_cases_draft.json`) asserts the numbers
@@ -205,7 +216,11 @@ fn shipped_pocket_fixture_reports_the_boolean_rule() {
             "snapshot {index} must report {want:.1e} mm, got {got:.3e} (source {})",
             tolerance["tolerance_source"]
         );
-        let want_source = if index < 2 { "analytic_exact" } else { "propagated_boolean" };
+        let want_source = if index < 2 {
+            "analytic_exact"
+        } else {
+            "propagated_boolean"
+        };
         assert_eq!(tolerance["tolerance_source"], want_source, "snapshot {index} source");
     }
 }

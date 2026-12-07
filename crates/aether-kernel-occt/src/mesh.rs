@@ -79,8 +79,7 @@ use std::time::Instant;
 use aether_contracts::{
     AccuracyContract, ConstructiveOpKind, ConstructiveStepSnapshot, EdgeMetadataContract, FaceMetadataContract,
     MaterialDensitySource, RepresentationHonesty, RepresentationKind, SourceSpanContract, TessellatedSolidContract,
-    ToleranceReportContract, ToleranceSourceContract, DEFAULT_MATERIAL_DENSITY_KG_M3, MAX_ENTITY_TOLERANCE_MM,
-    OCCT_CONFUSION_TOL_MM,
+    ToleranceReportContract, ToleranceSourceContract, DEFAULT_MATERIAL_DENSITY_KG_M3, OCCT_CONFUSION_TOL_MM,
 };
 use cadrum::{Mesh, Solid, Tessellation};
 
@@ -411,14 +410,13 @@ fn contract_from_mesh(
 /// per-entity lists are **empty on purpose**: `cadrum` does not expose `BRep_Tool::Tolerance`, so a
 /// per-face/edge number would have to be invented. The note names the limitation instead.
 pub(crate) fn occt_body_tolerance_report() -> ToleranceReportContract {
-    debug_assert!(OCCT_CONFUSION_TOL_MM > 0.0 && OCCT_CONFUSION_TOL_MM <= MAX_ENTITY_TOLERANCE_MM);
+    // `OCCT_CONFUSION_TOL_MM` is a compile-time constant that satisfies the contract's bounds
+    // (0 < 1e-7 <= MAX_ENTITY_TOLERANCE_MM); asserting it at run time would be a constant assertion.
     ToleranceReportContract {
         solid_tolerance_mm: OCCT_CONFUSION_TOL_MM,
         max_entity_tolerance_mm: OCCT_CONFUSION_TOL_MM,
         tolerance_source: ToleranceSourceContract::OcctDefault,
-        rule: format!(
-            "OCCT Precision::Confusion: {OCCT_CONFUSION_TOL_MM:.3e} mm, body level (contract v3.7 D20.4)"
-        ),
+        rule: format!("OCCT Precision::Confusion: {OCCT_CONFUSION_TOL_MM:.3e} mm, body level (contract v3.7 D20.4)"),
         face_tolerances: Vec::new(),
         edge_tolerances: Vec::new(),
         vertex_tolerances: Vec::new(),

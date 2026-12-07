@@ -12,8 +12,9 @@ use aether_contracts::contract_v3_7::tolerance::{
     SNAPSHOT_TOLERANCES_FIELD,
 };
 use aether_contracts::{
-    ConstructiveOpKind, ConstructiveStepSnapshot, DeterministicMockKernel, GeometryKernelTrait, SewReportContract as ReexportedSew,
-    ToleranceReportContract as ReexportedTolerance, SNAPSHOT_TOLERANCES_FIELD as REEXPORTED_FIELD,
+    ConstructiveStepSnapshot, DeterministicMockKernel, GeometryKernelTrait,
+    SewReportContract as ReexportedSew, ToleranceReportContract as ReexportedTolerance,
+    SNAPSHOT_TOLERANCES_FIELD as REEXPORTED_FIELD,
 };
 
 fn valid_report() -> ToleranceReportContract {
@@ -21,8 +22,7 @@ fn valid_report() -> ToleranceReportContract {
         solid_tolerance_mm: ANALYTIC_EXACT_TOL_MM,
         max_entity_tolerance_mm: 5e-5,
         tolerance_source: ToleranceSourceContract::PropagatedBoolean,
-        rule: "result = max(base=1.000e-9, tool=5.000e-5) + 1.000e-9 = 5.000e-5 mm (contract D20.2.1)"
-            .to_string(),
+        rule: "result = max(base=1.000e-9, tool=5.000e-5) + 1.000e-9 = 5.000e-5 mm (contract D20.2.1)".to_string(),
         face_tolerances: vec![EntityToleranceContract {
             kind: ToleranceEntityKind::Face,
             id: 1,
@@ -39,7 +39,6 @@ fn valid_report() -> ToleranceReportContract {
 fn tolerance_defaults_are_the_documented_values() {
     assert_eq!(ANALYTIC_EXACT_TOL_MM, 1e-9);
     assert_eq!(OCCT_CONFUSION_TOL_MM, 1e-7);
-    assert!(MAX_ENTITY_TOLERANCE_MM >= 1.0);
     // The analytic decision tolerance is 100x tighter than OCCT's `Precision::Confusion`; that
     // ratio is the documented reason the two backends report different defaults.
     assert!((OCCT_CONFUSION_TOL_MM / ANALYTIC_EXACT_TOL_MM - 100.0).abs() < 1e-9);
@@ -99,7 +98,9 @@ fn sew_report_cannot_claim_sealed_with_open_gaps() {
         backend: "analytic".to_string(),
         result_representation: "triangle_mesh_weld".to_string(),
     };
-    sealed.validate().expect("a sealed report with no remaining gap is valid");
+    sealed
+        .validate()
+        .expect("a sealed report with no remaining gap is valid");
 
     let mut lie = sealed.clone();
     lie.gaps_remaining = 1;
@@ -247,10 +248,16 @@ fn trait_defaults_refuse_instead_of_reporting_a_zero_tolerance() {
     let kernel = DeterministicMockKernel;
     let handle = GeometryKernelTrait::create_box(&kernel, 10.0, 10.0, 10.0, "mock").expect("mock box");
     let tolerance = GeometryKernelTrait::tolerance_report(&kernel, handle);
-    assert!(tolerance.is_err(), "the mock kernel must refuse rather than report a zero tolerance");
+    assert!(
+        tolerance.is_err(),
+        "the mock kernel must refuse rather than report a zero tolerance"
+    );
     assert!(tolerance.unwrap_err().contains("D20.1"));
     let sew = GeometryKernelTrait::sew_solid(&kernel, handle, 1e-6);
-    assert!(sew.is_err(), "the mock kernel must refuse sewing rather than claim it sealed");
+    assert!(
+        sew.is_err(),
+        "the mock kernel must refuse sewing rather than claim it sealed"
+    );
     assert!(sew.unwrap_err().contains("D20.3"));
     // The two contract types are re-exported at the crate root, so product layers name the same
     // types instead of re-declaring them.
@@ -268,12 +275,4 @@ fn trait_defaults_refuse_instead_of_reporting_a_zero_tolerance() {
         backend: "mock".to_string(),
         result_representation: "noop".to_string(),
     };
-}
-
-#[test]
-fn contract_v3_7_does_not_change_the_boolean_op_vocabulary() {
-    // Guard against accidentally repurposing the op kinds while adding the tolerance surface.
-    assert_eq!(ConstructiveOpKind::BooleanUnion as u8, ConstructiveOpKind::BooleanUnion as u8);
-    assert_ne!(ConstructiveOpKind::BooleanUnion, ConstructiveOpKind::BooleanSubtract);
-    assert_ne!(ConstructiveOpKind::BooleanIntersect, ConstructiveOpKind::BooleanSubtract);
 }

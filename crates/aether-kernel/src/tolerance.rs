@@ -49,8 +49,8 @@ use nalgebra::Vector3;
 use serde::{Deserialize, Serialize};
 
 use crate::brep::{
-    compute_mass_properties, diagnose_triangle_mesh_open_edges, validate_triangle_mesh_manifold, BRepEdge,
-    BRepFace, BRepSolid,
+    compute_mass_properties, diagnose_triangle_mesh_open_edges, validate_triangle_mesh_manifold, BRepEdge, BRepFace,
+    BRepSolid,
 };
 use crate::exact_brep::ExactManifoldSolidBRep;
 
@@ -313,9 +313,7 @@ impl ToleranceModel {
     /// own round-off step, so a chain of `n` booleans grows by `n * 1e-9 mm` instead of resetting to
     /// the last operand's value.
     pub fn propagate_boolean(base: &Self, tool: &Self) -> Self {
-        let worst = base
-            .decision_tolerance_mm()
-            .max(tool.decision_tolerance_mm());
+        let worst = base.decision_tolerance_mm().max(tool.decision_tolerance_mm());
         Self::uniform(worst + ANALYTIC_EXACT_TOL_MM, ToleranceSource::PropagatedBoolean)
     }
 
@@ -340,21 +338,9 @@ impl ToleranceModel {
         Ok(Self {
             solid_tolerance_mm: self.solid_tolerance_mm * factor,
             source: ToleranceSource::Scaled,
-            face_tolerances_mm: self
-                .face_tolerances_mm
-                .iter()
-                .map(|(k, v)| (*k, scale(v)))
-                .collect(),
-            edge_tolerances_mm: self
-                .edge_tolerances_mm
-                .iter()
-                .map(|(k, v)| (*k, scale(v)))
-                .collect(),
-            vertex_tolerances_mm: self
-                .vertex_tolerances_mm
-                .iter()
-                .map(|(k, v)| (*k, scale(v)))
-                .collect(),
+            face_tolerances_mm: self.face_tolerances_mm.iter().map(|(k, v)| (*k, scale(v))).collect(),
+            edge_tolerances_mm: self.edge_tolerances_mm.iter().map(|(k, v)| (*k, scale(v))).collect(),
+            vertex_tolerances_mm: self.vertex_tolerances_mm.iter().map(|(k, v)| (*k, scale(v))).collect(),
         })
     }
 
@@ -390,8 +376,8 @@ impl ToleranceModel {
         if !residual_mm.is_finite() {
             return false;
         }
-        let admissible = self.entity_tolerance_mm(EntityKind::Edge, edge_id)
-            + self.entity_tolerance_mm(EntityKind::Face, face_id);
+        let admissible =
+            self.entity_tolerance_mm(EntityKind::Edge, edge_id) + self.entity_tolerance_mm(EntityKind::Face, face_id);
         residual_mm.abs() <= admissible
     }
 
@@ -486,10 +472,7 @@ fn source_to_contract(source: ToleranceSource) -> aether_contracts::ToleranceSou
     }
 }
 
-fn map_to_records(
-    kind: EntityKind,
-    values: &BTreeMap<u32, f64>,
-) -> Vec<aether_contracts::EntityToleranceContract> {
+fn map_to_records(kind: EntityKind, values: &BTreeMap<u32, f64>) -> Vec<aether_contracts::EntityToleranceContract> {
     values
         .iter()
         .map(|(id, value)| aether_contracts::EntityToleranceContract {
@@ -506,7 +489,10 @@ impl ToleranceModel {
     /// `stored_topological_tolerance_mm` is passed by the caller because only the caller has the
     /// B-Rep: it is the legacy `1e-7`-class record the STEP writer uses, reported separately from
     /// the decision tolerance (see the module documentation).
-    pub fn to_contract(&self, stored_topological_tolerance_mm: Option<f64>) -> aether_contracts::ToleranceReportContract {
+    pub fn to_contract(
+        &self,
+        stored_topological_tolerance_mm: Option<f64>,
+    ) -> aether_contracts::ToleranceReportContract {
         aether_contracts::ToleranceReportContract {
             solid_tolerance_mm: self.solid_tolerance_mm,
             max_entity_tolerance_mm: self.max_entity_tolerance_mm(),
@@ -677,7 +663,11 @@ impl SewReport {
             gaps_remaining: 0,
             max_residual_mm: 0.0,
             vertices_merged: 0,
-            status: if sealed { SewStatus::Sealed } else { SewStatus::NotSealed },
+            status: if sealed {
+                SewStatus::Sealed
+            } else {
+                SewStatus::NotSealed
+            },
             gaps: Vec::new(),
             warning: if sealed {
                 None
@@ -786,11 +776,7 @@ fn pair_gaps(solid: &BRepSolid) -> (Vec<OpenHalfEdge>, Vec<GapRecord>, Vec<Optio
             }
         }
     }
-    candidates.sort_by(|left, right| {
-        left.0
-            .partial_cmp(&right.0)
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
+    candidates.sort_by(|left, right| left.0.partial_cmp(&right.0).unwrap_or(std::cmp::Ordering::Equal));
 
     let mut used = vec![false; edges.len()];
     let mut best_partner: Vec<Option<f64>> = vec![None; edges.len()];
@@ -960,10 +946,7 @@ fn rebuild_solid_from_faces(name: &str, vertices: Vec<[f64; 3]>, faces: Vec<BRep
                     continue;
                 }
                 let key = if a < b { (a, b) } else { (b, a) };
-                adjacency
-                    .entry(key)
-                    .or_default()
-                    .push((face.face_id, normal, a < b));
+                adjacency.entry(key).or_default().push((face.face_id, normal, a < b));
             }
         }
     }
@@ -978,9 +961,7 @@ fn rebuild_solid_from_faces(name: &str, vertices: Vec<[f64; 3]>, faces: Vec<BRep
         let tangent = diff / length;
         let face_ids: Vec<u32> = occurrences.iter().map(|(id, _, _)| *id).collect();
         let distinct: Vec<(u32, Vector3<f64>, bool)> = occurrences.clone();
-        let (dihedral_deg, convexity) = if distinct.len() >= 2
-            && distinct[0].0 != distinct[1].0
-        {
+        let (dihedral_deg, convexity) = if distinct.len() >= 2 && distinct[0].0 != distinct[1].0 {
             let n1 = distinct[0].1;
             let n2 = distinct[1].1;
             // The edge direction as traversed by the first owning face, so `n1 x t` points into
@@ -1051,7 +1032,10 @@ fn rebuild_solid_from_faces(name: &str, vertices: Vec<[f64; 3]>, faces: Vec<BRep
 ///
 /// `target_tolerance_mm` must be finite, `> 0` and `<= MAX_ENTITY_TOLERANCE_MM`; the solid must be
 /// non-empty and geometrically valid enough to weld (finite coordinates).
-pub fn sew_solid(solid: &BRepSolid, target_tolerance_mm: f64) -> Result<(BRepSolid, SewReport, ToleranceModel), String> {
+pub fn sew_solid(
+    solid: &BRepSolid,
+    target_tolerance_mm: f64,
+) -> Result<(BRepSolid, SewReport, ToleranceModel), String> {
     if !target_tolerance_mm.is_finite() || target_tolerance_mm <= 0.0 {
         return Err(format!(
             "sew target tolerance must be finite and > 0 mm, got {target_tolerance_mm}"
@@ -1078,10 +1062,7 @@ pub fn sew_solid(solid: &BRepSolid, target_tolerance_mm: f64) -> Result<(BRepSol
         .iter()
         .filter(|g| g.kind == GapKind::SeamGap && !g.absorbed)
         .collect();
-    let max_residual = remaining
-        .iter()
-        .map(|g| g.residual_mm)
-        .fold(0.0_f64, f64::max);
+    let max_residual = remaining.iter().map(|g| g.residual_mm).fold(0.0_f64, f64::max);
 
     let mut model = ToleranceModel::for_solid(solid);
     if absorbed.is_empty() {
@@ -1425,8 +1406,8 @@ mod tests {
             vertex_base = vertices.len();
         }
         for vertex in &mut vertices {
-            for axis in 0..3 {
-                vertex[axis] = (vertex[axis] * 1e6).round() / 1e6;
+            for value in vertex.iter_mut() {
+                *value = (*value * 1e6).round() / 1e6;
             }
         }
         rebuild_solid_from_faces(name, vertices, faces)
@@ -1541,7 +1522,10 @@ mod tests {
         assert!(report.warning.is_none());
         // Four seam edges share their eight endpoints pairwise: the four lower corners are welded to
         // the four upper ones, so four vertices disappear from the body.
-        assert_eq!(report.vertices_merged, 4, "four corners welded into the four opposite corners");
+        assert_eq!(
+            report.vertices_merged, 4,
+            "four corners welded into the four opposite corners"
+        );
         // The absorbed tolerance is the *measured* residual, not the requested target.
         assert!(
             (model.solid_tolerance_mm - 5e-5).abs() < 1e-12,
@@ -1574,8 +1558,14 @@ mod tests {
         assert_eq!(report.gaps_remaining, 4);
         assert!((report.max_residual_mm - 5e-5).abs() < 1e-12);
         assert_eq!(report.status, SewStatus::NotSealed);
-        let warning = report.warning.as_deref().expect("a partial/failed sew must carry a warning");
-        assert!(warning.contains("4"), "warning must name the remaining count: {warning}");
+        let warning = report
+            .warning
+            .as_deref()
+            .expect("a partial/failed sew must carry a warning");
+        assert!(
+            warning.contains("4"),
+            "warning must name the remaining count: {warning}"
+        );
         // Nothing was merged, nothing was claimed.
         assert_eq!(report.vertices_merged, 0);
         assert_eq!(sewn.vertices.len(), solid.vertices.len());
@@ -1595,13 +1585,19 @@ mod tests {
         assert!((report.max_residual_mm - 2e-3).abs() < 1e-12);
         assert_eq!(report.status, SewStatus::PartiallySealed);
         let warning = report.warning.as_deref().expect("partial success must carry a warning");
-        assert!(warning.contains("2.0e-3") || warning.contains("2.000"), "warning: {warning}");
+        assert!(
+            warning.contains("2.0e-3") || warning.contains("2.000"),
+            "warning: {warning}"
+        );
         assert!((model.solid_tolerance_mm - 1e-5).abs() < 1e-12);
         // The absorbed half is welded, the remaining half is still open.
         let (boundary, _, _) = validate_triangle_mesh_manifold(&sewn.faces);
         // The absorbed seam closes (8 open half-edges become 4 manifold edges); the 2e-3 seam leaves
         // both of its rims open: eight boundary half-edges = four remaining gaps.
-        assert_eq!(boundary, 8, "only the absorbed rim may close; the coarse gap keeps both rims open");
+        assert_eq!(
+            boundary, 8,
+            "only the absorbed rim may close; the coarse gap keeps both rims open"
+        );
         assert!(sew_solid(&solid, 0.0).is_err());
         assert!(sew_solid(&solid, f64::NAN).is_err());
         assert!(sew_solid(&solid, 5.0).is_err());
@@ -1651,5 +1647,4 @@ mod tests {
         assert!(!model.edge_belongs_to_face(0, 0, 7.5e-6));
         assert!(!model.edge_belongs_to_face(0, 0, f64::NAN));
     }
-
 }
