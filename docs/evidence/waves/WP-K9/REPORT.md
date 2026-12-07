@@ -76,6 +76,29 @@ operand_volume_delta_mm3 / warning`；其余情形照走精确布尔，并把传
   两个后端都填：解析 → 模型；OCCT → `Precision::Confusion 1e-7` + `note` 说明逐实体不可用。
   **这就是"进 snapshot/报告"的落点**：`/api/evaluate` 响应里每一步都带它。
 
+### 2.5 改动文件（写范围逐条列名）
+
+| 文件 | 改动 | 性质 |
+|---|---|---|
+| `crates/aether-kernel/src/tolerance.rs` | 新增 ~1660 行 | 容差模型 / 合并规则 / 判等谓词 / 缝合与修复 / 契约投影 / 9 条单元测试 |
+| `crates/aether-kernel/src/tessellator.rs` | +131/−7 | 每句柄容差状态（`alloc_solid` / `tolerance_model` / `set_tolerance_model` / `sew_solid_report`）、布尔传播写回、translate/rotate/scale 规则、快照填 `tolerances`、两个 trait 成员实现 |
+| `crates/aether-kernel/src/lib.rs` | +3 | `pub mod tolerance` |
+| `crates/aether-kernel/src/auto_kernel.rs` | +36 | 两个新 trait 成员按句柄归属路由（不造桥、不写 `FallbackRecord`） |
+| `crates/aether-kernel-occt/src/lib.rs` | +83 | `tolerance_report`（体级 `Precision::Confusion` + note）/ `sew_solid`（`cadrum::Solid::sew`）两处实现（含无 occt 的显式拒绝壳） |
+| `crates/aether-kernel-occt/src/mesh.rs` | +32/−2 | OCCT 快照填 `tolerances` |
+| `crates/aether-contracts/src/contract_v3_7.rs` | 新增 254 行 | D20 契约类型 + `validate()` |
+| `crates/aether-contracts/src/lib.rs` | +51 | 模块与再导出、`GeometryKernelTrait` 两个带默认 `Err` 的成员、快照 `tolerances` 字段 |
+| `crates/aether-assembly/src/{dfm,fea_lite}.rs`、`crates/aether-mcp/src/server.rs`、`crates/aether-render/src/{headless_vlm,visual_diff}.rs` | 各 +1 行 | **纯机械**：快照结构体字面量补 `tolerances: None`（合成快照，不描述真实几何结果） |
+| `crates/aether-kernel/tests/wp_k9_tolerance.rs` | 新增 452 行（7 测试） | 内核判据 |
+| `crates/aether-contracts/tests/contract_v3_7.rs` | 新增 277 行（6 测试） | 契约面钉住 |
+| `crates/aether-app/tests/wp_k9_tolerance_product.rs` | 新增 226 行（6 测试） | `/api/evaluate` 产品面 |
+| `docs/evidence/T15.0b_contract.md` | +163 行（文末追加） | Contract v3.7 附录（D20），既有条款 0 行改动 |
+| `docs/evidence/waves/WP-K9/**` | 新增 | 五件套（REPORT / proven_red / gate_s 草案 / fixtures / raw 17 份日志） |
+| `docs/evidence/gate_s/case_change_records/WP-K9.json` | 新增 85 行 | Gate-S 变更记录 |
+
+**没有碰的**：`tools/gate_s/**`（0 行）、`crates/aether-kernel/src/brep.rs` 的既有常量与默认布尔路径（0 行）、`crates/aether-lang/**`（0 行）、
+既有测试的期望值/容差（0 条）、既有测试删除或 `#[ignore]`（0 条）。
+
 ## 3. 证据（命令 + 输出 + 数字）
 
 > 全部日志在 `docs/evidence/waves/WP-K9/raw/`；原始红证据见 `proven_red.json` 与 §3.4。
