@@ -1,4 +1,4 @@
-# TREE=a23b2f306a502d9e877dff004ff0e796fb52cdbf (test(wp-k9): review S2 - OCCT runtime tests for tolerance_report/sew_solid (4) and AutoKernel routing (2), incl. the honest 'a single-face closed body cannot be sewn' boundary)
+# TREE=286fcfa70ff11f66b6e7efb7c4c11180e372a70c (docs(wp-k9): review round 1 S1/S2/S8 disposition in REPORT+proven_red (34 tests, mutation logs stamped with TREE, OCCT single-face sewing boundary))
 # command: cargo fmt --all -- --check
 
 EXIT=0

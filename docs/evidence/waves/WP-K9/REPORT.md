@@ -198,7 +198,8 @@ error[E0599]: no method named `tolerance_model` found for struct `HybridGeometry
 | AutoKernel 路由（review S2） | `TREE` | `cargo test -p aether-kernel --features occt --test wp_k9_tolerance_auto` | 2 passed（`raw/green_auto_kernel_routing.log`） |
 | 判据单独一次 | `TREE` | `cargo test -p aether-kernel --test wp_k9_tolerance tolerance_propagates_through_boolean` | 1 passed（`raw/criterion_tolerance_propagates_through_boolean.log`） |
 
-上表所有 `TREE` = **`982f2c0`**（`982f2c0679f12f26113c28df3b8eb0f0cd26498d`，`raw/final_tree.txt` 记录）；即这些日志全部在同一棵树上产出。**改动的既有测试：0 条**（无删除、无 `#[ignore]`、无期望值/容差变更）。
+上表所有 `TREE` = **`286fcfa`**（`286fcfa70ff11f66b6e7efb7c4c11180e372a70c`，`raw/final_tree.txt` 与每份 raw 日志第 1 行都带该 sha）；
+即**本轮**（审查第一轮修复后）的 12 条门禁命令全部在同一棵树上产出。代码定稿仍是 `982f2c0` 之后同一份 K9 代码（后续提交只改证据/草案/测试注释/rustfmt），审查第一轮补的 6 条运行时测试使默认套件从 762 升到 800（另含 master 合并带来的其它 WP 测试）。**改动的既有测试：0 条**（无删除、无 `#[ignore]`、无期望值/容差变更）。
 新增测试属性 **34** 条（`crates/aether-kernel/src/tolerance.rs` 9 + `crates/aether-kernel/tests/wp_k9_tolerance.rs` 7 +
 `crates/aether-contracts/tests/contract_v3_7.rs` 6 + `crates/aether-app/tests/wp_k9_tolerance_product.rs` 6 +
 `crates/aether-kernel-occt/tests/wp_k9_tolerance_occt.rs` 4 + `crates/aether-kernel/tests/wp_k9_tolerance_auto.rs` 2，后两组为 review S2 补的运行时测试）。
@@ -207,9 +208,9 @@ error[E0599]: no method named `tolerance_model` found for struct `HybridGeometry
 
 > **合并说明**：分支在 `ac54ed3` 开工；期间 master 前进（WP-K8 NURBS 合并，D-042）并修了 fixture 的 CRLF 门禁（D-041）。
 > 本包最后 `git merge master`（提交 `4df6b71`），契约附录按时间顺序保留 v3.6（K8）→ v3.7（本包），trait 两组新增方法并存。
-> 首次全套件跑的**唯一**一条红是 `unreadable_dxf_iges_is_explicit`（WP-D6 的测试，因新 worktree 把 LF fixture 检出成 CRLF 而失败），
+> 第 W6 轮首次跑全套件时**唯一**一条红是 `unreadable_dxf_iges_is_explicit`（WP-D6 的测试，因新 worktree 把 LF fixture 检出成 CRLF 而失败），
 > master 的 `.gitattributes` 已给出 `docs/evidence/waves/**/fixtures/** -text` 的根治；本 worktree 按该规则重新检出 fixture 后，
-> 该测试与整套件均绿（见 `raw/test_workspace_default.log` 中 126/126 二进制 ok）。
+> 该测试与整套件均绿。审查第一轮修复后的本轮复跑：**131/131 与 82/82 二进制全绿、0 failed**（见 `raw/test_workspace_default.log`、`raw/test_analytic.log`）。
 
 ## 4. 诚实边界（fixed / resolved / not_covered）
 

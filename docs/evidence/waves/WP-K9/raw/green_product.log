@@ -1,9 +1,9 @@
-# TREE=a23b2f306a502d9e877dff004ff0e796fb52cdbf (test(wp-k9): review S2 - OCCT runtime tests for tolerance_report/sew_solid (4) and AutoKernel routing (2), incl. the honest 'a single-face closed body cannot be sewn' boundary)
+# TREE=286fcfa70ff11f66b6e7efb7c4c11180e372a70c (docs(wp-k9): review round 1 S1/S2/S8 disposition in REPORT+proven_red (34 tests, mutation logs stamped with TREE, OCCT single-face sewing boundary))
 # command: cargo test -j 1 -p aether-app --test wp_k9_tolerance_product
 
 warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built against OCCT 10.0.26100.0 SDK headers (MSVC toolset 14.44.35207)
    Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-app)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.57s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.06s
      Running tests\wp_k9_tolerance_product.rs (G:/newcad/target/WP-K9\debug\deps\wp_k9_tolerance_product-b542cafef50fe836.exe)
 
 running 6 tests
