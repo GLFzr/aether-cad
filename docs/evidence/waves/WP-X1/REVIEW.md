@@ -81,6 +81,8 @@ WP-X1 的三条完成判据经独立复核全部成立，且核心诚实性声�
 | 语料 | 181 条 / 117 `also_builds` / sha `4394d110…` | §0/§3.3 同 | 181/117/同 sha | ✅ |
 | 负向对照 | 157 条 / 59 register | §3.5 同 | 同 | ✅ |
 
+**结果级不变量**（独立脚本全量扫描 303 条）：每条都有 ≥1 断言、有 `register_ids`；`pass` 无失败断言（227/227）、`lie` 必有失败断言（34/34）、`refused`/`unknown` 均有 reason；`lie_details`/`refused_details`/`unknown_details` 与 `results` 一一对应（mismatch=0）。即报告不是"只报汇总数字"，每条结果都可下钻到断言级。
+
 **等价性独立验证**：`tested_source_commit=a881a35`、`final_master_head=00ee897`、`git diff a881a35..00ee897 -- crates apps` 为空（0 行）；`a881a35` 确为 `00ee897` 上最后一个触碰 `crates/`/`apps/` 的 commit；分支 tip 与合并树的产品树均与 `a881a35` 相同。**"本次 full 对最终 master 有效、无需重跑"的声明成立。**
 
 **二进制身份**：报告记录 default/occt `c537a03f…3ace`、analytic `46c83bf1…c387d9`，`stable_during_run=true`；审查时主树 canonical 二进制仍逐字节为这两个 sha256（`target/debug/aether-app.exe` = `c537a03f…`，`target/analytic/debug/aether-app.exe` = `46c83bf1…`），且报告记录的 run 快照 `target/gate_s_bin/run_20261207-214147/{default,occt,analytic}.exe` 三个文件均存在、sha256 与报告逐一相同，说明最终 run 之后未被替换。
@@ -221,6 +223,8 @@ REPORT §3.7/§4.3、SUMMARY、FREEZE_v4 §10 均写"2 条残余 → WP-S2，披
 - per-register 负向对照为 59/63（4 gaps 已披露）；计划判据是"台账条目数 ≥ 覆盖条数"（157 ≥ 63），满足；若未来要求"每 register ≥1 条"，4 gaps 需由 WP-I1 新断言/契约决议补。
 - `A-S9/A-S10` 的期望值改动属 D-046 授权的"被 bug 冻结的期望"修正（容差不变、改前后均 PASS），已在 record 中如实记录，不构成放宽。
 - `C-AUDIT-A09-decompile` 断言数 2→1 是 WP-X1 之前的 record 0009 变更（`volume_expect` 改为 `mcp_supported:true`，Lead 2026-12-06 批准），非本包改动。
+- **观察**：FREEZE_v4 §5 "其余用例的断言/期望值/容差一字未改"的比较基线宜写明为 WP-X1 分支 base `8609d58`；若读者拿 tag `gate-s/baseline-v3` 逐文件对比，还会看到 5 条更早的授权变更（A-S4/A-S4b ×2、A09），它们由 `0008`/`0009` record 覆盖（v3 后、WP-X1 前的 post-freeze record batch，tag 未重指）。补一句基线说明可消除歧义。
+- **观察**：REPORT §4.1 的 `fixed_ratio_strict` 定义（排除 required-rejection PASS）与 `pass_required_rejection_count=65` 独立核对一致（65 条 PASS 带该 flag）；`resolved_ratio` 公式中 M 类拒绝不进 refused 桶（8 条在 unknown），(227+24)/303 自洽。
 
 ---
 
