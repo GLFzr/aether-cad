@@ -68,6 +68,18 @@
 | 负向对照加强 | 3 | M22（CLI 输出结构）、R04（max_growth 收紧）、D02（契约正文标记） |
 | 删除用例 | 0 | — |
 
+### 2.3 其他 WP 的 Gate-S 草案审查（D-045 授权范围内的安装判断）
+
+| 草案 | 用例数 | 断言可用性 | 判断 | 依据 |
+|---|---|---|---|---|
+| `docs/evidence/waves/WP-D6/gate_s_cases_draft.json` | 7 | 需要 `profile_area` / `profile_summary` / `curve_entity_counts` 三个新断言 + 2 个 http 步骤字段 | **不安装** | 仪器 36 类断言里没有这三类；D-045 要求"新用例必须能在产品默认构建执行"，装进来会因未知 expect 键在 `load_cases` fail-closed |
+| `docs/evidence/waves/WP-I2/gate_s_case_draft.json` | 0（仅对既有 M09 用例的 case_changes） | 既有断言可用 | 既有 `C-AUDIT-M09-pmi-fast` 已在语料中，无需另装 | 草案 `new_cases` 为空 |
+| `docs/evidence/waves/WP-K8/gate_s_cases_draft.json` | 5（R21 NURBS） | 既有断言可用 | **本次不安装**（判断：rev-k8 审查仍在进行、D-043 返工口径未收口；安装会新增 register R21 覆盖并要求重做负向对照台账，收益/风险不划算） | 草案在 WP-K8 分支、未进 v4 语料；README/NURBS 能力按 X2 披露 |
+| `docs/evidence/waves/WP-I9/gate_s_cases_draft.json` | 6（FEA） | 需要 `fea_convergence_report` / `fea_mesh_report` / `absent_fields` 三个新断言 | **不安装** | 断言未实现；且 D-044 明确 FEA 用例**不得**计入 X1 的 lie/覆盖统计（FEA 为库级、无产品通道） |
+| WP-I7 / K9 | 无草案文件 | — | 无 | 仓库中未发现对应 Gate-S 草案 |
+
+> 结论：v4 语料 = 冻结 v3 语料（180）+ WP-X1 新增的 1 条 S16 产品默认用例 = **181**；D6/I9 草案缺断言不装、K8 草案按审查状态延后、I2 无新用例。所有未安装项在 §4.5 与 X2 的能力声明里披露。
+
 ## 3. 证据
 
 ### 3.1 命令与环境
@@ -237,6 +249,7 @@ union（全部构建）: 63/63；产品默认构建缺 D02, D03, M23。
 
 - 产品默认构建缺 **D02 / D03 / M23**：只被 `kind:"repo"` 台账用例引用，产品构建无该事实的可观测入口；已在 coverage 中逐条披露，不用 repo 用例充数。其中 D02 的负向对照以 historical repo replay 给出。
 - M 类 UNKNOWN（能力缺失，fail-closed，不计 resolved）：见报告 `unknown_details` 18 条。
+- 未安装的其他 WP 草案用例（D6/I2/K8/I9）见 §2.3；它们的 register 覆盖不计入 v4 的 63 条分母。
 - M17/M25 的 register 消解方式是契约/范围决议（D9/D10 单向桥；产品库建设不在本轮范围），无可构造的行为负向对照，见负向对照台账 gaps。
 - 负向对照 gaps：M08（冻结 `face_id_stable` 断言在 pre-fix 上恒真）、R04（30 循环 handle 探针看不到泄漏路径）。
 
