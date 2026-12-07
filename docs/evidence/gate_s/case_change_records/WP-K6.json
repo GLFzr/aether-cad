@@ -1,0 +1,75 @@
+{
+  "record_id": "WP-K6-001",
+  "wp": "WP-K6",
+  "created_at": "2026-12-07T19:50:00+08:00",
+  "commit_at_change": "8609d58（task/WP-K6-fix 分支基点；本记录与草案随其后一个 docs 提交进入证据层）",
+  "kind": "draft_only",
+  "frozen_before": "gate-s/baseline-v2（`tools/gate_s` 冻结树；当前仪器为 W6d `ALL_GATES=1`，见 docs/evidence/waves/W6d/gates.summary）",
+  "authorised_by": "REVIEW `docs/evidence/waves/WP-K6/REVIEW.md` K6-B3（建议按 WP-K2/WP-K4 先例补草案 + case_change_record，或由 Lead 书面豁免）+ Lead 2026-12-07 补正指令（允许补 gate_s_cases_draft.json）",
+  "files_modified_in_gate_s": [],
+  "case_drafts": "docs/evidence/waves/WP-K6/gate_s_cases/wp_k6_cases_draft.json",
+  "draft_cases": [
+    {
+      "id": "WP-K6-M11-translate-bbox-exact",
+      "build": "analytic",
+      "class": "M",
+      "steps": "evaluate: 100x80x50 box |> translate(dx=10mm, dy=20mm, dz=30mm)",
+      "expect": ["http=200", "watertight=true", "volume_expect=400000 (rel 1e-12)", "bbox_tol_mm min [10,20,30] max [110,100,80] tol 1e-9"],
+      "register_ids": ["M11"],
+      "oracle": "Contract v3.2 D11 #10 + appendix §2/§3: translate moves the bbox by exactly Δ and preserves the volume"
+    },
+    {
+      "id": "WP-K6-M11-rotate-preserves-volume",
+      "build": "analytic",
+      "class": "M",
+      "steps": "evaluate: 100x80x50 box |> rotate(axis=\"z\", angle=90deg)",
+      "expect": ["http=200", "watertight=true", "volume_expect=400000 (rel 1e-12)", "bbox_tol_mm min [-80,0,0] max [0,100,50] tol 1e-9"],
+      "register_ids": ["M11"],
+      "oracle": "Contract v3.2 D11 #21 + appendix §3: rotation is an isometry; the 90° bbox is closed-form"
+    },
+    {
+      "id": "WP-K6-M11-scale-sets-bbox-volume",
+      "build": "analytic",
+      "class": "M",
+      "steps": "evaluate: 100x80x50 box |> scale(factor=2.0)",
+      "expect": ["http=200", "watertight=true", "volume_expect=3200000 (rel 1e-12)", "bbox_tol_mm min [0,0,0] max [200,160,100] tol 1e-9"],
+      "register_ids": ["M11"],
+      "oracle": "Contract v3.2 D11 #22 + appendix §3: scale about the world origin multiplies bbox by factor, volume by factor³"
+    },
+    {
+      "id": "WP-K6-M11-occt-rotate-scale-tolerance",
+      "build": "occt",
+      "class": "M",
+      "steps": "evaluate: 100x80x50 box |> rotate(axis=\"z\", angle=90deg) |> scale(factor=2.0)",
+      "expect": ["http=200", "volume_expect=3200000 (rel 1e-6, OCCT only)", "bbox_tol_mm min [-160,0,0] max [0,200,100] tol 1e-3 (contract D12 loose box)"],
+      "register_ids": ["M11"],
+      "oracle": "Contract v3.2 appendix §6 (Lead D-017 Q4): OCCT numeric tolerance is 1e-6 and must never widen the analytic 1e-12 oracle"
+    },
+    {
+      "id": "WP-K6-M11-invalid-scale-refused",
+      "build": "analytic",
+      "class": "M",
+      "steps": "evaluate: 100x80x50 box |> scale(factor=0.0)",
+      "expect": ["must_fail=true", "status_on_failure=4xx|5xx", "error_text contains 'factor'", "no_stale_state=true"],
+      "register_ids": ["M11"],
+      "oracle": "Contract v3.2 appendix §3/§5 + REVIEW K6-B5: a non-positive factor is an explicit refusal that names the argument; never a degenerate solid"
+    }
+  ],
+  "assertion_types_used": [
+    "http",
+    "watertight",
+    "volume_expect",
+    "bbox_tol_mm",
+    "status_on_failure",
+    "error_text",
+    "no_stale_state"
+  ],
+  "existing_cases_modified": [],
+  "baseline_impact": "none",
+  "why_not_merged_now": "WP-K6 红线 3：只许改本 WP 代码/测试/证据，`tools/gate_s/**` 明确禁止改动。因此 5 条用例以草案形式落在 `docs/evidence/waves/WP-K6/gate_s_cases/` 并由本记录登记（kind=draft_only），由 Gate-S owner / WP-X1 统一并入 `tools/gate_s/cases/` 并跑 fast 对照 lie 不升。",
+  "expected_verdict_on_merge": "冻结基线 8fffb25（fork-point）上：3 条变换用例为 LIE/FAIL（evaluate 200 但 evaluator 返回 'Unsupported AetherScript pipeline operation <op>'，无变换快照）、拒绝用例 error_text FAIL（拒绝理由不是参数校验）；修复后 5 条应 PASS（analytic 3 + occt 1 + 拒绝 1）。⇒ 同时可作为该 WP 的 Gate-S 级 proven-red。",
+  "cross_references": {
+    "review": "docs/evidence/waves/WP-K6/REVIEW.md（K6-B3 建议）",
+    "raw_logs": "docs/evidence/waves/WP-K6/raw/（criteria_lang_7p0f.log、criteria_occt_3p0f.log、proven_red_lang_0p7f.log）"
+  }
+}

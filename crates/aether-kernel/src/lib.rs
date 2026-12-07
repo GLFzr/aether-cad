@@ -24,6 +24,9 @@ pub mod ssi_fillet;
 pub mod step_io;
 pub mod step_parser;
 pub mod tessellator;
+// WP-K9 / R24: global tolerance system (per-entity tolerances, documented combination rules,
+// tolerance-parameterised boolean and sewing/healing). Tier 3.
+pub mod tolerance;
 
 // A07: the configurable facet chord tolerance and the report of what the delivered tessellation
 // actually achieved. Re-exported so product layers (MCP delivery bundle, snapshots, tests) name

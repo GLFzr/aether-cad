@@ -1,0 +1,14 @@
+// WP-K9 fixture: one box with one through-pocket, written the way the DSL's pipeline attaches to a
+// declaration (a bare variable on the left of `|>` is not accepted by the evaluator: it answers
+// "Unsupported AetherScript pipeline operation '<var>'").
+//
+// Three constructive steps:
+//   0 = box(dx=100, dy=80, dz=50)        -> tolerance 1e-9 mm, source analytic_exact
+//   1 = extrude(tool)                    -> tolerance 1e-9 mm, source analytic_exact
+//   2 = boolean_subtract(box, tool)      -> tolerance 2e-9 mm, source propagated_boolean
+// The last number is what Gate-S case WP-K9-R24-tolerance-propagates-through-boolean reads from the
+// shipped `/api/evaluate` snapshot: max(1e-9, 1e-9) + 1e-9 = 2e-9 (contract v3.7 D20.2.1).
+let pocket = extrude(width = 20.0mm, depth = 20.0mm, distance = 60.0mm,
+                     origin = [10mm, 10mm, -5mm], normal = [0mm, 0mm, 1mm]);
+let plate = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)
+    |> boolean_subtract(tool = pocket);
