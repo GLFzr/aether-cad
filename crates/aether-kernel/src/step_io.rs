@@ -1369,12 +1369,23 @@ pub fn attach_ap242_pmi(stp: &str, annotations: &[StepPmiAnnotation]) -> Result<
             .to_string()
     })?;
     let len_unit = entity_id_of(data, "(LENGTH_UNIT");
-    let mut entities: Vec<String> = Vec::new();
+    // B1 (review WP-I2, rev-i2 2026-12-07): the id of every emitted entity is allocated and stored
+    // **with its body** here. The previous version reserved ids while building the bodies but then
+    // re-assigned ids sequentially at write time, so a `GEOMETRIC_TOLERANCE` kept referencing the
+    // reserved-but-never-written `#measure` id: the tolerance-zone `LENGTH_MEASURE_WITH_UNIT`
+    // became an orphan and the GD&T zone read back as 0.0 (dangling `#N` reference in the shipped
+    // AP242 file). An id is now assigned exactly once, when the body is created, and the write loop
+    // uses that id verbatim.
+    let mut entities: Vec<(u32, String)> = Vec::new();
     for annotation in annotations {
         match annotation {
             StepPmiAnnotation::DatumFeature { label, .. } => {
                 let escaped = encode_step_string(label)?;
-                entities.push(format!("DATUM_FEATURE('{escaped}',#{anchor},.T.)"));
+                push_pmi_entity(
+                    &mut entities,
+                    &mut next_id,
+                    format!("DATUM_FEATURE('{escaped}',#{anchor},.T.)"),
+                );
             }
             StepPmiAnnotation::GeometricTolerance {
                 kind,
@@ -1390,20 +1401,21 @@ pub fn attach_ap242_pmi(stp: &str, annotations: &[StepPmiAnnotation]) -> Result<
                 }
                 let unit = match len_unit {
                     Some(unit) => unit,
-                    None => {
-                        let unit = next_id;
-                        next_id += 1;
-                        entities.push("(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))".to_string());
-                        unit
-                    }
+                    None => push_pmi_entity(
+                        &mut entities,
+                        &mut next_id,
+                        "(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))".to_string(),
+                    ),
                 };
-                let measure = next_id;
-                next_id += 1;
-                entities.push(format!(
-                    "LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE({}),#{})",
-                    StepPart21Writer::fmt_real(*tolerance_zone_mm),
-                    unit
-                ));
+                let measure = push_pmi_entity(
+                    &mut entities,
+                    &mut next_id,
+                    format!(
+                        "LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE({}),#{})",
+                        StepPart21Writer::fmt_real(*tolerance_zone_mm),
+                        unit
+                    ),
+                );
                 let kind = encode_step_string(kind)?;
                 // Datum references are carried in the description field (`KIND|datums:A,B`) rather
                 // than appended as a Part 21 comment, so the kernel's own parser keeps reading the
@@ -1413,9 +1425,11 @@ pub fn attach_ap242_pmi(stp: &str, annotations: &[StepPmiAnnotation]) -> Result<
                 } else {
                     format!("{kind}|datums:{}", datum_refs.join(","))
                 };
-                entities.push(format!(
-                    "GEOMETRIC_TOLERANCE('{kind}','{description}',#{measure},#{anchor})"
-                ));
+                push_pmi_entity(
+                    &mut entities,
+                    &mut next_id,
+                    format!("GEOMETRIC_TOLERANCE('{kind}','{description}',#{measure},#{anchor})"),
+                );
             }
             StepPmiAnnotation::DimensionalSizeWithTolerance {
                 name,
@@ -1437,12 +1451,16 @@ pub fn attach_ap242_pmi(stp: &str, annotations: &[StepPmiAnnotation]) -> Result<
                     ));
                 }
                 let escaped = encode_step_string(name)?;
-                entities.push(format!(
-                    "DIMENSIONAL_SIZE_WITH_PATH('{escaped}','plus_minus_bounds:{}/{}/{}',#{anchor})",
-                    StepPart21Writer::fmt_real(*nominal_mm),
-                    StepPart21Writer::fmt_real(*upper_dev_mm),
-                    StepPart21Writer::fmt_real(*lower_dev_mm)
-                ));
+                push_pmi_entity(
+                    &mut entities,
+                    &mut next_id,
+                    format!(
+                        "DIMENSIONAL_SIZE_WITH_PATH('{escaped}','plus_minus_bounds:{}/{}/{}',#{anchor})",
+                        StepPart21Writer::fmt_real(*nominal_mm),
+                        StepPart21Writer::fmt_real(*upper_dev_mm),
+                        StepPart21Writer::fmt_real(*lower_dev_mm)
+                    ),
+                );
             }
         }
     }
@@ -1451,13 +1469,101 @@ pub fn attach_ap242_pmi(stp: &str, annotations: &[StepPmiAnnotation]) -> Result<
     if !out.ends_with('\n') {
         out.push('\n');
     }
-    for body in entities {
-        let id = next_id;
-        next_id += 1;
+    for (id, body) in &entities {
         let _ = writeln!(out, "#{id} = {body};");
     }
     out.push_str(&stp[data_end..]);
     Ok(out)
+}
+
+/// Allocate the next STEP entity id and store the body under that id (B1 fix, see
+/// [`attach_ap242_pmi`]). The body may reference ids allocated earlier in the same batch; it must
+/// never reference an id that will merely be assigned later by the writer.
+fn push_pmi_entity(entities: &mut Vec<(u32, String)>, next_id: &mut u32, body: String) -> u32 {
+    let id = *next_id;
+    *next_id += 1;
+    entities.push((id, body));
+    id
+}
+
+/// Result of [`check_step_entity_graph`]: the entity graph of a STEP `DATA` section.
+///
+/// B1 (review WP-I2): an entity that references an id which the file never defines is a dangling
+/// reference — a strict STEP reader drops the referencing entity (the GD&T tolerance zone read back
+/// as 0.0 in the shipped file because its `LENGTH_MEASURE_WITH_UNIT` was never written under the id
+/// the tolerance pointed at). Entity counts alone cannot detect that, so the graph is checked
+/// directly.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StepEntityGraph {
+    /// Number of `#id = …` definitions in the `DATA` section.
+    pub definitions: usize,
+    /// Number of distinct ids referenced anywhere in the `DATA` section.
+    pub references: usize,
+    /// Sorted ids that are referenced but never defined (empty = a closed graph).
+    pub undefined_references: Vec<u32>,
+}
+
+/// Check the internal reference closure of a STEP payload's `DATA` section.
+///
+/// This is a **text-level graph check** (the kernel does not ship a full Part 21 schema validator):
+/// it finds `#id = …` definitions and every `#id` occurrence inside the `DATA` section, and reports
+/// the referenced ids that are never defined. A dangling reference is exactly the B1 defect class,
+/// so both the generated PMI payload and the shipped evidence file are checked with it.
+pub fn check_step_entity_graph(stp: &str) -> Result<StepEntityGraph, String> {
+    if stp.trim().is_empty() {
+        return Err("check_step_entity_graph: the STEP payload is empty".to_string());
+    }
+    let data_start = stp
+        .find("DATA;")
+        .ok_or_else(|| "check_step_entity_graph: the payload has no DATA section".to_string())?;
+    let end_iso = stp
+        .rfind("END-ISO-10303-21;")
+        .ok_or_else(|| "check_step_entity_graph: the payload has no END-ISO-10303-21 terminator".to_string())?;
+    let data_end = stp[..end_iso]
+        .rfind("ENDSEC;")
+        .ok_or_else(|| "check_step_entity_graph: the payload has no DATA-section ENDSEC".to_string())?;
+    let data = &stp[data_start..data_end];
+    let bytes = data.as_bytes();
+    let mut definitions = std::collections::BTreeSet::new();
+    let mut references = std::collections::BTreeSet::new();
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] != b'#' {
+            index += 1;
+            continue;
+        }
+        let start = index + 1;
+        let mut end = start;
+        while end < bytes.len() && bytes[end].is_ascii_digit() {
+            end += 1;
+        }
+        if end == start {
+            index += 1;
+            continue;
+        }
+        let Ok(id) = data[start..end].parse::<u32>() else {
+            index = end;
+            continue;
+        };
+        // A definition is `#id` optionally followed by whitespace and `=`; everything else is a
+        // reference.
+        let mut probe = end;
+        while probe < bytes.len() && (bytes[probe] == b' ' || bytes[probe] == b'\t') {
+            probe += 1;
+        }
+        if probe < bytes.len() && bytes[probe] == b'=' {
+            definitions.insert(id);
+        } else {
+            references.insert(id);
+        }
+        index = end;
+    }
+    let undefined_references: Vec<u32> = references.difference(&definitions).copied().collect();
+    Ok(StepEntityGraph {
+        definitions: definitions.len(),
+        references: references.len(),
+        undefined_references,
+    })
 }
 
 /// Highest `#<id>` referenced/defined in a STEP DATA chunk; `0` when there is none.

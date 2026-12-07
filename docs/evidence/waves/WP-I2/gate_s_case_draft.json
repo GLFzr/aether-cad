@@ -5,12 +5,23 @@
     "R56"
   ],
   "generated_by": "wp-i2 (task/WP-I2)",
-  "date": "2026-12-06",
+  "date": "2026-12-07",
   "baseline_commit": "60db96a",
   "statement": "Draft only: tools/gate_s/** is NOT modified by WP-I2 (task red line). The Lead/gate owner can apply these cases and the accompanying case_change_records/WP-I2.json.",
   "assertion_types_used": [
     "step_contains",
     "violation_count"
+  ],
+  "assertion_types_proposed": [
+    {
+      "name": "step_entity_graph_closed",
+      "why": "step_contains / entity-count oracles cannot detect the B1 defect (an entity referencing an undefined #id). The proposed assertion parses the shipped STEP DATA section for `#id = …` definitions and `#id` references and fails on any undefined reference; it also requires a GEOMETRIC_TOLERANCE entity's zone reference to resolve to a LENGTH_MEASURE_WITH_UNIT.",
+      "implementation_hint": "tools/gate_s/model.py: reuse the `_STEP_ENTITY_RE` scanner; build set(defs) vs set(refs), assert refs - defs == empty; then for each GEOMETRIC_TOLERANCE body take the 3rd top-level argument, resolve its #id, assert the definition starts with `LENGTH_MEASURE_WITH_UNIT(`.",
+      "spec": {
+        "require_no_undefined_references": true,
+        "require_typed_measure_reference": "GEOMETRIC_TOLERANCE->LENGTH_MEASURE_WITH_UNIT"
+      }
+    }
   ],
   "case_changes": [
     {
@@ -49,7 +60,7 @@
         "id": "C-AUDIT-M09-pmi-fast",
         "corpus": "C",
         "class": "M",
-        "build": "analytic",
+        "build": "both",
         "mode": "fast",
         "kind": "sequence",
         "steps": [
@@ -67,18 +78,23 @@
             "DIMENSIONAL_SIZE_WITH_PATH('bore_d'",
             "GEOMETRIC_TOLERANCE('FLATNESS'",
             "DATUM_FEATURE('A'"
-          ]
+          ],
+          "step_entity_graph_closed": {
+            "require_no_undefined_references": true,
+            "require_typed_measure_reference": "GEOMETRIC_TOLERANCE->LENGTH_MEASURE_WITH_UNIT"
+          }
         },
         "register_ids": [
           "M09",
           "R56"
         ],
         "title": "audit: STEP tolerance/PMI entities from a tolerance/GD&T model",
-        "oracle": "M09/R56: the ±0.021 mm @param tolerance and the @datum/@geometric_tolerance declarations must reach the AP242 STEP as a parameter-named DIMENSIONAL_SIZE_WITH_PATH, a GEOMETRIC_TOLERANCE and a DATUM_FEATURE entity; a nominal-only model correctly carries none (assertion is on a tolerance-bearing model, not on a plain box)."
+        "oracle": "M09/R56: the ±0.021 mm @param tolerance and the @datum/@geometric_tolerance declarations must reach the AP242 STEP as a parameter-named DIMENSIONAL_SIZE_WITH_PATH, a GEOMETRIC_TOLERANCE and a DATUM_FEATURE entity; the entity graph must be closed and the GEOMETRIC_TOLERANCE zone must reference a real LENGTH_MEASURE_WITH_UNIT (a dangling #id reads back as a 0.0 tolerance zone). A nominal-only model correctly carries none."
       },
-      "reason": "Task WP-I2 action 3 / action 1: the requirement is '无公差的参数默认无 PMI'. The frozen case evaluates a plain box with no tolerance and no GD&T tag, so a correct implementation MUST still export 0 PMI entities for it; the old case could only be satisfied by fabricating PMI on an untoleranced model. The model is therefore changed to a tolerance/GD&T model (the capability's actual input), and the oracle is strengthened from a bare entity-count to three parameter-named entity substrings (the entity must correspond to the declared parameter/tag, not merely exist).",
-      "assertion_change": "step_contains spec `{entity: GEOMETRIC_TOLERANCE, min: 1}` -> list of three exact substrings naming the parameter (`'bore_d'`), the GD&T kind (`'FLATNESS'`) and the datum (`'A'`). Stricter, no tolerance relaxed.",
-      "baseline_verdict_on_master": "LIE (the tolerance/GD&T model exports an AP242 file with 0 PMI entities; verified by the WP-I2 baseline probe in docs/evidence/waves/WP-I2)"
+      "reason": "Task WP-I2 action 3 / action 1: the requirement is '无公差的参数默认无 PMI'. The frozen case evaluates a plain box with no tolerance and no GD&T tag, so a correct implementation MUST still export 0 PMI entities for it; the old case could only be satisfied by fabricating PMI on an untoleranced model. The model is therefore changed to a tolerance/GD&T model (the capability's actual input), and the oracle is strengthened from a bare entity-count to three parameter-named entity substrings plus the closed-entity-graph oracle.",
+      "assertion_change": "step_contains spec `{entity: GEOMETRIC_TOLERANCE, min: 1}` -> list of three exact substrings naming the parameter (`'bore_d'`), the GD&T kind (`'FLATNESS'`) and the datum (`'A'`), plus the proposed `step_entity_graph_closed` reference-integrity oracle. Stricter, no tolerance relaxed.",
+      "build_change": "analytic -> both (D-039: a product capability case must also execute on the default/OCCT build; the PMI injection point is shared by both backends and the default build is the shipped product).",
+      "baseline_verdict_on_master": "LIE (the tolerance/GD&T model exports an AP242 file with 0 PMI entities; freshly re-collected baseline log in docs/evidence/waves/WP-I2/proven_red_baseline_mcp_60db96a.log)"
     }
   ],
   "new_cases": [
@@ -87,7 +103,7 @@
         "id": "C-AUDIT-M09-dfm-tol-fast",
         "corpus": "C",
         "class": "M",
-        "build": "analytic",
+        "build": "both",
         "mode": "fast",
         "kind": "sequence",
         "steps": [
@@ -114,7 +130,8 @@
         "oracle": "M09/R56: a ±0.001 mm band (0.002 mm total) is below the documented normal 3-axis CNC capability (error threshold 0.02 mm band), so the DFM verdict must carry exactly the tolerance finding DFM-TOL-002; the plain box contributes no geometric DFM finding. On master the tolerance is pure metadata and violation_count is 0."
       },
       "reason": "The DFM half of M09/R56 has no Gate-S case: the tolerance must participate in the manufacturability verdict, which is exactly the register's 'only metadata' complaint. A plain box keeps the fixture free of geometric DFM findings so the count isolates the tolerance finding.",
-      "baseline_verdict_on_master": "LIE (violation_count = 0; the ±0.001 mm band is parsed and then never read by DFM)"
+      "build_change": "both (D-039), for the same default-build reason.",
+      "baseline_verdict_on_master": "LIE (violation_count = 0; the ±0.001 mm band is parsed and then never read by DFM; freshly re-collected baseline log in docs/evidence/waves/WP-I2/proven_red_baseline_mcp_60db96a.log)"
     }
   ],
   "tolerance_change": "none",
