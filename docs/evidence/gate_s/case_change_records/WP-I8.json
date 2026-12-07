@@ -3,7 +3,7 @@
   "date": "2026-12-07",
   "author": "wp-i8 (WP-I8 involute gears / helical sweeps / metric threads, S3)",
   "approved_by": "PENDING — Lead / gate owner own tools/gate_s/**; this is the required case_change_record for an additive corpus file",
-  "kind": "additive cases only (new file tools/gate_s/cases/wp_i8_gear.json; no existing case, assertion, tolerance, oracle or instrument code is modified)",
+  "kind": "additive cases only (new file tools/gate_s/cases/wp_i8_gear.json; no existing case, assertion, tolerance, oracle or instrument code is modified); expect specs use only frozen semantics: `step_contains` as a required-substring list or a single {entity,min} dict, and 4xx class statuses",
   "frozen_before": "gate-s/baseline-v3 (docs/evidence/gate_s/FREEZE_v3.md)",
   "source": {
     "draft": "docs/evidence/waves/WP-I8/gate_s_cases_draft.json",
@@ -31,7 +31,20 @@
         "volume_rel_tol",
         "watertight"
       ],
-      "why": "The oracle is the definition of the exported tooth profile integrated in the test, not the kernel's geometry: full root disk plus one tooth region per tooth (Green's theorem / measured 1.2e-8 agreement between the numeric and closed-form paths). Expected 12261.056996095409 mm^3 = 1226.1056996095415 mm^2 x 10 mm. The STEP census (>= 40 B_SPLINE_CURVE_WITH_KNOTS = two flanks per tooth, >= 40 CIRCLE "
+      "why": "The oracle is the definition of the exported tooth profile integrated in the test, not the kernel's geometry: full root disk plus one tooth region per tooth (Green's theorem / agreeing to 1e-12 (measured 5.6e-16) between the numeric and closed-form paths). Expected 12261.056996095409 mm^3 = 1226.1056996095415 mm^2 x 10 mm. The STEP census (>= 40 B_SPLINE_CURVE_WITH_KNOTS = two flanks per tooth, >="
+    },
+    {
+      "id": "WP-I8-S3-involute-gear-step-curve-count",
+      "build": "default",
+      "class": "M",
+      "register_ids": [
+        "S3"
+      ],
+      "expect": [
+        "http",
+        "step_contains"
+      ],
+      "why": "Frozen `step_contains` supports exactly one {entity, min} count per case, so the count assertion lives in its own case: >= 40 `B_SPLINE_CURVE_WITH_KNOTS` entities = two flank curves per tooth, which no faceted/planar-only stand-in can produce (the 4-sample faceted demo body exports 0 B-spline curves). The main gear case asserts the required-substring list `['B_SPLINE_CURVE_WITH_KNOTS', 'MANIFOLD_S"
     },
     {
       "id": "WP-I8-S3-gear-bad-teeth-refused",
@@ -121,6 +134,7 @@
   "no_existing_case_touched": true,
   "notes": [
     "WP-I8 did not modify tools/gate_s/**; the repository-level gate for this WP is the cargo test suites recorded in the REPORT §3 raw logs.",
-    "The models are committed under docs/evidence/waves/WP-I8/models/ and are evaluable through the same `evaluate: {model: ...}` step the WP-K8 corpus uses."
+    "The models are committed under docs/evidence/waves/WP-I8/models/ and are evaluable through the same `evaluate: {model: ...}` step the WP-K8 corpus uses.",
+    "B2 fix (review rev-i8): the gear case no longer uses a list of {entity,min} dicts (the frozen check_step_contains treats a list as required substrings); the count assertion is its own case (one dict per case). The bad-teeth and analytic-refusal cases use `http: '4xx'` instead of the exact code 4."
   ]
 }

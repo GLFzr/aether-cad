@@ -512,7 +512,8 @@ TopoDS_Shape build_involute_gear(const double* parameters, std::string& why) {
 
     const int flank_samples = 24;
     // Splitting count for each flank face: keeps OCCT's reported volume on the same B-Rep
-    // accurate (see `split_lateral_faces`). 8 pieces of a 96-span flank curve.
+    // accurate (see `split_lateral_faces`). 6 pieces of a 24-point interpolated flank curve
+    // (4 spans per face).
     const int kFlankFaceSplits = 6;
     std::vector<TopoDS_Edge> edges;
     edges.reserve(static_cast<size_t>(gear.teeth) * 6);
@@ -615,15 +616,13 @@ TopoDS_Shape build_involute_gear(const double* parameters, std::string& why) {
         shape = sew_to_solid(lateral, Precision::Confusion() * 10.0, why);
         if (shape.IsNull()) return TopoDS_Shape();
     }
-    // The involute flank faces of the prism are `Geom_SurfaceOfLinearExtrusion` of a 96-span
-    // B-spline basis curve. OCCT's *non-adaptive* `BRepGProp::VolumeProperties` (which is what
-    // cadrum's `Solid::volume()` uses, and therefore what the product reports) integrates such a
-    // face with a fixed rule and under-resolves the 96-span basis: measured 1.9e-4 relative on a
-    // 20-tooth gear. Replacing each such face by the **identically parameterised** B-spline ruled
-    // surface (same U parameterisation, V = the extrusion distance) makes GProp integrate the
-    // face span-aware, which brings the reported volume back to the ~1e-7 level. The geometry is
-    // unchanged — the new surface evaluates to the same points (see
-    // `convert_extrusion_faces_to_bspline`).
+    // The involute flank faces of the prism are `Geom_SurfaceOfLinearExtrusion` of a
+    // 24-point-interpolated B-spline basis curve (24 spans). OCCT's *non-adaptive*
+    // `BRepGProp::VolumeProperties` (what cadrum's `Solid::volume()` uses, and therefore what the
+    // product reports) under-resolves such a face: measured 1.9e-4 relative on a 20-tooth gear.
+    // `split_lateral_faces` partitions each flank face into 6 u-range faces on the *same* surface
+    // (4 spans per face), which brings the reported volume back to the ~1e-7 level. That is a face
+    // partition, not a geometry change.
     shape = split_lateral_faces(shape, kFlankFaceSplits, why);
     if (shape.IsNull()) return TopoDS_Shape();
     if (count_solids(shape) != 1) {

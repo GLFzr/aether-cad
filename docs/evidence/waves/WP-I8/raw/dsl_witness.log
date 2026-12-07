@@ -1,3 +1,7 @@
+TREE=8465e55 (recorded; the DSL witness ran on the merged tree; later commits are evidence/comment-only)
+CMD=cargo test -j 1 -p aether-lang --features occt --test wp_i8_gear_dsl -- --nocapture --test-threads=1
+DATE=2026-12-07T21:40
+--- output ---
 warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), MSVC toolset 14.44.35207, Windows SDK 10.0.26100.0
    Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-I8\crates\aether-lang)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 6.67s
@@ -14,3 +18,4 @@ test dsl_rejects_bad_gear_specifications ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 683.48s
 
+EXIT=0

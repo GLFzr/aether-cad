@@ -499,7 +499,7 @@ impl GeometryKernelTrait for OcctKernel {
         nurbs::kernel_nurbs_surface_solid(self, net)
     }
 
-    // ---- Contract v3.7 (D20): involute gears / helical sweeps / metric threads (WP-I8) ----
+    // ---- Contract v3.9 (D22): involute gears / helical sweeps / metric threads (WP-I8) ----
 
     fn involute_gear_solid(
         &self,

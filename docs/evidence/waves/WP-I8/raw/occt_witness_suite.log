@@ -1,9 +1,13 @@
+TREE=2367779 (uncommitted_files=14)
+CMD=cargo test -j 1 -p aether-kernel --features occt --test wp_i8_gear -- --nocapture --test-threads=1
+DATE=2026-12-07T23:02:45+08:00
+--- output ---
    Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-I8\crates\aether-contracts)
-warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), MSVC toolset 14.44.35207, Windows SDK 10.0.26100.0
    Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-I8\crates\aether-kernel-occt)
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), MSVC toolset 14.44.35207, Windows SDK 10.0.26100.0
    Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-I8\crates\aether-math)
    Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I8\crates\aether-kernel)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.82s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 50.10s
      Running tests\wp_i8_gear.rs (G:/newcad/target/WP-I8\debug\deps\wp_i8_gear-5c1be0ce8ebfaadd.exe)
 
 running 5 tests
@@ -20,8 +24,9 @@ gear m=2 z=24 x=0 b=8: volume=13298.436538177368 expected=13298.447668205114 rel
 ok
 test metric_thread_is_real_helix_not_a_plain_cylinder ... thread M8x1.25 L=5: volume=208.548362716 naive_iso=206.798286212 rel=8.463e-3 plain_cylinder=251.327412
 thread removes 17.021% of the plain cylinder volume
-thread z extent: [-0.452751, 5.439730] (requested [0, 5])
+thread bbox z (OCCT Bnd_Box, conservative): [-0.452751, 5.439730] (real geometry z in [0, 5])
 ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 89.19s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 82.09s
 
+EXIT=0

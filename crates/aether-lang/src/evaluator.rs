@@ -2705,7 +2705,7 @@ fn execute_call_on_kernel(
             let h = kernel.nurbs_surface_solid(&net, &tag)?;
             Ok((h, ConstructiveOpKind::NurbsSurface, tag))
         }
-        // ---- Contract v3.7 (D20): involute gears / helical sweeps / metric threads (WP-I8) ----
+        // ---- Contract v3.9 (D22): involute gears / helical sweeps / metric threads (WP-I8) ----
         //
         // The DSL only parses and forwards the parameters; validation and the true-B-Rep build
         // live in the backend, which returns an explicit `Err` for a non-physical specification

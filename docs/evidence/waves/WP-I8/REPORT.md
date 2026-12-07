@@ -50,7 +50,7 @@ V3 §4.5 的 WP-I8 要求「渐开线/螺旋真几何」，S3 解禁条件是三
 产品体积字段来自 cadrum `Solid::volume()` = OCCT **非自适应** `BRepGProp::VolumeProperties`。
 实测该积分对**多跨度 B 样条修剪面**欠分辨：同一齿轮几何用自适应积分/定义级积分为 1e-8 量级，
 而产品上报值初始差 **1.9e-4**。这不是几何错误而是测量误差。本 WP 的处理：
-把每条齿侧面按参数切成 6 片（192 采样点 × 6 片 → 每片 4 跨度），使非自适应积分收敛，
+把每条齿侧面按参数切成 6 片（24 采样点 × 6 片 → 每片 4 跨度），使非自适应积分收敛，
 产品上报体积从 1.9e-4 降到 **8.8e-7**，仍保持真曲面（切面是同一曲面的面划分，不是几何替换；
 桥内用自适应积分自检切前/切后体积一致）。**没有**用"把 STEP 撑到 46MB 的 96×24 配置"过判据
 （该配置实测 STEP 46 MB，已弃用；最终 4.0 MB）。此测量边界写入 Contract v3.9 D22.4.3 与 §4
@@ -82,7 +82,7 @@ cargo test -j 1 -p aether-kernel --features occt --test wp_i8_gear -- --nocaptur
     `12261.056996095409`，**相对误差 8.806e-7 ≤ 1e-6**；
   - 带孔齿轮 m=2 z=24 b=8（孔 r=6）：`13298.436538177368` vs `13298.447668205114`，**8.369e-7**；
   - 产品路由（AutoKernel）与直接 OCCT 调用体积一致到 1e-9；
-  - **真曲面证据**：STEP 3,969,541 字节，含 `B_SPLINE_CURVE_WITH_KNOTS` **1259** 条（每齿 2 条齿面，
+  - **真曲面证据**（test-route `kernel.write_step`；产品 `/api/export/stp` 实测 3,969,535 B，实体计数相同、6 字节 header 差）：STEP 3,969,541 字节，含 `B_SPLINE_CURVE_WITH_KNOTS` **1259** 条（每齿 2 条齿面，
     ≥2z=40 的断言之外的实际计数）、`CIRCLE` **160**、`LINE` **1701**，**不含 `FACETED_BREP`**；
   - 快照 D17 诚实字段：`MANIFOLD_SOLID_BREP` + `degraded:false`。
 - **`faceted_flank_polygon_fails_the_criterion` PASS（负向对照）**：历史 4 采样折面齿廓体积
@@ -93,8 +93,9 @@ cargo test -j 1 -p aether-kernel --features occt --test wp_i8_gear -- --nocaptur
   （1e-9）；STEP 侧面为 ≥96 张直纹 B 样条曲面；螺距 < 截面直径 → 显式 `Err` 点名 `pitch_mm`。
 - **`metric_thread_is_real_helix_not_a_plain_cylinder` PASS**：M8×1.25 L=5，
   `volume=208.548362716` vs 朴素 ISO 闭式 `206.798286212`（**相对 8.463e-3**，只断 2e-2 宽带宽），
-  相对大径光轴去除 **17.021%** 材料，STEP 含扫掠 B 样条牙面，水密；z 实测 `[-0.452751, 5.439730]`
-  对请求 `[0,5]` —— 端部外溢如实打印，属 §4 `not_covered`。
+  相对大径光轴去除 **17.021%** 材料，STEP 含扫掠 B 样条牙面，水密。注意快照 bbox 是 OCCT
+  `Bnd_Box` 保守界（`[-0.452751, 5.439730]`），**不是**实体真实 z 范围：主实体网格 2464 个顶点
+  z ∈ [0.000000, 5.000000]、0 越界（见 §4.3-2 与审查 rev-i8 §3 B3 的独立产品通道取证）。
 - **`involute_gear_rejects_invalid_parameters` PASS**：负模数、3 齿、75° 压力角、吃掉齿根材料的孔、
   吃掉全齿厚的侧隙，各自 `Err` 且点名参数；有效变位齿轮可建（体积打印 9669.896 vs 9669.905，
   相对 8.9e-7，**不参与解禁主张**）。
@@ -114,7 +115,7 @@ cargo test -j 1 -p aether-kernel --no-default-features --test wp_i8_gear --no-ru
 
 ```
 cargo test -j 1 -p aether-lang --features occt --test wp_i8_gear_dsl -- --nocapture --test-threads=1
-→ test result: ok. 4 passed  (693.29s)
+→ test result: ok. 4 passed  (683.48s)
 ```
 （`raw/dsl_witness.log`）
 - `dsl_exposes_involute_gear`：DSL 齿轮体积 `12261.046199088`（1e-6 内）；
@@ -133,6 +134,11 @@ cargo clippy -j 1 -p aether-kernel -p aether-lang --all-targets --features occt 
                                                                       → exit 0（raw/clippy_kernel_lang.log）
 ```
 （clippy 修复了 gear.rs 的 neg_cmp lint 与 build.rs 的 unused variable；修复后整套判据复跑仍全绿。）
+**口径补记（审查 rev-i8 B1）**：以上 clippy 是"受影响 crate + 默认 occt feature"口径；**workspace analytic
+clippy**（`--workspace --no-default-features --all-targets -- -D warnings`）曾因本 WP 的
+`gear.rs` 中仅被 occt feature 调用的三个参数打包函数而红（Lead W7 `CLIPPY_ANALYTIC=101`，`ALL_GATES=0`）。
+该 lint 回归已由 Lead 的 hygiene 提交修复（`gear.rs` 顶部 `#![cfg_attr(not(feature = "occt"), allow(dead_code))]`，
+经 `c6e9dbf`/`06efd78` 进 master），审查在修复树上以 W7 原命令复跑 exit 0。
 
 ### 3.4b 合并 master 后的复跑（2026-12-07，master tip `018024f`）
 
@@ -201,8 +207,10 @@ cargo fmt --all -- --check → exit 0；cargo clippy ... -D warnings → exit 0�
    字段（Contract v3.9 D22.4.3 已披露），或由 Gear 专用精确体积通道（Green 定理对构建出的齿廓曲线）
    上报——本 WP 未做，避免跨 WP 改产品测量路径。
 2. **螺纹体积口径**：真螺旋螺纹几何已建（STEP 扫掠曲面、去除 17.0% 光轴材料、非光孔），但体积对
-   "核心 + 整圈环脊"闭式偏 8.5e-3，且 z 端面外溢（$-0.45..5.44$ 对 $[0,5]$），根因：切槽构造的
-   端部相位/端面切除未与 ISO 端部约定对齐 + 布尔端部 fringe。**不主张螺纹体积判据**；Gate-S 只给
+   "核心 + 整圈环脊"闭式偏 8.463e-3，根因：切槽构造的端部相位/端面切除未与 ISO 端部约定对齐。
+   **不是**"z 端面外溢"：产品快照的 bbox 是 OCCT `Bnd_Box` 保守界（对修剪 B 样条面用极点/保守界），
+   主实体网格顶点 z ∈ [0.000000, 5.000000]、0 越界（审查 rev-i8 用产品 HTTP 通道独立取证）；
+   真实几何 z∈[0,5]，体积偏差仍真实存在。**不主张螺纹体积判据**；Gate-S 只给
   2e-2 宽带宽 + 真几何证据。替代路径：按 ISO 端部约定定义第一/最后一圈沟槽相位并加端面修整 BOOL，
   之后才有闭式可对。
 3. **齿根过渡曲线（trochoid/滚齿齿根圆角）**：本廓为"渐开线 + 径向齿根"的标准简化全齿高廓；

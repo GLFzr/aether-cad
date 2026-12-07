@@ -1,0 +1,5 @@
+TREE=2367779 (uncommitted_files=14)
+CMD=cargo fmt --all -- --check
+DATE=2026-12-07T23:02:42+08:00
+--- output ---
+EXIT=0
