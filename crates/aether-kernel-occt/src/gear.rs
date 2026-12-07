@@ -31,6 +31,7 @@
 //!   faceted stand-in and never a silent success.
 //! * The mass properties measured before and after the STEP transfer must agree; a transfer that
 //!   changed the body is refused instead of being handed to the caller as "the same body".
+#![cfg_attr(not(feature = "occt"), allow(dead_code))]
 
 use aether_contracts::{HelicalSweepSpec, InvoluteGearSpec, MetricThreadSpec};
 

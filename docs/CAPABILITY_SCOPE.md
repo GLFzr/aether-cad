@@ -41,8 +41,8 @@
 <!-- AUTO:test-counts -->
 **测试数量（自动生成，禁止手改；单一数据源 `docs/evidence/docs_gate/test_counts.json`，由 Lead 每波门禁更新）**
 
-- 默认构建 **728** / OCCT 构建 **422**
-- 来源：`Lead gate W6d --list @ 167f7b1 (+K8 merge): default=product OCCT 728, occt crate suite 422, analytic(no-default-features) 571`；更新于 `2026-12-07T19:30:00+08:00`
+- 默认构建 **818** / OCCT 构建 **470**
+- 来源：`Lead gate W7 --list @ 4191694 (final master product code a881a35 + WP-X1/SLIE/I8): default=product OCCT 818, occt crate suite 470, analytic(no-default-features) 644`；更新于 `2026-12-07T22:40:00+08:00`
 - 说明：Lead 每波门禁后用 cargo test -- --list 实测覆盖本文件（单一数据源）；docs_gate 只读本文件，不再自带任何测试数。
 <!-- /AUTO:test-counts -->
 
