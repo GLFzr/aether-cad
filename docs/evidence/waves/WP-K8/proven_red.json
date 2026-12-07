@@ -10,7 +10,7 @@
   "0a1107f style+fix(wp-k8): rustfmt and clippy cleanups in build.rs, evaluator, and nurbs",
   "3ac5806 Merge branch 'master' into task/WP-K8"
  ],
- "protocol": "The three new WP-K8 test files were copied into a detached worktree at 3f463bf (pristine master, no WP-K8 code) and the same test commands were run there. All three are compile-time reds: the capability does not exist on the base tree (contract struct NurbsPatchInput, trait methods nurbs_patch/nurbs_surface_solid, ConstructiveOpKind variants, DSL operators, the C++/OCCT bridge). That absence is the honest red and is recorded as a compile-time red rather than dressed up as a behavioural failure. The green side is the same commands on the task/WP-K8 tip with master merged.",
+ "protocol": "The three new WP-K8 test files were copied into a detached worktree at 3f463bf (pristine master, no WP-K8 code) and the same test commands were run there. All three are compile-time reds: the capability does not exist on the base tree (contract struct NurbsPatchInput, trait methods nurbs_patch/nurbs_surface_solid, ConstructiveOpKind variants, DSL operators, the C++/OCCT bridge). That absence is the honest red and is recorded as a compile-time red rather than dressed up as a behavioural failure. The green side is the same commands on the task/WP-K8 tip with master merged. Provenance note (REVIEW B-9): the red logs were captured with the test files as they were at 1492e87/0a1107f — before the evidence-package edits that added the DSL boolean-composition witness and the B-7/B-10 assertions. The red failure mode is a compile-time capability absence (missing contract struct/methods/op kinds/modules), which does not depend on those later test-body edits, so the logs remain the honest red; their line numbers refer to that earlier test revision. The green side is the final tip.",
  "recorded_at": "2026-12-07",
  "cargo": "cargo 1.99.0 (5f94df478 2026-08-27), rustc 1.99.0 (b940084d7 2026-09-28), always `-j 1`",
  "target_dir": "G:/newcad/target/wt/WP-K8",
@@ -66,7 +66,7 @@
    "red_evidence": "docs/evidence/waves/WP-K8/raw/proven_red_kernel_baseline.log",
    "green_command": "cargo test -j 1 -p aether-kernel --features occt --test wp_k8_nurbs -- --nocapture --test-threads=1",
    "green_exit_code": 0,
-   "green_output_summary": "3 passed. Planar 100x50 patch thickened by 4 mm: volume=19999.999999999996 mm^3 vs 20000 exact (rel 2e-16), surface area 11200.000000000000 vs 11200. Exact rational sphere r=10: volume=4188.790204786913 vs 4/3*pi*10^3=4188.790204786391 (rel 1.3e-13), area 1256.637061436022 vs 1256.637061435917. STEP exports carry B_SPLINE_SURFACE and never FACETED_BREP.",
+   "green_output_summary": "3 passed. Planar 100x50 patch thickened by 4 mm: volume=19999.999999999996 mm^3 vs 20000 exact (rel 2e-16), surface area 11200.000000000000 vs 11200, and the volume centroid (50, 25, +2) mm proves the wall grew on the +du x +dv (+Z) side (review B-7; a -normal wall would put the centroid at z=-2). Exact rational sphere r=10: volume=4188.790204786913 vs 4/3*pi*10^3=4188.790204786391 (rel 1.3e-13), area 1256.637061436022 vs 1256.637061435917. STEP exports carry B_SPLINE_SURFACE and contain no FACETED_BREP for the planar patch, the sphere and the boolean result (B-10).",
    "green_evidence": [
     "docs/evidence/waves/WP-K8/raw/witness_kernel_nurbs.log",
     "docs/evidence/waves/WP-K8/raw/final_suite_merged_green.log"
@@ -85,7 +85,7 @@
    "red_evidence": "docs/evidence/waves/WP-K8/raw/proven_red_kernel_baseline.log",
    "green_command": "cargo test -j 1 -p aether-kernel --features occt --test wp_k8_nurbs -- --nocapture --test-threads=1",
    "green_exit_code": 0,
-   "green_output_summary": "2 passed cases: two exact NURBS balls r=10, centres 10 mm apart intersect to 1308.996936907 mm^3 vs the closed form pi*(4r+d)*(2r-d)^2/12 = 1308.996938996 (rel 1.596e-9, asserted at 1e-7); a NURBS ball cut by a 0..10 mm analytic box gives 2094.395102393 mm^3 vs half a ball. The boolean output keeps B_SPLINE_SURFACE faces.",
+   "green_output_summary": "2 passed cases: two exact NURBS balls r=10, centres 10 mm apart intersect to 1308.996936907 mm^3 vs the closed form pi*(4r+d)*(2r-d)^2/12 = 1308.996938996 (rel 1.596e-9, asserted at 1e-7); a NURBS ball cut by OCCT's box primitive (0..30, 0..30, 0..10) gives 2094.395102393 mm^3 vs half a ball. The boolean output keeps B_SPLINE_SURFACE faces and contains no FACETED_BREP.",
    "green_evidence": [
     "docs/evidence/waves/WP-K8/raw/witness_kernel_nurbs.log"
    ]
@@ -147,19 +147,42 @@
  ],
  "pre_existing_master_failure": {
   "test": "crates/aether-kernel/tests/wp_d6_dxf_iges_import.rs::dxf_layer_filter_lets_a_two_layer_drawing_import_its_outline (WP-D6, not WP-K8)",
-  "observed_on": "pristine master 3f463bf (red worktree) AND on task/WP-K8",
-  "cause": "checkout artifact, not a code regression: `core.autocrlf=true` checks the WP-D6 fixture docs/evidence/waves/WP-D6/fixtures/plate_with_hole.dxf out with CRLF (98 CRLF), while the test's string surgery is written against LF (`\"0\\nENDSEC\\n0\\nEOF\\n\"`), so the extra CENTER-layer line is never inserted and the unfiltered import does not fail. Converting the fixture to LF locally makes the test pass.",
+  "status": "FIXED IN MASTER by gate-fix commit ae127a2 (fixture bytes pinned via .gitattributes; `git checkout` of the DXF fixture now yields LF and the test passes). K8-era observation below is retained as history only.",
+  "observed_at_k8_time": "pristine master 3f463bf (red worktree) AND on task/WP-K8 before the renormalisation",
+  "cause": "checkout artifact, not a code regression: `core.autocrlf=true` checked the WP-D6 fixture docs/evidence/waves/WP-D6/fixtures/plate_with_hole.dxf out with CRLF (98 CRLF), while the test's string surgery is written against LF (`\"0\\nENDSEC\\n0\\nEOF\\n\"`), so the extra CENTER-layer line was never inserted and the unfiltered import did not fail. Converting the fixture to LF locally made the test pass.",
   "proof_logs": [
-   "docs/evidence/waves/WP-K8/raw/master_preexisting_dxf_failure.log (fails on pristine master 3f463bf)",
-   "docs/evidence/waves/WP-K8/raw/dxf_preexisting_isolated_failure.log (fails in isolation on the WP-K8 tree)",
-   "docs/evidence/waves/WP-K8/raw/dxf_preexisting_crlf_diagnosis_lf_fixture.log (passes when the same fixture is LF; fixture restored afterwards, no WP-D6 file was modified)"
+   "docs/evidence/waves/WP-K8/raw/master_preexisting_dxf_failure.log (failed on pristine master 3f463bf at K8 time)",
+   "docs/evidence/waves/WP-K8/raw/dxf_preexisting_isolated_failure.log",
+   "docs/evidence/waves/WP-K8/raw/dxf_preexisting_crlf_diagnosis_lf_fixture.log (passes with an LF fixture; fixture restored)"
   ],
-  "disposition": "WP-K8 did not touch any WP-D6 file (forbidden by its write scope). The required suite is reported twice: the full run (384 passed / 1 failed = this test) and the same run with this one pre-existing case skipped (384 passed / 0 failed). The fix belongs to WP-D6/gate-fix (fixture EOL normalisation or `.gitattributes`), not to this WP."
+  "k8_era_disposition": "K8-era REPORT reported the required suite twice (full = 385 passed / 1 failed, skip = 385 passed / 0 failed + 1 filtered). That 'skip' reading is OBSOLETE: on the merged master used for the B-1/B-2 fix (bbd9c6f, containing ae127a2) the same command is fully green — see raw/final_suite_merged.log.",
+  "review_fix": "REVIEW B-12 addressed: the historical logs stay, but the current REPORT/reporting no longer uses a skip."
  },
  "gate_s": {
   "draft": "docs/evidence/waves/WP-K8/gate_s_cases_draft.json",
   "case_change_record": "docs/evidence/gate_s/case_change_records/WP-K8.json",
   "cases": 5,
-  "note": "Additive draft only; tools/gate_s/** untouched."
+  "note": "Additive draft only; tools/gate_s/** untouched.",
+  "draft_note": "Gate-S draft v2: per-case proven_red anchor corrected to 3f463bf and the anti-cheat wording tightened (REVIEW B-3); the draft is not installed and has not been run through /api/evaluate."
+ },
+ "review_fix": {
+  "reviewed_by": "docs/evidence/waves/WP-K8/REVIEW.md (verdict: conditionally trustworthy; capability independently re-run true)",
+  "fix_commit_note": "B-1/B-2 fixes are committed on task/WP-K8 after master bbd9c6f; raw logs are force-added (`git add -f`) because .gitignore's `*.log` only has the one-level negation `!docs/evidence/*.log`.",
+  "b_1": "raw/*.log force-added and tracked (verify: `git ls-tree -r HEAD --name-only | grep WP-K8/raw/`).",
+  "b_2": "reports corrected: analytic run described as fail-fast-truncated historical + fresh --no-fail-fast full run; 385->386 passed on the merged master (D6 pseudo-red fixed by ae127a2); delivery stats cite both the code+contract scope (3ac5806: 11 files/+2399) and the branch-tip scope.",
+  "suggestions_addressed": [
+   "B-3 Gate-S draft proven_red anchor -> 3f463bf + anti-cheat wording",
+   "B-4 contract D19.3 tolerance wording (1e-6 floor, test 1e-7)",
+   "B-5 fixed/resolved/not_covered counts",
+   "B-6 build.rs toolchain provenance message",
+   "B-7 +du x +dv side bbox assertion",
+   "B-9 red-log test revision provenance",
+   "B-10 sphere/boolean STEP no-FACETED_BREP assertions",
+   "B-11 'analytic box' wording -> OCCT box primitive",
+   "B-12 D6 pseudo-red fixed in master, skip reading retired"
+  ],
+  "suggestions_not_addressed": [
+   "B-8 native-bridge-unavailable runtime refusal path still has no witness (needs a non-MSVC/missing-SDK environment); recorded under not_covered."
+  ]
  }
 }

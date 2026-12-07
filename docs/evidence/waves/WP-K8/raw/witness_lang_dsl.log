@@ -1,0 +1,17 @@
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), MSVC toolset 14.44.35207, Windows SDK 10.0.26100.0
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-K8\crates\aether-lang)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.21s
+     Running tests\wp_k8_nurbs_dsl.rs (G:/newcad/target/wt/WP-K8\debug\deps\wp_k8_nurbs_dsl-28b1201114b63d74.exe)
+
+running 4 tests
+test dsl_exposes_nurbs_patch ... ok
+test dsl_exposes_nurbs_surface ... ok
+test dsl_nurbs_boolean_composition ... DSL NURBS boolean lens: volume=1308.996936907 reference=1308.996938996
+ok
+test dsl_rejects_invalid_nurbs_net ... DSL invalid knots -> nurbs_patch: knots_u must have poles + degree + 1 = 2 + 1 + 1 = 4 values (expanded, clamped form), got 3
+DSL invalid thickness -> nurbs_patch: argument 'thickness' must be a finite positive dimension (mm), got 0; negative/zero dimensions are rejected instead of building a degenerate solid
+DSL analytic refusal -> nurbs_patch: unsupported by this kernel (contract v3.6 D19 #1)
+ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.39s
+

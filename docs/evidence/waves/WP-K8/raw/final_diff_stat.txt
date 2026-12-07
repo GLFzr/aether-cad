@@ -1,0 +1,147 @@
+# WP-K8 diff-stat evidence (REVIEW B-2③), final state
+# measured_commit: 46fca75 (docs-only master-reference update). The commit that adds this file only
+# replaces this file's content; no code or evidence numbers change in it.
+# branch commits: 1492e87, 0a1107f, 3ac5806 (merge 3f463bf), 9edb1d0 (evidence), 519e289 (B-1/B-2 fix),
+#                 4bf3fd7 (diff-stat), 14748cd (merge master 1550024), 9a9c191 (re-collected evidence),
+#                 1c36c26 (post-merge diff-stat), e5c6514 (merge master 7339d8f, docs-only delta), 46fca75
+# base: 3f463bf (master before WP-K8 was merged). Current master: 7339d8f.
+
+## A. code + contract only: git diff --stat 3f463bf..3ac5806
+ crates/aether-contracts/src/lib.rs                 |  60 +++
+ crates/aether-kernel-occt/build.rs                 | 341 ++++++++++++++
+ crates/aether-kernel-occt/src/lib.rs               |  41 ++
+ crates/aether-kernel-occt/src/nurbs.rs             | 405 ++++++++++++++++
+ crates/aether-kernel-occt/src/nurbs_ffi.cpp        | 511 +++++++++++++++++++++
+ .../tests/nurbs_shell_without_occt.rs              |  51 ++
+ crates/aether-kernel/src/auto_kernel.rs            |  25 +
+ crates/aether-kernel/tests/wp_k8_nurbs.rs          | 476 +++++++++++++++++++
+ crates/aether-lang/src/evaluator.rs                | 203 ++++++++
+ crates/aether-lang/tests/wp_k8_nurbs_dsl.rs        | 187 ++++++++
+ docs/evidence/T15.0b_contract.md                   |  99 ++++
+ 11 files changed, 2399 insertions(+)
+
+## B. WP-K8 evidence commit: git diff --stat 3ac5806..9edb1d0
+ crates/aether-kernel/tests/wp_k8_nurbs.rs          |  11 +-
+ crates/aether-lang/tests/wp_k8_nurbs_dsl.rs        |  30 ++-
+ .../evidence/gate_s/case_change_records/WP-K8.json | 113 ++++++++
+ docs/evidence/waves/WP-K8/REPORT.md                | 286 +++++++++++++++++++++
+ .../waves/WP-K8/gate_s_cases/wp_k8_nurbs.json      | 170 ++++++++++++
+ docs/evidence/waves/WP-K8/gate_s_cases_draft.json  | 198 ++++++++++++++
+ .../waves/WP-K8/models/nurbs_boolean_lens.aether   |  11 +
+ .../waves/WP-K8/models/nurbs_illegal_knots.aether  |   6 +
+ .../waves/WP-K8/models/nurbs_planar_patch.aether   |   5 +
+ .../waves/WP-K8/models/nurbs_sphere_exact.aether   |  10 +
+ docs/evidence/waves/WP-K8/proven_red.json          | 165 ++++++++++++
+ 11 files changed, 995 insertions(+), 10 deletions(-)
+
+## A+B. whole WP-K8 tree delta before the review fix: git diff --stat 3f463bf..9edb1d0
+ crates/aether-contracts/src/lib.rs                 |  60 +++
+ crates/aether-kernel-occt/build.rs                 | 341 ++++++++++++++
+ crates/aether-kernel-occt/src/lib.rs               |  41 ++
+ crates/aether-kernel-occt/src/nurbs.rs             | 405 ++++++++++++++++
+ crates/aether-kernel-occt/src/nurbs_ffi.cpp        | 511 +++++++++++++++++++++
+ .../tests/nurbs_shell_without_occt.rs              |  51 ++
+ crates/aether-kernel/src/auto_kernel.rs            |  25 +
+ crates/aether-kernel/tests/wp_k8_nurbs.rs          | 477 +++++++++++++++++++
+ crates/aether-lang/src/evaluator.rs                | 203 ++++++++
+ crates/aether-lang/tests/wp_k8_nurbs_dsl.rs        | 207 +++++++++
+ docs/evidence/T15.0b_contract.md                   |  99 ++++
+ .../evidence/gate_s/case_change_records/WP-K8.json | 113 +++++
+ docs/evidence/waves/WP-K8/REPORT.md                | 286 ++++++++++++
+ .../waves/WP-K8/gate_s_cases/wp_k8_nurbs.json      | 170 +++++++
+ docs/evidence/waves/WP-K8/gate_s_cases_draft.json  | 198 ++++++++
+ .../waves/WP-K8/models/nurbs_boolean_lens.aether   |  11 +
+ .../waves/WP-K8/models/nurbs_illegal_knots.aether  |   6 +
+ .../waves/WP-K8/models/nurbs_planar_patch.aether   |   5 +
+ .../waves/WP-K8/models/nurbs_sphere_exact.aether   |  10 +
+ docs/evidence/waves/WP-K8/proven_red.json          | 165 +++++++
+ 20 files changed, 3384 insertions(+)
+
+## C. B-1/B-2 fix commit vs its parent master: git diff --stat bbd9c6f..519e289
+ crates/aether-kernel-occt/build.rs                 |  14 +-
+ crates/aether-kernel-occt/src/nurbs_ffi.cpp        |   6 +-
+ crates/aether-kernel/tests/wp_k8_nurbs.rs          |  48 +-
+ docs/evidence/T15.0b_contract.md                   |   5 +-
+ .../evidence/gate_s/case_change_records/WP-K8.json |  10 +-
+ docs/evidence/waves/WP-K8/REPORT.md                |  73 +-
+ .../waves/WP-K8/gate_s_cases/wp_k8_nurbs.json      |  27 +-
+ docs/evidence/waves/WP-K8/gate_s_cases_draft.json  |  32 +-
+ docs/evidence/waves/WP-K8/proven_red.json          |  43 +-
+ docs/evidence/waves/WP-K8/raw/README.md            |  41 +
+ .../waves/WP-K8/raw/analytic_build_kernel_lang.log | 531 +++++++++++++
+ ...tic_build_kernel_lang_excluding_preexisting.log | 529 +++++++++++++
+ .../raw/analytic_shell_no_default_features.log     |  13 +
+ docs/evidence/waves/WP-K8/raw/bridge_selftest.log  |  21 +
+ docs/evidence/waves/WP-K8/raw/clippy_workspace.log | 105 +++
+ .../dxf_preexisting_crlf_diagnosis_lf_fixture.log  |   9 +
+ .../WP-K8/raw/dxf_preexisting_isolated_failure.log |  19 +
+ .../waves/WP-K8/raw/final_suite_merged.log         | 783 ++++++++++++++++++
+ .../WP-K8/raw/final_suite_merged_first_attempt.log | 211 +++++
+ .../waves/WP-K8/raw/final_suite_merged_green.log   | 777 ++++++++++++++++++
+ docs/evidence/waves/WP-K8/raw/fmt_check.log        |   0
+ .../WP-K8/raw/master_preexisting_dxf_failure.log   |  22 +
+ .../WP-K8/raw/pre_merge_2026-12-06_final_suite.log | 876 +++++++++++++++++++++
+ .../waves/WP-K8/raw/proven_red_dsl_baseline.log    |  27 +
+ .../waves/WP-K8/raw/proven_red_kernel_baseline.log | 218 +++++
+ .../waves/WP-K8/raw/proven_red_shell_baseline.log  |  44 ++
+ .../waves/WP-K8/raw/witness_kernel_nurbs.log       |  30 +
+ docs/evidence/waves/WP-K8/raw/witness_lang_dsl.log |  17 +
+ 28 files changed, 4454 insertions(+), 77 deletions(-)
+
+## D. final branch tip vs merged master: git diff --stat 7339d8f..46fca75
+ crates/aether-kernel-occt/build.rs                 |  14 +-
+ crates/aether-kernel-occt/src/nurbs_ffi.cpp        |   6 +-
+ crates/aether-kernel/tests/wp_k8_nurbs.rs          |  48 +-
+ docs/evidence/T15.0b_contract.md                   |   5 +-
+ .../evidence/gate_s/case_change_records/WP-K8.json |  10 +-
+ docs/evidence/waves/WP-K8/REPORT.md                |  76 +-
+ .../waves/WP-K8/gate_s_cases/wp_k8_nurbs.json      |  27 +-
+ docs/evidence/waves/WP-K8/gate_s_cases_draft.json  |  32 +-
+ docs/evidence/waves/WP-K8/proven_red.json          |  43 +-
+ docs/evidence/waves/WP-K8/raw/README.md            |  41 +
+ .../waves/WP-K8/raw/analytic_build_kernel_lang.log | 559 +++++++++++++
+ ...tic_build_kernel_lang_excluding_preexisting.log | 529 +++++++++++++
+ .../raw/analytic_shell_no_default_features.log     |  12 +
+ docs/evidence/waves/WP-K8/raw/bridge_selftest.log  |  21 +
+ docs/evidence/waves/WP-K8/raw/clippy_workspace.log |  14 +
+ .../dxf_preexisting_crlf_diagnosis_lf_fixture.log  |   9 +
+ .../WP-K8/raw/dxf_preexisting_isolated_failure.log |  19 +
+ docs/evidence/waves/WP-K8/raw/final_diff_stat.txt  | 145 ++++
+ .../waves/WP-K8/raw/final_suite_merged.log         | 806 +++++++++++++++++++
+ .../WP-K8/raw/final_suite_merged_first_attempt.log | 211 +++++
+ .../waves/WP-K8/raw/final_suite_merged_green.log   | 777 ++++++++++++++++++
+ docs/evidence/waves/WP-K8/raw/fmt_check.log        |   0
+ .../WP-K8/raw/master_preexisting_dxf_failure.log   |  22 +
+ .../WP-K8/raw/pre_merge_2026-12-06_final_suite.log | 876 +++++++++++++++++++++
+ .../waves/WP-K8/raw/proven_red_dsl_baseline.log    |  27 +
+ .../waves/WP-K8/raw/proven_red_kernel_baseline.log | 218 +++++
+ .../waves/WP-K8/raw/proven_red_shell_baseline.log  |  44 ++
+ .../waves/WP-K8/raw/witness_kernel_nurbs.log       |  32 +
+ docs/evidence/waves/WP-K8/raw/witness_lang_dsl.log |  17 +
+ 29 files changed, 4563 insertions(+), 77 deletions(-)
+
+## D numeric: git diff --numstat 7339d8f..46fca75 | awk sum
+files=29 added=4563 deleted=77
+
+## raw evidence committed at 46fca75: git ls-tree -r 46fca75 -- docs/evidence/waves/WP-K8/raw/ | wc -l
+20
+docs/evidence/waves/WP-K8/raw/README.md
+docs/evidence/waves/WP-K8/raw/analytic_build_kernel_lang.log
+docs/evidence/waves/WP-K8/raw/analytic_build_kernel_lang_excluding_preexisting.log
+docs/evidence/waves/WP-K8/raw/analytic_shell_no_default_features.log
+docs/evidence/waves/WP-K8/raw/bridge_selftest.log
+docs/evidence/waves/WP-K8/raw/clippy_workspace.log
+docs/evidence/waves/WP-K8/raw/dxf_preexisting_crlf_diagnosis_lf_fixture.log
+docs/evidence/waves/WP-K8/raw/dxf_preexisting_isolated_failure.log
+docs/evidence/waves/WP-K8/raw/final_diff_stat.txt
+docs/evidence/waves/WP-K8/raw/final_suite_merged.log
+docs/evidence/waves/WP-K8/raw/final_suite_merged_first_attempt.log
+docs/evidence/waves/WP-K8/raw/final_suite_merged_green.log
+docs/evidence/waves/WP-K8/raw/fmt_check.log
+docs/evidence/waves/WP-K8/raw/master_preexisting_dxf_failure.log
+docs/evidence/waves/WP-K8/raw/pre_merge_2026-12-06_final_suite.log
+docs/evidence/waves/WP-K8/raw/proven_red_dsl_baseline.log
+docs/evidence/waves/WP-K8/raw/proven_red_kernel_baseline.log
+docs/evidence/waves/WP-K8/raw/proven_red_shell_baseline.log
+docs/evidence/waves/WP-K8/raw/witness_kernel_nurbs.log
+docs/evidence/waves/WP-K8/raw/witness_lang_dsl.log

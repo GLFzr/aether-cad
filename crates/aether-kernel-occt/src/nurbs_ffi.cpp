@@ -207,9 +207,11 @@ TopoDS_Shape open_sheet_solid(const Handle(Geom_BSplineSurface)& surface, double
     }
     // `MakeThickSolidBySimple` is the documented "thicken a non-closed shell or face" entry point
     // (`MakeThickSolidByJoin` hollows an existing *solid* and returns the input unchanged for a
-    // bare face). The offset sign flips the side; `-thickness` puts the wall on the +normal side.
+    // bare face). A **positive** offset puts the wall on the `+du x +dv` (surface normal) side,
+    // which is what contract v3.6 D19 #1 promises; OCCT returns that body inside-out on this
+    // version (negative volume), and the wall normalisation below flips it back to positive.
     BRepOffsetAPI_MakeThickSolid thickener;
-    thickener.MakeThickSolidBySimple(face_maker.Face(), -thickness);
+    thickener.MakeThickSolidBySimple(face_maker.Face(), thickness);
     if (!thickener.IsDone()) {
         why = "thickening the NURBS patch failed (OCCT could not build a wall solid)";
         return TopoDS_Shape();
