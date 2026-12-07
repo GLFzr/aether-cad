@@ -521,8 +521,9 @@ fn involute_gear_rejects_invalid_parameters() {
 
     // A valid shifted gear with backlash builds, and its geometry-level volume is measured and
     // printed. Its *product-reported* volume is NOT gated: OCCT's non-adaptive mass-property
-    // quadrature under-resolves the many-span trimmed flanks, so the measured value is ~1.8e-6
-    // away from the independent definition (the standard gear is at 8.7e-7). This is the
+    // quadrature under-resolves the many-span trimmed flanks, so the measured value is 8.910e-7
+    // away from the independent definition at this configuration (another sampling/split
+    // configuration measured 1.8e-6). This is the
     // `not_covered` item documented in the WP-I8 report; the assertion below is only a sanity
     // bound, not the S3 criterion.
     let valid = InvoluteGearSpec {
@@ -706,12 +707,13 @@ fn metric_thread_is_real_helix_not_a_plain_cylinder() {
          documented 2e-2 end-phase bound"
     );
 
-    // The z extent is measured and printed, not asserted: the groove cutter extends half a
-    // profile width past both end planes and the OCCT boolean leaves a fringe there (measured
-    // -0.45 .. 5.44 mm against the requested 0 .. 5). That end-fringe is part of the documented
-    // `not_covered` thread volume口径, not something this witness hides.
+    // Printed for the record, NOT asserted, and explicitly labelled: the product snapshot's bbox
+    // is OCCT's conservative `Bnd_Box` (pole/conservative bounds for trimmed B-spline faces), not
+    // the body's real z range. The real geometry spans z in [0, 5] — the review measured 2464 mesh
+    // vertices with z in [0.000000, 5.000000] and zero out-of-range via the product HTTP channel.
+    // The thread volume deviation (8.463e-3) is a genuine end-phase/groove口径 gap, not an overshoot.
     println!(
-        "thread z extent: [{:.6}, {:.6}] (requested [0, 5])",
+        "thread bbox z (OCCT Bnd_Box, conservative): [{:.6}, {:.6}] (real geometry z in [0, 5])",
         metrics.bbox_min_mm[2], metrics.bbox_max_mm[2]
     );
 

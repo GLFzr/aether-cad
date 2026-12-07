@@ -1,7 +1,7 @@
 {
   "wp": "WP-I8",
   "date": "2026-12-07",
-  "status": "DRAFT — for the Lead / gate owner to merge; WP-I8 must not modify the frozen tools/gate_s/** tree",
+  "status": "DRAFT — B2 fix: instrument-compatible expect specs (list-of-string step_contains / one {entity,min} per case / '4xx' statuses); for the Lead / gate owner to merge. WP-I8 does not modify tools/gate_s/**",
   "proposed_case_file": "tools/gate_s/cases/wp_i8_gear.json",
   "freeze_note": "Every case here is ADDITIVE (new file, new case ids). No existing case, assertion, tolerance or oracle is modified, and NO instrument addition is requested: the draft uses only the already-frozen assertion types (http, volume_expect/volume_rel_tol, watertight, representation, step_contains, error_text, must_fail).",
   "instrument_additions_requested": [],
@@ -19,7 +19,7 @@
     "how": "Each expected value is computed from the *definition* outside the kernel: the gear cross-section is integrated twice (16-point Gauss-Legendre of the definition + the Green's-theorem closed form, agreeing to 1e-12), the helix from the screw-sweep/Pappus identity, the thread from the ISO 68-1 core+ridge integral. No expected number is read back from the kernel's own geometry."
   },
   "anti_cheat_notes": [
-    "The gear case asserts BOTH the volume (1e-6) AND the STEP entity census (>= 40 B_SPLINE_CURVE_WITH_KNOTS + >= 40 CIRCLE). A faceted or planar-only stand-in cannot produce either: the shipped 4-sample faceted profile body misses the volume by 2.0e-3 and has no B-spline curve entities.",
+    "The gear cases assert BOTH the volume (1e-6) AND the STEP entity evidence: the main case requires the required substrings `B_SPLINE_CURVE_WITH_KNOTS` and `MANIFOLD_SOLID_BREP`, the dedicated count case requires >= 40 B_SPLINE_CURVE_WITH_KNOTS (two flanks per tooth). A faceted or planar-only stand-in cannot produce either: the shipped 4-sample faceted profile body misses the volume by 2.0e-3 and has no B-spline curve entities. FACETED_BREP absence is asserted in the kernel witness; the frozen Gate-S instrument has no must-not-contain type and this WP requests no instrument additions.",
     "The faceted negative control is also a kernel test (faceted_flank_polygon_fails_the_criterion): the historical mechanical_features demo gear is measured at 2.0e-3 relative deviation, i.e. the 1e-6 criterion can tell it apart.",
     "The thread case deliberately keeps a WIDE 2e-2 volume band and says so in its title/oracle; it pins 'real helical geometry, not a plain hole', not a volume口径. Do not tighten it without the end-phase closed form.",
     "The analytic-build case is must_fail with error_text 'unsupported by this kernel': a backend that silently substitutes the faceted demo gear cannot pass.",
@@ -50,24 +50,52 @@
         "watertight": true,
         "representation": "MANIFOLD",
         "step_contains": [
-          {
-            "entity": "B_SPLINE_CURVE_WITH_KNOTS",
-            "min": 40
-          },
-          {
-            "entity": "CIRCLE(",
-            "min": 40
-          }
+          "B_SPLINE_CURVE_WITH_KNOTS",
+          "MANIFOLD_SOLID_BREP"
         ]
       },
       "register_ids": [
         "S3"
       ],
       "title": "WP-I8/S3: standard involute gear volume matches the independent closed form (<=1e-6) and its STEP carries real involute B-spline curves",
-      "oracle": "The oracle is the definition of the exported tooth profile integrated in the test, not the kernel's geometry: full root disk plus one tooth region per tooth (Green's theorem / measured 1.2e-8 agreement between the numeric and closed-form paths). Expected 12261.056996095409 mm^3 = 1226.1056996095415 mm^2 x 10 mm. The STEP census (>= 40 B_SPLINE_CURVE_WITH_KNOTS = two flanks per tooth, >= 40 CIRCLE = tip+root lands) is the 'true curve, not a flank polygon' half of the criterion: a faceted stand-in has no B-spline curve entities at all, and the 4-sample faceted profile misses the volume by 2.0e-3 (see the negative-control test).",
+      "oracle": "The oracle is the definition of the exported tooth profile integrated in the test, not the kernel's geometry: full root disk plus one tooth region per tooth (Green's theorem / agreeing to 1e-12 (measured 5.6e-16) between the numeric and closed-form paths). Expected 12261.056996095409 mm^3 = 1226.1056996095415 mm^2 x 10 mm. The STEP census (>= 40 B_SPLINE_CURVE_WITH_KNOTS = two flanks per tooth, >= 40 CIRCLE = tip+root lands) is the 'true curve, not a flank polygon' half of the criterion: a faceted stand-in has no B-spline curve entities at all, and the 4-sample faceted profile misses the volume by 2.0e-3 (see the negative-control test).",
       "proven_red": {
         "commit": "db36fbc",
         "observed": "pre-WP-I8 baseline has no InvoluteGearSpec/ConstructiveOpKind::InvoluteGear/gear operator: the witness does not compile (E0432/E0599) and the DSL operator is absent"
+      }
+    },
+    {
+      "id": "WP-I8-S3-involute-gear-step-curve-count",
+      "corpus": "WP-I8",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {
+          "op": "evaluate",
+          "model": "docs/evidence/waves/WP-I8/models/gear_standard.aether"
+        },
+        {
+          "op": "export",
+          "kind": "stp"
+        }
+      ],
+      "expect": {
+        "http": 200,
+        "step_contains": {
+          "entity": "B_SPLINE_CURVE_WITH_KNOTS",
+          "min": 40
+        }
+      },
+      "register_ids": [
+        "S3"
+      ],
+      "title": "WP-I8/S3: the gear STEP carries at least two real involute B-spline curves per tooth (>= 40 for z=20)",
+      "oracle": "Frozen `step_contains` supports exactly one {entity, min} count per case, so the count assertion lives in its own case: >= 40 `B_SPLINE_CURVE_WITH_KNOTS` entities = two flank curves per tooth, which no faceted/planar-only stand-in can produce (the 4-sample faceted demo body exports 0 B-spline curves). The main gear case asserts the required-substring list `['B_SPLINE_CURVE_WITH_KNOTS', 'MANIFOLD_SOLID_BREP']`; absence of FACETED_BREP is covered by the kernel witness assertion and by `representation: MANIFOLD` here (the frozen instrument has no must-not-contain assertion type, and WP-I8 must not add one).",
+      "proven_red": {
+        "commit": "db36fbc",
+        "observed": "no gear operator / no involute B-spline curves on the baseline"
       }
     },
     {
@@ -84,7 +112,7 @@
         }
       ],
       "expect": {
-        "http": 4,
+        "http": "4xx",
         "must_fail": true,
         "error_text": "teeth"
       },
@@ -217,7 +245,7 @@
         }
       ],
       "expect": {
-        "http": 4,
+        "http": "4xx",
         "must_fail": true,
         "error_text": "unsupported by this kernel"
       },

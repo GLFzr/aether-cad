@@ -4,7 +4,7 @@
   "branch": "task/WP-I8",
   "base_commit": "db36fbc",
   "base_commit_short": "db36fbc",
-  "base_commit_note": "master at the last merge before WP-I8 (K8 NURBS evidence merged). The WP commits are on top of it; the criterion test was reverted to this tree for the honest red.",
+  "base_commit_note": "Branch merge base (its content is the WP-K8-merged master at the time; it is a merge commit on the task/WP-I8 branch: parents f8d5e35 + 167f7b1), used as the honest red baseline.",
   "fix_commits": [
     "ee73497 (WIP: contract v3.9 additive, OCCT gear_ffi.cpp bridge, gear.rs, AutoKernel routing, DSL operators, witness tests)",
     "1694ec0 (green: criterion rel 8.8e-7/8.4e-7, helix 2.7e-7, thread real geometry; witness suite 5/5)",
@@ -63,7 +63,7 @@
       ],
       "green_command": "cargo test -j 1 -p aether-kernel --features occt --test wp_i8_gear",
       "green_exit_code": 0,
-      "green_output_summary": "5/5 passed in 89.91 s. Standard gear m=2 z=20 b=10: volume 12261.046199087868 vs independent closed form 12261.056996095409, relative 8.806e-7 <= 1e-6; bore gear m=2 z=24 b=8: relative 8.369e-7; the product route (AutoKernel) equals the direct OCCT call at 1e-9; STEP carries 1259 B_SPLINE_CURVE_WITH_KNOTS + 160 CIRCLE + 1701 LINE entities and no FACETED_BREP (3,969,541 bytes).",
+      "green_output_summary": "5/5 passed in 89.19 s. Standard gear m=2 z=20 b=10: volume 12261.046199087868 vs independent closed form 12261.056996095409, relative 8.806e-7 <= 1e-6; bore gear m=2 z=24 b=8: relative 8.369e-7; the product route (AutoKernel) equals the direct OCCT call at 1e-9; STEP carries 1259 B_SPLINE_CURVE_WITH_KNOTS + 160 CIRCLE + 1701 LINE entities and no FACETED_BREP (3,969,541 bytes).",
       "green_evidence": [
         "docs/evidence/waves/WP-I8/raw/occt_witness_suite.log"
       ]
@@ -99,7 +99,7 @@
         "S3"
       ],
       "test": "crates/aether-kernel/tests/wp_i8_gear.rs::metric_thread_is_real_helix_not_a_plain_cylinder",
-      "green_output_summary": "M8x1.25 L=5: volume 208.548362716 vs naive ISO 206.798286212 (relative 8.463e-3, wide 2e-2 sanity band only), removes 17.021% of the plain cylinder, STEP carries swept B-spline flank surfaces, watertight; the z extent measured [-0.452751, 5.439730] against requested [0,5] and is printed as the documented end-fringe not_covered.",
+      "green_output_summary": "M8x1.25 L=5: volume 208.548362716 vs naive ISO 206.798286212 (relative 8.463e-3, wide 2e-2 sanity band only), removes 17.021% of the plain cylinder, STEP carries swept B-spline flank surfaces, watertight. The product snapshot bbox is OCCT's conservative Bnd_Box [-0.452751, 5.439730]; the real geometry spans z in [0, 5] (review rev-i8 measured 2464 mesh vertices with z in [0.000000, 5.000000], zero out-of-range). The 8.463e-3 volume gap is an end-phase/groove口径 difference against the naive ISO closed form — recorded as not_covered, not hidden.",
       "green_evidence": [
         "docs/evidence/waves/WP-I8/raw/occt_witness_suite.log"
       ]
@@ -163,7 +163,7 @@
       "exit_code": 0,
       "passed": 4,
       "failed": 0,
-      "elapsed_s": 693.29,
+      "elapsed_s": 683.48,
       "note": "The DSL evaluator builds the full per-step snapshot (tessellation + face/edge metadata) for every step; the true gear body has ~250 faces after the measurement-motivated split, so this suite is deliberately slow. It is run once as evidence, not in the fast Gate-S loop.",
       "evidence": "docs/evidence/waves/WP-I8/raw/dsl_witness.log"
     },

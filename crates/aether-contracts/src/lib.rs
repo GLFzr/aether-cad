@@ -410,23 +410,23 @@ pub enum ConstructiveOpKind {
     /// labels the synthetic aggregate snapshot the evaluator appends to the product response.
     MultiBodyAggregate,
     /// An **involute spur gear** body — true involute flank curves, not a faceted flank polygon
-    /// (Contract v3.7, D20 #1). The concrete parameter set is carried by the feature name; the
+    /// (Contract v3.9, D22 #1). The concrete parameter set is carried by the feature name; the
     /// volume is an integrated property of the true B-Rep, so the criterion
     /// `involute_gear_volume_matches_closed_form` can compare it against the closed form of the
     /// same definition.
     InvoluteGear,
-    /// A **helical sweep** body — the screw sweep of a closed planar profile (Contract v3.7,
-    /// D20 #2). This is a true three-dimensional helical body (its lateral faces are swept
+    /// A **helical sweep** body — the screw sweep of a closed planar profile (Contract v3.9,
+    /// D22 #2). This is a true three-dimensional helical body (its lateral faces are swept
     /// B-spline surfaces); it is not a stack of straight prisms and not a faceted helix.
     HelicalSweep,
     /// A **metric triangular thread** body — a core cylinder plus a helically swept trapezoidal
-    /// ridge (Contract v3.7, D20 #3). The ridge is a real helical solid; a plain cylinder (a
+    /// ridge (Contract v3.9, D22 #3). The ridge is a real helical solid; a plain cylinder (a
     /// "光孔" or unthreaded shank) is *not* an acceptable representation of this op kind.
     MetricThread,
 }
 
 // ============================================================================
-// Contract v3.7 (D20, additive): involute gears, helical sweeps, metric threads
+// Contract v3.9 (D22, additive): involute gears, helical sweeps, metric threads
 // (WP-I8). Every struct below is an input *specification*; a backend validates it and
 // either builds the true B-Rep or returns an explicit `Err`. None of them may be
 // silently replaced by a faceted stand-in (D17 honesty rule).
@@ -879,7 +879,7 @@ pub trait GeometryKernelTrait: Send + Sync {
     }
 
     // ========================================================================
-    // Contract v3.7 (D20, additive): involute gears, helical sweeps and metric
+    // Contract v3.9 (D22, additive): involute gears, helical sweeps and metric
     // threads (WP-I8).
     //
     // All three build **true curved B-Rep** bodies:

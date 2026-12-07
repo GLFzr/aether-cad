@@ -1,4 +1,9 @@
+TREE=2367779 (uncommitted_files=14)
+CMD=cargo clippy -j 1 -p aether-kernel-occt --all-targets -- -D warnings
+DATE=2026-12-07T23:05:36+08:00
+--- output ---
    Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-I8\crates\aether-kernel-occt)
 warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), MSVC toolset 14.44.35207, Windows SDK 10.0.26100.0
     Checking aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-I8\crates\aether-contracts)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.80s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.67s
+EXIT=0

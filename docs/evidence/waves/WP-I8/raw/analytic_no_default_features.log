@@ -1,4 +1,11 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
+TREE=2367779 (uncommitted_files=14)
+CMD=cargo test -j 1 -p aether-kernel --no-default-features --test wp_i8_gear_analytic -- --nocapture --test-threads=1
+DATE=2026-12-07T23:04:57+08:00
+--- output ---
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-I8\crates\aether-contracts)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-I8\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I8\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 38.89s
      Running tests\wp_i8_gear_analytic.rs (G:/newcad/target/WP-I8\debug\deps\wp_i8_gear_analytic-d97d3f01c85ec761.exe)
 
 running 2 tests
@@ -8,3 +15,4 @@ ok
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
+EXIT=0

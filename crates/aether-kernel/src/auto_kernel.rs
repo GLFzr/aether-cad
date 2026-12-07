@@ -1022,7 +1022,7 @@ impl GeometryKernelTrait for AutoKernel {
         Ok(self.alloc(BackendRef::Occt(handle), 0.0))
     }
 
-    // ---- Contract v3.7 (D20): involute gears / helical sweeps / metric threads (WP-I8) ----
+    // ---- Contract v3.9 (D22): involute gears / helical sweeps / metric threads (WP-I8) ----
     //
     // True involute/helical geometry has no analytic representation in this crate (the analytic
     // kernel's `mechanical_features` gear is a faceted demo, not a true flank curve), so the
