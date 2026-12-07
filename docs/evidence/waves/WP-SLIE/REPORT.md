@@ -73,6 +73,7 @@ python tools/gate_s/run.py --fast --builds default \
 | 默认构建 lang/mcp 绿 | `cargo test -j 1 -p aether-lang` / `-p aether-mcp` | 均 exit 0（`raw/test_lang.log`、`raw/test_mcp.log`） | 通过 |
 | **默认构建全 workspace 绿**（含 aether-kernel-occt 63 条 occt 测试） | `cargo test -j 1 --workspace`（默认 features） | **130 test binaries，802 passed / 0 failed**，exit 0（`raw/test_ws_default.log`） | 通过 |
 | analytic 构建测试全绿 | `cargo test -j 1 -p aether-app/-p aether-lang/-p aether-mcp --no-default-features` | app 25 binaries **101 passed / 0 failed**；lang/mcp 均 exit 0（`raw/test_app_analytic.log`、`raw/test_lang_analytic.log`、`raw/test_mcp_analytic.log`）；新测试 analytic 侧 8/8 绿（`raw/test_slie_analytic.log`） | 通过 |
+| **analytic 构建全 workspace 绿**（D-040 的 178 条 analytic 测试名口径） | `cargo test -j 1 --workspace --no-default-features` | **130 test binaries，639 passed / 0 failed**，exit 0（`raw/test_ws_analytic.log`） | 通过 |
 | 新增测试本身 | `cargo test -j 1 -p aether-app --test wp_slie_lie_fixes`（两构建） | default 8/8、analytic 8/8 | 通过 |
 | 既有测试不放宽/不删/不 ignore | `git diff master -- crates/**/tests` | 仅新增 `crates/aether-app/tests/wp_slie_lie_fixes.rs`；无既有测试改动；新增 `#[ignore]`=0 | 通过 |
 | fmt / clippy | `cargo fmt --all -- --check`；`cargo clippy -j 1 -p aether-lang -p aether-mcp -p aether-app -p aether-contracts --all-targets -- -D warnings` | 均 exit 0（`raw/clippy.log`；fmt 在应用前有一次 diff，应用后 `--check` 绿） | 通过 |
@@ -133,7 +134,7 @@ python tools/gate_s/run.py --fast --builds default \
 - `s16_default_fillet_evaluate.json` / `s16_analytic_fillet_evaluate.json` — 两构建同一 source 的评估回包
 - `test_wp_slie_product_channel.log` — 新测试 default 8/8
 - `test_app.log` / `test_lang.log` / `test_mcp.log` / `test_ws_default.log` — default 构建测试（app 129 passed/0 failed；全 workspace 802 passed/0 failed）
-- `test_slie_analytic.log` / `test_app_analytic.log` / `test_lang_analytic.log` / `test_mcp_analytic.log` — analytic 构建测试
+- `test_slie_analytic.log` / `test_app_analytic.log` / `test_lang_analytic.log` / `test_mcp_analytic.log` / `test_ws_analytic.log` — analytic 构建测试（全 workspace 639 passed/0 failed）
 - `build_default.log` / `build_analytic.log` / `clippy.log` / `fmt_check_pre_fmt.log`
 
 ## 7. 环境（照抄）
