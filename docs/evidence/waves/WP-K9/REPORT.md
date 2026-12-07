@@ -14,11 +14,11 @@
 
 V3 §4.3 WP-K9 行：目标「每实体/边容差、传播、缝合/修复」，判据 `tolerance_propagates_through_boolean`，scope「内核」。
 
-开工前的真实状态（不是"没有"，是"有两条写死的常量"）：
+开工前的真实状态（不是"没有容差"，而是"没有**挂在实体/边上、会随操作传播**的容差"）：
 
 | 现状 | 证据 |
 |---|---|
-| 全仓只有两处几何容差，都是模块内常量：`brep.rs` 的 `BSP_EPS = 1e-4`、`VERTEX_WELD_TOL_MM = 1e-4` | `crates/aether-kernel/src/brep.rs:287,572` |
+| 全仓**没有实体级/边级容差，也没有任何传播**；只有两类"口径容差"：①**面片/弦差**口径（A07 的 `FacetTolerance`/`FacetToleranceReport`、`EXACT_TESSELLATION_CHORD_TOL_MM = 0.05`、`profile2d` 的弦差参数）——它们描述三角化误差，不描述实体位置精度；②解析几何管线的两条数值常量 `brep.rs` 的 `BSP_EPS = 1e-4`、`VERTEX_WELD_TOL_MM = 1e-4` | `crates/aether-kernel/src/brep.rs:287,572`；`crates/aether-kernel/src/exact_tessellator.rs`（A07） |
 | `TopoVertex::tolerance` / `TopoEdge::tolerance` 存在，但**每个构造点都写死 `1e-7`**、没有读取路径、没有面级/体级容差 | `crates/aether-kernel/src/exact_brep.rs`（16 处 `tolerance: 1e-7`） |
 | 布尔/变换/缩放/缝合都不改变容差，也不产生任何容差记录 | 全仓 `grep tolerance` 无传播逻辑 |
 | 快照 `ConstructiveStepSnapshot` 没有容差字段 | `crates/aether-contracts/src/lib.rs`（D17 五字段之后为空） |
@@ -88,7 +88,7 @@ operand_volume_delta_mm3 / warning`；其余情形照走精确布尔，并把传
 | `crates/aether-kernel-occt/src/mesh.rs` | +32/−2 | OCCT 快照填 `tolerances` |
 | `crates/aether-contracts/src/contract_v3_7.rs` | 新增 254 行 | D20 契约类型 + `validate()` |
 | `crates/aether-contracts/src/lib.rs` | +51 | 模块与再导出、`GeometryKernelTrait` 两个带默认 `Err` 的成员、快照 `tolerances` 字段 |
-| `crates/aether-assembly/src/{dfm,fea_lite}.rs`、`crates/aether-mcp/src/server.rs`、`crates/aether-render/src/{headless_vlm,visual_diff}.rs` | 各 +1 行 | **纯机械**：快照结构体字面量补 `tolerances: None`（合成快照，不描述真实几何结果） |
+| `crates/aether-assembly/src/{dfm,fea_lite}.rs`、`crates/aether-mcp/src/server.rs`、`crates/aether-render/src/{headless_vlm,visual_diff}.rs` | **6 处字面量、各 +1~2 行**（`aether-mcp/src/server.rs` 两处） | **纯机械**：快照结构体字面量补 `tolerances: None`（合成快照，不描述真实几何结果） |
 | `crates/aether-kernel/tests/wp_k9_tolerance.rs` | 新增 452 行（7 测试） | 内核判据 |
 | `crates/aether-contracts/tests/contract_v3_7.rs` | 新增 277 行（6 测试） | 契约面钉住 |
 | `crates/aether-app/tests/wp_k9_tolerance_product.rs` | 新增 226 行（6 测试） | `/api/evaluate` 产品面 |
@@ -110,11 +110,11 @@ operand_volume_delta_mm3 / warning`；其余情形照走精确布尔，并把传
 | 断言 | 实测 |
 |---|---|
 | 操作数容差 | base `1e-9` mm（`analytic_exact`），tool `5e-5` mm（`declared`） |
-| 结果容差 | `5.00000010e-5` mm = `max(1e-9, 5e-5) + 1e-9`（abs 误差 `< 1e-18` 通过） |
+| 结果容差 | `5.0001e-5` mm（`5.000100000000e-5`）= `max(1e-9, 5e-5) + 1e-9`（abs 误差 `< 1e-18` 通过） |
 | 不是 min | 结果 `> 4.9e-5`（取 min 会得到 1e-9，测试即红——见 §3.4 变异 A） |
 | 不是相加 | 结果 `< 5.1e-5`（`5e-5+5e-5=1e-4` 会红） |
-| 写入 B-Rep | `stored_entities_updated > 0`，结果 `exact_brep` 的**每个**顶点容差都等于 `5.00000010e-5` |
-| 链式累加 | 第二次布尔：`5.00000020e-5`（每操作 +1e-9，不重置） |
+| 写入 B-Rep | `stored_entities_updated > 0`，结果 `exact_brep` 的**每个**顶点容差都等于 `5.0001e-5`（`5.000100000000e-5`） |
+| 链式累加 | 第二次布尔：`5.0002e-5`（`5.000200000000e-5`；每操作 +1e-9，不重置） |
 | 判据测试单独跑 | `cargo test -j 1 -p aether-kernel --test wp_k9_tolerance tolerance_propagates_through_boolean` → `1 passed`（`raw/criterion_tolerance_propagates_through_boolean.log`） |
 
 ### 3.2 容差参与判定（"容差收紧后布尔行为改变"）
@@ -217,7 +217,9 @@ error[E0599]: no method named `tolerance_model` found for struct `HybridGeometry
 
 * **R24 的"容差不可观测"半边**：由快照字段 + trait 报告消解（不再是内部字段）。
 * **R24 的"缝合结果不可核"半边**：解析后端消解（四项计数 + 残差）；OCCT 后端**部分消解**——`cadrum::Solid::sew`
-  能给出"是否单闭合壳"的真答案，但逐缝计数不可得，报告 `accounting = "unavailable: …"` 而非填 0（不谎报）。
+  能给出"是否单闭合壳"的真答案，但逐缝计数不可得：四个计数因结构体必填而**确实是 0**，诚实性由
+  `accounting = "unavailable: <原因>"` 字符串承担（**它声明这些 0 是"不可测"，不是"没有缝"**）。
+  这一点容易读错，故在 `SewReportContract` 的字段文档里也写死了同一句。
 
 ### not_covered（明确不做 / 做不到，逐条列）
 
@@ -234,17 +236,36 @@ error[E0599]: no method named `tolerance_model` found for struct `HybridGeometry
    （`boolean_with_tolerance` / `sew_solid`），默认路径逐字节不变。
 6. **缝合后的精确 B-Rep 重合并**：焊接会移动顶点，结果 `exact_brep = None` 并在报告写明
    `result_representation = "triangle_mesh_weld (exact B-Rep not re-coalesced after welding)"`。重合并属后续工作。
-7. **`/api/evaluate` 之外的缝合产品入口**：本包 scope 是「内核」，没有新增 HTTP/MCP 工具；缝合能力经 trait/固有方法
-   可达（`AutoKernel` 已路由），但产品级 HTTP 入口不存在，因此 Gate-S 语料只覆盖容差报告那一半（草案见
-   `gate_s_cases_draft.json` 的 `notes`）。
+7. **缝合/容差-决策布尔都没有产品入口（DSL/HTTP/MCP）**：本包 scope 是「内核」，没有新增任何 HTTP/MCP 工具。
+   * `sew_solid` / `tolerance_report` 经 trait 与固有方法可达（`AutoKernel` 已按句柄归属路由），但**产品级 HTTP 入口不存在**；
+   * `boolean_with_tolerance`（按容差决策的布尔，`duplicate_operand` 通道）**全仓只有测试调用**，DSL/HTTP 里没有语法能触发它。
+   因此产品面能观测到的只有**报告**（`/api/evaluate` 快照的 `tolerances`），看不到"容差决策布尔"本身。Gate-S 语料也只覆盖报告那一半
+   （草案见 `gate_s_cases_draft.json` 的 `notes`）。把它们接进 DSL/HTTP 属后续 WP，不是本包已交付能力。
 8. **Gate-S 语料未合入**：`tools/gate_s/**` 属冻结树（WP-K9 未改一行），草案 + `case_change_record`
-   交 Lead/gate-fix 审批；所需新断言 `snapshot_tolerances` 与 `evaluate` 的 `json` 记录尚未在冻结驱动里实现
-   （与 WP-D5/WP-D6 草案同一依赖）。
+   交 Lead/gate-fix 审批。所需的驱动改动**只有一条新断言** `snapshot_tolerances`（`model.py` 的
+   `ALL_ASSERTION_TYPES` 未收录即 `load_cases` 拒绝）；`evaluate` 步骤的 `json` 记录**早已由冻结驱动实现**
+   （`tools/gate_s/driver.py:302`，WP-D5 的 case_change_record 也注明 "evaluate already records both, http does not"），
+   本包不需要、也没有申请任何 driver 记录字段。
+
+### 4.9 独立审查第一轮（REVIEW.md, `b6cb0ee`）必修项处置
+
+审查结论「通过（有条件）」；三项必修**全部为证据/草案层，未动产品代码**：
+
+| 必修 | 内容 | 处置 |
+|---|---|---|
+| **B1** | REPORT/proven_red 6 处传播数字写成 `5.00000010e-5`/`5.00000020e-5`（= `5e-5+1e-12`） | 已按 `raw/mutation_min_rule.log:23` 的实测打印订正为 `5.0001e-5`（`5.000100000000e-5`）/ `5.0002e-5`；判据断言本身一直是 `5e-5 + ANALYTIC_EXACT_TOL_MM`，无需改测试 |
+| **B2** | Gate-S 草案 case 3/4/5 与 `case_change_record` 步号与冻结驱动语义不符 | 已按实测重写三条 case（case 3 改用 shipped fillet fixture 的 OCCT-owned 步；case 4 改为「occt 构建下普通 box 仍 analytic_exact」并删掉误用的 `no_stale_state`；case 5 改成 `export` 步 + 标量 `export_bytes_gt` + `iso_b0_box` 真体积 750000），`case_change_record` 的 `snapshots/1` → `step_index 2`；详见 `gate_s_cases_draft.json` |
+| **B3** | "`evaluate` 的 `json` 记录未实现"是假陈述 | 已改为"只需新增断言 `snapshot_tolerances`；`json` 已由 `driver.py:302` 记录"（§4 #8、草案、record 三处） |
+
+建议项处置：**S1** 两条变异在最终树上重跑（日志头写 `TREE=`）；**S2** 补 OCCT `tolerance_report`/`sew_solid` 与
+`AutoKernel` 路由的运行时测试；**S3** 已加入 not_covered #7；**S4** 契约附录"四字段/五键"统一为**九键**（含测试名
+`tolerance_report_carries_the_frozen_nine_key_shape`）；**S5/S6/S7** 已按上表措辞订正；**S8** clippy 日志改为带
+"命令 + TREE + 完整输出（含逐 crate `Checking`）"的完整日志。
 
 ## 5. 结论
 
 V3 §4.3 的判据 `tolerance_propagates_through_boolean` **通过**，且是"数字对得上"的通过：操作数 `1e-9` / `5e-5`
-→ 结果 `5.00000010e-5`（`max + 1e-9`），链式 `+1e-9` 累加，值同时写进结果 B-Rep 的存储字段；把规则改成 `min`
+→ 结果 `5.0001e-5`（`5.000100000000e-5`，`max + 1e-9`），链式 `5.0002e-5`（每操作 +1e-9）累加，值同时写进结果 B-Rep 的存储字段；把规则改成 `min`
 或改成"只存不传播"都会让该测试与 Gate-S 草案用例同时变红。容差确实参与判定：同一对盒子在 `1e-3` / `1e-9`
 声明下分别得到"容差相对无操作"与"真布尔"，结果体积差 `2 mm³`。
 

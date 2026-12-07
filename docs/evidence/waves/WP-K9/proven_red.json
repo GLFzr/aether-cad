@@ -74,7 +74,7 @@
       "red_evidence": "docs/evidence/waves/WP-K9/raw/proven_red_baseline.log",
       "green_command": "cargo test -j 1 -p aether-kernel --test wp_k9_tolerance tolerance_propagates_through_boolean",
       "green_exit_code": 0,
-      "green_output_summary": "base 1e-9 mm (analytic_exact) + tool 5e-5 mm (declared) -> result 5.00000010e-5 mm == max(1e-9, 5e-5) + 1e-9 (abs err < 1e-18). The rule is not min (result > 4.9e-5) and not additive over operands (result < 5.1e-5). Every stored TopoVertex tolerance of the result's exact B-Rep equals the propagated value. A second boolean reports 5.00000020e-5 mm, i.e. one round-off step per operation, never a reset.",
+      "green_output_summary": "base 1e-9 mm (analytic_exact) + tool 5e-5 mm (declared) -> result 5.0001e-5 mm (5.000100000000e-5) == max(1e-9, 5e-5) + 1e-9 (abs err < 1e-18). The rule is not min (result > 4.9e-5) and not additive over operands (result < 5.1e-5). Every stored TopoVertex tolerance of the result's exact B-Rep equals the propagated value. A second boolean reports 5.0002e-5 mm (5.000200000000e-5), i.e. one round-off step per operation, never a reset.",
       "green_evidence": [
         "docs/evidence/waves/WP-K9/raw/criterion_tolerance_propagates_through_boolean.log",
         "docs/evidence/waves/WP-K9/raw/green_criterion.log"
@@ -113,7 +113,7 @@
       "red_output_summary": "Does not compile on the base (no ToleranceModel, no after_isometry / after_scale / absorb).",
       "green_command": "cargo test -j 1 -p aether-kernel --lib tolerance",
       "green_exit_code": 0,
-      "green_output_summary": "10/10 lib unit tests pass: 1e-9 + 5e-5 -> 5.00000010e-5; isometry preserves 5e-5; scale 2.5 multiplies 1e-9 -> 2.5e-9; absorb(3e-6) raises the body value and absorb(0/NaN/2.0) is refused; point coincidence flips between 1e-9 and 1e-5; edge-belongs-to-face accepts 6.5e-6 and rejects 7.5e-6 on 3e-6 + 4e-6.",
+      "green_output_summary": "10/10 lib unit tests pass: 1e-9 + 5e-5 -> 5.0001e-5 (5.000100000000e-5); isometry preserves 5e-5; scale 2.5 multiplies 1e-9 -> 2.5e-9; absorb(3e-6) raises the body value and absorb(0/NaN/2.0) is refused; point coincidence flips between 1e-9 and 1e-5; edge-belongs-to-face accepts 6.5e-6 and rejects 7.5e-6 on 3e-6 + 4e-6.",
       "green_evidence": [
         "docs/evidence/waves/WP-K9/raw/green_kernel_lib.log"
       ]
