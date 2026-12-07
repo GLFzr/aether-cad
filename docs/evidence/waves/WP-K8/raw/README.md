@@ -5,7 +5,7 @@ tracked by git with `git add -f` because `.gitignore` has `*.log` and its negati
 `!docs/evidence/*.log` only covers one directory level (review B-1). They are deliberately forced in
 rather than widening `.gitignore` (outside this WP's write scope).
 
-Environment for every cargo run (logs re-collected after `git merge master` → `1550024`, branch merge commit `14748cd`): `cargo 1.99.0` / `rustc 1.99.0`, `-j 1`, `RUST_TEST_THREADS=1`,
+Environment for every cargo run (logs re-collected after `git merge master` → `1550024`, branch merge commit `14748cd`; the later merge to `7339d8f`, commit `e5c6514`, added only 3 docs files and no code, so these logs still describe the current code tree): `cargo 1.99.0` / `rustc 1.99.0`, `-j 1`, `RUST_TEST_THREADS=1`,
 `CARGO_TARGET_DIR=G:/newcad/target/wt/WP-K8` (analytic build: `G:/newcad/target/WP-K8-analytic`),
 `OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD`.
 

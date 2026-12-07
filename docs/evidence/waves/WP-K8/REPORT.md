@@ -156,8 +156,8 @@ cargo test -j 1 -p aether-lang --features occt --test wp_k8_nurbs_dsl -- --nocap
 cargo test -j 1 --no-fail-fast -p aether-kernel -p aether-kernel-occt --features occt -p aether-lang
 ```
 - **66 个 test-target，405 passed / 0 failed / 0 ignored，exit 0**（`raw/final_suite_merged.log`）。
-  本结果在合并当前 master `1550024`（含 gate-fix `ae127a2` 的 WP-D6 夹具修复，以及 WP-I2/K11/K9 的后续
-  修复与审查提交）后取得，**不跳过任何测试**。
+  本结果在合并当前 master `7339d8f`（先合 `1550024`：含 gate-fix `ae127a2` 的 WP-D6 夹具修复与
+  WP-I2/K11/K9 修复；后一次 merge 只带 3 个 docs 文件、不涉及代码）后取得，**不跳过任何测试**。
 - K8 开发期（master `3f463bf`）同一命令曾出现 1 failed（WP-D6 的 CRLF 检出伪红，非本 WP）；
   该伪红已由 master `ae127a2` 修掉，历史日志与复现/对照保留在 `proven_red.json` 与 `raw/`（REVIEW B-12）。
 
@@ -278,7 +278,7 @@ selftest failures=0
 WP-K8 把「用户给的控制网」变成了真实的 OCCT B-Rep 实体，并用**独立闭式 oracle** 钉住：
 平面 patch 的 `area*thickness`（rel 2e-16）与精确有理二次球面的 `4/3πr³`（rel 1.3e-13）双案例通过，
 NURBS-NURBS 布尔透镜体积 rel 1.596e-9，13 类非法输入全部显式拒绝，两构建行为符合 D19.4 诚实性。
-三条判据均有**基线 master 上的编译期 proven-red**；`fmt`/`clippy` 干净；合并当前 master `1550024` 后
+三条判据均有**基线 master 上的编译期 proven-red**；`fmt`/`clippy` 干净；合并当前 master `7339d8f` 后
 要求的测试命令 **66 target / 405 passed / 0 failed（不跳过任何测试）**，解析构建 **48 target / 266 passed / 0 failed**，
 `--no-default-features` 壳 1 passed。
 
@@ -290,8 +290,9 @@ raw 日志用 `git add -f` 入库（`.gitignore` 的 `*.log` 只被一级 `!docs
 
 ### 交付状态
 
-- 分支：`task/WP-K8`（本轮基于 master `bbd9c6f` 修复 B-1/B-2，随后 `git merge master` 到 `1550024`，
-  merge 提交 `14748cd`；merge 后重跑全部证据，本批 raw 日志即 merge 后采集）。
+- 分支：`task/WP-K8`（本轮基于 master `bbd9c6f` 修复 B-1/B-2，随后 `git merge master` 到 `1550024`
+  （merge 提交 `14748cd`，merge 后重跑并重采全部证据），再 merge 到 `7339d8f`（merge 提交 `e5c6514`，
+  该 master 增量只有 3 个 docs 文件、不含代码，故证据仍对应当前代码树）。
 - WP-K8 能力提交：`1492e87`（实现）、`0a1107f`（fmt/clippy）、`3ac5806`（merge master `3f463bf`）；
   证据提交：`9edb1d0`；本轮审查修复提交见分支 tip（`git log -1`），并把 18 个 raw 日志 `git add -f` 入库。
 - **两种 diff 口径**（REVIEW B-2③）：
