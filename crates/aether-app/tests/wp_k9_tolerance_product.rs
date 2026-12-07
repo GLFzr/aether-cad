@@ -22,11 +22,16 @@ use serde_json::Value;
 
 /// Plain analytic box — the box primitive is analytic-first in both builds (contract D16 #1).
 const BOX_SOURCE: &str = "let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm);";
-/// A box with one real boolean cut: two constructive steps, the second one a boolean.
-const BOX_WITH_POCKET_SOURCE: &str = "let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm);\n\
-     let t = extrude(width = 20.0mm, depth = 20.0mm, distance = 60.0mm, origin = [10mm, 10mm, -5mm], \
-     normal = [0mm, 0mm, 1mm]);\n\
-     let r = b |> boolean_subtract(tool = t);";
+/// A box with one real boolean cut, written the way the frozen models write it (the pipeline is
+/// attached to the declaration, as in `docs/evidence/deep_test/models/iso_b2_pocket.aether`):
+/// snapshot 0 = box, 1 = the extruded tool, 2 = the boolean result.
+const BOX_WITH_POCKET_SOURCE: &str = concat!(
+    "let pocket = extrude(width = 20.0mm, depth = 20.0mm, distance = 60.0mm, ",
+    "origin = [10mm, 10mm, -5mm], normal = [0mm, 0mm, 1mm]);
+",
+    "let plate = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm) ",
+    "|> boolean_subtract(tool = pocket);"
+);
 /// A body forced onto the OCCT backend by a true rolling-ball fillet (contract D16 #11).
 const OCCT_OWNED_SOURCE: &str = "let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)\n\
      |> fillet(target = edges(convex && parallel(+Z)), radius = 3.0mm);";
@@ -41,7 +46,12 @@ fn evaluate(source: &str) -> Value {
             .unwrap()
             .as_slice(),
     );
-    assert_eq!(status, 200, "/api/evaluate must answer 200 for a valid model");
+    assert_eq!(
+        status,
+        200,
+        "/api/evaluate must answer 200 for a valid model; body: {}",
+        String::from_utf8_lossy(&body)
+    );
     assert_eq!(content_type, "application/json");
     serde_json::from_slice::<Value>(&body)
         .unwrap_or_else(|error| panic!("/api/evaluate answered a non-JSON body: {error}"))
@@ -98,19 +108,19 @@ fn tolerance_is_reported_on_the_evaluate_snapshot() {
 fn tolerance_propagates_through_a_boolean_step_on_the_product_path() {
     let body = evaluate(BOX_WITH_POCKET_SOURCE);
     let first = snapshot_tolerance(&body, 0);
-    let second = snapshot_tolerance(&body, 1);
+    let second = snapshot_tolerance(&body, 2);
     assert_eq!(first["tolerance_source"], "analytic_exact");
     assert_eq!(as_f64(&first["solid_tolerance_mm"], "step 0 tolerance"), 1e-9);
     // Contract v3.7 D20.2.1: max(base, tool) + 1e-9 = 2e-9, with the propagated source. This is the
     // assertion a "constant written on every snapshot" implementation cannot pass.
     assert_eq!(
-        as_f64(&second["solid_tolerance_mm"], "step 1 tolerance"),
+        as_f64(&second["solid_tolerance_mm"], "step 2 (boolean) tolerance"),
         2e-9,
         "a boolean step must report max(1e-9, 1e-9) + 1e-9 = 2e-9, not a constant: {second}"
     );
     assert_eq!(second["tolerance_source"], "propagated_boolean");
     assert!(
-        as_f64(&second["solid_tolerance_mm"], "step 1 tolerance")
+        as_f64(&second["solid_tolerance_mm"], "step 2 (boolean) tolerance")
             > as_f64(&first["solid_tolerance_mm"], "step 0 tolerance"),
         "the boolean step's tolerance must grow by one round-off step"
     );
@@ -173,4 +183,29 @@ fn occt_owned_body_reports_precision_confusion() {
         .as_str()
         .unwrap_or_else(|| panic!("the OCCT report must state its limitation in `note`: {tolerance}"));
     assert!(note.contains("BRep_Tool::Tolerance"), "note must name the real limitation: {note}");
+}
+
+/// The Gate-S corpus draft (`docs/evidence/waves/WP-K9/gate_s_cases_draft.json`) asserts the numbers
+/// of the shipped fixture `docs/evidence/waves/WP-K9/fixtures/wp_k9_pocket.aether` through the HTTP
+/// driver. This test measures them on the same product path, so the draft cannot drift from the
+/// code: the box and the extruded tool are analytic (1e-9 mm), and the boolean result must report the
+/// propagated `max(1e-9, 1e-9) + 1e-9 = 2e-9 mm` rather than a constant.
+#[test]
+fn shipped_pocket_fixture_reports_the_boolean_rule() {
+    let source = include_str!("../../../docs/evidence/waves/WP-K9/fixtures/wp_k9_pocket.aether");
+    let body = evaluate(source);
+    let snapshots = body["snapshots"].as_array().expect("snapshots");
+    assert_eq!(snapshots.len(), 3, "the fixture is a three-step model");
+    let expected = [1e-9, 1e-9, 2e-9];
+    for (index, want) in expected.iter().enumerate() {
+        let tolerance = snapshot_tolerance(&body, index);
+        let got = as_f64(&tolerance["solid_tolerance_mm"], "solid_tolerance_mm");
+        assert!(
+            (got - want).abs() < 1e-21,
+            "snapshot {index} must report {want:.1e} mm, got {got:.3e} (source {})",
+            tolerance["tolerance_source"]
+        );
+        let want_source = if index < 2 { "analytic_exact" } else { "propagated_boolean" };
+        assert_eq!(tolerance["tolerance_source"], want_source, "snapshot {index} source");
+    }
 }
