@@ -167,6 +167,9 @@ $ python tools/docs_gate/gen_final_block.py --dry-run
 - **B6｜台账小项**：`CAPABILITY_SCOPE` §0/§4 说"已解禁必须附判据绿与报告链接"，8 行均只有 WP 编号/数字、没有 `REPORT.md` 路径链接；
   另 S1 行"措辞何时改：两条判据都绿后"与其解禁条件三项（含 Gate-S ≥3 条 NURBS 用例 PASS）不完全对应，建议统一。
 - **B7｜§6 引用了错误的生成器**：PHASE16 §6 写"本报告 §4 与它由 AUTO 块机器比对（`tools/docs_gate/gen.py` 的 `gate-s-final` 块）"，但 `gen.py` 中无 `gate-s-final`（grep 0 命中）；该块实际由 `tools/docs_gate/gen_final_block.py` 渲染、`check_final_consistency.py` 校验。建议改成正确工具名并补上 checker 命令。
+- **B9｜§4.3 的 15 条非 S lie 未在 PHASE16_REPORT 内逐条列出**：报告只给"产品默认 15 条非 S / A 类 6 / M 类 7 / D 类 1 / R 类 1"的类别计数与举例，
+  并写"逐条见 WP-X1 REPORT §3.6 与本节 §5"；但 §5 是能力缺口清单，不含这 15 条逐条映射。WP-X1 REPORT §3.6 确有完整 15 行（本审已逐行对账），
+  因此披露链成立；若要求"收口报告自足"，建议把 15 行内联到 §4.3（或给出明确路径链接）。同理 §5 的 18 项已内联，两类清单的呈现口径不一致。
 - **B8｜§0 第 3 条是未收口的骨架句**：§0 写"仍**未达标**的项：见 §1 判据表里标 ❌ 的行（具体数字与原因以最终 Gate-S/门禁产物为准，本报告在收口时填入）"，但 §1 当前 6 行全 ✅、没有 ❌ 行，"收口时填入"也是旧草稿措辞。建议改为如实的"本轮残余与 18 项 not_covered 见 §5；HANDOVER 六条判据见 §1"。
 
 
