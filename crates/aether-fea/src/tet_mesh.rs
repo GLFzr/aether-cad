@@ -9,6 +9,7 @@
 
 use crate::error::{FeaError, FeaResult};
 use crate::tri_mesh::{cross, dot, length, length_sq, sub, TriMesh};
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 /// A linear tetrahedral mesh: shared nodes plus 4-node elements, all volumes positive.
@@ -290,7 +291,7 @@ impl TetMesh {
 }
 
 /// Measured quality of a tetrahedral mesh.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MeshQuality {
     /// Number of nodes.
     pub node_count: usize,
