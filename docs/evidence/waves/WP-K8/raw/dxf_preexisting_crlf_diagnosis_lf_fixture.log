@@ -1,0 +1,9 @@
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built against OCCT 10.0.26100.0 SDK headers (MSVC toolset 14.44.35207)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.33s
+     Running tests\wp_d6_dxf_iges_import.rs (G:/newcad/target/wt/WP-K8\debug\deps\wp_d6_dxf_iges_import-72d4900a814d9676.exe)
+
+running 1 test
+test dxf_layer_filter_lets_a_two_layer_drawing_import_its_outline ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.01s
+

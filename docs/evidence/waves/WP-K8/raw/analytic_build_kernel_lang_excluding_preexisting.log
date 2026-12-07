@@ -1,0 +1,529 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.17s
+     Running unittests src\lib.rs (G:/newcad/target/WP-K8-analytic\debug\deps\aether_kernel-f123f1b138da9f77.exe)
+
+running 50 tests
+test brep::tests::test_diagnose_open_edges_matches_manifold_counters ... ok
+test brep::tests::test_exact_kernel_and_step_volume_consistency ... ok
+test brep::tests::test_knuckle_carrier_union_and_shutline_split_are_watertight ... ok
+test dxf_import::tests::annotations_are_counted_but_not_converted ... ok
+test dxf_import::tests::binary_dxf_is_refused_explicitly ... ok
+test dxf_import::tests::bow_tie_is_refused_as_self_intersecting ... ok
+test dxf_import::tests::circle_inside_a_rectangle_becomes_a_hole ... ok
+test dxf_import::tests::empty_and_malformed_payloads_are_refused ... ok
+test dxf_import::tests::inches_are_converted_to_millimetres ... ok
+test dxf_import::tests::layer_filter_selects_the_visible_outline ... ok
+test dxf_import::tests::lwpolyline_bulges_reproduce_a_circle ... ok
+test dxf_import::tests::no_entities_section_is_refused ... ok
+test dxf_import::tests::open_chain_is_refused_with_its_gap ... ok
+test dxf_import::tests::rectangle_of_four_lines_is_one_profile ... ok
+test dxf_import::tests::unsupported_geometric_entity_is_refused_instead_of_skipped ... ok
+test hlr_drafting::tests::test_export_section_cut_svg_slices_actual_non_rect_mesh_loops ... ok
+test hlr_drafting::tests::test_view_basis_is_orthonormal_right_handed ... ok
+test iges_import::tests::arc_endpoint_off_the_circle_is_refused ... ok
+test iges_import::tests::composite_curve_membership_is_validated ... ok
+test iges_import::tests::empty_file_is_refused ... ok
+test iges_import::tests::generated_rectangle_imports_with_exact_area ... ok
+test iges_import::tests::hollerith_strings_do_not_split_on_their_own_delimiters ... ok
+test iges_import::tests::non_similarity_transform_on_an_arc_is_refused ... ok
+test iges_import::tests::rational_bspline_curve_is_counted_but_not_converted ... ok
+test iges_import::tests::short_record_is_refused_as_not_fixed_column ... ok
+test iges_import::tests::similarity_scale_rejects_a_shear ... ok
+test iges_import::tests::surface_only_file_is_refused ... ok
+test iges_import::tests::transform_matrix_is_row_major_with_translation_in_the_fourth_column ... ok
+test iges_import::tests::transformation_matrix_moves_the_curves ... ok
+test persistent_id::tests::binding_vertices_is_an_explicit_error ... ok
+test persistent_id::tests::box_persistent_ids_survive_a_dimension_change ... ok
+test persistent_id::tests::full_circle_edge_is_classified_as_closed_circle ... ok
+test persistent_id::tests::persistent_ids_are_unique_within_one_solid ... ok
+test persistent_id::tests::polygonal_cylinder_edges_are_classified_as_lines ... ok
+test profile2d::tests::a_reversed_duplicate_is_still_a_duplicate ... ok
+test profile2d::tests::arc_area_uses_the_exact_circular_segment_not_the_chords ... ok
+test profile2d::tests::arc_bbox_includes_quadrant_extremes ... ok
+test profile2d::tests::bow_tie_is_reported_as_self_intersecting ... ok
+test profile2d::tests::chord_count_under_estimates_a_circle_but_tracks_the_tolerance ... ok
+test profile2d::tests::duplicated_edges_are_counted_once_and_still_form_the_rectangle ... ok
+test profile2d::tests::full_circle_area_is_pi_r_squared_to_the_last_bit ... ok
+test profile2d::tests::hole_nesting_subtracts_from_the_region_area ... ok
+test profile2d::tests::l_junction_is_counted_as_ambiguous ... ok
+test profile2d::tests::open_chain_reports_its_gap_instead_of_closing_it ... ok
+test profile2d::tests::rectangle_area_and_perimeter_are_exact ... ok
+test profile2d::tests::reversed_arc_has_the_same_area_and_the_opposite_sign ... ok
+test sheetmetal::tests::bend_allowance_is_the_closed_form ... ok
+test sheetmetal::tests::exact_brep_volume_and_area_match_the_closed_form ... ok
+test sheetmetal::tests::invalid_parameters_are_refused ... ok
+test step_io::wp03_ap242_schema::analytic_export_is_ap242_and_roundtrips_through_the_kernel ... ok
+
+test result: ok. 50 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.62s
+
+     Running tests\analytic_shell.rs (G:/newcad/target/WP-K8-analytic\debug\deps\analytic_shell-4b1b2dbe5ee56e8c.exe)
+
+running 3 tests
+test analytic_shell_of_conical_frustum_has_constant_wall ... ok
+test analytic_shell_of_hollow_tube_has_constant_wall ... ok
+test analytic_shell_of_sphere_is_exactly_offset ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests\auto_kernel.rs (G:/newcad/target/WP-K8-analytic\debug\deps\auto_kernel-0763c1f770df2ae7.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\boolean_determinism.rs (G:/newcad/target/WP-K8-analytic\debug\deps\boolean_determinism-9a4e25a2ddf09207.exe)
+
+running 2 tests
+test builds_in_fresh_processes_are_identical ... ok
+test repeated_builds_in_one_process_are_identical ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests\brep_ssi_suite.rs (G:/newcad/target/WP-K8-analytic\debug\deps\brep_ssi_suite-e4d0dd7e130d846f.exe)
+
+running 13 tests
+test test_analytical_hlr_projection ... ok
+test test_boolean_subtract_and_ghost_volume ... ok
+test test_class_a_rolling_ball_fillet_and_zebra_continuity ... ok
+test test_class_a_surfacing_and_exact_nurbs_step_assembly ... ok
+test test_exact_boolean_step_ap242_cylinder_preservation_and_features ... ok
+test test_exact_brep_euler_poincare_and_three_curve_consistency ... ok
+test test_fillet_binary_search_self_healing ... ok
+test test_gsd_sheet_wheel_arch_trim_hole_and_exact_thicken_step ... ok
+test test_mechanical_involute_gear_helix_bolt_airfoil_tube_and_sector_revolve ... ok
+test test_orthogonal_and_oblique_cylinder_ssi_4d_saddle_curve ... ok
+test test_rigid_transform_planar_annular_exact_boolean_and_ybc_spring_upgrades ... ok
+test test_thickened_sheet_ruled_side_wall_pcurves_are_parameter_consistent ... ok
+test test_zero_tnp_under_topology_mutation ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.13s
+
+     Running tests\exact_boolean_multiaxis.rs (G:/newcad/target/WP-K8-analytic\debug\deps\exact_boolean_multiaxis-003f1af2114458f0.exe)
+
+running 12 tests
+test boolean_disjoint_shells_split_passes_euler_gate ... ok
+test boolean_forged_link_all_steps_exact_and_manifold ... ok
+test boolean_knuckle_union_and_tilted_boss_watertight_exact ... ok
+test boolean_multi_band_rim_with_spoke_window_exact ... ok
+test boolean_rack_clamp_and_reservoir_canister_coaxial_conical_exact ... ok
+test boolean_t13b_fallback_gate_clears_exact_brep_with_reason ... ok
+test plane_cone_section_is_exact_ellipse_with_zero_residual ... ok
+test plane_cone_symmetry_both_argument_orders_agree ... ok
+test plane_sphere_section_is_exact_circle ... ok
+test plane_torus_section_is_bspline_with_stated_residual ... ok
+test seed_discovery_finds_cross_bore_the_hardcoded_grid_misses ... ok
+test seed_discovery_is_domain_aware_for_oblique_cylinders ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.82s
+
+     Running tests\sdf_surface_nets.rs (G:/newcad/target/WP-K8-analytic\debug\deps\sdf_surface_nets-40785df3135ce01a.exe)
+
+running 9 tests
+test analytic_sdf_matches_mesh_sdf ... ok
+test bvh_matches_brute_force ... ok
+test surface_nets_beats_voxel_legacy ... ok
+test surface_nets_enclosed_volume_is_positive_and_accurate ... ok
+test surface_nets_mesh_is_closed_two_manifold ... ok
+test surface_nets_normals_are_not_axis_aligned ... ok
+test surface_nets_resolution_24_builds_in_reasonable_time ... ok
+test surface_nets_sphere_envelope_fit ... ok
+test surface_nets_vertex_attributes_are_geometric ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.65s
+
+     Running tests\shell_export_honesty.rs (G:/newcad/target/WP-K8-analytic\debug\deps\shell_export_honesty-a7e3fe11d9fac31b.exe)
+
+running 3 tests
+test shelled_solid_declares_no_parent_analytic_brep ... ok
+test shelled_solid_exports_its_own_geometry_not_the_parent_block ... ok
+test un_shelled_analytic_parts_still_export_real_analytic_brep ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\step_ap242_roundtrip.rs (G:/newcad/target/WP-K8-analytic\debug\deps\step_ap242_roundtrip-d3a0358408728e6e.exe)
+
+running 5 tests
+test test_ap242_seam_curve_pcurve_roundtrip_strict_three_curve ... ok
+test test_external_ap214_dollar_default_placement_and_comments_parsing ... ok
+test test_faceted_brep_honest_export_and_roundtrip_on_fallback_solid ... ok
+test test_iges_80_columns_and_3mf_stl_export ... ok
+test test_step_ap242_export_and_lossless_parser_roundtrip ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests\wp_d4_drawing.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_d4_drawing-2da9c6ac5f7e8442.exe)
+
+running 6 tests
+test drawing_dims_match_3d_1e6 ... ok
+test dxf_has_dimension_and_text ... ok
+test hlr_curved_edge_correct ... ok
+test iso_view_basis_is_a_valid_camera ... ok
+test section_view_exists ... ok
+test view_layout_is_projection_aligned ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+     Running tests\wp_d6_dxf_iges_import.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_d6_dxf_iges_import-b42e45f0993a17a7.exe)
+
+running 8 tests
+test dxf_half_disc_arc_area_is_exact ... ok
+test dxf_l_shape_lwpolyline_area_is_exact ... ok
+test dxf_open_chain_and_bowtie_are_refused ... ok
+test dxf_plate_with_hole_fixture_has_two_loops_and_exact_area ... ok
+test iges_fixture_curve_counts_and_transform ... ok
+test iges_surfaces_only_and_garbage_are_refused ... ok
+test imported_plate_profile_carries_its_hole_into_the_extrusion_form ... ok
+test imported_profile_extrudes_to_area_times_height ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests\wp_i1_persistent_id.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_i1_persistent_id-e64ae62a89e477d4.exe)
+
+running 7 tests
+test hole_count_change_reports_lost_not_misbound ... ok
+test nonproportional_resize_is_rejected_not_misbound ... ok
+test ordinal_ids_are_not_parameter_stable_where_tnp_is_needed ... ok
+test persistent_ids_survive_param_change ... ok
+test rank_swap_is_unverified_not_misbound ... ok
+test selector_rebinds_across_ordinal_renumbering ... ok
+test selector_rebinds_after_rebuild ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests\wp_i2_tolerance_pmi.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_i2_tolerance_pmi-45af2c76cfbcdce3.exe)
+
+running 5 tests
+test drawing_dimension_carries_tolerance ... ok
+test drawing_without_tolerance_has_no_band_text ... ok
+test invalid_dimension_tolerance_is_refused ... ok
+test pmi_is_refused_on_a_non_ap242_payload ... ok
+test step_pmi_entities_count ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_k10_shell_brep.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_k10_shell_brep-45fe697197528cf5.exe)
+
+running 3 tests
+test open_top_shell_is_allowed ... ok
+test shell_volume_matches_closed_form ... ok
+test shell_with_holes_step_is_manifold ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\wp_k10_shell_step_reparse.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_k10_shell_step_reparse-49be097158c4edb7.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_k1_selector.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_k1_selector-44f2dedbe74380f3.exe)
+
+running 2 tests
+test degenerate_edge_still_errs ... ok
+test normal_parallel_degenerate_normal_errs ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_k2_selector.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_k2_selector-16045267216cb5df.exe)
+
+running 6 tests
+test axis_extreme_extreme_set_selects_only_extreme_elements ... ok
+test axis_extreme_rejects_degenerate_axis ... ok
+test axis_max_on_a_bored_plate_selects_the_tied_bore_rim ... ok
+test convex_sphere_selection_is_the_local_fillet_window ... ok
+test within_box_narrows_to_corner_face_and_edge ... ok
+test within_sphere_rejects_degenerate_ball ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_k3_diagnostics.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_k3_diagnostics-d317ff2d7ccfe95a.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_k3_lifecycle_budget.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_k3_lifecycle_budget-50fb2967062cc4da.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_k5_degradation_wiring.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_k5_degradation_wiring-ab69d2e0092ceef3.exe)
+
+running 3 tests
+test analytic_exact_body_snapshot_declares_analytic_exact_honesty ... ok
+test analytic_fillet_snapshot_is_degraded_faceted_with_measured_reason ... ok
+test analytic_self_healed_fillet_snapshot_keeps_the_warning ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests\wp_k6_transforms_auto.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_k6_transforms_auto-f4acf9b852670b23.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_k7_surface_primitives.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_k7_surface_primitives-e0c7df4853ae2144.exe)
+
+running 7 tests
+test cone_centroid_follows_axis ... ok
+test cone_torus_step_is_analytic ... ok
+test sphere_delivery_accuracy_claim_is_met ... ok
+test sphere_volume_matches_closed_form ... ok
+test surface_primitives_normals_are_correct ... ok
+test surface_primitives_reject_illegal_parameters ... ok
+test zero_axis_is_error ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests\wp_k8_nurbs.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_k8_nurbs-bb766e77e7bdbd0a.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_s11_multi_body_shells.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_s11_multi_body_shells-371bd516485eb8f6.exe)
+
+running 2 tests
+test disjoint_union_of_2_has_2_shells ... ok
+test shell_count_equals_solid_count ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_s12_step_metadata.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_s12_step_metadata-ffdf18511731f7a0.exe)
+
+running 5 tests
+test analytic_writer_without_retitle_still_names_the_export_after_the_feature ... ok
+test retitle_carries_part_name_into_an_opencascade_style_header ... ok
+test retitle_escapes_part_names_and_encodes_non_ascii ... ok
+test retitle_refuses_payloads_it_cannot_name ... ok
+test step_product_name_is_part_name ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_s2_honest_failures.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_s2_honest_failures-50718ea5d10cf33e.exe)
+
+running 3 tests
+test concave_fillet_noop_is_error ... ok
+test edge_truncation_is_error_or_complete ... ok
+test faceted_export_file_declares_degraded ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests\wp_s2_representation_honesty.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_s2_representation_honesty-9a61f9298e20fd56.exe)
+
+running 2 tests
+test faceted_step_marks_degraded ... ok
+test fillet_fallback_reports_actual_radius ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_s3_convexity.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_s3_convexity-0646a32aaccac1d6.exe)
+
+running 1 test
+test box_with_hole_convex_edge_count_matches_analytic ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_s5_draft_angle.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_s5_draft_angle-11aac1c451040fca.exe)
+
+running 3 tests
+test draft_1p5_measured_1p5 ... ok
+test draft_2_measured_2 ... ok
+test draft_zero_keeps_the_straight_prism ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_s6_param_validation.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_s6_param_validation-cb73f248d86cabcf.exe)
+
+running 3 tests
+test chamfer_safe_d_silent_shrink_is_error ... ok
+test kernel_primitive_negative_or_zero_extent_is_error ... ok
+test negative_cylinder_height_is_error ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_s7_degenerate_rejection.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_s7_degenerate_rejection-8c9a8017b51d19c3.exe)
+
+running 9 tests
+test boolean_intersect_disjoint_is_error ... ok
+test boolean_intersect_zero_gap_is_error ... ok
+test boolean_subtract_consuming_the_base_is_error ... ok
+test boolean_union_of_overlapping_bodies_still_succeeds ... ok
+test coincident_non_adjacent_vertices_are_rejected ... ok
+test construction_rejects_non_positive_dimensions ... ok
+test degenerate_edge_is_rejected_with_location ... ok
+test self_intersecting_profile_is_rejected ... ok
+test step_writer_refuses_degenerate_bodies ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_s8_delivery_consistency.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_s8_delivery_consistency-f61473b686df4bc4.exe)
+
+running 4 tests
+test face_surface_kinds_match_geometry ... ok
+test facet_tolerance_is_reported ... ok
+test step_roundtrip_rel_error_below_1e6 ... ok
+test volume_triangulates_consistently ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.44s
+
+     Running unittests src\lib.rs (G:/newcad/target/WP-K8-analytic\debug\deps\aether_lang-4b07a455453a9d6a.exe)
+
+running 24 tests
+test evaluator::tests::test_solid_reference_is_not_coerced_to_scalar ... ok
+test evaluator::tests::test_solid_reference_participates_in_step_hash ... ok
+test rewriter::tests::test_constrained_sketch_extrude_revolve_mirror_rib_hole_wizard ... ok
+test rewriter::tests::test_cross_entity_subtract_uses_parent_solid ... ok
+test rewriter::tests::test_cross_entity_union_of_two_named_solids ... ok
+test rewriter::tests::test_incremental_dag_cache_hit_ratio ... ok
+test rewriter::tests::test_parse_and_eval_aerospace_servo_valve ... ok
+test rewriter::tests::test_sketch_dsl_circle_tangent_symmetric_and_dist_line ... ok
+test rewriter::tests::test_three_level_bidirectional_ast_rewriter ... ok
+test rewriter::tests::test_undefined_entity_still_errors ... ok
+test rewriter::tests::test_upstream_parameter_change_invalidates_downstream_hashes ... ok
+test tolerance::tests::angle_tolerance_is_kept_as_angular_not_forced_to_mm ... ok
+test tolerance::tests::datum_and_geometric_tolerance_tags_become_pmi_entities ... ok
+test tolerance::tests::empty_model_has_no_pmi ... ok
+test tolerance::tests::explicit_unilateral_band_is_linearised ... ok
+test tolerance::tests::geometric_tolerance_without_a_zone_is_an_error ... ok
+test tolerance::tests::negative_unilateral_shaft_band_is_accepted ... ok
+test tolerance::tests::non_finite_tolerance_is_an_error ... ok
+test tolerance::tests::parameter_without_tolerance_produces_no_snapshot_row_and_no_pmi ... ok
+test tolerance::tests::symmetric_plus_minus_is_captured_with_nominal_and_deviations ... ok
+test tolerance::tests::tolerance_unit_dimension_mismatch_is_an_error ... ok
+test tolerance::tests::unit_carrying_tolerance_is_converted_into_the_parameter_unit ... ok
+test tolerance::tests::unknown_pmi_tag_is_reported_not_silently_dropped ... ok
+test tolerance::tests::upper_below_lower_is_an_error ... ok
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests\wp_d2_assembly_dsl.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_d2_assembly_dsl-24d56131d1ae0496.exe)
+
+running 6 tests
+test assembly_module_parses_part_and_mate_declarations ... ok
+test mate_requires_two_parts_and_a_type ... ok
+test part_accepts_positional_file_or_inline_source ... ok
+test part_requires_exactly_one_of_solid_or_file ... ok
+test plain_part_module_has_no_assembly_declarations ... ok
+test unknown_mate_type_is_rejected_with_supported_list ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_d2_single_part_guard.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_d2_single_part_guard-e1a3ecb31bc951ce.exe)
+
+running 3 tests
+test assembly_dsl_on_single_part_path_is_rejected ... ok
+test assembly_dsl_with_overrides_is_rejected_too ... ok
+test plain_single_part_model_still_evaluates_on_single_part_path ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_i1_regression.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_i1_regression-2e9004f365efcf63.exe)
+
+running 1 test
+test parameter_perturbation_regression_over_the_deep_test_corpus ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.10s
+
+     Running tests\wp_k2_local_selectors.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_k2_local_selectors-abaaf5c811a28b2a.exe)
+
+running 5 tests
+test faces_axis_extreme_returns_extreme_faces_only ... ok
+test invalid_local_selector_arguments_are_errors ... ok
+test local_selector_is_available_in_dsl ... ok
+test within_box_narrows_to_corner_faces ... ok
+test within_sphere_narrows_to_8_edges ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\wp_k6_transforms.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_k6_transforms-4e20631c993cbeaf.exe)
+
+running 7 tests
+test non_positive_or_non_finite_scale_is_error ... ok
+test rotate_preserves_volume ... ok
+test scale_sets_bbox ... ok
+test transform_without_a_solid_is_error ... ok
+test translate_positional_arguments_match_named_arguments ... ok
+test translate_then_measure_is_exact ... ok
+test unknown_rotation_axis_is_error ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_k6_transforms_contract.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_k6_transforms_contract-bf9126bf33a1ce61.exe)
+
+running 2 tests
+test non_finite_kernel_arguments_are_errors ... ok
+test transform_steps_are_classified_as_transform ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_k7_surface_dsl.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_k7_surface_dsl-1654f3a42e83b15b.exe)
+
+running 2 tests
+test dsl_exposes_sphere_cone_torus ... ok
+test dsl_rejects_illegal_surface_primitive_parameters ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\wp_k8_nurbs_dsl.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_k8_nurbs_dsl-1f661d2d0befabfc.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_s11_multi_body_export.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_s11_multi_body_export-5aa967c39f0086af.exe)
+
+running 1 test
+test two_disjoint_lets_united_export_two_shells_end_to_end ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_s2_fake_features.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_s2_fake_features-345d7391ce458297.exe)
+
+running 1 test
+test fake_feature_is_rejected ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\wp_s4_invariants.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_s4_invariants-86b0c942dd4ea3d8.exe)
+
+running 10 tests
+test R40_fillet_is_error_not_silent_shrink ... ok
+test chained_fillet_different_radii_ok ... ok
+test chamfer_volume_change_sign_is_correct ... ok
+test degraded_success_skips_magnitude_bound_but_keeps_sign ... ok
+test invariant_does_not_kill_concave_fillet ... ok
+test legal_half_span_fillet_not_rejected ... ok
+test legit_vertical_edge_fillet_not_rejected ... ok
+test overlapping_fillet_request_is_hard_error ... ok
+test slanted_face_fillet_not_rejected ... ok
+test structural_bbox_evidence_refuses_cut_through_fillet ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests\wp_s6_param_validation.rs (G:/newcad/target/WP-K8-analytic\debug\deps\wp_s6_param_validation-26d7429db70d3110.exe)
+
+running 8 tests
+test duplicate_param_is_error ... ok
+test linear_pattern_count_over_16_is_error ... ok
+test negative_dimension_is_error ... ok
+test non_ascii_ident_is_error ... ok
+test param_bounds_enforced ... ok
+test pattern_count_over_32_is_error ... ok
+test thread_is_rejected_with_hint ... ok
+test unknown_unit_is_error ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.60s
+
+   Doc-tests aether_kernel
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_lang
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

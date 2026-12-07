@@ -1,0 +1,218 @@
+   Compiling cadrum v0.9.2 (G:\newcad\.worktrees\WP-K8-red\vendor\cadrum)
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-K8-red\crates\aether-contracts)
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-K8-red\crates\aether-kernel-occt)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-K8-red\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K8-red\crates\aether-kernel)
+error[E0432]: unresolved import `aether_contracts::NurbsPatchInput`
+  --> crates\aether-kernel\tests\wp_k8_nurbs.rs:31:45
+   |
+31 | use aether_contracts::{GeometryKernelTrait, NurbsPatchInput};
+   |                                             ^^^^^^^^^^^^^^^ no `NurbsPatchInput` in the root
+
+error[E0599]: no method named `nurbs_patch` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k8_nurbs.rs:150:10
+    |
+149 |       let handle = kernel
+    |  __________________-
+150 | |         .nurbs_patch(&planar, 4.0, "nurbs_planar_patch")
+    | |         -^^^^^^^^^^^ method not found in `OcctKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `nurbs_surface_solid` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k8_nurbs.rs:196:10
+    |
+195 |       let sphere_handle = kernel
+    |  _________________________-
+196 | |         .nurbs_surface_solid(&sphere, "nurbs_sphere")
+    | |_________-^^^^^^^^^^^^^^^^^^^
+    |
+help: there is a method `scale_solid` with a similar name, but with different arguments
+   --> crates\aether-contracts\src\lib.rs:710:5
+    |
+710 |     fn scale_solid(&self, _base_handle: u64, _factor: f64, _feature_tag: &str) -> Result<u64, String> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `nurbs_surface_solid` found for struct `AutoKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k8_nurbs.rs:236:10
+    |
+235 |       let routed = router
+    |  __________________-
+236 | |         .nurbs_surface_solid(&sphere, "nurbs_sphere_routed")
+    | |_________-^^^^^^^^^^^^^^^^^^^
+    |
+help: there is a method `scale_solid` with a similar name, but with different arguments
+   --> crates\aether-contracts\src\lib.rs:710:5
+    |
+710 |     fn scale_solid(&self, _base_handle: u64, _factor: f64, _feature_tag: &str) -> Result<u64, String> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `nurbs_surface_solid` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k8_nurbs.rs:255:25
+    |
+255 |     let ball_a = kernel.nurbs_surface_solid(&sphere, "nurbs_ball_a").expect("ball A");
+    |                         ^^^^^^^^^^^^^^^^^^^
+    |
+help: there is a method `scale_solid` with a similar name, but with different arguments
+   --> crates\aether-contracts\src\lib.rs:710:5
+    |
+710 |     fn scale_solid(&self, _base_handle: u64, _factor: f64, _feature_tag: &str) -> Result<u64, String> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `nurbs_surface_solid` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k8_nurbs.rs:256:25
+    |
+256 |     let ball_b = kernel.nurbs_surface_solid(&sphere, "nurbs_ball_b").expect("ball B");
+    |                         ^^^^^^^^^^^^^^^^^^^
+    |
+help: there is a method `scale_solid` with a similar name, but with different arguments
+   --> crates\aether-contracts\src\lib.rs:710:5
+    |
+710 |     fn scale_solid(&self, _base_handle: u64, _factor: f64, _feature_tag: &str) -> Result<u64, String> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `nurbs_surface_solid` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k8_nurbs.rs:294:10
+    |
+293 |       let ball = kernel
+    |  ________________-
+294 | |         .nurbs_surface_solid(&sphere, "nurbs_ball_half")
+    | |_________-^^^^^^^^^^^^^^^^^^^
+    |
+help: there is a method `scale_solid` with a similar name, but with different arguments
+   --> crates\aether-contracts\src\lib.rs:710:5
+    |
+710 |     fn scale_solid(&self, _base_handle: u64, _factor: f64, _feature_tag: &str) -> Result<u64, String> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `nurbs_patch` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k8_nurbs.rs:334:10
+    |
+333 |       let error = kernel
+    |  _________________-
+334 | |         .nurbs_patch(&two_by_two, 1.0, "bad")
+    | |         -^^^^^^^^^^^ method not found in `OcctKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `nurbs_patch` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k8_nurbs.rs:346:10
+    |
+345 |       let error = kernel
+    |  _________________-
+346 | |         .nurbs_patch(&bad_knots, 1.0, "bad")
+    | |         -^^^^^^^^^^^ method not found in `OcctKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `nurbs_patch` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k8_nurbs.rs:358:10
+    |
+357 |       let error = kernel
+    |  _________________-
+358 | |         .nurbs_patch(&bad_knots, 1.0, "bad")
+    | |         -^^^^^^^^^^^ method not found in `OcctKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `nurbs_patch` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k8_nurbs.rs:370:10
+    |
+369 |       let error = kernel
+    |  _________________-
+370 | |         .nurbs_patch(&bad_knots, 1.0, "bad")
+    | |         -^^^^^^^^^^^ method not found in `OcctKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `nurbs_patch` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k8_nurbs.rs:385:14
+    |
+384 |           let error = kernel
+    |  _____________________-
+385 | |             .nurbs_patch(&bad_weights, 1.0, "bad")
+    | |             -^^^^^^^^^^^ method not found in `OcctKernel`
+    | |_____________|
+    |
+
+error[E0599]: no method named `nurbs_patch` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k8_nurbs.rs:398:10
+    |
+397 |       let error = kernel
+    |  _________________-
+398 | |         .nurbs_patch(&bad_weights, 1.0, "bad")
+    | |         -^^^^^^^^^^^ method not found in `OcctKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `nurbs_patch` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k8_nurbs.rs:411:10
+    |
+410 |       let error = kernel
+    |  _________________-
+411 | |         .nurbs_patch(&bad_points, 1.0, "bad")
+    | |         -^^^^^^^^^^^ method not found in `OcctKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `nurbs_patch` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k8_nurbs.rs:429:10
+    |
+428 |       let error = kernel
+    |  _________________-
+429 | |         .nurbs_patch(&bad_net, 1.0, "bad")
+    | |         -^^^^^^^^^^^ method not found in `OcctKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `nurbs_patch` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k8_nurbs.rs:440:14
+    |
+439 |           let error = kernel
+    |  _____________________-
+440 | |             .nurbs_patch(&good, thickness, "bad")
+    | |             -^^^^^^^^^^^ method not found in `OcctKernel`
+    | |_____________|
+    |
+
+error[E0599]: no method named `nurbs_surface_solid` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k8_nurbs.rs:451:10
+    |
+450 |       let error = kernel
+    |  _________________-
+451 | |         .nurbs_surface_solid(&good, "bad")
+    | |_________-^^^^^^^^^^^^^^^^^^^
+    |
+help: there is a method `scale_solid` with a similar name, but with different arguments
+   --> crates\aether-contracts\src\lib.rs:710:5
+    |
+710 |     fn scale_solid(&self, _base_handle: u64, _factor: f64, _feature_tag: &str) -> Result<u64, String> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `nurbs_patch` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k8_nurbs.rs:462:10
+    |
+461 |       let error = analytic
+    |  _________________-
+462 | |         .nurbs_patch(&good, 1.0, "bad")
+    | |         -^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `nurbs_surface_solid` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k8_nurbs.rs:469:10
+    |
+468 |       let error = analytic
+    |  _________________-
+469 | |         .nurbs_surface_solid(&good, "bad")
+    | |_________-^^^^^^^^^^^^^^^^^^^
+    |
+help: there is a method `scale_solid` with a similar name, but with different arguments
+   --> crates\aether-kernel\src\tessellator.rs:816:5
+    |
+816 |     pub fn scale_solid(&self, base_handle: u64, factor: f64, feature_tag: &str) -> Result<u64, String> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Some errors have detailed explanations: E0432, E0599.
+For more information about an error, try `rustc --explain E0432`.
+error: could not compile `aether-kernel` (test "wp_k8_nurbs") due to 19 previous errors

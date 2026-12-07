@@ -255,7 +255,7 @@ fn main() {
         sdk_include.join("um"),
         sdk_include.join("shared"),
         sdk_include.join("winrt"),
-        occt_include,
+        occt_include.clone(),
     ];
     let include = env::join_paths(include.iter()).expect("no ';' inside the include paths");
 
@@ -331,11 +331,13 @@ fn main() {
     println!("cargo:rustc-link-search=native={}", out_dir.display());
     println!("cargo:rustc-link-lib=static=aether_nurbs_ffi");
     println!("cargo:rustc-cfg=has_nurbs_ffi");
+    // Toolchain provenance for the logs: OCCT comes from `OCCT_ROOT` (its own version), MSVC and
+    // the Windows SDK are separate inputs — do not print the Windows SDK version as "OCCT".
     println!(
-        "cargo:warning=aether-kernel-occt: NURBS bridge built against OCCT {sdk_version} SDK headers (MSVC toolset {})",
-        tools
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default()
+        "cargo:warning=aether-kernel-occt: NURBS bridge built: OCCT_ROOT={} (headers {}), MSVC toolset {}, Windows SDK {}",
+        env::var("OCCT_ROOT").unwrap_or_else(|_| "<unset>".into()),
+        occt_include.display(),
+        tools.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default(),
+        sdk_version
     );
 }
