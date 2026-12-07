@@ -13,6 +13,7 @@
 //!
 //! The cross-backend agreement checks live in `aether-kernel/tests/wp_k1_selector.rs` (they need
 //! both kernels in one test process).
+#![cfg(feature = "occt")]
 
 use aether_contracts::{SemanticPredicateContract as P, SemanticSelectorContract as Sel, TopologyDomain};
 use aether_kernel_occt::selector::resolve_edges;

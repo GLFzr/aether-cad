@@ -3,6 +3,7 @@
 //! `cadrum::Solid` is `Send + !Sync`, so `OcctKernel` can only satisfy
 //! `GeometryKernelTrait: Send + Sync` if the table is a `Mutex<HashMap<_, _>>` and no borrow of a
 //! stored solid escapes the lock.
+#![cfg(feature = "occt")]
 
 use aether_contracts::GeometryKernelTrait;
 

@@ -4,6 +4,7 @@
 //! (refusal text / degradation record). This test pins the structured API itself: every selected
 //! edge's estimate, the skipped subset, the common max safe radius and the suggested radius — and
 //! that previewing does not touch geometry or the handle table.
+#![cfg(feature = "occt")]
 
 use aether_contracts::{
     EdgeConvexityTag, GeometryKernelTrait, SemanticPredicateContract, SemanticSelectorContract, TopologyDomain,

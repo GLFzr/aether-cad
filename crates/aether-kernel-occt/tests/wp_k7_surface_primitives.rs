@@ -6,6 +6,7 @@
 //! export must name the analytic surface entity, and illegal parameters must be refused before
 //! they reach OCCT (a negative radius / self-intersecting torus would otherwise abort the process
 //! through the FFI boundary).
+#![cfg(feature = "occt")]
 
 use aether_contracts::GeometryKernelTrait;
 use aether_kernel_occt::OcctKernel;
