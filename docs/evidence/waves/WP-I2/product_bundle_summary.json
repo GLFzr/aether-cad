@@ -1,0 +1,55 @@
+{
+  "pmi": {
+    "datum_features": 0,
+    "dimensional_sizes": 1,
+    "entities": [
+      "dimensional_size:L"
+    ],
+    "entity_count": 1,
+    "geometric_tolerances": 0,
+    "ignored_tags": [],
+    "interpreted_tags": [],
+    "note": "no annotation is written for a parameter without a declared tolerance",
+    "profile": "AETHER PMI subset: DATUM_FEATURE / GEOMETRIC_TOLERANCE / DIMENSIONAL_SIZE_WITH_PATH attached to the AP242 shape representation"
+  },
+  "drawing": {
+    "available": true,
+    "dimension_count": 1,
+    "note": "the DXF DIMENSION/TEXT payload carries each model tolerance band; a parameter without a tolerance prints a bare nominal",
+    "skipped_sources": [],
+    "tolerance_dimension_count": 1,
+    "unmatched_seeds": []
+  },
+  "drawing_dimensions": [
+    {
+      "kind": "Horizontal",
+      "label": "L",
+      "measured_value_mm": 100.0,
+      "residual_mm": 0.0,
+      "source": "Parameter",
+      "tolerance": "±0.02",
+      "value_mm": 100.0,
+      "view": "Front"
+    }
+  ],
+  "schema": "AP242",
+  "bundle_info": {
+    "hlr_segments": 8,
+    "igs_bytes": 2349,
+    "igs_entity_count": 6,
+    "igs_nurbs_surfaces": 0,
+    "igs_rational_patches": 0,
+    "igs_representation": {
+      "entity_types": [
+        {
+          "count": 6,
+          "type": 190
+        }
+      ],
+      "kind": "ANALYTIC_SURFACE_RECORDS",
+      "trimmed": false
+    },
+    "stl_triangles": 12,
+    "stp_bytes": 15737
+  }
+}

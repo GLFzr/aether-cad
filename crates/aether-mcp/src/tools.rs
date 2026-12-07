@@ -1,9 +1,10 @@
-use aether_assembly::dfm::{DfmAuditor, DfmBodyRole, ManufacturingProcess};
+use aether_assembly::dfm::{tolerance_capability, DfmAuditor, DfmBodyRole, ManufacturingProcess};
 use aether_assembly::fea_lite::FastVoxelFeaSolver;
 use aether_assembly::kinematics::{AssemblyJoint, JointKind, MechanismAssembly, RigidBodyPart};
+use aether_assembly::tolerance::{inspection_plan, worst_case_clearance, ClearanceContribution};
 use aether_contracts::{
     ConstructiveOpKind, ConstructiveStepSnapshot, EdgeMetadataContract, FaceMetadataContract, GeometryKernelTrait,
-    MassPropertyAccuracy, SemanticPredicateContract, SemanticSelectorContract, SolidMetricsContract,
+    MassPropertyAccuracy, PhysicalUnit, SemanticPredicateContract, SemanticSelectorContract, SolidMetricsContract,
     SpatialAnchorContract, TessellatedSolidContract, TopologyDomain, DEFAULT_MATERIAL_DENSITY_KG_M3,
 };
 // Only the OCCT-gated STEP import report/classification helpers need these; a non-OCCT build must not
@@ -18,16 +19,21 @@ use aether_decompiler::honesty::{decompile_snapshot_verified, DecompileError};
 // instead of silently returning empty data (see docs/evidence/T5.5.log).
 #[cfg(feature = "occt")]
 use aether_kernel::auto_kernel::AutoKernel;
-use aether_kernel::hlr_drafting::{AnalyticalHlrEngine, HlrViewProjection, OrthoProjectionView};
+use aether_kernel::hlr_drafting::{
+    AnalyticalHlrEngine, DimensionSeed, DimensionTolerance, DrawingSpec, HlrViewProjection, OrthoProjectionView,
+};
 use aether_kernel::iges_io::Iges53Exporter;
 use aether_kernel::mesh_3mf_stl::{export_3mf_bytes, export_ascii_stl};
 use aether_kernel::sdf::{generate_lattice_infill_mesh, LatticeKind};
 #[cfg(not(feature = "occt"))]
 use aether_kernel::step_io::StepPart21Writer;
+use aether_kernel::step_io::{attach_ap242_pmi, census_step_pmi};
 #[cfg(not(feature = "occt"))]
 use aether_kernel::tessellator::HybridGeometryKernel;
+use aether_lang::ast::ModuleAst;
 use aether_lang::evaluator::IncrementalDagEvaluator;
 use aether_lang::parser::parse_aether_module;
+use aether_lang::tolerance::{pmi_from_module, ToleranceModel};
 use aether_render::constructive_player::ConstructiveTimelinePlayer;
 use aether_render::headless_vlm::HeadlessVlmSheetRenderer;
 use aether_render::visual_diff::compute_3d_git_visual_diff;
@@ -558,6 +564,138 @@ fn analytic_solid_unavailable(
          solid analytic-owned (box / cylinder / extrude / revolve / sweep / loft / boolean); the analytic \
          channels are available in both builds for analytic-owned handles",
     )
+}
+
+/// WP-I2 / M09: the validated tolerance snapshot of the loaded model.
+///
+/// Parsing the stored source is deliberate: the HTTP failure path clears `state.source_code`, so
+/// re-parsing on demand can never serve tolerances for a program that is no longer loaded. An
+/// empty source is an empty model (no tolerance), not an error.
+fn tolerance_model_of_source(source: &str) -> Result<ToleranceModel, String> {
+    if source.trim().is_empty() {
+        return Ok(ToleranceModel::default());
+    }
+    let ast = parse_aether_module(source)
+        .map_err(|diagnostic| format!("the stored source can no longer be parsed for tolerances: {diagnostic}"))?;
+    ToleranceModel::from_module(&ast)
+}
+
+fn tolerance_model_of_state(state: &McpWorkspaceState) -> Result<ToleranceModel, String> {
+    tolerance_model_of_source(&state.source_code)
+}
+
+/// Convert a `PhysicalUnit`-annotated length to millimetres (drawing seeds need mm).
+fn length_to_mm(value: f64, unit: PhysicalUnit) -> Option<f64> {
+    match unit {
+        PhysicalUnit::Millimeter => Some(value),
+        PhysicalUnit::Centimeter => Some(value * 10.0),
+        PhysicalUnit::Meter => Some(value * 1000.0),
+        PhysicalUnit::Inch => Some(value * 25.4),
+        _ => None,
+    }
+}
+
+/// The drawing dimension source of the loaded model: `@param` lengths (carrying their tolerance
+/// band) plus planar-sketch distance constraints. This is the same source definition the HTTP
+/// drawing channel uses, extended with the WP-I2 tolerance snapshot so the delivered DXF states
+/// the band instead of only the nominal value.
+fn drawing_seeds_from_model(ast: &ModuleAst, tolerance_model: &ToleranceModel) -> (Vec<DimensionSeed>, Vec<String>) {
+    let mut seeds = Vec::new();
+    let mut skipped = Vec::new();
+    for param in &ast.params {
+        match length_to_mm(param.default_value, param.unit) {
+            Some(mm) if mm.is_finite() && mm > 0.0 => {
+                let seed = DimensionSeed::parameter(param.name.clone(), mm);
+                let seed = match tolerance_model.tolerance_of(&param.name) {
+                    Some(tolerance) => match (tolerance.upper_deviation_mm(), tolerance.lower_deviation_mm()) {
+                        (Some(upper), Some(lower)) => match DimensionTolerance::new(upper, lower) {
+                            Ok(band) => seed.with_tolerance(Some(band)),
+                            Err(reason) => {
+                                skipped.push(format!(
+                                    "parameter '{}' has an unusable tolerance band for the drawing: {reason}",
+                                    param.name
+                                ));
+                                seed
+                            }
+                        },
+                        _ => seed,
+                    },
+                    None => seed,
+                };
+                seeds.push(seed);
+            }
+            _ => skipped.push(format!(
+                "parameter '{}' (unit {:?}) is not a linear length and has no drawing dimension",
+                param.name, param.unit
+            )),
+        }
+    }
+    for sketch in &ast.sketches {
+        for (index, item) in sketch.items.iter().enumerate() {
+            if let aether_lang::ast::SketchItemAst::Constraint {
+                kind,
+                scalar: Some(value),
+                ..
+            } = item
+            {
+                if kind == "distance" || kind == "dist_line" {
+                    if value.is_finite() && *value > 0.0 {
+                        seeds.push(DimensionSeed::sketch_distance(
+                            format!("sketch:{}:{}", sketch.name, index),
+                            *value,
+                        ));
+                    } else {
+                        skipped.push(format!(
+                            "sketch '{}' constraint #{} has a non-positive distance",
+                            sketch.name, index
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    (seeds, skipped)
+}
+
+/// Parse and answer the optional `worst_case_clearance` request of the DFM tool.
+///
+/// Request shape:
+/// `{"nominal_mm": 0.1, "contributions": [{"name": "hole_d", "sign": 1}, {"name": "shaft_d", "sign": -1}]}`.
+/// Absent → `Value::Null` (no stack-up was asked for). The arithmetic worst-case extremes and the
+/// interference flag come from [`worst_case_clearance`], which refuses a contribution without a
+/// declared tolerance instead of assuming the dimension is exact.
+fn parse_worst_case_request(args: &Value, model: &ToleranceModel) -> Result<Value, String> {
+    let Some(request) = args.get("worst_case_clearance").filter(|value| !value.is_null()) else {
+        return Ok(Value::Null);
+    };
+    let Some(nominal_mm) = request["nominal_mm"].as_f64() else {
+        return Err("worst_case_clearance.nominal_mm is required (the nominal clearance in millimetres)".to_string());
+    };
+    let Some(rows) = request["contributions"].as_array() else {
+        return Err(
+            "worst_case_clearance.contributions must be an array of {name, sign} rows (sign = +1 when \
+             a larger feature widens the gap, -1 when it narrows it)"
+                .to_string(),
+        );
+    };
+    let mut contributions = Vec::with_capacity(rows.len());
+    for row in rows {
+        let Some(name) = row["name"].as_str().filter(|name| !name.trim().is_empty()) else {
+            return Err("worst_case_clearance.contributions[] entry has no string `name`".to_string());
+        };
+        let Some(sign) = row["sign"].as_f64() else {
+            return Err(format!(
+                "worst_case_clearance contribution '{name}' has no numeric `sign` (+1 or -1)"
+            ));
+        };
+        contributions.push(ClearanceContribution {
+            name: name.to_string(),
+            sign,
+        });
+    }
+    let stack = worst_case_clearance(nominal_mm, model, &contributions)?;
+    serde_json::to_value(stack)
+        .map_err(|error| format!("the worst-case clearance result cannot be serialised: {error}"))
 }
 
 /// Human-readable name of the kernel the workspace drives (used in tool prose only).
@@ -1470,6 +1608,11 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 ));
             }
             let ast = parse_aether_module(&src).map_err(|d| d.to_string())?;
+            // WP-I2 / M09: a malformed tolerance or GD&T declaration fails the patch here, before
+            // any consumer could silently ignore it (register M09: the tolerance used to be pure
+            // metadata that nothing validated or consumed).
+            ToleranceModel::from_module(&ast).map_err(|reason| format!("invalid tolerance model: {reason}"))?;
+            pmi_from_module(&ast).map_err(|reason| format!("invalid PMI annotation: {reason}"))?;
             let report = state
                 .evaluator
                 .lock()
@@ -1530,6 +1673,13 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 .map_err(|d| format!("stored source can no longer be parsed: {}", d))?;
             let params = ast.to_ui_parameters();
             let feature_count = ast.features.len();
+            // WP-I2 / M09: the model snapshot's tolerance half plus the inspection table. The
+            // tolerance model is validated (malformed declarations are an `Err`, never silently
+            // dropped) and the inspection plan says how each band has to be measured.
+            let tolerance_model = tolerance_model_of_source(&state.source_code)?;
+            let pmi = pmi_from_module(&ast)?;
+            let planning = inspection_plan(&tolerance_model);
+            let pmi_entity_count = pmi.annotations.len() + tolerance_model.dimensional_size_pmi().len();
             Ok(tool_ok(
                 name,
                 SOURCE_WORKSPACE,
@@ -1538,11 +1688,30 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     "feature_count": feature_count,
                     "source_char_count": state.source_code.chars().count(),
                     "source_loaded": true,
+                    "tolerance_model": {
+                        "schema_version": tolerance_model.schema_version,
+                        "parameter_count": tolerance_model.parameters.len(),
+                        "parameters": tolerance_model.parameters,
+                        "note": "one row per `@param` that declares a tolerance band; a nominal-only \
+                                 parameter has no row and no PMI entity",
+                    },
+                    "inspection_plan": planning,
+                    "pmi": {
+                        "entity_count": pmi_entity_count,
+                        "interpreted": pmi.interpreted,
+                        "ignored": pmi.ignored,
+                        "profile": "AETHER PMI subset: DATUM_FEATURE / GEOMETRIC_TOLERANCE / \
+                                    DIMENSIONAL_SIZE_WITH_PATH attached to the AP242 shape representation",
+                    },
                 }),
                 Some(format!(
-                    "Parsed {} parameter(s) and {} feature pipeline(s).",
+                    "Parsed {} parameter(s) and {} feature pipeline(s); {} toleranced parameter(s), \
+                     {} inspection row(s), {} PMI entity(ies).",
                     params.len(),
-                    feature_count
+                    feature_count,
+                    tolerance_model.parameters.len(),
+                    planning.len(),
+                    pmi_entity_count
                 )),
             ))
         }
@@ -2338,7 +2507,25 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     ))
                 }
             };
-            let violations = match DfmAuditor::audit_snapshot_for_role(&snap, process, dfm_role(state)) {
+            // WP-I2 / M09 / R56: the tolerance snapshot of the loaded model participates in the
+            // DFM verdict (a band narrower than the process capability is a real finding), and an
+            // optional worst-case clearance request is answered from the same snapshot.
+            let tolerance_model = match tolerance_model_of_state(state) {
+                Ok(model) => model,
+                Err(reason) => {
+                    return Ok(tool_unsupported(
+                        name,
+                        reason,
+                        "fix the tolerance declarations in the loaded source",
+                    ))
+                }
+            };
+            let violations = match DfmAuditor::audit_part_with_tolerances(
+                &snap,
+                process,
+                dfm_role(state),
+                &tolerance_model.parameters,
+            ) {
                 Ok(violations) => violations,
                 Err(reason) => {
                     return Ok(tool_unsupported(
@@ -2352,6 +2539,23 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 ManufacturingProcess::Cnc3Axis => "Cnc3Axis",
                 ManufacturingProcess::InjectionMolding { .. } => "InjectionMolding",
             };
+            // Every tolerance finding is reported separately as well, so a caller does not have to
+            // string-match the combined `violations` list.
+            let tolerance_violations: Vec<Value> = violations
+                .iter()
+                .filter(|violation| violation.code.starts_with("DFM-TOL"))
+                .map(|violation| json!(violation))
+                .collect();
+            let worst_case = match parse_worst_case_request(args, &tolerance_model) {
+                Ok(value) => value,
+                Err(reason) => {
+                    return Ok(tool_unsupported(
+                        name,
+                        reason,
+                        "check the worst_case_clearance arguments and the model's tolerances",
+                    ))
+                }
+            };
             Ok(tool_ok(
                 name,
                 SOURCE_KERNEL,
@@ -2361,12 +2565,20 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     "feature_name": snap.feature_name,
                     "violation_count": violations.len(),
                     "violations": violations,
+                    "tolerance_violations": tolerance_violations,
+                    "tolerance_count": tolerance_model.parameters.len(),
+                    "tolerances": tolerance_model.parameters,
+                    "tolerance_policy": tolerance_capability(process),
+                    "worst_case_clearance": worst_case,
                 }),
                 Some(format!(
-                    "DFM ({}) on step {}: {} violation(s).",
+                    "DFM ({}) on step {}: {} violation(s), {} of them tolerance-band findings from {} \
+                     toleranced parameter(s).",
                     process_name,
                     snap.step_index,
-                    violations.len()
+                    violations.len(),
+                    json!(tolerance_violations).as_array().map(Vec::len).unwrap_or(0),
+                    tolerance_model.parameters.len()
                 )),
             ))
         }
@@ -2891,6 +3103,70 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
             let stl_str = export_ascii_stl(part_name, &mesh);
             let three_mf = base64::engine::general_purpose::STANDARD.encode(export_3mf_bytes(part_name, &mesh));
 
+            // WP-I2 / M09 / R56: attach the model's AP242 PMI entities (tolerance-driven
+            // DIMENSIONAL_SIZE_WITH_PATH, `@geometric_tolerance` / `@datum`) to the exported STEP.
+            // Both backends write geometry without a PMI channel (`write_step` has no annotation
+            // argument, contract D16 #19), so the export layer appends them once for both. A model
+            // without tolerated parameters / GD&T tags gets no entity — never a fabricated one.
+            let pmi_attachment = (|| -> Result<(String, Value), String> {
+                let mut annotations: Vec<aether_kernel::exact_brep::StepPmiAnnotation> = Vec::new();
+                let mut interpreted: Vec<aether_lang::tolerance::ModelPmiTag> = Vec::new();
+                let mut ignored: Vec<String> = Vec::new();
+                if !state.source_code.trim().is_empty() {
+                    let ast = parse_aether_module(&state.source_code).map_err(|diagnostic| {
+                        format!("the loaded source can no longer be parsed for PMI: {diagnostic}")
+                    })?;
+                    let model = ToleranceModel::from_module(&ast)?;
+                    let mapping = pmi_from_module(&ast)?;
+                    interpreted = mapping.interpreted;
+                    ignored = mapping.ignored;
+                    annotations.extend(mapping.annotations);
+                    annotations.extend(model.dimensional_size_pmi());
+                }
+                let annotated = attach_ap242_pmi(&stp_content, &annotations)?;
+                let census = census_step_pmi(&annotated);
+                let names: Vec<String> = annotations
+                    .iter()
+                    .map(|annotation| match annotation {
+                        aether_kernel::exact_brep::StepPmiAnnotation::DatumFeature { label, .. } => {
+                            format!("datum:{label}")
+                        }
+                        aether_kernel::exact_brep::StepPmiAnnotation::GeometricTolerance { kind, .. } => {
+                            format!("geometric_tolerance:{kind}")
+                        }
+                        aether_kernel::exact_brep::StepPmiAnnotation::DimensionalSizeWithTolerance { name, .. } => {
+                            format!("dimensional_size:{name}")
+                        }
+                    })
+                    .collect();
+                Ok((
+                    annotated,
+                    json!({
+                        "entity_count": census.total,
+                        "datum_features": census.datum_features,
+                        "geometric_tolerances": census.geometric_tolerances,
+                        "dimensional_sizes": census.dimensional_sizes,
+                        "entities": names,
+                        "interpreted_tags": interpreted,
+                        "ignored_tags": ignored,
+                        "profile": "AETHER PMI subset: DATUM_FEATURE / GEOMETRIC_TOLERANCE / \
+                                    DIMENSIONAL_SIZE_WITH_PATH attached to the AP242 shape representation",
+                        "note": "no annotation is written for a parameter without a declared tolerance",
+                    }),
+                ))
+            })();
+            let (stp_content, pmi_payload) = match pmi_attachment {
+                Ok(value) => value,
+                Err(reason) => {
+                    return Ok(tool_unsupported(
+                        name,
+                        format!("the AP242 PMI entities cannot be attached to this export: {reason}"),
+                        "fix the tolerance/GD&T declarations of the loaded model; an export that silently \
+                         drops them would not be the AP242 PMI file it claims to be",
+                    ))
+                }
+            };
+
             let mut unavailable = Map::new();
             unavailable.insert(
                 "sheetmetal_dxf".to_string(),
@@ -2902,6 +3178,23 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
             // an analytic-owned handle produces real bytes, an OCCT-owned handle reports each
             // channel through `unavailable[channel]` (the HTTP layer turns that into an explicit
             // 501) — never an empty string that a caller could mistake for a successful export.
+            // WP-I2 / M09: the drawing channel below is driven by the same model source (parameters
+            // + their tolerance bands + sketch distance constraints) the HTTP drawing channel uses.
+            let drawing_ast = if state.source_code.trim().is_empty() {
+                None
+            } else {
+                parse_aether_module(&state.source_code).ok()
+            };
+            let (drawing_seeds, drawing_skipped) = match drawing_ast.as_ref() {
+                Some(ast) => match tolerance_model_of_source(&state.source_code) {
+                    Ok(model) => drawing_seeds_from_model(ast, &model),
+                    Err(reason) => (Vec::new(), vec![reason]),
+                },
+                None => (Vec::new(), Vec::new()),
+            };
+            let mut drawing_channel: Option<(String, Value)> = None;
+            let mut drawing_unavailable: Option<String> = None;
+
             let (
                 igs_content,
                 igs_surface_count,
@@ -2921,6 +3214,65 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     let hlr_dxf = AnalyticalHlrEngine::export_three_view_dxf(solid);
                     let top_view = AnalyticalHlrEngine::project_view(solid, OrthoProjectionView::Top);
                     let top_view_dxf = hlr_projection_to_dxf(&top_view, "TOP_VIEW");
+                    // WP-I2 / M09: the parametric drawing with dimension tolerance bands. A
+                    // drawing whose dimensions cannot be anchored to a measured 3D quantity is
+                    // reported through `unavailable` instead of being delivered with invented
+                    // dimensions (the WP-D4 rule).
+                    if drawing_seeds.is_empty() {
+                        drawing_unavailable = Some(
+                            "the loaded model declares no @param length and no planar-sketch distance \
+                             constraint, so a drawing would have to invent its dimensions"
+                                .to_string(),
+                        );
+                    } else {
+                        let drawing_spec = DrawingSpec {
+                            part_name: part_name.to_string(),
+                            ..DrawingSpec::default()
+                        };
+                        let export = AnalyticalHlrEngine::export_drawing_dxf(solid, &drawing_seeds, &drawing_spec);
+                        if export.dimension_report.dimensions.is_empty() {
+                            drawing_unavailable = Some(format!(
+                                "none of the model source dimensions could be anchored to a measured 3D \
+                                 quantity (unmatched: {:?})",
+                                export.dimension_report.unmatched_seeds
+                            ));
+                        } else {
+                            let dimensions: Vec<Value> = export
+                                .dimension_report
+                                .dimensions
+                                .iter()
+                                .map(|dimension| {
+                                    json!({
+                                        "label": dimension.label,
+                                        "kind": dimension.kind,
+                                        "view": dimension.view,
+                                        "value_mm": dimension.value_mm,
+                                        "measured_value_mm": dimension.measured_value_mm,
+                                        "residual_mm": dimension.residual_mm,
+                                        "tolerance": dimension.tolerance.map(|tolerance| tolerance.format_text()),
+                                        "source": dimension.source,
+                                    })
+                                })
+                                .collect();
+                            let tolerance_count = dimensions
+                                .iter()
+                                .filter(|dimension| dimension["tolerance"].is_string())
+                                .count();
+                            drawing_channel = Some((
+                                export.text,
+                                json!({
+                                    "available": true,
+                                    "dimension_count": dimensions.len(),
+                                    "tolerance_dimension_count": tolerance_count,
+                                    "dimensions": dimensions,
+                                    "unmatched_seeds": export.dimension_report.unmatched_seeds,
+                                    "skipped_sources": drawing_skipped,
+                                    "note": "the DXF DIMENSION/TEXT payload carries each model tolerance \
+                                             band; a parameter without a tolerance prints a bare nominal",
+                                }),
+                            ));
+                        }
+                    }
                     (
                         igs_value,
                         igs_count,
@@ -2957,6 +3309,7 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                         "top_view_dxf".to_string(),
                         json!(format!("the analytical top-view DXF {analytic_reason}")),
                     );
+                    drawing_unavailable = Some(format!("the parametric DXF drawing {analytic_reason}"));
                     (
                         Value::Null,
                         Value::Null,
@@ -2968,6 +3321,16 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                         Value::Null,
                         Value::Null,
                     )
+                }
+            };
+
+            let (drawing_dxf, drawing_summary) = match drawing_channel {
+                Some((text, summary)) => (json!(text), summary),
+                None => {
+                    let reason = drawing_unavailable
+                        .unwrap_or_else(|| "the parametric drawing channel is unavailable for this handle".to_string());
+                    unavailable.insert("drawing_dxf".to_string(), json!(reason));
+                    (Value::Null, json!({ "available": false, "reason": reason }))
                 }
             };
 
@@ -2991,12 +3354,17 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 "schema_error": stp_schema_error,
                 "schema_source": "bundle.stp FILE_SCHEMA (contract D17)",
                 "solid": view.name,
+                // WP-I2 / M09: what the STEP really carries as AP242 PMI, and the drawing
+                // tolerance summary (the DXF itself is `bundle.drawing_dxf`).
+                "pmi": pmi_payload,
+                "drawing": drawing_summary,
                 "bundle": {
                     "stp": stp_content,
                     "igs": igs_content,
                     "hlr_svg": hlr_svg,
                     "hlr_dxf": hlr_dxf,
                     "top_view_dxf": top_view_dxf,
+                    "drawing_dxf": drawing_dxf,
                     "sheetmetal_dxf": Value::Null,
                     "stl": stl_str,
                     "three_mf_base64": three_mf,

@@ -1431,6 +1431,100 @@ fn empty_projection(view: OrthoProjectionView) -> HlrViewProjection {
 // Dimension source: measurements + matching
 // ---------------------------------------------------------------------------
 
+/// WP-I2 / M09 / R56: the tolerance band a drawing dimension carries, in millimetres.
+///
+/// Started life as "metadata only" (register M09); this is the drawing-side consumer: the DXF
+/// `DIMENSION`/`TEXT` payload and the SVG text print the `±` (or `+upper/lower`) band next to the
+/// nominal value, so a delivered drawing states the requirement instead of hiding it in a JSON
+/// side channel.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct DimensionTolerance {
+    /// Signed upper deviation in mm (`>= lower_deviation_mm`).
+    pub upper_deviation_mm: f64,
+    /// Signed lower deviation in mm.
+    pub lower_deviation_mm: f64,
+}
+
+impl DimensionTolerance {
+    /// Symmetric `±value` band.
+    pub fn symmetric(deviation_mm: f64) -> Self {
+        Self {
+            upper_deviation_mm: deviation_mm,
+            lower_deviation_mm: -deviation_mm,
+        }
+    }
+
+    /// Explicit signed band; refuses a non-finite or empty band (upper < lower) — a drawing must
+    /// never print a tolerance that cannot be manufactured.
+    pub fn new(upper_deviation_mm: f64, lower_deviation_mm: f64) -> Result<Self, String> {
+        if !upper_deviation_mm.is_finite() || !lower_deviation_mm.is_finite() {
+            return Err(format!(
+                "dimension tolerance ({upper_deviation_mm}, {lower_deviation_mm}) is not finite; a \
+                 drawing cannot print a non-finite tolerance"
+            ));
+        }
+        if upper_deviation_mm < lower_deviation_mm {
+            return Err(format!(
+                "dimension tolerance upper deviation {upper_deviation_mm} is smaller than the lower \
+                 deviation {lower_deviation_mm} (上偏差 < 下偏差); refusing to print an empty band"
+            ));
+        }
+        Ok(Self {
+            upper_deviation_mm,
+            lower_deviation_mm,
+        })
+    }
+
+    /// `true` when the band is symmetric around the nominal.
+    pub fn is_symmetric(&self) -> bool {
+        (self.upper_deviation_mm + self.lower_deviation_mm).abs() <= 1e-12
+    }
+
+    /// Plain (Unicode) rendering used by JSON payloads: `±0.02`, `+0.021/0`, `-0.013/-0.021`.
+    pub fn format_text(&self) -> String {
+        let fmt = |deviation: f64| -> String {
+            let rounded = (deviation * 1000.0).round() / 1000.0;
+            if rounded.abs() < 1e-12 {
+                "0".to_string()
+            } else {
+                format!("{rounded:.3}")
+                    .trim_end_matches('0')
+                    .trim_end_matches('.')
+                    .to_string()
+            }
+        };
+        if self.is_symmetric() {
+            format!("\u{00b1}{}", fmt(self.upper_deviation_mm.abs()))
+        } else {
+            let signed = |deviation: f64| -> String {
+                if deviation.abs() < 1e-12 {
+                    "0".to_string()
+                } else if deviation > 0.0 {
+                    format!("+{}", fmt(deviation))
+                } else {
+                    format!("-{}", fmt(deviation.abs()))
+                }
+            };
+            format!(
+                "{}/{}",
+                signed(self.upper_deviation_mm),
+                signed(self.lower_deviation_mm)
+            )
+        }
+    }
+
+    /// DXF rendering: AutoCAD's `%%p` control code is the portable plus/minus glyph of the DXF
+    /// R2000 subset this writer emits, so the band survives as text instead of a raw UTF-8 `±`
+    /// that a strict DXF consumer may mis-decode.
+    pub fn format_dxf(&self) -> String {
+        if self.is_symmetric() {
+            self.format_text().replace('\u{00b1}', "%%p")
+        } else {
+            self.format_text()
+        }
+    }
+}
+
 /// Where a dimension value comes from. WP-D4 fixes the dimension source to the model's own
 /// parameters and sketch distance constraints — dimensions are *not* hand-written constants.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1447,6 +1541,10 @@ pub struct DimensionSeed {
     pub label: String,
     pub value_mm: f64,
     pub source: DimensionSeedSource,
+    /// WP-I2 / M09: tolerance band from the model's tolerance snapshot. `None` = the parameter
+    /// declares no tolerance, so the drawing prints a bare nominal (never a fabricated zero band).
+    #[serde(default)]
+    pub tolerance: Option<DimensionTolerance>,
 }
 
 impl DimensionSeed {
@@ -1455,6 +1553,17 @@ impl DimensionSeed {
             label: label.into(),
             value_mm,
             source: DimensionSeedSource::Parameter,
+            tolerance: None,
+        }
+    }
+
+    /// A dimension whose model parameter carries a tolerance band (WP-I2).
+    pub fn parameter_with_tolerance(label: impl Into<String>, value_mm: f64, tolerance: DimensionTolerance) -> Self {
+        Self {
+            label: label.into(),
+            value_mm,
+            source: DimensionSeedSource::Parameter,
+            tolerance: Some(tolerance),
         }
     }
 
@@ -1463,7 +1572,14 @@ impl DimensionSeed {
             label: label.into(),
             value_mm,
             source: DimensionSeedSource::SketchDistance,
+            tolerance: None,
         }
+    }
+
+    /// Attach (or clear) the tolerance band of this dimension.
+    pub fn with_tolerance(mut self, tolerance: Option<DimensionTolerance>) -> Self {
+        self.tolerance = tolerance;
+        self
     }
 }
 
@@ -1491,6 +1607,9 @@ pub struct MatchedDimension {
     pub residual_mm: f64,
     pub source: DimensionSeedSource,
     pub view: OrthoProjectionView,
+    /// WP-I2 / M09: tolerance band carried by this dimension (`None` = no declared tolerance).
+    #[serde(default)]
+    pub tolerance: Option<DimensionTolerance>,
     /// First extension-line origin in 3D (WCS).
     pub anchor_a: [f64; 3],
     /// Second extension-line origin in 3D (WCS).
@@ -1698,6 +1817,7 @@ pub fn match_dimension_seeds(solid: &BRepSolid, seeds: &[DimensionSeed]) -> Dime
                     residual_mm: residual,
                     source: seed.source,
                     view: c.view,
+                    tolerance: seed.tolerance,
                     anchor_a: c.anchor_a,
                     anchor_b: c.anchor_b,
                 });
@@ -1767,6 +1887,8 @@ struct PlacedDimension {
     kind: DrawingDimensionKind,
     label: String,
     value_mm: f64,
+    /// WP-I2 / M09: the band printed next to the nominal value.
+    tolerance: Option<DimensionTolerance>,
     a: Point2<f64>,
     b: Point2<f64>,
     view_bbox_min: Point2<f64>,
@@ -1853,6 +1975,7 @@ impl ComposedDrawing {
                 kind: dim.kind,
                 label: dim.label.clone(),
                 value_mm: dim.value_mm,
+                tolerance: dim.tolerance,
                 a,
                 b,
                 view_bbox_min: vmin,
@@ -2369,18 +2492,28 @@ pub fn format_dimension_value(value_mm: f64) -> String {
 }
 
 fn dimension_plain_text(dim: &PlacedDimension) -> String {
-    match dim.kind {
+    let nominal = match dim.kind {
         DrawingDimensionKind::Diameter => format!("%%c{}", format_dimension_value(dim.value_mm)),
         DrawingDimensionKind::Radius => format!("R{}", format_dimension_value(dim.value_mm)),
         _ => format_dimension_value(dim.value_mm),
+    };
+    match dim.tolerance {
+        // WP-I2 / M09: the DXF dimension text carries the band (`100 %%p0.02`), so a delivered
+        // drawing states the tolerance instead of only the nominal.
+        Some(tolerance) => format!("{nominal} {}", tolerance.format_dxf()),
+        None => nominal,
     }
 }
 
 fn svg_dimension_text(dim: &PlacedDimension) -> String {
-    match dim.kind {
+    let nominal = match dim.kind {
         DrawingDimensionKind::Diameter => format!("\u{2300}{}", format_dimension_value(dim.value_mm)),
         DrawingDimensionKind::Radius => format!("R{}", format_dimension_value(dim.value_mm)),
         _ => format_dimension_value(dim.value_mm),
+    };
+    match dim.tolerance {
+        Some(tolerance) => format!("{nominal} {}", tolerance.format_text()),
+        None => nominal,
     }
 }
 

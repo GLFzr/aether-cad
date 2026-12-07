@@ -1,6 +1,6 @@
 use aether_contracts::{
-    EdgeConvexityTag, SemanticPredicateContract, SemanticSelectorContract, SourceSpanContract, SurfaceTypeTag,
-    TopologyDomain,
+    EdgeConvexityTag, PhysicalUnit, SemanticPredicateContract, SemanticSelectorContract, SourceSpanContract,
+    SurfaceTypeTag, TopologyDomain,
 };
 use aether_math::units::{Dimension, Quantity};
 use serde::{Deserialize, Serialize};
@@ -166,12 +166,19 @@ impl<'a> Parser<'a> {
                                 ))
                             }
                         };
+                        // WP-I2 / M09: the tolerance literal (`+-0.02mm`) that used to be stored as
+                        // bare metadata is captured with its own unit so the tolerance model can
+                        // tell `+-0.02mm` on an inch parameter from `+-0.02in`.
                         let mut tol_up = None;
                         let mut tol_lo = None;
-                        if let TokenKind::Tolerance { value, .. } = self.peek().kind {
+                        let mut tol_unit: Option<PhysicalUnit> = None;
+                        let mut tol_symmetric = false;
+                        if let TokenKind::Tolerance { value, unit } = self.peek().kind {
                             self.advance();
                             tol_up = Some(value);
                             tol_lo = Some(-value);
+                            tol_unit = Some(unit);
+                            tol_symmetric = true;
                         }
                         if self.peek().kind == TokenKind::Semi {
                             self.advance();
@@ -182,6 +189,11 @@ impl<'a> Parser<'a> {
                         let mut step = 0.5;
                         let mut min_declared = false;
                         let mut max_declared = false;
+                        // WP-I2 / M09: explicit upper_tol / lower_tol arguments express a
+                        // unilateral (size-code style) band the `+-` literal cannot write.
+                        let mut tol_explicit = false;
+                        let mut tol_up_unit: Option<PhysicalUnit> = None;
+                        let mut tol_lo_unit: Option<PhysicalUnit> = None;
                         for a in &args {
                             match a.name.as_str() {
                                 "group" => {
@@ -206,8 +218,59 @@ impl<'a> Parser<'a> {
                                         step = value;
                                     }
                                 }
+                                "upper_tol" | "lower_tol" => {
+                                    if tol_symmetric {
+                                        return Err(self.diag(
+                                            "A @param cannot declare both a `+-` tolerance literal and \
+                                             an explicit upper_tol/lower_tol band",
+                                            "Use either `param x = 10.0mm +-0.02mm;` or \
+                                             `@param(upper_tol = 0.02mm, lower_tol = 0.0mm) param x = 10.0mm;`",
+                                        ));
+                                    }
+                                    let Some((value, unit)) = crate::tolerance::deviation_literal(&a.value) else {
+                                        return Err(self.diag(
+                                            "upper_tol/lower_tol must be a numeric deviation literal",
+                                            "Use e.g. `upper_tol = 0.021mm, lower_tol = 0.0mm` (signed deviations)",
+                                        ));
+                                    };
+                                    tol_explicit = true;
+                                    if a.name == "upper_tol" {
+                                        tol_up = Some(value);
+                                        tol_up_unit = Some(unit);
+                                    } else {
+                                        tol_lo = Some(value);
+                                        tol_lo_unit = Some(unit);
+                                    }
+                                }
                                 _ => {}
                             }
+                        }
+                        if tol_explicit {
+                            // The two deviations must be expressed in one physical dimension; a
+                            // unit-less literal means "in the parameter's own unit" (Dimensionless)
+                            // and defers to a unit-carrying sibling.
+                            let mut declared_unit: Option<PhysicalUnit> = None;
+                            for unit in [tol_up_unit, tol_lo_unit].into_iter().flatten() {
+                                if unit == PhysicalUnit::Dimensionless {
+                                    continue;
+                                }
+                                match declared_unit {
+                                    None => declared_unit = Some(unit),
+                                    Some(previous) if previous == unit => {}
+                                    Some(previous) => {
+                                        return Err(self.diag(
+                                            &format!(
+                                                "upper_tol and lower_tol are written in different units \
+                                                 ({:?} vs {:?})",
+                                                previous, unit
+                                            ),
+                                            "Write both deviations in one unit (or unit-less, in the \
+                                             parameter's own unit)",
+                                        ));
+                                    }
+                                }
+                            }
+                            tol_unit = Some(declared_unit.unwrap_or(PhysicalUnit::Dimensionless));
                         }
                         params.push(ParamDecl {
                             name: pname.lexeme,
@@ -221,6 +284,8 @@ impl<'a> Parser<'a> {
                             unit,
                             tolerance_upper: tol_up,
                             tolerance_lower: tol_lo,
+                            tolerance_unit: tol_unit,
+                            tolerance_declared_by_explicit: tol_explicit,
                             literal_span: lit_span,
                         });
                     } else {
@@ -247,6 +312,18 @@ impl<'a> Parser<'a> {
                         TokenKind::Number { value, unit } => (value, unit, val_tok.span),
                         _ => return Err(self.diag("Expected numeric literal for param", "Use a literal like `50.0mm`")),
                     };
+                    // WP-I2 / M09: a bare `param x = 10.0mm +-0.02mm;` declaration carries the same
+                    // tolerance semantics as the `@param(...)` form; capturing it here keeps the two
+                    // declaration forms from disagreeing about what the model tolerances are.
+                    let mut tolerance_upper = None;
+                    let mut tolerance_lower = None;
+                    let mut tolerance_unit = None;
+                    if let TokenKind::Tolerance { value, unit } = self.peek().kind {
+                        self.advance();
+                        tolerance_upper = Some(value);
+                        tolerance_lower = Some(-value);
+                        tolerance_unit = Some(unit);
+                    }
                     if self.peek().kind == TokenKind::Semi {
                         self.advance();
                     }
@@ -260,8 +337,10 @@ impl<'a> Parser<'a> {
                         step: 0.5,
                         default_value: default_val,
                         unit,
-                        tolerance_upper: None,
-                        tolerance_lower: None,
+                        tolerance_upper,
+                        tolerance_lower,
+                        tolerance_unit,
+                        tolerance_declared_by_explicit: false,
                         literal_span: lit_span,
                     });
                 }
