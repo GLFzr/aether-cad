@@ -394,6 +394,37 @@ pub enum ConstructiveOpKind {
     /// `feature_name`; `volume_after_mm3` is the closed form of the analytic surface, not a
     /// faceted approximation, whenever the owning backend carries the exact representation.
     SurfacePrimitive,
+    /// An **open** NURBS patch thickened into a one-sided wall solid (Contract v3.6, D19 #1).
+    /// Unlike [`Self::SurfacePrimitive`], the body is not a closed analytic surface: the volume is
+    /// that of the wall solid the patch was thickened into.
+    NurbsPatch,
+    /// A **closed** NURBS control-net patch and the solid it encloses (Contract v3.6, D19 #2).
+    NurbsSurface,
+}
+
+/// Tensor-product NURBS control net handed to a kernel backend (Contract v3.6, D19).
+///
+/// The layout is normative and is validated before any backend sees OCCT:
+///
+/// * `control_points` is row-major, `nu` rows by `nv` columns (`u` outer, `v` inner).
+/// * `knots_u` / `knots_v` are the **expanded, clamped** knot vectors: length
+///   `poles + degree + 1`, non-decreasing, with `degree + 1` repeats at both ends.
+/// * `weights` is `None` for the non-rational surface or exactly one finite, strictly positive
+///   value per control point.
+///
+/// A closed patch means the first and last control-net rows/columns *coincide*; the clamped form
+/// carries no periodic flag. Anything that does not satisfy the above is an explicit `Err`
+/// (contract D17): a backend never repairs, clamps or samples the net.
+#[derive(Debug, Clone, Copy)]
+pub struct NurbsPatchInput<'a> {
+    pub control_points: &'a [[f64; 3]],
+    pub nu: usize,
+    pub nv: usize,
+    pub degree_u: usize,
+    pub degree_v: usize,
+    pub knots_u: &'a [f64],
+    pub knots_v: &'a [f64],
+    pub weights: Option<&'a [f64]>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -671,6 +702,35 @@ pub trait GeometryKernelTrait: Send + Sync {
         _target_tolerance_mm: f64,
     ) -> Result<(u64, crate::contract_v3_7::tolerance::SewReportContract), String> {
         Err("sew_solid: unsupported by this kernel (contract v3.7 D20.3)".into())
+    }
+
+    // ========================================================================
+    // Contract v3.6 (D19, additive): NURBS control-net input (WP-K8).
+    //
+    // Both methods take a [`NurbsPatchInput`] — a tensor-product control net with explicit
+    // degrees, expanded clamped knot vectors and optional weights. The *only* accepted normals
+    // and closure rules are the ones documented on that struct; a net that violates them, or a
+    // backend that cannot build an exact `Geom_BSplineSurface`, must return an explicit `Err`.
+    //
+    // * `nurbs_patch`: the net is **open** in at least one direction; the returned handle is the
+    //   one-sided wall solid of `thickness_mm` mm built on the `+du x +dv` side of the surface.
+    //   The wall volume is the product of the patch area and the thickness for a planar patch.
+    // * `nurbs_surface_solid`: the net is **closed** (first/last rows or columns coincide); the
+    //   returned handle is the solid the surface encloses.
+    //
+    // Neither method may silently fall back to a faceted or interpolated stand-in: the default
+    // implementation is an explicit `Err`, so a backend that cannot honour the control net refuses
+    // instead of substituting a different surface (contract D17 #3).
+    // ========================================================================
+
+    /// Open NURBS patch thickened into a wall solid (contract v3.6 D19 #1). Default `Err`.
+    fn nurbs_patch(&self, _net: &NurbsPatchInput<'_>, _thickness_mm: f64, _feature_tag: &str) -> Result<u64, String> {
+        Err("nurbs_patch: unsupported by this kernel (contract v3.6 D19 #1)".into())
+    }
+
+    /// Closed NURBS patch and the solid it encloses (contract v3.6 D19 #2). Default `Err`.
+    fn nurbs_surface_solid(&self, _net: &NurbsPatchInput<'_>, _feature_tag: &str) -> Result<u64, String> {
+        Err("nurbs_surface_solid: unsupported by this kernel (contract v3.6 D19 #2)".into())
     }
 
     fn boolean_op(

@@ -16,6 +16,7 @@
 //! The negative controls are equally load-bearing: fillet/chamfer must not silently return the
 //! untouched base (contract D15.5), a shell that changes nothing must be rejected (contract D4.3),
 //! and the base handle must stay valid after every feature (handle table, contract D1).
+#![cfg(feature = "occt")]
 
 use aether_contracts::{
     ConstructiveOpKind, EdgeConvexityTag, GeometryKernelTrait, SemanticPredicateContract, SemanticSelectorContract,

@@ -9,3 +9,8 @@ tools/docs_gate/* text eol=lf
 # byte-for-byte into the aether-app binary with include_bytes! and served as the offline product
 # asset. Never apply EOL conversion: blob bytes === checkout bytes === embedded bytes === HTTP bytes.
 apps/workbench-ui/dist/** -text
+# WP-D6/gate-fix: importer fixtures are parsed from raw bytes and the tests anchor on exact
+# text; `core.autocrlf=true` must not rewrite them (it turned LF fixtures into CRLF and broke
+# `unreadable_dxf_iges_is_explicit` on a fresh checkout / after merge).
+docs/evidence/waves/**/fixtures/** -text
+crates/aether-app/tests/fixtures/** -text

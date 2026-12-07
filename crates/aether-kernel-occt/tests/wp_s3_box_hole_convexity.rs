@@ -19,6 +19,7 @@
 //! The OCCT backend derives convexity from an independent two-sided `contains` probe (contract
 //! D7.5) rather than from a dihedral sign, so this is a real cross-check of the classification the
 //! analytic backend reports for the same fixture (`aether-kernel/tests/wp_s3_convexity.rs`).
+#![cfg(feature = "occt")]
 
 use aether_contracts::{ConstructiveOpKind, EdgeConvexityTag, GeometryKernelTrait};
 use aether_kernel_occt::OcctKernel;

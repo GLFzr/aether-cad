@@ -7,6 +7,7 @@
 //! in the crate's own unit tests (`src/metrics.rs`, `mod watertight_shell_cases`). This integration
 //! test covers what the public trait can build today and asserts that the false negative is
 //! documented where the proxy is defined.
+#![cfg(feature = "occt")]
 
 use aether_contracts::GeometryKernelTrait;
 use aether_kernel_occt::OcctKernel;

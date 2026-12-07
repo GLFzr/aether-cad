@@ -8,6 +8,16 @@
 //! scaling / sewing, and a **tolerance-parameterised boolean and sewing stage** that reports what
 //! it actually did.
 //!
+//! # Relationship to `aether-lang`'s tolerance module (read this before reviewing)
+//!
+//! `aether_lang::tolerance` (WP-I2 / M09 / R56) is a different concept with a similar name: it is
+//! **engineering tolerance** — the `+-0.02mm` band of a parameter, consumed by DFM feasibility,
+//! clearance stack-up, drawing dimensions, the inspection plan and AP242 PMI. This module is
+//! **geometric kernel tolerance** — how far a stored face/edge/vertex may be from the ideal shape,
+//! consumed by boolean/transform/scale/sewing and reported per constructive step. The two never
+//! share code or types; a review comment on "why two tolerance models" should land here, not on the
+//! engineering-tolerance package.
+//!
 //! # Where the default numbers come from
 //!
 //! | Model | Value | Why |

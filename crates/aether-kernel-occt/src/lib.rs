@@ -57,6 +57,11 @@ pub mod io;
 pub mod mesh;
 #[cfg(feature = "occt")]
 pub mod metrics;
+/// NURBS control-net input (WP-K8, contract v3.6 D19).
+///
+/// Compiled with and without the `occt` feature: the validation half is backend-independent, and
+/// the OCCT half degrades to an explicit `Err` when the feature (or the native bridge) is absent.
+pub mod nurbs;
 #[cfg(feature = "occt")]
 pub mod primitives;
 #[cfg(feature = "occt")]
@@ -468,6 +473,25 @@ impl GeometryKernelTrait for OcctKernel {
         primitives::torus_solid(self, major_radius, minor_radius, center, axis)
     }
 
+    // ---- Contract v3.6 (D19): NURBS control-net input (WP-K8) ---------------
+
+    fn nurbs_patch(
+        &self,
+        net: &aether_contracts::NurbsPatchInput<'_>,
+        thickness_mm: f64,
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        nurbs::kernel_nurbs_patch(self, net, thickness_mm)
+    }
+
+    fn nurbs_surface_solid(
+        &self,
+        net: &aether_contracts::NurbsPatchInput<'_>,
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        nurbs::kernel_nurbs_surface_solid(self, net)
+    }
+
     fn translate_solid(&self, base_handle: u64, delta: [f64; 3], _feature_tag: &str) -> Result<u64, String> {
         primitives::translate_solid(self, base_handle, delta)
     }
@@ -848,6 +872,23 @@ impl GeometryKernelTrait for OcctKernel {
         _minor_radius: f64,
         _center: [f64; 3],
         _axis: [f64; 3],
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn nurbs_patch(
+        &self,
+        _net: &aether_contracts::NurbsPatchInput<'_>,
+        _thickness_mm: f64,
+        _feature_tag: &str,
+    ) -> Result<u64, String> {
+        Err(BUILT_WITHOUT_OCCT.into())
+    }
+
+    fn nurbs_surface_solid(
+        &self,
+        _net: &aether_contracts::NurbsPatchInput<'_>,
         _feature_tag: &str,
     ) -> Result<u64, String> {
         Err(BUILT_WITHOUT_OCCT.into())

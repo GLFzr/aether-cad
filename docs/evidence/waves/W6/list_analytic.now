@@ -1,0 +1,15 @@
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\crates\aether-kernel-occt)
+error[E0599]: no method named `handle_count` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel-occt\tests\wp_k4_fillet_feasibility.rs:110:33
+    |
+110 |     let handles_before = kernel.handle_count();
+    |                                 ^^^^^^^^^^^^ method not found in `OcctKernel`
+
+error[E0599]: no method named `handle_count` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel-occt\tests\wp_k4_fillet_feasibility.rs:145:16
+    |
+145 |         kernel.handle_count(),
+    |                ^^^^^^^^^^^^ method not found in `OcctKernel`
+
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `aether-kernel-occt` (test "wp_k4_fillet_feasibility") due to 2 previous errors
