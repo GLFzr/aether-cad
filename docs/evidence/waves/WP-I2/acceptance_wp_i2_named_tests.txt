@@ -1,0 +1,38 @@
+# WP-I2 named acceptance tests
+# HEAD: c6e586a485be744b9e808cfd7000a570732d0d09
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.27s
+     Running tests\wp_i2_tolerance_pmi.rs (G:/newcad/target/WP-I2\debug\deps\wp_i2_tolerance_pmi-4a8fdf0e7609fdb1.exe)
+
+running 6 tests
+test bundle_drawing_carries_tolerance ... ok
+test inspection_plan_is_exposed_by_the_model_snapshot ... ok
+test invalid_tolerance_is_rejected_by_apply ... ok
+test step_pmi_entities_count ... [WP-I2 B1] product STEP entity graph: StepEntityGraph { definitions: 339, references: 333, undefined_references: [] }
+[WP-I2 B1] GD&T zone read back from the product STEP = 0.05 mm
+ok
+test tolerance_participates_in_dfm ... ok
+test worst_case_clearance_is_answered_from_the_tolerance_snapshot ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I2\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.33s
+     Running tests\wp_i2_tolerance_pmi.rs (G:/newcad/target/WP-I2\debug\deps\wp_i2_tolerance_pmi-45af2c76cfbcdce3.exe)
+
+running 8 tests
+test committed_product_pmi_export_is_closed_and_readable ... [WP-I2 B1] committed artifact graph: StepEntityGraph { definitions: 339, references: 333, undefined_references: [] }
+ok
+test drawing_dimension_carries_tolerance ... ok
+test drawing_without_tolerance_has_no_band_text ... ok
+test geometric_tolerance_zone_roundtrips ... ok
+test invalid_dimension_tolerance_is_refused ... ok
+test pmi_entity_graph_is_closed_and_typed ... [WP-I2 B1] entity graph: StepEntityGraph { definitions: 339, references: 333, undefined_references: [] }
+ok
+test pmi_is_refused_on_a_non_ap242_payload ... ok
+test step_pmi_entities_count ... [WP-I2] STEP PMI census = StepPmiCensus { datum_features: 1, geometric_tolerances: 1, dimensional_sizes: 1, total: 3 }
+ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
