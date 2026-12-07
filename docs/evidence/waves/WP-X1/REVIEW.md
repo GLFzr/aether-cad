@@ -83,7 +83,9 @@ WP-X1 的三条完成判据经独立复核全部成立，且核心诚实性声�
 
 **等价性独立验证**：`tested_source_commit=a881a35`、`final_master_head=00ee897`、`git diff a881a35..00ee897 -- crates apps` 为空（0 行）；`a881a35` 确为 `00ee897` 上最后一个触碰 `crates/`/`apps/` 的 commit；分支 tip 与合并树的产品树均与 `a881a35` 相同。**"本次 full 对最终 master 有效、无需重跑"的声明成立。**
 
-**二进制身份**：报告记录 default/occt `c537a03f…3ace`、analytic `46c83bf1…c387d9`，`stable_during_run=true`；审查时主树 canonical 二进制仍逐字节为这两个 sha256（`target/debug/aether-app.exe` = `c537a03f…`，`target/analytic/debug/aether-app.exe` = `46c83bf1…`），说明最终 run 之后未被替换。
+**二进制身份**：报告记录 default/occt `c537a03f…3ace`、analytic `46c83bf1…c387d9`，`stable_during_run=true`；审查时主树 canonical 二进制仍逐字节为这两个 sha256（`target/debug/aether-app.exe` = `c537a03f…`，`target/analytic/debug/aether-app.exe` = `46c83bf1…`），且报告记录的 run 快照 `target/gate_s_bin/run_20261207-214147/{default,occt,analytic}.exe` 三个文件均存在、sha256 与报告逐一相同，说明最终 run 之后未被替换。
+
+**S 类逐构建独立统计**（从 `results` 聚合）：产品默认 family 的 S 类 53 条 = pass 51 / refused 2 / **LIE 0**；解析 44 条 = pass 41 / refused 1 / **lie 2**；且两条 S 残余在 default 侧均为 PASS（build-semantics 差异真实存在，不是"只在解析侧隐藏"）。
 
 ### 3.2 硬门口径（D-034/D-046）
 
@@ -187,7 +189,7 @@ REPORT §3.7/§4.3、SUMMARY、FREEZE_v4 §10 均写"2 条残余 → WP-S2，披
 | 2 | register 覆盖自检 | `python tools/gate_s/coverage.py --json <临时路径>`（输出重定向到临时文件，未改证据） | 72 行/63 open；covered 63/63=100%；exit 0 | **PASS** |
 | 3 | 语料自测 | `python tools/gate_s/selftest_select.py` | `schema/expansion: OK`、`select_cases: OK`、`corpus: OK (181 cases, 117 with also_builds, sha256=4394d110…)`、`ALL OK`；exit 0 | **PASS** |
 | 4 | 语料 sha 独立重算 | 按 `run.py:case_corpus_sha` 规则（排序文件名 + `\0` + 内容 + `\0`）python 重算 | `4394d11084012b33818e43a8fa073a5ae499dc0a0b7b958ed8e24aca497105eb` = 报告值 | **PASS** |
-| 5 | 二进制 sha 复核 | `certutil -hashfile`（canonical 路径） | default `c537a03f…c3ace`、analytic `46c83bf1…c387d9`，均与报告一致 | **PASS** |
+| 5 | 二进制 sha 复核 | `certutil -hashfile`（canonical 路径 + run 快照路径） | default `c537a03f…c3ace`、analytic `46c83bf1…c387d9`，与报告/快照一致 | **PASS** |
 | 6 | 源码等价性 | `git diff a881a35..00ee897 -- crates apps`；`git log -1 00ee897 -- crates apps`；分支提交 product-file 计数 | 0 行；最后产品 commit = `a881a35`；分支 own 提交产品文件 = 0 | **PASS** |
 | 7 | Gate-S 轻量复跑 | `python tools/gate_s/run.py --fast --builds default --ids C-SILENT-huge_dim,C-SILENT-tiny_dim,C-SILENT-comments_only,C-SILENT-unused_solid_dropped,C-AUDIT-S11-two-let --no-coverage --json <临时路径>`（用 canonical `target/debug/aether-app.exe`） | **待 W7 门禁结束后执行（见本文件末尾更新）**：审查开始时主树正在跑 Lead 的 W7 最终门禁，按红线不在 W7 结束前并发跑 Gate-S；若平台中断，本条按 §6 记为"未实跑，静态核对已足够" | ⏳/统计 |
 
