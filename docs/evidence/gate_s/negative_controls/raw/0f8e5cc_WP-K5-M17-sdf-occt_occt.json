@@ -1,0 +1,55 @@
+{
+ "case_id": "WP-K5-M17-sdf-occt",
+ "commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
+ "commit_input": "0f8e5cc",
+ "build": "occt",
+ "head": "672bb02a7d119898b81d094eef3b5e3f154fc140",
+ "started_at": "2026-12-07T20:00:57+0800",
+ "cargo_log": "target/proven_red/build_0f8e5ccd_occt.log",
+ "binary_source": "--binary override (preserved build supplied by caller)",
+ "binary_override": "target/gate_s_bin/0f8e5cc/aether-app-occt.exe",
+ "build_secs": 0,
+ "binary": {
+  "path": "target/gate_s_bin/0f8e5cc/aether-app-occt.exe",
+  "sha256": "1644606ee54945c8b86cae8835415488c211cdb2692aa0cc81b0caf825fa6a14",
+  "bytes": 27053056
+ },
+ "verdict": "pass",
+ "proven_red": false,
+ "output_summary": "[PASS] WP-K5-M17-sdf-occt @ 0f8e5ccdecff (occt): all assertions hold | all assertions hold || steps: evaluate http=200 bytes=8644 snaps=2 -> mcp:aether_optimize_topology_sdf http=200 bytes=1304",
+ "total_secs": 0.029,
+ "elapsed_secs": 0.43,
+ "assertions": [
+  {
+   "ok": true,
+   "observed": {
+    "supported": false,
+    "reason": "the SDF lattice infill envelope (it needs the analytic B-Rep face triangles) needs face/surface data from the analytic B-Rep, and the OCCT-mode workspace kernel (AutoKernel) exposes geometry only through GeometryKernelTrait: it deliberately keeps both backend handle tables private (contract D10), so the analytic surface/NURBS channel is not reachable for any workspace handle"
+   },
+   "expected": "unsupported with reason",
+   "detail": "explicit refusal must carry a reason",
+   "absent": false,
+   "type": "channel_available"
+  }
+ ],
+ "finished_at": "2026-12-07T20:00:58+0800",
+ "steps": [
+  {
+   "op": "evaluate",
+   "http": 200,
+   "bytes": 8644,
+   "secs": 0.002,
+   "model": "docs/evidence/deep_test/models/iso_b0_box.aether",
+   "label": null,
+   "error_text": "",
+   "snapshot_count": 2
+  },
+  {
+   "op": "mcp",
+   "name": "aether_optimize_topology_sdf",
+   "http": 200,
+   "bytes": 1304,
+   "secs": 0.023
+  }
+ ]
+}

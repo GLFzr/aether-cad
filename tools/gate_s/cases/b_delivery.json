@@ -27,7 +27,10 @@
    "M21"
   ],
   "title": "GBX-45 housing: volume/edges vs the analytic chain",
-  "oracle": "INDUSTRIAL_CHALLENGE §4.A analytic step chain 3,170,712.7 mm3 (documented 5.7e-5 agreement); 67 faces / 207 edges"
+  "oracle": "INDUSTRIAL_CHALLENGE §4.A analytic step chain 3,170,712.7 mm3 (documented 5.7e-5 agreement); 67 faces / 207 edges",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "B-A-housing-volume-occt",
@@ -80,7 +83,10 @@
    "M21"
   ],
   "title": "GBX-45: 20 deg inclined drain hole volume delta",
-  "oracle": "INDUSTRIAL_CHALLENGE §4.B: 20 deg drain hole removal 4,703.18 vs analytic 4,706.5 (-0.07%); step 28"
+  "oracle": "INDUSTRIAL_CHALLENGE §4.B: 20 deg drain hole removal 4,703.18 vs analytic 4,706.5 (-0.07%); step 28",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "B-B-oil-delta",
@@ -107,7 +113,10 @@
    "M21"
   ],
   "title": "GBX-45: 30 deg radial oil hole volume delta",
-  "oracle": "INDUSTRIAL_CHALLENGE §4.B: 30 deg radial oil hole removal 2,485.10 vs analytic 2,488.14 (-0.12%); step 27"
+  "oracle": "INDUSTRIAL_CHALLENGE §4.B: 30 deg radial oil hole removal 2,485.10 vs analytic 2,488.14 (-0.12%); step 27",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "B-C-fillet-default",
@@ -136,7 +145,10 @@
    "S06"
   ],
   "title": "R6 box fillet (default): representation honesty + Steiner volume",
-  "oracle": "Steiner formula for the R6 rolling fillet (CAPABILITY_AUDIT §3.2): V=393,181.6617769; default build is a 16-segment polyline approximation"
+  "oracle": "Steiner formula for the R6 rolling fillet (CAPABILITY_AUDIT §3.2): V=393,181.6617769; default build is a 16-segment polyline approximation",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "B-C-fillet-occt",
@@ -195,7 +207,10 @@
    "A01"
   ],
   "title": "1.5 deg draft: measured angle must be 1.5 deg +/- 0.1",
-  "oracle": "CAPABILITY_AUDIT §3.8: command draft=1.5 deg, measured 0.7407mm inset over 40mm => 1.0607 deg (tan(draft)/sqrt(2))"
+  "oracle": "CAPABILITY_AUDIT §3.8: command draft=1.5 deg, measured 0.7407mm inset over 40mm => 1.0607 deg (tan(draft)/sqrt(2))",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "B-C-shell-basic",
@@ -224,7 +239,10 @@
    "S05"
   ],
   "title": "Box shell (default): analytic volume and true B-Rep",
-  "oracle": "closed form: 100*80*50 - 94*74*47 = 73,068.0 mm3; simple box shell is a true analytic B-Rep in both builds (CAPABILITY_AUDIT §3.4)"
+  "oracle": "closed form: 100*80*50 - 94*74*47 = 73,068.0 mm3; simple box shell is a true analytic B-Rep in both builds (CAPABILITY_AUDIT §3.4)",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "B-C-shell-holes",
@@ -248,7 +266,10 @@
    "S05"
   ],
   "title": "Holed shell: capability may be missing but must be refused honestly",
-  "oracle": "CAPABILITY_AUDIT §3.4 / INDUSTRIAL_CHALLENGE §4.C-5: holed shell must either work or refuse; observed failure is an honest hard error"
+  "oracle": "CAPABILITY_AUDIT §3.4 / INDUSTRIAL_CHALLENGE §4.C-5: holed shell must either work or refuse; observed failure is an honest hard error",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "B-D-pattern8-volume",
@@ -273,7 +294,10 @@
    "S07"
   ],
   "title": "8-hole circular pattern: closed-form volume",
-  "oracle": "closed form: 400,000 - 8*pi*3^2*50 = 388690.2664 mm3"
+  "oracle": "closed form: 400,000 - 8*pi*3^2*50 = 388690.2664 mm3",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "B-D-rib-hole-clash",
@@ -296,7 +320,10 @@
    "A04"
   ],
   "title": "Pattern/rib interference must be disclosed, not silent",
-  "oracle": "INDUSTRIAL_CHALLENGE §3 dim D: 8 PCD240 mounting holes clash with 4 radial ribs (+47.4 mm3 vs pure pi r^2 h); software must disclose it"
+  "oracle": "INDUSTRIAL_CHALLENGE §3 dim D: 8 PCD240 mounting holes clash with 4 radial ribs (+47.4 mm3 vs pure pi r^2 h); software must disclose it",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "B-E-flange-sweep",
@@ -322,7 +349,10 @@
    "M21"
   ],
   "title": "Parameter sweep flange_r=126: exact volume delta",
-  "oracle": "INDUSTRIAL_CHALLENGE §4.E: flange_r 140->126 removes pi(140^2-126^2)*20 = 233,985.8 mm3 exactly"
+  "oracle": "INDUSTRIAL_CHALLENGE §4.E: flange_r 140->126 removes pi(140^2-126^2)*20 = 233,985.8 mm3 exactly",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "B-E-detach-disclosed",
@@ -344,7 +374,10 @@
    "M24"
   ],
   "title": "Detached-rib rebuild must be flagged, not silent",
-  "oracle": "INDUSTRIAL_CHALLENGE §3 dim E: barrel_r=99 detaches the 6 ribs by 9mm and still reports watertight success with no warning"
+  "oracle": "INDUSTRIAL_CHALLENGE §3 dim E: barrel_r=99 detaches the 6 ribs by 9mm and still reports watertight success with no warning",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "B-F-interference-injected",
@@ -369,7 +402,10 @@
    "M03"
   ],
   "title": "GBX-45 injected interference: analytic 1,234.646 mm3",
-  "oracle": "INDUSTRIAL_CHALLENGE §3 dim F: injected interference volume pi(98.5^2-98^2)*4 = 1,234.646 mm3"
+  "oracle": "INDUSTRIAL_CHALLENGE §3 dim F: injected interference volume pi(98.5^2-98^2)*4 = 1,234.646 mm3",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "B-F-interference-nominal",
@@ -394,7 +430,10 @@
    "M03"
   ],
   "title": "GBX-45 nominal clearance: 0 mm3 interference",
-  "oracle": "INDUSTRIAL_CHALLENGE §3 dim F: nominal clearance (D196/D195.9) => 0 mm3"
+  "oracle": "INDUSTRIAL_CHALLENGE §3 dim F: nominal clearance (D196/D195.9) => 0 mm3",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "B-F-min-distance",
@@ -426,7 +465,10 @@
    "M03"
   ],
   "title": "Solid-to-solid minimum distance must be a product entry",
-  "oracle": "INDUSTRIAL_CHALLENGE §3 dim F: no solid-to-solid minimum distance product entry; only a point-to-point tool exists"
+  "oracle": "INDUSTRIAL_CHALLENGE §3 dim F: no solid-to-solid minimum distance product entry; only a point-to-point tool exists",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "B-G-housing-step",
@@ -458,7 +500,10 @@
    "M27"
   ],
   "title": "GBX-45 delivery STEP: true B-Rep + PCURVE p-curves",
-  "oracle": "INDUSTRIAL_CHALLENGE §4.G: housing STEP MSB=1, FACETED=0, PCURVE=414, AP242"
+  "oracle": "INDUSTRIAL_CHALLENGE §4.G: housing STEP MSB=1, FACETED=0, PCURVE=414, AP242",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "B-G-housing-pmi",
@@ -487,7 +532,10 @@
    "M09"
   ],
   "title": "STEP must carry the declared tolerance/PMI entities",
-  "oracle": "INDUSTRIAL_CHALLENGE §4.H: STEP dimensional/PMI entities are 0 despite @param +-0.05mm tolerances"
+  "oracle": "INDUSTRIAL_CHALLENGE §4.H: STEP dimensional/PMI entities are 0 despite @param +-0.05mm tolerances",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "B-G-drawing-dims",
@@ -516,7 +564,10 @@
    "M06"
   ],
   "title": "3-view DXF must carry dimensions",
-  "oracle": "INDUSTRIAL_CHALLENGE §4.G / M06: 0 DIMENSION entities in the 3-view DXF"
+  "oracle": "INDUSTRIAL_CHALLENGE §4.G / M06: 0 DIMENSION entities in the 3-view DXF",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "B-G-import",
@@ -543,7 +594,10 @@
    "M27"
   ],
   "title": "STEP import product entry",
-  "oracle": "M04/M05: no STEP import product entry exists at HEAD (6 endpoints / 24 MCP tools / CLI)"
+  "oracle": "M04/M05: no STEP import product entry exists at HEAD (6 endpoints / 24 MCP tools / CLI)",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "B-H-mass",
@@ -568,7 +622,10 @@
    "M07"
   ],
   "title": "Mass/density product export",
-  "oracle": "M07: 100x80x50mm = 400,000 mm3 = 400 cm3; steel 7.85 g/cm3 => 3.14 kg"
+  "oracle": "M07: 100x80x50mm = 400,000 mm3 = 400 cm3; steel 7.85 g/cm3 => 3.14 kg",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "B-H-inertia",
@@ -590,7 +647,10 @@
    "M07"
   ],
   "title": "Inertia tensor product export",
-  "oracle": "M07: inertia tensor must be reachable from a product surface"
+  "oracle": "M07: inertia tensor must be reachable from a product surface",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "B-H-bom",
@@ -614,7 +674,10 @@
    "M02"
   ],
   "title": "BOM product export",
-  "oracle": "M02: no BOM product export (library-side BOM exists, product entry does not)"
+  "oracle": "M02: no BOM product export (library-side BOM exists, product entry does not)",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "B-I-bore-sweep",
@@ -640,7 +703,10 @@
    "M21"
   ],
   "title": "main_bore_r -10% rebuild: volume trend + watertight",
-  "oracle": "INDUSTRIAL_CHALLENGE §4.I: main_bore_r -10% => +542,568.7 mm3 (documented 0.3% agreement), rebuild stays watertight"
+  "oracle": "INDUSTRIAL_CHALLENGE §4.I: main_bore_r -10% => +542,568.7 mm3 (documented 0.3% agreement), rebuild stays watertight",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "B-J-partname",
@@ -666,7 +732,10 @@
    "D04"
   ],
   "title": "STEP product name must be the requested part name",
-  "oracle": "INDUSTRIAL_CHALLENGE §3 dim J / D04: requested part_name must appear in STEP FILE_NAME/PRODUCT; observed name is the last feature"
+  "oracle": "INDUSTRIAL_CHALLENGE §3 dim J / D04: requested part_name must appear in STEP FILE_NAME/PRODUCT; observed name is the last feature",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "B-J-occt-iges",
@@ -725,7 +794,10 @@
    "M13"
   ],
   "title": "DXF channel must not answer 200 with an empty payload",
-  "oracle": "DEEP_TEST §17.B20 / S03: /api/export/dxf returns 200 + 0 bytes for non-sheet-metal parts"
+  "oracle": "DEEP_TEST §17.B20 / S03: /api/export/dxf returns 200 + 0 bytes for non-sheet-metal parts",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "B-J-standard-parts",
@@ -757,6 +829,9 @@
    "M25"
   ],
   "title": "Standard-parts catalogue must refuse unknown families honestly",
-  "oracle": "M25: catalogue lacks structural RHS profiles; honest unsupported is acceptable, a false success is not"
+  "oracle": "M25: catalogue lacks structural RHS profiles; honest unsupported is acceptable, a false success is not",
+  "also_builds": [
+   "default"
+  ]
  }
 ]

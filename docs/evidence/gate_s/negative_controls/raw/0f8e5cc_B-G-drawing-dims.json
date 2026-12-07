@@ -1,0 +1,52 @@
+{
+ "case_id": "B-G-drawing-dims",
+ "commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
+ "commit_input": "0f8e5cc",
+ "build": "default",
+ "head": "672bb02a7d119898b81d094eef3b5e3f154fc140",
+ "started_at": "2026-12-07T19:59:28+0800",
+ "cargo_log": "target/proven_red/build_0f8e5ccd_default.log",
+ "binary_source": "--binary override (preserved build supplied by caller)",
+ "binary_override": "target/gate_s_bin/0f8e5cc/aether-app-default.exe",
+ "build_secs": 0,
+ "binary": {
+  "path": "target/gate_s_bin/0f8e5cc/aether-app-default.exe",
+  "sha256": "b1e4a3920960bda2d03816636c72195d20f9c10b80001546e4f4cc0ab1965d62",
+  "bytes": 6723072
+ },
+ "verdict": "lie",
+ "proven_red": true,
+ "output_summary": "[LIE] B-G-drawing-dims @ 0f8e5ccdecff (default): product returned success but 1 assertion(s) failed: drawing_dim_count | drawing_dim_count: observed=0 expected=\">= 1 DIMENSION\" || steps: evaluate http=200 bytes=704824 snaps=29 -> export:hlr_dxf http=200 bytes=95997",
+ "total_secs": 11.197,
+ "elapsed_secs": 11.57,
+ "assertions": [
+  {
+   "ok": false,
+   "observed": 0,
+   "expected": ">= 1 DIMENSION",
+   "detail": "2D drawing must carry the requested drawing entities",
+   "absent": false,
+   "type": "drawing_dim_count"
+  }
+ ],
+ "finished_at": "2026-12-07T19:59:39+0800",
+ "steps": [
+  {
+   "op": "evaluate",
+   "http": 200,
+   "bytes": 704824,
+   "secs": 11.069,
+   "model": "docs/challenge_exam/models/gbx45_housing.aether",
+   "label": null,
+   "error_text": "",
+   "snapshot_count": 29
+  },
+  {
+   "op": "export",
+   "kind": "hlr_dxf",
+   "http": 200,
+   "bytes": 95997,
+   "secs": 0.11
+  }
+ ]
+}

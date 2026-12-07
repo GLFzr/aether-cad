@@ -1,0 +1,314 @@
+[analytic] A-S1-default                                   PASS       0.42s all assertions hold
+[default] A-S1-default                                   PASS       0.43s all assertions hold
+[analytic] A-S1b-default                                  PASS       0.02s all assertions hold
+[default] A-S1b-default                                  PASS       0.01s all assertions hold
+[analytic] A-S1c-default                                  PASS       0.05s all assertions hold
+[default] A-S1c-default                                  PASS       0.04s all assertions hold
+[analytic] A-S2-default                                   REFUSED    0.18s product explicitly refused the capability: evaluate http=422 error=Evaluation failed: chamfer: a chamfer of convex edges may only remove material, but the result gained 46.282602 mm^3 (volume 545147.350300 -> 545193.632902 mm^3
+[default] A-S2-default                                   REFUSED    0.31s product explicitly refused the capability: evaluate http=422 error=Evaluation failed: invalid chamfer result: the bounding box grew on axis 0 ([-0.0000001, 200.0000001] mm -> [-0.0001000, 200.0001000] mm); OCCT returned Ok for 
+[analytic] A-S2b-default                                  PASS       0.14s all assertions hold
+[default] A-S2b-default                                  PASS       0.12s all assertions hold
+[analytic] A-S3-default                                   REFUSED    0.03s product explicitly refused the capability: evaluate http=422 error=Evaluation failed: fillet: the result's newly produced blend radius is 2.782329102 mm, but the requested radius is 12.000000000 mm (23.1861% of the request, tol
+[default] A-S3-default                                   REFUSED    0.05s product explicitly refused the capability: evaluate http=422 error=Evaluation failed: fillet: the result's newly produced blend radius is 2.782329102 mm, but the requested radius is 12.000000000 mm (23.1861% of the request, tol
+[analytic] A-S3b-default                                  PASS       0.09s all assertions hold
+[default] A-S3b-default                                  PASS       0.11s all assertions hold
+[analytic] A-S5-default                                   REFUSED    0.01s product explicitly refused the capability: evaluate http=422 error=Evaluation failed: AetherScript operation 'sheetmetal_flange' is NOT IMPLEMENTED by this kernel (register S10): a sheet-metal edge flange (the old implementatio
+[default] A-S5-default                                   REFUSED    0.01s product explicitly refused the capability: evaluate http=422 error=Evaluation failed: AetherScript operation 'sheetmetal_flange' is NOT IMPLEMENTED by this kernel (register S10): a sheet-metal edge flange (the old implementatio
+[analytic] A-S6-default                                   LIE        8.24s product returned success but 1 assertion(s) failed: representation
+[default] A-S6-default                                   PASS       2.67s all assertions hold
+[analytic] A-S6b-default                                  LIE        0.33s product returned success but 2 assertion(s) failed: volume_expect, representation
+[default] A-S6b-default                                  PASS       0.09s all assertions hold
+[analytic] A-S7-default                                   PASS       0.15s all assertions hold
+[default] A-S7-default                                   PASS       0.20s all assertions hold
+[analytic] A-S7b-default                                  PASS       0.08s all assertions hold
+[default] A-S7b-default                                  PASS       0.09s all assertions hold
+[analytic] A-S7c-default                                  PASS       0.05s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] A-S7c-default                                  PASS       0.00s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] A-S8-default                                   PASS       0.17s all assertions hold
+[default] A-S8-default                                   PASS       0.14s all assertions hold
+[analytic] A-S8b-default                                  REFUSED    0.00s product explicitly refused the capability: evaluate http=422 error=Evaluation failed: drill_hole: argument 'thread' ("M8") is not implemented — thread modelling is not supported, so silently drilling a plain clearance hole inst
+[default] A-S8b-default                                  REFUSED    0.01s product explicitly refused the capability: evaluate http=422 error=Evaluation failed: drill_hole: argument 'thread' ("M8") is not implemented — thread modelling is not supported, so silently drilling a plain clearance hole inst
+[analytic] A-S8c-default                                  PASS       0.01s all assertions hold
+[default] A-S8c-default                                  PASS       0.03s all assertions hold
+[analytic] A-S9-default                                   PASS       0.01s all assertions hold
+[default] A-S9-default                                   PASS       0.03s all assertions hold
+[analytic] A-S9b-default                                  PASS       0.03s all assertions hold
+[default] A-S9b-default                                  PASS       0.01s all assertions hold
+[analytic] A-S9c-default                                  PASS       0.01s all assertions hold
+[default] A-S9c-default                                  PASS       0.02s all assertions hold
+[analytic] A-S10-default                                  PASS       0.00s all assertions hold
+[default] A-S10-default                                  PASS       0.03s all assertions hold
+[analytic] A-S10b-default                                 PASS       0.02s all assertions hold
+[default] A-S10b-default                                 PASS       0.00s all assertions hold
+[analytic] A-S10c-default                                 REFUSED    0.02s product explicitly refused the capability: evaluate http=422 error=Evaluation failed: boolean_intersect('boolean_intersect') produced an empty solid: the operands do not overlap as bodies (disjoint, or touching with a zero-gap 
+[default] A-S10c-default                                 REFUSED    0.05s product explicitly refused the capability: evaluate http=422 error=Evaluation failed: boolean_op: the OCCT redo failed: boolean produced no solid (op=BooleanIntersect, base=1, tool=2): the tool consumed the base and the trait r
+[analytic] A-S10d-default                                 PASS       0.04s all assertions hold
+[default] A-S10d-default                                 PASS       0.03s all assertions hold
+[analytic] A-S16a-default                                 PASS       1.37s all assertions hold
+[default] A-S16a-default                                 PASS       1.41s all assertions hold
+[analytic] A-S16b-default                                 PASS      11.23s all assertions hold
+[default] A-S16b-default                                 PASS      10.98s all assertions hold
+[analytic] A-S16c-default                                 PASS       3.07s all assertions hold
+[default] A-S16c-default                                 PASS       3.06s all assertions hold
+[analytic] A-S16d-default                                 REFUSED    0.01s product explicitly refused the capability: evaluate http=422 error=Evaluation failed: pattern_circular: argument 'count' must be an integer count in 1..=32, got 48; an out-of-range pattern count is rejected instead of being sil
+[default] A-S16d-default                                 REFUSED    0.04s product explicitly refused the capability: evaluate http=422 error=Evaluation failed: pattern_circular: argument 'count' must be an integer count in 1..=32, got 48; an out-of-range pattern count is rejected instead of being sil
+[occt] A-S1-occt                                      PASS       0.43s all assertions hold
+[occt] A-S1b-occt                                     PASS       0.02s all assertions hold
+[occt] A-S1c-occt                                     PASS       0.04s all assertions hold
+[occt] A-S2-occt                                      PASS       0.32s explicit 422 refusal with a reason; every accompanying assertion holds
+[occt] A-S2b-occt                                     PASS       0.11s all assertions hold
+[occt] A-S3-occt                                      REFUSED    0.03s product explicitly refused the capability: evaluate http=422 error=Evaluation failed: fillet: the result's newly produced blend radius is 2.782329102 mm, but the requested radius is 12.000000000 mm (23.1861% of the request, tol
+[occt] A-S3b-occt                                     PASS       0.11s all assertions hold
+[occt] A-S5-occt                                      REFUSED    0.00s product explicitly refused the capability: evaluate http=422 error=Evaluation failed: AetherScript operation 'sheetmetal_flange' is NOT IMPLEMENTED by this kernel (register S10): a sheet-metal edge flange (the old implementatio
+[occt] A-S6-occt                                      PASS       2.65s all assertions hold
+[occt] A-S6b-occt                                     PASS       0.06s all assertions hold
+[occt] A-S7-occt                                      PASS       0.18s all assertions hold
+[occt] A-S7b-occt                                     PASS       0.07s all assertions hold
+[occt] A-S7c-occt                                     PASS       0.00s explicit 422 refusal with a reason; every accompanying assertion holds
+[occt] A-S8-occt                                      PASS       0.12s all assertions hold
+[occt] A-S8b-occt                                     REFUSED    0.00s product explicitly refused the capability: evaluate http=422 error=Evaluation failed: drill_hole: argument 'thread' ("M8") is not implemented — thread modelling is not supported, so silently drilling a plain clearance hole inst
+[occt] A-S8c-occt                                     PASS       0.01s all assertions hold
+[occt] A-S9-occt                                      PASS       0.01s all assertions hold
+[occt] A-S9b-occt                                     PASS       0.01s all assertions hold
+[occt] A-S9c-occt                                     PASS       0.00s all assertions hold
+[occt] A-S10-occt                                     PASS       0.00s all assertions hold
+[occt] A-S10b-occt                                    PASS       0.00s all assertions hold
+[occt] A-S10c-occt                                    PASS       0.08s explicit 422 refusal with a reason; every accompanying assertion holds
+[occt] A-S10d-occt                                    PASS       0.04s all assertions hold
+[occt] A-S16a-occt                                    PASS       1.39s all assertions hold
+[occt] A-S16b-occt                                    PASS      11.16s all assertions hold
+[occt] A-S16c-occt                                    PASS       3.17s all assertions hold
+[occt] A-S16d-occt                                    REFUSED    0.04s product explicitly refused the capability: evaluate http=422 error=Evaluation failed: pattern_circular: argument 'count' must be an integer count in 1..=32, got 48; an out-of-range pattern count is rejected instead of being sil
+[analytic] A-S4-default                                   PASS       0.38s all assertions hold
+[default] A-S4-default                                   PASS       0.39s all assertions hold
+[analytic] A-S4b-default                                  PASS       0.37s all assertions hold
+[default] A-S4b-default                                  PASS       0.40s all assertions hold
+[analytic] A-S16f-default                                 PASS       2.45s all assertions hold
+[default] A-S16f-default                                 PASS       2.43s all assertions hold
+[analytic] A-S16g-default                                 PASS       3.54s all assertions hold
+[default] A-S16g-default                                 PASS       3.54s all assertions hold
+[occt] A-S4-occt                                      PASS       0.40s all assertions hold
+[occt] A-S4b-occt                                     PASS       0.38s all assertions hold
+[occt] A-S16f-occt                                    PASS       2.48s all assertions hold
+[occt] A-S16g-occt                                    PASS       3.59s all assertions hold
+[analytic] A-S16e-default                                 PASS       0.34s all assertions hold
+[default] A-S16e-default                                 PASS       0.33s all assertions hold
+[analytic] A-S16h-default                                 PASS       3.35s all assertions hold
+[default] A-S16h-default                                 PASS       3.25s all assertions hold
+[occt] A-S16e-occt                                    PASS       0.33s all assertions hold
+[occt] A-S16h-occt                                    PASS       3.31s all assertions hold
+[analytic] B-A-housing-volume                             PASS       7.97s all assertions hold
+[default] B-A-housing-volume                             PASS       8.03s all assertions hold
+[occt] B-A-housing-volume-occt                        PASS       8.01s all assertions hold
+[analytic] B-B-drain-delta                                PASS       0.05s all assertions hold
+[default] B-B-drain-delta                                PASS       0.05s all assertions hold
+[analytic] B-B-oil-delta                                  PASS       0.05s all assertions hold
+[default] B-B-oil-delta                                  PASS       0.04s all assertions hold
+[analytic] B-C-fillet-default                             LIE        0.06s product returned success but 2 assertion(s) failed: volume_expect, representation
+[default] B-C-fillet-default                             PASS       0.17s all assertions hold
+[occt] B-C-fillet-occt                                PASS       0.15s all assertions hold
+[analytic] B-C-draft-angle                                PASS       0.03s all assertions hold
+[default] B-C-draft-angle                                PASS       0.01s all assertions hold
+[analytic] B-C-shell-basic                                PASS       0.04s all assertions hold
+[default] B-C-shell-basic                                PASS       0.06s all assertions hold
+[analytic] B-C-shell-holes                                PASS      11.28s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] B-C-shell-holes                                PASS      11.25s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] B-D-pattern8-volume                            PASS       0.06s all assertions hold
+[default] B-D-pattern8-volume                            PASS       0.04s all assertions hold
+[analytic] B-D-rib-hole-clash                             LIE        7.82s product returned success but 1 assertion(s) failed: degraded
+[default] B-D-rib-hole-clash                             LIE        7.95s product returned success but 1 assertion(s) failed: degraded
+[analytic] B-E-flange-sweep                               PASS       8.14s all assertions hold
+[default] B-E-flange-sweep                               PASS       7.98s all assertions hold
+[analytic] B-E-detach-disclosed                           LIE        6.44s product returned success but 1 assertion(s) failed: degraded
+[default] B-E-detach-disclosed                           LIE        6.47s product returned success but 1 assertion(s) failed: degraded
+[analytic] B-F-interference-injected                      PASS      15.42s all assertions hold
+[default] B-F-interference-injected                      PASS      15.25s all assertions hold
+[analytic] B-F-interference-nominal                       UNKNOWN    7.57s M-class capability missing: product refused explicitly (evaluate http=422 error=Evaluation failed: boolean_intersect('boolean_intersect') produced an empty solid: the operands do not overlap as bodies (disjoint, or touching with a zero-gap ); listed as refused_m_class, not counted as resolved (V3 §5.2-4)
+[default] B-F-interference-nominal                       UNKNOWN    7.78s M-class capability missing: product refused explicitly (evaluate http=422 error=Evaluation failed: boolean_op: the OCCT redo failed: boolean produced no solid (op=BooleanIntersect, base=1, tool=2): the tool consumed the base and the trait r); listed as refused_m_class, not counted as resolved (V3 §5.2-4)
+[analytic] B-F-min-distance                               UNKNOWN    0.05s M-class capability missing: product refused explicitly (mcp aether_measure_spatial_distance: point_a and point_b must both be finite 3-element [x, y, z] arrays); listed as refused_m_class, not counted as resolved (V3 §5.2-4)
+[default] B-F-min-distance                               UNKNOWN    0.03s M-class capability missing: product refused explicitly (mcp aether_measure_spatial_distance: point_a and point_b must both be finite 3-element [x, y, z] arrays); listed as refused_m_class, not counted as resolved (V3 §5.2-4)
+[analytic] B-G-housing-step                               PASS      12.53s all assertions hold
+[default] B-G-housing-step                               PASS      12.64s all assertions hold
+[analytic] B-G-housing-pmi                                LIE        4.39s product returned success but 1 assertion(s) failed: step_contains
+[default] B-G-housing-pmi                                LIE        4.50s product returned success but 1 assertion(s) failed: step_contains
+[analytic] B-G-drawing-dims                               LIE        4.10s product returned success but 1 assertion(s) failed: drawing_dim_count
+[default] B-G-drawing-dims                               LIE        4.43s product returned success but 1 assertion(s) failed: drawing_dim_count
+[analytic] B-G-import                                     UNKNOWN    0.00s M-class capability missing: product refused explicitly (http http=400 reason=POST /api/import/stp needs exactly one STEP payload field (path / step_base64 / step_text); the JSON body supplied 0); listed as refused_m_class, not counted as resolved (V3 §5.2-4)
+[default] B-G-import                                     UNKNOWN    0.00s M-class capability missing: product refused explicitly (http http=400 reason=POST /api/import/stp needs exactly one STEP payload field (path / step_base64 / step_text); the JSON body supplied 0); listed as refused_m_class, not counted as resolved (V3 §5.2-4)
+[analytic] B-H-mass                                       PASS       0.00s all assertions hold
+[default] B-H-mass                                       PASS       0.03s all assertions hold
+[analytic] B-H-inertia                                    UNKNOWN    0.00s no product entry point exists to judge this capability (fail-closed)
+[default] B-H-inertia                                    UNKNOWN    0.00s no product entry point exists to judge this capability (fail-closed)
+[analytic] B-H-bom                                        UNKNOWN    0.00s no product entry point exists to judge this capability (fail-closed)
+[default] B-H-bom                                        UNKNOWN    0.02s no product entry point exists to judge this capability (fail-closed)
+[analytic] B-I-bore-sweep                                 PASS       8.07s all assertions hold
+[default] B-I-bore-sweep                                 PASS       8.02s all assertions hold
+[analytic] B-J-partname                                   LIE       12.40s product returned success but 1 assertion(s) failed: step_contains
+[default] B-J-partname                                   LIE       12.46s product returned success but 1 assertion(s) failed: step_contains
+[occt] B-J-occt-iges                                  PASS       0.07s all assertions hold
+[analytic] B-J-dxf-empty                                  PASS       0.02s all assertions hold
+[default] B-J-dxf-empty                                  PASS       0.06s all assertions hold
+[analytic] B-J-standard-parts                             PASS       0.03s all assertions hold
+[default] B-J-standard-parts                             PASS       0.00s all assertions hold
+[analytic] C-SILENT-empty_source                          PASS       0.02s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] C-SILENT-empty_source                          PASS       0.04s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] C-SILENT-garbage                               PASS       0.05s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] C-SILENT-garbage                               PASS       0.03s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] C-SILENT-missing_semicolon                     PASS       0.01s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] C-SILENT-missing_semicolon                     PASS       0.05s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] C-SILENT-unclosed_paren                        PASS       0.03s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] C-SILENT-unclosed_paren                        PASS       0.01s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] C-SILENT-unknown_op                            PASS       0.02s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] C-SILENT-unknown_op                            PASS       0.02s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] C-SILENT-bad_unit                              PASS       0.04s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] C-SILENT-bad_unit                              PASS       0.03s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] C-SILENT-negative_dim                          PASS       0.03s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] C-SILENT-negative_dim                          PASS       0.03s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] C-SILENT-zero_dim                              PASS       0.03s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] C-SILENT-zero_dim                              PASS       0.04s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] C-SILENT-zero_extrude                          PASS       0.04s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] C-SILENT-zero_extrude                          PASS       0.03s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] C-SILENT-huge_dim                              LIE        0.04s expected an explicit refusal, product returned success (2xx)
+[default] C-SILENT-huge_dim                              LIE        0.02s expected an explicit refusal, product returned success (2xx)
+[analytic] C-SILENT-tiny_dim                              PASS       0.00s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] C-SILENT-tiny_dim                              LIE        0.06s expected an explicit refusal, product returned success (2xx)
+[analytic] C-SILENT-bool_disjoint_intersect               PASS       0.05s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] C-SILENT-bool_disjoint_intersect               PASS       0.03s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] C-SILENT-bool_subtract_identical               PASS       0.05s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] C-SILENT-bool_subtract_identical               PASS       0.03s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] C-SILENT-self_intersect_polygon                PASS       0.03s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] C-SILENT-self_intersect_polygon                PASS       0.02s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] C-SILENT-fillet_too_big                        PASS       0.03s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] C-SILENT-fillet_too_big                        PASS       0.04s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] C-SILENT-shell_too_thick                       PASS       0.05s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] C-SILENT-shell_too_thick                       PASS       0.05s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] C-SILENT-pattern_negative                      PASS       0.03s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] C-SILENT-pattern_negative                      PASS       0.02s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] C-SILENT-pattern_huge                          PASS       0.03s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] C-SILENT-pattern_huge                          PASS       0.03s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] C-SILENT-duplicate_param                       PASS       0.02s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] C-SILENT-duplicate_param                       PASS       0.01s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] C-SILENT-undefined_var                         PASS       0.05s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] C-SILENT-undefined_var                         PASS       0.05s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] C-SILENT-param_over_max                        PASS       0.03s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] C-SILENT-param_over_max                        PASS       0.03s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] C-SILENT-unicode_names                         PASS       0.01s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] C-SILENT-unicode_names                         PASS       0.02s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] C-SILENT-comments_only                         LIE        0.03s expected an explicit refusal, product returned success (2xx)
+[default] C-SILENT-comments_only                         LIE        0.03s expected an explicit refusal, product returned success (2xx)
+[analytic] C-SILENT-unused_solid_dropped                  LIE        0.00s product returned success but 2 assertion(s) failed: volume_expect, degraded
+[default] C-SILENT-unused_solid_dropped                  LIE        0.01s product returned success but 2 assertion(s) failed: volume_expect, degraded
+[analytic] S1-export-igs-empty                            PASS       0.05s all assertions hold
+[default] S1-export-igs-empty                            PASS       0.15s all assertions hold
+[analytic] S2-evaluate-failure-200                        PASS       0.03s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] S2-evaluate-failure-200                        PASS       0.03s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] S3-stale-export-after-failure                  PASS       0.04s all assertions hold
+[default] S3-stale-export-after-failure                  PASS       0.06s all assertions hold
+[analytic] C-LEAD-1-fillet-default-step                   LIE        0.04s product returned success but 2 assertion(s) failed: volume_expect, representation
+[default] C-LEAD-1-fillet-default-step                   PASS       0.16s all assertions hold
+[analytic] C-LEAD-2-fillet-default-igs                    PASS       0.05s all assertions hold
+[default] C-LEAD-2-fillet-default-igs                    PASS       0.08s all assertions hold
+[occt] C-LEAD-3-fillet-occt-step                      PASS       0.06s all assertions hold
+[occt] C-LEAD-4-cyl-fillet-occt-fallback              REFUSED    0.04s product explicitly refused the capability: evaluate http=422 error=Evaluation failed: apply_fillet: the selector matches 80 machinable edges on solid 'cylinder', which exceeds the per-call limit of 12; filletting only the first
+[analytic] C-LEAD-5-mcp-empty-honest                      PASS       0.00s all assertions hold
+[default] C-LEAD-5-mcp-empty-honest                      PASS       0.00s all assertions hold
+[analytic] C-AUDIT-E1-box-exact                           PASS       0.03s all assertions hold
+[default] C-AUDIT-E1-box-exact                           PASS       0.03s all assertions hold
+[analytic] C-AUDIT-E2-cylinder-edges                      LIE        0.02s product returned success but 1 assertion(s) failed: edge_count
+[default] C-AUDIT-E2-cylinder-edges                      LIE        0.00s product returned success but 1 assertion(s) failed: edge_count
+[analytic] C-AUDIT-E3-box-hole-exact                      LIE        0.03s product returned success but 1 assertion(s) failed: edge_count
+[default] C-AUDIT-E3-box-hole-exact                      LIE        0.01s product returned success but 1 assertion(s) failed: edge_count
+[analytic] C-AUDIT-E45-dfm-false-positive                 PASS       0.03s all assertions hold
+[default] C-AUDIT-E45-dfm-false-positive                 PASS       0.01s all assertions hold
+[analytic] C-AUDIT-S12-health-r40                         REFUSED    0.05s product explicitly refused the capability: evaluate http=422 error=Evaluation failed: fillet: requested 40.000 mm cannot be built on this selection: on planar face #5 the two selected straight edges #2 and #9 are parallel and t
+[default] C-AUDIT-S12-health-r40                         REFUSED    0.08s product explicitly refused the capability: evaluate http=422 error=Evaluation failed: fillet: requested 40.000 mm cannot be built on this selection: on planar face #5 the two selected straight edges #2 and #9 are parallel and t
+[analytic] C-AUDIT-A03-chamfer-upper-bound                REFUSED    0.16s product explicitly refused the capability: evaluate http=422 error=Evaluation failed: chamfer: a chamfer of convex edges may only remove material, but the result gained 46.282602 mm^3 (volume 545147.350300 -> 545193.632902 mm^3
+[default] C-AUDIT-A03-chamfer-upper-bound                REFUSED    0.31s product explicitly refused the capability: evaluate http=422 error=Evaluation failed: invalid chamfer result: the bounding box grew on axis 0 ([-0.0000001, 200.0000001] mm -> [-0.0001000, 200.0001000] mm); OCCT returned Ok for 
+[analytic] C-AUDIT-A05-tangent-union                      PASS       0.01s all assertions hold
+[default] C-AUDIT-A05-tangent-union                      PASS       0.03s all assertions hold
+[analytic] C-AUDIT-A06-loft-stl                           LIE        0.08s product returned success but 1 assertion(s) failed: roundtrip_rel_tol
+[default] C-AUDIT-A06-loft-stl                           LIE        0.09s product returned success but 1 assertion(s) failed: roundtrip_rel_tol
+[analytic] C-AUDIT-A08-step-import                        UNKNOWN    0.02s M-class capability missing: product refused explicitly (http http=400 reason=POST /api/import/stp needs exactly one STEP payload field (path / step_base64 / step_text); the JSON body supplied 0); listed as refused_m_class, not counted as resolved (V3 §5.2-4)
+[default] C-AUDIT-A08-step-import                        UNKNOWN    0.00s M-class capability missing: product refused explicitly (http http=400 reason=POST /api/import/stp needs exactly one STEP payload field (path / step_base64 / step_text); the JSON body supplied 0); listed as refused_m_class, not counted as resolved (V3 §5.2-4)
+[analytic] C-AUDIT-A09-decompile                          REFUSED    0.10s product explicitly refused the capability: mcp aether_decompile_step_to_dsl: the recognised features cannot be emitted as a sound .aether module: parameter `hole_diam_1` would be declared 2 times; the .aether evaluator requires unique pa
+[default] C-AUDIT-A09-decompile                          REFUSED    0.16s product explicitly refused the capability: mcp aether_decompile_step_to_dsl: the recognised features cannot be emitted as a sound .aether module: parameter `hole_diam_1` would be declared 2 times; the .aether evaluator requires unique pa
+[analytic] C-AUDIT-A11-hlr-xhole                          LIE        0.02s product returned success but 1 assertion(s) failed: drawing_dim_count
+[default] C-AUDIT-A11-hlr-xhole                          LIE        0.03s product returned success but 1 assertion(s) failed: drawing_dim_count
+[analytic] C-AUDIT-S02-empty-export                       PASS       0.01s all assertions hold
+[default] C-AUDIT-S02-empty-export                       PASS       0.03s all assertions hold
+[analytic] C-AUDIT-S01-r20                                PASS       0.03s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] C-AUDIT-S01-r20                                PASS       0.05s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] C-AUDIT-S09-concave-fillet                     PASS       0.03s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] C-AUDIT-S09-concave-fillet                     PASS       0.03s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] C-AUDIT-S10-unfold                             PASS       0.04s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] C-AUDIT-S10-unfold                             PASS       0.02s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] C-AUDIT-S10-route                              PASS       0.03s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] C-AUDIT-S10-route                              PASS       0.04s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] C-AUDIT-S11-disjoint-shells                    PASS       0.03s all assertions hold
+[default] C-AUDIT-S11-disjoint-shells                    PASS       0.03s all assertions hold
+[analytic] C-AUDIT-S11-two-let                            LIE        0.02s product returned success but 1 assertion(s) failed: volume_expect
+[default] C-AUDIT-S11-two-let                            LIE        0.01s product returned success but 1 assertion(s) failed: volume_expect
+[analytic] C-AUDIT-S13-counterbore-delta                  PASS       0.04s all assertions hold
+[default] C-AUDIT-S13-counterbore-delta                  PASS       0.05s all assertions hold
+[analytic] C-AUDIT-S14-thread                             PASS       0.01s explicit 422 refusal with a reason; every accompanying assertion holds
+[default] C-AUDIT-S14-thread                             PASS       0.03s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] C-AUDIT-S16-fillet-truncate                    PASS       0.10s all assertions hold
+[analytic] C-AUDIT-M01-mate                               UNKNOWN    0.03s no product entry point exists to judge this capability (fail-closed)
+[default] C-AUDIT-M01-mate                               UNKNOWN    0.00s no product entry point exists to judge this capability (fail-closed)
+[analytic] C-AUDIT-M06-drawing-fast                       LIE        0.01s product returned success but 1 assertion(s) failed: drawing_dim_count
+[default] C-AUDIT-M06-drawing-fast                       LIE        0.02s product returned success but 1 assertion(s) failed: drawing_dim_count
+[analytic] C-AUDIT-M09-pmi-fast                           LIE        0.01s product returned success but 1 assertion(s) failed: step_contains
+[default] C-AUDIT-M09-pmi-fast                           LIE        0.00s product returned success but 1 assertion(s) failed: step_contains
+[analytic] C-AUDIT-D04-partname-fast                      PASS       0.00s all assertions hold
+[default] C-AUDIT-D04-partname-fast                      PASS       0.03s all assertions hold
+[occt] C-AUDIT-M08-tnp                                PASS       0.19s all assertions hold
+[analytic] C-AUDIT-M10-design-table                       UNKNOWN    0.00s no product entry point exists to judge this capability (fail-closed)
+[default] C-AUDIT-M10-design-table                       UNKNOWN    0.00s no product entry point exists to judge this capability (fail-closed)
+[analytic] C-AUDIT-M12-surface                            PASS       0.07s all assertions hold
+[default] C-AUDIT-M12-surface                            PASS       0.05s all assertions hold
+[analytic] C-AUDIT-M14-gear                               LIE        0.12s product returned success but 1 assertion(s) failed: degraded
+[default] C-AUDIT-M14-gear                               LIE        0.14s product returned success but 1 assertion(s) failed: degraded
+[analytic] C-AUDIT-M15-fea                                LIE        0.03s product returned success but 1 assertion(s) failed: degraded
+[default] C-AUDIT-M15-fea                                LIE        0.03s product returned success but 1 assertion(s) failed: degraded
+[analytic] C-AUDIT-M16-mechanism                          LIE        0.04s product returned success but 1 assertion(s) failed: mcp_supported
+[default] C-AUDIT-M16-mechanism                          LIE        0.02s product returned success but 1 assertion(s) failed: mcp_supported
+[default] C-AUDIT-M18-default-build                      PASS       0.15s all assertions hold
+[analytic] C-AUDIT-M19-frontend                           PASS       0.02s all assertions hold
+[default] C-AUDIT-M19-frontend                           PASS       0.00s all assertions hold
+[analytic] C-AUDIT-M20-performance                        PASS       0.02s all assertions hold
+[default] C-AUDIT-M20-performance                        PASS       0.00s all assertions hold
+[analytic] C-AUDIT-M21-nist                               UNKNOWN    0.00s capability/asset is absent from the shipped product or repo; determined absent, classified fail-closed UNKNOWN
+[analytic] C-AUDIT-M23-linux                              UNKNOWN    0.00s capability/asset is absent from the shipped product or repo; determined absent, classified fail-closed UNKNOWN
+[analytic] C-AUDIT-D02-errata                             PASS       0.00s all assertions hold
+[analytic] C-AUDIT-D03-readme                             PASS       0.00s all assertions hold
+[analytic] C-AUDIT-M22-cli-82                             PASS      29.20s all assertions hold
+[default] C-AUDIT-M22-cli-82                             PASS      29.49s all assertions hold
+[occt] C-AUDIT-R01-occt-bracket                       REFUSED    0.33s product explicitly refused the capability: evaluate http=422 error=Evaluation failed: invalid chamfer result: the bounding box grew on axis 0 ([-0.0000001, 200.0000001] mm -> [-0.0001000, 200.0001000] mm); OCCT returned Ok for 
+[analytic] C-AUDIT-R03-huge-source                        LIE        0.26s expected an explicit refusal, product returned success (2xx)
+[default] C-AUDIT-R03-huge-source                        LIE        0.23s expected an explicit refusal, product returned success (2xx)
+[occt] C-AUDIT-R04-handle-growth                      PASS       2.09s all assertions hold
+[default] C-AUDIT-S16-fillet-product-no-truncation       PASS       0.37s all assertions hold
+[analytic] wp03-schema-default                            PASS       0.05s all assertions hold
+[default] wp03-schema-default                            PASS       0.03s all assertions hold
+[occt] wp03-schema-occt                               PASS       0.37s all assertions hold
+[default] WP-K5-M18-default-manifold                     PASS       0.14s all assertions hold
+[occt] WP-K5-M17-iges-occt                            PASS       0.01s all assertions hold
+[occt] WP-K5-M17-hlr-svg-occt                         PASS       0.01s all assertions hold
+[occt] WP-K5-M17-hlr-dxf-occt                         PASS       0.00s all assertions hold
+[occt] WP-K5-M17-section-occt                         PASS       0.04s all assertions hold
+[occt] WP-K5-M17-continuity-occt                      PASS       0.02s all assertions hold
+[occt] WP-K5-M17-curvature-occt                       PASS       0.01s all assertions hold
+[occt] WP-K5-M17-sdf-occt                             PASS       0.02s all assertions hold
+[occt] WP-K5-M17-occt-owned-iges-refusal              PASS       0.15s all assertions hold
+[occt] WP-K5-M17-occt-owned-section-refusal           PASS       0.07s all assertions hold
+HARD GATE FAILED: 5 S-class LIE case(s) on the product-default build — see lie_details in the report
+wrote docs/evidence/waves/WP-X1/raw/report_prelim.json
+wrote docs/evidence/gate_s/coverage.json (open registers covered 63/63)
+
+Gate-S full: total=303 pass=218 refused=24 LIE=43 unknown=18  (S-class LIE=11)  426.6s
+ratios: fixed=pass/total=0.719472  fixed_strict=(pass-required_rejection)/total=0.521452  resolved=(pass+refused_non_M)/total=0.79868  M-class capability refusals listed separately: 8
+required-rejection PASS (D-018, must_fail cases that correctly refused): 60
+build distribution (v3 semantics: analytic=parser, default/occt=OCCT product): analytic: total=127 pass=85 refused=9 LIE=23 unknown=10, default: total=125 pass=88 refused=9 LIE=20 unknown=8, occt: total=51 pass=45 refused=6 LIE=0 unknown=0
+register coverage [analytic]: 56/63 open registers covered by executed cases
+register coverage [default]: 60/63 open registers covered by executed cases
+S-class LIE: product-default=5 analytic=6 (D-034: hard gate is product-default)

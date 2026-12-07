@@ -1,0 +1,102 @@
+{
+ "case_id": "C-AUDIT-M08-tnp",
+ "commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
+ "commit_input": "0f8e5cc",
+ "build": "occt",
+ "head": "672bb02a7d119898b81d094eef3b5e3f154fc140",
+ "started_at": "2026-12-07T19:59:41+0800",
+ "cargo_log": "target/proven_red/build_0f8e5ccd_occt.log",
+ "binary_source": "--binary override (preserved build supplied by caller)",
+ "binary_override": "target/gate_s_bin/0f8e5cc/aether-app-occt.exe",
+ "build_secs": 0,
+ "binary": {
+  "path": "target/gate_s_bin/0f8e5cc/aether-app-occt.exe",
+  "sha256": "1644606ee54945c8b86cae8835415488c211cdb2692aa0cc81b0caf825fa6a14",
+  "bytes": 27053056
+ },
+ "verdict": "pass",
+ "proven_red": false,
+ "output_summary": "[PASS] C-AUDIT-M08-tnp @ 0f8e5ccdecff (occt): all assertions hold | all assertions hold || steps: evaluate http=200 bytes=181304 snaps=15 -> evaluate http=200 bytes=183422 snaps=15",
+ "total_secs": 0.574,
+ "elapsed_secs": 0.96,
+ "assertions": [
+  {
+   "ok": true,
+   "observed": {
+    "before": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21
+    ],
+    "after": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21
+    ]
+   },
+   "expected": "stable ids",
+   "detail": "face ids must survive a parameter change (TNP, register M08)",
+   "absent": false,
+   "type": "face_id_stable"
+  }
+ ],
+ "finished_at": "2026-12-07T19:59:42+0800",
+ "steps": [
+  {
+   "op": "evaluate",
+   "http": 200,
+   "bytes": 181304,
+   "secs": 0.313,
+   "model": "docs/evidence/deep_test/models/s02b_bracket_nochamfer.aether",
+   "label": null,
+   "error_text": "",
+   "snapshot_count": 15
+  },
+  {
+   "op": "evaluate",
+   "http": 200,
+   "bytes": 183422,
+   "secs": 0.254,
+   "model": null,
+   "label": null,
+   "error_text": "",
+   "snapshot_count": 15
+  }
+ ]
+}

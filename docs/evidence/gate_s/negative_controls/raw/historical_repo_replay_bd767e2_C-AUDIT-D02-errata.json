@@ -1,0 +1,85 @@
+{
+ "case_id": "C-AUDIT-D02-errata",
+ "control_kind": "historical_repo_replay",
+ "method": "repo_check assertions evaluated against `git show <commit>:<path>` (repo cases have no product binary; proven_red cannot reach a historical tree because CaseRunner reads the main worktree)",
+ "pre_fix_commit": "bd767e2abfed607135acb88d99cb68ec6b4c1922",
+ "pre_fix_commit_note": "v1 freeze/corpus capture commit (the repo state the frozen v1 baseline ran against)",
+ "pre_fix_verdict": "lie",
+ "pre_fix_checks": [
+  {
+   "check": "contains",
+   "path": "docs/evidence/T15.0b_contract.md",
+   "text": "Contract v3.1",
+   "ok": false,
+   "missing": false
+  },
+  {
+   "check": "contains",
+   "path": "docs/evidence/T15.0b_contract.md",
+   "text": "D9.1（v3.1 修订）",
+   "ok": false,
+   "missing": false
+  },
+  {
+   "check": "contains",
+   "path": "docs/evidence/T15.0b_contract.md",
+   "text": "D7 第 5 条（v3.1 修订）",
+   "ok": false,
+   "missing": false
+  },
+  {
+   "check": "contains",
+   "path": "docs/evidence/T15.0b_contract.md",
+   "text": "D15 第 5 条 vs D4 第 4 条",
+   "ok": false,
+   "missing": false
+  },
+  {
+   "check": "exists",
+   "path": "tools/docs_gate/errata_checks.json",
+   "ok": false,
+   "missing": true
+  }
+ ],
+ "current_head": "e55808bc4ddc3557485efaeae3db3fa02cf4d5e3",
+ "current_verdict": "pass",
+ "current_checks": [
+  {
+   "check": "contains",
+   "path": "docs/evidence/T15.0b_contract.md",
+   "text": "Contract v3.1",
+   "ok": true,
+   "missing": false
+  },
+  {
+   "check": "contains",
+   "path": "docs/evidence/T15.0b_contract.md",
+   "text": "D9.1（v3.1 修订）",
+   "ok": true,
+   "missing": false
+  },
+  {
+   "check": "contains",
+   "path": "docs/evidence/T15.0b_contract.md",
+   "text": "D7 第 5 条（v3.1 修订）",
+   "ok": true,
+   "missing": false
+  },
+  {
+   "check": "contains",
+   "path": "docs/evidence/T15.0b_contract.md",
+   "text": "D15 第 5 条 vs D4 第 4 条",
+   "ok": true,
+   "missing": false
+  },
+  {
+   "check": "exists",
+   "path": "tools/docs_gate/errata_checks.json",
+   "ok": true,
+   "missing": false
+  }
+ ],
+ "observed_verdict": "lie",
+ "collected_at": "2026-12-07T20:23:53+0800",
+ "generated_by": "impl-x1 (WP-X1 phase B, Lead-authorized D02 strengthening)"
+}

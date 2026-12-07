@@ -42,7 +42,10 @@
    "D01"
   ],
   "title": "WP0.3 A: analytic export reports the schema its own bytes declare (AP242, exact ADVANCED_FACE)",
-  "oracle": "shipped STEP bytes: FILE_SCHEMA of /api/export/stp == bundle.schema (contract D17 rule 4); ADVANCED_FACE present so the file is an exact B-rep, not a faceted one"
+  "oracle": "shipped STEP bytes: FILE_SCHEMA of /api/export/stp == bundle.schema (contract D17 rule 4); ADVANCED_FACE present so the file is an exact B-rep, not a faceted one",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "wp03-schema-occt",

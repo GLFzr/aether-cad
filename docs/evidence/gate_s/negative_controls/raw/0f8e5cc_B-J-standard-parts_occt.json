@@ -1,0 +1,55 @@
+{
+ "case_id": "B-J-standard-parts",
+ "commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
+ "commit_input": "0f8e5cc",
+ "build": "occt",
+ "head": "672bb02a7d119898b81d094eef3b5e3f154fc140",
+ "started_at": "2026-12-07T20:00:55+0800",
+ "cargo_log": "target/proven_red/build_0f8e5ccd_occt.log",
+ "binary_source": "--binary override (preserved build supplied by caller)",
+ "binary_override": "target/gate_s_bin/0f8e5cc/aether-app-occt.exe",
+ "build_secs": 0,
+ "binary": {
+  "path": "target/gate_s_bin/0f8e5cc/aether-app-occt.exe",
+  "sha256": "1644606ee54945c8b86cae8835415488c211cdb2692aa0cc81b0caf825fa6a14",
+  "bytes": 27053056
+ },
+ "verdict": "pass",
+ "proven_red": false,
+ "output_summary": "[PASS] B-J-standard-parts @ 0f8e5ccdecff (occt): all assertions hold | all assertions hold || steps: evaluate http=200 bytes=4399 snaps=1 -> mcp:aether_search_standard_parts http=200 bytes=680",
+ "total_secs": 0.019,
+ "elapsed_secs": 0.39,
+ "assertions": [
+  {
+   "ok": true,
+   "observed": {
+    "supported": false,
+    "reason": "the built-in standard-parts catalogue has no row matching 'RHS 100x50x5'"
+   },
+   "expected": false,
+   "detail": "MCP honesty envelope",
+   "absent": false,
+   "type": "mcp_supported"
+  }
+ ],
+ "finished_at": "2026-12-07T20:00:56+0800",
+ "steps": [
+  {
+   "op": "evaluate",
+   "http": 200,
+   "bytes": 4399,
+   "secs": 0.002,
+   "model": null,
+   "label": null,
+   "error_text": "",
+   "snapshot_count": 1
+  },
+  {
+   "op": "mcp",
+   "name": "aether_search_standard_parts",
+   "http": 200,
+   "bytes": 680,
+   "secs": 0.001
+  }
+ ]
+}

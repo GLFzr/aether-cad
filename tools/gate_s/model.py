@@ -865,6 +865,33 @@ def check_elapsed(case, obs, spec):
 
 
 def check_degraded(case, obs, spec):
+    """Lossy/simplified results must carry a `degraded` flag.
+
+    v4 (WP-X1, D-045 instrument extension): a dict spec with
+    ``{"snapshot": "last", "expect": true|false}`` reads the flag of the *selected
+    snapshot* (default: last one) instead of the first `degraded` flag anywhere in
+    the evaluate document.  This is required for multi-feature pipelines where the
+    final feature (e.g. an analytic fillet fallback) is the degraded one: the old
+    whole-document scan found snapshot 0's `degraded:false` and reported LIE even
+    though the product had honestly disclosed the degradation (`S16`).  A plain
+    boolean spec keeps the frozen v1-v3 behaviour unchanged.
+    """
+    if isinstance(spec, dict) and spec.get("snapshot") == "last":
+        snap, _step = select_snapshot(case, obs)
+        if snap is None:
+            return _outcome(False, detail="no snapshot", absent=True)
+        honesty = snap.get("representation_honesty") or {}
+        found = honesty.get("degraded")
+        if found is None and "degraded" in snap:
+            found = snap.get("degraded")
+        if found is None:
+            return _outcome(False, {"honesty": honesty}, spec,
+                            "last snapshot carries no degraded flag", absent=True)
+        want = bool(spec.get("expect", True))
+        ok = bool(found) == want
+        return _outcome(ok, {"degraded": bool(found),
+                             "path": "snapshots[-1]/representation_honesty/degraded"},
+                        want, "last snapshot must/must not be flagged degraded")
     sources = {
         "evaluate": eval_json(last_evaluate(obs)),
         "bundle": obs.get("bundle_export"),

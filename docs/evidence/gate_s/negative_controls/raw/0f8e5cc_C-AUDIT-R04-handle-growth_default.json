@@ -1,0 +1,52 @@
+{
+ "case_id": "C-AUDIT-R04-handle-growth",
+ "commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
+ "commit_input": "0f8e5cc",
+ "build": "default",
+ "head": "672bb02a7d119898b81d094eef3b5e3f154fc140",
+ "started_at": "2026-12-07T20:00:54+0800",
+ "cargo_log": "target/proven_red/build_0f8e5ccd_default.log",
+ "binary_source": "--binary override (preserved build supplied by caller)",
+ "binary_override": "target/gate_s_bin/0f8e5cc/aether-app-default.exe",
+ "build_secs": 0,
+ "binary": {
+  "path": "target/gate_s_bin/0f8e5cc/aether-app-default.exe",
+  "sha256": "b1e4a3920960bda2d03816636c72195d20f9c10b80001546e4f4cc0ab1965d62",
+  "bytes": 6723072
+ },
+ "verdict": "pass",
+ "proven_red": false,
+ "output_summary": "[PASS] C-AUDIT-R04-handle-growth @ 0f8e5ccdecff (default): all assertions hold | all assertions hold || steps: evaluate http=200 bytes=82281 snaps=2",
+ "total_secs": 0.815,
+ "elapsed_secs": 1.2,
+ "assertions": [
+  {
+   "ok": true,
+   "observed": {
+    "before": 64,
+    "after": 64,
+    "growth": 0,
+    "cycles": 30
+   },
+   "expected": {
+    "max_growth": 5
+   },
+   "detail": "OCCT bridge handles must not leak across repeated features (R04)",
+   "absent": false,
+   "type": "handle_count"
+  }
+ ],
+ "finished_at": "2026-12-07T20:00:55+0800",
+ "steps": [
+  {
+   "op": "evaluate",
+   "http": 200,
+   "bytes": 82281,
+   "secs": 0.017,
+   "model": "docs/challenge_exam/models/probe_fillet.aether",
+   "label": null,
+   "error_text": "",
+   "snapshot_count": 2
+  }
+ ]
+}
