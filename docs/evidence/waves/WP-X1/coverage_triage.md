@@ -350,7 +350,9 @@ impl-slie 的产品实测：**产品默认构建没有发生截断**——16 条
 - D02/M23 这类 repo/ledger 用例的唯一可行负向对照是 **historical repo replay**（`git show bd767e2:<path>` 求值 repo_check），
   因为 `proven_red` 的 CaseRunner 读主工作树、无法回到历史仓库树。
 
-### 6.4 改判后的硬门口径（待 WP-SLIE 修完再重跑）
+### 6.4 最终 full（冻结 master）后的硬门口径
 
-产品默认 S-lie 从 **6 → 5**（去掉 S16），映射 S02/S11/S15（均 open）；其余 5 条由 WP-SLIE 修复。
-最终 full 重跑后按修复后真实数字给硬门结论（Lead 要求）。
+WP-SLIE 修复合并后（`a881a35` 产品源码）最终 full 实测：产品默认 S-lie 从 6 → 5（S16 改判）→ **0（WP-SLIE 修复）**；
+解析构建 S 类残余 **2**（`B-C-fillet-default`、`C-LEAD-1-fillet-default-step`，映射 WP-S2，D-034 披露项）。
+最终 `report_final.json`：产品默认 S 类 LIE=0 → **D-034 硬门 PASS**（exit 0）；整体 15 条产品默认 LIE 全部是非 S 的既有 open register，
+逐条见 `REPORT.md` §3.6。

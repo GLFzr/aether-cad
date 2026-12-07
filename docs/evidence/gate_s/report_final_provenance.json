@@ -1,0 +1,42 @@
+{
+ "purpose": "provenance of the WP-X1 FINAL Gate-S full report; records that the measured product source equals the final master's product source",
+ "report": {
+  "path": "docs/evidence/gate_s/report_final.json",
+  "sha256": "e011ee1c488c3588251812a96b42c1c57e2858e5012590691d21d416fdc76244",
+  "generated_at": "2026-12-07T21:48:22+0800",
+  "mode": "full"
+ },
+ "tested_source_commit": "a881a358b0a49fe77a735d69d97879070fe7c6ac",
+ "final_master_head": "00ee897",
+ "product_code_diff_tested_vs_final": "empty (git diff a881a35..00ee897 -- crates apps  => 0 lines)",
+ "repo_head_at_merge_time": "760ab6cea19616568f370cf235ec79226eb5b58d",
+ "branch": "task/WP-X1",
+ "merge_commit": "760ab6cea19616568f370cf235ec79226eb5b58d",
+ "binaries": {
+  "analytic": {
+   "sha256": "46c83bf109fce725c4fde0d97d2f05f4892e60bad3e6a63c9c4661fccbc387d9",
+   "stable_during_run": true,
+   "path": "target/analytic/debug/aether-app.exe"
+  },
+  "default": {
+   "sha256": "c537a03febd8e012ce819fb1e726ffe4c3b10d7b21975480cd8b5346238c3ace",
+   "stable_during_run": true,
+   "path": "target/debug/aether-app.exe"
+  },
+  "occt": {
+   "sha256": "c537a03febd8e012ce819fb1e726ffe4c3b10d7b21975480cd8b5346238c3ace",
+   "stable_during_run": true,
+   "path": "target/debug/aether-app.exe"
+  }
+ },
+ "case_corpus_sha": "4394d11084012b33818e43a8fa073a5ae499dc0a0b7b958ed8e24aca497105eb",
+ "case_total": 303,
+ "run": {
+  "elapsed_secs": 395.16,
+  "budget_secs": 2400,
+  "budget_ok": true,
+  "product_sources_dirty_at_start": false,
+  "hard_gate_passed": true
+ },
+ "verification": "git diff a881a35..00ee897 -- crates apps  = 0 lines (products/test bytes identical); the full run therefore remains valid for final master 00ee897 without a rerun"
+}

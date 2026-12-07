@@ -2352,5 +2352,95 @@
   "v1_baseline": "docs/evidence/gate_s/report_baseline.json (sha256 688b5385a638b444b30aa797e7ed3330495514b53d890413b30705c797842ebe)",
   "v1_full": "docs/evidence/gate_s/report_full.json (sha256 3dd3fa670666ac157bf33e98052318c69300713b9167a588174b7573f8520295)",
   "fresh_raw_dir": "docs/evidence/gate_s/negative_controls/raw/ (26 files)"
+ },
+ "post_fix_verification": {
+  "purpose": "D-034 归零路径：修复后（冻结 master a881a35 产品源码）同一批 S 类用例的实测 verdict；与 pre-fix 对照（controls）形成红→绿映射",
+  "final_report": "docs/evidence/gate_s/report_final.json",
+  "final_report_sha256": "e011ee1c488c3588251812a96b42c1c57e2858e5012590691d21d416fdc76244",
+  "final_master_head": "00ee897",
+  "tested_source_commit": "a881a358b0a49fe77a735d69d97879070fe7c6ac",
+  "binaries": {
+   "analytic": "46c83bf109fce725c4fde0d97d2f05f4892e60bad3e6a63c9c4661fccbc387d9",
+   "default": "c537a03febd8e012ce819fb1e726ffe4c3b10d7b21975480cd8b5346238c3ace",
+   "occt": "c537a03febd8e012ce819fb1e726ffe4c3b10d7b21975480cd8b5346238c3ace"
+  },
+  "cases": [
+   {
+    "case_id": "C-SILENT-huge_dim",
+    "build": "default",
+    "register_ids": [
+     "S15"
+    ],
+    "post_fix_verdict": "pass",
+    "post_fix_reason": "explicit 422 refusal with a reason; every accompanying assertion holds",
+    "evidence_pointer": "report_final.json results[id=C-SILENT-huge_dim,build=default]"
+   },
+   {
+    "case_id": "C-SILENT-tiny_dim",
+    "build": "default",
+    "register_ids": [
+     "S15"
+    ],
+    "post_fix_verdict": "pass",
+    "post_fix_reason": "explicit 422 refusal with a reason; every accompanying assertion holds",
+    "evidence_pointer": "report_final.json results[id=C-SILENT-tiny_dim,build=default]"
+   },
+   {
+    "case_id": "C-SILENT-comments_only",
+    "build": "default",
+    "register_ids": [
+     "S02"
+    ],
+    "post_fix_verdict": "pass",
+    "post_fix_reason": "explicit 422 refusal with a reason; every accompanying assertion holds",
+    "evidence_pointer": "report_final.json results[id=C-SILENT-comments_only,build=default]"
+   },
+   {
+    "case_id": "C-SILENT-unused_solid_dropped",
+    "build": "default",
+    "register_ids": [
+     "S11"
+    ],
+    "post_fix_verdict": "pass",
+    "post_fix_reason": "all assertions hold",
+    "evidence_pointer": "report_final.json results[id=C-SILENT-unused_solid_dropped,build=default]"
+   },
+   {
+    "case_id": "C-AUDIT-S11-two-let",
+    "build": "default",
+    "register_ids": [
+     "S11"
+    ],
+    "post_fix_verdict": "pass",
+    "post_fix_reason": "all assertions hold",
+    "evidence_pointer": "report_final.json results[id=C-AUDIT-S11-two-let,build=default]"
+   },
+   {
+    "case_id": "C-AUDIT-S16-fillet-truncate",
+    "build": "analytic",
+    "register_ids": [
+     "S16"
+    ],
+    "post_fix_verdict": "pass",
+    "post_fix_reason": "all assertions hold",
+    "evidence_pointer": "report_final.json results[id=C-AUDIT-S16-fillet-truncate,build=analytic]"
+   },
+   {
+    "case_id": "C-AUDIT-M12-surface",
+    "build": "default",
+    "register_ids": [
+     "M12"
+    ],
+    "post_fix_verdict": "pass",
+    "post_fix_reason": "all assertions hold",
+    "evidence_pointer": "report_final.json results[id=C-AUDIT-M12-surface,build=default]"
+   }
+  ],
+  "summary": {
+   "all_pass": true,
+   "product_default_s_class_lie": 0,
+   "hard_gate_passed": true
+  },
+  "note": "负向对照台账本身保持 pre-fix（0f8e5cc/v1 基线）证据不变；本块只记录修复后的 lie→pass 验证。"
  }
 }

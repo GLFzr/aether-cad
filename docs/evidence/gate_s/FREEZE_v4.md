@@ -131,17 +131,26 @@ python tools/gate_s/run.py --full --builds analytic,default \
 `run.py` 退出码：产品默认构建 S 类 LIE > 0 → 1（D-034 硬门；报告仍写出；analytic 残余只披露）。
 `--fast` 预算 360 s、`--full` 2400 s。
 
-## 10. 最终 full 的二进制与源码身份（测量后回填）
+## 10. 最终 full 的二进制与源码身份（已回填）
+
+**FINAL（2026-12-07，`docs/evidence/gate_s/report_final.json`，sha256 `e011ee1c488c3588251812a96b42c1c57e2858e5012590691d21d416fdc76244`）**：
 
 | 项 | 值 |
 |---|---|
-| `tested_source_commit` | 见 `docs/evidence/gate_s/report_final.json` |
-| default 二进制 sha256 | 见 `report_final.json.binaries.default.sha256` |
-| analytic 二进制 sha256 | 见 `report_final.json.binaries.analytic.sha256` |
-| 报告 | `docs/evidence/gate_s/report_final.json` + `docs/evidence/waves/WP-X1/REPORT.md` |
+| run | `--full --builds analytic,default`，303 results，耗时 395.2 s（预算 2400 s，budget_ok） |
+| `tested_source_commit` | `a881a358b0a49fe77a735d69d97879070fe7c6ac`（master 上最后一个改 `crates/`/`apps/` 的 commit） |
+| `final_master_head` | `00ee897`（`git diff a881a35..00ee897 -- crates apps` **为空** → 本次 full 对最终 master 有效，未重跑） |
+| `repo_head_at_merge_time` / `repo_head_at_run` | `760ab6c`（task/WP-X1 合并冻结 master 的提交） |
+| default 二进制 sha256 | `c537a03febd8e012ce819fb1e726ffe4c3b10d7b21975480cd8b5346238c3ace`（stable_during_run=true） |
+| analytic 二进制 sha256 | `46c83bf109fce725c4fde0d97d2f05f4892e60bad3e6a63c9c4661fccbc387d9`（stable_during_run=true） |
+| 语料 sha / 条数 | `4394d11084012b33818e43a8fa073a5ae499dc0a0b7b958ed8e24aca497105eb` / 181 条（117 also_builds） |
+| 产品默认 S 类 LIE（D-034 硬门） | **0 → PASS**（进程 exit 0） |
+| 解析构建 S 类残余 | 2（`B-C-fillet-default`、`C-LEAD-1-fillet-default-step`，映射 WP-S2；不声称清零） |
+| register 执行覆盖 | 产品默认 60/63、解析 56/63、union 63/63 |
+| 负向对照 | 157 条 / 59 register（pre-fix 证据）+ `post_fix_verification`（S 类 lie→pass） |
+| 四数 | pass 227 / refused 24 / LIE 34 / unknown 18；fixed 0.749175（strict 0.534653）、resolved 0.828383 |
 
-**PRELIM（2026-12-07，`docs/evidence/waves/WP-X1/raw/report_prelim.json`）**：
-两构建私有副本（`target/x1_bin/`）full，303 results，`analytic` sha256
-`1c7b0747…` / `default`= `76497424…`（`stable_during_run=true`），
-语料 sha `34c477fc…`：产品默认 60/63 覆盖、S-lie 5（待 WP-SLIE 修复后归零）；
-解析 S 类残余 6。最终 full 在 Lead 冻结窗口内用 canonical 路径重跑后本表回填。
+provenance 另存 `docs/evidence/gate_s/report_final_provenance.json`（含报告 sha256 与"测量源码 = 最终 master 产品源码"的等价性声明）。
+
+**PRELIM 历史（不作结算依据）**：`docs/evidence/waves/WP-X1/raw/report_prelim.json` + `prevalidation/`（私有副本二进制，
+S-lie 5，后经 WP-SLIE 修复归零）。

@@ -1,22 +1,22 @@
 # WP-X1 最终 full 回填清单（FINAL CHECKLIST）
 
 > 用途：收到 Lead “可冻结”通知后按序执行；每完成一项打勾。最终 `report_final.json` 是唯一数据源。
-> 状态：**PENDING**（等待 Lead 冻结通知；预计 22:00–22:20）。PRELIM 证据在 `raw/report_prelim.json`。
+> 状态：**DONE（2026-12-07 21:50）**。最终 full 见 `docs/evidence/gate_s/report_final.json`；PRELIM 证据在 `raw/report_prelim.json`（历史）。
 
 ## 0. 冻结协议（Lead 2026-12-07 裁决）
 
-- [ ] 确认工作树干净：`git -C G:/newcad status --porcelain` 为空
-- [ ] 记录 `git rev-parse HEAD` → `repo_head_at_run`
-- [ ] `git merge master` 到 `task/WP-X1`（master 含 WP-SLIE S-lie 修复、K9、I2、I8 等 Lead 冻结的合并）
-- [ ] 记录 `git log -1 --format=%H -- crates apps` → `--tested-source-commit`（Lead 会在冻结通知里给确切 sha）
-- [ ] 确认无其它代理构建（Lead 保证安静窗口）
-- [ ] `cargo build -j 1 -p aether-app`（`CARGO_TARGET_DIR=G:/newcad/target`）
-- [ ] `CARGO_TARGET_DIR=G:/newcad/target/analytic cargo build -j 1 -p aether-app --no-default-features`
-- [ ] 记录两 canonical 二进制 sha256 + 大小（`target/x1_final_binary_sha.txt`）
-- [ ] `python tools/gate_s/selftest_select.py` = ALL OK
-- [ ] `python tools/gate_s/run.py --full --builds analytic,default --tested-source-commit <product_commit> --json docs/evidence/gate_s/report_final.json > docs/evidence/waves/WP-X1/raw/report_final.log 2>&1`
-- [ ] 记录 run exit code（预期 0：产品默认 S-lie=0）
-- [ ] 立即报告 Lead（含 tip、sha、四数、S-lie 两构建、coverage、负向对照数）；随后 Lead 跑 W7 门禁（不并发）
+- [x] 确认工作树干净：`git -C G:/newcad status --porcelain` 为空
+- [x] 记录 `git rev-parse HEAD` → `repo_head_at_run`
+- [x] `git merge master` 到 `task/WP-X1`（master 含 WP-SLIE S-lie 修复、K9、I2、I8 等 Lead 冻结的合并）
+- [x] 记录 `git log -1 --format=%H -- crates apps` → `--tested-source-commit`（Lead 会在冻结通知里给确切 sha）
+- [x] 确认无其它代理构建（Lead 保证安静窗口）
+- [x] `cargo build -j 1 -p aether-app`（`CARGO_TARGET_DIR=G:/newcad/target`）
+- [x] `CARGO_TARGET_DIR=G:/newcad/target/analytic cargo build -j 1 -p aether-app --no-default-features`
+- [x] 记录两 canonical 二进制 sha256 + 大小（`target/x1_final_binary_sha.txt`）
+- [x] `python tools/gate_s/selftest_select.py` = ALL OK
+- [x] `python tools/gate_s/run.py --full --builds analytic,default --tested-source-commit <product_commit> --json docs/evidence/gate_s/report_final.json > docs/evidence/waves/WP-X1/raw/report_final.log 2>&1`
+- [x] 记录 run exit code（预期 0：产品默认 S-lie=0）
+- [x] 立即报告 Lead（含 tip、sha、四数、S-lie 两构建、coverage、负向对照数）；随后 Lead 跑 W7 门禁（不并发）
 
 ## 1. 回填位置清单（PRELIM 中所有“待最终 full”的数字/文本）
 
@@ -57,14 +57,14 @@ PYTHONIOENCODING=utf-8 python docs/evidence/waves/WP-X1/gen_report.py \
 
 ## 3. 最终验收口径（WP-X1 判据）
 
-- [ ] `report_final.json` 存在且 `tested_source_commit` = Lead 给的 product commit
-- [ ] 产品默认构建 **S 类 LIE = 0**（D-034 硬门，`hard_gate.passed=true`，run exit 0）
-- [ ] `resolved_ratio` 写入 `report_final.json` 与 REPORT/SUMMARY
-- [ ] 负向对照条目数（157）≥ 覆盖条数（63）
-- [ ] 产品默认 register 覆盖 = 60/63（D02/D03/M23 披露）
-- [ ] 解析构建 S 类残余逐条披露并映射负责 WP（D-034，不声称清零）
-- [ ] FREEZE_v4 §10 回填、冻结语料 sha 与 report 一致
-- [ ] 全部改动 commit 到 `task/WP-X1`，tip 报告给 Lead
+- [x] `report_final.json` 存在且 `tested_source_commit` = Lead 给的 product commit
+- [x] 产品默认构建 **S 类 LIE = 0**（D-034 硬门，`hard_gate.passed=true`，run exit 0）
+- [x] `resolved_ratio` 写入 `report_final.json` 与 REPORT/SUMMARY
+- [x] 负向对照条目数（157）≥ 覆盖条数（63）
+- [x] 产品默认 register 覆盖 = 60/63（D02/D03/M23 披露）
+- [x] 解析构建 S 类残余逐条披露并映射负责 WP（D-034，不声称清零）
+- [x] FREEZE_v4 §10 回填、冻结语料 sha 与 report 一致
+- [x] 全部改动 commit 到 `task/WP-X1`，tip 报告给 Lead
 
 ## 4. 已知风险
 
