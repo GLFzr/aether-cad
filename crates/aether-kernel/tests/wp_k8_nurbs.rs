@@ -92,13 +92,14 @@ fn exact_sphere_net(radius: f64) -> (Vec<[f64; 3]>, Vec<f64>, Vec<f64>, Vec<f64>
     let meridian_z = [radius, radius, 0.0, -radius, -radius];
     let mut points = Vec::with_capacity(9 * 5);
     let mut weights = Vec::with_capacity(9 * 5);
-    for column in 0..9 {
+    let meridian = meridian_rho.iter().zip(meridian_z.iter());
+    for (column, weight_u) in weights_u.iter().enumerate() {
         let theta = 2.0 * std::f64::consts::PI * column as f64 / 8.0;
         let corner_scale = if column % 2 == 0 { 1.0 } else { std::f64::consts::SQRT_2 };
-        for row in 0..5 {
-            let rho = corner_scale * meridian_rho[row];
-            points.push([rho * theta.cos(), rho * theta.sin(), meridian_z[row]]);
-            weights.push(weights_u[column] * weights_v[row]);
+        for ((rho0, z), weight_v) in meridian.clone().zip(weights_v.iter()) {
+            let rho = corner_scale * rho0;
+            points.push([rho * theta.cos(), rho * theta.sin(), *z]);
+            weights.push(weight_u * weight_v);
         }
     }
     let knots_u = vec![0.0, 0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0, 4.0, 4.0, 4.0];
