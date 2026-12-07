@@ -1,9 +1,9 @@
 # WP-X1 独立审查报告（Gate-S 全量报告 / 收尾诚实性测量）
 
 > 审查者：独立审查代理 rev-x1（无项目历史记忆；仅以仓库证据 + 独立解析 + 只读复跑 + git plumbing 为据）
-> 日期：2026-12-07｜对象：master `5ee652a`（merge `task/WP-X1`；分支 tip `4191694`）｜计划：`docs/NEXT_ROUND_PLAN_V3.md` §4.6 WP-X1
+> 日期：2026-12-07｜对象：master `5ee652a`（merge `task/WP-X1`；分支 tip `4191694`；**被审 merge 对象不变**，审查末 master 已叠到 `06efd78`，只加 review/W7 证据与 clippy hygiene，未动 `tools/gate_s`/`docs/evidence/gate_s`）｜计划：`docs/NEXT_ROUND_PLAN_V3.md` §4.6 WP-X1
 > 基线：v3 冻结 tag `gate-s/baseline-v3`（`1fd0ba9`）；WP-X1 分支 base `8609d58`；合并前最终 master `00ee897`；被测产品源码 commit `a881a35`
-> 环境：主树 `G:/newcad`（当前 `task/WP-X1`，Lead 的 W7 门禁并发运行中）；git 操作一律在 `G:/newcad/.worktrees/lead-master`（master `5ee652a`）执行
+> 环境：主树 `G:/newcad`（审查时为 `task/WP-X1` `4191694`；W7 结束后 Lead 又提交了 `c6e9dbf` 的 post-gate clippy hygiene，**不影响被审 merge `5ee652a`**）；git 操作一律在 `G:/newcad/.worktrees/lead-master`（master）执行
 > 红线遵守：**只新增本文件**；未改产品代码/测试/语料/其它证据；未 checkout/reset/stash/rebase；Gate-S 复跑使用临时 JSON + `--no-coverage`，不写证据目录。
 
 ---
@@ -25,6 +25,7 @@ WP-X1 的三条完成判据经独立复核全部成立，且核心诚实性声�
 **冻结纪律**：FREEZE_v4 §10、`report_final_provenance.json`、`tested_source_commit` 与最终 master 的等价性声明经独立 git 验证成立；但 FREEZE_v4 内部有 **2 处文档级不一致**（§3 语料哈希陈旧、§5/R04 阈值写 5→0 而实际 5→2），属冻结声明的自相矛盾，必须修正后才宜作为 X2 的唯一数据源（【必修】F1/F2）。另有 3 条【建议】。
 
 - **阻塞项：【必修】2（均为文档勘误，不涉及测量造假）；【建议】3。**
+- **轻量复跑**（用最终 run 快照二进制）：5 条产品默认 S 类用例 **5/5 PASS、S-class LIE=0、exit 0**（§4-7）。
 - **未发现**：改测试变绿、放宽断言/容差、删测试、隐藏 LIE、build-semantics 掩盖产品缺陷、报告数字手写。
 
 ---
@@ -49,7 +50,7 @@ WP-X1 的三条完成判据经独立复核全部成立，且核心诚实性声�
 | 仪器/记录 | `tools/gate_s/**`（model/run/coverage/proven_red/selftest 等 10 文件改动）＋ `case_change_records/WP-X1{,-b-s16-and-strengthenings,-c-d046-multi-root-oracle-fix}.json` | `git diff 8609d58 4191694` 逐文件审阅 |
 | 参考格式 | `docs/evidence/waves/WP-K5/REVIEW.md` | — |
 
-> 注：本审开始时 master 头为 `5ee652a`；审查期间 Lead 又合入无关的 review 文档（`8bc369a` WP-K9 re-review），`git diff 5ee652a..8bc369a` 仅含 `docs/evidence/waves/WP-K9/REVIEW.md`，**WP-X1 合并对象未变**；本审提交即叠在其上。
+> 注：本审开始时 master 头为 `5ee652a`；审查期间 Lead 又合入无关的 review 文档（`8bc369a` WP-K9 re-review）与 W7 证据/clippy hygiene（`06efd78`）。`git diff 5ee652a..06efd78 -- tools/gate_s docs/evidence/gate_s docs/evidence/waves/WP-X1` 只有本 REVIEW 文件，**WP-X1 合并对象未变**；本审提交即叠在其上。审查末主树出现的 `c6e9dbf` 是 W7 后 clippy hygiene 提交（compile-only `allow(dead_code)` + 测试计数），不在本审对象 `5ee652a` 内。
 
 补充事实（用于判定"未被 WP-X1 偷改产品"）：
 
@@ -85,7 +86,7 @@ WP-X1 的三条完成判据经独立复核全部成立，且核心诚实性声�
 
 **等价性独立验证**：`tested_source_commit=a881a35`、`final_master_head=00ee897`、`git diff a881a35..00ee897 -- crates apps` 为空（0 行）；`a881a35` 确为 `00ee897` 上最后一个触碰 `crates/`/`apps/` 的 commit；分支 tip 与合并树的产品树均与 `a881a35` 相同。**"本次 full 对最终 master 有效、无需重跑"的声明成立。**
 
-**二进制身份**：报告记录 default/occt `c537a03f…3ace`、analytic `46c83bf1…c387d9`，`stable_during_run=true`；审查时主树 canonical 二进制仍逐字节为这两个 sha256（`target/debug/aether-app.exe` = `c537a03f…`，`target/analytic/debug/aether-app.exe` = `46c83bf1…`），且报告记录的 run 快照 `target/gate_s_bin/run_20261207-214147/{default,occt,analytic}.exe` 三个文件均存在、sha256 与报告逐一相同，说明最终 run 之后未被替换。
+**二进制身份**：报告记录 default/occt `c537a03f…3ace`、analytic `46c83bf1…c387d9`，`stable_during_run=true`；报告记录的 run 快照 `target/gate_s_bin/run_20261207-214147/{default,occt,analytic}.exe` 三个文件均存在、sha256 与报告逐一相同（审查时实测），这是最终 run 的二进制锚点。**注意**：审查末尾 Lead 的 W7 修（`c6e9dbf`，post-gate clippy 修）重建了 canonical `target/debug/aether-app.exe`（22:33，新 sha `6dadeebd…`），故"当前 canonical 路径"已不再等于最终报告二进制；这不影响报告有效性（run 时 `stable_during_run=true` + 快照 sha 与报告一致），但 X2/复跑应使用报告记录的快照路径而不是看当前 canonical 路径。本审的轻量复跑即用该快照二进制完成（§4-7）。
 
 **S 类逐构建独立统计**（从 `results` 聚合）：产品默认 family 的 S 类 53 条 = pass 51 / refused 2 / **LIE 0**；解析 44 条 = pass 41 / refused 1 / **lie 2**；且两条 S 残余在 default 侧均为 PASS（build-semantics 差异真实存在，不是"只在解析侧隐藏"）。
 
@@ -179,7 +180,7 @@ REPORT §3.7/§4.3、SUMMARY、FREEZE_v4 §10 均写"2 条残余 → WP-S2，披
 - **建议（F3）**：REPORT §3.5 的 gaps 说明被 `gen_report.py` 的 `[:220]` 截断——M08 行断在 `moved_semantic_face_ids=[10,1`、R04 行断在 `**该`，无省略号；完整理由在 `negative_controls.json`，但五段报告应完整呈现，建议去掉截断重新生成。
 - **建议（F5）**：`report_final.json.cases_total=303` 实际是 **results 数**（语料 181 条经 `also_builds`/`both` 展开），provenance 的 `case_total` 同；建议改名为 `results_total` 或补 `cases_in_corpus=181` 字段，避免 X2 误读。
 - **观察**：REPORT §0 "M 类能力拒绝（不计 resolved） 8" 实为 `verdict=unknown` 的 8 条 M 类能力拒绝（`refused_m_class` 字段），4 桶计数里它们在 unknown 桶；口径自洽，但措辞易被误读为 refused 桶，建议注明。
-- **观察**：`report_final.json` 的 `repo_dirty=true`（`repo_head_at_run=760ab6c`、`product_sources_dirty_at_start=false`）；原因是最终 run 的命令把 stdout 重定向到当时未跟踪的 `raw/report_final.log`（同一提交 `129163e` 后补入库），另有未跟踪 raw 日志。产品源码未脏（`product_sources_dirty_at_start=false` + 二进制 sha 与 canonical 一致），不影响测量；REPORT §3.1 可加一句解释，避免读者把 `repo_dirty=true` 误解为"被测源码脏"。
+- **观察**：`report_final.json` 的 `repo_dirty=true`（`repo_head_at_run=760ab6c`、`product_sources_dirty_at_start=false`）；原因是最终 run 的命令把 stdout 重定向到当时未跟踪的 `raw/report_final.log`（同一提交 `129163e` 后补入库），另有未跟踪 raw 日志。产品源码未脏（`product_sources_dirty_at_start=false` + run 快照二进制 sha 与报告一致），不影响测量；REPORT §3.1 可加一句解释，避免读者把 `repo_dirty=true` 误解为"被测源码脏"。
 
 ---
 
@@ -191,16 +192,17 @@ REPORT §3.7/§4.3、SUMMARY、FREEZE_v4 §10 均写"2 条残余 → WP-S2，披
 | 2 | register 覆盖自检 | `python tools/gate_s/coverage.py --json <临时路径>`（输出重定向到临时文件，未改证据） | 72 行/63 open；covered 63/63=100%；exit 0 | **PASS** |
 | 3 | 语料自测 | `python tools/gate_s/selftest_select.py` | `schema/expansion: OK`、`select_cases: OK`、`corpus: OK (181 cases, 117 with also_builds, sha256=4394d110…)`、`ALL OK`；exit 0 | **PASS** |
 | 4 | 语料 sha 独立重算 | 按 `run.py:case_corpus_sha` 规则（排序文件名 + `\0` + 内容 + `\0`）python 重算 | `4394d11084012b33818e43a8fa073a5ae499dc0a0b7b958ed8e24aca497105eb` = 报告值 | **PASS** |
-| 5 | 二进制 sha 复核 | `certutil -hashfile`（canonical 路径 + run 快照路径） | default `c537a03f…c3ace`、analytic `46c83bf1…c387d9`，与报告/快照一致 | **PASS** |
+| 5 | 二进制 sha 复核 | `certutil -hashfile`（canonical 路径 + run 快照路径） | default `c537a03f…c3ace`、analytic `46c83bf1…c387d9`；run 快照三文件 sha 与报告一致（canonical default 在 W7 修后已被重建为 `6dadeebd…`，见 §3.1 注） | **PASS（以快照/报告记录为准）** |
 | 6 | 源码等价性 | `git diff a881a35..00ee897 -- crates apps`；`git log -1 00ee897 -- crates apps`；分支提交 product-file 计数 | 0 行；最后产品 commit = `a881a35`；分支 own 提交产品文件 = 0 | **PASS** |
-| 7 | Gate-S 轻量复跑 | `python tools/gate_s/run.py --fast --builds default --ids C-SILENT-huge_dim,C-SILENT-tiny_dim,C-SILENT-comments_only,C-SILENT-unused_solid_dropped,C-AUDIT-S11-two-let --no-coverage --json <临时路径>`（用 canonical `target/debug/aether-app.exe`） | **待 W7 门禁结束后执行（见本文件末尾更新）**：审查开始时主树正在跑 Lead 的 W7 最终门禁，按红线不在 W7 结束前并发跑 Gate-S；若平台中断，本条按 §6 记为"未实跑，静态核对已足够" | ⏳/统计 |
+| 7 | Gate-S 轻量复跑（产品默认 S-lie 正向复核） | `python tools/gate_s/run.py --fast --builds default --ids C-SILENT-huge_dim,C-SILENT-tiny_dim,C-SILENT-comments_only,C-SILENT-unused_solid_dropped,C-AUDIT-S11-two-let --binary-default target/gate_s_bin/run_20261207-214147/aether-app-default.exe --no-coverage --json G:/newcad/target/tmp/x1review/fast_5ids_report2.json`（**用最终报告的 run 快照二进制，sha `c537a03f…`**，不碰 canonical） | `total=5 pass=5 refused=0 LIE=0 unknown=0`；**S-class LIE=0**；`hard_gate.passed=true`；`pass_required_rejection=3`；**PY_EXIT=0**；1.8 s | **PASS** |
 
 **未做/限制**：
 
-- 未重跑 `--full`（2400 s 预算 + 需要两个 canonical 二进制且不得与 W7 并发；报告已有 `stable_during_run=true` + 二进制 sha 与当前 canonical 一致，静态与轻量证据足够支撑判据）。
+- 未重跑 `--full`（2400 s 预算 + 不得与 W7 并发；报告已有 `stable_during_run=true` + run 快照 sha 与报告一致 + 本审 5 条 S-lie 定向复跑 PASS，静态与轻量证据足够支撑判据）。
 - 报告 run 的进程 exit code 只能从 `hard_gate.passed=true` 与 raw 日志尾部间接确认（raw/report_final.log 记录了四桶/覆盖/S-lie 行与 "wrote report_final.json"），未直接捕获 exit code；`FINAL_CHECKLIST` 记录 exit 0。
 - 未独立复算 `report_baseline.json` 的 146 条 pre-fix 结果（只验证了指针可解析 + verdict 相符 + 文件 sha 与台账一致）。
-- W7 门禁期间未做任何 cargo/Python Gate-S 实跑（遵守 Lead 的"W7 结束后再跑"）。
+- 轻量复跑使用的是**最终报告的 run 快照二进制**（`c537a03f…`），不是当前 canonical 路径——复跑时主树正被 Lead 的 W7 post-gate 修占用（`crates/aether-kernel-occt/src/gear.rs`、`crates/aes…` 未提交改动，随后并入 `c6e9dbf`），故复跑 JSON 的 `product_sources_dirty_at_start=true`，其 `tested_source_commit` 字段无溯源意义；**复跑的有效性锚点是二进制 sha `c537a03f…` = 最终报告记录值**。
+- 本次审查期间主树正在跑 Lead 的 W7 最终门禁；W7 已结束，结果为 `ALL_GATES=0`：`FMT/CLIPPY_DEFAULT_OCCT/DOCS_GATE/TEST_DEFAULT_OCCT/TEST_ANALYTIC/TEST_OCCT_CRATES` 全 0，唯一红项 `CLIPPY_ANALYTIC=101`（`aether-kernel-occt/src/gear.rs` 在无 occt feature 下 3 个 `*_parameters` 函数 unused）。该红项属 W7/Lead 范围，**不是 WP-X1 合并对象的问题**；Lead 已提交 `c6e9dbf`（post-gate clippy hygiene，compile-only `allow(dead_code)` + 测试计数）并合入 master `06efd78`，W7 需在修复后复跑。本审只如实记录，不据此改 WP-X1 结论。
 
 ---
 
@@ -235,7 +237,8 @@ REPORT §3.7/§4.3、SUMMARY、FREEZE_v4 §10 均写"2 条残余 → WP-S2，披
 - 硬门（D-034）：产品默认构建 **S 类 LIE = 0 → PASS**；解析残余 2 条（`B-C-fillet-default`、`C-LEAD-1-fillet-default-step`）逐条披露、映射 WP-S2，未声称清零。
 - 数字：303 results（pass 227 / refused 24 / LIE 34 / unknown 18）；产品默认 family 176（138/15/15/8）；解析 127（89/9/19/10）；fixed 0.749175（strict 0.534653）、resolved 0.828383；覆盖 60/63 / 56/63 / 63/63。
 - 负向对照：157 条 / 59 register（146/10/1），证据文件与 sha256 全部核验通过；4 gaps 理由成立并披露。
+- 轻量复跑：用最终报告的 run 快照二进制（sha `c537a03f…`）跑 5 条产品默认 S 类用例 → **5/5 PASS、S-class LIE=0、exit 0**，独立复现硬门结论。
 - 反作弊：0 删除、0 放宽、0 无记录改动；唯一 S 类改判（S16）有独立证据；5 条 S-lie 归零由 WP-SLIE 产品修复 + 本包未碰产品代码共同保证。
 - 冻结：`tested_source_commit=a881a35` 与 `final_master_head=00ee897` 的产品等价性经 git 独立验证成立；provenance 记录报告 sha256；需修正 FREEZE_v4 两处陈旧文本（F1/F2）。
 
-*附：本审未修改任何产品代码/测试/语料/其它证据；本文件是本次审查的唯一写入。*
+*附：本审未修改任何产品代码/测试/语料/其它证据；本文件是本次审查写入仓库跟踪内容的部分（另在 `target/` 下产生过临时构建/复跑产物，未进入证据目录；一次误写到仓库根的临时 `record_also_ids.json` 已即删，未提交）。*
