@@ -131,3 +131,9 @@ python tools/gate_s/run.py --full --builds analytic,default \
 | default 二进制 sha256 | 见 `report_final.json.binaries.default.sha256` |
 | analytic 二进制 sha256 | 见 `report_final.json.binaries.analytic.sha256` |
 | 报告 | `docs/evidence/gate_s/report_final.json` + `docs/evidence/waves/WP-X1/REPORT.md` |
+
+**PRELIM（2026-12-07，`docs/evidence/waves/WP-X1/raw/report_prelim.json`）**：
+两构建私有副本（`target/x1_bin/`）full，303 results，`analytic` sha256
+`1c7b0747…` / `default`= `76497424…`（`stable_during_run=true`），
+语料 sha `34c477fc…`：产品默认 60/63 覆盖、S-lie 5（待 WP-SLIE 修复后归零）；
+解析 S 类残余 6。最终 full 在 Lead 冻结窗口内用 canonical 路径重跑后本表回填。
