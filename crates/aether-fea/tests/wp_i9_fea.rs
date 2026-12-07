@@ -97,6 +97,20 @@ fn tet_mesh_converges_on_cantilever() {
     let spec = CantileverSpec::wp_i9_steel_cantilever();
     let report = run_cantilever_benchmark(&surface, &spec, &levels).expect("cantilever benchmark");
 
+    // The closed-form oracle is computed *independently here* from the benchmark definition
+    // (I = b·h³/12, δ = P·L³/(3·E·I)) — never read from the crate's report — so a fabricated
+    // "analytic" value inside the implementation cannot make the criterion pass.
+    let independent_inertia = spec.width_mm * spec.height_mm.powi(3) / 12.0;
+    let independent_delta =
+        spec.tip_load_n * spec.length_mm.powi(3) / (3.0 * spec.young_modulus_mpa * independent_inertia);
+    assert!(
+        (report.analytic_tip_deflection_mm - independent_delta).abs() / independent_delta < 1.0e-12,
+        "the report's Euler-Bernoulli oracle {} disagrees with the independently computed {}",
+        report.analytic_tip_deflection_mm,
+        independent_delta
+    );
+    assert!((report.moment_of_inertia_mm4 - independent_inertia).abs() / independent_inertia < 1.0e-12);
+
     // Evidence table (printed by `cargo test -- --nocapture` and copied into the WP-I9 raw log).
     println!(
         "cantilever: L={} mm b={} mm h={} mm E={} MPa nu={} P={} N; Euler-Bernoulli I={:.6} mm^4, delta={:.12e} mm",
@@ -160,6 +174,16 @@ fn tet_mesh_converges_on_cantilever() {
     }
     // (ii) The finest mesh is within 5 % of the Euler-Bernoulli closed form (measured: <0.05 %);
     // the tighter 1 % bound is the measured credibility bar, not the criterion itself.
+    for level in &report.levels {
+        let independent_error = (level.tip_deflection_mm - independent_delta).abs() / independent_delta;
+        assert!(
+            (independent_error - level.relative_error).abs() < 1.0e-12,
+            "level {} reports relative error {:.6e} but the independent oracle gives {:.6e}",
+            level.level,
+            level.relative_error,
+            independent_error
+        );
+    }
     assert!(
         report.finest_relative_error < 0.05,
         "finest tip deflection error {:.6e} exceeds the 5 % criterion",
@@ -249,6 +273,15 @@ fn tet_mesh_volume_matches_solid_and_has_no_inverted_elements() {
     );
     assert_mesh_quality(&box_report, box_volume, "box 40x20x15");
     assert_eq!(box_report.tets_per_prism, 8);
+    println!(
+        "box 40x20x15: kernel_volume={box_volume:.9} tet_volume={:.9} rel={:.3e} min_quality={:.4} min_dihedral={:.2}deg boundary_area={:.6} boundary_node_surface_distance={:.3e}",
+        box_report.tet_mesh_volume_mm3,
+        box_report.volume_relative_error,
+        box_report.quality.min_normalized_quality,
+        box_report.quality.min_dihedral_angle_deg,
+        box_report.quality.boundary_area_mm2,
+        box_report.max_boundary_node_surface_distance_mm
+    );
     // The boundary-area census of the tet mesh must equal the input surface area.
     assert!(
         (box_report.quality.boundary_area_mm2 - box_area).abs() / box_area < 1.0e-9,
@@ -286,6 +319,16 @@ fn tet_mesh_volume_matches_solid_and_has_no_inverted_elements() {
         metrics.volume_mm3
     );
     assert!((mesh.total_volume_mm3() - closed_form).abs() / closed_form < 1.0e-6);
+    println!(
+        "L-profile (600 mm^2 x 20 mm): kernel_volume={:.9} tet_volume={:.9} rel={:.3e} cross_section_triangles={} min_quality={:.4} min_dihedral={:.2}deg boundary_node_surface_distance={:.3e}",
+        metrics.volume_mm3,
+        mesh.total_volume_mm3(),
+        report.volume_relative_error,
+        report.cross_section_triangle_count,
+        report.quality.min_normalized_quality,
+        report.quality.min_dihedral_angle_deg,
+        report.max_boundary_node_surface_distance_mm
+    );
 }
 
 /// Honest boundary: a curved B-Rep (a faceted sphere) is **refused** with an explicit reason, not

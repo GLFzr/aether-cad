@@ -57,8 +57,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mesh = kernel.solid_mesh(handle)?;
     let metrics = kernel.solid_metrics(handle)?;
     let surface = TriMesh::from_tessellated_contract_default(&mesh)?;
-    println!(
-        "// kernel_volume_mm3={:.9} kernel_surface_area_mm2={:.9} surface_vertices={} surface_triangles={}",
+    eprintln!(
+        "# kernel_volume_mm3={:.9} kernel_surface_area_mm2={:.9} surface_vertices={} surface_triangles={}",
         metrics.volume_mm3,
         metrics.surface_area_mm2,
         surface.vertex_count(),
