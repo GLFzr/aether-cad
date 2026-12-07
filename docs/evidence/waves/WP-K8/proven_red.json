@@ -1,0 +1,165 @@
+{
+ "work_package": "WP-K8",
+ "title": "NURBS control-net input: exact Geom_BSplineSurface from poles/weights/degrees/expanded clamped knots, open-patch wall solids and closed-patch solids, NURBS-NURBS and NURBS-analytic booleans through OCCT, explicit refusal everywhere else (contract v3.6 D19)",
+ "branch": "task/WP-K8",
+ "base_commit": "aaf2bcf03bb2b72fb263b7058500363b3c84bd41",
+ "base_commit_short": "aaf2bcf",
+ "base_commit_note": "master at worktree creation (WP-K7 tip). master advanced to 3f463bf (WP-D6/I2/I7 merges) while WP-K8 ran and was merged into the branch at 3ac5806, so the red baseline used below is the pristine merged-master commit 3f463bf — the branch minus its own two commits.",
+ "fix_commits": [
+  "1492e87 feat(nurbs): NURBS control-net input through an exact OCCT bridge (WP-K8, contract v3.6 D19)",
+  "0a1107f style+fix(wp-k8): rustfmt and clippy cleanups in build.rs, evaluator, and nurbs",
+  "3ac5806 Merge branch 'master' into task/WP-K8"
+ ],
+ "protocol": "The three new WP-K8 test files were copied into a detached worktree at 3f463bf (pristine master, no WP-K8 code) and the same test commands were run there. All three are compile-time reds: the capability does not exist on the base tree (contract struct NurbsPatchInput, trait methods nurbs_patch/nurbs_surface_solid, ConstructiveOpKind variants, DSL operators, the C++/OCCT bridge). That absence is the honest red and is recorded as a compile-time red rather than dressed up as a behavioural failure. The green side is the same commands on the task/WP-K8 tip with master merged.",
+ "recorded_at": "2026-12-07",
+ "cargo": "cargo 1.99.0 (5f94df478 2026-08-27), rustc 1.99.0 (b940084d7 2026-09-28), always `-j 1`",
+ "target_dir": "G:/newcad/target/wt/WP-K8",
+ "environment": {
+  "CARGO_TARGET_DIR": "G:/newcad/target/wt/WP-K8",
+  "OCCT_ROOT": "G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD",
+  "RUST_TEST_THREADS": "1",
+  "red_worktree": "G:\\newcad\\.worktrees\\WP-K8-red @ 3f463bf (detached)"
+ },
+ "red_baseline": {
+  "commit": "3f463bf54012 (master at merge time; branch tip 3ac5806 minus the two WP-K8 commits)",
+  "worktree": ".worktrees/WP-K8-red (detached)",
+  "method": "`git worktree add .worktrees/WP-K8-red 3f463bf --detach`, then the three WP-K8 test files were copied in and the gate commands run there."
+ },
+ "red_runs": [
+  {
+   "command": "cargo test -j 1 -p aether-kernel --features occt --test wp_k8_nurbs",
+   "red_tree": "3f463bf (pristine master) + new test file from 1492e87",
+   "exit_code": 101,
+   "summary": "error: could not compile `aether-kernel` (test \"wp_k8_nurbs\") due to 19 previous errors",
+   "representative_output": "error[E0432]: unresolved import `aether_contracts::NurbsPatchInput`; error[E0599]: no method named `nurbs_patch` found for struct `OcctKernel`; error[E0599]: no method named `nurbs_surface_solid` found for struct `OcctKernel`; error[E0599]: no method named `nurbs_surface_solid` found for struct `AutoKernel`",
+   "evidence": "docs/evidence/waves/WP-K8/raw/proven_red_kernel_baseline.log"
+  },
+  {
+   "command": "cargo test -j 1 -p aether-lang --features occt --test wp_k8_nurbs_dsl",
+   "red_tree": "3f463bf (pristine master) + new test file from 1492e87",
+   "exit_code": 101,
+   "summary": "error: could not compile `aether-lang` (test \"wp_k8_nurbs_dsl\"); no variant `NurbsPatch` / `NurbsSurface` in `ConstructiveOpKind` and the DSL operators do not parse as NURBS",
+   "representative_output": "error[E0599]: no variant, associated function, or constant named `NurbsPatch` found for enum `ConstructiveOpKind`; same for `NurbsSurface`",
+   "evidence": "docs/evidence/waves/WP-K8/raw/proven_red_dsl_baseline.log"
+  },
+  {
+   "command": "cargo test -j 1 -p aether-kernel-occt --no-default-features --test nurbs_shell_without_occt",
+   "red_tree": "3f463bf (pristine master) + new test file from 1492e87",
+   "exit_code": 101,
+   "summary": "error: could not compile `aether-kernel-occt` (test \"nurbs_shell_without_occt\")",
+   "representative_output": "error[E0432]: unresolved import `aether_contracts::NurbsPatchInput`; error[E0599]: no method named `nurbs_patch` found for struct `OcctKernel`; error[E0599]: no method named `nurbs_surface_solid` found for struct `OcctKernel`",
+   "evidence": "docs/evidence/waves/WP-K8/raw/proven_red_shell_baseline.log",
+   "note": "The shell case is also red for the honest reason: the analytic/`--no-default-features` build has nothing to refuse because the trait methods do not exist yet on master."
+  }
+ ],
+ "cases": [
+  {
+   "id": "nurbs_patch_volume_matches_reference",
+   "criterion": "required",
+   "register_ids": [
+    "M12"
+   ],
+   "test": "crates/aether-kernel/tests/wp_k8_nurbs.rs::nurbs_patch_volume_matches_reference",
+   "red_command": "cargo test -j 1 -p aether-kernel --features occt --test wp_k8_nurbs",
+   "red_exit_code": 101,
+   "red_output_summary": "The test file does not compile on master: no NurbsPatchInput, no nurbs_patch/nurbs_surface_solid trait methods, no NurbsPatch/NurbsSurface op kinds. There is no NURBS control-net entry point at all on the base tree, which is exactly the M12/R21 half this WP delivers.",
+   "red_evidence": "docs/evidence/waves/WP-K8/raw/proven_red_kernel_baseline.log",
+   "green_command": "cargo test -j 1 -p aether-kernel --features occt --test wp_k8_nurbs -- --nocapture --test-threads=1",
+   "green_exit_code": 0,
+   "green_output_summary": "3 passed. Planar 100x50 patch thickened by 4 mm: volume=19999.999999999996 mm^3 vs 20000 exact (rel 2e-16), surface area 11200.000000000000 vs 11200. Exact rational sphere r=10: volume=4188.790204786913 vs 4/3*pi*10^3=4188.790204786391 (rel 1.3e-13), area 1256.637061436022 vs 1256.637061435917. STEP exports carry B_SPLINE_SURFACE and never FACETED_BREP.",
+   "green_evidence": [
+    "docs/evidence/waves/WP-K8/raw/witness_kernel_nurbs.log",
+    "docs/evidence/waves/WP-K8/raw/final_suite_merged_green.log"
+   ]
+  },
+  {
+   "id": "nurbs_boolean_through_occt",
+   "criterion": "required",
+   "register_ids": [
+    "M12"
+   ],
+   "test": "crates/aether-kernel/tests/wp_k8_nurbs.rs::nurbs_boolean_through_occt",
+   "red_command": "cargo test -j 1 -p aether-kernel --features occt --test wp_k8_nurbs",
+   "red_exit_code": 101,
+   "red_output_summary": "Same compile-time red: on master there is no NURBS body to boolean with, and no handle can carry a B_SPLINE_SURFACE B-Rep produced from a control net.",
+   "red_evidence": "docs/evidence/waves/WP-K8/raw/proven_red_kernel_baseline.log",
+   "green_command": "cargo test -j 1 -p aether-kernel --features occt --test wp_k8_nurbs -- --nocapture --test-threads=1",
+   "green_exit_code": 0,
+   "green_output_summary": "2 passed cases: two exact NURBS balls r=10, centres 10 mm apart intersect to 1308.996936907 mm^3 vs the closed form pi*(4r+d)*(2r-d)^2/12 = 1308.996938996 (rel 1.596e-9, asserted at 1e-7); a NURBS ball cut by a 0..10 mm analytic box gives 2094.395102393 mm^3 vs half a ball. The boolean output keeps B_SPLINE_SURFACE faces.",
+   "green_evidence": [
+    "docs/evidence/waves/WP-K8/raw/witness_kernel_nurbs.log"
+   ]
+  },
+  {
+   "id": "invalid_nurbs_input_is_error",
+   "criterion": "required",
+   "register_ids": [
+    "M12"
+   ],
+   "test": "crates/aether-kernel/tests/wp_k8_nurbs.rs::invalid_nurbs_input_is_error",
+   "red_command": "cargo test -j 1 -p aether-kernel --features occt --test wp_k8_nurbs",
+   "red_exit_code": 101,
+   "red_output_summary": "Same compile-time red: the validation contract (D19.1) does not exist on master, so neither an accept nor a refusal can be tested.",
+   "red_evidence": "docs/evidence/waves/WP-K8/raw/proven_red_kernel_baseline.log",
+   "green_command": "cargo test -j 1 -p aether-kernel --features occt --test wp_k8_nurbs -- --nocapture --test-threads=1",
+   "green_exit_code": 0,
+   "green_output_summary": "13 refusal classes all Err with parameter-naming messages: control points < degree+1, knot length != poles+degree+1, unsorted knots, unclamped knots, zero/negative weight, wrong weight count, NaN control point, nu*nv mismatch, zero/negative thickness, an open net passed as a closed solid, and the analytic-only backend refusing with `unsupported`.",
+   "green_evidence": [
+    "docs/evidence/waves/WP-K8/raw/witness_kernel_nurbs.log"
+   ]
+  },
+  {
+   "id": "dsl_exposes_nurbs_operators + dsl_rejects_invalid_nurbs_net + dsl_nurbs_boolean_composition",
+   "criterion": "supporting (R21 user reachability)",
+   "register_ids": [
+    "M12"
+   ],
+   "test": "crates/aether-lang/tests/wp_k8_nurbs_dsl.rs (4 tests)",
+   "red_command": "cargo test -j 1 -p aether-lang --features occt --test wp_k8_nurbs_dsl",
+   "red_exit_code": 101,
+   "red_output_summary": "Compile-time red: `ConstructiveOpKind::NurbsPatch/NurbsSurface` and the DSL operators do not exist on master.",
+   "red_evidence": "docs/evidence/waves/WP-K8/raw/proven_red_dsl_baseline.log",
+   "green_command": "cargo test -j 1 -p aether-lang --features occt --test wp_k8_nurbs_dsl -- --nocapture --test-threads=1",
+   "green_exit_code": 0,
+   "green_output_summary": "4 passed: planar patch DSL volume 20000; exact rational sphere DSL volume 4/3*pi*10^3; the Gate-S draft model composition (two NURBS balls, translate + boolean_intersect) gives the closed-form lens volume 1308.996936907 vs 1308.996938996 (rel 1.596e-9); invalid knot vector / non-positive thickness / analytic-backend refusals are evaluation errors naming the offending piece.",
+   "green_evidence": [
+    "docs/evidence/waves/WP-K8/raw/witness_lang_dsl.log"
+   ]
+  },
+  {
+   "id": "occt_shell_rejects_nurbs_without_feature",
+   "criterion": "supporting (D19.4 honesty)",
+   "register_ids": [
+    "M12"
+   ],
+   "test": "crates/aether-kernel-occt/tests/nurbs_shell_without_occt.rs::occt_shell_rejects_nurbs_without_feature",
+   "red_command": "cargo test -j 1 -p aether-kernel-occt --no-default-features --test nurbs_shell_without_occt",
+   "red_exit_code": 101,
+   "red_output_summary": "Compile-time red on master (no NurbsPatchInput / no trait methods).",
+   "red_evidence": "docs/evidence/waves/WP-K8/raw/proven_red_shell_baseline.log",
+   "green_command": "cargo test -j 1 -p aether-kernel-occt --no-default-features --test nurbs_shell_without_occt -- --nocapture",
+   "green_exit_code": 0,
+   "green_output_summary": "1 passed: nurbs_patch and nurbs_surface_solid both Err with `built without occt feature` instead of returning a default or a sampled stand-in.",
+   "green_evidence": [
+    "docs/evidence/waves/WP-K8/raw/analytic_shell_no_default_features.log"
+   ]
+  }
+ ],
+ "pre_existing_master_failure": {
+  "test": "crates/aether-kernel/tests/wp_d6_dxf_iges_import.rs::dxf_layer_filter_lets_a_two_layer_drawing_import_its_outline (WP-D6, not WP-K8)",
+  "observed_on": "pristine master 3f463bf (red worktree) AND on task/WP-K8",
+  "cause": "checkout artifact, not a code regression: `core.autocrlf=true` checks the WP-D6 fixture docs/evidence/waves/WP-D6/fixtures/plate_with_hole.dxf out with CRLF (98 CRLF), while the test's string surgery is written against LF (`\"0\\nENDSEC\\n0\\nEOF\\n\"`), so the extra CENTER-layer line is never inserted and the unfiltered import does not fail. Converting the fixture to LF locally makes the test pass.",
+  "proof_logs": [
+   "docs/evidence/waves/WP-K8/raw/master_preexisting_dxf_failure.log (fails on pristine master 3f463bf)",
+   "docs/evidence/waves/WP-K8/raw/dxf_preexisting_isolated_failure.log (fails in isolation on the WP-K8 tree)",
+   "docs/evidence/waves/WP-K8/raw/dxf_preexisting_crlf_diagnosis_lf_fixture.log (passes when the same fixture is LF; fixture restored afterwards, no WP-D6 file was modified)"
+  ],
+  "disposition": "WP-K8 did not touch any WP-D6 file (forbidden by its write scope). The required suite is reported twice: the full run (384 passed / 1 failed = this test) and the same run with this one pre-existing case skipped (384 passed / 0 failed). The fix belongs to WP-D6/gate-fix (fixture EOL normalisation or `.gitattributes`), not to this WP."
+ },
+ "gate_s": {
+  "draft": "docs/evidence/waves/WP-K8/gate_s_cases_draft.json",
+  "case_change_record": "docs/evidence/gate_s/case_change_records/WP-K8.json",
+  "cases": 5,
+  "note": "Additive draft only; tools/gate_s/** untouched."
+ }
+}

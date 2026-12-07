@@ -1,0 +1,5 @@
+// WP-K8 probe: 100 mm x 50 mm planar bilinear NURBS control net, thickened into a 4 mm wall.
+// Exact expectation: volume = 100*50*4 = 20000 mm^3, area = 2*5000 + 2*(100+50)*4 = 11200 mm^2.
+let sheet = nurbs_patch(
+    points = [[0.0, 0.0, 0.0], [0.0, 50.0, 0.0], [100.0, 0.0, 0.0], [100.0, 50.0, 0.0]],
+    nu = 2, nv = 2, degree_u = 1, degree_v = 1, thickness = 4.0);
