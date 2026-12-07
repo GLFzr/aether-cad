@@ -296,10 +296,11 @@ raw 日志用 `git add -f` 入库（`.gitignore` 的 `*.log` 只被一级 `!docs
 - **两种 diff 口径**（REVIEW B-2③）：
   1. **代码+契约**（`3f463bf..3ac5806`）：**11 files / +2399 / -0**；
   2. **K8 证据提交后、合入 master 的树增量**（`3f463bf..9edb1d0`）：**20 files / +3384 / -0**（含证据）；
-  3. **本轮 B-1/B-2 修复后的分支 tip**：在 ② 之上另加 18 个 raw 日志（`git add -f` 入库，清单见
-     `raw/README.md`）与 REPORT/proven_red/Gate-S 草案/契约 D19.3 订正/build.rs 工具链信息/测试断言
-     （B-7/B-10）的修改；精确 `git diff --stat 3f463bf..HEAD` 与 `--numstat` 由
-     `raw/final_diff_stat.txt` 记录（该文件头的 commit 即被测 tip）。
+  3. **本轮 B-1/B-2 修复提交 `519e289`**（相对当前 master `bbd9c6f`）：**28 files / +4454 / -77**
+     ——18 个 raw 日志 `git add -f` 入库（`git ls-tree -r HEAD -- docs/evidence/waves/WP-K8/raw/`
+     可见 19 项 = 18 个日志 + `README.md`）、REPORT/proven_red/Gate-S 草案的报数订正、契约 D19.3 容差
+     说明、build.rs 工具链信息、加厚侧与无 `FACETED_BREP` 断言（B-7/B-10）。完整 `--stat`/`--numstat`
+     见 `raw/final_diff_stat.txt`（文件头记录了被测 commit）。
 - 代码/测试文件（能力范围，口径 1）：
   - `crates/aether-contracts/src/lib.rs`（+60，纯 additive）
   - `crates/aether-kernel-occt/{build.rs, src/nurbs.rs, src/nurbs_ffi.cpp}` 新增
