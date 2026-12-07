@@ -225,5 +225,5 @@ WP-S8 补审查（`docs/evidence/waves/WP-S8/REVIEW.md`）把一条产品交付�
   default + analytic 构建均 PASS）。
 - **K11 性能判据未回退**：48 孔 0.510 s / 29 步 1.354 s / 响应 495,221 B；`cargo test -j 1 -p aether-kernel
   -p aether-app` = 334 passed / 0 failed（57 binaries）；WP-S8 交付一致性测试 4 passed。
-  **合并 master `95bfa6c` 后复跑**：0.530 s / 1.403 s / 505,137 B（仍全部达标）、356 passed / 0 failed
-  （59 binaries）、fmt/clippy exit 0、交付回归测试 2 passed。
+  **合并最新 master `1550024`（`fd96bbd`）后复跑**：0.565 s / 1.425 s / 505,148 B（仍全部达标）、
+  359 passed / 0 failed（59 binaries）、fmt/clippy exit 0、交付回归测试 2 passed。
