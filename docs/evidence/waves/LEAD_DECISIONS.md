@@ -246,3 +246,11 @@ D-039 要求 X1 修产品默认构建的覆盖缺口、并安装各 WP 的 Gate-
 2) A-S10-default/A-S10-occt 的期望 `64000 → 128000` 属**修正被 bug 冻结的期望**，由 WP-X1 按 D-045 写 case_change_record（批准人 Lead (D-046)），不属于放宽断言；
 3) 契约如需新字段/附录，只增不改；
 4) 责任：产品实现 = WP-SLIE 返工代理；语料期望更新 + 两构建复跑 = WP-X1；最终 S-lie 归零以修复后 Gate-S 实测为准。
+
+## D-047 WP-SLIE 的 S15/S02 政策授权与 S16 处置追认（2026-12-07）
+Gate-S 真实覆盖（D-039）暴露产品默认 6 条 S 类 lie 后，Lead 授权 WP-SLIE 返工。**追认其三条政策选择**：
+1. **S15（huge_dim / tiny_dim）**：产品端对超出声明包络（边长 ~100 m 上限，约为语料最大尺寸的 ~45×）或非正体积的请求**显式 422 拒绝**并给原因、清理 stale snapshot——不再返回"成功但无意义"的实体。包络数值是产品声明值，写入契约 v3.8 D21 附记与 WP-SLIE REPORT。
+2. **S02（comments_only）**：无几何管线的空/纯注释程序**显式拒绝**（"no geometry pipeline"），不再返回 200 + 0 快照。
+3. **S11（unused_solid_dropped / two-let）**：按 D-046 做**多体聚合快照 + degraded 披露**；导出/单句柄测量仍只服务最后一个 body，报告层不产生 compound handle，已如实披露。
+4. **S16（fillet-truncate）**：产品默认实测 16/16 凸边全部圆角、honesty=exact、无截断 → 属 **build-semantics/case-bug**（旧 case 为解析侧 12/次上限设计），不修产品代码；由 WP-X1 记 case_change_record 改判，产品默认不计 S-lie。
+以上均由独立审查 rev-slie 复核（PASS，0 必修，`8218109`）。

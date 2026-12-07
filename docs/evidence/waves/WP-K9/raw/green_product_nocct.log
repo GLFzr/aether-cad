@@ -1,4 +1,4 @@
-# TREE=286fcfa70ff11f66b6e7efb7c4c11180e372a70c (docs(wp-k9): review round 1 S1/S2/S8 disposition in REPORT+proven_red (34 tests, mutation logs stamped with TREE, OCCT single-face sewing boundary))
+# TREE=dfa4fb7668afb89b2e25c305ced04de8a95c871c (docs(wp-k9): case 3 also asserts the scalar export_bytes_gt on its new export step)
 # command: cargo test -j 1 -p aether-app --no-default-features --test wp_k9_tolerance_product
 
    Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-app)
@@ -11,7 +11,7 @@ warning: constant `OCCT_OWNED_SOURCE` is never used
    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
 
 warning: `aether-app` (test "wp_k9_tolerance_product") generated 1 warning
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.89s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.65s
      Running tests\wp_k9_tolerance_product.rs (G:/newcad/target/WP-K9\debug\deps\wp_k9_tolerance_product-bb2426559153192a.exe)
 
 running 4 tests

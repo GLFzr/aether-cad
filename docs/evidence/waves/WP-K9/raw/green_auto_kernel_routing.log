@@ -1,10 +1,10 @@
-# TREE=286fcfa70ff11f66b6e7efb7c4c11180e372a70c (docs(wp-k9): review round 1 S1/S2/S8 disposition in REPORT+proven_red (34 tests, mutation logs stamped with TREE, OCCT single-face sewing boundary))
+# TREE=dfa4fb7668afb89b2e25c305ced04de8a95c871c (docs(wp-k9): case 3 also asserts the scalar export_bytes_gt on its new export step)
 # command: cargo test -j 1 -p aether-kernel --features occt --test wp_k9_tolerance_auto
 
-warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built against OCCT 10.0.26100.0 SDK headers (MSVC toolset 14.44.35207)
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), MSVC toolset 14.44.35207, Windows SDK 10.0.26100.0
    Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-math)
    Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-kernel)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.73s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 56.66s
      Running tests\wp_k9_tolerance_auto.rs (G:/newcad/target/WP-K9\debug\deps\wp_k9_tolerance_auto-85572281d397ae2c.exe)
 
 running 2 tests

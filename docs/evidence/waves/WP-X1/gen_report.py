@@ -240,7 +240,7 @@ def main():
         w("|---|---|---|")
         for g in gaps:
             w("| %s | %s | %s |" % (g["register_id"], ", ".join(g.get("covering_cases") or []),
-                                    (g.get("why_no_control") or "").replace("|", "/")[:220]))
+                                    (g.get("why_no_control") or "").replace("|", "/")[:400]))
     w("")
     w("### 3.6 产品默认构建的 LIE 明细（%d 条，含 %d 条 S 类）" % (len(prod_lies), len(prod_lies_s)))
     w("")
