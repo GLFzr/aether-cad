@@ -4,6 +4,7 @@
 > 未修改任何产品代码/测试/语料/其它证据，未执行 `git checkout/reset/stash/rebase`。
 > 审查方式：独立 parse `report_final.json` 逐数对账 + 复跑文档门禁 + 工具破坏性测试（临时副本，不碰仓库文件）+
 > 逐 WP 核对 `REVIEW.md` 实际结论 + 台账四列/README/§5 交叉核对。
+> **轮次说明**：第 1 轮（基线交付 commit `64d7a9c`）结论为**有条件可信**（6 条【必修】见 §4）；第 2 轮复核（对象：合入 master 的最终包 `1447702`，worktree `lead-master` HEAD `179bdfd`）见 §6。**最终判定：有条件可信（仅剩 R1/R2 两处文字/计数同步；M1/M3/M4/M5/M6 已核实关闭）。**
 
 ## 1. 审查对象与基线
 
@@ -194,3 +195,105 @@ $ python tools/docs_gate/gen_final_block.py --dry-run
 
 以上 6 项均为**文档/证据层**、无需改产品代码；M1/M2 依赖 I8 审查与 W7 最终门禁落盘。
 建议 Lead 在 W7 绿 + I8 REVIEW 签字后合并本包，并按 M1–M6 更新（可由 WP-X2 原代理或 Lead 小步修），随后本节可改判"可信"。
+
+## 6. 复审轮 2（2026-12-07 深夜，对象：master `1447702`）
+
+### 6.1 复审基线
+
+| 项 | 值 |
+|---|---|
+| 仓库 / 分支 | `G:\newcad\.worktrees\lead-master`，`master` |
+| 交付包合并 commit | `1447702`（merge `task/WP-X2` into master） |
+| worktree HEAD | `179bdfd`（`docs(lead): round-5 close-out ledger`；相对 `1447702` 仅 `LEAD_LEDGER.md` +39 行，不影响本包审查对象） |
+| 最终门禁 | `docs/evidence/waves/W8/gates.summary`：**`ALL_GATES=1`**（`FMT=0`、`CLIPPY_DEFAULT_OCCT=0`、`CLIPPY_ANALYTIC=0`、`DOCS_GATE=0`、`TEST_DEFAULT_OCCT=0`、`TEST_ANALYTIC=0`、`TEST_OCCT_CRATES=0`、`TESTNAME_MISSING_OCCT_IN_DEFAULT=0`、`TESTNAME_MISSING_ANALYTIC_178_IN_ANALYTIC=0`、`TESTNAME_MISSING_OCCT_CRATE_63_IN_DEFAULT=0`）；W8 日志（`gates.log`/`list_*.now`/`test_names_*.now`）已入库 |
+| Gate-S 冻结 tag | `gate-s/baseline-v4` = `f6f0d67`（冻结 commit，**不是 master 祖先**，符合 FREEZE_v4 §8）；`gate-s/baseline-v4:tools/gate_s` tree = `86dc90c0…` = `HEAD:tools/gate_s` tree（实测相等） |
+| 相关独立审查 | WP-I8 二审 `ede3808`（**可信**，B1–B4 关闭）；WP-X1 `bb3a2ba`（**PASS**，F1/F2 已由 `ed5527c` 修复，见其 REVIEW §5）；WP-SLIE `8218109`（**PASS**，0 必修）；WP-X2 = 本文件 |
+| 46 WP REVIEW 覆盖 | `docs/evidence/waves/WP-*/REVIEW.md` 共 **47** 个（46 个 WP 全部有 REVIEW + WP-SLIE 返工包 1 个）；审查提交 I8/X1/SLIE 均在 master 历史内 |
+| 测试数 | `docs/evidence/docs_gate/test_counts.json`：default **819** / occt **471** / analytic **644**（来源 W8 `--list` @ `87c5c7c` + 最终 master 并入的 1 条 occt-gated 新测试；README/CAPABILITY_SCOPE 的 AUTO 块由 `check.py` 校验一致） |
+
+### 6.2 首轮 6 条【必修】处置核实（逐条）
+
+| 必修 | Lead 处置 | 本审核实 | 判定 |
+|---|---|---|---|
+| **M1**（46/46 审查声明） | I8 二审 `ede3808` 落盘；X1 审查 `bb3a2ba` + F1/F2 `ed5527c`；§1 行 1/§8/矩阵改写 | 46/46 WP 均有 REVIEW 文件（47 含 SLIE）；I8 终判"可信"（二审）、X1 终判"PASS，0 阻塞"、SLIE "PASS，0 必修"；§1 行 1、§8 第 1 点、§3 矩阵均已更新 | **关闭** |
+| **M2**（判据 6 引用不存在的 W7 summary） | 改为 W8：`W8/gates.summary` = `ALL_GATES=1`；§6 复现命令改 W8 | `W8/gates.summary` 实测 `ALL_GATES=1` 且全部相位 0、三条 TESTNAME_MISSING=0；§1 行 6 与 §6 已引用 W8 | **部分关闭**：§1 表注（"门禁 `W7/gates.summary`"）与 §8 第 6 点（"最终门禁 W7 … 全 0"）仍写 W7，而 **W7 的 `gates.summary` 实测 `ALL_GATES=0`（`CLIPPY_ANALYTIC=101`）** → 见 R1 |
+| **M3**（矩阵五行"复审中"） | S8/K8/K9/I2/I9 改终判"可信"；I8 行"可信（二审 ede3808）" | 逐行比对 `REVIEW.md`：S8=可信（B1/B2 复核关闭）、K8=可信（第 2 轮）、K9=可信（§10.7 PASS）、I2=可信（阻塞项 0）、I9=可信（B1/B2 已修）、I8=可信（二审）；矩阵与 REVIEW 一致 | **关闭** |
+| **M4**（§4.3 清单/register 错误） | 重写为"v3 九条解析 S-lie 逐条表 + 最终只剩 2 条（`B-C-fillet-default`、`C-LEAD-1-fillet-default-step`，register S05,S06）"，补 tiny_dim(S15) 由 SLIE 修复说明 | 新表 9 行逐条比对 `report_baseline_v3.json` 的 9 条 S-lie：case id 与 register 全部一致（B-C S05,S06 / huge_dim S15 / fillet_too_big S01,S09 / comments_only S02 / unused_solid_dropped S11 / C-LEAD S05,S06 / S01-r20 S01,S09 / S11-two-let S11 / S16 S16）；final 仍 lie 的 2 条与 `report_final.json` `lie_details` 一致（register 已是 S05,S06）；9−2=7 条"已消除"与 final results 逐条 PASS 一致；tiny_dim(S15) 产品默认修复说明与 WP-SLIE 报告一致 | **关闭**（第 8/9 行归因提法见 R7 建议） |
+| **M5**（K10 残余未进 §5） | §5 新增第 19 项 | 第 19 项内容与 `WP-K10/REPORT.md §5-6/§5-7` 一致（局部壁厚不可行仍 Ok、壳的壳再抽壳 panic） | **关闭**（README/CAP §3 同步见 R6 可选项） |
+| **M6**（钣金通道未披露） | §5 新增第 20 项；README 与 CAPABILITY_SCOPE S2 加"库 API 级" | §5.20 在位；README"装配/工业化"行已加"**库 API 级，DSL/HTTP 产品通道未接线**"；CAPABILITY_SCOPE S2 已加"当前只经 assembly crate 的库 API 提供（DSL/HTTP 产品通道未接线）"（与 WP-I7 not_covered#1 一致） | **关闭** |
+
+### 6.3 首轮建议项（B1–B9）处置
+
+| 建议 | 处置 | 判定 |
+|---|---|---|
+| B1 §4.1 v3 行源码/档位 | Lead 称"标注为 report_baseline_v3.json 记录值" | **未修**：仍写 `7da123e`，而 `report_baseline_v3.json` 的 `tested_source_commit=df80327`（详见 R3） |
+| B2 错误交叉引用"WP-X1 REPORT §2.3" | PHASE16 §5.16 → `FREEZE_v4 §3` | **部分**：PHASE16 §5.16 已改对；`docs/CAPABILITY_SCOPE.md` S1 行仍写"WP-X1 REPORT §2.3 已披露"（R4） |
+| B3 K10 矩阵"复审"未落盘 | 未改 | 仍适用（R5/R8） |
+| B4 `check_final_consistency.py` 未接门禁 | 未改（`tools/lead_gate/gates.sh`/`acceptance.sh` 仍无调用） | 仍适用（R8） |
+| B5 §5 是精选非全集 | 未改（仍无 D6/D5 项，且无"摘要"抬头） | 仍适用（R8） |
+| B6 台账行缺报告链接 / S1 措辞条件 | 未改 | 仍适用（R8） |
+| B7 §6 误引 `gen.py` | 已改为 `gen_final_block.py` 渲染 + `check_final_consistency.py` 校验 | **已修** |
+| B8 §0 骨架句 | §0 已改为"未达标/未解禁项不存在于 §1…已知边界列在 §4/§5" | **已修**（但其中"18 项"计数需随 §5 更新，见 R2） |
+| B9 15 条非 S lie 未逐条列 | 新增 §5 第 21 项 | **已修**：第 21 项含全部 15 条（A6/M7/D1/R1），程序比对与 `report_final.json` 的 15 条产品默认 lie 集合完全一致 |
+
+### 6.4 本轮新发现（剩余问题）
+
+**必须修（均为文字/计数同步，不涉及产品、测量或证据内容）：**
+
+- **R1【必修】判据 6 的旧 W7 引用未清理干净，且引用对象是"红"的门禁。**
+  `docs/PHASE16_REPORT.md:25`（§1 表注："门禁 `docs/evidence/waves/W7/gates.summary`"）与
+  `docs/PHASE16_REPORT.md:204`（§8 第 6 点："最终门禁 W7 的三分构建…fmt、clippy、测试全 0"）仍指向 W7。
+  实测 W7 的 `gates.summary` 为 **`ALL_GATES=0`（`CLIPPY_ANALYTIC=101`）**——该句目前是**把红门禁写成全绿**。
+  修法：两处改为 **W8**（`ALL_GATES=1`，§1 行 6/§6 已引用 W8，口径一致）。
+- **R2【必修】"18 项 not_covered"与 §5 实际 21 项不一致。**
+  §5 已扩为 **1–21 共 21 项**（19=K10、20=I7、21=15 条非 S lie），但以下仍写"18 项"：
+  `docs/PHASE16_REPORT.md:12`（§0）、`:201`（§8 第 3 点"§5 共 18 项"）、`:206`（§8 末段）；
+  `docs/evidence/waves/WP-X2/REPORT.md:30`、`:57`、`:69`（本包证据报告）。修法：统一改为"21 项"（或"21 条，其中 19–21 为收口期补列"）。
+
+**建议（不阻塞）：**
+
+- **R3**：§4.1 v3 行仍写 `7da123e`；该行 157/114/8/25/9/10 来自 `report_baseline_v3.json`（`tested_source_commit=df80327`，fast），而 `7da123e` 是 `report_full_v3.json`（184 例/125/9/38/9/12）与冻结 tag 源码。建议改为 `df80327` 并标 `fast` 档，或改用 full 行；§4.1 每行宜标 fast/full。
+- **R4**：`docs/CAPABILITY_SCOPE.md` S1 行仍写"（WP-X1 REPORT §2.3 已披露）"；WP-X1 REPORT 无 §2.3。改为 `FREEZE_v4.md §3`（与 PHASE16 §5.16 一致）。
+- **R5**：§3 矩阵 `WP-X2` 行仍为"待审查（本报告）"。本文件即独立复审签署，建议改为"可信（rev-x2 复审，见 REVIEW.md §6）"；同时 §3 表注"待审查=复审尚未落盘"随之对 46 行不再触发。（K10 行的"0 阻塞复审"仍缺 REVIEW 内复审落盘，属 B3 的延续，可注明 Lead 复核依据。）
+- **R6**（可选）：M5 的"README/CAPABILITY_SCOPE §3 同步"未做；§5 第 19 项已满足 CAPABILITY_SCOPE §3 的"未关闭项必须列 §5"规则，故不阻塞。
+- **R7**：§4.3 第 8/9 行把 `C-SILENT-fillet_too_big`/`C-AUDIT-S01-r20` 的消除归因为"WP-S4/WP-S9"；`docs/evidence/waves/LEAD_LEDGER.md:69` 的 9 条映射为 **S4**（S01-r20/fillet_too_big），且 WP-S9 报告未提及该两案（WP-S4 REPORT 明确提到 fillet_too_big 的 R20 硬接触门）。建议改为"WP-S4"并引 S4 REPORT。
+- **R8**（延续 B4/B5/B6）：`check_final_consistency.py` 仍未接入 `tools/lead_gate/gates.sh`/`acceptance.sh`；§5 仍是无"摘要"抬头的 21 项精选（D6 的 3 项、D5 的面片 STEP 导入缺口仍未列）；台账 8 行仍无 `REPORT.md` 路径链接。均为可选改进。
+
+### 6.5 复审实测（命令 + 输出摘要）
+
+```
+$ cd G:/newcad/.worktrees/lead-master
+$ python tools/docs_gate/check.py
+RESULT: PASS — 数字块/必需块 8/8，repo_check 5/5，D02 勘误判据 7/7，块外数字 2/2 干净，禁用旧自述 8/8   (exit 0)
+
+$ python tools/docs_gate/check_final_consistency.py
+[PASS] docs/PHASE16_REPORT.md gate-s-final block == docs/evidence/gate_s/report_final.json   (exit 0)
+
+$ python tools/docs_gate/gen_final_block.py --dry-run
+[unchanged] docs\PHASE16_REPORT.md   (exit 0)
+
+$ cat docs/evidence/waves/W8/gates.summary
+…（全部相位 0、TESTNAME_MISSING_*=0）… ALL_GATES=1
+
+$ git rev-parse gate-s/baseline-v4:tools/gate_s   # = git rev-parse HEAD:tools/gate_s
+86dc90c0bae956aad2d4988a50507603d1079fca
+
+$ cat docs/evidence/gate_s/FREEZE_v4.md | grep '4394d110\|5 → '
+- 语料 SHA-256：`4394d11084012b33…`（+ 旧草稿值 3f20c7e9… 作废说明）   ← F1 已修
+| `C-AUDIT-R04-handle-growth` | `max_growth` 5 → **2**   ← F2 已修
+```
+
+独立复核脚本结果：§5 编号 1–21（21 项）；§5.21 含全部 15 条产品默认 lie 且与 `report_final.json` 集合一致；
+§4.3 表 9 行 case id/register 与 `report_baseline_v3.json` 一致；46/46 WP 有 REVIEW（47 文件含 SLIE）；
+`report_final.json` 四数仍与 §4.2 AUTO 块一致（`check_final_consistency.py` PASS 即机器证明）。
+
+### 6.6 复审结论
+
+**有条件可信（仅剩 R1/R2 两处文字/计数同步；修完即可转「可信」）。**
+
+- **已关闭**：M1（46/46 审查成立：I8 `ede3808` 二审可信、X1 `bb3a2ba` PASS 且 F1/F2 已修、SLIE PASS；46/46 WP 有 REVIEW）、
+  M3（矩阵五行已与 REVIEW 终判一致）、M4（§4.3 九条表与 v3 JSON 逐条一致、2 条残余 register 已改 S05,S06）、
+  M5（§5.19）、M6（§5.20 + README/CAP S2"库 API 级"）；建议项 B7/B8/B9 已修；W8 `ALL_GATES=1`、tag v4 tree 相等、
+  FREEZE_v4 F1/F2 已修、docs_gate `check.py` 与 `check_final_consistency.py` 均 PASS、测试数 819/471/644 已同步。
+- **未关闭**：M2 只差**两处旧 W7 引用**（其中 §8 第 6 点把 `ALL_GATES=0` 的 W7 写成"全 0"，属假绿，必须改）；
+  另 §5 扩到 21 项后 **6 处"18 项"计数**未同步（R2）。两项均为纯文字/引用，不改变任何数字、能力或证据；修完 R1/R2 后本审即可改判 **可信**。
