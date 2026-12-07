@@ -1,0 +1,69 @@
+{
+  "record_id": "WP-I7",
+  "date": "2026-12-06",
+  "author": "wp-i7 (WP-I7 sheet metal, register M13)",
+  "approved_by": "pending Lead merge review — this record is a DRAFT: WP-I7's write scope excludes tools/gate_s/** (the Gate-S corpus and runner are owned by WP0.2)",
+  "kind": "case additions + assertion-kind additions (no existing case weakened, no tolerance relaxed, no existing assertion touched)",
+  "frozen_before": "gate-s baseline-v3 (tools/gate_s tree on master 5841352); WP-I7 does not modify tools/gate_s/**",
+  "cases": {
+    "WP-I7-M13-sheetmetal-unfold-length": {
+      "status": "added (draft; blocked on a product channel)",
+      "build": "analytic",
+      "expect": {
+        "sheetmetal_unfold_matches_closed_form": {
+          "thickness_mm": 2.0,
+          "leg_a_mm": 100.0,
+          "leg_b_mm": 25.0,
+          "bend_radius_mm": 2.5,
+          "bend_angle_deg": 90.0,
+          "k_factor": 0.42,
+          "closed_form_develop_length_mm": 130.24645973149495,
+          "rel_tol": 1e-06
+        }
+      },
+      "why": "register M13 has no Gate-S coverage at all: the M13 defect (no bend / no K-factor / wrong developed length) can only be witnessed by a case that measures the developed length against BA = theta*(r + K*t). The pre-WP-I7 baseline measured 125.74645973149495 mm (short by r+t = 4.5 mm), which is exactly the defect.",
+      "blocker": "Gate-S drives the HTTP/MCP product surface (crates/aether-app), which is outside WP-I7's write scope. The DSL ops sheetmetal_flange/unfold_dxf remain explicit Err refusals (WP-S2); wiring them needs a new GeometryKernelTrait method (aether-contracts), i.e. a contract change requiring Lead approval. The case is therefore a DRAFT to be activated once a channel exposes aether_assembly::sheetmetal.",
+      "equivalent_proof_today": "cargo test -j 1 -p aether-assembly --test wp_i7_sheetmetal"
+    },
+    "WP-I7-M13-sheetmetal-bend-manifold": {
+      "status": "added (draft; blocked on a product channel)",
+      "build": "analytic",
+      "expect": {
+        "step_contains": {"entity": "MANIFOLD_SOLID_BREP", "min": 1},
+        "step_forbids": {"entity": "FACETED_BREP"},
+        "step_surface_count": {"entity": "CYLINDRICAL_SURFACE", "min": 2},
+        "solid_cylinder_radii_mm": [2.5, 4.5],
+        "volume_closed_form_mm3": 20879.645943005144,
+        "surface_area_closed_form_mm2": 21721.637091580273,
+        "rel_tol": 1e-06
+      },
+      "why": "M13 requires a *real* bend, so the Gate-S case must assert the cylindrical bend surfaces and an exact MANIFOLD_SOLID_BREP (not a FACETED_BREP stand-in), with volume/area equal to the closed forms of the sheet-metal geometry.",
+      "blocker": "same product-channel blocker as the unfold-length case",
+      "equivalent_proof_today": "cargo test -j 1 -p aether-assembly --test wp_i7_sheetmetal"
+    },
+    "WP-I7-M13-sheetmetal-flat-pattern-dxf": {
+      "status": "added (draft; blocked on a product channel)",
+      "build": "analytic",
+      "expect": {
+        "dxf_dimension_count": {"min": 2},
+        "dxf_bend_line_count": {"min": 1},
+        "dxf_bend_line_label": "BEND LINE UP 90.0 DEG R2.5",
+        "dxf_bytes_gt": 1024
+      },
+      "why": "register M13/DEEP_TEST §17.B20 records the flat-pattern DXF at 0 bytes with 0 DIMENSION entities and no bend annotation. The existing B-J-dxf-empty case only checks that the HTTP channel does not answer 200 with an empty payload; it cannot witness a *correct* flat pattern. This case adds the missing positive oracle.",
+      "blocker": "same product-channel blocker",
+      "equivalent_proof_today": "cargo test -j 1 -p aether-assembly --test wp_i7_sheetmetal --test wp_i7_sheetmetal_feature"
+    }
+  },
+  "assertion_kinds_needed": {
+    "sheetmetal_unfold_matches_closed_form": "compare a reported developed length against a closed-form value with a relative tolerance (the existing `drawing_dim_count` kind only counts HLR DXF DIMENSION entities)",
+    "dxf_dimension_count": "count native `0\\nDIMENSION\\n` entities in a flat-pattern DXF payload (distinct from the HLR-drawing `drawing_dim_count`)",
+    "dxf_bend_line_count": "count bend-line annotations / bend lines in a flat-pattern DXF payload",
+    "step_surface_count + step_forbids": "count a STEP entity / assert an entity is absent (MANIFOLD_SOLID_BREP vs FACETED_BREP vs CYLINDRICAL_SURFACE)"
+  },
+  "no_existing_case_changed": [
+    "C-AUDIT-S10-unfold (S10/M13: `unfold_dxf` must be an explicit Err) remains valid and untouched: the DSL operation is still an explicit refusal (WP-S2 work is not reverted).",
+    "B-J-dxf-empty (S03/M13: the HTTP DXF channel must not 200 with an empty payload) remains valid and untouched."
+  ],
+  "notes_for_lead": "Activating these three cases needs (a) a product channel exposing the assembly sheet-metal API, and (b) the Gate-S harness to grow the four assertion kinds above. Both are outside WP-I7's write scope, so the cases ship as a draft under docs/evidence/waves/WP-I7/cases/ rather than being loaded by tools/gate_s/run.py."
+}

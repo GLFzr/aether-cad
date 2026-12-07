@@ -1,0 +1,38 @@
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-I7-red\crates\aether-contracts)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-I7-red\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I7-red\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-I7-red\crates\aether-lang)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-I7-red\crates\aether-assembly)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 27s
+     Running tests\wp_i7_sheetmetal.rs (G:/newcad/target/wt/WP-I7-red\debug\deps\wp_i7_sheetmetal-864104b0b41baad6.exe)
+
+running 5 tests
+test compound_part_still_builds_watertight ... ok
+test helper_checks::rel_err_is_zero_for_identical_values ... ok
+test sheetmetal_bend_geometry_is_manifold ... cylindrical bend surfaces: []
+
+thread 'sheetmetal_bend_geometry_is_manifold' (180880) panicked at crates\aether-assembly\tests\wp_i7_sheetmetal.rs:153:5:
+the bend must carry the inner cylindrical surface R = 2.5 mm, got []
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test sheetmetal_unfold_matches_closed_form ... BA = 5.246459731494954 mm; developed (closed form) = 130.246459731494951 mm; measured = 125.746459731494951 mm
+
+thread 'sheetmetal_unfold_matches_closed_form' (180460) panicked at crates\aether-assembly\tests\wp_i7_sheetmetal.rs:83:5:
+developed length 125.74645973149495 mm != leg_a + leg_b + BA = 130.24645973149495 mm (rel err 0.03454988342314116)
+FAILED
+test unfold_dxf_has_dimension_and_bend_lines ... DXF bytes = 825, DIMENSION entities = 0
+
+thread 'unfold_dxf_has_dimension_and_bend_lines' (167608) panicked at crates\aether-assembly\tests\wp_i7_sheetmetal.rs:232:5:
+the DXF must be a real drawing, got 825 bytes
+FAILED
+
+failures:
+
+failures:
+    sheetmetal_bend_geometry_is_manifold
+    sheetmetal_unfold_matches_closed_form
+    unfold_dxf_has_dimension_and_bend_lines
+
+test result: FAILED. 2 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+error: test failed, to rerun pass `-p aether-assembly --test wp_i7_sheetmetal`
