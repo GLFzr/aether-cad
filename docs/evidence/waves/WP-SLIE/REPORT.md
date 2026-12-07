@@ -69,8 +69,9 @@ python tools/gate_s/run.py --fast --builds default \
 | 6 条目标 case 的 verdict | 同上（逐条） | #1/#2/#3 PASS(required-rejection)、#4/#5 PASS、#6 LIE | 5/6 修复；#6 移交 X1 |
 | 无新增 lie（对照 X1 全量基线） | 脚本 diff `raw/baseline_x1_pilot_full_default.json` vs `raw/gate_s_full_after_default.json` | default build：7 处变化 = 5 条 lie→pass + **A-S9/A-S10 两条 A 类 case 因 oracle 冻结了旧静默丢弃值而变红（预期，待 X1 按 D-046 更新）**；occt build：仅 A-S9/A-S10；**unexpected_new_lies = 0** | 通过（附待办） |
 | analytic 构建回归 | `run.py --full --builds analytic ... --json raw/gate_s_full_after_analytic.json` | `total=127 pass=85 refused=9 LIE=23 unknown=10 (S-class LIE=3)`；baseline analytic S-lie=7 → **3**（`B-C-fillet-default`/`C-LEAD-1-fillet-default-step` 为既有残余、`S16` 同上）；diff 仅 5 lie→pass + A-S9/A-S10 | 通过 |
-| 默认构建测试套件全绿 | `cargo test -j 1 -p aether-app`（默认 features=occt） | 25 test binaries，**129 passed / 0 failed**，exit 0（`raw/test_app.log`） | 通过 |
+| 默认构建 app 测试套件全绿 | `cargo test -j 1 -p aether-app`（默认 features=occt） | 25 test binaries，**129 passed / 0 failed**，exit 0（`raw/test_app.log`） | 通过 |
 | 默认构建 lang/mcp 绿 | `cargo test -j 1 -p aether-lang` / `-p aether-mcp` | 均 exit 0（`raw/test_lang.log`、`raw/test_mcp.log`） | 通过 |
+| **默认构建全 workspace 绿**（含 aether-kernel-occt 63 条 occt 测试） | `cargo test -j 1 --workspace`（默认 features） | **130 test binaries，802 passed / 0 failed**，exit 0（`raw/test_ws_default.log`） | 通过 |
 | analytic 构建测试全绿 | `cargo test -j 1 -p aether-app/-p aether-lang/-p aether-mcp --no-default-features` | app 25 binaries **101 passed / 0 failed**；lang/mcp 均 exit 0（`raw/test_app_analytic.log`、`raw/test_lang_analytic.log`、`raw/test_mcp_analytic.log`）；新测试 analytic 侧 8/8 绿（`raw/test_slie_analytic.log`） | 通过 |
 | 新增测试本身 | `cargo test -j 1 -p aether-app --test wp_slie_lie_fixes`（两构建） | default 8/8、analytic 8/8 | 通过 |
 | 既有测试不放宽/不删/不 ignore | `git diff master -- crates/**/tests` | 仅新增 `crates/aether-app/tests/wp_slie_lie_fixes.rs`；无既有测试改动；新增 `#[ignore]`=0 | 通过 |
@@ -131,7 +132,7 @@ python tools/gate_s/run.py --fast --builds default \
 - `s16_occt_16convex_edges_scratch.log` — OCCT 内核 16 条凸边/全部倒角/warning=None/honesty=exact（临时探针，已删除探针源文件）
 - `s16_default_fillet_evaluate.json` / `s16_analytic_fillet_evaluate.json` — 两构建同一 source 的评估回包
 - `test_wp_slie_product_channel.log` — 新测试 default 8/8
-- `test_app.log` / `test_lang.log` / `test_mcp.log` — default 构建测试（app 129 passed/0 failed）
+- `test_app.log` / `test_lang.log` / `test_mcp.log` / `test_ws_default.log` — default 构建测试（app 129 passed/0 failed；全 workspace 802 passed/0 failed）
 - `test_slie_analytic.log` / `test_app_analytic.log` / `test_lang_analytic.log` / `test_mcp_analytic.log` — analytic 构建测试
 - `build_default.log` / `build_analytic.log` / `clippy.log` / `fmt_check_pre_fmt.log`
 
