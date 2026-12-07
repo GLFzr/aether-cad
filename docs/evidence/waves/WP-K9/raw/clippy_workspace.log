@@ -1,5 +1,7 @@
-# TREE=a23b2f306a502d9e877dff004ff0e796fb52cdbf (test(wp-k9): review S2 - OCCT runtime tests for tolerance_report/sew_solid (4) and AutoKernel routing (2), incl. the honest 'a single-face closed body cannot be sewn' boundary)
+# TREE=d9e3dfb4dc62750f2246ba21c248daafdb9f986d (style(wp-k9): rustfmt the two review-round test files)
 # command: cargo clippy -j 1 --workspace --all-targets -- -D warnings
+# note: every workspace crate source was touched before this run, so the log shows one
+#       'Checking' line per crate — the scope is visible, not inferred from a cache hit.
 
     Checking aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-contracts)
 warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built against OCCT 10.0.26100.0 SDK headers (MSVC toolset 14.44.35207)
@@ -14,5 +16,5 @@ warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built agains
     Checking aether-app v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-app)
     Checking aether-fea v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-fea)
     Checking aether-standards v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-standards)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 33.82s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 30.78s
 EXIT=0

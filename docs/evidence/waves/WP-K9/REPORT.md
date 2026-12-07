@@ -92,6 +92,8 @@ operand_volume_delta_mm3 / warning`；其余情形照走精确布尔，并把传
 | `crates/aether-kernel/tests/wp_k9_tolerance.rs` | 新增 452 行（7 测试） | 内核判据 |
 | `crates/aether-contracts/tests/contract_v3_7.rs` | 新增 277 行（6 测试） | 契约面钉住 |
 | `crates/aether-app/tests/wp_k9_tolerance_product.rs` | 新增 226 行（6 测试） | `/api/evaluate` 产品面 |
+| `crates/aether-kernel-occt/tests/wp_k9_tolerance_occt.rs` | 新增（4 测试，review S2） | OCCT `tolerance_report`/`sew_solid` 运行时 |
+| `crates/aether-kernel/tests/wp_k9_tolerance_auto.rs` | 新增（2 测试，review S2） | `AutoKernel` 两个新成员的路由 |
 | `docs/evidence/T15.0b_contract.md` | +163 行（文末追加） | Contract v3.7 附录（D20），既有条款 0 行改动 |
 | `docs/evidence/waves/WP-K9/**` | 新增 | 五件套（REPORT / proven_red / gate_s 草案 / fixtures / raw 17 份日志） |
 | `docs/evidence/gate_s/case_change_records/WP-K9.json` | 新增 85 行 | Gate-S 变更记录 |
@@ -127,7 +129,7 @@ operand_volume_delta_mm3 / warning`；其余情形照走精确布尔，并把传
 | `1e-9 mm` | `false` | `400002.000000` mm³ | 真布尔 |
 | 差值 | — | **`2.000000` mm³**（测试断言与 2.0 相差 < 1e-2） | 容差改变了布尔的行为，不是只存字段 |
 
-### 3.3 其余判据与测试清单（新增 28 条，全部绿）
+### 3.3 其余判据与测试清单（新增 34 条，全部绿）
 
 | 位置 | 测试 | 钉住什么 | 结果 |
 |---|---|---|---|
@@ -140,6 +142,8 @@ operand_volume_delta_mm3 / warning`；其余情形照走精确布尔，并把传
 | 同上 | `reported_gaps_carry_both_half_edges` | 每条缝报出两侧半边与实测残差 `5e-5` | 通过 |
 | `aether-kernel --lib tolerance::` | 9 条单元测试（`--lib tolerance` 过滤器另匹配 1 条既有 `profile2d` 测试，故日志是 10 passed） | 默认值（1e-9/1e-7/0.05 有据）、每实体覆盖、非法模型拒绝、sew 吸收/拒绝/部分成功、合并规则数字、判等谓词 | 10 passed |
 | `aether-contracts --test contract_v3_7` | 6 条契约测试 | 默认值、报告校验（0/NaN/负/超上限/max 不一致 全拒）、sew 报告不许谎报 sealed、九键冻结 + serde 往返、快照键可选、trait 默认**拒绝**（错误文本含 D20.1/D20.3） | 6 passed |
+| `aether-kernel-occt --features occt --test wp_k9_tolerance_occt` | 4 条 OCCT 运行时测试（review S2） | 体级 `1e-7/occt_default` + 空逐实体表 + note 点名 `BRep_Tool::Tolerance`；未知句柄拒绝；**真缝合**：`cadrum::Solid::sew` 对闭合盒返回新句柄、体积不变、`accounting = unavailable`；非法目标/未知句柄 `Err` | 4 passed |
+| `aether-kernel --features occt --test wp_k9_tolerance_auto` | 2 条 AutoKernel 路由测试（review S2） | 容差报告按句柄归属路由（analytic `1e-9` / OCCT `1e-7`，不因构建开关改变）；缝合在 analytic 句柄上留 `accounting=complete`、在 OCCT 句柄上留 `unavailable`；两种路由都不写 `FallbackRecord`；未知句柄拒绝 | 2 passed |
 | `aether-app --test wp_k9_tolerance_product` | 6 条产品面测试 | `/api/evaluate` 快照携带 `tolerances`；解析 `1e-9/analytic_exact`；布尔步 `2e-9/propagated_boolean`；不改交付（体积 400000、面/边元数据照旧）；OCCT 构建下普通盒仍是 `analytic_exact`（按句柄归属而非构建开关）；OCCT 拥有体（真圆角）报 `1e-7/occt_default` + `note` 含 `BRep_Tool::Tolerance`；随本 WP 交付的 fixture 三步数字 `[1e-9, 1e-9, 2e-9]` | 6 passed |
 
 ### 3.4 proven-red（红基线 + 破坏性验证）
@@ -165,6 +169,10 @@ error[E0599]: no method named `tolerance_model` found for struct `HybridGeometry
 
 两处变异均按 `git checkout HEAD -- <file>` 复原后复绿（`raw/green_criterion.log`，exit 0）。
 
+> **review S1 复核**：两份变异日志已在**代码定稿树**上重跑，日志头写 `TREE=<sha>`（`raw/mutation_min_rule.log`、
+> `raw/mutation_silent_sew_success.log` 第 2 行）；panic 行号与最终树一致（`wp_k9_tolerance.rs:57` / `:285`）。
+> 缺陷：第一次提交的日志取自 `24eec56`（行号 `57`/`280`），本审要求正是指这一点，现已消除。
+
 ### 3.5 两构建状态
 
 | 门 | 命令 | 结果 |
@@ -178,20 +186,24 @@ error[E0599]: no method named `tolerance_model` found for struct `HybridGeometry
 
 | 门 | 树 | 命令 | 实测 |
 |---|---|---|---|
-| 默认（产品 occt）全套件 | `TREE` | `cargo test -j 1 --workspace` | **126 个测试二进制 / 762 passed / 0 failed / 0 ignored**，exit 0（`raw/test_workspace_default.log`） |
-| 解析（`--no-default-features`，D-032 口径） | `TREE` | `cargo test -j 1 -p aether-app -p aether-kernel -p aether-lang -p aether-mcp --no-default-features` | **81 个测试二进制 / 423 passed / 0 failed**，exit 0（`raw/test_analytic.log`） |
+| 默认（产品 occt）全套件 | `TREE` | `cargo test -j 1 --workspace` | **131 个测试二进制 / 800 passed / 0 failed / 0 ignored**，exit 0（`raw/test_workspace_default.log`） |
+| 解析（`--no-default-features`，D-032 口径） | `TREE` | `cargo test -j 1 -p aether-app -p aether-kernel -p aether-lang -p aether-mcp --no-default-features` | **82 个测试二进制 / 423 passed / 0 failed**，exit 0（`raw/test_analytic.log`） |
 | OCCT crate 套件 | `TREE` | 已包含在上面两条中（`aether-kernel-occt` 的 `default = ["occt"]`，其 63 名在默认套件里） | 0 failed |
 | 本包判据（默认构建） | `TREE` | `cargo test -p aether-kernel --test wp_k9_tolerance` | 7 passed（`raw/green_kernel_criterion.log`） |
 | 本包判据（解析构建） | `TREE` | `cargo test -p aether-kernel --no-default-features --test wp_k9_tolerance` | 7 passed（`raw/green_kernel_nocct.log`） |
 | 产品面（默认构建） | `TREE` | `cargo test -p aether-app --test wp_k9_tolerance_product` | 6 passed（`raw/green_product.log`） |
 | 产品面（解析构建） | `TREE` | `cargo test -p aether-app --no-default-features --test wp_k9_tolerance_product` | 4 passed（2 条 `#[cfg(feature="occt")]` 按设计不编译；`raw/green_product_nocct.log`） |
 | 契约面 | `TREE` | `cargo test -p aether-contracts --test contract_v3_7` | 6 passed（`raw/green_contract.log`） |
+| OCCT 运行时（review S2） | `TREE` | `cargo test -p aether-kernel-occt --features occt --test wp_k9_tolerance_occt` | 4 passed（`raw/green_occt_tolerance_runtime.log`） |
+| AutoKernel 路由（review S2） | `TREE` | `cargo test -p aether-kernel --features occt --test wp_k9_tolerance_auto` | 2 passed（`raw/green_auto_kernel_routing.log`） |
 | 判据单独一次 | `TREE` | `cargo test -p aether-kernel --test wp_k9_tolerance tolerance_propagates_through_boolean` | 1 passed（`raw/criterion_tolerance_propagates_through_boolean.log`） |
 
 上表所有 `TREE` = **`982f2c0`**（`982f2c0679f12f26113c28df3b8eb0f0cd26498d`，`raw/final_tree.txt` 记录）；即这些日志全部在同一棵树上产出。**改动的既有测试：0 条**（无删除、无 `#[ignore]`、无期望值/容差变更）。
-新增测试属性 **28** 条（`crates/aether-kernel/src/tolerance.rs` 9 + `crates/aether-kernel/tests/wp_k9_tolerance.rs` 7 +
-`crates/aether-contracts/tests/contract_v3_7.rs` 6 + `crates/aether-app/tests/wp_k9_tolerance_product.rs` 6）；
-`git grep -c '#\[test\]'`：`ac54ed3` 726 → 本分支 tip 762，差 +36 中有 28 条是本包、其余来自合并进来的 `task/WP-K8`。
+新增测试属性 **34** 条（`crates/aether-kernel/src/tolerance.rs` 9 + `crates/aether-kernel/tests/wp_k9_tolerance.rs` 7 +
+`crates/aether-contracts/tests/contract_v3_7.rs` 6 + `crates/aether-app/tests/wp_k9_tolerance_product.rs` 6 +
+`crates/aether-kernel-occt/tests/wp_k9_tolerance_occt.rs` 4 + `crates/aether-kernel/tests/wp_k9_tolerance_auto.rs` 2，后两组为 review S2 补的运行时测试）。
+注：`wp_k9_tolerance_auto.rs` 是 `#![cfg(feature = "occt")]`，在工作区默认构建里编译为空二进制（`aether-kernel` 库 crate 的 `occt` 是 opt-in），
+所以它只在 `-p aether-kernel --features occt` 下运行；`aether-kernel-occt` 的 `default = ["occt"]`，其 4 条在默认套件里。
 
 > **合并说明**：分支在 `ac54ed3` 开工；期间 master 前进（WP-K8 NURBS 合并，D-042）并修了 fixture 的 CRLF 门禁（D-041）。
 > 本包最后 `git merge master`（提交 `4df6b71`），契约附录按时间顺序保留 v3.6（K8）→ v3.7（本包），trait 两组新增方法并存。
@@ -226,6 +238,9 @@ error[E0599]: no method named `tolerance_model` found for struct `HybridGeometry
 1. **OCCT 的逐实体容差**：`cadrum` 不暴露 `BRep_Tool::Tolerance`，OCCT 归属句柄只能报体级 `1e-7`，
    `face/edge/vertex_tolerances` 为空 + `note` 说明。要补需 fork cadrum 加 FFI（D13 的 C++ 工具链，本阶段不做）。
 2. **OCCT 缝合的逐缝记账**：同上，`Solid::sew` 只回答"是否恰好一个闭合壳"（D6），吸收条数/最大残差不可测。
+   补充边界（review S2 的运行时测试实测）：OCCT 的 Sewing 需要边界边，**单面闭合体（球/环面）没有边界边，
+   会被 OCCT 明确拒绝**（"1 faces do not form exactly one closed shell … result contains no shell"），
+   多面体（盒/锥台）可以缝合。这不是缺陷，是 `cadrum`/OCCT 的既有语义，报告与测试都按拒绝处理（`Err`，不改写成成功）。
 3. **自适应容差 / 装配级公差链（tolerance stack-up）**：不在本包；`WP-I2` 的"公差/GD&T/PMI"是**工程公差**语义，
    与本节的内核几何容差是两个东西，本包未触碰其代码。
 4. **NURBS 面的专用容差**：`AnalyticalSurface::NurbsPatch` 按同一默认规则取容差（面片体 → 弦差 0.05），
@@ -257,10 +272,13 @@ error[E0599]: no method named `tolerance_model` found for struct `HybridGeometry
 | **B2** | Gate-S 草案 case 3/4/5 与 `case_change_record` 步号与冻结驱动语义不符 | 已按实测重写三条 case（case 3 改用 shipped fillet fixture 的 OCCT-owned 步；case 4 改为「occt 构建下普通 box 仍 analytic_exact」并删掉误用的 `no_stale_state`；case 5 改成 `export` 步 + 标量 `export_bytes_gt` + `iso_b0_box` 真体积 750000），`case_change_record` 的 `snapshots/1` → `step_index 2`；详见 `gate_s_cases_draft.json` |
 | **B3** | "`evaluate` 的 `json` 记录未实现"是假陈述 | 已改为"只需新增断言 `snapshot_tolerances`；`json` 已由 `driver.py:302` 记录"（§4 #8、草案、record 三处） |
 
-建议项处置：**S1** 两条变异在最终树上重跑（日志头写 `TREE=`）；**S2** 补 OCCT `tolerance_report`/`sew_solid` 与
-`AutoKernel` 路由的运行时测试；**S3** 已加入 not_covered #7；**S4** 契约附录"四字段/五键"统一为**九键**（含测试名
-`tolerance_report_carries_the_frozen_nine_key_shape`）；**S5/S6/S7** 已按上表措辞订正；**S8** clippy 日志改为带
-"命令 + TREE + 完整输出（含逐 crate `Checking`）"的完整日志。
+建议项处置：**S1** 两条变异在代码定稿树上重跑，日志头带 `TREE=<sha>`，行号与最终树一致（`57`/`285`）；
+**S2** 新增 6 条运行时测试（`wp_k9_tolerance_occt.rs` 4 条：体级报告/真缝合/非法目标/未知句柄；
+`wp_k9_tolerance_auto.rs` 2 条：AutoKernel 按句柄归属路由 + 不写 `FallbackRecord`），并把实测到的
+"单面闭合体无法缝合"写入 not_covered #2；**S3** 已加入 not_covered #7（缝合与容差决策布尔都无产品入口）；
+**S4** 契约附录"四字段/五键"统一为**九键**（含测试名 `tolerance_report_carries_the_frozen_nine_key_shape`）；
+**S5/S6/S7** 已按上表措辞订正；**S8** clippy 日志改为 `touch` 全部 workspace crate 源码后重跑，
+带"命令 + TREE + 逐 crate `Checking`"的完整日志（不是缓存尾部摘录）。
 
 ## 5. 结论
 
