@@ -1,5 +1,9 @@
+# restored tree: destructive mutations reverted with `git checkout HEAD -- <file>`
+# TREE=8961fe44ed9711c6d11bb177d3309b49db07eb9b (docs(wp-k9): review B2 - rewrite Gate-S draft case 3/4/5 against measured product behaviour (fillet fixture for OCCT-owned, plain-box routing case, scalar export_bytes_gt + stp step + real 750000 volume), fix record step_index)
+# command: cargo test -j 1 -p aether-kernel --test wp_k9_tolerance
+
    Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-kernel)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 59.29s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 35.55s
      Running tests\wp_k9_tolerance.rs (G:/newcad/target/WP-K9\debug\deps\wp_k9_tolerance-1b36e4cccd8180c4.exe)
 
 running 7 tests
@@ -11,5 +15,5 @@ test tolerance_propagates_through_boolean ... ok
 test tolerance_propagates_through_the_kernel_boolean_handle ... ok
 test tolerance_survives_transform_and_scales_with_scale ... ok
 
-test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 

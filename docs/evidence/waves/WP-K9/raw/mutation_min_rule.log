@@ -1,9 +1,10 @@
 # destructive verification: the boolean propagation rule is the documented max; changing it to min models the "tolerance is stored but not propagated / keeps the optimistic operand" cheat
+# TREE=8961fe44ed9711c6d11bb177d3309b49db07eb9b (docs(wp-k9): review B2 - rewrite Gate-S draft case 3/4/5 against measured product behaviour (fillet fixture for OCCT-owned, plain-box routing case, scalar export_bytes_gt + stp step + real 750000 volume), fix record step_index)
 # command: cargo test -j 1 -p aether-kernel --test wp_k9_tolerance
 # the only change is the production hunk named above; the tests are untouched
 
    Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-kernel)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.71s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 10.55s
      Running tests\wp_k9_tolerance.rs (G:/newcad/target/WP-K9\debug\deps\wp_k9_tolerance-1b36e4cccd8180c4.exe)
 
 running 7 tests
@@ -19,7 +20,7 @@ failures:
 
 ---- tolerance_propagates_through_boolean stdout ----
 
-thread 'tolerance_propagates_through_boolean' (173456) panicked at crates\aether-kernel\tests\wp_k9_tolerance.rs:57:5:
+thread 'tolerance_propagates_through_boolean' (180804) panicked at crates\aether-kernel\tests\wp_k9_tolerance.rs:57:5:
 propagated tolerance must be max(1e-9, 5e-5) + 1e-9 = 5.000100000000e-5, got 2.000000000000e-9
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 
