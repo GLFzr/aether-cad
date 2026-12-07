@@ -186,8 +186,8 @@ error[E0599]: no method named `tolerance_model` found for struct `HybridGeometry
 
 | 门 | 树 | 命令 | 实测 |
 |---|---|---|---|
-| 默认（产品 occt）全套件 | `TREE` | `cargo test -j 1 --workspace` | **131 个测试二进制 / 800 passed / 0 failed / 0 ignored**，exit 0（`raw/test_workspace_default.log`） |
-| 解析（`--no-default-features`，D-032 口径） | `TREE` | `cargo test -j 1 -p aether-app -p aether-kernel -p aether-lang -p aether-mcp --no-default-features` | **82 个测试二进制 / 423 passed / 0 failed**，exit 0（`raw/test_analytic.log`） |
+| 默认（产品 occt）全套件 | `TREE` | `cargo test -j 1 --workspace` | **136 个测试二进制 / 825 passed / 0 failed / 0 ignored**，exit 0（`raw/test_workspace_default.log`） |
+| 解析（`--no-default-features`，D-032 口径） | `TREE` | `cargo test -j 1 -p aether-app -p aether-kernel -p aether-lang -p aether-mcp --no-default-features` | **87 个测试二进制 / 438 passed / 0 failed**，exit 0（`raw/test_analytic.log`） |
 | OCCT crate 套件 | `TREE` | 已包含在上面两条中（`aether-kernel-occt` 的 `default = ["occt"]`，其 63 名在默认套件里） | 0 failed |
 | 本包判据（默认构建） | `TREE` | `cargo test -p aether-kernel --test wp_k9_tolerance` | 7 passed（`raw/green_kernel_criterion.log`） |
 | 本包判据（解析构建） | `TREE` | `cargo test -p aether-kernel --no-default-features --test wp_k9_tolerance` | 7 passed（`raw/green_kernel_nocct.log`） |
@@ -198,9 +198,8 @@ error[E0599]: no method named `tolerance_model` found for struct `HybridGeometry
 | AutoKernel 路由（review S2） | `TREE` | `cargo test -p aether-kernel --features occt --test wp_k9_tolerance_auto` | 2 passed（`raw/green_auto_kernel_routing.log`） |
 | 判据单独一次 | `TREE` | `cargo test -p aether-kernel --test wp_k9_tolerance tolerance_propagates_through_boolean` | 1 passed（`raw/criterion_tolerance_propagates_through_boolean.log`） |
 
-上表所有 `TREE` = **`286fcfa`**（`286fcfa70ff11f66b6e7efb7c4c11180e372a70c`，`raw/final_tree.txt` 记录该 sha；**逐日志的实际树见每份日志第 1 行**——全量套件与定向绿日志是 `286fcfa`，`clippy_workspace.log` 是 `d9e3dfb`（其后唯一差异是两个测试文件的 rustfmt），变异日志是 `a23b2f3`（其后仅 whitespace/docs 提交，被变异的目标文件逐字节未变），`post_merge_k9_targets.log` 是合并树 `d11b527`，`proven_red_baseline.log` / `proven_red_protocol.txt` 是红基线（无 TREE 头，正文自带 base `ac54ed3`））；
-即**本轮**（审查第一轮修复后）的 12 条门禁命令全部在同一棵树上产出。代码定稿仍是 `982f2c0` 之后同一份 K9 代码（后续提交只改证据/草案/测试注释/rustfmt），审查第一轮补的 6 条运行时测试使默认套件从 762 升到 800（另含 master 合并带来的其它 WP 测试）。**改动的既有测试：0 条**（无删除、无 `#[ignore]`、无期望值/容差变更）。
-新增测试属性 **34** 条（`crates/aether-kernel/src/tolerance.rs` 9 + `crates/aether-kernel/tests/wp_k9_tolerance.rs` 7 +
+上表所有 `TREE` = **`dfa4fb7`**（`dfa4fb7668afb89b2e25c305ced04de8a95c871c`，`raw/final_tree.txt` 记录；**每份 raw 日志第 1 行逐份带该 sha**，本轮全量套件、定向绿日志、`clippy_workspace.log`（11 个 crate `Checking`）、两份变异日志、`post_merge_k9_targets.log` 全部在同一棵树上产出；唯一不带 TREE 头的是红基线 `proven_red_baseline.log` / `proven_red_protocol.txt`，其正文自带 base `ac54ed3`）。代码自 `982f2c0` 起未再改动（其后提交只改证据/草案/测试与 rustfmt）；默认套件的 762 → 825 增量来自本包 35 条新测试、审查两轮补的运行时测试，以及合并进来的其它 WP（K8/K11/I8/X1 等）的测试。**改动的既有测试：0 条**（无删除、无 `#[ignore]`、无期望值/容差变更）。
+新增测试属性 **35** 条（`crates/aether-kernel/src/tolerance.rs` 9 + `crates/aether-kernel/tests/wp_k9_tolerance.rs` 7 +
 `crates/aether-contracts/tests/contract_v3_7.rs` 6 + `crates/aether-app/tests/wp_k9_tolerance_product.rs` 6 +
 `crates/aether-kernel-occt/tests/wp_k9_tolerance_occt.rs` 5 + `crates/aether-kernel/tests/wp_k9_tolerance_auto.rs` 2，后两组为 review S2 补的运行时测试）。
 注：`wp_k9_tolerance_auto.rs` 是 `#![cfg(feature = "occt")]`。**它确实在工作区默认（occt）套件里运行**（`raw/test_workspace_default.log` 里该二进制 `2 passed`）——因为 `cargo test --workspace` 会因 `aether-app` 的默认 `occt` feature 统一启用 `aether-kernel/occt`；只有在解析套件`--no-default-features` 里它才是 0 tests。`aether-kernel-occt` 的 `default = ["occt"]`，其 5 条也在默认套件里。
@@ -285,6 +284,22 @@ error[E0599]: no method named `tolerance_model` found for struct `HybridGeometry
 **S4** 契约附录"四字段/五键"统一为**九键**（含测试名 `tolerance_report_carries_the_frozen_nine_key_shape`）；
 **S5/S6/S7** 已按上表措辞订正；**S8** clippy 日志改为 `touch` 全部 workspace crate 源码后重跑，
 带"命令 + TREE + 逐 crate `Checking`"的完整日志（不是缓存尾部摘录）。
+
+### 4.10 独立审查复审轮 2（REVIEW.md，对象 `018024f` / 修复分支 tip `fc2935f`）
+
+复审判定 **可信（PASS）**，轮 1 的 B1/B2/B3 全部关闭；唯一必修 **N1**（Gate-S 草案级）与 5 条文字/证据建议本轮处理：
+
+| 项 | 内容 | 处置 |
+|---|---|---|
+| **N1** | case 3 的 `representation:"MANIFOLD"` 只读导出步骤字节，而该 case 只有 evaluate 步 → 恒 absent/UNKNOWN | 已给 case 3 加 `{"op":"export","kind":"stp"}` 步（并补标量 `export_bytes_gt: 1000`）；复审实测同 fixture 导出 200 / 32371 B / `MANIFOLD_SOLID_BREP`=1 / `FACETED_BREP`=0，加后即可 PASS。草案与 `case_change_record` 同步 |
+| 建议 1（S2 表述过头） | "单面闭合体不可缝合"被写成"运行时测试实测"但当时无此测试 | **补测试**：`wp_k9_tolerance_occt::occt_refuses_to_sew_single_face_closed_bodies`（sphere/torus → `Err`、六面盒 → `Ok(sealed)`）；`wp_k9_tolerance_auto` 的注释改为引用该测试 |
+| 建议 2（小数字） | REPORT `:5` +166→+163；`:98` raw 17→20；`:201` TREE 口径；`:206-207` auto 测试口径 | 全部按实际订正：+163、raw 20 份、TREE 逐日志口径（见 §3.6 上段）、auto 测试**确实在默认套件运行 2 passed**（仅解析套件 0 tests） |
+| 建议 3（S5 残留） | §5 结论仍写"不填 0" | 改为"四个计数是结构体必填的 0，`accounting` 说明这些 0 是'不可测'而非'没有缝'" |
+| 建议 4 | `proven_red` representative `:280` | 改为 `:285`（与最终树一致） |
+| 建议 5（freeze 漂移） | 草案/record 仍挂 `gate-s/baseline-v3` | 改挂 **`gate-s/baseline-v4`（`FREEZE_v4.md`）**，并复核 v4 语义（`export_bytes_gt` 标量、`representation` 读导出字节、未知键 raise、`volume_expect` 标量 + `volume_rel_tol`；v4 未新增 `snapshot_tolerances`） |
+
+本轮全部门禁在**合并了 master 最终态（X1/I8/SLIE）**的树上重跑：fmt / clippy（11 crate 复查）/ 默认 136 二进制
+825 passed / 解析 87 二进制 438 passed / K9 定向 7+7+6+6+4+5+2 —— 全绿（`raw/` 各日志首行带 `TREE=dfa4fb7`）。
 
 ## 5. 结论
 

@@ -48,7 +48,7 @@
       "representative_output": "panicked at crates/aether-kernel/tests/wp_k9_tolerance.rs:57 (the propagated-tolerance assertion); test result: FAILED. 6 passed; 1 failed",
       "restored": "git checkout HEAD -- crates/aether-kernel/src/tolerance.rs, then the same command exits 0 with 7 passed (docs/evidence/waves/WP-K9/raw/green_criterion.log)",
       "evidence": "docs/evidence/waves/WP-K9/raw/mutation_min_rule.log",
-      "tree": "TREE=a23b2f3 (code-final tree; the log header carries the full sha)",
+      "tree": "TREE=dfa4fb7 (final tree; the log header carries the full sha)",
       "red_line": "wp_k9_tolerance.rs:57 on the final tree (was :57 on 24eec56 too)"
     },
     {
@@ -60,7 +60,7 @@
       "representative_output": "panicked at crates/aether-kernel/tests/wp_k9_tolerance.rs:285 (the 'a failed sew must warn, never silently succeed' assertion); test result: FAILED. 6 passed; 1 failed",
       "restored": "git checkout HEAD -- crates/aether-kernel/src/tolerance.rs, then the same command exits 0 with 7 passed",
       "evidence": "docs/evidence/waves/WP-K9/raw/mutation_silent_sew_success.log",
-      "tree": "TREE=a23b2f3 (code-final tree; the log header carries the full sha)",
+      "tree": "TREE=dfa4fb7 (final tree; the log header carries the full sha)",
       "red_line": "wp_k9_tolerance.rs:285 on the final tree (was :280 on 24eec56; review S1)"
     }
   ],
@@ -199,11 +199,11 @@
     }
   ],
   "suite_results": {
-    "tree": "see docs/evidence/waves/WP-K9/raw/final_tree.txt (git rev-parse HEAD of the tested tree)",
+    "tree": "TREE=dfa4fb7 (see raw/final_tree.txt; every raw log carries the same sha in its first line)",
     "fmt": "cargo fmt --all -- --check -> exit 0 (raw/fmt_check.log)",
-    "clippy": "cargo clippy -j 1 --workspace --all-targets -- -D warnings -> exit 0, all workspace crates re-checked (raw/clippy_workspace.log, review S8)",
-    "workspace_default": "cargo test -j 1 --workspace -> 131 test binaries / 800 passed / 0 failed / 0 ignored, exit 0 (raw/test_workspace_default.log)",
-    "analytic": "cargo test -j 1 -p aether-app -p aether-kernel -p aether-lang -p aether-mcp --no-default-features -> 82 test binaries / 423 passed / 0 failed, exit 0 (raw/test_analytic.log)",
+    "clippy": "cargo clippy -j 1 --workspace --all-targets -- -D warnings -> exit 0, all 11 workspace crates re-checked (raw/clippy_workspace.log)",
+    "workspace_default": "cargo test -j 1 --workspace -> 136 test binaries / 825 passed / 0 failed / 0 ignored, exit 0 (raw/test_workspace_default.log)",
+    "analytic": "cargo test -j 1 -p aether-app -p aether-kernel -p aether-lang -p aether-mcp --no-default-features -> 87 test binaries / 438 passed / 0 failed, exit 0 (raw/test_analytic.log)",
     "criterion_alone": "cargo test -j 1 -p aether-kernel --test wp_k9_tolerance tolerance_propagates_through_boolean -> 1 passed (raw/criterion_tolerance_propagates_through_boolean.log)",
     "kernel_criterion_default": "cargo test -j 1 -p aether-kernel --test wp_k9_tolerance -> 7 passed (raw/green_kernel_criterion.log)",
     "kernel_criterion_analytic": "cargo test -j 1 -p aether-kernel --no-default-features --test wp_k9_tolerance -> 7 passed (raw/green_kernel_nocct.log)",
@@ -211,8 +211,9 @@
     "product_analytic": "cargo test -j 1 -p aether-app --no-default-features --test wp_k9_tolerance_product -> 4 passed (2 occt-gated by design; raw/green_product_nocct.log)",
     "contract": "cargo test -j 1 -p aether-contracts --test contract_v3_7 -> 6 passed (raw/green_contract.log)",
     "kernel_lib": "cargo test -j 1 -p aether-kernel --lib tolerance -> 10 passed (9 WP-K9 unit tests + 1 pre-existing profile2d test matched by the filter; raw/green_kernel_lib.log)",
-    "occt_tolerance_runtime": "cargo test -j 1 -p aether-kernel-occt --features occt --test wp_k9_tolerance_occt -> 4 passed (raw/green_occt_tolerance_runtime.log)",
-    "auto_kernel_routing": "cargo test -j 1 -p aether-kernel --features occt --test wp_k9_tolerance_auto -> 2 passed (raw/green_auto_kernel_routing.log)"
+    "occt_tolerance_runtime": "cargo test -j 1 -p aether-kernel-occt --features occt --test wp_k9_tolerance_occt -> 5 passed (raw/green_occt_tolerance_runtime.log)",
+    "auto_kernel_routing": "cargo test -j 1 -p aether-kernel --features occt --test wp_k9_tolerance_auto -> 2 passed (raw/green_auto_kernel_routing.log)",
+    "post_merge_reconfirmation": "all K9 criteria re-run on the merged tip -> 8/8 commands exit 0 (raw/post_merge_k9_targets.log)"
   },
   "test_inventory": {
     "new_tests": 35,
