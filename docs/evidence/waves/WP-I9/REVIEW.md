@@ -229,6 +229,6 @@ the report's Euler-Bernoulli oracle 0.047619047619047616 disagrees with the inde
 1. **判据为真**：`tet_mesh_converges_on_cantilever` 从内核 B-Rep 三角化起，用测试内独立计算的 Euler–Bernoulli 闭式解（`I=bh³/12`、`δ=PL³/(3EI)=0.19047619047619047`）对照 4 个嵌套网格；独立复算每级误差为 1.583305e-2 / 3.803075e-3 / 3.077801e-3 / **3.410495e-4**，严格单调收敛，最细级远低于 5%（另有 1% 门槛）；重新生成的 convergence JSON 与入库 blob 逐字节相同。没有挑级/固定通过/伪造 oracle 的证据。
 2. **诚实性成立**：判据所用 10 节点二次四面体与 4 节点常应变元的差距在 REPORT §4.2 明确公开（0.09685 vs 0.18975 同网格），linear 结果只进独立的证据表、不能冒充判据；`constant_strain_tets_are_stiffer_than_quadratic_tets` + 5% 数值门槛共同堵住冒充路径。网格体积/无负零/保形/边界贴合数字与 raw 一致；not_covered 6 项写清且与代码状态一致；3-tet 不保形的计数结论抽查成立。
 3. **越界为 0**：只新增 `crates/aether-fea` + 根 Cargo members/profile + Cargo.lock 新包 + 证据；产品代码、既有测试、契约、MCP/app、`tools/gate_s/**` 全无改动。Gate-S 6 条只增用例按 DRAFT/blocked 声明，loader 对未知 expect key fail-closed 已核实，case_change_record 与草案一致。
-4. **证据完整性是唯一实质缺口**：B1（13 个 raw 日志未入库）与 B2（mutation 树归属错误）都是**证据/记录层**问题，不是能力造假；补齐后即可签「可信」。B3–B9 为代码注释/报告措辞/测试强度的改进项，不影响本结论。
+4. **证据完整性是唯一实质缺口**：B1（13 个 raw 日志未入库）与 B2（mutation 树归属错误）都是**证据/记录层**问题，不是能力造假；补齐后即可签「可信」。B3–B10 为代码注释/报告措辞/测试强度的改进项，不影响本结论。
 
 **签署条件**：B1、B2 完成（日志入库 + provenance 更正/重采）后复审本文件即可转「可信」；B5/B6 建议顺手在 X1/X2 报告披露。
