@@ -1,10 +1,10 @@
 {
   "wp": "WP-K9",
   "date": "2026-12-07",
-  "revision": "rev2 (after independent review b6cb0ee: B2 case 3/4/5 rewritten against measured product behaviour, B3 the `evaluate` `json` recording already exists so only the new assertion is requested)",
+  "revision": "rev3 (review round 2, N1: the OCCT-owned case now carries the `{\"op\":\"export\",\"kind\":\"stp\"}` step that the frozen `representation` assertion reads, so the case can actually reach PASS; freeze reference moved from gate-s/baseline-v3 to the current FREEZE_v4)",
   "status": "DRAFT — for the Lead / gate-fix to merge; WP-K9 must not modify the frozen tools/gate_s/** tree",
   "proposed_case_file": "tools/gate_s/cases/wp_k9_tolerance.json",
-  "freeze_note": "The frozen corpus (docs/evidence/gate_s/FREEZE_v3.md, tag gate-s/baseline-v3) requires any corpus change to carry a case_change_record + Lead approval. Every case below is ADDITIVE (new file, new case ids); no existing case, tolerance, assertion or oracle is touched. The only instrument addition requested is ONE assertion type (`snapshot_tolerances`); the `evaluate` step's `json` recording it reads already exists in the frozen driver (`tools/gate_s/driver.py:302`, and WP-D5's case_change_record notes \"evaluate already records both, http does not\").",
+  "freeze_note": "The frozen corpus is **v4** (`docs/evidence/gate_s/FREEZE_v4.md`, the current freeze; the v3 build-basis freeze was superseded by WP-X1). A corpus change still needs a case_change_record + Lead approval. Every case below is ADDITIVE (new file, new case ids); no existing case, tolerance, assertion or oracle is touched. The only instrument addition requested is ONE assertion type (`snapshot_tolerances`); the `evaluate` step's `json` recording it reads already exists in the driver (`tools/gate_s/driver.py`, and WP-D5's case_change_record notes \"evaluate already records both, http does not\"). v4's semantics were re-checked against this draft: `check_export_bytes` is still a scalar threshold, `check_representation` still reads the exported STEP bytes, `load_cases` still refuses unknown expect keys, and `check_volume` is still scalar + `volume_rel_tol`; v4 does not add `snapshot_tolerances`.",
   "what_this_corpus_proves": "The tolerance report is a *product-observable* fact on the shipped `/api/evaluate` path: the snapshot of every constructive step carries `tolerances` with a `solid_tolerance_mm` derived from the operation chain, not a constant. The three lie-classes this corpus must catch are (a) the field is absent / null, (b) the field is a constant that never propagates (a box and a box-minus-tool would both report 1e-9) and (c) the reported source does not follow the handle's owning backend (a plain box is analytic-owned even in the product/OCCT build, while a body forced onto OCCT by a true fillet is `occt_default` with an honest per-entity-unavailable note). All three are FAIL, never UNKNOWN: a missing `tolerances` key is a failure by construction of the new assertion.",
   "instrument_additions_requested": [
     {
@@ -28,18 +28,29 @@
       "mode": "fast",
       "kind": "sequence",
       "steps": [
-        { "op": "evaluate", "model": "docs/evidence/deep_test/models/iso_b0_box.aether" }
+        {
+          "op": "evaluate",
+          "model": "docs/evidence/deep_test/models/iso_b0_box.aether"
+        }
       ],
       "expect": {
         "snapshot_tolerances": {
           "step_index": 0,
-          "solid_tolerance_mm": { "value": 1e-9, "abs_tol": 1e-21 },
-          "max_entity_tolerance_mm": { "value": 1e-9, "abs_tol": 1e-21 },
+          "solid_tolerance_mm": {
+            "value": 1e-09,
+            "abs_tol": 1e-21
+          },
+          "max_entity_tolerance_mm": {
+            "value": 1e-09,
+            "abs_tol": 1e-21
+          },
           "tolerance_source": "analytic_exact",
           "note_present": false
         }
       },
-      "register_ids": ["R24"],
+      "register_ids": [
+        "R24"
+      ],
       "title": "WP-K9/R24: the analytic backend reports its 1e-9 mm closed-form tolerance on the step snapshot",
       "oracle": "The analytic pipeline evaluates closed forms on f64 and the repository's exact-path assertions are rel <= 1e-12 on 100 mm parts, i.e. ~1e-10..1e-12 mm absolute; 1e-9 mm is the documented bound (contract v3.7 D20.4). Measured on the product path by crates/aether-app/tests/wp_k9_tolerance_product.rs::tolerance_is_reported_on_the_evaluate_snapshot (box: 1e-9 / analytic_exact / note null, volume still 400000). Before WP-K9 the snapshot has no `tolerances` key at all (proven-red: docs/evidence/waves/WP-K9/raw/proven_red_baseline.log — the tolerance model does not exist on the base commit).",
       "proven_red": {
@@ -55,18 +66,29 @@
       "mode": "fast",
       "kind": "sequence",
       "steps": [
-        { "op": "evaluate", "model": "docs/evidence/waves/WP-K9/fixtures/wp_k9_pocket.aether" }
+        {
+          "op": "evaluate",
+          "model": "docs/evidence/waves/WP-K9/fixtures/wp_k9_pocket.aether"
+        }
       ],
       "expect": {
         "snapshot_tolerances": {
           "step_index": 2,
-          "solid_tolerance_mm": { "value": 2e-9, "abs_tol": 1e-21 },
-          "max_entity_tolerance_mm": { "value": 2e-9, "abs_tol": 1e-21 },
+          "solid_tolerance_mm": {
+            "value": 2e-09,
+            "abs_tol": 1e-21
+          },
+          "max_entity_tolerance_mm": {
+            "value": 2e-09,
+            "abs_tol": 1e-21
+          },
           "tolerance_source": "propagated_boolean",
           "note_present": false
         }
       },
-      "register_ids": ["R24"],
+      "register_ids": [
+        "R24"
+      ],
       "title": "WP-K9/R24: a boolean step's snapshot reports max(base, tool) + 1e-9 = 2e-9 mm with source propagated_boolean",
       "oracle": "This is the case that kills the 'tolerance is stored but never propagated' cheat: the fixture docs/evidence/waves/WP-K9/fixtures/wp_k9_pocket.aether has three steps (box 1e-9, extruded tool 1e-9, boolean 2e-9), so an implementation that writes a constant 1e-9 on every snapshot passes the box case and fails this one. `build: both` is correct because the operands are analytic-owned in BOTH builds (the box and extruded-tool primitives are analytic-first per contract D16 #1/#3), so the boolean result is analytic-owned in both and reports the same 2e-9. Measured on the product path by crates/aether-app/tests/wp_k9_tolerance_product.rs::shipped_pocket_fixture_reports_the_boolean_rule (asserts [1e-9, 1e-9, 2e-9] and the propagated source; the test is not feature-gated, so it runs in both builds) and in the kernel by tolerance_propagates_through_boolean.",
       "proven_red": {
@@ -82,22 +104,38 @@
       "mode": "fast",
       "kind": "sequence",
       "steps": [
-        { "op": "evaluate", "model": "docs/evidence/waves/WP-K9/fixtures/wp_k9_fillet_box.aether" }
+        {
+          "op": "evaluate",
+          "model": "docs/evidence/waves/WP-K9/fixtures/wp_k9_fillet_box.aether"
+        },
+        {
+          "op": "export",
+          "kind": "stp"
+        }
       ],
       "expect": {
         "representation": "MANIFOLD",
         "snapshot_tolerances": {
           "step_index": 1,
-          "solid_tolerance_mm": { "value": 1e-7, "abs_tol": 1e-21 },
-          "max_entity_tolerance_mm": { "value": 1e-7, "abs_tol": 1e-21 },
+          "solid_tolerance_mm": {
+            "value": 1e-07,
+            "abs_tol": 1e-21
+          },
+          "max_entity_tolerance_mm": {
+            "value": 1e-07,
+            "abs_tol": 1e-21
+          },
           "tolerance_source": "occt_default",
           "note_present": true,
           "require_empty_entity_lists": true
-        }
+        },
+        "export_bytes_gt": 1000
       },
-      "register_ids": ["R24"],
+      "register_ids": [
+        "R24"
+      ],
       "title": "WP-K9/R24: an OCCT-owned body (true fillet) reports Precision::Confusion 1e-7 mm at body level and says why per-entity values are absent",
-      "oracle": "Contract v3.7 D20.4: OCCT's modelling accuracy is Precision::Confusion() = 1e-7 mm, and the cadrum bridge exposes no BRep_Tool::Tolerance, so the per-entity lists are empty and the report must carry a non-null `note` naming that limitation; `representation: MANIFOLD` pins that the same step is still a true B-Rep delivery (frozen cases C-LEAD-3-fillet-occt-step / C-AUDIT-M18-default-build use the same expectation shape). The fixture forces OCCT ownership with a true rolling-ball fillet (contract D16 #11), because a PLAIN BOX would NOT test this: the box primitive is analytic-first in both builds and keeps reporting 1e-9 / analytic_exact (next case). Measured by crates/aether-app/tests/wp_k9_tolerance_product.rs::occt_owned_body_reports_precision_confusion (also asserts the fixture is exactly two steps and that step 0 stays analytic_exact).",
+      "oracle": "Contract v3.7 D20.4: OCCT's modelling accuracy is Precision::Confusion() = 1e-7 mm, and the cadrum bridge exposes no BRep_Tool::Tolerance, so the per-entity lists are empty and the report must carry a non-null `note` naming that limitation. `representation: MANIFOLD` pins that the same step is still a true B-Rep delivery — and because the frozen `check_representation` (and `export_bytes_gt`) only read the bytes of an `export` step, this case carries `{op: export, kind: stp}` (review round 2, N1: without it the assertion is absent and the whole case can only be UNKNOWN). Review round 2 measured that export on the product process: HTTP 200 / 32371 B / MANIFOLD_SOLID_BREP = 1 / FACETED_BREP = 0. The fixture forces OCCT ownership with a true rolling-ball fillet (contract D16 #11), because a PLAIN BOX would NOT test this: the box primitive is analytic-first in both builds and keeps reporting 1e-9 / analytic_exact (next case). Measured by crates/aether-app/tests/wp_k9_tolerance_product.rs::occt_owned_body_reports_precision_confusion (also asserts the fixture is exactly two steps and that step 0 stays analytic_exact).",
       "proven_red": {
         "commit": "ac54ed3",
         "observed": "no `tolerances` key and no OCCT tolerance channel exist on the base commit"
@@ -111,18 +149,29 @@
       "mode": "fast",
       "kind": "sequence",
       "steps": [
-        { "op": "evaluate", "model": "docs/evidence/deep_test/models/iso_b0_box.aether" }
+        {
+          "op": "evaluate",
+          "model": "docs/evidence/deep_test/models/iso_b0_box.aether"
+        }
       ],
       "expect": {
         "snapshot_tolerances": {
           "step_index": 0,
-          "solid_tolerance_mm": { "value": 1e-9, "abs_tol": 1e-21 },
-          "max_entity_tolerance_mm": { "value": 1e-9, "abs_tol": 1e-21 },
+          "solid_tolerance_mm": {
+            "value": 1e-09,
+            "abs_tol": 1e-21
+          },
+          "max_entity_tolerance_mm": {
+            "value": 1e-09,
+            "abs_tol": 1e-21
+          },
           "tolerance_source": "analytic_exact",
           "note_present": false
         }
       },
-      "register_ids": ["R24"],
+      "register_ids": [
+        "R24"
+      ],
       "title": "WP-K9/R24: in the product (OCCT) build a plain box is still analytic-owned and reports analytic_exact 1e-9",
       "oracle": "Contract D16 R1: the tolerance report follows the HANDLE's owning backend, not a build-wide switch. The box primitive is analytic-first in both builds (D16 #1), so the product build must report the analytic 1e-9 / analytic_exact / note null even though the same binary owns OCCT. An implementation that selected the reported default from the build feature flag would report occt_default 1e-7 here and fail. Measured by crates/aether-app/tests/wp_k9_tolerance_product.rs::box_stays_analytic_owned_in_the_occt_build (feature-gated: it runs in the product build, exactly this case's build).",
       "proven_red": {
@@ -138,21 +187,32 @@
       "mode": "fast",
       "kind": "sequence",
       "steps": [
-        { "op": "evaluate", "model": "docs/evidence/deep_test/models/iso_b0_box.aether" },
-        { "op": "export", "kind": "stp" }
+        {
+          "op": "evaluate",
+          "model": "docs/evidence/deep_test/models/iso_b0_box.aether"
+        },
+        {
+          "op": "export",
+          "kind": "stp"
+        }
       ],
       "expect": {
         "volume_expect": 750000.0,
-        "volume_rel_tol": 1e-6,
+        "volume_rel_tol": 1e-06,
         "export_bytes_gt": 1000,
         "snapshot_tolerances": {
           "step_index": 1,
-          "solid_tolerance_mm": { "value": 1e-9, "abs_tol": 1e-21 },
+          "solid_tolerance_mm": {
+            "value": 1e-09,
+            "abs_tol": 1e-21
+          },
           "tolerance_source": "analytic_exact",
           "note_present": false
         }
       },
-      "register_ids": ["R24"],
+      "register_ids": [
+        "R24"
+      ],
       "title": "WP-K9/R24: adding the tolerance report changes no delivered geometry, volume or STEP payload",
       "oracle": "The tolerance system is additive reporting: `iso_b0_box.aether` is two 200 x 150 x 25 boxes, so the last step measures exactly 200*150*25 = 750000 mm^3 (scalar `volume_expect` + separate `volume_rel_tol`, the frozen format) and its shipped `/api/export/stp` payload must stay non-trivial (scalar `export_bytes_gt`). The tolerance report on the same (last) step must still be analytic_exact 1e-9, i.e. the additive field did not change how the geometry is produced or delivered. This case adds the tolerance dimension to the delivery coverage the frozen corpus already has (C-AUDIT-E1-box-exact asserts the 100 x 80 x 50 box's 400000 mm^3 + AP242 STEP in both builds); it does not replace those cases.",
       "proven_red": {
@@ -164,7 +224,8 @@
   "rejected_first_draft_notes": [
     "rev1 case 3 expected occt_default/1e-7 for a plain box in the occt build. Wrong: a plain box is analytic-owned in both builds and reports analytic_exact/1e-9 (product test box_stays_analytic_owned_in_the_occt_build). Replaced by the shipped fillet fixture (real OCCT-owned body).",
     "rev1 case 4 expected occt_default for the pocket fixture's boolean step and used `no_stale_state` on a two-success sequence. Wrong on both counts: that step is propagated_boolean/2e-9 (product test shipped_pocket_fixture_reports_the_boolean_rule), and `no_stale_state`'s frozen meaning is 'a FAILED evaluate must not return stale snapshots' (model.py:771-777), which a success sequence cannot express. Replaced by the plain-box routing case.",
-    "rev1 case 5 wrote `export_bytes_gt: {channel, bytes}` (the frozen assertion does `int(spec)` -> TypeError), had no `export` step (so `export_text(obs,'stp')` is None), and expected volume 400000 for `iso_b0_box` which is 750000 mm^3. Rewritten with a scalar threshold, an `export` step with kind `stp`, and the real volume."
+    "rev1 case 5 wrote `export_bytes_gt: {channel, bytes}` (the frozen assertion does `int(spec)` -> TypeError), had no `export` step (so `export_text(obs,'stp')` is None), and expected volume 400000 for `iso_b0_box` which is 750000 mm^3. Rewritten with a scalar threshold, an `export` step with kind `stp`, and the real volume.",
+    "rev2 case 3 asserted `representation: MANIFOLD` but had no `export` step: the frozen `check_representation` reads the STEP bytes of the export step only (model.py check_representation -> export_text(obs, \"stp\")), so the assertion was absent and the case could only be UNKNOWN (review round 2, N1). rev3 adds `{op: export, kind: stp}` and keeps the assertion; the reviewer measured 200 / 32371 B / MANIFOLD_SOLID_BREP = 1 / FACETED_BREP = 0 on the same fixture."
   ],
   "notes": [
     "All five cases are new case ids in a new corpus file; the frozen corpus files are untouched by this WP.",

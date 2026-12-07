@@ -1,4 +1,4 @@
-# TREE=286fcfa70ff11f66b6e7efb7c4c11180e372a70c (docs(wp-k9): review round 1 S1/S2/S8 disposition in REPORT+proven_red (34 tests, mutation logs stamped with TREE, OCCT single-face sewing boundary))
+# TREE=dfa4fb7668afb89b2e25c305ced04de8a95c871c (docs(wp-k9): case 3 also asserts the scalar export_bytes_gt on its new export step)
 # command: cargo test -j 1 -p aether-kernel --test wp_k9_tolerance tolerance_propagates_through_boolean
 
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.09s

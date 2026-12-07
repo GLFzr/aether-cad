@@ -1,5 +1,5 @@
 # post-merge confirmation: K9 criteria on the merged tip
-# TREE=d11b527d0dd62b7c1231dd40dfcc38ff719f40f2 (Merge master into task/WP-K9 (review round 1 evidence; no K9 source changes))
+# TREE=7483bb673dce43980436904fea50855fb0b5d86e (Merge final master (reviews D-047, X1/SLIE evidence) into task/WP-K9)
 # why: master's WP-S8/K11 commits touched crates/aether-kernel/src/tessellator.rs (+97/-3),
 #      which is one of the files WP-K9 wires the tolerance state into. The full-suite logs
 #      (test_workspace_default / test_analytic) were produced at TREE=286fcfa before this merge;
@@ -8,8 +8,7 @@
 === cargo fmt --all -- --check ===
 EXIT=0
 === cargo test -j 1 -p aether-kernel --test wp_k9_tolerance ===
-   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-kernel)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 56.90s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.09s
      Running tests\wp_k9_tolerance.rs (G:/newcad/target/WP-K9\debug\deps\wp_k9_tolerance-1b36e4cccd8180c4.exe)
 
 running 7 tests
@@ -25,8 +24,7 @@ test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 EXIT=0
 === cargo test -j 1 -p aether-kernel --no-default-features --test wp_k9_tolerance ===
-   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-kernel)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 54.99s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.09s
      Running tests\wp_k9_tolerance.rs (G:/newcad/target/WP-K9\debug\deps\wp_k9_tolerance-3fc5fb01693be9e4.exe)
 
 running 7 tests
@@ -57,15 +55,15 @@ test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 EXIT=0
 === cargo test -j 1 -p aether-app --test wp_k9_tolerance_product ===
-   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-kernel-occt)
 warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), MSVC toolset 14.44.35207, Windows SDK 10.0.26100.0
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-kernel-occt)
    Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-kernel)
    Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-lang)
    Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-assembly)
    Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-decompiler)
    Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-mcp)
    Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-app)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 25s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 14.33s
      Running tests\wp_k9_tolerance_product.rs (G:/newcad/target/WP-K9\debug\deps\wp_k9_tolerance_product-b542cafef50fe836.exe)
 
 running 6 tests
@@ -80,22 +78,8 @@ test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 EXIT=0
 === cargo test -j 1 -p aether-app --no-default-features --test wp_k9_tolerance_product ===
-   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-kernel)
-   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-lang)
-   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-assembly)
-   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-decompiler)
-   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-mcp)
    Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-app)
-warning: constant `OCCT_OWNED_SOURCE` is never used
-  --> crates\aether-app\tests\wp_k9_tolerance_product.rs:37:7
-   |
-37 | const OCCT_OWNED_SOURCE: &str = include_str!("../../../docs/evidence/waves/WP-K9/fixtures/wp_k9_fillet_box.aether");
-   |       ^^^^^^^^^^^^^^^^^
-   |
-   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
-
-warning: `aether-app` (test "wp_k9_tolerance_product") generated 1 warning
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 15s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.89s
      Running tests\wp_k9_tolerance_product.rs (G:/newcad/target/WP-K9\debug\deps\wp_k9_tolerance_product-bb2426559153192a.exe)
 
 running 4 tests
@@ -110,22 +94,23 @@ EXIT=0
 === cargo test -j 1 -p aether-kernel-occt --features occt --test wp_k9_tolerance_occt ===
 warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), MSVC toolset 14.44.35207, Windows SDK 10.0.26100.0
    Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-kernel-occt)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.41s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.42s
      Running tests\wp_k9_tolerance_occt.rs (G:/newcad/target/WP-K9\debug\deps\wp_k9_tolerance_occt-83e5f2bdaf75ccb0.exe)
 
-running 4 tests
+running 5 tests
+test occt_refuses_to_sew_single_face_closed_bodies ... ok
 test occt_sew_is_a_real_sew_and_states_what_it_cannot_measure ... ok
 test occt_sew_refuses_bad_targets ... ok
 test occt_sew_refuses_unknown_handles ... ok
 test occt_tolerance_report_is_body_level_precision_confusion ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
 EXIT=0
 === cargo test -j 1 -p aether-kernel --features occt --test wp_k9_tolerance_auto ===
 warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), MSVC toolset 14.44.35207, Windows SDK 10.0.26100.0
    Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-kernel)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 56.21s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.74s
      Running tests\wp_k9_tolerance_auto.rs (G:/newcad/target/WP-K9\debug\deps\wp_k9_tolerance_auto-85572281d397ae2c.exe)
 
 running 2 tests
@@ -135,4 +120,4 @@ test auto_kernel_tolerance_report_follows_the_handle_owner ... ok
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
 EXIT=0
-TREE_AFTER=d11b527d0dd62b7c1231dd40dfcc38ff719f40f2
+TREE_AFTER=7483bb673dce43980436904fea50855fb0b5d86e
