@@ -927,9 +927,7 @@ fn rotation_axis_vector(axis: &str) -> Result<[f64; 3], String> {
 /// value is an explicit `Err` naming the argument instead of being silently rounded.
 fn require_integer_argument(op: &str, key: &str, value: f64) -> Result<u32, String> {
     if !value.is_finite() || value < 1.0 || value > 1_000_000.0 || value.fract() != 0.0 {
-        return Err(format!(
-            "{op}: {key} must be a positive whole number, got {value}"
-        ));
+        return Err(format!("{op}: {key} must be a positive whole number, got {value}"));
     }
     Ok(value as u32)
 }

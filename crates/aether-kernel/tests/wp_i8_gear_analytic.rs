@@ -54,10 +54,9 @@ fn gear_definition_area(module_mm: f64, teeth: u32, pressure_angle_deg: f64, fac
     } else {
         (base_radius, psi_base)
     };
-    let tooth_above_root = tip_radius * tip_radius * theta_tip + i_of(tip_radius) - i_of(r0)
-        - root_radius * root_radius * theta0;
-    let area = std::f64::consts::PI * root_radius * root_radius
-        + f64::from(teeth) * tooth_above_root;
+    let tooth_above_root =
+        tip_radius * tip_radius * theta_tip + i_of(tip_radius) - i_of(r0) - root_radius * root_radius * theta0;
+    let area = std::f64::consts::PI * root_radius * root_radius + f64::from(teeth) * tooth_above_root;
     area * face_width_mm
 }
 

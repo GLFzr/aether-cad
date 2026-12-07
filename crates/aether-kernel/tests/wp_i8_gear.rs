@@ -25,8 +25,7 @@
 #![cfg(feature = "occt")]
 
 use aether_contracts::{
-    ConstructiveOpKind, GeometryKernelTrait, HelicalSweepSpec, InvoluteGearSpec, MetricThreadSpec,
-    SourceSpanContract,
+    ConstructiveOpKind, GeometryKernelTrait, HelicalSweepSpec, InvoluteGearSpec, MetricThreadSpec, SourceSpanContract,
 };
 use aether_kernel::auto_kernel::AutoKernel;
 use aether_kernel_occt::OcctKernel;
@@ -220,8 +219,7 @@ impl GearDefinition {
             (base, self.psi_base())
         };
         let tooth_above_root = tip * tip * theta_tip + i_of(tip) - i_of(r0) - root * root * theta0;
-        std::f64::consts::PI * root * root
-            + f64::from(self.teeth) * tooth_above_root
+        std::f64::consts::PI * root * root + f64::from(self.teeth) * tooth_above_root
             - std::f64::consts::PI * self.bore_radius_mm * self.bore_radius_mm
     }
 
@@ -280,7 +278,12 @@ impl GearDefinition {
 fn oracle_area(gear: &GearDefinition) -> f64 {
     let numeric = gear.area_numeric();
     let closed = gear.area_closed_form();
-    assert_rel(numeric, closed, REL_ORACLE, "gear oracle cross-check (numeric vs closed form)");
+    assert_rel(
+        numeric,
+        closed,
+        REL_ORACLE,
+        "gear oracle cross-check (numeric vs closed form)",
+    );
     numeric
 }
 
@@ -339,14 +342,16 @@ fn involute_gear_volume_matches_closed_form() {
                 gear.module_mm, gear.teeth, gear.profile_shift, gear.face_width_mm
             ),
         );
-        assert!(
-            metrics.is_watertight,
-            "the involute gear body must be a closed solid"
-        );
+        assert!(metrics.is_watertight, "the involute gear body must be a closed solid");
         println!(
             "gear m={} z={} x={} b={}: volume={:.12} expected={:.12} rel={:.3e}",
-            gear.module_mm, gear.teeth, gear.profile_shift, gear.face_width_mm,
-            metrics.volume_mm3, expected_volume, relative
+            gear.module_mm,
+            gear.teeth,
+            gear.profile_shift,
+            gear.face_width_mm,
+            metrics.volume_mm3,
+            expected_volume,
+            relative
         );
 
         if case_index == 0 {
@@ -412,8 +417,7 @@ fn involute_gear_volume_matches_closed_form() {
             );
         }
         assert!(
-            (snapshot.volume_after_mm3 - expected_volume).abs() / expected_volume.abs().max(1.0)
-                <= REL_CRITERION,
+            (snapshot.volume_after_mm3 - expected_volume).abs() / expected_volume.abs().max(1.0) <= REL_CRITERION,
             "the snapshot volume must carry the same measured volume"
         );
     }
@@ -442,9 +446,7 @@ fn faceted_flank_polygon_fails_the_criterion() {
     let polygon_area = gear.area_faceted_polygon(4);
     let polygon_volume = polygon_area * gear.face_width_mm;
     let polygon_relative = (polygon_volume - truth).abs() / truth;
-    println!(
-        "faceted 4-sample profile: volume={polygon_volume:.6} truth={truth:.6} rel={polygon_relative:.3e}"
-    );
+    println!("faceted 4-sample profile: volume={polygon_volume:.6} truth={truth:.6} rel={polygon_relative:.3e}");
     assert!(
         polygon_relative > REL_CRITERION,
         "the faceted profile must be distinguishable from the true involute at the 1e-6 criterion; \
@@ -495,14 +497,20 @@ fn involute_gear_rejects_invalid_parameters() {
     let error = kernel
         .involute_gear_solid(&bad_pressure, "bad")
         .expect_err("a 75 degree pressure angle must be refused");
-    assert!(error.contains("pressure_angle_deg"), "error must name pressure_angle_deg: {error}");
+    assert!(
+        error.contains("pressure_angle_deg"),
+        "error must name pressure_angle_deg: {error}"
+    );
 
     let mut bad_bore = good;
     bad_bore.bore_radius_mm = 19.0;
     let error = kernel
         .involute_gear_solid(&bad_bore, "bad")
         .expect_err("a bore that leaves no tooth material must be refused");
-    assert!(error.contains("bore_radius_mm"), "error must name bore_radius_mm: {error}");
+    assert!(
+        error.contains("bore_radius_mm"),
+        "error must name bore_radius_mm: {error}"
+    );
 
     let mut bad_backlash = good;
     bad_backlash.backlash_mm = 100.0;
@@ -575,7 +583,10 @@ fn helical_solid_volume_matches_screw_closed_form() {
         turns: 3.0,
         right_hand: true,
     };
-    let expected = 2.0 * std::f64::consts::PI * spec.turns * spec.coil_radius_mm
+    let expected = 2.0
+        * std::f64::consts::PI
+        * spec.turns
+        * spec.coil_radius_mm
         * polygon_area(spec.profile_radius_mm, spec.profile_segments);
     let handle = kernel
         .helical_solid(&spec, "wp_i8_helix")
@@ -584,8 +595,7 @@ fn helical_solid_volume_matches_screw_closed_form() {
     let relative = (metrics.volume_mm3 - expected).abs() / expected;
     println!(
         "helix R={} r={} pitch={} turns={}: volume={:.9} expected={:.9} rel={:.3e}",
-        spec.coil_radius_mm, spec.profile_radius_mm, spec.pitch_mm, spec.turns,
-        metrics.volume_mm3, expected, relative
+        spec.coil_radius_mm, spec.profile_radius_mm, spec.pitch_mm, spec.turns, metrics.volume_mm3, expected, relative
     );
     assert_rel(metrics.volume_mm3, expected, REL_CRITERION, "helical sweep volume");
     assert!(metrics.is_watertight, "the helical sweep must be a closed solid");
@@ -595,9 +605,16 @@ fn helical_solid_volume_matches_screw_closed_form() {
         right_hand: false,
         ..spec
     };
-    let left_handle = kernel.helical_solid(&left, "wp_i8_helix_left").expect("left-hand helix");
+    let left_handle = kernel
+        .helical_solid(&left, "wp_i8_helix_left")
+        .expect("left-hand helix");
     let left_metrics = kernel.solid_metrics(left_handle).expect("left-hand metrics");
-    assert_rel(left_metrics.volume_mm3, metrics.volume_mm3, 1e-9, "handedness invariance");
+    assert_rel(
+        left_metrics.volume_mm3,
+        metrics.volume_mm3,
+        1e-9,
+        "handedness invariance",
+    );
 
     // The lateral faces must be swept B-spline surfaces, not prisms of a polygon.
     let step = kernel.write_step(handle).expect("helix STEP export");
@@ -609,10 +626,7 @@ fn helical_solid_volume_matches_screw_closed_form() {
     assert!(!text.contains("FACETED_BREP"), "the helix must not be a faceted B-Rep");
 
     // Pitch smaller than the profile diameter is a self-intersection: explicit Err.
-    let overlapping = HelicalSweepSpec {
-        pitch_mm: 4.0,
-        ..spec
-    };
+    let overlapping = HelicalSweepSpec { pitch_mm: 4.0, ..spec };
     let error = kernel
         .helical_solid(&overlapping, "bad")
         .expect_err("overlapping turns must be refused");
@@ -642,8 +656,7 @@ fn thread_volume_definition(diameter: f64, pitch: f64, length: f64) -> f64 {
     let area = 0.5 * (inner_width + outer_width) * height;
     let slope = (outer_width - inner_width) / height;
     let integral = inner_width * 0.5 * (outer * outer - inner * inner)
-        + slope
-            * ((outer.powi(3) - inner.powi(3)) / 3.0 - inner * (outer * outer - inner * inner) / 2.0);
+        + slope * ((outer.powi(3) - inner.powi(3)) / 3.0 - inner * (outer * outer - inner * inner) / 2.0);
     let centroid = integral / area;
     let turns = length / pitch;
     std::f64::consts::PI * inner * inner * length + 2.0 * std::f64::consts::PI * turns * centroid * area

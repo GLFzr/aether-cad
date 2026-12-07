@@ -1029,29 +1029,17 @@ impl GeometryKernelTrait for AutoKernel {
     // router hands these requests straight to the OCCT backend. When OCCT cannot build the true
     // B-Rep it returns `Err`; this router never substitutes a faceted approximation and never
     // turns a failed thread into a plain cylinder (contract D17 #3, register S3).
-    fn involute_gear_solid(
-        &self,
-        spec: &aether_contracts::InvoluteGearSpec,
-        feature_tag: &str,
-    ) -> Result<u64, String> {
+    fn involute_gear_solid(&self, spec: &aether_contracts::InvoluteGearSpec, feature_tag: &str) -> Result<u64, String> {
         let handle = self.occt.involute_gear_solid(spec, feature_tag)?;
         Ok(self.alloc(BackendRef::Occt(handle), 0.0))
     }
 
-    fn helical_solid(
-        &self,
-        spec: &aether_contracts::HelicalSweepSpec,
-        feature_tag: &str,
-    ) -> Result<u64, String> {
+    fn helical_solid(&self, spec: &aether_contracts::HelicalSweepSpec, feature_tag: &str) -> Result<u64, String> {
         let handle = self.occt.helical_solid(spec, feature_tag)?;
         Ok(self.alloc(BackendRef::Occt(handle), 0.0))
     }
 
-    fn metric_thread_solid(
-        &self,
-        spec: &aether_contracts::MetricThreadSpec,
-        feature_tag: &str,
-    ) -> Result<u64, String> {
+    fn metric_thread_solid(&self, spec: &aether_contracts::MetricThreadSpec, feature_tag: &str) -> Result<u64, String> {
         let handle = self.occt.metric_thread_solid(spec, feature_tag)?;
         Ok(self.alloc(BackendRef::Occt(handle), 0.0))
     }

@@ -224,10 +224,7 @@ pub(crate) fn validate_helical(spec: &HelicalSweepSpec, op: &str) -> Result<(), 
         ));
     }
     if !spec.turns.is_finite() || spec.turns < 1.0 {
-        return Err(format!(
-            "{op}: turns must be finite and >= 1, got {}",
-            spec.turns
-        ));
+        return Err(format!("{op}: turns must be finite and >= 1, got {}", spec.turns));
     }
     if (spec.turns - spec.turns.round()).abs() > 1e-9 {
         return Err(format!(
@@ -274,7 +271,8 @@ pub(crate) fn validate_thread(spec: &MetricThreadSpec, op: &str) -> Result<Threa
         return Err(format!(
             "{op}: length_mm {} must be an integer number of pitches ({} x pitch) so the thread end \
              faces are planar",
-            spec.length_mm, turns.round()
+            spec.length_mm,
+            turns.round()
         ));
     }
     if turns < 1.0 {
@@ -452,10 +450,7 @@ fn import_and_verify(kernel: &crate::OcctKernel, body: &BuiltBody, op: &str) -> 
 
 /// `GeometryKernelTrait::involute_gear_solid` for the OCCT backend (contract v3.7 D20 #1).
 #[cfg(feature = "occt")]
-pub(crate) fn kernel_involute_gear_solid(
-    kernel: &crate::OcctKernel,
-    spec: &InvoluteGearSpec,
-) -> Result<u64, String> {
+pub(crate) fn kernel_involute_gear_solid(kernel: &crate::OcctKernel, spec: &InvoluteGearSpec) -> Result<u64, String> {
     let geometry = validate_gear(spec, "involute_gear_solid")?;
     // `validate_gear` already rejected every non-physical combination the bridge also rejects.
     let _ = geometry;
@@ -567,10 +562,10 @@ pub fn metric_thread_volume(spec: &MetricThreadSpec) -> Result<f64, String> {
     let height = outer - inner;
     let area = 0.5 * (inner_width + outer_width) * height;
     let slope = (outer_width - inner_width) / height; // widens with radius
-    // Integral of r * width(r) dr over the trapezoid, divided by the area = radial centroid.
+                                                      // Integral of r * width(r) dr over the trapezoid, divided by the area = radial centroid.
     let integral = inner_width * 0.5 * (outer * outer - inner * inner)
-        + slope * ((outer * outer * outer - inner * inner * inner) / 3.0
-            - inner * (outer * outer - inner * inner) / 2.0);
+        + slope
+            * ((outer * outer * outer - inner * inner * inner) / 3.0 - inner * (outer * outer - inner * inner) / 2.0);
     let centroid = integral / area;
     let core = std::f64::consts::PI * inner * inner * thread.length_mm;
     let ridge = 2.0 * std::f64::consts::PI * thread.turns * centroid * area;
@@ -590,8 +585,8 @@ pub fn metric_thread_volume_from_groove(spec: &MetricThreadSpec) -> Result<f64, 
     let area = 0.5 * (groove_inner_width + groove_outer_width) * height;
     let slope = (groove_outer_width - groove_inner_width) / height;
     let integral = groove_inner_width * 0.5 * (outer * outer - inner * inner)
-        + slope * ((outer * outer * outer - inner * inner * inner) / 3.0
-            - inner * (outer * outer - inner * inner) / 2.0);
+        + slope
+            * ((outer * outer * outer - inner * inner * inner) / 3.0 - inner * (outer * outer - inner * inner) / 2.0);
     let centroid = integral / area;
     let cylinder = std::f64::consts::PI * thread.major_radius_mm.powi(2) * thread.length_mm;
     let groove = 2.0 * std::f64::consts::PI * thread.turns * centroid * area;
