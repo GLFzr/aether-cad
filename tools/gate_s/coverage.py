@@ -28,13 +28,65 @@ CASES_DIR = os.path.join(HERE, "cases")
 DEFAULT_OUT = os.path.join(REPO, "docs", "evidence", "gate_s", "coverage.json")
 
 
+def _load_register(repo):
+    path = REGISTER if repo == REPO else os.path.join(
+        repo, "docs", "evidence", "plan_audit", "register.json")
+    with open(path, "r", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def register_coverage_from_results(results):
+    """Per-build register coverage measured by *executed* case results.
+
+    WP-X1 / D-039/D-034: the product-default build must have real execution
+    evidence per register, not just a static reference from a case that only
+    runs on the analytic build.  Results are grouped by build family so the
+    legacy `occt` label is folded into the shipped `default` build.  The union
+    over all builds is reported separately so nobody adds the columns together.
+    """
+    register = _load_register(REPO)
+    open_ids = {row["id"] for row in register if row.get("status_now") == "open"}
+    per_build = {}
+    for record in results:
+        family = model.build_family(record.get("build"))
+        block = per_build.setdefault(family, {"results": 0, "open": set(),
+                                              "lie": 0, "s_lie": 0})
+        block["results"] += 1
+        if record.get("verdict") == "lie":
+            block["lie"] += 1
+            if record.get("class") == "S":
+                block["s_lie"] += 1
+        block["open"] |= {rid for rid in record.get("register_ids") or [] if rid in open_ids}
+    union = set().union(*(block["open"] for block in per_build.values())) if per_build else set()
+    out = {
+        "denominator": "register.json rows with status_now == 'open'",
+        "open_register_total": len(open_ids),
+        "per_build": {},
+        "union_covered_open": len(union),
+        "union_coverage_ratio": (round(len(union) / len(open_ids), 6) if open_ids else None),
+        "build_family_rule": "occt (legacy label) folds into default: same shipped binary (D-032)",
+    }
+    for family in sorted(per_build):
+        block = per_build[family]
+        out["per_build"][family] = {
+            "results": block["results"],
+            "covered_open": len(block["open"]),
+            "coverage_ratio": (round(len(block["open"]) / len(open_ids), 6)
+                               if open_ids else None),
+            "covered_open_ids": sorted(block["open"]),
+            "lie": block["lie"],
+            "s_lie": block["s_lie"],
+        }
+    return out
+
+
 def build_coverage(repo, cases_dir):
-    with open(REGISTER, "r", encoding="utf-8") as fh:
-        register = json.load(fh)
+    register = _load_register(repo)
     cases = model.load_cases(cases_dir)
     referenced = {}
     fast_refs = {}
     full_refs = {}
+    planned_refs = {}
     for case in cases:
         for rid in case.get("register_ids") or []:
             referenced.setdefault(rid, []).append(case["id"])
@@ -42,6 +94,8 @@ def build_coverage(repo, cases_dir):
                 fast_refs.setdefault(rid, []).append(case["id"])
             else:
                 full_refs.setdefault(rid, []).append(case["id"])
+            for build in model.case_builds(case):
+                planned_refs.setdefault(model.build_family(build), set()).add(rid)
     by_status = {"open": [], "fixed_in_15A": [], "other": []}
     for row in register:
         status = row.get("status_now", "other")
@@ -67,6 +121,17 @@ def build_coverage(repo, cases_dir):
         key = case.get("corpus", "?")
         case_corpus[key] = case_corpus.get(key, 0) + 1
     assertion_types = sorted({t for case in cases for t in model.assertion_types_in(case.get("expect") or {})})
+    open_ids = {row["id"] for row in open_rows}
+    per_build_static = {}
+    for family in sorted(planned_refs):
+        covered_by_build = planned_refs[family] & open_ids
+        per_build_static[family] = {
+            "covered_open": len(covered_by_build),
+            "covered_open_ids": sorted(covered_by_build),
+            "note": "static reference: registers named by >= 1 case whose expanded build "
+                    "list (build + also_builds) includes this build family; this is the "
+                    "planned coverage, run.py reports the executed coverage",
+        }
     result = {
         "denominator": {
             "register_total": len(register),
@@ -106,6 +171,7 @@ def build_coverage(repo, cases_dir):
             "fast_referencing_cases": {rid: ids for rid, ids in sorted(fast_refs.items())},
         },
         "by_class": by_class,
+        "per_build_static_coverage": per_build_static,
         "cases_total": len(cases),
         "cases_by_corpus": case_corpus,
         "cases_without_register_ids": [c["id"] for c in cases if not (c.get("register_ids") or [])],
