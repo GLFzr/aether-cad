@@ -14,3 +14,11 @@ apps/workbench-ui/dist/** -text
 # `unreadable_dxf_iges_is_explicit` on a fresh checkout / after merge).
 docs/evidence/waves/**/fixtures/** -text
 crates/aether-app/tests/fixtures/** -text
+# Gate/evidence text that scripts compare byte-wise (test-name ledgers, list dumps, logs, errata
+# ledgers) must keep blob bytes on checkout: CRLF conversion would make `comm`/`diff` compare
+# different bytes on a fresh checkout than the ones a gate run generated.
+docs/evidence/waves/**/*.txt -text
+docs/evidence/waves/**/*.now -text
+docs/evidence/waves/**/*.log -text
+docs/evidence/waves/**/*.raw -text
+docs/evidence/baseline_changes/*.jsonl -text
