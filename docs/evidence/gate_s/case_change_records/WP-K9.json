@@ -1,0 +1,85 @@
+{
+  "record_id": "WP-K9-tolerance-case",
+  "date": "2026-12-07",
+  "author": "impl-k9 (WP-K9 global tolerance system, register R24, tier 3)",
+  "approved_by": "PENDING — Lead / gate-fix own tools/gate_s/**; this is the required case_change_record for an additive corpus + instrument extension request",
+  "kind": "additive cases + one additive assertion type (`snapshot_tolerances`) + the already-requested `json` recording on `evaluate` steps (no existing case, assertion, tolerance or oracle is modified)",
+  "frozen_before": "gate-s/baseline-v3 (docs/evidence/gate_s/FREEZE_v3.md)",
+  "source": {
+    "draft": "docs/evidence/waves/WP-K9/gate_s_cases_draft.json",
+    "proven_red": "docs/evidence/waves/WP-K9/proven_red.json",
+    "wp_commits": [
+      "tolerance model + combination rules + sew/heal in crates/aether-kernel/src/tolerance.rs (10 unit tests)",
+      "per-handle tolerance state, boolean propagation, transform/scale rules, sew on the kernel handle (aether-kernel/src/tessellator.rs)",
+      "contract v3.7 D20 additive surface (aether-contracts/src/contract_v3_7.rs, trait members, snapshot `tolerances` field) + OCCT/auto-kernel wiring"
+    ],
+    "product_change": "the shipped `/api/evaluate` snapshot now carries `tolerances` (contract v3.7 D20.1/D20.5); the geometry path, the volumes and the STEP writer are unchanged (the legacy 1e-7 B-Rep record is not rewritten)"
+  },
+  "new_case_file": "tools/gate_s/cases/wp_k9_tolerance.json",
+  "corpus": "WP-K9",
+  "cases": [
+    {
+      "id": "WP-K9-R24-analytic-box-tolerance",
+      "build": "analytic",
+      "class": "M",
+      "register_ids": ["R24"],
+      "expect": ["http 200", "snapshots/0/tolerances.solid_tolerance_mm == 1e-9 (abs 1e-21)", "tolerance_source == analytic_exact", "note == null"],
+      "why": "register R24: the kernel could not state the accuracy of the geometry it produced. This case pins the analytic default from contract v3.7 D20.4 on the shipped evaluate path, not in a unit test."
+    },
+    {
+      "id": "WP-K9-R24-tolerance-propagates-through-boolean",
+      "build": "analytic",
+      "class": "M",
+      "register_ids": ["R24"],
+      "expect": ["http 200", "snapshots/1/tolerances.solid_tolerance_mm == 2e-9 (abs 1e-21)", "tolerance_source == propagated_boolean"],
+      "why": "the lie this corpus exists to catch: a constant written on every snapshot passes the box case and fails this one. The boolean rule (max(base, tool) + 1e-9, contract v3.7 D20.2.1) must be observable in the delivered snapshot: 1e-9 + 1e-9 = 2e-9, not 1e-9."
+    },
+    {
+      "id": "WP-K9-R24-occt-body-tolerance",
+      "build": "occt",
+      "class": "M",
+      "register_ids": ["R24"],
+      "expect": ["http 200", "snapshots/0/tolerances.solid_tolerance_mm == 1e-7 (abs 1e-21)", "tolerance_source == occt_default", "note != null"],
+      "why": "contract v3.7 D20.4: the OCCT backend must report Precision::Confusion (1e-7 mm), and because cadrum exposes no per-entity tolerance the report must carry a note saying so. Both halves are checked: reporting 1e-9 (the analytic default) would be a cross-backend lie, and reporting 1e-7 with `note = null` would hide a known limitation."
+    },
+    {
+      "id": "WP-K9-R24-tolerance-follows-the-handle-ownership",
+      "build": "occt",
+      "class": "M",
+      "register_ids": ["R24"],
+      "expect": ["http 200", "tolerance_source == occt_default on the step's own snapshot", "no_stale_state"],
+      "why": "contract D16 R1: a tolerance describes the geometry it belongs to, so it is routed by handle ownership and never inherited from a previous step."
+    },
+    {
+      "id": "WP-K9-R24-tolerance-report-does-not-disturb-the-delivery",
+      "build": "both",
+      "class": "M",
+      "register_ids": ["R24"],
+      "expect": ["volume 400000 rel 1e-6", "STEP payload > 1000 B"],
+      "why": "regression guard: the tolerance system is additive reporting. A box must still measure 400000 mm^3 in both builds and still export a STEP payload; the legacy 1e-7 B-Rep record must not be rewritten on the delivery path."
+    }
+  ],
+  "instrument_additions_requested": [
+    {
+      "kind": "assertion",
+      "name": "snapshot_tolerances",
+      "why": "no existing assertion reaches the nested `tolerances` object, and the values are absolute (1e-9 / 2e-9), which `volume_expect`'s relative tolerance cannot express. Fail-closed on a missing key: 'the field is stored but never filled' must be a FAIL, not an UNKNOWN."
+    },
+    {
+      "kind": "driver-record",
+      "op": "evaluate",
+      "field": "json",
+      "why": "the assertion reads /snapshots/<n>/tolerances from the evaluate response. Already requested by case_change_records/WP-D5.json and WP-D6.json; still unimplemented in the frozen driver, so this corpus shares that dependency."
+    }
+  ],
+  "tolerances": {
+    "snapshot_tolerances.solid_tolerance_mm": "abs_tol 1e-21 (the compared values are 1e-9 and 2e-9; a relative tolerance would be meaningless at this magnitude). Do not widen: the point of the case is that the exact documented value is reported.",
+    "volume_expect": "unchanged from the frozen corpus (rel 1e-6)"
+  },
+  "no_existing_case_touched": true,
+  "notes": [
+    "All five cases are new case ids in a new corpus file; the frozen corpus files (a_matrix.json, b_delivery.json, c_honesty.json, wp03_schema.json, wp_k5_channels.json) are untouched by this WP.",
+    "WP-K9 did not modify tools/gate_s/**; the repository-level gate for this WP is the cargo test suites recorded in docs/evidence/waves/WP-K9/REPORT.md §2.",
+    "The sew/heal half has no product entry point (WP-K9's scope is the kernel); its numbers are measured by crates/aether-kernel/tests/wp_k9_tolerance.rs and are declared not_covered for this HTTP-level corpus in REPORT.md §5."
+  ]
+}
