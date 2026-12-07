@@ -1,0 +1,79 @@
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built against OCCT 10.0.26100.0 SDK headers (MSVC toolset 14.44.35207)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-K11\crates\aether-app)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K11\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6m 03s
+     Running unittests src\lib.rs (G:/newcad/target/WP-K11\debug\deps\aether_app-d6fd70c15b79da4e.exe)
+
+running 25 tests
+test chassis::watertight_regression::non_watertight_part_is_reported_as_error_not_warning ... ok
+test chassis::watertight_regression::rear_upright_lh_boolean_chain_stays_watertight ... ok
+test pose_export::tests::exported_step_transform_carries_solved_pose_not_raw_placement ... ok
+test pose_export::tests::pose_euler_roundtrip_matches_step_writer_convention ... ok
+test pose_export::tests::pose_export_rejects_mismatched_instance_lists ... ok
+test server::tests::test_anchor_channel_delete_removes_one_and_404s_when_absent ... ok
+test server::tests::test_anchor_channel_duplicate_id_returns_409_and_never_overwrites ... ok
+test server::tests::test_anchor_channel_post_get_round_trip_feeds_the_mcp_tool ... ok
+test server::tests::test_anchor_channel_rejects_malformed_bodies_with_400_and_appends_nothing ... ok
+test server::tests::test_api_scan_rejects_requests_it_cannot_honour ... ok
+test server::tests::test_api_scan_returns_per_configuration_summaries ... ok
+test server::tests::test_evaluate_include_mesh_false_strips_mesh_payload_but_keeps_metadata ... ok
+test server::tests::test_fragmented_large_content_length_body_not_truncated ... ok
+test server::tests::test_invalid_json_returns_400_and_cors_restricts_origins ... ok
+test server::tests::test_snapshot_binary_endpoint_rejects_invalid_and_out_of_range_indices ... ok
+test sha256::tests::hex_is_64_lowercase_chars_and_length_sensitive ... ok
+test sha256::tests::matches_nist_test_vectors ... ok
+test sha256::tests::message_length_boundaries_are_handled ... ok
+test ui::tests::api_paths_are_never_swallowed_by_the_ui_handler ... ok
+test ui::tests::embedded_asset_fingerprints_match_the_compiled_bytes ... ok
+test ui::tests::head_returns_the_same_bytes_as_get_so_content_length_is_honest ... ok
+test ui::tests::index_aliases_serve_the_entry_document ... ok
+test ui::tests::integrity_check_rejects_a_same_length_corruption ... ok
+test ui::tests::query_string_does_not_break_asset_lookup ... ok
+test ui::tests::real_bundle_is_embedded_and_served_at_root ... ok
+
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.72s
+
+     Running unittests src\main.rs (G:/newcad/target/WP-K11\debug\deps\aether_app-17e9eaaa271ce785.exe)
+
+running 1 test
+test tests::non_watertight_build_fails_for_all_82_parts ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\capability_boundary_eval.rs (G:/newcad/target/WP-K11\debug\deps\capability_boundary_eval-17b818df7285d64e.exe)
+
+running 1 test
+test run_capability_and_boundary_evaluation ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.11s
+
+     Running tests\catia_volume_regression.rs (G:/newcad/target/WP-K11\debug\deps\catia_volume_regression-b02a55a3de15d936.exe)
+
+running 2 tests
+test catia_volume_baseline_gate ... ok
+test fixture_totals_and_derived_gates_are_self_consistent ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\chassis_boundary_eval.rs (G:/newcad/target/WP-K11\debug\deps\chassis_boundary_eval-db262087db84b6b2.exe)
+
+running 1 test
+test run_chassis_and_suspension_boundary_evaluation ... FAILED
+
+failures:
+
+---- run_chassis_and_suspension_boundary_evaluation stdout ----
+CHASSIS_PROBE_JSON:{"boundary_note":"刚体平移/纯平面布尔/圆盘周向孔阵列保留解析 exact_brep；多轴铸锻立柱与工字臂经共面合并输出紧凑流形 STEP","domain":"多轴铸锻立柱与悬架连杆","id":"C1","metric":"exact_brep=31/33, front_knuckle_wt=true (exact=true, 2208v), rear_upright_wt=true (exact=true, 1286v), damper_exact=true","status":"PASS"}
+
+thread 'run_chassis_and_suspension_boundary_evaluation' (172508) panicked at crates\aether-app\tests\chassis_boundary_eval.rs:73:5:
+Expected 0 clashes across static=6, jounce=0, steer=0, car_fit=6; findings=[ChassisBoundaryNote { component: "4-corner knuckle/upright -> hub bearing -> brake rotor mate chains", category: "Over-constrained mates (reported, not fatal)", severity: "WARN", detail: "ConcentricAxes (4 DOF) + CoincidentPoints (3 DOF) across 8 ungrounded wheel-end bodies remove 7 DOF per 6-DOF body (dof_remaining=-8), but each redundant pair is geometrically consistent so the solver converges in 14 iteration(s) with residual 6.104e-4 mm." }, ChassisBoundaryNote { component: "Front wheel envelope vs wheel-house liner + damper body (jounce)", category: "Suspension Jounce Clearance", severity: "INFO", detail: "180-step crank-slider jounce sweep (90 mm travel) of the front tyre envelope (R340 mm) vs [Subframe_Ground, Front_Wheel_House_Liner_LH, Front_Damper_Body_LH]: min clearance 15.82 mm, clashes 0, swept Z [0.0, 770.0] mm traverses liner Z [640.0, 760.0] mm; damper body world AABB X[973.6, 1084.0] Y[-651.7, -490.2] Z[382.1, 607.3] mm." }, ChassisBoundaryNote { component: "Front_Damper_LH <-> Front_Coil_Spring_LH", category: "Car-Body Fit Clearance", severity: "WARN", detail: "Cross-interference with Porsche 911 exterior body: 92.27 mm" }, ChassisBoundaryNote { component: "Front_Damper_RH <-> Front_Coil_Spring_RH", category: "Car-Body Fit Clearance", severity: "WARN", detail: "Cross-interference with Porsche 911 exterior body: 92.27 mm" }, ChassisBoundaryNote { component: "Front_Piston_TopMount_LH <-> Front_Coil_Spring_LH", category: "Car-Body Fit Clearance", severity: "WARN", detail: "Cross-interference with Porsche 911 exterior body: 74.27 mm" }, ChassisBoundaryNote { component: "Front_Piston_TopMount_RH <-> Front_Coil_Spring_RH", category: "Car-Body Fit Clearance", severity: "WARN", detail: "Cross-interference with Porsche 911 exterior body: 74.27 mm" }, ChassisBoundaryNote { component: "Rear_Coilover_Damper_LH <-> Rear_Coil_Spring_LH", category: "Car-Body Fit Clearance", severity: "WARN", detail: "Cross-interference with Porsche 911 exterior body: 105.03 mm" }, ChassisBoundaryNote { component: "Rear_Coilover_Damper_RH <-> Rear_Coil_Spring_RH", category: "Car-Body Fit Clearance", severity: "WARN", detail: "Cross-interference with Porsche 911 exterior body: 105.03 mm" }, ChassisBoundaryNote { component: "Front/Rear Multi-Axis Uprights & Forged Arms", category: "Exact B-Rep vs Multi-Axis BSP", severity: "INFO", detail: "Built 31/33 master parts with exact analytical/NURBS B-Rep; multi-axis upright castings (5+ skewed bores + I-beam pockets) evaluate watertight BSP solids pending multi-face cyl trim." }]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    run_chassis_and_suspension_boundary_evaluation
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 19.13s
+
+error: test failed, to rerun pass `-p aether-app --test chassis_boundary_eval`
+SUITE1_RC=101

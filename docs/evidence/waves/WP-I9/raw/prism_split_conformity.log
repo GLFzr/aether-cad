@@ -1,0 +1,13 @@
+$ cargo run -j 1 -q -p aether-fea --example prism_split_conformity
+# tree: 738ecdb fix(wp-i9): review follow-ups - explicit quadratic element_type assertion (B5), prune stale 3-tet module comment (B3), document negative_tet_count as post-normalization census (B8)
+3-tet two-prism pair: tets=6 conforming=true violations=0 volume_mm3=1000.000000
+levels triangles interior_edges boundary_edges conforming_3tet_possible(E_int<=T)
+0 2 1 4 true  (nodes=4)
+1 8 8 8 true  (nodes=9)
+2 32 40 16 false  (nodes=25)
+3 128 176 32 false  (nodes=81)
+4 512 736 64 false  (nodes=289)
+5 2048 3008 128 false  (nodes=1089)
+6 8192 12160 256 false  (nodes=4225)
+8-tet two-prism pair: tets=16 conforming=true violations=0 volume_mm3=1000.000000
+exit=0

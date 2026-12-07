@@ -1,0 +1,54 @@
+$ cargo test -j 1 -p aether-fea --no-default-features
+# tree: 738ecdb fix(wp-i9): review follow-ups - explicit quadratic element_type assertion (B5), prune stale 3-tet module comment (B3), document negative_tet_count as post-normalization census (B8)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
+     Running unittests src\lib.rs (G:/newcad/target/WP-I9\debug\deps\aether_fea-7b50eb1afa1efeac.exe)
+
+running 27 tests
+test axis::tests::embed_and_project_round_trip ... ok
+test benchmark::tests::closed_form_reference_values_are_the_textbook_ones ... ok
+test fem::element::tests::gradients_sum_to_zero_and_volume_is_sixth ... ok
+test fem::element::tests::stiffness_is_symmetric_and_positive_on_affine_displacements ... ok
+test fem::element::tests::uniaxial_displacement_gives_hooke_stress ... ok
+test fem::element::tests::von_mises_matches_uniaxial_and_pure_shear ... ok
+test fem::quadratic::tests::enrichment_places_mid_nodes_on_edge_midpoints_and_keeps_geometry ... ok
+test fem::quadratic::tests::quadratic_axial_bar_matches_hooke ... ok
+test fem::quadratic::tests::quadratic_patch_test_reproduces_a_constant_strain_field ... ok
+test fem::tests::axial_bar_elongation_matches_hooke ... ok
+test fem::tests::linear_static_solution_scales_with_load ... ok
+test fem::tests::patch_test_reproduces_a_constant_strain_field ... ok
+test fem::tests::singular_and_empty_problems_are_explicitly_refused ... ok
+test mesher::prism::tests::box_mesh_conserves_volume_and_is_conforming ... ok
+test mesher::prism::tests::budget_and_option_errors_are_explicit ... ok
+test mesher::prism::tests::faceted_polygon_prism_is_accepted_as_a_prism_tessellation ... ok
+test mesher::prism::tests::red_refinement_preserves_cross_section_area ... ok
+test mesher::prism::tests::tapered_and_spherical_surfaces_are_explicitly_refused ... ok
+test tet_mesh::tests::cube_mesh_volume_and_conformity_are_exact ... ok
+test tet_mesh::tests::duplicate_face_orientation_breaks_conformity ... ok
+test tet_mesh::tests::inward_oriented_tet_is_reoriented_not_silently_accepted ... ok
+test tet_mesh::tests::zero_volume_and_repeated_node_tets_are_refused ... ok
+test tri_mesh::tests::closed_box_validates_and_reports_volume ... ok
+test tri_mesh::tests::contract_triangle_soup_is_welded_into_a_closed_mesh ... ok
+test tri_mesh::tests::empty_and_degenerate_inputs_are_explicitly_refused ... ok
+test tri_mesh::tests::open_and_inward_meshes_are_explicitly_refused ... ok
+test tri_mesh::tests::winding_number_and_surface_distance_are_geometrically_correct ... ok
+
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests\wp_i9_fea.rs (G:/newcad/target/WP-I9\debug\deps\wp_i9_fea-a679c2038d82a584.exe)
+
+running 5 tests
+test constant_strain_tets_are_stiffer_than_quadratic_tets ... ok
+test curved_b_rep_is_refused_explicitly ... ok
+test tet_mesh_converges_on_cantilever ... ok
+test tet_mesh_volume_matches_solid_and_has_no_inverted_elements ... ok
+test unconstrained_and_empty_load_problems_are_refused ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.32s
+
+   Doc-tests aether_fea
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+exit=0
