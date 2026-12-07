@@ -497,6 +497,12 @@ impl IncrementalDagEvaluator {
 enum EvalVal {
     Scalar(f64),
     Vec3([f64; 3]),
+    /// A list of 3-vectors — e.g. a NURBS control net (WP-K8, contract v3.6 D19).
+    Points(Vec<[f64; 3]>),
+    /// A flat scalar list whose length is not 3 — e.g. expanded knot vectors or weights
+    /// (WP-K8, contract v3.6 D19). Length-3 scalar literals keep their historical `Vec3`
+    /// meaning so every existing point/axis/centre argument is unchanged.
+    Numbers(Vec<f64>),
     Text(String),
     Selector(SemanticSelectorContract),
     /// Handle to a solid produced earlier in this evaluation, addressable by
@@ -512,6 +518,8 @@ impl EvalVal {
         match self {
             Self::Scalar(_) => "a scalar",
             Self::Vec3(_) => "a 3-vector",
+            Self::Points(_) => "a list of 3-vectors",
+            Self::Numbers(_) => "a list of numbers",
             Self::Text(_) => "a string",
             Self::Selector(_) => "a topology selector",
             Self::Solid(_) => "a solid reference",
@@ -550,6 +558,8 @@ fn eval_scalar_expr(expr: &Expr, env: &HashMap<String, f64>, solid_env: &HashMap
     match eval_expr(expr, env, solid_env)? {
         EvalVal::Scalar(v) => Ok(v),
         EvalVal::Vec3(_) => Err("Expected a scalar expression, found a 3-vector".into()),
+        EvalVal::Points(_) => Err("Expected a scalar expression, found a list of 3-vectors".into()),
+        EvalVal::Numbers(_) => Err("Expected a scalar expression, found a list of numbers".into()),
         EvalVal::Text(_) => Err("Expected a scalar expression, found a string".into()),
         EvalVal::Selector(_) => Err("Expected a scalar expression, found a topology selector".into()),
         EvalVal::Solid(h) => Err(format!(
@@ -582,6 +592,31 @@ fn eval_expr(expr: &Expr, env: &HashMap<String, f64>, solid_env: &HashMap<String
             Err(format!("Undefined parameter or solid reference '{}'", name))
         }
         Expr::VecLit(items, _) => {
+            // WP-K8 (contract v3.6 D19): a list of 3-vectors is a NURBS control net; a flat scalar
+            // list longer than three entries is a knot/weight vector. The length-3 form keeps the
+            // historical `Vec3` meaning so every existing point/axis/centre argument still works.
+            if items.iter().all(|item| matches!(item, Expr::VecLit(..))) {
+                let mut points = Vec::with_capacity(items.len());
+                for item in items {
+                    match eval_expr(item, env, solid_env)? {
+                        EvalVal::Vec3(point) => points.push(point),
+                        other => {
+                            return Err(format!(
+                                "Expected a 3-vector inside a point list, found {}",
+                                other.type_name()
+                            ))
+                        }
+                    }
+                }
+                return Ok(EvalVal::Points(points));
+            }
+            if items.len() > 3 {
+                let mut numbers = Vec::with_capacity(items.len());
+                for item in items {
+                    numbers.push(eval_scalar_expr(item, env, solid_env)?);
+                }
+                return Ok(EvalVal::Numbers(numbers));
+            }
             let mut v = [0.0; 3];
             for (i, it) in items.iter().take(3).enumerate() {
                 v[i] = eval_scalar_expr(it, env, solid_env)?;
@@ -667,6 +702,143 @@ fn get_selector(args: &[(String, EvalVal)], key: &str) -> Result<SemanticSelecto
     Ok(SemanticSelectorContract {
         domain: TopologyDomain::Edges,
         predicate: SemanticPredicateContract::EdgeConvexity(aether_contracts::EdgeConvexityTag::Convex),
+    })
+}
+
+// ---------------------------------------------------------------------------
+// Contract v3.6 (D19) argument readers: NURBS control-net input (WP-K8).
+// ---------------------------------------------------------------------------
+
+/// Reads a `points = [[x, y, z], ...]` argument (a NURBS control net).
+fn get_points(args: &[(String, EvalVal)], key: &str) -> Result<Option<Vec<[f64; 3]>>, String> {
+    for (name, value) in args {
+        if name == key {
+            return match value {
+                EvalVal::Points(points) => Ok(Some(points.clone())),
+                other => Err(arg_type_error(key, "a list of [x, y, z] control points", other)),
+            };
+        }
+    }
+    Ok(None)
+}
+
+/// Reads a flat scalar-list argument (`knots_u`, `knots_v`, `weights`).
+fn get_numbers(args: &[(String, EvalVal)], key: &str) -> Result<Option<Vec<f64>>, String> {
+    for (name, value) in args {
+        if name == key {
+            return match value {
+                EvalVal::Numbers(numbers) => Ok(Some(numbers.clone())),
+                // A length-3 literal keeps the historical `Vec3` meaning; accept it here as the
+                // three numbers it literally is, so the kernel's own length rule (which names the
+                // exact expected count) reports the real problem instead of a type error.
+                EvalVal::Vec3(vector) => Ok(Some(vector.to_vec())),
+                other => Err(arg_type_error(key, "a list of numbers", other)),
+            };
+        }
+    }
+    Ok(None)
+}
+
+/// Reads a positive integer argument (`nu`, `nv`, `degree_u`, `degree_v`).
+///
+/// The DSL lexes every number as an `f64`; a non-integral or non-positive value is an explicit
+/// `Err` so a control net is never silently reinterpreted (`nu = 2.5`).
+fn get_index(args: &[(String, EvalVal)], key: &str, default: Option<usize>) -> Result<Option<usize>, String> {
+    let value = get_scalar(args, key, f64::NAN)?;
+    if value.is_nan() {
+        return Ok(default);
+    }
+    if !value.is_finite() || value < 1.0 || (value.fract()).abs() > 0.0 || value > 1.0e6 {
+        return Err(format!(
+            "{key} must be a positive integer, got {value}; a fractional or zero count is not a \
+             valid control-net shape"
+        ));
+    }
+    Ok(Some(value as usize))
+}
+
+/// The uniform clamped knot vector for `poles` control points of the given `degree`.
+///
+/// `[0 x (degree+1), 1, 2, ..., spans-1, spans x (degree+1)]` with `spans = poles - degree`; this
+/// is the canonical default when the caller does not spell the knot vector out (WP-K8 D19: knots
+/// are always validated, never invented per-backend — the DSL builds the documented uniform form).
+fn uniform_clamped_knots(poles: usize, degree: usize) -> Result<Vec<f64>, String> {
+    if degree < 1 {
+        return Err(format!("NURBS degrees must be >= 1, got {degree}"));
+    }
+    if poles < degree + 1 {
+        return Err(format!(
+            "a degree-{degree} patch needs at least {} control points, got {poles}",
+            degree + 1
+        ));
+    }
+    let spans = poles - degree;
+    let mut knots = Vec::with_capacity(poles + degree + 1);
+    knots.extend(std::iter::repeat_n(0.0, degree + 1));
+    for value in 1..spans {
+        knots.push(value as f64);
+    }
+    knots.extend(std::iter::repeat_n(spans as f64, degree + 1));
+    debug_assert_eq!(knots.len(), poles + degree + 1);
+    Ok(knots)
+}
+
+struct OwnedNurbsPatchArgs {
+    points: Vec<[f64; 3]>,
+    nu: usize,
+    nv: usize,
+    degree_u: usize,
+    degree_v: usize,
+    knots_u: Vec<f64>,
+    knots_v: Vec<f64>,
+    weights: Option<Vec<f64>>,
+}
+
+impl OwnedNurbsPatchArgs {
+    fn as_input(&self) -> aether_contracts::NurbsPatchInput<'_> {
+        aether_contracts::NurbsPatchInput {
+            control_points: &self.points,
+            nu: self.nu,
+            nv: self.nv,
+            degree_u: self.degree_u,
+            degree_v: self.degree_v,
+            knots_u: &self.knots_u,
+            knots_v: &self.knots_v,
+            weights: self.weights.as_deref(),
+        }
+    }
+}
+
+/// Builds an [`OwnedNurbsPatchArgs`] from the DSL arguments of `nurbs_patch` / `nurbs_surface`.
+///
+/// `points`, `nu`, `nv`, `degree_u` and `degree_v` are required; `knots_u` / `knots_v` default to
+/// the uniform clamped vector and `weights` defaults to the non-rational surface. Every value is
+/// passed through unchanged — the kernel validates the net and returns the explicit `Err`.
+fn nurbs_input_from_args(args: &[(String, EvalVal)], op: &str) -> Result<OwnedNurbsPatchArgs, String> {
+    let points = get_points(args, "points")?
+        .ok_or_else(|| format!("{op} is missing its control net: write points = [[x, y, z], ...]"))?;
+    let nu = get_index(args, "nu", None)?.ok_or_else(|| format!("{op} is missing nu (control-point columns in u)"))?;
+    let nv = get_index(args, "nv", None)?.ok_or_else(|| format!("{op} is missing nv (control-point rows in v)"))?;
+    let degree_u = get_index(args, "degree_u", Some(2))?.expect("get_index returned a default");
+    let degree_v = get_index(args, "degree_v", Some(2))?.expect("get_index returned a default");
+    let knots_u = match get_numbers(args, "knots_u")? {
+        Some(knots) => knots,
+        None => uniform_clamped_knots(nu, degree_u)?,
+    };
+    let knots_v = match get_numbers(args, "knots_v")? {
+        Some(knots) => knots,
+        None => uniform_clamped_knots(nv, degree_v)?,
+    };
+    let weights = get_numbers(args, "weights")?;
+    Ok(OwnedNurbsPatchArgs {
+        points,
+        nu,
+        nv,
+        degree_u,
+        degree_v,
+        knots_u,
+        knots_v,
+        weights,
     })
 }
 
@@ -2137,6 +2309,25 @@ fn execute_call_on_kernel(
             let h = kernel.torus_solid(major, minor, center, axis, &tag)?;
             Ok((h, ConstructiveOpKind::SurfacePrimitive, tag))
         }
+        // ---- Contract v3.6 (D19): NURBS control-net input (WP-K8) --------------
+        //
+        // `nurbs_patch` thickens an open control net into a wall solid; `nurbs_surface` builds the
+        // solid enclosed by a closed net (first and last control-net rows/columns coincide). Both
+        // hand the net to the kernel unchanged: validation and the explicit refusal live in the
+        // backend, so the DSL can never silently repair a bad net.
+        "nurbs_patch" => {
+            let owned = nurbs_input_from_args(args, "nurbs_patch")?;
+            let thickness = positive_dimension("nurbs_patch", "thickness", get_scalar(args, "thickness", 1.0)?)?;
+            let net = owned.as_input();
+            let h = kernel.nurbs_patch(&net, thickness, &tag)?;
+            Ok((h, ConstructiveOpKind::NurbsPatch, tag))
+        }
+        "nurbs_surface" => {
+            let owned = nurbs_input_from_args(args, "nurbs_surface")?;
+            let net = owned.as_input();
+            let h = kernel.nurbs_surface_solid(&net, &tag)?;
+            Ok((h, ConstructiveOpKind::NurbsSurface, tag))
+        }
         // ---- Cross-entity booleans (T12.1) -------------------------------
         // `base` (alias `target`) and `tool` may name solids emitted by
         // earlier pipelines; when absent the historical behaviour (current
@@ -2448,6 +2639,18 @@ fn compute_step_hash(prev: u64, op_name: &str, args: &[(String, EvalVal)]) -> u6
             EvalVal::Scalar(x) => ((x * 1e6).round() as i64).hash(&mut h),
             EvalVal::Vec3(arr) => {
                 for x in arr {
+                    ((x * 1e6).round() as i64).hash(&mut h);
+                }
+            }
+            EvalVal::Points(points) => {
+                for point in points {
+                    for x in point {
+                        ((x * 1e6).round() as i64).hash(&mut h);
+                    }
+                }
+            }
+            EvalVal::Numbers(numbers) => {
+                for x in numbers {
                     ((x * 1e6).round() as i64).hash(&mut h);
                 }
             }
