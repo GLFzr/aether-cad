@@ -204,10 +204,13 @@ error[E0599]: no method named `tolerance_model` found for struct `HybridGeometry
 `crates/aether-kernel-occt/tests/wp_k9_tolerance_occt.rs` 5 + `crates/aether-kernel/tests/wp_k9_tolerance_auto.rs` 2，后两组为 review S2 补的运行时测试）。
 注：`wp_k9_tolerance_auto.rs` 是 `#![cfg(feature = "occt")]`。**它确实在工作区默认（occt）套件里运行**（`raw/test_workspace_default.log` 里该二进制 `2 passed`）——因为 `cargo test --workspace` 会因 `aether-app` 的默认 `occt` feature 统一启用 `aether-kernel/occt`；只有在解析套件`--no-default-features` 里它才是 0 tests。`aether-kernel-occt` 的 `default = ["occt"]`，其 5 条也在默认套件里。
 
-> **post-merge 复核**：审查第一轮修复后 master 又前进（含 WP-S8/K11 对 `crates/aether-kernel/src/tessellator.rs` 的 +97/−3 改动，
-> 而容差状态正是接在该文件里），因此合并后（tip `d11b527`）在合并树上**重跑本包全部判据**：fmt 与 7 条内核判据（默认+解析）、
-> 6 条契约、6+4 条产品面、4 条 OCCT 运行时、2 条 AutoKernel 路由**全绿**（`raw/post_merge_k9_targets.log`）。
-> 上表的全量套件日志仍对应 `286fcfa`（合并前树），因为合并只带来其它 WP 的改动；K9 专属判据已在合并树上复证。
+> **post-merge 复核**：两轮审查之间 master 多次前进（WP-S8/K11 对 `crates/aether-kernel/src/tessellator.rs` 的 +97/−3、
+> WP-I8 的 gear、WP-X1/SLIE 的 Gate-S 与证据）。最终合并树 tip `7483bb6` 上**重跑本包全部判据**：fmt 与 7 条内核判据
+> （默认+解析）、6 条契约、6+4 条产品面、5 条 OCCT 运行时、2 条 AutoKernel 路由，**8/8 条命令全绿**
+> （`raw/post_merge_k9_targets.log`，首行 `TREE=7483bb6`）。该合并对本包文件的唯一改动是 master（`c6e9dbf` 的 clippy
+> 解析卫生）给 `wp_k9_tolerance_product.rs` 顶部加的一行 `#![cfg_attr(not(feature = "occt"), allow(dead_code))]`——
+> 纯 lint 属性，不改任何断言或行为。
+> 上表的全量套件日志对应 `dfa4fb7`（最终一轮全量门禁树）；K9 专属判据已在合并树 `7483bb6` 上复证。
 
 > **合并说明**：分支在 `ac54ed3` 开工；期间 master 前进（WP-K8 NURBS 合并，D-042）并修了 fixture 的 CRLF 门禁（D-041）。
 > 本包最后 `git merge master`（提交 `4df6b71`），契约附录按时间顺序保留 v3.6（K8）→ v3.7（本包），trait 两组新增方法并存。
