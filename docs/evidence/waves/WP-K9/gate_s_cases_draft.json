@@ -128,7 +128,8 @@
           "tolerance_source": "occt_default",
           "note_present": true,
           "require_empty_entity_lists": true
-        }
+        },
+        "export_bytes_gt": 1000
       },
       "register_ids": [
         "R24"
