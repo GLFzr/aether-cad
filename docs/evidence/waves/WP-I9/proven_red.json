@@ -140,7 +140,7 @@
     "workspace_builds": {
       "default_product_occt": {
         "command": "cargo check -j 1 --workspace",
-        "result": "exit 0, 0 warnings — adding the workspace member does not break the default product (OCCT-enabled) build",
+        "result": "exit 0; no compiler warnings; the log contains exactly one pre-existing build-script line (`warning: aether-kernel-occt@0.1.0: ... NURBS bridge built against OCCT 10.0.26100.0 SDK headers`), which is unrelated to WP-I9 — adding the workspace member does not break the default product (OCCT-enabled) build",
         "evidence": "docs/evidence/waves/WP-I9/raw/workspace_check_default.log"
       },
       "analytic": {
@@ -164,9 +164,11 @@
     "existing_assertion_updates": "none — WP-I9 only adds a workspace member (root Cargo.toml `members` + a documented dev-profile opt-level override for the new crate); no existing test file, assertion or tolerance was touched."
   },
   "merge_commits": [
-    "9060c49929a79f728c2ecfd49444f967b874fd67 (merge of master 167f7b1 — WP-K8 NURBS + contract + lead decisions — into task/WP-I9; no conflicts)",
-    "09f738be02a964a983b7bd4477af264f06ab9db6 (merge of master 243043d — WP-K2/K4/K6 REVIEW backfills, docs only — final tree under test; no conflicts)",
-    "c1c5d43 (merge of master 95bfa6c — .gitignore evidence-log fix + WP-K9 tolerance system — into task/WP-I9; no conflicts; the WP-I9 code tree is unchanged)"
+    "9060c49929a79f728c2ecfd49444f967b874fd67 (merge of master 167f7b1 — WP-K8 NURBS + contract, no conflicts)",
+    "09f738be02a964a983b7bd4477af264f06ab9db6 (merge of master 243043d — WP-K2/K4/K6 REVIEW backfills, docs only, no conflicts)",
+    "e9a3b903e20bd2b9970c631097dbb11ba2052c58 (merge of master 152298d — W6d gate docs + REVIEW backfills, no conflicts)",
+    "08da2b2e7dfea17d1406a2086e9b230c47d951c3 (merge of master 9931347 — evidence/log LF pinning commit, no conflicts)",
+    "c1c5d43 (merge of master 95bfa6c — Lead .gitignore evidence-log fix + WP-K9 tolerance system — latest merge; no conflicts; the WP-I9 code tree is unchanged)"
   ],
   "gate_s": {
     "cases": 6,
