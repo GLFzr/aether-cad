@@ -66,18 +66,19 @@ fn exact_sphere_dsl(radius: f64, variable: &str) -> String {
     let meridian_z = [radius, radius, 0.0, -radius, -radius];
     let mut points = Vec::new();
     let mut weights = Vec::new();
-    for column in 0..9 {
+    let meridian = meridian_rho.iter().zip(meridian_z.iter());
+    for (column, weight_u) in weights_u.iter().enumerate() {
         let theta = 2.0 * std::f64::consts::PI * column as f64 / 8.0;
         let corner_scale = if column % 2 == 0 { 1.0 } else { std::f64::consts::SQRT_2 };
-        for row in 0..5 {
-            let rho = corner_scale * meridian_rho[row];
+        for ((rho0, z), weight_v) in meridian.clone().zip(weights_v.iter()) {
+            let rho = corner_scale * rho0;
             points.push(format!(
                 "[{:.17}, {:.17}, {:.17}]",
                 rho * theta.cos(),
                 rho * theta.sin(),
-                meridian_z[row]
+                z
             ));
-            weights.push(format!("{:.17}", weights_u[column] * weights_v[row]));
+            weights.push(format!("{:.17}", weight_u * weight_v));
         }
     }
     format!(
@@ -184,4 +185,23 @@ fn dsl_rejects_invalid_nurbs_net() {
         "the analytic refusal must say unsupported, got: {error}"
     );
     println!("DSL analytic refusal -> {error}");
+}
+
+/// The Gate-S draft model `nurbs_boolean_lens.aether` composes two NURBS bodies through the DSL
+/// transform and boolean operators: two exact rational balls 10 mm apart intersect to the
+/// closed-form lens volume. This keeps the draft case honest: if the composition broke, the draft
+/// model would silently stop exercising the boolean.
+#[test]
+fn dsl_nurbs_boolean_composition() {
+    let a = exact_sphere_dsl(10.0, "ball_a");
+    let source = format!(
+        "{a}\nlet ball_b = translate(base = ball_a, dx = 10.0mm);\n\
+         let lens = boolean_intersect(base = ball_a, tool = ball_b);"
+    );
+    let (kernel, report) = evaluate(&source);
+    let volume = final_volume_mm3(&kernel, &report);
+    // pi*(4r+d)*(2r-d)^2/12 with r = d = 10.
+    let reference = std::f64::consts::PI * 50.0 * 100.0 / 12.0;
+    assert_rel(volume, reference, 1e-7, "DSL NURBS boolean lens volume");
+    println!("DSL NURBS boolean lens: volume={volume:.9} reference={reference:.9}");
 }
