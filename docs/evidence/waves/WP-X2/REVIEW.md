@@ -42,6 +42,7 @@
 | 产品默认 S 类 lie | `s_lie_count_product_default = 0`；`hard_gate.passed = true` | **0 → PASS** | 0 → PASS | ✅ |
 | 解析构建 | 结果 127；pass **89** / refused **9** / lie **19** / unknown **10**；S-lie **2** | 89/9/19/10，S=2 | 89/9/19/10，S=2 | ✅ |
 | 解析 2 条残余 | `B-C-fillet-default`、`C-LEAD-1-fillet-default-step`（均 analytic=lie、default=pass） | 同名两条 | §4.3 同名两条 | ✅ |
+| 解析 2 条残余的 register 映射 | 两条的 `register_ids` 均为 **S05, S06**（`lie_details`；WP-X1 REPORT §3.7 同） | 同名两条 | §4.3 表格写 **S02** | ❌ 映射错误（M4b） |
 | register 覆盖 | open 63；default **60** / analytic **56** / union **63**；default 缺 D02/D03/M23 | 60/56/63 | §5.15 60/63、union 63/63；§8 同 | ✅ |
 | 比值 | `fixed_ratio 0.749175`、`fixed_ratio_strict 0.534653`、`resolved_ratio 0.828383` | 0.7492/0.5347/0.8284 | §4.1 仅"157 条/59 register"，比值在 AUTO 块 | ✅ |
 | 被测源码/语料/时间 | `a881a358b0a4…`、`4394d1108401…`、`2026-12-07T21:48:22+0800` | 同名 | — | ✅ |
@@ -101,7 +102,14 @@ $ python tools/docs_gate/gen_final_block.py --dry-run
   - `WP-I8`：**无 `REVIEW.md`**（`git log --all -- docs/evidence/waves/WP-I8/REVIEW.md` 为空；master 与 I8 worktree 均无）→ 矩阵写"待审查"；但 §1/§8 却声称 46/46 已审（M1）。
   - `WP-X1`：审查时 REVIEW 仅随 master 进展落盘（`e74c949`→`503f4d2`→`bb08608` 草稿；结论"满足完成判据，建议修 F1/F2 后签字"，F1/F2 尚未修）；WP-X2 分支尚未含该文件。
 
-### 3.5 README / 能力声明
+### 3.5 交付面核对（docs-only 包）
+
+`git diff --name-only 8bc369a..64d7a9c`：只有 `README.md`、`docs/CAPABILITY_SCOPE.md`、`docs/PHASE16_REPORT.md`、
+`docs/evidence/waves/WP-X2/**`、`tools/docs_gate/{gen_final_block.py,check_final_consistency.py}` 共 10 个文件；
+**未触碰** `crates/**`、`apps/**`、`tools/gate_s/**`、`vendor/**`、契约与既有测试（`git diff --name-only 8bc369a..HEAD | grep -E '^(crates|apps|tools/gate_s|vendor)'` 为空）。
+符合 WP-X2 scope=docs 的边界。
+
+### 3.6 README / 能力声明
 
 - `README.md` "当前能力范围"与 `CAPABILITY_SCOPE.md` §1 权威原文口径一致（参数化单件建模 + 装配入口子集 + 可自校验多格式交付；三种构建语义；FEA 库级；不做大装配/Class-A/接触类 FEA；人工核验）。
 - `not_covered` 项没有被写成已支持（螺纹/变位齿轮体积、NURBS SSI/修剪、多折弯、M17 通道、M20 圆盘族、R02/R03、M16 等均在 Known Boundaries）。
@@ -126,12 +134,15 @@ $ python tools/docs_gate/gen_final_block.py --dry-run
   `WP-S8`/`WP-K8`/`WP-K9`/`WP-I2`/`WP-I9` 的 REVIEW 均已在复审后给出"可信"（见 §3.4 行号/结论），矩阵仍写"修复后复审中/修复中"；
   这与 §1"本轮返工的 WP-S8/K8/K9/I2/I9/K6 等均已复审转'可信'…逐条见 §3 矩阵"直接冲突（矩阵不是该结论的证据）。
   修法：按 REVIEW 更新这 5 行为"可信（复审已落盘）"（K9 附 N1 草案待修注记），或删掉 §1/§8 的"逐条见 §3 矩阵"。
-- **M4｜§4.3"v3 的 9 条解析 S-lie 中 7 条已在本轮消除"的逐条清单错误。**
+- **M4｜§4.3 两处与 JSON/v3 产物不符。**
+  **(a) "v3 的 9 条解析 S-lie 中 7 条已在本轮消除"的逐条清单错误。**
   `report_baseline_v3.json` 的 9 条 S-lie 为：`B-C-fillet-default`、`C-SILENT-huge_dim`、`C-SILENT-fillet_too_big`、
   `C-SILENT-comments_only`、`C-SILENT-unused_solid_dropped`、`C-LEAD-1-fillet-default-step`、`C-AUDIT-S01-r20`、
   `C-AUDIT-S11-two-let`、`C-AUDIT-S16-fillet-truncate`；final 仍 lie 的 2 条即前两个，故被消除的 7 条应含
   `C-SILENT-fillet_too_big` 与 `C-AUDIT-S01-r20`。但报告 bullet 列表把**不是 v3 S-lie** 的 `C-SILENT-tiny_dim` 列了两次，
   却漏掉上述两条——"7 条"算术对，但"逐条"不成立。修法：按 JSON 的 9→2 重列 7 条；tiny_dim 作为 WP-SLIE 修复项另述，M12 单列。
+  **(b) 2 条解析 S 残余的 register 列写错。** §4.3 残余表格写 `register = S02`；`report_final.json` 的 `lie_details`（以及 WP-X1 REPORT §3.7）
+  对两条都是 **`register_ids = ["S05","S06"]` → WP-S2**。S02 是空件/零间隙类，与折面近似的表示/体积断言（S05/S06）不是一回事。修法：把该列改成 S05/S06。
 - **M5｜WP-K10 的两项残余缺陷未进 §5（违反 CAPABILITY_SCOPE §3 自己的收口规则）。**
   `WP-K10/REPORT.md §5-6/§5-7` 明确列 `not_covered=7`，其中两项是**既有残余缺陷**：①局部壁厚不可行的闭合抽壳仍返回 `Ok`（10 mm 圆筒 t=5/6 体积 38463.89/44203.83，既非原体也非合法常数壁厚壳）；②"壳的壳"再抽壳在 `brep.rs:461` debug panic。
   `CAPABILITY_SCOPE.md §3` 明文："凡仍未关闭的……一律列在 PHASE16_REPORT §5 not_covered，不并入 §2 能力声明。" 但 §5 与 README Known Boundaries 均无这两项。
@@ -154,6 +165,9 @@ $ python tools/docs_gate/gen_final_block.py --dry-run
   建议在 §5 抬头注明"主要 not_covered 摘要（逐 WP 全量见各 REPORT §4）"，或补列这两包。
 - **B6｜台账小项**：`CAPABILITY_SCOPE` §0/§4 说"已解禁必须附判据绿与报告链接"，8 行均只有 WP 编号/数字、没有 `REPORT.md` 路径链接；
   另 S1 行"措辞何时改：两条判据都绿后"与其解禁条件三项（含 Gate-S ≥3 条 NURBS 用例 PASS）不完全对应，建议统一。
+- **B7｜§6 引用了错误的生成器**：PHASE16 §6 写"本报告 §4 与它由 AUTO 块机器比对（`tools/docs_gate/gen.py` 的 `gate-s-final` 块）"，但 `gen.py` 中无 `gate-s-final`（grep 0 命中）；该块实际由 `tools/docs_gate/gen_final_block.py` 渲染、`check_final_consistency.py` 校验。建议改成正确工具名并补上 checker 命令。
+- **B8｜§0 第 3 条是未收口的骨架句**：§0 写"仍**未达标**的项：见 §1 判据表里标 ❌ 的行（具体数字与原因以最终 Gate-S/门禁产物为准，本报告在收口时填入）"，但 §1 当前 6 行全 ✅、没有 ❌ 行，"收口时填入"也是旧草稿措辞。建议改为如实的"本轮残余与 18 项 not_covered 见 §5；HANDOVER 六条判据见 §1"。
+
 
 ## 5. 结论
 
@@ -171,7 +185,7 @@ $ python tools/docs_gate/gen_final_block.py --dry-run
 1. **M1**：判据 1 的 ✅ 与"46/46 有独立 REVIEW"在交付 commit 时不成立（WP-I8 无 REVIEW，WP-X1 仅草稿且 F1/F2 未修，README 同声称）；
 2. **M2**：判据 6 引用尚未产出的 W7 摘要；
 3. **M3**：§3 矩阵 5 行审查结论 stale，与 §1/§8 自相矛盾；
-4. **M4**：§4.3"逐条"清单与 v3/final JSON 不符（算术 7 对、清单错）；
+4. **M4**：§4.3 与 JSON/v3 产物不符——(a)"逐条"清单错（算术 7 对、条目集合错）、(b) 2 条残余的 register 列写成 S02（应为 S05/S06）；
 5. **M5/M6**：K10 残余缺陷与 I7 产品通道缺口未进 §5/能力声明，违反本包自定的收口规则。
 
 以上 6 项均为**文档/证据层**、无需改产品代码；M1/M2 依赖 I8 审查与 W7 最终门禁落盘。
