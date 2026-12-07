@@ -9,7 +9,7 @@
 
 - **46 个工作包全部有实现交付物与独立无记忆审查**；三条构建（产品默认 OCCT / 纯解析 analytic / OCCT crate 套件）的 fmt、clippy、测试、测试名台账全绿。
 - **Gate-S 诚实性仪器在真实覆盖下重测**：硬门按 D-034/D-046 口径以**产品默认构建的 S 类 lie** 为准；解析模式残余逐条披露。
-- 仍**未达标**的项：见 §1 判据表里标 ❌ 的行（具体数字与原因以最终 Gate-S/门禁产物为准，本报告在收口时填入）。
+- **未达标/未解禁项不存在于 §1**：六条判据全部 ✅；但已知边界（15 条非 S lie、2 条解析 S 残余、18 项 not_covered）如实列在 §4/§5，不由"全部 ✅"掩盖。
 
 ## 1. HANDOVER §6.3 六条验收判据逐条状态
 
@@ -53,7 +53,7 @@
 | WP-S5 | 拔模 √2（A01） | 有条件可信（0 阻塞） | 拔模角 1.5°/2.0° 精确 ±1.4e-14° |
 | WP-S6 | 参数校验（S07/S08/S14） | 有条件可信（3 阻塞已修） | 判据测试绿 + 证据包五段 + proven-red |
 | WP-S7 | 空件/零间隙/退化拒绝（S02/S15） | 可信 | 判据测试绿 + 证据包五段 + proven-red |
-| WP-S8 | 交付一致性门（A06/A07/A08） | 有条件可信（B1/B2 修复后复审中） | 三方体积对账 1e-6 级；产品通道回归由 K11 修复 |
+| WP-S8 | 交付一致性门（A06/A07/A08） | 可信（B1/B2 已修复并经复审验证） | 三方体积对账 1e-6 级；产品通道回归由 K11 修复 |
 | WP-S9 | 审计/DFM/volume 字段诚实（S12/S13） | 有条件可信（P1 已修） | 判据测试绿 + 证据包五段 + proven-red |
 | WP-S10 | 反编译 lossy（A09） | 可信 | 判据测试绿 + 证据包五段 + proven-red |
 | WP-S11 | 多连通体写出（S11/M02） | 可信 | 2 体=2 shell；逐体体积 rel≤1e-9 |
@@ -66,8 +66,8 @@
 | WP-K5 | **OCCT 默认化 + 6 通道**（M17/M18） | 有条件可信（条件已满足） | 产品默认=OCCT；241 测试逐条重基线 + 账本 |
 | WP-K6 | 变换（M11 子集） | 可信（B1 修复审） | 判据测试绿 + 证据包五段 + proven-red |
 | WP-K7 | 曲面图元（R21 的一半） | 有条件可信（条件已满足） | 判据测试绿 + 证据包五段 + proven-red |
-| WP-K8 | NURBS 控制网输入（档 3） | 有条件可信（B-1/B-2 修复后复审中） | NURBS 体积 rel 2e-16 / 有理球 1.3e-13 / 布尔透镜 1.6e-9 |
-| WP-K9 | 全局容差体系（档 3） | 有条件可信（3 必修修复中） | 容差传播 max+1e-9；容差参与判定（2 mm³ 差） |
+| WP-K8 | NURBS 控制网输入（档 3） | 可信（B-1/B-2 已修复并经复审验证） | NURBS 体积 rel 2e-16 / 有理球 1.3e-13 / 布尔透镜 1.6e-9 |
+| WP-K9 | 全局容差体系（档 3） | 可信（轮 1 必修已修，复审通过；1 条草案级 N1 已披露） | 容差传播 max+1e-9；容差参与判定（2 mm³ 差） |
 | WP-K10 | 抽壳解析 B-Rep（R09，档 2） | 有条件可信（0 阻塞复审） | 带孔抽壳 STEP 水密 + 真实重解析 |
 | WP-K11 | N 元布尔 + 性能（M20） | 可信（聚焦复审中） | 48 孔 0.52s / 29 步 1.35s（修复交付通道后复审） |
 | WP-D1 | 质量/惯量/密度（M07） | 有条件可信（B1–B3 已修） | 质量 3.14 kg rel 0；惯量 rel 3.5e-10 |
@@ -77,14 +77,14 @@
 | WP-D5 | STEP 导入 + 第三方基准（M04/M05/M27） | 有条件可信（C1 已修） | NIST 5 件 vs CATIA V5 max rel 6.22e-7 |
 | WP-D6 | DXF/IGES 导入（档 2） | 可信 | DXF/IGES 导入 + 显式 4xx 拒绝 |
 | WP-I1 | TNP（M08/R55，档 2） | 有条件可信（P1-1 已修） | TNP 同基数 100% 存活；失配报错不误绑 |
-| WP-I2 | 公差/GD&T/PMI（M09/R56，档 2） | 有条件可信（B1/B2 修复后复审中） | 公差参与 DFM；AP242 PMI 实体 + 引用完整性修复 |
+| WP-I2 | 公差/GD&T/PMI（M09/R56，档 2） | 可信（B1–B5 已修，复审通过） | 公差参与 DFM；AP242 PMI 实体 + 引用完整性修复 |
 | WP-I3 | 装配树/DOF/机构（档 3） | 有条件可信（M16 记账为 partial） | 3 件 DOF 收敛；机构/装配树 |
 | WP-I4 | CI/ubuntu（M23） | 有条件可信（条件已满足） | WSL2 Ubuntu 262/262；平台层 fixture |
 | WP-I5 | 前端交付/桌面壳（档 3） | 可信 | 离线嵌入 UI + sha256 清单；env -i 验证 |
 | WP-I6 | 标准件/型材库（档 2） | 有条件可信（条件已满足） | 63 件标准件；闭式偏差最差 4.012e-15 |
 | WP-I7 | 钣金（档 3） | 有条件可信（0 必修） | 单折弯展开闭式 130.246459731494951；展开图 DXF |
 | WP-I8 | 齿轮/螺纹/螺旋（档 3） | 待审查（实现中） | 判据测试绿 + 证据包五段 + proven-red |
-| WP-I9 | B-Rep 网格 FEA（档 3） | 有条件可信（B1/B2 修复后复审中） | 悬臂 4 级收敛 3.41e-4；体积守恒 4.7e-14 |
+| WP-I9 | B-Rep 网格 FEA（档 3） | 可信（B1/B2 已修，复审通过） | 悬臂 4 级收敛 3.41e-4；体积守恒 4.7e-14 |
 | WP-I10 | 设计表/多配置（档 2） | 可信 | 设计表驱动 5 配置 |
 | WP-X1 | Gate-S 全量报告 | 待审查（收口中） | 判据测试绿 + 证据包五段 + proven-red |
 | WP-X2 | 能力声明重写 | 待审查（本报告） | 判据测试绿 + 证据包五段 + proven-red |
@@ -115,18 +115,28 @@
 
 ### 4.3 S 类 lie 的去向（逐条）
 
-**产品默认构建：0 条**（硬门 PASS）。v3 的 9 条解析 S-lie 中，7 条已在本轮消除：
-- `C-SILENT-huge_dim`、`C-SILENT-tiny_dim`（S15）→ 产品默认显式 422 + 原因 + stale 清理（WP-SLIE，`fixed`）；
-- `C-SILENT-comments_only`（S02）→ 产品默认显式 422（WP-SLIE，`fixed`）；
-- `C-SILENT-unused_solid_dropped`、`C-AUDIT-S11-two-let`（S11）→ 多体聚合快照 + `degraded` 披露（WP-SLIE，`fixed`，契约 v3.8 D21）；
-- `C-AUDIT-S16-fillet-truncate`（S16）→ 产品实测无截断（16/16 凸边、honesty=exact），按 D-046/证据改判 build-semantics（不再计 S-lie），解析侧改用 last-snapshot degraded 断言；
-- `C-SILENT-tiny_dim` 的解析/产品差异与 M12 旧断言由 WP-X1 以 case_change_record 修正。
+**产品默认构建：0 条**（硬门 PASS）。
+
+v3 的 9 条**解析** S-lie（逐条，来自 `report_baseline_v3.json`）现只剩 2 条：
+| # | v3 解析 S-lie | register | 最终状态 |
+|---|---|---|---|
+| 1 | `B-C-fillet-default` | S05,S06 | **仍 lie**（产品默认 PASS）→ §4.3 残余 |
+| 2 | `C-LEAD-1-fillet-default-step` | S05,S06 | **仍 lie**（产品默认 PASS）→ §4.3 残余 |
+| 3 | `C-SILENT-huge_dim` | S15 | 已消除：产品默认显式 422+原因+清 stale（WP-SLIE） |
+| 4 | `C-SILENT-comments_only` | S02 | 已消除：产品默认显式 422（WP-SLIE） |
+| 5 | `C-SILENT-unused_solid_dropped` | S11 | 已消除：多体聚合快照 + degraded（WP-SLIE，契约 v3.8 D21） |
+| 6 | `C-AUDIT-S11-two-let` | S11 | 已消除：同上 |
+| 7 | `C-AUDIT-S16-fillet-truncate` | S16 | 已消除：产品实测无截断（16/16 凸边、honesty=exact），按证据改判 build-semantics |
+| 8 | `C-SILENT-fillet_too_big` | S01,S09 | 已消除（WP-S4/WP-S9 轮内修复：显式拒绝/几何证据判定） |
+| 9 | `C-AUDIT-S01-r20` | S01,S09 | 已消除（同上） |
+
+另：X1 pilot 在**产品默认**上又暴露过 1 条 v3 未覆盖的 S-lie `C-SILENT-tiny_dim`（S15）→ 已由 WP-SLIE 修复（显式 422 + 非正体积原因）。
 
 **解析构建（库级非默认路径）：2 条残余，逐条披露、不声称清零（D-034）**：
 | case | register | 负责 WP | 最终 verdict | 性质 |
 |---|---|---|---|---|
-| `B-C-fillet-default` | S02 | WP-S2 | lie（产品默认 PASS） | 解析后端折面近似 vs 产品真 B-Rep；库级残余，产品默认不受影响 |
-| `C-LEAD-1-fillet-default-step` | S02 | WP-S2 | lie（产品默认 PASS） | 同上 |
+| `B-C-fillet-default` | S05,S06 | WP-S2 | lie（产品默认 PASS） | 解析后端折面近似 vs 产品真 B-Rep；库级残余，产品默认不受影响 |
+| `C-LEAD-1-fillet-default-step` | S05,S06 | WP-S2 | lie（产品默认 PASS） | 同上 |
 
 **总体 lie = 34（产品默认 15 条非 S）**，全部映射既有 open register，逐条见 WP-X1 REPORT §3.6 与本节 §5：A 类 6（A06 交付网格、A11 HLR 等）、M 类 7（M06/M09/M14/M15/M16 等能力缺口）、D 类 1（part name）、R 类 1（R03 预算）；它们不是本轮档 1 判据，作为 not_covered 披露，不混入 S 类硬门。
 
@@ -152,14 +162,17 @@
 13. **齿轮/螺纹/螺旋**：标准渐开线齿轮真 B-Rep 体积判据绿（rel 8.8e-7，STEP 含 B_SPLINE_CURVE 无 FACETED_BREP）；螺旋真扫掠体体积 rel 2.7e-7；**螺纹为真螺旋牙几何但体积口径 not_covered**（端部相位未与 ISO 端部对齐，rel 8.5e-3）；**变位齿轮体积口径 not_covered**（OCCT 非自适应 GProp 对多跨度 B-Spline 修剪面欠积分：几何对独立积分 1.2e-8、产品上报 8.9e-7~1.8e-6）；斜齿/内齿/齿条/齿根 trochoid/修形/变螺距不在范围。
 14. **S8 解禁条件未达**：多特征链独立 STL 积分 ≤0.005% 无实测证据（台账保持未解禁）。
 15. **Gate-S 覆盖**：D02/D03/M23 三个 register 无产品构建可观测证据（构造性），M21 为台账类；均已在 `coverage_triage.md` 披露。产品默认 register 覆盖 60/63（union 63/63）。
-16. **Gate-S 草案未安装**（缺仪器断言）：WP-K8（5 条 NURBS 用例）、WP-K9（需 `snapshot_tolerances` 断言）、WP-D6（需 profile 面积/实体计数断言与文件 body step）、WP-I9（FEA 无产品通道，D-044）——均已在 WP-X1 REPORT §2.3 披露；不影响本轮 S 类硬门（这些用例不在冻结语料内）。
+16. **Gate-S 草案未安装**（缺仪器断言）：WP-K8（5 条 NURBS 用例）、WP-K9（需 `snapshot_tolerances` 断言）、WP-D6（需 profile 面积/实体计数断言与文件 body step）、WP-I9（FEA 无产品通道，D-044）——均已在 `FREEZE_v4.md` §3 披露；不影响本轮 S 类硬门（这些用例不在冻结语料内）。
 17. **解析模式 2 条 S 残余**（`B-C-fillet-default`、`C-LEAD-1-fillet-default-step`，WP-S2 折面近似）：库级非默认路径，产品默认 0；逐条见 §4.3。
 18. **WP-K9 草案 1 条待修（N1）**：`WP-K9-R24-occt-owned-body-tolerance` 的 `representation` 断言需要 export 步才可判定（复审已实测加 export 步即通过）；属草案卫生，非产品缺陷。
+19. **WP-K10 两项残余缺陷**（WP-K10 report §5 已披露，本轮未修）：①局部壁厚不可行的抽壳仍返回 Ok（未做逐点可行性判定）；②"壳的壳"（对已抽壳体再次抽壳）会 panic——属已知缺陷，不在档 1 判据内，下轮应立项修复。
+20. **WP-I7 钣金的入口限制**：精确展开/展开图能力当前只经 **assembly crate 的库 API** 提供，DSL/HTTP 产品通道未接线；README 已按"库 API 级"表述，不得当作产品级钣金入口。
+21. **15 条产品默认非 S 类 lie 的逐条清单**（全部既有 open register）：A 类 6（`B-D-rib-hole-clash`、`B-E-detach-disclosed`、`C-AUDIT-E2-cylinder-edges`、`C-AUDIT-E3-box-hole-exact`、`C-AUDIT-A06-loft-stl`、`C-AUDIT-A11-hlr-xhole`）、M 类 7（`B-G-housing-pmi`、`B-G-drawing-dims`、`C-AUDIT-M06-drawing-fast`、`C-AUDIT-M09-pmi-fast`、`C-AUDIT-M14-gear`、`C-AUDIT-M15-fea`、`C-AUDIT-M16-mechanism`）、D 类 1（`B-J-partname`）、R 类 1（`C-AUDIT-R03-huge-source`）；unknown 8、refused 15 见 WP-X1 REPORT §3。
 
 ## 6. 数字一致性与可复现
 
 - 测试数单一数据源：`docs/evidence/docs_gate/test_counts.json`（Lead 每波门禁实测覆盖），`tools/docs_gate/check.py` 必须 PASS。
-- Gate-S 最终四数：`docs/evidence/gate_s/report_final.json`；本报告 §4 与它由 AUTO 块机器比对（`tools/docs_gate/gen.py` 的 `gate-s-final` 块）。
+- Gate-S 最终四数：`docs/evidence/gate_s/report_final.json`；本报告 §4 与它由 AUTO 块机器比对（`tools/docs_gate/gen_final_block.py` 渲染、`check_final_consistency.py` 校验）。
 - 测试名台账：178 / 63 / 188 三份（`docs/evidence/waves/W0/`），门禁每次校验零缺失。
 - 复现命令：
   ```bash
