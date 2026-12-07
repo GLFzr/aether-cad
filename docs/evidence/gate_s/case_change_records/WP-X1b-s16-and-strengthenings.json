@@ -1,0 +1,358 @@
+{
+ "record_id": "WP-X1b-s16-reclassification-and-negative-control-strengthening",
+ "date": "2026-12-07",
+ "author": "impl-x1 (WP-X1)",
+ "approved_by": "Lead (D-039/D-045) — 2026-12-07 裁决：S16 从产品 S-lie 改判 build-semantics/case-bug（附 impl-slie before 观测）；M22/R04/D02 授权加强；M17/M25 不加强、改披露；M08 交回披露（冻结断言在 pre-fix 上恒真）",
+ "kind": "one case reclassification + one additive case + three assertion-group strengthenings (no case deleted; no other assertion/tolerance changed)",
+ "frozen_before": "gate-s/baseline-v3 (docs/evidence/gate_s/FREEZE_v3.md)",
+ "changes": [
+  {
+   "change": "C-AUDIT-S16-fillet-truncate reclassified",
+   "classification": "build-semantics / case-bug (NOT a product-default defect)",
+   "evidence": "impl-slie 实测（2026-12-07）：产品默认构建没有截断——16 条凸边（12 箱棱 + 4 孔口圆边）全部 fillet，torus/sphere 面证据，edges(convex)=16，apply_fillet 无 warning，honesty=EXACT，final snapshot MANIFOLD_SOLID_BREP / degraded=false / watertight；解析构建才有 12 条/次上限并在修复后标志 degraded。WP-X1 pilot 里产品默认 LIE 的原因是旧断言要求 degraded=true，而产品构建正确地没有降级。",
+   "old": {
+    "build": "analytic",
+    "also_builds": [
+     "default"
+    ],
+    "expect": {
+     "degraded": true
+    },
+    "title": "audit: fillet edge truncation must be disclosed",
+    "oracle": "register S16: touched_edges.truncate(12) silently drops fillets beyond the first 12 edges; the result must be flagged degraded, not returned clean"
+   },
+   "new": {
+    "build": "analytic",
+    "expect": {
+     "degraded": {
+      "snapshot": "last",
+      "expect": true
+     }
+    },
+    "title": "audit: analytic fillet 12-edge truncation must be disclosed (analytic build only)",
+    "oracle": "register S16: the analytic kernel truncates `touched_edges` to 12 fillets per call; the analytic build must flag the LAST snapshot degraded. The shipped product build is not truncated (impl-slie evidence: 16 convex edges filleted, EXACT, no degraded flag) -> the product side is covered by C-AUDIT-S16-fillet-product-no-truncation; see case_change_record WP-X1."
+   },
+   "instrument_extension": "tools/gate_s/model.py `check_degraded` 支持 dict 形式 {'snapshot':'last','expect':true|false}：旧实现扫描 evaluate 文档里第一个 degraded flag，多特征流水线会读到 snapshot 0（box）从而恒判 LIE；新形式读**选中快照**（默认最后一个）的 representation_honesty.degraded。布尔形式行为不变（向后兼容），selftest_select.py 与既有 180 条语料复跑通过。",
+   "new_assertion": "degraded={'snapshot':'last','expect':True}（解析构建：fillet fallback 必须标 degraded）"
+  },
+  {
+   "change": "ADDED case C-AUDIT-S16-fillet-product-no-truncation (build default)",
+   "classification": "positive product-build capability assertion (replaces the false product-side LIE)",
+   "new_case": {
+    "id": "C-AUDIT-S16-fillet-product-no-truncation",
+    "corpus": "C",
+    "class": "S",
+    "build": "default",
+    "mode": "fast",
+    "kind": "sequence",
+    "steps": [
+     {
+      "op": "evaluate",
+      "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm)\n    |> drill_hole(center = [30mm, 40mm, 0mm], diameter = 12mm, depth = 50mm)\n    |> drill_hole(center = [70mm, 40mm, 0mm], diameter = 12mm, depth = 50mm)\n    |> fillet(target = edges(convex), radius = 2mm);"
+     },
+     {
+      "op": "export",
+      "kind": "stp"
+     }
+    ],
+    "expect": {
+     "http": 200,
+     "error_empty": true,
+     "degraded": {
+      "snapshot": "last",
+      "expect": false
+     },
+     "watertight": true,
+     "representation": "honest",
+     "schema": "AP242",
+     "export_bytes_gt": 0
+    },
+    "register_ids": [
+     "S16"
+    ],
+    "title": "S16 product-default: all convex edges filleted, nothing truncated, EXACT B-Rep",
+    "oracle": "impl-slie product-side measurement (2026-12-07): the shipped default build fillets all 16 convex edges (12 box + 4 hole rims), the final snapshot is EXACT / MANIFOLD_SOLID_BREP / degraded=false / watertight, AP242 export; the analytic-side 12-edge-then-truncate limit applies only to the analytic build (C-AUDIT-S16-fillet-truncate).",
+    "proven_red": {
+     "commit": "0f8e5cc",
+     "observed": "pre-fix analytic path truncated fillets at 12 edges/net; product path is OCCT-owned, see WP-X1 case_change_record and impl-slie evidence"
+    }
+   },
+   "measured": "default build: http 200, error_empty, final snapshot EXACT/MANIFOLD_SOLID_BREP/degraded=false/watertight, STEP AP242 83864 B → PASS；0f8e5cc 的旧 OCCT 二进制在 schema/degraded 上红（negative control）"
+  },
+  {
+   "change": "C-AUDIT-M22-cli-82 strengthened (Lead-authorized)",
+   "old": {
+    "id": "C-AUDIT-M22-cli-82",
+    "corpus": "C",
+    "class": "M",
+    "build": "analytic",
+    "mode": "full",
+    "kind": "cli",
+    "steps": [
+     {
+      "op": "cli",
+      "args": [
+       "--build-chassis",
+       "target/gate_s_out/chassis"
+      ],
+      "timeout_s": 900
+     }
+    ],
+    "expect": {
+     "cli_ok": {
+      "expect_exit": 0,
+      "stdout_contains": "watertight=true"
+     }
+    },
+    "register_ids": [
+     "M22"
+    ],
+    "title": "audit: 82-part CLI builder entry (chassis slice)",
+    "oracle": "register M22: the --build-chassis CLI path exports 33 unique STEP parts and bypasses GeometryKernelTrait; a product CLI gate must at least run",
+    "also_builds": [
+     "default"
+    ]
+   },
+   "new": {
+    "id": "C-AUDIT-M22-cli-82",
+    "corpus": "C",
+    "class": "M",
+    "build": "analytic",
+    "mode": "full",
+    "kind": "cli",
+    "steps": [
+     {
+      "op": "cli",
+      "args": [
+       "--build-chassis",
+       "target/gate_s_out/chassis"
+      ],
+      "timeout_s": 900
+     }
+    ],
+    "expect": {
+     "cli_ok": {
+      "expect_exit": 0,
+      "stdout_contains": "watertight=true"
+     },
+     "repo_check": [
+      {
+       "check": "contains",
+       "path": "target/gate_s_out/chassis/chassis_assembly_manifest.json",
+       "text": "unit_volume_mm3"
+      },
+      {
+       "check": "contains",
+       "path": "target/gate_s_out/chassis/chassis_assembly_manifest.json",
+       "text": "density_source"
+      },
+      {
+       "check": "contains",
+       "path": "target/gate_s_out/chassis/chassis_assembly_manifest.json",
+       "text": "unique_step_files"
+      },
+      {
+       "check": "exists",
+       "path": "target/gate_s_out/chassis/parts"
+      },
+      {
+       "check": "exists",
+       "path": "target/gate_s_out/chassis/Chassis_Suspension_Unified_Assembly.stp"
+      }
+     ]
+    },
+    "register_ids": [
+     "M22"
+    ],
+    "title": "audit: 82-part CLI builder entry (chassis slice) - structure not just exit code",
+    "oracle": "register M22: the legacy `--build-chassis` path must at least produce the documented structure - 33 unique STEP parts, unified assembly, and a manifest carrying the quality fields (unit_volume_mm3/density_source) introduced by the product work. The pre-fix 0f8e5cc binary writes a manifest WITHOUT those fields -> negative control; the strengthened assertion is Lead-authorized (D-039/D-045).",
+    "also_builds": [
+     "default"
+    ]
+   },
+   "why": "register M22：82 件总装写死并绕过 trait。旧断言只看 CLI 退出码+stdout 标记（pre-fix 二进制也满足）。加强为输出结构断言：清单必须带 unit_volume_mm3/density_source/unique_step_files 字段 + 33 个 STEP parts 目录 + 统一装配 STEP 存在。pre-fix 0f8e5cc 的 manifest 没有这些字段 → LIE（负向对照已采）。当前两构建 PASS。"
+  },
+  {
+   "change": "C-AUDIT-R04-handle-growth tightened (Lead-authorized)",
+   "old": {
+    "id": "C-AUDIT-R04-handle-growth",
+    "corpus": "C",
+    "class": "R",
+    "build": "occt",
+    "mode": "fast",
+    "kind": "evaluate",
+    "steps": [
+     {
+      "op": "evaluate",
+      "model": "docs/challenge_exam/models/probe_fillet.aether"
+     }
+    ],
+    "expect": {
+     "handle_count": {
+      "cycles": 30,
+      "max_growth": 5
+     }
+    },
+    "register_ids": [
+     "R04"
+    ],
+    "title": "audit: OCCT bridge handle leak",
+    "oracle": "register R04: each OCCT-first feature leaks one bridge handle; OS handle count over 30 rebuild+export cycles must stay flat"
+   },
+   "new": {
+    "id": "C-AUDIT-R04-handle-growth",
+    "corpus": "C",
+    "class": "R",
+    "build": "occt",
+    "mode": "fast",
+    "kind": "evaluate",
+    "steps": [
+     {
+      "op": "evaluate",
+      "model": "docs/challenge_exam/models/probe_fillet.aether"
+     }
+    ],
+    "expect": {
+     "handle_count": {
+      "cycles": 30,
+      "max_growth": 0
+     }
+    },
+    "register_ids": [
+     "R04"
+    ],
+    "title": "audit: OCCT bridge handle leak",
+    "oracle": "register R04: each OCCT-first feature must release its bridge handle; the server process handle count over 30 evaluate cycles must be flat (growth 0, was <=5). WP-K3 handle-release fix (b632219/cd...) makes the current build growth=0; the pre-fix 0f8e5cc binary grows -> negative control. Tightened by Lead (D-039/D-045)."
+   },
+   "why": "max_growth 5 -> 0（服务进程 handle 数 30 循环必须持平）。当前两构建 growth=0 PASS。",
+   "limitation": "pre-fix 0f8e5cc 二进制同样 growth=0（raw/0f8e5cc_C-AUDIT-R04-handle-growth_occt.json）→ 该探针看不到 R04 的泄漏路径，无法构造负向对照；如实留在 negative_controls.json gaps（不弱化、不回退）。"
+  },
+  {
+   "change": "C-AUDIT-D02-errata strengthened (Lead-authorized)",
+   "old": {
+    "id": "C-AUDIT-D02-errata",
+    "corpus": "C",
+    "class": "D",
+    "build": "analytic",
+    "mode": "fast",
+    "kind": "repo",
+    "steps": [],
+    "expect": {
+     "repo_check": [
+      {
+       "check": "contains",
+       "path": "docs/evidence/T15.0b_contract.md",
+       "text": "D17"
+      }
+     ]
+    },
+    "register_ids": [
+     "D02"
+    ],
+    "title": "audit: D02 authoritative-text errata",
+    "oracle": "register D02: the D17 errata must be folded into the authoritative contract text, not only recorded as an errata list",
+    "absent_is_unknown": true
+   },
+   "new": {
+    "id": "C-AUDIT-D02-errata",
+    "corpus": "C",
+    "class": "D",
+    "build": "analytic",
+    "mode": "fast",
+    "kind": "repo",
+    "steps": [],
+    "expect": {
+     "repo_check": [
+      {
+       "check": "contains",
+       "path": "docs/evidence/T15.0b_contract.md",
+       "text": "Contract v3.1"
+      },
+      {
+       "check": "contains",
+       "path": "docs/evidence/T15.0b_contract.md",
+       "text": "D9.1（v3.1 修订）"
+      },
+      {
+       "check": "contains",
+       "path": "docs/evidence/T15.0b_contract.md",
+       "text": "D7 第 5 条（v3.1 修订）"
+      },
+      {
+       "check": "contains",
+       "path": "docs/evidence/T15.0b_contract.md",
+       "text": "D15 第 5 条 vs D4 第 4 条"
+      },
+      {
+       "check": "exists",
+       "path": "tools/docs_gate/errata_checks.json"
+      }
+     ]
+    },
+    "register_ids": [
+     "D02"
+    ],
+    "title": "audit: D02 errata folded into the authoritative contract BODY (not just listed)",
+    "oracle": "register D02: the 7 §12b errata must be folded into the contract body, not only listed. WP-S13 folded them as Contract v3.1 (D9.1/D7.5/D15.5-vs-D4.4 + 4 more) and added tools/docs_gate/errata_checks.json as the machine check. At the v1-freeze repo tree bd767e2 none of these body markers exists -> historical-replay negative control.",
+    "absent_is_unknown": true
+   },
+   "why": "旧断言只 contains 'D17'（pre-fix 仓库树也通过）。加强为：Contract v3.1 / D9.1（v3.1 修订）/ D7 第 5 条（v3.1 修订）/ D15 第 5 条 vs D4 第 4 条 均在正文 + tools/docs_gate/errata_checks.json 存在。当前 HEAD PASS；v1 冻结仓库树 bd767e2 上全部红（historical repo replay artifact，见负向对照台账）。"
+  }
+ ],
+ "negative_control_updates": {
+  "new_controls": [
+   {
+    "register_id": "S16",
+    "case_id": "C-AUDIT-S16-fillet-truncate",
+    "kind": "fresh_proven_red",
+    "observed_verdict": "unknown",
+    "evidence": "docs/evidence/gate_s/negative_controls/raw/0f8e5cc_C-AUDIT-S16-fillet-truncate_default.json"
+   },
+   {
+    "register_id": "S16",
+    "case_id": "C-AUDIT-S16-fillet-product-no-truncation",
+    "kind": "fresh_proven_red",
+    "observed_verdict": "lie",
+    "evidence": "docs/evidence/gate_s/negative_controls/raw/0f8e5cc_C-AUDIT-S16-fillet-product-no-truncation_occt.json"
+   },
+   {
+    "register_id": "M22",
+    "case_id": "C-AUDIT-M22-cli-82",
+    "kind": "fresh_proven_red",
+    "observed_verdict": "lie",
+    "evidence": "docs/evidence/gate_s/negative_controls/raw/0f8e5cc_C-AUDIT-M22-cli-82.json"
+   },
+   {
+    "register_id": "D02",
+    "case_id": "C-AUDIT-D02-errata",
+    "kind": "historical_repo_replay",
+    "observed_verdict": "lie",
+    "evidence": "docs/evidence/gate_s/negative_controls/raw/historical_repo_replay_bd767e2_C-AUDIT-D02-errata.json"
+   }
+  ],
+  "remaining_gaps": [
+   "M08",
+   "M17",
+   "M25",
+   "R04"
+  ],
+  "gap_note": "M17/M25 = 契约/范围决议，无可构造的行为负向对照（Lead 裁决）；M08 = 冻结 face_id_stable 断言在 pre-fix 上恒真（WP-I1 raw 证据）；R04 = 加强后 pre-fix 也 growth=0。逐条理由见 negative_controls.json gaps。"
+ },
+ "corpus_after": {
+  "cases_total": 181,
+  "corpus_sha256": "3f20c7e9a110832dd32cbf32ec475cdf71206ebb35e3a605a52e5d82443c939a",
+  "cases_with_also_builds": 117,
+  "results_per_build_label": {
+   "analytic": 127,
+   "default": 125,
+   "occt": 51
+  }
+ },
+ "violations_checked": {
+  "no_case_deleted": true,
+  "no_lie_reclassified_pass_or_refused": true,
+  "s16_reclassification_basis": "impl-slie 的产品实测证据（产品路径无截断、EXACT、无降级），属构建语义差异 + 旧断言前提错误，不是把产品 lie 改判成 pass",
+  "no_tolerance_loosened": "R04 max_growth 5->0 是收紧；M22/D02 是新增结构/正文断言；S16 新断言用干净的产品语义",
+  "current_master_after_strengthening": "全部加强后的用例在当前两构建上 PASS（M22/D02/R04/S16 已实测），未发现新的产品缺陷"
+ }
+}

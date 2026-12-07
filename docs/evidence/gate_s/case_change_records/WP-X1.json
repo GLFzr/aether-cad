@@ -44,7 +44,7 @@
    "field": [
     "default"
    ],
-   "count": 118,
+   "count": 117,
    "rule": "analytic-labelled product-capability cases (evaluate/export/sequence/mcp/http/cli; expectation not tied to the parser backend's refusal semantics); `kind:\"repo\"` ledger cases excluded",
    "cases": [
     {
@@ -1747,22 +1747,6 @@
      "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
     },
     {
-     "case_id": "C-AUDIT-S16-fillet-truncate",
-     "class": "S",
-     "kind": "evaluate",
-     "mode": "fast",
-     "build": "analytic",
-     "also_builds": [
-      "default"
-     ],
-     "register_ids": [
-      "S16"
-     ],
-     "pilot_analytic": "lie",
-     "pilot_default": "lie",
-     "basis": "build-agnostic; pilot verdict identical on both builds (LIE/LIE); kept on the shipped build so the defect/gap is measured there (D-039)"
-    },
-    {
      "case_id": "C-AUDIT-M01-mate",
      "class": "M",
      "kind": "sequence",
@@ -1971,7 +1955,8 @@
      "pilot_default": "pass",
      "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
     }
-   ]
+   ],
+   "amended_by": "WP-X1b-s16-and-strengthenings.json: C-AUDIT-S16-fillet-truncate reclassified analytic-only (build-semantics/case-bug), so it is not in this batch anymore; a new default-build case covers the product side."
   },
   "not_expanded": {
    "cases": [
@@ -2036,9 +2021,9 @@
   },
   "deletions": 0,
   "other_case_edits": "none (assertions, oracles and tolerances of the other 179 cases are unchanged)",
-  "corpus_sha_after": "3aeb6725a7a8f2285a2f5076582c0acb724ba2a9e99429f907cff9fbd107c2e9",
-  "cases_total_after": 180,
-  "cases_with_also_builds_after": 118,
+  "corpus_sha_after": "3f20c7e9a110832dd32cbf32ec475cdf71206ebb35e3a605a52e5d82443c939a",
+  "cases_total_after": 181,
+  "cases_with_also_builds_after": 117,
   "results_per_build_label_after": {
    "analytic": 127,
    "default": 125,

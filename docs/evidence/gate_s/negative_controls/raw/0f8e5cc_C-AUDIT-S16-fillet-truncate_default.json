@@ -1,0 +1,50 @@
+{
+ "case_id": "C-AUDIT-S16-fillet-truncate",
+ "commit": "0f8e5ccdecff03f51742d91dc9ffdd4d13b8ea69",
+ "commit_input": "0f8e5cc",
+ "build": "default",
+ "head": "e55808bc4ddc3557485efaeae3db3fa02cf4d5e3",
+ "started_at": "2026-12-07T20:17:42+0800",
+ "cargo_log": "target/proven_red/build_0f8e5ccd_default.log",
+ "binary_source": "--binary override (preserved build supplied by caller)",
+ "binary_override": "target/gate_s_bin/0f8e5cc/aether-app-default.exe",
+ "build_secs": 0,
+ "binary": {
+  "path": "target/gate_s_bin/0f8e5cc/aether-app-default.exe",
+  "sha256": "b1e4a3920960bda2d03816636c72195d20f9c10b80001546e4f4cc0ab1965d62",
+  "bytes": 6723072
+ },
+ "verdict": "unknown",
+ "proven_red": true,
+ "output_summary": "[UNKNOWN] C-AUDIT-S16-fillet-truncate @ 0f8e5ccdecff (default): no product entry point exists to judge this capability (fail-closed) | degraded: observed={\"honesty\": {}} expected={\"snapshot\": \"last\", \"expect\": true} || steps: evaluate http=200 bytes=151084 snaps=4",
+ "total_secs": 0.1,
+ "elapsed_secs": 0.9,
+ "assertions": [
+  {
+   "ok": false,
+   "observed": {
+    "honesty": {}
+   },
+   "expected": {
+    "snapshot": "last",
+    "expect": true
+   },
+   "detail": "last snapshot carries no degraded flag",
+   "absent": true,
+   "type": "degraded"
+  }
+ ],
+ "finished_at": "2026-12-07T20:17:43+0800",
+ "steps": [
+  {
+   "op": "evaluate",
+   "http": 200,
+   "bytes": 151084,
+   "secs": 0.079,
+   "model": null,
+   "label": null,
+   "error_text": "",
+   "snapshot_count": 4
+  }
+ ]
+}

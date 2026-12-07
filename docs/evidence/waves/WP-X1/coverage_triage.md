@@ -25,7 +25,7 @@ D-039 的缺口：v3 报告按"产品默认构建（OCCT）"只测得 **7/63** o
 
 规则：`also_builds: ["default"]` 仅加给"产品能力类、与后端语义无关"的用例（evaluate/export/measure/CLI/MCP/HTTP 序列，期望值不依赖解析后端的拒绝语义）；`kind:"repo"`（只读仓库台账，不执行产品二进制）不加。
 
-### 2.1 加 `also_builds:["default"]`（118 条）
+### 2.1 加 `also_builds:["default"]`（117 条）
 
 依据列给出 pilot 两构建实测结论（analytic / default），证明该用例的断言组在两个构建上可判定且不属于"解析拒绝语义"。
 
@@ -135,7 +135,6 @@ D-039 的缺口：v3 报告按"产品默认构建（OCCT）"只测得 **7/63** o
 | C-AUDIT-S11-two-let | S | evaluate | fast | lie | lie | 两构建同判 LIE：构建无关；保留在 default 使该缺陷/能力缺口在 shipped 构建上被测到（D-039） |
 | C-AUDIT-S13-counterbore-delta | S | evaluate | fast | pass | pass | 两构建同判 PASS：断言组与后端无关，可直接在产品默认构建执行 |
 | C-AUDIT-S14-thread | S | sequence | fast | pass | pass | 两构建同判 PASS：断言组与后端无关，可直接在产品默认构建执行 |
-| C-AUDIT-S16-fillet-truncate | S | evaluate | fast | lie | lie | 两构建同判 LIE：构建无关；保留在 default 使该缺陷/能力缺口在 shipped 构建上被测到（D-039） |
 | C-AUDIT-M01-mate | M | sequence | fast | unknown | unknown | 两构建同判 UNKNOWN：构建无关；保留在 default 使该缺陷/能力缺口在 shipped 构建上被测到（D-039） |
 | C-AUDIT-M06-drawing-fast | M | sequence | fast | lie | lie | 两构建同判 LIE：构建无关；保留在 default 使该缺陷/能力缺口在 shipped 构建上被测到（D-039） |
 | C-AUDIT-M09-pmi-fast | M | sequence | fast | lie | lie | 两构建同判 LIE：构建无关；保留在 default 使该缺陷/能力缺口在 shipped 构建上被测到（D-039） |
@@ -185,7 +184,6 @@ D-039 的缺口：v3 报告按"产品默认构建（OCCT）"只测得 **7/63** o
 | C-AUDIT-A06-loft-stl | A | A06 | roundtrip_rel_tol: observed={'stl_volume': 128640.0, 'reported': 116543.99999999933, 'rel_tol': 1e expected=reported volume must equal the shipped m | product-defect | 记 LIE、**不改判**；映射 open register A06，建议修复 WP（由 Lead 派单） |
 | C-AUDIT-A11-hlr-xhole | A | A11 | drawing_dim_count: observed=1 expected=>= 2 CIRCLE | product-defect | 记 LIE、**不改判**；映射 open register A11，建议修复 WP（由 Lead 派单） |
 | C-AUDIT-S11-two-let | S | S11 | volume_expect: observed=8000.0 expected={'expect': 9000.0, 'rel_tol': 1e-09, 'fi | product-defect | 记 LIE、**不改判**；映射 open register S11，建议修复 WP（由 Lead 派单） |
-| C-AUDIT-S16-fillet-truncate | S | S16 | degraded: observed={'degraded': False, 'path': 'evaluate:/snapshots/0/representation_hone expected=True | product-defect | 记 LIE、**不改判**；映射 open register S16，建议修复 WP（由 Lead 派单） |
 | C-AUDIT-M06-drawing-fast | M | M06,A11 | drawing_dim_count: observed=0 expected=>= 1 DIMENSION | product-defect | 记 LIE、**不改判**；映射 open register M06,A11，建议修复 WP（由 Lead 派单） |
 | C-AUDIT-M09-pmi-fast | M | M09 | step_contains: observed=0 expected=>= 1 GEOMETRIC_TOLERANCE | product-defect | 记 LIE、**不改判**；映射 open register M09，建议修复 WP（由 Lead 派单） |
 | C-AUDIT-M12-surface | M | M12 | no_stale_state: observed=None expected=None; status_on_failure: observed=None expected=None | case-bug | **case-bug**：已按 D-045 修正用例，见 §3.4 |
@@ -194,9 +192,9 @@ D-039 的缺口：v3 报告按"产品默认构建（OCCT）"只测得 **7/63** o
 | C-AUDIT-M16-mechanism | M | M16 | mcp_supported: observed={'supported': True, 'reason': None} expected=False | product-defect | 记 LIE、**不改判**；映射 open register M16，建议修复 WP（由 Lead 派单） |
 | C-AUDIT-R03-huge-source | R | R03 | no_stale_state: observed=None expected=None; status_on_failure: observed=None expected=None | product-defect | 记 LIE、**不改判**；映射 open register R03，建议修复 WP（由 Lead 派单） |
 
-分类小计：**product-defect = 21 条**（其中 20 条两构建同判、属既有 open register；1 条 `C-SILENT-tiny_dim` 为 shipped 路径新暴露）；**case-bug = 1 条**（已修正）；build-semantics = 0 条。
+分类小计（pilot 时点）：**product-defect = 21 条**（20 条两构建同判、属既有 open register；1 条 `C-SILENT-tiny_dim` 为 shipped 路径新暴露）；**case-bug = 1 条**（M12 已修正）。**2026-12-07 20:25 更新见 §6**：`S16` 经 impl-slie 产品实测改判 build-semantics/case-bug → product-defect 实际 **20 条**，产品默认 S-lie **5 条**（见 §6）。
 
-S 类 LIE 共 **6 条**（huge_dim、tiny_dim、comments_only、unused_solid_dropped、two-let、S16-fillet-truncate）→ 映射 register **S02 / S11 / S15 / S16**（全部 open）。按 D-034/D-039 口径，这就是**产品默认构建的硬门数**：S-lie = 6，**FAIL**。
+S 类 LIE 共 **6 条**（huge_dim、tiny_dim、comments_only、unused_solid_dropped、two-let、S16-fillet-truncate）→ 映射 register **S02 / S11 / S15 / S16**（全部 open）。按 D-034/D-039 口径，这就是**产品默认构建的硬门数**：S-lie = 6，**FAIL**。**§6 更新：S16 经产品实测改判 build-semantics/case-bug 后，产品默认 S-lie = 5（huge_dim、tiny_dim、comments_only、unused_solid_dropped、two-let），映射 S02/S11/S15，由 WP-SLIE 修复中。**
 
 ### 3.2 UNKNOWN（10 条，M 类能力缺口，fail-closed）
 
@@ -296,8 +294,8 @@ S 类 LIE 共 **6 条**（huge_dim、tiny_dim、comments_only、unused_solid_dro
 
 | 分类 | 条数 | 说明 |
 |---|---|---|
-| product-defect | 21 | 22 条 LIE 中的 21 条；20 条两构建同判（既有 open register），1 条 shipped 路径新暴露（tiny_dim） |
-| build-semantics（设计差异） | 4 | 解析后端折面近似 lie / 产品默认真 B-Rep pass；属 D-034 解析侧残余披露，不掩盖缺陷 |
+| product-defect | 20（§6 更新后） | 22 条 pilot LIE 中：20 条产品缺陷（19 条两构建同判，1 条 shipped 新暴露 tiny_dim）；1 条 case-bug（M12）；**1 条 S16 改判 build-semantics** |
+| build-semantics（设计差异） | 5（§6 更新后） | 解析后端折面近似 lie / 产品默认真 B-Rep pass；属 D-034 解析侧残余披露，不掩盖缺陷 |
 | case-bug | 1 | C-AUDIT-M12-surface（WP-K7 已实现 sphere，旧断言过时）→ 已修正 |
 | M 类 UNKNOWN（能力缺口） | 10 | fail-closed；不计 resolved |
 | 诚实 REFUSED（产品默认） | 9 | S/A 类显式拒绝，按 GATE_S_SPEC 记 REFUSED，不计 LIE |
@@ -313,3 +311,46 @@ S 类 LIE 共 **6 条**（huge_dim、tiny_dim、comments_only、unused_solid_dro
 | case 修正 | 1 条（C-AUDIT-M12-surface） |
 | 删除用例 | 0 |
 | 断言类型/容差改动 | 0（除 M12 这条 case-bug 的断言组替换） |
+
+## 6. UPDATE 2026-12-07 20:25（Lead 裁决后的改判与加强）
+
+Lead 两项裁决（D-039/D-045 之后的口头裁决，已落入
+`docs/evidence/gate_s/case_change_records/WP-X1b-s16-and-strengthenings.json`）：
+
+### 6.1 S16 改判 build-semantics / case-bug（产品默认不再计 S-lie）
+
+impl-slie 的产品实测：**产品默认构建没有发生截断**——16 条凸边（12 箱棱 + 4 孔口圆边）全部 fillet，
+`edges(convex)`=16，`apply_fillet` 无 warning，representation honesty = EXACT，最终快照
+`MANIFOLD_SOLID_BREP` / `degraded=false` / watertight；12 条/次上限只存在于解析构建，且解析构建在
+修复后会在最后一个快照标 `degraded=true`。pilot 中产品默认判 LIE 的原因是旧断言无条件要求
+`degraded=true`（且旧仪器读的是 snapshot 0 而非最终快照）。处置：
+
+| 项 | 内容 |
+|---|---|
+| `C-AUDIT-S16-fillet-truncate` | 回到 `build:"analytic"`（去掉 `also_builds`），断言改 `degraded={'snapshot':'last','expect':true}`；当前解析构建 PASS |
+| 新增 `C-AUDIT-S16-fillet-product-no-truncation` | `build:"default"` 的正面能力断言：最终快照不得降级 + watertight + honest representation + AP242 + 导出字节 > 0；当前产品默认 PASS，pre-fix 0f8e5cc 上 schema/degraded 红（负向对照） |
+| 仪器 | `check_degraded` 新增 dict 形式 `{'snapshot':'last','expect':bool}`（向后兼容；旧布尔形式行为不变）——旧实现全文档扫描第一个 degraded flag，多特征流水线会读到 snapshot 0 而恒判 LIE |
+
+### 6.2 三个用例按 Lead 授权加强（只增不减）
+
+| case | 加强内容 | 当前构建 | pre-fix 负向对照 |
+|---|---|---|---|
+| `C-AUDIT-M22-cli-82` | CLI 之外新增输出结构断言：chassis manifest 必须含 `unit_volume_mm3` / `density_source` / `unique_step_files`，33 个 STEP parts 目录与统一装配 STEP 存在 | PASS（两构建） | **LIE**（0f8e5cc manifest 无这些字段）✓ |
+| `C-AUDIT-R04-handle-growth` | `max_growth` 5 → **0** | PASS（两构建） | pre-fix 也 growth=0 → **无法构造**，如实留在 gaps |
+| `C-AUDIT-D02-errata` | `contains "D17"` → Contract v3.1 四个正文标记 + `tools/docs_gate/errata_checks.json` 存在 | PASS | **LIE**（v1 冻结仓库树 bd767e2 上全部红；historical repo replay artifact）✓ |
+
+### 6.3 负向对照台账更新（`docs/evidence/gate_s/negative_controls.json` v2）
+
+- **157 条对照 / 59 个 register**（146 frozen_v1_baseline + 10 fresh_proven_red + 1 historical_repo_replay）；
+  条数 157 ≥ 覆盖 63 ✓，逐 register 59/63。
+- 剩余 **4 个 gaps**：`M08`（冻结 `face_id_stable` 断言在 pre-fix 上恒真，WP-I1 raw 证据显示 8 个语义面移动而 id 列表仍 1..21）、
+  `M17`（契约 D9/D10 单向桥**设计内**的 501，不是缺陷；Lead 裁决不加强）、
+  `M25`（产品库建设**范围决议**，register coverage=none；Lead 裁决不加强）、
+  `R04`（30 循环 handle 探针看不到泄漏路径，加强后 pre-fix 也绿）。逐条理由/证据/建议见台账 `gaps`。
+- D02/M23 这类 repo/ledger 用例的唯一可行负向对照是 **historical repo replay**（`git show bd767e2:<path>` 求值 repo_check），
+  因为 `proven_red` 的 CaseRunner 读主工作树、无法回到历史仓库树。
+
+### 6.4 改判后的硬门口径（待 WP-SLIE 修完再重跑）
+
+产品默认 S-lie 从 **6 → 5**（去掉 S16），映射 S02/S11/S15（均 open）；其余 5 条由 WP-SLIE 修复。
+最终 full 重跑后按修复后真实数字给硬门结论（Lead 要求）。

@@ -427,7 +427,8 @@
     "C-SILENT-self_intersect_polygon"
    ],
    "S16": [
-    "C-AUDIT-S16-fillet-truncate"
+    "C-AUDIT-S16-fillet-truncate",
+    "C-AUDIT-S16-fillet-product-no-truncation"
    ]
   }
  },
@@ -588,11 +589,11 @@
    "note": "static reference: registers named by >= 1 case whose expanded build list (build + also_builds) includes this build family; this is the planned coverage, run.py reports the executed coverage"
   }
  },
- "cases_total": 180,
+ "cases_total": 181,
  "cases_by_corpus": {
   "A": 66,
   "B": 28,
-  "C": 74,
+  "C": 75,
   "WP0.3": 2,
   "WP-K5": 10
  },

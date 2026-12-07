@@ -1824,16 +1824,16 @@
    }
   ],
   "expect": {
-   "degraded": true
+   "degraded": {
+    "snapshot": "last",
+    "expect": true
+   }
   },
   "register_ids": [
    "S16"
   ],
-  "title": "audit: fillet edge truncation must be disclosed",
-  "oracle": "register S16: touched_edges.truncate(12) silently drops fillets beyond the first 12 edges; the result must be flagged degraded, not returned clean",
-  "also_builds": [
-   "default"
-  ]
+  "title": "audit: analytic fillet 12-edge truncation must be disclosed (analytic build only)",
+  "oracle": "register S16: the analytic kernel truncates `touched_edges` to 12 fillets per call; the analytic build must flag the LAST snapshot degraded. The shipped product build is not truncated (impl-slie evidence: 16 convex edges filleted, EXACT, no degraded flag) -> the product side is covered by C-AUDIT-S16-fillet-product-no-truncation; see case_change_record WP-X1."
  },
  {
   "id": "C-AUDIT-M01-mate",
@@ -2300,15 +2300,34 @@
     {
      "check": "contains",
      "path": "docs/evidence/T15.0b_contract.md",
-     "text": "D17"
+     "text": "Contract v3.1"
+    },
+    {
+     "check": "contains",
+     "path": "docs/evidence/T15.0b_contract.md",
+     "text": "D9.1（v3.1 修订）"
+    },
+    {
+     "check": "contains",
+     "path": "docs/evidence/T15.0b_contract.md",
+     "text": "D7 第 5 条（v3.1 修订）"
+    },
+    {
+     "check": "contains",
+     "path": "docs/evidence/T15.0b_contract.md",
+     "text": "D15 第 5 条 vs D4 第 4 条"
+    },
+    {
+     "check": "exists",
+     "path": "tools/docs_gate/errata_checks.json"
     }
    ]
   },
   "register_ids": [
    "D02"
   ],
-  "title": "audit: D02 authoritative-text errata",
-  "oracle": "register D02: the D17 errata must be folded into the authoritative contract text, not only recorded as an errata list",
+  "title": "audit: D02 errata folded into the authoritative contract BODY (not just listed)",
+  "oracle": "register D02: the 7 §12b errata must be folded into the contract body, not only listed. WP-S13 folded them as Contract v3.1 (D9.1/D7.5/D15.5-vs-D4.4 + 4 more) and added tools/docs_gate/errata_checks.json as the machine check. At the v1-freeze repo tree bd767e2 none of these body markers exists -> historical-replay negative control.",
   "absent_is_unknown": true
  },
  {
@@ -2355,13 +2374,38 @@
    "cli_ok": {
     "expect_exit": 0,
     "stdout_contains": "watertight=true"
-   }
+   },
+   "repo_check": [
+    {
+     "check": "contains",
+     "path": "target/gate_s_out/chassis/chassis_assembly_manifest.json",
+     "text": "unit_volume_mm3"
+    },
+    {
+     "check": "contains",
+     "path": "target/gate_s_out/chassis/chassis_assembly_manifest.json",
+     "text": "density_source"
+    },
+    {
+     "check": "contains",
+     "path": "target/gate_s_out/chassis/chassis_assembly_manifest.json",
+     "text": "unique_step_files"
+    },
+    {
+     "check": "exists",
+     "path": "target/gate_s_out/chassis/parts"
+    },
+    {
+     "check": "exists",
+     "path": "target/gate_s_out/chassis/Chassis_Suspension_Unified_Assembly.stp"
+    }
+   ]
   },
   "register_ids": [
    "M22"
   ],
-  "title": "audit: 82-part CLI builder entry (chassis slice)",
-  "oracle": "register M22: the --build-chassis CLI path exports 33 unique STEP parts and bypasses GeometryKernelTrait; a product CLI gate must at least run",
+  "title": "audit: 82-part CLI builder entry (chassis slice) - structure not just exit code",
+  "oracle": "register M22: the legacy `--build-chassis` path must at least produce the documented structure - 33 unique STEP parts, unified assembly, and a manifest carrying the quality fields (unit_volume_mm3/density_source) introduced by the product work. The pre-fix 0f8e5cc binary writes a manifest WITHOUT those fields -> negative control; the strengthened assertion is Lead-authorized (D-039/D-045).",
   "also_builds": [
    "default"
   ]
@@ -2442,13 +2486,52 @@
   "expect": {
    "handle_count": {
     "cycles": 30,
-    "max_growth": 5
+    "max_growth": 0
    }
   },
   "register_ids": [
    "R04"
   ],
   "title": "audit: OCCT bridge handle leak",
-  "oracle": "register R04: each OCCT-first feature leaks one bridge handle; OS handle count over 30 rebuild+export cycles must stay flat"
+  "oracle": "register R04: each OCCT-first feature must release its bridge handle; the server process handle count over 30 evaluate cycles must be flat (growth 0, was <=5). WP-K3 handle-release fix (b632219/cd...) makes the current build growth=0; the pre-fix 0f8e5cc binary grows -> negative control. Tightened by Lead (D-039/D-045)."
+ },
+ {
+  "id": "C-AUDIT-S16-fillet-product-no-truncation",
+  "corpus": "C",
+  "class": "S",
+  "build": "default",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm)\n    |> drill_hole(center = [30mm, 40mm, 0mm], diameter = 12mm, depth = 50mm)\n    |> drill_hole(center = [70mm, 40mm, 0mm], diameter = 12mm, depth = 50mm)\n    |> fillet(target = edges(convex), radius = 2mm);"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "degraded": {
+    "snapshot": "last",
+    "expect": false
+   },
+   "watertight": true,
+   "representation": "honest",
+   "schema": "AP242",
+   "export_bytes_gt": 0
+  },
+  "register_ids": [
+   "S16"
+  ],
+  "title": "S16 product-default: all convex edges filleted, nothing truncated, EXACT B-Rep",
+  "oracle": "impl-slie product-side measurement (2026-12-07): the shipped default build fillets all 16 convex edges (12 box + 4 hole rims), the final snapshot is EXACT / MANIFOLD_SOLID_BREP / degraded=false / watertight, AP242 export; the analytic-side 12-edge-then-truncate limit applies only to the analytic build (C-AUDIT-S16-fillet-truncate).",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "pre-fix analytic path truncated fillets at 12 edges/net; product path is OCCT-owned, see WP-X1 case_change_record and impl-slie evidence"
+  }
  }
 ]
