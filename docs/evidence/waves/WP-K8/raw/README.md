@@ -5,7 +5,7 @@ tracked by git with `git add -f` because `.gitignore` has `*.log` and its negati
 `!docs/evidence/*.log` only covers one directory level (review B-1). They are deliberately forced in
 rather than widening `.gitignore` (outside this WP's write scope).
 
-Environment for every cargo run: `cargo 1.99.0` / `rustc 1.99.0`, `-j 1`, `RUST_TEST_THREADS=1`,
+Environment for every cargo run (logs re-collected after `git merge master` → `1550024`, branch merge commit `14748cd`): `cargo 1.99.0` / `rustc 1.99.0`, `-j 1`, `RUST_TEST_THREADS=1`,
 `CARGO_TARGET_DIR=G:/newcad/target/wt/WP-K8` (analytic build: `G:/newcad/target/WP-K8-analytic`),
 `OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD`.
 
@@ -15,8 +15,8 @@ Environment for every cargo run: `cargo 1.99.0` / `rustc 1.99.0`, `-j 1`, `RUST_
 |---|---|
 | `witness_kernel_nurbs.log` | `cargo test -p aether-kernel --features occt --test wp_k8_nurbs -- --nocapture --test-threads=1` → 3 passed; carries the planar/sphere volume+area, the boolean lens volume and the refusal messages |
 | `witness_lang_dsl.log` | `cargo test -p aether-lang --features occt --test wp_k8_nurbs_dsl -- --nocapture --test-threads=1` → 4 passed (incl. the Gate-S draft boolean composition) |
-| `final_suite_merged.log` | required command `cargo test -j 1 --no-fail-fast -p aether-kernel -p aether-kernel-occt --features occt -p aether-lang` → 65 test-target / 386 passed / 0 failed (D6 fixture fix `ae127a2` included; nothing skipped) |
-| `analytic_build_kernel_lang.log` | `cargo test -j 1 --no-fail-fast -p aether-kernel -p aether-lang` (no occt feature) → 47 test-target / 247 passed / 0 failed |
+| `final_suite_merged.log` | required command `cargo test -j 1 --no-fail-fast -p aether-kernel -p aether-kernel-occt --features occt -p aether-lang` → 66 test-target / 405 passed / 0 failed (merged master `1550024`; nothing skipped) |
+| `analytic_build_kernel_lang.log` | `cargo test -j 1 --no-fail-fast -p aether-kernel -p aether-lang` (no occt feature) → 48 test-target / 266 passed / 0 failed |
 | `analytic_shell_no_default_features.log` | `cargo test -p aether-kernel-occt --no-default-features --test nurbs_shell_without_occt -- --nocapture` → 1 passed, `built without occt feature` |
 | `clippy_workspace.log` | `cargo clippy -j 1 --workspace --all-targets -- -D warnings` → exit 0 |
 | `fmt_check.log` | `cargo fmt --all -- --check` → exit 0 |

@@ -1,7 +1,6 @@
-    Blocking waiting for file lock on package cache
-    Blocking waiting for file lock on package cache
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-K8\crates\aether-contracts)
    Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-K8\crates\aether-kernel-occt)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.07s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.51s
      Running tests\nurbs_shell_without_occt.rs (G:/newcad/target/WP-K8-analytic\debug\deps\nurbs_shell_without_occt-49bfb57c11f21734.exe)
 
 running 1 test

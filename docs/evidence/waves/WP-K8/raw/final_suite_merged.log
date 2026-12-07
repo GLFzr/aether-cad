@@ -1,13 +1,11 @@
-    Blocking waiting for file lock on package cache
-    Blocking waiting for file lock on package cache
 warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), MSVC toolset 14.44.35207, Windows SDK 10.0.26100.0
    Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-K8\crates\aether-lang)
    Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K8\crates\aether-kernel)
    Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-K8\crates\aether-kernel-occt)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 3m 33s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5m 38s
      Running unittests src\lib.rs (G:/newcad/target/wt/WP-K8\debug\deps\aether_kernel-f480f5fb59eaa1c4.exe)
 
-running 50 tests
+running 59 tests
 test brep::tests::test_diagnose_open_edges_matches_manifold_counters ... ok
 test brep::tests::test_exact_kernel_and_step_volume_consistency ... ok
 test brep::tests::test_knuckle_carrier_union_and_shutline_split_are_watertight ... ok
@@ -58,8 +56,17 @@ test sheetmetal::tests::bend_allowance_is_the_closed_form ... ok
 test sheetmetal::tests::exact_brep_volume_and_area_match_the_closed_form ... ok
 test sheetmetal::tests::invalid_parameters_are_refused ... ok
 test step_io::wp03_ap242_schema::analytic_export_is_ap242_and_roundtrips_through_the_kernel ... ok
+test tolerance::tests::combination_rules_have_the_documented_numbers ... ok
+test tolerance::tests::default_tolerances_are_the_documented_values ... ok
+test tolerance::tests::face_soup_fixtures_are_open_exactly_at_the_seams ... ok
+test tolerance::tests::invalid_models_are_rejected_not_clamped ... ok
+test tolerance::tests::per_entity_tolerances_override_the_body_value ... ok
+test tolerance::tests::predicates_use_the_model_tolerance ... ok
+test tolerance::tests::sew_absorbs_gaps_within_target_and_reports_tolerance ... ok
+test tolerance::tests::sew_partial_success_carries_warning_and_rejects_bad_targets ... ok
+test tolerance::tests::sew_refuses_to_absorb_gaps_above_target_and_says_so ... ok
 
-test result: ok. 50 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.56s
+test result: ok. 59 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.72s
 
      Running tests\analytic_shell.rs (G:/newcad/target/wt/WP-K8\debug\deps\analytic_shell-790599027cbd747b.exe)
 
@@ -68,7 +75,7 @@ test analytic_shell_of_conical_frustum_has_constant_wall ... ok
 test analytic_shell_of_hollow_tube_has_constant_wall ... ok
 test analytic_shell_of_sphere_is_exactly_offset ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
 
      Running tests\auto_kernel.rs (G:/newcad/target/wt/WP-K8\debug\deps\auto_kernel-52f7259e64f7a0be.exe)
 
@@ -97,7 +104,7 @@ running 2 tests
 test builds_in_fresh_processes_are_identical ... ok
 test repeated_builds_in_one_process_are_identical ... ok
 
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
 
      Running tests\brep_ssi_suite.rs (G:/newcad/target/wt/WP-K8\debug\deps\brep_ssi_suite-1819008bbe274bd5.exe)
 
@@ -116,7 +123,7 @@ test test_rigid_transform_planar_annular_exact_boolean_and_ybc_spring_upgrades .
 test test_thickened_sheet_ruled_side_wall_pcurves_are_parameter_consistent ... ok
 test test_zero_tnp_under_topology_mutation ... ok
 
-test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.15s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.35s
 
      Running tests\exact_boolean_multiaxis.rs (G:/newcad/target/wt/WP-K8\debug\deps\exact_boolean_multiaxis-d9175026c2ddd895.exe)
 
@@ -134,7 +141,7 @@ test plane_torus_section_is_bspline_with_stated_residual ... ok
 test seed_discovery_finds_cross_bore_the_hardcoded_grid_misses ... ok
 test seed_discovery_is_domain_aware_for_oblique_cylinders ... ok
 
-test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.86s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.87s
 
      Running tests\sdf_surface_nets.rs (G:/newcad/target/wt/WP-K8\debug\deps\sdf_surface_nets-348970a20e4d7469.exe)
 
@@ -149,7 +156,7 @@ test surface_nets_resolution_24_builds_in_reasonable_time ... ok
 test surface_nets_sphere_envelope_fit ... ok
 test surface_nets_vertex_attributes_are_geometric ... ok
 
-test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.68s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.72s
 
      Running tests\shell_export_honesty.rs (G:/newcad/target/wt/WP-K8\debug\deps\shell_export_honesty-6a0ff40393075e7e.exe)
 
@@ -169,7 +176,7 @@ test test_faceted_brep_honest_export_and_roundtrip_on_fallback_solid ... ok
 test test_iges_80_columns_and_3mf_stl_export ... ok
 test test_step_ap242_export_and_lossless_parser_roundtrip ... ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
 
      Running tests\wp_d4_drawing.rs (G:/newcad/target/wt/WP-K8\debug\deps\wp_d4_drawing-f18ef9716598cec4.exe)
 
@@ -181,7 +188,7 @@ test iso_view_basis_is_a_valid_camera ... ok
 test section_view_exists ... ok
 test view_layout_is_projection_aligned ... ok
 
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
 
      Running tests\wp_d6_dxf_iges_import.rs (G:/newcad/target/wt/WP-K8\debug\deps\wp_d6_dxf_iges_import-72d4900a814d9676.exe)
 
@@ -213,14 +220,17 @@ test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
      Running tests\wp_i2_tolerance_pmi.rs (G:/newcad/target/wt/WP-K8\debug\deps\wp_i2_tolerance_pmi-1cf3ca58806b08ed.exe)
 
-running 5 tests
+running 8 tests
+test committed_product_pmi_export_is_closed_and_readable ... ok
 test drawing_dimension_carries_tolerance ... ok
 test drawing_without_tolerance_has_no_band_text ... ok
+test geometric_tolerance_zone_roundtrips ... ok
 test invalid_dimension_tolerance_is_refused ... ok
+test pmi_entity_graph_is_closed_and_typed ... ok
 test pmi_is_refused_on_a_non_ap242_payload ... ok
 test step_pmi_entities_count ... ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
      Running tests\wp_k10_shell_brep.rs (G:/newcad/target/wt/WP-K8\debug\deps\wp_k10_shell_brep-c687ec4967c7f89c.exe)
 
@@ -247,7 +257,7 @@ test normal_parallel_degenerate_normal_errs ... ok
 test occt_backend::axis_extreme_top_k_matches_analytic_backend ... ok
 test occt_backend::edge_parallel_matches_analytic_backend ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
 
      Running tests\wp_k2_selector.rs (G:/newcad/target/wt/WP-K8\debug\deps\wp_k2_selector-6567491aebdf7eb5.exe)
 
@@ -265,7 +275,7 @@ test occt_backend_within_box::within_box_selection_matches_occt_backend ... ok
 test within_box_narrows_to_corner_face_and_edge ... ok
 test within_sphere_rejects_degenerate_ball ... ok
 
-test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
 
      Running tests\wp_k3_diagnostics.rs (G:/newcad/target/wt/WP-K8\debug\deps\wp_k3_diagnostics-1953b9cc56255ba4.exe)
 
@@ -283,7 +293,7 @@ test no_handle_growth_after_20_bridges ... ok
 test occt_feature_refuses_an_expired_request_deadline_without_allocating ... ok
 test timeout_returns_partial_and_error ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.58s
 
      Running tests\wp_k5_degradation_wiring.rs (G:/newcad/target/wt/WP-K8\debug\deps\wp_k5_degradation_wiring-4c275820d1774f8e.exe)
 
@@ -294,7 +304,7 @@ test analytic_self_healed_fillet_snapshot_keeps_the_warning ... ok
 test occt_wiring::clean_fillet_snapshot_is_exact_brep_honesty ... ok
 test occt_wiring::partial_fillet_carries_a_degradation_warning ... ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
 
      Running tests\wp_k6_transforms_auto.rs (G:/newcad/target/wt/WP-K8\debug\deps\wp_k6_transforms_auto-b810f2903d047a92.exe)
 
@@ -315,7 +325,7 @@ test surface_primitives_normals_are_correct ... ok
 test surface_primitives_reject_illegal_parameters ... ok
 test zero_axis_is_error ... ok
 
-test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
 
      Running tests\wp_k8_nurbs.rs (G:/newcad/target/wt/WP-K8\debug\deps\wp_k8_nurbs-219b4a003ec4a204.exe)
 
@@ -324,7 +334,20 @@ test invalid_nurbs_input_is_error ... ok
 test nurbs_boolean_through_occt ... ok
 test nurbs_patch_volume_matches_reference ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.25s
+
+     Running tests\wp_k9_tolerance.rs (G:/newcad/target/wt/WP-K8\debug\deps\wp_k9_tolerance-420449dd8f2694cc.exe)
+
+running 7 tests
+test boolean_outcome_depends_on_the_declared_tolerance ... ok
+test reported_gaps_carry_both_half_edges ... ok
+test sew_reports_absorbed_remaining_and_max_residual ... ok
+test tolerance_drives_point_and_edge_face_equivalence ... ok
+test tolerance_propagates_through_boolean ... ok
+test tolerance_propagates_through_the_kernel_boolean_handle ... ok
+test tolerance_survives_transform_and_scales_with_scale ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
      Running tests\wp_s11_multi_body_shells.rs (G:/newcad/target/wt/WP-K8\debug\deps\wp_s11_multi_body_shells-b2cb5f9d74fe77dd.exe)
 
@@ -368,7 +391,7 @@ running 2 tests
 test box_with_hole_convex_edge_count_matches_analytic ... ok
 test two_backends_convexity_agree ... ok
 
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
      Running tests\wp_s5_draft_angle.rs (G:/newcad/target/wt/WP-K8\debug\deps\wp_s5_draft_angle-446f706414b4a3fa.exe)
 
@@ -412,7 +435,7 @@ test facet_tolerance_is_reported ... ok
 test step_roundtrip_rel_error_below_1e6 ... ok
 test volume_triangulates_consistently ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.62s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.67s
 
      Running unittests src\lib.rs (G:/newcad/target/wt/WP-K8\debug\deps\aether_kernel_occt-1bd40fb71477b016.exe)
 
@@ -465,7 +488,7 @@ test shell_is_inward_and_matches_the_analytic_volume ... ok
 test shell_that_changes_nothing_is_rejected ... ok
 test the_same_base_with_two_selectors_picks_different_edges ... ok
 
-test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
 
      Running tests\handle_lifecycle.rs (G:/newcad/target/wt/WP-K8\debug\deps\handle_lifecycle-f417a98a63876d47.exe)
 
@@ -474,7 +497,7 @@ test a_bridged_intermediate_can_be_released_before_the_result_is_queried ... ok
 test bridge_drop_releases_intermediate ... ok
 test release_handle_removes_the_solid_and_is_idempotent ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
 
      Running tests\mesh_metadata.rs (G:/newcad/target/wt/WP-K8\debug\deps\mesh_metadata-e3129526993ba266.exe)
 
@@ -503,7 +526,7 @@ test negative_or_zero_box_extent_is_error ... ok
 test non_positive_extents_are_rejected_with_explicit_errors ... ok
 test rotated_cylinder_is_placed_correctly ... ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
      Running tests\request_budget.rs (G:/newcad/target/wt/WP-K8\debug\deps\request_budget-63c351f1d238a400.exe)
 
@@ -599,14 +622,14 @@ test occt_cone_torus_step_is_analytic ... ok
 test occt_surface_primitive_volumes_match_closed_form ... ok
 test occt_surface_primitives_reject_illegal_parameters ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
      Running tests\wp_s3_box_hole_convexity.rs (G:/newcad/target/wt/WP-K8\debug\deps\wp_s3_box_hole_convexity-37486a5effd9d1ad.exe)
 
 running 1 test
 test box_with_hole_occt_edge_convexity_matches_analytic ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
      Running unittests src\lib.rs (G:/newcad/target/wt/WP-K8\debug\deps\aether_lang-d7d2f7ab0714e4d8.exe)
 
@@ -664,7 +687,7 @@ test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 running 1 test
 test parameter_perturbation_regression_over_the_deep_test_corpus ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.67s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.16s
 
      Running tests\wp_k2_local_selectors.rs (G:/newcad/target/wt/WP-K8\debug\deps\wp_k2_local_selectors-517f5073fe3fb9fd.exe)
 
@@ -704,7 +727,7 @@ running 2 tests
 test dsl_exposes_sphere_cone_torus ... ok
 test dsl_rejects_illegal_surface_primitive_parameters ... ok
 
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
      Running tests\wp_k8_nurbs_dsl.rs (G:/newcad/target/wt/WP-K8\debug\deps\wp_k8_nurbs_dsl-28b1201114b63d74.exe)
 
@@ -714,7 +737,7 @@ test dsl_exposes_nurbs_surface ... ok
 test dsl_nurbs_boolean_composition ... ok
 test dsl_rejects_invalid_nurbs_net ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.22s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.40s
 
      Running tests\wp_s11_multi_body_export.rs (G:/newcad/target/wt/WP-K8\debug\deps\wp_s11_multi_body_export-89668ef38e947b9b.exe)
 
@@ -746,7 +769,7 @@ test overlapping_fillet_request_is_hard_error ... ok
 test slanted_face_fillet_not_rejected ... ok
 test structural_bbox_evidence_refuses_cut_through_fillet ... ok
 
-test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
 
      Running tests\wp_s6_param_validation.rs (G:/newcad/target/wt/WP-K8\debug\deps\wp_s6_param_validation-f6683f0fec75d933.exe)
 
@@ -760,7 +783,7 @@ test pattern_count_over_32_is_error ... ok
 test thread_is_rejected_with_hint ... ok
 test unknown_unit_is_error ... ok
 
-test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.76s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.18s
 
    Doc-tests aether_kernel
 
@@ -773,7 +796,7 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 running 1 test
 test crates\aether-kernel-occt\src\budget.rs - budget::BudgetedRequest (line 175) ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.09s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.56s
 
    Doc-tests aether_lang
 
