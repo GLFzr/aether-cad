@@ -20,7 +20,10 @@
 
 use crate::axis::Axis;
 use crate::error::{FeaError, FeaResult};
-use crate::fem::{solve_linear_static, BoundaryConditions, FeaSolution, LinearElasticMaterial, Plane};
+use crate::fem::{
+    solve_linear_static, solve_linear_static_quadratic, BoundaryConditions, FeaSolution, LinearElasticMaterial, Plane,
+    QuadraticTetMesh,
+};
 use crate::mesher::{mesh_prismatic, MeshOptions, PrismMeshReport};
 use crate::tri_mesh::TriMesh;
 use serde::{Deserialize, Serialize};
@@ -53,6 +56,11 @@ pub struct CantileverSpec {
     pub poisson_ratio: f64,
     /// Resultant tip load in N, applied as a uniform surface traction on the free-end face.
     pub tip_load_n: f64,
+    /// When `true`, the benchmark also solves the same meshes with constant-strain linear tets and
+    /// records their tip deflections. This is used by the evidence generator to measure the
+    /// element-formulation limitation; it is off by default because it doubles solve time.
+    #[serde(default)]
+    pub measure_linear_tet_reference: bool,
 }
 
 impl CantileverSpec {
@@ -72,14 +80,22 @@ impl CantileverSpec {
                 "the load axis must be perpendicular to the cantilever axis".into(),
             ));
         }
-        if !(length_mm > 0.0) || !(width_mm > 0.0) || !(height_mm > 0.0) {
+        if !length_mm.is_finite()
+            || !width_mm.is_finite()
+            || !height_mm.is_finite()
+            || length_mm <= 0.0
+            || width_mm <= 0.0
+            || height_mm <= 0.0
+        {
             return Err(FeaError::InvalidInput(format!(
                 "cantilever dimensions must be positive, got L={length_mm}, b={width_mm}, h={height_mm}"
             )));
         }
         LinearElasticMaterial::new(young_modulus_mpa, poisson_ratio)?;
         if !tip_load_n.is_finite() || tip_load_n == 0.0 {
-            return Err(FeaError::InvalidInput(format!("tip load must be finite and non-zero, got {tip_load_n} N")));
+            return Err(FeaError::InvalidInput(format!(
+                "tip load must be finite and non-zero, got {tip_load_n} N"
+            )));
         }
         Ok(Self {
             cantilever_axis,
@@ -90,7 +106,14 @@ impl CantileverSpec {
             young_modulus_mpa,
             poisson_ratio,
             tip_load_n,
+            measure_linear_tet_reference: false,
         })
+    }
+
+    /// Same benchmark with the linear-tet reference measurement switched on.
+    pub fn with_linear_tet_reference(mut self, enabled: bool) -> Self {
+        self.measure_linear_tet_reference = enabled;
+        self
     }
 
     /// The benchmark of the WP-I9 acceptance test: 100 x 10 x 10 mm steel cantilever, `P = 100 N`.
@@ -104,6 +127,7 @@ impl CantileverSpec {
             young_modulus_mpa: 210_000.0,
             poisson_ratio: 0.3,
             tip_load_n: 100.0,
+            measure_linear_tet_reference: false,
         }
     }
 
@@ -130,8 +154,10 @@ pub struct CantileverLevelReport {
     pub level: usize,
     /// Meshing controls used.
     pub meshing: CantileverLevel,
-    /// Number of mesh nodes.
+    /// Number of quadratic-mesh nodes (corner nodes + mid-edge nodes).
     pub node_count: usize,
+    /// Number of corner nodes of the underlying linear tetrahedral mesh.
+    pub corner_node_count: usize,
     /// Number of tetrahedra.
     pub tet_count: usize,
     /// Number of displacement degrees of freedom.
@@ -171,6 +197,11 @@ pub struct CantileverLevelReport {
 pub struct CantileverReport {
     /// Benchmark definition.
     pub spec: CantileverSpec,
+    /// Finite-element type used for the acceptance solve.
+    pub element_type: String,
+    /// Linear-tet solve on the same mesh for the same level list (kept as measured evidence that
+    /// the constant-strain element is too stiff in bending; `None` when not requested/cannot run).
+    pub linear_tet_levels: Vec<CantileverLevelReport>,
     /// Moment of inertia `I = b·h³/12`, in mm⁴.
     pub moment_of_inertia_mm4: f64,
     /// Euler–Bernoulli tip deflection, in mm.
@@ -215,7 +246,9 @@ pub fn run_cantilever_benchmark(
     levels: &[CantileverLevel],
 ) -> FeaResult<CantileverReport> {
     if levels.is_empty() {
-        return Err(FeaError::InvalidInput("the cantilever benchmark needs at least one mesh level".into()));
+        return Err(FeaError::InvalidInput(
+            "the cantilever benchmark needs at least one mesh level".into(),
+        ));
     }
     let material = LinearElasticMaterial::new(spec.young_modulus_mpa, spec.poisson_ratio)?;
     let bbox = surface.bbox();
@@ -261,6 +294,7 @@ pub fn run_cantilever_benchmark(
         load_unit[2] * spec.tip_load_n / tip_area,
     ];
 
+    let mut linear_tet_levels: Vec<CantileverLevelReport> = Vec::with_capacity(levels.len());
     let mut level_reports: Vec<CantileverLevelReport> = Vec::with_capacity(levels.len());
     let mut max_volume_relative_error = 0.0f64;
     let mut total_negative_tets = 0usize;
@@ -279,6 +313,7 @@ pub fn run_cantilever_benchmark(
                 mesh_report.axis, spec.cantilever_axis
             )));
         }
+        let quadratic = QuadraticTetMesh::from_linear(&mesh)?;
         let axial_min = mesh_report.axial_min_mm;
         let axial_max = mesh_report.axial_max_mm;
         let coordinate_tolerance = (mesh_report.axis_length_mm * 1.0e-6).max(1.0e-9);
@@ -287,8 +322,8 @@ pub fn run_cantilever_benchmark(
         let boundary_conditions = BoundaryConditions::new()
             .with_fixed_plane(fixed_plane)
             .with_surface_traction(loaded_plane, traction_mpa);
-        let solution = solve_linear_static(&mesh, &material, &boundary_conditions)?;
-        let tip_deflection = mean_displacement_along(&mesh, &solution, &loaded_plane, spec.load_axis)?;
+        let solution = solve_linear_static_quadratic(&quadratic, &material, &boundary_conditions)?;
+        let tip_deflection = mean_displacement_along(quadratic.nodes(), &solution, &loaded_plane, spec.load_axis)?;
         let relative_error = (tip_deflection - analytic_tip).abs() / analytic_tip.abs();
         let equilibrium_vector = [
             solution.reaction_n[0] + solution.applied_load_n[0],
@@ -313,12 +348,49 @@ pub fn run_cantilever_benchmark(
         worst_min_quality = worst_min_quality.min(mesh_report.quality.min_normalized_quality);
         worst_min_dihedral = worst_min_dihedral.min(mesh_report.quality.min_dihedral_angle_deg);
         all_meshes_conforming &= mesh_report.quality.is_conforming;
+        if spec.measure_linear_tet_reference {
+            let linear_solution = solve_linear_static(&mesh, &material, &boundary_conditions)?;
+            let linear_tip = mean_displacement_along(mesh.nodes(), &linear_solution, &loaded_plane, spec.load_axis)?;
+            linear_tet_levels.push(CantileverLevelReport {
+                level: level_index,
+                meshing: *level,
+                node_count: mesh.node_count(),
+                corner_node_count: mesh.node_count(),
+                tet_count: mesh.tet_count(),
+                dof_count: mesh.dof_count(),
+                matrix_scalar_nonzeros: linear_solution.matrix_scalar_nonzeros,
+                tip_deflection_mm: linear_tip,
+                analytic_tip_deflection_mm: analytic_tip,
+                relative_error: (linear_tip - analytic_tip).abs() / analytic_tip.abs(),
+                max_von_mises_mpa: linear_solution.max_von_mises_mpa,
+                iterations: linear_solution.iterations,
+                relative_residual: linear_solution.relative_residual,
+                reaction_n: linear_solution.reaction_n,
+                applied_load_n: linear_solution.applied_load_n,
+                equilibrium_relative_error: {
+                    let applied_norm = (linear_solution.applied_load_n[0].powi(2)
+                        + linear_solution.applied_load_n[1].powi(2)
+                        + linear_solution.applied_load_n[2].powi(2))
+                    .sqrt();
+                    let residual = [
+                        linear_solution.reaction_n[0] + linear_solution.applied_load_n[0],
+                        linear_solution.reaction_n[1] + linear_solution.applied_load_n[1],
+                        linear_solution.reaction_n[2] + linear_solution.applied_load_n[2],
+                    ];
+                    (residual[0].powi(2) + residual[1].powi(2) + residual[2].powi(2)).sqrt() / applied_norm
+                },
+                max_free_equilibrium_residual_n: linear_solution.max_free_equilibrium_residual_n,
+                strain_energy_nmm: linear_solution.strain_energy_nmm,
+                mesh: mesh_report.clone(),
+            });
+        }
         level_reports.push(CantileverLevelReport {
             level: level_index,
             meshing: *level,
-            node_count: mesh.node_count(),
+            node_count: quadratic.node_count(),
+            corner_node_count: mesh.node_count(),
             tet_count: mesh.tet_count(),
-            dof_count: mesh.dof_count(),
+            dof_count: quadratic.dof_count(),
             matrix_scalar_nonzeros: solution.matrix_scalar_nonzeros,
             tip_deflection_mm: tip_deflection,
             analytic_tip_deflection_mm: analytic_tip,
@@ -365,6 +437,8 @@ pub fn run_cantilever_benchmark(
 
     Ok(CantileverReport {
         spec: spec.clone(),
+        element_type: "ten_node_quadratic_tet (straight-sided, 4-point Gauss, centroid stress)".to_string(),
+        linear_tet_levels,
         moment_of_inertia_mm4: moment_of_inertia,
         analytic_tip_deflection_mm: analytic_tip,
         analytic_root_bending_stress_mpa: analytic_root_stress,
@@ -386,7 +460,7 @@ pub fn run_cantilever_benchmark(
 /// Mean of the displacement component along `component_axis` over the mesh nodes selected by
 /// `plane`.
 fn mean_displacement_along(
-    mesh: &crate::tet_mesh::TetMesh,
+    nodes: &[[f64; 3]],
     solution: &FeaSolution,
     plane: &Plane,
     component_axis: Axis,
@@ -394,7 +468,7 @@ fn mean_displacement_along(
     let component = component_axis.index();
     let mut sum = 0.0f64;
     let mut count = 0usize;
-    for (node, p) in mesh.nodes().iter().enumerate() {
+    for (node, p) in nodes.iter().enumerate() {
         if plane.contains(*p) {
             sum += solution.displacements[node][component];
             count += 1;

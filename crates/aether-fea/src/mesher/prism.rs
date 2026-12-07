@@ -118,7 +118,9 @@ pub fn mesh_prismatic(surface: &TriMesh, options: &MeshOptions) -> FeaResult<(Te
     let bbox = surface.bbox();
     let diagonal = length(sub(bbox[1], bbox[0]));
     if !diagonal.is_finite() || diagonal <= 0.0 {
-        return Err(FeaError::InvalidInput("the surface mesh has a degenerate (zero-size) bounding box".into()));
+        return Err(FeaError::InvalidInput(
+            "the surface mesh has a degenerate (zero-size) bounding box".into(),
+        ));
     }
 
     let mut rejected: Vec<String> = Vec::new();
@@ -360,10 +362,14 @@ fn detect_prism(surface: &TriMesh, axis: Axis, diagonal: f64) -> Result<PrismGeo
         }
     }
     if cap_triangles.is_empty() {
-        return Err(format!("no triangle is perpendicular to {axis}; there is no cap face along {axis}"));
+        return Err(format!(
+            "no triangle is perpendicular to {axis}; there is no cap face along {axis}"
+        ));
     }
     if lateral_triangles.is_empty() {
-        return Err(format!("no lateral face exists along {axis}; the body has no extrusion length"));
+        return Err(format!(
+            "no lateral face exists along {axis}; the body has no extrusion length"
+        ));
     }
 
     // Cluster the cap planes: exactly two planes are required (a straight extrusion).
@@ -381,15 +387,11 @@ fn detect_prism(surface: &TriMesh, axis: Axis, diagonal: f64) -> Result<PrismGeo
             "the cap triangles of the extrusion along {axis} lie on {} distinct planes ({}); a \
              straight extrusion has exactly two",
             planes.len(),
-            planes
-                .iter()
-                .map(|v| format!("{v:.6}"))
-                .collect::<Vec<_>>()
-                .join(", ")
+            planes.iter().map(|v| format!("{v:.6}")).collect::<Vec<_>>().join(", ")
         ));
     }
     let (z0, z1) = (planes[0], planes[1]);
-    if !(z1 - z0 > 0.0) {
+    if !(z1 - z0).is_finite() || z1 - z0 <= 0.0 {
         return Err(format!("the two cap planes along {axis} coincide ({z0:.6} mm)"));
     }
 
@@ -462,7 +464,7 @@ fn detect_prism(surface: &TriMesh, axis: Axis, diagonal: f64) -> Result<PrismGeo
     let axis_length = z1 - z0;
     let implied_area = surface_volume / axis_length;
     let area_relative_error = (upper_area - implied_area).abs() / implied_area.abs().max(1.0e-30);
-    if !(implied_area > 0.0) || area_relative_error > 1.0e-6 {
+    if !implied_area.is_finite() || implied_area <= 0.0 || area_relative_error > 1.0e-6 {
         return Err(format!(
             "the cap cross-section area along {axis} ({upper_area:.6} mm²) does not match the enclosed \
              volume / length ({implied_area:.6} mm², relative difference {area_relative_error:.3e}); \
@@ -509,7 +511,9 @@ fn cap_projected_area(
         let t = &triangles[ti];
         for &v in t {
             if (positions[v as usize][a] - plane).abs() > coord_tol {
-                return Err(format!("cap triangle {ti} has a vertex off the {plane:.6} mm cap plane"));
+                return Err(format!(
+                    "cap triangle {ti} has a vertex off the {plane:.6} mm cap plane"
+                ));
             }
         }
         let proj = projected_signed_area2d(surface, t, axis);
@@ -518,7 +522,9 @@ fn cap_projected_area(
         } else if proj < -area_tol {
             negative += 1;
         } else {
-            return Err(format!("cap triangle {ti} projects to a zero-area triangle along {axis}"));
+            return Err(format!(
+                "cap triangle {ti} projects to a zero-area triangle along {axis}"
+            ));
         }
         area += proj.abs();
     }
@@ -649,8 +655,10 @@ fn validate_cross_section_triangulation(
         ));
     }
     let area: f64 = tris2d.iter().map(|t| tri_area2d(nodes2d, t)).sum();
-    if !(area > 0.0) {
-        return Err(format!("the cross-section triangulation has non-positive area ({area:.6} mm²)"));
+    if !area.is_finite() || area <= 0.0 {
+        return Err(format!(
+            "the cross-section triangulation has non-positive area ({area:.6} mm²)"
+        ));
     }
     Ok(())
 }
@@ -683,11 +691,7 @@ fn validate_lateral_faces(
             *edge_count.entry(key).or_insert(0) += 1;
         }
     }
-    let boundary_edges: Vec<(u32, u32)> = edge_count
-        .iter()
-        .filter(|(_, c)| **c == 1)
-        .map(|(e, _)| *e)
-        .collect();
+    let boundary_edges: Vec<(u32, u32)> = edge_count.iter().filter(|(_, c)| **c == 1).map(|(e, _)| *e).collect();
     let mut usage: HashMap<(u32, u32), u32> = HashMap::new();
     for &ti in lateral_triangles {
         let t = &triangles[ti];
@@ -717,7 +721,11 @@ fn validate_lateral_faces(
                 ids.len()
             ));
         }
-        let key = if ids[0] < ids[1] { (ids[0], ids[1]) } else { (ids[1], ids[0]) };
+        let key = if ids[0] < ids[1] {
+            (ids[0], ids[1])
+        } else {
+            (ids[1], ids[0])
+        };
         if !edge_count.contains_key(&key) {
             return Err(format!(
                 "lateral triangle {ti} projects onto cross-section nodes ({}, {}) which do not form a \
@@ -776,12 +784,7 @@ fn refine_2d_once(nodes2d: &mut Vec<[f64; 2]>, tris2d: &mut Vec<[u32; 3]>) {
     *tris2d = refined;
 }
 
-fn midpoint_id(
-    nodes: &mut Vec<[f64; 2]>,
-    cache: &mut HashMap<(u32, u32), u32>,
-    a: u32,
-    b: u32,
-) -> u32 {
+fn midpoint_id(nodes: &mut Vec<[f64; 2]>, cache: &mut HashMap<(u32, u32), u32>, a: u32, b: u32) -> u32 {
     let key = if a < b { (a, b) } else { (b, a) };
     if let Some(id) = cache.get(&key) {
         return *id;
@@ -899,7 +902,11 @@ mod tests {
         assert!(report.max_boundary_node_surface_distance_mm < 1.0e-9);
         // The tessellation's volume, not the analytic pi*r^2*h, is the reference.
         let polygon_area = 0.5 * 32.0 * 20.0 * 20.0 * (2.0 * std::f64::consts::PI / 32.0).sin();
-        assert!((mesh.total_volume_mm3() - polygon_area * 50.0).abs() < 1.0e-8, "{}", mesh.total_volume_mm3());
+        assert!(
+            (mesh.total_volume_mm3() - polygon_area * 50.0).abs() < 1.0e-8,
+            "{}",
+            mesh.total_volume_mm3()
+        );
     }
 
     #[test]
@@ -983,6 +990,9 @@ mod tests {
         // 2 * 4^9 cap triangles x 1 layer x 3 tets is over the budget.
         let err = mesh_prismatic(&surface, &MeshOptions::new(12, 1)).unwrap_err();
         assert!(matches!(err, FeaError::InvalidInput(_)), "{err:?}");
-        assert!(err.to_string().contains("budget") || err.to_string().contains("refinement"), "{err}");
+        assert!(
+            err.to_string().contains("budget") || err.to_string().contains("refinement"),
+            "{err}"
+        );
     }
 }

@@ -86,6 +86,20 @@ impl BlockSparseMatrix {
                 }
             }
         }
+        Ok(Self::from_parts(node_count, neighbors, blocks))
+    }
+
+    /// Builds the matrix from a completed node-adjacency list and block values.
+    ///
+    /// `neighbors[i]` must be sorted and contain `i` itself with one block per neighbour; this is
+    /// the layout both the linear-tet and the quadratic-tet assembly produce.
+    pub(crate) fn from_parts(node_count: usize, neighbors: Vec<Vec<u32>>, blocks: Vec<[[f64; 3]; 3]>) -> Self {
+        let mut row_ptr = vec![0u32; node_count + 1];
+        for i in 0..node_count {
+            row_ptr[i + 1] = row_ptr[i] + neighbors[i].len() as u32;
+        }
+        let nonzeros = row_ptr[node_count] as usize;
+        debug_assert_eq!(nonzeros, blocks.len());
         let mut diagonal = vec![0.0f64; 3 * node_count];
         for i in 0..node_count {
             if let Some(pos) = block_position(&neighbors, &row_ptr, i, i) {
@@ -95,14 +109,14 @@ impl BlockSparseMatrix {
                 diagonal[3 * i + 2] = block[2][2];
             }
         }
-        Ok(Self {
+        Self {
             node_count,
             neighbors,
             row_ptr,
             blocks,
             diagonal,
             nonzeros,
-        })
+        }
     }
 
     /// Number of scalar nonzeros (`9 × block_nonzeros`).
@@ -149,7 +163,7 @@ impl BlockSparseMatrix {
     }
 }
 
-fn block_position(neighbors: &[Vec<u32>], row_ptr: &[u32], row: usize, col: usize) -> Option<usize> {
+pub(crate) fn block_position(neighbors: &[Vec<u32>], row_ptr: &[u32], row: usize, col: usize) -> Option<usize> {
     let list = &neighbors[row];
     let local = list.binary_search(&(col as u32)).ok()?;
     Some(row_ptr[row] as usize + local)

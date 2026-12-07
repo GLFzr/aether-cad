@@ -9,9 +9,11 @@
 
 mod assembly;
 mod element;
+mod quadratic;
 mod solve;
 
 pub use element::von_mises_mpa;
+pub use quadratic::{solve_linear_static_quadratic, QuadraticTetMesh};
 
 use crate::axis::Axis;
 use crate::error::{FeaError, FeaResult};
@@ -40,7 +42,9 @@ impl Plane {
     /// Builds a plane, validating that the offset is finite and the tolerance is finite and > 0.
     pub fn new(axis: Axis, offset_mm: f64, tolerance_mm: f64) -> FeaResult<Self> {
         if !offset_mm.is_finite() {
-            return Err(FeaError::InvalidInput(format!("plane offset must be finite, got {offset_mm}")));
+            return Err(FeaError::InvalidInput(format!(
+                "plane offset must be finite, got {offset_mm}"
+            )));
         }
         if !tolerance_mm.is_finite() || tolerance_mm <= 0.0 {
             return Err(FeaError::InvalidInput(format!(
@@ -248,7 +252,9 @@ pub fn solve_linear_static(
                     )));
                 }
                 if !force_n.iter().all(|v| v.is_finite()) {
-                    return Err(FeaError::InvalidInput(format!("nodal force on node {node} is not finite: {force_n:?}")));
+                    return Err(FeaError::InvalidInput(format!(
+                        "nodal force on node {node} is not finite: {force_n:?}"
+                    )));
                 }
                 let base = 3 * *node as usize;
                 rhs[base] += force_n[0];
@@ -277,7 +283,7 @@ pub fn solve_linear_static(
                     let a = crate::tri_mesh::sub(p[1], p[0]);
                     let b = crate::tri_mesh::sub(p[2], p[0]);
                     let area = 0.5 * crate::tri_mesh::length(crate::tri_mesh::cross(a, b));
-                    if !(area > 0.0) {
+                    if !area.is_finite() || area <= 0.0 {
                         continue;
                     }
                     selected_area += area;
@@ -325,11 +331,11 @@ pub fn solve_linear_static(
     let mut reactions = vec![[0.0f64; 3]; node_count];
     let mut reaction_n = [0.0f64; 3];
     let mut max_free_equilibrium_residual_n = 0.0f64;
-    for node in 0..node_count {
-        for k in 0..3 {
+    for (node, reaction) in reactions.iter_mut().enumerate() {
+        for (k, component) in reaction.iter_mut().enumerate() {
             let dof = 3 * node + k;
             let residual = stiffness_times_displacement[dof] - rhs[dof];
-            reactions[node][k] = residual;
+            *component = residual;
             if fixed[dof] {
                 reaction_n[k] += residual;
             } else {
@@ -401,4 +407,172 @@ pub fn solve_linear_static(
         boundary_traction_area_mm2,
         matrix_scalar_nonzeros,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::axis::Axis;
+    use crate::mesher::{mesh_prismatic, MeshOptions};
+    use crate::tri_mesh::TriMesh;
+
+    /// Outward-oriented closed rectangular box surface mesh (8 shared corners).
+    fn box_surface(dx: f64, dy: f64, dz: f64) -> TriMesh {
+        let corners = [
+            [0.0, 0.0, 0.0],
+            [dx, 0.0, 0.0],
+            [dx, dy, 0.0],
+            [0.0, dy, 0.0],
+            [0.0, 0.0, dz],
+            [dx, 0.0, dz],
+            [dx, dy, dz],
+            [0.0, dy, dz],
+        ];
+        let quads: [[u32; 4]; 6] = [
+            [0, 3, 2, 1],
+            [4, 5, 6, 7],
+            [0, 1, 5, 4],
+            [1, 2, 6, 5],
+            [2, 3, 7, 6],
+            [3, 0, 4, 7],
+        ];
+        let mut triangles = Vec::new();
+        for q in quads {
+            triangles.push([q[0], q[1], q[2]]);
+            triangles.push([q[0], q[2], q[3]]);
+        }
+        TriMesh::from_raw(corners.to_vec(), triangles).unwrap()
+    }
+
+    #[test]
+    fn patch_test_reproduces_a_constant_strain_field() {
+        // A linear displacement field u = A·x gives constant strain. For a conforming mesh of
+        // constant-strain elements, the internal nodal forces of that field must vanish at every
+        // non-boundary node (constant stress is in equilibrium). This is the standard patch test
+        // for a stiffness assembly: any wrong gradient/B/D term shows up as a non-zero residual.
+        let surface = box_surface(20.0, 10.0, 10.0);
+        let (mesh, _) = mesh_prismatic(&surface, &MeshOptions::new(1, 10)).unwrap();
+        let stiffness = BlockSparseMatrix::build_isotropic(&mesh, 70_000.0, 0.33).unwrap();
+        let affine = [[1.0e-4, 2.0e-5, 0.0], [0.0, -0.4e-4, 3.0e-5], [0.0, 0.0, 0.15e-4]];
+        let mut u = vec![0.0f64; 3 * mesh.node_count()];
+        for (i, p) in mesh.nodes().iter().enumerate() {
+            for r in 0..3 {
+                u[3 * i + r] = affine[r][0] * p[0] + affine[r][1] * p[1] + affine[r][2] * p[2];
+            }
+        }
+        let mut f = vec![0.0f64; u.len()];
+        stiffness.matvec(&u, &mut f);
+        let boundary = mesh.boundary_node_mask();
+        let scale = 70_000.0 * 1.0e-4 * 20.0 * 10.0 * 10.0;
+        let mut worst = 0.0f64;
+        for (i, on_boundary) in boundary.iter().enumerate() {
+            if *on_boundary {
+                continue;
+            }
+            for r in 0..3 {
+                worst = worst.max(f[3 * i + r].abs());
+            }
+        }
+        assert!(
+            worst / scale < 1.0e-9,
+            "patch-test interior residual {:.3e} (scale {:.3e})",
+            worst,
+            scale
+        );
+    }
+
+    #[test]
+    fn axial_bar_elongation_matches_hooke() {
+        // A 100 x 10 x 10 bar clamped at x = 0 and pulled with P = 1 kN at x = 100: the axial
+        // displacement away from the clamped end approximates P·L/(E·A) (uniform uniaxial stress).
+        let surface = box_surface(100.0, 10.0, 10.0);
+        let (mesh, report) = mesh_prismatic(&surface, &MeshOptions::new(2, 20)).unwrap();
+        let material = LinearElasticMaterial::new(210_000.0, 0.3).unwrap();
+        let fixed = Plane::new(Axis::X, 0.0, 1.0e-6).unwrap();
+        let loaded = Plane::new(Axis::X, report.axial_max_mm, 1.0e-6).unwrap();
+        let traction = [1000.0 / 100.0, 0.0, 0.0]; // 10 MPa over a 100 mm² face = 1 kN
+        let bc = BoundaryConditions::new()
+            .with_fixed_plane(fixed)
+            .with_surface_traction(loaded, traction);
+        let solution = solve_linear_static(&mesh, &material, &bc).unwrap();
+        let mut axial = Vec::new();
+        for (i, p) in mesh.nodes().iter().enumerate() {
+            if loaded.contains(*p) {
+                axial.push(solution.displacements[i][0]);
+            }
+        }
+        let mean = axial.iter().sum::<f64>() / axial.len() as f64;
+        let expected = 1000.0 * 100.0 / (210_000.0 * 100.0);
+        let relative = (mean - expected).abs() / expected;
+        assert!(
+            relative < 0.01,
+            "axial elongation {mean:.6e} vs {expected:.6e} (rel {relative:.3e})"
+        );
+        assert!((solution.applied_load_n[0] - 1000.0).abs() / 1000.0 < 1.0e-9);
+        assert!(
+            (solution.reaction_n[0] + 1000.0).abs() / 1000.0 < 1.0e-6,
+            "{:?}",
+            solution.reaction_n
+        );
+    }
+
+    #[test]
+    fn singular_and_empty_problems_are_explicitly_refused() {
+        let surface = box_surface(20.0, 10.0, 10.0);
+        let (mesh, _) = mesh_prismatic(&surface, &MeshOptions::new(0, 2)).unwrap();
+        let material = LinearElasticMaterial::new(70_000.0, 0.33).unwrap();
+        let err = solve_linear_static(&mesh, &material, &BoundaryConditions::new()).unwrap_err();
+        assert!(matches!(err, FeaError::SingularSystem(_)), "{err:?}");
+        assert!(err.to_string().contains("Dirichlet"), "{err}");
+
+        let only_load = BoundaryConditions::new().with_nodal_force(0, [1.0, 0.0, 0.0]);
+        let err = solve_linear_static(&mesh, &material, &only_load).unwrap_err();
+        assert!(matches!(err, FeaError::SingularSystem(_)));
+
+        // A traction plane in the interior of the solid matches no boundary face: refused.
+        let interior = Plane::new(Axis::X, 10.0, 1.0e-6).unwrap();
+        let bc = BoundaryConditions::new()
+            .with_fixed_plane(Plane::new(Axis::X, 0.0, 1.0e-6).unwrap())
+            .with_surface_traction(interior, [1.0, 0.0, 0.0]);
+        let err = solve_linear_static(&mesh, &material, &bc).unwrap_err();
+        assert!(matches!(err, FeaError::InvalidInput(_)), "{err:?}");
+        assert!(err.to_string().contains("matched no boundary face"), "{err}");
+
+        assert!(LinearElasticMaterial::new(0.0, 0.3).is_err());
+        assert!(LinearElasticMaterial::new(210_000.0, 0.5).is_err());
+        assert!(Plane::new(Axis::X, 0.0, 0.0).is_err());
+    }
+
+    #[test]
+    fn linear_static_solution_scales_with_load() {
+        let surface = box_surface(100.0, 10.0, 10.0);
+        let (mesh, report) = mesh_prismatic(&surface, &MeshOptions::new(1, 12)).unwrap();
+        let material = LinearElasticMaterial::structural_steel();
+        let solve = |load_n: f64| {
+            let bc = BoundaryConditions::new()
+                .with_fixed_plane(Plane::new(Axis::X, 0.0, 1.0e-6).unwrap())
+                .with_surface_traction(
+                    Plane::new(Axis::X, report.axial_max_mm, 1.0e-6).unwrap(),
+                    [0.0, load_n / 100.0, 0.0],
+                );
+            solve_linear_static(&mesh, &material, &bc).unwrap()
+        };
+        let first = solve(100.0);
+        let second = solve(200.0);
+        let tip = |solution: &FeaSolution| {
+            let mut sum = 0.0;
+            let mut count = 0;
+            for (i, p) in mesh.nodes().iter().enumerate() {
+                if (p[0] - report.axial_max_mm).abs() < 1.0e-6 {
+                    sum += solution.displacements[i][1];
+                    count += 1;
+                }
+            }
+            sum / count as f64
+        };
+        let ratio = tip(&second) / tip(&first);
+        assert!((ratio - 2.0).abs() < 1.0e-9, "linearity ratio {ratio}");
+        assert!(first.max_von_mises_mpa.is_finite() && first.max_von_mises_mpa > 0.0);
+        assert!(first.strain_energy_nmm > 0.0);
+    }
 }

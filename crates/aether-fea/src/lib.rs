@@ -25,7 +25,8 @@ pub use benchmark::{
 };
 pub use error::{FeaError, FeaResult};
 pub use fem::{
-    solve_linear_static, von_mises_mpa, BoundaryConditions, FeaSolution, LinearElasticMaterial, Load, Plane,
+    solve_linear_static, solve_linear_static_quadratic, von_mises_mpa, BoundaryConditions, FeaSolution,
+    LinearElasticMaterial, Load, Plane, QuadraticTetMesh,
 };
 pub use mesher::{mesh_prismatic, MeshOptions, PrismMeshReport};
 pub use tet_mesh::{MeshQuality, TetMesh};

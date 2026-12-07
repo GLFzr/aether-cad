@@ -14,3 +14,4 @@ serde_json = { workspace = true }
 
 [dev-dependencies]
 aether-kernel = { path = "../aether-kernel" }
+aether-contracts = { path = "../aether-contracts" }

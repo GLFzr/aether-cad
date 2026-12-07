@@ -19,7 +19,7 @@ pub(crate) fn gradients_and_volume(p: [[f64; 3]; 4]) -> Option<([[f64; 3]; 4], f
     let e2 = sub(p[2], p[0]);
     let e3 = sub(p[3], p[0]);
     let det = dot(e1, cross(e2, e3));
-    if !(det > 0.0) || !det.is_finite() {
+    if !det.is_finite() || det <= 0.0 {
         return None;
     }
     let volume = det / 6.0;
@@ -30,7 +30,11 @@ pub(crate) fn gradients_and_volume(p: [[f64; 3]; 4]) -> Option<([[f64; 3]; 4], f
     let g1 = [g1[0] * inv_det, g1[1] * inv_det, g1[2] * inv_det];
     let g2 = [g2[0] * inv_det, g2[1] * inv_det, g2[2] * inv_det];
     let g3 = [g3[0] * inv_det, g3[1] * inv_det, g3[2] * inv_det];
-    let g0 = [-(g1[0] + g2[0] + g3[0]), -(g1[1] + g2[1] + g3[1]), -(g1[2] + g2[2] + g3[2])];
+    let g0 = [
+        -(g1[0] + g2[0] + g3[0]),
+        -(g1[1] + g2[1] + g3[1]),
+        -(g1[2] + g2[2] + g3[2]),
+    ];
     Some(([g0, g1, g2, g3], volume))
 }
 
@@ -72,11 +76,7 @@ pub(crate) fn strain_displacement(grads: &[[f64; 3]; 4]) -> [[f64; TET_DOF]; 6] 
 }
 
 /// Element stiffness `K = V · Bᵀ · D · B` (12 x 12, symmetric positive semi-definite).
-pub(crate) fn element_stiffness(
-    grads: &[[f64; 3]; 4],
-    volume: f64,
-    d: &[[f64; 6]; 6],
-) -> [[f64; TET_DOF]; TET_DOF] {
+pub(crate) fn element_stiffness(grads: &[[f64; 3]; 4], volume: f64, d: &[[f64; 6]; 6]) -> [[f64; TET_DOF]; TET_DOF] {
     let b = strain_displacement(grads);
     // db = D * B (6 x 12).
     let mut db = [[0.0f64; TET_DOF]; 6];
@@ -159,12 +159,7 @@ mod tests {
         assert!(sum.iter().all(|s| s.abs() < 1.0e-15), "{sum:?}");
         // The reference tet is the unit corner simplex, so the gradients are exactly
         // grad N0 = (-1,-1,-1), grad N1 = (1,0,0), grad N2 = (0,1,0), grad N3 = (0,0,1).
-        let expected = [
-            [-1.0, -1.0, -1.0],
-            [1.0, 0.0, 0.0],
-            [0.0, 1.0, 0.0],
-            [0.0, 0.0, 1.0],
-        ];
+        let expected = [[-1.0, -1.0, -1.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
         for (computed, want) in grads.iter().zip(expected.iter()) {
             for k in 0..3 {
                 assert!((computed[k] - want[k]).abs() < 1.0e-15, "{computed:?} vs {want:?}");
@@ -203,9 +198,9 @@ mod tests {
         let d = elasticity_matrix(70_000.0, 0.33);
         let (grads, volume) = gradients_and_volume(unit_tet()).unwrap();
         let k = element_stiffness(&grads, volume, &d);
-        for i in 0..TET_DOF {
-            for j in 0..TET_DOF {
-                assert!((k[i][j] - k[j][i]).abs() < 1.0e-9, "{i},{j}");
+        for (i, row) in k.iter().enumerate() {
+            for (j, value) in row.iter().enumerate() {
+                assert!((value - k[j][i]).abs() < 1.0e-9, "{i},{j}");
             }
         }
         // Strain energy of a rigid translation must be zero.

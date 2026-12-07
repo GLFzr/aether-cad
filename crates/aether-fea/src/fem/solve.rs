@@ -42,12 +42,7 @@ pub(crate) struct PcgOutcome {
 
 /// Solves `A x = b` on the free degrees of freedom with the Jacobi-preconditioned conjugate-gradient
 /// method.
-pub(crate) fn pcg(
-    a: &BlockSparseMatrix,
-    rhs: &[f64],
-    fixed: &[bool],
-    settings: &PcgSettings,
-) -> FeaResult<PcgOutcome> {
+pub(crate) fn pcg(a: &BlockSparseMatrix, rhs: &[f64], fixed: &[bool], settings: &PcgSettings) -> FeaResult<PcgOutcome> {
     let ndof = rhs.len();
     if fixed.len() != ndof {
         return Err(FeaError::InvalidInput(format!(
@@ -69,7 +64,7 @@ pub(crate) fn pcg(
     let mut inverse_diagonal = Vec::with_capacity(n_free);
     for &dof in &free {
         let d = diagonal[dof as usize];
-        if !d.is_finite() || !(d > 0.0) {
+        if !d.is_finite() || d <= 0.0 {
             return Err(FeaError::SingularSystem(format!(
                 "the assembled stiffness diagonal at degree of freedom {dof} is {d} (not finite and \
                  positive); the constrained system is not positive definite"
@@ -86,14 +81,10 @@ pub(crate) fn pcg(
             relative_residual: 0.0,
         });
     }
-    let mut z: Vec<f64> = residual
-        .iter()
-        .zip(&inverse_diagonal)
-        .map(|(r, inv)| r * inv)
-        .collect();
+    let mut z: Vec<f64> = residual.iter().zip(&inverse_diagonal).map(|(r, inv)| r * inv).collect();
     let mut direction = z.clone();
     let mut rz = dot(&residual, &z);
-    if !(rz > 0.0) {
+    if !rz.is_finite() || rz <= 0.0 {
         return Err(FeaError::SingularSystem(
             "the preconditioned residual of the constrained system is not positive; the Dirichlet \
              constraints do not remove all rigid-body modes"
@@ -115,7 +106,7 @@ pub(crate) fn pcg(
         for k in 0..n_free {
             pap += direction[k] * applied[free[k] as usize];
         }
-        if !pap.is_finite() || !(pap > 0.0) {
+        if !pap.is_finite() || pap <= 0.0 {
             return Err(FeaError::SingularSystem(format!(
                 "the search direction is not a descent direction ({pap:.6e}); the constrained system \
                  is not positive definite (the Dirichlet constraints are insufficient)"
@@ -145,7 +136,7 @@ pub(crate) fn pcg(
             z[k] = residual[k] * inverse_diagonal[k];
         }
         let rz_new = dot(&residual, &z);
-        if !(rz_new > 0.0) {
+        if !rz_new.is_finite() || rz_new <= 0.0 {
             return Err(FeaError::SingularSystem(
                 "the preconditioned residual lost positivity during the solve; the constrained system \
                  is not positive definite"

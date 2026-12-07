@@ -36,17 +36,19 @@ impl TetMesh {
         }
         for (i, p) in nodes.iter().enumerate() {
             if !p.iter().all(|v| v.is_finite()) {
-                return Err(FeaError::InvalidInput(format!("tet-mesh node {i} is not finite: [{}, {}, {}]", p[0], p[1], p[2])));
+                return Err(FeaError::InvalidInput(format!(
+                    "tet-mesh node {i} is not finite: [{}, {}, {}]",
+                    p[0], p[1], p[2]
+                )));
             }
         }
         let n = nodes.len() as u32;
         let mut oriented: Vec<[u32; 4]> = Vec::with_capacity(tets.len());
         for (i, t) in tets.into_iter().enumerate() {
-            for k in 0..4 {
-                if t[k] >= n {
+            for &node in &t {
+                if node >= n {
                     return Err(FeaError::InvalidInput(format!(
-                        "tetrahedron {i} references node {} but the mesh has {n} nodes",
-                        t[k]
+                        "tetrahedron {i} references node {node} but the mesh has {n} nodes"
                     )));
                 }
             }
@@ -221,10 +223,22 @@ impl TetMesh {
             negative_tet_count: negative,
             zero_tet_count: zero,
             min_normalized_quality: if self.tets.is_empty() { 0.0 } else { min_q },
-            mean_normalized_quality: if self.tets.is_empty() { 0.0 } else { q_sum / self.tets.len() as f64 },
+            mean_normalized_quality: if self.tets.is_empty() {
+                0.0
+            } else {
+                q_sum / self.tets.len() as f64
+            },
             max_normalized_quality: if self.tets.is_empty() { 0.0 } else { max_q },
-            min_dihedral_angle_deg: if self.tets.is_empty() { 0.0 } else { min_dihedral.to_degrees() },
-            max_dihedral_angle_deg: if self.tets.is_empty() { 0.0 } else { max_dihedral.to_degrees() },
+            min_dihedral_angle_deg: if self.tets.is_empty() {
+                0.0
+            } else {
+                min_dihedral.to_degrees()
+            },
+            max_dihedral_angle_deg: if self.tets.is_empty() {
+                0.0
+            } else {
+                max_dihedral.to_degrees()
+            },
             boundary_face_count: boundary.len(),
             boundary_area_mm2: boundary_area,
             boundary_node_count: boundary_nodes.iter().filter(|b| **b).count(),
@@ -405,9 +419,7 @@ mod tests {
     fn cube_tet_mesh(n: usize) -> TetMesh {
         let h = 10.0;
         let mut nodes = Vec::new();
-        let index = |x: usize, y: usize, z: usize| -> u32 {
-            ((z * (n + 1) + y) * (n + 1) + x) as u32
-        };
+        let index = |x: usize, y: usize, z: usize| -> u32 { ((z * (n + 1) + y) * (n + 1) + x) as u32 };
         for k in 0..=n {
             for j in 0..=n {
                 for i in 0..=n {
@@ -455,16 +467,36 @@ mod tests {
     fn cube_mesh_volume_and_conformity_are_exact() {
         let mesh = cube_tet_mesh(2);
         let q = mesh.quality();
-        assert!((q.total_volume_mm3 - 1000.0).abs() < 1.0e-9, "volume {}", q.total_volume_mm3);
+        assert!(
+            (q.total_volume_mm3 - 1000.0).abs() < 1.0e-9,
+            "volume {}",
+            q.total_volume_mm3
+        );
         assert_eq!(q.negative_tet_count, 0);
         assert_eq!(q.zero_tet_count, 0);
         assert!(q.is_conforming, "{} nonconforming faces", q.nonconforming_face_count);
-        assert!(q.min_normalized_quality > 0.25, "min quality {}", q.min_normalized_quality);
-        assert!(q.min_dihedral_angle_deg > 20.0, "min dihedral {}", q.min_dihedral_angle_deg);
-        assert_eq!(q.boundary_face_count, 6 * 2 * 2 * 2, "6 faces x n^2 squares x 2 tris, n = 2");
+        assert!(
+            q.min_normalized_quality > 0.25,
+            "min quality {}",
+            q.min_normalized_quality
+        );
+        assert!(
+            q.min_dihedral_angle_deg > 20.0,
+            "min dihedral {}",
+            q.min_dihedral_angle_deg
+        );
+        assert_eq!(
+            q.boundary_face_count,
+            6 * 2 * 2 * 2,
+            "6 faces x n^2 squares x 2 tris, n = 2"
+        );
 
         // Boundary area equals the outer cube surface exactly.
-        assert!((q.boundary_area_mm2 - 600.0).abs() < 1.0e-9, "boundary area {}", q.boundary_area_mm2);
+        assert!(
+            (q.boundary_area_mm2 - 600.0).abs() < 1.0e-9,
+            "boundary area {}",
+            q.boundary_area_mm2
+        );
     }
 
     #[test]

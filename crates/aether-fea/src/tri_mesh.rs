@@ -54,11 +54,10 @@ impl TriMesh {
         }
         let n = positions.len() as u32;
         for (i, t) in triangles.iter().enumerate() {
-            for k in 0..3 {
-                if t[k] >= n {
+            for &vertex in t {
+                if vertex >= n {
                     return Err(FeaError::InvalidInput(format!(
-                        "triangle {i} references vertex {} but the mesh has {n} vertices",
-                        t[k]
+                        "triangle {i} references vertex {vertex} but the mesh has {n} vertices"
                     )));
                 }
             }
@@ -73,7 +72,7 @@ impl TriMesh {
             let c = positions[t[2] as usize];
             let area2 = cross(sub(b, a), sub(c, a));
             let norm = length(area2);
-            if !(norm > 0.0) {
+            if !norm.is_finite() || norm <= 0.0 {
                 return Err(FeaError::InvalidInput(format!(
                     "triangle {i} is geometrically degenerate (zero area) at vertices [{}, {}, {}]",
                     t[0], t[1], t[2]
@@ -87,22 +86,19 @@ impl TriMesh {
     ///
     /// `weld_tolerance_mm` is the maximum distance between two vertex records that are considered
     /// the same geometric point; it must be finite and positive.
-    pub fn from_tessellated_contract(
-        contract: &TessellatedSolidContract,
-        weld_tolerance_mm: f64,
-    ) -> FeaResult<Self> {
+    pub fn from_tessellated_contract(contract: &TessellatedSolidContract, weld_tolerance_mm: f64) -> FeaResult<Self> {
         if !weld_tolerance_mm.is_finite() || weld_tolerance_mm <= 0.0 {
             return Err(FeaError::InvalidInput(format!(
                 "weld tolerance must be finite and > 0 mm, got {weld_tolerance_mm}"
             )));
         }
-        if contract.positions.len() % 3 != 0 {
+        if !contract.positions.len().is_multiple_of(3) {
             return Err(FeaError::InvalidInput(format!(
                 "tessellation positions length {} is not a multiple of 3",
                 contract.positions.len()
             )));
         }
-        if contract.indices.len() % 3 != 0 {
+        if !contract.indices.len().is_multiple_of(3) {
             return Err(FeaError::InvalidInput(format!(
                 "tessellation index length {} is not a multiple of 3",
                 contract.indices.len()
@@ -115,7 +111,7 @@ impl TriMesh {
         }
         let raw_count = contract.positions.len() / 3;
         let mut raw: Vec<[f64; 3]> = Vec::with_capacity(raw_count);
-        for chunk in contract.positions.chunks_exact(3) {
+        for chunk in contract.positions.as_chunks::<3>().0 {
             raw.push([chunk[0] as f64, chunk[1] as f64, chunk[2] as f64]);
         }
         for (i, &idx) in contract.indices.iter().enumerate() {
@@ -127,7 +123,7 @@ impl TriMesh {
         }
         let (welded, remap) = weld_positions(&raw, weld_tolerance_mm);
         let mut triangles: Vec<[u32; 3]> = Vec::with_capacity(contract.indices.len() / 3);
-        for (i, chunk) in contract.indices.chunks_exact(3).enumerate() {
+        for (i, chunk) in contract.indices.as_chunks::<3>().0.iter().enumerate() {
             let a = remap[chunk[0] as usize];
             let b = remap[chunk[1] as usize];
             let c = remap[chunk[2] as usize];
@@ -143,7 +139,13 @@ impl TriMesh {
         let (positions, compact_remap) = compact_used_vertices(&welded, &triangles);
         let triangles = triangles
             .into_iter()
-            .map(|t| [compact_remap[t[0] as usize], compact_remap[t[1] as usize], compact_remap[t[2] as usize]])
+            .map(|t| {
+                [
+                    compact_remap[t[0] as usize],
+                    compact_remap[t[1] as usize],
+                    compact_remap[t[2] as usize],
+                ]
+            })
             .collect();
         Self::from_raw(positions, triangles)
     }
@@ -545,7 +547,11 @@ mod tests {
     fn closed_box_validates_and_reports_volume() {
         let mesh = unit_box_mesh();
         mesh.validate_closed_and_oriented().unwrap();
-        assert!((mesh.signed_volume_mm3() - 1000.0).abs() < 1.0e-9, "volume {}", mesh.signed_volume_mm3());
+        assert!(
+            (mesh.signed_volume_mm3() - 1000.0).abs() < 1.0e-9,
+            "volume {}",
+            mesh.signed_volume_mm3()
+        );
         assert!((mesh.surface_area_mm2() - 600.0).abs() < 1.0e-9);
         assert_eq!(mesh.boundary_edge_count(), 0);
         assert_eq!(mesh.non_manifold_edge_count(), 0);
@@ -559,7 +565,10 @@ mod tests {
         triangles.pop();
         let open = TriMesh::from_raw(mesh.positions().to_vec(), triangles).unwrap();
         let err = open.validate_closed_and_oriented().unwrap_err();
-        assert!(matches!(err, FeaError::MeshNotClosed(_)), "expected MeshNotClosed, got {err:?}");
+        assert!(
+            matches!(err, FeaError::MeshNotClosed(_)),
+            "expected MeshNotClosed, got {err:?}"
+        );
         assert!(err.to_string().contains("open boundary"), "{err}");
 
         // Flip one triangle: the two adjacent edges are now traversed in the same direction.
@@ -592,7 +601,11 @@ mod tests {
             ..Default::default()
         };
         let welded = TriMesh::from_tessellated_contract_default(&contract).unwrap();
-        assert_eq!(welded.vertex_count(), 8, "12 x 3 duplicated records must weld to 8 corners");
+        assert_eq!(
+            welded.vertex_count(),
+            8,
+            "12 x 3 duplicated records must weld to 8 corners"
+        );
         assert_eq!(welded.triangle_count(), 12);
         welded.validate_closed_and_oriented().unwrap();
         assert!((welded.signed_volume_mm3() - 1000.0).abs() < 1.0e-9);
@@ -613,11 +626,8 @@ mod tests {
     fn empty_and_degenerate_inputs_are_explicitly_refused() {
         let err = TriMesh::from_raw(vec![], vec![]).unwrap_err();
         assert!(matches!(err, FeaError::InvalidInput(_)));
-        let err = TriMesh::from_raw(
-            vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]],
-            vec![[0, 1, 2]],
-        )
-        .unwrap_err();
+        let err =
+            TriMesh::from_raw(vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]], vec![[0, 1, 2]]).unwrap_err();
         assert!(matches!(err, FeaError::InvalidInput(_)));
         assert!(err.to_string().contains("degenerate"), "{err}");
 
