@@ -57,7 +57,7 @@
       "command": "cargo test -j 1 -p aether-kernel --test wp_k9_tolerance",
       "exit_code": 101,
       "which_test_turned_red": "sew_reports_absorbed_remaining_and_max_residual",
-      "representative_output": "panicked at crates/aether-kernel/tests/wp_k9_tolerance.rs:280 (the 'a failed sew must warn, never silently succeed' assertion); test result: FAILED. 6 passed; 1 failed",
+      "representative_output": "panicked at crates/aether-kernel/tests/wp_k9_tolerance.rs:285 (the 'a failed sew must warn, never silently succeed' assertion); test result: FAILED. 6 passed; 1 failed",
       "restored": "git checkout HEAD -- crates/aether-kernel/src/tolerance.rs, then the same command exits 0 with 7 passed",
       "evidence": "docs/evidence/waves/WP-K9/raw/mutation_silent_sew_success.log",
       "tree": "TREE=a23b2f3 (code-final tree; the log header carries the full sha)",
@@ -184,14 +184,14 @@
         "R24"
       ],
       "tests": [
-        "crates/aether-kernel-occt/tests/wp_k9_tolerance_occt.rs (4 tests)",
+        "crates/aether-kernel-occt/tests/wp_k9_tolerance_occt.rs (5 tests)",
         "crates/aether-kernel/tests/wp_k9_tolerance_auto.rs (2 tests)"
       ],
       "red_exit_code": 101,
       "red_output_summary": "Does not compile on the base (no tolerance_report / sew_solid members on the trait at all).",
       "green_command": "cargo test -j 1 -p aether-kernel-occt --features occt --test wp_k9_tolerance_occt ; cargo test -j 1 -p aether-kernel --features occt --test wp_k9_tolerance_auto",
       "green_exit_code": 0,
-      "green_output_summary": "4/4 + 2/2 pass: OCCT body-level report is 1e-7/occt_default with empty per-entity lists and a note naming BRep_Tool::Tolerance (unknown handle refused); OCCT sew of a closed box returns a new handle with unchanged volume, status sealed, and accounting=unavailable (the four counters are structurally 0 but declared unmeasured); invalid targets/unknown handles are Err; AutoKernel routes both members by handle ownership (analytic 1e-9 / OCCT 1e-7), keeps accounting=complete on the analytic path and unavailable on the OCCT path, and writes no FallbackRecord. Measured boundary: OCCT refuses to sew a single-face closed body (sphere) — recorded as not_covered #2.",
+      "green_output_summary": "5/5 + 2/2 pass: OCCT body-level report is 1e-7/occt_default with empty per-entity lists and a note naming BRep_Tool::Tolerance (unknown handle refused); OCCT sew of a closed box returns a new handle with unchanged volume, status sealed, and accounting=unavailable (the four counters are structurally 0 but declared unmeasured); invalid targets/unknown handles are Err; AutoKernel routes both members by handle ownership (analytic 1e-9 / OCCT 1e-7), keeps accounting=complete on the analytic path and unavailable on the OCCT path, and writes no FallbackRecord. Pinned boundary: OCCT refuses to sew a single-face closed body (sphere and torus are Err) while a six-face box is sewable — recorded as not_covered #2 and now covered by a test, not a prose claim.",
       "green_evidence": [
         "docs/evidence/waves/WP-K9/raw/green_occt_tolerance_runtime.log",
         "docs/evidence/waves/WP-K9/raw/green_auto_kernel_routing.log"
@@ -215,18 +215,18 @@
     "auto_kernel_routing": "cargo test -j 1 -p aether-kernel --features occt --test wp_k9_tolerance_auto -> 2 passed (raw/green_auto_kernel_routing.log)"
   },
   "test_inventory": {
-    "new_tests": 34,
+    "new_tests": 35,
     "new_tests_breakdown": {
       "crates/aether-kernel/src/tolerance.rs (#[cfg(test)] mod)": 9,
       "crates/aether-kernel/tests/wp_k9_tolerance.rs": 7,
       "crates/aether-contracts/tests/contract_v3_7.rs": 6,
       "crates/aether-app/tests/wp_k9_tolerance_product.rs": 6,
-      "crates/aether-kernel-occt/tests/wp_k9_tolerance_occt.rs (review S2)": 4,
+      "crates/aether-kernel-occt/tests/wp_k9_tolerance_occt.rs (review S2)": 5,
       "crates/aether-kernel/tests/wp_k9_tolerance_auto.rs (review S2, #![cfg(feature=\"occt\")])": 2
     },
     "removed_or_skipped_existing_tests": 0,
     "existing_assertion_updates": [],
-    "counted_with": "per-file grep of '^\\s*#\\[(tokio::)?test\\]' at the final tip: 9+7+6+6+4+2 = 34 WP-K9 tests. The workspace default suite counts the 4 aether-kernel-occt tests (that crate defaults to occt) and treats wp_k9_tolerance_auto.rs as an empty binary (the library crate's occt feature is opt-in), which is why the workspace total moved 762 -> 800 after the master merge plus the 4 runnable new tests and master's own additions."
+    "counted_with": "per-file grep of '^\\s*#\\[(tokio::)?test\\]' at the final tip: 9+7+6+6+5+2 = 35 WP-K9 tests. The five aether-kernel-occt tests and the two wp_k9_tolerance_auto tests both run in the workspace default (occt) suite (cargo unifies aether-kernel/occt through aether-app's default feature); the auto file is 0 tests only in the --no-default-features analytic run."
   },
   "gate_s": {
     "cases": 5,

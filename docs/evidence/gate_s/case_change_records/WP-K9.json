@@ -1,11 +1,11 @@
 {
   "record_id": "WP-K9-tolerance-case",
   "date": "2026-12-07",
-  "revision": "rev2 (after independent review b6cb0ee: B2 case 3/4/5 rewritten against measured product behaviour, B3 the `evaluate` `json` recording already exists so no driver-record change is requested, B1/B2 step-index consistency)",
+  "revision": "rev3 (review round 2, N1: case 3 now carries the `{op: export, kind: stp}` step its `representation` assertion reads; freeze reference moved to gate-s/baseline-v4 / FREEZE_v4)",
   "author": "impl-k9 (WP-K9 global tolerance system, register R24, tier 3)",
   "approved_by": "PENDING — Lead / gate-fix own tools/gate_s/**; this is the required case_change_record for an additive corpus + one additive assertion type",
-  "kind": "additive cases + ONE additive assertion type (`snapshot_tolerances`). No driver-record change is requested: `evaluate` steps already record `json` in the frozen driver (tools/gate_s/driver.py:302) and WP-D5's record already noted \"evaluate already records both, http does not\". No existing case, assertion, tolerance or oracle is modified.",
-  "frozen_before": "gate-s/baseline-v3 (docs/evidence/gate_s/FREEZE_v3.md)",
+  "kind": "additive cases + ONE additive assertion type (`snapshot_tolerances`). No driver-record change is requested: `evaluate` steps already record `json` in the frozen driver (`tools/gate_s/driver.py`) and WP-D5's record already noted \"evaluate already records both, http does not\". No existing case, assertion, tolerance or oracle is modified.",
+  "frozen_before": "gate-s/baseline-v4 (docs/evidence/gate_s/FREEZE_v4.md — current freeze; v3 was superseded by WP-X1)",
   "source": {
     "draft": "docs/evidence/waves/WP-K9/gate_s_cases_draft.json",
     "proven_red": "docs/evidence/waves/WP-K9/proven_red.json",
@@ -24,40 +24,64 @@
       "id": "WP-K9-R24-analytic-box-tolerance",
       "build": "analytic",
       "class": "M",
-      "register_ids": ["R24"],
-      "expect": ["snapshot_tolerances: step_index 0, solid_tolerance_mm 1e-9 (abs 1e-21), max_entity 1e-9, tolerance_source analytic_exact, note null"],
+      "register_ids": [
+        "R24"
+      ],
+      "expect": [
+        "snapshot_tolerances: step_index 0, solid_tolerance_mm 1e-9 (abs 1e-21), max_entity 1e-9, tolerance_source analytic_exact, note null"
+      ],
       "why": "register R24: the kernel could not state the accuracy of the geometry it produced. This case pins the analytic default from contract v3.7 D20.4 on the shipped evaluate path, not in a unit test."
     },
     {
       "id": "WP-K9-R24-tolerance-propagates-through-boolean",
       "build": "both",
       "class": "M",
-      "register_ids": ["R24"],
-      "expect": ["snapshot_tolerances: step_index 2, solid_tolerance_mm 2e-9 (abs 1e-21), tolerance_source propagated_boolean"],
+      "register_ids": [
+        "R24"
+      ],
+      "expect": [
+        "snapshot_tolerances: step_index 2, solid_tolerance_mm 2e-9 (abs 1e-21), tolerance_source propagated_boolean"
+      ],
       "why": "the lie this corpus exists to catch: a constant written on every snapshot passes the box case and fails this one. The boolean rule (max(base, tool) + 1e-9, contract v3.7 D20.2.1) must be observable in the delivered snapshot: 1e-9 + 1e-9 = 2e-9, not 1e-9. The fixture is analytic-owned in both builds (D16 #1/#3), so `both` is correct here."
     },
     {
       "id": "WP-K9-R24-occt-owned-body-tolerance",
       "build": "default",
       "class": "M",
-      "register_ids": ["R24"],
-      "expect": ["representation MANIFOLD", "snapshot_tolerances: step_index 1, solid_tolerance_mm 1e-7 (abs 1e-21), tolerance_source occt_default, note present, face/edge/vertex lists empty"],
-      "why": "contract v3.7 D20.4: an OCCT-owned body must report Precision::Confusion (1e-7 mm) and — because cadrum exposes no BRep_Tool::Tolerance — must carry a note saying the per-entity values are unavailable. The fixture forces OCCT ownership with a true rolling-ball fillet (D16 #11); a PLAIN BOX does not test this (it stays analytic-owned in both builds, see the next case). `build: default` is required: the analytic build has no OCCT-owned handle by construction."
+      "register_ids": [
+        "R24"
+      ],
+      "expect": [
+        "representation MANIFOLD (read from the exported STEP bytes, hence the export step)",
+        "export stp: HTTP 200, payload > 1000 B (measured 32371 B, MANIFOLD_SOLID_BREP=1, FACETED_BREP=0)",
+        "snapshot_tolerances: step_index 1, solid_tolerance_mm 1e-7 (abs 1e-21), tolerance_source occt_default, note present, face/edge/vertex lists empty"
+      ],
+      "why": "contract v3.7 D20.4: an OCCT-owned body must report Precision::Confusion (1e-7 mm) and — because cadrum exposes no BRep_Tool::Tolerance — must carry a note saying the per-entity values are unavailable. The fixture forces OCCT ownership with a true rolling-ball fillet (D16 #11); a PLAIN BOX does not test this (it stays analytic-owned in both builds, see the next case). `build: default` is required: the analytic build has no OCCT-owned handle by construction. The `{op: export, kind: stp}` step is required by the frozen `representation` assertion (it reads the exported bytes); without it the case is UNKNOWN (review round 2, N1)."
     },
     {
       "id": "WP-K9-R24-occt-build-box-stays-analytic",
       "build": "default",
       "class": "M",
-      "register_ids": ["R24"],
-      "expect": ["snapshot_tolerances: step_index 0, solid_tolerance_mm 1e-9 (abs 1e-21), tolerance_source analytic_exact, note null"],
+      "register_ids": [
+        "R24"
+      ],
+      "expect": [
+        "snapshot_tolerances: step_index 0, solid_tolerance_mm 1e-9 (abs 1e-21), tolerance_source analytic_exact, note null"
+      ],
       "why": "contract D16 R1: routing follows the handle, not the build. A plain box is analytic-first in both builds, so the product (OCCT) build must still report analytic_exact 1e-9. A build-wide switch would report occt_default here and must fail."
     },
     {
       "id": "WP-K9-R24-tolerance-report-does-not-disturb-the-delivery",
       "build": "both",
       "class": "M",
-      "register_ids": ["R24"],
-      "expect": ["volume 750000 rel 1e-6 (iso_b0_box = 2 x 200x150x25)", "STEP payload > 1000 B (scalar export_bytes_gt, export kind stp)", "snapshot_tolerances: step_index 1, 1e-9, analytic_exact"],
+      "register_ids": [
+        "R24"
+      ],
+      "expect": [
+        "volume 750000 rel 1e-6 (iso_b0_box = 2 x 200x150x25)",
+        "STEP payload > 1000 B (scalar export_bytes_gt, export kind stp)",
+        "snapshot_tolerances: step_index 1, 1e-9, analytic_exact"
+      ],
       "why": "regression guard: the tolerance system is additive reporting. The last step must still measure exactly 200*150*25 = 750000 mm^3 in both builds, its STEP payload must stay non-trivial, and the tolerance report on the same step must not change how the geometry is produced. This adds the tolerance dimension to the delivery coverage the frozen corpus already has (C-AUDIT-E1-box-exact) rather than replacing it."
     }
   ],
@@ -83,7 +107,9 @@
     "B2 case 4: pocket-fixture step 2 is propagated_boolean/2e-9, and `no_stale_state` only means 'a failed evaluate must not return stale snapshots' (model.py:771-777) — case rewritten as the plain-box routing case with no must_fail machinery.",
     "B2 case 5: `export_bytes_gt` is a scalar (model.py:688-694 does int(spec)), STEP kind is `stp` and needs an `export` step, and `iso_b0_box` is 750000 mm^3 (2 x 200x150x25), not 400000 — all three fixed.",
     "B2 record step number: `snapshots/1` -> step_index 2 (the draft and the product test both say step 2).",
-    "B3: the `json` recording claim was false; only the `snapshot_tolerances` assertion is requested now."
+    "B3: the `json` recording claim was false; only the `snapshot_tolerances` assertion is requested now.",
+    "N1 (review round 2): the OCCT-owned case had `representation: MANIFOLD` but no `export` step, so the frozen assertion was absent and the case could only be UNKNOWN. The `{op: export, kind: stp}` step is added (measured on the product process: 200 / 32371 B / MANIFOLD_SOLID_BREP=1 / FACETED_BREP=0).",
+    "Freeze baseline drift (review round 2): draft + record now reference gate-s/baseline-v4 / FREEZE_v4.md, the current freeze, instead of gate-s/baseline-v3."
   ],
   "notes": [
     "All five cases are new case ids in a new corpus file; the frozen corpus files (a_matrix.json, b_delivery.json, c_honesty.json, wp03_schema.json, wp_k5_channels.json) are untouched by this WP.",

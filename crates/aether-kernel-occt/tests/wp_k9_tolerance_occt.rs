@@ -107,6 +107,41 @@ fn occt_sew_is_a_real_sew_and_states_what_it_cannot_measure() {
 }
 
 #[test]
+fn occt_refuses_to_sew_single_face_closed_bodies() {
+    // OCCT's sewing operator needs boundary edges. A closed MULTI-face body (box: six faces) is
+    // sewable, while a closed SINGLE-face body (sphere / torus) has no boundary edge at all and is
+    // refused with the reason spelled out. This is the boundary the report states as a limit, so it
+    // is pinned by a test instead of a prose claim.
+    let kernel = OcctKernel::new();
+    let box_handle = kernel
+        .create_box(100.0, 80.0, 50.0, "k9_sew_box")
+        .expect("OCCT must create a box");
+    let (_, report) = kernel
+        .sew_solid(box_handle, 1e-6)
+        .expect("a six-face closed body is sewable");
+    assert_eq!(report.status, SewStatusContract::Sealed);
+
+    let sphere = kernel
+        .sphere_solid(10.0, [0.0, 0.0, 0.0], "k9_sew_sphere")
+        .expect("OCCT must create a sphere");
+    let error = kernel
+        .sew_solid(sphere, 1e-6)
+        .expect_err("a single-face closed sphere has no boundary edge to sew and must be refused");
+    assert!(
+        error.contains("closed shell"),
+        "the refusal must state the real reason (no closed shell from sewing), got: {error}"
+    );
+
+    let torus = kernel
+        .torus_solid(20.0, 5.0, [0.0, 0.0, 0.0], [0.0, 0.0, 1.0], "k9_sew_torus")
+        .expect("OCCT must create a torus");
+    assert!(
+        kernel.sew_solid(torus, 1e-6).is_err(),
+        "a single-face closed torus has no boundary edge to sew and must be refused"
+    );
+}
+
+#[test]
 fn occt_sew_refuses_bad_targets() {
     let (kernel, handle) = occt_box();
     for bad in [0.0, -1.0, f64::NAN, f64::INFINITY, 5.0] {

@@ -86,9 +86,9 @@ fn auto_kernel_sew_stays_on_the_owner_and_keeps_its_accounting() {
 
     // OCCT-owned body: the sew request must be routed to OCCT, whose accounting is honestly
     // unavailable. A closed frustum is used (3 faces with boundary edges) because OCCT's sewing
-    // operator needs boundary edges: a single-face closed body (sphere/torus) has none, and OCCT
-    // answers "1 faces do not form exactly one closed shell … result contains no shell" (which the
-    // direct OcctKernel test records as a real refusal, not as success).
+    // operator needs boundary edges; a single-face closed body (sphere/torus) has none and is
+    // refused — pinned by the direct-kernel test
+    // `aether_kernel_occt ... occt_refuses_to_sew_single_face_closed_bodies`.
     let frustum = kernel
         .cone_solid(10.0, 5.0, 20.0, [0.0, 0.0, 0.0], [0.0, 0.0, 1.0], "k9_sew_cone")
         .expect("frustum cone");
