@@ -79,7 +79,8 @@ use std::time::Instant;
 use aether_contracts::{
     AccuracyContract, ConstructiveOpKind, ConstructiveStepSnapshot, EdgeMetadataContract, FaceMetadataContract,
     MaterialDensitySource, RepresentationHonesty, RepresentationKind, SourceSpanContract, TessellatedSolidContract,
-    DEFAULT_MATERIAL_DENSITY_KG_M3,
+    ToleranceReportContract, ToleranceSourceContract, DEFAULT_MATERIAL_DENSITY_KG_M3, MAX_ENTITY_TOLERANCE_MM,
+    OCCT_CONFUSION_TOL_MM,
 };
 use cadrum::{Mesh, Solid, Tessellation};
 
@@ -244,6 +245,10 @@ pub(crate) fn export_snapshot(
             RepresentationKind::ManifoldSolidBrep,
             AccuracyContract::exact(),
         )),
+        // Contract v3.7 D20.1 / D20.4: an OCCT body's stated accuracy is `Precision::Confusion`
+        // (1e-7 mm). Reported at body level only: the cadrum bridge exposes no per-entity
+        // `BRep_Tool::Tolerance`, and inventing one would be a lie, so the note says so.
+        tolerances: Some(occt_body_tolerance_report()),
     };
     // WP-D1 / M07: one place converts the backend's unit-density second moment into kg·m² at the
     // workspace material density (or reports the missing density/integrator explicitly).
@@ -398,4 +403,31 @@ fn contract_from_mesh(
         triangle_face_ids,
         edge_polylines,
     })
+}
+
+/// The tolerance report an OCCT-owned body can honestly make (contract v3.7 D20.1 / D20.4).
+///
+/// `solid_tolerance_mm` is `Precision::Confusion()` — the OCCT modelling accuracy — and the
+/// per-entity lists are **empty on purpose**: `cadrum` does not expose `BRep_Tool::Tolerance`, so a
+/// per-face/edge number would have to be invented. The note names the limitation instead.
+pub(crate) fn occt_body_tolerance_report() -> ToleranceReportContract {
+    debug_assert!(OCCT_CONFUSION_TOL_MM > 0.0 && OCCT_CONFUSION_TOL_MM <= MAX_ENTITY_TOLERANCE_MM);
+    ToleranceReportContract {
+        solid_tolerance_mm: OCCT_CONFUSION_TOL_MM,
+        max_entity_tolerance_mm: OCCT_CONFUSION_TOL_MM,
+        tolerance_source: ToleranceSourceContract::OcctDefault,
+        rule: format!(
+            "OCCT Precision::Confusion: {OCCT_CONFUSION_TOL_MM:.3e} mm, body level (contract v3.7 D20.4)"
+        ),
+        face_tolerances: Vec::new(),
+        edge_tolerances: Vec::new(),
+        vertex_tolerances: Vec::new(),
+        stored_topological_tolerance_mm: None,
+        note: Some(
+            "per-entity tolerances are unavailable on the OCCT backend: the cadrum bridge exposes no \
+             BRep_Tool::Tolerance; the body-level Precision::Confusion value is reported instead of \
+             inventing per-face numbers (contract v3.7 D20.4)"
+                .to_string(),
+        ),
+    }
 }

@@ -249,7 +249,7 @@ fn sew_reports_absorbed_remaining_and_max_residual() {
     let handle = kernel.create_box(100.0, 80.0, 50.0, "wp_k9_sew_box").expect("create_box");
 
     // A closed body has nothing to sew: the report must say so instead of inventing a repair.
-    let (sealed_handle, sealed) = kernel.sew_solid(handle, 1e-6).expect("sewing a closed box cannot fail");
+    let (sealed_handle, sealed) = kernel.sew_solid_report(handle, 1e-6).expect("sewing a closed box cannot fail");
     assert_eq!(sealed.gaps_found, 0);
     assert_eq!(sealed.gaps_absorbed, 0);
     assert_eq!(sealed.gaps_remaining, 0);
@@ -284,10 +284,10 @@ fn sew_reports_absorbed_remaining_and_max_residual() {
     assert!(refused_report.warning.is_some(), "a failed sew must warn, never silently succeed");
 
     // Bad targets are caller errors, not silent no-ops.
-    assert!(kernel.sew_solid(handle, 0.0).is_err());
-    assert!(kernel.sew_solid(handle, -1.0).is_err());
-    assert!(kernel.sew_solid(handle, f64::NAN).is_err());
-    assert!(kernel.sew_solid(9_999, 1e-4).is_err());
+    assert!(kernel.sew_solid_report(handle, 0.0).is_err());
+    assert!(kernel.sew_solid_report(handle, -1.0).is_err());
+    assert!(kernel.sew_solid_report(handle, f64::NAN).is_err());
+    assert!(kernel.sew_solid_report(9_999, 1e-4).is_err());
 }
 
 // ---------------------------------------------------------------------------

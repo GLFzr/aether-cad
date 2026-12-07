@@ -15,6 +15,18 @@ pub use contract_v3::honesty::{
     RepresentationKind, StepSchema, REPRESENTATION_HONESTY_FIELDS, SNAPSHOT_HONESTY_FIELD,
 };
 
+// Contract v3.7 addendum (WP-K9 / register R24): the global tolerance system. Additive only — the
+// D1–D19 items keep their meaning. See `docs/evidence/T15.0b_contract.md` § "Contract v3.7 附录"
+// for the normative prose, `crates/aether-contracts/tests/contract_v3_7.rs` for the pinned
+// contract tests and `crates/aether-kernel/tests/wp_k9_tolerance.rs` for the measured behaviour.
+pub mod contract_v3_7;
+
+pub use contract_v3_7::tolerance::{
+    EntityToleranceContract, SewReportContract, SewStatusContract, ToleranceEntityKind, ToleranceReportContract,
+    ToleranceSourceContract, ANALYTIC_EXACT_TOL_MM, MAX_ENTITY_TOLERANCE_MM, OCCT_CONFUSION_TOL_MM,
+    SNAPSHOT_TOLERANCES_FIELD,
+};
+
 // ============================================================================
 // 1. Source Span & Physical Units Contracts
 // ============================================================================
@@ -464,6 +476,19 @@ pub struct ConstructiveStepSnapshot {
     /// `degraded: false`.
     #[serde(default)]
     pub representation_honesty: Option<RepresentationHonesty>,
+    /// Contract v3.7 D20.1: the per-entity tolerance model of this step's resulting geometry.
+    ///
+    /// JSON key frozen by [`SNAPSHOT_TOLERANCES_FIELD`] (`"tolerances"`). `None` only for synthetic
+    /// snapshots that describe no real geometry result; every backend-produced snapshot fills it
+    /// (analytic → `1e-9` mm or the facet chord deviation; OCCT → `1e-7` mm `Precision::Confusion`
+    /// reported at body level, because the bridge exposes no per-entity tolerance).
+    ///
+    /// This is an **accuracy statement**, not a modelling request: it is what the geometry can be
+    /// trusted to, derived from the operation chain (a boolean takes the worse operand plus one
+    /// round-off step, an isometry preserves it, a scale multiplies it, sewing raises it to the
+    /// measured residual it absorbed).
+    #[serde(default)]
+    pub tolerances: Option<ToleranceReportContract>,
 }
 
 impl ConstructiveStepSnapshot {
@@ -621,6 +646,31 @@ pub trait GeometryKernelTrait: Send + Sync {
         _feature_tag: &str,
     ) -> Result<u64, String> {
         Err("torus_solid: unsupported by this kernel (contract v3.5 D18 #3)".into())
+    }
+
+    /// WP-K9 / R24 (contract v3.7 D20.1): the per-entity tolerance model of `handle`.
+    ///
+    /// The default is an explicit `Err` (D17 rule 1): a backend that cannot state its tolerances
+    /// must refuse, never return an empty or all-zero report that a consumer would read as
+    /// "exact". The returned report must satisfy [`ToleranceReportContract::validate`].
+    fn tolerance_report(
+        &self,
+        _handle: u64,
+    ) -> Result<crate::contract_v3_7::tolerance::ToleranceReportContract, String> {
+        Err("tolerance_report: unsupported by this kernel (contract v3.7 D20.1)".into())
+    }
+
+    /// WP-K9 / R24 (contract v3.7 D20.3): sew `handle` at `target_tolerance_mm`.
+    ///
+    /// Returns a **new** handle plus the report; `Ok(base_handle)` is a LIE and is not allowed
+    /// (D20.3.4: a sewing pass that changed nothing must return `Err` or the unchanged handle with
+    /// `status = not_sealed` and a warning). The default is an explicit `Err`.
+    fn sew_solid(
+        &self,
+        _handle: u64,
+        _target_tolerance_mm: f64,
+    ) -> Result<(u64, crate::contract_v3_7::tolerance::SewReportContract), String> {
+        Err("sew_solid: unsupported by this kernel (contract v3.7 D20.3)".into())
     }
 
     fn boolean_op(
@@ -915,6 +965,7 @@ impl GeometryKernelTrait for DeterministicMockKernel {
             mass_property_note: Some(NO_DENSITY_ASSIGNED_REASON.to_string()),
             density_source: None,
             representation_honesty: None,
+            tolerances: None,
         })
     }
 }

@@ -460,6 +460,131 @@ impl ToleranceModel {
 }
 
 // ---------------------------------------------------------------------------
+// Contract projection (contract v3.7 D20.1 / D20.3)
+// ---------------------------------------------------------------------------
+
+fn entity_kind_to_contract(kind: EntityKind) -> aether_contracts::ToleranceEntityKind {
+    match kind {
+        EntityKind::Solid => aether_contracts::ToleranceEntityKind::Solid,
+        EntityKind::Face => aether_contracts::ToleranceEntityKind::Face,
+        EntityKind::Edge => aether_contracts::ToleranceEntityKind::Edge,
+        EntityKind::Vertex => aether_contracts::ToleranceEntityKind::Vertex,
+    }
+}
+
+fn source_to_contract(source: ToleranceSource) -> aether_contracts::ToleranceSourceContract {
+    use aether_contracts::ToleranceSourceContract as C;
+    match source {
+        ToleranceSource::AnalyticExact => C::AnalyticExact,
+        ToleranceSource::OcctDefault => C::OcctDefault,
+        ToleranceSource::FacetChord => C::FacetChord,
+        ToleranceSource::Declared => C::Declared,
+        ToleranceSource::PropagatedBoolean => C::PropagatedBoolean,
+        ToleranceSource::PreservedIsometry => C::PreservedIsometry,
+        ToleranceSource::Scaled => C::Scaled,
+        ToleranceSource::SewAbsorbed => C::SewAbsorbed,
+    }
+}
+
+fn map_to_records(
+    kind: EntityKind,
+    values: &BTreeMap<u32, f64>,
+) -> Vec<aether_contracts::EntityToleranceContract> {
+    values
+        .iter()
+        .map(|(id, value)| aether_contracts::EntityToleranceContract {
+            kind: entity_kind_to_contract(kind),
+            id: *id,
+            tolerance_mm: *value,
+        })
+        .collect()
+}
+
+impl ToleranceModel {
+    /// Project the model into the frozen contract report (contract v3.7 D20.1).
+    ///
+    /// `stored_topological_tolerance_mm` is passed by the caller because only the caller has the
+    /// B-Rep: it is the legacy `1e-7`-class record the STEP writer uses, reported separately from
+    /// the decision tolerance (see the module documentation).
+    pub fn to_contract(&self, stored_topological_tolerance_mm: Option<f64>) -> aether_contracts::ToleranceReportContract {
+        aether_contracts::ToleranceReportContract {
+            solid_tolerance_mm: self.solid_tolerance_mm,
+            max_entity_tolerance_mm: self.max_entity_tolerance_mm(),
+            tolerance_source: source_to_contract(self.source),
+            rule: self.rule_statement(),
+            face_tolerances: map_to_records(EntityKind::Face, &self.face_tolerances_mm),
+            edge_tolerances: map_to_records(EntityKind::Edge, &self.edge_tolerances_mm),
+            vertex_tolerances: map_to_records(EntityKind::Vertex, &self.vertex_tolerances_mm),
+            stored_topological_tolerance_mm,
+            note: None,
+        }
+    }
+
+    /// One-line statement of where this model's body tolerance comes from.
+    pub fn rule_statement(&self) -> String {
+        match self.source {
+            ToleranceSource::AnalyticExact => format!(
+                "analytical closed form: {:.3e} mm (contract v3.7 D20.4)",
+                self.solid_tolerance_mm
+            ),
+            ToleranceSource::OcctDefault => format!(
+                "OCCT Precision::Confusion: {:.3e} mm (contract v3.7 D20.4)",
+                self.solid_tolerance_mm
+            ),
+            ToleranceSource::FacetChord => format!(
+                "faceted body: tolerance = chord deviation {:.6} mm (contract v3.7 D20.4)",
+                self.solid_tolerance_mm
+            ),
+            ToleranceSource::Declared => format!("declared by the caller: {:.12e} mm", self.solid_tolerance_mm),
+            ToleranceSource::PropagatedBoolean => format!(
+                "boolean: max(base, tool) + {:.3e} = {:.12e} mm (contract v3.7 D20.2.1)",
+                ANALYTIC_EXACT_TOL_MM, self.solid_tolerance_mm
+            ),
+            ToleranceSource::PreservedIsometry => format!(
+                "rigid transform: preserved {:.12e} mm (contract v3.7 D20.2.2)",
+                self.solid_tolerance_mm
+            ),
+            ToleranceSource::Scaled => format!(
+                "scale: operand tolerance x factor = {:.12e} mm (contract v3.7 D20.2.3)",
+                self.solid_tolerance_mm
+            ),
+            ToleranceSource::SewAbsorbed => format!(
+                "sew: raised to the measured absorbed residual {:.12e} mm (contract v3.7 D20.2.4)",
+                self.solid_tolerance_mm
+            ),
+        }
+    }
+}
+
+impl SewReport {
+    /// Project the report into the frozen contract form (contract v3.7 D20.3).
+    pub fn to_contract(&self) -> aether_contracts::SewReportContract {
+        use aether_contracts::SewStatusContract as C;
+        aether_contracts::SewReportContract {
+            target_tolerance_mm: self.target_tolerance_mm,
+            gaps_found: self.gaps_found,
+            gaps_absorbed: self.gaps_absorbed,
+            gaps_remaining: self.gaps_remaining,
+            max_residual_mm: self.max_residual_mm,
+            vertices_merged: self.vertices_merged,
+            status: match self.status {
+                SewStatus::Sealed => C::Sealed,
+                SewStatus::PartiallySealed => C::PartiallySealed,
+                SewStatus::NotSealed => C::NotSealed,
+            },
+            warning: self.warning.clone(),
+            accounting: if self.backend == "analytic" {
+                "complete".to_string()
+            } else {
+                format!("unavailable: {} (backend {})", self.result_representation, self.backend)
+            },
+            backend: self.backend.clone(),
+            result_representation: self.result_representation.clone(),
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Sewing / healing
 // ---------------------------------------------------------------------------
 

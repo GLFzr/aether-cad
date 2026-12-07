@@ -682,10 +682,13 @@ impl HybridGeometryKernel {
         }
     }
 
-    /// WP-K9 / R24: sew `handle` at `target_tolerance_mm`, returning the new handle and the report
-    /// (contract v3.7 D20.3). The exact B-Rep is dropped from the sewn body: welding moves vertices,
-    /// so keeping the pre-weld exact record would be a lie.
-    pub fn sew_solid(
+    /// WP-K9 / R24: sew `handle` at `target_tolerance_mm`, returning the new handle and the
+    /// kernel-level report (contract v3.7 D20.3). The exact B-Rep is dropped from the sewn body:
+    /// welding moves vertices, so keeping the pre-weld exact record would be a lie.
+    ///
+    /// This is the inherent, full-report form; the trait method [`crate::tolerance`]'s
+    /// `sew_solid` returns the same operation projected into the frozen contract report.
+    pub fn sew_solid_report(
         &self,
         handle: u64,
         target_tolerance_mm: f64,
@@ -1389,6 +1392,13 @@ impl GeometryKernelTrait for HybridGeometryKernel {
             mass_property_note: None,
             density_source: None,
             representation_honesty: Some(honesty),
+            // Contract v3.7 D20.1: the tolerance model the kernel recorded for this handle. The
+            // stored topological record is read from the B-Rep and kept separate from the decision
+            // tolerance (module docs of `crate::tolerance`).
+            tolerances: self.tolerance_model(handle).map(|model| {
+                let stored = crate::tolerance::ToleranceModel::stored_topology_tolerance_mm(&st.solid);
+                model.to_contract(stored)
+            }),
         };
         // WP-D1 / M07: an explicitly assigned density is used as-is; with no assignment the
         // documented default material (structural steel) is used and labelled as an assumption.
@@ -1451,6 +1461,33 @@ impl GeometryKernelTrait for HybridGeometryKernel {
     fn edge_metadata(&self, handle: u64) -> Result<Vec<EdgeMetadataContract>, String> {
         let st = self.get_solid(handle)?;
         Ok(to_edge_metadata(&st.solid.edges))
+    }
+
+    fn tolerance_report(
+        &self,
+        handle: u64,
+    ) -> Result<aether_contracts::ToleranceReportContract, String> {
+        // WP-K9 / R24 (contract v3.7 D20.1): refuse an unknown handle instead of reporting the
+        // backend default for a body that does not exist.
+        let st = self.get_solid(handle)?;
+        let model = self
+            .tolerance_model(handle)
+            .ok_or_else(|| format!("tolerance_report: no tolerance model recorded for handle {handle}"))?;
+        let stored = crate::tolerance::ToleranceModel::stored_topology_tolerance_mm(&st.solid);
+        let report = model.to_contract(stored);
+        report.validate()?;
+        Ok(report)
+    }
+
+    fn sew_solid(
+        &self,
+        handle: u64,
+        target_tolerance_mm: f64,
+    ) -> Result<(u64, aether_contracts::SewReportContract), String> {
+        let (new_handle, report) = self.sew_solid_report(handle, target_tolerance_mm)?;
+        let contract = report.to_contract();
+        contract.validate()?;
+        Ok((new_handle, contract))
     }
 
     fn write_step(&self, handle: u64) -> Result<Vec<u8>, String> {
