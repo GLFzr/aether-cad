@@ -1,7 +1,7 @@
-# WP-I2 named acceptance tests (three plan criteria + B1 regressions, post-K9 merged tree)
-# HEAD: 8ec04728aa923f6d1e5f36dc1e89035ead4dee47
+# WP-I2 named acceptance tests (three plan criteria + B1 regressions, FINAL merged tree)
+# HEAD: be91d23d7186db74ea7a5f707428cdaecfb30250
 
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.11s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.83s
      Running tests\wp_i2_tolerance_pmi.rs (G:/newcad/target/WP-I2\debug\deps\wp_i2_tolerance_pmi-4a8fdf0e7609fdb1.exe)
 
 running 6 tests
@@ -17,10 +17,8 @@ test worst_case_clearance_is_answered_from_the_tolerance_snapshot ... ok
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
 
-   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-I2\crates\aether-contracts)
-   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-I2\crates\aether-math)
    Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I2\crates\aether-kernel)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 08s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 41.84s
      Running tests\wp_i2_tolerance_pmi.rs (G:/newcad/target/WP-I2\debug\deps\wp_i2_tolerance_pmi-45af2c76cfbcdce3.exe)
 
 running 8 tests
@@ -36,5 +34,5 @@ test pmi_is_refused_on_a_non_ap242_payload ... ok
 test step_pmi_entities_count ... [WP-I2] STEP PMI census = StepPmiCensus { datum_features: 1, geometric_tolerances: 1, dimensional_sizes: 1, total: 3 }
 ok
 
-test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
