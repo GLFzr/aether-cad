@@ -12,9 +12,8 @@ use aether_contracts::contract_v3_7::tolerance::{
     SNAPSHOT_TOLERANCES_FIELD,
 };
 use aether_contracts::{
-    ConstructiveStepSnapshot, DeterministicMockKernel, GeometryKernelTrait,
-    SewReportContract as ReexportedSew, ToleranceReportContract as ReexportedTolerance,
-    SNAPSHOT_TOLERANCES_FIELD as REEXPORTED_FIELD,
+    ConstructiveStepSnapshot, DeterministicMockKernel, GeometryKernelTrait, SewReportContract as ReexportedSew,
+    ToleranceReportContract as ReexportedTolerance, SNAPSHOT_TOLERANCES_FIELD as REEXPORTED_FIELD,
 };
 
 fn valid_report() -> ToleranceReportContract {
