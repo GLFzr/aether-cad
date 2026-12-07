@@ -156,8 +156,9 @@ $ python tools/docs_gate/gen_final_block.py --dry-run
 
 - **B1｜§4.1 v3 行的"被测源码"与计数来源混用**：157/114/8/25/9/10 来自 `report_baseline_v3.json`（`tested_source_commit=df80327`），
   行内却写 `7da123e`（那是 `report_full_v3.json`/冻结 tag 的源码）。另建议在 §4.1 每行标 `fast/full` 档（v1–v3 为 fast，final 为 full），避免不同档数字并排。
-- **B2｜错误交叉引用**：PHASE16 §5.16 与 CAPABILITY_SCOPE S1 均写"已在 WP-X1 REPORT §2.3 披露"，但 `WP-X1/REPORT.md` 没有 §2.3，也无该披露；
-  实际披露在 `WP-K8/REPORT §3.7`、`WP-K9/REPORT §4 #8`、`WP-D6/REPORT §2 动作4/§5`、`WP-I9/REPORT §4.3/§5`。改引用到这些位置（或 X1 的 `coverage_triage.md`）。
+- **B2｜错误交叉引用（"WP-X1 REPORT §2.3"）**：PHASE16 §5.16 与 CAPABILITY_SCOPE S1 均写"已在 WP-X1 REPORT §2.3 披露"，但 `WP-X1/REPORT.md` 只有 §2.1/§2.2，没有 §2.3，
+  全文件也没有"草案未安装"的披露（该说法同样出现在 master 的 `FREEZE_v4.md §3`，属同一个坏引用）。实际披露在 `FREEZE_v4 §3`（"其他 WP 草案用例（D6/I2/I7/K8/K9/I9）：未安装"）
+  与各 WP 自身报告（`WP-K8/REPORT §3.7`、`WP-K9/REPORT §4 #8`、`WP-D6/REPORT §2 动作4/§5`、`WP-I9/REPORT §4.3/§5`）。改引用到这些位置，或给 WP-X1 REPORT 补一个真实的 §2.3。
 - **B3｜WP-K10 矩阵行"有条件可信（0 阻塞复审）"缺复审落盘**：`WP-K10/REVIEW.md` 只有首轮"不可信（P0）"；修复 commit `0b70baf` 的 green 日志在 `WP-K10/raw/`，但 REVIEW.md 未追加复审结论。
   建议补一行复审签字（或矩阵注明"P0 已由 0b70baf 修复，Lead 复核未落盘"）。
 - **B4｜`check_final_consistency.py` 未接入门禁**：`tools/lead_gate/gates.sh`、`tools/docs_gate/acceptance.sh` 均未调用它；判据 5 目前靠人工命令。建议并入 docs gate 或 W7 门禁，让"机器比对"常态生效。
