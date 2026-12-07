@@ -147,7 +147,7 @@ fn sew_report_cannot_claim_sealed_with_open_gaps() {
 }
 
 #[test]
-fn tolerance_report_carries_the_frozen_five_key_shape() {
+fn tolerance_report_carries_the_frozen_nine_key_shape() {
     let report = valid_report();
     let json = serde_json::to_value(&report).expect("the report must serialise");
     let object = json.as_object().expect("a report is a JSON object");

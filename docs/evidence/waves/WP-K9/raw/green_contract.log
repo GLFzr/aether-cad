@@ -1,12 +1,15 @@
+# TREE=286fcfa70ff11f66b6e7efb7c4c11180e372a70c (docs(wp-k9): review round 1 S1/S2/S8 disposition in REPORT+proven_red (34 tests, mutation logs stamped with TREE, OCCT single-face sewing boundary))
+# command: cargo test -j 1 -p aether-contracts --test contract_v3_7
+
    Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-contracts)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.18s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.20s
      Running tests\contract_v3_7.rs (G:/newcad/target/WP-K9\debug\deps\contract_v3_7-54ca624ad500b236.exe)
 
 running 6 tests
 test sew_report_cannot_claim_sealed_with_open_gaps ... ok
 test snapshot_tolerances_key_is_frozen_and_optional ... ok
 test tolerance_defaults_are_the_documented_values ... ok
-test tolerance_report_carries_the_frozen_five_key_shape ... ok
+test tolerance_report_carries_the_frozen_nine_key_shape ... ok
 test tolerance_report_validates_values_and_bounds ... ok
 test trait_defaults_refuse_instead_of_reporting_a_zero_tolerance ... ok
 

@@ -32,9 +32,9 @@ const BOX_WITH_POCKET_SOURCE: &str = concat!(
     "let plate = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm) ",
     "|> boolean_subtract(tool = pocket);"
 );
-/// A body forced onto the OCCT backend by a true rolling-ball fillet (contract D16 #11).
-const OCCT_OWNED_SOURCE: &str = "let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)\n\
-     |> fillet(target = edges(convex && parallel(+Z)), radius = 3.0mm);";
+/// A body forced onto the OCCT backend by a true rolling-ball fillet (contract D16 #11). It is shipped
+/// as a fixture so the Gate-S draft and this test read the very same model.
+const OCCT_OWNED_SOURCE: &str = include_str!("../../../docs/evidence/waves/WP-K9/fixtures/wp_k9_fillet_box.aether");
 
 /// `POST /api/evaluate` and return the parsed JSON body.
 fn evaluate(source: &str) -> Value {
@@ -165,7 +165,17 @@ fn box_stays_analytic_owned_in_the_occt_build() {
 #[test]
 fn occt_owned_body_reports_precision_confusion() {
     let body = evaluate(OCCT_OWNED_SOURCE);
-    let last = body["snapshots"].as_array().expect("snapshots").len() - 1;
+    let count = body["snapshots"].as_array().expect("snapshots").len();
+    assert_eq!(
+        count, 2,
+        "the shipped fillet fixture must be exactly two steps (box, fillet); the Gate-S draft pins step_index 1"
+    );
+    let last = count - 1;
+    assert_eq!(last, 1);
+    // Step 0 is the analytic box: it must stay analytic_exact (the fillet is what moves ownership).
+    let box_tolerance = snapshot_tolerance(&body, 0);
+    assert_eq!(box_tolerance["tolerance_source"], "analytic_exact");
+    assert_eq!(as_f64(&box_tolerance["solid_tolerance_mm"], "step 0 tolerance"), 1e-9);
     let tolerance = snapshot_tolerance(&body, last);
     assert_eq!(
         tolerance["tolerance_source"], "occt_default",

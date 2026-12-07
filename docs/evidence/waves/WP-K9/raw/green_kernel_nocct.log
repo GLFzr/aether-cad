@@ -1,5 +1,8 @@
+# TREE=286fcfa70ff11f66b6e7efb7c4c11180e372a70c (docs(wp-k9): review round 1 S1/S2/S8 disposition in REPORT+proven_red (34 tests, mutation logs stamped with TREE, OCCT single-face sewing boundary))
+# command: cargo test -j 1 -p aether-kernel --no-default-features --test wp_k9_tolerance
+
    Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-kernel)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 11s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.17s
      Running tests\wp_k9_tolerance.rs (G:/newcad/target/WP-K9\debug\deps\wp_k9_tolerance-3fc5fb01693be9e4.exe)
 
 running 7 tests

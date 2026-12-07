@@ -1,0 +1,11 @@
+// WP-K9 fixture: a box forced onto the OCCT backend by a true rolling-ball fillet (contract D16 #11,
+// OCCT-first feature). Two constructive steps:
+//   0 = box(dx=100, dy=80, dz=50)                     -> analytic-owned, analytic_exact 1e-9 mm
+//   1 = fillet(edges(convex && parallel(+Z)), r=3mm)  -> OCCT-owned, occt_default 1e-7 mm
+// The last step is what Gate-S case WP-K9-R24-occt-body-tolerance reads from the shipped
+// `/api/evaluate` snapshot: contract v3.7 D20.4 requires the OCCT body-level Precision::Confusion
+// value (1e-7 mm) plus a `note` saying that per-entity tolerances are not available through the
+// cadrum bridge. A plain box does NOT test this: the box primitive is analytic-first in both
+// builds, so it stays analytic_exact (see the product test box_stays_analytic_owned_in_the_occt_build).
+let plate = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)
+    |> fillet(target = edges(convex && parallel(+Z)), radius = 3.0mm);
