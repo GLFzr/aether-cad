@@ -87,7 +87,7 @@
 | WP-I9 | B-Rep 网格 FEA（档 3） | 可信（B1/B2 已修，复审通过） | 悬臂 4 级收敛 3.41e-4；体积守恒 4.7e-14 |
 | WP-I10 | 设计表/多配置（档 2） | 可信 | 设计表驱动 5 配置 |
 | WP-X1 | Gate-S 全量报告 | 通过（PASS，0 阻塞；rev-x1） | 判据测试绿 + 证据包五段 + proven-red |
-| WP-X2 | 能力声明重写 | 待审查（本报告） | 判据测试绿 + 证据包五段 + proven-red |
+| WP-X2 | 能力声明重写 | **可信（rev-x2 复审签署 `b069e1d`）** | README/CAPABILITY_SCOPE 按实测重写；8 行台账有状态；PHASE16_REPORT 六条判据+46 WP 矩阵+18 项→21 项 not_covered；判据 5 机器化 | 判据测试绿 + 证据包五段 + proven-red |
 
 > 注：**WP-SLIE** 是收口期的返工包（不是 46 个 WP 之一，负责把产品默认 6 条 S 类 lie 修成诚实行为），其独立审查结论为 **通过（PASS，0 必修）**（`docs/evidence/waves/WP-SLIE/REVIEW.md`）。
 
