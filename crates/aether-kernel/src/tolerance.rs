@@ -197,34 +197,25 @@ impl ToleranceModel {
         }
     }
 
-    /// Derive the model of an already-built solid.
+    /// Derive the model of an already-built solid from its **geometry**, not from any tolerance
+    /// field it happens to carry.
     ///
-    /// * exact B-Rep bodies are analytic closed-form geometry → [`ANALYTIC_EXACT_TOL_MM`], and the
-    ///   stored `TopoVertex` / `TopoEdge` tolerances are preserved per entity when they are *larger*
-    ///   (a body that inherited a coarse vertex must keep saying so);
+    /// * exact B-Rep bodies are analytic closed-form geometry → [`ANALYTIC_EXACT_TOL_MM`];
     /// * a triangle body with only planar faces is exactly the polyhedron its coordinates describe,
     ///   so it is also [`ANALYTIC_EXACT_TOL_MM`];
     /// * a triangle body with **curved** faces is a tessellation of them: its placement accuracy is
     ///   the chord deviation ([`FACET_CHORD_TOL_MM`]), not the f64 accuracy of its vertices.
     ///
-    /// The stored [`LEGACY_TOPO_TOL_MM`] record is reported through
-    /// [`Self::stored_topological_tolerance_mm`], never silently merged into the decision value.
+    /// The stored [`LEGACY_TOPO_TOL_MM`] topological record of the exact B-Rep is deliberately **not**
+    /// folded into the decision value — reading it here would declare the analytic pipeline to be
+    /// 100x coarser than its own closed forms. It is available separately through
+    /// [`Self::stored_topology_tolerance_mm`]. Per-entity values therefore start empty and are only
+    /// ever set by an explicit declaration ([`Self::with_entity_tolerance`]), by a propagated
+    /// boolean ([`Self::propagate_boolean`] writes them into the B-Rep) or by sewing
+    /// ([`ToleranceModel::absorb`]).
     pub fn for_solid(solid: &BRepSolid) -> Self {
         match &solid.exact_brep {
-            Some(exact) => {
-                let mut model = Self::uniform(ANALYTIC_EXACT_TOL_MM, ToleranceSource::AnalyticExact);
-                for (id, vertex) in &exact.vertices {
-                    if vertex.tolerance > ANALYTIC_EXACT_TOL_MM {
-                        model.vertex_tolerances_mm.insert(*id, vertex.tolerance);
-                    }
-                }
-                for (id, edge) in &exact.edges {
-                    if edge.tolerance > ANALYTIC_EXACT_TOL_MM {
-                        model.edge_tolerances_mm.insert(*id, edge.tolerance);
-                    }
-                }
-                model
-            }
+            Some(_) => Self::analytic_default(),
             None => {
                 let has_curved_faces = solid
                     .faces
@@ -239,11 +230,14 @@ impl ToleranceModel {
         }
     }
 
-    /// The stored topological tolerance carried by the exact B-Rep, when there is one. Reported
-    /// separately from the decision tolerance (see the module documentation).
-    pub fn stored_topological_tolerance_mm(&self) -> Option<f64> {
-        let max_vertex = self.vertex_tolerances_mm.values().copied().fold(0.0_f64, f64::max);
-        let max_edge = self.edge_tolerances_mm.values().copied().fold(0.0_f64, f64::max);
+    /// The **stored topological tolerance** actually present in the solid's exact B-Rep record (the
+    /// legacy [`LEGACY_TOPO_TOL_MM`] OCCT-parity value, or a larger value a propagating operation
+    /// wrote there). This is the STEP-writer record, not the decision tolerance — reported so a
+    /// consumer can tell the two apart instead of conflating them.
+    pub fn stored_topology_tolerance_mm(solid: &BRepSolid) -> Option<f64> {
+        let exact = solid.exact_brep.as_ref()?;
+        let max_vertex = exact.vertices.values().map(|v| v.tolerance).fold(0.0_f64, f64::max);
+        let max_edge = exact.edges.values().map(|e| e.tolerance).fold(0.0_f64, f64::max);
         let stored = max_vertex.max(max_edge);
         if stored > 0.0 {
             Some(stored)
@@ -1106,6 +1100,9 @@ pub struct TolerantBooleanReport {
     pub result_model: ToleranceModel,
     /// One-line statement of the rule that was applied.
     pub rule: String,
+    /// How many stored `TopoVertex` / `TopoEdge` tolerance fields of the result's exact B-Rep were
+    /// raised to the propagated value (0 when the result carries no exact B-Rep).
+    pub stored_entities_updated: usize,
     /// Present whenever the operation did something the caller has to know about (a tolerance
     /// no-op, or a coarse operand that widened the result's tolerance).
     pub warning: Option<String>,
@@ -1171,6 +1168,7 @@ pub fn boolean_with_tolerance(
             ANALYTIC_EXACT_TOL_MM,
             result_model.solid_tolerance_mm
         ),
+        stored_entities_updated: 0,
         warning: None,
     };
     if duplicate && op == ConstructiveOpKind::BooleanUnion {
@@ -1195,16 +1193,33 @@ pub fn boolean_with_tolerance(
             }
         ));
     }
-    let (result, _ghost) = crate::brep::boolean_brep(base, tool, op, feature_tag)?;
-    if result_model.solid_tolerance_mm > base_model.decision_tolerance_mm().max(tool_model.decision_tolerance_mm()) {
+    let (mut result, _ghost) = crate::brep::boolean_brep(base, tool, op, feature_tag)?;
+    // Make the propagation visible in the geometry record, not only in this report: every stored
+    // vertex / edge tolerance of the result is raised to the propagated value. A downstream STEP
+    // writer or a caller inspecting the B-Rep then sees the inherited accuracy.
+    let mut stored_entities_updated = 0usize;
+    if let Some(exact) = result.exact_brep.as_mut() {
+        for vertex in exact.vertices.values_mut() {
+            if vertex.tolerance < result_model.solid_tolerance_mm {
+                vertex.tolerance = result_model.solid_tolerance_mm;
+                stored_entities_updated += 1;
+            }
+        }
+        for edge in exact.edges.values_mut() {
+            if edge.tolerance < result_model.solid_tolerance_mm {
+                edge.tolerance = result_model.solid_tolerance_mm;
+                stored_entities_updated += 1;
+            }
+        }
+    }
+    report.stored_entities_updated = stored_entities_updated;
+    if result_model.solid_tolerance_mm > decision && report.warning.is_none() {
         // Always true by construction (the rule adds one round-off step); kept explicit so a future
         // rule change cannot silently drop the accumulation.
-        if report.warning.is_none() {
-            report.warning = Some(format!(
-                "result tolerance widened to {:.12e} mm (was max operand {:.12e} mm)",
-                result_model.solid_tolerance_mm, decision
-            ));
-        }
+        report.warning = Some(format!(
+            "result tolerance widened to {:.12e} mm (was max operand {:.12e} mm)",
+            result_model.solid_tolerance_mm, decision
+        ));
     }
     Ok((result, report))
 }

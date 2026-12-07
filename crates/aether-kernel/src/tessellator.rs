@@ -316,6 +316,13 @@ pub struct HybridGeometryKernel {
     /// contract has no field for it (a contract change is a separate work package), so the kernel
     /// exposes it through [`HybridGeometryKernel::facet_tolerance_report`] instead of dropping it.
     facet_tolerance_reports: RwLock<HashMap<u64, FacetToleranceReport>>,
+    /// WP-K9 / R24: the per-entity tolerance model of every live handle (contract v3.7 D20.1).
+    ///
+    /// Bodies get the model of their own geometry ([`crate::tolerance::ToleranceModel::for_solid`]);
+    /// a boolean stores the propagated model (`max` of both operands + one round-off step), a rigid
+    /// transform keeps the operand's model and a scale multiplies it by the factor. Exposed through
+    /// [`HybridGeometryKernel::tolerance_model`] and carried into the step snapshot.
+    tolerances: RwLock<HashMap<u64, crate::tolerance::ToleranceModel>>,
 }
 
 impl HybridGeometryKernel {
@@ -327,6 +334,7 @@ impl HybridGeometryKernel {
             mass_density_kg_m3: RwLock::new(None),
             facet_tolerance: RwLock::new(FacetTolerance::default()),
             facet_tolerance_reports: RwLock::new(HashMap::new()),
+            tolerances: RwLock::new(HashMap::new()),
         }
     }
 
@@ -642,12 +650,57 @@ impl HybridGeometryKernel {
     }
 
     pub fn alloc_solid(&self, state: StoredSolidState) -> u64 {
+        // WP-K9 / R24: every allocated body records the tolerance model of the geometry it carries;
+        // operations that change the accuracy (boolean / scale / sew) overwrite it right after.
+        let model = crate::tolerance::ToleranceModel::for_solid(&state.solid);
         let mut h_guard = self.next_handle.write().unwrap();
         let h = *h_guard;
         *h_guard += 1;
         drop(h_guard);
         self.solids.write().unwrap().insert(h, Arc::new(state));
+        self.tolerances.write().unwrap().insert(h, model);
         h
+    }
+
+    /// WP-K9 / R24 (contract v3.7 D20.1): the per-entity tolerance model of `handle`, if the handle
+    /// exists. `None` means "no such handle", never "tolerance 0".
+    pub fn tolerance_model(&self, handle: u64) -> Option<crate::tolerance::ToleranceModel> {
+        self.tolerances.read().unwrap().get(&handle).cloned()
+    }
+
+    /// WP-K9 / R24: overwrite the tolerance model of an existing handle (used by the operations
+    /// whose result model is not simply the model of the resulting geometry: boolean / transform /
+    /// sew). Returns `false` when the handle does not exist.
+    pub fn set_tolerance_model(&self, handle: u64, model: crate::tolerance::ToleranceModel) -> bool {
+        let mut guard = self.tolerances.write().unwrap();
+        match guard.get_mut(&handle) {
+            Some(slot) => {
+                *slot = model;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// WP-K9 / R24: sew `handle` at `target_tolerance_mm`, returning the new handle and the report
+    /// (contract v3.7 D20.3). The exact B-Rep is dropped from the sewn body: welding moves vertices,
+    /// so keeping the pre-weld exact record would be a lie.
+    pub fn sew_solid(
+        &self,
+        handle: u64,
+        target_tolerance_mm: f64,
+    ) -> Result<(u64, crate::tolerance::SewReport), String> {
+        let state = self.get_solid(handle)?;
+        let (sewn, report, model) = crate::tolerance::sew_solid(&state.solid, target_tolerance_mm)?;
+        let new_handle = self.alloc_solid(StoredSolidState {
+            solid: sewn,
+            ghost: None,
+            volume_before_mm3: state.solid.volume_mm3,
+            execution_time_ms: 0.0,
+            warning: None,
+        });
+        self.set_tolerance_model(new_handle, model);
+        Ok((new_handle, report))
     }
 
     pub fn get_solid(&self, handle: u64) -> Result<Arc<StoredSolidState>, String> {
@@ -781,13 +834,19 @@ impl HybridGeometryKernel {
         let t0 = Instant::now();
         let base = self.get_solid(base_handle)?;
         let moved = translate_brep_solid(&base.solid, delta, feature_tag);
-        Ok(self.alloc_solid(StoredSolidState {
+        let moved_model = self
+            .tolerance_model(base_handle)
+            .unwrap_or_else(|| crate::tolerance::ToleranceModel::for_solid(&base.solid))
+            .after_isometry();
+        let handle = self.alloc_solid(StoredSolidState {
             solid: moved,
             ghost: None,
             volume_before_mm3: base.solid.volume_mm3,
             execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
             warning: None,
-        }))
+        });
+        self.set_tolerance_model(handle, moved_model);
+        Ok(handle)
     }
 
     /// Rotate about `axis` through the world origin by `angle_deg` degrees (contract v3.2, D11 #21).
@@ -803,27 +862,41 @@ impl HybridGeometryKernel {
         let t0 = Instant::now();
         let base = self.get_solid(base_handle)?;
         let rotated = rotate_brep_solid(&base.solid, axis, angle_deg, feature_tag)?;
-        Ok(self.alloc_solid(StoredSolidState {
+        let rotated_model = self
+            .tolerance_model(base_handle)
+            .unwrap_or_else(|| crate::tolerance::ToleranceModel::for_solid(&base.solid))
+            .after_isometry();
+        let handle = self.alloc_solid(StoredSolidState {
             solid: rotated,
             ghost: None,
             volume_before_mm3: base.solid.volume_mm3,
             execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
             warning: None,
-        }))
+        });
+        self.set_tolerance_model(handle, rotated_model);
+        Ok(handle)
     }
 
     /// Uniformly scale about the world origin by `factor` (contract v3.2, D11 #22).
     pub fn scale_solid(&self, base_handle: u64, factor: f64, feature_tag: &str) -> Result<u64, String> {
         let t0 = Instant::now();
         let base = self.get_solid(base_handle)?;
+        let base_model = self
+            .tolerance_model(base_handle)
+            .unwrap_or_else(|| crate::tolerance::ToleranceModel::for_solid(&base.solid));
         let scaled = scale_brep_solid(&base.solid, factor, feature_tag)?;
-        Ok(self.alloc_solid(StoredSolidState {
+        let scaled_model = base_model
+            .after_scale(factor)
+            .map_err(|reason| format!("scale_solid('{feature_tag}'): {reason}"))?;
+        let handle = self.alloc_solid(StoredSolidState {
             solid: scaled,
             ghost: None,
             volume_before_mm3: base.solid.volume_mm3,
             execution_time_ms: t0.elapsed().as_secs_f64() * 1000.0,
             warning: None,
-        }))
+        });
+        self.set_tolerance_model(handle, scaled_model);
+        Ok(handle)
     }
 }
 
@@ -1100,6 +1173,18 @@ impl GeometryKernelTrait for HybridGeometryKernel {
         if let Some(report) = facet_report {
             self.store_facet_tolerance_report(handle, report);
         }
+        // Contract v3.7 D20.2.1: the result can only be as well placed as its worst operand, plus
+        // this operation's own round-off step. Never `min`, never additive over the operands.
+        let base_model = self
+            .tolerance_model(base_handle)
+            .unwrap_or_else(|| crate::tolerance::ToleranceModel::for_solid(&base_st.solid));
+        let tool_model = self
+            .tolerance_model(tool_handle)
+            .unwrap_or_else(|| crate::tolerance::ToleranceModel::for_solid(&tool_st.solid));
+        self.set_tolerance_model(
+            handle,
+            crate::tolerance::ToleranceModel::propagate_boolean(&base_model, &tool_model),
+        );
         Ok(handle)
     }
 
