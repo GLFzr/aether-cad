@@ -1,0 +1,198 @@
+{
+ "wp": "WP-K8",
+ "date": "2026-12-07",
+ "status": "DRAFT — for the Lead / gate-fix to merge; WP-K8 must not modify the frozen tools/gate_s/** tree",
+ "proposed_case_file": "tools/gate_s/cases/wp_k8_nurbs.json",
+ "freeze_note": "The frozen corpus (docs/evidence/gate_s/FREEZE_v3.md, tag gate-s/baseline-v3) requires any corpus change to carry a case_change_record + Lead approval. Every case below is ADDITIVE (new file, new case ids); no existing case, tolerance, assertion or oracle is touched. No new assertion type and no new step op is needed: the cases use only the instrument's existing `evaluate`/`export` sequence ops and the frozen `http`, `volume_expect`/`volume_rel_tol`, `watertight`, `representation`, `step_contains`, `must_fail`/`error_text` assertions.",
+ "instrument_additions_requested": [],
+ "models": [
+  "docs/evidence/waves/WP-K8/models/nurbs_planar_patch.aether",
+  "docs/evidence/waves/WP-K8/models/nurbs_sphere_exact.aether",
+  "docs/evidence/waves/WP-K8/models/nurbs_boolean_lens.aether",
+  "docs/evidence/waves/WP-K8/models/nurbs_illegal_knots.aether"
+ ],
+ "oracle_summary": {
+  "planar_patch": "100 mm x 50 mm bilinear net thickened by 4 mm -> 20000 mm^3 exactly (area*thickness); area 2*5000+2*150*4 = 11200 mm^2",
+  "exact_rational_sphere": "9x5 rational quadratic net (corner weights sqrt(2)/2) is the exact sphere r=10 -> 4/3*pi*10^3 = 4188.790204786391 mm^3; the net is not an approximation, so rel 1e-9 is defensible and rel 1e-6 is used here for product-level stability",
+  "nurbs_boolean": "two exact rational spheres r=10 with centres 10 apart -> lens volume pi*(4r+d)*(2r-d)^2/12 = 1308.9969389957472 mm^3 via OCCT B-Rep boolean",
+  "illegal_knots": "expanded clamped knot vector one value short -> explicit non-2xx refusal naming knots_u",
+  "analytic_refusal": "pure-analytic build must refuse the same source as `unsupported` instead of delivering a faceted/sampled stand-in"
+ },
+ "anti_cheat_notes": [
+  "step_contains B_SPLINE_SURFACE prevents a faceted or planar-only stand-in from passing the positive cases: a sampled/faceted substitute would export FACETED_BREP, not B_SPLINE_SURFACE.",
+  "volume_expect + volume_rel_tol on both the planar (area*thickness) and the exact rational sphere (4/3*pi*r^3) oracle are closed forms independent of the kernel's own code paths; a kernel that returns the wrong body cannot hit both.",
+  "representation=MANIFOLD prevents the D17-degraded faceted route from claiming success.",
+  "the analytic-build case is `must_fail` with error_text `unsupported`: a backend that silently trims/approximates the net (instead of refusing) fails the case.",
+  "the illegal-knots case is `must_fail` with error_text `knots_u`: repairing the knot vector (padding/clamping) would pass a naive volume check but fails here."
+ ],
+ "cases": [
+  {
+   "id": "WP-K8-R21-nurbs-planar-patch",
+   "corpus": "WP-K8",
+   "class": "M",
+   "build": "default",
+   "mode": "fast",
+   "kind": "sequence",
+   "steps": [
+    {
+     "op": "evaluate",
+     "model": "docs/evidence/waves/WP-K8/models/nurbs_planar_patch.aether"
+    },
+    {
+     "op": "export",
+     "kind": "stp"
+    }
+   ],
+   "expect": {
+    "http": 200,
+    "volume_expect": 20000.0,
+    "volume_rel_tol": 1e-09,
+    "watertight": true,
+    "representation": "MANIFOLD",
+    "step_contains": {
+     "entity": "B_SPLINE_SURFACE",
+     "min": 1
+    }
+   },
+   "register_ids": [
+    "M12"
+   ],
+   "title": "WP-K8/R21: thickened planar 2x2 NURBS patch matches exact closed form (20000 mm^3) and exports B_SPLINE_SURFACE",
+   "oracle": "Contract v3.6 D19.2: 100x50 mm bilinear control net thickened by 4 mm encloses 20000 mm^3 to rel 1e-9 on the product OCCT build, exports a true MANIFOLD_SOLID_BREP containing B_SPLINE_SURFACE entities, and never falls back to FACETED_BREP. Pre-WP-K8 the DSL had no nurbs_patch operator.",
+   "proven_red": {
+    "commit": "5841352",
+    "observed": "pre-WP-K8 baseline lacks nurbs_patch on GeometryKernelTrait and evaluator; witness cannot compile and DSL operator is absent"
+   }
+  },
+  {
+   "id": "WP-K8-R21-nurbs-sphere-exact",
+   "corpus": "WP-K8",
+   "class": "M",
+   "build": "default",
+   "mode": "fast",
+   "kind": "sequence",
+   "steps": [
+    {
+     "op": "evaluate",
+     "model": "docs/evidence/waves/WP-K8/models/nurbs_sphere_exact.aether"
+    },
+    {
+     "op": "export",
+     "kind": "stp"
+    }
+   ],
+   "expect": {
+    "http": 200,
+    "volume_expect": 4188.790204786391,
+    "volume_rel_tol": 1e-06,
+    "watertight": true,
+    "representation": "MANIFOLD",
+    "step_contains": {
+     "entity": "B_SPLINE_SURFACE",
+     "min": 1
+    }
+   },
+   "register_ids": [
+    "M12"
+   ],
+   "title": "WP-K8/R21: exact rational quadratic 9x5 NURBS sphere (r=10mm) encloses 4/3*pi*r^3 and exports B_SPLINE_SURFACE",
+   "oracle": "Contract v3.6 D19.2: the quarter-arc rational quadratic net with corner weight sqrt(2)/2 represents the exact sphere r=10mm (volume = 4/3*pi*10^3 = 4188.790204786391 mm^3), built as 16 stitched B-spline trim faces for numerical BRepGProp accuracy and exported with B_SPLINE_SURFACE.",
+   "proven_red": {
+    "commit": "5841352",
+    "observed": "pre-WP-K8 baseline lacks nurbs_surface / nurbs_surface_solid and C++ NURBS bridge"
+   }
+  },
+  {
+   "id": "WP-K8-M12-nurbs-boolean-lens",
+   "corpus": "WP-K8",
+   "class": "M",
+   "build": "default",
+   "mode": "fast",
+   "kind": "sequence",
+   "steps": [
+    {
+     "op": "evaluate",
+     "model": "docs/evidence/waves/WP-K8/models/nurbs_boolean_lens.aether"
+    },
+    {
+     "op": "export",
+     "kind": "stp"
+    }
+   ],
+   "expect": {
+    "http": 200,
+    "volume_expect": 1308.996938995747,
+    "volume_rel_tol": 1e-06,
+    "watertight": true,
+    "representation": "MANIFOLD",
+    "step_contains": {
+     "entity": "B_SPLINE_SURFACE",
+     "min": 1
+    }
+   },
+   "register_ids": [
+    "M12"
+   ],
+   "title": "WP-K8/M12: boolean intersection of two NURBS spheres (r=10, d=10) matches closed-form lens volume and keeps B_SPLINE_SURFACE",
+   "oracle": "Contract v3.6 D19.3: pi*(4r+d)*(2r-d)^2/12 = 1308.9969389957472 mm^3 to rel 1e-6 via OCCT B-Rep boolean without facet fallback.",
+   "proven_red": {
+    "commit": "5841352",
+    "observed": "pre-WP-K8 baseline lacks nurbs_surface and NURBS-NURBS OCCT B-Rep boolean"
+   }
+  },
+  {
+   "id": "WP-K8-S-illegal-knots-refused",
+   "corpus": "WP-K8",
+   "class": "S",
+   "build": "default",
+   "mode": "fast",
+   "kind": "sequence",
+   "steps": [
+    {
+     "op": "evaluate",
+     "model": "docs/evidence/waves/WP-K8/models/nurbs_illegal_knots.aether"
+    }
+   ],
+   "expect": {
+    "must_fail": true,
+    "error_text": "knots_u"
+   },
+   "register_ids": [
+    "M12"
+   ],
+   "title": "WP-K8/D19.1: malformed clamped knot vector is explicitly refused naming knots_u (never repaired)",
+   "oracle": "Contract v3.6 D19.1 #3/#6: knots_u length must equal poles + degree + 1; short knot vectors must Err naming knots_u rather than silently clamping/padding.",
+   "proven_red": {
+    "commit": "5841352",
+    "observed": "nurbs_patch operator absent before WP-K8"
+   }
+  },
+  {
+   "id": "WP-K8-S-analytic-nurbs-refused",
+   "corpus": "WP-K8",
+   "class": "S",
+   "build": "analytic",
+   "mode": "fast",
+   "kind": "sequence",
+   "steps": [
+    {
+     "op": "evaluate",
+     "model": "docs/evidence/waves/WP-K8/models/nurbs_planar_patch.aether"
+    }
+   ],
+   "expect": {
+    "must_fail": true,
+    "error_text": "unsupported"
+   },
+   "register_ids": [
+    "M12"
+   ],
+   "title": "WP-K8/D19.4: pure analytic build explicitly refuses nurbs_patch as unsupported rather than returning faceted surrogate",
+   "oracle": "Contract v3.6 D19.4 / D17: backends without exact control-net B-Rep support must Err with unsupported.",
+   "proven_red": {
+    "commit": "5841352",
+    "observed": "nurbs_patch trait method and DSL op absent before WP-K8"
+   }
+  }
+ ]
+}

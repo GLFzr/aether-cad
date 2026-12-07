@@ -5,6 +5,7 @@
 //! world origin at unit density — `Ixx = m(b²+c²)/3`, `Iyy = m(a²+c²)/3`, `Izz = m(a²+b²)/3`.
 //! Large tolerances are only used where the API is documented as approximate
 //! (`bounding_box()` is a tolerance-inflated loose box, contract D12).
+#![cfg(feature = "occt")]
 
 use aether_contracts::GeometryKernelTrait;
 use aether_kernel_occt::OcctKernel;

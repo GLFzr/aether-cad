@@ -201,3 +201,26 @@ WP-I2 / WP-D6 / WP-I7 三支在平台中断前已完成实现与证据包（REPO
 ## D-039 X1 覆盖缺口口径（2026-12-07）
 Gate-S v3 测量里，**产品默认（OCCT）构建只覆盖 7/63 register 条目**（123 个用例被映射到 analytic 构建），这会让 X1 的"负向对照台账 ≥ 覆盖条数"名不副实。
 **裁决**：X1 前必须先修 `tools/gate_s/driver.py` 的 build 映射（凡产品能力类用例——K/D/I 类与已解禁的 S 类——在 default 构建下也必须有真实执行结果），再跑 `--full`；报告里同时给"per-build coverage"与"register 覆盖数"，两个数都要能对上台账。
+
+## D-040 测试名台账口径勘误（Lead gate-fix，2026-12-07）
+现象：W4b 之后门禁 `TESTNAME_MISSING_ANALYTIC_IN_ANALYTIC` 长期非 0（W4b=103、W6c=63），但测试其实全绿；W4b 起 `ALL_GATES=0` 一直未被注意（台账里"最近全绿"的说法与 `docs/evidence/waves/W4b/gates.summary` 不符，以文件为准）。
+根因：W0 的「默认 241」是 `cargo test --workspace` 名字集合，其中 **63 条来自 `aether-kernel-occt`**（该 crate `default=["occt"]`），在 analytic（`--no-default-features`）构建里按定义不可能运行。硬要求"241 名必须出现在 analytic"是错的。
+**裁决（可判定口径）**：`241 − 63 = 178` = 交接文档 §6.3 第 6 条的「既有 178 测试名一个不少」。新增三份台账：
+- `docs/evidence/waves/W0/test_names_analytic_baseline.txt`（178）：必须全部出现在 analytic 构建；
+- `docs/evidence/waves/W0/test_names_occt_crate_w0.txt`（63）：必须全部出现在产品默认(occt) 构建；
+- `docs/evidence/waves/W0/test_names_occt.txt`（188）：必须全部出现在产品默认(occt) 构建。
+推导证据：`cargo test -p aether-kernel-occt --features occt -- --list` = 93 名，W0 241 中不在 analytic 的 63 名全部落在其中（差集空）。未扣 63 的 241→analytic 差集只作诊断输出。详见 `docs/evidence/waves/W0/BASELINE.md` 勘误节。
+
+## D-041 门禁历史诚实性更正（2026-12-07）
+`LEAD_LEDGER.md` 早前"门禁现状（最近一次全绿 @ 3e489d2 前后）"与事实不符：`W3/W4/W4b/W5` 的 `gates.summary` 均为 `ALL_GATES=0`（W4b 有 `TEST_OCCT_CRATES=101`、`TESTNAME_MISSING_ANALYTIC_IN_ANALYTIC=103`）。**最后一次真正全绿是 W2b**（`TESTNAME_MISSING_DEFAULT=0 / MISSING_OCCT=0 / ALL_GATES=1`）。
+本轮已把 W6 红（D6 fixture CRLF、occt 测试未门控、gates.sh 无 tee）与台账口径（D-040）修完，以 W6c/W6d 重建"全绿"记录；今后门禁结论一律以 `docs/evidence/waves/<wave>/gates.summary` 的 `ALL_GATES` 为准，不引用口头结论。
+
+## D-042 WP-K8 合并与审查口径（2026-12-07）
+WP-K8（NURBS 控制网）证据包补齐后合并（merge `8a4528e`，分支 tip `9edb1d0`；契约 v3.6 §D19 纯追加 99 行，已有 D 条目未动）。实现者修前在 `3f463bf` 上采真红（编译失败 exit 101），两构建判据绿（平面片 rel 2e-16、有理球 rel 1.3e-13、NURBS 布尔透镜 rel 1.6e-9），并如实列出 not_covered（R22/周期/裁剪/多片拼接/退化节点/法向曲率通道/非 MSVC 平台桥）。
+**追认**：K8 写范围包含 `crates/aether-kernel-occt/{build.rs,nurbs_ffi.cpp}`（直建 `Geom_BSplineSurface`，不新增 crate 依赖、Cargo.lock 不变）——属计划内"occt crate"scope；独立审查 rev-k8 在跑。
+
+## D-043 审查必修项的返工归属（2026-12-07）
+- **WP-I2**（rev-i2，有条件可信）：B1 `attach_ap242_pmi` 实体 id 错位（`#336` 悬空引用、回读公差带 0.0）→ 退回 wp-i2 修 + 加"引用完整性 / 写-读回"测试；B2 证据 raw 日志未入库 → 重新采集入库。B3–B5 建议一并处理。
+- **WP-S8**（rev-bf2，有条件可信）：B1 产品交付通道回归（s07b loft：`snapshot` 604 tri/116,662 mm³ vs `/api/export/stl` 20 tri/128,640 mm³，+10.38%）→ 根因指向 WP-K11 `delivery_tessellation` 复用过期 stored mesh，退回 wp-k11 修（不得回退 K11 性能收益）+ 端到端产品通道回归测试；B2 B-spline 交付网格 304 条 boundary edge 非水密 → 修不了则带证据写 not_covered。
+- **WP-D6 / WP-I7 / WP-S11**：审查已签（D6 可信 0 必修；I7 有条件可信 0 必修；S11 可信 0 必修），建议项按需在 X2 报告披露。
+- 以上两处返工完成后需**复审**（由原审查代理复审，或 Lead 指定新无记忆代理），复审通过才算该 WP 收口。

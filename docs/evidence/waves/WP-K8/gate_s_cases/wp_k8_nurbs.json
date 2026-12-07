@@ -1,0 +1,170 @@
+[
+ {
+  "id": "WP-K8-R21-nurbs-planar-patch",
+  "corpus": "WP-K8",
+  "class": "M",
+  "build": "default",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/waves/WP-K8/models/nurbs_planar_patch.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "volume_expect": 20000.0,
+   "volume_rel_tol": 1e-09,
+   "watertight": true,
+   "representation": "MANIFOLD",
+   "step_contains": {
+    "entity": "B_SPLINE_SURFACE",
+    "min": 1
+   }
+  },
+  "register_ids": [
+   "M12"
+  ],
+  "title": "WP-K8/R21: thickened planar 2x2 NURBS patch matches exact closed form (20000 mm^3) and exports B_SPLINE_SURFACE",
+  "oracle": "Contract v3.6 D19.2: 100x50 mm bilinear control net thickened by 4 mm encloses 20000 mm^3 to rel 1e-9 on the product OCCT build, exports a true MANIFOLD_SOLID_BREP containing B_SPLINE_SURFACE entities, and never falls back to FACETED_BREP. Pre-WP-K8 the DSL had no nurbs_patch operator.",
+  "proven_red": {
+   "commit": "5841352",
+   "observed": "pre-WP-K8 baseline lacks nurbs_patch on GeometryKernelTrait and evaluator; witness cannot compile and DSL operator is absent"
+  }
+ },
+ {
+  "id": "WP-K8-R21-nurbs-sphere-exact",
+  "corpus": "WP-K8",
+  "class": "M",
+  "build": "default",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/waves/WP-K8/models/nurbs_sphere_exact.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "volume_expect": 4188.790204786391,
+   "volume_rel_tol": 1e-06,
+   "watertight": true,
+   "representation": "MANIFOLD",
+   "step_contains": {
+    "entity": "B_SPLINE_SURFACE",
+    "min": 1
+   }
+  },
+  "register_ids": [
+   "M12"
+  ],
+  "title": "WP-K8/R21: exact rational quadratic 9x5 NURBS sphere (r=10mm) encloses 4/3*pi*r^3 and exports B_SPLINE_SURFACE",
+  "oracle": "Contract v3.6 D19.2: the quarter-arc rational quadratic net with corner weight sqrt(2)/2 represents the exact sphere r=10mm (volume = 4/3*pi*10^3 = 4188.790204786391 mm^3), built as 16 stitched B-spline trim faces for numerical BRepGProp accuracy and exported with B_SPLINE_SURFACE.",
+  "proven_red": {
+   "commit": "5841352",
+   "observed": "pre-WP-K8 baseline lacks nurbs_surface / nurbs_surface_solid and C++ NURBS bridge"
+  }
+ },
+ {
+  "id": "WP-K8-M12-nurbs-boolean-lens",
+  "corpus": "WP-K8",
+  "class": "M",
+  "build": "default",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/waves/WP-K8/models/nurbs_boolean_lens.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "volume_expect": 1308.9969389957472,
+   "volume_rel_tol": 1e-06,
+   "watertight": true,
+   "representation": "MANIFOLD",
+   "step_contains": {
+    "entity": "B_SPLINE_SURFACE",
+    "min": 1
+   }
+  },
+  "register_ids": [
+   "M12"
+  ],
+  "title": "WP-K8/M12: boolean intersection of two NURBS spheres (r=10, d=10) matches closed-form lens volume and keeps B_SPLINE_SURFACE",
+  "oracle": "Contract v3.6 D19.3: pi*(4r+d)*(2r-d)^2/12 = 1308.9969389957472 mm^3 to rel 1e-6 via OCCT B-Rep boolean without facet fallback.",
+  "proven_red": {
+   "commit": "5841352",
+   "observed": "pre-WP-K8 baseline lacks nurbs_surface and NURBS-NURBS OCCT B-Rep boolean"
+  }
+ },
+ {
+  "id": "WP-K8-S-illegal-knots-refused",
+  "corpus": "WP-K8",
+  "class": "S",
+  "build": "default",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/waves/WP-K8/models/nurbs_illegal_knots.aether"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "error_text": "knots_u"
+  },
+  "register_ids": [
+   "M12"
+  ],
+  "title": "WP-K8/D19.1: malformed clamped knot vector is explicitly refused naming knots_u (never repaired)",
+  "oracle": "Contract v3.6 D19.1 #3/#6: knots_u length must equal poles + degree + 1; short knot vectors must Err naming knots_u rather than silently clamping/padding.",
+  "proven_red": {
+   "commit": "5841352",
+   "observed": "nurbs_patch operator absent before WP-K8"
+  }
+ },
+ {
+  "id": "WP-K8-S-analytic-nurbs-refused",
+  "corpus": "WP-K8",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/waves/WP-K8/models/nurbs_planar_patch.aether"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "error_text": "unsupported"
+  },
+  "register_ids": [
+   "M12"
+  ],
+  "title": "WP-K8/D19.4: pure analytic build explicitly refuses nurbs_patch as unsupported rather than returning faceted surrogate",
+  "oracle": "Contract v3.6 D19.4 / D17: backends without exact control-net B-Rep support must Err with unsupported.",
+  "proven_red": {
+   "commit": "5841352",
+   "observed": "nurbs_patch trait method and DSL op absent before WP-K8"
+  }
+ }
+]
