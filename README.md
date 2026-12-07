@@ -24,7 +24,7 @@ AETHER-CAD（Phase 16 收口，2026-12-07）当前是**参数化单件建模 + �
 > - **Geometry kernel** — 产品默认 OCCT 后端（真 B-Rep 圆角/抽壳/布尔/NURBS/球锥环）；纯解析后端保留闭式 B-Rep 与闭式解级质量属性；`AutoKernel` 在两后端间按能力路由，解析专属拒绝不会静默回退成错体。
 > - **Representation honesty** — STEP 写出必须声明实际表示：真 B-Rep 写 `MANIFOLD_SOLID_BREP`，无法建成真 B-Rep 的写 `FACETED_BREP` + `POLY_LOOP`；部分成功必须带 `degraded`/warning；交付一致性门把 snapshot 体积、STL 散度积分、STEP 重解析三方对账钉在 1e-6 级。
 > - **Determinism** — 同源 STEP 字节可复现（`boolean_determinism.rs` 独立进程重跑自证）。
-> - **Verification** — <!-- AUTO:test-counts-inline -->默认构建 **818** / OCCT 构建 **470** Rust 测试（数据源 `docs/evidence/docs_gate/test_counts.json`，由 Lead 每波门禁更新）<!-- /AUTO:test-counts-inline -->，`cargo fmt`/`clippy -D warnings` 干净，三构建门禁（`tools/lead_gate/gates.sh`）与 Gate-S 诚实性仪器（`tools/gate_s/`）均可在本机复跑；CATIA V5 实件对读（82 件 demo 装配）保留为 Phase 9–14 的历史证据。
+> - **Verification** — <!-- AUTO:test-counts-inline -->默认构建 **819** / OCCT 构建 **471** Rust 测试（数据源 `docs/evidence/docs_gate/test_counts.json`，由 Lead 每波门禁更新）<!-- /AUTO:test-counts-inline -->，`cargo fmt`/`clippy -D warnings` 干净，三构建门禁（`tools/lead_gate/gates.sh`）与 Gate-S 诚实性仪器（`tools/gate_s/`）均可在本机复跑；CATIA V5 实件对读（82 件 demo 装配）保留为 Phase 9–14 的历史证据。
 > - **Known / Remaining Boundaries** — 见下方「Known / Remaining Boundaries」小节（逐条对应 `docs/PHASE16_REPORT.md` §5 的 not_covered 清单，不在本块重复全部数字）。
 
 ## Workspace Architecture (12 crates + 2 apps)

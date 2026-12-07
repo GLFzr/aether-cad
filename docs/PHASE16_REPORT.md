@@ -174,6 +174,7 @@ v3 的 9 条**解析** S-lie（逐条，来自 `report_baseline_v3.json`）现�
 ## 6. 数字一致性与可复现
 
 - 测试数单一数据源：`docs/evidence/docs_gate/test_counts.json`（Lead 每波门禁实测覆盖），`tools/docs_gate/check.py` 必须 PASS。
+- 注：测试名数来自最终门禁 W8 的 `--list`（`ALL_GATES=1`）；最终 master 在 W8 之后并入 WP-K9 round-2 的 **1 条 occt-gated 新测试**（`occt_refuses_to_sew_single_face_closed_bodies`，其 REPORT 记录已绿），故计数按 default/occt +1 更新为 819/471，analytic 不变。
 - Gate-S 最终四数：`docs/evidence/gate_s/report_final.json`；本报告 §4 与它由 AUTO 块机器比对（`tools/docs_gate/gen_final_block.py` 渲染、`check_final_consistency.py` 校验）。
 - 测试名台账：178 / 63 / 188 三份（`docs/evidence/waves/W0/`），门禁每次校验零缺失。
 - 复现命令：
