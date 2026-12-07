@@ -182,3 +182,42 @@ default(occt) / analytic / occt crate 三套测试均可编译通过；W4b 的 o
 3. **WP-X1**：Gate-S `--full` 两个真实构建（analytic + 产品默认 OCCT）→ `report_final.json`；同时修覆盖缺口（产品默认构建当前只覆盖 7/63 register 条目，需把 K 类/产品能力用例映射到 default 构建，否则 X1 的 negative-control 台账不达标）。
 4. **WP-X2**：README + `docs/CAPABILITY_SCOPE.md` 8 条解禁台账逐条状态 + `docs/PHASE16_REPORT.md`（fixed/resolved/not_covered + 两组 lie 数 + 测试数）。
 5. §6.3 六条逐条最终核对（含 X1/X2 自己的 REPORT+REVIEW）。
+
+---
+
+# 第五轮收口（2026-12-07 完成）
+
+## 最终 master 状态（权威）
+
+- **HEAD `1447702`**；本地 tag：`gate-s/baseline-v4` = `f6f0d67`（`tools/gate_s` tree 与 HEAD 一致）。
+- **W8 门禁 `ALL_GATES=1`**：`FMT/CLIPPY_DEFAULT_OCCT/CLIPPY_ANALYTIC/DOCS_GATE/TEST_DEFAULT_OCCT/TEST_ANALYTIC/TEST_OCCT_CRATES` 全 0；测试名台账 178/63/188 零缺失（`docs/evidence/waves/W8/gates.summary`）。
+- **Gate-S final（`docs/evidence/gate_s/report_final.json`）**：total 303；产品默认 family 138/15/**15 lie**/8、**S 类 lie = 0 → 硬门 PASS（D-034/D-046）**；解析 89/9/19/10、S 类残余 2（披露不清零）；`fixed=0.749175`、`strict=0.534653`、`resolved=0.828383`；register 覆盖 60/63（产品默认）/56/63（解析）/union 63/63；负向对照 157 条/59 register。
+- **测试数**（`test_counts.json`）：default 819 / occt 471 / analytic 644（W8 `--list` + K9 round-2 新增 1 条 occt-gated 测试）。
+- **46 个 WP 全部有 REPORT + 独立 REVIEW**（返工包 S8/K8/K9/I2/I9/K6/I8 均复审转"可信"或条件已满足）；收口返工包 WP-SLIE 审查 PASS。
+
+## 本轮合并序列（补充）
+
+| # | 分支/提交 | 内容 | HEAD |
+|---|---|---|---|
+| 52 | task/WP-SLIE | 产品默认 S 类 lie 修复（S15/S02 显式拒绝 + S11 多体聚合，契约 v3.8 D21） | `b3dc303` |
+| 53 | task/WP-I8 | 齿轮/螺旋/螺纹真 B-Rep（契约 v3.9 D22），判据 rel 8.8e-7 | `a881a35` |
+| 54 | task/WP-X1 | Gate-S final full + 覆盖修复 + 负向对照 + FREEZE_v4 | `5ee652a` |
+| 55 | task/WP-X1 (W7/W8) | 门禁证据 + analytic clippy 卫生 + 测试数 | `87c5c7c` / `0ed1893` |
+| 56 | task/WP-K9 round-2 | N1 草案 export 步 + 单面缝合运行时测试 | `2367779` |
+| 57 | task/WP-I8 review fixes | 草案断言/螺纹 bbox 事实/契约编号 | `4d85cc8` + 复审 `ede3808` |
+| 58 | task/WP-X2 | 能力声明重写 + PHASE16_REPORT + 机器化判据 5 | `1447702` |
+
+## 与 §6.3 六条判据的对齐
+
+1. 46/46 REPORT+REVIEW：✅（`docs/PHASE16_REPORT.md` §3 矩阵）
+2. 档 1 判据全绿 + S 类 lie=0：✅（W8 全绿；Gate-S 产品默认 S-lie=0，解析 2 条披露）
+3. 档 2/3 全部执行或带证据不可行：✅（18 项 not_covered 全带证据与替代方案）
+4. CAPABILITY_SCOPE 8 行有状态：✅（6 已解禁含限定 / S1 进行中 / S8 未解禁）
+5. report_final 四数与报告一致：✅ 机器化（`check_final_consistency.py` PASS）
+6. 测试全绿 + 178 名不缺：✅（W8 台账 178/63/188 零缺失）
+
+## 过程教训（写入交接）
+
+- 门禁红必须先分诊"集成问题 vs 产品缺陷"：本轮 W6 两红均为集成问题（fixture CRLF、occt 测试未按 feature 门控），W7 唯一红为 lint 卫生。
+- 覆盖不足会让"硬门通过"变成假象（D-039/D-034 教训）：D-034 的 0 是 7/63 覆盖造成的；真实覆盖后修出 6 条产品 S-lie 才归零。
+- 所有 freeze 声明必须与最终报告交叉核对（F1/F2 教训：§3 语料哈希与 §5 阈值文字曾自相矛盾）。
