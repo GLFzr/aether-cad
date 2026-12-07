@@ -349,3 +349,143 @@ cargo test -j 1 -p aether-app --no-default-features --test wp_k11_nary_boolean -
 
 **审查期间对工作树的改动**：仅本文件 `docs/evidence/waves/WP-K11/REVIEW.md`；破坏性验证的临时改动全部
 `git checkout --` 恢复，最终 `git status --short` 为空，tip 仍为 `60d4337`。
+
+---
+
+# 追加复审（2026-12-07）：WP-S8 B1/B2「产品交付通道回归」修复
+
+> 触发：WP-S8 独立审查的 B1（产品两通道不一致，owner=WP-K11）与 B2（loft 交付网格非水密）。
+> 修复链：`ba8fd22`（B1 缓存守卫）+ `d51987f`（B2 披露 + 产品通道回归测试）+ `dc0b748`（证据）；
+> merge `d17dfff` 入 master。本次在 **`G:/newcad/.worktrees/lead-master`** 上独立复审：测试时 HEAD
+> `1550024`；提交本节时 lead-master 已并进 `09b0789`，但 `git diff 1550024..09b0789 -- crates/aether-kernel/src
+> crates/aether-app/src crates/aether-app/tests crates/aether-contracts` 为空（期间只有 WP-K8 的 OCCT NURBS 桥
+> 与文档变化，与本 WP 路径无关），故下表数字对当前 HEAD 仍然有效。
+> 纪律：本次复审**只改本文件**（追加本节），未改任何代码/测试，未执行任何 checkout/reset/stash/rebase。
+> 环境：`CARGO_TARGET_DIR=G:/newcad/target/WP-K11`（用 lead-master 源码重建；产品二进制
+> `sha256 2ca197f0564823c80e0254614a53370beabedcb9e523ee7137da1fb2491059a3`）、`RUST_TEST_THREADS=1`、
+> `cargo -j 1`、同机 Windows/MSYS2 debug。本次原始日志：`G:/newcad/target/tmp/rev-k11-b1/*.log`（本机）。
+
+## 8.1 判定
+
+**修复可信，本 follow-up 无阻塞项。** 三条问题分别回答：
+
+1. **两通道一致性（B1）：已真正修复，独立复现。** 缓存复用前现在必须证明"句柄 stored mesh 就是 facet report
+   描述的那张交付网格"（三角数相等 + 散度积分体积 1e-9 相对，`tessellator.rs:419-446`、`:675-695` 守卫）。
+   我用 lead-master 重建的产品二进制独立跑：`wp_k11_delivery_consistency` **2/2 PASS**、
+   `wp_s8_delivery_consistency` **4/4 PASS**、产品 HTTP 现测 4 种形状 snapshot 与 STL **三角数全等、体积 rel
+   ≤ 2.364e-9**（loft 604/604；修复前为 20 tri/128,640，+10.38%）。缓存回归确由 WP-K11 的 `acb8790` 引入
+   （`git show ba8fd22^` 中确为无校验复用），不是 WP-S8 的历史问题。
+2. **性能收益无回退：** 48 孔 **0.516 s**、29 步链 **1.425 s**、默认 `/api/evaluate` 响应 **505,051 B
+   / 505,134 B（HTTP 复测）**，三条判据仍全绿；N 元 vs 逐次体积 rel **0.0**、ghost parity 1404==1404。
+   守卫本身的 O(triangles) 成本在计时中不可见（与修复前 0.510/1.354 同量级，差异为机器抖动 + 后续 master
+   merge 带来的字段增量）。
+3. **新披露（open delivery mesh 的 degraded 语义）：实质诚实，但字段级仍有歧义（残余风险，不阻塞）。**
+   loft 交付网格确为 304 welded boundary edge，`representation_honesty.degraded=true` 且 reason 明确写
+   "the exact B-Rep is closed, but the delivered tessellation is not: 304 boundary edge(s)…"，不再是静默裂缝；
+   `is_watertight` 保持 solid 级（exact B-Rep 闭合）语义，与契约 D6"单壳 sew 代理、不是水密完整定义"一致。
+   **但**（a）`ConstructiveStepSnapshot.is_watertight` 字段本身没有文档注释说明它是 solid 级，
+   只读该字段的调用方仍会看到 `true`；（b）`/api/export/stl` 文件本身不带降级标记；
+   （c）闸门的 watertight 断言仍看 `is_watertight`，不会暴露交付网格不闭合。建议按 §8.4 R1 收口。
+
+结论用一句话：**B1 真修且独立验证；B2 是"带证据的 not_covered + 显式披露"，不是把非水密说成水密；
+本 follow-up 可合并/结项，剩余两项为文档/字段级建议。**
+
+## 8.2 round-1（本人上一轮）条件的处置核对
+
+| round-1 条件 | 处置 commit | 核对结果 |
+|---|---|---|
+| C0 阻塞：验收测试缺 `#![cfg(feature = "occt")]`，analytic 门禁编不过 | `fca89ad` | **已关闭**：`wp_k11_nary_boolean.rs:1` 已有文件级 gate；本条同 commit 还改 ghost parity/冻结模型 |
+| C1：M20 判据模型族替换需重定范围/披露 disc 残余 | `fca89ad` | **已按"partial + 诚实暴露"关闭**：REPORT 记 `fixed 3 / resolved 0 / not_covered 3`；新增 disc32 FAIL 用例（`cases/wp_k11_perf.json`），REPORT §5 明写 disc32=6.62 s 未达标 |
+| C2：pattern 步 `ghost_tool_mesh` 静默丢失 | `fca89ad` | **已修复**：`tessellator.rs` 批量路径携带 last fold 的 ghost；独立 perf 输出 `ghost parity: batched=Some(1404) sequential=Some(1404)` |
+| C3：Gate-S 草案 build 列/记录文件名 | `fca89ad` | **已修**：用例 build=`both`，记录引用改为 `case_change_records/WP-K11.json`，新增 disc32 用例 |
+| P5：29 步夹具与冻结 `s16_box29` 不是同一模型 | `fca89ad` | **已修复**：现按冻结模型 8+8+8+4、x/y 15 mm 生成（`wp_k11_nary_boolean.rs:37-53`） |
+
+## 8.3 独立复跑（lead-master HEAD `1550024`，本机）
+
+| # | 命令 / 对象 | 我的实测 | 作者证据 | 结论 |
+|---|---|---|---|---|
+| 1 | `cargo test -j 1 -p aether-app --test wp_k11_delivery_consistency -- --nocapture` | **2 passed / 0 failed**（0.17 s）；loft 604/604 rel 2.36e-9，cylinder 216/216 rel 2.28e-9，box 12/12 rel 0，box-hole 176/176 rel 8.79e-10；loft `degraded=true`+304 boundary，其余 `degraded=false`+0 boundary | 2 passed (`raw/delivery_e2e_test.log`) | **PASS** |
+| 2 | `cargo test -j 1 -p aether-kernel --test wp_s8_delivery_consistency -- --nocapture` | **4 passed / 0 failed**（0.53 s）；A06 reported=116544.000000 / stl=116544.023930 / step=116544.000000、facets=22780、A06 rel=2.056e-7；A07/A08 数字与作者一致 | 4 passed (`raw/wp_s8_delivery_consistency_after_fix.log`) | **PASS** |
+| 3 | `cargo test -j 1 -p aether-app --test wp_k11_nary_boolean -- --nocapture --test-threads=1` | **4 passed**；48 孔 **0.516 s**、29 步 **1.425 s**、响应 **505,051 B**（`mesh_included=false`）、N 元 vs 逐次 rel 0.0（54 面）、ghost 1404==1404 | 0.510 s / 1.354 s / 495,221 B | **PASS（无回退）** |
+| 4 | `cargo test -j 1 -p aether-kernel -p aether-app`（额外回归） | **359 passed / 0 failed / 0 ignored，59 个 test binary，RC=0** | 334 passed/57 binaries（作者基线 master 较早，多了后续 WP-I2 测试） | **PASS** |
+| 5 | 独立产品 HTTP 探针（本机 lead-master 二进制，非作者日志） | 见下表；29 步默认响应 **505,134 B** | `raw/delivery_probe_after_fix.log` | **一致** |
+
+独立产品 HTTP 探针（`POST /api/evaluate` 的最终 snapshot mesh vs `POST /api/export/stl` ASCII STL，按文件文本积分）：
+
+| 形状 | snapshot tri / vol (mm³) | STL tri / vol (mm³) | 相对误差 | boundary edges | is_watertight | degraded |
+|---|---|---|---|---|---|---|
+| `loft_s07b` | 604 / 116,662.426471 | 604 / 116,662.426747 | **2.364e-9** | **304** | true | **true**（reason 含 "304 boundary edge(s)"） |
+| box 100×80×50 | 12 / 400,000.000000 | 12 / 400,000.000000 | 0 | 0 | true | false |
+| cylinder ⌀60×60 | 216 / 169,277.246127 | 216 / 169,277.246513 | 2.277e-9 | 0 | true | false |
+| box − ⌀20 通孔 | 176 / 384,356.551099 | 176 / 384,356.550761 | 8.788e-10 | 0 | true | false |
+
+> 修复前对照（作者 `raw/delivery_probe_before_fix.log`，与 WP-S8 复审者的独立探针数值一致）：
+> loft 604→**20 tri / 128,640（+10.38%）**、cylinder 216→**156 tri（+0.19%）**、box/box-hole 正常。
+> 我未重新构造 pre-fix 状态（本轮纪律只允许改 REVIEW 文件），但已核对 `git show ba8fd22^` 的
+> `delivery_tessellation` 确为"report 存在 + 容差相同即无校验复用"，与 before 现象/根因一致。
+
+## 8.4 问题清单（本次追加，均非阻塞）
+
+**R1（低，残余风险）——`is_watertight` 字段级歧义 + STL 通道无降级标记。**
+`crates/aether-contracts/src/lib.rs:236` 的 `ConstructiveStepSnapshot.is_watertight` 没有字段文档；
+契约 D6 只把 solid 级 `is_watertight` 定义为"单壳 sew 代理，不是水密完整定义"。本次让 loft 的
+`is_watertight=true` + `degraded=true` 并存，语义上正确（B-Rep 闭合），但只读 `is_watertight` 的调用方会以为
+交付网格闭合；`/api/export/stl` 的文件头/响应也没有降级标记。建议（择一或组合）：
+① 给 `ConstructiveStepSnapshot.is_watertight` 补字段文档，明确"solid 级、交付网格闭合看
+`representation_honesty`"；② Gate-S 增加 `delivery_mesh_watertight` 一类断言（`FIX_delivery_regression.md`
+§7.2 已提出，属 gate 写域）；③ STL 导出响应加 `X-Delivery-Mesh-Degraded`/JSON 包装。**不是把非水密说成水密**
+（degraded 原因已写明 304 boundary edge），但当前信息只在 honesty 记录里。
+
+**R2（低，证据归因）——B2 水密化尝试的失败归因不严谨。**
+`raw/b2_attempt_watertight_mesh.log` 显示该尝试把 loft 交付网格从 604 tri/116,662 改为
+**1196 tri/118,360.438（+1.46%）**，即不仅闭合方式变了，交付网格的几何本身也变了；因此
+`FIX_delivery_regression.md:74` 与 `REPORT.md` 把底盘基线失败说成"水密后的网格让干涉窄相检测出 6 条**真实**
+车体干涉"证据不足——也可能来自网格形状变化。该尝试已回退、未合入，**不影响本次结论**，建议把措辞改为
+"水密化尝试同时改变了交付网格体积（+1.46%）并触发冻结底盘基线，无法在不动底盘包的前提下验证"。
+
+**R3（低，防再犯强度）——B1 的缓存身份校验是"三角数+散度体积"，不是网格身份。**
+理论上两张三角数相同、体积相同的不同网格仍可穿过校验（现实中的回归是 604 vs 20，被强约束挡住）。
+若要更强，可在 `FacetToleranceReport` 上带 mesh 指纹（例如固定顺序顶点坐标的 hash）或存"交付网格
+provenance tag"，成本很低；当前实现足以防已发生的回归，不阻塞。
+
+**R4（info）——boundary 审计只统计"1-owner"边。**
+`tessellator.rs:374-411` 只把出现 1 次的 welded 边计为 boundary；闭合但非流形（3+ 面共边）的交付网格
+`boundary=0` 且不会被披露。B2 的现场是开放裂缝（1-owner），该口径足够；若以后要覆盖"闭合但非流形"，
+需另加 manifold 检查（polyscope 口径）。
+
+**R5（info，文档小错）——新测试的注释与断言不一致。**
+`wp_k11_delivery_consistency.rs:10-11` 说断言"不是固定三角数（build-agnostic）"，但
+`:189-202` 实际断言冻结参考三角数 604/216/12/176。断言本身是好事（防再次静默换网格），
+只是注释应改为"两通道一致 + 冻结三角数参考；analytic 构建也通过（作者 `raw/delivery_e2e_test_analytic_build.log`）"。
+
+## 8.5 未验证处（本轮）
+
+1. **`--no-default-features` analytic 构建变体**：未独立复跑（作者证据
+   `raw/delivery_e2e_test_analytic_build.log`：2 passed；新测试不 import occt-gated 类型，
+   两构建都可编译运行，我核对了源码结构与 `auto_kernel` 无引用）。默认构建（产品默认）已独立复跑。
+2. **pre-fix 状态的独立重放**：未做（本轮不允许改代码/测试）。before 数字取自作者日志 + WP-S8 复审者的
+   独立探针，且已用 `git show ba8fd22^` 核对 pre-fix 代码确为无校验复用。
+3. **Gate-S `--fast/--full`**：未跑（本修复不改 `tools/gate_s/**`；A-S7b 等冻结用例断言的是 solid 级
+   `is_watertight`，本次保持 true 故不会翻转；交付网格闭合断言仍缺 instrument——见 R1②）。
+4. **B2 水密化本身**：仍未修（304 boundary edges），本轮只验证"披露诚实 + 两通道同一 open mesh"。
+5. **后续 master merge 的影响**：本次以 lead-master HEAD `1550024` 为准（含 WP-I2 等后续 merge）；
+   性能响应字节比我 round-1 在 WP-K11 分支测的略大（505 KB vs 495 KB），属 master 新字段增量，
+   仍远低于 5 MB，不构成 K11 回退。
+
+## 8.6 本次追加复审的复跑命令
+
+```bash
+cd /g/newcad/.worktrees/lead-master
+export PATH="/c/Users/zsfzr/.cargo/bin:$PATH"
+export TMP='G:\newcad\target\tmp'; export TEMP="$TMP"
+export CARGO_TARGET_DIR=G:/newcad/target/WP-K11
+export OCCT_ROOT='G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD'
+export RUST_TEST_THREADS=1
+
+cargo test -j 1 -p aether-app --test wp_k11_delivery_consistency -- --nocapture --test-threads=1
+cargo test -j 1 -p aether-kernel --test wp_s8_delivery_consistency -- --nocapture --test-threads=1
+cargo test -j 1 -p aether-app --test wp_k11_nary_boolean -- --nocapture --test-threads=1
+cargo test -j 1 -p aether-kernel -p aether-app        # 额外回归：359 passed / 0 failed
+# 独立 HTTP 探针：aether-app --serve 7960，POST /api/evaluate + /api/export/stl
+```
+
