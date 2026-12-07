@@ -2,7 +2,8 @@
 
 > 审查代理：无记忆独立审查（rev-i8）。**只写本文件**；未修改任何产品代码/测试/其它证据，未执行 `git checkout/reset/stash/rebase`。
 > 审查方式：git 逐差核对 + REPORT/proven-red/raw 日志逐条对账 + **独立 Python 复算 oracle**（不调用产品代码）+ 在**产品代码与 master 相同的树**上实测复跑 + **产品 HTTP 通道独立取证**（evaluate/export，非 cargo）+ 用**冻结 Gate-S 仪器**对草案做函数级验证。
-> 审查时间：2026-12-07 21:55–22:57（Asia/Shanghai）。
+> 审查时间：2026-12-07 21:55–22:57（轮 1）、23:07–23:35（复审轮 2）（Asia/Shanghai）。
+> 复审轮 2：实现代理已按轮 1 的 B1–B4 修复并合入 master（修复合并 `4d85cc8` / 分支 tip `ab35935`），Lead 的 **W8 权威门禁 `ALL_GATES=1`**（`CLIPPY_ANALYTIC=0`）。本审逐条复核 + 在 master 树复跑判据 + 用冻结 Gate-S 仪器复验 7 条草案，4 条【必修】全部关闭；**最终结论升级为「可信」**（见 §6）。
 > 并发说明：审查期间主树 `G:\newcad` 正在跑 Lead 的 **W7 最终门禁**（21:54–22:33，结果见 §4 R6），随后 Lead 修复 W7 的 analytic-clippy 红（`c6e9dbf`）并启动 **W8** 权威复跑。本审的 git/证据核对在 `.worktrees/lead-master`（master）只读进行；cargo 复跑只在 W7 默认测试阶段结束（target 释放）后执行；探测脚本与自测日志放 `target/tmp/rev_i8/`（不入库）。
 
 ## 1. 审查对象与基线
@@ -13,7 +14,7 @@
 | WP-I8 合并 commit | **`00ee897`**（`merge task/WP-I8 final`；parents `a881a35`（master，含 WP-SLIE/WP-K8） + `e81ddd5`（分支最终 tip）） |
 | 分支最终 tip | **`e81ddd5`**（`docs(wp-i8): post-merge re-run evidence…`；parent `8465e55` = merge master `018024f`） |
 | 首次合入 master | `a881a35`（parents `b3dc303` + `8465e55`） |
-| 本审提交时 master HEAD | `3850a0f`（docs-only；其祖先链含 `06efd78`（merge task/WP-X1，带 W7 证据 + analytic clippy hygiene）、`5ee652a`（WP-X1 final merge）、`00ee897`（本 WP 合并））。WP-I8 相关文件自 `00ee897` 起**唯一差异 = `c6e9dbf` 的 `gear.rs` +1 行 `allow(dead_code)`**（W7 后 lint 卫生修复，经 `06efd78` 进 master）；其余 0 diff。 |
+| 本审提交时 master HEAD（轮 1） | `3850a0f`（docs-only；其祖先链含 `06efd78`（merge task/WP-X1，带 W7 证据 + analytic clippy hygiene）、`5ee652a`（WP-X1 final merge）、`00ee897`（本 WP 合并））。WP-I8 相关文件自 `00ee897` 起**唯一差异 = `c6e9dbf` 的 `gear.rs` +1 行 `allow(dead_code)`**（W7 后 lint 卫生修复，经 `06efd78` 进 master）；其余 0 diff。**复审轮 2 的 master 基线见 §6.1（`4d85cc8`）。** |
 | 计划判据 | `docs/NEXT_ROUND_PLAN_V3.md:161` WP-I8：`involute_gear_volume_matches_closed_form`，scope「内核」，前置 WP-K8 |
 | 台账解禁条件 | `docs/CAPABILITY_SCOPE.md:114` S3：判据绿 + 相对误差 ≤1e-6 + 几何为真曲面（非折面近似） |
 | 契约 | `docs/evidence/T15.0b_contract.md` 文末 **Contract v3.9 附录（D22）** |
@@ -44,7 +45,7 @@
 - 证据：主树 Lead 门禁 `docs/evidence/waves/W7/gates.summary`（`c6e9dbf` 入库）：`CLIPPY_ANALYTIC=101`，`ALL_GATES=0`，其余三套测试/名称台账全绿；`W7/gates.log` 的 `CLIPPY_ANALYTIC` 段原文：`error: function gear_parameters is never used (gear.rs:301)`、`helical_parameters (313)`、`thread_parameters (324)`、`error: could not compile aether-kernel-occt (lib) due to 3 previous errors`。本审核对 `00ee897` 的该文件只有 item 级 `allow(dead_code)`（46/338 行），无模块级豁免。
 - 修复（`c6e9dbf`，`task/WP-X1`，作者 GLFzr，2026-12-07 22:35，提交说明“lint hygiene only, no behaviour”）：`gear.rs` 顶部 +1 行 `#![cfg_attr(not(feature = "occt"), allow(dead_code))]`；同提交还修了 K9 测试常量并在 W7 证据入库后刷新 test counts。
 - 本审验证：在含该修复的树上跑 W7 的**原命令** `CARGO_TARGET_DIR=target/analytic cargo clippy -j 2 --workspace --no-default-features --all-targets -- -D warnings` → **exit 0**；先 `cargo clean -p aether-kernel-occt` 强制重编后仍 exit 0。
-- 状态 / 要求：该修复已进入 **master tip**（`c6e9dbf` → merge `06efd78`，本审时 master HEAD `3850a0f`），但仍须以 Lead 的 **W8 权威门禁** `CLIPPY_ANALYTIC=0` 收口；WP-I8 的 REPORT/§3.4 应补记“默认 occt 构建 clippy 绿 ≠ workspace analytic clippy 绿；analytic clippy 红已由 W7 后 hygiene 提交修复”，避免把 “clippy exit 0” 读成全构建口径。
+- 状态 / 要求：**复审轮 2 已关闭（§6.2）**。该修复已进入 **master tip**（`c6e9dbf` → merge `06efd78`），且 Lead 的 **W8 权威门禁 `CLIPPY_ANALYTIC=0`、`ALL_GATES=1`**；WP-I8 的 REPORT/§3.4 已补记“默认 occt 构建 clippy 绿 ≠ workspace analytic clippy 绿”，本审在 master 树复跑判据 5/5 通过。
 
 **B2｜Gate-S 草案 3 条用例的 `expect` 规格与冻结仪器不兼容（合入 `tools/gate_s/cases/` 必红）**
 用冻结的 `tools/gate_s/model.py` 实测（本审 Python 直接调用，未跑产品）：
@@ -52,16 +53,19 @@
 2. `WP-I8-S3-gear-bad-teeth-refused` 与 `WP-I8-S3-gear-analytic-refused` 写 `"http": 4`（草案 87、220 行）。冻结 `status_matches` 对 `int` 是**精确码比较**（`code == spec`，`model.py:497-498`）；真实拒绝是 4xx（如 422），`4 != 422`。本审用 `model.judge` 合成观测实测：两案均判 **lie**（`http False`）；既有 must_fail 用例的写法是省略 `http` 或写 `"4xx"`。应改为 `"4xx"`（或用 `"4xx|5xx"`）。
 3. 顺带：草案 67 行与 case_change_record:34 的 oracle 文字“numeric 与 closed-form 路径实测 1.2e-8 一致”不实——真实互校是 `REL_ORACLE=1e-12`、实测 **5.56e-16**；“1.2e-8”是另一件事（自适应 vs 定义级积分差，§4.3-1）。应改为 `1e-12`（或 5.6e-16）。
 - 修法：修草案 + `case_change_record`（id/expect 结构不变），本审可用冻结 `model.load_cases`/`check_*` 复跑验证。
+- **复审轮 2 已关闭（§6.2）**：草案 7 条经冻结 `load_cases`/`check_step_contains`/`status_matches`/`judge` 实测兼容（detail 见 §6.2 B2）。
 
 **B3｜证据事实错误：螺纹“z 端面外溢（−0.45..5.44 对 [0,5]）”不是几何外溢，是 OCCT `Bnd_Box` 的保守包围盒**
 - REPORT §4.3-2（`WP-I8/REPORT.md:203-207`）、`wp_i8_gear.rs:709-716` 的注释均把 witness 打印的 `metrics.bbox_min_mm/max_mm[2]` 当作几何 z 范围，并据此把“端面外溢”写进螺纹 `not_covered` 的根因。
 - 本审产品通道实测（`/api/evaluate` thread_m8，`include_mesh=true`）：同一快照 `bbox_min/max[2] = [-0.452751158, 5.439730325]`，但**主实体网格 2464 个顶点 z ∈ [−0.000000000, 5.000000000]**，**0 个顶点越界**；独立导出的 STEP 里 `CARTESIAN_POINT` z 极值 ±0.582959（B 样条**控制点**极点包络，修剪面真实几何仍在 [0,5]）。即：cadrum 的 `bounding_box()` = OCCT `BRepBndLib::Add`（对修剪 B 样条面用极点/保守界），不是实体真实范围。
 - 结论不变：螺纹体积对 naive ISO 闭式偏 8.463e-3 是**真实的体积口径问题**（端部相位/沟槽几何与 naive 闭式不对齐），`not_covered` 结论正确；但**理由**要改为“产品 bbox 为保守 Bnd_Box；真实几何 z∈[0,5]；体积偏差来自端部相位/沟槽与 naive 闭式口径”。witness 打印文案应标 “bbox (Bnd_Box, conservative)”，不要写 “z extent/端面外溢”。
+- **复审轮 2 已关闭（§6.2）**：REPORT §3.1/§4.3-2、witness 注释与打印文案均已按上述口径订正，`not_covered` 结论未变。
 
 **B4｜契约编号说明与代码注释的编号一致性（文档层）**
 1. `docs/evidence/T15.0b_contract.md:1108`：“**v3.9 D22 已由 WP-K9（全局容差体系）占用**、v3.8 D21 已由 WP-SLIE 登记，故本附录取 v3.9 D22” —— 事实错误且自相矛盾（K9 = **v3.7 D20**；I8 自己才是 v3.9 D22）。应改为 “v3.7 D20 已由 WP-K9…占用、v3.8 D21 已由 WP-SLIE…登记，故本附录取 v3.9 D22”。
    （本审已核：三段顺序正确、D1–D19 0 改动、WP-K9 的 D20 引用未被误改；缺陷只在这一句“说明”和下面第 2 点的注释。）
 2. WP-I8 自己的代码注释仍写旧编号 “Contract v3.7 (D20)”：至少 `crates/aether-contracts/src/lib.rs:413,418-419,423,429,882`、`crates/aether-kernel-occt/src/lib.rs:502`、`crates/aether-kernel/src/auto_kernel.rs:1025`、`crates/aether-lang/src/evaluator.rs:2708`。应统一为 v3.9 D22（或注明“原 v3.7 D20，重编号为 v3.9 D22”）。注意 K9 容差条款的 “v3.7 D20.1/D20.3” 引用是**正确**的，不要一起改。
+- **复审轮 2 已关闭（§6.2）**：契约 1108 的编号说明已改正；I8 的 8 处代码注释已统一 v3.9 D22；K9 的 D20/D20.1/D20.3 引用保持原样；契约相对 `018024f` 仍 **+143/−0** 纯追加。
 
 ### 【建议】（非阻塞）
 
@@ -101,13 +105,58 @@
 
 ## 5. 结论
 
-**有条件可信。**
+**可信**（复审轮 2 结论；轮 1 为“有条件可信”，B1–B4 已于复审轮 2 全部关闭，见 §6）。
 
-理由：
+理由（轮 1 判据 + 轮 2 关闭情况）：
 1. **判据成立且可复现**：`involute_gear_volume_matches_closed_form` 的 oracle 是测试内**独立重写的定义 + 16 点 Gauss-Legendre 定义积分 + Green 闭式互校**（本审独立复算互差 5.6e-16、与自写 Simpson 差 1.6e-15），**没有**用实现几何反算；两次复跑逐位复现 **8.806e-7 / 8.369e-7 ≤ 1e-6**；产品路由（HTTP evaluate）与直接 OCCT 调用同值。折面负向对照 **2.006e-3** 真实（测试/历史 demo/本审 Python 三方一致），变异红 8.152e-5 的日志与算术可信（未重放）。
 2. **真曲面成立**：产品通道导出的 STEP 含 **1259 条 `B_SPLINE_CURVE_WITH_KNOTS`、160 `CIRCLE`、1701 `LINE`、240 个拉伸面**，`MANIFOLD_SOLID_BREP=1`、`FACETED_BREP=0`；快照 `MANIFOLD_SOLID_BREP + degraded:false`。**没有**折面替身路径（analytic 后端显式拒绝，2/2 绿）。
 3. **诚实边界基本成立**：fixed/resolved/not_covered 三段齐全，螺纹/变位齿轮体积**均未被说成通过**；但螺纹“z 端面外溢”的**证据理由**是 bbox 测量口径错误（B3）、Gate-S 草案 3 条规格会在冻结仪器下判红（B2）、契约附录编号说明与代码注释仍混用旧 D20（B4）、并有一条产品代码 lint 回归使 Lead 的 W7 门禁变红（B1，已由 Lead `c6e9dbf` 修复、本审复跑验证）。
 4. **无越界**：31 文件干净 scope，未动 `tools/gate_s/**`、`CAPABILITY_SCOPE`、其它 WP；既有测试 0 删除/放宽。
 5. **S3 解禁建议**：**齿轮判据 + 真曲面条件成立（可解禁“渐开线齿轮真几何/体积判据”，测量口径按 D22.4.3 披露）**；螺旋真几何成立（附加判据 2.686e-7）；**螺纹只解禁“真几何/非光孔”，体积 `not_covered`**。B1 的修复已在 master tip（`06efd78` 带入 `c6e9dbf`），只待 **W8 权威门禁收口 + WP-I8 REPORT 补记**；**B2/B3/B4 须在证据/契约侧订正**（不触及产品代码，不影响判据成立性）。
 
-一句话：**能力与判据可信、数字可复算、真曲面证据充分；但证据包（Gate-S 草案、螺纹 bbox 事实、契约编号）与一条 analytic-clippy 产品回归须先按 §3【必修】收口，才可作为 Lead 签字与 S3 解禁依据。**
+一句话：**能力与判据可信、数字可复算、真曲面证据充分；但证据包（Gate-S 草案、螺纹 bbox 事实、契约编号）与一条 analytic-clippy 产品回归须先按 §3【必修】收口，才可作为 Lead 签字与 S3 解禁依据。**（此句为轮 1 结论；上述必修已于复审轮 2 关闭，见 §6。）
+
+## 6. 复审轮 2（2026-12-07 23:07–23:35，对象：B1–B4 修复合并 `4d85cc8` / 修复分支 tip `ab35935`）
+
+### 6.1 对象与基线
+
+| 项 | 值 |
+|---|---|
+| 修复合并 | **`4d85cc8`**（`merge task/WP-I8 review fixes`；parents `0ed1893`（master，含 W8 最终门禁证据）+ `ab35935`（修复分支 tip）），18 files / **+145 / −61** |
+| 修复范围核对 | `crates/` 的改动**只有注释/字符串**（把整个 diff 的非注释行筛出来只剩 1 行测试打印文案），**无行为/断言/容差改动**；`docs/evidence/T15.0b_contract.md` 只改 1 行（编号说明）；未动 `tools/gate_s/**`、`docs/CAPABILITY_SCOPE.md`、其它 WP 文件；既有测试 0 删除/0 放宽；`cargo test` 判据 5/5 复跑（§6.4） |
+| 本轮 master 基线 | `4d85cc8`（其下 `0ed1893` = merge task/WP-X1 W8 最终门禁证据；`e18590f` = 本审轮 1 REVIEW） |
+| **W8 权威门禁** | `docs/evidence/waves/W8/gates.summary`（`0ed1893` 入库）：`FMT=0 CLIPPY_DEFAULT_OCCT=0 **CLIPPY_ANALYTIC=0** DOCS_GATE=0 TEST_DEFAULT_OCCT=0 TEST_ANALYTIC=0 TEST_OCCT_CRATES=0`，3 项名称台账缺失全 0，**`ALL_GATES=1`**；W8 日志中 `wp_i8_gear` 5 passed（86.27s）、`wp_i8_gear_analytic` 2 passed、`wp_i8_gear_dsl` 4 passed（670.92s） |
+
+### 6.2 【必修】逐条关闭
+
+| 项 | 本轮复核证据 | 状态 |
+|---|---|---|
+| **B1** analytic 构建 clippy 红 | ① W8 `CLIPPY_ANALYTIC=0`、`ALL_GATES=1`，W8 日志该段 `Finished dev profile … in 2.05s` 无 error；② `crates/aether-kernel-occt/src/gear.rs:34` 已有模块级 `#![cfg_attr(not(feature = "occt"), allow(dead_code))]`；③ REPORT §3.4 已补记“默认 occt 构建 clippy 绿 ≠ workspace analytic clippy 绿；该红已由 W7 后 hygiene 提交修复”；④ 本审在 master 树复跑 `wp_i8_gear` 5/5（§6.4）。 | **关闭** |
+| **B2** Gate-S 草案仪器不兼容 | 草案 **7 条**用冻结 `tools/gate_s/model.py` 实测：`load_cases` 7/7 全部加载；主齿轮案 `step_contains=["B_SPLINE_CURVE_WITH_KNOTS","MANIFOLD_SOLID_BREP"]`（子串列表）→ `check_step_contains` **ok=True**；新增计数案 `{entity:"B_SPLINE_CURVE_WITH_KNOTS",min:40}` → 40 条 **ok=True**、39 条 **ok=False**（边界正确）；坏齿数/解析拒绝两案 `http:"4xx"` → `status_matches(422,"4xx")=True`、`(422,4)=False`，`model.judge` 合成 422 拒绝观测**无 failed 断言**（返回 `unknown`+`capability_refusal_m` 是冻结仪器对 **M 类**诚实拒绝的规定语义，非红）；oracle 文字已改 “1e-12（实测 5.6e-16）”。`case_change_record` 同步 7 条并在 notes 记录修法。 | **关闭** |
+| **B3** 螺纹 bbox/端面外溢事实 | REPORT §3.1 与 §4.3-2 已改为“快照 bbox 是 OCCT `Bnd_Box` 保守界；主实体网格 2464 顶点 z∈[0.000000, 5.000000]、0 越界；体积 8.463e-3 是真实端部相位/沟槽口径差，`not_covered` 不变”；witness 注释与打印改为 `thread bbox z (OCCT Bnd_Box, conservative): … (real geometry z in [0, 5])`，仍**只打印不断言**；本重复跑看到新文案（§6.4）。 | **关闭** |
+| **B4** 契约编号 | `docs/evidence/T15.0b_contract.md:1108` 已改为“**v3.7 D20 已由 WP-K9…占用、v3.8 D21 已由 WP-SLIE…登记，故本附录取 v3.9 D22**”；I8 的 8 处代码注释（contracts `lib.rs:413/418-419/423/429/882`、kernel-occt `lib.rs:502`、`auto_kernel.rs:1025`、`evaluator.rs:2708`）统一为 v3.9 D22；K9 的 D20/D20.1/D20.3 引用保持原样；契约相对 `018024f` 仍 **+143/−0** 纯追加（`4d85cc8` 只改 1 行）。 | **关闭** |
+
+### 6.3 建议项处置
+
+- **S1（部分完成）**：本轮复采的 6/10 raw 日志已加 `TREE=<sha> (uncommitted_files=N)` / `CMD=` / `DATE=` / `EXIT=` 头（如 `occt_witness_suite.log`、`fmt_check.log`、`clippy_*.log`、`analytic_no_default_features.log`）；**4 份历史日志仍无头**（`analytic_default.log`、`analytic_gear_compiles_empty.log`、`proven_red_compile.log`、`proven_red_mutation.log`）→ 建议补头或注明“历史格式”，非阻塞。
+- **S2/S3/S4/S6/S8 已处理**：REPORT “192→24”、`gear_ffi.cpp` 的 “96-span/`convert_extrusion_faces_to_bspline`” 已改为 “24 点插值 → 6 片/同一 surface 分区”、test 注释改 8.910e-7；`capture_proven_red.sh` 已移入 `docs/evidence/waves/WP-I8/raw/`；`proven_red.json` 的 base 表述与耗时（89.19s / 683.48s）已更新；REPORT 已注明 STEP 字节 test-route vs product-route 口径。
+- **S5 仍未改**：`docs/CAPABILITY_SCOPE.md:114` 的 S3 行仍是“未解禁 — WP-I8 属档 3、无提交”。该文件按流程由 **Lead/X2 在解禁时**更新，本 WP 未越界；本审只提醒 Lead 不要把它当作已完成项。
+- **S7 保留**：解禁措辞仍应只主张“齿轮判据 + 螺旋真几何（测量口径见 D22.4.3）；螺纹体积 `not_covered`”，不要推广到任意多跨度 B 样条实体。
+- **新发现（建议，非阻塞，Gate-S 草案/台账层面）**：
+  - **R-9 `class` 语义**：7 条草案全部 `class:"M"`。冻结 `judge` 对 **must_fail + M 类**的诚实 4xx 拒绝返回 `unknown + capability_refusal_m`（“能力缺失、不计入 resolved”）；`WP-I8-S3-gear-bad-teeth-refused` 在 default 构建断言的是“非法参数被显式拒绝”（产品实际具备该能力），按 V3 §5.2-4 宜用 S/A/R 类；`WP-I8-S3-gear-analytic-refused` 才是真正的 M 类（解析构建无此能力）。正例的 class 不影响判定。建议 gate owner 合并时按语义调整 class，不影响 `lie_count==0`。
+  - **R-10 `case_change_record.frozen_before`** 仍指 v3（`FREEZE_v3.md`），而当前冻结是 v4（WP-X1 后，`FREEZE_v4.md`；其它新 case record 如 WP-K9 已指 v4）→ 建议合并进 Gate-S 语料时同步更新。
+
+### 6.4 本轮实测复跑
+
+| # | 命令 / 动作 | 结果 |
+|---|---|---|
+| R2-1 | master 树（`.worktrees/lead-master`，HEAD=`4d85cc8`）`cargo test -j 1 -p aether-kernel --features occt --test wp_i8_gear -- --nocapture --test-threads=1` | **exit 0；`5 passed; 0 failed`（82.08s）**；数值与轮 1/证据逐位一致：8.806e-7、8.369e-7、折面 2.006e-3、螺旋 2.686e-7、螺纹 8.463e-3；`STEP 3969541 bytes, B_SPLINE_CURVE_WITH_KNOTS=1259, CIRCLE=160, LINE=1701, faceted=false`；新文案 `thread bbox z (OCCT Bnd_Box, conservative): [-0.452751, 5.439730] (real geometry z in [0, 5])` |
+| R2-2 | W8 权威门禁原文（`docs/evidence/waves/W8/`） | **`ALL_GATES=1`**，`CLIPPY_ANALYTIC=0`；`wp_i8_gear` 5/5（86.27s）、analytic 2/2、DSL 4/4（670.92s）；名称台账缺失 0 |
+| R2-3 | 冻结 Gate-S 仪器验证 7 条草案（Python 调 `tools/gate_s/model.py`） | `load_cases` 7/7；子串 `step_contains` ok=True；计数案 40→True / 39→False；`status_matches(422,'4xx')=True`；两个 must_fail 案在 422 拒绝观测下无 failed 断言（M 类渠道 `capability_refusal_m`），见 §6.2 B2 |
+| R2-4 | 修复 diff 只读核对 | 18 files / +145/−61；`crates/` 仅注释/字符串、测试断言未动；契约仅 1 行；未越界（无 `tools/gate_s/**`、无 `CAPABILITY_SCOPE`、无其它 WP 文件） |
+
+### 6.5 本轮结论
+
+轮 1 的 4 条【必修】全部关闭（B1 由 W8 `ALL_GATES=1`/`CLIPPY_ANALYTIC=0` 收口；B2 草案 7 条经冻结仪器函数级验证兼容；B3 证据事实与 `not_covered` 理由已订正；B4 契约/代码编号已统一且只增不改不变）。判据真实性、真曲面证据、诚实边界与 scope 结论与轮 1 一致，并在 master 树上重新复跑 5/5、数值逐位不变。剩余 2 条（R-9 class 语义、R-10 frozen_before 版本）与 S1 的 4 份历史日志头、S5 台账更新均为**非产品、非判据**的事务性建议，不阻塞 WP-I8 验收。
+
+**复审轮 2 结论：可信。**（S3 解禁建议同轮 1：齿轮判据 + 螺旋真几何成立；螺纹只解禁“真几何/非光孔”，体积 `not_covered`；解禁文本按 D22.4.3 披露测量口径。R-9/R-10 由 gate owner 合并语料时顺手处理即可。）
