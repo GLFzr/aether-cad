@@ -1,8 +1,9 @@
 # WP-K9 独立审查报告（全局容差体系，档 3 / register R24）
 
 > **审查者**：独立审查代理（无项目历史记忆，只以仓库证据 + 亲跑 + 破坏性核对为据）
-> **日期**：2026-12-07
-> **审查对象**：merge commit `95bfa6c`（`merge task/WP-K9 into master`，GitHub 两父：`95bfa6c^1` = master `694b539`、`95bfa6c^2` = 分支 tip `0d4a33e`）
+> **日期**：2026-12-07（轮 1）/ 2026-12-07 复审轮 2
+> **复审轮 2 对象**：K9 修复合并 `018024f`（`merge task/WP-K9 review fixes`；第一父 `4395d00`、第二父 = 修复分支 tip `fc2935f`）；本审复跑树 `a881a35`（K9 相关文件与 `018024f` 0 diff，仅 `kernel-occt/src/lib.rs` 有 WP-I8 的 +49 行 gear 方法），提交时 master 已到 `5ee652a`（WP-X1 Gate-S final），K9 相关文件仍 0 diff。**结论见 §10；§1–§9 为轮 1 记录，其中 B1–B3 已随修复关闭。**
+> **轮 1 审查对象**：merge commit `95bfa6c`（`merge task/WP-K9 into master`，GitHub 两父：`95bfa6c^1` = master `694b539`、`95bfa6c^2` = 分支 tip `0d4a33e`）
 > **代码定稿**：`982f2c0`（`raw/final_tree.txt`；`982f2c0..0d4a33e` 之间 `crates/`、`tools/` **0 diff**，全部为本文件之外的 docs/raw 提交）；分支 base `ac54ed3`；契约基准 `git merge-base 95bfa6c^1 0d4a33e` = `167f7b1`
 > **前置满足情况**：WP-K8（`8a4528e`，D-042）在本 merge 的第一父提交里已合并；`ac54ed3` 是其祖先 → 计划 §4.3 的前置条件在合并时成立
 > **worktree**：`G:/newcad/.worktrees/lead-master`（master）；主 worktree 已被其它代理切到 `task/WP-X1`，本审所有 git 操作只在该 worktree 进行
@@ -13,12 +14,11 @@
 
 ## 1. 判定
 
-**通过（有条件）**。V3 §4.3 的判据 `tolerance_propagates_through_boolean` **真实成立**：测试断言的是可核对的传播规则（`max(base,tool) + 1e-9`，非 `min`、非 `a+b`），并且实测证明容差**参与判定**（同一对盒子 `1e-3`/`1e-9` 声明下 `duplicate_operand` 翻转、结果体积差 `2.0 mm³`）；该规则同时挂在**产品句柄路径**（`GeometryKernelTrait::boolean_op` → 快照 `propagated_boolean`），不是"只存字段"。契约**纯追加**（`+262/−0`），改动面全部落在「内核 + 契约 additive + OCCT 接线 + 6 处机械快照字面量」内，默认几何路径代码 0 行改动；本审亲跑的默认/解析两套定向命令全绿。
+**复审轮 2 判定：可信（PASS），唯一"必修"是 Gate-S 草案的一处断言配置（草案级、1 行修复、不涉及产品代码与 WP-K9 判据）**。轮 1 的三项必修（B1 传播数字 / B2 草案 case 3/4/5 / B3 `json` 假陈述）**已全部修复并复核通过**（§10）；S1–S8 建议项除 S2 有一处"测试实测"过头陈述、S5 有一处结论段文字残留外均已落实。判据 `tolerance_propagates_through_boolean`、实现、契约纯追加、两构建复跑、默认路径不变等轮 1 结论不变，并在修复后的树上重新复证。
 
-**但 Lead 签字前必须先勘误 3 项证据/草案错误（均为文档与 Gate-S 草案数据，不涉及产品代码、不推翻判据）**：
-1. REPORT/proven_red 引用的传播数字 `5.00000010e-5`/`5.00000020e-5` 是错的，真值 `5.0001e-5`/`5.0002e-5`（`raw/mutation_min_rule.log:23` 自己打印了真值 `5.000100000000e-5`）；
-2. Gate-S 草案 5 条里 **case 3/4/5 三条的期望值与冻结驱动语义均不成立**（case 4 的 oracle 与 expect 自相矛盾，case 5 的 `export_bytes_gt` 写法会直接 `TypeError`）；
-3. 草案/case_change_record 声称 `evaluate` 的 `json` 记录"冻结驱动尚未实现"——**假**，`tools/gate_s/driver.py:302` 已记录；`case_change_record` 的 case 2 步号 `snapshots/1` 与草案/实测的 step 2 不一致。
+轮 2 新增**必修（草案级，1 项）**：Gate-S 草案 case `WP-K9-R24-occt-owned-body-tolerance` 的 `representation: "MANIFOLD"` 断言在冻结语义下读**导出步骤**的 STEP 字节（`check_representation` → `export_text(obs,"stp")`），而该 case 只有 `evaluate` 步 → 断言永远 `absent`，整案会判 **UNKNOWN 而非 PASS**。修法：加 `{"op":"export","kind":"stp"}`（本审实测该 fixture 导出 200 / 32371 B / MANIFOLD，加了即可过）或删掉这条与容差无关的断言。
+
+轮 1 判定（历史）：通过（有条件）——判据真实成立；当时有 B1/B2/B3 三项必修，均已关闭。
 
 ---
 
@@ -137,7 +137,9 @@
 
 ---
 
-## 7. 阻塞项
+## 7. 阻塞项（轮 1 记录；B1–B3 已于复审轮 2 关闭，见 §10）
+
+> 轮 2 状态：**B1 ✔ 已关闭、B2 ✔ 已关闭（但重写后的草案 case 3 有一处新断言配置问题，见 §10.5）、B3 ✔ 已关闭**；下列建议 S1–S8 的轮 2 处置见 §10.4。
 
 ### 【必修】（Lead 签字前必须修正；均为证据/草案，不涉及产品代码）
 
@@ -181,3 +183,89 @@
 - **条件**：必修 B1（REPORT/proven_red 6 处数字）、B2（Gate-S 草案 case 3/4/5 + record 步号）、B3（`json` 记录的错误声明）修完、REPORT 勘误后，本包可签字；三项均不触及产品代码，不影响判据成立性。
 
 **结论：通过（有条件）—— 判据成立、实现可核；证据包与 Gate-S 草案须按 §7【必修】勘误后方可作为 Lead 签字依据。**
+
+> 以上 B1–B3 已于复审轮 2 关闭；轮 2 结论见 §10。
+
+---
+
+## 10. 复审轮 2（2026-12-07，对象：K9 修复合并 `018024f` / 修复分支 tip `fc2935f`）
+
+### 10.1 对象与基线
+
+- **修复合并** `018024f`（`merge task/WP-K9 review fixes`；两父 `4395d00` / `fc2935f`），28 文件 +881/−286。相对第一父，`crates/` 只有 **4 个测试文件**：`wp_k9_tolerance_product.rs`（改用 shipped fixture）、`contract_v3_7.rs`（测试改名）、新增 `wp_k9_tolerance_occt.rs`、`wp_k9_tolerance_auto.rs`——**产品代码 0 改动**，轮 1 对实现/判据的全部核对该结论继续适用。
+- **复跑树** `a881a35`（master，含 WP-SLIE `b3dc303` 与 WP-I8 `a881a35` 合并）：K9 相关文件（`tolerance.rs`、`contract_v3_7.rs`、两后端 K9 实现、6 个 K9 测试文件、`docs/evidence/waves/WP-K9/**`、`case_change_records/WP-K9.json`）与 `018024f` **0 diff**；唯一差异是 `crates/aether-kernel-occt/src/lib.rs` 的 +49 行 WP-I8 gear 方法（不在 K9 成员区间）。本文件提交时 master 已到 `5ee652a`（WP-X1 Gate-S final），K9 相关文件仍 **0 diff**。
+- **契约**：`ac54ed3..HEAD` = **408 insertions / 0 deletions**（K8 v3.6 99 + K9 v3.7 163 + master v3.6-rev1 +3 + WP-SLIE v3.8 + WP-I8 v3.9），D1–D19 无删改；修复轮对契约的唯一改动是 K9 自己 D20 附录内 4 行（"四字段/五键"→"九键"、测试名改名），纯追加性质不变。
+- **环境**：本审用**私有 target** `G:/newcad/target/rev-k9c`（默认/occt）与 `rev-k9c-analytic`（解析），日志在 `G:/newcad/target/tmp/rev-k9b/`（不入库）。原因见 §10.6 环境事故：共享 `G:/newcad/target` 被其它 worktree 的构建污染（`aether-contracts` stale rlib 导致 `aether-kernel-occt` 误报缺 v3.7 类型），私有 target 复核干净。
+
+### 10.2 B1 核对（传播数字）—— ✔ 已修复
+
+- `REPORT.md:115/118/119/292` 现为 `5.0001e-5`（`5.000100000000e-5`）/ 链式 `5.0002e-5`；`proven_red.json:81/120` 同步；测试源 `expected = 5e-5 + ANALYTIC_EXACT_TOL_MM`（`abs < 1e-18`）与之逐字一致。
+- raw 日志自证：`raw/mutation_min_rule.log:23` 打印 `... = 5.000100000000e-5, got 2.000000000000e-9`；本审独立核算 `5e-5 + 1e-9 = 5.0001e-5` ✔。
+
+### 10.3 B2 + B3 核对（Gate-S 草案 / case_change_record）—— ✔ 已修复，1 处残留见 §10.5
+
+把当前源码在私有 target 构造成产品二进制、起真实 `--serve` 进程打 `/api/evaluate` 与 `/api/export/stp`，逐条对照草案 rev2：
+
+| case | 草案 rev2 期望 | 实测（`a881a35` 构建） | 判定 |
+|---|---|---|---|
+| 1 analytic-box | iso_b0_box step0 `1e-9`/`analytic_exact`/note null | step0 = `1e-9` / `analytic_exact` / note null | ✔ |
+| 2 propagates-through-boolean | pocket step2 `2e-9`/`propagated_boolean`；build both | 3 快照；step2 = `2e-9` / `propagated_boolean` | ✔ |
+| 3 occt-owned-body | fillet fixture step1 `1e-7`/`occt_default`/note present/空实体表，另 `representation: MANIFOLD` | 2 快照：step0 `1e-9`/`analytic_exact`；step1 = `1e-7` / `occt_default` / note 非空 / face·edge·vertex 全空；`representation_honesty = MANIFOLD_SOLID_BREP`；`/api/export/stp` = 200 / 32371 B / MSB=1 / FACETED=0 | 期望值 ✔；**断言配置缺 export 步（§10.5 N1）** |
+| 4 occt-build-box-stays-analytic | default 构建 iso_b0_box step0 `1e-9`/`analytic_exact` | step0 = `1e-9` / `analytic_exact` | ✔ |
+| 5 delivery | iso_b0_box 750000（rel 1e-6）+ 标量 `export_bytes_gt 1000` + step1 `1e-9`/`analytic_exact` | 2 快照均 **750000 mm³** / `1e-9`；`/api/export/stp` = 200 / **15631 B** | ✔ |
+
+- **`load_cases` 实测**（对当前 **FREEZE_v4** 的 `model.py`，与 v3 结果一致）：5 条原样加载时每条**只**报 `unknown expectation key(s): snapshot_tolerances`（= 唯一待办 instrument，与 B3 一致）；把该键替换为 `http: 200` 后 5 条**全部 `OK 1`**（其余 expect 键全部合法、每条至少 1 个可执行断言，标量 `volume_expect`/`volume_rel_tol`/`export_bytes_gt` 均符合冻结格式）。
+- **B3**：草案、`case_change_record`、REPORT §4 #8 三处均已改为"`evaluate` 的 `json` 已由 `tools/gate_s/driver.py:302` 记录，只需新增断言 `snapshot_tolerances`"——与 WP-D5 record 原话一致 ✔。record 的 case 2 步号已改 `step_index 2` ✔。
+
+### 10.4 S1–S8 处置抽查
+
+| 项 | 处置 | 核对 |
+|---|---|---|
+| S1 变异日志树 | 已在代码定稿树重跑：日志头 `TREE=a23b2f3`，panic 行 `:57` / `:285`；`proven_red` 增 `tree`/`red_line` | ✔（残留文字：`proven_red.json:60` representative_output 仍写 `:280`） |
+| S2 OCCT 运行时测试 | 新增 `wp_k9_tolerance_occt.rs` 4 条（体级报告/空实体表+note、闭合盒真缝合返回新句柄且体积不变、非法目标、未知句柄）+ `wp_k9_tolerance_auto.rs` 2 条（AutoKernel 按句柄归属路由 analytic/occt、不写 FallbackRecord、analytic accounting=complete） | ✔ 断言真实、本审复跑全绿。**残留**："单面闭合体（球/环面）不可缝合"被写成"运行时测试实测"，但仓库无此测试；本审用仓库外一次性探针（`target/tmp/rev-k9b/probe`，不入库）实测：sphere/torus → `Err`（`1 faces do not form exactly one closed shell … result contains no shell`），frustum/box → `Ok(sealed)`。**行为真实、表述过头**；`wp_k9_tolerance_auto.rs:88-91` 注释还引用了不存在的直接测试 |
+| S3 无产品入口 | REPORT §4 #7 已列"缝合与容差决策布尔都无 DSL/HTTP/MCP 入口" | ✔ |
+| S4 契约九键 | D20.1/D20.5 与测试名统一"九键"（`tolerance_report_carries_the_frozen_nine_key_shape`）；`contract_v3_7` 6 passed | ✔ |
+| S5 "不填 0" | §4 resolved 已改"四计数为 0、`accounting` 声明不可用"；**§5 结论仍写"…不填 0、不冒充"**（`REPORT.md:298`） | 部分 |
+| S6 各 +1 行 | §2.5 已改"6 处字面量、各 +1~2 行（`mcp/server.rs` 两处）" | ✔ |
+| S7 现状表述 | §1 已补 A07 `FacetTolerance`/弦差口径与 BSP_EPS 两类 | ✔ |
+| S8 clippy 日志 | 现为完整日志：`TREE=d9e3dfb` + 命令 + 12 个 workspace crate 的 `Checking` + exit 0（不再是 4 行尾部摘录） | ✔ |
+
+### 10.5 残留问题（轮 2）
+
+**必修（草案级，1 项；不涉及产品代码与 WP-K9 判据）**
+
+- **N1｜Gate-S case 3 的 `representation: "MANIFOLD"` 断言缺 `export` 步**：冻结 `check_representation` 只从导出步骤读 STEP 字节（`model.py:570-593` 的 `export_text(obs, "stp")`），无 `export` 步 → `absent=True`；judge 对"全部断言 absent"的 case 判 **UNKNOWN**（`model.py:1455-1457`），因此该 case **永远不可能 PASS**。冻结语料里用 `representation` 的 case 都带 `{"op":"export","kind":"stp"}`（`C-LEAD-3-fillet-occt-step`、`C-AUDIT-M18-default-build`）。修法二选一：① 给 case 3 加该 export 步（本审已在产品进程上验证：fillet fixture 导出 200 / 32371 B / `MANIFOLD_SOLID_BREP`=1 / `FACETED_BREP`=0，加了即可过）；② 删掉这条与容差判据无关的断言。
+
+**建议**
+
+1. **S2 表述**：把"单面闭合体不可缝合"从"运行时测试实测"改为"开发时手工观测（vendor 文档 `docs/evidence/plan_review/CADRUM_API_SURVEY.md` 亦载明）"，或补 3 行测试（sphere/torus `sew_solid` → `Err`）让说法成真；同时修正 `wp_k9_tolerance_auto.rs:88-91` 引用不存在直接测试的注释。
+2. **REPORT 残留小数字/陈述**：`:5` "+166 行"（D20 实际 +163）；`:98` "raw 17 份日志"（实际 20 份）；`:201` "每份 raw 日志第 1 行都带 `286fcfa`"（实际 clippy=`d9e3dfb`、mutation/`green_criterion`=`a23b2f3`、`post_merge`=`d11b527`、baseline/protocol 无 TREE）；`:206-207` "`wp_k9_tolerance_auto` 在工作区默认构建编译为空二进制、只在 `-p … --features occt` 下运行"与自家 raw 日志相反（默认套件该二进制 **2 passed**，仅 `--no-default-features` 解析套件是 0 tests）。
+3. **S5 残留**：`REPORT.md:298` "不填 0" 与 §4（"四计数确实为 0"）及实现矛盾。
+4. **proven_red 残留**：`:60` representative_output 的 `:280` 应为 `:285`。
+5. **freeze 基线漂移**：草案/record 的 `freeze_note`/`frozen_before` 仍指 `gate-s/baseline-v3`，而 master 已合入 WP-X1 的 **FREEZE_v4**（`5ee652a`）。本审复核 v4 的 `model.py`：`check_export_bytes` 仍 `int(spec)` 标量、`check_representation` 仍读 export、`load_cases` 仍对未知键 raise、`check_volume` 仍标量 + `volume_rel_tol`，且 **v4 未新增 `snapshot_tolerances`** → 本审语义/加载核对对 v4 同样成立；gate-fix 合入时应把 `case_change_record` 重挂到 v4 基线。
+
+### 10.6 复跑与证据（树 `a881a35`，私有 target；日志 `G:/newcad/target/tmp/rev-k9b/`）
+
+| # | 命令 | 结果 |
+|---|---|---|
+| 1 | `cargo test -j 1 -p aether-kernel --test wp_k9_tolerance` | **7 passed / 0 failed** |
+| 2 | `cargo test -j 1 -p aether-kernel --lib tolerance` | **10 passed / 0 failed**（49 filtered） |
+| 3 | `cargo test -j 1 -p aether-contracts` | **22 passed / 0 failed**（含 `contract_v3_7` 6 passed） |
+| 4 | `cargo test -j 1 -p aether-app --test wp_k9_tolerance_product` | **6 passed / 0 failed** |
+| 5 | `cargo test -j 1 -p aether-kernel-occt --test wp_k9_tolerance_occt` | **4 passed / 0 failed** |
+| 6 | `cargo test -j 1 -p aether-kernel --features occt --test wp_k9_tolerance_auto` | **2 passed / 0 failed** |
+| 7 | `cargo fmt --all -- --check` | **exit 0** |
+| 8 | 解析：`cargo test -j 1 -p aether-kernel --no-default-features --test wp_k9_tolerance` | **7 passed / 0 failed** |
+| 9 | 解析：`cargo test -j 1 -p aether-app --no-default-features --test wp_k9_tolerance_product` | **4 passed / 0 failed** |
+
+- **未复跑全量 800/131 与 423/82、未复跑 clippy**（raw 算术已核：默认 **131 二进制 / 800 passed / 0 failed / 0 ignored**、解析 **82 / 423 / 0**；`raw/post_merge_k9_targets.log`（TREE=d11b527）8 条命令全绿；clippy 日志已带 12 crate `Checking` + exit 0）；本轮复跑的是 K9 全部定向目标，新增 6 条运行时测试均在其中。
+- 产品行为核验见 §10.3（真实产品进程，非仅测试断言）。
+- **环境事故记录（不计入结论）**：复审期间另一代理在 lead-master worktree 做 `task/WP-I8` 合并，工作树一度出现 `aether-contracts/src/lib.rs` 与 `T15.0b_contract.md` 两处冲突标记，导致本审一次解析构建报 `encountered diff marker`；该合并完成后重跑即绿。另共享 `G:/newcad/target` 上出现过来自其它 worktree 的 `aether-contracts` stale rlib，使 `aether-kernel-occt` 误报缺 v3.7 类型；私有 target 从源码重建成功。
+
+### 10.7 复审轮 2 结论
+
+- **判据 / 实现：可信**。修复轮未改产品代码；轮 1 的全部结论（判据真断言、容差参与判定、契约纯追加 408/0、默认路径 0 改、OCCT 诚实边界）在修复树复证。
+- **证据链：可信**。B1、B3 关闭；B2 草案数据与实测一致、可被 `load_cases` 加载（除唯一待办断言 `snapshot_tolerances`，属 gate-fix 待办、不算 K9 缺陷）。
+- **唯一"必修"是 N1**（case 3 `representation` 缺 export 步 → 该案只会 UNKNOWN），属草案级 1 行修复，不影响 WP-K9 判据、产品代码与已合并证据包；另有 §10.5 的 5 条文字/证据建议与 freeze v3→v4 漂移提示。
+
+**复审轮 2 最终判定：可信（PASS）；Gate-S 草案按 §10.5 N1 修 1 处后可交 gate-fix，其余为建议。**
