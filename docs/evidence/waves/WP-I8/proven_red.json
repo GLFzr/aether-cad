@@ -186,5 +186,18 @@
     "draft": "docs/evidence/waves/WP-I8/gate_s_cases_draft.json",
     "case_change_record": "docs/evidence/gate_s/case_change_records/WP-I8.json",
     "instrument_additions_requested": []
+  },
+  "post_merge": {
+    "merge_commit": "8465e55 (merge master 018024f into task/WP-I8)",
+    "contract_appendix": "Contract v3.9 附录 D22（v3.7 D20 = WP-K9、v3.8 D21 = WP-SLIE；本附录按 Lead 指示取 v3.9 D22，D1–D21 未改）",
+    "re_run": "after the merge and renumbering: occt witness 5/5 (criterion rel 8.806e-7 / 8.369e-7), analytic build 2/2, DSL witness 4/4, fmt exit 0, clippy -D warnings exit 0 both affected crate groups; logs refreshed in raw/",
+    "re_run_evidence": [
+      "docs/evidence/waves/WP-I8/raw/occt_witness_suite.log",
+      "docs/evidence/waves/WP-I8/raw/analytic_no_default_features.log",
+      "docs/evidence/waves/WP-I8/raw/dsl_witness.log",
+      "docs/evidence/waves/WP-I8/raw/fmt_check.log",
+      "docs/evidence/waves/WP-I8/raw/clippy_occt.log",
+      "docs/evidence/waves/WP-I8/raw/clippy_kernel_lang.log"
+    ]
   }
 }

@@ -134,6 +134,21 @@ cargo clippy -j 1 -p aether-kernel -p aether-lang --all-targets --features occt 
 ```
 （clippy 修复了 gear.rs 的 neg_cmp lint 与 build.rs 的 unused variable；修复后整套判据复跑仍全绿。）
 
+### 3.4b 合并 master 后的复跑（2026-12-07，master tip `018024f`）
+
+本分支合并 master（含 WP-K9 容差体系 `Contract v3.7 D20`、WP-SLIE `v3.8 D21` 的编号占用）后，
+契约附录重编号为 **Contract v3.9 D22**（D1–D21 一字未改，两段附录都保留），并复跑全部判据：
+
+```
+cargo test -j 1 -p aether-kernel --features occt --test wp_i8_gear -- --nocapture --test-threads=1
+→ 5 passed / 0 failed（89.19s），m=2 z=20 b=10 rel 8.806e-7，m=2 z=24 b=8 rel 8.369e-7
+cargo test -j 1 -p aether-kernel --no-default-features --test wp_i8_gear_analytic → 2 passed
+cargo test -j 1 -p aether-lang --features occt --test wp_i8_gear_dsl → 4 passed（683.48s）
+cargo fmt --all -- --check → exit 0；cargo clippy ... -D warnings → exit 0（kernel-occt / kernel+lang）
+```
+（`raw/occt_witness_suite.log`、`raw/analytic_no_default_features.log`、`raw/dsl_witness.log`、
+`raw/fmt_check.log`、`raw/clippy_*.log` 均为合并后最终树日志；合并提交 `8465e55`。）
+
 ### 3.5 proven-red
 
 见 `proven_red.json`（两段，均为本 worktree、私有 target 下采集）：

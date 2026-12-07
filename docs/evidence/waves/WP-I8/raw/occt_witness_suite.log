@@ -1,7 +1,9 @@
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-I8\crates\aether-contracts)
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), MSVC toolset 14.44.35207, Windows SDK 10.0.26100.0
    Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-I8\crates\aether-kernel-occt)
-warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built against OCCT 10.0.26100.0 SDK headers (MSVC toolset 14.44.35207)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-I8\crates\aether-math)
    Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I8\crates\aether-kernel)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.46s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.82s
      Running tests\wp_i8_gear.rs (G:/newcad/target/WP-I8\debug\deps\wp_i8_gear-5c1be0ce8ebfaadd.exe)
 
 running 5 tests
@@ -21,6 +23,5 @@ thread removes 17.021% of the plain cylinder volume
 thread z extent: [-0.452751, 5.439730] (requested [0, 5])
 ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 87.01s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 89.19s
 
-FINAL_OCCT_EXIT=0
