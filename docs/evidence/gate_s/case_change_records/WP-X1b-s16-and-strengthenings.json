@@ -352,7 +352,7 @@
   "no_case_deleted": true,
   "no_lie_reclassified_pass_or_refused": true,
   "s16_reclassification_basis": "impl-slie 的产品实测证据（产品路径无截断、EXACT、无降级），属构建语义差异 + 旧断言前提错误，不是把产品 lie 改判成 pass",
-  "no_tolerance_loosened": "R04 max_growth 5->0 是收紧；M22/D02 是新增结构/正文断言；S16 新断言用干净的产品语义",
+  "no_tolerance_loosened": "R04 max_growth 5->2 是收紧；M22/D02 是新增结构/正文断言；S16 新断言用干净的产品语义",
   "current_master_after_strengthening": "全部加强后的用例在当前两构建上 PASS（M22/D02/R04/S16 已实测），未发现新的产品缺陷"
  }
 }

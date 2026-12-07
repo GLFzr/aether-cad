@@ -43,8 +43,8 @@ register，因为 123 条产品能力用例被映射到 `analytic` 构建。v4 �
 | Corpus-WP-K5 | 10 | M18 默认 MANIFOLD + M17 六通道 + 2 条诚实拒绝 |
 | **WP-X1 新增** | **1** | `C-AUDIT-S16-fillet-product-no-truncation`（产品默认：16 凸边全部圆角、无截断、EXACT、无降级） |
 
-- 语料 SHA-256：`3f20c7e9a110832d…`（全值见 `run.py` 报告字段 `case_corpus_sha`；生成规则 =
-  排序文件名 + 内容字节）。
+- 语料 SHA-256：`4394d11084012b33…`（全值见 `run.py` 报告字段 `case_corpus_sha`；生成规则 =
+  排序文件名 + 内容字节）。**注**：本表早前草稿曾记录 D-046 语料修正前的旧值 `3f20c7e9a110832d…`，以最终 `report_final.json`/§10 的 `case_corpus_sha` 为准（WP-X1 REVIEW F1）。
 - 构建分布（`case_builds` 展开后）：`analytic` 127、`default` 125、`occt` 51。`--full` 结果数
   **303**（127 + 125 + 51）；`--fast` 结果数见报告。
 - `also_builds:["default"]` 新增在 **117 条** analytic 产品能力用例上（4 条 `kind:"repo"` 台账用例
@@ -67,7 +67,7 @@ register，因为 123 条产品能力用例被映射到 `analytic` 构建。v4 �
 | `C-AUDIT-S16-fillet-truncate` | 断言 `degraded:true` → `degraded:{snapshot:last,expect:true}`；build 保持 analytic（去掉 also_builds） | WP-X1b；旧断言读 snapshot 0 恒 LIE |
 | `C-AUDIT-S16-fillet-product-no-truncation` | **新增**：产品默认正面能力断言（degraded=false + watertight + honest + AP242 + bytes>0） | WP-X1b |
 | `C-AUDIT-M22-cli-82` | 新增 manifest 结构断言（`unit_volume_mm3`/`density_source`/`unique_step_files` + 33 parts + 统一 STEP） | WP-X1b；Lead 授权 |
-| `C-AUDIT-R04-handle-growth` | `max_growth` 5 → **0**（收紧） | WP-X1b；Lead 授权 |
+| `C-AUDIT-R04-handle-growth` | `max_growth` 5 → **2**（收紧） | WP-X1b；Lead 授权 |
 | `C-AUDIT-D02-errata` | `contains "D17"` → Contract v3.1 四个正文标记 + `errata_checks.json` 存在（加强） | WP-X1b；Lead 授权 |
 | `C-AUDIT-M12-surface` | 旧 must_fail（sphere 必须拒绝）→ 正面能力断言（体积 4/3πr³ + honest + AP242）；build `both` | WP-X1；WP-K7 已实现 sphere，旧前提过时 |
 | `A-S9-default` / `A-S9-occt` | `volume_expect` 6,984,000 → **9,144,000**（frame 6,984,000 + 未被消费的 col2 2,160,000；D-046 multi-root 聚合） | WP-X1c；D-046；容差 1e-6 不变 |
