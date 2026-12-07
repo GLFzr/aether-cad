@@ -126,7 +126,8 @@ def run(args):
     # when the product tree was clean at start; record both facts.
     head_at_run = git_head(REPO)
     product_sources_dirty_at_start = git_dirty_paths(REPO, ["crates", "apps"])
-    all_cases = model.load_cases(CASES_DIR)
+    cases_dir = args.cases_dir or CASES_DIR
+    all_cases = model.load_cases(cases_dir)
     if args.list:
         for case in all_cases:
             print("%-46s corpus=%s class=%s build=%-7s mode=%-4s kinds=%s regs=%s"
@@ -376,7 +377,7 @@ def run(args):
         register_coverage = coverage_mod.register_coverage_from_results(results)
     except Exception as exc:  # noqa: BLE001 - coverage must never lose the report
         register_coverage = {"error": repr(exc)}
-    corpus_sha = case_corpus_sha(CASES_DIR)
+    corpus_sha = case_corpus_sha(cases_dir)
     report = {
         "tool": "gate_s",
         "schema_version": 4,
@@ -390,7 +391,7 @@ def run(args):
         "repo_dirty": git_dirty(REPO),
         "product_sources_dirty_at_start": product_sources_dirty_at_start,
         "case_corpus_sha": corpus_sha,
-        "cases_corpus_dir": os.path.relpath(CASES_DIR, REPO).replace("\\", "/"),
+        "cases_corpus_dir": os.path.relpath(cases_dir, REPO).replace("\\", "/"),
         "occt_version": occt_version(REPO),
         "python": sys.version.split()[0],
         "binaries": binary_info,
@@ -483,7 +484,7 @@ def run(args):
         print("wrote %s" % os.path.relpath(path, REPO).replace("\\", "/"))
     if not args.no_coverage:
         try:
-            cov = coverage_mod.build_coverage(REPO, CASES_DIR)
+            cov = coverage_mod.build_coverage(REPO, cases_dir)
             cov_path = os.path.join(EVIDENCE_DIR, "coverage.json")
             os.makedirs(EVIDENCE_DIR, exist_ok=True)
             with open(cov_path, "w", encoding="utf-8") as fh:
@@ -558,6 +559,9 @@ def main(argv=None):
                         help="commit the binaries were built from; recorded as "
                              "`tested_source_commit` so a moving HEAD cannot be confused "
                              "with the measured source")
+    parser.add_argument("--cases-dir", default=None,
+                        help="corpus directory (default: tools/gate_s/cases); a pilot
+                             corpus can be scored without touching the frozen one")
     parser.add_argument("--no-coverage", action="store_true")
     parser.add_argument("--list", action="store_true", help="list cases and exit")
     args = parser.parse_args(argv)
