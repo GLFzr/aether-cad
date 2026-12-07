@@ -560,8 +560,8 @@ def main(argv=None):
                              "`tested_source_commit` so a moving HEAD cannot be confused "
                              "with the measured source")
     parser.add_argument("--cases-dir", default=None,
-                        help="corpus directory (default: tools/gate_s/cases); a pilot
-                             corpus can be scored without touching the frozen one")
+                        help="corpus directory (default: tools/gate_s/cases); a pilot "
+                             "corpus can be scored without touching the frozen one")
     parser.add_argument("--no-coverage", action="store_true")
     parser.add_argument("--list", action="store_true", help="list cases and exit")
     args = parser.parse_args(argv)
