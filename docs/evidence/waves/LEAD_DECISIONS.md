@@ -238,3 +238,11 @@ D-039 要求 X1 修产品默认构建的覆盖缺口、并安装各 WP 的 Gate-
 2) 允许给既有用例加构建展开字段、修用例自身 bug（断言写错），**必须**逐条写 `docs/evidence/gate_s/case_change_records/*.json`（原断言/新断言/依据/批准人="Lead (D-039/D-045)"）；
 3) 允许新增用例（来自 D6/I2/I7/K8/K9/I9 草案）——**只许新增，不许删**；新用例必须能在产品默认构建执行，否则标 blocked 并说明；
 4) **禁止**把 lie 改判、禁止放宽断言、禁止用"构建语义差异"掩盖产品缺陷（build-semantics 分类必须逐条给证据：同一请求在两构建的实际输出差异）。
+
+## D-046 多体（multi-root）工作区语义裁决（2026-12-07）
+背景：S11 的两条 S 类 case（`C-SILENT-unused_solid_dropped`、`C-AUDIT-S11-two-let`）要求两个独立 root 的体积=1000+8000=9000，而 A-S10（`s10a_multibody.aether`：两个 40³ 独立 box）冻结期望 64000——后者恰好是"只算最后一个、静默丢前一个"缺陷被记录成期望。
+**裁决**：按 S11 缺陷定义真修多体语义（方案 A）：
+1) 求值器对未被消费的 root body 追加 **workspace 聚合快照**（volume=各 root 之和、watertight=全 root 水密），evaluate 结果带 `degraded:true` + 明确 reason（"multi-body aggregate; single handle does not represent a compound"），不得静默；单 root 路径逐字节不变；
+2) A-S10-default/A-S10-occt 的期望 `64000 → 128000` 属**修正被 bug 冻结的期望**，由 WP-X1 按 D-045 写 case_change_record（批准人 Lead (D-046)），不属于放宽断言；
+3) 契约如需新字段/附录，只增不改；
+4) 责任：产品实现 = WP-SLIE 返工代理；语料期望更新 + 两构建复跑 = WP-X1；最终 S-lie 归零以修复后 Gate-S 实测为准。
