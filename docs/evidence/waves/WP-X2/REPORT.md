@@ -27,7 +27,7 @@
    - §1 HANDOVER §6.3 六条判据逐条状态（全部 ✅，带证据链接）；
    - §2 三种构建语义与门禁口径；§3 46 个 WP 交付矩阵（标题/审查结论/关键证据）；
    - §4 Gate-S 沿革 v1→v2→v3→final + **`AUTO:gate-s-final` 机器块** + S 类 lie 逐条去向 + 负向对照台账；
-   - §5 18 项 not_covered 与已知缺口；§6 数字一致性与复现命令；§7 过程记录；§8 结论。
+   - §5 21 项 not_covered 与已知缺口；§6 数字一致性与复现命令；§7 过程记录；§8 结论。
 4. **数字一致性机器化（新增工具）**
    - `tools/docs_gate/gen_final_block.py`：从 `report_final.json` 渲染 PHASE16_REPORT 的 `AUTO:gate-s-final` 块（记录 total/产品默认 family/解析/S 类 lie/register 覆盖/比值）；
    - `tools/docs_gate/check_final_consistency.py`：重新渲染并比对文档，**PASS 才算判据 5 达标**。
@@ -54,7 +54,7 @@
 2. **解禁台账未收口**：8 行全部有状态（6 已解禁 + 1 进行中 + 1 未解禁），每条四列齐全、带证据。
 3. **两组 lie 数混用风险**：`PHASE16_REPORT` 明确分开"产品默认 S 类硬门（0）"与"解析残余（2）/总体 lie（34，其中产品默认 15 条非 S）"，不再用一组数掩盖另一组。
 4. **判据 5 靠人肉对照**：新增 `gen_final_block.py` + `check_final_consistency.py`，四数一致性变成机器检查（PASS）。
-5. **未覆盖项散落**：18 项 not_covered 集中到 §5（每项指向负责 WP 的报告/契约）。
+5. **未覆盖项散落**：21 项 not_covered 集中到 §5（每项指向负责 WP 的报告/契约）。
 
 ### not_covered（明确不做 / 做不到，逐条列）
 
@@ -66,6 +66,6 @@
 
 ## 5. 结论
 
-WP-X2 交付完成：README 与 CAPABILITY_SCOPE 已按实测重写（8 行台账全部有状态），`docs/PHASE16_REPORT.md` 把 HANDOVER §6.3 六条判据、46 WP 矩阵、Gate-S 四数、两组 lie 数、18 项 not_covered 全部落到可核对的位置，并以 `check_final_consistency.py` 把判据 5 变成机器检查（PASS）。
+WP-X2 交付完成：README 与 CAPABILITY_SCOPE 已按实测重写（8 行台账全部有状态），`docs/PHASE16_REPORT.md` 把 HANDOVER §6.3 六条判据、46 WP 矩阵、Gate-S 四数、两组 lie 数、21 项 not_covered 全部落到可核对的位置，并以 `check_final_consistency.py` 把判据 5 变成机器检查（PASS）。
 
 **边界**：本包不改变任何产品行为；S1/S8 保持未解禁、15 条非 S lie 与 2 条解析 S 残余如实披露；本包自身的独立审查见 `REVIEW.md`（rev-x2）。

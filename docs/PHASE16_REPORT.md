@@ -9,7 +9,7 @@
 
 - **46 个工作包全部有实现交付物与独立无记忆审查**；三条构建（产品默认 OCCT / 纯解析 analytic / OCCT crate 套件）的 fmt、clippy、测试、测试名台账全绿。
 - **Gate-S 诚实性仪器在真实覆盖下重测**：硬门按 D-034/D-046 口径以**产品默认构建的 S 类 lie** 为准；解析模式残余逐条披露。
-- **未达标/未解禁项不存在于 §1**：六条判据全部 ✅；但已知边界（15 条非 S lie、2 条解析 S 残余、18 项 not_covered）如实列在 §4/§5，不由"全部 ✅"掩盖。
+- **未达标/未解禁项不存在于 §1**：六条判据全部 ✅；但已知边界（15 条非 S lie、2 条解析 S 残余、21 项 not_covered）如实列在 §4/§5，不由"全部 ✅"掩盖。
 
 ## 1. HANDOVER §6.3 六条验收判据逐条状态
 
@@ -22,7 +22,7 @@
 | 5 | Gate-S `report_final.json` 的四个数与 `docs/PHASE16_REPORT.md` 叙述一致 | ✅ | 本报告 §4.2 的 AUTO 块由 `tools/docs_gate/gen_final_block.py` 从 `report_final.json` 渲染；`python tools/docs_gate/check_final_consistency.py` **PASS**（机器比对，不是手抄） |
 | 6 | 默认 241 + occt 188 + 新增测试全绿，既有 178 测试名一个不少 | ✅ | **最终门禁 W8**（`docs/evidence/waves/W8/gates.summary`）：`ALL_GATES=1`——三分构建 `FMT/CLIPPY_DEFAULT_OCCT/CLIPPY_ANALYTIC/DOCS_GATE/TEST_DEFAULT_OCCT/TEST_ANALYTIC/TEST_OCCT_CRATES` 全 0；测试名台账 `TESTNAME_MISSING_OCCT_IN_DEFAULT=0`、`TESTNAME_MISSING_ANALYTIC_178_IN_ANALYTIC=0`、`TESTNAME_MISSING_OCCT_CRATE_63_IN_DEFAULT=0`（口径见 D-040；178 = W0 241 − 63 个 OCCT crate 测试名） |
 
-> 说明：本表所有 ✅ 都对应仓库内可复跑的产物（门禁 `docs/evidence/waves/W7/gates.summary`、`docs/evidence/gate_s/report_final.json`、各 WP 的 REPORT/REVIEW）；❌ 或"未达标"必须写明原因。
+> 说明：本表所有 ✅ 都对应仓库内可复跑的产物（门禁 `docs/evidence/waves/W8/gates.summary`（`ALL_GATES=1`）、`docs/evidence/gate_s/report_final.json`、各 WP 的 REPORT/REVIEW）；❌ 或"未达标"必须写明原因。
 
 ## 2. 交付方式与三条构建语义（D-032/D-041）
 
@@ -99,7 +99,7 @@
 |---|---|---|---|---|---|---|---|---|
 | v1（修复前，tag `gate-s/baseline`） | 138 | `0f8e5cc` | 49 | 4 | 78 | 48 | 7 | 仪器缺陷被审查抓出（删 3 条 LIE 用例等），返工 |
 | v2（门禁返工后，tag `gate-s/baseline-v2`） | 141 | `78b17e3` | 67 | 2 | 60 | 30 | 12 | `fixed_ratio`/`resolved_ratio` 单列 M 类 refused |
-| v3（K5 后三分构建，tag `gate-s/baseline-v3`） | 157 | `7da123e` | 114 | 8 | 25 | 9 | 10 | 首次按构建拆分；但产品默认只覆盖 7/63 register（D-039 缺口） |
+| v3（K5 后三分构建，tag `gate-s/baseline-v3`） | 157 | `df80327`（见 `report_baseline_v3.json` 的 `tested_source_commit`） | 114 | 8 | 25 | 9 | 10 | 首次按构建拆分；但产品默认只覆盖 7/63 register（D-039 缺口） |
 | **final（本轮收口）** | 303 | `a881a35` | 227 | 24 | 34 | **2** | 18 | 产品默认 family 138/15/**15**/8、**S 类 lie = 0 → 硬门 PASS**；解析 89/9/19/10、S 类残余 2（逐条见 §4.3）；负向对照 157 条/59 register |
 
 ### 4.2 最终四数（硬门口径）
@@ -129,7 +129,7 @@ v3 的 9 条**解析** S-lie（逐条，来自 `report_baseline_v3.json`）现�
 | 5 | `C-SILENT-unused_solid_dropped` | S11 | 已消除：多体聚合快照 + degraded（WP-SLIE，契约 v3.8 D21） |
 | 6 | `C-AUDIT-S11-two-let` | S11 | 已消除：同上 |
 | 7 | `C-AUDIT-S16-fillet-truncate` | S16 | 已消除：产品实测无截断（16/16 凸边、honesty=exact），按证据改判 build-semantics |
-| 8 | `C-SILENT-fillet_too_big` | S01,S09 | 已消除（WP-S4/WP-S9 轮内修复：显式拒绝/几何证据判定） |
+| 8 | `C-SILENT-fillet_too_big` | S01,S09 | 已消除（WP-S4 轮内修复；S09 项见 WP-S9：显式拒绝/几何证据判定） |
 | 9 | `C-AUDIT-S01-r20` | S01,S09 | 已消除（同上） |
 
 另：X1 pilot 在**产品默认**上又暴露过 1 条 v3 未覆盖的 S-lie `C-SILENT-tiny_dim`（S15）→ 已由 WP-SLIE 修复（显式 422 + 非正体积原因）。
@@ -175,7 +175,7 @@ v3 的 9 条**解析** S-lie（逐条，来自 `report_baseline_v3.json`）现�
 
 - 测试数单一数据源：`docs/evidence/docs_gate/test_counts.json`（Lead 每波门禁实测覆盖），`tools/docs_gate/check.py` 必须 PASS。
 - 注：测试名数来自最终门禁 W8 的 `--list`（`ALL_GATES=1`）；最终 master 在 W8 之后并入 WP-K9 round-2 的 **1 条 occt-gated 新测试**（`occt_refuses_to_sew_single_face_closed_bodies`，其 REPORT 记录已绿），故计数按 default/occt +1 更新为 819/471，analytic 不变。
-- Gate-S 最终四数：`docs/evidence/gate_s/report_final.json`；本报告 §4 与它由 AUTO 块机器比对（`tools/docs_gate/gen_final_block.py` 渲染、`check_final_consistency.py` 校验）。
+- Gate-S 最终四数：`docs/evidence/gate_s/report_final.json`；本报告 §4 与它由 AUTO 块机器比对（`tools/docs_gate/gen_final_block.py` 渲染、`check_final_consistency.py` 校验）。**注**：该一致性检查目前是收口命令（`python tools/docs_gate/check_final_consistency.py`），尚未并入 `gates.sh` 自动门禁（未来可接）。
 - 测试名台账：178 / 63 / 188 三份（`docs/evidence/waves/W0/`），门禁每次校验零缺失。
 - 复现命令：
   ```bash
@@ -198,9 +198,9 @@ v3 的 9 条**解析** S-lie（逐条，来自 `report_baseline_v3.json`）现�
 
 1. **46/46 有实现报告 + 独立无记忆审查**；本轮返工过的 WP（S8/K8/K9/I2/I9/K6/I8 等）均经复审转"可信"或"有条件可信（条件已在 master 实测满足）"，逐条见 §3 矩阵；WP-X2（本报告）由独立审查 rev-x2 签署，其首轮必修项已在合入前处理（见 `WP-X2/REVIEW.md` 与 I8 二审 `ede3808`、W8 `ALL_GATES=1`）。
 2. **S 类硬门 PASS**：Gate-S 在真实覆盖下（303 条结果、产品默认 family 176 条）实测**产品默认构建 S 类 lie = 0**（D-034/D-046 口径）；解析构建残余 **2** 条折面近似 S-lie 逐条披露、未声称清零（§4.3）。
-3. **档 2/档 3 全部执行**：所有 46 个 WP 均有交付；不可行/受限项全部带证据写入 `not_covered` 与能力声明（§5 共 18 项），包括螺纹/变位齿轮体积口径、NURBS 通用修剪、钣金多折弯、M17 六通道、M20 圆盘多孔族、S8 ≤0.005%。
+3. **档 2/档 3 全部执行**：所有 46 个 WP 均有交付；不可行/受限项全部带证据写入 `not_covered` 与能力声明（§5 共 21 项），包括螺纹/变位齿轮体积口径、NURBS 通用修剪、钣金多折弯、M17 六通道、M20 圆盘多孔族、S8 ≤0.005%。
 4. **能力台账 8 行全部有状态**（`docs/CAPABILITY_SCOPE.md` §2）：S2/S3/S4/S5/S6/S7 已解禁（带限定措辞），S1 进行中（Gate-S NURBS 用例因缺仪器断言未安装），S8 未解禁（无实测证据）；没有"未解禁却对外宣传"的行。
 5. **数字一致性机器化**：`report_final.json` 四数 → §4.2 AUTO 块 → `tools/docs_gate/check_final_consistency.py` PASS；测试数单一数据源 `test_counts.json` + `docs_gate check.py` PASS。
-6. **测试与台账全绿**：最终门禁 W7 的三分构建（产品默认 OCCT / analytic / OCCT crate）fmt、clippy、测试全 0；测试名台账 178/63/188 三份零缺失（口径 D-040）。
+6. **测试与台账全绿**：最终门禁 **W8**（`ALL_GATES=1`）的三分构建（产品默认 OCCT / analytic / OCCT crate）fmt、clippy、测试全 0；测试名台账 178/63/188 三份零缺失（口径 D-040）。
 
-**仍如实披露、不掩盖的部分**（详见 §5）：产品默认构建仍有 15 条非 S 类 lie（全部映射既有 open register，属能力缺口/契约限制，不在档 1 硬门内）；解析模式 2 条 S 残余；以及 §5 列出的 18 项 not_covered。这些不是"全部完成"的注脚，而是本轮交付的**已知边界**——下一轮若要继续，应从 register 的 open 条目与 §5 清单逐条立项。
+**仍如实披露、不掩盖的部分**（详见 §5）：产品默认构建仍有 15 条非 S 类 lie（全部映射既有 open register，属能力缺口/契约限制，不在档 1 硬门内）；解析模式 2 条 S 残余；以及 §5 列出的 21 项 not_covered。这些不是"全部完成"的注脚，而是本轮交付的**已知边界**——下一轮若要继续，应从 register 的 open 条目与 §5 清单逐条立项。
