@@ -1,5 +1,5 @@
 //! OpenCASCADE bridge for involute gears, helical sweeps and metric threads (WP-I8, contract
-//! v3.7 D20).
+//! v3.9 D22).
 //!
 //! Why this file exists: `cadrum` 0.9.2 has no involute-gear, helical-sweep or thread
 //! constructor. Building those bodies out of sampled polygons (the historical

@@ -1,0 +1,3 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I8\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 58.56s
+  Executable tests\wp_i8_gear.rs (G:/newcad/target/WP-I8\debug\deps\wp_i8_gear-1534a3ddb8b109cb.exe)

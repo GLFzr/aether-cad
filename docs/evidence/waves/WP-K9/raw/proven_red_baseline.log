@@ -1,0 +1,131 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-kernel)
+error[E0432]: unresolved import `aether_kernel::tolerance`
+  --> crates\aether-kernel\tests\wp_k9_tolerance.rs:16:20
+   |
+16 | use aether_kernel::tolerance::{
+   |                    ^^^^^^^^^ could not find `tolerance` in `aether_kernel`
+
+error[E0433]: cannot find `tolerance` in `aether_kernel`
+   --> crates\aether-kernel\tests\wp_k9_tolerance.rs:426:36
+    |
+426 |     let seams: Vec<&aether_kernel::tolerance::GapRecord> = gaps
+    |                                    ^^^^^^^^^ could not find `tolerance` in `aether_kernel`
+
+error[E0599]: no method named `tolerance_model` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k9_tolerance.rs:184:26
+    |
+184 |     let created = kernel.tolerance_model(handle).expect("a created body must carry a model");
+    |                          ^^^^^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+
+error[E0599]: no method named `tolerance_model` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k9_tolerance.rs:192:30
+    |
+192 |     let moved_model = kernel.tolerance_model(moved).expect("moved body model");
+    |                              ^^^^^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+
+error[E0599]: no method named `tolerance_model` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k9_tolerance.rs:198:32
+    |
+198 |     let rotated_model = kernel.tolerance_model(rotated).expect("rotated body model");
+    |                                ^^^^^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+
+error[E0599]: no method named `tolerance_model` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k9_tolerance.rs:203:31
+    |
+203 |     let scaled_model = kernel.tolerance_model(scaled).expect("scaled body model");
+    |                               ^^^^^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+
+error[E0599]: no method named `tolerance_model` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k9_tolerance.rs:212:20
+    |
+212 |     assert!(kernel.tolerance_model(9_999).is_none());
+    |                    ^^^^^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+
+error[E0599]: no method named `set_tolerance_model` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k9_tolerance.rs:213:21
+    |
+213 |     assert!(!kernel.set_tolerance_model(9_999, created.clone()));
+    |                     ^^^^^^^^^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+
+error[E0599]: no method named `tolerance_model` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k9_tolerance.rs:223:29
+    |
+223 |     let base_model = kernel.tolerance_model(base).expect("base model");
+    |                             ^^^^^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+
+error[E0599]: no method named `tolerance_model` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k9_tolerance.rs:224:29
+    |
+224 |     let tool_model = kernel.tolerance_model(tool).expect("tool model");
+    |                             ^^^^^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+
+error[E0599]: no method named `tolerance_model` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k9_tolerance.rs:231:31
+    |
+231 |     let result_model = kernel.tolerance_model(result).expect("result model");
+    |                               ^^^^^^^^^^^^^^^ method not found in `HybridGeometryKernel`
+
+error[E0599]: no method named `sew_solid` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k9_tolerance.rs:252:42
+    |
+252 |     let (sealed_handle, sealed) = kernel.sew_solid(handle, 1e-6).expect("sewing a closed box cannot fail");
+    |                                          ^^^^^^^^^
+    |
+help: there is a method `get_solid` with a similar name, but with different arguments
+   --> crates\aether-kernel\src\tessellator.rs:653:5
+    |
+653 |     pub fn get_solid(&self, handle: u64) -> Result<Arc<StoredSolidState>, String> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `sew_solid` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k9_tolerance.rs:287:20
+    |
+287 |     assert!(kernel.sew_solid(handle, 0.0).is_err());
+    |                    ^^^^^^^^^
+    |
+help: there is a method `get_solid` with a similar name, but with different arguments
+   --> crates\aether-kernel\src\tessellator.rs:653:5
+    |
+653 |     pub fn get_solid(&self, handle: u64) -> Result<Arc<StoredSolidState>, String> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `sew_solid` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k9_tolerance.rs:288:20
+    |
+288 |     assert!(kernel.sew_solid(handle, -1.0).is_err());
+    |                    ^^^^^^^^^
+    |
+help: there is a method `get_solid` with a similar name, but with different arguments
+   --> crates\aether-kernel\src\tessellator.rs:653:5
+    |
+653 |     pub fn get_solid(&self, handle: u64) -> Result<Arc<StoredSolidState>, String> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `sew_solid` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k9_tolerance.rs:289:20
+    |
+289 |     assert!(kernel.sew_solid(handle, f64::NAN).is_err());
+    |                    ^^^^^^^^^
+    |
+help: there is a method `get_solid` with a similar name, but with different arguments
+   --> crates\aether-kernel\src\tessellator.rs:653:5
+    |
+653 |     pub fn get_solid(&self, handle: u64) -> Result<Arc<StoredSolidState>, String> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `sew_solid` found for struct `HybridGeometryKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_k9_tolerance.rs:290:20
+    |
+290 |     assert!(kernel.sew_solid(9_999, 1e-4).is_err());
+    |                    ^^^^^^^^^
+    |
+help: there is a method `get_solid` with a similar name, but with different arguments
+   --> crates\aether-kernel\src\tessellator.rs:653:5
+    |
+653 |     pub fn get_solid(&self, handle: u64) -> Result<Arc<StoredSolidState>, String> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Some errors have detailed explanations: E0432, E0433, E0599.
+For more information about an error, try `rustc --explain E0432`.
+error: could not compile `aether-kernel` (test "wp_k9_tolerance") due to 16 previous errors
+EXIT=101

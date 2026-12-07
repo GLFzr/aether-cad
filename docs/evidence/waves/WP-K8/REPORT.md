@@ -115,6 +115,8 @@ cargo test -j 1 -p aether-kernel --features occt --test wp_k8_nurbs -- --nocaptu
 - `nurbs_patch_volume_matches_reference` **PASS**，两案例：
   - 平面 100×50 bilinear patch 厚 4 mm：`volume=19999.999999999996`（参考 20000，相对 2e-16）、
     `area=11200.000000000000`（参考 11200）——几何与积分都精确，故断言 rel 1e-9；
+    并按 D19 #1 断言**加厚侧**：体积质心 `(50, 25, +2)` mm（±1e-6）——`+2` 证明材料在
+    `+du × +dv`（+Z）侧，而不是 -normal 侧的 `-2`（体积/面积对两侧都成立，只有质心能区分；见 REVIEW B-7）；
   - **精确有理二次球面** r=10（9×5 极点，四分弧角点权重 `sqrt(2)/2`）：
     `volume=4188.790204786913` vs `4/3*pi*r^3=4188.790204786391`（相对 **1.3e-13**）、
     `area=1256.637061436022` vs `1256.637061435917`；包围盒 ±10 mm（绝对 1e-6，`Bnd_Box` 带面容差）。
@@ -124,8 +126,9 @@ cargo test -j 1 -p aether-kernel --features occt --test wp_k8_nurbs -- --nocaptu
   - 两个精确 NURBS 球 r=10、心距 10 求交：`volume=1308.996936907` vs 闭式
     `pi*(4r+d)*(2r-d)^2/12 = 1308.996938996`，**相对 1.596e-9**；断言容差 1e-7，依据是
     OCCT 面容差 1e-7 mm 在约 4πr²=1257 mm² 交界面上导出的体积上界（≈9.6e-8 相对）；
-  - NURBS 球（心 10,10,10）∩ 解析盒（0..30, 0..30, 0..10）= 半球：`2094.395102393`（与 2/3πr³ 精确一致）；
-  - 布尔结果 STEP 仍含 `B_SPLINE_SURFACE`。
+  - NURBS 球（心 10,10,10）∩ **OCCT 盒原语**（`create_box` 的闭式参数盒 0..30, 0..30, 0..10，
+    不是解析后端的体）= 半球：`2094.395102393`（与 2/3πr³ 精确一致）；
+  - 布尔结果 STEP 仍含 `B_SPLINE_SURFACE` 且**不含** `FACETED_BREP`（REVIEW B-10；球与平面的 STEP 同样双向断言）。
 - `invalid_nurbs_input_is_error` **PASS**：13 类非法输入全部 `Err` 且错误文本点名参数
   （控制点 < deg+1、节点长度错、节点乱序、未 clamped、零/负权重、权重长度错、NaN 控制点、
   `nu*nv` 不符、`thickness=0/-2.5`、开放网当闭合体、解析后端 `unsupported`）。
@@ -152,20 +155,20 @@ cargo test -j 1 -p aether-lang --features occt --test wp_k8_nurbs_dsl -- --nocap
 ```
 cargo test -j 1 --no-fail-fast -p aether-kernel -p aether-kernel-occt --features occt -p aether-lang
 ```
-- 完整跑（不跳过任何测试）：**65 个 test binary，385 passed / 1 failed / 0 ignored**
-  （`raw/final_suite_merged.log`）。唯一失败是 **WP-D6 的既有测试**，非本 WP（见 §4 与 `proven_red.json`）。
-- 同一命令跳过该**已举证的既有失败**：**65 个 binary，385 passed / 0 failed / 0 ignored
-  （1 filtered out = 那一条既有失败），exit 0**（`raw/final_suite_merged_green.log`）。
+- **66 个 test-target，405 passed / 0 failed / 0 ignored，exit 0**（`raw/final_suite_merged.log`）。
+  本结果在合并当前 master `7339d8f`（先合 `1550024`：含 gate-fix `ae127a2` 的 WP-D6 夹具修复与
+  WP-I2/K11/K9 修复；后一次 merge 只带 3 个 docs 文件、不涉及代码）后取得，**不跳过任何测试**。
+- K8 开发期（master `3f463bf`）同一命令曾出现 1 failed（WP-D6 的 CRLF 检出伪红，非本 WP）；
+  该伪红已由 master `ae127a2` 修掉，历史日志与复现/对照保留在 `proven_red.json` 与 `raw/`（REVIEW B-12）。
 
 **解析构建（无 OCCT feature）**：
 ```
-cargo test -j 1 -p aether-kernel -p aether-lang
+cargo test -j 1 --no-fail-fast -p aether-kernel -p aether-lang
 ```
-- 完整跑：10 binary / 111 passed / 1 failed（同一个 WP-D6 既有失败）
-  （`raw/analytic_build_kernel_lang.log`）；
-- 跳过该既有失败：**47 binary / 246 passed / 0 failed，exit 0**
-  （`raw/analytic_build_kernel_lang_excluding_preexisting.log`）——NURBS 能力在解析构建下不编译，
-  既有能力全部保持绿。
+- **48 个 test-target，266 passed / 0 failed / 0 ignored，exit 0**
+  （`raw/analytic_build_kernel_lang.log`）——NURBS 能力在解析构建下不编译，既有能力全部保持绿。
+- 历史说明：K8 开发期那份 `analytic_build_kernel_lang.log` 是无 `--no-fail-fast` 的 **fail-fast 截断跑**
+  （11 个 test-target 后停在 WP-D6 伪红处，10 ok + 1 failed；REVIEW B-2①）；本轮已按完整跑重采。
 
 **OCCT 壳（`--no-default-features`）**：
 ```
@@ -208,7 +211,9 @@ selftest failures=0
 | `cargo test -j 1 -p aether-kernel-occt --no-default-features --test nurbs_shell_without_occt` | 无 `NurbsPatchInput`/trait 方法 | 101 |
 
 三条都是**诚实的编译期红**（能力不存在），没有把它包装成行为失败；详见 `proven_red.json` 与
-`raw/proven_red_*.log`。
+`raw/proven_red_*.log`。**版本说明（REVIEW B-9）**：红日志采集于 `1492e87`/`0a1107f` 时期的测试文件
+（早于证据包里的 DSL boolean-composition 用例与 B-7/B-10 断言），日志行号对应那一版；红的原因是
+「契约类型/方法/模块不存在」的编译失败，与之后新增的断言无关，故仍是有效 red。
 
 ### 3.7 Gate-S 用例草案 + case_change_record
 
@@ -221,7 +226,8 @@ selftest failures=0
 
 ## 4. 诚实边界
 
-按计划 §3 口径，三段分别计数：
+按计划 §1「报数规则」给出三个数：**`fixed=6` / `resolved=6` / `not_covered=10`**
+（另有审查必修 B-1/B-2 的证据层修复 2 项，计入 §4.2 表末行，不计入能力 `fixed`）。
 
 ### 4.1 `fixed`（本 WP 实际修/建了什么）
 
@@ -243,6 +249,8 @@ selftest failures=0
 | 纯解析构建显式 unsupported | resolved | 解析断言 + shell 测试 `built without occt feature` |
 | Gate-S 草案 + case_change_record | resolved（草案） | 见 §3.7；安装由 Lead/gate-fix 决定 |
 | fmt / clippy / 两构建 | resolved | §3.3–3.4 |
+| 审查必修 B-1：raw 证据入库 | resolved（证据层） | `git ls-tree -r HEAD --name-only \| grep WP-K8/raw/` 可见 18 个日志；`git add -f` 原因见 §3 开头 |
+| 审查必修 B-2：三处报数订正 | resolved（证据层） | 本 REPORT §3.3/§5 与 `proven_red.json` 已按 raw 日志改正（analytic 截断说明、合并 master 后的 405 passed、三种 diff 口径） |
 
 ### 4.3 `not_covered`（明确不支持 / 未验，禁止解读为支持）
 
@@ -256,9 +264,12 @@ selftest failures=0
 6. **自交曲面等几何有效性诊断**：由 OCCT `BRepCheck`/加厚失败给出 `Err`，不定位到控制点。
 7. **NURBS 法向/曲率通道**：`AnalyticalSurface::NurbsPatch` 仍是 `None`（不编造导数），本 WP 不扩。
 8. **原生桥平台**：只接 Windows-MSVC-x86_64；其它平台/工具链缺 → 显式 `Err`（不是面片回落）。
-9. **既有 WP-D6 测试在 `core.autocrlf=true` 检出下红**：非本 WP 引入、非本 WP 修（写范围禁止），
-   已用「基线 master 同红 + LF 夹具对照」举证（`raw/master_preexisting_dxf_failure.log`、
-   `raw/dxf_preexisting_crlf_diagnosis_lf_fixture.log`）。
+9. **既有 WP-D6 测试的 CRLF 检出伪红**：K8 开发期为真（非本 WP 引入），现已被 master `ae127a2`
+   的夹具字节修复消除；历史举证保留（`raw/master_preexisting_dxf_failure.log`、
+   `raw/dxf_preexisting_crlf_diagnosis_lf_fixture.log`），但当前口径是**要求命令全绿、不跳过**。
+10. **「occt feature 开但原生桥不可用」的运行时拒绝路径无 witness**：该分支只在非 MSVC/缺 SDK/缺
+    `OCCT_ROOT` 的构建里出现，本机 build.rs 总能编出桥（REVIEW B-8）；行为写在 §2.5 表中，
+    但**未验**，不声称已验证。
 
 ---
 
@@ -267,20 +278,37 @@ selftest failures=0
 WP-K8 把「用户给的控制网」变成了真实的 OCCT B-Rep 实体，并用**独立闭式 oracle** 钉住：
 平面 patch 的 `area*thickness`（rel 2e-16）与精确有理二次球面的 `4/3πr³`（rel 1.3e-13）双案例通过，
 NURBS-NURBS 布尔透镜体积 rel 1.596e-9，13 类非法输入全部显式拒绝，两构建行为符合 D19.4 诚实性。
-三条判据均有**基线 master 上的编译期 proven-red**；`fmt`/`clippy` 干净；要求的测试命令在跳过
-**唯一一个既有 WP-D6 失败（CRLF 检出伪红，已在基线 master 复现）** 后 65 binary / 384 passed / 0 failed。
+三条判据均有**基线 master 上的编译期 proven-red**；`fmt`/`clippy` 干净；合并当前 master `7339d8f` 后
+要求的测试命令 **66 target / 405 passed / 0 failed（不跳过任何测试）**，解析构建 **48 target / 266 passed / 0 failed**，
+`--no-default-features` 壳 1 passed。
+
+审查（`docs/evidence/waves/WP-K8/REVIEW.md`）必修 B-1（raw 日志入库）与 B-2（三处报数）已在本轮修复：
+raw 日志用 `git add -f` 入库（`.gitignore` 的 `*.log` 只被一级 `!docs/evidence/*.log` 否定），
+报数按 raw 日志逐条订正，并顺带处理 B-3/B-4/B-5/B-6/B-7/B-9/B-10/B-11/B-12 建议（B-8 保留在 not_covered）。
 
 未覆盖部分（R22、periodic、裁剪、多片拼接等）在上文 §4.3 明确列出，不得当作已支持。
 
 ### 交付状态
 
-- 分支：`task/WP-K8`；WP-K8 提交：`1492e87`（实现）、`0a1107f`（fmt/clippy）、`3ac5806`（merge master `3f463bf`）
-- 代码/测试：11 个文件、+2399 行（`git diff --stat 3f463bf..HEAD`，**0 删除**）
+- 分支：`task/WP-K8`（本轮基于 master `bbd9c6f` 修复 B-1/B-2，随后 `git merge master` 到 `1550024`
+  （merge 提交 `14748cd`，merge 后重跑并重采全部证据），再 merge 到 `7339d8f`（merge 提交 `e5c6514`，
+  该 master 增量只有 3 个 docs 文件、不含代码，故证据仍对应当前代码树）。
+- WP-K8 能力提交：`1492e87`（实现）、`0a1107f`（fmt/clippy）、`3ac5806`（merge master `3f463bf`）；
+  证据提交：`9edb1d0`；本轮审查修复提交见分支 tip（`git log -1`），并把 18 个 raw 日志 `git add -f` 入库。
+- **两种 diff 口径**（REVIEW B-2③）：
+  1. **代码+契约**（`3f463bf..3ac5806`）：**11 files / +2399 / -0**；
+  2. **K8 证据提交后、合入 master 的树增量**（`3f463bf..9edb1d0`）：**20 files / +3384 / -0**（含证据）；
+  3. **本轮 B-1/B-2 修复提交 `519e289`**（相对其父提交 `bbd9c6f`）：**28 files / +4454 / -77**
+     ——18 个 raw 日志 `git add -f` 入库（`git ls-tree -r HEAD -- docs/evidence/waves/WP-K8/raw/`
+     可见 20 项 = 18 个日志 + `README.md` + `final_diff_stat.txt`）、REPORT/proven_red/Gate-S 草案的报数订正、契约 D19.3 容差
+     说明、build.rs 工具链信息、加厚侧与无 `FACETED_BREP` 断言（B-7/B-10）。完整 `--stat`/`--numstat`
+     见 `raw/final_diff_stat.txt`（文件头记录了被测 commit）。
+- 代码/测试文件（能力范围，口径 1）：
   - `crates/aether-contracts/src/lib.rs`（+60，纯 additive）
   - `crates/aether-kernel-occt/{build.rs, src/nurbs.rs, src/nurbs_ffi.cpp}` 新增
   - `crates/aether-kernel-occt/src/lib.rs`（+41）、`crates/aether-kernel-occt/tests/nurbs_shell_without_occt.rs` 新增
   - `crates/aether-kernel/src/auto_kernel.rs`（+25）、`crates/aether-kernel/tests/wp_k8_nurbs.rs` 新增
   - `crates/aether-lang/src/evaluator.rs`（+203）、`crates/aether-lang/tests/wp_k8_nurbs_dsl.rs` 新增
-  - `docs/evidence/T15.0b_contract.md`（+99，纯追加）
-- 证据：`docs/evidence/waves/WP-K8/`（REPORT.md、proven_red.json、gate_s_cases_draft.json、models/、raw/）
-  + `docs/evidence/gate_s/case_change_records/WP-K8.json`
+  - `docs/evidence/T15.0b_contract.md`（+99，纯追加；D19.3 容差口径在本轮按 REVIEW B-4 注明）
+- 证据：`docs/evidence/waves/WP-K8/`（REPORT.md、REVIEW.md、proven_red.json、gate_s_cases_draft.json、
+  gate_s_cases/、models/、raw/ 18 个日志）+ `docs/evidence/gate_s/case_change_records/WP-K8.json`

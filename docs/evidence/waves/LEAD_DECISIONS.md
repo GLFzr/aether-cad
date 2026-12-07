@@ -224,3 +224,25 @@ WP-K8（NURBS 控制网）证据包补齐后合并（merge `8a4528e`，分支 ti
 - **WP-S8**（rev-bf2，有条件可信）：B1 产品交付通道回归（s07b loft：`snapshot` 604 tri/116,662 mm³ vs `/api/export/stl` 20 tri/128,640 mm³，+10.38%）→ 根因指向 WP-K11 `delivery_tessellation` 复用过期 stored mesh，退回 wp-k11 修（不得回退 K11 性能收益）+ 端到端产品通道回归测试；B2 B-spline 交付网格 304 条 boundary edge 非水密 → 修不了则带证据写 not_covered。
 - **WP-D6 / WP-I7 / WP-S11**：审查已签（D6 可信 0 必修；I7 有条件可信 0 必修；S11 可信 0 必修），建议项按需在 X2 报告披露。
 - 以上两处返工完成后需**复审**（由原审查代理复审，或 Lead 指定新无记忆代理），复审通过才算该 WP 收口。
+
+## D-044 WP-I9 合并与范围追认（2026-12-07）
+WP-I9（B-Rep 网格 FEA，新 crate `crates/aether-fea`）交付并合并（merge `84c0387`，分支 tip `e9a3b90`，26 文件 +7008 行）。
+- **判据**：`tet_mesh_converges_on_cantilever` 通过——4 级网格端部挠度 0.187460→0.189752→0.189890→0.190411 mm，相对 Euler-Bernoulli 闭式解（测试内独立算 I=bh³/12、δ=PL³/3EI=0.190476…）误差 1.58e-2→3.80e-3→3.08e-3→**3.41e-4**（判据 <5%），单调收敛；网格体积守恒最差 4.7e-14，负/零体积四面体 0。
+- **诚实披露（已写入 REPORT §4）**：判据用 10 节点二次四面体；4 节点常应变元同网格明显偏刚（0.09685 vs 0.18975），已公开对照，未冒充；not_covered 6 项（一般非棱柱/曲面四面体化=显式 UnsupportedGeometry、无自适应局部加密、仅线性小变形静力、无产品通道、曲面件体积参考为 faceting 体积、常应变元应力精度差）。
+- **追认最小侵入**：根 `Cargo.toml` 加 members + `[profile.dev.package.aether-fea] opt-level=2`（同 T9.3 先例，37k 自由度 PCG 需要）；`Cargo.lock` 仅新增本 crate。
+- **裁决：不追加产品接线 WP**。I9 计划 scope 就是"新 crate"，本轮不把 FEA 接进 MCP/app；因此 Gate-S 的 6 条 FEA 用例保持 DRAFT/blocked_on，**不得**计入 X1 的 lie/覆盖统计，但必须在 X1/X2 报告与能力声明里如实披露"FEA 为库级能力、无产品通道"。
+
+## D-045 冻结语料的改动授权（WP-X1，2026-12-07）
+D-039 要求 X1 修产品默认构建的覆盖缺口、并安装各 WP 的 Gate-S 草案。**授权**（仅 WP-X1，且仅 additive/修正性改动）：
+1) 允许扩展 case schema（如 `also_builds`）与 `tools/gate_s/**`，但必须向后兼容、加自测；
+2) 允许给既有用例加构建展开字段、修用例自身 bug（断言写错），**必须**逐条写 `docs/evidence/gate_s/case_change_records/*.json`（原断言/新断言/依据/批准人="Lead (D-039/D-045)"）；
+3) 允许新增用例（来自 D6/I2/I7/K8/K9/I9 草案）——**只许新增，不许删**；新用例必须能在产品默认构建执行，否则标 blocked 并说明；
+4) **禁止**把 lie 改判、禁止放宽断言、禁止用"构建语义差异"掩盖产品缺陷（build-semantics 分类必须逐条给证据：同一请求在两构建的实际输出差异）。
+
+## D-046 多体（multi-root）工作区语义裁决（2026-12-07）
+背景：S11 的两条 S 类 case（`C-SILENT-unused_solid_dropped`、`C-AUDIT-S11-two-let`）要求两个独立 root 的体积=1000+8000=9000，而 A-S10（`s10a_multibody.aether`：两个 40³ 独立 box）冻结期望 64000——后者恰好是"只算最后一个、静默丢前一个"缺陷被记录成期望。
+**裁决**：按 S11 缺陷定义真修多体语义（方案 A）：
+1) 求值器对未被消费的 root body 追加 **workspace 聚合快照**（volume=各 root 之和、watertight=全 root 水密），evaluate 结果带 `degraded:true` + 明确 reason（"multi-body aggregate; single handle does not represent a compound"），不得静默；单 root 路径逐字节不变；
+2) A-S10-default/A-S10-occt 的期望 `64000 → 128000` 属**修正被 bug 冻结的期望**，由 WP-X1 按 D-045 写 case_change_record（批准人 Lead (D-046)），不属于放宽断言；
+3) 契约如需新字段/附录，只增不改；
+4) 责任：产品实现 = WP-SLIE 返工代理；语料期望更新 + 两构建复跑 = WP-X1；最终 S-lie 归零以修复后 Gate-S 实测为准。

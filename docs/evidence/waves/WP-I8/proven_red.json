@@ -6,7 +6,7 @@
   "base_commit_short": "db36fbc",
   "base_commit_note": "master at the last merge before WP-I8 (K8 NURBS evidence merged). The WP commits are on top of it; the criterion test was reverted to this tree for the honest red.",
   "fix_commits": [
-    "ee73497 (WIP: contract v3.7 additive, OCCT gear_ffi.cpp bridge, gear.rs, AutoKernel routing, DSL operators, witness tests)",
+    "ee73497 (WIP: contract v3.9 additive, OCCT gear_ffi.cpp bridge, gear.rs, AutoKernel routing, DSL operators, witness tests)",
     "1694ec0 (green: criterion rel 8.8e-7/8.4e-7, helix 2.7e-7, thread real geometry; witness suite 5/5)",
     "7c904da (DSL witness + fmt clean + analytic-build refusal green in --no-default-features)"
   ],
@@ -123,7 +123,7 @@
         "S3"
       ],
       "test": "crates/aether-kernel/tests/wp_i8_gear_analytic.rs (2 tests) — no cfg(feature = \"occt\") gate",
-      "green_output_summary": "Runs green in the default(product OCCT) build and in `cargo test -p aether-kernel --no-default-features`: the analytic HybridGeometryKernel refuses involute_gear_solid/helical_solid/metric_thread_solid with 'unsupported by this kernel (contract v3.7 D20 #N)', and the historical faceted demo gear remains a planar-only body 2.006e-3 off the closed form.",
+      "green_output_summary": "Runs green in the default(product OCCT) build and in `cargo test -p aether-kernel --no-default-features`: the analytic HybridGeometryKernel refuses involute_gear_solid/helical_solid/metric_thread_solid with 'unsupported by this kernel (contract v3.9 D22 #N)', and the historical faceted demo gear remains a planar-only body 2.006e-3 off the closed form.",
       "green_evidence": [
         "docs/evidence/waves/WP-I8/raw/analytic_default.log",
         "docs/evidence/waves/WP-I8/raw/analytic_no_default_features.log"

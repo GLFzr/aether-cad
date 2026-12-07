@@ -11,7 +11,7 @@
     "wp_commits": [
       "implementation + witness commits on task/WP-I8 (tip recorded in REPORT.md)"
     ],
-    "product_change": "three DSL operators (gear/helix/thread) over contract v3.7 D20 trait methods; OCCT builds the true B-Rep for the product route, the analytic route refuses explicitly"
+    "product_change": "three DSL operators (gear/helix/thread) over contract v3.9 D22 trait methods; OCCT builds the true B-Rep for the product route, the analytic route refuses explicitly"
   },
   "new_case_file": "tools/gate_s/cases/wp_i8_gear.json",
   "corpus": "WP-I8",
@@ -45,7 +45,7 @@
         "http",
         "must_fail"
       ],
-      "why": "Contract v3.7 D20: every non-physical gear specification is an explicit Err naming the parameter; the kernel never clamps or repairs it."
+      "why": "Contract v3.9 D22: every non-physical gear specification is an explicit Err naming the parameter; the kernel never clamps or repairs it."
     },
     {
       "id": "WP-I8-S3-helical-sweep-3turn",
@@ -108,7 +108,7 @@
         "http",
         "must_fail"
       ],
-      "why": "Contract v3.7 D20 honesty clause: a backend that cannot build the true involute B-Rep must return an explicit Err; it must never fall back to the historical faceted mechanical_features demo gear. Covered in both build families by crates/aether-kernel/tests/wp_i8_gear_analytic.rs."
+      "why": "Contract v3.9 D22 honesty clause: a backend that cannot build the true involute B-Rep must return an explicit Err; it must never fall back to the historical faceted mechanical_features demo gear. Covered in both build families by crates/aether-kernel/tests/wp_i8_gear_analytic.rs."
     }
   ],
   "instrument_additions_requested": [],

@@ -1,0 +1,22 @@
+# TREE=286fcfa70ff11f66b6e7efb7c4c11180e372a70c (docs(wp-k9): review round 1 S1/S2/S8 disposition in REPORT+proven_red (34 tests, mutation logs stamped with TREE, OCCT single-face sewing boundary))
+# command: cargo test -j 1 -p aether-kernel --lib tolerance
+
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.39s
+     Running unittests src\lib.rs (G:/newcad/target/WP-K9\debug\deps\aether_kernel-f123f1b138da9f77.exe)
+
+running 10 tests
+test profile2d::tests::chord_count_under_estimates_a_circle_but_tracks_the_tolerance ... ok
+test tolerance::tests::combination_rules_have_the_documented_numbers ... ok
+test tolerance::tests::default_tolerances_are_the_documented_values ... ok
+test tolerance::tests::face_soup_fixtures_are_open_exactly_at_the_seams ... ok
+test tolerance::tests::invalid_models_are_rejected_not_clamped ... ok
+test tolerance::tests::per_entity_tolerances_override_the_body_value ... ok
+test tolerance::tests::predicates_use_the_model_tolerance ... ok
+test tolerance::tests::sew_absorbs_gaps_within_target_and_reports_tolerance ... ok
+test tolerance::tests::sew_partial_success_carries_warning_and_rejects_bad_targets ... ok
+test tolerance::tests::sew_refuses_to_absorb_gaps_above_target_and_says_so ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 49 filtered out; finished in 0.00s
+
+EXIT=0

@@ -2,7 +2,7 @@
 
 > 分支：`task/WP-I8`（worktree `.worktrees/WP-I8`）｜前置：`task/WP-K8`（NURBS/BSpline，已 merge 进 master 后并入本分支）｜
 > 私有 target：`G:/newcad/target/WP-I8`｜判据：`involute_gear_volume_matches_closed_form`（S3 解禁条件）
-> 契约：`docs/evidence/T15.0b_contract.md` 追加 **Contract v3.7 附录（D20，纯追加 150 行）**，D1–D19 一字未改。
+> 契约：`docs/evidence/T15.0b_contract.md` 文末追加 **Contract v3.9 附录（D22，纯追加）**，D1–D21 一字未改。编号说明：v3.7 D20 已由 WP-K9（容差体系）占用、v3.8 D21 已由 WP-SLIE（多体聚合）登记，本附录按 Lead 指示取 v3.9 D22。
 > 授权：Lead 对 WP-I8 的"只增不改"契约授权（D-016/D-017/D-033 先例）。
 
 ## 1. 目标与范围
@@ -27,8 +27,8 @@ V3 §4.5 的 WP-I8 要求「渐开线/螺旋真几何」，S3 解禁条件是三
 
 `crates/aether-contracts/src/lib.rs`（+~200 行，零修改）：`InvoluteGearSpec` / `HelicalSweepSpec` /
 `MetricThreadSpec` 三个规格结构体；`GeometryKernelTrait::involute_gear_solid` / `helical_solid` /
-`metric_thread_solid` 三个方法（默认 `Err("unsupported ... v3.7 D20 #N")`）；
-`ConstructiveOpKind::{InvoluteGear, HelicalSweep, MetricThread}`。文档条款见 Contract v3.7 D20.1–D20.5。
+`metric_thread_solid` 三个方法（默认 `Err("unsupported ... v3.9 D22 #N")`）；
+`ConstructiveOpKind::{InvoluteGear, HelicalSweep, MetricThread}`。文档条款见 Contract v3.9 D22.1–D22.5。
 
 ### 2.2 OCCT 原生桥（`crates/aether-kernel-occt/src/gear_ffi.cpp`，~700 行）
 
@@ -53,7 +53,7 @@ V3 §4.5 的 WP-I8 要求「渐开线/螺旋真几何」，S3 解禁条件是三
 把每条齿侧面按参数切成 6 片（192 采样点 × 6 片 → 每片 4 跨度），使非自适应积分收敛，
 产品上报体积从 1.9e-4 降到 **8.8e-7**，仍保持真曲面（切面是同一曲面的面划分，不是几何替换；
 桥内用自适应积分自检切前/切后体积一致）。**没有**用"把 STEP 撑到 46MB 的 96×24 配置"过判据
-（该配置实测 STEP 46 MB，已弃用；最终 4.0 MB）。此测量边界写入 Contract v3.7 D20.4.3 与 §4
+（该配置实测 STEP 46 MB，已弃用；最终 4.0 MB）。此测量边界写入 Contract v3.9 D22.4.3 与 §4
 `not_covered`，后续应由容差/质量属性 WP 把自适应口径接入产品字段。
 
 ### 2.4 路由与 DSL
@@ -107,7 +107,7 @@ cargo test -j 1 -p aether-kernel --no-default-features --test wp_i8_gear_analyti
 cargo test -j 1 -p aether-kernel --no-default-features --test wp_i8_gear --no-run → exit 0（OCCT 判据在解析构建编译为空目标）
 ```
 （`raw/analytic_default.log`、`raw/analytic_no_default_features.log`、`raw/analytic_gear_compiles_empty.log`）
-- 解析后端对三个方法返回 `unsupported by this kernel (contract v3.7 D20 #N)`；历史折面 demo 仍为
+- 解析后端对三个方法返回 `unsupported by this kernel (contract v3.9 D22 #N)`；历史折面 demo 仍为
   平面面片体（相对 2.006e-3），证明"拒绝 ≠ 折面替身"。
 
 ### 3.3 DSL 可达性
@@ -165,7 +165,7 @@ cargo clippy -j 1 -p aether-kernel -p aether-lang --all-targets --features occt 
 4. **负向对照**：折面齿廓（2.0e-3）不能通过判据，防止"折面冒充真曲面"。
 5. **产品可达**：AutoKernel 路由 + 三个 DSL 算子 + 显式参数拒绝。
 6. **两构建诚实**：解析构建显式拒绝（不回落折面 demo），OCCT 构建真几何。
-7. **契约 v3.7 D20**（纯追加）：输入/真曲面口径/体积判据/实验性螺纹边界/两构建/测量边界披露。
+7. **契约 v3.9 D22**（纯追加）：输入/真曲面口径/体积判据/实验性螺纹边界/两构建/测量边界披露。
 
 ### 4.2 `resolved`（判据层面被解决并已验证）
 
@@ -183,7 +183,7 @@ cargo clippy -j 1 -p aether-kernel -p aether-lang --all-targets --features occt 
    rel 8.9e-7，但该数字对"齿面切片数/采样数"敏感（另配置实测 1.8e-6），根因是 OCCT 非自适应
    `BRepGProp` 对多跨度 B 样条修剪面欠积分（同一实体定义级/自适应积分差 1.2e-8）。**不把变位齿
    轮体积写成通过**；S3 解禁只主张标准渐开线齿轮。替代路径：后续把自适应质量属性接入产品体积
-   字段（Contract v3.7 D20.4.3 已披露），或由 Gear 专用精确体积通道（Green 定理对构建出的齿廓曲线）
+   字段（Contract v3.9 D22.4.3 已披露），或由 Gear 专用精确体积通道（Green 定理对构建出的齿廓曲线）
    上报——本 WP 未做，避免跨 WP 改产品测量路径。
 2. **螺纹体积口径**：真螺旋螺纹几何已建（STEP 扫掠曲面、去除 17.0% 光轴材料、非光孔），但体积对
    "核心 + 整圈环脊"闭式偏 8.5e-3，且 z 端面外溢（$-0.45..5.44$ 对 $[0,5]$），根因：切槽构造的
@@ -199,7 +199,7 @@ cargo clippy -j 1 -p aether-kernel -p aether-lang --all-targets --features occt 
    闭式，对真圆截面有 ~7e-4 的面积极差（文档化，属图元定义而非近似）。弹簧丝（圆丝、垂直螺旋
    切向的截面）与变螺距螺旋未实现。
 7. **OCCT 非自适应质量属性的通用边界**：不只齿轮——任何"多跨度 B 样条修剪面"实体都可能被产品
-   体积字段欠积分（本 WP 用切片规避齿轮判据）。属跨 WP 测量问题，本 WP 只披露与记账（D20.4.3），
+   体积字段欠积分（本 WP 用切片规避齿轮判据）。属跨 WP 测量问题，本 WP 只披露与记账（D22.4.3），
    不改产品测量路径。
 
 ## 5. 结论

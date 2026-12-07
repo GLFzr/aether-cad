@@ -1,0 +1,12 @@
+# TREE=286fcfa70ff11f66b6e7efb7c4c11180e372a70c (docs(wp-k9): review round 1 S1/S2/S8 disposition in REPORT+proven_red (34 tests, mutation logs stamped with TREE, OCCT single-face sewing boundary))
+# command: cargo test -j 1 -p aether-kernel --test wp_k9_tolerance tolerance_propagates_through_boolean
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.09s
+     Running tests\wp_k9_tolerance.rs (G:/newcad/target/WP-K9\debug\deps\wp_k9_tolerance-1b36e4cccd8180c4.exe)
+
+running 1 test
+test tolerance_propagates_through_boolean ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+EXIT=0

@@ -1,0 +1,5 @@
+# WP-I2 fmt check
+# HEAD: 4918ffa014467e67cd8076c0a6f6272343c84750
+# command: cargo fmt --all -- --check
+# exit code: 0
+

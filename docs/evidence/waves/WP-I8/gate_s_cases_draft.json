@@ -92,7 +92,7 @@
         "S3"
       ],
       "title": "WP-I8/S3: an invalid gear (3 teeth) is an explicit, named error instead of a silent stand-in",
-      "oracle": "Contract v3.7 D20: every non-physical gear specification is an explicit Err naming the parameter; the kernel never clamps or repairs it.",
+      "oracle": "Contract v3.9 D22: every non-physical gear specification is an explicit Err naming the parameter; the kernel never clamps or repairs it.",
       "proven_red": {
         "commit": "db36fbc",
         "observed": "the gear operator does not exist, so the source cannot even parse to a call"
@@ -225,7 +225,7 @@
         "S3"
       ],
       "title": "WP-I8/S3: the analytic (no-OCCT) build refuses the true gear instead of returning a faceted flank",
-      "oracle": "Contract v3.7 D20 honesty clause: a backend that cannot build the true involute B-Rep must return an explicit Err; it must never fall back to the historical faceted mechanical_features demo gear. Covered in both build families by crates/aether-kernel/tests/wp_i8_gear_analytic.rs.",
+      "oracle": "Contract v3.9 D22 honesty clause: a backend that cannot build the true involute B-Rep must return an explicit Err; it must never fall back to the historical faceted mechanical_features demo gear. Covered in both build families by crates/aether-kernel/tests/wp_i8_gear_analytic.rs.",
       "proven_red": {
         "commit": "db36fbc",
         "observed": "no gear method exists, so there is nothing to refuse"

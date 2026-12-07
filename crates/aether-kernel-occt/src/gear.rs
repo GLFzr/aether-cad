@@ -1,4 +1,4 @@
-//! Involute gears, helical sweeps and metric threads (WP-I8, contract v3.7 D20).
+//! Involute gears, helical sweeps and metric threads (WP-I8, contract v3.9 D22).
 //!
 //! Three true-B-Rep constructions live here; all of them are built by the OCCT bridge in
 //! `src/gear_ffi.cpp` and handed back as STEP bytes, which are then re-imported into the kernel
@@ -448,7 +448,7 @@ fn import_and_verify(kernel: &crate::OcctKernel, body: &BuiltBody, op: &str) -> 
     Ok(handle)
 }
 
-/// `GeometryKernelTrait::involute_gear_solid` for the OCCT backend (contract v3.7 D20 #1).
+/// `GeometryKernelTrait::involute_gear_solid` for the OCCT backend (contract v3.9 D22 #1).
 #[cfg(feature = "occt")]
 pub(crate) fn kernel_involute_gear_solid(kernel: &crate::OcctKernel, spec: &InvoluteGearSpec) -> Result<u64, String> {
     let geometry = validate_gear(spec, "involute_gear_solid")?;
@@ -458,7 +458,7 @@ pub(crate) fn kernel_involute_gear_solid(kernel: &crate::OcctKernel, spec: &Invo
     import_and_verify(kernel, &body, "involute_gear_solid")
 }
 
-/// `GeometryKernelTrait::helical_solid` for the OCCT backend (contract v3.7 D20 #2).
+/// `GeometryKernelTrait::helical_solid` for the OCCT backend (contract v3.9 D22 #2).
 #[cfg(feature = "occt")]
 pub(crate) fn kernel_helical_solid(kernel: &crate::OcctKernel, spec: &HelicalSweepSpec) -> Result<u64, String> {
     validate_helical(spec, "helical_solid")?;
@@ -466,7 +466,7 @@ pub(crate) fn kernel_helical_solid(kernel: &crate::OcctKernel, spec: &HelicalSwe
     import_and_verify(kernel, &body, "helical_solid")
 }
 
-/// `GeometryKernelTrait::metric_thread_solid` for the OCCT backend (contract v3.7 D20 #3).
+/// `GeometryKernelTrait::metric_thread_solid` for the OCCT backend (contract v3.9 D22 #3).
 #[cfg(feature = "occt")]
 pub(crate) fn kernel_metric_thread_solid(kernel: &crate::OcctKernel, spec: &MetricThreadSpec) -> Result<u64, String> {
     validate_thread(spec, "metric_thread_solid")?;

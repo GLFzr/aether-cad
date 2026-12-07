@@ -1,0 +1,5 @@
+shape          snap_tri       snap_vol  stl_tri    stl_vol        rel_err   boundary snap_watertight degraded eval_s stl_s  reason
+loft_s07b           604     116662.426       20 128640.000      1.027e-01        304 True    False 0.074  0.007  
+box                  12     400000.000       12 400000.000      0.000e+00          0 True    False 0.021  0.002  
+cylinder            216     169277.246      156 168949.224      1.938e-03          0 True    False 0.014  0.004  
+box_with_hole       176     384356.551      176 384356.551      8.788e-10          0 True    False 0.004  0.021  

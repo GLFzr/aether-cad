@@ -1,4 +1,4 @@
-//! WP-I8 analytic-build honesty checks (contract v3.7 D20).
+//! WP-I8 analytic-build honesty checks (contract v3.9 D22).
 //!
 //! This target deliberately has **no** `cfg(feature = "occt")` gate: it runs in both the product
 //! (OCCT) build and the `--no-default-features` analytic build, and pins the two claims that must
@@ -69,7 +69,7 @@ fn analytic_backend_refuses_true_geometry_explicitly() {
         .involute_gear_solid(&gear, "analytic_gear")
         .expect_err("the analytic backend has no true involute representation and must refuse");
     assert!(
-        error.contains("unsupported by this kernel") && error.contains("D20"),
+        error.contains("unsupported by this kernel") && error.contains("D22"),
         "the analytic refusal must be explicit and tagged with the contract clause, got: {error}"
     );
 
@@ -85,7 +85,7 @@ fn analytic_backend_refuses_true_geometry_explicitly() {
         .helical_solid(&helix, "analytic_helix")
         .expect_err("the analytic backend must refuse a helical sweep");
     assert!(
-        error.contains("unsupported by this kernel") && error.contains("D20"),
+        error.contains("unsupported by this kernel") && error.contains("D22"),
         "the analytic helix refusal must be explicit, got: {error}"
     );
 
@@ -94,7 +94,7 @@ fn analytic_backend_refuses_true_geometry_explicitly() {
         .metric_thread_solid(&thread, "analytic_thread")
         .expect_err("the analytic backend must refuse a thread rather than return a plain cylinder");
     assert!(
-        error.contains("unsupported by this kernel") && error.contains("D20"),
+        error.contains("unsupported by this kernel") && error.contains("D22"),
         "the analytic thread refusal must be explicit, got: {error}"
     );
 }

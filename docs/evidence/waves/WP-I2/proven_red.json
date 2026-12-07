@@ -15,11 +15,16 @@
   "baseline_commit": "60db96a",
   "baseline_subject": "feat(drawing): dimensioned 2D drawing with HLR curved edges, DXF R2000 subset export and section view (M06/A11, WP-D4) — the master WP-I2 started from",
   "baseline_worktree": "G:/newcad/.worktrees/WP-I2-red (detached HEAD 60db96a; product code untouched, only the two baseline probe files copied into crates/aether-{mcp,kernel}/tests/zz_wp_i2_baseline_probe.rs and deleted from the task branch afterwards)",
-  "baseline_note": "master advanced to aaf2bcf (WP-K7 surface primitives) while WP-I2 was in flight; the WP-K7 delta changes only crates/aether-kernel/src/exact_brep.rs (+ surface variants), crates/aether-lang/src/evaluator.rs and its test file, i.e. none of the tolerance/PMI/drawing paths this WP touches, so the 60db96a baseline remains representative of master for M09/R56. The final WP-I2 tree is master aaf2bcf + this branch (merge commit 2ac9913).",
+  "baseline_note": "master advanced while WP-I2 was in flight (WP-K7 aaf2bcf, WP-K11 5841352, WP-K8 167f7b1). The branch was finally based on master 167f7b1 (Lead reset task/WP-I2 onto it after the independent review). The WP-K7/K11/K8 deltas do not touch the tolerance/PMI/drawing logic added here except for shared files where the diff shows no tolerance/pmi lines; the final 5-crate run on the branch tip is green (89 result blocks / 599 passed / 0 failed, wp_i2_postmerge.log). The 60db96a red baseline remains representative of master for M09/R56 because the three probe entry points (DimensionSeed::parameter / export_drawing_dxf / dispatch_mcp_tool DFM+bundle) did not exist or carried no tolerance on 60db96a.",
   "task_branch": "task/WP-I2",
   "worktree": "G:/newcad/.worktrees/WP-I2",
   "merge_commits": [
-    "2ac9913 Merge branch 'master' into task/WP-I2 (master aaf2bcf = WP-K7 surface primitives; no conflicts)"
+    "2ac9913 Merge branch 'master' into task/WP-I2 (master aaf2bcf = WP-K7; no conflicts)",
+    "2a16617 Merge branch 'master' into task/WP-I2 (master 26bde6c; contains 567fba7 WP-K11 regression fix)",
+    "task/WP-I2 was reset by the Lead onto master 167f7b1 (WP-K8 merged) before the review fixes; B1/B2 fix commits c9776dc/8c2c235/c6e586a/c883342 sit on it",
+    "8ec0472 Merge branch 'master' into task/WP-I2 (final master 95bfa6c = WP-K9 global tolerance + later WPs; no conflicts). Final acceptance re-run on this merged tree: 3-crate 57 blocks / 333 passed / 0 failed; 5-crate 91 blocks / 621 passed / 0 failed.",
+    "be91d23 Merge branch 'master' into task/WP-I2 (final master 1550024 = Lead's merge of WP-I2 8ec0472 + WP-I9/K11 follow-ups; no conflicts). Final acceptance re-run on this merged tree: 3-crate 57 blocks / 333 passed / 0 failed; 5-crate 92 blocks / 623 passed / 0 failed.",
+    "4918ffa Merge branch 'master' into task/WP-I2 (final master 9d95428 = WP-I2 re-review 'credible, 0 blockers' + WP-K8/K11 follow-ups; no conflicts). Final acceptance re-run on this merged tree: 3-crate 57 blocks / 333 passed / 0 failed; 5-crate 92 blocks / 623 passed / 0 failed."
   ],
   "environment": {
     "cwd": "G:/newcad/.worktrees/WP-I2",
@@ -121,6 +126,11 @@
         "aether-assembly/tests/wp_i2_tolerance.rs": 4,
         "aether-kernel/tests/wp_i2_tolerance_pmi.rs": 5,
         "aether-mcp/tests/wp_i2_tolerance_pmi.rs": 6
+      },
+      "provenance": {
+        "repo_head": "167f7b1 (branch base) + B1 fix commit; recorded in product_surface_probe.txt",
+        "binary_sha256": "recorded in product_surface_probe.txt",
+        "regenerator": "docs/evidence/waves/WP-I2/regenerate_product_evidence.py"
       }
     },
     "inspection_plan": "parameter / nominal / upper / lower / method per tolerated @param; ±0.001 band => CMM / air gauge 100% inspection (cost class high), ±0.2 band => steel rule (general)",
@@ -128,21 +138,27 @@
   },
   "green_runs": [
     {
+      "command": "cargo test -j 1 -p aether-lang -p aether-mcp -p aether-kernel -p aether-assembly -p aether-app -- --test-threads=1",
+      "exit_code": 0,
+      "summary": "final merged tree (master 9d95428 + WP-I2 B1/B2 fixes): 92 test-result blocks / 623 passed / 0 failed / 0 ignored; includes the WP-I2 acceptance tests (tolerance_participates_in_dfm, step_pmi_entities_count, drawing_dimension_carries_tolerance, pmi_entity_graph_is_closed_and_typed, geometric_tolerance_zone_roundtrips)",
+      "raw_log": "docs/evidence/waves/WP-I2/wp_i2_postmerge.log"
+    },
+    {
       "command": "cargo test -j 1 -p aether-lang -p aether-mcp -p aether-kernel",
       "exit_code": 0,
-      "summary": "final committed tree (master aaf2bcf + WP-I2): 52 test binaries / 261 passed / 0 failed; includes the WP-I2 acceptance tests tolerance_participates_in_dfm, step_pmi_entities_count, drawing_dimension_carries_tolerance",
-      "raw_log": "docs/evidence/waves/WP-I2/acceptance_required_suite_final.txt"
+      "summary": "exact plan-criterion command on the final merged tree (master 9d95428): 57 test-result blocks / 333 passed / 0 failed / 0 ignored",
+      "raw_log": "docs/evidence/waves/WP-I2/acceptance_required_3crate_final.txt"
     },
     {
-      "command": "cargo test -j 1 -p aether-assembly -p aether-app",
+      "command": "cargo test -j 1 -p aether-kernel --test wp_i2_tolerance_pmi ; cargo test -j 1 -p aether-mcp --test wp_i2_tolerance_pmi ; cargo test -j 1 -p aether-assembly --test wp_i2_tolerance ; cargo test -j 1 -p aether-lang --lib tolerance::tests ; cargo test -j 1 -p aether-assembly --lib tolerance::tests",
       "exit_code": 0,
-      "summary": "final committed tree: 29 test binaries / 210 passed / 0 failed (no regression in the consumers of the changed DFM/PMI/drawing paths)",
-      "raw_log": "docs/evidence/waves/WP-I2/acceptance_app_asm_suite_final.txt"
+      "summary": "WP-I2 test files: kernel 8 passed, mcp 6 passed (both with --nocapture; B1 output shows entity graph closed and GD&T zone read back 0.05 mm), assembly integration 4 passed, lang tolerance 13 passed, assembly tolerance 6 passed",
+      "raw_log": "docs/evidence/waves/WP-I2/acceptance_wp_i2_named_tests.txt"
     },
     {
-      "command": "aether-app --serve 18977 (shipped HTTP + /api/mcp entry points, real bytes)",
+      "command": "aether-app --serve 18988 (product default build; shipped HTTP + /api/mcp entry points, real bytes)",
       "exit_code": 0,
-      "summary": "AP242 STEP 15,909 B with DIMENSIONAL_SIZE_WITH_PATH=1 / GEOMETRIC_TOLERANCE=1 / DATUM_FEATURE=1 for the tolerance+GD&T model; DFM violation_count=1 with DFM-TOL-002 for ±0.001; bundle.drawing_dxf 11,870 B containing `100 %%p0.02`; invalid tolerance -> HTTP 422 with explicit reason (inf / upper<lower / unit mismatch); nominal-only model -> 0 PMI",
+      "summary": "AP242 STEP 15,909 B with DIMENSIONAL_SIZE_WITH_PATH=1 / GEOMETRIC_TOLERANCE=1 / DATUM_FEATURE=1, entity graph closed (undefined_references=[]), #338 GEOMETRIC_TOLERANCE zone references #337 LENGTH_MEASURE_WITH_UNIT; DFM violation_count=1 with DFM-TOL-002 for ±0.001; bundle.drawing_dxf 11,870 B containing `100 %%p0.02`; invalid tolerance -> HTTP 422 with explicit reason (inf / upper<lower / unit mismatch); nominal-only model -> 0 PMI",
       "raw_log": "docs/evidence/waves/WP-I2/product_surface_probe.txt",
       "artifacts": [
         "docs/evidence/waves/WP-I2/product_pmi_export.stp",
@@ -155,13 +171,27 @@
       "command": "cargo fmt --all -- --check ; cargo clippy -j 1 -p aether-lang -p aether-assembly -p aether-mcp -p aether-kernel --all-targets -- -D warnings",
       "exit_code": 0,
       "summary": "format clean; clippy clean with -D warnings",
-      "raw_log": "docs/evidence/waves/WP-I2/clippy.txt"
+      "raw_log": "docs/evidence/waves/WP-I2/fmt_check.txt ; docs/evidence/waves/WP-I2/clippy.txt"
     }
   ],
   "notes": [
     "Proven-red discipline: the two MCP probes use only master APIs (dispatch_mcp_tool / /api/mcp surface) and measure the missing capability; the drawing probe uses only master's export_drawing_dxf + DimensionSeed::parameter and measures that no tolerance band can be written (the fprintf/size analogue of WP-D4's baseline probes).",
     "No existing test was deleted, skipped or relaxed: `git diff 60db96a..HEAD -- crates | grep '^-' | grep -c '#[test]\\|#\\[ignore\\]'` = 0.",
     "No contract file was touched: crates/aether-contracts/** and docs/evidence/T15.0b_contract.md are byte-identical to master.",
-    "No tools/gate_s/** file was touched; the Gate-S cases are a draft (docs/evidence/waves/WP-I2/gate_s_case_draft.json) plus docs/evidence/gate_s/case_change_records/WP-I2.json."
-  ]
+    "No tools/gate_s/** file was touched; the Gate-S cases are a draft (docs/evidence/waves/WP-I2/gate_s_case_draft.json) plus docs/evidence/gate_s/case_change_records/WP-I2.json.",
+    "B1 review fix: the PMI entity ids are allocated exactly once, with their bodies (step_io.rs push_pmi_entity). The pre-fix file had `#339 = GEOMETRIC_TOLERANCE(…,#336,…)` with no `#336` definition and an orphan LENGTH_MEASURE_WITH_UNIT; the fixed product evidence has #336 DATUM_FEATURE, #337 LENGTH_MEASURE_WITH_UNIT, #338 GEOMETRIC_TOLERANCE(…,#337,…), #339 DIMENSIONAL_SIZE_WITH_PATH and check_step_entity_graph reports no undefined references.",
+    "B2 review fix: all raw logs cited here are committed under docs/evidence/waves/WP-I2/ despite the repository `.gitignore` ignoring `*.log` (force-added with `git add -f`); each log starts with a provenance header (baseline worktree, commit, command, exit code)."
+  ],
+  "independent_review": {
+    "review_file": "docs/evidence/waves/WP-I2/REVIEW.md",
+    "review_commit": "d899187 (merged into master before 167f7b1)",
+    "verdict": "有条件可信 (conditional): B1 dangling PMI entity reference / GD&T zone read back 0.0; B2 missing raw provenance logs",
+    "fixes": {
+      "B1": "c9776dc: attach_ap242_pmi allocates each entity id once with its body (Vec<(u32,String)>); added check_step_entity_graph + pmi_entity_graph_is_closed_and_typed + geometric_tolerance_zone_roundtrips + committed artifact self-check; product evidence regenerated (#337 LENGTH_MEASURE_WITH_UNIT referenced by #338 GEOMETRIC_TOLERANCE, graph closed, GD&T zone 0.05 read back).",
+      "B2": "8c2c235 + this evidence commit: proven-red baseline logs freshly re-collected on 60db96a and force-added (.gitignore hides *.log), wp_i2_postmerge.log (89 blocks / 599 passed / 0 failed) recorded, REPORT references corrected.",
+      "B3": "REPORT §5: channel-qualified drawing statement, not_covered = 2 (assembly mates linkage + tolerance propagation), GD&T kind/datum unvalidated + angle tolerance silently skipped disclosed.",
+      "B4": "Gate-S draft: both M09 cases changed to build=both (D-039 default/OCCT execution); proposed additive assertion type step_entity_graph_closed (reference integrity + typed measure reference) in the case draft and case_change_record; case_change_record replacement now carries the complete case (register_ids/title/oracle).",
+      "B5": "REPORT product-file count 10 (was 8), app_asm actual 30 blocks (28 binaries + 2 doc-tests) / 214 passed (was 29/210), .gitattributes under the evidence dir marks .stp/.dxf -text, product probe records repo_head + binary sha256, fmt_check.txt carries command + exit code."
+    }
+  }
 }

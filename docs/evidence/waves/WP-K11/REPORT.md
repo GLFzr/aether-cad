@@ -208,3 +208,22 @@ git merge master    # aaf2bcf -> adc01d5
 > 收尾状态：分支 `task/WP-K11`（最终 tip 见提交），已合并 Lead 指定 master；未提交 master。
 > **M20 = partial**（fixed 3 / resolved 0 / not_covered 3），disc 族残余缺陷由 Gate-S 草案
 > `C-AUDIT-M20-disc32-performance` 持续暴露。
+
+## 7. Follow-up（2026-12-07）：WP-S8 审查 B1/B2 修复
+
+WP-S8 补审查（`docs/evidence/waves/WP-S8/REVIEW.md`）把一条产品交付通道回归（B1，owner=WP-K11）与一条
+交付语义缺口（B2）指向本 WP。处理结果（完整证据：`FIX_delivery_regression.md` + `raw/`）：
+
+- **B1 已修**：`delivery_tessellation` 的缓存复用增加“stored mesh 就是 facet report 描述的那张交付网格”校验
+  （三角数相等 + 散度积分体积 1e-9 相对），不再把历史 20-tri loft 蒙皮当作 604-tri 交付网格交给
+  `/api/export/stl`。四形状产品通道两两一致（三角数相等、体积 rel ≤2.4e-9；修复前 loft +10.38%、cylinder +0.19%）。
+- **B2 not_covered（带证据+显式披露）**：B-spline/loft 交付网格仍非水密（304 boundary edge）。曾实现边界一致
+  + 容差驱动 Steiner 的修法（loft 变水密 1196 tri/0 boundary），但触发底盘车体干涉冻结基线失败
+  （`chassis_boundary_eval` car-fit 0→6 WARN，证据 `raw/b2_attempt_chassis_regression.log`），按写域与
+  指令回退；改为 `representation_honesty.degraded=true`（reason 含真实 boundary 数）显式披露，不假装水密。
+- **新增产品通道级回归测试** `crates/aether-app/tests/wp_k11_delivery_consistency.rs`（2 tests，四形状，
+  default + analytic 构建均 PASS）。
+- **K11 性能判据未回退**：48 孔 0.510 s / 29 步 1.354 s / 响应 495,221 B；`cargo test -j 1 -p aether-kernel
+  -p aether-app` = 334 passed / 0 failed（57 binaries）；WP-S8 交付一致性测试 4 passed。
+  **合并最新 master `1550024`（`fd96bbd`）后复跑**：0.565 s / 1.425 s / 505,148 B（仍全部达标）、
+  359 passed / 0 failed（59 binaries）、fmt/clippy exit 0、交付回归测试 2 passed。

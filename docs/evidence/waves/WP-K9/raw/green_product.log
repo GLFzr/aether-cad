@@ -1,0 +1,19 @@
+# TREE=286fcfa70ff11f66b6e7efb7c4c11180e372a70c (docs(wp-k9): review round 1 S1/S2/S8 disposition in REPORT+proven_red (34 tests, mutation logs stamped with TREE, OCCT single-face sewing boundary))
+# command: cargo test -j 1 -p aether-app --test wp_k9_tolerance_product
+
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built against OCCT 10.0.26100.0 SDK headers (MSVC toolset 14.44.35207)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.06s
+     Running tests\wp_k9_tolerance_product.rs (G:/newcad/target/WP-K9\debug\deps\wp_k9_tolerance_product-b542cafef50fe836.exe)
+
+running 6 tests
+test box_stays_analytic_owned_in_the_occt_build ... ok
+test occt_owned_body_reports_precision_confusion ... ok
+test shipped_pocket_fixture_reports_the_boolean_rule ... ok
+test tolerance_is_reported_on_the_evaluate_snapshot ... ok
+test tolerance_propagates_through_a_boolean_step_on_the_product_path ... ok
+test tolerance_report_does_not_disturb_the_delivery ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+EXIT=0

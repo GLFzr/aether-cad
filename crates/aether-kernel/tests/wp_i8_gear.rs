@@ -1,4 +1,4 @@
-//! WP-I8: true involute gears, helical sweeps and metric threads (contract v3.7 D20;
+//! WP-I8: true involute gears, helical sweeps and metric threads (contract v3.9 D22;
 //! register S3 "gear / thread / helix true geometry").
 //!
 //! The required witness is [`involute_gear_volume_matches_closed_form`]. Its oracle is **not**

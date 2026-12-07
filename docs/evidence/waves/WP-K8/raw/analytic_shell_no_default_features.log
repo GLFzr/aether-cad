@@ -1,0 +1,12 @@
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-K8\crates\aether-contracts)
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-K8\crates\aether-kernel-occt)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.51s
+     Running tests\nurbs_shell_without_occt.rs (G:/newcad/target/WP-K8-analytic\debug\deps\nurbs_shell_without_occt-49bfb57c11f21734.exe)
+
+running 1 test
+test occt_shell_rejects_nurbs_without_feature ... shell nurbs_patch -> built without occt feature
+shell nurbs_surface_solid -> built without occt feature
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

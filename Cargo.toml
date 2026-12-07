@@ -12,6 +12,7 @@ members = [
     "crates/aether-render",
     "crates/aether-mcp",
     "crates/aether-app",
+    "crates/aether-fea",
 ]
 
 [workspace.package]
@@ -77,3 +78,14 @@ opt-level = 2
 opt-level = 2
 
 # <<< T9.3-PROFILE-END
+
+# ---------------------------------------------------------------------------
+# WP-I9 (B-Rep mesh FEA). The acceptance proof is a sparse Jacobi-PCG solve over
+# ~10k DOF at the finest cantilever refinement; in the unoptimised dev profile
+# the matrix-vector loops dominate the test wall time (~30x slower measured on
+# the same host). This is a code-generation setting only — it changes no test,
+# assertion, tolerance or arithmetic (no fast-math, overflow/assertions stay on),
+# exactly like the T9.3 block above.
+# ---------------------------------------------------------------------------
+[profile.dev.package.aether-fea]
+opt-level = 2

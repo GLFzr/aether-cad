@@ -1,0 +1,8 @@
+# red baseline: base commit ac54ed3960ec44e16f17f94a8133525936aa857f (master at WP-I9 branch point; the aether-fea crate does not exist there)
+$ git log --oneline -1
+ac54ed3 docs(lead): decisions D-036..D-039 (merge basis, K8 evidence gap, dispatch/concurrency, X1 coverage gap)
+$ cargo test -j 1 -p aether-fea --test wp_i9_fea tet_mesh_converges_on_cantilever
+error: package ID specification `aether-fea` did not match any packages
+
+help: a package with a similar name exists: `aether-app`
+exit=101

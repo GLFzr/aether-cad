@@ -1,5 +1,5 @@
-//! WP-I8: DSL exposure of the true involute gear, helical sweep and metric thread (contract v3.7
-//! D20).
+//! WP-I8: DSL exposure of the true involute gear, helical sweep and metric thread (contract v3.9
+//! D22).
 //!
 //! Register S3 asks for *user-reachable* gear/thread/helix geometry, so the three operators are
 //! first-class language calls: `gear(module, teeth, pressure_angle, width, bore, profile_shift,

@@ -1,0 +1,10 @@
+$ cargo check -j 1 --workspace   # default product build (aether-app default features = occt)
+# tree: 738ecdb fix(wp-i9): review follow-ups - explicit quadratic element_type assertion (B5), prune stale 3-tet module comment (B3), document negative_tet_count as post-normalization census (B8)
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built against OCCT 10.0.26100.0 SDK headers (MSVC toolset 14.44.35207)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-I9\crates\aether-app)
+    Checking base64 v0.22.1
+    Checking aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-I9\crates\aether-mcp)
+    Checking aether-standards v0.1.0 (G:\newcad\.worktrees\WP-I9\crates\aether-standards)
+    Checking aether-fea v0.1.0 (G:\newcad\.worktrees\WP-I9\crates\aether-fea)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.95s
+exit=0
