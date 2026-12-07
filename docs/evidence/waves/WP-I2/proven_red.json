@@ -21,7 +21,10 @@
   "merge_commits": [
     "2ac9913 Merge branch 'master' into task/WP-I2 (master aaf2bcf = WP-K7; no conflicts)",
     "2a16617 Merge branch 'master' into task/WP-I2 (master 26bde6c; contains 567fba7 WP-K11 regression fix)",
-    "task/WP-I2 was reset by the Lead onto master 167f7b1 (WP-K8 merged) before the review fixes, so the review-fix commits c9776dc (B1) and 8c2c235 (B2) sit directly on 167f7b1"
+    "task/WP-I2 was reset by the Lead onto master 167f7b1 (WP-K8 merged) before the review fixes; B1/B2 fix commits c9776dc/8c2c235/c6e586a/c883342 sit on it",
+    "8ec0472 Merge branch 'master' into task/WP-I2 (final master 95bfa6c = WP-K9 global tolerance + later WPs; no conflicts). Final acceptance re-run on this merged tree: 3-crate 57 blocks / 333 passed / 0 failed; 5-crate 91 blocks / 621 passed / 0 failed.",
+    "be91d23 Merge branch 'master' into task/WP-I2 (final master 1550024 = Lead's merge of WP-I2 8ec0472 + WP-I9/K11 follow-ups; no conflicts). Final acceptance re-run on this merged tree: 3-crate 57 blocks / 333 passed / 0 failed; 5-crate 92 blocks / 623 passed / 0 failed.",
+    "4918ffa Merge branch 'master' into task/WP-I2 (final master 9d95428 = WP-I2 re-review 'credible, 0 blockers' + WP-K8/K11 follow-ups; no conflicts). Final acceptance re-run on this merged tree: 3-crate 57 blocks / 333 passed / 0 failed; 5-crate 92 blocks / 623 passed / 0 failed."
   ],
   "environment": {
     "cwd": "G:/newcad/.worktrees/WP-I2",
@@ -137,14 +140,20 @@
     {
       "command": "cargo test -j 1 -p aether-lang -p aether-mcp -p aether-kernel -p aether-assembly -p aether-app -- --test-threads=1",
       "exit_code": 0,
-      "summary": "branch tip (master 167f7b1 + B1/B2 fixes): 89 test-result blocks / 599 passed / 0 failed / 0 ignored; includes the WP-I2 acceptance tests (tolerance_participates_in_dfm, step_pmi_entities_count, drawing_dimension_carries_tolerance, pmi_entity_graph_is_closed_and_typed, geometric_tolerance_zone_roundtrips)",
+      "summary": "final merged tree (master 9d95428 + WP-I2 B1/B2 fixes): 92 test-result blocks / 623 passed / 0 failed / 0 ignored; includes the WP-I2 acceptance tests (tolerance_participates_in_dfm, step_pmi_entities_count, drawing_dimension_carries_tolerance, pmi_entity_graph_is_closed_and_typed, geometric_tolerance_zone_roundtrips)",
       "raw_log": "docs/evidence/waves/WP-I2/wp_i2_postmerge.log"
+    },
+    {
+      "command": "cargo test -j 1 -p aether-lang -p aether-mcp -p aether-kernel",
+      "exit_code": 0,
+      "summary": "exact plan-criterion command on the final merged tree (master 9d95428): 57 test-result blocks / 333 passed / 0 failed / 0 ignored",
+      "raw_log": "docs/evidence/waves/WP-I2/acceptance_required_3crate_final.txt"
     },
     {
       "command": "cargo test -j 1 -p aether-kernel --test wp_i2_tolerance_pmi ; cargo test -j 1 -p aether-mcp --test wp_i2_tolerance_pmi ; cargo test -j 1 -p aether-assembly --test wp_i2_tolerance ; cargo test -j 1 -p aether-lang --lib tolerance::tests ; cargo test -j 1 -p aether-assembly --lib tolerance::tests",
       "exit_code": 0,
-      "summary": "WP-I2 test files: kernel 8 passed, mcp 6 passed, assembly integration 4 passed, lang tolerance 13 passed, assembly tolerance 6 passed",
-      "raw_log": "docs/evidence/waves/WP-I2/wp_i2_postmerge.log (subset) + REVIEW.md section 3-1 (independent rerun of the pre-B1 counts)"
+      "summary": "WP-I2 test files: kernel 8 passed, mcp 6 passed (both with --nocapture; B1 output shows entity graph closed and GD&T zone read back 0.05 mm), assembly integration 4 passed, lang tolerance 13 passed, assembly tolerance 6 passed",
+      "raw_log": "docs/evidence/waves/WP-I2/acceptance_wp_i2_named_tests.txt"
     },
     {
       "command": "aether-app --serve 18988 (product default build; shipped HTTP + /api/mcp entry points, real bytes)",
