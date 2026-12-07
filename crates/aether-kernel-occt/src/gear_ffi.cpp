@@ -41,6 +41,7 @@
 #include <BRepCheck_Analyzer.hxx>
 #include <BRepGProp.hxx>
 #include <BRepTools.hxx>
+#include <BRepPrimAPI_MakeBox.hxx>
 #include <BRepPrimAPI_MakeCylinder.hxx>
 #include <BRepPrimAPI_MakePrism.hxx>
 #include <BRep_Builder.hxx>
@@ -512,7 +513,7 @@ TopoDS_Shape build_involute_gear(const double* parameters, std::string& why) {
     const int flank_samples = 24;
     // Splitting count for each flank face: keeps OCCT's reported volume on the same B-Rep
     // accurate (see `split_lateral_faces`). 8 pieces of a 96-span flank curve.
-    const int kFlankFaceSplits = 12;
+    const int kFlankFaceSplits = 6;
     std::vector<TopoDS_Edge> edges;
     edges.reserve(static_cast<size_t>(gear.teeth) * 6);
     for (int tooth = 0; tooth < gear.teeth; ++tooth) {
@@ -984,7 +985,19 @@ TopoDS_Shape build_metric_thread(const double* parameters, std::string& why) {
         why = "the boolean cut of the thread groove failed";
         return TopoDS_Shape();
     }
-    TopoDS_Shape shape = cut.Shape();
+    // The groove cutter extends half a profile width beyond both cylinder end planes so that the
+    // cut opens cleanly through the surface. `BRepAlgoAPI_Cut` can leave a fringe of the tool
+    // outside the cylinder in degenerate seam cases, so the result is finally intersected with the
+    // exact part envelope: a threaded body must span z in [0, length] and nothing else.
+    const double envelope = outer_radius + 1.0;
+    BRepPrimAPI_MakeBox box(gp_Pnt(-envelope, -envelope, 0.0), gp_Pnt(envelope, envelope, thread.length));
+    BRepAlgoAPI_Common trimmed(cut.Shape(), box.Shape());
+    trimmed.Build();
+    if (!trimmed.IsDone()) {
+        why = "trimming the threaded body to the part envelope failed";
+        return TopoDS_Shape();
+    }
+    TopoDS_Shape shape = trimmed.Shape();
     if (count_solids(shape) != 1) {
         why = "the threaded body is not exactly one solid";
         return TopoDS_Shape();
