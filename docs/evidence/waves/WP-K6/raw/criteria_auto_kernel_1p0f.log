@@ -1,0 +1,10 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K6\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.16s
+     Running tests\wp_k6_transforms_auto.rs (G:/newcad/target/wt/WP-K6\debug\deps\wp_k6_transforms_auto-b557384827671b5c.exe)
+
+running 1 test
+auto-kernel transforms: analytic volume=3200000.000000001, occt volume=3195055.573684677 (expected 3195055.573684677)
+test auto_kernel_transforms_follow_the_handle ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

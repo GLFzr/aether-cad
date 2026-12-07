@@ -1,0 +1,168 @@
+[
+  {
+    "id": "WP-K6-M11-translate-bbox-exact",
+    "corpus": "WP-K6",
+    "class": "M",
+    "build": "analytic",
+    "mode": "fast",
+    "kind": "sequence",
+    "steps": [
+      {
+        "op": "evaluate",
+        "source": "let block = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)\n    |> translate(dx = 10.0mm, dy = 20.0mm, dz = 30.0mm);",
+        "label": "translate"
+      }
+    ],
+    "expect": {
+      "http": 200,
+      "watertight": true,
+      "volume_expect": 400000.0,
+      "volume_rel_tol": 1e-12,
+      "bbox_tol_mm": {
+        "min": [10.0, 20.0, 30.0],
+        "max": [110.0, 100.0, 80.0],
+        "tol": 1e-9
+      }
+    },
+    "register_ids": ["M11"],
+    "title": "WP-K6 (M11 subset): DSL translate moves the bbox exactly by Δ and preserves the volume",
+    "oracle": "Contract v3.2 (D11 #10 translate_solid; Contract v3.2 appendix §2/§3): 100x80x50 box translated by (10,20,30) mm has volume unchanged at 400,000 mm³ (rel 1e-12) and bbox [10,20,30]..[110,100,80] within 1e-9 mm; the transformed snapshot must be watertight. Independent of the kernel's internal representation: the numbers are closed-form.",
+    "proven_red": {
+      "commit": "8fffb25",
+      "observed": "evaluate answers 200 but the evaluator rejects the operator: error 'Unsupported AetherScript pipeline operation 'translate'' — no transform step is emitted and the case fails (http/volume/bbox watertight assertions have no snapshot to read)"
+    },
+    "notes": "Draft only. WP-K6 red line 3 forbids editing tools/gate_s/**; merge by the Gate-S owner / WP-X1 together with the other WP-K6 drafts. Baseline-era oracle: the same pipeline measured on the analytic kernel is 400000.000000000 / [10,20,30]..[110,100,80] (docs/evidence/waves/WP-K6/raw/criteria_lang_7p0f.log)."
+  },
+  {
+    "id": "WP-K6-M11-rotate-preserves-volume",
+    "corpus": "WP-K6",
+    "class": "M",
+    "build": "analytic",
+    "mode": "fast",
+    "kind": "sequence",
+    "steps": [
+      {
+        "op": "evaluate",
+        "source": "let block = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)\n    |> rotate(axis = \"z\", angle = 90deg);",
+        "label": "rotate_z90"
+      }
+    ],
+    "expect": {
+      "http": 200,
+      "watertight": true,
+      "volume_expect": 400000.0,
+      "volume_rel_tol": 1e-12,
+      "bbox_tol_mm": {
+        "min": [-80.0, 0.0, 0.0],
+        "max": [0.0, 100.0, 50.0],
+        "tol": 1e-9
+      }
+    },
+    "register_ids": ["M11"],
+    "title": "WP-K6 (M11 subset): DSL rotate is an isometry — volume unchanged, 90° bbox computable by hand",
+    "oracle": "Contract v3.2 (D11 #21 rotate_solid; appendix §3): 90° about +Z maps (x,y,z)->(-y,x,z), so a 100x80x50 box at the origin has volume 400,000 mm³ unchanged (rel 1e-12) and bbox [-80,0,0]..[0,100,50] within 1e-9 mm. A body that grows/shrinks under rotation fails the volume assertion.",
+    "proven_red": {
+      "commit": "8fffb25",
+      "observed": "evaluate answers 200 but the evaluator rejects the operator: error 'Unsupported AetherScript pipeline operation 'rotate'' — no rotated snapshot exists, the case fails"
+    },
+    "notes": "Draft only (red line 3: tools/gate_s/** untouched). The same pipeline measures 400000.000000000 at 90°/37°/180° (docs/evidence/waves/WP-K6/raw/criteria_lang_7p0f.log)."
+  },
+  {
+    "id": "WP-K6-M11-scale-sets-bbox-volume",
+    "corpus": "WP-K6",
+    "class": "M",
+    "build": "analytic",
+    "mode": "fast",
+    "kind": "sequence",
+    "steps": [
+      {
+        "op": "evaluate",
+        "source": "let block = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)\n    |> scale(factor = 2.0);",
+        "label": "scale_x2"
+      }
+    ],
+    "expect": {
+      "http": 200,
+      "watertight": true,
+      "volume_expect": 3200000.0,
+      "volume_rel_tol": 1e-12,
+      "bbox_tol_mm": {
+        "min": [0.0, 0.0, 0.0],
+        "max": [200.0, 160.0, 100.0],
+        "tol": 1e-9
+      }
+    },
+    "register_ids": ["M11"],
+    "title": "WP-K6 (M11 subset): DSL scale about the world origin doubles the bbox and multiplies the volume by factor³",
+    "oracle": "Contract v3.2 (D11 #22 scale_solid; appendix §3): uniform scaling about the world origin scales bbox by the factor (min stays at the origin for this box) and volume by factor³, so factor 2 yields volume 3,200,000 mm³ (rel 1e-12) and bbox max [200,160,100] within 1e-9 mm (docs/evidence/waves/WP-K6/raw/criteria_lang_7p0f.log).",
+    "proven_red": {
+      "commit": "8fffb25",
+      "observed": "evaluate answers 200 but the evaluator rejects the operator: error 'Unsupported AetherScript pipeline operation 'scale'' — no scaled snapshot exists, the case fails"
+    },
+    "notes": "Draft only (red line 3). The OCCT build has its own numeric tolerance (rel 1e-6 / loose bbox 1e-3, D-017 Q4); a separate occt-build case below keeps the strict analytic tolerance honest."
+  },
+  {
+    "id": "WP-K6-M11-occt-rotate-scale-tolerance",
+    "corpus": "WP-K6",
+    "class": "M",
+    "build": "occt",
+    "mode": "fast",
+    "kind": "sequence",
+    "steps": [
+      {
+        "op": "evaluate",
+        "source": "let block = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)\n    |> rotate(axis = \"z\", angle = 90deg)\n    |> scale(factor = 2.0);",
+        "label": "occt_rotate_then_scale"
+      }
+    ],
+    "expect": {
+      "http": 200,
+      "volume_expect": 3200000.0,
+      "volume_rel_tol": 1e-6,
+      "bbox_tol_mm": {
+        "min": [-160.0, 0.0, 0.0],
+        "max": [0.0, 200.0, 100.0],
+        "tol": 1e-3
+      }
+    },
+    "register_ids": ["M11"],
+    "title": "WP-K6 (M11 subset): OCCT backend transforms follow the handle owner with the documented OCCT tolerance",
+    "oracle": "Contract v3.2 (D11 #21/#22 + appendix §6, Lead D-017 Q4): on the OCCT build a rotate+scale composed on one handle stays OCCT-owned; volume 3,200,000 mm³ within rel 1e-6 and bbox within the contract-D12 loose-box 1e-3 mm tolerance. The analytic tolerance (1e-12) must NOT be widened to 1e-6 — this case uses a separate, explicitly looser oracle for OCCT only.",
+    "proven_red": {
+      "commit": "8fffb25",
+      "observed": "pre-fix: no rotate_solid/scale_solid at all -> evaluator rejects 'rotate'/'scale' ('Unsupported AetherScript pipeline operation ...'); no OCCT transform snapshot can exist"
+    },
+    "notes": "Draft only (red line 3). Closed-form bbox after rotate 90° about +Z then scale 2: x∈[-160,0], y∈[0,200], z∈[0,100]. Post-fix OCCT measurements for the rotate-only/scale-only unit tests are in docs/evidence/waves/WP-K6/raw/criteria_occt_3p0f.log (volume 3199999.999999999 under scale 2)."
+  },
+  {
+    "id": "WP-K6-M11-invalid-scale-refused",
+    "corpus": "WP-K6",
+    "class": "M",
+    "build": "analytic",
+    "mode": "fast",
+    "kind": "sequence",
+    "steps": [
+      {
+        "op": "evaluate",
+        "source": "let block = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)\n    |> scale(factor = 0.0);",
+        "label": "scale_zero"
+      }
+    ],
+    "expect": {
+      "must_fail": true,
+      "status_on_failure": "4xx|5xx",
+      "error_text": {
+        "contains": ["factor"]
+      },
+      "no_stale_state": true
+    },
+    "register_ids": ["M11"],
+    "title": "WP-K6 (M11 subset): a zero/negative scale factor is an explicit refusal that names the argument — never a degenerate solid",
+    "oracle": "Contract v3.2 appendix §3/§5 + REVIEW K6-B5: `scale(factor = 0.0)` used to be a silent no-op/refusal with no reason; it must be an explicit error whose text names `factor`. Negative factor (-2.0) and non-finite factor must likewise be refused (covered by the same code path; the unit test asserts both).",
+    "proven_red": {
+      "commit": "8fffb25",
+      "observed": "HTTP 4xx but for the wrong reason: error 'Unsupported AetherScript pipeline operation 'scale'' — the operator does not exist, so the error never names the factor argument; the error_text assertion fails and the refusal is not evidence that the invalid factor was validated"
+    },
+    "notes": "Draft only (red line 3). The product unit test `non_positive_or_non_finite_scale_is_error` covers 0.0 and -2.0 plus a legal neighbour scale(1.0) so the fix cannot pass by refusing everything."
+  }
+]

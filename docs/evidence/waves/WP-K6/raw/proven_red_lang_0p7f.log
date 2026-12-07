@@ -1,0 +1,67 @@
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-K6\crates\aether-contracts)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-K6\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K6\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-K6\crates\aether-lang)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.39s
+     Running tests\wp_k6_transforms.rs (G:/newcad/target/wt/WP-K6\debug\deps\wp_k6_transforms-4e20631c993cbeaf.exe)
+
+running 7 tests
+test transform_without_a_solid_is_error ... FAILED
+test rotate_preserves_volume ... FAILED
+test translate_positional_arguments_match_named_arguments ... FAILED
+test unknown_rotation_axis_is_error ... FAILED
+test scale_sets_bbox ... FAILED
+test translate_then_measure_is_exact ... FAILED
+test non_positive_or_non_finite_scale_is_error ... FAILED
+
+failures:
+
+---- transform_without_a_solid_is_error stdout ----
+
+thread 'transform_without_a_solid_is_error' (130404) panicked at crates\aether-lang\tests\wp_k6_transforms.rs:382:5:
+the diagnostic must say translate needs an existing solid, got: Unsupported AetherScript pipeline operation 'translate'
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- rotate_preserves_volume stdout ----
+
+thread 'rotate_preserves_volume' (116748) panicked at crates\aether-lang\tests\wp_k6_transforms.rs:52:52:
+the source must evaluate: "Unsupported AetherScript pipeline operation 'rotate'"
+
+---- translate_positional_arguments_match_named_arguments stdout ----
+
+thread 'translate_positional_arguments_match_named_arguments' (125100) panicked at crates\aether-lang\tests\wp_k6_transforms.rs:52:52:
+the source must evaluate: "Unsupported AetherScript pipeline operation 'translate'"
+
+---- unknown_rotation_axis_is_error stdout ----
+
+thread 'unknown_rotation_axis_is_error' (115144) panicked at crates\aether-lang\tests\wp_k6_transforms.rs:360:5:
+the error must name the offending argument, got: Unsupported AetherScript pipeline operation 'rotate'
+
+---- scale_sets_bbox stdout ----
+
+thread 'scale_sets_bbox' (8164) panicked at crates\aether-lang\tests\wp_k6_transforms.rs:52:52:
+the source must evaluate: "Unsupported AetherScript pipeline operation 'scale'"
+
+---- translate_then_measure_is_exact stdout ----
+
+thread 'translate_then_measure_is_exact' (128560) panicked at crates\aether-lang\tests\wp_k6_transforms.rs:52:52:
+the source must evaluate: "Unsupported AetherScript pipeline operation 'translate'"
+
+---- non_positive_or_non_finite_scale_is_error stdout ----
+
+thread 'non_positive_or_non_finite_scale_is_error' (126032) panicked at crates\aether-lang\tests\wp_k6_transforms.rs:333:9:
+the error must name the offending argument for 0.0, got: Unsupported AetherScript pipeline operation 'scale'
+
+
+failures:
+    non_positive_or_non_finite_scale_is_error
+    rotate_preserves_volume
+    scale_sets_bbox
+    transform_without_a_solid_is_error
+    translate_positional_arguments_match_named_arguments
+    translate_then_measure_is_exact
+    unknown_rotation_axis_is_error
+
+test result: FAILED. 0 passed; 7 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-lang --test wp_k6_transforms`

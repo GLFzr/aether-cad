@@ -1,0 +1,11 @@
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-K6\crates\aether-contracts)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.07s
+     Running tests\contract_v3_2.rs (G:/newcad/target/wt/WP-K6\debug\deps\contract_v3_2-702734911bb574e5.exe)
+
+running 3 tests
+test default_scale_solid_is_explicit_unsupported_err ... ok
+test default_rotate_solid_is_explicit_unsupported_err ... ok
+test transform_op_kind_is_a_distinct_step_kind_and_round_trips ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
