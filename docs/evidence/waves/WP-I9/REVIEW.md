@@ -30,7 +30,7 @@
 | 仓库 / 主工作树 | `G:\newcad`；审查开始时 HEAD = master `8609d58`（含 D-044/D-045） |
 | WP-I9 合并 commit | `84c0387`（parents `9931347` master + `08da2b2` branch head；`git rev-list --parents -n1`） |
 | 分支 / 最终 tip | `task/WP-I9` = `08da2b2`（`e9a3b90` 是更早一次 master 合并；任务书写的「分支 tip e9a3b90」与现状不符，属基线记录陈旧，不影响代码内容） |
-| 合并内容 | 26 files, **+7008 / −0**；新增 `crates/aether-fea/**`（17 个源/测试/示例文件，5,468 行含示例与测试）+ 根 `Cargo.toml`（members + `[profile.dev.package.aether-fea]`）+ `Cargo.lock`（+10，只新增 aether-fea 包）+ 证据 5 个文件 |
+| 合并内容 | 26 files, **+7008 / −0**；新增 `crates/aether-fea/**`（16 个源/测试/示例文件 + `Cargo.toml`，5,468 行含示例与测试）+ 根 `Cargo.toml`（members + `[profile.dev.package.aether-fea]`）+ `Cargo.lock`（+10，只新增 aether-fea 包）+ 证据 5 个文件 |
 | 计划行 | `docs/NEXT_ROUND_PLAN_V3.md:162`：B-Rep 网格 FEA（档 3），目标「网格生成 + 求解器」，判据 `tet_mesh_converges_on_cantilever`，前置 WP-K9，scope「新 crate」 |
 | 判据测试 | `crates/aether-fea/tests/wp_i9_fea.rs:73::tet_mesh_converges_on_cantilever`（另有 31 个测试） |
 | 证据 | `docs/evidence/waves/WP-I9/{REPORT.md,proven_red.json,gate_s_cases_draft.json,raw/*}`、`docs/evidence/gate_s/case_change_records/WP-I9.json` |
@@ -68,7 +68,7 @@ Euler–Bernoulli oracle（由 `CantileverSpec` 的定义独立复算，非从�
 
 - **单调性**：`0.187460… < 0.189751… < 0.189890… < 0.190411…` 严格递增；误差 `1.583305e-2 > 3.803075e-3 > 3.077801e-3 > 3.410495e-4` 严格下降；最细两级相对变化 `2.745201e-3`（<1%）。
 - **门槛**：最细级独立误差 3.41e-4 < 0.05（判据）且 < 0.01（实测门槛）；5% 没有被放宽。
-- **网格质量（同一 JSON）**：每级体积相对误差 7.3e-16 / 5.6e-15 / 4.7e-14 / 4.4e-14（最差 4.693e-14）；负/零体积 0/0；`is_conforming=true`；边界节点到曲面 0.0 mm；内部节点在实体外 0；最差最小归一化质量 0.04973（最细级 0.04973），最差最小二面角 10.678°。
+- **网格质量（同一 JSON）**：每级体积相对误差 7.3e-16 / 5.6e-15 / 4.7e-14 / 4.4e-14（最差 4.693e-14）；负/零体积 0/0；`is_conforming=true`；边界节点到曲面 0.0 mm；内部节点在实体外 0；最差最小归一化质量 0.04973、最差最小二面角 10.678°（均出现在 level 2；最细级 level 3 为 0.08763 / 18.43°）。
 - **另一组网格（`acceptance_tests_nocapture.log`，见 §5.5 说明）**：40×20×15 盒 rel 1.546e-14、minq 0.0294、二面角 14.04°、边界距离 5.617e-15；L 形拉伸 rel 3.486e-14、64 个截面三角形、minq 0.0097、二面角 8.13°、边界距离 5.024e-15。与 REPORT §3.2 一致。
 - **可复现性**：用任务书同参数 `cargo run -p aether-fea --example cantilever_convergence -- 0,8 1,16 2,16 2,32` 重生成的 JSON 与 `git show 84c0387:docs/evidence/waves/WP-I9/raw/convergence.json` **逐字节相同**（`cmp` exit 0）；CSV 仅 wall time 不同（8.658 s vs 本机 9.777 s），数据行逐字相同。
 - **不挑级的旁证**：额外跑了一个 6 网格超集 `0,8 0,16 1,16 1,32 2,16 2,32`；`monotone=false` 的唯一来源是 (1,32)=0.190304 与 (2,16)=0.189890 两个**互不嵌套**的网格（一个轴向更细、一个截面更细）；判据用的 4 个网格是坐标-wise 单调的嵌套链（截面 0→1→2，层 8→16→32），没有删掉嵌套链上的任何一级。因此没有「挑级」证据；但 REPORT 的「4 级细化」措辞建议改为「4 个嵌套网格（3 级截面 red + 轴向层加密）」（B6）。
@@ -216,6 +216,7 @@ the report's Euler-Bernoulli oracle 0.047619047619047616 disagrees with the inde
 - **B7【建议】** `REPORT.md:95` 称 `cargo check --workspace`「0 warning」；本机实测默认构建有 1 行既有 build-script `warning:`（aether-kernel-occt NURBS bridge → OCCT SDK headers），解析构建 0 warning。建议改成「无 compiler warning（仅既有 build-script 提示）」或记录该行原文。该 warning 与 WP-I9 无关。
 - **B8【建议】** `TetMesh::from_raw` 对内旋四面体静默重排（`tet_mesh.rs:26-29,75-78`），因此 `quality.negative_tet_count` 在构造后恒为 0；验收测试里的「无负体积」断言在构造器保证下是**同义反复**。若想真正测「生成器是否产生内旋单元」，应在 `from_raw` 归一化前统计原始方向；当前 `zero_tet_count`/`is_conforming`/体积守恒仍是有效不变量。
 - **B9【建议】** Gate-S 草案 3 条 honesty 用例的 `proven_red` 目前是文字说明（「no tool / equivalent cargo test」），没有对应产品入口的失败日志；作为 DRAFT/blocked 可接受，接线后应按 WP-D6 的方式补录 `Unknown MCP tool`/4xx 的原始日志。
+- **B10【建议】** `REPORT.md:150`（§4.4 风险 3）写「最细悬臂级最小归一化质量 0.0497、最小二面角 10.68°」，但 `raw/convergence.json` 里最细级（level 3）是 **0.08763 / 18.43°**；0.0497 / 10.68° 是 **level 2**（4 个网格中的最差级）。§3.2 表写「≥0.0497 / ≥10.68°」（作为各级下界）没有错，§4.4 把「最细级」与「最差级」混了。建议改为「四级中最差质量 0.0497 / 10.68°（level 2）」；这是报告数字准确性问题，不影响判据与网格有效性结论。
 
 ---
 
