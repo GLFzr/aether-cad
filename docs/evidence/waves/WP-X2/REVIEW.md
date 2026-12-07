@@ -4,7 +4,7 @@
 > 未修改任何产品代码/测试/语料/其它证据，未执行 `git checkout/reset/stash/rebase`。
 > 审查方式：独立 parse `report_final.json` 逐数对账 + 复跑文档门禁 + 工具破坏性测试（临时副本，不碰仓库文件）+
 > 逐 WP 核对 `REVIEW.md` 实际结论 + 台账四列/README/§5 交叉核对。
-> **轮次说明**：第 1 轮（基线交付 commit `64d7a9c`）结论为**有条件可信**（6 条【必修】见 §4）；第 2 轮复核（对象：合入 master 的最终包 `1447702`，worktree `lead-master` HEAD `179bdfd`）见 §6。**最终判定：有条件可信（仅剩 R1/R2 两处文字/计数同步；M1/M3/M4/M5/M6 已核实关闭）。**
+> **轮次说明**：第 1 轮（基线交付 commit `64d7a9c`）结论为**有条件可信**（6 条【必修】见 §4）；第 2 轮复核（对象：合入 master 的最终包 `1447702`，worktree `lead-master` HEAD `179bdfd`）见 §6；第 3 轮最终签署（master `52da368`）见 §6.7。**最终判定：可信（六条判据证据链闭合；M1–M6、R1/R2 均已核实关闭）。**
 
 ## 1. 审查对象与基线
 
@@ -289,6 +289,8 @@ $ cat docs/evidence/gate_s/FREEZE_v4.md | grep '4394d110\|5 → '
 
 ### 6.6 复审结论
 
+> 中间结论记录（已被 §6.7 最终签署取代）：当时仅剩 R1/R2；二者已由 `52da368` 修复，见 §6.7。
+
 **有条件可信（仅剩 R1/R2 两处文字/计数同步；修完即可转「可信」）。**
 
 - **已关闭**：M1（46/46 审查成立：I8 `ede3808` 二审可信、X1 `bb3a2ba` PASS 且 F1/F2 已修、SLIE PASS；46/46 WP 有 REVIEW）、
@@ -297,3 +299,34 @@ $ cat docs/evidence/gate_s/FREEZE_v4.md | grep '4394d110\|5 → '
   FREEZE_v4 F1/F2 已修、docs_gate `check.py` 与 `check_final_consistency.py` 均 PASS、测试数 819/471/644 已同步。
 - **未关闭**：M2 只差**两处旧 W7 引用**（其中 §8 第 6 点把 `ALL_GATES=0` 的 W7 写成"全 0"，属假绿，必须改）；
   另 §5 扩到 21 项后 **6 处"18 项"计数**未同步（R2）。两项均为纯文字/引用，不改变任何数字、能力或证据；修完 R1/R2 后本审即可改判 **可信**。
+
+### 6.7 最终签署（对象：master `52da368`，2026-12-07 深夜）
+
+> 本节取代 §6.6 的中间结论：R1/R2 已在 `52da368` 修复，R3/R4/R7/R8 亦已处理；**本审最终判定：可信**。
+
+| 项 | 修复前状态 | `52da368` 实测 | 判定 |
+|---|---|---|---|
+| **R1** W7→W8 | §1 表注、§8 第 6 点引用 W7（而 W7=`ALL_GATES=0`） | `grep -n 'W7' docs/PHASE16_REPORT.md` → **0 条**；两处均已改 W8；`W8/gates.summary`=`ALL_GATES=1`，全部相位 0、三条 `TESTNAME_MISSING=0` | **关闭** |
+| **R2** 18→21 项 | 6 处"18 项" | `grep -rn '18 项'` 于 `PHASE16_REPORT`/`WP-X2/REPORT` → **0 条**；"21 项"在 PHASE16 §0/§8-3/§8 末段 + WP-X2 REPORT 三处共 6 处；§5 编号实测 **1–21** | **关闭** |
+| **R3** §4.1 v3 源码 | 写 `7da123e`（实为 full 源码） | 改为 **`df80327`** 并注明"见 `report_baseline_v3.json` 的 `tested_source_commit`"；与 artifact 一致（157/114/8/25/9/10） | **关闭** |
+| **R4** CAP S1 交叉引用 | "WP-X1 REPORT §2.3" | S1 已改"（`FREEZE_v4.md` §3 已披露）"；`grep 'WP-X1 REPORT §2.3'` 于 CAPABILITY_SCOPE/PHASE16 → **0 条** | **关闭** |
+| **R7** §4.3 第 8/9 行归因 | "WP-S4/WP-S9" | 第 8 行改为"WP-S4 轮内修复…"；**残余小项 R7′**：同句"（S09 项见 WP-S9）"仍不准确——`WP-S9/REPORT.md` 对 `S09`/`S01`/`fillet_too_big` **0 命中**（其主题是 S12/S13），`WP-S4/REPORT.md` 明确 S09 + fillet_too_big 的 R20 硬接触门；建议改"（S09 项见 WP-S4）"或删除该从句。不阻塞（仅一处归因措辞） | **基本关闭（R7′ 建议）** |
+| **R8** checker 未接门禁 | 未说明 | §6 已补注"该一致性检查目前是收口命令…尚未并入 `gates.sh` 自动门禁（未来可接）" | **关闭** |
+
+其他复核（与 §6.1–§6.5 相同，未因 `52da368` 改变）：
+
+- 最终门禁 W8 `gates.summary` = **`ALL_GATES=1`**；`gate-s/baseline-v4`=`f6f0d67` 的 `tools/gate_s` tree = `86dc90c0…` = `HEAD:tools/gate_s` tree（实测相等）；
+- `report_final.json` 四数/比值/覆盖仍与 §4.2 AUTO 块一致：`check_final_consistency.py` **PASS**；`check.py` **PASS**（数字块 8/8、repo_check 5/5、D02 7/7、块外数字 2/2、禁用旧自述 8/8）；`gen_final_block.py --dry-run` `[unchanged]`；
+- §5 仍为 1–21（21 项），§5.21 的 15 条与 `report_final.json` 集合一致；46/46 WP 有 REVIEW；测试数 819/471/644 与 AUTO 块一致。
+
+**签署后待办（Lead；不影响本审结论）：**
+
+1. **R5**：§3 矩阵 `WP-X2` 行由"待审查（本报告）"改为 **"可信（rev-x2 复审签署，`REVIEW.md` §6.7）"**——Lead 已承诺据本签署更新；§1 判据 1 的 WP-X2 部分由此签署满足。
+2. **R7′**（建议）：§4.3 第 8 行"（S09 项见 WP-S9）"改为"（S09 项见 WP-S4）"或删除。
+3. R6 可选未做（README/CAPABILITY_SCOPE §3 的 K10 残余同步）。
+
+**最终判定：可信（trustworthy）。**
+
+理由：HANDOVER §6.3 六条判据的证据链已在最终 master 上闭合——46/46 WP 有 REPORT + 独立无记忆 REVIEW（含 I8 二审 `ede3808`、X1 `bb3a2ba` PASS、WP-X2 由本审签署）；Gate-S 最终四数由 AUTO 块与 `report_final.json` 机器一致（产品默认 S-lie=0 硬门 PASS，解析残余 2 条分开披露、未声称清零）；最终门禁 **W8 `ALL_GATES=1`**；台账 8 行状态齐全（S1 进行中 / S8 未解禁 / 其余带限定已解禁）；测试数与测试名台账单一数据源一致；README/CAPABILITY_SCOPE 的能力声明诚实性经两轮修正（钣金"库 API 级"、K10 残余与 I7 通道进 §5、15 条非 S lie 逐条列出），未发现 not_covered 被写成已支持。
+
+首轮 M1–M6 与次轮 R1/R2 均已逐项核实关闭；剩余仅 R5（签署后由 Lead 更新的矩阵文字）与 R7′（一处归因建议），均不涉及产品行为、测量数据、证据内容或能力声明。**WP-X2 可信，可合并/发布。**
