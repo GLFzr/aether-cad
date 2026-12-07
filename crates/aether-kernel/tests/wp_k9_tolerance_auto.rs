@@ -13,8 +13,8 @@
 
 #![cfg(feature = "occt")]
 
-use aether_contracts::ToleranceSourceContract;
 use aether_contracts::GeometryKernelTrait;
+use aether_contracts::ToleranceSourceContract;
 use aether_kernel::auto_kernel::{AutoKernel, BackendKind};
 
 #[test]
@@ -28,7 +28,10 @@ fn auto_kernel_tolerance_report_follows_the_handle_owner() {
     report.validate().expect("contract D20.1");
     assert_eq!(report.tolerance_source, ToleranceSourceContract::AnalyticExact);
     assert_eq!(report.solid_tolerance_mm, 1e-9);
-    assert!(report.note.is_none(), "the analytic report is complete, so it carries no note");
+    assert!(
+        report.note.is_none(),
+        "the analytic report is complete, so it carries no note"
+    );
 
     // OCCT-owned: a sphere is OCCT-first in the product build (contract D18 routing).
     let occt = kernel.sphere_solid(10.0, [0.0, 0.0, 0.0], "k9_sphere").expect("sphere");
@@ -41,7 +44,10 @@ fn auto_kernel_tolerance_report_follows_the_handle_owner() {
     occt_report.validate().expect("contract D20.1");
     assert_eq!(occt_report.tolerance_source, ToleranceSourceContract::OcctDefault);
     assert_eq!(occt_report.solid_tolerance_mm, 1e-7);
-    assert!(occt_report.note.is_some(), "the OCCT report must state the per-entity limitation");
+    assert!(
+        occt_report.note.is_some(),
+        "the OCCT report must state the per-entity limitation"
+    );
 
     // The routing must not have produced a bridge/fallback record: neither member exchanges geometry.
     assert!(
@@ -62,7 +68,10 @@ fn auto_kernel_sew_stays_on_the_owner_and_keeps_its_accounting() {
 
     let (sewn, report) = kernel.sew_solid(handle, 1e-6).expect("analytic sew");
     report.validate().expect("contract D20.3");
-    assert_eq!(report.backend, "analytic", "an analytic handle must be sewn analytically (R1)");
+    assert_eq!(
+        report.backend, "analytic",
+        "an analytic handle must be sewn analytically (R1)"
+    );
     assert_eq!(
         report.accounting, "complete",
         "the analytic backend measures every gap, so its accounting must be `complete`"

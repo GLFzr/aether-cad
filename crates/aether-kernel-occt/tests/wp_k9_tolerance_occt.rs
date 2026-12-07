@@ -18,8 +18,8 @@
 
 #![cfg(feature = "occt")]
 
-use aether_contracts::{SewStatusContract, ToleranceSourceContract};
 use aether_contracts::GeometryKernelTrait;
+use aether_contracts::{SewStatusContract, ToleranceSourceContract};
 use aether_kernel_occt::OcctKernel;
 
 fn occt_box() -> (OcctKernel, u64) {
@@ -100,7 +100,10 @@ fn occt_sew_is_a_real_sew_and_states_what_it_cannot_measure() {
     // The sewn body is the same solid: a closed box has no gap to absorb.
     let after = kernel.solid_metrics(sewn).expect("sewn metrics").volume_mm3;
     let rel = (after - before).abs() / before.max(1.0);
-    assert!(rel < 1e-9, "sewing a closed box must preserve its volume, rel {rel:.3e}");
+    assert!(
+        rel < 1e-9,
+        "sewing a closed box must preserve its volume, rel {rel:.3e}"
+    );
 }
 
 #[test]

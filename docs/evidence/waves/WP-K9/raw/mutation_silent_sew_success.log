@@ -1,10 +1,10 @@
 # destructive verification: sewing that never welds anything must not be reported as sealed; this mutation is the "silently repaired" LIE that register R24 and contract D4/D15 forbid
-# TREE=8961fe44ed9711c6d11bb177d3309b49db07eb9b (docs(wp-k9): review B2 - rewrite Gate-S draft case 3/4/5 against measured product behaviour (fillet fixture for OCCT-owned, plain-box routing case, scalar export_bytes_gt + stp step + real 750000 volume), fix record step_index)
+# TREE=a23b2f306a502d9e877dff004ff0e796fb52cdbf (test(wp-k9): review S2 - OCCT runtime tests for tolerance_report/sew_solid (4) and AutoKernel routing (2), incl. the honest 'a single-face closed body cannot be sewn' boundary)
 # command: cargo test -j 1 -p aether-kernel --test wp_k9_tolerance
 # the only change is the production hunk named above; the tests are untouched
 
    Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-kernel)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 37.91s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 36.81s
      Running tests\wp_k9_tolerance.rs (G:/newcad/target/WP-K9\debug\deps\wp_k9_tolerance-1b36e4cccd8180c4.exe)
 
 running 7 tests
@@ -20,7 +20,7 @@ failures:
 
 ---- sew_reports_absorbed_remaining_and_max_residual stdout ----
 
-thread 'sew_reports_absorbed_remaining_and_max_residual' (178908) panicked at crates\aether-kernel\tests\wp_k9_tolerance.rs:285:5:
+thread 'sew_reports_absorbed_remaining_and_max_residual' (175764) panicked at crates\aether-kernel\tests\wp_k9_tolerance.rs:285:5:
 assertion `left == right` failed
   left: 4
  right: 0

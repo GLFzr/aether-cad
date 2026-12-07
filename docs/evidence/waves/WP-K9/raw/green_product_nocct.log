@@ -1,22 +1,17 @@
-   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-contracts)
-   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-math)
-   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-kernel)
-   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-lang)
-   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-assembly)
-   Compiling aether-render v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-render)
-   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-decompiler)
-   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-app)
-   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-mcp)
+# TREE=a23b2f306a502d9e877dff004ff0e796fb52cdbf (test(wp-k9): review S2 - OCCT runtime tests for tolerance_report/sew_solid (4) and AutoKernel routing (2), incl. the honest 'a single-face closed body cannot be sewn' boundary)
+# command: cargo test -j 1 -p aether-app --no-default-features --test wp_k9_tolerance_product
+
 warning: constant `OCCT_OWNED_SOURCE` is never used
-  --> crates\aether-app\tests\wp_k9_tolerance_product.rs:36:7
+  --> crates\aether-app\tests\wp_k9_tolerance_product.rs:37:7
    |
-36 | const OCCT_OWNED_SOURCE: &str = "let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)\n\
+37 | const OCCT_OWNED_SOURCE: &str = include_str!("../../../docs/evidence/waves/WP-K9/fixtures/wp_k9_fillet_box.aether");
    |       ^^^^^^^^^^^^^^^^^
    |
    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
 
 warning: `aether-app` (test "wp_k9_tolerance_product") generated 1 warning
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 21s
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.97s
      Running tests\wp_k9_tolerance_product.rs (G:/newcad/target/WP-K9\debug\deps\wp_k9_tolerance_product-bb2426559153192a.exe)
 
 running 4 tests

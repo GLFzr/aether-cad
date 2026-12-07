@@ -1,7 +1,8 @@
-   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-contracts)
-   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-math)
+# TREE=a23b2f306a502d9e877dff004ff0e796fb52cdbf (test(wp-k9): review S2 - OCCT runtime tests for tolerance_report/sew_solid (4) and AutoKernel routing (2), incl. the honest 'a single-face closed body cannot be sewn' boundary)
+# command: cargo test -j 1 -p aether-kernel --lib tolerance
+
    Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-kernel)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 52.56s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.77s
      Running unittests src\lib.rs (G:/newcad/target/WP-K9\debug\deps\aether_kernel-f123f1b138da9f77.exe)
 
 running 10 tests
