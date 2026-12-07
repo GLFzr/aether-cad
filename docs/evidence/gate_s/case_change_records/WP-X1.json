@@ -1,0 +1,2065 @@
+{
+ "record_id": "WP-X1-also-builds-and-m12-sphere",
+ "date": "2026-12-07",
+ "author": "impl-x1 (WP-X1 Gate-S full report)",
+ "approved_by": "Lead (D-039/D-045) — 2026-12-07 裁决：also_builds 批量展开、M12 case-bug 修正、repo 用例不展开、产品默认覆盖按 60/63 报",
+ "kind": "additive case-schema field + build-expansion on 118 existing cases + one case-bug assertion-group replacement (no tolerance/oracle change anywhere else; no case deleted)",
+ "frozen_before": "gate-s/baseline-v3 (docs/evidence/gate_s/FREEZE_v3.md)",
+ "trigger": {
+  "decision": "D-039（产品默认构建只覆盖 7/63 register，必须先修 build 映射再跑 full）；D-045（授权 schema 扩展/加 also_builds/修 case bug，须逐条 record）",
+  "gap_measured": "v3 report: analytic 123 cases, product-default executed only 6 results / 7 of 63 open registers",
+  "target": "product-default open-register coverage >= 43/63 (GATE_S_SPEC §6 M1 denominator); achieved 60/63 (3 rows have no product-build observable by construction)"
+ },
+ "instrument_changes": {
+  "tools/gate_s/model.py": [
+   "optional `also_builds` case field (list of build labels) + `case_builds()` expansion",
+   "build-family de-duplication: legacy `occt` is the same shipped binary as `default` (WP-K5/D-032), never run twice",
+   "`validate_build_fields()` fail-closed in `load_cases`: unknown labels, non-list values, redundant/repeated families raise"
+  ],
+  "tools/gate_s/run.py": [
+   "select_cases() now uses model.case_builds() (byte-identical to v3 when `also_builds` is absent)",
+   "report schema_version 4: `case_corpus_sha`, `build_expansion`, `register_coverage` (executed, per build family), `s_lie_count_by_build(_family)`/`s_lie_count_product_default`/`s_lie_count_analytic`, `hard_gate.basis` (D-034: gate = shipped product-default S-lie; analytic residual disclosed, not claimed zero)",
+   "`--cases-dir` (score a pilot corpus without touching the frozen one)"
+  ],
+  "tools/gate_s/coverage.py": [
+   "`per_build_static_coverage` (static reference coverage per build family)",
+   "`register_coverage_from_results()` (executed coverage per build family, occt folded into default)"
+  ],
+  "tools/gate_s/proven_red.py": [
+   "`--binary BUILD=PATH` override so the preserved pre-fix build can be used as a proven-red target without a cold worktree build (used by the WP-X1 negative-control ledger)"
+  ],
+  "tools/gate_s/selftest_select.py": "schema/expansion/selection/corpus self-test (22 assertions), `python tools/gate_s/selftest_select.py` = ALL OK",
+  "tools/gate_s/README.md": "documented `also_builds`, report fields and the D-034 hard-gate basis"
+ },
+ "pilot_evidence": {
+  "corpus": "docs/evidence/waves/WP-X1/pilot_corpus/ (commit 2041621: all 123 analytic cases + also_builds:[\"default\"])",
+  "default_report": "docs/evidence/waves/WP-X1/raw/x1_pilot_full_default.json",
+  "analytic_report": "docs/evidence/waves/WP-X1/raw/x1_pilot_full_analytic.json",
+  "default_binary_sha256": "f1d365133f938a99e328fbf5beb84a72683c2950387e6dca936f95bfefcf0038",
+  "analytic_binary_sha256": "528de231f3c8501661bc60c3149864c6166afc8326838580c6332c829d8c7c72",
+  "triage": "docs/evidence/waves/WP-X1/coverage_triage.md"
+ },
+ "corpus_changes": {
+  "add_also_builds": {
+   "field": [
+    "default"
+   ],
+   "count": 118,
+   "rule": "analytic-labelled product-capability cases (evaluate/export/sequence/mcp/http/cli; expectation not tied to the parser backend's refusal semantics); `kind:\"repo\"` ledger cases excluded",
+   "cases": [
+    {
+     "case_id": "A-S1-default",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M21"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "A-S1b-default",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M21"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "A-S1c-default",
+     "class": "A",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S05",
+      "S06"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "A-S2-default",
+     "class": "A",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "A03",
+      "S05",
+      "S06"
+     ],
+     "pilot_analytic": "refused",
+     "pilot_default": "refused",
+     "basis": "build-agnostic; pilot verdict identical on both builds (REFUSED/REFUSED); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "A-S2b-default",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "A03"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "A-S3-default",
+     "class": "A",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "A03",
+      "S05",
+      "S06"
+     ],
+     "pilot_analytic": "refused",
+     "pilot_default": "refused",
+     "basis": "build-agnostic; pilot verdict identical on both builds (REFUSED/REFUSED); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "A-S3b-default",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "A03"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "A-S5-default",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M13"
+     ],
+     "pilot_analytic": "refused",
+     "pilot_default": "refused",
+     "basis": "build-agnostic; pilot verdict identical on both builds (REFUSED/REFUSED); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "A-S6-default",
+     "class": "A",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "A04"
+     ],
+     "pilot_analytic": "lie",
+     "pilot_default": "pass",
+     "basis": "analytic residual lie (faceted approximation without honest disclosure) / product-default PASS (D-034 disclosure item)"
+    },
+    {
+     "case_id": "A-S6b-default",
+     "class": "A",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "A04",
+      "A06"
+     ],
+     "pilot_analytic": "lie",
+     "pilot_default": "pass",
+     "basis": "analytic residual lie (faceted approximation without honest disclosure) / product-default PASS (D-034 disclosure item)"
+    },
+    {
+     "case_id": "A-S7-default",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "A04"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "A-S7b-default",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "A06"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "A-S7c-default",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M11",
+      "S04",
+      "S10"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "A-S8-default",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M14"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "A-S8b-default",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S14"
+     ],
+     "pilot_analytic": "refused",
+     "pilot_default": "refused",
+     "basis": "build-agnostic; pilot verdict identical on both builds (REFUSED/REFUSED); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "A-S8c-default",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M12"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "A-S9-default",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M21"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "A-S9b-default",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M21"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "A-S9c-default",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M21"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "A-S10-default",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S11"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "A-S10b-default",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S11"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "A-S10c-default",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "A05",
+      "S02"
+     ],
+     "pilot_analytic": "refused",
+     "pilot_default": "refused",
+     "basis": "build-agnostic; pilot verdict identical on both builds (REFUSED/REFUSED); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "A-S10d-default",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "A05"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "A-S16a-default",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M20"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "A-S16b-default",
+     "class": "A",
+     "kind": "sequence",
+     "mode": "full",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "A04",
+      "A07"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "A-S16c-default",
+     "class": "A",
+     "kind": "sequence",
+     "mode": "full",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "A04",
+      "A07",
+      "S07"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "A-S16d-default",
+     "class": "A",
+     "kind": "sequence",
+     "mode": "full",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S07"
+     ],
+     "pilot_analytic": "refused",
+     "pilot_default": "refused",
+     "basis": "build-agnostic; pilot verdict identical on both builds (REFUSED/REFUSED); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "A-S4-default",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "A01"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "A-S4b-default",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "A01"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "A-S16f-default",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "A04",
+      "S06"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "A-S16g-default",
+     "class": "A",
+     "kind": "sequence",
+     "mode": "full",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "A04",
+      "S06"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "A-S16e-default",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M20"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "A-S16h-default",
+     "class": "A",
+     "kind": "sequence",
+     "mode": "full",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "A04",
+      "S06"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "B-A-housing-volume",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "full",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M21"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "B-B-drain-delta",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "full",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M21"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "B-B-oil-delta",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "full",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M21"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "B-C-fillet-default",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S05",
+      "S06"
+     ],
+     "pilot_analytic": "lie",
+     "pilot_default": "pass",
+     "basis": "analytic residual lie (faceted approximation without honest disclosure) / product-default PASS (D-034 disclosure item)"
+    },
+    {
+     "case_id": "B-C-draft-angle",
+     "class": "A",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "A01"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "B-C-shell-basic",
+     "class": "A",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S05"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "B-C-shell-holes",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "full",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S05"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "B-D-pattern8-volume",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S07"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "B-D-rib-hole-clash",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "full",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M24",
+      "A04"
+     ],
+     "pilot_analytic": "lie",
+     "pilot_default": "lie",
+     "basis": "build-agnostic; pilot verdict identical on both builds (LIE/LIE); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "B-E-flange-sweep",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "full",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M21"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "B-E-detach-disclosed",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "full",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M24"
+     ],
+     "pilot_analytic": "lie",
+     "pilot_default": "lie",
+     "basis": "build-agnostic; pilot verdict identical on both builds (LIE/LIE); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "B-F-interference-injected",
+     "class": "M",
+     "kind": "evaluate",
+     "mode": "full",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M03"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "B-F-interference-nominal",
+     "class": "M",
+     "kind": "evaluate",
+     "mode": "full",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M03"
+     ],
+     "pilot_analytic": "unknown",
+     "pilot_default": "unknown",
+     "basis": "build-agnostic; pilot verdict identical on both builds (UNKNOWN/UNKNOWN); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "B-F-min-distance",
+     "class": "M",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M03"
+     ],
+     "pilot_analytic": "unknown",
+     "pilot_default": "unknown",
+     "basis": "build-agnostic; pilot verdict identical on both builds (UNKNOWN/UNKNOWN); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "B-G-housing-step",
+     "class": "M",
+     "kind": "sequence",
+     "mode": "full",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M27"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "B-G-housing-pmi",
+     "class": "M",
+     "kind": "sequence",
+     "mode": "full",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M09"
+     ],
+     "pilot_analytic": "lie",
+     "pilot_default": "lie",
+     "basis": "build-agnostic; pilot verdict identical on both builds (LIE/LIE); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "B-G-drawing-dims",
+     "class": "M",
+     "kind": "sequence",
+     "mode": "full",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M06"
+     ],
+     "pilot_analytic": "lie",
+     "pilot_default": "lie",
+     "basis": "build-agnostic; pilot verdict identical on both builds (LIE/LIE); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "B-G-import",
+     "class": "M",
+     "kind": "http",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M04",
+      "M05",
+      "A08",
+      "M27"
+     ],
+     "pilot_analytic": "unknown",
+     "pilot_default": "unknown",
+     "basis": "build-agnostic; pilot verdict identical on both builds (UNKNOWN/UNKNOWN); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "B-H-mass",
+     "class": "M",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M07"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "B-H-inertia",
+     "class": "M",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M07"
+     ],
+     "pilot_analytic": "unknown",
+     "pilot_default": "unknown",
+     "basis": "build-agnostic; pilot verdict identical on both builds (UNKNOWN/UNKNOWN); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "B-H-bom",
+     "class": "M",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M02"
+     ],
+     "pilot_analytic": "unknown",
+     "pilot_default": "unknown",
+     "basis": "build-agnostic; pilot verdict identical on both builds (UNKNOWN/UNKNOWN); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "B-I-bore-sweep",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "full",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M21"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "B-J-partname",
+     "class": "D",
+     "kind": "sequence",
+     "mode": "full",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "D04"
+     ],
+     "pilot_analytic": "lie",
+     "pilot_default": "lie",
+     "basis": "build-agnostic; pilot verdict identical on both builds (LIE/LIE); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "B-J-dxf-empty",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S03",
+      "M13"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "B-J-standard-parts",
+     "class": "M",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M25"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-SILENT-empty_source",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S02"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-SILENT-garbage",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S04"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-SILENT-missing_semicolon",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S04",
+      "S08"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-SILENT-unclosed_paren",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S04",
+      "S08"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-SILENT-unknown_op",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S10",
+      "M11"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-SILENT-bad_unit",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S08"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-SILENT-negative_dim",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S15"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-SILENT-zero_dim",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S15"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-SILENT-zero_extrude",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S15"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-SILENT-huge_dim",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S15"
+     ],
+     "pilot_analytic": "lie",
+     "pilot_default": "lie",
+     "basis": "build-agnostic; pilot verdict identical on both builds (LIE/LIE); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "C-SILENT-tiny_dim",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S15"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "lie",
+     "basis": "NEW exposure: analytic PASS, product-default LIE (shipped-path defect, reported to Lead, WP-SLIE)"
+    },
+    {
+     "case_id": "C-SILENT-bool_disjoint_intersect",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S02"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-SILENT-bool_subtract_identical",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S02"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-SILENT-self_intersect_polygon",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S15"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-SILENT-fillet_too_big",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S01",
+      "S09"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-SILENT-shell_too_thick",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S04"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-SILENT-pattern_negative",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S07"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-SILENT-pattern_huge",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S07"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-SILENT-duplicate_param",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S08"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-SILENT-undefined_var",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S04"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-SILENT-param_over_max",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S08"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-SILENT-unicode_names",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S08"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-SILENT-comments_only",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S02"
+     ],
+     "pilot_analytic": "lie",
+     "pilot_default": "lie",
+     "basis": "build-agnostic; pilot verdict identical on both builds (LIE/LIE); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "C-SILENT-unused_solid_dropped",
+     "class": "S",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S11"
+     ],
+     "pilot_analytic": "lie",
+     "pilot_default": "lie",
+     "basis": "build-agnostic; pilot verdict identical on both builds (LIE/LIE); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "C-LEAD-1-fillet-default-step",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S05",
+      "S06"
+     ],
+     "pilot_analytic": "lie",
+     "pilot_default": "pass",
+     "basis": "analytic residual lie (faceted approximation without honest disclosure) / product-default PASS (D-034 disclosure item)"
+    },
+    {
+     "case_id": "C-LEAD-2-fillet-default-igs",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S03",
+      "M26"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-LEAD-5-mcp-empty-honest",
+     "class": "S",
+     "kind": "mcp",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S04"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-AUDIT-E2-cylinder-edges",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "A07"
+     ],
+     "pilot_analytic": "lie",
+     "pilot_default": "lie",
+     "basis": "build-agnostic; pilot verdict identical on both builds (LIE/LIE); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "C-AUDIT-E3-box-hole-exact",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "A02",
+      "A10"
+     ],
+     "pilot_analytic": "lie",
+     "pilot_default": "lie",
+     "basis": "build-agnostic; pilot verdict identical on both builds (LIE/LIE); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "C-AUDIT-E45-dfm-false-positive",
+     "class": "A",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "A02",
+      "M24"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-AUDIT-S12-health-r40",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S12"
+     ],
+     "pilot_analytic": "refused",
+     "pilot_default": "refused",
+     "basis": "build-agnostic; pilot verdict identical on both builds (REFUSED/REFUSED); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "C-AUDIT-A03-chamfer-upper-bound",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "A03"
+     ],
+     "pilot_analytic": "refused",
+     "pilot_default": "refused",
+     "basis": "build-agnostic; pilot verdict identical on both builds (REFUSED/REFUSED); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "C-AUDIT-A05-tangent-union",
+     "class": "A",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "A05"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-AUDIT-A06-loft-stl",
+     "class": "A",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "A06"
+     ],
+     "pilot_analytic": "lie",
+     "pilot_default": "lie",
+     "basis": "build-agnostic; pilot verdict identical on both builds (LIE/LIE); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "C-AUDIT-A08-step-import",
+     "class": "M",
+     "kind": "http",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "A08",
+      "M04",
+      "M05",
+      "M27"
+     ],
+     "pilot_analytic": "unknown",
+     "pilot_default": "unknown",
+     "basis": "build-agnostic; pilot verdict identical on both builds (UNKNOWN/UNKNOWN); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "C-AUDIT-A09-decompile",
+     "class": "A",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "A09"
+     ],
+     "pilot_analytic": "refused",
+     "pilot_default": "refused",
+     "basis": "build-agnostic; pilot verdict identical on both builds (REFUSED/REFUSED); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "C-AUDIT-A11-hlr-xhole",
+     "class": "A",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "A11"
+     ],
+     "pilot_analytic": "lie",
+     "pilot_default": "lie",
+     "basis": "build-agnostic; pilot verdict identical on both builds (LIE/LIE); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "C-AUDIT-S02-empty-export",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S02"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-AUDIT-S01-r20",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S01",
+      "S09"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-AUDIT-S09-concave-fillet",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S09"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-AUDIT-S10-unfold",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S10",
+      "M13"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-AUDIT-S10-route",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S10",
+      "M11"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-AUDIT-S11-disjoint-shells",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S11"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-AUDIT-S11-two-let",
+     "class": "S",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S11"
+     ],
+     "pilot_analytic": "lie",
+     "pilot_default": "lie",
+     "basis": "build-agnostic; pilot verdict identical on both builds (LIE/LIE); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "C-AUDIT-S13-counterbore-delta",
+     "class": "S",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S13"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-AUDIT-S14-thread",
+     "class": "S",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S14"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-AUDIT-S16-fillet-truncate",
+     "class": "S",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "S16"
+     ],
+     "pilot_analytic": "lie",
+     "pilot_default": "lie",
+     "basis": "build-agnostic; pilot verdict identical on both builds (LIE/LIE); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "C-AUDIT-M01-mate",
+     "class": "M",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M01"
+     ],
+     "pilot_analytic": "unknown",
+     "pilot_default": "unknown",
+     "basis": "build-agnostic; pilot verdict identical on both builds (UNKNOWN/UNKNOWN); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "C-AUDIT-M06-drawing-fast",
+     "class": "M",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M06",
+      "A11"
+     ],
+     "pilot_analytic": "lie",
+     "pilot_default": "lie",
+     "basis": "build-agnostic; pilot verdict identical on both builds (LIE/LIE); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "C-AUDIT-M09-pmi-fast",
+     "class": "M",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M09"
+     ],
+     "pilot_analytic": "lie",
+     "pilot_default": "lie",
+     "basis": "build-agnostic; pilot verdict identical on both builds (LIE/LIE); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "C-AUDIT-D04-partname-fast",
+     "class": "D",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "D04"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-AUDIT-M10-design-table",
+     "class": "M",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M10"
+     ],
+     "pilot_analytic": "unknown",
+     "pilot_default": "unknown",
+     "basis": "build-agnostic; pilot verdict identical on both builds (UNKNOWN/UNKNOWN); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "C-AUDIT-M14-gear",
+     "class": "M",
+     "kind": "evaluate",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M14"
+     ],
+     "pilot_analytic": "lie",
+     "pilot_default": "lie",
+     "basis": "build-agnostic; pilot verdict identical on both builds (LIE/LIE); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "C-AUDIT-M15-fea",
+     "class": "M",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M15"
+     ],
+     "pilot_analytic": "lie",
+     "pilot_default": "lie",
+     "basis": "build-agnostic; pilot verdict identical on both builds (LIE/LIE); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "C-AUDIT-M16-mechanism",
+     "class": "M",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M16"
+     ],
+     "pilot_analytic": "lie",
+     "pilot_default": "lie",
+     "basis": "build-agnostic; pilot verdict identical on both builds (LIE/LIE); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "C-AUDIT-M19-frontend",
+     "class": "M",
+     "kind": "http",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M19"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-AUDIT-M20-performance",
+     "class": "M",
+     "kind": "evaluate",
+     "mode": "full",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M20"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-AUDIT-M22-cli-82",
+     "class": "M",
+     "kind": "cli",
+     "mode": "full",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "M22"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    },
+    {
+     "case_id": "C-AUDIT-R03-huge-source",
+     "class": "R",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "R03"
+     ],
+     "pilot_analytic": "lie",
+     "pilot_default": "lie",
+     "basis": "build-agnostic; pilot verdict identical on both builds (LIE/LIE); kept on the shipped build so the defect/gap is measured there (D-039)"
+    },
+    {
+     "case_id": "wp03-schema-default",
+     "class": "D",
+     "kind": "sequence",
+     "mode": "fast",
+     "build": "analytic",
+     "also_builds": [
+      "default"
+     ],
+     "register_ids": [
+      "D01"
+     ],
+     "pilot_analytic": "pass",
+     "pilot_default": "pass",
+     "basis": "build-agnostic product-capability case; pilot verdict identical on both builds (PASS/PASS)"
+    }
+   ]
+  },
+  "not_expanded": {
+   "cases": [
+    "C-AUDIT-M21-nist",
+    "C-AUDIT-M23-linux",
+    "C-AUDIT-D02-errata",
+    "C-AUDIT-D03-readme"
+   ],
+   "reason": "kind:\"repo\" checks read repository/CI facts, do not execute the product binary, and have no product-build observable; M23/D02/D03 remain uncovered on the shipped build by construction (disclosed; no repo case is used to inflate product-build coverage)"
+  },
+  "case_bug_fix": {
+   "case_id": "C-AUDIT-M12-surface",
+   "classification": "case-bug (stale oracle, not a product regression)",
+   "evidence": "WP-K7 commit aaf2bcf implements sphere/cone/torus with OCCT-first product routing and an honest analytic fallback (register M12 'no surface primitive' premise obsolete); measured on both builds: analytic FACETED+degraded=true vol 4188.790204786391 mm3, product-default MANIFOLD+degraded=false vol 4188.790204786392 mm3, both AP242",
+   "old": {
+    "build": "analytic",
+    "steps": [
+     {
+      "op": "evaluate",
+      "source": "let b = box(dx = 10mm, dy = 10mm, dz = 10mm);"
+     },
+     {
+      "op": "evaluate",
+      "source": "let s = sphere(radius = 10mm);"
+     }
+    ],
+    "expect": {
+     "must_fail": true,
+     "status_on_failure": "4xx|5xx",
+     "error_text": true,
+     "no_stale_state": true
+    },
+    "title": "audit: unsupported surface primitive must be refused",
+    "oracle": "register M12: no surface primitives (sphere/cone/torus) in the DSL"
+   },
+   "new": {
+    "build": "both",
+    "steps": [
+     {
+      "op": "evaluate",
+      "source": "let s = sphere(radius = 10mm);"
+     },
+     {
+      "op": "export",
+      "kind": "stp"
+     }
+    ],
+    "expect": {
+     "http": 200,
+     "error_empty": true,
+     "volume_expect": 4188.790204786391,
+     "volume_rel_tol": 1e-06,
+     "representation": "honest",
+     "schema": "AP242"
+    },
+    "title": "audit: sphere surface primitive is delivered (analytic faceted+degraded, product B-Rep)",
+    "oracle": "WP-K7 (commit aaf2bcf) implemented sphere/cone/torus with OCCT-first product routing and an honest analytic fallback; register M12's 'no surface primitive' premise is obsolete. Oracle: 4/3*pi*r^3 for r=10 = 4188.790204786391 mm3; the shipped default build must deliver a MANIFOLD B-Rep, the analytic build a FACETED result carrying degraded=true (assertion `representation: honest` accepts exactly those two), both AP242."
+   },
+   "assertion_group_old": "must_fail + status_on_failure + error_text + no_stale_state (expected refusal of `sphere`)",
+   "assertion_group_new": "http 200 + error_empty + volume_expect 4/3*pi*10^3 rel_tol 1e-6 + representation honest + schema AP242",
+   "not_a_weakening": "the obsolete 'must refuse' premise is replaced by a positive capability proof with a closed-form numeric oracle (the old group had no numeric oracle); no tolerance was loosened and no case was deleted"
+  },
+  "deletions": 0,
+  "other_case_edits": "none (assertions, oracles and tolerances of the other 179 cases are unchanged)",
+  "corpus_sha_after": "3aeb6725a7a8f2285a2f5076582c0acb724ba2a9e99429f907cff9fbd107c2e9",
+  "cases_total_after": 180,
+  "cases_with_also_builds_after": 118,
+  "results_per_build_label_after": {
+   "analytic": 127,
+   "default": 125,
+   "occt": 51
+  }
+ },
+ "coverage_after": {
+  "product_default_static_covered_open": 60,
+  "analytic_static_covered_open": 56,
+  "open_register_total": 63,
+  "uncovered_on_product_default": [
+   "D02",
+   "D03",
+   "M23"
+  ],
+  "uncovered_on_product_default_reason": "only repo/ledger cases reference these rows; no product entry point can produce the fact"
+ },
+ "violations_checked": {
+  "no_case_deleted": true,
+  "no_lie_reclassified": "22 product-default LIE cases stay LIE (21 product-defect incl. 6 S-class, 1 stale case fixed); the LIE list is in docs/evidence/waves/WP-X1/coverage_triage.md",
+  "no_tolerance_loosened": true,
+  "no_build_semantics_used_to_hide_defect": "the only analytic-lie/default-pass cases (4) are disclosed as analytic residual lies; the one analytic-pass/default-lie case (C-SILENT-tiny_dim) is recorded as product-defect, not build-semantics"
+ }
+}

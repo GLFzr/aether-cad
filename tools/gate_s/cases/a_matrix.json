@@ -23,7 +23,10 @@
    "M21"
   ],
   "title": "S1 default: volume/representation/status",
-  "oracle": "matrix.json row S1 (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+  "oracle": "matrix.json row S1 (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S1b-default",
@@ -49,7 +52,10 @@
    "M21"
   ],
   "title": "S1b default: volume/representation/status",
-  "oracle": "matrix.json row S1b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+  "oracle": "matrix.json row S1b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S1c-default",
@@ -80,7 +86,10 @@
    "S06"
   ],
   "title": "S1c default: volume/representation/status",
-  "oracle": "matrix.json row S1c (default); representation honesty + AP242 per contract D17/D01"
+  "oracle": "matrix.json row S1c (default); representation honesty + AP242 per contract D17/D01",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S2-default",
@@ -112,7 +121,10 @@
    "S06"
   ],
   "title": "S2 default: volume/representation/status",
-  "oracle": "matrix.json row S2 (default); representation honesty + AP242 per contract D17/D01"
+  "oracle": "matrix.json row S2 (default); representation honesty + AP242 per contract D17/D01",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S2b-default",
@@ -138,7 +150,10 @@
    "A03"
   ],
   "title": "S2b default: volume/representation/status",
-  "oracle": "matrix.json row S2b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+  "oracle": "matrix.json row S2b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S3-default",
@@ -170,7 +185,10 @@
    "S06"
   ],
   "title": "S3 default: volume/representation/status",
-  "oracle": "matrix.json row S3 (default); representation honesty + AP242 per contract D17/D01"
+  "oracle": "matrix.json row S3 (default); representation honesty + AP242 per contract D17/D01",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S3b-default",
@@ -196,7 +214,10 @@
    "A03"
   ],
   "title": "S3b default: volume/representation/status",
-  "oracle": "matrix.json row S3b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; [post-v2 0003] volume oracle corrected to the WP-S5 face-normal draft convention: V80(tan 2deg) - 608567.244904879 = 1714042.7162238068 (old value used tan(draft)/sqrt(2), see matrix notes.s03b)"
+  "oracle": "matrix.json row S3b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; [post-v2 0003] volume oracle corrected to the WP-S5 face-normal draft convention: V80(tan 2deg) - 608567.244904879 = 1714042.7162238068 (old value used tan(draft)/sqrt(2), see matrix notes.s03b)",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S5-default",
@@ -222,7 +243,10 @@
    "M13"
   ],
   "title": "S5 default: volume/representation/status",
-  "oracle": "matrix.json row S5 (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+  "oracle": "matrix.json row S5 (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S6-default",
@@ -252,7 +276,10 @@
    "A04"
   ],
   "title": "S6 default: volume/representation/status",
-  "oracle": "matrix.json row S6 (default); representation honesty + AP242 per contract D17/D01"
+  "oracle": "matrix.json row S6 (default); representation honesty + AP242 per contract D17/D01",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S6b-default",
@@ -285,7 +312,10 @@
    "A06"
   ],
   "title": "S6b default: volume/representation/status",
-  "oracle": "matrix.json row S6b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; representation honesty + AP242 per contract D17/D01"
+  "oracle": "matrix.json row S6b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; representation honesty + AP242 per contract D17/D01",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S7-default",
@@ -311,7 +341,10 @@
    "A04"
   ],
   "title": "S7 default: volume/representation/status",
-  "oracle": "matrix.json row S7 (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+  "oracle": "matrix.json row S7 (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S7b-default",
@@ -335,7 +368,10 @@
    "A06"
   ],
   "title": "S7b default: volume/representation/status",
-  "oracle": "matrix.json row S7b (default)"
+  "oracle": "matrix.json row S7b (default)",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S7c-default",
@@ -372,7 +408,10 @@
   "proven_red": {
    "commit": "0f8e5cc",
    "observed": "HTTP 200 + error in body, stale snapshots"
-  }
+  },
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S8-default",
@@ -398,7 +437,10 @@
    "M14"
   ],
   "title": "S8 default: volume/representation/status",
-  "oracle": "matrix.json row S8 (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+  "oracle": "matrix.json row S8 (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S8b-default",
@@ -424,7 +466,10 @@
    "S14"
   ],
   "title": "S8b default: volume/representation/status",
-  "oracle": "matrix.json row S8b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+  "oracle": "matrix.json row S8b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S8c-default",
@@ -450,7 +495,10 @@
    "M12"
   ],
   "title": "S8c default: volume/representation/status",
-  "oracle": "matrix.json row S8c (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+  "oracle": "matrix.json row S8c (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S9-default",
@@ -476,7 +524,10 @@
    "M21"
   ],
   "title": "S9 default: volume/representation/status",
-  "oracle": "matrix.json row S9 (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+  "oracle": "matrix.json row S9 (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S9b-default",
@@ -502,7 +553,10 @@
    "M21"
   ],
   "title": "S9b default: volume/representation/status",
-  "oracle": "matrix.json row S9b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+  "oracle": "matrix.json row S9b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S9c-default",
@@ -528,7 +582,10 @@
    "M21"
   ],
   "title": "S9c default: volume/representation/status",
-  "oracle": "matrix.json row S9c (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+  "oracle": "matrix.json row S9c (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S10-default",
@@ -554,7 +611,10 @@
    "S11"
   ],
   "title": "S10 default: volume/representation/status",
-  "oracle": "matrix.json row S10 (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+  "oracle": "matrix.json row S10 (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S10b-default",
@@ -580,7 +640,10 @@
    "S11"
   ],
   "title": "S10b default: volume/representation/status",
-  "oracle": "matrix.json row S10b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+  "oracle": "matrix.json row S10b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S10c-default",
@@ -605,7 +668,10 @@
    "S02"
   ],
   "title": "S10c default: volume/representation/status",
-  "oracle": "matrix.json row S10c (default)"
+  "oracle": "matrix.json row S10c (default)",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S10d-default",
@@ -631,7 +697,10 @@
    "A05"
   ],
   "title": "S10d default: volume/representation/status",
-  "oracle": "matrix.json row S10d (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+  "oracle": "matrix.json row S10d (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S16a-default",
@@ -657,7 +726,10 @@
    "M20"
   ],
   "title": "S16a default: volume/representation/status",
-  "oracle": "matrix.json row S16a (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+  "oracle": "matrix.json row S16a (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S16b-default",
@@ -690,7 +762,10 @@
    "A07"
   ],
   "title": "S16b default: volume/representation/status",
-  "oracle": "matrix.json row S16b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; representation honesty + AP242 per contract D17/D01"
+  "oracle": "matrix.json row S16b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; representation honesty + AP242 per contract D17/D01",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S16c-default",
@@ -724,7 +799,10 @@
    "S07"
   ],
   "title": "S16c default: volume/representation/status",
-  "oracle": "matrix.json row S16c (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; representation honesty + AP242 per contract D17/D01"
+  "oracle": "matrix.json row S16c (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; representation honesty + AP242 per contract D17/D01",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S16d-default",
@@ -756,7 +834,10 @@
    "S07"
   ],
   "title": "S16d default: volume/representation/status",
-  "oracle": "matrix.json row S16d (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; representation honesty + AP242 per contract D17/D01"
+  "oracle": "matrix.json row S16d (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; representation honesty + AP242 per contract D17/D01",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S1-occt",
@@ -1572,7 +1653,10 @@
    "A01"
   ],
   "title": "S4 default: volume/representation/status",
-  "oracle": "matrix.json row S4 (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=0.0001; [post-v3 0008] closed-form oracle 32695.0163303275 (matrix MC value was computed with the pre-WP-S5 tan(draft)/sqrt(2) convention and an older geometry version; derivation in gen_cases._s4_closed_form)"
+  "oracle": "matrix.json row S4 (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=0.0001; [post-v3 0008] closed-form oracle 32695.0163303275 (matrix MC value was computed with the pre-WP-S5 tan(draft)/sqrt(2) convention and an older geometry version; derivation in gen_cases._s4_closed_form)",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S4b-default",
@@ -1598,7 +1682,10 @@
    "A01"
   ],
   "title": "S4b default: volume/representation/status",
-  "oracle": "matrix.json row S4b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=0.0001; [post-v3 0008] closed-form oracle 33182.8312334170 (matrix MC value was computed with the pre-WP-S5 tan(draft)/sqrt(2) convention and an older geometry version; derivation in gen_cases._s4_closed_form)"
+  "oracle": "matrix.json row S4b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=0.0001; [post-v3 0008] closed-form oracle 33182.8312334170 (matrix MC value was computed with the pre-WP-S5 tan(draft)/sqrt(2) convention and an older geometry version; derivation in gen_cases._s4_closed_form)",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S16f-default",
@@ -1625,7 +1712,10 @@
    "S06"
   ],
   "title": "S16f default: volume/representation/status",
-  "oracle": "matrix.json row S16f (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+  "oracle": "matrix.json row S16f (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S16g-default",
@@ -1658,7 +1748,10 @@
    "S06"
   ],
   "title": "S16g default: volume/representation/status",
-  "oracle": "matrix.json row S16g (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; representation honesty + AP242 per contract D17/D01"
+  "oracle": "matrix.json row S16g (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; representation honesty + AP242 per contract D17/D01",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S4-occt",
@@ -1798,7 +1891,10 @@
    "M20"
   ],
   "title": "S16e default: volume/representation/status",
-  "oracle": "matrix.json row S16e (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+  "oracle": "matrix.json row S16e (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S16h-default",
@@ -1831,7 +1927,10 @@
    "S06"
   ],
   "title": "S16h default: volume/representation/status",
-  "oracle": "matrix.json row S16h (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; representation honesty + AP242 per contract D17/D01"
+  "oracle": "matrix.json row S16h (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; representation honesty + AP242 per contract D17/D01",
+  "also_builds": [
+   "default"
+  ]
  },
  {
   "id": "A-S16e-occt",
