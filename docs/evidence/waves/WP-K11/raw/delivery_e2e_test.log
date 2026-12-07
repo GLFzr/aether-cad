@@ -1,0 +1,21 @@
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built against OCCT 10.0.26100.0 SDK headers (MSVC toolset 14.44.35207)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K11\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-K11\crates\aether-lang)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-K11\crates\aether-assembly)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-K11\crates\aether-decompiler)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-K11\crates\aether-mcp)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-K11\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 44.80s
+     Running tests\wp_k11_delivery_consistency.rs (G:/newcad/target/WP-K11\debug\deps\wp_k11_delivery_consistency-fb7e4385879c91c4.exe)
+
+running 2 tests
+test open_delivery_mesh_is_disclosed_not_silent ... WP-K11 loft delivery: boundary_edges=304 is_watertight=true degraded=true reason=the exact B-Rep is closed, but the delivered tessellation is not: 304 boundary edge(s) (B-spline/loft faces sample their boundary with a grid that does not reproduce the adjacent face's loop). Snapshot mesh and STL are the same open triangles; the STEP export keeps the exact B-Rep as the authority.
+WP-K11 box delivery: boundary_edges=0 is_watertight=true degraded=false
+WP-K11 cylinder delivery: boundary_edges=0 is_watertight=true degraded=false
+WP-K11 box_with_hole delivery: boundary_edges=0 is_watertight=true degraded=false
+ok
+test snapshot_mesh_and_stl_are_the_same_geometry ... WP-K11 delivery channels: loft_s07b: snapshot=604tri/116662.426471, stl=604tri/116662.426747, rel=2.36e-9; box: snapshot=12tri/400000.000000, stl=12tri/400000.000000, rel=0.00e0; cylinder: snapshot=216tri/169277.246127, stl=216tri/169277.246513, rel=2.28e-9; box_with_hole: snapshot=176tri/384356.551099, stl=176tri/384356.550761, rel=8.79e-10;
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+

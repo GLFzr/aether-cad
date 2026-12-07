@@ -109,5 +109,13 @@
  "notes": [
   "the sphere case uses rel 1e-6 (not the witness test's 1e-9) so the product-level gate does not depend on machine-level BRepGProp quadrature noise; the witness test asserts the same closed form at 1e-9 and passed at 0.0 relative error.",
   "the draft model `nurbs_boolean_lens.aether` exercises the DSL transform + boolean composition (`translate(base=..., dx=...)` then `boolean_intersect(base=..., tool=...)`)."
- ]
+ ],
+ "review_fix": {
+  "reviewed_by": "docs/evidence/waves/WP-K8/REVIEW.md",
+  "b_1": "raw evidence force-added to git (git add -f) because .gitignore *.log only has the one-level negation; verify with git ls-tree -r HEAD --name-only | grep WP-K8/raw/",
+  "b_2": "reports corrected against raw logs (analytic fail-fast truncation described, 386 passed on merged master, two diff scopes)",
+  "b_3": "draft case proven_red anchors corrected 5841352 -> 3f463bf; anti-cheat wording changed to the volume+representation+STEP triple condition; not_installed_note added",
+  "draft_v2": true,
+  "installed": false
+ }
 }

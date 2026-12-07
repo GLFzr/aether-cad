@@ -1,0 +1,27 @@
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-K8-red\crates\aether-lang)
+error[E0599]: no variant, associated function, or constant named `NurbsPatch` found for enum `ConstructiveOpKind` in the current scope
+   --> crates\aether-lang\tests\wp_k8_nurbs_dsl.rs:107:33
+    |
+107 |             ConstructiveOpKind::NurbsPatch,
+    |                                 ^^^^^^^^^^ variant, associated function, or constant not found in `ConstructiveOpKind`
+
+error[E0599]: no variant, associated function, or constant named `NurbsPatch` found for enum `ConstructiveOpKind` in the current scope
+   --> crates\aether-lang\tests\wp_k8_nurbs_dsl.rs:111:54
+    |
+111 |     assert_eq!(snapshot.op_kind, ConstructiveOpKind::NurbsPatch);
+    |                                                      ^^^^^^^^^^ variant, associated function, or constant not found in `ConstructiveOpKind`
+
+error[E0599]: no variant, associated function, or constant named `NurbsSurface` found for enum `ConstructiveOpKind` in the current scope
+   --> crates\aether-lang\tests\wp_k8_nurbs_dsl.rs:132:33
+    |
+132 |             ConstructiveOpKind::NurbsSurface,
+    |                                 ^^^^^^^^^^^^ variant, associated function, or constant not found in `ConstructiveOpKind`
+
+error[E0599]: no variant, associated function, or constant named `NurbsSurface` found for enum `ConstructiveOpKind` in the current scope
+   --> crates\aether-lang\tests\wp_k8_nurbs_dsl.rs:136:54
+    |
+136 |     assert_eq!(snapshot.op_kind, ConstructiveOpKind::NurbsSurface);
+    |                                                      ^^^^^^^^^^^^ variant, associated function, or constant not found in `ConstructiveOpKind`
+
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `aether-lang` (test "wp_k8_nurbs_dsl") due to 4 previous errors

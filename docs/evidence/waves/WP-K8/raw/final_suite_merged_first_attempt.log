@@ -1,0 +1,211 @@
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built against OCCT 10.0.26100.0 SDK headers (MSVC toolset 14.44.35207)
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-K8\crates\aether-kernel-occt)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K8\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-K8\crates\aether-lang)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5m 39s
+     Running unittests src\lib.rs (G:/newcad/target/wt/WP-K8\debug\deps\aether_kernel-f480f5fb59eaa1c4.exe)
+
+running 50 tests
+test brep::tests::test_diagnose_open_edges_matches_manifold_counters ... ok
+test brep::tests::test_exact_kernel_and_step_volume_consistency ... ok
+test brep::tests::test_knuckle_carrier_union_and_shutline_split_are_watertight ... ok
+test dxf_import::tests::annotations_are_counted_but_not_converted ... ok
+test dxf_import::tests::binary_dxf_is_refused_explicitly ... ok
+test dxf_import::tests::bow_tie_is_refused_as_self_intersecting ... ok
+test dxf_import::tests::circle_inside_a_rectangle_becomes_a_hole ... ok
+test dxf_import::tests::empty_and_malformed_payloads_are_refused ... ok
+test dxf_import::tests::inches_are_converted_to_millimetres ... ok
+test dxf_import::tests::layer_filter_selects_the_visible_outline ... ok
+test dxf_import::tests::lwpolyline_bulges_reproduce_a_circle ... ok
+test dxf_import::tests::no_entities_section_is_refused ... ok
+test dxf_import::tests::open_chain_is_refused_with_its_gap ... ok
+test dxf_import::tests::rectangle_of_four_lines_is_one_profile ... ok
+test dxf_import::tests::unsupported_geometric_entity_is_refused_instead_of_skipped ... ok
+test hlr_drafting::tests::test_export_section_cut_svg_slices_actual_non_rect_mesh_loops ... ok
+test hlr_drafting::tests::test_view_basis_is_orthonormal_right_handed ... ok
+test iges_import::tests::arc_endpoint_off_the_circle_is_refused ... ok
+test iges_import::tests::composite_curve_membership_is_validated ... ok
+test iges_import::tests::empty_file_is_refused ... ok
+test iges_import::tests::generated_rectangle_imports_with_exact_area ... ok
+test iges_import::tests::hollerith_strings_do_not_split_on_their_own_delimiters ... ok
+test iges_import::tests::non_similarity_transform_on_an_arc_is_refused ... ok
+test iges_import::tests::rational_bspline_curve_is_counted_but_not_converted ... ok
+test iges_import::tests::short_record_is_refused_as_not_fixed_column ... ok
+test iges_import::tests::similarity_scale_rejects_a_shear ... ok
+test iges_import::tests::surface_only_file_is_refused ... ok
+test iges_import::tests::transform_matrix_is_row_major_with_translation_in_the_fourth_column ... ok
+test iges_import::tests::transformation_matrix_moves_the_curves ... ok
+test persistent_id::tests::binding_vertices_is_an_explicit_error ... ok
+test persistent_id::tests::box_persistent_ids_survive_a_dimension_change ... ok
+test persistent_id::tests::full_circle_edge_is_classified_as_closed_circle ... ok
+test persistent_id::tests::persistent_ids_are_unique_within_one_solid ... ok
+test persistent_id::tests::polygonal_cylinder_edges_are_classified_as_lines ... ok
+test profile2d::tests::a_reversed_duplicate_is_still_a_duplicate ... ok
+test profile2d::tests::arc_area_uses_the_exact_circular_segment_not_the_chords ... ok
+test profile2d::tests::arc_bbox_includes_quadrant_extremes ... ok
+test profile2d::tests::bow_tie_is_reported_as_self_intersecting ... ok
+test profile2d::tests::chord_count_under_estimates_a_circle_but_tracks_the_tolerance ... ok
+test profile2d::tests::duplicated_edges_are_counted_once_and_still_form_the_rectangle ... ok
+test profile2d::tests::full_circle_area_is_pi_r_squared_to_the_last_bit ... ok
+test profile2d::tests::hole_nesting_subtracts_from_the_region_area ... ok
+test profile2d::tests::l_junction_is_counted_as_ambiguous ... ok
+test profile2d::tests::open_chain_reports_its_gap_instead_of_closing_it ... ok
+test profile2d::tests::rectangle_area_and_perimeter_are_exact ... ok
+test profile2d::tests::reversed_arc_has_the_same_area_and_the_opposite_sign ... ok
+test sheetmetal::tests::bend_allowance_is_the_closed_form ... ok
+test sheetmetal::tests::exact_brep_volume_and_area_match_the_closed_form ... ok
+test sheetmetal::tests::invalid_parameters_are_refused ... ok
+test step_io::wp03_ap242_schema::analytic_export_is_ap242_and_roundtrips_through_the_kernel ... ok
+
+test result: ok. 50 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.56s
+
+     Running tests\analytic_shell.rs (G:/newcad/target/wt/WP-K8\debug\deps\analytic_shell-790599027cbd747b.exe)
+
+running 3 tests
+test analytic_shell_of_conical_frustum_has_constant_wall ... ok
+test analytic_shell_of_hollow_tube_has_constant_wall ... ok
+test analytic_shell_of_sphere_is_exactly_offset ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests\auto_kernel.rs (G:/newcad/target/wt/WP-K8\debug\deps\auto_kernel-52f7259e64f7a0be.exe)
+
+running 15 tests
+test analytic_only_methods_fail_honestly_and_never_reach_occt ... ok
+test auto_kernel_is_send_and_sync ... ok
+test chamfer_does_not_fall_back_to_silent_clamping ... ok
+test clean_box_goes_through_the_analytic_path_without_fallback ... ok
+test draft_extrude_never_silently_loses_draft ... ok
+test duplicate_union_returns_the_base_and_records_nothing ... ok
+test export_snapshot_reports_the_real_volume_before_for_occt_handles ... ok
+test fillet_falls_back_to_analytic_self_healing_when_occt_errors ... ok
+test fillet_goes_to_occt_first ... ok
+test handles_never_collide_across_backends ... ok
+test mixed_handles_route_by_ownership ... ok
+test read_step_returns_the_backend_that_actually_parsed_it ... ok
+test shell_goes_to_occt_first_on_an_analytic_base ... ok
+test the_bridge_preserves_volume_within_1e_9 ... ok
+test transforms_follow_the_occt_handle ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests\boolean_determinism.rs (G:/newcad/target/wt/WP-K8\debug\deps\boolean_determinism-ef7bcfd44ec5b0cb.exe)
+
+running 2 tests
+test builds_in_fresh_processes_are_identical ... ok
+test repeated_builds_in_one_process_are_identical ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests\brep_ssi_suite.rs (G:/newcad/target/wt/WP-K8\debug\deps\brep_ssi_suite-1819008bbe274bd5.exe)
+
+running 13 tests
+test test_analytical_hlr_projection ... ok
+test test_boolean_subtract_and_ghost_volume ... ok
+test test_class_a_rolling_ball_fillet_and_zebra_continuity ... ok
+test test_class_a_surfacing_and_exact_nurbs_step_assembly ... ok
+test test_exact_boolean_step_ap242_cylinder_preservation_and_features ... ok
+test test_exact_brep_euler_poincare_and_three_curve_consistency ... ok
+test test_fillet_binary_search_self_healing ... ok
+test test_gsd_sheet_wheel_arch_trim_hole_and_exact_thicken_step ... ok
+test test_mechanical_involute_gear_helix_bolt_airfoil_tube_and_sector_revolve ... ok
+test test_orthogonal_and_oblique_cylinder_ssi_4d_saddle_curve ... ok
+test test_rigid_transform_planar_annular_exact_boolean_and_ybc_spring_upgrades ... ok
+test test_thickened_sheet_ruled_side_wall_pcurves_are_parameter_consistent ... ok
+test test_zero_tnp_under_topology_mutation ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.18s
+
+     Running tests\exact_boolean_multiaxis.rs (G:/newcad/target/wt/WP-K8\debug\deps\exact_boolean_multiaxis-d9175026c2ddd895.exe)
+
+running 12 tests
+test boolean_disjoint_shells_split_passes_euler_gate ... ok
+test boolean_forged_link_all_steps_exact_and_manifold ... ok
+test boolean_knuckle_union_and_tilted_boss_watertight_exact ... ok
+test boolean_multi_band_rim_with_spoke_window_exact ... ok
+test boolean_rack_clamp_and_reservoir_canister_coaxial_conical_exact ... ok
+test boolean_t13b_fallback_gate_clears_exact_brep_with_reason ... ok
+test plane_cone_section_is_exact_ellipse_with_zero_residual ... ok
+test plane_cone_symmetry_both_argument_orders_agree ... ok
+test plane_sphere_section_is_exact_circle ... ok
+test plane_torus_section_is_bspline_with_stated_residual ... ok
+test seed_discovery_finds_cross_bore_the_hardcoded_grid_misses ... ok
+test seed_discovery_is_domain_aware_for_oblique_cylinders ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.83s
+
+     Running tests\sdf_surface_nets.rs (G:/newcad/target/wt/WP-K8\debug\deps\sdf_surface_nets-348970a20e4d7469.exe)
+
+running 9 tests
+test analytic_sdf_matches_mesh_sdf ... ok
+test bvh_matches_brute_force ... ok
+test surface_nets_beats_voxel_legacy ... ok
+test surface_nets_enclosed_volume_is_positive_and_accurate ... ok
+test surface_nets_mesh_is_closed_two_manifold ... ok
+test surface_nets_normals_are_not_axis_aligned ... ok
+test surface_nets_resolution_24_builds_in_reasonable_time ... ok
+test surface_nets_sphere_envelope_fit ... ok
+test surface_nets_vertex_attributes_are_geometric ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.66s
+
+     Running tests\shell_export_honesty.rs (G:/newcad/target/wt/WP-K8\debug\deps\shell_export_honesty-6a0ff40393075e7e.exe)
+
+running 3 tests
+test shelled_solid_declares_no_parent_analytic_brep ... ok
+test shelled_solid_exports_its_own_geometry_not_the_parent_block ... ok
+test un_shelled_analytic_parts_still_export_real_analytic_brep ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\step_ap242_roundtrip.rs (G:/newcad/target/wt/WP-K8\debug\deps\step_ap242_roundtrip-69b3222aeb823d59.exe)
+
+running 5 tests
+test test_ap242_seam_curve_pcurve_roundtrip_strict_three_curve ... ok
+test test_external_ap214_dollar_default_placement_and_comments_parsing ... ok
+test test_faceted_brep_honest_export_and_roundtrip_on_fallback_solid ... ok
+test test_iges_80_columns_and_3mf_stl_export ... ok
+test test_step_ap242_export_and_lossless_parser_roundtrip ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests\wp_d4_drawing.rs (G:/newcad/target/wt/WP-K8\debug\deps\wp_d4_drawing-f18ef9716598cec4.exe)
+
+running 6 tests
+test drawing_dims_match_3d_1e6 ... ok
+test dxf_has_dimension_and_text ... ok
+test hlr_curved_edge_correct ... ok
+test iso_view_basis_is_a_valid_camera ... ok
+test section_view_exists ... ok
+test view_layout_is_projection_aligned ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+     Running tests\wp_d6_dxf_iges_import.rs (G:/newcad/target/wt/WP-K8\debug\deps\wp_d6_dxf_iges_import-72d4900a814d9676.exe)
+
+running 9 tests
+test dxf_half_disc_arc_area_is_exact ... ok
+test dxf_l_shape_lwpolyline_area_is_exact ... ok
+test dxf_layer_filter_lets_a_two_layer_drawing_import_its_outline ... FAILED
+test dxf_open_chain_and_bowtie_are_refused ... ok
+test dxf_plate_with_hole_fixture_has_two_loops_and_exact_area ... ok
+test iges_fixture_curve_counts_and_transform ... ok
+test iges_surfaces_only_and_garbage_are_refused ... ok
+test imported_plate_profile_carries_its_hole_into_the_extrusion_form ... ok
+test imported_profile_extrudes_to_area_times_height ... ok
+
+failures:
+
+---- dxf_layer_filter_lets_a_two_layer_drawing_import_its_outline stdout ----
+
+thread 'dxf_layer_filter_lets_a_two_layer_drawing_import_its_outline' (131020) panicked at crates\aether-kernel\tests\wp_d6_dxf_iges_import.rs:108:43:
+the unfiltered drawing must be refused: DxfImportReport { entity_counts: {"CIRCLE": 1, "LINE": 4}, layer_counts: {"OUTLINE": 5}, skipped_layer_entity_count: 0, skipped_non_geometric_count: 0, acad_version: Some("AC1027"), insunits_code: Some(4), source_units: "millimeters", units_source: "declared", length_scale_to_mm: 1.0, entities: [DxfEntitySummary { kind: "LINE", layer: "OUTLINE", segment_count: 1 }, DxfEntitySummary { kind: "LINE", layer: "OUTLINE", segment_count: 1 }, DxfEntitySummary { kind: "LINE", layer: "OUTLINE", segment_count: 1 }, DxfEntitySummary { kind: "LINE", layer: "OUTLINE", segment_count: 1 }, DxfEntitySummary { kind: "CIRCLE", layer: "OUTLINE", segment_count: 1 }], profile: CompositeProfile { loops: [LoopGeometry { index: 0, segment_count: 4, vertex_count: 4, signed_area_mm2: 8000.0, area_mm2: 8000.0, depth: 0, perimeter_mm: 360.0, bbox_min: [0.0, 0.0], bbox_max: [100.0, 80.0], chord_count: 0, is_hole: false }, LoopGeometry { index: 1, segment_count: 1, vertex_count: 223, signed_area_mm2: 314.15926535897927, area_mm2: 314.15926535897927, depth: 1, perimeter_mm: 62.83185307179586, bbox_min: [60.0, 40.0], bbox_max: [60.0, 40.0], chord_count: 223, is_hole: true }], region_count: 1, hole_count: 1, net_area_mm2: 7685.84073464102, bbox_min: [0.0, 0.0], bbox_max: [100.0, 80.0], closure_gap_max_mm: 0.0, perimeter_mm: 422.8318530717959, chord_tolerance_mm: 0.001, extrusion_profiles: [ExtrusionProfile { outer: [[0.0, 0.0], [100.0, 0.0], [100.0, 80.0], [0.0, 80.0], [0.0, 0.0]], holes: [[[60.0, 40.0], [59.996030906921305, 39.71828008967396], [59.98412677842518, 39.436783813857154], [59.964297064230436, 39.155734629533605], [59.936557505533344, 38.87535563877775], [59.900930122511994, 38.59586941165193], [59.85744319684625, 38.31749780952606], [59.80613124926725, 38.04046180896002], [59.7470350121542, 37.76498132628827], [59.680201397200236, 37.491275043046244], [59.60568345817306, 37.21956023237682], [59.523540348799884, 36.95005258655487], [59.43383727581008, 36.68296604576675], [59.33664544717288, 36.41851262828054], [59.23204201557115, 36.15690226214204], [59.12011001715617, 35.89834261852996], [59.000938305631976, 35.643038946902664], [58.87462148172165, 35.39119391206738], [58.74125981807147, 35.14300743330103], [58.600959179652705, 34.898676525650636], [58.453830939723915, 34.658395143539096], [58.299991891420845, 34.422354026800534], [58.139564155043885, 34.19074054926751], [57.972675081116634, 33.96373857003013], [57.799457149292756, 33.741528287485345], [57.62004786319109, 33.524286096292016], [57.43458964124281, 33.31218444734567], [57.24322970363692, 33.10539171088366], [57.0461199554542, 32.90407204282977], [56.84341686608211, 32.70838525448424], [56.635281345006455, 32.518486685662495], [56.421878614078466, 32.33452708138359], [56.2033780763586, 32.15665247220592], [55.97995318164124, 31.985004058305535], [55.75178128876705, 31.819718097388744], [55.51904352483216, 31.66092579652824], [55.2819246414062, 31.508753208008496], [55.04061286787294, 31.36332112926307], [54.79529976201043, 31.224745006983404], [54.54618005792879, 31.09313484547506], [54.29345151148666, 30.96859511933426], [54.03731474330893, 30.851224690514016], [53.777973079530355, 30.74111672984566], [53.515632390391495, 30.63835864307812], [53.250500926815036, 30.54303200149358], [52.982789155092405, 30.45521247715471], [52.712709589811624, 30.374969782834754], [52.440476625159356, 30.302367616678243], [52.16630636473077, 30.23746361163622], [51.890416449982446, 30.180309289716106], [51.613025887464644, 30.130950021082633], [51.334354874969684, 30.089424988042083], [51.054624626734984, 30.055767153938717], [50.77405719783896, 30.030003236987802], [50.49287530792964, 30.01215368906623], [50.211302164425646, 30.00223267947743], [49.929561285329996, 30.000248083703497], [49.64787632179731, 30.006201477153493], [49.366470880595436, 30.020088133912882], [49.085568346602145, 30.04189703049501], [48.80539170547815, 30.07161085459179], [48.52616336665685, 30.1092060188165], [48.248104986791674, 30.154652679427922], [47.971437293800804, 30.207914760020838], [47.696379911649295, 30.26894998016416], [47.42315118600753, 30.33770988896392], [47.15196801092425, 30.414139903524504], [46.88304565665212, 30.498179352277543], [46.61659759876215, 30.58976152314417], [46.352835348682824, 30.688813716492273], [46.09196828579838, 30.795257302846842], [45.83420349123956, 30.909007785307516], [45.5797455834988, 31.02997486662375], [45.32879655600016, 31.158062520874513], [45.08155561675326, 31.293169069695413], [44.83821903021827, 31.43518726299289], [44.59897996150747, 31.584004364081327], [44.36402832304721, 31.739502239175543], [44.13355062382188, 31.901557451167577], [43.90772982131967, 32.07004135761338], [43.68674517629741, 32.24482021285155], [43.47077211048011, 32.42575527417316], [43.25998206730793, 32.61270291195831], [43.05454237584113, 32.80551472369194], [42.85461611793122, 33.00403765176858], [42.660361998763506, 33.208114104992255], [42.47193422087397, 33.41758208367536], [42.28948236174041, 33.632275308237034], [42.11315125504509, 33.85202335119894], [41.94308087570304, 34.07665177247379], [41.77940622874737, 34.30598225783916], [41.622257242159755, 34.539832760486604], [41.471758663731194, 34.77801764553383], [41.32802996203488, 35.020347837385096], [41.19118523158984, 35.266630969822955], [41.061333102290575, 35.51667153871214], [40.93857665317461, 35.77027105719437], [40.82301333059644, 36.02722821325093], [40.714734870872846, 36.2873390295079], [40.61382722746084, 36.55039702515717], [40.52037050272622, 36.81619337986478], [40.43443888435685, 37.08451709953638], [40.35610058647107, 37.355155183808236], [40.28541779546808, 37.627892795130926], [40.22244662066318, 37.90251342931137], [40.167237049747186, 38.17879908737789], [40.119832909105256, 38.45653044863186], [40.08027182902671, 38.735487044748524], [40.04858521383335, 39.01544743478891], [40.0247982169502, 39.29618938098374], [40.00892972093819, 39.577490025149906], [40.00099232250487, 39.85912606559944], [40.00099232250487, 40.14087393440057], [40.00892972093819, 40.4225099748501], [40.0247982169502, 40.70381061901626], [40.04858521383335, 40.98455256521109], [40.08027182902671, 41.264512955251476], [40.11983290910526, 41.54346955136815], [40.167237049747186, 41.82120091262211], [40.22244662066318, 42.09748657068863], [40.285417795468085, 42.372107204869074], [40.35610058647107, 42.64484481619177], [40.43443888435685, 42.91548290046362], [40.520370502726216, 43.183806620135215], [40.61382722746084, 43.44960297484283], [40.71473487087285, 43.71266097049211], [40.823013330596446, 43.97277178674908], [40.93857665317461, 44.229728942805636], [41.061333102290575, 44.48332846128786], [41.19118523158985, 44.733369030177045], [41.32802996203488, 44.979652162614904], [41.471758663731194, 45.22198235446617], [41.622257242159755, 45.460167239513396], [41.779406228747376, 45.694017742160845], [41.943080875703046, 45.92334822752622], [42.113151255045096, 46.14797664880107], [42.28948236174041, 46.367724691762966], [42.47193422087397, 46.58241791632464], [42.660361998763506, 46.791885895007745], [42.85461611793122, 46.99596234823142], [43.05454237584113, 47.19448527630806], [43.25998206730793, 47.38729708804169], [43.47077211048012, 47.574244725826844], [43.686745176297414, 47.75517978714846], [43.90772982131967, 47.92995864238662], [44.13355062382188, 48.09844254883242], [44.36402832304721, 48.26049776082446], [44.59897996150747, 48.41599563591868], [44.838219030218276, 48.56481273700711], [45.08155561675326, 48.70683093030459], [45.32879655600016, 48.84193747912549], [45.5797455834988, 48.970025133376254], [45.83420349123958, 49.09099221469249], [46.09196828579838, 49.20474269715316], [46.352835348682824, 49.31118628350773], [46.61659759876215, 49.41023847685583], [46.88304565665212, 49.501820647722454], [47.15196801092425, 49.5858600964755], [47.42315118600753, 49.66229011103608], [47.6963799116493, 49.73105001983584], [47.971437293800804, 49.792085239979166], [48.248104986791674, 49.84534732057208], [48.52616336665686, 49.8907939811835], [48.80539170547815, 49.92838914540821], [49.085568346602145, 49.95810296950499], [49.366470880595436, 49.97991186608712], [49.64787632179731, 49.993798522846504], [49.929561285329996, 49.9997519162965], [50.21130216442565, 49.99776732052257], [50.492875307929644, 49.98784631093377], [50.774057197838964, 49.9699967630122], [51.054624626734984, 49.94423284606128], [51.33435487496969, 49.91057501195792], [51.613025887464644, 49.86904997891737], [51.89041644998245, 49.81969071028389], [52.166306364730765, 49.762536388363785], [52.44047662515936, 49.69763238332175], [52.71270958981163, 49.625030217165246], [52.982789155092405, 49.54478752284529], [53.25050092681504, 49.45696799850642], [53.5156323903915, 49.36164135692188], [53.77797307953036, 49.258883270154335], [54.037314743308926, 49.148775309485984], [54.29345151148666, 49.03140488066574], [54.546180057928794, 48.90686515452494], [54.79529976201044, 48.775254993016596], [55.040612867872944, 48.63667887073693], [55.2819246414062, 48.4912467919915], [55.51904352483217, 48.33907420347175], [55.75178128876705, 48.180281902611256], [55.97995318164124, 48.014995941694465], [56.2033780763586, 47.84334752779408], [56.421878614078466, 47.665472918616416], [56.63528134500646, 47.4815133143375], [56.843416866082116, 47.29161474551576], [57.04611995545421, 47.095927957170225], [57.24322970363692, 46.89460828911634], [57.43458964124281, 46.68781555265433], [57.6200478631911, 46.47571390370798], [57.79945714929275, 46.25847171251466], [57.972675081116634, 46.03626142996987], [58.139564155043885, 45.80925945073249], [58.299991891420845, 45.577645973199466], [58.453830939723915, 45.341604856460904], [58.600959179652705, 45.10132347434936], [58.74125981807148, 44.85699256669896], [58.87462148172165, 44.608806087932614], [59.000938305631976, 44.35696105309733], [59.120110017156165, 44.10165738147005], [59.23204201557115, 43.84309773785796], [59.336645447172884, 43.581487371719454], [59.43383727581008, 43.317033954233246], [59.523540348799884, 43.049947413445125], [59.60568345817306, 42.78043976762318], [59.680201397200236, 42.508724956953756], [59.7470350121542, 42.23501867371173], [59.80613124926725, 41.95953819103998], [59.85744319684625, 41.68250219047394], [59.900930122511994, 41.40413058834807], [59.936557505533344, 41.124644361222245], [59.964297064230436, 40.84426537046639], [59.98412677842518, 40.56321618614284], [59.9960309069213, 40.28171991032604], [60.0, 40.0]]] }], chord_limit_reason: None }, out_of_plane_entity_count: 0, duplicate_segment_count: 0 }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    dxf_layer_filter_lets_a_two_layer_drawing_import_its_outline
+
+test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+error: test failed, to rerun pass `-p aether-kernel --test wp_d6_dxf_iges_import`
