@@ -9,6 +9,7 @@
 //!
 //! Bounding boxes on this backend are the tolerance-inflated loose box (contract D12), so bbox
 //! assertions use an absolute mm tolerance instead of a relative one.
+#![cfg(feature = "occt")]
 
 use aether_contracts::GeometryKernelTrait;
 use aether_kernel_occt::OcctKernel;
