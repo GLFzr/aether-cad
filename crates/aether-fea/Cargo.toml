@@ -1,0 +1,16 @@
+[package]
+name = "aether-fea"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Tetrahedral mesh generation and linear-elastic finite element analysis over AETHER-CAD B-Rep tessellations (WP-I9)"
+
+[dependencies]
+aether-contracts = { path = "../aether-contracts" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+aether-kernel = { path = "../aether-kernel" }
