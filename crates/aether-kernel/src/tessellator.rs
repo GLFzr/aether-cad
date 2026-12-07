@@ -362,6 +362,75 @@ impl HybridGeometryKernel {
         ))
     }
 
+    /// WP-S8 review B2: number of boundary (one-owner) edges of a **delivered** triangle mesh.
+    ///
+    /// Vertices are welded on a 1e-6 mm grid first: the tessellator emits one vertex per face
+    /// boundary (shared positions are welded when the faces agree), so an index-level count would
+    /// report every face seam as "boundary". A positive result means the delivered triangles do
+    /// not close, i.e. the mesh the product ships (snapshot/STL) is open even when the solid's
+    /// B-Rep claims a closed body — the honesty channel must say so instead of shipping a silent
+    /// crack (B-spline/loft faces currently tessellate their boundary with a bbox grid that does
+    /// not reproduce the adjacent face's sampled loop).
+    fn delivered_mesh_boundary_edge_count(mesh: &TessellatedSolidContract) -> usize {
+        use std::collections::HashMap;
+        let key = |i: usize| -> (i64, i64, i64) {
+            let x = mesh.positions.get(3 * i).copied().unwrap_or(f32::NAN);
+            let y = mesh.positions.get(3 * i + 1).copied().unwrap_or(f32::NAN);
+            let z = mesh.positions.get(3 * i + 2).copied().unwrap_or(f32::NAN);
+            (
+                (x * 1e6).round() as i64,
+                (y * 1e6).round() as i64,
+                (z * 1e6).round() as i64,
+            )
+        };
+        let mut edges: HashMap<((i64, i64, i64), (i64, i64, i64)), usize> = HashMap::new();
+        for tri in mesh.indices.as_chunks::<3>().0 {
+            let k = [key(tri[0] as usize), key(tri[1] as usize), key(tri[2] as usize)];
+            for j in 0..3 {
+                let (u, v) = (k[j], k[(j + 1) % 3]);
+                if u == v {
+                    continue;
+                }
+                let edge = if u < v { (u, v) } else { (v, u) };
+                *edges.entry(edge).or_insert(0) += 1;
+            }
+        }
+        edges.values().filter(|&&count| count == 1).count()
+    }
+
+    /// WP-K11 follow-up (WP-S8 review B1): true when `solid`'s **stored** triangles are the very
+    /// mesh the report describes.
+    ///
+    /// `facet_tolerance_reports` is written by two different producers:
+    /// * [`Self::tessellate_exact_result_with_report`] (boolean results) — there the stored
+    ///   `BRepSolid` **is** the chord-refined delivery mesh, so reusing it is a pure win;
+    /// * `export_snapshot` / `solid_mesh` — these only *measure* a delivery pass; the stored
+    ///   `BRepSolid` may still be the historical internal mesh. A loft is the canonical example:
+    ///   its feature attaches an exact B-Rep but keeps a 20-triangle skin as the stored mesh while
+    ///   the delivery tessellation has 604 triangles. Reusing the stored mesh there is what made
+    ///   `/api/export/stl` ship 20 triangles (128,640 mm³) next to a 604-triangle snapshot
+    ///   (116,662 mm³) — a +10.38 % mismatch between two channels of the same product.
+    ///
+    /// The check is independent of *who* wrote the report: it requires the stored triangle count
+    /// to equal the report's, and the stored mesh's divergence-integral volume to equal the
+    /// report's measured `tessellated_volume_mm3`. Both are properties of the mesh the report was
+    /// computed from, so a stale/other mesh can never pass. Cost is O(triangles) — far below the
+    /// tessellation it guards.
+    fn stored_mesh_matches_delivery_report(solid: &BRepSolid, report: &FacetToleranceReport) -> bool {
+        let mut triangle_count = 0usize;
+        let mut flat_tris: Vec<[usize; 3]> = Vec::new();
+        for face in &solid.faces {
+            triangle_count += face.triangles.len();
+            flat_tris.extend(face.triangles.iter().copied());
+        }
+        if triangle_count != report.triangle_count || flat_tris.is_empty() {
+            return false;
+        }
+        let mesh_volume = crate::exact_tessellator::mesh_divergence_volume(&solid.vertices, &flat_tris);
+        let scale = report.tessellated_volume_mm3.abs().max(1.0);
+        (mesh_volume - report.tessellated_volume_mm3).abs() <= 1e-9 * scale
+    }
+
     /// A07: the chord-tolerance report of the last mesh delivered for `handle`, when its solid
     /// carries an exact B-Rep (a mesh-only solid cannot state a chord bound).
     pub fn facet_tolerance_report(&self, handle: u64) -> Option<FacetToleranceReport> {
@@ -611,7 +680,9 @@ impl HybridGeometryKernel {
         let requested = self.facet_tolerance();
         if solid.exact_brep.is_some() {
             if let Some(report) = self.facet_tolerance_report(handle) {
-                if (report.requested_chord_tol_mm - requested.chord_tol_mm).abs() <= 1e-15 {
+                if (report.requested_chord_tol_mm - requested.chord_tol_mm).abs() <= 1e-15
+                    && Self::stored_mesh_matches_delivery_report(solid, &report)
+                {
                     return (crate::brep::tessellate_brep_solid(solid), Some(report));
                 }
             }
@@ -1332,13 +1403,21 @@ impl GeometryKernelTrait for HybridGeometryKernel {
         let ghost_mesh = st.ghost.as_ref().map(tessellate_brep_solid);
         let faces = to_face_metadata(&st.solid.faces);
         let edges = to_edge_metadata(&st.solid.edges);
+        // WP-S8 review B2: audit the delivered triangles themselves. A solid whose B-Rep claims a
+        // closed body but whose delivered mesh is open must not be reported as watertight; the
+        // gap is disclosed in `representation_honesty` as well (see below).
+        let delivered_open_edges = if st.solid.is_watertight {
+            Self::delivered_mesh_boundary_edge_count(&main_mesh)
+        } else {
+            0
+        };
 
         // D-023 / contract D17: the snapshot must carry the representation honesty of its result.
         // A feature that degraded the geometry (the analytic fillet's faceted blend, a reduced
         // radius) stored the record on the handle; otherwise a body with an `exact_brep` is the
         // closed-form analytic representation, and a body without one is a faceted approximation
         // that must say so instead of claiming an exact B-Rep.
-        let honesty = self.representation_honesty(handle).unwrap_or_else(|| {
+        let mut honesty = self.representation_honesty(handle).unwrap_or_else(|| {
             if st.solid.exact_brep.is_some() {
                 RepresentationHonesty::exact(RepresentationKind::AnalyticExact, AccuracyContract::exact())
             } else {
@@ -1361,6 +1440,20 @@ impl GeometryKernelTrait for HybridGeometryKernel {
                 })
             }
         });
+        if delivered_open_edges > 0 && !honesty.degraded {
+            honesty = RepresentationHonesty::degraded(
+                RepresentationKind::AnalyticExact,
+                AccuracyContract::exact(),
+                format!(
+                    "the exact B-Rep is closed, but the delivered tessellation is not: {} boundary \
+                     edge(s) (B-spline/loft faces sample their boundary with a grid that does not \
+                     reproduce the adjacent face's loop). Snapshot mesh and STL are the same open \
+                     triangles; the STEP export keeps the exact B-Rep as the authority.",
+                    delivered_open_edges
+                ),
+            )
+            .unwrap_or(honesty);
+        }
 
         let mut snapshot = ConstructiveStepSnapshot {
             step_index,
