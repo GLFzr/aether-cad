@@ -206,6 +206,11 @@ error[E0599]: no method named `tolerance_model` found for struct `HybridGeometry
 注：`wp_k9_tolerance_auto.rs` 是 `#![cfg(feature = "occt")]`，在工作区默认构建里编译为空二进制（`aether-kernel` 库 crate 的 `occt` 是 opt-in），
 所以它只在 `-p aether-kernel --features occt` 下运行；`aether-kernel-occt` 的 `default = ["occt"]`，其 4 条在默认套件里。
 
+> **post-merge 复核**：审查第一轮修复后 master 又前进（含 WP-S8/K11 对 `crates/aether-kernel/src/tessellator.rs` 的 +97/−3 改动，
+> 而容差状态正是接在该文件里），因此合并后（tip `d11b527`）在合并树上**重跑本包全部判据**：fmt 与 7 条内核判据（默认+解析）、
+> 6 条契约、6+4 条产品面、4 条 OCCT 运行时、2 条 AutoKernel 路由**全绿**（`raw/post_merge_k9_targets.log`）。
+> 上表的全量套件日志仍对应 `286fcfa`（合并前树），因为合并只带来其它 WP 的改动；K9 专属判据已在合并树上复证。
+
 > **合并说明**：分支在 `ac54ed3` 开工；期间 master 前进（WP-K8 NURBS 合并，D-042）并修了 fixture 的 CRLF 门禁（D-041）。
 > 本包最后 `git merge master`（提交 `4df6b71`），契约附录按时间顺序保留 v3.6（K8）→ v3.7（本包），trait 两组新增方法并存。
 > 第 W6 轮首次跑全套件时**唯一**一条红是 `unreadable_dxf_iges_is_explicit`（WP-D6 的测试，因新 worktree 把 LF fixture 检出成 CRLF 而失败），
