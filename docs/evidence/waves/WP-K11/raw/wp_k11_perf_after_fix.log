@@ -1,0 +1,19 @@
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built against OCCT 10.0.26100.0 SDK headers (MSVC toolset 14.44.35207)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-K11\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.20s
+     Running tests\wp_k11_nary_boolean.rs (G:/newcad/target/WP-K11\debug\deps\wp_k11_nary_boolean-f506b4ef43cba44b.exe)
+
+running 4 tests
+test evaluate_response_under_5mb ... WP-K11 evaluate_response: default body = 495221 bytes (1.394 s), mesh_included=false, 29 snapshots
+ok
+test forty_eight_holes_under_2s ... WP-K11 forty_eight_holes: runs=[0.5099505] best=0.510s snapshots=2 volume=813150.444078 mm^3
+ok
+test nary_boolean_volume_matches_sequential_subtract ... WP-K11 nary_vs_sequential: batched volume=813150.444078 mm^3 (54 faces), sequential volume=813150.444078 mm^3 (54 faces)
+WP-K11 ghost parity: batched=Some(1404) sequential=Some(1404)
+ok
+test twenty_nine_step_chain_under_2s ... WP-K11 twenty_nine_step_chain: runs=[1.3540648] best=1.354s snapshots=29 volume=1460415.932565 mm^3
+ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.27s
+
+PERF_RC=0

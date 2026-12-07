@@ -1,0 +1,5 @@
+shape          snap_tri       snap_vol  stl_tri    stl_vol        rel_err   boundary snap_watertight degraded eval_s stl_s  reason
+loft_s07b           604     116662.426      604 116662.427      2.364e-09        304 True     True 0.061  0.019  the exact B-Rep is closed, but the deliv
+box                  12     400000.000       12 400000.000      0.000e+00          0 True    False 0.002  0.002  
+cylinder            216     169277.246      216 169277.247      2.277e-09          0 True    False 0.003  0.005  
+box_with_hole       176     384356.551      176 384356.551      8.788e-10          0 True    False 0.029  0.004  
