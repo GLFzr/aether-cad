@@ -1,0 +1,178 @@
+# WP-X2 独立审查（能力声明重写 + Phase 16 收口报告）
+
+> 审查代理：无实现记忆的独立审查（rev-x2）。只写本文件 `docs/evidence/waves/WP-X2/REVIEW.md`；
+> 未修改任何产品代码/测试/语料/其它证据，未执行 `git checkout/reset/stash/rebase`。
+> 审查方式：独立 parse `report_final.json` 逐数对账 + 复跑文档门禁 + 工具破坏性测试（临时副本，不碰仓库文件）+
+> 逐 WP 核对 `REVIEW.md` 实际结论 + 台账四列/README/§5 交叉核对。
+
+## 1. 审查对象与基线
+
+| 项 | 值 |
+|---|---|
+| 仓库 / 工作树 | `G:\newcad\.worktrees\WP-X2`（分支 `task/WP-X2`） |
+| 审查对象（交付 commit） | `64d7a9c`（`docs(x2): Phase 16 close-out report + capability statement rewrite + 8-row ledger final states`，2026-12-07 22:09:34 +0800） |
+| 该 commit 的 master 基线 | 父提交 `edb104e` = merge master `8bc369a`（含 `report_final.json` / I8 / SLIE 合并） |
+| 计划位置 | `docs/NEXT_ROUND_PLAN_V3.md:170`（§4.6 WP-X2 行）；终点判据 `docs/PHASE16_HANDOVER.md` §6.3（4/5 条） |
+| 交付物 | `README.md`、`docs/CAPABILITY_SCOPE.md`、`docs/PHASE16_REPORT.md`、`tools/docs_gate/{gen_final_block.py,check_final_consistency.py}`、`docs/evidence/waves/WP-X2/{REPORT.md,raw/*}` |
+| 数据源 | `docs/evidence/gate_s/report_final.json`（sha256 `e011ee1c…`，WP-X1 独立审查已复核同一 sha）、`docs/evidence/docs_gate/test_counts.json`、各 WP `REPORT.md`/`REVIEW.md`、`docs/evidence/gate_s/{negative_controls,report_baseline,report_baseline_v2,report_baseline_v3,report_full_v3}.json` |
+| 审查时 master 进展 | 审查期间 Lead 在 master 合入 `e74c949`/`503f4d2`/`bb08608`（WP-X1 REVIEW 草稿逐步更新）与 `b640973`（WP-SLIE REVIEW 草稿）；WP-X2 分支尚未合并这些提交，合并时需 rebase/merge |
+| 终审门禁 W7 状态 | 审查开始时主树 `G:/newcad` 正在跑 W7（21:54 起），到本文件定稿时 `docs/evidence/waves/W7/gates.summary` 仍为空（**未完成**）；审查未并发跑任何 cargo/Gate-S |
+| 审查时间 | 2026-12-07 22:10–（Asia/Shanghai） |
+
+## 2. 逐条核对表（按任务书 6 项必核）
+
+| # | 必核项 | 结论 | 证据/说明 |
+|---|---|---|---|
+| 1 | 数字一致性（判据 5） | **通过（最终四数全部一致）**；历史 v3 行有 1 处来源标注错误（见 B1） | `check.py` PASS、`check_final_consistency.py` PASS；独立 parse JSON 复算与 §4.2 AUTO 块/§4.1 final 行/§4.3/§8 全部一致，见 §3.1 |
+| 2 | 台账四列齐全 | **通过** | 8 行 × 6 列（# / 排除项 / 解禁条件 / 对应 WP / 措辞何时改 / 当前状态）全部非空；WP 编号全部可在 V3 §4 找到；S1=进行中、S3 写明螺纹/变位齿轮体积 `not_covered`、S8=未解禁+原因、S2/S4/S5/S6/S7=已解禁+限定，见 §3.2 |
+| 3 | README 诚实性 | **基本通过，有 2 处未披露缺口（M5/M6）** | 与 CAPABILITY_SCOPE §1 口径一致；未发现把块外 not_covered 写成已支持（除钣金产品通道，见 M6）；测试数只在 AUTO 块（`docs_gate` 实测会抓块外 728，FAIL）；"12 crates + 2 apps" 与实际 `crates/`=12、`apps/`=2 一致 |
+| 4 | 46 WP 矩阵 | **行数/编号通过；审查结论列 5 行 stale（M3）、判据 1 声明不成立（M1）** | 46 行、顺序与 V3 §4 完全一致；抽查 S8/K8/K9/I2/I9/K6/D6/I7/S11/K2/K4 的实际 REVIEW 结论：S8/K8/K9/I2/I9 已复审"可信"而矩阵仍写"复审中/修复中"；WP-I8/WP-X1 无 REVIEW 文件 |
+| 5 | §5 not_covered 与 §4.3 两组 lie | **数字分开、2 条残余/15 条非 S 对账通过；§4.3 逐条列表错误（M4）；§5 遗漏 K10 残余（M5）** | 产品默认 S-lie 0 / 解析 2 分开口径正确；15 条非 S lie 与 WP-X1 REPORT §3.6 逐行一致（6A/7M/1D/1R）；§5 共 18 项、抽查 I7/K8/K9/I8/K11/I9/K5/I3/I6/K4/S8 与各 REPORT 对齐；K10 两项残余缺陷未列 |
+| 6 | 工具正确性 | **通过** | `gen_final_block.py` 只从 `report_final.json` 渲染（改 JSON → 渲染跟随；无手写数字）；`--dry-run` 幂等 `[unchanged]`；缺 report/缺字段 → 非 0 退出；`check_final_consistency.py` 对文档篡改（138→139）与 JSON 篡改均 FAIL；唯一不足是未接入门禁脚本（B4） |
+
+## 3. 实测
+
+### 3.1 数字核对（独立 parse `report_final.json`，不引用报告生成器）
+
+| 指标 | JSON 独立复算 | §4.2 AUTO 块 | §4.1 final 行 / §4.3 / §8 | 判定 |
+|---|---|---|---|---|
+| 结果总数 | `cases_total=303`；`counts` 四桶和 = 303 | 303 | 303 | ✅ |
+| 全量四桶 | pass **227** / refused **24** / lie **34** / unknown **18** | 227/24/34/18 | 227/24/34/18 | ✅ |
+| 产品默认 family（default 125 + occt 51） | 结果 **176**；pass **138** / refused **15** / lie **15** / unknown **8** | 138/15/15/8 | 138/15/15/8；§8"176 条" | ✅ |
+| 产品默认 S 类 lie | `s_lie_count_product_default = 0`；`hard_gate.passed = true` | **0 → PASS** | 0 → PASS | ✅ |
+| 解析构建 | 结果 127；pass **89** / refused **9** / lie **19** / unknown **10**；S-lie **2** | 89/9/19/10，S=2 | 89/9/19/10，S=2 | ✅ |
+| 解析 2 条残余 | `B-C-fillet-default`、`C-LEAD-1-fillet-default-step`（均 analytic=lie、default=pass） | 同名两条 | §4.3 同名两条 | ✅ |
+| register 覆盖 | open 63；default **60** / analytic **56** / union **63**；default 缺 D02/D03/M23 | 60/56/63 | §5.15 60/63、union 63/63；§8 同 | ✅ |
+| 比值 | `fixed_ratio 0.749175`、`fixed_ratio_strict 0.534653`、`resolved_ratio 0.828383` | 0.7492/0.5347/0.8284 | §4.1 仅"157 条/59 register"，比值在 AUTO 块 | ✅ |
+| 被测源码/语料/时间 | `a881a358b0a4…`、`4394d1108401…`、`2026-12-07T21:48:22+0800` | 同名 | — | ✅ |
+| v1 历史行 | `report_baseline.json`：138 例 / `0f8e5cc` / 49/4/78/48/7 | — | §4.1 v1 行同 | ✅ |
+| v2 历史行 | `report_baseline_v2.json`：141 例 / `78b17e3` / 67/2/60/30/12 | — | §4.1 v2 行同 | ✅ |
+| v3 历史行 | 157 例 / **`df80327`** / 114/8/25/9/10（`report_baseline_v3.json`）；`7da123e` 是 `report_full_v3.json`（184 例 / 125/9/38/9/12）与冻结 tag 的源码 | — | §4.1 v3 行写 `7da123e` | ❌ 来源混用（B1） |
+| 负向对照 | 157 条 / 59 register / 4 gaps；146 frozen+10 fresh+1 replay | — | §4.1 final 行、§4.4 同 | ✅ |
+| post-fix 验证 | 7 条（5 产品 S-lie + S16 + M12） | — | §4.4"5 条 + S16 + M12" | ✅ |
+| 15 条产品默认非 S lie | 类别计数 6A/7M/1D/1R = 15；与 WP-X1 REPORT §3.6 逐行一致 | — | §4.3"6/7/1/1"、§5 | ✅ |
+| §5 条数 | 编号 1–18 | — | 18 项 | ✅ |
+| §4.3"9 条 v3 解析 S-lie → 7 条消除" | v3 9 条清单见 `report_baseline_v3.json`；final 仍 lie 的为 `B-C-fillet-default`、`C-LEAD-1-fillet-default-step`，即 9−2=7 条被消除 | — | 列出的条目集合与 v3 清单不符（见 M4） | ⚠️ 数字对、清单错 |
+
+### 3.2 台账（`docs/CAPABILITY_SCOPE.md` §2）
+
+- 8 行、每行 6 列齐全；解禁条件全部是可判定判据（测试名 / Gate-S 字段 / 数值阈值）；
+- "对应 WP" 全部存在于 V3 §4，含前置（S2→I7/K7/D4、S3→I8/K8、S4→I9/K9、S5→I3/D2、S7→I6/D2、S8→K11/K9）；
+- "措辞何时改" 8 行全部指向 WP-X2 重写能力声明；
+- 状态：S1 **进行中**（判据已绿、Gate-S NURBS 语料未安装，未写已解禁）✅；S2/S4/S5/S6/S7 已解禁+限定 ✅；
+  S3 已解禁+限定且明确写"螺纹体积口径 `not_covered`、变位齿轮体积口径 `not_covered`、`thread=\"M8\"` 不再走光孔" ✅；
+  S8 **未解禁**+原因（无 ≤0.005% 实测证据）✅。
+
+### 3.3 复跑命令与输出摘要
+
+```
+$ python tools/docs_gate/check.py
+RESULT: PASS — 数字块/必需块 8/8，repo_check 5/5，D02 勘误判据 7/7，块外数字 2/2 干净，禁用旧自述 8/8   (exit 0)
+（仓库 raw/docs_gate_check.log 的 PASS 行与本机复跑一致）
+
+$ python tools/docs_gate/check_final_consistency.py
+[PASS] docs/PHASE16_REPORT.md gate-s-final block == docs/evidence/gate_s/report_final.json   (exit 0)
+
+$ python tools/docs_gate/gen_final_block.py --dry-run
+[unchanged] docs\PHASE16_REPORT.md   (exit 0)  → 幂等
+```
+
+**工具破坏性测试**（全部在 `/tmp` 临时副本执行，仓库文件未动）：
+
+| 测试 | 结果 |
+|---|---|
+| 删除临时副本的 `report_final.json` | `gen_final_block.py` exit 1（missing …）；`check_final_consistency.py` exit 1 |
+| 删除 JSON 的 `counts_by_build.analytic` | `gen_final_block.py` exit 1（missing fields: analytic）；check exit 1 |
+| 文档 AUTO 块数字 138→139 | check exit 1，`[FAIL] … gate-s-final block drifted` |
+| JSON 的 default pass 138→140、fixed_ratio 改值 | `gen --dry-run` 输出 `[updated]` 且渲染跟随 JSON（证明无硬编码数字）；check exit 1 |
+| `docs_gate` 块外数字策略（内存注入） | 往 README AUTO 块外注入 `728` → `scan_outside_numbers` 报 `README.md FAIL 728 line 93` |
+
+### 3.4 46 WP 矩阵 / 审查结论核对
+
+- 机器解析：**46 行**，WP 编号集合与顺序与 `NEXT_ROUND_PLAN_V3.md` §4 的 46 个 WP **完全一致**（无缺/无多/顺序同）。
+- 抽查（任务书指定 11 个 + 补充）：各 `REVIEW.md` 的**最终**结论 vs 矩阵"审查"列：
+  - `WP-S8`：REVIEW `§结论` = **可信（附剩余建议，B1/B2 已复核关闭）**；矩阵 = "有条件可信（B1/B2 修复后复审中）" → **不一致**
+  - `WP-K8`：REVIEW 第 2 轮结论 = **可信**；矩阵 = "有条件可信（B-1/B-2 修复后复审中）" → **不一致**
+  - `WP-K9`：REVIEW §10.7 = **可信（PASS）**；矩阵 = "有条件可信（3 必修修复中）" → **不一致**
+  - `WP-I2`：REVIEW §7 = **可信（阻塞项 0）**；矩阵 = "有条件可信（B1/B2 修复后复审中）" → **不一致**
+  - `WP-I9`：REVIEW §11 = **可信（B1/B2 已修复并复核通过）**；矩阵 = "有条件可信（B1/B2 修复后复审中）" → **不一致**
+  - `WP-K6` = 可信（B1 已修）✅；`WP-D6` = 可信 ✅；`WP-I7` = 有条件可信（0 必修，条件为文档/证据层）≈ 矩阵 ✅；
+    `WP-S11` = 可信 ✅；`WP-K2` = 可信 ✅；`WP-K4` = 可信 ✅。
+  - `WP-I8`：**无 `REVIEW.md`**（`git log --all -- docs/evidence/waves/WP-I8/REVIEW.md` 为空；master 与 I8 worktree 均无）→ 矩阵写"待审查"；但 §1/§8 却声称 46/46 已审（M1）。
+  - `WP-X1`：审查时 REVIEW 仅随 master 进展落盘（`e74c949`→`503f4d2`→`bb08608` 草稿；结论"满足完成判据，建议修 F1/F2 后签字"，F1/F2 尚未修）；WP-X2 分支尚未含该文件。
+
+### 3.5 README / 能力声明
+
+- `README.md` "当前能力范围"与 `CAPABILITY_SCOPE.md` §1 权威原文口径一致（参数化单件建模 + 装配入口子集 + 可自校验多格式交付；三种构建语义；FEA 库级；不做大装配/Class-A/接触类 FEA；人工核验）。
+- `not_covered` 项没有被写成已支持（螺纹/变位齿轮体积、NURBS SSI/修剪、多折弯、M17 通道、M20 圆盘族、R02/R03、M16 等均在 Known Boundaries）。
+- 测试数 `728/422` 只出现在 `AUTO:test-counts-inline` 块内（块外注入会被 docs_gate 抓，见 §3.3）；`12 crates + 2 apps` 与目录一致。
+- 未披露缺口：K10 两项残余缺陷（M5）、I7 的 DSL/产品通道未接线（M6）。
+
+## 4. 阻塞项
+
+### 【必修】（合并前必须处理）
+
+- **M1｜判据 1 的 ✅ 与"46/46 有独立 REVIEW"声明不成立。**
+  §1 第 1 行与 §8 第 1 点写"46/46 有 REPORT + 独立 REVIEW，唯一未签的是 WP-X2"。审查实测（交付 commit `64d7a9c` 及其可达 refs）：
+  `docs/evidence/waves/` 下 43 个 WP 有 REVIEW（含 X2 本文件共 44）；**WP-I8 无任何 REVIEW**（`git log --all`、master、I8 worktree 均无），
+  WP-X1 的 REVIEW 只在审查期间由 Lead 合入 master 的草稿里（且其 F1/F2 必修尚未修）。
+  README 第 20 行"每个 WP 都有实现报告 + 独立无记忆审查"同样失实。修法：待 I8/X1 的 REVIEW 落盘并签字后再维持 ✅；
+  否则在 §1/§8/README 如实写成"44/46 已签，I8/X1 待签"，并把 §3 矩阵 I8/X1 行与之一致。
+- **M2｜判据 6 的 ✅ 引用了当时不存在的产物。**
+  §1 第 6 行/§8 第 6 点以"最终门禁 W7（`docs/evidence/waves/W7/gates.summary`）：FMT/CLIPPY/TEST 全 0、TESTNAME_MISSING_*=0"为证据；
+  但该文件在交付 commit 时不存在（W7 21:54 起跑、commit 22:09、本审查结束时 `gates.summary` 仍为 0 字节；仓库内已提交的同类证据是 W6d `ALL_GATES=1`）。
+  修法：W7 完成后用真实 `gates.summary` 回填并提交该证据（或改引 W6d 并注明"W7 进行中"）；若 W7 任一相位非 0，判据 6 改 ❌。
+- **M3｜§3 矩阵 5 行审查结论与各自 `REVIEW.md` 的最终结论矛盾。**
+  `WP-S8`/`WP-K8`/`WP-K9`/`WP-I2`/`WP-I9` 的 REVIEW 均已在复审后给出"可信"（见 §3.4 行号/结论），矩阵仍写"修复后复审中/修复中"；
+  这与 §1"本轮返工的 WP-S8/K8/K9/I2/I9/K6 等均已复审转'可信'…逐条见 §3 矩阵"直接冲突（矩阵不是该结论的证据）。
+  修法：按 REVIEW 更新这 5 行为"可信（复审已落盘）"（K9 附 N1 草案待修注记），或删掉 §1/§8 的"逐条见 §3 矩阵"。
+- **M4｜§4.3"v3 的 9 条解析 S-lie 中 7 条已在本轮消除"的逐条清单错误。**
+  `report_baseline_v3.json` 的 9 条 S-lie 为：`B-C-fillet-default`、`C-SILENT-huge_dim`、`C-SILENT-fillet_too_big`、
+  `C-SILENT-comments_only`、`C-SILENT-unused_solid_dropped`、`C-LEAD-1-fillet-default-step`、`C-AUDIT-S01-r20`、
+  `C-AUDIT-S11-two-let`、`C-AUDIT-S16-fillet-truncate`；final 仍 lie 的 2 条即前两个，故被消除的 7 条应含
+  `C-SILENT-fillet_too_big` 与 `C-AUDIT-S01-r20`。但报告 bullet 列表把**不是 v3 S-lie** 的 `C-SILENT-tiny_dim` 列了两次，
+  却漏掉上述两条——"7 条"算术对，但"逐条"不成立。修法：按 JSON 的 9→2 重列 7 条；tiny_dim 作为 WP-SLIE 修复项另述，M12 单列。
+- **M5｜WP-K10 的两项残余缺陷未进 §5（违反 CAPABILITY_SCOPE §3 自己的收口规则）。**
+  `WP-K10/REPORT.md §5-6/§5-7` 明确列 `not_covered=7`，其中两项是**既有残余缺陷**：①局部壁厚不可行的闭合抽壳仍返回 `Ok`（10 mm 圆筒 t=5/6 体积 38463.89/44203.83，既非原体也非合法常数壁厚壳）；②"壳的壳"再抽壳在 `brep.rs:461` debug panic。
+  `CAPABILITY_SCOPE.md §3` 明文："凡仍未关闭的……一律列在 PHASE16_REPORT §5 not_covered，不并入 §2 能力声明。" 但 §5 与 README Known Boundaries 均无这两项。
+  修法：把这两项写进 §5（建议新列或并入"已知缺陷"），README/CAPABILITY_SCOPE §3 同步；或给出为何不列的 Lead 裁决与证据。
+- **M6｜WP-I7 的"DSL/产品通道未接线"未进 §5/能力声明，README 把钣金列进产品能力。**
+  `WP-I7/REPORT.md §5-2` 的 `not_covered` 第 1 项：`sheetmetal_flange`/`unfold_dxf` 在 DSL 仍是显式 `Err`，HTTP/MCP 无入口，能力仅在 `aether-assembly` 公共 API 可测。
+  README 第 15 行把"钣金单直折弯与展开图 DXF"列在"装配/工业化"产品能力里、未限定"crate/assembly API 级"；`CAPABILITY_SCOPE §2 S2` 的已解禁措辞也未提通道；§5 第 10 条只写了多折弯/回弹等，未写通道缺口。
+  修法：与 FEA/S5 的披露口径一致，在 README/§2 S2/§5 明确"钣金 = crate/assembly API 级，DSL/HTTP 未接线（WP-I7 not_covered#1）"。
+
+### 【建议】（不阻塞，但建议随本包一并改）
+
+- **B1｜§4.1 v3 行的"被测源码"与计数来源混用**：157/114/8/25/9/10 来自 `report_baseline_v3.json`（`tested_source_commit=df80327`），
+  行内却写 `7da123e`（那是 `report_full_v3.json`/冻结 tag 的源码）。另建议在 §4.1 每行标 `fast/full` 档（v1–v3 为 fast，final 为 full），避免不同档数字并排。
+- **B2｜错误交叉引用**：PHASE16 §5.16 与 CAPABILITY_SCOPE S1 均写"已在 WP-X1 REPORT §2.3 披露"，但 `WP-X1/REPORT.md` 没有 §2.3，也无该披露；
+  实际披露在 `WP-K8/REPORT §3.7`、`WP-K9/REPORT §4 #8`、`WP-D6/REPORT §2 动作4/§5`、`WP-I9/REPORT §4.3/§5`。改引用到这些位置（或 X1 的 `coverage_triage.md`）。
+- **B3｜WP-K10 矩阵行"有条件可信（0 阻塞复审）"缺复审落盘**：`WP-K10/REVIEW.md` 只有首轮"不可信（P0）"；修复 commit `0b70baf` 的 green 日志在 `WP-K10/raw/`，但 REVIEW.md 未追加复审结论。
+  建议补一行复审签字（或矩阵注明"P0 已由 0b70baf 修复，Lead 复核未落盘"）。
+- **B4｜`check_final_consistency.py` 未接入门禁**：`tools/lead_gate/gates.sh`、`tools/docs_gate/acceptance.sh` 均未调用它；判据 5 目前靠人工命令。建议并入 docs gate 或 W7 门禁，让"机器比对"常态生效。
+- **B5｜§5 是策划过的 18 项摘要，不是 46 WP not_covered 的全集**：例如 WP-D6 的 3 项（IGES 126 曲线不转几何、非共面只出曲线、第三方 DXF/IGES 实件未引入）与 WP-D5 的"面片 STEP 导入未取得正样本"未列。
+  建议在 §5 抬头注明"主要 not_covered 摘要（逐 WP 全量见各 REPORT §4）"，或补列这两包。
+- **B6｜台账小项**：`CAPABILITY_SCOPE` §0/§4 说"已解禁必须附判据绿与报告链接"，8 行均只有 WP 编号/数字、没有 `REPORT.md` 路径链接；
+  另 S1 行"措辞何时改：两条判据都绿后"与其解禁条件三项（含 Gate-S ≥3 条 NURBS 用例 PASS）不完全对应，建议统一。
+
+## 5. 结论
+
+**有条件可信。**
+
+理由（正面）：
+- 判据 5（本包的核心完成判据）**机器化且真实通过**：`check.py` / `check_final_consistency.py` 均 PASS，我独立 parse `report_final.json` 复算的
+  total 303、产品默认 family 138/15/15/8（S-lie 0）、解析 89/9/19/10（S-lie 2）、ratios、register 覆盖 60/56/63、157/59 负向对照、
+  15 条非 S lie 与 §5 的 18 项均与报告叙述一致；产品默认 S-lie 0 与解析残余 2 分开披露，未混用；
+- 台账 8 行四列齐全、WP 编号全部在 V3 §4 存在、状态取值正确（S1 进行中 / S8 未解禁）；
+- README 能力声明与 CAPABILITY_SCOPE §1 一致，未把主要 not_covered 写成已支持；"12 crates + 2 apps"、测试数单一数据源均核实；
+- 46 WP 矩阵行数、编号、顺序与 V3 §4 完全一致；工具幂等、失败关闭、对文档/JSON 篡改均能 FAIL。
+
+不满足"可信"的原因（条件）：
+1. **M1**：判据 1 的 ✅ 与"46/46 有独立 REVIEW"在交付 commit 时不成立（WP-I8 无 REVIEW，WP-X1 仅草稿且 F1/F2 未修，README 同声称）；
+2. **M2**：判据 6 引用尚未产出的 W7 摘要；
+3. **M3**：§3 矩阵 5 行审查结论 stale，与 §1/§8 自相矛盾；
+4. **M4**：§4.3"逐条"清单与 v3/final JSON 不符（算术 7 对、清单错）；
+5. **M5/M6**：K10 残余缺陷与 I7 产品通道缺口未进 §5/能力声明，违反本包自定的收口规则。
+
+以上 6 项均为**文档/证据层**、无需改产品代码；M1/M2 依赖 I8 审查与 W7 最终门禁落盘。
+建议 Lead 在 W7 绿 + I8 REVIEW 签字后合并本包，并按 M1–M6 更新（可由 WP-X2 原代理或 Lead 小步修），随后本节可改判"可信"。
