@@ -3,9 +3,10 @@
 > **分支**：`task/WP-K9`（base `ac54ed3` = master 在 W6 派单时的 tip；本 WP 全部提交在本分支）
 > **worktree**：`G:/newcad/.worktrees/WP-K9`｜**私有 target**：`G:/newcad/target/WP-K9`
 > **契约**：`docs/evidence/T15.0b_contract.md` 文末追加 **Contract v3.7 附录（D20）**（只增不改，+166 行，D1–D19 与 v3–v3.6 正文 0 行改动）
-> **前置说明**：V3 §4.3 把 WP-K8 列为前置。**K8 未被合并**（LEAD_DECISIONS D-037：K8 缺证据包、退回补证据），
-> 且本包的设计**不依赖** NURBS 控制网输入：容差模型是面/边/顶点级的，`AnalyticalSurface::NurbsPatch` 作为
-> 已有变体按同一规则取默认容差（见 §4 not_covered 第 4 条）。因此本分支未 merge `task/WP-K8`。
+> **前置说明**：V3 §4.3 把 WP-K8 列为前置。开工时 K8 尚未合并（D-037 退回补证据）；本包的设计**不依赖** NURBS
+> 控制网输入——容差模型是面/边/顶点级的，`AnalyticalSurface::NurbsPatch` 作为已有变体按同一默认规则取容差
+> （见 §4 not_covered 第 4 条）。K8 后来补齐证据并被合并（D-042，master `8a4528e`），本分支在收尾时 `git merge master`
+> 一并合入（提交 `4df6b71`，无产品代码冲突：契约附录 v3.6 保留在 v3.7 之前，trait 两组新增方法并存）。
 
 ---
 
@@ -187,7 +188,7 @@ error[E0599]: no method named `tolerance_model` found for struct `HybridGeometry
 4. **缝合/修复**：`find_gaps` + `sew_solid` 按目标容差吸收并报 `gaps_found / gaps_absorbed / gaps_remaining /
    max_residual_mm / vertices_merged / status / warning`；吸收后重建为水密体（实测体积 `400000.4` = 100×80×(50+5e-5)）。
 5. **可观测**：新 trait 成员 + 快照 `tolerances` 字段 + `/api/evaluate` 产品面断言；OCCT 侧 `cadrum::Solid::sew` 真接线。
-6. **契约只增不改**：Contract v3.7 附录 D20（+166 行追加，既有条款 0 行改动）。
+6. **契约只增不改**：Contract v3.7 附录 D20（文末追加，既有条款 0 行改动；与 K8 的 v3.6 附录并存、按时间排序）。
 
 ### resolved（以"显式"消解的条目）
 
@@ -203,7 +204,8 @@ error[E0599]: no method named `tolerance_model` found for struct `HybridGeometry
 3. **自适应容差 / 装配级公差链（tolerance stack-up）**：不在本包；`WP-I2` 的"公差/GD&T/PMI"是**工程公差**语义，
    与本节的内核几何容差是两个东西，本包未触碰其代码。
 4. **NURBS 面的专用容差**：`AnalyticalSurface::NurbsPatch` 按同一默认规则取容差（面片体 → 弦差 0.05），
-   没有"控制网误差 / 曲面 G1-G2 连续性容差"的专门建模。K8 未合并（D-037），本包不依赖它。
+   没有"控制网误差 / 曲面 G1-G2 连续性容差"的专门建模。WP-K8 的控制网输入已合并（D-042）且本分支已 merge，
+   但**本包未对 NURBS 面做任何专门处理或测试**——它走的是与其它曲面面片相同的默认路径。
 5. **`BSP_EPS=1e-4` 与 `VERTEX_WELD_TOL_MM=1e-4` 未改成按模型容差驱动**：它们服务于既有解析几何管线的数值稳健性，
    改成容差驱动会改变 82 件装配基线与 STEP 字节（属于需要重基线授权的范围）。D20 提供**并行显式通道**
    （`boolean_with_tolerance` / `sew_solid`），默认路径逐字节不变。
