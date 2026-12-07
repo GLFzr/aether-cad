@@ -1,0 +1,175 @@
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-I8\crates\aether-contracts)
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-I8\crates\aether-kernel-occt)
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built against OCCT 10.0.26100.0 SDK headers (MSVC toolset 14.44.35207)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-I8\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I8\crates\aether-kernel)
+error[E0432]: unresolved imports `aether_contracts::HelicalSweepSpec`, `aether_contracts::InvoluteGearSpec`, `aether_contracts::MetricThreadSpec`
+  --> crates\aether-kernel\tests\wp_i8_gear.rs:28:46
+   |
+28 |     ConstructiveOpKind, GeometryKernelTrait, HelicalSweepSpec, InvoluteGearSpec, MetricThreadSpec, SourceSpanContract,
+   |                                              ^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^ no `MetricThreadSpec` in the root
+   |                                              |                 |
+   |                                              |                 no `InvoluteGearSpec` in the root
+   |                                              no `HelicalSweepSpec` in the root
+
+error[E0599]: no method named `involute_gear_solid` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_i8_gear.rs:332:14
+    |
+331 |           let handle = kernel
+    |  ______________________-
+332 | |             .involute_gear_solid(&spec, "wp_i8_gear")
+    | |             -^^^^^^^^^^^^^^^^^^^ method not found in `OcctKernel`
+    | |_____________|
+    |
+
+error[E0599]: no method named `involute_gear_solid` found for struct `AutoKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_i8_gear.rs:360:18
+    |
+359 |               let product_handle = product
+    |  __________________________________-
+360 | |                 .involute_gear_solid(&spec, "wp_i8_gear_product")
+    | |                 -^^^^^^^^^^^^^^^^^^^ method not found in `AutoKernel`
+    | |_________________|
+    |
+
+error[E0599]: no variant, associated function, or constant named `InvoluteGear` found for enum `ConstructiveOpKind` in the current scope
+   --> crates\aether-kernel\tests\wp_i8_gear.rs:409:37
+    |
+409 |                 ConstructiveOpKind::InvoluteGear,
+    |                                     ^^^^^^^^^^^^ variant, associated function, or constant not found in `ConstructiveOpKind`
+
+error[E0599]: no method named `involute_gear_solid` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_i8_gear.rs:484:10
+    |
+483 |       let error = kernel
+    |  _________________-
+484 | |         .involute_gear_solid(&bad_module, "bad")
+    | |         -^^^^^^^^^^^^^^^^^^^ method not found in `OcctKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `involute_gear_solid` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_i8_gear.rs:491:10
+    |
+490 |       let error = kernel
+    |  _________________-
+491 | |         .involute_gear_solid(&too_few_teeth, "bad")
+    | |         -^^^^^^^^^^^^^^^^^^^ method not found in `OcctKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `involute_gear_solid` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_i8_gear.rs:498:10
+    |
+497 |       let error = kernel
+    |  _________________-
+498 | |         .involute_gear_solid(&bad_pressure, "bad")
+    | |         -^^^^^^^^^^^^^^^^^^^ method not found in `OcctKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `involute_gear_solid` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_i8_gear.rs:508:10
+    |
+507 |       let error = kernel
+    |  _________________-
+508 | |         .involute_gear_solid(&bad_bore, "bad")
+    | |         -^^^^^^^^^^^^^^^^^^^ method not found in `OcctKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `involute_gear_solid` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_i8_gear.rs:518:10
+    |
+517 |       let error = kernel
+    |  _________________-
+518 | |         .involute_gear_solid(&bad_backlash, "bad")
+    | |         -^^^^^^^^^^^^^^^^^^^ method not found in `OcctKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `involute_gear_solid` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_i8_gear.rs:538:10
+    |
+537 |       let handle = kernel
+    |  __________________-
+538 | |         .involute_gear_solid(&valid, "wp_i8_shifted_gear")
+    | |         -^^^^^^^^^^^^^^^^^^^ method not found in `OcctKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `helical_solid` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_i8_gear.rs:592:10
+    |
+591 |       let handle = kernel
+    |  __________________-
+592 | |         .helical_solid(&spec, "wp_i8_helix")
+    | |_________-^^^^^^^^^^^^^
+    |
+help: there is a method `scale_solid` with a similar name, but with different arguments
+   --> crates\aether-contracts\src\lib.rs:770:5
+    |
+770 |     fn scale_solid(&self, _base_handle: u64, _factor: f64, _feature_tag: &str) -> Result<u64, String> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `helical_solid` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_i8_gear.rs:609:10
+    |
+608 |       let left_handle = kernel
+    |  _______________________-
+609 | |         .helical_solid(&left, "wp_i8_helix_left")
+    | |_________-^^^^^^^^^^^^^
+    |
+help: there is a method `scale_solid` with a similar name, but with different arguments
+   --> crates\aether-contracts\src\lib.rs:770:5
+    |
+770 |     fn scale_solid(&self, _base_handle: u64, _factor: f64, _feature_tag: &str) -> Result<u64, String> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `helical_solid` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_i8_gear.rs:631:10
+    |
+630 |       let error = kernel
+    |  _________________-
+631 | |         .helical_solid(&overlapping, "bad")
+    | |_________-^^^^^^^^^^^^^
+    |
+help: there is a method `scale_solid` with a similar name, but with different arguments
+   --> crates\aether-contracts\src\lib.rs:770:5
+    |
+770 |     fn scale_solid(&self, _base_handle: u64, _factor: f64, _feature_tag: &str) -> Result<u64, String> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `metric_thread_solid` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_i8_gear.rs:682:10
+    |
+681 |       let handle = kernel
+    |  __________________-
+682 | |         .metric_thread_solid(&spec, "wp_i8_thread")
+    | |         -^^^^^^^^^^^^^^^^^^^ method not found in `OcctKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `metric_thread_solid` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_i8_gear.rs:731:10
+    |
+730 |       let error = kernel
+    |  _________________-
+731 | |         .metric_thread_solid(&bad, "bad")
+    | |         -^^^^^^^^^^^^^^^^^^^ method not found in `OcctKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `metric_thread_solid` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel\tests\wp_i8_gear.rs:741:10
+    |
+740 |       let error = kernel
+    |  _________________-
+741 | |         .metric_thread_solid(&bad_pitch, "bad")
+    | |         -^^^^^^^^^^^^^^^^^^^ method not found in `OcctKernel`
+    | |_________|
+    |
+
+Some errors have detailed explanations: E0432, E0599.
+For more information about an error, try `rustc --explain E0432`.
+error: could not compile `aether-kernel` (test "wp_i8_gear") due to 16 previous errors

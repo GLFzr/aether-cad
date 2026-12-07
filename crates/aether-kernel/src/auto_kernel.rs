@@ -1022,6 +1022,28 @@ impl GeometryKernelTrait for AutoKernel {
         Ok(self.alloc(BackendRef::Occt(handle), 0.0))
     }
 
+    // ---- Contract v3.7 (D20): involute gears / helical sweeps / metric threads (WP-I8) ----
+    //
+    // True involute/helical geometry has no analytic representation in this crate (the analytic
+    // kernel's `mechanical_features` gear is a faceted demo, not a true flank curve), so the
+    // router hands these requests straight to the OCCT backend. When OCCT cannot build the true
+    // B-Rep it returns `Err`; this router never substitutes a faceted approximation and never
+    // turns a failed thread into a plain cylinder (contract D17 #3, register S3).
+    fn involute_gear_solid(&self, spec: &aether_contracts::InvoluteGearSpec, feature_tag: &str) -> Result<u64, String> {
+        let handle = self.occt.involute_gear_solid(spec, feature_tag)?;
+        Ok(self.alloc(BackendRef::Occt(handle), 0.0))
+    }
+
+    fn helical_solid(&self, spec: &aether_contracts::HelicalSweepSpec, feature_tag: &str) -> Result<u64, String> {
+        let handle = self.occt.helical_solid(spec, feature_tag)?;
+        Ok(self.alloc(BackendRef::Occt(handle), 0.0))
+    }
+
+    fn metric_thread_solid(&self, spec: &aether_contracts::MetricThreadSpec, feature_tag: &str) -> Result<u64, String> {
+        let handle = self.occt.metric_thread_solid(spec, feature_tag)?;
+        Ok(self.alloc(BackendRef::Occt(handle), 0.0))
+    }
+
     // ---- row 3-4: extrude_polygon is analytic-only (contract D8/D16) -----------------
     fn extrude_polygon(
         &self,
@@ -1188,6 +1210,42 @@ impl GeometryKernelTrait for AutoKernel {
             BackendRef::Occt(base_occt) => {
                 let result = self.occt.translate_solid(base_occt, delta, feature_tag)?;
                 Ok(self.alloc(BackendRef::Occt(result), base_volume))
+            }
+        }
+    }
+
+    // ---- WP-K9 / R24: tolerance system (contract v3.7 D20) -------------------------------
+    //
+    // Both members follow the handle's backend ownership (D16 R1): a tolerance report describes
+    // the geometry it belongs to, and sewing operates on that geometry. No bridge is created and
+    // no `FallbackRecord` is written — the operation does not exchange geometry between backends.
+
+    fn tolerance_report(&self, handle: u64) -> Result<aether_contracts::ToleranceReportContract, String> {
+        match *self
+            .handles()
+            .get(&handle)
+            .ok_or_else(|| format!("Invalid solid handle {handle}"))?
+        {
+            BackendRef::Analytic(inner) => GeometryKernelTrait::tolerance_report(&self.analytic, inner),
+            BackendRef::Occt(inner) => GeometryKernelTrait::tolerance_report(&self.occt, inner),
+        }
+    }
+
+    fn sew_solid(
+        &self,
+        handle: u64,
+        target_tolerance_mm: f64,
+    ) -> Result<(u64, aether_contracts::SewReportContract), String> {
+        let reference = self.resolve(handle)?;
+        let volume = self.volume_of(handle)?;
+        match reference {
+            BackendRef::Analytic(inner) => {
+                let (result, report) = GeometryKernelTrait::sew_solid(&self.analytic, inner, target_tolerance_mm)?;
+                Ok((self.alloc(BackendRef::Analytic(result), volume), report))
+            }
+            BackendRef::Occt(inner) => {
+                let (result, report) = GeometryKernelTrait::sew_solid(&self.occt, inner, target_tolerance_mm)?;
+                Ok((self.alloc(BackendRef::Occt(result), volume), report))
             }
         }
     }

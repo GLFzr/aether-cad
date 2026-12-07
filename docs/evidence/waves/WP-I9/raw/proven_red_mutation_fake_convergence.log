@@ -1,0 +1,40 @@
+# base tree: 738ecdb fix(wp-i9): review follow-ups - explicit quadratic element_type assertion (B5), prune stale 3-tet module comment (B3), document negative_tet_count as post-normalization census (B8) (clean committed tree)
+# mutation: one-line uncommitted edit in crates/aether-fea/src/benchmark.rs:
+warning: in the working copy of 'crates/aether-fea/src/benchmark.rs', LF will be replaced by CRLF the next time Git touches it
+#   diff --git a/crates/aether-fea/src/benchmark.rs b/crates/aether-fea/src/benchmark.rs
+#   index 4be9754..8d7c2f5 100644
+#   --- a/crates/aether-fea/src/benchmark.rs
+#   +++ b/crates/aether-fea/src/benchmark.rs
+#   @@ -309 +309 @@ pub fn run_cantilever_benchmark(
+#   -        let (mesh, mesh_report) = mesh_prismatic(surface, &MeshOptions::new(level.refinement_levels, level.layers))?;
+#   +        let (mesh, mesh_report) = mesh_prismatic(surface, &MeshOptions::new(0, 8))?;
+$ cargo test -j 1 -p aether-fea --test wp_i9_fea tet_mesh_converges_on_cantilever
+   Compiling aether-fea v0.1.0 (G:\newcad\.worktrees\WP-I9\crates\aether-fea)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.67s
+     Running tests\wp_i9_fea.rs (G:/newcad/target/WP-I9\debug\deps\wp_i9_fea-a679c2038d82a584.exe)
+
+running 1 test
+test tet_mesh_converges_on_cantilever ... FAILED
+
+failures:
+
+---- tet_mesh_converges_on_cantilever stdout ----
+cantilever: L=100 mm b=10 mm h=10 mm E=210000 MPa nu=0.3 P=100 N; Euler-Bernoulli I=833.333333 mm^4, delta=1.904761904762e-1 mm
+level,refine,layers,corner_nodes,quad_nodes,tets,dofs,scalar_nnz,tip_mm,rel_error,iters,iters_res,vm_max_mpa,eq_rel
+0,0,8,52,265,128,795,52119,1.874603714717e-1,1.583305e-2,821,9.890e-12,45.238919,2.683e-11
+1,1,16,52,265,128,795,52119,1.874603714717e-1,1.583305e-2,821,9.890e-12,45.238919,2.683e-11
+2,2,16,52,265,128,795,52119,1.874603714717e-1,1.583305e-2,821,9.890e-12,45.238919,2.683e-11
+3,2,32,52,265,128,795,52119,1.874603714717e-1,1.583305e-2,821,9.890e-12,45.238919,2.683e-11
+
+thread 'tet_mesh_converges_on_cantilever' (55524) panicked at crates\aether-fea\tests\wp_i9_fea.rs:160:5:
+tip deflection is not monotonically increasing under refinement: [0.1874603714717081, 0.1874603714717081, 0.1874603714717081, 0.1874603714717081]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    tet_mesh_converges_on_cantilever
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.04s
+
+error: test failed, to rerun pass `-p aether-fea --test wp_i9_fea`
+exit=101

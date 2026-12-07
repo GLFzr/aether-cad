@@ -1,0 +1,235 @@
+{
+  "wp": "WP-I8",
+  "date": "2026-12-07",
+  "status": "DRAFT — for the Lead / gate owner to merge; WP-I8 must not modify the frozen tools/gate_s/** tree",
+  "proposed_case_file": "tools/gate_s/cases/wp_i8_gear.json",
+  "freeze_note": "Every case here is ADDITIVE (new file, new case ids). No existing case, assertion, tolerance or oracle is modified, and NO instrument addition is requested: the draft uses only the already-frozen assertion types (http, volume_expect/volume_rel_tol, watertight, representation, step_contains, error_text, must_fail).",
+  "instrument_additions_requested": [],
+  "models": [
+    "docs/evidence/waves/WP-I8/models/gear_standard.aether",
+    "docs/evidence/waves/WP-I8/models/gear_shifted.aether",
+    "docs/evidence/waves/WP-I8/models/gear_bad_teeth.aether",
+    "docs/evidence/waves/WP-I8/models/helix_3turn.aether",
+    "docs/evidence/waves/WP-I8/models/thread_m8.aether"
+  ],
+  "oracle_summary": {
+    "gear_standard_volume_mm3": 12261.056996095409,
+    "helix_3turn_volume_mm3": 10651.564297733,
+    "thread_naive_iso_volume_mm3": 206.798286212,
+    "how": "Each expected value is computed from the *definition* outside the kernel: the gear cross-section is integrated twice (16-point Gauss-Legendre of the definition + the Green's-theorem closed form, agreeing to 1e-12), the helix from the screw-sweep/Pappus identity, the thread from the ISO 68-1 core+ridge integral. No expected number is read back from the kernel's own geometry."
+  },
+  "anti_cheat_notes": [
+    "The gear case asserts BOTH the volume (1e-6) AND the STEP entity census (>= 40 B_SPLINE_CURVE_WITH_KNOTS + >= 40 CIRCLE). A faceted or planar-only stand-in cannot produce either: the shipped 4-sample faceted profile body misses the volume by 2.0e-3 and has no B-spline curve entities.",
+    "The faceted negative control is also a kernel test (faceted_flank_polygon_fails_the_criterion): the historical mechanical_features demo gear is measured at 2.0e-3 relative deviation, i.e. the 1e-6 criterion can tell it apart.",
+    "The thread case deliberately keeps a WIDE 2e-2 volume band and says so in its title/oracle; it pins 'real helical geometry, not a plain hole', not a volume口径. Do not tighten it without the end-phase closed form.",
+    "The analytic-build case is must_fail with error_text 'unsupported by this kernel': a backend that silently substitutes the faceted demo gear cannot pass.",
+    "The shifted-gear case is marked supporting/not-gated with a 2e-5 band; it must never be counted as the S3 criterion."
+  ],
+  "cases": [
+    {
+      "id": "WP-I8-S3-involute-gear-standard",
+      "corpus": "WP-I8",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {
+          "op": "evaluate",
+          "model": "docs/evidence/waves/WP-I8/models/gear_standard.aether"
+        },
+        {
+          "op": "export",
+          "kind": "stp"
+        }
+      ],
+      "expect": {
+        "http": 200,
+        "volume_expect": 12261.056996095409,
+        "volume_rel_tol": 1e-06,
+        "watertight": true,
+        "representation": "MANIFOLD",
+        "step_contains": [
+          {
+            "entity": "B_SPLINE_CURVE_WITH_KNOTS",
+            "min": 40
+          },
+          {
+            "entity": "CIRCLE(",
+            "min": 40
+          }
+        ]
+      },
+      "register_ids": [
+        "S3"
+      ],
+      "title": "WP-I8/S3: standard involute gear volume matches the independent closed form (<=1e-6) and its STEP carries real involute B-spline curves",
+      "oracle": "The oracle is the definition of the exported tooth profile integrated in the test, not the kernel's geometry: full root disk plus one tooth region per tooth (Green's theorem / measured 1.2e-8 agreement between the numeric and closed-form paths). Expected 12261.056996095409 mm^3 = 1226.1056996095415 mm^2 x 10 mm. The STEP census (>= 40 B_SPLINE_CURVE_WITH_KNOTS = two flanks per tooth, >= 40 CIRCLE = tip+root lands) is the 'true curve, not a flank polygon' half of the criterion: a faceted stand-in has no B-spline curve entities at all, and the 4-sample faceted profile misses the volume by 2.0e-3 (see the negative-control test).",
+      "proven_red": {
+        "commit": "db36fbc",
+        "observed": "pre-WP-I8 baseline has no InvoluteGearSpec/ConstructiveOpKind::InvoluteGear/gear operator: the witness does not compile (E0432/E0599) and the DSL operator is absent"
+      }
+    },
+    {
+      "id": "WP-I8-S3-gear-bad-teeth-refused",
+      "corpus": "WP-I8",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {
+          "op": "evaluate",
+          "model": "docs/evidence/waves/WP-I8/models/gear_bad_teeth.aether"
+        }
+      ],
+      "expect": {
+        "http": 4,
+        "must_fail": true,
+        "error_text": "teeth"
+      },
+      "register_ids": [
+        "S3"
+      ],
+      "title": "WP-I8/S3: an invalid gear (3 teeth) is an explicit, named error instead of a silent stand-in",
+      "oracle": "Contract v3.9 D22: every non-physical gear specification is an explicit Err naming the parameter; the kernel never clamps or repairs it.",
+      "proven_red": {
+        "commit": "db36fbc",
+        "observed": "the gear operator does not exist, so the source cannot even parse to a call"
+      }
+    },
+    {
+      "id": "WP-I8-S3-helical-sweep-3turn",
+      "corpus": "WP-I8",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {
+          "op": "evaluate",
+          "model": "docs/evidence/waves/WP-I8/models/helix_3turn.aether"
+        },
+        {
+          "op": "export",
+          "kind": "stp"
+        }
+      ],
+      "expect": {
+        "http": 200,
+        "volume_expect": 10651.564297733,
+        "volume_rel_tol": 1e-06,
+        "watertight": true,
+        "representation": "MANIFOLD",
+        "step_contains": {
+          "entity": "B_SPLINE_SURFACE",
+          "min": 96
+        }
+      },
+      "register_ids": [
+        "S3"
+      ],
+      "title": "WP-I8/S3: helical sweep volume matches the screw-sweep (Pappus) closed form (2.7e-7) with swept B-spline lateral faces",
+      "oracle": "Screw sweep of a planar area A with radial centroid r_c over T turns encloses 2*pi*T*r_c*A; here A = 0.5*96*3^2*sin(2*pi/96) and r_c = 20 exactly. One ruled B-spline surface per profile edge is the 'true helical surface' half; a stack of straight prisms or a faceted tube cannot produce the volume coincidence.",
+      "proven_red": {
+        "commit": "db36fbc",
+        "observed": "no helical_solid method / helix operator on the baseline"
+      }
+    },
+    {
+      "id": "WP-I8-S3-metric-thread-real-helix",
+      "corpus": "WP-I8",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {
+          "op": "evaluate",
+          "model": "docs/evidence/waves/WP-I8/models/thread_m8.aether"
+        },
+        {
+          "op": "export",
+          "kind": "stp"
+        }
+      ],
+      "expect": {
+        "http": 200,
+        "volume_expect": 206.798286212,
+        "volume_rel_tol": 0.02,
+        "watertight": true,
+        "representation": "MANIFOLD",
+        "step_contains": {
+          "entity": "B_SPLINE_SURFACE",
+          "min": 3
+        }
+      },
+      "register_ids": [
+        "S3"
+      ],
+      "title": "WP-I8/S3: metric thread is real helical geometry (swept flanks, >5% material removed), volume NOT gated (2e-2 band, documented not_covered)",
+      "oracle": "Honesty case: the body must be a true helical thread, not the old thread='M8' -> plain hole lie. The measured body removes 17.0% of the plain cylinder volume and exports swept B-spline flank surfaces. Its volume against the naive ISO 'core + full ridge turns' closed form is 8.5e-3 off (end-phase/boolean fringe), so this case pins a WIDE 2e-2 band and the WP-I8 report records the exact volume口径 as not_covered; the S3 unlock is claimed on the gear criterion only.",
+      "proven_red": {
+        "commit": "db36fbc",
+        "observed": "no thread geometry exists; the historical DSL thread='M8' path is an explicit Err (WP-S6), never a real thread"
+      }
+    },
+    {
+      "id": "WP-I8-S3-gear-shifted-measured-not-gated",
+      "corpus": "WP-I8",
+      "class": "M",
+      "build": "default",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {
+          "op": "evaluate",
+          "model": "docs/evidence/waves/WP-I8/models/gear_shifted.aether"
+        }
+      ],
+      "expect": {
+        "http": 200,
+        "volume_expect": 9669.90464502,
+        "volume_rel_tol": 2e-05,
+        "watertight": true
+      },
+      "register_ids": [
+        "S3"
+      ],
+      "title": "WP-I8/S3 supporting: profile-shifted gear builds a true body; volume is measured (8.9e-7) but NOT part of the unlock claim",
+      "oracle": "Same definition-level closed form with the profile shift. The measured deviation is dominated by OCCT's non-adaptive mass-property quadrature on the trimmed multi-span flanks (the same body is 1.2e-8 from the closed form when integrated adaptively). Recorded as not_covered measurement口径; the 2e-5 band only pins that the body is not grossly wrong.",
+      "proven_red": {
+        "commit": "db36fbc",
+        "observed": "no gear operator on the baseline"
+      }
+    },
+    {
+      "id": "WP-I8-S3-gear-analytic-refused",
+      "corpus": "WP-I8",
+      "class": "M",
+      "build": "analytic",
+      "mode": "fast",
+      "kind": "sequence",
+      "steps": [
+        {
+          "op": "evaluate",
+          "model": "docs/evidence/waves/WP-I8/models/gear_standard.aether"
+        }
+      ],
+      "expect": {
+        "http": 4,
+        "must_fail": true,
+        "error_text": "unsupported by this kernel"
+      },
+      "register_ids": [
+        "S3"
+      ],
+      "title": "WP-I8/S3: the analytic (no-OCCT) build refuses the true gear instead of returning a faceted flank",
+      "oracle": "Contract v3.9 D22 honesty clause: a backend that cannot build the true involute B-Rep must return an explicit Err; it must never fall back to the historical faceted mechanical_features demo gear. Covered in both build families by crates/aether-kernel/tests/wp_i8_gear_analytic.rs.",
+      "proven_red": {
+        "commit": "db36fbc",
+        "observed": "no gear method exists, so there is nothing to refuse"
+      }
+    }
+  ]
+}

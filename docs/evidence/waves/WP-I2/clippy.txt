@@ -1,9 +1,7 @@
-    Checking aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-I2\crates\aether-contracts)
-    Checking aether-math v0.1.0 (G:\newcad\.worktrees\WP-I2\crates\aether-math)
+# WP-I2 clippy check
+# HEAD: 4918ffa014467e67cd8076c0a6f6272343c84750
+# command: cargo clippy -j 1 -p aether-lang -p aether-assembly -p aether-mcp -p aether-kernel --all-targets -- -D warnings
+# exit code: 0
+
     Checking aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I2\crates\aether-kernel)
-    Checking aether-lang v0.1.0 (G:\newcad\.worktrees\WP-I2\crates\aether-lang)
-    Checking aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-I2\crates\aether-assembly)
-    Checking aether-render v0.1.0 (G:\newcad\.worktrees\WP-I2\crates\aether-render)
-    Checking aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-I2\crates\aether-decompiler)
-    Checking aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-I2\crates\aether-mcp)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 18.02s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.17s

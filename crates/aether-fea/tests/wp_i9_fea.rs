@@ -110,6 +110,13 @@ fn tet_mesh_converges_on_cantilever() {
         independent_delta
     );
     assert!((report.moment_of_inertia_mm4 - independent_inertia).abs() / independent_inertia < 1.0e-12);
+    // Explicit element-type assertion (review B5): the 5 % criterion must be met by the ten-node
+    // quadratic tet, not by the measurably-too-stiff constant-strain element.
+    assert!(
+        report.element_type.contains("quadratic"),
+        "the acceptance solve must use the ten-node quadratic tet; got element_type = {:?}",
+        report.element_type
+    );
 
     // Evidence table (printed by `cargo test -- --nocapture` and copied into the WP-I9 raw log).
     println!(

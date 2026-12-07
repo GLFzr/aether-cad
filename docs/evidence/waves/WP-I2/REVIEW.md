@@ -8,6 +8,7 @@
 > 复跑环境：`CARGO_TARGET_DIR=G:/newcad/target`（产品级 analytic 复跑用 `G:/newcad/target/analytic`）、`OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD`、`cargo -j 1`、`RUST_TEST_THREADS=1`。
 > 红线遵守：**未改任何产品代码/测试/其它证据**；只新增本文件。临时探针脚本/日志在 `target/tmp/`（已被 `.gitignore` 忽略）。
 > 背景：审查期间 master 上有一个后台门禁（W6/W6b）在跑，按要求等待其 `TESTNAME_NEW_ANALYTIC=` 出现后才开始跑 cargo；W6b 自身仍红（`TEST_ANALYTIC=101`，`aether-kernel-occt` 测试门控所致），Lead 已告知该红与本 WP 无关，本报告不把它当作 WP-I2 证据。
+> **第二轮复审（2026-12-07 20:15–20:45）：B1–B5 修复已合入 master `1550024`；复审通过，结论转「可信」——见 §6/§7。复审期间 master 继续前进（`bda7e45`、`9844e95`，均为 WP-K8 证据合并；`git diff 1550024 <HEAD> -- <WP-I2 产品/测试/证据文件>` 为空，WP-I2 文件未变）。**
 
 ---
 
@@ -139,6 +140,69 @@ defs=339, refs=340, undefined refs=[336]
 
 ---
 
-## 5. 结论
+## 5. 第一轮结论（有条件可信，已被第二轮复审取代）
 
 **有条件可信。** 两条计划判据（`tolerance_participates_in_dfm`、`step_pmi_entities_count`）在 analytic 构建上真实变绿、公差确实改变了 DFM 判定并且 STEP 里确有可数 PMI 实体；但新写的 `attach_ap242_pmi` 在带 GD&T 的导出中产生悬空引用（GD&T 公差带回读为 0、STEP 实体图不自洽，B1），且 proven-red/519 passed 所引 raw 日志从未入库（B2）——按 D-036 需在 master 上小修 B1/B2 后由本审查代理复审。
+
+---
+
+## 6. 复审（第二轮，修复后）
+
+- 复审对象：修复分支 `task/WP-I2` tip **`8ec0472`**（B1 修复 `c9776dc`；B2/B3/B4/B5 修复 `c6e586a`；补日志 `8c2c235`、`c883342`），合并提交 **`1550024`**（master @ `d17dfff` + 分支 tip）。
+- 复审环境：`G:\newcad\.worktrees\lead-master`（复审开始 master @ `1550024`；复审期间 master 前进到 `bda7e45`/`9844e95`，为 WP-K8 证据合并，`git diff --stat 1550024 <HEAD> -- <WP-I2 产品/测试/证据文件>` 为空）；`CARGO_TARGET_DIR=G:/newcad/target/WP-I2`；其余同 §1。
+- 复审日期：2026-12-07 20:15–20:45（+08:00）。只针对 §4 的 B1–B5 复核；§1–§3 已成立的部分不重复论证，但判据测试与新增 B1 测试在合并树上全部重跑。
+
+### 6.1 B1【必修】已修复：PMI 实体 id 一次分配、实体图闭合、GD&T 可回读
+
+- 代码：`crates/aether-kernel/src/step_io.rs` 新增 `push_pmi_entity()`——id 在 body 构造时分配并与 body 一起存入 `Vec<(u32, String)>`，输出循环按存储 id 逐字写出，不再"构造时预留、输出时重编号"；`LENGTH_UNIT` fallback 也走同一函数。另新增 `check_step_entity_graph()`（DATA 段定义/引用集合，报告 `undefined_references`）。
+- 修复后产物（`1550024` 的 `product_pmi_export.stp`，工作区 **15,909 B**，独立 Python 复核）：`defs=339 / undefined refs=[]`；`#336 DATUM_FEATURE('A',#13,.T.)`、`#337 LENGTH_MEASURE_WITH_UNIT(5.0E-2,#5)`、`#338 GEOMETRIC_TOLERANCE(...,#337,#13)`、`#339 DIMENSIONAL_SIZE_WITH_PATH(...)`——GT 的 zone 引用解析到真实 measure（修复前是悬空 `#336`、measure 实体孤儿）。
+- 新增测试：kernel `wp_i2_tolerance_pmi` +3（共 8 条）——`pmi_entity_graph_is_closed_and_typed`、`geometric_tolerance_zone_roundtrips`（zone 回读 0.05）、`committed_product_pmi_export_is_closed_and_readable`（直接校验提交产物）；MCP `step_pmi_entities_count` 增加实体图闭合 + zone 回读断言。
+- 产品证据：`product_surface_probe.txt` 增加 `repo_head=167f7b1…`、`binary_sha256=63685f…`、`entity_graph={"definitions":339,"references":333,"undefined_references":[]}`、`entity_graph_closed=True`。
+
+### 6.2 B2【必修】已修复：raw 日志入库且与叙述一致
+
+- `git ls-tree 1550024 docs/evidence/waves/WP-I2/` 现含且跟踪：`proven_red_baseline_mcp_60db96a.log`（151 行）、`proven_red_baseline_kernel_60db96a.log`（59 行）、`wp_i2_postmerge.log`（1148 行），另含两条历史 master 红日志 `master_pre_existing_red_wp_s4_chamfer.log` / `…_wp_s10_decompile.log`。
+- 基线日志表头含 baseline worktree / commit `60db96ad…` / 探针文件 / 命令 / `exit code: 101`，尾部为 `test result: FAILED. 0 passed; 2 failed`（mcp）与 `0 passed; 1 failed`（kernel）——与 REPORT §3 一致。
+- `wp_i2_postmerge.log` 表头含 HEAD `8c2c235`、5-crate 命令、`exit code: 0`、`89 blocks / 599 passed / 0 failed`；我按日志逐块复算 = **89 blocks / 599 passed / 0 failed**，日志内含 3 条 B1 新测试与两条历史回归 `ok`。其 HEAD `8c2c235` 与最终合并树的 WP-I2 代码一致（`git diff --stat 8c2c235 1550024 -- crates/aether-kernel/src/step_io.rs` 等为空；两棵树差异来自其他 WP 的合并）。
+- 另：`acceptance_required_3crate_final.txt` 复算 = **56 blocks / 317 passed / 0 failed**（与 REPORT §2 一致）；`acceptance_wp_i2_named_tests.txt` 表头含 HEAD `c6e586a`，输出 `entity graph … undefined_references: []` 与 `GD&T zone read back = 0.05 mm`。
+
+### 6.3 B3【建议】已落实
+
+- REPORT §1.1 图纸行改为"通道限定"：只有 MCP `bundle.drawing_dxf` 带公差，HTTP `/api/export/drawing_dxf` 不带（§5-2 披露保留）。
+- `not_covered` 1 → **2**：新增 M09 的"公差传播"（布尔/特征链/全局容差 R24 / WP-K9 域）未交付。
+- 新增 §5-6（GD&T `kind` 不做白名单校验、datum 引用只拼 description 不校验）与 §5-7（角度公差被 DFM / STEP dimensional-size 静默跳过、无 warning）。
+
+### 6.4 B4【建议】已落实
+
+- `gate_s_case_draft.json` 两条用例 `build: analytic → both`（D-039：default 构建也执行）；修改的 `C-AUDIT-M09-pmi-fast` 增加 `step_entity_graph_closed` 期望；`case_change_record` 新增 `proposed_assertion_types` 并给出实现提示——`tools/gate_s` 仍未改，该断言类型是**提案**（record 明确写"needs gate instrumentation"），不是"已实现"。
+- 记录与草稿逐字段一致（old/new steps+expect、新 case spec、build_change）；`approved_by` 仍为 pending（诚实）。
+
+### 6.5 B5【建议】已落实
+
+- REPORT 数字订正：产品文件 8→**10**；新测试 34→**37**；app_asm 29/210→**30 块（28 二进制+2 doc-test）/ 214 passed**；5-crate 82/519→**89/599**；补 3-crate **56/317**；`proven_red.json` 的 merge_commits/baseline_note 更新。
+- `fmt_check.txt` 现含 HEAD/命令/`exit code: 0`；`clippy.txt` 含 HEAD/命令/exit 0；`product_surface_probe.txt` 含 repo_head + binary sha256；新增 `.gitattributes`（`*.stp -text`、`*.dxf -text`）使产物字节可精确复核。
+
+### 6.6 复跑（合并树 `1550024`，lead-master worktree）
+
+| 命令 | 结果 |
+|---|---|
+| `cargo test -j 1 -p aether-mcp --test wp_i2_tolerance_pmi` | `6 passed; 0 failed`（exit 0） |
+| `cargo test -j 1 -p aether-kernel --test wp_i2_tolerance_pmi` | `8 passed; 0 failed`（exit 0；含 3 条 B1 新测试） |
+| `cargo test -j 1 -p aether-lang --lib tolerance::tests` | `13 passed; 0 failed`（exit 0） |
+| `cargo test -j 1 -p aether-assembly --test wp_i2_tolerance` | `4 passed; 0 failed`（exit 0） |
+| `cargo test -j 1 -p aether-assembly --lib tolerance::tests` | `6 passed; 0 failed`（exit 0） |
+
+合计 **37/37**，与 REPORT 订正后的"37 条新测试"一致（复跑在 `1550024` 树上；之后 master 的 WP-K8 证据合并未触及 WP-I2 文件，结论不变）。注：完整 3-crate / 5-crate 套件本次未在合并树上重跑（并发构建争用，`Blocking waiting for file lock` 超时被中断）；其 raw 日志已入库且计数经按日志复算一致（56/317、89/599），判据测试本身已在合并树上独立复跑为绿。
+
+### 6.7 残余观察（不阻塞）
+
+1. `acceptance_required_3crate_final.txt` 无 provenance 表头（named/postmerge 日志有）；建议下次补 HEAD/命令/exit code。
+2. `tools/gate_s` 尚未实现 `step_entity_graph_closed`：应用该用例前需 gate owner 落地，否则该期望键会被 model.py 忽略（record 已写明"proposal"）。
+3. `.gitignore` 已有 `!docs/evidence/**/*.log` 反例且日志已跟踪，REPORT 中"因 `.gitignore` 忽略 `*.log` 用 `git add -f`"的说明已过时（仅解释性文字）。
+4. `product_drawing.dxf` 在 lead-master 工作区仍为 14,028 B（该文件本轮未改动、检出早于 `.gitattributes`；blob/报告字节 11,870 B 正确；fresh checkout 会按 `-text` 得到 11,870 B）。
+
+---
+
+## 7. 复审结论
+
+**可信（阻塞项 0）。** B1 的悬空引用缺陷已由 `c9776dc` 真正修掉（id 一次分配 + 实体图闭合 + GD&T zone 回读 0.05；合并树独立复跑 37/37 绿、提交产物 15,909 B 无 undefined ref）；B2 的 raw 日志已入库且计数与叙述一致；B3–B5 的报告/用例/数字订正均已落实。第一轮"有条件可信"的条件已满足，按 D-036 可记为已审。

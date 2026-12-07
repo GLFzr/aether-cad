@@ -185,6 +185,7 @@ fn find_occt() -> Option<(PathBuf, PathBuf)> {
 /// this script (the C++ file is also listed with `rerun-if-changed`, this only covers env inputs).
 fn main() {
     println!("cargo:rerun-if-changed=src/nurbs_ffi.cpp");
+    println!("cargo:rerun-if-changed=src/gear_ffi.cpp");
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-env-changed=OCCT_ROOT");
     println!("cargo:rerun-if-env-changed=AETHER_MSVC_TOOLS_DIR");
@@ -255,7 +256,7 @@ fn main() {
         sdk_include.join("um"),
         sdk_include.join("shared"),
         sdk_include.join("winrt"),
-        occt_include,
+        occt_include.clone(),
     ];
     let include = env::join_paths(include.iter()).expect("no ';' inside the include paths");
 
@@ -267,47 +268,66 @@ fn main() {
     ];
     let lib_path_env = env::join_paths(lib_path.iter()).expect("no ';' inside the lib paths");
 
-    let object = out_dir.join("nurbs_ffi.obj");
     let archive = out_dir.join("aether_nurbs_ffi.lib");
-    let source = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("cargo always sets the manifest dir"))
-        .join("src")
-        .join("nurbs_ffi.cpp");
+    let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("cargo always sets the manifest dir"));
 
-    let compile = Command::new(&cl)
-        .current_dir(&out_dir)
-        .env("INCLUDE", &include)
-        .env("LIB", &lib_path_env)
-        .args(["-nologo", "-c", "-EHsc", "-MD", "-GR", "-O2", "-std:c++17", "-utf-8"])
-        .args(["-D_USE_MATH_DEFINES", "-DNDEBUG", "-D_USE_STD_VECTOR_ALGORITHMS=0"])
-        .arg(format!("-Fo{}", object.display()))
-        .arg(&source)
-        .output();
-    match compile {
-        Ok(output) if output.status.success() => {}
-        Ok(output) => {
-            println!(
-                "cargo:warning=aether-kernel-occt: compiling nurbs_ffi.cpp failed ({}); the NURBS bridge is not built:\n{}{}",
-                output.status,
-                String::from_utf8_lossy(&output.stdout),
-                String::from_utf8_lossy(&output.stderr)
-            );
-            return;
+    // The bridge ships two translation units: the NURBS control-net builder (WP-K8) and the
+    // gear/helix/thread builder (WP-I8). They are archived into one static library so both reach
+    // the OCCT symbols through cadrum's own link flags.
+    let sources = [
+        ("nurbs_ffi.cpp", out_dir.join("nurbs_ffi.obj")),
+        ("gear_ffi.cpp", out_dir.join("gear_ffi.obj")),
+    ];
+    let mut objects: Vec<PathBuf> = Vec::with_capacity(sources.len());
+    for (name, object) in &sources {
+        let source = manifest_dir.join("src").join(name);
+        let compile = Command::new(&cl)
+            .current_dir(&out_dir)
+            .env("INCLUDE", &include)
+            .env("LIB", &lib_path_env)
+            .args(["-nologo", "-c", "-EHsc", "-MD", "-GR", "-O2", "-std:c++17", "-utf-8"])
+            .args(["-D_USE_MATH_DEFINES", "-DNDEBUG", "-D_USE_STD_VECTOR_ALGORITHMS=0"])
+            .arg(format!("-Fo{}", object.display()))
+            .arg(&source)
+            .output();
+        match compile {
+            Ok(output) if output.status.success() => {}
+            Ok(output) => {
+                // Keep the full compiler log next to the objects: `cargo:warning` is displayed on
+                // one line for this build script, which hides the actual MSVC diagnostics.
+                let log = out_dir.join(format!("{name}.compile.log"));
+                let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
+                text.push_str(&String::from_utf8_lossy(&output.stderr));
+                let _ = std::fs::write(&log, &text);
+                println!(
+                    "cargo:warning=aether-kernel-occt: compiling {name} failed ({}); see {}; the native bridge is not built",
+                    output.status,
+                    log.display()
+                );
+                return;
+            }
+            Err(error) => {
+                println!(
+                    "cargo:warning=aether-kernel-occt: could not run {} for {name}: {error}",
+                    cl.display()
+                );
+                return;
+            }
         }
-        Err(error) => {
-            println!(
-                "cargo:warning=aether-kernel-occt: could not run {}: {error}",
-                cl.display()
-            );
-            return;
-        }
+        objects.push(object.clone());
     }
-    let archive_result = Command::new(&lib_tool)
-        .current_dir(&out_dir)
-        .env("LIB", &lib_path_env)
-        .arg("-nologo")
-        .arg(format!("-OUT:{}", archive.display()))
-        .arg(&object)
-        .output();
+    let archive_result = {
+        let mut command = Command::new(&lib_tool);
+        command
+            .current_dir(&out_dir)
+            .env("LIB", &lib_path_env)
+            .arg("-nologo")
+            .arg(format!("-OUT:{}", archive.display()));
+        for object in &objects {
+            command.arg(object);
+        }
+        command.output()
+    };
     match archive_result {
         Ok(output) if output.status.success() => {}
         Ok(output) => {
@@ -331,11 +351,13 @@ fn main() {
     println!("cargo:rustc-link-search=native={}", out_dir.display());
     println!("cargo:rustc-link-lib=static=aether_nurbs_ffi");
     println!("cargo:rustc-cfg=has_nurbs_ffi");
+    // Toolchain provenance for the logs: OCCT comes from `OCCT_ROOT` (its own version), MSVC and
+    // the Windows SDK are separate inputs — do not print the Windows SDK version as "OCCT".
     println!(
-        "cargo:warning=aether-kernel-occt: NURBS bridge built against OCCT {sdk_version} SDK headers (MSVC toolset {})",
-        tools
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default()
+        "cargo:warning=aether-kernel-occt: NURBS bridge built: OCCT_ROOT={} (headers {}), MSVC toolset {}, Windows SDK {}",
+        env::var("OCCT_ROOT").unwrap_or_else(|_| "<unset>".into()),
+        occt_include.display(),
+        tools.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default(),
+        sdk_version
     );
 }

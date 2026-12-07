@@ -78,6 +78,7 @@ impl LiveAppBackend {
                 // now-stale workspace state (snapshots, final handle, loaded source).
                 if let Some(reason) = evaluation_failure_reason(resp.as_ref()) {
                     srv.state.snapshots.clear();
+                    srv.state.multi_body_aggregate = None;
                     srv.state.source_code.clear();
                     srv.state.last_final_handle = None;
                     srv.state.active_step_index = 0;
@@ -87,6 +88,16 @@ impl LiveAppBackend {
                         "evaluation": resp,
                     });
                     return (422, "application/json", json_bytes(&payload));
+                }
+                // WP-SLIE / register S11: a program with several unconsumed root bodies is a
+                // multi-body workspace. The evaluator reports every root body and appends this
+                // aggregate snapshot, whose volume is the sum of each body's own volume; the last
+                // snapshot of the response is therefore never "only the last body". The aggregate
+                // carries `representation_honesty.degraded = true` with the D17 reason, and the
+                // `evaluation.result.multi_body` summary repeats it.
+                let mut response_snapshots = srv.state.snapshots.clone();
+                if let Some(aggregate) = &srv.state.multi_body_aggregate {
+                    response_snapshots.push(aggregate.snapshot.clone());
                 }
                 let params = srv
                     .handle_jsonrpc_request(&json!({
@@ -108,19 +119,19 @@ impl LiveAppBackend {
                 // metadata-only payload automatically: each step's mesh is still available from
                 // `GET /api/snapshot/:i/binary`, and an explicit `"include_mesh": true` still
                 // forces the full payload.
-                let estimated_mesh_bytes = estimated_snapshot_mesh_json_bytes(&srv.state.snapshots);
+                let estimated_mesh_bytes = estimated_snapshot_mesh_json_bytes(&response_snapshots);
                 let auto_omitted = requested_include_mesh.is_none()
                     && estimated_mesh_bytes + EVALUATE_RESPONSE_HEADROOM_BYTES > EVALUATE_RESPONSE_BUDGET_BYTES;
                 let include_mesh = requested_include_mesh.unwrap_or(!auto_omitted);
                 let mut out = if include_mesh {
                     json!({
-                        "snapshots": srv.state.snapshots,
+                        "snapshots": response_snapshots,
                         "parameters": params,
                         "evaluation": resp,
                         "mesh_included": true,
                     })
                 } else {
-                    let mut snapshots = srv.state.snapshots.clone();
+                    let mut snapshots = response_snapshots;
                     strip_snapshot_mesh_arrays(&mut snapshots);
                     let reason = if auto_omitted {
                         format!(

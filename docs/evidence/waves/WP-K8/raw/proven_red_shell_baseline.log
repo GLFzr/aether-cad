@@ -1,0 +1,44 @@
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-K8-red\crates\aether-contracts)
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\WP-K8-red\crates\aether-kernel-occt)
+error[E0432]: unresolved import `aether_contracts::NurbsPatchInput`
+  --> crates\aether-kernel-occt\tests\nurbs_shell_without_occt.rs:12:45
+   |
+12 | use aether_contracts::{GeometryKernelTrait, NurbsPatchInput};
+   |                                             ^^^^^^^^^^^^^^^ no `NurbsPatchInput` in the root
+
+warning: unused import: `GeometryKernelTrait`
+  --> crates\aether-kernel-occt\tests\nurbs_shell_without_occt.rs:12:24
+   |
+12 | use aether_contracts::{GeometryKernelTrait, NurbsPatchInput};
+   |                        ^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0599]: no method named `nurbs_patch` found for struct `OcctKernel` in the current scope
+  --> crates\aether-kernel-occt\tests\nurbs_shell_without_occt.rs:36:10
+   |
+35 |       let patch_error = kernel
+   |  _______________________-
+36 | |         .nurbs_patch(&net, 4.0, "shell")
+   | |         -^^^^^^^^^^^ method not found in `OcctKernel`
+   | |_________|
+   |
+
+error[E0599]: no method named `nurbs_surface_solid` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel-occt\tests\nurbs_shell_without_occt.rs:43:10
+    |
+ 42 |       let solid_error = kernel
+    |  _______________________-
+ 43 | |         .nurbs_surface_solid(&net, "shell")
+    | |_________-^^^^^^^^^^^^^^^^^^^
+    |
+help: there is a method `scale_solid` with a similar name, but with different arguments
+   --> crates\aether-contracts\src\lib.rs:710:5
+    |
+710 |     fn scale_solid(&self, _base_handle: u64, _factor: f64, _feature_tag: &str) -> Result<u64, String> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Some errors have detailed explanations: E0432, E0599.
+For more information about an error, try `rustc --explain E0432`.
+warning: `aether-kernel-occt` (test "nurbs_shell_without_occt") generated 1 warning
+error: could not compile `aether-kernel-occt` (test "nurbs_shell_without_occt") due to 3 previous errors; 1 warning emitted

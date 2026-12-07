@@ -1,0 +1,5 @@
+// WP-I8 probe: standard full-depth involute spur gear, m = 2 mm, z = 20, b = 10 mm, 20 deg.
+// The flanks are true involute curves (B-spline curves in the exported STEP), not a flank polygon.
+// EXACT expectation (independent definition-level integration, see the WP-I8 report):
+//   cross-section area = 1226.1056996095415 mm^2  ->  volume = 12261.056996095409 mm^3.
+let part = gear(module = 2.0, teeth = 20, pressure_angle = 20.0, width = 10.0);

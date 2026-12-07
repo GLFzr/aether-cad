@@ -15,7 +15,8 @@
 //!      relative 1e-9 applies. (The net's control-polygon error is *not* part of this assertion —
 //!      a coarse non-rational net would be an approximation and would need a derived error bound;
 //!      the exact rational net avoids that discussion entirely.)
-//! * [`nurbs_boolean_through_occt`] — two NURBS bodies, and a NURBS body against an analytic box,
+//! * [`nurbs_boolean_through_occt`] — two NURBS bodies, and a NURBS body against OCCT's box
+//!   primitive (`OcctKernel::create_box`, a closed-form placement, not the analytic kernel),
 //!   go through OCCT's B-Rep boolean and return a true solid whose volume matches the closed form
 //!   of the intersection (lens of two spheres; half ball cut by a box).
 //! * [`invalid_nurbs_input_is_error`] — every malformed control net is an explicit `Err`
@@ -167,6 +168,25 @@ fn nurbs_patch_volume_matches_reference() {
         "planar patch: volume={:.12} (ref 20000), area={:.12} (ref 11200)",
         metrics.volume_mm3, metrics.surface_area_mm2
     );
+    // Contract v3.6 D19 #1: the wall grows on the `+du x +dv` side of the patch. For a bilinear net
+    // with u along +X and v along +Y that side is +Z, so the material must occupy z in [0, 4] and
+    // NOT [-4, 0]: the volume alone cannot tell the two sides apart, but the volume centroid can.
+    // (OCCT's `MakeThickSolidBySimple` reports a conservative `Bnd_Box` that bulges past the wall by
+    // the thickness — it is not used for this assertion; the centroid is a mass-property integral
+    // over the wall itself.)
+    let centroid = metrics.centroid_mm;
+    assert!(
+        (centroid[0] - 50.0).abs() <= 1e-6 && (centroid[1] - 25.0).abs() <= 1e-6,
+        "the wall centroid must sit over the patch centre (50, 25) mm, got ({}, {}) mm",
+        centroid[0],
+        centroid[1]
+    );
+    assert!(
+        (centroid[2] - 2.0).abs() <= 1e-6,
+        "the wall must grow on the +du x +dv (+Z) side: the centroid of a 4 mm wall must be at \
+         z = +2 mm, got z = {} mm (a wall on the -normal side would give z = -2 mm)",
+        centroid[2]
+    );
 
     // The exported body must be a true free-form B-Rep, not a faceted stand-in.
     let step = kernel.write_step(handle).expect("planar NURBS patch STEP export");
@@ -226,9 +246,14 @@ fn nurbs_patch_volume_matches_reference() {
         sphere_area(10.0)
     );
     let sphere_step = kernel.write_step(sphere_handle).expect("NURBS sphere STEP export");
+    let sphere_step_text = String::from_utf8_lossy(&sphere_step);
     assert!(
-        String::from_utf8_lossy(&sphere_step).contains("B_SPLINE_SURFACE"),
+        sphere_step_text.contains("B_SPLINE_SURFACE"),
         "the NURBS sphere body must export B_SPLINE_SURFACE faces"
+    );
+    assert!(
+        !sphere_step_text.contains("FACETED_BREP"),
+        "the NURBS sphere body must not be exported as a faceted B-Rep"
     );
 
     // The product route (`AutoKernel`, OCCT-authoritative) must agree with the backend directly.
@@ -285,12 +310,17 @@ fn nurbs_boolean_through_occt() {
         (lens_metrics.volume_mm3 - lens_reference).abs() / lens_reference
     );
     let lens_step = kernel.write_step(lens).expect("lens STEP export");
+    let lens_step_text = String::from_utf8_lossy(&lens_step);
     assert!(
-        String::from_utf8_lossy(&lens_step).contains("B_SPLINE_SURFACE"),
+        lens_step_text.contains("B_SPLINE_SURFACE"),
         "the boolean result of two NURBS bodies must keep B_SPLINE_SURFACE faces"
     );
+    assert!(
+        !lens_step_text.contains("FACETED_BREP"),
+        "the boolean result of two NURBS bodies must not contain a faceted B-Rep"
+    );
 
-    // ---- NURBS x analytic: the ball at (10,10,10) cut by a 0..10 mm z-slab is half a ball ------
+    // ---- NURBS x OCCT box primitive: the ball at (10,10,10) cut by a 0..10 mm z-slab is a half ball
     let ball = kernel
         .nurbs_surface_solid(&sphere, "nurbs_ball_half")
         .expect("third NURBS ball");
@@ -298,8 +328,8 @@ fn nurbs_boolean_through_occt() {
         .translate_solid(ball, [10.0, 10.0, 10.0], "nurbs_ball_half_moved")
         .expect("translate third NURBS ball");
     let slab = kernel
-        .create_box(30.0, 30.0, 10.0, "analytic_slab")
-        .expect("analytic box");
+        .create_box(30.0, 30.0, 10.0, "occt_box_probe")
+        .expect("OCCT box primitive");
     let half = kernel
         .boolean_op(
             ball,
@@ -307,16 +337,16 @@ fn nurbs_boolean_through_occt() {
             aether_contracts::ConstructiveOpKind::BooleanIntersect,
             "nurbs_half_ball",
         )
-        .expect("NURBS x analytic boolean must run on OCCT");
+        .expect("NURBS x OCCT-box boolean must run on OCCT");
     let half_metrics = kernel.solid_metrics(half).expect("half ball metrics");
     assert_rel(
         half_metrics.volume_mm3,
         0.5 * sphere_volume(radius),
         REL_BOOLEAN,
-        "NURBS x analytic half-ball volume",
+        "NURBS x OCCT-box half-ball volume",
     );
     println!(
-        "NURBS x analytic half ball: volume={:.9} reference={:.9}",
+        "NURBS x OCCT box half ball: volume={:.9} reference={:.9}",
         half_metrics.volume_mm3,
         0.5 * sphere_volume(radius)
     );

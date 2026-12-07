@@ -1,0 +1,106 @@
+{
+  "record_id": "WP-SLIE",
+  "date": "2026-12-07",
+  "author": "impl-slie (WP-SLIE: product-default S-class LIE closure)",
+  "approved_by": "Lead (D-046: approved multi-body aggregate semantics for register S11)",
+  "kind": "product_fix",
+  "case_changes": [],
+  "frozen_corpus_unchanged": true,
+  "frozen_corpus": "tools/gate_s/cases/** (zero bytes changed; verified by git diff --stat on the branch)",
+  "summary": "Product behaviour changed so six product-default Gate-S S-class LIE cases become honest. Five are fixed in the shipped product (explicit refusal with a reason, or the newly specified multi-body aggregate). C-AUDIT-S16-fillet-truncate is NOT a product-default defect: the OCCT product build fillets all 16 selected convex edges and reports an exact honesty record, so its degraded=true expectation cannot hold on the default build; that is a case/build-semantics issue handed to WP-X1 and no product code was changed for it.",
+  "product_behaviour_changes": {
+    "C-SILENT-huge_dim": {
+      "register": "S15",
+      "before": "POST /api/evaluate box(dx=1000000mm,...) -> HTTP 200 (default build)",
+      "after": "HTTP 422 with error naming the measured value and the declared part envelope (MAX_PART_DIMENSION_MM = 1e5 mm); stale state cleared",
+      "verdict_default": {"before": "lie", "after": "pass (D-018 pass_required_rejection)"},
+      "verdict_analytic": {"before": "lie", "after": "pass (D-018 pass_required_rejection)"},
+      "evidence": "raw/gate_s_before_default.json, raw/gate_s_full_after_default.json"
+    },
+    "C-SILENT-tiny_dim": {
+      "register": "S15",
+      "before": "POST /api/evaluate box(dx=0.001mm,...) -> HTTP 200 on the default (OCCT) build; the analytic build already refused it inside the analytic kernel",
+      "after": "HTTP 422 with error naming the non-positive enclosed volume and the minimum body volume; stale state cleared; asserted in both builds",
+      "verdict_default": {"before": "lie", "after": "pass (D-018 pass_required_rejection)"},
+      "verdict_analytic": {"before": "pass", "after": "pass"},
+      "evidence": "raw/gate_s_before_default.json, raw/gate_s_full_after_default.json"
+    },
+    "C-SILENT-comments_only": {
+      "register": "S02",
+      "before": "POST /api/evaluate '// nothing here\\n/* block */\\n' -> HTTP 200 with 0 snapshots (empty program reported as a successful evaluation)",
+      "after": "HTTP 422 with error naming the empty program (feature_count=0); stale state cleared",
+      "verdict_default": {"before": "lie", "after": "pass (D-018 pass_required_rejection)"},
+      "verdict_analytic": {"before": "lie", "after": "pass (D-018 pass_required_rejection)"},
+      "evidence": "raw/gate_s_before_default.json, raw/gate_s_full_after_default.json"
+    },
+    "C-SILENT-unused_solid_dropped": {
+      "register": "S11",
+      "before": "two independent root bodies (10 mm + 20 mm boxes) -> HTTP 200; last snapshot volume 8000 mm^3 (first body silently dropped), no degraded flag",
+      "after": "HTTP 200; snapshot list = 2 real steps + a synthetic '__workspace_aggregate__' snapshot whose volume is 9000 mm^3 (1000 + 8000), representation_honesty.degraded=true with a D17 reason; tool result carries degraded:true and multi_body{bodies, aggregate_volume_mm3}",
+      "verdict_default": {"before": "lie", "after": "pass"},
+      "verdict_analytic": {"before": "lie", "after": "pass"},
+      "evidence": "raw/gate_s_before_default.json, raw/gate_s_full_after_default.json, raw/s11_two_let_probe.txt"
+    },
+    "C-AUDIT-S11-two-let": {
+      "register": "S11",
+      "before": "same source as above; last snapshot volume 8000 mm^3 (multi-body sum 9000 expected)",
+      "after": "last snapshot is the workspace aggregate, volume 9000 mm^3",
+      "verdict_default": {"before": "lie", "after": "pass"},
+      "verdict_analytic": {"before": "lie", "after": "pass"},
+      "evidence": "raw/gate_s_before_default.json, raw/gate_s_full_after_default.json"
+    },
+    "C-AUDIT-S16-fillet-truncate": {
+      "register": "S16",
+      "before": "default build: HTTP 200, exact fillet of all 16 convex edges (12 box + 4 hole rims), honesty exact -> the case's degraded=true assertion fails",
+      "after": "unchanged product behaviour (no product change); evidence: edges(convex) resolves 16 ids, apply_fillet warning=None, result 32 faces {Plane:6, Cylinder:14, Torus:4, Sphere:8}, volume 388690.266 -> 387772.163 mm^3. Analytic build flags the skipped hole-rim fillets as degraded on the FINAL snapshot, but Gate-S check_degraded finds snapshots[0].degraded=false first (JSON document order), so the case is scored lie on both builds. Handed to WP-X1 as a case/build-semantics + instrument-order issue.",
+      "verdict_default": {"before": "lie", "after": "lie (unchanged; NOT a product-default defect)"},
+      "verdict_analytic": {"before": "lie", "after": "lie (product does flag the final snapshot degraded; instrument scan order hides it)"},
+      "evidence": "raw/s16_occt_16convex_edges_scratch.log, raw/s16_default_fillet_evaluate.json, raw/s16_analytic_fillet_evaluate.json"
+    }
+  },
+  "case_change_records_owned_by_x1": {
+    "note": "Two frozen A-class cases freeze the pre-fix single-body volume of multi-root models (the silent drop itself). They now fail volume_expect until WP-X1 updates the oracle under D-045/D-046. WP-SLIE did not and must not edit the frozen corpus.",
+    "items": [
+      {
+        "case_ids": ["A-S10-default", "A-S10-occt"],
+        "field": "volume_expect",
+        "before": 64000.0,
+        "after": 128000.0,
+        "basis": "s10a_multibody.aether declares two independent root bodies of 64000 mm^3 each; the aggregate reports 64000 + 64000 = 128000 (consistent with A-S10b's explicit union = 128000)"
+      },
+      {
+        "case_ids": ["A-S9-default", "A-S9-occt"],
+        "field": "volume_expect",
+        "before": 6984000.0,
+        "after": 9144000.0,
+        "basis": "s09_frame.aether's col2 = 60x60x600 mm = 2160000 mm^3 was declared but never consumed and used to be silently dropped; aggregate = frame 6984000 + col2 2160000 = 9144000"
+      }
+    ]
+  },
+  "retest": {
+    "gate_s_pilot_corpus": "docs/evidence/waves/WP-X1/pilot_corpus (123 analytic cases + also_builds default; NOT the frozen corpus)",
+    "binaries": {
+      "default": "private build G:/newcad/target/WP-SLIE/debug/aether-app.exe (occt; default features)",
+      "analytic": "private build G:/newcad/target/WP-SLIE-analytic/debug/aether-app.exe (--no-default-features)"
+    },
+    "fast_both_builds": "raw/gate_s_fast_after_both.json",
+    "full_default": "raw/gate_s_full_after_default.json",
+    "full_analytic": "raw/gate_s_full_after_analytic.json",
+    "product_default_s_class_lie": {
+      "before": 6,
+      "after": 1,
+      "remaining": "C-AUDIT-S16-fillet-truncate (not a product-default defect; handed to WP-X1)"
+    },
+    "analytic_s_class_lie": {"before": 7, "after": 3, "remaining": ["B-C-fillet-default", "C-LEAD-1-fillet-default-step", "C-AUDIT-S16-fillet-truncate"], "note": "the first two are pre-existing analytic fillet lies, unchanged by this WP"},
+    "verdict_delta_vs_x1_baseline_full_default": {
+      "fixed": ["C-SILENT-huge_dim", "C-SILENT-tiny_dim", "C-SILENT-comments_only", "C-SILENT-unused_solid_dropped", "C-AUDIT-S11-two-let"],
+      "expected_pending_case_update": ["A-S9-default", "A-S9-occt", "A-S10-default", "A-S10-occt"],
+      "unexpected_new_lies": []
+    },
+    "tests": {
+      "new_product_channel_tests": "crates/aether-app/tests/wp_slie_lie_fixes.rs (8 tests, pass on default; analytic branch of the S16 test is asserted via cfg!)",
+      "default_build": {"aether-app": "129 passed / 0 failed (25 test binaries)", "aether-lang": "pass", "aether-mcp": "pass"},
+      "analytic_build": "see docs/evidence/waves/WP-SLIE/REPORT.md §3"
+    }
+  }
+}

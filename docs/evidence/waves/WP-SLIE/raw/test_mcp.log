@@ -1,0 +1,131 @@
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-SLIE\crates\aether-contracts)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-SLIE\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-SLIE\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-SLIE\crates\aether-lang)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-SLIE\crates\aether-assembly)
+   Compiling aether-render v0.1.0 (G:\newcad\.worktrees\WP-SLIE\crates\aether-render)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-SLIE\crates\aether-decompiler)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-SLIE\crates\aether-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 56s
+     Running unittests src\lib.rs (G:/newcad/target/WP-SLIE\debug\deps\aether_mcp-1330f729e0909a27.exe)
+
+running 37 tests
+test catalog::tests::catalog_rows_are_unique_and_populated ... ok
+test catalog::tests::generated_snippets_are_valid_aether_source ... ok
+test catalog::tests::search_matches_real_rows_and_rejects_unknown_queries ... ok
+test design_table::tests::csv_table_parses_headers_and_rows ... ok
+test design_table::tests::empty_table_is_an_error ... ok
+test design_table::tests::malformed_rows_are_kept_as_row_errors ... ok
+test design_table::tests::range_expansion_is_deterministic_and_capped ... ok
+test honesty::tests::generated_content_excludes_itself ... ok
+test honesty::tests::mock_results_are_always_marked_degraded ... ok
+test honesty::tests::tool_ok_marks_source_and_content ... ok
+test honesty::tests::unsupported_shape_is_explicit ... ok
+test section::tests::box_mid_section_is_exact ... ok
+test section::tests::box_with_bore_section_has_hole ... ok
+test section::tests::plane_missing_solid_errors_instead_of_faking ... ok
+test server::tests::rollback_out_of_range_is_error ... ok
+test server::tests::test_ai_mistake_noop_boolean_and_auto_heal ... ok
+test server::tests::test_dispatch_17_real_tools_structure ... ok
+test server::tests::test_former_stub_tools_are_unsupported_on_empty_workspace ... ok
+test server::tests::test_former_stub_tools_compute_real_geometry_when_inputs_exist ... ok
+test server::tests::test_loft_nurbs_continuity_and_curvature_are_real ... ok
+test server::tests::test_mcp_tool_list_is_stable_and_structurally_valid ... ok
+test server::tests::test_mock_derived_results_are_always_marked ... ok
+test surfaces::tests::box_continuity_reports_real_right_angles ... ok
+test surfaces::tests::curve_fit_interpolates_when_enough_control_points ... ok
+test surfaces::tests::curve_fit_recovers_a_circle_with_small_residual ... ok
+test surfaces::tests::loft_nurbs_patches_yield_real_seams_and_curvature ... ok
+test surfaces::tests::nurbs_patch_roundtrip_expands_knots ... ok
+test surfaces::tests::surface_fit_interpolates_coarse_grid ... ok
+test tools::tests::bundle_reports_the_schema_its_step_bytes_declare ... ok
+test tools::tests::fresh_workspace_stub_tools_are_unsupported_not_fabricated ... ok
+test tools::tests::iges_entity_written ... ok
+test tools::tests::iges_refuses_unwritable_solids_instead_of_shipping_an_empty_payload ... ok
+test tools::tests::joint_kind_parser_accepts_aliases_and_rejects_garbage ... ok
+test tools::tests::spatial_anchors_report_an_honest_list_instead_of_unsupported ... ok
+test tools::tests::step_product_name_is_part_name ... ok
+test tools::tests::tool_count_and_names_are_stable ... ok
+test tools::tests::voxel_grid_follows_the_part_extents ... ok
+
+test result: ok. 37 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+
+     Running tests\wp_d5_import_step.rs (G:/newcad/target/WP-SLIE\debug\deps\wp_d5_import_step-34e64df68f4c159a.exe)
+
+running 2 tests
+test mcp_import_argument_forms_are_explicit_and_exactly_one ... ok
+test non_occt_import_refuses_or_routes_to_occt ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.63s
+
+     Running tests\wp_d6_import_dxf_iges.rs (G:/newcad/target/WP-SLIE\debug\deps\wp_d6_import_dxf_iges-8d1ccbc211b1953d.exe)
+
+running 5 tests
+test mcp_import_dxf_reports_exact_profile ... ok
+test mcp_import_iges_counts_curves_and_applies_transforms ... ok
+test payload_forms_and_argument_errors_are_explicit ... ok
+test tolerances_and_layer_filter_reach_the_reader ... ok
+test unreadable_drawings_are_errors_not_profiles ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests\wp_i10_design_table.rs (G:/newcad/target/WP-SLIE\debug\deps\wp_i10_design_table-703d80cf39c370f0.exe)
+
+running 6 tests
+test design_table_drives_5_configs ... ok
+test design_table_non_box_boolean_config_matches_closed_form ... ok
+test parameter_ranges_expand_to_a_cartesian_product ... ok
+test parameter_sweep_reports_errors_per_row ... ok
+test sweep_on_an_empty_workspace_is_an_honest_refusal ... ok
+test unknown_parameter_and_empty_table_are_explicit_errors ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\wp_i2_tolerance_pmi.rs (G:/newcad/target/WP-SLIE\debug\deps\wp_i2_tolerance_pmi-4a8fdf0e7609fdb1.exe)
+
+running 6 tests
+test bundle_drawing_carries_tolerance ... ok
+test inspection_plan_is_exposed_by_the_model_snapshot ... ok
+test invalid_tolerance_is_rejected_by_apply ... ok
+test step_pmi_entities_count ... ok
+test tolerance_participates_in_dfm ... ok
+test worst_case_clearance_is_answered_from_the_tolerance_snapshot ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\wp_k5_self_healing_noop.rs (G:/newcad/target/WP-SLIE\debug\deps\wp_k5_self_healing_noop-a7f761c5fe77e531.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_s10_mcp_decompile.rs (G:/newcad/target/WP-SLIE\debug\deps\wp_s10_mcp_decompile-d70082897f31eb3b.exe)
+
+running 2 tests
+test mcp_decompile_duplicate_params_is_refused ... ok
+test mcp_decompile_reports_lossy ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests\wp_s9_honesty.rs (G:/newcad/target/WP-SLIE\debug\deps\wp_s9_honesty-23535cb46754d74c.exe)
+
+running 9 tests
+test counterbore_volume_fields_agree ... ok
+test dfm_no_false_positive_on_groove_tool ... ok
+test empty_timeline_audit_is_explicitly_unsupported ... ok
+test fillet_radius_reduction_is_flagged ... ok
+test health_audit_flags_52pct_shrink ... ok
+test legit_polygon_extrusion_fillet_not_flagged ... ok
+test pattern_volume_fields_cover_every_hole ... ok
+test slanted_face_fillet_not_flagged ... ok
+test unverifiable_fillet_is_reported_as_unknown ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+   Doc-tests aether_mcp
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+mcp exit=0

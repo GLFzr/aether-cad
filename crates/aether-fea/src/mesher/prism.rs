@@ -12,10 +12,14 @@
 //!    per boundary edge);
 //! 3. the cross-section triangulation is taken from the cap face itself, then uniformly
 //!    red-refined `refinement_levels` times (area-preserving, conforming);
-//! 4. layers are extruded along the axis and each triangular prism is split into three tetrahedra
-//!    when the cross-section's triangle dual graph is 2-colourable (adjacent prisms then agree on
-//!    every lateral-rectangle diagonal), otherwise into eight tetrahedra through a per-prism centre
-//!    node, which is conforming for *any* triangulation;
+//! 4. layers are extruded along the axis and **every** triangular prism is split into eight
+//!    tetrahedra through a per-prism centre node. (A three-tetrahedron prism split was considered
+//!    and rejected: it is face-conforming only when each triangle can give one of its edges to the
+//!    shared edge and every interior edge is claimed by exactly one neighbour — a matching
+//!    condition that already fails by counting on this mesher's red-refined cross-sections at
+//!    refinement level >= 2 (`T = 32 < E_interior = 40`), see `raw/prism_split_conformity.log`.
+//!    The centre-node split keeps every boundary triangle identical between neighbours, so it
+//!    conforms for *any* triangulation;)
 //! 5. the resulting mesh is re-validated by [`TetMesh::from_raw`] and measured
 //!    ([`PrismMeshReport`]): total volume against the surface volume, boundary-node distance to the
 //!    input surface, interior nodes inside the solid, conformity and element quality.

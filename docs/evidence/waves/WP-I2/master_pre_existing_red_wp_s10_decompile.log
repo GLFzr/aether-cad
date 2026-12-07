@@ -1,0 +1,178 @@
+# master-only reproduction (task/WP-I2 is not involved)
+# repo: G:/newcad (master branch working tree), HEAD:
+58413524dcf5fdb4d2067559adf1ca1947edc482
+# command: CARGO_TARGET_DIR=G:/newcad/target/wt/WP-I2-red cargo test -j 1 -p aether-mcp --test wp_s10_mcp_decompile mcp_decompile_reports_lossy
+# exit code: 101
+   Compiling unicode-ident v1.0.27
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling syn v2.0.119
+   Compiling syn v3.0.10
+   Compiling windows-link v0.2.1
+   Compiling libm v0.2.16
+   Compiling num-traits v0.2.19
+   Compiling bytemuck_derive v1.12.1
+   Compiling bytemuck v1.25.2
+   Compiling cfg_aliases v0.2.2
+   Compiling log v0.4.35
+   Compiling foldhash v0.2.0
+   Compiling equivalent v1.0.3
+   Compiling thiserror v2.0.21
+   Compiling hashbrown v0.17.2
+   Compiling windows-strings v0.5.1
+   Compiling windows-result v0.4.1
+   Compiling thiserror-impl v2.0.21
+   Compiling serde_derive v1.0.229
+   Compiling windows-interface v0.59.3
+   Compiling windows-implement v0.60.2
+   Compiling khronos_api v3.1.0
+   Compiling windows-core v0.62.2
+   Compiling serde v1.0.229
+   Compiling indexmap v2.14.2
+   Compiling bitflags v2.13.2
+   Compiling unicode-width v0.1.14
+   Compiling rustc-hash v1.1.0
+   Compiling zerocopy v0.8.66
+   Compiling safe_arch v0.7.4
+   Compiling zerocopy-derive v0.8.66
+   Compiling xml-rs v0.8.29
+   Compiling gl_generator v0.14.0
+   Compiling wide v0.7.33
+   Compiling naga-types v30.0.2
+   Compiling num-complex v0.4.6
+   Compiling naga v30.0.2
+   Compiling approx v0.5.1
+   Compiling num-integer v0.1.47
+   Compiling windows-threading v0.2.1
+   Compiling libloading v0.8.9
+   Compiling ash v0.38.0+1.3.281
+   Compiling libc v0.2.191
+   Compiling parking_lot_core v0.9.12
+   Compiling bit-vec v0.9.1
+   Compiling bit-set v0.10.0
+   Compiling windows-future v0.3.2
+   Compiling num-rational v0.4.2
+   Compiling simba v0.9.1
+   Compiling half v2.7.1
+   Compiling glutin_wgl_sys v0.6.1
+   Compiling codespan-reporting v0.13.1
+   Compiling spirv v0.4.0+sdk-1.4.341.0
+   Compiling windows-numerics v0.3.1
+   Compiling windows-collections v0.3.2
+   Compiling nalgebra-macros v0.2.2
+   Compiling crossbeam-utils v0.8.23
+   Compiling smallvec v1.16.6
+   Compiling arrayvec v0.7.9
+   Compiling scopeguard v1.2.0
+   Compiling allocator-api2 v0.2.22
+   Compiling khronos-egl v6.0.0
+   Compiling once_cell v1.21.4
+   Compiling static_assertions v1.1.0
+   Compiling raw-window-handle v0.6.2
+   Compiling nalgebra v0.33.3
+   Compiling wgpu-types v30.0.2
+   Compiling hashbrown v0.16.1
+   Compiling lock_api v0.4.14
+   Compiling windows v0.62.2
+   Compiling aether-contracts v0.1.0 (G:\newcad\crates\aether-contracts)
+   Compiling wgpu-hal v30.0.2
+   Compiling crossbeam-epoch v0.9.21
+   Compiling simd-adler32 v0.3.10
+   Compiling presser v0.3.1
+   Compiling gpu-allocator v0.28.0
+   Compiling parking_lot v0.12.5
+   Compiling wgpu-naga-bridge v30.0.2
+   Compiling ordered-float v5.5.1
+   Compiling windows-sys v0.61.2
+   Compiling glow v0.17.0
+   Compiling renderdoc-sys v1.1.0
+   Compiling crossbeam-deque v0.8.8
+   Compiling profiling v1.0.18
+   Compiling range-alloc v0.1.5
+   Compiling adler2 v2.0.1
+   Compiling winapi-util v0.1.11
+   Compiling aether-math v0.1.0 (G:\newcad\crates\aether-math)
+   Compiling wgpu-core v30.0.2
+   Compiling litrs v1.1.0
+   Compiling rayon-core v1.13.0
+   Compiling thiserror v1.0.69
+   Compiling document-features v0.2.12
+   Compiling aether-kernel v0.1.0 (G:\newcad\crates\aether-kernel)
+   Compiling termcolor v1.4.1
+   Compiling wgpu-core-deps-windows-linux-android v30.0.2
+   Compiling miniz_oxide v0.9.1
+   Compiling wgpu v30.0.2
+   Compiling thiserror-impl v1.0.69
+   Compiling bit-vec v0.6.3
+   Compiling bit-set v0.5.3
+   Compiling flate2 v1.1.11
+   Compiling codespan-reporting v0.11.1
+   Compiling miniz_oxide v0.8.9
+   Compiling fdeflate v0.3.7
+   Compiling unicode-xid v0.2.6
+   Compiling hexf-parse v0.2.1
+   Compiling either v1.19.0
+   Compiling bitflags v1.3.2
+   Compiling png v0.17.16
+   Compiling rayon v1.12.0
+   Compiling naga v0.19.2
+   Compiling aether-lang v0.1.0 (G:\newcad\crates\aether-lang)
+   Compiling aether-assembly v0.1.0 (G:\newcad\crates\aether-assembly)
+   Compiling aether-render v0.1.0 (G:\newcad\crates\aether-render)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\crates\aether-decompiler)
+   Compiling base64 v0.22.1
+   Compiling aether-mcp v0.1.0 (G:\newcad\crates\aether-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3m 21s
+     Running tests\wp_s10_mcp_decompile.rs (target/wt/WP-I2-red\debug\deps\wp_s10_mcp_decompile-d70082897f31eb3b.exe)
+
+running 1 test
+test mcp_decompile_reports_lossy ... FAILED
+
+failures:
+
+---- mcp_decompile_reports_lossy stdout ----
+{
+  "absolute_volume_error_percent": 48.018124593075974,
+  "content": [
+    {
+      "text": "Recognised 3 feature(s) from the active B-Rep snapshot and emitted .aether DSL; re-evaluated round trip: 182571.593 mm^3 vs 123344.080 mm^3 source (+48.0181% volume error, lossy: true).",
+      "type": "text"
+    }
+  ],
+  "degraded": true,
+  "degraded_reason": "the decompiled DSL rebuilds a solid with a +48.0181% volume error (+59227.514 mm^3), above the 0.1% lossy threshold",
+  "dsl": "// Decompiled from STEP B-Rep via AETHER AAG Engine\n@param(group = \"Base\", min = 10mm, max = 500mm)\nparam base_length = 35.000mm;\n@param(group = \"Base\", min = 10mm, max = 500mm)\nparam base_width = 34.902mm;\n@param(group = \"Base\", min = 1mm, max = 200mm)\nparam base_height = 155.000mm;\n@param(group = \"Finishing\", min = 0.2mm, max = 25mm)\nparam edge_fillet_r_1 = 13.750mm;\n\nlet pocket_tool_1 = extrude(width = 8.000mm, depth = 4.000mm, distance = 40.000mm, origin = [-4.000mm, 8.500mm, 55.000mm], normal = [0mm, 0mm, 1mm]);\nlet shaft = box(dx = base_length, dy = base_width, dz = base_height)\n    |> fillet(target = edges(convex && axis_max(+Z)), radius = edge_fillet_r_1)\n    |> boolean_subtract(tool = pocket_tool_1)\n;\n",
+  "lossy": true,
+  "lossy_threshold_percent": 0.1,
+  "parameters": [
+    "base_length",
+    "base_width",
+    "base_height",
+    "edge_fillet_r_1"
+  ],
+  "part_name": "shaft",
+  "recognized_feature_count": 3,
+  "reconstructed_volume_mm3": 182571.5933555469,
+  "source": "kernel",
+  "source_edge_count": 31,
+  "source_face_count": 19,
+  "source_step_index": 14,
+  "source_volume_mm3": 123344.07955611085,
+  "status": "ok",
+  "supported": true,
+  "tool": "aether_decompile_step_to_dsl",
+  "volume_error_mm3": 59227.513799436056,
+  "volume_error_percent": 48.018124593075974
+}
+
+thread 'mcp_decompile_reports_lossy' (179568) panicked at crates\aether-mcp\tests\wp_s10_mcp_decompile.rs:128:17:
+the measured pair (reconstructed 182571.593356 mm^3, error +48.018125%) does not match any measured backend pin: [("analytic HybridGeometryKernel (default build)", 183092.38983120714, 48.44035521617084), ("OCCT AutoKernel (--features occt)", 184551.65937496797, 49.62344365382626)]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    mcp_decompile_reports_lossy
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.18s
+
+error: test failed, to rerun pass `-p aether-mcp --test wp_s10_mcp_decompile`
