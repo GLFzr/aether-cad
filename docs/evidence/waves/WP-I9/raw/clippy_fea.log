@@ -1,0 +1,5 @@
+$ cargo clippy -j 2 -p aether-fea --all-targets -- -D warnings
+# tree: 738ecdb fix(wp-i9): review follow-ups - explicit quadratic element_type assertion (B5), prune stale 3-tet module comment (B3), document negative_tet_count as post-normalization census (B8)
+    Checking aether-fea v0.1.0 (G:\newcad\.worktrees\WP-I9\crates\aether-fea)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.90s
+exit=0

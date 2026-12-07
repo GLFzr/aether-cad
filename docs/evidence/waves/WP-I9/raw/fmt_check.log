@@ -1,0 +1,3 @@
+$ cargo fmt --all -- --check
+# tree: 738ecdb fix(wp-i9): review follow-ups - explicit quadratic element_type assertion (B5), prune stale 3-tet module comment (B3), document negative_tet_count as post-normalization census (B8)
+exit=0

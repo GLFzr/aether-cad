@@ -1,0 +1,30 @@
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-contracts)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-lang)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-assembly)
+   Compiling aether-render v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-render)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-decompiler)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-app)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-mcp)
+warning: constant `OCCT_OWNED_SOURCE` is never used
+  --> crates\aether-app\tests\wp_k9_tolerance_product.rs:36:7
+   |
+36 | const OCCT_OWNED_SOURCE: &str = "let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm)\n\
+   |       ^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aether-app` (test "wp_k9_tolerance_product") generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 21s
+     Running tests\wp_k9_tolerance_product.rs (G:/newcad/target/WP-K9\debug\deps\wp_k9_tolerance_product-bb2426559153192a.exe)
+
+running 4 tests
+test shipped_pocket_fixture_reports_the_boolean_rule ... ok
+test tolerance_is_reported_on_the_evaluate_snapshot ... ok
+test tolerance_propagates_through_a_boolean_step_on_the_product_path ... ok
+test tolerance_report_does_not_disturb_the_delivery ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+EXIT=0

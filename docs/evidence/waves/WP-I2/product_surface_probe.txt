@@ -1,10 +1,13 @@
-== product-surface probe (aether-app --serve, shipped HTTP + /api/mcp entry points) ==
+== product-surface probe (shipped aether-app --serve, HTTP + /api/mcp only) ==
+repo_head=167f7b139ba128f77af2bc82f74703945a74af17
+binary_sha256=63685f197b8ab7a85bd8395256c1a73dd4ce3eeafba040e1f14bfae2b6ae6270
+kernel=AETHER-KERNEL-L6
 
 == 1. POST /api/evaluate: tolerance + GD&T model ==
 http_status=200 snapshots=1 parameters=['bore_d']
 tolerance metadata of the parsed parameter: upper=0.021 lower=-0.021
 
-== 2. POST /api/export/stp: AP242 PMI entities ==
+== 2. POST /api/export/stp: AP242 PMI entities (B1: graph closure) ==
 http_status=200 stp_bytes=15909
 entity DIMENSIONAL_SIZE_WITH_PATH   count=1
 entity GEOMETRIC_TOLERANCE          count=1
@@ -12,10 +15,12 @@ entity DATUM_FEATURE                count=1
 entity MANIFOLD_SOLID_BREP          count=1
 entity ADVANCED_FACE                count=6
 entity FACE_SURFACE                 count=0
-schema=True
-  #337 = DATUM_FEATURE('A',#13,.T.);
-  #339 = GEOMETRIC_TOLERANCE('FLATNESS','FLATNESS|datums:A',#336,#13);
-  #340 = DIMENSIONAL_SIZE_WITH_PATH('bore_d','plus_minus_bounds:2.4000000E1/2.1000000E-2/-2.1000000E-2',#13);
+entity_graph={"definitions": 339, "references": 333, "undefined_references": []}
+entity_graph_closed=True
+  #336 = DATUM_FEATURE('A',#13,.T.);
+  #337 = LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE(5.0000000E-2),#5);
+  #338 = GEOMETRIC_TOLERANCE('FLATNESS','FLATNESS|datums:A',#337,#13);
+  #339 = DIMENSIONAL_SIZE_WITH_PATH('bore_d','plus_minus_bounds:2.4000000E1/2.1000000E-2/-2.1000000E-2',#13);
 
 == 3. DFM: ±0.001 mm band participates (via /api/mcp) ==
 http_status=200 supported=True violation_count=1 tolerance_count=1 tolerance_violations=1
