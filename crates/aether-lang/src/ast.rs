@@ -38,8 +38,25 @@ pub struct ParamDecl {
     pub step: f64,
     pub default_value: f64,
     pub unit: PhysicalUnit,
+    /// WP-I2 / M09: upper **signed** deviation of the tolerance band, in the parameter's declared
+    /// unit (like `min` / `max` / `default_value`). `None` = the parameter carries no tolerance,
+    /// which is the common nominal-only case and must never become a zero-width PMI band.
+    #[serde(default)]
     pub tolerance_upper: Option<f64>,
+    /// WP-I2 / M09: lower **signed** deviation (`<= 0`) in the parameter's declared unit.
+    #[serde(default)]
     pub tolerance_lower: Option<f64>,
+    /// WP-I2 / M09: unit the tolerance literal was written in (`+-0.02mm` => mm). A unit-less
+    /// tolerance literal (`+-0.02`) records `Dimensionless` and is read in the parameter's own
+    /// unit; a unit whose physical dimension differs from the parameter's is refused by
+    /// [`crate::tolerance::ToleranceModel::from_module`].
+    #[serde(default)]
+    pub tolerance_unit: Option<PhysicalUnit>,
+    /// WP-I2 / M09: `true` when the band came from explicit `upper_tol` / `lower_tol` arguments
+    /// (unilateral / size-code style) instead of a symmetric `+-` literal. Recorded so the model
+    /// snapshot can distinguish the two declaration forms.
+    #[serde(default)]
+    pub tolerance_declared_by_explicit: bool,
     pub literal_span: SourceSpanContract,
 }
 

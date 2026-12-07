@@ -1,9 +1,10 @@
-use aether_assembly::dfm::{DfmAuditor, DfmBodyRole, ManufacturingProcess};
+use aether_assembly::dfm::{tolerance_capability, DfmAuditor, DfmBodyRole, ManufacturingProcess};
 use aether_assembly::fea_lite::FastVoxelFeaSolver;
 use aether_assembly::kinematics::{AssemblyJoint, JointKind, MechanismAssembly, RigidBodyPart};
+use aether_assembly::tolerance::{inspection_plan, worst_case_clearance, ClearanceContribution};
 use aether_contracts::{
     ConstructiveOpKind, ConstructiveStepSnapshot, EdgeMetadataContract, FaceMetadataContract, GeometryKernelTrait,
-    MassPropertyAccuracy, SemanticPredicateContract, SemanticSelectorContract, SolidMetricsContract,
+    MassPropertyAccuracy, PhysicalUnit, SemanticPredicateContract, SemanticSelectorContract, SolidMetricsContract,
     SpatialAnchorContract, TessellatedSolidContract, TopologyDomain, DEFAULT_MATERIAL_DENSITY_KG_M3,
 };
 // Only the OCCT-gated STEP import report/classification helpers need these; a non-OCCT build must not
@@ -18,16 +19,21 @@ use aether_decompiler::honesty::{decompile_snapshot_verified, DecompileError};
 // instead of silently returning empty data (see docs/evidence/T5.5.log).
 #[cfg(feature = "occt")]
 use aether_kernel::auto_kernel::AutoKernel;
-use aether_kernel::hlr_drafting::{AnalyticalHlrEngine, HlrViewProjection, OrthoProjectionView};
+use aether_kernel::hlr_drafting::{
+    AnalyticalHlrEngine, DimensionSeed, DimensionTolerance, DrawingSpec, HlrViewProjection, OrthoProjectionView,
+};
 use aether_kernel::iges_io::Iges53Exporter;
 use aether_kernel::mesh_3mf_stl::{export_3mf_bytes, export_ascii_stl};
 use aether_kernel::sdf::{generate_lattice_infill_mesh, LatticeKind};
 #[cfg(not(feature = "occt"))]
 use aether_kernel::step_io::StepPart21Writer;
+use aether_kernel::step_io::{attach_ap242_pmi, census_step_pmi};
 #[cfg(not(feature = "occt"))]
 use aether_kernel::tessellator::HybridGeometryKernel;
+use aether_lang::ast::ModuleAst;
 use aether_lang::evaluator::IncrementalDagEvaluator;
 use aether_lang::parser::parse_aether_module;
+use aether_lang::tolerance::{pmi_from_module, ToleranceModel};
 use aether_render::constructive_player::ConstructiveTimelinePlayer;
 use aether_render::headless_vlm::HeadlessVlmSheetRenderer;
 use aether_render::visual_diff::compute_3d_git_visual_diff;
@@ -396,6 +402,61 @@ pub fn list_mcp_tools() -> Vec<McpToolSpec> {
                 }
             }),
         },
+        McpToolSpec {
+            name: "aether_import_dxf",
+            description: "Import a 2D ASCII DXF drawing (LINE / ARC / CIRCLE / LWPOLYLINE, with LWPOLYLINE bulges) and assemble it into closed, extrudable sketch profiles. Returns the profile count (with region/hole nesting), the exact area integrated in closed form over the drawing's lines and arcs, the bounding box, per-entity/per-layer counts and the unit conversion applied. A chain that does not close, a self-intersecting loop, a junction of three or more segments, or a geometric entity type this reader does not understand is an explicit error — never a silently repaired or partial profile.",
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "Path to a .dxf file on the machine running this server. Exactly one of path / dxf_base64 / dxf_text must be supplied."
+                    },
+                    "dxf_base64": {
+                        "type": "string",
+                        "description": "The DXF bytes, standard base64 (RFC 4648 \u{a7}4). Exactly one of path / dxf_base64 / dxf_text must be supplied."
+                    },
+                    "dxf_text": {
+                        "type": "string",
+                        "description": "The DXF file as inline text. Exactly one of path / dxf_base64 / dxf_text must be supplied."
+                    },
+                    "endpoint_tolerance_mm": {
+                        "type": ["number", "null"],
+                        "description": "Distance (mm) within which two segment endpoints are the same vertex (default 1e-5)."
+                    },
+                    "chord_tolerance_mm": {
+                        "type": ["number", "null"],
+                        "description": "Chord deviation (mm) of the tessellated extrusion polygon (default 1e-3). The reported area is exact and does not depend on it."
+                    },
+                    "layers": {
+                        "type": ["array", "null"],
+                        "items": { "type": "string" },
+                        "description": "Only read entities on these layers; entities on other layers are counted in skipped_layer_entity_count. Omit to read every layer."
+                    }
+                }
+            }),
+        },
+        McpToolSpec {
+            name: "aether_import_iges",
+            description: "Import an IGES-5 drawing's curve entities: type 110 lines, type 100 circular arcs, type 102 composite curves (membership validated) and type 124 transformation matrices (applied, and composed with a composite's matrix). Returns the exact curve-entity counts, the applied-transform count, the bounding box, and — when the drawing is planar — the same closed-profile summary (loop count, exact area) the DXF importer produces. Type 126 b-spline curves are counted but not converted to profile segments. An unreadable, non-fixed-column or curve-less payload is an explicit error.",
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "Path to a .igs/.iges file on the machine running this server. Exactly one of path / iges_base64 / iges_text must be supplied."
+                    },
+                    "iges_base64": {
+                        "type": "string",
+                        "description": "The IGES bytes, standard base64 (RFC 4648 \u{a7}4). Exactly one of path / iges_base64 / iges_text must be supplied."
+                    },
+                    "iges_text": {
+                        "type": "string",
+                        "description": "The IGES file as inline fixed-column text. Exactly one of path / iges_base64 / iges_text must be supplied."
+                    }
+                }
+            }),
+        },
     ]
 }
 
@@ -558,6 +619,138 @@ fn analytic_solid_unavailable(
          solid analytic-owned (box / cylinder / extrude / revolve / sweep / loft / boolean); the analytic \
          channels are available in both builds for analytic-owned handles",
     )
+}
+
+/// WP-I2 / M09: the validated tolerance snapshot of the loaded model.
+///
+/// Parsing the stored source is deliberate: the HTTP failure path clears `state.source_code`, so
+/// re-parsing on demand can never serve tolerances for a program that is no longer loaded. An
+/// empty source is an empty model (no tolerance), not an error.
+fn tolerance_model_of_source(source: &str) -> Result<ToleranceModel, String> {
+    if source.trim().is_empty() {
+        return Ok(ToleranceModel::default());
+    }
+    let ast = parse_aether_module(source)
+        .map_err(|diagnostic| format!("the stored source can no longer be parsed for tolerances: {diagnostic}"))?;
+    ToleranceModel::from_module(&ast)
+}
+
+fn tolerance_model_of_state(state: &McpWorkspaceState) -> Result<ToleranceModel, String> {
+    tolerance_model_of_source(&state.source_code)
+}
+
+/// Convert a `PhysicalUnit`-annotated length to millimetres (drawing seeds need mm).
+fn length_to_mm(value: f64, unit: PhysicalUnit) -> Option<f64> {
+    match unit {
+        PhysicalUnit::Millimeter => Some(value),
+        PhysicalUnit::Centimeter => Some(value * 10.0),
+        PhysicalUnit::Meter => Some(value * 1000.0),
+        PhysicalUnit::Inch => Some(value * 25.4),
+        _ => None,
+    }
+}
+
+/// The drawing dimension source of the loaded model: `@param` lengths (carrying their tolerance
+/// band) plus planar-sketch distance constraints. This is the same source definition the HTTP
+/// drawing channel uses, extended with the WP-I2 tolerance snapshot so the delivered DXF states
+/// the band instead of only the nominal value.
+fn drawing_seeds_from_model(ast: &ModuleAst, tolerance_model: &ToleranceModel) -> (Vec<DimensionSeed>, Vec<String>) {
+    let mut seeds = Vec::new();
+    let mut skipped = Vec::new();
+    for param in &ast.params {
+        match length_to_mm(param.default_value, param.unit) {
+            Some(mm) if mm.is_finite() && mm > 0.0 => {
+                let seed = DimensionSeed::parameter(param.name.clone(), mm);
+                let seed = match tolerance_model.tolerance_of(&param.name) {
+                    Some(tolerance) => match (tolerance.upper_deviation_mm(), tolerance.lower_deviation_mm()) {
+                        (Some(upper), Some(lower)) => match DimensionTolerance::new(upper, lower) {
+                            Ok(band) => seed.with_tolerance(Some(band)),
+                            Err(reason) => {
+                                skipped.push(format!(
+                                    "parameter '{}' has an unusable tolerance band for the drawing: {reason}",
+                                    param.name
+                                ));
+                                seed
+                            }
+                        },
+                        _ => seed,
+                    },
+                    None => seed,
+                };
+                seeds.push(seed);
+            }
+            _ => skipped.push(format!(
+                "parameter '{}' (unit {:?}) is not a linear length and has no drawing dimension",
+                param.name, param.unit
+            )),
+        }
+    }
+    for sketch in &ast.sketches {
+        for (index, item) in sketch.items.iter().enumerate() {
+            if let aether_lang::ast::SketchItemAst::Constraint {
+                kind,
+                scalar: Some(value),
+                ..
+            } = item
+            {
+                if kind == "distance" || kind == "dist_line" {
+                    if value.is_finite() && *value > 0.0 {
+                        seeds.push(DimensionSeed::sketch_distance(
+                            format!("sketch:{}:{}", sketch.name, index),
+                            *value,
+                        ));
+                    } else {
+                        skipped.push(format!(
+                            "sketch '{}' constraint #{} has a non-positive distance",
+                            sketch.name, index
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    (seeds, skipped)
+}
+
+/// Parse and answer the optional `worst_case_clearance` request of the DFM tool.
+///
+/// Request shape:
+/// `{"nominal_mm": 0.1, "contributions": [{"name": "hole_d", "sign": 1}, {"name": "shaft_d", "sign": -1}]}`.
+/// Absent → `Value::Null` (no stack-up was asked for). The arithmetic worst-case extremes and the
+/// interference flag come from [`worst_case_clearance`], which refuses a contribution without a
+/// declared tolerance instead of assuming the dimension is exact.
+fn parse_worst_case_request(args: &Value, model: &ToleranceModel) -> Result<Value, String> {
+    let Some(request) = args.get("worst_case_clearance").filter(|value| !value.is_null()) else {
+        return Ok(Value::Null);
+    };
+    let Some(nominal_mm) = request["nominal_mm"].as_f64() else {
+        return Err("worst_case_clearance.nominal_mm is required (the nominal clearance in millimetres)".to_string());
+    };
+    let Some(rows) = request["contributions"].as_array() else {
+        return Err(
+            "worst_case_clearance.contributions must be an array of {name, sign} rows (sign = +1 when \
+             a larger feature widens the gap, -1 when it narrows it)"
+                .to_string(),
+        );
+    };
+    let mut contributions = Vec::with_capacity(rows.len());
+    for row in rows {
+        let Some(name) = row["name"].as_str().filter(|name| !name.trim().is_empty()) else {
+            return Err("worst_case_clearance.contributions[] entry has no string `name`".to_string());
+        };
+        let Some(sign) = row["sign"].as_f64() else {
+            return Err(format!(
+                "worst_case_clearance contribution '{name}' has no numeric `sign` (+1 or -1)"
+            ));
+        };
+        contributions.push(ClearanceContribution {
+            name: name.to_string(),
+            sign,
+        });
+    }
+    let stack = worst_case_clearance(nominal_mm, model, &contributions)?;
+    serde_json::to_value(stack)
+        .map_err(|error| format!("the worst-case clearance result cannot be serialised: {error}"))
 }
 
 /// Human-readable name of the kernel the workspace drives (used in tool prose only).
@@ -1413,6 +1606,469 @@ fn declared_file_schema_text(bytes: &[u8]) -> Option<String> {
 }
 
 // ---------------------------------------------------------------------------
+// WP-D6 / M05-M26: 2D drawing import (DXF / IGES)
+// ---------------------------------------------------------------------------
+//
+// The geometry readers live in `aether-kernel` (`dxf_import` / `iges_import`) and are format-level,
+// not handle-level: an imported drawing is a **sketch profile**, so these tools deliberately do not
+// allocate a solid handle and do not replace the workspace's active body. They answer with the
+// summary a downstream extrusion or review needs — loop count, exact area, bbox, entity counts —
+// and with the explicit refusal the readers produce for a payload that cannot become a profile.
+//
+// `aether_kernel::profile2d` computes the area in closed form over the exact lines/arcs, so
+// `area_mm2` below is the drawing's area and not the area of the tessellated polygon; the polygon's
+// own area is reported next to it (`tessellated_area_mm2`) so the two can never be confused.
+
+/// One decoded drawing payload plus the provenance label echoed in the report.
+struct DrawingImportPayload {
+    bytes: Vec<u8>,
+    origin: String,
+}
+
+/// Resolve **exactly one** of `path` / `<prefix>_text` / `<prefix>_base64` into payload bytes.
+///
+/// A malformed argument is the caller's problem and becomes an explicit `unsupported` refusal (the
+/// MCP convention for "the request cannot be honoured"), never a fabricated empty drawing.
+fn resolve_drawing_import_payload(
+    tool: &str,
+    args: &Value,
+    format_label: &str,
+    text_key: &str,
+    base64_key: &str,
+) -> Result<DrawingImportPayload, Value> {
+    let path = args
+        .get("path")
+        .and_then(Value::as_str)
+        .filter(|value| !value.trim().is_empty());
+    let base64_text = args
+        .get(base64_key)
+        .and_then(Value::as_str)
+        .filter(|value| !value.trim().is_empty());
+    let inline_text = args
+        .get(text_key)
+        .and_then(Value::as_str)
+        .filter(|value| !value.trim().is_empty());
+    let supplied =
+        usize::from(path.is_some()) + usize::from(base64_text.is_some()) + usize::from(inline_text.is_some());
+    match supplied {
+        0 => Err(tool_unsupported(
+            tool,
+            format!(
+                "no {format_label} payload was supplied: this tool needs exactly one of `path` (a file on this \
+                 host), `{base64_key}` (base64 bytes) or `{text_key}` (inline text)"
+            ),
+            format!("pass one payload as `path`, `{base64_key}` or `{text_key}`; a request without bytes cannot import a drawing and must not invent one"),
+        )),
+        1 => {
+            if let Some(path) = path {
+                return match std::fs::read(path) {
+                    Ok(bytes) => Ok(DrawingImportPayload {
+                        bytes,
+                        origin: format!("file:{path}"),
+                    }),
+                    Err(error) => Err(tool_unsupported(
+                        tool,
+                        format!("the {format_label} file at `{path}` could not be read: {error}"),
+                        format!("pass a path this process can read, or send the bytes with `{base64_key}` or `{text_key}`"),
+                    )),
+                };
+            }
+            if let Some(base64_text) = base64_text {
+                use base64::Engine as _;
+                let encoded: String = base64_text.chars().filter(|character| !character.is_whitespace()).collect();
+                return match base64::engine::general_purpose::STANDARD.decode(&encoded) {
+                    Ok(bytes) => Ok(DrawingImportPayload {
+                        bytes,
+                        origin: "base64".to_string(),
+                    }),
+                    Err(error) => Err(tool_unsupported(
+                        tool,
+                        format!("`{base64_key}` is not valid base64: {error}"),
+                        "encode the raw bytes with standard base64 (RFC 4648 \u{a7}4), or pass `path`",
+                    )),
+                };
+            }
+            let text = inline_text.expect("supplied == 1 and all three filters proved the inline text is the one");
+            Ok(DrawingImportPayload {
+                bytes: text.as_bytes().to_vec(),
+                origin: "text".to_string(),
+            })
+        }
+        ambiguous => Err(tool_unsupported(
+            tool,
+            format!(
+                "{ambiguous} {format_label} payloads were supplied (`path` / `{base64_key}` / `{text_key}`); \
+                 exactly one is allowed, otherwise which bytes to import would be ambiguous"
+            ),
+            format!("pass exactly one of path / {base64_key} / {text_key}"),
+        )),
+    }
+}
+
+/// Read an optional positive finite millimetre tolerance argument.
+fn optional_tolerance_mm(tool: &str, args: &Value, key: &str, default: f64) -> Result<f64, Value> {
+    match args.get(key) {
+        None => Ok(default),
+        Some(value) if value.is_null() => Ok(default),
+        Some(value) => match value.as_f64() {
+            Some(number) if number.is_finite() && number > 0.0 => Ok(number),
+            _ => Err(tool_unsupported(
+                tool,
+                format!("`{key}` must be a finite number of millimetres > 0"),
+                format!("pass e.g. {default} or omit the argument to use the documented default"),
+            )),
+        },
+    }
+}
+
+/// The loop table shared by both import reports.
+fn profile_loops_json(report: &aether_kernel::profile2d::CompositeProfile) -> Value {
+    let loops: Vec<Value> = report
+        .loops
+        .iter()
+        .map(|loop_| {
+            json!({
+                "index": loop_.index,
+                "depth": loop_.depth,
+                "is_hole": loop_.is_hole,
+                "area_mm2": loop_.area_mm2,
+                "signed_area_mm2": loop_.signed_area_mm2,
+                "segment_count": loop_.segment_count,
+                "vertex_count": loop_.vertex_count,
+                "perimeter_mm": loop_.perimeter_mm,
+                "chord_count": loop_.chord_count,
+                "bbox_min_mm": loop_.bbox_min,
+                "bbox_max_mm": loop_.bbox_max,
+            })
+        })
+        .collect();
+    let extrusion: Vec<Value> = report
+        .extrusion_profiles
+        .iter()
+        .map(|profile| {
+            json!({
+                "outer_vertex_count": profile.outer.len().saturating_sub(1),
+                "hole_count": profile.holes.len(),
+                "hole_vertex_counts": profile.holes.iter().map(|hole| hole.len().saturating_sub(1)).collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+    json!({
+        "loops": loops,
+        "extrusion_profiles": extrusion,
+        "region_count": report.region_count,
+        "hole_count": report.hole_count,
+        "net_area_mm2": report.net_area_mm2,
+        // The profile's own 2D box, under a distinct name: the IGES report also carries a 3D curve
+        // bounding box at the top level, and the two must never overwrite each other.
+        "profile_bbox_min_mm": report.bbox_min,
+        "profile_bbox_max_mm": report.bbox_max,
+        "closure_gap_max_mm": report.closure_gap_max_mm,
+        "perimeter_mm": report.perimeter_mm,
+        "chord_tolerance_mm": report.chord_tolerance_mm,
+        "chord_limit_reason": report.chord_limit_reason,
+    })
+}
+
+/// Build the DXF import response from payload bytes.
+///
+/// Shared by the MCP tool and `POST /api/import/dxf` (the HTTP layer passes the raw request body
+/// straight in, so a caller never has to base64-encode a file it already has).
+pub fn import_dxf_bytes(
+    state: &mut McpWorkspaceState,
+    tool: &str,
+    bytes: &[u8],
+    origin: &str,
+    endpoint_tolerance_mm: f64,
+    chord_tolerance_mm: f64,
+    layers: Option<Vec<String>>,
+) -> Result<Value, String> {
+    // A drawing import produces a sketch profile, not a solid handle, so it neither reads nor
+    // mutates the workspace's geometry; the unused state is dropped explicitly rather than silently.
+    let _ = &state;
+    let text = std::str::from_utf8(bytes).map_err(|error| {
+        format!(
+            "the DXF payload is not valid UTF-8 text ({error}); an ASCII DXF is text and a binary DXF must be \
+             re-exported as ASCII"
+        )
+    })?;
+    let options = aether_kernel::dxf_import::DxfImportOptions {
+        endpoint_tolerance_mm,
+        chord_tolerance_mm,
+        layers,
+    };
+    let report = aether_kernel::dxf_import::import_dxf_profile_with_options(text, &options)
+        .map_err(|error| format!("the DXF drawing could not be imported: {error}"))?;
+
+    let mut degraded_reasons: Vec<String> = Vec::new();
+    if report.out_of_plane_entity_count > 0 {
+        degraded_reasons.push(format!(
+            "{} entity/entities carried a non-zero Z coordinate and were projected onto Z = 0; the profile is the \
+             drawing's projection, not its 3D geometry",
+            report.out_of_plane_entity_count
+        ));
+    }
+    if let Some(reason) = &report.profile.chord_limit_reason {
+        degraded_reasons.push(reason.clone());
+    }
+    let degraded = !degraded_reasons.is_empty();
+    let degraded_reason = if degraded {
+        Some(degraded_reasons.join("; "))
+    } else {
+        None
+    };
+
+    let text_summary = format!(
+        "imported a {:.1} x {:.1} mm DXF profile set from {origin}: {} closed loop(s) ({} outer, {} hole), exact \
+         area {:.6} mm^2, bbox [{:.6}, {:.6}]..[{:.6}, {:.6}] mm, {} entity record(s), {} extrusion profile(s)",
+        report.profile.bbox_max[0] - report.profile.bbox_min[0],
+        report.profile.bbox_max[1] - report.profile.bbox_min[1],
+        report.profile.loops.len(),
+        report.profile.region_count,
+        report.profile.hole_count,
+        report.profile.net_area_mm2,
+        report.profile.bbox_min[0],
+        report.profile.bbox_min[1],
+        report.profile.bbox_max[0],
+        report.profile.bbox_max[1],
+        report.entities.len(),
+        report.profile.extrusion_profiles.len(),
+    );
+
+    let mut payload = json!({
+        "format": "DXF",
+        "payload_origin": origin,
+        "payload_bytes": bytes.len(),
+        // D17-shaped honesty: this result is a 2D sketch profile, not a B-Rep, and the exactness of
+        // the area is stated explicitly rather than left to the reader.
+        "profile_representation": "EXACT_LINE_AND_ARC_PROFILE",
+        "degraded": degraded,
+        "degraded_reason": degraded_reason,
+        "accuracy": {
+            "kind": "EXACT",
+            "chord_tolerance_mm": report.profile.chord_tolerance_mm,
+            "note": "the reported area/perimeter are integrated in closed form over the exact lines and arcs; \
+                     the chord tolerance applies only to the tessellated extrusion polygons",
+        },
+        // Profile summary.
+        "profile_count": report.profile.loops.len(),
+        "region_count": report.profile.region_count,
+        "hole_count": report.profile.hole_count,
+        "area_mm2": report.profile.net_area_mm2,
+        // A DXF drawing is 2D, so the drawing's bounding box is the profile's box.
+        "bbox_min_mm": report.profile.bbox_min,
+        "bbox_max_mm": report.profile.bbox_max,
+        "perimeter_mm": report.profile.perimeter_mm,
+        "extrusion_profile_count": report.profile.extrusion_profiles.len(),
+        // Source accounting.
+        "entity_counts": report.entity_counts,
+        "layer_counts": report.layer_counts,
+        "entity_record_count": report.entities.len(),
+        "skipped_layer_entity_count": report.skipped_layer_entity_count,
+        "skipped_non_geometric_count": report.skipped_non_geometric_count,
+        "acad_version": report.acad_version,
+        "insunits_code": report.insunits_code,
+        "source_units": report.source_units,
+        "units_source": report.units_source,
+        "length_scale_to_mm": report.length_scale_to_mm,
+        "out_of_plane_entity_count": report.out_of_plane_entity_count,
+        "duplicate_segment_count": report.duplicate_segment_count,
+        "arc_chord_total": report.profile.loops.iter().map(|loop_| loop_.chord_count).sum::<usize>(),
+        "units": { "length": "mm", "area": "mm^2" },
+        "workspace_effect": "none: a drawing import produces a sketch profile and does not allocate a solid \
+                             handle or replace the active body",
+    });
+    let profile = profile_loops_json(&report.profile);
+    if let Some(map) = payload.as_object_mut() {
+        if let Some(profile_map) = profile.as_object() {
+            for (key, value) in profile_map {
+                map.insert(key.clone(), value.clone());
+            }
+        }
+    }
+    Ok(tool_ok(tool, SOURCE_KERNEL, payload, Some(text_summary)))
+}
+
+/// Build the IGES import response from payload bytes.
+///
+/// Shared by the MCP tool and `POST /api/import/igs`.
+pub fn import_iges_bytes(
+    state: &mut McpWorkspaceState,
+    tool: &str,
+    bytes: &[u8],
+    origin: &str,
+) -> Result<Value, String> {
+    let _ = &state;
+    let text = std::str::from_utf8(bytes).map_err(|error| {
+        format!(
+            "the IGES payload is not valid UTF-8 text ({error}); an IGES-5 file is fixed-column ASCII and a binary \
+             IGES must be re-exported as ASCII"
+        )
+    })?;
+    let report = aether_kernel::iges_import::import_iges_curves(text)
+        .map_err(|error| format!("the IGES drawing could not be imported: {error}"))?;
+
+    let mut degraded_reasons: Vec<String> = Vec::new();
+    if report.not_converted_curve_count > 0 {
+        degraded_reasons.push(format!(
+            "{} b-spline (type 126) curve(s) were counted but not converted into profile segments; the profile \
+             below therefore does not include them",
+            report.not_converted_curve_count
+        ));
+    }
+    if report.bbox_includes_control_polygons {
+        degraded_reasons.push(
+            "the reported bounding box includes the control polygons of type 126 curves (a conservative hull \
+             bound, not the exact curve extent)"
+                .to_string(),
+        );
+    }
+    if let Some(reason) = &report.planar_profile_unavailable_reason {
+        degraded_reasons.push(reason.clone());
+    }
+    if let Some(reason) = &report.declaration_mismatch {
+        degraded_reasons.push(reason.clone());
+    }
+    let degraded = !degraded_reasons.is_empty();
+    let degraded_reason = if degraded {
+        Some(degraded_reasons.join("; "))
+    } else {
+        None
+    };
+
+    let mut skipped = serde_json::Map::new();
+    for (entity_type, count) in &report.skipped_entity_type_counts {
+        skipped.insert(entity_type.to_string(), json!(count));
+    }
+
+    let sections = json!({
+        "start_records": report.sections.start_records,
+        "global_records": report.sections.global_records,
+        "directory_records": report.sections.directory_records,
+        "parameter_records": report.sections.parameter_records,
+        "terminator_records": report.sections.terminator_records,
+        "declared_counts": report.sections.declared,
+    });
+
+    let area = report.area_mm2();
+    let text_summary = format!(
+        "imported {} IGES curve entity/entities from {origin}: {} line(s), {} circular arc(s), {} b-spline \
+         curve(s); {} transformation matrix/matrices applied to {} curve(s); {} closed loop(s), area {}",
+        report.curve_count,
+        report.line_count,
+        report.arc_count,
+        report.nurbs_curve_count,
+        report.transformation_count,
+        report.transformed_curve_count,
+        report.closed_loop_count(),
+        match area {
+            Some(area) => format!("{area:.6} mm^2"),
+            None => "unavailable (no closed planar profile)".to_string(),
+        }
+    );
+
+    let mut payload = json!({
+        "format": "IGES",
+        "payload_origin": origin,
+        "payload_bytes": bytes.len(),
+        "profile_representation": "EXACT_LINE_AND_ARC_PROFILE",
+        "degraded": degraded,
+        "degraded_reason": degraded_reason,
+        "accuracy": {
+            "kind": "EXACT",
+            "note": "line and circular-arc geometry is read exactly from its IGES parameters; type 126 b-spline \
+                     curves are counted but not converted (the profile representation is exact lines and arcs)",
+        },
+        // Curve accounting — the entity count the M05/M26 gate asserts on.
+        "curve_count": report.curve_count,
+        "line_count": report.line_count,
+        "arc_count": report.arc_count,
+        "nurbs_curve_count": report.nurbs_curve_count,
+        "composite_curve_count": report.composite_curve_count,
+        "composite_member_count": report.composite_member_count,
+        "transformation_count": report.transformation_count,
+        "transformed_curve_count": report.transformed_curve_count,
+        "not_converted_curve_count": report.not_converted_curve_count,
+        "skipped_entity_type_counts": skipped,
+        // Geometry.
+        "bbox_min_mm": report.bbox_min,
+        "bbox_max_mm": report.bbox_max,
+        "bbox_includes_control_polygons": report.bbox_includes_control_polygons,
+        "total_length_mm": report.total_length_mm,
+        "closed_loop_count": report.closed_loop_count(),
+        "planar_profile_available": report.planar_profile.is_some(),
+        "planar_profile_unavailable_reason": report.planar_profile_unavailable_reason,
+        "open_curve_chain_count": report.open_curve_chain_count,
+        "open_curve_gap_max_mm": report.open_curve_gap_max_mm,
+        "duplicate_segment_count": report.duplicate_segment_count,
+        // Source accounting.
+        "sections": sections,
+        "declaration_mismatch": report.declaration_mismatch,
+        "source_units": report.source_units,
+        "units_source": report.units_source,
+        "length_scale_to_mm": report.length_scale_to_mm,
+        "units": { "length": "mm", "area": "mm^2" },
+        "workspace_effect": "none: a drawing import produces a sketch profile and does not allocate a solid \
+                             handle or replace the active body",
+    });
+    match area {
+        Some(area) => {
+            payload["area_mm2"] = json!(area);
+        }
+        None => {
+            payload["area_mm2"] = Value::Null;
+        }
+    }
+    if let Some(profile) = &report.planar_profile {
+        let profile_json = profile_loops_json(profile);
+        if let (Some(map), Some(profile_map)) = (payload.as_object_mut(), profile_json.as_object()) {
+            for (key, value) in profile_map {
+                map.insert(key.clone(), value.clone());
+            }
+        }
+        payload["profile_count"] = json!(profile.loops.len());
+    } else {
+        payload["profile_count"] = json!(0);
+    }
+    Ok(tool_ok(tool, SOURCE_KERNEL, payload, Some(text_summary)))
+}
+
+/// Read the optional `layers` argument of `aether_import_dxf`.
+fn dxf_layer_filter(tool: &str, args: &Value) -> Result<Option<Vec<String>>, Value> {
+    match args.get("layers") {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Array(items)) => {
+            let mut layers = Vec::with_capacity(items.len());
+            for item in items {
+                match item.as_str() {
+                    Some(layer) if !layer.trim().is_empty() => layers.push(layer.to_string()),
+                    _ => {
+                        return Err(tool_unsupported(
+                            tool,
+                            "`layers` must be an array of non-empty layer names",
+                            "pass e.g. [\"VISIBLE_OUTLINE\"], or omit the argument to read every layer",
+                        ))
+                    }
+                }
+            }
+            if layers.is_empty() {
+                return Err(tool_unsupported(
+                    tool,
+                    "`layers` was an empty array, which would exclude every entity",
+                    "pass at least one layer name, or omit the argument to read every layer",
+                ));
+            }
+            Ok(Some(layers))
+        }
+        Some(_) => Err(tool_unsupported(
+            tool,
+            "`layers` must be an array of layer-name strings",
+            "pass e.g. [\"VISIBLE_OUTLINE\"], or omit the argument to read every layer",
+        )),
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Dispatch
 // ---------------------------------------------------------------------------
 
@@ -1470,6 +2126,11 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 ));
             }
             let ast = parse_aether_module(&src).map_err(|d| d.to_string())?;
+            // WP-I2 / M09: a malformed tolerance or GD&T declaration fails the patch here, before
+            // any consumer could silently ignore it (register M09: the tolerance used to be pure
+            // metadata that nothing validated or consumed).
+            ToleranceModel::from_module(&ast).map_err(|reason| format!("invalid tolerance model: {reason}"))?;
+            pmi_from_module(&ast).map_err(|reason| format!("invalid PMI annotation: {reason}"))?;
             let report = state
                 .evaluator
                 .lock()
@@ -1530,6 +2191,13 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 .map_err(|d| format!("stored source can no longer be parsed: {}", d))?;
             let params = ast.to_ui_parameters();
             let feature_count = ast.features.len();
+            // WP-I2 / M09: the model snapshot's tolerance half plus the inspection table. The
+            // tolerance model is validated (malformed declarations are an `Err`, never silently
+            // dropped) and the inspection plan says how each band has to be measured.
+            let tolerance_model = tolerance_model_of_source(&state.source_code)?;
+            let pmi = pmi_from_module(&ast)?;
+            let planning = inspection_plan(&tolerance_model);
+            let pmi_entity_count = pmi.annotations.len() + tolerance_model.dimensional_size_pmi().len();
             Ok(tool_ok(
                 name,
                 SOURCE_WORKSPACE,
@@ -1538,11 +2206,30 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     "feature_count": feature_count,
                     "source_char_count": state.source_code.chars().count(),
                     "source_loaded": true,
+                    "tolerance_model": {
+                        "schema_version": tolerance_model.schema_version,
+                        "parameter_count": tolerance_model.parameters.len(),
+                        "parameters": tolerance_model.parameters,
+                        "note": "one row per `@param` that declares a tolerance band; a nominal-only \
+                                 parameter has no row and no PMI entity",
+                    },
+                    "inspection_plan": planning,
+                    "pmi": {
+                        "entity_count": pmi_entity_count,
+                        "interpreted": pmi.interpreted,
+                        "ignored": pmi.ignored,
+                        "profile": "AETHER PMI subset: DATUM_FEATURE / GEOMETRIC_TOLERANCE / \
+                                    DIMENSIONAL_SIZE_WITH_PATH attached to the AP242 shape representation",
+                    },
                 }),
                 Some(format!(
-                    "Parsed {} parameter(s) and {} feature pipeline(s).",
+                    "Parsed {} parameter(s) and {} feature pipeline(s); {} toleranced parameter(s), \
+                     {} inspection row(s), {} PMI entity(ies).",
                     params.len(),
-                    feature_count
+                    feature_count,
+                    tolerance_model.parameters.len(),
+                    planning.len(),
+                    pmi_entity_count
                 )),
             ))
         }
@@ -2338,7 +3025,25 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     ))
                 }
             };
-            let violations = match DfmAuditor::audit_snapshot_for_role(&snap, process, dfm_role(state)) {
+            // WP-I2 / M09 / R56: the tolerance snapshot of the loaded model participates in the
+            // DFM verdict (a band narrower than the process capability is a real finding), and an
+            // optional worst-case clearance request is answered from the same snapshot.
+            let tolerance_model = match tolerance_model_of_state(state) {
+                Ok(model) => model,
+                Err(reason) => {
+                    return Ok(tool_unsupported(
+                        name,
+                        reason,
+                        "fix the tolerance declarations in the loaded source",
+                    ))
+                }
+            };
+            let violations = match DfmAuditor::audit_part_with_tolerances(
+                &snap,
+                process,
+                dfm_role(state),
+                &tolerance_model.parameters,
+            ) {
                 Ok(violations) => violations,
                 Err(reason) => {
                     return Ok(tool_unsupported(
@@ -2352,6 +3057,23 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 ManufacturingProcess::Cnc3Axis => "Cnc3Axis",
                 ManufacturingProcess::InjectionMolding { .. } => "InjectionMolding",
             };
+            // Every tolerance finding is reported separately as well, so a caller does not have to
+            // string-match the combined `violations` list.
+            let tolerance_violations: Vec<Value> = violations
+                .iter()
+                .filter(|violation| violation.code.starts_with("DFM-TOL"))
+                .map(|violation| json!(violation))
+                .collect();
+            let worst_case = match parse_worst_case_request(args, &tolerance_model) {
+                Ok(value) => value,
+                Err(reason) => {
+                    return Ok(tool_unsupported(
+                        name,
+                        reason,
+                        "check the worst_case_clearance arguments and the model's tolerances",
+                    ))
+                }
+            };
             Ok(tool_ok(
                 name,
                 SOURCE_KERNEL,
@@ -2361,12 +3083,20 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     "feature_name": snap.feature_name,
                     "violation_count": violations.len(),
                     "violations": violations,
+                    "tolerance_violations": tolerance_violations,
+                    "tolerance_count": tolerance_model.parameters.len(),
+                    "tolerances": tolerance_model.parameters,
+                    "tolerance_policy": tolerance_capability(process),
+                    "worst_case_clearance": worst_case,
                 }),
                 Some(format!(
-                    "DFM ({}) on step {}: {} violation(s).",
+                    "DFM ({}) on step {}: {} violation(s), {} of them tolerance-band findings from {} \
+                     toleranced parameter(s).",
                     process_name,
                     snap.step_index,
-                    violations.len()
+                    violations.len(),
+                    json!(tolerance_violations).as_array().map(Vec::len).unwrap_or(0),
+                    tolerance_model.parameters.len()
                 )),
             ))
         }
@@ -2891,6 +3621,70 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
             let stl_str = export_ascii_stl(part_name, &mesh);
             let three_mf = base64::engine::general_purpose::STANDARD.encode(export_3mf_bytes(part_name, &mesh));
 
+            // WP-I2 / M09 / R56: attach the model's AP242 PMI entities (tolerance-driven
+            // DIMENSIONAL_SIZE_WITH_PATH, `@geometric_tolerance` / `@datum`) to the exported STEP.
+            // Both backends write geometry without a PMI channel (`write_step` has no annotation
+            // argument, contract D16 #19), so the export layer appends them once for both. A model
+            // without tolerated parameters / GD&T tags gets no entity — never a fabricated one.
+            let pmi_attachment = (|| -> Result<(String, Value), String> {
+                let mut annotations: Vec<aether_kernel::exact_brep::StepPmiAnnotation> = Vec::new();
+                let mut interpreted: Vec<aether_lang::tolerance::ModelPmiTag> = Vec::new();
+                let mut ignored: Vec<String> = Vec::new();
+                if !state.source_code.trim().is_empty() {
+                    let ast = parse_aether_module(&state.source_code).map_err(|diagnostic| {
+                        format!("the loaded source can no longer be parsed for PMI: {diagnostic}")
+                    })?;
+                    let model = ToleranceModel::from_module(&ast)?;
+                    let mapping = pmi_from_module(&ast)?;
+                    interpreted = mapping.interpreted;
+                    ignored = mapping.ignored;
+                    annotations.extend(mapping.annotations);
+                    annotations.extend(model.dimensional_size_pmi());
+                }
+                let annotated = attach_ap242_pmi(&stp_content, &annotations)?;
+                let census = census_step_pmi(&annotated);
+                let names: Vec<String> = annotations
+                    .iter()
+                    .map(|annotation| match annotation {
+                        aether_kernel::exact_brep::StepPmiAnnotation::DatumFeature { label, .. } => {
+                            format!("datum:{label}")
+                        }
+                        aether_kernel::exact_brep::StepPmiAnnotation::GeometricTolerance { kind, .. } => {
+                            format!("geometric_tolerance:{kind}")
+                        }
+                        aether_kernel::exact_brep::StepPmiAnnotation::DimensionalSizeWithTolerance { name, .. } => {
+                            format!("dimensional_size:{name}")
+                        }
+                    })
+                    .collect();
+                Ok((
+                    annotated,
+                    json!({
+                        "entity_count": census.total,
+                        "datum_features": census.datum_features,
+                        "geometric_tolerances": census.geometric_tolerances,
+                        "dimensional_sizes": census.dimensional_sizes,
+                        "entities": names,
+                        "interpreted_tags": interpreted,
+                        "ignored_tags": ignored,
+                        "profile": "AETHER PMI subset: DATUM_FEATURE / GEOMETRIC_TOLERANCE / \
+                                    DIMENSIONAL_SIZE_WITH_PATH attached to the AP242 shape representation",
+                        "note": "no annotation is written for a parameter without a declared tolerance",
+                    }),
+                ))
+            })();
+            let (stp_content, pmi_payload) = match pmi_attachment {
+                Ok(value) => value,
+                Err(reason) => {
+                    return Ok(tool_unsupported(
+                        name,
+                        format!("the AP242 PMI entities cannot be attached to this export: {reason}"),
+                        "fix the tolerance/GD&T declarations of the loaded model; an export that silently \
+                         drops them would not be the AP242 PMI file it claims to be",
+                    ))
+                }
+            };
+
             let mut unavailable = Map::new();
             unavailable.insert(
                 "sheetmetal_dxf".to_string(),
@@ -2902,6 +3696,23 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
             // an analytic-owned handle produces real bytes, an OCCT-owned handle reports each
             // channel through `unavailable[channel]` (the HTTP layer turns that into an explicit
             // 501) — never an empty string that a caller could mistake for a successful export.
+            // WP-I2 / M09: the drawing channel below is driven by the same model source (parameters
+            // + their tolerance bands + sketch distance constraints) the HTTP drawing channel uses.
+            let drawing_ast = if state.source_code.trim().is_empty() {
+                None
+            } else {
+                parse_aether_module(&state.source_code).ok()
+            };
+            let (drawing_seeds, drawing_skipped) = match drawing_ast.as_ref() {
+                Some(ast) => match tolerance_model_of_source(&state.source_code) {
+                    Ok(model) => drawing_seeds_from_model(ast, &model),
+                    Err(reason) => (Vec::new(), vec![reason]),
+                },
+                None => (Vec::new(), Vec::new()),
+            };
+            let mut drawing_channel: Option<(String, Value)> = None;
+            let mut drawing_unavailable: Option<String> = None;
+
             let (
                 igs_content,
                 igs_surface_count,
@@ -2921,6 +3732,65 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     let hlr_dxf = AnalyticalHlrEngine::export_three_view_dxf(solid);
                     let top_view = AnalyticalHlrEngine::project_view(solid, OrthoProjectionView::Top);
                     let top_view_dxf = hlr_projection_to_dxf(&top_view, "TOP_VIEW");
+                    // WP-I2 / M09: the parametric drawing with dimension tolerance bands. A
+                    // drawing whose dimensions cannot be anchored to a measured 3D quantity is
+                    // reported through `unavailable` instead of being delivered with invented
+                    // dimensions (the WP-D4 rule).
+                    if drawing_seeds.is_empty() {
+                        drawing_unavailable = Some(
+                            "the loaded model declares no @param length and no planar-sketch distance \
+                             constraint, so a drawing would have to invent its dimensions"
+                                .to_string(),
+                        );
+                    } else {
+                        let drawing_spec = DrawingSpec {
+                            part_name: part_name.to_string(),
+                            ..DrawingSpec::default()
+                        };
+                        let export = AnalyticalHlrEngine::export_drawing_dxf(solid, &drawing_seeds, &drawing_spec);
+                        if export.dimension_report.dimensions.is_empty() {
+                            drawing_unavailable = Some(format!(
+                                "none of the model source dimensions could be anchored to a measured 3D \
+                                 quantity (unmatched: {:?})",
+                                export.dimension_report.unmatched_seeds
+                            ));
+                        } else {
+                            let dimensions: Vec<Value> = export
+                                .dimension_report
+                                .dimensions
+                                .iter()
+                                .map(|dimension| {
+                                    json!({
+                                        "label": dimension.label,
+                                        "kind": dimension.kind,
+                                        "view": dimension.view,
+                                        "value_mm": dimension.value_mm,
+                                        "measured_value_mm": dimension.measured_value_mm,
+                                        "residual_mm": dimension.residual_mm,
+                                        "tolerance": dimension.tolerance.map(|tolerance| tolerance.format_text()),
+                                        "source": dimension.source,
+                                    })
+                                })
+                                .collect();
+                            let tolerance_count = dimensions
+                                .iter()
+                                .filter(|dimension| dimension["tolerance"].is_string())
+                                .count();
+                            drawing_channel = Some((
+                                export.text,
+                                json!({
+                                    "available": true,
+                                    "dimension_count": dimensions.len(),
+                                    "tolerance_dimension_count": tolerance_count,
+                                    "dimensions": dimensions,
+                                    "unmatched_seeds": export.dimension_report.unmatched_seeds,
+                                    "skipped_sources": drawing_skipped,
+                                    "note": "the DXF DIMENSION/TEXT payload carries each model tolerance \
+                                             band; a parameter without a tolerance prints a bare nominal",
+                                }),
+                            ));
+                        }
+                    }
                     (
                         igs_value,
                         igs_count,
@@ -2957,6 +3827,7 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                         "top_view_dxf".to_string(),
                         json!(format!("the analytical top-view DXF {analytic_reason}")),
                     );
+                    drawing_unavailable = Some(format!("the parametric DXF drawing {analytic_reason}"));
                     (
                         Value::Null,
                         Value::Null,
@@ -2968,6 +3839,16 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                         Value::Null,
                         Value::Null,
                     )
+                }
+            };
+
+            let (drawing_dxf, drawing_summary) = match drawing_channel {
+                Some((text, summary)) => (json!(text), summary),
+                None => {
+                    let reason = drawing_unavailable
+                        .unwrap_or_else(|| "the parametric drawing channel is unavailable for this handle".to_string());
+                    unavailable.insert("drawing_dxf".to_string(), json!(reason));
+                    (Value::Null, json!({ "available": false, "reason": reason }))
                 }
             };
 
@@ -2991,12 +3872,17 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 "schema_error": stp_schema_error,
                 "schema_source": "bundle.stp FILE_SCHEMA (contract D17)",
                 "solid": view.name,
+                // WP-I2 / M09: what the STEP really carries as AP242 PMI, and the drawing
+                // tolerance summary (the DXF itself is `bundle.drawing_dxf`).
+                "pmi": pmi_payload,
+                "drawing": drawing_summary,
                 "bundle": {
                     "stp": stp_content,
                     "igs": igs_content,
                     "hlr_svg": hlr_svg,
                     "hlr_dxf": hlr_dxf,
                     "top_view_dxf": top_view_dxf,
+                    "drawing_dxf": drawing_dxf,
                     "sheetmetal_dxf": Value::Null,
                     "stl": stl_str,
                     "three_mf_base64": three_mf,
@@ -3227,6 +4113,52 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
             let activate = args.get("activate").and_then(Value::as_bool).unwrap_or(true);
             import_step_bytes(state, name, &payload.bytes, &payload.origin, activate)
         }
+        // WP-D6 / M05-M26: 2D drawing import (DXF / IGES). The readers are format-level, so the
+        // resolved payload goes straight into the shared entry the HTTP channel also calls.
+        "aether_import_dxf" => {
+            let payload = match resolve_drawing_import_payload(name, args, "DXF", "dxf_text", "dxf_base64") {
+                Ok(payload) => payload,
+                Err(response) => return Ok(response),
+            };
+            let endpoint_tolerance_mm = match optional_tolerance_mm(
+                name,
+                args,
+                "endpoint_tolerance_mm",
+                aether_kernel::profile2d::DEFAULT_ENDPOINT_TOLERANCE_MM,
+            ) {
+                Ok(value) => value,
+                Err(response) => return Ok(response),
+            };
+            let chord_tolerance_mm = match optional_tolerance_mm(
+                name,
+                args,
+                "chord_tolerance_mm",
+                aether_kernel::profile2d::DEFAULT_CHORD_TOLERANCE_MM,
+            ) {
+                Ok(value) => value,
+                Err(response) => return Ok(response),
+            };
+            let layers = match dxf_layer_filter(name, args) {
+                Ok(layers) => layers,
+                Err(response) => return Ok(response),
+            };
+            import_dxf_bytes(
+                state,
+                name,
+                &payload.bytes,
+                &payload.origin,
+                endpoint_tolerance_mm,
+                chord_tolerance_mm,
+                layers,
+            )
+        }
+        "aether_import_iges" => {
+            let payload = match resolve_drawing_import_payload(name, args, "IGES", "iges_text", "iges_base64") {
+                Ok(payload) => payload,
+                Err(response) => return Ok(response),
+            };
+            import_iges_bytes(state, name, &payload.bytes, &payload.origin)
+        }
         // WP-I10 / M10: design table + parameter sweep. One model, one cheap summary per
         // configuration (volume / bbox / centroid / mass); a bad row is that row's own error and
         // never aborts the batch. Runs on a private kernel, so the workspace state is untouched.
@@ -3310,21 +4242,24 @@ mod tests {
     #[test]
     fn tool_count_and_names_are_stable() {
         let tools = list_mcp_tools();
-        // 27 since WP-D5 added `aether_import_step` (STEP import product entry, M04/M05).
-        // Before that: 26 after WP-I10 added `aether_parameter_sweep` (design table / parameter
-        // sweep, M10); 25 after WP-D1 added `aether_mass_properties`; 24 before it. The assertion
-        // stays exact — the count is pinned, not approximated; adding a tool must update the count
-        // and the pinned name list in the same change (see WP-D5 REPORT §4).
-        assert_eq!(tools.len(), 27);
+        // 29 since WP-D6 added `aether_import_dxf` and `aether_import_iges` (2D drawing import,
+        // M05/M26). 27 after WP-D5 added `aether_import_step`; 26 after WP-I10 added
+        // `aether_parameter_sweep` (design table / parameter sweep, M10); 25 after WP-D1 added
+        // `aether_mass_properties`; 24 before it. The assertion stays exact — the count is pinned,
+        // not approximated; adding a tool must update the count and the pinned name list in the same
+        // change (see WP-D6 REPORT §4).
+        assert_eq!(tools.len(), 29);
         let names: Vec<&str> = tools.iter().map(|t| t.name).collect();
         assert!(names.contains(&"aether_render_section_cut"));
         assert!(names.contains(&"aether_search_standard_parts"));
         assert!(names.contains(&"aether_mass_properties"));
         assert!(names.contains(&"aether_parameter_sweep"));
         assert!(names.contains(&"aether_import_step"));
+        assert!(names.contains(&"aether_import_dxf"));
+        assert!(names.contains(&"aether_import_iges"));
         assert_eq!(
             names.iter().collect::<std::collections::HashSet<_>>().len(),
-            27,
+            29,
             "tool names must be unique"
         );
     }

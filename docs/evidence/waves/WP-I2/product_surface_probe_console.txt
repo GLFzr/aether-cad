@@ -1,0 +1,37 @@
+== product-surface probe (aether-app --serve, shipped HTTP + /api/mcp entry points) ==
+
+== 1. POST /api/evaluate: tolerance + GD&T model ==
+http_status=200 snapshots=1 parameters=['bore_d']
+tolerance metadata of the parsed parameter: upper=0.021 lower=-0.021
+
+== 2. POST /api/export/stp: AP242 PMI entities ==
+http_status=200 stp_bytes=15909
+entity DIMENSIONAL_SIZE_WITH_PATH   count=1
+entity GEOMETRIC_TOLERANCE          count=1
+entity DATUM_FEATURE                count=1
+entity MANIFOLD_SOLID_BREP          count=1
+entity ADVANCED_FACE                count=6
+entity FACE_SURFACE                 count=0
+schema=True
+  #337 = DATUM_FEATURE('A',#13,.T.);
+  #339 = GEOMETRIC_TOLERANCE('FLATNESS','FLATNESS|datums:A',#336,#13);
+  #340 = DIMENSIONAL_SIZE_WITH_PATH('bore_d','plus_minus_bounds:2.4000000E1/2.1000000E-2/-2.1000000E-2',#13);
+
+== 3. DFM: ±0.001 mm band participates (via /api/mcp) ==
+http_status=200 supported=True violation_count=1 tolerance_count=1 tolerance_violations=1
+tolerance_policy={"error_below_band_mm": 0.02, "process": "Cnc3Axis", "warning_below_band_mm": 0.1}
+  DFM-TOL-002 ERROR: Parameter 'bore_d' carries ±0.001 Millimeter (band 0.0020 mm): needs grinding / EDM / honing and 100 % inspection: the band is narrower than the Cnc3Axis normal capability of 0.020 mm.
+
+== 4. drawing DXF: dimension text carries the model tolerance (bundle via /api/mcp) ==
+http_status=200 pmi_entity_count=1 entities=['dimensional_size:L']
+drawing_available=True dimension_count=1 tolerance_dimension_count=1
+drawing_dimensions=[{"kind": "Horizontal", "label": "L", "measured_value_mm": 100.0, "residual_mm": 0.0, "source": "Parameter", "tolerance": "±0.02", "value_mm": 100.0, "view": "Front"}]
+drawing_dxf_bytes=11870 contains_band('100 %%p0.02')=True
+
+== 5. invalid tolerance -> explicit error (task action 3) ==
+non_finite_band http_status=422 error=Evaluation failed: invalid tolerance model: Parameter 'bore_d': tolerance deviations (inf, -inf) are not finite; a tolerance band must be a finite pair of deviations
+upper_below_lower http_status=422 error=Evaluation failed: invalid tolerance model: Parameter 'bore_d': upper deviation 0.01 is smaller than the lower deviation 0.02 (上偏差 < 下偏差); the band [0.02, 0.01] is empty, refusing to build a tolerance model from it
+unit_mismatch http_status=422 error=Evaluation failed: invalid tolerance model: Parameter 'bore_d': tolerance unit Degree (Dimension { length: 0, angle: 1, force: 0 }) does not match the parameter unit Millimeter (Dimension { length: 1, angle: 0, force: 0 }); a size tolerance must be expressed in the same physical dimension as the parameter
+
+== 6. a nominal-only model gets 0 PMI (no fabricated annotation) ==
+http_status=200 stp_bytes=15631 pmi_occurrences=0

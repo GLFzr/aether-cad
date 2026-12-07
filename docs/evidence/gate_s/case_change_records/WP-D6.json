@@ -1,0 +1,98 @@
+{
+  "record_id": "WP-D6-dxf-iges-import-cases",
+  "date": "2026-12-06",
+  "author": "wp-d6 (WP-D6 DXF/IGES drawing import, M05/M26)",
+  "approved_by": "PENDING — Lead / gate-fix own tools/gate_s/**; this is the required case_change_record for an additive corpus + instrument extension request",
+  "kind": "additive cases + three additive assertion types + two additive http step fields (no existing case, assertion, tolerance or oracle is modified)",
+  "frozen_before": "gate-s/baseline-v3 (docs/evidence/gate_s/FREEZE_v3.md)",
+  "source": {
+    "draft": "docs/evidence/waves/WP-D6/gate_s_cases_draft.json",
+    "proven_red": "docs/evidence/waves/WP-D6/proven_red.json",
+    "wp_commits": [
+      "e99614b (aether-kernel profile2d + dxf_import + iges_import readers and their unit tests)",
+      "154e0e1 (POST /api/import/dxf + POST /api/import/igs, MCP aether_import_dxf + aether_import_iges, product gates)"
+    ],
+    "product_change": "two drawing-import product entries (HTTP + MCP) over a new 2-D profile layer in aether-kernel; no solid handle is allocated, so the workspace body is untouched"
+  },
+  "new_case_file": "tools/gate_s/cases/wp_d6_dxf_iges_import.json",
+  "corpus": "WP-D6",
+  "cases": [
+    {
+      "id": "WP-D6-M05-dxf-own-top-view-roundtrip",
+      "build": "default",
+      "class": "M",
+      "register_ids": ["M05"],
+      "expect": ["http 200", "profile_summary 1/1/0", "profile_area 8000 abs 1e-6", "bbox_tol_mm"],
+      "why": "register M05: the product can only read drawings it never wrote. The round trip uses the product's own TOP-view HLR DXF (which duplicates every outline edge) and proves the reader folds the duplicates instead of reporting an ambiguous junction."
+    },
+    {
+      "id": "WP-D6-M05-dxf-plate-with-hole",
+      "build": "default",
+      "class": "M",
+      "register_ids": ["M05"],
+      "expect": ["http 200", "profile_summary 2 loops / 1 region / 1 hole", "profile_area 8000 - 100*pi abs 1e-6"],
+      "why": "the smallest drawing whose answer is not a single loop: nesting (outer boundary vs hole) must be reconstructed, and the net area is the material area, not the sum of two polygons."
+    },
+    {
+      "id": "WP-D6-M05-dxf-half-disc-arc-area",
+      "build": "default",
+      "class": "M",
+      "register_ids": ["M05"],
+      "expect": ["http 200", "profile_area 200*pi abs 1e-6"],
+      "why": "a tessellation-based area cannot pass this: the chord polygon of a 20 mm semicircle is strictly smaller than 200*pi by far more than 1e-6 mm^2. The case therefore pins the closed-form integration rather than the polygon."
+    },
+    {
+      "id": "WP-D6-M26-iges-line-arc-transform",
+      "build": "default",
+      "class": "M",
+      "register_ids": ["M26", "M05"],
+      "expect": ["http 200", "curve_entity_counts 10/8/2/1/4", "profile_summary 3 loops", "profile_area 16000 + 100*pi abs 1e-6"],
+      "why": "register M26: the IGES side never read anything back — the writer only emitted type 126/128. This case reads type-110 lines and type-100 arcs and applies a type-124 matrix, and counts each type exactly so a silently skipped entity type cannot pass."
+    },
+    {
+      "id": "WP-D6-M05-dxf-open-chain-refused",
+      "build": "default",
+      "class": "M",
+      "must_fail": true,
+      "register_ids": ["M05"],
+      "expect": ["http 422", "error_text contains 'closed profile' and the measured 80 mm gap"],
+      "why": "honesty: a gap the reader glues shut changes the part. The refusal must quote the gap so the caller can find it."
+    },
+    {
+      "id": "WP-D6-M05-dxf-self-intersection-refused",
+      "build": "default",
+      "class": "M",
+      "must_fail": true,
+      "register_ids": ["M05"],
+      "expect": ["http 422", "error_text contains 'crosses itself' and the crossing point"],
+      "why": "honesty: repairing a bow-tie means choosing one of two parts. The refusal must quote the crossing point."
+    },
+    {
+      "id": "WP-D6-M26-iges-surface-only-refused",
+      "build": "default",
+      "class": "M",
+      "must_fail": true,
+      "register_ids": ["M26", "M05"],
+      "expect": ["http 422", "error_text contains 'no supported curve' and the skipped type 128"],
+      "why": "honesty for M26: AETHER-CAD's own IGES export carries surface records only. Importing it as a drawing must refuse and name what the file holds; 'imported 0 curves successfully' would be the LIE the register records."
+    }
+  ],
+  "instrument_additions_requested": [
+    { "kind": "step-field", "op": "http", "field": "body_from_file", "why": "a drawing import's payload is a file; inlining it as a JSON string would not exercise the shipped raw-body form" },
+    { "kind": "step-field", "op": "http", "field": "body_from_step_json", "why": "the own-drawing round trip passes the bytes an MCP export step just produced" },
+    { "kind": "driver-record", "op": "http", "field": "json / error_text", "why": "already requested by case_change_records/WP-D5.json; the WP-D6 value assertions read the import JSON and the refusal cases read the error text" },
+    { "kind": "assertion", "name": "profile_summary", "why": "a sketch profile's identity is its loop/region/hole census; no existing assertion type reaches it" },
+    { "kind": "assertion", "name": "profile_area", "why": "the WP-D6 criterion is an ABSOLUTE 1e-6 mm^2 on a closed-form area, which volume_expect's relative tolerance cannot express" },
+    { "kind": "assertion", "name": "curve_entity_counts", "why": "the M26 half must count IGES entities by type; silently dropped types are exactly the defect class" }
+  ],
+  "tolerances": {
+    "profile_area": "abs_tol 1e-6 mm^2, frozen as stated by the WP-D6 acceptance criterion; do not widen",
+    "bbox_tol_mm": "1e-6 mm on the round-trip case only"
+  },
+  "no_existing_case_touched": true,
+  "notes": [
+    "All seven cases are new case ids in a new corpus file; the frozen corpus files (a_matrix.json, b_delivery.json, c_honesty.json, wp03_schema.json, wp_k5_channels.json) are untouched by this WP.",
+    "The fixtures the cases point at are committed under docs/evidence/waves/WP-D6/fixtures/ with generate.py as their provenance; every expected value in this record is printed by that script.",
+    "WP-D6 did not modify tools/gate_s/**; the repository-level gate for this WP is the cargo test suites recorded in docs/evidence/waves/WP-D6/REPORT.md §2."
+  ]
+}

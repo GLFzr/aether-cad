@@ -1,0 +1,64 @@
+{
+  "id": 1,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "DFM (Cnc3Axis) on step 0: 1 violation(s), 1 of them tolerance-band findings from 1 toleranced parameter(s).",
+        "type": "text"
+      }
+    ],
+    "feature_name": "b",
+    "process": "Cnc3Axis",
+    "snapshot_step": 0,
+    "source": "kernel",
+    "status": "ok",
+    "supported": true,
+    "tolerance_count": 1,
+    "tolerance_policy": {
+      "error_below_band_mm": 0.02,
+      "process": "Cnc3Axis",
+      "warning_below_band_mm": 0.1
+    },
+    "tolerance_violations": [
+      {
+        "affected_ids": [],
+        "auto_fix_dsl_snippet": "// Widen the tolerance of 'bore_d' above 0.100 mm band to stay inside normal Cnc3Axis capability, or route the feature through the special process named in the message",
+        "code": "DFM-TOL-002",
+        "message": "Parameter 'bore_d' carries ±0.001 Millimeter (band 0.0020 mm): needs grinding / EDM / honing and 100 % inspection: the band is narrower than the Cnc3Axis normal capability of 0.020 mm.",
+        "severity": "ERROR"
+      }
+    ],
+    "tolerances": [
+      {
+        "declared_by": "SymmetricPlusMinus",
+        "dimension": "Linear",
+        "literal_span": {
+          "end_byte": 71,
+          "end_col": 26,
+          "end_line": 2,
+          "start_byte": 65,
+          "start_col": 20,
+          "start_line": 2
+        },
+        "lower_deviation": -0.001,
+        "name": "bore_d",
+        "nominal": 10.0,
+        "unit": "Millimeter",
+        "upper_deviation": 0.001
+      }
+    ],
+    "tool": "aether_check_dfm_manufacturability",
+    "violation_count": 1,
+    "violations": [
+      {
+        "affected_ids": [],
+        "auto_fix_dsl_snippet": "// Widen the tolerance of 'bore_d' above 0.100 mm band to stay inside normal Cnc3Axis capability, or route the feature through the special process named in the message",
+        "code": "DFM-TOL-002",
+        "message": "Parameter 'bore_d' carries ±0.001 Millimeter (band 0.0020 mm): needs grinding / EDM / honing and 100 % inspection: the band is narrower than the Cnc3Axis normal capability of 0.020 mm.",
+        "severity": "ERROR"
+      }
+    ],
+    "worst_case_clearance": null
+  }
+}

@@ -499,6 +499,22 @@ impl LiveAppBackend {
                     }
                 }
             }
+            // WP-D6 / M05-M26: 2D drawing import product entry. A drawing import produces a
+            // **sketch profile**, not a solid handle, so unlike `/api/import/stp` it never replaces
+            // the workspace body — the response says so in `workspace_effect`.
+            //
+            // Body forms (both routes):
+            //   * raw drawing bytes — anything whose first non-whitespace byte is not `{`;
+            //   * a JSON object with exactly one of `path` / `<format>_text` / `<format>_base64`,
+            //     plus the optional DXF tolerance/layer arguments.
+            //
+            // A request-level problem is 400; a drawing that cannot be turned into a profile
+            // (open chain, self-intersection, unsupported entity, non-fixed-column IGES, …) is 422
+            // with the reader's own reason. It is never 200 with a partial or invented profile.
+            ("POST", "/api/import/dxf") => handle_drawing_import(&mut srv, body, DrawingFormat::Dxf),
+            ("POST", "/api/import/igs") | ("POST", "/api/import/iges") => {
+                handle_drawing_import(&mut srv, body, DrawingFormat::Iges)
+            }
             ("POST", "/api/mcp") => {
                 let req_json: Value = match serde_json::from_slice(body) {
                     Ok(v) => v,
@@ -523,6 +539,152 @@ impl LiveAppBackend {
             std::thread::spawn(move || handle_tcp_connection(stream, backend));
         }
         Ok(())
+    }
+}
+
+/// Which 2D drawing format an HTTP import route speaks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DrawingFormat {
+    Dxf,
+    Iges,
+}
+
+impl DrawingFormat {
+    /// The MCP tool that answers for this format (the HTTP route is its product entry).
+    fn tool(self) -> &'static str {
+        match self {
+            Self::Dxf => "aether_import_dxf",
+            Self::Iges => "aether_import_iges",
+        }
+    }
+
+    /// Format label used in the request and error messages.
+    fn label(self) -> &'static str {
+        match self {
+            Self::Dxf => "DXF",
+            Self::Iges => "IGES",
+        }
+    }
+
+    /// JSON key carrying the drawing as inline text.
+    fn text_key(self) -> &'static str {
+        match self {
+            Self::Dxf => "dxf_text",
+            Self::Iges => "iges_text",
+        }
+    }
+
+    /// JSON key carrying the drawing as base64 bytes.
+    fn base64_key(self) -> &'static str {
+        match self {
+            Self::Dxf => "dxf_base64",
+            Self::Iges => "iges_base64",
+        }
+    }
+}
+
+/// Shared HTTP entry for `POST /api/import/dxf` and `POST /api/import/igs`.
+///
+/// The raw-body form calls the same entry the MCP tool calls
+/// ([`aether_mcp::tools::import_dxf_bytes`] / [`aether_mcp::tools::import_iges_bytes`]), so the
+/// HTTP channel and the MCP channel can never disagree about what an imported drawing means.
+fn handle_drawing_import(
+    srv: &mut AetherMcpServer,
+    body: &[u8],
+    format: DrawingFormat,
+) -> (u16, &'static str, Vec<u8>) {
+    let first = body
+        .iter()
+        .position(|byte| !byte.is_ascii_whitespace())
+        .unwrap_or(body.len());
+    let trimmed = &body[first..];
+    let label = format.label();
+    if trimmed.is_empty() {
+        let payload = json!({
+            "error": format!(
+                "POST /api/import/{} received an empty body: send the raw {label} bytes, or a JSON object with                  exactly one of path / {} / {}",
+                format.tool().rsplit('_').next().unwrap_or("dxf"),
+                format.text_key(),
+                format.base64_key()
+            )
+        });
+        return (400, "application/json", json_bytes(&payload));
+    }
+    let outcome = if trimmed[0] == b'{' {
+        let request: Value = match serde_json::from_slice(trimmed) {
+            Ok(value) => value,
+            Err(error) => {
+                let payload = json!({ "error": format!("Invalid JSON body: {}", error) });
+                return (400, "application/json", json_bytes(&payload));
+            }
+        };
+        if !request.is_object() {
+            let payload = json!({
+                "error": format!(
+                    "POST /api/import/{} expects a JSON object with exactly one of path / {} / {}, or raw {label}                      bytes as the body",
+                    format.tool().rsplit('_').next().unwrap_or("dxf"),
+                    format.text_key(),
+                    format.base64_key()
+                )
+            });
+            return (400, "application/json", json_bytes(&payload));
+        }
+        let supplied = ["path", format.text_key(), format.base64_key()]
+            .iter()
+            .filter(|key| {
+                request
+                    .get(**key)
+                    .and_then(Value::as_str)
+                    .map(|value| !value.trim().is_empty())
+                    .unwrap_or(false)
+            })
+            .count();
+        if supplied != 1 {
+            let payload = json!({
+                "error": format!(
+                    "POST /api/import/{} needs exactly one {label} payload field (path / {} / {}); the JSON body                      supplied {supplied}",
+                    format.tool().rsplit('_').next().unwrap_or("dxf"),
+                    format.text_key(),
+                    format.base64_key()
+                )
+            });
+            return (400, "application/json", json_bytes(&payload));
+        }
+        dispatch_mcp_tool(&mut srv.state, format.tool(), &request)
+    } else {
+        match format {
+            DrawingFormat::Dxf => aether_mcp::tools::import_dxf_bytes(
+                &mut srv.state,
+                format.tool(),
+                trimmed,
+                "http-body",
+                aether_kernel::profile2d::DEFAULT_ENDPOINT_TOLERANCE_MM,
+                aether_kernel::profile2d::DEFAULT_CHORD_TOLERANCE_MM,
+                None,
+            ),
+            DrawingFormat::Iges => {
+                aether_mcp::tools::import_iges_bytes(&mut srv.state, format.tool(), trimmed, "http-body")
+            }
+        }
+    };
+    match outcome {
+        Err(reason) => {
+            let payload = json!({ "error": format!("{label} import failed: {}", reason) });
+            (422, "application/json", json_bytes(&payload))
+        }
+        Ok(result) if result["supported"].as_bool() == Some(false) => {
+            let reason = result["reason"].as_str().unwrap_or("the drawing payload was refused");
+            let hint = result["hint"].as_str().unwrap_or("");
+            let payload = json!({ "error": reason, "hint": hint });
+            (422, "application/json", json_bytes(&payload))
+        }
+        Ok(mut result) => {
+            // Drop the MCP text-content envelope; the HTTP channel returns the payload.
+            if let Some(map) = result.as_object_mut() {
+                map.remove("content");
+            }
+            (200, "application/json", json_bytes(&result))
+        }
     }
 }
 

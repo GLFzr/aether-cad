@@ -1,0 +1,32 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I7-red\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-I7-red\crates\aether-lang)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 46.32s
+     Running tests\wp_s4_invariants.rs (G:/newcad/target/wt/WP-I7-red\debug\deps\wp_s4_invariants-86b0c942dd4ea3d8.exe)
+
+running 10 tests
+test R40_fillet_is_error_not_silent_shrink ... ok
+test chained_fillet_different_radii_ok ... ok
+test chamfer_volume_change_sign_is_correct ... FAILED
+test degraded_success_skips_magnitude_bound_but_keeps_sign ... ok
+test invariant_does_not_kill_concave_fillet ... ok
+test legal_half_span_fillet_not_rejected ... ok
+test legit_vertical_edge_fillet_not_rejected ... ok
+test overlapping_fillet_request_is_hard_error ... ok
+test slanted_face_fillet_not_rejected ... ok
+test structural_bbox_evidence_refuses_cut_through_fillet ... ok
+
+failures:
+
+---- chamfer_volume_change_sign_is_correct stdout ----
+
+thread 'chamfer_volume_change_sign_is_correct' (80968) panicked at crates\aether-lang\tests\wp_s4_invariants.rs:205:5:
+the error must state the violated direction (a de-material feature may not add material), got: chamfer: the measured material removal is 19.085734 mm^3, outside the accepted bounds [100.000000, 600.000000] mm^3 around the closed-form 200.000000 mm^3 for 4 selected convex edge(s) of chamfer size 2.000000 mm. Refusing a result whose measured change does not match the request (WP-S4 geometric invariant, register S09/A03)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    chamfer_volume_change_sign_is_correct
+
+test result: FAILED. 9 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+error: test failed, to rerun pass `-p aether-lang --test wp_s4_invariants`

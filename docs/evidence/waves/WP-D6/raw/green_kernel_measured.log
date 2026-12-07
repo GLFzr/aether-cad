@@ -1,0 +1,17 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
+     Running tests\wp_d6_dxf_iges_import.rs (G:/newcad/target/wt/WP-D6\debug\deps\wp_d6_dxf_iges_import-b42e45f0993a17a7.exe)
+
+running 9 tests
+test dxf_half_disc_arc_area_is_exact ... ok
+test dxf_l_shape_lwpolyline_area_is_exact ... ok
+test dxf_layer_filter_lets_a_two_layer_drawing_import_its_outline ... ok
+test dxf_open_chain_and_bowtie_are_refused ... ok
+test dxf_plate_with_hole_fixture_has_two_loops_and_exact_area ... ok
+test iges_fixture_curve_counts_and_transform ... ok
+test iges_surfaces_only_and_garbage_are_refused ... ok
+test imported_plate_profile_carries_its_hole_into_the_extrusion_form ... ok
+test imported_profile_extrudes_to_area_times_height ... [WP-D6] L-shape extrusion: volume 40000.000000000 mm^3, area x height 40000.000000000 mm^3, relative 0.000e0
+ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
