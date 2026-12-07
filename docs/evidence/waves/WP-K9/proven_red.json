@@ -64,7 +64,9 @@
     {
       "id": "tolerance_propagates_through_boolean",
       "criterion": "required (V3 §4.3 WP-K9 judge)",
-      "register_ids": ["R24"],
+      "register_ids": [
+        "R24"
+      ],
       "test": "crates/aether-kernel/tests/wp_k9_tolerance.rs::tolerance_propagates_through_boolean",
       "red_command": "cargo test -j 1 -p aether-kernel --test wp_k9_tolerance",
       "red_exit_code": 101,
@@ -81,7 +83,9 @@
     {
       "id": "boolean_outcome_depends_on_the_declared_tolerance",
       "criterion": "required (proves the tolerance participates in the decision, not only in a field)",
-      "register_ids": ["R24"],
+      "register_ids": [
+        "R24"
+      ],
       "test": "crates/aether-kernel/tests/wp_k9_tolerance.rs::boolean_outcome_depends_on_the_declared_tolerance",
       "red_exit_code": 101,
       "red_output_summary": "Does not compile on the base (no boolean_with_tolerance / no ToleranceModel).",
@@ -89,12 +93,16 @@
       "green_command": "cargo test -j 1 -p aether-kernel --test wp_k9_tolerance boolean_outcome_depends_on_the_declared_tolerance",
       "green_exit_code": 0,
       "green_output_summary": "Two boxes differing by 5e-4 mm in x. At a 1e-3 mm declaration the union is a tolerance-relative no-op (duplicate_operand = true, bbox delta 5.000e-4 mm, warning present, volume 400000.000000 mm^3). At a 1e-9 mm declaration the same pair is a real union (duplicate_operand = false, volume 400002.000000 mm^3). The measured difference is 2.000000 mm^3, so tightening the tolerance changes the boolean's outcome.",
-      "green_evidence": ["docs/evidence/waves/WP-K9/raw/green_criterion.log"]
+      "green_evidence": [
+        "docs/evidence/waves/WP-K9/raw/green_criterion.log"
+      ]
     },
     {
       "id": "tolerance_combination_rules",
       "criterion": "required (D20.2 rules: isometry preserves, scale multiplies, sew raises to the measured residual, edge-belongs-to-face uses the sum)",
-      "register_ids": ["R24"],
+      "register_ids": [
+        "R24"
+      ],
       "tests": [
         "crates/aether-kernel/tests/wp_k9_tolerance.rs::tolerance_survives_transform_and_scales_with_scale",
         "crates/aether-kernel/tests/wp_k9_tolerance.rs::tolerance_drives_point_and_edge_face_equivalence",
@@ -106,12 +114,16 @@
       "green_command": "cargo test -j 1 -p aether-kernel --lib tolerance",
       "green_exit_code": 0,
       "green_output_summary": "10/10 lib unit tests pass: 1e-9 + 5e-5 -> 5.00000010e-5; isometry preserves 5e-5; scale 2.5 multiplies 1e-9 -> 2.5e-9; absorb(3e-6) raises the body value and absorb(0/NaN/2.0) is refused; point coincidence flips between 1e-9 and 1e-5; edge-belongs-to-face accepts 6.5e-6 and rejects 7.5e-6 on 3e-6 + 4e-6.",
-      "green_evidence": ["docs/evidence/waves/WP-K9/raw/green_kernel_lib.log"]
+      "green_evidence": [
+        "docs/evidence/waves/WP-K9/raw/green_kernel_lib.log"
+      ]
     },
     {
       "id": "sew_reports_absorbed_remaining_and_max_residual",
       "criterion": "required (V3: 缝合/修复 must absorb below the target tolerance and report absorbed / remaining / max residual)",
-      "register_ids": ["R24"],
+      "register_ids": [
+        "R24"
+      ],
       "tests": [
         "crates/aether-kernel/tests/wp_k9_tolerance.rs::sew_reports_absorbed_remaining_and_max_residual",
         "crates/aether-kernel/tests/wp_k9_tolerance.rs::reported_gaps_carry_both_half_edges",
@@ -124,24 +136,32 @@
       "green_command": "cargo test -j 1 -p aether-kernel --lib tolerance ; cargo test -j 1 -p aether-kernel --test wp_k9_tolerance",
       "green_exit_code": 0,
       "green_output_summary": "A 5e-5 mm seam on a split 100x80x50 box: found 4 gaps, target 1e-4 absorbs 4/4 (remaining 0, residual 0, 4 vertices welded, watertight, volume 400000.4 = 100*80*(50+5e-5)); target 1e-6 absorbs 0/4 (remaining 4, max residual 5e-5, status not_sealed, warning names the count, geometry returned untouched). Partial case (8 absorbed / 4 remaining at 2e-3 residual) reports partially_sealed + warning. Bad targets (0, NaN, 5.0 mm) are Err.",
-      "green_evidence": ["docs/evidence/waves/WP-K9/raw/green_kernel_lib.log"]
+      "green_evidence": [
+        "docs/evidence/waves/WP-K9/raw/green_kernel_lib.log"
+      ]
     },
     {
       "id": "contract_v3_7_surface",
       "criterion": "required (contract v3.7 D20.1/D20.3/D20.5: the report is frozen and an invalid report is rejected)",
-      "register_ids": ["R24"],
+      "register_ids": [
+        "R24"
+      ],
       "test": "crates/aether-contracts/tests/contract_v3_7.rs (6 tests)",
       "red_exit_code": 101,
       "red_output_summary": "Does not compile on the base (no contract_v3_7 module, no `tolerances` field on ConstructiveStepSnapshot).",
       "green_command": "cargo test -j 1 -p aether-contracts --test contract_v3_7",
       "green_exit_code": 0,
       "green_output_summary": "6/6: documented defaults; report validation rejects 0 / NaN / negative / > 1 mm / max_entity mismatch; a sew report cannot claim sealed with a remaining gap, an over-target residual, more absorbed than found, or a warning; a non-sealed report without a warning is rejected; the nine JSON keys are frozen and round-trip; a legacy snapshot without `tolerances` deserialises to None; the trait defaults refuse with errors naming D20.1/D20.3.",
-      "green_evidence": ["docs/evidence/waves/WP-K9/raw/green_contract.log"]
+      "green_evidence": [
+        "docs/evidence/waves/WP-K9/raw/green_contract.log"
+      ]
     },
     {
       "id": "product_surface_tolerance_report",
       "criterion": "required (the report must be observable, not an internal field: it must appear in the shipped /api/evaluate snapshot)",
-      "register_ids": ["R24"],
+      "register_ids": [
+        "R24"
+      ],
       "test": "crates/aether-app/tests/wp_k9_tolerance_product.rs (6 tests)",
       "red_exit_code": 101,
       "red_output_summary": "On the base the snapshot has no `tolerances` key at all.",
@@ -155,23 +175,30 @@
     }
   ],
   "suite_results": {
+    "tree": "see docs/evidence/waves/WP-K9/raw/final_tree.txt (git rev-parse HEAD of the tested tree)",
     "fmt": "cargo fmt --all -- --check -> exit 0 (docs/evidence/waves/WP-K9/raw/fmt_check.log)",
     "clippy": "cargo clippy -j 1 --workspace --all-targets -- -D warnings -> exit 0 (docs/evidence/waves/WP-K9/raw/clippy_workspace.log)",
-    "workspace_default": "cargo test -j 1 --workspace -> see docs/evidence/waves/WP-K9/raw/test_workspace_default.log",
-    "analytic": "cargo test -j 1 -p aether-app -p aether-kernel -p aether-lang -p aether-mcp --no-default-features -> see docs/evidence/waves/WP-K9/raw/test_analytic.log",
-    "criterion_alone": "cargo test -j 1 -p aether-kernel --test wp_k9_tolerance tolerance_propagates_through_boolean -> 1 passed (raw/criterion_tolerance_propagates_through_boolean.log)"
+    "workspace_default": "cargo test -j 1 --workspace -> 126 test binaries / 762 passed / 0 failed / 0 ignored, exit 0 (docs/evidence/waves/WP-K9/raw/test_workspace_default.log)",
+    "analytic": "cargo test -j 1 -p aether-app -p aether-kernel -p aether-lang -p aether-mcp --no-default-features -> 81 test binaries / 423 passed / 0 failed, exit 0 (docs/evidence/waves/WP-K9/raw/test_analytic.log)",
+    "criterion_alone": "cargo test -j 1 -p aether-kernel --test wp_k9_tolerance tolerance_propagates_through_boolean -> 1 passed (docs/evidence/waves/WP-K9/raw/criterion_tolerance_propagates_through_boolean.log)",
+    "kernel_criterion_default": "cargo test -j 1 -p aether-kernel --test wp_k9_tolerance -> 7 passed (raw/green_kernel_criterion.log)",
+    "kernel_criterion_analytic": "cargo test -j 1 -p aether-kernel --no-default-features --test wp_k9_tolerance -> 7 passed (raw/green_kernel_nocct.log)",
+    "product_default": "cargo test -j 1 -p aether-app --test wp_k9_tolerance_product -> 6 passed (raw/green_product.log)",
+    "product_analytic": "cargo test -j 1 -p aether-app --no-default-features --test wp_k9_tolerance_product -> 4 passed (2 occt-gated by design; raw/green_product_nocct.log)",
+    "contract": "cargo test -j 1 -p aether-contracts --test contract_v3_7 -> 6 passed (raw/green_contract.log)",
+    "kernel_lib": "cargo test -j 1 -p aether-kernel --lib tolerance -> 10 passed (9 WP-K9 unit tests + 1 pre-existing profile2d test matched by the filter; raw/green_kernel_lib.log)"
   },
   "test_inventory": {
-    "new_tests": 29,
+    "new_tests": 28,
     "new_tests_breakdown": {
-      "crates/aether-kernel/src/tolerance.rs (#[cfg(test)] mod)": 10,
+      "crates/aether-kernel/src/tolerance.rs (#[cfg(test)] mod)": 9,
       "crates/aether-kernel/tests/wp_k9_tolerance.rs": 7,
       "crates/aether-contracts/tests/contract_v3_7.rs": 6,
       "crates/aether-app/tests/wp_k9_tolerance_product.rs": 6
     },
     "removed_or_skipped_existing_tests": 0,
     "existing_assertion_updates": [],
-    "counted_with": "git grep -h -E '^\\s*#\\[(tokio::)?test\\]' HEAD -- 'crates/*.rs' 'crates/**/*.rs' | wc -l minus the same count at ac54ed3"
+    "counted_with": "git grep -h -E '^\\s*#\\[(tokio::)?test\\]' HEAD -- 'crates/*.rs' 'crates/**/*.rs' | wc -l => 762 at the WP-K9 tip; the same command gives 726 at ac54ed3, and the +36 delta contains the 28 WP-K9 tests plus the tests merged in from task/WP-K8. Per-file: tolerance.rs 9, wp_k9_tolerance.rs 7, contract_v3_7.rs 6, wp_k9_tolerance_product.rs 6. NB the `cargo test --lib tolerance` filter reports 10 passed because it also matches an existing profile2d test whose name contains 'tolerance'."
   },
   "gate_s": {
     "cases": 5,
@@ -179,5 +206,8 @@
     "draft": "docs/evidence/waves/WP-K9/gate_s_cases_draft.json",
     "case_change_record": "docs/evidence/gate_s/case_change_records/WP-K9.json"
   },
-  "note_on_base_sha": "ac54ed3 is the master tip the branch was created from and the commit every red run was taken against (docs/evidence/waves/LEAD_DECISIONS.md D-036..D-039); the tolerance module, the per-handle state and the snapshot field do not exist there."
+  "note_on_base_sha": "ac54ed3 is the master tip the branch was created from and the commit every red run was taken against (docs/evidence/waves/LEAD_DECISIONS.md D-036..D-039); the tolerance module, the per-handle state and the snapshot field do not exist there.",
+  "merge_commits": [
+    "4df6b71 (merge of master 167f7b1 — WP-K8 NURBS + D-040..D-043 — into task/WP-K9; contract appendices kept in order v3.6 then v3.7)"
+  ]
 }

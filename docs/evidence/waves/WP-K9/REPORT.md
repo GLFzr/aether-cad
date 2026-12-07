@@ -103,7 +103,7 @@ operand_volume_delta_mm3 / warning`；其余情形照走精确布尔，并把传
 | `1e-9 mm` | `false` | `400002.000000` mm³ | 真布尔 |
 | 差值 | — | **`2.000000` mm³**（测试断言与 2.0 相差 < 1e-2） | 容差改变了布尔的行为，不是只存字段 |
 
-### 3.3 其余判据与测试清单（新增 29 条，全部绿）
+### 3.3 其余判据与测试清单（新增 28 条，全部绿）
 
 | 位置 | 测试 | 钉住什么 | 结果 |
 |---|---|---|---|
@@ -114,7 +114,7 @@ operand_volume_delta_mm3 / warning`；其余情形照走精确布尔，并把传
 | 同上 | `sew_reports_absorbed_remaining_and_max_residual` | 闭合体 0 缝；`5e-5` 缝在 `1e-4` 目标下吸收 4/4、残差 0；`1e-6` 目标下 0 吸收、剩 4、残差 `5e-5`、带 warning；非法目标 `Err` | 通过 |
 | 同上 | `tolerance_drives_point_and_edge_face_equivalence` | 点判等随容差翻转；边属于面用**容差之和**（6.5e-6 过 / 7.5e-6 不过） | 通过 |
 | 同上 | `reported_gaps_carry_both_half_edges` | 每条缝报出两侧半边与实测残差 `5e-5` | 通过 |
-| `aether-kernel --lib tolerance::` | 10 条单元测试 | 默认值（1e-9/1e-7/0.05 有据）、每实体覆盖、非法模型拒绝、sew 吸收/拒绝/部分成功、合并规则数字、判等谓词 | 10 passed |
+| `aether-kernel --lib tolerance::` | 9 条单元测试（`--lib tolerance` 过滤器另匹配 1 条既有 `profile2d` 测试，故日志是 10 passed） | 默认值（1e-9/1e-7/0.05 有据）、每实体覆盖、非法模型拒绝、sew 吸收/拒绝/部分成功、合并规则数字、判等谓词 | 10 passed |
 | `aether-contracts --test contract_v3_7` | 6 条契约测试 | 默认值、报告校验（0/NaN/负/超上限/max 不一致 全拒）、sew 报告不许谎报 sealed、九键冻结 + serde 往返、快照键可选、trait 默认**拒绝**（错误文本含 D20.1/D20.3） | 6 passed |
 | `aether-app --test wp_k9_tolerance_product` | 6 条产品面测试 | `/api/evaluate` 快照携带 `tolerances`；解析 `1e-9/analytic_exact`；布尔步 `2e-9/propagated_boolean`；不改交付（体积 400000、面/边元数据照旧）；OCCT 构建下普通盒仍是 `analytic_exact`（按句柄归属而非构建开关）；OCCT 拥有体（真圆角）报 `1e-7/occt_default` + `note` 含 `BRep_Tool::Tolerance`；随本 WP 交付的 fixture 三步数字 `[1e-9, 1e-9, 2e-9]` | 6 passed |
 
@@ -152,7 +152,28 @@ error[E0599]: no method named `tolerance_model` found for struct `HybridGeometry
 
 ### 3.6 套件实测（最终 tip）
 
-<!--FILL_SUITES-->
+| 门 | 树 | 命令 | 实测 |
+|---|---|---|---|
+| 默认（产品 occt）全套件 | `TREE` | `cargo test -j 1 --workspace` | **126 个测试二进制 / 762 passed / 0 failed / 0 ignored**，exit 0（`raw/test_workspace_default.log`） |
+| 解析（`--no-default-features`，D-032 口径） | `TREE` | `cargo test -j 1 -p aether-app -p aether-kernel -p aether-lang -p aether-mcp --no-default-features` | **81 个测试二进制 / 423 passed / 0 failed**，exit 0（`raw/test_analytic.log`） |
+| OCCT crate 套件 | `TREE` | 已包含在上面两条中（`aether-kernel-occt` 的 `default = ["occt"]`，其 63 名在默认套件里） | 0 failed |
+| 本包判据（默认构建） | `TREE` | `cargo test -p aether-kernel --test wp_k9_tolerance` | 7 passed（`raw/green_kernel_criterion.log`） |
+| 本包判据（解析构建） | `TREE` | `cargo test -p aether-kernel --no-default-features --test wp_k9_tolerance` | 7 passed（`raw/green_kernel_nocct.log`） |
+| 产品面（默认构建） | `TREE` | `cargo test -p aether-app --test wp_k9_tolerance_product` | 6 passed（`raw/green_product.log`） |
+| 产品面（解析构建） | `TREE` | `cargo test -p aether-app --no-default-features --test wp_k9_tolerance_product` | 4 passed（2 条 `#[cfg(feature="occt")]` 按设计不编译；`raw/green_product_nocct.log`） |
+| 契约面 | `TREE` | `cargo test -p aether-contracts --test contract_v3_7` | 6 passed（`raw/green_contract.log`） |
+| 判据单独一次 | `TREE` | `cargo test -p aether-kernel --test wp_k9_tolerance tolerance_propagates_through_boolean` | 1 passed（`raw/criterion_tolerance_propagates_through_boolean.log`） |
+
+上表所有 `TREE` = **`982f2c0`**（`982f2c0679f12f26113c28df3b8eb0f0cd26498d`，`raw/final_tree.txt` 记录）；即这些日志全部在同一棵树上产出。**改动的既有测试：0 条**（无删除、无 `#[ignore]`、无期望值/容差变更）。
+新增测试属性 **28** 条（`crates/aether-kernel/src/tolerance.rs` 9 + `crates/aether-kernel/tests/wp_k9_tolerance.rs` 7 +
+`crates/aether-contracts/tests/contract_v3_7.rs` 6 + `crates/aether-app/tests/wp_k9_tolerance_product.rs` 6）；
+`git grep -c '#\[test\]'`：`ac54ed3` 726 → 本分支 tip 762，差 +36 中有 28 条是本包、其余来自合并进来的 `task/WP-K8`。
+
+> **合并说明**：分支在 `ac54ed3` 开工；期间 master 前进（WP-K8 NURBS 合并，D-042）并修了 fixture 的 CRLF 门禁（D-041）。
+> 本包最后 `git merge master`（提交 `4df6b71`），契约附录按时间顺序保留 v3.6（K8）→ v3.7（本包），trait 两组新增方法并存。
+> 首次全套件跑的**唯一**一条红是 `unreadable_dxf_iges_is_explicit`（WP-D6 的测试，因新 worktree 把 LF fixture 检出成 CRLF 而失败），
+> master 的 `.gitattributes` 已给出 `docs/evidence/waves/**/fixtures/** -text` 的根治；本 worktree 按该规则重新检出 fixture 后，
+> 该测试与整套件均绿（见 `raw/test_workspace_default.log` 中 126/126 二进制 ok）。
 
 ## 4. 诚实边界（fixed / resolved / not_covered）
 
