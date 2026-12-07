@@ -73,6 +73,88 @@ AUDIT_ADDITIONS = [
 EXECUTABLE_BASE = [name for name in BASE_ASSERTIONS if name != "volume_rel_tol"]
 ALL_ASSERTION_TYPES = EXECUTABLE_BASE + PLANNED_ADDITIONS + AUDIT_ADDITIONS
 
+# ---------------------------------------------------------------------------
+# case build labels / expansion (WP-X1, D-039 + D-045)
+# ---------------------------------------------------------------------------
+# `build` is the primary build label (v1-v3 frozen semantics): `both` expands to
+# analytic+default.  `also_builds` is the WP-X1 *additive, optional* field: extra
+# labels the same assertion group must also execute on, so a build-agnostic
+# product-capability case produces real evidence on the shipped product default
+# (D-039) without losing its historical analytic-side measurement.
+VALID_BUILDS = ("analytic", "default", "occt", "both")
+BUILD_EXPANSIONS = {
+    "both": ["analytic", "default"],
+    "analytic": ["analytic"],
+    "default": ["default"],
+    "occt": ["occt"],
+}
+# `occt` is the legacy label of the same shipped binary as `default` (WP-K5/D-032);
+# the family is the identity used for de-duplication and per-build reporting.
+BUILD_FAMILY = {"analytic": "analytic", "default": "default", "occt": "default"}
+
+
+def build_family(build):
+    """Canonical build family: legacy `occt` is the same binary as product `default`."""
+    return BUILD_FAMILY.get(build, build)
+
+
+def expand_build(build):
+    """Expand one build label (`both` -> analytic+default); unknown -> []."""
+    return list(BUILD_EXPANSIONS.get(build, []))
+
+
+def validate_build_fields(case, source="?"):
+    """Fail closed on unknown/duplicated build labels in one case."""
+    build = case.get("build")
+    if build not in BUILD_EXPANSIONS:
+        raise ValueError("%s: case %r has unknown build label %r (allowed: %s)"
+                         % (source, case.get("id"), build, ", ".join(VALID_BUILDS)))
+    also = case.get("also_builds")
+    if also is None:
+        return
+    if not isinstance(also, list) or not all(isinstance(label, str) for label in also):
+        raise ValueError("%s: case %r `also_builds` must be a list of build labels"
+                         % (source, case.get("id")))
+    unknown = sorted({label for label in also if label not in BUILD_EXPANSIONS})
+    if unknown:
+        raise ValueError("%s: case %r `also_builds` has unknown label(s): %s"
+                         % (source, case.get("id"), ", ".join(unknown)))
+    primary = {build_family(label) for label in expand_build(build)}
+    seen = set()
+    for label in also:
+        for expanded in expand_build(label):
+            family = build_family(expanded)
+            if family in primary:
+                raise ValueError(
+                    "%s: case %r `also_builds` entry %r is redundant with its primary "
+                    "build %r (same build family %r); remove it instead of running the "
+                    "same binary twice" % (source, case.get("id"), label, build, family))
+            if family in seen:
+                raise ValueError("%s: case %r `also_builds` repeats build family %r"
+                                 % (source, case.get("id"), family))
+            seen.add(family)
+
+
+def case_builds(case):
+    """Ordered, de-duplicated build labels this case must execute on.
+
+    Backward compatible: without `also_builds` this is exactly the v3 mapping
+    (`both` -> analytic+default, anything else -> itself).  With `also_builds`,
+    extra labels are appended unless their canonical family is already present
+    (`occt` == `default` is the same binary, so it is never run twice).
+    """
+    out = expand_build(case.get("build"))
+    families = {build_family(label) for label in out}
+    for label in case.get("also_builds") or []:
+        for expanded in expand_build(label):
+            family = build_family(expanded)
+            if family in families:
+                continue
+            out.append(expanded)
+            families.add(family)
+    return out
+
+
 # keys in `expect` that are selectors/parameters rather than assertions
 EXPECT_PARAMS = {
     "must_fail",
@@ -1482,6 +1564,7 @@ def load_cases(cases_dir):
             case.setdefault("kind", "eval")
             case.setdefault("register_ids", [])
             case.setdefault("expect", {})
+            validate_build_fields(case, name)
             expect = case["expect"]
             unknown_keys = sorted(key for key in expect
                                   if key not in EXPECT_PARAMS and key not in ALL_ASSERTION_TYPES)
