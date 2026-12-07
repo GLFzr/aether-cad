@@ -400,6 +400,15 @@ pub enum ConstructiveOpKind {
     NurbsPatch,
     /// A **closed** NURBS control-net patch and the solid it encloses (Contract v3.6, D19 #2).
     NurbsSurface,
+    /// A **workspace aggregate** over several independent root bodies (Contract v3.8 appendix,
+    /// WP-SLIE / register S11).
+    ///
+    /// A single-part evaluation whose program leaves more than one `let` body unconsumed does not
+    /// silently drop all but the last body: it reports an aggregate snapshot whose volume is the
+    /// **sum of every root body's own volume** and whose `representation_honesty` is degraded with
+    /// the reason naming the bodies. This variant is never produced by a geometry kernel — it
+    /// labels the synthetic aggregate snapshot the evaluator appends to the product response.
+    MultiBodyAggregate,
 }
 
 /// Tensor-product NURBS control net handed to a kernel backend (Contract v3.6, D19).

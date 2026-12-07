@@ -88,6 +88,12 @@ pub struct McpWorkspaceState {
     pub player: ConstructiveTimelinePlayer,
     pub mechanism: MechanismAssembly,
     pub last_final_handle: Option<u64>,
+    /// WP-SLIE / register S11: the multi-body aggregate of the last evaluation, when its program
+    /// left more than one unconsumed root body. The HTTP layer appends
+    /// [`aether_lang::evaluator::MultiBodyAggregateReport::snapshot`] to the `/api/evaluate`
+    /// snapshot list so the final snapshot reports every root body; the timeline state
+    /// (`snapshots`, roles, rollback indices) stays exactly the real feature steps.
+    pub multi_body_aggregate: Option<aether_lang::evaluator::MultiBodyAggregateReport>,
 }
 
 impl Default for McpWorkspaceState {
@@ -105,6 +111,7 @@ impl Default for McpWorkspaceState {
             player: ConstructiveTimelinePlayer::default(),
             mechanism: MechanismAssembly::default(),
             last_final_handle: None,
+            multi_body_aggregate: None,
         }
     }
 }
@@ -1533,6 +1540,7 @@ pub fn import_step_bytes(
             state.snapshots.clear();
             state.snapshot_roles.clear();
             state.snapshot_fillet_requests.clear();
+            state.multi_body_aggregate = None;
             state.active_step_index = 0;
             state.last_final_handle = Some(handle);
             true
@@ -2126,6 +2134,23 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 ));
             }
             let ast = parse_aether_module(&src).map_err(|d| d.to_string())?;
+            // S02 / WP-SLIE: a program with no geometry pipeline (e.g. only comments, or nothing
+            // but whitespace) used to be answered `200` with zero snapshots — a successful-looking
+            // evaluation of nothing. "The model is empty" and "the model evaluated" must be
+            // distinguishable, so an empty program is an explicit refusal that names the cause.
+            if ast.features.is_empty() {
+                return Ok(tool_unsupported(
+                    name,
+                    format!(
+                        "the source declares no geometry pipeline (feature_count=0, sketch_count={}, \
+                         part_count={}); an empty program is not a model and is not evaluated as one",
+                        ast.sketches.len(),
+                        ast.parts.len()
+                    ),
+                    "add at least one `let <name> = <feature>(...)` pipeline (e.g. \
+                     `let b = box(dx = 10mm, dy = 10mm, dz = 10mm);`), or remove the request",
+                ));
+            }
             // WP-I2 / M09: a malformed tolerance or GD&T declaration fails the patch here, before
             // any consumer could silently ignore it (register M09: the tolerance used to be pure
             // metadata that nothing validated or consumed).
@@ -2140,6 +2165,11 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
             let cache_hits = report.cache_hits;
             let kernel_calls = report.kernel_calls;
             let final_handle = report.final_handle;
+            // WP-SLIE / register S11: a single-part program with several unconsumed root bodies is
+            // a multi-body workspace. The evaluator reports every root body (no silent drop); the
+            // aggregate snapshot is appended to the HTTP snapshot list by `server.rs`, while the
+            // timeline state below keeps the real feature steps.
+            state.multi_body_aggregate = report.multi_body;
             state.source_code = src;
             state.snapshots = report.snapshots;
             // S12: the audit must distinguish a manufactured part body from an auxiliary solid that
@@ -2156,27 +2186,52 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 &state.snapshot_fillet_requests,
             );
             let issues = audit.issues;
-            Ok(tool_ok(
-                name,
-                SOURCE_KERNEL,
-                json!({
-                    "step_count": step_count,
-                    "cache_hits": cache_hits,
-                    "kernel_calls": kernel_calls,
-                    "final_handle": final_handle,
-                    "health_issues": issues,
-                    "tool_body_steps": audit.tool_body_steps,
-                    "not_audited_as_part": audit.not_audited_as_part,
-                    "fillet_checks": audit.fillet_checks,
-                }),
-                Some(format!(
-                    "Evaluated {} step(s) on {} ({} cache hit(s), {} kernel call(s)).",
-                    step_count,
-                    workspace_kernel_label(),
-                    cache_hits,
-                    kernel_calls
-                )),
-            ))
+            let mut payload = json!({
+                "step_count": step_count,
+                "cache_hits": cache_hits,
+                "kernel_calls": kernel_calls,
+                "final_handle": final_handle,
+                "health_issues": issues,
+                "tool_body_steps": audit.tool_body_steps,
+                "not_audited_as_part": audit.not_audited_as_part,
+                "fillet_checks": audit.fillet_checks,
+            });
+            let mut summary = format!(
+                "Evaluated {} step(s) on {} ({} cache hit(s), {} kernel call(s)).",
+                step_count,
+                workspace_kernel_label(),
+                cache_hits,
+                kernel_calls
+            );
+            if let Some(aggregate) = &state.multi_body_aggregate {
+                payload["degraded"] = json!(true);
+                payload["degraded_reason"] = json!(aggregate.reason);
+                payload["multi_body"] = json!({
+                    "body_count": aggregate.bodies.len(),
+                    "bodies": aggregate.bodies.iter().map(|body| json!({
+                        "name": body.name,
+                        "handle": body.handle,
+                        "volume_mm3": body.volume_mm3,
+                    })).collect::<Vec<_>>(),
+                    "aggregate_volume_mm3": aggregate.total_volume_mm3,
+                    "degraded": true,
+                    "degraded_reason": aggregate.reason,
+                });
+                summary.push_str(&format!(
+                    " The program leaves {} independent root bodies ({}); the workspace reports the \
+                     aggregate {:.6} mm^3 (sum of each body), flagged degraded: a single solid handle \
+                     does not represent a compound. Combine them with boolean_union to export one body.",
+                    aggregate.bodies.len(),
+                    aggregate
+                        .bodies
+                        .iter()
+                        .map(|body| body.name.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    aggregate.total_volume_mm3
+                ));
+            }
+            Ok(tool_ok(name, SOURCE_KERNEL, payload, Some(summary)))
         }
         "aether_inspect_ast_and_params" => {
             if state.source_code.trim().is_empty() {
@@ -4038,6 +4093,7 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     .lock()
                     .map_err(|_| "evaluator lock poisoned".to_string())?
                     .evaluate(&ast, &state.kernel)?;
+                state.multi_body_aggregate = report.multi_body;
                 state.snapshots = report.snapshots;
                 state.snapshot_roles = classify_snapshot_body_roles(&ast, state.snapshots.len());
                 state.snapshot_fillet_requests = classify_snapshot_fillet_requests(&ast, state.snapshots.len());

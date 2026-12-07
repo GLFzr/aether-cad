@@ -1,6 +1,7 @@
 use aether_contracts::{
-    ConstructiveOpKind, ConstructiveStepSnapshot, EdgeConvexityTag, EdgeMetadataContract, FaceMetadataContract,
-    GeometryKernelTrait, PhysicalUnit, SelfHealingWarningContract, SemanticPredicateContract, SemanticSelectorContract,
+    AccuracyContract, ConstructiveOpKind, ConstructiveStepSnapshot, EdgeConvexityTag, EdgeMetadataContract,
+    FaceMetadataContract, GeometryKernelTrait, PhysicalUnit, RepresentationHonesty, RepresentationKind,
+    SelfHealingWarningContract, SemanticPredicateContract, SemanticSelectorContract, SourceSpanContract,
     SurfaceTypeTag, TopologyDomain,
 };
 use aether_math::sketch_solver::{PlanarSketchSolver, SketchConstraint};
@@ -273,6 +274,11 @@ pub struct EvaluationReport {
     /// single-part model simply exposes its `let` names here; nothing about the existing evaluation
     /// changed.
     pub solids: HashMap<String, u64>,
+    /// WP-SLIE / register S11: present **iff** the single-part program leaves more than one
+    /// unconsumed root body. The aggregate snapshot is appended to the product response's snapshot
+    /// list (so the final snapshot reports every body, never only the last one) and the report
+    /// carries the D17 degraded reason.
+    pub multi_body: Option<MultiBodyAggregateReport>,
 }
 
 /// Incremental Feature DAG Evaluator with deterministic structural hashing.
@@ -296,7 +302,7 @@ impl IncrementalDagEvaluator {
         kernel: &K,
     ) -> Result<EvaluationReport, String> {
         let batch = BatchKernel::resolve(kernel);
-        self.evaluate_inner(module, kernel, &batch, &HashMap::new(), false)
+        self.evaluate_inner(module, kernel, &batch, &HashMap::new(), false, true)
     }
 
     /// WP-I10 (M10): evaluate the module with an explicit parameter override set — one design
@@ -320,7 +326,7 @@ impl IncrementalDagEvaluator {
         // it has no concrete-kernel capability handle, so its features take the historical
         // per-tool boolean loop. [`Self::evaluate`] is the concrete-kernel entry the product
         // `/api/evaluate` path uses, and it is the one that gets the batched cut.
-        self.evaluate_inner(module, kernel, &BatchKernel::Unavailable, overrides, false)
+        self.evaluate_inner(module, kernel, &BatchKernel::Unavailable, overrides, false, true)
     }
 
     /// WP-D2 assembly entry support: evaluate the `let` feature pipelines of a module that also
@@ -338,7 +344,7 @@ impl IncrementalDagEvaluator {
     ) -> Result<EvaluationReport, String> {
         // The assembly entry keeps the object-safe `&dyn` signature; it deliberately has no N-ary
         // capability handle, so its features take the historical per-tool boolean loop.
-        self.evaluate_inner(module, kernel, &BatchKernel::Unavailable, &HashMap::new(), true)
+        self.evaluate_inner(module, kernel, &BatchKernel::Unavailable, &HashMap::new(), true, false)
     }
 
     fn evaluate_inner(
@@ -348,6 +354,7 @@ impl IncrementalDagEvaluator {
         batch: &BatchKernel<'_>,
         overrides: &HashMap<String, f64>,
         allow_assembly_declarations: bool,
+        aggregate_roots: bool,
     ) -> Result<EvaluationReport, String> {
         if !allow_assembly_declarations {
             refuse_assembly_declarations(module)?;
@@ -370,11 +377,24 @@ impl IncrementalDagEvaluator {
         // evaluation result so a capability that could not be measured is visible to the caller
         // instead of being silently trusted.
         let mut feature_invariants: Vec<FeatureInvariantReport> = Vec::new();
+        // WP-SLIE / register S11: which `let` bodies were **consumed** as an operand of a later
+        // pipeline, and the final snapshot of every pipeline in declaration order. A pipeline whose
+        // body is never consumed is a *root body* of the program; with more than one root the
+        // workspace is a multi-body result and must not silently keep only the last one.
+        let mut consumed_handles: std::collections::HashSet<u64> = std::collections::HashSet::new();
+        let mut pipeline_finals: Vec<(String, u64, usize)> = Vec::new();
 
         for pipeline in &module.features {
             current_handle = None;
             for call in &pipeline.steps {
                 let eval_args = eval_call_args(call, &env, &solid_env, &solved_sketches)?;
+                // Every solid argument is an operand: the body it names is consumed by this
+                // pipeline and is therefore not a root of the program.
+                for (_, value) in &eval_args {
+                    if let EvalVal::Solid(handle) = value {
+                        consumed_handles.insert(*handle);
+                    }
+                }
                 let step_hash = compute_step_hash(prev_hash, &call.op_name, &eval_args);
 
                 if let Some(cached) = self.cache.get(&step_index) {
@@ -457,6 +477,13 @@ impl IncrementalDagEvaluator {
                     }
                 }
 
+                // WP-SLIE / S15: the *product* (not only the analytic kernel) must refuse a body
+                // that is not a body — a non-finite / non-positive volume, or geometry outside the
+                // declared part envelope. The analytic kernel validates its own constructions, but
+                // the OCCT-routed product path used to accept e.g. a 0.001 mm cube (volume 1e-9)
+                // and a 1 km cube and answer `200`. This single gate covers both backends.
+                validate_step_result(&snap)?;
+
                 self.cache.insert(
                     step_index,
                     CachedStepEntry {
@@ -479,8 +506,21 @@ impl IncrementalDagEvaluator {
             // later pipelines can reference it by that name.
             if let Some(handle) = current_handle {
                 solid_env.insert(pipeline.var_name.clone(), handle);
+                if let Some(last_snapshot) = snapshots.len().checked_sub(1) {
+                    pipeline_finals.push((pipeline.var_name.clone(), handle, last_snapshot));
+                }
             }
         }
+
+        // WP-SLIE / register S11: a single-part program may leave several root bodies unconsumed
+        // (`let keep = box(...); let drop = box(...);`). Keeping only the last one silently drops
+        // the others; instead the workspace reports a multi-body aggregate over every root body and
+        // says so (degraded). One root body keeps the historical single-body response unchanged.
+        let multi_body = if aggregate_roots {
+            build_multi_body_aggregate(&snapshots, &pipeline_finals, &consumed_handles)?
+        } else {
+            None
+        };
 
         Ok(EvaluationReport {
             snapshots,
@@ -489,8 +529,305 @@ impl IncrementalDagEvaluator {
             kernel_calls,
             feature_invariants,
             solids: solid_env,
+            multi_body,
         })
     }
+}
+
+/// One root body of a multi-body (multi-`let`) single-part program — WP-SLIE / register S11.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MultiBodyBody {
+    /// The `let` name the body was declared under.
+    pub name: String,
+    /// The owning kernel's solid handle (still valid in the workspace handle table).
+    pub handle: u64,
+    /// The body's own enclosed volume in mm³ (not a union: bodies that overlap are counted once
+    /// per body, which is the multi-body/BOM reading of the program).
+    pub volume_mm3: f64,
+}
+
+/// The workspace aggregate over the independent root bodies of a single-part program.
+///
+/// Report S11: "two `let` bodies must both be reported (1000 + 8000 mm³), and the silent drop must
+/// be disclosed". [`Self::snapshot`] is the synthetic aggregate snapshot the product appends to the
+/// `/api/evaluate` snapshot list so the final snapshot's volume is the sum of every root body, and
+/// [`Self::reason`] is the D17 degraded reason (it explicitly states that a single solid handle does
+/// not represent a compound).
+#[derive(Debug, Clone)]
+pub struct MultiBodyAggregateReport {
+    pub bodies: Vec<MultiBodyBody>,
+    pub total_volume_mm3: f64,
+    /// Human/machine readable D17 reason; non-empty and names the bodies.
+    pub reason: String,
+    /// The synthetic aggregate snapshot (`op_kind = MultiBodyAggregate`, `degraded = true`).
+    pub snapshot: ConstructiveStepSnapshot,
+}
+
+/// S15 / WP-SLIE: one evaluated feature's snapshot must describe a real, in-envelope body.
+///
+/// The analytic kernel validates its own constructions, but the OCCT-routed product path did not:
+/// a 0.001 mm cube (volume 1e-9 mm³) and a 1 km cube were both answered `200` as successful
+/// evaluations. Both backends go through this gate.
+fn validate_step_result(snap: &ConstructiveStepSnapshot) -> Result<(), String> {
+    let step = if snap.feature_name.is_empty() {
+        format!("step {}", snap.step_index)
+    } else {
+        format!("'{}' (step {})", snap.feature_name, snap.step_index)
+    };
+    let min_volume = aether_kernel::step_io::min_solid_volume_mm3();
+    if !snap.volume_after_mm3.is_finite() || snap.volume_after_mm3 <= min_volume {
+        return Err(format!(
+            "{step}: the produced body has an enclosed volume of {:.6e} mm^3, which is not a solid \
+             (minimum body volume: {:.1e} mm^3); refusing to report an empty/non-positive body as a \
+             successful construction",
+            snap.volume_after_mm3, min_volume
+        ));
+    }
+    for (axis, name) in ["x", "y", "z"].iter().enumerate() {
+        let lo = snap.bbox_min_mm[axis];
+        let hi = snap.bbox_max_mm[axis];
+        if !lo.is_finite() || !hi.is_finite() {
+            return Err(format!(
+                "{step}: the produced body has a non-finite bounding box ({lo}, {hi}) on {name}; \
+                 refusing to report corrupt geometry as a successful construction"
+            ));
+        }
+        if lo < -MAX_PART_DIMENSION_MM || hi > MAX_PART_DIMENSION_MM {
+            return Err(format!(
+                "{step}: the produced body extends to {name} = [{lo:.6}, {hi:.6}] mm, outside the \
+                 supported part envelope (|coordinate| <= {bound:.0} mm = {bound_m:.0} m); a body \
+                 that large cannot be represented, measured or delivered by this product at its \
+                 documented tolerances, so the program is refused instead of silently building it",
+                bound = MAX_PART_DIMENSION_MM,
+                bound_m = MAX_PART_DIMENSION_MM / 1000.0
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// WP-SLIE / register S11: build the workspace aggregate over the unconsumed root bodies.
+///
+/// Returns `None` for the normal single-root program (the historical response is byte-identical).
+/// With two or more roots it returns a report whose snapshot volume is the sum of the root bodies'
+/// own volumes, plus a D17 degraded reason — never a silent drop of the earlier bodies.
+fn build_multi_body_aggregate(
+    snapshots: &[ConstructiveStepSnapshot],
+    pipeline_finals: &[(String, u64, usize)],
+    consumed_handles: &std::collections::HashSet<u64>,
+) -> Result<Option<MultiBodyAggregateReport>, String> {
+    let roots: Vec<&(String, u64, usize)> = pipeline_finals
+        .iter()
+        .filter(|(_, handle, _)| !consumed_handles.contains(handle))
+        .collect();
+    if roots.len() < 2 {
+        return Ok(None);
+    }
+    let mut total_volume_mm3 = 0.0_f64;
+    let mut body_area_mm2 = 0.0_f64;
+    let mut weighted_centroid = [0.0_f64; 3];
+    let mut bbox_min = [f64::INFINITY; 3];
+    let mut bbox_max = [f64::NEG_INFINITY; 3];
+    let mut watertight = true;
+    let mut bodies = Vec::with_capacity(roots.len());
+    let mut mesh = aether_contracts::TessellatedSolidContract {
+        positions: Vec::new(),
+        normals: Vec::new(),
+        dist_to_intersection: Vec::new(),
+        indices: Vec::new(),
+        triangle_face_ids: Vec::new(),
+        edge_polylines: Vec::new(),
+    };
+    let mut tolerance_model = None;
+    let mut density: Option<f64> = None;
+    let mut density_source = None;
+    let mut densities_agree = true;
+    let mut mass_total = Some(0.0_f64);
+    let mut inertia_total: Option<[[f64; 3]; 3]> = None;
+    let mut mass_accuracy = None;
+    let mut mass_notes: Vec<String> = Vec::new();
+
+    for (name, handle, snapshot_index) in roots.iter() {
+        let snap = snapshots.get(*snapshot_index).ok_or_else(|| {
+            format!(
+                "internal error: root body '{name}' does not have the recorded snapshot index \
+                 {snapshot_index}"
+            )
+        })?;
+        bodies.push(MultiBodyBody {
+            name: name.clone(),
+            handle: *handle,
+            volume_mm3: snap.volume_after_mm3,
+        });
+        total_volume_mm3 += snap.volume_after_mm3;
+        body_area_mm2 += snap.surface_area_mm2;
+        for axis in 0..3 {
+            weighted_centroid[axis] += snap.center_of_mass_mm[axis] * snap.volume_after_mm3;
+            bbox_min[axis] = bbox_min[axis].min(snap.bbox_min_mm[axis]);
+            bbox_max[axis] = bbox_max[axis].max(snap.bbox_max_mm[axis]);
+        }
+        watertight = watertight && snap.is_watertight;
+        // Merge the delivered tessellations so the aggregate snapshot is drawable as the compound
+        // of the bodies (positions/normals/indices concatenated with the vertex index offset).
+        let vertex_offset = (mesh.positions.len() / 3) as u32;
+        let face_offset = mesh.triangle_face_ids.iter().copied().max().unwrap_or(0) + 1;
+        mesh.positions.extend_from_slice(&snap.main_solid_mesh.positions);
+        mesh.normals.extend_from_slice(&snap.main_solid_mesh.normals);
+        mesh.dist_to_intersection
+            .extend_from_slice(&snap.main_solid_mesh.dist_to_intersection);
+        mesh.indices
+            .extend(snap.main_solid_mesh.indices.iter().map(|i| i + vertex_offset));
+        mesh.triangle_face_ids.extend(
+            snap.main_solid_mesh
+                .triangle_face_ids
+                .iter()
+                .map(|face_id| face_id + face_offset),
+        );
+        // Per-body edge polylines are not merged: their format carries body-local ids, and the
+        // individual step snapshots still expose them for the bodies they belong to.
+        if tolerance_model.is_none() {
+            tolerance_model = snap.tolerances.clone();
+        }
+        match (snap.density_kg_m3, density) {
+            (Some(value), None) => {
+                density = Some(value);
+                density_source = snap.density_source;
+            }
+            (Some(value), Some(previous)) if (value - previous).abs() > 1e-9 => {
+                densities_agree = false;
+            }
+            _ => {}
+        }
+        if let (Some(root_mass), Some(total)) = (snap.mass_kg, mass_total) {
+            mass_total = Some(total + root_mass);
+        } else {
+            mass_total = None;
+            if snap.mass_kg.is_none() {
+                mass_notes.push(format!("'{name}' has no mass property", name = name));
+            }
+        }
+        match (snap.inertia_world_origin_kg_m2, inertia_total.as_mut()) {
+            (Some(tensor), Some(total)) => {
+                for row in 0..3 {
+                    for column in 0..3 {
+                        total[row][column] += tensor[row][column];
+                    }
+                }
+            }
+            (Some(_), None) => inertia_total = Some(snap.inertia_world_origin_kg_m2.unwrap()),
+            (None, _) => {
+                inertia_total = None;
+                mass_notes.push(format!("'{name}' has no inertia tensor", name = name));
+            }
+        }
+        if mass_accuracy.is_none() {
+            mass_accuracy = snap.mass_property_accuracy;
+        }
+    }
+    let centroid = if total_volume_mm3 > 0.0 {
+        [
+            weighted_centroid[0] / total_volume_mm3,
+            weighted_centroid[1] / total_volume_mm3,
+            weighted_centroid[2] / total_volume_mm3,
+        ]
+    } else {
+        [0.0; 3]
+    };
+    if !densities_agree {
+        density = None;
+        density_source = None;
+        mass_total = None;
+        inertia_total = None;
+        mass_notes.push("the root bodies carry different material densities".to_string());
+    }
+    let names = bodies
+        .iter()
+        .map(|body| body.name.clone())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let last_name = bodies.last().map(|body| body.name.clone()).unwrap_or_default();
+    let reason = format!(
+        "multi-body aggregate (register S11): the program leaves {count} independent root bodies \
+         ({names}) that are not consumed by any later feature, so the workspace reports them all \
+         instead of silently keeping only the last one. The aggregate volume {total:.6} mm^3 is the \
+         sum of each body's own volume ({details}); a single solid handle does not represent a \
+         compound, so this snapshot is a *report* over the bodies — exports and single-handle \
+         measurements still serve the last body ('{last_name}'). Use boolean_union to merge the \
+         bodies into one multi-body solid, or evaluate them one at a time.",
+        count = bodies.len(),
+        total = total_volume_mm3,
+        details = bodies
+            .iter()
+            .map(|body| format!("'{}' = {:.6} mm^3", body.name, body.volume_mm3))
+            .collect::<Vec<_>>()
+            .join(", "),
+    );
+    let honesty = RepresentationHonesty::degraded(
+        RepresentationKind::ManifoldSolidBrep,
+        AccuracyContract::exact(),
+        reason.clone(),
+    )
+    .map_err(|violation| format!("multi-body aggregate: cannot build the D17 honesty record: {violation}"))?;
+    let mut snapshot = snapshots
+        .get(roots.last().map(|root| root.2).unwrap_or(0))
+        .cloned()
+        .ok_or_else(|| "multi-body aggregate: no snapshot to derive the aggregate from".to_string())?;
+    snapshot.step_index = snapshots.len();
+    snapshot.feature_name = "__workspace_aggregate__".to_string();
+    snapshot.op_kind = ConstructiveOpKind::MultiBodyAggregate;
+    snapshot.source_span = SourceSpanContract {
+        start_byte: 0,
+        end_byte: 0,
+        start_line: 1,
+        start_col: 1,
+        end_line: 1,
+        end_col: 1,
+    };
+    snapshot.volume_before_mm3 = 0.0;
+    snapshot.volume_after_mm3 = total_volume_mm3;
+    snapshot.volume_delta_mm3 = total_volume_mm3;
+    snapshot.surface_area_mm2 = body_area_mm2;
+    snapshot.center_of_mass_mm = centroid;
+    snapshot.bbox_min_mm = bbox_min;
+    snapshot.bbox_max_mm = bbox_max;
+    snapshot.is_watertight = watertight;
+    snapshot.execution_time_ms = 0.0;
+    snapshot.main_solid_mesh = mesh;
+    snapshot.ghost_tool_mesh = None;
+    snapshot.faces.clear();
+    snapshot.edges.clear();
+    snapshot.healing_warning = None;
+    snapshot.representation_honesty = Some(honesty);
+    snapshot.tolerances = tolerance_model;
+    snapshot.density_kg_m3 = density;
+    snapshot.density_source = density_source;
+    snapshot.mass_kg = mass_total;
+    snapshot.inertia_world_origin_kg_m2 = inertia_total;
+    snapshot.inertia_components_kg_m2 = inertia_total.map(|tensor| {
+        [
+            tensor[0][0],
+            tensor[1][1],
+            tensor[2][2],
+            tensor[0][1],
+            tensor[0][2],
+            tensor[1][2],
+        ]
+    });
+    snapshot.mass_property_accuracy = mass_accuracy;
+    snapshot.mass_property_note = if mass_notes.is_empty() {
+        None
+    } else {
+        Some(format!(
+            "multi-body aggregate: {}; per-body mass properties are on the individual step snapshots",
+            mass_notes.join("; ")
+        ))
+    };
+    Ok(Some(MultiBodyAggregateReport {
+        bodies,
+        total_volume_mm3,
+        reason,
+        snapshot,
+    }))
 }
 
 #[derive(Debug, Clone)]
@@ -917,6 +1254,37 @@ fn rotation_axis_vector(axis: &str) -> Result<[f64; 3], String> {
     }
 }
 
+/// S15 / WP-SLIE: the product's declared part envelope, in millimetres.
+///
+/// The kernel's documented decision tolerances (1 nm analytic exact pipeline, 0.1 µm seam weld,
+/// 0.1 µm `Precision::Confusion`-derived modelling accuracy) and the whole delivery chain
+/// (STEP/STL/DFM/inspection) are sized for mechanical parts. A single dimension beyond 100 m is
+/// not a part this product can model, measure, manufacture or deliver honestly at the accuracies
+/// it claims, and the audited `huge_dim` probe (`box(dx = 1000000mm, ...)`, a one-kilometre
+/// cube = 1e18 mm³) used to be answered `200` as if it were a successful body. The evaluator now
+/// refuses it with the measured value and the envelope, before any kernel builds the geometry.
+///
+/// The bound is deliberately 100× above the largest dimension in the frozen model corpus
+/// (1,002 mm) and ~70× below the largest coordinate a 1 nm decision grid can still represent in
+/// `f64` (`2^52` nm ≈ 4.5e6 mm), so no real part or test fixture is affected while the
+/// exactness claims of the kernel remain true inside the envelope.
+pub const MAX_PART_DIMENSION_MM: f64 = 1.0e5;
+
+/// S15: refuse a length outside the declared part envelope (|value| > [`MAX_PART_DIMENSION_MM`]).
+fn check_part_envelope(op: &str, key: &str, value: f64) -> Result<f64, String> {
+    if value.abs() > MAX_PART_DIMENSION_MM {
+        return Err(format!(
+            "{op}: argument '{key}' = {value} mm is outside the supported part envelope \
+             (|length| <= {bound:.0} mm = {bound_m:.0} m); a body that large cannot be represented, \
+             measured or delivered by this product at its documented tolerances, so the program is \
+             refused instead of silently building it",
+            bound = MAX_PART_DIMENSION_MM,
+            bound_m = MAX_PART_DIMENSION_MM / 1000.0
+        ));
+    }
+    Ok(value)
+}
+
 /// S15: a primitive dimension must be a finite positive size.
 ///
 /// A zero or negative dimension used to reach the kernel and build a degenerate
@@ -930,7 +1298,7 @@ fn positive_dimension(op: &str, key: &str, value: f64) -> Result<f64, String> {
              negative/zero dimensions are rejected instead of building a degenerate solid"
         ));
     }
-    Ok(value)
+    check_part_envelope(op, key, value)
 }
 
 /// S15: `revolve(inner_radius = 0)` is a legal solid of revolution, so this
@@ -941,7 +1309,7 @@ fn non_negative_dimension(op: &str, key: &str, value: f64) -> Result<f64, String
             "{op}: argument '{key}' must be a finite non-negative dimension (mm), got {value}"
         ));
     }
-    Ok(value)
+    check_part_envelope(op, key, value)
 }
 
 /// S07: a pattern count must be an integer in `1..=max`.
