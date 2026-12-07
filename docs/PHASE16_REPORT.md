@@ -20,7 +20,7 @@
 | 3 | 档 2/档 3 的 WP 全部执行完毕（不可行须有带证据的不可行结论 + 替代方案 + 写进能力声明） | ✅ | 46 个 WP 全部执行；不可行/受限项均带证据写 `not_covered` 并进能力声明（§5）：FEA 无产品通道（D-044）、螺纹体积口径、变位齿轮体积口径、NURBS SSI/修剪、钣金单折弯、OCCT 逐实体容差/逐缝记账、M17 六通道契约行为、M20 圆盘多孔族、S8 ≤0.005% 无证据 |
 | 4 | `docs/CAPABILITY_SCOPE.md` 的解禁台账每条都有状态 | ✅ | 8 行逐条状态见该文件 §2：**S2/S3/S4/S5/S6/S7 已解禁（各自带限定措辞）**，**S1 进行中**（K8/K9 判据已绿，但 Gate-S NURBS 用例因需新断言 `snapshot_tolerances`/NURBS 提取断言而未安装），**S8 未解禁**（多特征链 ≤0.005% 无实测证据） |
 | 5 | Gate-S `report_final.json` 的四个数与 `docs/PHASE16_REPORT.md` 叙述一致 | ✅ | 本报告 §4.2 的 AUTO 块由 `tools/docs_gate/gen_final_block.py` 从 `report_final.json` 渲染；`python tools/docs_gate/check_final_consistency.py` **PASS**（机器比对，不是手抄） |
-| 6 | 默认 241 + occt 188 + 新增测试全绿，既有 178 测试名一个不少 | ✅ | 最终门禁 W7（`docs/evidence/waves/W7/gates.summary`）：三分构建 `FMT/CLIPPY/TEST` 全 0；测试名台账 `TESTNAME_MISSING_OCCT_IN_DEFAULT=0`、`TESTNAME_MISSING_ANALYTIC_178_IN_ANALYTIC=0`、`TESTNAME_MISSING_OCCT_CRATE_63_IN_DEFAULT=0`（口径见 D-040；178 = W0 241 − 63 个 OCCT crate 测试名） |
+| 6 | 默认 241 + occt 188 + 新增测试全绿，既有 178 测试名一个不少 | ✅ | **最终门禁 W8**（`docs/evidence/waves/W8/gates.summary`）：`ALL_GATES=1`——三分构建 `FMT/CLIPPY_DEFAULT_OCCT/CLIPPY_ANALYTIC/DOCS_GATE/TEST_DEFAULT_OCCT/TEST_ANALYTIC/TEST_OCCT_CRATES` 全 0；测试名台账 `TESTNAME_MISSING_OCCT_IN_DEFAULT=0`、`TESTNAME_MISSING_ANALYTIC_178_IN_ANALYTIC=0`、`TESTNAME_MISSING_OCCT_CRATE_63_IN_DEFAULT=0`（口径见 D-040；178 = W0 241 − 63 个 OCCT crate 测试名） |
 
 > 说明：本表所有 ✅ 都对应仓库内可复跑的产物（门禁 `docs/evidence/waves/W7/gates.summary`、`docs/evidence/gate_s/report_final.json`、各 WP 的 REPORT/REVIEW）；❌ 或"未达标"必须写明原因。
 
@@ -83,11 +83,13 @@
 | WP-I5 | 前端交付/桌面壳（档 3） | 可信 | 离线嵌入 UI + sha256 清单；env -i 验证 |
 | WP-I6 | 标准件/型材库（档 2） | 有条件可信（条件已满足） | 63 件标准件；闭式偏差最差 4.012e-15 |
 | WP-I7 | 钣金（档 3） | 有条件可信（0 必修） | 单折弯展开闭式 130.246459731494951；展开图 DXF |
-| WP-I8 | 齿轮/螺纹/螺旋（档 3） | 待审查（实现中） | 判据测试绿 + 证据包五段 + proven-red |
+| WP-I8 | 齿轮/螺纹/螺旋（档 3） | 有条件可信 → 修复后复审（见 WP-I8/REVIEW.md） | 判据测试绿 + 证据包五段 + proven-red |
 | WP-I9 | B-Rep 网格 FEA（档 3） | 可信（B1/B2 已修，复审通过） | 悬臂 4 级收敛 3.41e-4；体积守恒 4.7e-14 |
 | WP-I10 | 设计表/多配置（档 2） | 可信 | 设计表驱动 5 配置 |
-| WP-X1 | Gate-S 全量报告 | 待审查（收口中） | 判据测试绿 + 证据包五段 + proven-red |
+| WP-X1 | Gate-S 全量报告 | 通过（PASS，0 阻塞；rev-x1） | 判据测试绿 + 证据包五段 + proven-red |
 | WP-X2 | 能力声明重写 | 待审查（本报告） | 判据测试绿 + 证据包五段 + proven-red |
+
+> 注：**WP-SLIE** 是收口期的返工包（不是 46 个 WP 之一，负责把产品默认 6 条 S 类 lie 修成诚实行为），其独立审查结论为 **通过（PASS，0 必修）**（`docs/evidence/waves/WP-SLIE/REVIEW.md`）。
 
 ## 4. Gate-S 诚实性测量：修复前 → 最终
 
@@ -176,7 +178,7 @@ v3 的 9 条**解析** S-lie（逐条，来自 `report_baseline_v3.json`）现�
 - 测试名台账：178 / 63 / 188 三份（`docs/evidence/waves/W0/`），门禁每次校验零缺失。
 - 复现命令：
   ```bash
-  bash tools/lead_gate/gates.sh W7                      # 三分构建门禁
+  bash tools/lead_gate/gates.sh W8                      # 三分构建门禁（ALL_GATES=1）
   python tools/docs_gate/check.py                        # 文档数字门禁
   python tools/gate_s/run.py --full --builds analytic,default \
       --json docs/evidence/gate_s/report_final.json      # Gate-S 最终测量
