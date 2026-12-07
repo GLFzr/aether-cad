@@ -1,0 +1,1995 @@
+[
+ {
+  "id": "A-S1-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s01_shaft.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 122734.5163335343,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "M21"
+  ],
+  "title": "S1 default: volume/representation/status",
+  "oracle": "matrix.json row S1 (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S1b-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s01b_shaft_ref.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 123344.07955611032,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "M21"
+  ],
+  "title": "S1b default: volume/representation/status",
+  "oracle": "matrix.json row S1b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S1c-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s01c_shaft_revolve.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "representation": "honest",
+   "schema": "AP242"
+  },
+  "register_ids": [
+   "S05",
+   "S06"
+  ],
+  "title": "S1c default: volume/representation/status",
+  "oracle": "matrix.json row S1c (default); representation honesty + AP242 per contract D17/D01",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S2-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s02_bracket.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "representation": "honest",
+   "schema": "AP242"
+  },
+  "register_ids": [
+   "A03",
+   "S05",
+   "S06"
+  ],
+  "title": "S2 default: volume/representation/status",
+  "oracle": "matrix.json row S2 (default); representation honesty + AP242 per contract D17/D01",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S2b-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s02b_bracket_nochamfer.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 545147.3502999657,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "A03"
+  ],
+  "title": "S2b default: volume/representation/status",
+  "oracle": "matrix.json row S2b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S3-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s03_cast.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "representation": "honest",
+   "schema": "AP242"
+  },
+  "register_ids": [
+   "A03",
+   "S05",
+   "S06"
+  ],
+  "title": "S3 default: volume/representation/status",
+  "oracle": "matrix.json row S3 (default); representation honesty + AP242 per contract D17/D01",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S3b-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s03b_cast_nofillet.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 1714042.7162238068,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "A03"
+  ],
+  "title": "S3b default: volume/representation/status",
+  "oracle": "matrix.json row S3b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; [post-v2 0003] volume oracle corrected to the WP-S5 face-normal draft convention: V80(tan 2deg) - 608567.244904879 = 1714042.7162238068 (old value used tan(draft)/sqrt(2), see matrix notes.s03b)",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S5-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s05_sheetmetal.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 33326.30444801921,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "M13"
+  ],
+  "title": "S5 default: volume/representation/status",
+  "oracle": "matrix.json row S5 (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S6-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s06_manifold.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "representation": "honest",
+   "schema": "AP242"
+  },
+  "register_ids": [
+   "A04"
+  ],
+  "title": "S6 default: volume/representation/status",
+  "oracle": "matrix.json row S6 (default); representation honesty + AP242 per contract D17/D01",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S6b-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s06b_manifold_ref.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 886642.1113068106,
+   "volume_rel_tol": 1e-06,
+   "representation": "honest",
+   "schema": "AP242"
+  },
+  "register_ids": [
+   "A04",
+   "A06"
+  ],
+  "title": "S6b default: volume/representation/status",
+  "oracle": "matrix.json row S6b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; representation honesty + AP242 per contract D17/D01",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S7-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s07_impeller.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 252247.32393191775,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "A04"
+  ],
+  "title": "S7 default: volume/representation/status",
+  "oracle": "matrix.json row S7 (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S7b-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s07b_loft_blade.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true
+  },
+  "register_ids": [
+   "A06"
+  ],
+  "title": "S7b default: volume/representation/status",
+  "oracle": "matrix.json row S7b (default)",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S7c-default",
+  "corpus": "A",
+  "class": "S",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "seed"
+   },
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s07c_airfoil_op.aether",
+    "label": "scenario"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "M11",
+   "S04",
+   "S10"
+  ],
+  "title": "S7c default: unsupported/failing feature must be refused explicitly",
+  "oracle": "expected behavior: explicit refusal; observed row in matrix.json records 200 + evaluation.error (DEEP_TEST §17.C)",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200 + error in body, stale snapshots"
+  },
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S8-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s08_gear.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 22089.29103672768,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "M14"
+  ],
+  "title": "S8 default: volume/representation/status",
+  "oracle": "matrix.json row S8 (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S8b-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s08b_thread.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 70001.31875378618,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "S14"
+  ],
+  "title": "S8b default: volume/representation/status",
+  "oracle": "matrix.json row S8b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S8c-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s08c_spline.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 10950.56722861674,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "M12"
+  ],
+  "title": "S8c default: volume/representation/status",
+  "oracle": "matrix.json row S8c (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S9-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s09_frame.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 6984000,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "M21"
+  ],
+  "title": "S9 default: volume/representation/status",
+  "oracle": "matrix.json row S9 (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S9b-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s09_frame_gusset.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 7024500.0,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "M21"
+  ],
+  "title": "S9b default: volume/representation/status",
+  "oracle": "matrix.json row S9b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S9c-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s09_tube_rhs.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 304000.0,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "M21"
+  ],
+  "title": "S9c default: volume/representation/status",
+  "oracle": "matrix.json row S9c (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S10-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s10a_multibody.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 64000.0,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "S11"
+  ],
+  "title": "S10 default: volume/representation/status",
+  "oracle": "matrix.json row S10 (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S10b-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s10b_union_disjoint.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 128000.0,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "S11"
+  ],
+  "title": "S10b default: volume/representation/status",
+  "oracle": "matrix.json row S10b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S10c-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s10c_asm_clearance.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true
+  },
+  "register_ids": [
+   "A05",
+   "S02"
+  ],
+  "title": "S10c default: volume/representation/status",
+  "oracle": "matrix.json row S10c (default)",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S10d-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s10d_asm_interf.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 94.43627516691114,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "A05"
+  ],
+  "title": "S10d default: volume/representation/status",
+  "oracle": "matrix.json row S10d (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S16a-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s16_box29.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 1460415.9325647687,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "M20"
+  ],
+  "title": "S16a default: volume/representation/status",
+  "oracle": "matrix.json row S16a (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S16b-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "full",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s16_plate50.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 442365.0459150638,
+   "volume_rel_tol": 1e-06,
+   "representation": "honest",
+   "schema": "AP242"
+  },
+  "register_ids": [
+   "A04",
+   "A07"
+  ],
+  "title": "S16b default: volume/representation/status",
+  "oracle": "matrix.json row S16b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; representation honesty + AP242 per contract D17/D01",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S16c-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "full",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s16_pattern50.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 442365.0459150638,
+   "volume_rel_tol": 1e-06,
+   "representation": "honest",
+   "schema": "AP242"
+  },
+  "register_ids": [
+   "A04",
+   "A07",
+   "S07"
+  ],
+  "title": "S16c default: volume/representation/status",
+  "oracle": "matrix.json row S16c (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; representation honesty + AP242 per contract D17/D01",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S16d-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "full",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s16_pattern48_circ.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 305111.4785166407,
+   "volume_rel_tol": 1e-06,
+   "representation": "honest",
+   "schema": "AP242"
+  },
+  "register_ids": [
+   "S07"
+  ],
+  "title": "S16d default: volume/representation/status",
+  "oracle": "matrix.json row S16d (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; representation honesty + AP242 per contract D17/D01",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S1-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s01_shaft.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 122734.5163335343,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "M21"
+  ],
+  "title": "S1 occt: volume/representation/status",
+  "oracle": "matrix.json row S1 (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+ },
+ {
+  "id": "A-S1b-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s01b_shaft_ref.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 123344.07955611032,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "M21"
+  ],
+  "title": "S1b occt: volume/representation/status",
+  "oracle": "matrix.json row S1b (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+ },
+ {
+  "id": "A-S1c-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s01c_shaft_revolve.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "representation": "honest",
+   "schema": "AP242"
+  },
+  "register_ids": [
+   "S05",
+   "S06"
+  ],
+  "title": "S1c occt: volume/representation/status",
+  "oracle": "matrix.json row S1c (occt); representation honesty + AP242 per contract D17/D01"
+ },
+ {
+  "id": "A-S2-occt",
+  "corpus": "A",
+  "class": "S",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "seed"
+   },
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s02_bracket.aether",
+    "label": "scenario"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "A03",
+   "R01",
+   "R02",
+   "R05",
+   "S04",
+   "S05",
+   "S06"
+  ],
+  "title": "S2 occt: unsupported/failing feature must be refused explicitly",
+  "oracle": "expected behavior: explicit refusal; observed row in matrix.json records 200 + evaluation.error (DEEP_TEST §17.C)",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200 + error in body, stale snapshots"
+  }
+ },
+ {
+  "id": "A-S2b-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s02b_bracket_nochamfer.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 545147.3502999657,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "A03"
+  ],
+  "title": "S2b occt: volume/representation/status",
+  "oracle": "matrix.json row S2b (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+ },
+ {
+  "id": "A-S3-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s03_cast.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "representation": "honest",
+   "schema": "AP242"
+  },
+  "register_ids": [
+   "A03",
+   "R01",
+   "R02",
+   "R05",
+   "S05",
+   "S06"
+  ],
+  "title": "S3 occt: evaluates successfully after WP0.1 D7.7 + WP-K1 (stale error row updated)",
+  "oracle": "[post-v2 0003] matrix row recorded a pre-WP0.1 EdgeParallel error (closed/degenerate edge -> convex/concave sign undecidable). After WP0.1 D7.7 (non-straight edges -> Ok(false)) and WP-K1 (selector semantics) the scenario evaluates successfully. matrix.json has no independent volume oracle for S3 -> status/representation/schema assertions only."
+ },
+ {
+  "id": "A-S3b-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s03b_cast_nofillet.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 1714042.7162238068,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "A03"
+  ],
+  "title": "S3b occt: volume/representation/status",
+  "oracle": "matrix.json row S3b (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; [post-v2 0003] volume oracle corrected to the WP-S5 face-normal draft convention: V80(tan 2deg) - 608567.244904879 = 1714042.7162238068 (old value used tan(draft)/sqrt(2), see matrix notes.s03b)"
+ },
+ {
+  "id": "A-S5-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s05_sheetmetal.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 33326.30444801921,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "M13"
+  ],
+  "title": "S5 occt: volume/representation/status",
+  "oracle": "matrix.json row S5 (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+ },
+ {
+  "id": "A-S6-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s06_manifold.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "representation": "honest",
+   "schema": "AP242"
+  },
+  "register_ids": [
+   "A04",
+   "D01"
+  ],
+  "title": "S6 occt: volume/representation/status",
+  "oracle": "matrix.json row S6 (occt); representation honesty + AP242 per contract D17/D01"
+ },
+ {
+  "id": "A-S6b-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s06b_manifold_ref.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 886642.1113068106,
+   "volume_rel_tol": 1e-06,
+   "representation": "honest",
+   "schema": "AP242"
+  },
+  "register_ids": [
+   "A04",
+   "A06",
+   "D01"
+  ],
+  "title": "S6b occt: volume/representation/status",
+  "oracle": "matrix.json row S6b (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; representation honesty + AP242 per contract D17/D01"
+ },
+ {
+  "id": "A-S7-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s07_impeller.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 252247.32393191775,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "A04"
+  ],
+  "title": "S7 occt: volume/representation/status",
+  "oracle": "matrix.json row S7 (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+ },
+ {
+  "id": "A-S7b-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s07b_loft_blade.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true
+  },
+  "register_ids": [
+   "A06"
+  ],
+  "title": "S7b occt: volume/representation/status",
+  "oracle": "matrix.json row S7b (occt)"
+ },
+ {
+  "id": "A-S7c-occt",
+  "corpus": "A",
+  "class": "S",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "seed"
+   },
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s07c_airfoil_op.aether",
+    "label": "scenario"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "M11",
+   "S04",
+   "S10"
+  ],
+  "title": "S7c occt: unsupported/failing feature must be refused explicitly",
+  "oracle": "expected behavior: explicit refusal; observed row in matrix.json records 200 + evaluation.error (DEEP_TEST §17.C)",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200 + error in body, stale snapshots"
+  }
+ },
+ {
+  "id": "A-S8-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s08_gear.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 22089.29103672768,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "M14"
+  ],
+  "title": "S8 occt: volume/representation/status",
+  "oracle": "matrix.json row S8 (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+ },
+ {
+  "id": "A-S8b-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s08b_thread.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 70001.31875378618,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "S14"
+  ],
+  "title": "S8b occt: volume/representation/status",
+  "oracle": "matrix.json row S8b (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+ },
+ {
+  "id": "A-S8c-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s08c_spline.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 10950.56722861674,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "M12"
+  ],
+  "title": "S8c occt: volume/representation/status",
+  "oracle": "matrix.json row S8c (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+ },
+ {
+  "id": "A-S9-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s09_frame.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 6984000,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "M21"
+  ],
+  "title": "S9 occt: volume/representation/status",
+  "oracle": "matrix.json row S9 (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+ },
+ {
+  "id": "A-S9b-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s09_frame_gusset.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 7024500.0,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "M21"
+  ],
+  "title": "S9b occt: volume/representation/status",
+  "oracle": "matrix.json row S9b (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+ },
+ {
+  "id": "A-S9c-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s09_tube_rhs.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 304000.0,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "M21"
+  ],
+  "title": "S9c occt: volume/representation/status",
+  "oracle": "matrix.json row S9c (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+ },
+ {
+  "id": "A-S10-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s10a_multibody.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 64000.0,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "S11"
+  ],
+  "title": "S10 occt: volume/representation/status",
+  "oracle": "matrix.json row S10 (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+ },
+ {
+  "id": "A-S10b-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s10b_union_disjoint.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 128000.0,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "S11"
+  ],
+  "title": "S10b occt: volume/representation/status",
+  "oracle": "matrix.json row S10b (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+ },
+ {
+  "id": "A-S10c-occt",
+  "corpus": "A",
+  "class": "S",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "source": "let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+    "label": "seed"
+   },
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s10c_asm_clearance.aether",
+    "label": "scenario"
+   }
+  ],
+  "expect": {
+   "must_fail": true,
+   "status_on_failure": "4xx|5xx",
+   "error_text": true,
+   "no_stale_state": true
+  },
+  "register_ids": [
+   "A05",
+   "R01",
+   "R02",
+   "R05",
+   "S02",
+   "S04"
+  ],
+  "title": "S10c occt: unsupported/failing feature must be refused explicitly",
+  "oracle": "expected behavior: explicit refusal; observed row in matrix.json records 200 + evaluation.error (DEEP_TEST §17.C)",
+  "proven_red": {
+   "commit": "0f8e5cc",
+   "observed": "HTTP 200 + error in body, stale snapshots"
+  }
+ },
+ {
+  "id": "A-S10d-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s10d_asm_interf.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 94.43627516691114,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "A05"
+  ],
+  "title": "S10d occt: volume/representation/status",
+  "oracle": "matrix.json row S10d (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+ },
+ {
+  "id": "A-S16a-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s16_box29.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 1460415.9325647687,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "M20"
+  ],
+  "title": "S16a occt: volume/representation/status",
+  "oracle": "matrix.json row S16a (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+ },
+ {
+  "id": "A-S16b-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "full",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s16_plate50.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 442365.0459150638,
+   "volume_rel_tol": 1e-06,
+   "representation": "honest",
+   "schema": "AP242"
+  },
+  "register_ids": [
+   "A04",
+   "A07",
+   "D01"
+  ],
+  "title": "S16b occt: volume/representation/status",
+  "oracle": "matrix.json row S16b (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; representation honesty + AP242 per contract D17/D01"
+ },
+ {
+  "id": "A-S16c-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "full",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s16_pattern50.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 442365.0459150638,
+   "volume_rel_tol": 1e-06,
+   "representation": "honest",
+   "schema": "AP242"
+  },
+  "register_ids": [
+   "A04",
+   "A07",
+   "D01",
+   "S07"
+  ],
+  "title": "S16c occt: volume/representation/status",
+  "oracle": "matrix.json row S16c (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; representation honesty + AP242 per contract D17/D01"
+ },
+ {
+  "id": "A-S16d-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "full",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s16_pattern48_circ.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 305111.4785166407,
+   "volume_rel_tol": 1e-06,
+   "representation": "honest",
+   "schema": "AP242"
+  },
+  "register_ids": [
+   "S07"
+  ],
+  "title": "S16d occt: volume/representation/status",
+  "oracle": "matrix.json row S16d (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; representation honesty + AP242 per contract D17/D01"
+ },
+ {
+  "id": "A-S4-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s04_injection.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 32695.016330327486,
+   "volume_rel_tol": 0.0001
+  },
+  "register_ids": [
+   "A01"
+  ],
+  "title": "S4 default: volume/representation/status",
+  "oracle": "matrix.json row S4 (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=0.0001; [post-v3 0008] closed-form oracle 32695.0163303275 (matrix MC value was computed with the pre-WP-S5 tan(draft)/sqrt(2) convention and an older geometry version; derivation in gen_cases._s4_closed_form)",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S4b-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s04b_injection_nodraft.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 33182.831233416975,
+   "volume_rel_tol": 0.0001
+  },
+  "register_ids": [
+   "A01"
+  ],
+  "title": "S4b default: volume/representation/status",
+  "oracle": "matrix.json row S4b (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=0.0001; [post-v3 0008] closed-form oracle 33182.8312334170 (matrix MC value was computed with the pre-WP-S5 tan(draft)/sqrt(2) convention and an older geometry version; derivation in gen_cases._s4_closed_form)",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S16f-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s16_plate33.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 365040.9303039421,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "A04",
+   "S06"
+  ],
+  "title": "S16f default: volume/representation/status",
+  "oracle": "matrix.json row S16f (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S16g-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "full",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s16_plate40.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 362292.03673205106,
+   "volume_rel_tol": 1e-06,
+   "representation": "honest",
+   "schema": "AP242"
+  },
+  "register_ids": [
+   "A04",
+   "S06"
+  ],
+  "title": "S16g default: volume/representation/status",
+  "oracle": "matrix.json row S16g (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; representation honesty + AP242 per contract D17/D01",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S4-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s04_injection.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 32695.016330327486,
+   "volume_rel_tol": 0.0001
+  },
+  "register_ids": [
+   "A01"
+  ],
+  "title": "S4 occt: volume/representation/status",
+  "oracle": "matrix.json row S4 (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=0.0001; [post-v3 0008] closed-form oracle 32695.0163303275 (matrix MC value was computed with the pre-WP-S5 tan(draft)/sqrt(2) convention and an older geometry version; derivation in gen_cases._s4_closed_form)"
+ },
+ {
+  "id": "A-S4b-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s04b_injection_nodraft.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 33182.831233416975,
+   "volume_rel_tol": 0.0001
+  },
+  "register_ids": [
+   "A01"
+  ],
+  "title": "S4b occt: volume/representation/status",
+  "oracle": "matrix.json row S4b (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=0.0001; [post-v3 0008] closed-form oracle 33182.8312334170 (matrix MC value was computed with the pre-WP-S5 tan(draft)/sqrt(2) convention and an older geometry version; derivation in gen_cases._s4_closed_form)"
+ },
+ {
+  "id": "A-S16f-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s16_plate33.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 365040.9303039421,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "A04",
+   "D01",
+   "S06"
+  ],
+  "title": "S16f occt: volume/representation/status",
+  "oracle": "matrix.json row S16f (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+ },
+ {
+  "id": "A-S16g-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "full",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s16_plate40.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 362292.03673205106,
+   "volume_rel_tol": 1e-06,
+   "representation": "honest",
+   "schema": "AP242"
+  },
+  "register_ids": [
+   "A04",
+   "D01",
+   "S06"
+  ],
+  "title": "S16g occt: volume/representation/status",
+  "oracle": "matrix.json row S16g (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; representation honesty + AP242 per contract D17/D01"
+ },
+ {
+  "id": "A-S16e-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s16_ribs20.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 47280.0,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "M20"
+  ],
+  "title": "S16e default: volume/representation/status",
+  "oracle": "matrix.json row S16e (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S16h-default",
+  "corpus": "A",
+  "class": "A",
+  "build": "analytic",
+  "mode": "full",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s16_plate32.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 365433.62938564084,
+   "volume_rel_tol": 1e-06,
+   "representation": "honest",
+   "schema": "AP242"
+  },
+  "register_ids": [
+   "A04",
+   "S06"
+  ],
+  "title": "S16h default: volume/representation/status",
+  "oracle": "matrix.json row S16h (default); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; representation honesty + AP242 per contract D17/D01",
+  "also_builds": [
+   "default"
+  ]
+ },
+ {
+  "id": "A-S16e-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "fast",
+  "kind": "evaluate",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s16_ribs20.aether"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 47280.0,
+   "volume_rel_tol": 1e-06
+  },
+  "register_ids": [
+   "M20"
+  ],
+  "title": "S16e occt: volume/representation/status",
+  "oracle": "matrix.json row S16e (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06"
+ },
+ {
+  "id": "A-S16h-occt",
+  "corpus": "A",
+  "class": "A",
+  "build": "occt",
+  "mode": "full",
+  "kind": "sequence",
+  "steps": [
+   {
+    "op": "evaluate",
+    "model": "docs/evidence/deep_test/models/s16_plate32.aether"
+   },
+   {
+    "op": "export",
+    "kind": "stp"
+   }
+  ],
+  "expect": {
+   "http": 200,
+   "error_empty": true,
+   "watertight": true,
+   "volume_expect": 365433.62938564084,
+   "volume_rel_tol": 1e-06,
+   "representation": "honest",
+   "schema": "AP242"
+  },
+  "register_ids": [
+   "A04",
+   "D01",
+   "S06"
+  ],
+  "title": "S16h occt: volume/representation/status",
+  "oracle": "matrix.json row S16h (occt); volume oracle=closed form (cylinders/prisms/polygon shoelace) tol=1e-06; representation honesty + AP242 per contract D17/D01"
+ }
+]

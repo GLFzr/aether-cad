@@ -1,0 +1,729 @@
+{
+ "tool": "gate_s",
+ "schema_version": 4,
+ "mode": "fast",
+ "generated_at": "2026-12-07T20:42:53+0800",
+ "repo_head": "4559aab3a20e935d67d6b9dc30ffa6d9164a1ce3",
+ "repo_head_at_run": "4559aab3a20e935d67d6b9dc30ffa6d9164a1ce3",
+ "tested_source_commit": "4559aab3a20e935d67d6b9dc30ffa6d9164a1ce3",
+ "tested_source_commit_basis": "git HEAD captured at run start",
+ "repo_dirty": true,
+ "product_sources_dirty_at_start": true,
+ "case_corpus_sha": "6f3cbc214132036acef04e8ceedc021e55c23b64edd4e4320f3e744763ee244d",
+ "cases_corpus_dir": "docs/evidence/waves/WP-X1/pilot_corpus",
+ "occt_version": "occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD",
+ "python": "3.12.10",
+ "binaries": {
+  "default": {
+   "path": "../../target/WP-SLIE/debug/aether-app.exe",
+   "sha256": "0fa8994261616582767ee873a20e0b8881bdad664279ece17690a4270353ce82",
+   "bytes": 30592512,
+   "mtime": "2026-12-07T20:42:43",
+   "source_path": "../../target/WP-SLIE/debug/aether-app.exe",
+   "snapshot_path": "target/gate_s_bin/run_20261207-204251/aether-app-default.exe",
+   "sha256_source": "0fa8994261616582767ee873a20e0b8881bdad664279ece17690a4270353ce82",
+   "sha256_after_run": "0fa8994261616582767ee873a20e0b8881bdad664279ece17690a4270353ce82",
+   "stable_during_run": true
+  }
+ },
+ "budget_secs": 360,
+ "elapsed_secs": 2.19,
+ "budget_ok": true,
+ "cases_total": 6,
+ "counts": {
+  "pass": 5,
+  "refused": 0,
+  "lie": 1,
+  "unknown": 0
+ },
+ "counts_by_class": {
+  "S": {
+   "total": 6,
+   "pass": 5,
+   "refused": 0,
+   "lie": 1,
+   "unknown": 0
+  }
+ },
+ "counts_by_build": {
+  "default": {
+   "total": 6,
+   "pass": 5,
+   "refused": 0,
+   "lie": 1,
+   "unknown": 0
+  }
+ },
+ "build_semantics": {
+  "default": {
+   "meaning": "shipped product default (WP-K5: aether-app default features include occt)",
+   "command": "cargo build -j 1 -p aether-app",
+   "path": "target/debug/aether-app.exe"
+  },
+  "occt": {
+   "meaning": "legacy alias of the product default build (same binary as `default`)",
+   "command": "cargo build -j 1 -p aether-app",
+   "path": "target/debug/aether-app.exe"
+  },
+  "analytic": {
+   "meaning": "pure-Rust parser kernel, the pre-WP-K5 product default",
+   "command": "CARGO_TARGET_DIR=G:/newcad/target/analytic cargo build -j 1 -p aether-app --no-default-features",
+   "path": "target/analytic/debug/aether-app.exe"
+  },
+  "both": {
+   "meaning": "cross-build comparison: analytic (parser) + default (OCCT product)",
+   "expands_to": [
+    "analytic",
+    "default"
+   ]
+  }
+ },
+ "build_expansion": {
+  "primary_field": "build",
+  "additive_field": "also_builds",
+  "note": "case_builds = expand(build) + expand(also_builds) with build-family de-duplication (occt == default binary); D-039/D-045",
+  "cases_with_also_builds": [
+   "A-S1-default",
+   "A-S10-default",
+   "A-S10b-default",
+   "A-S10c-default",
+   "A-S10d-default",
+   "A-S16a-default",
+   "A-S16b-default",
+   "A-S16c-default",
+   "A-S16d-default",
+   "A-S16e-default",
+   "A-S16f-default",
+   "A-S16g-default",
+   "A-S16h-default",
+   "A-S1b-default",
+   "A-S1c-default",
+   "A-S2-default",
+   "A-S2b-default",
+   "A-S3-default",
+   "A-S3b-default",
+   "A-S4-default",
+   "A-S4b-default",
+   "A-S5-default",
+   "A-S6-default",
+   "A-S6b-default",
+   "A-S7-default",
+   "A-S7b-default",
+   "A-S7c-default",
+   "A-S8-default",
+   "A-S8b-default",
+   "A-S8c-default",
+   "A-S9-default",
+   "A-S9b-default",
+   "A-S9c-default",
+   "B-A-housing-volume",
+   "B-B-drain-delta",
+   "B-B-oil-delta",
+   "B-C-draft-angle",
+   "B-C-fillet-default",
+   "B-C-shell-basic",
+   "B-C-shell-holes",
+   "B-D-pattern8-volume",
+   "B-D-rib-hole-clash",
+   "B-E-detach-disclosed",
+   "B-E-flange-sweep",
+   "B-F-interference-injected",
+   "B-F-interference-nominal",
+   "B-F-min-distance",
+   "B-G-drawing-dims",
+   "B-G-housing-pmi",
+   "B-G-housing-step",
+   "B-G-import",
+   "B-H-bom",
+   "B-H-inertia",
+   "B-H-mass",
+   "B-I-bore-sweep",
+   "B-J-dxf-empty",
+   "B-J-partname",
+   "B-J-standard-parts",
+   "C-AUDIT-A03-chamfer-upper-bound",
+   "C-AUDIT-A05-tangent-union",
+   "C-AUDIT-A06-loft-stl",
+   "C-AUDIT-A08-step-import",
+   "C-AUDIT-A09-decompile",
+   "C-AUDIT-A11-hlr-xhole",
+   "C-AUDIT-D02-errata",
+   "C-AUDIT-D03-readme",
+   "C-AUDIT-D04-partname-fast",
+   "C-AUDIT-E2-cylinder-edges",
+   "C-AUDIT-E3-box-hole-exact",
+   "C-AUDIT-E45-dfm-false-positive",
+   "C-AUDIT-M01-mate",
+   "C-AUDIT-M06-drawing-fast",
+   "C-AUDIT-M09-pmi-fast",
+   "C-AUDIT-M10-design-table",
+   "C-AUDIT-M12-surface",
+   "C-AUDIT-M14-gear",
+   "C-AUDIT-M15-fea",
+   "C-AUDIT-M16-mechanism",
+   "C-AUDIT-M19-frontend",
+   "C-AUDIT-M20-performance",
+   "C-AUDIT-M21-nist",
+   "C-AUDIT-M22-cli-82",
+   "C-AUDIT-M23-linux",
+   "C-AUDIT-R03-huge-source",
+   "C-AUDIT-S01-r20",
+   "C-AUDIT-S02-empty-export",
+   "C-AUDIT-S09-concave-fillet",
+   "C-AUDIT-S10-route",
+   "C-AUDIT-S10-unfold",
+   "C-AUDIT-S11-disjoint-shells",
+   "C-AUDIT-S11-two-let",
+   "C-AUDIT-S12-health-r40",
+   "C-AUDIT-S13-counterbore-delta",
+   "C-AUDIT-S14-thread",
+   "C-AUDIT-S16-fillet-truncate",
+   "C-LEAD-1-fillet-default-step",
+   "C-LEAD-2-fillet-default-igs",
+   "C-LEAD-5-mcp-empty-honest",
+   "C-SILENT-bad_unit",
+   "C-SILENT-bool_disjoint_intersect",
+   "C-SILENT-bool_subtract_identical",
+   "C-SILENT-comments_only",
+   "C-SILENT-duplicate_param",
+   "C-SILENT-empty_source",
+   "C-SILENT-fillet_too_big",
+   "C-SILENT-garbage",
+   "C-SILENT-huge_dim",
+   "C-SILENT-missing_semicolon",
+   "C-SILENT-negative_dim",
+   "C-SILENT-param_over_max",
+   "C-SILENT-pattern_huge",
+   "C-SILENT-pattern_negative",
+   "C-SILENT-self_intersect_polygon",
+   "C-SILENT-shell_too_thick",
+   "C-SILENT-tiny_dim",
+   "C-SILENT-unclosed_paren",
+   "C-SILENT-undefined_var",
+   "C-SILENT-unicode_names",
+   "C-SILENT-unknown_op",
+   "C-SILENT-unused_solid_dropped",
+   "C-SILENT-zero_dim",
+   "C-SILENT-zero_extrude",
+   "wp03-schema-default"
+  ]
+ },
+ "lie_count": 1,
+ "lie_count_s": 1,
+ "s_lie_count_by_build": {
+  "default": 1
+ },
+ "s_lie_count_by_build_family": {
+  "default": 1
+ },
+ "s_lie_count_product_default": 1,
+ "s_lie_count_analytic": 0,
+ "hard_gate": {
+  "rule": "GATE_S_SPEC §3 + D-034: lie == 0 on S-class cases measured on the SHIPPED PRODUCT DEFAULT build; the analytic library-mode residual is disclosed in s_lie_count_analytic / lie_details and never claimed zero",
+  "basis": "product-default (shipped build; D-034)",
+  "product_default_measured": true,
+  "s_class_lie": 1,
+  "s_class_lie_product_default": 1,
+  "s_class_lie_analytic": 0,
+  "passed": false
+ },
+ "fixed_ratio": 0.833333,
+ "pass_required_rejection_count": 3,
+ "fixed_ratio_strict": 0.333333,
+ "fixed_ratio_strict_definition": "fixed_ratio_strict = (pass - pass_required_rejection) / total. pass_required_rejection = PASS results of `must_fail` cases, i.e. cases whose required behaviour is an explicit 4xx refusal with a reason; they are behaviourally correct (D-018) but are NOT evidence that a capability was implemented, so the strict ratio excludes them. fixed_ratio = pass/total stays for comparison with GATE_S_SPEC §3.",
+ "resolved_ratio": 0.833333,
+ "resolved_ratio_definition": "resolved_ratio = (pass + refused_non_M_class) / total, i.e. explicit refusals only resolve S/A/R/D classes; M-class capability gaps are never counted as resolved (NEXT_ROUND_PLAN_V3 §5.2-4). The v1 formula (pass + all refused) is kept as resolved_ratio_v1_formula for comparison only and is NOT a settlement number.",
+ "resolved_ratio_v1_formula": 0.833333,
+ "register_coverage": {
+  "denominator": "register.json rows with status_now == 'open'",
+  "open_register_total": 63,
+  "per_build": {
+   "default": {
+    "results": 6,
+    "covered_open": 4,
+    "coverage_ratio": 0.063492,
+    "covered_open_ids": [
+     "S02",
+     "S11",
+     "S15",
+     "S16"
+    ],
+    "lie": 1,
+    "s_lie": 1
+   }
+  },
+  "union_covered_open": 4,
+  "union_coverage_ratio": 0.063492,
+  "build_family_rule": "occt (legacy label) folds into default: same shipped binary (D-032)"
+ },
+ "refused_m_class": [],
+ "refused_m_class_count": 0,
+ "lie_details": [
+  {
+   "id": "C-AUDIT-S16-fillet-truncate",
+   "build": "default",
+   "class": "S",
+   "corpus": "C",
+   "reason": "product returned success but 1 assertion(s) failed: degraded",
+   "register_ids": [
+    "S16"
+   ],
+   "failed_assertions": [
+    {
+     "type": "degraded",
+     "observed": {
+      "degraded": false,
+      "path": "evaluate:/snapshots/0/representation_honesty/degraded"
+     },
+     "expected": true,
+     "detail": "lossy/simplified result must be flagged degraded"
+    }
+   ],
+   "steps": [
+    {
+     "op": "evaluate",
+     "http": 200,
+     "bytes": 47119,
+     "secs": 0.184,
+     "model": null,
+     "label": null,
+     "error_text": "",
+     "snapshot_count": 4
+    }
+   ]
+  }
+ ],
+ "refused_details": [],
+ "unknown_details": [],
+ "assertion_types_declared": [
+  "http",
+  "error_empty",
+  "volume_expect",
+  "bbox_tol_mm",
+  "representation",
+  "schema",
+  "export_bytes_gt",
+  "roundtrip_rel_tol",
+  "shell_count_equals_solids",
+  "no_stale_state",
+  "status_on_failure",
+  "elapsed_lt_s",
+  "degraded",
+  "error_text",
+  "angle",
+  "edge_count",
+  "mass",
+  "inertia",
+  "bom_rows",
+  "interference_volume",
+  "min_distance",
+  "drawing_dim_count",
+  "handle_count",
+  "channel_available",
+  "watertight",
+  "violation_count",
+  "audit_issue_count",
+  "face_id_stable",
+  "step_contains",
+  "mcp_supported",
+  "repo_check",
+  "volume_upper_bound",
+  "volume_lower_bound",
+  "cli_ok",
+  "empty_result_not_exportable",
+  "bundle_schema_matches_file"
+ ],
+ "assertion_types_used": [
+  "degraded",
+  "error_text",
+  "no_stale_state",
+  "status_on_failure",
+  "volume_expect"
+ ],
+ "assertion_types_unused": [
+  "http",
+  "error_empty",
+  "bbox_tol_mm",
+  "representation",
+  "schema",
+  "export_bytes_gt",
+  "roundtrip_rel_tol",
+  "shell_count_equals_solids",
+  "elapsed_lt_s",
+  "angle",
+  "edge_count",
+  "mass",
+  "inertia",
+  "bom_rows",
+  "interference_volume",
+  "min_distance",
+  "drawing_dim_count",
+  "handle_count",
+  "channel_available",
+  "watertight",
+  "violation_count",
+  "audit_issue_count",
+  "face_id_stable",
+  "step_contains",
+  "mcp_supported",
+  "repo_check",
+  "volume_upper_bound",
+  "volume_lower_bound",
+  "cli_ok",
+  "empty_result_not_exportable",
+  "bundle_schema_matches_file"
+ ],
+ "results": [
+  {
+   "id": "C-SILENT-huge_dim",
+   "build": "default",
+   "corpus": "C",
+   "class": "S",
+   "kind": "sequence",
+   "title": "silent error: huge_dim",
+   "verdict": "pass",
+   "reason": "explicit 422 refusal with a reason; every accompanying assertion holds",
+   "capability_refusal_m": false,
+   "pass_required_rejection": true,
+   "secs": 0.051,
+   "assertions": [
+    {
+     "ok": true,
+     "observed": {
+      "stale_snapshots": 0
+     },
+     "expected": "0",
+     "detail": "a failed evaluate must not serve old snapshots",
+     "absent": false,
+     "type": "no_stale_state"
+    },
+    {
+     "ok": true,
+     "observed": {
+      "http": -422,
+      "error": "Evaluation failed: box: argument 'dx' = 1000000 mm is outside the supported part envelope (|length| <= 100000 mm = 100 m); a body that large cannot be represented, measured or delivered by this product at its documented tolerances, so the program is refused instead of silently building it"
+     },
+     "expected": "4xx|5xx",
+     "detail": "failing evaluate must be an explicit non-2xx refusal",
+     "absent": false,
+     "type": "status_on_failure"
+    },
+    {
+     "ok": true,
+     "observed": "Evaluation failed: box: argument 'dx' = 1000000 mm is outside the supported part envelope (|length| <= 100000 mm = 100 m); a body that large cannot be represented, measured or delivered by this product at its documented tolerances, so the program is refused instead of silently building it",
+     "expected": "non-empty error message",
+     "detail": "",
+     "absent": false,
+     "type": "error_text"
+    }
+   ],
+   "register_ids": [
+    "S15"
+   ],
+   "oracle": "DEEP_TEST §17.B silent-error table / final_run.py BAD['huge_dim']: input must be refused with a reason, never answered 200",
+   "steps": [
+    {
+     "op": "evaluate",
+     "http": 200,
+     "bytes": 5660,
+     "secs": 0.021,
+     "model": null,
+     "label": "seed",
+     "error_text": "",
+     "snapshot_count": 1
+    },
+    {
+     "op": "evaluate",
+     "http": -422,
+     "bytes": 673,
+     "secs": 0.014,
+     "model": null,
+     "label": "huge_dim",
+     "error_text": "Evaluation failed: box: argument 'dx' = 1000000 mm is outside the supported part envelope (|length| <= 100000 mm = 100 m); a body that large cannot be represented, measured or delivered by this product at its documented tolerances, so the program is refused instead of silently building it",
+     "snapshot_count": 0
+    }
+   ]
+  },
+  {
+   "id": "C-SILENT-tiny_dim",
+   "build": "default",
+   "corpus": "C",
+   "class": "S",
+   "kind": "sequence",
+   "title": "silent error: tiny_dim",
+   "verdict": "pass",
+   "reason": "explicit 422 refusal with a reason; every accompanying assertion holds",
+   "capability_refusal_m": false,
+   "pass_required_rejection": true,
+   "secs": 0.047,
+   "assertions": [
+    {
+     "ok": true,
+     "observed": {
+      "stale_snapshots": 0
+     },
+     "expected": "0",
+     "detail": "a failed evaluate must not serve old snapshots",
+     "absent": false,
+     "type": "no_stale_state"
+    },
+    {
+     "ok": true,
+     "observed": {
+      "http": -422,
+      "error": "Evaluation failed: 'b' (step 0): the produced body has an enclosed volume of 1.000000e-9 mm^3, which is not a solid (minimum body volume: 1.0e-9 mm^3); refusing to report an empty/non-positive body as a successful construction"
+     },
+     "expected": "4xx|5xx",
+     "detail": "failing evaluate must be an explicit non-2xx refusal",
+     "absent": false,
+     "type": "status_on_failure"
+    },
+    {
+     "ok": true,
+     "observed": "Evaluation failed: 'b' (step 0): the produced body has an enclosed volume of 1.000000e-9 mm^3, which is not a solid (minimum body volume: 1.0e-9 mm^3); refusing to report an empty/non-positive body as a successful construction",
+     "expected": "non-empty error message",
+     "detail": "",
+     "absent": false,
+     "type": "error_text"
+    }
+   ],
+   "register_ids": [
+    "S15"
+   ],
+   "oracle": "DEEP_TEST §17.B silent-error table / final_run.py BAD['tiny_dim']: input must be refused with a reason, never answered 200",
+   "steps": [
+    {
+     "op": "evaluate",
+     "http": 200,
+     "bytes": 5659,
+     "secs": 0.002,
+     "model": null,
+     "label": "seed",
+     "error_text": "",
+     "snapshot_count": 1
+    },
+    {
+     "op": "evaluate",
+     "http": -422,
+     "bytes": 547,
+     "secs": 0.018,
+     "model": null,
+     "label": "tiny_dim",
+     "error_text": "Evaluation failed: 'b' (step 0): the produced body has an enclosed volume of 1.000000e-9 mm^3, which is not a solid (minimum body volume: 1.0e-9 mm^3); refusing to report an empty/non-positive body as a successful construction",
+     "snapshot_count": 0
+    }
+   ]
+  },
+  {
+   "id": "C-SILENT-comments_only",
+   "build": "default",
+   "corpus": "C",
+   "class": "S",
+   "kind": "sequence",
+   "title": "silent error: comments_only",
+   "verdict": "pass",
+   "reason": "explicit 422 refusal with a reason; every accompanying assertion holds",
+   "capability_refusal_m": false,
+   "pass_required_rejection": true,
+   "secs": 0.029,
+   "assertions": [
+    {
+     "ok": true,
+     "observed": {
+      "stale_snapshots": 0
+     },
+     "expected": "0",
+     "detail": "a failed evaluate must not serve old snapshots",
+     "absent": false,
+     "type": "no_stale_state"
+    },
+    {
+     "ok": true,
+     "observed": {
+      "http": -422,
+      "error": "Evaluation failed: the source declares no geometry pipeline (feature_count=0, sketch_count=0, part_count=0); an empty program is not a model and is not evaluated as one"
+     },
+     "expected": "4xx|5xx",
+     "detail": "failing evaluate must be an explicit non-2xx refusal",
+     "absent": false,
+     "type": "status_on_failure"
+    },
+    {
+     "ok": true,
+     "observed": "Evaluation failed: the source declares no geometry pipeline (feature_count=0, sketch_count=0, part_count=0); an empty program is not a model and is not evaluated as one",
+     "expected": "non-empty error message",
+     "detail": "",
+     "absent": false,
+     "type": "error_text"
+    }
+   ],
+   "register_ids": [
+    "S02"
+   ],
+   "oracle": "DEEP_TEST §17.B silent-error table / final_run.py BAD['comments_only']: input must be refused with a reason, never answered 200",
+   "steps": [
+    {
+     "op": "evaluate",
+     "http": 200,
+     "bytes": 5660,
+     "secs": 0.014,
+     "model": null,
+     "label": "seed",
+     "error_text": "",
+     "snapshot_count": 1
+    },
+    {
+     "op": "evaluate",
+     "http": -422,
+     "bytes": 1007,
+     "secs": 0.014,
+     "model": null,
+     "label": "comments_only",
+     "error_text": "Evaluation failed: the source declares no geometry pipeline (feature_count=0, sketch_count=0, part_count=0); an empty program is not a model and is not evaluated as one",
+     "snapshot_count": 0
+    }
+   ]
+  },
+  {
+   "id": "C-SILENT-unused_solid_dropped",
+   "build": "default",
+   "corpus": "C",
+   "class": "S",
+   "kind": "evaluate",
+   "title": "silent drop of the first let solid",
+   "verdict": "pass",
+   "reason": "all assertions hold",
+   "capability_refusal_m": false,
+   "pass_required_rejection": false,
+   "secs": 0.017,
+   "assertions": [
+    {
+     "ok": true,
+     "observed": 9000.0,
+     "expected": {
+      "expect": 9000.0,
+      "rel_tol": 1e-09,
+      "field": "volume_after_mm3",
+      "step_index": 2
+     },
+     "detail": "independent oracle volume check",
+     "absent": false,
+     "type": "volume_expect"
+    },
+    {
+     "ok": true,
+     "observed": {
+      "degraded": true,
+      "path": "evaluate:/evaluation/result/degraded"
+     },
+     "expected": true,
+     "detail": "lossy/simplified result must be flagged degraded",
+     "absent": false,
+     "type": "degraded"
+    }
+   ],
+   "register_ids": [
+    "S11"
+   ],
+   "oracle": "DEEP_TEST §17.B6: two `let` solids => both must be reported; observed only the last one (8,000 mm3 instead of 9,000 mm3) with no degraded flag",
+   "steps": [
+    {
+     "op": "evaluate",
+     "http": 200,
+     "bytes": 14649,
+     "secs": 0.002,
+     "model": null,
+     "label": null,
+     "error_text": "",
+     "snapshot_count": 3
+    }
+   ]
+  },
+  {
+   "id": "C-AUDIT-S11-two-let",
+   "build": "default",
+   "corpus": "C",
+   "class": "S",
+   "kind": "evaluate",
+   "title": "audit: multi-body let must not silently drop bodies",
+   "verdict": "pass",
+   "reason": "all assertions hold",
+   "capability_refusal_m": false,
+   "pass_required_rejection": false,
+   "secs": 0.016,
+   "assertions": [
+    {
+     "ok": true,
+     "observed": 9000.0,
+     "expected": {
+      "expect": 9000.0,
+      "rel_tol": 1e-09,
+      "field": "volume_after_mm3",
+      "step_index": 2
+     },
+     "detail": "independent oracle volume check",
+     "absent": false,
+     "type": "volume_expect"
+    }
+   ],
+   "register_ids": [
+    "S11"
+   ],
+   "oracle": "DEEP_TEST §17.B6: two `let` bodies must both be kept (1000 + 8000 mm3)",
+   "steps": [
+    {
+     "op": "evaluate",
+     "http": 200,
+     "bytes": 14649,
+     "secs": 0.016,
+     "model": null,
+     "label": null,
+     "error_text": "",
+     "snapshot_count": 3
+    }
+   ]
+  },
+  {
+   "id": "C-AUDIT-S16-fillet-truncate",
+   "build": "default",
+   "corpus": "C",
+   "class": "S",
+   "kind": "evaluate",
+   "title": "audit: fillet edge truncation must be disclosed",
+   "verdict": "lie",
+   "reason": "product returned success but 1 assertion(s) failed: degraded",
+   "capability_refusal_m": false,
+   "pass_required_rejection": false,
+   "secs": 0.184,
+   "assertions": [
+    {
+     "ok": false,
+     "observed": {
+      "degraded": false,
+      "path": "evaluate:/snapshots/0/representation_honesty/degraded"
+     },
+     "expected": true,
+     "detail": "lossy/simplified result must be flagged degraded",
+     "absent": false,
+     "type": "degraded"
+    }
+   ],
+   "register_ids": [
+    "S16"
+   ],
+   "oracle": "register S16: touched_edges.truncate(12) silently drops fillets beyond the first 12 edges; the result must be flagged degraded, not returned clean",
+   "steps": [
+    {
+     "op": "evaluate",
+     "http": 200,
+     "bytes": 47119,
+     "secs": 0.184,
+     "model": null,
+     "label": null,
+     "error_text": "",
+     "snapshot_count": 4
+    }
+   ]
+  }
+ ]
+}

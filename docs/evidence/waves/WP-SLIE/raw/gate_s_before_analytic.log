@@ -1,0 +1,16 @@
+[analytic] C-SILENT-huge_dim                              LIE        0.02s expected an explicit refusal, product returned success (2xx)
+[analytic] C-SILENT-tiny_dim                              PASS       0.03s explicit 422 refusal with a reason; every accompanying assertion holds
+[analytic] C-SILENT-comments_only                         LIE        0.05s expected an explicit refusal, product returned success (2xx)
+[analytic] C-SILENT-unused_solid_dropped                  LIE        0.01s product returned success but 2 assertion(s) failed: volume_expect, degraded
+[analytic] C-AUDIT-S11-two-let                            LIE        0.01s product returned success but 1 assertion(s) failed: volume_expect
+[analytic] C-AUDIT-S16-fillet-truncate                    LIE        0.10s product returned success but 1 assertion(s) failed: degraded
+HARD GATE FAILED: 5 S-class LIE case(s); the product-default build was not measured in this run (pass --builds analytic,default)
+wrote target/tmp/before6_analytic.json
+
+Gate-S fast: total=6 pass=1 refused=0 LIE=5 unknown=0  (S-class LIE=5)  1.7s
+ratios: fixed=pass/total=0.166667  fixed_strict=(pass-required_rejection)/total=0.0  resolved=(pass+refused_non_M)/total=0.166667  M-class capability refusals listed separately: 0
+required-rejection PASS (D-018, must_fail cases that correctly refused): 1
+build distribution (v3 semantics: analytic=parser, default/occt=OCCT product): analytic: total=6 pass=1 refused=0 LIE=5 unknown=0
+register coverage [analytic]: 4/63 open registers covered by executed cases
+S-class LIE: product-default=None analytic=5 (D-034: hard gate is product-default)
+declared-but-unused assertion types: http, error_empty, bbox_tol_mm, representation, schema, export_bytes_gt, roundtrip_rel_tol, shell_count_equals_solids, elapsed_lt_s, angle, edge_count, mass, inertia, bom_rows, interference_volume, min_distance, drawing_dim_count, handle_count, channel_available, watertight, violation_count, audit_issue_count, face_id_stable, step_contains, mcp_supported, repo_check, volume_upper_bound, volume_lower_bound, cli_ok, empty_result_not_exportable, bundle_schema_matches_file

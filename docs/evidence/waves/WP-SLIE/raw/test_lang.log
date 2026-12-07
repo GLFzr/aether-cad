@@ -1,0 +1,160 @@
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-SLIE\crates\aether-contracts)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-SLIE\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-SLIE\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-SLIE\crates\aether-lang)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 27s
+     Running unittests src\lib.rs (G:/newcad/target/WP-SLIE\debug\deps\aether_lang-4b07a455453a9d6a.exe)
+
+running 24 tests
+test evaluator::tests::test_solid_reference_is_not_coerced_to_scalar ... ok
+test evaluator::tests::test_solid_reference_participates_in_step_hash ... ok
+test rewriter::tests::test_constrained_sketch_extrude_revolve_mirror_rib_hole_wizard ... ok
+test rewriter::tests::test_cross_entity_subtract_uses_parent_solid ... ok
+test rewriter::tests::test_cross_entity_union_of_two_named_solids ... ok
+test rewriter::tests::test_incremental_dag_cache_hit_ratio ... ok
+test rewriter::tests::test_parse_and_eval_aerospace_servo_valve ... ok
+test rewriter::tests::test_sketch_dsl_circle_tangent_symmetric_and_dist_line ... ok
+test rewriter::tests::test_three_level_bidirectional_ast_rewriter ... ok
+test rewriter::tests::test_undefined_entity_still_errors ... ok
+test rewriter::tests::test_upstream_parameter_change_invalidates_downstream_hashes ... ok
+test tolerance::tests::angle_tolerance_is_kept_as_angular_not_forced_to_mm ... ok
+test tolerance::tests::datum_and_geometric_tolerance_tags_become_pmi_entities ... ok
+test tolerance::tests::empty_model_has_no_pmi ... ok
+test tolerance::tests::explicit_unilateral_band_is_linearised ... ok
+test tolerance::tests::geometric_tolerance_without_a_zone_is_an_error ... ok
+test tolerance::tests::negative_unilateral_shaft_band_is_accepted ... ok
+test tolerance::tests::non_finite_tolerance_is_an_error ... ok
+test tolerance::tests::parameter_without_tolerance_produces_no_snapshot_row_and_no_pmi ... ok
+test tolerance::tests::symmetric_plus_minus_is_captured_with_nominal_and_deviations ... ok
+test tolerance::tests::tolerance_unit_dimension_mismatch_is_an_error ... ok
+test tolerance::tests::unit_carrying_tolerance_is_converted_into_the_parameter_unit ... ok
+test tolerance::tests::unknown_pmi_tag_is_reported_not_silently_dropped ... ok
+test tolerance::tests::upper_below_lower_is_an_error ... ok
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests\wp_d2_assembly_dsl.rs (G:/newcad/target/WP-SLIE\debug\deps\wp_d2_assembly_dsl-24d56131d1ae0496.exe)
+
+running 6 tests
+test assembly_module_parses_part_and_mate_declarations ... ok
+test mate_requires_two_parts_and_a_type ... ok
+test part_accepts_positional_file_or_inline_source ... ok
+test part_requires_exactly_one_of_solid_or_file ... ok
+test plain_part_module_has_no_assembly_declarations ... ok
+test unknown_mate_type_is_rejected_with_supported_list ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_d2_single_part_guard.rs (G:/newcad/target/WP-SLIE\debug\deps\wp_d2_single_part_guard-e1a3ecb31bc951ce.exe)
+
+running 3 tests
+test assembly_dsl_on_single_part_path_is_rejected ... ok
+test assembly_dsl_with_overrides_is_rejected_too ... ok
+test plain_single_part_model_still_evaluates_on_single_part_path ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_i1_regression.rs (G:/newcad/target/WP-SLIE\debug\deps\wp_i1_regression-2e9004f365efcf63.exe)
+
+running 1 test
+test parameter_perturbation_regression_over_the_deep_test_corpus ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.14s
+
+     Running tests\wp_k2_local_selectors.rs (G:/newcad/target/WP-SLIE\debug\deps\wp_k2_local_selectors-abaaf5c811a28b2a.exe)
+
+running 5 tests
+test faces_axis_extreme_returns_extreme_faces_only ... ok
+test invalid_local_selector_arguments_are_errors ... ok
+test local_selector_is_available_in_dsl ... ok
+test within_box_narrows_to_corner_faces ... ok
+test within_sphere_narrows_to_8_edges ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\wp_k6_transforms.rs (G:/newcad/target/WP-SLIE\debug\deps\wp_k6_transforms-4e20631c993cbeaf.exe)
+
+running 7 tests
+test non_positive_or_non_finite_scale_is_error ... ok
+test rotate_preserves_volume ... ok
+test scale_sets_bbox ... ok
+test transform_without_a_solid_is_error ... ok
+test translate_positional_arguments_match_named_arguments ... ok
+test translate_then_measure_is_exact ... ok
+test unknown_rotation_axis_is_error ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_k6_transforms_contract.rs (G:/newcad/target/WP-SLIE\debug\deps\wp_k6_transforms_contract-bf9126bf33a1ce61.exe)
+
+running 2 tests
+test non_finite_kernel_arguments_are_errors ... ok
+test transform_steps_are_classified_as_transform ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_k7_surface_dsl.rs (G:/newcad/target/WP-SLIE\debug\deps\wp_k7_surface_dsl-1654f3a42e83b15b.exe)
+
+running 2 tests
+test dsl_exposes_sphere_cone_torus ... ok
+test dsl_rejects_illegal_surface_primitive_parameters ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\wp_k8_nurbs_dsl.rs (G:/newcad/target/WP-SLIE\debug\deps\wp_k8_nurbs_dsl-1f661d2d0befabfc.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_s11_multi_body_export.rs (G:/newcad/target/WP-SLIE\debug\deps\wp_s11_multi_body_export-5aa967c39f0086af.exe)
+
+running 1 test
+test two_disjoint_lets_united_export_two_shells_end_to_end ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_s2_fake_features.rs (G:/newcad/target/WP-SLIE\debug\deps\wp_s2_fake_features-345d7391ce458297.exe)
+
+running 1 test
+test fake_feature_is_rejected ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\wp_s4_invariants.rs (G:/newcad/target/WP-SLIE\debug\deps\wp_s4_invariants-86b0c942dd4ea3d8.exe)
+
+running 10 tests
+test R40_fillet_is_error_not_silent_shrink ... ok
+test chained_fillet_different_radii_ok ... ok
+test chamfer_volume_change_sign_is_correct ... ok
+test degraded_success_skips_magnitude_bound_but_keeps_sign ... ok
+test invariant_does_not_kill_concave_fillet ... ok
+test legal_half_span_fillet_not_rejected ... ok
+test legit_vertical_edge_fillet_not_rejected ... ok
+test overlapping_fillet_request_is_hard_error ... ok
+test slanted_face_fillet_not_rejected ... ok
+test structural_bbox_evidence_refuses_cut_through_fillet ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests\wp_s6_param_validation.rs (G:/newcad/target/WP-SLIE\debug\deps\wp_s6_param_validation-26d7429db70d3110.exe)
+
+running 8 tests
+test duplicate_param_is_error ... ok
+test linear_pattern_count_over_16_is_error ... ok
+test negative_dimension_is_error ... ok
+test non_ascii_ident_is_error ... ok
+test param_bounds_enforced ... ok
+test pattern_count_over_32_is_error ... ok
+test thread_is_rejected_with_hint ... ok
+test unknown_unit_is_error ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.21s
+
+   Doc-tests aether_lang
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+lang exit=0
