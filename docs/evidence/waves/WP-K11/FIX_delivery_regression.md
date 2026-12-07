@@ -4,6 +4,10 @@
 > 工作树 `G:\newcad\.worktrees\WP-K11`，分支 `task/WP-K11`，基线 master `167f7b1`，再合并至 Lead 指定 master。
 > 环境：`CARGO_TARGET_DIR=G:/newcad/target/WP-K11`（robocopy 播种 `target/debug`）、`RUST_TEST_THREADS=1`、
 > `cargo -j 1`、同机 Windows/MSYS2 debug 构建。原始日志：本目录 `raw/`。
+> 收尾：已两次 `git merge master`（`95bfa6c` 含 WP-K9 全局容差；最新 `1550024` 含 WP-I2 PMI/容差修复，
+> 合并提交 `fd96bbd`），并在最新合并后**全量复跑**：交付回归测试 2 passed、性能判据 **0.565 s / 1.425 s /
+> 505,148 B**（全部 ≤ 阈值）、`cargo test -j 1 -p aether-kernel -p aether-app` = **359 passed / 0 failed
+> （59 test binaries）**、`cargo fmt --check` 与 `cargo clippy --workspace --all-targets -- -D warnings` 均 exit 0。
 
 ## 0. 结论
 
