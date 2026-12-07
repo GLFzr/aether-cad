@@ -1,0 +1,16 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-K9\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 56.93s
+     Running tests\wp_k9_tolerance.rs (G:/newcad/target/WP-K9\debug\deps\wp_k9_tolerance-1b36e4cccd8180c4.exe)
+
+running 7 tests
+test boolean_outcome_depends_on_the_declared_tolerance ... ok
+test reported_gaps_carry_both_half_edges ... ok
+test sew_reports_absorbed_remaining_and_max_residual ... ok
+test tolerance_drives_point_and_edge_face_equivalence ... ok
+test tolerance_propagates_through_boolean ... ok
+test tolerance_propagates_through_the_kernel_boolean_handle ... ok
+test tolerance_survives_transform_and_scales_with_scale ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+EXIT=0

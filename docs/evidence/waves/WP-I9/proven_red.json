@@ -1,0 +1,176 @@
+{
+  "work_package": "WP-I9",
+  "title": "B-Rep mesh FEA (tier 3): tetrahedral mesh generation from B-Rep tessellations + linear-elastic finite element solver + cantilever convergence benchmark (criterion tet_mesh_converges_on_cantilever)",
+  "branch": "task/WP-I9",
+  "base_commit": "ac54ed3960ec44e16f17f94a8133525936aa857f",
+  "base_commit_short": "ac54ed3",
+  "base_commit_note": "master at worktree creation (the WP-I9 branch point; the K8 NURBS merge landed on master while WP-I9 ran and was merged into this branch at 9060c49).",
+  "fix_commits": [
+    "72ef23d (aether-fea crate skeleton: welded closed surface mesh TriMesh + TetMesh quality/census core + 9 unit tests)",
+    "8d869a0 (prismatic eight-tet mesher with detection/refinement/tet split, linear constant-strain FEM: element/assembly/PCG/Dirichlet/traction/stress, 24 unit tests)",
+    "d10cd45 (ten-node quadratic tetrahedron solver, cantilever convergence benchmark, 5 integration acceptance tests incl. the required criterion)",
+    "88fb551 (acceptance test computes the Euler-Bernoulli oracle independently and rejects a fabricated one; evidence prints; pure-JSON convergence example)"
+  ],
+  "protocol": "This is a NEW-CAPABILITY work package: on the base commit there is no `aether-fea` crate at all, so the honest red baseline is the absence red — `cargo test -p aether-fea` cannot resolve the package (exit 101). Because a compile/absence red alone does not prove the acceptance test is non-vacuous, two adversarial mutation reds were also recorded after the implementation: (A) make the benchmark ignore every refinement level and always mesh the coarsest grid (a 'does not converge but reports convergence' lie) — the monotonicity assertion must go red; (B) fabricate the closed-form oracle inside the report (I = b·h³/3 instead of b·h³/12) — the test's independently computed Euler-Bernoulli value must catch it. Both mutations were reverted with `git checkout --` and the suite re-ran green (see suite_results).",
+  "recorded_at": "2026-12-07",
+  "cargo": "cargo 1.99.0, always `-j 1` for tests/builds and `-j 2` for clippy",
+  "target_dir": "G:/newcad/target/WP-I9",
+  "environment": {
+    "CARGO_TARGET_DIR": "G:/newcad/target/WP-I9",
+    "OCCT_ROOT": "G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD",
+    "RUST_TEST_THREADS": "1"
+  },
+  "red_runs": [
+    {
+      "id": "base-absence-red",
+      "command": "cargo test -j 1 -p aether-fea --test wp_i9_fea tet_mesh_converges_on_cantilever",
+      "tree": "ac54ed3960ec44e16f17f94a8133525936aa857f (detached red worktree G:/newcad/.worktrees/WP-I9-red)",
+      "exit_code": 101,
+      "summary": "error: package ID specification `aether-fea` did not match any packages",
+      "representative_output": "error: package ID specification `aether-fea` did not match any packages\n\nhelp: a package with a similar name exists: `aether-app`",
+      "note": "A package-absence red, presented as such and not dressed up as a behavioural failure: on the base commit there is no FEA crate, no tetrahedral mesher and no solver, so there is nothing for the acceptance test to call.",
+      "evidence": "docs/evidence/waves/WP-I9/raw/proven_red_master.log"
+    },
+    {
+      "id": "mutation-A-fake-convergence",
+      "command": "cargo test -j 1 -p aether-fea --test wp_i9_fea tet_mesh_converges_on_cantilever",
+      "tree": "d10cd456b6dd98af349785aa2ad44bf7a918bff9 with a temporary one-line mutation in crates/aether-fea/src/benchmark.rs: `MeshOptions::new(level.refinement_levels, level.layers)` -> `MeshOptions::new(0, 8)`",
+      "exit_code": 101,
+      "summary": "test result: FAILED. 0 passed; 1 failed — tip deflection is not monotonically increasing under refinement: [0.1874603714717081, 0.1874603714717081, 0.1874603714717081, 0.1874603714717081]",
+      "representative_output": "thread 'tet_mesh_converges_on_cantilever' panicked at crates\\aether-fea\\tests\\wp_i9_fea.rs:153:5:\ntip deflection is not monotonically increasing under refinement: [0.1874603714717081, 0.1874603714717081, 0.1874603714717081, 0.1874603714717081]",
+      "note": "The lie class this WP must not commit: report 'converged' while the mesh never refined. The assertion that catches it is the strictly increasing tip deflection (and the strictly increasing dof count) — the mutation made all four levels identical.",
+      "evidence": "docs/evidence/waves/WP-I9/raw/proven_red_mutation_fake_convergence.log"
+    },
+    {
+      "id": "mutation-B-fabricated-oracle",
+      "command": "cargo test -j 1 -p aether-fea --test wp_i9_fea tet_mesh_converges_on_cantilever",
+      "tree": "d10cd456b6dd98af349785aa2ad44bf7a918bff9 with a temporary one-line mutation in crates/aether-fea/src/benchmark.rs: I = b·h³/12 -> I = b·h³/3",
+      "exit_code": 101,
+      "summary": "test result: FAILED. 0 passed; 1 failed — the report's Euler-Bernoulli oracle 0.047619047619047616 disagrees with the independently computed 0.19047619047619047",
+      "representative_output": "thread 'tet_mesh_converges_on_cantilever' panicked at crates\\aether-fea\\tests\\wp_i9_fea.rs:106:5:\nthe report's Euler-Bernoulli oracle 0.047619047619047616 disagrees with the independently computed 0.19047619047619047",
+      "note": "The acceptance test recomputes δ = P·L³/(3·E·I) with I = b·h³/12 from the benchmark definition (never from the crate's report), so a fabricated closed form cannot make the 5 % criterion pass. This is the '不得伪造闭式解' guard, proven by mutation rather than asserted in prose.",
+      "evidence": "docs/evidence/waves/WP-I9/raw/proven_red_mutation_fabricated_oracle.log"
+    }
+  ],
+  "cases": [
+    {
+      "id": "tet_mesh_converges_on_cantilever",
+      "criterion": "required (NEXT_ROUND_PLAN_V3 §4.5 WP-I9)",
+      "test": "crates/aether-fea/tests/wp_i9_fea.rs::tet_mesh_converges_on_cantilever",
+      "red_command": "cargo test -j 1 -p aether-fea --test wp_i9_fea tet_mesh_converges_on_cantilever",
+      "red_exit_code": 101,
+      "red_output_summary": "On the base commit: 'package ID specification `aether-fea` did not match any packages'. Under mutation A (levels ignored): the four level tip deflections are identical and the monotonicity assertion fails. Under mutation B (fabricated oracle): the independent closed-form check fails.",
+      "red_evidence": "docs/evidence/waves/WP-I9/raw/proven_red_master.log, docs/evidence/waves/WP-I9/raw/proven_red_mutation_fake_convergence.log, docs/evidence/waves/WP-I9/raw/proven_red_mutation_fabricated_oracle.log",
+      "green_command": "cargo test -j 1 -p aether-fea --test wp_i9_fea tet_mesh_converges_on_cantilever",
+      "green_exit_code": 0,
+      "green_output_summary": "1 passed / 0 failed in 7.8–8.5 s. 100x10x10 mm steel cantilever built from the kernel's B-Rep tessellation of a box; 4 levels (refine,layers) = (0,8),(1,16),(2,16),(2,32); tip deflection (mean u_y of the loaded face, quadratic tets on the same tetrahedral mesh): 0.1874603714717081, 0.18975179527196104, 0.18988994258713907, 0.1904112286582182 mm vs Euler-Bernoulli 0.19047619047619047 mm; relative errors 1.583e-2, 3.803e-3, 3.078e-3, 3.410e-4; strictly monotone and strictly decreasing error; dofs 795 -> 5163 -> 18771 -> 37299; volume relative error 7.3e-16 (worst 4.7e-14 over all levels); inverted/zero tets 0; all meshes conforming; boundary-node-to-surface distance 0.0 mm; interior nodes outside solid 0; equilibrium relative error <= 3.6e-10. Finest-vs-previous relative change 2.745e-3 (<1 % mesh-independence evidence).",
+      "green_evidence": [
+        "docs/evidence/waves/WP-I9/raw/acceptance_tests_nocapture.log",
+        "docs/evidence/waves/WP-I9/raw/test_default.log",
+        "docs/evidence/waves/WP-I9/raw/test_analytic.log",
+        "docs/evidence/waves/WP-I9/raw/convergence.json",
+        "docs/evidence/waves/WP-I9/raw/convergence.csv"
+      ],
+      "oracle_note": "The Euler-Bernoulli reference is computed in the test from (L, b, h, E, P) as I = b·h³/12 = 833.333… mm⁴ and δ = P·L³/(3·E·I) = 0.19047619047619047 mm. It is not read from the report; mutation B proves the independence. The report also carries the same closed form, and the test asserts the two agree to 1e-12."
+    },
+    {
+      "id": "tet_mesh_volume_matches_solid_and_has_no_inverted_elements",
+      "criterion": "supporting (mesh-quality requirement of the WP-I9 brief)",
+      "test": "crates/aether-fea/tests/wp_i9_fea.rs::tet_mesh_volume_matches_solid_and_has_no_inverted_elements",
+      "red_exit_code": 101,
+      "red_output_summary": "Base commit: package absent (compile/absence red).",
+      "red_evidence": "docs/evidence/waves/WP-I9/raw/proven_red_master.log",
+      "green_command": "cargo test -j 1 -p aether-fea --test wp_i9_fea tet_mesh_volume_matches_solid_and_has_no_inverted_elements",
+      "green_exit_code": 0,
+      "green_output_summary": "(a) box 40x20x15: kernel volume 12000.000000000 mm³ vs tet-mesh volume 12000.000000000 mm³ (relative 1.546e-14), boundary area 3400.000000 mm² = kernel surface area within 1e-9, min normalized quality 0.0294, min dihedral 14.04 deg, boundary-node-to-surface distance 5.617e-15 mm, no negative/zero tets, conforming. (b) non-box L-shaped extrusion (600 mm² profile x 20 mm): kernel volume 12000.000000000 mm³ vs tet-mesh volume 12000.000000000 mm³ (relative 3.486e-14), 64 cross-section triangles, min normalized quality 0.0097, min dihedral 8.13 deg, boundary-node-to-surface distance 5.024e-15 mm, no negative/zero tets, conforming.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-I9/raw/acceptance_tests_nocapture.log"
+      ]
+    },
+    {
+      "id": "curved_b_rep_is_refused_explicitly",
+      "criterion": "supporting (honest boundary: no silent approximation of curved B-Reps)",
+      "test": "crates/aether-fea/tests/wp_i9_fea.rs::curved_b_rep_is_refused_explicitly",
+      "green_output_summary": "A faceted sphere B-Rep tessellation is a closed oriented surface, but tetrahedralization returns FeaError::UnsupportedGeometry whose message names every principal axis and the measured projection-area reason; no numeric mesh/deflection is returned. This is the explicit refusal that the REPORT's not_covered list records.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-I9/raw/acceptance_tests_nocapture.log"
+      ]
+    },
+    {
+      "id": "constant_strain_tets_are_stiffer_than_quadratic_tets",
+      "criterion": "supporting (measured element-formulation limitation; why the acceptance solve uses quadratic tets)",
+      "test": "crates/aether-fea/tests/wp_i9_fea.rs::constant_strain_tets_are_stiffer_than_quadratic_tets",
+      "green_output_summary": "Same tetrahedral mesh (refine=1, layers=16): 4-node constant-strain linear tet tip = 9.684526502e-2 mm (49.16 % below the closed form), 10-node quadratic tet tip = 1.897517953e-1 mm (0.38 % below). The linear element is 49 % too stiff here; the test asserts linear < 0.95 x quadratic so the limitation cannot silently regress.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-I9/raw/acceptance_tests_nocapture.log"
+      ]
+    },
+    {
+      "id": "unconstrained_and_empty_load_problems_are_refused",
+      "criterion": "supporting (honesty: no silent zero-stress answer)",
+      "test": "crates/aether-fea/tests/wp_i9_fea.rs::unconstrained_and_empty_load_problems_are_refused",
+      "green_output_summary": "No Dirichlet constraints -> FeaError::SingularSystem naming the rigid-body modes; a traction plane that matches no boundary face -> FeaError::InvalidInput with 'matched no boundary face'.",
+      "green_evidence": [
+        "docs/evidence/waves/WP-I9/raw/test_default.log"
+      ]
+    }
+  ],
+  "suite_results": {
+    "required_command": {
+      "command": "cargo test -j 1 -p aether-fea",
+      "tree": "340b230",
+      "exit_code": 0,
+      "test_binaries": 2,
+      "passed": 32,
+      "failed": 0,
+      "ignored": 0,
+      "breakdown": "27 lib unit tests + 5 integration tests (+ 0 doc-tests)",
+      "evidence": "docs/evidence/waves/WP-I9/raw/test_default.log"
+    },
+    "analytic_command": {
+      "command": "cargo test -j 1 -p aether-fea --no-default-features",
+      "tree": "340b230",
+      "exit_code": 0,
+      "passed": 32,
+      "failed": 0,
+      "ignored": 0,
+      "evidence": "docs/evidence/waves/WP-I9/raw/test_analytic.log"
+    },
+    "workspace_builds": {
+      "default_product_occt": {
+        "command": "cargo check -j 1 --workspace",
+        "result": "exit 0, 0 warnings — adding the workspace member does not break the default product (OCCT-enabled) build",
+        "evidence": "docs/evidence/waves/WP-I9/raw/workspace_check_default.log"
+      },
+      "analytic": {
+        "command": "cargo check -j 1 --workspace --no-default-features",
+        "result": "exit 0 — the analytic build also compiles with the new member; the FEA crate itself does not link OCCT",
+        "evidence": "docs/evidence/waves/WP-I9/raw/workspace_check_analytic.log"
+      }
+    },
+    "fmt": "cargo fmt --all -- --check -> exit 0 (raw/fmt_check.log)",
+    "clippy": "cargo clippy -j 2 -p aether-fea --all-targets -- -D warnings -> exit 0 (raw/clippy_fea.log)"
+  },
+  "test_inventory": {
+    "new_test_attributes": 32,
+    "breakdown": {
+      "crates/aether-fea/src (lib unit tests)": 27,
+      "crates/aether-fea/tests/wp_i9_fea.rs (integration/acceptance)": 5
+    },
+    "counted_with": "cargo test -j 1 -q -p aether-fea -- --list | grep -c ': test$'  => 32 (raw/test_census.log)",
+    "removed_or_skipped_existing_tests": 0,
+    "ignore_attributes": 0,
+    "existing_assertion_updates": "none — WP-I9 only adds a workspace member (root Cargo.toml `members` + a documented dev-profile opt-level override for the new crate); no existing test file, assertion or tolerance was touched."
+  },
+  "merge_commits": [
+    "9060c49929a79f728c2ecfd49444f967b874fd67 (merge of master 167f7b1 — WP-K8 NURBS + contract + lead decisions — into task/WP-I9; no conflicts)",
+    "09f738be02a964a983b7bd4477af264f06ab9db6 (merge of master 243043d — WP-K2/K4/K6 REVIEW backfills, docs only — final tree under test; no conflicts)"
+  ],
+  "gate_s": {
+    "cases": 6,
+    "pass_refused_lie_unknown": "not run by WP-I9: the frozen tools/gate_s/** tree is owned by gate-fix and WP-I9's declared scope is '新 crate'. The draft cases require a product entry (MCP tool / HTTP route) that this WP deliberately did not add, so they are DRAFT for the Lead / a follow-up wiring task. The executable proof for this WP is the cargo test criterion above.",
+    "draft": "docs/evidence/waves/WP-I9/gate_s_cases_draft.json",
+    "case_change_record": "docs/evidence/gate_s/case_change_records/WP-I9.json"
+  },
+  "note_on_scope": "V3 §4.5 gives WP-I9 the scope '新 crate'. This implementation adds crates/aether-fea/** plus the minimal workspace plumbing required by V3 §5 (root Cargo.toml members; a documented dev-profile opt-level = 2 override in the same style as the T9.3 block, needed because the acceptance solve is a sparse PCG over ~37k DOF). It does not touch aether-contracts, the kernel, the app, the MCP server or tools/gate_s/**."
+}

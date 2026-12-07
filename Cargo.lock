@@ -58,6 +58,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "aether-fea"
+version = "0.1.0"
+dependencies = [
+ "aether-contracts",
+ "aether-kernel",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "aether-kernel"
 version = "0.1.0"
 dependencies = [

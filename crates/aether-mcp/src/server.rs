@@ -800,6 +800,7 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
             mass_property_note: None,
             density_source: None,
             representation_honesty: None,
+            tolerances: None,
         }];
         let audit = call_tool(&mut srv, "aether_audit_geometry_health", json!({}));
         let issues = audit["issues"].as_array().unwrap();
@@ -871,6 +872,7 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
             mass_property_note: None,
             density_source: None,
             representation_honesty: None,
+            tolerances: None,
         }];
         let heal = call_tool(&mut srv, "aether_trigger_self_healing_loop", json!({}));
         assert_eq!(

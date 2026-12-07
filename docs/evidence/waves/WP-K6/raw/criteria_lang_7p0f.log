@@ -1,0 +1,18 @@
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\WP-K6\crates\aether-lang)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.29s
+     Running tests\wp_k6_transforms.rs (G:/newcad/target/wt/WP-K6\debug\deps\wp_k6_transforms-4e20631c993cbeaf.exe)
+
+running 7 tests
+test transform_without_a_solid_is_error ... ok
+translate: volume=400000.000000000 bbox_min=[10.0, 20.0, 30.0] bbox_max=[110.0, 100.0, 80.0] centroid=[60.0, 60.0, 55.0]
+scale: volume=3200000.000000000 (x8.000000) area=136000.000000000 bbox_max=[200.0, 160.0, 100.0] mass=25.120000 kg
+test translate_then_measure_is_exact ... ok
+rotate: 90deg volume=400000.000000000 bbox=[[-80.00000000000003, -1.4210854715202004e-14, 0.0]..[0.0, 100.00000000000001, 50.0]]; 37deg volume=400000.000000000; 180deg volume=400000.000000000
+test translate_positional_arguments_match_named_arguments ... ok
+test scale_sets_bbox ... ok
+test unknown_rotation_axis_is_error ... ok
+test non_positive_or_non_finite_scale_is_error ... ok
+test rotate_preserves_volume ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
