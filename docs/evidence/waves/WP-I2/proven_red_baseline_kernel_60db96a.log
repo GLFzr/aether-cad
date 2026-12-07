@@ -1,0 +1,59 @@
+# WP-I2 proven-red baseline (B2 re-collection, review rev-i2)
+# baseline worktree: G:/newcad/.worktrees/WP-I2-red
+# baseline commit: 60db96adab267fc5d1f4df080a4536b6545e45ba  (60db96a feat(drawing): dimensioned 2D drawing with HLR curved edges, DXF R2000 subset export and section view (M06/A11, WP-D4))
+# probe file: crates/aether-kernel/tests/zz_wp_i2_baseline_probe.rs (copy of baseline_probe_kernel.rs, master-API only)
+# command: CARGO_TARGET_DIR=G:/newcad/target/WP-I2-red cargo test -j 1 -p aether-kernel --test zz_wp_i2_baseline_probe -- --nocapture
+# exit code: 101
+
+   Compiling autocfg v1.5.1
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling num-traits v0.2.19
+   Compiling serde_core v1.0.229
+   Compiling syn v3.0.10
+   Compiling serde v1.0.229
+   Compiling serde_derive v1.0.229
+   Compiling paste v1.0.15
+   Compiling zmij v1.0.23
+   Compiling bytemuck v1.25.2
+   Compiling safe_arch v0.7.4
+   Compiling matrixmultiply v0.3.11
+   Compiling serde_json v1.0.154
+   Compiling wide v0.7.33
+   Compiling num-complex v0.4.6
+   Compiling num-integer v0.1.47
+   Compiling approx v0.5.1
+   Compiling syn v2.0.119
+   Compiling memchr v2.8.3
+   Compiling itoa v1.0.19
+   Compiling rawpointer v0.2.1
+   Compiling nalgebra-macros v0.2.2
+   Compiling simba v0.9.1
+   Compiling num-rational v0.4.2
+   Compiling typenum v1.20.1
+   Compiling crc32fast v1.5.6
+   Compiling nalgebra v0.33.3
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\WP-I2-red\crates\aether-contracts)
+   Compiling cfg-if v1.0.5
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\WP-I2-red\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\WP-I2-red\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 32s
+     Running tests\zz_wp_i2_baseline_probe.rs (G:/newcad/target/WP-I2-red\debug\deps\zz_wp_i2_baseline_probe-af406b93c648c3aa.exe)
+
+running 1 test
+test baseline_drawing_dimension_carries_tolerance ... BASELINE drawing_dimension_carries_tolerance: DXF bytes=11853 tolerance band markers=0 (master's DimensionSeed has no tolerance field; the dimension text can only be a bare nominal, e.g. `100`, so a ±0.02 model parameter cannot reach the drawing)
+
+thread 'baseline_drawing_dimension_carries_tolerance' (38368) panicked at crates\aether-kernel\tests\zz_wp_i2_baseline_probe.rs:31:5:
+baseline M09/R56: the drawing cannot state a tolerance band (0 markers)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    baseline_drawing_dimension_carries_tolerance
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-kernel --test zz_wp_i2_baseline_probe`

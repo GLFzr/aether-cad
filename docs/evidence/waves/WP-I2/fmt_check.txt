@@ -1,0 +1,5 @@
+# WP-I2 fmt check (review B5: the old file was empty)
+# HEAD: 8c2c2359c2e6de43a835952d11a2082028c284b5
+# command: cargo fmt --all -- --check
+# exit code: 0
+

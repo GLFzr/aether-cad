@@ -1,0 +1,61 @@
+# master-only reproduction (task/WP-I2 is not involved)
+# repo: G:/newcad (master branch working tree), HEAD:
+58413524dcf5fdb4d2067559adf1ca1947edc482
+# crates dirty: (none)
+# command: CARGO_TARGET_DIR=G:/newcad/target/wt/WP-I2-red cargo test -j 1 -p aether-lang --test wp_s4_invariants chamfer_volume_change_sign_is_correct
+# exit code: 101
+   Compiling proc-macro2 v1.0.107
+   Compiling autocfg v1.5.1
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling num-traits v0.2.19
+   Compiling serde_core v1.0.229
+   Compiling syn v3.0.10
+   Compiling serde v1.0.229
+   Compiling serde_derive v1.0.229
+   Compiling paste v1.0.15
+   Compiling bytemuck v1.25.2
+   Compiling zmij v1.0.23
+   Compiling safe_arch v0.7.4
+   Compiling matrixmultiply v0.3.11
+   Compiling serde_json v1.0.154
+   Compiling wide v0.7.33
+   Compiling num-complex v0.4.6
+   Compiling approx v0.5.1
+   Compiling num-integer v0.1.47
+   Compiling syn v2.0.119
+   Compiling memchr v2.8.3
+   Compiling itoa v1.0.19
+   Compiling rawpointer v0.2.1
+   Compiling nalgebra-macros v0.2.2
+   Compiling num-rational v0.4.2
+   Compiling simba v0.9.1
+   Compiling typenum v1.20.1
+   Compiling crc32fast v1.5.6
+   Compiling nalgebra v0.33.3
+   Compiling aether-contracts v0.1.0 (G:\newcad\crates\aether-contracts)
+   Compiling cfg-if v1.0.5
+   Compiling aether-math v0.1.0 (G:\newcad\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\crates\aether-lang)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 32s
+     Running tests\wp_s4_invariants.rs (target/wt/WP-I2-red\debug\deps\wp_s4_invariants-86b0c942dd4ea3d8.exe)
+
+running 1 test
+test chamfer_volume_change_sign_is_correct ... FAILED
+
+failures:
+
+---- chamfer_volume_change_sign_is_correct stdout ----
+
+thread 'chamfer_volume_change_sign_is_correct' (160900) panicked at crates\aether-lang\tests\wp_s4_invariants.rs:205:5:
+the error must state the violated direction (a de-material feature may not add material), got: chamfer: the measured material removal is 19.085734 mm^3, outside the accepted bounds [100.000000, 600.000000] mm^3 around the closed-form 200.000000 mm^3 for 4 selected convex edge(s) of chamfer size 2.000000 mm. Refusing a result whose measured change does not match the request (WP-S4 geometric invariant, register S09/A03)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    chamfer_volume_change_sign_is_correct
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.02s
+
+error: test failed, to rerun pass `-p aether-lang --test wp_s4_invariants`

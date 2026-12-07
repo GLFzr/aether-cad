@@ -1,14 +1,20 @@
 {
   "record_id": "WP-I2",
-  "date": "2026-12-06",
+  "date": "2026-12-07",
   "author": "wp-i2 (task/WP-I2)",
   "approved_by": "pending Lead review (proposal; WP-I2 did not modify tools/gate_s/**)",
-  "trigger": "WP-I2 (M09/R56) needs Gate-S cases that measure the new capability. The frozen C-AUDIT-M09-pmi-fast oracle (plain box must contain GEOMETRIC_TOLERANCE) contradicts the task's rule 'no tolerance -> no PMI', so the case model has to change; a second case is needed for the DFM half.",
+  "trigger": "WP-I2 (M09/R56) needs Gate-S cases that measure the new capability. The frozen C-AUDIT-M09-pmi-fast oracle (plain box must contain GEOMETRIC_TOLERANCE) contradicts the task's rule 'no tolerance -> no PMI', so the case model has to change; a second case is needed for the DFM half. Review rev-i2 B4 additionally asked for default-build execution and a reference-integrity oracle (B1).",
   "case_changes": [
     {
       "id": "C-AUDIT-M09-pmi-fast",
       "action": "modify",
       "original": {
+        "id": "C-AUDIT-M09-pmi-fast",
+        "corpus": "C",
+        "class": "M",
+        "build": "analytic",
+        "mode": "fast",
+        "kind": "sequence",
         "steps": [
           {
             "op": "evaluate",
@@ -24,9 +30,20 @@
             "entity": "GEOMETRIC_TOLERANCE",
             "min": 1
           }
-        }
+        },
+        "register_ids": [
+          "M09"
+        ],
+        "title": "audit: STEP tolerance/PMI entities",
+        "oracle": "register M09: @param tolerance metadata never reaches STEP; a plain box STEP has 0 GEOMETRIC_TOLERANCE/DIMENSIONAL_SIZE entities"
       },
       "replacement": {
+        "id": "C-AUDIT-M09-pmi-fast",
+        "corpus": "C",
+        "class": "M",
+        "build": "both",
+        "mode": "fast",
+        "kind": "sequence",
         "steps": [
           {
             "op": "evaluate",
@@ -42,12 +59,23 @@
             "DIMENSIONAL_SIZE_WITH_PATH('bore_d'",
             "GEOMETRIC_TOLERANCE('FLATNESS'",
             "DATUM_FEATURE('A'"
-          ]
-        }
+          ],
+          "step_entity_graph_closed": {
+            "require_no_undefined_references": true,
+            "require_typed_measure_reference": "GEOMETRIC_TOLERANCE->LENGTH_MEASURE_WITH_UNIT"
+          }
+        },
+        "register_ids": [
+          "M09",
+          "R56"
+        ],
+        "title": "audit: STEP tolerance/PMI entities from a tolerance/GD&T model",
+        "oracle": "M09/R56: the ±0.021 mm @param tolerance and the @datum/@geometric_tolerance declarations must reach the AP242 STEP as a parameter-named DIMENSIONAL_SIZE_WITH_PATH, a GEOMETRIC_TOLERANCE and a DATUM_FEATURE entity; the entity graph must be closed and the GEOMETRIC_TOLERANCE zone must reference a real LENGTH_MEASURE_WITH_UNIT (a dangling #id reads back as a 0.0 tolerance zone). A nominal-only model correctly carries none."
       },
-      "basis": "Task WP-I2 action 3: '无公差的参数默认无 PMI'. A correct implementation cannot satisfy the old case on a plain box; the case must exercise a model that actually declares a tolerance/GD&T. The replacement assertion is stricter: exact entity substrings that name the source parameter/kind/datum, so 'entity exists' cannot be satisfied by an unrelated entity.",
-      "assertion_change": "step_contains {entity, min} -> list of 3 exact substrings; no existing assertion was relaxed or deleted, no tolerance changed.",
-      "baseline_red": "master 60db96a: AP242 STEP of the new model contains 0 of the 3 substrings (LIE). Evidence: docs/evidence/waves/WP-I2/proven_red.json + baseline probe log."
+      "basis": "Task WP-I2 action 3: '无公差的参数默认无 PMI'. A correct implementation cannot satisfy the old case on a plain box; the case must exercise a model that actually declares a tolerance/GD&T. The replacement assertion is stricter: exact entity substrings that name the source parameter/kind/datum, plus the closed-entity-graph oracle so the B1 defect class cannot pass.",
+      "assertion_change": "step_contains {entity, min} -> list of 3 exact substrings + proposed `step_entity_graph_closed` (reference integrity + typed measure reference); no existing assertion was relaxed or deleted, no tolerance changed.",
+      "build_change": "analytic -> both (D-039).",
+      "baseline_red": "master 60db96a: AP242 STEP of the new model contains 0 of the 3 substrings (LIE). Evidence: docs/evidence/waves/WP-I2/proven_red_baseline_mcp_60db96a.log (freshly re-collected, committed)."
     }
   ],
   "new_cases": [
@@ -57,7 +85,7 @@
         "id": "C-AUDIT-M09-dfm-tol-fast",
         "corpus": "C",
         "class": "M",
-        "build": "analytic",
+        "build": "both",
         "mode": "fast",
         "kind": "sequence",
         "steps": [
@@ -83,14 +111,27 @@
         "title": "audit: ± tolerance participates in DFM",
         "oracle": "M09/R56: a ±0.001 mm band (0.002 mm total) is below the documented normal 3-axis CNC capability (error threshold 0.02 mm band), so the DFM verdict must carry exactly the tolerance finding DFM-TOL-002; the plain box contributes no geometric DFM finding. On master the tolerance is pure metadata and violation_count is 0."
       },
-      "basis": "The register M09 defect is '± tolerance is only metadata'; DFM is one of the three consumers the task names. A plain box with one ±0.001 mm parameter has no geometric DFM finding, so violation_count isolates the tolerance finding (1). On master the tolerance is unread and the count is 0 (LIE)."
+      "basis": "The register M09 defect is '± tolerance is only metadata'; DFM is one of the three consumers the task names. A plain box with one ±0.001 mm parameter has no geometric DFM finding, so violation_count isolates the tolerance finding (1). On master the tolerance is unread and the count is 0 (LIE).",
+      "build_change": "both (D-039).",
+      "baseline_red": "master 60db96a: violation_count=0. Evidence: docs/evidence/waves/WP-I2/proven_red_baseline_mcp_60db96a.log (freshly re-collected, committed)."
+    }
+  ],
+  "proposed_assertion_types": [
+    {
+      "name": "step_entity_graph_closed",
+      "why": "step_contains / entity-count oracles cannot detect the B1 defect (an entity referencing an undefined #id). The proposed assertion parses the shipped STEP DATA section for `#id = …` definitions and `#id` references and fails on any undefined reference; it also requires a GEOMETRIC_TOLERANCE entity's zone reference to resolve to a LENGTH_MEASURE_WITH_UNIT.",
+      "implementation_hint": "tools/gate_s/model.py: reuse the `_STEP_ENTITY_RE` scanner; build set(defs) vs set(refs), assert refs - defs == empty; then for each GEOMETRIC_TOLERANCE body take the 3rd top-level argument, resolve its #id, assert the definition starts with `LENGTH_MEASURE_WITH_UNIT(`.",
+      "spec": {
+        "require_no_undefined_references": true,
+        "require_typed_measure_reference": "GEOMETRIC_TOLERANCE->LENGTH_MEASURE_WITH_UNIT"
+      }
     }
   ],
   "tolerance_change": "none",
-  "assertion_semantics": "No new assertion type is introduced (both `step_contains` and `violation_count` already exist); only case models/expectations change.",
-  "expected_effect": "Corpus unchanged in case count for the modified case; +1 case for the DFM probe. The two M09 cases are expected LIE on master and PASS on task/WP-I2.",
+  "assertion_semantics": "No existing assertion type is changed; `step_contains` and `violation_count` already exist. One additive assertion type `step_entity_graph_closed` is proposed (needs gate instrumentation), and is the only way the B1 dangling-reference defect class can be caught by Gate-S.",
+  "expected_effect": "The modified case stays one case (build both, twice executed); +1 case for the DFM probe (build both). Both M09 cases are expected LIE on master and PASS on task/WP-I2.",
   "notes": [
     "Do not apply this record by editing tools/gate_s/** from WP-I2; the Lead/gate owner applies it.",
-    "The WP-I2 branch provides the same measurements through its own tests: crates/aether-mcp/tests/wp_i2_tolerance_pmi.rs (tolerance_participates_in_dfm, step_pmi_entities_count) and crates/aether-kernel/tests/wp_i2_tolerance_pmi.rs (step_pmi_entities_count, drawing_dimension_carries_tolerance)."
+    "The WP-I2 branch provides the same measurements through its own tests: crates/aether-mcp/tests/wp_i2_tolerance_pmi.rs (tolerance_participates_in_dfm, step_pmi_entities_count), crates/aether-kernel/tests/wp_i2_tolerance_pmi.rs (step_pmi_entities_count, drawing_dimension_carries_tolerance, pmi_entity_graph_is_closed_and_typed, geometric_tolerance_zone_roundtrips)."
   ]
 }
