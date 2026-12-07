@@ -102,7 +102,9 @@
 
 ### 4.2 最终四数（硬门口径）
 
-TBD_FINAL_NUMBERS
+<!-- AUTO:gate-s-final -->
+（待最终 Gate-S 测量生成；由 `tools/docs_gate/gen_final_block.py` 从 `docs/evidence/gate_s/report_final.json` 渲染）
+<!-- /AUTO:gate-s-final -->
 
 ### 4.3 S 类 lie 的去向（逐条）
 
