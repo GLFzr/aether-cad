@@ -9,27 +9,28 @@
 
 ---
 
-## 1. 当前对外能力声明（README 用这段，改措辞前先改本文件）
+## 1. 当前对外能力声明（Phase 16 收口版，README 用这段，改措辞前先改本文件）
 
-**权威原文**（`docs/NEXT_ROUND_PLAN_V3.md` §2.3；README 的「当前能力范围」小节逐字引用，两处口径必须一致）：
+**权威原文**（Phase 16 收口版；README 的「当前能力范围」小节按此措辞改写，两处口径必须一致）：
 
-> AETHER-CAD 当前是**参数化解析单件建模 + 可自校验 STEP 导出**工具：对无自由曲面的棱柱/回转件可把体积/质心算到闭式解级，并导出可复现 STEP。
-> 它不是装配设计、工程图或 NURBS 曲面工具，交付前需人工核验。
+> AETHER-CAD 是**参数化单件建模 + 装配入口子集 + 可自校验多格式交付**的 CAD 内核与 AI 原生工作台：
+> 产品默认构建走 OCCT（真 B-Rep 圆角/抽壳/布尔/NURBS），纯解析内核可作为库路径把无自由曲面棱柱/回转件的体积/质心/面积算到闭式解级；
+> 支持 STEP/DXF/IGES 导入导出、2D 图纸、质量/惯量、标准件库、装配入口子集（mate + BOM + 干涉 + DOF/机构）、DFM、公差/GD&T/PMI、钣金单直折弯、TNP 持久 ID、NURBS 控制网输入、全局容差体系，以及标准渐开线齿轮/螺旋扫掠/真螺旋牙螺纹几何（齿轮与螺纹的限定见 §2 S3）；
+> B-Rep 网格 FEA 为**库级**能力（无产品通道）。它不是大装配、Class-A 自由曲面或接触/塑性/屈曲/模态 FEA 工具，交付前仍需人工核验。
 
 **补充口径**（只许细化上一段，不许扩大）：
 
-> 对无自由曲面的棱柱/回转类零件，可把体积/质心/面积算到闭式解级（相对误差 1e-15~1e-8），并导出可复现的 STEP——
-> schema 尚未统一：OCCT 路径为 **AP214**，解析路径的 schema 以导出 bundle 的 `schema` 字段实测为准（WP0.3 收口），WP0.3 前**不得**把两条路径合并称为 AP242（见 §3「D 契约不实」）；
-> 直孔、沉孔、多边形拉伸/回转、布尔、阵列、抽壳（无孔）可用。已知边界见 §2。
+> 三种构建语义（D-032）：**产品默认** = `aether-app` 默认 features 含 `occt`（shipped product）；**analytic** = `--no-default-features` 纯解析库路径；**occt crate 套件** = `--features occt`。
+> Gate-S 硬门以**产品默认构建**的 S 类 lie 为准（D-034/D-046），解析模式残余逐条披露、不得声称清零（见 `docs/PHASE16_REPORT.md`）。
+> 部分成功必须带 `degraded`/warning（契约 D15）；构造/布尔/导出共用同一最小实体体积阈值（§1.1b）；任何"无法建成真 B-Rep"的交付必须显式写 `FACETED_BREP`，不得冒充实 B-Rep。
 
-**5 条限制**（本文件为唯一权威来源；README 目前只在「Known / Remaining Boundaries」写出其中一部分，WP-X2 能力声明重写时统一补齐）：
+**5 条限制（Phase 16 收口版；本文件为唯一权威来源）**：
 
-1. 圆角/倒角在默认构建是**折面近似**，真 B-Rep 圆角需 `--features occt`（且真实零件可能失败）；
-2. 面片化的 STEP **不带 degraded 标记**（WP-S2 修复前），下游无法自动识别；
-3. 失败不总反映在 HTTP 状态码（WP-S1 修复前），调用方必须自己校验载荷；
-4. 无装配入口、无尺寸图纸、无 STEP 导入、无质量/惯量出口（WP-D1~D5 修复前）；
-5. 不支持 NURBS/自由曲面、钣金、齿轮螺纹、B-Rep 网格 FEA、大装配（见 §2 台账）。
-
+1. **解析模式的残余**：analytic（库级非默认路径）仍有 Gate-S S 类残余；产品默认构建按真实覆盖结算，两组数字分别写进 `docs/PHASE16_REPORT.md`，不得混用。
+2. **产品接线缺口**：R02/R03 请求级预算端到端、M16 装配/机构产品入口、M17 OCCT-owned 句柄六只读通道（契约 D9/D10 单向桥）、S09 部分可行圆角产品级 warning 仍有未接线部分——按"库级可用 / 产品未接线"如实区分，见 §2 台账与 PHASE16_REPORT §5。
+3. **性能**：同轴多孔与长特征链已达标；圆盘多孔族仍超目标（失败用例保留在 WP-K11 报告，不隐藏）。
+4. **估计器与工业件**：圆角最大安全半径是 bbox/跨度代理而非严格 rolling-ball 证明；轴承按包络件交付，无焊缝/结构分析。
+5. **能力边界**：不做大装配、Class-A 自由曲面（SSI/通用修剪/偏置）、接触/塑性/屈曲/模态/动力 FEA；钣金只支持单直折弯展开；B-Rep 网格 FEA 仅库级；NURBS 周期节点/裁剪面/多片拼接不在本轮范围。
 
 ### 1.1 当前实测数字（自动生成，禁止手改）
 
@@ -40,8 +41,8 @@
 <!-- AUTO:test-counts -->
 **测试数量（自动生成，禁止手改；单一数据源 `docs/evidence/docs_gate/test_counts.json`，由 Lead 每波门禁更新）**
 
-- 默认构建 **818** / OCCT 构建 **470**
-- 来源：`Lead gate W7 --list @ 4191694 (final master product code a881a35 + WP-X1/SLIE/I8): default=product OCCT 818, occt crate suite 470, analytic(no-default-features) 644`；更新于 `2026-12-07T22:40:00+08:00`
+- 默认构建 **819** / OCCT 构建 **471**
+- 来源：`Lead gate W8 --list (ALL_GATES=1) @ 87c5c7c; final master adds 1 occt-gated test (WP-K9 round-2 occt_refuses_to_sew_single_face_closed_bodies, green in its report) => default 819 / occt 471 / analytic 644`；更新于 `2026-12-07T23:15:00+08:00`
 - 说明：Lead 每波门禁后用 cargo test -- --list 实测覆盖本文件（单一数据源）；docs_gate 只读本文件，不再自带任何测试数。
 <!-- /AUTO:test-counts -->
 
@@ -109,14 +110,14 @@
 
 | # | 暂不支持（排除项） | 解禁条件 | 对应 WP | 措辞何时改 | 当前状态 |
 |---|---|---|---|---|---|
-| S1 | **NURBS / 自由曲面**、NURBS-NURBS 求交 | `nurbs_patch_volume_matches_reference` 绿 + `tolerance_propagates_through_boolean` 绿 + Gate-S 有 ≥3 条 NURBS 用例 PASS | WP-K8 + WP-K9 | 两条判据都绿后，WP-X2 重写 README 能力声明时删去"不是 NURBS 曲面工具"里的 NURBS 一项 | **未解禁** — 两条判据均无提交（复核时点 `0f8e5cc`，Phase 16 交接明示 46 个 WP 一个都未开始）；且 NURBS-NURBS 通用修剪、torus/NURBS 抽壳仍未实现（README「Known / Remaining Boundaries」） |
-| S2 | **钣金**（折弯 / K 因子 / 展开图） | `sheetmetal_unfold_matches_closed_form` 绿 + 展开图 DXF 含 DIMENSION（`dxf_has_dimension_and_text` 绿） | WP-I7（前置 WP-K7、WP-D4） | 两项都绿后，WP-X2 重写能力声明时加入钣金 | **未解禁** — WP-I7 属档 3、无提交；前置 WP-K7（曲面图元）与 WP-D4（2D 图纸闭环）也未开工 |
-| S3 | **齿轮 / 螺纹 / 螺旋**真几何 | `involute_gear_volume_matches_closed_form` 绿，相对误差 ≤1e-6，且几何为真曲面（非折面近似） | WP-I8（前置 WP-K8 曲面内核） | 该判据绿后，WP-X2 重写能力声明时加入齿轮/螺纹 | **未解禁** — WP-I8 属档 3、无提交；当前 `thread="M8"` 走光孔路径（S 类缺陷，由 WP-S6 改成显式 `Err` + 替代路径提示），真螺纹几何尚不存在 |
-| S4 | **B-Rep 网格 FEA** | `tet_mesh_converges_on_cantilever` 绿 + 与解析算例交叉验证 ≤2% | WP-I9（前置 WP-K9 容差体系） | 两项都绿后，WP-X2 重写能力声明时加入 FEA | **未解禁** — WP-I9 属档 3、无提交；`aether-assembly` 现有 voxel FEA 与 B-Rep 四面体网格 FEA 不是同一能力，不得用它充当解禁证据 |
-| S5 | **装配树 / DOF / 机构运动学** | `dof_solver_converges_3parts` 绿 + 3 件以上装配 DOF 诊断有报告 | WP-I3（前置 WP-D2 装配入口） | 该判据绿后，WP-X2 重写能力声明时加入装配/机构 | **未解禁** — 当前无装配入口（本文件 §1 限制 4）；WP-D2（装配入口子集 + BOM，**不含** DOF 求解器）与 WP-I3 均无提交 |
-| S6 | **桌面壳 / 安装包 / 前端交付** | `packaged_app_runs_offline` 绿（有安装包 + 离线可用） | WP-I5 | 该判据绿后，WP-X2 重写能力声明时把"交付方式"写成可下载安装包 | **未解禁** — 仓库只有 `apps/**` 前端与 HTTP/MCP 服务，无安装包、无离线交付；WP-I5 属档 3、无提交 |
-| S7 | **标准件 / 型材库** | `standard_parts_catalog_50` 绿（≥50 件可装配） | WP-I6（前置 WP-D2） | 该判据绿后，WP-X2 重写能力声明时加入标准件库 | **未解禁** — 无标准件库（WP-I6 计划新建 crate）；"可装配"还依赖 WP-D2 的 mate 约束，两者均无提交 |
-| S8 | **多特征布尔链 0.03% 偏差** | 多特征链独立 STL 积分对照 ≤0.005%（与 WP-K11 的 N 元布尔、WP-K9 的容差体系同批验收） | WP-K11 + WP-K9 | 该判据绿后，WP-X2 重写能力声明时删去 0.03% 偏差提示 | **未解禁** — 0.03% 级偏差是本轮承认的现状（V3 §2.3 排除项）；WP-K11 与 WP-K9 均无提交，≤0.005% 无实测证据 |
+| S1 | **NURBS / 自由曲面**、NURBS-NURBS 求交 | `nurbs_patch_volume_matches_reference` 绿 + `tolerance_propagates_through_boolean` 绿 + Gate-S 有 ≥3 条 NURBS 用例 PASS | WP-K8 + WP-K9 | 两条判据都绿后，WP-X2 重写 README 能力声明时删去"不是 NURBS 曲面工具"里的 NURBS 一项 | **进行中（判据已绿，Gate-S 语料未安装）** — 两条判据均已绿并合并（WP-K8：平面片 rel 2e-16、精确有理球 rel 1.3e-13、NURBS 布尔透镜 rel 1.6e-9；WP-K9：`tolerance_propagates_through_boolean` 通过，`NURBS` 面走同一默认容差规则）；**但 Gate-S 侧要求的 ≥3 条 NURBS 用例未安装**——K8 草案 5 条需新的 NURBS 提取/体积断言、K9 草案需 `snapshot_tolerances` 断言，二者均未进冻结仪器（WP-X1 REPORT §2.3 已披露），因此本条**不标已解禁**。已知边界：SSI/通用修剪/偏置/Class-A/周期节点/多片拼接不在范围 |
+| S2 | **钣金**（折弯 / K 因子 / 展开图） | `sheetmetal_unfold_matches_closed_form` 绿 + 展开图 DXF 含 DIMENSION（`dxf_has_dimension_and_text` 绿） | WP-I7（前置 WP-K7、WP-D4） | 两项都绿后，WP-X2 重写能力声明时加入钣金 | **已解禁（限定范围）** — 两项判据均绿（WP-I7 展开闭式 130.246459731494951 与独立闭式一致；WP-D4 DXF 尺寸/文字断言通过）。**措辞限定**：仅「单直折弯 + 展开长度/K 因子 + 展开图 DXF（CUT_OUTER）」，且当前只经 **assembly crate 的库 API** 提供（DSL/HTTP 产品通道未接线，WP-I7 报告 not_covered）；多折弯连续链、变半径、回弹、角部让位不在范围 |
+| S3 | **齿轮 / 螺纹 / 螺旋**真几何 | `involute_gear_volume_matches_closed_form` 绿，相对误差 ≤1e-6，且几何为真曲面（非折面近似） | WP-I8（前置 WP-K8 曲面内核） | 该判据绿后，WP-X2 重写能力声明时加入齿轮/螺纹 | **已解禁（限定：标准渐开线齿轮）** — WP-I8 判据 `involute_gear_volume_matches_closed_form` 实测 rel **8.8e-7**（m=2 z=20 b=10，独立 Gauss-Legendre+Green 定理 oracle）与 8.4e-7（带孔），STEP 含 `B_SPLINE_CURVE_WITH_KNOTS`/`CIRCLE`/`LINE`、**无 `FACETED_BREP`**（真曲面非折面）；螺旋真扫掠体体积 rel 2.7e-7。**限定措辞**：螺纹为真螺旋牙几何但**体积口径 `not_covered`**（端部相位未与 ISO 端部对齐，rel 8.5e-3）；**变位齿轮体积口径 `not_covered`**（OCCT 非自适应 GProp 对多跨度 B-Spline 修剪面欠积分）；斜齿/内齿/齿条/齿根 trochoid/修形不在范围。`thread="M8"` 不再走光孔（WP-S6 显式拒绝 → WP-I8 真几何） |
+| S4 | **B-Rep 网格 FEA** | `tet_mesh_converges_on_cantilever` 绿 + 与解析算例交叉验证 ≤2% | WP-I9（前置 WP-K9 容差体系） | 两项都绿后，WP-X2 重写能力声明时加入 FEA | **已解禁（库级）** — 判据绿：4 个嵌套网格挠度 0.187460→0.190411 mm 单调收敛，最细级对 Euler-Bernoulli 闭式解误差 3.41e-4（远优于 ≤2%），网格体积守恒最差 4.7e-14；WP-K9 容差体系已合并。**措辞限定**：`aether-fea` 为库级能力、无 HTTP/MCP 产品通道（D-044），且仅线性小变形静力 |
+| S5 | **装配树 / DOF / 机构运动学** | `dof_solver_converges_3parts` 绿 + 3 件以上装配 DOF 诊断有报告 | WP-I3（前置 WP-D2 装配入口） | 该判据绿后，WP-X2 重写能力声明时加入装配/机构 | **已解禁（crate 层）** — `dof_solver_converges_3parts` 与 3+ 件 DOF 诊断（WP-I3 报告）均绿；独立审查通过。**披露**：M16 产品 HTTP/MCP 接线仍为旧硬编码运动学（库级可用、产品入口未接线，见 §1 限制 2） |
+| S6 | **桌面壳 / 安装包 / 前端交付** | `packaged_app_runs_offline` 绿（有安装包 + 离线可用） | WP-I5 | 该判据绿后，WP-X2 重写能力声明时把"交付方式"写成可下载安装包 | **已解禁（离线自包含交付）** — `packaged_app_runs_offline` 绿：Workbench UI bundle 以 `include_bytes!` 嵌入 `aether-app`，带 sha256 完整性清单，`env -i PATH=''` 下离线验证通过。**措辞限定**：不是系统级安装包（MSI/dmg），是"单二进制 + 嵌入前端资源的离线交付" |
+| S7 | **标准件 / 型材库** | `standard_parts_catalog_50` 绿（≥50 件可装配） | WP-I6（前置 WP-D2） | 该判据绿后，WP-X2 重写能力声明时加入标准件库 | **已解禁** — `standard_parts_catalog_50` 绿（63 件标准件目录、闭式偏差最差 4.012e-15），装配入口（WP-D2）已合并；独立审查通过 |
+| S8 | **多特征布尔链 0.03% 偏差** | 多特征链独立 STL 积分对照 ≤0.005%（与 WP-K11 的 N 元布尔、WP-K9 的容差体系同批验收） | WP-K11 + WP-K9 | 该判据绿后，WP-X2 重写能力声明时删去 0.03% 偏差提示 | **未解禁** — WP-K11 已把同轴多孔/长特征链性能与 N 元布尔交付、WP-K9 容差体系已合并，但"多特征链独立 STL 积分对照 ≤0.005%"**没有实测证据**（0.03% 级偏差仍在，见 WP-K11/WP-S8 报告），不得声称解禁 |
 
 **说明**：
 
@@ -137,8 +138,7 @@
 | R 崩溃/超时 | OCCT 在真实零件上 83–177 s 后 0 快照；50 孔 99 s | WP-K3/K4/K11 |
 | D 契约不实 | OCCT 路径 AP214 却按 AP242 宣传；STEP 产品名错误 | WP0.3/S12 |
 
-> **状态核对（WP0.4，`0f8e5cc`）**：本节 4 类的 WP 编号（WP-S1/S2/S5/S3/S6、WP-K3/K4/K11、WP0.3、WP-S12）均已对照 V3 §4 的 46 个 WP 确认存在；
-> 截至复核时点**没有任何一条已解禁**（46 个 WP 均未开工，Phase 16 交接明示），故本节保持"open"，不并入 §2 能力声明当挡箭牌。
+> **Phase 16 收口核对**：本节 4 类缺陷的负责 WP 均已交付并经独立无记忆审查；逐条的修复/残余状态由各 WP 的 `REPORT.md §4`（fixed / resolved / not_covered）与 Gate-S 最终报告共同核对，汇总见 `docs/PHASE16_REPORT.md`。凡仍未关闭的（如解析模式残余 S 类、M20 圆盘多孔族、M17 六通道、S09 产品级自愈）一律列在 PHASE16_REPORT §5 not_covered，**不并入 §2 能力声明当挡箭牌**。
 
 ---
 
