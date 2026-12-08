@@ -17,7 +17,7 @@
 
 **有条件通过（Conditionally Trustworthy）**。
 
-> **复审状态（整改提交 `4b1a552`，2026-12-09 01:02）**：P0-1（上下文命令假 live）、P1-1（S 死键）**已关闭**；P1-2（G3/G2 单键双表）**仅改元数据、运行时 matcher 未变，仍开放**；P1-3（菜单徽标）**部分关闭**（W 已删，`⌘⇧P`/`⌘⇧D` 残留）。逐条证据、剩余项与复审判定见 **§⑧**；§①–§⑦ 保留交付态原判不改写。
+> **复审状态（整改提交 `4b1a552`，2026-12-09 01:02）**：P0-1（上下文命令假 live）、P1-1（S 死键）**已关闭**；P1-2（G3/G2 单键双表）**仅改元数据、运行时 matcher 未变，仍开放**；P1-3（菜单徽标）**部分关闭**（W 已删，`⌘⇧P`/`⌘⇧D` 残留）。逐条证据、剩余项与复审判定见 **§⑧**；§①–§⑦ 保留交付态原判不改写。**最终复审（`479bb83`，2026-12-09 01:37）见 §⑨：P1-2 已在运行时入口修复、可判关闭（2 处 HUD/右键文案残留降 P2）；P1-3 仍未关闭（该 commit 未改 `layout/shellCommands.ts`）。**
 
 架构与纪律层面质量高、可独立复现：`tsc --noEmit` 0 错；G2 定向 **11 文件 / 80 用例**全绿；全仓 **64 文件 / 522 用例**全绿；86 条目录、42 条 keymap（41 命令）、29 算子 + 4 拒绝、17 条 shell 别名、6 个未知 shell id 的"未实现"原因等均可逐条核对；三态门（live/pending/disabled）在 `registry.dispatch()` 单点收口且测试真断言"pending 不执行"；DSL 模板逐条对照 `crates/aether-lang/src/evaluator.rs` 属实（含对 05 报告 `nurbs_patch` 参数简写的正确纠偏）；零新依赖、零硬编码 hex、零外链、`cadStore/backendClient` 未被本波改动、无删测试。
 
@@ -296,3 +296,59 @@ WP-G2 的**架构底座可信**：单一 registry + 三态诚实门 + 单执行�
 - **P1-3：部分关闭**（W 已修；`⌘⇧P`/`⌘⇧D` 残留）。
 
 维持 §① **有条件通过**判定。更新判定条件：**C1 ✅、C2 ✅、C3 ❌（P1-2/P1-3）、C4 ❌（P2 记帐）**。P1-2 关闭前 WP-G2 仍不得标 FREEZE（G-5"逐项可点且行为与说明一致"不成立）；P1-3 建议本轮同修；其余 P2 入 G7 清单。
+
+---
+
+## ⑨ 最终复审（提交 `479bb83` · 2026-12-09 01:38–01:50 实测）
+
+> 第三轮追加复审：只复核 P1-2 / P1-3 与 FREEZE 阻塞项；§①–§⑧ 不改写（§⑧ 对 `4b1a552` 的结论保留）。基线 `master@479bb83`（2026-12-09 01:37:03），`git status -- apps/workbench-ui/src` 为空。
+
+### ⑨.1 实测（本机复跑）
+
+| 命令 | 实测 |
+|---|---|
+| `tsc --noEmit` | **exit 0，0 行输出** |
+| G2 定向 vitest | **11 文件 / 81 用例 passed**（与上轮一致，无回归） |
+| `src/features/viewport` 定向 | **101 用例 passed**（与 Lead 声称一致） |
+| 两域合跑 | **26 文件 / 182 用例 passed** |
+| 全仓 `vitest run` | **64 文件 / 526 用例 passed**，8.1 s（与 Lead 声称一致） |
+| `git diff 4b1a552 479bb83 -- apps/workbench-ui/src` | **3 个源/测试文件**：`features/viewport/viewportCommands.ts`、`ViewportHUD.tsx`、`__tests__/viewportCommands.test.ts`；**`layout/shellCommands.ts` 不在变更内**（关键，见 ⑨.3） |
+| 删测试 | 0；dist/`prebuilt.integrity.sha256` 随 commit 重建且二者哈希自洽（`index-std7V-ez.js` = `e4297a7d…`） |
+
+### ⑨.2 P1-2（G3/G2 单键双表）— **关闭（运行时层）**
+
+| 复核点 | 结论 | 证据 |
+|---|---|---|
+| 运行时入口 1..7 | **已修** | `viewportCommands.ts:283-298`：1 front / 2 top / 3 right / 4 iso / 5 back / 6 left / 7 bottom，与 03 §2.3 及 G2 `keys.ts:378-384` 完全一致；descriptor（`:198-217`）也一致，表/入口不再矛盾 |
+| plain P 是否仍被 G3 消费 | **不再消费** | `viewportCommands.ts:308-309`：`case "p": return event.shiftKey ? "projection.toggle" : null`；`Viewport3D.tsx:382-386` 在 `command===null` 时 **return 于 preventDefault/stopPropagation 之前** → 事件冒泡到 window，G2 `keys.ts:400` 的 `p→model.pattern`（viewport 作用域）接住并打开阵列面板；G3 不再吞 P |
+| Shift+P | 正确 | 仅视口聚焦时由 G3 执行 projection；G2 无 `shift+p` 绑定 → 无双执行 |
+| 测试是否断言行为 | **是** | `viewportCommands.test.ts:32-56` 直接断言 `matchViewportKey`：7→bottom、2→top、3→right、4→iso、5→back、6→left、plain `p`→**null**、`P+shift`→projection、Ctrl/Meta/Alt 仍被忽略；原"7→iso"矛盾断言已删，`:128-131` 的 metadata 断言与之自洽 |
+| 是否引入双执行/回归 | 否 | G3 只吞自己命中的键（`stopPropagation`），其余交给 G2；全仓 526 用例与 G2 81 条全绿 |
+
+**残余 P2（文案，不阻塞行为/FREEZE）**：`ViewportHUD.tsx:164` 视图标签 tooltip 仍写 `（P 切换投影）`；`viewportCommands.ts:359` 右键菜单 `projection.toggle` 的键提示仍为 `"P"`。这两处与"P=阵列、⇧P=投影"新语义不一致，建议一行改成 `(⇧P)`（含对应标题）。
+
+### ⑨.3 P1-3（菜单徽标双源）— **未关闭（Lead 声称已修，但该 commit 未包含该改动）**
+
+- `git diff 4b1a552 479bb83 -- apps/workbench-ui/src/layout/shellCommands.ts` **为空**（`git log -- shellCommands.ts` 最后改动仍是 `4b1a552`，仅删了 W 徽标）。
+- 当前树仍有两处错误徽标，且 `MenuBar.tsx:103` 无条件从 G1 `defaultKeys` 渲染，未做兜底：
+  1. `shellCommands.ts:213-217`：`inspect.parameters` 仍 `defaultKeys: ["Mod+Shift+P"]`；而 G2 `keys.ts:416` 把 `mod+shift+p` 绑给 `inspect.designTable` → 用户按菜单提示得到"设计表待接线"。
+  2. `shellCommands.ts:244-248`：`deliver.diagnostics` 仍 `defaultKeys: ["Mod+Shift+D"]`；G2 `KEYMAP` 无此绑定 → 活跃命令挂着死键徽标。
+- 另 4 个**未实现**菜单项（`menu.cut/copy/paste/selectAll`）仍带 `Mod+X/C/V/A` 徽标（disabled + 原因可见，P2）。
+- 结论：P1-3 仍为 **1/3 修（W ✅，`⌘⇧P`/`⌘⇧D` ❌）**。修复量一行（删这两条 `defaultKeys`）或 G7 把菜单徽标改读 registry `primaryChord`；`docs/GUI_OVERHAUL_REPORT.md:30` "菜单徽标已修"的表述需同步修正。
+
+### ⑨.4 FREEZE 阻塞与剩余项
+
+- **P0**：无。
+- **P1-2**：**关闭**（行为层；2 处文案残留为 P2）。
+- **P1-3**：**唯一仍未关闭的 P1**（菜单徽标 2 处 + 报告表述）。它不破坏命令执行与状态诚实（菜单项仍可点且命令真实），但属"宣传与实际绑定不一致"的诚实性遗留。**建议 FREEZE 前用一行修复**；若 Lead 明确豁免，则 WP-G2 无其他阻塞项。
+- **P2 / 待办**：
+  1. `ViewportHUD.tsx:164` / `viewportCommands.ts:359` 两处 stale "P" 提示（改 ⇧P）。
+  2. `inspect.parameters` / `deliver.diagnostics` 两条 G1 `defaultKeys`（P1-3 的具体修复项）；未实现编辑项徽标随 G7 菜单换源一并清。
+  3. P0-1 残余（§⑧.2）：`dispatch(missing)` 仍无 toast（`registry.ts:306-313`）；回归测试只断言注册、未断言执行（`selectedFaceIds:[1]` 与 mock face_id 2/7 不符，实际走 disabled 分支）——建议改用真实 face_id 并断言通知/剪贴板。
+  4. 记帐：WP-G2 REPORT 未随整改更新（仍 42 绑定/518 用例/"空工作区 20/46/20"/§5.1 缺 S；实际 43 绑定、526 用例）；`logs/catalog-stats.log` 仍 42；`docs/GUI_OVERHAUL_REPORT.md` §8 结论仍写"522"、§2 G2 行"菜单徽标已修"不实。
+  5. **门禁证据新鲜度（流程项）**：`docs/evidence/waves/adhoc/gates.log:1-3` 的 PROVENANCE 为 `HEAD: 4b1a552`（且当时 `src` 无修改），而最终 `479bb83` 之后又重建了 dist/manifest；即 `ALL_GATES=1` 记录先于最终 bundle。Rust 门禁不受 TS 改动影响，但 G-2/G-3 若要引用该证据，建议在 `479bb83` 上重跑 UI/离线门禁（U1–U6）或在报告中注明证据对应 `4b1a552` 的 bundle。本轮未复跑 cargo 门禁（沿用本文"未做"口径）。
+  6. 原 §④/§⑧ 其余 P2 保持开放：⌘K Tab 仅提示、无 last-interrupted、命令行参数追问/光标插入/后端语义错误回流、mock 插入 toast、`menu.ts` 死代码、COMMAND_BAR 双列表、`uiStore` 双源注释等。
+
+### ⑨.5 复审判定
+
+维持 **有条件通过**。条件表更新：**C1 ✅（P0-1 关闭）、C2 ✅（P1-1 关闭）、C3 ⚠️（P1-2 关闭；P1-3 未关闭）、C4 ⚠️（P2 记帐）**。P1-2 的运行时冲突已真正消除且测试改为行为断言，可判关闭；**P1-3 是当前唯一剩余的 P1 级开放项**（且与 Lead 本轮描述不符），建议 FREEZE 前一行修复或显式豁免；其余均降 P2/待办，不阻塞 WP-G2 退出。

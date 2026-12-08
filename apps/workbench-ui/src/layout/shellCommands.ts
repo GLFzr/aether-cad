@@ -210,11 +210,11 @@ export const MENU_COMMANDS: Readonly<Record<CommandCategory, readonly ShellComma
   inspect: [
     { id: "inspect.measure", titleKey: "inspect.measure", category: "inspect", icon: "Ruler", defaultKeys: ["Shift+M"] },
     {
+      // No badge: ⌘⇧P belongs to the command layer (design table)
       id: "inspect.parameters",
       titleKey: "inspect.parameters",
       category: "inspect",
       icon: "SlidersHorizontal",
-      defaultKeys: ["Mod+Shift+P"],
     },
     { id: "inspect.mass", titleKey: "inspect.mass", category: "inspect", icon: "Gauge" },
     { id: "inspect.volume", titleKey: "inspect.volume", category: "inspect" },
@@ -241,11 +241,11 @@ export const MENU_COMMANDS: Readonly<Record<CommandCategory, readonly ShellComma
       defaultKeys: ["Shift+E"],
     },
     {
+      // No badge: the command layer does not bind ⌘⇧D
       id: "deliver.diagnostics",
       titleKey: "deliver.diagnostics",
       category: "deliver",
       icon: "Activity",
-      defaultKeys: ["Mod+Shift+D"],
     },
     {
       id: "deliver.capabilities",

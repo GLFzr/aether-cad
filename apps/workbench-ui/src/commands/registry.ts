@@ -305,11 +305,11 @@ export class CommandRegistry {
   async dispatch(id: string, options: DispatchOptions = {}): Promise<DispatchResult> {
     const command = this.get(id);
     if (!command) {
-      return {
-        id,
-        outcome: "missing",
-        reason: commandText("cmd.line.unknownCommand", { name: id }),
-      };
+      const reason = commandText("cmd.line.unknownCommand", { name: id });
+      // Never fail silently: a missing id is an internal wiring bug, so say so
+      // instead of doing nothing (G2 review P0-1 residual).
+      notifyCommand({ kind: "warning", title: reason, description: `id: ${id}` });
+      return { id, outcome: "missing", reason };
     }
     const title = commandText(command.titleKey);
     const state = this.resolveState(command);

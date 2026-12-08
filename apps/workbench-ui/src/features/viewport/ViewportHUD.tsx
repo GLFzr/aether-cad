@@ -161,7 +161,7 @@ export function ViewportHUD({
           data-testid="viewport-view-label"
           data-view={viewLabel}
           data-projection={projection}
-          title={`${viewText} · ${PROJECTION_LABELS[projection]}（P 切换投影）`}
+          title={`${viewText} · ${PROJECTION_LABELS[projection]}（⇧P 切换投影）`}
           onClick={() => dispatch("projection.toggle")}
           className={cn(
             "pointer-events-auto inline-flex h-control-sm items-center gap-1 rounded-chip px-1.5",

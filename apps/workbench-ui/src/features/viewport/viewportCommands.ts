@@ -356,7 +356,7 @@ export function contextMenuItems(
         context.sectionEnabled
       ),
     },
-    { ...menuItem("projection.toggle", "正交 / 透视切换", "P", actionToggleProjection) },
+    { ...menuItem("projection.toggle", "正交 / 透视切换", "⇧P", actionToggleProjection) },
     { id: "separator.selection", label: "", kind: "separator" },
     {
       ...menuItem("selection.clear", VIEWPORT_COPY.clearSelection, undefined, actionClearSelection),

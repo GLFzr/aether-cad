@@ -147,7 +147,7 @@ describe("CommandPalette", () => {
 
   it("registers and runs a context command from the palette (G2 review P0-1)", async () => {
     seedMockWorkbenchStore();
-    useCadStore.setState({ selectedFaceIds: [1] });
+    useCadStore.setState({ selectedFaceIds: [2] });
     expect(commandRegistry.get("context.face.metrics")).toBeUndefined();
     renderLayer();
     openPalette();
