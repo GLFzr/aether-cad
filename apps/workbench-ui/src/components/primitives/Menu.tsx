@@ -26,6 +26,7 @@ import type { LucideIcon } from "lucide-react";
 import { Icon } from "./Icon";
 import { Kbd } from "./Kbd";
 import { cn } from "./cn";
+import { OverlayPortal, useAnchoredPanel } from "./overlayLayer";
 
 /** One row of a menu. */
 export interface MenuItemDescriptor {
@@ -182,39 +183,51 @@ export function Menu({
     },
   };
 
+  // A menu opened from a chrome bar must escape that bar's stacking context
+  // (W9 defect: the panel was painted under the docks). Position is fixed and
+  // recomputed from the trigger's live rect by the overlay layer.
+  const panelStyle = useAnchoredPanel({
+    open,
+    triggerRef,
+    panelRef: menuRef,
+    placement: align === "end" ? "bottom-end" : "bottom-start",
+  });
+
   return (
     <div className="relative inline-flex">
       {trigger(triggerProps)}
-      {open ? (
-        <div
-          ref={menuRef}
-          id={menuId}
-          role="menu"
-          aria-label={ariaLabel}
-          tabIndex={-1}
-          onKeyDown={onMenuKeyDown}
-          className={cn(
-            "absolute top-full z-popover mt-1 min-w-44 max-w-80 rounded-menu p-1",
-            "mat-popover shadow-popover ring-1 ring-inset ring-border anim-pop-in outline-none",
-            align === "end" ? "right-0" : "left-0",
-            className
-          )}
-        >
-          {items.map((item, index) => (
-            <MenuItem
-              key={item.id}
-              item={item}
-              ref={(node) => {
-                itemRefs.current[index] = node;
-              }}
-              onSelect={() => select(item)}
-              onHover={() => {
-                activeIndexRef.current = index;
-              }}
-            />
-          ))}
-        </div>
-      ) : null}
+      <OverlayPortal>
+        {open ? (
+          <div
+            ref={menuRef}
+            id={menuId}
+            role="menu"
+            aria-label={ariaLabel}
+            tabIndex={-1}
+            style={panelStyle}
+            onKeyDown={onMenuKeyDown}
+            className={cn(
+              "min-w-44 max-w-80 rounded-menu p-1",
+              "mat-popover shadow-popover ring-1 ring-inset ring-border anim-pop-in outline-none",
+              className
+            )}
+          >
+            {items.map((item, index) => (
+              <MenuItem
+                key={item.id}
+                item={item}
+                ref={(node) => {
+                  itemRefs.current[index] = node;
+                }}
+                onSelect={() => select(item)}
+                onHover={() => {
+                  activeIndexRef.current = index;
+                }}
+              />
+            ))}
+          </div>
+        ) : null}
+      </OverlayPortal>
     </div>
   );
 }
@@ -252,7 +265,9 @@ export function MenuItem({ item, onSelect, onHover, ref }: MenuItemProps) {
         className={cn(
           "flex h-row w-full items-center gap-1.5 rounded-control px-2 text-left text-body",
           "hover:bg-fill-hover focus:bg-accent focus:text-accent-fg focus:outline-none",
-          "disabled:pointer-events-none disabled:opacity-40",
+          // A disabled row must still be hoverable so its `title` reason is
+          // readable (W9 / A2: disabled items showed only the control name).
+          "disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent",
           item.danger ? "text-status-red" : "text-ink"
         )}
       >

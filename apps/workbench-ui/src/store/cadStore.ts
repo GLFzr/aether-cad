@@ -5,6 +5,7 @@ import {
   type DecodedMeshPacket,
   type ManufacturingExportKind,
 } from "../api/backendClient";
+import { normalizeAetherError } from "../api/errors";
 import { BACKEND_URL, IS_MOCK_MODE } from "../config/runtime";
 import { clamp } from "../lib/format";
 import { rewriteParamInSource } from "../lib/params";
@@ -471,8 +472,23 @@ export const useCadStore = create<CadStoreState>((set, get) => ({
         meshLoadError: null,
       }));
     } catch (error) {
+      const normalized = normalizeAetherError(error);
+      /**
+       * A kernel that answered with a request-level refusal (HTTP 4xx / JSON-RPC
+       * tool error / explicit "unsupported") is ALIVE: the model failed to
+       * evaluate, the connection did not fail. Reporting that as `backendStatus:
+       * "error"` made the app bar and status bar claim "连接失败" after every
+       * bad model edit (W9 / A3-D2, 2026-12-09) — a lie that also disabled the
+       * honest retry affordances. Only transport/timeout/5xx failures mean the
+       * backend is unreachable.
+       */
+      const kernelAnswered =
+        normalized.kind === "jsonrpc" ||
+        normalized.kind === "refused" ||
+        normalized.kind === "degraded" ||
+        (normalized.kind === "http" && normalized.status !== null && normalized.status < 500);
       set({
-        backendStatus: "error",
+        backendStatus: kernelAnswered ? "live" : "error",
         pendingBackendSync: false,
         lastError: describeError(error),
       });

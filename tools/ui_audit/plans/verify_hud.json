@@ -1,0 +1,13 @@
+{
+  "url": "http://127.0.0.1:7878/?theme=light&sample=plate",
+  "steps": [
+    { "op": "eval", "name": "hud-before", "js": "(() => { const b = [...document.querySelectorAll('button')].filter(el => el.closest('[data-testid=viewport-host]')); return { count: b.length, labels: b.map(el => (el.getAttribute('aria-label')||'').slice(0,14)), pressed: b.filter(el => el.getAttribute('aria-pressed') === 'true').map(el => (el.getAttribute('aria-label')||'').slice(0,14)) }; })()" },
+    { "op": "click", "selector": "button[aria-label=\"选择工具\"]", "note": "真实点击 HUD 工具栏第 1 个按钮" },
+    { "op": "wait", "ms": 400 },
+    { "op": "eval", "name": "after-select-tool", "js": "(() => { const b = document.querySelector('button[aria-label=\"选择工具\"]'); return { activeElement: document.activeElement && (document.activeElement.getAttribute('aria-label') || document.activeElement.tagName), pressed: b && b.getAttribute('aria-pressed'), painter: document.querySelector('[data-testid=viewport-tool-state]')?.textContent ?? null }; })()" },
+    { "op": "click", "selector": "button[aria-label=\"线框\"]", "note": "真实点击显示样式=线框" },
+    { "op": "wait", "ms": 500 },
+    { "op": "eval", "name": "after-wireframe", "js": "(() => { const b = document.querySelector('button[aria-label=\"线框\"]'); const canvas = document.querySelector('[data-testid=viewport-canvas]'); return { pressed: b && b.getAttribute('aria-pressed'), styleAttr: canvas && canvas.getAttribute('data-display-style'), activeElement: document.activeElement && document.activeElement.getAttribute('aria-label') }; })()" },
+    { "op": "shot", "name": "after-hud-clicks" }
+  ]
+}

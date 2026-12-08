@@ -129,6 +129,13 @@ describe("Viewport3D", () => {
     expect(menu).toBeTruthy();
     expect(menu.textContent).toContain("适配视图");
     expect(menu.textContent).toContain("可视裁剪（近似）");
+    // W9 / A4 P1-2: the menu must escape the viewport's `overflow-hidden`
+    // wrapper (it was clipped near the edges and covered by the command line).
+    expect(menu.closest('[data-testid="viewport3d"]')).toBeNull();
+    expect(menu.parentElement?.id).toBe("aether-overlay-root");
+    // jsdom has no Tailwind stylesheet, so assert the utility that pins it to
+    // the viewport instead of getComputedStyle.
+    expect(menu.className).toMatch(/\bfixed\b/);
 
     const fitItem = screen.getByText("适配视图").closest("button");
     expect(fitItem).not.toBeNull();

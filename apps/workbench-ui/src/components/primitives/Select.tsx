@@ -28,6 +28,7 @@ import { useT } from "../../i18n";
 import { Field, describedBy } from "./Field";
 import { Icon } from "./Icon";
 import { cn } from "./cn";
+import { OverlayPortal, useAnchoredPanel } from "./overlayLayer";
 
 /** One option of a {@link Select}. */
 export interface SelectOption<T extends string> {
@@ -81,6 +82,7 @@ export function Select<T extends string>({
   const [activeIndex, setActiveIndex] = useState(-1);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const listRef = useRef<HTMLUListElement | null>(null);
 
   const selectedIndex = options.findIndex((option) => option.value === value);
   const selected = selectedIndex >= 0 ? options[selectedIndex] : undefined;
@@ -89,7 +91,10 @@ export function Select<T extends string>({
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: MouseEvent | PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      // The listbox lives in the overlay layer (portaled), not inside rootRef.
+      if (rootRef.current?.contains(target) || listRef.current?.contains(target)) return;
+      setOpen(false);
     };
     document.addEventListener("mousedown", onPointerDown);
     return () => document.removeEventListener("mousedown", onPointerDown);
@@ -219,16 +224,29 @@ export function Select<T extends string>({
     </button>
   );
 
+  // The listbox must escape the inspector's stacking context (W9 defect).
+  const listStyle = useAnchoredPanel({
+    open,
+    triggerRef,
+    panelRef: listRef,
+    placement: "bottom-start",
+    matchTriggerWidth: true,
+    maxPanelHeight: 256,
+  });
+
   const popup = open ? (
-    <ul
-      id={listId}
-      role="listbox"
-      aria-label={ariaLabel ?? label ?? t("a11y.selectOption")}
-      className={cn(
-        "absolute left-0 right-0 top-full z-popover mt-1 max-h-64 overflow-auto rounded-menu p-1",
-        "mat-popover shadow-popover ring-1 ring-inset ring-border"
-      )}
-    >
+    <OverlayPortal>
+      <ul
+        ref={listRef}
+        id={listId}
+        role="listbox"
+        aria-label={ariaLabel ?? label ?? t("a11y.selectOption")}
+        style={listStyle}
+        className={cn(
+          "overflow-auto rounded-menu p-1",
+          "mat-popover shadow-popover ring-1 ring-inset ring-border"
+        )}
+      >
       {options.map((option, index) => {
         const isSelected = option.value === value;
         const isActive = index === activeIndex;
@@ -263,7 +281,8 @@ export function Select<T extends string>({
           </li>
         );
       })}
-    </ul>
+      </ul>
+    </OverlayPortal>
   ) : null;
 
   const control = (

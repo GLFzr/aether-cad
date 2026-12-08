@@ -85,7 +85,10 @@ export function Button({
       className={cn(
         "relative inline-flex select-none items-center justify-center whitespace-nowrap font-ui",
         "transition-colors duration-fast ease-out-apple",
-        "disabled:pointer-events-none disabled:opacity-40",
+        // Disabled controls stay pointer-addressable so their `title` reason is
+        // reachable (W9 / A1-P2-2; same rule as IconButton).
+        "disabled:cursor-not-allowed disabled:opacity-40",
+        "disabled:hover:bg-transparent disabled:active:bg-transparent",
         VARIANT_CLASSES[variant],
         SIZE_CLASSES[size],
         className

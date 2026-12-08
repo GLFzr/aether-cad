@@ -15,7 +15,7 @@
  *
  * Owned by the Lead (integration wave), not by G1/G2/G3.
  */
-import { useCallback } from "react";
+import { useCallback, type CSSProperties } from "react";
 import { Viewport3D } from "../features/viewport";
 import type { ViewportEngine } from "../features/viewport/engine/ViewportEngine";
 import {
@@ -38,7 +38,13 @@ export function WorkbenchViewport() {
   }, []);
 
   return (
-    <div className="relative flex h-full min-h-0 w-full min-w-0 flex-col" data-testid="viewport-host">
+    <div
+      className="relative flex h-full min-h-0 w-full min-w-0 flex-col"
+      data-testid="viewport-host"
+      // The command line is docked at the bottom-left of this region; the HUD
+      // toolbar must sit above it instead of underneath (W9 / A4 P1-1).
+      style={{ "--viewport-line-editor-offset": "30px" } as CSSProperties}
+    >
       <div className="relative min-h-0 flex-1">
         <Viewport3D onReady={handleReady} />
       </div>

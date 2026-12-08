@@ -213,6 +213,24 @@ export function normalizeAetherError(error: unknown): AetherError {
       aborted: name === "AbortError",
     });
   }
+  /**
+   * `BackendError` (api/backendClient.ts) carries the HTTP status of a non-2xx
+   * response. Without this branch it fell through to `transport`, which made the
+   * shell report a *kernel refusal* (HTTP 4xx, the kernel answered!) as an
+   * unreachable backend — the AppBar/status pill claimed "连接失败" after every
+   * refused model edit (W9 / A3-D2, real window). Any thrown error that carries
+   * a numeric `status` came from an HTTP response: classify it as `http`.
+   */
+  const carriedStatus = (error as { status?: unknown } | null)?.status;
+  if (typeof carriedStatus === "number") {
+    return new AetherError({
+      kind: "http",
+      status: carriedStatus,
+      message,
+      userMessageKey: "error.unknown",
+      retryable: carriedStatus >= 500,
+    });
+  }
   // Unknown throwables have no domain classification. They are reported as a
   // non-retryable transport-shaped failure so nothing silently claims success.
   return new AetherError({

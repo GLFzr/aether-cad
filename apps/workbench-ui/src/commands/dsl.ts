@@ -13,9 +13,12 @@
  *  - an explicitly refused operator (`sheetmetal_flange`, `route_tube_ybc`,
  *    `unfold_dxf`, `export_stp`) is rejected with its backend reason,
  *  - a feature operator that needs an upstream solid is only planned when the
- *    source already has a named handle (`let a = …;`) to pipe into,
- *  - the inserted statement is a real `let <handle> = [<base> |>] <op>(…);`
- *    statement using the parameter names read from `crates/aether-lang/src/evaluator.rs`.
+ *    source already has a `let` pipeline to continue,
+ *  - a primitive inserts a real `let <handle> = <op>(…);` statement, while a
+ *    feature appends `|> <op>(…)` to the LAST pipeline — `let b = a |> op(…)`
+ *    is not valid AetherScript (the kernel parses `a` as a zero-arg operation
+ *    and refuses it), see {@link appendPipelineStep},
+ *  - parameter names come from `crates/aether-lang/src/evaluator.rs`.
  *
  * Verified against source where the research report is terse:
  *  - `nurbs_patch` / `nurbs_surface` take `points`, `nu`, `nv` (optional
@@ -130,8 +133,14 @@ export const DSL_OPERATORS: readonly DslOperatorDef[] = [
     needsUpstream: false,
     signature: "nurbs_patch(points = [[x,y,z], …], nu, nv, degree_u = 2, degree_v = 2, thickness = 1mm)",
     params: ["points", "nu", "nv", "degree_u", "degree_v", "knots_u", "knots_v", "weights", "thickness"],
+    // A degree-2 patch needs (degree + 1) = 3 poles per direction; `uniform_clamped_knots`
+    // rejects a 2x2 net with "a degree-2 patch needs at least 3 control points, got 2"
+    // (W9 / A3: the 曲面 command inserted a body the kernel could never evaluate). The
+    // default is now a feasible 3x3 control net (nu = nv = 3, degree 2).
     buildBody: () =>
-      "nurbs_patch(points = [[0mm, 0mm, 0mm], [0mm, 40mm, 0mm], [60mm, 0mm, 20mm], [60mm, 40mm, 20mm]], nu = 2, nv = 2, thickness = 1mm)",
+      "nurbs_patch(points = [[0mm, 0mm, 0mm], [30mm, 0mm, 6mm], [60mm, 0mm, 0mm], " +
+      "[0mm, 20mm, 6mm], [30mm, 20mm, 12mm], [60mm, 20mm, 6mm], " +
+      "[0mm, 40mm, 0mm], [30mm, 40mm, 6mm], [60mm, 40mm, 0mm]], nu = 3, nv = 3, thickness = 1mm)",
     noteKey: "cmd.note.nurbs",
   },
   {
@@ -142,7 +151,9 @@ export const DSL_OPERATORS: readonly DslOperatorDef[] = [
     signature: "nurbs_surface(points = [[x,y,z], …], nu, nv, degree_u = 2, degree_v = 2)",
     params: ["points", "nu", "nv", "degree_u", "degree_v", "knots_u", "knots_v", "weights"],
     buildBody: () =>
-      "nurbs_surface(points = [[0mm, 0mm, 0mm], [0mm, 40mm, 0mm], [60mm, 0mm, 20mm], [60mm, 40mm, 20mm]], nu = 2, nv = 2)",
+      "nurbs_surface(points = [[0mm, 0mm, 0mm], [30mm, 0mm, 6mm], [60mm, 0mm, 0mm], " +
+      "[0mm, 20mm, 6mm], [30mm, 20mm, 12mm], [60mm, 20mm, 6mm], " +
+      "[0mm, 40mm, 0mm], [30mm, 40mm, 6mm], [60mm, 40mm, 0mm]], nu = 3, nv = 3)",
     noteKey: "cmd.note.nurbs",
   },
   {
@@ -485,9 +496,15 @@ export interface DslInsertSuccess {
   readonly ok: true;
   /** Canonical operator name. */
   readonly operator: string;
-  /** Name of the `let` handle created. */
+  /**
+   * Handle the edit belongs to: the `let` name created for a new body, or the
+   * existing pipeline handle a feature step was appended to.
+   */
   readonly handle: string;
-  /** The full `let …;` statement. */
+  /**
+   * Inserted text: a full `let …;` statement for a new body, or the `|> op(…);`
+   * step appended to the last pipeline for a feature operator.
+   */
   readonly statement: string;
   /** New full source text (not yet written to the store). */
   readonly source: string;
@@ -543,6 +560,85 @@ export function suggestOperator(name: string): string | null {
 }
 
 /**
+ * Locate the last `let` pipeline of a module: its handle name and the index of
+ * the `;` that terminates the statement. Feature commands continue THIS
+ * pipeline (see {@link appendPipelineStep}).
+ */
+export interface LastPipelineSpan {
+  readonly varName: string;
+  /** Byte index where the `let` statement starts. */
+  readonly start: number;
+  /** Byte index of the `;` that ends the statement. */
+  readonly semiIndex: number;
+}
+
+/** Index of the first `;` at bracket depth 0 after `from`, or -1. */
+function statementSemiIndex(source: string, from: number): number {
+  let depth = 0;
+  let inString = false;
+  for (let index = from; index < source.length; index += 1) {
+    const char = source[index];
+    if (inString) {
+      if (char === "\\") {
+        index += 1;
+      } else if (char === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (char === '"') {
+      inString = true;
+    } else if (char === "(" || char === "[") {
+      depth += 1;
+    } else if (char === ")" || char === "]") {
+      depth = Math.max(0, depth - 1);
+    } else if (char === ";" && depth === 0) {
+      return index;
+    }
+  }
+  return -1;
+}
+
+/** The last `let` pipeline declaration, or null when there is none. */
+export function findLastPipeline(source: string): LastPipelineSpan | null {
+  const pattern = /\blet\s+([A-Za-z_][A-Za-z0-9_]*)\s*=/g;
+  let match: RegExpExecArray | null;
+  let last: LastPipelineSpan | null = null;
+  while ((match = pattern.exec(source)) !== null) {
+    const semiIndex = statementSemiIndex(source, match.index + match[0].length);
+    if (semiIndex >= 0) {
+      last = { varName: match[1], start: match.index, semiIndex };
+    }
+  }
+  return last;
+}
+
+/**
+ * Append one feature step to the last pipeline of the module.
+ *
+ * AetherScript pipelines chain CALLS within a single `let`:
+ *
+ *     let plate = box(dx = 120mm, …)
+ *         |> drill_hole(center = [50mm, 40mm, 0mm], …);
+ *
+ * A named solid can only be referenced as a *call argument* (`base = plate`),
+ * never as a pipeline head: `let b = plate |> drill_hole(…)` parses `plate` as
+ * a zero-argument operation and the evaluator refuses it with
+ * `Unsupported AetherScript pipeline operation 'plate'` (verified against the
+ * kernel: 422 for that form, 200 for the appended form). Feature commands
+ * therefore extend the current pipeline instead of starting a new one.
+ */
+function appendPipelineStep(
+  source: string,
+  pipeline: LastPipelineSpan,
+  body: string
+): { source: string; statement: string } {
+  const step = `    |> ${body}`;
+  const nextSource = `${source.slice(0, pipeline.semiIndex)}\n${step}${source.slice(pipeline.semiIndex)}`;
+  return { source: nextSource, statement: `|> ${body};` };
+}
+
+/**
  * Plan a catalog-style insertion: "append the operator's default statement".
  * `source` is the current draft text (the caller reads it from the store).
  */
@@ -560,20 +656,32 @@ export function planOperatorInsert(source: string, operatorName: string): DslIns
     const suggestion = suggestOperator(rawName);
     return failure("unknown", "cmd.line.unknownOperator", { op: operatorName }, suggestion ?? undefined);
   }
-  const base = findLastHandleName(source);
-  if (operator.needsUpstream && !base) {
-    return failure("no-upstream", "cmd.line.noUpstream", { op: operator.name });
+  if (operator.needsUpstream) {
+    const pipeline = findLastPipeline(source);
+    if (!pipeline) {
+      return failure("no-upstream", "cmd.line.noUpstream", { op: operator.name });
+    }
+    const body = operator.buildBody(pipeline.varName);
+    if (body === null) {
+      return failure("no-upstream", "cmd.line.noUpstream", { op: operator.name });
+    }
+    const appended = appendPipelineStep(source, pipeline, body);
+    return {
+      ok: true,
+      operator: operator.name,
+      handle: pipeline.varName,
+      statement: appended.statement,
+      source: appended.source,
+      ...(operator.noteKey ? { noteKey: operator.noteKey } : {}),
+    };
   }
-  const body = operator.buildBody(base);
+  const body = operator.buildBody(null);
   if (body === null) {
     return failure("no-upstream", "cmd.line.noUpstream", { op: operator.name });
   }
   const handle = uniqueHandleName(source, operator.name);
-  // Only feature operators are piped from the upstream handle; primitives
-  // ignore `cur_handle` in the evaluator (05 §3.3), so piping them would be
-  // misleading text.
-  const pipeBase = operator.needsUpstream ? base : null;
-  const statement = `let ${handle} = ${pipeBase ? `${pipeBase} |> ` : ""}${body};`;
+  // A primitive starts a new body: `let box_1 = box(…);`.
+  const statement = `let ${handle} = ${body};`;
   return {
     ok: true,
     operator: operator.name,
@@ -617,11 +725,24 @@ export function planRawStatement(source: string, text: string): DslInsertPlan {
   if (!input.endsWith(")")) {
     return failure("syntax", "cmd.line.unbalanced", { text: input });
   }
+  if (operator.needsUpstream) {
+    const pipeline = findLastPipeline(source);
+    if (!pipeline) {
+      return failure("no-upstream", "cmd.line.noUpstream", { op: operator.name });
+    }
+    const appended = appendPipelineStep(source, pipeline, input);
+    return {
+      ok: true,
+      operator: operator.name,
+      handle: pipeline.varName,
+      statement: appended.statement,
+      source: appended.source,
+      ...(operator.noteKey ? { noteKey: operator.noteKey } : {}),
+    };
+  }
   const handle = uniqueHandleName(source, operator.name);
-  const pipeBase = operator.needsUpstream ? base : null;
-  // `input` is the whole call as typed (operator included); only the pipeline
-  // prefix is added here.
-  const statement = `let ${handle} = ${pipeBase ? `${pipeBase} |> ` : ""}${input};`;
+  // A primitive starts a new body; `input` is the whole call as typed.
+  const statement = `let ${handle} = ${input};`;
   return {
     ok: true,
     operator: operator.name,

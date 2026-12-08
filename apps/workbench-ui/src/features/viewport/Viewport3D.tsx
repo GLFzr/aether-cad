@@ -20,6 +20,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -33,6 +34,7 @@ import {
   Spinner,
   cn,
 } from "../../components/primitives";
+import { OverlayPortal } from "../../components/primitives/overlayLayer";
 import type { ThemeName } from "../../design/tokens";
 import { formatLengthMm } from "../../lib/format";
 import { resolveMeshSource } from "../../lib/meshSource";
@@ -413,12 +415,43 @@ export function Viewport3D({
   const stepLabel =
     activeStepIndex >= 0 && stepsCount > 0 ? `${activeStepIndex + 1}/${stepsCount}` : undefined;
 
-  const menuPosition = useMemo(() => {
-    if (!contextMenu) return null;
-    const wrapper = wrapperRef.current;
-    if (!wrapper) return null;
-    const rect = wrapper.getBoundingClientRect();
-    return { left: contextMenu.x - rect.left, top: contextMenu.y - rect.top };
+  /**
+   * Right-click menu position, in viewport (client) coordinates.
+   *
+   * The menu used to be an `absolute` child of this `overflow-hidden` wrapper,
+   * so near the edges it was clipped by the viewport and partially unreachable
+   * (W9 / A4 P1-2: opening at (330,640) left only ~148 of 413 px visible), and
+   * the command line painted over its lower part. It is now portaled to the
+   * body-level overlay layer and clamped into the viewport like every other
+   * floating surface.
+   */
+  const contextMenuRef = useRef<HTMLDivElement | null>(null);
+  const [contextMenuPosition, setContextMenuPosition] = useState<{
+    left: number;
+    top: number;
+  } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!contextMenu) {
+      setContextMenuPosition(null);
+      return;
+    }
+    const node = contextMenuRef.current;
+    const width = node?.offsetWidth || 200;
+    const height = node?.offsetHeight || 240;
+    const margin = 8;
+    const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+    const viewportHeight = document.documentElement.clientHeight || window.innerHeight;
+    setContextMenuPosition({
+      left: Math.min(
+        Math.max(margin, contextMenu.x),
+        Math.max(margin, viewportWidth - margin - width)
+      ),
+      top: Math.min(
+        Math.max(margin, contextMenu.y),
+        Math.max(margin, viewportHeight - margin - height)
+      ),
+    });
   }, [contextMenu]);
 
   return (
@@ -528,14 +561,9 @@ export function Viewport3D({
       ) : null}
 
       {contextMenu ? (
-        <div
-          className="absolute inset-0 z-20"
-          data-testid="viewport-context-menu"
-          role="menu"
-          aria-label={VIEWPORT_COPY.contextMenuLabel}
-        >
+        <OverlayPortal>
           <div
-            className="absolute inset-0"
+            className="pointer-events-auto fixed inset-0"
             data-testid="viewport-context-backdrop"
             onPointerDown={() => setContextMenu(null)}
             onContextMenu={(event) => {
@@ -544,15 +572,15 @@ export function Viewport3D({
             }}
           />
           <div
+            ref={contextMenuRef}
+            data-testid="viewport-context-menu"
+            role="menu"
+            aria-label={VIEWPORT_COPY.contextMenuLabel}
             className={cn(
-              "pointer-events-auto absolute min-w-44 rounded-menu bg-surface-2/98 p-1",
+              "pointer-events-auto fixed z-10 min-w-44 rounded-menu bg-surface-2/98 p-1",
               "shadow-popover ring-1 ring-border-strong"
             )}
-            style={
-              menuPosition
-                ? { left: menuPosition.left, top: menuPosition.top }
-                : { left: 8, top: 8 }
-            }
+            style={contextMenuPosition ?? { left: 8, top: 8 }}
           >
             {contextMenu.items.map((item) => {
               if (item.kind === "separator") {
@@ -603,7 +631,7 @@ export function Viewport3D({
               );
             })}
           </div>
-        </div>
+        </OverlayPortal>
       ) : null}
 
       {/* Honest screen-reader摘要 (visible chips live in the HUD). */}

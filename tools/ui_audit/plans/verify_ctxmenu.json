@@ -1,0 +1,13 @@
+{
+  "url": "http://127.0.0.1:7878/?theme=light&sample=plate",
+  "steps": [
+    { "op": "rclick", "x": 330, "y": 640, "note": "在视口左下区域右键打开上下文菜单（原来会被裁切+被命令行覆盖）" },
+    { "op": "wait", "ms": 400 },
+    { "op": "eval", "name": "menu-geometry", "js": "(() => { const m = document.querySelector('[data-testid=viewport-context-menu]'); if (!m) return null; const r = m.getBoundingClientRect(); const cx = r.x + r.width/2, cy = r.y + r.height/2; const hit = document.elementFromPoint(cx, cy); return { rect: { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }, inViewport: r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth, hitsSelf: !!hit && (hit === m || m.contains(hit)), inOverlayRoot: m.closest('#aether-overlay-root')?.id === 'aether-overlay-root', position: getComputedStyle(m).position, itemCount: m.querySelectorAll('[role=menuitem]').length }; })()" },
+    { "op": "shot", "name": "context-menu-open" },
+    { "op": "click", "selector": "[data-testid=viewport-context-menu] [role=menuitem]", "note": "点第一个菜单项（前视）" },
+    { "op": "wait", "ms": 600 },
+    { "op": "eval", "name": "after-menu-item", "js": "(() => ({ menuStillOpen: !!document.querySelector('[data-testid=viewport-context-menu]'), viewLabel: (document.querySelector('[data-testid=viewport-view-label]')||{}).innerText }))()" },
+    { "op": "shot", "name": "after-menu-item" }
+  ]
+}

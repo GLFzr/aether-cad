@@ -1,0 +1,11 @@
+{
+  "url": "http://127.0.0.1:7878/?theme=light&sample=plate",
+  "steps": [
+    { "op": "eval", "name": "before", "js": "({ backend: document.querySelector('[data-testid=status-pill]')?.getAttribute('data-status'), steps: (document.querySelector('[data-testid=status-steps]')||{}).textContent })" },
+    { "op": "click", "testid": "line-editor-input", "wait": 200 },
+    { "op": "type", "text": "fillet(target = edges(convex && axis_max(+Z)), radius = 200mm)", "wait": 200 },
+    { "op": "key", "key": "Enter", "wait": 3500, "note": "提交一个几何上不可行的圆角（内核应 422 拒绝）" },
+    { "op": "eval", "name": "after-422", "js": "({ backend: document.querySelector('[data-testid=status-pill]')?.getAttribute('data-status'), backendText: document.querySelector('[data-testid=status-pill]')?.textContent, steps: (document.querySelector('[data-testid=status-steps]')||{}).textContent, errorBanner: !!document.querySelector('[data-testid=editor-error-banner]'), errorText: ((document.querySelector('[data-testid=editor-error-message]')||{}).textContent || '').slice(0,260), incompatibleClaim: (document.body.innerText||'').includes('连接失败') })" },
+    { "op": "shot", "name": "after-422" }
+  ]
+}

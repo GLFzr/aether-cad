@@ -1,0 +1,86 @@
+{
+  "agent": "A3",
+  "scope": "[data-testid=commandbar]",
+  "protocol": "docs/evidence/gui_waves/W9/AUDIT_PROTOCOL.md",
+  "url": "http://127.0.0.1:7878/?theme=light&sample=plate",
+  "port": 9463,
+  "generatedAt": "2026-12-09T03:35:00+08:00",
+  "totals": {
+    "controls": 19,
+    "stageRadios": 4,
+    "commandButtons": 14,
+    "toggle": 1,
+    "works": 11,
+    "disabledWithReason": 2,
+    "dead": 6,
+    "covered": 0,
+    "clipped": 0,
+    "unknown": 0
+  },
+  "clickDelivery": {
+    "commandButtonsClickable": 12,
+    "commandButtonsDelivered": 12,
+    "stageClicksDelivered": 4,
+    "toggleClicksDelivered": 2
+  },
+  "widths": [
+    { "viewport": "1440x900", "iconOnly": false, "root": [0, 52, 1440, 44], "scroller": [152, 1410], "stageMaxRight": 141, "commandMaxRight": 956, "toggleRight": 1436, "outsideViewport": 0, "clipped": 0, "hitFailEnabled": 0, "covered": 0 },
+    { "viewport": "1280x800", "iconOnly": false, "root": [0, 52, 1280, 44], "scroller": [152, 1250], "stageMaxRight": 141, "commandMaxRight": 956, "toggleRight": 1276, "outsideViewport": 0, "clipped": 0, "hitFailEnabled": 0, "covered": 0 },
+    { "viewport": "1152x720", "iconOnly": true, "root": [0, 52, 1152, 44], "scroller": [152, 1122], "stageMaxRight": 141, "commandMaxRight": 626, "toggleRight": 1148, "outsideViewport": 0, "clipped": 0, "hitFailEnabled": 0, "covered": 0 },
+    { "viewport": "1024x700", "iconOnly": true, "root": [0, 52, 1024, 44], "scroller": [152, 994], "stageMaxRight": 141, "commandMaxRight": 626, "toggleRight": 1020, "outsideViewport": 0, "clipped": 0, "hitFailEnabled": 0, "covered": 0 },
+    { "viewport": "960x600", "iconOnly": true, "root": [0, 52, 960, 44], "scroller": [152, 930], "stageMaxRight": 141, "commandMaxRight": 626, "toggleRight": 956, "outsideViewport": 0, "clipped": 0, "hitFailEnabled": 0, "covered": 0 }
+  ],
+  "stage": {
+    "dataStageValues": ["model", "assemble", "inspect", "deliver"],
+    "appShellStageMirrors": true,
+    "highlightMoves": true,
+    "keyboardRoving": true,
+    "viewportOrPanelContentChanges": false,
+    "bodyTextLenConstant": 1622,
+    "status": "works",
+    "note": "D3: stage switches state attribute + highlight only, no downstream panel/viewport change"
+  },
+  "toggle": {
+    "expanded": { "dataCollapsed": "false", "heightPx": 44 },
+    "collapsed": { "dataCollapsed": "true", "heightPx": 26, "iconOnly": true },
+    "restores": true,
+    "commandWorksWhileCollapsed": true,
+    "status": "works"
+  },
+  "commands": [
+    { "id": "model.boolean", "label": "布尔", "delivered": true, "actual": "command palette opened, query=bool, hitsSelf=true", "status": "works" },
+    { "id": "model.hole", "label": "打孔", "delivered": true, "actual": "toast inserted -> kernel 422 Unsupported AetherScript pipeline operation 'plate' -> red 未建成 banner; model kept 5/5", "status": "dead", "defect": "D1" },
+    { "id": "model.shell", "label": "抽壳", "delivered": true, "actual": "same 422 pipeline op 'plate'", "status": "dead", "defect": "D1" },
+    { "id": "model.fillet", "label": "圆角", "delivered": true, "actual": "same 422 pipeline op 'plate'", "status": "dead", "defect": "D1" },
+    { "id": "model.chamfer", "label": "倒角", "delivered": true, "actual": "same 422 pipeline op 'plate'", "status": "dead", "defect": "D1" },
+    { "id": "model.pattern", "label": "阵列", "delivered": true, "actual": "command palette opened, query=pattern, hitsSelf=true", "status": "works" },
+    { "id": "model.mirror", "label": "镜像", "delivered": true, "actual": "same 422 pipeline op 'plate'", "status": "dead", "defect": "D1" },
+    { "id": "model.surface", "label": "曲面", "delivered": true, "actual": "422 'a degree-2 patch needs at least 3 control points, got 2'", "status": "dead", "defect": "D1" },
+    { "id": "model.gear", "label": "齿轮", "delivered": true, "actual": "toast inserted; timeline 5/5 -> 5/7, tree adds gear L6 (+12.26 cm3 normal)", "status": "works" },
+    { "id": "model.thread", "label": "螺纹", "delivered": true, "actual": "toast inserted; timeline 5/7", "status": "works" },
+    { "id": "inspect.measure", "label": "测量", "delivered": true, "actual": "viewport tool activated data-tool select -> measure; HUD measure hint visible", "status": "works" },
+    { "id": "inspect.interference", "label": "干涉检查", "delivered": false, "disabled": true, "reason": "干涉检查为 library-only（05 §4.5），产品通道未接线", "actual": "disabled + pointer-events pass-through; click no effect", "status": "disabled-with-reason" },
+    { "id": "inspect.dfm", "label": "DFM 检查", "delivered": false, "disabled": true, "reason": "MCP 网关 G6（/api/mcp 29 工具）接线后可用", "actual": "disabled + pointer-events pass-through; click no effect", "status": "disabled-with-reason" },
+    { "id": "deliver.export", "label": "导出", "delivered": true, "actual": "toast 导出完成 AetherPart_stp.stp · 34562 字节; real download 34562 B", "status": "works" }
+  ],
+  "defects": [
+    { "id": "D1", "severity": "high", "title": "6 modeling commands insert 'let X = plate |> op(...)' and kernel rejects with 422", "userImpact": "6/14 high-frequency commands unusable; model not cleared (5/5 kept); honest error banner shown", "evidence": ["seq_r2_model_hole/sequence.json", "seq_r2_model_hole/shots/09--settled_full.png", "seq_r2_model_surface/sequence.json"] },
+    { "id": "D2", "severity": "medium", "title": "evaluation 422 flips AppBar/StatusBar to 连接失败 while backend healthy", "evidence": ["seq_toast_model_hole/shots/05--full_after_toast.png", "seq_r2_model_hole/sequence.json"] },
+    { "id": "D3", "severity": "low", "title": "stage only updates data-stage + highlight; viewport/panel content unchanged", "evidence": ["seq_r2_stages/sequence.json"] },
+    { "id": "O1", "severity": "info-out-of-scope", "title": "at 960x600 docks do not auto-collapse (threshold strict <960); viewport squeezed below min-w 480", "evidence": ["scan_w960/full--light.png"] }
+  ],
+  "fixConfirmation": {
+    "commandPaletteOverlayHitsSelf": true,
+    "commandPaletteOverlayElements": ["command-palette(dialog)", "command-palette-list(listbox)"],
+    "coveredControlsAtAnyWidth": 0,
+    "clippedControlsAtAnyWidth": 0,
+    "lightAndDarkVerified": true
+  },
+  "rawEvidence": {
+    "scans": ["scan_w1440", "scan_w1280", "scan_w1152", "scan_w1024", "scan_w960"],
+    "probes": ["probes/avail_w1440.json", "probes/avail_w1280.json", "probes/avail_w1152.json", "probes/avail_w1024.json", "probes/avail_w960.json"],
+    "click": "click_light_1440",
+    "seq": ["seq_r2_stages", "seq_r2_toggle", "seq_r2_dark_stages_toggle", "seq_r2_model_*", "seq_r2_inspect_*", "seq_r2_deliver_export", "seq_r2_dark_*", "seq_toast_*", "seq_toast2_*"],
+    "downloads": ["downloads/AetherPart_stp.stp", "downloads/AetherPart_stp_1.stp"]
+  }
+}

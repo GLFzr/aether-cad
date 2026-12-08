@@ -1,0 +1,17 @@
+{
+  "url": "http://127.0.0.1:7878/?theme=light&sample=plate",
+  "steps": [
+    { "op": "click", "testid": "appbar-more", "note": "打开 AppBar「更多」菜单" },
+    { "op": "wait", "ms": 600 },
+    { "op": "eval", "name": "focus-after-open", "js": "(() => { const a = document.activeElement; return { role: a && a.getAttribute && a.getAttribute('role'), inMenu: !!(a && a.closest && a.closest('[role=menu]')), label: (a && (a.innerText || '').replace(/\\s+/g,' ').trim().slice(0,20)) || null, menuOpen: document.querySelectorAll('[role=menu]').length }; })()" },
+    { "op": "key", "key": "ArrowDown", "wait": 300 },
+    { "op": "eval", "name": "after-arrow", "js": "(() => { const a = document.activeElement; return { inMenu: !!(a && a.closest && a.closest('[role=menu]')), label: (a && (a.innerText || '').replace(/\\s+/g,' ').trim().slice(0,20)) || null }; })()" },
+    { "op": "key", "key": "Escape", "wait": 400 },
+    { "op": "eval", "name": "after-escape", "js": "({ menuOpen: document.querySelectorAll('[role=menu]').length, focusTestid: document.activeElement && document.activeElement.dataset && document.activeElement.dataset.testid })" },
+    { "op": "click", "testid": "menubar-file", "note": "菜单栏「文件」" },
+    { "op": "wait", "ms": 500 },
+    { "op": "eval", "name": "menubar-focus", "js": "(() => { const a = document.activeElement; return { inMenu: !!(a && a.closest && a.closest('[role=menu]')), label: (a && (a.innerText || '').replace(/\\s+/g,' ').trim().slice(0,20)) || null }; })()" },
+    { "op": "key", "key": "Escape", "wait": 400 },
+    { "op": "eval", "name": "menubar-after-escape", "js": "({ menuOpen: document.querySelectorAll('[role=menu]').length })" }
+  ]
+}

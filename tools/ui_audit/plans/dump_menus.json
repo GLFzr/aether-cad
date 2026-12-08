@@ -1,0 +1,13 @@
+{
+  "url": "http://127.0.0.1:7878/?theme=light&sample=plate",
+  "steps": [
+    { "op": "click", "testid": "menubar-file" },
+    { "op": "wait", "ms": 300 },
+    { "op": "eval", "name": "file-items", "js": "[...document.querySelectorAll('[role=menu] [role=menuitem],[role=menu] [role=menuitemradio]')].map(el => ({ text: (el.innerText||'').replace(/\\s+/g,' ').trim(), disabled: el.disabled || el.getAttribute('aria-disabled')==='true', reason: el.getAttribute('title') }))" },
+    { "op": "key", "key": "Escape" },
+    { "op": "click", "testid": "menubar-model" },
+    { "op": "wait", "ms": 300 },
+    { "op": "eval", "name": "model-items", "js": "[...document.querySelectorAll('[role=menu] [role=menuitem],[role=menu] [role=menuitemradio]')].map(el => ({ text: (el.innerText||'').replace(/\\s+/g,' ').trim(), disabled: el.disabled || el.getAttribute('aria-disabled')==='true', reason: el.getAttribute('title') }))" },
+    { "op": "shot", "name": "model-menu-open" }
+  ]
+}

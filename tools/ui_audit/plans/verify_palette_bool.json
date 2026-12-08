@@ -1,0 +1,11 @@
+{
+  "url": "http://127.0.0.1:7878/?theme=light&sample=plate",
+  "steps": [
+    { "op": "click", "testid": "command-palette-button", "wait": 500, "note": "⌘K 打开命令面板" },
+    { "op": "type", "text": "布尔", "wait": 500 },
+    { "op": "eval", "name": "before", "js": "({ options: [...document.querySelectorAll('[data-testid=command-palette-option]')].map(o => o.getAttribute('data-command-id')) })" },
+    { "op": "click", "selector": "[data-command-id=\"model.boolean\"]", "wait": 700, "note": "点「布尔…（并/减/交）」父项（R5：过去静默关闭）" },
+    { "op": "eval", "name": "after", "js": "({ paletteOpen: !!document.querySelector('[data-testid=command-palette]'), options: [...document.querySelectorAll('[data-testid=command-palette-option]')].map(o => o.getAttribute('data-command-id')), query: (document.querySelector('[data-testid=command-palette-input]')||{}).value })" },
+    { "op": "shot", "name": "after-boolean-parent" }
+  ]
+}

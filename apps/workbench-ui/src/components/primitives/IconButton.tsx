@@ -72,7 +72,13 @@ export function IconButton({
       className={cn(
         "hit-area relative inline-flex select-none items-center justify-center rounded-control",
         "transition-colors duration-fast ease-out-apple",
-        "disabled:pointer-events-none disabled:opacity-40",
+        // Keep disabled buttons pointer-addressable: `pointer-events: none` made
+        // the honest `title` reason unreachable for mouse users (W9 / A4 P2:
+        // dock filter/refresh were disabled with no visible explanation). The
+        // cursor + opacity carry the state, and hover/press tints are suppressed
+        // so the control still looks inert.
+        "disabled:cursor-not-allowed disabled:opacity-40",
+        "disabled:hover:bg-transparent disabled:active:bg-transparent",
         SIZE_CLASSES[size],
         VARIANT_CLASSES[variant],
         className

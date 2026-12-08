@@ -22,3 +22,8 @@ docs/evidence/waves/**/*.now -text
 docs/evidence/waves/**/*.log -text
 docs/evidence/waves/**/*.raw -text
 docs/evidence/baseline_changes/*.jsonl -text
+# WP-W9: the prebuilt-bundle integrity manifest is read byte-wise by the offline
+# packaging gate; EOL conversion on checkout would change the bytes it binds.
+apps/workbench-ui/prebuilt.integrity.sha256 -text
+# W9 real-interaction screenshots are binary evidence (never text-converted).
+docs/evidence/gui_waves/**/*.png -text

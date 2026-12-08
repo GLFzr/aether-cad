@@ -1,0 +1,14 @@
+{
+  "url": "http://127.0.0.1:7878/?theme=light&sample=plate",
+  "steps": [
+    { "op": "click", "testid": "appbar-more" },
+    { "op": "wait", "ms": 600 },
+    { "op": "eval", "js": "(() => { const m = document.querySelector('[role=menu]'); const cs = m && getComputedStyle(m); const item = m && m.querySelector('[role=menuitem],[role=menuitemradio]'); return { menuVisibility: cs && cs.visibility, menuDisplay: cs && cs.display, menuPointer: cs && cs.pointerEvents, itemTabIndex: item && item.tabIndex, active: document.activeElement && (document.activeElement.dataset && document.activeElement.dataset.testid || document.activeElement.tagName), itemInDoc: !!(item && document.contains(item)) }; })()" },
+    { "op": "eval", "js": "(() => { const m = document.querySelector('[role=menu]'); const item = m && m.querySelector('[role=menuitem],[role=menuitemradio]'); item && item.focus(); return { afterManualFocus: document.activeElement && (document.activeElement.dataset && document.activeElement.dataset.testid || document.activeElement.tagName), inMenu: !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('[role=menu]')) }; })()" },
+    { "op": "wait", "ms": 300 },
+    { "op": "eval", "js": "({ active: document.activeElement && (document.activeElement.dataset && document.activeElement.dataset.testid || document.activeElement.tagName), inMenu: !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('[role=menu]')) })" },
+    { "op": "key", "key": "Escape" },
+    { "op": "wait", "ms": 400 },
+    { "op": "eval", "js": "document.querySelectorAll('[role=menu]').length" }
+  ]
+}

@@ -74,7 +74,10 @@ export function StatusPill({ status, text, detail, compact = false, className }:
       title={accessibleLabel}
       className={cn(
         "inline-flex max-w-full items-center gap-1 rounded-chip font-ui ring-1 ring-inset",
-        compact ? "h-4 px-1 text-caption2" : "h-5 px-1.5 text-caption",
+        // --space-4 is 8px in this token scale, so `h-4` was shorter than the
+        // 16px status icon and the ring cut through it (W9 / A1-P3-A). The chip
+        // now fits its icon: compact 16px inside the 26px app bar, regular 20px.
+        compact ? "h-6 px-1 text-caption2" : "h-7 px-1.5 text-caption",
         STATUS_CLASSES[status],
         className
       )}

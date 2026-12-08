@@ -1,0 +1,13 @@
+{
+  "url": "http://127.0.0.1:7878/?theme=light&sample=plate",
+  "steps": [
+    { "op": "click", "testid": "menubar-file", "expect": "document.querySelector('[role=menu]')", "note": "打开 文件 菜单" },
+    { "op": "wait", "ms": 350 },
+    { "op": "overlay", "note": "菜单面板堆叠诊断：hitsSelf 应为 true" },
+    { "op": "shot", "name": "file-menu-open" },
+    { "op": "click", "selector": "[role=menu] [role=menuitem]", "note": "点第一个菜单项（新建）" },
+    { "op": "wait", "ms": 500 },
+    { "op": "shot", "name": "after-menu-item" },
+    { "op": "eval", "js": "document.querySelectorAll('[role=menu]').length", "expect": "document.querySelectorAll('[role=menu]').length === 0", "note": "选完应关闭菜单" }
+  ]
+}

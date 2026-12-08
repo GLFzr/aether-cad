@@ -31,6 +31,7 @@ import { CodeEditorSlotPanel } from "../features/editor";
 import { FeatureTreeSlotPanel } from "../features/tree";
 import { TimelineSlotPanel } from "../features/timeline";
 import { InspectorPanel } from "../features/inspector";
+import { useInspectorTabStore } from "../features/inspector/store/tabStore";
 import { ParamsPanel } from "../features/params";
 import { CapabilitiesPanel } from "../features/capabilities";
 import { DeliveryPanel } from "../features/delivery";
@@ -150,6 +151,10 @@ export function WorkbenchRuntime() {
           const state = useUiStore.getState();
           if (state.rightCollapsed) state.setDockCollapsed("right", false);
           state.setActivePanelTab("right", "inspector");
+          // The dock tab alone never opened the inspector's own 参数 page, so
+          // 「检查 > 参数」 looked enabled but produced no visible result
+          // (W9 / A2-D2). Ask the inspector to switch its sub-tab too.
+          useInspectorTabStore.getState().requestTab("params");
         },
       },
       tree: {

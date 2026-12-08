@@ -1,0 +1,17 @@
+{
+  "url": "http://127.0.0.1:7878/?theme=light&sample=plate",
+  "steps": [
+    { "op": "eval", "name": "before", "js": "({ steps: (document.querySelector('[data-testid=status-steps]')||{}).textContent, backend: document.querySelector('[data-testid=status-pill]')?.getAttribute('data-status') })" },
+    { "op": "click", "testid": "command-model.hole", "wait": 2500, "note": "打孔命令（R2：过去会插入非法 DSL→422）" },
+    { "op": "eval", "name": "after-hole", "js": "({ steps: (document.querySelector('[data-testid=status-steps]')||{}).textContent, backend: document.querySelector('[data-testid=status-pill]')?.getAttribute('data-status'), errorBanner: !!document.querySelector('[data-testid=editor-error-banner]'), treeFailure: !!document.querySelector('[data-testid=tree-failure-node]'), toasts: [...document.querySelectorAll('[data-testid=toast]')].map(t => (t.innerText||'').replace(/\\s+/g,' ').slice(0,60)) })" },
+    { "op": "click", "testid": "command-model.fillet", "wait": 2500, "note": "圆角命令" },
+    { "op": "eval", "name": "after-fillet", "js": "({ steps: (document.querySelector('[data-testid=status-steps]')||{}).textContent, backend: document.querySelector('[data-testid=status-pill]')?.getAttribute('data-status'), errorBanner: !!document.querySelector('[data-testid=editor-error-banner]'), treeFailure: !!document.querySelector('[data-testid=tree-failure-node]') })" },
+    { "op": "click", "testid": "command-model.shell", "wait": 2500, "note": "抽壳命令" },
+    { "op": "eval", "name": "after-shell", "js": "({ steps: (document.querySelector('[data-testid=status-steps]')||{}).textContent, backend: document.querySelector('[data-testid=status-pill]')?.getAttribute('data-status'), errorBanner: !!document.querySelector('[data-testid=editor-error-banner]'), treeFailure: !!document.querySelector('[data-testid=tree-failure-node]') })" },
+    { "op": "click", "testid": "command-model.chamfer", "wait": 2500, "note": "倒角命令" },
+    { "op": "eval", "name": "after-chamfer", "js": "({ steps: (document.querySelector('[data-testid=status-steps]')||{}).textContent, backend: document.querySelector('[data-testid=status-pill]')?.getAttribute('data-status'), errorBanner: !!document.querySelector('[data-testid=editor-error-banner]') })" },
+    { "op": "click", "testid": "command-model.mirror", "wait": 2500, "note": "镜像命令" },
+    { "op": "eval", "name": "after-mirror", "js": "({ steps: (document.querySelector('[data-testid=status-steps]')||{}).textContent, backend: document.querySelector('[data-testid=status-pill]')?.getAttribute('data-status'), errorBanner: !!document.querySelector('[data-testid=editor-error-banner]') })" },
+    { "op": "shot", "name": "after-six-commands" }
+  ]
+}

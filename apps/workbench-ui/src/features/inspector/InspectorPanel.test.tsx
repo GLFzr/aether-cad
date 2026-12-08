@@ -8,12 +8,13 @@
  * channel, evaluating skeleton), the params tab and a11y roles.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ConstructiveStepSnapshot } from "../../types/contracts";
 import { useCadStore } from "../../store/cadStore";
 import { seedMockWorkbenchStore } from "../../test/fixtures";
 import { InspectorPanel } from "./InspectorPanel";
 import { resetInspectorSelection, useInspectorSelectionStore } from "./store/selectionStore";
+import { resetInspectorTab, useInspectorTabStore } from "./store/tabStore";
 import {
   makeAnalyticMassSnapshot,
   makeEdge,
@@ -43,6 +44,7 @@ function seedInspector(options: SeedOptions = {}): void {
 
 afterEach(() => {
   resetInspectorSelection();
+  resetInspectorTab();
   useCadStore.setState({ steps: [], activeStepIndex: 0, selectedFaceIds: [], pendingBackendSync: false });
 });
 
@@ -340,6 +342,22 @@ describe("InspectorPanel · shell integration and a11y", () => {
 
     fireEvent.click(paramsTab);
     expect(panel.hasAttribute("hidden")).toBe(false);
+  });
+
+  it("opens the params sub-tab when the command layer requests it (W9 / A2-D2)", () => {
+    // 「检查 > 参数」 used to only focus the right dock; the inspector's own
+    // 属性/参数 sub-tab never changed, so an enabled menu item did nothing.
+    seedInspector({ steps: [makeSnapshot()] });
+    render(<InspectorPanel paramsSlot={<div data-testid="params-placeholder">参数占位</div>} />);
+    const panel = screen
+      .getByTestId("params-placeholder")
+      .closest('[role="tabpanel"]') as HTMLElement;
+    expect(panel.hasAttribute("hidden")).toBe(true);
+
+    act(() => useInspectorTabStore.getState().requestTab("params"));
+
+    expect(panel.hasAttribute("hidden")).toBe(false);
+    expect(screen.getByRole("tab", { name: "参数" }).getAttribute("aria-selected")).toBe("true");
   });
 
   it("exposes section headings and role semantics for screen readers", () => {

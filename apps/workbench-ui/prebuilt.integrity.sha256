@@ -11,6 +11,6 @@
 #   sha256sum dist/index.html dist/assets/*.js dist/assets/*.css > prebuilt.integrity.sha256
 # (Git Bash / coreutils format: "<sha256>  dist/<path>", one line per bundle file, no spaces in
 #  paths; comment lines starting with '#' are ignored.)
-83958b43312545daaeffede320deb92f6d05d72dd7290ad6ff4eb7520b684ad5  dist/assets/index-B1ROliEb.js
-da1dc49159fa3b141c1ff71a558968ed7d6d34ea43b75876ef5f4ca23f0f8bd9  dist/assets/index-BBb4b74r.css
-8c774538305661561c454f4be465a1c266cb74920084b1afa44e59239c9bf6ac  dist/index.html
+4f610093d1faf62cbb25b341215c17ad1af50a4885598e87bb901142d01aad1d  dist/assets/index-BggEkB7c.css
+908ceee3bc7ce6bd669a1fd260f8fc435d952d6e9e01381068a7b31d919241cd  dist/assets/index-CEBK9Qyi.js
+44b8b64653a826beeca9f18d784d909b81c0af0eb2de88a5cc110597d4768ca6  dist/index.html

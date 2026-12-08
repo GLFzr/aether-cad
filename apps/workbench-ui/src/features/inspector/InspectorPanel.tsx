@@ -19,7 +19,7 @@
  * "面 / 参数" tab pair in one dock; omit it for a standalone inspector. Set
  * `embedded` when the shell already provides the panel chrome.
  */
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { PanelRight } from "lucide-react";
 import { useCadStore } from "../../store/cadStore";
 import { useT } from "../../i18n";
@@ -33,6 +33,7 @@ import {
   cn,
 } from "../../components/primitives";
 import { useInspectorSelectionStore } from "./store/selectionStore";
+import { useInspectorTabStore } from "./store/tabStore";
 import {
   aggregateEdges,
   aggregateFaces,
@@ -83,6 +84,17 @@ export function InspectorPanel({
   const toggleSelectedEdge = useInspectorSelectionStore((state) => state.toggleSelectedEdge);
 
   const [tab, setTab] = useState<InspectorTab>(defaultTab);
+
+  /**
+   * External sub-tab requests (W9 / A2-D2). The 「检查 > 参数」command could
+   * previously only focus the dock — a real click produced no visible change.
+   * The command layer now requests the sub-tab through this store.
+   */
+  const requestedTab = useInspectorTabStore((state) => state.requested);
+  const tabRevision = useInspectorTabStore((state) => state.revision);
+  useEffect(() => {
+    if (tabRevision > 0) setTab(requestedTab);
+  }, [requestedTab, tabRevision]);
 
   const view = useMemo(
     () => selectActiveSnapshot({ steps, activeStepIndex }),

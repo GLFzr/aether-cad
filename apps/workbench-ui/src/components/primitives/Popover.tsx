@@ -18,6 +18,7 @@ import {
   type Ref,
 } from "react";
 import { cn } from "./cn";
+import { OverlayPortal, useAnchoredPanel } from "./overlayLayer";
 
 /** Props handed to the trigger render prop. */
 export interface PopoverTriggerProps {
@@ -41,13 +42,6 @@ export interface PopoverProps {
   readonly placement?: "bottom-start" | "bottom-end" | "top-start" | "top-end";
   readonly className?: string;
 }
-
-const PLACEMENT_CLASSES = {
-  "bottom-start": "top-full left-0 mt-1",
-  "bottom-end": "top-full right-0 mt-1",
-  "top-start": "bottom-full left-0 mb-1",
-  "top-end": "bottom-full right-0 mb-1",
-} as const;
 
 /** Anchored floating panel. */
 export function Popover({
@@ -79,7 +73,10 @@ export function Popover({
     panelRef.current?.focus();
 
     const onPointerDown = (event: MouseEvent | PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) onOpenChangeRef.current(false);
+      const target = event.target as Node;
+      // The panel is portaled to the overlay host, so it is NOT inside rootRef.
+      if (rootRef.current?.contains(target) || panelRef.current?.contains(target)) return;
+      onOpenChangeRef.current(false);
     };
     document.addEventListener("mousedown", onPointerDown);
     return () => document.removeEventListener("mousedown", onPointerDown);
@@ -108,34 +105,43 @@ export function Popover({
     },
   };
 
+  const panelStyle = useAnchoredPanel({
+    open,
+    triggerRef,
+    panelRef,
+    placement,
+  });
+
   return (
     <div ref={rootRef} className="relative inline-flex">
       {trigger(triggerProps)}
-      {open ? (
-        <div
-          ref={panelRef}
-          id={panelId}
-          role="dialog"
-          aria-label={ariaLabel}
-          aria-modal="false"
-          tabIndex={-1}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.preventDefault();
-              event.stopPropagation();
-              close();
-            }
-          }}
-          className={cn(
-            "absolute z-popover min-w-40 max-w-96 rounded-menu p-3 outline-none",
-            "mat-popover shadow-popover ring-1 ring-inset ring-border anim-pop-in",
-            PLACEMENT_CLASSES[placement],
-            className
-          )}
-        >
-          {children}
-        </div>
-      ) : null}
+      <OverlayPortal>
+        {open ? (
+          <div
+            ref={panelRef}
+            id={panelId}
+            role="dialog"
+            aria-label={ariaLabel}
+            aria-modal="false"
+            tabIndex={-1}
+            style={panelStyle}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                close();
+              }
+            }}
+            className={cn(
+              "min-w-40 max-w-96 rounded-menu p-3 outline-none",
+              "mat-popover shadow-popover ring-1 ring-inset ring-border anim-pop-in",
+              className
+            )}
+          >
+            {children}
+          </div>
+        ) : null}
+      </OverlayPortal>
     </div>
   );
 }

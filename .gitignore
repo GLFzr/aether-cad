@@ -29,3 +29,20 @@ __pycache__/
 
 # Parallel subagent git worktrees (AETHER_CAD_EXECUTION_PLAN.md section 4)
 /.worktrees/
+
+# W9 interaction-audit raw captures (~120 MB of per-control screenshots) are
+# reproducible from tools/ui_audit + the JSON plans. Track the reports,
+# summaries, curated key shots and the driver; keep the bulk on disk only.
+docs/evidence/gui_waves/W9/**
+!docs/evidence/gui_waves/W9/*.md
+!docs/evidence/gui_waves/W9/key_shots/
+!docs/evidence/gui_waves/W9/key_shots/**
+!docs/evidence/gui_waves/W9/A1_appbar/
+!docs/evidence/gui_waves/W9/A1_appbar/REPORT.md
+!docs/evidence/gui_waves/W9/A2_menubar/
+!docs/evidence/gui_waves/W9/A2_menubar/REPORT.md
+!docs/evidence/gui_waves/W9/A3_commandbar/
+!docs/evidence/gui_waves/W9/A3_commandbar/REPORT.md
+!docs/evidence/gui_waves/W9/A3_commandbar/summary.json
+!docs/evidence/gui_waves/W9/A4_panels/
+!docs/evidence/gui_waves/W9/A4_panels/REPORT.md

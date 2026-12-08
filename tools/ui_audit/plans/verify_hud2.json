@@ -1,0 +1,15 @@
+{
+  "url": "http://127.0.0.1:7878/?theme=light&sample=plate",
+  "steps": [
+    { "op": "click", "x": 331, "y": 745, "note": "HUD 测量工具（真实鼠标坐标点击）" },
+    { "op": "wait", "ms": 500 },
+    { "op": "eval", "name": "measure-state", "js": "(() => { const b = [...document.querySelectorAll('button')].find(el => (el.getAttribute('aria-label')||'').startsWith('测量工具')); const sel = [...document.querySelectorAll('button')].find(el => (el.getAttribute('aria-label')||'') === '选择工具'); return { measurePressed: b && b.getAttribute('aria-pressed'), selectPressed: sel && sel.getAttribute('aria-pressed'), hint: document.querySelector('[data-testid=viewport-hud]')?.innerText?.slice(0,80) }; })()" },
+    { "op": "shot", "name": "measure-tool-active" },
+    { "op": "click", "x": 480, "y": 745, "note": "显示样式：着色" },
+    { "op": "wait", "ms": 500 },
+    { "op": "click", "x": 535, "y": 745, "note": "显示样式：着色 + 边线" },
+    { "op": "wait", "ms": 500 },
+    { "op": "eval", "name": "style-state", "js": "(() => { const btns = [...document.querySelectorAll('button')].filter(el => ['着色','着色 + 边线','线框','半透明'].includes((el.innerText||'').trim())); return btns.map(b => ({ text: (b.innerText||'').trim(), pressed: b.getAttribute('aria-pressed'), dataActive: b.getAttribute('data-active') })); })()" },
+    { "op": "shot", "name": "display-style-after" }
+  ]
+}

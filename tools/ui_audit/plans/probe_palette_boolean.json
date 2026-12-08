@@ -1,0 +1,16 @@
+{
+  "url": "http://127.0.0.1:7878/?theme=light&sample=plate",
+  "steps": [
+    { "op": "click", "testid": "command-palette-button" },
+    { "op": "wait", "ms": 500 },
+    { "op": "eval", "js": "(() => ({ palette: !!document.querySelector('[data-testid=command-palette]'), options: [...document.querySelectorAll('[role=option]')].slice(0,6).map(o => (o.innerText||'').replace(/\\s+/g,' ').trim().slice(0,60)), active: document.activeElement && document.activeElement.dataset && document.activeElement.dataset.testid }))()" },
+    { "op": "type", "text": "布尔" },
+    { "op": "wait", "ms": 500 },
+    { "op": "shot", "name": "palette-query" },
+    { "op": "eval", "js": "(() => ({ options: [...document.querySelectorAll('[role=option]')].slice(0,6).map(o => (o.innerText||'').replace(/\\s+/g,' ').trim().slice(0,80)), selected: document.querySelectorAll('[role=option][aria-selected=true]').length }))()" },
+    { "op": "click", "selector": "[role=option]" },
+    { "op": "wait", "ms": 1200 },
+    { "op": "shot", "name": "after-run" },
+    { "op": "eval", "js": "(() => ({ palette: !!document.querySelector('[data-testid=command-palette]'), toasts: [...document.querySelectorAll('[data-testid=toast]')].map(t => (t.innerText||'').replace(/\\s+/g,' ').trim().slice(0,100)), status: (document.querySelector('[data-testid=status-message]')||{}).textContent, steps: (document.querySelector('[data-testid=status-steps]')||{}).textContent, editor: (document.querySelector('[data-testid=editor-lines]')||{}).textContent?.slice(0,200) }))()" }
+  ]
+}

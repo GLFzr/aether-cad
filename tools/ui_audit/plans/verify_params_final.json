@@ -1,0 +1,10 @@
+{
+  "url": "http://127.0.0.1:7878/?theme=light&sample=plate",
+  "steps": [
+    { "op": "click", "testid": "menubar-inspect", "wait": 500, "note": "打开检查菜单" },
+    { "op": "eval", "name": "before", "js": "({ rightTabs: [...document.querySelectorAll('[data-testid=right-dock] [role=tab]')].map(t => ({ text: (t.innerText||'').trim(), selected: t.getAttribute('aria-selected') })) })" },
+    { "op": "click", "text": "参数", "scope": "[role=menu]", "wait": 700, "note": "点「检查 > 参数」（R4：过去点了没反应）" },
+    { "op": "eval", "name": "after", "js": "({ rightTabs: [...document.querySelectorAll('[data-testid=right-dock] [role=tab]')].map(t => ({ text: (t.innerText||'').trim(), selected: t.getAttribute('aria-selected') })), menuOpen: document.querySelectorAll('[role=menu]').length, paramsVisible: !!document.querySelector('[data-testid=params-panel], [data-testid=params-list], [data-testid=param-row]'), bodyTail: (document.body.innerText||'').slice(0,0) })" },
+    { "op": "shot", "name": "after-params-command" }
+  ]
+}

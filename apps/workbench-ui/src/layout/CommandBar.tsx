@@ -129,7 +129,10 @@ export function CommandBar({ commandBus }: CommandBarProps) {
                 "hit-area relative inline-flex shrink-0 items-center justify-center gap-1 rounded-control px-1.5",
                 "text-ink-2 transition-colors duration-fast ease-out-apple",
                 "hover:bg-fill-hover hover:text-ink active:bg-fill-press",
-                "disabled:pointer-events-none disabled:opacity-40",
+                // Keep the disabled reason (`title`/`data-disabled-reason`)
+                // reachable with the mouse instead of a dead-looking button.
+                "disabled:cursor-not-allowed disabled:opacity-40",
+                "disabled:hover:bg-transparent disabled:hover:text-ink-2",
                 iconOnly ? "w-9 justify-center px-1" : ""
               )}
               style={{ height: metrics.commandButton }}

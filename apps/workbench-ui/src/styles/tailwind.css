@@ -163,7 +163,19 @@
     white-space: nowrap;
   }
 
-  /* Hit-area expander: visual size stays token-small, pointer target >= 28px. */
+  /* Hit-area expander: visual size stays token-small, pointer target >= 28px.
+   *
+   * The expander must be positioned against its OWN control. When the control is
+   * `position: static` the absolute `::after` resolves against the nearest
+   * positioned ancestor instead — inside the viewport toolbar that was the whole
+   * toolbar panel, so one button's invisible expander covered every other button
+   * and clicks on 选择/测量/剖切 activated 适配视图 (W9 / A4 follow-up, measured
+   * with elementFromPoint: x 288–400 all resolved to the 适配视图 button).
+   * `position: relative` is a no-op for layout but makes the pseudo local. */
+  .hit-area {
+    position: relative;
+  }
+
   .hit-area::after {
     content: "";
     position: absolute;

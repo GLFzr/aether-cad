@@ -224,8 +224,15 @@ export function ViewportHUD({
       ) : null}
 
       {/* ── bottom-left: toolbar ─────────────────────────────────────────── */}
-      <div className="absolute bottom-2 left-2 flex max-w-[calc(100%-136px)] flex-col gap-1">
-        {section.enabled ? (
+      {/*
+       * The viewport command line (WP-G2) is docked at the bottom-left of the
+       * same region and paints above the HUD (z 20 vs 10). Without the offset
+       * the 22px command line covers this toolbar and every tool button became
+       * unclickable (W9 / A4 P1-1: 17 controls hit `line-editor-input`).
+       * The shell sets `--viewport-line-editor-offset`; standalone usage keeps
+       * the original 0.5rem.
+       */}
+      <div className="absolute bottom-[var(--viewport-line-editor-offset,0.5rem)] left-2 flex max-w-[calc(100%-136px)] flex-col gap-1">        {section.enabled ? (
           <div
             data-testid="viewport-section-panel"
             className={cn(

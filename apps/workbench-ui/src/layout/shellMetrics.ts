@@ -127,8 +127,11 @@ export function clampDockWidth(side: DockSide, requested: number, viewportWidth?
 }
 
 /** Below `autoCollapseBelowWidth` both docks collapse so the viewport survives. */
+/** Below `autoCollapseBelowWidth` both docks collapse so the viewport survives. */
 export function shouldAutoCollapseDocks(viewportWidth: number): boolean {
-  return viewportWidth > 0 && viewportWidth < SHELL_METRICS.autoCollapseBelowWidth;
+  // Inclusive: at exactly 960px both docks still squeezed the viewport below
+  // its 480px minimum and the canvas was clipped (W9 / A3-O1).
+  return viewportWidth > 0 && viewportWidth <= SHELL_METRICS.autoCollapseBelowWidth;
 }
 
 /**

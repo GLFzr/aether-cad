@@ -243,7 +243,7 @@ export function SideDock({ side, collapsed, autoCollapsed = false, onExpand }: S
                 icon={Search}
                 size="sm"
                 label={text("panel.filter")}
-                title={text("panel.filter")}
+                title={`${text("panel.filter")} · ${text("panel.filterPending")}`}
                 disabled
               />
               <IconButton
@@ -251,7 +251,7 @@ export function SideDock({ side, collapsed, autoCollapsed = false, onExpand }: S
                 icon={RefreshCw}
                 size="sm"
                 label={text("panel.refresh")}
-                title={text("panel.refresh")}
+                title={`${text("panel.refresh")} · ${text("panel.refreshPending")}`}
                 disabled
               />
               <IconButton

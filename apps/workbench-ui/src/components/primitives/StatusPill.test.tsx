@@ -49,4 +49,17 @@ describe("StatusPill (four honest states)", () => {
     expect(refusedIcon.length).toBeGreaterThan(0);
     expect(liveIcon).not.toBe(refusedIcon);
   });
+
+  it("is tall enough for its 16px status icon (W9 / A1-P3-A)", () => {
+    // The h-* utilities resolve against the 2px spacing scale (--space-4 = 8px),
+    // so the old `h-4` chip was 8px around a 16px icon and the ring cut it.
+    const { container, rerender } = render(<StatusPill status="live" text="ok" compact />);
+    const compactPill = screen.getByTestId("status-pill");
+    expect(compactPill.className).toContain("h-6");
+    expect(compactPill.className).not.toMatch(/(^|\s)h-4(\s|$)/);
+    expect(container.querySelector("svg")).not.toBeNull();
+
+    rerender(<StatusPill status="live" text="ok" />);
+    expect(screen.getByTestId("status-pill").className).toContain("h-7");
+  });
 });

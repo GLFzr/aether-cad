@@ -1,0 +1,24 @@
+{
+  "url": "http://127.0.0.1:7878/?theme=light&sample=plate",
+  "steps": [
+    {
+      "op": "eval",
+      "name": "before",
+      "js": "({ steps: (document.querySelector('[data-testid=status-steps]')||{}).textContent, backend: document.querySelector('[data-testid=status-pill]')?.getAttribute('data-status'), errorBanner: !!document.querySelector('[data-testid=editor-error-banner]'), treeFailure: !!document.querySelector('[data-testid=tree-failure-node]'), toasts: [...document.querySelectorAll('[data-testid=toast]')].map(t => (t.innerText||'').replace(/\\s+/g,' ').slice(0,80)) })"
+    },
+    {
+      "op": "click",
+      "testid": "command-model.mirror",
+      "wait": 3200
+    },
+    {
+      "op": "eval",
+      "name": "after",
+      "js": "({ steps: (document.querySelector('[data-testid=status-steps]')||{}).textContent, backend: document.querySelector('[data-testid=status-pill]')?.getAttribute('data-status'), errorBanner: !!document.querySelector('[data-testid=editor-error-banner]'), treeFailure: !!document.querySelector('[data-testid=tree-failure-node]'), toasts: [...document.querySelectorAll('[data-testid=toast]')].map(t => (t.innerText||'').replace(/\\s+/g,' ').slice(0,80)) })"
+    },
+    {
+      "op": "shot",
+      "name": "after-model_mirror"
+    }
+  ]
+}

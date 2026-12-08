@@ -1,0 +1,7 @@
+{
+  "url": "http://127.0.0.1:7878/?theme=light&sample=plate",
+  "steps": [
+    { "op": "click", "testid": "command-model.shell", "wait": 3500 },
+    { "op": "eval", "name": "state", "js": "({ steps: (document.querySelector('[data-testid=status-steps]')||{}).textContent, backend: document.querySelector('[data-testid=status-pill]')?.getAttribute('data-status'), errorBanner: !!document.querySelector('[data-testid=editor-error-banner]'), errorText: ((document.querySelector('[data-testid=editor-error-message]')||{}).textContent || '').slice(0,300), sourceTail: (document.querySelector('[data-testid=code-editor-textarea]')||{}).value ? String(document.querySelector('[data-testid=code-editor-textarea]').value).slice(-260) : null })" }
+  ]
+}

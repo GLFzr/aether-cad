@@ -1,0 +1,13 @@
+{
+  "url": "http://127.0.0.1:7878/?theme=light&sample=plate",
+  "steps": [
+    { "op": "click", "testid": "appbar-more" },
+    { "op": "wait", "ms": 600 },
+    { "op": "eval", "js": "(() => { const a = document.activeElement; return { tag: a && a.tagName, testid: a && a.dataset && (a.dataset.testid || null), role: a && a.getAttribute && a.getAttribute('role'), inMenu: !!(a && a.closest && a.closest('[role=menu]')), menuCount: document.querySelectorAll('[role=menu]').length }; })()" },
+    { "op": "shot", "name": "more-open-focus" },
+    { "op": "key", "key": "Escape" },
+    { "op": "wait", "ms": 400 },
+    { "op": "eval", "js": "document.querySelectorAll('[role=menu]').length", "expect": "document.querySelectorAll('[role=menu]').length === 0" },
+    { "op": "shot", "name": "after-esc" }
+  ]
+}

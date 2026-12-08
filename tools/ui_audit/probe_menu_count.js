@@ -1,0 +1,1 @@
+(() => ({ menus: document.querySelectorAll('[role=menu]').length, active: document.activeElement && document.activeElement.getAttribute && (document.activeElement.getAttribute('data-testid') || document.activeElement.tagName), visible: document.visibilityState, focus: document.hasFocus() }))()

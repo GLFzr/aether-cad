@@ -27,7 +27,7 @@ import { Search } from "lucide-react";
 import { useCadStore } from "../store/cadStore";
 import { cn, Icon, Kbd, StatusPill } from "../components/primitives";
 import { commandText, useCommandText } from "./messages";
-import { closePalette, useOverlayState } from "./overlays";
+import { closePalette, getOverlayState, useOverlayState } from "./overlays";
 import { getContextCommands } from "./catalog";
 import { commandRegistry, useCommandVersion } from "./registry";
 import type { Command, CommandSearchHit } from "./types";
@@ -151,6 +151,20 @@ export function CommandPalette(): ReturnType<typeof createPortal> | null {
       }
       const result = await commandRegistry.dispatch(command.id, { source: "palette" });
       if (keepOpen) return;
+      /**
+       * Some catalog entries intentionally *keep or re-target* the palette: the
+       * 「布尔…（并/减/交）」 row only narrows it to its three variants. The old
+       * code closed unconditionally afterwards, so that row silently vanished
+       * without doing anything (W9 / A1-P2-2: enabled command, zero feedback).
+       * Only close when the dispatch did not publish an open palette again.
+       */
+      const overlayState = getOverlayState();
+      if (overlayState.paletteOpen) {
+        setQuery(overlayState.paletteQuery);
+        setActiveIndex(0);
+        setArgumentHint(null);
+        return;
+      }
       if (result.outcome === "executed" || result.outcome === "failed") close();
     },
     [close]

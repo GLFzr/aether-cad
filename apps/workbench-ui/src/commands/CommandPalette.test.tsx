@@ -105,6 +105,29 @@ describe("CommandPalette", () => {
     expect(toast.textContent ?? "").toContain("命令尚未接线");
   });
 
+  it("keeps the palette open when a row only narrows it (布尔 → 并/减/交, W9 A1-P2-2)", async () => {
+    renderLayer();
+    openPalette();
+    fireEvent.change(paletteInput(), { target: { value: "布尔" } });
+
+    const parent = screen
+      .queryAllByTestId("command-palette-option")
+      .find((candidate) => candidate.getAttribute("data-command-id") === "model.boolean");
+    expect(parent).toBeTruthy();
+    fireEvent.click(parent as HTMLElement);
+
+    // The row is an entry point, not a command: the palette must stay open and
+    // re-target itself to the three variants instead of silently vanishing.
+    await waitFor(() => expect(screen.queryByTestId("command-palette")).not.toBeNull());
+    expect(optionIds()).toEqual(
+      expect.arrayContaining([
+        "model.boolean.union",
+        "model.boolean.subtract",
+        "model.boolean.intersect",
+      ])
+    );
+  });
+
   it("executes a live command with Enter and closes the palette", async () => {
     renderLayer();
     openPalette();

@@ -87,16 +87,36 @@ describe("insertion planner", () => {
     expect(plan.source).toBe(`${plan.statement}\n`);
   });
 
-  it("pipes a feature operator onto the last named handle", () => {
+  it("appends a feature step to the last pipeline (a named solid is NOT a pipeline head)", () => {
     const source = "let body = box(dx = 100mm, dy = 80mm, dz = 50mm);\n";
     const plan = planOperatorInsert(source, "fillet");
     expect(plan.ok).toBe(true);
     if (!plan.ok) return;
+    expect(plan.handle).toBe("body");
     expect(plan.statement).toBe(
-      "let fillet_1 = body |> fillet(target = edges(convex && axis_max(+Z)), radius = 2mm);"
+      "|> fillet(target = edges(convex && axis_max(+Z)), radius = 2mm);"
     );
-    expect(plan.source.startsWith(source.trimEnd())).toBe(true);
+    expect(plan.source).toBe(
+      "let body = box(dx = 100mm, dy = 80mm, dz = 50mm)\n" +
+        "    |> fillet(target = edges(convex && axis_max(+Z)), radius = 2mm);\n"
+    );
+    // Regression (W9 / A3-D1): `let b = body |> op(…)` is not AetherScript — the
+    // kernel parses `body` as a zero-arg operation and answers HTTP 422.
+    expect(plan.source).not.toMatch(/let\s+\w+\s*=\s*\w+\s*\|>/);
     expect(plan.noteKey).toBeUndefined();
+  });
+
+  it("appends to the LAST pipeline of a multi-body source, keeping earlier bodies intact", () => {
+    const source =
+      "let a = box(dx = 10mm, dy = 10mm, dz = 10mm);\n" +
+      "let b = cylinder(radius = 4mm, height = 10mm)\n" +
+      "    |> drill_hole(center = [4mm, 4mm, 0mm], diameter = 2mm, depth = 10mm);\n";
+    const plan = planOperatorInsert(source, "shell");
+    expect(plan.ok).toBe(true);
+    if (!plan.ok) return;
+    expect(plan.handle).toBe("b");
+    expect(plan.source.startsWith("let a = box(dx = 10mm, dy = 10mm, dz = 10mm);\n")).toBe(true);
+    expect(plan.source.endsWith("depth = 10mm)\n    |> shell(open_faces = faces(normal ~ +Z), thickness = 2mm);\n")).toBe(true);
   });
 
   it("refuses a feature operator with no upstream solid", () => {
@@ -128,21 +148,36 @@ describe("insertion planner", () => {
     expect(plan.ok).toBe(true);
     if (!plan.ok) return;
     expect(plan.statement).toContain("points = [[0mm, 0mm, 0mm]");
-    expect(plan.statement).toContain("nu = 2");
-    expect(plan.statement).toContain("nv = 2");
+    // A degree-2 patch needs 3 poles per direction, so the default net must be
+    // 3x3 (W9 / A3: the old 2x2 defaults were rejected by the kernel).
+    expect(plan.statement).toContain("nu = 3");
+    expect(plan.statement).toContain("nv = 3");
     expect(plan.statement).not.toContain("control_net");
     expect(plan.noteKey).toBe("cmd.note.nurbs");
   });
 
-  it("wraps a free-form DSL line exactly as typed and keeps handle names unique", () => {
-    const source = "let body = box(dx = 10mm, dy = 10mm, dz = 10mm);\nlet fillet_1 = body |> fillet(radius = 1mm);\n";
-    const plan = planRawStatement(source, "fillet(radius = 3mm)");
+  it("appends a free-form DSL call to the last pipeline exactly as typed", () => {
+    const source =
+      "let body = box(dx = 10mm, dy = 10mm, dz = 10mm)\n" +
+      "    |> fillet(radius = 1mm);\n";
+    const plan = planRawStatement(source, "chamfer(distance = 2mm)");
     expect(plan.ok).toBe(true);
     if (!plan.ok) return;
-    expect(plan.handle).toBe("fillet_2");
-    // The last named handle in the source is the pipeline base, exactly like the
-    // kernel's `cur_handle` behaves after a `let`.
-    expect(plan.statement).toBe("let fillet_2 = fillet_1 |> fillet(radius = 3mm);");
+    expect(plan.handle).toBe("body");
+    expect(plan.statement).toBe("|> chamfer(distance = 2mm);");
+    expect(plan.source).toBe(
+      "let body = box(dx = 10mm, dy = 10mm, dz = 10mm)\n" +
+        "    |> fillet(radius = 1mm)\n" +
+        "    |> chamfer(distance = 2mm);\n"
+    );
+  });
+
+  it("inserts a free-form primitive call as a new let body", () => {
+    const plan = planRawStatement("", "sphere(radius = 5mm)");
+    expect(plan.ok).toBe(true);
+    if (!plan.ok) return;
+    expect(plan.handle).toBe("sphere_1");
+    expect(plan.statement).toBe("let sphere_1 = sphere(radius = 5mm);");
   });
 
   it("rejects unbalanced free-form DSL and unknown operators without touching the source", () => {
