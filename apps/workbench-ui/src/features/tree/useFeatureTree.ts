@@ -226,9 +226,24 @@ export function useFeatureTree(options: UseFeatureTreeOptions = {}): FeatureTree
     }
     if (previewRef.current.status === "running" || previewRef.current.status === "active") return;
 
+    if (state.mockMode) {
+      // Offline mock snapshots are fabricated: rebuilding them from a truncated
+      // source would *look* like a real re-evaluation. Refuse instead (G4 P0-1).
+      setPreview({
+        status: "error",
+        targetIndex: index,
+        message: "离线模拟数据不支持回滚预览；连接内核后可用",
+      });
+      return;
+    }
+
     const truncation = truncateSourceAtStep(state.sourceCode, state.steps, index);
     if (!truncation) {
-      setPreview({ status: "error", targetIndex: index, message: "无法定位该步的截断位置" });
+      setPreview({
+        status: "error",
+        targetIndex: index,
+        message: "该步与后续步骤共享同一条语句（多算子管道），暂不支持逐步预览截断",
+      });
       return;
     }
     if (truncation.removedCharacters <= 0) {

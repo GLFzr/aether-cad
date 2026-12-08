@@ -12,5 +12,5 @@
 # (Git Bash / coreutils format: "<sha256>  dist/<path>", one line per bundle file, no spaces in
 #  paths; comment lines starting with '#' are ignored.)
 41a79386bfad8988b7a1d425c669b86001524fe7e1fe75140938095f318150ba  dist/assets/index-B6YzXnpw.css
-affc1e4bce2cb763322e6a6760212d6efebf9ef0065ee1dfe1e111e94e40df0e  dist/assets/index-Bv6OVd55.js
-61fdc49a70b05462ab6e81bcba588be16e404e2b623cde2966a276aa3028d752  dist/index.html
+6611022ed04f69df6de1239041af74b2e3f5e90fd947fc6c761a6cad1fe2925f  dist/assets/index-D_LR3QmG.js
+e4a4d33d4e682e0dbf74032b18fb9c51f0de1176db3e9071e9acd710d6d3d7c7  dist/index.html

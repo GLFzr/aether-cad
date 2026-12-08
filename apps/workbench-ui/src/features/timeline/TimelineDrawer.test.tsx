@@ -116,7 +116,7 @@ describe("TimelineDrawer · playback controls and exports", () => {
     fireEvent.click(screen.getByTestId("timeline-prev"));
     expect(useCadStore.getState().activeStepIndex).toBe(1);
 
-    const progress = screen.getByTestId("timeline-progress");
+    const progress = screen.getByTestId("timeline-playback-progress");
     fireEvent.change(progress, { target: { value: "0.25" } });
     expect(useCadStore.getState().growthProgress).toBeCloseTo(0.25, 5);
   });
@@ -133,7 +133,7 @@ describe("TimelineDrawer · playback controls and exports", () => {
   it("shows an empty track when the kernel has returned no snapshots", () => {
     seedTimelineStore({ steps: [], activeStepIndex: 0 });
     render(<TimelineDrawer />);
-    expect(screen.getByTestId("timeline-track").textContent).toContain("没有可回放的步骤");
+    expect(screen.getByTestId("timeline-steps-track").textContent).toContain("没有可回放的步骤");
     expect((screen.getByTestId("timeline-play") as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByTestId("timeline-count").textContent).toContain("第 1 / 0 步");
   });

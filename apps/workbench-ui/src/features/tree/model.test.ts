@@ -181,3 +181,52 @@ describe("feature-tree model · rollback truncation", () => {
     expect(truncateSourceAtStep(TREE_TEST_SOURCE, makeTreeSteps(), 9)).toBeNull();
   });
 });
+
+describe("rollback truncation boundaries (G4 review P0-1)", () => {
+  const SOURCE = "let a = box(dx = 10.0mm);\nlet b = cylinder(diameter = 4.0mm);\nlet c = a |> drill_hole(center = [0, 0, 0], diameter = 1.0mm);\n";
+
+  function spanOf(text: string, needle: string) {
+    const start = text.indexOf(needle);
+    return { start_byte: start, end_byte: start + needle.length, start_line: 1, start_col: 0, end_line: 1, end_col: 0 };
+  }
+
+  function stepsWithSpans(spans: Array<ReturnType<typeof spanOf>>) {
+    const base = makeTreeSteps();
+    return spans.map((span, index) => ({
+      ...base[Math.min(index, base.length - 1)],
+      source_span: span,
+    }));
+  }
+
+  it("cuts at the enclosing statement even when the call span stops before the semicolon", () => {
+    const steps = stepsWithSpans([
+      spanOf(SOURCE, "box(dx = 10.0mm)"),
+      spanOf(SOURCE, "cylinder(diameter = 4.0mm)"),
+    ]);
+    const truncation = truncateSourceAtStep(SOURCE, steps, 0);
+    expect(truncation?.source).toBe("let a = box(dx = 10.0mm);");
+  });
+
+  it("refuses a per-step preview when later steps share the same pipeline statement", () => {
+    const pipeline = "let c = base |> drill_hole(center = [0, 0, 0], diameter = 1.0mm) |> drill_hole(center = [5, 0, 0], diameter = 2.0mm);\n";
+    const first = pipeline.indexOf("drill_hole");
+    const second = pipeline.indexOf("drill_hole", first + 1);
+    const steps = stepsWithSpans([
+      { start_byte: first, end_byte: first + 10, start_line: 1, start_col: 0, end_line: 1, end_col: 0 },
+      { start_byte: second, end_byte: second + 10, start_line: 1, start_col: 0, end_line: 1, end_col: 0 },
+    ]);
+    // both steps live inside the same `let c` statement → a per-step cut would show
+    // the whole pipeline, so the preview must refuse instead of over-showing.
+    expect(truncateSourceAtStep(pipeline, steps, 0)).toBeNull();
+  });
+
+  it("reports the kernel representation_honesty.degraded channel as degraded, never live", () => {
+    const step = {
+      ...makeTreeSteps()[0],
+      representation_honesty: { degraded: true, degraded_reason: "多体聚合快照" },
+    } as unknown as Parameters<typeof resolveStepStatus>[0];
+    const status = resolveStepStatus(step);
+    expect(status.kind).toBe("degraded");
+    expect(status.detail).toContain("多体聚合");
+  });
+});

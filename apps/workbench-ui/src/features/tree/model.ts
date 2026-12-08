@@ -176,6 +176,11 @@ const STATUS_COPY = {
  */
 export function resolveStepStatus(step: ConstructiveStepSnapshot): StepStatusInfo {
   const extras = step as ConstructiveStepSnapshot & StepDiagnosticExtras;
+  // The kernel reports multi-body aggregation / approximation through
+  // `representation_honesty.degraded` (contract v3). Reading only the top-level
+  // `degraded` flag painted those snapshots as a fake "live" green (G4 review P0-2).
+  const honesty = (step as { representation_honesty?: { degraded?: boolean; degraded_reason?: string | null } })
+    .representation_honesty;
   const filletStatus = extras.fillet_checks?.status;
   if (filletStatus === "unverifiable") {
     return {
@@ -192,11 +197,13 @@ export function resolveStepStatus(step: ConstructiveStepSnapshot): StepStatusInf
       detail: `${warning.requested_value_mm} → ${warning.fallback_value_mm} mm`,
     };
   }
-  if (extras.degraded === true) {
+  const degraded = honesty?.degraded === true || extras.degraded === true;
+  if (degraded) {
     return {
       kind: "degraded",
       text: STATUS_COPY.degraded,
-      detail: extras.degraded_reason ?? "内核声明该快照为降级结果",
+      detail:
+        honesty?.degraded_reason ?? extras.degraded_reason ?? "内核声明该快照为降级结果",
     };
   }
   return { kind: "live", text: STATUS_COPY.live };
@@ -412,7 +419,29 @@ export function truncateSourceAtStep(
     endByte > startByte;
 
   if (byteAccurate) {
-    const truncated = source.slice(0, endByte);
+    // Span end_byte is the *call* span: it can stop inside a `|>` pipeline and leave
+    // dangling tokens ("|>"), so a naive slice produces a syntax error. Cut at the
+    // enclosing statement's `;` instead, and refuse when the step shares that
+    // statement with later steps (a per-step preview would then silently show more
+    // than the selected step). G4 review P0-1.
+    const head = source.slice(0, endByte);
+    const trimmed = head.replace(/\s+$/, "");
+    let statementEnd: number;
+    if (trimmed.endsWith(";")) {
+      statementEnd = trimmed.length;
+    } else {
+      const semicolon = source.indexOf(";", endByte);
+      if (semicolon === -1 || semicolon - endByte > 2000) return null;
+      statementEnd = semicolon + 1;
+    }
+    const sharesStatement = steps.some(
+      (candidate, index) =>
+        index > stepIndex &&
+        candidate.source_span.start_byte >= startByte &&
+        candidate.source_span.start_byte < statementEnd
+    );
+    if (sharesStatement) return null;
+    const truncated = source.slice(0, statementEnd);
     const keptLines = truncated.length === 0 ? 0 : truncated.split("\n").length;
     return {
       source: truncated,

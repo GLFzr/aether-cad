@@ -46,7 +46,7 @@ export function TimelineTrack({
   if (steps.length === 0) {
     return (
       <div
-        data-testid="timeline-track"
+        data-testid="timeline-steps-track"
         data-empty="true"
         className={cn("flex min-w-0 flex-1 items-center px-1 text-caption2 text-ink-4", className)}
       >
@@ -57,7 +57,7 @@ export function TimelineTrack({
 
   return (
     <div
-      data-testid="timeline-track"
+      data-testid="timeline-steps-track"
       role="group"
       aria-label={TIMELINE_COPY.trackLabel}
       className={cn(

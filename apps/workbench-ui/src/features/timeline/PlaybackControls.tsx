@@ -117,7 +117,7 @@ export function PlaybackControls({
       <div className={cn("flex min-w-0 items-center gap-1.5", compact ? "w-24 shrink-0" : "flex-1")}>
         <input
           type="range"
-          data-testid="timeline-progress"
+          data-testid="timeline-playback-progress"
           aria-label={TIMELINE_COPY.progressLabel}
           aria-valuetext={`${Math.round(progress * 100)}%`}
           min={0}
