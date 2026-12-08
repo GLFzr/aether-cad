@@ -33,13 +33,21 @@ describe("viewportCommands", () => {
     expect(matchViewportKey({ key: "f" })).toBe("fit");
     expect(matchViewportKey({ key: "F" })).toBe("fit");
     expect(matchViewportKey({ key: "1" })).toBe("view.front");
-    expect(matchViewportKey({ key: "7" })).toBe("view.iso");
+    expect(matchViewportKey({ key: "7" })).toBe("view.bottom");
     expect(matchViewportKey({ key: "x" })).toBe("section.toggle");
     expect(matchViewportKey({ key: "X", shiftKey: true })).toBe("section.flip");
     expect(matchViewportKey({ key: "w" })).toBe("display.next");
     expect(matchViewportKey({ key: "v" })).toBe("viewcube.toggle");
     expect(matchViewportKey({ key: "g" })).toBe("grid.toggle");
-    expect(matchViewportKey({ key: "p" })).toBe("projection.toggle");
+    // 03 §2.3: plain P is G2's pattern command; projection is ⇧P.
+    expect(matchViewportKey({ key: "p" })).toBeNull();
+    expect(matchViewportKey({ key: "P", shiftKey: true })).toBe("projection.toggle");
+    // standard views: 03 order (1 front, 2 top, 3 right, 4 iso, 5 back, 6 left, 7 bottom)
+    expect(matchViewportKey({ key: "2" })).toBe("view.top");
+    expect(matchViewportKey({ key: "3" })).toBe("view.right");
+    expect(matchViewportKey({ key: "4" })).toBe("view.iso");
+    expect(matchViewportKey({ key: "5" })).toBe("view.back");
+    expect(matchViewportKey({ key: "6" })).toBe("view.left");
     expect(matchViewportKey({ key: "Escape" })).toBe("tool.cancel");
     expect(matchViewportKey({ key: "q" })).toBeNull();
     expect(matchViewportKey({ key: "f", ctrlKey: true })).toBeNull();

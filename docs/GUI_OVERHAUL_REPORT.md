@@ -127,10 +127,12 @@ env -u CARGO_TARGET_DIR ... cargo test --release -p aether-app --test wp_i5_offl
 - `tsc --noEmit`：0 错（1.8s）
 - `vitest run`：**64 文件 / 526 用例全绿**（≈9s）
 - `vite build`：1766+ modules，CSS 51.97 kB / JS 1,281 kB（单 chunk，未做 code-splitting —— 见 §7）
-- dist 清单：3 条目，`index.html` `545b2be6…`、`index-AiKL8xFA.js` `6fafe442…`、`index-B6YzXnpw.css` `41a79386…`
+- dist 清单：3 条目，`index.html` `98128fb8…`、`index-std7V-ez.js` `e4297a7d…`、`index-B6YzXnpw.css` `41a79386…`
 - release exe：内嵌新 UI，`NURBS bridge built`，`wp_i5_offline_ui` **8/8**（空 PATH + 临时目录真离线）
 - 视口：hover/选择/样式/剖切/resize 路径 `RendererFactory` 恒 1；静止场景 0 帧（G3 引擎测试）
 - 视觉：6 张截图（3 尺寸 × 2 主题）无横向溢出；960px 以下双 dock 自动折叠
+- **三构建门禁 `tools/lead_gate/gates.sh`：`ALL_GATES=1`**（隔离重跑；FMT=0 / CLIPPY_DEFAULT_OCCT=0 / CLIPPY_ANALYTIC=0 / DOCS_GATE=0 / TEST_DEFAULT_OCCT=0 / TEST_ANALYTIC=0 / TEST_OCCT_CRATES=0 / 测试名台账缺失 0）
+  注：首次跑该门禁时与 UI 打包流水线（cargo build/ dist 重写）**并发**，导致 `aether-standards` doctest 报 E0460、`wp_i5` 5 条因 dist 中途变化而红；隔离重跑后全绿。这是"共享 target/ 与 dist 的并发写"已知风险，见 §7 环境坑。
 
 ---
 

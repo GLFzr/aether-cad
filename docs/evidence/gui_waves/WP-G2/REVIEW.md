@@ -17,6 +17,8 @@
 
 **有条件通过（Conditionally Trustworthy）**。
 
+> **复审状态（整改提交 `4b1a552`，2026-12-09 01:02）**：P0-1（上下文命令假 live）、P1-1（S 死键）**已关闭**；P1-2（G3/G2 单键双表）**仅改元数据、运行时 matcher 未变，仍开放**；P1-3（菜单徽标）**部分关闭**（W 已删，`⌘⇧P`/`⌘⇧D` 残留）。逐条证据、剩余项与复审判定见 **§⑧**；§①–§⑦ 保留交付态原判不改写。
+
 架构与纪律层面质量高、可独立复现：`tsc --noEmit` 0 错；G2 定向 **11 文件 / 80 用例**全绿；全仓 **64 文件 / 522 用例**全绿；86 条目录、42 条 keymap（41 命令）、29 算子 + 4 拒绝、17 条 shell 别名、6 个未知 shell id 的"未实现"原因等均可逐条核对；三态门（live/pending/disabled）在 `registry.dispatch()` 单点收口且测试真断言"pending 不执行"；DSL 模板逐条对照 `crates/aether-lang/src/evaluator.rs` 属实（含对 05 报告 `nurbs_patch` 参数简写的正确纠偏）；零新依赖、零硬编码 hex、零外链、`cadStore/backendClient` 未被本波改动、无删测试。
 
 但存在 **1 个 P0 级诚实性缺陷**和 **3 个 P1 级通道不一致**，P0 关闭前 G-5/G-7 不能判绿：
@@ -240,3 +242,57 @@ WP-G2 的**架构底座可信**：单一 registry + 三态诚实门 + 单执行�
 **但"无假按钮"这一核心卖点在交付态有 1 个 P0 破口**：⌘K 上下文组的 live 命令点击后静默无反应（未注册 + missing 不提示），且被两处测试恰好掩盖；另有 3 个 P1 属"帮助/菜单宣传与真实绑定不一致"（S 死键、G3 单键顺序与 P 冲突、菜单徽标 ⌘⇧P/⌘⇧D/W）。这些不推翻整体设计，但**必须在 G7 收口前关闭 P0-1 与 P1-1，并对 P1-2/P1-3 做出 Lead 裁决**；报告需按维度 7 修正口径，否则 G-5/G-7 的"逐项可点且行为与说明一致"不成立。
 
 **判定：有条件通过**（C1–C4 关闭后视为通过；P0-1 未关闭则视为不通过）。
+
+---
+
+## ⑧ 复审记录（整改提交 `4b1a552` · 2026-12-09 01:03–01:15 实测）
+
+> 应 Lead 整改请求的**追加复审**；§①–§⑦ 保留交付态原判不改写。复审基线：`master@4b1a552`（2026-12-09 01:02:25，`git status -- apps/workbench-ui/src` 为空）。该 commit 同时含 G3/G4 文件（非 G2 写域），本节只对 G2 相关项负责。
+
+### ⑧.1 实测（本机复跑）
+
+| 命令 | 实测 |
+|---|---|
+| `tsc --noEmit` | **exit 0，0 行输出**（重定向复核） |
+| G2 定向 `vitest run src/commands src/shortcuts src/features/line-editor` | **11 文件 / 81 用例 passed**，3.43 s（80 + 新增 1 条，与 Lead 声称一致） |
+| 全仓 `vitest run` | **64 文件 / 526 用例 passed**，7.29 s（与 Lead 声称一致） |
+| 变更范围 `git diff fb806e1 4b1a552 -- apps/workbench-ui/src` | 13 文件：G2 相关 7（`CommandPalette.tsx` +13、`CommandPalette.test.tsx` +17、`keys.ts` +2、`keys.test.ts` 1/1、`layout/shellCommands.ts` 1/1、`features/viewport/viewportCommands.ts` 7/7、`viewportCommands.test.ts` 3/1）；其余 tree/timeline 属 G4 波次 |
+| 删测试 | 0（`--diff-filter=D` 为空） |
+
+### ⑧.2 P0 / P1 逐条关闭状态（编号沿用 §④）
+
+| 项 | 状态 | 依据与残余 |
+|---|---|---|
+| **P0-1** 上下文命令假 live / 静默失败 | **关闭** | `CommandPalette.tsx:143-151` 在 dispatch 前按当前 `selectedFaceIds/hoveredFaceId` 注册 `getContextCommands()`，随后 `dispatch(id)` 必命中；`CommandPalette.test.tsx:148-163` 断言点击后 `context.face.metrics` 已注册（旧代码会超时失败）。live 路径（metrics/centroidDistance 基于 selectedFaceIds，浮层期间选择不变）现可真实执行或在 disabled/pending 时给出原因。**残余 P2**：① `dispatch` 的 `missing` 仍不提示（`registry.ts:306-313`）；② 新测试只断言"注册"，未断言"执行"——且 fixture `selectedFaceIds:[1]` 与 mock 快照真实 face_id（step0=2、step1=7）不符、默认 `activeStepIndex=3` 的 `faces=[]`，"runs" 实际走 disabled 警告分支，测试名强于断言（建议改用真实 face_id + 断言 toast/剪贴板）；③ hover-only `context.face.inspect` 在"渲染后生成集合变化"的极端时序下仍可能 missing（行会随 hover 清空重渲染，实际概率低） |
+| **P1-1** S 死键 | **关闭** | `keys.ts:362-364` 新增 `s→help.palette`；`keys.test.ts:91` 改为断言 `help.palette`；`messages.ts:112` 的"S = 命令面板"现为真；keys.ts 头注释/帮助文案/03 §2.3 三者一致。`assertKeymapValid` 通过、无 chord 冲突；G3 不消费 `s`、无双执行；输入框 typing guard 不劫持。**残余 P3 记帐**：`REPORT.md:22/§5.1` 仍写 42 条且全局表未列 S、`logs/catalog-stats.log` 仍 42；实际 **43 绑定 / 41 命令**（本机计数） |
+| **P1-2** G3/G2 单键双表 | **未关闭（仅改元数据，运行时未变）** | descriptor 已对齐 03：`viewportCommands.ts:198-237`（1 front/2 top/3 right/4 iso/5 back/6 left/7 bottom）、`:233` projection 标 `"Shift+P"`；`viewportCommands.test.ts:120-124` 只断言 descriptor keys。**但真正的键盘入口 `matchViewportKey`（`viewportCommands.ts:277-312`）未改**：仍 `2→view.back`、`4→view.right`、`7→view.iso`（`:283-296`），`case "p"` 不判 `shiftKey` 直接 `projection.toggle`（`:305-306`）；`Viewport3D.tsx:382` 用它处理视口聚焦键盘。故视口聚焦时数字仍是旧序、P 仍被 G3 `preventDefault+stopPropagation`（`Viewport3D.tsx:384-385`）吞掉 → **G2 `model.pattern`（P）在视口聚焦时仍不可触发，P1-2 的核心冲突原样保留**。且新增矛盾：表/测试说 iso=4，matcher/旧断言仍 7（`viewportCommands.test.ts:36` 仍断言 `7→view.iso`）；HUD/右键/注释仍标 "(P)"（`ViewportHUD.tsx:164,337-338`、`viewportCommands.ts:356`、`:275` 注释）——属"测试绿但行为未变"。修复建议：matcher 从 `viewportCommands[].keys` 派生或同步改 switch；`p` 按 `shiftKey` 区分（plain P 返回 `null` 交还 G2，Shift+P 才 projection）；补 `matchViewportKey` 行为断言（2=top/7=bottom/plain P=null/Shift+P=projection）；同步 HUD/右键/注释 |
+| **P1-3** 菜单徽标双源 | **部分关闭（1/3）** | W 徽标已删（`shellCommands.ts:147`，view.wireframe 无 defaultKeys）✅；仍残留：**`inspect.parameters` 徽标 `⌘⇧P`**（`shellCommands.ts:217`）与 G2 `inspect.designTable` 的 `mod+shift+p`（`keys.ts:414`）冲突 → 按菜单提示得到"设计表待接线"；**`deliver.diagnostics` 徽标 `⌘⇧D`**（`shellCommands.ts:248`）在 G2 无任何绑定（该命令已 live，徽标是死键）。另 4 个未实现菜单项（menu.cut/copy/paste/selectAll）仍带 `Mod+X/C/V/A` 徽标（P2：disabled+原因已显示）。建议最小修复：删这两条 `defaultKeys`（G1 写域），或 MENU 徽标统一改读 registry `primaryChord`（G7 换源） |
+
+> **另记口径偏差（不阻塞）**：Lead 消息称"`ViewportHostApi` 增加 zoomIn/zoomOut"，但 `hostAdapter.ts:69-71,117-118` 与 `hostContract.test.ts:46-47` 在 `fb806e1` 即已存在，本 commit 对这两个文件 **无 diff**；集成态 `view.zoomIn/Out` 原本即 live（见 §③维度 2），无需返工，但整改说明需与事实对齐。
+
+### ⑧.3 其它复核（应 Lead 提问逐条回答）
+
+1. **「是否还有其它 `context.*` 路径可静默 missing」**：没有第二处"显示但未注册"通道——`getContextCommands` 仅被 `CommandPalette` 使用（本机 grep）；帮助/命令行/菜单/shellBus 均从已注册 registry 取命令。残余只有 `dispatch(missing)` 本身不 toast 这一个通用口子（P2-1）。
+2. **「S 键是否与帮助/文档一致」**：一致（`keys.ts:364` 绑定、`keys.test.ts:91` 断言、`messages.ts:112` 帮助条目、keys.ts 头注释）。`⇧S` 仍为抽壳；`KEYMAP` 现 43 条/41 命令；`s` 与 `mod+s` 规范化后不同 chord，无冲突。
+3. **「1..7 与 P/Shift+P 是否与 03 §2.3 一致且无双执行」**：**元数据一致，行为不一致**。`viewportCommands` 表已按 03 改，但 `matchViewportKey`（唯一运行时消费者）仍是旧序且 plain P 仍投影（见 P1-2）。**无双执行仍成立**（G3 聚焦时 `stopPropagation`，G2 为 window 冒泡监听；未聚焦时 G3 不参与），但"视口聚焦/不聚焦"数字与 P 的行为漂移依旧。
+4. **「菜单徽标是否还残留其它不一致」**：本机脚本对 29 个带 `defaultKeys` 的菜单项逐条对比 G2 `KEYMAP`（按 alias 解析目标 id）：除上表 2 个真冲突 + 4 个 disabled 未实现项外，其余全部一致；W 冲突已消。
+5. **回归与纪律**：无删测试；`apps/workbench-ui/src` 工作树干净（本次复审不改代码、不 commit）；dist/清单随 commit 重建（允许）。
+
+### ⑧.4 剩余项（P2 / 待办，按优先级）
+
+1. **P1-2 行为修复**（最高优先）：matcher 与 descriptor 同步；plain P 交还 G2；HUD/右键/注释改 Shift+P；补 `matchViewportKey` 行为测试（含 plain P=null）。
+2. **P1-3 残留**：删除 `inspect.parameters`/`deliver.diagnostics` 的 G1 `defaultKeys`（或改读 registry）；menu.cut/copy/paste/selectAll 的 native 徽标随 G7 菜单换源一并处理。
+3. `dispatch(missing)` 补可见原因 toast（`registry.ts:306-313`）；上下文注册可加"注册被点击对象"双保险，避免生成集合漂移。
+4. 强化 P0 回归测试：用真实 face_id（step0=2 / step1=7）并把 `activeStepIndex` 指向有 faces 的步，断言 `dispatch` 结果或 toast/剪贴板，而非只断言注册。
+5. 记帐：WP-G2 REPORT（42→43、S、P0/P1 状态、§5.1 表、§13 复现命令）、`logs/catalog-stats.log` 与 `quality-greps.log` 的 42；`docs/GUI_OVERHAUL_REPORT.md` G2 行"视口键序已修"待 P1-2 真正关闭后再确认。
+6. 原 §④ 其余 P2 仍开放：报告数字口径、⌘K Tab 仅提示/无 last-interrupted、命令行参数追问/光标插入/后端语义错误回流、mock 插入 toast、`menu.ts` 死代码、COMMAND_BAR 双列表、`uiStore` 双源注释等（均不阻塞）。
+7. 提交卫生：`4b1a552` 混合 G4/G3 改动，建议后续按写域拆分，或在对应 WP 复审中记录归属。
+
+### ⑧.5 复审判定
+
+- **P0-1：关闭**（机制正确，live 路径可执行；残余测试强度/防御性属 P2）。
+- **P1-1：关闭**（实现、帮助、测试一致；报告计数待记帐）。
+- **P1-2：未关闭**——commit 只改了未被运行时消费的 descriptor 元数据与 UI 不读取的表，`matchViewportKey` 行为未变，且新增"表 4=iso / matcher 7=iso"自相矛盾；P 仍被 G3 吞掉。此项**必须再修**，并补行为测试后再复审。
+- **P1-3：部分关闭**（W 已修；`⌘⇧P`/`⌘⇧D` 残留）。
+
+维持 §① **有条件通过**判定。更新判定条件：**C1 ✅、C2 ✅、C3 ❌（P1-2/P1-3）、C4 ❌（P2 记帐）**。P1-2 关闭前 WP-G2 仍不得标 FREEZE（G-5"逐项可点且行为与说明一致"不成立）；P1-3 建议本轮同修；其余 P2 入 G7 清单。

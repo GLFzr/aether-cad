@@ -334,8 +334,8 @@ export function ViewportHUD({
             iconOnly
             size="sm"
             icon={Cuboid}
-            label={`投影：${PROJECTION_LABELS[projection]} (P)`}
-            title={`投影：${PROJECTION_LABELS[projection]} (P)`}
+            label={`投影：${PROJECTION_LABELS[projection]} (⇧P)`}
+            title={`投影：${PROJECTION_LABELS[projection]} (⇧P)`}
             pressed={projection === "orthographic"}
             onPressedChange={() => dispatch("projection.toggle")}
           />

@@ -1,15 +1,5 @@
-   Compiling cadrum v0.9.2 (G:\newcad\vendor\cadrum)
-   Compiling aether-kernel-occt v0.1.0 (G:\newcad\crates\aether-kernel-occt)
 warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), MSVC toolset 14.44.35207, Windows SDK 10.0.26100.0
-   Compiling aether-kernel v0.1.0 (G:\newcad\crates\aether-kernel)
-   Compiling aether-lang v0.1.0 (G:\newcad\crates\aether-lang)
-   Compiling aether-assembly v0.1.0 (G:\newcad\crates\aether-assembly)
-   Compiling aether-decompiler v0.1.0 (G:\newcad\crates\aether-decompiler)
-   Compiling aether-mcp v0.1.0 (G:\newcad\crates\aether-mcp)
-   Compiling aether-app v0.1.0 (G:\newcad\crates\aether-app)
-   Compiling aether-standards v0.1.0 (G:\newcad\crates\aether-standards)
-   Compiling aether-fea v0.1.0 (G:\newcad\crates\aether-fea)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 6m 27s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.37s
      Running unittests src\lib.rs (target\debug\deps\aether_app-d6fd70c15b79da4e.exe)
 chassis::watertight_regression::non_watertight_part_is_reported_as_error_not_warning: test
 chassis::watertight_regression::rear_upright_lh_boolean_chain_stays_watertight: test

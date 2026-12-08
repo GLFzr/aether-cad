@@ -272,7 +272,7 @@ export interface ViewportKeyEventLike {
  *  - any Ctrl/Meta/Alt combination is left to the global shortcut layer (G2),
  *    which is the only owner of OS-level chords;
  *  - `1..7` follow the standard-view order, `W` cycles display, `X` sections,
- *    `V` toggles the ViewCube, `G` the grid, `P` the projection, `Esc` cancels.
+ *    `V` toggles the ViewCube, `G` the grid, `⇧P` the projection, `Esc` cancels.
  */
 export function matchViewportKey(event: ViewportKeyEventLike): ViewportCommandId | null {
   if (event.ctrlKey || event.metaKey || event.altKey) return null;
@@ -282,18 +282,20 @@ export function matchViewportKey(event: ViewportKeyEventLike): ViewportCommandId
       return "fit";
     case "1":
       return "view.front";
+    // 03 §2.3 order (same as the G2 command layer):
+    // 1 front, 2 top, 3 right, 4 iso, 5 back, 6 left, 7 bottom.
     case "2":
-      return "view.back";
-    case "3":
-      return "view.left";
-    case "4":
-      return "view.right";
-    case "5":
       return "view.top";
-    case "6":
-      return "view.bottom";
-    case "7":
+    case "3":
+      return "view.right";
+    case "4":
       return "view.iso";
+    case "5":
+      return "view.back";
+    case "6":
+      return "view.left";
+    case "7":
+      return "view.bottom";
     case "x":
       return event.shiftKey ? "section.flip" : "section.toggle";
     case "w":
@@ -302,8 +304,9 @@ export function matchViewportKey(event: ViewportKeyEventLike): ViewportCommandId
       return "viewcube.toggle";
     case "g":
       return "grid.toggle";
+    // Plain `P` belongs to G2's pattern command; projection is `⇧P` (03 §2.3).
     case "p":
-      return "projection.toggle";
+      return event.shiftKey ? "projection.toggle" : null;
     case "Escape":
       return "tool.cancel";
     default:
