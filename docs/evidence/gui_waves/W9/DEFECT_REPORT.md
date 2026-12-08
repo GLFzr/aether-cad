@@ -171,7 +171,7 @@ A4 在面板/视口/层叠体检中发现 **同类遮挡问题仍有 3 处**（�
 | HUD 工具条 | 14 个视口按钮 `hitSelf` 全 true；点「测量」→ `aria-pressed=true` | 通过 |
 | 右键菜单 | 边缘处打开 `inViewport=true`、全项可点 | 通过 |
 | 960px 布局 | `data-docks-auto-collapsed=true`，视口区宽 904px | 通过 |
-| 测试/构建 | `tsc` 0；`vitest` **551/551**（66 文件）；manifest 一致；`wp_i5_offline_ui` **8/8** | 通过 |
+| 测试/构建 | `tsc` 0；`vitest` **551/551**（66 文件）；manifest 一致；`wp_i5_offline_ui` **8/8**；Lead 门禁 `tools/lead_gate/gates.sh W9` → **ALL_GATES=1**（FMT/CLIPPY×2/DOCS/TEST×3 全 0，2026-12-09 @ `5709ade`） | 通过 |
 | 真实窗口 + OS 指针（175% 缩放、最大化） | 5 个顶栏控件 `delivered=5/5`、`:hover` 链正确、面板 `hitsSelf` 全 true；OS 点「深色」→ `data-theme=dark` | 通过（`realwindow_final/`） |
 
 ## 10. 证据索引
