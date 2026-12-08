@@ -1,0 +1,32 @@
+# WP-G0 · vitest run
+# date: 2026-12-08T22:50:52+08:00
+# cmd: node pnpm.mjs --dir apps/workbench-ui exec vitest run
+
+
+ RUN  v2.1.9 G:/newcad/apps/workbench-ui
+
+ ✓ src/components/primitives/VirtualList.test.tsx (3 tests) 41ms
+ ✓ src/components/primitives/Theme.test.tsx (3 tests) 82ms
+ ✓ src/components/primitives/I18n.test.tsx (6 tests) 26ms
+ ✓ src/components/primitives/Tooltip.test.tsx (2 tests) 80ms
+ ✓ src/components/primitives/StatusPill.test.tsx (7 tests) 36ms
+ ✓ src/components/primitives/Panel.test.tsx (3 tests) 77ms
+ ✓ src/components/primitives/Menu.test.tsx (3 tests) 91ms
+ ✓ src/components/primitives/Button.test.tsx (5 tests) 77ms
+ ✓ src/components/primitives/TableDialog.test.tsx (4 tests) 106ms
+ ✓ src/components/primitives/NumberInput.test.tsx (8 tests) 115ms
+ ✓ src/components/primitives/Toast.test.tsx (3 tests) 135ms
+ ✓ src/components/primitives/AppProviders.test.tsx (3 tests) 66ms
+ ✓ src/components/primitives/FormFields.test.tsx (10 tests) 99ms
+ ✓ src/components/primitives/Interaction.test.tsx (7 tests) 103ms
+ ✓ src/App.test.tsx (2 tests) 80ms
+ ✓ src/workbench.test.ts (56 tests) 105ms
+
+ Test Files  16 passed (16)
+      Tests  125 passed (125)
+   Start at  22:50:53
+   Duration  2.80s (transform 1.54s, setup 3.31s, collect 5.27s, tests 1.32s, environment 11.71s, prepare 2.26s)
+
+
+# exit code: 0
+# wall ms: 4057

@@ -1,0 +1,165 @@
+# WP-G0 · offline / token assertion log (build in temp dir, repo dist untouched)
+# date: 2026-12-08T22:52:55+08:00
+# NOTE: vite/postcss minifies token values (100ms -> .1s); presence is asserted by variable name.
+
+## 1) index.html contract (Rust wp_i5_offline_ui C5)
+contains 'AETHER-CAD Industrial Workbench': 1
+contains 'id="root"': 1
+contains http:// or https://: no
+<html lang>: <html lang="zh-CN"
+
+## 2) offline assets (C1)
+@font-face occurrences: 0
+external font/CDN host references: 0
+absolute URL occurrences in JS (classified; w3.org = XML/SVG namespaces emitted by react-dom, react.dev = React error docs, 7878 = existing loopback backend default):
+      7 //www.w3.org/1999/xlink
+      6 //www.w3.org/2000/svg
+      3 //www.w3.org/XML/1998/namespace
+      3 //www.w3.org/1998/Math/MathML
+      2 //react.dev/errors/
+      1 7878
+      1 //www.w3.org/1999/xhtml
+
+## 3) required design tokens present in emitted CSS (name presence)
+--surface-canvas                 1
+--surface-1                      1
+--surface-2                      1
+--surface-3                      1
+--accent:                        1
+--accent-fg                      1
+--sys-red                        1
+--sys-orange                     1
+--sys-yellow                     1
+--sys-green                      1
+--sys-mint                       1
+--sys-teal                       1
+--sys-cyan                       1
+--sys-indigo                     1
+--sys-purple                     1
+--sys-pink                       1
+--sys-brown                      1
+--text-primary                   1
+--text-secondary                 1
+--text-tertiary                  1
+--text-quaternary                1
+--fill-primary                   1
+--fill-hover                     1
+--fill-press                     1
+--separator:                     1
+--border-strong                  1
+--selection-bg                   1
+--selection-bg-inactive          1
+--focus-ring                     1
+--font-ui                        1
+--font-mono                      1
+--text-caption2-size             1
+--text-caption-size              1
+--text-footnote-size             1
+--text-body-size                 1
+--text-subhead-size              1
+--text-title3-size               1
+--text-title2-size               1
+--text-title1-size               1
+--space-5                        1
+--radius-control:                1
+--radius-control-sm              1
+--radius-control-lg              1
+--radius-menu                    1
+--radius-panel                   1
+--radius-sheet                   1
+--radius-window                  1
+--radius-concentric-gap          1
+--mat-chrome-bg                  1
+--mat-thin-bg                    1
+--mat-thin-saturate              1
+--mat-regular-bg                 1
+--mat-regular-saturate           1
+--mat-thick-bg                   1
+--mat-thick-saturate             1
+--mat-popover-bg                 1
+--mat-scrim                      1
+--shadow-control                 1
+--shadow-popover                 1
+--shadow-panel                   1
+--shadow-inner-highlight         1
+--dur-fast                       1
+--dur-base                       1
+--dur-slow                       1
+--dur-exit                       1
+--ease-out-apple                 1
+--ease-in-apple                  1
+--ease-io-apple                  1
+--ease-snappy                    1
+--control-xs                     1
+--control-sm                     1
+--control-md                     1
+--control-lg                     1
+--hit-min                        1
+--row-compact                    1
+--row-regular                    1
+--row-comfortable                1
+--bar-toolbar                    1
+--bar-status                     1
+--tab-height                     1
+--icon-16                        1
+--icon-20                        1
+--icon-24                        1
+--icon-stroke                    1
+--blur-thin                      1
+--blur-regular                   1
+--blur-thick                     1
+--blur-popover                   1
+--blur-budget-max-faces          1
+--blur-budget-max-radius         1
+--blur-budget-max-area-ratio     1
+--z-chrome                       1
+--z-popover                      1
+--z-modal                        1
+--z-toast                        1
+--z-tooltip                      1
+
+## 4) base-layer + theme switching rules
+color-scheme                   1
+prefers-color-scheme           1
+data-theme                     1
+::selection                    1
+::-webkit-scrollbar            1
+focus-visible                  1
+prefers-reduced-motion         1
+data-reduced-motion            1
+data-interacting               1
+backdrop-filter                1
+font-variant-numeric           1
+mat-thin                       1
+hairline-b                     1
+tabular-nums                   1
+data-quality                   1
+NOTE: .rounded-concentric lives in @layer utilities and is tree-shaken while unused (Tailwind standard); it will be emitted as soon as a WP uses the class. Source of truth: src/styles/tailwind.css.
+
+## 5) Tailwind semantic utilities generated where used by primitives
+bg-surface-1             1
+bg-surface-2             1
+bg-surface-3             1
+bg-fill                  1
+text-ink                 1
+text-ink-3               1
+border-separator         1
+text-body                1
+text-caption             1
+text-title3              1
+h-control                1
+h-row                    1
+rounded-panel            1
+rounded-menu             1
+shadow-popover           1
+shadow-panel             1
+accent-accent            1
+text-status-red          1
+bg-status-green          1
+backdrop-blur            1
+
+## 6) bundle sizes
+total 784
+-rw-r--r-- 1 zsfzr 197609  40091 Dec  8 22:51 index-JuimJiyo.css
+-rw-r--r-- 1 zsfzr 197609 760354 Dec  8 22:51 index-KaXyZv0S.js
+

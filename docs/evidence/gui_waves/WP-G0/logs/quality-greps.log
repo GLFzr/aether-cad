@@ -1,0 +1,52 @@
+# WP-G0 · quality greps (design-token discipline + offline)
+# date: 2026-12-08T22:55:12+08:00
+
+## 1) hardcoded hex colours in primitives / theme / i18n (must be 0; tokens.ts is the only allowed home)
+count: 0
+notes: src/styles/tailwind.css uses '#000' only as a CSS mask stop (mask-image gradient), not as a design colour.
+
+## 2) hardcoded numeric px in primitive inline styles (token-driven sizes are Tailwind classes)
+src/components/primitives/Skeleton.tsx:34:style={{ width, height }}
+src/components/primitives/Skeleton.tsx:53:style={{ gap }}
+src/components/primitives/VirtualList.tsx:69:style={{ height }}
+src/components/primitives/VirtualList.tsx:75:style={{ height: total * rowHeight }}
+src/components/primitives/VirtualList.tsx:86:style={{ top: index * rowHeight, height: rowHeight }}
+---
+src/components/primitives/Skeleton.tsx:28:export function Skeleton({ width, height = 12, radius = "control", className }: SkeletonProps) {
+
+## 3) external URLs in new source (must be 0)
+count: 0
+
+## 4) character glyphs used as icons in JSX code (comments/docstrings excluded)
+src/components/primitives/Select.tsx:209:        {selected ? selected.label : (placeholder ?? "—")}
+src/components/primitives/StatusPill.tsx:62:  const accessibleLabel = detail ? `${stateLabel}: ${text} — ${detail}` : `${stateLabel}: ${text}`;
+src/components/primitives/VirtualList.tsx:73:        emptyState ?? <div className="p-3 text-center text-footnote text-ink-3">—</div>
+count (non-comment): 3
+
+## 5) dist + manifest untouched (must be 0 changed paths)
+changed: 0
+
+## 6) whitelist check: all modified/added paths vs WP-G0 write scope
+apps/workbench-ui/index.html
+apps/workbench-ui/src/components/AppProviders.tsx
+apps/workbench-ui/src/components/primitives/
+apps/workbench-ui/src/design/
+apps/workbench-ui/src/i18n/
+apps/workbench-ui/src/index.css
+apps/workbench-ui/src/main.tsx
+apps/workbench-ui/src/styles/
+apps/workbench-ui/tailwind.config.js
+docs/evidence/gui_waves/
+docs/evidence/plan_review/R1_attempt1.log
+docs/evidence/plan_review/R1_attempt2_occtroot.log
+docs/evidence/plan_review/R1_attempt3_clean.log
+docs/evidence/plan_review/R1b_download.log
+docs/evidence/plan_review/R2_boolean.log
+docs/evidence/plan_review/R3_ids.log
+docs/evidence/plan_review/R4_bridge.log
+docs/evidence/plan_review/R6_workspace_test.log
+docs/evidence/plan_review/compile_fail_plan_assumed.log
+docs/evidence/plan_review/compile_fail_send_sync.log
+docs/evidence/plan_review/probe_behaviour.log
+docs/evidence/plan_review/probe_pass.log
+

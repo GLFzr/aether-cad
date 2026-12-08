@@ -1,0 +1,7 @@
+# WP-G0 · tsc --noEmit
+# date: 2026-12-08T22:50:38+08:00
+# cmd: node pnpm.mjs --dir apps/workbench-ui exec tsc --noEmit
+
+
+# exit code: 0
+# wall ms: 1871

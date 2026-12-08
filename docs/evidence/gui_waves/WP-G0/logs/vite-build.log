@@ -1,0 +1,26 @@
+# WP-G0 · vite build (verification only — repo dist/ is NOT modified)
+# date: 2026-12-08T22:51:12+08:00
+# cmd: node pnpm.mjs --dir apps/workbench-ui exec vite build --outDir "C:\Users\zsfzr\AppData\Local\Temp\ui-build-g0" --emptyOutDir
+# outDir is OUTSIDE the repo on purpose (WP-G0 must not touch apps/workbench-ui/dist).
+
+vite v6.4.6 building for production...
+transforming...
+✓ 1608 modules transformed.
+rendering chunks...
+computing gzip size...
+C:/Users/zsfzr/AppData/Local/Temp/ui-build-g0/index.html                   0.46 kB │ gzip:   0.32 kB
+C:/Users/zsfzr/AppData/Local/Temp/ui-build-g0/assets/index-JuimJiyo.css   40.09 kB │ gzip:   8.61 kB
+C:/Users/zsfzr/AppData/Local/Temp/ui-build-g0/assets/index-KaXyZv0S.js   760.35 kB │ gzip: 209.70 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 2.69s
+
+# exit code: 0
+# wall ms: 3556
+# produced:
+total 784
+-rw-r--r-- 1 zsfzr 197609  40091 Dec  8 22:51 index-JuimJiyo.css
+-rw-r--r-- 1 zsfzr 197609 760354 Dec  8 22:51 index-KaXyZv0S.js

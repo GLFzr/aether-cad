@@ -1,3 +1,11 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/*
+ * Entry stylesheet for AETHER-CAD Workbench.
+ *
+ * The single design-system entry lives in `src/styles/tailwind.css`:
+ *   @import tokens.css  → design tokens (single source of truth)
+ *   @import base.css    → global element rules
+ *   @tailwind …         → utilities mapped from tokens
+ *
+ * Keep this file a pure re-export: do not add rules here.
+ */
+@import "./styles/tailwind.css";
