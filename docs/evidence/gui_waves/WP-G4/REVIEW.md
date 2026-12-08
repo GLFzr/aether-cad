@@ -20,6 +20,8 @@
 
 但在**最高风险的"回滚两种语义"**上存在 2 个 P0 级缺陷（R2 预览在真实内核路径上**必然**产生语法错误、mock 路径**不截断却显示"已重算"**；树状态投影**看不到真实的 `representation_honesty.degraded` 降级通道**，多体聚合/降级快照会显示"正常"假绿），另有 5 个 P1（UTF-8 字节 vs JS UTF-16 下标、R2 测试不可信、与 G1 抽屉 DOM 冲突、03 §4.6 失败节点缺失、live 逐键 evaluate）和若干 P2/P3。**P0-1/P0-2 关闭前不得把 G4 标为 FREEZE，也不应把 G-5/G-7 视为通过。**
 
+> **复审状态（提交 `4f17699`，2026-12-09 00:30）**：P0-1（live 语句边界 + mock 拒绝）、P0-2（`representation_honesty.degraded`）、P1-3（testid 去重）**已关闭**；剩余阻断项为 **P1-1（UTF-8 字节下标）、P1-4（失败节点）、P1-5（live 逐键 evaluate）** 与 REPORT 口径（P2-2）。逐条状态、实测命令与残余风险见 **§⑧ 复审记录**。本报告 §①–§⑦ 保留交付态原判，不改写。
+
 ### 判定条件（关闭后才算"可信"）
 
 | # | 条件 | 对应问题 | 关闭节点 |
@@ -222,18 +224,100 @@ WP-G4 的**结构、纪律与诚实性意识**明显高于该阶段平均：三�
 
 ---
 
-## ⑦ 审查窗口内的并行修复（复核附注，不改变本报告判定）
+## ⑦ 审查窗口内的并行修复（复核附注；本节记录的修复已随 `4f17699` 提交，复审结论见 §⑧）
 
 本报告的判定针对 23:57 REPORT 对应的交付内容（该内容已于 00:25 随 Lead 集成提交 `fb806e1`，其中 G4 文件 36 个）。复核收尾时（00:21–00:29）Lead 正在**同一工作树、未提交**地做定向修复，改动直接对应本报告 P0-1/P0-2，记录如下（均以我实测的当前文件为准）：
 
 | 修复点 | 当前改动（未提交） | 我的复核 |
 |---|---|---|
-| P0-2 降级通道 | `features/tree/model.ts` `resolveStepStatus` 新增读取 `representation_honesty.degraded/degraded_reason`（工作树 diff，约 :179-205），注释自述"G4 review P0-2" | 方向正确；但**尚无可复现的新测试**（多体聚合 / OCCT 降级圆角各一条），C3 未闭合 |
-| P0-1 live 截断边界 | `features/tree/model.ts` `truncateSourceAtStep` 改为"切到所属语句 `;`；若同一语句还有后续 step 则返回 null 拒绝"（约 :419-444），并把"无法定位"换成"多算子管道暂不支持逐步预览"（`useFeatureTree.ts:243-250`） | 方向正确（把"必失败"变成"能做则做、不能做则诚实拒绝"）；**仍未解决 UTF-8 字节 vs JS 下标（P1-1）**，且语句边界行为没有 live 内核端到端证据 |
-| P0-1 mock 假成功 | `features/tree/useFeatureTree.ts:229-240` 新增 `state.mockMode` 直接拒绝并提示"离线模拟数据不支持回滚预览；连接内核后可用" | 关闭"mock 假成功"的诚实性缺陷（C2 方向正确）；`labels.ts:52-53/63` 的旧文案仍在，但 live 成功路径下不再虚假 |
-| 回归状态 | 00:28:32 实测：`tsc --noEmit` **0 错**；G4 套件 **1 failed / 92 passed（93）**——新加断言在 `tree/model.test.ts`（"step 0 shares the third statement…"）与实现尚不一致 | **仍在进行中，未达可签收态** |
+| P0-2 降级通道 | `features/tree/model.ts` `resolveStepStatus` 新增读取 `representation_honesty.degraded/degraded_reason`（工作树 diff，约 :179-205），注释自述"G4 review P0-2"；`model.test.ts` 新增"reports the kernel representation_honesty.degraded channel as degraded, never live" | 代码方向正确、**已有单条单测**；仍缺"多体聚合真实响应 / OCCT 降级圆角"的集成级用例，C3 可降为"待集成验证" |
+| P0-1 live 截断边界 | `features/tree/model.ts` `truncateSourceAtStep` 改为"切到所属语句 `;`；若同一语句还有后续 step 则返回 null 拒绝"（约 :419-444），并把"无法定位"换成"多算子管道暂不支持逐步预览"（`useFeatureTree.ts:243-250`）；`model.test.ts` 新增两条边界测试（切到语句 `;` / 同管道拒绝） | 方向正确、单测覆盖；**仍未解决 UTF-8 字节 vs JS 下标（P1-1）**，且没有 live 内核端到端证据；C1 的 live 部分保持开放 |
+| P0-1 mock 假成功 | `features/tree/useFeatureTree.ts:229-240` 新增 `state.mockMode` 直接拒绝并提示"离线模拟数据不支持回滚预览；连接内核后可用" | 关闭"mock 假成功"的诚实性缺陷（C2 方向正确）；但**无 mock 拒绝路径的组件测试**，`labels.ts:52-53/63` 旧文案仍在（live 成功路径下才准确） |
+| 回归状态 | 00:28:32 曾实测 **1 failed / 92 passed（93）**（修复中间态）；00:30:13 复跑：`tsc --noEmit` **0 错**，G4 套件 **93/93 全绿** | 修复已绿，但**仍未提交**；全仓回归与 live 联调未做 |
 
-结论：Lead 的修复方向与本报告 P0 一致，但**修复未提交、测试未全绿、P1-1/P1-3/P1-4/P1-5/P2-* 均未见改动**，因此 ①"有条件通过"与 C1–C6 保持开放；待修复落地并全绿后，本 REVIEW 的 P0/P1 清单可直接作为复评 checklist。
+结论（§⑦ 记录时点）：Lead 的修复方向与本报告 P0 一致；其后已随 `4f17699` 提交，逐条复审见下。
+
+---
+
+## ⑧ 复审记录（整改提交 `4f17699` · 2026-12-09 00:31–00:37 实测）
+
+- 复审对象：`4f17699`（父 `fb806e1`）。改动面：`features/tree/model.ts`、`features/tree/useFeatureTree.ts`、`features/timeline/{TimelineTrack,PlaybackControls}.tsx` 及其测试、`dist`/`prebuilt.integrity.sha256`/release exe；`docs/GUI_OVERHAUL_REPORT.md`。**WP-G4 的 REPORT 未更新**（仍为 37 文件 / 4,222 行 / 90 条 / 62·515 口径）。
+- 本节**只追加关闭状态与残余项**，§①–§⑦ 的原判定不推翻（原判定针对 `fb806e1` 交付态，仍然成立）。
+
+### ⑧.1 实测命令与输出（本机复跑）
+
+```bash
+cd /g/newcad
+export NODE_DIR="/c/Users/zsfzr/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin"
+export PATH="$NODE_DIR:$PATH"
+export PATH="/c/Users/zsfzr/.cargo/bin:$PATH"          # cargo 不在默认 bash PATH，需显式加
+PNPM="/c/Users/zsfzr/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/pnpm/bin/pnpm.mjs"
+
+node "$PNPM" --dir apps/workbench-ui exec tsc --noEmit
+# → 0 行输出，exit 0（00:31）
+
+node "$PNPM" --dir apps/workbench-ui exec vitest run src/features/tree
+# → 2 files / 37 tests passed（model.test 20 + FeatureTreePanel.test 17；00:31）
+
+node "$PNPM" --dir apps/workbench-ui exec vitest run
+# → 64 files / 525 tests passed，8.34 s，exit 0（00:31）
+
+cargo test -p aether-app --test wp_i5_offline_ui
+# → 8 passed / 0 failed（00:35；含 dist 指纹匹配、integrity 清单绑定、离线运行）。
+#   注：本机 shell 的 OCCT_ROOT 未设，编译期 warning "NURBS bridge is not built"，与 UI/该测试无关。
+```
+
+| 项 | 实测 | Lead 声称 | 结论 |
+|---|---|---|---|
+| `tsc` | 0 错 | 0 错 | ✅ |
+| `src/features/tree` | **37/37** | 37 条 | ✅ |
+| 全仓 vitest | **64 文件 / 525 条全绿** | 525/525 | ✅ |
+| `wp_i5_offline_ui` | **8/8** | 8/8 | ✅ |
+| dist / 清单 / exe 重建 | `dist/index.html`+assets 与 `prebuilt.integrity.sha256` 00:29:38、`target/release/aether-app.exe` 00:29:46；commit 00:30:07 | 已重建 | ✅（wp_i5 的指纹/清单断言通过，证明重建一致） |
+
+> 复核前的 `7 files / 90 条`、`63 files / 518 条`（§②）是交付态读数；整改后 G4 测试增至 93 条（tree 37 + editor 33 + timeline 23），全仓 525 条。
+
+### ⑧.2 P0 / P1 逐条关闭状态
+
+| 编号 | 问题 | 状态 | 复核证据 |
+|---|---|---|---|
+| **P0-1a** | live R2 截断点落在算子调用 span（缺 `;`/管道）→ 必 422 | **关闭（有条件）** | `model.ts::truncateSourceAtStep` 新增语句边界：call span 头不以 `;` 结尾时向后 `indexOf(";")`（>2000 字符放弃）；同语句仍有后续 step → 返回 null 拒绝；`useFeatureTree.ts:243-250` 给出"多算子管道暂不支持逐步预览截断"。详见 ⑧.3 三类 span 复核。残余：P1-1（编码）、`;` 扫描的注释边界、无 live e2e |
+| **P0-1b** | mock 预览假成功（链不截断却显示已重算） | **关闭** | `useFeatureTree.ts:229-240` 在 `state.mockMode` 时直接 `setPreview({status:"error", message:"离线模拟数据不支持回滚预览；连接内核后可用"})` 并 return；`preview.status==="active"` 的横幅/RollbackBar 分支在 mock 下**不可达**（`engine` 的 `mockMode ? "mock"` 分支已成死代码）。残余：无 mock 拒绝路径测试；按钮仍可点（点击后报错，非"禁用+原因"） |
+| **P0-2** | 树忽略 `representation_honesty.degraded` → 降级显示绿"正常" | **关闭（有条件）** | `model.ts::resolveStepStatus` 读 `representation_honesty.degraded / degraded_reason`（兼容旧顶层 `degraded`），优先级 fillet_checks → healing_warning → real degraded → live。契约字段核对：`SNAPSHOT_HONESTY_FIELD = "representation_honesty"`（`contract_v3.rs:354`），`RepresentationHonesty { degraded, degraded_reason }`（`:384-395`），多体聚合显式 degraded（`evaluator.rs:766-800`）。`model.test.ts` 新增"reports the kernel representation_honesty.degraded channel as degraded, never live"。残余：无真实多体聚合响应 e2e；字段缺失时仍归 `live`（契约口径为 "not stateable"，合成/mock 快照可接受，但建议区分 unknown）；`fillet_checks` 死分支保留 |
+| **P1-3** | G4 embedded 时间线 testid 与 G1 抽屉重名 | **关闭** | G4 改为 `timeline-steps-track` / `timeline-playback-progress`（`TimelineTrack.tsx:49,60`、`PlaybackControls.tsx:120`），G4 测试同步；G1 保持 `timeline-track` / `timeline-progress`（`layout/TimelineDrawer.tsx:46,57`）；全仓 grep 旧 id 仅剩 G1/AppShell 自身，无歧义。残余：展开态仍同时显示 G1 footer 轨 + G4 轨（双进度显示，P2 UX）；未加"整壳 + WorkbenchRuntime"集成测试 |
+| **P1-1** | UTF-8 字节偏移当 JS UTF-16 下标 | **开放** | 未修。新语句边界逻辑进一步依赖该假设：`endByte`/`indexOf(";")`/`start_byte` 混用字节与码元，含中文注释/字符串的源上会错位——可能把下一条语句并入截断结果或漏判 `sharesStatement` |
+| **P1-2** | R2 测试只用 stub + 合成 span | **部分** | 新增 3 条边界单测（单语句截断、同管道拒绝、degraded 通道），仍无 live 内核端到端、无 mock 拒绝路径组件测试 |
+| **P1-4** | 03 §4.6 P0 失败节点 + 回滚修复入口 | **开放** | 无改动（tree/timeline 仍无失败节点） |
+| **P1-5** | live 逐键 evaluate（无 debounce/AbortSignal/序号） | **开放** | 无改动（`useEditorState.ts` 仍每键 `setSourceCode` → live 立即 `syncWithBackend`） |
+| **P2-1…P2-5** | 见 §④ | **开放** | 其中 P2-2（REPORT 口径）因整改后文件行数/测试数再变而**更加过期**；P2-4（树/编辑器 Tabs 联动）、P2-5（mock 失败后 backendStatus）未动 |
+
+### ⑧.3 三类真实 span 的语句边界行为（要求 1 的复核）
+
+设 `truncateSourceAtStep(source, steps, i)`，真实后端 span = `PipelineCall.span`（`parser.rs:754-771`，止于右括号；`evaluator.rs:435` 写入快照）：
+
+| 类 | 形态 | 当前行为 | 判定 |
+|---|---|---|---|
+| A 单算子 let | `let a = box(...);` | 头 `)` 非 `;` → 向后找到本语句 `;` → 截断 `let a = box(...);`（`sharesStatement=false`） | ✅ 可解析。`model.test.ts` "cuts at the enclosing statement…" 覆盖（`SOURCE` 中 `box` 与 `cylinder` 分属两条 let，输出恰为 `"let a = box(dx = 10.0mm);"`） |
+| B 多算子管道，目标非该 let 最后一个算子 | `let c = base \|> op1(...) \|> op2(...);`，i=op1 | 找到语句 `;` 后，后续 op2 的 `start_byte ∈ [startByte, statementEnd)` → `null` 拒绝，`useFeatureTree` 报"共享同一条语句（多算子管道），暂不支持逐步预览截断" | ✅ 诚实（截断无法表达"半个管道"，03 §4.3 的"注释掉后续行"对同一管道同样不可行）；测试 "refuses a per-step preview when later steps share the same pipeline statement" 覆盖 |
+| C 多条 let，目标是某条 let 的最后一个算子 | `let a=...; let b=...;`，i 在 a 语句末 | 语句边界截断到 a 的 `;`；后续 let 的 step `start_byte > statementEnd` → 不判共享 → 返回 a 前缀 | ✅ 可解析（与 A 同代码路径；A 的测试即含"后续独立语句"场景） |
+
+**能力边界（必须写进 UI/REPORT）**：R2 现在只能做到**语句粒度**——`let` 内多算子管道的中间步一律拒绝。对"一条 `let` 一个管道"的 demo 源（`valve_housing = box |> drill_hole |> pattern_circular |> fillet`），**中间 3 步点击后都会报错横幅，最后一步 fillet 因"已在最后一步"本就禁用 → 整份 demo 没有任何可预览目标**。这不是 bug（截断语义无法表达半管道），但产品文案仍叫"回滚到此处（预览）"且按钮可按，用户会以为坏掉。建议：在 `previewDisabledReason` 里**预先**判定并禁用+可见原因（"该步在管道中间，仅能按语句粒度回滚"），而不是点击后报 `role=alert`；此点作为 P1-4 的同族 UX 待办。
+
+### ⑧.4 残余风险与待办（建议顺序）
+
+1. **P1-1（编码转换）**：`truncateSourceAtStep` 入口先把 UTF-8 字节偏移换为 JS 下标（`TextEncoder` 建映射），或对非 ASCII 源禁用 byte 路径并回退到行路径 + 明确提示。补一条含中文注释的模型测试。
+2. **语句边界的两处文本假设**：①`indexOf(";")` 不跳过注释/字符串——若 call span 与真实 `;` 之间出现含 `;` 的 `/.../` 行尾注释会截错（建议用真 lexer 或至少跳过 `//` 后的剩余行）；②`>2000` 或找不到 `;` 时返回 null，而 `useFeatureTree` 对**所有** null 统一报"共享同一语句"，对①②两种原因文案不准确（建议 `truncateSourceAtStep` 返回带原因的结果对象）。
+3. **能力边界 UX**：如 ⑧.3 所述，R2 从"逐步回滚"降级为"语句粒度回滚"，`labels.ts`/REPORT/验收表需同步；否则 G-5"特征树回滚逐项可点且行为与说明一致"仍不成立。
+4. **P0-2 集成验证**：建议用真实 `/api/evaluate` 多体聚合响应（两个 root body）跑一次树渲染，确认 `__workspace_aggregate__` 行显示"降级"而非"正常"；OCCT 降级圆角场景各一条。
+5. **P1-4 / P1-5 / P2-2**（失败节点、live 逐键 evaluate、REPORT 数字与集成配方）维持 §④ 清单，未见整改。
+6. **包装链路已可签**：dist/清单/exe 重建与 `wp_i5_offline_ui` 8/8 本机复现，G7 可据此继续。
+
+### ⑧.5 复审判定
+
+- **P0-1（live + mock）、P0-2、P1-3：关闭**（P0-1 live 的关闭含一个条件：只承诺语句粒度；`P1-1` 修好之前，含非 ASCII 源码上的截断仍不可信）。
+- **G4 可解除 P0 阻断**，进入 G7 集成；但"R2 语义回滚"当前应表述为"**按语句粒度的真实重算**，管道中间步不支持"，不得按"逐步回滚"宣传。
+- **剩余阻断（升级为"可信"前）**：P1-1（编码）、P1-4（失败节点/或 Lead 豁免）、P1-5（live 逐键）、P2-2（REPORT 口径）。C2/C3/C5 关闭；**C1 基本关闭（live 复验未做）、C4/C6 仍开放**（C4=编码，C6=失败节点+报告）。
+- 本报告总判定从"有条件通过"更新为：**有条件通过（P0 已清；剩 P1 三项 + REPORT 口径）**。
 
 ---
 
@@ -247,9 +331,11 @@ PNPM="/c/Users/zsfzr/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/pnpm/bin
 
 node "$PNPM" --dir apps/workbench-ui exec tsc --noEmit                      # exit 0
 node "$PNPM" --dir apps/workbench-ui exec vitest run \
-  src/features/tree src/features/editor src/features/timeline              # 7 files / 90 tests
-node "$PNPM" --dir apps/workbench-ui exec vitest run                       # 63 files / 518 tests
+  src/features/tree src/features/editor src/features/timeline              # 交付态 90；整改后 93
+node "$PNPM" --dir apps/workbench-ui exec vitest run                       # 交付态 63/518；整改后 64/525
 ```
+> `src/features/tree` 单跑：交付态 34 条（17+17）；整改后 37 条（20+17）。
+> `cargo test -p aether-app --test wp_i5_offline_ui`（需 `PATH=/c/Users/zsfzr/.cargo/bin:$PATH`）：整改后 8/8。
 
 - G4 自证日志（只作线索，未采用）：`docs/evidence/gui_waves/WP-G4/logs/{tsc,vitest-g4,vitest-full,constraints}.log`
 - 后端 span 语义：`crates/aether-lang/src/parser.rs:754-771`、`evaluator.rs:435`、`lexer.rs:42,85-110`
