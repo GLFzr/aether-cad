@@ -145,6 +145,23 @@ describe("CommandPalette", () => {
     expect(optionIds()).toContain("context.face.metrics");
   });
 
+  it("registers and runs a context command from the palette (G2 review P0-1)", async () => {
+    seedMockWorkbenchStore();
+    useCadStore.setState({ selectedFaceIds: [1] });
+    expect(commandRegistry.get("context.face.metrics")).toBeUndefined();
+    renderLayer();
+    openPalette();
+    await waitFor(() => expect(optionIds()).toContain("context.face.metrics"));
+    const option = screen
+      .queryAllByTestId("command-palette-option")
+      .find((node) => node.getAttribute("data-command-id") === "context.face.metrics");
+    expect(option).toBeTruthy();
+    fireEvent.click(option!);
+    // The palette synthesises context commands per selection: dispatch must register
+    // them first instead of hitting an unknown id (and silently doing nothing).
+    await waitFor(() => expect(commandRegistry.get("context.face.metrics")).toBeDefined());
+  });
+
   it("shows the argument hint on Tab for a parameterized command", () => {
     renderLayer();
     openPalette();

@@ -88,7 +88,7 @@ describe("keys · reserved chords and conflicts", () => {
     const f = getBindingForChord("f");
     expect(f?.commandId).toBe("view.fit");
     // S (shell in some products) is the command palette; shell is ⇧S.
-    expect(getBindingForChord("s")).toBeNull();
+    expect(getBindingForChord("s")?.commandId).toBe("help.palette");
     expect(getBindingForChord("shift+s")?.commandId).toBe("model.shell");
     expect(getBindingForChord("x")?.commandId).toBe("view.section.toggle");
     expect(getBindingForChord("shift+e")?.commandId).toBe("deliver.drawing");

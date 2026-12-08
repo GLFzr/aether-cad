@@ -136,6 +136,19 @@ export function CommandPalette(): ReturnType<typeof createPortal> | null {
 
   const run = useCallback(
     async (command: Command, keepOpen: boolean) => {
+      // Context commands are synthesised per selection and are not part of the
+      // static catalog, so register the current set before dispatching one.
+      // Without this, clicking a context row dispatches an unknown id and (before
+      // G2 review P0-1) silently did nothing.
+      if (command.id.startsWith("context.")) {
+        const state = useCadStore.getState();
+        commandRegistry.register(
+          getContextCommands({
+            selectedFaceIds: state.selectedFaceIds,
+            hoveredFaceId: state.hoveredFaceId,
+          })
+        );
+      }
       const result = await commandRegistry.dispatch(command.id, { source: "palette" });
       if (keepOpen) return;
       if (result.outcome === "executed" || result.outcome === "failed") close();

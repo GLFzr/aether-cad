@@ -118,7 +118,9 @@ describe("viewportCommands", () => {
       expect(typeof command.run).toBe("function");
     }
     expect(viewportCommands.fit.keys).toContain("F");
-    expect(viewportCommands["view.iso"].keys).toContain("7");
+    // 03 §2.3 order: 1 front, 2 top, 3 right, 4 iso, 5 back, 6 left, 7 bottom
+    expect(viewportCommands["view.iso"].keys).toContain("4");
+    expect(viewportCommands["view.bottom"].keys).toContain("7");
     expect(viewportCommands["section.toggle"].keys).toContain("X");
   });
 });

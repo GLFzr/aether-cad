@@ -360,6 +360,8 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
   /* ── global / overlays ─────────────────────────────────────────────── */
   // ⌘K must work inside text entries and while an overlay is open (macOS-like).
   { commandId: "help.palette", chord: "mod+k", allowInModal: true, allowInTextEntry: true },
+  // `S` is the documented "search" key (03 §2.3); `⇧S` is shell.
+  { commandId: "help.palette", chord: "s" },
   { commandId: "help.shortcuts", chord: "f1" },
   { commandId: "help.shortcuts", chord: "?" },
 

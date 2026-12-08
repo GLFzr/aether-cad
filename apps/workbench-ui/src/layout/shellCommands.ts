@@ -144,7 +144,7 @@ export const MENU_COMMANDS: Readonly<Record<CommandCategory, readonly ShellComma
       category: "view",
       defaultKeys: ["4"],
     },
-    { id: "view.wireframe", titleKey: "view.wireframe", category: "view", defaultKeys: ["W"] },
+    { id: "view.wireframe", titleKey: "view.wireframe", category: "view" },
     { id: "view.section", titleKey: "view.section", category: "view", defaultKeys: ["X"] },
     { id: "view.reset", titleKey: "view.reset", category: "view" },
   ],

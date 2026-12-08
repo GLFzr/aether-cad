@@ -17,7 +17,7 @@
 | 三维视口引擎级重写 | ✅ 单 WebGL 上下文/单 rAF/ResizeObserver/DPR≤2/幂等 dispose/视图立方/四档显示样式/剖切/测量 |
 | 能力诚实映射 | ✅ H1–H18 假按钮/假指标逐条处置；六态状态词表；未知一律 `—/未知`，未接线动作 `pending+原因` |
 | 交付链不回归 | ✅ dist 重建 → 清单重生成 → release exe 内嵌 → `wp_i5_offline_ui` 8/8（离线空环境） |
-| 前端测试网 | ✅ **525 个测试 / 64 文件全绿**（Phase 16 基线 58 条保留/有据改写 + 新增 467 条） |
+| 前端测试网 | ✅ **526 个测试 / 64 文件全绿**（Phase 16 基线 58 条保留/有据改写 + 新增 467 条） |
 
 ---
 
@@ -27,7 +27,7 @@
 |---|---|---|---|
 | G0 | 设计系统基础层：tokens/主题/Tailwind 语义层/29 控件/i18n(zh+en)/AppProviders/冻结契约 | 46 文件 · ~6.8k 行 + 1.3k 测试 | 有条件可信 → P1 全部整改（PATCH_R1） |
 | G1 | 应用外壳：AppBar/MenuBar/CommandBar/SideDock/PanelHost/TimelineDrawer/StatusBar/布局记忆/panelApi | 19 文件 · ~3.5k 行 | 有条件可信（P1：id 映射→已由 G2 shellBus 解决；mock 绿色→已修；内部编号→已清） |
-| G2 | 命令层：86 条命令目录/注册表/⌘K 面板/快捷键 42 绑定/命令行(DSL 直写)/shellBus | 32 文件 · ~6.5k 行 + 1.4k 测试 | 详见 REVIEW（进行中） |
+| G2 | 命令层：86 条命令目录/注册表/⌘K 面板/快捷键 43 绑定/命令行(DSL 直写)/shellBus | 32 文件 · ~6.5k 行 + 1.4k 测试 | 有条件通过；P0（上下文命令静默失败）+ P1（S 死键/视口键序/菜单徽标）已修，待复审 |
 | G3 | 视口引擎重写：SceneManager/Camera/Picker/Materials/Clipping/Overlays/ViewCube/HUD | 15+ 文件 · ~4k 行 + 101 测试 | 有条件通过；P1×3 已修（假降级提示 / Esc 提交测量 / zoom 宿主缺口） |
 | G4 | 特征树 + 代码编辑器（自研高亮/spanLink）+ 时间线抽屉（rAF/语句边界截断预览回滚） | 37 文件 · 4.2k 行 + 93 测试 | 审查 P0×2 已修（语句边界截断/mock 假成功/降级通道读取），待复审 |
 | G5 | 属性检查器 + 参数面板 + 质量属性（密度来源/惯量不可用诚实口径） | 27 文件 · 4.4k 行 + 30 测试 | 有条件通过；P1×2 已修（mutability 未知只读 / 圆柱半径 null 判断） |
@@ -125,9 +125,9 @@ env -u CARGO_TARGET_DIR ... cargo test --release -p aether-app --test wp_i5_offl
 
 实测记录：
 - `tsc --noEmit`：0 错（1.8s）
-- `vitest run`：**64 文件 / 525 用例全绿**（≈9s）
-- `vite build`：1766 modules，CSS 51.97 kB / JS 1,279 kB（单 chunk，未做 code-splitting —— 见 §7）
-- dist 清单：3 条目，`index.html` `e4a4d33d…`、`index-D_LR3QmG.js` `6611022e…`、`index-B6YzXnpw.css` `41a79386…`
+- `vitest run`：**64 文件 / 526 用例全绿**（≈9s）
+- `vite build`：1766+ modules，CSS 51.97 kB / JS 1,281 kB（单 chunk，未做 code-splitting —— 见 §7）
+- dist 清单：3 条目，`index.html` `545b2be6…`、`index-AiKL8xFA.js` `6fafe442…`、`index-B6YzXnpw.css` `41a79386…`
 - release exe：内嵌新 UI，`NURBS bridge built`，`wp_i5_offline_ui` **8/8**（空 PATH + 临时目录真离线）
 - 视口：hover/选择/样式/剖切/resize 路径 `RendererFactory` 恒 1；静止场景 0 帧（G3 引擎测试）
 - 视觉：6 张截图（3 尺寸 × 2 主题）无横向溢出；960px 以下双 dock 自动折叠

@@ -198,22 +198,22 @@ export const viewportCommands: Readonly<Record<ViewportCommandId, ViewportComman
   "view.front": descriptor("view.front", STANDARD_VIEW_LABELS_ZH.front, ["front", "front view"], ["1"], () =>
     actionStandardView("front")
   ),
-  "view.back": descriptor("view.back", STANDARD_VIEW_LABELS_ZH.back, ["back"], ["2"], () =>
+  "view.back": descriptor("view.back", STANDARD_VIEW_LABELS_ZH.back, ["back"], ["5"], () =>
     actionStandardView("back")
   ),
-  "view.left": descriptor("view.left", STANDARD_VIEW_LABELS_ZH.left, ["left"], ["3"], () =>
+  "view.left": descriptor("view.left", STANDARD_VIEW_LABELS_ZH.left, ["left"], ["6"], () =>
     actionStandardView("left")
   ),
-  "view.right": descriptor("view.right", STANDARD_VIEW_LABELS_ZH.right, ["right"], ["4"], () =>
+  "view.right": descriptor("view.right", STANDARD_VIEW_LABELS_ZH.right, ["right"], ["3"], () =>
     actionStandardView("right")
   ),
-  "view.top": descriptor("view.top", STANDARD_VIEW_LABELS_ZH.top, ["top", "plan"], ["5"], () =>
+  "view.top": descriptor("view.top", STANDARD_VIEW_LABELS_ZH.top, ["top", "plan"], ["2"], () =>
     actionStandardView("top")
   ),
-  "view.bottom": descriptor("view.bottom", STANDARD_VIEW_LABELS_ZH.bottom, ["bottom"], ["6"], () =>
+  "view.bottom": descriptor("view.bottom", STANDARD_VIEW_LABELS_ZH.bottom, ["bottom"], ["7"], () =>
     actionStandardView("bottom")
   ),
-  "view.iso": descriptor("view.iso", STANDARD_VIEW_LABELS_ZH.iso, ["iso", "isometric"], ["7"], () =>
+  "view.iso": descriptor("view.iso", STANDARD_VIEW_LABELS_ZH.iso, ["iso", "isometric"], ["4"], () =>
     actionStandardView("iso")
   ),
   "section.toggle": descriptor("section.toggle", "剖切开关（近似）", ["section", "cut", "clip"], ["X"], actionToggleSection),
@@ -230,7 +230,7 @@ export const viewportCommands: Readonly<Record<ViewportCommandId, ViewportComman
   "display.transparent": descriptor("display.transparent", "半透明", ["transparent", "ghost"], undefined, () =>
     actionSetDisplay("transparent")
   ),
-  "projection.toggle": descriptor("projection.toggle", "透视 / 正交切换", ["projection", "ortho", "perspective"], ["P"], actionToggleProjection),
+  "projection.toggle": descriptor("projection.toggle", "透视 / 正交切换", ["projection", "ortho", "perspective"], ["Shift+P"], actionToggleProjection),
   "viewcube.toggle": descriptor("viewcube.toggle", "显示/隐藏视图立方", ["viewcube", "cube"], ["V"], actionToggleViewCube),
   "grid.toggle": descriptor("grid.toggle", "显示/隐藏网格", ["grid", "ground"], ["G"], actionToggleGrid),
   "tool.select": descriptor("tool.select", "选择工具", ["select"], undefined, () => actionSetTool("select")),
