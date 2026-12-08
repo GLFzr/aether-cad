@@ -19,7 +19,7 @@ import { getPanels, resetPanelRegistry } from "../layout/panelApi";
 import { getCommandHost, setCommandHost } from "../commands/host";
 import { commandRegistry } from "../commands/registry";
 import { useCadStore } from "../store/cadStore";
-import { WorkbenchRuntime, SAMPLE_PLATE_SOURCE } from "./WorkbenchRuntime";
+import { importWorkspaceEffect, WorkbenchRuntime, SAMPLE_PLATE_SOURCE } from "./WorkbenchRuntime";
 
 function renderRuntime() {
   return render(
@@ -90,5 +90,21 @@ describe("workbench runtime wiring", () => {
       window.history.replaceState({}, "", previous || "/");
       syncSpy.mockRestore();
     }
+  });
+});
+
+describe("import workspace effect (G6 review P1-2)", () => {
+  const step = (activated?: boolean) => ({ activated } as never);
+  const summary = {} as never;
+
+  it("only a STEP import the kernel activated may replace the workspace", () => {
+    expect(importWorkspaceEffect("step", step(true))).toBe("activated");
+    expect(importWorkspaceEffect("step", step(undefined))).toBe("activated");
+    expect(importWorkspaceEffect("step", step(false))).toBe("importedOnly");
+  });
+
+  it("DXF/IGES answers are summaries and must never wipe the document", () => {
+    expect(importWorkspaceEffect("dxf", summary)).toBe("none");
+    expect(importWorkspaceEffect("iges", summary)).toBe("none");
   });
 });

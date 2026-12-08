@@ -156,3 +156,68 @@ node "$PNPM" --dir apps/workbench-ui exec vitest run
 WP-G6 的**诚实性工程**是本轮做得最扎实的部分：探测双源、拒绝即禁用并保留内核原文、回执 schema 实测且拒绝回填、能力清单实时化、`library-only/absent` 与 05 报告对齐、导入破坏性后果明示——逐条经代码与 42 条单测验证，非「文档话术」。契约形状、错误归一化、路由面与纪律（零依赖/零外链/dist/冻结文件）也通过核对；全树当前 62 文件/515 测试全绿、`tsc` 0 错。
 
 **判定：有条件通过。** 放行条件为 P1-1（重试幂等策略）修复/明确限定，以及 P1-2、P1-3 在 G7 收口（STEP 导入刷新闭环、图纸预览补交付或书面降 scope）。P2 项（尤其探测卡死、零字节回执、注册示例与白名单追认）建议在合并 PR 前一并处理或登记为后续任务；均不改变本 WP 核心交付的可信度。
+
+---
+
+## ⑧ 整改复审（commit `1a26daf`，2026-12-09 01:55）— 原判定不变
+
+> 只读复核（按要求未跑 `vite build`/`cargo`；`1a26daf` 的 dist/清单/exe 重建与 `wp_i5_offline_ui` 8/8 属作者侧证据，本附录不独立复验二进制）。
+> 实测：`tsc --noEmit` **exit 0**（0 行）；定向 `vitest run src/api src/features/{capabilities,delivery,import,diagnostics} src/integration` = **8 文件 / 52 用例绿**；全仓 `vitest run` = **64 文件 / 534 用例绿，exit 0**。
+
+### 8.1 三 P1 关闭状态
+
+| P1 | 状态 | 结论 |
+|---|---|---|
+| P1-1 重试幂等 | **关闭** | 方法级门已落地；grep 审计无「非幂等路径可重试」漏洞（见 8.2） |
+| P1-2 STEP 导入闭环 | **未关闭**（返工已收敛） | 文档视图清空已接，但回调未按格式分支（DXF/IGES 也会清空并谎报内核更新），且 `geometryRevision: 0` 不保证交付探测重探（见 8.3） |
+| P1-3 图纸 SVG 预览 | **关闭** | data-URI `<img>` 预览，非 HTML 注入，测试断言前缀+`<svg`；仅余 P3 小项（见 8.4） |
+
+**原判定「有条件通过」不变**；剩余放行条件由三项收敛为 **P1-2 的两点返工**（8.3 的 (a)(b)），以及 P1-3/原有 P2 的跟进。
+
+### 8.2 P1-1 复核：重试路径 grep 审计（无漏洞）
+
+- 门：`errors.ts:558-566`——`fetchGuarded` 实际重试次数 = `isIdempotentHttpMethod(method)`（GET/HEAD/OPTIONS）**或**显式 `idempotent===true` 时才取 `requestedRetries`，否则 0；重试循环唯一位于 `errors.ts:605-607`。
+- `mcpClient.ts:242-250,257,273-274`：仅 `initialize/tools/list/resources/list/prompts/list/ping` 传 `retries=this.retries, idempotent=true`；**`tools/call` 恒 0 次**（冒烟验证 `mcpClient.test.ts:276-307`：callTool 网络失败 1 次调用、tools/list 重试 1 次）。
+- `endpoints.ts:526-535`：`retries: method === "GET" ? this.retries : 0`，POST/DELETE 全部 0；所有 `AetherApi` 调用都显式传 `method`（`postJson`/`postRaw`="POST"、anchors DELETE、其余 GET）。
+- 全仓 `grep retry|retries`：除上述两处传参与 `fetchGuarded` 内部，无其它重试/定时重放逻辑；`backendClient.ts:239` 为单次 `fetch`，无重试。`fetchGuarded` 的 `method` 在类型上必填，两处调用点均传，`isIdempotentHttpMethod(undefined)` 的 GET 默认值不构成可达漏洞。
+- 新增测试：`errors.test.ts:148-200`（POST 不重试 / opt-in 幂等 POST 可重试 / 方法分类）3 条、`mcpClient.test.ts:276-310` 2 条。**判定：关闭。**
+- 文档残留（P3）：`errors.ts:551-557` 旧 JSDoc 仍写「the request never reached the kernel」且已错位到 `isIdempotentHttpMethod` 上方；`mcpClient.ts:24` 头注释未提方法级门；`endpoints.ts:530` 注释写 "GET/HEAD" 但代码仅 GET。
+
+### 8.3 P1-2 复核：不可关闭（两点返工）
+
+已闭环部分：`WorkbenchRuntime.tsx:190-217` 先 `useCadStore.setState` 清 `sourceCode/parameters/steps/activeStepIndex/activeDecodedMesh/activeDecodedMeshStepIndex/selectedFaceIds/hoveredFaceId/lastError`，再 `connectBackend()`，toast 改为「旧文档视图已清空并重新连接」；`WorkbenchRuntime.tsx:230` 已把 `handleImported` 传给 `ImportWizard`。这部分有效。
+
+**(a) 回调未按导入格式分支 → DXF/IGES 导入也清空文档并谎报内核更新（诚实性/数据丢失）**
+`ImportWizard.tsx:180` 对所有格式调用 `onImported?.(format, result)`；`WorkbenchRuntime.tsx:190` 的 `handleImported = useCallback(() => …)` 丢弃了 `(format, result)` 并无条件清空。但 DXF/IGES 的内核语义是 `workspace_effect: "none…"`（`crates/aether-mcp/src/tools.rs:1886,2019`，`summarize.ts:187/232` 也按 none 展示，向导自身显示「工作区未修改」`messages.ts:123`）。结果：导入一张 DXF/IGES 草图会清空用户当前源码/快照/选择（而内核工作区没变），且 toast 声称「内核工作区已更新」——与向导结果和内核声明互相矛盾，属 G-7 假陈述 + 状态失步（编辑器空/内核仍是旧程序）。修法：`handleImported(format, result)` 仅在 `format==="step" && result.activated !== false` 时执行 reset；DXF/IGES 只 toast「仅返回摘要，工作区未修改」，不动文档视图。
+
+**(b) `geometryRevision: 0` 非单调 → 交付探测可能复用导入前的旧结果（原 P1-2 症状残留）**
+`WorkbenchRuntime.tsx:205` 把 `geometryRevision` 置 0（非 +1）；`connectBackend()` 不 bump revision（`cadStore.ts:404-422` 只改 backendStatus）。交付探测签名=`${geometryRevision}|${mockMode}|${ap242}`（`DeliveryPanel.tsx:174`），复用判定只看签名相等（`deliveryCapabilityStore.ts:131-137`）。场景：先在 rev 0 打开过交付中心（探测结果为「没有已求值实体」，store 记住 `0|0|1`）→ 导入 STEP（revision 仍 0）→ 再开交付中心：签名相同且 mode=ready → **不再探测**，仍显示「先求值或导入」——与已导入实体矛盾。修法：`geometryRevision: useCadStore.getState().geometryRevision + 1`（或导入后清 `useDeliveryCapabilityStore`/强制 `signature=null`）。
+
+**(c) 无测试**：`integration.test.tsx` 4 条测试不含导入；`ImportWizard.test.tsx` 未传 `onImported`。返工时应补：STEP 导入 → store 清空 + revision 递增 + toast；DXF/IGES 导入 → store 不被清空、toast 不谎报（可用 fake `readFile` + fetch mock）。
+
+**判定：P1-2 不可关闭**；返工范围已收敛为 (a)(b)(c)，预计小补丁。注：`docs/GUI_OVERHAUL_REPORT.md` 已把 G6 P1×3 记为「已修 → 复审」，需在 P1-2 返工后同步该行措辞。
+
+### 8.4 P1-3 复核：关闭（附 P3 小项）
+
+- 实现：`DeliveryPanel.tsx:67` `PREVIEWABLE_KINDS={hlr_svg,drawing_svg}`；`:264-285` `handlePreview` 走 `apiClient.exportKind(kind)`（与下载同路由：`/api/export/{hlr_svg,drawing_svg}`）；`:558-570` 预览按钮（`disabled` 跟随可用性）；`:588-611` 预览区；`:598-602` `src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(content)}"`——无 `dangerouslySetInnerHTML`、无 `srcDoc`，SVG 仅作为 `<img>` 资源（脚本不执行）；失败走 `describeAetherError` 文案（不崩）。
+- 文案：`messages.ts:88-92,193-197`「预览即内核返回的 SVG 原始字节（与下载文件一致，未做二次渲染）」。测试 `DeliveryPanel.test.tsx:285-317` 断言 data-URI 前缀与解码后 `<svg`；定向跑绿。
+- P3 小项（不阻断）：① `kind as never`（`:271`）类型逃逸，应 `as ExportKind`；② `/** Props … */` 注释错位到 `PREVIEWABLE_KINDS`（`DeliveryPanel.tsx:65-67`）；③ 预览不随几何变化/新探测失效，改模型后旧 SVG 仍留屏；④ `hlr_svg` 下载走 MCP bundle、预览走 HTTP 路由（同工具同通道、同状态字节应一致），「与下载文件一致」宜改「同一导出通道的原始字节」；⑤ 仅测 `drawing_svg`，`hlr_svg` 预览无测试。
+
+### 8.5 剩余 P2（相对 §④；`1a26daf` 未触及对应代码，全部仍开放）
+
+1. **P2-1 探测中取消卡死 probing**：`DeliveryPanel.tsx:176-227` cleanup 后丢弃结果、`deliveryCapabilityStore.ts:131-137` 把 `probing` 视为可复用（探测中输入零件名/切语言可触发）。
+2. **P2-2 零字节假成功回执**：`endpoints.ts` 的 `safeResponseText`（`errors.ts:612-618`）吞响应体读取异常 → 图纸导出可能显示「导出完成 0 B」。
+3. **P2-3 缺 result 被判 live**：`mcpClient.ts:482-507` + `errors.ts:402`。
+4. **P2-4 JSON-RPC error 返回 `supported:false`**：`mcpClient.ts:469-479` 与 refusal 语义冲突。
+5. **P2-5 `AetherErrorKind:"degraded"` 死变体**：`api/` 下仍无构造点。
+6. **P2-6 报告计数**：`WP-G6/REPORT.md` 未更新（仍 42 测试/32 文件/≈4500 行/13→14 路由/ImportWizard 446）；`GUI_OVERHAUL_REPORT.md` 新写「G6 +45 测试」实际 **48**（10+12+7+5+6+4+4）。
+7. **P2-7 写域扩权**：`features/import/**`、`lib`×3 超出 plan §5 G6 写域；`1a26daf` 的集成已实际使用 `features/import`（事实追认），建议在 plan/REPORT 记录。
+8. **P2-8 未测分支**：probe 两源冲突 `unknown`（`probe.ts:275-287`）与无字节无原因 `unknown`（`:87-94`）仍无测试；错误归一化缺 400/429；AP242=false 路径未测；新增 `hlr_svg` 预览、导入回调亦未测（见 8.3c）。
+9. **P2-9 死导出**：`MCP_PROTOCOL_FALLBACK`（`mcpClient.ts:54`）、`asExportError`、`importRoutePath`、`refusalEntry`/`deliveryErrorStatus` 仍仅声明/重导出。
+10. **P2-10 本地错误后重试旧文件**：`ImportWizard.tsx` 未清 `lastBytes`，ErrorState 重试会跑上一个成功文件。
+11. **P2-11 `drawing_svg` 回执 channel 误标 `drawing_dxf`**：`endpoints.ts:116-121`、`delivery/types.ts:65-70`。
+12. **P2-12 头部 live 徽标 / refused 未附「未修改」**：`DeliveryPanel.tsx` 探测完成即 `live`（全通道 refused 时仍绿）。
+13. **新增 P2-13**：集成层 `WorkbenchRuntime.tsx:210-211` 新写入硬编码中文 toast，与 D-051 i18n 策略不一致（Lead 集成层，建议并入 i18n）。
+14. **新增 P3-14**：8.2 的注释残留与 8.4 的 P3 小项。
+
+**⑧ 小结**：P1-1、P1-3 可关闭；P1-2 **不可关闭**（DXF/IGES 误清空+谎报、revision 回 0 不保证重探、无测试）。原判定「有条件通过」保持不变，剩余阻断条件 = P1-2 返工；P2 清单无新增阻断项。

@@ -264,3 +264,33 @@ describe("UTF-8 byte offsets (G4 review P1-1)", () => {
     expect(truncation?.source).toBe("// 说明：带孔板\nlet a = box(dx = 10.0mm);");
   });
 });
+
+describe("UTF-8 + shared statement interaction (G4 review P1-1b)", () => {
+  it("still refuses a per-step preview of a pipeline when a long Chinese prefix inflates byte offsets", () => {
+    // >25 Chinese characters make (bytes - characters) larger than the distance
+    // between a pipeline step and its statement end; a byte/char mixed comparison
+    // would miss that the later step shares the statement (over-show the model).
+    const prefix = "// 这是一个很长的中文注释用于放大字节偏移差异带孔安装板示例\n";
+    const pipeline =
+      "let part = base |> drill_hole(center = [10, 10, 0], diameter = 4.0mm) |> fillet(radius = 1.0mm);\n";
+    const source = prefix + pipeline;
+    const encoder = new TextEncoder();
+    const firstChar = source.indexOf("drill_hole");
+    const secondChar = source.indexOf("fillet(");
+    const span = (startChar: number) => ({
+      start_byte: encoder.encode(source.slice(0, startChar)).length,
+      end_byte: encoder.encode(source.slice(0, startChar + 10)).length,
+      start_line: 2,
+      start_col: 0,
+      end_line: 2,
+      end_col: 0,
+    });
+    const base = makeTreeSteps();
+    const steps = [
+      { ...base[0], source_span: span(firstChar) },
+      { ...base[1], source_span: span(secondChar) },
+    ];
+    expect(prefix.length).toBeGreaterThan(25);
+    expect(truncateSourceAtStep(source, steps, 0)).toBeNull();
+  });
+});

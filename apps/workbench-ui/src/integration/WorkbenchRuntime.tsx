@@ -36,6 +36,9 @@ import { CapabilitiesPanel } from "../features/capabilities";
 import { DeliveryPanel } from "../features/delivery";
 import { DiagnosticsPanel } from "../features/diagnostics";
 import { ImportWizard } from "../features/import";
+import type { ImportFormat } from "../features/import/detect";
+import type { ImportDxfResult, ImportIgesResult, ImportStepResult } from "../api/endpoints";
+import { useDeliveryCapabilityStore } from "../features/delivery";
 
 /** The right dock shows the inspector; the parameter table is its second tab. */
 function InspectorWithParams() {
@@ -56,6 +59,22 @@ export const SAMPLE_PLATE_SOURCE = [
   "    |> drill_hole(center = [100.0mm, 60.0mm, 0.0mm], diameter = 8.0mm, depth = 12.0mm)",
   "    |> drill_hole(center = [20.0mm, 60.0mm, 0.0mm], diameter = 8.0mm, depth = 12.0mm);",
 ].join("\n");
+
+/**
+ * Workspace effect of a successful import, derived from the kernel answer.
+ *
+ * Only a STEP import that the kernel actually *activated* replaces the workspace;
+ * DXF/IGES answers are summaries (`workspace_effect: none`) and an inactive STEP
+ * answer must not wipe the current document either (G6 review P1-2).
+ */
+export function importWorkspaceEffect(
+  format: ImportFormat,
+  result: ImportStepResult | ImportDxfResult | ImportIgesResult
+): "activated" | "importedOnly" | "none" {
+  if (format !== "step") return "none";
+  const activated = (result as ImportStepResult).activated;
+  return activated === false ? "importedOnly" : "activated";
+}
 
 /**
  * Runtime singleton. Renders the command layer + overlay dialogs and keeps the
@@ -187,30 +206,51 @@ export function WorkbenchRuntime() {
   // ---- 3. import refresh seam ---------------------------------------------
   // A successful STEP import replaces the kernel workspace, so the workbench
   // must re-probe rather than keep showing the previous model's snapshots.
-  const handleImported = useCallback(() => {
-    // A STEP import replaces the kernel workspace, so the old DSL / snapshots /
-    // selection no longer describe anything (G6 review P1-2). Clear the document
-    // view *before* re-probing; otherwise stale steps keep rendering next to the
-    // imported model. The store keeps no import history, so this is a full reset.
-    useCadStore.setState({
-      sourceCode: "",
-      parameters: [],
-      steps: [],
-      activeStepIndex: 0,
-      activeDecodedMesh: null,
-      activeDecodedMeshStepIndex: null,
-      selectedFaceIds: [],
-      hoveredFaceId: null,
-      lastError: null,
-      geometryRevision: 0,
-    });
-    void connectBackend();
-    toast.toast({
-      kind: "success",
-      title: "导入完成",
-      description: "内核工作区已更新，旧文档视图已清空并重新连接…",
-    });
-  }, [connectBackend, toast]);
+  const handleImported = useCallback(
+    (
+      format: ImportFormat,
+      result: ImportStepResult | ImportDxfResult | ImportIgesResult
+    ) => {
+      const effect = importWorkspaceEffect(format, result);
+      if (effect !== "activated") {
+        // Nothing was replaced in the kernel workspace, so the document must stay
+        // untouched and the message must say that (no data loss, no fake refresh).
+        toast.toast({
+          kind: "info",
+          title: "导入完成（工作区未替换）",
+          description:
+            effect === "importedOnly"
+              ? "内核导入了文件但未将其激活为当前工作区，文档保持不变。"
+              : "DXF/IGES 导入仅生成摘要，内核工作区未修改。",
+        });
+        return;
+      }
+      // A STEP import replaces the kernel workspace, so the old DSL / snapshots /
+      // selection no longer describe anything. Clear the view, bump the monotonic
+      // revision (export probes key off it) and drop cached capability probes.
+      const previous = useCadStore.getState();
+      useCadStore.setState({
+        sourceCode: "",
+        parameters: [],
+        steps: [],
+        activeStepIndex: 0,
+        activeDecodedMesh: null,
+        activeDecodedMeshStepIndex: null,
+        selectedFaceIds: [],
+        hoveredFaceId: null,
+        lastError: null,
+        geometryRevision: previous.geometryRevision + 1,
+      });
+      useDeliveryCapabilityStore.getState().reset();
+      void connectBackend();
+      toast.toast({
+        kind: "success",
+        title: "导入完成",
+        description: "内核工作区已更新，旧文档视图已清空并重新连接…",
+      });
+    },
+    [connectBackend, toast]
+  );
 
   const close = useCallback(() => setOverlay(null), []);
 

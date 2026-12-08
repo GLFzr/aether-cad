@@ -462,12 +462,16 @@ export function truncateSourceAtStep(
       if (semicolon === -1 || semicolon - endIndex > 2000) return null;
       statementEnd = semicolon + 1;
     }
-    const sharesStatement = steps.some(
-      (candidate, index) =>
-        index > stepIndex &&
-        candidate.source_span.start_byte >= startByte &&
-        candidate.source_span.start_byte < statementEnd
-    );
+    const startIndex = byteOffsetToCharIndex(source, startByte);
+    const sharesStatement = steps.some((candidate, index) => {
+      if (index <= stepIndex) return false;
+      // `statementEnd` is a JS character index, so the candidate offset must be
+      // converted too; comparing raw UTF-8 bytes against characters silently
+      // misses shared pipeline statements in documents with a non-ASCII prefix
+      // (G4 review P1-1b).
+      const candidateStart = byteOffsetToCharIndex(source, candidate.source_span.start_byte);
+      return candidateStart >= startIndex && candidateStart < statementEnd;
+    });
     if (sharesStatement) return null;
     const truncated = source.slice(0, statementEnd);
     const keptLines = truncated.length === 0 ? 0 : truncated.split("\n").length;

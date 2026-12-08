@@ -21,6 +21,8 @@
 但在**最高风险的"回滚两种语义"**上存在 2 个 P0 级缺陷（R2 预览在真实内核路径上**必然**产生语法错误、mock 路径**不截断却显示"已重算"**；树状态投影**看不到真实的 `representation_honesty.degraded` 降级通道**，多体聚合/降级快照会显示"正常"假绿），另有 5 个 P1（UTF-8 字节 vs JS UTF-16 下标、R2 测试不可信、与 G1 抽屉 DOM 冲突、03 §4.6 失败节点缺失、live 逐键 evaluate）和若干 P2/P3。**P0-1/P0-2 关闭前不得把 G4 标为 FREEZE，也不应把 G-5/G-7 视为通过。**
 
 > **复审状态（提交 `4f17699`，2026-12-09 00:30）**：P0-1（live 语句边界 + mock 拒绝）、P0-2（`representation_honesty.degraded`）、P1-3（testid 去重）**已关闭**；剩余阻断项为 **P1-1（UTF-8 字节下标）、P1-4（失败节点）、P1-5（live 逐键 evaluate）** 与 REPORT 口径（P2-2）。逐条状态、实测命令与残余风险见 **§⑧ 复审记录**。本报告 §①–§⑦ 保留交付态原判，不改写。
+>
+> **二次复审状态（提交 `1a26daf`，2026-12-09 01:55）**：P1-1 **部分关闭**——字节→字符映射本身已修好，但 `sharesStatement` 仍混用 UTF-8 字节与 JS 字符下标，发现新的"非 ASCII 文档静默多展示后续步"漏洞（详见 **§⑨**）；P1-4/P1-5 仍开放。①–⑨ 的原判定均不改写。
 
 ### 判定条件（关闭后才算"可信"）
 
@@ -285,7 +287,7 @@ cargo test -p aether-app --test wp_i5_offline_ui
 | **P0-1b** | mock 预览假成功（链不截断却显示已重算） | **关闭** | `useFeatureTree.ts:229-240` 在 `state.mockMode` 时直接 `setPreview({status:"error", message:"离线模拟数据不支持回滚预览；连接内核后可用"})` 并 return；`preview.status==="active"` 的横幅/RollbackBar 分支在 mock 下**不可达**（`engine` 的 `mockMode ? "mock"` 分支已成死代码）。残余：无 mock 拒绝路径测试；按钮仍可点（点击后报错，非"禁用+原因"） |
 | **P0-2** | 树忽略 `representation_honesty.degraded` → 降级显示绿"正常" | **关闭（有条件）** | `model.ts::resolveStepStatus` 读 `representation_honesty.degraded / degraded_reason`（兼容旧顶层 `degraded`），优先级 fillet_checks → healing_warning → real degraded → live。契约字段核对：`SNAPSHOT_HONESTY_FIELD = "representation_honesty"`（`contract_v3.rs:354`），`RepresentationHonesty { degraded, degraded_reason }`（`:384-395`），多体聚合显式 degraded（`evaluator.rs:766-800`）。`model.test.ts` 新增"reports the kernel representation_honesty.degraded channel as degraded, never live"。残余：无真实多体聚合响应 e2e；字段缺失时仍归 `live`（契约口径为 "not stateable"，合成/mock 快照可接受，但建议区分 unknown）；`fillet_checks` 死分支保留 |
 | **P1-3** | G4 embedded 时间线 testid 与 G1 抽屉重名 | **关闭** | G4 改为 `timeline-steps-track` / `timeline-playback-progress`（`TimelineTrack.tsx:49,60`、`PlaybackControls.tsx:120`），G4 测试同步；G1 保持 `timeline-track` / `timeline-progress`（`layout/TimelineDrawer.tsx:46,57`）；全仓 grep 旧 id 仅剩 G1/AppShell 自身，无歧义。残余：展开态仍同时显示 G1 footer 轨 + G4 轨（双进度显示，P2 UX）；未加"整壳 + WorkbenchRuntime"集成测试 |
-| **P1-1** | UTF-8 字节偏移当 JS UTF-16 下标 | **开放** | 未修。新语句边界逻辑进一步依赖该假设：`endByte`/`indexOf(";")`/`start_byte` 混用字节与码元，含中文注释/字符串的源上会错位——可能把下一条语句并入截断结果或漏判 `sharesStatement` |
+| **P1-1** | UTF-8 字节偏移当 JS UTF-16 下标 | **开放** | 未修。新语句边界逻辑进一步依赖该假设：`endByte`/`indexOf(";")`/`start_byte` 混用字节与码元，含中文注释/字符串的源上会错位——可能把下一条语句并入截断结果或漏判 `sharesStatement`（`1a26daf` 部分修复，见 §⑨） |
 | **P1-2** | R2 测试只用 stub + 合成 span | **部分** | 新增 3 条边界单测（单语句截断、同管道拒绝、degraded 通道），仍无 live 内核端到端、无 mock 拒绝路径组件测试 |
 | **P1-4** | 03 §4.6 P0 失败节点 + 回滚修复入口 | **开放** | 无改动（tree/timeline 仍无失败节点） |
 | **P1-5** | live 逐键 evaluate（无 debounce/AbortSignal/序号） | **开放** | 无改动（`useEditorState.ts` 仍每键 `setSourceCode` → live 立即 `syncWithBackend`） |
@@ -318,6 +320,87 @@ cargo test -p aether-app --test wp_i5_offline_ui
 - **G4 可解除 P0 阻断**，进入 G7 集成；但"R2 语义回滚"当前应表述为"**按语句粒度的真实重算**，管道中间步不支持"，不得按"逐步回滚"宣传。
 - **剩余阻断（升级为"可信"前）**：P1-1（编码）、P1-4（失败节点/或 Lead 豁免）、P1-5（live 逐键）、P2-2（REPORT 口径）。C2/C3/C5 关闭；**C1 基本关闭（live 复验未做）、C4/C6 仍开放**（C4=编码，C6=失败节点+报告）。
 - 本报告总判定从"有条件通过"更新为：**有条件通过（P0 已清；剩 P1 三项 + REPORT 口径）**。
+
+---
+
+## ⑨ 二次复审记录（提交 `1a26daf` · 2026-12-09 01:55–02:05，仅前端只读验证）
+
+- 复审对象：`1a26daf`（父 `f9bef22`）。G4 相关改动仅 `features/tree/model.ts`（+36）与 `model.test.ts`（+34）；P1-4/P1-5/P2 相关文件均未触碰。按 Lead 要求**未跑** `vite build`/`cargo`（三构建门禁在后台），本轮只做 `tsc` + `vitest`。
+- 本节只追加，不改 §①–§⑧ 的原判定。
+
+### ⑨.1 实测（本机，只读；不含 build/cargo）
+
+```bash
+cd /g/newcad
+export PATH="/c/Users/zsfzr/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin:$PATH"
+PNPM="/c/Users/zsfzr/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/pnpm/bin/pnpm.mjs"
+
+node "$PNPM" --dir apps/workbench-ui exec tsc --noEmit      # → 0 行，exit 0
+node "$PNPM" --dir apps/workbench-ui exec vitest run src/features/tree
+# → 2 files / 39 tests passed（model 22 + panel 17）
+node "$PNPM" --dir apps/workbench-ui exec vitest run src/features/tree src/features/editor src/features/timeline
+# → 7 files / 95 tests passed
+node "$PNPM" --dir apps/workbench-ui exec vitest run        # → 64 files / 534 tests passed
+```
+
+| 项 | 实测 | Lead 声称 | 结论 |
+|---|---|---|---|
+| `tsc` | 0 错 | 0 错 | ✅ |
+| `src/features/tree` | **39 条**（model 22 + panel 17） | 41 条 | ❌ Lead 多算 2 条（P3 记账） |
+| 全仓 vitest | **64 文件 / 534 条全绿** | 534 | ✅ |
+| vite build / cargo | 按指示**未跑** | 三构建门禁后台跑 | 本轮不判（以 Lead 门禁日志为准） |
+
+### ⑨.2 P1-1 判定：**部分关闭（不能判全关）——点名一个 UTF-8 × 语句边界组合漏洞**
+
+**已修好的部分（✅）**
+- 新增 `byteOffsetToCharIndex()`（`model.ts:410-424`）：`TextEncoder` 取 UTF-8 字节、`TextDecoder` 解前缀得到 JS 字符下标；越界返回 `source.length`，异常回退旧行为。
+- `byteAccurate` 改用 `TextEncoder().encode(source).length`（`model.ts:434-445`），不再用 `source.length` 比较 UTF-8 字节偏移。
+- 截断点全部改用字符下标：`head = source.slice(0, endIndex)`、`source.indexOf(";", endIndex)`（`model.ts:455-463`）。
+- 新增 2 条测试（映射正确性 / 非 ASCII 文档语句边界截断），本机通过。
+
+**仍存在的组合漏洞（❌ P1-1b，点名）**：`sharesStatement` 判定仍混用单位（`model.ts:465-471`）——
+
+```ts
+const sharesStatement = steps.some((candidate, index) =>
+  index > stepIndex &&
+  candidate.source_span.start_byte >= startByte &&
+  candidate.source_span.start_byte < statementEnd);   // ← UTF-8 字节 vs JS 字符下标
+```
+
+`candidate.source_span.start_byte` 是 **UTF-8 字节**，`statementEnd` 是 **JS 字符下标**。当目标语句之前的非 ASCII 文本（中文头注释 / 中文参数）产生的"字节−字符差"大于"后续同语句 step 起点到语句末的字符距离"时，后续 step 被漏判为"不同语句"→ `sharesStatement=false` → 返回**整条语句**而不是 `null` → **R2 预览静默多展示后续步，而横幅仍称"已按第 i 步截断源码重算"**（P0-1 原有 over-show 类在非 ASCII 文档复发）。
+
+**可复现数值（按 `1a26daf` 源码逐行复刻该算法跑出，未调模块本身）**：
+- 源 = `// 说明：这是一个带孔盖板的模型注释，中文前缀足够长以放大 UTF-8 字节与 JS 字符之差。\n` + `let part = box(dx = 10.0mm) |> fillet(radius = 1.0mm) |> shell(thickness = 1.0mm);`
+- chars=133 / bytes=203 / excess=70；target=step0（管道中间步，本应拒绝）：
+  - `endIndex=77`、`statementEnd=132`；step1 `start_byte=151` → `151 < 132` 为 false → `sharesStatement=false`
+  - 返回的 `source` **包含 `|> fillet(...) |> shell(...)`**（后续 2 步被一并求值）
+- 对照组（ASCII 注释、短中文注释）均正确返回 `null`——说明不是完全失效，只漏判"长非 ASCII 前缀/长中文参数"场景。
+- 触发条件：`byteExcess(源在 candidate 起点之前) > charDistance(candidate 起点 → 语句末)`；中文注释约 25–30 字 + 多算子管道即命中，目标步越靠管道前段越易命中，属现实场景。
+
+**修复建议**：把 `candidate.source_span.start_byte` 也过 `byteOffsetToCharIndex()` 再与 `statementEnd` 比较（或统一到字节域：`TextEncoder().encode(source.slice(0, statementEnd)).length`）；补一条"长中文前缀 + 多算子管道中间步必须 `null`"的测试。**修好前 P1-1 只能判"映射已修、组合判定未修"，不能判关闭。**
+
+（可选 P3）`byteOffsetToCharIndex` 用非 fatal `TextDecoder`：若 `byteOffset` 落在多字节字符中间会解出 U+FFFD、下标**前向偏一位**；真实内核 span 止于 ASCII token，不会命中，但伪造 span/非内核 provider 可触发，建议按 UTF-8 边界对齐或标记不可用。
+
+### ⑨.3 其余 P1 / P2 状态（本轮复核）
+
+| 项 | 状态 | 证据 |
+|---|---|---|
+| P1-2 R2 测试可信度 | **部分** | 新增 2 条 UTF-8 单测，但仍是合成 span、无 live 内核 e2e；且未覆盖 ⑨.2 的"同语句共享 + 长非 ASCII 前缀"场景（正是当前漏洞） |
+| P1-3 testid | **关闭（维持 §⑧）** | 未回退 |
+| P1-4 失败节点（03 §4.6 P0） | **仍开放** | 本 commit 未触碰 tree/timeline；仍无"⑥ ? 未建成"节点 / 回滚修复入口 |
+| P1-5 live 逐键 evaluate | **仍开放** | `features/editor/useEditorState.ts:262` 仍每键 `setSourceCode` → live 立即 `syncWithBackend`；本 commit 未改编辑器 |
+| P2-1 发明算子 `sweep_profile` | 开放 | `features/editor/syntax.ts:106` 未动 |
+| P2-2 REPORT 口径 | 开放（更过期） | `docs/evidence/gui_waves/WP-G4/REPORT.md` 自 `fb806e1` 后未更新；仍 37 文件 / 4,222 行 / 90 条 / 62·515，§11.2 配方仍不可编译 |
+| P2-3 §4.4 分组带 / §4.5 gutter ④⑤ / 45% 弱化 | 开放 | 未动 |
+| P2-4 树↔编辑器 Tabs 联动不可同时观察 | 开放 | 未动 |
+| P2-5 mock 预览失败后 backendStatus 不恢复 | 开放 | 未动 |
+
+### ⑨.4 判定更新（不改写 §①–§⑧）
+
+- **P1-1：部分关闭**——行号映射与字节门槛已修；`sharesStatement` 单位混用未修，**P1-1b 是当前唯一已知会产生错误预览结果（静默 over-show）的缺陷**。
+- **P1-4、P1-5 仍开放**；**P2 全部开放**（P2-2 因 REPORT 未更新而加重）。
+- 整体仍 **有条件通过**；可判"可信"的前置：① 修 P1-1b + 测试；② P1-4 实现或 Lead 显式豁免；③ P1-5 给出 debounce/AbortSignal/序号方案或明确记为已知限制；④ 更新 WP-G4 REPORT 的数字与集成配方。
+- 记账 P3：`1a26daf` 提交信息称 "src/features/tree 41 条"，实测 **39 条**；本轮未复跑打包链（按指示），`1a26daf` 的 dist/清单/exe 一致性以 Lead 三构建门禁为准。
 
 ---
 
