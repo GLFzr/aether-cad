@@ -17,7 +17,7 @@
 
 **有条件通过（Conditionally Trustworthy）**。
 
-> **复审状态（整改提交 `4b1a552`，2026-12-09 01:02）**：P0-1（上下文命令假 live）、P1-1（S 死键）**已关闭**；P1-2（G3/G2 单键双表）**仅改元数据、运行时 matcher 未变，仍开放**；P1-3（菜单徽标）**部分关闭**（W 已删，`⌘⇧P`/`⌘⇧D` 残留）。逐条证据、剩余项与复审判定见 **§⑧**；§①–§⑦ 保留交付态原判不改写。**最终复审（`479bb83`，2026-12-09 01:37）见 §⑨：P1-2 已在运行时入口修复、可判关闭（2 处 HUD/右键文案残留降 P2）；P1-3 仍未关闭（该 commit 未改 `layout/shellCommands.ts`）。**
+> **复审状态（整改提交 `4b1a552`，2026-12-09 01:02）**：P0-1（上下文命令假 live）、P1-1（S 死键）**已关闭**；P1-2（G3/G2 单键双表）**仅改元数据、运行时 matcher 未变，仍开放**；P1-3（菜单徽标）**部分关闭**（W 已删，`⌘⇧P`/`⌘⇧D` 残留）。逐条证据、剩余项与复审判定见 **§⑧**；§①–§⑦ 保留交付态原判不改写。**最终复审（`479bb83`，2026-12-09 01:37）见 §⑨：P1-2 已在运行时入口修复、可判关闭（2 处 HUD/右键文案残留降 P2）；P1-3 仍未关闭（该 commit 未改 `layout/shellCommands.ts`）。** **终审 `d20954c`（§⑩）：P0/P1 全部关闭，G2 可判 FREEZE（仅剩 P2 记账与 G7 门禁重跑在途）。**
 
 架构与纪律层面质量高、可独立复现：`tsc --noEmit` 0 错；G2 定向 **11 文件 / 80 用例**全绿；全仓 **64 文件 / 522 用例**全绿；86 条目录、42 条 keymap（41 命令）、29 算子 + 4 拒绝、17 条 shell 别名、6 个未知 shell id 的"未实现"原因等均可逐条核对；三态门（live/pending/disabled）在 `registry.dispatch()` 单点收口且测试真断言"pending 不执行"；DSL 模板逐条对照 `crates/aether-lang/src/evaluator.rs` 属实（含对 05 报告 `nurbs_patch` 参数简写的正确纠偏）；零新依赖、零硬编码 hex、零外链、`cadStore/backendClient` 未被本波改动、无删测试。
 
@@ -352,3 +352,14 @@ WP-G2 的**架构底座可信**：单一 registry + 三态诚实门 + 单执行�
 ### ⑨.5 复审判定
 
 维持 **有条件通过**。条件表更新：**C1 ✅（P0-1 关闭）、C2 ✅（P1-1 关闭）、C3 ⚠️（P1-2 关闭；P1-3 未关闭）、C4 ⚠️（P2 记帐）**。P1-2 的运行时冲突已真正消除且测试改为行为断言，可判关闭；**P1-3 是当前唯一剩余的 P1 级开放项**（且与 Lead 本轮描述不符），建议 FREEZE 前一行修复或显式豁免；其余均降 P2/待办，不阻塞 WP-G2 退出。
+
+---
+
+## ⑩ 终审确认（提交 `d20954c` · 2026-12-09 01:46–02:00）
+
+- 实测：`tsc` 0 错；全仓 **64 文件 / 526 用例**全绿（G2 81、viewport 101 无回归）；`git status -- src` 干净；dist 三文件哈希与 `prebuilt.integrity.sha256` 逐一相符；无删测试。
+- **P1-3 关闭**：`shellCommands.ts:213-218/244-249` 已删 `inspect.parameters` 的 `Mod+Shift+P` 与 `deliver.diagnostics` 的 `Mod+Shift+D`（W 仍无徽标）；本机脚本重扫 27 个带 `defaultKeys` 的菜单项，与 G2 `KEYMAP` **真实冲突 0**（仅余 4 个 disabled 未实现项的 native 徽标，P2）。
+- **P2 关闭**：`ViewportHUD.tsx:164` 与 `viewportCommands.ts:359` 均改 `⇧P`；`registry.ts:306-313` 的 `missing` 现 `notifyCommand({kind:"warning"})`，不再静默；context 用例改用 face_id `2`（`CommandPalette.test.tsx:150`）。
+- 残余（均 P2，不阻塞）：context 用例仍只断言注册（face 2 不在默认 `activeStepIndex` 快照，"runs" 名强于断言）；WP-G2 REPORT/日志的 42→43、518→526 记账未更新。
+- G7 项（非 G2 代码阻塞）：`gates.log` provenance 已为 `d20954c`，但 `gates.summary` 当前 **0 字节（后台重跑中）**；G-2/G-3 终值以该次完成后为准，建议作为 Phase-17 总验收前置条件。
+- **终审结论：G2 可判 FREEZE**——P0×1、P1×3 全部关闭，仅剩 P2/记账项与在途的 G7 门禁重跑。
