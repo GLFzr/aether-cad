@@ -1,0 +1,44 @@
+== WP-G6 write-scope verification ==
+generated at: 2026-12-08T23:39:58+08:00
+
+-- new files (git status) --
+?? apps/workbench-ui/src/api/endpoints.test.ts
+?? apps/workbench-ui/src/api/endpoints.ts
+?? apps/workbench-ui/src/api/errors.test.ts
+?? apps/workbench-ui/src/api/errors.ts
+?? apps/workbench-ui/src/api/mcpClient.test.ts
+?? apps/workbench-ui/src/api/mcpClient.ts
+?? apps/workbench-ui/src/features/capabilities/
+?? apps/workbench-ui/src/features/delivery/
+?? apps/workbench-ui/src/features/diagnostics/
+?? apps/workbench-ui/src/features/import/
+?? apps/workbench-ui/src/lib/clipboard.ts
+?? apps/workbench-ui/src/lib/featureMessages.ts
+?? apps/workbench-ui/src/lib/fileDownload.ts
+
+-- forbidden-file diff owners (expect: NOT WP-G6; these are G0/G1/Lead concurrent changes) --
+ M apps/workbench-ui/src/App.tsx
+ M apps/workbench-ui/src/components/primitives/StatusPill.tsx
+ M apps/workbench-ui/src/design/contracts.ts
+ M apps/workbench-ui/src/i18n/en.ts
+ M apps/workbench-ui/src/i18n/zh-CN.ts
+?? apps/workbench-ui/src/commands/
+?? apps/workbench-ui/src/layout/
+
+-- no hardcoded 29-tool inventory: aether_ occurrences in capabilities (classification table only) --
+36
+
+-- capability inventory comes from tools/list (no static defaultTools in production code) --
+0
+
+-- refused is never rendered as an error toast: mapping lives in diagnostics toastKindFor --
+77:  if (entry.status === "refused" || entry.status === "degraded") return "warning";
+
+-- schema is never fabricated: delivery/import read schema from a receipt/response only --
+2
+
+-- package.json unchanged (no new dependency) --
+0
+
+-- dist / manifest untouched --
+0

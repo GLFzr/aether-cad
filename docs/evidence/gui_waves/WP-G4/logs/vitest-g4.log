@@ -1,0 +1,18 @@
+# WP-G4 · vitest (tree + editor + timeline)
+# date: 2026-12-08T23:57:16+08:00
+# cmd: node pnpm.mjs --dir apps/workbench-ui exec vitest run src/features/tree src/features/editor src/features/timeline
+
+ ✓ src/features/editor/syntax.test.ts (11 tests) 6ms
+ ✓ src/features/editor/spanLink.test.ts (7 tests) 4ms
+ ✓ src/features/timeline/usePlaybackLoop.test.tsx (9 tests) 20ms
+ ✓ src/features/tree/model.test.ts (17 tests) 12ms
+ ✓ src/features/timeline/TimelineDrawer.test.tsx (14 tests) 175ms
+ ✓ src/features/editor/CodeEditorPanel.test.tsx (15 tests) 179ms
+ ✓ src/features/tree/FeatureTreePanel.test.tsx (17 tests) 341ms
+ Test Files  7 passed (7)
+      Tests  90 passed (90)
+   Start at  23:57:12
+   Duration  3.00s (transform 696ms, setup 1.32s, collect 3.92s, tests 736ms, environment 4.10s, prepare 789ms)
+
+[exit code: 0]
+[elapsed_ms: 4437]

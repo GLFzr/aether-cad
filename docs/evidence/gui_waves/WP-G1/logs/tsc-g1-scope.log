@@ -1,0 +1,5 @@
+# WP-G1 · scoped tsc --noEmit (write-domain files + import closure)
+# command: tsc --noEmit --strict --jsx react-jsx --moduleResolution bundler ...
+# errors: 0
+
+exit=0

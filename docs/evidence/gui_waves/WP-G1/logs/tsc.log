@@ -1,0 +1,7 @@
+# WP-G1 · project-wide tsc --noEmit (final snapshot 2026-12-08T15:36:24Z)
+# command: pnpm exec tsc --noEmit
+
+src/api/errors.ts(165,56): error TS2366: Function lacks ending return statement and return type does not include 'undefined'.
+src/commands/icons.ts(22,3): error TS2305: Module '"lucide-react"' has no exported member 'Cube'.
+src/features/delivery/DeliveryPanel.tsx(73,7): error TS2739: Type '{ live: "delivery.status.live"; degraded: "delivery.status.degraded"; refused: "delivery.status.refused"; unknown: "delivery.status.unknown"; }' is missing the following properties from type 'Readonly<Record<StatusKind, "delivery.title" | "delivery.source.bundle" | "delivery.source.drawing" | "delivery.probing" | "delivery.refresh" | "delivery.probedAt" | "delivery.probe.cached" | ... 75 more ... | "delivery.kindDesc.drawing_summary">>': "library-only", absent
+project-tsc-exit:2

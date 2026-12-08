@@ -1,9 +1,9 @@
 /**
  * AETHER-CAD · StatusPill
  * ---------------------------------------------------------------------------
- * The four honest states from 03 §6.2 / plan §2 C12, encoded THREE ways:
- *   1. colour   — green / amber / red / grey-blue,
- *   2. shape    — circle-check / triangle-alert / square-x / dashed circle,
+ * The six honest states from plan C12 / 05 §0.1, encoded THREE ways:
+ *   1. colour   — green / amber / red / cyan / grey / grey-blue,
+ *   2. shape    — circle-check / triangle-alert / square-x / library / ban / dashed circle,
  *   3. text     — REQUIRED, never optional.
  *
  * Hard rules enforced by the props type and by code:
@@ -13,7 +13,7 @@
  *    degraded must pass the fallback value, refused must pass the reason and
  *    the "nothing changed" guarantee.
  */
-import { CircleCheck, CircleDashed, SquareX, TriangleAlert } from "lucide-react";
+import { Ban, CircleCheck, CircleDashed, Library, SquareX, TriangleAlert } from "lucide-react";
 import { useT } from "../../i18n";
 import type { StatusKind } from "../../design/contracts";
 import { STATUS_LABEL_KEYS } from "../../design/contracts";
@@ -41,6 +41,8 @@ const STATUS_ICON = {
   live: CircleCheck,
   degraded: TriangleAlert,
   refused: SquareX,
+  "library-only": Library,
+  absent: Ban,
   unknown: CircleDashed,
 } as const;
 
@@ -48,6 +50,8 @@ const STATUS_CLASSES: Record<StatusKind, string> = {
   live: "text-status-green ring-status-green/30 bg-status-green/10",
   degraded: "text-status-orange ring-status-orange/30 bg-status-orange/10",
   refused: "text-status-red ring-status-red/30 bg-status-red/10",
+  "library-only": "text-status-cyan ring-status-cyan/30 bg-status-cyan/10",
+  absent: "text-ink-3 ring-separator bg-transparent",
   unknown: "text-ink-3 ring-separator bg-fill",
 };
 

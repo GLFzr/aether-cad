@@ -39,6 +39,9 @@ export default {
           DEFAULT: "var(--fill-primary)",
           hover: "var(--fill-hover)",
           press: "var(--fill-press)",
+          // Pre-blended 40 % alias: `fill` already carries its own alpha, so an
+          // alpha modifier (`bg-fill/40`) cannot be applied to it (P1-2).
+          zebra: "var(--fill-zebra)",
         },
         ink: {
           DEFAULT: "var(--text-primary)",
@@ -54,6 +57,10 @@ export default {
         selection: {
           DEFAULT: "var(--selection-bg)",
           inactive: "var(--selection-bg-inactive)",
+          // Pre-blended 20 % alias for selected-row tints (P1-2). `selection`
+          // is a complete colour, so `bg-selection/20` would be dropped by
+          // Tailwind; use `bg-selection-tint` instead.
+          tint: "var(--selection-tint)",
         },
         focus: "var(--focus-ring)",
         // ── HIG status colours (theme-switched through CSS vars) ───────────
@@ -133,6 +140,15 @@ export default {
             fontWeight: "400",
           },
         ],
+        // 02 §3.2.2 emphasised body: same metrics as `body`, weight 500.
+        "body-em": [
+          "var(--text-body-em-size)",
+          {
+            lineHeight: "var(--text-body-em-line)",
+            letterSpacing: "var(--text-body-em-tracking)",
+            fontWeight: "500",
+          },
+        ],
         subhead: [
           "var(--text-subhead-size)",
           {
@@ -162,6 +178,17 @@ export default {
           {
             lineHeight: "var(--text-title1-line)",
             letterSpacing: "var(--text-title1-tracking)",
+            fontWeight: "400",
+          },
+        ],
+        // 02 §3.2.2 numeric readout step: 12/16, tabular figures. Tailwind's
+        // fontSize plugin cannot emit `font-variant-numeric`, so `.text-num`
+        // also declares tabular-nums in `styles/tailwind.css` (utilities layer).
+        num: [
+          "var(--text-num-size)",
+          {
+            lineHeight: "var(--text-num-line)",
+            letterSpacing: "var(--text-num-tracking)",
             fontWeight: "400",
           },
         ],

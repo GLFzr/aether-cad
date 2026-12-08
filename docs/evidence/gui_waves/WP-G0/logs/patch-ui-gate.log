@@ -1,0 +1,52 @@
+# PATCH-R1 · ui_gate check_ui_tokens.py 2026-12-08T15:53:04Z
+
+### A) against the vite product build (/tmp/ui-build-g0b/assets/index-Ddyrgim3.css)
+[0/3] using existing stylesheet: C:\Users\zsfzr\AppData\Local\Temp\ui-build-g0b\assets\index-Ddyrgim3.css
+[1/3] built CSS rules: 12/12 present
+[2/3] font-step classes checked: 12
+[3/3] selection/fill alpha usages: 8
+
+WARN  alpha utilities that generate no CSS outside the WP-G0 write domain (in-flight WPs, 8 occurrences in 4 file(s)):
+  warn  src\features\editor\CodeEditorPanel.tsx:136: bg-fill/40 silently dropped by Tailwind
+  warn  src\features\editor\CodeEditorPanel.tsx:137: bg-selection/30 silently dropped by Tailwind
+  warn  src\features\editor\CodeEditorPanel.tsx:178: selection:bg-selection/40 silently dropped by Tailwind
+  warn  src\features\editor\EditorGutter.tsx:51: bg-fill/50 silently dropped by Tailwind
+  warn  src\features\editor\EditorGutter.tsx:52: bg-selection/25 silently dropped by Tailwind
+  warn  src\features\timeline\TimelineTrack.tsx:81: bg-fill/40 silently dropped by Tailwind
+  warn  src\features\tree\TreeRow.tsx:54: bg-selection/25 silently dropped by Tailwind
+  warn  src\features\tree\TreeRow.tsx:56: bg-fill/60 silently dropped by Tailwind
+      These belong to other write domains. Replace them with the pre-blended
+      bg-selection-tint / even:bg-fill-zebra tokens (or add a tinted token) before
+      the G7 ui_gate run; use --strict to make them fatal.
+
+OK    WP-G0 token/utility gate passed (scope=all).
+[exit=0]
+
+### B) scope=g0 against a fresh Tailwind compile (repo config)
+[1/3] built CSS rules: 12/12 present
+[2/3] font-step classes checked: 7
+[3/3] selection/fill alpha usages: 8
+
+OK    WP-G0 token/utility gate passed (scope=g0).
+[exit=0]
+
+### C) default scope (all src/**/*.tsx) — other WPs are warnings
+[1/3] built CSS rules: 12/12 present
+[2/3] font-step classes checked: 12
+[3/3] selection/fill alpha usages: 8
+
+WARN  alpha utilities that generate no CSS outside the WP-G0 write domain (in-flight WPs, 8 occurrences in 4 file(s)):
+  warn  src\features\editor\CodeEditorPanel.tsx:136: bg-fill/40 silently dropped by Tailwind
+  warn  src\features\editor\CodeEditorPanel.tsx:137: bg-selection/30 silently dropped by Tailwind
+  warn  src\features\editor\CodeEditorPanel.tsx:178: selection:bg-selection/40 silently dropped by Tailwind
+  warn  src\features\editor\EditorGutter.tsx:51: bg-fill/50 silently dropped by Tailwind
+  warn  src\features\editor\EditorGutter.tsx:52: bg-selection/25 silently dropped by Tailwind
+  warn  src\features\timeline\TimelineTrack.tsx:81: bg-fill/40 silently dropped by Tailwind
+  warn  src\features\tree\TreeRow.tsx:54: bg-selection/25 silently dropped by Tailwind
+  warn  src\features\tree\TreeRow.tsx:56: bg-fill/60 silently dropped by Tailwind
+      These belong to other write domains. Replace them with the pre-blended
+      bg-selection-tint / even:bg-fill-zebra tokens (or add a tinted token) before
+      the G7 ui_gate run; use --strict to make them fatal.
+
+OK    WP-G0 token/utility gate passed (scope=all).
+[exit=0]

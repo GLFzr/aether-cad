@@ -1,0 +1,157 @@
+/**
+ * WP-G2 · ⌘K palette integration tests
+ * ---------------------------------------------------------------------------
+ * Mounts the real `<CommandLayer/>` (inside `AppProviders` for the toast/i18n
+ * stack) and drives it through real keyboard events: open, filter, run, keep
+ * open, Esc, honest pending reasons, context group, Tab argument hint and
+ * recent history.
+ */
+import { beforeEach, describe, expect, it } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+
+import { AppProviders } from "../components/AppProviders";
+import { CommandLayer } from "./CommandLayer";
+import { CATALOG_COMMANDS } from "./catalog";
+import { setCommandHost } from "./host";
+import { setCommandNotifier } from "./feedback";
+import { resetOverlays } from "./overlays";
+import { commandRegistry } from "./registry";
+import { resetShortcutScopes } from "../shortcuts/useShortcuts";
+import { useCadStore } from "../store/cadStore";
+import { seedMockWorkbenchStore } from "../test/fixtures";
+
+function renderLayer() {
+  return render(
+    <AppProviders>
+      <CommandLayer />
+    </AppProviders>
+  );
+}
+
+function openPalette() {
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+}
+
+function paletteInput(): HTMLInputElement {
+  return screen.getByTestId("command-palette-input") as HTMLInputElement;
+}
+
+function optionIds(): string[] {
+  return screen
+    .queryAllByTestId("command-palette-option")
+    .map((option) => option.getAttribute("data-command-id") ?? "");
+}
+
+beforeEach(() => {
+  resetOverlays();
+  resetShortcutScopes();
+  setCommandHost(null);
+  setCommandNotifier(null);
+  commandRegistry.reset(CATALOG_COMMANDS);
+  window.localStorage.clear();
+});
+
+describe("CommandPalette", () => {
+  it("opens with Ctrl/⌘+K, focuses the search box and closes on Escape", () => {
+    renderLayer();
+    expect(screen.queryByTestId("command-palette")).toBeNull();
+
+    openPalette();
+    expect(screen.getByTestId("command-palette")).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "命令面板" })).toBeTruthy();
+    expect(document.activeElement).toBe(paletteInput());
+
+    fireEvent.keyDown(paletteInput(), { key: "Escape" });
+    expect(screen.queryByTestId("command-palette")).toBeNull();
+  });
+
+  it("filters the catalog by title and alias", () => {
+    renderLayer();
+    openPalette();
+    const all = optionIds().length;
+    expect(all).toBeGreaterThan(30);
+
+    fireEvent.change(paletteInput(), { target: { value: "剖切" } });
+    const filtered = optionIds();
+    expect(filtered).toContain("view.section.toggle");
+    expect(filtered.length).toBeLessThan(all);
+
+    // Alias search: "bool" hits the three boolean commands.
+    fireEvent.change(paletteInput(), { target: { value: "bool" } });
+    expect(optionIds()).toEqual(
+      expect.arrayContaining(["model.boolean.union", "model.boolean.subtract", "model.boolean.intersect"])
+    );
+  });
+
+  it("shows the pending reason and refuses to fake execution", async () => {
+    seedMockWorkbenchStore();
+    const before = useCadStore.getState().sourceCode;
+    renderLayer();
+    openPalette();
+    fireEvent.change(paletteInput(), { target: { value: "剖切开关" } });
+
+    const option = screen
+      .queryAllByTestId("command-palette-option")
+      .find((candidate) => candidate.getAttribute("data-command-id") === "view.section.toggle");
+    expect(option).toBeTruthy();
+    expect(option?.getAttribute("data-state")).toBe("pending");
+    expect(within(option as HTMLElement).getByTestId("command-palette-reason").textContent).toContain("G3");
+
+    fireEvent.keyDown(paletteInput(), { key: "Enter" });
+    // Pending commands stay open (the reason is the answer) and never mutate the doc.
+    await waitFor(() => expect(screen.queryByTestId("command-palette")).not.toBeNull());
+    expect(useCadStore.getState().sourceCode).toBe(before);
+    const toast = await screen.findByTestId("toast");
+    expect(toast.textContent ?? "").toContain("命令尚未接线");
+  });
+
+  it("executes a live command with Enter and closes the palette", async () => {
+    renderLayer();
+    openPalette();
+    fireEvent.change(paletteInput(), { target: { value: "关于" } });
+    fireEvent.keyDown(paletteInput(), { key: "Enter" });
+
+    await waitFor(() => expect(screen.queryByTestId("command-palette")).toBeNull());
+    expect(screen.getByTestId("about-dialog")).toBeTruthy();
+  });
+
+  it("keeps the palette open with Alt+Enter and records recent use", async () => {
+    renderLayer();
+    openPalette();
+    fireEvent.change(paletteInput(), { target: { value: "全屏" } });
+    fireEvent.keyDown(paletteInput(), { key: "Enter", altKey: true });
+
+    await waitFor(() => expect(commandRegistry.getRecentIds()[0]).toBe("view.fullscreen"));
+    expect(screen.queryByTestId("command-palette")).not.toBeNull();
+
+    // Reopening shows the recent group.
+    fireEvent.keyDown(paletteInput(), { key: "Escape" });
+    openPalette();
+    expect(screen.getByText("最近使用")).toBeTruthy();
+    expect(optionIds()).toContain("view.fullscreen");
+  });
+
+  it("adds a context group when faces are selected", () => {
+    seedMockWorkbenchStore();
+    const state = useCadStore.getState();
+    const stepIndex = state.steps.findIndex((candidate) => candidate.faces.length >= 1);
+    const step = state.steps[stepIndex];
+    useCadStore.setState({ activeStepIndex: stepIndex, selectedFaceIds: [step.faces[0].face_id] });
+    renderLayer();
+    openPalette();
+    // The group heading is "上下文"; each option also shows its group label, so
+    // at least two occurrences must exist.
+    expect(screen.getAllByText("上下文").length).toBeGreaterThanOrEqual(2);
+    expect(optionIds()).toContain("context.face.metrics");
+  });
+
+  it("shows the argument hint on Tab for a parameterized command", () => {
+    renderLayer();
+    openPalette();
+    fireEvent.change(paletteInput(), { target: { value: "圆角" } });
+    expect(optionIds()[0]).toBe("model.fillet");
+    fireEvent.keyDown(paletteInput(), { key: "Tab" });
+    const hint = screen.getByTestId("command-palette-argument-hint");
+    expect(hint.textContent ?? "").toContain("radius");
+  });
+});

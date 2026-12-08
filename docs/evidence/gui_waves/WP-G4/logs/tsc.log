@@ -1,0 +1,9 @@
+# WP-G4 · tsc --noEmit (whole workbench-ui)
+# date: 2026-12-08T23:57:11+08:00
+# cmd: node pnpm.mjs --dir apps/workbench-ui exec tsc --noEmit
+
+
+
+[exit code: 0]
+[elapsed_ms: 3232]
+[G4-scope errors: 0]

@@ -15,8 +15,13 @@
  *    docs/evidence/gui_waves/WP-G0/REPORT.md §2.
  */
 
-/** Resolved theme name (the provider turns ThemeMode "system" into one of these). */
-export type ThemeName = "light" | "dark";
+import type { ResolvedTheme } from "./contracts";
+
+/**
+ * Resolved theme name (the provider turns ThemeMode "system" into one of these).
+ * Alias of the frozen `ResolvedTheme` contract — one definition only (P2-1).
+ */
+export type ThemeName = ResolvedTheme;
 
 /** All semantic colours, both themes. Values are CSS colour strings. */
 export interface SemanticPalette {
@@ -41,7 +46,11 @@ export interface SemanticPalette {
   fill: string;
   fillHover: string;
   fillPress: string;
+  /** Pre-blended 40 % fill (table zebra rows) — alpha modifiers cannot apply. */
+  fillZebra: string;
   selection: string;
+  /** Pre-blended 20 % selection (selected rows). */
+  selectionTint: string;
   selectionInactive: string;
   focus: string;
   accent: string;
@@ -53,6 +62,11 @@ export interface SemanticPalette {
   matThick: string;
   matPopover: string;
   matScrim: string;
+  /** Opaque fallbacks used when blur is unavailable (interacting/low tier). */
+  matSolidThin: string;
+  matSolidRegular: string;
+  matSolidThick: string;
+  matSolidPopover: string;
 }
 
 /** HIG system status colours (one per semantic role). */
@@ -98,7 +112,9 @@ export const palette: Record<ThemeName, ThemePalette> = {
       fill: "rgba(0, 0, 0, 0.06)",
       fillHover: "rgba(0, 0, 0, 0.09)",
       fillPress: "rgba(0, 0, 0, 0.14)",
+      fillZebra: "rgba(0, 0, 0, 0.024)",
       selection: "#0088FF",
+      selectionTint: "rgba(0, 136, 255, 0.20)",
       selectionInactive: "#DCDCDC",
       focus: "rgba(0, 136, 255, 0.55)",
       accent: "#0088FF",
@@ -109,6 +125,10 @@ export const palette: Record<ThemeName, ThemePalette> = {
       matThick: "rgba(245, 245, 247, 0.86)",
       matPopover: "rgba(255, 255, 255, 0.96)",
       matScrim: "rgba(0, 0, 0, 0.35)",
+      matSolidThin: "#FCFCFD",
+      matSolidRegular: "#F8F8FA",
+      matSolidThick: "#F5F5F7",
+      matSolidPopover: "#FFFFFF",
     },
     status: {
       red: "#FF383C",
@@ -139,7 +159,9 @@ export const palette: Record<ThemeName, ThemePalette> = {
       fill: "rgba(255, 255, 255, 0.10)",
       fillHover: "rgba(255, 255, 255, 0.14)",
       fillPress: "rgba(255, 255, 255, 0.20)",
+      fillZebra: "rgba(255, 255, 255, 0.04)",
       selection: "#0091FF",
+      selectionTint: "rgba(0, 145, 255, 0.20)",
       selectionInactive: "#3F3F42",
       focus: "rgba(0, 145, 255, 0.65)",
       accent: "#0091FF",
@@ -150,6 +172,10 @@ export const palette: Record<ThemeName, ThemePalette> = {
       matThick: "rgba(22, 22, 24, 0.86)",
       matPopover: "rgba(44, 44, 46, 0.96)",
       matScrim: "rgba(0, 0, 0, 0.35)",
+      matSolidThin: "#242426",
+      matSolidRegular: "#1C1C1E",
+      matSolidThick: "#161618",
+      matSolidPopover: "#2C2C2E",
     },
     status: {
       red: "#FF4245",
@@ -188,16 +214,20 @@ export const space = {
   12: 64,
 } as const;
 
-/** The only 8 font sizes allowed in the UI (§3.2.2). */
+/** The only font sizes allowed in the UI (§3.2.2). */
 export const fontSize = {
   caption2: { size: 10, lineHeight: 13, letterSpacing: 0.12, weight: 400 },
   caption: { size: 11, lineHeight: 13, letterSpacing: 0.06, weight: 400 },
   footnote: { size: 12, lineHeight: 16, letterSpacing: 0, weight: 400 },
   body: { size: 13, lineHeight: 16, letterSpacing: -0.08, weight: 400 },
+  /** Emphasised body: same metrics as `body`, weight 500 (toast/empty titles). */
+  bodyEm: { size: 13, lineHeight: 16, letterSpacing: -0.08, weight: 500 },
   subhead: { size: 15, lineHeight: 20, letterSpacing: -0.23, weight: 500 },
   title3: { size: 17, lineHeight: 22, letterSpacing: -0.43, weight: 600 },
   title2: { size: 20, lineHeight: 25, letterSpacing: -0.45, weight: 600 },
   title1: { size: 26, lineHeight: 32, letterSpacing: 0.22, weight: 400 },
+  /** Numeric readout step; tabular figures are added by the `text-num` utility. */
+  num: { size: 12, lineHeight: 16, letterSpacing: 0, weight: 400 },
 } as const;
 
 /** Font size token name. */
@@ -320,10 +350,16 @@ export const cssVars = {
   fillPrimary: "--fill-primary",
   fillHover: "--fill-hover",
   fillPress: "--fill-press",
+  fillZebra: "--fill-zebra",
   separator: "--separator",
   borderStrong: "--border-strong",
   selectionBg: "--selection-bg",
+  selectionTint: "--selection-tint",
   selectionBgInactive: "--selection-bg-inactive",
+  matSolidThin: "--mat-solid-thin",
+  matSolidRegular: "--mat-solid-regular",
+  matSolidThick: "--mat-solid-thick",
+  matSolidPopover: "--mat-solid-popover",
   focusRing: "--focus-ring",
   sysRed: "--sys-red",
   sysOrange: "--sys-orange",

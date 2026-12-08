@@ -1,0 +1,17 @@
+# PATCH-R1 · regression proof: new tests vs PRE-FIX code 2026-12-08T15:53:30Z
+# Temporary revert: Dialog/Popover effect deps [open, cb]; NumberInput emit() without change detection.
+
+## BEFORE fix (expect RED)
+   × Popover > focuses the panel on open and keeps focus in a field across parent re-renders 56ms
+   × NumberInput > commit is emitted once and only for real changes > commits exactly once when Enter is followed by blur 9ms
+   × NumberInput > commit is emitted once and only for real changes > does not commit after Escape restored the draft (then blur) 7ms
+   × NumberInput > commit is emitted once and only for real changes > does not commit a step that a clamp leaves unchanged 5ms
+   × Dialog > keeps focus inside a dialog input while the parent re-renders 15ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  3 failed (3)
+      Tests  5 failed | 14 passed (19)
+
+## AFTER restore of the fix (expect GREEN)
+ Test Files  3 passed (3)
+      Tests  19 passed (19)
+[end]

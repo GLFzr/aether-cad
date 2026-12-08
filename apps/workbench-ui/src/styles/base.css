@@ -161,13 +161,19 @@
   }
 
   /* ── Interaction blur lock (§5.3): while orbiting/dragging, no backdrop
-   *    sampling on the viewport is affordable. Blur is removed, and the
-   *    material keeps a solid-ish background supplied by the quality tokens. */
+   *    sampling on the viewport is affordable. Blur is removed here; the
+   *    opaque material swap (`--mat-*-bg` → `--mat-solid-*`) is a `:root` state
+   *    override in tokens.css so it survives Tailwind's JIT even when a
+   *    material class is not used by content yet. Without blur a 62–86 %
+   *    translucent plate cannot hold text contrast (§5.1), hence the fallback
+   *    and the high-contrast primary ink. */
   :root[data-interacting="true"] .mat-thin,
   :root[data-interacting="true"] .mat-regular,
-  :root[data-interacting="true"] .mat-thick {
+  :root[data-interacting="true"] .mat-thick,
+  :root[data-interacting="true"] .mat-popover {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+    color: var(--text-primary);
     transition: background-color var(--dur-fast) linear;
   }
 

@@ -11,6 +11,8 @@
  * story (03 §6.2, plan §2 C12).
  */
 
+import type { Locale } from "../design/contracts";
+
 /** One term, localised. */
 export interface GlossaryEntry {
   /** Short display term (zh-CN). */
@@ -160,7 +162,7 @@ export function getGlossaryEntry(key: string): GlossaryEntry | undefined {
  */
 export function glossaryText(
   key: string,
-  locale: "zh-CN" | "en"
+  locale: Locale
 ): { term: string; definition: string } | null {
   const entry = getGlossaryEntry(key);
   if (!entry) return null;

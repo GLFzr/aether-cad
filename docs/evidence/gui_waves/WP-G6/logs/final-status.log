@@ -1,0 +1,26 @@
+== WP-G6 final status (2026-12-08) ==
+-- G6 isolated tsc --
+exit 0; log: logs/tsc-g6.log (empty = 0 errors)
+-- G6 vitest --
+ Test Files  7 passed (7)
+      Tests  42 passed (42)
+-- full tsc (parallel WP failures, outside G6 write scope) --
+src/features/timeline/TimelineDrawer.test.tsx
+-- full vitest --
+ Test Files  1 failed | 50 passed (51)
+      Tests  7 failed | 420 passed (427)
+-- G6 files (new) --
+?? apps/workbench-ui/src/api/endpoints.test.ts
+?? apps/workbench-ui/src/api/endpoints.ts
+?? apps/workbench-ui/src/api/errors.test.ts
+?? apps/workbench-ui/src/api/errors.ts
+?? apps/workbench-ui/src/api/mcpClient.test.ts
+?? apps/workbench-ui/src/api/mcpClient.ts
+?? apps/workbench-ui/src/features/capabilities/
+?? apps/workbench-ui/src/features/delivery/
+?? apps/workbench-ui/src/features/diagnostics/
+?? apps/workbench-ui/src/features/import/
+?? apps/workbench-ui/src/lib/clipboard.ts
+?? apps/workbench-ui/src/lib/featureMessages.ts
+?? apps/workbench-ui/src/lib/fileDownload.ts
+?? docs/evidence/gui_waves/WP-G6/

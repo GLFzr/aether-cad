@@ -1,0 +1,11 @@
+# tsc --noEmit (apps/workbench-ui) — full tree
+# ran: 2026-12-08 23:29:46 +0800
+# cmd: node pnpm.mjs --dir apps/workbench-ui exec tsc --noEmit
+# note: full-tree tsc is RED only because concurrent WP-G1/G3/G4/G6 files are mid-flight (see list); WP-G5 files have zero errors.
+
+src/commands/host.ts(176,19): error TS2698: Spread types may only be created from object types.
+src/commands/registry.ts(37,34): error TS2307: Cannot find module './catalog' or its corresponding type declarations.
+src/features/viewport/__tests__/viewportStore.test.ts(13,8): error TS2307: Cannot find module '../../store/viewportStore' or its corresponding type declarations.
+
+EXIT=2
+ERROR_COUNT=3

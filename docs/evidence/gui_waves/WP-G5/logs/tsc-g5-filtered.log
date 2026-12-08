@@ -1,0 +1,5 @@
+# tsc --noEmit --noUnusedLocals --noUnusedParameters (stricter, G5 filter)
+# ran: 2026-12-08 23:27:49 +0800
+
+NO ERRORS IN WP-G5 FILES (strict unused check)
+EXIT=2 (whole tree)

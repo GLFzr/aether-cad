@@ -1,0 +1,17 @@
+# vitest run (WP-G5 test files)
+# ran: 2026-12-08 23:31:52 +0800
+# cmd: node pnpm.mjs --dir apps/workbench-ui exec vitest run src/features/params src/features/inspector
+
+
+ RUN  v2.1.9 G:/newcad/apps/workbench-ui
+
+ ✓ src/features/inspector/InspectorPanel.test.tsx (17 tests) 192ms
+ ✓ src/features/params/ParamsPanel.test.tsx (13 tests) 374ms
+
+ Test Files  2 passed (2)
+      Tests  30 passed (30)
+   Start at  23:31:49
+   Duration  2.63s (transform 335ms, setup 290ms, collect 1.55s, tests 566ms, environment 873ms, prepare 162ms)
+
+
+EXIT=0

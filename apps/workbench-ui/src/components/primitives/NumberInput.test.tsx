@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NumberInput } from "./NumberInput";
 import { formatNumber, parseNumericInput, stepNumber } from "./format";
@@ -99,6 +99,95 @@ describe("NumberInput", () => {
     fireEvent.keyDown(input, { key: "Escape" });
     fireEvent.blur(input);
     expect(input.value).toBe("7");
+  });
+
+  // ── P1-4: `onCommit` is one transaction per user action ────────────────────
+  describe("commit is emitted once and only for real changes", () => {
+    it("commits exactly once when Enter is followed by blur", () => {
+      const onCommit = vi.fn();
+      const onChange = vi.fn();
+      function CountedHarness() {
+        const [value, setValue] = useState(5);
+        return (
+          <NumberInput
+            value={value}
+            min={0}
+            max={10}
+            step={1}
+            onChange={(next) => {
+              onChange(next);
+              setValue(next);
+            }}
+            onCommit={onCommit}
+          />
+        );
+      }
+      render(<CountedHarness />);
+      const input = screen.getByRole("spinbutton") as HTMLInputElement;
+
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value: "8" } });
+      fireEvent.keyDown(input, { key: "Enter" });
+      fireEvent.blur(input);
+
+      expect(onCommit).toHaveBeenCalledTimes(1);
+      expect(onCommit).toHaveBeenLastCalledWith(8);
+      // Enter already committed; blur must not emit a second transaction.
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(input.value).toBe("8");
+    });
+
+    it("does not commit after Escape restored the draft (then blur)", () => {
+      const onCommit = vi.fn();
+      const onChange = vi.fn();
+      render(
+        <NumberInput value={7} min={0} max={100} step={1} onChange={onChange} onCommit={onCommit} />
+      );
+      const input = screen.getByRole("spinbutton") as HTMLInputElement;
+
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value: "42" } });
+      fireEvent.keyDown(input, { key: "Escape" });
+      fireEvent.blur(input);
+
+      expect(onCommit).not.toHaveBeenCalled();
+      expect(onChange).not.toHaveBeenCalled();
+      expect(input.value).toBe("7");
+    });
+
+    it("does not commit a step that a clamp leaves unchanged", () => {
+      const atMax = vi.fn();
+      const { unmount } = render(
+        <NumberInput value={10} min={0} max={10} step={1} onChange={vi.fn()} onCommit={atMax} />
+      );
+      const maxInput = screen.getByRole("spinbutton") as HTMLInputElement;
+      fireEvent.keyDown(maxInput, { key: "ArrowUp" });
+      fireEvent.click(screen.getByRole("button", { name: "增加" }));
+      expect(atMax).not.toHaveBeenCalled();
+      unmount();
+
+      const atMin = vi.fn();
+      render(
+        <NumberInput value={0} min={0} max={10} step={1} onChange={vi.fn()} onCommit={atMin} />
+      );
+      const minInput = screen.getByRole("spinbutton") as HTMLInputElement;
+      fireEvent.keyDown(minInput, { key: "ArrowDown" });
+      fireEvent.click(screen.getByRole("button", { name: "减少" }));
+      expect(atMin).not.toHaveBeenCalled();
+    });
+
+    it("commits once for a normal edit", () => {
+      const onCommit = vi.fn();
+      render(<Harness value={5} min={0} max={10} step={1} onCommit={onCommit} />);
+      const input = screen.getByRole("spinbutton") as HTMLInputElement;
+
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value: "6" } });
+      fireEvent.blur(input);
+
+      expect(onCommit).toHaveBeenCalledTimes(1);
+      expect(onCommit).toHaveBeenLastCalledWith(6);
+    });
   });
 });
 

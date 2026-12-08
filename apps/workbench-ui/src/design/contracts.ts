@@ -58,13 +58,32 @@ export const DENSITIES: readonly Density[] = ["compact", "regular"] as const;
  * Hard rules (03 §6.2): every pill also carries text; colour is never the only
  * channel (shape + text required); `unknown` is never rendered as success.
  */
-export type StatusKind = "live" | "degraded" | "refused" | "unknown";
+export type StatusKind =
+  | "live"
+  | "degraded"
+  | "refused"
+  | "library-only"
+  | "absent"
+  | "unknown";
 
-/** Four states in canonical display order. */
+/**
+ * Six states in canonical display order.
+ *
+ * The first four mirror the Gate-S result vocabulary (`pass`/`refused`/`lie`/`unknown`
+ * collapsed onto the product's honesty states); `library-only` and `absent` come from the
+ * kernel capability matrix (05 §0.1) and describe *where* a capability lives rather than
+ * how a particular run behaved:
+ *  - `library-only` — implemented and tested in a crate, but reachable from neither the
+ *    product HTTP surface nor `/api/mcp` (must read "库级，产品不可达");
+ *  - `absent`       — no implementation at all (must read "未实现", never faked).
+ * Plan C12 requires all six; see the G0 review P1-5 and the WP-G0 patch note.
+ */
 export const STATUS_KINDS: readonly StatusKind[] = [
   "live",
   "degraded",
   "refused",
+  "library-only",
+  "absent",
   "unknown",
 ] as const;
 
@@ -73,6 +92,8 @@ export const STATUS_LABEL_KEYS: Readonly<Record<StatusKind, string>> = {
   live: "status.live",
   degraded: "status.degraded",
   refused: "status.refused",
+  "library-only": "status.libraryOnly",
+  absent: "status.absent",
   unknown: "status.unknown",
 };
 

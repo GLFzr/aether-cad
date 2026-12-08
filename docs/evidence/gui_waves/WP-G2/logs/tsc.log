@@ -1,0 +1,4 @@
+$ node pnpm.mjs --dir apps/workbench-ui exec tsc --noEmit
+date: 2026-12-09T00:06:18+08:00
+
+[exit code: 0]

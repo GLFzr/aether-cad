@@ -88,6 +88,18 @@ export function Dialog({
   const descriptionId = description ? `dialog-description-${autoId}` : undefined;
   const panelRef = useRef<HTMLDivElement | null>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
+  /**
+   * Latest `onClose` without putting it in the effect dependencies.
+   * Callers pass inline callbacks (`onClose={() => setOpen(false)}`), so a
+   * dependency on the prop made the focus effect re-run on *every* parent
+   * render: cleanup restored focus to the trigger, setup then yanked it back to
+   * the first focusable element — one lost keystroke per typed character in any
+   * controlled input inside the dialog (review P1-3).
+   */
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -102,7 +114,7 @@ export function Dialog({
       if (!panel) return;
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (event.key !== "Tab") return;
@@ -129,7 +141,9 @@ export function Dialog({
       document.removeEventListener("keydown", onDocumentKeyDown);
       restoreFocusRef.current?.focus?.();
     };
-  }, [open, onClose]);
+    // Intentionally `[open]` only: callbacks are read through refs so a parent
+    // re-render cannot tear down / re-run the focus trap (review P1-3).
+  }, [open]);
 
   if (!open || typeof document === "undefined") return null;
 

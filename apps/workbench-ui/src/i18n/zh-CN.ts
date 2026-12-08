@@ -148,6 +148,8 @@ export const zhCN = {
   "status.live": "正常",
   "status.degraded": "已降级",
   "status.refused": "已拒绝",
+  "status.libraryOnly": "仅库级",
+  "status.absent": "未实现",
   "status.unknown": "未结算",
   "status.offline": "离线",
   "status.syncing": "同步中",

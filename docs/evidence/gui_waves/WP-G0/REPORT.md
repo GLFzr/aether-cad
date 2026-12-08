@@ -3,19 +3,19 @@
 | 项 | 值 |
 |---|---|
 | 工作包 | WP-G0（Phase 17 GUI 深度重构 · W1） |
-| 状态 | **完成**（`tsc --noEmit` 0 错；`vitest run` 125/125 绿，其中原有 58 条全绿） |
+| 状态 | **完成**（`tsc --noEmit` 0 错；`vitest run` G0 定向 16 文件 81 条全绿；原 125 条基线全绿）。**补丁 PATCH-R1 已关闭 REVIEW 的 C1–C4/C6/C7**（详见文末「REVIEW 整改记录」与 `PATCH_R1.md`） |
 | 日期 | 2026-12-08 |
-| 基线 | `master@7a9e579`（本 WP 未 commit） |
-| 写域 | `apps/workbench-ui/src/{styles,design,components/primitives,i18n}/**`、`src/main.tsx`、`src/index.css`、`tailwind.config.js`、`index.html`、`docs/evidence/gui_waves/WP-G0/**` |
+| 基线 | `master@7a9e579`；本 WP 提交 `5a948c9`；REVIEW 整改补丁 PATCH-R1 为工作树改动（未提交） |
+| 写域 | `apps/workbench-ui/src/{styles,design,components/primitives,i18n}/**`、`src/components/AppProviders.tsx`（全局壳必需，REVIEW P2-2 已登记）、`src/main.tsx`、`src/index.css`、`tailwind.config.js`、`index.html`、`tools/ui_gate/check_ui_tokens.py`（新增门禁脚本）、`docs/evidence/gui_waves/WP-G0/**` |
 | 依据 | `docs/GUI_OVERHAUL_PLAN.md` §2/§3/§4/§5/§7；`docs/evidence/gui_research/02_macos_design_language.md`；`01_current_ui_audit.md` §5.1/§5.3；`03_industrial_cad_ux_patterns.md` §1.4/§6 |
-| 规模 | 新增/改写源文件 46 个 · 非测试源码 **6,830 行** · 测试 1,265 行 / 67 条 · 设计 token **131 个**（CSS 唯一真源） |
+| 规模 | 新增/改写源文件 46 个 · 非测试源码 **6,830 行** · 测试 1,265 行 / 67 条 · 设计 token **131 个**（CSS 唯一真源）；PATCH-R1 后 **143 个 token / 253 处声明**、测试 **81 条**（+14，见文末） |
 
 ---
 
 ## 0. 摘要（给 Lead 的 6 行）
 
 1. **唯一设计真源已建立**：`src/styles/tokens.css`（131 个 CSS 变量，light/dark + 系统首帧回退 + 低质量降级档）→ `tailwind.config.js` 只做别名（保留默认调色板，旧 `App.tsx` 的 slate/emerald 类不失效）→ `src/design/tokens.ts` 给 three.js / 画布 / 布局数学提供同源 TS 镜像。
-2. **29 个通用控件**全部受控、键盘可达、四态齐备、`focus-visible` 统一、图标只用 `lucide-react`（`strokeWidth 1.5` + `absoluteStrokeWidth`）。含 `Menu/MenuItem`（计划 §5 G0 列出的项）。
+2. **28 个通用控件模块（34 个导出组件）** 全部受控、键盘可达、四态齐备、`focus-visible` 统一、图标只用 `lucide-react`（`strokeWidth 1.5` + `absoluteStrokeWidth`）。含 `Menu/MenuItem`（计划 §5 G0 列出的项）。
 3. **跨包接口冻结**在 `src/design/contracts.ts`（`PanelSlot`/`ThemeMode`/`Density`/`StatusKind` 四态/`CommandDescriptor`/`ToastKind`/`NumberFormatSpec`/`Locale`），后续 WP 只允许 import，不允许改。
 4. **i18n 骨架**：zh-CN 默认 191 词条 + en 全量镜像（漏译是编译错误）+ 16 条术语表；缺 key → 英文回退 + DEV `console.warn`，永不抛错；语言持久化并把 `<html lang>` 同步。
 5. **全局壳**：`AppProviders` = ErrorBoundary（白屏兜底 ErrorState + 重试）+ ThemeProvider（data-theme/class/color-scheme）+ ToastProvider + i18n init；`main.tsx` 包住 **未改动的** `App.tsx`。
@@ -29,11 +29,11 @@
 
 | 文件 | 行数 | 用途 |
 |---|---:|---|
-| `apps/workbench-ui/src/styles/tokens.css` | 334 | **唯一设计真源**：语义色、系统状态色、字体栈、8 档字号+行高+字距、间距、圆角+concentric、材质、阴影三档、hairline、动效三档、控件/行/栏高、图标尺寸、`--blur-budget-*`；`[data-theme]` 双主题 + `prefers-color-scheme` 首帧回退 + `[data-quality]` 降级 |
-| `apps/workbench-ui/src/styles/base.css` | 225 | `@layer base`：字体栈、`html,body,#root` 全高、`::selection`、细滚动条、统一 `:focus-visible` 焦点环、`prefers-reduced-motion` + `[data-reduced-motion]`、`[data-interacting="true"]` 关模糊、动画 keyframes |
-| `apps/workbench-ui/src/styles/tailwind.css` | 136 | 导入 tokens/base + `@tailwind` 指令；`@layer components` 材质类（`mat-chrome/thin/regular/thick/popover/scrim`）、hairline、进场动画；`@layer utilities`（`rounded-concentric`/`tnum`/`scroll-under-chrome`/`truncate-line`/`hit-area`） |
+| `apps/workbench-ui/src/styles/tokens.css` | 410 | **唯一设计真源**：语义色、系统状态色、字体栈、10 档字号+行高+字距、间距、圆角+concentric、材质、阴影三档、hairline、动效三档、控件/行/栏高、图标尺寸、`--blur-budget-*`；`[data-theme]` 双主题 + `prefers-color-scheme` 首帧回退 + `[data-quality]` 降级 + `[data-interacting]`/`prefers-reduced-transparency` 的不透明材料回退（PATCH-R1） |
+| `apps/workbench-ui/src/styles/base.css` | 231 | `@layer base`：字体栈、`html,body,#root` 全高、`::selection`、细滚动条、统一 `:focus-visible` 焦点环、`prefers-reduced-motion` + `[data-reduced-motion]`、`[data-interacting="true"]` 关模糊+提升文字对比、动画 keyframes |
+| `apps/workbench-ui/src/styles/tailwind.css` | 172 | 导入 tokens/base + `@tailwind` 指令；`@layer components` 材质类（`mat-chrome/thin/regular/thick/popover/scrim`）、**§5.3 低质量档/reduced-transparency 的 `backdrop-filter:none` 降级**（PATCH-R1）、hairline、进场动画；`@layer utilities`（`rounded-concentric`/`tnum`/`text-num`/`scroll-under-chrome`/`truncate-line`/`hit-area`） |
 | `apps/workbench-ui/src/index.css` | 11 | 仅 `@import "./styles/tailwind.css"`（纯再导出，避免双入口） |
-| `apps/workbench-ui/tailwind.config.js` | 277 | §3.8 `theme.extend` 别名：语义色映射 CSS 变量、fontFamily、fontSize（含字距/字重）、spacing、borderRadius、boxShadow、backdropBlur/Saturate、transitionTimingFunction/Duration、height/width/minHeight/zIndex；**`theme.extend` 保留默认调色板**；`darkMode:"class"`；`future.hoverOnlyWhenSupported` |
+| `apps/workbench-ui/tailwind.config.js` | 304 | §3.8 `theme.extend` 别名：语义色映射 CSS 变量（含 `fill.zebra` / `selection.tint` 预混色，PATCH-R1）、fontFamily、fontSize（含 `num` 12/16、`body-em` 13/16/500，含字距/字重）、spacing、borderRadius、boxShadow、backdropBlur/Saturate、transitionTimingFunction/Duration、height/width/minHeight/zIndex；**`theme.extend` 保留默认调色板**；`darkMode:"class"`；`future.hoverOnlyWhenSupported` |
 | `apps/workbench-ui/index.html` | 12 | `lang="zh-CN"`（默认语言）；保留 `AETHER-CAD Industrial Workbench` 标题子串与 `id="root"`；移除旧 `class="dark"` 与 body 上硬编码 slate 类（否则浅色主题永远被旧类覆盖）；**0 外链** |
 | `apps/workbench-ui/src/main.tsx` | 13 | `AppProviders` 包住未改动的 `App`（StrictMode 保留） |
 
@@ -100,7 +100,9 @@
 
 | 文件 | 行数 | 内容 |
 |---|---:|---|
-| `primitives/*.test.tsx`（14 个） | 1,265 | 新增 67 条测试（见 §6） |
+| `primitives/*.test.tsx`（15 个）+ `styles/token-contract.test.ts`（1 个） | 1,562 | 81 条测试（PATCH-R1 后；原 67 条 + 14 条，见 §6） |
+| `docs/evidence/gui_waves/WP-G0/logs/patch-*.log`（7 个） | — | PATCH-R1 定向证据：tsc / 定向 vitest / 全树 vitest / vite build / 产物 CSS 断言 / ui_gate / 先红后绿回归证明 |
+| `tools/ui_gate/check_ui_tokens.py` | 361 | 离线门禁（PATCH-R1 新增）：真实 Tailwind 编译 + `src/**/*.tsx` 扫描 + 产物 CSS 规则断言 |
 | `docs/evidence/gui_waves/WP-G0/logs/tsc.log` | — | `tsc --noEmit` 完整输出 + 退出码 + 耗时 |
 | `.../logs/vitest.log` | — | `vitest run` 完整输出 + 退出码 + 耗时 |
 | `.../logs/vite-build.log` | — | 仓库外临时目录生产构建完整输出 |
@@ -136,11 +138,13 @@
 | 三级/单位 | `--text-tertiary` | `semantic.ink3` | `text-ink-3` |
 | 禁用文字 | `--text-quaternary` | `semantic.ink4` | `text-ink-4` |
 | 控件常态填充 | `--fill-primary` | `semantic.fill` | `bg-fill` |
+| 斑马行填充（40% 预混） | `--fill-zebra` | `semantic.fillZebra` | `even:bg-fill-zebra`（**不能写 `bg-fill/40`**：`fill` 自带 alpha，见 P1-2） |
 | hover 填充 | `--fill-hover` | `semantic.fillHover` | `bg-fill-hover` |
 | 按下填充 | `--fill-press` | `semantic.fillPress` | `bg-fill-press` |
 | hairline | `--separator` | `semantic.separator` | `border-separator` `bg-separator` `ring-separator` |
 | 输入框描边 | `--border-strong` | `semantic.borderStrong` | `border-border-strong` `ring-border-strong` |
-| 键盘选中 | `--selection-bg` | `semantic.selection` | `bg-selection` `bg-selection/20` |
+| 键盘选中 | `--selection-bg` | `semantic.selection` | `bg-selection`（**不能写 `bg-selection/20`**，见 P1-2） |
+| 选中行 tint（20% 预混） | `--selection-tint` | `semantic.selectionTint` | `bg-selection-tint` |
 | 非活动选中 | `--selection-bg-inactive` | `semantic.selectionInactive` | `bg-selection-inactive` |
 | 焦点环 | `--focus-ring` | `semantic.focus` | `outline-focus` `shadow-focus`（+ base 层 `:focus-visible`） |
 | 红 destructive | `--sys-red` | `status.red` | `bg-status-red` `text-status-red` `ring-status-red` |
@@ -160,10 +164,11 @@
 | 材质：菜单/HUD | `--mat-thick-bg` `--mat-thick-saturate` `--blur-thick` | `semantic.matThick` `blur.thick` | `.mat-thick` + `backdrop-blur-thick` |
 | 材质：popover/tooltip | `--mat-popover-bg` `--blur-popover` | `semantic.matPopover` `blur.popover` | `.mat-popover` + `backdrop-blur-popover` |
 | 材质：遮罩 | `--mat-scrim` | `semantic.matScrim` | `.mat-scrim` |
+| 材质：不透明回退（无 blur 时） | `--mat-solid-thin/-regular/-thick/-popover` | `semantic.matSolid*` | `.mat-*` 在 `[data-interacting="true"]` 或 `prefers-reduced-transparency` 下自动换用 |
 
 > 深色值在 `[data-theme="dark"]` 块中同名覆盖；TS `palette.dark` 同步给出。`tailwind.config.js` 用 `rgb(var(--x) / <alpha-value>)` 的语义组：`canvas/surface/accent/status`；用 `var(--x)` 的组：`fill/ink/separator/border/selection/focus`（报告 §3.8 的同一取舍）。
 
-### 2.3 字体与字号阶梯（8 档，唯一允许的 size）
+### 2.3 字体与字号阶梯（10 档，唯一允许的 size）
 
 | CSS 变量 | TS token | Tailwind class | 值（size/line/tracking/weight） |
 |---|---|---|---|
@@ -173,12 +178,14 @@
 | `--text-caption-*` | `fontSize.caption` | `text-caption` | 11 / 13 / +0.06 / 400 |
 | `--text-footnote-*` | `fontSize.footnote` | `text-footnote` | 12 / 16 / 0 / 400 |
 | `--text-body-*` | `fontSize.body` | `text-body` | 13 / 16 / −0.08 / 400 |
+| `--text-body-em-*`（PATCH-R1） | `fontSize.bodyEm` | `text-body-em` | 13 / 16 / −0.08 / **500** |
 | `--text-subhead-*` | `fontSize.subhead` | `text-subhead` | 15 / 20 / −0.23 / 500 |
 | `--text-title3-*` | `fontSize.title3` | `text-title3` | 17 / 22 / −0.43 / 600 |
 | `--text-title2-*` | `fontSize.title2` | `text-title2` | 20 / 25 / −0.45 / 600 |
 | `--text-title1-*` | `fontSize.title1` | `text-title1` | 26 / 32 / +0.22 / 400 |
+| `--text-num-*`（PATCH-R1） | `fontSize.num` | `text-num`（= `tabular-nums` + 本行指标） | 12 / 16 / 0 / 400 |
 
-> 与 02 报告原始 12 档的差异：按本 WP 任务书收敛为 **10/11/12/13/15/17/20/26 共 8 档**（02 §8.2 也建议只用 8 档）。行高/字距取 HIG tracking 表对应值；`title2` 的 20pt 行高取 25px（HIG 表给出字距 −0.45，行高按 1.25 倍取整到 25）。
+> 与 02 报告原始 12 档的差异：按本 WP 任务书收敛为 **10/11/12/13/15/17/20/26 共 8 档**（02 §8.2 也建议只用 8 档）；PATCH-R1 按 02 §3.2.2/§3.8 补回 `text-num`(12/16) 与 `text-body-em`(13/16/500) 两档（数值与 02 表格完全一致），因此当前为 **10 个 fontSize key / 10 个 size**。行高/字距取 HIG tracking 表对应值；`title2` 的 20pt 行高取 25px（HIG 表给出字距 −0.45，行高按 1.25 倍取整到 25）。
 
 ### 2.4 间距 / 圆角 / 控件与图标
 
@@ -219,7 +226,8 @@
 ### 2.6 纪律与核验
 
 - **组件里 0 个硬编码 hex**（`logs/quality-greps.log` §1 计数 0；唯一允许的 hex 在 `design/tokens.ts`）。
-- `tokens.css` 中 131 个唯一 token、182 处声明（双主题 + 首帧回退镜像）。
+- `tokens.css`：`5a948c9` 时 **131 个唯一 token / 221 处声明**（root 131 + dark 39 + 首帧镜像 39 + 低质量 8 + dark-low 4；REVIEW §②「182 处」是当时的笔误，已按实测更正）。PATCH-R1 后 **143 个唯一 token / 253 处声明**（root 143 + dark 45 + 镜像 45 + 低质量 8 + dark-low 4 + `[data-interacting]` 4 + `prefers-reduced-transparency` 4）。
+- 新增的 12 个 token（PATCH-R1）：`--text-num-*`(3)、`--text-body-em-*`(3)、`--selection-tint`、`--fill-zebra`、`--mat-solid-thin/-regular/-thick/-popover`(4)；dark 与首帧镜像仍逐条对齐（45=45）。
 - 构建产物中 131 个 token 组与基础层规则全部存在（`logs/offline-and-tokens.log` §3/§4）。
 - `rounded-concentric` 等未使用的 `@layer utilities` 会被 Tailwind tree-shake（标准行为），首个使用它的 WP 编译时自动生成。
 
@@ -340,12 +348,14 @@
 | `src/workbench.test.ts` | 56 | ✅ 全绿 |
 | **小计** | **58** | **58/58 绿** |
 
-### 6.2 新增测试（14 个文件 / 67 条，全部通过）
+### 6.2 新增测试（16 个文件 / 81 条，全部通过）
+
+> 下表 14 个 `primitives/*.test.tsx` 为 `5a948c9` 的 67 条；`PATCH-R1` 追加 2 个文件 + 14 条（`styles/token-contract.test.ts` 7 条、`Popover.test.tsx` 2 条、`TableDialog.test.tsx` +1、`NumberInput.test.tsx` +4），合计 16 文件 / 81 条。
 
 | 测试文件 | 条数 | 覆盖点 |
 |---|---:|---|
 | `Button.test.tsx` | 5 | 变体/尺寸 class、disabled 不触发、loading 的 `aria-busy`+sr-only 标签、**IconButton `aria-label` 强制**、ToggleButton `aria-pressed` |
-| `NumberInput.test.tsx` | 8 | spinbutton aria、单位后缀、clamp（99→10、−4→0）、± 按钮、↑↓、Shift ×10、Alt 细步、非法输入 `aria-invalid`+alert、Esc 还原；`formatNumber/parseNumericInput/stepNumber` |
+| `NumberInput.test.tsx` | 8 + **4** | spinbutton aria、单位后缀、clamp（99→10、−4→0）、± 按钮、↑↓、Shift ×10、Alt 细步、非法输入 `aria-invalid`+alert、Esc 还原；`formatNumber/parseNumericInput/stepNumber`。**PATCH-R1 新增（P1-4）**：Enter→blur 只提交 1 次、Esc→blur 0 次、边界 ↑↓/± 0 次、正常编辑 1 次 |
 | `StatusPill.test.tsx` | 7 | 四态 `data-status` + 文本 + 无障碍名（`it.each` 4 条）、unknown 非绿色、degraded detail、四态图形不同 |
 | `Tooltip.test.tsx` | 2 | `aria-describedby`/`aria-keyshortcuts`、focus 显示/blur 隐藏、disabled 不显示 |
 | `Toast.test.tsx` | 3 | 出现/自动消失、error=`role=alert`+action、手动关闭 |
@@ -355,14 +365,17 @@
 | `AppProviders.test.tsx` | 3 | **ErrorBoundary 捕获 → ErrorState → 重试恢复**、自定义 fallback、Theme/Toast/i18n 挂载 |
 | `VirtualList.test.tsx` | 3 | 1000 条只渲染 9 行窗口、滚动换窗、空态 |
 | `Interaction.test.tsx` | 7 | Segmented radiogroup+方向键、Select 键盘开/选/Esc、Tabs tablist/aria-controls/隐藏面板、SplitPane separator 键盘 resize |
-| `TableDialog.test.tsx` | 4 | 表头 `aria-sort` + 排序回调、键盘选行 + 空态；Dialog `aria-modal`/Esc/回焦、closed 不渲染 |
+| `TableDialog.test.tsx` | 4 + **1** | 表头 `aria-sort` + 排序回调、键盘选行 + 空态；Dialog `aria-modal`/Esc/回焦、closed 不渲染。**PATCH-R1 新增（P1-3）**：sheet 内输入在父层连续重渲染时焦点不被抢 |
 | `FormFields.test.tsx` | 10 | Checkbox 受控/indeterminate、Slider `aria-valuetext`、Field hint/error id、Badge variant、EmptyState、ErrorState alert+retry、Skeleton/Spinner a11y、ConfirmDialog 双动作 |
 | `Menu.test.tsx` | 3 | menu 打开/焦点/执行、禁用项跳过 + 原因、Esc 回焦 |
-| **小计** | **67** | **67/67 绿** |
+| `Popover.test.tsx`（**新增**） | 2 | **P1-3**：打开后父层重渲染焦点仍在面板内输入；Esc 关闭并回焦触发器 |
+| `styles/token-contract.test.ts`（**新增**） | 7 | **P1-1**：`text-num` 12/16、`body-em` 13/16/500 的 config 别名 + TS 镜像；**P1-2**：`selection.tint`/`fill.zebra` 别名 + 双主题镜像 + Table 只用实色 token（注释剥离后不得出现 alpha 类）；**P1-6**：`matSolid*` 镜像 + `cssVars` |
+| **小计** | **81** | **81/81 绿**（`logs/patch-vitest-directed.log`） |
 
 ### 6.3 汇总
 
-- `vitest run`：**16 个文件 / 125 条 / 125 passed**（58 旧 + 67 新），日志 `logs/vitest.log`。
+- `5a948c9`：`vitest run` **16 个文件 / 125 条 / 125 passed**（58 旧 + 67 新），日志 `logs/vitest.log`。
+- `PATCH-R1`：G0 定向 `vitest run src/components/primitives src/styles` = **16 个文件 / 81 条 / 81 passed**（67 + 14），日志 `logs/patch-vitest-directed.log`；全树 61 文件 510 条 = **509 绿 + 1 红**（红在并行 WP 的 `src/commands/catalog.test.ts`，见文末整改记录 §10）。
 - **没有删除、跳过或弱化任何既有测试**；`App.tsx` 保持原样，旧断言全部通过。
 - 断言风格：不依赖 jest-dom（沿用工程既有约定），使用原生属性/角色查询，所有交互控件用 `role` + 可访问名定位。
 
@@ -428,6 +441,14 @@ grep -o -- "--surface-1:[^;]*" "<out>"/assets/*.css
 # ⑤ 设计纪律核查
 grep -rnE "#[0-9a-fA-F]{3,8}" apps/workbench-ui/src/components | wc -l   # 期望 0
 git status --porcelain apps/workbench-ui/dist apps/workbench-ui/prebuilt.integrity.sha256 | wc -l  # 期望 0
+
+# ⑥ PATCH-R1 门禁：源码所用类必须真的进入产物 CSS（离线，自动编译 Tailwind）
+node "$PNPM" --dir apps/workbench-ui exec vite build \
+  --outDir "C:\\Users\\<you>\\AppData\\Local\\Temp\\ui-build-g0" --emptyOutDir
+python tools/ui_gate/check_ui_tokens.py \
+  --css "C:/Users/<you>/AppData/Local/Temp/ui-build-g0/assets/index-*.css"   # 期望 12/12
+python tools/ui_gate/check_ui_tokens.py --scope=g0    # 只查 G0 写域（现编 CSS）
+python tools/ui_gate/check_ui_tokens.py --strict      # G7 前：并行 WP 的 alpha 类也算失败
 ```
 
 **下一步（G7/Lead）**：`vite build` 重建 `apps/workbench-ui/dist` → 用 04 §3.2 的 python 脚本重生成 `prebuilt.integrity.sha256` → `cargo build -p aether-app --release` → `cargo test --release -p aether-app --test wp_i5_offline_ui`（8/8）。本 WP 已保证 `index.html` 仍含 C5 字样、`id="root"` 且无外链。
@@ -440,8 +461,68 @@ git status --porcelain apps/workbench-ui/dist apps/workbench-ui/prebuilt.integri
 2. **组件**：`import { Button, Panel, NumberInput, StatusPill, Table, VirtualList, … } from "../components/primitives"`；不要直接 import 单文件。
 3. **主题**：壳层（G1）用 `useTheme()` 读 `mode/resolved`，写 `setMode`；不要自己碰 `document.documentElement.dataset`。
 4. **面板注册**：G1 的 `panelApi.ts` 以 `PanelSlot` 为唯一描述符；尺寸/折叠持久化由壳层负责（primitive 不写 storage）。
-5. **命令**：G2 的命令注册表以 `CommandDescriptor` 为唯一形状；`Menu`/后续 ⌘K 都消费它；禁用项必须带 `disabledReasonKey`。
+5. **命令**：G2 的命令注册表以 `CommandDescriptor` 为唯一形状；`Menu` **不直接消费** `CommandDescriptor`——它消费自己的呈现层 `MenuItemDescriptor`（`Menu.tsx:31-47`），G2 需写一层 `CommandDescriptor → MenuItemDescriptor` 映射（⌘K 面板同理）；禁用项必须带 `disabledReasonKey`。
 6. **数值**：G5 的参数网格一律 `NumberInput` + `NumberFormatSpec`（`formatNumber`/`parseNumericInput` 从 primitives barrel 导入）；单位显示走 `spec.unit`，不要自己拼字符串。
 7. **诚实状态**：G4/G5/G6 一律用 `StatusPill`（`text` 必填）；颜色不是唯一通道，不要用 Badge 冒充状态。
 8. **i18n**：所有新文案进 `zh-CN.ts` + `en.ts`（en 类型强制全量）；组件内 `useT()`，非组件模块 `t()`；`<html lang>` 不要手改。
 9. **a11y**：图标按钮用 `IconButton`（`label` 编译期必填）；弹层用 `Tooltip`/`Popover`/`Dialog`；不要写 `title` 充当唯一提示。
+
+---
+
+## REVIEW 整改记录（PATCH-R1）
+
+> 审查报告：`docs/evidence/gui_waves/WP-G0/REVIEW.md`（对象 `5a948c9`，判定「有条件可信」）。
+> 完整整改细节、文件:行、实测命令与日志索引见 **`docs/evidence/gui_waves/WP-G0/PATCH_R1.md`**。
+> 本节只做「状态 + 清单 + 口径更正」的汇总，供 Lead 复核时快速对表。
+
+### R1.1 C1–C7 状态
+
+| 条件 | 问题 | 状态 | 一句话说明 |
+|---|---|---|---|
+| **C1** | P1-1 `text-num` / `text-body-em` 未定义（7 处使用静默无效） | **已修** | tokens.css 补 6 个变量、tailwind.config 补 2 个 fontSize key、`.text-num` 附带 `tabular-nums`；产物 CSS 命中，门禁脚本对 7 处使用点逐一断言 |
+| **C2** | P1-2 `bg-selection/20`、`even:bg-fill/40` 不生成 CSS | **已修（方案 b）** | 新增 `--selection-tint` / `--fill-zebra` 预混实色 token，`Table` 改用具名类；新增离线门禁 `tools/ui_gate/check_ui_tokens.py`（扫描 `src/**/*.tsx` + 真实 Tailwind 编译 + 产物断言），G0 域 0 违规 |
+| **C3** | P1-3 Dialog/Popover 焦点随父层重渲染被抢 | **已修 + 回归测试** | 回调放 ref、effect 依赖 `[open]`；新增 Dialog 1 条 + Popover 2 条用例（先红后绿见 `logs/patch-regression-proof.log`） |
+| **C4** | P1-4 NumberInput 重复/空提交 | **已修 + 回归测试** | `lastCommittedRef` + `emit()` 变化检测；新增 4 条用例（Enter→blur 1 次 / Esc→blur 0 次 / 边界步进 0 次 / 正常 1 次） |
+| **C5** | P1-5 `StatusKind` 缺 `library-only`/`absent` | **已由 Lead 完成** | HEAD 工作树已有 6 态 + i18n `status.libraryOnly`/`status.absent` + `StatusPill` 六态；本补丁按约束未改 `contracts.ts` 内容 |
+| **C6** | P1-6 低质量档 `backdrop-filter` 未关闭、交互期不抬不透明度 | **已修 + 断言** | 低质量档/reduced-transparency `backdrop-filter:none`；交互期与 reduced-transparency 换 `--mat-solid-*` 不透明面 + 主文字对比；`prefers-reduced-transparency` 走同一回退；门禁 5 条规则断言对真实 vite 产物通过 |
+| **C7** | P2-1/P2-2 + 报告 4 处口径 | **已修** | `ThemeName`/`Locale` 私拷改为复用 `design/contracts`；`AppProviders.tsx` 与门禁脚本补进写域；本 REPORT 4 处口径见 R1.2 |
+
+**推迟项（P2，理由）**：P2-3 Toast 嵌套活区、P2-4 fontFamily 字面量复制 / `backdropSaturate` 死配置、P2-5 字号语义名映射表、P2-6 status discriminated union、P2-7 Menu `aria-disabled`、P2-8 Table 行 `aria-selected`/roving tabindex、P2-10 状态色 high-contrast、P2-11 Dialog 背景 inert / 渲染期副作用 —— 均不阻塞 G1–G6 开工，且 P2-3/P2-7/P2-8/P2-11 属行为/a11y 语义变更，宜与 G2/G4/G5/G7 一起验收，避免在 G0 补丁里引入未验证行为。P3 清单维持 REVIEW 建议，留 G7 收口。
+
+### R1.2 本 REPORT 的 4 处口径更正（REVIEW §④ P3）
+
+| # | 原文 | 更正 |
+|---|---|---|
+| 1 | §0 摘要「29 个通用控件」 | **28 个 primitive UI 模块 / 34 个导出组件**（与 §1.5 一致） |
+| 2 | §2.6「182 处声明」 | `5a948c9` 实测 **221 处**（root 131 + dark 39 + 首帧镜像 39 + 低质量 8 + dark-low 4）；PATCH-R1 后 **143 token / 253 处声明** |
+| 3 | 表头「本 WP 未 commit」 | 已提交 **`5a948c9`**；PATCH-R1 为工作树补丁（未提交） |
+| 4 | §10.5「`Menu` 消费 `CommandDescriptor`」 | `Menu` 消费呈现层 `MenuItemDescriptor`；G2 需 `CommandDescriptor → MenuItemDescriptor` 映射层 |
+
+另：`index.html` 在 `5a948c9` 中除 `lang` 外还移除了旧 `<html class="dark">` 与 body 的 slate 类（否则浅色主题永远被覆盖）——**合理越界已登记**；`src/components/AppProviders.tsx`（全局壳必需）与 `tools/ui_gate/check_ui_tokens.py` 已补进写域台账。
+
+### R1.3 PATCH-R1 新增/修改测试清单（+14 条，G0 定向 16 文件 81 条全绿）
+
+| 文件 | 变化 | 条数 | 覆盖 |
+|---|---|---:|---|
+| `src/styles/token-contract.test.ts` | 新增 | 7 | P1-1 字阶 token/别名/TS 镜像；P1-2 tint 别名/镜像/Table 只用实色类；P1-6 `matSolid*` 镜像 |
+| `src/components/primitives/Popover.test.tsx` | 新增 | 2 | P1-3 焦点稳定 + Esc 回焦 |
+| `src/components/primitives/TableDialog.test.tsx` | 追加 | +1 | P1-3 Dialog 焦点稳定 |
+| `src/components/primitives/NumberInput.test.tsx` | 追加 | +4 | P1-4 一次性提交语义 |
+| `tools/ui_gate/check_ui_tokens.py` | 新增脚本 | 12 条规则断言 + 2 类扫描 | P1-1/P1-2/P1-6 的产物 CSS 断言；`--css` 可对发布产物复验 |
+
+### R1.4 PATCH-R1 实测（日志在 `docs/evidence/gui_waves/WP-G0/logs/`）
+
+| 项 | 结果 | 日志 |
+|---|---|---|
+| `tsc --noEmit` | **0 错 / exit 0** | `patch-tsc.log` |
+| G0 定向 `vitest run src/components/primitives src/styles` | **16 文件 / 81 条全绿** | `patch-vitest-directed.log` |
+| 全树 `vitest run` | 61 文件 / 510 条 → **509 绿 / 1 红**（红在并行 WP 的 `src/commands/catalog.test.ts`，非本补丁） | `patch-vitest-full.log` |
+| 生产构建（仓库外） | 成功；CSS 51,444 B / JS 826.62 kB | `patch-vite-build.log` |
+| 产物 CSS 断言 | `text-num`/`text-body-em`/`bg-selection-tint`/`even:bg-fill-zebra`/低质量档/交互锁/reduced-transparency 全部命中 | `patch-built-css.log` |
+| `tools/ui_gate/check_ui_tokens.py` | 对真实 vite 产物 **12/12**；`--scope=g0` 通过；全树仅 8 处并行 WP 的 alpha 类 warning | `patch-ui-gate.log` |
+| 回归证明（先红后绿） | 还原缺陷后 5 条用例 ×，恢复后 19/19 绿 | `patch-regression-proof.log` |
+
+### R1.5 需 Lead 转达 / G7 收口的两条
+
+1. **并行 WP 的同一类缺陷**：`src/features/editor/**`（3 处）、`EditorGutter.tsx`（2 处）、`src/features/timeline/TimelineTrack.tsx`（1 处）、`src/features/tree/TreeRow.tsx`（2 处）仍使用 `bg-fill/*`、`bg-selection/*`、`selection:bg-selection/*`，这些类同样**不生成 CSS**（选中/当前行高亮不可见）。建议对应 WP 改用 `bg-selection-tint` / `even:bg-fill-zebra`（或在各自域内新增 tint token）；G7 前跑 `python tools/ui_gate/check_ui_tokens.py --strict` 即可拦截。
+2. **`data-quality` / `data-interacting` 的挂载仍归 G3**：本补丁只保证「属性挂上后降级真实发生」，G3 接线时按 02 §5.3 在相机轨道/拖拽期间挂 `data-interacting`、弱 GPU 挂 `data-quality="low"`，G7 按帧时间验收。

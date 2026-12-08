@@ -1,0 +1,36 @@
+# PATCH-R1 · product CSS evidence (vite build output, out of repo) 2026-12-08T15:53:22Z
+# css: /tmp/ui-build-g0b/assets/index-Ddyrgim3.css
+# size: 51444 bytes
+
+## hit counts
+text-num                         1
+text-body-em                     1
+bg-selection-tint                1
+bg-fill-zebra                    1
+tabular-nums                     1
+--selection-tint                 1
+--fill-zebra                     1
+--mat-solid-thin                 1
+data-quality=low                 1
+data-interacting=true            1
+prefers-reduced-transparency     1
+
+## P1-1 text-num
+  .text-num{font-size:var(--text-num-size);line-height:var(--text-num-line);letter-spacing:var(--text-num-tracking);font-weight:400}
+  .text-num{font-variant-numeric:tabular-nums}
+## P1-1 text-body-em
+  .text-body-em{font-size:var(--text-body-em-size);line-height:var(--text-body-em-line);letter-spacing:var(--text-body-em-tracking);font-weight:500}
+## P1-2 selected row tint
+  .bg-selection-tint{background-color:var(--selection-tint)}
+## P1-2 zebra row
+  .even\:bg-fill-zebra:nth-child(2n){background-color:var(--fill-zebra)}
+## P1-6 low quality tier
+  :root[data-quality=low]{--blur-thin: 0px;--blur-regular: 0px;--blur-thick: 0px;--blur-popover: 0px;--mat-thin-bg: rgb(252 252 253 / .94);--mat-regular-bg: rgb(248 248 250 / .96);--mat-thick-bg: rgb(245 245 247 / .97);--mat-popover-bg: rgb(255 255 255 / .98)}
+  :root[data-quality=low] .mat-thin,:root[data-quality=low] .mat-regular,:root[data-quality=low] .mat-thick,:root[data-quality=low] .mat-popover{-webkit-backdrop-filter:none;backdrop-filter:none;color:var(--text-primary)}
+## P1-6 interaction lock (token swap)
+  :root[data-interacting=true]{--mat-thin-bg: var(--mat-solid-thin);--mat-regular-bg: var(--mat-solid-regular);--mat-thick-bg: var(--mat-solid-thick);--mat-popover-bg: var(--mat-solid-popover)}
+## P1-6 interaction lock (filter)
+  :root[data-interacting=true] .mat-thin,:root[data-interacting=true] .mat-regular,:root[data-interacting=true] .mat-thick,:root[data-interacting=true] .mat-popover{-webkit-backdrop-filter:none;backdrop-filter:none;color:var(--text-primary);transition:background-color var(--dur-fast) linear}
+## P1-6 reduced transparency
+  @media(prefers-reduced-transparency:reduce){:root,:root[data-theme=dark],:root:not([data-theme]){--mat-thin-bg: var(--mat-solid-thin);--mat-regular-bg: var(--mat-solid-regular);--mat-thick-bg: var(--mat-solid-thick);--mat-popover-bg: var(--mat-solid-popover)}}*,:before,:after{--tw-border-spacing-x: 0;--tw-border-spacing-y: 0;--tw-translate-x: 0;--tw-translate-y: 0;--tw-rotate: 0;--tw-skew-x: 0;--tw-skew-y: 0;--tw-scale-x: 1;--tw-scale-y: 1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness: proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-s
+  @media(prefers-reduced-transparency:reduce){:root .mat-thin,:root .mat-regular,:root .mat-thick,:root .mat-popover{-webkit-backdrop-filter:none;backdrop-filter:none;color:var(--text-primary)}}.hairline-b{box-shadow:inset 0 -1px 0 0 var(--separator)}.hairline-t{box-shadow:inset 0 1px 0 0 var(--separator)}.anim-fade-in{animation:aether-fade-in var(--dur-base) var(--ease-out-apple)}.anim-pop-in{animation:aether-pop-in var(--dur-base) var(--ease-io-apple);transform-origin:top center}.anim-sheet-in{animation:aether-sheet-in var(--dur-slow) var(--ease-io-apple)}.anim-toast-in{animation:aether-toast-in var(--dur-base) var(--ease-io-ap

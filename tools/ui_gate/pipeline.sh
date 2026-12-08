@@ -21,6 +21,10 @@ PNPM="${PNPM:-/c/Users/zsfzr/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/
 CARGO="${CARGO:-/c/Users/zsfzr/.cargo/bin/cargo.exe}"
 export OCCT_ROOT="${OCCT_ROOT:-G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD}"
 export PATH="$NODE_DIR:$PATH"
+# The product binary must land in target/release (the desktop launcher + shortcut point there).
+# An inherited CARGO_TARGET_DIR (e.g. target/analytic from the three-build gate) would silently
+# send it elsewhere, so clear it unless the caller explicitly overrides this script.
+unset CARGO_TARGET_DIR
 
 UI_DIR="apps/workbench-ui"
 MANIFEST="$UI_DIR/prebuilt.integrity.sha256"
@@ -59,7 +63,11 @@ if [[ "${1:-}" == "--ui-only" ]]; then
 fi
 
 step "cargo build -p aether-app --release (embeds dist)"
-"$CARGO" build -p aether-app --release 2>&1 | tee /tmp/aether_gui_cargo_build.log | tail -5
+"$CARGO" build -p aether-app --release > /tmp/aether_gui_cargo_build.log 2>&1 || {
+  tail -40 /tmp/aether_gui_cargo_build.log >&2
+  exit 1
+}
+tail -5 /tmp/aether_gui_cargo_build.log
 if grep -q "NURBS bridge not built" /tmp/aether_gui_cargo_build.log; then
   echo "ERROR: NURBS bridge was not built - OCCT_ROOT is wrong or missing. Refusing to ship." >&2
   exit 1

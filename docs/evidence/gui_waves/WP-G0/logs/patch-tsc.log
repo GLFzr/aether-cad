@@ -1,0 +1,4 @@
+# PATCH-R1 · tsc --noEmit (2026-12-08T15:51:32Z)
+# command: node pnpm.mjs --dir apps/workbench-ui exec tsc --noEmit
+
+[exit=0]

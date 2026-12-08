@@ -1,0 +1,16 @@
+
+ RUN  v2.1.9 G:/newcad/apps/workbench-ui
+
+ ✓ src/api/errors.test.ts (7 tests) 3ms
+ ✓ src/api/mcpClient.test.ts (10 tests) 25ms
+ ✓ src/api/endpoints.test.ts (7 tests) 5ms
+ ✓ src/features/diagnostics/DiagnosticsPanel.test.tsx (4 tests) 159ms
+ ✓ src/features/import/ImportWizard.test.tsx (4 tests) 100ms
+ ✓ src/features/capabilities/CapabilitiesPanel.test.tsx (5 tests) 226ms
+ ✓ src/features/delivery/DeliveryPanel.test.tsx (5 tests) 304ms
+
+ Test Files  7 passed (7)
+      Tests  42 passed (42)
+   Start at  23:42:11
+   Duration  2.82s (transform 704ms, setup 1.15s, collect 3.57s, tests 823ms, environment 3.56s, prepare 685ms)
+

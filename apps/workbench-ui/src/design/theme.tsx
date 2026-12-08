@@ -49,6 +49,24 @@ function isThemeMode(value: unknown): value is ThemeMode {
   return typeof value === "string" && (THEME_MODES as readonly string[]).includes(value);
 }
 
+/**
+ * Explicit one-shot theme override from the URL (`?theme=light|dark|system`).
+ *
+ * Acceptance screenshots and embedding hosts need to force a theme without
+ * touching localStorage (the packaged app's offline UI is also screenshotted in
+ * both themes). The override is read once at boot and never persisted, so a
+ * normal user preference still wins on the next launch.
+ */
+export function readUrlThemeModeOverride(): ThemeMode | null {
+  try {
+    if (typeof window === "undefined") return null;
+    const value = new URLSearchParams(window.location.search).get("theme");
+    return isThemeMode(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Read the persisted mode; falls back to `system` (matches macOS defaults). */
 export function readStoredThemeMode(storageKey: string = THEME_STORAGE_KEY): ThemeMode {
   try {
@@ -108,7 +126,7 @@ export function ThemeProvider({
   storageKey = THEME_STORAGE_KEY,
 }: ThemeProviderProps) {
   const [mode, setModeState] = useState<ThemeMode>(() => {
-    const initial = defaultMode ?? readStoredThemeMode(storageKey);
+    const initial = defaultMode ?? readUrlThemeModeOverride() ?? readStoredThemeMode(storageKey);
     applyResolvedTheme(resolveTheme(initial), initial);
     return initial;
   });

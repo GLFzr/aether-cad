@@ -30,9 +30,14 @@ import { cn } from "./cn";
 /** Props for {@link NumberInput}. */
 export interface NumberInputProps {
   readonly value: number;
-  /** Called with the committed, clamped value. */
+  /** Called with the committed, clamped value — only when it actually changed. */
   readonly onChange: (next: number) => void;
-  /** Called after a user commit (Enter/blur/step/scrub end) for history. */
+  /**
+   * Called after a user commit (Enter/blur/step/scrub end) for history.
+   * One user action = at most one commit: repeated commits of an unchanged
+   * value (Enter followed by blur, Esc then blur, ↑ at a clamp boundary) are
+   * suppressed so the history layer never records empty transactions.
+   */
   readonly onCommit?: (next: number) => void;
   readonly min?: number;
   readonly max?: number;
@@ -132,6 +137,26 @@ export function NumberInput({
 
   const resolvedError = error ?? internalError ?? undefined;
 
+  /**
+   * Last value emitted through `onChange`/`onCommit`.
+   * Guards the "one transaction" promise: Enter commits, then blur fires with
+   * the same text — and Esc restores the draft, then blur fires with the
+   * restored value. Comparing against both the latest prop and this ref keeps
+   * the history layer free of duplicate / empty transactions (review P1-4).
+   */
+  const lastCommittedRef = useRef(value);
+  useEffect(() => {
+    lastCommittedRef.current = value;
+  }, [value]);
+
+  /** `onChange` + `onCommit` only when `next` is a real change. */
+  const emit = (next: number) => {
+    if (next === value || next === lastCommittedRef.current) return;
+    lastCommittedRef.current = next;
+    onChange(next);
+    onCommit?.(next);
+  };
+
   const commit = (raw: string) => {
     const parsed = parseNumericInput(raw, spec);
     if (parsed === null) {
@@ -145,17 +170,15 @@ export function NumberInput({
     }
     const next = clampNumber(roundToPrecision(parsed, displayPrecision), spec.min, spec.max);
     setInternalError(null);
-    onChange(next);
-    onCommit?.(next);
     setDraft(editableText(next, displayPrecision));
+    emit(next);
   };
 
   const applyStep = (direction: 1 | -1, modifiers?: { shift?: boolean; alt?: boolean }) => {
     const next = stepNumber(value, direction, spec, modifiers);
     setInternalError(null);
-    onChange(next);
-    onCommit?.(next);
     setDraft(editableText(next, displayPrecision));
+    emit(next);
   };
 
   const onInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -199,14 +222,19 @@ export function NumberInput({
       spec.min,
       spec.max
     );
+    if (next === value) return;
     onChange(next);
     setDraft(editableText(next, displayPrecision));
   };
 
   const endScrub = () => {
-    if (!scrubRef.current) return;
+    const session = scrubRef.current;
+    if (!session) return;
     scrubRef.current = null;
     setScrubbing(false);
+    // A click-without-drag on the label must not record a transaction either.
+    if (value === session.startValue) return;
+    lastCommittedRef.current = value;
     onCommit?.(value);
   };
 

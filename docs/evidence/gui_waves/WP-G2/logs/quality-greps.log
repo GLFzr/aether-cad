@@ -1,0 +1,90 @@
+== WP-G2 quality greps (2026-12-09T00:02:03+08:00) ==
+
+## 1. dependency / build artefacts (must be untouched by WP-G2)
+-- package.json diff:
+(empty = no dependency change)
+-- pnpm-lock diff:
+(empty = lock unchanged)
+-- dist / integrity manifest status:
+(empty = untouched)
+
+## 2. no hardcoded hex / external URLs in the G2 write domain
+hex colours in src/commands + src/features/line-editor: 0
+http(s) URLs: 0
+raw char glyphs as icons (lucide only): 2
+  (icon imports above use the lucide barrel; no <svg> authored in G2)
+svg elements authored in G2: 0
+
+## 3. G2 file inventory
+-- commands/:
+   CommandLayer.tsx
+   CommandPalette.test.tsx
+   CommandPalette.tsx
+   apply.ts
+   catalog.test.ts
+   catalog.ts
+   dsl.test.ts
+   dsl.ts
+   feedback.ts
+   help.test.tsx
+   help.tsx
+   host.ts
+   hostContract.test.ts
+   icons.ts
+   menu.ts
+   messages.ts
+   overlays.ts
+   registry.test.ts
+   registry.ts
+   search.ts
+   shellBus.test.ts
+   shellBus.ts
+   transfer.ts
+   types.ts
+-- shortcuts/:
+   keys.test.ts
+   keys.ts
+   useShortcuts.test.tsx
+   useShortcuts.ts
+-- features/line-editor/:
+   LineEditor.test.tsx
+   LineEditor.tsx
+   parse.test.ts
+   parse.ts
+
+## 4. frozen-domain isolation (tracked files NOT modified by WP-G2)
+-- tracked G0 files modified in working tree (by other WPs/Lead integration, not G2):
+ M apps/workbench-ui/src/components/primitives/Dialog.tsx
+ M apps/workbench-ui/src/components/primitives/NumberInput.test.tsx
+ M apps/workbench-ui/src/components/primitives/NumberInput.tsx
+ M apps/workbench-ui/src/components/primitives/Popover.tsx
+ M apps/workbench-ui/src/components/primitives/StatusPill.tsx
+ M apps/workbench-ui/src/components/primitives/Table.tsx
+ M apps/workbench-ui/src/components/primitives/TableDialog.test.tsx
+ M apps/workbench-ui/src/design/contracts.ts
+ M apps/workbench-ui/src/design/tokens.ts
+ M apps/workbench-ui/src/i18n/en.ts
+ M apps/workbench-ui/src/i18n/glossary.ts
+ M apps/workbench-ui/src/i18n/zh-CN.ts
+ M apps/workbench-ui/src/styles/base.css
+ M apps/workbench-ui/src/styles/tailwind.css
+ M apps/workbench-ui/src/styles/tokens.css
+?? apps/workbench-ui/src/components/primitives/Popover.test.tsx
+?? apps/workbench-ui/src/styles/token-contract.test.ts
+
+## 5. reserved chord blacklist + keymap
+reserved entries: 14
+declared bindings: 42
+
+## 6. line-editor height token (22px single line)
+255:          "flex h-control-sm items-center gap-2 rounded-control border bg-surface-1/95 px-2",
+
+## 7. final inventory (post-report)
+source files: 21
+test files:   11
+source lines:   6520 total
+test lines:    1437 total
+
+## 8. no temporary/generated test files left
+- G2 域内无临时/生成测试文件（上面 G3 的 __tests__ 目录不属 G2 写域）；
+  WP-G2 新增文件全部为 21 个源文件 + 11 个测试文件。

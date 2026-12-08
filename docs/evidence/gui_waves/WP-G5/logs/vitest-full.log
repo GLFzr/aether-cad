@@ -1,0 +1,547 @@
+# vitest run (FULL workbench-ui suite)
+# ran: 2026-12-08 23:31:59 +0800
+# cmd: node pnpm.mjs --dir apps/workbench-ui exec vitest run
+
+
+ RUN  v2.1.9 G:/newcad/apps/workbench-ui
+
+ ✓ src/api/errors.test.ts (7 tests) 4ms
+ ❯ src/api/endpoints.test.ts (7 tests | 1 failed) 15ms
+   × endpoints · import + drawing routes > importStep posts the raw file bytes to /api/import/stp 8ms
+     → expected Uint8Array[ 73, 83, 79, 45, 49, …(-27) ] to be an instance of Uint8Array
+ ✓ src/api/mcpClient.test.ts (10 tests) 31ms
+ ✓ src/layout/panelApi.test.ts (7 tests) 14ms
+ ✓ src/features/viewport/__tests__/viewportStore.test.ts (8 tests) 7ms
+ ✓ src/features/viewport/engine/__tests__/Clipping.test.ts (7 tests) 4ms
+ ✓ src/features/viewport/engine/__tests__/Materials.test.ts (8 tests) 7ms
+ ✓ src/features/viewport/engine/__tests__/Picker.test.ts (8 tests) 8ms
+ ✓ src/features/viewport/__tests__/viewportCommands.test.ts (5 tests) 6ms
+ ✓ src/features/viewport/engine/__tests__/CameraController.test.ts (10 tests) 11ms
+ ✓ src/layout/panelMemory.test.ts (4 tests) 5ms
+ ✓ src/features/viewport/engine/__tests__/SceneManager.test.ts (9 tests) 32ms
+ ✓ src/workbench.test.ts (56 tests) 187ms
+ ✓ src/features/viewport/engine/__tests__/ViewportEngine.test.ts (9 tests) 61ms
+ ✓ src/components/primitives/NumberInput.test.tsx (8 tests) 190ms
+ ✓ src/components/primitives/TableDialog.test.tsx (4 tests) 165ms
+ ✓ src/components/primitives/Interaction.test.tsx (7 tests) 178ms
+ ✓ src/components/primitives/FormFields.test.tsx (10 tests) 159ms
+ ✓ src/features/tree/model.test.ts (17 tests) 13ms
+ ✓ src/features/viewport/engine/__tests__/Overlays.test.ts (4 tests) 24ms
+ ✓ src/features/viewport/__tests__/viewCubeMath.test.ts (6 tests) 7ms
+ ✓ src/components/primitives/I18n.test.tsx (6 tests) 32ms
+ ✓ src/components/primitives/Menu.test.tsx (3 tests) 136ms
+ ✓ src/features/viewport/__tests__/Viewport3D.test.tsx (6 tests) 303ms
+ ❯ src/features/capabilities/CapabilitiesPanel.test.tsx (4 tests | 2 failed) 299ms
+   × CapabilitiesPanel > expands a tool into a read-only parameter table from inputSchema 118ms
+     → expected '参数表（只读，来自 inputSchema）参数表（只读，来自 input…' to contain '必填: source_code'
+   × CapabilitiesPanel > shows an ErrorState and retries when tools/list fails (no hardcoded fallback) 43ms
+     → Found multiple elements with the role "button" and name "重试"
+
+Here are the matching elements:
+
+Ignored nodes: comments, script, style
+[36m<button[39m
+  [33maria-label[39m=[32m"重试"[39m
+  [33mclass[39m=[32m"hit-area relative inline-flex select-none items-center justify-center rounded-control transition-colors duration-fast ease-out-apple disabled:pointer-events-none disabled:opacity-40 h-control-sm w-control-sm bg-transparent text-ink-2 hover:bg-fill-hover hover:text-ink active:bg-fill-press"[39m
+  [33mdata-testid[39m=[32m"capabilities-refresh"[39m
+  [33mtitle[39m=[32m"重试"[39m
+  [33mtype[39m=[32m"button"[39m
+[36m>[39m
+  [36m<svg[39m
+    [33maria-hidden[39m=[32m"true"[39m
+    [33mclass[39m=[32m"lucide lucide-refresh-cw shrink-0"[39m
+    [33mfill[39m=[32m"none"[39m
+    [33mheight[39m=[32m"16"[39m
+    [33mstroke[39m=[32m"currentColor"[39m
+    [33mstroke-linecap[39m=[32m"round"[39m
+    [33mstroke-linejoin[39m=[32m"round"[39m
+    [33mstroke-width[39m=[32m"2.25"[39m
+    [33mviewBox[39m=[32m"0 0 24 24"[39m
+    [33mwidth[39m=[32m"16"[39m
+    [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+  [36m>[39m
+    [36m<path[39m
+      [33md[39m=[32m"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"[39m
+    [36m/>[39m
+    [36m<path[39m
+      [33md[39m=[32m"M21 3v5h-5"[39m
+    [36m/>[39m
+    [36m<path[39m
+      [33md[39m=[32m"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"[39m
+    [36m/>[39m
+    [36m<path[39m
+      [33md[39m=[32m"M8 16H3v5"[39m
+    [36m/>[39m
+  [36m</svg>[39m
+[36m</button>[39m
+
+Ignored nodes: comments, script, style
+[36m<button[39m
+  [33mclass[39m=[32m"relative inline-flex select-none items-center justify-center whitespace-nowrap font-ui transition-colors duration-fast ease-out-apple disabled:pointer-events-none disabled:opacity-40 bg-fill text-ink shadow-control ring-1 ring-inset ring-border hover:bg-fill-hover active:bg-fill-press h-control-sm gap-1 rounded-control px-2 text-caption"[39m
+  [33mtype[39m=[32m"button"[39m
+[36m>[39m
+  [0m重试[0m
+[36m</button>[39m
+
+(If this is intentional, then use the `*AllBy*` variant of the query (like `queryAllByText`, `getAllByText`, or `findAllByText`)).
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"flex h-full min-h-0 flex-col bg-surface-1"[39m
+      [33mdata-testid[39m=[32m"capabilities-panel"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"flex flex-col gap-1.5 px-3 py-2 hairline-b"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"flex flex-wrap items-center gap-2"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-label[39m=[32m"未结算: 能力清单"[39m
+            [33mclass[39m=[32m"inline-flex max-w-full items-center gap-1 rounded-chip font-ui ring-1 ring-inset h-5 px-1.5 text-caption text-ink-3 ring-separator bg-fill"[39m
+            [33mdata-status[39m=[32m"unknown"[39m
+            [33mdata-testid[39m=[32m"status-pill"[39m
+            [33mrole[39m=[32m"status"[39m
+            [33mtitle[39m=[32m"未结算: 能力清单"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-circle-dashed shrink-0"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"16"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2.625"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"16"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M10.1 2.182a10 10 0 0 1 3.8 0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M13.9 21.818a10 10 0 0 1-3.8 0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M17.609 3.721a10 10 0 0 1 2.69 2.7"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M2.182 13.9a10 10 0 0 1 0-3.8"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M20.279 17.609a10 10 0 0 1-2.7 2.69"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M21.818 10.1a10 10 0 0 1 0 3.8"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M3.721 6.391a10 10 0 0 1 2.7-2.69"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M6.391 20.279a10 10 0 0 1-2.69-2.7"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"truncate-line"[39m
+            [36m>[39m
+              [0m能力清单[0m
+            [36m</span>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"flex-1"[39m
+          [36m/>[39m
+          [36m<button[39m
+            [33maria-label[39m=[32m"重试"[39m
+            [33mclass[39m=[32m"hit-area relative inline-flex select-none items-center justify-center rounded-control transition-colors duration-fast ease-out-apple disabled:pointer-events-none disabled:opacity-40 h-control-sm w-control-sm bg-transparent text-ink-2 hover:bg-fill-hover hover:text-ink active:bg-fill-press"[39m
+            [33mdata-testid[39m=[32m"capabilities-refresh"[39m
+            [33mtitle[39m=[32m"重试"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-refresh-cw shrink-0"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"16"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2.25"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"16"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M21 3v5h-5"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M8 16H3v5"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"flex flex-wrap items-center gap-2"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-label[39m=[32m"正常: 内核健康 — status ok · kernel AETHER-KERNEL-L6"[39m
+            [33mclass[39m=[32m"inline-flex max-w-full items-center gap-1 rounded-chip font-ui ring-1 ring-inset h-4 px-1 text-caption2 text-status-green ring-status-green/30 bg-status-green/10"[39m
+            [33mdata-status[39m=[32m"live"[39m
+            [33mdata-testid[39m=[32m"status-pill"[39m
+            [33mrole[39m=[32m"status"[39m
+            [33mtitle[39m=[32m"正常: 内核健康 — status ok · kernel AETHER-KERNEL-L6"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-circle-check shrink-0"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"16"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2.625"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"16"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<circle[39m
+                [33mcx[39m=[32m"12"[39m
+                [33mcy[39m=[32m"12"[39m
+                [33mr[39m=[32m"10"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m9 12 2 2 4-4"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"truncate-line"[39m
+            [36m>[39m
+              [0m内核健康[0m
+            [36m</span>[39m
+          [36m</span>[39m
+        [36m</div>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"text-caption2 text-ink-3"[39m
+        [36m>[39m
+          [0m四态口径：live 实测可用 / degraded 有降级 / refused 不支持（带原因）/ unknown 未结算。本面板只实测了连接与清单；单项工具状态为 unknown。[0m
+        [36m</p>[39m
+        [36m<p[39m
+          [33mclass[39m=[3...
+ ✓ src/features/viewport/__tests__/ViewportHUD.test.tsx (7 tests) 336ms
+ ❯ src/features/viewport/__tests__/ViewCube.test.tsx (5 tests | 1 failed) 120ms
+   × ViewCube > supports keyboard activation (Enter / Space) and accessible names 12ms
+     → expected '顶视视图' to be '顶视图' // Object.is equality
+ ✓ src/components/primitives/Theme.test.tsx (3 tests) 107ms
+ ✓ src/features/tree/FeatureTreePanel.test.tsx (15 tests) 464ms
+ ✓ src/features/viewport/engine/__tests__/ToolRegistry.test.ts (5 tests) 6ms
+ ✓ src/components/primitives/StatusPill.test.tsx (7 tests) 55ms
+ ✓ src/components/primitives/VirtualList.test.tsx (3 tests) 43ms
+ ✓ src/components/primitives/Toast.test.tsx (3 tests) 141ms
+ ❯ src/features/timeline/probe.test.ts (1 test | 1 failed) 10ms
+   × probe rAF fake timers > advances requestAnimationFrame 9ms
+     → expected 4 to be 5 // Object.is equality
+ ✓ src/features/params/ParamsPanel.test.tsx (13 tests) 674ms
+ ✓ src/components/primitives/AppProviders.test.tsx (3 tests) 77ms
+ ✓ src/components/primitives/Panel.test.tsx (3 tests) 85ms
+ ✓ src/components/primitives/Button.test.tsx (5 tests) 100ms
+ ✓ src/components/primitives/Tooltip.test.tsx (2 tests) 113ms
+ ✓ src/App.test.tsx (4 tests) 285ms
+ ✓ src/features/inspector/InspectorPanel.test.tsx (17 tests) 352ms
+ ✓ src/layout/AppShell.test.tsx (23 tests) 806ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/api/endpoints.test.ts > endpoints · import + drawing routes > importStep posts the raw file bytes to /api/import/stp
+AssertionError: expected Uint8Array[ 73, 83, 79, 45, 49, …(-27) ] to be an instance of Uint8Array
+ ❯ src/api/endpoints.test.ts:160:22
+    158|     expect(headers["Content-Type"]).toBe("application/octet-stream");
+    159|     const sentBody = calls[0].init?.body as Uint8Array;
+    160|     expect(sentBody).toBeInstanceOf(Uint8Array);
+       |                      ^
+    161|     expect(new TextDecoder().decode(sentBody)).toContain("ISO-10303-21…
+    162|     expect(result.handle).toBe(7);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  src/features/capabilities/CapabilitiesPanel.test.tsx > CapabilitiesPanel > expands a tool into a read-only parameter table from inputSchema
+AssertionError: expected '参数表（只读，来自 inputSchema）参数表（只读，来自 input…' to contain '必填: source_code'
+
+Expected: "必填: source_code"
+Received: "参数表（只读，来自 inputSchema）参数表（只读，来自 inputSchema）参数类型必填说明source_codestring是The model source.inputSchema 来源：服务端 tools/list；本面板不推导、不补全参数。"
+
+ ❯ src/features/capabilities/CapabilitiesPanel.test.tsx:134:32
+    132|     expect(params.textContent).toContain("source_code");
+    133|     expect(params.textContent).toContain("string");
+    134|     expect(params.textContent).toContain("必填: source_code");
+       |                                ^
+    135|   });
+    136| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  src/features/capabilities/CapabilitiesPanel.test.tsx > CapabilitiesPanel > shows an ErrorState and retries when tools/list fails (no hardcoded fallback)
+TestingLibraryElementError: Found multiple elements with the role "button" and name "重试"
+
+Here are the matching elements:
+
+Ignored nodes: comments, script, style
+[36m<button[39m
+  [33maria-label[39m=[32m"重试"[39m
+  [33mclass[39m=[32m"hit-area relative inline-flex select-none items-center justify-center rounded-control transition-colors duration-fast ease-out-apple disabled:pointer-events-none disabled:opacity-40 h-control-sm w-control-sm bg-transparent text-ink-2 hover:bg-fill-hover hover:text-ink active:bg-fill-press"[39m
+  [33mdata-testid[39m=[32m"capabilities-refresh"[39m
+  [33mtitle[39m=[32m"重试"[39m
+  [33mtype[39m=[32m"button"[39m
+[36m>[39m
+  [36m<svg[39m
+    [33maria-hidden[39m=[32m"true"[39m
+    [33mclass[39m=[32m"lucide lucide-refresh-cw shrink-0"[39m
+    [33mfill[39m=[32m"none"[39m
+    [33mheight[39m=[32m"16"[39m
+    [33mstroke[39m=[32m"currentColor"[39m
+    [33mstroke-linecap[39m=[32m"round"[39m
+    [33mstroke-linejoin[39m=[32m"round"[39m
+    [33mstroke-width[39m=[32m"2.25"[39m
+    [33mviewBox[39m=[32m"0 0 24 24"[39m
+    [33mwidth[39m=[32m"16"[39m
+    [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+  [36m>[39m
+    [36m<path[39m
+      [33md[39m=[32m"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"[39m
+    [36m/>[39m
+    [36m<path[39m
+      [33md[39m=[32m"M21 3v5h-5"[39m
+    [36m/>[39m
+    [36m<path[39m
+      [33md[39m=[32m"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"[39m
+    [36m/>[39m
+    [36m<path[39m
+      [33md[39m=[32m"M8 16H3v5"[39m
+    [36m/>[39m
+  [36m</svg>[39m
+[36m</button>[39m
+
+Ignored nodes: comments, script, style
+[36m<button[39m
+  [33mclass[39m=[32m"relative inline-flex select-none items-center justify-center whitespace-nowrap font-ui transition-colors duration-fast ease-out-apple disabled:pointer-events-none disabled:opacity-40 bg-fill text-ink shadow-control ring-1 ring-inset ring-border hover:bg-fill-hover active:bg-fill-press h-control-sm gap-1 rounded-control px-2 text-caption"[39m
+  [33mtype[39m=[32m"button"[39m
+[36m>[39m
+  [0m重试[0m
+[36m</button>[39m
+
+(If this is intentional, then use the `*AllBy*` variant of the query (like `queryAllByText`, `getAllByText`, or `findAllByText`)).
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"flex h-full min-h-0 flex-col bg-surface-1"[39m
+      [33mdata-testid[39m=[32m"capabilities-panel"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"flex flex-col gap-1.5 px-3 py-2 hairline-b"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"flex flex-wrap items-center gap-2"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-label[39m=[32m"未结算: 能力清单"[39m
+            [33mclass[39m=[32m"inline-flex max-w-full items-center gap-1 rounded-chip font-ui ring-1 ring-inset h-5 px-1.5 text-caption text-ink-3 ring-separator bg-fill"[39m
+            [33mdata-status[39m=[32m"unknown"[39m
+            [33mdata-testid[39m=[32m"status-pill"[39m
+            [33mrole[39m=[32m"status"[39m
+            [33mtitle[39m=[32m"未结算: 能力清单"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-circle-dashed shrink-0"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"16"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2.625"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"16"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M10.1 2.182a10 10 0 0 1 3.8 0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M13.9 21.818a10 10 0 0 1-3.8 0"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M17.609 3.721a10 10 0 0 1 2.69 2.7"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M2.182 13.9a10 10 0 0 1 0-3.8"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M20.279 17.609a10 10 0 0 1-2.7 2.69"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M21.818 10.1a10 10 0 0 1 0 3.8"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M3.721 6.391a10 10 0 0 1 2.7-2.69"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M6.391 20.279a10 10 0 0 1-2.69-2.7"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"truncate-line"[39m
+            [36m>[39m
+              [0m能力清单[0m
+            [36m</span>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"flex-1"[39m
+          [36m/>[39m
+          [36m<button[39m
+            [33maria-label[39m=[32m"重试"[39m
+            [33mclass[39m=[32m"hit-area relative inline-flex select-none items-center justify-center rounded-control transition-colors duration-fast ease-out-apple disabled:pointer-events-none disabled:opacity-40 h-control-sm w-control-sm bg-transparent text-ink-2 hover:bg-fill-hover hover:text-ink active:bg-fill-press"[39m
+            [33mdata-testid[39m=[32m"capabilities-refresh"[39m
+            [33mtitle[39m=[32m"重试"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-refresh-cw shrink-0"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"16"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2.25"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"16"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M21 3v5h-5"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M8 16H3v5"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"flex flex-wrap items-center gap-2"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-label[39m=[32m"正常: 内核健康 — status ok · kernel AETHER-KERNEL-L6"[39m
+            [33mclass[39m=[32m"inline-flex max-w-full items-center gap-1 rounded-chip font-ui ring-1 ring-inset h-4 px-1 text-caption2 text-status-green ring-status-green/30 bg-status-green/10"[39m
+            [33mdata-status[39m=[32m"live"[39m
+            [33mdata-testid[39m=[32m"status-pill"[39m
+            [33mrole[39m=[32m"status"[39m
+            [33mtitle[39m=[32m"正常: 内核健康 — status ok · kernel AETHER-KERNEL-L6"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-circle-check shrink-0"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"16"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2.625"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"16"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<circle[39m
+                [33mcx[39m=[32m"12"[39m
+                [33mcy[39m=[32m"12"[39m
+                [33mr[39m=[32m"10"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m9 12 2 2 4-4"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"truncate-line"[39m
+            [36m>[39m
+              [0m内核健康[0m
+            [36m</span>[39m
+          [36m</span>[39m
+        [36m</div>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"text-caption2 text-ink-3"[39m
+        [36m>[39m
+          [0m四态口径：live 实测可用 / degraded 有降级 / refused 不支持（带原因）/ unknown 未结算。本面板只实测了连接与清单；单项工具状态为 unknown。[0m
+        [36m</p>[39m
+        [36m<p[39m
+          [33mclass[39m=[3...
+ ❯ Object.getElementError node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ getElementError node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:20:35
+ ❯ getMultipleElementsFoundError node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:23:10
+ ❯ node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:55:13
+ ❯ node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/features/capabilities/CapabilitiesPanel.test.tsx:151:28
+    149|     expect(screen.queryAllByTestId("capability-tool")).toHaveLength(0);
+    150| 
+    151|     fireEvent.click(screen.getByRole("button", { name: "重试" }));
+       |                            ^
+    152|     await waitFor(() => expect(screen.getAllByTestId("capability-tool"…
+    153|     expect(calls).toBe(2);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  src/features/timeline/probe.test.ts > probe rAF fake timers > advances requestAnimationFrame
+AssertionError: expected 4 to be 5 // Object.is equality
+
+- Expected
++ Received
+
+- 5
++ 4
+
+ ❯ src/features/timeline/probe.test.ts:30:20
+     28|     requestAnimationFrame(loop);
+     29|     for (let i = 0; i < 4; i += 1) vi.advanceTimersToNextFrame();
+     30|     expect(frames).toBe(5);
+       |                    ^
+     31|     expect(times[1]).toBeGreaterThan(times[0]);
+     32|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  src/features/viewport/__tests__/ViewCube.test.tsx > ViewCube > supports keyboard activation (Enter / Space) and accessible names
+AssertionError: expected '顶视视图' to be '顶视图' // Object.is equality
+
+Expected: "顶视图"
+Received: "顶视视图"
+
+ ❯ src/features/viewport/__tests__/ViewCube.test.tsx:55:48
+     53|     // controls need names). SVG groups are checked via the attribute …
+     54|     // dom-accessibility-api does not compute names for SVG `g` in jsd…
+     55|     expect(topFace.getAttribute("aria-label")).toBe("顶视图");
+       |                                                ^
+     56|     expect(screen.getByTestId("viewcube-corner-back-left-bottom").getA…
+     57|       "后左下角视图"
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+ Test Files  4 failed | 38 passed (42)
+      Tests  5 failed | 344 passed (349)
+   Start at  23:31:53
+   Duration  6.47s (transform 9.37s, setup 13.45s, collect 32.82s, tests 5.67s, environment 45.79s, prepare 7.79s)
+
+
+EXIT=1

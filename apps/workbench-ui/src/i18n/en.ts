@@ -143,6 +143,8 @@ export const en: MessageDictionary = {
   "status.live": "Live",
   "status.degraded": "Degraded",
   "status.refused": "Refused",
+  "status.libraryOnly": "Library only",
+  "status.absent": "Not implemented",
   "status.unknown": "Unsettled",
   "status.offline": "Offline",
   "status.syncing": "Syncing",

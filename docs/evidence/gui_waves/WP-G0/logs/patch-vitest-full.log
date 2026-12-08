@@ -1,0 +1,104 @@
+# PATCH-R1 · vitest run (full tree) 2026-12-08T15:51:41Z
+# command: node pnpm.mjs --dir apps/workbench-ui exec vitest run
+
+
+ RUN  v2.1.9 G:/newcad/apps/workbench-ui
+
+ ✓ src/commands/dsl.test.ts (12 tests) 10ms
+23:51:45 [vite] warning: Duplicate key "cmd.view.fullscreen" in object literal
+172|    "cmd.view.viewcube.toggle": "视图立方显隐",
+173|    "cmd.view.fullscreen": "全屏",
+174|    "cmd.view.fullscreen": "全屏",
+   |    ^
+175|    "cmd.view.units.mm": "显示单位：毫米",
+176|    "cmd.view.units.in": "显示单位：英寸",
+
+  Plugin: vite:esbuild
+  File: G:/newcad/apps/workbench-ui/src/commands/messages.ts
+ ✓ src/api/endpoints.test.ts (7 tests) 9ms
+ ✓ src/api/mcpClient.test.ts (10 tests) 28ms
+ ✓ src/features/viewport/engine/__tests__/CameraController.test.ts (10 tests) 9ms
+ ✓ src/features/viewport/engine/__tests__/Materials.test.ts (9 tests) 8ms
+ ✓ src/features/viewport/engine/__tests__/SceneManager.test.ts (9 tests) 26ms
+ ✓ src/workbench.test.ts (56 tests) 125ms
+ ✓ src/features/viewport/engine/__tests__/ViewportEngine.test.ts (9 tests) 55ms
+ ✓ src/components/primitives/TableDialog.test.tsx (5 tests) 137ms
+ ✓ src/components/primitives/NumberInput.test.tsx (12 tests) 195ms
+ ✓ src/components/primitives/Interaction.test.tsx (7 tests) 145ms
+ ✓ src/components/primitives/FormFields.test.tsx (10 tests) 149ms
+ ✓ src/features/tree/model.test.ts (17 tests) 13ms
+ ❯ src/commands/catalog.test.ts (9 tests | 1 failed) 18ms
+   × catalog > builds the context group from the live selection and marks measurement pending 5ms
+     → Cannot read properties of undefined (reading 'faces')
+stderr | src/commands/registry.test.ts > CommandRegistry · search and recents > ranks exact alias above keyword prefix and drops non-matches
+[i18n] missing key "model.gear" in all locales
+
+ ✓ src/commands/registry.test.ts (14 tests) 12ms
+ ✓ src/features/capabilities/CapabilitiesPanel.test.tsx (5 tests) 366ms
+ ✓ src/features/editor/syntax.test.ts (11 tests) 11ms
+ ✓ src/features/diagnostics/DiagnosticsPanel.test.tsx (4 tests) 278ms
+ ✓ src/features/timeline/TimelineDrawer.test.tsx (14 tests) 270ms
+ ✓ src/features/viewport/__tests__/Viewport3D.test.tsx (6 tests) 343ms
+ ✓ src/features/editor/CodeEditorPanel.test.tsx (15 tests) 304ms
+ ✓ src/features/viewport/__tests__/viewportCommands.test.ts (5 tests) 9ms
+ ✓ src/api/errors.test.ts (7 tests) 6ms
+ ✓ src/features/tree/FeatureTreePanel.test.tsx (17 tests) 572ms
+ ✓ src/features/import/ImportWizard.test.tsx (4 tests) 154ms
+ ✓ src/features/viewport/__tests__/viewportStore.test.ts (8 tests) 9ms
+ ✓ src/features/params/ParamsPanel.test.tsx (13 tests) 765ms
+ ✓ src/features/viewport/engine/__tests__/Picker.test.ts (8 tests) 10ms
+ ✓ src/shortcuts/keys.test.ts (7 tests) 7ms
+ ✓ src/features/line-editor/LineEditor.test.tsx (6 tests) 143ms
+ ✓ src/features/timeline/usePlaybackLoop.test.tsx (9 tests) 32ms
+ ✓ src/features/inspector/InspectorPanel.test.tsx (17 tests) 387ms
+ ✓ src/styles/token-contract.test.ts (7 tests) 5ms
+ ✓ src/layout/panelApi.test.ts (7 tests) 21ms
+ ✓ src/shortcuts/useShortcuts.test.tsx (7 tests) 30ms
+ ✓ src/commands/CommandPalette.test.tsx (7 tests) 1346ms
+   ✓ CommandPalette > opens with Ctrl/⌘+K, focuses the search box and closes on Escape 335ms
+ ✓ src/App.test.tsx (4 tests) 370ms
+ ✓ src/features/delivery/DeliveryPanel.test.tsx (5 tests) 626ms
+ ✓ src/features/line-editor/parse.test.ts (8 tests) 7ms
+ ✓ src/layout/panelMemory.test.ts (4 tests) 4ms
+ ✓ src/features/viewport/engine/__tests__/Clipping.test.ts (7 tests) 5ms
+ ✓ src/features/viewport/__tests__/ViewportHUD.test.tsx (7 tests) 337ms
+ ✓ src/features/viewport/engine/__tests__/Overlays.test.ts (4 tests) 25ms
+ ✓ src/components/primitives/I18n.test.tsx (6 tests) 30ms
+ ✓ src/features/viewport/__tests__/hostAdapter.test.ts (3 tests) 20ms
+ ✓ src/layout/AppShell.test.tsx (23 tests) 1363ms
+ ✓ src/features/viewport/__tests__/ViewCube.test.tsx (5 tests) 96ms
+ ✓ src/components/primitives/Menu.test.tsx (3 tests) 111ms
+ ✓ src/features/editor/spanLink.test.ts (7 tests) 5ms
+ ✓ src/features/viewport/__tests__/viewCubeMath.test.ts (6 tests) 6ms
+ ✓ src/components/primitives/Theme.test.tsx (3 tests) 84ms
+ ✓ src/components/primitives/StatusPill.test.tsx (7 tests) 37ms
+ ✓ src/features/viewport/engine/__tests__/ToolRegistry.test.ts (5 tests) 4ms
+ ✓ src/components/primitives/VirtualList.test.tsx (3 tests) 39ms
+ ✓ src/components/primitives/Popover.test.tsx (2 tests) 60ms
+ ✓ src/components/primitives/Button.test.tsx (5 tests) 76ms
+ ✓ src/components/primitives/Tooltip.test.tsx (2 tests) 89ms
+ ✓ src/components/primitives/AppProviders.test.tsx (3 tests) 66ms
+ ✓ src/components/primitives/Panel.test.tsx (3 tests) 72ms
+ ✓ src/components/primitives/Toast.test.tsx (3 tests) 113ms
+ ✓ src/commands/help.test.tsx (2 tests) 326ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/commands/catalog.test.ts > catalog > builds the context group from the live selection and marks measurement pending
+TypeError: Cannot read properties of undefined (reading 'faces')
+ ❯ src/commands/catalog.test.ts:117:24
+    115|     // the two-face commands are exercised with real metadata.
+    116|     const state = useCadStore.getState();
+    117|     const stepIndex = state.steps.findIndex((candidate) => candidate.f…
+       |                        ^
+    118|     const step = state.steps[stepIndex];
+    119|     const secondFace = { ...step.faces[0], face_id: step.faces[0].face…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed | 60 passed (61)
+      Tests  1 failed | 509 passed (510)
+   Start at  23:51:42
+   Duration  7.44s (transform 10.83s, setup 17.72s, collect 40.79s, tests 9.97s, environment 59.67s, prepare 11.62s)
+
+[exit=1]

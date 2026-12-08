@@ -1,0 +1,19 @@
+# WP-G4 · full workbench vitest snapshot (all waves, same working tree)
+# date: 2026-12-08T23:57:26+08:00
+# cmd: node pnpm.mjs --dir apps/workbench-ui exec vitest run
+
+ ✓ src/features/tree/model.test.ts (17 tests) 10ms
+ ✓ src/features/editor/syntax.test.ts (11 tests) 10ms
+ ✓ src/features/editor/CodeEditorPanel.test.tsx (15 tests) 288ms
+ ✓ src/features/timeline/TimelineDrawer.test.tsx (14 tests) 289ms
+ ✓ src/features/tree/FeatureTreePanel.test.tsx (17 tests) 578ms
+ ✓ src/features/timeline/usePlaybackLoop.test.tsx (9 tests) 41ms
+ ✓ src/features/editor/spanLink.test.ts (7 tests) 5ms
+...
+ Test Files  62 passed (62)
+      Tests  515 passed (515)
+   Start at  23:57:17
+   Duration  8.62s (transform 11.84s, setup 21.55s, collect 43.66s, tests 10.36s, environment 69.74s, prepare 12.58s)
+
+[exit code: 0]
+[elapsed_ms: 9841]

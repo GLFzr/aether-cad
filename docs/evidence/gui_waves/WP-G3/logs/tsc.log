@@ -1,0 +1,14 @@
+# WP-G3 gate log · 2026-12-08T23:42:50+08:00
+# node v24.21.0
+# cmd: pnpm --dir apps/workbench-ui exec tsc --noEmit (full repo)
+# exit=2
+src/features/timeline/TimelineDrawer.test.tsx(14,28): error TS2322: Type '{}' is not assignable to type 'CadStoreState | ((state: CadStoreState) => CadStoreState)'.
+src/features/timeline/TimelineDrawer.test.tsx(108,23): error TS2345: Argument of type '{ activeStepIndex: number; }' is not assignable to parameter of type 'CadStoreState | ((state: CadStoreState) => CadStoreState) | undefined'.
+  Type '{ activeStepIndex: number; }' is missing the following properties from type 'CadStoreState': sourceCode, parameters, steps, growthProgress, and 51 more.
+src/features/timeline/TimelineDrawer.test.tsx(131,23): error TS2345: Argument of type '{ steps: never[]; activeStepIndex: number; }' is not assignable to parameter of type 'CadStoreState | ((state: CadStoreState) => CadStoreState) | undefined'.
+  Type '{ steps: never[]; activeStepIndex: number; }' is missing the following properties from type 'CadStoreState': sourceCode, parameters, growthProgress, isPlaying, and 50 more.
+src/features/timeline/TimelineDrawer.test.tsx(156,23): error TS2345: Argument of type '{ activeStepIndex: number; }' is not assignable to parameter of type 'CadStoreState | ((state: CadStoreState) => CadStoreState) | undefined'.
+  Type '{ activeStepIndex: number; }' is missing the following properties from type 'CadStoreState': sourceCode, parameters, steps, growthProgress, and 51 more.
+
+# WP-G3 paths only (expect none):
+(none)

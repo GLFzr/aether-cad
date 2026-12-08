@@ -1,0 +1,29 @@
+# PATCH-R1 · directed vitest (G0 write domain) 2026-12-08T15:53:48Z
+# command: node pnpm.mjs --dir apps/workbench-ui exec vitest run src/components/primitives src/styles
+
+
+ RUN  v2.1.9 G:/newcad/apps/workbench-ui
+
+ ✓ src/components/primitives/Theme.test.tsx (3 tests) 74ms
+ ✓ src/components/primitives/VirtualList.test.tsx (3 tests) 35ms
+ ✓ src/styles/token-contract.test.ts (7 tests) 4ms
+ ✓ src/components/primitives/Popover.test.tsx (2 tests) 69ms
+ ✓ src/components/primitives/Tooltip.test.tsx (2 tests) 84ms
+ ✓ src/components/primitives/Menu.test.tsx (3 tests) 79ms
+ ✓ src/components/primitives/I18n.test.tsx (6 tests) 19ms
+ ✓ src/components/primitives/StatusPill.test.tsx (7 tests) 29ms
+ ✓ src/components/primitives/Panel.test.tsx (3 tests) 62ms
+ ✓ src/components/primitives/NumberInput.test.tsx (12 tests) 130ms
+ ✓ src/components/primitives/Toast.test.tsx (3 tests) 103ms
+ ✓ src/components/primitives/Button.test.tsx (5 tests) 64ms
+ ✓ src/components/primitives/AppProviders.test.tsx (3 tests) 63ms
+ ✓ src/components/primitives/TableDialog.test.tsx (5 tests) 108ms
+ ✓ src/components/primitives/FormFields.test.tsx (10 tests) 97ms
+ ✓ src/components/primitives/Interaction.test.tsx (7 tests) 112ms
+
+ Test Files  16 passed (16)
+      Tests  81 passed (81)
+   Start at  23:53:49
+   Duration  2.70s (transform 1.04s, setup 3.23s, collect 4.24s, tests 1.13s, environment 12.02s, prepare 2.61s)
+
+[exit=0]

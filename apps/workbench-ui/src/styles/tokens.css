@@ -49,9 +49,15 @@
   --fill-primary: rgb(0 0 0 / 0.06);
   --fill-hover: rgb(0 0 0 / 0.09);
   --fill-press: rgb(0 0 0 / 0.14);
+  /* Solid alias of `fill` at 40 % strength (table zebra rows): `fill` itself
+     carries its own alpha, so Tailwind cannot apply `bg-fill/40` to it — this
+     token is the pre-blended value instead (WP-G0 review P1-2). */
+  --fill-zebra: rgb(0 0 0 / 0.024);
   --separator: rgb(0 0 0 / 0.1);
   --border-strong: rgb(0 0 0 / 0.22);
   --selection-bg: rgb(0 136 255);
+  /* Solid alias of `selection` at 20 % strength (selected table/tree rows). */
+  --selection-tint: rgb(0 136 255 / 0.2);
   --selection-bg-inactive: rgb(220 220 220);
   --focus-ring: rgb(0 136 255 / 0.55);
 
@@ -84,6 +90,14 @@
   --mat-popover-bg: rgb(255 255 255 / 0.96);
   --mat-popover-saturate: 100%;
   --mat-scrim: rgb(0 0 0 / 0.35);
+
+  /* Opaque material fallbacks (§5.1: a type plate must never depend on blur).
+   * Used while `data-interacting="true"` (camera orbit / drag: blur is removed)
+   * and under `prefers-reduced-transparency: reduce`. */
+  --mat-solid-thin: rgb(252 252 253);
+  --mat-solid-regular: rgb(248 248 250);
+  --mat-solid-thick: rgb(245 245 247);
+  --mat-solid-popover: rgb(255 255 255);
 
   /* Blur radii — also the single source for tailwind `backdrop-blur-*`.        */
   --blur-thin: 18px;
@@ -124,6 +138,11 @@
   --text-body-size: 13px;
   --text-body-line: 16px;
   --text-body-tracking: -0.08px;
+  /* Emphasised body (02 §3.2.2): same metrics as body, weight 500.
+   * Used for toast/empty/error titles and the active document name. */
+  --text-body-em-size: 13px;
+  --text-body-em-line: 16px;
+  --text-body-em-tracking: -0.08px;
   --text-subhead-size: 15px;
   --text-subhead-line: 20px;
   --text-subhead-tracking: -0.23px;
@@ -136,6 +155,12 @@
   --text-title1-size: 26px;
   --text-title1-line: 32px;
   --text-title1-tracking: 0.22px;
+  /* Numeric readout step (02 §3.2.2): 12/16 + tabular figures. Tables, numeric
+   * inputs, coordinate readouts. `text-num` also forces tabular-nums (the
+   * Tailwind fontSize plugin cannot emit font-variant-numeric on its own). */
+  --text-num-size: 12px;
+  --text-num-line: 16px;
+  --text-num-tracking: 0px;
 
   /* ── Spacing: 4px grid, 2px exception only for hairlines ────────────────── */
   --space-0: 0px;
@@ -225,9 +250,11 @@
   --fill-primary: rgb(255 255 255 / 0.1);
   --fill-hover: rgb(255 255 255 / 0.14);
   --fill-press: rgb(255 255 255 / 0.2);
+  --fill-zebra: rgb(255 255 255 / 0.04);
   --separator: rgb(255 255 255 / 0.12);
   --border-strong: rgb(255 255 255 / 0.26);
   --selection-bg: rgb(0 145 255);
+  --selection-tint: rgb(0 145 255 / 0.2);
   --selection-bg-inactive: rgb(63 63 66);
   --focus-ring: rgb(0 145 255 / 0.65);
 
@@ -249,6 +276,12 @@
   --mat-thick-bg: rgb(22 22 24 / 0.86);
   --mat-popover-bg: rgb(44 44 46 / 0.96);
   --mat-scrim: rgb(0 0 0 / 0.35);
+
+  /* Opaque fallbacks — keep in step with the light block above. */
+  --mat-solid-thin: rgb(36 36 38);
+  --mat-solid-regular: rgb(28 28 30);
+  --mat-solid-thick: rgb(22 22 24);
+  --mat-solid-popover: rgb(44 44 46);
 
   --shadow-control: 0 0.5px 1px rgb(0 0 0 / 0.45), 0 0 0 0.5px rgb(255 255 255 / 0.1);
   --shadow-popover: 0 0 0 0.5px rgb(255 255 255 / 0.1), 0 8px 28px -6px rgb(0 0 0 / 0.6);
@@ -279,9 +312,11 @@
     --fill-primary: rgb(255 255 255 / 0.1);
     --fill-hover: rgb(255 255 255 / 0.14);
     --fill-press: rgb(255 255 255 / 0.2);
+    --fill-zebra: rgb(255 255 255 / 0.04);
     --separator: rgb(255 255 255 / 0.12);
     --border-strong: rgb(255 255 255 / 0.26);
     --selection-bg: rgb(0 145 255);
+    --selection-tint: rgb(0 145 255 / 0.2);
     --selection-bg-inactive: rgb(63 63 66);
     --focus-ring: rgb(0 145 255 / 0.65);
 
@@ -304,6 +339,12 @@
     --mat-popover-bg: rgb(44 44 46 / 0.96);
     --mat-scrim: rgb(0 0 0 / 0.35);
 
+    /* Opaque fallbacks — keep in step with the dark block above. */
+    --mat-solid-thin: rgb(36 36 38);
+    --mat-solid-regular: rgb(28 28 30);
+    --mat-solid-thick: rgb(22 22 24);
+    --mat-solid-popover: rgb(44 44 46);
+
     --shadow-control: 0 0.5px 1px rgb(0 0 0 / 0.45), 0 0 0 0.5px rgb(255 255 255 / 0.1);
     --shadow-popover: 0 0 0 0.5px rgb(255 255 255 / 0.1), 0 8px 28px -6px rgb(0 0 0 / 0.6);
     --shadow-panel: 0 0 0 0.5px rgb(255 255 255 / 0.1), 0 20px 60px -16px rgb(0 0 0 / 0.75),
@@ -314,7 +355,10 @@
 
 /* ======================= QUALITY TIER (blur degrade) ======================
  * §5.3: blur is the single most expensive material. A low tier drops the blur
- * to zero and raises material opacity so hierarchy survives without sampling. */
+ * to zero and raises material opacity so hierarchy survives without sampling.
+ * Zeroing the radius is NOT enough: `blur(0)` still makes the compositor sample
+ * the backdrop. The `backdrop-filter: none` half of the downgrade lives next to
+ * the `.mat-*` component rules in `styles/tailwind.css`. */
 :root[data-quality="low"] {
   --blur-thin: 0px;
   --blur-regular: 0px;
@@ -331,4 +375,36 @@
   --mat-regular-bg: rgb(28 28 30 / 0.96);
   --mat-thick-bg: rgb(22 22 24 / 0.97);
   --mat-popover-bg: rgb(44 44 46 / 0.98);
+}
+
+/* =================== STATE OVERRIDE: no-blur material fallback ============
+ * §5.3 / §5.1: when blur is unavailable — the interaction lock (camera orbit /
+ * drag) or the user asking for reduced transparency — the materials swap to
+ * their opaque `--mat-solid-*` twins so type contrast never depends on a blur
+ * that was just removed.
+ *
+ * Declared on `:root` (element selector) on purpose: a class-selector rule
+ * such as `:root[data-interacting="true"] .mat-thin` would be tree-shaken by
+ * Tailwind's JIT whenever that material class is not referenced by content
+ * yet, silently losing the fallback. Only the *filter* toggle needs the
+ * `.mat-*` selectors; those live in `styles/base.css` and
+ * `styles/tailwind.css`. */
+:root[data-interacting="true"] {
+  --mat-thin-bg: var(--mat-solid-thin);
+  --mat-regular-bg: var(--mat-solid-regular);
+  --mat-thick-bg: var(--mat-solid-thick);
+  --mat-popover-bg: var(--mat-solid-popover);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  /* The theme blocks are `:root[data-theme…]` (0,2,0); match that specificity
+   * so the fallback wins in dark as well as light. */
+  :root,
+  :root[data-theme="dark"],
+  :root:not([data-theme]) {
+    --mat-thin-bg: var(--mat-solid-thin);
+    --mat-regular-bg: var(--mat-solid-regular);
+    --mat-thick-bg: var(--mat-solid-thick);
+    --mat-popover-bg: var(--mat-solid-popover);
+  }
 }

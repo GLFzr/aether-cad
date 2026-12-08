@@ -1,0 +1,83 @@
+# WP-G1 · full vitest run (final snapshot 2026-12-08T15:36:06Z)
+# NOTE: parallel WPs (G2/G3/G4/G5/G6) are mid-flight; their failing tests are listed below, G1 files must be green.
+
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mG:/newcad/apps/workbench-ui[39m
+
+ [32m✓[39m src/api/errors.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 5[2mms[22m[39m
+ [32m✓[39m src/api/mcpClient.test.ts [2m([22m[2m10 tests[22m[2m)[22m[90m 36[2mms[22m[39m
+ [32m✓[39m src/api/endpoints.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 5[2mms[22m[39m
+ [32m✓[39m src/features/viewport/engine/__tests__/Materials.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 9[2mms[22m[39m
+ [32m✓[39m src/features/viewport/__tests__/viewportStore.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m src/features/viewport/engine/__tests__/Picker.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 8[2mms[22m[39m
+ [32m✓[39m src/features/viewport/engine/__tests__/CameraController.test.ts [2m([22m[2m10 tests[22m[2m)[22m[90m 7[2mms[22m[39m
+ [32m✓[39m src/features/viewport/__tests__/viewportCommands.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 7[2mms[22m[39m
+ [32m✓[39m src/features/viewport/engine/__tests__/SceneManager.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 23[2mms[22m[39m
+ [32m✓[39m src/workbench.test.ts [2m([22m[2m56 tests[22m[2m)[22m[90m 180[2mms[22m[39m
+ [32m✓[39m src/features/viewport/engine/__tests__/ViewportEngine.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 65[2mms[22m[39m
+ [32m✓[39m src/components/primitives/NumberInput.test.tsx [2m([22m[2m8 tests[22m[2m)[22m[90m 171[2mms[22m[39m
+ [32m✓[39m src/components/primitives/TableDialog.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[90m 146[2mms[22m[39m
+ [32m✓[39m src/components/primitives/Interaction.test.tsx [2m([22m[2m7 tests[22m[2m)[22m[90m 165[2mms[22m[39m
+ [32m✓[39m src/components/primitives/FormFields.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[90m 145[2mms[22m[39m
+ [32m✓[39m src/features/tree/model.test.ts [2m([22m[2m17 tests[22m[2m)[22m[90m 14[2mms[22m[39m
+ [32m✓[39m src/features/viewport/engine/__tests__/Clipping.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m src/features/capabilities/CapabilitiesPanel.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 301[2mms[22m[39m
+ [32m✓[39m src/features/viewport/__tests__/ViewportHUD.test.tsx [2m([22m[2m7 tests[22m[2m)[22m[33m 314[2mms[22m[39m
+ [32m✓[39m src/features/viewport/__tests__/Viewport3D.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 311[2mms[22m[39m
+ [32m✓[39m src/layout/panelApi.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 20[2mms[22m[39m
+ [32m✓[39m src/features/diagnostics/DiagnosticsPanel.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[90m 237[2mms[22m[39m
+ [32m✓[39m src/layout/panelMemory.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m src/features/tree/FeatureTreePanel.test.tsx [2m([22m[2m15 tests[22m[2m)[22m[33m 498[2mms[22m[39m
+ [32m✓[39m src/features/import/ImportWizard.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[90m 143[2mms[22m[39m
+ [32m✓[39m src/features/viewport/engine/__tests__/Overlays.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 26[2mms[22m[39m
+ [32m✓[39m src/components/primitives/I18n.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[90m 29[2mms[22m[39m
+ [32m✓[39m src/components/primitives/Menu.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[90m 115[2mms[22m[39m
+ [32m✓[39m src/features/viewport/__tests__/hostAdapter.test.ts [2m([22m[2m3 tests[22m[2m)[22m[90m 24[2mms[22m[39m
+ [32m✓[39m src/features/viewport/__tests__/viewCubeMath.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 7[2mms[22m[39m
+ [32m✓[39m src/features/params/ParamsPanel.test.tsx [2m([22m[2m13 tests[22m[2m)[22m[33m 746[2mms[22m[39m
+ [32m✓[39m src/features/delivery/DeliveryPanel.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 404[2mms[22m[39m
+ [32m✓[39m src/App.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 302[2mms[22m[39m
+ [32m✓[39m src/components/primitives/StatusPill.test.tsx [2m([22m[2m7 tests[22m[2m)[22m[90m 48[2mms[22m[39m
+ [32m✓[39m src/features/inspector/InspectorPanel.test.tsx [2m([22m[2m17 tests[22m[2m)[22m[33m 377[2mms[22m[39m
+ [32m✓[39m src/features/viewport/__tests__/ViewCube.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[90m 111[2mms[22m[39m
+ [32m✓[39m src/components/primitives/VirtualList.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[90m 41[2mms[22m[39m
+ [32m✓[39m src/components/primitives/Theme.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[90m 86[2mms[22m[39m
+ [32m✓[39m src/features/viewport/engine/__tests__/ToolRegistry.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m src/components/primitives/AppProviders.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[90m 73[2mms[22m[39m
+ [32m✓[39m src/components/primitives/Button.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[90m 76[2mms[22m[39m
+ [32m✓[39m src/components/primitives/Toast.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[90m 159[2mms[22m[39m
+ [31m❯[39m src/features/timeline/probe.test.ts [2m([22m[2m1 test[22m[2m | [22m[31m1 failed[39m[2m)[22m[90m 7[2mms[22m[39m
+[31m   [31m×[31m probe rAF fake timers[2m > [22madvances requestAnimationFrame[90m 6[2mms[22m[31m[39m
+[31m     → expected 4 to be 5 // Object.is equality[39m
+ [32m✓[39m src/layout/AppShell.test.tsx [2m([22m[2m23 tests[22m[2m)[22m[33m 883[2mms[22m[39m
+ [32m✓[39m src/components/primitives/Tooltip.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[90m 74[2mms[22m[39m
+ [32m✓[39m src/components/primitives/Panel.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[90m 59[2mms[22m[39m
+ [32m✓[39m src/features/diagnostics/debug.test.tsx [2m([22m[2m1 test[22m[2m)[22m[90m 20[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[1m[7m Failed Tests 1 [27m[22m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[31m[1m[7m FAIL [27m[22m[39m src/features/timeline/probe.test.ts[2m > [22mprobe rAF fake timers[2m > [22madvances requestAnimationFrame
+[31m[1mAssertionError[22m: expected 4 to be 5 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 5[39m
+[31m+ 4[39m
+
+[36m [2m❯[22m src/features/timeline/probe.test.ts:[2m30:20[22m[39m
+    [90m 28| [39m    [34mrequestAnimationFrame[39m(loop)[33m;[39m
+    [90m 29| [39m    [35mfor[39m ([35mlet[39m i [33m=[39m [34m0[39m[33m;[39m i [33m<[39m [34m4[39m[33m;[39m i [33m+=[39m [34m1[39m) vi[33m.[39m[34madvanceTimersToNextFrame[39m()[33m;[39m
+    [90m 30| [39m    [34mexpect[39m(frames)[33m.[39m[34mtoBe[39m([34m5[39m)[33m;[39m
+    [90m   | [39m                   [31m^[39m
+    [90m 31| [39m    [34mexpect[39m(times[[34m1[39m])[33m.[39m[34mtoBeGreaterThan[39m(times[[34m0[39m])[33m;[39m
+    [90m 32| [39m  })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m46 passed[39m[22m[90m (47)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m364 passed[39m[22m[90m (365)[39m
+[2m   Start at [22m 23:36:06
+[2m   Duration [22m 5.88s[2m (transform 7.59s, setup 14.41s, collect 33.27s, tests 6.50s, environment 46.21s, prepare 8.24s)[22m
+
+vitest-full-exit:1

@@ -141,4 +141,54 @@ describe("Dialog", () => {
     );
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+
+  // ── P1-3: parent re-renders must not steal focus out of the dialog ────────
+  function ParameterSheet() {
+    const [open, setOpen] = useState(false);
+    const [thickness, setThickness] = useState("");
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)}>
+          open sheet
+        </button>
+        <Dialog
+          open={open}
+          // Inline callback on purpose: this is the shape that used to re-run
+          // the focus effect on every parent render.
+          onClose={() => setOpen(false)}
+          title="参数"
+          variant="sheet"
+        >
+          <input
+            aria-label="壁厚"
+            value={thickness}
+            onChange={(event) => setThickness(event.target.value)}
+          />
+        </Dialog>
+      </>
+    );
+  }
+
+  it("keeps focus inside a dialog input while the parent re-renders", () => {
+    render(<ParameterSheet />);
+    const trigger = screen.getByRole("button", { name: "open sheet" });
+    // jsdom does not focus on click; a real click focuses the trigger, which is
+    // what the dialog restores focus to. Without this the pre-fix cleanup had
+    // nothing to restore to and the defect stayed invisible.
+    trigger.focus();
+    fireEvent.click(trigger);
+
+    const input = screen.getByRole("textbox", { name: "壁厚" }) as HTMLInputElement;
+    input.focus();
+    expect(document.activeElement).toBe(input);
+
+    // Each keystroke updates parent state → the parent re-renders.
+    fireEvent.change(input, { target: { value: "1" } });
+    expect(document.activeElement).toBe(input);
+    fireEvent.change(input, { target: { value: "12" } });
+    expect(document.activeElement).toBe(input);
+    fireEvent.change(input, { target: { value: "12.5" } });
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe("12.5");
+  });
 });

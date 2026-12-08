@@ -1,0 +1,113 @@
+# WP-G3 focused test log · 2026-12-08T23:45:33+08:00
+# cmd: pnpm --dir apps/workbench-ui exec vitest run src/features/viewport --reporter=verbose
+# exit=0
+
+ RUN  v2.1.9 G:/newcad/apps/workbench-ui
+
+ ✓ src/features/viewport/engine/__tests__/ToolRegistry.test.ts > ToolRegistry > starts in select mode with the default cursor
+ ✓ src/features/viewport/engine/__tests__/ToolRegistry.test.ts > ToolRegistry > activates measure/section with their own cursor and hint
+ ✓ src/features/viewport/engine/__tests__/ToolRegistry.test.ts > ToolRegistry > cancels back to select exactly once (Esc semantics)
+ ✓ src/features/viewport/engine/__tests__/ToolRegistry.test.ts > ToolRegistry > notifies subscribers only on real changes
+ ✓ src/features/viewport/engine/__tests__/ToolRegistry.test.ts > ToolRegistry > exposes exactly three honest tools (no fake sketch/zebra mode)
+ ✓ src/features/viewport/engine/__tests__/Clipping.test.ts > Clipping > keeps the lower side for an unflipped section and clips above it (H4 semantics)
+ ✓ src/features/viewport/engine/__tests__/Clipping.test.ts > Clipping > flips which side is kept
+ ✓ src/features/viewport/engine/__tests__/Clipping.test.ts > Clipping > supports arbitrary axes
+ ✓ src/features/viewport/engine/__tests__/Clipping.test.ts > Clipping > attaches and detaches the plane on materials
+ ✓ src/features/viewport/engine/__tests__/Clipping.test.ts > Clipping > cycles section axes in Z → X → Y order
+ ✓ src/features/viewport/engine/__tests__/Clipping.test.ts > Clipping > states the approximate nature of the section in its copy
+ ✓ src/features/viewport/engine/__tests__/Clipping.test.ts > Clipping > starts disabled and can be flipped back and forth
+ ✓ src/features/viewport/__tests__/viewportStore.test.ts > viewportStore > starts from the documented defaults
+ ✓ src/features/viewport/__tests__/viewportStore.test.ts > viewportStore > cycles display styles in W order and wraps
+ ✓ src/features/viewport/__tests__/viewportStore.test.ts > viewportStore > owns the section state (toggle / flip / axis order)
+ ✓ src/features/viewport/__tests__/viewportStore.test.ts > viewportStore > merges sampled stats and ignores identical samples
+ ✓ src/features/viewport/__tests__/viewportStore.test.ts > viewportStore > deduplicates warnings and replaces them atomically
+ ✓ src/features/viewport/__tests__/viewportStore.test.ts > viewportStore > mirrors face/edge selection into selectionStats
+ ✓ src/features/viewport/__tests__/viewportStore.test.ts > viewportStore > keeps measurements bounded and resettable
+ ✓ src/features/viewport/__tests__/viewportStore.test.ts > viewportStore > resets to the documented default state
+ ✓ src/features/viewport/engine/__tests__/Materials.test.ts > Materials > maps the four display styles to their render state
+ ✓ src/features/viewport/engine/__tests__/Materials.test.ts > Materials > renames the legacy Class-A Zebra flag to wireframe with a mandatory caveat (H2)
+ ✓ src/features/viewport/engine/__tests__/Materials.test.ts > Materials > derives material colours from design tokens for both themes
+ ✓ src/features/viewport/engine/__tests__/Materials.test.ts > Materials > applies display styles to the material set without recreating it
+ ✓ src/features/viewport/engine/__tests__/Materials.test.ts > Materials > recolours an existing set on theme switch
+ ✓ src/features/viewport/engine/__tests__/Materials.test.ts > Materials > disposes every material exactly once
+ ✓ src/features/viewport/engine/__tests__/Materials.test.ts > Materials > builds face highlight geometry for a subset of face ids
+ ✓ src/features/viewport/engine/__tests__/Materials.test.ts > Materials > builds edge highlight geometry from the 7-float polyline stream
+ ✓ src/features/viewport/engine/__tests__/Materials.test.ts > Materials > falls back to EdgesGeometry feature edges when the kernel ships none
+ ✓ src/features/viewport/engine/__tests__/Overlays.test.ts > Overlays > renders measurement lines and a labelled read-out
+ ✓ src/features/viewport/engine/__tests__/Overlays.test.ts > Overlays > renders anchor markers with their ids
+ ✓ src/features/viewport/engine/__tests__/Overlays.test.ts > Overlays > hides labels whose points are behind the camera
+ ✓ src/features/viewport/engine/__tests__/Overlays.test.ts > Overlays > removes every node on dispose and after clearing the measurement list
+ ✓ src/features/viewport/engine/__tests__/Picker.test.ts > Picker > hits the solid under the cursor and maps the triangle to its kernel face id
+ ✓ src/features/viewport/engine/__tests__/Picker.test.ts > Picker > returns null on a miss (no phantom faces[0] fallback — audit VP-4)
+ ✓ src/features/viewport/engine/__tests__/Picker.test.ts > Picker > maps triangle indices with bounds checks and survives missing face ids
+ ✓ src/features/viewport/engine/__tests__/Picker.test.ts > Picker > picks the nearest edge within the pixel tolerance
+ ✓ src/features/viewport/engine/__tests__/Picker.test.ts > Picker > honours the selection filter
+ ✓ src/features/viewport/engine/__tests__/Picker.test.ts > Picker > selects faces whose centre falls inside the rectangle
+ ✓ src/features/viewport/engine/__tests__/Picker.test.ts > Picker > builds face centroids from the rendered geometry
+ ✓ src/features/viewport/engine/__tests__/Picker.test.ts > Picker > computes point-to-segment distance exactly
+ ✓ src/features/viewport/__tests__/viewportCommands.test.ts > viewportCommands > maps the documented keys to commands and ignores OS chords
+ ✓ src/features/viewport/__tests__/viewportCommands.test.ts > viewportCommands > runs store-level commands without a mounted viewport
+ ✓ src/features/viewport/__tests__/viewportCommands.test.ts > viewportCommands > delegates engine-level commands to the mounted viewport handlers
+ ✓ src/features/viewport/__tests__/viewportCommands.test.ts > viewportCommands > describes the context menu with disabled reasons and checked styles
+ ✓ src/features/viewport/__tests__/viewportCommands.test.ts > viewportCommands > exports complete, renderable command metadata for the G2 registry
+ ✓ src/features/viewport/engine/__tests__/CameraController.test.ts > CameraController > aligns every standard view to the exact Z-up basis (direction + up)
+ ✓ src/features/viewport/engine/__tests__/CameraController.test.ts > CameraController > fits a bounding box with padding and keeps every corner inside the frustum
+ ✓ src/features/viewport/engine/__tests__/CameraController.test.ts > CameraController > zooms with the cursor anchor: the point under the pointer keeps its screen position
+ ✓ src/features/viewport/engine/__tests__/CameraController.test.ts > CameraController > switches projection without losing the orbit state
+ ✓ src/features/viewport/engine/__tests__/CameraController.test.ts > CameraController > pans the target in the screen plane without changing the radius
+ ✓ src/features/viewport/engine/__tests__/CameraController.test.ts > CameraController > serialises and restores the full camera state
+ ✓ src/features/viewport/engine/__tests__/CameraController.test.ts > CameraController > falls back to the default framing when a snapshot is invalid
+ ✓ src/features/viewport/engine/__tests__/CameraController.test.ts > CameraController > animates standard views for exactly CAMERA_ANIMATION_MS
+ ✓ src/features/viewport/engine/__tests__/CameraController.test.ts > CameraController > applies transitions instantly under prefers-reduced-motion
+ ✓ src/features/viewport/engine/__tests__/CameraController.test.ts > CameraController > reports the view label from the actual orientation, not from history
+ ✓ src/features/viewport/__tests__/viewCubeMath.test.ts > viewCubeMath > projects all six faces with four corners each
+ ✓ src/features/viewport/__tests__/viewCubeMath.test.ts > viewCubeMath > shows exactly three faces from an isometric viewpoint
+ ✓ src/features/viewport/__tests__/viewCubeMath.test.ts > viewCubeMath > draws far faces before near faces (painter's order)
+ ✓ src/features/viewport/__tests__/viewCubeMath.test.ts > viewCubeMath > exposes eight corner handles with camera directions and Chinese labels
+ ✓ src/features/viewport/__tests__/viewCubeMath.test.ts > viewCubeMath > maps corner ids to Chinese labels
+ ✓ src/features/viewport/__tests__/viewCubeMath.test.ts > viewCubeMath > projects the triad axes as screen offsets (never longer than the arrow length)
+ ✓ src/features/viewport/engine/__tests__/SceneManager.test.ts > SceneManager > creates exactly one renderer, appends its canvas and reports WebGL availability
+ ✓ src/features/viewport/engine/__tests__/SceneManager.test.ts > SceneManager > renders only when invalidated — a static scene costs no frames
+ ✓ src/features/viewport/engine/__tests__/SceneManager.test.ts > SceneManager > keeps scheduling only while a frame listener asks for more
+ ✓ src/features/viewport/engine/__tests__/SceneManager.test.ts > SceneManager > applies min(devicePixelRatio, 2) and resizes camera + renderer
+ ✓ src/features/viewport/engine/__tests__/SceneManager.test.ts > SceneManager > counts webglcontextlost events
+ ✓ src/features/viewport/engine/__tests__/SceneManager.test.ts > SceneManager > disposes exactly once and cancels a pending frame
+ ✓ src/features/viewport/engine/__tests__/SceneManager.test.ts > SceneManager > can be created and destroyed repeatedly without leaking the canvas
+ ✓ src/features/viewport/engine/__tests__/SceneManager.test.ts > SceneManager > switches theme colours from the design tokens without recreating the renderer
+ ✓ src/features/viewport/engine/__tests__/SceneManager.test.ts > SceneManager > degrades gracefully when the renderer factory throws (jsdom / blocked GPU)
+ ✓ src/features/viewport/__tests__/hostAdapter.test.ts > viewport host adapter (G2 integration) > maps the two display-style vocabularies both ways
+ ✓ src/features/viewport/__tests__/hostAdapter.test.ts > viewport host adapter (G2 integration) > drives the real engine and viewport store
+ ✓ src/features/viewport/__tests__/hostAdapter.test.ts > viewport host adapter (G2 integration) > exposes the standard views and reset without throwing
+ ✓ src/features/viewport/engine/__tests__/ViewportEngine.test.ts > ViewportEngine > keeps RendererFactory calls at exactly 1 across hover/selection/style/section/projection/resize
+ ✓ src/features/viewport/engine/__tests__/ViewportEngine.test.ts > ViewportEngine > builds the solid, edge lines and ghost volume from the mesh source
+ ✓ src/features/viewport/engine/__tests__/ViewportEngine.test.ts > ViewportEngine > is idempotent for identical mesh updates and disposes geometry on rebuild
+ ✓ src/features/viewport/engine/__tests__/ViewportEngine.test.ts > ViewportEngine > highlights only the triangles of the selected face
+ ✓ src/features/viewport/engine/__tests__/ViewportEngine.test.ts > ViewportEngine > renders measurement annotations with the grid-precision caveat
+ ✓ src/features/viewport/engine/__tests__/ViewportEngine.test.ts > ViewportEngine > fits the camera to the first mesh and reports the fitted view
+ ✓ src/features/viewport/engine/__tests__/ViewportEngine.test.ts > ViewportEngine > wires escalation-free tool state and context data
+ ✓ src/features/viewport/engine/__tests__/ViewportEngine.test.ts > ViewportEngine > reuses the shared SceneManager while mounted and recreates it after release
+ ✓ src/features/viewport/engine/__tests__/ViewportEngine.test.ts > ViewportEngine > dispose is idempotent and removes all engine DOM
+ ✓ src/features/viewport/__tests__/ViewCube.test.tsx > ViewCube > renders six face buttons and eight corner buttons (6 + 8)
+ ✓ src/features/viewport/__tests__/ViewCube.test.tsx > ViewCube > selects a standard view when a face is clicked
+ ✓ src/features/viewport/__tests__/ViewCube.test.tsx > ViewCube > selects a diagonal view when a corner is clicked
+ ✓ src/features/viewport/__tests__/ViewCube.test.tsx > ViewCube > supports keyboard activation (Enter / Space) and accessible names
+ ✓ src/features/viewport/__tests__/ViewCube.test.tsx > ViewCube > marks the active view face
+ ✓ src/features/viewport/__tests__/Viewport3D.test.tsx > Viewport3D > degrades honestly in jsdom (no WebGL) without throwing
+ ✓ src/features/viewport/__tests__/Viewport3D.test.tsx > Viewport3D > creates exactly one renderer per mount and disposes it on unmount
+ ✓ src/features/viewport/__tests__/ViewportHUD.test.tsx > ViewportHUD > shows the view label, projection and tool hint
+ ✓ src/features/viewport/__tests__/ViewportHUD.test.tsx > ViewportHUD > dispatches display-style commands from the four-segment control
+ ✓ src/features/viewport/__tests__/ViewportHUD.test.tsx > ViewportHUD > states that the section is approximate and only shows its slider when enabled
+ ✓ src/features/viewport/__tests__/ViewportHUD.test.tsx > ViewportHUD > renders measured performance values and the step index
+ ✓ src/features/viewport/__tests__/ViewportHUD.test.tsx > ViewportHUD > renders honest mesh warnings and the retry affordance
+ ✓ src/features/viewport/__tests__/ViewportHUD.test.tsx > ViewportHUD > describes WebGL degradation instead of showing fake stats
+ ✓ src/features/viewport/__tests__/ViewportHUD.test.tsx > ViewportHUD > exposes the triad and the selection counters
+ ✓ src/features/viewport/__tests__/Viewport3D.test.tsx > Viewport3D > routes keyboard commands while focused (F fits, V toggles the ViewCube)
+ ✓ src/features/viewport/__tests__/Viewport3D.test.tsx > Viewport3D > opens the right-click context menu with real commands
+ ✓ src/features/viewport/__tests__/Viewport3D.test.tsx > Viewport3D > shows the loading state for an in-flight binary mesh
+ ✓ src/features/viewport/__tests__/Viewport3D.test.tsx > Viewport3D > exposes the mesh-fallback retry when the binary fetch failed
+
+ Test Files  15 passed (15)
+      Tests  101 passed (101)
+   Start at  23:45:29
+   Duration  3.20s (transform 1.14s, setup 3.09s, collect 5.71s, tests 566ms, environment 11.54s, prepare 2.20s)
+

@@ -1,0 +1,239 @@
+# WP-G3 gate log · 2026-12-08T23:43:11+08:00
+# cmd: pnpm --dir apps/workbench-ui exec vitest run (full repo)
+# exit=1
+
+ RUN  v2.1.9 G:/newcad/apps/workbench-ui
+
+ ✓ src/features/editor/syntax.test.ts (11 tests) 6ms
+ ✓ src/features/viewport/engine/__tests__/CameraController.test.ts (10 tests) 7ms
+ ✓ src/api/errors.test.ts (7 tests) 4ms
+ ✓ src/api/endpoints.test.ts (7 tests) 7ms
+ ✓ src/api/mcpClient.test.ts (10 tests) 37ms
+ ✓ src/features/viewport/__tests__/viewportStore.test.ts (8 tests) 9ms
+ ✓ src/features/viewport/engine/__tests__/Materials.test.ts (9 tests) 8ms
+ ✓ src/features/viewport/engine/__tests__/SceneManager.test.ts (9 tests) 25ms
+ ✓ src/features/viewport/__tests__/viewportCommands.test.ts (5 tests) 6ms
+ ✓ src/workbench.test.ts (56 tests) 185ms
+ ✓ src/features/viewport/engine/__tests__/ViewportEngine.test.ts (9 tests) 54ms
+ ✓ src/components/primitives/Interaction.test.tsx (7 tests) 152ms
+ ✓ src/components/primitives/FormFields.test.tsx (10 tests) 144ms
+ ✓ src/features/tree/model.test.ts (17 tests) 12ms
+ ❯ src/commands/registry.test.ts (0 test)
+ ❯ src/styles/token-contract.test.ts (9 tests | 7 failed) 12ms
+   × type scale tokens (P1-1) > defines the numeric readout step text-num as 12/16 with zero tracking 6ms
+     → expected '' to match /--text-num-size:\s*12px;/
+   × type scale tokens (P1-1) > defines the emphasised body step text-body-em as 13/16 1ms
+     → expected '' to match /--text-body-em-size:\s*13px;/
+   × type scale tokens (P1-1) > makes text-num tabular by definition (the fontSize plugin cannot) 1ms
+     → expected '' to match /\.text-num\s*\{[^}]*font-variant-nume…/
+   × alpha-free tint tokens (P1-2) > declares the pre-blended tint tokens in every theme block 2ms
+     → expected +0 to be 3 // Object.is equality
+   × material downgrade (P1-6) > removes backdrop-filter entirely in the low quality tier 1ms
+     → expected '' to match /:root\[data-quality="low"\] \.mat-thi…/
+   × material downgrade (P1-6) > switches materials to the opaque solid tokens while interacting 0ms
+     → expected '' to match /--mat-solid-thin:\s*rgb\(252 252 253\…/
+   × material downgrade (P1-6) > routes prefers-reduced-transparency through the same opaque fallback 0ms
+     → expected '' to match /@media \(prefers-reduced-transparency…/
+ ✓ src/features/viewport/engine/__tests__/Picker.test.ts (8 tests) 10ms
+ ✓ src/features/timeline/TimelineDrawer.test.tsx (11 tests) 239ms
+ ✓ src/features/diagnostics/DiagnosticsPanel.test.tsx (4 tests) 235ms
+ ✓ src/features/capabilities/CapabilitiesPanel.test.tsx (5 tests) 395ms
+ ✓ src/components/primitives/NumberInput.test.tsx (8 tests) 175ms
+ ✓ src/features/editor/CodeEditorPanel.test.tsx (14 tests) 278ms
+ ✓ src/features/viewport/__tests__/Viewport3D.test.tsx (6 tests) 322ms
+ ✓ src/features/timeline/usePlaybackLoop.test.tsx (9 tests) 34ms
+ ✓ src/components/primitives/TableDialog.test.tsx (4 tests) 125ms
+ ✓ src/features/tree/FeatureTreePanel.test.tsx (15 tests) 485ms
+ ✓ src/features/import/ImportWizard.test.tsx (4 tests) 127ms
+ ✓ src/features/viewport/engine/__tests__/Clipping.test.ts (7 tests) 6ms
+ ✓ src/layout/panelApi.test.ts (7 tests) 22ms
+ ✓ src/layout/panelMemory.test.ts (4 tests) 4ms
+ ✓ src/features/params/ParamsPanel.test.tsx (13 tests) 698ms
+ ✓ src/features/viewport/__tests__/hostAdapter.test.ts (3 tests) 23ms
+ ✓ src/features/viewport/engine/__tests__/Overlays.test.ts (4 tests) 23ms
+ ✓ src/components/primitives/Menu.test.tsx (3 tests) 135ms
+ ✓ src/features/inspector/InspectorPanel.test.tsx (17 tests) 408ms
+ ✓ src/App.test.tsx (4 tests) 352ms
+ ✓ src/features/viewport/__tests__/ViewportHUD.test.tsx (7 tests) 326ms
+ ✓ src/features/delivery/DeliveryPanel.test.tsx (5 tests) 606ms
+ ✓ src/features/editor/spanLink.test.ts (7 tests) 6ms
+ ✓ src/features/viewport/__tests__/ViewCube.test.tsx (5 tests) 119ms
+ ✓ src/components/primitives/I18n.test.tsx (6 tests) 32ms
+ ✓ src/features/viewport/__tests__/viewCubeMath.test.ts (6 tests) 6ms
+ ✓ src/components/primitives/StatusPill.test.tsx (7 tests) 53ms
+ ✓ src/components/primitives/VirtualList.test.tsx (3 tests) 53ms
+ ✓ src/components/primitives/Theme.test.tsx (3 tests) 102ms
+ ✓ src/features/viewport/engine/__tests__/ToolRegistry.test.ts (5 tests) 6ms
+ ✓ src/layout/AppShell.test.tsx (23 tests) 1435ms
+ ✓ src/components/primitives/Button.test.tsx (5 tests) 86ms
+ ✓ src/components/primitives/Panel.test.tsx (3 tests) 74ms
+ ✓ src/components/primitives/Tooltip.test.tsx (2 tests) 106ms
+stdout | src/styles/probe.test.ts > probe > prints import kinds
+css?raw string 0
+css?inline string 0
+config?raw string 9558
+tsx?raw string 7326
+tsx?raw&x string 7326
+
+ ✓ src/styles/probe.test.ts (1 test) 2ms
+ ✓ src/components/primitives/AppProviders.test.tsx (3 tests) 62ms
+ ✓ src/components/primitives/Toast.test.tsx (3 tests) 123ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/commands/registry.test.ts [ src/commands/registry.test.ts ]
+ReferenceError: Cannot access 'KEY_ALIASES' before initialization
+ ❯ normalizeKeyName src/shortcuts/keys.ts:138:17
+    136| export function normalizeKeyName(raw: string): string {
+    137|   const lower = raw.trim().toLowerCase();
+    138|   const alias = KEY_ALIASES[lower];
+       |                 ^
+    139|   if (alias) return alias;
+    140|   return lower;
+ ❯ parseChord src/shortcuts/keys.ts:179:15
+ ❯ canonicalizeChord src/shortcuts/keys.ts:188:26
+ ❯ src/shortcuts/keys.ts:104:67
+ ❯ src/shortcuts/keys.ts:104:52
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/styles/token-contract.test.ts > type scale tokens (P1-1) > defines the numeric readout step text-num as 12/16 with zero tracking
+AssertionError: expected '' to match /--text-num-size:\s*12px;/
+
+- Expected: 
+/--text-num-size:\s*12px;/
+
++ Received: 
+""
+
+ ❯ src/styles/token-contract.test.ts:34:23
+     32| describe("type scale tokens (P1-1)", () => {
+     33|   it("defines the numeric readout step text-num as 12/16 with zero tra…
+     34|     expect(tokensCss).toMatch(/--text-num-size:\s*12px;/);
+       |                       ^
+     35|     expect(tokensCss).toMatch(/--text-num-line:\s*16px;/);
+     36|     expect(tokensCss).toMatch(/--text-num-tracking:\s*0px;/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  src/styles/token-contract.test.ts > type scale tokens (P1-1) > defines the emphasised body step text-body-em as 13/16
+AssertionError: expected '' to match /--text-body-em-size:\s*13px;/
+
+- Expected: 
+/--text-body-em-size:\s*13px;/
+
++ Received: 
+""
+
+ ❯ src/styles/token-contract.test.ts:40:23
+     38| 
+     39|   it("defines the emphasised body step text-body-em as 13/16", () => {
+     40|     expect(tokensCss).toMatch(/--text-body-em-size:\s*13px;/);
+       |                       ^
+     41|     expect(tokensCss).toMatch(/--text-body-em-line:\s*16px;/);
+     42|     expect(tokensCss).toMatch(/--text-body-em-tracking:\s*-0\.08px;/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  src/styles/token-contract.test.ts > type scale tokens (P1-1) > makes text-num tabular by definition (the fontSize plugin cannot)
+AssertionError: expected '' to match /\.text-num\s*\{[^}]*font-variant-nume…/
+
+- Expected: 
+/\.text-num\s*\{[^}]*font-variant-numeric:\s*tabular-nums/
+
++ Received: 
+""
+
+ ❯ src/styles/token-contract.test.ts:55:26
+     53| 
+     54|   it("makes text-num tabular by definition (the fontSize plugin cannot…
+     55|     expect(componentCss).toMatch(/\.text-num\s*\{[^}]*font-variant-num…
+       |                          ^
+     56|   });
+     57| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+ FAIL  src/styles/token-contract.test.ts > alpha-free tint tokens (P1-2) > declares the pre-blended tint tokens in every theme block
+AssertionError: expected +0 to be 3 // Object.is equality
+
+- Expected
++ Received
+
+- 3
++ 0
+
+ ❯ src/styles/token-contract.test.ts:62:59
+     60|   it("declares the pre-blended tint tokens in every theme block", () =…
+     61|     // :root (light) + [data-theme="dark"] + the prefers-color-scheme …
+     62|     expect(countMatches(tokensCss, /--selection-tint:/g)).toBe(3);
+       |                                                           ^
+     63|     expect(countMatches(tokensCss, /--fill-zebra:/g)).toBe(3);
+     64|     expect(tokensCss).toMatch(/--selection-tint:\s*rgb\(0 136 255 \/ 0…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+
+ FAIL  src/styles/token-contract.test.ts > material downgrade (P1-6) > removes backdrop-filter entirely in the low quality tier
+AssertionError: expected '' to match /:root\[data-quality="low"\] \.mat-thi…/
+
+- Expected: 
+/:root\[data-quality="low"\] \.mat-thin,[\s\S]*?\.mat-popover\s*\{[\s\S]*?-webkit-backdrop-filter:\s*none;[\s\S]*?backdrop-filter:\s*none;/
+
++ Received: 
+""
+
+ ❯ src/styles/token-contract.test.ts:79:26
+     77|   it("removes backdrop-filter entirely in the low quality tier", () =>…
+     78|     // `blur(0px)` is not `none`: the compositor still samples the bac…
+     79|     expect(componentCss).toMatch(
+       |                          ^
+     80|       /:root\[data-quality="low"\] \.mat-thin,[\s\S]*?\.mat-popover\s*…
+     81|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯
+
+ FAIL  src/styles/token-contract.test.ts > material downgrade (P1-6) > switches materials to the opaque solid tokens while interacting
+AssertionError: expected '' to match /--mat-solid-thin:\s*rgb\(252 252 253\…/
+
+- Expected: 
+/--mat-solid-thin:\s*rgb\(252 252 253\);/
+
++ Received: 
+""
+
+ ❯ src/styles/token-contract.test.ts:85:23
+     83| 
+     84|   it("switches materials to the opaque solid tokens while interacting"…
+     85|     expect(tokensCss).toMatch(/--mat-solid-thin:\s*rgb\(252 252 253\);…
+       |                       ^
+     86|     expect(tokensCss).toMatch(/--mat-solid-thin:\s*rgb\(36 36 38\);/);
+     87|     expect(baseCss).toMatch(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯
+
+ FAIL  src/styles/token-contract.test.ts > material downgrade (P1-6) > routes prefers-reduced-transparency through the same opaque fallback
+AssertionError: expected '' to match /@media \(prefers-reduced-transparency…/
+
+- Expected: 
+/@media \(prefers-reduced-transparency: reduce\)/
+
++ Received: 
+""
+
+ ❯ src/styles/token-contract.test.ts:99:26
+     97| 
+     98|   it("routes prefers-reduced-transparency through the same opaque fall…
+     99|     expect(componentCss).toMatch(/@media \(prefers-reduced-transparenc…
+       |                          ^
+    100|     expect(componentCss).toMatch(/--mat-thin-bg:\s*var\(--mat-solid-th…
+    101|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/8]⎯
+
+ Test Files  2 failed | 51 passed (53)
+      Tests  7 failed | 421 passed (428)
+   Start at  23:43:03
+   Duration  7.12s (transform 10.89s, setup 15.19s, collect 39.11s, tests 7.96s, environment 52.98s, prepare 9.43s)
+

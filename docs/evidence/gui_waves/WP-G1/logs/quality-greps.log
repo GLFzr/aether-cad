@@ -1,0 +1,118 @@
+# WP-G1 · quality / honesty greps (source + built bundle)
+# generated 2026-12-08T15:30:40Z
+
+## 0. 写集声明（谁改了什么）
+WP-G1 的写域 = src/layout/** + src/store/uiStore.ts + src/App.tsx + src/App.test.tsx + 本证据目录。
+本日志采集时的 `git diff --name-only` 还包含 4 个 **非 WP-G1** 的 tracked 文件：
+  - src/design/contracts.ts        (Lead: StatusKind 四态→六态扩展)
+  - src/components/primitives/StatusPill.tsx (Lead: 六态图标/颜色同步)
+  - src/i18n/zh-CN.ts / src/i18n/en.ts       (Lead: status.libraryOnly / status.absent 两条词条)
+以上为 Lead 的 G0 patch（契约扩展仅允许 Lead 改），G1 从未写入这些路径；G1 写集内的文件逐一列在 §1b。
+
+## 1. tracked-file modifications (concurrent agent view; G1 owns only App.tsx + App.test.tsx)
+apps/workbench-ui/src/App.test.tsx
+apps/workbench-ui/src/App.tsx
+
+## 2. forbidden write domains: tracked modifications there (capture-time snapshot: none)
+(end - empty at capture time; the Lead's later G0 patch added 4 OTHER-owned files - see §10)
+
+## 3. deps / build artefacts untouched (expect empty)
+(end)
+
+## 4. hardcoded colours in G1 production sources (expect 0)
+0
+
+## 5. external resource references in G1 sources (expect 0; test fixture excluded)
+(end)
+
+## 6. fabricated-number smells in G1 production sources (expect 0 real hits; comments about NOT fabricating are listed separately)
+-- code literals resembling invented telemetry:
+(end)
+-- comment lines that explicitly forbid fabrication (context proof):
+apps/workbench-ui/src/layout/useStatusDigest.ts:9:never a fabricated cursor)
+apps/workbench-ui/src/layout/useStatusDigest.ts:15:No "all good" fabrication
+apps/workbench-ui/src/layout/useStatusDigest.ts:63:never fabricated as 0. */
+apps/workbench-ui/src/layout/TimelineDrawer.tsx:10:never a fake percent,
+
+## 7. built-bundle offline invariants (temp out-dir, dist/ untouched)
+URL literals excluding 127.0.0.1 and inert namespaces/React docs: 0
+URL literal classification (all inert, no fetch):
+      1 http://127.0.0.1:7878
+     20 http://www.w3.org
+      2 https://react.dev
+@font-face occurrences: 0
+C5 title present: 1
+id="root" present: 1
+
+## 8. honesty strings present in the shipped bundle
+MOCK DATA => 1
+命令层将由 G2 接入 => 1
+G4 接入后显示构造特征树 => 1
+选择面/边或 G5 接入后显示参数 => 1
+G4 接入后显示构造时间线 => 1
+aether.ui.layout => 1
+
+## 9. G1 data-testid inventory (unique)
+data-testid="app-brand"
+data-testid="app-shell"
+data-testid="appbar"
+data-testid="appbar-backend"
+data-testid="appbar-info"
+data-testid="appbar-info-mode"
+data-testid="appbar-info-panel"
+data-testid="appbar-latency"
+data-testid="appbar-more"
+data-testid="command-palette-button"
+data-testid="commandbar"
+data-testid="commandbar-toggle"
+data-testid="document-name"
+data-testid="document-unsaved-dot"
+data-testid="menubar"
+data-testid="panel-a"
+data-testid="panel-b"
+data-testid="panel-slot-<slot>"
+data-testid="registered-tree"
+data-testid="status-backend"
+data-testid="status-coordinates"
+data-testid="status-latency"
+data-testid="status-message"
+data-testid="status-selection"
+data-testid="status-steps"
+data-testid="status-unit"
+data-testid="status-warnings"
+data-testid="status-watertight"
+data-testid="statusbar"
+data-testid="timeline-collapse"
+data-testid="timeline-drawer"
+data-testid="timeline-expand"
+data-testid="timeline-grow"
+data-testid="timeline-progress"
+data-testid="timeline-steps"
+data-testid="timeline-track"
+data-testid="viewport-region"
+data-testid="workspace"
+data-testid={`${side}
+data-testid={`command-${command.id}
+data-testid={`menubar-${category}
+data-testid={`panel-slot-${slot}
+
+## 10. handoff re-read (fresh at 2026-12-08T15:35:48Z)
+### tracked changes now (classified)
+WP-G1  : apps/workbench-ui/src/App.test.tsx
+WP-G1  : apps/workbench-ui/src/App.tsx
+OTHER   : apps/workbench-ui/src/components/primitives/StatusPill.tsx
+OTHER   : apps/workbench-ui/src/design/contracts.ts
+OTHER   : apps/workbench-ui/src/i18n/en.ts
+OTHER   : apps/workbench-ui/src/i18n/zh-CN.ts
+
+### G1 write-set files (untracked, all under src/layout/** or uiStore)
+   M apps/workbench-ui/src/App.test.tsx
+   M apps/workbench-ui/src/App.tsx
+  ?? apps/workbench-ui/src/layout/
+  ?? apps/workbench-ui/src/store/uiStore.ts
+
+### tracked changes inside forbidden domains at handoff (0 by WP-G1; the 4 listed above are OTHER/Lead-owned)
+4
+
+### package.json / dist / integrity manifest / Cargo.lock changes by WP-G1 (must be 0)
+0

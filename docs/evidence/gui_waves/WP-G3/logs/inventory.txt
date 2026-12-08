@@ -1,0 +1,82 @@
+# WP-G3 file inventory · 2026-12-08T23:44:26+08:00
+# command: find apps/workbench-ui/src/features/viewport apps/workbench-ui/src/store/viewportStore.ts apps/workbench-ui/src/lib/viewportMath.ts -type f
+apps/workbench-ui/src/features/viewport/ViewCube.tsx
+apps/workbench-ui/src/features/viewport/Viewport3D.tsx
+apps/workbench-ui/src/features/viewport/ViewportHUD.tsx
+apps/workbench-ui/src/features/viewport/__tests__/ViewCube.test.tsx
+apps/workbench-ui/src/features/viewport/__tests__/Viewport3D.test.tsx
+apps/workbench-ui/src/features/viewport/__tests__/ViewportHUD.test.tsx
+apps/workbench-ui/src/features/viewport/__tests__/hostAdapter.test.ts
+apps/workbench-ui/src/features/viewport/__tests__/viewCubeMath.test.ts
+apps/workbench-ui/src/features/viewport/__tests__/viewportCommands.test.ts
+apps/workbench-ui/src/features/viewport/__tests__/viewportStore.test.ts
+apps/workbench-ui/src/features/viewport/engine/CameraController.ts
+apps/workbench-ui/src/features/viewport/engine/Clipping.ts
+apps/workbench-ui/src/features/viewport/engine/Materials.ts
+apps/workbench-ui/src/features/viewport/engine/Overlays.ts
+apps/workbench-ui/src/features/viewport/engine/Picker.ts
+apps/workbench-ui/src/features/viewport/engine/SceneManager.ts
+apps/workbench-ui/src/features/viewport/engine/ToolRegistry.ts
+apps/workbench-ui/src/features/viewport/engine/ViewportEngine.ts
+apps/workbench-ui/src/features/viewport/engine/__tests__/CameraController.test.ts
+apps/workbench-ui/src/features/viewport/engine/__tests__/Clipping.test.ts
+apps/workbench-ui/src/features/viewport/engine/__tests__/Materials.test.ts
+apps/workbench-ui/src/features/viewport/engine/__tests__/Overlays.test.ts
+apps/workbench-ui/src/features/viewport/engine/__tests__/Picker.test.ts
+apps/workbench-ui/src/features/viewport/engine/__tests__/SceneManager.test.ts
+apps/workbench-ui/src/features/viewport/engine/__tests__/ToolRegistry.test.ts
+apps/workbench-ui/src/features/viewport/engine/__tests__/ViewportEngine.test.ts
+apps/workbench-ui/src/features/viewport/engine/__tests__/testDoubles.ts
+apps/workbench-ui/src/features/viewport/engine/index.ts
+apps/workbench-ui/src/features/viewport/engine/sharedSceneManager.ts
+apps/workbench-ui/src/features/viewport/engine/types.ts
+apps/workbench-ui/src/features/viewport/hostAdapter.ts
+apps/workbench-ui/src/features/viewport/index.ts
+apps/workbench-ui/src/features/viewport/types.ts
+apps/workbench-ui/src/features/viewport/viewCubeMath.ts
+apps/workbench-ui/src/features/viewport/viewportCommands.ts
+apps/workbench-ui/src/lib/viewportMath.ts
+apps/workbench-ui/src/store/viewportStore.ts
+
+# line counts
+    51 apps/workbench-ui/src/features/viewport/index.ts
+    55 apps/workbench-ui/src/features/viewport/engine/__tests__/ToolRegistry.test.ts
+    65 apps/workbench-ui/src/features/viewport/__tests__/viewCubeMath.test.ts
+    72 apps/workbench-ui/src/features/viewport/__tests__/ViewCube.test.tsx
+    82 apps/workbench-ui/src/features/viewport/__tests__/hostAdapter.test.ts
+    85 apps/workbench-ui/src/features/viewport/engine/sharedSceneManager.ts
+    86 apps/workbench-ui/src/features/viewport/engine/index.ts
+    90 apps/workbench-ui/src/features/viewport/engine/__tests__/Overlays.test.ts
+    99 apps/workbench-ui/src/features/viewport/engine/types.ts
+   102 apps/workbench-ui/src/features/viewport/engine/__tests__/Clipping.test.ts
+   106 apps/workbench-ui/src/features/viewport/__tests__/ViewportHUD.test.tsx
+   110 apps/workbench-ui/src/features/viewport/engine/ToolRegistry.ts
+   124 apps/workbench-ui/src/features/viewport/__tests__/viewportCommands.test.ts
+   126 apps/workbench-ui/src/features/viewport/__tests__/viewportStore.test.ts
+   132 apps/workbench-ui/src/features/viewport/engine/__tests__/Picker.test.ts
+   153 apps/workbench-ui/src/features/viewport/hostAdapter.ts
+   155 apps/workbench-ui/src/features/viewport/engine/__tests__/testDoubles.ts
+   161 apps/workbench-ui/src/features/viewport/__tests__/Viewport3D.test.tsx
+   161 apps/workbench-ui/src/features/viewport/engine/__tests__/Materials.test.ts
+   162 apps/workbench-ui/src/features/viewport/engine/__tests__/SceneManager.test.ts
+   170 apps/workbench-ui/src/features/viewport/engine/Clipping.ts
+   176 apps/workbench-ui/src/features/viewport/ViewCube.tsx
+   176 apps/workbench-ui/src/features/viewport/engine/__tests__/CameraController.test.ts
+   202 apps/workbench-ui/src/features/viewport/viewCubeMath.ts
+   217 apps/workbench-ui/src/features/viewport/engine/__tests__/ViewportEngine.test.ts
+   224 apps/workbench-ui/src/features/viewport/engine/Overlays.ts
+   299 apps/workbench-ui/src/store/viewportStore.ts
+   345 apps/workbench-ui/src/features/viewport/types.ts
+   347 apps/workbench-ui/src/features/viewport/engine/Materials.ts
+   360 apps/workbench-ui/src/features/viewport/engine/Picker.ts
+   386 apps/workbench-ui/src/lib/viewportMath.ts
+   394 apps/workbench-ui/src/features/viewport/viewportCommands.ts
+   500 apps/workbench-ui/src/features/viewport/engine/CameraController.ts
+   502 apps/workbench-ui/src/features/viewport/ViewportHUD.tsx
+   536 apps/workbench-ui/src/features/viewport/engine/SceneManager.ts
+   678 apps/workbench-ui/src/features/viewport/Viewport3D.tsx
+  1365 apps/workbench-ui/src/features/viewport/engine/ViewportEngine.ts
+  9054 total
+
+# totals
+  9054 total

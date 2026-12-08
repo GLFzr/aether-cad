@@ -1,0 +1,16 @@
+# WP-G1 · vitest run src/App.test.tsx src/layout (final snapshot 2026-12-08T15:35:35Z)
+
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mG:/newcad/apps/workbench-ui[39m
+
+ [32m✓[39m src/layout/panelApi.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 13[2mms[22m[39m
+ [32m✓[39m src/layout/panelMemory.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 2[2mms[22m[39m
+ [32m✓[39m src/App.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[90m 166[2mms[22m[39m
+ [32m✓[39m src/layout/AppShell.test.tsx [2m([22m[2m23 tests[22m[2m)[22m[33m 563[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m4 passed[39m[22m[90m (4)[39m
+[2m      Tests [22m [1m[32m38 passed[39m[22m[90m (38)[39m
+[2m   Start at [22m 23:35:36
+[2m   Duration [22m 2.82s[2m (transform 464ms, setup 588ms, collect 1.75s, tests 745ms, environment 1.81s, prepare 349ms)[22m
+
+vitest-g1-exit:0

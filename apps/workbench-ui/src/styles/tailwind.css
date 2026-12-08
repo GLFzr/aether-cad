@@ -60,6 +60,35 @@
     background-color: var(--mat-scrim);
   }
 
+  /* ── §5.3 material downgrade ──────────────────────────────────────────────
+   * Zeroing `--blur-*` is not the same as removing the filter: `blur(0px)`
+   * still promotes the element to a composited layer and samples the backdrop.
+   * The low quality tier and reduced-transparency therefore switch
+   * `backdrop-filter` off entirely and fall back to the opaque `--mat-solid-*`
+   * surfaces, so text contrast never depends on a blur that just disappeared.
+   * Selector specificity (0,2,0) beats the base `.mat-*` rules above. */
+  :root[data-quality="low"] .mat-thin,
+  :root[data-quality="low"] .mat-regular,
+  :root[data-quality="low"] .mat-thick,
+  :root[data-quality="low"] .mat-popover {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    color: var(--text-primary);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    /* The opaque swap lives in tokens.css as a `:root` state override; only
+     * the filter toggle belongs to the material selectors. */
+    :root .mat-thin,
+    :root .mat-regular,
+    :root .mat-thick,
+    :root .mat-popover {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      color: var(--text-primary);
+    }
+  }
+
   /* Hairlines do not participate in layout (box-shadow, not border). */
   .hairline-b {
     box-shadow: inset 0 -1px 0 0 var(--separator);
@@ -104,6 +133,13 @@
 
   /* Tabular digits for every changing number. */
   .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* `text-num` (02 §3.2.2) is the 12/16 numeric readout step AND tabular by
+   * definition. Tailwind 3's fontSize plugin only emits size / line-height /
+   * letter-spacing / weight, so the numeric variant is added here. */
+  .text-num {
     font-variant-numeric: tabular-nums;
   }
 

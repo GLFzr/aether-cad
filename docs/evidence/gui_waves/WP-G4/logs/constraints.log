@@ -1,0 +1,93 @@
+# WP-G4 · constraint / write-domain evidence
+# date: 2026-12-08T23:53:34+08:00
+
+## 1. G4-created files (all add-only; no tracked file modified by G4)
+apps/workbench-ui/src/features/editor/CodeEditorPanel.test.tsx
+apps/workbench-ui/src/features/editor/CodeEditorPanel.tsx
+apps/workbench-ui/src/features/editor/CodeEditorSlotPanel.tsx
+apps/workbench-ui/src/features/editor/EditorGutter.tsx
+apps/workbench-ui/src/features/editor/diagnostics.ts
+apps/workbench-ui/src/features/editor/index.ts
+apps/workbench-ui/src/features/editor/labels.ts
+apps/workbench-ui/src/features/editor/spanLink.test.ts
+apps/workbench-ui/src/features/editor/spanLink.ts
+apps/workbench-ui/src/features/editor/syntax.test.ts
+apps/workbench-ui/src/features/editor/syntax.ts
+apps/workbench-ui/src/features/editor/useEditorState.ts
+apps/workbench-ui/src/features/timeline/PlaybackControls.tsx
+apps/workbench-ui/src/features/timeline/TimelineDrawer.test.tsx
+apps/workbench-ui/src/features/timeline/TimelineDrawer.tsx
+apps/workbench-ui/src/features/timeline/TimelineSlotPanel.tsx
+apps/workbench-ui/src/features/timeline/TimelineTrack.tsx
+apps/workbench-ui/src/features/timeline/commandHost.ts
+apps/workbench-ui/src/features/timeline/index.ts
+apps/workbench-ui/src/features/timeline/labels.ts
+apps/workbench-ui/src/features/timeline/usePlaybackLoop.test.tsx
+apps/workbench-ui/src/features/timeline/usePlaybackLoop.ts
+apps/workbench-ui/src/features/tree/FeatureTreePanel.test.tsx
+apps/workbench-ui/src/features/tree/FeatureTreePanel.tsx
+apps/workbench-ui/src/features/tree/FeatureTreeSlotPanel.tsx
+apps/workbench-ui/src/features/tree/RollbackBar.tsx
+apps/workbench-ui/src/features/tree/TreeRow.tsx
+apps/workbench-ui/src/features/tree/TreeToolbar.tsx
+apps/workbench-ui/src/features/tree/filterApi.ts
+apps/workbench-ui/src/features/tree/fixtures.ts
+apps/workbench-ui/src/features/tree/index.ts
+apps/workbench-ui/src/features/tree/labels.ts
+apps/workbench-ui/src/features/tree/model.test.ts
+apps/workbench-ui/src/features/tree/model.ts
+apps/workbench-ui/src/features/tree/useFeatureTree.ts
+apps/workbench-ui/src/store/timelineStore.ts
+
+## 2. line counts (source + tests + test-only fixtures)
+  5633 total
+
+## 3. no editor dependency — real import statements only
+0
+(0 = no import; the word only appears in comments explaining why)
+
+## 4. no hardcoded hex in G4 source (G0 discipline)
+0
+
+## 5. no external URL in G4 source
+0
+
+## 6. no new npm dependency (package.json unchanged)
+(empty = unchanged)
+
+## 7. G4 scope contains zero tracked modifications (all G4 files are new untracked files)
+0
+
+## 8. tracked modifications in this working tree belong to concurrent waves (G1/G2/G5/G6/Lead), not G4
+ M apps/workbench-ui/src/App.test.tsx
+ M apps/workbench-ui/src/App.tsx
+ M apps/workbench-ui/src/components/primitives/Dialog.tsx
+ M apps/workbench-ui/src/components/primitives/NumberInput.test.tsx
+ M apps/workbench-ui/src/components/primitives/NumberInput.tsx
+ M apps/workbench-ui/src/components/primitives/Popover.tsx
+ M apps/workbench-ui/src/components/primitives/StatusPill.tsx
+ M apps/workbench-ui/src/components/primitives/Table.tsx
+ M apps/workbench-ui/src/components/primitives/TableDialog.test.tsx
+ M apps/workbench-ui/src/design/contracts.ts
+ M apps/workbench-ui/src/design/tokens.ts
+ M apps/workbench-ui/src/i18n/en.ts
+ M apps/workbench-ui/src/i18n/glossary.ts
+ M apps/workbench-ui/src/i18n/zh-CN.ts
+ M apps/workbench-ui/src/styles/base.css
+ M apps/workbench-ui/src/styles/tailwind.css
+ M apps/workbench-ui/src/styles/tokens.css
+ M apps/workbench-ui/tailwind.config.js
+...
+G4 wrote nothing outside: src/features/{tree,editor,timeline}/**, src/store/timelineStore.ts, docs/evidence/gui_waves/WP-G4/**
+
+## 9. legacy components kept and unmodified
+present
+0
+(0 = unmodified)
+
+## 10. dist / integrity manifest untouched
+0
+
+## 11. old tests untouched by G4
+ M apps/workbench-ui/src/App.test.tsx
+(G4 did not edit either; current App.test.tsx modification is WP-G1's)

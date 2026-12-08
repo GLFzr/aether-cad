@@ -1,0 +1,13 @@
+catalog.byCategory={"view":30,"file":3,"edit":4,"model":28,"inspect":10,"deliver":8,"help":3}
+catalog.byGroup={"view":26,"panel":4,"file":3,"edit":4,"model":28,"inspect":10,"deliver":8,"help":3}
+catalog.states={"live":20,"pending":46,"disabled":20}
+catalog.pendingIds=view.fit,view.reset,view.zoomIn,view.zoomOut,view.front,view.top,view.right,view.iso,view.back,view.left,view.bottom,view.display.cycle,view.display.shaded,view.display.edges,view.display.wire,view.display.transparent,view.section.toggle,view.section.flip,view.section.on,view.section.off,view.viewcube.toggle,view.units.mm,view.units.in,view.filter.face,view.filter.edge,panel.left.toggle,panel.right.toggle,panel.timeline.toggle,panel.commandbar.toggle,settings.preferences,edit.undo,edit.redo,edit.deleteFeature,edit.rollback,inspect.measure,inspect.dfm,inspect.parameters,inspect.material,inspect.tolerance,inspect.tree,inspect.designTable,deliver.export.panel,deliver.drawing,deliver.import,deliver.diagnostics,deliver.capabilities
+catalog.disabledIds=model.boolean.union,model.boolean.subtract,model.boolean.intersect,model.hole,model.counterbore,model.shell,model.fillet,model.chamfer,model.pattern.linear,model.pattern.circular,model.mirror,model.rib,model.mate,model.insertComponent,inspect.massProperties,inspect.watertight,inspect.interference,deliver.export.stp,deliver.export.stl,deliver.export.igs
+keymap.bindings=42
+keymap.commands=41
+keymap.reserved=14
+dsl.operators=29
+dsl.refused=4
+line.modes=6
+commandBar.ids=14
+commandBar.resolved=14

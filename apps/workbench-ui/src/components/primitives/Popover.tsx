@@ -63,17 +63,30 @@ export function Popover({
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  /**
+   * Latest `onOpenChange` without putting it in the effect dependencies.
+   * Callers pass inline callbacks, so depending on the prop made the open
+   * effect re-run on every parent render — re-focusing the panel and stealing
+   * focus from whatever the user was editing inside it (review P1-3).
+   */
+  const onOpenChangeRef = useRef(onOpenChange);
+  useEffect(() => {
+    onOpenChangeRef.current = onOpenChange;
+  });
 
   useEffect(() => {
     if (!open) return;
     panelRef.current?.focus();
 
     const onPointerDown = (event: MouseEvent | PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) onOpenChange(false);
+      if (!rootRef.current?.contains(event.target as Node)) onOpenChangeRef.current(false);
     };
     document.addEventListener("mousedown", onPointerDown);
     return () => document.removeEventListener("mousedown", onPointerDown);
-  }, [open, onOpenChange]);
+    // Intentionally `[open]` only: the callback is read through a ref so parent
+    // re-renders cannot re-run this effect (review P1-3), while the panel is
+    // already focused on open and must not be re-focused afterwards.
+  }, [open]);
 
   const close = (restoreFocus = true) => {
     onOpenChange(false);

@@ -8,6 +8,10 @@
  *    column is the single most complained-about CAD table defect),
  *  - rows are selectable with the keyboard (Enter/Space) and expose
  *    `data-selected`; the caller owns the selection state,
+ *  - row tints use the pre-blended `bg-selection-tint` / `even:bg-fill-zebra`
+ *    tokens: the `selection` / `fill` colours already carry their own alpha, so
+ *    an alpha modifier (`bg-selection/20`) would be silently dropped by
+ *    Tailwind (WP-G0 review P1-2),
  *  - sticky header inside a scroll container,
  *  - empty state is rendered in-place, never as a bare empty table.
  */
@@ -170,8 +174,8 @@ export function Table<Row>({
                     "transition-colors duration-fast ease-out-apple",
                     rowHeight === "compact" ? "h-row-compact" : "h-row",
                     selected
-                      ? "bg-selection/20"
-                      : "hover:bg-fill-hover even:bg-fill/40",
+                      ? "bg-selection-tint"
+                      : "hover:bg-fill-hover even:bg-fill-zebra",
                     onRowSelect && "cursor-default outline-offset-[-1px]"
                   )}
                 >
