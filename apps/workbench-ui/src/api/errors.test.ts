@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   AetherError,
   aetherErrorFromHttp,
+  fetchGuarded,
+  isIdempotentHttpMethod,
   aetherErrorFromJsonRpc,
   classifyMcpToolResult,
   normalizeAetherError,
@@ -140,5 +142,59 @@ describe("errors · JSON-RPC / MCP honesty envelope", () => {
     unsubscribe();
     reportAetherError(new AetherError({ kind: "transport", message: "after unsubscribe" }));
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("errors · retry policy is method-aware (G6 review P1-1)", () => {
+  function networkFailure() {
+    const fetchImpl = vi.fn<() => Promise<Response>>(async () => {
+      throw new TypeError("fetch failed");
+    });
+    return fetchImpl;
+  }
+
+  it("never repeats a POST unless it is explicitly declared idempotent", async () => {
+    const fetchImpl = networkFailure();
+    await expect(
+      fetchGuarded({
+        fetchImpl: fetchImpl as never,
+        url: "http://kernel.test/api/export/stp",
+        init: { method: "POST" },
+        timeoutMs: 50,
+        retries: 2,
+        source: "api",
+        path: "/api/export/stp",
+        method: "POST",
+        sleep: async () => undefined,
+      })
+    ).rejects.toThrow();
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("may repeat an opt-in idempotent POST (JSON-RPC read methods)", async () => {
+    const fetchImpl = networkFailure();
+    await expect(
+      fetchGuarded({
+        fetchImpl: fetchImpl as never,
+        url: "http://kernel.test/api/mcp",
+        init: { method: "POST" },
+        timeoutMs: 50,
+        retries: 1,
+        idempotent: true,
+        source: "mcp",
+        path: "/api/mcp",
+        method: "POST",
+        sleep: async () => undefined,
+      })
+    ).rejects.toThrow();
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it("classifies HTTP methods by repeat-safety", () => {
+    expect(isIdempotentHttpMethod("GET")).toBe(true);
+    expect(isIdempotentHttpMethod("head")).toBe(true);
+    expect(isIdempotentHttpMethod(undefined)).toBe(true);
+    expect(isIdempotentHttpMethod("POST")).toBe(false);
+    expect(isIdempotentHttpMethod("DELETE")).toBe(false);
   });
 });

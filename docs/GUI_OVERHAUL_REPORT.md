@@ -17,7 +17,7 @@
 | 三维视口引擎级重写 | ✅ 单 WebGL 上下文/单 rAF/ResizeObserver/DPR≤2/幂等 dispose/视图立方/四档显示样式/剖切/测量 |
 | 能力诚实映射 | ✅ H1–H18 假按钮/假指标逐条处置；六态状态词表；未知一律 `—/未知`，未接线动作 `pending+原因` |
 | 交付链不回归 | ✅ dist 重建 → 清单重生成 → release exe 内嵌 → `wp_i5_offline_ui` 8/8（离线空环境） |
-| 前端测试网 | ✅ **526 个测试 / 64 文件全绿**（Phase 16 基线 58 条保留/有据改写 + 新增 467 条） |
+| 前端测试网 | ✅ **534 个测试 / 64 文件全绿**（Phase 16 基线 58 条保留/有据改写 + 新增 467 条） |
 
 ---
 
@@ -29,9 +29,9 @@
 | G1 | 应用外壳：AppBar/MenuBar/CommandBar/SideDock/PanelHost/TimelineDrawer/StatusBar/布局记忆/panelApi | 19 文件 · ~3.5k 行 | 有条件可信（P1：id 映射→已由 G2 shellBus 解决；mock 绿色→已修；内部编号→已清） |
 | G2 | 命令层：86 条命令目录/注册表/⌘K 面板/快捷键 43 绑定/命令行(DSL 直写)/shellBus | 32 文件 · ~6.5k 行 + 1.4k 测试 | 有条件通过；P0 + P1（S/视口键序/P 归属/菜单徽标）已修并复审关闭，剩余 P2 记账项 |
 | G3 | 视口引擎重写：SceneManager/Camera/Picker/Materials/Clipping/Overlays/ViewCube/HUD | 15+ 文件 · ~4k 行 + 101 测试 | 有条件通过；P1×3 已修（假降级提示 / Esc 提交测量 / zoom 宿主缺口） |
-| G4 | 特征树 + 代码编辑器（自研高亮/spanLink）+ 时间线抽屉（rAF/语句边界截断预览回滚） | 37 文件 · 4.2k 行 + 93 测试 | 审查 P0×2 已修（语句边界截断/mock 假成功/降级通道读取），待复审 |
+| G4 | 特征树 + 代码编辑器（自研高亮/spanLink）+ 时间线抽屉（rAF/语句边界截断预览回滚） | 37 文件 · 4.2k 行 + 95 测试 | 审查 P0×2 关闭（复审）；P1-1（UTF-8 下标）已修 → 复审 |
 | G5 | 属性检查器 + 参数面板 + 质量属性（密度来源/惯量不可用诚实口径） | 27 文件 · 4.4k 行 + 30 测试 | 有条件通过；P1×2 已修（mutability 未知只读 / 圆柱半径 null 判断） |
-| G6 | MCP 客户端(29 工具) + 能力面(实时 tools/list) + 交付中心(先探测后启用/实测 schema 回执) + 导入向导 + 诊断中心 | 33+ 文件 · ~6.5k 行 + 42 测试 | 有条件通过（P1：重试幂等/导入闭环/图纸预览 → 见 §7） |
+| G6 | MCP 客户端(29 工具) + 能力面(实时 tools/list) + 交付中心(先探测后启用/实测 schema 回执/SVG 预览) + 导入向导 + 诊断中心 | 33+ 文件 · ~6.5k 行 + 45 测试 | 有条件通过；P1×3（重试幂等/导入闭环/图纸预览）已修 → 复审 |
 | G7 | 集成/打包/文档/验收（Lead） | `src/integration/**`、`tools/ui_gate/**`、本报告 | — |
 
 集成缝合（Lead）：`main.tsx` → `AppProviders` → `App(AppShell)` + `WorkbenchRuntime`
@@ -125,9 +125,9 @@ env -u CARGO_TARGET_DIR ... cargo test --release -p aether-app --test wp_i5_offl
 
 实测记录：
 - `tsc --noEmit`：0 错（1.8s）
-- `vitest run`：**64 文件 / 526 用例全绿**（≈9s）
-- `vite build`：1766+ modules，CSS 51.97 kB / JS 1,281 kB（单 chunk，未做 code-splitting —— 见 §7）
-- dist 清单：3 条目，`index.html` `eee12f5a…`、`index-C0FH0gi-.js` `9d3399f6…`、`index-B6YzXnpw.css` `41a79386…`
+- `vitest run`：**64 文件 / 534 用例全绿**（≈9s）
+- `vite build`：1766+ modules，CSS ≈52 kB / JS ≈1,281 kB（单 chunk，未做 code-splitting —— 见 §7）
+- dist 清单：3 条目，`index.html` `d20ba3d9…`、`index-Z80aPsKt.js` `6c1d24b1…`、`index-BBb4b74r.css` `da1dc491…`
 - release exe：内嵌新 UI，`NURBS bridge built`，`wp_i5_offline_ui` **8/8**（空 PATH + 临时目录真离线）
 - 视口：hover/选择/样式/剖切/resize 路径 `RendererFactory` 恒 1；静止场景 0 帧（G3 引擎测试）
 - 视觉：6 张截图（3 尺寸 × 2 主题）无横向溢出；960px 以下双 dock 自动折叠
@@ -141,18 +141,20 @@ env -u CARGO_TARGET_DIR ... cargo test --release -p aether-app --test wp_i5_offl
 
 **本轮未做（明确）**
 1. 装配/BOM/干涉、钣金、标准件库的 UI 入口：后端仅 library-only / MCP 层，未接成产品面板（不造假按钮）。
-2. 图纸 SVG 预览：交付中心可导出 `drawing_svg` 字节，但内嵌预览未做（G6 审查 P1-3）。
 3. 设计表/多配置 UI：命令 pending；参数面板留入口。
 4. 正式 i18n 词典合并：G2/G4/G5/G6 的局部词表尚未并入 `i18n/{zh-CN,en}.ts`（当前 zh 默认 + 局部映射，英文界面部分英文/部分中文）。
 5. 眼片/材质升级（Liquid Glass 玻璃工具栏）：本轮按 D-050 收紧为「内容层不透明 + 有限模糊」，未启用大面积玻璃。
 6. 代码分割：单 chunk 1.28 MB（内嵌离线可接受，但不理想）。
 7. 视图立方拖动轨道、剖切封盖、角度测量交互、测量清除入口（引擎 API 已有 `clearMeasurements`，UI 按钮待接）。
-8. G6 非幂等 `tools/call` 重试保护、导入后 store 旧状态清理（当前仅重连 + toast）。
 
-**审查 P1 未闭环项（后续小补丁）**
-- G6：MCP `tools/call` 重试幂等保护；STEP 导入后清空旧文档状态；图纸预览。
+**审查 P1 处置（本轮已闭环，待复审确认）**
+- G6（三项）：
+  - 重试幂等：`fetchGuarded` 增加方法级重试门（GET/HEAD/OPTIONS 才默认重试；POST 需显式 `idempotent`）；MCP 仅 `initialize/tools/list/...` 等只读方法重试，`tools/call` 一律不重试（新增 5 条测试）。
+  - STEP 导入：`onImported` 先清空旧文档视图（源码/快照/选择/命中），再 `connectBackend()`，不再让旧快照与新工作区并存。
+  - 图纸预览：交付中心对 `hlr_svg`/`drawing_svg` 增加"预览"，直接请求同一导出路由并把内核返回的 SVG 字节渲染为 data-URI 图片（非 HTML 注入），附"与下载文件一致"说明（新增 1 条测试）。
+- G4（P1-1）：`source_span` 的 UTF-8 字节偏移先经 `byteOffsetToCharIndex` 转 JS 下标再截断（新增 2 条非 ASCII 测试）。
 - G1：菜单/命令区 id 与 G2 catalog 已由 `shellBus` 映射，但 5 个 chrome 字段（面板宽度/顺序等）被外壳忽略、无 roving tabindex（P2）。
-- G4：增删改/抑制仍 pending（需文本事务层）；时间线导出当前步 pending。
+- G4：增删改/抑制仍 pending（需文本事务层）；时间线导出当前步 pending；失败特征节点（03 §4.6）与 live 逐键 evaluate 去抖仍待办。
 - G2：`viewportCommands` 自带单键与命令层快捷键双通道（聚焦时 `stopPropagation` 已避免双执行，仍建议统一）；`uiStore.commandPaletteOpen` 与命令层 `overlays` 双源。
 
 **环境坑（复现须知）**

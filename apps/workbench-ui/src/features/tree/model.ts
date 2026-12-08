@@ -400,6 +400,26 @@ export interface SourceTruncation {
  *
  * Returns `null` when there is nothing to truncate (unknown step index).
  */
+/**
+ * Convert a UTF-8 byte offset into a JS string index.
+ *
+ * The kernel reports `source_span` in UTF-8 **bytes**; JS `String#slice` counts
+ * UTF-16 code units. For ASCII they coincide, which is why this stayed latent
+ * until a document contained a Chinese comment or a symbol (G4 review P1-1).
+ */
+export function byteOffsetToCharIndex(source: string, byteOffset: number): number {
+  if (!Number.isFinite(byteOffset) || byteOffset <= 0) return 0;
+  try {
+    const bytes = new TextEncoder().encode(source);
+    if (byteOffset >= bytes.length) return source.length;
+    const prefix = new TextDecoder().decode(bytes.subarray(0, byteOffset));
+    return Math.min(source.length, prefix.length);
+  } catch {
+    // No TextEncoder (very old runtime): fall back to the raw offset.
+    return Math.min(source.length, Math.trunc(byteOffset));
+  }
+}
+
 export function truncateSourceAtStep(
   source: string,
   steps: readonly ConstructiveStepSnapshot[],
@@ -411,12 +431,20 @@ export function truncateSourceAtStep(
   const endByte = span.end_byte;
   const startByte = span.start_byte;
 
+  const sourceBytes = (() => {
+    try {
+      return new TextEncoder().encode(source).length;
+    } catch {
+      return source.length;
+    }
+  })();
   const byteAccurate =
     Number.isInteger(endByte) &&
     Number.isInteger(startByte) &&
     endByte > 0 &&
-    endByte <= source.length &&
+    endByte <= sourceBytes &&
     endByte > startByte;
+  const endIndex = byteAccurate ? byteOffsetToCharIndex(source, endByte) : 0;
 
   if (byteAccurate) {
     // Span end_byte is the *call* span: it can stop inside a `|>` pipeline and leave
@@ -424,14 +452,14 @@ export function truncateSourceAtStep(
     // enclosing statement's `;` instead, and refuse when the step shares that
     // statement with later steps (a per-step preview would then silently show more
     // than the selected step). G4 review P0-1.
-    const head = source.slice(0, endByte);
+    const head = source.slice(0, endIndex);
     const trimmed = head.replace(/\s+$/, "");
     let statementEnd: number;
     if (trimmed.endsWith(";")) {
       statementEnd = trimmed.length;
     } else {
-      const semicolon = source.indexOf(";", endByte);
-      if (semicolon === -1 || semicolon - endByte > 2000) return null;
+      const semicolon = source.indexOf(";", endIndex);
+      if (semicolon === -1 || semicolon - endIndex > 2000) return null;
       statementEnd = semicolon + 1;
     }
     const sharesStatement = steps.some(

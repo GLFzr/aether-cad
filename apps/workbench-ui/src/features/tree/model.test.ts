@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import {
   buildTreeRows,
+  byteOffsetToCharIndex,
   describeOpKind,
   filterTreeRows,
   formatVolumeDelta,
@@ -228,5 +229,38 @@ describe("rollback truncation boundaries (G4 review P0-1)", () => {
     const status = resolveStepStatus(step);
     expect(status.kind).toBe("degraded");
     expect(status.detail).toContain("多体聚合");
+  });
+});
+
+describe("UTF-8 byte offsets (G4 review P1-1)", () => {
+  it("maps byte offsets to JS indices when the document contains non-ASCII text", () => {
+    const source = "// 说明：带孔板\nlet a = box(dx = 10.0mm);";
+    const comment = "// 说明：带孔板\n";
+    const byteOffset = new TextEncoder().encode(comment).length;
+    expect(byteOffset).toBeGreaterThan(comment.length); // bytes != JS code units
+    expect(byteOffsetToCharIndex(source, byteOffset)).toBe(comment.length);
+  });
+
+  it("truncates at the statement boundary of a non-ASCII document", () => {
+    const source = "// 说明：带孔板\nlet a = box(dx = 10.0mm);\nlet b = box(dx = 20.0mm);\n";
+    const encoder = new TextEncoder();
+    const callStart = byteOffsetToCharIndex(source, 0) + source.indexOf("box(dx = 10.0mm)");
+    const callEndChar = source.indexOf("box(dx = 10.0mm)") + "box(dx = 10.0mm)".length;
+    const secondStartChar = source.indexOf("box(dx = 20.0mm)");
+    const span = (startChar: number, endChar: number) => ({
+      start_byte: encoder.encode(source.slice(0, startChar)).length,
+      end_byte: encoder.encode(source.slice(0, endChar)).length,
+      start_line: 1,
+      start_col: 0,
+      end_line: 1,
+      end_col: 0,
+    });
+    const base = makeTreeSteps();
+    const steps = [
+      { ...base[0], source_span: span(callStart, callEndChar) },
+      { ...base[1], source_span: span(secondStartChar, secondStartChar + 10) },
+    ];
+    const truncation = truncateSourceAtStep(source, steps, 0);
+    expect(truncation?.source).toBe("// 说明：带孔板\nlet a = box(dx = 10.0mm);");
   });
 });

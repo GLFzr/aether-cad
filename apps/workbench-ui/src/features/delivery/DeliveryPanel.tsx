@@ -63,6 +63,9 @@ import {
 } from "./types";
 
 /** Props of {@link DeliveryPanel}. */
+/** Kinds whose payload is an SVG document the panel can preview directly. */
+const PREVIEWABLE_KINDS: ReadonlySet<DeliveryKind> = new Set<DeliveryKind>(["hlr_svg", "drawing_svg"]);
+
 export interface DeliveryPanelProps {
   /** Injected HTTP client (tests / embedders); defaults to the connected kernel. */
   readonly api?: AetherApi;
@@ -158,6 +161,14 @@ export function DeliveryPanel({ api, mcp, className }: DeliveryPanelProps) {
   const [exportTool, setExportTool] = useState<McpToolDescriptor | null>(null);
   const [exportToolError, setExportToolError] = useState<string | null>(null);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  /** Drawing preview (G6 review P1-3): the kernel's own SVG bytes, rendered as an
+   * image data-URI (never injected as HTML). */
+  const [preview, setPreview] = useState<{
+    readonly kind: DeliveryKind;
+    readonly content: string | null;
+    readonly error: string | null;
+    readonly busy: boolean;
+  } | null>(null);
   const mountedAt = useRef<number>(Date.now());
 
   const probeSignature = `${geometryRevision}|${mockMode ? 1 : 0}|${ap242 ? 1 : 0}`;
@@ -249,6 +260,28 @@ export function DeliveryPanel({ api, mcp, className }: DeliveryPanelProps) {
     useDeliveryCapabilityStore.setState({ signature: null, mode: "idle", error: null });
     setProbeToken((token) => token + 1);
   }, []);
+
+  const handlePreview = useCallback(
+    async (kind: DeliveryKind) => {
+      if (!PREVIEWABLE_KINDS.has(kind)) return;
+      setPreview({ kind, content: null, error: null, busy: true });
+      try {
+        // Ask the same export route the download uses; the returned bytes are the
+        // kernel's SVG, so the preview cannot disagree with the file.
+        const file = await apiClient.exportKind(kind as never);
+        setPreview({ kind, content: file.content, error: null, busy: false });
+      } catch (thrown) {
+        const error = normalizeAetherError(thrown);
+        setPreview({
+          kind,
+          content: null,
+          error: describeAetherError(error),
+          busy: false,
+        });
+      }
+    },
+    [apiClient]
+  );
 
   const handleExport = useCallback(
     async (kind: DeliveryKind) => {
@@ -522,6 +555,19 @@ export function DeliveryPanel({ api, mcp, className }: DeliveryPanelProps) {
                       </p>
                     ) : null}
                   </div>
+                  {PREVIEWABLE_KINDS.has(kind) ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={disabled}
+                      loading={preview?.kind === kind && preview.busy}
+                      onClick={() => void handlePreview(kind)}
+                      data-testid={`delivery-preview-${kind}`}
+                      title={t("delivery.preview.aria")}
+                    >
+                      {t("delivery.preview.label")}
+                    </Button>
+                  ) : null}
                   <Button
                     size="sm"
                     variant={entry?.status === "live" ? "primary" : "secondary"}
@@ -538,6 +584,30 @@ export function DeliveryPanel({ api, mcp, className }: DeliveryPanelProps) {
             })}
           </ul>
         </section>
+
+        {preview ? (
+          <section className="px-3 py-2" aria-label={t("delivery.preview.label")} data-testid="delivery-preview">
+            {preview.error !== null ? (
+              <p className="text-caption text-status-orange" data-testid="delivery-preview-error">
+                {preview.error}
+              </p>
+            ) : preview.content !== null ? (
+              <>
+                <p className="mb-1 text-caption2 text-ink-3">{t("delivery.preview.note")}</p>
+                <img
+                  data-testid="delivery-preview-image"
+                  alt={t("delivery.preview.alt")}
+                  className="max-h-[420px] w-full rounded-panel bg-surface-1 p-2 ring-1 ring-inset ring-separator"
+                  src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(preview.content)}`}
+                />
+              </>
+            ) : (
+              <p className="text-caption text-ink-3" data-testid="delivery-preview-loading">
+                {t("delivery.preview.loading")}
+              </p>
+            )}
+          </section>
+        ) : null}
 
         {exportError ? (
           <div className="p-3">

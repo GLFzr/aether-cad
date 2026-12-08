@@ -272,3 +272,39 @@ describe("mcpClient · honest error parsing", () => {
     expect(first.map((tool) => tool.name)).toEqual(second.map((tool) => tool.name));
   });
 });
+
+describe("mcpClient · retry policy (G6 review P1-1)", () => {
+  it("does not retry tools/call after a network failure (side effects)", async () => {
+    let calls = 0;
+    const client = createMcpClient({
+      baseUrl: "http://kernel.test",
+      fetchImpl: (async () => {
+        calls += 1;
+        throw new TypeError("fetch failed");
+      }) as unknown as FetchLike,
+      timeoutMs: 40,
+      retries: 2,
+      sleep: async () => undefined,
+    });
+    await expect(client.callTool("aether_apply_code_patch", { source_code: "let x" })).rejects.toThrow();
+    expect(calls).toBe(1);
+  });
+
+  it("retries tools/list (a pure read) once after a network failure", async () => {
+    let calls = 0;
+    const client = createMcpClient({
+      baseUrl: "http://kernel.test",
+      fetchImpl: (async () => {
+        calls += 1;
+        if (calls === 1) throw new TypeError("fetch failed");
+        return rpcResult({ tools: [] });
+      }) as unknown as FetchLike,
+      timeoutMs: 40,
+      retries: 1,
+      sleep: async () => undefined,
+    });
+    const tools = await client.toolsList();
+    expect(tools).toEqual([]);
+    expect(calls).toBe(2);
+  });
+});

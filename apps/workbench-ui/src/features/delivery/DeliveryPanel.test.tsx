@@ -270,3 +270,48 @@ describe("DeliveryPanel", () => {
     expect(screen.queryByTestId("delivery-receipt")).toBeNull();
   });
 });
+
+function textResponse(text: string, contentType = "image/svg+xml"): Response {
+  return {
+    ok: true,
+    status: 200,
+    headers: { get: (name: string) => (name.toLowerCase() === "content-type" ? contentType : null) },
+    json: async () => ({}),
+    text: async () => text,
+    arrayBuffer: async () => new TextEncoder().encode(text).buffer,
+  } as unknown as Response;
+}
+
+describe("DeliveryPanel · SVG drawing preview (G6 review P1-3)", () => {
+  it("previews the kernel's own SVG bytes as a data-URI image, not as HTML", async () => {
+    const probe = baseProbe({ drawing: { available: true } });
+    const mcp = createMcpClient({
+      baseUrl: BASE,
+      fetchImpl: (async (_url: string, init: RequestInit | undefined) => {
+        const body = JSON.parse(String(init?.body ?? "{}"));
+        if (body.method === "tools/list") return rpcResult({ tools: [EXPORT_TOOL] });
+        return rpcResult(probe);
+      }) as unknown as FetchLike,
+    });
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><rect width="20" height="10" fill="#ccc"/></svg>';
+    const api = createAetherApi({
+      baseUrl: BASE,
+      fetchImpl: (async (url: string) => {
+        const target = String(url);
+        if (target.includes("/api/export/drawing_svg")) return textResponse(svg);
+        return jsonResponse({});
+      }) as unknown as FetchLike,
+    });
+    render(
+      <ToastProvider>
+        <DeliveryPanel api={api} mcp={mcp} />
+      </ToastProvider>
+    );
+    await waitFor(() => expect(itemFor("drawing_svg").dataset.status).toBe("live"));
+    fireEvent.click(screen.getByTestId("delivery-preview-drawing_svg"));
+    const img = await screen.findByTestId("delivery-preview-image");
+    const src = img.getAttribute("src") ?? "";
+    expect(src.startsWith("data:image/svg+xml;charset=utf-8,")).toBe(true);
+    expect(decodeURIComponent(src)).toContain("<svg");
+  });
+});

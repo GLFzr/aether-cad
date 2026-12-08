@@ -238,11 +238,23 @@ export class McpClient {
    * HTTP 200 + body `error` is NOT a transport failure here: `callTool` turns it
    * into an `isError` result; `initialize`/`toolsList` throw.
    */
+  /** JSON-RPC methods that are pure reads (safe to retry after a network error). */
+  private static readonly IDEMPOTENT_RPC_METHODS = new Set([
+    "initialize",
+    "tools/list",
+    "resources/list",
+    "prompts/list",
+    "ping",
+  ]);
+
   private async post(
     envelope: JsonRpcRequest,
     options?: McpCallOptions,
     dedupeKey?: string
   ): Promise<JsonRpcResponse> {
+    // `tools/call` may mutate the kernel workspace (import/export/rollback), so a
+    // network retry there could repeat a side effect; only reads retry (G6 P1-1).
+    const idempotent = McpClient.IDEMPOTENT_RPC_METHODS.has(envelope.method);
     const run = async (): Promise<JsonRpcResponse> => {
       const path = MCP_PATH;
       const method = "POST";
@@ -258,7 +270,8 @@ export class McpClient {
           body: JSON.stringify(envelope),
         },
         timeoutMs: options?.timeoutMs ?? this.timeoutMs,
-        retries: this.retries,
+        retries: idempotent ? this.retries : 0,
+        idempotent,
         signal: options?.signal,
         source: this.source,
         path,

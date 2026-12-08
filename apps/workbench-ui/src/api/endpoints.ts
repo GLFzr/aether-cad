@@ -527,7 +527,9 @@ export class AetherApi {
       url: `${this.baseUrl}${path}`,
       init,
       timeoutMs: this.timeoutMs,
-      retries: this.retries,
+      // Only GET/HEAD are repeated; POST endpoints (evaluate/export/import) are
+      // never retried blindly (G6 P1-1).
+      retries: method === "GET" ? this.retries : 0,
       source: "api",
       path,
       method,

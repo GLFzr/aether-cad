@@ -188,11 +188,27 @@ export function WorkbenchRuntime() {
   // A successful STEP import replaces the kernel workspace, so the workbench
   // must re-probe rather than keep showing the previous model's snapshots.
   const handleImported = useCallback(() => {
+    // A STEP import replaces the kernel workspace, so the old DSL / snapshots /
+    // selection no longer describe anything (G6 review P1-2). Clear the document
+    // view *before* re-probing; otherwise stale steps keep rendering next to the
+    // imported model. The store keeps no import history, so this is a full reset.
+    useCadStore.setState({
+      sourceCode: "",
+      parameters: [],
+      steps: [],
+      activeStepIndex: 0,
+      activeDecodedMesh: null,
+      activeDecodedMeshStepIndex: null,
+      selectedFaceIds: [],
+      hoveredFaceId: null,
+      lastError: null,
+      geometryRevision: 0,
+    });
     void connectBackend();
     toast.toast({
       kind: "success",
       title: "导入完成",
-      description: "内核工作区已更新，正在重新连接…",
+      description: "内核工作区已更新，旧文档视图已清空并重新连接…",
     });
   }, [connectBackend, toast]);
 

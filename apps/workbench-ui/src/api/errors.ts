@@ -448,6 +448,15 @@ export interface GuardedFetchOptions {
   readonly timeoutMs: number;
   /** Extra attempts after the first network failure (default 0). */
   readonly retries?: number;
+  /**
+   * Opt-in for non-idempotent HTTP methods (POST/PUT/PATCH/DELETE).
+   *
+   * Only request shapes that are safe to repeat may set this: the JSON-RPC
+   * read methods (`initialize`, `tools/list`, ...) and read-only POST queries.
+   * `tools/call`, import and export must leave it false — retrying them after a
+   * network error could repeat a side effect (G6 review P1-1).
+   */
+  readonly idempotent?: boolean;
   /** Caller cancellation signal (`AbortController`). */
   readonly signal?: AbortSignal;
   readonly source: AetherErrorSource;
@@ -545,8 +554,16 @@ function createDeadline(timeoutMs: number, callerSignal?: AbortSignal): Deadline
  * the kernel). A timeout or explicit cancellation is final, and HTTP/JSON-RPC
  * failures are normalized by the callers (never retried here).
  */
+/** HTTP methods that may be repeated safely by definition. */
+export function isIdempotentHttpMethod(method: string | undefined): boolean {
+  const normalized = (method ?? "GET").toUpperCase();
+  return normalized === "GET" || normalized === "HEAD" || normalized === "OPTIONS";
+}
+
 export async function fetchGuarded(options: GuardedFetchOptions): Promise<Response> {
-  const retries = Math.max(0, options.retries ?? 0);
+  const requestedRetries = Math.max(0, options.retries ?? 0);
+  const retries =
+    isIdempotentHttpMethod(options.method) || options.idempotent === true ? requestedRetries : 0;
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   let attempt = 0;
 
