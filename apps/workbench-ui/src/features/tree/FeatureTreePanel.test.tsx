@@ -286,3 +286,28 @@ describe("feature-tree filter bridge (G1 title-row button seam)", () => {
     expect(screen.getByTestId("tree-filter")).toHaveProperty("value", "");
   });
 });
+
+describe("FeatureTreePanel · failed evaluation node (G4 review P1-4)", () => {
+  it("renders an explicit failure node with retry and rollback to the last good step", () => {
+    const syncMock = vi.fn(async () => undefined);
+    seedTreeStore({ activeStepIndex: 0 });
+    useCadStore.setState({
+      lastError: "Syntax error at 2:5: unexpected token",
+      syncWithBackend: syncMock as never,
+    });
+    render(<FeatureTreePanel />);
+
+    const node = screen.getByTestId("tree-failure-node");
+    expect(node.textContent).toContain("未建成");
+    expect(screen.getByTestId("tree-failure-message").textContent).toContain("Syntax error");
+
+    fireEvent.click(screen.getByTestId("tree-failure-retry"));
+    expect(syncMock).toHaveBeenCalledTimes(1);
+
+    const steps = useCadStore.getState().steps;
+    fireEvent.click(screen.getByTestId("tree-failure-rollback"));
+    expect(useCadStore.getState().activeStepIndex).toBe(steps.length - 1);
+
+    useCadStore.setState({ lastError: null });
+  });
+});

@@ -26,6 +26,10 @@ export const TREE_COPY = {
   readOnlyBadge: "只读",
   readOnlyTitle:
     "只读历史：新增/删除/重命名/抑制需要写回 DSL 并重新求值的事务层，当前版本不提供这些编辑动作，面板不会伪造编辑。",
+  failureTitle: "未建成（求值失败）",
+  failureRetry: "重试求值",
+  failureRollback: "回退到最后成功步",
+  failureHint: "这次求值没有产出新快照；已有的构造历史保持不变，可重试或回退。",
   readOnlyNote: "只读 · 编辑功能未开放",
   pendingActionReason: "该编辑需要写回 DSL 并重新求值，当前版本尚未开放",
   addFeature: "新增特征",

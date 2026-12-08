@@ -66,6 +66,8 @@ export function FeatureTreePanel({
 }: FeatureTreePanelProps) {
   const t = useT();
   const tree = useFeatureTree({ onStepActivate });
+
+  const lastError = useCadStore((state) => state.lastError);
   const mockMode = useCadStore((state) => state.mockMode);
   const mockDataReady = useCadStore((state) => state.mockDataReady);
   const ensureMockDataLoaded = useCadStore((state) => state.ensureMockDataLoaded);
@@ -222,6 +224,43 @@ export function FeatureTreePanel({
               }}
               onExitPreview={tree.exitPreview}
             />
+          ) : null}
+
+          {/* Failed evaluation: the kernel produced no new snapshot. 03 §4.6 asks for
+              an explicit failure node with a way back instead of silently keeping the
+              previous chain (G4 review P1-4). Only shown outside rollback preview. */}
+          {lastError !== null && tree.preview.status === "idle" ? (
+            <div
+              role="alert"
+              data-testid="tree-failure-node"
+              className="mx-1 mt-1 rounded-control border border-status-red/40 bg-status-red/10 px-2 py-1.5 text-caption"
+            >
+              <p className="font-medium text-status-red">{TREE_COPY.failureTitle}</p>
+              <p className="mt-0.5 break-words text-caption2 text-ink-2" data-testid="tree-failure-message">
+                {lastError}
+              </p>
+              <p className="mt-0.5 text-caption2 text-ink-3">{TREE_COPY.failureHint}</p>
+              <div className="mt-1 flex gap-1">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  data-testid="tree-failure-retry"
+                  onClick={() => void useCadStore.getState().syncWithBackend()}
+                >
+                  {TREE_COPY.failureRetry}
+                </Button>
+                {tree.steps.length > 0 ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    data-testid="tree-failure-rollback"
+                    onClick={() => tree.activateStep(tree.steps.length - 1)}
+                  >
+                    {TREE_COPY.failureRollback}
+                  </Button>
+                ) : null}
+              </div>
+            </div>
           ) : null}
         </div>
       )}

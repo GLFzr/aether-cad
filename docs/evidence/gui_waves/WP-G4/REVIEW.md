@@ -23,6 +23,8 @@
 > **复审状态（提交 `4f17699`，2026-12-09 00:30）**：P0-1（live 语句边界 + mock 拒绝）、P0-2（`representation_honesty.degraded`）、P1-3（testid 去重）**已关闭**；剩余阻断项为 **P1-1（UTF-8 字节下标）、P1-4（失败节点）、P1-5（live 逐键 evaluate）** 与 REPORT 口径（P2-2）。逐条状态、实测命令与残余风险见 **§⑧ 复审记录**。本报告 §①–§⑦ 保留交付态原判，不改写。
 >
 > **二次复审状态（提交 `1a26daf`，2026-12-09 01:55）**：P1-1 **部分关闭**——字节→字符映射本身已修好，但 `sharesStatement` 仍混用 UTF-8 字节与 JS 字符下标，发现新的"非 ASCII 文档静默多展示后续步"漏洞（详见 **§⑨**）；P1-4/P1-5 仍开放。①–⑨ 的原判定均不改写。
+>
+> **三次复审状态（提交 `4cb334e`，2026-12-09 02:04）**：P1-1b 已修，**P1-1 整体关闭**（矩阵复核与回归判断见 **§⑩**）；P1-4/P1-5、P2 全部仍开放。
 
 ### 判定条件（关闭后才算"可信"）
 
@@ -401,6 +403,89 @@ const sharesStatement = steps.some((candidate, index) =>
 - **P1-4、P1-5 仍开放**；**P2 全部开放**（P2-2 因 REPORT 未更新而加重）。
 - 整体仍 **有条件通过**；可判"可信"的前置：① 修 P1-1b + 测试；② P1-4 实现或 Lead 显式豁免；③ P1-5 给出 debounce/AbortSignal/序号方案或明确记为已知限制；④ 更新 WP-G4 REPORT 的数字与集成配方。
 - 记账 P3：`1a26daf` 提交信息称 "src/features/tree 41 条"，实测 **39 条**；本轮未复跑打包链（按指示），`1a26daf` 的 dist/清单/exe 一致性以 Lead 三构建门禁为准。
+
+---
+
+## ⑩ 三次复审记录（提交 `4cb334e` · 2026-12-09 02:05–02:10，仅前端只读）
+
+- 复审对象：`4cb334e`（父 `1a26daf`）。G4 侧改动仅 `features/tree/model.ts`（+16）与 `model.test.ts`（+30）；同 commit 另含 G6/integration/文档改动（不在本报告范围）。按 Lead 要求**未跑** `vite build`/`cargo`（三构建门禁在后台），只做 `tsc` + vitest。
+- 本节只追加，不改 §①–§⑨ 的原判定。
+
+### ⑩.1 实测（本机，只读）
+
+```bash
+cd /g/newcad
+export PATH="/c/Users/zsfzr/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin:$PATH"
+PNPM="/c/Users/zsfzr/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/pnpm/bin/pnpm.mjs"
+
+node "$PNPM" --dir apps/workbench-ui exec tsc --noEmit            # → 0 行，exit 0
+node "$PNPM" --dir apps/workbench-ui exec vitest run src/features/tree
+# → 2 files / 40 tests passed（model 23 + panel 17）
+node "$PNPM" --dir apps/workbench-ui exec vitest run src/features/tree src/features/editor src/features/timeline
+# → 7 files / 96 tests passed
+node "$PNPM" --dir apps/workbench-ui exec vitest run              # → 64 files / 537 tests passed
+```
+
+| 项 | 实测 | Lead 声称 | 结论 |
+|---|---|---|---|
+| `tsc` | 0 错 | 0 错 | ✅ |
+| `src/features/tree` | **40 条**（model 23 + panel 17） | （未单称；全仓 537） | ✅ 与全仓一致 |
+| G4 域 | 7 文件 / **96 条** | — | ✅ |
+| 全仓 vitest | **64 文件 / 537 条全绿** | 537 | ✅ |
+| vite build / cargo | 按指示**未跑** | 三构建门禁后台跑 | 本轮不判 |
+
+### ⑩.2 P1-1b 判定：**关闭**
+
+**代码核对（`model.ts:465-475`）**：`sharesStatement` 现为
+```ts
+const startIndex = byteOffsetToCharIndex(source, startByte);
+const sharesStatement = steps.some((candidate, index) => {
+  if (index <= stepIndex) return false;
+  const candidateStart = byteOffsetToCharIndex(source, candidate.source_span.start_byte);
+  return candidateStart >= startIndex && candidateStart < statementEnd;
+});
+```
+候选步起点与目标步起点都先转为 **JS 字符下标**，再与同样是字符下标的 `statementEnd` 比较——**字节/字符单位不再混用**；上界/下界语义（同语句后续步起点 ∈ [目标起点, 语句末)）正确。
+
+**矩阵复核（按 `4cb334e` 源码逐行复刻算法跑出，未调模块；6 例）**：
+
+| 例 | 场景 | 期望 | 实测 |
+|---|---|---|---|
+| a | 长中文前缀（excess 70）+ `box |> fillet |> shell`，target=step0（管道中间步，§⑨ 原失败例） | `null` | ✅ `shares`（不再 over-show） |
+| b | 长中文前缀 + `let a=box(...); let b=a |> fillet(...);`，target=step0（不同语句） | 截断到 `let a = box(...);` | ✅ 精确截断 |
+| c | 长中文前缀 + 管道末算子 + 后续独立 let，target=管道末算子 | 截断到该语句 `;` | ✅ |
+| d | ASCII 对照：管道中间步 | `null` | ✅（与修复前行为一致，无回归） |
+| e | 非 ASCII 字符串参数写在目标语句内 + 管道中间步（§⑨ 未点名的另一 over-show 形态） | `null` | ✅ `shares`（新逻辑顺带修好） |
+| f | 长中文前缀 + 三条独立 `let`，target=第一条（无共享） | 正常截断（不得过度拒绝） | ✅ 精确截断 |
+
+**回归测试**：新增 "UTF-8 + shared statement interaction (G4 review P1-1b)"——≥25 字中文前缀 + `base |> drill_hole |> fillet` 中间步断言 `truncateSourceAtStep(...) === null`；tree 40 条全绿，覆盖了原漏洞形状。
+
+**"是否引入新的边界回归"判断：未发现功能性回归。** ASCII 行为等价（字节=字符，原有 P0-1 边界测试全绿）、不同语句不误拒（例 b/f）、管道末算子仍可截断（例 c）、无需截断的路径未变。剩余为稳健性 P3（不影响当前产品路径）：
+1. 合成 span（`start_byte=0`）的候选步 + 目标 `startIndex=0` 时可能误判"共享"→ 误拒。真实内核只有多体聚合 span=0 且恒为末步（预览本就禁用），mock 预览已拒绝 → UI 不可达；建议加 `candidate.source_span.start_byte > 0` 或 `candidateStart > startIndex` 严格比较防御。
+2. 每次 `truncateSourceAtStep` 对每个候选步都重新 `TextEncoder().encode(source)`（O(N·源长)），当前规模无感；可一次编码/建映射。
+3. 既有风险（**非本次引入**）：源码编辑后 `steps` 尚未随异步 `syncWithBackend` 刷新时点预览，span 与当前 `source` 可能不一致（`byteAccurate` 仍可能通过）。建议预览入口在 `pendingBackendSync` 或 source 签名不匹配时禁用并给出原因。
+
+### ⑩.3 其余 P1 / P2 现状（本轮）
+
+| 项 | 状态 | 证据 |
+|---|---|---|
+| P1-1（含 P1-1b） | **关闭** | ⑩.2；§⑨ 的映射/字节门槛修复保留 |
+| P1-2 R2 测试可信度 | **部分（维持）** | 新增 1 条 P1-1b 回归；仍无 live 内核 e2e、无 mock 拒绝路径组件测试 |
+| P1-3 testid | **关闭（维持 §⑧）** | 未回退 |
+| P1-4 失败节点（03 §4.6 P0） | **仍开放** | 本 commit 未触碰 tree/timeline；仍无"⑥ ? 未建成"节点 / 回滚修复入口 |
+| P1-5 live 逐键 evaluate | **仍开放** | `features/editor/useEditorState.ts:262` 仍每键 `setSourceCode`；本 commit 未改编辑器 |
+| P2-1 发明算子 `sweep_profile` | 开放 | `features/editor/syntax.ts:106` 未动 |
+| P2-2 REPORT 口径 | 开放（仍过期） | `docs/evidence/gui_waves/WP-G4/REPORT.md` 最新提交仍为 `fb806e1`；仍 37 文件 / 4,222 行 / 90 条 / 62·515，§11.2 配方不可编译 |
+| P2-3 §4.4 分组 / §4.5 gutter ④⑤ / 45% | 开放 | 未动 |
+| P2-4 树↔编辑器 Tabs 联动 | 开放 | 未动 |
+| P2-5 mock 失败后 backendStatus | 开放 | 未动 |
+
+### ⑩.4 判定更新（不改写 §①–§⑨）
+
+- **P1-1 整体关闭**（映射、字节门槛、共享语句单位一致性均修，矩阵 6 例 + 回归测试复核通过；未发现新功能回归）。
+- **仍开放**：P1-2（部分，验证缺口）、P1-4、P1-5；P2 全部。
+- 整体维持 **有条件通过**；可判"可信"的前置收敛为：① P1-4 实现或 Lead 显式豁免；② P1-5 给出 debounce/AbortSignal/序号方案或明确记为已知限制；③ 更新 WP-G4 REPORT 数字与集成配方（P2-2）。P1-1b/P1-1、P0-1/P0-2、P1-3 均已关闭。
+- 本轮未复跑打包链（按指示）；`4cb334e` 的三构建门禁结果以 Lead 日志为准。
 
 ---
 

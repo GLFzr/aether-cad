@@ -221,3 +221,22 @@ WP-G6 的**诚实性工程**是本轮做得最扎实的部分：探测双源、�
 14. **新增 P3-14**：8.2 的注释残留与 8.4 的 P3 小项。
 
 **⑧ 小结**：P1-1、P1-3 可关闭；P1-2 **不可关闭**（DXF/IGES 误清空+谎报、revision 回 0 不保证重探、无测试）。原判定「有条件通过」保持不变，剩余阻断条件 = P1-2 返工；P2 清单无新增阻断项。
+
+---
+
+## ⑨ P1-2 返工复审（commit `4cb334e`，2026-12-09 02:05）— P1 三项全部关闭
+
+> 只读复核（按要求未跑 `vite build`/`cargo`；`4cb334e` 不重建 dist，作者注明门禁跑在 `1a26daf` bundle 上）。
+> 实测：`tsc --noEmit` **exit 0**（0 行）；定向 `vitest run src/integration src/features/{delivery,import,diagnostics,capabilities} src/api` = **8 文件 / 54 用例绿**；全仓 `vitest run` = **64 文件 / 537 用例绿，exit 0**（与作者声明一致）。
+
+**判定：P1-2 可判关闭。** 三点返工逐项核销：
+
+- **(a) 不再“任何格式触发重置”**：新增纯函数 `importWorkspaceEffect(format,result)`（`WorkbenchRuntime.tsx:70-78`）——`format!=="step"`→`"none"`；STEP `activated===false`→`"importedOnly"`；其余→`"activated"`。`handleImported(format,result)`（`:209-250`）只在 `"activated"` 分支进 reset（`:232` 是唯一 `useCadStore.setState` 重置点），`"none"/"importedOnly"` 直接返回并 toast 真实语义（`:220-231`：「DXF/IGES 导入仅生成摘要，内核工作区未修改」「内核导入了文件但未将其激活…文档保持不变」）。**复核结论：无任何格式可绕过分支触发重置**——`ImportWizard.tsx:180` 只调用 `onImported?.(format,result)`，全仓无第二处 `onImported` 消费方/重置点（grep `useCadStore.setState` 在 import/integration 内仅 `:232`）。
+- **(b) revision/探测缓存一致**：reset 时 `geometryRevision: previous.geometryRevision + 1`（`:241`，单调，与 cadStore 其它 evaluate 路径的 +1 语义一致），并 `useDeliveryCapabilityStore.getState().reset()`（`:243`，清 `signature/mode/availability/receipts`）后才 `connectBackend()`。交付探测签名 `${geometryRevision}|mock|ap242`（`DeliveryPanel.tsx:174`）+ `canReuseProbe` 只比签名（`deliveryCapabilityStore.ts:131-137`）——revision 必变且缓存已清，**不再存在导入前旧探测被复用**的路径；G6 侧未发现其它以 `geometryRevision` 为键的缓存（capabilities/diagnostics 均不缓存探测）。
+- **(c) 测试**：`integration.test.tsx:96-110` 新增 2 条覆盖 `step(true/undefined/false)`→`activated/activated/importedOnly` 与 `dxf/iges`→`none`（integration 由 4→6 条）。残留 P3：`handleImported` 的分支行为本身（DXF/IGES 不写 store；activated STEP 清空+revision+1+探测 reset）仍无端到端断言，建议补一条 mock `fetch` 的 runtime 测试；`activated` 缺省按 `activated` 处理的假设（内核 raw-body 恒 true，类型上可选）也宜在测试中钉住。
+
+**复核发现**：无新增 P1；`importWorkspaceEffect` 为纯函数、不可达 `format` 之外输入（`ImportFormat` 三值闭合）。报告侧：`GUI_OVERHAUL_REPORT.md` 已把全仓测试数更新为 537，但 **G6 行仍写“+45 测试”**（G6 实际 48：errors 10 + mcpClient 12 + endpoints 7 + capabilities 5 + delivery 6 + import 4 + diagnostics 4）——原 P2-6 仍未清；`WP-G6/REPORT.md` 未更新（仍 42/32 文件/≈4500 行/13→14 路由）。
+
+**剩余 P2（相对 §8.5，`4cb334e` 未触及）**：仍开放 P2-1～P2-7、P2-9～P2-13 及 P3-14（探测中取消卡死 probing、零字节假成功回执、缺 result 判 live、JSON-RPC error 返回 `supported:false`、`degraded` 死变体、报告计数、写域扩权[已被集成事实追认]、未测分支[import 映射已测、端到端仍未测；probe 冲突/无字节/400/429 仍缺]、死导出、本地错误重试旧文件、`drawing_svg` channel 误标、头部 live 徽标/refused 未附「未修改」、集成层硬编码中文 toast、注释残留）；无新增阻断项。
+
+**⑨ 小结**：P1-1、P1-2、P1-3 **全部关闭**；原「有条件通过」的放行条件已满足，建议 Lead 在 R1/合并记录中升级为「通过（P2 跟进）」。本次只读复核未改代码；本文件仅追加本节。

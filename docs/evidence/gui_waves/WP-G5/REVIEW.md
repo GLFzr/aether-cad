@@ -269,3 +269,62 @@ node "$PNPM" --dir apps/workbench-ui exec vitest run
 ---
 
 *本审查只读取代码与实测输出；未修改任何源码，未 commit。*
+
+---
+
+## ⑦ 修复后复审（2026-12-09 02:14，P1 复核；不改 ① 原判定）
+
+### 7.1 复审方法与实测
+
+- 按要求只做前端只读验证：`tsc --noEmit` → **0 错（无输出）**；`vitest run src/features/params src/features/inspector` → **2 files / 30 tests 全绿**（02:14:58）。
+- 未跑 `vite build` / `cargo`（三构建门禁在后台）；Lead 报告的"全仓 64 文件 / 537 用例全绿"未独立复跑，仅记录。
+- **修复归属更正（记录事实）**：`git show --stat 4cb334e` **不包含** `lib/paramFormat.ts` / `inspector/FaceDetails.tsx`；两处修复实际随集成提交 **`fb806e1`**（2026-12-09 00:25）落库（`git log -- <两文件>` 仅 `fb806e1`）。功能上已在 HEAD 生效，但 Lead 所称"提交 `4cb334e` 的修复"在提交号上不成立，审计记录应更正。
+
+### 7.2 P1-1 复核（mutability 未知态）：**可关闭**
+
+| 项 | 复核结果 |
+|---|---|
+| 代码 | `src/lib/paramFormat.ts:134-138` 已改白名单：`return kind === "DirectLiteral" || kind === "SingleParamRef"`；注释明确"unknown future kind must be treated as read-only" |
+| 行为一致性 | 唯一两个消费点均随之为只读：`ParamRow.tsx:77`（→ `readOnly`、`stepper=false`、无滑杆）、`paramsSelectors.ts:61,113`（计入 `readOnlyCount`）；`MutabilityBadge.tsx:63-69` 回退文案"已按只读处理"现与实现一致 |
+| 有效性 | 合法三态行为不变（DirectLiteral/SingleParamRef 仍可编辑，CompoundExpression 仍只读），无回归面 |
+| 回归测试 | **未补**（原通过条件 1 要求补 1 条 unknown-kind 单测；测试数仍 13+17）→ 记 P3-a |
+
+### 7.3 P1-2 复核（圆柱半径 `undefined`）：**可关闭**
+
+| 输入组合 | 修复后行为 | 结论 |
+|---|---|---|
+| `Cylinder` + `null` | 行显示 + "不可用（内核未返回圆柱半径）" | 保留原语义（既有测试 2 仍绿） |
+| 非圆柱 + `undefined` | **不渲染半径行** | 原假不可用行消除（离线 mock 平面面路径） |
+| 非圆柱 + 数字 / `Cylinder` + 数字 | 行显示 + 数值 | 不隐藏真实数据 |
+
+- 证据：`src/features/inspector/FaceDetails.tsx:83` = `kind === "Cylinder" || face.cylinder_radius_mm != null`；`radiusAvailable` 的 finite 判定未动。
+- 回归测试：**未补**"平面面无该键 → 不渲染"用例（mock 平面面可直接覆盖，成本低）→ 记 P3-a。
+
+### 7.4 mutability 三态 vs G0 `StatusKind` 用词：一致（语义），未统一（字面），不阻断
+
+- G0 六态词表（`design/contracts.ts` + `i18n/zh-CN.ts:148-153`）：`正常 / 已降级 / 已拒绝 / 仅库级 / 未实现 / 未结算`（en：Live / Degraded / Refused / Library only / Not implemented / Unsettled）。
+- G5 mutability 是**可编辑性维度**（`可编辑 / 引用（谨慎） / 表达式（只读）`），与 StatusKind 的**诚实性维度**不同轴；G5 未把它包装成 `StatusPill`，不存在"未知被涂绿"或状态词误用 → **不冲突**。
+- 唯一交叉点是 unknown：G5 回退"未知可变性 / Unknown mutability"（`MutabilityBadge.tsx:65-66`），G0 对应词是"未结算 / Unsettled"。03 §6.2 硬规则 4 允许 `未结算/未接线/未知` 三种写法，且徽标为中性灰（`ring-separator`，非绿）→ **满足未知默认灰的要求**。字面统一可留给 G7 i18n 收口，不构成 P2。
+- 新观察（P3-b）：白名单修好后，未知 kind 已只读，但只读**归因文案**仍写"由表达式派生"：`ParamRow.tsx:239-243`"由表达式派生，无滑杆（只读）"、`ParamGroup.tsx:56-66`"N 项由表达式派生（只读）"——对未知态是错误归因，建议改为"不可编辑（可变性未知）"。
+
+### 7.5 剩余 P2（对 §④ 十条逐条复核）
+
+| 编号 | 现状 | 证据/说明 |
+|---|---|---|
+| P2-1 多选行"0 个相邻面" | **仍在** | `EdgeDetails.tsx:175-180` 未改 |
+| P2-2 stale 选中同时显示"尚未选择对象" | **仍在** | `SelectionSummary.tsx:86,119` 未改 |
+| P2-3 未知 `density_source` 渲染绿色 live | **仍在** | `MassProperties.tsx:195` 未改 |
+| P2-4 EN 下"不可用（…）"包装中文 | **仍在** | `measureFormat.ts:121,126` 未改 |
+| P2-5 失败无回滚 + `lastError` 归因"参数重建失败" | **仍在** | `ParamsPanel.tsx:113-124` 未改；集成未传 `onCommitParameter`（`WorkbenchRuntime.tsx:45` 无 props），`cadStore` 无回滚 |
+| P2-6 `registerPanel` 片段缺必填 `title` | **降级为文档残留** | 真实集成已用 `title:"属性"`（`WorkbenchRuntime.tsx:106-111`）可编译；仅 REPORT §9.2 片段仍错 |
+| P2-7 REPORT 断言不成立 | **部分消解** | 未知 mutability / 圆柱半径两条因本次修复**变为正确**；剩 5 处实质（0 个相邻面、空 label 回退 name、registerPanel 片段、tsc 归因漏 G2、§6.1 #7 描述）+ 1 处行号偏差 |
+| P2-8 disabled 禁用原因不可感知 | **仍在** | `ParamToolbar.tsx:69-105` 未改 |
+| P2-9 raw 缓存否决一次键盘步进 | **仍在** | `ParamRow.tsx:122-135` 未改 |
+| P2-10 边选择双源未接线 | **仍在** | 生产仍无写者：G5 读本地 store（`InspectorPanel.tsx:82-83`），G3 只写 `viewportStore`（`Viewport3D.tsx:202-203`） |
+
+### 7.6 复审判定
+
+- **P1-1：关闭 ✅。P1-2：关闭 ✅**（代码层面两处修复正确，`tsc` 0 错 + G5 30/30 绿；原缺陷均消除且无合法路径回归）。
+- **原判定不变：WP-G5 仍有条件通过（Conditional Pass）**。剩余条件＝§7.5 的 P2（其中 P2-1/P2-2/P2-3/P2-4 属诚实性、P2-10 属集成、P2-6/P2-7 属文档），外加两条 P3（P3-a 缺回归测试、P3-b 只读归因文案）。
+- 本次复审未修改任何代码、未 commit；只追加本节。
+
