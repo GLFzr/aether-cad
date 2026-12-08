@@ -17,7 +17,7 @@
 | 三维视口引擎级重写 | ✅ 单 WebGL 上下文/单 rAF/ResizeObserver/DPR≤2/幂等 dispose/视图立方/四档显示样式/剖切/测量 |
 | 能力诚实映射 | ✅ H1–H18 假按钮/假指标逐条处置；六态状态词表；未知一律 `—/未知`，未接线动作 `pending+原因` |
 | 交付链不回归 | ✅ dist 重建 → 清单重生成 → release exe 内嵌 → `wp_i5_offline_ui` 8/8（离线空环境） |
-| 前端测试网 | ✅ **538 个测试 / 64 文件全绿**（Phase 16 基线 58 条保留/有据改写 + 新增 467 条） |
+| 前端测试网 | ✅ **540 个测试 / 64 文件全绿**（Phase 16 基线 58 条保留/有据改写 + 新增 467 条） |
 
 ---
 
@@ -125,9 +125,9 @@ env -u CARGO_TARGET_DIR ... cargo test --release -p aether-app --test wp_i5_offl
 
 实测记录：
 - `tsc --noEmit`：0 错（1.8s）
-- `vitest run`：**64 文件 / 538 用例全绿**（≈9s）
+- `vitest run`：**64 文件 / 540 用例全绿**（≈9s）
 - `vite build`：1766+ modules，CSS ≈52 kB / JS ≈1,281 kB（单 chunk，未做 code-splitting —— 见 §7）
-- dist 清单：3 条目，`index.html` `d20ba3d9…`、`index-Z80aPsKt.js` `6c1d24b1…`、`index-BBb4b74r.css` `da1dc491…`
+- dist 清单：3 条目，`index.html` `8c774538…`、`index-B1ROliEb.js` `83958b43…`、`index-BBb4b74r.css` `da1dc491…`
 - release exe：内嵌新 UI，`NURBS bridge built`，`wp_i5_offline_ui` **8/8**（空 PATH + 临时目录真离线）
 - 视口：hover/选择/样式/剖切/resize 路径 `RendererFactory` 恒 1；静止场景 0 帧（G3 引擎测试）
 - 视觉：6 张截图（3 尺寸 × 2 主题）无横向溢出；960px 以下双 dock 自动折叠
@@ -155,6 +155,7 @@ env -u CARGO_TARGET_DIR ... cargo test --release -p aether-app --test wp_i5_offl
 - G4（P1-1/P1-1b）：`source_span` 的 UTF-8 字节偏移先经 `byteOffsetToCharIndex` 转 JS 下标再截断；共享语句判定同样统一到字符域（长中文前缀 + 多算子管道不再漏判）（新增 3 条非 ASCII 测试）。
 - G4（P1-4）：特征树新增**失败节点**（`tree-failure-node`，`role=alert`）：求值失败时在历史尾部显示"未建成（求值失败）"+内核错误原文+「重试求值」+「回退到最后成功步」，不再只留一个顶部错误；新增 1 条测试。
 - G4（P1-5）**澄清/豁免**：复核代码后，编辑器并不逐键求值——`setSourceCode` 只更新文档状态，求值只在 `⌘/Ctrl+Enter` 或命令触发（`useEditorState.ts`）。这是有意决策（OCCT 单步 80–177s，逐键求值不可用）；若未来要"实时预览"，需先加 debounce + AbortSignal + 请求序号。
+- G3（P1-N1/N2，复审发现）：测量改为**只承诺两点距离**（HUD/右键/文档措辞同步，移除不可达的角度分支与预览死代码）；`zoomIn/zoomOut` 在移动相机后调用 `manager.invalidate()` 请求重绘（按需渲染否则画面不更新）；新增 2 条回归测试。
 - G6（P1-2 返工）：`importWorkspaceEffect()` 只在 **STEP 且内核 activated** 时重置文档；DXF/IGES（`workspace_effect:none`）与未激活 STEP 保持文档不动并明确提示；`geometryRevision` 单调 +1 且清空交付探测缓存（新增 2 条映射测试）。
 - G1：菜单/命令区 id 与 G2 catalog 已由 `shellBus` 映射，但 5 个 chrome 字段（面板宽度/顺序等）被外壳忽略、无 roving tabindex（P2）。
 - G4：增删改/抑制仍 pending（需文本事务层）；时间线导出当前步 pending；失败特征节点（03 §4.6）与 live 逐键 evaluate 去抖仍待办。

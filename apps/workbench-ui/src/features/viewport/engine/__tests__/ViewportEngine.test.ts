@@ -215,3 +215,40 @@ describe("ViewportEngine", () => {
     expect(container.querySelector('[data-testid="viewport-overlay-host"]')).toBeNull();
   });
 });
+
+describe("measurement semantics are distance-only (G3 review P1-N1)", () => {
+  it("commits one distance for two points and never fabricates an angle record", () => {
+    const localContainer = createContainer();
+    const engine = new ViewportEngine({
+      container: localContainer,
+      rendererFactory: () => createFakeRenderer(),
+      scheduler: createManualScheduler().scheduler,
+      shareSceneManager: false,
+    });
+    const internals = engine as unknown as {
+      measurePoints: number[][];
+      finishMeasurement: () => void;
+    };
+    internals.measurePoints = [
+      [0, 0, 0],
+      [30, 0, 0],
+    ];
+    internals.finishMeasurement();
+    const measurements = engine.getMeasurements();
+    expect(measurements).toHaveLength(1);
+    expect(measurements[0]?.kind).toBe("distance");
+    expect(measurements[0]?.valueMm).toBeCloseTo(30, 6);
+
+    // A three-point draft no longer produces an angle record: the UI promises
+    // distance-only measurement (two points).
+    internals.measurePoints = [
+      [0, 0, 0],
+      [30, 0, 0],
+      [30, 30, 0],
+    ];
+    internals.finishMeasurement();
+    expect(engine.getMeasurements()).toHaveLength(1);
+    engine.dispose();
+    localContainer.remove();
+  });
+});

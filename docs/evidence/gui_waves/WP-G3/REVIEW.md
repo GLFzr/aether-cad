@@ -175,3 +175,49 @@ WP-G3 的引擎层质量**高于本轮预期**：单上下文、按需渲染、d
 判定 **有条件通过（0 P0 / 3 P1 / 11 P2）**。三项 P1 中，P1-1（live 模式假降级警告）与 P1-2（Esc 提交测量 + 无清除入口）是用户可见且与项目"诚实展示"原则冲突的问题，**必须在 G7 验收前修复**；P1-3 是 G2 接线缺口，约 10 行即可补齐。P2 项建议在 W4 集成窗口内顺手处理 P2-2/P2-3/P2-4/P2-5（共约数十行），其余记录为已知限制或后续 WP。
 
 未发现需要打回重做的 P0 缺陷；本交付可以进入 W4 集成与 G7 真机复测阶段，前提是上述 P1 修复完成并在真实 GPU（非 jsdom）上复跑单上下文/帧率/缩放的运行期探针。
+
+---
+
+## ⑦ 修复后复审（追加章节；①–⑥ 原判定保留不改）
+
+- 复审时间：2026-12-09 02:13 – 02:25（Asia/Shanghai）
+- 复核树：**HEAD `4cb334e`**（本轮只做前端只读验证：`tsc --noEmit` + 定向 `vitest`；按指示未跑 `build`/`cargo`，三构建门禁由 Lead 在后台跑）
+- 复核对象：P1-1（假降级警告）、P1-2（Esc/测量语义）、P1-3（`zoomIn/zoomOut` 宿主）+ 键位重映射（1..7 / P / ⇧P）
+- 溯源说明：`4cb334e` 本体 diff **不含视口文件**（只动 G4/G6）；视口 P1 修复随 `fb806e1`（00:25，集成提交）入库，键位修复在 `4b1a552`/`479bb83`。当前 HEAD 树已包含全部修复，验证以该树为准（建议交付记录更正归属）。
+
+### ⑦.1 门禁复跑
+
+| 项 | 命令 | 结果 |
+|---|---|---|
+| 类型 | `pnpm --dir apps/workbench-ui exec tsc --noEmit` | **exit 0，0 条错误** |
+| 定向单测（视口+lib+shortcuts） | `vitest run src/features/viewport src/lib src/shortcuts` | **17 files / 115 tests 全绿**（视口自身仍 15 files / 101 tests） |
+| 定向单测（G2 命令层） | `vitest run src/commands` | **7 files / 53 tests 全绿** |
+| 修复回归测试 | grep 测试文件 | ⚠️ 视口测试数仍为 101，**三项修复均无新增回归用例**（仅键位断言在既有 `viewportCommands.test.ts` 内更新） |
+
+### ⑦.2 逐项关闭判定
+
+| 原 P1 | 判定 | 证据（代码 + 运行时探针） |
+|---|---|---|
+| **P1-1 假降级警告** | ✅ **可关闭** | `Viewport3D.tsx:125-128` 现要求 `decodedStepIndex !== activeStepIndex` 才提示；探针 A：无 step→无提示（A1）；有 step 但无 decoded→提示"网格走二进制端点；当前为 JSON 兜底。"（A2）；**已持 active step 的 decoded 包→提示消失**（A3）。`cadStore.ts:503-504` 保证 mesh 与 stepIndex 同写同清，索引比较等价于"本步确有 decoded 包"，逻辑自洽 |
+| **P1-2 Esc 提交测量** | ⚠️ **部分关闭（Esc/距离已修，整项因新增角度回归不可关闭）** | ✅ `cancelMeasurementDraft` 改为纯丢弃（`ViewportEngine.ts:1271-1278`）；探针：1 点 + Esc → 0 条且不再 commit（E1/E2），2 点已提交后 Esc 仍 1 条（B3）。✅ `handleMeasureClick:1215-1218` 第 2 点即提交距离，探针 E3：2 次点击 → 立即 1 条 `≈18.18/24.24mm · 网格精度`。❌ 但角度交互被顺带打断，见 **P1-N1** |
+| **P1-3 zoom 宿主缺口** | ⚠️ **部分关闭（相机参数已驱动，但画面不重绘）** | ✅ `hostAdapter.ts:70-71/117-118` 已实现 `zoomIn/zoomOut`（0.8/1.25）；探针 C：半径 250→200→250，`ratioIn=0.8000`、`ratioOut=1.2500` 精确。❌ 调用后 `manual.pending()=0`、`renderCalls` 不变（对照 `fit()` 后 pending=1）⇒ **没有 invalidate，视口不重绘**，见 **P1-N2** |
+| **键位一致性（顺带）** | ✅ **无行为回归（静态+单测核对）** | 1..7 顺序与 `03_industrial_cad_ux_patterns.md` §2.3 表一致（`1 2 3 4`=前/上/右/等轴测，`5 6 7`=后/左/下），与 G2 `shortcuts/keys.ts:379-390` 逐键一致；G3 元数据已同步（`viewportCommands.ts:198-216`）；plain `p`→null 交 G2 `model.pattern`（`commands/catalog.ts:807`），`⇧P` 为视口局部投影（无 G2 冲突绑定）；HUD/右键提示已改 `⇧P`（`ViewportHUD.tsx:164/337-338`、`viewportCommands.ts:359`）；全仓无旧顺序断言/提示残留（grep）；无 G3↔G2 双触发：G3 `preventDefault()` 后 G2 window 监听因 `defaultPrevented` 直接跳过（`shortcuts/useShortcuts.ts:151`，且该守卫有测试 `useShortcuts.test.tsx:63`） |
+
+### ⑦.3 本轮新发现（修复引入/遗留）
+
+| # | 级别 | 位置 | 影响 | 修法 |
+|---|---|---|---|---|
+| **P1-N1** | **P1（建议 freeze 前修）** | `ViewportEngine.ts:1205-1222`（2 点即清空草稿；`:1219` 的 3 点分支不可达）、`:1252-1263`（角度分支不可达）、`:1224-1236`（`renderMeasurePreview` 已成死代码）；文案 `ToolRegistry.ts:42`、`types.ts:332`、`ViewportHUD.tsx:299` | **"第 3 点=角度" 提示与实现矛盾**：探针 D 在干净引擎连点 3 次只产生 1 条距离记录（无角度）；用户按 HUD/tooltip 操作无法测角度，属"承诺功能不存在"的诚实性问题，且留下死代码 | 二选一：(a) 恢复角度流程——2 点只预览、第 3 点提交角度，距离用 Enter/双击/按钮提交；(b) 最小诚实方案——删除"3 点=角度"三处文案与 3 点/角度/预览死代码，明确"当前仅距离测量" |
+| **P1-N2** | **P1（1 行修复）** | `hostAdapter.ts:117-118` | `zoomIn/zoomOut` 只改相机参数、**不触发 `invalidate()`**（探针 C：pending=0、renderCalls 不变）⇒ palette/快捷键触发的缩放画面不动，直到下一次鼠标事件才刷新（HUD 统计同样陈旧） | 在 `zoomIn/zoomOut` 内加 `engine.manager.invalidate()`（或在引擎加 `zoomBy()` 封装并在其中 invalidate）；建议顺带断言"缩放后请求 1 帧" |
+| P2-N1 | P2 | 视口测试集（仍 101 条） | 三项修复无回归测试：警告条件、Esc 不提交、2 点提交、zoom 半径+重绘均只能靠本次临时探针复现，后续改动易回归 | 增补 4 条引擎/HUD 单测（探针已给出最小复现） |
+| P2-N2 | P2 | 提交记录 | `4cb334e` 未含视口修复，实际在 `fb806e1`/`4b1a552`/`479bb83`；交付/审查记录若沿用会误导追溯 | 在集成记录中更正归属（不影响验收结论） |
+| P2-N3 | P2 | `⇧P` | 投影快捷键只在视口聚焦时生效（G2 未绑定 `shift+p`，03 未规定投影键）；HUD/菜单显示为全局样式的 `⇧P`，未注明"视口聚焦时" | 文案补"（视口聚焦）"或由 G2 统一注册该键 |
+| P2-N4 | P2 | G3 local + G2 global 同键（1..7/X/W/V/F） | 目前靠"G3 `preventDefault` + G2 `defaultPrevented` 守卫"防双触发（逻辑正确、有单元佐证），但无集成级回归测试；若将来 G3 改成不 preventDefault 或 G2 改捕获阶段，会变双触发（X/W/V 非幂等） | 加 1 条集成测试：视口聚焦时按 `X`/`W`/`1` 各只派发一次 |
+
+### ⑦.4 复审结论（不改 ①–⑥）
+
+- **P1-1：关闭**（真降级才提示，修复正确、可复现）。
+- **P1-2：不关闭**——Esc 不再提交、距离即时提交均已达成；但新增 **P1-N1 角度提示/实现矛盾**，须修（最小方案：删 3 点文案+死代码）。
+- **P1-3：不关闭**——`zoomIn/Out` 已确实驱动相机（0.8/1.25 精确），但缺 `invalidate()` 导致不重绘，加 **P1-N2** 一行修复后可关闭。
+- **键位改动：无行为回归**（与 03/G2 一致、无双触发、无陈旧提示/断言）；余 4 条 P2 记录。
+- 维持原判定 **有条件通过**；新增 2 条 P1（均小改，建议 freeze 前与三构建门禁一并复跑后关闭）。本轮未复跑 `build`/`cargo`，最终以 Lead 后台三构建门禁 + G7 真机探针为准。

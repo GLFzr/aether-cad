@@ -293,10 +293,10 @@ export function ViewportHUD({
             iconOnly
             size="sm"
             icon={Ruler}
-            label="测量工具（网格精度）"
+            label="测量工具：两点距离（网格精度）"
             pressed={tool === "measure"}
             onPressedChange={() => (tool === "measure" ? dispatch("tool.select") : dispatch("tool.measure"))}
-            title="测量：2 点=距离，3 点=角度（网格精度）"
+            title="测量：点选 2 点测距离（网格精度）"
           />
           <ToggleButton
             iconOnly

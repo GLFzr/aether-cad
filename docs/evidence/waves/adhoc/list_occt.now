@@ -1,5 +1,5 @@
 warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), MSVC toolset 14.44.35207, Windows SDK 10.0.26100.0
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.34s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.36s
      Running unittests src\lib.rs (target\debug\deps\aether_app-d6fd70c15b79da4e.exe)
 chassis::watertight_regression::non_watertight_part_is_reported_as_error_not_warning: test
 chassis::watertight_regression::rear_upright_lh_boolean_chain_stays_watertight: test

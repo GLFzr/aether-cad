@@ -1210,30 +1210,14 @@ export class ViewportEngine {
     });
     if (!hit) return;
     const point: Vec3Tuple = [hit.point.x, hit.point.y, hit.point.z];
-    this.measurePoints = [...this.measurePoints, point].slice(0, 3);
+    this.measurePoints = [...this.measurePoints, point].slice(0, 2);
 
     if (this.measurePoints.length === 2) {
       // Two picked points complete a distance measurement immediately (G3 review P1-2);
-      // Esc must cancel a draft, never commit it.
-      this.finishMeasurement();
-    } else if (this.measurePoints.length === 3) {
+      // Esc must cancel a draft, never commit it. Angle mode is intentionally not
+      // promised in the UI: the tool measures distances only (G3 review P1-N1).
       this.finishMeasurement();
     }
-  }
-
-  private renderMeasurePreview(): void {
-    if (this.measurePoints.length < 2) return;
-    const [a, b] = this.measurePoints;
-    const distance = measureDistance(a, b);
-    const preview: ViewportMeasurement = {
-      id: "measure-preview",
-      kind: "distance",
-      points: [a, b],
-      valueMm: distance,
-      label: formatGridLength(distance),
-    };
-    this.overlays.setMeasurements([...this.measurements, preview]);
-    this.manager.invalidate();
   }
 
   private finishMeasurement(): void {
@@ -1249,19 +1233,6 @@ export class ViewportEngine {
       };
       this.measurements = [...this.measurements, record];
       this.callbacks.onMeasurement?.(record);
-    } else if (points.length === 3) {
-      const angle = measureAngleDegrees(points[0], points[1], points[2]);
-      if (angle !== null) {
-        const record: ViewportMeasurement = {
-          id: `measure-${++this.measureCounter}`,
-          kind: "angle",
-          points: [...points],
-          valueDeg: angle,
-          label: formatGridAngle(angle),
-        };
-        this.measurements = [...this.measurements, record];
-        this.callbacks.onMeasurement?.(record);
-      }
     }
     this.measurePoints = [];
     this.overlays.setMeasurements(this.measurements);

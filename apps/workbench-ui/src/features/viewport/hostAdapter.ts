@@ -114,8 +114,16 @@ export function createViewportHostApi(engine: ViewportEngine): ViewportHostApi {
       engine.setSection(useViewportStore.getState().section);
     },
     setViewCubeVisible: (visible) => useViewportStore.getState().setShowViewCube(visible),
-    zoomIn: () => engine.cameraController.zoomBy(0.8),
-    zoomOut: () => engine.cameraController.zoomBy(1.25),
+    // Changing the camera is not enough: the scene renders on demand, so the
+    // command path must request a frame (G3 review P1-N2).
+    zoomIn: () => {
+      engine.cameraController.zoomBy(0.8);
+      engine.manager.invalidate();
+    },
+    zoomOut: () => {
+      engine.cameraController.zoomBy(1.25);
+      engine.manager.invalidate();
+    },
     startMeasure: () => {
       engine.setTool("measure");
       useViewportStore.getState().setTool("measure");

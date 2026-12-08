@@ -262,3 +262,34 @@ git status --porcelain            # 仅 App.tsx / App.test.tsx 属 G1；dist/man
 
 - 审查期间仓库**零写入**（临时探针文件与构建产物均在仓库外，且已清理）；本文件为唯一新增。
 - 全树并行 WP 状态：审查开始（23:39）红 = G2 `src/commands/**` 2 个 tsc 错 + G4 `features/timeline/probe.test.ts` 1 失败；审查结束（23:58）已全绿（63 files / 518 tests）。G1 的 4 个测试文件在两个时点均全绿。
+
+---
+
+## ⑦ 修复后复审（W4 集成落地 @ `4cb334e`，2026-12-09 02:15）
+
+- **复审方式**：只读验证，按要求**未跑 build/cargo**（三构建门禁由 Lead 后台执行）。`git log`：G1+集成落于 `fb806e1`，其后 `4b1a552`/`d20954c` 仅动 G2/layout 菜单徽标；当前工作树改动只涉及 docs/日志，G1 源码无未提交变更。
+- **实测**：`tsc --noEmit` **exit 0（0 error，G1 作用域 0）**；定向 `vitest run src/layout src/App.test.tsx src/integration src/commands/shellBus.test.ts` = **6 files / 49 tests 全绿**（G1 仍 23+7+4+4=38）。
+
+### ⑦.1 P1 关闭判定（三点均可关闭，无 P1 残留）
+
+| 原 P1 | 判定 | 证据（全部为审查者实读/实跑） |
+|---|---|---|
+| **P1-1 命令层接线断裂** | **关闭** | ① 注入：`src/main.tsx:16-25` 以 `<App commandBus={commandBus}/>` + `<WorkbenchRuntime/>` 组合，`commands/shellBus.ts` 提供 `createCommandBus`（`run→registry.dispatch`、`canRun→commandAvailabilityFor`、`subscribe→registry.subscribe`）；② 映射：`SHELL_COMMAND_ALIASES` 17 条，G2 catalog 实为 **90 id**（Lead 消息写 86，实际已增长）；**命令区 14/14 命中**，**菜单 50 项中 44 项命中**，余 6 项（`menu.new/cut/copy/paste/selectAll`、`model.sketch`）走"不在 G2 命令目录中"的**显式禁用原因**（`shellBus.ts:73-92`，`:82` 为原因文案），无静默 no-op；⌘K 的 `command.palette.open`→`help.palette` ✓；③ 挂载：`WorkbenchRuntime.tsx:88-120` 注册面板、`:125-164` 注册 panels/timeline/commandBar/inspector/tree/delivery/diagnostics 宿主、`:259` 挂 `CommandLayer host={host}`；`WorkbenchViewport.tsx:30-38,41-52` 在 engine ready 注册 `viewport/filter` 宿主并把 `LineEditor` 放进 `<main relative>`；④ 外壳侧逻辑未变：`MenuBar.tsx:97`、`CommandBar.tsx:112` 仍经 `useShellCommands.availability→canRun`；⑤ pending→live：`commands/hostContract.test.ts:35-61` 证明宿主就绪后 `view.fit/view.section.on/inspect.measure` 变 live，同时 `inspect.dfm` 仍 pending（诚实）；`integration.test.tsx` 证明 ⌘K 打开真实 palette、宿主对象发布、面板随卸载清空 |
+| **P1-2 mock 绿色** | **关闭** | `layout/useStatusDigest.ts:198-203`：`activeStep === undefined \|\| input.mockMode` → `"unknown"`（含注释"Mock data is fabricated…"）；`AppShell.test.tsx:118` 断言已改 `data-state="unknown"` 并注明 G1 review P1-2；定向测试全绿；mock 徽标仍 `unknown` 灰，无其他绿色 mock 通道 |
+| **P1-3 内部编号入 UI** | **关闭（主诉）** | `shellStrings.ts`：`about.body`→"离线参数化 CAD 工作台"、`about.wave`→"产品默认构建（OCCT）· 内核能力以实时探测为准"、三处 dock 空态→用户文案（"还没有构造历史/未选择对象/还没有可回放的步骤"）、`panel.filter/refresh`→"过滤/刷新"；`TimelineDrawer.tsx:101` 的 "G4" 徽标→`panel.timelineShort`="时间线"；EN 镜像同步；G4 `features/tree/labels.ts:33` 已改"只读 · 编辑功能未开放"（`TreeToolbar.tsx:7` 的 G4b 仅源码注释，非 UI） |
+
+### ⑦.2 面板注册与 `data-testid` 契约是否仍冻结 —— **是**
+
+- 注册（`integration/WorkbenchRuntime.tsx:88-120`）：**左 dock 2 面板**（`feature-tree` order 10 / `code-editor` order 20）、**右 dock 1 面板**（`inspector`，参数表作为其内嵌第二 tab）、**底 dock 1 面板**（`timeline`）；`integration.test.tsx:45-56` 断言三段注册与卸载清空，并已验证 live 渲染。诊断/交付/能力/导入为 Dialog 覆盖层，不占 dock，符合原设计。
+- `data-testid` 契约：`app-shell / appbar / menubar / commandbar / statusbar / left-dock / right-dock / viewport-region / timeline-drawer / panel-slot-{left,right,bottom}` 及 `data-count/data-panel-id/data-stage/data-density/data-*-collapsed` **全部保留**（`AppShell.test.tsx` 23 条原断言未改仍绿）；新增 `viewport-host`/`line-editor-host` 为**增量**，不重命名/不删除既有 testid。`layout/panelApi.ts` 导出与签名未变（`registerPanel:150`、`getPanels:186`、`useRegisteredPanels:205`）；`AppShell` 仅把视口挂载从旧 `components/Viewport3D` 换为 `integration/WorkbenchViewport`（渲染层替换，非接口变更），`min-w-[480px] min-h-[320px]` 仍在 `AppShell.tsx:116`。
+
+### ⑦.3 复审新发现（均为 P2，不阻塞；但建议进 W4 收口）
+
+1. **P2-新1（P1-3 修复的副作用，回归）**：dock 标题行"过滤/刷新"删掉原因后仍是 `disabled`（`PanelHost.tsx:242-256`，`title` 只剩"过滤/刷新"）→ 违反 §5.1#5"禁用必须给原因"的诚实性口径（原报告 §8.2 的"等待 G4"理由也一并消失）；同时 G4 已提供冻结 seam `features/tree/filterApi.ts`（`registerFeatureTreeFilterController/focusFeatureTreeFilter`）却**零消费者**（`grep` 仅 features/tree 内部）→ 真实过滤能力存在但外壳按钮永久禁用。修法：左 dock 过滤按钮接 `focusFeatureTreeFilter()`（无面板时保持禁用+原因），刷新按钮删除或接 refresh seam。
+2. **P2-新2（既有 seam 仍未闭合）**：`uiStore.activePanelTab` 现被 W4 写入（`WorkbenchRuntime.tsx:152,159` 的 `inspect.parameters`/`inspect.tree` 宿主），但 `PanelSlotHost` 仍用局部 `useState`（`PanelHost.tsx:81,84`），全仓无其它读取点 → 左 dock 双面板时 `检查→特征树` 命令不会切到特征树 tab（只展开 dock）。修法：`PanelSlotHost` 的 `activeId` 改为读/写 `uiStore.activePanelTab[slot]`。
+3. **P3 残留**：`shellStrings.ts:72/165` 的 `status.selectionTitle` 仍含"G3 视口"（悬停 tooltip，用户可见）；`shellStrings.ts:40/137` 的 `command.notWired` 仍含"G2"（仅无 bus 的测试/嵌入路径可达，生产 `main.tsx` 必注入）；`WorkbenchRuntime.tsx:16` 头注释声称"palette open-state bridge to uiStore"，实际无此桥（`uiStore.commandPaletteOpen` 仍零消费）。
+4. **原 P2 抽查未变**（不因 W4 而升级）：`RegisteredPanel` 契约偏差、5 个 chrome 字段被忽略、MenuBar 无 roving tabindex（`MenuBar.tsx` 仍无 `tabIndex`）、`aria-keyshortcuts` 仍为字形（`AppBar.tsx:264`、`CommandBar.tsx:124`）、状态栏无 `aria-live`、MOCK 徽标仍 `amber-*` 硬编码（`MockDataBadge.tsx:16`）、窄窗强制展开未修。
+
+### ⑦.4 复审结论
+
+**§① 的原判定与 P0/P1 结论不修改**；本次修复后：**P1-1 / P1-2 / P1-3 全部可判关闭，无 P1 残留**。面板注册（左 2 / 右 1 / 底 1）与 `data-testid` 契约确认仍冻结，G4/G5 接入方式未被破坏；命令区 14/14、菜单 44/50 映射到真实 G2 命令，其余 6 项有显式诚实原因。剩余为 2 项 W4 期间新发现 P2（过滤/刷新无因禁用且 G4 filter seam 未接、`activePanelTab` 写入不读）与既有 P2/P3，均不阻塞。建议 Lead 在 W4 收口清单追加 P2-新1、P2-新2 后即可签发**可信**。

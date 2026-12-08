@@ -1,6 +1,6 @@
 /** G2 command-host adapter tests: vocabulary mapping + real engine/store wiring. */
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetViewportStore, useViewportStore } from "../../../store/viewportStore";
 import { createViewportHostApi, createViewportHostFilterApi, fromHostDisplayStyle, toHostDisplayStyle } from "../hostAdapter";
 import { ViewportEngine } from "../engine/ViewportEngine";
@@ -77,6 +77,27 @@ describe("viewport host adapter (G2 integration)", () => {
     expect(engine.getCameraInfo().view).toBe("front");
     api.resetView();
     api.fit();
+    engine.dispose();
+  });
+});
+
+describe("viewport host adapter · camera commands repaint (G3 review P1-N2)", () => {
+  it("requests a frame after zooming (on-demand renderer would otherwise stay stale)", () => {
+    resetViewportStore();
+    resetSharedSceneManagerForTests();
+    document.body.innerHTML = "";
+    const container = createContainer();
+    const engine = new ViewportEngine({
+      container,
+      rendererFactory: () => createFakeRenderer(),
+      scheduler: createManualScheduler().scheduler,
+      shareSceneManager: false,
+    });
+    const invalidate = vi.spyOn(engine.manager, "invalidate");
+    const api = createViewportHostApi(engine);
+    api.zoomIn();
+    api.zoomOut();
+    expect(invalidate).toHaveBeenCalledTimes(2);
     engine.dispose();
   });
 });
