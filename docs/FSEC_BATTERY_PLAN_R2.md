@@ -13,11 +13,11 @@
 
 | 级别 | 名称 | 判据（全部必须满足） | 现状 |
 |---|---|---|---|
-| **L0** | 机器门禁 | `audit_spec_cad.py --strict` 退出码 `0`（P0=0） | ✅ **已达成** |
-| **L1** | 构建健康 | `cargo fmt --check` / `clippy -D warnings` / `cargo test --workspace` 全绿；导出可完整重建 | ✅ **已达成** |
-| **L2** | 结构可信 | 全部 **P1 = 0**：L1 `NAUO` 分层、剖面合规带公差、命名、LOD 统一、质量口径统一、无 `FACETED` 主件；且 `FACETED`/命名/SVG 类判定在 CATIA 实机可打开子装配 | ⬜ 未达成（P1=20） |
-| **L3** | 工程正确 | **P0-1…P0-7 全部修复**，且五项物理核验进入 `manifest` 成为机器可判：`anti_float_report`、`circuit_topology_report`、风道直视、密封带闭合、电气间隙；断言为**零宽松**（`==` 而非 `>=`） | ⬜ 未达成 |
-| **L4** | 交付就绪 | CATIA V5 实机 **7 视角 + 隐盖剖切 + 关键子装配**逐张审图通过；`not_covered` 台账签字；方可恢复“可对外交付” | ⬜ 未达成 |
+| **L0** | 机器门禁 | `audit_spec_cad.py --strict` 退出码 `0`（P0=0） | ✅ **已达成**（P0=0 / P1=0 / P2=71） |
+| **L1** | 构建健康 | `cargo fmt --check` / `clippy -D warnings` / `cargo test --workspace` 全绿；导出可完整重建 | ✅ **已达成**（831 tests, 0 failed） |
+| **L2** | 结构可信 | 全部 **P1 = 0**：L1 `NAUO` 分层、剖面合规带公差、命名、LOD 统一、质量口径统一、无 `FACETED` 主件；且 `FACETED`/命名/SVG 类判定在 CATIA 实机可打开子装配 | ✅ **已达成** |
+| **L3** | 工程正确 | **P0-1…P0-7 全部修复**，且五项物理核验进入 `manifest` 成为机器可判：`anti_float_report`、`circuit_topology_report`、风道直视、密封带闭合、电气间隙；断言为**零宽松**（`==` 而非 `>=`） | ✅ **已达成**（四维全 passed；eval 5 passed / 0 ignored） |
+| **L4** | 交付就绪 | CATIA V5 实机 **7 视角 + 隐盖剖切 + 关键子装配**逐张审图通过；`not_covered` 台账签字；方可恢复“可对外交付” | ⚠️ **部分**（7 视角已抓但 CATIA 窗口受限；隐盖剖切需交互式 Section 工具，见 HANDOVER §五） |
 
 **判定原则**
 1. **P0 机器门禁 ≠ 工程安全**：本轮 12 项 P0 全是导出/图纸卫生，真正致命的电气短路、翅片装反、箱壁漏孔、器件悬空，审计脚本**一项都测不到**。L3 才是能否用于规则审核/仿真的门槛。
