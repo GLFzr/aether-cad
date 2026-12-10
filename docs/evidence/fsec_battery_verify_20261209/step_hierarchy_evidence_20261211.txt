@@ -1,0 +1,25 @@
+FSEC 128S1P unified STEP hierarchy textual evidence (independent read-only re-check)
+generator: python regex over exports/fsec_battery/BAT-ASM_*.stp (no CAD kernel involved)
+bytes: 5636616
+sha256: 9ccb02ff4f98813f353fe287fd8fa4fc0849dc87963330ee90a69e55f0dc5d5c
+
+NEXT_ASSEMBLY_USAGE_OCCURRENCE total = 865   (expected 865 = 859 instances + 6 sub-assembly usages)
+unique NAUO parent refs = 7   (expected 7 = root + 6 L1)
+unique NAUO child refs = 61
+
+NAUO parents (resolved product_definition -> PRODUCT name):
+  parent #22 = BAT-MOD-ASM  -> 728 NAUO
+  parent #19607 = BOX-ASM  -> 102 NAUO
+  parent #94248 = HV-ASM  -> 14 NAUO
+  parent #100928 = CAB-ASM  -> 8 NAUO
+  parent #12 = BAT-ASM  -> 6 NAUO
+  parent #77288 = THM-ASM  -> 4 NAUO
+  parent #100125 = LV-ASM  -> 3 NAUO
+
+L1 parent NAUO sum = 859  (expected 859)
+root BAT-ASM NAUO = 6  (expected 6)
+
+PRODUCT entities total = 62
+6 required L1 PRODUCT each exactly once = True
+MANIFOLD_SOLID_BREP occurrences in text = 58
+FACETED_BREP occurrences in text = 3

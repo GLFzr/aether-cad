@@ -1,0 +1,81 @@
+   Compiling p15-review-bridge-probe v0.1.0 (G:\newcad\target\review\probe4)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.00s
+     Running `G:/newcad/target/spike-occt/target\debug\r4_bridge.exe`
+=== R4 BRIDGE PRECISION: analytic <-> OCCT via STEP text ===
+
+--- [A] analytic -> OCCT: analytic box 100x80x50 ---
+   analytic: volume=400000.000000 area=34000.000000 bbox=[0.000000,0.000000,0.000000]-[100.000000,80.000000,50.000000] watertight=true
+   STEP bytes=15650 flags: MANIFOLD=true VOIDS=false FACETED=false PCURVE=true CYL=false CONE=false
+   cadrum read: volume=400000.000000 area=34000.000000 faces=6 bbox=[-0.000000,-0.000000,-0.000000]-[100.000000,80.000000,50.000000]
+   >>> volume rel_err = 2.910e-16
+   >>> area   rel_err = 0.000e0
+
+--- [A] analytic -> OCCT: analytic box - bore r5 (cylindrical face) ---
+   analytic: volume=396073.009183 area=35412.747450 bbox=[0.000000,0.000000,0.000000]-[100.000000,80.000000,50.000000] watertight=true
+   STEP bytes=25977 flags: MANIFOLD=true VOIDS=false FACETED=false PCURVE=true CYL=true CONE=false
+   cadrum read: volume=396073.009185 area=35413.716692 faces=7 bbox=[-0.000000,-0.000000,-0.000000]-[100.000000,80.000000,50.000000]
+   >>> volume rel_err = 6.042e-12
+   >>> area   rel_err = 2.737e-5
+
+--- [B] OCCT -> analytic: OCCT box 100x80x50 ---
+   OCCT: volume=400000.000000 area=34000.000000 faces=6 bbox=[-0.000000,-0.000000,-0.000000]-[100.000000,80.000000,50.000000]
+   STEP bytes=15374 flags: MANIFOLD=true VOIDS=false FACETED=false PCURVE=true CYL=false CONE=false
+   analytic parse: volume=0.000000 area=0.000000 faces=0 bbox=[0.000000,0.000000,0.000000]-[0.000000,0.000000,0.000000] watertight=false
+   >>> volume rel_err = 1.000e0
+   >>> area   rel_err = 1.000e0
+
+--- [B] OCCT -> analytic: OCCT box - bore r5 ---
+   OCCT: volume=396073.009183 area=35413.716694 faces=7 bbox=[-0.000000,-0.000000,-0.000000]-[100.000000,80.000000,50.000000]
+   STEP bytes=18988 flags: MANIFOLD=true VOIDS=false FACETED=false PCURVE=true CYL=true CONE=false
+   analytic parse: volume=0.000000 area=0.000000 faces=0 bbox=[0.000000,0.000000,0.000000]-[0.000000,0.000000,0.000000] watertight=false
+   >>> volume rel_err = 1.000e0
+   >>> area   rel_err = 1.000e0
+
+--- [B] OCCT -> analytic: OCCT box fillet r6 (cylindrical face) ---
+   OCCT: volume=399227.433388 area=33727.026464 faces=7 bbox=[-0.000000,-0.000000,-0.000000]-[100.000000,80.000000,50.000000]
+   STEP bytes=20033 flags: MANIFOLD=true VOIDS=false FACETED=false PCURVE=true CYL=true CONE=false
+   analytic parse: volume=0.000000 area=0.000000 faces=0 bbox=[0.000000,0.000000,0.000000]-[0.000000,0.000000,0.000000] watertight=false
+   >>> volume rel_err = 1.000e0
+   >>> area   rel_err = 1.000e0
+
+--- [M] cadrum::Mesh -> TessellatedSolidContract field mapping: fillet r6 ---
+   Mesh: vertices=62 normals=62 indices=144 (tris=48) face_ids=48 edges_polylines=60
+   vertex0 f64=(0.000000000,0.000000000,0.000000000) -> f32=(0.0,0.0,0.0)
+   normal0 f64=(-1.000000000,-0.000000000,0.000000000) -> f32=(-1.0,-0.0,0.0)
+   face id range: min=Some(2805083942368) max=Some(2805086230896) (u64 -> u32 needs remap, not truncation)
+   contract fields: positions/normals=Vec<f32>, indices/triangle_face_ids=Vec<u32>, edge_polylines=Vec<f32> (NaN-separated, matches Mesh::edges), dist_to_intersection=Vec<f32> (NO cadrum equivalent)
+
+--- [B] OCCT -> analytic: OCCT box chamfer 4mm ---
+   OCCT: volume=399200.000000 area=33749.685425 faces=7 bbox=[-0.000000,-0.000000,-0.000000]-[100.000000,80.000000,50.000000]
+   STEP bytes=18928 flags: MANIFOLD=true VOIDS=false FACETED=false PCURVE=true CYL=false CONE=false
+   analytic parse: volume=0.000000 area=0.000000 faces=0 bbox=[0.000000,0.000000,0.000000]-[0.000000,0.000000,0.000000] watertight=false
+   >>> volume rel_err = 1.000e0
+   >>> area   rel_err = 1.000e0
+
+--- [B] OCCT -> analytic: OCCT inward shell -2mm, open top ---
+   OCCT: volume=49792.000000 area=50512.000000 faces=11 bbox=[-0.000000,-0.000000,-0.000000]-[100.000000,80.000000,50.000000]
+   STEP bytes=30154 flags: MANIFOLD=true VOIDS=false FACETED=false PCURVE=true CYL=false CONE=false
+   analytic parse: volume=0.000000 area=0.000000 faces=0 bbox=[0.000000,0.000000,0.000000]-[0.000000,0.000000,0.000000] watertight=false
+   >>> volume rel_err = 1.000e0
+   >>> area   rel_err = 1.000e0
+
+--- [B] OCCT -> analytic: OCCT outward shell +2mm, open top ---
+   OCCT: volume=53776.047047 area=54516.990998 faces=23 bbox=[-2.000001,-2.000001,-2.000001]-[102.000001,82.000001,50.000001]
+   STEP bytes=73120 flags: MANIFOLD=true VOIDS=false FACETED=false PCURVE=true CYL=true CONE=false
+   analytic parse: volume=0.000000 area=0.000000 faces=0 bbox=[0.000000,0.000000,0.000000]-[0.000000,0.000000,0.000000] watertight=false
+   >>> volume rel_err = 1.000e0
+   >>> area   rel_err = 1.000e0
+
+--- [B] OCCT -> analytic: OCCT sealed shell -2mm, no open face (2 shells) ---
+   OCCT: volume=64384.000000 area=64416.000000 faces=12 bbox=[-0.000000,-0.000000,-0.000000]-[100.000000,80.000000,50.000000]
+   STEP bytes=31024 flags: MANIFOLD=false VOIDS=true FACETED=false PCURVE=true CYL=false CONE=false
+   analytic parse -> Err No MANIFOLD_SOLID_BREP or FACETED_BREP found in STEP
+
+--- [B] OCCT -> analytic: OCCT cone r20->r5 h40 (CONICAL_SURFACE) ---
+   OCCT: volume=21991.148575 area=4690.399303 faces=3 bbox=[-20.000000,-20.000000,-0.000000]-[20.000000,20.000000,40.000000]
+   STEP bytes=5673 flags: MANIFOLD=true VOIDS=false FACETED=false PCURVE=true CYL=false CONE=true
+   analytic parse: volume=0.000000 area=0.000000 faces=0 bbox=[0.000000,0.000000,0.000000]-[0.000000,0.000000,0.000000] watertight=false
+   >>> volume rel_err = 1.000e0
+   >>> area   rel_err = 1.000e0
+
+R4 COMPLETE

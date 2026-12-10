@@ -522,28 +522,53 @@ impl AnalyticalHlrEngine {
         dxf
     }
 
-    /// Generate an ANSI/ISO hatched cross-section view SVG sliced at plane `Z = section_z_mm`
-    /// by intersecting every triangle across the solid mesh and chaining closed 2D loops.
+    /// Generate an ANSI/ISO hatched cross-section view SVG sliced at the horizontal plane
+    /// `Z = section_z_mm` (historical Z-normal-only entry point).
+    ///
+    /// A horizontal cut cannot show the depth/profile of a feature that runs along Z (seal groove,
+    /// tie-rod ear, cooling fin tooth). Use [`AnalyticalHlrEngine::export_section_cut_svg_axis`]
+    /// (axis index) or [`AnalyticalHlrEngine::export_section_cut_svg_plane`] (axis or arbitrary
+    /// normal vector) to cut normal to the feature; the printed header then reports the actual
+    /// plane (`X = …`, `Y = …` or the explicit normal) instead of a fixed horizontal `Z = …`.
     pub fn export_section_cut_svg(solid: &BRepSolid, section_z_mm: f64) -> String {
-        let slice = slice_solid_at(solid, 2, section_z_mm);
+        Self::export_section_cut_svg_plane(solid, SectionPlane::z(section_z_mm), &[])
+    }
 
-        let mut min_x = solid.bbox_min[0];
-        let mut max_x = solid.bbox_max[0];
-        let mut min_y = solid.bbox_min[1];
-        let mut max_y = solid.bbox_max[1];
-        if !slice.raw_segments.is_empty() {
-            min_x = f64::INFINITY;
-            max_x = f64::NEG_INFINITY;
-            min_y = f64::INFINITY;
-            max_y = f64::NEG_INFINITY;
-            for &(a, b) in &slice.raw_segments {
-                min_x = min_x.min(a[0]).min(b[0]);
-                max_x = max_x.max(a[0]).max(b[0]);
-                min_y = min_y.min(a[1]).min(b[1]);
-                max_y = max_y.max(a[1]).max(b[1]);
-            }
-        }
+    /// Generate a hatched cross-section view SVG cut normal to the coordinate axis `axis`
+    /// (`0 = X`, `1 = Y`, `2 = Z`) at the signed position `offset_mm` on that axis.
+    ///
+    /// This is the drop-in replacement for [`AnalyticalHlrEngine::export_section_cut_svg`] when
+    /// the feature being documented only shows in a vertical (X- or Y-normal) cut.
+    pub fn export_section_cut_svg_axis(solid: &BRepSolid, axis: usize, offset_mm: f64) -> String {
+        Self::export_section_cut_svg_plane(solid, SectionPlane::axis(axis, offset_mm), &[])
+    }
 
+    /// Generate a hatched cross-section view SVG cut by an arbitrary plane, annotating the cut
+    /// profile with engineering dimensions (measured value + tolerance band).
+    ///
+    /// The cut geometry comes from [`AnalyticalHlrEngine::section_view_2d_plane`]: every triangle
+    /// crossing the plane is intersected and the resulting 2D segments are chained into closed
+    /// loops. Dimensions are **measured from that cut profile**, never taken from the caller:
+    /// `dimensions` only declares the label, the tolerance band and which measured quantity is
+    /// meant ([`SectionDimensionTarget`]). When `dimensions` is empty the two profile extents are
+    /// printed (`PROFILE W`, `PROFILE H`) with the ISO 2768-m general tolerance for their size.
+    /// A plane that misses the solid emits the header only — no invented geometry and no invented
+    /// dimension.
+    pub fn export_section_cut_svg_plane(
+        solid: &BRepSolid,
+        plane: SectionPlane,
+        dimensions: &[SectionDimensionSpec],
+    ) -> String {
+        let view = Self::section_view_2d_plane(solid, plane);
+        let has_geometry = !view.loops.is_empty() || !view.open_segments.is_empty();
+
+        // Fit the cut profile into the 600 x 420 sheet leaving the same 60 mm bands the historical
+        // writer used: a dimension row below the profile and a dimension column to its left.
+        let (min_x, max_x, min_y, max_y) = if has_geometry {
+            (view.bbox_min.x, view.bbox_max.x, view.bbox_min.y, view.bbox_max.y)
+        } else {
+            (0.0, 1.0, 0.0, 1.0)
+        };
         let dx = (max_x - min_x).max(1.0);
         let dy = (max_y - min_y).max(1.0);
         let scale = (480.0 / dx).min(300.0 / dy);
@@ -564,17 +589,20 @@ impl AnalyticalHlrEngine {
         .unwrap();
         writeln!(
             svg,
-            r##"<text x="20" y="28" fill="#e2e8f0" font-size="14" font-family="monospace">SECTION A-A (Z = {:.2} mm) [{} loops]</text>"##,
-            section_z_mm,
-            slice.loops.len()
+            r##"<text x="20" y="28" fill="#e2e8f0" font-size="14" font-family="monospace">{}</text>"##,
+            section_view_header(plane, view.loops.len())
         )
         .unwrap();
+        if !has_geometry {
+            writeln!(svg, "</svg>").unwrap();
+            return svg;
+        }
 
-        if !slice.loops.is_empty() {
+        if !view.loops.is_empty() {
             let mut d_attr = String::new();
-            for lp in &slice.loops {
+            for lp in &view.loops {
                 for (k, &pt) in lp.iter().enumerate() {
-                    let (sx, sy) = to_svg(pt);
+                    let (sx, sy) = to_svg([pt.x, pt.y]);
                     if k == 0 {
                         write!(d_attr, "M{:.2},{:.2} ", sx, sy).unwrap();
                     } else {
@@ -590,9 +618,9 @@ impl AnalyticalHlrEngine {
             )
             .unwrap();
         }
-        for (a, b) in &slice.open_segments {
-            let (x1, y1) = to_svg(*a);
-            let (x2, y2) = to_svg(*b);
+        for (a, b) in &view.open_segments {
+            let (x1, y1) = to_svg([a.x, a.y]);
+            let (x2, y2) = to_svg([b.x, b.y]);
             writeln!(
                 svg,
                 r##"<line x1="{:.2}" y1="{:.2}" x2="{:.2}" y2="{:.2}" stroke="#f8fafc" stroke-width="1.8"/>"##,
@@ -600,6 +628,77 @@ impl AnalyticalHlrEngine {
             )
             .unwrap();
         }
+
+        // Engineering dimensions. A dimension is only ever emitted for a quantity measured on the
+        // cut profile; a requested feature span that is not present in this cut is skipped.
+        let points = section_profile_points(&view);
+        let u_levels = section_constant_levels(&view, false);
+        let v_levels = section_constant_levels(&view, true);
+        let geom_bottom = oy + dy * scale;
+        let geom_left = ox;
+        let mut resolved: Vec<ResolvedSectionDimension> = Vec::new();
+        for spec in dimensions {
+            if resolved.len() >= MAX_SECTION_DIMENSIONS {
+                break;
+            }
+            if let Some(dim) = resolve_section_dimension(spec, &view, &points, &u_levels, &v_levels) {
+                resolved.push(dim);
+            }
+        }
+        // The two profile extents are the fallback: a delivered section SVG must carry a measured
+        // value with a tolerance band, so the writer adds them with the ISO 2768-m general band
+        // unless the caller already declared that extent.
+        let mut default_tolerance_used = false;
+        if !resolved
+            .iter()
+            .any(|d| matches!(d.target, SectionDimensionTarget::WidthU))
+        {
+            let spec = SectionDimensionSpec::new(
+                "PROFILE W",
+                SectionDimensionTarget::WidthU,
+                iso_2768_m_tolerance(max_x - min_x),
+            );
+            if let Some(dim) = resolve_section_dimension(&spec, &view, &points, &u_levels, &v_levels) {
+                default_tolerance_used = true;
+                resolved.push(dim);
+            }
+        }
+        if !resolved
+            .iter()
+            .any(|d| matches!(d.target, SectionDimensionTarget::HeightV))
+        {
+            let spec = SectionDimensionSpec::new(
+                "PROFILE H",
+                SectionDimensionTarget::HeightV,
+                iso_2768_m_tolerance(max_y - min_y),
+            );
+            if let Some(dim) = resolve_section_dimension(&spec, &view, &points, &u_levels, &v_levels) {
+                default_tolerance_used = true;
+                resolved.push(dim);
+            }
+        }
+        if default_tolerance_used {
+            writeln!(
+                svg,
+                r##"<text x="20" y="42" fill="#94a3b8" font-size="9" font-family="monospace">UNDIMENSIONED TOLERANCES: ISO 2768-m</text>"##
+            )
+            .unwrap();
+        }
+        resolved.truncate(MAX_SECTION_DIMENSIONS);
+        let mut row_h = 0usize;
+        let mut row_v = 0usize;
+        for dim in &resolved {
+            let row = if dim.horizontal { row_h } else { row_v };
+            if row <= MAX_SECTION_DIMENSION_ROWS {
+                write_section_dimension_svg(&mut svg, dim, row, geom_bottom, geom_left, &to_svg);
+            }
+            if dim.horizontal {
+                row_h += 1;
+            } else {
+                row_v += 1;
+            }
+        }
+
         writeln!(svg, "</svg>").unwrap();
         svg
     }
@@ -610,34 +709,46 @@ impl AnalyticalHlrEngine {
     /// that axis. The returned loops are closed contour polylines in view-local millimetres using
     /// the standard view basis of that axis (Z-section -> top-view coordinates, Y-section ->
     /// front-view coordinates, X-section -> right-view coordinates).
+    ///
+    /// This is the historical axis-only entry point; it delegates to
+    /// [`AnalyticalHlrEngine::section_view_2d_plane`] so a caller can cut normal to any axis (or
+    /// along an arbitrary normal vector) when the feature only shows in that plane.
     pub fn section_view_2d(solid: &BRepSolid, axis: usize, offset_mm: f64) -> SectionView2D {
-        let axis = axis.min(2);
-        let slice = slice_solid_at(solid, axis, offset_mm);
-        let basis = ViewBasis::for_view(match axis {
-            0 => OrthoProjectionView::Right,
-            1 => OrthoProjectionView::Front,
-            _ => OrthoProjectionView::Top,
-        });
-        let map = |p: [f64; 2]| -> Point2<f64> {
-            match axis {
-                0 => Point2::new(p[0], p[1]), // (Y, Z) -> (right-u, up-v)
-                1 => Point2::new(p[0], p[1]), // (X, Z)
-                _ => Point2::new(p[0], p[1]), // (X, Y)
-            }
-        };
+        Self::section_view_2d_plane(solid, SectionPlane::axis(axis, offset_mm))
+    }
+
+    /// Extract one planar section of the solid cut by `plane` as exact 2D geometry.
+    ///
+    /// The loops are closed contour polylines in the plane's local millimetre coordinates:
+    /// `u` along [`ViewBasis::right`] and `v` along [`ViewBasis::up`]. For the axis-aligned planes
+    /// the coordinates are exactly the historical ones (`Z`-normal -> `(X, Y)`, `Y`-normal ->
+    /// `(X, Z)`, `X`-normal -> `(Y, Z)`), so the two entry points agree; a general normal produces
+    /// an orthonormal in-plane basis whose `v` axis is the section view's vertical direction.
+    pub fn section_view_2d_plane(solid: &BRepSolid, plane: SectionPlane) -> SectionView2D {
+        let slice = slice_solid_plane(solid, plane);
+        let basis = section_plane_view_basis(plane.normal);
         let loops: Vec<Vec<Point2<f64>>> = slice
             .loops
             .iter()
-            .map(|lp| lp.iter().map(|&p| map(p)).collect())
+            .map(|lp| lp.iter().map(|&p| Point2::new(p[0], p[1])).collect())
             .collect();
-        let open_segments: Vec<(Point2<f64>, Point2<f64>)> =
-            slice.open_segments.iter().map(|&(a, b)| (map(a), map(b))).collect();
+        let open_segments: Vec<(Point2<f64>, Point2<f64>)> = slice
+            .open_segments
+            .iter()
+            .map(|&(a, b)| (Point2::new(a[0], a[1]), Point2::new(b[0], b[1])))
+            .collect();
         let (mut bmin, mut bmax) = (
             Point2::new(f64::INFINITY, f64::INFINITY),
             Point2::new(f64::NEG_INFINITY, f64::NEG_INFINITY),
         );
-        for lp in &loops {
-            for p in lp {
+        for p in loops.iter().flatten() {
+            bmin.x = bmin.x.min(p.x);
+            bmin.y = bmin.y.min(p.y);
+            bmax.x = bmax.x.max(p.x);
+            bmax.y = bmax.y.max(p.y);
+        }
+        for (a, b) in &open_segments {
+            for p in [a, b] {
                 bmin.x = bmin.x.min(p.x);
                 bmin.y = bmin.y.min(p.y);
                 bmax.x = bmax.x.max(p.x);
@@ -649,8 +760,9 @@ impl AnalyticalHlrEngine {
             bmax = Point2::origin();
         }
         SectionView2D {
-            axis,
-            offset_mm,
+            axis: plane.axis_index().unwrap_or(plane.dominant_axis()),
+            offset_mm: plane.offset_mm,
+            normal: plane.normal,
             basis,
             loops,
             open_segments,
@@ -692,10 +804,174 @@ impl AnalyticalHlrEngine {
 // Section slice extraction
 // ---------------------------------------------------------------------------
 
+/// Orientation and position of a section cut plane.
+///
+/// The plane is `{ p : dot(p, normal) == offset_mm }` with `normal` normalised by the
+/// constructors. A plane is created either from a coordinate axis (0 = X, 1 = Y, 2 = Z, the same
+/// encoding as `DrawingSpec.section_axis`) or from an explicit normal vector when a feature is
+/// only exposed by an oblique cut.
+///
+/// This is the fix for the "horizontal Z cut cannot show a Z-depth feature" defect: a seal groove,
+/// tie-rod ear or cooling-fin tooth must be cut by a plane **normal** to the feature, so the cut
+/// profile shows its depth/profile (`Z` runs inside a vertical plane).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct SectionPlane {
+    /// Unit cut-plane normal (constructors normalise it; kept public so callers can inspect it).
+    pub normal: [f64; 3],
+    /// Signed plane position along `normal`: a point `p` lies on the plane when
+    /// `dot(p, normal) == offset_mm`.
+    pub offset_mm: f64,
+}
+
+impl SectionPlane {
+    /// Cut plane normal to a coordinate axis: `0 = X`, `1 = Y`, `2 = Z`.
+    pub fn axis(axis: usize, offset_mm: f64) -> Self {
+        let mut normal = [0.0, 0.0, 0.0];
+        normal[axis.min(2)] = 1.0;
+        Self { normal, offset_mm }
+    }
+
+    /// Cut plane normal to +X (`offset_mm` is the world X coordinate of the plane).
+    pub fn x(offset_mm: f64) -> Self {
+        Self::axis(0, offset_mm)
+    }
+
+    /// Cut plane normal to +Y (`offset_mm` is the world Y coordinate of the plane).
+    pub fn y(offset_mm: f64) -> Self {
+        Self::axis(1, offset_mm)
+    }
+
+    /// Cut plane normal to +Z (`offset_mm` is the world Z coordinate of the plane).
+    pub fn z(offset_mm: f64) -> Self {
+        Self::axis(2, offset_mm)
+    }
+
+    /// Cut plane with an explicit (not necessarily axis-aligned) normal.
+    ///
+    /// The normal is normalised; a zero or non-finite normal is refused because it does not define
+    /// a plane.
+    pub fn from_normal(normal: [f64; 3], offset_mm: f64) -> Result<Self, String> {
+        let vector = Vector3::from(normal);
+        let norm = vector.norm();
+        if !norm.is_finite() || norm <= 1e-12 {
+            return Err(format!(
+                "section plane normal {normal:?} is degenerate; a cut plane needs a non-zero finite normal"
+            ));
+        }
+        let unit = vector / norm;
+        Ok(Self {
+            normal: [unit.x, unit.y, unit.z],
+            offset_mm,
+        })
+    }
+
+    /// `Some(axis)` when the normal is exactly `+X` / `+Y` / `+Z` (an axis-aligned cut plane and
+    /// `offset_mm` is therefore a world coordinate of that axis).
+    pub fn axis_index(&self) -> Option<usize> {
+        self.normal.iter().enumerate().find_map(|(axis, component)| {
+            let along_axis = (*component - 1.0).abs() <= 1e-9;
+            let orthogonal = self
+                .normal
+                .iter()
+                .enumerate()
+                .all(|(other, other_component)| other == axis || other_component.abs() <= 1e-9);
+            (along_axis && orthogonal).then_some(axis)
+        })
+    }
+
+    /// Index of the normal component with the largest magnitude (0 = X, 1 = Y, 2 = Z).
+    pub fn dominant_axis(&self) -> usize {
+        let mut axis = 0usize;
+        let mut best = -1.0_f64;
+        for (index, component) in self.normal.iter().enumerate() {
+            let magnitude = component.abs();
+            if magnitude > best {
+                best = magnitude;
+                axis = index;
+            }
+        }
+        axis
+    }
+}
+
+/// Which measured quantity of a cut profile an engineering dimension annotates.
+///
+/// Values are always **measured from the cut geometry**; a target that does not exist in the cut
+/// (e.g. a feature span on a plane that misses the feature) is skipped by the writer, never
+/// replaced by a nominal value.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub enum SectionDimensionTarget {
+    /// Horizontal extent of the whole cut profile (the section `u` axis).
+    WidthU,
+    /// Vertical extent of the whole cut profile (the section `v` axis).
+    HeightV,
+    /// Distance between two cut levels perpendicular to the `u` axis, e.g. a groove width:
+    /// `from_mm` / `to_mm` are absolute `u` coordinates of the two levels.
+    SpanU { from_mm: f64, to_mm: f64 },
+    /// Distance between two cut levels perpendicular to the `v` axis, e.g. a seal-groove depth, a
+    /// tie-rod ear thickness or a cooling-fin tooth height: `from_mm` / `to_mm` are absolute `v`
+    /// coordinates of the two levels.
+    SpanV { from_mm: f64, to_mm: f64 },
+}
+
+/// One engineering dimension to print on a section view: the label, the measured target and the
+/// manufacturing tolerance band that is printed next to the measured value.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SectionDimensionSpec {
+    /// Text printed in front of the value (e.g. `seal groove depth`). It must not start with
+    /// `SECTION ` because that prefix marks the view header line.
+    pub label: String,
+    /// Which measured quantity of the cut profile is dimensioned.
+    pub target: SectionDimensionTarget,
+    /// Tolerance band printed with the measured value (`4.0 ±0.1`).
+    pub tolerance: DimensionTolerance,
+}
+
+impl SectionDimensionSpec {
+    pub fn new(label: impl Into<String>, target: SectionDimensionTarget, tolerance: DimensionTolerance) -> Self {
+        Self {
+            label: label.into(),
+            target,
+            tolerance,
+        }
+    }
+}
+
+/// ISO 2768-m general linear tolerance band for a dimension of `size_mm`.
+///
+/// Used as the fallback band for the profile extents a section view prints when the caller does
+/// not declare a tolerance: the SVG then states `UNDIMENSIONED TOLERANCES: ISO 2768-m`, so the
+/// printed band is a real standard class rather than an invented number.
+pub fn iso_2768_m_tolerance(size_mm: f64) -> DimensionTolerance {
+    let deviation = if size_mm <= 6.0 {
+        0.1
+    } else if size_mm <= 30.0 {
+        0.2
+    } else if size_mm <= 120.0 {
+        0.3
+    } else if size_mm <= 400.0 {
+        0.5
+    } else {
+        0.8
+    };
+    DimensionTolerance::symmetric(deviation)
+}
+
+fn default_section_normal() -> [f64; 3] {
+    [0.0, 0.0, 1.0]
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SectionView2D {
+    /// Dominant normal axis (0 = X, 1 = Y, 2 = Z); for an axis-aligned plane this is the exact
+    /// cut normal axis.
     pub axis: usize,
+    /// Signed position of the plane along its normal (a world coordinate for an axis-aligned
+    /// plane).
     pub offset_mm: f64,
+    /// Unit cut-plane normal actually used.
+    #[serde(default = "default_section_normal")]
+    pub normal: [f64; 3],
     pub basis: ViewBasis,
     pub loops: Vec<Vec<Point2<f64>>>,
     pub open_segments: Vec<(Point2<f64>, Point2<f64>)>,
@@ -704,37 +980,110 @@ pub struct SectionView2D {
 }
 
 struct SliceResult {
-    raw_segments: Vec<([f64; 2], [f64; 2])>,
     loops: Vec<Vec<[f64; 2]>>,
     open_segments: Vec<([f64; 2], [f64; 2])>,
 }
 
-/// Intersect the triangle mesh with the plane `coord[axis] == offset` and chain the resulting 2D
-/// segments into closed loops (even-odd hatchable) plus open segments.
-fn slice_solid_at(solid: &BRepSolid, axis: usize, offset: f64) -> SliceResult {
-    let (i0, i1) = match axis {
-        0 => (1usize, 2usize),
-        1 => (0usize, 2usize),
-        _ => (0usize, 1usize),
+/// Orthonormal in-plane basis `(u, v)` of a cut plane.
+///
+/// Axis-aligned normals reproduce the historical section coordinates exactly (`X`-normal ->
+/// `(Y, Z)`, `Y`-normal -> `(X, Z)`, `Z`-normal -> `(X, Y)`), which keeps the old
+/// `section_view_2d(solid, axis, offset)` output unchanged; an oblique normal gets the world axis
+/// least aligned with it projected into the plane.
+fn section_plane_basis(normal: [f64; 3]) -> ([f64; 3], [f64; 3]) {
+    let raw = Vector3::from(normal);
+    let norm = raw.norm();
+    let n = if norm > 1e-12 { raw / norm } else { Vector3::z() };
+    let mut dominant = 0usize;
+    let mut best = 0.0_f64;
+    for (index, component) in n.iter().enumerate() {
+        let magnitude = component.abs();
+        if magnitude > best {
+            best = magnitude;
+            dominant = index;
+        }
+    }
+    if best > 1.0 - 1e-9 {
+        return match dominant {
+            0 => ([0.0, 1.0, 0.0], [0.0, 0.0, 1.0]),
+            1 => ([1.0, 0.0, 0.0], [0.0, 0.0, 1.0]),
+            _ => ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
+        };
+    }
+    let mut least = f64::INFINITY;
+    let mut axis = 0usize;
+    for (index, component) in n.iter().enumerate() {
+        let magnitude = component.abs();
+        if magnitude < least {
+            least = magnitude;
+            axis = index;
+        }
+    }
+    let mut seed = Vector3::zeros();
+    seed[axis] = 1.0;
+    let u = (seed - n * n.dot(&seed)).normalize();
+    let v = n.cross(&u).normalize();
+    ([u.x, u.y, u.z], [v.x, v.y, v.z])
+}
+
+/// Camera basis of a section plane: `right` / `up` are the in-plane axes and `view_dir` keeps the
+/// documented invariant `up = right x view_dir`.
+fn section_plane_view_basis(normal: [f64; 3]) -> ViewBasis {
+    let (right, up) = section_plane_basis(normal);
+    let raw = Vector3::from(normal);
+    let n = if raw.norm() > 1e-12 {
+        raw.normalize()
+    } else {
+        Vector3::z()
     };
+    let right_v = Vector3::from(right);
+    let up_v = Vector3::from(up);
+    let view_dir = if right_v.cross(&up_v).dot(&n) >= 0.0 { -n } else { n };
+    ViewBasis {
+        view_dir: [view_dir.x, view_dir.y, view_dir.z],
+        right,
+        up,
+    }
+}
+
+/// Intersect the triangle mesh with `plane` and chain the resulting 2D segments into closed loops
+/// (even-odd hatchable) plus open segments. Segment coordinates are in the plane's `(u, v)` basis.
+fn slice_solid_plane(solid: &BRepSolid, plane: SectionPlane) -> SliceResult {
+    let raw_normal = Vector3::from(plane.normal);
+    let normal = if raw_normal.norm() > 1e-12 {
+        raw_normal.normalize()
+    } else {
+        Vector3::z()
+    };
+    let (u_axis, v_axis) = section_plane_basis(plane.normal);
+    let u_axis = Vector3::from(u_axis);
+    let v_axis = Vector3::from(v_axis);
+    let offset = plane.offset_mm;
     let mut raw_segments: Vec<([f64; 2], [f64; 2])> = Vec::new();
-    for f in &solid.faces {
-        for tri in &f.triangles {
-            let pts = [solid.vertices[tri[0]], solid.vertices[tri[1]], solid.vertices[tri[2]]];
-            let d = [pts[0][axis] - offset, pts[1][axis] - offset, pts[2][axis] - offset];
-            // Offset vertices sitting exactly on the slice plane consistently to +eps
-            let ds = [
-                if d[0].abs() < 1e-7 { 1e-7 } else { d[0] },
-                if d[1].abs() < 1e-7 { 1e-7 } else { d[1] },
-                if d[2].abs() < 1e-7 { 1e-7 } else { d[2] },
+    for face in &solid.faces {
+        for triangle in &face.triangles {
+            let points = [
+                solid.vertices[triangle[0]],
+                solid.vertices[triangle[1]],
+                solid.vertices[triangle[2]],
             ];
+            let mut signed = [0.0_f64; 3];
+            for (index, point) in points.iter().enumerate() {
+                signed[index] = Vector3::from(*point).dot(&normal) - offset;
+                // Offset vertices sitting exactly on the slice plane consistently to +eps so a
+                // vertex-on-plane triangle still yields one crossing pair (historical behaviour).
+                if signed[index].abs() < 1e-7 {
+                    signed[index] = 1e-7;
+                }
+            }
             let mut hits: Vec<[f64; 2]> = Vec::with_capacity(2);
             for &(i, j) in &[(0usize, 1usize), (1, 2), (2, 0)] {
-                if (ds[i] > 0.0) != (ds[j] > 0.0) {
-                    let t = ds[i] / (ds[i] - ds[j]);
-                    let x = pts[i][i0] + t * (pts[j][i0] - pts[i][i0]);
-                    let y = pts[i][i1] + t * (pts[j][i1] - pts[i][i1]);
-                    hits.push([x, y]);
+                if (signed[i] > 0.0) != (signed[j] > 0.0) {
+                    let t = signed[i] / (signed[i] - signed[j]);
+                    let start = Vector3::from(points[i]);
+                    let end = Vector3::from(points[j]);
+                    let crossing = start + (end - start) * t;
+                    hits.push([crossing.dot(&u_axis), crossing.dot(&v_axis)]);
                 }
             }
             if hits.len() == 2 {
@@ -746,8 +1095,12 @@ fn slice_solid_at(solid: &BRepSolid, axis: usize, offset: f64) -> SliceResult {
             }
         }
     }
+    chain_slice_segments(raw_segments)
+}
 
-    // Chain unordered 2D intersection segments into closed contours for even-odd hatching.
+/// Chain unordered 2D intersection segments into closed contours (even-odd hatchable) plus open
+/// segments.
+fn chain_slice_segments(raw_segments: Vec<([f64; 2], [f64; 2])>) -> SliceResult {
     let tol_sq = 1e-4;
     let mut used = vec![false; raw_segments.len()];
     let mut loops: Vec<Vec<[f64; 2]>> = Vec::new();
@@ -796,10 +1149,406 @@ fn slice_solid_at(solid: &BRepSolid, axis: usize, offset: f64) -> SliceResult {
             }
         }
     }
-    SliceResult {
-        raw_segments,
-        loops,
-        open_segments,
+    SliceResult { loops, open_segments }
+}
+
+// ---------------------------------------------------------------------------
+// Section view dimension annotation
+// ---------------------------------------------------------------------------
+
+/// Hard cap on the number of dimensions printed on one section view (a section sheet documents the
+/// cut profile, it is not a fully dimensioned part drawing).
+const MAX_SECTION_DIMENSIONS: usize = 4;
+/// Hard cap on the per-orientation dimension rows, so every dimension line + text stays inside the
+/// 600 x 420 section sheet.
+const MAX_SECTION_DIMENSION_ROWS: usize = 2;
+/// Tolerance used when snapping a requested feature level onto a level that the cut actually
+/// produced.
+const SECTION_LEVEL_SNAP_MM: f64 = 0.25;
+
+/// One resolved (measured) dimension of a section view, ready to be drawn.
+struct ResolvedSectionDimension {
+    target: SectionDimensionTarget,
+    label: String,
+    value_mm: f64,
+    tolerance: DimensionTolerance,
+    /// `true` = drawn as a horizontal dimension under the profile, `false` = vertical column left.
+    horizontal: bool,
+    /// Measured `u` (horizontal) or `v` (vertical) coordinate of the first measured level.
+    from: f64,
+    /// Measured `u` (horizontal) or `v` (vertical) coordinate of the second measured level.
+    to: f64,
+    /// Plane point the first extension line starts from.
+    p_from: Point2<f64>,
+    /// Plane point the second extension line starts from.
+    p_to: Point2<f64>,
+}
+
+/// Axis letter of a cut-plane normal axis (`0 = X`, `1 = Y`, `2 = Z`).
+fn section_axis_letter(axis: usize) -> &'static str {
+    match axis {
+        0 => "X",
+        1 => "Y",
+        _ => "Z",
+    }
+}
+
+/// Header line of a section SVG: reports the actual cutting plane so a reader can verify the
+/// feature is cut normally (an X/Y-normal cut must not claim a horizontal `Z = …` plane).
+fn section_view_header(plane: SectionPlane, loop_count: usize) -> String {
+    if let Some(axis) = plane.axis_index() {
+        format!(
+            "SECTION A-A ({} = {:.2} mm) [{} loops]",
+            section_axis_letter(axis),
+            plane.offset_mm,
+            loop_count
+        )
+    } else {
+        format!(
+            "SECTION A-A (CUT NORMAL {:.3},{:.3},{:.3} @ {:.2} mm) [{} loops]",
+            plane.normal[0], plane.normal[1], plane.normal[2], plane.offset_mm, loop_count
+        )
+    }
+}
+
+/// Print a measured section value with at least one decimal (`4.0`, `18.0`, `322.0`, `6.55`).
+fn format_section_dimension_value(value_mm: f64) -> String {
+    let rounded = (value_mm * 100.0).round() / 100.0;
+    let text = format!("{rounded:.2}");
+    let trimmed = text.trim_end_matches('0');
+    if trimmed.ends_with('.') {
+        format!("{trimmed}0")
+    } else {
+        trimmed.to_string()
+    }
+}
+
+/// Engineering dimension text: `4.0 ±0.1`. An asymmetric band has no `±` glyph, so the unit is
+/// appended instead (`4.0 +0.05/0 mm`) to keep the text recognisable as a dimension.
+fn section_dimension_text(value_mm: f64, tolerance: DimensionTolerance) -> String {
+    let value = format_section_dimension_value(value_mm);
+    if tolerance.is_symmetric() {
+        format!("{value} {}", tolerance.format_text())
+    } else {
+        format!("{value} {} mm", tolerance.format_text())
+    }
+}
+
+/// All distinct points of the cut profile (closed-loop vertices plus open-segment endpoints).
+fn section_profile_points(view: &SectionView2D) -> Vec<Point2<f64>> {
+    let mut points: Vec<Point2<f64>> = view.loops.iter().flatten().copied().collect();
+    for (a, b) in &view.open_segments {
+        points.push(*a);
+        points.push(*b);
+    }
+    points
+}
+
+/// Coordinates of the cut levels perpendicular to one in-plane axis.
+///
+/// A cut segment that is exactly constant in the other coordinate comes from a model face
+/// perpendicular to the requested axis (e.g. the flat bottom of a seal groove for `v` levels), so
+/// the levels are real feature planes of the section, not tessellation noise.
+fn section_constant_levels(view: &SectionView2D, constant_v: bool) -> Vec<f64> {
+    let mut levels: Vec<f64> = Vec::new();
+    {
+        let mut visit = |a: Point2<f64>, b: Point2<f64>| {
+            let (constant_a, constant_b) = if constant_v { (a.y, b.y) } else { (a.x, b.x) };
+            let (span_a, span_b) = if constant_v { (a.x, b.x) } else { (a.y, b.y) };
+            if (constant_a - constant_b).abs() <= 1e-9 && (span_a - span_b).abs() > 1e-6 {
+                levels.push((constant_a + constant_b) * 0.5);
+            }
+        };
+        for contour in &view.loops {
+            for window in contour.windows(2) {
+                visit(window[0], window[1]);
+            }
+            if let (Some(first), Some(last)) = (contour.first(), contour.last()) {
+                visit(*last, *first);
+            }
+        }
+        for (a, b) in &view.open_segments {
+            visit(*a, *b);
+        }
+    }
+    levels.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    levels.dedup_by(|a, b| (*a - *b).abs() <= 1e-6);
+    levels
+}
+
+/// Snap a caller-declared level onto a level the cut actually produced (within `tolerance_mm`).
+fn section_snap_level(levels: &[f64], requested: f64, tolerance_mm: f64) -> Option<f64> {
+    let mut best: Option<(f64, f64)> = None;
+    for &level in levels {
+        let delta = (level - requested).abs();
+        if delta > tolerance_mm {
+            continue;
+        }
+        let better = match best {
+            None => true,
+            Some((best_delta, _)) => delta < best_delta,
+        };
+        if better {
+            best = Some((delta, level));
+        }
+    }
+    best.map(|(_, level)| level)
+}
+
+/// Profile point with `u == target_u` (the lowest-`v` one, so the extension line drops below the
+/// profile instead of crossing through it).
+fn section_point_at_u(points: &[Point2<f64>], target_u: f64, lowest_v: bool) -> Option<Point2<f64>> {
+    let mut best: Option<Point2<f64>> = None;
+    for &point in points {
+        if (point.x - target_u).abs() > 1e-6 {
+            continue;
+        }
+        let better = match best {
+            None => true,
+            Some(current) => {
+                if lowest_v {
+                    point.y < current.y
+                } else {
+                    point.y > current.y
+                }
+            }
+        };
+        if better {
+            best = Some(point);
+        }
+    }
+    best
+}
+
+/// Profile point with `v == target_v` (the leftmost one, so the extension line runs left towards
+/// the dimension column without crossing the profile).
+fn section_point_at_v(points: &[Point2<f64>], target_v: f64, leftmost_u: bool) -> Option<Point2<f64>> {
+    let mut best: Option<Point2<f64>> = None;
+    for &point in points {
+        if (point.y - target_v).abs() > 1e-6 {
+            continue;
+        }
+        let better = match best {
+            None => true,
+            Some(current) => {
+                if leftmost_u {
+                    point.x < current.x
+                } else {
+                    point.x > current.x
+                }
+            }
+        };
+        if better {
+            best = Some(point);
+        }
+    }
+    best
+}
+
+/// Measure one requested dimension on the cut profile. Returns `None` when the requested quantity
+/// is not present in this cut (a missed feature must not produce a fabricated dimension).
+fn resolve_section_dimension(
+    spec: &SectionDimensionSpec,
+    view: &SectionView2D,
+    points: &[Point2<f64>],
+    u_levels: &[f64],
+    v_levels: &[f64],
+) -> Option<ResolvedSectionDimension> {
+    match spec.target {
+        SectionDimensionTarget::WidthU => {
+            let (from, to) = (view.bbox_min.x, view.bbox_max.x);
+            Some(ResolvedSectionDimension {
+                target: spec.target,
+                label: spec.label.clone(),
+                value_mm: to - from,
+                tolerance: spec.tolerance,
+                horizontal: true,
+                from,
+                to,
+                p_from: section_point_at_u(points, from, true)?,
+                p_to: section_point_at_u(points, to, true)?,
+            })
+        }
+        SectionDimensionTarget::HeightV => {
+            let (from, to) = (view.bbox_min.y, view.bbox_max.y);
+            Some(ResolvedSectionDimension {
+                target: spec.target,
+                label: spec.label.clone(),
+                value_mm: to - from,
+                tolerance: spec.tolerance,
+                horizontal: false,
+                from,
+                to,
+                p_from: section_point_at_v(points, from, true)?,
+                p_to: section_point_at_v(points, to, true)?,
+            })
+        }
+        SectionDimensionTarget::SpanU { from_mm, to_mm } => {
+            let from = section_snap_level(u_levels, from_mm, SECTION_LEVEL_SNAP_MM)?;
+            let to = section_snap_level(u_levels, to_mm, SECTION_LEVEL_SNAP_MM)?;
+            if (to - from).abs() <= 1e-6 {
+                return None;
+            }
+            Some(ResolvedSectionDimension {
+                target: spec.target,
+                label: spec.label.clone(),
+                value_mm: (to - from).abs(),
+                tolerance: spec.tolerance,
+                horizontal: true,
+                from,
+                to,
+                p_from: section_point_at_u(points, from, true)?,
+                p_to: section_point_at_u(points, to, true)?,
+            })
+        }
+        SectionDimensionTarget::SpanV { from_mm, to_mm } => {
+            let from = section_snap_level(v_levels, from_mm, SECTION_LEVEL_SNAP_MM)?;
+            let to = section_snap_level(v_levels, to_mm, SECTION_LEVEL_SNAP_MM)?;
+            if (to - from).abs() <= 1e-6 {
+                return None;
+            }
+            Some(ResolvedSectionDimension {
+                target: spec.target,
+                label: spec.label.clone(),
+                value_mm: (to - from).abs(),
+                tolerance: spec.tolerance,
+                horizontal: false,
+                from,
+                to,
+                p_from: section_point_at_v(points, from, true)?,
+                p_to: section_point_at_v(points, to, true)?,
+            })
+        }
+    }
+}
+
+/// Draw one dimension on the section sheet: extension lines from the measured profile points, the
+/// dimension line with two arrowheads and the `label value ±tolerance` text.
+///
+/// `row` is the stacking index per orientation; a horizontal dimension sits `20 + 10 * row` mm
+/// below the profile and a vertical one `22 + 10 * row` mm left of it, which keeps every primitive
+/// inside the `0 0 600 420` viewBox.
+fn write_section_dimension_svg(
+    svg: &mut String,
+    dim: &ResolvedSectionDimension,
+    row: usize,
+    geom_bottom: f64,
+    geom_left: f64,
+    to_svg: &impl Fn([f64; 2]) -> (f64, f64),
+) {
+    let (from_x, from_y) = to_svg([dim.p_from.x, dim.p_from.y]);
+    let (to_x, to_y) = to_svg([dim.p_to.x, dim.p_to.y]);
+    let text = format!("{} {}", dim.label, section_dimension_text(dim.value_mm, dim.tolerance));
+    let stroke = "#f87171";
+    if dim.horizontal {
+        let y_dim = geom_bottom + 20.0 + 10.0 * row as f64;
+        let x0 = to_svg([dim.from, 0.0]).0;
+        let x1 = to_svg([dim.to, 0.0]).0;
+        let (left, right) = if x0 <= x1 { (x0, x1) } else { (x1, x0) };
+        for (extension_x, point_y) in [(from_x, from_y), (to_x, to_y)] {
+            writeln!(
+                svg,
+                r##"<line x1="{:.2}" y1="{:.2}" x2="{:.2}" y2="{:.2}" stroke="{}" stroke-width="0.35"/>"##,
+                extension_x,
+                point_y,
+                extension_x,
+                y_dim + 3.0,
+                stroke
+            )
+            .unwrap();
+        }
+        writeln!(
+            svg,
+            r##"<line x1="{:.2}" y1="{:.2}" x2="{:.2}" y2="{:.2}" stroke="{}" stroke-width="0.45"/>"##,
+            left, y_dim, right, y_dim, stroke
+        )
+        .unwrap();
+        for (tip, inward) in [(left, 1.0_f64), (right, -1.0_f64)] {
+            writeln!(
+                svg,
+                r##"<line x1="{:.2}" y1="{:.2}" x2="{:.2}" y2="{:.2}" stroke="{}" stroke-width="0.45"/>"##,
+                tip,
+                y_dim,
+                tip + inward * 3.0,
+                y_dim - 1.2,
+                stroke
+            )
+            .unwrap();
+            writeln!(
+                svg,
+                r##"<line x1="{:.2}" y1="{:.2}" x2="{:.2}" y2="{:.2}" stroke="{}" stroke-width="0.45"/>"##,
+                tip,
+                y_dim,
+                tip + inward * 3.0,
+                y_dim + 1.2,
+                stroke
+            )
+            .unwrap();
+        }
+        writeln!(
+            svg,
+            r##"<text x="{:.2}" y="{:.2}" fill="#fca5a5" font-size="4" font-family="monospace" text-anchor="middle">{}</text>"##,
+            (left + right) * 0.5,
+            y_dim - 2.0,
+            text
+        )
+        .unwrap();
+    } else {
+        let x_dim = geom_left - 22.0 - 10.0 * row as f64;
+        let y0 = to_svg([0.0, dim.from]).1;
+        let y1 = to_svg([0.0, dim.to]).1;
+        let (top, bottom) = if y0 <= y1 { (y0, y1) } else { (y1, y0) };
+        for (point_x, extension_y) in [(from_x, from_y), (to_x, to_y)] {
+            writeln!(
+                svg,
+                r##"<line x1="{:.2}" y1="{:.2}" x2="{:.2}" y2="{:.2}" stroke="{}" stroke-width="0.35"/>"##,
+                point_x,
+                extension_y,
+                x_dim - 3.0,
+                extension_y,
+                stroke
+            )
+            .unwrap();
+        }
+        writeln!(
+            svg,
+            r##"<line x1="{:.2}" y1="{:.2}" x2="{:.2}" y2="{:.2}" stroke="{}" stroke-width="0.45"/>"##,
+            x_dim, top, x_dim, bottom, stroke
+        )
+        .unwrap();
+        for (tip, inward) in [(top, 1.0_f64), (bottom, -1.0_f64)] {
+            writeln!(
+                svg,
+                r##"<line x1="{:.2}" y1="{:.2}" x2="{:.2}" y2="{:.2}" stroke="{}" stroke-width="0.45"/>"##,
+                x_dim,
+                tip,
+                x_dim - 1.2,
+                tip + inward * 3.0,
+                stroke
+            )
+            .unwrap();
+            writeln!(
+                svg,
+                r##"<line x1="{:.2}" y1="{:.2}" x2="{:.2}" y2="{:.2}" stroke="{}" stroke-width="0.45"/>"##,
+                x_dim,
+                tip,
+                x_dim + 1.2,
+                tip + inward * 3.0,
+                stroke
+            )
+            .unwrap();
+        }
+        let text_y = (top + bottom) * 0.5;
+        writeln!(
+            svg,
+            r##"<text x="{:.2}" y="{:.2}" fill="#fca5a5" font-size="4" font-family="monospace" text-anchor="middle" transform="rotate(-90 {:.2} {:.2})">{}</text>"##,
+            x_dim - 3.5,
+            text_y,
+            x_dim - 3.5,
+            text_y,
+            text
+        )
+        .unwrap();
     }
 }
 
@@ -1317,6 +2066,57 @@ fn layout_projected_views_with_section(
     views: Vec<HlrViewProjection>,
     section_size_mm: Option<(f64, f64)>,
 ) -> ThreeViewLayout {
+    layout_projected_views_with_section_reserved(views, section_size_mm, 0.0)
+}
+
+/// How much sheet width the vertical dimension column needs left of the leftmost view.
+///
+/// `dimension_graphic` puts a vertical dimension line `14 + 9 * stack` mm left of the view's
+/// bbox-min edge and `dimension_text_position` puts the (rotated) text a further 3 mm left, with
+/// the glyphs extending ~4 mm beyond the text anchor. The reserve keeps that column inside the A3
+/// frame; it is computed from the dimensions that are really placed, so a drawing without vertical
+/// dimensions keeps the full drawing width.
+fn dimension_left_reserve_mm(report: &DimensionMatchReport) -> f64 {
+    let mut next_stack: Vec<(OrthoProjectionView, usize)> = Vec::new();
+    let mut max_stack: Option<usize> = None;
+    for dim in &report.dimensions {
+        // Mirror the stack assignment of `ComposedDrawing::compose` exactly.
+        let stack = match next_stack.iter_mut().find(|(view, _)| *view == dim.view) {
+            Some((_, stack)) => {
+                *stack += 1;
+                *stack
+            }
+            None => {
+                next_stack.push((dim.view, 0));
+                0
+            }
+        };
+        let on_left_edge = matches!(dim.view, OrthoProjectionView::Front | OrthoProjectionView::Top);
+        if dim.kind == DrawingDimensionKind::Vertical && on_left_edge {
+            max_stack = Some(match max_stack {
+                None => stack,
+                Some(current) => current.max(stack),
+            });
+        }
+    }
+    match max_stack {
+        // 14 (dimension line) + 9 * stack + 3 (text offset) - 5 (free breading) + ~4 (glyphs).
+        Some(stack) => 16.5 + 9.0 * stack as f64,
+        None => 0.0,
+    }
+}
+
+/// Lay out already-projected views like [`layout_projected_views_with_section`], additionally
+/// reserving `left_reserve_mm` sheet millimetres on the left for the vertical dimension column.
+///
+/// Every offset remains a **sheet** millimetre: view extents are multiplied by the chosen standard
+/// scale and the inter-view gaps are added in sheet space, so the layout cannot drift back to
+/// unscaled model millimetres.
+fn layout_projected_views_with_section_reserved(
+    views: Vec<HlrViewProjection>,
+    section_size_mm: Option<(f64, f64)>,
+    left_reserve_mm: f64,
+) -> ThreeViewLayout {
     let front = views
         .iter()
         .find(|v| v.view == OrthoProjectionView::Front)
@@ -1353,33 +2153,49 @@ fn layout_projected_views_with_section(
     let (sw, sh) = section_size_mm.unwrap_or((0.0, 0.0));
     let lower_row_h = fh.max(rh).max(ih);
     let upper_row_h = th.max(sh);
-    let upper_row_w = tw + if section_size_mm.is_some() { gap + sw } else { 0.0 };
-    let total_w = (fw + gap + rw + gap + iw).max(upper_row_w);
-    let total_h = lower_row_h + gap + upper_row_h;
 
-    let avail_w = A3_WIDTH_MM - 2.0 * SHEET_MARGIN_MM - 10.0;
+    // The drawing area left edge moves right by the reserved dimension column; the scale search
+    // uses the reduced width so the scaled layout plus its dimension column still fits the sheet.
+    let left_inset = SHEET_MARGIN_MM + 5.0 + left_reserve_mm.max(0.0);
+    let avail_w = (A3_WIDTH_MM - left_inset - SHEET_MARGIN_MM - 5.0).max(1.0);
     let avail_h = A3_HEIGHT_MM - DRAWING_AREA_BOTTOM_MM - SHEET_MARGIN_MM - 10.0;
+
+    // Footprint of the finished layout in **sheet** millimetres for a trial scale. The inter-view
+    // gaps are sheet distances and must not be scaled with the model geometry; the previous fit
+    // test scaled everything (`total * s`), which underestimated the width by `2 * gap * (1 - s)`
+    // and let a scaled layout still overrun the A3 frame. `sheet_extents(scale)` is exactly the
+    // footprint the placement below produces, so the chosen standard scale always fits.
+    let sheet_extents = |s: f64| -> (f64, f64) {
+        let lower_row_w = (fw + rw + iw) * s + 2.0 * gap;
+        let upper_row_w = tw * s + if section_size_mm.is_some() { gap + sw * s } else { 0.0 };
+        let height = lower_row_h * s + gap + upper_row_h * s;
+        (lower_row_w.max(upper_row_w), height)
+    };
     let mut scale = 1.0;
     let mut denominator = 1u32;
     for n in standard_scale_denominators() {
         let s = 1.0 / n as f64;
-        if total_w * s <= avail_w && total_h * s <= avail_h {
-            scale = s;
-            denominator = n;
-            break;
-        }
+        let (width_at_scale, height_at_scale) = sheet_extents(s);
         scale = s;
         denominator = n;
+        if width_at_scale <= avail_w && height_at_scale <= avail_h {
+            break;
+        }
     }
 
     // Third-angle placement in a local y-up frame: front/right/iso in the lower row, top view in
     // the upper row (above the front view), section slot to the right of the top view.
+    //
+    // The offsets below are **sheet** millimetres. A view's own geometry is scaled by `scale`, so
+    // the distance between views must be scaled as well; placing views at their unscaled model
+    // offsets would push the right-hand views far outside the A3 frame (observed: iso view at
+    // x ≈ 1411 mm on a 420 mm sheet).
     let lower_y = 0.0;
-    let upper_y = lower_row_h + gap;
+    let upper_y = lower_row_h * scale + gap;
     let front_x = 0.0;
-    let right_x = fw + gap;
-    let iso_x = fw + gap + rw + gap;
-    let section_origin = section_size_mm.map(|_| Point2::new(tw + gap, upper_y));
+    let right_x = fw * scale + gap;
+    let iso_x = right_x + rw * scale + gap;
+    let section_origin = section_size_mm.map(|_| Point2::new(tw * scale + gap, upper_y));
     let mut placed: Vec<HlrPlacedView> = Vec::new();
     let placed_view = |vp: HlrViewProjection, label: &str, x: f64, y: f64, scale: f64| -> HlrPlacedView {
         HlrPlacedView {
@@ -1399,9 +2215,12 @@ fn layout_projected_views_with_section(
     placed.push(placed_view(iso, "ISOMETRIC VIEW", iso_x, lower_y, scale));
     placed.push(placed_view(top, "TOP VIEW", front_x, upper_y, scale));
 
-    // Shift the whole drawing into the sheet: centre it horizontally in the drawing area, put the
-    // bottom at DRAWING_AREA_BOTTOM_MM and leave room for dimension lines.
-    let dx = SHEET_MARGIN_MM + 5.0 + ((A3_WIDTH_MM - 2.0 * SHEET_MARGIN_MM - 10.0) - total_w * scale).max(0.0) * 0.5;
+    // Actual sheet extents of the placed views (the exact expression the scale fit test used).
+    let (width_mm, height_mm) = sheet_extents(scale);
+
+    // Shift the whole drawing into the sheet: centre it horizontally in the remaining drawing area,
+    // put the bottom at DRAWING_AREA_BOTTOM_MM and leave room for dimension lines.
+    let dx = left_inset + ((A3_WIDTH_MM - left_inset - SHEET_MARGIN_MM - 5.0) - width_mm).max(0.0) * 0.5;
     let dy = DRAWING_AREA_BOTTOM_MM + 6.0;
     for v in &mut placed {
         v.origin.x += dx;
@@ -1410,8 +2229,8 @@ fn layout_projected_views_with_section(
     ThreeViewLayout {
         scale,
         scale_denominator: denominator,
-        width_mm: total_w * scale,
-        height_mm: total_h * scale,
+        width_mm,
+        height_mm,
         views: placed,
         section_origin: section_origin.map(|p| Point2::new(p.x + dx, p.y + dy)),
     }
@@ -1912,7 +2731,9 @@ struct SectionDrawing {
     bbox_min: Point2<f64>,
     /// Cutting-plane line in the parent (front) view, sheet millimetres.
     cut_line: Option<(Point2<f64>, Point2<f64>)>,
-    /// Section plane position (Z) for the cut-line annotation.
+    /// Cut-plane normal axis (0 = X, 1 = Y, 2 = Z) for the cut-plane annotation.
+    axis: usize,
+    /// Signed section plane position on `axis`.
     offset_mm: f64,
 }
 
@@ -1947,11 +2768,16 @@ impl ComposedDrawing {
             ))
         };
 
-        // 3. Third-angle layout: TOP above FRONT (matching the printed THIRD ANGLE title block).
-        let layout = AnalyticalHlrEngine::layout_views_with_section(projections, section_size);
-
-        // 4. Place the source-matched dimensions into their views' sheet coordinates.
+        // 3. Match the dimension seeds before the layout: the vertical dimension column has to be
+        //    reserved on the sheet, and how wide it is depends on the placed dimensions.
         let report = match_dimension_seeds(solid, seeds);
+        let left_reserve_mm = dimension_left_reserve_mm(&report);
+
+        // 4. Third-angle layout: TOP above FRONT (matching the printed THIRD ANGLE title block),
+        //    with the dimension column reserved so no dimension line/text leaves the A3 frame.
+        let layout = layout_projected_views_with_section_reserved(projections, section_size, left_reserve_mm);
+
+        // 5. Place the source-matched dimensions into their views' sheet coordinates.
         let mut placed: Vec<PlacedDimension> = Vec::new();
         let mut stack_per_view: Vec<(OrthoProjectionView, usize)> = Vec::new();
         for dim in &report.dimensions {
@@ -1983,7 +2809,7 @@ impl ComposedDrawing {
             });
         }
 
-        // 5. Place the section view into the slot reserved by the layout.
+        // 6. Place the section view into the slot reserved by the layout.
         let section = section_size.map(|_| {
             let scale = layout.scale;
             let origin = layout
@@ -2031,6 +2857,7 @@ impl ComposedDrawing {
                 open_segments,
                 bbox_min: bmin,
                 cut_line,
+                axis,
                 offset_mm: offset,
             }
         });
@@ -2111,7 +2938,11 @@ impl ComposedDrawing {
                 &mut dxf,
                 "DRAWING_LABELS",
                 Point2::new(section.bbox_min.x, section.bbox_min.y - 13.0),
-                &format!("SECTION PLANE Z = {:.3}", section.offset_mm),
+                &format!(
+                    "SECTION PLANE {} = {:.3}",
+                    section_axis_letter(section.axis),
+                    section.offset_mm
+                ),
                 2.5,
                 0.0,
                 &mut handles,

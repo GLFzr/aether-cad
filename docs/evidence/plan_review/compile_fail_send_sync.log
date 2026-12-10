@@ -1,0 +1,71 @@
+   Compiling p15-review-compile-fail v0.1.0 (G:\newcad\target\review\probe-compile-fail)
+error[E0277]: `RefCell<Vec<Solid>>` cannot be shared between threads safely
+  --> tests\send_sync_fail.rs:20:30
+   |
+20 | impl GeometryKernelTrait for OcctKernel {
+   |                              ^^^^^^^^^^ `RefCell<Vec<Solid>>` cannot be shared between threads safely
+   |
+   = help: within `OcctKernel`, the trait `Sync` is not implemented for `RefCell<Vec<Solid>>`
+   = note: if you want to do aliasing and mutation between multiple threads, use `std::sync::RwLock` instead
+note: required because it appears within the type `OcctKernel`
+  --> tests\send_sync_fail.rs:16:8
+   |
+16 | struct OcctKernel {
+   |        ^^^^^^^^^^
+note: required by a bound in `GeometryKernelTrait`
+  --> tests\send_sync_fail.rs:11:35
+   |
+11 | trait GeometryKernelTrait: Send + Sync {
+   |                                   ^^^^ required by this bound in `GeometryKernelTrait`
+
+error[E0277]: `*const cxx::void` cannot be shared between threads safely
+  --> tests\send_sync_fail.rs:38:19
+   |
+38 |     assert_sync::<Solid>();
+   |                   ^^^^^ `*const cxx::void` cannot be shared between threads safely
+   |
+   = help: within `occt::ffi::ffi_bridge::TopoDS_Solid`, the trait `Sync` is not implemented for `*const cxx::void`
+   = note: required because it appears within the type `[*const cxx::void; 0]`
+note: required because it appears within the type `cxx::opaque::Opaque`
+  --> C:\Users\zsfzr\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\cxx-1.0.205\src\opaque.rs:18:12
+   |
+18 | pub struct Opaque {
+   |            ^^^^^^
+note: required because it appears within the type `occt::ffi::ffi_bridge::TopoDS_Solid`
+  --> C:\Users\zsfzr\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\cadrum-0.9.2\src\occt\..\ffi.rs:28:8
+   |
+28 |         type TopoDS_Solid;
+   |              ^^^^^^^^^^^^
+   = note: required for `cxx::unique_ptr::UniquePtr<occt::ffi::ffi_bridge::TopoDS_Solid>` to implement `Sync`
+note: required because it appears within the type `Solid`
+  --> C:\Users\zsfzr\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\cadrum-0.9.2\src\occt\solid.rs:47:12
+   |
+47 | pub struct Solid {
+   |            ^^^^^
+note: required by a bound in `assert_sync`
+  --> tests\send_sync_fail.rs:37:23
+   |
+37 |     fn assert_sync<T: Sync>() {}
+   |                       ^^^^ required by this bound in `assert_sync`
+
+error[E0277]: `RefCell<Vec<Solid>>` cannot be shared between threads safely
+  --> tests\send_sync_fail.rs:43:24
+   |
+43 |     assert_send_sync::<OcctKernel>();
+   |                        ^^^^^^^^^^ `RefCell<Vec<Solid>>` cannot be shared between threads safely
+   |
+   = help: within `OcctKernel`, the trait `Sync` is not implemented for `RefCell<Vec<Solid>>`
+   = note: if you want to do aliasing and mutation between multiple threads, use `std::sync::RwLock` instead
+note: required because it appears within the type `OcctKernel`
+  --> tests\send_sync_fail.rs:16:8
+   |
+16 | struct OcctKernel {
+   |        ^^^^^^^^^^
+note: required by a bound in `assert_send_sync`
+  --> tests\send_sync_fail.rs:27:31
+   |
+27 | fn assert_send_sync<T: Send + Sync>() {}
+   |                               ^^^^ required by this bound in `assert_send_sync`
+
+For more information about this error, try `rustc --explain E0277`.
+error: could not compile `p15-review-compile-fail` (test "send_sync_fail") due to 3 previous errors

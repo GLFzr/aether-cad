@@ -1301,6 +1301,75 @@ fn sample_naca_section_at_z(
     ring
 }
 
+/// Simplified (thread-free) hex-head bolt: hex head + washer flange + plain cylindrical shank at the
+/// thread major diameter.
+///
+/// The helical ridge of [`hex_bolt_threaded_brep`] is a `NurbsPatch`, so a threaded bolt can never be
+/// coalesced into an analytic `MANIFOLD_SOLID_BREP`: it exports as `FACETED_BREP` and its STEP file
+/// grows to tens of megabytes (a single M5 tie rod reached 33.7 MB). Design practice represents a
+/// fastener as a plain shank plus a thread callout on the drawing/PMI, which keeps every face
+/// analytic and the part inside the assembly budget. Use [`hex_bolt_threaded_brep`] when the helix
+/// itself is the subject (thread meshing, FEA).
+pub fn hex_bolt_simplified_brep(
+    across_flats_mm: f64,
+    head_height_mm: f64,
+    nominal_dia_mm: f64,
+    shank_len_mm: f64,
+    feature_tag: &str,
+) -> Result<BRepSolid, String> {
+    let r_hex = across_flats_mm / 3.0_f64.sqrt();
+    let hex_xy: Vec<[f64; 2]> = (0..6)
+        .map(|i| {
+            let a = std::f64::consts::TAU * (i as f64 / 6.0);
+            [r_hex * a.cos(), r_hex * a.sin()]
+        })
+        .collect();
+    let head = extrude_2d_profile_with_hole(&hex_xy, None, head_height_mm, "HexHead")?;
+
+    let r_flange = across_flats_mm * 0.62;
+    let flange = make_cylinder_brep(
+        r_flange,
+        2.5,
+        [0.0, 0.0, head_height_mm - 0.5],
+        [0.0, 0.0, 1.0],
+        "WasherFlange",
+    );
+    let (with_flange, _) = boolean_brep_fast(&head, &flange, ConstructiveOpKind::BooleanUnion, "HeadFlange", false)?;
+
+    let shank = make_cylinder_brep(
+        nominal_dia_mm * 0.5,
+        shank_len_mm,
+        [0.0, 0.0, head_height_mm + 1.5],
+        [0.0, 0.0, 1.0],
+        "BoltShank",
+    );
+    let (bolt, _) = boolean_brep_fast(
+        &with_flange,
+        &shank,
+        ConstructiveOpKind::BooleanUnion,
+        "BoltBody",
+        false,
+    )?;
+    let _ = feature_tag;
+    Ok(bolt)
+}
+
+/// Simplified double-ended stud: a plain rod at the thread major diameter whose *two ends* are
+/// threaded (a stud has no head, unlike a bolt).
+///
+/// Both threaded ends are carried by a thread callout rather than helical geometry, for the same
+/// exact-B-Rep and file-size reasons as [`hex_bolt_simplified_brep`].
+pub fn double_ended_stud_brep(nominal_dia_mm: f64, total_len_mm: f64, feature_tag: &str) -> Result<BRepSolid, String> {
+    let r = nominal_dia_mm * 0.5;
+    Ok(make_cylinder_brep(
+        r,
+        total_len_mm,
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0],
+        feature_tag,
+    ))
+}
+
 /// Generate a true 3D **NACA Twisted Swept Airfoil Blade** along radial span `r_hub .. r_tip` (`+Z` radial axis),
 /// with sharp trailing-edge crease preservation and smooth `B_SPLINE_SURFACE_WITH_KNOTS` skins.
 #[allow(clippy::too_many_arguments)]

@@ -1,0 +1,70 @@
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.13s
+     Running `G:/newcad/target/spike-occt/target\debug\probe_behaviour.exe`
+=== 1. fillet: one top edge of a 100x80x50 box, r=6 ===
+   chosen edge length = 100.000000 (box top edges are 100 or 80)
+fillet r6 removed volume                         got=        772.566612 want=        772.566612 rel=1.307e-13
+   faces: before=6 after=7
+   filleted STEP MANIFOLD_SOLID_BREP=true FACETED_BREP=false
+
+=== 2. fillet radius larger than the plate: 100x100x50 plate, top edge ===
+   plate edge length = 100.000
+   r=   25 -> Ok   volume=    486587.385 faces=7 (removed 13412.615)
+   r=   40 -> Ok   volume=    465663.706 faces=7 (removed 34336.294)
+   r=   45 -> Ok   volume=    456543.128 faces=7 (removed 43456.872)
+   r=   49 -> Ok   volume=    448474.099 faces=7 (removed 51525.901)
+   r=   50 -> Err  Fillet("radius=50 does not fit the local geometry on 1 edge(s): BRepFilletAPI_MakeFillet did not complete")
+   r=   51 -> Err  Fillet("radius=51 does not fit the local geometry on 1 edge(s): BRepFilletAPI_MakeFillet did not complete")
+   r=   60 -> Err  Fillet("radius=60 does not fit the local geometry on 1 edge(s): BRepFilletAPI_MakeFillet did not complete")
+
+=== 3. shell: 100x80x50 box, top face open ===
+   cube volume = 400000.000
+   t=     2 -> Ok   volume=     53776.047 faces= 23 bbox=[-2.000,-2.000,-2.000]-[102.000,82.000,50.000]
+   t=    -2 -> Ok   volume=     49792.000 faces= 11 bbox=[-0.000,-0.000,-0.000]-[100.000,80.000,50.000]
+   t=    25 -> Ok   volume=    957614.281 faces= 23 bbox=[-25.000,-25.000,-25.000]-[125.000,105.000,50.000]
+   t=   -25 -> Ok   volume=    362500.000 faces= 11 bbox=[-0.000,-0.000,-0.000]-[100.000,80.000,50.000]
+   t=    30 -> Ok   volume=   1232389.342 faces= 23 bbox=[-30.000,-30.000,-30.000]-[130.000,110.000,50.000]
+   t=   -30 -> Ok   volume=    384000.000 faces= 11 bbox=[-0.000,-0.000,-0.000]-[100.000,80.000,50.000]
+   t=    40 -> Ok   volume=   1877758.041 faces= 23 bbox=[-40.000,-40.000,-40.000]-[140.000,120.000,50.000]
+   t=   -40 -> Ok   volume=    400000.000 faces= 11 bbox=[-0.000,-0.000,-0.000]-[100.000,80.000,50.000]
+
+=== 3b. shell: closed box (no open face), 100x80x50 ===
+   t=     2 -> Ok   volume=     70923.776 faces= 32 bbox=[-2.000,-2.000,-2.000]-[102.000,82.000,52.000]
+   t=    -2 -> Ok   volume=     64384.000 faces= 12 bbox=[-0.000,-0.000,-0.000]-[100.000,80.000,50.000]
+   t=    30 -> Ok   volume=   1783407.015 faces= 32 bbox=[-30.000,-30.000,-30.000]-[130.000,110.000,80.000]
+   t=   -30 -> Err  Shell("thickness=-30 incompatible with the geometry, or self-intersecting offset (0 open face(s)): result contains no solid")
+
+=== 4. tangent tool: box minus cylinder tangent to the x=100 face ===
+   subtract -> Ok volume=392146.018366 faces=8 bbox=[-0.000,-0.000,-0.000]-[100.000,80.000,50.000]
+tangent subtract volume                          got=     392146.018366 want=     400000.000000 rel=1.963e-2
+   clean() -> Ok(392146.01836602547)
+   mesh()  -> Ok(204)
+   sew(faces) watertight proxy -> Ok(392146.01836602547)
+   control (tool fully inside) volume=384292.036732 faces=7 clean=Ok(384292.036732051)
+
+=== 5. STEP round-trip of a shelled solid ===
+   t=-2: bytes=30154 solids_back=1 MANIFOLD_SOLID_BREP=true BREP_WITH_VOIDS=false FACETED_BREP=false CLOSED_SHELL=true
+   t=-2 STEP roundtrip volume                    got=      49792.000000 want=      49792.000000 rel=0.000e0
+   t=2: bytes=73120 solids_back=1 MANIFOLD_SOLID_BREP=true BREP_WITH_VOIDS=false FACETED_BREP=false CLOSED_SHELL=true
+   t=2 STEP roundtrip volume                     got=      53776.047047 want=      53776.047047 rel=7.847e-15
+
+=== 6. inertia: reference point (origin vs centroid) ===
+   box at origin: diag=[1186666666.666667,1666666666.666667,2186666666.666667]
+   Ixx corner-origin formula = 1186666666.666667; centroid formula = 296666666.666667
+   inertia() vs corner-origin                    got= 1186666666.666667 want= 1186666666.666667 rel=2.009e-16
+   inertia() vs centroid                         got= 1186666666.666667 want=  296666666.666667 rel=3.000e0
+   box translated +1000x: Iyy=441666666666.666565
+   translated Iyy vs world-origin                got=441666666666.666565 want=441666666666.666687 rel=2.764e-16
+   translated Iyy vs centroid                    got=441666666666.666565 want=  416666666.666667 rel=1.059e3
+   centered box Ixx vs centroid                  got=  296666666.666667 want=  296666666.666667 rel=2.009e-16
+   off-diagonals of centered box: xy=-6.821210e-10 xz=0.000000e0 yz=-3.410605e-10
+
+=== 7. DNF clause encoding: two 10mm cubes, b translated +7x ===
+   [1,-2,0]  (a AND NOT b)    -> Ok  volume=700.000
+   [1,2,0]   (a AND b)        -> Ok  volume=300.000
+   [1,0,2,0] (a OR b)         -> Ok  volume=1700.000
+   analytic: a=1000 b=1000 overlap=300; subtract=700, intersect=300, union=1700
+
+=== 8. clean() on a boolean result ===
+   drilled faces before clean=7 after clean=Ok(7)
+
+PROBE COMPLETE

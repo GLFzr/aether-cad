@@ -222,6 +222,56 @@ fn main() {
         return;
     }
 
+    if let Some(pos) = args.iter().position(|a| a == "--build-fsec-battery") {
+        let out_dir = args
+            .get(pos + 1)
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| std::path::PathBuf::from("exports/fsec_battery"));
+        match aether_app::fsec_battery::build_and_export_fsec_battery(&out_dir) {
+            Ok(rep) => {
+                println!(
+                    "Built {}: {} instances across {} unique STEP masters ({} BOM lines) | exact_brep={}/{} | pmi_parts={} | drawings={}svg+{}dxf+{}sec | watertight={} | unified={}B",
+                    rep.pack_name,
+                    rep.total_pack_instances,
+                    rep.unique_master_steps,
+                    rep.total_bom_lines,
+                    rep.exact_brep_masters,
+                    rep.unique_master_steps,
+                    rep.pmi_annotated_parts,
+                    rep.drawing_files.len(),
+                    rep.dxf_drawing_files.len(),
+                    rep.section_drawing_files.len(),
+                    rep.all_watertight,
+                    rep.unified_step_bytes,
+                );
+                println!(
+                    "  envelope: [{:.1}, {:.1}, {:.1}] mm | mass: bom={:.2}kg geom={:.2}kg | open_ratio={:.2}% | fin_area={:.3}m2 | hv_min_clr={:.2}mm",
+                    rep.box_envelope_mm[0],
+                    rep.box_envelope_mm[1],
+                    rep.box_envelope_mm[2],
+                    rep.total_bom_mass_kg,
+                    rep.total_geom_mass_kg,
+                    rep.opening_area_ratio_pct,
+                    rep.fin_heat_exchange_area_m2,
+                    rep.hv_min_clearance_mm,
+                );
+                println!(
+                    "  interference: CFG_Design(pad_clashes={}, unexpected={}) | CFG_Assembly(hard={}) | DMU_Service={:?}",
+                    rep.cfg_design_module.expected_pad_clashes,
+                    rep.cfg_design_module.unexpected_clashes,
+                    rep.cfg_assembly_pack.hard_clashes,
+                    rep.cfg_service_dmu.iter().map(|d| (d.check_name.as_str(), d.passed, d.clashes)).collect::<Vec<_>>(),
+                );
+                require_watertight_parts("FSEC 128S1P Battery Pack", rep.all_watertight, rep.unique_master_steps);
+            }
+            Err(e) => {
+                eprintln!("Failed to build FSEC 128S1P Battery Pack: {}", e);
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
+
     if let Some(pos) = args.iter().position(|a| a == "--serve") {
         let port = args.get(pos + 1).and_then(|s| s.parse::<u16>().ok()).unwrap_or(7878);
         // WP-I5: `--ui` is accepted as an explicit request for the embedded Workbench UI. It is

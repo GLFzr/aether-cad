@@ -1,0 +1,202 @@
+   Compiling p15-review-compile-fail v0.1.0 (G:\newcad\target\review\probe-compile-fail)
+error[E0277]: `RefCell<Vec<Solid>>` cannot be shared between threads safely
+  --> src\bin\plan_assumed_api.rs:57:30
+   |
+57 | impl GeometryKernelTrait for OcctKernel {
+   |                              ^^^^^^^^^^ `RefCell<Vec<Solid>>` cannot be shared between threads safely
+   |
+   = help: within `OcctKernel`, the trait `Sync` is not implemented for `RefCell<Vec<Solid>>`
+   = note: if you want to do aliasing and mutation between multiple threads, use `std::sync::RwLock` instead
+note: required because it appears within the type `OcctKernel`
+  --> src\bin\plan_assumed_api.rs:53:8
+   |
+53 | struct OcctKernel {
+   |        ^^^^^^^^^^
+note: required by a bound in `GeometryKernelTrait`
+  --> src\bin\plan_assumed_api.rs:23:35
+   |
+23 | trait GeometryKernelTrait: Send + Sync {
+   |                                   ^^^^ required by this bound in `GeometryKernelTrait`
+
+error[E0308]: mismatched types
+  --> src\bin\plan_assumed_api.rs:17:25
+   |
+17 |     let _solid: Solid = Solid::boolean([&a, &b], [1, -2, 0]);
+   |                 -----   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Solid`, found `Boolean<Solid>`
+   |                 |
+   |                 expected due to this
+   |
+   = note: expected struct `Solid`
+              found struct `cadrum::Boolean<Solid>`
+
+error[E0277]: `RefCell<Vec<Solid>>` cannot be shared between threads safely
+  --> src\bin\plan_assumed_api.rs:95:22
+   |
+95 |     let filleted = k.apply_fillet(cube, edge, 6.0, "f6").unwrap();
+   |                      ^^^^^^^^^^^^ `RefCell<Vec<Solid>>` cannot be shared between threads safely
+   |
+   = help: within `OcctKernel`, the trait `Sync` is not implemented for `RefCell<Vec<Solid>>`
+   = note: if you want to do aliasing and mutation between multiple threads, use `std::sync::RwLock` instead
+note: required because it appears within the type `OcctKernel`
+  --> src\bin\plan_assumed_api.rs:53:8
+   |
+53 | struct OcctKernel {
+   |        ^^^^^^^^^^
+note: required by a bound in `GeometryKernelTrait::apply_fillet`
+  --> src\bin\plan_assumed_api.rs:23:35
+   |
+23 | trait GeometryKernelTrait: Send + Sync {
+   |                                   ^^^^ required by this bound in `GeometryKernelTrait::apply_fillet`
+24 |     fn create_box(&self, dx: f64, dy: f64, dz: f64, tag: &str) -> Result<u64, String>;
+25 |     fn apply_fillet(
+   |        ------------ required by a bound in this associated function
+
+error[E0308]: mismatched types
+  --> src\bin\plan_assumed_api.rs:95:41
+   |
+95 |     let filleted = k.apply_fillet(cube, edge, 6.0, "f6").unwrap();
+   |                      ------------       ^^^^ expected `&SemanticSelectorContract`, found `u64`
+   |                      |
+   |                      arguments to this method are incorrect
+   |
+note: method defined here
+  --> src\bin\plan_assumed_api.rs:25:8
+   |
+25 |     fn apply_fillet(
+   |        ^^^^^^^^^^^^
+...
+28 |         selector: &SemanticSelectorContract,
+   |         --------
+
+error[E0277]: `RefCell<Vec<Solid>>` cannot be shared between threads safely
+  --> src\bin\plan_assumed_api.rs:96:21
+   |
+96 |     let shelled = k.apply_shell(cube, top, 2.0, "shell").unwrap();
+   |                     ^^^^^^^^^^^ `RefCell<Vec<Solid>>` cannot be shared between threads safely
+   |
+   = help: within `OcctKernel`, the trait `Sync` is not implemented for `RefCell<Vec<Solid>>`
+   = note: if you want to do aliasing and mutation between multiple threads, use `std::sync::RwLock` instead
+note: required because it appears within the type `OcctKernel`
+  --> src\bin\plan_assumed_api.rs:53:8
+   |
+53 | struct OcctKernel {
+   |        ^^^^^^^^^^
+note: required by a bound in `GeometryKernelTrait::apply_shell`
+  --> src\bin\plan_assumed_api.rs:23:35
+   |
+23 | trait GeometryKernelTrait: Send + Sync {
+   |                                   ^^^^ required by this bound in `GeometryKernelTrait::apply_shell`
+...
+39 |     fn apply_shell(
+   |        ----------- required by a bound in this associated function
+
+error[E0308]: mismatched types
+  --> src\bin\plan_assumed_api.rs:96:39
+   |
+96 |     let shelled = k.apply_shell(cube, top, 2.0, "shell").unwrap();
+   |                     -----------       ^^^ expected `&SemanticSelectorContract`, found `u64`
+   |                     |
+   |                     arguments to this method are incorrect
+   |
+note: method defined here
+  --> src\bin\plan_assumed_api.rs:39:8
+   |
+39 |     fn apply_shell(
+   |        ^^^^^^^^^^^
+...
+42 |         open_faces: &SemanticSelectorContract,
+   |         ----------
+
+error[E0277]: `RefCell<Vec<Solid>>` cannot be shared between threads safely
+  --> src\bin\plan_assumed_api.rs:97:15
+   |
+97 |     let _ = k.solid_volume(filleted);
+   |               ^^^^^^^^^^^^ `RefCell<Vec<Solid>>` cannot be shared between threads safely
+   |
+   = help: within `OcctKernel`, the trait `Sync` is not implemented for `RefCell<Vec<Solid>>`
+   = note: if you want to do aliasing and mutation between multiple threads, use `std::sync::RwLock` instead
+note: required because it appears within the type `OcctKernel`
+  --> src\bin\plan_assumed_api.rs:53:8
+   |
+53 | struct OcctKernel {
+   |        ^^^^^^^^^^
+note: required by a bound in `GeometryKernelTrait::solid_volume`
+  --> src\bin\plan_assumed_api.rs:23:35
+   |
+23 | trait GeometryKernelTrait: Send + Sync {
+   |                                   ^^^^ required by this bound in `GeometryKernelTrait::solid_volume`
+...
+46 |     fn solid_volume(&self, handle: u64) -> Result<f64, String> {
+   |        ------------ required by a bound in this associated function
+
+error[E0308]: mismatched types
+  --> src\bin\plan_assumed_api.rs:97:28
+   |
+97 |     let _ = k.solid_volume(filleted);
+   |               ------------ ^^^^^^^^ expected `u64`, found `(u64, Option<()>)`
+   |               |
+   |               arguments to this method are incorrect
+   |
+   = note: expected type `u64`
+             found tuple `(u64, Option<()>)`
+note: method defined here
+  --> src\bin\plan_assumed_api.rs:46:8
+   |
+46 |     fn solid_volume(&self, handle: u64) -> Result<f64, String> {
+   |        ^^^^^^^^^^^^        -----------
+
+error[E0277]: `RefCell<Vec<Solid>>` cannot be shared between threads safely
+  --> src\bin\plan_assumed_api.rs:98:15
+   |
+98 |     let _ = k.solid_volume(shelled);
+   |               ^^^^^^^^^^^^ `RefCell<Vec<Solid>>` cannot be shared between threads safely
+   |
+   = help: within `OcctKernel`, the trait `Sync` is not implemented for `RefCell<Vec<Solid>>`
+   = note: if you want to do aliasing and mutation between multiple threads, use `std::sync::RwLock` instead
+note: required because it appears within the type `OcctKernel`
+  --> src\bin\plan_assumed_api.rs:53:8
+   |
+53 | struct OcctKernel {
+   |        ^^^^^^^^^^
+note: required by a bound in `GeometryKernelTrait::solid_volume`
+  --> src\bin\plan_assumed_api.rs:23:35
+   |
+23 | trait GeometryKernelTrait: Send + Sync {
+   |                                   ^^^^ required by this bound in `GeometryKernelTrait::solid_volume`
+...
+46 |     fn solid_volume(&self, handle: u64) -> Result<f64, String> {
+   |        ------------ required by a bound in this associated function
+
+error[E0277]: `*const cxx::void` cannot be shared between threads safely
+   --> src\bin\plan_assumed_api.rs:104:24
+    |
+104 |     assert_send_sync::<Solid>();
+    |                        ^^^^^ `*const cxx::void` cannot be shared between threads safely
+    |
+    = help: within `occt::ffi::ffi_bridge::TopoDS_Solid`, the trait `Sync` is not implemented for `*const cxx::void`
+    = note: required because it appears within the type `[*const cxx::void; 0]`
+note: required because it appears within the type `cxx::opaque::Opaque`
+   --> C:\Users\zsfzr\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\cxx-1.0.205\src\opaque.rs:18:12
+    |
+ 18 | pub struct Opaque {
+    |            ^^^^^^
+note: required because it appears within the type `occt::ffi::ffi_bridge::TopoDS_Solid`
+   --> C:\Users\zsfzr\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\cadrum-0.9.2\src\occt\..\ffi.rs:28:8
+    |
+ 28 |         type TopoDS_Solid;
+    |              ^^^^^^^^^^^^
+    = note: required for `cxx::unique_ptr::UniquePtr<occt::ffi::ffi_bridge::TopoDS_Solid>` to implement `Sync`
+note: required because it appears within the type `Solid`
+   --> C:\Users\zsfzr\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\cadrum-0.9.2\src\occt\solid.rs:47:12
+    |
+ 47 | pub struct Solid {
+    |            ^^^^^
+note: required by a bound in `assert_send_sync`
+   --> src\bin\plan_assumed_api.rs:102:31
+    |
+102 | fn assert_send_sync<T: Send + Sync>() {}
+    |                               ^^^^ required by this bound in `assert_send_sync`
+
+Some errors have detailed explanations: E0277, E0308.
+For more information about an error, try `rustc --explain E0277`.
+error: could not compile `p15-review-compile-fail` (bin "plan_assumed_api") due to 10 previous errors

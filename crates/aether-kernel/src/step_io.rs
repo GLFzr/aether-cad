@@ -1128,6 +1128,192 @@ impl StepPart21Writer {
             "2026-11-29T00:00:00",
         )
     }
+
+    /// Compile a multi-part **hierarchical** AP242 STEP assembly: one root product whose
+    /// `NEXT_ASSEMBLY_USAGE_OCCURRENCE`s point at named L1 sub-assembly products, and every part
+    /// instance hanging under its own L1 `PRODUCT_DEFINITION` instead of the root.
+    ///
+    /// [`Self::compile_assembly_to_stp_string`] writes a *flat* assembly: every `NAUO` shares one
+    /// relating parent (the root product definition), so a 777-instance battery pack reads back as a
+    /// single level and the audit reports `FLAT_ASSEMBLY_TREE` / `MISSING_SUBASSEMBLY_NODE`. This
+    /// writer emits the real AP242 product hierarchy instead, and it is purely additive — the flat
+    /// writer keeps its exact bytes.
+    ///
+    /// # Entity structure written
+    /// * root: `PRODUCT` / `PRODUCT_DEFINITION_FORMATION` / `PRODUCT_DEFINITION` +
+    ///   `SHAPE_REPRESENTATION` (identity axis, no geometry);
+    /// * one `PRODUCT` / `PRODUCT_DEFINITION_FORMATION` / `PRODUCT_DEFINITION` +
+    ///   `SHAPE_REPRESENTATION` (identity axis) per named group;
+    /// * one identity `NEXT_ASSEMBLY_USAGE_OCCURRENCE` from the root definition to each L1
+    ///   definition, carrying its own `ITEM_DEFINED_TRANSFORMATION` /
+    ///   `REPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION` /
+    ///   `CONTEXT_DEPENDENT_SHAPE_REPRESENTATION` placement chain;
+    /// * one `NEXT_ASSEMBLY_USAGE_OCCURRENCE` per part instance whose relating product definition is
+    ///   **that L1 definition**, with the instance's own placement chain against the L1 shape
+    ///   representation (same `ITEM_DEFINED_TRANSFORMATION` encoding as the flat writer).
+    ///
+    /// # Placement invariance
+    /// The L1 product is placed at the assembly origin by an identity transform, and every identity
+    /// `AXIS2_PLACEMENT_3D` used as a transform item is numerically `(origin, +Z, +X)`, so the
+    /// composed placement root → L1 → part is numerically identical to the flat writer's single
+    /// root → part transform: no instance moves.
+    ///
+    /// # Honesty (D17) and fail-closed behaviour
+    /// A master part without an exact analytic B-Rep is written through the faceted writer (an honest
+    /// `FACETED_BREP`, never a faked exact body); when that happens the file description carries a
+    /// `DEGRADED:` note with the fallback count. The method returns an **empty string** — never a
+    /// partial file — when an instance's solid is not an exportable body (S02/S15), when the
+    /// hierarchy contains no instance at all, or when a caller-supplied name cannot be written as an
+    /// ISO 10303-21 string literal.
+    ///
+    /// The first occurrence of a part number defines its shared master solid / product definition;
+    /// later occurrences in any group reuse that master, exactly like the flat writer.
+    pub fn compile_assembly_to_stp_hierarchy_string(
+        &mut self,
+        root_name: &str,
+        groups: &[(String, Vec<StepAssemblyInstance<'_>>)],
+    ) -> String {
+        // S02/S15: an assembly is only as valid as its parts — never write a file whose hierarchy
+        // references a part that has no body.
+        if groups
+            .iter()
+            .flat_map(|(_, instances)| instances.iter())
+            .any(|inst| validate_step_exportable_solid(inst.solid).is_err())
+        {
+            return String::new();
+        }
+        // No instance anywhere: there is no body to export, so fail closed rather than shipping a
+        // hierarchy of empty products.
+        if groups.iter().all(|(_, instances)| instances.is_empty()) {
+            return String::new();
+        }
+        let Ok(root_label) = encode_step_string(root_name) else {
+            return String::new();
+        };
+        let (prod_ctx, pd_ctx, geom_ctx, _len_unit) = self.init_step_contexts();
+
+        // ---- root assembly product (same identity-axis pattern as the flat writer) ------------
+        let root_prod = self.push_entity(format!("PRODUCT('{root_label}','{root_label}','',(#{prod_ctx}))"));
+        let root_pdf = self.push_entity(format!("PRODUCT_DEFINITION_FORMATION('','',#{root_prod})"));
+        let root_pd = self.push_entity(format!("PRODUCT_DEFINITION('design','',#{root_pdf},#{pd_ctx})"));
+        let root_pds = self.push_entity(format!("PRODUCT_DEFINITION_SHAPE('','',#{root_pd})"));
+        let root_origin_ax = self.write_axis2_placement_3d(
+            "AsmOrigin",
+            &Axis2Placement3D::new(Point3::origin(), Vector3::z(), Vector3::x()),
+        );
+        let root_shape_rep = self.push_entity(format!(
+            "SHAPE_REPRESENTATION('{root_label}',(#{root_origin_ax}),#{geom_ctx})"
+        ));
+        self.push_entity(format!(
+            "SHAPE_DEFINITION_REPRESENTATION(#{root_pds},#{root_shape_rep})"
+        ));
+
+        // Masters are shared across the L1 groups: one product definition per part number.
+        let mut master_cache: HashMap<String, (u32, u32)> = HashMap::new();
+        let mut faceted_masters: usize = 0;
+        let mut instance_ordinal: usize = 0;
+        for (group_index, (group_name, instances)) in groups.iter().enumerate() {
+            let Ok(group_label) = encode_step_string(group_name) else {
+                return String::new();
+            };
+            // ---- L1 sub-assembly product definition (the hierarchy node the audit looks for) ---
+            let l1_prod = self.push_entity(format!("PRODUCT('{group_label}','{group_label}','',(#{prod_ctx}))"));
+            let l1_pdf = self.push_entity(format!("PRODUCT_DEFINITION_FORMATION('','',#{l1_prod})"));
+            let l1_pd = self.push_entity(format!("PRODUCT_DEFINITION('design','',#{l1_pdf},#{pd_ctx})"));
+            let l1_pds = self.push_entity(format!("PRODUCT_DEFINITION_SHAPE('','',#{l1_pd})"));
+            let l1_origin_ax = self.write_axis2_placement_3d(
+                &format!("{group_label}_Origin"),
+                &Axis2Placement3D::new(Point3::origin(), Vector3::z(), Vector3::x()),
+            );
+            let l1_shape_rep = self.push_entity(format!(
+                "SHAPE_REPRESENTATION('{group_label}',(#{l1_origin_ax}),#{geom_ctx})"
+            ));
+            self.push_entity(format!("SHAPE_DEFINITION_REPRESENTATION(#{l1_pds},#{l1_shape_rep})"));
+
+            // root -> L1 occurrence: identity placement (both identity axes are numerically the same
+            // frame), so declaring the L1 level does not move any part geometry.
+            let l1_nauo = self.push_entity(format!(
+                "NEXT_ASSEMBLY_USAGE_OCCURRENCE('NAUO_L1_{}','{}','',#{},#{},$)",
+                group_index + 1,
+                group_label,
+                root_pd,
+                l1_pd
+            ));
+            let l1_nauo_pds = self.push_entity(format!("PRODUCT_DEFINITION_SHAPE('','',#{l1_nauo})"));
+            let l1_idt = self.push_entity(format!(
+                "ITEM_DEFINED_TRANSFORMATION('','',#{l1_origin_ax},#{root_origin_ax})"
+            ));
+            let l1_rep_rel = self.push_entity(format!(
+                "(REPRESENTATION_RELATIONSHIP('','',#{l1_shape_rep},#{root_shape_rep}) \
+                 REPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION(#{l1_idt}) SHAPE_REPRESENTATION_RELATIONSHIP())"
+            ));
+            self.push_entity(format!(
+                "CONTEXT_DEPENDENT_SHAPE_REPRESENTATION(#{l1_rep_rel},#{l1_nauo_pds})"
+            ));
+
+            for inst in instances {
+                // The occurrence name is caller data: escape it once and reuse it in every string slot.
+                let Ok(occurrence_label) = encode_step_string(inst.instance_name) else {
+                    return String::new();
+                };
+                let (child_pd, child_rep) = if let Some(&cached) = master_cache.get(inst.part_number) {
+                    cached
+                } else {
+                    let (pd, rep) = if let Some(exact) = Self::try_extract_exact_brep(inst.solid) {
+                        let (pd, _pds, rep, _brep) =
+                            self.write_exact_shape_into_context(&exact, prod_ctx, pd_ctx, geom_ctx, inst.rgb);
+                        (pd, rep)
+                    } else {
+                        faceted_masters += 1;
+                        let (pd, rep, _fbrep) =
+                            self.write_faceted_brep_into_context(inst.solid, prod_ctx, pd_ctx, geom_ctx, inst.rgb);
+                        (pd, rep)
+                    };
+                    master_cache.insert(inst.part_number.to_string(), (pd, rep));
+                    (pd, rep)
+                };
+
+                instance_ordinal += 1;
+                // Part occurrence: the relating parent is the L1 product definition, not the root.
+                let instance_nauo = self.push_entity(format!(
+                    "NEXT_ASSEMBLY_USAGE_OCCURRENCE('NAUO_{}','{}','',#{},#{},$)",
+                    instance_ordinal, occurrence_label, l1_pd, child_pd
+                ));
+                let instance_nauo_pds = self.push_entity(format!("PRODUCT_DEFINITION_SHAPE('','',#{instance_nauo})"));
+                let rx = inst.rotation_deg[0].to_radians();
+                let ry = inst.rotation_deg[1].to_radians();
+                let rz = inst.rotation_deg[2].to_radians();
+                let rot = nalgebra::Rotation3::from_euler_angles(rx, ry, rz);
+                let z_ax = rot * Vector3::z();
+                let x_ax = rot * Vector3::x();
+                let dst_ax = self.write_axis2_placement_3d(
+                    &occurrence_label,
+                    &Axis2Placement3D::new(Point3::from(inst.translation_mm), z_ax, x_ax),
+                );
+                let idt = self.push_entity(format!("ITEM_DEFINED_TRANSFORMATION('','',#{l1_origin_ax},#{dst_ax})"));
+                let rep_rel = self.push_entity(format!(
+                    "(REPRESENTATION_RELATIONSHIP('','',#{child_rep},#{l1_shape_rep}) \
+                     REPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION(#{idt}) SHAPE_REPRESENTATION_RELATIONSHIP())"
+                ));
+                self.push_entity(format!(
+                    "CONTEXT_DEPENDENT_SHAPE_REPRESENTATION(#{rep_rel},#{instance_nauo_pds})"
+                ));
+            }
+        }
+
+        // D17: say in the shipped bytes when any master had to fall back to FACETED_BREP.
+        let description = if faceted_masters == 0 {
+            "AETHER-CAD Industrial Hierarchical Assembly Export".to_string()
+        } else {
+            format!(
+                "AETHER-CAD Industrial Hierarchical Assembly Export [DEGRADED: {} of {} master part(s) have \
+                 no exact analytic B-Rep and are written as FACETED_BREP]",
+                faceted_masters,
+                master_cache.len()
+            )
+        };
+        self.render_part21_document(&description, &root_label, "2026-11-29T00:00:00")
+    }
 }
 
 pub struct StepAssemblyInstance<'a> {
@@ -1676,5 +1862,247 @@ mod wp03_ap242_schema {
             relative <= 1e-6,
             "AP242 roundtrip volume drift {relative:.3e} > 1e-6 (before {before:.15e}, after {after:.15e})"
         );
+    }
+}
+
+#[cfg(test)]
+mod hierarchical_assembly_tree {
+    //! T1: the hierarchical assembly writer must keep the flat writer's placement geometry while
+    //! turning the named L1 groups into real `PRODUCT_DEFINITION` parents in the `NAUO` tree.
+
+    use super::{check_step_entity_graph, StepAssemblyInstance, StepPart21Writer};
+    use crate::brep::make_box_brep;
+    use std::collections::HashMap;
+
+    /// `(entity id, entity body without the trailing ';')` for every `#id = ENTITY(...);` line. The
+    /// writer emits one entity per line, so line splitting is a faithful reader for this test.
+    fn step_entity_bodies(stp: &str) -> Vec<(u32, String)> {
+        stp.lines()
+            .filter_map(|line| {
+                let rest = line.trim().strip_prefix('#')?;
+                let (id, body) = rest.split_once(" = ")?;
+                Some((id.parse().ok()?, body.strip_suffix(';')?.to_string()))
+            })
+            .collect()
+    }
+
+    /// Every `#N` reference in one entity argument list, in textual order.
+    fn step_refs(args: &str) -> Vec<u32> {
+        let mut refs = Vec::new();
+        let mut rest = args;
+        while let Some(hash) = rest.find('#') {
+            let after = &rest[hash + 1..];
+            let digits: String = after.chars().take_while(|c| c.is_ascii_digit()).collect();
+            if let Ok(id) = digits.parse() {
+                refs.push(id);
+            }
+            rest = &after[digits.len()..];
+        }
+        refs
+    }
+
+    /// The first ISO 10303-21 string literal body of one entity argument list (the names in this test
+    /// carry no doubled quotes, so the first closing quote terminates the literal).
+    fn first_step_string(args: &str) -> Option<String> {
+        let open = args.find('\'')?;
+        let rest = &args[open + 1..];
+        let close = rest.find('\'')?;
+        Some(rest[..close].to_string())
+    }
+
+    /// Every distinct `CARTESIAN_POINT(...)` body of the payload, with its occurrence count.
+    fn cartesian_point_counts(stp: &str) -> HashMap<String, usize> {
+        let mut counts: HashMap<String, usize> = HashMap::new();
+        for (_id, body) in step_entity_bodies(stp) {
+            if body.starts_with("CARTESIAN_POINT(") {
+                *counts.entry(body).or_insert(0) += 1;
+            }
+        }
+        counts
+    }
+
+    fn place<'a>(
+        instance_name: &'a str,
+        part_number: &'a str,
+        solid: &'a crate::brep::BRepSolid,
+        xyz: [f64; 3],
+    ) -> StepAssemblyInstance<'a> {
+        StepAssemblyInstance {
+            instance_name,
+            part_number,
+            solid,
+            translation_mm: xyz,
+            rotation_deg: [0.0, 0.0, 0.0],
+            rgb: None,
+        }
+    }
+
+    #[test]
+    fn hierarchy_creates_l1_product_definitions_and_keeps_placements() {
+        let part_a = make_box_brep(10.0, 11.0, 12.0, "PART-A");
+        let part_b = make_box_brep(20.0, 21.0, 22.0, "PART-B");
+        let groups: Vec<(String, Vec<StepAssemblyInstance<'_>>)> = vec![
+            (
+                "BAT-MOD-ASM".to_string(),
+                vec![
+                    place("A_1", "PART-A", &part_a, [10.0, 0.0, 0.0]),
+                    StepAssemblyInstance {
+                        instance_name: "B_1",
+                        part_number: "PART-B",
+                        solid: &part_b,
+                        translation_mm: [20.0, 0.0, 0.0],
+                        rotation_deg: [0.0, 0.0, 0.0],
+                        rgb: Some([0.2, 0.3, 0.4]),
+                    },
+                ],
+            ),
+            (
+                "BOX-ASM".to_string(),
+                vec![StepAssemblyInstance {
+                    instance_name: "A_2",
+                    part_number: "PART-A",
+                    solid: &part_a,
+                    translation_mm: [0.0, 40.0, 0.0],
+                    rotation_deg: [0.0, 0.0, 90.0],
+                    rgb: None,
+                }],
+            ),
+        ];
+
+        let hierarchy = StepPart21Writer::new(true).compile_assembly_to_stp_hierarchy_string("BAT-ASM", &groups);
+        assert!(
+            !hierarchy.is_empty(),
+            "a valid hierarchy must compile to a STEP payload, not the fail-closed empty string"
+        );
+        let graph = check_step_entity_graph(&hierarchy).expect("the hierarchy must have a DATA section");
+        assert!(
+            graph.undefined_references.is_empty(),
+            "the hierarchy payload must be reference-closed, dangling: {:?}",
+            graph.undefined_references
+        );
+
+        let bodies = step_entity_bodies(&hierarchy);
+        let mut product_names: HashMap<u32, String> = HashMap::new();
+        let mut pdf_product: HashMap<u32, u32> = HashMap::new();
+        let mut pd_pdf: HashMap<u32, u32> = HashMap::new();
+        let mut occurrence_edges: Vec<(u32, u32)> = Vec::new();
+        let mut idt_count = 0_usize;
+        for (id, body) in &bodies {
+            if let Some(args) = body.strip_prefix("PRODUCT(") {
+                product_names.insert(*id, first_step_string(args).expect("PRODUCT carries a name"));
+            } else if let Some(args) = body.strip_prefix("PRODUCT_DEFINITION_FORMATION(") {
+                pdf_product.insert(*id, step_refs(args)[0]);
+            } else if let Some(args) = body.strip_prefix("PRODUCT_DEFINITION(") {
+                pd_pdf.insert(*id, step_refs(args)[0]);
+            } else if let Some(args) = body.strip_prefix("NEXT_ASSEMBLY_USAGE_OCCURRENCE(") {
+                let refs = step_refs(args);
+                occurrence_edges.push((refs[0], refs[1]));
+            } else if body.starts_with("ITEM_DEFINED_TRANSFORMATION(") {
+                idt_count += 1;
+            }
+        }
+        // Resolve every product definition to the PRODUCT name its formation chain carries.
+        let mut pd_names: HashMap<u32, String> = HashMap::new();
+        for (&pd, &pdf) in &pd_pdf {
+            if let Some(&prod) = pdf_product.get(&pdf) {
+                if let Some(name) = product_names.get(&prod) {
+                    pd_names.insert(pd, name.clone());
+                }
+            }
+        }
+        assert_eq!(
+            pd_names.len(),
+            pd_pdf.len(),
+            "every PRODUCT_DEFINITION must resolve to a named PRODUCT"
+        );
+
+        // 1 root -> 2 L1 occurrences + 3 part occurrences.
+        assert_eq!(occurrence_edges.len(), 5, "expected 2 L1 + 3 part NAUO occurrences");
+        assert_eq!(
+            idt_count, 5,
+            "every NAUO occurrence must carry its own placement transform"
+        );
+
+        let mut children_by_parent: HashMap<String, Vec<String>> = HashMap::new();
+        for (parent, child) in &occurrence_edges {
+            let parent_name = pd_names
+                .get(parent)
+                .expect("NAUO parent must be a known product definition");
+            let child_name = pd_names
+                .get(child)
+                .expect("NAUO child must be a known product definition");
+            children_by_parent
+                .entry(parent_name.clone())
+                .or_default()
+                .push(child_name.clone());
+        }
+        let mut root_children = children_by_parent
+            .remove("BAT-ASM")
+            .expect("the root must own occurrences");
+        root_children.sort();
+        assert_eq!(
+            root_children,
+            ["BAT-MOD-ASM", "BOX-ASM"],
+            "the root must own the L1 sub-assemblies, not the flat part instances"
+        );
+        let mut module_children = children_by_parent
+            .remove("BAT-MOD-ASM")
+            .expect("BAT-MOD-ASM must own its part occurrences");
+        module_children.sort();
+        assert_eq!(module_children, ["PART-A", "PART-B"]);
+        let mut box_children = children_by_parent
+            .remove("BOX-ASM")
+            .expect("BOX-ASM must own its part occurrences");
+        box_children.sort();
+        assert_eq!(box_children, ["PART-A"]);
+        assert!(
+            children_by_parent.is_empty(),
+            "unexpected NAUO parent(s): {:?}",
+            children_by_parent.keys().collect::<Vec<_>>()
+        );
+
+        // The audit's MISSING_SUBASSEMBLY_NODE also reads PRODUCT names directly, so the required L1
+        // node must be a real PRODUCT, not only an NAUO description.
+        for required in ["BAT-MOD-ASM", "BOX-ASM"] {
+            assert!(
+                hierarchy.contains(&format!("PRODUCT('{required}','{required}'")),
+                "'{required}' must be written as a PRODUCT entity"
+            );
+        }
+
+        // Same instances through the flat writer: every cartesian point of the flat payload must
+        // still be present in the hierarchy (the L1 level is an identity transform), so neither the
+        // master geometry nor a placement moved.
+        let flat_instances: Vec<StepAssemblyInstance<'_>> = vec![
+            place("A_1", "PART-A", &part_a, [10.0, 0.0, 0.0]),
+            StepAssemblyInstance {
+                instance_name: "B_1",
+                part_number: "PART-B",
+                solid: &part_b,
+                translation_mm: [20.0, 0.0, 0.0],
+                rotation_deg: [0.0, 0.0, 0.0],
+                rgb: Some([0.2, 0.3, 0.4]),
+            },
+            StepAssemblyInstance {
+                instance_name: "A_2",
+                part_number: "PART-A",
+                solid: &part_a,
+                translation_mm: [0.0, 40.0, 0.0],
+                rotation_deg: [0.0, 0.0, 90.0],
+                rgb: None,
+            },
+        ];
+        let flat = StepPart21Writer::new(true).compile_assembly_to_stp_string("BAT-ASM", &flat_instances);
+        assert!(!flat.is_empty(), "the flat reference payload must compile");
+        let flat_points = cartesian_point_counts(&flat);
+        let hierarchy_points = cartesian_point_counts(&hierarchy);
+        for (point, &flat_occurrences) in &flat_points {
+            let hierarchy_occurrences = hierarchy_points.get(point).copied().unwrap_or(0);
+            assert!(
+                hierarchy_occurrences >= flat_occurrences,
+                "hierarchy lost {flat_occurrences} instance(s) of flat placement point {point} \
+                 (found {hierarchy_occurrences})"
+            );
+        }
     }
 }

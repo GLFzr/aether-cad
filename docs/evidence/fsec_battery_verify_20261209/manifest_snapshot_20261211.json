@@ -1,0 +1,891 @@
+{
+  "source_file": "exports/fsec_battery/fsec_battery_manifest.json",
+  "source_sha256": "b42ecef38ac226514cd2d92422f6b626ba03ea3083731999c392089fd4de721f",
+  "source_bytes": 2048745,
+  "source_mtime_local": "2026-12-11T00:28:49.223640",
+  "snapshot_generated_at": "2026-12-11T00:53:43",
+  "pack_name": "FSEC-2026-128S1P-BAT-ASM",
+  "key_numbers": {
+    "instances": 859,
+    "instances_note": "manifest field total_pack_instances (no field literally named 'instances'); HANDOVER §二 = 859",
+    "total_bom_lines": 45,
+    "unique_master_steps": 62,
+    "exact_brep_masters": 61,
+    "faceted_brep_masters": 1,
+    "pmi_annotated_parts": 6,
+    "total_bom_mass_kg": 70.37425262410005,
+    "total_geom_mass_kg": 66.53441243788153,
+    "box_envelope_mm": [
+      869.2,
+      322.0,
+      254.0
+    ],
+    "module_envelope_mm": [
+      162.3,
+      131.0,
+      198.0
+    ],
+    "unified_step_file": "BAT-ASM_电池箱总成_Unified.stp",
+    "unified_step_bytes": 5636616,
+    "fin_heat_exchange_area_m2": 0.57145704,
+    "opening_area_ratio_pct": 5.343958459047115,
+    "all_watertight": true,
+    "hv_min_clearance_mm": 24.75,
+    "pack_com_mm": [
+      399.36337702018363,
+      155.59504613289167,
+      121.64339438412046
+    ],
+    "com_offset_from_box_center_mm": [
+      -35.23662297981639,
+      -5.404953867108333,
+      -5.356605615879545
+    ]
+  },
+  "five_d_reports": {
+    "anti_float_report": {
+      "passed": false,
+      "criterion": {
+        "contact_max_gap_mm": 0.05,
+        "float_min_gap_mm": 0.2,
+        "source": "checklist spec-to-contract-checklist.md §2 dim2: contact <= 0.05 mm, floating > 0.2 mm"
+      },
+      "method": "exact triangle-mesh surface distance via aether_assembly::interference::mesh_min_distance_bvh; AABB lower bound when a mesh is missing; neighbours within 0.20 mm AABB gap are always measured",
+      "instance_count": 859,
+      "contact_count": 623,
+      "marginal_count": 99,
+      "floating_count": 137,
+      "unknown_count": 0,
+      "floating_instances_count": 137,
+      "marginal_instances_count": 99,
+      "unknown_instances_count": 0,
+      "instances_count": 859,
+      "floating_first10": [
+        {
+          "instance_name": "M1_TieRod_1",
+          "part_number": "BAT-ROD-01-INST",
+          "subsystem": "BAT-MOD-ASM",
+          "verdict": "floating",
+          "min_gap_mm": 0.24922933343324682,
+          "measure": "exact_mesh",
+          "note": "floating: min surface gap 0.249 mm > 0.20 mm (FLOATING_PART)",
+          "support_candidates": [
+            {
+              "instance_name": "M1_EP_PlusX",
+              "part_number": "BAT-EP-01",
+              "gap_mm": 0.24922933343324682,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M1_TieRodNut_L_1",
+              "part_number": "STD-F-NUT-M5",
+              "gap_mm": 0.24922933343326556,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M1_TieRodNut_R_1",
+              "part_number": "STD-F-NUT-M5",
+              "gap_mm": 0.24922933343326936,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M1_EP_MinusX",
+              "part_number": "BAT-EP-01",
+              "gap_mm": 0.24922933343327067,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M1_Ins_01",
+              "part_number": "BAT-INS-01",
+              "gap_mm": 1.0,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "Box_Side_LH",
+              "part_number": "BOX-SIDE-01",
+              "gap_mm": 12.499999999999977,
+              "measure": "exact_mesh",
+              "is_contact": false
+            }
+          ]
+        },
+        {
+          "instance_name": "M1_TieRodNut_L_1",
+          "part_number": "STD-F-NUT-M5",
+          "subsystem": "BAT-MOD-ASM",
+          "verdict": "floating",
+          "min_gap_mm": 0.24922933343326997,
+          "measure": "exact_mesh",
+          "note": "floating: min surface gap 0.249 mm > 0.20 mm (FLOATING_PART)",
+          "support_candidates": [
+            {
+              "instance_name": "M1_TieRod_1",
+              "part_number": "BAT-ROD-01-INST",
+              "gap_mm": 0.24922933343326997,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M1_EP_MinusX",
+              "part_number": "BAT-EP-01",
+              "gap_mm": 0.2500000000000018,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "Box_End_Rear",
+              "part_number": "BOX-END-01-REAR",
+              "gap_mm": 4.549999999999999,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M1_Ins_01",
+              "part_number": "BAT-INS-01",
+              "gap_mm": 6.249999999999998,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M1_Cell_01",
+              "part_number": "BAT-CELL-01",
+              "gap_mm": 6.576473218982951,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "Box_Side_LH",
+              "part_number": "BOX-SIDE-01",
+              "gap_mm": 10.999999999999998,
+              "measure": "exact_mesh",
+              "is_contact": false
+            }
+          ]
+        },
+        {
+          "instance_name": "M1_TieRodNut_R_1",
+          "part_number": "STD-F-NUT-M5",
+          "subsystem": "BAT-MOD-ASM",
+          "verdict": "floating",
+          "min_gap_mm": 0.24922933343326945,
+          "measure": "exact_mesh",
+          "note": "floating: min surface gap 0.249 mm > 0.20 mm (FLOATING_PART)",
+          "support_candidates": [
+            {
+              "instance_name": "M1_TieRod_1",
+              "part_number": "BAT-ROD-01-INST",
+              "gap_mm": 0.24922933343326945,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M1_EP_PlusX",
+              "part_number": "BAT-EP-01",
+              "gap_mm": 0.25,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "Box_Separator_1",
+              "part_number": "BOX-SEP-01",
+              "gap_mm": 1.3000000000000114,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M2_TieRod_1",
+              "part_number": "BAT-ROD-01-INST",
+              "gap_mm": 5.056146285526529,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "Cab_HV_Harness",
+              "part_number": "CAB-HV-01",
+              "gap_mm": 6.532578444454693,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "Box_Side_LH",
+              "part_number": "BOX-SIDE-01",
+              "gap_mm": 10.999999999999977,
+              "measure": "exact_mesh",
+              "is_contact": false
+            }
+          ]
+        },
+        {
+          "instance_name": "M1_TieRod_2",
+          "part_number": "BAT-ROD-01-INST",
+          "subsystem": "BAT-MOD-ASM",
+          "verdict": "floating",
+          "min_gap_mm": 0.2492293334332369,
+          "measure": "exact_mesh",
+          "note": "floating: min surface gap 0.249 mm > 0.20 mm (FLOATING_PART)",
+          "support_candidates": [
+            {
+              "instance_name": "M1_EP_MinusX",
+              "part_number": "BAT-EP-01",
+              "gap_mm": 0.2492293334332369,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M1_TieRodNut_L_2",
+              "part_number": "STD-F-NUT-M5",
+              "gap_mm": 0.2492293334332476,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M1_EP_PlusX",
+              "part_number": "BAT-EP-01",
+              "gap_mm": 0.24922933343325415,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M1_TieRodNut_R_2",
+              "part_number": "STD-F-NUT-M5",
+              "gap_mm": 0.24922933343325415,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M1_Ins_01",
+              "part_number": "BAT-INS-01",
+              "gap_mm": 1.0,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M1_Cell_01",
+              "part_number": "BAT-CELL-01",
+              "gap_mm": 1.0,
+              "measure": "exact_mesh",
+              "is_contact": false
+            }
+          ]
+        },
+        {
+          "instance_name": "M1_TieRodNut_L_2",
+          "part_number": "STD-F-NUT-M5",
+          "subsystem": "BAT-MOD-ASM",
+          "verdict": "floating",
+          "min_gap_mm": 0.2492293334332476,
+          "measure": "exact_mesh",
+          "note": "floating: min surface gap 0.249 mm > 0.20 mm (FLOATING_PART)",
+          "support_candidates": [
+            {
+              "instance_name": "M1_TieRod_2",
+              "part_number": "BAT-ROD-01-INST",
+              "gap_mm": 0.2492293334332476,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M1_EP_MinusX",
+              "part_number": "BAT-EP-01",
+              "gap_mm": 0.2499999999999698,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M5_TieRodNut_L_1",
+              "part_number": "STD-F-NUT-M5",
+              "gap_mm": 4.0,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M5_EP_MinusX",
+              "part_number": "BAT-EP-01",
+              "gap_mm": 4.00780488547035,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "Box_End_Rear",
+              "part_number": "BOX-END-01-REAR",
+              "gap_mm": 4.549999999999999,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M5_TieRod_1",
+              "part_number": "BAT-ROD-01-INST",
+              "gap_mm": 5.5,
+              "measure": "exact_mesh",
+              "is_contact": false
+            }
+          ]
+        },
+        {
+          "instance_name": "M1_TieRodNut_R_2",
+          "part_number": "STD-F-NUT-M5",
+          "subsystem": "BAT-MOD-ASM",
+          "verdict": "floating",
+          "min_gap_mm": 0.24922933343325415,
+          "measure": "exact_mesh",
+          "note": "floating: min surface gap 0.249 mm > 0.20 mm (FLOATING_PART)",
+          "support_candidates": [
+            {
+              "instance_name": "M1_TieRod_2",
+              "part_number": "BAT-ROD-01-INST",
+              "gap_mm": 0.24922933343325415,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M1_EP_PlusX",
+              "part_number": "BAT-EP-01",
+              "gap_mm": 0.25,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "Box_Separator_1",
+              "part_number": "BOX-SEP-01",
+              "gap_mm": 1.3000000000000114,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M5_TieRodNut_R_1",
+              "part_number": "STD-F-NUT-M5",
+              "gap_mm": 4.0,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M5_EP_PlusX",
+              "part_number": "BAT-EP-01",
+              "gap_mm": 4.007804885470321,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "Box_Separator_2",
+              "part_number": "BOX-SEP-01",
+              "gap_mm": 4.234303079108571,
+              "measure": "exact_mesh",
+              "is_contact": false
+            }
+          ]
+        },
+        {
+          "instance_name": "M1_TieRod_3",
+          "part_number": "BAT-ROD-01-INST",
+          "subsystem": "BAT-MOD-ASM",
+          "verdict": "floating",
+          "min_gap_mm": 0.24922933343322332,
+          "measure": "exact_mesh",
+          "note": "floating: min surface gap 0.249 mm > 0.20 mm (FLOATING_PART)",
+          "support_candidates": [
+            {
+              "instance_name": "M1_EP_PlusX",
+              "part_number": "BAT-EP-01",
+              "gap_mm": 0.24922933343322332,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M1_EP_MinusX",
+              "part_number": "BAT-EP-01",
+              "gap_mm": 0.249229333433235,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M1_TieRodNut_L_3",
+              "part_number": "STD-F-NUT-M5",
+              "gap_mm": 0.24922933343324177,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M1_TieRodNut_R_3",
+              "part_number": "STD-F-NUT-M5",
+              "gap_mm": 0.24922933343325185,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M1_Cell_01",
+              "part_number": "BAT-CELL-01",
+              "gap_mm": 7.25,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M1_Cell_02",
+              "part_number": "BAT-CELL-01",
+              "gap_mm": 7.25,
+              "measure": "exact_mesh",
+              "is_contact": false
+            }
+          ]
+        },
+        {
+          "instance_name": "M1_TieRodNut_L_3",
+          "part_number": "STD-F-NUT-M5",
+          "subsystem": "BAT-MOD-ASM",
+          "verdict": "floating",
+          "min_gap_mm": 0.24922933343325077,
+          "measure": "exact_mesh",
+          "note": "floating: min surface gap 0.249 mm > 0.20 mm (FLOATING_PART)",
+          "support_candidates": [
+            {
+              "instance_name": "M1_TieRod_3",
+              "part_number": "BAT-ROD-01-INST",
+              "gap_mm": 0.24922933343325077,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M1_EP_MinusX",
+              "part_number": "BAT-EP-01",
+              "gap_mm": 0.25000000000002487,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "Box_Top_Rim",
+              "part_number": "BOX-RIM-01",
+              "gap_mm": 1.3611978464829804,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "Box_EPDM_Seal",
+              "part_number": "BOX-SEAL-01-COMP",
+              "gap_mm": 4.381197846482991,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "Box_Lid",
+              "part_number": "BOX-LID-01",
+              "gap_mm": 4.4536383519575535,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "Box_Side_LH",
+              "part_number": "BOX-SIDE-01",
+              "gap_mm": 26.5,
+              "measure": "exact_mesh",
+              "is_contact": false
+            }
+          ]
+        },
+        {
+          "instance_name": "M1_TieRodNut_R_3",
+          "part_number": "STD-F-NUT-M5",
+          "subsystem": "BAT-MOD-ASM",
+          "verdict": "floating",
+          "min_gap_mm": 0.24922933343325185,
+          "measure": "exact_mesh",
+          "note": "floating: min surface gap 0.249 mm > 0.20 mm (FLOATING_PART)",
+          "support_candidates": [
+            {
+              "instance_name": "M1_TieRod_3",
+              "part_number": "BAT-ROD-01-INST",
+              "gap_mm": 0.24922933343325185,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M1_EP_PlusX",
+              "part_number": "BAT-EP-01",
+              "gap_mm": 0.2500000000000284,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "Box_Separator_1",
+              "part_number": "BOX-SEP-01",
+              "gap_mm": 1.3000000000000114,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "Box_Lid",
+              "part_number": "BOX-LID-01",
+              "gap_mm": 10.050577791932167,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "Box_Top_Rim",
+              "part_number": "BOX-RIM-01",
+              "gap_mm": 17.049803413978147,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "Box_EPDM_Seal",
+              "part_number": "BOX-SEAL-01-COMP",
+              "gap_mm": 17.897600787582693,
+              "measure": "exact_mesh",
+              "is_contact": false
+            }
+          ]
+        },
+        {
+          "instance_name": "M1_TieRod_4",
+          "part_number": "BAT-ROD-01-INST",
+          "subsystem": "BAT-MOD-ASM",
+          "verdict": "floating",
+          "min_gap_mm": 0.24922933343322332,
+          "measure": "exact_mesh",
+          "note": "floating: min surface gap 0.249 mm > 0.20 mm (FLOATING_PART)",
+          "support_candidates": [
+            {
+              "instance_name": "M1_EP_MinusX",
+              "part_number": "BAT-EP-01",
+              "gap_mm": 0.24922933343322332,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M1_EP_PlusX",
+              "part_number": "BAT-EP-01",
+              "gap_mm": 0.24922933343322332,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M1_TieRodNut_L_4",
+              "part_number": "STD-F-NUT-M5",
+              "gap_mm": 0.24922933343324177,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M1_TieRodNut_R_4",
+              "part_number": "STD-F-NUT-M5",
+              "gap_mm": 0.24922933343324177,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M1_Cell_01",
+              "part_number": "BAT-CELL-01",
+              "gap_mm": 7.25,
+              "measure": "exact_mesh",
+              "is_contact": false
+            },
+            {
+              "instance_name": "M1_Cell_02",
+              "part_number": "BAT-CELL-01",
+              "gap_mm": 7.25,
+              "measure": "exact_mesh",
+              "is_contact": false
+            }
+          ]
+        }
+      ],
+      "floating_instance_names": [
+        "Box_Separator_1",
+        "Box_Separator_2",
+        "Box_Separator_3",
+        "Box_Separator_4",
+        "Box_Separator_5",
+        "Box_Separator_6",
+        "Cab_HV_Branch",
+        "Cab_Hv_Connector_1",
+        "Cab_Hv_Connector_2",
+        "Cab_LV_Cross",
+        "Cab_LV_Harness",
+        "Hv_Busbar_Set",
+        "Hv_HVD",
+        "Hv_MSD",
+        "Lv_BMS_Master",
+        "Lv_BSPD_Board",
+        "Lv_TSAL_Cockpit",
+        "M1_BMS_Slave",
+        "M1_NTC_7",
+        "M1_NTC_8",
+        "M1_TieRodNut_L_1",
+        "M1_TieRodNut_L_2",
+        "M1_TieRodNut_L_3",
+        "M1_TieRodNut_L_4",
+        "M1_TieRodNut_R_1",
+        "M1_TieRodNut_R_2",
+        "M1_TieRodNut_R_3",
+        "M1_TieRodNut_R_4",
+        "M1_TieRod_1",
+        "M1_TieRod_2",
+        "M1_TieRod_3",
+        "M1_TieRod_4",
+        "M2_BMS_Slave",
+        "M2_NTC_7",
+        "M2_NTC_8",
+        "M2_TieRodNut_L_1",
+        "M2_TieRodNut_L_2",
+        "M2_TieRodNut_L_3",
+        "M2_TieRodNut_L_4",
+        "M2_TieRodNut_R_1",
+        "M2_TieRodNut_R_2",
+        "M2_TieRodNut_R_3",
+        "M2_TieRodNut_R_4",
+        "M2_TieRod_1",
+        "M2_TieRod_2",
+        "M2_TieRod_3",
+        "M2_TieRod_4",
+        "M3_BMS_Slave",
+        "M3_NTC_7",
+        "M3_NTC_8",
+        "M3_TieRodNut_L_1",
+        "M3_TieRodNut_L_2",
+        "M3_TieRodNut_L_3",
+        "M3_TieRodNut_L_4",
+        "M3_TieRodNut_R_1",
+        "M3_TieRodNut_R_2",
+        "M3_TieRodNut_R_3",
+        "M3_TieRodNut_R_4",
+        "M3_TieRod_1",
+        "M3_TieRod_2",
+        "M3_TieRod_3",
+        "M3_TieRod_4",
+        "M4_BMS_Slave",
+        "M4_NTC_7",
+        "M4_NTC_8",
+        "M4_TieRodNut_L_1",
+        "M4_TieRodNut_L_2",
+        "M4_TieRodNut_L_3",
+        "M4_TieRodNut_L_4",
+        "M4_TieRodNut_R_1",
+        "M4_TieRodNut_R_2",
+        "M4_TieRodNut_R_3",
+        "M4_TieRodNut_R_4",
+        "M4_TieRod_1",
+        "M4_TieRod_2",
+        "M4_TieRod_3",
+        "M4_TieRod_4",
+        "M5_BMS_Slave",
+        "M5_NTC_7",
+        "M5_NTC_8",
+        "M5_TieRodNut_L_1",
+        "M5_TieRodNut_L_2",
+        "M5_TieRodNut_L_3",
+        "M5_TieRodNut_L_4",
+        "M5_TieRodNut_R_1",
+        "M5_TieRodNut_R_2",
+        "M5_TieRodNut_R_3",
+        "M5_TieRodNut_R_4",
+        "M5_TieRod_1",
+        "M5_TieRod_2",
+        "M5_TieRod_3",
+        "M5_TieRod_4",
+        "M6_BMS_Slave",
+        "M6_NTC_7",
+        "M6_NTC_8",
+        "M6_TieRodNut_L_1",
+        "M6_TieRodNut_L_2",
+        "M6_TieRodNut_L_3",
+        "M6_TieRodNut_L_4",
+        "M6_TieRodNut_R_1",
+        "M6_TieRodNut_R_2",
+        "M6_TieRodNut_R_3",
+        "M6_TieRodNut_R_4",
+        "M6_TieRod_1",
+        "M6_TieRod_2",
+        "M6_TieRod_3",
+        "M6_TieRod_4",
+        "M7_BMS_Slave",
+        "M7_NTC_7",
+        "M7_NTC_8",
+        "M7_TieRodNut_L_1",
+        "M7_TieRodNut_L_2",
+        "M7_TieRodNut_L_3",
+        "M7_TieRodNut_L_4",
+        "M7_TieRodNut_R_1",
+        "M7_TieRodNut_R_2",
+        "M7_TieRodNut_R_3",
+        "M7_TieRodNut_R_4",
+        "M7_TieRod_1",
+        "M7_TieRod_2",
+        "M7_TieRod_3",
+        "M7_TieRod_4",
+        "M8_BMS_Slave",
+        "M8_NTC_7",
+        "M8_NTC_8",
+        "M8_TieRodNut_L_1",
+        "M8_TieRodNut_L_2",
+        "M8_TieRodNut_L_3",
+        "M8_TieRodNut_L_4",
+        "M8_TieRodNut_R_1",
+        "M8_TieRodNut_R_2",
+        "M8_TieRodNut_R_3",
+        "M8_TieRodNut_R_4",
+        "M8_TieRod_1",
+        "M8_TieRod_2",
+        "M8_TieRod_3",
+        "M8_TieRod_4"
+      ]
+    },
+    "circuit_topology_report": {
+      "passed": true,
+      "criterion": {
+        "weld_face_max_gap_mm": 0.05,
+        "coverage_contact_min_fraction": 0.02,
+        "weld_min_coverage_fraction": 0.5,
+        "terminal_degree_expected": 1,
+        "interior_degree_expected": 2,
+        "source": "PLAN_R2 §5 L3-1 (P0-1): weld face <= 0.05 mm, both tabs of one cell must not share a busbar"
+      },
+      "method": "projected X-Y footprint coverage of each tab by 4x4 interior samples against the busbar triangle mesh; weld overlap by exact tab-box/busbar mesh distance; 3D contact by aether_assembly mesh primitives",
+      "chain_count": 8,
+      "cell_count": 128,
+      "busbar_count": 136,
+      "chains_count": 8,
+      "cells_count": 128,
+      "valid_links_count": 120,
+      "cross_chain_links_count": 0,
+      "terminal_taps_count": 16,
+      "invalid_links_count": 0,
+      "invalid_busbars_count": 0,
+      "unwelded_busbars_count": 0,
+      "short_circuits_count": 0,
+      "missing_connections_count": 0,
+      "unconnected_terminals_count": 0,
+      "degree_errors_count": 0,
+      "unknown_items_count": 0,
+      "notes_count": 2,
+      "notes": [
+        "cross-module link necessity is inferred from the busbar geometry: every chain terminal outside the pack ends must be cross-linked or tapped, otherwise it is reported",
+        "series order is taken from each chain's `series_index`; the caller is responsible for mapping physical cells to the electrical order"
+      ]
+    },
+    "flow_seal_report": {
+      "passed": true,
+      "criterion": {
+        "intake_min_channel_fraction": 0.5,
+        "intake_default_min_sight_depth_mm": 15.0,
+        "oring_contain_tol_mm": 0.0,
+        "seal_contact_max_gap_mm": 0.05,
+        "source": "PLAN_R2 §5 L3-2/L3-5 + checklist §2 dim4: intake sees fin channels, no open wall holes, O-ring groove inside endplate, seal band closed"
+      },
+      "method": "exact ray/triangle line-of-sight (+Z for intakes, wall normal for penetrations) against world triangle meshes; point-to-mesh distances for the seal band; the fin base plate is judged by exact mesh contact",
+      "intakes_count": 2,
+      "intakes_passed": true,
+      "wall_openings_count": 8,
+      "open_wall_holes_count": 0,
+      "wall_openings_inventory_complete": true,
+      "wall_openings_passed": true,
+      "oring_seats_count": 2,
+      "oring_passed": true,
+      "seal_band": {
+        "instance_name": "Box_EPDM_Seal",
+        "lid_instance": "Box_Lid",
+        "box_instance": "Box_Top_Rim",
+        "lid_points": 94,
+        "lid_contact_points": 94,
+        "box_points": 94,
+        "box_contact_points": 94,
+        "max_lid_gap_mm": 2.0032446664395708e-10,
+        "max_box_gap_mm": 0.020000000000010232,
+        "max_band_surface_gap_mm": 7.725054085020895e-11,
+        "max_point_spacing_mm": 24.976470588235316,
+        "failing_points": [],
+        "status": "closed",
+        "note": "all 94 lid / 94 box interface points are in contact (max gaps 0.000 / 0.020 mm)"
+      },
+      "seal_band_passed": true,
+      "fin_base_contacts_count": 1,
+      "fin_base_contacts_passed": true,
+      "unknown_items_count": 0
+    },
+    "electrical_clearance_report": {
+      "passed": false,
+      "criterion": {
+        "min_clearance_mm": 12.0,
+        "source": "checklist spec-to-contract-checklist.md §2 dim3: HV Euclidean clearance >= 12 mm (creepage = unknown)"
+      },
+      "method": "exact triangle-mesh surface distance (aether_assembly::interference::mesh_min_distance_bvh); AABB lower bound only when a mesh is unavailable (counted as unknown)",
+      "hv_instance_count": 12,
+      "non_hv_instance_count": 838,
+      "checked_pair_count": 267,
+      "min_clearance": {
+        "a_instance": "Cab_HV_Harness",
+        "b_instance": "Box_Side_LH",
+        "a_part_number": "CAB-HV-01",
+        "b_part_number": "BOX-SIDE-01",
+        "distance_mm": 0.19999999999984652,
+        "measure": "exact_mesh"
+      },
+      "violations_count": 242,
+      "intra_hv_min": {
+        "a_instance": "Hv_Fuse_Base",
+        "b_instance": "Hv_Main_Fuse",
+        "a_part_number": "HV-FUB-01",
+        "b_part_number": "HV-FU-01",
+        "distance_mm": 0.10000000000000853,
+        "measure": "exact_mesh"
+      },
+      "intra_hv_close_pairs_count": 4,
+      "intra_hv_checked_pairs": 66,
+      "dielectric_interfaces_declared_count": 9,
+      "unknown_hv_instances_count": 0,
+      "unknown_pair_count": 0,
+      "creepage_status": "unknown (Euclidean only)",
+      "notes_count": 3,
+      "notes": [
+        "creepage along insulating surfaces (>= 20 mm) is not computed; only 3D Euclidean clearance is measured (contract not_covered)",
+        "HV-to-HV distances are informational: mated busbars/terminals legitimately touch and no electrical netlist is available to distinguish same-node from different-potential pairs",
+        "instances named as dielectric interfaces are excluded from the HV clearance field; the declaration is echoed in `dielectric_interfaces_declared`"
+      ],
+      "dielectric_interfaces_declared": [
+        "Box_Top_Rim",
+        "Box_Lid_Liner",
+        "Hv_Sep_FR4_1",
+        "Hv_Sep_FR4_2",
+        "Hv_FR4_Baseplate",
+        "Cab_Hv_Connector_1",
+        "Cab_Hv_Connector_2",
+        "Cab_Sig_Connector_1",
+        "Cab_Sig_Connector_2"
+      ],
+      "violation_part_pairs_top": null
+    }
+  },
+  "envelope_audit": {
+    "criterion_z_max_mm": 254.0,
+    "measured_z_max_mm": 380.0,
+    "measured_z_max_instance": "Lv_TSAL_Cockpit",
+    "fan_z_max_mm": 251.0,
+    "fan_within_envelope": true,
+    "instances_above_criterion": 28,
+    "above_criterion_instances": [
+      "Lv_TSAL_Cockpit=380.000 mm",
+      "Box_Relief_Valve=271.900 mm",
+      "Lid_Bolt_M6_01=260.050 mm",
+      "Lid_Bolt_M6_02=260.050 mm",
+      "Lid_Bolt_M6_03=260.050 mm",
+      "Lid_Bolt_M6_04=260.050 mm",
+      "Lid_Bolt_M6_05=260.050 mm",
+      "Lid_Bolt_M6_06=260.050 mm",
+      "Lid_Bolt_M6_07=260.050 mm",
+      "Lid_Bolt_M6_08=260.050 mm"
+    ],
+    "above_criterion_note": "P0-3 fan is inside the shell (fan Z_max = 251.000 mm <= 254.0 mm). The 28 instances still above the shell are pre-existing above-lid details outside the P0-2/P0-3 scope: LV-TSAL-01 max 380.00 mm, BOX-VLV-01 max 271.90 mm, STD-F-01 max 260.05 mm, MISC-01 max 254.45 mm, MISC-01b max 254.45 mm",
+    "method": "world-space AABB maximum of every placed instance's tessellated solid (same sweep as the P0-4 datum guard); AABB max is an upper bound, so the claim is conservative"
+  },
+  "five_d_passed": false,
+  "five_d_summary": "5D: anti-float 137 floating / 99 marginal / 0 unknown; circuit 0 short / 0 missing link / 0 degree error; flow+seal intakes=true hole=true oring=true band=true; HV clearance violations=242 unknown=0",
+  "not_covered_by_step": [
+    "Native CATIA .CATPart/.CATProduct L3 parametric feature trees & PUB_AXIS mates (STEP AP242 exports solid topology + PMI without CATIA history)",
+    "SE3D / 3DXML lightweight container (<40 MB TSAC deliverable)",
+    "40 individual PDF part data sheets & multi-part assembly section drawings (10 dimensioned DXF+SVG part sheets + 3 section SVGs generated)",
+    "Surface creepage path distance (>=20 mm geodesic over insulators; only 3D Euclidean clearance >=12 mm is measured)",
+    "Ansys Fluent fluid domain extraction, shared-topology volume mesh, structural mid-surfaces, and anisotropic thermal cards"
+  ]
+}

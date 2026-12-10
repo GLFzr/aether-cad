@@ -1,5 +1,7 @@
 pub mod chassis;
 pub mod commands;
+pub mod fsec_battery;
+pub mod fsec_battery_5d;
 pub mod porsche911;
 pub mod pose_export;
 pub mod server;

@@ -1,0 +1,124 @@
+# git state snapshot for R2 worklog (read-only commands)
+# captured: 2026-12-11T01:04:36+08:00
+
+## git log --oneline -3
+32dfc50 docs(handover): full Phase 17 + W9 handover for the next Lead
+60d16eb docs(cli): W10 CLI-first deep plan (drop-WebUI direction), no implementation yet
+47985ab chore(gates): W9 lead gate ALL_GATES=1 on 5709ade (fmt/clippy/docs/tests x3 all 0)
+
+## git status --short
+ M apps/workbench-ui/src/commands/CommandPalette.tsx
+ M apps/workbench-ui/src/components/primitives/Badge.tsx
+ M apps/workbench-ui/src/components/primitives/Button.tsx
+ M apps/workbench-ui/src/components/primitives/Checkbox.tsx
+ M apps/workbench-ui/src/components/primitives/Kbd.tsx
+ M apps/workbench-ui/src/components/primitives/NumberInput.tsx
+ M apps/workbench-ui/src/components/primitives/Panel.tsx
+ M apps/workbench-ui/src/components/primitives/Popover.tsx
+ M apps/workbench-ui/src/components/primitives/Select.tsx
+ M apps/workbench-ui/src/components/primitives/SliderField.tsx
+ M apps/workbench-ui/src/components/primitives/StatusPill.test.tsx
+ M apps/workbench-ui/src/components/primitives/StatusPill.tsx
+ M apps/workbench-ui/src/components/primitives/Table.tsx
+ M apps/workbench-ui/src/components/primitives/Tabs.tsx
+ M apps/workbench-ui/src/components/primitives/Toast.tsx
+ M apps/workbench-ui/src/components/primitives/VirtualList.tsx
+ M apps/workbench-ui/src/design/tokens.ts
+ M apps/workbench-ui/src/features/capabilities/CapabilitiesPanel.tsx
+ M apps/workbench-ui/src/features/delivery/DeliveryPanel.tsx
+ M apps/workbench-ui/src/features/diagnostics/DiagnosticsPanel.tsx
+ M apps/workbench-ui/src/features/import/ImportWizard.tsx
+ M apps/workbench-ui/src/features/timeline/PlaybackControls.tsx
+ M apps/workbench-ui/src/features/viewport/Viewport3D.tsx
+ M apps/workbench-ui/src/layout/AppBar.tsx
+ M apps/workbench-ui/src/layout/AppShell.test.tsx
+ M apps/workbench-ui/src/layout/CommandBar.tsx
+ M apps/workbench-ui/src/layout/shellMetrics.ts
+ M apps/workbench-ui/src/styles/tailwind.css
+ M apps/workbench-ui/src/styles/tokens.css
+ M apps/workbench-ui/tailwind.config.js
+ M crates/aether-app/src/lib.rs
+ M crates/aether-app/src/main.rs
+ M crates/aether-kernel/src/hlr_drafting.rs
+ M crates/aether-kernel/src/mechanical_features.rs
+ M crates/aether-kernel/src/step_io.rs
+?? .agents/
+?? crates/aether-app/src/fsec_battery.rs
+?? crates/aether-app/src/fsec_battery_5d.rs
+?? crates/aether-app/tests/fsec_battery_eval.rs
+?? docs/FSEC_BATTERY_HANDOVER.md
+?? docs/FSEC_BATTERY_PLAN_R2.md
+?? docs/FSEC_BATTERY_WORKLOG_20261209.md
+?? docs/evidence/acl-reports/
+?? docs/evidence/fsec_battery_catia_20261209/
+?? docs/evidence/fsec_battery_verify_20261209/
+?? docs/evidence/plan_review/R1_attempt1.log
+?? docs/evidence/plan_review/R1_attempt2_occtroot.log
+?? docs/evidence/plan_review/R1_attempt3_clean.log
+?? docs/evidence/plan_review/R1b_download.log
+?? docs/evidence/plan_review/R2_boolean.log
+?? docs/evidence/plan_review/R3_ids.log
+?? docs/evidence/plan_review/R4_bridge.log
+?? docs/evidence/plan_review/R6_workspace_test.log
+?? docs/evidence/plan_review/compile_fail_plan_assumed.log
+?? docs/evidence/plan_review/compile_fail_send_sync.log
+?? docs/evidence/plan_review/probe_behaviour.log
+?? docs/evidence/plan_review/probe_pass.log
+?? docs/spec_contract.json
+?? tools/fsec_gate.sh
+
+## git diff --stat (summary)
+ crates/aether-kernel/src/mechanical_features.rs    |   69 ++
+ crates/aether-kernel/src/step_io.rs                |  428 ++++++++
+ 35 files changed, 1706 insertions(+), 221 deletions(-)
+
+## git diff --name-only (grouped)
+apps/workbench-ui/src/commands/CommandPalette.tsx
+apps/workbench-ui/src/components/primitives/Badge.tsx
+apps/workbench-ui/src/components/primitives/Button.tsx
+apps/workbench-ui/src/components/primitives/Checkbox.tsx
+apps/workbench-ui/src/components/primitives/Kbd.tsx
+apps/workbench-ui/src/components/primitives/NumberInput.tsx
+apps/workbench-ui/src/components/primitives/Panel.tsx
+apps/workbench-ui/src/components/primitives/Popover.tsx
+apps/workbench-ui/src/components/primitives/Select.tsx
+apps/workbench-ui/src/components/primitives/SliderField.tsx
+apps/workbench-ui/src/components/primitives/StatusPill.test.tsx
+apps/workbench-ui/src/components/primitives/StatusPill.tsx
+apps/workbench-ui/src/components/primitives/Table.tsx
+apps/workbench-ui/src/components/primitives/Tabs.tsx
+apps/workbench-ui/src/components/primitives/Toast.tsx
+apps/workbench-ui/src/components/primitives/VirtualList.tsx
+apps/workbench-ui/src/design/tokens.ts
+apps/workbench-ui/src/features/capabilities/CapabilitiesPanel.tsx
+apps/workbench-ui/src/features/delivery/DeliveryPanel.tsx
+apps/workbench-ui/src/features/diagnostics/DiagnosticsPanel.tsx
+apps/workbench-ui/src/features/import/ImportWizard.tsx
+apps/workbench-ui/src/features/timeline/PlaybackControls.tsx
+apps/workbench-ui/src/features/viewport/Viewport3D.tsx
+apps/workbench-ui/src/layout/AppBar.tsx
+apps/workbench-ui/src/layout/AppShell.test.tsx
+apps/workbench-ui/src/layout/CommandBar.tsx
+apps/workbench-ui/src/layout/shellMetrics.ts
+apps/workbench-ui/src/styles/tailwind.css
+apps/workbench-ui/src/styles/tokens.css
+apps/workbench-ui/tailwind.config.js
+crates/aether-app/src/lib.rs
+crates/aether-app/src/main.rs
+crates/aether-kernel/src/hlr_drafting.rs
+crates/aether-kernel/src/mechanical_features.rs
+crates/aether-kernel/src/step_io.rs
+
+## untracked files relevant to FSEC battery work
+?? crates/aether-app/src/fsec_battery.rs
+?? crates/aether-app/src/fsec_battery_5d.rs
+?? crates/aether-app/tests/fsec_battery_eval.rs
+?? docs/FSEC_BATTERY_HANDOVER.md
+?? docs/FSEC_BATTERY_PLAN_R2.md
+?? docs/FSEC_BATTERY_WORKLOG_20261209.md
+?? docs/evidence/fsec_battery_catia_20261209/
+?? docs/evidence/fsec_battery_verify_20261209/
+?? docs/spec_contract.json
+?? tools/fsec_gate.sh
+
+## note: cargo/kernel untracked source has NO git history -> cannot diff/rollback (see worklog risk R1)

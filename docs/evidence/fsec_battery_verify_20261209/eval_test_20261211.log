@@ -1,0 +1,15 @@
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), MSVC toolset 14.44.35207, Windows SDK 10.0.26100.0
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.62s
+     Running tests\fsec_battery_eval.rs (target\debug\deps\fsec_battery_eval-93e6f13b01514512.exe)
+
+running 5 tests
+test fsec_128s1p_battery_pack_step_and_engineering_audit_pass ... ok
+test fsec_l3_pending_anti_float_report_has_no_floating_instance ... ignored, L3 pending: anti_float_report = 137 floating / 99 marginal (P0-6 + gap-fit judging); target is 0
+test fsec_l3_pending_electrical_clearance_has_no_violation ... ignored, L3 pending: electrical_clearance_report = 242 violations (min 0.20 mm CAB-HV-01<->BOX-SIDE-01); target 0
+test fsec_l3_pending_whole_pack_z_max_within_254 ... ignored, L3 pending: whole-pack measured_z_max_mm = 380.0 (Lv_TSAL_Cockpit) > 254.0 (28 instances above)
+test fsec_spec_validation_enforces_ev_rules_and_clearances ... ok
+
+test result: ok. 2 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 12.11s
+
+
+EVAL_TEST_EXIT_CODE=0

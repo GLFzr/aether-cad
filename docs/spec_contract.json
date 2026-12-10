@@ -1,0 +1,80 @@
+{
+  "schema_version": "1.0",
+  "project_name": "FSEC-2026-128S1P-BAT-ASM",
+  "contract_status": "FROZEN",
+  "frozen_at": "2026-12-09",
+  "authority_order": [
+    "D:/方程式电车/FSEC电池箱全量建模要求手册.md (primary, M-level clauses)",
+    "D:/方程式电车/FSEC电池箱_参数表.csv (derived values)",
+    "docs/FSEC_BATTERY_HANDOVER.md (secondary; P0-7 envelope/separator items superseded, see decisions)"
+  ],
+
+  "datum": {
+    "origin_rule": "outer_bottom_left_rear",
+    "axes": { "+X": "front", "+Y": "right", "+Z": "up" },
+    "planes_mm": { "Z_bottom": 0.0, "Y_left": 0.0, "X_rear": 0.0 },
+    "forbid_negative_protrusion": true,
+    "source": "manual §1.1 (M)"
+  },
+
+  "nominal_envelope_mm": [869.2, 322.0, 254.0],
+  "envelope_tolerance_mm": 0.3,
+  "inner_cavity_mm": [863.2, 316.0, 251.0],
+  "required_fit_clearance_mm": { "FIT_X": 0.0, "FIT_Y": 0.0 },
+  "separator_height_mm": 190.0,
+  "separator_lid_insulation_liner": true,
+
+  "exact_brep_required_parts": [
+    "BOX-LID-01", "BOX-BOT-01", "BAT-EP-01", "HV-CON-01", "BOX-BRK-01"
+  ],
+  "max_single_step_bytes": 5242880,
+  "max_unified_step_bytes": 41943040,
+  "forbid_product_name_patterns": [
+    "^Part\\d+", "^_?NPart", "Symmetry", "_Sub", "_Union", "^Bus_Union", "^Cell_Plus", "^Part\\d*$"
+  ],
+  "required_subassemblies": [
+    "BAT-MOD-ASM", "BOX-ASM", "THM-ASM", "HV-ASM", "LV-ASM", "CAB-ASM"
+  ],
+  "mass_budget_kg": {
+    "target": 77.0,
+    "tolerance": 1.5,
+    "geom_vs_bom_max_pct": 3.0
+  },
+  "required_drawing_viewbox": [420.0, 297.0],
+  "exempt_external_instances": [],
+
+  "decisions": [
+    {
+      "id": "DEC-01-envelope",
+      "question": "外廓 869.2 (手册 A-01) vs 874.2 (交接单 P0-7 / Skill 模板默认)",
+      "resolution": "869.2 × 322 × 254 ±0.3",
+      "rationale": "手册 §6.2 A-01 为验收判据且当前模型实测 869.2 完全吻合；874.2 仅见于参数表 BOX_X_REC『建议』行与 Skill 模板默认值，非需求条款。若改为 874.2 将直接违反 A-01/A-02 并使 BOX-BOT/LID/SIDE 等 C 类件与 8 模组 X 矩阵全部失效。",
+      "approved_by": "user (2026-12-09)",
+      "consequence": "交接单 P0-7 第 1 条『delta_X=-5.0 漂移』作废；FIT_X=0 公差链风险改由内部布置消化，物理外廓不动。"
+    },
+    {
+      "id": "DEC-02-separator",
+      "question": "隔板高 190 (手册 A-11) vs 高过极耳 228.25 / 汇流排 230.85 (Skill 五维核验)",
+      "resolution": "隔板保持 190 mm，另行增加箱盖内侧绝缘衬实现隔火与防接触",
+      "rationale": "A-11 明文判据为 190 且 ≥77% 内高；Skill 清单第 4 维本身写明『或加顶盖绝缘衬』这一等效路径，故两规范可同时满足，无需修订手册。",
+      "approved_by": "user (2026-12-09)",
+      "consequence": "交接单 P0-7 第 3 条『加高隔板』改为『新增 LID 绝缘衬实体并出件』。"
+    },
+    {
+      "id": "DEC-03-contract-location",
+      "question": "契约存放位置",
+      "resolution": "仓库版控路径 docs/spec_contract.json 为唯一权威副本",
+      "rationale": "交接单原要求在 exports/ 固化，但 /exports/ 在 .gitignore 中被忽略且零跟踪文件——上一轮契约因此丢失，导致交接单声称的 P0=13/P1=31 基线不可复现。改为版控路径可根治此问题。",
+      "approved_by": "lead (接管决策)",
+      "consequence": "审计命令须显式 --contract docs/spec_contract.json。"
+    }
+  ],
+
+  "not_covered": [
+    "沿绝缘表面爬电测地线距离（当前仅三维欧氏间隙，creepage = unknown）",
+    "CATIA 原生 .CATPart/.CATProduct 参数化历史特征树与 PUB_AXIS 约束",
+    "SE3D/3DXML 轻量化容器格式",
+    "Ansys Fluent 共节点体积网格与流体域抽取",
+    "40 份 PDF 六段式件卡"
+  ]
+}

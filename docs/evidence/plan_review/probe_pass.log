@@ -1,0 +1,31 @@
+   Compiling p15-review-probe v0.1.0 (G:\newcad\target\review\probe)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.23s
+     Running tests\actual_api.rs (G:/newcad/target/spike-occt/target\debug\deps\actual_api-48129a8100bdce3b.exe)
+
+running 7 tests
+test error_variants_the_plan_maps_all_exist ... ok
+test constructors ... ok
+test clone_and_transform ... ok
+test queries ... ok
+test boolean_is_a_lazy_expression_not_a_solid ... ok
+test step_and_brep_io ... ok
+test feature_ops ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\send_pass.rs (G:/newcad/target/spike-occt/target\debug\deps\send_pass-6599329a3705b642.exe)
+
+running 2 tests
+test mutex_vec_solid_is_send_and_sync ... ok
+test solid_is_send ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\send_sync_mutex_pass.rs (G:/newcad/target/spike-occt/target\debug\deps\send_sync_mutex_pass-97f4fe8bd902af96.exe)
+
+running 2 tests
+test mutex_handle_table_kernel_is_send_sync ... ok
+test it_actually_works_from_two_threads ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
