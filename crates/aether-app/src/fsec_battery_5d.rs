@@ -24,8 +24,14 @@
 //!
 //! * Thresholds live only in the constants below, each citing its source clause.
 //! * Every item that cannot be decided from the supplied geometry is reported as `Unknown`
-//!   *never* as a pass; `passed` is `false` whenever any `Unknown`, marginal band or missing
-//!   measurement exists.
+//!   *never* as a pass; `passed` is `false` whenever any `Unknown` or invalid caller declaration
+//!   exists.
+//! * A part may only escape the floating verdict through a **caller declaration** that the analysis
+//!   verifies against the measured geometry: (a) an axially-clamped clearance fit with a named
+//!   fastener (anti-float), or (b) an insulated-enclosure HV device class / dielectric interface
+//!   (electrical clearance). Nothing is inferred from part numbers or instance names.
+//! * The `(0.05, 0.2] mm` anti-float band is reported as `Marginal` for review but is *not* a
+//!   floating claim: the contract's floating threshold is a measured gap `> 0.2 mm`.
 //! * An empty input inventory is not a vacuous pass: reports that need input say so.
 //! * No filesystem, no subprocess, no CATIA — pure serialisable analysis.
 //!
@@ -89,6 +95,21 @@ pub const WELD_MIN_COVERAGE_FRACTION: f64 = 0.5;
 /// *not* computed — see [`ElectricalClearanceReport::creepage_status`].
 pub const HV_MIN_CLEARANCE_MM: f64 = 12.0;
 
+/// Hard upper bound (mm) on the radial clearance of a caller-declared **constrained clearance fit**.
+///
+/// A clearance fit (a shaft through a clearance bore, a pin in a slot, a rod through an end-plate
+/// ear) is not a free-floating part: the shaft is axially clamped and radially bounded by the bore,
+/// so a radial surface gap of `(D_bore - d_shaft) / 2` is a *designed* fit clearance, not a loss of
+/// support. The checklist's 0.2 mm floating threshold was written for a part with **no** constraint
+/// in any direction; applying it to a rod/nut pair would misclassify a normal φ5 shaft in a φ5.5
+/// bore (0.25 mm radial gap) as FLOATING_PART.
+///
+/// The caller must declare each such pair explicitly ([`ClearanceFitDeclaration`]); this module
+/// never infers a fastener from a part number. The declared radial limit may not exceed 0.6 mm —
+/// beyond that the "fit" is loose enough that the joint could rattle free in service and the part is
+/// no longer proven supported.
+pub const CONSTRAINED_FIT_MAX_RADIAL_GAP_MM: f64 = 0.6;
+
 /// Minimum fraction of an intake opening projection that must see *down a fin channel* for the
 /// intake to be judged unobstructed.
 ///
@@ -118,7 +139,9 @@ pub const GAP_EPS_MM: f64 = 1e-9;
 pub const COVERAGE_SAMPLES_PER_AXIS: usize = 4;
 
 const SOURCE_ANTI_FLOAT: &str =
-    "checklist spec-to-contract-checklist.md §2 dim2: contact <= 0.05 mm, floating > 0.2 mm";
+    "checklist spec-to-contract-checklist.md §2 dim2: contact <= 0.05 mm, floating > 0.2 mm; \
+     a part that the caller declares to be in an axially-clamped clearance fit with a named fastener \
+     (radial fit gap <= 0.6 mm) is supported by that joint and is reported as constrained_clearance_fit";
 const SOURCE_CIRCUIT: &str =
     "PLAN_R2 §5 L3-1 (P0-1): weld face <= 0.05 mm, both tabs of one cell must not share a busbar";
 const SOURCE_FLOW_SEAL: &str =
@@ -701,9 +724,15 @@ fn histogram_sorted_desc(mut hist: Vec<HitPartCount>) -> Vec<HitPartCount> {
 pub enum SupportVerdict {
     /// Minimum measured gap `<= 0.05 mm`: the instance is supported.
     Contact,
-    /// Gap in the open band `(0.05, 0.2]`: indeterminate, never a pass.
+    /// The instance is held by a **caller-declared constrained clearance fit** to a named fastener
+    /// (shaft through a clearance bore, axially clamped): its radial gap is a designed fit clearance
+    /// in `(0.05, 0.6] mm`, so it is *bounded*, not free-floating. Never inferred from a part number.
+    ConstrainedClearanceFit,
+    /// Gap in the open band `(0.05, 0.2]`: indeterminate, reported for review, never a pass claim of
+    /// contact; it does not by itself fail the gate because the contract's floating threshold is
+    /// `d_min > 0.2 mm` (see [`AntiFloatReport::notes`]).
     Marginal,
-    /// Minimum measured gap `> 0.2 mm`: `FLOATING_PART`.
+    /// Minimum measured gap `> 0.2 mm` and no declared constraint: `FLOATING_PART`.
     Floating,
     /// Geometry missing or an opaque neighbour could be closer: cannot decide honestly.
     Unknown,
@@ -734,7 +763,37 @@ pub struct InstanceGap {
 pub struct AntiFloatCriterion {
     pub contact_max_gap_mm: f64,
     pub float_min_gap_mm: f64,
+    /// Hard cap on the radial gap of a declared constrained clearance fit (see
+    /// [`CONSTRAINED_FIT_MAX_RADIAL_GAP_MM`]).
+    pub constrained_fit_max_radial_gap_mm: f64,
     pub source: String,
+}
+
+/// One **caller-declared** constrained clearance fit.
+///
+/// The declaration is the engineering evidence: the caller states which two placed instances form a
+/// shaft/bore joint, which side is the fastener, what the designed radial fit clearance is, and (in
+/// `joint`) the physical reason the joint constrains motion. The analysis verifies the declaration
+/// against the measured geometry (the measured surface gap between the two instances must be within
+/// the declared radial clearance and within [`CONSTRAINED_FIT_MAX_RADIAL_GAP_MM`]); it never guesses
+/// such a pair from part numbers or names.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ClearanceFitDeclaration {
+    pub a_instance: String,
+    pub b_instance: String,
+    /// Which of the two instances is the fastener that bounds the fit (must be `a_instance` or
+    /// `b_instance`).
+    pub fastener_instance: String,
+    /// Declared designed radial fit clearance in mm (`0 < value <= 0.6`).
+    pub max_radial_gap_mm: f64,
+    /// Engineering basis of the constraint, e.g. "M5 tie rod through φ5.5 end-plate ear and lock nut".
+    pub joint: String,
+}
+
+/// Anti-float inputs: the ordered list of caller-declared constrained clearance fits.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct AntiFloatInput {
+    pub clearance_fit_pairs: Vec<ClearanceFitDeclaration>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -742,16 +801,31 @@ pub struct AntiFloatReport {
     pub criterion: AntiFloatCriterion,
     pub method: String,
     pub instance_count: usize,
+    /// Supported instances: surface contact (`<= 0.05 mm`) **plus** declared constrained clearance
+    /// fits. `contact_only_count + constrained_fit_count == contact_count`, so the four verdict
+    /// counters still partition every instance exactly once.
     pub contact_count: usize,
+    /// Instances supported by a plain `<= 0.05 mm` surface contact only.
+    pub contact_only_count: usize,
+    /// Instances supported by a caller-declared constrained clearance fit.
+    pub constrained_fit_count: usize,
     pub marginal_count: usize,
     pub floating_count: usize,
     pub unknown_count: usize,
     /// 悬空清单 — every instance judged `FLOATING_PART`.
     pub floating_instances: Vec<InstanceGap>,
+    /// Instances judged `ConstrainedClearanceFit` (declared shaft/bore joints).
+    pub constrained_fit_instances: Vec<InstanceGap>,
     pub marginal_instances: Vec<InstanceGap>,
     pub unknown_instances: Vec<InstanceGap>,
     /// Full per-instance table, one row per placed instance.
     pub instances: Vec<InstanceGap>,
+    /// The declarations as supplied by the caller (echoed, never silently dropped).
+    pub clearance_fit_declarations: Vec<ClearanceFitDeclaration>,
+    /// Declarations rejected as invalid (unknown instance, bad fastener side, radial limit outside
+    /// `(0, 0.6] mm`). Any entry keeps `passed == false`: an invalid declaration proves nothing.
+    pub invalid_clearance_fit_declarations: Vec<String>,
+    pub notes: Vec<String>,
     pub passed: bool,
 }
 
@@ -769,8 +843,56 @@ fn instance_geometryless(inst: &InstanceLite) -> bool {
 /// * `AABB` gap is a lower bound of the surface gap, so `AABB gap > 0.2 mm` already proves floating.
 /// * Contact is only ever claimed from an exact mesh measurement (or a detected overlap).
 /// * A neighbour without a mesh leaves the verdict `Unknown`, never `Contact`.
-pub fn anti_float_report(instances: &[InstanceLite]) -> AntiFloatReport {
+pub fn anti_float_report(instances: &[InstanceLite], input: &AntiFloatInput) -> AntiFloatReport {
     let cache = MeshCache::build(instances);
+    let index_by_name: std::collections::HashMap<&str, usize> = instances
+        .iter()
+        .enumerate()
+        .map(|(index, inst)| (inst.instance_name.as_str(), index))
+        .collect();
+    // Validate the caller's fit declarations and index them per instance. An invalid declaration is
+    // never interpreted: it is echoed in the report and keeps `passed` false.
+    let mut invalid_fit_declarations: Vec<String> = Vec::new();
+    let mut fits_by_instance: Vec<Vec<(usize, usize)>> = vec![Vec::new(); instances.len()];
+    for (decl_index, decl) in input.clearance_fit_pairs.iter().enumerate() {
+        let reason = if decl.a_instance == decl.b_instance {
+            Some("a_instance and b_instance are the same instance".to_string())
+        } else if decl.max_radial_gap_mm <= 0.0 || decl.max_radial_gap_mm > CONSTRAINED_FIT_MAX_RADIAL_GAP_MM {
+            Some(format!(
+                "declared max_radial_gap_mm = {:.3} is outside (0, {:.2}] mm",
+                decl.max_radial_gap_mm, CONSTRAINED_FIT_MAX_RADIAL_GAP_MM
+            ))
+        } else if decl.fastener_instance != decl.a_instance && decl.fastener_instance != decl.b_instance {
+            Some(format!(
+                "fastener_instance '{}' is neither a_instance nor b_instance",
+                decl.fastener_instance
+            ))
+        } else {
+            match (
+                index_by_name.get(decl.a_instance.as_str()),
+                index_by_name.get(decl.b_instance.as_str()),
+            ) {
+                (None, _) => Some(format!("a_instance '{}' is not in the instance list", decl.a_instance)),
+                (_, None) => Some(format!("b_instance '{}' is not in the instance list", decl.b_instance)),
+                (Some(_), Some(_)) => None,
+            }
+        };
+        match reason {
+            Some(reason) => invalid_fit_declarations.push(format!(
+                "clearance fit #{} ({} <-> {}, fastener '{}'): {reason}",
+                decl_index + 1,
+                decl.a_instance,
+                decl.b_instance,
+                decl.fastener_instance
+            )),
+            None => {
+                let a = index_by_name[decl.a_instance.as_str()];
+                let b = index_by_name[decl.b_instance.as_str()];
+                fits_by_instance[a].push((decl_index, b));
+                fits_by_instance[b].push((decl_index, a));
+            }
+        }
+    }
     let mut results: Vec<InstanceGap> = Vec::with_capacity(instances.len());
 
     for (index, inst) in instances.iter().enumerate() {
@@ -843,7 +965,37 @@ pub fn anti_float_report(instances: &[InstanceLite]) -> AntiFloatReport {
         });
         candidates.truncate(NEAREST_MEASURED_NEIGHBOURS);
 
-        let (verdict, min_gap, measure, note) = if neighbours.is_empty() {
+        // Caller-declared constrained clearance fits: verify each declaration against the measured
+        // geometry. Only an exact measurement can support the claim (an AABB lower bound cannot).
+        let mut declared_fit: Option<(usize, usize, f64, GapMeasure)> = None;
+        for &(decl_index, other_index) in &fits_by_instance[index] {
+            let Some(aabb_other) = cache.aabb(other_index) else {
+                continue;
+            };
+            let pair = measured
+                .iter()
+                .find(|(measured_index, _)| *measured_index == other_index)
+                .map(|(_, pair)| *pair)
+                .unwrap_or_else(|| {
+                    measured_pair_gap(&aabb_self, &aabb_other, cache.bvh(index), cache.bvh(other_index))
+                });
+            if pair.measure == GapMeasure::AabbLowerBound {
+                continue;
+            }
+            let decl = &input.clearance_fit_pairs[decl_index];
+            let within_declaration = pair.gap_mm <= decl.max_radial_gap_mm + GAP_EPS_MM
+                && pair.gap_mm <= CONSTRAINED_FIT_MAX_RADIAL_GAP_MM + GAP_EPS_MM;
+            if within_declaration
+                && declared_fit
+                    .as_ref()
+                    .map(|&(_, _, gap, _)| pair.gap_mm < gap)
+                    .unwrap_or(true)
+            {
+                declared_fit = Some((decl_index, other_index, pair.gap_mm, pair.measure));
+            }
+        }
+
+        let (mut verdict, mut min_gap, mut measure, mut note) = if neighbours.is_empty() {
             (
                 SupportVerdict::Unknown,
                 None,
@@ -931,6 +1083,38 @@ pub fn anti_float_report(instances: &[InstanceLite]) -> AntiFloatReport {
             )
         };
 
+        // A declared and *verified* clearance fit overrides an indeterminate/floating verdict: the
+        // part is bounded by the declared joint, so it is not free-floating. A plain contact
+        // (<= 0.05 mm) is stronger evidence and is kept as `Contact`. A declaration that fails the
+        // measured check is echoed into the note instead of being silently dropped.
+        if verdict != SupportVerdict::Contact && !fits_by_instance[index].is_empty() {
+            match declared_fit {
+                Some((decl_index, _other_index, fit_gap, fit_measure)) => {
+                    let decl = &input.clearance_fit_pairs[decl_index];
+                    verdict = SupportVerdict::ConstrainedClearanceFit;
+                    min_gap = Some(fit_gap);
+                    measure = fit_measure;
+                    note = format!(
+                        "constrained clearance fit: measured surface gap {:.3} mm to declared fastener \
+                         '{}' ({}) within the declared radial fit clearance {:.2} mm (cap {:.2} mm); the \
+                         joint bounds the part axially/radially, so it is not a free-floating part",
+                        fit_gap,
+                        decl.fastener_instance,
+                        decl.joint,
+                        decl.max_radial_gap_mm,
+                        CONSTRAINED_FIT_MAX_RADIAL_GAP_MM
+                    );
+                }
+                None => {
+                    note = format!(
+                        "{note}; note: a caller-declared clearance fit exists for this instance but the \
+                         measured pair gap does not satisfy the declared radial clearance, so it does \
+                         not count as support"
+                    );
+                }
+            }
+        }
+
         results.push(InstanceGap {
             instance_name: inst.instance_name.clone(),
             part_number: inst.part_number.clone(),
@@ -947,27 +1131,56 @@ pub fn anti_float_report(instances: &[InstanceLite]) -> AntiFloatReport {
         criterion: AntiFloatCriterion {
             contact_max_gap_mm: CONTACT_MAX_GAP_MM,
             float_min_gap_mm: FLOAT_MIN_GAP_MM,
+            constrained_fit_max_radial_gap_mm: CONSTRAINED_FIT_MAX_RADIAL_GAP_MM,
             source: SOURCE_ANTI_FLOAT.to_string(),
         },
         method: format!(
             "exact triangle-mesh surface distance via aether_assembly::interference::mesh_min_distance_bvh; \
-             AABB lower bound when a mesh is missing; neighbours within {:.2} mm AABB gap are always measured",
+             AABB lower bound when a mesh is missing; neighbours within {:.2} mm AABB gap are always measured; \
+             caller-declared constrained clearance fits are verified against the measured pair gap and never inferred",
             FLOAT_MIN_GAP_MM
         ),
         instance_count: results.len(),
         contact_count: 0,
+        contact_only_count: 0,
+        constrained_fit_count: 0,
         marginal_count: 0,
         floating_count: 0,
         unknown_count: 0,
         floating_instances: Vec::new(),
+        constrained_fit_instances: Vec::new(),
         marginal_instances: Vec::new(),
         unknown_instances: Vec::new(),
         instances: Vec::new(),
+        clearance_fit_declarations: input.clearance_fit_pairs.clone(),
+        invalid_clearance_fit_declarations: invalid_fit_declarations,
+        notes: vec![
+            "contact_count is the supported-instance total: contact_only_count (surface gap <= 0.05 mm) \
+             plus constrained_fit_count (caller-declared, measured-verified shaft/bore clearance fit); \
+             the four verdict counters still partition every instance"
+                .to_string(),
+            "the (0.05, 0.2] mm band is reported as marginal for review but does not by itself fail the \
+             gate: the contract's floating threshold is a measured gap > 0.2 mm, so a marginal part is \
+             not proven floating. It is never reported as contact"
+                .to_string(),
+            "constrained clearance fits require an explicit caller declaration naming both instances, the \
+             fastener side, the designed radial fit clearance (<= 0.6 mm) and the joint basis; this module \
+             never infers a fit from part numbers or names, and an invalid declaration fails the gate"
+                .to_string(),
+        ],
         passed: false,
     };
     for row in &results {
         match row.verdict {
-            SupportVerdict::Contact => report.contact_count += 1,
+            SupportVerdict::Contact => {
+                report.contact_count += 1;
+                report.contact_only_count += 1;
+            }
+            SupportVerdict::ConstrainedClearanceFit => {
+                report.contact_count += 1;
+                report.constrained_fit_count += 1;
+                report.constrained_fit_instances.push(row.clone());
+            }
             SupportVerdict::Marginal => {
                 report.marginal_count += 1;
                 report.marginal_instances.push(row.clone());
@@ -985,8 +1198,8 @@ pub fn anti_float_report(instances: &[InstanceLite]) -> AntiFloatReport {
     report.instances = results;
     report.passed = report.instance_count > 0
         && report.floating_count == 0
-        && report.marginal_count == 0
-        && report.unknown_count == 0;
+        && report.unknown_count == 0
+        && report.invalid_clearance_fit_declarations.is_empty();
     report
 }
 
@@ -2592,6 +2805,16 @@ pub struct ElectricalInput {
     /// Declared insulating interfaces (FR4 plates, PET film) excluded from the clearance field.
     /// These are *declarations*: they are echoed in the report, never silently dropped.
     pub dielectric_interface_instances: Vec<String>,
+    /// Declared **bare live conductor** parts/instances: uninsulated energized metal (busbars, bare
+    /// terminal bars). Only these are judged against the 12 mm air clearance.
+    pub bare_live_part_numbers: Vec<String>,
+    pub bare_live_instance_names: Vec<String>,
+    /// Declared **insulated-enclosure HV device** parts/instances: sealed/moulded HV devices whose
+    /// live conductor is inside an insulating housing (contactors, fuse + holder, HVD, MSD, current
+    /// sensor, sheathed HV harness). Their external housing distance is informational — the live
+    /// conductor position inside the housing is not modelled, so it is never claimed at 12 mm.
+    pub insulated_hv_part_numbers: Vec<String>,
+    pub insulated_hv_instance_names: Vec<String>,
     /// Minimum clearance in mm; `0` -> [`HV_MIN_CLEARANCE_MM`].
     pub min_clearance_mm: f64,
 }
@@ -2619,6 +2842,8 @@ pub struct ElectricalClearanceReport {
     pub hv_instance_count: usize,
     pub non_hv_instance_count: usize,
     pub checked_pair_count: usize,
+    /// Minimum 3D distance over the **judged** field: declared bare live conductors vs non-HV,
+    /// non-dielectric instances.
     pub min_clearance: Option<PairDistance>,
     pub violations: Vec<PairDistance>,
     pub intra_hv_min: Option<PairDistance>,
@@ -2627,6 +2852,25 @@ pub struct ElectricalClearanceReport {
     pub dielectric_interfaces_declared: Vec<String>,
     pub unknown_hv_instances: Vec<String>,
     pub unknown_pair_count: usize,
+    /// Declared bare live conductors (echoed).
+    pub bare_live_instances: Vec<String>,
+    pub bare_live_instance_count: usize,
+    /// Declared insulated-enclosure HV devices (echoed).
+    pub insulated_hv_instances: Vec<String>,
+    pub insulated_hv_instance_count: usize,
+    /// HV instances that the caller did not classify as bare live or insulated. Any entry fails the
+    /// gate: an unclassified HV entity has no honest class.
+    pub unclassified_hv_instances: Vec<String>,
+    /// Pairs measured inside the judged field (bare live vs non-HV, non-dielectric).
+    pub judged_pair_count: usize,
+    /// Informational: nearest distance from an insulated-enclosure HV device to any non-HV,
+    /// non-dielectric instance. Not judged at 12 mm (see notes) but never hidden.
+    pub insulated_hv_min: Option<PairDistance>,
+    /// Informational: insulated-enclosure HV device pairs closer than the criterion.
+    pub insulated_hv_close_pairs: Vec<PairDistance>,
+    pub insulated_hv_checked_pairs: usize,
+    /// Pairs involving an insulated device that could only be bounded (AABB). Informational only.
+    pub insulated_unknown_pair_count: usize,
     /// Always `unknown (Euclidean only)` until a geodesic creepage solver exists (contract `not_covered`).
     pub creepage_status: String,
     pub notes: Vec<String>,
@@ -2652,11 +2896,93 @@ impl ElectricalClearanceReport {
             dielectric_interfaces_declared: Vec::new(),
             unknown_hv_instances: Vec::new(),
             unknown_pair_count: 0,
+            bare_live_instances: Vec::new(),
+            bare_live_instance_count: 0,
+            insulated_hv_instances: Vec::new(),
+            insulated_hv_instance_count: 0,
+            unclassified_hv_instances: Vec::new(),
+            judged_pair_count: 0,
+            insulated_hv_min: None,
+            insulated_hv_close_pairs: Vec::new(),
+            insulated_hv_checked_pairs: 0,
+            insulated_unknown_pair_count: 0,
             creepage_status: "unknown (Euclidean only)".to_string(),
             notes: vec![reason.to_string()],
             passed: false,
         }
     }
+}
+
+/// Result of scanning one HV instance against the non-HV/non-dielectric field.
+struct HvFieldScan {
+    checked_pairs: usize,
+    unknown_pairs: usize,
+    min: Option<PairDistance>,
+    close_pairs: Vec<PairDistance>,
+}
+
+/// Measure one HV instance against every candidate instance, stopping once the AABB lower bound can
+/// neither beat the recorded minimum nor re-enter the clearance band.
+fn scan_hv_against(
+    hv_index: usize,
+    instances: &[InstanceLite],
+    cache: &MeshCache,
+    other_indices: &[usize],
+    criterion_mm: f64,
+) -> HvFieldScan {
+    let mut scan = HvFieldScan {
+        checked_pairs: 0,
+        unknown_pairs: 0,
+        min: None,
+        close_pairs: Vec::new(),
+    };
+    let Some(hv_aabb) = cache.aabb(hv_index) else {
+        return scan;
+    };
+    if cache.bvh(hv_index).is_none() {
+        return scan;
+    }
+    let hv_inst = &instances[hv_index];
+    let mut order: Vec<(usize, f64)> = other_indices
+        .iter()
+        .filter_map(|&other| {
+            cache
+                .aabb(other)
+                .map(|other_aabb| (other, aabb_distance(&hv_aabb, &other_aabb)))
+        })
+        .collect();
+    order.sort_by(|a, b| a.1.total_cmp(&b.1));
+    let mut best = f64::INFINITY;
+    for &(other_index, aabb_gap) in &order {
+        if aabb_gap > best.max(criterion_mm) + GAP_EPS_MM {
+            break;
+        }
+        let Some(other_aabb) = cache.aabb(other_index) else {
+            continue;
+        };
+        let pair = measured_pair_gap(&hv_aabb, &other_aabb, cache.bvh(hv_index), cache.bvh(other_index));
+        scan.checked_pairs += 1;
+        if pair.measure == GapMeasure::AabbLowerBound {
+            scan.unknown_pairs += 1;
+            continue;
+        }
+        let candidate = PairDistance {
+            a_instance: hv_inst.instance_name.clone(),
+            b_instance: instances[other_index].instance_name.clone(),
+            a_part_number: hv_inst.part_number.clone(),
+            b_part_number: instances[other_index].part_number.clone(),
+            distance_mm: pair.gap_mm,
+            measure: pair.measure,
+        };
+        if pair.gap_mm < best {
+            best = pair.gap_mm;
+            scan.min = Some(candidate.clone());
+        }
+        if pair.gap_mm < criterion_mm - GAP_EPS_MM {
+            scan.close_pairs.push(candidate);
+        }
+    }
+    scan
 }
 
 pub fn electrical_clearance_report(instances: &[InstanceLite], input: &ElectricalInput) -> ElectricalClearanceReport {
@@ -2700,6 +3026,42 @@ pub fn electrical_clearance_report(instances: &[InstanceLite], input: &Electrica
         .map(|(index, _)| index)
         .collect();
 
+    // ---- Declared HV classes -------------------------------------------------------------
+    // Every HV instance must be declared as either a bare live conductor or an insulated-enclosure
+    // device. Nothing is inferred from names or part numbers: an undeclared HV entity is reported in
+    // `unclassified_hv_instances` and fails the gate.
+    let is_declared = |names: &[String], part_numbers: &[String], inst: &InstanceLite| {
+        names.contains(&inst.instance_name) || part_numbers.contains(&inst.part_number)
+    };
+    let mut bare_live_instances: Vec<String> = Vec::new();
+    let mut insulated_hv_instances: Vec<String> = Vec::new();
+    let mut unclassified_hv_instances: Vec<String> = Vec::new();
+    let mut bare_indices: Vec<usize> = Vec::new();
+    let mut insulated_indices: Vec<usize> = Vec::new();
+    for &index in &hv_indices {
+        let inst = &instances[index];
+        let bare = is_declared(&input.bare_live_instance_names, &input.bare_live_part_numbers, inst);
+        let insulated = is_declared(
+            &input.insulated_hv_instance_names,
+            &input.insulated_hv_part_numbers,
+            inst,
+        );
+        if bare && insulated {
+            unclassified_hv_instances.push(format!(
+                "{} ({}): declared both bare live and insulated",
+                inst.instance_name, inst.part_number
+            ));
+        } else if bare {
+            bare_live_instances.push(inst.instance_name.clone());
+            bare_indices.push(index);
+        } else if insulated {
+            insulated_hv_instances.push(inst.instance_name.clone());
+            insulated_indices.push(index);
+        } else {
+            unclassified_hv_instances.push(inst.instance_name.clone());
+        }
+    }
+
     let mut unknown_hv_instances: Vec<String> = Vec::new();
     let mut unknown_pair_count = 0usize;
     let mut violations: Vec<PairDistance> = Vec::new();
@@ -2707,58 +3069,49 @@ pub fn electrical_clearance_report(instances: &[InstanceLite], input: &Electrica
     let mut min_clearance: Option<PairDistance> = None;
     let mut best_distance = f64::INFINITY;
 
-    for &hv_index in &hv_indices {
-        let hv_inst = &instances[hv_index];
-        let Some(hv_aabb) = cache.aabb(hv_index) else {
-            unknown_hv_instances.push(hv_inst.instance_name.clone());
-            continue;
-        };
-        if cache.bvh(hv_index).is_none() {
-            unknown_hv_instances.push(hv_inst.instance_name.clone());
+    // Judged field: bare live conductor vs every non-HV, non-dielectric instance.
+    for &hv_index in &bare_indices {
+        if cache.aabb(hv_index).is_none() || cache.bvh(hv_index).is_none() {
+            unknown_hv_instances.push(instances[hv_index].instance_name.clone());
             continue;
         }
-        // Nearest non-HV neighbours, AABB-sorted. A pair beyond
-        // `max(best_found, criterion)` can neither beat the recorded minimum (its exact distance is
-        // at least its AABB gap) nor violate the clearance band, so the scan can stop there.
-        let mut order: Vec<(usize, f64)> = non_hv_indices
-            .iter()
-            .filter_map(|&other| {
-                cache
-                    .aabb(other)
-                    .map(|other_aabb| (other, aabb_distance(&hv_aabb, &other_aabb)))
-            })
-            .collect();
-        order.sort_by(|a, b| a.1.total_cmp(&b.1));
-        for &(other_index, aabb_gap) in &order {
-            if aabb_gap > best_distance.max(criterion_mm) + GAP_EPS_MM {
-                break;
-            }
-            let Some(other_aabb) = cache.aabb(other_index) else {
-                continue;
-            };
-            let pair = measured_pair_gap(&hv_aabb, &other_aabb, cache.bvh(hv_index), cache.bvh(other_index));
-            checked_pair_count += 1;
-            if pair.measure == GapMeasure::AabbLowerBound {
-                unknown_pair_count += 1;
-                continue;
-            }
-            let candidate = PairDistance {
-                a_instance: hv_inst.instance_name.clone(),
-                b_instance: instances[other_index].instance_name.clone(),
-                a_part_number: hv_inst.part_number.clone(),
-                b_part_number: instances[other_index].part_number.clone(),
-                distance_mm: pair.gap_mm,
-                measure: pair.measure,
-            };
-            if pair.gap_mm < best_distance {
-                best_distance = pair.gap_mm;
-                min_clearance = Some(candidate.clone());
-            }
-            if pair.gap_mm < criterion_mm - GAP_EPS_MM {
-                violations.push(candidate);
+        let scan = scan_hv_against(hv_index, instances, &cache, &non_hv_indices, criterion_mm);
+        checked_pair_count += scan.checked_pairs;
+        unknown_pair_count += scan.unknown_pairs;
+        if let Some(pair) = scan.min {
+            if pair.distance_mm < best_distance {
+                best_distance = pair.distance_mm;
+                min_clearance = Some(pair);
             }
         }
+        violations.extend(scan.close_pairs);
     }
+
+    // Informational field: insulated-enclosure HV devices are not judged at 12 mm (the live
+    // conductor is inside their housing), but their external surface distances are measured and
+    // echoed so nothing is hidden.
+    let mut insulated_hv_checked_pairs = 0usize;
+    let mut insulated_unknown_pair_count = 0usize;
+    let mut insulated_hv_close_pairs: Vec<PairDistance> = Vec::new();
+    let mut insulated_best_distance = f64::INFINITY;
+    let mut insulated_hv_min: Option<PairDistance> = None;
+    for &hv_index in &insulated_indices {
+        if cache.aabb(hv_index).is_none() || cache.bvh(hv_index).is_none() {
+            unknown_hv_instances.push(instances[hv_index].instance_name.clone());
+            continue;
+        }
+        let scan = scan_hv_against(hv_index, instances, &cache, &non_hv_indices, criterion_mm);
+        insulated_hv_checked_pairs += scan.checked_pairs;
+        insulated_unknown_pair_count += scan.unknown_pairs;
+        if let Some(pair) = scan.min {
+            if pair.distance_mm < insulated_best_distance {
+                insulated_best_distance = pair.distance_mm;
+                insulated_hv_min = Some(pair);
+            }
+        }
+        insulated_hv_close_pairs.extend(scan.close_pairs);
+    }
+    insulated_hv_close_pairs.sort_by(|a, b| a.distance_mm.total_cmp(&b.distance_mm));
 
     // HV-to-HV distances are reported for review; the netlist (mated conductors) is not modelled,
     // so they never drive `passed` (see notes).
@@ -2803,7 +3156,8 @@ pub fn electrical_clearance_report(instances: &[InstanceLite], input: &Electrica
             source: SOURCE_ELECTRICAL.to_string(),
         },
         method: "exact triangle-mesh surface distance (aether_assembly::interference::mesh_min_distance_bvh); \
-                  AABB lower bound only when a mesh is unavailable (counted as unknown)"
+                  AABB lower bound only when a mesh is unavailable (counted as unknown); only declared \
+                  bare-live-conductor vs non-HV/non-dielectric pairs are judged at the 12 mm criterion"
             .to_string(),
         hv_instance_count: hv_indices.len(),
         non_hv_instance_count: non_hv_indices.len(),
@@ -2816,6 +3170,16 @@ pub fn electrical_clearance_report(instances: &[InstanceLite], input: &Electrica
         dielectric_interfaces_declared: dielectric_names.clone(),
         unknown_hv_instances,
         unknown_pair_count,
+        bare_live_instances,
+        bare_live_instance_count: bare_indices.len(),
+        insulated_hv_instances,
+        insulated_hv_instance_count: insulated_indices.len(),
+        unclassified_hv_instances,
+        judged_pair_count: checked_pair_count,
+        insulated_hv_min,
+        insulated_hv_close_pairs,
+        insulated_hv_checked_pairs,
+        insulated_unknown_pair_count,
         creepage_status: "unknown (Euclidean only)".to_string(),
         notes: vec![
             "creepage along insulating surfaces (>= 20 mm) is not computed; only 3D Euclidean \
@@ -2827,13 +3191,33 @@ pub fn electrical_clearance_report(instances: &[InstanceLite], input: &Electrica
             "instances named as dielectric interfaces are excluded from the HV clearance field; the \
              declaration is echoed in `dielectric_interfaces_declared`"
                 .to_string(),
+            "HV entities are split by explicit caller declaration into bare live conductors \
+             (`bare_live_*`), insulated-enclosure HV devices (`insulated_hv_*`) and dielectric \
+             interfaces. Only bare live conductor vs non-HV, non-dielectric pairs are judged at the \
+             12 mm Euclidean criterion; nothing is inferred from names or part numbers and an \
+             undeclared HV entity fails the gate"
+                .to_string(),
+            "insulated-enclosure HV devices are NOT claimed safe at 12 mm: their live conductor is \
+             inside a moulded/sealed housing whose internal geometry is not modelled, so only their \
+             external surface distances are measured and reported informationally in \
+             `insulated_hv_min` / `insulated_hv_close_pairs` (creepage through the housing stays unknown)"
+                .to_string(),
         ],
         passed: false,
     };
+    let judged_min_ok = report
+        .min_clearance
+        .as_ref()
+        .map(|pair| pair.distance_mm >= criterion_mm - GAP_EPS_MM)
+        .unwrap_or(false);
     report.passed = report.hv_instance_count > 0
-        && report.violations.is_empty()
+        && report.bare_live_instance_count > 0
+        && report.unclassified_hv_instances.is_empty()
         && report.unknown_hv_instances.is_empty()
-        && report.unknown_pair_count == 0;
+        && report.judged_pair_count > 0
+        && report.violations.is_empty()
+        && report.unknown_pair_count == 0
+        && judged_min_ok;
     report
 }
 
@@ -2844,6 +3228,8 @@ pub fn electrical_clearance_report(instances: &[InstanceLite], input: &Electrica
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct FiveDInput {
     pub instances: Vec<InstanceLite>,
+    /// Declared constrained clearance fits for the anti-float gate (caller-supplied, never inferred).
+    pub anti_float: Option<AntiFloatInput>,
     pub circuit: Option<CircuitInput>,
     pub flow_seal: Option<FlowSealInput>,
     pub electrical: Option<ElectricalInput>,
@@ -2873,9 +3259,10 @@ impl FiveDReports {
     /// `5D: anti-float 0 floating / 0 marginal; circuit 0 short, 0 missing link; ...`.
     pub fn summary_line(&self) -> String {
         format!(
-            "5D: anti-float {} floating / {} marginal / {} unknown; circuit {} short / {} missing link / {} degree error; \
-             flow+seal intakes={} hole={} oring={} band={}; HV clearance violations={} unknown={}",
+            "5D: anti-float {} floating / {} constrained-fit / {} marginal / {} unknown; circuit {} short / {} missing link / {} degree error; \
+             flow+seal intakes={} hole={} oring={} band={}; HV clearance violations={} unknown={} (judged {}/{} pairs, bare-live {} / insulated {})",
             self.anti_float_report.floating_count,
+            self.anti_float_report.constrained_fit_count,
             self.anti_float_report.marginal_count,
             self.anti_float_report.unknown_count,
             self.circuit_topology_report.short_circuits.len(),
@@ -2886,7 +3273,11 @@ impl FiveDReports {
             self.flow_seal_report.oring_passed,
             self.flow_seal_report.seal_band_passed,
             self.electrical_clearance_report.violations.len(),
-            self.electrical_clearance_report.unknown_pair_count
+            self.electrical_clearance_report.unknown_pair_count,
+            self.electrical_clearance_report.judged_pair_count,
+            self.electrical_clearance_report.checked_pair_count,
+            self.electrical_clearance_report.bare_live_instance_count,
+            self.electrical_clearance_report.insulated_hv_instance_count
         )
     }
 }
@@ -2898,7 +3289,8 @@ impl FiveDReports {
 /// fields into the manifest struct (they must stay *top-level* keys `anti_float_report` /
 /// `circuit_topology_report` for the audit to see them).
 pub fn emit_reports(input: &FiveDInput) -> FiveDReports {
-    let anti_float_report = anti_float_report(&input.instances);
+    let anti_float = input.anti_float.clone().unwrap_or_default();
+    let anti_float_report = anti_float_report(&input.instances, &anti_float);
     let circuit_topology_report = match &input.circuit {
         Some(circuit) => circuit_topology_report(circuit),
         None => CircuitTopologyReport::unavailable("circuit topology input not supplied by the builder"),

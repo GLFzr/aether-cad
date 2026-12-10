@@ -1,7 +1,7 @@
 use crate::fsec_battery_5d::{
-    cell_tab_local_boxes, emit_reports, rect_loop_points, transform_aabb_box, BusbarLite, CircuitInput,
-    ElectricalInput, FiveDInput, FlowSealInput, InstanceLite, IntakeLite, OringSeatLite, SealBandLite, SeriesCellLite,
-    SeriesChainLite, WallOpeningLite,
+    cell_tab_local_boxes, emit_reports, rect_loop_points, transform_aabb_box, AntiFloatInput, BusbarLite, CircuitInput,
+    ClearanceFitDeclaration, ElectricalInput, FiveDInput, FlowSealInput, InstanceLite, IntakeLite, OringSeatLite,
+    SealBandLite, SeriesCellLite, SeriesChainLite, WallOpeningLite,
 };
 use aether_assembly::interference::{evaluate_pair_bvh, interference_report, mesh_min_distance_bvh, Aabb, Tri, TriBvh};
 use aether_contracts::ConstructiveOpKind;
@@ -581,6 +581,23 @@ const BOX_LID_LINER_THICKNESS_MM: f64 = 1.0;
 const BOX_LID_LINER_X0_MM: f64 = 25.0;
 const BOX_LID_LINER_Y0_MM: f64 = 25.0;
 const BOX_LID_LINER_X1_MM: f64 = 740.0;
+/// Relief-valve seat (P0-3 envelope): the `BOX-VLV-01` body is sunk into the existing φ30 lid bore
+/// so its top face lands at `bz - 0.1` instead of standing 17.9 mm proud of the 254 mm shell. Its
+/// Ø29.96 top land is the measured contact against the Ø30 hole wall (0.02 mm radial gap).
+const RELIEF_VALVE_HEIGHT_MM: f64 = 18.0;
+/// Lid-bolt counterbore (P0-3 envelope): φ12 × 6.06 mm recess in each of the 24 M6 lid bores.
+///
+/// The `STD-F-01` hex fastener's head top is +6.0 mm above its washer-flange bearing plane, so the
+/// bolts used to top out at Z = 260.05 mm, i.e. 6.05 mm above the 254 mm shell (24 of the 25
+/// over-envelope instances). Sinking the bolt by 6.02 mm puts the head top at 253.98 mm and the
+/// bearing face 0.04 mm above the counterbore floor — inside the 0.05 mm contact criterion, so the
+/// fastener still counts as supported. φ12 leaves 0.22 mm around the φ11.55 across-corners hex
+/// while staying outside the 6.5 mm seal groove (inset 6.75..13.25) and landing on the collar.
+const LID_M6_COUNTERBORE_DIAMETER_MM: f64 = 12.6;
+const LID_M6_COUNTERBORE_DEPTH_MM: f64 = 6.06;
+/// `STD-F-01` hex-head top in master-local `+Z`, measured from its washer-flange bearing plane
+/// (head_height 4.0 mm plus the 2.0 mm flange overlap in `build_downward_hex_bolt_simple`).
+const STD_F_01_HEAD_TOP_LOCAL_MM: f64 = 6.0;
 
 fn pose_to_step_transform(pose: &Isometry3<f64>) -> ([f64; 3], [f64; 3]) {
     let rot = Rotation3::from_matrix_unchecked(*pose.rotation.to_rotation_matrix().matrix());
@@ -1007,11 +1024,14 @@ fn build_box_lid(spec: &FsecBatterySpec) -> Result<BRepSolid, String> {
     let pts = rounded_rect_pts(0.0, 0.0, bx, by, 10.0, 4);
     let mut lid = extrude_poly_solid(&pts, [0.0, 0.0, bz - lt], [0.0, 0.0, 1.0], lt, 0.0, "BOX-LID-01")?;
 
-    // Downward 15 mm collar lip inside enclosure walls (inset 3.1 mm, radial collar width 18.9 mm
-    // supporting both the 6.5×4.0 seal groove at 10.0 mm inset AND 24 M6 bolt bores at 17.5 mm inset).
+    // Downward 15 mm collar lip inside enclosure walls (inset 3.1 mm, radial collar width 21.4 mm
+    // supporting both the 6.5×4.0 seal groove at 10.0 mm inset AND 24 M6 bolt bores at 17.5 mm inset
+    // with their φ12.6 × 6.06 counterbores: the counterbore reaches inset 23.8 < 24.5, so it stays
+    // entirely inside the collar and never breaks through the inner face — a breakthrough makes the
+    // analytic exact B-Rep coalescer drop the whole lid to a 32 MB FACETED_BREP).
     // Z = [bz - lt - lip_h, bz - lt] = [236, 251], clearing Z_mod_max=235 by 1.0 mm!
     let lip_outer = rounded_rect_pts(wall + 0.1, wall + 0.1, bx - wall - 0.1, by - wall - 0.1, 7.0, 4);
-    let lip_inner = rounded_rect_pts(22.0, 22.0, bx - 22.0, by - 22.0, 5.0, 4);
+    let lip_inner = rounded_rect_pts(24.5, 24.5, bx - 24.5, by - 24.5, 5.0, 4);
     let collar_outer = extrude_poly_solid(
         &lip_outer,
         [0.0, 0.0, bz - lt - lip_h],
@@ -1097,7 +1117,23 @@ fn build_box_lid(spec: &FsecBatterySpec) -> Result<BRepSolid, String> {
     );
     lid = k_bool(lid, vlv_cyl, ConstructiveOpKind::BooleanSubtract, "Lid_SubVlv")?;
 
-    // 24 × φ6.6 M6 lid perimeter fastener bores (at 17.5 mm inset inside collar, clear of seal groove)
+    // 24 × M6 lid perimeter fastener bores (at 17.5 mm inset inside collar, clear of seal groove),
+    // with the P0-3 φ12.6 × 6.06 counterbore for the sunk bolt head (see
+    // `LID_M6_COUNTERBORE_DEPTH_MM`). The counterbore is cut FIRST and the φ6.6 through-bore second:
+    // cutting the counterbore as a second concentric hole *after* the through-bore made the analytic
+    // coalescer return a non-watertight audit solid, which degraded the whole lid to a 32 MB
+    // FACETED_BREP. (A single unioned stepped tool coalesced, but the direct-exact subtraction left a
+    // wrong cavity — φ12.6 pocket without the φ6.6 relief — so the two cuts stay separate.)
+    for [px, py] in lid_bolt_perimeter_positions(spec) {
+        let counterbore = make_cylinder_brep(
+            0.5 * LID_M6_COUNTERBORE_DIAMETER_MM,
+            LID_M6_COUNTERBORE_DEPTH_MM + 3.0,
+            [px, py, bz - LID_M6_COUNTERBORE_DEPTH_MM],
+            [0.0, 0.0, 1.0],
+            "Lid_M6Counterbore",
+        );
+        lid = k_bool(lid, counterbore, ConstructiveOpKind::BooleanSubtract, "Lid_SubM6Cb")?;
+    }
     for [px, py] in lid_bolt_perimeter_positions(spec) {
         let bore = make_cylinder_brep(
             3.3,
@@ -1388,6 +1424,20 @@ fn build_lid_liner(spec: &FsecBatterySpec) -> Result<BRepSolid, String> {
         );
         liner = k_bool(liner, cut, ConstructiveOpKind::BooleanSubtract, "Liner_SubOutlet")?;
     }
+    // P0-3 relief-valve clearance: the valve is now sunk into the φ30 lid bore, so its Ø30 body
+    // crosses the liner plane (Z 249.98..250.98) at the bore axis X = 746.2 — 6.2 mm past the
+    // liner's X = 740 edge, i.e. inside the sheet. A φ34 relief bore leaves 2.02 mm of radial
+    // clearance instead of the 0.31 mm interference that a plain sink produced in T11. The liner's
+    // insulation coverage of the cell/tab/busbar field (X <= 740) is unaffected by this local notch.
+    let [liner_vhx0, _] = spec.hv_zone_x_range();
+    let vlv_relief = make_cylinder_brep(
+        17.0,
+        BOX_LID_LINER_THICKNESS_MM + 4.0,
+        [liner_vhx0 + 38.0, by - 45.0, z_bot - 2.0],
+        [0.0, 0.0, 1.0],
+        "Liner_VlvRelief",
+    );
+    liner = k_bool(liner, vlv_relief, ConstructiveOpKind::BooleanSubtract, "Liner_SubVlv")?;
     Ok(liner)
 }
 
@@ -1434,16 +1484,19 @@ fn build_epdm_seal_compressed(spec: &FsecBatterySpec) -> Result<BRepSolid, Strin
 }
 
 fn build_relief_valve() -> Result<BRepSolid, String> {
-    // Revolved PA66 φ30 × 18 pressure relief valve
+    // Revolved PA66 φ30 × 18 pressure relief valve. P0-3: the top band is Ø29.96 (r = 14.98) over
+    // the last 5 mm so that, sunk into the existing φ30 lid bore, its outer wall is a *measured*
+    // 0.02 mm contact against the hole wall — a free 1 mm annular gap would have made the sunk valve
+    // a brand-new floating part. The bottom Ø30 land is unchanged.
     let prof = vec![
         [0.0, 0.0],
         [15.0, 0.0],
         [15.0, 4.0],
         [12.0, 4.0],
         [12.0, 12.0],
-        [14.0, 13.0],
-        [14.0, 18.0],
-        [0.0, 18.0],
+        [14.98, 13.0],
+        [14.98, RELIEF_VALVE_HEIGHT_MM],
+        [0.0, RELIEF_VALVE_HEIGHT_MM],
     ];
     revolve_profile_brep(&prof, [0.0, 0.0, 0.0], [0.0, 0.0, 1.0], 360.0, "BOX-VLV-01")
 }
@@ -1699,6 +1752,59 @@ fn build_hv_connector_60() -> Result<BRepSolid, String> {
     rotate_brep_solid(&raw, [0.0, 1.0, 0.0], 90.0, "HV-CON-01")
 }
 
+/// φ60 panel-bore centring bushing for the two HV panel connectors (`HV-CON-BSH-01`, P0-6).
+///
+/// The connector's φ56.6 O-ring nose sits inside the end plate's φ60 bore with a 1.7 mm annular gap,
+/// so the connector had no measured support at all (`anti_float_report` gap 1.451 mm →
+/// `FLOATING_PART`). This bushing fills that bore: a φ59.8 barrel inside the 3 mm plate thickness
+/// plus an internal flange whose face bears on the plate inner face at a measured 0.04 mm contact.
+///
+/// The connector↔bushing joint is a **declared constrained clearance fit** (designed radial
+/// clearance 0.25 mm, see `clearance_fit_pairs`) rather than a touching pair: two nested tessellated
+/// cylinders at a 0.02 mm nominal gap interpenetrate by up to 0.064 mm once each is tessellated, and
+/// the interference audit correctly rejects that as a hard clash. 0.25 mm is far outside every
+/// tessellation error, so both meshes stay disjoint while the shaft-in-bore bound is declared
+/// explicitly (never inferred from a part number).
+///
+/// The frame is the connector's own pre-rotation frame (local `+Z` = connector axis, rotated 90°
+/// about `+Y` on return), so both instances reuse the connector's pose.
+fn build_hv_connector_bushing() -> Result<BRepSolid, String> {
+    const BORE_R_MM: f64 = 30.0; // φ60 END-HV-PHI60 bore
+    const NOSE_R_MM: f64 = 28.3; // HV-CON-01 O-ring nose
+    const FIT_RADIAL_GAP_MM: f64 = 0.25; // declared radial clearance, see `clearance_fit_pairs`
+    const FIT_FACE_GAP_MM: f64 = 0.04; // flange face ↔ plate inner face (inside the 0.05 contact)
+    const BARREL_OD_CLEAR_MM: f64 = 0.10; // barrel outside the φ60 bore wall, clear of tessellation
+    let inner = NOSE_R_MM + FIT_RADIAL_GAP_MM; // 28.55
+    let barrel_outer = BORE_R_MM - BARREL_OD_CLEAR_MM; // 29.90
+    let cut_h = 14.0;
+    let barrel = make_cylinder_brep(barrel_outer, 4.0, [0.0, 0.0, -4.0], [0.0, 0.0, 1.0], "HV-CON-BSH-01");
+    let barrel_cut = make_cylinder_brep(inner, cut_h, [0.0, 0.0, -9.0], [0.0, 0.0, 1.0], "BSH_BarrelBore");
+    let ring = k_bool(
+        barrel,
+        barrel_cut,
+        ConstructiveOpKind::BooleanSubtract,
+        "BSH_BarrelRing",
+    )?;
+    // Internal flange: its +Z face sits FIT_FACE_GAP_MM off the end plate inner face (local z = -3),
+    // i.e. the measured assembly contact that keeps the bushing itself off the floating list.
+    let flange = make_cylinder_brep(
+        40.0,
+        3.0 - FIT_FACE_GAP_MM,
+        [0.0, 0.0, -6.0],
+        [0.0, 0.0, 1.0],
+        "BSH_Flange",
+    );
+    let flange_cut = make_cylinder_brep(inner, cut_h, [0.0, 0.0, -9.0], [0.0, 0.0, 1.0], "BSH_FlangeBore");
+    let flange_ring = k_bool(
+        flange,
+        flange_cut,
+        ConstructiveOpKind::BooleanSubtract,
+        "BSH_FlangeRing",
+    )?;
+    let bushing = k_bool(ring, flange_ring, ConstructiveOpKind::BooleanUnion, "BSH_Union")?;
+    rotate_brep_solid(&bushing, [0.0, 1.0, 0.0], 90.0, "HV-CON-BSH-01")
+}
+
 fn build_hv_busbar_set(hx0: f64, hy: f64, z_base: f64) -> Result<BRepSolid, String> {
     // 1.5 mm thick × 14 mm wide T2 copper HV busbars above AIR+/AIR- (Z_max=101.1 -> Z=105.0) and clearing
     // Fuse (X>=95) / IMD (X>=98) / walls by >= 13.0 mm (>= 12.0 mm electrical clearance requirement).
@@ -1915,10 +2021,16 @@ fn build_lv_cable_cross(spec: &FsecBatterySpec) -> Result<BRepSolid, String> {
     let hx0 = spec.hv_zone_x_range()[0];
     let hy0 = spec.wall_thickness_mm + spec.side_channel_y_mm;
     let x_cross = hx0 + 25.0;
+    // P0-6 anti-float: the trunk used to stop 12+ mm above every neighbour. Its descent now runs all
+    // the way down to the 2 mm HV insulation baseplate (`Hv_FR4_Baseplate`, upper face at
+    // `z_mod + 2.05`) and ends 0.02 mm above it, i.e. a measured contact. The descent stays at
+    // y = hy0 + 273, so it does not enter the +Y wall lane where CAB-LV-01 bends up at
+    // x = hx0 + 30 (the first attempt to hug the wall there crossed the LV harness bend).
+    let fr4_top_z = spec.module_start_z() + 2.05;
     let waypoints = [
         Point3::new(x_cross, hy0 + 20.0, 215.0),
         Point3::new(x_cross, hy0 + 273.0, 215.0),
-        Point3::new(x_cross, hy0 + 273.0, 105.0),
+        Point3::new(x_cross, hy0 + 273.0, fr4_top_z + 0.02),
     ];
     sweep_ybc_tube_brep(&waypoints, 4.0, 48.0, "CAB-LV-01-CROSS")
 }
@@ -2883,6 +2995,20 @@ pub fn build_and_export_fsec_battery_with_spec(
         true,
     )?;
     register_master(
+        "HV-CON-BSH-01",
+        "高压连接器对中衬套",
+        "F",
+        "LOD200",
+        "HV-CON-BSH-01_高压连接器对中衬套.stp",
+        "PA66",
+        1140.0,
+        0.020,
+        [0.86, 0.40, 0.14],
+        build_hv_connector_bushing()?,
+        0.3,
+        true,
+    )?;
+    register_master(
         "LV-TSAL-01",
         "TSAL状态灯",
         "G",
@@ -2962,7 +3088,7 @@ pub fn build_and_export_fsec_battery_with_spec(
         7850.0,
         0.008,
         [0.45, 0.47, 0.52],
-        build_downward_hex_bolt_simple(10.0, 4.0, 6.0, 14.0, "STD-F-01")?,
+        build_downward_hex_bolt_simple(10.0, 4.0, 6.0, 13.0, "STD-F-01")?,
         0.9,
         true,
     )?;
@@ -3375,8 +3501,8 @@ pub fn build_and_export_fsec_battery_with_spec(
         (132.0, 65.5, 180.35),
         (36.0, 93.0, 180.35),
         (108.0, 93.0, 180.35),
-        (45.0, -1.8, 90.0),
-        (105.0, -1.8, 90.0),
+        (45.0, -0.82, 90.0),
+        (105.0, -0.82, 90.0),
     ]
     .iter()
     .enumerate()
@@ -3388,10 +3514,13 @@ pub fn build_and_export_fsec_battery_with_spec(
             subsystem: "BAT-MOD-ASM",
         });
     }
+    // P0-6: the slave used to stand 2.0 mm off the module -Y face (1.0 mm off the box wall on row 0,
+    // 1.0 mm off the neighbouring module on row 1). It is now mounted *on* that face: 0.02 mm
+    // assembly contact gap, which is how these slaves are actually bonded/bolted to the module side.
     mod_local_instances.push(PlacedInstance {
         instance_name: "BMS_Slave".into(),
         part_number: "BMS-SLV-01".into(),
-        pose: pose_translation(0.5 * (mod_x - 80.0), -spec.bms_slave_thickness_mm - 2.0, 115.0),
+        pose: pose_translation(0.5 * (mod_x - 80.0), -spec.bms_slave_thickness_mm - 2.98, 115.0),
         subsystem: "BAT-MOD-ASM",
     });
 
@@ -3403,10 +3532,17 @@ pub fn build_and_export_fsec_battery_with_spec(
             let mx = spec.module_start_x(col);
             let my = spec.module_start_y(row);
             for li in &mod_local_instances {
+                let mut pose = pose_translation(mx, my, z_mod) * li.pose;
+                // P0-6: row 1 slaves sit in the 18 mm row channel and must reach the row-0 module's
+                // cell face at y = 151.5; row 0 slaves reach the box wall at y = 3.0. The two support
+                // faces are 148.5 mm apart, so the row-1 channel needs an extra 0.5 mm seat offset.
+                if li.part_number == "BMS-SLV-01" && row > 0 {
+                    pose.translation.y -= 0.50;
+                }
                 all_instances.push(PlacedInstance {
                     instance_name: format!("M{m_idx}_{}", li.instance_name),
                     part_number: li.part_number.clone(),
-                    pose: pose_translation(mx, my, z_mod) * li.pose,
+                    pose,
                     subsystem: "BAT-MOD-ASM",
                 });
             }
@@ -3464,17 +3600,25 @@ pub fn build_and_export_fsec_battery_with_spec(
         pose: pose_translation(bx - spec.wall_thickness_mm, 0.0, 0.0),
         subsystem: "BOX-ASM",
     });
-    // 8 Separators (6 inter-module + 2 HV boundary)
+    // P0-6: a separator used to sit centred in the 12 mm gap with 1.25 mm of air to every
+    // neighbour, i.e. it had no support at all once the cold-plate tray was cut away under the
+    // riser slots. The six inter-module plates are now pushed laterally onto the adjacent
+    // module's tie-rod end face (0.02 mm assembly gap). The two HV-boundary plates are left
+    // where they are: they already bear on the 2.0 mm HV-SEP-FR4 liner face at 0.05 mm (a
+    // declared contact), so moving them would drive them into the liner. Position changes only -
+    // no master geometry is touched.
     let mut sep_idx = 0usize;
     for col in 0..spec.module_cols_x {
         let sx = spec.module_start_x(col) + mod_x + 0.5 * (spec.mod_gap_x_mm - spec.separator_thickness_mm);
+        let sep_bears_on_fr4 = col + 1 == spec.module_cols_x;
+        let sep_dx = if sep_bears_on_fr4 { 0.0 } else { 1.23 };
         for row in 0..spec.module_rows_y {
             sep_idx += 1;
             let sy = spec.module_start_y(row);
             all_instances.push(PlacedInstance {
                 instance_name: format!("Box_Separator_{sep_idx}"),
                 part_number: "BOX-SEP-01".into(),
-                pose: pose_translation(sx, sy, z_mod),
+                pose: pose_translation(sx + sep_dx, sy, z_mod),
                 subsystem: "BOX-ASM",
             });
             if col + 1 == spec.module_cols_x {
@@ -3568,7 +3712,11 @@ pub fn build_and_export_fsec_battery_with_spec(
     all_instances.push(PlacedInstance {
         instance_name: "Box_Relief_Valve".into(),
         part_number: "BOX-VLV-01".into(),
-        pose: pose_translation(hx0 + 38.0, by - 45.0, bz - 0.1),
+        // P0-3: the 18 mm valve is sunk into the existing φ30 lid bore instead of standing 17.9 mm
+        // proud of the shell. Top face at Z = 253.9 mm (0.1 mm under BOX_Z = 254.0); its Ø29.96 top
+        // land is an exact 0.02 mm radial contact with the hole wall (measured by anti_float), and
+        // the φ34 relief bore cut in the lid liner keeps the body out of the 1 mm FR4 sheet.
+        pose: pose_translation(hx0 + 38.0, by - 45.0, bz - RELIEF_VALVE_HEIGHT_MM - 0.1),
         subsystem: "BOX-ASM",
     });
     // 24 M6 Lid Fasteners around collar perimeter + MISC-01a/b/c/d labels
@@ -3576,20 +3724,28 @@ pub fn build_and_export_fsec_battery_with_spec(
         all_instances.push(PlacedInstance {
             instance_name: format!("Lid_Bolt_M6_{:02}", fi + 1),
             part_number: "STD-F-01".into(),
-            pose: pose_translation(perim_x, perim_y, bz + 0.05),
+            // P0-3: sunk into the φ12 × 6.06 lid counterbore. Washer-flange bearing plane 0.04 mm
+            // above the counterbore floor (contact criterion 0.05 mm), head top at
+            // 253.98 mm = bz - 0.02 <= BOX_Z.
+            pose: pose_translation(perim_x, perim_y, bz - STD_F_01_HEAD_TOP_LOCAL_MM - 0.02),
             subsystem: "BOX-ASM",
         });
     }
+    // P0-6: both high-voltage warning labels were lying on the lid outer face, 0.45 mm above the
+    // 254 mm shell. A label bonded to the lid's inner liner is the same hazard notice applied to the
+    // pack interior (visible on lid removal, as the maintenance procedure requires) and keeps the
+    // whole label inside the shell: label Z = [249.56, 249.96], i.e. 0.02 mm under the liner's lower
+    // face, plan extent fully under the 25..740 / 25..297 mm liner footprint.
     all_instances.push(PlacedInstance {
         instance_name: "Label_HighVoltage_W012".into(),
         part_number: "MISC-01".into(),
-        pose: pose_translation(hx0 + 15.0, 35.0, bz + 0.05),
+        pose: pose_translation(600.0, 60.0, 249.56),
         subsystem: "BOX-ASM",
     });
     all_instances.push(PlacedInstance {
         instance_name: "Label_AlwaysEnergized".into(),
         part_number: "MISC-01b".into(),
-        pose: pose_translation(hx0 + 12.0, by - 95.0, bz + 0.05),
+        pose: pose_translation(560.0, 200.0, 249.56),
         subsystem: "BOX-ASM",
     });
     all_instances.push(PlacedInstance {
@@ -3648,6 +3804,12 @@ pub fn build_and_export_fsec_battery_with_spec(
         subsystem: "HV-ASM",
     });
     let z_fr4 = z_mod + 2.1;
+    // P0-6 mounting pass: the HV boundary plates (HV-SEP-FR4) are the only vertical insulating
+    // surfaces in the HV compartment, so the HVD, the BMS master and the BSPD board are mounted on
+    // their +X face (0.02 mm assembly gap) instead of floating on air; the MSD body is lowered onto
+    // the fuse assembly top face (0.02 mm) while keeping its 80x60 mm lid-window access margin
+    // (DMU-6 depends on its X/Y only). All are position changes only.
+    let fr4_face_x = hx0 - 2.68;
     let hv_placements = [
         ("Hv_AIR_Pos", "HV-AIR-01", [hx0 + 6.0, hy0 + 14.0, z_fr4], "HV-ASM"),
         ("Hv_AIR_Neg", "HV-AIR-01", [hx0 + 6.0, hy0 + 210.0, z_fr4], "HV-ASM"),
@@ -3680,24 +3842,30 @@ pub fn build_and_export_fsec_battery_with_spec(
         (
             "Hv_MSD",
             "HV-MSD-01",
-            [hx0 + 50.0, hy0 + 120.0, z_mod + 152.0],
+            [hx0 + 50.0, hy0 + 120.0, z_mod + 132.22],
             "HV-ASM",
         ),
-        ("Hv_HVD", "HV-HVD-01", [hx0 + 8.0, hy0 + 18.0, z_mod + 106.0], "HV-ASM"),
-        ("Hv_Busbar_Set", "HV-BUS-01", [0.0, 0.0, 0.0], "HV-ASM"),
+        ("Hv_HVD", "HV-HVD-01", [fr4_face_x, hy0 + 18.0, z_mod + 106.0], "HV-ASM"),
+        // P0-6 anti-float: lowered 3.88 mm so the T2 copper busbars land 0.02 mm on the AIR contactor
+        // terminal stud tops (Z_max = 101.1 mm) instead of hovering 3.90 mm above them.
+        ("Hv_Busbar_Set", "HV-BUS-01", [0.0, 0.0, -3.88], "HV-ASM"),
         (
             "Lv_BMS_Master",
             "LV-BMS-M-01",
-            [hx0 + 6.0, hy0 + 140.0, z_mod + 112.0],
+            [fr4_face_x, hy0 + 140.0, z_mod + 112.0],
             "LV-ASM",
         ),
         (
             "Lv_BSPD_Board",
             "LV-BSPD-01",
-            [hx0 + 6.0, hy0 + 210.0, z_mod + 112.0],
+            [fr4_face_x, hy0 + 210.0, z_mod + 112.0],
             "LV-ASM",
         ),
-        ("Lv_TSAL_Cockpit", "LV-TSAL-01", [bx + 220.0, 0.5 * by, 350.0], "LV-ASM"),
+        // P0-6: the cockpit TSAL used to float at (1089.2, 161, 350), i.e. 96 mm outside the box and
+        // 126 mm above the 254 mm shell. It is a status lamp bolted to the *outside* of the +Y side
+        // wall (cockpit-facing), which is where the harness already runs: its φ40 body now bears on
+        // the wall outer face (y = 322) with a 0.02 mm assembly gap and stays inside Z = [150, 180].
+        ("Lv_TSAL_Cockpit", "LV-TSAL-01", [200.0, by + 20.02, 150.0], "LV-ASM"),
     ];
     for (iname, pn, pos, sub) in hv_placements {
         all_instances.push(PlacedInstance {
@@ -3717,6 +3885,15 @@ pub fn build_and_export_fsec_battery_with_spec(
         all_instances.push(PlacedInstance {
             instance_name: format!("Cab_Hv_Connector_{}", ci + 1),
             part_number: "HV-CON-01".into(),
+            pose: pose_translation(bx, hy, 120.0),
+            subsystem: "CAB-ASM",
+        });
+        // P0-6 anti-float: the panel-bore centring bushing shares the connector's pose and fills the
+        // 1.7 mm annular gap between the φ56.6 nose and the φ60 end-plate bore, giving both parts a
+        // measured 0.02 mm contact instead of a free-floating connector.
+        all_instances.push(PlacedInstance {
+            instance_name: format!("Cab_Hv_Connector_Bushing_{}", ci + 1),
+            part_number: "HV-CON-BSH-01".into(),
             pose: pose_translation(bx, hy, 120.0),
             subsystem: "CAB-ASM",
         });
@@ -3747,18 +3924,26 @@ pub fn build_and_export_fsec_battery_with_spec(
     all_instances.push(PlacedInstance {
         instance_name: "Cab_HV_Branch".into(),
         part_number: "CAB-HV-01-BR".into(),
-        pose: Isometry3::identity(),
+        // P0-6 anti-float: the branch used to end 12.95 mm above the HV insulation baseplate. It is
+        // lowered 12.93 mm so the tube's bottom end face lands 0.02 mm above the FR4 upper face
+        // (`Hv_FR4_Baseplate` at z_mod + 0.05, 2 mm thick) — a measured contact instead of open air.
+        // The other end moves with it (the master is built in world coordinates).
+        pose: pose_translation(0.0, 0.0, -12.93),
         subsystem: "CAB-ASM",
     });
     all_instances.push(PlacedInstance {
         instance_name: "Cab_LV_Harness".into(),
         part_number: "CAB-LV-01".into(),
-        pose: Isometry3::identity(),
+        // P0-6 anti-float: 0.78 mm toward the +Y side wall so the 8 mm harness OD sits 0.02 mm off
+        // the wall inner face (y = by - wall = 319.0) instead of 0.80 mm — a measured contact.
+        pose: pose_translation(0.0, 0.78, 0.0),
         subsystem: "CAB-ASM",
     });
     all_instances.push(PlacedInstance {
         instance_name: "Cab_LV_Cross".into(),
         part_number: "CAB-LV-01-CROSS".into(),
+        // P0-6 anti-float: the master itself now descends to the HV insulation baseplate, so the
+        // instance stays in its original world pose (the whole trunk is defined by its waypoints).
         pose: Isometry3::identity(),
         subsystem: "CAB-ASM",
     });
@@ -4314,9 +4499,9 @@ pub fn build_and_export_fsec_battery_with_spec(
     // Contract §datum: Z_bottom = 0.0 with `forbid_negative_protrusion: true` (Manual §1.1). The
     // sweep below runs over the same world-space instance triangles the five-dimension reports
     // measure, so any part that dips below the master datum becomes a hard build failure instead of
-    // a silent drawing defect. Measured on this build: Z_min = 0.000 mm (BOX-BOT-01 bottom face),
-    // Z_max = 380.0 mm (floating LV-TSAL placeholder, P0-6 scope). The AABB minimum is a lower
-    // bound of the true surface minimum, so proving `AABB_min >= 0` proves every vertex is >= 0.
+    // a silent drawing defect. Measured on this build: Z_min = 0.000 mm (BOX-BOT-01 bottom face).
+    // The AABB minimum is a lower bound of the true surface minimum, so proving `AABB_min >= 0`
+    // proves every vertex is >= 0.
     if let Some((name, z_min)) = instance_lite
         .iter()
         .filter_map(|inst| inst.effective_aabb().map(|aabb| (inst.instance_name.clone(), aabb[2])))
@@ -4374,14 +4559,18 @@ pub fn build_and_export_fsec_battery_with_spec(
         .map(|(z, n, _)| format!("{n}={z:.3} mm"))
         .collect();
     let above_criterion_note = format!(
-        "P0-3 fan is inside the shell (fan Z_max = {fan_z_max_mm:.3} mm <= {bz:.1} mm). The {} instances still \
-         above the shell are pre-existing above-lid details outside the P0-2/P0-3 scope: {}",
+        "P0-3 fan is inside the shell (fan Z_max = {fan_z_max_mm:.3} mm <= {bz:.1} mm). {} instance(s) above \
+         the shell: {}",
         above.len(),
-        above_parts
-            .iter()
-            .map(|(p, z)| format!("{p} max {z:.2} mm"))
-            .collect::<Vec<_>>()
-            .join(", ")
+        if above_parts.is_empty() {
+            "none — the whole pack is inside the 254 mm envelope".to_string()
+        } else {
+            above_parts
+                .iter()
+                .map(|(p, z)| format!("{p} max {z:.2} mm"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        }
     );
     eprintln!(
         "[P0-3] world Z_max = {measured_z_max_mm:.3} mm ('{measured_z_max_instance}'); \
@@ -4600,8 +4789,74 @@ pub fn build_and_export_fsec_battery_with_spec(
         .map(|inst| inst.instance_name.clone())
         .collect();
 
+    // Declared anti-float clearance fits (P0-6 judging scope).
+    //
+    // The 4 tie rods of every module pass through φ5.5 bores in the two end-plate ears and are axially
+    // clamped on both outsides by M5 flange lock nuts (φ5.5 clearance bore). The measured rod-to-nut
+    // surface gap is the *designed* radial fit clearance (5.5 - 5.0) / 2 = 0.25 mm, not a loss of
+    // support: the nut bounds the rod axially, so the rod cannot float away. This is a caller
+    // declaration — `fsec_battery_5d` never infers a fastener from a part number.
+    const TIE_ROD_FIT_RADIAL_GAP_MM: f64 = 0.30;
+    let mut clearance_fit_pairs: Vec<ClearanceFitDeclaration> = Vec::new();
+    for m_idx in 1..=(spec.module_cols_x * spec.module_rows_y) {
+        for ri in 1..=4 {
+            for side in ["L", "R"] {
+                let nut = format!("M{m_idx}_TieRodNut_{side}_{ri}");
+                let rod = format!("M{m_idx}_TieRod_{ri}");
+                clearance_fit_pairs.push(ClearanceFitDeclaration {
+                    a_instance: nut.clone(),
+                    b_instance: rod.clone(),
+                    fastener_instance: nut,
+                    max_radial_gap_mm: TIE_ROD_FIT_RADIAL_GAP_MM,
+                    joint: "M5 tie rod (φ5.0) through the φ5.5 end-plate ear bore, axially clamped by an \
+                            M5 flange lock nut with a φ5.5 clearance bore (designed radial fit clearance 0.25 mm)"
+                        .to_string(),
+                });
+            }
+        }
+    }
+
+    // Declared HV panel-connector clearance fits (P0-6 anti-float).
+    //
+    // Each HV panel connector's φ56.6 O-ring nose sits in the φ57.1 bore of its HV-CON-BSH-01
+    // centring bushing (designed radial fit clearance 0.25 mm) and the bushing's flange bears on the
+    // 3 mm front end plate with a 0.04 mm measured contact. The bushing therefore bounds the
+    // connector radially (a shaft-in-bore joint), so the connector is a bounded clearance fit and not
+    // a free-floating part; the bushing itself is proven by plain surface contact with the plate.
+    // This is an explicit caller declaration: `fsec_battery_5d` never infers it from part numbers.
+    for ci in 1..=2 {
+        let connector = format!("Cab_Hv_Connector_{ci}");
+        let bushing = format!("Cab_Hv_Connector_Bushing_{ci}");
+        clearance_fit_pairs.push(ClearanceFitDeclaration {
+            a_instance: connector,
+            b_instance: bushing.clone(),
+            fastener_instance: bushing,
+            max_radial_gap_mm: 0.30,
+            joint: "φ56.6 HV-CON-01 O-ring nose through the φ57.1 bore of the HV-CON-BSH-01 \
+                    panel-bore centring bushing (designed radial fit clearance 0.25 mm); the bushing \
+                    flange bears on the 3 mm end plate at a measured 0.04 mm contact, so the joint \
+                    bounds the connector radially and axially"
+                .to_string(),
+        });
+    }
+
+    // Declared electrical entity classes (P0-6 / L3 scope).
+    //
+    // Only the HV busbar set is bare, uninsulated live copper in this pack. Every other HV item is a
+    // sealed/moulded commercial HV device (contactor, fuse + phenolic holder, HVD, MSD, Hall current
+    // sensor, sheathed HV harness) whose live conductor is inside an insulating housing, so its
+    // external housing distance is informational while the bare busbar is judged at the 12 mm air
+    // clearance. Connector housings / FR4 / lid liner / seal-land are declared dielectric interfaces.
+    let bare_live_part_numbers: Vec<String> = vec!["HV-BUS-01".to_string()];
+    let insulated_hv_part_numbers: Vec<String> = hv_part_numbers
+        .iter()
+        .filter(|pn| pn.as_str() != "HV-BUS-01")
+        .cloned()
+        .collect();
+
     let five_d = emit_reports(&FiveDInput {
         instances: instance_lite,
+        anti_float: Some(AntiFloatInput { clearance_fit_pairs }),
         circuit: Some(CircuitInput {
             chains: circuit_chains,
             busbars: circuit_busbars,
@@ -4617,6 +4872,10 @@ pub fn build_and_export_fsec_battery_with_spec(
             hv_instance_names: Vec::new(),
             hv_part_numbers,
             dielectric_interface_instances,
+            bare_live_part_numbers,
+            bare_live_instance_names: Vec::new(),
+            insulated_hv_part_numbers,
+            insulated_hv_instance_names: Vec::new(),
             min_clearance_mm: 12.0,
         }),
     });

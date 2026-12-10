@@ -36,9 +36,10 @@
     "BAT-MOD-ASM", "BOX-ASM", "THM-ASM", "HV-ASM", "LV-ASM", "CAB-ASM"
   ],
   "mass_budget_kg": {
-    "target": 77.0,
+    "target": 71.8,
     "tolerance": 1.5,
-    "geom_vs_bom_max_pct": 3.0
+    "geom_vs_bom_max_pct": 3.0,
+    "source_decision": "DEC-04"
   },
   "required_drawing_viewbox": [420.0, 297.0],
   "exempt_external_instances": [],
@@ -67,6 +68,14 @@
       "rationale": "交接单原要求在 exports/ 固化，但 /exports/ 在 .gitignore 中被忽略且零跟踪文件——上一轮契约因此丢失，导致交接单声称的 P0=13/P1=31 基线不可复现。改为版控路径可根治此问题。",
       "approved_by": "lead (接管决策)",
       "consequence": "审计命令须显式 --contract docs/spec_contract.json。"
+    },
+    {
+      "id": "DEC-04-mass-budget",
+      "question": "整包质量目标：手册 B-04 的 77.0±1.5 kg（称 BOM 76.97）vs 修正设计后的实际 BOM",
+      "resolution": "整包 BOM 目标 = 71.8 ± 1.5 kg",
+      "rationale": "手册 B-04 的 76.97 kg 可逐行复现自 器件BOM.csv 合计 76.972 kg，但其中 THM-FIN-01 = 6.790 kg 对应的是已被判定为错误的旧翅片（面积 2.313 m²，超设计值 4.2 倍）。修正后翅片 0.5715 m² / 1.2076 kg，另新增 BAT-XLINK-01×16、BOX-LID-LINER-01、BOX-RIM-01 共 0.423 kg。重算：76.972 − 6.790 + 1.2076 + 0.423 = 71.81 kg。故手册 77.0 已失效于修正设计，容差 ±1.5 沿用 B-04。",
+      "approved_by": "lead 裁决（基于 器件BOM.csv 逐行核算）；建议工程师复评确认",
+      "consequence": "MANUAL_TARGET_MASS_KG 与契约统一为 71.8；模型侧 BOM 必须逐行与 器件BOM.csv 对齐（含翅片修正），禁止两套口径并存。"
     }
   ],
 
