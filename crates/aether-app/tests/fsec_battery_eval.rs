@@ -5,10 +5,16 @@
 //! 「实测值 + 期望值 + 件号/实例名」。
 //!
 //! 已锁定的基线（`cargo run -p aether-app -- --build-fsec-battery` 可重测）：
-//! * 实例 **861** / master **63**（exact **62** + faceted **1**，faceted 仅 `BOX-VLV-01`）/ BOM 行 46 / PMI 件 6
+//! * 实例 **861** / master **63**（exact **63** + faceted **0**，`BOX-VLV-01` 已按 T13 改为精确圆柱/圆台
+//!   堆叠，全库不再有任何 FACETED_BREP 退化）/ BOM 行 46 / PMI 件 6
 //!   （T12 增量：+2 实例 / +1 master / +1 BOM 行 = `HV-CON-BSH-01` 高压连接器对中衬套，2 个实例）
 //! * 包络 **[869.2, 322.0, 254.0] mm**，模块包络 [162.3, 131.0, 198.0] mm
-//! * BOM 质量 **70.4138 kg**（手册 B-04 目标 69.9 ± 1.5 kg）
+//! * BOM 质量 **71.2040 kg**（契约 DEC-04 `mass_budget_kg` = 71.8 ± 1.5 kg = **[70.3, 73.3] kg**；
+//!   T14 基线同步：常量从手册旧口径 69.9 对齐到 DEC-04 的 71.8，容差 ±1.5 不变）
+//! * **T14 质量模型（DEC-05）**：34 个先前漂移件全部收敛 —— 自制件（箱体板件/端板/支架/冷板基座）
+//!   用真实材料密度且 BOM 登记 = 实测几何质量；外购/简化代理件（线束/NTC/标签/密封条/阀内件/
+//!   标准件/高压铜排代理）为质量等效实体（`mass_model = "mass_equivalent"` +
+//!   `vendor_mass_kg`）。活跃件几何 vs BOM 偏差 **0 件 >3%**，整包 `total_geom_mass_kg` ≈ BOM 质量。
 //! * `CFG_Assembly` 硬干涉 **0**；`CFG_Design` 32 个预期导热垫干涉、0 个意外干涉
 //! * 电气拓扑 8 链 × 16 芯：短路 / 漏接 / 度数错误 / 未焊汇流排 **全 0**
 //! * 风道与密封：2 个直视进风口、8 个已封堵壁孔、2 个 O 型圈落座、密封带闭合、翅片基板接触
@@ -125,13 +131,13 @@ fn fsec_128s1p_battery_pack_step_and_engineering_audit_pass() {
         rep.unique_master_steps
     );
     assert_eq!(
-        rep.exact_brep_masters, 62,
-        "exact_brep_masters = {}（期望精确 62）",
+        rep.exact_brep_masters, 63,
+        "exact_brep_masters = {}（期望精确 63：T13 把 BOX-VLV-01 从 40 段回转网格改为精确圆柱/圆台堆叠后，全部 master 均为精确 B-Rep）",
         rep.exact_brep_masters
     );
     assert_eq!(
-        rep.faceted_brep_masters, 1,
-        "faceted_brep_masters = {}（期望精确 1，仅 BOX-VLV-01 诚实退化为 FACETED_BREP）",
+        rep.faceted_brep_masters, 0,
+        "faceted_brep_masters = {}（期望精确 0：T13 后不再有任何 FACETED_BREP 退化件）",
         rep.faceted_brep_masters
     );
     assert_eq!(
@@ -151,8 +157,40 @@ fn fsec_128s1p_battery_pack_step_and_engineering_audit_pass() {
         .collect();
     assert_eq!(
         faceted_masters,
-        vec![("BOX-VLV-01", "FACETED_BREP")],
-        "FACETED_BREP master 列表 = {faceted_masters:?}（期望仅 BOX-VLV-01；任何多出来的退化都是不诚实表示）"
+        Vec::<(&str, &str)>::new(),
+        "FACETED_BREP master 列表 = {faceted_masters:?}（期望空；T13 后任何退化都是不诚实表示）"
+    );
+    // T13：泄压阀原为 40 段回转网格（无 exact_brep → FACETED_BREP，3 项 P1）。改为精确圆柱/圆台
+    // 堆叠后必须逐项对上：精确 B-Rep、MANIFOLD_SOLID_BREP、水密，且体积与改前回转体完全一致。
+    let valve = find_part(&rep, "BOX-VLV-01");
+    assert_eq!(
+        valve.step_repr_kind, "MANIFOLD_SOLID_BREP",
+        "BOX-VLV-01 step_repr_kind = {}（期望 MANIFOLD_SOLID_BREP：密封面不允许 FACETED 退化）",
+        valve.step_repr_kind
+    );
+    assert!(valve.has_exact_brep, "BOX-VLV-01 has_exact_brep = false（期望 true）");
+    assert!(valve.is_watertight, "BOX-VLV-01 is_watertight = false（期望 true）");
+    assert!(
+        (valve.volume_mm3 - 10545.4536).abs() <= 0.01,
+        "BOX-VLV-01 volume = {:.4} mm³（期望精确堆叠复现原回转体解析体积 10545.4536 mm³，|Δ| ≤ 0.01）",
+        valve.volume_mm3
+    );
+
+    // T13：活跃装配实例只允许一种 LOD 标签（原 `MIXED_ACTIVE_LOD` P1：活跃集混用 LOD100/LOD200）。
+    // 非活跃导出件（`BAT-CELL-01-LOD100` / LOD300 变体 / 未使用的 `BOX-SEAL-01` 等 qty=0 记录）
+    // 保留各自 LOD 语义，因此集合只对 `qty_in_pack > 0` 的活跃 master 取样。
+    let mut active_lods: Vec<&str> = rep
+        .parts
+        .iter()
+        .filter(|p| p.qty_in_pack > 0)
+        .map(|p| p.lod.as_str())
+        .collect();
+    active_lods.sort_unstable();
+    active_lods.dedup();
+    assert_eq!(
+        active_lods,
+        vec!["LOD200"],
+        "活跃实例 LOD 集合 = {active_lods:?}（期望只含 'LOD200'；混用 LOD = MIXED_ACTIVE_LOD）"
     );
     let inconsistent_repr: Vec<&str> = rep
         .parts
@@ -209,7 +247,9 @@ fn fsec_128s1p_battery_pack_step_and_engineering_audit_pass() {
         rep.module_envelope_mm, expected_module_envelope
     );
 
-    // BOM 质量只用手册容差区间 69.9 ± 1.5 kg，不外扩。
+    // BOM 质量只用契约 DEC-04 `mass_budget_kg` 的 71.8 ± 1.5 kg 区间，不外扩。
+    // （T14 基线同步：`MANUAL_TARGET_MASS_KG` 由手册旧口径 69.9 对齐到契约既定值 71.8；
+    //   容差 ±1.5 kg 与判据语义不变，区间 = [70.3, 73.3] kg。）
     let target_mass = FsecBatterySpec::MANUAL_TARGET_MASS_KG;
     let mass_tol = FsecBatterySpec::MANUAL_MASS_TOL_KG;
     assert!(
@@ -219,6 +259,38 @@ fn fsec_128s1p_battery_pack_step_and_engineering_audit_pass() {
         target_mass - mass_tol,
         target_mass + mass_tol,
         rep.total_geom_mass_kg
+    );
+
+    // ------------------------------------------------------------------
+    // 2b. DEC-05 质量模型（T14）：活跃件几何质量 vs BOM 质量必须全部 ≤3%（PART_MASS_DRIFT → 0）
+    //     口径：自制件 BOM 登记 = 实测几何质量（真实材料密度）；外购/简化代理件为质量等效实体。
+    // ------------------------------------------------------------------
+    let mass_drift_parts: Vec<String> = rep
+        .parts
+        .iter()
+        .filter(|p| p.qty_in_pack > 0 && p.unit_mass_bom_kg > 1e-6)
+        .filter_map(|p| {
+            let pct = (p.unit_mass_geom_kg - p.unit_mass_bom_kg).abs() / p.unit_mass_bom_kg * 100.0;
+            (pct > 3.0).then(|| {
+                format!(
+                    "{}(geom={:.5} bom={:.5} {:.1}%, {:?})",
+                    p.part_number, p.unit_mass_geom_kg, p.unit_mass_bom_kg, pct, p.mass_model
+                )
+            })
+        })
+        .collect();
+    assert!(
+        mass_drift_parts.is_empty(),
+        "活跃件几何质量 vs BOM 质量偏差 >3% 的件（期望 0 件，PART_MASS_DRIFT）：{mass_drift_parts:?}"
+    );
+    // 整包两种口径的总质量必须一致（DEC-05 的目标：几何不再给出假质量）。
+    let mass_basis_gap = (rep.total_bom_mass_kg - rep.total_geom_mass_kg).abs();
+    assert!(
+        mass_basis_gap <= 0.5,
+        "整包 total_bom_mass_kg = {:.4} kg vs total_geom_mass_kg = {:.4} kg 相差 {:.4} kg（DEC-05 要求 ≤0.5 kg；>0.5 说明仍有活性件几何质量失真）",
+        rep.total_bom_mass_kg,
+        rep.total_geom_mass_kg,
+        mass_basis_gap
     );
 
     // ------------------------------------------------------------------

@@ -6,14 +6,12 @@ use crate::fsec_battery_5d::{
 use aether_assembly::interference::{evaluate_pair_bvh, interference_report, mesh_min_distance_bvh, Aabb, Tri, TriBvh};
 use aether_contracts::ConstructiveOpKind;
 use aether_kernel::brep::{
-    boolean_brep_fast, diagnose_triangle_mesh_open_edges, make_box_brep, make_cylinder_brep,
+    boolean_brep_fast, diagnose_triangle_mesh_open_edges, make_box_brep, make_cone_brep, make_cylinder_brep,
     validate_triangle_mesh_manifold, BRepSolid,
 };
 use aether_kernel::exact_boolean::extrude_polygon_exact;
 use aether_kernel::exact_brep::StepPmiAnnotation;
-use aether_kernel::exact_features::{
-    revolve_profile_brep, rotate_brep_solid, solid_from_exact_brep, translate_brep_solid,
-};
+use aether_kernel::exact_features::{rotate_brep_solid, solid_from_exact_brep, translate_brep_solid};
 use aether_kernel::hlr_drafting::{
     AnalyticalHlrEngine, DimensionSeed, DimensionTolerance, DrawingSpec, SectionDimensionSpec, SectionDimensionTarget,
     SectionPlane,
@@ -120,7 +118,14 @@ impl FsecBatterySpec {
     pub const MANUAL_DRAFT_BOX_Y_MM: f64 = 310.0;
     pub const MANUAL_DRAFT_BOX_Z_MM: f64 = 254.0;
     pub const MANUAL_DRAFT_MOD_X_MM: f64 = 143.5;
-    pub const MANUAL_TARGET_MASS_KG: f64 = 69.9;
+    /// DEC-04（`docs/spec_contract.json` → `mass_budget_kg`）：整包 BOM 目标 71.8 ± 1.5 kg。
+    ///
+    /// T14 基线同步：此处原为手册 B-04 的过时值 69.9（手册口径按旧翅片 6.790 kg 计），DEC-04 已
+    /// 裁决重算为 71.81 kg（旧翅片 6.790 → 修正翅片 1.2076 + 新增 BAT-XLINK-01/BOX-LID-LINER-01/
+    /// BOX-RIM-01 共 0.423 kg），并把 `MANUAL_TARGET_MASS_KG` 与契约统一为 71.8。故本次只把常量
+    /// 对齐到契约既定值，容差 ±1.5 与判据语义均未放宽（区间由 [68.4, 71.4] 变为契约的
+    /// [70.3, 73.3] kg）。
+    pub const MANUAL_TARGET_MASS_KG: f64 = 71.8;
     pub const MANUAL_MASS_TOL_KG: f64 = 1.5;
 
     pub fn cells_per_module(&self) -> usize {
@@ -278,6 +283,74 @@ impl FsecBatterySpec {
     }
 }
 
+/// DEC-05（Lead 裁决，T14）质量模型。
+///
+/// 整包质量/质心必须服务整车质量预算：自制件的质量由我方设计几何决定，而外购件/简化代理几何的
+/// 质量不能由空心或简化的 STEP 实体说了算。故每个 master 只允许两种口径：
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FsecMassModel {
+    /// **自制作**（钣金/机加/挤出）：几何必须真实 —— 用真实材料密度乘实测体积计算几何质量，并把
+    /// BOM 登记质量重算为同一实测几何质量（`bom_mass_source = "geometry_recalc"`）。
+    /// DEC-05：这些件的 BOM 必须服从设计几何，`器件BOM.csv` 的旧估算值/过时口径按实测修正。
+    Material,
+    /// **外购件 / 简化代理件**：BOM 质量（`器件BOM.csv`）为权威 —— 反算等效密度
+    /// `ρ_eq = m_bom / V`，把 STEP 实体变成**质量等效实体**，使 `unit_mass_geom_kg ==
+    /// unit_mass_bom_kg`。manifest 同时写 `vendor_mass_kg`；`density_kg_m3` 仍保留真实材料密度
+    /// 作为「另注」，真实密度不参与质量计算。
+    MassEquivalent,
+}
+
+/// DEC-05 分类（自制件）：质量由设计几何决定，BOM 登记 = 实测几何质量（真实材料密度）。
+///
+/// 均为钣金/机加/挤出件：箱体底板/盖板/侧板/前端板、安装支架、模组端板、冷板基座。
+/// 它们的 BOM 行原先按「名义板厚 × 外廓」手工估算，未计入止口、加强筋、止口密封槽、24×M6
+/// 沉孔、减重腔与线束过孔，因此登记值与设计几何质量偏差 6～88 %；按 DEC-05 一律由设计几何重算。
+const SELF_MADE_PART_NUMBERS: &[&str] = &[
+    "BAT-EP-01",        // 模组端板 130×198×6 6061-T6（机加，含拉杆孔/减重）
+    "BOX-BOT-01",       // 底板 798×310×4 6061-T6（含加强筋/安装孔）
+    "BOX-LID-01",       // 盖板 869.2×322×3 6061-T6（含 15 mm 止口、密封槽、24×M6 沉孔、出风窗）
+    "BOX-SIDE-01",      // 侧板 798×254×3 6061-T6（含折边/过孔）
+    "BOX-SIDE-01_M",    // 侧板镜像件（与 BOX-SIDE-01 同几何，独立 master）
+    "BOX-END-01-FRONT", // 前端板 310×254×3 6061-T6（含高压/信号开孔，与 REAR 不同件）
+    "BOX-BRK-01",       // 安装支架 90×70×5 + 角板 6061-T6
+    "THM-PLATE-01",     // 冷板基座/铝托板 6061-T6 3 mm
+];
+
+/// DEC-05 分类（外购件 / 简化代理件）：`器件BOM.csv` 质量为权威 → 质量等效实体。
+///
+/// 组成：线束（CAB-*）、NTC/绝缘纸/导热垫等市售材料件、标签（MISC-*）、密封条与阀体内件、
+/// 高低压电器（继电器/熔断器/连接器/MSD/传感器/LED）、标准紧固件，以及为质量预算服务而做成
+/// 简化代理实体的高压铜排组（`HV-BUS-01` 仅建近似母排段，其 STEP 体积不代表真实铜排）。
+const MASS_EQUIVALENT_PART_NUMBERS: &[&str] = &[
+    "BAT-PAD-01",       // 导热垫（外购硅胶垫，压缩态代理几何）
+    "BAT-INS-01",       // PET 绝缘纸 U 形件（外购薄膜）
+    "BAT-ROD-01-INST",  // M5×200 拉杆 8.8（外购标准件）
+    "BAT-NTC-01",       // NTC 10k B3950（外购，含引线/护套）
+    "BMS-SLV-01",       // BMS 从机 16S（外购板卡）
+    "BOX-SEAL-01-COMP", // EPDM 密封条压缩态（外购，压缩代理几何）
+    "BOX-VLV-01",       // 泄压阀 15 kPa（外购）
+    "HV-AIR-01",        // 主继电器 EV200（外购）
+    "HV-FUB-01",        // 熔断器底座（外购）
+    "HV-MSD-01",        // 维护插头 MSD 300 A（外购）
+    "HV-CON-02",        // 信号连接器 26 pin（外购）
+    "HV-FR4-01",        // 高压区绝缘底板 FR4 2 mm（外购板）
+    "HV-BUS-01",        // 高压区铜排组（简化代理几何，BOM 0.18 kg 为权威）
+    "HV-CON-BSH-01",    // 连接器对中衬套（外购）
+    "LV-TSAL-01",       // TSAL 状态灯（外购）
+    "CAB-HV-01",        // 高压线束总成 35 mm²（外购，含铜芯/端子/护套）
+    "CAB-LV-01",        // 低压线束（外购）
+    "STD-F-01",         // 标准螺栓
+    "STD-F-M5-01",      // 标准螺栓 M5
+    "STD-F-M10-01",     // 标准螺栓 M10
+    "STD-F-RN-M5",      // 铆螺母 M5
+    "STD-F-NUT-M5",     // 螺母 M5
+    "MISC-01",          // 高压警示标签
+    "MISC-01b",         // 始终带电标签
+    "MISC-01c",         // 高压标签
+    "MISC-01d",         // 充电机铭牌
+];
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FsecPartRecord {
     pub part_number: String,
@@ -285,13 +358,27 @@ pub struct FsecPartRecord {
     pub category: String,
     pub lod: String,
     pub step_file: String,
+    /// 真实材料（仅注记，DEC-05：质量等效件的真实材料不参与质量计算）。
     pub material: String,
+    /// 真实材料密度 kg/m³（DEC-05「真实材料密度另注」）。质量等效件的几何质量不由此密度计算，
+    /// 实际使用密度见 [`Self::mass_density_kg_m3`]。
     pub density_kg_m3: f64,
     pub qty_in_pack: usize,
     pub volume_mm3: f64,
     pub unit_mass_geom_kg: f64,
     pub unit_mass_bom_kg: f64,
     pub total_mass_bom_kg: f64,
+    /// DEC-05 质量模型（`material` = 自制件真实密度；`mass_equivalent` = 外购/简化代理件质量等效）。
+    pub mass_model: FsecMassModel,
+    /// 质量等效件的权威 BOM/供应商质量 kg（= `unit_mass_bom_kg`）；自制件为 `None`。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vendor_mass_kg: Option<f64>,
+    /// 实际用于 `unit_mass_geom_kg` 的密度 kg/m³：自制件 = 真实材料密度；质量等效件 =
+    /// `vendor_mass_kg / volume`（因此几何质量与 BOM 质量一致）。
+    pub mass_density_kg_m3: f64,
+    /// BOM 登记质量来源：`csv_vendor`（直接采用 `器件BOM.csv`）或 `geometry_recalc`
+    /// （自制件按设计几何 × 真实材料密度重算，DEC-05）。
+    pub bom_mass_source: String,
     pub is_watertight: bool,
     pub has_exact_brep: bool,
     pub step_repr_kind: String,
@@ -430,8 +517,18 @@ struct MasterAsset {
     lod: String,
     step_file_rel: String,
     material: String,
+    /// 真实材料密度 kg/m³（DEC-05 另注；质量等效件的几何质量不用它）。
     density_kg_m3: f64,
+    /// BOM 登记质量 kg（`csv_vendor` 时为 `器件BOM.csv` 值；`geometry_recalc` 时为实测几何质量）。
     unit_mass_bom_kg: f64,
+    /// DEC-05 质量模型，由 [`resolve_dec05_mass_model`] 统一解析。
+    mass_model: FsecMassModel,
+    /// 实际用于 `unit_mass_geom_kg` 的密度 kg/m³（见 [`FsecPartRecord::mass_density_kg_m3`]）。
+    geom_density_kg_m3: f64,
+    /// 质量等效件的权威 BOM/供应商质量 kg。
+    vendor_mass_kg: Option<f64>,
+    /// BOM 登记质量来源（`csv_vendor` / `geometry_recalc`）。
+    bom_mass_source: &'static str,
     rgb: [f64; 3],
     solid: BRepSolid,
     pmi: Vec<StepPmiAnnotation>,
@@ -471,6 +568,53 @@ fn k_bool(base: BRepSolid, tool: BRepSolid, op: ConstructiveOpKind, tag: &str) -
     }
     assert_watertight_solid(tag, &res)?;
     Ok(res)
+}
+
+/// DEC-05（Lead 裁决，T14）质量模型落地：为每个已注册 master 解析「真实密度 / 质量等效」口径。
+///
+/// * [`SELF_MADE_PART_NUMBERS`]（钣金/机加/挤出）：几何保持真实材料密度，BOM 登记质量**重算为**
+///   `体积 × 真实密度`（`bom_mass_source = "geometry_recalc"`）。DEC-05：自制件质量由设计几何
+///   决定，`器件BOM.csv` 的手工估算/过时登记值按实测修正，几何质量必须真实。
+/// * [`MASS_EQUIVALENT_PART_NUMBERS`]（外购件/简化代理件）：`器件BOM.csv` 质量为权威，反算等效
+///   密度 `ρ_eq = m_bom / V` 写入 `geom_density_kg_m3`，使 `unit_mass_geom_kg == 质量`；真实材料
+///   密度仍保留在 `density_kg_m3` 另注。理由（DEC-05）：线束/NTC/标签/密封条/阀体内件/标准件与
+///   简化代理实体的 STEP 体积不代表真实质量，整包质量与质心必须服务整车质量预算。
+/// * 其余件保持原口径（真实密度 × 几何，BOM 取 `器件BOM.csv` 原值）。
+///
+/// 该函数是唯一改动质量口径的地方，`unit_mass_geom_kg` / `total_geom_mass_kg` /
+/// `total_bom_mass_kg` 全部由这里解析出的字段计算。
+fn resolve_dec05_mass_model(masters: &mut HashMap<String, MasterAsset>) -> Result<(), String> {
+    for (pn, m) in masters.iter_mut() {
+        let volume_m3 = m.solid.volume_mm3 * 1e-9;
+        if !(volume_m3.is_finite() && volume_m3 > 0.0) {
+            return Err(format!(
+                "{pn}: DEC-05 质量模型需要正体积，实测 volume = {:.6} mm³",
+                m.solid.volume_mm3
+            ));
+        }
+        if MASS_EQUIVALENT_PART_NUMBERS.contains(&pn.as_str()) {
+            let vendor_mass_kg = m.unit_mass_bom_kg;
+            if !(vendor_mass_kg.is_finite() && vendor_mass_kg > 0.0) {
+                return Err(format!("{pn}: 质量等效件需要正的 BOM 质量，实测 = {vendor_mass_kg} kg"));
+            }
+            m.mass_model = FsecMassModel::MassEquivalent;
+            m.geom_density_kg_m3 = vendor_mass_kg / volume_m3;
+            m.vendor_mass_kg = Some(vendor_mass_kg);
+            m.bom_mass_source = "csv_vendor";
+        } else if SELF_MADE_PART_NUMBERS.contains(&pn.as_str()) {
+            m.mass_model = FsecMassModel::Material;
+            m.geom_density_kg_m3 = m.density_kg_m3;
+            m.unit_mass_bom_kg = volume_m3 * m.density_kg_m3;
+            m.vendor_mass_kg = None;
+            m.bom_mass_source = "geometry_recalc";
+        } else {
+            m.mass_model = FsecMassModel::Material;
+            m.geom_density_kg_m3 = m.density_kg_m3;
+            m.vendor_mass_kg = None;
+            m.bom_mass_source = "csv_vendor";
+        }
+    }
+    Ok(())
 }
 
 fn make_box_at(dx: f64, dy: f64, dz: f64, origin: [f64; 3], tag: &str) -> BRepSolid {
@@ -1488,17 +1632,57 @@ fn build_relief_valve() -> Result<BRepSolid, String> {
     // the last 5 mm so that, sunk into the existing φ30 lid bore, its outer wall is a *measured*
     // 0.02 mm contact against the hole wall — a free 1 mm annular gap would have made the sunk valve
     // a brand-new floating part. The bottom Ø30 land is unchanged.
-    let prof = vec![
-        [0.0, 0.0],
-        [15.0, 0.0],
-        [15.0, 4.0],
-        [12.0, 4.0],
-        [12.0, 12.0],
-        [14.98, 13.0],
-        [14.98, RELIEF_VALVE_HEIGHT_MM],
-        [0.0, RELIEF_VALVE_HEIGHT_MM],
+    //
+    // Built as a stack of coaxial **exact** cylinders/frustum instead of the revolved profile. The
+    // revolve builder emits a 40-segment tessellated mesh with no analytical B-Rep, which exported
+    // this sealing part — and both assemblies that contain it — as `FACETED_BREP`: the source of
+    // 3 × `FACETED_BREP_DEGRADATION` P1 findings. Cylinder and conical faces stay analytic through
+    // the boolean unions (`make_cylinder_brep` / `make_cone_brep` carry `exact_brep`), so the export
+    // is a watertight MANIFOLD_SOLID_BREP. The union reproduces the analytic volume of the revolve
+    // exactly (10545.4536 mm³ both before and after — 0.000 % drift, no re-baselining needed).
+    //
+    // Segment stack in the part frame (+Z = valve axis), matching the old (r, z) profile:
+    //   z  0..4   r 15.00          bottom Ø30 land
+    //   z  4..12  r 12.00          Ø24 relief body
+    //   z 12..13  r 12.00 → 14.98  conical seat chamfer (analytical CONICAL_SURFACE)
+    //   z 13..18  r 14.98          Ø29.96 top band (0.02 mm measured contact in the φ30 lid bore)
+    const BOTTOM_LAND_R_MM: f64 = 15.0;
+    const BOTTOM_LAND_H_MM: f64 = 4.0;
+    const BODY_R_MM: f64 = 12.0;
+    const BODY_H_MM: f64 = 8.0;
+    const SEAT_TOP_R_MM: f64 = 14.98;
+    const SEAT_CHAMFER_H_MM: f64 = 1.0;
+    const TOP_BAND_H_MM: f64 = RELIEF_VALVE_HEIGHT_MM - BOTTOM_LAND_H_MM - BODY_H_MM - SEAT_CHAMFER_H_MM; // 5.0
+    let axis = [0.0, 0.0, 1.0];
+    let z_body = BOTTOM_LAND_H_MM;
+    let z_seat = z_body + BODY_H_MM;
+    let z_top_band = z_seat + SEAT_CHAMFER_H_MM;
+    let segs = [
+        make_cylinder_brep(BOTTOM_LAND_R_MM, BOTTOM_LAND_H_MM, [0.0, 0.0, 0.0], axis, "BOX-VLV-01"),
+        make_cylinder_brep(BODY_R_MM, BODY_H_MM, [0.0, 0.0, z_body], axis, "BOX-VLV-01"),
+        make_cone_brep(
+            BODY_R_MM,
+            SEAT_TOP_R_MM,
+            SEAT_CHAMFER_H_MM,
+            [0.0, 0.0, z_seat],
+            axis,
+            "BOX-VLV-01",
+        )?,
+        make_cylinder_brep(SEAT_TOP_R_MM, TOP_BAND_H_MM, [0.0, 0.0, z_top_band], axis, "BOX-VLV-01"),
     ];
-    revolve_profile_brep(&prof, [0.0, 0.0, 0.0], [0.0, 0.0, 1.0], 360.0, "BOX-VLV-01")
+    let mut solid: Option<BRepSolid> = None;
+    for (i, seg) in segs.into_iter().enumerate() {
+        solid = Some(match solid {
+            None => seg,
+            Some(base) => k_bool(
+                base,
+                seg,
+                ConstructiveOpKind::BooleanUnion,
+                &format!("ReliefValve_Stack{i}"),
+            )?,
+        });
+    }
+    solid.ok_or_else(|| "BOX-VLV-01: empty cylinder/cone stack".to_string())
 }
 
 fn build_cold_plate_tray(spec: &FsecBatterySpec) -> Result<BRepSolid, String> {
@@ -2259,6 +2443,12 @@ pub fn build_and_export_fsec_battery_with_spec(
                 material: mat.to_string(),
                 density_kg_m3: density,
                 unit_mass_bom_kg: bom_mass,
+                // 默认口径 = 真实材料密度 × 几何体积；DEC-05 的分类覆盖在
+                // `resolve_dec05_mass_model` 里统一完成。
+                mass_model: FsecMassModel::Material,
+                geom_density_kg_m3: density,
+                vendor_mass_kg: None,
+                bom_mass_source: "csv_vendor",
                 rgb,
                 solid,
                 pmi: Vec::new(),
@@ -2528,7 +2718,7 @@ pub fn build_and_export_fsec_battery_with_spec(
         "BMS-SLV-01",
         "BMS从机",
         "D",
-        "LOD100",
+        "LOD200",
         "BMS-SLV-01_BMS从机.stp",
         "FR4/壳体",
         1900.0,
@@ -2724,7 +2914,7 @@ pub fn build_and_export_fsec_battery_with_spec(
         "BOX-SEAL-01-COMP",
         "密封条压缩态",
         "C",
-        "LOD100",
+        "LOD200",
         "BOX-SEAL-01_密封条_压缩态.stp",
         "EPDM",
         1250.0,
@@ -2738,7 +2928,7 @@ pub fn build_and_export_fsec_battery_with_spec(
         "BOX-VLV-01",
         "泄压阀",
         "C",
-        "LOD100",
+        "LOD200",
         "BOX-VLV-01_泄压阀.stp",
         "PA66",
         1140.0,
@@ -2783,7 +2973,7 @@ pub fn build_and_export_fsec_battery_with_spec(
         "THM-FAN-01",
         "风扇120",
         "I",
-        "LOD100",
+        "LOD200",
         "THM-FAN-01_风扇120.stp",
         "PBT/铜",
         1400.0,
@@ -2938,7 +3128,9 @@ pub fn build_and_export_fsec_battery_with_spec(
             pn,
             cn,
             cat,
-            "LOD100",
+            // One active LOD only (see `MIXED_ACTIVE_LOD`): these boxes *are* the final assembly
+            // representation, so they are labelled LOD200 like every other active master.
+            "LOD200",
             &format!("{pn}_{cn}.stp"),
             mat,
             mass / vol_m3,
@@ -3012,7 +3204,7 @@ pub fn build_and_export_fsec_battery_with_spec(
         "LV-TSAL-01",
         "TSAL状态灯",
         "G",
-        "LOD100",
+        "LOD200",
         "LV-TSAL-01_TSAL状态灯.stp",
         "PC/铝",
         1500.0,
@@ -3026,7 +3218,7 @@ pub fn build_and_export_fsec_battery_with_spec(
         "CAB-HV-01",
         "高压线束总成",
         "F",
-        "LOD100",
+        "LOD200",
         "CAB-HV-01_高压线束总成.stp",
         "35mm2硅胶铜",
         4200.0,
@@ -3040,7 +3232,7 @@ pub fn build_and_export_fsec_battery_with_spec(
         "CAB-LV-01",
         "低压线束",
         "F",
-        "LOD100",
+        "LOD200",
         "CAB-LV-01_低压线束.stp",
         "屏蔽铜线",
         3800.0,
@@ -3054,7 +3246,7 @@ pub fn build_and_export_fsec_battery_with_spec(
         "CAB-HV-01-BR",
         "高压线束分支",
         "F",
-        "LOD100",
+        "LOD200",
         "CAB-HV-01_高压线束分支.stp",
         "35mm2硅胶铜",
         4200.0,
@@ -3068,7 +3260,7 @@ pub fn build_and_export_fsec_battery_with_spec(
         "CAB-LV-01-CROSS",
         "低压正交跨接支路",
         "F",
-        "LOD100",
+        "LOD200",
         "CAB-LV-01_低压正交跨接支路.stp",
         "屏蔽铜线",
         3800.0,
@@ -3152,7 +3344,7 @@ pub fn build_and_export_fsec_battery_with_spec(
         "MISC-01",
         "高压警示标签",
         "J",
-        "LOD100",
+        "LOD200",
         "MISC-01a_高压警示W012.stp",
         "亚光膜",
         1200.0,
@@ -3166,7 +3358,7 @@ pub fn build_and_export_fsec_battery_with_spec(
         "MISC-01b",
         "始终带电标签",
         "J",
-        "LOD100",
+        "LOD200",
         "MISC-01b_始终带电标签.stp",
         "亚光膜",
         1200.0,
@@ -3180,7 +3372,7 @@ pub fn build_and_export_fsec_battery_with_spec(
         "MISC-01c",
         "高压标签",
         "J",
-        "LOD100",
+        "LOD200",
         "MISC-01c_高压标签.stp",
         "亚光膜",
         1200.0,
@@ -3194,7 +3386,7 @@ pub fn build_and_export_fsec_battery_with_spec(
         "MISC-01d",
         "充电机铭牌",
         "J",
-        "LOD100",
+        "LOD200",
         "MISC-01d_充电机铭牌.stp",
         "亚光膜",
         1200.0,
@@ -3364,6 +3556,21 @@ pub fn build_and_export_fsec_battery_with_spec(
             asset.pmi = pmi;
         }
     }
+
+    // ---- 1b. DEC-05 mass model: self-made BOM ← design geometry; vendor/proxy → mass-equivalent ----
+    //
+    // Lead ruling DEC-05 (T14): the pack mass/CoM must serve the vehicle mass budget.
+    // * Self-made sheet-metal / machined / extruded parts keep the REAL material density and their
+    //   BOM line is re-registered from the measured design geometry (`bom_mass_source =
+    //   "geometry_recalc"`) — the BOM must obey our design, not a stale `器件BOM.csv` estimate.
+    // * Purchased / simplified-proxy parts (harnesses, NTC, labels, seals, valve internals,
+    //   standard fasteners, the proxy HV busbar) become **mass-equivalent solids**: the STEP
+    //   volume is scaled by `ρ_eq = m_vendor / V` so `unit_mass_geom_kg == unit_mass_bom_kg`;
+    //   `mass_model = "mass_equivalent"` and `vendor_mass_kg` are written to the manifest, and the
+    //   REAL material density stays in `density_kg_m3` as an annotation.
+    // This is the single place where the mass basis is decided; every downstream number (unit
+    // masses, `total_bom_mass_kg`, `total_geom_mass_kg`, CoM) reads the resolved fields.
+    resolve_dec05_mass_model(&mut masters)?;
 
     // ---- 2. Instantiate Full L0 -> L1 Sub-Assemblies ----
     let mut mod_local_instances: Vec<PlacedInstance> = Vec::new();
@@ -3972,7 +4179,8 @@ pub fn build_and_export_fsec_battery_with_spec(
             faceted_brep_masters += 1;
         }
         let qty = part_counts.get(pn).copied().unwrap_or(0);
-        let unit_mass_geom = m.solid.volume_mm3 * 1e-9 * m.density_kg_m3;
+        // DEC-05：几何质量按 `resolve_dec05_mass_model` 解析出的口径密度计算。
+        let unit_mass_geom = m.solid.volume_mm3 * 1e-9 * m.geom_density_kg_m3;
         part_records.push(FsecPartRecord {
             part_number: m.part_number.clone(),
             chinese_name: m.chinese_name.clone(),
@@ -3986,6 +4194,10 @@ pub fn build_and_export_fsec_battery_with_spec(
             unit_mass_geom_kg: unit_mass_geom,
             unit_mass_bom_kg: m.unit_mass_bom_kg,
             total_mass_bom_kg: m.unit_mass_bom_kg * (qty as f64),
+            mass_model: m.mass_model,
+            vendor_mass_kg: m.vendor_mass_kg,
+            mass_density_kg_m3: m.geom_density_kg_m3,
+            bom_mass_source: m.bom_mass_source.to_string(),
             is_watertight: m.solid.is_watertight,
             has_exact_brep: has_exact,
             step_repr_kind: repr,
@@ -4894,7 +5106,7 @@ pub fn build_and_export_fsec_battery_with_spec(
         let m = &masters[&inst.part_number];
         let inst_mass = m.unit_mass_bom_kg;
         total_bom_mass_kg += inst_mass;
-        total_geom_mass_kg += m.solid.volume_mm3 * 1e-9 * m.density_kg_m3;
+        total_geom_mass_kg += m.solid.volume_mm3 * 1e-9 * m.geom_density_kg_m3;
         let wcom = inst
             .pose
             .transform_point(&Point3::from(master_coms[&inst.part_number]))
