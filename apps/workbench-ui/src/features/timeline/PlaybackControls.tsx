@@ -9,6 +9,7 @@
  *  - playback is a UI animation over returned snapshots, not backend 4D,
  *  - per-step export has no real backend channel yet (see `labels.ts`).
  */
+import type { CSSProperties } from "react";
 import {
   ChevronDown,
   ChevronLeft,
@@ -125,7 +126,8 @@ export function PlaybackControls({
           step={0.01}
           value={progress}
           onChange={(event) => onProgressChange(Number(event.target.value))}
-          className="h-1 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-fill-press accent-accent"
+          style={{ "--slider-ratio": String(Math.min(1, Math.max(0, progress))) } as CSSProperties}
+          className="slider-macos h-icon min-w-0 flex-1 cursor-pointer"
         />
       </div>
 

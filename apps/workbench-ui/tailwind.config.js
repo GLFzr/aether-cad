@@ -149,6 +149,15 @@ export default {
             fontWeight: "500",
           },
         ],
+        // macOS "Headline Bold": panel / dock titles (13/16 semibold).
+        headline: [
+          "var(--text-headline-size)",
+          {
+            lineHeight: "var(--text-headline-line)",
+            letterSpacing: "var(--text-headline-tracking)",
+            fontWeight: "600",
+          },
+        ],
         subhead: [
           "var(--text-subhead-size)",
           {
@@ -270,6 +279,7 @@ export default {
         toolbar: "var(--bar-toolbar)",
         "toolbar-compact": "var(--bar-toolbar-compact)",
         status: "var(--bar-status)",
+        panel: "var(--bar-panel)",
         tab: "var(--tab-height)",
         icon: "var(--icon-16)",
       },

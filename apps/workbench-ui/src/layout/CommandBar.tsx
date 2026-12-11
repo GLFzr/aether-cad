@@ -142,10 +142,7 @@ export function CommandBar({ commandBus }: CommandBarProps) {
               {shortcut ? (
                 <Kbd
                   keys={shortcut}
-                  className={cn(
-                    "pointer-events-none absolute -bottom-1 -right-0.5 h-3 min-w-[12px] px-0.5",
-                    "bg-surface-2 text-[9px] leading-none text-ink-3"
-                  )}
+                  className="pointer-events-none absolute -bottom-1 -right-0.5"
                 />
               ) : null}
             </button>

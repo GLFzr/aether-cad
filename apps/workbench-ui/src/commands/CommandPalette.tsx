@@ -250,7 +250,7 @@ export function CommandPalette(): ReturnType<typeof createPortal> | null {
           "rounded-panel border border-separator shadow-popover"
         )}
       >
-        <div className="flex h-control items-center gap-2 border-b border-separator px-3">
+        <div className="flex h-control items-center gap-2 border-b border-separator px-5">
           <Icon icon={Search} size={16} className="text-ink-3" />
           <input
             ref={inputRef}
@@ -282,7 +282,7 @@ export function CommandPalette(): ReturnType<typeof createPortal> | null {
           data-testid="command-palette-list"
         >
           {flatCommands.length === 0 ? (
-            <div className="px-3 py-6 text-center text-footnote text-ink-3">
+            <div className="px-5 py-6 text-center text-footnote text-ink-3">
               <p className="text-body text-ink-2">{t("cmd.palette.empty")}</p>
               <p className="mt-1 text-caption">{t("cmd.palette.emptyHint")}</p>
             </div>
@@ -291,7 +291,7 @@ export function CommandPalette(): ReturnType<typeof createPortal> | null {
             <div key={section.key} role="presentation">
               <div
                 role="presentation"
-                className="px-3 pb-0.5 pt-2 text-caption2 uppercase tracking-wide text-ink-3"
+                className="px-5 pb-0.5 pt-2 text-caption2 uppercase tracking-wide text-ink-3"
               >
                 {section.label}
               </div>
@@ -362,7 +362,7 @@ export function CommandPalette(): ReturnType<typeof createPortal> | null {
           ))}
         </div>
 
-        <div className="flex items-center gap-2 border-t border-separator px-3 py-1 text-caption2 text-ink-3">
+        <div className="flex items-center gap-2 border-t border-separator px-5 py-1 text-caption2 text-ink-3">
           <span data-testid="command-palette-footer">{t("cmd.palette.footer")}</span>
           {argumentHint ? (
             <span data-testid="command-palette-argument-hint" className="ml-auto text-ink-2">

@@ -399,7 +399,7 @@ export function DeliveryPanel({ api, mcp, className }: DeliveryPanelProps) {
       data-testid="delivery-panel"
       className={cn("flex h-full min-h-0 flex-col bg-surface-1", className)}
     >
-      <div className="flex flex-col gap-1.5 px-3 py-2 hairline-b">
+      <div className="flex flex-col gap-1.5 px-5 py-2 hairline-b">
         <div className="flex flex-wrap items-center gap-2">
           <StatusPill
             status={mode === "ready" ? "live" : "unknown"}
@@ -426,14 +426,14 @@ export function DeliveryPanel({ api, mcp, className }: DeliveryPanelProps) {
 
       <div className="min-h-0 flex-1 overflow-auto">
         {mode === "probing" ? (
-          <div className="flex flex-col gap-2 p-3" data-testid="delivery-probing">
+          <div className="flex flex-col gap-2 p-5" data-testid="delivery-probing">
             <SkeletonText lines={3} />
             <p className="text-footnote text-ink-3">{t("delivery.probing")}</p>
           </div>
         ) : null}
 
         {mode === "error" && probeError ? (
-          <div className="p-3">
+          <div className="p-5">
             <ErrorState
               title={t("delivery.probe.error.title")}
               description={t("delivery.probe.error.description")}
@@ -445,7 +445,7 @@ export function DeliveryPanel({ api, mcp, className }: DeliveryPanelProps) {
         ) : null}
 
         {blocker && mode !== "error" ? (
-          <div className="px-3 pt-2" data-testid="delivery-blocker">
+          <div className="px-5 pt-2" data-testid="delivery-blocker">
             <StatusPill
               status={blockedStatus}
               text={t("delivery.blocked.kernel")}
@@ -454,7 +454,7 @@ export function DeliveryPanel({ api, mcp, className }: DeliveryPanelProps) {
           </div>
         ) : null}
 
-        <section className="px-3 py-2" aria-label={t("delivery.params.title")}>
+        <section className="px-5 py-2" aria-label={t("delivery.params.title")}>
           <h3 className="mb-1 text-subhead text-ink">{t("delivery.params.title")}</h3>
           <p className="mb-2 text-caption2 text-ink-3">
             {exportTool ? t("delivery.params.source") : t("delivery.params.toolSchemaUnavailable")}
@@ -524,7 +524,7 @@ export function DeliveryPanel({ api, mcp, className }: DeliveryPanelProps) {
               return (
                 <li
                   key={kind}
-                  className="flex items-start gap-2 px-3 py-2 hairline-b"
+                  className="flex items-start gap-2 px-5 py-2 hairline-b"
                   data-testid="delivery-item"
                   data-kind={kind}
                   data-status={entry?.status ?? "unknown"}
@@ -586,7 +586,7 @@ export function DeliveryPanel({ api, mcp, className }: DeliveryPanelProps) {
         </section>
 
         {preview ? (
-          <section className="px-3 py-2" aria-label={t("delivery.preview.label")} data-testid="delivery-preview">
+          <section className="px-5 py-2" aria-label={t("delivery.preview.label")} data-testid="delivery-preview">
             {preview.error !== null ? (
               <p className="text-caption text-status-orange" data-testid="delivery-preview-error">
                 {preview.error}
@@ -610,7 +610,7 @@ export function DeliveryPanel({ api, mcp, className }: DeliveryPanelProps) {
         ) : null}
 
         {exportError ? (
-          <div className="p-3">
+          <div className="p-5">
             <ErrorState
               title={t("delivery.error.title")}
               description={t("delivery.error.description")}
@@ -628,7 +628,7 @@ export function DeliveryPanel({ api, mcp, className }: DeliveryPanelProps) {
           </div>
         ) : null}
 
-        <section className="px-3 py-2" aria-label={t("delivery.receipt.title")} data-testid="delivery-receipts">
+        <section className="px-5 py-2" aria-label={t("delivery.receipt.title")} data-testid="delivery-receipts">
           <div className="mb-1 flex items-center gap-2">
             <h3 className="text-subhead text-ink">{t("delivery.receipt.title")}</h3>
             <span className="text-caption2 text-ink-3">

@@ -125,15 +125,18 @@
   --font-mono: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas,
     "Cascadia Mono", "Liberation Mono", monospace;
 
-  /* 8-step scale (only these 8 sizes are allowed in the UI). */
+  /* macOS text styles (HIG macOS type ramp), one step per token.
+   * caption2 10/13 · caption 11/14 · footnote 12/15 · body 13/16 ·
+   * headline 13/16 semibold · subhead 11/14 · title3 15/20 · title2 17/22 ·
+   * title1 22/26. Sizes below 10px are not allowed. */
   --text-caption2-size: 10px;
   --text-caption2-line: 13px;
   --text-caption2-tracking: 0.12px;
   --text-caption-size: 11px;
-  --text-caption-line: 13px;
+  --text-caption-line: 14px;
   --text-caption-tracking: 0.06px;
   --text-footnote-size: 12px;
-  --text-footnote-line: 16px;
+  --text-footnote-line: 15px;
   --text-footnote-tracking: 0px;
   --text-body-size: 13px;
   --text-body-line: 16px;
@@ -143,18 +146,22 @@
   --text-body-em-size: 13px;
   --text-body-em-line: 16px;
   --text-body-em-tracking: -0.08px;
-  --text-subhead-size: 15px;
-  --text-subhead-line: 20px;
-  --text-subhead-tracking: -0.23px;
-  --text-title3-size: 17px;
-  --text-title3-line: 22px;
-  --text-title3-tracking: -0.43px;
-  --text-title2-size: 20px;
-  --text-title2-line: 25px;
-  --text-title2-tracking: -0.45px;
-  --text-title1-size: 26px;
-  --text-title1-line: 32px;
-  --text-title1-tracking: 0.22px;
+  /* Headline: macOS "Headline Bold" — panel / dock titles. */
+  --text-headline-size: 13px;
+  --text-headline-line: 16px;
+  --text-headline-tracking: -0.08px;
+  --text-subhead-size: 11px;
+  --text-subhead-line: 14px;
+  --text-subhead-tracking: 0.06px;
+  --text-title3-size: 15px;
+  --text-title3-line: 20px;
+  --text-title3-tracking: -0.23px;
+  --text-title2-size: 17px;
+  --text-title2-line: 22px;
+  --text-title2-tracking: -0.43px;
+  --text-title1-size: 22px;
+  --text-title1-line: 26px;
+  --text-title1-tracking: -0.26px;
   /* Numeric readout step (02 §3.2.2): 12/16 + tabular figures. Tables, numeric
    * inputs, coordinate readouts. `text-num` also forces tabular-nums (the
    * Tailwind fontSize plugin cannot emit font-variant-numeric on its own). */
@@ -186,7 +193,7 @@
   --radius-card: 12px;
   --radius-panel: 12px;
   --radius-sheet: 16px;
-  --radius-window: 26px;
+  --radius-window: 16px;
   --radius-full: 9999px;
   --radius-concentric-gap: 8px;
 
@@ -202,6 +209,8 @@
   --bar-toolbar: 40px;
   --bar-toolbar-compact: 36px;
   --bar-status: 22px;
+  /* Panel / dock title row: matches the macOS 28pt control capsule. */
+  --bar-panel: 28px;
   --tab-height: 28px;
 
   /* ── Icons (lucide, strokeWidth 1.5 + absoluteStrokeWidth) ──────────────── */

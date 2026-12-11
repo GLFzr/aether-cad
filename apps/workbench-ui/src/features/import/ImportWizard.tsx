@@ -260,9 +260,9 @@ export function ImportWizard({ api, className, readFile, onImported }: ImportWiz
       data-testid="import-wizard"
       className={cn("flex h-full min-h-0 flex-col bg-surface-1", className)}
     >
-      <div className="flex flex-col gap-1.5 px-3 py-2 hairline-b">
+      <div className="flex flex-col gap-1.5 px-5 py-2 hairline-b">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-subhead text-ink">{t("import.title")}</h2>
+          <h2 className="text-headline text-ink">{t("import.title")}</h2>
           <span className="text-caption2 text-ink-3">{t("import.formats")}</span>
           <span className="flex-1" />
           <label
@@ -295,7 +295,7 @@ export function ImportWizard({ api, className, readFile, onImported }: ImportWiz
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-auto p-3">
+      <div className="min-h-0 flex-1 overflow-auto p-5">
         {phase === "idle" ? (
           <p className="text-footnote text-ink-3">{t("import.formats")}</p>
         ) : null}
@@ -313,7 +313,7 @@ export function ImportWizard({ api, className, readFile, onImported }: ImportWiz
           <div
             role="status"
             data-testid="import-refused"
-            className="flex flex-col gap-1 rounded-panel bg-status-red/10 p-3"
+            className="flex flex-col gap-1 rounded-panel bg-status-red/10 p-5"
           >
             <StatusPill
               status="refused"

@@ -87,7 +87,7 @@ export function Panel({
         className
       )}
     >
-      <header className="hairline-b flex h-7 shrink-0 items-center gap-1.5 px-2">
+      <header className="hairline-b flex h-panel shrink-0 items-center gap-1.5 px-4">
         {collapsible ? (
           <IconButton
             icon={collapsed ? ChevronRight : ChevronDown}
@@ -103,7 +103,7 @@ export function Panel({
           <Icon icon={icon} size={16} className="text-ink-3" />
         ) : null}
 
-        <h2 id={headingId} className="min-w-0 flex-1 truncate-line text-subhead text-ink">
+        <h2 id={headingId} className="min-w-0 flex-1 truncate-line text-headline text-ink">
           {title}
         </h2>
 
@@ -117,7 +117,7 @@ export function Panel({
           aria-labelledby={headingId}
           className={cn(
             "min-h-0 flex-1 overflow-auto",
-            padded ? "p-3" : "",
+            padded ? "p-5" : "",
             bodyClassName
           )}
         >
@@ -126,7 +126,7 @@ export function Panel({
       ) : null}
 
       {footer && !collapsed ? (
-        <footer className="hairline-t flex h-7 shrink-0 items-center px-2 text-caption text-ink-3">
+        <footer className="hairline-t flex h-row shrink-0 items-center px-4 text-caption text-ink-3">
           {footer}
         </footer>
       ) : null}

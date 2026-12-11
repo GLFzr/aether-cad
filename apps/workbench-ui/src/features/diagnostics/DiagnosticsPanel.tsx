@@ -210,9 +210,9 @@ export function DiagnosticsPanel({ className }: DiagnosticsPanelProps) {
       data-testid="diagnostics-panel"
       className={cn("flex h-full min-h-0 flex-col bg-surface-1", className)}
     >
-      <div className="flex flex-col gap-1 px-3 py-2 hairline-b">
+      <div className="flex flex-col gap-1 px-5 py-2 hairline-b">
         <div className="flex items-center gap-2">
-          <h2 className="text-subhead text-ink">{t("diagnostics.title")}</h2>
+          <h2 className="text-headline text-ink">{t("diagnostics.title")}</h2>
           <span className="text-caption2 text-ink-3">
             {t("diagnostics.entries", { count: entries.length })}
           </span>
@@ -266,7 +266,7 @@ export function DiagnosticsPanel({ className }: DiagnosticsPanelProps) {
                   data-status={entry.status}
                   data-source={entry.source}
                 >
-                  <div className="flex items-start gap-2 px-3 py-1.5">
+                  <div className="flex items-start gap-2 px-5 py-1.5">
                     <time className="w-16 shrink-0 pt-0.5 font-mono text-caption2 text-ink-3">
                       {formatTime(entry.at)}
                     </time>
@@ -302,7 +302,7 @@ export function DiagnosticsPanel({ className }: DiagnosticsPanelProps) {
                   </div>
 
                   {expanded ? (
-                    <div className="flex flex-col gap-1 px-3 pb-2" data-testid="diagnostic-detail">
+                    <div className="flex flex-col gap-1 px-5 pb-2" data-testid="diagnostic-detail">
                       <p className="text-caption text-ink-3">{t("diagnostics.detail.title")}</p>
                       <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-control bg-surface-3 p-2 font-mono text-caption2 text-ink-2">
                         {entry.detail ?? entry.summary}

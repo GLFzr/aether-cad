@@ -327,7 +327,7 @@ export function NumberInput({
               aria-label={t("a11y.decrease")}
               title={`${t("a11y.decrease")} (${t("a11y.stepperHint")})`}
               onClick={() => applyStep(-1)}
-              className="hit-area relative flex h-5 w-5 items-center justify-center rounded-control-sm text-ink-3 hover:bg-fill-hover hover:text-ink disabled:pointer-events-none"
+              className="hit-area relative flex h-icon w-icon items-center justify-center rounded-control-sm text-ink-3 hover:bg-fill-hover hover:text-ink disabled:pointer-events-none"
             >
               <Icon icon={Minus} size={16} strokeWidth={1.75} />
             </button>
@@ -338,7 +338,7 @@ export function NumberInput({
               aria-label={t("a11y.increase")}
               title={`${t("a11y.increase")} (${t("a11y.stepperHint")})`}
               onClick={() => applyStep(1)}
-              className="hit-area relative flex h-5 w-5 items-center justify-center rounded-control-sm text-ink-3 hover:bg-fill-hover hover:text-ink disabled:pointer-events-none"
+              className="hit-area relative flex h-icon w-icon items-center justify-center rounded-control-sm text-ink-3 hover:bg-fill-hover hover:text-ink disabled:pointer-events-none"
             >
               <Icon icon={Plus} size={16} strokeWidth={1.75} />
             </button>

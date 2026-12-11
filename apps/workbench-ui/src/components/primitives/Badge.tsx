@@ -47,7 +47,7 @@ export function Badge({
       data-variant={variant}
       className={cn(
         "inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-chip font-ui ring-1 ring-inset",
-        size === "sm" ? "h-4 px-1 text-caption2" : "h-5 px-1.5 text-caption",
+        size === "sm" ? "h-6 px-1.5 text-caption2" : "h-control-xs px-3 text-caption",
         VARIANT_CLASSES[variant],
         className
       )}

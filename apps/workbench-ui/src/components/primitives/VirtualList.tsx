@@ -70,7 +70,7 @@ export function VirtualList<Item>({
       onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
     >
       {total === 0 ? (
-        emptyState ?? <div className="p-3 text-center text-footnote text-ink-3">—</div>
+        emptyState ?? <div className="p-5 text-center text-footnote text-ink-3">—</div>
       ) : (
         <div className="relative w-full" style={{ height: total * rowHeight }}>
           {rendered.map((item, offset) => {

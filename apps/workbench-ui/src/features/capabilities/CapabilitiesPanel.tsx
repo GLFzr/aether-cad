@@ -205,7 +205,7 @@ export function CapabilitiesPanel({ api, mcp, className }: CapabilitiesPanelProp
       data-testid="capabilities-panel"
       className={cn("flex h-full min-h-0 flex-col bg-surface-1", className)}
     >
-      <div className="flex flex-col gap-1.5 px-3 py-2 hairline-b">
+      <div className="flex flex-col gap-1.5 px-5 py-2 hairline-b">
         <div className="flex flex-wrap items-center gap-2">
           {phase === "ready" ? (
             <StatusPill status="live" text={t("capabilities.source.live")} detail={protocolDetail} />
@@ -255,7 +255,7 @@ export function CapabilitiesPanel({ api, mcp, className }: CapabilitiesPanelProp
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 px-3 py-2 hairline-b">
+      <div className="flex flex-wrap items-center gap-2 px-5 py-2 hairline-b">
         <label className="relative min-w-40 flex-1">
           <span className="sr-only">{t("capabilities.search.label")}</span>
           <Icon
@@ -301,7 +301,7 @@ export function CapabilitiesPanel({ api, mcp, className }: CapabilitiesPanelProp
       </div>
 
       {phase === "loading" ? (
-        <div className="flex flex-col gap-2 p-3" data-testid="capabilities-loading">
+        <div className="flex flex-col gap-2 p-5" data-testid="capabilities-loading">
           <SkeletonText lines={3} />
           <SkeletonText lines={4} />
           <p className="text-footnote text-ink-3">{t("capabilities.loading")}</p>
@@ -309,7 +309,7 @@ export function CapabilitiesPanel({ api, mcp, className }: CapabilitiesPanelProp
       ) : null}
 
       {phase === "error" && loadError ? (
-        <div className="p-3">
+        <div className="p-5">
           <ErrorState
             title={t("capabilities.error.title")}
             description={t("capabilities.error.description")}
@@ -323,13 +323,13 @@ export function CapabilitiesPanel({ api, mcp, className }: CapabilitiesPanelProp
       {phase === "ready" ? (
         <div className="min-h-0 flex-1 overflow-auto" data-testid="capabilities-list">
           {groups.length === 0 ? (
-            <p className="px-3 py-6 text-center text-footnote text-ink-3">
+            <p className="px-5 py-6 text-center text-footnote text-ink-3">
               {t("capabilities.empty.title")} — {t("capabilities.empty.description")}
             </p>
           ) : (
             groups.map((group) => (
               <section key={group.category} aria-label={categoryLabel(group.category)}>
-                <header className="sticky top-0 z-chrome flex items-center gap-2 bg-surface-3/95 px-3 py-1 backdrop-blur-thin">
+                <header className="sticky top-0 z-chrome flex items-center gap-2 bg-surface-3/95 px-5 py-1 backdrop-blur-thin">
                   <h3 className="text-caption text-ink-2">{categoryLabel(group.category)}</h3>
                   <span className="text-caption2 text-ink-3">
                     {t("capabilities.group.count", { count: group.tools.length })}
@@ -342,7 +342,7 @@ export function CapabilitiesPanel({ api, mcp, className }: CapabilitiesPanelProp
                     const rows = expanded ? parameterRows(tool) : [];
                     return (
                       <li key={tool.name} className="hairline-b" data-testid="capability-tool" data-tool-name={tool.name}>
-                        <div className="flex items-start gap-2 px-3 py-2">
+                        <div className="flex items-start gap-2 px-5 py-2">
                           <button
                             type="button"
                             aria-expanded={expanded}
@@ -377,7 +377,7 @@ export function CapabilitiesPanel({ api, mcp, className }: CapabilitiesPanelProp
                           />
                         </div>
                         {expanded ? (
-                          <div className="px-3 pb-2" data-testid="capability-params">
+                          <div className="px-5 pb-2" data-testid="capability-params">
                             <p className="mb-1 text-caption text-ink-3">{t("capabilities.tool.paramsTitle")}</p>
                             <Table<ToolParameterRow>
                               columns={columns}
@@ -397,7 +397,7 @@ export function CapabilitiesPanel({ api, mcp, className }: CapabilitiesPanelProp
             ))
           )}
           <section
-            className="hairline-t px-3 py-2"
+            className="hairline-t px-5 py-2"
             data-testid="capability-boundaries"
             aria-label={t("capabilities.boundary.title")}
           >

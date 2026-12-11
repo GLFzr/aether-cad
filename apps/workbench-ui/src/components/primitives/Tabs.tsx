@@ -97,7 +97,7 @@ export function Tabs({
       onKeyDown={onKeyDown}
       className={cn(
         "hairline-b flex shrink-0 items-center gap-0.5 overflow-x-auto px-1",
-        size === "sm" ? "h-7" : "h-8",
+        size === "sm" ? "h-control" : "h-tab",
         className
       )}
     >
@@ -119,12 +119,12 @@ export function Tabs({
             disabled={item.disabled}
             onClick={() => onChange(item.id)}
             className={cn(
-              "relative inline-flex h-full shrink-0 items-center gap-1.5 rounded-t-control px-2",
+              "relative inline-flex h-full shrink-0 items-center gap-1.5 rounded-t-control px-4",
               "text-body transition-colors duration-fast ease-out-apple",
               "hover:bg-fill-hover disabled:pointer-events-none disabled:opacity-40",
               selected ? "text-ink" : "text-ink-2",
               selected &&
-                "after:absolute after:inset-x-1 after:bottom-0 after:h-0.5 after:rounded-full after:bg-accent"
+                "after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-accent"
             )}
           >
             {item.icon ? <Icon icon={item.icon} size={16} /> : null}

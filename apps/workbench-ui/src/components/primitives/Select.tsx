@@ -200,7 +200,7 @@ export function Select<T extends string>({
       onClick={() => (open ? closeList() : openList())}
       onKeyDown={onTriggerKeyDown}
       className={cn(
-        "flex w-full min-w-0 items-center gap-1.5 rounded-control bg-surface-2 px-2 text-left",
+        "flex w-full min-w-0 items-center gap-1.5 rounded-control bg-surface-2 px-4 text-left",
         "ring-1 ring-inset ring-border-strong transition-colors duration-fast ease-out-apple",
         "hover:bg-surface-2 active:bg-surface-2",
         "focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-40",

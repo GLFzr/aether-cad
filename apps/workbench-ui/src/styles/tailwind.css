@@ -117,6 +117,56 @@
   .anim-toast-in {
     animation: aether-toast-in var(--dur-base) var(--ease-io-apple);
   }
+
+  /* macOS slider: 4px pill track, accent fill left of the thumb, 16px white
+   * knob. The input box is knob-height so the pointer target stays 16px while
+   * the painted track is 4px; `--slider-ratio` (0..1) is set by the component,
+   * and the fill boundary is offset by half a knob so it meets the knob centre. */
+  .slider-macos {
+    --slider-thumb: 16px;
+    --slider-track: 4px;
+    --slider-ratio: 0;
+    --slider-fill: calc(
+      var(--slider-thumb) / 2 + (100% - var(--slider-thumb)) * var(--slider-ratio)
+    );
+    -webkit-appearance: none;
+    appearance: none;
+    background-color: transparent;
+    background-image: linear-gradient(
+      to right,
+      rgb(var(--accent)) 0,
+      rgb(var(--accent)) var(--slider-fill),
+      var(--fill-hover) var(--slider-fill),
+      var(--fill-hover) 100%
+    );
+    background-size: 100% var(--slider-track);
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+
+  .slider-macos::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: var(--slider-thumb);
+    height: var(--slider-thumb);
+    border: none;
+    border-radius: var(--radius-full);
+    background-color: rgb(255 255 255);
+    box-shadow: var(--shadow-control), 0 1px 3px rgb(0 0 0 / 0.2);
+  }
+
+  .slider-macos::-moz-range-track {
+    background: transparent;
+  }
+
+  .slider-macos::-moz-range-thumb {
+    width: var(--slider-thumb);
+    height: var(--slider-thumb);
+    border: none;
+    border-radius: var(--radius-full);
+    background-color: rgb(255 255 255);
+    box-shadow: var(--shadow-control), 0 1px 3px rgb(0 0 0 / 0.2);
+  }
 }
 
 /* ============================================================================

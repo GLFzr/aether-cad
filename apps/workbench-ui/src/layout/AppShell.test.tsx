@@ -63,11 +63,11 @@ afterEach(() => {
 });
 
 describe("AppShell skeleton (WP-G1)", () => {
-  it("renders AppBar 26 / MenuBar 26 / CommandBar 44 / StatusBar 24 and the docks", () => {
+  it("renders AppBar 28 / MenuBar 26 / CommandBar 44 / StatusBar 24 and the docks", () => {
     const { container } = renderShell();
 
     expect(screen.getByTestId("app-shell")).toBeTruthy();
-    expect(screen.getByTestId("appbar").style.height).toBe("26px");
+    expect(screen.getByTestId("appbar").style.height).toBe("28px");
     expect(screen.getByTestId("menubar").style.height).toBe("26px");
     expect(screen.getByTestId("commandbar").style.height).toBe("44px");
     expect(screen.getByTestId("statusbar").style.height).toBe("24px");

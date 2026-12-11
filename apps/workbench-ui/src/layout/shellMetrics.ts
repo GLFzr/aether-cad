@@ -5,9 +5,9 @@
  * control/token scale (`src/design/tokens.ts`), but the window skeleton has its
  * own frozen numbers, taken from:
  *
- *   - docs/GUI_OVERHAUL_PLAN.md §4       (26 / 26 / 44 / 24 / 88, 280 / 320)
+ *   - docs/GUI_OVERHAUL_PLAN.md §4       (28 / 26 / 44 / 24 / 88, 280 / 320)
  *   - docs/evidence/gui_research/03_industrial_cad_ux_patterns.md §1.4
- *       AppBar 26 · menu 26 · command bar 44 (collapsed → icon row) ·
+ *       AppBar 28 · menu 26 · command bar 44 (collapsed → icon row) ·
  *       left dock 280 clamp(220, 22vw, 340) · right dock 320 clamp(260, 24vw, 380) ·
  *       timeline 88 / expanded 200 / track 22 · status 24 ·
  *       viewport min 480×320 · both docks open + narrow window → icon-only commands
@@ -40,7 +40,7 @@ export interface DockSpec {
  */
 export const SHELL_METRICS = {
   /** Top window bar (brand / backend state / quick actions). */
-  appBarHeight: 26,
+  appBarHeight: 28,
   /** Self-drawn menu strip. */
   menuBarHeight: 26,
   /** Command bar: segmented stages + 12–16 high-frequency commands. */

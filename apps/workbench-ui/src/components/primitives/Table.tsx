@@ -110,7 +110,7 @@ export function Table<Row>({
                   aria-sort={ariaSort}
                   style={column.width !== undefined ? { width: column.width } : undefined}
                   className={cn(
-                    "h-6 px-2 text-subhead font-medium text-ink-3",
+                    "h-row px-4 text-subhead font-medium text-ink-3",
                     column.align === "right" ? "text-right" : "text-left"
                   )}
                 >
@@ -146,7 +146,7 @@ export function Table<Row>({
             <tr>
               <td colSpan={Math.max(1, columns.length)} className="p-0">
                 {emptyState ?? (
-                  <div className="px-2 py-6 text-center text-footnote text-ink-3">
+                  <div className="px-4 py-6 text-center text-footnote text-ink-3">
                     {t("table.emptyTitle")}
                   </div>
                 )}
@@ -183,7 +183,7 @@ export function Table<Row>({
                     <td
                       key={column.id}
                       className={cn(
-                        "truncate-line px-2 text-num text-ink",
+                        "truncate-line px-4 text-num text-ink",
                         column.align === "right" && "text-right tabular-nums"
                       )}
                     >

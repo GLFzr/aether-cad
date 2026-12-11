@@ -133,7 +133,7 @@ export function Popover({
               }
             }}
             className={cn(
-              "min-w-40 max-w-96 rounded-menu p-3 outline-none",
+              "min-w-40 max-w-96 rounded-menu p-5 outline-none",
               "mat-popover shadow-popover ring-1 ring-inset ring-border anim-pop-in",
               className
             )}

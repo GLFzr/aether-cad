@@ -485,7 +485,7 @@ export function Viewport3D({
           className="pointer-events-none absolute inset-0 flex items-center justify-center p-6"
           data-testid="viewport-fallback"
         >
-          <div className="max-w-sm rounded-panel bg-surface-1/92 p-3 text-center shadow-panel ring-1 ring-inset ring-border">
+          <div className="max-w-sm rounded-panel bg-surface-1/92 p-5 text-center shadow-panel ring-1 ring-inset ring-border">
             <p className="text-body text-ink">{VIEWPORT_COPY.webglUnavailableTitle}</p>
             <p className="mt-1 text-footnote text-ink-3">
               {VIEWPORT_COPY.webglUnavailableDescription}

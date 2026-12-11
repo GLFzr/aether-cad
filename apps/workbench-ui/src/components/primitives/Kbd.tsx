@@ -29,7 +29,7 @@ export function Kbd({ keys, className }: KbdProps) {
         <kbd
           key={`${cap}-${index}`}
           className={cn(
-            "inline-flex h-4 min-w-4 items-center justify-center rounded px-1",
+            "inline-flex h-3.5 min-w-3.5 items-center justify-center rounded px-1.5",
             "bg-fill font-mono text-caption2 leading-none text-ink-2",
             "border border-separator"
           )}

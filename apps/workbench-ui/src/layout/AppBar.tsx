@@ -1,5 +1,5 @@
 /**
- * AETHER-CAD · AppBar (26px) — WP-G1
+ * AETHER-CAD · AppBar (28px) — WP-G1
  * ============================================================================
  * Window top bar per plan §4 / 03 §1.3–1.4:
  *
@@ -47,6 +47,7 @@ import { useTheme } from "../design/theme";
 import { useLocale, setLocale, useT } from "../i18n";
 import { useUiStore } from "../store/uiStore";
 import { COMMAND_PALETTE_OPEN, useShellCommands, type CommandBus } from "./commandBus";
+import { SHELL_METRICS } from "./shellMetrics";
 import { useShellText } from "./shellStrings";
 import { useStatusDigest } from "./useStatusDigest";
 
@@ -100,7 +101,7 @@ export function DocumentName({ name, dirty = false }: DocumentNameProps) {
 }
 
 /**
- * 26px application bar.
+ * 28px application bar.
  * `data-testid="appbar"`; the backend pill carries `data-status` from G0, and
  * the latency placeholder is a separate node so `compact` pills stay narrow.
  */
@@ -214,18 +215,18 @@ export function AppBar({ commandBus }: AppBarProps) {
       data-testid="appbar"
       role="banner"
       data-density={density}
-      style={{ height: 26 }}
-      className="mat-chrome relative z-chrome flex shrink-0 items-center gap-2 border-b border-separator px-2 text-caption"
+      style={{ height: SHELL_METRICS.appBarHeight }}
+      className="mat-chrome relative z-chrome flex shrink-0 items-center gap-2 border-b border-separator px-5 text-caption"
     >
       {/* ── left: brand · document · mock marker ───────────────────────── */}
       <div className="flex min-w-0 items-center gap-2">
         <span
           data-testid="app-brand"
-          className="shrink-0 font-mono text-caption2 font-bold tracking-[0.14em] text-accent"
+          className="shrink-0 font-mono text-caption2 font-bold text-accent"
         >
           ◆ AETHER-CAD
         </span>
-        <span aria-hidden="true" className="h-3 w-px shrink-0 bg-separator" />
+        <span aria-hidden="true" className="h-3.5 w-px shrink-0 bg-separator" />
         <DocumentName />
         <MockDataBadge />
       </div>
@@ -251,7 +252,7 @@ export function AppBar({ commandBus }: AppBarProps) {
         ) : null}
       </div>
 
-      <span aria-hidden="true" className="h-3 w-px shrink-0 bg-separator" />
+      <span aria-hidden="true" className="h-3.5 w-px shrink-0 bg-separator" />
 
       {/* ── right: palette · info · more ───────────────────────────────── */}
       <div className="flex shrink-0 items-center gap-0.5">

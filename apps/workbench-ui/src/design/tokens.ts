@@ -214,18 +214,20 @@ export const space = {
   12: 64,
 } as const;
 
-/** The only font sizes allowed in the UI (§3.2.2). */
+/** The only font sizes allowed in the UI (§3.2.2) — macOS HIG text styles. */
 export const fontSize = {
   caption2: { size: 10, lineHeight: 13, letterSpacing: 0.12, weight: 400 },
-  caption: { size: 11, lineHeight: 13, letterSpacing: 0.06, weight: 400 },
-  footnote: { size: 12, lineHeight: 16, letterSpacing: 0, weight: 400 },
+  caption: { size: 11, lineHeight: 14, letterSpacing: 0.06, weight: 400 },
+  footnote: { size: 12, lineHeight: 15, letterSpacing: 0, weight: 400 },
   body: { size: 13, lineHeight: 16, letterSpacing: -0.08, weight: 400 },
   /** Emphasised body: same metrics as `body`, weight 500 (toast/empty titles). */
   bodyEm: { size: 13, lineHeight: 16, letterSpacing: -0.08, weight: 500 },
-  subhead: { size: 15, lineHeight: 20, letterSpacing: -0.23, weight: 500 },
-  title3: { size: 17, lineHeight: 22, letterSpacing: -0.43, weight: 600 },
-  title2: { size: 20, lineHeight: 25, letterSpacing: -0.45, weight: 600 },
-  title1: { size: 26, lineHeight: 32, letterSpacing: 0.22, weight: 400 },
+  /** macOS "Headline Bold": panel / dock titles. */
+  headline: { size: 13, lineHeight: 16, letterSpacing: -0.08, weight: 600 },
+  subhead: { size: 11, lineHeight: 14, letterSpacing: 0.06, weight: 500 },
+  title3: { size: 15, lineHeight: 20, letterSpacing: -0.23, weight: 600 },
+  title2: { size: 17, lineHeight: 22, letterSpacing: -0.43, weight: 600 },
+  title1: { size: 22, lineHeight: 26, letterSpacing: -0.26, weight: 400 },
   /** Numeric readout step; tabular figures are added by the `text-num` utility. */
   num: { size: 12, lineHeight: 16, letterSpacing: 0, weight: 400 },
 } as const;
@@ -249,7 +251,7 @@ export const radius = {
   card: 12,
   panel: 12,
   sheet: 16,
-  window: 26,
+  window: 16,
   full: 9999,
   /** Default padding gap for the concentric formula. */
   concentricGap: 8,
@@ -273,6 +275,7 @@ export const control = {
   barToolbar: 40,
   barToolbarCompact: 36,
   barStatus: 22,
+  barPanel: 28,
   tabHeight: 28,
 } as const;
 

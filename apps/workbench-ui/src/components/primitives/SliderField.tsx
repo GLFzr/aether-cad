@@ -5,13 +5,15 @@
  * keyboard support: arrows, Home/End, PageUp/Down) plus a formatted read-out.
  *
  * §4.10 rules implemented here:
- *  - the track is 4px, the thumb is the native one tinted with the accent,
+ *  - the macOS shape comes from `.slider-macos` (4px pill track, accent fill
+ *    left of a 16px white knob); `--slider-ratio` positions the fill boundary
+ *    on the knob centre,
  *  - the read-out is always visible (`aria-valuetext` reports "12.5 mm", not
  *    "12.5"), so the control is never the only input — NumberInput stays the
  *    precise entry point,
  *  - the slider is explicitly labelled and supports hints/errors.
  */
-import { useId, type ReactNode } from "react";
+import { useId, type CSSProperties, type ReactNode } from "react";
 import { Field, describedBy } from "./Field";
 import { formatNumber, resolveNumberFormatSpec } from "./format";
 import { cn } from "./cn";
@@ -64,6 +66,7 @@ export function SliderField({
   const spec = resolveNumberFormatSpec({ unit, precision, min, max });
   const resolvedStep = step && step > 0 ? step : (max - min) / 100 || 0.1;
   const valueText = formatNumber(value, spec);
+  const ratio = max > min ? Math.min(1, Math.max(0, (value - min) / (max - min))) : 0;
 
   const control = (
     <div className="flex flex-col gap-1">
@@ -84,13 +87,10 @@ export function SliderField({
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy(hintId, errorId)}
           onChange={(event) => onChange(Number(event.target.value))}
+          style={{ "--slider-ratio": String(ratio) } as CSSProperties}
           className={cn(
-            "h-1 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-fill-press accent-accent",
-            "[&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:w-3.5",
-            "[&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full",
-            "[&::-webkit-slider-thumb]:bg-surface-2 [&::-webkit-slider-thumb]:shadow-control",
-            "[&::-webkit-slider-thumb]:ring-1 [&::-webkit-slider-thumb]:ring-border-strong",
-            "disabled:cursor-not-allowed",
+            "slider-macos h-icon min-w-0 flex-1 cursor-pointer rounded-full",
+            "disabled:cursor-not-allowed disabled:opacity-40",
             error && "ring-1 ring-status-red"
           )}
         />

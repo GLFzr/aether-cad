@@ -187,7 +187,7 @@ function ToastItem({ toast, onDismiss }: ToastItemProps) {
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
       className={cn(
-        "pointer-events-auto flex items-start gap-2 rounded-card bg-surface-2 p-3",
+        "pointer-events-auto flex items-start gap-2 rounded-card bg-surface-2 p-5",
         "shadow-popover ring-1 ring-inset ring-border anim-toast-in"
       )}
     >

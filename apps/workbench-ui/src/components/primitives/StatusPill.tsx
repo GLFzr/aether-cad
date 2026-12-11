@@ -76,8 +76,8 @@ export function StatusPill({ status, text, detail, compact = false, className }:
         "inline-flex max-w-full items-center gap-1 rounded-chip font-ui ring-1 ring-inset",
         // --space-4 is 8px in this token scale, so `h-4` was shorter than the
         // 16px status icon and the ring cut through it (W9 / A1-P3-A). The chip
-        // now fits its icon: compact 16px inside the 26px app bar, regular 20px.
-        compact ? "h-6 px-1 text-caption2" : "h-7 px-1.5 text-caption",
+        // now fits its icon: compact 20px inside the 28px app bar, regular 22px.
+        compact ? "h-control-xs px-2 text-caption2" : "h-control-sm px-3 text-caption",
         STATUS_CLASSES[status],
         className
       )}
