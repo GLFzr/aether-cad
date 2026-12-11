@@ -459,6 +459,52 @@ pub struct FsecEnvelopeAudit {
     pub method: String,
 }
 
+/// One derived STEP payload written for the L4 delivery review.
+///
+/// CATIA V5's *Hide* and *Section* functions are interactive only; the MCP surface exposes neither
+/// (`move_component` also only takes root-level children, and the lid is two levels down). That made
+/// "hidden-lid + section" review impossible to reproduce from a script, which is a **tooling**
+/// limit, not a model defect. The fix is to ship the two views as ordinary STEP payloads:
+///
+/// * [`FsecL4Kind::NoLid`] — the full root → 6 × L1 → parts hierarchy minus the lid and its liner,
+///   so the interior (modules, busbars, ducts, HV connectors) opens like any other assembly;
+/// * [`FsecL4Kind::Section`] — a single part clipped by a half-space box whose cut plane is the
+///   **same** plane the corresponding 2D section SVG uses, so the 3D cut face and the dimensioned
+///   drawing describe one geometry, not two.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FsecL4Variant {
+    /// Path relative to the export directory (`l4/…`).
+    pub file_rel: String,
+    pub kind: FsecL4Kind,
+    /// Part the section was taken from, absent for [`FsecL4Kind::NoLid`].
+    pub part_number: Option<String>,
+    /// Cut plane in world mm: axis (`X` / `Y` / `Z`), position, and which side is kept.
+    pub plane: Option<FsecL4Plane>,
+    pub bytes: usize,
+    /// Instances kept (NoLid) / faces on the cut solid (Section) — what the reviewer is looking at.
+    pub note: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FsecL4Kind {
+    /// Lid-off assembly (replaces interactive *Hide*).
+    NoLid,
+    /// Half-space-clipped part (replaces interactive *Section*).
+    Section,
+    /// 80 mm coupon around the cut plane: the same cut, small enough that a 4 mm groove is legible
+    /// when `Fit All In` fills the viewport with the coupon instead of the whole part.
+    Specimen,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct FsecL4Plane {
+    pub axis: char,
+    pub position_mm: f64,
+    /// `true` keeps the `+` side of the plane, `false` the `-` side.
+    pub keep_positive: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FsecBuildReport {
     pub pack_name: String,
@@ -488,6 +534,10 @@ pub struct FsecBuildReport {
     pub drawing_files: Vec<String>,
     pub dxf_drawing_files: Vec<String>,
     pub section_drawing_files: Vec<String>,
+    /// L4 delivery evidence: the derived STEP payloads that stand in for CATIA's interactive
+    /// *Hide* / *Section* tools (the V5 MCP surface exposes neither), so "hidden-lid + section"
+    /// review is reproducible by opening a file instead of by clicking. See [`FsecL4Variant`].
+    pub l4_variants: Vec<FsecL4Variant>,
     pub cfg_design_module: FsecInterferenceConfigAudit,
     pub cfg_assembly_pack: FsecInterferenceConfigAudit,
     pub cfg_service_dmu: Vec<FsecDmuSweepAudit>,
@@ -2371,6 +2421,239 @@ fn write_hierarchy_step(
             "Hierarchical unified STEP '{root_name}' has {occurrences} occurrences for {expected_instances} instances + {} L1 nodes",
             groups.len()
         ));
+    }
+    let bytes = stp.len();
+    fs::write(out_path, stp.as_bytes()).map_err(|e| format!("write {:?}: {e}", out_path))?;
+    Ok(bytes)
+}
+
+/// Export the L4 delivery-evidence variants: a lid-off hierarchy plus three half-space sections.
+///
+/// Why files instead of clicks: CATIA V5's *Hide* and *Section* are interactive-only, `move_component`
+/// accepts root-level children only (the lid sits inside `BOX-ASM`), and the MCP surface exposes no
+/// section tool. Rather than declare L4 unreachable, the two views are shipped as ordinary STEP
+/// payloads so any reviewer — human or script — can open them and look.
+///
+/// The section planes are the **same** planes the 2D section SVGs use (`BOX-LID-01` at `X = bx/2`,
+/// `BAT-EP-01` at `Y = -3.5`, `THM-FIN-01` at `X = (bx - 60)/2`), so the 3D cut face and the
+/// dimensioned drawing always describe one geometry. Clipping is an exact half-space box
+/// intersection — it trims the solid, it never tessellates it.
+fn export_l4_variants(
+    l4_dir: &Path,
+    instances: &[PlacedInstance],
+    masters: &HashMap<String, MasterAsset>,
+    bx: f64,
+) -> Result<Vec<FsecL4Variant>, String> {
+    fs::create_dir_all(l4_dir).map_err(|e| e.to_string())?;
+    let mut variants: Vec<FsecL4Variant> = Vec::new();
+
+    // (1) Lid-off hierarchy: the whole pack minus the lid and its fire-barrier liner. Fails closed
+    // if the pack carries no lid, because a "lid-off" file that never had a lid would be a lie.
+    const LID_PARTS: [&str; 2] = ["BOX-LID-01", "BOX-LID-LINER-01"];
+    let lid_instances = instances
+        .iter()
+        .filter(|i| LID_PARTS.contains(&i.part_number.as_str()))
+        .count();
+    if lid_instances == 0 {
+        return Err("L4 no-lid view: the pack carries no BOX-LID-01 instance to remove".into());
+    }
+    let no_lid: Vec<PlacedInstance> = instances
+        .iter()
+        .filter(|i| !LID_PARTS.contains(&i.part_number.as_str()))
+        .cloned()
+        .collect();
+    let no_lid_groups = group_instances_by_l1(&no_lid)?;
+    let no_lid_file = "l4/BAT-ASM_NoLid_无盖总装.stp";
+    let no_lid_bytes = write_hierarchy_step(
+        "BAT-ASM-NOLID",
+        &no_lid_groups,
+        masters,
+        &l4_dir.join("BAT-ASM_NoLid_无盖总装.stp"),
+    )?;
+    variants.push(FsecL4Variant {
+        file_rel: no_lid_file.into(),
+        kind: FsecL4Kind::NoLid,
+        part_number: None,
+        plane: None,
+        bytes: no_lid_bytes,
+        note: format!(
+            "{} of {} pack instances kept; {lid_instances} lid/liner instance(s) removed; \
+             same root -> 6 x L1 -> parts hierarchy as the shipped unified STEP",
+            no_lid.len(),
+            instances.len()
+        ),
+    });
+
+    // (2) Three sections, one per feature the audit cannot see from the outside.
+    let section_jobs: [(&str, char, f64, &str); 3] = [
+        (
+            "BOX-LID-01",
+            'X',
+            0.5 * bx,
+            "seal groove cross-section (depth 4.0, width 6.5)",
+        ),
+        (
+            "BAT-EP-01",
+            'Y',
+            -3.5,
+            "tie-rod ear cross-section (plate 6.0 thick, ear 22..32)",
+        ),
+        (
+            "THM-FIN-01",
+            'X',
+            0.5 * (bx - 60.0),
+            "fin comb cross-section (tooth 1.2 thick, 24.9 tall)",
+        ),
+    ];
+    for (part, axis, position_mm, what) in section_jobs {
+        let master = masters
+            .get(part)
+            .ok_or_else(|| format!("L4 section: the pack carries no master '{part}'"))?;
+        let axis_index = match axis {
+            'X' => 0,
+            'Y' => 1,
+            'Z' => 2,
+            other => return Err(format!("L4 section: unsupported axis '{other}'")),
+        };
+        let tag = format!("{part}-SEC{axis}{position_mm:.1}");
+        let keep_positive = true;
+        let clipped = clip_solid_by_half_space(&master.solid, axis_index, position_mm, keep_positive, &tag)?;
+        assert_watertight_solid(&tag, &clipped)
+            .map_err(|e| format!("L4 section '{part}' produced a non-body after clipping: {e}"))?;
+        let file_name = format!("L4-SEC-{part}_{axis}{position_mm:.1}.stp");
+        let file_rel = format!("l4/{file_name}");
+        let bytes = write_l4_part_step(&tag, &clipped, master.rgb, &l4_dir.join(&file_name))?;
+        variants.push(FsecL4Variant {
+            file_rel,
+            kind: FsecL4Kind::Section,
+            part_number: Some(part.to_string()),
+            plane: Some(FsecL4Plane {
+                axis,
+                position_mm,
+                keep_positive,
+            }),
+            bytes,
+            note: format!(
+                "{what}; cut at {axis} = {position_mm:.1} mm keeping the +{axis} side; \
+                 {} faces survive the clip, solid stays watertight",
+                clipped.faces.len()
+            ),
+        });
+
+        // Enlarged coupon around the feature the section is meant to prove. Without it the whole
+        // part fills the viewport at `Fit All In` and a 4 mm groove is a handful of pixels.
+        let (lo, hi) = solid_bounds_mm(&clipped)?;
+        let center = match part {
+            // Lid: keep the near (low-Y) seal groove, take the top 18 mm of the lid stack.
+            "BOX-LID-01" => [position_mm, lo[1] + 10.0, hi[2] - 9.0],
+            // End plate: the tie-rod ear sits at Y = -3.5, Z = 27 on the plate mid-thickness.
+            "BAT-EP-01" => [lo[0] + 3.0, position_mm, lo[2] + 27.0],
+            // Fin comb: centre of the surviving comb; the teeth are constant along X.
+            _ => [position_mm, 0.5 * (lo[1] + hi[1]), 0.5 * (lo[2] + hi[2])],
+        };
+        let spec_tag = format!("{part}-SPEC{axis}{position_mm:.1}");
+        let specimen = clip_solid_by_cube(&clipped, center, 40.0, &spec_tag)?;
+        assert_watertight_solid(&spec_tag, &specimen)
+            .map_err(|e| format!("L4 specimen '{part}' produced a non-body after clipping: {e}"))?;
+        let spec_name = format!("L4-SPEC-{part}.stp");
+        let spec_bytes = write_l4_part_step(&spec_tag, &specimen, master.rgb, &l4_dir.join(&spec_name))?;
+        variants.push(FsecL4Variant {
+            file_rel: format!("l4/{spec_name}"),
+            kind: FsecL4Kind::Specimen,
+            part_number: Some(part.to_string()),
+            plane: Some(FsecL4Plane {
+                axis,
+                position_mm,
+                keep_positive,
+            }),
+            bytes: spec_bytes,
+            note: format!(
+                "80 mm coupon centred at ({:.1}, {:.1}, {:.1}) on the same {axis} = {position_mm:.1} cut — \
+                 the enlargement that makes {what} measurable on screen",
+                center[0], center[1], center[2]
+            ),
+        });
+    }
+
+    Ok(variants)
+}
+
+/// The bounding box of a solid, from its analytic vertices (mm).
+fn solid_bounds_mm(solid: &BRepSolid) -> Result<([f64; 3], [f64; 3]), String> {
+    let first = *solid
+        .vertices
+        .first()
+        .ok_or_else(|| "solid has no vertices; cannot bound it".to_string())?;
+    let (mut lo, mut hi) = (first, first);
+    for p in &solid.vertices {
+        lo = [lo[0].min(p[0]), lo[1].min(p[1]), lo[2].min(p[2])];
+        hi = [hi[0].max(p[0]), hi[1].max(p[1]), hi[2].max(p[2])];
+    }
+    Ok((lo, hi))
+}
+
+/// Clip a solid with an axis-aligned cube, used to turn a full-part section into a readable coupon.
+fn clip_solid_by_cube(solid: &BRepSolid, center: [f64; 3], half_mm: f64, tag: &str) -> Result<BRepSolid, String> {
+    let size = 2.0 * half_mm;
+    let tool = make_box_brep(size, size, size, &format!("{tag}_CUBE"));
+    let min = [center[0] - half_mm, center[1] - half_mm, center[2] - half_mm];
+    let tool = translate_brep_solid(&tool, min, &format!("{tag}_CUBE"));
+    let (mut clipped, _) = boolean_brep_fast(solid, &tool, ConstructiveOpKind::BooleanIntersect, tag, false)
+        .map_err(|e| format!("specimen clip on '{tag}' failed: {e}"))?;
+    if clipped.faces.is_empty() || !(clipped.volume_mm3.is_finite() && clipped.volume_mm3 > 0.0) {
+        return Err(format!(
+            "specimen clip on '{tag}' produced no body; the coupon window misses the part"
+        ));
+    }
+    clipped.name = tag.to_string();
+    Ok(clipped)
+}
+
+/// Clip a solid with the half-space `axis >=/< position_mm` by intersecting it with a box far larger
+/// than the pack. The box is moved so that exactly one of its faces lies on the cut plane, which
+/// keeps the cut an analytic planar face instead of a tessellated one.
+fn clip_solid_by_half_space(
+    solid: &BRepSolid,
+    axis: usize,
+    position_mm: f64,
+    keep_positive: bool,
+    tag: &str,
+) -> Result<BRepSolid, String> {
+    // 4 m spans the 869.2 x 322 x 254 mm pack with a wide margin in every direction.
+    const SPAN_MM: f64 = 4_000.0;
+    let tool = make_box_brep(SPAN_MM, SPAN_MM, SPAN_MM, &format!("{tag}_HS"));
+    let mut offset = [-0.5 * SPAN_MM; 3];
+    offset[axis] = if keep_positive {
+        position_mm
+    } else {
+        position_mm - SPAN_MM
+    };
+    let tool = translate_brep_solid(&tool, offset, &format!("{tag}_HS"));
+    let (mut clipped, _) = boolean_brep_fast(solid, &tool, ConstructiveOpKind::BooleanIntersect, tag, false)
+        .map_err(|e| format!("half-space clip on '{tag}' failed: {e}"))?;
+    if clipped.faces.is_empty() || !(clipped.volume_mm3.is_finite() && clipped.volume_mm3 > 0.0) {
+        return Err(format!(
+            "half-space clip on '{tag}' removed the whole solid; the cut plane sits outside the part"
+        ));
+    }
+    clipped.name = tag.to_string();
+    Ok(clipped)
+}
+
+/// Write one clipped solid as a single-part STEP (same writer path as the shipped part files).
+fn write_l4_part_step(part_number: &str, solid: &BRepSolid, rgb: [f64; 3], out_path: &Path) -> Result<usize, String> {
+    let instances = [StepAssemblyInstance {
+        instance_name: part_number,
+        part_number,
+        solid,
+        translation_mm: [0.0; 3],
+        rotation_deg: [0.0; 3],
+        rgb: Some(rgb),
+    }];
+    let mut writer = StepPart21Writer::new(true);
+    let stp = writer.compile_assembly_to_stp_string(part_number, &instances);
+    if stp.is_empty() {
+        return Err(format!("L4 section STEP '{part_number}' compiled empty"));
     }
     let bytes = stp.len();
     fs::write(out_path, stp.as_bytes()).map_err(|e| format!("write {:?}: {e}", out_path))?;
@@ -4265,6 +4548,17 @@ pub fn build_and_export_fsec_battery_with_spec(
     let l1_groups = group_instances_by_l1(&all_instances)?;
     let unified_step_bytes = write_hierarchy_step("BAT-ASM", &l1_groups, &masters, &out_dir.join(unified_name))?;
 
+    // ---- 4b. L4 delivery evidence: derived views for the review CATIA cannot be scripted through ----
+    let l4_variants = export_l4_variants(&out_dir.join("l4"), &all_instances, &masters, bx)?;
+    println!(
+        "[L4] derived views: {} payload(s) ({} lid-off assembly, {} half-space sections, {} 80 mm specimens) in {}/l4",
+        l4_variants.len(),
+        l4_variants.iter().filter(|v| v.kind == FsecL4Kind::NoLid).count(),
+        l4_variants.iter().filter(|v| v.kind == FsecL4Kind::Section).count(),
+        l4_variants.iter().filter(|v| v.kind == FsecL4Kind::Specimen).count(),
+        out_dir.display()
+    );
+
     // ---- 5. Export Parameterized Dimensioned HLR Drawings (SVG + DXF) + Cross-Section SVGs ----
     let mut drawing_files = Vec::new();
     let mut dxf_drawing_files = Vec::new();
@@ -5271,6 +5565,7 @@ pub fn build_and_export_fsec_battery_with_spec(
         drawing_files,
         dxf_drawing_files,
         section_drawing_files,
+        l4_variants,
         cfg_design_module,
         cfg_assembly_pack,
         cfg_service_dmu: vec![dmu_lift, dmu_sep, dmu_x],

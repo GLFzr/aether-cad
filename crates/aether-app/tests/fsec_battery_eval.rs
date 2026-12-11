@@ -1181,3 +1181,90 @@ fn fsec_l3_whole_pack_z_max_within_254() {
         env.criterion_z_max_mm
     );
 }
+
+/// L4 交付就绪：CATIA 的 *隐藏*/*剖切* 只能交互操作（MCP 未暴露、`move_component` 也不接受箱盖这种
+/// 二级子件），所以审图所需的两个视图以**派生 STEP** 形式随包交付。本断言把这件事变成机器可判：
+/// 7 个载荷必须齐全、无盖文件里真的没有箱盖、三个剖切面与 2D 剖面 SVG 用的是同一个平面。
+#[test]
+fn fsec_l4_derived_review_payloads_are_shipped() {
+    use aether_app::fsec_battery::FsecL4Kind;
+
+    let (out_dir, rep) = build_pack("l4");
+
+    assert_eq!(
+        rep.l4_variants.len(),
+        7,
+        "L4 派生产物应为 7 个（1 无盖 + 3 剖切 + 3 放大试样），实测 {}：{:?}",
+        rep.l4_variants.len(),
+        rep.l4_variants.iter().map(|v| &v.file_rel).collect::<Vec<_>>()
+    );
+    let of_kind = |kind: FsecL4Kind| -> Vec<&aether_app::fsec_battery::FsecL4Variant> {
+        rep.l4_variants.iter().filter(|v| v.kind == kind).collect()
+    };
+    assert_eq!(of_kind(FsecL4Kind::NoLid).len(), 1, "无盖总装必须恰好 1 个");
+    assert_eq!(of_kind(FsecL4Kind::Section).len(), 3, "半空间剖切必须恰好 3 个");
+    assert_eq!(of_kind(FsecL4Kind::Specimen).len(), 3, "放大试样必须恰好 3 个");
+
+    // 每个载荷都必须真的落盘、非空、并且是一个能声明 schema 的 STEP。
+    for variant in &rep.l4_variants {
+        let path = out_dir.0.join(&variant.file_rel);
+        let bytes = fs::read(&path).unwrap_or_else(|e| panic!("L4 载荷 {:?} 读不到：{e}", path));
+        assert!(!bytes.is_empty(), "L4 载荷 {:?} 是空文件", path);
+        assert_eq!(bytes.len(), variant.bytes, "L4 载荷 {:?} 记录字节数与实际不符", path);
+        let text = String::from_utf8_lossy(&bytes);
+        assert!(
+            text.starts_with("ISO-10303-21;"),
+            "L4 载荷 {:?} 不是 Part 21 文件，开头 = {:?}",
+            path,
+            text.chars().take(24).collect::<String>()
+        );
+        assert!(
+            text.contains("FILE_SCHEMA(("),
+            "L4 载荷 {:?} 没有 FILE_SCHEMA 声明",
+            path
+        );
+        assert!(
+            !text.contains("FACETED_BREP"),
+            "L4 载荷 {:?} 退化成了面片体（剖切必须是精确布尔）",
+            path
+        );
+    }
+
+    // 无盖：箱盖与绝缘衬真的不在文件里，其余 L1 子装配仍在。
+    let no_lid = of_kind(FsecL4Kind::NoLid)[0];
+    let no_lid_text = fs::read_to_string(out_dir.0.join(&no_lid.file_rel)).expect("无盖 STEP 可读");
+    for lid_part in ["BOX-LID-01", "BOX-LID-LINER-01"] {
+        assert!(
+            !no_lid_text.contains(&format!("PRODUCT('{lid_part}'")),
+            "无盖总装里仍有 {lid_part}：隐藏箱盖的视图不成立"
+        );
+    }
+    for l1 in ["BAT-MOD-ASM", "BOX-ASM", "THM-ASM", "HV-ASM", "LV-ASM", "CAB-ASM"] {
+        assert!(
+            no_lid_text.contains(&format!("PRODUCT('{l1}'")),
+            "无盖总装丢了 L1 子装配 {l1}（层级必须与统一 STEP 一致）"
+        );
+    }
+
+    // 剖切面必须与 2D 剖面 SVG 用同一组平面：X = bx/2、Y = -3.5、X = (bx-60)/2。
+    let mut planes: Vec<(String, char, f64)> = rep
+        .l4_variants
+        .iter()
+        .filter(|v| v.kind == FsecL4Kind::Section)
+        .filter_map(|v| {
+            let plane = v.plane?;
+            Some((v.part_number.clone()?, plane.axis, plane.position_mm))
+        })
+        .collect();
+    planes.sort_by(|a, b| a.0.cmp(&b.0));
+    let bx = rep.box_envelope_mm[0];
+    let expected = vec![
+        ("BAT-EP-01".to_string(), 'Y', -3.5_f64),
+        ("BOX-LID-01".to_string(), 'X', 0.5 * bx),
+        ("THM-FIN-01".to_string(), 'X', 0.5 * (bx - 60.0)),
+    ];
+    assert_eq!(
+        planes, expected,
+        "三个剖切面必须与 2D 剖面 SVG 的平面逐一对齐（件号 / 轴 / 位置 mm）"
+    );
+}

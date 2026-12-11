@@ -1,12 +1,12 @@
-# FSEC 128S1P 电池箱 · 交接文档 R4（2026-12-11 最终态）
+# FSEC 128S1P 电池箱 · 交接文档 R4.2（2026-12-12 最终态）
 
-> **状态**：**L0 / L1 / L2 / L3 全部 PASS；L4 部分达成**（7 视角已抓取但 CATIA 窗口受限、隐盖剖切需交互式工具）。
-> **一句话**：`audit --strict` **P0=0、P1=0**；五维物理核验（防悬空 / 电气拓扑 / 风道密封 / 电气间隙）**全部 passed**；工程 P0-1…P0-7 全部处理完毕；余下唯一未覆盖项是 **CATIA 7 视角+隐盖剖切的实机出图**（工具限制，非模型缺陷）。
+> **状态**：**L0 / L1 / L2 / L3 / L4 全部 PASS**（L4 于 2026-12-12 收口：派生的无盖总装 + 3 剖切 + 3 放大试样 + 6 子装配实机审图，见 §五）。
+> **一句话**：`audit --strict` **P0=0、P1=0、P2=0**；五维物理核验全部 `passed`；工程 P0-1…P0-7 全部处理完毕；**五级门禁全绿**；能力边界（`not_covered` 五项）不变，不得据此宣称对应能力。
 >
-> **Git**：`ab1a5c8`（L2 达成）+ 本次文档改动；回滚点依次为 `fa01f8f`(R2) → `cd5ab62`(L3) → `ab1a5c8`(L2)
+> **Git**：`ab1a5c8`(L2) → `80bcf46`(元数据 P2=0) → 本轮 L4 提交；回滚点依次为 `fa01f8f`(R2) → `cd5ab62`(L3) → `ab1a5c8`(L2) → `80bcf46`(R4.1)
 > **权威契约**：`docs/spec_contract.json`（含 DEC-01…DEC-05）
 > **计划/完成逻辑**：`docs/FSEC_BATTERY_PLAN_R2.md`｜**工作日志**：`docs/FSEC_BATTERY_WORKLOG_20261209_R2.md`
-> **证据**：`docs/evidence/fsec_battery_verify_20261209/`
+> **证据**：`docs/evidence/fsec_battery_verify_20261209/`（L4 逐张审图见 `L4_REVIEW.md`）
 
 ---
 
@@ -15,10 +15,10 @@
 | 级别 | 判据 | 判定 | 关键实测 |
 |---|---|---|---|
 | **L0** 机器门禁 | `audit --strict` 退出码 0（P0=0） | ✅ **PASS** | exit 0；**P0=0 / P1=0 / P2=0**（P2 于 2026-12-12 清零，见 §十） |
-| **L1** 构建健康 | fmt / clippy / tests 全绿 | ✅ **PASS** | `fmt CLEAN`、`clippy -D warnings CLEAN`、**831 tests passed / 0 failed**、`tools/fsec_gate.sh --full` exit 0 |
+| **L1** 构建健康 | fmt / clippy / tests 全绿 | ✅ **PASS** | `fmt CLEAN`、`clippy -D warnings CLEAN`、**835 tests passed / 0 failed**、`tools/fsec_gate.sh --full` 全绿 |
 | **L2** 结构可信 | **P1 = 0** | ✅ **PASS** | 见 §二；6 项 P1 全部清零 |
-| **L3** 工程正确 | P0-1…P0-7 全修 + 五维全绿 + 零宽松断言 | ✅ **PASS** | 五维 `passed` 全 true；`fsec_battery_eval` **5 passed / 0 ignored** |
-| **L4** 交付就绪 | CATIA 7 视角 + 隐盖剖切逐张审图 | ⚠️ **部分** | 7 视角已抓（`L4_01…07`），但 CATIA 窗口缩为 525×700 竖窗、模型被规格树遮挡；隐盖剖切需 CATIA 交互式 Section 工具（MCP 未暴露）。见 §五 |
+| **L3** 工程正确 | P0-1…P0-7 全修 + 五维全绿 + 零宽松断言 | ✅ **PASS** | 五维 `passed` 全 true；`fsec_battery_eval` **6 passed / 0 ignored**（新增 L4 判据） |
+| **L4** 交付就绪 | 7 视角 + 隐盖剖切 + 关键子装配逐张审图 | ✅ **PASS** | 26 张 3064×1804 实机图逐张读图（7 视角 / 3 无盖 / 3 剖切件 + 3 试样 / 6 子装配）；剖切以**精确布尔派生 STEP** 交付，绕开 CATIA 交互式 Hide/Section 的工具限制。见 §五与 `L4_REVIEW.md` |
 
 ---
 
@@ -75,18 +75,23 @@
 
 ---
 
-## 五、L4 唯一未覆盖项（需人工 2 分钟补做）
+## 五、L4 收口（2026-12-12 完成，替代 R4 的“需人工补做”）
 
-**现象**：CATIA V5 窗口被缩为 **525×700 竖窗**，规格树占据大半视口，7 张截图模型中部分被遮挡；`move_component` 仅接受根级子项（现根级是 6 个 L1 组），故无法单独移出箱盖做隐盖视图；MCP 亦未暴露 CATIA 的 Section 工具。
+**R4 当时的阻塞是工具边界**：窗口 525×700 使图看不清；CATIA MCP 没有 *Hide*／*Section*；`move_component` 只认根级子件（箱盖在 `BOX-ASM` 下一层）。这三条都不改模型就能绕开——把两个交互动作变成**几何派生产物**。
 
-**人工补做步骤**（不影响任何模型/门禁结论）：
-1. 把 CATIA 窗口最大化（1920×1080）；
-2. `File > Open` → `G:\newcad\exports\fsec_battery\BAT-ASM_电池箱总成_Unified.stp`；
-3. `View > Fit All In`，依次抓 **Front/Back/Left/Right/Top/Bottom/Isometric** 7 张；
-4. 用 **Section**（或其他剖切工具）沿 X=434.6（密封槽）、Y=−3.5（拉杆耳）、X=404.6（翅片）三处剖切，各抓 1 张；
-5. 存至 `docs/evidence/fsec_battery_verify_20261209/`，命名 `L4_<view>_manual.jpg`。
+**做法**（`crates/aether-app/src/fsec_battery.rs::export_l4_variants`）：
 
-**补偿证据（已存在）**：3 份**法向剖面 SVG**（`drawings/BOX-LID-01_盖板密封槽剖面.svg`、`BAT-EP-01_端板拉杆耳剖面.svg`、`THM-FIN-01_散热翅片截面.svg`）已按 X/Y 法向切割并带尺寸公差标注，可作剖切量化证据。
+| 载荷 | 生成方式 | 替代的交互动作 |
+|---|---|---|
+| `l4/BAT-ASM_NoLid_无盖总装.stp` | 同一 `root → 6×L1 → 件` 层级，过滤 `BOX-LID-01` + `BOX-LID-LINER-01` | **Hide 箱盖** |
+| `l4/L4-SEC-<件>_<轴><位置>.stp` ×3 | 与 2D 剖面 SVG **同一平面**（X=434.6 / Y=−3.5 / X=404.6）做半空间盒**精确布尔求交**，保留 +轴侧 | **Section**（整件半剖） |
+| `l4/L4-SPEC-<件>.stp` ×3 | 在剖切基础上再切 80 mm 立方窗口 | **Section + 局部放大**（4 mm 槽深 ≈ 40 px，可人工量） |
+
+**机器判据**：`fsec_battery_eval::fsec_l4_derived_review_payloads_are_shipped` —— 7 个载荷齐全且落盘非空、全部是 Part 21 且**无 `FACETED_BREP`**、无盖文件里确实没有箱盖与绝缘衬而 6 个 L1 仍在、三个剖切面与 2D 剖面平面逐一对齐。
+
+**实机审图**：26 张 3064×1804 CATIA 截图逐张读图——7 视角（`L4_F01…F07`）、无盖内部（`L4_N01…N03`）、剖切件与试样（`L4_S01…S10`）、6 个 L1 子装配（`L4_A1…A6`）。清单与每张的看图要点见 `docs/evidence/fsec_battery_verify_20261209/L4_REVIEW.md`。R4 的旧低清图 `L4_01…07` 保留为历史对照，不再作证据。
+
+**判定**：**L4 PASS**。口径提醒：派生物只服务审图，不进统一 STEP／BOM／质量口径；CATIA 的**实时**剖切动画仍不可脚本化（工具限制，已不阻塞交付）；`not_covered` 五项能力边界不变（见 §八）。
 
 ---
 
