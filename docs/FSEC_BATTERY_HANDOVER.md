@@ -15,7 +15,7 @@
 | 级别 | 判据 | 判定 | 关键实测 |
 |---|---|---|---|
 | **L0** 机器门禁 | `audit --strict` 退出码 0（P0=0） | ✅ **PASS** | exit 0；**P0=0 / P1=0 / P2=0**（P2 于 2026-12-12 清零，见 §十） |
-| **L1** 构建健康 | fmt / clippy / tests 全绿 | ✅ **PASS** | `fmt CLEAN`、`clippy -D warnings CLEAN`、**835 tests passed / 0 failed**、`tools/fsec_gate.sh --full` 全绿 |
+| **L1** 构建健康 | fmt / clippy / tests 全绿 | ✅ **PASS** | `fmt CLEAN`、`clippy -D warnings CLEAN`、**836 tests passed / 0 failed**、`tools/fsec_gate.sh --full` 全绿 |
 | **L2** 结构可信 | **P1 = 0** | ✅ **PASS** | 见 §二；6 项 P1 全部清零 |
 | **L3** 工程正确 | P0-1…P0-7 全修 + 五维全绿 + 零宽松断言 | ✅ **PASS** | 五维 `passed` 全 true；`fsec_battery_eval` **6 passed / 0 ignored**（新增 L4 判据） |
 | **L4** 交付就绪 | 7 视角 + 隐盖剖切 + 关键子装配逐张审图 | ✅ **PASS** | 26 张 3064×1804 实机图逐张读图（7 视角 / 3 无盖 / 3 剖切件 + 3 试样 / 6 子装配）；剖切以**精确布尔派生 STEP** 交付，绕开 CATIA 交互式 Hide/Section 的工具限制。见 §五与 `L4_REVIEW.md` |
@@ -154,7 +154,7 @@ $py = "C:/Users/zsfzr/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/python/
 **证据**：`docs/evidence/fsec_battery_verify_20261209/audit_strict_20261212.log`（P0=0/P1=0/P2=0），
 模型未动：重导出仍为 861 实例 / 63 master / `exact 63/63` / Unified `5,589,215 B` / 五维全 passed。
 
-**门禁**（`bash tools/fsec_gate.sh --full`，2026-12-12）：audit exit 0、`fmt CLEAN`、`clippy -D warnings CLEAN`、`cargo test --workspace` **835 passed / 0 failed**。
+**门禁**（`bash tools/fsec_gate.sh --full`，2026-12-12）：audit exit 0、`fmt CLEAN`、`clippy -D warnings CLEAN`、`cargo test --workspace` **836 passed / 0 failed**，`RESULT: ALL EXECUTED GATES PASS`（原始输出 `docs/evidence/fsec_battery_verify_20261209/gate_full_20261212.log`）。
 
 **提交**：`80bcf46`（含本文件与 `scripts/clean_stale_target.ps1`）。
 
