@@ -35,6 +35,63 @@ pub fn min_solid_volume_mm3() -> f64 {
     })
 }
 
+/// The timestamp written into a STEP `FILE_NAME` header: **the actual export instant**, never a
+/// frozen literal.
+///
+/// Why this exists: the writer used to stamp every file with the constant `2026-11-26T00:00:00`.
+/// That is dishonest metadata (iron law 10: "FILE_NAME uses the real generation time"), and it
+/// makes the spec audit emit one `P2 STALE_STEP_TIMESTAMP` finding per exported part — 71 findings
+/// of pure noise in the FSEC battery pack that bury the findings that matter.
+///
+/// Resolution order:
+/// 1. `AETHER_STEP_TIMESTAMP` — a caller-pinned value, used by deterministic builds and by tests
+///    that need byte-stable output. Any non-blank string is accepted verbatim;
+/// 2. otherwise the system clock, in UTC, as `YYYY-MM-DDTHH:MM:SS`.
+///
+/// The audit compares the stamp with the file's mtime with a ±3 day tolerance, so a UTC stamp stays
+/// valid on a local-time filesystem (the timezone skew is at most one day).
+pub fn step_export_timestamp() -> String {
+    if let Ok(pinned) = std::env::var("AETHER_STEP_TIMESTAMP") {
+        let pinned = pinned.trim();
+        if !pinned.is_empty() {
+            return pinned.to_string();
+        }
+    }
+    utc_now_iso8601()
+}
+
+/// The current UTC instant as `YYYY-MM-DDTHH:MM:SS` (no locale, no crate dependency).
+fn utc_now_iso8601() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let days = (secs / 86_400) as i64;
+    let rem = secs % 86_400;
+    let (year, month, day) = civil_from_days(days);
+    format!(
+        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}",
+        rem / 3_600,
+        (rem % 3_600) / 60,
+        rem % 60
+    )
+}
+
+/// Howard Hinnant's `civil_from_days`: days since 1970-01-01 -> (year, month, day) in the proleptic
+/// Gregorian calendar. Closed form, no lookup tables, valid for the whole `i64` range.
+fn civil_from_days(days_since_epoch: i64) -> (i64, u32, u32) {
+    let z = days_since_epoch + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = z - era * 146_097; // [0, 146096]
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365; // [0, 399]
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100); // [0, 365]
+    let mp = (5 * doy + 2) / 153; // [0, 11]
+    let day = (doy - (153 * mp + 2) / 5 + 1) as u32; // [1, 31]
+    let month = if mp < 10 { mp + 3 } else { mp - 9 } as u32; // [1, 12]
+    (if month <= 2 { y + 1 } else { y }, month, day)
+}
+
 /// S02/S15: is `solid` a body that may be written to STEP at all?
 ///
 /// A failed boolean used to leave an **empty** `BRepSolid` behind (0 faces, 0 vertices, volume 0)
@@ -596,7 +653,7 @@ impl StepPart21Writer {
         self.render_part21_document(
             "AETHER-CAD Industrial Exact B-Rep Export",
             &solid.name,
-            "2026-11-26T00:00:00",
+            &step_export_timestamp(),
         )
     }
 
@@ -703,7 +760,7 @@ impl StepPart21Writer {
         let (prod_ctx, pd_ctx, geom_ctx, _len_unit) = self.init_step_contexts();
         self.write_faceted_brep_into_context(solid, prod_ctx, pd_ctx, geom_ctx, rgb);
         let description = format!("AETHER-CAD Faceted B-Rep Export [{FACETED_EXPORT_DEGRADED_MARKER}]");
-        let text = self.render_part21_document(&description, &solid.name, "2026-11-26T00:00:00");
+        let text = self.render_part21_document(&description, &solid.name, &step_export_timestamp());
         let honesty = Self::faceted_export_honesty(solid, &text);
         (text, honesty)
     }
@@ -1125,7 +1182,7 @@ impl StepPart21Writer {
         self.render_part21_document(
             "AETHER-CAD Industrial Multi-Part Assembly Export",
             assembly_name,
-            "2026-11-29T00:00:00",
+            &step_export_timestamp(),
         )
     }
 
@@ -1312,7 +1369,7 @@ impl StepPart21Writer {
                 master_cache.len()
             )
         };
-        self.render_part21_document(&description, &root_label, "2026-11-29T00:00:00")
+        self.render_part21_document(&description, &root_label, &step_export_timestamp())
     }
 }
 
@@ -2104,5 +2161,135 @@ mod hierarchical_assembly_tree {
                  (found {hierarchy_occurrences})"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod export_timestamp {
+    //! Iron law 10: the `FILE_NAME` stamp is the **real** export instant. The writer used to emit
+    //! the frozen literal `2026-11-26T00:00:00` into every STEP, which is dishonest metadata and
+    //! floods the spec audit with one `P2 STALE_STEP_TIMESTAMP` per exported part (71 findings in
+    //! the FSEC battery pack that buried the findings that mattered).
+
+    use super::{civil_from_days, step_export_timestamp, StepAssemblyInstance, StepPart21Writer};
+    use crate::tessellator::HybridGeometryKernel;
+    use aether_contracts::GeometryKernelTrait;
+
+    /// `AETHER_STEP_TIMESTAMP` is process-global, so the tests that touch it must not overlap.
+    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn lock_env() -> std::sync::MutexGuard<'static, ()> {
+        ENV_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// The retired literal. Any EXACT export still carrying it is a regression of this fix.
+    const RETIRED_LITERAL: &str = "2026-11-26T00:00:00";
+
+    fn exported_box_step() -> String {
+        let kernel = HybridGeometryKernel::new();
+        let handle = kernel.create_box(10.0, 10.0, 10.0, "ts_box").expect("create_box");
+        let bytes = kernel.write_step(handle).expect("write_step");
+        String::from_utf8_lossy(&bytes).into_owned()
+    }
+
+    #[test]
+    fn civil_from_days_matches_known_dates() {
+        assert_eq!(civil_from_days(0), (1970, 1, 1), "epoch");
+        assert_eq!(civil_from_days(-1), (1969, 12, 31), "pre-epoch");
+        assert_eq!(civil_from_days(19_723), (2024, 1, 1), "2024-01-01");
+        assert_eq!(civil_from_days(20_000), (2024, 10, 4), "2024-10-04");
+        assert_eq!(civil_from_days(11_016), (2000, 2, 29), "leap day 2000-02-29");
+    }
+
+    #[test]
+    fn default_stamp_is_the_current_utc_instant() {
+        let _guard = lock_env();
+        std::env::remove_var("AETHER_STEP_TIMESTAMP");
+
+        let stamp = step_export_timestamp();
+        let bytes = stamp.as_bytes();
+        assert_eq!(bytes.len(), 19, "stamp '{stamp}' is not YYYY-MM-DDTHH:MM:SS");
+        for (index, byte) in bytes.iter().enumerate() {
+            match index {
+                4 | 7 => assert_eq!(*byte, b'-', "stamp '{stamp}': separator at {index}"),
+                10 => assert_eq!(*byte, b'T', "stamp '{stamp}': 'T' at 10"),
+                13 | 16 => assert_eq!(*byte, b':', "stamp '{stamp}': ':' at {index}"),
+                _ => assert!(byte.is_ascii_digit(), "stamp '{stamp}': digit at {index}"),
+            }
+        }
+        assert_ne!(stamp, RETIRED_LITERAL, "the retired frozen literal is back");
+
+        // The date half must be today (UTC), not a value frozen at build time.
+        let now_days = (std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("clock after the epoch")
+            .as_secs()
+            / 86_400) as i64;
+        let (year, month, day) = civil_from_days(now_days);
+        assert_eq!(
+            &stamp[..10],
+            format!("{year:04}-{month:02}-{day:02}"),
+            "stamp '{stamp}' does not carry today's date"
+        );
+    }
+
+    #[test]
+    fn pinned_stamp_reaches_the_file_name_header() {
+        let _guard = lock_env();
+        std::env::set_var("AETHER_STEP_TIMESTAMP", "2031-05-06T07:08:09");
+
+        assert_eq!(step_export_timestamp(), "2031-05-06T07:08:09");
+        let text = exported_box_step();
+        assert!(
+            text.contains("FILE_NAME('ts_box.stp','2031-05-06T07:08:09'"),
+            "the pinned stamp must reach FILE_NAME verbatim; header was:\n{}",
+            text.lines().take(5).collect::<Vec<_>>().join("\n")
+        );
+        assert!(
+            !text.contains(RETIRED_LITERAL),
+            "a pinned export must not contain the retired literal"
+        );
+
+        // A blank pin falls back to the clock instead of writing an empty stamp.
+        std::env::set_var("AETHER_STEP_TIMESTAMP", "   ");
+        assert_ne!(step_export_timestamp(), "   ");
+        std::env::remove_var("AETHER_STEP_TIMESTAMP");
+    }
+
+    #[test]
+    fn assembly_exports_carry_the_same_stamp() {
+        use crate::brep::make_box_brep;
+
+        let _guard = lock_env();
+        std::env::set_var("AETHER_STEP_TIMESTAMP", "2031-05-06T07:08:09");
+
+        let part = make_box_brep(10.0, 11.0, 12.0, "PART-A");
+        let place = || StepAssemblyInstance {
+            instance_name: "A_1",
+            part_number: "PART-A",
+            solid: &part,
+            translation_mm: [0.0, 0.0, 0.0],
+            rotation_deg: [0.0, 0.0, 0.0],
+            rgb: None,
+        };
+
+        let flat = StepPart21Writer::new(true).compile_assembly_to_stp_string("BAT-ASM", &[place()]);
+        assert!(flat.contains("'2031-05-06T07:08:09'"), "flat assembly stamp missing");
+        assert!(!flat.contains("2026-11-29"), "flat assembly kept the retired literal");
+
+        let groups = vec![("BAT-MOD-ASM".to_string(), vec![place()])];
+        let hierarchy = StepPart21Writer::new(true).compile_assembly_to_stp_hierarchy_string("BAT-ASM", &groups);
+        assert!(!hierarchy.is_empty(), "the hierarchy must compile");
+        assert!(
+            hierarchy.contains("'2031-05-06T07:08:09'"),
+            "hierarchical assembly stamp missing; header was:\n{}",
+            hierarchy.lines().take(5).collect::<Vec<_>>().join("\n")
+        );
+        assert!(
+            !hierarchy.contains("2026-11-29"),
+            "hierarchical assembly kept the retired literal"
+        );
+
+        std::env::remove_var("AETHER_STEP_TIMESTAMP");
     }
 }

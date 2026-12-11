@@ -27,6 +27,10 @@ Thumbs.db
 __pycache__/
 *.pyc
 
+# Machine-local sandbox ACL repair evidence (diagnose-windows-sandbox-acl output:
+# per-host ACL backups and reports, meaningless on another machine)
+docs/evidence/acl-reports/
+
 # Parallel subagent git worktrees (AETHER_CAD_EXECUTION_PLAN.md section 4)
 /.worktrees/
 
