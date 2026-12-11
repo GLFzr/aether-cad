@@ -14,7 +14,7 @@
 
 | 级别 | 判据 | 判定 | 关键实测 |
 |---|---|---|---|
-| **L0** 机器门禁 | `audit --strict` 退出码 0（P0=0） | ✅ **PASS** | exit 0；**P0=0 / P1=0** / P2=71（全部是 STEP `FILE_NAME` 时间戳，非门禁项） |
+| **L0** 机器门禁 | `audit --strict` 退出码 0（P0=0） | ✅ **PASS** | exit 0；**P0=0 / P1=0 / P2=0**（P2 于 2026-12-12 清零，见 §十） |
 | **L1** 构建健康 | fmt / clippy / tests 全绿 | ✅ **PASS** | `fmt CLEAN`、`clippy -D warnings CLEAN`、**831 tests passed / 0 failed**、`tools/fsec_gate.sh --full` exit 0 |
 | **L2** 结构可信 | **P1 = 0** | ✅ **PASS** | 见 §二；6 项 P1 全部清零 |
 | **L3** 工程正确 | P0-1…P0-7 全修 + 五维全绿 + 零宽松断言 | ✅ **PASS** | 五维 `passed` 全 true；`fsec_battery_eval` **5 passed / 0 ignored** |
@@ -63,7 +63,7 @@
 | 指标 | R1 基线 | 现在 |
 |---|---|---|
 | `audit --strict` | exit 1 | **exit 0** |
-| P0 / P1 / P2 | 12 / 30 / 67 | **0 / 0 / 71** |
+| P0 / P1 / P2 | 12 / 30 / 67 | **0 / 0 / 0**（P2 于 R4.1 清零，见 §十） |
 | 装配树 | 777 条扁平 NAUO | **6 个 L1 真分层**（865 NAUO / 7 父节点） |
 | 实例 / master / BOM 行 | 777 / 59 / 42 | **861 / 63 / 46** |
 | `exact_brep` | 51/59 | **63/63（faceted 0）** |
@@ -122,6 +122,41 @@ bash tools/fsec_gate.sh --full     # audit + fmt + clippy + cargo test --workspa
 
 ## 九、遗留风险
 
-1. `P2=71` 全部为 STEP `FILE_NAME` 时间戳写死 `2026-11-26`（不影响几何/门禁，属元数据债）。
+1. ~~`P2=71` 全部为 STEP `FILE_NAME` 时间戳写死 `2026-11-26`~~ → **已清零**（R4.1，§十）：写入实际导出时间，审计 `P2=0`；代价是 STEP 字节不再逐次可复现，需要时用 `AETHER_STEP_TIMESTAMP` 钉住。
 2. `HV-BUS-01` 按「简化代理件」做质量等效（等效密度 28,763 > 真实 8,960），已在 manifest 另注真实材料密度；若改为自制件口径，整包 BOM 将 −0.124 kg。
 3. 两个零 BOM 线束分支代理（`CAB-HV-01-BR`、`CAB-LV-01-CROSS`）质量已计入父件，不单列 BOM。
+
+---
+
+## 十、R4.1 元数据收口（2026-12-12）
+
+**结果**：`audit --strict` 从 `P0=0 / P1=0 / P2=71` 变为 **`P0=0 / P1=0 / P2=0 / INFO=0`**（exit 0）。
+
+**根因**（一处，四个写头点）：STEP 的 `FILE_NAME` 时间戳是**写死的字面量**——零件 `2026-11-26T00:00:00`（`step_io.rs` 精确/面片两条路径）、装配 `2026-11-29T00:00:00`（扁平/分层两条路径）。审计逐文件比对 mtime，于是每导出一个文件就报一条 `P2 STALE_STEP_TIMESTAMP`。71 条全是噪声，真正的结论被淹没，也违反技能铁律 #10（`FILE_NAME` 用实际生成时间）。
+
+**修法**（`crates/aether-kernel/src/step_io.rs`）：新增 `step_export_timestamp()` —— `AETHER_STEP_TIMESTAMP` 环境变量优先（确定性构建/测试可钉住字节），否则取系统时钟 UTC，格式化 `YYYY-MM-DDTHH:MM:SS`（`civil_from_days` 闭式实现，零依赖）。四个写头点统一改用它，并补 4 条单测（历法 oracle、默认值=今天 UTC、钉住值原样进 `FILE_NAME`、两支装配写头一致）。
+
+**不锁字节**：时间戳每次导出都会变，因此 `STEP` 字节不再可复现——这是**故意**的。需要逐字节复现时设 `AETHER_STEP_TIMESTAMP=...`；回归基线照旧只锁结构与计数（T12 教训）。
+
+**复跑**
+
+```powershell
+$py = "C:/Users/zsfzr/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/python/python.exe"
+& $py .agents/skills/aether-cad-spec-modeling/scripts/audit_spec_cad.py `
+  --export-dir G:\newcad\exports\fsec_battery --contract G:\newcad\docs\spec_contract.json --strict
+```
+
+**证据**：`docs/evidence/fsec_battery_verify_20261209/audit_strict_20261212.log`（P0=0/P1=0/P2=0），
+模型未动：重导出仍为 861 实例 / 63 master / `exact 63/63` / Unified `5,589,215 B` / 五维全 passed。
+
+**门禁**（`bash tools/fsec_gate.sh --full`，2026-12-12）：audit exit 0、`fmt CLEAN`、`clippy -D warnings CLEAN`、`cargo test --workspace` **835 passed / 0 failed**。
+
+**提交**：`80bcf46`（含本文件与 `scripts/clean_stale_target.ps1`）。
+
+---
+
+## 十一、工作区瘦身（2026-12-12）
+
+`target/` 曾占 **539.9 GB**（项目总计 542 GB，G: 盘仅剩 167 GB）。原因是并行的 sub-agent 门禁波次各用一个独立 `CARGO_TARGET_DIR`：`target/WP-K9` 70.4 GB、`WP-SLIE` 53.7 GB、`WP-I8` 51.1 GB、`WP-K11` 50.0 GB、`WP-I2` 21.1 GB、`t3b-*`/`t4-*`/`t65-*` 等 40 余个 5–8 GB 目录，另有 `analytic` 15.6 GB。
+
+清理 261 个历史目录（保留 `debug` / `release` / `occt-prebuilt`）后：**target 76.7 GB，G: 可用 167 GB → 632.9 GB**。脚本 `scripts/clean_stale_target.ps1`（`-DryRun` 只列不动），可复用于后续波次。
