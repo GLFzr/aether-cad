@@ -1,7 +1,7 @@
 warning: aether-kernel-occt@0.1.0: aether-kernel-occt: Visual Studio toolset 14.44.35207 taken from the standard install path (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\bin\Hostx64\x64\cl.exe)
 warning: aether-kernel-occt@0.1.0: aether-kernel-occt: native bridges built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), target x86_64/msvc
    Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\wp-18-1\crates\aether-kernel-occt)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 33.93s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.10s
      Running unittests src\lib.rs (G:/newcad/target/wt/wp-18-1\debug\deps\aether_kernel_occt-6cbc7a3649877ced.exe)
 
 running 14 tests
@@ -24,10 +24,11 @@ test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 
      Running tests\analysis_bridge.rs (G:/newcad/target/wt/wp-18-1\debug\deps\analysis_bridge-158138082e757e6d.exe)
 
-running 9 tests
+running 10 tests
 test analysis_bridge_refuses_a_garbage_brep_payload ... ok
 test brep_round_trip_through_the_bridge_is_lossless ... ok
 test check_solid_accepts_a_true_box ... ok
+test curvature_sign_follows_the_face_orientation ... ok
 test extract_brep_data_describes_box_faces_edges_and_pcurves ... ok
 test extract_brep_data_reports_a_bspline_surface_for_a_nurbs_body ... ok
 test min_distance_between_two_boxes_is_the_gap ... ok
@@ -35,7 +36,7 @@ test section_slice_of_box_is_the_ten_by_twenty_rectangle ... ok
 test section_slice_refuses_a_degenerate_cutting_plane ... ok
 test surface_props_on_cylinder_flank_is_parabolic ... ok
 
-test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
 BinTools_ShapeSet::Read: File was not written with this version of the topology
 BinTools_ShapeSet::Read: File was not written with this version of the topology
@@ -79,7 +80,7 @@ test a_bridged_intermediate_can_be_released_before_the_result_is_queried ... ok
 test bridge_drop_releases_intermediate ... ok
 test release_handle_removes_the_solid_and_is_idempotent ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
 
      Running tests\mesh_metadata.rs (G:/newcad/target/wt/wp-18-1\debug\deps\mesh_metadata-594b3b17af55d6b2.exe)
 
@@ -229,5 +230,5 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 running 1 test
 test crates\aether-kernel-occt\src\budget.rs - budget::BudgetedRequest (line 175) ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.69s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.67s
 

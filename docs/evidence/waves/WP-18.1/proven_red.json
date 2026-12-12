@@ -120,5 +120,39 @@
       "what": "build.rs toolchain gate at the base commit (code reading, not a run)",
       "outcome": "build.rs returned early with a warning for any target_os != windows, any target_env != msvc and any arch != x86_64 (lines 200-220 of the base file). On Linux the bridge therefore could not exist, which is exactly why wp_i8_gear.rs:28 carried `windows`."
     }
-  ]
+  ],
+  "fix_a_red": {
+    "why": "WP-18.1 FIX-A (Lead ruling on curvature sign) was added after the first commit 4c1af1c, so its red is measured against 4c1af1c's analysis_ffi.cpp: the new orientation witness is run on the PRE-FIX bridge, where curvature is still signed against the support surface's parametric normal.",
+    "pre_fix_ref": "4c1af1c:crates/aether-kernel-occt/src/analysis_ffi.cpp (restored verbatim from git, run, then replaced by the fixed file)",
+    "case": "curvature_sign_follows_the_face_orientation",
+    "file": "crates/aether-kernel-occt/tests/analysis_bridge.rs",
+    "command": "cargo test -j 1 -p aether-kernel-occt --test analysis_bridge curvature_sign_follows_the_face_orientation",
+    "exit_code": 101,
+    "outcome": "red",
+    "failure_summary": "panicked: 'the convex wall and the cavity wall have the same |curvature| at radius 5: actual=0.00000000000000000e0, expected=2.00000000000000011e-1, relative=2.000e-1 > 1.0e-9'. Under the pre-fix convention the convex wall reports k_max = 0.0 / k_min = -0.2, so the product convention's +0.2 is absent and the sign does not follow the face orientation.",
+    "log": "docs/evidence/waves/WP-18.1/raw/proven_red_fix_a_orientation.log"
+  },
+  "curvature_convention": {
+    "pre_fix_convex_r5_cylinder": {
+      "k_max": 0.0,
+      "k_min": -0.2,
+      "mean": -0.1,
+      "gaussian": 0.0,
+      "note": "signed against the support surface's parametric normal (surface view)"
+    },
+    "post_fix_convex_r5_cylinder": {
+      "k_max": 0.2,
+      "k_min": 0.0,
+      "mean": 0.1,
+      "gaussian": 0.0,
+      "note": "product convention: positive on a convex material-side surface"
+    },
+    "post_fix_cavity_r5_through_hole": {
+      "k_max": 0.0,
+      "k_min": -0.2,
+      "mean": -0.1,
+      "gaussian": 0.0,
+      "note": "same radius, opposite TopAbs_Orientation => sign flips; no inner-wall special case"
+    }
+  }
 }

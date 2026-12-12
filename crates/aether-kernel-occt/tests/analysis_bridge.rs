@@ -11,7 +11,7 @@
 //! | entry point | oracle used here |
 //! |---|---|
 //! | `section_slice` | a 10 x 20 x 30 box cut at `z = 15` has perimeter `2*(10+20) = 60` mm |
-//! | `surface_props` | a `r = 5` cylinder flank is parabolic: principal curvatures `{0, -1/5}` (OCCT signs them against the outward normal), so `K = 0` and `H = -1/10` |
+//! | `surface_props` | a `r = 5` convex cylinder flank is parabolic and, under the product sign convention, **positive**: `k_max = +1/5`, `k_min = 0`, `H = +1/10`, `K = 0` |
 //! | `dist_shapes` | two 10 mm boxes 20 mm apart along +x are exactly 10 mm apart |
 //! | `check_solid` | a `BRepPrimAPI` box is valid, 1 solid / 1 shell / 6 faces / 12 edges / 8 vertices |
 //! | `extract_brep_data` | the same box is 6 planar faces + 12 line edges + one outer wire per face with pcurves |
@@ -28,9 +28,9 @@
 
 #![cfg(feature = "occt")]
 
-use aether_contracts::GeometryKernelTrait;
 #[cfg(has_nurbs_ffi)]
 use aether_contracts::NurbsPatchInput;
+use aether_contracts::{ConstructiveOpKind, GeometryKernelTrait};
 use aether_kernel_occt::analysis_bridge::{
     self, Continuity, CurveKind, SectionSlice, ShapeDistance, SolidCheck, SurfaceKind,
 };
@@ -138,15 +138,13 @@ fn section_slice_refuses_a_degenerate_cutting_plane() {
 /// `surface_props_on_cylinder_flank_is_parabolic` — the differential-geometry witness.
 ///
 /// On a cylinder of radius 5 the surface is a parabolic point set: one principal curvature is `0`
-/// (along the axis) and the other has magnitude `1/5`. OCCT reports them **signed**, with the sign
-/// taken against the surface's own normal: because the normal points away from the axis, the
-/// curved direction is negative, so `MaxCurvature() = 0.0` and `MinCurvature() = -0.2`, and
-/// consequently `MeanCurvature() = -0.1` and `GaussianCurvature() = 0.0`.
+/// (along the axis) and the other has magnitude `1/5`. Under the product sign convention (WP-18.1
+/// FIX-A: positive on a convex, material-side surface) the flank of a solid cylinder reports
+/// `k_max = +0.2`, `k_min = 0.0`, `H = +0.1`, `K = 0.0`.
 ///
-/// The oracles below are properties of the *requested* geometry (radius 5), not of the bridge, and
-/// the last three checks (`H = (k_max+k_min)/2`, `K = k_max*k_min`, orthogonal unit principal
-/// directions) hold under **any** sign convention, so a bridge that invented the pair would fail
-/// them.
+/// The oracles are properties of the *requested* geometry (radius 5), not of the bridge, and
+/// `H = (k_max+k_min)/2`, `K = k_max*k_min` plus orthogonal unit principal directions hold under
+/// **any** sign convention, so a bridge that invented the pair would fail them.
 #[test]
 fn surface_props_on_cylinder_flank_is_parabolic() {
     let kernel = OcctKernel::new();
@@ -188,26 +186,21 @@ fn surface_props_on_cylinder_flank_is_parabolic() {
     );
     assert!(
         dot3(props.normal, [props.point[0], props.point[1], 0.0]) > 0.0,
-        "the cylinder surface normal must point away from the axis, got {:?} at {:?}",
+        "on a solid (convex) cylinder the material-outward normal points away from the axis, got {:?} at {:?}",
         props.normal,
         props.point
     );
 
-    // Curvature of the definition (radius 5), in OCCT's signed convention: the axial direction is
-    // flat (0) and the circumferential one is -1/5 because it bends away from the outward normal.
+    // Curvature of the definition (radius 5) under the product convention: convex is positive.
     assert_near_zero(props.gaussian_curvature, 1e-12, "gaussian curvature");
-    assert_near_zero(
-        props.max_curvature,
-        1e-12,
-        "max (algebraically largest) principal curvature",
-    );
     assert_close(
-        props.min_curvature,
-        -0.2,
+        props.max_curvature,
+        0.2,
         REL_OCCT,
-        "min (algebraically smallest) principal curvature",
+        "max principal curvature (circumferential)",
     );
-    assert_close(props.mean_curvature, -0.1, REL_OCCT, "mean curvature");
+    assert_near_zero(props.min_curvature, 1e-12, "min principal curvature (axial)");
+    assert_close(props.mean_curvature, 0.1, REL_OCCT, "mean curvature");
     // Sign-convention-free restatement of the same geometry: the curvature magnitudes are {0, 1/5}.
     assert_close(
         props.min_curvature.abs().max(props.max_curvature.abs()),
@@ -215,7 +208,7 @@ fn surface_props_on_cylinder_flank_is_parabolic() {
         REL_OCCT,
         "largest principal curvature magnitude",
     );
-    // Internal consistency of the pair OCCT returned, independent of the convention.
+    // Internal consistency of the pair, independent of the convention.
     assert_close(
         props.mean_curvature,
         0.5 * (props.max_curvature + props.min_curvature),
@@ -237,8 +230,14 @@ fn surface_props_on_cylinder_flank_is_parabolic() {
         1e-9,
         "principal directions orthogonality",
     );
-    // The flat direction of a z-aligned cylinder is the axis itself.
-    assert_close(props.max_direction[2].abs(), 1.0, 1e-9, "axial principal direction");
+    // The flat direction of a z-aligned cylinder is the axis itself (`k_min = 0` is the axial one).
+    assert_close(props.min_direction[2].abs(), 1.0, 1e-9, "axial principal direction");
+    // ...and the curved direction is perpendicular to the axis.
+    assert_near_zero(
+        props.max_direction[2],
+        1e-9,
+        "circumferential principal direction is free of the axis",
+    );
 
     // At an interior point of a cylinder the curvature is defined, so the local continuity is at
     // least G2, and the underlying analytic surface is C2-or-better everywhere.
@@ -251,6 +250,117 @@ fn surface_props_on_cylinder_flank_is_parabolic() {
         props.surface_continuity >= Continuity::G2,
         "a Geom_Cylinder is analytic and therefore at least C2, got {:?}",
         props.surface_continuity
+    );
+}
+
+/// `curvature_sign_follows_the_face_orientation` — the FIX-A witness.
+///
+/// The same `r = 5` cylinder appears twice with **opposite** `TopAbs_Orientation`: as the convex
+/// outer wall of a solid cylinder (`TopAbs_FORWARD`) and as the wall of a cylindrical **hole**
+/// bored through a block (`TopAbs_REVERSED`). Under the product convention a convex wall is
+/// positive and a cavity wall is negative, and because the radius is identical the two magnitudes
+/// must agree to machine precision — so the sign difference can only come from the orientation, not
+/// from the geometry. That is what makes this a test of the convention rather than a coincidence:
+///
+/// ```text
+/// solid flank (forward) : k_max = +0.2, k_min = 0,    H = +0.1, K = 0, normal away from the axis
+/// hole  wall  (reversed): k_max =  0,   k_min = -0.2, H = -0.1, K = 0, normal toward the axis
+/// ```
+///
+/// The cavity gets its negative sign from the topology alone: there is no "inner wall" branch in
+/// the bridge.
+#[test]
+fn curvature_sign_follows_the_face_orientation() {
+    let kernel = OcctKernel::new();
+
+    // ---- convex case: the flank of a solid cylinder of radius 5 -------------------------------
+    let convex = kernel
+        .create_cylinder(5.0, 10.0, [0.0, 0.0, 0.0], [0.0, 0.0, 1.0], "wp18_1_flip_convex")
+        .expect("solid cylinder");
+    let convex_brep = kernel.occt_extract_brep_data(convex).expect("convex brep data");
+    let convex_flank = convex_brep
+        .faces
+        .iter()
+        .find(|face| face.surface == SurfaceKind::Cylinder)
+        .expect("the solid cylinder has a lateral face");
+    let convex_props = kernel
+        .occt_surface_props(
+            convex,
+            convex_flank.index,
+            0.5 * (convex_flank.u_min + convex_flank.u_max),
+            0.5 * (convex_flank.v_min + convex_flank.v_max),
+        )
+        .expect("convex flank properties");
+
+    // ---- concave case: the same radius 5 bounding a through hole (face is TopAbs_REVERSED) ----
+    let block = kernel.create_box(40.0, 40.0, 20.0, "wp18_1_flip_block").expect("block");
+    let bore = kernel
+        .create_cylinder(5.0, 40.0, [20.0, 20.0, 0.0], [0.0, 0.0, 1.0], "wp18_1_flip_bore")
+        .expect("bore tool");
+    let holed = kernel
+        .boolean_op(block, bore, ConstructiveOpKind::BooleanSubtract, "wp18_1_flip_subtract")
+        .expect("block minus coaxial cylinder");
+    let holed_brep = kernel.occt_extract_brep_data(holed).expect("holed brep data");
+    let hole_wall = holed_brep
+        .faces
+        .iter()
+        .find(|face| face.surface == SurfaceKind::Cylinder)
+        .expect("the bored block has a cylindrical hole wall");
+    let hole_props = kernel
+        .occt_surface_props(
+            holed,
+            hole_wall.index,
+            0.5 * (hole_wall.u_min + hole_wall.u_max),
+            0.5 * (hole_wall.v_min + hole_wall.v_max),
+        )
+        .expect("hole wall properties");
+
+    // Same radius => same curvature magnitude to machine precision...
+    assert_close(
+        convex_props.max_curvature.abs(),
+        hole_props.min_curvature.abs(),
+        REL_OCCT,
+        "the convex wall and the cavity wall have the same |curvature| at radius 5",
+    );
+    // ...and the circumferential value is +1/5 on the convex wall, -1/5 in the cavity.
+    assert_close(convex_props.max_curvature, 0.2, REL_OCCT, "convex wall: k_max");
+    assert_near_zero(convex_props.min_curvature, 1e-12, "convex wall: k_min");
+    assert_close(convex_props.mean_curvature, 0.1, REL_OCCT, "convex wall: H");
+    assert_near_zero(hole_props.max_curvature, 1e-12, "cavity wall: k_max");
+    assert_close(hole_props.min_curvature, -0.2, REL_OCCT, "cavity wall: k_min");
+    assert_close(hole_props.mean_curvature, -0.1, REL_OCCT, "cavity wall: H");
+    assert_near_zero(hole_props.gaussian_curvature, 1e-12, "cavity wall: K");
+    // Both invariants still hold after the orientation-driven flip.
+    for (label, props) in [("convex", &convex_props), ("cavity", &hole_props)] {
+        assert_close(
+            props.mean_curvature,
+            0.5 * (props.max_curvature + props.min_curvature),
+            REL_OCCT,
+            &format!("{label}: H = (k_max + k_min) / 2"),
+        );
+        assert_close(
+            props.gaussian_curvature,
+            props.max_curvature * props.min_curvature,
+            REL_OCCT,
+            &format!("{label}: K = k_max * k_min"),
+        );
+    }
+
+    // The reported normal is the material-outward one in both cases: away from the axis on the
+    // convex wall (the material is inside), toward the bore axis at (20, 20) in the cavity (the
+    // material is outside).
+    assert!(
+        dot3(convex_props.normal, [convex_props.point[0], convex_props.point[1], 0.0]) > 0.0,
+        "convex wall normal must point away from the axis, got {:?} at {:?}",
+        convex_props.normal,
+        convex_props.point
+    );
+    let bore_radial = [hole_props.point[0] - 20.0, hole_props.point[1] - 20.0, 0.0];
+    assert!(
+        dot3(hole_props.normal, bore_radial) < 0.0,
+        "cavity wall normal must point into the hole, got {:?} at {:?}",
+        hole_props.normal,
+        hole_props.point
     );
 }
 

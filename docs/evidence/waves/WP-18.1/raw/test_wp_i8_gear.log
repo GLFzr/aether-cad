@@ -1,7 +1,6 @@
 warning: aether-kernel-occt@0.1.0: aether-kernel-occt: Visual Studio toolset 14.44.35207 taken from the standard install path (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\bin\Hostx64\x64\cl.exe)
 warning: aether-kernel-occt@0.1.0: aether-kernel-occt: native bridges built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), target x86_64/msvc
-   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-18-1\crates\aether-kernel)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.08s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.19s
      Running tests\wp_i8_gear.rs (G:/newcad/target/wt/wp-18-1\debug\deps\wp_i8_gear-224578d55fadbf6d.exe)
 
 running 5 tests
@@ -11,5 +10,5 @@ test involute_gear_rejects_invalid_parameters ... ok
 test involute_gear_volume_matches_closed_form ... ok
 test metric_thread_is_real_helix_not_a_plain_cylinder ... ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 84.02s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 83.01s
 

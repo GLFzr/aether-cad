@@ -81,6 +81,7 @@
 #include <iomanip>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -273,9 +274,11 @@ void put_number(std::ostringstream& out, double value) {
 
 /// Writes the fixed-token-count `L` row for one face-loop edge.
 ///
-/// The continuity reported here is `BRep_Tool::MaxContinuity(edge)` — how regular OCCT stores this
-/// edge between the surfaces that share it (OCCT 8 dropped the `(edge, face, shape)` overload in
-/// favour of the two-face form, and the per-edge maximum is the same information for a report).
+/// The continuity reported here is `BRep_Tool::MaxContinuity(edge)` — the **maximum** regularity
+/// OCCT stores for this edge across every surface pair that shares it. It is deliberately *not*
+/// "this edge's continuity within this particular face": OCCT 8 removed the
+/// `Continuity(edge, face, shape)` overload, and a per-face / per-face-pair dimension would be a
+/// structural change to this report (WP-18.1 FIX-B: not here, evaluate under WP-21.1).
 void write_loop_edge(std::ostringstream& out, int face_index, int wire_seq, int edge_index, const TopoDS_Edge& edge,
                      const TopoDS_Face& face) {
     GeomAbs_CurveType curve_type = GeomAbs_OtherCurve;
@@ -463,6 +466,20 @@ int aether_occt_surface_props(const unsigned char* brep, size_t brep_len, int fa
             return 1;
         }
 
+        // Product convention (WP-18.1 FIX-A). `BRepLProp_SLProps` signs curvature against the
+        // **support surface's parametric normal**. That normal is material-outward exactly when the
+        // face is `TopAbs_FORWARD` and material-inward when it is `TopAbs_REVERSED`. The product
+        // convention is the engineering one — positive on a convex (material-side) surface,
+        // negative on a cavity wall — which is curvature measured against the **material-inward**
+        // normal. Hence:
+        //   * reported normal      = material-outward  = (+1 FORWARD / -1 REVERSED) * parametric
+        //   * reported curvature   = w.r.t. material-inward = (-1 FORWARD / +1 REVERSED) * parametric
+        // Toggling the face orientation therefore toggles the curvature sign, and a cavity gets its
+        // negative sign from the topology alone: there is no "this is an inner wall" special case.
+        const bool reversed = (face.Orientation() == TopAbs_REVERSED);
+        const double normal_sign = reversed ? -1.0 : 1.0;
+        const double curvature_sign = reversed ? 1.0 : -1.0;
+
         // Order 2 asks for the first and second fundamental forms, which is what the principal
         // curvatures need; the resolution is OCCT's own confusion tolerance. OCCT 8's
         // `BRepLProp_SLProps` is the `GeomLProp_SLPropsBase<BRepAdaptor_Surface>` alias, so the
@@ -481,9 +498,9 @@ int aether_occt_surface_props(const unsigned char* brep, size_t brep_len, int fa
             out_point[2] = point.Z();
         }
         if (out_normal != nullptr) {
-            out_normal[0] = normal.X();
-            out_normal[1] = normal.Y();
-            out_normal[2] = normal.Z();
+            out_normal[0] = normal_sign * normal.X();
+            out_normal[1] = normal_sign * normal.Y();
+            out_normal[2] = normal_sign * normal.Z();
         }
         if (out_surface_continuity != nullptr) {
             *out_surface_continuity = continuity_code(basis_surface(surface)->Continuity());
@@ -495,10 +512,22 @@ int aether_occt_surface_props(const unsigned char* brep, size_t brep_len, int fa
             gp_Dir max_direction;
             gp_Dir min_direction;
             properties.CurvatureDirections(max_direction, min_direction);
+            double larger = curvature_sign * properties.MaxCurvature();
+            double smaller = curvature_sign * properties.MinCurvature();
+            // Multiplying both principal curvatures by the same sign reverses their order, so the
+            // pair has to be re-sorted (with its principal directions) to keep
+            // `max_curvature >= min_curvature` true under the reported convention.
+            if (larger < smaller) {
+                std::swap(larger, smaller);
+                std::swap(max_direction, min_direction);
+            }
+            // `H` is the half-sum of the pair, so it carries the same sign; `K` is the product of
+            // two equally-flipped curvatures and is therefore unchanged by the convention.
+            const double mean = curvature_sign * properties.MeanCurvature();
             if (out_gaussian != nullptr) *out_gaussian = properties.GaussianCurvature();
-            if (out_mean != nullptr) *out_mean = properties.MeanCurvature();
-            if (out_max_curvature != nullptr) *out_max_curvature = properties.MaxCurvature();
-            if (out_min_curvature != nullptr) *out_min_curvature = properties.MinCurvature();
+            if (out_mean != nullptr) *out_mean = mean;
+            if (out_max_curvature != nullptr) *out_max_curvature = larger;
+            if (out_min_curvature != nullptr) *out_min_curvature = smaller;
             if (out_max_direction != nullptr) {
                 out_max_direction[0] = max_direction.X();
                 out_max_direction[1] = max_direction.Y();

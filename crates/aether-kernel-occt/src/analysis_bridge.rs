@@ -177,14 +177,28 @@ pub struct SectionSlice {
 
 /// Surface value, normal and second-order geometry at one `(u, v)` on a face.
 ///
-/// # Curvature sign convention
+/// # Sign convention (fixed by WP-18.1 FIX-A — do not re-derive it elsewhere)
 ///
-/// OCCT signs curvature **against the surface's own normal** (the normal of the underlying
-/// `Geom_Surface` parameterisation, which is not the face's oriented normal): where the surface
-/// bends away from that normal the principal curvature is negative. On a cylinder of radius `r`
-/// whose normal points away from the axis that gives `MaxCurvature() = 0` (the flat axial
-/// direction) and `MinCurvature() = -1/r`, hence `MeanCurvature() = -1/(2r)`. The two invariants
-/// `H = (k_max + k_min) / 2` and `K = k_max * k_min` hold as usual.
+/// Curvatures are reported **with respect to the face normal as oriented in the shape**, i.e. away
+/// from material, using the engineering convention **positive on a convex (material-side) surface
+/// and negative on a cavity wall**:
+///
+/// * [`Self::normal`] is the **material-outward** normal: it is the support surface's parametric
+///   normal when the face is `TopAbs_FORWARD`, and its negation when the face is `TopAbs_REVERSED`.
+/// * [`Self::max_curvature`] / [`Self::min_curvature`] are signed so that a convex body is
+///   positive: a `r = 5` convex cylinder flank reports `k_max = +0.2`, `k_min = 0.0`, and the same
+///   cylindrical wall bounding a **cavity** reports `k_max = 0.0`, `k_min = -0.2`. The cavity's
+///   negative sign comes from the face orientation alone — there is no "inner wall" special case.
+/// * Toggling a face's `TopAbs_Orientation` toggles every curvature sign (and the normal), which
+///   `curvature_sign_follows_the_face_orientation` pins down.
+/// * `H = (k_max + k_min) / 2` and `K = k_max * k_min` hold under this convention, unchanged.
+///
+/// Concretely: `H` and the curvature pair are curvature w.r.t. the **material-inward** normal,
+/// while [`Self::normal`] is the material-outward one. That is the standard engineering pairing
+/// (convex = positive); it is one negation away from OCCT's raw `BRepLProp_SLProps` numbers, which
+/// are signed against the support surface's own parameterisation.
+///
+/// Undefined curvature is reported as `NaN` (never a fabricated `0.0`, which would read as "flat").
 #[derive(Debug, Clone, PartialEq)]
 pub struct SurfaceProps {
     /// The evaluated point in mm.
@@ -257,7 +271,13 @@ pub struct BrepLoopEdge {
     pub pcurve: CurveKind,
     /// `true` when the edge runs opposite to the wire's traversal direction.
     pub reversed: bool,
-    /// This edge's continuity *within this face* (`BRep_Tool::Continuity`).
+    /// The edge's **maximum** continuity (`BRep_Tool::MaxContinuity`): the best regularity OCCT
+    /// stores for this edge across all surface pairs sharing it.
+    ///
+    /// This is deliberately **not** "the edge's continuity within this particular face". OCCT 8
+    /// removed the `Continuity(edge, face, shape)` overload; adding a per-face / per-face-pair
+    /// dimension would change this report's shape, so it is out of scope here (WP-18.1 FIX-B) and
+    /// belongs to the WP-21.1 evaluation.
     pub continuity: Continuity,
 }
 
