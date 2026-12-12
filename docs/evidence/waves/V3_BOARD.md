@@ -27,7 +27,7 @@
 |---|---|---|---|---|---|---|---|
 | WP-18.1 | OCCT 跨平台 FFI 编译基建 + `BinTools` 检查桥 | `task/wp-18-1` | `.worktrees/wp-18-1` | `target/wt/wp-18-1` | `running` | `—` | `dispatched` |
 | WP-18.4 | `disc32` 性能、抽壳根治、`R02/R03`/`S09` 接线 | `task/wp-18-4` | `.worktrees/wp-18-4` | `target/wt/wp-18-4` | `running` | `—` | `dispatched` |
-| WP-20.1 | `PlanarSketchSolver` 工业化扩充 | `task/wp-20-1` | `.worktrees/wp-20-1` | `target/wt/wp-20-1` | `done 490ebd7` | `running (review-20-1)` | `in_review` |
+| WP-20.1 | `PlanarSketchSolver` 工业化扩充 | `task/wp-20-1` | `.worktrees/wp-20-1` | `target/wt/wp-20-1` | `merged 40e82e5` + `follow-up` | `可信 f02f7fe` → 复审待派 | `merged`（含 5 项收口中） |
 
 ---
 
@@ -47,3 +47,17 @@
 |---|---|---|
 | 2026-12-13 | V3 计划与交接文档为未跟踪文件，worktree 从 master 建出后将读不到蓝图 | Lead 先提交 `abaa4e6`，再建工作树（基线 `36b5091`） |
 | 2026-12-13 | `git` 无法创建 `.git/index.lock`（沙箱令牌在 `.git` 上只有 `(S,X)`） | 按 `diagnose-windows-sandbox-acl` 单命令诊断+修复，`WRITE_OWNER` 已验证；原操作复跑通过 |
+
+---
+
+## 5. 审查遗留项台账（Review carry-overs）
+
+> 原则：审查签「可信」≠ 无缺陷。凡**影响下游 WP 判据**或**用户输入可达 panic** 的遗留项，一律在合并前后补掉，不允许带着走。
+
+| 来源 | 级别 | 问题 | 处置 | 状态 |
+|---|---|---|---|---|
+| WP-20.1 审查 | P3 | `add_spline` `degree+1` 溢出 panic（`:579`，用户可达） | FIX-1：边界校验返 `Err`，panic 计数归零 | `follow-up running` |
+| WP-20.1 审查 | P2 | 不收敛被判成冲突：`solve(1)` 在一致草图报 `OverConstrained`（max_res=0.0043） | FIX-2：拆 `Converged`/`NotConverged`/`OverConstrained` 三态 — **WP-20.2 硬拒绝的前置** | `follow-up running` |
+| WP-20.1 审查 | P2 | 零雅可比行被当秩亏 → 已满足的基准线约束被报 `OverConstrained` | FIX-3：区分"冗余但已满足"与"冲突" — **WP-20.2 判据前置** | `follow-up running` |
+| WP-20.1 审查 | P3 | `unpack_vars` 半径钳制晚于残差计算 | FIX-4：先钳制再算残差 | `follow-up running` |
+| WP-20.1 审查 | P3 | `proven_red.json` 数字/路径陈旧（24 vs 25、`math_full.log` vs `math_full4.log`） | FIX-5：按实测改正，不许为旧数字删测试 | `follow-up running` |
