@@ -1,9 +1,10 @@
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s
      Running tests\wp202_acceptance.rs (G:/newcad/target/wt/wp-20-2\debug\deps\wp202_acceptance-5e7645e0bf551276.exe)
 
-running 14 tests
+running 15 tests
 test arc_chording_is_reported_not_hidden ... ok
 test ast_spans_cover_statements_pipelines_and_sketch_blocks ... ok
+test drafted_circular_contour_is_refused_not_faked ... ok
 test open_contours_are_reported_and_empty_sections_refused ... ok
 test polygon_holes_are_subtracted_exactly ... ok
 test revolve_and_sweep_do_not_invent_a_profile ... ok
@@ -17,5 +18,5 @@ test sketch_units_are_honoured_and_mismatches_refused ... ok
 test solve_sketch_json_reports_statuses_and_errors ... ok
 test solver_statuses_stay_distinguishable ... ok
 
-test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
 
