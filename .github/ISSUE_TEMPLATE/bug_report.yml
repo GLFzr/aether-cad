@@ -1,0 +1,91 @@
+name: Bug report / 缺陷报告
+description: 某个命令、某个几何结果、某个交付文件与文档不符。请带可复跑命令与原始输出。
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这个仓库的验收口径是**机器可判**：一条缺陷只有在"命令 + 期望 + 实际 + 证据路径"齐全时才算受理。
+        提交前请先确认它不是**已知边界**：
+        - 能力边界与解禁台账：`docs/CAPABILITY_SCOPE.md` §1/§2
+        - 未覆盖清单：`docs/PHASE16_REPORT.md` §5
+        - 已知缺陷与残余：`docs/PROJECT_STATUS_20261212.md` §3/§4
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: 一句话现象
+      description: 不要写"某功能不好用"，写"`export stp` 在 X 情形下写出 0 字节并 exit 0"。
+      placeholder: 例：`aether-app export dxf` 对 box 源返回 501，但 README 未说明该通道恒空。
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / commit
+      description: 贴 `aether-app version` 的 JSON 或 `git rev-parse --short HEAD` 的输出。
+      placeholder: '{"ok":true,...,"version":"0.1.0"} @ 446fd24'
+    validations:
+      required: true
+
+  - type: dropdown
+    id: build
+    attributes:
+      label: 构建类型（三种语义不能混）
+      description: 同一份代码在不同构建下能力不同，选错会得到"无法复现"。
+      options:
+        - 产品默认（aether-app 默认 features 含 occt）
+        - 纯解析（--no-default-features）
+        - OCCT crate 套件（-p aether-app -p aether-kernel -p aether-kernel-occt --features occt）
+        - 不确定
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复跑命令
+      description: 能直接粘贴执行的完整命令（含 `--source` 或 `--file` 的原文）。不要只给截图。
+      render: shell
+      placeholder: |
+        ./target/debug/aether-app.exe eval --source 'let base = box(dx = 20.0mm, dy = 20.0mm, dz = 10.0mm);'
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望
+      description: 你依据什么认为它应该这样？给文档行号、契约字段或数学判据。
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际（原始输出，逐字）
+      description: stdout/stderr 原文 + 退出码。**不要改写成叙述**，也不要把截断处当成完整输出。
+      render: shell
+    validations:
+      required: true
+
+  - type: input
+    id: evidence
+    attributes:
+      label: 证据文件路径
+      description: 若已落盘（日志、STEP、截图），写出相对仓库根的路径；没有就写"未落盘"。
+      placeholder: docs/evidence/... 或 未落盘
+
+  - type: checkboxes
+    id: honesty
+    attributes:
+      label: 提交前自检
+      options:
+        - label: 我确认这不是 `docs/CAPABILITY_SCOPE.md` §2 已声明的排除项（`not_covered`）
+          required: true
+        - label: 我贴的是原始输出，没有润色成"看起来更严重/更正常"的样子
+          required: true
+        - label: 我知道 CI 尚未在 GitHub 上运行过，因此"我本地绿"不等于"仓库绿"
+          required: true

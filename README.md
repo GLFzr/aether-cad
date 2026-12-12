@@ -1,115 +1,224 @@
 # AETHER-CAD
 
-A pure-Rust hybrid geometric kernel, parametric `.aether` DSL, assembly/simulation toolkit, and AI-native CAD workbench (MCP + HTTP/Binary IPC).
+**用文本和参数做机械设计，并把"我算对了"变成机器可判的证据。**
 
-## 当前能力范围（Current Capability Scope）
+纯 Rust 几何内核（双后端）＋ `.aether` 参数化语言 ＋ 装配/交付工具链 ＋ AI 原生工作台（MCP stdio / HTTP / 确定性 CLI）。
 
-> **对外措辞以本节为准**；逐条能力边界、8 条临时排除项各自的「解禁条件 / 对应 WP / 措辞何时改 / 当前状态」见
-> [docs/CAPABILITY_SCOPE.md](./docs/CAPABILITY_SCOPE.md)（§1 能力声明 + 5 条限制、§2 解禁台账、§3 已查出缺陷）。
+![license](https://img.shields.io/badge/license-MIT-blue)
+![rust](https://img.shields.io/badge/rust-1.99.0-orange)
+![release](https://img.shields.io/badge/release-v0.1.0-green)
+![status](https://img.shields.io/badge/status-engineering--usable%20(manual%20review)-yellow)
+![ci](https://img.shields.io/badge/CI-unverified%20(no%20remote)-lightgrey)
 
-AETHER-CAD（Phase 16 收口，2026-12-07）当前是**参数化单件建模 + 装配入口子集 + 可自校验多格式交付**的 CAD 内核与 AI 原生工作台：
-
-- **几何内核（双后端，三种构建）**：产品默认构建走 OCCT（`aether-app` 默认 features 含 `occt`）；纯解析内核以 `--no-default-features`（analytic）作为库路径；`--features occt` 是 OCCT crate 套件。解析后端对无自由曲面的棱柱/回转件把体积/质心/面积算到闭式解级，OCCT 后端提供真 B-Rep 圆角/抽壳/布尔/NURBS。
-- **建模与选择**：直孔/沉孔/多边形拉伸/回转、布尔（含 N 元同轴多孔）、阵列、抽壳（解析含孔 B-Rep；OCCT 真 B-Rep）、圆角/倒角（逐边可行性预检 + 显式拒绝或降级）、球/锥/环图元、NURBS 控制网输入、变换（translate/rotate/scale，两后端）、语义选择器（含 DSL `within_sphere` / `within_box` / `normal_parallel` 局部选择）、全局容差体系（每实体/边容差、传播规则、按目标容差缝合与残差报告）、**标准渐开线齿轮 / 螺旋扫掠 / 真螺旋牙螺纹几何**（齿轮体积判据 8.8e-7；螺纹与变位齿轮的体积口径为 not_covered，见 CAPABILITY_SCOPE §2 S3）。
-- **交付与验证**：STEP 写出（自校验、多连通体、AP242 PMI、真实读回重解析测试）、STEP/DXF/IGES 导入（外部件走 OCCT 权威读回；不可读/不支持显式 4xx 拒绝，不静默降级）、2D 图纸闭环（尺寸/标题栏/DXF/剖视/HLR）、质量/惯量/密度、设计表/多配置、交付一致性门（snapshot 体积 = STL 散度积分 = STEP 重解析，1e-6 级）、文档数字自动门禁。
-- **装配/工业化**：装配入口子集（`part()` + 四种 mate 约束）、BOM（件号/数量/材料/质量）、干涉窄相、DOF 求解器/机构运动学、DFM、公差/GD&T/PMI（参与 DFM 与图纸，AP242 实体）、标准件库、钣金单直折弯与展开图 DXF（**库 API 级，DSL/HTTP 产品通道未接线**）、TNP 持久 ID（同基数编辑全存活、失配报错不误绑）。
-- **库级能力（无产品 HTTP/MCP 通道，如实披露）**：B-Rep 四面体网格线性静力 FEA（`aether-fea` crate；悬臂基准 4 个嵌套网格单调收敛、最细级对 Euler-Bernoulli 闭式解误差 0.034%，仅线性小变形静力、常应变/二次元两种单元）。
-- **已知边界（不是能力承诺）**：不做大装配、Class-A 自由曲面、接触/塑性/屈曲/模态/动力 FEA；解析模式（库级非默认路径）仍有 Gate-S S 类残余，产品默认构建按真实覆盖结算——两组数字与逐条映射见 `docs/PHASE16_REPORT.md` 与 `docs/CAPABILITY_SCOPE.md`；交付前仍建议人工核验关键尺寸。
-
-> **Project Status**: **Phase 16 收口完成（2026-12-07）**。本轮按 `docs/NEXT_ROUND_PLAN_V3.md` 的 46 个工作包推进，
-> 每个 WP 都有实现报告 + 独立无记忆审查 + 可复跑证据；三维构建（产品默认 OCCT / 纯解析 analytic / OCCT crate 套件）
-> 的 fmt、clippy、测试与测试名台账全部绿。**唯一权威结论与全部诚实边界见 [docs/PHASE16_REPORT.md](./docs/PHASE16_REPORT.md)**，
-> 本块只是摘要、不构成能力承诺；Phase 9–14 的历史实测见 [AETHER_CAD_PHASE9_14_REPORT.md](./AETHER_CAD_PHASE9_14_REPORT.md)。
+> <!-- AUTO:test-counts-inline -->默认构建 **926** / OCCT 构建 **471** Rust 测试（数据源 `docs/evidence/docs_gate/test_counts.json`，由 Lead 每波门禁更新）<!-- /AUTO:test-counts-inline -->
 >
-> - **Geometry kernel** — 产品默认 OCCT 后端（真 B-Rep 圆角/抽壳/布尔/NURBS/球锥环）；纯解析后端保留闭式 B-Rep 与闭式解级质量属性；`AutoKernel` 在两后端间按能力路由，解析专属拒绝不会静默回退成错体。
-> - **Representation honesty** — STEP 写出必须声明实际表示：真 B-Rep 写 `MANIFOLD_SOLID_BREP`，无法建成真 B-Rep 的写 `FACETED_BREP` + `POLY_LOOP`；部分成功必须带 `degraded`/warning；交付一致性门把 snapshot 体积、STL 散度积分、STEP 重解析三方对账钉在 1e-6 级。
-> - **Determinism** — 同源 STEP 字节可复现（`boolean_determinism.rs` 独立进程重跑自证）。
-> - **Verification** — <!-- AUTO:test-counts-inline -->默认构建 **819** / OCCT 构建 **471** Rust 测试（数据源 `docs/evidence/docs_gate/test_counts.json`，由 Lead 每波门禁更新）<!-- /AUTO:test-counts-inline -->，`cargo fmt`/`clippy -D warnings` 干净，三构建门禁（`tools/lead_gate/gates.sh`）与 Gate-S 诚实性仪器（`tools/gate_s/`）均可在本机复跑；CATIA V5 实件对读（82 件 demo 装配）保留为 Phase 9–14 的历史证据。
-> - **Known / Remaining Boundaries** — 见下方「Known / Remaining Boundaries」小节（逐条对应 `docs/PHASE16_REPORT.md` §5 的 not_covered 清单，不在本块重复全部数字）。
+> 两个数字都来自 `test_counts.json`：默认构建是 2026-12-12 在 Windows 上 `cargo test --workspace` 的实测，OCCT 构建仍是 2026-12-07 的门禁快照。`CI` 徽章写 `unverified` 是有意的——仓库当前没有 remote，`.github/workflows/ci.yml` **从未在 GitHub 上执行过**。
 
-## Workspace Architecture (12 crates + 2 apps)
+---
 
-- `aether-contracts`: Zero-dependency cross-layer contracts, Zero-TNP semantic selectors, snapshot/diagnostic schemas (contract v3.7).
-- `aether-math`: Coordinate frames, unit conversion, 2D sketch constraint solver (LM + SVD), NURBS & differential geometry.
-- `aether-kernel`: Hybrid B-Rep (`ExactManifoldSolidBRep` + polyhedral `BRepSolid`), analytical features, global tolerance model, healing, HLR drafting, STEP/IGES/DXF/STL/3MF I/O, persistent IDs.
-- `aether-kernel-occt`: OCCT-backed kernel — true B-Rep features, NURBS control-net input, STEP/IGES read, budgets/lifecycle, selectors.
-- `aether-decompiler`: AAG adjacency graph analysis and feature recognition to `.aether` DSL.
-- `aether-assembly`: Assembly mate solver, DOF/mechanism, interference, DFM, sheet metal, piping, voxel FEA.
-- `aether-standards`: Standard-parts catalog (63 parts) with parametric recipes.
-- `aether-fea`: B-Rep tetrahedral mesh + linear static FEM (library-level; no product channel).
-- `aether-lang`: `.aether` DSL lexer, parser, AST, DAG evaluator, and code rewriter (selectors, transforms, design tables).
-- `aether-render`: Headless CPU renderer, constructive player, 3D visual diff, and WGSL shader validation.
-- `aether-mcp`: JSON-RPC 2.0 MCP server and geometry health auditor.
-- `aether-app`: CLI entrypoints, HTTP + 64-byte binary mesh IPC server (default port `7878`), assembly builders (`porsche911`, `turbofan`, `chassis`).
+## 0. TL;DR (English)
 
-Two frontends live in `apps/`: `workbench-ui` (React/Vite workbench, embedded offline bundle with sha256 integrity manifest) and `desktop-shell`.
+- A pure-Rust CAD kernel plus a parametric `.aether` DSL, an assembly/delivery toolchain, and an AI-native workbench (MCP over stdio, HTTP, and a deterministic CLI that emits exactly one JSON document per call).
+- Ships what it can prove: STEP/DXF/IGES/STL with read-back re-parse, honest `MANIFOLD_SOLID_BREP` vs `FACETED_BREP` labelling, and a delivery-consistency gate that reconciles snapshot volume, STL divergence integral and STEP re-parse at 1e-6.
+- The product-default build links OCCT (true B-Rep fillet/shell/boolean/NURBS); a pure-analytic kernel remains as a library path with closed-form mass properties on prismatic and revolved parts.
+- Honest limits, not marketing: no large assemblies, no Class-A freeform surfacing, no contact/plastic/buckling/modal FEA, and a Gate-S register that still lists 34 known wrong answers (15 of them on the product-default build, none silent in the S class).
+- Verified locally on Windows and reproduced on WSL2 Ubuntu; hosted CI has never run (no remote yet). Test counts are machine-generated in the block above — do not trust a hand-typed number anywhere else.
 
-## Build & Verification
+---
+
+## 1. 它是什么 / 不是什么
+
+措辞对齐 [`docs/CAPABILITY_SCOPE.md` §1](./docs/CAPABILITY_SCOPE.md)（对外能力声明的唯一权威来源）；本节不扩大它。
+
+**是什么**
+
+1. **参数化单件建模 ＋ 装配入口子集 ＋ 可自校验多格式交付**的 CAD 内核与 AI 原生工作台。不是玩具 demo：交付前自己读回自己写出的文件，对不上就报错。
+2. **双后端、一种构建语义**：产品默认构建走 OCCT（真 B-Rep 圆角/抽壳/布尔/NURBS）；纯解析内核以 `--no-default-features` 作为库路径，对无自由曲面的棱柱/回转件把体积、质心、面积算到闭式解级。（三种构建别混：**产品默认** = 默认 features 含 `occt`；**analytic** = `--no-default-features`；**OCCT crate 套件** = `--features occt`。）
+3. **`.aether` 语言是唯一的模型真相**：一段可读文本 → 几何 / 体积 / 质量 / 图纸 / STEP；能进 git、能批量跑、能被 AI 和脚本驱动。CLI 的 22 条命令和 WebUI 读的是**同一个** `LiveAppBackend::dispatch_http`，不是第二套模型。
+4. **交付纪律是硬约束**：真 B-Rep 写 `MANIFOLD_SOLID_BREP`，建不成真 B-Rep 的必须写 `FACETED_BREP`；部分成功必须带 `degraded`/warning；空交、零间隙、退化几何一律显式报错，不返回"体积 0 的成功"。
+5. **诚实性是可执行的**：Gate-S 负向对照语料（故意问它做不到的事）、`not_covered` 台账、五级门禁（L0–L4）、块内自动数字 + 块外禁写漂移数字（`tools/docs_gate`）。
+
+**不是什么**
+
+1. **不是大装配工具**：没有约束求解器级的装配产品化，大装配（几百上千件）未验证。
+2. **不是 Class-A 自由曲面工具**：NURBS 控制网可输入、可参与布尔，但 SSI、通用修剪、偏置、多片拼接不在范围内（`CAPABILITY_SCOPE` §2 S1 仍记"进行中"）。
+3. **不是接触/塑性/屈曲/模态/动力 FEA 工具**：`aether-fea` 只有库级线性小变形静力，且**没有产品 HTTP/MCP 通道**——当前没有产品入口。
+4. **不是通用 CAD 替代品**：没有 CATIA 原生参数化历史树与 `PUB_AXIS` 约束，没有 CAM/PLM，没有完整 GB/ISO 制图标准库，没有 SE3D/3DXML、Fluent 共节点网格。
+5. **不是"零缺陷"**：Gate-S 全量语料里仍有已知错误行为（见 §7）。"产品默认 S 类 lie = 0"只表示**没有静默撒谎的成功**，不表示没有缺陷。
+
+> **三条红线**：① 安全关键件不要直接投产，交付前必须人工核验关键尺寸；② 不要假设它能做自由曲面 / 大装配 / 接触类 FEA；③ 不要把任何一级绿灯当成上一级（`P0=0` 不等于工程安全）。
+
+---
+
+## 2. 长什么样（实机图，全部可从仓库复跑）
+
+**① 模组子装配在 CATIA 里打开的是 AETHER-CAD 导出的 STEP** — 证明"件号即 `PRODUCT` 名"和 `exact` B-Rep：树上是 `BAT-EP-01` / `BAT-INS-01` / `BAT-CELL-01` / `BAT-PAD-01` / `BAT-GRP-01`，不是 `Part1`/`SubPocket` 之类自动名。
+
+![16 芯模组子装配](./docs/assets/battery-module-iso.jpg)
+
+**② 无盖总装：6 个 L1 子装配真的分层** — 树里是 `NAUO_L1_1…6`（模组/箱体/热管理/高压/低压/线束），箱内风扇、汇流排、高压接插件可见；证明装配树不是扁平堆叠，内部件也不是空壳。
+
+![无盖总装](./docs/assets/battery-nolid-iso.jpg)
+
+**③ 带盖整包：869.2×322×254 mm 包络内的封闭交付件** — 统一 STEP（5.59 MB、861 实例）直接进 CATIA，密封、支架、面板接插件都在位。
+
+![带盖整包](./docs/assets/battery-l4-iso.jpg)
+
+**④ 冷板翅片剖面试样** — 从总装做精确布尔派生的放大试样，用来人工量翅片-基板接触与槽深；这是"派生审图物"而不是交互式 Hide/Section（CATIA 的实时剖切无法脚本化，已披露）。
+
+![翅片剖面试样](./docs/assets/battery-fin-specimen.jpg)
+
+**⑤ Workbench UI（离线内嵌在 exe 里，无 Node/无网络）** — 左侧构造时间线（每步体积/水密）、右侧质量属性；注意橙色那两条是**显式不可用**：惯量张量"unknown, not zero"，不会填 0 冒充。
+
+![Workbench UI](./docs/assets/workbench.png)
+
+**⑥ CLI 的 stdout：一条命令恰好一个 JSON 信封** — 两条命令的完整输出，逐字未截断。"这张图"是渲染出来的（`docs/assets/render_cli_card.py`），内容是可复跑的原文。
+
+![CLI JSON](./docs/assets/cli-json.png)
+
+图片清单、原始尺寸、压缩参数与来源路径见 [`docs/ASSETS.md`](./docs/ASSETS.md)。
+
+---
+
+## 3. 快速开始（三条路径，各 ≤5 行）
+
+前置：Rust **1.99.0**（`rust-toolchain.toml` 已钉住）＋ OCCT **8.0.1 rev4** 预编译包（仓库不打包，用 `OCCT_ROOT` 指过去；不设它也能跑解析内核，但 OCCT 桥会静默缺失）。
+
+**路径 A — 图形界面（Windows 双击等价）**
 
 ```bash
-# Three-build lead gate (fmt + docs gate + clippy + product-default/analytic/OCCT suites + test-name ledger)
-bash tools/lead_gate/gates.sh <wave>
+export OCCT_ROOT='<path-to>/occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD'
+cargo build -p aether-app --release
+apps/desktop-shell/aether-workbench.bat      # 固定 127.0.0.1:7878，因为 UI bundle 的 API base 是构建期注入的
+```
 
-# Honesty instrument (Gate-S): full corpus on the real product + analytic binaries
-python tools/gate_s/run.py --full --builds analytic,default --json docs/evidence/gate_s/report_final.json
+**路径 B — CLI（AI/脚本的主入口）**
 
-# Run full workspace tests (product default = OCCT)
-cargo test --workspace
+```bash
+cargo build -p aether-app
+./target/debug/aether-app.exe help --json                                             # 22 条命令 + usage/flags
+./target/debug/aether-app.exe eval --source 'let base = box(dx = 20.0mm, dy = 20.0mm, dz = 10.0mm);'
+./target/debug/aether-app.exe export stp --source 'let base = box(dx = 20.0mm, dy = 20.0mm, dz = 10.0mm);' --out build/part.stp
+```
 
-# Run lint checks (zero warnings gate)
+**路径 C — MCP / AI**
+
+```bash
+./target/debug/aether-app.exe mcp-stdio      # JSON-RPC 2.0 over stdio，stdin EOF 时零字节收尾
+# 旧写法等价：./target/debug/aether-app.exe --mcp-stdio
+# 工具清单与 inputSchema：./target/debug/aether-app.exe capabilities --schema
+```
+
+> Windows 控制台先 `chcp 65001`，否则中文 `reason` 会花屏（JSON 字节始终是 UTF-8）。退出码是稳定 API：`0` 成功 / `2` 用法 / `3` 内核拒绝 / `4` 内核故障 / `5` IO。完整契约见 [`docs/CLI.md`](./docs/CLI.md)。
+
+---
+
+## 4. 可核验交付：每个数字都能指到证据
+
+这一块是全项目最强的部分。下表的数字都能在给出的路径里逐字查到；查不到就是文档错了。
+
+| 门 / 机制 | 判据 | 结果 | 证据（可复跑） |
+|---|---|---|---|
+| **L0 机器门禁** | `audit_spec_cad.py --strict` 退出码 | `P0=0 / P1=0 / P2=0`，exit 0 | `docs/evidence/fsec_battery_verify_20261209/audit_strict_20261212.log` |
+| **L1 构建健康** | fmt / clippy / workspace tests | 三项 CLEAN 或全绿（数字见页首自动块） | `docs/evidence/fsec_battery_verify_20261209/gate_full_20261212.log` |
+| **L2 结构可信** | 实例 / master / `exact_brep` / 违规 `PRODUCT` 名 | 861 / 63 / `63/63`（faceted 0）/ 0 | [`docs/FSEC_BATTERY_HANDOVER.md`](./docs/FSEC_BATTERY_HANDOVER.md) §四（导出物按 `.gitignore` 不入库，复跑见同文件 §七） |
+| **L3 工程正确** | 五维物理核验（防悬空、电气连通、流道密封、电气间隙、包络） | 5 份报告 `passed=true` | [`docs/FSEC_BATTERY_HANDOVER.md`](./docs/FSEC_BATTERY_HANDOVER.md) §三 |
+| **L4 交付就绪** | 实机审图 | 26 张 3064×1804 CATIA 截图逐张读图 ＋ 7 个派生 STEP | `docs/evidence/fsec_battery_verify_20261209/L4_REVIEW.md` |
+| **Gate-S 诚实性仪器** | 全量负向对照语料 | 303 条用例；产品默认 S 类 lie **0**；总体 lie 34（其中产品默认非 S 15）；解析路径 S 残余 2 | `docs/evidence/gate_s/report_final.json` |
+| **交付一致性门** | snapshot 体积 ＝ STL 散度积分 ＝ STEP 重解析 | 1e-6 级三方对账 | `docs/PHASE16_REPORT.md`（WP-S8 条目） |
+| **CLI 契约 C1–C8** | 进程内 dispatch ≡ HTTP、导出字节相同、诚实失败、空 PATH 离线、确定性、文档同源 | C1–C8 全 PASS；AI 闭环 T1–T10 10/10 | [`docs/evidence/waves/W10_CLI/REPORT.md`](./docs/evidence/waves/W10_CLI/REPORT.md) |
+
+两个口径必须一起读，否则会误判：
+
+- **"S 类 lie = 0"** 的定义域是**产品默认构建**（`aether-app` 默认 features 含 `occt`）。解析路径还有 2 条 S 类残余（圆角折面近似），逐条在 `PHASE16_REPORT.md` 披露，**不声称清零**。
+- **总体 lie 34** 不是"已修好"，是"已披露并映射到 open register"；`fixed_ratio 0.749` 意味着仍有约四分之一被审行为没真修。
+- **"861 实例"怎么核**：`exports/` 按 `.gitignore` 不入库（交付物只入库清单与哈希），所以最终态以 **[`docs/evidence/fsec_battery_verify_20261209/manifest_final_20261212.json`](./docs/evidence/fsec_battery_verify_20261209/manifest_final_20261212.json)** 为机器可读快照——861 实例 / 63 master / `63/63` exact / faceted 0 / 统一 STEP 5,589,215 B 且带 sha256 `e20ae534…`；2026-12-11 的 R4.1 前状态（859 / 62 / 1 faceted）另存为 `manifest_snapshot_20261211.json`，两份都留档、不互相冒充。要重生成按 handover §七/§十 跑。
+
+---
+
+## 5. 能力范围：能做 / 有限 / 不做
+
+| 能做（产品默认构建） | 有限（有限定措辞，别外推） | 不做（当前没有，不是"计划中"） |
+|---|---|---|
+| 参数化棱柱/回转件：拉伸、回转、扫掠、放样、孔/沉孔/阵列、圆角/倒角/抽壳（逐边可行性预检，做不到就说哪条边） | **钣金**：只有单直折弯 ＋ 展开长度/K 因子 ＋ 展开图 DXF，且**只到 assembly crate 的库 API**，DSL/HTTP 产品通道未接线 | 大装配、约束求解器级的装配产品化 |
+| 布尔：并/减/交、N 元同轴多孔、多连通体写出；球/锥/环图元；NURBS 控制网**输入**并参与布尔 | **齿轮**：仅标准渐开线（体积 rel 8.8e-7）；斜齿/内齿/齿条/齿根 trochoid/修形不在范围 | Class-A 自由曲面：SSI、通用修剪、偏置、多片拼接、周期节点 |
+| **真螺旋牙螺纹**、螺旋扫掠、全局容差体系（逐实体/边容差、传播、按目标容差缝合与残差报告） | **螺纹**：几何是真的，但**体积口径 `not_covered`**（端部相位未对齐 ISO）；变位齿轮体积口径同样 `not_covered` | 接触/塑性/屈曲/模态/动力 FEA |
+| 语义选择器（含 `within_sphere` / `within_box` / `normal_parallel`）、变换（平移/旋转/缩放）、TNP 持久 ID（同基数编辑全存活、失配报错不误绑） | **FEA**：`aether-fea` 的 B-Rep 四面体网格线性静力只在**库级**（悬臂算例误差 0.034%），无 HTTP/MCP 通道 | CAM / PLM / 完整 GB-ISO 制图标准库 |
+| 交付：STEP(AP242, PMI)/DXF/IGES/STL、2D 图纸（尺寸/标题栏/剖视/HLR）、质量/惯量/质心、设计表多配置、STEP/IGES/DXF 导入并读回 | **装配/机构**：mate/BOM/干涉/DOF/机构动力学在 crate 层可用并已审查，产品入口仍是旧硬编码运动学 | CATIA 原生参数化历史树 / `PUB_AXIS` 约束 / SE3D / 3DXML |
+| 标准件库（63 件）、DFM、公差/GD&T/PMI（参与 DFM 与图纸）、装配入口子集（4 种 mate ＋ BOM ＋ 干涉窄相） | **估计器**：圆角最大安全半径是 bbox/跨度**代理**，不是严格 rolling-ball 证明；轴承按包络件交付 | Fluent 共节点体网格、沿面爬电测地线、40 份 PDF 件卡 |
+| 三个入口共享同一内核：CLI（22 命令 / 10 种导出通道）、HTTP ＋ 内嵌 WebUI、MCP stdio | **平台**：只有 Windows 产品包；Linux 只验证过构建与测试，没有交付件 | 安装器 / 代码签名 / 自动更新 / 崩溃上报 / TUI |
+
+`not_covered` 的完整清单和逐条解禁条件见 [`docs/CAPABILITY_SCOPE.md` §2](./docs/CAPABILITY_SCOPE.md) 与 [`docs/PHASE16_REPORT.md` §5](./docs/PHASE16_REPORT.md)。
+
+---
+
+## 6. 验证与复现（五条命令，附期望输出）
+
+```bash
+# 1) 格式：期望无输出、exit 0
+cargo fmt --all -- --check
+
+# 2) Lint：期望 0 warning（-D warnings 下任何 warning 即失败）
 cargo clippy --workspace --all-targets -- -D warnings
 
-# Start HTTP + Binary IPC server (default port 7878)
-cargo run -p aether-app -- --serve 7878
+# 3) 测试：期望 "… passed; 0 failed"（把页首自动块的数字当权威，别抄这里的注释）
+RUST_TEST_THREADS=1 cargo test --workspace
 
-# Start MCP stdio server
-cargo run -p aether-app -- --mcp-stdio
+# 4) 交付审计：期望 exit 0、P0=P1=P2=0
+python .agents/skills/aether-cad-spec-modeling/scripts/audit_spec_cad.py \
+  --export-dir exports/fsec_battery --contract docs/spec_contract.json --strict
 
-# Generate assembly STEP exports into ./exports/
-cargo run -p aether-app -- --build-porsche911
-cargo run -p aether-app -- --build-turbofan
-cargo run -p aether-app -- --build-chassis
+# 5) CLI 冒烟：期望一个 JSON 信封，kernel=AETHER-KERNEL-L6、status=ok
+./target/debug/aether-app.exe health
 ```
 
-## CLI（`aether-app <command>`：AI 原生操作面）
+**CI 现状（如实）**：`git remote` 为空 → `.github/workflows/ci.yml` **从未在 GitHub 上执行过**；本机 Windows 与 WSL2 Ubuntu 24.04 上有本地复现记录（`docs/evidence/waves/WP-I4/ubuntu_run.log`）。所有"绿"都来自本地/ WSL 复现。**托管 CI 在 v0.1.0 推送后首次运行**，在它跑过之前不要引用任何 CI 状态。
 
-同一个 `aether-app` 二进制既是 HTTP/WebUI 服务器，也是**确定性 CLI**：每条命令在进程内直接调用 `LiveAppBackend::dispatch_http`（无端口、无网络栈），所以 CLI 与 WebUI 读的是**同一份**内核 JSON——不是第二套模型。完整契约（命令表、JSON 信封、退出码、AI 调用序列、能力边界）见 **[docs/CLI.md](./docs/CLI.md)**；`help --json` 是机器可读的命令目录，与文档由 `crates/aether-app/tests/wp_w10_cli_docs.rs`（C8）逐字对账。
+文档自己的数字也过门禁：`python tools/docs_gate/gen.py` 生成块内数字、`python tools/docs_gate/check.py` 校验。"块内数字 ↔ `test_counts.json` 一致"由门禁保证；块外手写的同类数字会被判错——所以本 README 里出现的每个计数都指向具体文件。
 
-```bash
-# 发现
-aether-app help --json          # 22 条命令 + usage/flags/phase
-aether-app capabilities         # 29 个 MCP 工具（--schema 带 inputSchema）
-aether-app version              # 版本 + 信封 schema_version（当前 "1.0"）
+---
 
-# 建模 → 检查 → 交付 → 回读
-aether-app eval   --source 'let base = box(dx = 20.0mm, dy = 20.0mm, dz = 10.0mm);'
-aether-app steps  --source '<同一段源>'
-aether-app mass   --source '<同一段源>' --density 2700
-aether-app export stp --source '<同一段源>' --out build/part.stp
-aether-app import step build/part.stp
-```
+## 7. 已知边界（不藏着）
 
-- **输出纪律**：stdout 恰好一个 JSON（默认 compact，`--pretty` 给人），日志走 stderr，二进制只走 `--out`/`--stdout`；`--out` 先写临时文件再原子改名，失败不留半截文件。
-- **退出码**（稳定 API）：`0` 成功 / `2` 用法错误 / `3` 内核拒绝 / `4` 内核故障 / `5` IO 错误；失败信封里的 `error.reason` 是内核原句逐字透传。
-- **`script <file.json>`**：一个进程里按序跑多条命令、共享同一内核工作区（`anchors add` 之后能读到；两个独立进程做不到）。
-- **发布形态**：仍是单 exe；发布时另附一份同字节的 `aether.exe` 副本，便于 `aether eval …` 这样的直接调用（`argv[0]` 不参与判断；副本由发布流程复制，仓库内无打包脚本）。**双击入口不变**：`apps/desktop-shell/aether-workbench.bat` 依旧执行 `--serve 7878 --ui --open` 打开 WebUI。
-- **未做**：TUI（按 `docs/CLI_PLAN.md` §11 Q4a 单独立项）、`mcp-batch`、`--session-dir`、shell 补全（逐条见 `docs/CLI.md` §9）。
+1. **Gate-S 仍有 34 条 lie**：产品默认 15 条非 S ＋ 解析路径 19 条；它们**不是已修好**，是逐条披露并映射到 open register。解析路径另有 2 条 S 类残余（圆角折面近似）——产品默认走 OCCT 不受影响，但库级消费者会踩到。
+2. **产品接线缺口**：R02/R03 请求级预算端到端、M16 装配/机构产品入口、M17 OCCT-owned 句柄的六个只读通道（HLR/IGES/剖面/连续性/曲率/SDF 返回显式 unsupported）、S09 部分可行圆角的产品级 warning —— 按"库级可用 / 产品未接线"如实区分。
+3. **性能**：同轴多孔与长特征链达标；**圆盘多孔族仍超目标**，失败用例保留在 WP-K11 报告里，没有藏。
+4. **估计器与工业件**：圆角最大安全半径是代理判据不是证明；轴承按包络件交付，无焊缝/结构分析。
+5. **交付形态**：单 exe ＋ `.bat` 启动器；**没有安装器、没有代码签名、没有自动更新、没有崩溃上报**；端口 7878 硬编码在 UI bundle 里（换端口 UI 能开但调不到内核）。
+6. **平台**：只有 Windows 产品包；Linux 只有构建与测试的验证记录。
+7. **L4 实机审图仍依赖人工读图**（CATIA 截图），没有自动视觉判据；CATIA 的实时剖切动画不可脚本化，所以剖切以**精确布尔派生的 STEP** 交付。
+8. **文档会漂移**：这类问题用自动块 ＋ 块外数字扫描压住，但压不住"块内数字本身过期"——`test_counts.json` 没随波次更新时，门禁仍会 PASS 而数字是旧的。已知历史案例写在 `docs/PROJECT_STATUS_20261212.md` §4.4。
 
-## Known / Remaining Boundaries（Phase 16 收口的未覆盖项，逐条见 `docs/PHASE16_REPORT.md` §5）
+---
 
-- **解析模式（analytic，库级非默认路径）仍有 Gate-S S 类残余**：产品默认（OCCT）构建按真实覆盖结算；两组数字、逐条 case 映射与负责 WP 写在 `docs/PHASE16_REPORT.md`，不得用「产品 0」掩盖解析侧残余。
-- **R02/R03 请求级预算**：库层已有 wall-clock 预算与部分结果+错误语义，但端到端产品接线未完成（记录为缺口）。
-- **M16 装配/机构产品接线**：`aether-assembly` 的 DOF/机构能力在 crate 层可用并已审查，产品 HTTP/MCP 入口仍为旧硬编码运动学。
-- **M17 OCCT-owned 句柄的六个只读通道**：按契约 D9/D10 的单向桥语义，OCCT 固有句柄上的 HLR/IGES/剖面/连续性/曲率/SDF 目前返回显式的 unsupported（不是静默错误）。
-- **M20 性能**：同轴多孔族与长特征链已达标；圆盘多孔族的耗时仍超目标（实测数字与失败用例见 WP-K11 报告，作为残余缺陷保留，不在本文件重复）。
-- **M25 工业件**：轴承按包络件交付，无焊缝/结构分析。
-- **圆角可行性估计**：`estimate_max_safe_fillet_radius` 是 bbox/跨度代理，不是严格 rolling-ball 证明（报告已披露）。
-- **S09 产品级自愈接线**：部分可行圆角的 warning 通道在 crate 层打通，产品级路径仍有残余（记录为缺口）。
-- **库级能力**：B-Rep 网格 FEA 无产品通道；钣金只支持单直折弯展开；齿轮/螺纹以本轮交付状态为准（见 `docs/PHASE16_REPORT.md` 的 WP-I8 条目）。
-- **NURBS**：输入/精确 NURBS 曲面/布尔与体积已交付；SSI、通用修剪、偏置、Class-A、周期节点、多片拼接不在本轮范围（逐条 not_covered 见 WP-K8 报告）。
-- **容差体系**：内核级容差模型/传播/缝合已交付；OCCT 逐实体容差与逐缝记账受 `cadrum` API 限制不可得（报告 accounting=unavailable，不填 0 谎报）。
-- **Gate-S 口径**：硬门以产品默认构建的 S 类 lie 为准；总体 lie 数（含非 S 类与既有 open register 条目）单独列在最终报告里，不混用。
+## 8. 目录结构（12 crates ＋ 2 apps）
 
-## License
+| 路径 | 一句话职责 |
+|---|---|
+| `crates/aether-contracts` | 零依赖跨层契约：快照/诊断 schema（contract v3.7）、Zero-TNP 语义选择器 |
+| `crates/aether-math` | 坐标系与单位、2D 草图约束求解（LM ＋ SVD）、NURBS 与微分几何 |
+| `crates/aether-kernel` | 混合 B-Rep（精确 manifold ＋ 多面体）、解析特征、全局容差、自愈、HLR 制图、STEP/IGES/DXF/STL/3MF I/O、持久 ID |
+| `crates/aether-kernel-occt` | OCCT 后端：真 B-Rep 特征、NURBS 控制网、STEP/IGES 读回、预算与生命周期 |
+| `crates/aether-lang` | `.aether` 词法/语法/AST、DAG 求值器、代码改写（选择器、变换、设计表） |
+| `crates/aether-render` | 无头 CPU 渲染、构造过程回放、三维视觉差异、WGSL 着色器校验 |
+| `crates/aether-assembly` | 装配 mate 求解、DOF/机构、干涉窄相、DFM、钣金、管路、体素 FEA |
+| `crates/aether-standards` | 标准件目录（63 件）与参数化配方 |
+| `crates/aether-fea` | B-Rep 四面体网格 ＋ 线性静力 FEM（**库级，无产品通道**） |
+| `crates/aether-decompiler` | AAG 邻接图分析与特征识别，反推 `.aether` DSL |
+| `crates/aether-mcp` | JSON-RPC 2.0 MCP 服务器 ＋ 几何健康审计器 |
+| `crates/aether-app` | CLI 入口 ＋ HTTP/二进制网格 IPC 服务器（默认 7878）＋ 装配构建器 ＋ FSEC 电池包流水线 |
+| `apps/workbench-ui` | React/Vite 工作台，编译进 exe 的离线 bundle（带 sha256 完整性清单） |
+| `apps/desktop-shell` | Windows 双击启动器（单 exe ＋ 无边框浏览器窗口） |
 
-Licensed under the [MIT License](./LICENSE).
+规模参考（2026-12-12 本机实测）：Rust **165961** 行、前端 TS/TSX **52840** 行、**730** commits（`git rev-list --count HEAD`）。这些数字随提交变化，引用前请自己再数一次；`docs/PROJECT_STATUS_20261212.md` 里的 728 是当天的快照。
+
+---
+
+## 9. 贡献与许可
+
+- 想提 bug / 需求：用 [`.github/ISSUE_TEMPLATE/`](./.github/ISSUE_TEMPLATE/) 里的模板，**必须带可复跑命令**（版本、命令、期望 vs 实际、证据路径）。
+- 想提 PR：先读 [`CONTRIBUTING.md`](./CONTRIBUTING.md)。硬要求只有一条——**结论必须能被机器判定**：加断言不要用宽松下界，新增能力要同时给判据测试、证据路径和 `not_covered` 说明。
+- 安全相关：见 [`SECURITY.md`](./SECURITY.md)（本机优先、默认监听 `127.0.0.1`）。
+- 行为准则：[`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md)。
+- 许可：**MIT**，见 [`LICENSE`](./LICENSE)。版权行未改动（如需补充请联系维护者）。
+- 版本说明：[`docs/RELEASE_NOTES_v0.1.0.md`](./docs/RELEASE_NOTES_v0.1.0.md) ｜ 变更历史：[`CHANGELOG.md`](./CHANGELOG.md) ｜ 项目现况：[`docs/PROJECT_STATUS_20261212.md`](./docs/PROJECT_STATUS_20261212.md) ｜ 面向新用户：[`docs/PRODUCT_INTRODUCTION.md`](./docs/PRODUCT_INTRODUCTION.md)

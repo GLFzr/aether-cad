@@ -75,3 +75,67 @@
   - Upgraded front jounce clearance to traverse real obstacle Z bands (`Front_Damper_Body_LH` binding at `15.82 mm`) and fan tip clearance to sweep 72 azimuths with centrifugal growth + ovality + 36-step 3D rotated blade vertex verification (`verify_fan_blade_vs_cowl_3d_overlap`).
 - **Workbench UI (`apps/workbench-ui`)**:
   - Added `postcss.config.js`, `src/providers/backendClient.ts`, explicit `VITE_USE_MOCK=1` opt-in gating with UI mock badge, and real Vitest (`45/45`) + Vite production build (`tsc --noEmit && vite build`).
+
+---
+
+## [0.1.0] - 2026-12-12
+
+> 上面的 Phase 0–8 段落是**历史工作日志**（按时间累积，写法不统一，保留原样不改）。
+> 从本版本起，本文件按 Keep a Changelog 的形态记录；对外发布说明见
+> [`docs/RELEASE_NOTES_v0.1.0.md`](./docs/RELEASE_NOTES_v0.1.0.md)，能力边界见
+> [`docs/CAPABILITY_SCOPE.md`](./docs/CAPABILITY_SCOPE.md)。
+
+首个对外版本。定位：**参数化单件建模 ＋ 装配入口子集 ＋ 可自校验多格式交付**的 CAD 内核与 AI 原生工作台；
+**不是**大装配 / Class-A 自由曲面 / 接触类 FEA 工具。
+
+### Added
+
+- **确定性 CLI（W10）**：`aether-app <command>` 22 条命令。每条命令在进程内直接调用
+  `LiveAppBackend::dispatch_http`，不占端口、不依赖浏览器与 Node；stdout 恰好一个 JSON 信封，
+  退出码 `0/2/3/4/5` 是稳定 API；`script <file.json>` 在单进程内共享同一个内核工作区。
+- **MCP 产品通道补齐**：`aether_rollback_to_feature`（真截断构造时间线）与
+  `aether_check_interference`（多体干涉窄相）成为真工具，MCP 工具面扩到 30 个；
+  `docs/cli_parity.json` 由 12 提到 14 covered / 39 n_a / 37 deferred。
+- **FSEC 128S1P 电池箱交付样例（R1 → R4.2）**：L0–L4 五级门禁全 PASS。
+  `audit --strict` 退出码 0、`P0=0 / P1=0 / P2=0`；861 实例 / 63 master / `exact 63/63`（faceted 0）；
+  统一 STEP 5,589,215 B；BOM 71.204 kg vs 几何 71.341 kg；五维物理核验（防悬空 / 电路拓扑 /
+  流道密封 / 电气间隙 / 包络）全部 `passed`。
+- **L4 派生审图物**：把 CATIA 的交互式 Hide/Section 变成几何派生产物——无盖总装 1 个 ＋ 剖切件 3 个
+  ＋ 80 mm 放大试样 3 个，全部为 Part 21 且无 `FACETED_BREP`，剖切面与 2D 剖面 SVG 同平面；
+  26 张 3064×1804 实机截图逐张读图（`docs/evidence/fsec_battery_verify_20261209/L4_REVIEW.md`）。
+- **文档门禁**：`tools/docs_gate/`（AUTO 数字块生成 + 校验 + 块外漂移数字扫描），
+  使"测试数/Gate-S 数字"只能有一个来源。
+- **仓库门面**：`README.md` 重写、`CONTRIBUTING.md`、`SECURITY.md`、`CODE_OF_CONDUCT.md`、
+  issue/PR 模板、`docs/ASSETS.md`、`docs/GITHUB_ABOUT.md`、本版本段。
+
+### Changed
+
+- **STEP `FILE_NAME` 时间戳**由写死字面量改为真实导出时刻（`AETHER_STEP_TIMESTAMP` 可钉住字节），
+  审计 `P2` 从 71 归零；代价是 STEP 字节不再逐次可复现——这是**故意**的，回归基线只锁结构与计数。
+- **产品默认构建**走 OCCT（`aether-app` 默认 features 含 `occt`）；纯解析内核降为库路径，
+  Gate-S 硬门改以产品默认构建的 S 类 lie 结算（解析残余逐条披露，不再用"产品 0"掩盖）。
+- `export dxf` 的语义写清：它走钣金展开通道，对无钣金属性的实体**恒不可用**（HTTP 501 → CLI exit 4，不落文件）。
+
+### Known limitations（当前没有，不是"计划中"）
+
+- **Gate-S 全量仍有 34 条 lie**：产品默认 15 条非 S ＋ 解析路径 19 条，已披露并映射到 open register；
+  解析路径另有 2 条 S 类残余（圆角折面近似）。`fixed_ratio 0.749`——约四分之一被审行为没真修。
+- **性能**：圆盘多孔族仍超目标（失败用例保留在 WP-K11 报告）。
+- **产品接线缺口**：R02/R03 请求级预算端到端、M16 装配/机构产品入口、M17 OCCT-owned 句柄六只读通道、
+  S09 部分可行圆角产品级 warning。
+- **交付形态**：单 exe ＋ `.bat` 启动器；没有安装器、没有代码签名、没有自动更新、没有崩溃上报；
+  端口 7878 硬编码在 UI bundle 内。
+- **平台**：只有 Windows 产品包；Linux 仅验证构建与测试（WSL 记录）。
+- **CI**：仓库无 remote，`.github/workflows/ci.yml` **从未在 GitHub 上执行过**，状态 UNVERIFIED。
+
+### Verification（2026-12-12，Windows）
+
+| 项 | 命令 | 结果 |
+|---|---|---|
+| 测试 | `RUST_TEST_THREADS=1 cargo test --workspace` | 926 passed / 0 failed（单线程口径；单一数据源 `docs/evidence/docs_gate/test_counts.json`） |
+| 格式 | `cargo fmt --all -- --check` | 无输出、exit 0 |
+| Lint | `cargo clippy --workspace --all-targets -- -D warnings` | 0 warning |
+| 交付审计 | `audit_spec_cad.py --strict` | exit 0，`P0=P1=P2=0` |
+| 文档数字 | `python tools/docs_gate/check.py` | PASS |
+| CLI 冒烟 | `aether-app health` / `eval` / `export stp` | JSON 信封正确、退出码符合契约 |
+

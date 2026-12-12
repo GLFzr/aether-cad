@@ -1,0 +1,75 @@
+name: Feature request / 能力需求
+description: 需要一种新的建模/交付/接口能力。请写清判据——这个仓库只接"能被机器判定"的需求。
+title: "[feat] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        需求在这里的受理形式是 **判据 + 证据**，不是"希望支持 X"。
+        请先看 `docs/CAPABILITY_SCOPE.md` §2 的 8 条排除项：如果它已在台账里，写清楚你要推进哪一行、哪条解禁条件还不满足。
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你要解决的工程问题
+      description: 描述场景与频率，不要先给方案。
+      placeholder: 例：需要把同一零件的 20 个规格批量导出 STEP，并让每个文件的件号来自设计表。
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 你希望的入口
+      description: 落在哪一层？DSL 算子 / CLI 子命令 / HTTP 路由 / MCP 工具 / crate API（库级也算，但要说明没有产品通道）。
+    validations:
+      required: true
+
+  - type: textarea
+    id: criteria
+    attributes:
+      label: 判据（最重要）
+      description: |
+        写成"跑什么命令 → 期望什么数字/退出码/字段"。禁止宽松下界（如"≥ 700"），禁止把"没报错"当判据。
+      placeholder: |
+        测试名：`design_table_exports_one_step_per_row`
+        判据：20 行 → 落盘 20 个文件；每个 `PRODUCT` 名 == 该行件号；体积与设计表闭式解相对误差 ≤1e-9。
+    validations:
+      required: true
+
+  - type: dropdown
+    id: scope-fit
+    attributes:
+      label: 与现有能力声明的关系
+      options:
+        - 属于"能做"范围的扩展（细化，不扩面）
+        - 会扩大对外能力声明（需要同时改 `docs/CAPABILITY_SCOPE.md` §1）
+        - 命中 §2 某条排除项（请在下一栏写编号）
+        - 不确定
+    validations:
+      required: true
+
+  - type: input
+    id: scope-row
+    attributes:
+      label: 涉及的能力边界条目（如有）
+      placeholder: S1 / S8 / §1 限制 3 …（没有就写"—"）
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 现在怎么绕
+      description: 现有命令/DSL 的近似做法 + 差在哪。写"没有替代"也可以，但要说明为什么。
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: honesty
+    attributes:
+      label: 提交前自检
+      options:
+        - label: 我接受"未实现"就必须写"当前没有"，不接受"计划中"当承诺
+          required: true
+        - label: 如果这条需求落地，我愿意同时提供判据测试与证据路径
+          required: true

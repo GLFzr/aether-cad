@@ -1,0 +1,67 @@
+{
+  "generated_at": "2026-12-12",
+  "source": "cargo run -p aether-app -- --build-fsec-battery (post R4.1: real STEP timestamps, L4 derived payloads)",
+  "pack_name": "FSEC-2026-128S1P-BAT-ASM",
+  "total_pack_instances": 861,
+  "unique_master_steps": 63,
+  "exact_brep_masters": 63,
+  "faceted_brep_masters": 0,
+  "total_bom_lines": 46,
+  "total_bom_mass_kg": 71.20404551169985,
+  "total_geom_mass_kg": 71.3413386095499,
+  "box_envelope_mm": [
+    869.2,
+    322.0,
+    254.0
+  ],
+  "unified_step": {
+    "file": "BAT-ASM_电池箱总成_Unified.stp",
+    "bytes": 5589215,
+    "sha256": "e20ae534796230c2f0329e2a9b786e1d38ef4160d6a7945f59704d4fd2c22831"
+  },
+  "five_d_passed": true,
+  "reports": {
+    "anti_float_report": true,
+    "circuit_topology_report": true,
+    "flow_seal_report": true,
+    "electrical_clearance_report": true
+  },
+  "l4_variants": [
+    {
+      "file": "l4/BAT-ASM_NoLid_无盖总装.stp",
+      "kind": "no_lid",
+      "bytes": 4240294
+    },
+    {
+      "file": "l4/L4-SEC-BOX-LID-01_X434.6.stp",
+      "kind": "section",
+      "bytes": 501518
+    },
+    {
+      "file": "l4/L4-SPEC-BOX-LID-01.stp",
+      "kind": "specimen",
+      "bytes": 43233
+    },
+    {
+      "file": "l4/L4-SEC-BAT-EP-01_Y-3.5.stp",
+      "kind": "section",
+      "bytes": 212540
+    },
+    {
+      "file": "l4/L4-SPEC-BAT-EP-01.stp",
+      "kind": "specimen",
+      "bytes": 103239
+    },
+    {
+      "file": "l4/L4-SEC-THM-FIN-01_X404.6.stp",
+      "kind": "section",
+      "bytes": 180467
+    },
+    {
+      "file": "l4/L4-SPEC-THM-FIN-01.stp",
+      "kind": "specimen",
+      "bytes": 115945
+    }
+  ],
+  "note": "exports/ is gitignored; this file is the committed, machine-readable snapshot of the shipped numbers so they are not only prose in the handover."
+}

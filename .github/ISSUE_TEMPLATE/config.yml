@@ -1,0 +1,16 @@
+# Issue 入口配置（GitHub issue template chooser）
+#
+# 注意：仓库在 v0.1.0 时还没有 git remote，下面 contact_links 里的 OWNER
+# 是占位符。首次推送到 GitHub 后把 OWNER 换成真实账号（推荐值见
+# docs/GITHUB_ABOUT.md），否则链接会 404。
+blank_issues_enabled: false
+contact_links:
+  - name: 安全问题（Security）
+    url: https://github.com/OWNER/aether-cad/security/advisories/new
+    about: 漏洞、越权、任意文件读写一类问题请走私密渠道，不要开公开 issue。见 SECURITY.md。
+  - name: 已知边界 / 不做的能力（先看这里）
+    url: https://github.com/OWNER/aether-cad/blob/master/docs/CAPABILITY_SCOPE.md
+    about: 对外能力声明与 8 条排除项的唯一权威来源；很多"缺陷"其实是已披露的 not_covered。
+  - name: 使用方式与命令契约
+    url: https://github.com/OWNER/aether-cad/blob/master/docs/CLI.md
+    about: 22 条命令、JSON 信封、退出码、各通道实测结果。
