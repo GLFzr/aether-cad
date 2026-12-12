@@ -243,6 +243,9 @@ fn build_through_occt(
     mode: NurbsBuildMode,
     op: &str,
 ) -> Result<NurbsBuiltBody, String> {
+    // WP-18.1: hold the process-wide OCCT lock across the FFI call itself, so a caller that
+    // reaches this path from anywhere (not just the trait entry points) is still serialised.
+    let _occt = crate::OcctProcessGuard::acquire();
     let (mode_code, thickness) = match mode {
         NurbsBuildMode::Sheet { thickness_mm } => (0, thickness_mm),
         NurbsBuildMode::Solid => (1, 0.0),
@@ -364,6 +367,9 @@ pub(crate) fn kernel_nurbs_patch(
     net: &NurbsPatchInput<'_>,
     thickness_mm: f64,
 ) -> Result<u64, String> {
+    // WP-18.1 (boundary 5): OCCT is not thread-safe, so the whole build-and-import sequence —
+    // including the `cadrum` STEP transfer on either side — runs under the process lock.
+    let _occt = crate::OcctProcessGuard::acquire();
     let body = build_nurbs_body(net, NurbsBuildMode::Sheet { thickness_mm }, "nurbs_patch")?;
     import_and_verify(kernel, &body, "nurbs_patch")
 }
@@ -371,6 +377,8 @@ pub(crate) fn kernel_nurbs_patch(
 /// `GeometryKernelTrait::nurbs_surface_solid` for the OCCT backend (contract v3.6 D19 #2).
 #[cfg(feature = "occt")]
 pub(crate) fn kernel_nurbs_surface_solid(kernel: &crate::OcctKernel, net: &NurbsPatchInput<'_>) -> Result<u64, String> {
+    // WP-18.1 (boundary 5): see `kernel_nurbs_patch`.
+    let _occt = crate::OcctProcessGuard::acquire();
     let body = build_nurbs_body(net, NurbsBuildMode::Solid, "nurbs_surface_solid")?;
     import_and_verify(kernel, &body, "nurbs_surface_solid")
 }

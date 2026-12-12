@@ -1,0 +1,114 @@
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), MSVC toolset 14.44.35207, Windows SDK 10.0.26100.0
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\wp-18-1\crates\aether-kernel-occt)
+error[E0432]: unresolved import `aether_kernel_occt::analysis_bridge`
+  --> crates\aether-kernel-occt\tests\analysis_bridge.rs:33:25
+   |
+33 | use aether_kernel_occt::analysis_bridge::{self, Continuity, CurveKind, SectionSlice, ShapeDistance, SolidCheck, SurfaceKind};
+   |                         ^^^^^^^^^^^^^^^ could not find `analysis_bridge` in `aether_kernel_occt`
+
+error[E0599]: no method named `occt_section_slice` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel-occt\tests\analysis_bridge.rs:78:10
+    |
+ 77 |       let slice: SectionSlice = kernel
+    |  _______________________________-
+ 78 | |         .occt_section_slice(handle, [0.0, 0.0, 15.0], [0.0, 0.0, 1.0])
+    | |_________-^^^^^^^^^^^^^^^^^^
+    |
+help: there is a method `loft_sections` with a similar name, but with different arguments
+   --> crates\aether-contracts\src\lib.rs:959:5
+    |
+959 |     fn loft_sections(&self, _sections: &[Vec<[f64; 3]>], _feature_tag: &str) -> Result<u64, String> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `occt_section_slice` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel-occt\tests\analysis_bridge.rs:114:30
+    |
+114 |     let zero_normal = kernel.occt_section_slice(handle, [0.0, 0.0, 15.0], [0.0, 0.0, 0.0]);
+    |                              ^^^^^^^^^^^^^^^^^^
+    |
+help: there is a method `loft_sections` with a similar name, but with different arguments
+   --> crates\aether-contracts\src\lib.rs:959:5
+    |
+959 |     fn loft_sections(&self, _sections: &[Vec<[f64; 3]>], _feature_tag: &str) -> Result<u64, String> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `occt_section_slice` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel-occt\tests\analysis_bridge.rs:121:29
+    |
+121 |     let nan_origin = kernel.occt_section_slice(handle, [f64::NAN, 0.0, 15.0], [0.0, 0.0, 1.0]);
+    |                             ^^^^^^^^^^^^^^^^^^
+    |
+help: there is a method `loft_sections` with a similar name, but with different arguments
+   --> crates\aether-contracts\src\lib.rs:959:5
+    |
+959 |     fn loft_sections(&self, _sections: &[Vec<[f64; 3]>], _feature_tag: &str) -> Result<u64, String> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `occt_extract_brep_data` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel-occt\tests\analysis_bridge.rs:143:23
+    |
+143 |     let brep = kernel.occt_extract_brep_data(handle).expect("brep data");
+    |                       ^^^^^^^^^^^^^^^^^^^^^^ method not found in `OcctKernel`
+
+error[E0599]: no method named `occt_surface_props` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel-occt\tests\analysis_bridge.rs:153:10
+    |
+152 |       let props = kernel
+    |  _________________-
+153 | |         .occt_surface_props(handle, flank.index, u_mid, v_mid)
+    | |         -^^^^^^^^^^^^^^^^^^ method not found in `OcctKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `occt_min_distance` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel-occt\tests\analysis_bridge.rs:224:42
+    |
+224 |     let distance: ShapeDistance = kernel.occt_min_distance(first, second).expect("distance");
+    |                                          ^^^^^^^^^^^^^^^^^ method not found in `OcctKernel`
+
+error[E0599]: no method named `occt_min_distance` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel-occt\tests\analysis_bridge.rs:247:32
+    |
+247 |     let self_distance = kernel.occt_min_distance(first, first).expect("self distance");
+    |                                ^^^^^^^^^^^^^^^^^ method not found in `OcctKernel`
+
+error[E0599]: no method named `occt_check_solid` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel-occt\tests\analysis_bridge.rs:261:36
+    |
+261 |     let check: SolidCheck = kernel.occt_check_solid(handle).expect("solid check");
+    |                                    ^^^^^^^^^^^^^^^^
+    |
+help: there is a method `cone_solid` with a similar name, but with different arguments
+   --> crates\aether-contracts\src\lib.rs:803:5
+    |
+803 | /     fn cone_solid(
+804 | |         &self,
+805 | |         _r1: f64,
+806 | |         _r2: f64,
+...   |
+810 | |         _feature_tag: &str,
+811 | |     ) -> Result<u64, String> {
+    | |____________________________^
+
+error[E0599]: no method named `occt_extract_brep_data` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel-occt\tests\analysis_bridge.rs:301:23
+    |
+301 |     let data = kernel.occt_extract_brep_data(handle).expect("brep data");
+    |                       ^^^^^^^^^^^^^^^^^^^^^^ method not found in `OcctKernel`
+
+error[E0599]: no method named `occt_brep_bytes` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel-occt\tests\analysis_bridge.rs:374:29
+    |
+374 |     let brep_bytes = kernel.occt_brep_bytes(handle).expect("brep bytes");
+    |                             ^^^^^^^^^^^^^^^ method not found in `OcctKernel`
+
+error[E0599]: no method named `occt_extract_brep_data` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel-occt\tests\analysis_bridge.rs:415:23
+    |
+415 |     let data = kernel.occt_extract_brep_data(handle).expect("brep data");
+    |                       ^^^^^^^^^^^^^^^^^^^^^^ method not found in `OcctKernel`
+
+Some errors have detailed explanations: E0432, E0599.
+For more information about an error, try `rustc --explain E0432`.
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), MSVC toolset 14.44.35207, Windows SDK 10.0.26100.0
+error: could not compile `aether-kernel-occt` (test "analysis_bridge") due to 12 previous errors

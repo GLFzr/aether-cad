@@ -343,6 +343,9 @@ fn build_through_occt(kind: i32, parameters: &[f64], op: &str) -> Result<BuiltBo
 
 #[cfg(all(feature = "occt", has_nurbs_ffi))]
 fn build_through_bridge(kind: i32, parameters: &[f64], op: &str) -> Result<BuiltBody, String> {
+    // WP-18.1: hold the process-wide OCCT lock across the FFI call itself, so a caller that
+    // reaches this path from anywhere (not just the trait entry points) is still serialised.
+    let _occt = crate::OcctProcessGuard::acquire();
     let mut volume_mm3 = 0.0_f64;
     let mut area_mm2 = 0.0_f64;
     let mut bytes: *mut u8 = std::ptr::null_mut();
@@ -452,6 +455,9 @@ fn import_and_verify(kernel: &crate::OcctKernel, body: &BuiltBody, op: &str) -> 
 /// `GeometryKernelTrait::involute_gear_solid` for the OCCT backend (contract v3.9 D22 #1).
 #[cfg(feature = "occt")]
 pub(crate) fn kernel_involute_gear_solid(kernel: &crate::OcctKernel, spec: &InvoluteGearSpec) -> Result<u64, String> {
+    // WP-18.1 (boundary 5): the whole build-and-import sequence, including the `cadrum` STEP
+    // transfer on either side, runs under the process-wide OCCT lock.
+    let _occt = crate::OcctProcessGuard::acquire();
     let geometry = validate_gear(spec, "involute_gear_solid")?;
     // `validate_gear` already rejected every non-physical combination the bridge also rejects.
     let _ = geometry;
@@ -462,6 +468,8 @@ pub(crate) fn kernel_involute_gear_solid(kernel: &crate::OcctKernel, spec: &Invo
 /// `GeometryKernelTrait::helical_solid` for the OCCT backend (contract v3.9 D22 #2).
 #[cfg(feature = "occt")]
 pub(crate) fn kernel_helical_solid(kernel: &crate::OcctKernel, spec: &HelicalSweepSpec) -> Result<u64, String> {
+    // WP-18.1 (boundary 5): see `kernel_involute_gear_solid`.
+    let _occt = crate::OcctProcessGuard::acquire();
     validate_helical(spec, "helical_solid")?;
     let body = build_through_occt(1, &helical_parameters(spec), "helical_solid")?;
     import_and_verify(kernel, &body, "helical_solid")
@@ -470,6 +478,8 @@ pub(crate) fn kernel_helical_solid(kernel: &crate::OcctKernel, spec: &HelicalSwe
 /// `GeometryKernelTrait::metric_thread_solid` for the OCCT backend (contract v3.9 D22 #3).
 #[cfg(feature = "occt")]
 pub(crate) fn kernel_metric_thread_solid(kernel: &crate::OcctKernel, spec: &MetricThreadSpec) -> Result<u64, String> {
+    // WP-18.1 (boundary 5): see `kernel_involute_gear_solid`.
+    let _occt = crate::OcctProcessGuard::acquire();
     validate_thread(spec, "metric_thread_solid")?;
     let body = build_through_occt(2, &thread_parameters(spec), "metric_thread_solid")?;
     import_and_verify(kernel, &body, "metric_thread_solid")

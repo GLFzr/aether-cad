@@ -23,3 +23,10 @@ occt = ["dep:cadrum"]
 [dependencies]
 aether-contracts = { path = "../aether-contracts" }
 cadrum = { version = "=0.9.2", optional = true }
+
+# WP-18.1: the C++ bridges (`src/nurbs_ffi.cpp`, `src/gear_ffi.cpp`, `src/analysis_ffi.cpp`) are
+# built through `cc`, which owns compiler/archiver discovery for MSVC, MinGW and GCC/Clang alike.
+# The crate is already in `Cargo.lock` as 1.13.0 (pulled in by `cadrum`), so this adds no package —
+# only the dependency edge in this crate's `Cargo.lock` stanza.
+[build-dependencies]
+cc = "1"

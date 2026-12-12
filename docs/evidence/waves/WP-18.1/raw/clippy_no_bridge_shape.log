@@ -1,0 +1,3 @@
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: forced no-bridge probe
+    Checking aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\wp-18-1\crates\aether-kernel-occt)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.32s
