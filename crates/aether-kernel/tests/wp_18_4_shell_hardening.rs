@@ -26,7 +26,10 @@
 //! with the feasible control (`t = 2` on the same tube) so a blanket refusal cannot pass them.
 
 use aether_contracts::{ConstructiveOpKind, SemanticPredicateContract, SemanticSelectorContract, TopologyDomain};
-use aether_kernel::brep::{boolean_brep_fast, make_box_brep, make_cylinder_brep, BRepSolid};
+use aether_kernel::brep::{
+    boolean_brep_fast, make_box_brep, make_cylinder_brep, solid_to_csg_polys, try_build_brep_solid_from_polys,
+    BRepSolid,
+};
 use aether_kernel::healing::apply_shell_with_self_healing;
 
 /// Selects no face at all: a fully closed shell (every face keeps a wall).
@@ -53,6 +56,65 @@ fn hollow_tube(r_outer: f64, r_bore: f64, height: f64) -> BRepSolid {
         "the tube fixture must expose the bore as an inner cavity face"
     );
     hollow
+}
+
+/// The weld-table guard, pinned **directly** (defence in depth).
+///
+/// The review of this WP (R2a/R2b/R2d) established the attribution precisely: the re-shell panic's
+/// root cause is the double-negation sign error in `shell_signed_distance`, and this guard is *not*
+/// what turns that fixture into an `Err` — with the guard reverted the fixture stays green, because
+/// the sign fix means the offset no longer diverges. The guard still earns its place: it turns a
+/// coordinate that no real part can have into a *named* `Err` instead of an `i64` overflow in the
+/// `±1` bucket sweep, and `−2^64` mm is exactly the value the divergence used to reach.
+///
+/// The layers below are measured, not assumed, so the test states which one answers:
+///
+/// * a **finite but absurd** coordinate (`−2^64`) passes the polygon-area filter and is refused here
+///   with the representable extent named;
+/// * a **NaN** coordinate already fails `CsgPoly::area()` (`NaN > 1e-9` is false), so that polygon is
+///   dropped before the weld table sees it and the result is simply not watertight — no panic;
+/// * the infallible entry point never panics either: it answers with the empty, non-watertight
+///   stand-in, which every caller's watertight/volume gate rejects.
+#[test]
+fn a_non_finite_or_out_of_range_polygon_vertex_is_refused_by_name() {
+    let box_solid = make_box_brep(10.0, 10.0, 10.0, "guard_probe");
+
+    // (1) The value the divergence actually produced: refused, with the extent named.
+    let mut polys = solid_to_csg_polys(&box_solid);
+    polys[0].verts[0].z = -1.8446744073709552e19;
+    let refused = try_build_brep_solid_from_polys("guard_probe", polys)
+        .expect_err("a coordinate beyond the welded extent must be refused, never overflowed");
+    assert!(
+        refused.contains("exceeds") && refused.contains("weld table"),
+        "the refusal must name the representable extent, got: {refused}"
+    );
+
+    // (2) A non-finite coordinate: either the guard refuses it or the area filter drops the polygon
+    //     first; what must never happen is a panic or a watertight body that silently lost a face.
+    for poisoned in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        let mut polys = solid_to_csg_polys(&box_solid);
+        polys[0].verts[0].x = poisoned;
+        match try_build_brep_solid_from_polys("guard_probe", polys) {
+            Err(reason) => assert!(
+                reason.contains("not finite") || reason.contains("weld table"),
+                "a refusal must say why the vertex cannot be welded, got: {reason}"
+            ),
+            Ok(solid) => assert!(
+                !solid.is_watertight,
+                "a polygon set with a {poisoned} vertex must not build a watertight solid"
+            ),
+        }
+    }
+
+    // (3) The infallible entry point cannot panic either.
+    let mut polys = solid_to_csg_polys(&box_solid);
+    polys[0].verts[0].y = f64::NAN;
+    let degenerate = aether_kernel::brep::build_brep_solid_from_polys("guard_probe", polys);
+    assert!(
+        !degenerate.is_watertight,
+        "a refused polygon set must not come back as a watertight solid"
+    );
+    println!("[WP-18.4] weld-table guard: {refused}");
 }
 
 #[test]

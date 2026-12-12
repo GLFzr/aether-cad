@@ -222,6 +222,19 @@ impl LiveAppBackend {
                     let exceeded = budget_expired || elapsed_ms > limit_ms;
                     out["budget_exceeded"] = json!(exceeded);
                     if exceeded {
+                        // A 504 must never be readable as a complete success: the caller's budget was
+                        // not honoured, so the payload is flagged as a partial answer in the machine
+                        // -readable sense (a reviewer or a client can branch on `partial` instead of
+                        // having to parse `error`). What is present is stated exactly: the geometry
+                        // did complete, so the snapshots/parameters/evaluation below are the real
+                        // computed result of an over-budget request — not a truncated evaluation.
+                        out["partial"] = json!(true);
+                        out["partial_reason"] = json!(
+                            "the evaluation completed after the request budget expired: snapshots, \
+                             parameters and evaluation are the full computed result of this program, \
+                             but the request itself did not honour budget_ms, so this answer is not a \
+                             complete success"
+                        );
                         out["error"] = json!(format!(
                             "Evaluation exceeded the request budget: budget_ms = {limit_ms:.3}, measured \
                              elapsed_ms = {elapsed_ms:.3}. The evaluation did complete, so its result is \
@@ -1275,20 +1288,25 @@ mod tests {
 
     /// WP-18.4 / R02+R03: `budget_ms` is a *measured* control, not a decoration.
     ///
-    /// Three cases, all of them observable from the response alone:
+    /// The three answers are pinned **deterministically**, each on its own fresh backend (a shared
+    /// backend reuses the evaluator's DAG cache, which is exactly how the first version of this test
+    /// managed to measure a 504 where the reviewer measured a 422):
     ///
-    /// * a budget the caller can honour → 200 with `budget_ms`, `elapsed_ms` and
-    ///   `budget_exceeded: false`;
-    /// * a budget that is already gone when the request starts → the kernel refuses at its first
-    ///   feature boundary, so the answer is a failure carrying the budget marker (never a clean
-    ///   `ok` with a "did it" unknown);
-    /// * a budget that is crossed during the evaluation → if the program still completed, the
-    ///   geometry is returned as the partial result but the status is 504 with an explicit error.
+    /// 1. a budget the caller can honour → `200` with `budget_ms`, `elapsed_ms`,
+    ///    `budget_exceeded: false`;
+    /// 2. a budget that is already gone, on a program with a boolean **checkpoint** (`drill_hole`)
+    ///    → the kernel refuses mid-flight → `422` + `stale_state_cleared`, no `snapshots` (there is
+    ///    no program state to hand back);
+    /// 3. a budget that is already gone, on a program with **no** geometry checkpoint (a bare
+    ///    `box`) → the evaluation completes and its result is shipped, but as an explicitly
+    ///    **partial** answer: `504` + `partial: true` + `partial_reason` + `error` (R02 keeps the
+    ///    completed work reachable; it must not masquerade as a full success);
+    /// 4. a cold 48-hole pattern with `budget_ms = 1` → a checkpoint stops it early (`422`), instead
+    ///    of running the whole pattern (measured 511–539 ms unbudgeted).
     #[test]
     fn test_evaluate_budget_ms_is_measured_and_enforced() {
-        let backend = LiveAppBackend::new();
-
         // (1) generous budget: the measurement is reported and the answer stays a success.
+        let backend = LiveAppBackend::new();
         let (ok_status, _, ok_body) =
             backend.dispatch_http("POST", "/api/evaluate", &evaluate_body(json!({ "budget_ms": 600000 })));
         assert_eq!(ok_status, 200, "a generous budget must not change the answer");
@@ -1299,37 +1317,94 @@ mod tests {
             "the wall clock must be measured: {ok}"
         );
         assert_eq!(ok["budget_exceeded"].as_bool(), Some(false));
+        assert!(ok.get("partial").is_none(), "a clean success is not partial: {ok}");
         println!(
             "WP-18.4 budget: 200, budget_ms=600000, elapsed_ms={:.3}, budget_exceeded=false",
             ok["elapsed_ms"].as_f64().unwrap_or(-1.0)
         );
 
-        // (2) a budget that is already spent when the request arrives.
-        let (spent_status, _, spent_body) = backend.dispatch_http(
+        // (2) spent budget + a program that hits a boolean checkpoint (`drill_hole`): the kernel
+        // refuses mid-flight, so there is no evaluated program to hand back.
+        let checkpointed = LiveAppBackend::new();
+        let (spent_status, _, spent_body) = checkpointed.dispatch_http(
             "POST",
             "/api/evaluate",
             &evaluate_body(json!({ "budget_ms": 0.000001 })),
         );
         let spent: Value = serde_json::from_slice(&spent_body).expect("evaluate must answer JSON");
+        assert_eq!(
+            spent_status, 422,
+            "a spent budget on a checkpointed program must be a mid-flight refusal: {spent}"
+        );
         assert_eq!(spent["budget_exceeded"].as_bool(), Some(true), "{spent}");
-        assert_ne!(
-            spent_status, 200,
-            "an evaluation that could not honour the budget must not answer 200: {spent}"
+        assert_eq!(
+            spent["stale_state_cleared"].as_bool(),
+            Some(true),
+            "a refused evaluation leaves no program state: {spent}"
+        );
+        assert!(
+            spent.get("snapshots").is_none(),
+            "a mid-flight refusal has no geometry to ship: {spent}"
         );
         let spent_text = spent.to_string();
         assert!(
-            spent_text.contains("request budget exceeded") || spent_text.contains("budget"),
-            "the refusal must say the budget was the reason; got: {spent_text}"
+            spent_text.contains("request budget exceeded"),
+            "the refusal must carry the budget marker from the kernel checkpoint: {spent_text}"
         );
         println!(
-            "WP-18.4 budget: {spent_status} for a spent budget (elapsed_ms={:?})",
+            "WP-18.4 budget: 422 for a spent budget on a checkpointed program (elapsed_ms={:?})",
             spent["elapsed_ms"].as_f64()
         );
 
-        // (3) a budget crossed mid-flight, on a *cold* backend (a fresh DAG cache, so the pattern
-        // really has to be built) with a 32-hole pattern that takes far longer than 1 ms here.
-        // Either the pattern finished late (504 + the partial result) or a feature boundary refused
-        // it (4xx/5xx + the marker); neither may look like a clean success.
+        // (3) spent budget + a program with **no** geometry checkpoint (a bare box): the evaluation
+        // completes, and the answer is an explicitly partial 504 — never a 200.
+        let checkpoint_free = LiveAppBackend::new();
+        let plain_box = "let b = box(dx = 100.0mm, dy = 80.0mm, dz = 50.0mm);";
+        let (late_status, _, late_body) = checkpoint_free.dispatch_http(
+            "POST",
+            "/api/evaluate",
+            &serde_json::to_vec(&json!({ "source_code": plain_box, "budget_ms": 0.000001 })).unwrap(),
+        );
+        let late: Value = serde_json::from_slice(&late_body).expect("evaluate must answer JSON");
+        assert_eq!(
+            late_status, 504,
+            "a program with no checkpoint completes past the deadline, which must be answered as a \
+             timeout with its result, not as a success: {late}"
+        );
+        assert_eq!(late["budget_exceeded"].as_bool(), Some(true), "{late}");
+        assert_eq!(
+            late["partial"].as_bool(),
+            Some(true),
+            "a 504 must flag its payload as a partial answer: {late}"
+        );
+        assert!(
+            late["partial_reason"]
+                .as_str()
+                .is_some_and(|reason| reason.contains("budget")),
+            "the partial flag must say why: {late}"
+        );
+        assert!(
+            late["error"].as_str().is_some_and(|error| error.contains("budget")),
+            "504 must carry the timeout error: {late}"
+        );
+        // R02: the completed geometry travels with it, and it is the real program's volume.
+        let late_snapshots = late["snapshots"]
+            .as_array()
+            .unwrap_or_else(|| panic!("R02: a completed-but-late evaluation ships its result: {late}"));
+        assert_eq!(late_snapshots.len(), 1, "the one-step box program: {late}");
+        let box_volume = late_snapshots[0]["volume_after_mm3"].as_f64().unwrap_or(-1.0);
+        assert!(
+            (box_volume - 400_000.0).abs() < 1e-6,
+            "the shipped geometry must be the real 100x80x50 box (400000 mm^3), got {box_volume}"
+        );
+        println!(
+            "WP-18.4 budget: 504 for a checkpoint-free program (elapsed_ms={:?}, partial={:?}, \
+             volume={box_volume:.3})",
+            late["elapsed_ms"].as_f64(),
+            late["partial"].as_bool()
+        );
+
+        // (4) a budget crossed while a heavy pattern is being built: a checkpoint stops it early.
         let cold = LiveAppBackend::new();
         let heavy_source = "let plate = box(dx = 260.0mm, dy = 160.0mm, dz = 20.0mm)\n\
              \x20   |> linear_pattern(count_x = 12, count_y = 4, spacing_x = 20.0mm, spacing_y = 30.0mm,\n\
@@ -1340,29 +1415,19 @@ mod tests {
             &serde_json::to_vec(&json!({ "source_code": heavy_source, "budget_ms": 1 })).unwrap(),
         );
         let tight: Value = serde_json::from_slice(&tight_body).expect("evaluate must answer JSON");
-        println!(
-            "WP-18.4 budget: {tight_status} for budget_ms=1 (elapsed_ms={:?}, exceeded={:?})",
-            tight["elapsed_ms"].as_f64(),
-            tight["budget_exceeded"].as_bool()
+        assert_eq!(
+            tight_status, 422,
+            "the 48-hole pattern must be stopped by a checkpoint, not run to completion: {tight}"
         );
-        match tight_status {
-            200 => panic!("budget_ms=1 must not be answered as a clean success: {tight}"),
-            504 => {
-                assert_eq!(tight["budget_exceeded"].as_bool(), Some(true), "{tight}");
-                assert!(
-                    tight["error"].as_str().unwrap_or("").contains("budget"),
-                    "504 must carry the timeout error: {tight}"
-                );
-                assert!(
-                    tight.get("snapshots").is_some(),
-                    "R02: a completed-but-late evaluation ships its partial result, not nothing: {tight}"
-                );
-            }
-            _ => {
-                assert_eq!(tight["budget_exceeded"].as_bool(), Some(true), "{tight}");
-                assert_eq!(tight["stale_state_cleared"].as_bool(), Some(true), "{tight}");
-            }
-        }
+        assert_eq!(tight["budget_exceeded"].as_bool(), Some(true), "{tight}");
+        assert!(
+            tight.to_string().contains("request budget exceeded"),
+            "the stop must name the budget: {tight}"
+        );
+        println!(
+            "WP-18.4 budget: 422 for budget_ms=1 on a 48-hole pattern (elapsed_ms={:?})",
+            tight["elapsed_ms"].as_f64()
+        );
     }
 
     /// WP-18.4 / S09: a degraded step must be visible without digging into the snapshot array.
