@@ -66,4 +66,5 @@
 | WP-18.4 审查 | P1 | `REPORT.md:105` 把 504 与 422 写反（实测该路径为 422，0.42~0.45 ms） | 按实测全文订正 504/422 语义 | `follow-up running` |
 | WP-18.4 审查 | P2 | 504 分支无确定性用例（现场手工可用，提交用例 3/3 都是 422） | 补"无布尔检查点 + 1 ns 预算 → 504 且部分结果标注为部分"用例 | `follow-up running` |
 | WP-18.4 审查 | P3 | panic 根因归因过强：真根因是 `shell_signed_distance` 符号双重取负（`healing.rs:861`），`from_vec` 守卫是纵深防御（R2a/R2b 单撤仍绿、R2d 有牙） | 改正 REPORT §4 归因，守护一条不删 | `follow-up running` |
+| WP-18.1 增量复审 | **P1 阻塞** | REPORT §5 #8 声称"法向有但曲率未定义"分支**不可达**，复审用实测证伪：同一锥面 `v ∈ (v_max−2.24e-7, v_max)` 返回 `Ok` + 四曲率全 `NaN` + `G1`，带宽约 9 个数量级；真门槛是 `\|D1\|² > theLinTol²`（`1e-7`，`analysis_ffi.cpp:488`），不是其援引的脐点推导（差 14 个数量级）；`\|D1u×D1v\|=4.47e-10` 时法向仍定义 | 补 `v=v_max−1e-9 → 四条 NaN + G1` 证人；改判 `resolved`；doc 写死 `NaN` 语义（法向有/曲率无），`Err` 只表示法向未定义 | `follow-up running` |
 | WP-18.1 审查 | 记录 | 我（Lead）的任务书把"撤 `ensure_shell_removed_material` → 超厚用例红"写错了；实为**重抽壳**用例红（R4），超厚由 `has_cavities→Err`+删 `apply_holed_shell` 钉住（R3） | 已要求写进 REPORT §5，防后续代理照错映射验收 | `done` |
