@@ -1,0 +1,50 @@
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-math)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.56s
+     Running tests\wp201_review_red.rs (G:/newcad/target/wt/wp-20-1\debug\deps\wp201_review_red-ffbf18186390aa4f.exe)
+
+running 4 tests
+test one_iteration_is_not_a_conflict ... FAILED
+test reported_residual_matches_stored_geometry ... FAILED
+test satisfied_duplicate_is_not_a_conflict ... FAILED
+test spline_degree_overflow_does_not_panic ... FAILED
+
+failures:
+
+---- one_iteration_is_not_a_conflict stdout ----
+
+thread 'one_iteration_is_not_a_conflict' (39256) panicked at crates\aether-math\tests\wp201_review_red.rs:62:5:
+assertion `left != right` failed: an iteration budget of one must not be reported as a conflict: SketchSolveResult { status: OverConstrained, dof: 0, max_residual: 0.04984644398166438, iterations: 1, conflicting_constraints: [0, 1, 2], redundant_constraints: [], error: None }
+  left: OverConstrained
+ right: OverConstrained
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- reported_residual_matches_stored_geometry stdout ----
+
+thread 'reported_residual_matches_stored_geometry' (19372) panicked at crates\aether-math\tests\wp201_review_red.rs:109:5:
+max_residual=0.0000000000045004000526205346 but the stored geometry gives 9.999999999995499
+
+---- satisfied_duplicate_is_not_a_conflict stdout ----
+
+thread 'satisfied_duplicate_is_not_a_conflict' (16216) panicked at crates\aether-math\tests\wp201_review_red.rs:80:5:
+assertion `left != right` failed: a satisfied duplicate must not be reported as a conflict: SketchSolveResult { status: OverConstrained, dof: 0, max_residual: 8.526436753829499e-20, iterations: 3, conflicting_constraints: [], redundant_constraints: [2], error: None }
+  left: OverConstrained
+ right: OverConstrained
+
+---- spline_degree_overflow_does_not_panic stdout ----
+
+thread 'spline_degree_overflow_does_not_panic' (16096) panicked at crates\aether-math\src\sketch_solver.rs:579:38:
+attempt to add with overflow
+
+thread 'spline_degree_overflow_does_not_panic' (16096) panicked at crates\aether-math\tests\wp201_review_red.rs:49:26:
+add_spline must not panic on an overflowing degree: Any { .. }
+
+
+failures:
+    one_iteration_is_not_a_conflict
+    reported_residual_matches_stored_geometry
+    satisfied_duplicate_is_not_a_conflict
+    spline_degree_overflow_does_not_panic
+
+test result: FAILED. 0 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-math --test wp201_review_red`

@@ -1,1 +1,4 @@
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.09s
+    Checking aether-math v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-math)
+    Checking aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-kernel)
+    Checking aether-lang v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-lang)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.40s

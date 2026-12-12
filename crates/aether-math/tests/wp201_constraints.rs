@@ -278,10 +278,7 @@ fn spline_control_points_are_validated_and_solved() {
     assert!((solver.points[c0].y - 7.0).abs() < 1e-9);
 
     let too_few = solver.add_spline(vec![c0, c1], 3, false);
-    assert!(matches!(
-        too_few,
-        Err(SketchSolveError::InvalidSpline { spline: 1, .. })
-    ));
+    assert!(matches!(too_few, Err(SketchSolveError::InvalidInput { .. })));
     let bad_id = solver.add_spline(vec![c0, c1, c2, 99], 3, false);
     assert!(matches!(
         bad_id,
@@ -340,7 +337,9 @@ fn duplicate_constraint_is_reported_as_redundant() {
 
     let res = solver.solve(40, 1e-10);
 
-    assert_eq!(res.status, SketchSolveStatus::OverConstrained, "res={res:?}");
+    // FIX-3 (review follow-up): a duplicate that is *satisfied* is redundancy, not a conflict.
+    // It must be reported, but it must not flip an otherwise converged sketch to OverConstrained.
+    assert_eq!(res.status, SketchSolveStatus::Converged, "res={res:?}");
     assert!(res.redundant_constraints.contains(&duplicate), "res={res:?}");
     assert!(res.conflicting_constraints.is_empty(), "res={res:?}");
 }
