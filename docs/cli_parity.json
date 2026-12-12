@@ -1,0 +1,573 @@
+{
+  "schema_version": "1.0",
+  "generated_from": "apps/workbench-ui/src/commands/catalog.ts",
+  "ui_static_commands": 86,
+  "context_commands": 4,
+  "total": 90,
+  "counting_rule": "脚本按 `id: \"…\"` 从 catalog.ts 抽取（grep -o 'id: \"[^\"]*\"'），去重后 90 条：79 条字面出现在 8 个 const *_COMMANDS 数组内，7 条由 ...STANDARD_VIEWS.map((entry) => viewportCommand({ id: entry.id })) 展开（这 7 条的 id 字面也在文件里，不重复计数），4 条是 getContextCommands() 依选中态生成的 context.*。",
+  "plan_reference": {
+    "document": "docs/CLI_PLAN.md",
+    "declared_ui_static_commands": 76,
+    "declared_total": 80,
+    "note": "§4.5/§9/§13 写的是「76 条静态命令」，实测 catalog.ts 为 86 条静态 + 4 条 context.* = 90。差异不是抽取错误：view.filter.*/view.units.*/model.rib/panel.* 等后加命令让目录从 76 增长到 86；本矩阵以文件为准，C4 的计数断言是 entries.len() == ui_static_commands + context_commands。"
+  },
+  "cli_phase": 4,
+  "selection_commands": [
+    "anchors",
+    "audit",
+    "dfm",
+    "interference",
+    "mass",
+    "measure",
+    "params",
+    "rollback",
+    "scan"
+  ],
+  "summary": {
+    "covered": 12,
+    "not_applicable": 39,
+    "deferred": 39
+  },
+  "entries": [
+    {
+      "command_id": "view.front",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI 视口相机朝向（标准视角）。CLI 没有视口：几何读数与相机无关，同一条 eval/steps/mass 输出在任何视角下都相同；需要固定朝向的产物走 `export hlr_svg`/`hlr_dxf`（W10.2 交付命令，按其自身验收）。"
+    },
+    {
+      "command_id": "view.top",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI 视口相机朝向（标准视角）。CLI 没有视口：几何读数与相机无关，同一条 eval/steps/mass 输出在任何视角下都相同；需要固定朝向的产物走 `export hlr_svg`/`hlr_dxf`（W10.2 交付命令，按其自身验收）。"
+    },
+    {
+      "command_id": "view.right",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI 视口相机朝向（标准视角）。CLI 没有视口：几何读数与相机无关，同一条 eval/steps/mass 输出在任何视角下都相同；需要固定朝向的产物走 `export hlr_svg`/`hlr_dxf`（W10.2 交付命令，按其自身验收）。"
+    },
+    {
+      "command_id": "view.iso",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI 视口相机朝向（标准视角）。CLI 没有视口：几何读数与相机无关，同一条 eval/steps/mass 输出在任何视角下都相同；需要固定朝向的产物走 `export hlr_svg`/`hlr_dxf`（W10.2 交付命令，按其自身验收）。"
+    },
+    {
+      "command_id": "view.back",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI 视口相机朝向（标准视角）。CLI 没有视口：几何读数与相机无关，同一条 eval/steps/mass 输出在任何视角下都相同；需要固定朝向的产物走 `export hlr_svg`/`hlr_dxf`（W10.2 交付命令，按其自身验收）。"
+    },
+    {
+      "command_id": "view.left",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI 视口相机朝向（标准视角）。CLI 没有视口：几何读数与相机无关，同一条 eval/steps/mass 输出在任何视角下都相同；需要固定朝向的产物走 `export hlr_svg`/`hlr_dxf`（W10.2 交付命令，按其自身验收）。"
+    },
+    {
+      "command_id": "view.bottom",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI 视口相机朝向（标准视角）。CLI 没有视口：几何读数与相机无关，同一条 eval/steps/mass 输出在任何视角下都相同；需要固定朝向的产物走 `export hlr_svg`/`hlr_dxf`（W10.2 交付命令，按其自身验收）。"
+    },
+    {
+      "command_id": "view.fit",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI 视口取景/缩放状态（fit/reset/zoom）。CLI 没有视口也没有像素坐标，`viewport.*` 无等价对象；几何是否完整由内核读数判定（bbox/volume/issue_count），不靠缩放肉眼确认。"
+    },
+    {
+      "command_id": "view.reset",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI 视口取景/缩放状态（fit/reset/zoom）。CLI 没有视口也没有像素坐标，`viewport.*` 无等价对象；几何是否完整由内核读数判定（bbox/volume/issue_count），不靠缩放肉眼确认。"
+    },
+    {
+      "command_id": "view.zoomIn",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI 视口取景/缩放状态（fit/reset/zoom）。CLI 没有视口也没有像素坐标，`viewport.*` 无等价对象；几何是否完整由内核读数判定（bbox/volume/issue_count），不靠缩放肉眼确认。"
+    },
+    {
+      "command_id": "view.zoomOut",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI 视口取景/缩放状态（fit/reset/zoom）。CLI 没有视口也没有像素坐标，`viewport.*` 无等价对象；几何是否完整由内核读数判定（bbox/volume/issue_count），不靠缩放肉眼确认。"
+    },
+    {
+      "command_id": "view.display.cycle",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI 渲染管线状态（着色模式循环）。CLI 输出的是 JSON 与网格二进制，不含显示态；`snapshot` 给的是真实网格字节，与用什么着色方式看它无关。"
+    },
+    {
+      "command_id": "view.display.shaded",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI 渲染管线状态（着色模式循环）。CLI 输出的是 JSON 与网格二进制，不含显示态；`snapshot` 给的是真实网格字节，与用什么着色方式看它无关。"
+    },
+    {
+      "command_id": "view.display.edges",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI 渲染管线状态（着色模式循环）。CLI 输出的是 JSON 与网格二进制，不含显示态；`snapshot` 给的是真实网格字节，与用什么着色方式看它无关。"
+    },
+    {
+      "command_id": "view.display.wire",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI 渲染管线状态（着色模式循环）。CLI 输出的是 JSON 与网格二进制，不含显示态；`snapshot` 给的是真实网格字节，与用什么着色方式看它无关。"
+    },
+    {
+      "command_id": "view.display.transparent",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI 渲染管线状态（着色模式循环）。CLI 输出的是 JSON 与网格二进制，不含显示态；`snapshot` 给的是真实网格字节，与用什么着色方式看它无关。"
+    },
+    {
+      "command_id": "view.section.toggle",
+      "cli": "",
+      "status": "deferred",
+      "reason": "剖切是视口裁剪状态；真实的截交数据在内核里由 MCP 工具 aether_render_section_cut 提供（Z 平面轮廓 + 面积/周长），但 CLI 还没有 `section` 子命令（mcp-call 存在但属 W10.3，本代理未验收）。"
+    },
+    {
+      "command_id": "view.section.flip",
+      "cli": "",
+      "status": "deferred",
+      "reason": "剖切是视口裁剪状态；真实的截交数据在内核里由 MCP 工具 aether_render_section_cut 提供（Z 平面轮廓 + 面积/周长），但 CLI 还没有 `section` 子命令（mcp-call 存在但属 W10.3，本代理未验收）。"
+    },
+    {
+      "command_id": "view.section.on",
+      "cli": "",
+      "status": "deferred",
+      "reason": "剖切是视口裁剪状态；真实的截交数据在内核里由 MCP 工具 aether_render_section_cut 提供（Z 平面轮廓 + 面积/周长），但 CLI 还没有 `section` 子命令（mcp-call 存在但属 W10.3，本代理未验收）。"
+    },
+    {
+      "command_id": "view.section.off",
+      "cli": "",
+      "status": "deferred",
+      "reason": "剖切是视口裁剪状态；真实的截交数据在内核里由 MCP 工具 aether_render_section_cut 提供（Z 平面轮廓 + 面积/周长），但 CLI 还没有 `section` 子命令（mcp-call 存在但属 W10.3，本代理未验收）。"
+    },
+    {
+      "command_id": "view.viewcube.toggle",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI 的 ViewCube 叠层控件（点击换视角）。CLI 没有视口叠层，视角概念不存在。"
+    },
+    {
+      "command_id": "view.units.mm",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI 显示单位切换（mm / in）。CLI 的输出单位是契约固定的 mm（CLI_PLAN §5.4），换算是显示行为而不是数据行为。"
+    },
+    {
+      "command_id": "view.units.in",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI 显示单位切换（mm / in）。CLI 的输出单位是契约固定的 mm（CLI_PLAN §5.4），换算是显示行为而不是数据行为。"
+    },
+    {
+      "command_id": "view.filter.face",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI 指针拾取过滤（只允许选面 / 只允许选边）。CLI 用显式 id 参数表达选择（measure 的 --from/--to、anchors 的 --faces/--edges），没有指针拾取，因此不需要过滤开关。"
+    },
+    {
+      "command_id": "view.filter.edge",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI 指针拾取过滤（只允许选面 / 只允许选边）。CLI 用显式 id 参数表达选择（measure 的 --from/--to、anchors 的 --faces/--edges），没有指针拾取，因此不需要过滤开关。"
+    },
+    {
+      "command_id": "view.fullscreen",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI 窗口全屏开关（纯窗口管理）。CLI 没有窗口。"
+    },
+    {
+      "command_id": "panel.left.toggle",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI dock 布局开关。CLI 没有可停靠面板；面板展示的信息本身来自各命令的 JSON（steps/mass/params/dfm/audit/scan），不来自布局状态。"
+    },
+    {
+      "command_id": "panel.right.toggle",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI dock 布局开关。CLI 没有可停靠面板；面板展示的信息本身来自各命令的 JSON（steps/mass/params/dfm/audit/scan），不来自布局状态。"
+    },
+    {
+      "command_id": "panel.timeline.toggle",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI dock 布局开关。CLI 没有可停靠面板；面板展示的信息本身来自各命令的 JSON（steps/mass/params/dfm/audit/scan），不来自布局状态。"
+    },
+    {
+      "command_id": "panel.commandbar.toggle",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI dock 布局开关。CLI 没有可停靠面板；面板展示的信息本身来自各命令的 JSON（steps/mass/params/dfm/audit/scan），不来自布局状态。"
+    },
+    {
+      "command_id": "file.open",
+      "cli": "eval --file <path>",
+      "status": "covered",
+      "reason": "UI 的 open 只把源读进编辑器；CLI 的等价入口是 `eval --file <path>`（读源并求值，同一路径也在 W10.1 验收里跑过）。"
+    },
+    {
+      "command_id": "file.saveCopy",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "另存编辑器里的源码副本。CLI 不持有文档：源由调用者以 --file/--source 提供，落盘由调用者负责，没有需要另存的内存文档。"
+    },
+    {
+      "command_id": "settings.preferences",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI 首选项对话框（主题/单位/最近文件等本地 UI 配置）。CLI 没有本地 UI 状态，行为参数即命令行 flag。"
+    },
+    {
+      "command_id": "edit.undo",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI 编辑器对 cadStore.sourceCode 的撤销/重做栈。CLI 每次调用都是完整程序求值、没有文档历史；要回到上一步请重新给 --source（eval 幂等）。"
+    },
+    {
+      "command_id": "edit.redo",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI 编辑器对 cadStore.sourceCode 的撤销/重做栈。CLI 每次调用都是完整程序求值、没有文档历史；要回到上一步请重新给 --source（eval 幂等）。"
+    },
+    {
+      "command_id": "edit.deleteFeature",
+      "cli": "",
+      "status": "deferred",
+      "reason": "UI 通过重写 cadStore.sourceCode 删掉一条 DSL 语句（apply.ts）。CLI 尚未提供源码编辑命令——缺一个 `edit`/`rewrite` 子命令；内核侧也没有删除特征的路由或 MCP 工具。"
+    },
+    {
+      "command_id": "edit.rollback",
+      "cli": "rollback",
+      "status": "deferred",
+      "reason": "aether_rollback_to_feature 只移动 timeline 游标（active_step_index），不把该步 solid 变成最终结果：实测 rollback(0) 之后 aether_mass_properties 仍返回末步 3803.65 mm^3（该 2 步 box+drill_hole 程序第 0 步 volume_after_mm3 = 4000 mm^3）。CLI 的 `rollback` 因此显式拒绝（exit 3，status 501）并给出替代 `snapshot <step>`。"
+    },
+    {
+      "command_id": "model.boolean",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "只是打开面板/子命令选择器的 UI 入口，本身不产生能力（真正的算子在 model.boolean.union|subtract|intersect、model.pattern.linear|circular）。CLI 直接给具体命令，不需要 chooser。"
+    },
+    {
+      "command_id": "model.boolean.union",
+      "cli": "",
+      "status": "deferred",
+      "reason": "UI 把 `boolean_union` 算子模板插入源码并打开参数对话框（insertOperatorStatement + apply.ts）。CLI 没有模板/交互命令——等价路径是手写 `boolean_union(...)` 后 `eval --source`；缺一个 `template`/`apply` 子命令（本代理 scope 外，W10.5 script 也未实现）。"
+    },
+    {
+      "command_id": "model.boolean.subtract",
+      "cli": "",
+      "status": "deferred",
+      "reason": "UI 把 `boolean_subtract` 算子模板插入源码并打开参数对话框（insertOperatorStatement + apply.ts）。CLI 没有模板/交互命令——等价路径是手写 `boolean_subtract(...)` 后 `eval --source`；缺一个 `template`/`apply` 子命令（本代理 scope 外，W10.5 script 也未实现）。"
+    },
+    {
+      "command_id": "model.boolean.intersect",
+      "cli": "",
+      "status": "deferred",
+      "reason": "UI 把 `boolean_intersect` 算子模板插入源码并打开参数对话框（insertOperatorStatement + apply.ts）。CLI 没有模板/交互命令——等价路径是手写 `boolean_intersect(...)` 后 `eval --source`；缺一个 `template`/`apply` 子命令（本代理 scope 外，W10.5 script 也未实现）。"
+    },
+    {
+      "command_id": "model.hole",
+      "cli": "",
+      "status": "deferred",
+      "reason": "UI 把 `drill_hole` 算子模板插入源码并打开参数对话框（insertOperatorStatement + apply.ts）。CLI 没有模板/交互命令——等价路径是手写 `drill_hole(...)` 后 `eval --source`；缺一个 `template`/`apply` 子命令（本代理 scope 外，W10.5 script 也未实现）。"
+    },
+    {
+      "command_id": "model.counterbore",
+      "cli": "",
+      "status": "deferred",
+      "reason": "UI 把 `counterbore` 算子模板插入源码并打开参数对话框（insertOperatorStatement + apply.ts）。CLI 没有模板/交互命令——等价路径是手写 `counterbore(...)` 后 `eval --source`；缺一个 `template`/`apply` 子命令（本代理 scope 外，W10.5 script 也未实现）。"
+    },
+    {
+      "command_id": "model.shell",
+      "cli": "",
+      "status": "deferred",
+      "reason": "UI 把 `shell` 算子模板插入源码并打开参数对话框（insertOperatorStatement + apply.ts）。CLI 没有模板/交互命令——等价路径是手写 `shell(...)` 后 `eval --source`；缺一个 `template`/`apply` 子命令（本代理 scope 外，W10.5 script 也未实现）。"
+    },
+    {
+      "command_id": "model.fillet",
+      "cli": "",
+      "status": "deferred",
+      "reason": "UI 把 `fillet` 算子模板插入源码并打开参数对话框（insertOperatorStatement + apply.ts）。CLI 没有模板/交互命令——等价路径是手写 `fillet(...)` 后 `eval --source`；缺一个 `template`/`apply` 子命令（本代理 scope 外，W10.5 script 也未实现）。"
+    },
+    {
+      "command_id": "model.chamfer",
+      "cli": "",
+      "status": "deferred",
+      "reason": "UI 把 `chamfer` 算子模板插入源码并打开参数对话框（insertOperatorStatement + apply.ts）。CLI 没有模板/交互命令——等价路径是手写 `chamfer(...)` 后 `eval --source`；缺一个 `template`/`apply` 子命令（本代理 scope 外，W10.5 script 也未实现）。"
+    },
+    {
+      "command_id": "model.pattern",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "只是打开面板/子命令选择器的 UI 入口，本身不产生能力（真正的算子在 model.boolean.union|subtract|intersect、model.pattern.linear|circular）。CLI 直接给具体命令，不需要 chooser。"
+    },
+    {
+      "command_id": "model.pattern.linear",
+      "cli": "",
+      "status": "deferred",
+      "reason": "UI 把 `linear_pattern` 算子模板插入源码并打开参数对话框（insertOperatorStatement + apply.ts）。CLI 没有模板/交互命令——等价路径是手写 `linear_pattern(...)` 后 `eval --source`；缺一个 `template`/`apply` 子命令（本代理 scope 外，W10.5 script 也未实现）。"
+    },
+    {
+      "command_id": "model.pattern.circular",
+      "cli": "",
+      "status": "deferred",
+      "reason": "UI 把 `circular_pattern` 算子模板插入源码并打开参数对话框（insertOperatorStatement + apply.ts）。CLI 没有模板/交互命令——等价路径是手写 `circular_pattern(...)` 后 `eval --source`；缺一个 `template`/`apply` 子命令（本代理 scope 外，W10.5 script 也未实现）。"
+    },
+    {
+      "command_id": "model.mirror",
+      "cli": "",
+      "status": "deferred",
+      "reason": "UI 把 `mirror` 算子模板插入源码并打开参数对话框（insertOperatorStatement + apply.ts）。CLI 没有模板/交互命令——等价路径是手写 `mirror(...)` 后 `eval --source`；缺一个 `template`/`apply` 子命令（本代理 scope 外，W10.5 script 也未实现）。"
+    },
+    {
+      "command_id": "model.nurbs",
+      "cli": "",
+      "status": "deferred",
+      "reason": "UI 把 `nurbs_loft` 算子模板插入源码并打开参数对话框（insertOperatorStatement + apply.ts）。CLI 没有模板/交互命令——等价路径是手写 `nurbs_loft(...)` 后 `eval --source`；缺一个 `template`/`apply` 子命令（本代理 scope 外，W10.5 script 也未实现）。"
+    },
+    {
+      "command_id": "model.gear",
+      "cli": "",
+      "status": "deferred",
+      "reason": "UI 把 `gear` 算子模板插入源码并打开参数对话框（insertOperatorStatement + apply.ts）。CLI 没有模板/交互命令——等价路径是手写 `gear(...)` 后 `eval --source`；缺一个 `template`/`apply` 子命令（本代理 scope 外，W10.5 script 也未实现）。"
+    },
+    {
+      "command_id": "model.thread",
+      "cli": "",
+      "status": "deferred",
+      "reason": "UI 把 `thread` 算子模板插入源码并打开参数对话框（insertOperatorStatement + apply.ts）。CLI 没有模板/交互命令——等价路径是手写 `thread(...)` 后 `eval --source`；缺一个 `template`/`apply` 子命令（本代理 scope 外，W10.5 script 也未实现）。"
+    },
+    {
+      "command_id": "model.helix",
+      "cli": "",
+      "status": "deferred",
+      "reason": "UI 把 `helix` 算子模板插入源码并打开参数对话框（insertOperatorStatement + apply.ts）。CLI 没有模板/交互命令——等价路径是手写 `helix(...)` 后 `eval --source`；缺一个 `template`/`apply` 子命令（本代理 scope 外，W10.5 script 也未实现）。"
+    },
+    {
+      "command_id": "model.box",
+      "cli": "",
+      "status": "deferred",
+      "reason": "UI 把 `box` 算子模板插入源码并打开参数对话框（insertOperatorStatement + apply.ts）。CLI 没有模板/交互命令——等价路径是手写 `box(...)` 后 `eval --source`；缺一个 `template`/`apply` 子命令（本代理 scope 外，W10.5 script 也未实现）。"
+    },
+    {
+      "command_id": "model.cylinder",
+      "cli": "",
+      "status": "deferred",
+      "reason": "UI 把 `cylinder` 算子模板插入源码并打开参数对话框（insertOperatorStatement + apply.ts）。CLI 没有模板/交互命令——等价路径是手写 `cylinder(...)` 后 `eval --source`；缺一个 `template`/`apply` 子命令（本代理 scope 外，W10.5 script 也未实现）。"
+    },
+    {
+      "command_id": "model.sphere",
+      "cli": "",
+      "status": "deferred",
+      "reason": "UI 把 `sphere` 算子模板插入源码并打开参数对话框（insertOperatorStatement + apply.ts）。CLI 没有模板/交互命令——等价路径是手写 `sphere(...)` 后 `eval --source`；缺一个 `template`/`apply` 子命令（本代理 scope 外，W10.5 script 也未实现）。"
+    },
+    {
+      "command_id": "model.extrude",
+      "cli": "",
+      "status": "deferred",
+      "reason": "UI 把 `extrude` 算子模板插入源码并打开参数对话框（insertOperatorStatement + apply.ts）。CLI 没有模板/交互命令——等价路径是手写 `extrude(...)` 后 `eval --source`；缺一个 `template`/`apply` 子命令（本代理 scope 外，W10.5 script 也未实现）。"
+    },
+    {
+      "command_id": "model.revolve",
+      "cli": "",
+      "status": "deferred",
+      "reason": "UI 把 `revolve` 算子模板插入源码并打开参数对话框（insertOperatorStatement + apply.ts）。CLI 没有模板/交互命令——等价路径是手写 `revolve(...)` 后 `eval --source`；缺一个 `template`/`apply` 子命令（本代理 scope 外，W10.5 script 也未实现）。"
+    },
+    {
+      "command_id": "model.sweep",
+      "cli": "",
+      "status": "deferred",
+      "reason": "UI 把 `sweep` 算子模板插入源码并打开参数对话框（insertOperatorStatement + apply.ts）。CLI 没有模板/交互命令——等价路径是手写 `sweep(...)` 后 `eval --source`；缺一个 `template`/`apply` 子命令（本代理 scope 外，W10.5 script 也未实现）。"
+    },
+    {
+      "command_id": "model.loft",
+      "cli": "",
+      "status": "deferred",
+      "reason": "UI 把 `loft` 算子模板插入源码并打开参数对话框（insertOperatorStatement + apply.ts）。CLI 没有模板/交互命令——等价路径是手写 `loft(...)` 后 `eval --source`；缺一个 `template`/`apply` 子命令（本代理 scope 外，W10.5 script 也未实现）。"
+    },
+    {
+      "command_id": "model.rib",
+      "cli": "",
+      "status": "deferred",
+      "reason": "UI 把 `rib` 算子模板插入源码并打开参数对话框（insertOperatorStatement + apply.ts）。CLI 没有模板/交互命令——等价路径是手写 `rib(...)` 后 `eval --source`；缺一个 `template`/`apply` 子命令（本代理 scope 外，W10.5 script 也未实现）。"
+    },
+    {
+      "command_id": "model.rebuild",
+      "cli": "eval --source <same source>",
+      "status": "covered",
+      "reason": "UI 的 rebuild = 用当前源码重新求值；CLI 的等价物就是 `eval --source <同一份源码>`（幂等，返回 snapshots/parameters）。"
+    },
+    {
+      "command_id": "model.mate",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "内核显式拒绝装配 DSL（UI 侧 enabled:false / cmd.disabled.assemblyRefused / statusKind=library-only），/api/* 与 29 个 MCP 工具都没有对应入口；CLI 也无法成功，故不映射到任何命令。"
+    },
+    {
+      "command_id": "model.insertComponent",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "内核显式拒绝装配 DSL（UI 侧 enabled:false / cmd.disabled.assemblyRefused / statusKind=library-only），/api/* 与 29 个 MCP 工具都没有对应入口；CLI 也无法成功，故不映射到任何命令。"
+    },
+    {
+      "command_id": "inspect.measure",
+      "cli": "measure --from <x,y,z> --to <x,y,z>",
+      "status": "covered",
+      "reason": "GUI 用鼠标点选两点测距；CLI 用显式坐标 `measure --from <x,y,z> --to <x,y,z>`（MCP aether_measure_spatial_distance）。面-面最小距离不可用（见 context.*），`--faces` 会显式拒绝而不是给质心距离冒充。"
+    },
+    {
+      "command_id": "inspect.dfm",
+      "cli": "dfm",
+      "status": "covered",
+      "reason": "`dfm` 与 UI 同一个 MCP 工具 aether_check_dfm_manufacturability：先 eval 再审查当前步，给 process/violations/公差行。"
+    },
+    {
+      "command_id": "inspect.massProperties",
+      "cli": "mass",
+      "status": "covered",
+      "reason": "`mass` = MCP aether_mass_properties（volume/centroid/density+density_source/mass/inertia），比 UI 提示条字段更全。"
+    },
+    {
+      "command_id": "inspect.watertight",
+      "cli": "steps",
+      "status": "covered",
+      "reason": "`steps` 每步带 `watertight`（内核 is_watertight 原值）；UI 的提示条读同一字段。"
+    },
+    {
+      "command_id": "inspect.parameters",
+      "cli": "params",
+      "status": "covered",
+      "reason": "`params` = MCP aether_inspect_ast_and_params：@param 的 name/value/min/max/step/unit/group，正是 UI 参数面板的内容。"
+    },
+    {
+      "command_id": "inspect.material",
+      "cli": "",
+      "status": "deferred",
+      "reason": "材质赋值要把 density_kg_m3 挂到工作区，只有 MCP aether_apply_code_patch 的参数能做；/api/evaluate 不传密度，CLI 的 `mass --density` 只按该密度**报告**、不改工作区材质。缺一条 CLI 的「设材质」入口（`mcp-call aether_apply_code_patch {\"density_kg_m3\":…}` 形式已在 help --json，但属 W10.3 代理，本代理未验收）。"
+    },
+    {
+      "command_id": "inspect.tolerance",
+      "cli": "params",
+      "status": "covered",
+      "reason": "同一个 `params` 输出带 tolerance_model / inspection_plan / pmi（UI 公差面板读同一模型）；没有公差带的参数不产生行，也不编造 PMI 实体。"
+    },
+    {
+      "command_id": "inspect.tree",
+      "cli": "steps",
+      "status": "covered",
+      "reason": "`steps` 投影出 step_index/feature/op_kind/volume_after/watertight/mass —— UI 设计历史树的同一份数据。"
+    },
+    {
+      "command_id": "inspect.designTable",
+      "cli": "scan --table <json>",
+      "status": "covered",
+      "reason": "`scan --table/--ranges` → POST /api/scan = aether_parameter_sweep；UI 的 runDesignTable 走同一工具。"
+    },
+    {
+      "command_id": "inspect.interference",
+      "cli": "interference",
+      "status": "deferred",
+      "reason": "内核只有库级干涉查询（aether_assembly::interference::interference_report），/api/* 与 29 个 MCP 工具都未暴露；UI 命令本身 enabled:false / library-only。CLI 的 `interference` 显式拒绝（exit 3），绝不返回空 clashes[]。"
+    },
+    {
+      "command_id": "deliver.export.stp",
+      "cli": "",
+      "status": "deferred",
+      "reason": "交付链路由 W10.2（crates/aether-app/src/cli/delivery.rs）负责：`export`/`import` 已出现在 help --json，但本代理不重复判 covered（跨代理验收）；底层路由 POST /api/export/<kind>、/api/import/* 本身存在。"
+    },
+    {
+      "command_id": "deliver.export.stl",
+      "cli": "",
+      "status": "deferred",
+      "reason": "交付链路由 W10.2（crates/aether-app/src/cli/delivery.rs）负责：`export`/`import` 已出现在 help --json，但本代理不重复判 covered（跨代理验收）；底层路由 POST /api/export/<kind>、/api/import/* 本身存在。"
+    },
+    {
+      "command_id": "deliver.export.igs",
+      "cli": "",
+      "status": "deferred",
+      "reason": "交付链路由 W10.2（crates/aether-app/src/cli/delivery.rs）负责：`export`/`import` 已出现在 help --json，但本代理不重复判 covered（跨代理验收）；底层路由 POST /api/export/<kind>、/api/import/* 本身存在。"
+    },
+    {
+      "command_id": "deliver.export.panel",
+      "cli": "",
+      "status": "deferred",
+      "reason": "多通道导出面板（一次导出 stp/stl/dxf/svg 的 UI 批量形态）。CLI 的等价物是逐个 `export <kind>`（W10.2 命令，本代理未验收）。"
+    },
+    {
+      "command_id": "deliver.drawing",
+      "cli": "",
+      "status": "deferred",
+      "reason": "2D 图纸面板（drawing_dxf / drawing_svg 路由存在）；CLI 侧需要 W10.2 的 `export drawing_dxf`，本代理未验收。"
+    },
+    {
+      "command_id": "deliver.import",
+      "cli": "",
+      "status": "deferred",
+      "reason": "交付链路由 W10.2（crates/aether-app/src/cli/delivery.rs）负责：`export`/`import` 已出现在 help --json，但本代理不重复判 covered（跨代理验收）；底层路由 POST /api/export/<kind>、/api/import/* 本身存在。"
+    },
+    {
+      "command_id": "deliver.diagnostics",
+      "cli": "",
+      "status": "deferred",
+      "reason": "GUI 诊断覆盖层（后端/选区/水密/警告/消息汇总）。CLI 能分别拿到这些事实（health/steps/audit），但没有任何命令组装同一份面板摘要——缺 `diagnostics` 子命令。"
+    },
+    {
+      "command_id": "deliver.capabilities",
+      "cli": "",
+      "status": "deferred",
+      "reason": "29 个 MCP 工具清单。CLI 侧对应 `capabilities`（cli/ai.rs，W10.3 代理实现，已在 help --json）；本代理未验收其与 MCP tools/list 的逐字一致，故不判 covered。"
+    },
+    {
+      "command_id": "help.palette",
+      "cli": "help --json",
+      "status": "covered",
+      "reason": "命令面板 = 全量命令发现 + 搜索/执行；CLI 的等价物是 `help --json`（name/summary/usage/flags/phase 全量，AI 可直接检索）。模糊搜索与最近使用是 GUI 交互层，没有 CLI 对应。"
+    },
+    {
+      "command_id": "help.shortcuts",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "GUI 键位表覆盖层。CLI 的输入是 argv，没有键位概念。"
+    },
+    {
+      "command_id": "help.about",
+      "cli": "version",
+      "status": "covered",
+      "reason": "关于框 = 品牌/版本信息；CLI 的 `version` 给 name/version/schema_version（AI 钉契约需要的那两个数）。"
+    },
+    {
+      "command_id": "context.face.metrics",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "需要 GUI 的选中面上下文（悬停/点选产生 face_id）。CLI 用显式 id 参数等价表达：面元数据在 eval 的 snapshots[].faces[] 里按 face_id 取（同一份 face_metadata 契约），距离用 `measure --from/--to`。"
+    },
+    {
+      "command_id": "context.faces.centroidDistance",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "需要两个选中面（GUI 从 face.centroid_mm 求距离并自标 approximate）。CLI 的等价表达是显式点：把两个质心坐标交给 `measure --from <c1> --to <c2>` 得到精确欧氏距离，不需要选择上下文。"
+    },
+    {
+      "command_id": "context.faces.minDistance",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "需要两个选中面 + G3 测量工具；内核没有面-面最小距离的路由/工具（UI 侧同为 pending），CLI 的 `measure --faces` 因此显式拒绝（exit 3）。"
+    },
+    {
+      "command_id": "context.face.inspect",
+      "cli": "",
+      "status": "not_applicable",
+      "reason": "需要 GUI 的悬停面上下文（hoveredFaceId）+ inspector 聚焦。CLI 用显式 id 参数等价表达：面数据在 eval 的 snapshots[].faces[] 里按 face_id 取。"
+    }
+  ]
+}

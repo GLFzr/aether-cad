@@ -1,4 +1,5 @@
 pub mod chassis;
+pub mod cli;
 pub mod commands;
 pub mod fsec_battery;
 pub mod fsec_battery_5d;

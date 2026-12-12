@@ -68,6 +68,20 @@ fn open_workbench_window(url: &str) -> std::io::Result<()> {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+
+    // W10.1 CLI-first surface (docs/CLI_PLAN.md D-CLI-1): a bare first word is always the CLI
+    // surface — **including a misspelled one**. An unknown command must answer exit 2 with
+    // `{"ok":false,…}` (CLI_PLAN §5.3) instead of falling through to the legacy demo and exiting 0,
+    // which is exactly the "returned success but did nothing" failure the honesty rules forbid.
+    // Anything starting with `-` is never a subcommand, so `--serve/--ui/--open/--mcp-stdio/
+    // --build-*` keep their exact behaviour and every existing launcher still works.
+    if let Some(word) = args.get(1) {
+        if !word.starts_with('-') {
+            let code = aether_app::cli::run(&args[1..]);
+            std::process::exit(code);
+        }
+    }
+
     if args.iter().any(|a| a == "--mcp-stdio") {
         let mut srv = AetherMcpServer::new();
         if let Err(e) = srv.run_stdio_loop() {
