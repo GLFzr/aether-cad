@@ -1,10 +1,10 @@
 # WP-20.2 报告 · `.aether` 草图语言修复、AST 完整 Span 与纯 Rust `solve_sketch_json`
 
-- 交付提交：`20e84caf74c6c73f95ca297472a79d1186839a85`（`task/wp-20-2`，未合入 master）
+- 交付提交：`task/wp-20-2`（首个实现提交 `20e84ca`；审查收口提交见 `git log task/wp-20-2`）
 - 工作树 / 分支：`.worktrees/wp-20-2` / `task/wp-20-2`，基线 `e00604f`（`e00604f05d9dffe5477e1ca5de5512fcbd65df07`；派单书写的 `master @ 4198d10` 是本分支的**祖先**，实测分支尖为 `e00604f`，proven-red 以分支尖为准）
-- 写域：`crates/aether-lang/src/{ast.rs, parser.rs, evaluator.rs, sketch.rs（新）}`、`crates/aether-lang/tests/**`、`docs/evidence/waves/WP-20.2/**`（无越界：未碰 `lexer.rs`/`rewriter.rs`/`tolerance.rs`/`aether-math`/`Cargo.*`/前端/`tools/gate_s`）
+- 写域：`crates/aether-lang/src/{ast.rs, parser.rs, evaluator.rs, sketch.rs（新）}`、`crates/aether-lang/tests/**`、`docs/evidence/waves/WP-20.2/**`（无越界：未碰 `lexer.rs`/`rewriter.rs`/`tolerance.rs`/`aether-math`/`Cargo.*`/前端/`tools/gate_s`；`src/lib.rs` 仅加一行 `pub mod sketch;`，属机械必需，Lead 已追认豁免，见 §4.1）
 - 计数（模板要求的三数）：**fixed = 7 / resolved = 6 / not_covered = 1**（审查收口：唯一的 `not_covered` 是「圆轮廓 + draft≠0 → 圆锥壳」，路由 **WP-22.1**，见 §5.1）
-  - `fixed`：7 个真实代码缺陷被修（丢单位、丢负号、`@param` 表达式被丢、三处隐式矩形回退（extrude / revolve / sweep 记为 1 类）、求解器状态被丢（过约束静默）、圆/弧/内孔轮廓缺失、未知草图语句被吞）。
+  - `fixed`：7 个真实代码缺陷被修（丢单位、丢负号、`@param` 表达式被丢、三处隐式矩形回退（extrude / revolve / sweep 记为 1 类）、求解器状态被丢（过约束静默）、圆/弧/内孔轮廓缺失、未知草图语句被吞）。**7 条均有回归用例钉住**——第 7 条（未知草图语句）由 `unknown_sketch_statement_is_refused_with_a_suggestion` 覆盖（审查收口补），其余 6 条即 `wp202_proven_red` 的 6 条。
   - `resolved`：计划 WP-20.2 的 6 条动作全部落地（AST Span、parser 修复、evaluator 传 env + 拒过约束、轮廓重写、`solve_sketch_json`、拒绝静默回退）。
   - `not_covered`：**1** —— 圆轮廓 + `draft ≠ 0`（真锥壳）维持显式拒绝，路由 **WP-22.1**（`BRepOffsetAPI_MakeDraft` 属其写域），拒绝行为已由 `drafted_circular_contour_is_refused_not_faked` 钉死，见 §5.1。
   - 另：**草图空轮廓 100×80 回退真实存在**（不是文档转述），实测基线 `evaluate("let b = extrude(distance = 10.0mm);")` 返回 80000.0 mm³，见 §3。
@@ -13,7 +13,7 @@
 
 ## 1. 做了什么（逐条对应计划 §4 动作编号）
 
-计划 WP-20.2 的动作为 6 条，逐条落地：
+计划 §4 的 WP-20.2 动作为 **6 条**，逐条落地。下表是 **7 行**而不是 6 行，原因是「parser 修复」这一条动作按缺陷拆成了 3 行（丢单位 / 丢负号 / `@param` 表达式），因此行号 ↔ 动作的映射是：**行 1 = 动作 1（Span）；行 2/3/4 = 动作 2（parser 修复）；行 5 = 动作 3；行 6 = 动作 4；行 7 = 动作 5**（`solve_sketch_json`）。
 
 | # | 计划动作 | 落地方式 |
 |---|---|---|
@@ -26,7 +26,7 @@
 | 7 | 提供 `aether_lang::sketch::solve_sketch_json`（< 10 ms） | 纯 Rust、零新增依赖（手写 JSON reader/writer，~250 行）；请求把草图实体交给**与 DSL 完全同一条** `solve_sketch_items` 路径，响应含 `ok/status/dof/max_residual/iterations/conflicting_constraints/redundant_constraints/error/points/profile`。详见 §4 的签名与语义（供 WP-19.1 挂 `POST /api/sketch/solve`）。 |
 
 额外（被新测试暴露、同属本 WP 语义的）修复：
-- 未知草图语句（`sketch s { lnie l0(a,b); }`）从「当实体吞掉」改为编译错误；`sketch s { line, arc }` 这种**只有实体种类、无几何**的声明式块仍被接受（记录在 `entities`），但其挤出会得到明确 "declares no geometry / no closed contour" 拒绝。
+- 未知草图语句（`sketch s { lnie l0(a,b); }`）从「当实体吞掉」改为编译错误（**已由 `unknown_sketch_statement_is_refused_with_a_suggestion` 钉住**：错误名 + 24 个关键字的建议列表 + 不产出实体）；`sketch s { line, arc }` 这种**只有实体种类、无几何**的声明式块仍被接受（记录在 `entities`），但其挤出会得到明确 "declares no geometry / no closed contour" 拒绝。
 - 约束类型表与 `aether-math` 对齐：`angle / equal_length / equal_radius / concentric / midpoint / point_on_circle / point_on_line / fix_x / fix_y / tangent_arc_line / tangent_arc_arc` 现在真正接进 DSL（基线里这些名字只在求解器存在，DSL 匹配不到就静默丢弃）。
 
 ---
@@ -37,14 +37,16 @@
 |---|---|---|---|---|
 | 1 | 格式门 | `cargo fmt --all -- --check` | exit 0，无 diff（`fmt_check.log` 为空） | 通过 |
 | 2 | clippy 门 | `cargo clippy -j 2 -p aether-lang --all-targets -- -D warnings` | exit 0，0 warning / 0 error（`clippy.log`） | 通过 |
-| 3 | `aether-lang` 全测试 | `RUST_TEST_THREADS=1 cargo test -j 1 -p aether-lang` | **91 passed / 0 failed / 0 ignored**（lib 24 + `wp202_acceptance` 15 + `wp202_proven_red` 6 + 既有 integration 46 + doctests 0；`lang_full.log`） | 通过 |
+| 3 | `aether-lang` 全测试 | `RUST_TEST_THREADS=1 cargo test -j 1 -p aether-lang` | **92 passed / 0 failed / 0 ignored**（lib 24 + `wp202_acceptance` 16 + `wp202_proven_red` 6 + 既有 integration 46 + doctests 0；`lang_full.log`） | 通过 |
 | 4 | 判据 `sketch_circle_with_hole_extrudes_exact_annulus` | `cargo test -p aether-lang --test wp202_acceptance sketch_circle_with_hole` | 通过；实测见下方「环状截面」行与 `annulus_measurement.log` | 通过 |
 | 5 | 判据 `sketch_overconstrained_fails_loudly` | 同上整包 | 通过：`over-constrained` + `constraints [0, 1]`，且断言消息**不含** "did not converge"；`max_iterations:0` 走 `not_converged` 且提示 `raise max_iterations` | 通过 |
 | 6 | 判据 `sketch_solve_json_under_10ms` | 同上整包（3 次独立运行，每次 6 个样本） | 冷 0.345–0.608 ms、热 0.149–0.185 ms、约束样本 0.078–0.108 ms，**全部 < 10 ms**（`solve_sketch_json_timing.log`） | 通过 |
 | 7 | 下游零回归（`aether-app` golden） | `RUST_TEST_THREADS=1 cargo test -j 1 -p aether-app --test golden_cad_benchmarks` | **11 passed / 0 failed**（`downstream_golden.log`） | 通过 |
 | 8 | 下游编译与语义面（自证附加项） | `cargo check -p aether-app -p aether-mcp -p aether-assembly`；`cargo test -p aether-app --test {capability_boundary_eval, wp_s7_degenerate_rejection, wp_k9_tolerance_product, wp_w10_cli_contract}`；`--test {wp_d4_drawing_export, wp_slie_lie_fixes, wp_w10_cli_contract}` | 全部 exit 0：capability 1 / s7 **3** / k9 2 / w10 6 / d4 4 / slie 8（`downstream_check.log`、`downstream_capability_w10.log`、`downstream_wp_s7.log`、`downstream_app_tests.log`） | 通过 |
-| 9 | 新增测试数 ≥ 该 WP 覆盖 K 数（6 条动作） | 同上 | 新增 **21** 条（`wp202_proven_red` 6 + `wp202_acceptance` 15） | 通过 |
-| 10 | 审查收口：`圆轮廓 + draft≠0` 的**拒绝**必须被用例钉住（未钉死的拒绝会被下次重构悄悄改成"成功"） | `cargo test -p aether-lang --test wp202_acceptance drafted_circular_contour_is_refused_not_faked` | 通过：`Err`，消息点名 `draft` + `cone` + `sketch 'ring'`；`evaluate` 只返回 `Err`（无 report → 无 snapshot → 无体积）；无 draft 的同截面仍为精确环域（rel 1.7e-15）；drafted **多边形**截面仍正常建出锥台实体；drafted **圆孔**同样被拒且文案点名 `hole`（`drafted_circular_refusal.log`） | 通过 |
+| 9 | 新增测试数 ≥ 该 WP 覆盖 K 数（6 条动作） | 同上 | 新增 **22** 条（`wp202_proven_red` 6 + `wp202_acceptance` 16） | 通过 |
+| 10 | 审查收口 1：`fixed` 第 7 条（未知草图语句报错）必须有回归用例（否则 `fixed` 不成立） | `cargo test -p aether-lang --test wp202_acceptance unknown_sketch_statement_is_refused_with_a_suggestion` | 通过：`Err` 消息 `unknown sketch statement 'lnie'` + `suggestion` 含 `Supported:` 与全部 24 个关键字（实体 4 + 约束 20）；`evaluate` 在 parse 期即失败（无 AST → 无实体）；同一草图去掉错字后正常建出 `0.5*10*10*5 = 250 mm³`（rel 1e-12）；`sketch s { line, arc }` 声明式仍可解析 | 通过 |
+| 11 | 审查收口 2：`drafted 多边形锥台` 必须证明**建出来的形状是对的**（不只 `volume>0`+水密） | 同上整包 | 通过：方形棱台闭式解 `V = h/3 (A_bot + A_top + sqrt(A_bot·A_top))`，`a=20, h=10, θ=2°`、每面内缩 `d = h·tanθ` → `top_side = 19.301584610`；实测 **3861.942868888871** vs 解析 **3861.942868888870**，**rel 1.178e-16**（≤ 1e-9）；同时断言与「棱柱 4000」相差 > 1（draft 不被丢弃） | 通过 |
+| 12 | 审查收口：`圆轮廓 + draft≠0` 的**拒绝**必须被用例钉住（未钉死的拒绝会被下次重构悄悄改成"成功"） | `cargo test -p aether-lang --test wp202_acceptance drafted_circular_contour_is_refused_not_faked` | 通过：`Err`，消息点名 `draft` + `cone` + `sketch 'ring'`；`evaluate` 只返回 `Err`（无 report → 无 snapshot → 无体积）；无 draft 的同截面仍为精确环域（rel 1.7e-15）；drafted **多边形**截面仍正常建出锥台实体；drafted **圆孔**同样被拒且文案点名 `hole`（`drafted_circular_refusal.log`） | 通过 |
 
 **环状截面（独立解析式对照）**
 
@@ -86,7 +88,7 @@ annulus: sketch=50265.482457436607  exact_analytic=50265.482457436694  rel=1.737
 
 ## 4. 影响面
 
-### 4.1 改动文件（全部在写域内）
+### 4.1 改动文件（写域内 + 1 处机械必需：`lib.rs` 模块注册，**已获 Lead 豁免**）
 
 | 文件 | 性质 |
 |---|---|
@@ -94,9 +96,9 @@ annulus: sketch=50265.482457436607  exact_analytic=50265.482457436694  rel=1.737
 | `crates/aether-lang/src/ast.rs` | `+69 / −0`：`SketchItemAst` 全变体加 `span`、新增 `Arc` 变体、`Point.x/y` 与 `Circle.radius` 由 `f64` 改为 `Expr`、`Constraint` 加 `scalar_unit`/`scalar_expr`、`FeaturePipeline.span`、`SketchDecl/SurfaceDecl/PmiAnnotationDecl` span 语义升级 |
 | `crates/aether-lang/src/parser.rs` | `+428 / −?`：草图块重写（表达式坐标、有符号+带单位约束值、`arc` 实体、未知语句报错、声明式实体种类）、`@param` 表达式求值与未知参数名报错、`let`/`sketch`/`surface`/`@` 全跨度；新增 `pub fn sketch_constraint_entity_arity` / `normalise_sketch_scalar` |
 | `crates/aether-lang/src/evaluator.rs` | `+463 / −?`：删除 `solve_module_sketches` 与 `extract_closed_sketch_loop`；新增 `SectionSource/resolve_section/extrude_section/sketch_plane_axes`；`extrude/revolve/sweep` 改走 section 解析并**删除隐式矩形**；`eval_call_args` 的 `sketch` 参数改为恒为名字 |
-| `crates/aether-lang/src/lib.rs` | `+1`：`pub mod sketch;` |
+| `crates/aether-lang/src/lib.rs` | `+1`：`pub mod sketch;` —— 新建模块若不在模块树注册则不可达，属机械必需；**Write-scope 白名单原本未列此文件，Lead 已追认豁免并记入台账** |
 | `crates/aether-lang/tests/wp202_proven_red.rs` | **新增** 219 行 / 6 条 |
-| `crates/aether-lang/tests/wp202_acceptance.rs` | **新增** 约 790 行 / 15 条（含审查收口新增的 `drafted_circular_contour_is_refused_not_faked`） |
+| `crates/aether-lang/tests/wp202_acceptance.rs` | **新增** 约 900 行 / 16 条（含两轮审查收口新增的 `drafted_circular_contour_is_refused_not_faked` 与 `unknown_sketch_statement_is_refused_with_a_suggestion`） |
 
 ### 4.1b 计时口径声明（避免误读）
 
@@ -165,7 +167,8 @@ pub fn solve_sketch_items(name: &str, items: &[SketchItemAst], env: &HashMap<Str
 2. **`revolve` / `sweep` 的圆轮廓与带孔轮廓**同样显式拒绝（旋转体需要 `(r, z)` 轮廓；扫掠需要单一闭环）。均为能力边界，文案已写明替代写法（`cylinder` / `revolve` 显式矩形）。
 3. **跨 `aether-math` 的构造几何（`construction`）在 DSL 侧尚无对应关键字**：`sketch_solver` 支持 `construction` 线段/圆/弧，DSL 目前用「未参与闭环的几何」自动当参考几何处理（并上报）。若 WP-20.4 的 2D 画布需要显式构造线，需要新增 `construction line …` 语法——本 WP 未擅自扩展语法。
 4. **`tools/gate_s` 未由本代理执行**（按规矩由 Lead 跑门禁）。已用脚本核对**全部调用点**：`docs/evidence/**/*.aether` + `tools/gate_s/cases/*.json` 共 **130 文件 / 392 处** `extrude|revolve|sweep` 调用，**0 处**依赖被删除的隐式矩形默认值（`check_no_implicit_section.py` → `RESULT: PASS`，`check_no_implicit_section.log`），因此删默认值不应产生几何回归；最终仍以 Lead 的 Gate-S 结果为准。
-5. **`proven_red` 的基线是分支尖 `e00604f`**，不是派单书写的 `master @ 4198d10`（后者是本分支祖先）。如果 Lead 要求以 `4198d10` 为基线复跑，需要重新 checkout 后在同树跑同一条命令——预计同样 6 红（这 4 类缺陷在这两个提交之间没有相关改动）。
+5. **`solver_statuses_stay_distinguishable` 只是互异校验**：它仅做 `assert_ne!`（`OverConstrained ≠ NotConverged ≠ Converged`），**三态判据的实际责任由另外两条用例承担**——`sketch_overconstrained_fails_loudly`（冲突 + 消息互不含对方语义）与 `solve_sketch_json_reports_statuses_and_errors`（`not_converged` / `over_constrained` / `invalid_request` 的 API 级状态字符串）。因此本条不作为任何状态的唯一证据。
+6. **`proven_red` 的基线是分支尖 `e00604f`**，不是派单书写的 `master @ 4198d10`（后者是本分支祖先）。如果 Lead 要求以 `4198d10` 为基线复跑，需要重新 checkout 后在同树跑同一条命令——预计同样 6 红（这 4 类缺陷在这两个提交之间没有相关改动）。
 
 ---
 
@@ -177,13 +180,14 @@ pub fn solve_sketch_items(name: &str, items: &[SketchItemAst], env: &HashMap<Str
 | `proven_red_run1.log` | 基线跑红：`0 passed; 6 failed`（含每条 panic 文本与实测数值） |
 | `proven_red_after.log` | 修复后：`6 passed; 0 failed` |
 | `acceptance_baseline_compile.log` | `wp202_acceptance` 在基线的编译失败（能力不存在的证据） |
-| `acceptance_after.log` | 验收套件：`14 passed; 0 failed` |
+| `acceptance_after.log` | 验收套件：**`16 passed; 0 failed`** |
 | `annulus_measurement.log` | 环域体积 vs 两条独立解析/内核路径的 15 位数值与相对误差 |
 | `solve_sketch_json_timing.log` | 3 次独立运行的冷/热/约束样本耗时（全部 < 10 ms） |
 | `fmt_check.log` / `clippy.log` | 空 / `Finished`：两道机器门 exit 0 |
-| `lang_full.log` | `aether-lang` 全量：90 passed / 0 failed |
+| `lang_full.log` | `aether-lang` 全量：**92 passed / 0 failed** |
 | `downstream_golden.log` | `aether-app --test golden_cad_benchmarks`：11 passed / 0 failed |
 | `downstream_check.log` | `cargo check -p aether-app -p aether-mcp -p aether-assembly`：exit 0 |
 | `downstream_capability_w10.log` / `downstream_app_tests.log` / `downstream_wp_s7.log` | 下游语义面测试（capability 1 / k9 2 / w10 6 / d4 4 / slie 8 / s7 3 全绿） |
 | `check_no_implicit_section.py` / `.log` | 392 处 `extrude/revolve/sweep` 调用点扫描：0 处依赖被删除的隐式默认矩形（`RESULT: PASS`） |
 | `drafted_circular_refusal.log` | 审查收口：圆轮廓 + draft≠0 的 `Err` 原文（`drafted_circular_contour_is_refused_not_faked`） |
+| `acceptance_measurements.log` | 验收套件 `--nocapture` 全量输出：环域 / 锥台 / 计时 / 拒绝原文四组实测数值 |

@@ -800,9 +800,144 @@ let body = extrude(sketch = square, distance = 10.0mm, draft = 2.0deg);
 "#;
     let report = evaluate(drafted_polygon).expect("a drafted polygon section is a documented form");
     let snapshot = report.snapshots.last().expect("one snapshot");
-    assert!(
-        snapshot.volume_after_mm3 > 0.0 && snapshot.is_watertight,
-        "the drafted polygon must build a real frustum, got {:?}",
-        snapshot.volume_after_mm3
+    assert!(snapshot.is_watertight, "a drafted polygon must build a closed shell");
+
+    // (e') and the built body must be the **right** frustum, not merely a closed one. For a square of
+    //      side `a` extruded `h` with draft `theta`, the kernel insets every *face* by
+    //      `d = h * tan(theta)` (mitred corners, `inset_polygon_vertex_by_face_normals`), so the top
+    //      is a square of side `a - 2d` and the body is a square frustum with the closed form
+    //      `V = h/3 * (A_bot + A_top + sqrt(A_bot * A_top))`. Every face of that body is planar, so a
+    //      correct build matches this formula to floating-point round-off — the same 1e-9 evidence
+    //      strength as the annulus criterion, and a wrongly-shaped frustum (wrong inset, wrong
+    //      corner handling, a plain prism) is far outside it.
+    let side = 20.0f64;
+    let height = 10.0f64;
+    let draft_deg = 2.0f64;
+    let inset = height * draft_deg.to_radians().tan();
+    let top_side = side - 2.0 * inset;
+    let area_bottom = side * side;
+    let area_top = top_side * top_side;
+    let expected = height / 3.0 * (area_bottom + area_top + (area_bottom * area_top).sqrt());
+    assert_rel(
+        snapshot.volume_after_mm3,
+        expected,
+        1e-9,
+        "drafted square frustum (a = 20 mm, h = 10 mm, draft = 2 deg)",
     );
+    // The plain prism (draft ignored) and the vertex-bisector inset bug are both excluded by 1e-9:
+    // a prism would be 20^2 * 10 = 4000, and the old bisector inset gave atan(tan(2deg)/sqrt(2)).
+    assert!(
+        (snapshot.volume_after_mm3 - side * side * height).abs() > 1.0,
+        "the frustum must not be a plain prism (that would mean the draft was dropped)"
+    );
+    println!(
+        "drafted frustum: measured={:.12} analytic={:.12} rel={:.3e} (inset={:.9}, top_side={:.9}, \
+         prism={:.3})",
+        snapshot.volume_after_mm3,
+        expected,
+        (snapshot.volume_after_mm3 - expected).abs() / expected,
+        inset,
+        top_side,
+        side * side * height
+    );
+}
+
+/// An unknown statement inside a sketch block is a **compile error that names the offending word and
+/// lists the supported ones**, not a silently swallowed "entity".
+///
+/// WP-20.2 fixed exactly that: the baseline's catch-all arm did `entities.push(other); advance();`, so
+/// `lnie l0(p0, p1);` looked like a declared item while producing no geometry. This test pins the
+/// refusal (and the suggestion list) and proves the refusal is targeted: the same sketch without the
+/// typo still builds.
+#[test]
+fn unknown_sketch_statement_is_refused_with_a_suggestion() {
+    let typo = r#"
+sketch typo {
+    point p0 = [0.0, 0.0];
+    point p1 = [10.0, 0.0];
+    point p2 = [10.0, 10.0];
+    lnie l0(p0, p1);
+    line l1(p1, p2);
+    line l2(p2, p0);
+}
+let body = extrude(sketch = typo, distance = 5.0mm);
+"#;
+    let diagnostic = parse_aether_module(typo).expect_err("an unknown sketch statement must be refused");
+    assert!(
+        diagnostic.message.contains("unknown sketch statement 'lnie'"),
+        "the refusal must name the offending statement, got: {}",
+        diagnostic.message
+    );
+    assert!(
+        diagnostic.suggestion.contains("Supported:"),
+        "the refusal must carry a suggestion list, got: {}",
+        diagnostic.suggestion
+    );
+    for keyword in [
+        "point",
+        "line",
+        "circle",
+        "arc",
+        "horizontal",
+        "vertical",
+        "parallel",
+        "perpendicular",
+        "coincident",
+        "distance",
+        "dist_line",
+        "tangent",
+        "symmetric",
+        "angle",
+        "equal_length",
+        "equal_radius",
+        "concentric",
+        "midpoint",
+        "point_on_circle",
+        "point_on_line",
+        "fix_x",
+        "fix_y",
+        "tangent_arc_line",
+        "tangent_arc_arc",
+    ] {
+        assert!(
+            diagnostic.suggestion.contains(keyword),
+            "the suggestion list must offer '{keyword}', got: {}",
+            diagnostic.suggestion
+        );
+    }
+    // No body is produced: a parse error means no AST, so nothing can reach the kernel.
+    let attempted = evaluate(typo).expect_err("the whole evaluation must fail at parse time");
+    assert!(
+        attempted.contains("parse error"),
+        "the failure must come from parsing, got: {attempted}"
+    );
+
+    // The refusal is targeted at the typo, not at sketch blocks: the same section without it builds.
+    let fixed = r#"
+sketch typo {
+    point p0 = [0.0, 0.0];
+    point p1 = [10.0, 0.0];
+    point p2 = [10.0, 10.0];
+    line l0(p0, p1);
+    line l1(p1, p2);
+    line l2(p2, p0);
+}
+let body = extrude(sketch = typo, distance = 5.0mm);
+"#;
+    assert_rel(
+        volume(fixed),
+        0.5 * 10.0 * 10.0 * 5.0,
+        1e-12,
+        "the corrected triangle section",
+    );
+
+    // A declaration-only block (`sketch s { line, arc }`) is a documented form and still parses; it
+    // declares entity kinds without geometry, and asking it to extrude is refused separately.
+    let declaration_only =
+        parse_aether_module("sketch s { line, arc }\n").expect("declaration-only entity kinds must still parse");
+    assert_eq!(
+        declaration_only.sketches[0].entities,
+        vec!["line".to_string(), "arc".to_string()]
+    );
+    assert!(declaration_only.sketches[0].items.is_empty());
 }
