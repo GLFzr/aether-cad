@@ -1,0 +1,9 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling syn v3.0.10
+   Compiling cc v1.13.0
+   Compiling serde_derive v1.0.229
+   Compiling serde v1.0.229
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\wp-18-1\crates\aether-kernel-occt)
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\wp-18-1\crates\aether-contracts)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7.55s

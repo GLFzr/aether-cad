@@ -1,0 +1,158 @@
+{
+  "wp": "WP-18.1",
+  "title": "OCCT 跨平台 FFI 编译基建与 BinTools 检查桥",
+  "base_commit": "36b5091",
+  "branch": "task/wp-18-1",
+  "worktree": "G:/newcad/.worktrees/wp-18-1",
+  "recorded_at_utc": "2026-12-12T18:55:00Z",
+  "environment": {
+    "host": "Windows 10.0.26100 x86_64",
+    "toolchain": "cargo 1.99.0 / rustc 1.99.0",
+    "cargo_target_dir": "G:/newcad/target/wt/wp-18-1",
+    "occt_root": "G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD",
+    "occt_layout": "inc/ (7134 headers) + win64/vc14/lib/*.lib (20 static libs; no TKHLR.lib, no TKDEIGES.lib)",
+    "rust_test_threads": 1,
+    "cargo_jobs": 1,
+    "occt_bridge_state_at_base_commit": "build.rs found MSVC through vswhere and emitted has_nurbs_ffi; the NURBS/gear bridge was already compiled at the base commit, so the red below is the analysis bridge's absence, not a toolchain failure"
+  },
+  "cases": [
+    {
+      "case": "section_slice_of_box_is_the_ten_by_twenty_rectangle",
+      "file": "crates/aether-kernel-occt/tests/analysis_bridge.rs",
+      "command": "cargo test -j 1 -p aether-kernel-occt --test analysis_bridge",
+      "working_tree_state": "base commit 36b5091 + this new test file only (no implementation change)",
+      "exit_code": 101,
+      "outcome": "red — the test binary does not compile",
+      "failure_summary": "error[E0432]: unresolved import `aether_kernel_occt::analysis_bridge`; error[E0599]: no method named `occt_section_slice` found for struct `OcctKernel` (x3 call sites)"
+    },
+    {
+      "case": "section_slice_refuses_a_degenerate_cutting_plane",
+      "file": "crates/aether-kernel-occt/tests/analysis_bridge.rs",
+      "command": "cargo test -j 1 -p aether-kernel-occt --test analysis_bridge",
+      "exit_code": 101,
+      "outcome": "red — no implementation, so the refusal path cannot be observed",
+      "failure_summary": "error[E0599]: no method named `occt_section_slice` found for struct `OcctKernel`"
+    },
+    {
+      "case": "surface_props_on_cylinder_flank_is_parabolic",
+      "file": "crates/aether-kernel-occt/tests/analysis_bridge.rs",
+      "command": "cargo test -j 1 -p aether-kernel-occt --test analysis_bridge",
+      "exit_code": 101,
+      "outcome": "red",
+      "failure_summary": "error[E0599]: no method named `occt_surface_props` found for struct `OcctKernel`; error[E0599]: no method named `occt_extract_brep_data` found for struct `OcctKernel`"
+    },
+    {
+      "case": "min_distance_between_two_boxes_is_the_gap",
+      "file": "crates/aether-kernel-occt/tests/analysis_bridge.rs",
+      "command": "cargo test -j 1 -p aether-kernel-occt --test analysis_bridge",
+      "exit_code": 101,
+      "outcome": "red",
+      "failure_summary": "error[E0599]: no method named `occt_min_distance` found for struct `OcctKernel` (x2 call sites)"
+    },
+    {
+      "case": "check_solid_accepts_a_true_box",
+      "file": "crates/aether-kernel-occt/tests/analysis_bridge.rs",
+      "command": "cargo test -j 1 -p aether-kernel-occt --test analysis_bridge",
+      "exit_code": 101,
+      "outcome": "red",
+      "failure_summary": "error[E0599]: no method named `occt_check_solid` found for struct `OcctKernel`"
+    },
+    {
+      "case": "extract_brep_data_describes_box_faces_edges_and_pcurves",
+      "file": "crates/aether-kernel-occt/tests/analysis_bridge.rs",
+      "command": "cargo test -j 1 -p aether-kernel-occt --test analysis_bridge",
+      "exit_code": 101,
+      "outcome": "red",
+      "failure_summary": "error[E0599]: no method named `occt_extract_brep_data` found for struct `OcctKernel` (x3 call sites across this and the NURBS case)"
+    },
+    {
+      "case": "analysis_bridge_refuses_a_garbage_brep_payload",
+      "file": "crates/aether-kernel-occt/tests/analysis_bridge.rs",
+      "command": "cargo test -j 1 -p aether-kernel-occt --test analysis_bridge",
+      "exit_code": 101,
+      "outcome": "red",
+      "failure_summary": "error[E0432]: unresolved import `aether_kernel_occt::analysis_bridge`"
+    },
+    {
+      "case": "brep_round_trip_through_the_bridge_is_lossless",
+      "file": "crates/aether-kernel-occt/tests/analysis_bridge.rs",
+      "command": "cargo test -j 1 -p aether-kernel-occt --test analysis_bridge",
+      "exit_code": 101,
+      "outcome": "red",
+      "failure_summary": "error[E0599]: no method named `occt_brep_bytes` found for struct `OcctKernel`"
+    },
+    {
+      "case": "extract_brep_data_reports_a_bspline_surface_for_a_nurbs_body",
+      "file": "crates/aether-kernel-occt/tests/analysis_bridge.rs",
+      "command": "cargo test -j 1 -p aether-kernel-occt --test analysis_bridge",
+      "exit_code": 101,
+      "outcome": "red (gated on cfg(has_nurbs_ffi), which IS set at the base commit, so this case really was compiled and really did fail)",
+      "failure_summary": "error[E0599]: no method named `occt_extract_brep_data` found for struct `OcctKernel`"
+    }
+  ],
+  "red_command_verbatim": "cargo test -j 1 -p aether-kernel-occt --test analysis_bridge",
+  "red_exit_code": 101,
+  "red_error_count": 12,
+  "red_distinct_errors": [
+    "error[E0432]: unresolved import `aether_kernel_occt::analysis_bridge` (1x)",
+    "error[E0599]: no method named `occt_section_slice` found for struct `OcctKernel` (3x)",
+    "error[E0599]: no method named `occt_surface_props` found for struct `OcctKernel` (1x)",
+    "error[E0599]: no method named `occt_min_distance` found for struct `OcctKernel` (2x)",
+    "error[E0599]: no method named `occt_check_solid` found for struct `OcctKernel` (1x)",
+    "error[E0599]: no method named `occt_extract_brep_data` found for struct `OcctKernel` (3x)",
+    "error[E0599]: no method named `occt_brep_bytes` found for struct `OcctKernel` (1x)"
+  ],
+  "red_log": "logs/proven_red.log (run on base commit, kept out of git; the counts and messages above are copied verbatim from it)",
+  "additional_pre_change_measurements": [
+    {
+      "what": "aether-kernel-occt baseline suite (base commit, this new test file temporarily moved aside)",
+      "command": "cargo test -j 1 -p aether-kernel-occt",
+      "exit_code": 0,
+      "result": "98 passed / 0 failed across 19 test binaries"
+    },
+    {
+      "what": "WP-I8 gear suite on Windows at the base commit",
+      "command": "cargo test -j 1 -p aether-kernel --features occt --test wp_i8_gear",
+      "exit_code": 0,
+      "result": "5 passed / 0 failed — i.e. the `windows` cfg in wp_i8_gear.rs:28 was NOT a red on this host. The cfg change is a platform-scope widening (Linux/non-Windows can now run the same witnesses), not a fix of an observed failure. Recorded here so the claim is not overstated."
+    },
+    {
+      "what": "build.rs toolchain gate at the base commit (code reading, not a run)",
+      "outcome": "build.rs returned early with a warning for any target_os != windows, any target_env != msvc and any arch != x86_64 (lines 200-220 of the base file). On Linux the bridge therefore could not exist, which is exactly why wp_i8_gear.rs:28 carried `windows`."
+    }
+  ],
+  "fix_a_red": {
+    "why": "WP-18.1 FIX-A (Lead ruling on curvature sign) was added after the first commit 4c1af1c, so its red is measured against 4c1af1c's analysis_ffi.cpp: the new orientation witness is run on the PRE-FIX bridge, where curvature is still signed against the support surface's parametric normal.",
+    "pre_fix_ref": "4c1af1c:crates/aether-kernel-occt/src/analysis_ffi.cpp (restored verbatim from git, run, then replaced by the fixed file)",
+    "case": "curvature_sign_follows_the_face_orientation",
+    "file": "crates/aether-kernel-occt/tests/analysis_bridge.rs",
+    "command": "cargo test -j 1 -p aether-kernel-occt --test analysis_bridge curvature_sign_follows_the_face_orientation",
+    "exit_code": 101,
+    "outcome": "red",
+    "failure_summary": "panicked: 'the convex wall and the cavity wall have the same |curvature| at radius 5: actual=0.00000000000000000e0, expected=2.00000000000000011e-1, relative=2.000e-1 > 1.0e-9'. Under the pre-fix convention the convex wall reports k_max = 0.0 / k_min = -0.2, so the product convention's +0.2 is absent and the sign does not follow the face orientation.",
+    "log": "docs/evidence/waves/WP-18.1/raw/proven_red_fix_a_orientation.log"
+  },
+  "curvature_convention": {
+    "pre_fix_convex_r5_cylinder": {
+      "k_max": 0.0,
+      "k_min": -0.2,
+      "mean": -0.1,
+      "gaussian": 0.0,
+      "note": "signed against the support surface's parametric normal (surface view)"
+    },
+    "post_fix_convex_r5_cylinder": {
+      "k_max": 0.2,
+      "k_min": 0.0,
+      "mean": 0.1,
+      "gaussian": 0.0,
+      "note": "product convention: positive on a convex material-side surface"
+    },
+    "post_fix_cavity_r5_through_hole": {
+      "k_max": 0.0,
+      "k_min": -0.2,
+      "mean": -0.1,
+      "gaussian": 0.0,
+      "note": "same radius, opposite TopAbs_Orientation => sign flips; no inner-wall special case"
+    }
+  }
+}

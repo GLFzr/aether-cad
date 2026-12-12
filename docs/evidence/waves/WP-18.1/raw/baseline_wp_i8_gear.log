@@ -1,0 +1,31 @@
+   Compiling autocfg v1.5.1
+   Compiling num-traits v0.2.19
+   Compiling paste v1.0.15
+   Compiling safe_arch v0.7.4
+   Compiling matrixmultiply v0.3.11
+   Compiling wide v0.7.33
+   Compiling num-complex v0.4.6
+   Compiling num-integer v0.1.47
+   Compiling approx v0.5.1
+   Compiling syn v2.0.119
+   Compiling rawpointer v0.2.1
+   Compiling nalgebra-macros v0.2.2
+   Compiling simba v0.9.1
+   Compiling num-rational v0.4.2
+   Compiling typenum v1.20.1
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), MSVC toolset 14.44.35207, Windows SDK 10.0.26100.0
+   Compiling nalgebra v0.33.3
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\wp-18-1\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-18-1\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 23s
+     Running tests\wp_i8_gear.rs (G:/newcad/target/wt/wp-18-1\debug\deps\wp_i8_gear-5c1be0ce8ebfaadd.exe)
+
+running 5 tests
+test faceted_flank_polygon_fails_the_criterion ... ok
+test helical_solid_volume_matches_screw_closed_form ... ok
+test involute_gear_rejects_invalid_parameters ... ok
+test involute_gear_volume_matches_closed_form ... ok
+test metric_thread_is_real_helix_not_a_plain_cylinder ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 83.01s
+

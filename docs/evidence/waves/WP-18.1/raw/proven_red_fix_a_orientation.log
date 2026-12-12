@@ -1,0 +1,24 @@
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\wp-18-1\crates\aether-kernel-occt)
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: Visual Studio toolset 14.44.35207 taken from the standard install path (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\bin\Hostx64\x64\cl.exe)
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: native bridges built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), target x86_64/msvc
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.33s
+     Running tests\analysis_bridge.rs (G:/newcad/target/wt/wp-18-1\debug\deps\analysis_bridge-158138082e757e6d.exe)
+
+running 1 test
+test curvature_sign_follows_the_face_orientation ... FAILED
+
+failures:
+
+---- curvature_sign_follows_the_face_orientation stdout ----
+
+thread 'curvature_sign_follows_the_face_orientation' (12160) panicked at crates\aether-kernel-occt\tests\analysis_bridge.rs:48:5:
+the convex wall and the cavity wall have the same |curvature| at radius 5: actual=0.00000000000000000e0, expected=2.00000000000000011e-1, relative=2.000e-1 > 1.0e-9
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    curvature_sign_follows_the_face_orientation
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p aether-kernel-occt --test analysis_bridge`

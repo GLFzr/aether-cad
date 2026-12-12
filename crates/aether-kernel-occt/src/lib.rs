@@ -41,6 +41,15 @@
 //!
 //! Build either shape with `cargo build -p aether-kernel-occt [--no-default-features]`.
 
+/// OCCT analysis bridge: section cuts, differential geometry, minimum distance, solid validity
+/// and exact B-Rep extraction (WP-18.1).
+///
+/// The body crosses into `src/analysis_ffi.cpp` as OCCT's own `BinTools` binary B-Rep, so every
+/// answer is measured on the real `TopoDS_Shape` — no tessellation, no bounding box. Compiled with
+/// the `occt` feature; the five entry points refuse with an explicit `Err` when the native bridge
+/// could not be built (`has_analysis_ffi` off).
+#[cfg(feature = "occt")]
+pub mod analysis_bridge;
 #[cfg(feature = "occt")]
 pub mod boolean;
 /// Request-level wall-clock budget and partial-result ledger (R02/R03).
@@ -316,6 +325,83 @@ impl OcctKernel {
         // of scope; the OCCT destructor runs refcount decrements, not a global teardown.
         let removed = self.table().remove(&handle);
         removed.is_some()
+    }
+
+    // ---- analysis bridge (WP-18.1) ----------------------------------------
+    //
+    // The five entry points below are the crate-level surface WP-18.2 routes its contract methods
+    // (`section_cut`, `surface_analysis`, `min_distance_subshapes`, `extract_drafting_brep`, import
+    // validation) onto. Each one serialises the handled body with `cadrum`'s `BinTools` writer,
+    // hands the payload to `src/analysis_ffi.cpp` and answers from the real `TopoDS_Shape`; none of
+    // them approximates. `OcctProcessGuard` is held for the whole call (the `BinTools` write is an
+    // OCCT call too), and it is re-entrant, so nesting inside `with_solid` is safe.
+
+    /// The `BinTools` (`Solid::write_brep`) payload of `handle`.
+    ///
+    /// This is OCCT's own lossless binary B-Rep, not a STEP approximation: the analysis bridge and
+    /// any caller that wants to move a body across a process boundary can hand the bytes on and
+    /// recover the identical shape with [`analysis_bridge::decode_brep`].
+    pub fn occt_brep_bytes(&self, handle: u64) -> Result<Vec<u8>, String> {
+        let _occt = OcctProcessGuard::acquire();
+        self.with_solid(handle, analysis_bridge::encode_brep)?
+    }
+
+    /// Cuts `handle` with the plane through `origin` with direction `normal` (WP-18.2 `section_cut`).
+    pub fn occt_section_slice(
+        &self,
+        handle: u64,
+        origin: [f64; 3],
+        normal: [f64; 3],
+    ) -> Result<analysis_bridge::SectionSlice, String> {
+        let _occt = OcctProcessGuard::acquire();
+        let brep = self.occt_brep_bytes(handle)?;
+        analysis_bridge::section_slice(&brep, origin, normal)
+    }
+
+    /// Surface value, normal and principal curvatures at `(u, v)` on `face_index` (WP-18.2
+    /// `surface_analysis`).
+    ///
+    /// `face_index` is the 1-based `TopExp` face index, i.e. the same dense numbering
+    /// [`GeometryKernelTrait::face_metadata`] reports as `face_id`.
+    pub fn occt_surface_props(
+        &self,
+        handle: u64,
+        face_index: u32,
+        u: f64,
+        v: f64,
+    ) -> Result<analysis_bridge::SurfaceProps, String> {
+        let _occt = OcctProcessGuard::acquire();
+        let brep = self.occt_brep_bytes(handle)?;
+        analysis_bridge::surface_props(&brep, face_index, u, v)
+    }
+
+    /// Minimum distance between two handled bodies (WP-18.2 `min_distance_subshapes` / `measure
+    /// --faces a,b`).
+    pub fn occt_min_distance(&self, a: u64, b: u64) -> Result<analysis_bridge::ShapeDistance, String> {
+        let _occt = OcctProcessGuard::acquire();
+        self.with_two_solids(a, b, |solid_a, solid_b| {
+            let brep_a = analysis_bridge::encode_brep(solid_a)?;
+            let brep_b = analysis_bridge::encode_brep(solid_b)?;
+            analysis_bridge::dist_shapes(&brep_a, &brep_b)
+        })?
+    }
+
+    /// `BRepCheck_Analyzer`, the shell count and the tolerance range of `handle`.
+    ///
+    /// The import path uses this to reject a body OCCT itself considers broken; it is also the
+    /// primitive WP-18.2 needs before it hands a body to the IGES/HLR exporters.
+    pub fn occt_check_solid(&self, handle: u64) -> Result<analysis_bridge::SolidCheck, String> {
+        let _occt = OcctProcessGuard::acquire();
+        let brep = self.occt_brep_bytes(handle)?;
+        analysis_bridge::check_solid(&brep)
+    }
+
+    /// The full B-Rep report of `handle`: analytic/B-spline faces, 3D edges, 2D pcurves and
+    /// inner/outer wires (WP-18.2 `extract_drafting_brep`, IGES type 126/128/144).
+    pub fn occt_extract_brep_data(&self, handle: u64) -> Result<analysis_bridge::BrepData, String> {
+        let _occt = OcctProcessGuard::acquire();
+        let brep = self.occt_brep_bytes(handle)?;
+        analysis_bridge::extract_brep_data(&brep)
     }
 
     // ---- request budget (R03) ---------------------------------------------
