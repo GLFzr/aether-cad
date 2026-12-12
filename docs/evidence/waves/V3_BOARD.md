@@ -28,7 +28,7 @@
 | WP-18.1 | OCCT 跨平台 FFI 编译基建 + `BinTools` 检查桥 | 已删 | 已回收 | 已回收 | `merged 1279310`（114 passed / 20 二进制 + gear 5） | `可信 1ff136d` + `增量复核 b81aec6`（阻塞已核销） | ✅ **closed** |
 | WP-18.4 | `disc32` 性能、抽壳根治、`R02/R03`/`S09` 接线 | 已删 | 已回收 | 已回收 | `merged e00604f`（kernel 207 + app 218 + spec_eval 9；disc32 0.22 s） | `可信 f21bc3b` + `增量复核 0915f72` | ✅ **closed** |
 | WP-18.2 | M17 七通道打通（Path A） | `task/wp-18-2` | `.worktrees/wp-18-2` | `target/wt/wp-18-2` | `running`（含 2 条既有测试的授权窄改） | `—` | `dispatched` |
-| WP-20.2 | `.aether` 草图语言 + AST Span + `solve_sketch_json` | `task/wp-20-2` | `.worktrees/wp-20-2` | `target/wt/wp-20-2` | `merged 2f32d44`（lang 91 passed；环域 rel 1.7e-15） | `running (review-20-2)` | `in_review` |
+| WP-20.2 | `.aether` 草图语言 + AST Span + `solve_sketch_json` | 已删 | 已回收 | 已回收 | `merged 89586a9`（lang **92 passed**；环域 rel 1.7e-15；棱台 rel 1.2e-16） | `可信 15810c0` + `核销 834feaa` | ✅ **closed** |
 | WP-20.1 | `PlanarSketchSolver` 工业化扩充 | `task/wp-20-1`（已删） | 已回收 | 已回收 | `merged bf3bc38` | `可信 f02f7fe` + `复审判可信 ae152cb` | ✅ **closed**（34 passed / panic 0） |
 
 ---
