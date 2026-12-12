@@ -4,7 +4,9 @@ use aether_contracts::{
 };
 use nalgebra::{Point3, Vector3};
 use serde::{Deserialize, Serialize};
+use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
+use std::time::{Duration, Instant};
 
 use crate::exact_brep::ExactManifoldSolidBRep;
 
@@ -216,6 +218,110 @@ pub struct BRepEdge {
     pub dihedral_angle_deg: f64,
     pub convexity: EdgeConvexityTag,
     pub adjacent_face_ids: Vec<u32>,
+}
+
+// ============================================================================
+// Request-level wall-clock budget scoping (WP-18.4, registers R02 / R03)
+// ============================================================================
+//
+// `WP-K3` delivered the library-level budget in `aether-kernel-occt::budget`, but nothing in the
+// product ever entered one: `/api/evaluate` accepted a request and ran it to completion, so a heavy
+// `.aether` program could not be bounded by the caller at all (register R02 "request-level budget
+// not wired end to end").
+//
+// The product path is `server.rs` → MCP `aether_apply_code_patch` → `aether-lang` evaluator →
+// kernel feature calls. The evaluator and the MCP server are outside this WP's write scope, so the
+// deadline is carried *beside* them: `server.rs` enters a [`RequestDeadlineGuard`] for the request,
+// and every geometry entry point consults [`request_deadline`] / [`check_request_deadline`] at its
+// own stage boundaries. A guard is `Drop`-based, so a request can never leave a stale deadline
+// behind for the next one.
+//
+// Scope: thread-local. The product evaluates in-process on the thread that served the HTTP request,
+// and OCCT work must not be moved to another thread (handover hard boundary #5: concurrent OCCT FFI
+// calls are a recorded access violation). A budget entered on one thread therefore cannot leak into
+// an unrelated evaluation on another, which is exactly the isolation wanted.
+
+thread_local! {
+    /// Absolute deadline of the request currently being served on this thread, if any.
+    static REQUEST_DEADLINE: Cell<Option<Instant>> = const { Cell::new(None) };
+}
+
+/// Prefix every budget-expiry message starts with.
+///
+/// It is the same string as `aether_kernel_occt::budget::BUDGET_EXCEEDED_PREFIX`, deliberately: a
+/// caller that classifies timeouts by prefix must not have to know which layer produced the error.
+pub const REQUEST_BUDGET_EXCEEDED_PREFIX: &str = "request budget exceeded";
+
+/// Scoped entry point for a request-level deadline; clears it again on drop.
+///
+/// ```ignore
+/// let budget = RequestDeadlineGuard::start(Duration::from_millis(1_500));
+/// let outcome = evaluate(...);                   // consults the deadline at feature boundaries
+/// let elapsed_ms = budget.elapsed_ms();
+/// ```
+pub struct RequestDeadlineGuard {
+    previous: Option<Instant>,
+    deadline: Instant,
+    started: Instant,
+}
+
+impl RequestDeadlineGuard {
+    /// Enters a guard whose deadline is `budget` from now.
+    pub fn start(budget: Duration) -> Self {
+        let started = Instant::now();
+        Self::enter_at(started + budget, started)
+    }
+
+    /// Enters a guard with an absolute `deadline`.
+    pub fn enter_at(deadline: Instant, started: Instant) -> Self {
+        let previous = REQUEST_DEADLINE.with(|cell| cell.replace(Some(deadline)));
+        Self {
+            previous,
+            deadline,
+            started,
+        }
+    }
+
+    /// The absolute deadline this guard installed.
+    pub fn deadline(&self) -> Instant {
+        self.deadline
+    }
+
+    /// Wall-clock milliseconds spent since the guard was entered.
+    pub fn elapsed_ms(&self) -> f64 {
+        self.started.elapsed().as_secs_f64() * 1000.0
+    }
+
+    /// True when the deadline has already passed.
+    pub fn is_expired(&self) -> bool {
+        Instant::now() >= self.deadline
+    }
+}
+
+impl Drop for RequestDeadlineGuard {
+    fn drop(&mut self) {
+        REQUEST_DEADLINE.with(|cell| cell.set(self.previous));
+    }
+}
+
+/// The deadline installed by the innermost [`RequestDeadlineGuard`] on this thread.
+pub fn request_deadline() -> Option<Instant> {
+    REQUEST_DEADLINE.with(|cell| cell.get())
+}
+
+/// Refuses `operation` when this thread's request deadline has already passed.
+///
+/// `stage` names the work that was about to start and appears verbatim in the error text, so a
+/// timeout says *where* the request ran out of time instead of just that it did.
+pub fn check_request_deadline(operation: &str, stage: &str) -> Result<(), String> {
+    match request_deadline() {
+        Some(deadline) if Instant::now() >= deadline => Err(format!(
+            "{operation}: {REQUEST_BUDGET_EXCEEDED_PREFIX}: the request's wall-clock deadline passed \
+             before {stage}; the work is abandoned instead of running the rest of an over-budget \
+             request (R03)"
+        )),
+        _ => Ok(()),
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -571,19 +677,50 @@ fn stable_group_key(tag: &str, surf: &AnalyticalSurface, fallback: u64) -> u64 {
 /// magnitude below the smallest bore radius (10 mm) in this project.
 const VERTEX_WELD_TOL_MM: f64 = 1e-4;
 
+/// Largest magnitude, in millimetres, a welded vertex coordinate may have.
+///
+/// Quantisation multiplies by `1 / VERTEX_WELD_TOL_MM = 1e4` and stores the result in an `i64`, so
+/// the representable range ends at ~9.2e14 mm. The bound is deliberately six orders of magnitude
+/// below that: no real part is a billion kilometres across, and staying far from the edge keeps
+/// `bucket + 1` (the ±1 neighbour sweep in [`intern_vertex`]) provably inside `i64`.
+const QUANTIZED_COORD_LIMIT_MM: f64 = 1.0e12;
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct QuantizedVertex(i64, i64, i64);
 
 impl QuantizedVertex {
-    fn from_vec(v: &Vector3<f64>) -> Self {
+    /// Quantises one vertex position for the weld table, or refuses it.
+    ///
+    /// `WP-18.4`: this used to be infallible and returned `i64` buckets for whatever it was given.
+    /// A `NaN`/`±inf` coordinate (the analytic shell offset of a body that already carries inverted
+    /// void faces produces them — "shell of a shell", `WP-K10` REVIEW P4) saturated the `as i64`
+    /// cast to `i64::MAX`, and the very next `q.0 + 1` in [`intern_vertex`]'s neighbour sweep then
+    /// overflowed: a **debug panic** that aborted the whole evaluation instead of returning `Err`.
+    /// Refusing the coordinate here turns that into a normal, attributable error.
+    fn from_vec(v: &Vector3<f64>) -> Result<Self, String> {
         // One bucket per weld tolerance, so a +-1 bucket sweep finds every candidate that can
         // possibly be within VERTEX_WELD_TOL_MM.
         const SCALE: f64 = 1.0 / VERTEX_WELD_TOL_MM;
-        Self(
+        for (axis, coordinate) in [("x", v.x), ("y", v.y), ("z", v.z)] {
+            if !coordinate.is_finite() {
+                return Err(format!(
+                    "vertex {axis} coordinate is not finite ({coordinate}); the polygon cannot be welded \
+                     into a B-Rep (a non-finite offset vertex means the source geometry itself is \
+                     undefined here)"
+                ));
+            }
+            if coordinate.abs() > QUANTIZED_COORD_LIMIT_MM {
+                return Err(format!(
+                    "vertex {axis} coordinate {coordinate} mm exceeds the {QUANTIZED_COORD_LIMIT_MM} mm \
+                     representable extent of the B-Rep weld table"
+                ));
+            }
+        }
+        Ok(Self(
             (v.x * SCALE).floor() as i64,
             (v.y * SCALE).floor() as i64,
             (v.z * SCALE).floor() as i64,
-        )
+        ))
     }
 }
 
@@ -591,9 +728,9 @@ fn intern_vertex(
     vert_map: &mut HashMap<QuantizedVertex, Vec<usize>>,
     vertices: &mut Vec<[f64; 3]>,
     v: &Vector3<f64>,
-) -> usize {
+) -> Result<usize, String> {
     let weld_tol_sq = VERTEX_WELD_TOL_MM * VERTEX_WELD_TOL_MM;
-    let q = QuantizedVertex::from_vec(v);
+    let q = QuantizedVertex::from_vec(v)?;
     for dx in -1..=1 {
         for dy in -1..=1 {
             for dz in -1..=1 {
@@ -605,7 +742,7 @@ fn intern_vertex(
                         let ddy = ex[1] - v.y;
                         let ddz = ex[2] - v.z;
                         if ddx * ddx + ddy * ddy + ddz * ddz <= weld_tol_sq {
-                            return idx;
+                            return Ok(idx);
                         }
                     }
                 }
@@ -615,10 +752,18 @@ fn intern_vertex(
     let idx = vertices.len();
     vertices.push([v.x, v.y, v.z]);
     vert_map.entry(q).or_default().push(idx);
-    idx
+    Ok(idx)
 }
 
-pub fn build_brep_solid_from_polys(name: &str, polys: Vec<CsgPoly>) -> BRepSolid {
+/// Builds a `BRepSolid` from polygons, reporting *why* it cannot instead of panicking.
+///
+/// The only failure that reaches this function is a non-finite (or absurdly large) polygon vertex
+/// — most importantly the `NaN`/`±inf` offset vertex the analytic shell produces for a body that
+/// is already a shell (`WP-18.4`, `WP-K10` REVIEW P4). Callers that can answer with an `Err`
+/// (every boolean and every shell path) should use this function; the infallible
+/// [`build_brep_solid_from_polys`] stays for the constructors whose input is finite by
+/// construction.
+pub fn try_build_brep_solid_from_polys(name: &str, polys: Vec<CsgPoly>) -> Result<BRepSolid, String> {
     let mut vert_map: HashMap<QuantizedVertex, Vec<usize>> = HashMap::new();
     let mut vertices: Vec<[f64; 3]> = Vec::new();
 
@@ -630,7 +775,8 @@ pub fn build_brep_solid_from_polys(name: &str, polys: Vec<CsgPoly>) -> BRepSolid
                 .verts
                 .iter()
                 .map(|v| intern_vertex(&mut vert_map, &mut vertices, v))
-                .collect();
+                .map(|r| r.map_err(|reason| format!("{name}: {reason}")))
+                .collect::<Result<_, String>>()?;
             raw_poly_indices.push((p, p_indices));
         }
     }
@@ -840,7 +986,7 @@ pub fn build_brep_solid_from_polys(name: &str, polys: Vec<CsgPoly>) -> BRepSolid
                         c_acc += Vector3::from(vertices[vi]);
                     }
                     let c_pt = c_acc / (clean_idx.len() as f64);
-                    let c_idx = intern_vertex(&mut vert_map, &mut vertices, &c_pt);
+                    let c_idx = intern_vertex(&mut vert_map, &mut vertices, &c_pt)?;
                     for k in 0..clean_idx.len() {
                         let i1 = clean_idx[k];
                         let i2 = clean_idx[(k + 1) % clean_idx.len()];
@@ -1043,7 +1189,7 @@ pub fn build_brep_solid_from_polys(name: &str, polys: Vec<CsgPoly>) -> BRepSolid
     let is_watertight =
         tri_boundary == 0 && tri_non_manifold == 0 && tri_misoriented == 0 && !faces.is_empty() && vol > 0.0;
 
-    BRepSolid {
+    Ok(BRepSolid {
         name: name.to_string(),
         vertices,
         faces,
@@ -1055,6 +1201,41 @@ pub fn build_brep_solid_from_polys(name: &str, polys: Vec<CsgPoly>) -> BRepSolid
         bbox_min: bmin,
         bbox_max: bmax,
         is_watertight,
+    })
+}
+
+/// Infallible wrapper over [`try_build_brep_solid_from_polys`].
+///
+/// Kept because most callers are constructors whose polygons are finite by construction (boxes,
+/// extrusions, revolved profiles), and because the signature is used across the kernel's public
+/// surface. It is **not** a place to hide a failure: a polygon set that cannot be welded yields the
+/// degenerate empty solid below, which is `is_watertight == false` with zero volume, so every
+/// caller's existing watertight/volume gate rejects it. Paths that must report the reason (booleans,
+/// shells) call [`try_build_brep_solid_from_polys`] directly instead (`WP-18.4`).
+pub fn build_brep_solid_from_polys(name: &str, polys: Vec<CsgPoly>) -> BRepSolid {
+    match try_build_brep_solid_from_polys(name, polys) {
+        Ok(solid) => solid,
+        Err(reason) => {
+            eprintln!("B-Rep construction refused '{name}': {reason}");
+            degenerate_brep_solid(&format!("{name} [refused: {reason}]"))
+        }
+    }
+}
+
+/// The empty, non-watertight `BRepSolid` that stands in for a refused polygon set.
+fn degenerate_brep_solid(name: &str) -> BRepSolid {
+    BRepSolid {
+        name: name.to_string(),
+        vertices: Vec::new(),
+        faces: Vec::new(),
+        edges: Vec::new(),
+        exact_brep: None,
+        volume_mm3: 0.0,
+        surface_area_mm2: 0.0,
+        center_of_mass: [0.0, 0.0, 0.0],
+        bbox_min: [0.0, 0.0, 0.0],
+        bbox_max: [0.0, 0.0, 0.0],
+        is_watertight: false,
     }
 }
 
@@ -2234,7 +2415,7 @@ pub fn extrude_polygon_brep(
         });
     }
 
-    Ok(build_brep_solid_from_polys(feature_tag, polys))
+    try_build_brep_solid_from_polys(feature_tag, polys)
 }
 
 fn invert_polys(polys: &[CsgPoly]) -> Vec<CsgPoly> {
@@ -2333,6 +2514,9 @@ pub fn boolean_brep_with_diagnostics(
     feature_tag: &str,
     with_ghost: bool,
 ) -> Result<(BRepSolid, Option<BRepSolid>, BooleanDiagnostics), String> {
+    // WP-18.4 / R03: the request-level deadline is honoured at every boolean boundary, so an
+    // over-budget request stops here instead of paying for another BSP pass.
+    check_request_deadline("boolean_brep_fast", "the BSP boolean")?;
     let trace = std::env::var("AETHER_TRACE_EXACT").is_ok();
     let fp_trace = trace_fingerprints();
     let mut direct_err: Option<String> = None;
@@ -2527,7 +2711,7 @@ pub(crate) fn boolean_brep_bsp(
                     .map(|u| invert_polys(&u))
                     .unwrap_or_default();
                 if !ghost_polys.is_empty() {
-                    let gs = build_brep_solid_from_polys(&format!("{}_ghost", feature_tag), ghost_polys);
+                    let gs = try_build_brep_solid_from_polys(&format!("{}_ghost", feature_tag), ghost_polys)?;
                     if gs.volume_mm3 > 1e-6 {
                         Some(gs)
                     } else {
@@ -2540,7 +2724,7 @@ pub(crate) fn boolean_brep_bsp(
                 None
             };
 
-            let res_solid = build_brep_solid_from_polys(feature_tag, res_polys);
+            let res_solid = try_build_brep_solid_from_polys(feature_tag, res_polys)?;
             Ok((res_solid, ghost_solid))
         }
         ConstructiveOpKind::BooleanUnion => {
@@ -2556,8 +2740,8 @@ pub(crate) fn boolean_brep_bsp(
             if a_near.is_empty() {
                 let mut res_polys = a_far;
                 res_polys.extend(b_polys.clone());
-                let res_solid = build_brep_solid_from_polys(feature_tag, res_polys);
-                let ghost = build_brep_solid_from_polys(&format!("{}_ghost", feature_tag), b_polys);
+                let res_solid = try_build_brep_solid_from_polys(feature_tag, res_polys)?;
+                let ghost = try_build_brep_solid_from_polys(&format!("{}_ghost", feature_tag), b_polys)?;
                 return Ok((res_solid, Some(ghost)));
             }
             let bsp_a_full = BspNode::build(a_polys.clone()).ok_or("Base solid empty")?;
@@ -2568,8 +2752,8 @@ pub(crate) fn boolean_brep_bsp(
             let mut res_polys = a_far;
             res_polys.extend(a_near_out);
             res_polys.extend(b2);
-            let res_solid = build_brep_solid_from_polys(feature_tag, res_polys);
-            let ghost = build_brep_solid_from_polys(&format!("{}_ghost", feature_tag), b_polys);
+            let res_solid = try_build_brep_solid_from_polys(feature_tag, res_polys)?;
+            let ghost = try_build_brep_solid_from_polys(&format!("{}_ghost", feature_tag), b_polys)?;
             Ok((res_solid, Some(ghost)))
         }
         ConstructiveOpKind::BooleanIntersect => {
@@ -2578,7 +2762,7 @@ pub(crate) fn boolean_brep_bsp(
             let res_polys = csg_union_polys(&a_inv, &b_inv)
                 .map(|u| invert_polys(&u))
                 .ok_or("Intersection empty")?;
-            let res_solid = build_brep_solid_from_polys(feature_tag, res_polys);
+            let res_solid = try_build_brep_solid_from_polys(feature_tag, res_polys)?;
             Ok((res_solid, None))
         }
         _ => Err(format!("Unsupported boolean op: {:?}", op)),

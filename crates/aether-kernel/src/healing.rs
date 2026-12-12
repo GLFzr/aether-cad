@@ -6,7 +6,8 @@ use nalgebra::{Point3, Vector3};
 use std::collections::HashSet;
 
 use crate::brep::{
-    boolean_brep_fast, build_brep_solid_from_polys, solid_to_csg_polys, AnalyticalSurface, BRepEdge, BRepSolid, CsgPoly,
+    boolean_brep_fast, build_brep_solid_from_polys, solid_to_csg_polys, try_build_brep_solid_from_polys,
+    AnalyticalSurface, BRepEdge, BRepSolid, CsgPoly,
 };
 use crate::exact_brep::{Axis2Placement3D, ExactSurface3D};
 use crate::selector::evaluate_selector;
@@ -692,15 +693,31 @@ fn build_edge_bevel_cutter(
     Some(build_brep_solid_from_polys(tag, polys))
 }
 
-/// Apply true geometric thin-wall shell operation. Supports BOTH simple solids (vertex-normal
-/// inward offset core) AND holed/multi-cavity solids (outer envelope offset minus `r + thickness`
-/// cylindrical bore protection sleeves -> watertight annular boss walls around every hole!).
+/// Apply true geometric thin-wall shell operation.
+///
+/// # Supported inputs
+///
+/// * bodies bounded by surfaces this kernel can offset analytically (plane / cylinder / sphere /
+///   cone) — including bodies that already carry inner cavities (bores): both boundaries are offset
+///   by exactly `thickness_mm`, the bore wall outwards and the outer wall inwards;
+/// * bodies without cavities whose offset surfaces are not analytic (torus / NURBS), through the
+///   legacy vertex-normal fallback.
+///
+/// # Refused inputs (`WP-18.4`)
+///
+/// * a thickness that cannot leave a cavity at all (per axis, open-face aware — `WP-K10` / F08);
+/// * a body with inner cavity faces whose analytic offset the kernel cannot certify, i.e. the case
+///   where the inner offset inverts. Until `WP-18.4` this fell through to a bounding-box envelope
+///   ("holed shell") that fabricated a body instead of a shell; it is now an explicit `Err`. See
+///   [`apply_shell_legacy`] for the measured numbers.
 pub fn apply_shell_with_self_healing(
     solid: &BRepSolid,
     open_faces: &SemanticSelectorContract,
     thickness_mm: f64,
     feature_tag: &str,
 ) -> Result<BRepSolid, String> {
+    // WP-18.4 / R03: refuse to start an analytic offset the request no longer has budget for.
+    crate::brep::check_request_deadline("apply_shell", "the analytic constant-wall offset")?;
     if thickness_mm <= 0.05 {
         return Err("Shell thickness must be > 0.05 mm".into());
     }
@@ -764,25 +781,28 @@ pub fn apply_shell_with_self_healing(
                 inner.provenance_feature = feature_tag.to_string();
                 inner
             }));
-            let shelled = build_brep_solid_from_polys(feature_tag, polys);
+            // WP-18.4: `try_` rather than the infallible builder — a refused polygon set is an
+            // `Err` for this request, not an empty body handed back as a success.
+            let shelled = try_build_brep_solid_from_polys(feature_tag, polys)?;
             if shelled.is_watertight && shelled.volume_mm3 > 1.0 {
-                return Ok(shelled);
+                return ensure_shell_removed_material(solid, shelled, thickness_mm, feature_tag);
             }
         }
-        let core = build_brep_solid_from_polys(&format!("{}_core", feature_tag), core_polys);
+        let core = try_build_brep_solid_from_polys(&format!("{}_core", feature_tag), core_polys)?;
         if core.is_watertight && core.volume_mm3 > 1.0 {
             if let Ok((shelled, _)) =
                 boolean_brep_fast(solid, &core, ConstructiveOpKind::BooleanSubtract, feature_tag, false)
             {
                 if shelled.is_watertight && shelled.volume_mm3 > 1.0 {
-                    return Ok(shelled);
+                    return ensure_shell_removed_material(solid, shelled, thickness_mm, feature_tag);
                 }
             }
         }
     }
 
     // Honest fallback for surfaces without an analytic offset (torus / NURBS) and for inputs the
-    // analytic offset cannot certify; this is the historical behaviour, unchanged.
+    // analytic offset cannot certify. A body with inner cavities is *refused* there instead of being
+    // answered with a bounding-box envelope (`WP-18.4`, see `apply_shell_legacy`).
     apply_shell_legacy(solid, &open_ids, thickness_mm, feature_tag)
 }
 
@@ -832,8 +852,14 @@ fn shell_signed_distance(
     match surface {
         AnalyticalSurface::Plane { origin, normal } => {
             let n = Vector3::from(*normal).try_normalize(1e-12)?;
-            let (sign, n) = orient(n);
-            Some((sign * (p - Vector3::from(*origin)).dot(&n), n))
+            // `orient` already returns the material-outward normal, so the signed distance is the
+            // plain projection onto it. Multiplying by `sign` again inverted the distance whenever
+            // the stored plane normal opposes the outward hint (a cap whose `same_sense` is false),
+            // and the fixed-point solve then moved the vertex *away* from the offset plane on every
+            // pass: the tube fixture's bottom-cap rim diverged to z = -2^64 after the 64 iterations
+            // (WP-18.4, exposed once the direct analytic bore trim started producing those caps).
+            let (_, n) = orient(n);
+            Some(((p - Vector3::from(*origin)).dot(&n), n))
         }
         AnalyticalSurface::Cylinder { origin, axis, radius } => {
             let ax = Vector3::from(*axis).try_normalize(1e-12)?;
@@ -1086,21 +1112,91 @@ fn build_analytic_inner_polys(
     if orig_area <= 1e-9 || flipped_area > orig_area * 0.05 {
         return None;
     }
+    // WP-18.4: the offset solve can diverge on a body that is already a shell (the incident offset
+    // surfaces have no common point any more), and a non-finite vertex would poison every later
+    // B-Rep weld. Bail out here so the caller takes its (explicit) refusal path instead of building
+    // a body full of NaN corners.
+    if offset_verts
+        .iter()
+        .any(|v| !v.x.is_finite() || !v.y.is_finite() || !v.z.is_finite())
+    {
+        return None;
+    }
     Some(core_polys)
 }
 
-/// Legacy vertex-normal offset shell (fallback for surfaces without an analytic offset) and the
-/// holed/cavity envelope path. Kept verbatim so unsupported inputs behave exactly as before.
+/// Refuses a shell result that removed no material — a silent no-op dressed up as a success.
+///
+/// Contract D4.3 states the rule for the OCCT shell path ("a result whose volume did not change is a
+/// silent no-op and becomes `Err`"); `WP-K10` applied the same reasoning to the analytic path's
+/// infeasible-thickness requests. `WP-18.4` needs it for a third case: **shelling a body that is
+/// already a shell whose walls are not thicker than `t`**. Every point of such a body is already
+/// within `t` of its boundary, so the erosion is empty and the "shell" is the input itself —
+/// geometrically consistent, but a caller cannot distinguish it from "the request did nothing".
+///
+/// Measured before this guard: a 100 x 80 x 50 block closed-shelled by 5 mm (148,000 mm^3), then
+/// shelled again by 5 mm, answered `Ok` with exactly 148,000 mm^3 — the unchanged input.
+///
+/// The refusal names the measured volumes so the caller can see what happened, instead of having to
+/// compare the result against its own input to notice that nothing moved.
+fn ensure_shell_removed_material(
+    solid: &BRepSolid,
+    shelled: BRepSolid,
+    thickness_mm: f64,
+    feature_tag: &str,
+) -> Result<BRepSolid, String> {
+    // Relative slack of the "did anything happen" test. A real shell removes `t` times the wall
+    // area, which is many orders of magnitude above this; only an exactly unchanged body trips it.
+    const SHELL_NOOP_REL_TOL: f64 = 1e-9;
+    let before = solid.volume_mm3;
+    if shelled.volume_mm3 >= before * (1.0 - SHELL_NOOP_REL_TOL) {
+        return Err(format!(
+            "shell: the {thickness_mm:.6} mm inward shell removes no material from '{feature_tag}': the \
+             result is {:.6} mm^3 against the input's {before:.6} mm^3, i.e. the body is the same. Every \
+             point of this body is already within {thickness_mm:.6} mm of its boundary (it is itself a \
+             shell of that wall thickness, or thinner), so the inward offset has nothing to remove and \
+             returning the unchanged body would be a silent no-op (contract D4.3)",
+            shelled.volume_mm3
+        ));
+    }
+    Ok(shelled)
+}
+
+/// Legacy vertex-normal offset shell: the historical fallback for surfaces this kernel cannot
+/// offset analytically (torus / NURBS).
+///
+/// # Why a body with inner cavities is refused here (`WP-18.4`)
+///
+/// The old fallback branched into `apply_holed_shell`, which replaced the body's **entire** inner
+/// boundary with an axis-aligned bounding-box envelope minus a cylindrical sleeve per bore. That is
+/// not a constant-wall-thickness shell: on a Ø40/Ø20 x 50 tube (10 mm wall) closed-shelled by 5 mm —
+/// a request whose inner offset `r + t = 15` meets its outer offset `R − t = 15` and therefore leaves
+/// nothing — it answered `Ok` with 38,463.891 mm³, i.e. 81.6 % of the 47,123.890 mm³ input, and with
+/// `t = 6` it answered `Ok` with 44,203.829 mm³, *more* material for a thicker shell (`WP-K10` REVIEW
+/// P2-2, register S05). The envelope was a silent lie about the geometry, and the same lie was
+/// available to every cavity-bearing part whose analytic offset the kernel could not certify.
+///
+/// The honest answer for an uncertifiable cavity offset is therefore `Err`: the caller learns that
+/// this thickness/body combination is not supported, instead of receiving a body that is neither the
+/// input nor a shell.
 fn apply_shell_legacy(
     solid: &BRepSolid,
     open_ids: &HashSet<u32>,
     thickness_mm: f64,
     feature_tag: &str,
 ) -> Result<BRepSolid, String> {
-    // Check if solid contains internal bore/cavity faces; if so, offset outer envelope & protect sleeves
+    // A body with inner cavity faces needs *both* boundaries offset (the bore wall moves outward by
+    // `t`, the outer wall inward by `t`). The vertex-normal fallback cannot do that, and the old
+    // bounding-box envelope shortcut fabricated a body instead. Refuse explicitly.
     let has_cavities = solid.faces.iter().any(|f| f.is_inner_cavity);
     if has_cavities {
-        return apply_holed_shell(solid, open_ids, thickness_mm, feature_tag);
+        return Err(format!(
+            "shell: the analytic constant-wall offset could not be certified for this body, and it \
+             carries inner cavity faces, so the historical bounding-box envelope shortcut is not used \
+             either (an axis-aligned envelope is not a constant-thickness shell: it silently returned a \
+             non-shell body — WP-K10 REVIEW P2-2 / register S05). Reduce the thickness or simplify the \
+             cavity; nothing was returned for '{feature_tag}' at t = {thickness_mm:.6} mm"
+        ));
     }
 
     let mut vert_normals: Vec<Vec<(Vector3<f64>, f64)>> = vec![Vec::new(); solid.vertices.len()];
@@ -1176,7 +1272,9 @@ fn apply_shell_legacy(
         return Err("Shell offset thickness collapsed or inverted solid interior".into());
     }
 
-    let core_solid = build_brep_solid_from_polys(&format!("{}_core", feature_tag), core_polys);
+    // WP-18.4: report a refused polygon set as an `Err` (a non-finite offset vertex must not become
+    // an empty body that the next watertight check would silently misread).
+    let core_solid = try_build_brep_solid_from_polys(&format!("{}_core", feature_tag), core_polys)?;
     if !core_solid.is_watertight || core_solid.volume_mm3 < 1.0 {
         return Err("Shell offset thickness collapsed solid interior".into());
     }
@@ -1191,107 +1289,5 @@ fn apply_shell_legacy(
     if !shelled.is_watertight || shelled.volume_mm3 < 1.0 {
         return Err("Shell offset failed to produce a closed manifold cavity".into());
     }
-    Ok(shelled)
-}
-
-fn apply_holed_shell(
-    solid: &BRepSolid,
-    open_ids: &HashSet<u32>,
-    thickness_mm: f64,
-    feature_tag: &str,
-) -> Result<BRepSolid, String> {
-    // Compute outer envelope inset along each cardinal direction (+/- X, +/- Y, +/- Z)
-    let mut bmin = solid.bbox_min;
-    let mut bmax = solid.bbox_max;
-    let mut open_axes = [false; 6]; // -X,+X,-Y,+Y,-Z,+Z
-    for face in &solid.faces {
-        if !open_ids.contains(&face.face_id) {
-            continue;
-        }
-        let n = Vector3::from(face.normal);
-        if n.x < -0.8 {
-            open_axes[0] = true;
-        }
-        if n.x > 0.8 {
-            open_axes[1] = true;
-        }
-        if n.y < -0.8 {
-            open_axes[2] = true;
-        }
-        if n.y > 0.8 {
-            open_axes[3] = true;
-        }
-        if n.z < -0.8 {
-            open_axes[4] = true;
-        }
-        if n.z > 0.8 {
-            open_axes[5] = true;
-        }
-    }
-    bmin[0] += if open_axes[0] { -1.0 } else { thickness_mm };
-    bmax[0] -= if open_axes[1] { -1.0 } else { thickness_mm };
-    bmin[1] += if open_axes[2] { -1.0 } else { thickness_mm };
-    bmax[1] -= if open_axes[3] { -1.0 } else { thickness_mm };
-    bmin[2] += if open_axes[4] { -1.0 } else { thickness_mm };
-    bmax[2] -= if open_axes[5] { -1.0 } else { thickness_mm };
-
-    let dx = bmax[0] - bmin[0];
-    let dy = bmax[1] - bmin[1];
-    let dz = bmax[2] - bmin[2];
-    if dx <= 0.5 || dy <= 0.5 || dz <= 0.5 {
-        return Err("Shell offset thickness collapsed solid interior".into());
-    }
-
-    let raw_box = crate::brep::make_box_brep(dx, dy, dz, &format!("{}_core_env", feature_tag));
-    let mut core = crate::exact_features::translate_brep_solid(&raw_box, bmin, &format!("{}_core", feature_tag));
-
-    // Subtract expanded sleeve cylinders (radius + thickness_mm) around every cylindrical bore cavity
-    // so each through/blind hole retains a watertight `thickness_mm` sleeve boss wall!
-    let max_span = (solid.bbox_max[0] - solid.bbox_min[0])
-        .hypot(solid.bbox_max[1] - solid.bbox_min[1])
-        .hypot(solid.bbox_max[2] - solid.bbox_min[2])
-        + 20.0;
-    let mut seen_bores: Vec<(Vector3<f64>, Vector3<f64>, f64)> = Vec::new();
-    for face in &solid.faces {
-        if !face.is_inner_cavity {
-            continue;
-        }
-        if let AnalyticalSurface::Cylinder { origin, axis, radius } = face.surface {
-            let ax = Vector3::from(axis).normalize();
-            let orig = Vector3::from(origin);
-            let dup = seen_bores.iter().any(|(po, pa, pr)| {
-                (pr - radius).abs() < 1e-3
-                    && pa.dot(&ax).abs() > 0.999
-                    && ((*po - orig) - ax * (*po - orig).dot(&ax)).norm() < 1e-2
-            });
-            if dup {
-                continue;
-            }
-            seen_bores.push((orig, ax, radius));
-            let sleeve_r = radius + thickness_mm;
-            let sleeve_origin = orig - ax * (max_span * 0.5);
-            let sleeve = crate::brep::make_cylinder_brep(
-                sleeve_r,
-                max_span,
-                [sleeve_origin.x, sleeve_origin.y, sleeve_origin.z],
-                [ax.x, ax.y, ax.z],
-                &format!("{}_sleeve", feature_tag),
-            );
-            let (cut_core, _) = boolean_brep_fast(
-                &core,
-                &sleeve,
-                ConstructiveOpKind::BooleanSubtract,
-                &format!("{}_core", feature_tag),
-                false,
-            )?;
-            core = cut_core;
-        }
-    }
-
-    if !core.is_watertight || core.volume_mm3 < 1.0 {
-        return Err("Holed shell core collapsed after bore sleeve subtraction".into());
-    }
-
-    let (shelled, _) = boolean_brep_fast(solid, &core, ConstructiveOpKind::BooleanSubtract, feature_tag, false)?;
-    Ok(shelled)
+    ensure_shell_removed_material(solid, shelled, thickness_mm, feature_tag)
 }

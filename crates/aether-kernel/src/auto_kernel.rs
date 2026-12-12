@@ -329,7 +329,13 @@ impl AutoKernel {
         feature_tag: &str,
         deadline: Option<Instant>,
     ) -> Result<u64, String> {
-        self.boolean_op_impl(base_handle, tool_handle, op, feature_tag, deadline)
+        self.boolean_op_impl(
+            base_handle,
+            tool_handle,
+            op,
+            feature_tag,
+            deadline.or_else(crate::brep::request_deadline),
+        )
     }
 
     /// [`GeometryKernelTrait::apply_fillet`] with a request wall-clock `deadline` (R03).
@@ -341,7 +347,13 @@ impl AutoKernel {
         feature_tag: &str,
         deadline: Option<Instant>,
     ) -> Result<(u64, Option<SelfHealingWarningContract>), String> {
-        self.apply_fillet_impl(base_handle, selector, radius_mm, feature_tag, deadline)
+        self.apply_fillet_impl(
+            base_handle,
+            selector,
+            radius_mm,
+            feature_tag,
+            deadline.or_else(crate::brep::request_deadline),
+        )
     }
 
     /// [`GeometryKernelTrait::apply_chamfer`] with a request wall-clock `deadline` (R03).
@@ -353,7 +365,13 @@ impl AutoKernel {
         feature_tag: &str,
         deadline: Option<Instant>,
     ) -> Result<u64, String> {
-        self.apply_chamfer_impl(base_handle, selector, distance_mm, feature_tag, deadline)
+        self.apply_chamfer_impl(
+            base_handle,
+            selector,
+            distance_mm,
+            feature_tag,
+            deadline.or_else(crate::brep::request_deadline),
+        )
     }
 
     /// [`GeometryKernelTrait::apply_shell`] with a request wall-clock `deadline` (R03).
@@ -365,7 +383,13 @@ impl AutoKernel {
         feature_tag: &str,
         deadline: Option<Instant>,
     ) -> Result<u64, String> {
-        self.apply_shell_impl(base_handle, open_faces, thickness_mm, feature_tag, deadline)
+        self.apply_shell_impl(
+            base_handle,
+            open_faces,
+            thickness_mm,
+            feature_tag,
+            deadline.or_else(crate::brep::request_deadline),
+        )
     }
 
     // ---- internal bookkeeping (contract D10) --------------------------------
@@ -646,6 +670,12 @@ impl AutoKernel {
     /// analytic-owned, the pure-Rust kernel folds the whole pattern into its exact B-Rep and
     /// tessellates once; any other ownership mix (or a failed fold) keeps the historical sequence
     /// of `boolean_op` calls, so routing/fallback records and results are unchanged there.
+    ///
+    /// `WP-18.4` adds the mirror image for the OCCT-owned family: base and **every** tool owned by
+    /// `OcctKernel` go through `aether_kernel_occt::features::boolean_subtract_many`, i.e. one
+    /// `BOPAlgo` pass for the whole pattern instead of one builder run per tool (`WP-K11` §5.3
+    /// recorded that gap). A failed batch (operand duplicate, split body, invalid result) falls back
+    /// to the same per-tool sequence, so this path can only be faster or equally correct.
     pub fn boolean_subtract_many(
         &self,
         base_handle: u64,
@@ -674,6 +704,31 @@ impl AutoKernel {
                     .boolean_subtract_many(analytic_base, &analytic_tools, feature_tag)
                 {
                     return Ok(self.alloc(BackendRef::Analytic(result), base_volume));
+                }
+            }
+        }
+        // WP-18.4: the OCCT-owned counterpart — one batched BOPAlgo pass for the whole pattern.
+        if let BackendRef::Occt(occt_base) = self.resolve(base_handle)? {
+            let mut occt_tools = Vec::with_capacity(tool_handles.len());
+            let mut all_occt = true;
+            for &tool_handle in tool_handles {
+                match self.resolve(tool_handle)? {
+                    BackendRef::Occt(handle) => occt_tools.push(handle),
+                    BackendRef::Analytic(_) => {
+                        all_occt = false;
+                        break;
+                    }
+                }
+            }
+            if all_occt {
+                let base_volume = self.volume_of(base_handle)?;
+                if let Ok(result) = aether_kernel_occt::features::boolean_subtract_many(
+                    &self.occt,
+                    occt_base,
+                    &occt_tools,
+                    crate::brep::request_deadline(),
+                ) {
+                    return Ok(self.alloc(BackendRef::Occt(result), base_volume));
                 }
             }
         }
@@ -1087,7 +1142,13 @@ impl GeometryKernelTrait for AutoKernel {
         op: ConstructiveOpKind,
         feature_tag: &str,
     ) -> Result<u64, String> {
-        self.boolean_op_impl(base_handle, tool_handle, op, feature_tag, None)
+        self.boolean_op_impl(
+            base_handle,
+            tool_handle,
+            op,
+            feature_tag,
+            crate::brep::request_deadline(),
+        )
     }
 
     // ---- row 11: apply_fillet — OCCT first, analytic self-healing as a recorded fallback ----
@@ -1099,7 +1160,13 @@ impl GeometryKernelTrait for AutoKernel {
         radius_mm: f64,
         feature_tag: &str,
     ) -> Result<(u64, Option<SelfHealingWarningContract>), String> {
-        self.apply_fillet_impl(base_handle, selector, radius_mm, feature_tag, None)
+        self.apply_fillet_impl(
+            base_handle,
+            selector,
+            radius_mm,
+            feature_tag,
+            crate::brep::request_deadline(),
+        )
     }
 
     // ---- row 12: apply_chamfer — OCCT first, deliberately no fallback ----------------
@@ -1111,7 +1178,13 @@ impl GeometryKernelTrait for AutoKernel {
         distance_mm: f64,
         feature_tag: &str,
     ) -> Result<u64, String> {
-        self.apply_chamfer_impl(base_handle, selector, distance_mm, feature_tag, None)
+        self.apply_chamfer_impl(
+            base_handle,
+            selector,
+            distance_mm,
+            feature_tag,
+            crate::brep::request_deadline(),
+        )
     }
 
     // ---- row 6-8: analytic-only, no handle operand -----------------------------------
@@ -1297,7 +1370,13 @@ impl GeometryKernelTrait for AutoKernel {
         thickness_mm: f64,
         feature_tag: &str,
     ) -> Result<u64, String> {
-        self.apply_shell_impl(base_handle, open_faces, thickness_mm, feature_tag, None)
+        self.apply_shell_impl(
+            base_handle,
+            open_faces,
+            thickness_mm,
+            feature_tag,
+            crate::brep::request_deadline(),
+        )
     }
 
     // ---- row 14-19: follow the handle ------------------------------------------------

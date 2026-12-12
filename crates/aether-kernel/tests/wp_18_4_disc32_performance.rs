@@ -61,7 +61,13 @@ fn disc32_fixture(kernel: &HybridGeometryKernel) -> (u64, Vec<u64>) {
         let centre = [BOLT_CIRCLE_MM * angle.cos(), BOLT_CIRCLE_MM * angle.sin(), -9.0];
         tools.push(
             kernel
-                .create_cylinder(BORE_RADIUS_MM, 30.0, centre, [0.0, 0.0, 1.0], &format!("disc32_bore{i}"))
+                .create_cylinder(
+                    BORE_RADIUS_MM,
+                    30.0,
+                    centre,
+                    [0.0, 0.0, 1.0],
+                    &format!("disc32_bore{i}"),
+                )
                 .expect("each bore tool must be constructible"),
         );
     }
@@ -74,7 +80,9 @@ fn disc32_boolean_subtract_many_rebuilds_within_budget() {
 
     // Warm-up on an unrelated small model: the timed rebuild below must not be the kernel's first
     // work in this process (allocator + first-touch effects are not what this criterion measures).
-    let warm = kernel.create_box(10.0, 10.0, 10.0, "disc32_warmup").expect("warm-up box");
+    let warm = kernel
+        .create_box(10.0, 10.0, 10.0, "disc32_warmup")
+        .expect("warm-up box");
     let _ = kernel.solid_metrics(warm).expect("warm-up metrics");
     let (cold_disc, cold_tools) = disc32_fixture(&kernel);
     let _ = kernel
