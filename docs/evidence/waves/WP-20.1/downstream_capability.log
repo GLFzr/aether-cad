@@ -1,0 +1,10 @@
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: NURBS bridge built: OCCT_ROOT=G:/newcad/target/occt-prebuilt/occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:/newcad/target/occt-prebuilt/occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), MSVC toolset 14.44.35207, Windows SDK 10.0.26100.0
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.56s
+     Running tests\capability_boundary_eval.rs (G:/newcad/target/wt/wp-20-1\debug\deps\capability_boundary_eval-17b818df7285d64e.exe)
+
+running 1 test
+test run_capability_and_boundary_evaluation ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.90s
+

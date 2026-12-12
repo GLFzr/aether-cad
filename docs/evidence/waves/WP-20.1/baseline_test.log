@@ -1,0 +1,48 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling autocfg v1.5.1
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling num-traits v0.2.19
+   Compiling serde_core v1.0.229
+   Compiling syn v3.0.10
+   Compiling serde v1.0.229
+   Compiling serde_derive v1.0.229
+   Compiling zmij v1.0.23
+   Compiling bytemuck v1.25.2
+   Compiling paste v1.0.15
+   Compiling safe_arch v0.7.4
+   Compiling matrixmultiply v0.3.11
+   Compiling serde_json v1.0.154
+   Compiling wide v0.7.33
+   Compiling num-complex v0.4.6
+   Compiling num-integer v0.1.47
+   Compiling approx v0.5.1
+   Compiling syn v2.0.119
+   Compiling memchr v2.8.3
+   Compiling rawpointer v0.2.1
+   Compiling itoa v1.0.19
+   Compiling nalgebra-macros v0.2.2
+   Compiling simba v0.9.1
+   Compiling num-rational v0.4.2
+   Compiling typenum v1.20.1
+   Compiling nalgebra v0.33.3
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-contracts)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-math)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 34.27s
+     Running unittests src\lib.rs (G:/newcad/target/wt/wp-20-1\debug\deps\aether_math-41eb51e1a07917b4.exe)
+
+running 5 tests
+test frame::tests::test_frame_orthonormal_roundtrip ... ok
+test nurbs_math::tests::test_gordon_network_interpolation_and_uv_projection ... ok
+test nurbs_math::tests::test_nurbs_g3_continuity_and_curvature ... ok
+test sketch_solver::tests::test_sketch_solver_convergence_and_rank_deficiency ... ok
+test units::tests::test_unit_dimensional_algebra ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_math
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

@@ -1,0 +1,53 @@
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-math)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.46s
+     Running tests\wp201_proven_red.rs (G:/newcad/target/wt/wp-20-1\debug\deps\wp201_proven_red-08cfa2257756c2fa.exe)
+
+running 4 tests
+test arc_radius_participates_as_a_solver_variable ... FAILED
+test duplicate_constraint_is_not_silently_converged ... FAILED
+test out_of_range_line_id_does_not_panic ... FAILED
+test out_of_range_point_id_does_not_panic ... FAILED
+
+failures:
+
+---- arc_radius_participates_as_a_solver_variable stdout ----
+
+thread 'arc_radius_participates_as_a_solver_variable' (32064) panicked at crates\aether-math\tests\wp201_proven_red.rs:28:5:
+assertion `left == right` failed: a free arc radius must contribute one DOF, got SketchSolveResult { status: Converged, dof: 0, max_residual: 0.0, iterations: 0, conflicting_constraints: [] }
+  left: 0
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- duplicate_constraint_is_not_silently_converged stdout ----
+
+thread 'duplicate_constraint_is_not_silently_converged' (40672) panicked at crates\aether-math\tests\wp201_proven_red.rs:91:5:
+assertion `left != right` failed: a duplicated constraint must be reported as over-constrained: SketchSolveResult { status: Converged, dof: 0, max_residual: 9.000042971735213e-20, iterations: 3, conflicting_constraints: [] }
+  left: Converged
+ right: Converged
+
+---- out_of_range_line_id_does_not_panic stdout ----
+
+thread 'out_of_range_line_id_does_not_panic' (11276) panicked at crates\aether-math\src\sketch_solver.rs:221:40:
+index out of bounds: the len is 1 but the index is 7
+
+thread 'out_of_range_line_id_does_not_panic' (11276) panicked at crates\aether-math\tests\wp201_proven_red.rs:44:23:
+solve must not panic on an out-of-range line id: Any { .. }
+
+---- out_of_range_point_id_does_not_panic stdout ----
+
+thread 'out_of_range_point_id_does_not_panic' (39252) panicked at crates\aether-math\src\sketch_solver.rs:166:28:
+index out of bounds: the len is 2 but the index is 42
+
+thread 'out_of_range_point_id_does_not_panic' (39252) panicked at crates\aether-math\tests\wp201_proven_red.rs:60:23:
+solve must not panic on an out-of-range point id: Any { .. }
+
+
+failures:
+    arc_radius_participates_as_a_solver_variable
+    duplicate_constraint_is_not_silently_converged
+    out_of_range_line_id_does_not_panic
+    out_of_range_point_id_does_not_panic
+
+test result: FAILED. 0 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-math --test wp201_proven_red`

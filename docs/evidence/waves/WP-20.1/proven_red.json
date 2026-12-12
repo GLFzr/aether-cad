@@ -1,0 +1,61 @@
+{
+  "wp": "WP-20.1",
+  "title": "PlanarSketchSolver 工业化扩充 — proven-red 记录",
+  "base_commit": "36b5091cc2e7c963d4977ff21ea52e85255cb6a0",
+  "base_commit_short": "36b5091",
+  "base_branch": "task/wp-20-1 (baseline = master @ 36b5091)",
+  "captured_at": "2026-12-13",
+  "toolchain": {
+    "rustc": "1.99.0 (b940084d7 2026-09-28)",
+    "cargo": "1.99.0 (5f94df478 2026-08-27)",
+    "cargo_target_dir": "G:/newcad/target/wt/wp-20-1",
+    "rust_test_threads": 1
+  },
+  "pre_fix_implementation": {
+    "note": "HEAD = 36b5091，工作树中仅新增 tests/ 两个文件，src/sketch_solver.rs 保持基线未改 → 下列 4 条用例确为修复前跑红。",
+    "command": "cargo test -j 1 -p aether-math --test wp201_proven_red",
+    "exit_code": 101,
+    "log": "docs/evidence/waves/WP-20.1/proven_red_run1.log",
+    "summary": "test result: FAILED. 0 passed; 4 failed; 0 ignored",
+    "cases": [
+      {
+        "name": "arc_radius_participates_as_a_solver_variable",
+        "expected_after_fix": "free arc radius contributes 1 DOF, status UnderConstrained",
+        "observed_pre_fix": "SketchSolveResult { status: Converged, dof: 0, max_residual: 0.0, iterations: 0, conflicting_constraints: [] }",
+        "failure_text": "assertion `left == right` failed: a free arc radius must contribute one DOF. left: 0, right: 1",
+        "root_cause": "Arc2D 是死代码：build_var_map/pack_vars/unpack_vars 只遍历 points 与 circles，arcs 从不进入变量体系"
+      },
+      {
+        "name": "duplicate_constraint_is_not_silently_converged",
+        "expected_after_fix": "status OverConstrained, redundant_constraints=[2], dof=0",
+        "observed_pre_fix": "SketchSolveResult { status: Converged, dof: 0, max_residual: 9.000042971735213e-20, iterations: 3, conflicting_constraints: [] }",
+        "failure_text": "assertion `left != right` failed: a duplicated constraint must be reported as over-constrained. left: Converged, right: Converged",
+        "root_cause": "基线只在 m > rank && max_res > tol 才报 OverConstrained；余量为 0 的重复约束（秩亏）被静默判为收敛"
+      },
+      {
+        "name": "out_of_range_line_id_does_not_panic",
+        "expected_after_fix": "solve() 不 panic，返回 status=InvalidInput 且带错误原因",
+        "observed_pre_fix": "panic: index out of bounds: the len is 1 but the index is 7",
+        "failure_text": "thread panicked at crates/aether-math/src/sketch_solver.rs:221:40: index out of bounds: the len is 1 but the index is 7",
+        "root_cause": "eval_residual_and_jacobian 直接用 self.lines[line] 裸索引，无边界校验"
+      },
+      {
+        "name": "out_of_range_point_id_does_not_panic",
+        "expected_after_fix": "solve() 不 panic，返回 status=InvalidInput 且带错误原因",
+        "observed_pre_fix": "panic: index out of bounds: the len is 2 but the index is 42",
+        "failure_text": "thread panicked at crates/aether-math/src/sketch_solver.rs:166:28: index out of bounds: the len is 2 but the index is 42",
+        "root_cause": "pt_xy 直接用 p_var[id] 裸索引，无边界校验"
+      }
+    ]
+  },
+  "post_fix_verification": {
+    "command": "cargo test -j 1 -p aether-math",
+    "log": "docs/evidence/waves/WP-20.1/math_full.log",
+    "exit_code": 0,
+    "summary": "5 passed (既有 lib 单测) + 15 passed (wp201_constraints) + 4 passed (wp201_proven_red) + 0 doctests = 24 passed / 0 failed"
+  },
+  "notes": [
+    "本文 4 条用例在修复后仍留在树中作为回归测试（tests/wp201_proven_red.rs），未删除、未 #[ignore]、未放宽容差。",
+    "新增约束的完整验收套件在 tests/wp201_constraints.rs（15 条），其中 over_constraint_reports_conflicting_constraint_ids 与 try_solve_reports_structured_errors_for_bad_input 覆盖冲突集合与越界 Err 语义。"
+  ]
+}
