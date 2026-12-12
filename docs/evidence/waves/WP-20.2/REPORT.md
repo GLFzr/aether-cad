@@ -1,5 +1,6 @@
 # WP-20.2 报告 · `.aether` 草图语言修复、AST 完整 Span 与纯 Rust `solve_sketch_json`
 
+- 交付提交：`20e84caf74c6c73f95ca297472a79d1186839a85`（`task/wp-20-2`，未合入 master）
 - 工作树 / 分支：`.worktrees/wp-20-2` / `task/wp-20-2`，基线 `e00604f`（`e00604f05d9dffe5477e1ca5de5512fcbd65df07`；派单书写的 `master @ 4198d10` 是本分支的**祖先**，实测分支尖为 `e00604f`，proven-red 以分支尖为准）
 - 写域：`crates/aether-lang/src/{ast.rs, parser.rs, evaluator.rs, sketch.rs（新）}`、`crates/aether-lang/tests/**`、`docs/evidence/waves/WP-20.2/**`（无越界：未碰 `lexer.rs`/`rewriter.rs`/`tolerance.rs`/`aether-math`/`Cargo.*`/前端/`tools/gate_s`）
 - 计数（模板要求的三数）：**fixed = 7 / resolved = 6 / not_covered = 0**
@@ -60,7 +61,7 @@ annulus: sketch=50265.482457436607  exact_analytic=50265.482457436694  rel=1.737
 
 ## 3. proven-red
 
-基线提交：`e00604f`（工作树 `task/wp-20-2` HEAD）。做法：把 `crates/aether-lang/src/{ast.rs,parser.rs,evaluator.rs,lib.rs}` 用 `git checkout` 恢复到 HEAD、临时移走新文件 `src/sketch.rs`，只保留 `tests/wp202_proven_red.rs`（**该文件的 6 条用例刻意只用基线已有的 API 表达**：`parse_aether_module` + `IncrementalDagEvaluator::evaluate` + `SketchItemAst::Constraint{scalar}`，因此它能在基线**编译通过并跑红**，不是编译错误冒充红）。
+基线提交：`e00604f`（工作树 `task/wp-20-2` 起点；交付提交 `20e84ca`）。做法：把 `crates/aether-lang/src/{ast.rs,parser.rs,evaluator.rs,lib.rs}` 用 `git checkout` 恢复到 HEAD、临时移走新文件 `src/sketch.rs`，只保留 `tests/wp202_proven_red.rs`（**该文件的 6 条用例刻意只用基线已有的 API 表达**：`parse_aether_module` + `IncrementalDagEvaluator::evaluate` + `SketchItemAst::Constraint{scalar}`，因此它能在基线**编译通过并跑红**，不是编译错误冒充红）。
 
 命令：`RUST_TEST_THREADS=1 cargo test -j 1 -p aether-lang --test wp202_proven_red` → **exit 101，0 passed / 6 failed**（`proven_red_run1.log`；结构化记录 `proven_red.json`）。
 
