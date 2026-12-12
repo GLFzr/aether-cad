@@ -63,6 +63,7 @@
 | WP-20.1 审查 | P2 | 零雅可比行被当秩亏 → 已满足的基准线约束被报 `OverConstrained` | FIX-3：区分"冗余但已满足"与"冲突" — **WP-20.2 判据前置** | ✅ `closed 1da9469`（红→绿 4 组复现） |
 | WP-20.1 审查 | P3 | `unpack_vars` 半径钳制晚于残差计算 | FIX-4：先钳制再算残差 | ✅ `closed 1da9469`（红→绿 4 组复现） |
 | WP-20.1 审查 | P3 | `proven_red.json` 数字/路径陈旧（24 vs 25、`math_full.log` vs `math_full4.log`） | FIX-5：按实测改正，不许为旧数字删测试 | ✅ `closed 1da9469`（红→绿 4 组复现） |
+| WP-18.2 施工 | 裁决 | 两条既有测试（`wp_k5_default_occt.rs`、`occt_mcp_smoke.rs`）断言的正是本 WP 要消除的 M17 割裂（igs/hlr_svg/section_cut = 501） | **授权窄改**：仅这两个函数体；只翻真正解禁的通道（其余 `501` 必须原样保留）；新断言必须更强（IGES 实体可回读 / SVG 含真圆角弧 / 截面几何非空 / 距对得上解析式），禁 `!=501`/`is_ok()`/`#[ignore]`；REPORT §4 逐条贴 diff 原文 | `in progress` |
 | WP-18.4 审查 | P1 | `REPORT.md:105` 把 504 与 422 写反（实测该路径为 422，0.42~0.45 ms） | 按实测全文订正 504/422 语义 | `follow-up running` |
 | WP-18.4 审查 | P2 | 504 分支无确定性用例（现场手工可用，提交用例 3/3 都是 422） | 补"无布尔检查点 + 1 ns 预算 → 504 且部分结果标注为部分"用例 | `follow-up running` |
 | WP-18.4 审查 | P3 | panic 根因归因过强：真根因是 `shell_signed_distance` 符号双重取负（`healing.rs:861`），`from_vec` 守卫是纵深防御（R2a/R2b 单撤仍绿、R2d 有牙） | 改正 REPORT §4 归因，守护一条不删 | `follow-up running` |
