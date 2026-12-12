@@ -1,0 +1,27 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
+     Running tests\wp202_acceptance.rs (G:/newcad/target/wt/wp-20-2\debug\deps\wp202_acceptance-5e7645e0bf551276.exe)
+
+running 16 tests
+test arc_chording_is_reported_not_hidden ... ok
+test ast_spans_cover_statements_pipelines_and_sketch_blocks ... ok
+test drafted_circular_contour_is_refused_not_faked ... drafted-circular refusal: extrude: the outer contour of sketch 'ring' is a circle and the extrusion requests draft = 2 deg; a drafted circular contour is a cone shell and is not part of this work package. Remove the draft or draw the contour with lines
+drafted frustum: measured=3861.942868888871 analytic=3861.942868888870 rel=1.178e-16 (inset=0.349207695, top_side=19.301584610, prism=4000.000)
+ok
+test open_contours_are_reported_and_empty_sections_refused ... ok
+test polygon_holes_are_subtracted_exactly ... ok
+test revolve_and_sweep_do_not_invent_a_profile ... ok
+test ring_profile_reports_exact_contours ... ok
+test sketch_circle_with_hole_extrudes_exact_annulus ... annulus: sketch=50265.482457436607 exact_analytic=50265.482457436694 rel=1.737e-15 | kernel_sub=50265.482457436607 rel=1.737e-15 | revolve=50265.482457436687 rel=1.448e-16 | sketch-vs-sub rel=0.000e0 | sketch-vs-revolve rel=1.592e-15
+ok
+test sketch_coordinates_are_driven_by_parameters ... ok
+test sketch_overconstrained_fails_loudly ... ok
+test sketch_sections_api_is_usable_standalone ... ok
+test sketch_solve_json_under_10ms ... solve_sketch_json samples (ms): [("cold", 0.30210000000000004), ("warm-1", 0.2318), ("warm-n", 0.1556), ("warm-n", 0.1531), ("warm-n", 0.1518), ("constrained", 0.0371)]
+ok
+test sketch_units_are_honoured_and_mismatches_refused ... ok
+test solve_sketch_json_reports_statuses_and_errors ... ok
+test solver_statuses_stay_distinguishable ... ok
+test unknown_sketch_statement_is_refused_with_a_suggestion ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
