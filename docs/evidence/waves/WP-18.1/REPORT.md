@@ -4,11 +4,11 @@
 > `G:/newcad/target/wt/wp-18-1`｜`OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD`
 > ｜`RUST_TEST_THREADS=1`、`cargo -j 1`（clippy `-j 2`）｜全部命令输出先落文件再读，未使用 `tee | tail`。
 >
-> 判据自检：`fmt` 0 / `clippy -D warnings` 0 / `cargo test -p aether-kernel-occt` **108 passed 0 failed**
+> 判据自检：`fmt` 0 / `clippy -D warnings` 0 / `cargo test -p aether-kernel-occt` **109 passed 0 failed**
 > / `wp_i8_gear` 5 passed 0 failed。**第 4 条判据为「部分」**——Windows 实跑通过，Linux 未在本机执行
 > （无 Linux OCCT 归档，见 §2 与 §5 #1，已路由 WP-25.1 CI）。
 >
-> 诚实三数：**`fixed` = 7，`resolved` = 8，`not_covered` = 7**（§4）。
+> 诚实三数：**`fixed` = 7，`resolved` = 9，`not_covered` = 8**（§4 / §5）。
 
 ---
 
@@ -130,7 +130,7 @@ Windows/Linux 都能实跑"。该文件 **5 条用例与全部断言一字未动
 |---|---|---|---|---|
 | 1 | 格式 | exit 0，无 diff 输出 | `cargo fmt --all -- --check` | **通过** |
 | 2 | 静态检查（`-D warnings`） | exit 0，0 warning / 0 error | `cargo clippy -j 2 -p aether-kernel-occt --all-targets -- -D warnings` | **通过** |
-| 3 | `tests/` 新增 ≥5 条 OCCT FFI 单测全绿 | **10 passed / 0 failed / 0 ignored**（新二进制 `analysis_bridge`）；crate 合计 **108 passed / 0 failed / 0 ignored**（20 个二进制；基线 98 / 19） | `cargo test -j 1 -p aether-kernel-occt` | **通过**（10 ≥ 5） |
+| 3 | `tests/` 新增 ≥5 条 OCCT FFI 单测全绿 | **11 passed / 0 failed / 0 ignored**（新二进制 `analysis_bridge`）；crate 合计 **109 passed / 0 failed / 0 ignored**（20 个二进制；基线 98 / 19） | `cargo test -j 1 -p aether-kernel-occt` | **通过**（11 ≥ 5） |
 | 4 | 解除 `windows` 限制后 `wp_i8_gear` 实跑 | **5 passed / 0 failed**（Windows；无 ignore、无 skip） | `cargo test -j 1 -p aether-kernel --features occt --test wp_i8_gear` | **部分：Windows 实跑通过 / Linux 未在本机执行**（本机无 Linux OCCT 归档与交叉工具链）。CI 待跑的确切两条命令：<br>`cargo test -j 1 -p aether-kernel-occt`<br>`cargo test -j 1 -p aether-kernel --features occt --test wp_i8_gear`<br>→ §5 #1，已路由 **WP-25.1 CI** |
 
 **附加自检（不属于四条判据，但属于本 WP 自己的主张，一并实测）**
@@ -142,7 +142,7 @@ Windows/Linux 都能实跑"。该文件 **5 条用例与全部断言一字未动
 | `OCCT_ROOT` 缺省探测真的能找到 OCCT | 命令把 `OCCT_ROOT` 指向不存在路径，仍探测到 `G:\newcad\target\occt-prebuilt\occt-8_0_1_…` 并点亮桥 | `OCCT_ROOT='G:\does-not-exist\no-occt-here' cargo build -j 1 -p aether-kernel-occt` | 通过 |
 | VS2022 标准路径兜底真的被用到 | 日志：`Visual Studio toolset 14.44.35207 taken from the standard install path (…BuildTools…)` | 同上构建 | 通过 |
 
-**新增 10 条用例的 oracle 与实测**（都不拿实现自身当 oracle）：
+**新增 11 条用例的 oracle 与实测**（都不拿实现自身当 oracle）：
 
 | 用例 | oracle（来自"被要求的几何"，不是桥） | 实测 |
 |---|---|---|
@@ -150,6 +150,7 @@ Windows/Linux 都能实跑"。该文件 **5 条用例与全部断言一字未动
 | `section_slice_refuses_a_degenerate_cutting_plane` | 零长法向/NaN 原点无法定义平面 | 两种输入都 `Err`，消息含 `normal` / `origin` |
 | `surface_props_on_cylinder_flank_is_parabolic` | `r=5` **凸**圆柱侧面，产品号（凸为正）：`kmax=+0.2`、`kmin=0`、`H=+0.1`、`K=0`，且 `H=(kmax+kmin)/2`、`K=kmax*kmin` 恒成立 | 点半径 5、z=5；法向单位且背离轴；`kmax=0.2`、`kmin≈0`、`H=0.1`、`K≈0`；两条恒等式成立；轴向主方向对应 `kmin`（(0,0,±1)），圆周向对应 `kmax` |
 | `curvature_sign_follows_the_face_orientation`（FIX-A 新增） | 同一 `r=5` 圆柱以**相反** `TopAbs_Orientation` 出现两次（实心外壁 FORWARD / 通孔壁 REVERSED）：\|k\| 必须相等而符号必须相反——符号只可能来自朝向 | 外壁 `kmax=+0.2 / kmin=0 / H=+0.1`；孔壁 `kmax=0 / kmin=-0.2 / H=-0.1`；两侧 `\|k\|` 一致（rel ≤1e-9）；`H`/`K` 恒等式在两种朝向下都成立；外壁法向背离轴、孔壁法向指入孔 |
+| `surface_props_at_a_singular_point_refuses_instead_of_a_fake_number`（本轮新增） | 锥顶是支撑曲面的奇异点（`D1u = 0` ⇒ 无法向 ⇒ 无曲率）：必须 `Err`，**不许** `Ok{0.0}` 也**不许** `Ok{NaN}`；同一面的规则参数必须照常给出有限曲率 | 锥面 `v ∈ [0, 11.180339887498949]`（斜高 `5√5`）：`v = 11.1803…`（锥顶）→ `Err`（消息含 `normal`）；`v = 0`（底圆）与 `v` 中点 → `Ok` 且两主曲率均有限；恰好一端被拒（`refused.len() == 1`）；错误串含 `surface_props` |
 | `min_distance_between_two_boxes_is_the_gap` | 两个 10 mm 盒沿 +x 相距 20 → 距离恰 10，最近点在两面 `x=10` / `x=20` | 10.000000000，两侧最近点 x 分别 10 / 20，两点间距离 10；自身对自身 = 0 |
 | `check_solid_accepts_a_true_box` | `BRepPrimAPI` 盒：valid、1 solid/1 shell/6 face/12 edge/8 vertex、容差 > 0 且极小 | 全部成立，`max_tolerance < 1e-3` |
 | `extract_brep_data_describes_box_faces_edges_and_pcurves` | 盒 = 6 个平面 + 12 条直线边 + 每面 1 条外环 4 边 + 每条面环边有 2D pcurve | 全部成立，24 条面环边 pcurve 均非 `None` |
@@ -201,9 +202,10 @@ FIX-A 落地后新增的用例，因此它的"修复前"是首个提交 **`4c1af
 
 ## 4. 影响面（改动文件 / 既有测试与断言 / 契约）与诚实三数
 
-> **`fixed` = 7｜`resolved` = 8｜`not_covered` = 7**。
-> `fixed` = §4.0 列出的 7 条**既有缺陷**被消除；`resolved` = §4.5 表里 **8 条在本机实测通过**的验收项/主张；
-> `not_covered` = §5 表里 **7 条未覆盖或未在本机验证**的项（含 Linux 实跑，按 FIX-D 计入）。
+> **`fixed` = 7｜`resolved` = 9｜`not_covered` = 8**。
+> `fixed` = §4.0 列出的 7 条**既有缺陷**被消除；`resolved` = §4.4 表里 **9 条在本机实测通过**的验收项/主张；
+> `not_covered` = §5 表里 **8 条未覆盖或未在本机验证**的项（含 Linux 实跑按 FIX-D 计入，以及本轮新增的
+> 「法向有、曲率无」分支不可达说明）。
 
 ### 4.0 `fixed`（7 条既有缺陷）
 
@@ -274,20 +276,24 @@ index c1f07c3..3fab258 100644
 | `crates/aether-kernel/tests/wp_i8_gear.rs:28` | `#![cfg(all(feature = "occt", windows))]` | `#![cfg(feature = "occt")]` | 桥不再受 Windows 限制（动作 e）；该文件 5 条用例与断言**一字未改** |
 
 **没有**放宽容差、**没有**删除任何测试、**没有**加 `#[ignore]`、**没有**把 `Err` 包装成 ok、
-**没有**把环境故障伪报成"跳过"。`aether-kernel-occt` 既有 98 条用例全部仍绿（现共 107）。
+**没有**把环境故障伪报成"跳过"。`aether-kernel-occt` 既有 98 条用例全部仍绿（现共 **108**：98 既有 + 10 新增 FFI 用例）。
 
-### 4.4 `resolved`（8 条在本机实测通过的验收项 / 主张）
+> **数字订正**：本行此前写 `107`，是首次提交（`4c1af1c`，新增 9 条时）的旧快照；FIX-A 追加
+> `curvature_sign_follows_the_face_orientation` 后实测为 **108**。已按实测值更正，未删除任何用例。
+
+### 4.4 `resolved`（9 条在本机实测通过的验收项 / 主张）
 
 | # | 项 | 状态 | 证据 |
 |---|---|---|---|
 | 1 | `cargo fmt --all -- --check` | resolved（exit 0） | §2 #1 |
 | 2 | `clippy -D warnings` | resolved（exit 0） | §2 #2 |
-| 3 | `tests/` 新增 ≥5 条 FFI 用例 | resolved（10 条全绿） | §2 #3 |
+| 3 | `tests/` 新增 ≥5 条 FFI 用例 | resolved（11 条全绿） | §2 #3 |
 | 4 | Windows 上 `wp_i8_gear` 在解除 `windows` cfg 后实跑 | resolved（5 passed） | §2 #4 |
 | 5 | `--no-default-features` 仍可编译（显式 `Err` 降级保持） | resolved（exit 0） | §2 附加 #1 |
 | 6 | `OCCT_ROOT` 缺省探测真的能找到 OCCT | resolved（指向不存在路径仍探测成功） | §2 附加 #3 |
 | 7 | VS2022 标准路径兜底真的被用上 | resolved（日志引用 BuildTools 路径） | §2 附加 #4 |
 | 8 | 曲率符号按面 orientation 归一（凸正腔负，无内壁特例） | resolved（翻转用例两组符号成立） | §2 用例表 + §1 (d) |
+| 9 | 奇异点处**显式拒绝**（既不返 `Ok{0.0}` 也不返 `Ok{NaN}`） | resolved（锥顶 `Err`、规则点 `Ok`） | §2 用例表 |
 
 ### 4.5 契约（未触碰）
 
@@ -296,7 +302,7 @@ index c1f07c3..3fab258 100644
 
 ---
 
-## 5. 未解决 / 风险 / 需要 Lead 决策的点（`not_covered` = 7）
+## 5. 未解决 / 风险 / 需要 Lead 决策的点（`not_covered` = 8）
 
 | # | 项 | 性质 | 证据 / 现状 | 路由 |
 |---|---|---|---|---|
@@ -307,6 +313,7 @@ index c1f07c3..3fab258 100644
 | 5 | **`TopTools_IndexedMapOfShape` 在 OCCT 8.0 已 deprecated** | 技术债 | 仍存在、可用（`-W0` 下静默）。若 OCCT 升到删除该别名的版本，需换 `NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher>` | 后续 OCCT 升级 WP |
 | 6 | **"`occt` 开、桥缺"分支只做过编译级验证** | `not_covered` | 本机装着 OCCT 且探测能找到，正常构建进不去该分支；用一次临时探针（提交前删除，`grep AETHER_FORCE_NO_BRIDGE build.rs` = 0）强制该分支并过 `clippy -D warnings`。这只是"能编译且无告警"，**不是**端到端跑过降级行为 | 建议 Lead 在无 `OCCT_ROOT` 的机器上跑一次 |
 | 7 | **Gate-S 用例未产出** | `not_covered`（**已路由**） | WP-18.1 的判据是 Rust 测试；K8/K9/D6/K10 用例的安装属 **WP-18.5** 的写域与判据。本 WP 未碰 `tools/gate_s/**`，也未产出 `cases/WP-18.1_*.json` | **WP-18.5**（FIX-C） |
+| 8 | **`IsCurvatureDefined() == false`（法向有、曲率无）这条 `NaN` 分支无实跑覆盖** | `not_covered` | 按 OCCT 8 的 `GeomLProp_SurfaceUtils` 源码推导：`IsCurvatureDefined` 只在「全部二阶形式系数 `< RealEpsilon()`（脐点）**且** `|D1v|² < RealEpsilon()`」时返回 false（`ComputeSurfCurvatures` 的 `aMaxABC < RealEpsilon() && aG < RealEpsilon()` 分支）；而走到那里之前必须已通过 `IsNormalDefined`，即 `CSLib::Normal` 要求 `|D1u × D1v| > 1e-7`。两者同时成立只在参数化尺度极悬殊（需 `|D1u| ≳ 1e7` 才能让乘积过阈而 `|D1v| < 1.5e-8`）时可能，本仓全部图元（box / cylinder / cone / sphere / torus / NURBS patch / gear）都构造不出来。**因此没有编造假用例去凑覆盖**；可达的那条退化路径（无**法向**）已由 `surface_props_at_a_singular_point_refuses_instead_of_a_fake_number` 实跑覆盖。`NaN` 的语义（未定义 ⇒ `NaN`，绝不 `0.0`）仍保留在代码与 doc comment 中 | 无需决策；若今后引入极端参数化曲面（如大尺度 NURBS），由对应 WP 补测 |
 
 **其他仍需 Lead/下游确认的（非 `not_covered`，属口径交接）**
 

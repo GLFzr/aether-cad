@@ -364,6 +364,88 @@ fn curvature_sign_follows_the_face_orientation() {
     );
 }
 
+/// `surface_props_at_a_singular_point_refuses_instead_of_a_fake_number` — the degenerate-point
+/// honesty witness.
+///
+/// The bridge reports `NaN` when OCCT says the curvature is undefined at a point, and an explicit
+/// `Err` when even the normal is undefined. This case pins the second half down on the one singular
+/// point the OCCT primitives here actually expose: the **apex of a cone**. On the support
+/// `Geom_Cone` one end of the parameter range is the apex, where the whole `u` family collapses to a
+/// single point, so `D1u = 0` and `CSLib::Normal` reports `D1uIsNull`: there is no normal, hence no
+/// curvature, and nothing to report.
+///
+/// The assertions deliberately rule out the two dishonest answers a caller could otherwise get: an
+/// `Ok` carrying `0.0` ("flat") or an `Ok` carrying `NaN` (pretending a value exists). A refused
+/// point must be an `Err` that names the missing normal, and the same face must still answer
+/// normally at a regular parameter — that is what proves the refusal is about the *point*, not the
+/// face.
+///
+/// The remaining `IsCurvatureDefined() == false` branch (normal defined, curvature not) is not
+/// reachable through these primitives; see REPORT §5 `not_covered` #8 for the derivation.
+#[test]
+fn surface_props_at_a_singular_point_refuses_instead_of_a_fake_number() {
+    let kernel = OcctKernel::new();
+    // Apex cone: base radius 5 at z = 0, apex 10 mm above, so the support `Geom_Cone` has one
+    // singular end (the apex) and one regular one (the base circle).
+    let cone = kernel
+        .cone_solid(5.0, 0.0, 10.0, [0.0, 0.0, 0.0], [0.0, 0.0, 1.0], "wp18_1_cone")
+        .expect("apex cone");
+    let brep = kernel.occt_extract_brep_data(cone).expect("cone brep data");
+    let lateral = brep
+        .faces
+        .iter()
+        .find(|face| face.surface == SurfaceKind::Cone)
+        .expect("an apex cone has one lateral conical face");
+    let u_mid = 0.5 * (lateral.u_min + lateral.u_max);
+
+    // A regular parameter on the very same face answers normally, with finite curvature.
+    let regular = kernel
+        .occt_surface_props(cone, lateral.index, u_mid, 0.5 * (lateral.v_min + lateral.v_max))
+        .expect("the mid-parameter of the conical face is a regular point");
+    assert!(
+        regular.max_curvature.is_finite() && regular.min_curvature.is_finite(),
+        "a regular point on a cone must carry finite principal curvatures, got {:?}",
+        (regular.max_curvature, regular.min_curvature)
+    );
+
+    // One end of the parameter range is the apex. Whatever end OCCT chose, it must be refused —
+    // and refused with an `Err`, never with an `Ok` that fabricates `0.0` or `NaN`.
+    let mut refused = Vec::new();
+    for v in [lateral.v_min, lateral.v_max] {
+        match kernel.occt_surface_props(cone, lateral.index, u_mid, v) {
+            Ok(props) => assert!(
+                props.max_curvature.is_finite() && props.min_curvature.is_finite(),
+                "v = {v} returned Ok with a non-finite curvature {:?}; a singular point must be an \
+                 Err, not a value",
+                (props.max_curvature, props.min_curvature)
+            ),
+            Err(error) => {
+                assert!(
+                    error.contains("normal"),
+                    "the refusal at v = {v} must name the missing normal, got: {error}"
+                );
+                refused.push(v);
+            }
+        }
+    }
+    assert_eq!(
+        refused.len(),
+        1,
+        "an apex cone has exactly one singular end among [{}, {}]; refused = {refused:?}",
+        lateral.v_min,
+        lateral.v_max
+    );
+
+    // And the refusal carries a message rather than an empty string.
+    let error = kernel
+        .occt_surface_props(cone, lateral.index, u_mid, refused[0])
+        .expect_err("already established above");
+    assert!(
+        error.contains("surface_props"),
+        "the refusal must name the operation, got: {error}"
+    );
+}
+
 /// `min_distance_between_two_boxes_is_the_gap` — the tolerance-free distance witness.
 ///
 /// Two 10 mm boxes, the second translated by `(20,0,0)`: the closest material points are
