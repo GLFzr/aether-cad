@@ -94,6 +94,27 @@ pub struct McpWorkspaceState {
     /// snapshot list so the final snapshot reports every root body; the timeline state
     /// (`snapshots`, roles, rollback indices) stays exactly the real feature steps.
     pub multi_body_aggregate: Option<aether_lang::evaluator::MultiBodyAggregateReport>,
+    /// WP-W10 / K1: the `let`-body name → owning kernel handle map of the last evaluation
+    /// ([`aether_lang::evaluator::EvaluationReport::solids`]). `last_final_handle` only remembers
+    /// one solid, so without this map no tool can name a second body — which is exactly what
+    /// [`aether_check_interference`] has to do. Empty means "no named body is known" and every
+    /// consumer refuses explicitly instead of inventing an empty body list.
+    pub named_solids: HashMap<String, u64>,
+    /// WP-W10 / K1: while the workspace is **rolled back**, the complete source the last evaluation
+    /// ran on. `Some` means the constructive timeline is truncated at [`Self::rollback_step`]:
+    /// `source_code` is the truncated prefix (the workspace really ends at that statement) and this
+    /// field remembers what it was truncated from, so a later rollback to a *later* step re-derives
+    /// the timeline instead of failing with "out of range". `None` = the workspace is not truncated.
+    ///
+    /// `snapshots` / `snapshot_roles` / `snapshot_fillet_requests` deliberately keep the whole last
+    /// evaluation: the audit and DFM channels address a step by index, and a rolled-back workspace
+    /// must still be able to name *why* an earlier rollback point was a construction tool body.
+    /// The visible timeline is `snapshots[..=rollback_step]` and every response that reports a
+    /// timeline length reports that visible length.
+    pub rollback_source: Option<String>,
+    /// WP-W10 / K1: the step the workspace is truncated at, when [`Self::rollback_source`] is
+    /// `Some`. `None` = not truncated.
+    pub rollback_step: Option<usize>,
 }
 
 impl Default for McpWorkspaceState {
@@ -112,6 +133,9 @@ impl Default for McpWorkspaceState {
             mechanism: MechanismAssembly::default(),
             last_final_handle: None,
             multi_body_aggregate: None,
+            named_solids: HashMap::new(),
+            rollback_source: None,
+            rollback_step: None,
         }
     }
 }
@@ -147,7 +171,7 @@ pub fn list_mcp_tools() -> Vec<McpToolSpec> {
         },
         McpToolSpec {
             name: "aether_rollback_to_feature",
-            description: "Set active constructive timeline cursor to step_index.",
+            description: "Roll the workspace back to constructive step step_index: the source is truncated at that step's statement, the truncated program is re-evaluated, and the workspace's final solid becomes that step's result (mass properties, exports and every solid-reading tool then answer for it, not for the last step). The payload reports rolled_back, source_truncated_to_bytes and volume_after_mm3, so a caller can never mistake a cursor move for a geometry change. Passing the last step of an untruncated workspace is a no-op (rolled_back: false); an unreproducible step is an explicit refusal that quotes the kernel.",
             input_schema: json!({
                 "type": "object",
                 "properties": { "step_index": { "type": "integer", "minimum": 0 } },
@@ -464,6 +488,20 @@ pub fn list_mcp_tools() -> Vec<McpToolSpec> {
                 }
             }),
         },
+        McpToolSpec {
+            name: "aether_check_interference",
+            description: "Run the assembly narrow phase over the workspace's *named* solids: the `let` bodies of the evaluated program (omit `parts` to check every one of them, or pass a subset of their names). Each named body is tessellated by its owning backend and the triangle meshes go through aether_assembly::interference::interference_report, whose own fields (pairs, interference_volume_mm3, min_distance_mm, min_distance_pair, triangle_pairs, distance_accuracy, method) are passed through unchanged — an empty `pairs` list is only a clearance verdict for bodies that are really separated, never a stand-in for a body that could not be measured. Fewer than two named bodies, an unknown name, or a named body without any mesh is refused/flagged explicitly instead of being reported as 'no interference'.",
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "parts": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "description": "optional subset of the workspace `let` body names; omit to check every named solid"
+                    }
+                }
+            }),
+        },
     ]
 }
 
@@ -774,6 +812,83 @@ pub(crate) fn workspace_kernel_label() -> &'static str {
 
 fn active_snapshot(state: &McpWorkspaceState) -> Option<ConstructiveStepSnapshot> {
     state.snapshots.get(state.active_step_index).cloned()
+}
+
+/// Volume (mm³) of the workspace's final solid as the *owning backend* measures it, or `None` when
+/// no solid has been evaluated / the backend cannot answer.
+///
+/// This is the number a rollback must report (WP-W10 / K1): it comes from the live handle, not from
+/// a snapshot field, so a rollback that did not really change the workspace cannot claim a volume.
+fn measured_final_volume_mm3(state: &McpWorkspaceState) -> Option<f64> {
+    let handle = state.last_final_handle?;
+    state
+        .kernel
+        .solid_metrics(handle)
+        .ok()
+        .map(|metrics| metrics.volume_mm3)
+}
+
+/// Truncate `source` at `end_byte` into a **complete statement**, appending the `;` that a step's
+/// source span does not cover.
+///
+/// A constructive step's span is the span of its *call* (`box(...)`, `fillet(...)`), and its last
+/// token is the closing `)`. Measured on the shipped lexer: `let b = box(dx = 20.0mm, dy = 20.0mm,
+/// dz = 20.0mm);` has `start_byte = 8`, `end_byte = 50`, so the span stops *before* the statement's
+/// `;`; in a multi-line pipeline (`box(...)\n    |> fillet(...)`) it stops before the `|>`
+/// continuation instead, and the statement's own `;` is far outside the span. Either way the prefix
+/// is not a statement on its own, so a `;` is appended. The returned flag says whether that
+/// terminator had to be synthesized, so the caller can report it instead of silently rewriting the
+/// user's source.
+fn truncated_statement(source: &str, end_byte: usize) -> Result<(String, bool), String> {
+    let head = source.get(..end_byte).ok_or_else(|| {
+        format!(
+            "byte offset {end_byte} is not a char boundary of the loaded source ({} byte(s))",
+            source.len()
+        )
+    })?;
+    if head.trim_end().ends_with(';') {
+        return Ok((head.to_string(), false));
+    }
+    Ok((format!("{head};"), true))
+}
+
+/// Convert a backend's tessellation channel into the interference narrow phase's triangle type.
+///
+/// `positions` is a flat `[x, y, z]` array of the *world-space* mesh and `indices` is the triangle
+/// list. A malformed index (out of range, or an index count that is not a multiple of three) is an
+/// `Err` — the caller then refuses to call the mesh exact rather than comparing garbage.
+fn mesh_to_triangles(mesh: &TessellatedSolidContract) -> Result<Vec<aether_assembly::interference::Tri>, String> {
+    if !mesh.positions.len().is_multiple_of(3) {
+        return Err(format!(
+            "the tessellation carries {} position component(s), which is not a multiple of 3",
+            mesh.positions.len()
+        ));
+    }
+    if !mesh.indices.len().is_multiple_of(3) {
+        return Err(format!(
+            "the tessellation carries {} index entries, which is not a triangle list",
+            mesh.indices.len()
+        ));
+    }
+    let vertex_count = mesh.positions.len() / 3;
+    let mut triangles = Vec::with_capacity(mesh.indices.len() / 3);
+    for (corner, chunk) in mesh.indices.chunks(3).enumerate() {
+        let mut triangle = [[0.0_f64; 3]; 3];
+        for (slot, index) in chunk.iter().enumerate() {
+            let index = *index as usize;
+            if index >= vertex_count {
+                return Err(format!("triangle {corner} references vertex {index} of {vertex_count}"));
+            }
+            let base = index * 3;
+            triangle[slot] = [
+                f64::from(mesh.positions[base]),
+                f64::from(mesh.positions[base + 1]),
+                f64::from(mesh.positions[base + 2]),
+            ];
+        }
+        triangles.push(triangle);
+    }
+    Ok(triangles)
 }
 
 /// Body role of the active snapshot (S12): the DFM audit judges manufactured parts only, and a
@@ -1543,6 +1658,11 @@ pub fn import_step_bytes(
             state.multi_body_aggregate = None;
             state.active_step_index = 0;
             state.last_final_handle = Some(handle);
+            // WP-W10 / K1: an imported body carries no `let` name and there is no timeline to
+            // truncate, so the named-solid map and any rollback archive must not survive.
+            state.named_solids.clear();
+            state.rollback_source = None;
+            state.rollback_step = None;
             true
         } else {
             false
@@ -2172,6 +2292,12 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
             state.multi_body_aggregate = report.multi_body;
             state.source_code = src;
             state.snapshots = report.snapshots;
+            // WP-W10 / K1: a fresh evaluation is an untruncated workspace again — the archive of a
+            // previous rollback no longer describes this source, and the named-body map is exactly
+            // this program's `let` bodies.
+            state.rollback_source = None;
+            state.rollback_step = None;
+            state.named_solids = report.solids;
             // S12: the audit must distinguish a manufactured part body from an auxiliary solid that
             // exists only as a boolean `tool`; the feature DAG is the only place that knows.
             state.snapshot_roles = classify_snapshot_body_roles(&ast, step_count);
@@ -2318,20 +2444,377 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                     format!("pass step_index between 0 and {last} (the last constructive step)"),
                 ));
             }
-            state.active_step_index = requested;
             let feature = state.snapshots[requested].feature_name.clone();
+            let span_end = state.snapshots[requested].source_span.end_byte;
+            // The full source a truncation starts from: while the workspace is rolled back its own
+            // `source_code` is already a prefix, so the span offsets must be applied to the archive.
+            let base_source = match &state.rollback_source {
+                Some(full) => full.clone(),
+                None => state.source_code.clone(),
+            };
+            // WP-W10 / K1: `step_index == the last step` of an *untruncated* workspace is a no-op —
+            // the workspace already is that timeline, so nothing is re-evaluated and nothing is
+            // truncated (the reported byte count is the length of the untouched source).
+            if requested == last && state.rollback_step.is_none() {
+                let handle = state.last_final_handle;
+                return Ok(tool_ok(
+                    name,
+                    SOURCE_WORKSPACE,
+                    json!({
+                        "requested_step_index": requested,
+                        "active_step_index": requested,
+                        "clamped": false,
+                        "step_count": state.snapshots.len(),
+                        "feature_name": feature,
+                        "rolled_back": false,
+                        "source_truncated_to_bytes": state.source_code.len(),
+                        "source_span_end_byte": span_end,
+                        "semicolon_synthesized": false,
+                        "final_handle_present": handle.is_some(),
+                        "final_handle": handle,
+                        "volume_after_mm3": measured_final_volume_mm3(state),
+                        "archived_step_volume_mm3": state.snapshots[requested].volume_after_mm3,
+                        "timeline_truncated": false,
+                        "note": "the workspace already ends at this step, so the request is a no-op: \
+                                 the source, the timeline and the final solid are unchanged",
+                    }),
+                    Some(format!(
+                        "Step {requested} ('{feature}') is already the last step of the workspace; nothing \
+                         was rolled back and the source was not touched."
+                    )),
+                ));
+            }
+            // WP-W10 / K1: the rollback is a **timeline truncation**, not a cursor move. The step's
+            // source span ends on the last token of its call (`)`), i.e. *before* the statement's
+            // terminator — measured on the shipped lexer, not assumed. The truncated program is then
+            // re-evaluated and *that* result becomes the workspace, so every solid-reading tool
+            // (mass, export, DFM, analyst channels) answers for step N.
+            let (prefix, semicolon_synthesized) = match truncated_statement(&base_source, span_end) {
+                Ok(value) => value,
+                Err(reason) => {
+                    return Ok(tool_unsupported(
+                        name,
+                        format!("step {requested} cannot be turned into a source prefix: {reason}"),
+                        "the rollback needs the step's source span to end on a complete statement of the \
+                         loaded source; re-evaluate the model with aether_apply_code_patch and retry",
+                    ))
+                }
+            };
+            let ast = match parse_aether_module(&prefix) {
+                Ok(ast) => ast,
+                Err(diagnostic) => {
+                    return Ok(tool_unsupported(
+                        name,
+                        format!(
+                            "the source truncated at step {requested} does not parse ({diagnostic}); the \
+                             workspace was left untouched"
+                        ),
+                        "the step's source span does not end on a parseable statement; roll back to a step \
+                         whose statement boundary is complete, or re-apply the source",
+                    ))
+                }
+            };
+            if ast.features.is_empty() {
+                return Ok(tool_unsupported(
+                    name,
+                    format!(
+                        "the source truncated at step {requested} declares no geometry pipeline, so there is \
+                         no solid to make the workspace's result"
+                    ),
+                    "roll back to a step that belongs to a `let <name> = <feature>(...)` pipeline",
+                ));
+            }
+            let report = match state
+                .evaluator
+                .lock()
+                .map_err(|_| "evaluator lock poisoned".to_string())?
+                .evaluate(&ast, &state.kernel)
+            {
+                Ok(report) => report,
+                Err(reason) => {
+                    return Ok(tool_unsupported(
+                        name,
+                        format!(
+                            "the source truncated at step {requested} cannot be evaluated: {reason}; the \
+                             workspace was left untouched"
+                        ),
+                        "the truncated program must be a complete, evaluable prefix of the loaded model; \
+                         roll back to a step whose statement ends a `let` pipeline",
+                    ))
+                }
+            };
+            // Honesty guard (D17): a truncation that does not *reproduce* the archived step would
+            // silently roll back to a different geometry than the timeline recorded. The step list
+            // must match exactly, and the replayed volume must agree with the snapshot's own
+            // `volume_after_mm3` to within the 1e-6 relative budget of an fp re-derivation.
+            if report.snapshots.len() != requested + 1 {
+                return Ok(tool_unsupported(
+                    name,
+                    format!(
+                        "truncating at step {requested} re-evaluated to {} step(s) instead of {}; the \
+                         rollback would not land on the requested step",
+                        report.snapshots.len(),
+                        requested + 1
+                    ),
+                    "re-evaluate the model with aether_apply_code_patch (the workspace timeline and the \
+                     source are out of sync) and retry the rollback",
+                ));
+            }
+            let archived_volume = state.snapshots[requested].volume_after_mm3;
+            let replayed_volume = report.snapshots[requested].volume_after_mm3;
+            let divergence = (replayed_volume - archived_volume).abs();
+            if divergence > 1e-6 * archived_volume.abs().max(1.0) {
+                return Ok(tool_unsupported(
+                    name,
+                    format!(
+                        "truncating at step {requested} re-evaluated to {replayed_volume:.9} mm^3 while the \
+                         timeline recorded {archived_volume:.9} mm^3 for that step (|Δ| = {divergence:.9} \
+                         mm^3); the replay does not reproduce the step, so it is not reported as a rollback"
+                    ),
+                    "re-evaluate the model with aether_apply_code_patch and retry; a step whose prefix \
+                     evaluates to different geometry cannot be rolled back to honestly",
+                ));
+            }
+            let step_count = report.snapshots.len();
+            let final_handle = report.final_handle;
+            let volume_after = final_handle.and_then(|handle| {
+                state
+                    .kernel
+                    .solid_metrics(handle)
+                    .ok()
+                    .map(|metrics| metrics.volume_mm3)
+            });
+            // `rolled_back` must mean "the workspace really changed". Rolling forward to the last
+            // step after an earlier truncation does change it; repeating the *same* rollback does
+            // not (same prefix, same cursor), and that is reported as `rolled_back: false` instead
+            // of a second success.
+            let changed = state.active_step_index != requested || state.source_code != prefix;
+            // A rollback to the final step puts the workspace back on its complete timeline, so the
+            // truncation archive is retired: the workspace is no longer truncated.
+            let at_end = requested == last;
+            state.rollback_source = if at_end { None } else { Some(base_source) };
+            state.rollback_step = if at_end { None } else { Some(requested) };
+            state.source_code = prefix;
+            state.last_final_handle = final_handle;
+            state.active_step_index = requested;
+            state.multi_body_aggregate = report.multi_body;
+            state.named_solids = report.solids;
+            debug_assert_eq!(
+                state.source_code.len(),
+                span_end + usize::from(semicolon_synthesized),
+                "the truncated source must be exactly the step's span plus the synthesized terminator"
+            );
             Ok(tool_ok(
                 name,
-                SOURCE_WORKSPACE,
+                SOURCE_KERNEL,
                 json!({
                     "requested_step_index": requested,
                     "active_step_index": requested,
                     "clamped": false,
-                    "step_count": state.snapshots.len(),
+                    "step_count": step_count,
                     "feature_name": feature,
+                    "rolled_back": changed,
+                    "source_truncated_to_bytes": state.source_code.len(),
+                    "source_span_end_byte": span_end,
+                    "semicolon_synthesized": semicolon_synthesized,
+                    "final_handle_present": final_handle.is_some(),
+                    "final_handle": final_handle,
+                    "volume_after_mm3": volume_after,
+                    "archived_step_volume_mm3": archived_volume,
+                    "timeline_truncated": !at_end,
+                    "note": format!(
+                        "the constructive timeline was truncated to step {requested}; the workspace source \
+                         now ends at that statement and the workspace's final solid is that step's result"
+                    ),
                 }),
-                Some(format!("Active constructive step = {} ('{}').", requested, feature)),
+                Some(format!(
+                    "Rolled back to step {requested} ('{feature}'): the source was truncated to \
+                     {} byte(s) and re-evaluated to {step_count} step(s); the workspace solid now measures \
+                     {} mm^3.",
+                    state.source_code.len(),
+                    volume_after
+                        .map(|v| format!("{v:.6}"))
+                        .unwrap_or_else(|| "n/a".to_string())
+                )),
             ))
+        }
+        // ------------------------------------------------------------------
+        // 1b. Multi-body interference (WP-W10 / K1)
+        // ------------------------------------------------------------------
+        "aether_check_interference" => {
+            // The named bodies of the last evaluation. `last_final_handle` only remembers one solid,
+            // so this channel is addressed through `named_solids` (see the field's docs).
+            if state.named_solids.is_empty() {
+                return Ok(tool_unsupported(
+                    name,
+                    "the workspace holds no evaluated *named* body, so no body pair can be checked for \
+                     interference (a solid imported with aether_import_step carries no `let` name)",
+                    "call aether_apply_code_patch with a program whose `let` bodies you want to compare, \
+                     e.g. `let a = box(...); let b = box(...) |> translate(dx = 10mm);`",
+                ));
+            }
+            let mut requested: Vec<String> = Vec::new();
+            match args.get("parts") {
+                None | Some(Value::Null) => {}
+                Some(Value::Array(items)) => {
+                    for item in items {
+                        let Some(text) = item.as_str() else {
+                            return Ok(tool_unsupported(
+                                name,
+                                "parts must be an array of `let` body names (strings)",
+                                "pass e.g. [\"a\", \"b\"], or omit parts to check every named solid",
+                            ));
+                        };
+                        if !requested.iter().any(|existing| existing == text) {
+                            requested.push(text.to_string());
+                        }
+                    }
+                }
+                Some(_) => {
+                    return Ok(tool_unsupported(
+                        name,
+                        "parts must be an array of `let` body names (strings)",
+                        "pass e.g. [\"a\", \"b\"], or omit parts to check every named solid",
+                    ))
+                }
+            }
+            let mut known: Vec<String> = state.named_solids.keys().cloned().collect();
+            known.sort();
+            let unknown: Vec<String> = requested
+                .iter()
+                .filter(|candidate| !state.named_solids.contains_key(candidate.as_str()))
+                .cloned()
+                .collect();
+            if !unknown.is_empty() {
+                return Ok(tool_unsupported(
+                    name,
+                    format!(
+                        "unknown `let` body name(s): {}; the workspace declares {}",
+                        unknown.join(", "),
+                        known.join(", ")
+                    ),
+                    format!(
+                        "pass a subset of the declared bodies ({}), or omit `parts` to check all of them",
+                        known.join(", ")
+                    ),
+                ));
+            }
+            let names: Vec<String> = if requested.is_empty() { known.clone() } else { requested };
+            if names.len() < 2 {
+                return Ok(tool_unsupported(
+                    name,
+                    format!(
+                        "a single body cannot interfere with itself; declare two `let` bodies ({} named \
+                         body/bodies available: {})",
+                        state.named_solids.len(),
+                        known.join(", ")
+                    ),
+                    "add a second `let` body (e.g. the same feature translated by a gap) or pass `parts` \
+                     naming at least two of the declared bodies",
+                ));
+            }
+            // Tessellate every named body through its owning backend. The triangle mesh is the
+            // narrow-phase input; a body the backend cannot mesh keeps its *real* bounding box, so
+            // the report degrades to its documented `partial_bbox_fallback` instead of claiming a
+            // precision the workspace does not have.
+            let mut parts: Vec<aether_assembly::interference::PartMesh> = Vec::with_capacity(names.len());
+            let mut part_rows: Vec<Value> = Vec::with_capacity(names.len());
+            let mut mesh_errors: Vec<String> = Vec::new();
+            for body in &names {
+                let handle = state.named_solids[body];
+                let metrics = match state.kernel.solid_metrics(handle) {
+                    Ok(metrics) => metrics,
+                    Err(reason) => {
+                        return Ok(tool_unsupported(
+                            name,
+                            format!(
+                                "body '{body}' (handle {handle}) cannot be measured by the workspace \
+                                 kernel: {reason}"
+                            ),
+                            "re-evaluate the model with aether_apply_code_patch; an unmeasured body is not \
+                             reported as interference-free",
+                        ))
+                    }
+                };
+                let (triangles, mesh_state, mesh_error) = match state.kernel.solid_mesh(handle) {
+                    Ok(mesh) => match mesh_to_triangles(&mesh) {
+                        // A mesh channel that answers with zero triangles is *not* an exact mesh:
+                        // the pair is then only checked on the bounding box, and that is reported.
+                        Ok(triangles) if triangles.is_empty() => {
+                            let reason = "the backend returned a mesh with no triangle".to_string();
+                            mesh_errors.push(format!("{body}: {reason}"));
+                            (Vec::new(), "bbox_only", json!(reason))
+                        }
+                        Ok(triangles) => (triangles, "triangle_mesh", Value::Null),
+                        Err(reason) => {
+                            mesh_errors.push(format!("{body}: {reason}"));
+                            (Vec::new(), "bbox_only", json!(reason))
+                        }
+                    },
+                    Err(reason) => {
+                        mesh_errors.push(format!("{body}: {reason}"));
+                        (Vec::new(), "bbox_only", json!(reason))
+                    }
+                };
+                part_rows.push(json!({
+                    "name": body,
+                    "handle": handle,
+                    "triangles": triangles.len(),
+                    "bbox_min_mm": metrics.bbox_min_mm,
+                    "bbox_max_mm": metrics.bbox_max_mm,
+                    "mesh": mesh_state,
+                    "mesh_error": mesh_error,
+                }));
+                parts.push(aether_assembly::interference::PartMesh::new(
+                    body.clone(),
+                    triangles,
+                    aether_assembly::interference::Aabb {
+                        min: metrics.bbox_min_mm,
+                        max: metrics.bbox_max_mm,
+                    },
+                ));
+            }
+            let report = aether_assembly::interference::interference_report(&parts);
+            let body_count = parts.len();
+            let pair_count = report.pairs.len();
+            let total_volume = report.interference_volume_mm3;
+            let clearance = report.min_distance_mm;
+            let accuracy = report.distance_accuracy.clone();
+            let mut payload = json!({
+                "part_count": body_count,
+                "part_names": names,
+                "parts": part_rows,
+                "report": serde_json::to_value(&report)
+                    .map_err(|error| format!("the interference report cannot be serialised: {error}"))?,
+                "mesh_missing": mesh_errors,
+                "note": "each named body is tessellated by its owning backend and the triangle meshes are \
+                         compared by aether_assembly::interference::interference_report; that report's \
+                         fields are passed through unchanged, and an empty `pairs` list is a clearance \
+                         verdict only when report.distance_accuracy says the meshes were exact",
+            });
+            if !mesh_errors.is_empty() {
+                // Explicitly degraded: name the bodies that fell back to their bounding box.
+                payload["degraded"] = json!(true);
+                payload["degraded_reason"] = json!(format!(
+                    "{} body/bodies carry no triangle mesh, so their pairs were evaluated on bounding \
+                     boxes only (distance_accuracy = {accuracy})",
+                    mesh_errors.len()
+                ));
+            }
+            let summary = match (pair_count, clearance) {
+                (0, Some(distance)) => format!(
+                    "Checked {body_count} named bodies: no interfering pair; the closest pair is \
+                     {distance:.6} mm apart."
+                ),
+                (0, None) => {
+                    format!("Checked {body_count} named bodies: no interfering pair and no body pair to measure.")
+                }
+                (pairs, _) => format!(
+                    "Checked {body_count} named bodies: {pairs} interfering pair(s), total interference \
+                     volume {total_volume:.6} mm^3."
+                ),
+            };
+            Ok(tool_ok(name, SOURCE_KERNEL, payload, Some(summary)))
         }
         // ------------------------------------------------------------------
         // 2. Topology / measurement
@@ -4099,6 +4582,11 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 state.snapshot_fillet_requests = classify_snapshot_fillet_requests(&ast, state.snapshots.len());
                 state.last_final_handle = report.final_handle;
                 state.active_step_index = state.snapshots.len().saturating_sub(1);
+                // WP-W10 / K1: the healed source is a full re-evaluation, so the workspace is an
+                // untruncated timeline again and the named bodies are the healed program's.
+                state.rollback_source = None;
+                state.rollback_step = None;
+                state.named_solids = report.solids;
             } else if !outcome.noop_patches.is_empty() {
                 // Nothing could be changed: report the no-op explicitly (review H1).
                 let reasons: Vec<String> = outcome
@@ -4298,13 +4786,14 @@ mod tests {
     #[test]
     fn tool_count_and_names_are_stable() {
         let tools = list_mcp_tools();
-        // 29 since WP-D6 added `aether_import_dxf` and `aether_import_iges` (2D drawing import,
-        // M05/M26). 27 after WP-D5 added `aether_import_step`; 26 after WP-I10 added
-        // `aether_parameter_sweep` (design table / parameter sweep, M10); 25 after WP-D1 added
-        // `aether_mass_properties`; 24 before it. The assertion stays exact — the count is pinned,
-        // not approximated; adding a tool must update the count and the pinned name list in the same
-        // change (see WP-D6 REPORT §4).
-        assert_eq!(tools.len(), 29);
+        // 30 since WP-W10/K1 added `aether_check_interference` (the multi-body narrow phase, which
+        // was library-only before). 29 since WP-D6 added `aether_import_dxf` and
+        // `aether_import_iges` (2D drawing import, M05/M26). 27 after WP-D5 added
+        // `aether_import_step`; 26 after WP-I10 added `aether_parameter_sweep` (design table /
+        // parameter sweep, M10); 25 after WP-D1 added `aether_mass_properties`; 24 before it. The
+        // assertion stays exact — the count is pinned, not approximated; adding a tool must update
+        // the count and the pinned name list in the same change (see WP-D6 REPORT §4).
+        assert_eq!(tools.len(), 30);
         let names: Vec<&str> = tools.iter().map(|t| t.name).collect();
         assert!(names.contains(&"aether_render_section_cut"));
         assert!(names.contains(&"aether_search_standard_parts"));
@@ -4313,9 +4802,10 @@ mod tests {
         assert!(names.contains(&"aether_import_step"));
         assert!(names.contains(&"aether_import_dxf"));
         assert!(names.contains(&"aether_import_iges"));
+        assert!(names.contains(&"aether_check_interference"));
         assert_eq!(
             names.iter().collect::<std::collections::HashSet<_>>().len(),
-            29,
+            30,
             "tool names must be unique"
         );
     }

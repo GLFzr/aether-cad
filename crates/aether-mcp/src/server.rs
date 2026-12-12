@@ -223,12 +223,12 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
         let tools = list_tools(&mut srv);
         assert_eq!(
             tools.len(),
-            29,
-            "must expose exactly 29 MCP tools (27 before WP-D6 added aether_import_dxf / aether_import_iges)"
+            30,
+            "must expose exactly 30 MCP tools (29 before WP-W10 added aether_check_interference)"
         );
         let names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().expect("tool name")).collect();
         let unique: std::collections::HashSet<&str> = names.iter().copied().collect();
-        assert_eq!(unique.len(), 29, "tool names must be unique");
+        assert_eq!(unique.len(), 30, "tool names must be unique");
         for tool in &tools {
             assert!(
                 tool["description"].as_str().map(|d| !d.is_empty()) == Some(true),
@@ -269,9 +269,10 @@ let valve = box(dx = length, dy = 80.0mm, dz = 50.0mm)\n    \
             "aether_import_step",
             "aether_import_dxf",
             "aether_import_iges",
+            "aether_check_interference",
         ];
         let expected_set: std::collections::HashSet<&str> = expected.iter().copied().collect();
-        assert_eq!(unique, expected_set, "29 tool names must stay stable");
+        assert_eq!(unique, expected_set, "30 tool names must stay stable");
     }
 
     #[test]
