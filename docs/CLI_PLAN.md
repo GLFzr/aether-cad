@@ -1,5 +1,13 @@
 # AETHER-CAD · CLI-first 深度实施计划（W10）—— 去 WebUI / AI 原生操作面
 
+> **实施状态（2026-12-12）**：W10.1 / W10.2 / W10.3 / W10.4 / W10.5 / W10.7 **已实施**（22 条命令、
+> C1–C8 验收矩阵、T1–T10 = 9 PASS + 1 PARTIAL）；**W10.6（TUI）按 §11 Q4(a) 单独立项，本轮零代码**。
+> 交付报告：`docs/evidence/waves/W10_CLI/REPORT.md`｜AI 闭环实录：`docs/evidence/waves/W10_CLI/AI_LOOP.md`
+> 用户手册：`docs/CLI.md`｜命令面矩阵：`docs/cli_parity.json`（实测 86 静态 + 4 context = 90，
+> 与本文件 §4.5/§9 的 76+4=80 存在**历史差异**，差异原因与计数规则见矩阵的 `plan_reference`/`counting_rule`）。
+> 实施期的两条口径修正：① C1 的双路等价用 **1e-9 相对容差**（OCCT 实例间末位抖动，逐字节相等不可达且会变成假门禁）；
+> ② `mcp-call` 对 `supported:false` 与产品命令统一为**拒绝（exit 3）**。
+
 状态：**计划冻结稿（本轮只做计划，不写实现）** · 日期：2026-12-09 · 基线：master `47985ab`（W9 修复 + 门禁）
 决策前提（已确认）：**采用 A 方案 = AI 原生 CLI（结构化 JSON）**；TUI 的 Rust 依赖已获批，但**本轮不实施**；
 WebUI 不删除，降级为可选的人类视图；内核与 DSL 是唯一事实源，CLI 不得引入第二套数据模型。

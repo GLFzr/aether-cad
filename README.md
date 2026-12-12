@@ -71,6 +71,30 @@ cargo run -p aether-app -- --build-turbofan
 cargo run -p aether-app -- --build-chassis
 ```
 
+## CLI（`aether-app <command>`：AI 原生操作面）
+
+同一个 `aether-app` 二进制既是 HTTP/WebUI 服务器，也是**确定性 CLI**：每条命令在进程内直接调用 `LiveAppBackend::dispatch_http`（无端口、无网络栈），所以 CLI 与 WebUI 读的是**同一份**内核 JSON——不是第二套模型。完整契约（命令表、JSON 信封、退出码、AI 调用序列、能力边界）见 **[docs/CLI.md](./docs/CLI.md)**；`help --json` 是机器可读的命令目录，与文档由 `crates/aether-app/tests/wp_w10_cli_docs.rs`（C8）逐字对账。
+
+```bash
+# 发现
+aether-app help --json          # 22 条命令 + usage/flags/phase
+aether-app capabilities         # 29 个 MCP 工具（--schema 带 inputSchema）
+aether-app version              # 版本 + 信封 schema_version（当前 "1.0"）
+
+# 建模 → 检查 → 交付 → 回读
+aether-app eval   --source 'let base = box(dx = 20.0mm, dy = 20.0mm, dz = 10.0mm);'
+aether-app steps  --source '<同一段源>'
+aether-app mass   --source '<同一段源>' --density 2700
+aether-app export stp --source '<同一段源>' --out build/part.stp
+aether-app import step build/part.stp
+```
+
+- **输出纪律**：stdout 恰好一个 JSON（默认 compact，`--pretty` 给人），日志走 stderr，二进制只走 `--out`/`--stdout`；`--out` 先写临时文件再原子改名，失败不留半截文件。
+- **退出码**（稳定 API）：`0` 成功 / `2` 用法错误 / `3` 内核拒绝 / `4` 内核故障 / `5` IO 错误；失败信封里的 `error.reason` 是内核原句逐字透传。
+- **`script <file.json>`**：一个进程里按序跑多条命令、共享同一内核工作区（`anchors add` 之后能读到；两个独立进程做不到）。
+- **发布形态**：仍是单 exe；发布时另附一份同字节的 `aether.exe` 副本，便于 `aether eval …` 这样的直接调用（`argv[0]` 不参与判断；副本由发布流程复制，仓库内无打包脚本）。**双击入口不变**：`apps/desktop-shell/aether-workbench.bat` 依旧执行 `--serve 7878 --ui --open` 打开 WebUI。
+- **未做**：TUI（按 `docs/CLI_PLAN.md` §11 Q4a 单独立项）、`mcp-batch`、`--session-dir`、shell 补全（逐条见 `docs/CLI.md` §9）。
+
 ## Known / Remaining Boundaries（Phase 16 收口的未覆盖项，逐条见 `docs/PHASE16_REPORT.md` §5）
 
 - **解析模式（analytic，库级非默认路径）仍有 Gate-S S 类残余**：产品默认（OCCT）构建按真实覆盖结算；两组数字、逐条 case 映射与负责 WP 写在 `docs/PHASE16_REPORT.md`，不得用「产品 0」掩盖解析侧残余。
