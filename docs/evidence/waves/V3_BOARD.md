@@ -1,0 +1,49 @@
+# V3 演进度板（Lead 总控 · Phase 18–25 · 27 WP / 8 波）
+
+> **基线**：`master @ 36b5091`（含 V3 计划与交接文档入库）。
+> **状态取值**：`pending` / `dispatched` / `in_review` / `merged` / `blocked`。
+> **纪律**：每 WP 必须「实现代理（Proven-Red + REPORT.md）→ 独立无记忆审查代理（破坏性验证 + REVIEW.md=可信）」双闭环后才能合并 `master`。Lead 不写业务代码、不代签审查。
+
+---
+
+## 1. 波次总表
+
+| 波次 | WP | 并发 | 状态 | 波尾门禁证据 |
+|---|---|---|---|---|
+| **Wave 1** | WP-18.1 / WP-18.4 / WP-20.1 | 3 | `dispatched` | 待跑 |
+| Wave 2 | WP-18.2 / WP-20.2 | 2 | `pending` | — |
+| Wave 3 | WP-18.3 / WP-20.3 / WP-21.1 | 3 | `pending` | — |
+| Wave 4 | WP-19.1 / WP-21.2 / WP-22.1 / WP-24.1 | 4 | `pending` | — |
+| Wave 5 | WP-19.2 / WP-23.1 / WP-24.2+24.3 | 3 | `pending` | — |
+| Wave 6 | WP-19.3 / WP-20.4 / WP-21.3 / WP-22.2 / WP-23.2 / WP-24.5 | 6 | `pending` | — |
+| Wave 7 | WP-22.3 / WP-23.3 / WP-24.4 / WP-18.5 | 4 | `pending` | — |
+| Wave 8 | WP-25.1 | 1 | `pending` | — |
+
+---
+
+## 2. WP 明细台账
+
+| WP | 标题 | 分支 | 工作树 | 构建目录 | 实现 | 审查 | 状态 |
+|---|---|---|---|---|---|---|---|
+| WP-18.1 | OCCT 跨平台 FFI 编译基建 + `BinTools` 检查桥 | `task/wp-18-1` | `.worktrees/wp-18-1` | `target/wt/wp-18-1` | `running` | `—` | `dispatched` |
+| WP-18.4 | `disc32` 性能、抽壳根治、`R02/R03`/`S09` 接线 | `task/wp-18-4` | `.worktrees/wp-18-4` | `target/wt/wp-18-4` | `running` | `—` | `dispatched` |
+| WP-20.1 | `PlanarSketchSolver` 工业化扩充 | `task/wp-20-1` | `.worktrees/wp-20-1` | `target/wt/wp-20-1` | `running` | `—` | `dispatched` |
+
+---
+
+## 3. 环境基线（本机实测，已写进每份任务书）
+
+- 工具链：`cargo 1.99.0` / `rustc 1.99.0` @ `C:\Users\zsfzr\.cargo\bin`（必须先入 `PATH`）。
+- OCCT：`OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD`（`inc/` + `win64/vc14/lib`，实测 **20 个 .lib**，无 `TKHLR`/`TKDEIGES`）。
+- 磁盘：`G:` 可用 674 GB；每个 worktree 构建约 8–12 GB，波尾必须 `rm -rf target/wt/<wp>`。
+- 并发：`cargo -j 1`、`RUST_TEST_THREADS=1`（OCCT C++ FFI 并发会 0xc0000005）。
+- 沙箱：`.git` 的 Windows 文件权限已由 Lead 修复（`WRITE_OWNER` 已补），恢复命令在 `.acl-recovery/acl-backup-*.json.ps1`。
+
+---
+
+## 4. 阻塞与裁决日志
+
+| 时间 | 事项 | 处置 |
+|---|---|---|
+| 2026-12-13 | V3 计划与交接文档为未跟踪文件，worktree 从 master 建出后将读不到蓝图 | Lead 先提交 `abaa4e6`，再建工作树（基线 `36b5091`） |
+| 2026-12-13 | `git` 无法创建 `.git/index.lock`（沙箱令牌在 `.git` 上只有 `(S,X)`） | 按 `diagnose-windows-sandbox-acl` 单命令诊断+修复，`WRITE_OWNER` 已验证；原操作复跑通过 |
