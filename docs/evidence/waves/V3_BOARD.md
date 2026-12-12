@@ -27,7 +27,7 @@
 |---|---|---|---|---|---|---|---|
 | WP-18.1 | OCCT 跨平台 FFI 编译基建 + `BinTools` 检查桥 | `task/wp-18-1` | `.worktrees/wp-18-1` | `target/wt/wp-18-1` | `running` | `—` | `dispatched` |
 | WP-18.4 | `disc32` 性能、抽壳根治、`R02/R03`/`S09` 接线 | `task/wp-18-4` | `.worktrees/wp-18-4` | `target/wt/wp-18-4` | `running` | `—` | `dispatched` |
-| WP-20.1 | `PlanarSketchSolver` 工业化扩充 | `task/wp-20-1` | `.worktrees/wp-20-1` | `target/wt/wp-20-1` | `running` | `—` | `dispatched` |
+| WP-20.1 | `PlanarSketchSolver` 工业化扩充 | `task/wp-20-1` | `.worktrees/wp-20-1` | `target/wt/wp-20-1` | `done 490ebd7` | `running (review-20-1)` | `in_review` |
 
 ---
 
