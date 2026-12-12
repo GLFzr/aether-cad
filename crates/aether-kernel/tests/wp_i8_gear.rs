@@ -22,10 +22,10 @@
 //! Helix and thread witnesses compare the measured body against their own definition-level
 //! closed forms (`2*pi*turns*r_c*A` for a screw sweep, ISO 68-1 core+ridge for the thread).
 
-#![cfg(feature = "occt")]
-
-// The involute-gear / helical / thread witnesses need the OCCT NURBS bridge, which
-#![cfg(windows)]
+// The involute-gear / helical / thread witnesses need the OCCT NURBS bridge. `build.rs` compiles
+// that bridge with MSVC (`cl.exe` / `lib.exe`), so `has_nurbs_ffi` can never be set on a non-Windows
+// host and every assert below would panic there for a toolchain reason rather than a geometry one.
+#![cfg(all(feature = "occt", windows))]
 
 use aether_contracts::{
     ConstructiveOpKind, GeometryKernelTrait, HelicalSweepSpec, InvoluteGearSpec, MetricThreadSpec, SourceSpanContract,

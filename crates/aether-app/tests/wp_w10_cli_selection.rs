@@ -609,7 +609,11 @@ fn rollback_to_the_last_step_is_a_legal_no_op() {
     // the OCCT bridge (3789.92 vs 3839.03 mm^3), and this test runs in both builds, so it measures
     // the full model first instead of pinning either number.
     let baseline = invoke(&["mass", "--source", FILLET_SOURCE]);
-    assert_eq!(baseline.code, 0, "baseline mass must succeed; stderr={}", baseline.stderr);
+    assert_eq!(
+        baseline.code, 0,
+        "baseline mass must succeed; stderr={}",
+        baseline.stderr
+    );
     let before = number(&baseline.json()["data"], "volume_mm3");
 
     let run = invoke(&["rollback", "1", "--source", FILLET_SOURCE]);
