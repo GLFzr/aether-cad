@@ -4,13 +4,13 @@ use aether_contracts::{
     SelfHealingWarningContract, SemanticPredicateContract, SemanticSelectorContract, SourceSpanContract,
     SurfaceTypeTag, TopologyDomain,
 };
-use aether_math::sketch_solver::{PlanarSketchSolver, SketchConstraint};
 use aether_math::units::Quantity;
 use std::any::Any;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 
-use crate::ast::{BinaryOp, Expr, ModuleAst, PipelineCall, SketchDecl, SketchItemAst};
+use crate::ast::{BinaryOp, Expr, ModuleAst, PipelineCall};
+use crate::sketch::{SketchLoop, SketchProfile, SketchSections};
 
 /// WP-K11 (M20): the optional **N-ary boolean** capability of the concrete kernel.
 ///
@@ -365,7 +365,7 @@ impl IncrementalDagEvaluator {
         let env = parameter_env(module, overrides)?;
         // Solids emitted by earlier pipelines, addressable by their `let` name.
         let mut solid_env: HashMap<String, u64> = HashMap::new();
-        let solved_sketches = solve_module_sketches(&module.sketches)?;
+        let solved_sketches = crate::sketch::solve_sketches(&module.sketches, &env);
 
         let mut snapshots = Vec::new();
         let mut cache_hits = 0usize;
@@ -387,7 +387,7 @@ impl IncrementalDagEvaluator {
         for pipeline in &module.features {
             current_handle = None;
             for call in &pipeline.steps {
-                let eval_args = eval_call_args(call, &env, &solid_env, &solved_sketches)?;
+                let eval_args = eval_call_args(call, &env, &solid_env)?;
                 // Every solid argument is an operand: the body it names is consumed by this
                 // pipeline and is therefore not a root of the program.
                 for (_, value) in &eval_args {
@@ -868,15 +868,31 @@ fn eval_call_args(
     call: &PipelineCall,
     env: &HashMap<String, f64>,
     solid_env: &HashMap<String, u64>,
-    solved_sketches: &HashMap<String, Vec<[f64; 2]>>,
 ) -> Result<Vec<(String, EvalVal)>, String> {
     let mut out = Vec::with_capacity(call.args.len());
     for a in &call.args {
+        // WP-20.2: a `sketch` argument is a **name**, never an arithmetic value. It is handed to the
+        // feature as text whether or not the name resolves to a usable section, so the feature (and
+        // not the generic identifier resolver) reports "that sketch has no closed contour". The
+        // audited lie lived exactly here: an unresolved sketch name used to fall through to the
+        // generic resolver, and a name that did resolve was re-read by the feature as an optional
+        // argument whose absence silently produced a default rectangle.
         if a.name == "sketch" {
-            if let Expr::Ident(id, _) = &a.value {
-                if solved_sketches.contains_key(id) {
+            match &a.value {
+                Expr::Ident(id, _) => {
                     out.push((a.name.clone(), EvalVal::Text(id.clone())));
                     continue;
+                }
+                Expr::String(id, _) => {
+                    out.push((a.name.clone(), EvalVal::Text(id.clone())));
+                    continue;
+                }
+                _ => {
+                    return Err(
+                        "argument 'sketch' must name a `sketch` block (an identifier or a quoted \
+                         string); it is a section reference, not a value"
+                            .to_string(),
+                    )
                 }
             }
         }
@@ -1387,184 +1403,207 @@ fn build_drill_tool(
     kernel.create_cylinder(r, depth, center, axis, tag)
 }
 
-fn solve_module_sketches(sketches: &[SketchDecl]) -> Result<HashMap<String, Vec<[f64; 2]>>, String> {
-    let mut map = HashMap::new();
-    for sk in sketches {
-        if sk.items.is_empty() {
-            continue;
-        }
-        let mut solver = PlanarSketchSolver::default();
-        let mut pt_ids: HashMap<String, usize> = HashMap::new();
-        let mut pt_order: Vec<String> = Vec::new();
-        let mut line_ids: HashMap<String, usize> = HashMap::new();
-        let mut line_pairs: Vec<(usize, usize)> = Vec::new();
-        let mut circle_ids: HashMap<String, usize> = HashMap::new();
-
-        for item in &sk.items {
-            match item {
-                SketchItemAst::Point { name, x, y, fixed } => {
-                    let id = solver.add_point(*x, *y, *fixed);
-                    pt_ids.insert(name.clone(), id);
-                    pt_order.push(name.clone());
-                }
-                SketchItemAst::Line { name, p1, p2 } => {
-                    if let (Some(&i1), Some(&i2)) = (pt_ids.get(p1), pt_ids.get(p2)) {
-                        let id = solver.add_line(i1, i2);
-                        line_ids.insert(name.clone(), id);
-                        line_pairs.push((i1, i2));
-                    }
-                }
-                SketchItemAst::Circle {
-                    name,
-                    center,
-                    radius,
-                    fixed_radius,
-                } => {
-                    if let Some(&cid) = pt_ids.get(center) {
-                        let id = solver.add_circle(cid, *radius, *fixed_radius);
-                        circle_ids.insert(name.clone(), id);
-                    }
-                }
-                SketchItemAst::Constraint { kind, args, scalar } => match kind.as_str() {
-                    "horizontal" => {
-                        if let Some(&l) = args.first().and_then(|a| line_ids.get(a)) {
-                            solver.add_constraint(SketchConstraint::Horizontal { line: l });
-                        }
-                    }
-                    "vertical" => {
-                        if let Some(&l) = args.first().and_then(|a| line_ids.get(a)) {
-                            solver.add_constraint(SketchConstraint::Vertical { line: l });
-                        }
-                    }
-                    "parallel" => {
-                        if let (Some(&l1), Some(&l2)) = (
-                            args.first().and_then(|a| line_ids.get(a)),
-                            args.get(1).and_then(|a| line_ids.get(a)),
-                        ) {
-                            solver.add_constraint(SketchConstraint::Parallel { line1: l1, line2: l2 });
-                        }
-                    }
-                    "perpendicular" => {
-                        if let (Some(&l1), Some(&l2)) = (
-                            args.first().and_then(|a| line_ids.get(a)),
-                            args.get(1).and_then(|a| line_ids.get(a)),
-                        ) {
-                            solver.add_constraint(SketchConstraint::Perpendicular { line1: l1, line2: l2 });
-                        }
-                    }
-                    "coincident" => {
-                        if let (Some(&p1), Some(&p2)) = (
-                            args.first().and_then(|a| pt_ids.get(a)),
-                            args.get(1).and_then(|a| pt_ids.get(a)),
-                        ) {
-                            solver.add_constraint(SketchConstraint::Coincident { p1, p2 });
-                        }
-                    }
-                    "distance" => {
-                        if let (Some(&p1), Some(&p2), Some(d)) = (
-                            args.first().and_then(|a| pt_ids.get(a)),
-                            args.get(1).and_then(|a| pt_ids.get(a)),
-                            *scalar,
-                        ) {
-                            solver.add_constraint(SketchConstraint::DistancePointPoint { p1, p2, dist: d });
-                        }
-                    }
-                    "tangent" => {
-                        if let (Some(&l), Some(&c)) = (
-                            args.first().and_then(|a| line_ids.get(a)),
-                            args.get(1).and_then(|a| circle_ids.get(a)),
-                        ) {
-                            solver.add_constraint(SketchConstraint::TangentLineCircle { line: l, circle: c });
-                        }
-                    }
-                    "symmetric" => {
-                        if let (Some(&p1), Some(&p2), Some(&ax)) = (
-                            args.first().and_then(|a| pt_ids.get(a)),
-                            args.get(1).and_then(|a| pt_ids.get(a)),
-                            args.get(2).and_then(|a| line_ids.get(a)),
-                        ) {
-                            solver.add_constraint(SketchConstraint::SymmetricPointsAboutAxis { p1, p2, axis_line: ax });
-                        }
-                    }
-                    "dist_line" => {
-                        if let (Some(&pt), Some(&ln), Some(d)) = (
-                            args.first().and_then(|a| pt_ids.get(a)),
-                            args.get(1).and_then(|a| line_ids.get(a)),
-                            *scalar,
-                        ) {
-                            solver.add_constraint(SketchConstraint::DistancePointLine {
-                                point: pt,
-                                line: ln,
-                                dist: d,
-                            });
-                        }
-                    }
-                    _ => {}
-                },
-            }
-        }
-        let _res = solver.solve(30, 1e-9);
-        let loop_pts = extract_closed_sketch_loop(&solver, &pt_ids, &pt_order, &line_pairs);
-        if loop_pts.len() >= 3 {
-            map.insert(sk.name.clone(), loop_pts);
-        }
-    }
-    Ok(map)
+/// Where the section of an `extrude` / `revolve` / `sweep` step comes from.
+enum SectionSource {
+    /// A solved `sketch` block (outer contour + holes).
+    Sketch(SketchProfile),
+    /// The documented explicit rectangle form (`width` + `depth`, or the revolve/sweep equivalent).
+    Rectangle(Vec<[f64; 2]>),
 }
 
-fn extract_closed_sketch_loop(
-    solver: &PlanarSketchSolver,
-    pt_ids: &HashMap<String, usize>,
-    pt_order: &[String],
-    line_pairs: &[(usize, usize)],
-) -> Vec<[f64; 2]> {
-    if line_pairs.len() >= 3 {
-        let mut adj: HashMap<usize, Vec<usize>> = HashMap::new();
-        for &(a, b) in line_pairs {
-            if a != b {
-                adj.entry(a).or_default().push(b);
-                adj.entry(b).or_default().push(a);
+/// Resolve the section of one extrude/revolve/sweep step — **without** any implicit default.
+///
+/// WP-20.2 removed the audited "no usable contour -> silently build a 100 x 80 mm rectangle" path.
+/// The rules are:
+///
+/// * `sketch = <name>` is authoritative. A name that does not resolve to a solved section is an
+///   error naming the sketch; the feature never substitutes a shape of its own.
+/// * Without a `sketch` argument the caller must state **every** dimension of the documented
+///   rectangle form. A missing one used to fall back to 100 mm / 80 mm (extrude), 10/30/40 mm
+///   (revolve) or 12/8 mm (sweep); those defaults are gone, because a feature that invents a
+///   dimension produces a part nobody asked for.
+fn resolve_section(
+    op: &str,
+    args: &[(String, EvalVal)],
+    solved_sketches: &SketchSections,
+    feature_warning: &mut Option<SelfHealingWarningContract>,
+) -> Result<SectionSource, String> {
+    if let Some((_, value)) = args.iter().find(|(name, _)| name == "sketch") {
+        let EvalVal::Text(name) = value else {
+            return Err(format!(
+                "{op}: argument 'sketch' must name a `sketch` block, got {}",
+                value.type_name()
+            ));
+        };
+        let profile = solved_sketches.get(name).map_err(|reason| {
+            format!(
+                "{op}: {reason}. {op} refuses to substitute its own rectangle for a section it \
+                 cannot build"
+            )
+        })?;
+        if !profile.is_verbatim() {
+            // The snapshot has one warning slot. If the feature already reported one (the owning
+            // backend can), the arc note is appended to that reason instead of replacing it, so no
+            // degradation is lost.
+            let reason = format!(
+                "sketch '{}': {} partial arc(s) were chorded with a {:.1e} mm sagitta; {} open \
+                 line(s)/arc(s) and {} closed contour(s) outside the section were reported but are \
+                 not part of it. The extruded contour is the closed loops only; circles and lines \
+                 stay exact.",
+                profile.name,
+                profile.arc_chord_count,
+                profile.arc_sagitta_mm,
+                profile.open_chain_count,
+                profile.unused_contours
+            );
+            if let Some(existing) = feature_warning.as_mut() {
+                existing.reason = format!("{} | {reason}", existing.reason);
+                return Ok(SectionSource::Sketch(profile.clone()));
             }
+            *feature_warning = Some(SelfHealingWarningContract {
+                feature_name: op.to_string(),
+                requested_value_mm: 0.0,
+                fallback_value_mm: profile.arc_sagitta_mm,
+                reason,
+                offending_edge_ids: Vec::new(),
+                suggested_code_patch: "Use full circles (a 360 deg `arc`, or `circle`) for an exact \
+                                       analytic section, or reduce the arc count."
+                    .to_string(),
+            });
         }
-        // Walk from the first vertex in a degree>=2 component to recover the closed boundary loop
-        let cycle_start = line_pairs
-            .iter()
-            .map(|&(a, _)| a)
-            .find(|a| adj.get(a).is_some_and(|nbrs| nbrs.len() >= 2));
-        if let Some(start) = cycle_start {
-            let mut visited = Vec::new();
-            let mut prev = usize::MAX;
-            let mut curr = start;
-            for _ in 0..=line_pairs.len() {
-                visited.push(curr);
-                let Some(nbrs) = adj.get(&curr) else {
-                    break;
-                };
-                let next_opt = nbrs
-                    .iter()
-                    .copied()
-                    .find(|&nb| nb != prev && (nb == start || !visited.contains(&nb)));
-                match next_opt {
-                    Some(next) if next == start && visited.len() >= 3 => {
-                        return visited
-                            .into_iter()
-                            .map(|id| [solver.points[id].x, solver.points[id].y])
-                            .collect();
-                    }
-                    Some(next) => {
-                        prev = curr;
-                        curr = next;
-                    }
-                    None => break,
-                }
-            }
-        }
+        return Ok(SectionSource::Sketch(profile.clone()));
     }
-    pt_order
-        .iter()
-        .filter_map(|name| pt_ids.get(name))
-        .map(|&id| [solver.points[id].x, solver.points[id].y])
-        .collect()
+
+    let has = |key: &str| args.iter().any(|(name, _)| name == key);
+    let scalar = |key: &str| get_scalar(args, key, f64::NAN);
+    let rectangle: Vec<[f64; 2]> = match op {
+        "extrude" => {
+            if !has("width") || !has("depth") {
+                return Err(
+                    "extrude: needs `sketch = <name>` or **both** `width` and `depth`. The implicit \
+                     100 x 80 mm rectangle (width/depth defaults) was a silent lie and is no longer \
+                      built; state the section explicitly"
+                        .to_string(),
+                );
+            }
+            let w = positive_dimension("extrude", "width", scalar("width")?)?;
+            let d = positive_dimension("extrude", "depth", scalar("depth")?)?;
+            vec![[0.0, 0.0], [w, 0.0], [w, d], [0.0, d]]
+        }
+        "revolve" => {
+            if !has("inner_radius") || !has("outer_radius") || !has("height") {
+                return Err(
+                    "revolve: needs `sketch = <name>` or **all** of `inner_radius`, `outer_radius` \
+                     and `height`. The implicit 10/30/40 mm rectangle (argument defaults) was a \
+                     silent lie and is no longer built; state the profile explicitly"
+                        .to_string(),
+                );
+            }
+            let r_in = non_negative_dimension("revolve", "inner_radius", scalar("inner_radius")?)?;
+            let r_out = positive_dimension("revolve", "outer_radius", scalar("outer_radius")?)?;
+            let height = positive_dimension("revolve", "height", scalar("height")?)?;
+            vec![[r_in, 0.0], [r_out, 0.0], [r_out, height], [r_in, height]]
+        }
+        "sweep" => {
+            if !has("width") || !has("height") {
+                return Err(
+                    "sweep: needs `sketch = <name>` or **both** `width` and `height`. The implicit \
+                     12 x 8 mm rectangle (argument defaults) was a silent lie and is no longer \
+                     built; state the section explicitly"
+                        .to_string(),
+                );
+            }
+            let w = positive_dimension("sweep", "width", scalar("width")?)?;
+            let h = positive_dimension("sweep", "height", scalar("height")?)?;
+            vec![
+                [-w * 0.5, -h * 0.5],
+                [w * 0.5, -h * 0.5],
+                [w * 0.5, h * 0.5],
+                [-w * 0.5, h * 0.5],
+            ]
+        }
+        other => return Err(format!("{other}: unknown section source")),
+    };
+    Ok(SectionSource::Rectangle(rectangle))
+}
+
+/// The in-plane basis `extrude_polygon` uses internally, so a circular contour lands on exactly the
+/// same plane as a polygonal one.
+fn sketch_plane_axes(normal: [f64; 3]) -> ([f64; 3], [f64; 3], [f64; 3]) {
+    let norm = (normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]).sqrt();
+    let z = if norm > 0.0 {
+        [normal[0] / norm, normal[1] / norm, normal[2] / norm]
+    } else {
+        [0.0, 0.0, 1.0]
+    };
+    let hint = if z[0].abs() < 0.9 {
+        [1.0, 0.0, 0.0]
+    } else {
+        [0.0, 1.0, 0.0]
+    };
+    let dot = hint[0] * z[0] + hint[1] * z[1] + hint[2] * z[2];
+    let mut x = [hint[0] - z[0] * dot, hint[1] - z[1] * dot, hint[2] - z[2] * dot];
+    let xn = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
+    if xn > 0.0 {
+        x = [x[0] / xn, x[1] / xn, x[2] / xn];
+    }
+    let y = [
+        z[1] * x[2] - z[2] * x[1],
+        z[2] * x[0] - z[0] * x[2],
+        z[0] * x[1] - z[1] * x[0],
+    ];
+    (x, y, z)
+}
+
+/// Build one solid from a solved section: outer contour minus every hole.
+///
+/// Circles are extruded as exact analytic cylinders (a ring section therefore becomes an exact
+/// annulus, not its bounding rectangle); polygons go through the kernel's profile extrusion. The
+/// holes are cut with the kernel's batched subtract so both the analytic and the OCCT backend take
+/// their own fast path.
+fn extrude_section(
+    kernel: &dyn GeometryKernelTrait,
+    batch: &BatchKernel<'_>,
+    profile: &SketchProfile,
+    origin: [f64; 3],
+    normal: [f64; 3],
+    distance: f64,
+    draft_deg: f64,
+    tag: &str,
+) -> Result<u64, String> {
+    let build = |loop_: &SketchLoop, what: &str| -> Result<u64, String> {
+        match loop_ {
+            SketchLoop::Polygon(points) => kernel.extrude_polygon(points, origin, normal, distance, draft_deg, tag),
+            SketchLoop::Circle { center, radius } => {
+                if draft_deg.abs() > 1e-12 {
+                    return Err(format!(
+                        "{tag}: the {what} contour of sketch '{}' is a circle and the extrusion \
+                         requests draft = {draft_deg} deg; a drafted circular contour is a cone \
+                         shell and is not part of this work package. Remove the draft or draw the \
+                         contour with lines",
+                        profile.name
+                    ));
+                }
+                let (ax, ay, _az) = sketch_plane_axes(normal);
+                let center3d = [
+                    origin[0] + ax[0] * center[0] + ay[0] * center[1],
+                    origin[1] + ax[1] * center[0] + ay[1] * center[1],
+                    origin[2] + ax[2] * center[0] + ay[2] * center[1],
+                ];
+                kernel.create_cylinder(*radius, distance, center3d, normal, tag)
+            }
+        }
+    };
+
+    let base = build(&profile.outer, "outer")?;
+    if profile.holes.is_empty() {
+        return Ok(base);
+    }
+    let mut tools = Vec::with_capacity(profile.holes.len());
+    for hole in &profile.holes {
+        tools.push(build(hole, "hole")?);
+    }
+    batch.subtract_many(kernel, base, &tools, tag)
 }
 
 // ============================================================================
@@ -2577,7 +2616,7 @@ fn execute_call_on_kernel(
     call: &PipelineCall,
     args: &[(String, EvalVal)],
     var_name: &str,
-    solved_sketches: &HashMap<String, Vec<[f64; 2]>>,
+    solved_sketches: &SketchSections,
     feature_invariants: &mut Vec<FeatureInvariantReport>,
     // D-023 out-of-band degradation channel: set when the executed feature reported a warning.
     feature_warning: &mut Option<SelfHealingWarningContract>,
@@ -2592,19 +2631,18 @@ fn execute_call_on_kernel(
             Ok((h, ConstructiveOpKind::Extrude, var_name.to_string()))
         }
         "extrude" => {
-            let sk_name = get_text(args, "sketch", "")?;
             let dist = positive_dimension("extrude", "distance", get_scalar(args, "distance", 50.0)?)?;
             let draft = get_scalar(args, "draft", 0.0)?;
             let origin = get_vec3(args, "origin", [0.0, 0.0, 0.0])?;
             let normal = get_vec3(args, "normal", [0.0, 0.0, 1.0])?;
-            let pts_owned: Vec<[f64; 2]> = if let Some(sk) = solved_sketches.get(&sk_name) {
-                sk.clone()
-            } else {
-                let w = positive_dimension("extrude", "width", get_scalar(args, "width", 100.0)?)?;
-                let d = positive_dimension("extrude", "depth", get_scalar(args, "depth", 80.0)?)?;
-                vec![[0.0, 0.0], [w, 0.0], [w, d], [0.0, d]]
+            let h = match resolve_section("extrude", args, solved_sketches, feature_warning)? {
+                SectionSource::Sketch(profile) => {
+                    extrude_section(kernel, batch, &profile, origin, normal, dist, draft, &tag)?
+                }
+                SectionSource::Rectangle(points) => {
+                    kernel.extrude_polygon(&points, origin, normal, dist, draft, &tag)?
+                }
             };
-            let h = kernel.extrude_polygon(&pts_owned, origin, normal, dist, draft, &tag)?;
             if let Some(base) = cur_handle {
                 let merged = kernel.boolean_op(base, h, ConstructiveOpKind::BooleanUnion, &tag)?;
                 Ok((merged, ConstructiveOpKind::BooleanUnion, tag))
@@ -2613,17 +2651,32 @@ fn execute_call_on_kernel(
             }
         }
         "revolve" => {
-            let sk_name = get_text(args, "sketch", "")?;
             let angle = get_scalar(args, "angle", 360.0)?;
             let axis_origin = get_vec3(args, "axis_origin", [0.0, 0.0, 0.0])?;
             let axis_dir = get_vec3(args, "axis", [0.0, 0.0, 1.0])?;
-            let profile: Vec<[f64; 2]> = if let Some(sk) = solved_sketches.get(&sk_name) {
-                sk.clone()
-            } else {
-                let r_in = non_negative_dimension("revolve", "inner_radius", get_scalar(args, "inner_radius", 10.0)?)?;
-                let r_out = positive_dimension("revolve", "outer_radius", get_scalar(args, "outer_radius", 30.0)?)?;
-                let h = positive_dimension("revolve", "height", get_scalar(args, "height", 40.0)?)?;
-                vec![[r_in, 0.0], [r_out, 0.0], [r_out, h], [r_in, h]]
+            let profile: Vec<[f64; 2]> = match resolve_section("revolve", args, solved_sketches, feature_warning)? {
+                SectionSource::Sketch(section) => {
+                    if !section.holes.is_empty() {
+                        return Err(format!(
+                            "revolve: sketch '{}' has {} hole(s); a revolved section is a single \
+                             (radius, height) profile, so revolve a section without holes",
+                            section.name,
+                            section.holes.len()
+                        ));
+                    }
+                    match &section.outer {
+                        SketchLoop::Polygon(points) => points.clone(),
+                        SketchLoop::Circle { .. } => {
+                            return Err(format!(
+                                "revolve: sketch '{}' has a circular outer contour, which carries no \
+                                 (radius, height) profile to revolve; draw the section with \
+                                 `point`/`line`, or use `cylinder(...)`",
+                                section.name
+                            ))
+                        }
+                    }
+                }
+                SectionSource::Rectangle(points) => points,
             };
             let h = kernel.revolve_profile(&profile, axis_origin, axis_dir, angle, &tag)?;
             if let Some(base) = cur_handle {
@@ -2634,18 +2687,28 @@ fn execute_call_on_kernel(
             }
         }
         "sweep" => {
-            let sk_name = get_text(args, "sketch", "")?;
-            let profile: Vec<[f64; 2]> = if let Some(sk) = solved_sketches.get(&sk_name) {
-                sk.clone()
-            } else {
-                let w = positive_dimension("sweep", "width", get_scalar(args, "width", 12.0)?)?;
-                let h = positive_dimension("sweep", "height", get_scalar(args, "height", 8.0)?)?;
-                vec![
-                    [-w * 0.5, -h * 0.5],
-                    [w * 0.5, -h * 0.5],
-                    [w * 0.5, h * 0.5],
-                    [-w * 0.5, h * 0.5],
-                ]
+            let profile: Vec<[f64; 2]> = match resolve_section("sweep", args, solved_sketches, feature_warning)? {
+                SectionSource::Sketch(section) => {
+                    if !section.holes.is_empty() {
+                        return Err(format!(
+                            "sweep: sketch '{}' has {} hole(s); a swept section must be a single \
+                             closed contour",
+                            section.name,
+                            section.holes.len()
+                        ));
+                    }
+                    match &section.outer {
+                        SketchLoop::Polygon(points) => points.clone(),
+                        SketchLoop::Circle { .. } => {
+                            return Err(format!(
+                                "sweep: sketch '{}' has a circular outer contour; a swept circular \
+                                 section is not a documented DSL form (use `revolve` or `cylinder`)",
+                                section.name
+                            ))
+                        }
+                    }
+                }
+                SectionSource::Rectangle(points) => points,
             };
             let len = positive_dimension("sweep", "length", get_scalar(args, "length", 80.0)?)?;
             let bend = get_scalar(args, "bend_offset", 25.0)?;

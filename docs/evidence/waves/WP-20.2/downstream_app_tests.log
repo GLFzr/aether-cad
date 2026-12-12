@@ -1,0 +1,41 @@
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: Visual Studio toolset 14.44.35207 taken from the standard install path (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\bin\Hostx64\x64\cl.exe)
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: native bridges built: OCCT_ROOT=G:/newcad/target/wt/wp-20-2\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:/newcad/target/wt/wp-20-2\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), target x86_64/msvc
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\wp-20-2\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 17.87s
+     Running tests\wp_d4_drawing_export.rs (G:/newcad/target/wt/wp-20-2\debug\deps\wp_d4_drawing_export-21808266897ab63f.exe)
+
+running 4 tests
+test drawing_channel_refuses_without_a_dimension_source ... ok
+test drawing_dimension_source_includes_sketch_constraints ... ok
+test drawing_dims_match_3d_1e6_via_http ... ok
+test dxf_has_dimension_and_text_via_http ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests\wp_slie_lie_fixes.rs (G:/newcad/target/wt/wp-20-2\debug\deps\wp_slie_lie_fixes-917a9ca772a920e7.exe)
+
+running 8 tests
+test aggregate_export_is_disclosed_not_silent ... ok
+test comments_only_program_is_refused_not_reported_successful ... ok
+test explicit_union_consumes_roots_and_is_not_aggregated ... ok
+test huge_dimension_is_refused_with_reason_and_no_stale_snapshots ... ok
+test multi_let_program_reports_every_body_with_degraded_aggregate ... ok
+test s16_clean_fillet_on_product_default_is_exact_and_not_mislabelled ... ok
+test single_root_program_is_unchanged ... ok
+test tiny_dimension_is_refused_with_reason_and_no_stale_snapshots ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests\wp_w10_cli_contract.rs (G:/newcad/target/wt/wp-20-2\debug\deps\wp_w10_cli_contract-3801f281d431aae6.exe)
+
+running 6 tests
+test an_unsupported_kernel_answer_is_refused_by_both_modules ... ok
+test c1_cli_eval_equals_the_http_route_for_every_source ... ok
+test c5_a_failed_export_never_leaves_a_file_behind ... ok
+test c5_failures_are_non_zero_and_carry_the_kernel_sentence ... ok
+test c6_the_cli_runs_offline_with_an_empty_path ... ok
+test c7_two_identical_runs_are_identical_apart_from_timing ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s
+
+EXIT=0

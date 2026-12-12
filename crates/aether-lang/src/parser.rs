@@ -4,6 +4,7 @@ use aether_contracts::{
 };
 use aether_math::units::{Dimension, Quantity};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 use crate::ast::{
     BinaryOp, Expr, FeaturePipeline, MateDecl, MateKindDecl, ModuleAst, NamedArg, ParamDecl, PartDecl, PartSourceDecl,
@@ -136,15 +137,26 @@ impl<'a> Parser<'a> {
         let mut pmi_tags = Vec::new();
         let mut parts = Vec::new();
         let mut mates = Vec::new();
+        // WP-20.2: parameters declared so far, valued in their **base unit** (mm for lengths,
+        // radians for angles, raw for dimensionless — exactly the evaluator's `parameter_env`).
+        // `@param(min = base * 0.5)` / `@param(max = ...)` are real expressions now; evaluating
+        // them here is possible because declarations are ordered, and any name that is not yet
+        // declared is a loud compile error instead of a silently ignored bound.
+        let mut param_env: HashMap<String, f64> = HashMap::new();
+        // The declared unit of every parameter parsed so far, so a bound expression that mixes
+        // dimensions (`@param(min = 10mm)` on a `deg` parameter) is a compile error.
+        let mut param_units: HashMap<String, PhysicalUnit> = HashMap::new();
 
         while self.peek().kind != TokenKind::Eof {
             match &self.peek().kind {
                 TokenKind::At => {
-                    self.advance();
+                    let at_tok = self.advance();
                     let attr = self.expect_ident(None)?;
                     let mut args = Vec::new();
+                    let mut args_end = attr.span;
                     if self.peek().kind == TokenKind::LParen {
                         args = self.parse_arg_list()?;
+                        args_end = self.tokens[self.pos.saturating_sub(1)].span;
                     }
                     if attr.lexeme == "param" {
                         // Followed by `param name [: Type] = val;`
@@ -196,27 +208,30 @@ impl<'a> Parser<'a> {
                         let mut tol_lo_unit: Option<PhysicalUnit> = None;
                         for a in &args {
                             match a.name.as_str() {
-                                "group" => {
-                                    if let Expr::String(ref s, _) = a.value {
-                                        group = s.clone();
+                                "group" => match a.value {
+                                    Expr::String(ref s, _) => group = s.clone(),
+                                    _ => {
+                                        return Err(self.diag(
+                                            "@param(group = ...) must be a quoted string",
+                                            "Write e.g. `@param(group = \"Mounting\", min = 20mm)`.",
+                                        ))
                                     }
-                                }
+                                },
+                                // WP-20.2: a bound is an *expression*, not only a bare literal.
+                                // `base * 0.5`, `-5mm`, `(2 + 1) * pitch` all used to be dropped
+                                // silently (the synthetic default bound stayed), which made the
+                                // declared envelope a lie. Anything that cannot be evaluated is a
+                                // compile error here.
                                 "min" => {
-                                    if let Expr::Number { value, .. } = a.value {
-                                        min = value;
-                                        min_declared = true;
-                                    }
+                                    min = self.eval_param_number(&a.value, unit, &param_env, "@param(min)")?;
+                                    min_declared = true;
                                 }
                                 "max" => {
-                                    if let Expr::Number { value, .. } = a.value {
-                                        max = value;
-                                        max_declared = true;
-                                    }
+                                    max = self.eval_param_number(&a.value, unit, &param_env, "@param(max)")?;
+                                    max_declared = true;
                                 }
                                 "step" => {
-                                    if let Expr::Number { value, .. } = a.value {
-                                        step = value;
-                                    }
+                                    step = self.eval_param_number(&a.value, unit, &param_env, "@param(step)")?;
                                 }
                                 "upper_tol" | "lower_tol" => {
                                     if tol_symmetric {
@@ -242,7 +257,15 @@ impl<'a> Parser<'a> {
                                         tol_lo_unit = Some(unit);
                                     }
                                 }
-                                _ => {}
+                                other => {
+                                    // WP-20.2: an unrecognised @param argument used to be dropped
+                                    // in silence, so `@param(mni = 5mm)` looked like a bound while
+                                    // doing nothing.
+                                    return Err(self.diag(
+                                        &format!("unknown @param argument '{other}'"),
+                                        "Supported arguments: group, min, max, step, upper_tol, lower_tol.",
+                                    ));
+                                }
                             }
                         }
                         if tol_explicit {
@@ -273,7 +296,7 @@ impl<'a> Parser<'a> {
                             tol_unit = Some(declared_unit.unwrap_or(PhysicalUnit::Dimensionless));
                         }
                         params.push(ParamDecl {
-                            name: pname.lexeme,
+                            name: pname.lexeme.clone(),
                             group,
                             min,
                             max,
@@ -288,14 +311,21 @@ impl<'a> Parser<'a> {
                             tolerance_declared_by_explicit: tol_explicit,
                             literal_span: lit_span,
                         });
+                        param_env.insert(
+                            pname.lexeme.clone(),
+                            Quantity::from_contract_unit(default_val, unit).value,
+                        );
+                        param_units.insert(pname.lexeme, unit);
                     } else {
                         pmi_tags.push(PmiAnnotationDecl {
                             kind: attr.lexeme,
                             args,
-                            span: attr.span,
+                            span: merge_span(at_tok.span, args_end),
                         });
                         if self.peek().kind == TokenKind::Semi {
-                            self.advance();
+                            let semi = self.advance();
+                            let last = pmi_tags.len() - 1;
+                            pmi_tags[last].span = merge_span(pmi_tags[last].span, semi.span);
                         }
                     }
                 }
@@ -328,7 +358,7 @@ impl<'a> Parser<'a> {
                         self.advance();
                     }
                     params.push(ParamDecl {
-                        name: pname.lexeme,
+                        name: pname.lexeme.clone(),
                         group: "Parameters".into(),
                         min: 0.1,
                         max: default_val * 4.0 + 10.0,
@@ -343,30 +373,39 @@ impl<'a> Parser<'a> {
                         tolerance_declared_by_explicit: false,
                         literal_span: lit_span,
                     });
+                    param_env.insert(
+                        pname.lexeme.clone(),
+                        Quantity::from_contract_unit(default_val, unit).value,
+                    );
+                    param_units.insert(pname.lexeme, unit);
                 }
                 TokenKind::Ident(kw) if kw == "sketch" => {
                     let start = self.advance();
                     let sname = self.expect_ident(None)?;
                     let (entities, items) = self.parse_sketch_block()?;
+                    // WP-20.2: the closing brace ends the block, not the `sketch` keyword; a
+                    // lossless rewriter must be able to replace the whole declaration.
+                    let block_end = self.tokens[self.pos.saturating_sub(1)].span;
                     sketches.push(SketchDecl {
                         name: sname.lexeme,
                         entities,
                         items,
-                        span: start.span,
+                        span: merge_span(start.span, block_end),
                     });
                 }
                 TokenKind::Ident(kw) if kw == "surface" => {
                     let start = self.advance();
                     let sname = self.expect_ident(None)?;
                     let _ = self.skip_brace_block()?;
+                    let block_end = self.tokens[self.pos.saturating_sub(1)].span;
                     surfaces.push(SurfaceDecl {
                         name: sname.lexeme,
                         kind: "G3Nurbs".into(),
-                        span: start.span,
+                        span: merge_span(start.span, block_end),
                     });
                 }
                 TokenKind::Ident(kw) if kw == "let" => {
-                    self.advance();
+                    let let_tok = self.advance();
                     let var = self.expect_ident(None)?;
                     self.expect_kind(&TokenKind::Eq, "=")?;
                     let mut steps = Vec::new();
@@ -380,6 +419,7 @@ impl<'a> Parser<'a> {
                         var_name: var.lexeme,
                         steps,
                         semi_span: semi.span,
+                        span: merge_span(let_tok.span, semi.span),
                     });
                 }
                 // WP-D2 / M01: assembly entry subset. `part(...)` / `mate(...)` are top-level
@@ -583,21 +623,39 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Parse one `sketch <name> { … }` body.
+    ///
+    /// WP-20.2 rewrite. Three audited silent-losses lived in this function:
+    ///
+    /// 1. **Units were discarded.** `point p = [1in, 0.0];` became `1.0` and was then read as one
+    ///    *millimetre*, so the sketch was 25.4x too small with no diagnostic. Coordinates, radii and
+    ///    angles are now parsed as real [`Expr`] nodes, which keep the literal's `PhysicalUnit` and
+    ///    are evaluated against the module environment (`@param` driven geometry works).
+    /// 2. **A negative scalar lost its sign.** `distance(p0, p1, -30.0)` recorded `+30.0`: the `-`
+    ///    token fell into the catch-all branch and only the magnitude reached the solver. A negative
+    ///    length is now an explicit evaluation error, never a silently positive constraint.
+    /// 3. **Unknown tokens were skipped.** Anything the arg loop did not recognise was consumed and
+    ///    dropped, so a typo produced a constraint that quietly meant something else. It is now a
+    ///    compile error that names the offending token.
+    ///
+    /// Every item also records its own statement [`SourceSpanContract`] (keyword → `;`) for the
+    /// lossless rewriter of WP-20.3.
     fn parse_sketch_block(&mut self) -> Result<(Vec<String>, Vec<SketchItemAst>), CompilerDiagnostic> {
         self.expect_kind(&TokenKind::LBrace, "{")?;
         let mut entities = Vec::new();
         let mut items = Vec::new();
         while self.peek().kind != TokenKind::RBrace && self.peek().kind != TokenKind::Eof {
             if let TokenKind::Ident(kw) = self.peek().kind.clone() {
+                let start = self.peek().span;
                 match kw.as_str() {
                     "point" => {
                         self.advance();
                         let pname = self.expect_ident(None)?.lexeme;
                         self.expect_kind(&TokenKind::Eq, "=")?;
                         self.expect_kind(&TokenKind::LBracket, "[")?;
-                        let x = self.parse_signed_number()?;
+                        let x = self.parse_expr()?;
                         self.expect_kind(&TokenKind::Comma, ",")?;
-                        let y = self.parse_signed_number()?;
+                        let y = self.parse_expr()?;
                         self.expect_kind(&TokenKind::RBracket, "]")?;
                         let mut fixed = false;
                         if let TokenKind::Ident(ref fkw) = self.peek().kind {
@@ -606,15 +664,14 @@ impl<'a> Parser<'a> {
                                 self.advance();
                             }
                         }
-                        if self.peek().kind == TokenKind::Semi {
-                            self.advance();
-                        }
+                        let semi = self.expect_kind(&TokenKind::Semi, ";")?;
                         entities.push(pname.clone());
                         items.push(SketchItemAst::Point {
                             name: pname,
                             x,
                             y,
                             fixed,
+                            span: merge_span(start, semi.span),
                         });
                     }
                     "line"
@@ -630,11 +687,14 @@ impl<'a> Parser<'a> {
                         self.expect_kind(&TokenKind::Comma, ",")?;
                         let p2 = self.expect_ident(None)?.lexeme;
                         self.expect_kind(&TokenKind::RParen, ")")?;
-                        if self.peek().kind == TokenKind::Semi {
-                            self.advance();
-                        }
+                        let semi = self.expect_kind(&TokenKind::Semi, ";")?;
                         entities.push(lname.clone());
-                        items.push(SketchItemAst::Line { name: lname, p1, p2 });
+                        items.push(SketchItemAst::Line {
+                            name: lname,
+                            p1,
+                            p2,
+                            span: merge_span(start, semi.span),
+                        });
                     }
                     "circle"
                         if self
@@ -647,7 +707,7 @@ impl<'a> Parser<'a> {
                         self.expect_kind(&TokenKind::LParen, "(")?;
                         let center = self.expect_ident(None)?.lexeme;
                         self.expect_kind(&TokenKind::Comma, ",")?;
-                        let radius = self.parse_signed_number()?;
+                        let radius = self.parse_expr()?;
                         self.expect_kind(&TokenKind::RParen, ")")?;
                         let mut fixed_radius = false;
                         if let TokenKind::Ident(ref fkw) = self.peek().kind {
@@ -656,82 +716,262 @@ impl<'a> Parser<'a> {
                                 self.advance();
                             }
                         }
-                        if self.peek().kind == TokenKind::Semi {
-                            self.advance();
-                        }
+                        let semi = self.expect_kind(&TokenKind::Semi, ";")?;
                         entities.push(cname.clone());
                         items.push(SketchItemAst::Circle {
                             name: cname,
                             center,
                             radius,
                             fixed_radius,
+                            span: merge_span(start, semi.span),
                         });
                     }
-                    "horizontal" | "vertical" | "parallel" | "perpendicular" | "distance" | "coincident"
-                    | "tangent" | "symmetric" | "dist_line"
+                    "arc"
                         if self
                             .tokens
                             .get(self.pos + 1)
-                            .is_some_and(|t| t.kind == TokenKind::LParen) =>
+                            .is_some_and(|t| matches!(t.kind, TokenKind::Ident(_))) =>
                     {
-                        let ckind = self.advance().lexeme;
+                        self.advance();
+                        let aname = self.expect_ident(None)?.lexeme;
                         self.expect_kind(&TokenKind::LParen, "(")?;
-                        let mut cargs = Vec::new();
-                        let mut scalar = None;
-                        while self.peek().kind != TokenKind::RParen && self.peek().kind != TokenKind::Eof {
-                            match self.peek().kind.clone() {
-                                TokenKind::Ident(id) => {
-                                    cargs.push(id);
-                                    self.advance();
-                                }
-                                TokenKind::Number { value, .. } => {
-                                    scalar = Some(value);
-                                    self.advance();
-                                }
-                                TokenKind::Comma => {
-                                    self.advance();
-                                }
-                                _ => {
-                                    self.advance();
-                                }
+                        let center = self.expect_ident(None)?.lexeme;
+                        self.expect_kind(&TokenKind::Comma, ",")?;
+                        let radius = self.parse_expr()?;
+                        self.expect_kind(&TokenKind::Comma, ",")?;
+                        let start_angle_deg = self.parse_expr()?;
+                        self.expect_kind(&TokenKind::Comma, ",")?;
+                        let end_angle_deg = self.parse_expr()?;
+                        self.expect_kind(&TokenKind::RParen, ")")?;
+                        let mut fixed_radius = false;
+                        if let TokenKind::Ident(ref fkw) = self.peek().kind {
+                            if fkw == "fixed" {
+                                fixed_radius = true;
+                                self.advance();
                             }
                         }
-                        self.expect_kind(&TokenKind::RParen, ")")?;
-                        if self.peek().kind == TokenKind::Semi {
-                            self.advance();
+                        let semi = self.expect_kind(&TokenKind::Semi, ";")?;
+                        entities.push(aname.clone());
+                        items.push(SketchItemAst::Arc {
+                            name: aname,
+                            center,
+                            radius,
+                            start_angle_deg,
+                            end_angle_deg,
+                            fixed_radius,
+                            span: merge_span(start, semi.span),
+                        });
+                    }
+                    ckind
+                        if sketch_constraint_entity_arity(ckind).is_some()
+                            && self
+                                .tokens
+                                .get(self.pos + 1)
+                                .is_some_and(|t| t.kind == TokenKind::LParen) =>
+                    {
+                        let ckind = self.advance().lexeme;
+                        let entity_args = sketch_constraint_entity_arity(&ckind).unwrap_or(0);
+                        self.expect_kind(&TokenKind::LParen, "(")?;
+                        let mut cargs = Vec::new();
+                        let mut scalar_expr: Option<Expr> = None;
+                        let mut scalar_unit = PhysicalUnit::Millimeter;
+                        for index in 0..entity_args {
+                            if index > 0 {
+                                self.expect_kind(&TokenKind::Comma, ",")?;
+                            }
+                            cargs.push(self.expect_ident(None)?.lexeme);
                         }
+                        if self.peek().kind == TokenKind::Comma {
+                            self.advance();
+                            if !self.is_expr_start() {
+                                let t = self.peek().clone();
+                                return Err(self.diag(
+                                    &format!(
+                                        "constraint '{ckind}' expects a numeric value after the comma, found '{}'",
+                                        t.lexeme
+                                    ),
+                                    "Write e.g. `distance(p0, p1, 30.0mm);`.",
+                                ));
+                            }
+                            let expr = self.parse_expr()?;
+                            scalar_unit = sketch_scalar_unit(&expr);
+                            scalar_expr = Some(expr);
+                        }
+                        let rparen = self.expect_kind(&TokenKind::RParen, ")")?;
+                        let semi = self.expect_kind(&TokenKind::Semi, ";")?;
+                        // Keep the literal path (a compile-time constant in mm / deg) for callers
+                        // that read `scalar` as a plain number; an expression keeps its AST form and
+                        // is evaluated against the module environment by the evaluator.
+                        let scalar = scalar_expr
+                            .as_ref()
+                            .and_then(|e| self.eval_const_length(e.clone()).ok());
                         items.push(SketchItemAst::Constraint {
                             kind: ckind,
                             args: cargs,
                             scalar,
+                            scalar_unit,
+                            scalar_expr,
+                            span: merge_span(merge_span(start, rparen.span), semi.span),
                         });
                     }
-                    other => {
+                    other if SKETCH_ENTITY_KINDS.contains(&other) => {
+                        // A **declaration-only** entity kind: `sketch flange { line, arc }`.
+                        // It contributes no geometry (there is nothing to solve), so it is recorded
+                        // for the AST consumer and the block stays empty — and an empty sketch is
+                        // refused loudly by the extrusion instead of being replaced by a rectangle.
+                        // Anything *else* bare is a typo and stays an error.
                         entities.push(other.to_string());
                         self.advance();
-                        if self.peek().kind == TokenKind::Comma {
+                        while self.peek().kind == TokenKind::Comma {
                             self.advance();
                         }
                     }
+                    other => {
+                        // WP-20.2: a bare identifier used to be swallowed as an "entity" with no
+                        // geometry behind it, which made a typo look like a declared item.
+                        return Err(self.diag(
+                            &format!("unknown sketch statement '{other}'"),
+                            "Supported: point, line, circle, arc, horizontal, vertical, parallel, \
+                             perpendicular, coincident, distance, dist_line, tangent, symmetric, \
+                             angle, equal_length, equal_radius, concentric, midpoint, \
+                             point_on_circle, point_on_line, fix_x, fix_y, tangent_arc_line, \
+                             tangent_arc_arc.",
+                        ));
+                    }
                 }
             } else {
-                self.advance();
+                let t = self.peek().clone();
+                return Err(self.diag(
+                    &format!("unexpected token '{}' inside a sketch block", t.lexeme),
+                    "Sketch items are `point`, `line`, `circle`, `arc` and constraints, each ending \
+                     with `;`.",
+                ));
             }
         }
         self.expect_kind(&TokenKind::RBrace, "}")?;
         Ok((entities, items))
     }
 
-    fn parse_signed_number(&mut self) -> Result<f64, CompilerDiagnostic> {
-        let sign = if self.peek().kind == TokenKind::Minus {
-            self.advance();
-            -1.0
-        } else {
-            1.0
-        };
-        match self.advance().kind {
-            TokenKind::Number { value, .. } => Ok(sign * value),
-            _ => Err(self.diag("Expected numeric coordinate", "Provide e.g. `10.0mm`")),
+    /// True when the next token can start an expression (used to detect the optional numeric tail
+    /// of a sketch constraint such as `distance(p0, p1, 30mm)`).
+    fn is_expr_start(&self) -> bool {
+        // An identifier is a legal start here: the constraint's entity arity is already known, so
+        // whatever comes after the last entity argument is the numeric value, and a parameter name is
+        // a perfectly good value (`distance(p0, p1, pitch)`).
+        matches!(
+            self.peek().kind,
+            TokenKind::Number { .. } | TokenKind::Minus | TokenKind::Plus | TokenKind::LParen | TokenKind::Ident(_)
+        )
+    }
+
+    /// Fold a constraint's numeric argument to millimetres / degrees at parse time.
+    ///
+    /// Only literal arithmetic (no identifiers) is folded, so `scalar` stays a plain number for
+    /// callers that never see the module environment (`aether-app` / `aether-mcp` drawing seeds).
+    /// A parametric constraint keeps its expression in `scalar_expr` and is folded by the
+    /// evaluator against the real parameter values.
+    fn eval_const_length(&self, expr: Expr) -> Result<f64, CompilerDiagnostic> {
+        match expr {
+            Expr::Number { value, unit, .. } => Ok(normalise_sketch_scalar(value, unit)),
+            Expr::UnaryNeg(inner, _) => Ok(-self.eval_const_length(*inner)?),
+            Expr::Binary { op, left, right, .. } => {
+                let l = self.eval_const_length(*left)?;
+                let r = self.eval_const_length(*right)?;
+                Ok(match op {
+                    BinaryOp::Add => l + r,
+                    BinaryOp::Sub => l - r,
+                    BinaryOp::Mul => l * r,
+                    BinaryOp::Div => {
+                        if r == 0.0 {
+                            return Err(
+                                self.diag("division by zero in a sketch constraint", "Write a non-zero divisor.")
+                            );
+                        }
+                        l / r
+                    }
+                })
+            }
+            _ => Err(self.diag("not a constant", "Use a literal.")),
+        }
+    }
+
+    /// Evaluate one `@param(min/max/step = …)` expression into the **parameter's declared unit**.
+    ///
+    /// The expression is first folded to base units (mm for lengths, radians for angles, raw for
+    /// dimensionless, mirroring `aether_lang::evaluator::parameter_env`) and then divided by the
+    /// value of one declared unit, so `param x = 20mm; @param(min = x * 0.5)` yields `10` and the
+    /// same declaration on an inch parameter yields `0.3937`. A unit-less literal is read in the
+    /// parameter's own unit (the convention [`crate::tolerance`] already uses). A literal whose
+    /// physical dimension contradicts the parameter is a compile error, never a silent mix.
+    fn eval_param_number(
+        &self,
+        expr: &Expr,
+        declared_unit: PhysicalUnit,
+        env: &HashMap<String, f64>,
+        what: &str,
+    ) -> Result<f64, CompilerDiagnostic> {
+        let base = self.eval_param_base(expr, declared_unit, env, what)?;
+        let factor = Quantity::from_contract_unit(1.0, declared_unit).value;
+        Ok(base / factor)
+    }
+
+    fn eval_param_base(
+        &self,
+        expr: &Expr,
+        declared_unit: PhysicalUnit,
+        env: &HashMap<String, f64>,
+        what: &str,
+    ) -> Result<f64, CompilerDiagnostic> {
+        let target = Quantity::from_contract_unit(1.0, declared_unit).dim;
+        match expr {
+            Expr::Number { value, unit, .. } => {
+                if *unit == PhysicalUnit::Dimensionless {
+                    // Read in the parameter's own unit.
+                    let factor = Quantity::from_contract_unit(1.0, declared_unit).value;
+                    return Ok(value * factor);
+                }
+                let quantity = Quantity::from_contract_unit(*value, *unit);
+                if quantity.dim != target {
+                    return Err(self.diag(
+                        &format!(
+                            "{what} is written in {:?}, but the parameter is declared in {:?}",
+                            unit, declared_unit
+                        ),
+                        "Use a unit of the same physical dimension (mm/cm/m/in for lengths, \
+                         deg/rad for angles).",
+                    ));
+                }
+                Ok(quantity.value)
+            }
+            Expr::UnaryNeg(inner, _) => Ok(-self.eval_param_base(inner, declared_unit, env, what)?),
+            Expr::Ident(name, _) => env.get(name).copied().ok_or_else(|| {
+                self.diag(
+                    &format!("{what} references '{name}', which is not a parameter declared above this line"),
+                    "Declare the parameter first, or write a literal such as `10mm`.",
+                )
+            }),
+            Expr::Binary { op, left, right, .. } => {
+                let l = self.eval_param_base(left, declared_unit, env, what)?;
+                let r = self.eval_param_base(right, declared_unit, env, what)?;
+                match op {
+                    BinaryOp::Add => Ok(l + r),
+                    BinaryOp::Sub => Ok(l - r),
+                    BinaryOp::Mul => Ok(l * r),
+                    BinaryOp::Div => {
+                        if r == 0.0 {
+                            return Err(self.diag(
+                                &format!("{what} divides by zero"),
+                                "Write a non-zero divisor in the bound expression.",
+                            ));
+                        }
+                        Ok(l / r)
+                    }
+                }
+            }
+            _ => Err(self.diag(
+                &format!("{what} must be a numeric expression"),
+                "Write e.g. `@param(min = 10mm, max = base * 2.0)`.",
+            )),
         }
     }
 
@@ -1448,6 +1688,50 @@ impl<'a> Parser<'a> {
             ));
         }
         Ok(sign * quantity.value)
+    }
+}
+
+/// WP-20.2: how many **entity** references each sketch constraint takes before its optional numeric
+/// argument (`distance(p0, p1, 30mm)` = 2 entities + 1 scalar). An unknown keyword is `None`, which
+/// makes the block parser reject it by name instead of swallowing a typo.
+///
+/// The list is the union of the constraints the DSL documents and the `aether-math`
+/// `PlanarSketchSolver` implements (WP-20.1 added the second half), so the DSL surface and the solver
+/// cannot drift apart silently.
+pub fn sketch_constraint_entity_arity(kind: &str) -> Option<usize> {
+    Some(match kind {
+        "horizontal" | "vertical" | "fix_x" | "fix_y" => 1,
+        "parallel" | "perpendicular" | "coincident" | "tangent" | "distance" | "dist_line" | "angle"
+        | "equal_length" | "equal_radius" | "concentric" | "midpoint" | "point_on_circle" | "point_on_line"
+        | "tangent_arc_line" | "tangent_arc_arc" => 2,
+        "symmetric" => 3,
+        _ => return None,
+    })
+}
+
+/// Sketch entity keywords that may appear **without** geometry (`sketch s { line, arc }`), i.e. a
+/// declaration of which entity kinds a sketch is planned to use.
+const SKETCH_ENTITY_KINDS: [&str; 4] = ["point", "line", "circle", "arc"];
+
+/// The physical unit a sketch constraint's numeric argument was written in.
+fn sketch_scalar_unit(expr: &Expr) -> PhysicalUnit {
+    match expr {
+        Expr::Number { unit, .. } => *unit,
+        Expr::UnaryNeg(inner, _) => sketch_scalar_unit(inner),
+        Expr::Binary { left, .. } => sketch_scalar_unit(left),
+        _ => PhysicalUnit::Dimensionless,
+    }
+}
+
+/// Normalise a sketch constraint's numeric literal exactly like the evaluator reads scalars: an
+/// angle stays in degrees (the solver's `angle_deg`), every length unit becomes millimetres, and a
+/// dimensionless number is read as millimetres. The sign is preserved — the audited loss was a
+/// dropped `-` in `distance(p0, p1, -30.0)`.
+pub fn normalise_sketch_scalar(value: f64, unit: PhysicalUnit) -> f64 {
+    if unit == PhysicalUnit::Degree {
+        value
+    } else {
+        Quantity::from_contract_unit(value, unit).value
     }
 }
 

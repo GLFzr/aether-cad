@@ -1,0 +1,126 @@
+{
+  "wp": "WP-20.2",
+  "title": ".aether 草图语言修复、AST 完整 Span 与纯 Rust solve_sketch_json — proven-red 记录",
+  "base_commit": "e00604f05d9dffe5477e1ca5de5512fcbd65df07",
+  "base_commit_short": "e00604f",
+  "base_branch": "task/wp-20-2 (工作树 HEAD；派单书写的 master @ 4198d10 该分支的祖先，实测分支尖为 e00604f)",
+  "captured_at": "2026-12-13",
+  "toolchain": {
+    "rustc": "1.99.0",
+    "cargo_target_dir": "G:/newcad/target/wt/wp-20-2",
+    "rust_test_threads": 1,
+    "cargo_jobs": 1
+  },
+  "pre_fix_implementation": {
+    "note": "把 crates/aether-lang/src/{ast.rs,parser.rs,evaluator.rs,lib.rs} 用 git checkout 恢复到 HEAD，并临时移走 src/sketch.rs（新文件），只保留 tests/wp202_proven_red.rs；此时基线代码编译通过、6 条用例全部跑红。随后 git apply 还原施工改动。",
+    "command": "cargo test -j 1 -p aether-lang --test wp202_proven_red",
+    "exit_code": 101,
+    "log": "docs/evidence/waves/WP-20.2/proven_red_run1.log",
+    "summary": "test result: FAILED. 0 passed; 6 failed; 0 ignored",
+    "cases": [
+      {
+        "name": "sketch_coordinate_units_are_not_dropped",
+        "defect": "① 解析丢单位",
+        "expected_after_fix": "1in x 1in x 1in 体积 = 25.4^3 = 16387.064 mm^3",
+        "observed_pre_fix": "25.400000000000 (rel 9.984e-1)：`1in` 被读成 1 mm，成品小 25.4 倍",
+        "root_cause": "parser.rs::parse_signed_number 只取 TokenKind::Number.value，unit 被丢弃（草图点坐标/圆半径/圆弧角度全部受影响）"
+      },
+      {
+        "name": "negative_constraint_scalar_keeps_its_sign",
+        "defect": "② 丢负号",
+        "expected_after_fix": "scalar == -30.0，并且负长度约束被显式拒绝",
+        "observed_pre_fix": "scalar == 30.0（`assertion left == right failed`），即 -30 被静默翻成正 30",
+        "root_cause": "parse_sketch_block 的约束参数循环里 `TokenKind::Minus` 落入 `_ => { self.advance(); }` 兜底分支，只有幅值进入 scalar"
+      },
+      {
+        "name": "at_param_bound_expression_is_not_ignored",
+        "defect": "③ @param 表达式缺失",
+        "expected_after_fix": "@param(min = base * 0.5, max = base * 2.0) 在 base = 40mm 下得 min = 20.0 / max = 80.0，且 min_declared = true",
+        "observed_pre_fix": "min_declared == false，min 停留在合成默认 20*0.1 = 2.0（表达式被静默丢弃）",
+        "root_cause": "parse_module 只接受 `if let Expr::Number { value, .. } = a.value`，任何表达式（Binary/UnaryNeg/Ident）都被忽略"
+      },
+      {
+        "name": "extrude_without_a_section_does_not_invent_a_100x80_rectangle",
+        "defect": "④ 草图无有效轮廓时静默回退 100x80 矩形（真实定位见下）",
+        "expected_after_fix": "无 section 时显式 Err，并要求 `sketch = <name>` 或同时给出 width + depth",
+        "observed_pre_fix": "evaluate 成功并返回 80000.0 mm^3（100 mm x 80 mm x 10 mm 的凭空矩形）",
+        "root_cause": "evaluator.rs::execute_call_on_kernel 的 `\"extrude\"` 分支：`solved_sketches.get(&sk_name)` 为 None 时落到 `get_scalar(args, \"width\", 100.0)` / `get_scalar(args, \"depth\", 80.0)` 的隐式矩形；revolve 用 10/30/40、sweep 用 12/8 同样套路。注意：`sketch = <ident>` 因 eval_call_args 先做标识符解析，未命中时往往更早报 'Undefined parameter or solid reference'，所以 100x80 真正可触发路径是「缺 sketch 实参」或「sketch 以字符串给出且未命中」，实测 80000.0 即此路径"
+      },
+      {
+        "name": "circle_and_hole_section_reaches_the_kernel",
+        "defect": "⑤ 圆/内孔轮廓抽取缺失",
+        "expected_after_fix": "圆 + 内圆截面挤成精确环域 π(50^2-30^2)*10 = 50265.482457436694 mm^3",
+        "observed_pre_fix": "Err(\"Undefined parameter or solid reference 'ring'\")：圆-only 草图不产生任何闭环（extract_closed_sketch_loop 要求 line_pairs.len() >= 3），草图名因此不在 map 中",
+        "root_cause": "evaluator.rs::extract_closed_sketch_loop 只走折线邻接表，圆/弧根本不参与轮廓抽取"
+      },
+      {
+        "name": "over_constrained_sketch_is_refused",
+        "defect": "⑥ 求解器状态被丢弃（过约束静默成体）",
+        "expected_after_fix": "Err，消息含 'over-constrained' 与冲突约束编号",
+        "observed_pre_fix": "evaluate 成功并返回 1750.0 mm^3",
+        "root_cause": "solve_module_sketches 里 `let _res = solver.solve(30, 1e-9);` —— SketchSolveStatus 被整体丢弃，且求解后的点无论如何都被当成轮廓"
+      }
+    ]
+  },
+  "post_fix": {
+    "command": "cargo test -j 1 -p aether-lang --test wp202_proven_red",
+    "exit_code": 0,
+    "log": "docs/evidence/waves/WP-20.2/proven_red_after.log",
+    "summary": "test result: ok. 6 passed; 0 failed; 0 ignored",
+    "note": "6 条用例保留在树中作为回归测试。"
+  },
+  "new_capability_baseline": {
+    "what": "solve_sketch_json / aether_lang::sketch / AST span 是新增能力，基线无法编译该验收套件",
+    "command": "cargo test -j 1 -p aether-lang --test wp202_acceptance",
+    "exit_code": 101,
+    "log": "docs/evidence/waves/WP-20.2/acceptance_baseline_compile.log",
+    "summary": "error[E0432]: unresolved import `aether_lang::sketch`; error[E0599]: no method named `span` found for reference `&SketchItemAst`; error[E0609]: no field `span` on type `&FeaturePipeline`",
+    "honesty_note": "这是「能力不存在」的编译期证据，不能与行为红混算；行为层面的红由上表 6 条承担。"
+  },
+  "measurements": {
+    "annulus": {
+      "sketch_mm3": 50265.48245743661,
+      "analytic_mm3": 50265.482457436694,
+      "relative_error": 1.737e-15,
+      "independent_paths": {
+        "kernel_cylinder_minus_cylinder": {
+          "mm3": 50265.48245743661,
+          "rel": 1.737e-15
+        },
+        "kernel_revolve_ring_rect": {
+          "mm3": 50265.48245743669,
+          "rel": 1.448e-16
+        },
+        "sketch_vs_subtract_rel": 0.0,
+        "sketch_vs_revolve_rel": 1.592e-15
+      },
+      "tolerance_basis": "1e-9 budget vs 1.7e-15 measured leaves 6 orders of magnitude; chord approximations fail at 1e-4..4e-3"
+    },
+    "solve_sketch_json_ms": {
+      "runs": 3,
+      "cold": [
+        0.6079,
+        0.34509999999999996,
+        0.3512
+      ],
+      "warm": [
+        0.1494,
+        0.1852
+      ],
+      "budget_ms": 10.0,
+      "note": "debug build, RUST_TEST_THREADS=1; 3 independent runs x 6 samples each, every sample < 10 ms"
+    },
+    "implicit_section_scan": {
+      "files": 130,
+      "extrude_revolve_sweep_call_sites": 392,
+      "call_sites_relying_on_deleted_defaults": 0
+    },
+    "test_counts": {
+      "new_tests": 20,
+      "proven_red": 6,
+      "acceptance": 14,
+      "aether_lang_suite": "90 passed / 0 failed",
+      "aether_app_golden": "11 passed / 0 failed"
+    }
+  }
+}

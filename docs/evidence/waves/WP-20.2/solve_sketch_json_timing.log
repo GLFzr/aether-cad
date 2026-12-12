@@ -1,0 +1,9 @@
+== run 1 ==
+test sketch_solve_json_under_10ms ... solve_sketch_json samples (ms): [("cold", 0.35579999999999995), ("warm-1", 0.1548), ("warm-n", 0.1495), ("warm-n", 0.1485), ("warm-n", 0.15569999999999998), ("constrained", 0.08339999999999999)]
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 0.00s
+== run 2 ==
+test sketch_solve_json_under_10ms ... solve_sketch_json samples (ms): [("cold", 0.37520000000000003), ("warm-1", 0.1547), ("warm-n", 0.14880000000000002), ("warm-n", 0.1516), ("warm-n", 0.1493), ("constrained", 0.0906)]
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 0.00s
+== run 3 ==
+test sketch_solve_json_under_10ms ... solve_sketch_json samples (ms): [("cold", 0.35609999999999997), ("warm-1", 0.1563), ("warm-n", 0.15660000000000002), ("warm-n", 0.149), ("warm-n", 0.1503), ("constrained", 0.0816)]
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 0.00s
