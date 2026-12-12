@@ -1,0 +1,12 @@
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-math)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.36s
+     Running tests\wp201_proven_red.rs (G:/newcad/target/wt/wp-20-1\debug\deps\wp201_proven_red-08cfa2257756c2fa.exe)
+
+running 4 tests
+test arc_radius_participates_as_a_solver_variable ... ok
+test duplicate_constraint_is_not_silently_converged ... ok
+test out_of_range_line_id_does_not_panic ... ok
+test out_of_range_point_id_does_not_panic ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

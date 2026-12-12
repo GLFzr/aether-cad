@@ -1,0 +1,51 @@
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-math)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.04s
+     Running unittests src\lib.rs (G:/newcad/target/wt/wp-20-1\debug\deps\aether_math-41eb51e1a07917b4.exe)
+
+running 5 tests
+test frame::tests::test_frame_orthonormal_roundtrip ... ok
+test nurbs_math::tests::test_gordon_network_interpolation_and_uv_projection ... ok
+test nurbs_math::tests::test_nurbs_g3_continuity_and_curvature ... ok
+test sketch_solver::tests::test_sketch_solver_convergence_and_rank_deficiency ... ok
+test units::tests::test_unit_dimensional_algebra ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp201_constraints.rs (G:/newcad/target/wt/wp-20-1\debug\deps\wp201_constraints-d9d8dfc69abab23e.exe)
+
+running 16 tests
+test angle_between_lines_hits_target_in_degrees ... ok
+test arc_radius_solved_from_tangent_arc_line ... ok
+test concentric_arc_follows_circle_center ... ok
+test construction_geometry_is_flagged_and_still_solved ... ok
+test duplicate_constraint_is_reported_as_redundant ... ok
+test equal_length_lines_match ... ok
+test equal_radius_between_circle_and_arc ... ok
+test fix_x_and_fix_y_pin_a_free_point ... ok
+test fully_fixed_geometry_still_reports_violated_constraints ... ok
+test midpoint_places_point_at_line_center ... ok
+test over_constraint_reports_conflicting_constraint_ids ... ok
+test point_on_circle_stays_on_radius ... ok
+test point_on_line_removes_off_axis_offset ... ok
+test spline_control_points_are_validated_and_solved ... ok
+test tangent_arc_arc_is_external_tangency ... ok
+test try_solve_reports_structured_errors_for_bad_input ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp201_proven_red.rs (G:/newcad/target/wt/wp-20-1\debug\deps\wp201_proven_red-08cfa2257756c2fa.exe)
+
+running 4 tests
+test arc_radius_participates_as_a_solver_variable ... ok
+test duplicate_constraint_is_not_silently_converged ... ok
+test out_of_range_line_id_does_not_panic ... ok
+test out_of_range_point_id_does_not_panic ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_math
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
