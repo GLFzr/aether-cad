@@ -25,8 +25,8 @@
 
 | WP | 标题 | 分支 | 工作树 | 构建目录 | 实现 | 审查 | 状态 |
 |---|---|---|---|---|---|---|---|
-| WP-18.1 | OCCT 跨平台 FFI 编译基建 + `BinTools` 检查桥 | `task/wp-18-1` | `.worktrees/wp-18-1` | `target/wt/wp-18-1` | `running` | `—` | `dispatched` |
-| WP-18.4 | `disc32` 性能、抽壳根治、`R02/R03`/`S09` 接线 | `task/wp-18-4` | `.worktrees/wp-18-4` | `target/wt/wp-18-4` | `running` | `—` | `dispatched` |
+| WP-18.1 | OCCT 跨平台 FFI 编译基建 + `BinTools` 检查桥 | `task/wp-18-1` | `.worktrees/wp-18-1` | `target/wt/wp-18-1` | `done 92a893e`（108 passed） | `running (review-18-1)` | `in_review` |
+| WP-18.4 | `disc32` 性能、抽壳根治、`R02/R03`/`S09` 接线 | `task/wp-18-4` | `.worktrees/wp-18-4` | `target/wt/wp-18-4` | `done 99a71d8`（disc32 0.224 s） | `running (review-18-4)` | `in_review` |
 | WP-20.1 | `PlanarSketchSolver` 工业化扩充 | `task/wp-20-1`（已删） | 已回收 | 已回收 | `merged bf3bc38` | `可信 f02f7fe` + `复审判可信 ae152cb` | ✅ **closed**（34 passed / panic 0） |
 
 ---
