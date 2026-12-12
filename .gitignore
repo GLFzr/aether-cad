@@ -53,3 +53,6 @@ docs/evidence/gui_waves/W9/**
 
 # Release artifacts produced by tools/package/make_release.ps1
 /dist/
+
+# Windows sandbox ACL recovery records (lead-side, local only)
+/.acl-recovery/
