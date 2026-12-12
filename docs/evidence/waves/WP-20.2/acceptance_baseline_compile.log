@@ -1,0 +1,44 @@
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\wp-20-2\crates\aether-lang)
+error[E0432]: unresolved import `aether_lang::sketch`
+  --> crates\aether-lang\tests\wp202_acceptance.rs:20:18
+   |
+20 | use aether_lang::sketch::{solve_sketch_json, SketchProfile};
+   |                  ^^^^^^ could not find `sketch` in `aether_lang`
+
+error[E0433]: cannot find `sketch` in `aether_lang`
+   --> crates\aether-lang\tests\wp202_acceptance.rs:648:33
+    |
+648 |     let sections = aether_lang::sketch::solve_sketches(&ast.sketches, &std::collections::HashMap::new());
+    |                                 ^^^^^^ could not find `sketch` in `aether_lang`
+
+error[E0433]: cannot find `sketch` in `aether_lang`
+   --> crates\aether-lang\tests\wp202_acceptance.rs:658:22
+    |
+658 |         aether_lang::sketch::SketchLoop::Circle { .. }
+    |                      ^^^^^^ could not find `sketch` in `aether_lang`
+
+error[E0599]: no method named `span` found for reference `&SketchItemAst` in the current scope
+   --> crates\aether-lang\tests\wp202_acceptance.rs:322:25
+    |
+322 |         let span = item.span();
+    |                         ^^^^ method not found in `&SketchItemAst`
+
+error[E0609]: no field `span` on type `&FeaturePipeline`
+   --> crates\aether-lang\tests\wp202_acceptance.rs:335:35
+    |
+335 |     let statement = text(pipeline.span.start_byte, pipeline.span.end_byte);
+    |                                   ^^^^ unknown field
+    |
+    = note: available fields are: `var_name`, `steps`, `semi_span`
+
+error[E0609]: no field `span` on type `&FeaturePipeline`
+   --> crates\aether-lang\tests\wp202_acceptance.rs:335:61
+    |
+335 |     let statement = text(pipeline.span.start_byte, pipeline.span.end_byte);
+    |                                                             ^^^^ unknown field
+    |
+    = note: available fields are: `var_name`, `steps`, `semi_span`
+
+Some errors have detailed explanations: E0432, E0433, E0599, E0609.
+For more information about an error, try `rustc --explain E0432`.
+error: could not compile `aether-lang` (test "wp202_acceptance") due to 6 previous errors

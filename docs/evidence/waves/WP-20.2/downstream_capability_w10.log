@@ -1,0 +1,50 @@
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: Visual Studio toolset 14.44.35207 taken from the standard install path (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\bin\Hostx64\x64\cl.exe)
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: native bridges built: OCCT_ROOT=G:/newcad/target/wt/wp-20-2\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:/newcad/target/wt/wp-20-2\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), target x86_64/msvc
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\wp-20-2\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 28.33s
+     Running tests\capability_boundary_eval.rs (G:/newcad/target/wt/wp-20-2\debug\deps\capability_boundary_eval-0e95f8b21a8b988c.exe)
+
+running 1 test
+test run_capability_and_boundary_evaluation ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.91s
+
+     Running tests\wp_k9_tolerance_product.rs (G:/newcad/target/wt/wp-20-2\debug\deps\wp_k9_tolerance_product-db3f227a4d022623.exe)
+
+running 6 tests
+test box_stays_analytic_owned_in_the_occt_build ... ok
+test occt_owned_body_reports_precision_confusion ... ok
+test shipped_pocket_fixture_reports_the_boolean_rule ... ok
+test tolerance_is_reported_on_the_evaluate_snapshot ... ok
+test tolerance_propagates_through_a_boolean_step_on_the_product_path ... ok
+test tolerance_report_does_not_disturb_the_delivery ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests\wp_s7_degenerate_rejection.rs (G:/newcad/target/wt/wp-20-2\debug\deps\wp_s7_degenerate_rejection-d063f69e5c937229.exe)
+
+running 3 tests
+test degenerate_and_negative_geometry_is_rejected ... FAILED
+test empty_solid_never_exports ... ok
+test zero_gap_intersect_exports_nothing ... ok
+
+failures:
+
+---- degenerate_and_negative_geometry_is_rejected stdout ----
+T-WP-S7-F1 OBSERVATION box(dx=-10): evaluate -> 422 (application/json, 425 B): {"error":"Evaluation failed: box: argument 'dx' must be a finite positive dimension (mm), got -10; negative/zero dimensions are rejected instead of building a degenerate solid","evaluation":{"error":{"code":-32000,"message":"box: argument '…
+T-WP-S7-F1 box(dx=-10) -> 422; exports -> no evaluated solid is available to export | no evaluated solid is available to export | no evaluated solid is available to export
+T-WP-S7-F2 OBSERVATION extrude(distance=-10): evaluate -> 422 (application/json, 445 B): {"error":"Evaluation failed: extrude: argument 'distance' must be a finite positive dimension (mm), got -10; negative/zero dimensions are rejected instead of building a degenerate solid","evaluation":{"error":{"code":-32000,"message":"extru…
+T-WP-S7-F2 extrude(distance=-10) -> 422: Evaluation failed: extrude: argument 'distance' must be a finite positive dimension (mm), got -10; negative/zero dimensions are rejected instead of building a degenerate solid
+T-WP-S7-F3 OBSERVATION bow-tie profile: evaluate -> 422 (application/json, 559 B): {"error":"Evaluation failed: extrude: sketch 'bowtie' has no closed contour: sketch 'bowtie': the outer contour has zero area; a section cannot be extruded from it. extrude refuses to substitute its own rectangle for a section it cannot bui…
+
+thread 'degenerate_and_negative_geometry_is_rejected' (35192) panicked at crates\aether-app\tests\wp_s7_degenerate_rejection.rs:465:5:
+the refusal must name the self-intersection crosses, got: Evaluation failed: extrude: sketch 'bowtie' has no closed contour: sketch 'bowtie': the outer contour has zero area; a section cannot be extruded from it. extrude refuses to substitute its own rectangle for a section it cannot build
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    degenerate_and_negative_geometry_is_rejected
+
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+error: test failed, to rerun pass `-p aether-app --test wp_s7_degenerate_rejection`

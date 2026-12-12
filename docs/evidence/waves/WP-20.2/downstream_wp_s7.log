@@ -1,0 +1,16 @@
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: Visual Studio toolset 14.44.35207 taken from the standard install path (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\bin\Hostx64\x64\cl.exe)
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: native bridges built: OCCT_ROOT=G:/newcad/target/wt/wp-20-2\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:/newcad/target/wt/wp-20-2\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), target x86_64/msvc
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\wp-20-2\crates\aether-lang)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\wp-20-2\crates\aether-assembly)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\wp-20-2\crates\aether-mcp)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\wp-20-2\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 16.00s
+     Running tests\wp_s7_degenerate_rejection.rs (G:/newcad/target/wt/wp-20-2\debug\deps\wp_s7_degenerate_rejection-d063f69e5c937229.exe)
+
+running 3 tests
+test degenerate_and_negative_geometry_is_rejected ... ok
+test empty_solid_never_exports ... ok
+test zero_gap_intersect_exports_nothing ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+

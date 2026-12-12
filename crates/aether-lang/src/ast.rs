@@ -60,30 +60,84 @@ pub struct ParamDecl {
     pub literal_span: SourceSpanContract,
 }
 
+/// One entity of a `sketch <name> { … }` block (WP-20.2).
+///
+/// Every variant carries the [`SourceSpanContract`] of its **own source statement** (from the
+/// leading keyword to the closing `;`), so a lossless rewriter can splice a single entity without
+/// re-printing the whole block (WP-20.3 consumes this).
+///
+/// Coordinates / radii / angles hold the parsed **expression**, not a plain `f64`: a sketch is part
+/// of the parametric model, so `point p = [width, height];` must be driven by `@param` values and
+/// evaluated against the module environment (`WP-20.2` action 3: "pass `env` into sketch
+/// evaluation"). The physical unit lives in the expression's own `Number` node, so `1in` no longer
+/// silently becomes `1.0` mm.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum SketchItemAst {
     Point {
         name: String,
-        x: f64,
-        y: f64,
+        x: Expr,
+        y: Expr,
         fixed: bool,
+        span: SourceSpanContract,
     },
     Line {
         name: String,
         p1: String,
         p2: String,
+        span: SourceSpanContract,
     },
     Circle {
         name: String,
         center: String,
-        radius: f64,
+        radius: Expr,
         fixed_radius: bool,
+        span: SourceSpanContract,
+    },
+    /// `arc a(center, 10.0mm, 0.0deg, 180.0deg) fixed;` — a circular arc in the sketch plane.
+    ///
+    /// The angles are measured counter-clockwise from the sketch's +X axis, exactly like
+    /// `aether_math::sketch_solver::Arc2D`. A 360° sweep (or two complementary half sweeps) is a
+    /// full circle and is extruded as an exact cylinder/annulus wall.
+    Arc {
+        name: String,
+        center: String,
+        radius: Expr,
+        start_angle_deg: Expr,
+        end_angle_deg: Expr,
+        fixed_radius: bool,
+        span: SourceSpanContract,
     },
     Constraint {
         kind: String,
         args: Vec<String>,
+        /// The numeric argument of the constraint (`distance(a, b, 30.0mm)`), already normalised by
+        /// the parser to **millimetres** for length constraints and to **degrees** for angular
+        /// ones. `None` = the constraint carries no *constant* numeric argument (it is either
+        /// absent or a parameter expression — see `scalar_expr`).
         scalar: Option<f64>,
+        /// The unit the `scalar` was written in (provenance; `Dimensionless` when the literal had
+        /// none). The value in `scalar` is always the normalised one.
+        scalar_unit: PhysicalUnit,
+        /// WP-20.2: the numeric argument as written, so a parametric constraint
+        /// (`distance(p0, p1, pitch)`) is evaluated against the module environment instead of
+        /// being dropped (the audited silent loss: a non-literal value left `scalar = None`).
+        #[serde(default)]
+        scalar_expr: Option<Expr>,
+        span: SourceSpanContract,
     },
+}
+
+impl SketchItemAst {
+    /// The source span of this entity's own statement.
+    pub fn span(&self) -> SourceSpanContract {
+        match self {
+            Self::Point { span, .. }
+            | Self::Line { span, .. }
+            | Self::Circle { span, .. }
+            | Self::Arc { span, .. }
+            | Self::Constraint { span, .. } => *span,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -91,6 +145,9 @@ pub struct SketchDecl {
     pub name: String,
     pub entities: Vec<String>,
     pub items: Vec<SketchItemAst>,
+    /// WP-20.2: the span of the **whole** `sketch <name> { … }` block — from the `sketch` keyword
+    /// through the closing brace. It used to cover the `sketch` keyword alone, which made a
+    /// lossless rewriter unable to replace or delete a sketch block (WP-20.3).
     pub span: SourceSpanContract,
 }
 
@@ -98,6 +155,7 @@ pub struct SketchDecl {
 pub struct SurfaceDecl {
     pub name: String,
     pub kind: String,
+    /// WP-20.2: the whole `surface <name> { … }` block, not just its keyword.
     pub span: SourceSpanContract,
 }
 
@@ -105,6 +163,7 @@ pub struct SurfaceDecl {
 pub struct PmiAnnotationDecl {
     pub kind: String,
     pub args: Vec<NamedArg>,
+    /// WP-20.2: from the leading `@` through the closing `)` / `;`.
     pub span: SourceSpanContract,
 }
 
@@ -112,7 +171,11 @@ pub struct PmiAnnotationDecl {
 pub struct FeaturePipeline {
     pub var_name: String,
     pub steps: Vec<PipelineCall>,
+    /// The span of the terminating `;` (kept for the existing pipe-appending rewriter).
     pub semi_span: SourceSpanContract,
+    /// WP-20.2: the span of the **whole** `let … = …;` statement — from `let` through the `;`.
+    /// A lossless rewriter needs the statement boundary to delete or replace a feature step.
+    pub span: SourceSpanContract,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

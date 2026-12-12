@@ -1,0 +1,13 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.18s
+     Running tests\wp202_proven_red.rs (G:/newcad/target/wt/wp-20-2\debug\deps\wp202_proven_red-66c18dca26896e5d.exe)
+
+running 6 tests
+test at_param_bound_expression_is_not_ignored ... ok
+test circle_and_hole_section_reaches_the_kernel ... ok
+test extrude_without_a_section_does_not_invent_a_100x80_rectangle ... ok
+test negative_constraint_scalar_keeps_its_sign ... ok
+test over_constrained_sketch_is_refused ... ok
+test sketch_coordinate_units_are_not_dropped ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

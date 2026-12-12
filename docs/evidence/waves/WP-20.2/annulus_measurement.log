@@ -1,0 +1,9 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s
+     Running tests\wp202_acceptance.rs (G:/newcad/target/wt/wp-20-2\debug\deps\wp202_acceptance-5e7645e0bf551276.exe)
+
+running 1 test
+test sketch_circle_with_hole_extrudes_exact_annulus ... annulus: sketch=50265.482457436607 exact_analytic=50265.482457436694 rel=1.737e-15 | kernel_sub=50265.482457436607 rel=1.737e-15 | revolve=50265.482457436687 rel=1.448e-16 | sketch-vs-sub rel=0.000e0 | sketch-vs-revolve rel=1.592e-15
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 0.01s
+
