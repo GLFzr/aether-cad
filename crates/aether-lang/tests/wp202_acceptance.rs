@@ -707,3 +707,102 @@ fn solver_statuses_stay_distinguishable() {
     assert_ne!(SketchSolveStatus::OverConstrained, SketchSolveStatus::NotConverged);
     assert_ne!(SketchSolveStatus::Converged, SketchSolveStatus::OverConstrained);
 }
+
+/// A **drafted circular** extrusion is a cone shell, which the kernel contract cannot build:
+/// `create_cylinder` takes no taper and `extrude_polygon` only tapers polygons. WP-20.2 therefore
+/// refuses it explicitly instead of substituting a faceted or `πr²h`-volume body — and this test pins
+/// that refusal, because an untested refusal is a refusal the next refactor silently turns into a
+/// success.
+///
+/// Routing: the real cone-shell builder is **WP-22.1** (`BRepOffsetAPI_MakeDraft` free-form draft).
+/// Until that work package lands, this stays `not_covered` with the refusal as the honest answer.
+#[test]
+fn drafted_circular_contour_is_refused_not_faked() {
+    let drafted_outer = r#"
+sketch ring {
+    point c = [0.0, 0.0] fixed;
+    circle outer(c, 50.0) fixed;
+    circle inner(c, 30.0) fixed;
+}
+let body = extrude(sketch = ring, distance = 10.0mm, draft = 2.0deg);
+"#;
+    let error = evaluate(drafted_outer)
+        .expect_err("a drafted circular extrusion must be refused, never built as a cone or a prism");
+    // (a) the message names the real reason, not a generic "invalid argument".
+    for needle in ["draft", "cone"] {
+        assert!(
+            error.contains(needle),
+            "the refusal must name '{needle}' (it is a cone-shell capability gap, not a bad \
+             argument), got: {error}"
+        );
+    }
+    assert!(
+        error.contains("sketch 'ring'"),
+        "the refusal must name the sketch, got: {error}"
+    );
+    println!("drafted-circular refusal: {error}");
+    // (b) no solid is produced at all: `evaluate` never returned a report, so there is no snapshot
+    //     and therefore no volume that could stand in for the missing cone.
+    let attempted = evaluate(drafted_outer);
+    assert!(
+        attempted.is_err(),
+        "no volume may be reported for an unbuildable cone shell"
+    );
+
+    // (c) the neighbouring legal case still builds exactly: the same section without draft is the
+    //     exact annulus, so the refusal is about the draft and nothing else.
+    let undrafted = r#"
+sketch ring {
+    point c = [0.0, 0.0] fixed;
+    circle outer(c, 50.0) fixed;
+    circle inner(c, 30.0) fixed;
+}
+let body = extrude(sketch = ring, distance = 10.0mm);
+"#;
+    let exact = std::f64::consts::PI * (50.0f64.powi(2) - 30.0f64.powi(2)) * 10.0;
+    assert_rel(volume(undrafted), exact, 1e-9, "undrafted ring stays exact");
+
+    // (d) a drafted **circular hole** in a polygonal section hits the same gap, and says so.
+    let drafted_hole = r#"
+sketch plate {
+    point a = [0.0, 0.0];
+    point b = [100.0, 0.0];
+    point c = [100.0, 80.0];
+    point d = [0.0, 80.0];
+    line e0(a, b);
+    line e1(b, c);
+    line e2(c, d);
+    line e3(d, a);
+    point hc = [50.0, 40.0] fixed;
+    circle hole(hc, 10.0) fixed;
+}
+let body = extrude(sketch = plate, distance = 5.0mm, draft = 1.5deg);
+"#;
+    let hole_error = evaluate(drafted_hole).expect_err("a drafted circular hole must be refused");
+    assert!(
+        hole_error.contains("hole") && hole_error.contains("cone"),
+        "the refusal must say which contour is a cone shell, got: {hole_error}"
+    );
+
+    // (e) a drafted **polygonal** section is a legal, documented form: it must still build.
+    let drafted_polygon = r#"
+sketch square {
+    point p0 = [0.0, 0.0];
+    point p1 = [20.0, 0.0];
+    point p2 = [20.0, 20.0];
+    point p3 = [0.0, 20.0];
+    line l0(p0, p1);
+    line l1(p1, p2);
+    line l2(p2, p3);
+    line l3(p3, p0);
+}
+let body = extrude(sketch = square, distance = 10.0mm, draft = 2.0deg);
+"#;
+    let report = evaluate(drafted_polygon).expect("a drafted polygon section is a documented form");
+    let snapshot = report.snapshots.last().expect("one snapshot");
+    assert!(
+        snapshot.volume_after_mm3 > 0.0 && snapshot.is_watertight,
+        "the drafted polygon must build a real frustum, got {:?}",
+        snapshot.volume_after_mm3
+    );
+}

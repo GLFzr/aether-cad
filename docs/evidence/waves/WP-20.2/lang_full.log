@@ -1,5 +1,5 @@
    Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\wp-20-2\crates\aether-lang)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.79s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.74s
      Running unittests src\lib.rs (G:/newcad/target/wt/wp-20-2\debug\deps\aether_lang-4b07a455453a9d6a.exe)
 
 running 24 tests
@@ -28,13 +28,14 @@ test tolerance::tests::unit_carrying_tolerance_is_converted_into_the_parameter_u
 test tolerance::tests::unknown_pmi_tag_is_reported_not_silently_dropped ... ok
 test tolerance::tests::upper_below_lower_is_an_error ... ok
 
-test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
 
      Running tests\wp202_acceptance.rs (G:/newcad/target/wt/wp-20-2\debug\deps\wp202_acceptance-5e7645e0bf551276.exe)
 
-running 14 tests
+running 15 tests
 test arc_chording_is_reported_not_hidden ... ok
 test ast_spans_cover_statements_pipelines_and_sketch_blocks ... ok
+test drafted_circular_contour_is_refused_not_faked ... ok
 test open_contours_are_reported_and_empty_sections_refused ... ok
 test polygon_holes_are_subtracted_exactly ... ok
 test revolve_and_sweep_do_not_invent_a_profile ... ok
@@ -48,7 +49,7 @@ test sketch_units_are_honoured_and_mismatches_refused ... ok
 test solve_sketch_json_reports_statuses_and_errors ... ok
 test solver_statuses_stay_distinguishable ... ok
 
-test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
 
      Running tests\wp202_proven_red.rs (G:/newcad/target/wt/wp-20-2\debug\deps\wp202_proven_red-66c18dca26896e5d.exe)
 
@@ -88,7 +89,7 @@ test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 running 1 test
 test parameter_perturbation_regression_over_the_deep_test_corpus ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.68s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.50s
 
      Running tests\wp_i8_gear_dsl.rs (G:/newcad/target/wt/wp-20-2\debug\deps\wp_i8_gear_dsl-9315a3127ce0a01e.exe)
 
@@ -170,7 +171,7 @@ test overlapping_fillet_request_is_hard_error ... ok
 test slanted_face_fillet_not_rejected ... ok
 test structural_bbox_evidence_refuses_cut_through_fillet ... ok
 
-test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
 
      Running tests\wp_s6_param_validation.rs (G:/newcad/target/wt/wp-20-2\debug\deps\wp_s6_param_validation-26d7429db70d3110.exe)
 
@@ -184,7 +185,7 @@ test pattern_count_over_32_is_error ... ok
 test thread_is_rejected_with_hint ... ok
 test unknown_unit_is_error ... ok
 
-test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.18s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.88s
 
    Doc-tests aether_lang
 
