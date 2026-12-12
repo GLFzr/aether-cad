@@ -8,6 +8,14 @@
 
 ---
 
+## 验证状态（发布后补记，2026-12-12）
+
+- **hosted CI 首次全绿**：run [48981545191](https://github.com/GLFzr/aether-cad/actions/runs/48981545191) @ `b4a8f9c`，五个 job（ubuntu 解析构建 / ubuntu OCCT 构建+库测试 / windows 解析构建+CLI / frontend / scripts）。
+- **产品默认（Windows + OCCT）门禁**：`tools/fsec_gate.sh --full` — audit `P0=P1=P2=0`、fmt/clippy CLEAN、`cargo test --workspace` **926 passed / 0 failed**（原始日志在 `docs/evidence/`）。
+- **归档内的 `aether-app.exe` 未签名**（无 Authenticode 证书）：SmartScreen 会提示，属已知状态；签名通道已接（`tools/package/make_release.ps1 -SignPfx`）。
+- 归档里的文档是**评审后版本**；`v0.1.0` 标签指向 `50b696c`，其后的提交只动测试、CI 与文档，**二进制未变**。
+
+
 ## 1. 这个版本能做什么
 
 按使用场景列，每条都能在仓库里找到判据（命令 + 期望 + 证据路径）。
