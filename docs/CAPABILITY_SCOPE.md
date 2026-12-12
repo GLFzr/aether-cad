@@ -41,9 +41,9 @@
 <!-- AUTO:test-counts -->
 **测试数量（自动生成，禁止手改；单一数据源 `docs/evidence/docs_gate/test_counts.json`，由 Lead 每波门禁更新）**
 
-- 默认构建 **819** / OCCT 构建 **471**
-- 来源：`Lead gate W8 --list (ALL_GATES=1) @ 87c5c7c; final master adds 1 occt-gated test (WP-K9 round-2 occt_refuses_to_sew_single_face_closed_bodies, green in its report) => default 819 / occt 471 / analytic 644`；更新于 `2026-12-07T23:15:00+08:00`
-- 说明：Lead 每波门禁后用 cargo test -- --list 实测覆盖本文件（单一数据源）；docs_gate 只读本文件，不再自带任何测试数。
+- 默认构建 **926** / OCCT 构建 **471**
+- 来源：`cargo test --workspace @ 446fd24 on 2026-12-12 (default feature set; occt/analytic still the W8 snapshot)`；更新于 `2026-12-12T20:40:18+08:00`
+- 说明：单一数据源：由 tools/docs_gate/update_test_counts.py 在门禁/CI 里按实测计数覆盖；docs_gate 只读本文件，不自带任何测试数。
 <!-- /AUTO:test-counts -->
 
 **修复前基线 v1**（本轮唯一对照起点；不是当前状态）：

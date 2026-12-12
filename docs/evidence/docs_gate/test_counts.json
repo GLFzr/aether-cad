@@ -1,8 +1,9 @@
 {
-  "default": 819,
+  "analytic": 644,
+  "default": 926,
+  "note": "单一数据源：由 tools/docs_gate/update_test_counts.py 在门禁/CI 里按实测计数覆盖；docs_gate 只读本文件，不自带任何测试数。",
   "occt": 471,
-  "source": "Lead gate W8 --list (ALL_GATES=1) @ 87c5c7c; final master adds 1 occt-gated test (WP-K9 round-2 occt_refuses_to_sew_single_face_closed_bodies, green in its report) => default 819 / occt 471 / analytic 644",
-  "updated_at": "2026-12-07T23:15:00+08:00",
-  "note": "Lead 每波门禁后用 cargo test -- --list 实测覆盖本文件（单一数据源）；docs_gate 只读本文件，不再自带任何测试数。",
-  "analytic": 644
+  "platform": "windows",
+  "source": "cargo test --workspace @ 446fd24 on 2026-12-12 (default feature set, Windows; occt/analytic still the W8 snapshot)",
+  "updated_at": "2026-12-12T20:40:54+08:00"
 }

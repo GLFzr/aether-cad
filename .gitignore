@@ -50,3 +50,6 @@ docs/evidence/gui_waves/W9/**
 !docs/evidence/gui_waves/W9/A3_commandbar/summary.json
 !docs/evidence/gui_waves/W9/A4_panels/
 !docs/evidence/gui_waves/W9/A4_panels/REPORT.md
+
+# Release artifacts produced by tools/package/make_release.ps1
+/dist/

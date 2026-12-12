@@ -127,7 +127,54 @@ jobs:
       - name: Clippy lints
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Run workspace tests
-        run: cargo test --workspace --no-fail-fast
+        run: |
+          set -o pipefail
+          cargo test --workspace --no-fail-fast 2>&1 | tee "${RUNNER_TEMP}/tests.log"
+      # The documented test count used to age silently: `docs_gate` only proved that the AUTO blocks
+      # matched `test_counts.json`, never that the JSON matched reality (819 stayed in the docs while
+      # 926 tests ran). This step closes the loop, and a different-platform run reports a notice
+      # instead of failing on a count it cannot reproduce.
+      - name: Test-count ledger matches this run (docs_gate)
+        run: |
+          set -euo pipefail
+          count="$(grep -E '^test result' "${RUNNER_TEMP}/tests.log" | awk '{p+=$4} END {print p}')"
+          echo "measured default-suite tests: ${count}"
+          python3 tools/docs_gate/update_test_counts.py --default "${count}" --platform linux --check
+          python3 tools/docs_gate/gen.py
+          python3 tools/docs_gate/check.py
+      # The CLI is the AI-facing product surface; a JSON-contract regression must fail here, not in
+      # a user's script. Analytic build: no OCCT archive needed for this job.
+      - name: CLI smoke (help / eval / export / refusal exit code)
+        run: |
+          set -euo pipefail
+          cargo build -p aether-app --no-default-features
+          bin=./target/debug/aether-app
+          "$bin" help --json > "${RUNNER_TEMP}/help.json"
+          "$bin" eval --source 'let a = box(dx = 20.0mm, dy = 20.0mm, dz = 10.0mm);' > "${RUNNER_TEMP}/eval.json"
+          "$bin" export stp --source 'let a = box(dx = 20.0mm, dy = 20.0mm, dz = 10.0mm);' \
+            --out "${RUNNER_TEMP}/part.stp" > "${RUNNER_TEMP}/export.json"
+          set +e
+          "$bin" eval --source 'let a = ' > "${RUNNER_TEMP}/refused.json"
+          refused_code=$?
+          set -e
+          test "${refused_code}" -eq 3
+          python3 - "${RUNNER_TEMP}" <<'PY'
+          import json, sys, pathlib
+          root = pathlib.Path(sys.argv[1])
+          help_doc = json.loads((root / "help.json").read_text())
+          assert help_doc["ok"] is True, help_doc
+          commands = help_doc["data"]["commands"]
+          assert len(commands) >= 20, f"expected the W10 command face, got {len(commands)}"
+          eval_doc = json.loads((root / "eval.json").read_text())
+          assert eval_doc["ok"] is True and eval_doc["data"]["snapshots"], eval_doc
+          export_doc = json.loads((root / "export.json").read_text())
+          assert export_doc["ok"] is True and export_doc["data"]["bytes"] > 0, export_doc
+          refused = json.loads((root / "refused.json").read_text())
+          assert refused["ok"] is False and refused["error"]["kind"] == "refused", refused
+          step = (root / "part.stp").read_text(errors="replace")
+          assert step.startswith("ISO-10303-21;"), "the export is not a Part 21 file"
+          print(f"CLI smoke OK: {len(commands)} commands, export {export_doc['data']['bytes']} B")
+          PY
       # Lead gate rule (docs/NEXT_ROUND_PLAN_V3.md §8): the frozen W0 test-name ledger may only
       # grow. Fail if any frozen default-suite test name disappeared. `tr -d '\r'` keeps the check
       # working on a CRLF checkout; `LC_ALL=C` matches the ledger's byte ordering.
@@ -307,3 +354,68 @@ jobs:
             exit 1
           fi
           echo "OK: no Quit() calls in scripts/"
+
+  # The shipped product is a Windows executable. This job is deliberately the **analytic** build
+  # (`--no-default-features`): the OCCT prebuilt archive that `cadrum` links on Windows is not
+  # published in this repository, so an OCCT-on-Windows run would depend on an unpinned download.
+  # The OCCT product build is covered by the local gate `tools/fsec_gate.sh --full` (Windows, with
+  # OCCT_ROOT pointing at target/occt-prebuilt) whose output is archived under docs/evidence.
+  windows-check:
+    name: windows (analytic build / CLI / docs)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.99.0
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: windows-analytic
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Clippy lints (analytic build)
+        run: cargo clippy --workspace --all-targets --no-default-features -- -D warnings
+      - name: Run workspace tests (analytic build)
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test --workspace --no-default-features --no-fail-fast 2>&1 | tee "${RUNNER_TEMP}/tests.log"
+      # The ledger records the **default** build's count; this job builds analytic, whose count is
+      # legitimately different, so it only proves that the AUTO blocks still match the ledger.
+      - name: Docs gate (AUTO blocks match the ledger)
+        shell: bash
+        run: |
+          set -euo pipefail
+          count="$(grep -E '^test result' "${RUNNER_TEMP}/tests.log" | awk '{p+=$4} END {print p}')"
+          echo "measured analytic tests on windows (informational): ${count}"
+          python tools/docs_gate/gen.py
+          python tools/docs_gate/check.py
+      - name: "CLI smoke (windows exe: help / eval / export / refusal)"
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo build -p aether-app --no-default-features
+          bin=./target/debug/aether-app.exe
+          "$bin" help --json > help.json
+          "$bin" eval --source 'let a = box(dx = 20.0mm, dy = 20.0mm, dz = 10.0mm);' > eval.json
+          "$bin" export stp --source 'let a = box(dx = 20.0mm, dy = 20.0mm, dz = 10.0mm);' --out part.stp > export.json
+          set +e
+          "$bin" eval --source 'let a = ' > refused.json
+          code=$?
+          set -e
+          test "$code" -eq 3
+          python - <<'PY'
+          import json
+          for name in ("help", "eval", "export"):
+              doc = json.load(open(f"{name}.json", encoding="utf-8"))
+              assert doc["ok"] is True, (name, doc)
+          refused = json.load(open("refused.json", encoding="utf-8"))
+          assert refused["ok"] is False and refused["error"]["kind"] == "refused", refused
+          assert open("part.stp", encoding="utf-8", errors="replace").read().startswith("ISO-10303-21;")
+          print("CLI smoke OK on windows")
+          PY

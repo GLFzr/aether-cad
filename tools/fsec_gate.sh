@@ -48,6 +48,21 @@ if [ "${1:-}" = "--full" ] || [ "${2:-}" = "--full" ]; then
   grep -E "^test result" /tmp/fsec_test.txt | awk '{p+=$4; f+=$6} END {printf "tests: %d passed, %d failed\n", p, f}'
   grep -E "FAILED|panicked at" /tmp/fsec_test.txt | head -10
   [ "$TEST_RC" -eq 0 ] && echo "cargo test: PASS" || { echo "cargo test: FAIL (rc=$TEST_RC)"; FAIL=1; }
+
+  # Test-count台账 + AUTO blocks: the numbers in docs must come from *this* run, not from the last
+  # wave. `update_test_counts.py` writes the single source, `gen.py` re-renders the AUTO blocks and
+  # `check.py` verifies them; a stale ledger is how 819 stayed in the docs while 926 tests ran.
+  line; echo "[L1] test-count ledger + docs_gate"; line
+  if [ "$TEST_RC" -eq 0 ]; then
+    COUNT=$(grep -E "^test result" /tmp/fsec_test.txt | awk '{p+=$4} END {print p}')
+    "$PY" tools/docs_gate/update_test_counts.py --default "$COUNT" \
+      --source "tools/fsec_gate.sh --full @ $(git rev-parse --short HEAD) ($(date +%Y-%m-%d))" || FAIL=1
+    "$PY" tools/docs_gate/gen.py > /dev/null 2>&1 || { echo "docs_gate gen: FAILED"; FAIL=1; }
+    "$PY" tools/docs_gate/check.py > /tmp/fsec_docs_gate.txt 2>&1 || { echo "docs_gate check: FAILED"; tail -5 /tmp/fsec_docs_gate.txt; FAIL=1; }
+    tail -1 /tmp/fsec_docs_gate.txt 2>/dev/null || true
+  else
+    echo "docs_gate: skipped (tests did not pass)"
+  fi
 fi
 
 line
