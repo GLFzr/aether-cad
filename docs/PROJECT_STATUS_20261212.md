@@ -108,9 +108,9 @@ AETHER-CAD 现在是一个**能对一个真实零件族（棱柱/回转/带孔/�
 
 | # | 事项 | 为什么值得 | 成本 |
 |---|---|---|---|
-| 1 | **CI 真跑起来**（加 remote 或本地 Gitea/自托管 runner） | 目前所有绿灯都是本地复现；这是"成熟产品"的最低门槛，也是最大单点风险 | 小 |
-| 2 | **安装器 + 版本号 + 代码签名**（MSI 或带版本目录的 zip） | 单 exe + bat 只有开发者能装；签名缺失会被 SmartScreen 拦 | 小–中 |
-| 3 | **文档数字自动化**（`docs_gate` 接 CI，`test_counts.json` 每波自动更新） | 消灭 819→926 这类漂移；否则"诚实性"会被自己的文档拖累 | 小 |
+| 1 | ~~**CI 真跑起来**~~ ✅ **已完成（2026-12-12）** | `GLFzr/aether-cad` 公开仓库 + 五个 job 的 CI；首个 hosted 全绿 [run 48981545191](https://github.com/GLFzr/aether-cad/actions/runs/48981545191)，随后两次推送连续绿。Linux 侧按平台门只证明构建/链接（NURBS 桥是 MSVC-only） | 已完成 |
+| 2 | ~~**安装器 + 版本号 + 签名**~~ ✅ **已完成**：`tools/package/make_release.ps1` 产出便携 zip（23.8 MB）+ `SHA256SUMS.txt`，`install.ps1` / `uninstall.ps1` 做用户级安装（含开始菜单、可选 PATH、定向卸载），签名通道 `-SignPfx` 已接；**v0.1.0 归档仍未签名**（无证书），文档如实标注 | 剩签名证书 |
+| 3 | ~~**文档数字自动化**~~ ✅ **已完成**：`tools/docs_gate/update_test_counts.py` 台账写入/校验 + `tools/fsec_gate.sh` 与 CI 的 docs gate 步骤（平台感知，跨平台只提示不误红） | 已完成 |
 | 4 | **性能：圆盘多孔族** | 唯一公开承认未达标的性能场景 | 中 |
 | 5 | **NURBS 造型 / 制图标注库 / Fluent 网格** | 决定它能否跨出"棱柱+回转"零件族 | 大（人月级） |
 | 6 | TUI（W10.6） | 可选、非关键路径；CLI 已覆盖 AI 主路径 | 中 |
