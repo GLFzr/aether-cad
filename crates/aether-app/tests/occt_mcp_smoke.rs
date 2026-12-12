@@ -187,24 +187,79 @@ fn occt_mode_reports_analytic_only_export_channels_as_explicit_errors() {
     );
     assert_eq!(eval_status, 200, "{}", String::from_utf8_lossy(&eval_body));
 
-    // HLR and IGES need the analytic B-Rep; `AutoKernel` (contract D10) exposes no such channel.
-    // The endpoint must say so instead of answering 200 with a zero-byte body.
+    // WP-18.2 / M17 (chartered capability release, **not** a relaxed expectation): HLR and IGES no
+    // longer need an *analytic* B-Rep for an OCCT-owned handle. The handle's own exact B-Rep is
+    // rebuilt from OCCT's STEP payload and the channels run on it, so the endpoints must now deliver
+    // real geometry. The assertions below are stricter than the old 501 check: each channel has to
+    // carry the exact entities the claim is about (SVG curves, DXF curve entities, IGES 126/128/144).
     for export_kind in ["hlr_svg", "hlr_dxf", "igs"] {
         let path = format!("/api/export/{export_kind}");
         let (status, content_type, body) = backend.dispatch_http("POST", &path, b"{}");
         assert_eq!(
             status,
-            501,
-            "POST {path} must refuse explicitly, got {status}: {}",
+            200,
+            "POST {path} must now deliver the exact channel, got {status}: {}",
             String::from_utf8_lossy(&body)
         );
-        assert_eq!(content_type, "application/json", "POST {path}");
-        let error: Value = serde_json::from_slice(&body).expect("refusal must be JSON");
-        let reason = error["error"].as_str().unwrap_or("");
         assert!(
-            reason.contains("analytic"),
-            "POST {path} refusal must name the missing analytic channel: {error}"
+            !body.is_empty(),
+            "POST {path} must carry bytes; an empty 200 would be the silent failure S01 forbids"
         );
-        println!("[T5.5] POST {path} -> 501 ({reason})");
+        let text = String::from_utf8(body.clone()).expect("both channels are ASCII text");
+        match export_kind {
+            "hlr_svg" => {
+                assert_eq!(content_type, "image/svg+xml", "POST {path}");
+                assert!(text.contains("<svg"), "the HLR export must be SVG: {path}");
+                // A true curved projection, not a straight-line approximation: the filleted body's
+                // arcs/bore appear as conic elements or SVG `A` commands.
+                let curved =
+                    text.matches("<circle").count() + text.matches("<ellipse").count() + text.matches(" A").count();
+                assert!(
+                    curved > 0,
+                    "the HLR SVG must contain real curved geometry (<circle>/<ellipse>/A command), got none"
+                );
+            }
+            "hlr_dxf" => {
+                assert_eq!(content_type, "text/plain", "POST {path}");
+                assert!(text.contains("SECTION"), "the HLR export must be a DXF: {path}");
+                let curved = text.matches("\nCIRCLE\n").count()
+                    + text.matches("\nELLIPSE\n").count()
+                    + text.matches("\nARC\n").count();
+                assert!(
+                    curved > 0,
+                    "the HLR DXF must carry real CIRCLE/ELLIPSE/ARC entities, got none"
+                );
+            }
+            _ => {
+                assert_eq!(content_type, "text/plain", "POST {path}");
+                assert!(
+                    text.starts_with("ISO-10303-21;") || text.contains("IGES"),
+                    "not an IGES file"
+                );
+                // The exact dialect: type 126 curves, 128 surfaces and 144 trims, read from the
+                // directory-entry records themselves (not from a count the exporter told us).
+                let mut types = Vec::new();
+                let mut first_of_pair = true;
+                for line in text.lines() {
+                    let is_directory = line.len() >= 73 && line.as_bytes()[72] == b'D';
+                    if !is_directory {
+                        continue;
+                    }
+                    if first_of_pair {
+                        if let Ok(code) = line[..8].trim().parse::<usize>() {
+                            types.push(code);
+                        }
+                    }
+                    first_of_pair = !first_of_pair;
+                }
+                for required in [126usize, 128, 144] {
+                    assert!(
+                        types.contains(&required),
+                        "the OCCT-handle IGES must carry Type {required} records, got {types:?}"
+                    );
+                }
+            }
+        }
+        println!("[T5.5] POST {path} -> 200 ({} bytes)", body.len());
     }
 }

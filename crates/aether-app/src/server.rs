@@ -896,18 +896,29 @@ fn evaluation_failure_reason(response: Option<&Value>) -> Option<String> {
 /// The analytic `BRepSolid` of the active workspace handle.
 ///
 /// In the OCCT-mode product build the handle may be OCCT-owned; contract D10 v3 says such a handle
-/// has no analytic representation, so this returns `None` and the HTTP layer refuses the drawing
-/// channel explicitly instead of drawing an approximation of the tessellation.
-fn active_drawing_solid(state: &McpWorkspaceState) -> Option<aether_kernel::brep::BRepSolid> {
-    let handle = state.last_final_handle?;
+/// has no *analytic* representation, but WP-18.2 / M17 gives it an exact **drafting** B-Rep rebuilt
+/// from its own STEP payload, so the drawing channel serves every handle. A handle whose
+/// reconstruction cannot be verified is an `Err` carrying that reason — the channel never draws an
+/// approximation of the tessellation.
+fn active_drawing_solid(state: &McpWorkspaceState) -> Result<aether_kernel::brep::BRepSolid, String> {
+    let handle = state
+        .last_final_handle
+        .ok_or_else(|| "no evaluated solid is available to draw".to_string())?;
     #[cfg(feature = "occt")]
     {
         use aether_contracts::contract_v3::diagnostics::KernelReadOnlyDiagnostics;
-        state.kernel.with_analytic_solid(handle, |solid| solid.clone())
+        state
+            .kernel
+            .with_drafting_solid(handle, |solid| solid.clone())
+            .map_err(|reason| format!("the exact drawing B-Rep of the active handle is unavailable: {reason}"))
     }
     #[cfg(not(feature = "occt"))]
     {
-        state.kernel.get_solid(handle).ok().map(|stored| stored.solid.clone())
+        state
+            .kernel
+            .get_solid(handle)
+            .map(|stored| stored.solid.clone())
+            .map_err(|error| format!("the workspace solid could not be read: {error}"))
     }
 }
 
@@ -985,13 +996,14 @@ fn resolve_drawing_request(state: &McpWorkspaceState, body: &[u8]) -> Result<Dra
                 .to_string(),
         ));
     }
-    let Some(solid) = active_drawing_solid(state) else {
-        return Err((
-            409,
-            "the 2D drawing needs the analytic B-Rep, and the active handle is owned by the OCCT backend \
-             (contract D10 v3 invariant 3: an OCCT-owned handle has no analytic representation)"
-                .to_string(),
-        ));
+    let solid = match active_drawing_solid(state) {
+        Ok(solid) => solid,
+        Err(reason) => {
+            return Err((
+                409,
+                format!("the 2D drawing needs the exact B-Rep of the active handle: {reason}"),
+            ))
+        }
     };
     let (seeds, skipped_sources) = drawing_seeds_from_source(&state.source_code).map_err(|reason| (409u16, reason))?;
     if seeds.is_empty() {

@@ -14,10 +14,10 @@
 //!   answers from). Re-computing a distance or a mass here would be a second source of truth.
 //! * **A refusal is a refusal.** Kernel 4xx / JSON-RPC errors / `supported: false` results become
 //!   exit 3 with the kernel's own sentence in `error.reason` — never an empty array dressed up as a
-//!   success. `measure --faces` is the one command left that has to say so (no route measures a face
-//!   pair); `rollback` and `interference` are *real* channels since WP-W10/K1 (`aether_rollback_to_
-//!   feature` truncates the timeline, `aether_check_interference` runs the assembly narrow phase), and
-//!   their kernel refusals (out-of-range step, unknown body name, single body) still travel verbatim.
+//!   success. `measure --faces` is a *real* channel since WP-18.2/M17 (`aether_measure_spatial_distance`
+//!   with `face_a`/`face_b`, measured on the handle's exact B-Rep), and its kernel refusals (no solid,
+//!   an unknown face id) still travel verbatim; `rollback` and `interference` are the same since
+//!   WP-W10/K1, with their refusals (out-of-range step, unknown body name, single body) verbatim too.
 //! * **A derivation says so.** `data` is the kernel's payload with the MCP `content` text mirror
 //!   removed (the same thing the HTTP product routes do, e.g. `POST /api/scan`), nothing else. The one
 //!   exception is deliberate and documented: when an interference report is *not* exact, `--pretty`
@@ -58,8 +58,8 @@ pub(super) const COMMANDS: &[CommandSpec] = &[
     },
     CommandSpec {
         name: "measure",
-        summary: "Distance between two explicit points (MCP tool aether_measure_spatial_distance). The GUI selects geometry with the mouse; the CLI takes coordinates, so the same measurement needs no viewport. Face-pair minimum distance is refused explicitly: no route or tool measures a face pair.",
-        usage: "aether-app measure --from <x,y,z> --to <x,y,z>   |   aether-app measure --faces <a,b> (refused: no kernel route)   [--pretty|--compact]",
+        summary: "Distance between two explicit points (MCP tool aether_measure_spatial_distance, `point_a`/`point_b`), or between two faces (`--faces <a>,<b>` → the same tool's `face_a`/`face_b` mode, measured on the handle's exact B-Rep by the owning backend's `min_distance_subshapes`). The GUI selects geometry with the mouse; the CLI takes explicit points or face ids, so the same measurement needs no viewport. A curved face forces an upper bound, which the payload states as `exact: false` plus `error_bound_mm`.",
+        usage: "aether-app measure --from <x,y,z> --to <x,y,z>   |   aether-app measure --faces <a,b>   [--pretty|--compact]",
         flags: &["from", "to", "faces", "json", "pretty", "compact"],
         phase: 4,
     },
@@ -372,11 +372,12 @@ fn interference_caveat(result: &Value) -> Option<String> {
 // measure
 // ---------------------------------------------------------------------------
 
-/// `measure`: two-point distance, with the GUI's mouse pick replaced by explicit coordinates.
+/// `measure`: point-to-point distance, or face-pair minimum distance (WP-18.2 / M17).
 ///
-/// `--faces a,b` is refused rather than approximated: `aether_measure_spatial_distance` takes two
-/// points, and no route measures a face pair (the GUI's `context.faces.minDistance` is pending for
-/// the same reason). A centroid-difference stand-in would be a different quantity under the same name.
+/// `--faces a,b` asks `aether_measure_spatial_distance`'s `face_a`/`face_b` mode, which the owning
+/// backend answers from the handle's exact B-Rep (`min_distance_subshapes`) — never a centroid
+/// difference, which would be a different quantity under the same name. An unknown face id, or a
+/// handle whose exact B-Rep cannot be obtained, is the kernel's own refusal (exit 3), verbatim.
 fn measure(inv: &Invocation, ctx: &mut CliContext) -> CliOutcome {
     let from = inv.value("from");
     let to = inv.value("to");
@@ -388,23 +389,32 @@ fn measure(inv: &Invocation, ctx: &mut CliContext) -> CliOutcome {
         );
     }
     if let Some(faces) = faces {
-        return CliOutcome::refused(
-            501,
-            format!(
-                "the kernel cannot measure a face pair: no /api/* route and no MCP tool takes two face ids and \
-                 returns their minimum distance (--faces {faces} was not measured)"
-            ),
-            Some(
-                "内核未暴露该路由/工具：aether_measure_spatial_distance 只接受两个显式 point_a/point_b；面-面最小距离在 \
-                 UI 侧同样只是 pending（context.faces.minDistance 需要 G3 测量工具）。请改用 --from/--to 给两点坐标"
-                    .to_string(),
-            ),
-        );
+        // WP-18.2 / M17: the kernel now measures a face pair on the handle's exact B-Rep (MCP tool
+        // `aether_measure_spatial_distance` with `face_a` / `face_b`), so the command answers with the
+        // kernel's own number instead of refusing.
+        let ids = match parse_ids(faces, "--faces") {
+            Ok(ids) => ids,
+            Err(outcome) => return outcome,
+        };
+        if ids.len() != 2 {
+            return CliOutcome::usage(format!(
+                "--faces takes exactly two face ids: `measure --faces <a>,<b>` (got {})",
+                ids.len()
+            ));
+        }
+        return match mcp_call(
+            ctx,
+            "aether_measure_spatial_distance",
+            json!({ "face_a": ids[0], "face_b": ids[1] }),
+        ) {
+            Ok(result) => CliOutcome::ok(result),
+            Err(outcome) => outcome,
+        };
     }
     let (Some(from), Some(to)) = (from, to) else {
         return CliOutcome::usage(
-            "measure needs two explicit points: `aether-app measure --from <x,y,z> --to <x,y,z>` \
-             (`--faces a,b` is refused: the kernel has no face-pair distance)",
+            "measure needs either two explicit points (`aether-app measure --from <x,y,z> --to <x,y,z>`) \
+             or a face pair (`aether-app measure --faces <a>,<b>`)",
         );
     };
     let point_a = match parse_point(from, "--from") {

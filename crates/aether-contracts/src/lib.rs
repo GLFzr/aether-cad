@@ -742,6 +742,159 @@ pub struct SpatialAnchorContract {
 }
 
 // ============================================================================
+// 4b. WP-18.2 (M17 channel unification) — drafting / analysis contracts
+//
+// Register M17: the HLR/drawing/IGES/section/curvature/SDF/face-measurement channels were only
+// reachable for an **analytic-owned** handle. These five contracts are the additive carrier that
+// lets a backend publish the exact geometry those channels need, so the product can serve them for
+// every handle instead of refusing the OCCT-owned ones. They are *new* types: no existing contract
+// field, method signature or `T15.0b` clause is changed by them.
+// ============================================================================
+
+/// Continuity class of a surface at a point or of an edge between two faces.
+///
+/// `Unknown` is a real answer (the backend cannot classify it) and must never be folded into `G0`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SurfaceContinuityTag {
+    /// Positional continuity only.
+    G0,
+    /// Tangent (normal) continuity.
+    G1,
+    /// Curvature continuity.
+    G2,
+    /// Not classified by the backend.
+    Unknown,
+}
+
+/// A planar cross-section of one solid.
+///
+/// Produced by [`GeometryKernelTrait::section_cut`]. `total_length_mm` is the **exact** summed
+/// length of the real intersection edges from the backend's own integration; `contours` is the
+/// sampled display polyline and may be shorter (a chord of an arc). A caller that needs an exact
+/// quantity reads `total_length_mm`, never the polyline length.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SectionCutContract {
+    /// Plane origin in mm.
+    pub origin_mm: [f64; 3],
+    /// Plane unit normal (normalised by the backend before use).
+    pub normal_mm: [f64; 3],
+    /// Exact summed length of the intersection edges in mm.
+    pub total_length_mm: f64,
+    /// Number of non-degenerate intersection edges (`== contours.len()`).
+    pub edge_count: usize,
+    /// One sampled polyline per intersection edge, in mm, at least two points each.
+    pub contours: Vec<Vec<[f64; 3]>>,
+    /// Samples per edge the backend emitted (`0` when it returns no polyline).
+    pub samples_per_edge: usize,
+}
+
+/// Surface value, normal and second-order geometry at one `(u, v)` on one face.
+///
+/// Produced by [`GeometryKernelTrait::surface_analysis`]. Sign conventions are the backend's and
+/// must be documented by it; `NaN` in a curvature field means **the normal is defined but the
+/// curvature is not**, and must never be reported as `0.0` (zero is a real answer).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SurfaceAnalysisContract {
+    /// 1-based face id in the same handle-scoped dense namespace as
+    /// [`FaceMetadataContract::face_id`] (contract D7.3).
+    pub face_id: u32,
+    /// The evaluated parameter pair.
+    pub u: f64,
+    /// The evaluated parameter pair.
+    pub v: f64,
+    /// The evaluated point in mm.
+    pub point_mm: [f64; 3],
+    /// The unit surface normal (as oriented by the backend, which must say which convention).
+    pub normal: [f64; 3],
+    /// Gaussian curvature `K = k_max * k_min`, `NaN` when undefined.
+    pub gaussian_curvature: f64,
+    /// Mean curvature `H = (k_max + k_min) / 2`, `NaN` when undefined.
+    pub mean_curvature: f64,
+    /// Largest principal curvature, `NaN` when undefined.
+    pub max_curvature: f64,
+    /// Smallest principal curvature, `NaN` when undefined.
+    pub min_curvature: f64,
+    /// Principal direction of [`Self::max_curvature`], `NaN` components when undefined.
+    pub max_direction: [f64; 3],
+    /// Principal direction of [`Self::min_curvature`], `NaN` components when undefined.
+    pub min_direction: [f64; 3],
+    /// Continuity implied by what is defined **at this point**.
+    pub point_continuity: SurfaceContinuityTag,
+    /// Continuity of the face's support surface away from the point.
+    pub surface_continuity: SurfaceContinuityTag,
+}
+
+/// Minimum distance between two selections of faces (one face each in the common case).
+///
+/// Produced by [`GeometryKernelTrait::min_distance_subshapes`]. `exact` and `error_bound_mm` are
+/// part of the answer, not diagnostics: a backend that can only bound the distance must say so
+/// (`exact = false`, a non-zero bound) instead of presenting an approximation as the measure.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SubshapeDistanceContract {
+    /// Minimum distance in mm (an upper bound of the true minimum when `exact` is false).
+    pub distance_mm: f64,
+    /// Closest point on the first selection, in mm.
+    pub point_a_mm: [f64; 3],
+    /// Closest point on the second selection, in mm.
+    pub point_b_mm: [f64; 3],
+    /// The face ids the distance was measured between.
+    pub face_a: Vec<u32>,
+    /// The face ids the distance was measured between.
+    pub face_b: Vec<u32>,
+    /// How the backend computed the number (e.g. `exact_brep_triangle_mesh`).
+    pub method: String,
+    /// `true` when `distance_mm` is the exact minimum; `false` when it is an upper bound.
+    pub exact: bool,
+    /// Certified bound on `|reported - true|` in mm; `0.0` for an exact answer.
+    pub error_bound_mm: f64,
+}
+
+/// The exact drafting B-Rep of one solid, plus the capability facts a drafting consumer needs.
+///
+/// Produced by [`GeometryKernelTrait::extract_drafting_brep`]. The exact geometry travels as the
+/// backend's own ISO 10303-21 payload (`step`): that is the only lossless carrier both backends can
+/// produce without a second geometry model, and the drafting layer re-reads it into its exact
+/// B-Rep. The remaining fields are **measurements of that payload**, so a caller can decide which
+/// channels are really exact instead of guessing.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DraftingBrepContract {
+    /// The exact ISO 10303-21 text carrying the surfaces and 3D curves (never a faceted body
+    /// unless `representation` says so).
+    pub step: String,
+    /// What the payload really is: `MANIFOLD_SOLID_BREP`, `BREP_WITH_VOIDS` or `FACETED_BREP`.
+    pub representation: String,
+    /// Faces in the payload.
+    pub face_count: usize,
+    /// Edges in the payload.
+    pub edge_count: usize,
+    /// Shells (outer + voids).
+    pub shell_count: usize,
+    /// Solids.
+    pub solid_count: usize,
+    /// Support-surface class of each face, in the payload's face order (e.g. `plane`, `cylinder`).
+    pub face_surfaces: Vec<String>,
+    /// Faces whose support surface is analytic or B-spline (i.e. exact, not faceted).
+    pub exact_surface_face_count: usize,
+    /// Faces whose support surface is a B-spline surface.
+    pub bspline_face_count: usize,
+    /// The backend's own solid check on the same version (`BRepCheck_Analyzer` on OCCT).
+    pub is_valid_solid: bool,
+    /// Largest finite tolerance in mm the backend reports for this body.
+    pub max_tolerance_mm: f64,
+    /// Volume of the rebuilt drafting mesh in mm³ (the divergence integral over its triangles).
+    ///
+    /// Published next to [`Self::backend_volume_mm3`] so a consumer can see the measured fidelity of
+    /// the reconstruction instead of trusting it: they are bit-identical for a plane/cylinder body,
+    /// and differ by the drafting tessellator's known mis-trim of a trimmed spherical corner blend
+    /// (up to 1.2 % on a fully filleted box).
+    pub rebuilt_volume_mm3: f64,
+    /// The owning backend's own volume measurement for the same handle, in mm³.
+    pub backend_volume_mm3: f64,
+    /// Where the payload came from (`analytic_exact_brep`, `occt_step_ap214`, …).
+    pub source: String,
+}
+
+// ============================================================================
 // 5. Core Kernel Trait & Deterministic Mock Implementation
 // ============================================================================
 
@@ -1089,6 +1242,67 @@ pub trait GeometryKernelTrait: Send + Sync {
     /// (contract D9 decision 3 / D11).
     fn read_step(&self, _bytes: &[u8]) -> Result<u64, String> {
         Err("read_step not implemented".into())
+    }
+
+    // ========================================================================
+    // WP-18.2 / M17 additions (contract v4.0). All five carry a default `Err`
+    // for the same honesty reason as the Phase 15A block above: a backend that
+    // cannot answer says so instead of approximating, and every existing
+    // implementation keeps compiling untouched (additive-only change).
+    // ========================================================================
+
+    /// Planar cross-section of `h` by the plane `(origin, normal)`.
+    ///
+    /// `total_length_mm` must be the backend's own exact integration of the real intersection
+    /// edges; a polyline chord length is not an acceptable substitute. A degenerate plane (zero or
+    /// non-finite normal, non-finite origin) and a plane that misses the body are `Err`, never an
+    /// empty `Ok` (an empty section would read as "the body is not there").
+    fn section_cut(&self, _h: u64, _origin: [f64; 3], _normal: [f64; 3]) -> Result<SectionCutContract, String> {
+        Err("section_cut not implemented".into())
+    }
+
+    /// Surface value, normal and G0/G1/G2 geometry at `(u, v)` on face `face_id` of `h`.
+    ///
+    /// `face_id` uses the same handle-scoped dense namespace as [`Self::face_metadata`] (contract
+    /// D7.3). A point where the normal is undefined is `Err`; a point where the normal exists but
+    /// the curvature does not is `Ok` with `NaN` curvatures (see [`SurfaceAnalysisContract`]).
+    fn surface_analysis(&self, _h: u64, _face_id: u32, _u: f64, _v: f64) -> Result<SurfaceAnalysisContract, String> {
+        Err("surface_analysis not implemented".into())
+    }
+
+    /// Minimum distance between the faces `faces_a` of `a` and `faces_b` of `b`.
+    ///
+    /// Empty selections, unknown face ids and a backend that cannot see the requested sub-shapes
+    /// are `Err`. An answer that is only an upper bound must set
+    /// [`SubshapeDistanceContract::exact`] to `false` and publish `error_bound_mm`; it must never
+    /// be reported as exact.
+    fn min_distance_subshapes(
+        &self,
+        _a: u64,
+        _b: u64,
+        _faces_a: &[u32],
+        _faces_b: &[u32],
+    ) -> Result<SubshapeDistanceContract, String> {
+        Err("min_distance_subshapes not implemented".into())
+    }
+
+    /// IGES 5.3 (fixed-column ASCII) bytes of `h`, carrying entities Type 126 / 128 / 144.
+    ///
+    /// A backend that cannot express the body's surfaces in that dialect must `Err` with the name
+    /// of the surface class it cannot represent, instead of emitting a partially empty file.
+    fn export_iges_bytes(&self, _h: u64, _part_name: &str) -> Result<Vec<u8>, String> {
+        Err("export_iges_bytes not implemented".into())
+    }
+
+    /// The exact drafting B-Rep of `h` (surfaces + 3D curves + shell structure) for the
+    /// HLR / drawing / section / IGES channels.
+    ///
+    /// This is the channel that removes the M17 split: the product no longer has to ask "is this
+    /// handle analytic?", it asks the owning backend for its own exact geometry. A backend with no
+    /// exact representation (a mesh-only body, or one whose surfaces cannot be written losslessly)
+    /// must `Err` with the reason.
+    fn extract_drafting_brep(&self, _h: u64) -> Result<DraftingBrepContract, String> {
+        Err("extract_drafting_brep not implemented".into())
     }
 }
 

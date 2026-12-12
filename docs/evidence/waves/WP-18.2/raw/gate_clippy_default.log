@@ -1,0 +1,11 @@
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: Visual Studio toolset 14.44.35207 taken from the standard install path (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\bin\Hostx64\x64\cl.exe)
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: native bridges built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), target x86_64/msvc
+    Checking aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-kernel)
+    Checking aether-lang v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-lang)
+    Checking aether-decompiler v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-decompiler)
+    Checking aether-standards v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-standards)
+    Checking aether-assembly v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-assembly)
+    Checking aether-mcp v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-mcp)
+    Checking aether-app v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-app)
+    Checking aether-fea v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-fea)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.54s

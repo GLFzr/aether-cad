@@ -258,6 +258,13 @@ fn six_channels_available_in_occt_mode() {
 
 /// OCCT-mode only: the fixture must end on an OCCT-owned handle (the fillet is OCCT-first), which
 /// only happens when the OCCT backend is compiled in.
+///
+/// WP-18.2 / M17 converted the *capability*, not the expectation: this function used to pin the
+/// explicit 501 / `supported: false` refusals of the OCCT-owned handle. Both channels are now served
+/// from the handle's own exact B-Rep (rebuilt from OCCT's STEP payload), so the assertions below ask
+/// for the **geometry** instead — a real Type 126/128/144 IGES and a real section with an area and a
+/// perimeter inside the solid's bounds. The function name is kept so the test identity does not
+/// change; the report records the assertion diff.
 #[cfg(feature = "occt")]
 #[test]
 fn occt_owned_handle_channel_refusal_is_explicit() {
@@ -265,33 +272,66 @@ fn occt_owned_handle_channel_refusal_is_explicit() {
     let backend = LiveAppBackend::new();
     evaluate(&backend, FILLET_SOURCE);
 
-    // The fillet is OCCT-first (contract D16 #11), so the active handle is OCCT-owned. The
-    // analytic channels cannot run on it (contract D10 v3 invariant 3: no analytic representation
-    // for an OCCT-owned handle, and the bridge is one-way per contract D9). The product must say
-    // so with the kernel's own reason — an empty 200 would be a silent failure (S01).
-    let (status, _, body) = backend.dispatch_http("POST", "/api/export/igs", b"{}");
+    // The fillet is OCCT-first (contract D16 #11), so the active handle is OCCT-owned. WP-18.2
+    // gives that handle an exact drafting B-Rep, so the exact IGES dialect now answers for it.
+    let (status, content_type, body) = backend.dispatch_http("POST", "/api/export/igs", b"{}");
     assert_eq!(
         status,
-        501,
-        "IGES on an OCCT-owned handle must refuse explicitly, got {status}: {}",
+        200,
+        "IGES on an OCCT-owned handle must now deliver the exact file, got {status}: {}",
         String::from_utf8_lossy(&body)
     );
-    let error: Value = serde_json::from_slice(&body).expect("the refusal must be JSON");
-    let reason = error["error"].as_str().unwrap_or("");
+    assert_eq!(content_type, "text/plain", "IGES is a text channel");
+    let iges = String::from_utf8(body.clone()).expect("IGES 5.3 is ASCII");
+    assert!(!iges.is_empty(), "an empty 200 would be the silent failure S01 forbids");
+    let mut types = Vec::new();
+    let mut first_of_pair = true;
+    for line in iges.lines() {
+        let is_directory = line.len() >= 73 && line.as_bytes()[72] == b'D';
+        if !is_directory {
+            continue;
+        }
+        if first_of_pair {
+            if let Ok(code) = line[..8].trim().parse::<usize>() {
+                types.push(code);
+            }
+        }
+        first_of_pair = !first_of_pair;
+    }
+    for required in [126usize, 128, 144] {
+        assert!(
+            types.contains(&required),
+            "the OCCT-handle IGES must carry Type {required} records, got {types:?}"
+        );
+    }
+    // The crate's own reader must accept the file back (the WP-18.2 `igs` acceptance).
+    let imported = aether_kernel::iges_import::import_iges_curves(&iges).expect("the IGES must re-parse");
     assert!(
-        reason.contains("analytic") || reason.contains("OCCT"),
-        "the refusal must name why the analytic channel is unavailable: {error}"
+        imported.nurbs_curve_count > 0,
+        "the re-parsed IGES must carry real NURBS curves"
     );
 
+    // The section channel runs on the same exact B-Rep: a 100 x 80 box cut at mid height has a
+    // 8000 mm^2 rectangular section with a 360 mm perimeter (the R2 fillet is on the top edges, so
+    // it does not reach z = 25).
     let section = call_tool(&backend, "aether_render_section_cut", json!({ "section_z_mm": 25.0 }));
     assert_eq!(
-        section["supported"], false,
-        "the section channel must refuse an OCCT-owned handle, not approximate it: {section}"
+        section["supported"], true,
+        "the section channel must now serve an OCCT-owned handle: {section}"
     );
-    let section_reason = section["reason"].as_str().unwrap_or("");
+    let area = section["area_mm2"].as_f64().expect("section area");
+    let perimeter = section["perimeter_mm"].as_f64().expect("section perimeter");
     assert!(
-        section_reason.contains("analytic") && section_reason.contains("OCCT"),
-        "the tool refusal must name the missing analytic representation: {section}"
+        (area - 8000.0).abs() < 1e-6,
+        "the 100x80 mid-height section is 8000 mm^2, got {area}"
     );
-    println!("[WP-K5] OCCT-owned handle: IGES -> 501; section -> supported=false ({section_reason})");
+    assert!(
+        (perimeter - 360.0).abs() < 1e-6,
+        "the 100x80 mid-height section perimeter is 360 mm, got {perimeter}"
+    );
+    assert!(
+        section["contour_count"].as_u64().unwrap_or(0) >= 1,
+        "the section must carry at least one contour: {section}"
+    );
+    println!("[WP-K5] OCCT-owned handle: IGES {types:?}; section area {area} mm^2 / perimeter {perimeter} mm");
 }

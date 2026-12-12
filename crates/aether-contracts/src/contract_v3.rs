@@ -187,6 +187,36 @@ pub mod diagnostics {
         /// only valid inside the closure (invariant 2), so the closure must copy out whatever it
         /// needs and must not call back into the same kernel's writing methods.
         fn with_analytic_solid<R>(&self, handle: u64, f: impl FnOnce(&Self::AnalyticSolid) -> R) -> Option<R>;
+
+        /// Runs `f` on the **drafting** B-Rep of `handle` and returns its result.
+        ///
+        /// WP-18.2 (contract v4.0) / register M17. This is a *different* question from
+        /// [`Self::with_analytic_solid`]: that one asks "does this handle already have an analytic
+        /// solid?" (and must answer `None` for an OCCT-owned handle, invariant 3 — unchanged); this
+        /// one asks "what exact geometry can be drafted from it?".
+        ///
+        /// * An analytic-owned handle answers with its own analytic solid — the same value
+        ///   [`Self::with_analytic_solid`] hands out.
+        /// * An OCCT-owned handle answers with the exact B-Rep reconstructed from the **backend's
+        ///   own lossless STEP payload** (`GeometryKernelTrait::write_step` → the drafting layer's
+        ///   ISO 10303-21 reader). That is the backend's own exact surfaces and curves, not a
+        ///   re-tessellation and not a bounding-box stand-in, so invariant 3 ("never replace it by a
+        ///   re-parsed approximation") holds: the payload is exact, not an approximation.
+        /// * A handle whose reconstruction fails (mesh-only body, a payload the reader cannot
+        ///   rebuild, a volume that disagrees with the owning backend's metrics) is `Err` with that
+        ///   reason. It must never be replaced by a `None`, and `f` must not run on geometry the
+        ///   caller was not told about.
+        ///
+        /// Invariants 1, 2 and 4 apply unchanged: read-only, `&self`, and the closure must not call
+        /// back into a writing method of the same kernel. The default implementation is `Err` so
+        /// every existing backend keeps compiling.
+        fn with_drafting_solid<R>(
+            &self,
+            _handle: u64,
+            _f: impl FnOnce(&Self::AnalyticSolid) -> R,
+        ) -> Result<R, String> {
+            Err("with_drafting_solid: this kernel has no drafting B-Rep channel (contract v4.0 WP-18.2)".into())
+        }
     }
 }
 

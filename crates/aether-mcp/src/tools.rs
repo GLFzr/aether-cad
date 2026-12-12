@@ -632,38 +632,114 @@ fn active_analytic_solid(state: &McpWorkspaceState) -> Option<aether_kernel::bre
     }
 }
 
-/// Explicit refusal for an analytic-only capability that cannot run on the active handle.
+/// The exact drafting B-Rep of the active handle, whatever backend owns it (WP-18.2 / M17).
 ///
-/// Returning an empty payload, a zero contour count or a dropped export section would be a silent
-/// failure; the workspace instead names the missing channel and the supported alternative.
+/// This is the channel that removes the M17 split. [`active_analytic_solid`] still answers only for
+/// an analytic-owned handle (contract D10 invariant 3 is unchanged); when it cannot, this asks the
+/// owning backend for its own exact geometry through
+/// [`KernelReadOnlyDiagnostics::with_drafting_solid`]:
 ///
-/// Two cases are distinguished, because they need different advice:
-/// * no evaluated solid at all → the caller should evaluate first;
-/// * an **OCCT-owned** handle (or an unreadable one) → the analytic B-Rep is genuinely absent
-///   (contract D9/D10), and the caller should either run the part through analytic-owned features
-///   or use the OCCT-native channels (STEP export / mesh / metrics).
-fn analytic_solid_unavailable(
-    state: &McpWorkspaceState,
-    tool: &str,
-    capability: &str,
-    missing_reason: &str,
-    missing_hint: &str,
-) -> Value {
-    if state.last_final_handle.is_none() {
-        return tool_unsupported(tool, missing_reason, missing_hint);
+/// * an OCCT-owned handle is rebuilt from OCCT's own lossless STEP payload and verified against
+///   OCCT's own topology/volume before it is handed out (`crate::AutoKernel::drafting_solid`);
+/// * a handle whose reconstruction cannot be verified is an `Err` carrying that reason — the
+///   channels then refuse explicitly instead of drawing a tessellation.
+fn active_drafting_solid(state: &McpWorkspaceState) -> Result<aether_kernel::brep::BRepSolid, String> {
+    let handle = state
+        .last_final_handle
+        .ok_or_else(|| "no evaluated solid is available".to_string())?;
+    #[cfg(not(feature = "occt"))]
+    {
+        state
+            .kernel
+            .get_solid(handle)
+            .map(|stored| stored.solid.clone())
+            .map_err(|error| format!("the workspace solid could not be read: {error}"))
     }
+    #[cfg(feature = "occt")]
+    {
+        use aether_contracts::contract_v3::diagnostics::KernelReadOnlyDiagnostics;
+        state
+            .kernel
+            .with_drafting_solid(handle, |solid| solid.clone())
+            .map_err(|reason| format!("the drafting B-Rep is unavailable: {reason}"))
+    }
+}
+
+/// Explicit refusal for a drafting channel whose geometry the handle cannot provide.
+fn drafting_solid_unavailable(tool: &str, capability: &str, reason: &str) -> Value {
     tool_unsupported(
         tool,
-        format!(
-            "{capability} needs the analytic B-Rep, and the active handle is owned by the OCCT backend: \
-             contract D10 v3 invariant 3 says an OCCT-owned handle has **no analytic representation** \
-             (the STEP bridge is one-way, contract D9), so the channel is explicitly unavailable for \
-             this handle instead of being approximated from its tessellation"
-        ),
-        "export STEP (the OCCT-authoritative channel), or evaluate a model whose final feature leaves the \
-         solid analytic-owned (box / cylinder / extrude / revolve / sweep / loft / boolean); the analytic \
-         channels are available in both builds for analytic-owned handles",
+        format!("{capability} needs the exact B-Rep of the active handle, and it is not available: {reason}"),
+        "call aether_apply_code_patch first; export STEP (the OCCT-authoritative channel) if the solid itself is \
+         the problem; the channel never falls back to the tessellation, because a drawing built from chords would \
+         misrepresent the part",
     )
+}
+
+/// WP-18.2 / M17: the exact IGES 5.3 channel (entities Type 126 / 128 / 144) of an exact B-Rep.
+///
+/// Returns the same five-tuple as [`build_iges_channel`] so the manufacturing bundle can treat the
+/// two dialects uniformly: `(text, surface_count, rational_surface_count, entity_count,
+/// representation)`. A surface the dialect cannot carry exactly (a sphere/torus) makes the export
+/// refuse into `unavailable["igs"]` — a partially written file would claim faces it does not carry.
+fn exact_iges_channel(
+    solid: &aether_kernel::brep::BRepSolid,
+    part_name: &str,
+    unavailable: &mut Map<String, Value>,
+) -> (Value, Value, Value, Value, Value) {
+    let Some(exact) = solid.exact_brep.as_ref() else {
+        unavailable.insert(
+            "igs".to_string(),
+            json!(
+                "the exact 126/128/144 IGES dialect needs the exact B-Rep, and this handle carries none (its \
+                   faces are polyhedral)"
+            ),
+        );
+        return (Value::Null, json!(0usize), json!(0usize), json!(0usize), Value::Null);
+    };
+    match aether_kernel::iges_io::export_iges_from_exact(exact, part_name) {
+        Ok(report) => {
+            let representation = json!({
+                "kind": "TRIMMED_SURFACES",
+                "trimmed": report.trimmed_face_count > 0,
+                "entity_types": [
+                    { "type": 126, "count": report.curve_entity_count },
+                    { "type": 128, "count": report.surface_entity_count },
+                    { "type": 144, "count": report.trimmed_surface_entity_count },
+                ],
+                "trimmed_face_count": report.trimmed_face_count,
+                "untrimmed_face_count": report.untrimmed_face_count,
+                "note": "every curve and surface is the exact rational B-spline form of the B-Rep; an \
+                         untrimmed face carries its boundary as separate 126 curves instead of a 144 trim",
+            });
+            if report.untrimmed_face_count > 0 {
+                unavailable.insert(
+                    "igs_trim".to_string(),
+                    json!(format!(
+                        "{} face(s) carry a B-spline trim that the single-composite-curve 144 dialect cannot \
+                         express; their surfaces and curves are in the file, their trim is not",
+                        report.untrimmed_face_count
+                    )),
+                );
+            }
+            let entity_count =
+                report.surface_entity_count + report.curve_entity_count + report.trimmed_surface_entity_count;
+            (
+                json!(report.text),
+                json!(report.surface_entity_count),
+                json!(report.rational_surface_count),
+                json!(entity_count),
+                representation,
+            )
+        }
+        Err(reason) => {
+            unavailable.insert(
+                "igs".to_string(),
+                json!(format!("the exact IGES export refused the body: {reason}")),
+            );
+            (Value::Null, json!(0usize), json!(0usize), json!(0usize), Value::Null)
+        }
+    }
 }
 
 /// WP-I2 / M09: the validated tolerance snapshot of the loaded model.
@@ -2858,11 +2934,59 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
             ))
         }
         "aether_measure_spatial_distance" => {
+            // WP-18.2 / M17: face-pair minimum distance (the GUI's `context.faces.minDistance` and the
+            // CLI's `measure --faces a,b`). The measurement runs on the exact drafting B-Rep of the
+            // owning backend, so it answers for an OCCT-owned handle too; a backend that can only
+            // bound the distance says so instead of presenting the bound as the measure.
+            let face_a = args.get("face_a").and_then(Value::as_u64);
+            let face_b = args.get("face_b").and_then(Value::as_u64);
+            if face_a.is_some() || face_b.is_some() {
+                let (Some(face_a), Some(face_b)) = (face_a, face_b) else {
+                    return Ok(tool_unsupported(
+                        name,
+                        "face_a and face_b must both be given for a face-pair measurement",
+                        "pass face_a and face_b (the dense face ids reported by \
+                         aether_query_topology_selector / face_metadata)",
+                    ));
+                };
+                let handle = state
+                    .last_final_handle
+                    .ok_or_else(|| "no evaluated solid is available to measure".to_string())?;
+                let face_a = u32::try_from(face_a).map_err(|_| format!("face_a {face_a} does not fit a face id"))?;
+                let face_b = u32::try_from(face_b).map_err(|_| format!("face_b {face_b} does not fit a face id"))?;
+                let measured = state
+                    .kernel
+                    .min_distance_subshapes(handle, handle, &[face_a], &[face_b])?;
+                return Ok(tool_ok(
+                    name,
+                    SOURCE_KERNEL,
+                    json!({
+                        "quantity": "faces.min_distance_mm",
+                        "distance_mm": measured.distance_mm,
+                        "point_a_mm": measured.point_a_mm,
+                        "point_b_mm": measured.point_b_mm,
+                        "face_a": measured.face_a,
+                        "face_b": measured.face_b,
+                        "method": measured.method,
+                        "exact": measured.exact,
+                        "error_bound_mm": measured.error_bound_mm,
+                    }),
+                    Some(format!(
+                        "Face-pair minimum distance = {:.6} mm{}.",
+                        measured.distance_mm,
+                        if measured.exact {
+                            String::new()
+                        } else {
+                            format!(" (upper bound, +{:.3} mm)", measured.error_bound_mm)
+                        }
+                    )),
+                ));
+            }
             let (Some(a), Some(b)) = (parse_point3(&args["point_a"]), parse_point3(&args["point_b"])) else {
                 return Ok(tool_unsupported(
                     name,
                     "point_a and point_b must both be finite 3-element [x, y, z] arrays",
-                    "pass point_a and point_b, e.g. [[0,0,0],[10,0,0]]",
+                    "pass point_a and point_b, e.g. [[0,0,0],[10,0,0]], or face_a and face_b",
                 ));
             };
             let delta = b - a;
@@ -3107,14 +3231,15 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 // analytic-owned handles (contract v3 D10 clarification); an OCCT-owned handle has
                 // no analytic representation and gets the explicit refusal below (never a mesh
                 // slice masquerading as an exact section).
-                let Some(analytic_solid) = active_analytic_solid(state) else {
-                    return Ok(analytic_solid_unavailable(
-                        state,
-                        name,
-                        "the exact planar section cut",
-                        "no evaluated solid is available to section",
-                        "call aether_apply_code_patch first",
-                    ));
+                let analytic_solid = match active_drafting_solid(state) {
+                    Ok(solid) => solid,
+                    Err(reason) => {
+                        return Ok(drafting_solid_unavailable(
+                            name,
+                            "the exact planar section cut",
+                            &reason,
+                        ))
+                    }
                 };
                 let solid = &analytic_solid;
                 match slice_solid_at_z(solid, z) {
@@ -3214,14 +3339,15 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 // WP-K5 / M17: G0/G1/G2 continuity is measured on analytic face surfaces and NURBS
                 // patches; in the OCCT-mode (default) build those come from the scoped read-only
                 // `with_analytic_solid` accessor (contract v3 D10) for analytic-owned handles.
-                let Some(analytic_solid) = active_analytic_solid(state) else {
-                    return Ok(analytic_solid_unavailable(
-                        state,
-                        name,
-                        "the analytic G0/G1/G2 surface-continuity evaluation",
-                        "no evaluated solid is available to evaluate",
-                        "call aether_apply_code_patch first",
-                    ));
+                let analytic_solid = match active_drafting_solid(state) {
+                    Ok(solid) => solid,
+                    Err(reason) => {
+                        return Ok(drafting_solid_unavailable(
+                            name,
+                            "the analytic G0/G1/G2 surface-continuity evaluation",
+                            &reason,
+                        ))
+                    }
                 };
                 let solid = &analytic_solid;
                 let analytic = evaluate_analytic_continuity(solid);
@@ -3340,14 +3466,15 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 // analytic surface parameterisation; in the OCCT-mode (default) build they are
                 // served through `with_analytic_solid` for analytic-owned handles (contract v3
                 // D10) instead of being refused for every handle.
-                let Some(analytic_solid) = active_analytic_solid(state) else {
-                    return Ok(analytic_solid_unavailable(
-                        state,
-                        name,
-                        "the analytic NURBS/analytic-surface curvature analysis",
-                        "no evaluated solid is available for curvature analysis",
-                        "call aether_apply_code_patch first",
-                    ));
+                let analytic_solid = match active_drafting_solid(state) {
+                    Ok(solid) => solid,
+                    Err(reason) => {
+                        return Ok(drafting_solid_unavailable(
+                            name,
+                            "the analytic NURBS/analytic-surface curvature analysis",
+                            &reason,
+                        ))
+                    }
                 };
                 let solid = &analytic_solid;
                 let patches = sample_nurbs_patch_curvatures(solid, 7);
@@ -3753,14 +3880,15 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 // WP-K5 / M17: the SDF lattice is carved against the envelope's analytic face
                 // triangles; in the OCCT-mode (default) build they are served through
                 // `with_analytic_solid` for analytic-owned handles (contract v3 D10).
-                let Some(analytic_solid) = active_analytic_solid(state) else {
-                    return Ok(analytic_solid_unavailable(
-                        state,
-                        name,
-                        "the SDF lattice infill envelope (it needs the analytic B-Rep face triangles)",
-                        "no evaluated solid is available to fill with a lattice",
-                        "call aether_apply_code_patch first",
-                    ));
+                let analytic_solid = match active_drafting_solid(state) {
+                    Ok(solid) => solid,
+                    Err(reason) => {
+                        return Ok(drafting_solid_unavailable(
+                            name,
+                            "the SDF lattice infill envelope (it needs the analytic B-Rep face triangles)",
+                            &reason,
+                        ))
+                    }
                 };
                 let solid = &analytic_solid;
                 let mesh = generate_lattice_infill_mesh(solid, LatticeKind::Gyroid, cell, 1.5, 12);
@@ -4250,6 +4378,9 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
             };
             let mut drawing_channel: Option<(String, Value)> = None;
             let mut drawing_unavailable: Option<String> = None;
+            // True when the owning backend has no analytic solid but does have the exact drafting
+            // B-Rep (an OCCT-owned handle): only then is the 126/128/144 IGES dialect used.
+            let occt_owned_handle = state.last_final_handle.is_some() && active_analytic_solid(state).is_none();
 
             let (
                 igs_content,
@@ -4261,11 +4392,18 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 hlr_dxf,
                 top_view_dxf,
                 hlr_segments,
-            ) = match active_analytic_solid(state) {
-                Some(solid) => {
+            ) = match active_drafting_solid(state) {
+                Ok(solid) => {
                     let solid = &solid;
-                    let (igs_value, igs_count, igs_rational, igs_entities, igs_kind) =
-                        build_iges_channel(solid, part_name, &mut unavailable);
+                    // WP-18.2 / M17: an OCCT-owned handle has no analytic solid, but it does have the
+                    // exact drafting B-Rep rebuilt from OCCT's own STEP payload, so the same channels
+                    // run on it. Its IGES goes through the exact 126/128/144 writer (the analytic
+                    // writer's 190/192 simple-surface dialect only exists for coalescible faces).
+                    let (igs_value, igs_count, igs_rational, igs_entities, igs_kind) = if occt_owned_handle {
+                        exact_iges_channel(solid, part_name, &mut unavailable)
+                    } else {
+                        build_iges_channel(solid, part_name, &mut unavailable)
+                    };
                     let hlr_svg = AnalyticalHlrEngine::export_three_view_svg(solid);
                     let hlr_dxf = AnalyticalHlrEngine::export_three_view_dxf(solid);
                     let top_view = AnalyticalHlrEngine::project_view(solid, OrthoProjectionView::Top);
@@ -4341,17 +4479,11 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                         json!(top_view.segments.len()),
                     )
                 }
-                None => {
-                    if state.last_final_handle.is_none() {
-                        return Ok(tool_unsupported(
-                            name,
-                            "no evaluated solid is available to export",
-                            "call aether_apply_code_patch first; exporting a placeholder part is not supported",
-                        ));
-                    }
-                    let analytic_reason = "requires the analytic B-Rep, and the active handle is owned by the \
-                                           OCCT backend (contract D10 v3 invariant 3: an OCCT-owned handle has no \
-                                           analytic representation; the STEP bridge is one-way, contract D9)";
+                Err(drafting_error) => {
+                    let drafting_reason = format!(
+                        "needs the exact B-Rep of the active handle, and it is not available: {drafting_error}"
+                    );
+                    let analytic_reason = drafting_reason.as_str();
                     unavailable.insert("igs".to_string(), json!(format!("IGES export {analytic_reason}")));
                     unavailable.insert(
                         "hlr_svg".to_string(),

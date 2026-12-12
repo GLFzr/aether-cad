@@ -1,0 +1,85 @@
+{
+  "wp": "WP-18.2",
+  "title": "消除 M17 七通道割裂（Path A：零 OCCT 重编打通 HLR/图纸/IGES/剖面/曲率/SDF/面测距）",
+  "branch": "task/wp-18-2",
+  "worktree": "G:/newcad/.worktrees/wp-18-2",
+  "private_target_dir": "G:/newcad/target/wt/wp-18-2",
+  "baseline_commit": "e00604f05d9dffe5477e1ca5de5512fcbd65df07",
+  "baseline_note": "worktree 基线 = master @ e00604f（派单书写 master @ 4198d10；worktree 实际 HEAD 为 e00604f，含其后已合入 master 的 WP-18.4 复审提交）",
+  "fixture": {
+    "name": "R1 圆角盒（12 条凸边全 R1，OCCT-first 结果 26 面 = 6 平面 + 12 圆柱 + 8 球面角）",
+    "source_file": "docs/evidence/waves/WP-18.2/raw/fixture_r1_box.aether",
+    "source_text": "@param(group = \"Body\", min = 50mm, max = 200mm) param dx = 100.0mm;\n@param(group = \"Body\", min = 40mm, max = 200mm) param dy = 80.0mm;\n@param(group = \"Body\", min = 20mm, max = 100mm) param dz = 50.0mm;\nlet body = box(dx = dx, dy = dy, dz = dz) |> fillet(target = edges(convex), radius = 1.0mm);\n",
+    "binary": "G:/newcad/target/wt/wp-18-2/debug/aether-app.exe (debug, default features = occt)"
+  },
+  "environment": {
+    "CARGO_TARGET_DIR": "G:/newcad/target/wt/wp-18-2",
+    "OCCT_ROOT": "G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD",
+    "RUST_TEST_THREADS": "1",
+    "cargo_jobs": 1,
+    "clippy_jobs": 2,
+    "tee_used": false
+  },
+  "measurement_method": "把工作树改动 git stash（先 git diff 备份到 /tmp/wp18_2_tracked.patch），在基线源码上增量重建 aether-app 并直接跑四条产品命令；随后 git stash pop 恢复。日志原文见 raw/baseline_*.log。",
+  "cases": [
+    {
+      "case": "export drawing_svg（R1 圆角盒，OCCT 拥有句柄）",
+      "command": "aether-app export drawing_svg --file <fixture> --out <tmp>/base_drawing_svg.out",
+      "exit_code": 3,
+      "status": 409,
+      "error_kind": "refused",
+      "reason": "the 2D drawing needs the analytic B-Rep, and the active handle is owned by the OCCT backend (contract D10 v3 invariant 3: an OCCT-owned handle has no analytic representation)",
+      "output_bytes_written": 0,
+      "raw_log": "raw/baseline_drawing_svg.log"
+    },
+    {
+      "case": "export hlr_svg（同上）",
+      "command": "aether-app export hlr_svg --file <fixture> --out <tmp>/base_hlr_svg.out",
+      "exit_code": 4,
+      "status": 501,
+      "error_kind": "kernel",
+      "reason": "the analytical HLR SVG requires the analytic B-Rep, and the active handle is owned by the OCCT backend (contract D10 v3 invariant 3: an OCCT-owned handle has no analytic representation; the STEP bridge is one-way, contract D9)",
+      "output_bytes_written": 0,
+      "raw_log": "raw/baseline_hlr_svg.log"
+    },
+    {
+      "case": "export igs（同上）",
+      "command": "aether-app export igs --file <fixture> --out <tmp>/base_igs.out",
+      "exit_code": 4,
+      "status": 501,
+      "error_kind": "kernel",
+      "reason": "IGES export requires the analytic B-Rep, and the active handle is owned by the OCCT backend (contract D10 v3 invariant 3: an OCCT-owned handle has no analytic representation; the STEP bridge is one-way, contract D9)",
+      "output_bytes_written": 0,
+      "raw_log": "raw/baseline_igs.log"
+    },
+    {
+      "case": "measure --faces 1,2（空工作区；拒绝发生在几何之前且无条件）",
+      "command": "aether-app measure --faces 1,2",
+      "exit_code": 3,
+      "status": 501,
+      "error_kind": "refused",
+      "reason": "the kernel cannot measure a face pair: no /api/* route and no MCP tool takes two face ids and returns their minimum distance (--faces 1,2 was not measured)",
+      "raw_log": "raw/baseline_measure_faces.log"
+    }
+  ],
+  "baseline_test_evidence": {
+    "note": "基线当时由仓库既有测试同步钉住同一行为（它们在基线 commit 上为绿，我把它们改成本 WP 的更强断言，diff 见 REPORT §4）",
+    "tests": [
+      "crates/aether-app/tests/wp_k5_default_occt.rs::occt_owned_handle_channel_refusal_is_explicit（原断言 /api/export/igs = 501 且 reason 含 analytic|OCCT；aether_render_section_cut supported=false）",
+      "crates/aether-app/tests/occt_mcp_smoke.rs::occt_mode_reports_analytic_only_export_channels_as_explicit_errors（原断言 hlr_svg/hlr_dxf/igs 三通道 = 501 且 reason 含 analytic）"
+    ]
+  },
+  "post_fix_measurement": {
+    "hlr_svg": { "exit_code": 0, "bytes": 120793 },
+    "igs": { "exit_code": 0, "bytes": 52974, "entity_types": { "128": 26, "126": 26, "144": 26 } },
+    "drawing_svg": { "exit_code": 0, "bytes": 130124, "svg_arc_commands": 137 },
+    "measure_faces": {
+      "command": "aether-app script <eval + measure --faces 1,24>",
+      "exit_code": 0,
+      "distance_mm": 50.0,
+      "exact": true,
+      "error_bound_mm": 0.0,
+      "note": "面 1 = 底面 (n=(0,0,-1))、面 24 = 顶面 (n=(0,0,+1))，盒高 50 mm"
+    }
+  }
+}
