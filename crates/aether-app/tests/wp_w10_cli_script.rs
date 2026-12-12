@@ -103,6 +103,11 @@ const BOX_SOURCE: &str = "let base = box(dx = 20.0mm, dy = 20.0mm, dz = 10.0mm);
 /// The box's exact volume: 20 × 20 × 10 mm.
 const BOX_VOLUME_MM3: f64 = 4000.0;
 
+/// The same block with every convex edge rounded: two constructive steps, so rolling back to step 0
+/// is measurable (`step 0 = 4000 mm^3`, the full fillet measures 3839.032404983939 mm^3).
+const FILLET_SOURCE: &str = "let base = box(dx = 20.0mm, dy = 20.0mm, dz = 10.0mm)
+         |> fillet(target = edges(convex), radius = 2.0mm);";
+
 /// `[version, <syntax error>, version]` — the three-command shape the stop/keep-going tests share.
 fn stop_and_keep_going_script(dir: &TempDir) -> String {
     let body = json!({
@@ -517,5 +522,53 @@ fn a_modelling_program_can_be_evaluated_and_measured_in_one_script() {
     assert!(
         (volume - BOX_VOLUME_MM3).abs() < 1.0e-6,
         "20x20x10 box must be {BOX_VOLUME_MM3} mm3, got {volume}"
+    );
+}
+
+/// The end-to-end reason `script` exists: a rollback inside one process must change what the **next**
+/// command measures. This is the case two separate processes cannot satisfy (each would start from an
+/// empty workspace), so it is the strongest evidence that `rollback` truncates the workspace and not
+/// just a cursor.
+#[test]
+fn a_rollback_inside_one_script_changes_what_the_next_command_measures() {
+    let dir = TempDir::new("rollback");
+    let path = dir.write(
+        "rollback.json",
+        &json!({
+            "commands": [
+                ["eval", "--source", FILLET_SOURCE],
+                ["rollback", "0"],
+                ["mass"],
+            ]
+        })
+        .to_string(),
+    );
+
+    let run = invoke(&["script", &path]);
+    assert_eq!(
+        run.code,
+        0,
+        "all three commands must succeed; stdout={:?}",
+        String::from_utf8_lossy(&run.stdout)
+    );
+    let envelope = run.json();
+    let results = envelope["data"]["results"]
+        .as_array()
+        .expect("results must be an array");
+    assert_eq!(results.len(), 3);
+    assert_eq!(results[0]["ok"], Value::Bool(true), "eval: {:?}", results[0]);
+    assert_eq!(results[1]["ok"], Value::Bool(true), "rollback: {:?}", results[1]);
+    assert_eq!(
+        results[1]["data"]["rolled_back"],
+        Value::Bool(true),
+        "the workspace timeline must really be truncated: {:?}",
+        results[1]["data"]
+    );
+    let volume = results[2]["data"]["volume_mm3"]
+        .as_f64()
+        .unwrap_or_else(|| panic!("mass must report volume_mm3: {:?}", results[2]["data"]));
+    assert!(
+        (volume - BOX_VOLUME_MM3).abs() < 1.0e-9,
+        "after `rollback 0` the same process must measure step 0's {BOX_VOLUME_MM3} mm3, got {volume}"
     );
 }

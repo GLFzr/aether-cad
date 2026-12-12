@@ -24,9 +24,9 @@
     "scan"
   ],
   "summary": {
-    "covered": 12,
+    "covered": 14,
     "not_applicable": 39,
-    "deferred": 39
+    "deferred": 37
   },
   "entries": [
     {
@@ -247,9 +247,9 @@
     },
     {
       "command_id": "edit.rollback",
-      "cli": "rollback",
-      "status": "deferred",
-      "reason": "aether_rollback_to_feature 只移动 timeline 游标（active_step_index），不把该步 solid 变成最终结果：实测 rollback(0) 之后 aether_mass_properties 仍返回末步 3803.65 mm^3（该 2 步 box+drill_hole 程序第 0 步 volume_after_mm3 = 4000 mm^3）。CLI 的 `rollback` 因此显式拒绝（exit 3，status 501）并给出替代 `snapshot <step>`。"
+      "cli": "rollback <step>",
+      "status": "covered",
+      "reason": "aether_rollback_to_feature now truncates the constructive timeline: the source is cut at the step's source_span.end_byte (+ ';', reported as semicolon_synthesized), re-evaluated, and last_final_handle is replaced by that step's solid. Measured on the shipped binary: box(20,20,10)|>fillet goes 3839.032404983939 -> 4000.0 mm^3 after rollback 0; rolling back to the last step is a legal no-op (rolled_back:false). CLI `rollback` passes the tool's fields through verbatim."
     },
     {
       "command_id": "model.boolean",
@@ -475,9 +475,9 @@
     },
     {
       "command_id": "inspect.interference",
-      "cli": "interference",
-      "status": "deferred",
-      "reason": "内核只有库级干涉查询（aether_assembly::interference::interference_report），/api/* 与 29 个 MCP 工具都未暴露；UI 命令本身 enabled:false / library-only。CLI 的 `interference` 显式拒绝（exit 3），绝不返回空 clashes[]。"
+      "cli": "interference [--parts a,b]",
+      "status": "covered",
+      "reason": "aether_check_interference is a product channel now: every named `let` body is tessellated by its owning backend and aether_assembly::interference::interference_report's fields are passed through unchanged. Measured: two 20 mm cubes overlapping 10 mm -> 1 pair, interference_volume_mm3 = 4000.0; 100 mm apart -> pairs [] with min_distance_mm = 80.0 and distance_accuracy = exact_triangle_mesh; a single body is refused instead of reported clear."
     },
     {
       "command_id": "deliver.export.stp",

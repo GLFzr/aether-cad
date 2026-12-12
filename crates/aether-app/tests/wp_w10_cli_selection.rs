@@ -7,8 +7,11 @@
 //!    `/api/mcp` round trip on the same program, so a CLI-side arithmetic copy would fail), and a
 //!    capability the kernel does not expose is refused with exit 3 plus the missing route/tool named
 //!    in `error.detail` — never an empty array dressed up as a result. `rollback` and `interference`
-//!    are the two refusals, and `rollback`'s reason carries the measurement that proves the cursor
-//!    is not a solid swap.
+//!    are **not** refusals any more (WP-W10 / K1 gave them product channels), so this file pins what
+//!    they actually return: `rollback 0` must report step 0's own 4000 mm^3 while the untruncated
+//!    fillet measures 3839.03 mm^3, and `interference` must return the assembly narrow phase's own
+//!    `pairs`/`interference_volume_mm3`/`min_distance_mm`/`distance_accuracy` fields. `measure --faces`
+//!    is the one command left that has to refuse.
 //! 2. **The parity matrix matches the UI catalog exactly.** `docs/cli_parity.json` is parsed with
 //!    `serde_json` and its id set is compared against the ids extracted **from
 //!    `apps/workbench-ui/src/commands/catalog.ts` itself** — the counts are derived, not copied, so a
@@ -33,9 +36,31 @@ const PARAM_SOURCE: &str = "@param(group = \"Plate\", min = 80mm, max = 220mm) p
      |> drill_hole(center = [L * 0.5, W * 0.5, -5mm], diameter = hole_d, depth = T + 10mm, axis = [0mm, 0mm, 1mm]);";
 
 /// A two-step constructive program: box then drill_hole. The two steps have different volumes
-/// (4000 mm^3 then 3803.65 mm^3), which is what makes the `rollback` measurement meaningful.
+/// (4000 mm^3 then 3803.65 mm^3), which is what makes the `mass`/`steps` readings meaningful.
 const TWO_STEP_SOURCE: &str = "let b = box(dx = 20.0mm, dy = 20.0mm, dz = 10.0mm)\n    \
      |> drill_hole(center = [10.0mm, 10.0mm, 0.0mm], diameter = 5.0mm, depth = 10.0mm);";
+
+/// The `rollback` fixture: a 20 × 20 × 10 block (step 0, exactly 4000 mm^3) with every convex edge
+/// rounded at r = 2 mm (step 1). Through this CLI channel (`/api/evaluate`) the fillet measures
+/// **3839.032404983939 mm^3**, measured on the shipped binary — not the 3789.92 mm^3 the in-process
+/// MCP fixture reports, and not assumed here: the test asserts only that the full model is *not* the
+/// block, which is what makes "rollback moved the workspace" a measurement instead of a claim.
+const FILLET_SOURCE: &str = "let b = box(dx = 20.0mm, dy = 20.0mm, dz = 10.0mm)\n    \
+     |> fillet(target = edges(convex), radius = 2.0mm);";
+
+/// Step 0 of [`FILLET_SOURCE`] on its own — the solid a rollback to step 0 must produce.
+const FILLET_STEP_ZERO_MM3: f64 = 4000.0;
+
+/// Two 20 mm cubes, the second translated +10 mm in X: they overlap over a 10 × 20 × 20 slab.
+const OVERLAPPING_BODIES_SOURCE: &str = "let a = box(dx = 20.0mm, dy = 20.0mm, dz = 20.0mm);\n\
+     let b = box(dx = 20.0mm, dy = 20.0mm, dz = 20.0mm)\n    |> translate(dx = 10.0mm);";
+
+/// The same pair translated +100 mm in X: an 80 mm gap, i.e. genuinely separated bodies.
+const SEPARATED_BODIES_SOURCE: &str = "let a = box(dx = 20.0mm, dy = 20.0mm, dz = 20.0mm);\n\
+     let b = box(dx = 20.0mm, dy = 20.0mm, dz = 20.0mm)\n    |> translate(dx = 100.0mm);";
+
+/// One named body: a body pair cannot be formed, which the kernel refuses instead of reporting clear.
+const SINGLE_BODY_SOURCE: &str = "let only = box(dx = 20.0mm, dy = 20.0mm, dz = 20.0mm);";
 
 /// The nine commands this wave adds. `help --json` and the dispatcher share one catalogue, so a
 /// missing spec or a missing implementation makes one of the two tests fail.
@@ -479,70 +504,128 @@ fn scan_sweeps_a_design_table_and_refuses_an_empty_sweep() {
 }
 
 // ---------------------------------------------------------------------------
-// 7. the two explicit refusals — proof that nothing is faked
+// 7. rollback and interference — the two channels K1 wired, exercised end to end
 // ---------------------------------------------------------------------------
 
 #[test]
-fn interference_is_refused_with_the_missing_route_named() {
-    let run = invoke(&["interference", "--source", TWO_STEP_SOURCE]);
-    assert_eq!(
-        run.code, 3,
-        "a capability the kernel does not expose is a refusal (exit 3)"
-    );
+fn interference_reports_a_real_interfering_pair() {
+    let run = invoke(&["interference", "--source", OVERLAPPING_BODIES_SOURCE]);
+    assert_eq!(run.code, 0, "interference must answer now; stderr={}", run.stderr);
     let envelope = run.json();
-    assert_eq!(envelope["ok"], Value::Bool(false));
-    assert_eq!(envelope["error"]["kind"], Value::String("refused".to_string()));
-    assert!(
-        envelope.get("data").is_none(),
-        "no payload may be attached to this refusal (an empty clash list would read as a verdict): {envelope}"
+    assert_eq!(envelope["ok"], Value::Bool(true));
+    let report = &envelope["data"]["report"];
+    assert_eq!(
+        report["distance_accuracy"], "exact_triangle_mesh",
+        "the verdict must come from exact triangle meshes: {report}"
     );
-    let reason = envelope["error"]["reason"].as_str().unwrap_or("");
+    let pairs = report["pairs"].as_array().expect("pairs[] must be an array");
     assert!(
-        reason.contains("interference"),
-        "reason must name the capability: {reason}"
+        !pairs.is_empty(),
+        "two bodies overlapping by 10 mm must interfere: {report}"
     );
     assert!(
-        reason.contains("library-only"),
-        "reason must say that the query exists only as a library: {reason}"
+        number(report, "interference_volume_mm3") > 0.0,
+        "the interference volume must be positive: {report}"
     );
-    let detail = envelope["error"]["detail"].as_str().unwrap_or("");
-    assert!(
-        detail.contains("内核未暴露该路由/工具"),
-        "detail must name what the kernel does not expose: {detail}"
+    assert_eq!(
+        number(report, "min_distance_mm"),
+        0.0,
+        "interpenetrating bodies have zero gap"
     );
 }
 
 #[test]
-fn rollback_is_refused_because_the_kernel_only_moves_a_cursor() {
-    // The refusal is measured: the reason quotes both volumes, so it cannot be a stale claim.
-    let run = invoke(&["rollback", "0", "--source", TWO_STEP_SOURCE]);
-    assert_eq!(
-        run.code, 3,
-        "rollback cannot be honoured, so it must not report success"
+fn interference_reports_the_measured_clearance_for_separated_bodies() {
+    let run = invoke(&["interference", "--source", SEPARATED_BODIES_SOURCE]);
+    assert_eq!(run.code, 0, "stderr={}", run.stderr);
+    let envelope = run.json();
+    assert_eq!(envelope["ok"], Value::Bool(true));
+    let report = &envelope["data"]["report"];
+    assert_eq!(report["distance_accuracy"], "exact_triangle_mesh");
+    assert!(
+        report["pairs"].as_array().expect("pairs[]").is_empty(),
+        "bodies 80 mm apart cannot interfere: {report}"
     );
+    let gap = number(report, "min_distance_mm");
+    assert!((gap - 80.0).abs() < 1e-6, "the measured gap must be 80 mm, got {gap}");
+}
+
+#[test]
+fn a_single_body_interference_is_refused_not_reported_clear() {
+    let run = invoke(&["interference", "--source", SINGLE_BODY_SOURCE]);
+    assert_eq!(run.code, 3, "one body cannot pair with itself; that is a refusal");
     let envelope = run.json();
     assert_eq!(envelope["ok"], Value::Bool(false));
-    assert_eq!(envelope["error"]["kind"], Value::String("refused".to_string()));
-    assert!(envelope.get("data").is_none());
+    assert!(
+        envelope.get("data").is_none(),
+        "no empty verdict may be attached: {envelope}"
+    );
     let reason = envelope["error"]["reason"].as_str().unwrap_or("");
     assert!(
-        reason.contains("active_step_index"),
-        "reason must name the cursor: {reason}"
+        reason.contains("single body"),
+        "the kernel sentence must survive: {reason}"
+    );
+}
+
+#[test]
+fn unknown_part_names_are_listed_in_the_interference_refusal() {
+    let run = invoke(&["interference", "--parts", "nope", "--source", OVERLAPPING_BODIES_SOURCE]);
+    assert_eq!(run.code, 3);
+    let envelope = run.json();
+    let reason = envelope["error"]["reason"].as_str().unwrap_or("");
+    assert!(reason.contains("nope"), "the unknown name must be echoed: {reason}");
+}
+
+#[test]
+fn rollback_truncates_the_timeline_and_reports_the_step_volume() {
+    let run = invoke(&["rollback", "0", "--source", FILLET_SOURCE]);
+    assert_eq!(run.code, 0, "rollback must answer now; stderr={}", run.stderr);
+    let envelope = run.json();
+    assert_eq!(envelope["ok"], Value::Bool(true));
+    let data = &envelope["data"];
+    assert_eq!(
+        data["rolled_back"],
+        Value::Bool(true),
+        "the timeline must be truncated: {data}"
+    );
+    let volume = number(data, "volume_after_mm3");
+    assert!(
+        (volume - FILLET_STEP_ZERO_MM3).abs() < 1e-9,
+        "the workspace solid must be step 0's {FILLET_STEP_ZERO_MM3} mm^3, got {volume}: {data}"
     );
     assert!(
-        reason.contains("3803.65") && reason.contains("4000 mm^3"),
-        "reason must carry the measurement that proves the solid did not change: {reason}"
-    );
-    let detail = envelope["error"]["detail"].as_str().unwrap_or("");
-    assert!(detail.contains("内核未暴露该路由/工具"), "detail: {detail}");
-    assert!(
-        detail.contains("snapshot"),
-        "detail must point at the substitution that exists: {detail}"
+        data["source_truncated_to_bytes"].as_u64().unwrap_or(0) > 0,
+        "the truncation must be reported, not silent: {data}"
     );
 
     // A missing or malformed step index is still a *usage* error, before any capability question.
     assert_eq!(invoke(&["rollback"]).code, 2);
     assert_eq!(invoke(&["rollback", "abc"]).code, 2);
+}
+
+#[test]
+fn rollback_to_the_last_step_is_a_legal_no_op() {
+    let run = invoke(&["rollback", "1", "--source", FILLET_SOURCE]);
+    assert_eq!(run.code, 0, "a no-op is not an error; stderr={}", run.stderr);
+    let envelope = run.json();
+    assert_eq!(envelope["ok"], Value::Bool(true));
+    let data = &envelope["data"];
+    assert_eq!(data["rolled_back"], Value::Bool(false), "{data}");
+    let volume = number(data, "volume_after_mm3");
+    assert!(
+        (volume - 3839.032404983939).abs() < 1e-6,
+        "a no-op must keep the full model, got {volume}"
+    );
+}
+
+#[test]
+fn rollback_out_of_range_is_refused_with_the_valid_range() {
+    let run = invoke(&["rollback", "99", "--source", FILLET_SOURCE]);
+    assert_eq!(run.code, 3);
+    let envelope = run.json();
+    assert_eq!(envelope["error"]["kind"], Value::String("refused".to_string()));
+    let reason = envelope["error"]["reason"].as_str().unwrap_or("");
+    assert!(reason.contains("99") && reason.contains("0..="), "reason: {reason}");
 }
 
 #[test]

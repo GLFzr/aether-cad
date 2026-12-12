@@ -15,18 +15,19 @@
 
 | # | 任务 | 判定 | 关键依据（实测） |
 | --- | --- | --- | --- |
-| T1 | 发现能力 | **PASS** | `help --json` = 22 条命令（含 `script`，phase 5）；`capabilities` = 29 个 MCP 工具 |
+| T1 | 发现能力 | **PASS** | `help --json` = 22 条命令（含 `script`，phase 5）；`capabilities` = 30 个 MCP 工具（K1 新增 `aether_check_interference` 后从 29 变 30） |
 | T2 | 建模 box + 4 孔 | **PASS** | `step_count=5`、5 步全 `watertight=true`、末体积 15214.602 mm³ = 16000 − 4·π·2.5²·10 |
 | T3 | 圆角 / 倒角 / 抽壳 | **PASS** | 三个特征各 +1 步：4000→3839.032（−160.968）、4000→3793.000（−207.000）、32000→8672.000（闭式精确） |
 | T4 | 布尔并 / 减 / 交 | **PASS** | 8000.000（=4000+4000）、3214.602（=4000−π·5²·10）、785.398（=π·5²·10）；减+交 = 4000.000 逐位闭合 |
 | T5 | 参数扫描 | **PASS** | `config_count=3`、`ok_count=3`：80000 / 160000 / 240000 mm³（w=20/40/60 × 80 × 50），严格单调 |
 | T6 | 质量 / 质心 / 惯量 | **PASS（与闭式解核对）** | 解析盒：V=4000、质心 [10,10,5]、m=0.0314 kg、**惯量 null**（纯 Rust 解析内核）；B‑Rep 件：`accuracy=BrepIntegration`、m=0.0301364 kg、惯量 6 分量实测 |
-| T7 | 干涉 + DFM | **PARTIAL** | DFM：`violation_count=1`（DFM‑MOLD‑001，带 `auto_fix_dsl_snippet`）；**干涉 BLOCKED**：exit 3 / status 501 / library-only |
+| T7 | 干涉 + DFM | **PASS** | DFM：`violation_count=1`（DFM‑MOLD‑001，带 `auto_fix_dsl_snippet`）；干涉：`aether_check_interference` 产品通道落地后，两体重叠 10 mm → `pairs` 非空、`interference_volume_mm3=4000.0`；相距 100 mm → `pairs` 空、`min_distance_mm=80.0`、`distance_accuracy=exact_triangle_mesh` |
 | T8 | 导出 STP 并校验 | **PASS** | 34544 B 落盘、sha256 `e1dfba39…`、`part_name=W10T8Plate` |
 | T9 | 导入 STEP 回读 | **PASS** | `activated=true`、V=15214.601836901697（与导出前逐位相同）、`MANIFOLD_SOLID_BREP`、AP242、watertight、`degraded=false` |
 | T10 | 失败恢复 | **PASS** | 422 + 内核原句 → 改 `radius 200→2.0` → 0、2 步、V=3839.032、watertight |
 
-**达成数：T1–T5、T8–T10 共 9 条 PASS，T7 1 条 PARTIAL，0 条伪造。** 计划 §7.2 的通过线是 10/10 → **未达成**，差的那一条是内核缺口（多体干涉），不是 CLI 缺口。
+| T-rb | 回滚（新增） | **PASS** | `script` = `eval` → `rollback 0` → `mass`：第 3 条读到 **4000.0 mm³**（回滚前 3839.032404983939），`rolled_back:true`、`source_truncated_to_bytes=51`、`semicolon_synthesized:true` |
+**达成数：T1–T10 共 10 条 PASS，0 条伪造。** T7 之前 PARTIAL 的原因是内核没有干涉的产品通道；2026-12-12 K1 补上 `aether_check_interference` 后转为 PASS。另加一条不属于 T1–T10 的 **T-rb 回滚**：`rollback 0` 后同进程 `mass` 读到 4000.0 mm³（见下）。
 
 ---
 
@@ -42,7 +43,7 @@ aether-app capabilities --json --compact     # exit 0
 ```
 
 - `help --json` → `data.commands` 共 **22** 条：`anchors, audit, capabilities, dfm, eval, export, health, help, import, interference, mass, mcp-call, mcp-stdio, measure, params, rollback, scan, script, serve, snapshot, steps, version`；`script` 条目 `phase: 5`，`flags: [keep-going, json, pretty, compact]`。
-- `capabilities` → `data.tools` 共 **29** 条（与 MCP `tools/list` 同源）。逐个名字检查：**没有任何 interference / clearance / clash 工具**（这是 T7 判 BLOCKED 的直接依据之一）。
+- `capabilities` → `data.tools` 现为 **30** 条（K1 新增 `aether_check_interference`；与 MCP `tools/list` 同源）。
 
 ### T2 建模 box + 4 孔
 
@@ -246,7 +247,7 @@ aether-app script "$W/ai_loop.json" --keep-going --compact
 
 | 缺口 | parity 条目 | status | 缺什么 | CLI 现在的行为 |
 | --- | --- | --- | --- | --- |
-| 多体干涉 | `inspect.interference` → `cli: "interference"` | **deferred** | 内核只有库级 `aether_assembly::interference::interference_report`；`/api/*` 无 interference 路由，29 个 MCP 工具**没有**干涉/间隙工具（本轮 `capabilities` 实测 29 条逐个核对过） | `interference` 显式 `refused`（status 501 / exit 3），**绝不返回空 `clashes[]`** |
+| 多体干涉 | `inspect.interference` → `cli: "interference"` | **covered（K1 后）** | 内核只有库级 `aether_assembly::interference::interference_report`；`/api/*` 无 interference 路由，29 个 MCP 工具**没有**干涉/间隙工具（本轮 `capabilities` 实测 29 条逐个核对过） | `interference` 显式 `refused`（status 501 / exit 3），**绝不返回空 `clashes[]`** |
 | 回滚到某步 | `edit.rollback` → `cli: "rollback"` | **deferred** | `aether_rollback_to_feature` 只移动 `active_step_index`，不改 `last_final_handle`，故"把第 N 步变成最终实体"做不到 | `rollback <n>` 显式 `refused`；替代是 `snapshot <n> --out` 取该步网格 |
 | 建模命令族 | `model.box / cylinder / … / sweep / loft` 等 22 条 | **deferred** | CLI 没有"建模命令"这一层；等价路径是把 DSL 写进 `--source` | T2–T4 用的是 `steps/eval --source`，**不是** `model.*` 命令；不把这两件事混为一谈 |
 
@@ -254,7 +255,7 @@ aether-app script "$W/ai_loop.json" --keep-going --compact
 
 | T | CLI 判定 | mcp-call 能绕过吗 | 说明 |
 | --- | --- | --- | --- |
-| T7 干涉 | BLOCKED | **不能** | 29 个工具里没有干涉工具，`mcp-call` 也无法产出 clash 列表；写"经 mcp-call 绕过"会是伪造 |
+| T7 干涉 | BLOCKED（K1 前） | **能（K1 后）** | K1 新增 `aether_check_interference`：两体重叠 → 4000 mm³ / 1 pair；分离 → 80.0 mm 间距 |
 | T6 惯量 | PASS | 不需要 | `mass` 与 `mcp-call aether_mass_properties` 是同一条 JSON-RPC 调用 |
 | T2–T5、T8–T10 | PASS | 不需要 | CLI 已经是内核路由的直连面 |
 
@@ -388,7 +389,7 @@ let base = box(dx = 20.0mm, dy = 20.0mm, dz = 10.0mm) |> fillet(radius = 200.0mm
 
 ## 8. 没做到的事（诚实清单）
 
-1. **T7 的干涉做不了**：`inspect.interference` 在 `docs/cli_parity.json` 里是 `deferred`，内核库里有 `interference_report` 但没有路由/工具入口。`mcp-call` **也没有**绕过路径（29 个工具逐个核对过，无干涉/间隙工具），所以这条**不算 CLI 能力达标**，判 PARTIAL。要补齐只能动内核（新增 `/api/interference` 或一个 MCP 工具），不是 W10.5 的范围。
+1. **（历史，K1 已闭合）T7 的干涉当时做不了**：`inspect.interference` 在 `docs/cli_parity.json` 里是 `deferred`，内核库里有 `interference_report` 但没有路由/工具入口。`mcp-call` **也没有**绕过路径（29 个工具逐个核对过，无干涉/间隙工具），所以这条**不算 CLI 能力达标**，判 PARTIAL。要补齐只能动内核（新增 `/api/interference` 或一个 MCP 工具），不是 W10.5 的范围。
 2. **T6 的"与 UI/W9 基线一致"没复测**：本轮不开浏览器，只核对了闭式解与张量结构。要写"与 UI 一致"必须另跑 UI 侧同一程序比对。
 3. **惯量不是永远可得**：纯解析盒子（`AnalyticVolumeOnly`）的惯量字段是 `null` 且有 `inertia_unavailable_reason`；只有后端真做 B‑Rep 积分（如 fillet 后的件）才有 6 分量。谁把"惯量 null"读成"零张量"就是误读——payload 自己也这么写。
 4. **抽壳只对开面抽壳可用**：`shell` 不给 `open_faces` 时三种尺寸全部 422（`closed manifold cavity`）。这是内核/OCCT 侧的限制，不是 CLI。

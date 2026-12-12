@@ -40,13 +40,13 @@
 | `health` | 1 | Kernel self-check: GET /api/health, verbatim. | aether-app health [--json] [--pretty\|--compact] | `--json, --pretty, --compact` |
 | `help` | 1 | Describe the CLI surface: human-readable text, or --json for the machine-readable command list. | aether-app help [<command>] [--json] [--pretty\|--compact] | `--json, --pretty, --compact` |
 | `import` | 2 | Import a STEP/DXF/IGES file through POST /api/import/<fmt> and return the kernel response verbatim (activated, summary, volume, schema …). A refused payload exits 3 with the kernel's own reason. | aether-app import <fmt> <path> [--pretty\|--compact] | `--json, --pretty, --compact` |
-| `interference` | 4 | Refused explicitly: the kernel's interference query is library-only (aether_assembly::interference::interference_report) and neither /api/* nor the 29 MCP tools expose it, so multi-body interference cannot be reported through the allowed channel. No empty clash list is ever returned. | aether-app interference (--source "<dsl>" \| --source - \| --file <path>)   (always refused, exit 3) | `--source, --file, --json, --pretty, --compact` |
+| `interference` | 4 | Multi-body interference between the workspace's named `let` bodies (MCP tool aether_check_interference): every body is tessellated by its owning backend and aether_assembly::interference::interference_report's own fields are passed through unchanged (pairs, interference_volume_mm3, min_distance_mm, min_distance_pair, triangle_pairs, distance_accuracy). --parts a,b narrows the check to a named subset. An empty pairs list is a clearance verdict only when report.distance_accuracy is exact_triangle_mesh; a body the backend cannot mesh degrades the report (distance_accuracy partial_bbox_fallback plus a `degraded` flag) and --pretty then says so in cli_interpretation. | aether-app interference [--parts <a,b>] [--source "<dsl>" \| --source - \| --file <path>] [--pretty\|--compact] | `--parts, --source, --file, --json, --pretty, --compact` |
 | `mass` | 4 | Evaluate the program, then report mass properties of the active solid (MCP tool aether_mass_properties): volume mm3, centroid mm, density kg/m3 with its source, mass kg, and the world-origin inertia tensor where the backend integrates it. --density overrides the workspace material for this report. | aether-app mass (--source "<dsl>" \| --source - \| --file <path>) [--density <kg/m3>] [--pretty\|--compact] | `--source, --file, --density, --json, --pretty, --compact` |
 | `mcp-call` | 3 | Call one MCP tool through POST /api/mcp with a JSON-RPC tools/call frame; data is the JSON-RPC `result` verbatim. A JSON-RPC error or an isError result is exit 3 with the kernel's own sentence in error.reason; malformed arguments are exit 2. | aether-app mcp-call <tool> [json-args] [--args-file <path>] [--help] [--pretty\|--compact] | `--args-file, --json, --pretty, --compact, --help` |
 | `mcp-stdio` | 3 | Run the MCP stdio transport (aliases the legacy --mcp-stdio flag): AetherMcpServer::new().run_stdio_loop(), blocking until stdin reaches EOF. | aether-app mcp-stdio [--help] | `--help, --pretty, --compact` |
 | `measure` | 4 | Distance between two explicit points (MCP tool aether_measure_spatial_distance). The GUI selects geometry with the mouse; the CLI takes coordinates, so the same measurement needs no viewport. Face-pair minimum distance is refused explicitly: no route or tool measures a face pair. | aether-app measure --from <x,y,z> --to <x,y,z>   \|   aether-app measure --faces <a,b> (refused: no kernel route)   [--pretty\|--compact] | `--from, --to, --faces, --json, --pretty, --compact` |
 | `params` | 4 | Evaluate the program, then list the parsed `@param` declarations with their current values, ranges and units (MCP tool aether_inspect_ast_and_params), plus the tolerance model, the inspection plan and the PMI subset — the CLI twin of the GUI parameter/tolerance inspector. | aether-app params (--source "<dsl>" \| --source - \| --file <path>) [--pretty\|--compact] | `--source, --file, --json, --pretty, --compact` |
-| `rollback` | 4 | Refused explicitly: the kernel has no 'make constructive step N the final solid' route. aether_rollback_to_feature only moves the timeline cursor (active_step_index), so every solid-reading tool still reports the last step; the measured reason is in error.reason and the missing route in error.detail. Use `snapshot <n>` for that step's own mesh. | aether-app rollback <step> (--source "<dsl>" \| --source - \| --file <path>) | `--source, --file, --json, --pretty, --compact` |
+| `rollback` | 4 | Truncate the constructive timeline to step N and make that step's solid the workspace result (MCP tool aether_rollback_to_feature): the source is cut at the statement that carries step N, re-evaluated, and data reports rolled_back, source_truncated_to_bytes, source_span_end_byte, semicolon_synthesized, step_count and volume_after_mm3 verbatim. Rolling back to the last step is a legal no-op (rolled_back:false, exit 0); an out-of-range step is refused with the valid range. Without --source/--file the process workspace is rolled back (meaningful inside `script`). | aether-app rollback <step> [--source "<dsl>" \| --source - \| --file <path>] [--pretty\|--compact] | `--step, --source, --file, --json, --pretty, --compact` |
 | `scan` | 4 | Design-table / parameter-range sweep over the program (POST /api/scan = MCP tool aether_parameter_sweep): per-configuration volume, area, centroid, bbox, mass; one bad row carries its own error and the batch still completes. A sweep with neither --table nor --ranges is refused by the kernel with its own sentence. | aether-app scan (--source "<dsl>" \| --source - \| --file <path>) (--table <json\|@file> \| --ranges <json\|@file>) [--pretty\|--compact] | `--source, --file, --table, --ranges, --json, --pretty, --compact` |
 | `script` | 5 | Run several CLI commands in one process against one kernel workspace (so one command's state is visible to the next), in file order. Stops at the first non-zero exit unless --keep-going; the process exit code is the first failing command's code and data.results holds one standard envelope per command. | aether-app script <file.json> [--keep-going] [--json\|--pretty\|--compact] | `--keep-going, --json, --pretty, --compact` |
 | `serve` | 2 | Run the blocking HTTP kernel server plus the embedded Workbench UI on 127.0.0.1:<port> (default 7878). The legacy `--serve <port> [--ui] [--open]` form keeps working. | aether-app serve [--port <n>] [--ui] [--open] | `--port, --ui, --open` |
@@ -137,13 +137,13 @@ IO 失败（实测，exit 5；`--out` 的父目录不存在，`write_atomic` 不
 | --- | --- | --- | --- |
 | `0` | `ok` | 成功 | 内核 2xx 且信封 `ok:true`（`snapshot`/`export` 的 `--stdout` 二进制通道同样以 0 结束） |
 | `2` | `usage` | 用法错误 | 未知命令、缺位置参数、互斥参数（`--file`+`--source`、`--out`+`--stdout`、`--table`+`--ranges`、`--faces`+`--from/--to`）、`--file`/`--args-file` 读不到、`json-args` 不是 JSON 对象、未知 export kind / import fmt、`snapshot` 缺 `--out`/`--stdout` |
-| `3` | `refused` | 内核拒绝 | HTTP 4xx（400/404/409/422…）、JSON-RPC `error`、产品命令收到工具 `supported:false`、以及 `rollback`/`interference`/`measure --faces` 的**显式**拒绝 |
+| `3` | `refused` | 内核拒绝 | HTTP 4xx（400/404/409/422…）、JSON-RPC `error`、产品命令收到工具 `supported:false`、以及 `measure --faces` / `rollback <越界步>` 的**显式**拒绝 |
 | `4` | `kernel` | 内核故障 | HTTP 5xx（含 501 通道不可用、502 导出工具失败）、panic 兜底、响应不是 JSON、`export` 返回 0 字节、信封无法编码 |
 | `5` | `io` | IO 错误 | 读 stdin 失败、写 `--out`/临时文件/rename 失败、`serve` 监听失败、`mcp-stdio` 循环以 IO 错误结束 |
 
 两条容易踩的语义（都是实测出来的，不是推测）：
 
-1. **退出码看 `error.kind`，不看 `status`。** `rollback` 与 `interference` 是 `status:501` + `kind:"refused"` → **exit 3**（请求被理解、答案是「内核没有这个入口」）；`export dxf` 是 `status:501` + `kind:"kernel"` → **exit 4**（通道不可用）。同一个 501、两种含义，靠 `kind` 区分。
+1. **退出码看 `error.kind`，不看 `status`。** `measure --faces` 是 `status:501` + `kind:"refused"` → **exit 3**（请求被理解、答案是「内核没有这个入口」）；`export dxf` 是 `status:501` + `kind:"kernel"` → **exit 4**（通道不可用）。同一个 501、两种含义，靠 `kind` 区分。
 2. **JSON-RPC 层的拒绝走 HTTP 200。** `mcp-call` 拿到 `error` 对象时信封是 `ok:false, status:200, error.kind:"refused"`，进程退出码 3。别用 `status` 判成败，用 `ok`/退出码。
 
 实测对照（本机 debug 构建，`exit=` 为真实进程码）：
@@ -153,7 +153,7 @@ IO 失败（实测，exit 5；`--out` 的父目录不存在，`write_atomic` 不
 | `aether-app health` | **0** |
 | `aether-app eval --source 'let a = '` | **3**（422 + refused） |
 | `aether-app import step bad.stp` | **3**（422 + refused，坏 STEP） |
-| `aether-app rollback 0 --source '<box>'` | **3**（501 + refused：能力不存在） |
+| `aether-app rollback 99 --source '<box>'` | **3**（越界：3 步时间线上没有第 99 步） |
 | `aether-app script missing.json` | **2**（脚本文件读不到 + usage） |
 | 拼错的命令字（例如把 `eval` 写成 `evl`） | **2**（unknown command + usage） |
 | `aether-app snapshot 0 --source '<box>'`（缺 `--out`/`--stdout`） | **2**（usage） |
@@ -182,7 +182,7 @@ IO 失败（实测，exit 5；`--out` 的父目录不存在，`write_atomic` 不
 ### 6.1 五条契约
 
 1. **一次调用一个动作**：不需要维护坐标、像素、DOM、相机或选择态；测量点给坐标，锚点给面/边 id。
-2. **自描述**：`help --json`（命令面）、`capabilities [--schema]`（29 个 MCP 工具，与 MCP `tools/list` 同源）、`version`（版本 + schema）足以让调用方在无文档情况下发现全部能力。
+2. **自描述**：`help --json`（命令面）、`capabilities [--schema]`（30 个 MCP 工具，与 MCP `tools/list` 同源）、`version`（版本 + schema）足以让调用方在无文档情况下发现全部能力。
 3. **失败可自动修正**：`error.reason` + `status` + 退出码三元组足以决定下一步——改参数（3）、改命令拼写（2）、换目标路径（5）、或报告内核缺陷（4）。
 4. **幂等**：`eval` 重复执行结果一致；`export --out` 原子替换，失败不留残留文件。
 5. **状态显式**：没有隐式全局状态，只有两种**显式**作用域——① 一条命令一个进程（D-CLI-4 第 1 档）：进程结束即弃，**跨进程状态不保持**（本机实测：`anchors add` 在 A 进程写入后，B 进程 `anchors list` 读到 `anchor_count: 0`）；② `script <file.json>`（D-CLI-4 第 2 档）：一个进程里按文件顺序跑多条命令，共享**同一个**内核工作区（同文件内 `anchors add` → `anchors list` 读到 `anchor_count: 1`，实测见 §7.2）。没有常驻 daemon、没有 `--session-dir`（§9）。
@@ -192,7 +192,7 @@ IO 失败（实测，exit 5；`--out` 的父目录不存在，`write_atomic` 不
 ```bash
 # 0) 发现
 aether-app help --json                       # 22 条命令 + usage + flags + phase
-aether-app capabilities                      # 29 个 MCP 工具名 + 描述（--schema 带 inputSchema）
+aether-app capabilities                      # 30 个 MCP 工具名 + 描述（--schema 带 inputSchema）
 aether-app version                           # 二进制版本 + schema_version
 
 # 1) 建模（一次求值 = 一条完整程序；失败拿内核原句）
@@ -297,20 +297,20 @@ stdout 仍然**恰好一个** JSON 信封（§5），`data` 是脚本报告（�
 
 ### 8.1 `docs/cli_parity.json`：90 条 vs 计划里的 76/80
 
-`docs/cli_parity.json` 的 `summary` 为 `covered = 12`、`not_applicable = 39`、`deferred = 39`（合计 **90** = `ui_static_commands` 86 + `context_commands` 4）。`docs/CLI_PLAN.md` §4.5/§9/§13 写的是「76 条静态命令」（+4 条 `context.*` = 80）——**差异不是抽取错误**，是 UI 目录自己长大了（`view.filter.*`、`view.units.*`、`model.rib` 等后加命令让静态命令从 76 变成 86）。矩阵以 `apps/workbench-ui/src/commands/catalog.ts` 为准。
+`docs/cli_parity.json` 的 `summary` 为 `covered = 14`、`not_applicable = 39`、`deferred = 37`（合计 **90** = `ui_static_commands` 86 + `context_commands` 4）。`docs/CLI_PLAN.md` §4.5/§9/§13 写的是「76 条静态命令」（+4 条 `context.*` = 80）——**差异不是抽取错误**，是 UI 目录自己长大了（`view.filter.*`、`view.units.*`、`model.rib` 等后加命令让静态命令从 76 变成 86）。矩阵以 `apps/workbench-ui/src/commands/catalog.ts` 为准。
 
 计数规则（`cli_parity.json` 的 `counting_rule` 原文要点）：按 `id: "…"` 从 `catalog.ts` 抽取并去重得 90 条 —— 79 条字面出现在 8 个 `const *_COMMANDS` 数组内；7 条由 `...STANDARD_VIEWS.map((entry) => viewportCommand({ id: entry.id }))` 展开（这 7 条的 id 字面也在文件里，不重复计数）；4 条是 `getContextCommands()` 依选中态生成的 `context.*`。C4 的断言口径因此是 `entries.len() == ui_static_commands + context_commands`，而不是计划文本里的 80。
 
-- **covered 12**：`file.open`→`eval --file`、`model.rebuild`→`eval --source`、`inspect.tree`/`inspect.watertight`→`steps`、`inspect.parameters`/`inspect.tolerance`→`params`、`inspect.massProperties`→`mass`、`inspect.dfm`→`dfm`、`inspect.measure`→`measure --from/--to`、`inspect.designTable`→`scan --table`、`help.palette`→`help --json`、`help.about`→`version`。
+- **covered 14**：`file.open`→`eval --file`、`model.rebuild`→`eval --source`、`inspect.tree`/`inspect.watertight`→`steps`、`inspect.parameters`/`inspect.tolerance`→`params`、`inspect.massProperties`→`mass`、`inspect.dfm`→`dfm`、`inspect.measure`→`measure --from/--to`、`inspect.designTable`→`scan --table`、`help.palette`→`help --json`、`help.about`→`version`、**`edit.rollback`→`rollback <step>`**、**`inspect.interference`→`interference [--parts a,b]`**（后两条由 K1 的内核产品通道补齐）。
 - **not_applicable 39**：GUI 专有的视口/相机/显示态/面板停靠/键位/首选项/撤销栈（`view.*` 22、`panel.*` 4、`context.*` 4、`edit.undo`/`edit.redo` 2、`file.saveCopy`、`help.shortcuts`、`settings.preferences`、`model.boolean`/`model.pattern`（纯 chooser）、`model.mate`/`model.insertComponent`（内核显式拒绝装配 DSL））。每条都带理由：CLI 没有视口/指针，等价物是显式 id 参数或内核读数。
-- **deferred 39**：分了四类，其中**有内核缺口**的那些见 §8.2。
+- **deferred 37**：分了四类，其中**仍有内核缺口**的见 §8.2。
 
 ### 8.2 `deferred` 里的内核缺口（逐条）
 
 | 缺口 | CLI 侧现状（实测） | 缺的是什么 |
 | --- | --- | --- |
-| `edit.rollback` | `rollback <step>` **恒拒绝**：`status:501`、`kind:"refused"`、退出码 3 | **缺「求值到第 N 步」路由**。`aether_rollback_to_feature` 只移动时间线游标（`active_step_index`），而所有读实体的工具与导出都读 `last_final_handle`：实测在 `box |> drill_hole` 上 rollback 到第 0 步后，`aether_mass_properties` 仍返回末步的 3803.65 mm³，而第 0 步自己的 `volume_after_mm3` 是 4000 mm³。可用替代：`snapshot <n>` 取该步自己的网格 |
-| `inspect.interference` | `interference` **恒拒绝**：`status:501`、`kind:"refused"`、退出码 3 | **只有库级实现、无产品通道**：`aether_assembly::interference::interference_report` 存在，但 `/api/*` 与 29 个 MCP 工具都不暴露它（UI 同名命令本身也是 `enabled:false` / `library-only`）。**绝不返回空 `clashes[]`**——「没算出干涉」不等于「没有干涉」 |
+| `edit.rollback` | `rollback <step>` | **已具备**（K1 产品通道）：`aether_rollback_to_feature` 按该步 `source_span.end_byte` 截断源码（补 `;` 并报告 `semicolon_synthesized`）、重求值，并把 `last_final_handle` 换成该步实体。实测 `box(20,20,10) |> fillet` 回滚到 0 后 `volume_after_mm3 = 4000.0`（回滚前 3839.032…）；回滚到末步是合法无操作（`rolled_back:false`，退出码 0）；越界给范围。 |
+| `inspect.interference` | `interference [--parts a,b]` | **已具备**（K1 产品通道）：新工具 `aether_check_interference` 把每个具名 `let` 实体交给 `aether_assembly::interference::interference_report`，报告字段原样透传。实测两体重叠 10 mm → `pairs` 非空、`interference_volume_mm3 = 4000.0`；相距 100 mm → `pairs` 空且 `min_distance_mm = 80.0`、`distance_accuracy = exact_triangle_mesh`；单实体 → 显式拒绝（不返回空 `pairs`）。 |
 | `model.*`（23 条：`boolean.union\|subtract\|intersect`、`pattern.linear\|circular`、`hole`、`counterbore`、`shell`、`fillet`、`chamfer`、`mirror`、`nurbs`、`gear`、`thread`、`helix`、`box`、`cylinder`、`sphere`、`extrude`、`revolve`、`sweep`、`loft`、`rib`） | 无对应子命令；等价路径是**手写 DSL 算子**后 `eval --source` | **缺 `template`/`apply` 这类「插入算子模板」子命令**。命名参数必须写全：`box(1, 2, 3)` 会解析，但 `dx/dy/dz` 会静默回落到 100/80/50 mm 默认值 |
 | `edit.deleteFeature` | 无对应子命令 | **缺 `edit`/`rewrite` 子命令**；内核侧也没有「删除特征」的路由或 MCP 工具。UI 的做法是重写 `sourceCode` |
 | `inspect.material` | `mass --density <kg/m³>` 只按该密度**报告**，**不改**工作区材质 | **缺「设材质」入口**：把 `density_kg_m3` 挂到工作区目前只有 MCP `aether_apply_code_patch` 的参数能做（`mcp-call` 可调，但不是一等命令） |
