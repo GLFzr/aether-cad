@@ -198,7 +198,21 @@ pub struct SectionSlice {
 /// (convex = positive); it is one negation away from OCCT's raw `BRepLProp_SLProps` numbers, which
 /// are signed against the support surface's own parameterisation.
 ///
-/// Undefined curvature is reported as `NaN` (never a fabricated `0.0`, which would read as "flat").
+/// # What `NaN` means (and what it does not)
+///
+/// `NaN` in [`Self::gaussian_curvature`], [`Self::mean_curvature`], [`Self::max_curvature`],
+/// [`Self::min_curvature`] (and in both principal directions) means **the normal is defined at this
+/// point but the curvature is not**. A caller must test `is_finite` / `is_nan` and must never treat
+/// it as `0.0`: zero is a real answer (a flat point, or the axial direction of a cylinder), so
+/// folding `NaN` into `0.0` would turn "unknown" into "flat".
+///
+/// The two failures are deliberately different:
+///
+/// | answer | meaning |
+/// |---|---|
+/// | `Ok` + finite curvatures | the point has a normal and a curvature |
+/// | `Ok` + `NaN` curvatures, [`Self::point_continuity`] `= G1` | normal defined, curvature not (e.g. a parameter band adjacent to a cone apex, where OCCT refuses `|D1|` as below `Precision::Confusion()`) |
+/// | `Err` naming the normal | not even the normal is defined (e.g. exactly at the cone apex), so there is nothing to report |
 #[derive(Debug, Clone, PartialEq)]
 pub struct SurfaceProps {
     /// The evaluated point in mm.

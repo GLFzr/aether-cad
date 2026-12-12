@@ -1,10 +1,10 @@
 warning: aether-kernel-occt@0.1.0: aether-kernel-occt: Visual Studio toolset 14.44.35207 taken from the standard install path (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\bin\Hostx64\x64\cl.exe)
 warning: aether-kernel-occt@0.1.0: aether-kernel-occt: native bridges built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), target x86_64/msvc
    Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\wp-18-1\crates\aether-kernel-occt)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.03s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 34.71s
      Running unittests src\lib.rs (G:/newcad/target/wt/wp-18-1\debug\deps\aether_kernel_occt-6cbc7a3649877ced.exe)
 
-running 14 tests
+running 18 tests
 test budget::tests::a_cancelled_request_stops_before_the_next_step ... ok
 test budget::tests::a_failed_step_keeps_the_completed_steps ... ok
 test budget::tests::a_steps_own_budget_refusal_is_classified_as_a_timeout ... ok
@@ -12,6 +12,10 @@ test budget::tests::a_successful_request_is_ok_and_keeps_order ... ok
 test budget::tests::an_expired_deadline_refuses_the_next_step_and_keeps_partial_results ... ok
 test budget::tests::an_overrunning_step_ends_the_request_with_a_timeout ... ok
 test budget::tests::request_budget_remaining_shrinks_and_expires ... ok
+test features::tests::batched_cut_of_three_bores_matches_the_sequential_cut ... ok
+test features::tests::batched_cut_refuses_a_spent_request_budget ... ok
+test features::tests::batched_cut_reports_an_unknown_handle ... ok
+test features::tests::batched_cut_with_an_empty_tool_list_returns_the_base_handle ... ok
 test features::tests::sealed_box_shell_with_thirty_mm_collapses ... ok
 test features::tests::sealed_box_shell_with_two_mm_is_a_closed_hollow_body ... ok
 test features::tests::semantic_selector_finds_the_80_mm_top_edge_and_true_features_add_a_face ... ok
@@ -20,11 +24,11 @@ test io::step_schema_ap242::occt_step_declares_ap242_and_roundtrips ... ok
 test metrics::watertight_shell_cases::a_sealed_shell_reports_a_false_negative ... ok
 test metrics::watertight_shell_cases::an_open_top_shell_is_watertight ... ok
 
-test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
 
      Running tests\analysis_bridge.rs (G:/newcad/target/wt/wp-18-1\debug\deps\analysis_bridge-158138082e757e6d.exe)
 
-running 11 tests
+running 12 tests
 test analysis_bridge_refuses_a_garbage_brep_payload ... ok
 test brep_round_trip_through_the_bridge_is_lossless ... ok
 test check_solid_accepts_a_true_box ... ok
@@ -35,9 +39,10 @@ test min_distance_between_two_boxes_is_the_gap ... ok
 test section_slice_of_box_is_the_ten_by_twenty_rectangle ... ok
 test section_slice_refuses_a_degenerate_cutting_plane ... ok
 test surface_props_at_a_singular_point_refuses_instead_of_a_fake_number ... ok
+test surface_props_just_below_a_cone_apex_reports_nan_curvature ... ok
 test surface_props_on_cylinder_flank_is_parabolic ... ok
 
-test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
 BinTools_ShapeSet::Read: File was not written with this version of the topology
 BinTools_ShapeSet::Read: File was not written with this version of the topology
@@ -231,5 +236,5 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 running 1 test
 test crates\aether-kernel-occt\src\budget.rs - budget::BudgetedRequest (line 175) ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.65s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.64s
 
