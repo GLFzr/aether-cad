@@ -289,3 +289,105 @@ cargo test -j 1 -p aether-kernel-occt --test analysis_bridge -- --exact \
 ```
 
 > 本文件只记录复审，**未修改** `REVIEW.md`、未修改任何实现或测试代码；破坏性实测全部通过 `git checkout --` 还原，工作树在提交前 `git status --porcelain` 为空。
+
+---
+
+# 核销（closure）
+
+> 核销对象：`b055acb` `test(occt): WP-18.1 — the NaN curvature band is reachable, and the report now says so`
+> （Lead 已合并为 `1279310`）。本节只记录复跑实测，不改上文结论。
+
+## C.0 结论：**原阻塞项（§5 `not_covered` #8）已关闭。**
+
+实现方的收口方式与我 §7 的建议一致：不辩论、直接补上**可达**的 `NaN` 见证，并把错误记录改成实测事实。三项待核事项逐条实测通过，且新用例的 `NaN` 断言本身经破坏性实测证明**不是装饰**。
+
+## C.1 四项实测：确为 `NaN`，不是 `0.0`（必核 1）
+
+```bash
+export CARGO_TARGET_DIR=G:/newcad/target/wt/wp-18-1
+export OCCT_ROOT='G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD'
+export RUST_TEST_THREADS=1
+cargo test -j 1 -p aether-kernel-occt --test analysis_bridge -- --exact \
+  surface_props_just_below_a_cone_apex_reports_nan_curvature
+# → test result: ok. 1 passed; 0 failed; 0 ignored …   （exit 0）
+```
+
+同一锥面的独立探针（临时测试，测完删除，未进提交）打印实测值：
+
+```
+BAND    v_max-1e-9 -> Ok r=4.472138e-10 kmax=NaN kmin=NaN H=NaN K=NaN cont=G1 |n|=1.00000000000000000
+                      is_nan=[true,true,true,true]  eq_zero=[false,false,false,false]
+                      dir=([NaN,NaN,NaN],[NaN,NaN,NaN])
+CONTROL v_max-1e-5 -> Ok r=4.472136e-6  kmax=200000.00000482908 kmin=-0.0 H=100000.00000241454 K=-0.0 cont=G2
+```
+
+- 带内四点**全部 `is_nan() == true`、`== 0.0` 全部为 `false`** —— 既不是「伪平坦」，也不是伪有限值。
+- `point_continuity = G1`、`|normal| = 1`（法向真的存在，所以才不是 `Err`）、两个主方向亦 `NaN`。
+- **对照点 `v_max − 1e-5` 确为有限值**：`kmax = 200000.00000482908`，与彼处半径 `r = 4.472136e-6` 的 `cosα/r = 0.89442719 / 4.472136e-6 = 200000` 相符 —— `NaN` 是点的属性，不是面的属性。
+
+**破坏性复核（这条 `NaN` 断言能不能真的挡住 `0.0`）**：把 `analysis_ffi.cpp` 的
+`const double undefined = std::nan("")` 临时改成 `0.0`：
+
+```
+panicked at crates\aether-kernel-occt\tests\analysis_bridge.rs:490:9:
+max_curvature at v = v_max - 1e-9 must be NaN (undefined), got 0.00000000000000000e0
+```
+
+→ **RED**，且红在「必须是 `NaN`」这一条上（不是被别的断言顺带挡住）。还原后
+`git hash-object src/analysis_ffi.cpp` = `455aa85428fc417a3c826c14edbe77cab729742b` = `HEAD:` 同名 blob，用例复绿。
+
+## C.2 「不可达」的说法是否彻底消失（必核 2）
+
+```bash
+grep -n "不可达\|unreachable" docs/evidence/waves/WP-18.1/REPORT.md
+212:> **订正记录**：上一版 §5 #8 曾把「法向有、曲率无」的 `NaN` 分支写成**不可达**，并据此计入 …
+329:> **本条订正（上一版 #8）**：曾把「法向有、曲率无 ⇒ `NaN`」写成**不可达**。实测证伪—— …
+```
+
+**作为主张的「不可达」已删除** —— 命中仅剩 2 处，且都是**撤回声明本身**（L212 在 §4 三数下的订正记录、L329 在 §5 表下的订正段），正文里没有任何一处再主张该分支不可达。§5 的 #8 行已从表中移除（该表现存 7 行，编号 1–7），实测门槛改写为 `IsTangentUDefined` 的 `|D1|² > theLinTol²`（`theLinTol = Precision::Confusion() = 1e-7`，`analysis_ffi.cpp:488`），并写明 `|D1u × D1v| = 4.47e-10` 时法向仍定义 —— 与我上一轮 §6 的实测机制一致。
+
+## C.3 三数一致（必核 2 后半）
+
+| 项 | 报告声称 | 我的实测（表行计数） | 判定 |
+|---|---|---|---|
+| `fixed` | 7 | §4.0 表 **7** 行 | 一致 |
+| `resolved` | 10 | §4.4 表 **10** 行（第 10 行 = `NaN` 语义） | 一致 |
+| `not_covered` | 7 | §5 表 **7** 行（1–7，原 #8 已移出） | 一致 |
+
+（沿用上一轮既有口径：§5 的 7 行里第 4 行标「设计取舍」、第 5 行标「技术债」，仍计入 `not_covered` 计数 —— 非本轮引入，仅备案。）
+
+## C.4 `SurfaceProps` doc 三态语义（必核 3）
+
+`crates/aether-kernel-occt/src/analysis_bridge.rs:209-215` 已写明三态表：
+
+```
+| Ok + finite curvatures                    | the point has a normal and a curvature |
+| Ok + NaN curvatures, point_continuity = G1 | normal defined, curvature not (… cone apex band … below Precision::Confusion()) |
+| Err naming the normal                      | not even the normal is defined (e.g. exactly at the cone apex …) |
+```
+
+并明确「`NaN` 绝不可当 `0.0`：零是真实答案（平坦点、圆柱轴向），把 `NaN` 折成 `0.0` 会把『未知』变成『平坦』」。**三态语义完整，与实测行为一致。**
+
+## C.5 计数复跑（含 110 → 114 的解释）
+
+```bash
+cargo fmt --all -- --check                      # exit 0
+cargo test -j 1 -p aether-kernel-occt           # exit 0
+cargo test -j 1 -p aether-kernel --features occt --test wp_i8_gear   # exit 0
+```
+
+```
+occt: passed 114  failed 0  ignored 0  binaries 20     （analysis_bridge = 12；lib 单测 = 18）
+gear: test result: ok. 5 passed; 0 failed; 0 ignored
+```
+
+实测 **114** 而非提交信息里的 110 —— **不是虚报**：本 crate 与 WP-18.4 共享，rebase 到当前 master
+后 lib 单测二进制由 14 变 18（+4），故 `98 基线 + 4（WP-18.4 lib）+ 12（本 WP）= 114`。与
+`REPORT.md:135` 的构成说明、`:7`/`:287-292` 的「rebase 前 110 / 交付树 114」完全对齐，且提交内的
+`raw/test_aether_kernel_occt.log` 逐二进制求和亦为 **114 / 20 二进制**（我独立求和复核）。
+
+## C.6 核销判定
+
+**已关闭。** 上一轮唯一阻塞项（`not_covered` #8 以「不可达」为由免测）已按实测改正：分支可达 →
+补了真覆盖 → 记录改为实测事实 → 状态改判 `resolved`。代码侧本来诚实（`NaN` 从不 `0.0`），现在
+测试与文档也一并钉住了。无新增阻塞项。
