@@ -1,0 +1,12 @@
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: Visual Studio toolset 14.44.35207 taken from the standard install path (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\bin\Hostx64\x64\cl.exe)
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: native bridges built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), target x86_64/msvc
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\wp-18-1\crates\aether-kernel-occt)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.07s
+     Running tests\analysis_bridge.rs (G:/newcad/target/wt/wp-18-1\debug\deps\analysis_bridge-158138082e757e6d.exe)
+
+running 1 test
+test surface_props_just_below_a_cone_apex_reports_nan_curvature ... PROBE v_max=11.180339887498949 band=11.180339886498949 kmax=NaN kmin=NaN H=NaN K=NaN cont=G1 |normal|=1 outside_kmax=200000.00000482908
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s
+

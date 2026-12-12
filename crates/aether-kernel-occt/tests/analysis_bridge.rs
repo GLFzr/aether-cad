@@ -446,6 +446,85 @@ fn surface_props_at_a_singular_point_refuses_instead_of_a_fake_number() {
     );
 }
 
+/// `surface_props_just_below_a_cone_apex_reports_nan_curvature` — the `NaN` witness.
+///
+/// `NaN` means "the normal is defined at this point but the curvature is not", which is a different
+/// answer from `Err` ("the normal itself is undefined"; see
+/// `surface_props_at_a_singular_point_refuses_instead_of_a_fake_number`). It is reachable: on a
+/// `Geom_Cone` the `u` tangent has magnitude `|D1u| = tan(alpha) * distance_to_apex`, and OCCT 8.0.1
+/// requires `|D1|^2 > theLinTol^2` with `theLinTol = Precision::Confusion() = 1e-7` before it will
+/// call a tangent defined (`LProp_SurfaceUtils::IsTangentUDefined`, reached from
+/// `IsCurvatureDefined`). For this cone that leaves a band of about `2e-7` mm of parameter just
+/// below the apex where the normal is still defined (`|D1u x D1v|` is ~4.5e-10 but `CSLib::Normal`
+/// only rejects a *null* derivative) yet no curvature exists.
+///
+/// The assertions require the honest value and explicitly forbid the two plausible lies: `0.0`
+/// ("flat") and a finite number. `point_continuity` degrades to `G1`, which is what "normal but no
+/// curvature" means, and nothing panics.
+#[test]
+fn surface_props_just_below_a_cone_apex_reports_nan_curvature() {
+    let kernel = OcctKernel::new();
+    let cone = kernel
+        .cone_solid(5.0, 0.0, 10.0, [0.0, 0.0, 0.0], [0.0, 0.0, 1.0], "wp18_1_cone_nan")
+        .expect("apex cone");
+    let brep = kernel.occt_extract_brep_data(cone).expect("cone brep data");
+    let lateral = brep
+        .faces
+        .iter()
+        .find(|face| face.surface == SurfaceKind::Cone)
+        .expect("an apex cone has one lateral conical face");
+    let u_mid = 0.5 * (lateral.u_min + lateral.u_max);
+
+    // 1e-9 mm of parameter below the apex: inside the degenerate band.
+    let band = lateral.v_max - 1e-9;
+    let props = kernel
+        .occt_surface_props(cone, lateral.index, u_mid, band)
+        .expect("inside the band the normal still exists, so the call must succeed");
+
+    for (label, value) in [
+        ("max_curvature", props.max_curvature),
+        ("min_curvature", props.min_curvature),
+        ("mean_curvature", props.mean_curvature),
+        ("gaussian_curvature", props.gaussian_curvature),
+    ] {
+        assert!(
+            value.is_nan(),
+            "{label} at v = v_max - 1e-9 must be NaN (undefined), got {value:.17e}"
+        );
+        assert!(
+            value != 0.0,
+            "{label} must not be fabricated as 0.0 (which would read as 'flat'), got {value:.17e}"
+        );
+    }
+    assert_eq!(
+        props.point_continuity,
+        Continuity::G1,
+        "with a normal but no curvature the point is G1, got {:?}",
+        props.point_continuity
+    );
+    assert!(
+        props.max_direction.iter().all(|component| component.is_nan())
+            && props.min_direction.iter().all(|component| component.is_nan()),
+        "principal directions are undefined too, got {:?} / {:?}",
+        props.max_direction,
+        props.min_direction
+    );
+    // The normal is a real, finite unit vector at the same point: that is why this is `NaN`
+    // curvature rather than `Err`.
+    assert_close(norm3(props.normal), 1.0, REL_OCCT, "normal length inside the band");
+
+    // Just outside the band (1e-5 mm of parameter below the apex) the curvature exists again, so
+    // the `NaN` is a property of the point, not of the face.
+    let outside = kernel
+        .occt_surface_props(cone, lateral.index, u_mid, lateral.v_max - 1e-5)
+        .expect("outside the band the call must succeed");
+    assert!(
+        outside.max_curvature.is_finite() && outside.min_curvature.is_finite(),
+        "1e-5 below the apex the curvature must be finite again, got {:?}",
+        (outside.max_curvature, outside.min_curvature)
+    );
+}
+
 /// `min_distance_between_two_boxes_is_the_gap` — the tolerance-free distance witness.
 ///
 /// Two 10 mm boxes, the second translated by `(20,0,0)`: the closest material points are
