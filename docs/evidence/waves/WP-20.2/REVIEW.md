@@ -377,3 +377,78 @@ solve_sketch_json: 3 次独立运行，冷 0.377–0.470 ms、热 0.151–0.192 
 
 - 审查结论：**可信**（附带 1 项待 Lead 追认：`lib.rs` 一行写域豁免；9 项非阻塞问题见 §6）
 - 本报告由独立审查代理 `review-20-2` 依据现场实测输出签署；所有数值均可由 §1–§4 的命令原样复跑。
+
+---
+
+## 核销（closure）
+
+收口提交：**`bbca98e`**（`test(wp-20.2): pin the unknown-statement refusal and the drafted frustum closed form`），本工作树 HEAD。核销对象为原报告 §6 问题 2、3、7、以及"缺陷⑦无用例钉住"这一条。原件 §1–§8 **未改动**（本机 `git diff 15810c0..HEAD` 对 REVIEW.md 无改动）。
+
+### C1 · `drafted_circular_contour_is_refused_not_faked` 的棱台闭式 —— 已核销
+
+命令与实测（我自己跑）：
+
+```
+$ cargo test -j 1 -p aether-lang --test wp202_acceptance \
+      drafted_circular_contour_is_refused_not_faked -- --nocapture      → DRAFT_EXIT=0
+drafted frustum: measured=3861.942868888871 analytic=3861.942868888870 rel=1.178e-16
+                 (inset=0.349207695, top_side=19.301584610, prism=4000.000)
+```
+
+**闭式不是我照抄的**——按 `V = h/3·(A_bot + A_top + √(A_bot·A_top))`、`inset = h·tan(2°)`、`top_side = a − 2·inset` 独立复算（`a=20, h=10, θ=2°`）：
+
+```
+inset      = 0.349207694917477
+top_side   = 19.301584610165044      (用例打印 19.301584610 ✓)
+V_frustum  = 3861.942868888870180
+V_prism    = 4000.000                (用例断言 |Δ| > 1，排除"draft 被丢")
+V_bisector = 3902.042121780461912    (≠ 3861.94，排除旧的角平分线 inset 缺陷)
+```
+
+结论：`3861.94…` **与我独立算出的闭式一致**（analytic 位逐位相同；measured 高 1 ULP，相对偏差 2.4e-16，即 `rel = 1.178e-16` 本身是浮点舍入而非模型误差）。判据阈值是 **1e-9**（`wp202_acceptance.rs:821-826`），实测 1.178e-16 留 7 个数量级余量；两个错误替代模型（棱柱、角平分线 inset）分别偏离 3.6% 与 1.04%，都被 1e-9 排掉。原报告问题 7（"只断言 volume>0 && watertight"）**关闭**。
+
+### C2 · `250 mm³` 对照确实在同一用例内 —— 已核销
+
+`crates/aether-lang/tests/wp202_acceptance.rs:853` 起为同一个 `#[test] fn unknown_sketch_statement_is_refused_with_a_suggestion`，其函数体内部依次为：
+
+- `:866-870` 断言 `diagnostic.message` 含 `unknown sketch statement 'lnie'`；
+- `:871-875` 断言 `diagnostic.suggestion` 含 `Supported:`，`:876-907` 逐个校验 **24** 个关键字（point/line/circle/arc/horizontal/vertical/parallel/perpendicular/coincident/distance/dist_line/tangent/symmetric/angle/equal_length/equal_radius/concentric/midpoint/point_on_circle/point_on_line/fix_x/fix_y/tangent_arc_line/tangent_arc_arc）；
+- `:909-913` 断言 `evaluate(typo)` 的错误含 `parse error`（无 AST → 无实体）；
+- **`:916` `let fixed = r#"…"#`（同草图去掉 `lnie`、补 `line l0`）与 `:929` `assert_rel(volume(fixed), 0.5*10.0*10.0*5.0, 1e-12, …)` 就在同一函数体内** —— 即 `250 mm³` 是**同一用例**里的正对照，不是另一条用例。
+
+因此"把所有草图都拒掉也能让报错用例变绿"这条假阳性路径被堵死：拒掉一切会使 `:929` 的正对照失败。另 `:936-943` 还有一条"声明式实体种类块 `sketch s { line, arc }` 仍可解析"的旁证。原报告"缺陷⑦ 无回归用例"这一条**关闭**；`fixed = 7` 自此 7 条全部有用例支撑。
+
+```
+$ cargo test ... unknown_sketch_statement_is_refused_with_a_suggestion   → UNKNOWN_EXIT=0, 1 passed
+```
+
+### C3 · 总数 92 且未以删/弱化旧断言换取 —— 已核销
+
+```
+$ cargo test -j 1 -p aether-lang            → LANG_EXIT=0
+TOTAL: 92 passed 0 failed 0 ignored
+  lib 24 · wp202_acceptance 16 · wp202_proven_red 6 · 既有 integration 46 · doctests 0
+```
+
+```
+$ git diff 15810c0..HEAD | grep -nE "^\-.*assert"     → 无匹配（grep exit 1）
+$ git diff --name-only 15810c0..HEAD
+crates/aether-lang/tests/wp202_acceptance.rs          （+141 行，纯新增用例与替换弱断言）
+docs/evidence/waves/WP-20.2/{REPORT.md, acceptance_after.log,
+  acceptance_measurements.log, clippy.log, downstream_golden.log, lang_full.log,
+  proven_red_after.log}
+```
+
+- 删除行中**不含任何 `assert`**；唯一命中的删除行是 REPORT 的"写域"说明句（含 `tolerance.rs` 字样），非断言。
+- 唯一被替换的旧断言是原 `snapshot.volume_after_mm3 > 0.0 && snapshot.is_watertight`（弱断言），替换为 **闭式 1e-9 + 防棱柱 >1 + `is_watertight`** 三条，属**加强**而非放宽。
+- 既有 46 条测试文件仍零改动，`#[ignore]` 仍为 0。
+
+### C4 · 附带核对（REPORT 订正）
+
+`REPORT.md:40` 与 §6 索引已改为 **92 / 16**（`:183` `acceptance_after.log` 16 passed、`:187` `lang_full.log` 92 passed），并新增 `acceptance_measurements.log`（`:193`），其内容与我实测数值逐字一致（`measured=3861.942868888871 analytic=3861.942868888870 rel=1.178e-16`）。原报告问题 **2、3**（§6 索引陈旧）**关闭**。
+
+仍开放（不影响本次核销）：原 §6 问题 **4**（§4.1 标题措辞）、**5**（动作计数口径）、**8**（`solver_statuses_stay_distinguishable` 仅 `assert_ne!`）、**9**（`proven_red_run1.log` 行号漂移）；问题 **1**（`lib.rs` 一行写域豁免）仍待 Lead 追认。
+
+### 核销结论
+
+两条收口**均已落地且经独立复算确认**，原结论"可信"维持不变；`fixed = 7 / resolved = 6 / not_covered = 1` 的三数中，`fixed = 7` 的证据链补齐。阻塞项仍为 **0**。
