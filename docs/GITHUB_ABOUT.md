@@ -2,7 +2,7 @@
 
 给 `gh repo edit` / 网页 Settings 用的**逐字可复制**内容。原则：只写能核验的，不写"production-ready"这类词。
 
-> **第一次推送后**，把下面所有 `OWNER` 换成真实账号（或用 `gh repo view --json nameWithOwner -q .nameWithOwner` 取）。
+> **第一次推送后**，把下面所有 `GLFzr` 换成真实账号（或用 `gh repo view --json nameWithOwner -q .nameWithOwner` 取）。
 
 ---
 
@@ -78,9 +78,9 @@ sheet-metal
 
 原因：仓库目前没有可访问的站点；填一个占位域名比留空更糟。等有真东西再填，优先级如下：
 
-1. **有 GitHub Pages 的文档站** → 填站点根 URL（`https://OWNER.github.io/aether-cad/`）。
-2. **只想让人先读 README** → 填 `https://github.com/OWNER/aether-cad#readme`（真实可访问，不是幻觉）。
-3. **要放 release 包** → 填 `https://github.com/OWNER/aether-cad/releases/latest`。
+1. **有 GitHub Pages 的文档站** → 填站点根 URL（`https://GLFzr.github.io/aether-cad/`）。
+2. **只想让人先读 README** → 填 `https://github.com/GLFzr/aether-cad#readme`（真实可访问，不是幻觉）。
+3. **要放 release 包** → 填 `https://github.com/GLFzr/aether-cad/releases/latest`。
 
 **不要**填：`aether-cad.com` 之类未注册域名、内网地址、`localhost`。
 
@@ -89,10 +89,10 @@ sheet-metal
 ## 4. 一次跑完（复制粘贴）
 
 ```bash
-OWNER=OWNER   # 换成真实账号
+GLFzr=GLFzr   # 换成真实账号
 REPO=aether-cad
 
-gh repo edit "$OWNER/$REPO" \
+gh repo edit "$GLFzr/$REPO" \
   --description "Pure-Rust CAD kernel + parametric .aether DSL + AI-native workbench (CLI/HTTP/MCP) with self-verifying STEP delivery." \
   --homepage "" \
   --add-topic rust \
