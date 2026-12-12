@@ -25,8 +25,8 @@
 
 | WP | 标题 | 分支 | 工作树 | 构建目录 | 实现 | 审查 | 状态 |
 |---|---|---|---|---|---|---|---|
-| WP-18.1 | OCCT 跨平台 FFI 编译基建 + `BinTools` 检查桥 | `task/wp-18-1` | `.worktrees/wp-18-1` | `target/wt/wp-18-1` | `merged 476a453`（master 复验 108 passed / wp_i8_gear 5 passed） | `可信 1ff136d` | `merged`（2 项收口中：REPORT 107→108、NaN 分支用例） |
-| WP-18.4 | `disc32` 性能、抽壳根治、`R02/R03`/`S09` 接线 | `task/wp-18-4` | `.worktrees/wp-18-4` | `target/wt/wp-18-4` | `done 99a71d8`（disc32 0.224 s） | `running (review-18-4)` | `in_review` |
+| WP-18.1 | OCCT 跨平台 FFI 编译基建 + `BinTools` 检查桥 | `task/wp-18-1` | `.worktrees/wp-18-1` | `target/wt/wp-18-1` | `merged e2f37c6`（master 复验 **109 passed / 20 二进制** + wp_i8_gear 5） | `可信 1ff136d` + 增量复审中 | `merged` |
+| WP-18.4 | `disc32` 性能、抽壳根治、`R02/R03`/`S09` 接线 | `task/wp-18-4` | `.worktrees/wp-18-4` | `target/wt/wp-18-4` | `merged a24f053`（master 复验 kernel 206 + spec_eval 9；disc32 0.22 s） | `有条件可信 f21bc3b`（0 阻塞） | `merged`（3 项订正中） |
 | WP-20.1 | `PlanarSketchSolver` 工业化扩充 | `task/wp-20-1`（已删） | 已回收 | 已回收 | `merged bf3bc38` | `可信 f02f7fe` + `复审判可信 ae152cb` | ✅ **closed**（34 passed / panic 0） |
 
 ---
@@ -63,3 +63,7 @@
 | WP-20.1 审查 | P2 | 零雅可比行被当秩亏 → 已满足的基准线约束被报 `OverConstrained` | FIX-3：区分"冗余但已满足"与"冲突" — **WP-20.2 判据前置** | ✅ `closed 1da9469`（红→绿 4 组复现） |
 | WP-20.1 审查 | P3 | `unpack_vars` 半径钳制晚于残差计算 | FIX-4：先钳制再算残差 | ✅ `closed 1da9469`（红→绿 4 组复现） |
 | WP-20.1 审查 | P3 | `proven_red.json` 数字/路径陈旧（24 vs 25、`math_full.log` vs `math_full4.log`） | FIX-5：按实测改正，不许为旧数字删测试 | ✅ `closed 1da9469`（红→绿 4 组复现） |
+| WP-18.4 审查 | P1 | `REPORT.md:105` 把 504 与 422 写反（实测该路径为 422，0.42~0.45 ms） | 按实测全文订正 504/422 语义 | `follow-up running` |
+| WP-18.4 审查 | P2 | 504 分支无确定性用例（现场手工可用，提交用例 3/3 都是 422） | 补"无布尔检查点 + 1 ns 预算 → 504 且部分结果标注为部分"用例 | `follow-up running` |
+| WP-18.4 审查 | P3 | panic 根因归因过强：真根因是 `shell_signed_distance` 符号双重取负（`healing.rs:861`），`from_vec` 守卫是纵深防御（R2a/R2b 单撤仍绿、R2d 有牙） | 改正 REPORT §4 归因，守护一条不删 | `follow-up running` |
+| WP-18.1 审查 | 记录 | 我（Lead）的任务书把"撤 `ensure_shell_removed_material` → 超厚用例红"写错了；实为**重抽壳**用例红（R4），超厚由 `has_cavities→Err`+删 `apply_holed_shell` 钉住（R3） | 已要求写进 REPORT §5，防后续代理照错映射验收 | `done` |
