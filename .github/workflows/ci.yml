@@ -37,6 +37,10 @@ on:
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
+  # A shared runner is slower than a developer machine. The render-time smoke asserts a tight
+  # 250 ms budget by default (the local product gate); here the job declares the budget this
+  # hardware can actually honour, instead of the assertion being flaky or deleted.
+  AETHER_RENDER_BUDGET_MS: "2000"
 
 jobs:
   rust-check:

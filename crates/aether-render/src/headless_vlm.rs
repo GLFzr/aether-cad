@@ -413,6 +413,18 @@ mod tests {
         let png_bytes = HeadlessVlmSheetRenderer::render_4quad_png(&snap, 1024, 1024).unwrap();
         let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
         assert_eq!(&png_bytes[0..4], &[0x89, 0x50, 0x4E, 0x47]);
-        assert!(elapsed_ms < 250.0, "render time {}ms", elapsed_ms);
+        // A render-time smoke, not a benchmark: the product budget is 250 ms on a developer
+        // machine, but a shared CI runner is slower and the number is not reproducible there.
+        // `AETHER_RENDER_BUDGET_MS` lets a job declare the budget its hardware can honour instead of
+        // deleting the assertion (or re-running until it passes).
+        let budget_ms: f64 = std::env::var("AETHER_RENDER_BUDGET_MS")
+            .ok()
+            .and_then(|raw| raw.trim().parse::<f64>().ok())
+            .filter(|value| value.is_finite() && *value > 0.0)
+            .unwrap_or(250.0);
+        assert!(
+            elapsed_ms < budget_ms,
+            "render time {elapsed_ms}ms exceeded the {budget_ms}ms budget (set AETHER_RENDER_BUDGET_MS to declare a budget this host can honour)"
+        );
     }
 }
