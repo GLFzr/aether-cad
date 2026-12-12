@@ -47,6 +47,7 @@
 |---|---|---|
 | 2026-12-13 | V3 计划与交接文档为未跟踪文件，worktree 从 master 建出后将读不到蓝图 | Lead 先提交 `abaa4e6`，再建工作树（基线 `36b5091`） |
 | 2026-12-13 | `git` 无法创建 `.git/index.lock`（沙箱令牌在 `.git` 上只有 `(S,X)`） | 按 `diagnose-windows-sandbox-acl` 单命令诊断+修复，`WRITE_OWNER` 已验证；原操作复跑通过 |
+| 2026-12-13 | `wp-18-1` 工作树出现 `Cargo.lock` 改动（红线） | **裁决：放行**。实测 diff 恰 1 行（`aether-kernel-occt` 依赖列表 + `"cc",`），`cc 1.13.0` 本已在锁内（`:341`，checksum 未变），零版本漂移、零新包。限定：必须保持恰 1 行、禁 `cargo update`/`add`/`generate-lockfile`、REPORT §4 贴 diff 原文并声明；审查代理专核此条 |
 
 ---
 
