@@ -1,0 +1,557 @@
+WP-20.1 第二轮收口复审 — reviewer 侧原始日志（按执行先后排列）
+env: CARGO_TARGET_DIR=G:/newcad/target/wt/wp-20-1  RUST_TEST_THREADS=1  cargo -j 1（clippy -j 2）
+commit under review: 1da946927d0b5c7e5b99a8bb77a80c7a27a31798  range: f02f7fe..1da9469
+本文件由 reviewer 命令原文拼接，未删改任何失败输出。
+
+===== 1) 绿基线：cargo test -j 1 -p aether-math（收口后原样，34 passed / 0 failed / 0 ignored） =====
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.12s
+     Running unittests src\lib.rs (G:/newcad/target/wt/wp-20-1\debug\deps\aether_math-41eb51e1a07917b4.exe)
+
+running 5 tests
+test frame::tests::test_frame_orthonormal_roundtrip ... ok
+test nurbs_math::tests::test_gordon_network_interpolation_and_uv_projection ... ok
+test nurbs_math::tests::test_nurbs_g3_continuity_and_curvature ... ok
+test sketch_solver::tests::test_sketch_solver_convergence_and_rank_deficiency ... ok
+test units::tests::test_unit_dimensional_algebra ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp201_constraints.rs (G:/newcad/target/wt/wp-20-1\debug\deps\wp201_constraints-d9d8dfc69abab23e.exe)
+
+running 16 tests
+test angle_between_lines_hits_target_in_degrees ... ok
+test arc_radius_solved_from_tangent_arc_line ... ok
+test concentric_arc_follows_circle_center ... ok
+test construction_geometry_is_flagged_and_still_solved ... ok
+test duplicate_constraint_is_reported_as_redundant ... ok
+test equal_length_lines_match ... ok
+test equal_radius_between_circle_and_arc ... ok
+test fix_x_and_fix_y_pin_a_free_point ... ok
+test fully_fixed_geometry_still_reports_violated_constraints ... ok
+test midpoint_places_point_at_line_center ... ok
+test over_constraint_reports_conflicting_constraint_ids ... ok
+test point_on_circle_stays_on_radius ... ok
+test point_on_line_removes_off_axis_offset ... ok
+test spline_control_points_are_validated_and_solved ... ok
+test tangent_arc_arc_is_external_tangency ... ok
+test try_solve_reports_structured_errors_for_bad_input ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp201_proven_red.rs (G:/newcad/target/wt/wp-20-1\debug\deps\wp201_proven_red-08cfa2257756c2fa.exe)
+
+running 4 tests
+test arc_radius_participates_as_a_solver_variable ... ok
+test duplicate_constraint_is_not_silently_converged ... ok
+test out_of_range_line_id_does_not_panic ... ok
+test out_of_range_point_id_does_not_panic ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp201_review_followup.rs (G:/newcad/target/wt/wp-20-1\debug\deps\wp201_review_followup-17f99b4fe605935c.exe)
+
+running 5 tests
+test fix1_spline_degree_validation_never_overflows ... ok
+test fix2_iteration_budget_exhaustion_is_not_converged_and_not_a_conflict ... ok
+test fix2_true_conflict_still_reports_over_constrained_with_one_iteration ... ok
+test fix3_satisfied_redundancy_is_reported_but_not_fatal ... ok
+test fix4_reported_residual_is_computed_after_radius_clamping ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp201_review_red.rs (G:/newcad/target/wt/wp-20-1\debug\deps\wp201_review_red-ffbf18186390aa4f.exe)
+
+running 4 tests
+test one_iteration_is_not_a_conflict ... ok
+test reported_residual_matches_stored_geometry ... ok
+test satisfied_duplicate_is_not_a_conflict ... ok
+test spline_degree_overflow_does_not_panic ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_math
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+===== 2) 破坏性 A（FIX-2）：把 'residual 落在 range(J) 之外' 判据退回无条件冲突扫描；已还原 =====
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-math)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.32s
+     Running tests\wp201_review_followup.rs (G:/newcad/target/wt/wp-20-1\debug\deps\wp201_review_followup-17f99b4fe605935c.exe)
+
+running 5 tests
+test fix1_spline_degree_validation_never_overflows ... ok
+test fix2_iteration_budget_exhaustion_is_not_converged_and_not_a_conflict ... FAILED
+test fix2_true_conflict_still_reports_over_constrained_with_one_iteration ... ok
+test fix3_satisfied_redundancy_is_reported_but_not_fatal ... FAILED
+test fix4_reported_residual_is_computed_after_radius_clamping ... FAILED
+
+failures:
+
+---- fix2_iteration_budget_exhaustion_is_not_converged_and_not_a_conflict stdout ----
+
+thread 'fix2_iteration_budget_exhaustion_is_not_converged_and_not_a_conflict' (32716) panicked at crates\aether-math\tests\wp201_review_followup.rs:66:5:
+assertion `left == right` failed: res=SketchSolveResult { status: OverConstrained, dof: 0, max_residual: 0.04984644398166438, iterations: 1, conflicting_constraints: [0, 1, 2], redundant_constraints: [], error: None }
+  left: OverConstrained
+ right: NotConverged
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- fix3_satisfied_redundancy_is_reported_but_not_fatal stdout ----
+
+thread 'fix3_satisfied_redundancy_is_reported_but_not_fatal' (36936) panicked at crates\aether-math\tests\wp201_review_followup.rs:109:5:
+assertion `left == right` failed: res=SketchSolveResult { status: OverConstrained, dof: 0, max_residual: 8.526436753829499e-20, iterations: 3, conflicting_constraints: [0], redundant_constraints: [2], error: None }
+  left: OverConstrained
+ right: Converged
+
+---- fix4_reported_residual_is_computed_after_radius_clamping stdout ----
+
+thread 'fix4_reported_residual_is_computed_after_radius_clamping' (38092) panicked at crates\aether-math\tests\wp201_review_followup.rs:161:5:
+assertion `left == right` failed: res=SketchSolveResult { status: OverConstrained, dof: 0, max_residual: 9.999999999995499, iterations: 2, conflicting_constraints: [0], redundant_constraints: [], error: None }
+  left: OverConstrained
+ right: NotConverged
+
+
+failures:
+    fix2_iteration_budget_exhaustion_is_not_converged_and_not_a_conflict
+    fix3_satisfied_redundancy_is_reported_but_not_fatal
+    fix4_reported_residual_is_computed_after_radius_clamping
+
+test result: FAILED. 2 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-math --test wp201_review_followup`
+
+===== 2b) 破坏性 A 对 behavior-red 探针的效果（exit 101）；随后 git checkout 还原 =====
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s
+     Running tests\wp201_review_red.rs (G:/newcad/target/wt/wp-20-1\debug\deps\wp201_review_red-ffbf18186390aa4f.exe)
+
+running 4 tests
+test one_iteration_is_not_a_conflict ... FAILED
+test reported_residual_matches_stored_geometry ... ok
+test satisfied_duplicate_is_not_a_conflict ... FAILED
+test spline_degree_overflow_does_not_panic ... ok
+
+failures:
+
+---- one_iteration_is_not_a_conflict stdout ----
+
+thread 'one_iteration_is_not_a_conflict' (27728) panicked at crates\aether-math\tests\wp201_review_red.rs:62:5:
+assertion `left != right` failed: an iteration budget of one must not be reported as a conflict: SketchSolveResult { status: OverConstrained, dof: 0, max_residual: 0.04984644398166438, iterations: 1, conflicting_constraints: [0, 1, 2], redundant_constraints: [], error: None }
+  left: OverConstrained
+ right: OverConstrained
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- satisfied_duplicate_is_not_a_conflict stdout ----
+
+thread 'satisfied_duplicate_is_not_a_conflict' (10316) panicked at crates\aether-math\tests\wp201_review_red.rs:80:5:
+assertion `left != right` failed: a satisfied duplicate must not be reported as a conflict: SketchSolveResult { status: OverConstrained, dof: 0, max_residual: 8.526436753829499e-20, iterations: 3, conflicting_constraints: [0], redundant_constraints: [2], error: None }
+  left: OverConstrained
+ right: OverConstrained
+
+
+failures:
+    one_iteration_is_not_a_conflict
+    satisfied_duplicate_is_not_a_conflict
+
+test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-math --test wp201_review_red`
+
+===== 2c) 破坏性 A 还原后 wp201_review_red 复绿（exit 0） =====
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-math)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.18s
+     Running tests\wp201_review_red.rs (G:/newcad/target/wt/wp-20-1\debug\deps\wp201_review_red-ffbf18186390aa4f.exe)
+
+running 4 tests
+test spline_degree_overflow_does_not_panic ... ok
+test reported_residual_matches_stored_geometry ... ok
+test one_iteration_is_not_a_conflict ... ok
+test satisfied_duplicate_is_not_a_conflict ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+===== 3) 破坏性 B（FIX-4）：删掉最终残差/雅可比之前的 clamp_radius_vars() 调用；已还原 =====
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-math)
+warning: method `clamp_radius_vars` is never used
+   --> crates\aether-math\src\sketch_solver.rs:823:8
+    |
+489 | impl PlanarSketchSolver {
+    | ----------------------- method in this implementation
+...
+823 |     fn clamp_radius_vars(
+    |        ^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aether-math` (lib) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.19s
+     Running tests\wp201_review_red.rs (G:/newcad/target/wt/wp-20-1\debug\deps\wp201_review_red-ffbf18186390aa4f.exe)
+
+running 4 tests
+test one_iteration_is_not_a_conflict ... ok
+test reported_residual_matches_stored_geometry ... FAILED
+test satisfied_duplicate_is_not_a_conflict ... ok
+test spline_degree_overflow_does_not_panic ... ok
+
+failures:
+
+---- reported_residual_matches_stored_geometry stdout ----
+
+thread 'reported_residual_matches_stored_geometry' (37852) panicked at crates\aether-math\tests\wp201_review_red.rs:109:5:
+max_residual=0.0000000000045004000526205346 but the stored geometry gives 9.999999999995499
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    reported_residual_matches_stored_geometry
+
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-math --test wp201_review_red`
+
+===== 3b) 破坏性 B 对 fix4_* 定向用例的效果 =====
+warning: method `clamp_radius_vars` is never used
+   --> crates\aether-math\src\sketch_solver.rs:823:8
+    |
+489 | impl PlanarSketchSolver {
+    | ----------------------- method in this implementation
+...
+823 |     fn clamp_radius_vars(
+    |        ^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aether-math` (lib) generated 1 warning
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-math)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.37s
+     Running tests\wp201_review_followup.rs (G:/newcad/target/wt/wp-20-1\debug\deps\wp201_review_followup-17f99b4fe605935c.exe)
+
+running 1 test
+test fix4_reported_residual_is_computed_after_radius_clamping ... FAILED
+
+failures:
+
+---- fix4_reported_residual_is_computed_after_radius_clamping stdout ----
+
+thread 'fix4_reported_residual_is_computed_after_radius_clamping' (40680) panicked at crates\aether-math\tests\wp201_review_followup.rs:156:5:
+max_residual=0.0000000000045004000526205346 but the stored geometry gives 9.999999999995499
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    fix4_reported_residual_is_computed_after_radius_clamping
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-math --test wp201_review_followup`
+
+===== 3c) 破坏性 B 还原后 wp201_review_red 复绿（exit 0） =====
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-math)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.22s
+     Running tests\wp201_review_red.rs (G:/newcad/target/wt/wp-20-1\debug\deps\wp201_review_red-ffbf18186390aa4f.exe)
+
+running 4 tests
+test one_iteration_is_not_a_conflict ... ok
+test satisfied_duplicate_is_not_a_conflict ... ok
+test reported_residual_matches_stored_geometry ... ok
+test spline_degree_overflow_does_not_panic ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+===== 4) 破坏性 C（FIX-1）：checked_add 退回裸 'degree + 1'（debug 溢出 panic）；已还原 =====
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-math)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.24s
+     Running tests\wp201_review_red.rs (G:/newcad/target/wt/wp-20-1\debug\deps\wp201_review_red-ffbf18186390aa4f.exe)
+
+running 1 test
+test spline_degree_overflow_does_not_panic ... FAILED
+
+failures:
+
+---- spline_degree_overflow_does_not_panic stdout ----
+
+thread 'spline_degree_overflow_does_not_panic' (37196) panicked at crates\aether-math\src\sketch_solver.rs:583:24:
+attempt to add with overflow
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'spline_degree_overflow_does_not_panic' (37196) panicked at crates\aether-math\tests\wp201_review_red.rs:49:26:
+add_spline must not panic on an overflowing degree: Any { .. }
+
+
+failures:
+    spline_degree_overflow_does_not_panic
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-math --test wp201_review_red`
+
+===== 4b) 破坏性 C 对 fix1_* 定向用例的效果 =====
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-math)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.38s
+     Running tests\wp201_review_followup.rs (G:/newcad/target/wt/wp-20-1\debug\deps\wp201_review_followup-17f99b4fe605935c.exe)
+
+running 1 test
+test fix1_spline_degree_validation_never_overflows ... FAILED
+
+failures:
+
+---- fix1_spline_degree_validation_never_overflows stdout ----
+
+thread 'fix1_spline_degree_validation_never_overflows' (38724) panicked at crates\aether-math\src\sketch_solver.rs:583:24:
+attempt to add with overflow
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    fix1_spline_degree_validation_never_overflows
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-math --test wp201_review_followup`
+
+===== 5) 破坏性 D（FIX-3）：仅把状态判定退回 '|| !redundant.is_empty()'；已还原 =====
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-math)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.04s
+     Running tests\wp201_review_followup.rs (G:/newcad/target/wt/wp-20-1\debug\deps\wp201_review_followup-17f99b4fe605935c.exe)
+
+running 1 test
+test fix3_satisfied_redundancy_is_reported_but_not_fatal ... FAILED
+
+failures:
+
+---- fix3_satisfied_redundancy_is_reported_but_not_fatal stdout ----
+
+thread 'fix3_satisfied_redundancy_is_reported_but_not_fatal' (2788) panicked at crates\aether-math\tests\wp201_review_followup.rs:109:5:
+assertion `left == right` failed: res=SketchSolveResult { status: OverConstrained, dof: 0, max_residual: 8.526436753829499e-20, iterations: 3, conflicting_constraints: [], redundant_constraints: [2], error: None }
+  left: OverConstrained
+ right: Converged
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    fix3_satisfied_redundancy_is_reported_but_not_fatal
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-math --test wp201_review_followup`
+
+===== 5b) 破坏性 D：wp201_constraints::duplicate_constraint_is_reported_as_redundant =====
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-math)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.34s
+     Running tests\wp201_constraints.rs (G:/newcad/target/wt/wp-20-1\debug\deps\wp201_constraints-d9d8dfc69abab23e.exe)
+
+running 1 test
+test duplicate_constraint_is_reported_as_redundant ... FAILED
+
+failures:
+
+---- duplicate_constraint_is_reported_as_redundant stdout ----
+
+thread 'duplicate_constraint_is_reported_as_redundant' (28352) panicked at crates\aether-math\tests\wp201_constraints.rs:342:5:
+assertion `left == right` failed: res=SketchSolveResult { status: OverConstrained, dof: 0, max_residual: 9.000042971735213e-20, iterations: 3, conflicting_constraints: [], redundant_constraints: [2], error: None }
+  left: OverConstrained
+ right: Converged
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    duplicate_constraint_is_reported_as_redundant
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-math --test wp201_constraints`
+
+===== 5c) 破坏性 D：wp201_proven_red::duplicate_constraint_is_not_silently_converged =====
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-math)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.33s
+     Running tests\wp201_proven_red.rs (G:/newcad/target/wt/wp-20-1\debug\deps\wp201_proven_red-08cfa2257756c2fa.exe)
+
+running 1 test
+test duplicate_constraint_is_not_silently_converged ... FAILED
+
+failures:
+
+---- duplicate_constraint_is_not_silently_converged stdout ----
+
+thread 'duplicate_constraint_is_not_silently_converged' (15948) panicked at crates\aether-math\tests\wp201_proven_red.rs:94:5:
+assertion `left == right` failed: res=SketchSolveResult { status: OverConstrained, dof: 0, max_residual: 9.000042971735213e-20, iterations: 3, conflicting_constraints: [], redundant_constraints: [2], error: None }
+  left: OverConstrained
+ right: Converged
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    duplicate_constraint_is_not_silently_converged
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-math --test wp201_proven_red`
+
+===== 6) panic 面：临时探针（reviewer 建立并在跑完后删除，不入库）9 组恶意输入全部不 panic =====
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-math)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.58s
+     Running tests\zz_review_panic_probe_tmp.rs (G:/newcad/target/wt/wp-20-1\debug\deps\zz_review_panic_probe_tmp-bc6a5e24506bd794.exe)
+
+running 1 test
+test hostile_inputs_never_panic ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+===== 7) 终态复跑：cargo fmt --all -- --check（exit 0，无输出） =====
+
+===== 7b) 终态复跑：cargo clean -p aether-math 后 cargo clippy -j 2 -p aether-math --all-targets -- -D warnings =====
+    Checking aether-math v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-math)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.21s
+
+===== 7c) 终态复跑：cargo test -j 1 -p aether-math（34 passed / 0 failed） =====
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-math)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 14.96s
+     Running unittests src\lib.rs (G:/newcad/target/wt/wp-20-1\debug\deps\aether_math-41eb51e1a07917b4.exe)
+
+running 5 tests
+test frame::tests::test_frame_orthonormal_roundtrip ... ok
+test nurbs_math::tests::test_gordon_network_interpolation_and_uv_projection ... ok
+test nurbs_math::tests::test_nurbs_g3_continuity_and_curvature ... ok
+test sketch_solver::tests::test_sketch_solver_convergence_and_rank_deficiency ... ok
+test units::tests::test_unit_dimensional_algebra ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp201_constraints.rs (G:/newcad/target/wt/wp-20-1\debug\deps\wp201_constraints-d9d8dfc69abab23e.exe)
+
+running 16 tests
+test angle_between_lines_hits_target_in_degrees ... ok
+test arc_radius_solved_from_tangent_arc_line ... ok
+test concentric_arc_follows_circle_center ... ok
+test construction_geometry_is_flagged_and_still_solved ... ok
+test duplicate_constraint_is_reported_as_redundant ... ok
+test equal_length_lines_match ... ok
+test equal_radius_between_circle_and_arc ... ok
+test fix_x_and_fix_y_pin_a_free_point ... ok
+test fully_fixed_geometry_still_reports_violated_constraints ... ok
+test midpoint_places_point_at_line_center ... ok
+test over_constraint_reports_conflicting_constraint_ids ... ok
+test point_on_circle_stays_on_radius ... ok
+test point_on_line_removes_off_axis_offset ... ok
+test spline_control_points_are_validated_and_solved ... ok
+test tangent_arc_arc_is_external_tangency ... ok
+test try_solve_reports_structured_errors_for_bad_input ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp201_proven_red.rs (G:/newcad/target/wt/wp-20-1\debug\deps\wp201_proven_red-08cfa2257756c2fa.exe)
+
+running 4 tests
+test arc_radius_participates_as_a_solver_variable ... ok
+test duplicate_constraint_is_not_silently_converged ... ok
+test out_of_range_line_id_does_not_panic ... ok
+test out_of_range_point_id_does_not_panic ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp201_review_followup.rs (G:/newcad/target/wt/wp-20-1\debug\deps\wp201_review_followup-17f99b4fe605935c.exe)
+
+running 5 tests
+test fix1_spline_degree_validation_never_overflows ... ok
+test fix2_iteration_budget_exhaustion_is_not_converged_and_not_a_conflict ... ok
+test fix2_true_conflict_still_reports_over_constrained_with_one_iteration ... ok
+test fix3_satisfied_redundancy_is_reported_but_not_fatal ... ok
+test fix4_reported_residual_is_computed_after_radius_clamping ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp201_review_red.rs (G:/newcad/target/wt/wp-20-1\debug\deps\wp201_review_red-ffbf18186390aa4f.exe)
+
+running 4 tests
+test one_iteration_is_not_a_conflict ... ok
+test reported_residual_matches_stored_geometry ... ok
+test satisfied_duplicate_is_not_a_conflict ... ok
+test spline_degree_overflow_does_not_panic ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aether_math
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+===== 7d) 终态复跑：cargo check -j 1 -p aether-lang（exit 0） =====
+    Checking aether-math v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-math)
+    Checking aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-kernel)
+    Checking aether-lang v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-lang)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.56s
+
+===== 7e) 终态复跑：cargo test -j 1 -p aether-app --test golden_cad_benchmarks --test capability_boundary_eval =====
+   Compiling cadrum v0.9.2 (G:\newcad\.worktrees\wp-20-1\vendor\cadrum)
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-kernel-occt)
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: OCCT_ROOT with an 'inc' directory was not found; the NURBS bridge is not built and nurbs_patch/nurbs_surface_solid return an explicit Err
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-lang)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-assembly)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-decompiler)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-mcp)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\wp-20-1\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 30.27s
+     Running tests\capability_boundary_eval.rs (G:/newcad/target/wt/wp-20-1\debug\deps\capability_boundary_eval-17b818df7285d64e.exe)
+
+running 1 test
+test run_capability_and_boundary_evaluation ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.92s
+
+     Running tests\golden_cad_benchmarks.rs (G:/newcad/target/wt/wp-20-1\debug\deps\golden_cad_benchmarks-6eae1bbb268457db.exe)
+
+running 11 tests
+test gold_01_aerospace_hydraulic_servo_valve_pipeline ... ok
+test gold_02_class_a_gsd_g3_drone_wing_blending ... ok
+test gold_03_zero_tnp_extreme_topology_survival ... ok
+test gold_04_ai_spatial_mistake_and_self_healing_loop ... ok
+test gold_05_headless_4view_vlm_sheet ... ok
+test gold_06_bidirectional_ast_and_incremental_dag ... ok
+test gold_07_spatial_anchor_selector_synthesis ... ok
+test gold_08_step_dumb_solid_aag_decompile_and_recompile ... ok
+test gold_09_kinematics_clash_and_dfm_audit ... ok
+test gold_10_3d_git_volumetric_diff_and_zero_copy_binary_ipc ... ok
+test gold_11_live_http_ipc_and_exact_step_export ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+
+===== reviewer 命令原文（可复现） =====
+export PATH="/c/Users/zsfzr/.cargo/bin:$PATH"; export CARGO_TARGET_DIR=G:/newcad/target/wt/wp-20-1; export RUST_TEST_THREADS=1
+# 绿基线
+cargo test -j 1 -p aether-math
+# 破坏性 A (FIX-2): src/sketch_solver.rs
+#   -        if unavoidable > conflict_tol {
+#   +        if unavoidable >= 0.0 {
+cargo test -j 1 -p aether-math --test wp201_review_followup        # exit 101
+cargo test -j 1 -p aether-math --test wp201_review_red             # exit 101
+git checkout -- crates/aether-math/src/sketch_solver.rs
+cargo test -j 1 -p aether-math --test wp201_review_red             # exit 0
+# 破坏性 B (FIX-4): 删除最终残差前的 self.clamp_radius_vars(&mut x, &c_var, &a_var)?;
+cargo test -j 1 -p aether-math --test wp201_review_red             # exit 101
+cargo test -j 1 -p aether-math --test wp201_review_followup fix4   # exit 101
+git checkout -- crates/aether-math/src/sketch_solver.rs
+cargo test -j 1 -p aether-math --test wp201_review_red             # exit 0
+# 破坏性 C (FIX-1): 把 checked_add 块整体换成 let required = degree + 1;
+cargo test -j 1 -p aether-math --test wp201_review_red spline_degree  # exit 101 (panic)
+cargo test -j 1 -p aether-math --test wp201_review_followup fix1      # exit 101 (panic)
+git checkout -- crates/aether-math/src/sketch_solver.rs
+# 破坏性 D (FIX-3): 状态判定改回 if !conflicting.is_empty() || !redundant.is_empty() {
+cargo test -j 1 -p aether-math --test wp201_review_followup fix3                       # exit 101
+cargo test -j 1 -p aether-math --test wp201_constraints duplicate_constraint_is_reported_as_redundant  # exit 101
+cargo test -j 1 -p aether-math --test wp201_proven_red duplicate_constraint            # exit 101
+git checkout -- crates/aether-math/src/sketch_solver.rs
+# 终态
+cargo fmt --all -- --check
+cargo clean -p aether-math && cargo clippy -j 2 -p aether-math --all-targets -- -D warnings
+cargo test -j 1 -p aether-math
+cargo check -j 1 -p aether-lang
+cargo test -j 1 -p aether-app --test golden_cad_benchmarks --test capability_boundary_eval

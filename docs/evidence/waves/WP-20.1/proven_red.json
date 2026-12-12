@@ -1,6 +1,6 @@
 {
   "wp": "WP-20.1",
-  "title": "PlanarSketchSolver 工业化扩充 — proven-red 记录",
+  "title": "PlanarSketchSolver 工业化扩充 — proven-red 记录（含审查收口 follow-up）",
   "base_commit": "36b5091cc2e7c963d4977ff21ea52e85255cb6a0",
   "base_commit_short": "36b5091",
   "base_branch": "task/wp-20-1 (baseline = master @ 36b5091)",
@@ -27,7 +27,7 @@
       },
       {
         "name": "duplicate_constraint_is_not_silently_converged",
-        "expected_after_fix": "status OverConstrained, redundant_constraints=[2], dof=0",
+        "expected_after_fix": "重复约束必须被报告（收口后按 FIX-3 语义：Converged + redundant_constraints 非空）",
         "observed_pre_fix": "SketchSolveResult { status: Converged, dof: 0, max_residual: 9.000042971735213e-20, iterations: 3, conflicting_constraints: [] }",
         "failure_text": "assertion `left != right` failed: a duplicated constraint must be reported as over-constrained. left: Converged, right: Converged",
         "root_cause": "基线只在 m > rank && max_res > tol 才报 OverConstrained；余量为 0 的重复约束（秩亏）被静默判为收敛"
@@ -48,14 +48,54 @@
       }
     ]
   },
+  "review_follow_up": {
+    "followup_base_commit": "f02f7fe5d4004ff413e47edf3f39fafe8fe568f6",
+    "followup_base_note": "f02f7fe = 独立审查签署提交（仅新增 REVIEW.md）；src/sketch_solver.rs 自 490ebd7 起未变，故该提交即收口前实现。",
+    "command": "cargo test -j 1 -p aether-math --test wp201_review_red",
+    "exit_code": 101,
+    "log": "docs/evidence/waves/WP-20.1/review_red_before.log",
+    "summary": "test result: FAILED. 0 passed; 4 failed; 0 ignored",
+    "cases": [
+      {
+        "fix": "FIX-1",
+        "name": "spline_degree_overflow_does_not_panic",
+        "observed_pre_fix": "panic: attempt to add with overflow (crates/aether-math/src/sketch_solver.rs:579)",
+        "expected_after_fix": "Err(SketchSolveError::InvalidInput { .. })，无 panic"
+      },
+      {
+        "fix": "FIX-2",
+        "name": "one_iteration_is_not_a_conflict",
+        "observed_pre_fix": "SketchSolveResult { status: OverConstrained, dof: 0, max_residual: 0.04984644398166438, iterations: 1, conflicting_constraints: [0, 1, 2] }",
+        "expected_after_fix": "NotConverged + 实际 max_residual/iterations，conflicting 为空"
+      },
+      {
+        "fix": "FIX-3",
+        "name": "satisfied_duplicate_is_not_a_conflict",
+        "observed_pre_fix": "SketchSolveResult { status: OverConstrained, max_residual: 8.526436753829499e-20, conflicting_constraints: [], redundant_constraints: [2] }",
+        "expected_after_fix": "Converged + redundant_constraints=[2] + conflicting 为空"
+      },
+      {
+        "fix": "FIX-4",
+        "name": "reported_residual_matches_stored_geometry",
+        "observed_pre_fix": "max_residual=0.0000000000045004000526205346，而落盘几何给出的残差为 9.999999999995499",
+        "expected_after_fix": "先钳制半径再算残差，max_residual 与落盘几何一致（10.0）"
+      }
+    ]
+  },
   "post_fix_verification": {
     "command": "cargo test -j 1 -p aether-math",
-    "log": "docs/evidence/waves/WP-20.1/math_full.log",
+    "log": "docs/evidence/waves/WP-20.1/math_full5.log",
     "exit_code": 0,
-    "summary": "5 passed (既有 lib 单测) + 15 passed (wp201_constraints) + 4 passed (wp201_proven_red) + 0 doctests = 24 passed / 0 failed"
+    "summary": "34 passed / 0 failed / 0 ignored = lib 5 + wp201_constraints 16 + wp201_proven_red 4 + wp201_review_followup 5 + wp201_review_red 4 + doctests 0",
+    "previous_measurement": {
+      "note": "本文件旧版曾写作 24 = 5+15+4 与 math_full.log；审查收口 FIX-5 指正后按当前实测改写，未删除任何测试。",
+      "after_wp_commit_490ebd7": "25 = 5 + 16 + 4（log: math_full4.log）",
+      "now": "34 = 5 + 16 + 4 + 5 + 4（log: math_full5.log）"
+    }
   },
   "notes": [
-    "本文 4 条用例在修复后仍留在树中作为回归测试（tests/wp201_proven_red.rs），未删除、未 #[ignore]、未放宽容差。",
-    "新增约束的完整验收套件在 tests/wp201_constraints.rs（15 条），其中 over_constraint_reports_conflicting_constraint_ids 与 try_solve_reports_structured_errors_for_bad_input 覆盖冲突集合与越界 Err 语义。"
+    "proven_red 与 review_red 两批用例在修复后全部留在树中作为回归测试，未删除、未 #[ignore]、未放宽容差。",
+    "wp201_proven_red::duplicate_constraint_is_not_silently_converged 的期望值按审查 FIX-3 从『不得 Converged』改写为『Converged 且 redundant_constraints 非空』——语义由审查方指定，理由见 REPORT.md §6/§4。",
+    "新增约束的完整验收套件在 tests/wp201_constraints.rs（16 条）与 tests/wp201_review_followup.rs（5 条）。"
   ]
 }

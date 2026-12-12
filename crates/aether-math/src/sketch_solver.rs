@@ -208,6 +208,9 @@ pub enum SketchSolveStatus {
     Converged,
     OverConstrained,
     UnderConstrained,
+    /// The iteration budget ran out while the residual was still above tolerance, and nothing
+    /// proves the constraints contradict each other. Raise `max_iters`; this is **not** a conflict.
+    NotConverged,
     /// The sketch itself is malformed (out-of-range identifier, non-finite parameter, bad spline).
     InvalidInput,
 }
@@ -238,8 +241,9 @@ pub enum SketchSolveError {
         spline: usize,
         count: usize,
     },
-    InvalidSpline {
-        spline: usize,
+    /// Malformed user input that is not attributable to a stored entity index
+    /// (for example a spline degree that would overflow `usize`).
+    InvalidInput {
         reason: String,
     },
     NonFiniteValue {
@@ -271,7 +275,7 @@ impl SketchSolveError {
             | SketchSolveError::ArcOutOfRange { constraint, .. } => *constraint,
             SketchSolveError::NonFiniteParameter { constraint, .. } => Some(*constraint),
             SketchSolveError::SplineOutOfRange { .. }
-            | SketchSolveError::InvalidSpline { .. }
+            | SketchSolveError::InvalidInput { .. }
             | SketchSolveError::NonFiniteValue { .. }
             | SketchSolveError::InvalidTolerance { .. }
             | SketchSolveError::LinearAlgebra { .. }
@@ -349,7 +353,7 @@ impl fmt::Display for SketchSolveError {
             SketchSolveError::SplineOutOfRange { spline, count } => {
                 write!(f, "spline #{spline} is out of range (only {count} spline(s) exist)")
             }
-            SketchSolveError::InvalidSpline { spline, reason } => write!(f, "spline #{spline} is invalid: {reason}"),
+            SketchSolveError::InvalidInput { reason } => write!(f, "invalid input: {reason}"),
             SketchSolveError::NonFiniteValue { subject } => write!(f, "{subject} is not finite"),
             SketchSolveError::NonFiniteParameter { constraint, field } => {
                 write!(f, "constraint #{constraint} has a non-finite parameter '{field}'")
@@ -571,17 +575,23 @@ impl PlanarSketchSolver {
         closed: bool,
     ) -> Result<usize, SketchSolveError> {
         if degree == 0 {
-            return Err(SketchSolveError::InvalidSpline {
-                spline: self.splines.len(),
-                reason: "degree must be at least 1".to_string(),
+            return Err(SketchSolveError::InvalidInput {
+                reason: "spline degree must be at least 1".to_string(),
             });
         }
-        if control_point_ids.len() < degree + 1 {
-            return Err(SketchSolveError::InvalidSpline {
-                spline: self.splines.len(),
+        // `degree + 1` would overflow for absurd degrees; compare without adding.
+        let required = match degree.checked_add(1) {
+            Some(required) => required,
+            None => {
+                return Err(SketchSolveError::InvalidInput {
+                    reason: format!("spline degree {degree} is too large to represent"),
+                });
+            }
+        };
+        if control_point_ids.len() < required {
+            return Err(SketchSolveError::InvalidInput {
                 reason: format!(
-                    "degree {degree} needs at least {} control points, got {}",
-                    degree + 1,
+                    "degree {degree} needs at least {required} control points, got {}",
                     control_point_ids.len()
                 ),
             });
@@ -673,10 +683,23 @@ impl PlanarSketchSolver {
             }
         }
         for spline in &self.splines {
-            if spline.degree == 0 || spline.control_point_ids.len() < spline.degree + 1 {
-                return Err(SketchSolveError::InvalidSpline {
-                    spline: spline.id,
-                    reason: "control point count is smaller than degree + 1".to_string(),
+            let required = spline
+                .degree
+                .checked_add(1)
+                .ok_or_else(|| SketchSolveError::InvalidInput {
+                    reason: format!(
+                        "spline #{} degree {} is too large to represent",
+                        spline.id, spline.degree
+                    ),
+                })?;
+            if spline.degree == 0 || spline.control_point_ids.len() < required {
+                return Err(SketchSolveError::InvalidInput {
+                    reason: format!(
+                        "spline #{} has {} control point(s) but degree {} needs {required}",
+                        spline.id,
+                        spline.control_point_ids.len(),
+                        spline.degree
+                    ),
                 });
             }
             for &pid in &spline.control_point_ids {
@@ -793,6 +816,23 @@ impl PlanarSketchSolver {
             }
         }
         (p_var, c_var, a_var, n_vars)
+    }
+
+    /// Clamps every free radius variable in place so downstream reporting sees the same values
+    /// that `unpack_vars` stores (radii are positive magnitudes, floor 1e-6).
+    fn clamp_radius_vars(
+        &self,
+        x: &mut DVector<f64>,
+        c_var: &[Option<usize>],
+        a_var: &[Option<usize>],
+    ) -> Result<(), SketchSolveError> {
+        let values = x.as_mut_slice();
+        for idx in c_var.iter().chain(a_var.iter()).flatten() {
+            if let Some(slot) = values.get_mut(*idx) {
+                *slot = slot.abs().max(1e-6);
+            }
+        }
+        Ok(())
     }
 
     fn pack_vars(
@@ -1472,6 +1512,10 @@ impl PlanarSketchSolver {
             }
         }
 
+        // FIX-4: clamp free radii *before* the reporting residual, so the reported residual always
+        // describes the geometry that is actually stored on the sketch.
+        self.clamp_radius_vars(&mut x, &c_var, &a_var)?;
+
         // Report against the final geometry, not against a rejected trial step.
         let final_ctx = EvalCtx {
             x: &x,
@@ -1484,16 +1528,45 @@ impl PlanarSketchSolver {
         self.unpack_vars(&final_ctx)?;
 
         let max_res = r_final.iter().map(|v| v.abs()).fold(0.0, f64::max);
-        let svd = j_final.clone().svd(false, false);
+        let svd = j_final.clone().svd(true, false);
         let rank = svd.singular_values.iter().filter(|&&s| s > RANK_EPS).count();
         let dof = n_vars.saturating_sub(rank);
 
+        // FIX-2/FIX-3: a residual that cannot be removed by *any* step of the Jacobian is a real
+        // conflict; a residual that lies inside the range of J is merely "not converged yet".
+        // `unavoidable` is the norm of the residual projected onto the orthogonal complement of
+        // range(J): ||r||^2 - sum_{i < rank} (u_i . r)^2.
+        let total: f64 = r_final.iter().map(|v| v * v).sum();
+        let mut removable = 0.0;
+        if let Some(u) = svd.u.as_ref() {
+            for column in 0..rank {
+                let projection = u.column(column).dot(&r_final);
+                removable += projection * projection;
+            }
+        }
+        let unavoidable = (total - removable).max(0.0).sqrt();
+
         let conflict_tol = tol.max(CONFLICT_RESIDUAL_FLOOR);
         let mut conflicting: Vec<usize> = Vec::new();
-        for (row, residual) in r_final.iter().enumerate() {
-            if residual.abs() > conflict_tol {
-                if let Some(&owner) = owners_final.get(row) {
-                    if !conflicting.contains(&owner) {
+        if unavoidable > conflict_tol {
+            for (row, residual) in r_final.iter().enumerate() {
+                if residual.abs() > conflict_tol {
+                    if let Some(&owner) = owners_final.get(row) {
+                        if !conflicting.contains(&owner) {
+                            conflicting.push(owner);
+                        }
+                    }
+                }
+            }
+            if conflicting.is_empty() {
+                // Degenerate case: the conflict is spread over rows that are individually small.
+                // Still name the worst row so `OverConstrained` is never anonymous.
+                if let Some((row, _)) = r_final
+                    .iter()
+                    .enumerate()
+                    .max_by(|a, b| a.1.abs().total_cmp(&b.1.abs()))
+                {
+                    if let Some(&owner) = owners_final.get(row) {
                         conflicting.push(owner);
                     }
                 }
@@ -1512,8 +1585,12 @@ impl PlanarSketchSolver {
         }
         redundant.sort_unstable();
 
-        let status = if !conflicting.is_empty() || !redundant.is_empty() {
+        // Satisfied redundancy is reported but never fatal (FIX-3); only a provable conflict is
+        // `OverConstrained`, and a merely unfinished iteration budget is `NotConverged` (FIX-2).
+        let status = if !conflicting.is_empty() {
             SketchSolveStatus::OverConstrained
+        } else if max_res > conflict_tol {
+            SketchSolveStatus::NotConverged
         } else if dof > 0 {
             SketchSolveStatus::UnderConstrained
         } else {

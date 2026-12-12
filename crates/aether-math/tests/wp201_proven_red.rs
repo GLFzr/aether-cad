@@ -9,6 +9,11 @@
 //! * `duplicate_constraint_is_not_silently_converged` — a redundant constraint is reported as
 //!   `Converged` because the rank check only fires when the residual is large.
 //!
+//! Review follow-up FIX-3 revised the *expected* outcome of the duplicate probe: a satisfied
+//! duplicate must now be `Converged` **with** a non-empty `redundant_constraints` signal, instead
+//! of being pushed into `OverConstrained`. The historical pre-fix failure is preserved in
+//! `docs/evidence/waves/WP-20.1/proven_red.json`.
+//!
 //! They stay in the tree after the fix as regression tests.
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -83,12 +88,14 @@ fn duplicate_constraint_is_not_silently_converged() {
 
     let res = solver.solve(30, 1e-10);
 
-    // The sketch is over-defined (three equations, rank two). Today the solver only looks at the
-    // residual, which is ~0, and reports Converged — a silent lie.
-    assert_ne!(
-        res.status,
-        SketchSolveStatus::Converged,
-        "a duplicated constraint must be reported as over-constrained: {res:?}"
-    );
+    // The sketch is over-defined (three equations, rank two) but consistent: the duplicate must be
+    // reported as redundancy rather than silently ignored (pre-fix: no signal at all), and it must
+    // not be dressed up as a conflict (review follow-up FIX-3).
+    assert_eq!(res.status, SketchSolveStatus::Converged, "res={res:?}");
     assert_eq!(res.dof, 0, "res={res:?}");
+    assert!(
+        !res.redundant_constraints.is_empty(),
+        "the duplicated constraint must be reported: {res:?}"
+    );
+    assert!(res.conflicting_constraints.is_empty(), "res={res:?}");
 }
