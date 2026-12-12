@@ -10,8 +10,8 @@
 
 | 波次 | WP | 并发 | 状态 | 波尾门禁证据 |
 |---|---|---|---|---|
-| **Wave 1** | WP-18.1 / WP-18.4 / WP-20.1 | 3 | `gates running` | `docs/evidence/waves/W1/` |
-| Wave 2 | WP-18.2 / WP-20.2 | 2 | `pending` | — |
+| **Wave 1** | WP-18.1 / WP-18.4 / WP-20.1 | 3 | ✅ `closed` | `W1/WAVE_SUMMARY.md`：gates ALL=1（977/763/586，台账丢失 0）+ fsec PASS（audit exit 0）|
+| Wave 2 | WP-18.2 / WP-20.2 | 2 | `dispatched` | — |
 | Wave 3 | WP-18.3 / WP-20.3 / WP-21.1 | 3 | `pending` | — |
 | Wave 4 | WP-19.1 / WP-21.2 / WP-22.1 / WP-24.1 | 4 | `pending` | — |
 | Wave 5 | WP-19.2 / WP-23.1 / WP-24.2+24.3 | 3 | `pending` | — |

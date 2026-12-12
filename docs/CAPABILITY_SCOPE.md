@@ -41,8 +41,8 @@
 <!-- AUTO:test-counts -->
 **测试数量（自动生成，禁止手改；单一数据源 `docs/evidence/docs_gate/test_counts.json`，由 Lead 每波门禁更新）**
 
-- 默认构建 **926** / OCCT 构建 **471**
-- 来源：`cargo test --workspace @ 446fd24 on 2026-12-12 (default feature set, Windows; occt/analytic still the W8 snapshot)`；更新于 `2026-12-12T20:40:54+08:00`
+- 默认构建 **977** / OCCT 构建 **586**
+- 来源：`tools/lead_gate/gates.sh W1 @ 2119188 (2026-12-13): default=cargo test --workspace; occt=-p app/kernel/kernel-occt --features occt; analytic=--workspace --no-default-features`；更新于 `2026-12-13T05:59:50+08:00`
 - 说明：单一数据源：由 tools/docs_gate/update_test_counts.py 在门禁/CI 里按实测计数覆盖；docs_gate 只读本文件，不自带任何测试数。
 <!-- /AUTO:test-counts -->
 
