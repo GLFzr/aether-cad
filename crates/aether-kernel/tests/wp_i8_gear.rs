@@ -24,6 +24,9 @@
 
 #![cfg(feature = "occt")]
 
+// The involute-gear / helical / thread witnesses need the OCCT NURBS bridge, which
+#![cfg(windows)]
+
 use aether_contracts::{
     ConstructiveOpKind, GeometryKernelTrait, HelicalSweepSpec, InvoluteGearSpec, MetricThreadSpec, SourceSpanContract,
 };

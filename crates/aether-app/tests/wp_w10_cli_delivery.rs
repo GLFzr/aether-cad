@@ -22,6 +22,9 @@
 //! "anything that is probably the same second", which would turn the gate into a coin flip; the CLI
 //! itself never sets or fakes that variable.
 
+// Importing third-party STEP is deliberately refused without OCCT (the analytic parser is not
+#![cfg(feature = "occt")]
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};

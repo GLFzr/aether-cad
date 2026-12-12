@@ -605,6 +605,13 @@ fn rollback_truncates_the_timeline_and_reports_the_step_volume() {
 
 #[test]
 fn rollback_to_the_last_step_is_a_legal_no_op() {
+    // Backend-independent baseline: the fillet's own volume differs between the analytic kernel and
+    // the OCCT bridge (3789.92 vs 3839.03 mm^3), and this test runs in both builds, so it measures
+    // the full model first instead of pinning either number.
+    let baseline = invoke(&["mass", "--source", FILLET_SOURCE]);
+    assert_eq!(baseline.code, 0, "baseline mass must succeed; stderr={}", baseline.stderr);
+    let before = number(&baseline.json()["data"], "volume_mm3");
+
     let run = invoke(&["rollback", "1", "--source", FILLET_SOURCE]);
     assert_eq!(run.code, 0, "a no-op is not an error; stderr={}", run.stderr);
     let envelope = run.json();
@@ -613,8 +620,8 @@ fn rollback_to_the_last_step_is_a_legal_no_op() {
     assert_eq!(data["rolled_back"], Value::Bool(false), "{data}");
     let volume = number(data, "volume_after_mm3");
     assert!(
-        (volume - 3839.032404983939).abs() < 1e-6,
-        "a no-op must keep the full model, got {volume}"
+        (volume - before).abs() < 1e-6 * before.max(1.0),
+        "a no-op must keep the full model: before {before}, got {volume}"
     );
 }
 

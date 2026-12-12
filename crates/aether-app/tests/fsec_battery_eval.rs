@@ -25,6 +25,9 @@
 //! * `electrical_clearance_report`：violations **0**，裸导体最小间隙 24.75 mm ≥ 12 mm
 //! * 整包 `measured_z_max_mm` = **254.000 mm ≤ 254.0**，超界实例 **0**（沉头 M6 + 泄压阀沉入）
 
+// The FSEC deliverable is pinned to the product (OCCT) build: its exact numbers come from
+#![cfg(feature = "occt")]
+
 use aether_app::fsec_battery::{build_and_export_fsec_battery, FsecBatterySpec, FsecBuildReport, FsecPartRecord};
 use aether_app::fsec_battery_5d::{
     IntakeSightStatus, OpeningSealStatus, OringSeatStatus, SealBandStatus, SupportVerdict,
