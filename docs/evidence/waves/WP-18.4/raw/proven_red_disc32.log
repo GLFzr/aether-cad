@@ -1,0 +1,20 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-18-4\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.73s
+     Running tests\wp_18_4_disc32_performance.rs (G:/newcad/target/wt/wp-18-4\debug\deps\wp_18_4_disc32_performance-e06948039a50d0c8.exe)
+
+running 1 test
+test disc32_boolean_subtract_many_rebuilds_within_budget ... [WP-18.4] disc32: 5.490 s (budget 1.5 s), volume 124859.458 mm^3 vs closed form 124859.458 mm^3 (rel 1.165e-15)
+
+thread 'disc32_boolean_subtract_many_rebuilds_within_budget' (420) panicked at crates\aether-kernel\tests\wp_18_4_disc32_performance.rs:113:5:
+the 32-hole disc must rebuild in <= 1.5 s with the O(1) direct analytic trim, measured 5.490 s: the bores did not take the direct-trim whitelist and fell back to the BSP path
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    disc32_boolean_subtract_many_rebuilds_within_budget
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.20s
+
+error: test failed, to rerun pass `-p aether-kernel --test wp_18_4_disc32_performance`

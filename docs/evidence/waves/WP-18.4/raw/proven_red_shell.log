@@ -1,0 +1,29 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s
+     Running tests\wp_18_4_shell_hardening.rs (G:/newcad/target/wt/wp-18-4\debug\deps\wp_18_4_shell_hardening-9e47ed47e6d29972.exe)
+
+running 2 tests
+test locally_over_thick_cavity_is_refused_not_swallowed_by_a_bounding_envelope ... [WP-18.4] feasible tube shell t=2: 21024.792 mm^3 vs closed form 21111.503 mm^3 (rel 4.107e-3)
+Watertight warning on 'tube_shell_thick': tri_boundary=80, tri_non_manifold=0, tri_misoriented=0, poly_boundary=80, poly_non_manifold=0, signed_vol=28158.20, 5 faces, 240 verts
+Watertight warning on 'tube_shell_thick_core': tri_boundary=80, tri_non_manifold=0, tri_misoriented=0, poly_boundary=80, poly_non_manifold=0, signed_vol=18772.14, 1 faces, 80 verts
+
+thread 'locally_over_thick_cavity_is_refused_not_swallowed_by_a_bounding_envelope' (35020) panicked at crates\aether-kernel\tests\wp_18_4_shell_hardening.rs:126:26:
+a 5 mm inward shell of a Ø40/Ø20 tube (10 mm wall) leaves no cavity and must be refused; got Ok with 38463.891 mm^3 out of the 47123.890 mm^3 input, i.e. the bounding-box envelope artifact found by WP-K10 REVIEW P2-2
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test re_shell_of_a_closed_shell_is_refused_instead_of_panicking ... 
+thread 're_shell_of_a_closed_shell_is_refused_instead_of_panicking' (10692) panicked at crates\aether-kernel\src\brep.rs:600:42:
+attempt to add with overflow
+
+thread 're_shell_of_a_closed_shell_is_refused_instead_of_panicking' (10692) panicked at crates\aether-kernel\tests\wp_18_4_shell_hardening.rs:88:23:
+shelling an already shelled body must return Err, not panic (brep.rs: the QuantizedVertex bucket sweep overflows on the non-finite offset vertex); t=5
+FAILED
+
+failures:
+
+failures:
+    locally_over_thick_cavity_is_refused_not_swallowed_by_a_bounding_envelope
+    re_shell_of_a_closed_shell_is_refused_instead_of_panicking
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+error: test failed, to rerun pass `-p aether-kernel --test wp_18_4_shell_hardening`

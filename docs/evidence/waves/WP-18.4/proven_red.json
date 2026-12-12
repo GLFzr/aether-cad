@@ -1,0 +1,81 @@
+{
+  "wp": "WP-18.4",
+  "branch": "task/wp-18-4",
+  "baseline_commit": "36b5091cc2e7c963d4977ff21ea52e85255cb6a0",
+  "baseline_commit_subject": "chore(git): ignore the local sandbox ACL recovery directory",
+  "environment": {
+    "cargo_target_dir": "G:/newcad/target/wt/wp-18-4",
+    "occt_root": "G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD",
+    "test_threads": 1,
+    "cargo_jobs": 1,
+    "profile": "debug",
+    "note": "product build features of aether-kernel = default (pure-rust-kernel only): these three witnesses run on the analytic kernel, which is what the product /api/evaluate path uses."
+  },
+  "witnesses": [
+    {
+      "id": "W1",
+      "defect": "disc32 (disc + 32 coaxial pattern bores) never takes the O(1) direct analytical cylinder trim: exact_boolean::is_cylinder_inside_box_faces only admits Plane faces and inward (same_sense == false) cylinder faces, so a solid disc bounded by an outward (same_sense == true) cylinder falls back to the BSP boolean + exact re-attribution path once per bore.",
+      "test_file": "crates/aether-kernel/tests/wp_18_4_disc32_performance.rs",
+      "test_name": "disc32_boolean_subtract_many_rebuilds_within_budget",
+      "command": "cargo test -j 1 -p aether-kernel --test wp_18_4_disc32_performance -- --nocapture --test-threads=1",
+      "exit_code": 101,
+      "threshold": "<= 1.5 s after warm-up",
+      "measured": "5.490 s",
+      "volume_check": "124859.458 mm^3 vs closed form 124859.458 mm^3 (rel 1.165e-15) — the volume oracle already holds; only the time is red",
+      "output_excerpt": "test disc32_boolean_subtract_many_rebuilds_within_budget ... [WP-18.4] disc32: 5.490 s (budget 1.5 s), volume 124859.458 mm^3 vs closed form 124859.458 mm^3 (rel 1.165e-15)\npanicked at crates\\aether-kernel\\tests\\wp_18_4_disc32_performance.rs:113:5:\nthe 32-hole disc must rebuild in <= 1.5 s with the O(1) direct analytic trim, measured 5.490 s: the bores did not take the direct-trim whitelist and fell back to the BSP path\ntest result: FAILED. 0 passed; 1 failed",
+      "raw_log": "docs/evidence/waves/WP-18.4/raw/proven_red_disc32.log"
+    },
+    {
+      "id": "W2",
+      "defect": "Second shell of an already shelled body panics: the analytic inner offset of a body that already carries inverted void faces yields a non-finite vertex, and brep.rs QuantizedVertex::from_vec plus the +-1 bucket sweep in intern_vertex overflow i64 (brep.rs:600 'attempt to add with overflow'). A panic kills the whole evaluation instead of returning Err (WP-K10 §5.7 / REVIEW P4).",
+      "test_file": "crates/aether-kernel/tests/wp_18_4_shell_hardening.rs",
+      "test_name": "re_shell_of_a_closed_shell_is_refused_instead_of_panicking",
+      "command": "cargo test -j 1 -p aether-kernel --test wp_18_4_shell_hardening -- --nocapture --test-threads=1",
+      "exit_code": 101,
+      "threshold": "returns Err (no panic) for t = 5 and t = 2",
+      "measured": "panic at crates/aether-kernel/src/brep.rs:600:42: attempt to add with overflow (t=5 and t=3 and t=2 in the probe run)",
+      "output_excerpt": "thread 're_shell_of_a_closed_shell_is_refused_instead_of_panicking' (10692) panicked at crates\\aether-kernel\\src\\brep.rs:600:42:\nattempt to add with overflow\n\nthread 're_shell_of_a_closed_shell_is_refused_instead_of_panicking' (10692) panicked at crates\\aether-kernel\\tests\\wp_18_4_shell_hardening.rs:88:23:\nshelling an already shelled body must return Err, not panic (brep.rs: the QuantizedVertex bucket sweep overflows on the non-finite offset vertex); t=5\ntest result: FAILED. 0 passed; 2 failed",
+      "raw_log": "docs/evidence/waves/WP-18.4/raw/proven_red_shell.log"
+    },
+    {
+      "id": "W3",
+      "defect": "A locally over-thick inner cavity (Ø40/Ø20 x 50 tube, 10 mm wall, closed shell t = 5/6: r_bore + t >= r_outer - t leaves no wall) is silently swallowed by the false bounding-box envelope apply_holed_shell: it returns Ok with 38463.891 mm^3 (81.6 % of the 47123.890 mm^3 input) for t=5 and 44203.829 mm^3 (*more* material for a thicker shell) for t=6, instead of refusing the impossible request (WP-K10 §5.6 / REVIEW P2-2).",
+      "test_file": "crates/aether-kernel/tests/wp_18_4_shell_hardening.rs",
+      "test_name": "locally_over_thick_cavity_is_refused_not_swallowed_by_a_bounding_envelope",
+      "command": "cargo test -j 1 -p aether-kernel --test wp_18_4_shell_hardening -- --nocapture --test-threads=1",
+      "exit_code": 101,
+      "threshold": "Err for t = 5 and t = 6; the feasible control t = 2 must stay Ok within 2 % of the closed form",
+      "measured": "t=5 -> Ok 38463.891 mm^3; t=6 -> Ok 44203.829 mm^3; feasible control t=2 -> Ok 21024.792 mm^3 vs closed form 21111.503 mm^3 (rel 4.107e-3, within tolerance)",
+      "output_excerpt": "[WP-18.4] feasible tube shell t=2: 21024.792 mm^3 vs closed form 21111.503 mm^3 (rel 4.107e-3)\nthread 'locally_over_thick_cavity_is_refused_not_swallowed_by_a_bounding_envelope' (35020) panicked at crates\\aether-kernel\\tests\\wp_18_4_shell_hardening.rs:126:26:\na 5 mm inward shell of a Ø40/Ø20 tube (10 mm wall) leaves no cavity and must be refused; got Ok with 38463.891 mm^3 out of the 47123.890 mm^3 input, i.e. the bounding-box envelope artifact found by WP-K10 REVIEW P2-2\ntest result: FAILED. 0 passed; 2 failed",
+      "raw_log": "docs/evidence/waves/WP-18.4/raw/proven_red_shell.log"
+    }
+  ],
+  "pre_fix_behaviour_probe": {
+    "why": "The three witnesses above are the criteria; this probe records the wider pre-fix shell behaviour matrix so the fix cannot be mistaken for a blanket refusal.",
+    "raw_log": "docs/evidence/waves/WP-18.4/raw/probe_baseline_behaviour.log",
+    "shell_of_a_100x80x50_block": {
+      "t=5": "first shell Ok 148000.000 mm^3 (12 faces, 6 cavity faces); second shell -> PANIC (brep.rs:600)",
+      "t=3": "first shell Ok 93936.000 mm^3; second shell -> PANIC",
+      "t=2": "first shell Ok 64384.000 mm^3; second shell -> PANIC"
+    },
+    "tube_40_20_x_50": {
+      "input": "47123.890 mm^3, watertight, exposes inner cavity faces",
+      "t=1": "Ok 10887.839 mm^3 (closed form 10932.7)",
+      "t=2": "Ok 21024.792 mm^3 (closed form 21111.503)",
+      "t=3": "Ok 30410.860 mm^3 (closed form 30536.3)",
+      "t=4": "Ok 39046.042 mm^3",
+      "t=5": "Ok 38463.891 mm^3  <-- impossible request, envelope artifact",
+      "t=6": "Ok 44203.829 mm^3  <-- more material for a thicker shell, envelope artifact",
+      "t=8": "Err: Holed shell core collapsed after bore sleeve subtraction"
+    }
+  },
+  "how_to_reproduce": [
+    "export PATH=\"/c/Users/zsfzr/.cargo/bin:$PATH\"",
+    "cd /g/newcad/.worktrees/wp-18-4",
+    "export CARGO_TARGET_DIR=G:/newcad/target/wt/wp-18-4",
+    "export OCCT_ROOT='G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD'",
+    "export RUST_TEST_THREADS=1",
+    "cargo test -j 1 -p aether-kernel --test wp_18_4_disc32_performance -- --nocapture --test-threads=1   # exit 101",
+    "cargo test -j 1 -p aether-kernel --test wp_18_4_shell_hardening -- --nocapture --test-threads=1       # exit 101, 2 failed"
+  ]
+}
