@@ -8,11 +8,11 @@
 ![rust](https://img.shields.io/badge/rust-1.99.0-orange)
 ![release](https://img.shields.io/badge/release-v0.1.0-green)
 ![status](https://img.shields.io/badge/status-engineering--usable%20(manual%20review)-yellow)
-![ci](https://img.shields.io/badge/CI-unverified%20(no%20remote)-lightgrey)
+![ci](https://github.com/GLFzr/aether-cad/actions/workflows/ci.yml/badge.svg)
 
 > <!-- AUTO:test-counts-inline -->默认构建 **926** / OCCT 构建 **471** Rust 测试（数据源 `docs/evidence/docs_gate/test_counts.json`，由 Lead 每波门禁更新）<!-- /AUTO:test-counts-inline -->
 >
-> 两个数字都来自 `test_counts.json`：默认构建是 2026-12-12 在 Windows 上 `cargo test --workspace` 的实测，OCCT 构建仍是 2026-12-07 的门禁快照。`CI` 徽章写 `unverified` 是有意的——仓库当前没有 remote，`.github/workflows/ci.yml` **从未在 GitHub 上执行过**。
+> 两个数字都来自 `test_counts.json`：默认构建是 2026-12-12 在 Windows 上 `cargo test --workspace` 的实测，OCCT 构建仍是 2026-12-07 的门禁快照。`CI` 徽章现在指向真实工作流：首次 hosted run（`b4a8f9c`）五个作业全绿；Linux 侧只证明能构建/链接，产品行为套件按其平台门在 Windows 构建上跑（见 §6）。
 
 ---
 
@@ -22,7 +22,7 @@
 - Ships what it can prove: STEP/DXF/IGES/STL with read-back re-parse, honest `MANIFOLD_SOLID_BREP` vs `FACETED_BREP` labelling, and a delivery-consistency gate that reconciles snapshot volume, STL divergence integral and STEP re-parse at 1e-6.
 - The product-default build links OCCT (true B-Rep fillet/shell/boolean/NURBS); a pure-analytic kernel remains as a library path with closed-form mass properties on prismatic and revolved parts.
 - Honest limits, not marketing: no large assemblies, no Class-A freeform surfacing, no contact/plastic/buckling/modal FEA, and a Gate-S register that still lists 34 known wrong answers (15 of them on the product-default build, none silent in the S class).
-- Verified locally on Windows and reproduced on WSL2 Ubuntu; hosted CI has never run (no remote yet). Test counts are machine-generated in the block above — do not trust a hand-typed number anywhere else.
+- Hosted CI runs on GitHub (`ci.yml`); its first green run was `b4a8f9c`. Test counts are machine-generated in the block above — do not trust a hand-typed number anywhere else.
 
 ---
 
@@ -172,7 +172,7 @@ python .agents/skills/aether-cad-spec-modeling/scripts/audit_spec_cad.py \
 ./target/debug/aether-app.exe health
 ```
 
-**CI 现状（如实）**：`git remote` 为空 → `.github/workflows/ci.yml` **从未在 GitHub 上执行过**；本机 Windows 与 WSL2 Ubuntu 24.04 上有本地复现记录（`docs/evidence/waves/WP-I4/ubuntu_run.log`）。所有"绿"都来自本地/ WSL 复现。**托管 CI 在 v0.1.0 推送后首次运行**，在它跑过之前不要引用任何 CI 状态。
+**CI 现状（如实）**：`.github/workflows/ci.yml` 已在 GitHub 上真跑——首次全绿在运行 [48981545191](https://github.com/GLFzr/aether-cad/actions/runs/48981545191)（`b4a8f9c`，五个作业）。**Linux 作业证明的是"能构建 + 能跑不依赖 MSVC 桥的套件"**：NURBS 桥用 MSVC 编译（`cl.exe`/`lib.exe`），齿轮/螺纹/螺旋线见证因此由 `cfg(all(feature = "occt", windows))` 限定在 Windows；FSEC 交付基线与第三方 STEP 导入属于产品（OCCT）构建，同样只在 Windows 构建跑。**产品默认（Windows + OCCT）的完整门禁仍是本地 `tools/fsec_gate.sh --full`**，输出归档在 `docs/evidence/`。
 
 文档自己的数字也过门禁：`python tools/docs_gate/gen.py` 生成块内数字、`python tools/docs_gate/check.py` 校验。"块内数字 ↔ `test_counts.json` 一致"由门禁保证；块外手写的同类数字会被判错——所以本 README 里出现的每个计数都指向具体文件。
 
