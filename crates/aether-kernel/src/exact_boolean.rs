@@ -1103,6 +1103,12 @@ pub fn boolean_exact_brep(
     op: ConstructiveOpKind,
     feature_tag: &str,
 ) -> Result<(ExactManifoldSolidBRep, Option<ExactManifoldSolidBRep>), String> {
+    // WP-18.4 / R03: every exact boolean is a request-budget checkpoint. The analytic N-ary fold
+    // (`HybridGeometryKernel::boolean_subtract_many`) calls this function directly, so without the
+    // check here a pattern request could build all N holes long after its deadline expired (measured:
+    // a 48-hole `linear_pattern` ran 511 ms against a 1 ms budget and only the *post-hoc* measurement
+    // noticed). With it, the fold aborts at the next hole and the request fails as a timeout.
+    crate::brep::check_request_deadline("boolean_exact_brep", "the exact analytical boolean")?;
     let trace = std::env::var("AETHER_TRACE_EXACT").is_ok();
     let kinds = |b: &ExactManifoldSolidBRep| {
         let mut v: Vec<String> = b
@@ -1213,20 +1219,58 @@ pub fn boolean_exact_brep(
 ///
 /// Concretely the shortcut is admitted only when
 /// * the tool is cylindrical (every cylindrical face of the tool shares one axis direction — sign
-///   irrelevant), and
-/// * every face of the base is either a plane or a cylinder **parallel to that axis**.
+///   irrelevant — **and one radius**, since the trim inserts the *first* cylindrical face's radius
+///   as the cut circle), and
+/// * every face of the base is either a plane, an inner (cavity) cylinder **parallel to that axis**,
+///   or — `WP-18.4` — at most one **outer** cylinder that is **coaxial** with the tool and strictly
+///   larger than it.
 ///
 /// A drilled box/plate (the WP-K11 benchmark family: planar caps plus coaxial bores) satisfies
 /// this; a multi-axis casting does not and falls back to the general exact/BSP boolean.
+///
+/// # `WP-18.4`: why the single **outer** cylinder is now admitted
+///
+/// A solid disc is bounded by `2` parallel planar caps plus `1` cylindrical **rim**
+/// (`same_sense == true`) whose axis is parallel to the cut. That is the `disc32` (M20) family, and
+/// `WP-K11` had to leave it on the BSP path — one ~180 ms rebuild per bore, 6.62 s for 32 holes —
+/// because this predicate rejected `same_sense == true` cylinder faces outright (`WP-K11` §5.2,
+/// re-measured here at kernel level: 5.49 s). The rejection was written for a *different* case: a
+/// bore pushed through unrelated curved material (a knuckle's strut boss), where splitting only the
+/// planar faces silently changes the volume.
+///
+/// The two cases are distinguishable, and that is exactly the extra condition below:
+///
+/// * the rim must be **parallel** to the cut axis, and
+/// * the cut must lie **strictly inside the rim in the transverse plane**:
+///   `|transverse offset of the tool axis| + tool_radius < rim_radius` (1e-6 mm slack), i.e. the
+///   bore is strictly inside the annular band of material and never touches the rim.
+///
+/// Together with the trim's own `point_and_disk_inside_plane_outer_loop` check (the cut disk must
+/// lie strictly inside *both* caps' outer loops, and clear of every existing inner loop) this means
+/// the bore's whole boundary is the two cap circles plus the new bore wall — precisely what the
+/// analytic trim writes, and what a bolt pattern in a disc (`disc32`: 32 bores on a ⌀80 bolt circle
+/// of a ⌀120 disc) needs. A boss/ring that the union left on the boundary is not coaxial with the
+/// bore in the recorded failing parts, and a stepped disc has two outer cylinders, so both keep the
+/// BSP path (`<= 1` outer cylinder is required).
 fn is_cylinder_inside_box_faces(base: &ExactManifoldSolidBRep, tool: &ExactManifoldSolidBRep) -> bool {
     let mut tool_axis: Option<Vector3<f64>> = None;
+    let mut tool_cutter: Option<(Axis2Placement3D, f64)> = None;
     for face in tool.faces.values() {
-        if let ExactSurface3D::Cylindrical { placement, .. } = &face.surface {
+        if let ExactSurface3D::Cylindrical { placement, radius } = &face.surface {
             match tool_axis {
-                None => tool_axis = Some(placement.axis_z),
+                None => {
+                    tool_axis = Some(placement.axis_z);
+                    tool_cutter = Some((*placement, *radius));
+                }
                 Some(axis) => {
                     if axis.cross(&placement.axis_z).norm() > 1e-9 {
                         return false;
+                    }
+                    // The trim cuts at the *first* cylindrical face's radius; a stepped cutter would
+                    // be mis-represented, so it keeps the general path.
+                    match tool_cutter {
+                        Some((_, r)) if (r - radius).abs() <= 1e-9 => {}
+                        _ => return false,
                     }
                 }
             }
@@ -1235,18 +1279,36 @@ fn is_cylinder_inside_box_faces(base: &ExactManifoldSolidBRep, tool: &ExactManif
     let Some(tool_axis) = tool_axis else {
         return false;
     };
+    let Some((tool_placement, tool_radius)) = tool_cutter else {
+        return false;
+    };
     let mut has_plane = false;
+    let mut outer_cylinders = 0usize;
     for face in base.faces.values() {
         match &face.surface {
             ExactSurface3D::Plane { .. } => has_plane = true,
             // A coaxial **cavity** wall (a previously drilled hole) keeps the shape family valid.
             // `same_sense == false` means the face's normal points into the cavity, i.e. the face
-            // is an inner wall. A `true` face is an outer wall of a boss/ring that the union left
-            // on the boundary — exactly the "unrelated curved material" case this shortcut must
-            // not touch (a strut-tower brace's ring: the BSP path is the recorded geometry there).
-            ExactSurface3D::Cylindrical { placement, .. } => {
-                if face.same_sense || placement.axis_z.cross(&tool_axis).norm() > 1e-9 {
+            // is an inner wall. A `true` face is an outer wall (a disc rim, a boss, a ring): it is
+            // admitted only under the coaxial-and-strictly-larger condition documented above.
+            ExactSurface3D::Cylindrical { placement, radius } => {
+                if placement.axis_z.cross(&tool_axis).norm() > 1e-9 {
                     return false;
+                }
+                if face.same_sense {
+                    outer_cylinders += 1;
+                    if outer_cylinders > 1 {
+                        // A stepped disc has two coaxial outer cylinders; splitting only the caps
+                        // cannot represent the step, so it keeps the BSP path.
+                        return false;
+                    }
+                    // The cut must sit strictly inside the rim in the transverse plane: the bore is
+                    // a hole in the caps, never a notch in the rim.
+                    let d = tool_placement.location - placement.location;
+                    let perpendicular = d - tool_axis * d.dot(&tool_axis);
+                    if perpendicular.norm() + tool_radius >= *radius - 1e-6 {
+                        return false;
+                    }
                 }
             }
             _ => return false,

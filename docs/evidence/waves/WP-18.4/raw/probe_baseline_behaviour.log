@@ -1,0 +1,40 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-18-4\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.05s
+     Running tests\wp_18_4_probe_scratch.rs (G:/newcad/target/wt/wp-18-4\debug\deps\wp_18_4_probe_scratch-528093a67cb41f89.exe)
+
+running 3 tests
+test probe_disc32 ... disc32 Ok in 5.564s vol=124859.458 area=32474.472
+ok
+test probe_shell_of_shell ... t=5: shell1 Ok vol=148000.000 watertight=true faces=12 cavities=6
+
+thread 'probe_shell_of_shell' (40060) panicked at crates\aether-kernel\src\brep.rs:600:42:
+attempt to add with overflow
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+  shell2 -> PANIC
+t=3: shell1 Ok vol=93936.000 watertight=true faces=12 cavities=6
+
+thread 'probe_shell_of_shell' (40060) panicked at crates\aether-kernel\src\brep.rs:600:42:
+attempt to add with overflow
+  shell2 -> PANIC
+t=2: shell1 Ok vol=64384.000 watertight=true faces=12 cavities=6
+
+thread 'probe_shell_of_shell' (40060) panicked at crates\aether-kernel\src\brep.rs:600:42:
+attempt to add with overflow
+  shell2 -> PANIC
+ok
+test probe_thick_tube_shell ... tube vol=47123.890 watertight=true
+t=1: Ok vol=10887.839 watertight=true faces=8 cavities=5 exact=false
+t=2: Ok vol=21024.792 watertight=true faces=8 cavities=5 exact=false
+t=3: Ok vol=30410.860 watertight=true faces=8 cavities=5 exact=false
+t=4: Ok vol=39046.042 watertight=true faces=8 cavities=5 exact=false
+Watertight warning on 'tube_shell': tri_boundary=80, tri_non_manifold=0, tri_misoriented=0, poly_boundary=80, poly_non_manifold=0, signed_vol=28158.20, 5 faces, 240 verts
+Watertight warning on 'tube_shell_core': tri_boundary=80, tri_non_manifold=0, tri_misoriented=0, poly_boundary=80, poly_non_manifold=0, signed_vol=18772.14, 1 faces, 80 verts
+t=5: Ok vol=38463.891 watertight=true faces=12 cavities=9 exact=false
+t=6: Ok vol=44203.829 watertight=true faces=19 cavities=11 exact=true
+Watertight warning on 'tube_shell_core': tri_boundary=0, tri_non_manifold=0, tri_misoriented=0, poly_boundary=0, poly_non_manifold=0, signed_vol=0.00, 0 faces, 0 verts
+t=8: Err: Holed shell core collapsed after bore sleeve subtraction
+closed-form t=2 shell volume = 21111.503
+ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.65s
+

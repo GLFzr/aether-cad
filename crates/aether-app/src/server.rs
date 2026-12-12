@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use crate::commands::{pack_snapshot_to_binary_buffer, strip_snapshot_mesh_arrays};
 
@@ -61,6 +62,33 @@ impl LiveAppBackend {
                     );
                 };
                 let requested_include_mesh = req_json.get("include_mesh").and_then(Value::as_bool);
+                // WP-18.4 (registers R02 / R03): the request-level wall-clock budget.
+                //
+                // `budget_ms` used to be accepted by nothing: the caller had no way to bound an
+                // evaluation, and a heavy program always ran to completion. Two things happen now:
+                //
+                // 1. a scoped `RequestDeadlineGuard` is entered for the whole evaluation, and the
+                //    kernel consults it at its feature boundaries (`boolean_brep_fast`,
+                //    `apply_shell_with_self_healing`, every `AutoKernel` feature and the OCCT batch
+                //    cut). An over-budget request therefore dies at the next feature boundary with a
+                //    "request budget exceeded" error instead of finishing;
+                // 2. the wall clock is **measured** either way, so a program that completed but
+                //    overran is answered honestly (504 + the partial result + the measured numbers)
+                //    rather than as a clean success.
+                let requested_budget_ms = match req_json.get("budget_ms") {
+                    None | Some(Value::Null) => None,
+                    Some(value) => match value.as_f64() {
+                        Some(ms) if ms.is_finite() && ms > 0.0 => Some(ms),
+                        _ => {
+                            let msg = json!({
+                                "error": "Field 'budget_ms' must be a finite, positive number of                                           milliseconds",
+                            });
+                            return (400, "application/json", json_bytes(&msg));
+                        }
+                    },
+                };
+                let budget_guard = requested_budget_ms
+                    .map(|ms| aether_kernel::brep::RequestDeadlineGuard::start(Duration::from_secs_f64(ms / 1000.0)));
                 let resp = srv.handle_jsonrpc_request(&json!({
                     "jsonrpc": "2.0",
                     "id": 1,
@@ -70,6 +98,10 @@ impl LiveAppBackend {
                         "arguments": { "source_code": source }
                     }
                 }));
+                // Measured outcome of the budget, taken before the guard is released below.
+                let budget_used_ms = budget_guard.as_ref().map(|guard| guard.elapsed_ms());
+                let budget_expired = budget_guard.as_ref().is_some_and(|guard| guard.is_expired());
+                drop(budget_guard);
                 // A JSON-RPC error (syntax / semantic / kernel failure) or an explicit refusal means
                 // this workspace does NOT hold the program the caller just sent. Answering 200 would
                 // claim a success that never happened, and leaving the previous snapshots in place
@@ -82,11 +114,17 @@ impl LiveAppBackend {
                     srv.state.source_code.clear();
                     srv.state.last_final_handle = None;
                     srv.state.active_step_index = 0;
-                    let payload = json!({
+                    let mut payload = json!({
                         "error": format!("Evaluation failed: {}", reason),
                         "stale_state_cleared": true,
                         "evaluation": resp,
                     });
+                    if let (Some(limit), Some(elapsed)) = (requested_budget_ms, budget_used_ms) {
+                        let expired = budget_expired || elapsed > limit;
+                        payload["budget_ms"] = json!(limit);
+                        payload["elapsed_ms"] = json!(elapsed);
+                        payload["budget_exceeded"] = json!(expired);
+                    }
                     return (422, "application/json", json_bytes(&payload));
                 }
                 // WP-SLIE / register S11: a program with several unconsumed root bodies is a
@@ -123,6 +161,15 @@ impl LiveAppBackend {
                 let auto_omitted = requested_include_mesh.is_none()
                     && estimated_mesh_bytes + EVALUATE_RESPONSE_HEADROOM_BYTES > EVALUATE_RESPONSE_BUDGET_BYTES;
                 let include_mesh = requested_include_mesh.unwrap_or(!auto_omitted);
+                // WP-18.4 / register S09: a degraded result must not be packaged as a clean `ok`.
+                //
+                // A partially feasible fillet (`WP-K4` / contract D15.1 v3.4) succeeds with a
+                // *reduced selection*: the snapshot carries `healing_warning` and
+                // `representation_honesty.degraded = true` with the measured/requested values. Both
+                // facts used to be reachable only by digging into one snapshot of the array, so a
+                // caller that looked at the response status and `evaluation.error` saw a clean
+                // success. The summary below lifts every such step to the top level, verbatim.
+                let warning_summary = snapshot_honesty_summary(&response_snapshots);
                 let mut out = if include_mesh {
                     json!({
                         "snapshots": response_snapshots,
@@ -157,6 +204,32 @@ impl LiveAppBackend {
                     let bytes = serde_json::to_vec(&out).map(|v| v.len()).unwrap_or(0);
                     if bytes > EVALUATE_RESPONSE_BUDGET_BYTES {
                         out["response_budget_exceeded"] = json!(true);
+                    }
+                }
+                // WP-18.4 / S09: the degradation summary travels with every successful evaluation, so
+                // "no warnings" is stated positively instead of being implied by an absent field.
+                out["degraded"] = json!(warning_summary.degraded);
+                out["warning_count"] = json!(warning_summary.warnings.len());
+                out["warnings"] = json!(warning_summary.warnings);
+
+                // WP-18.4 / R02+R03: measured deadline control. The evaluation already finished, but
+                // it finished *late*: answering 200 would claim the caller's budget was honoured.
+                // The geometry is real, so the partial result is shipped with an explicit timeout
+                // error and the measured numbers (R02 keeps completed work reachable).
+                if let (Some(limit_ms), Some(elapsed_ms)) = (requested_budget_ms, budget_used_ms) {
+                    out["budget_ms"] = json!(limit_ms);
+                    out["elapsed_ms"] = json!(elapsed_ms);
+                    let exceeded = budget_expired || elapsed_ms > limit_ms;
+                    out["budget_exceeded"] = json!(exceeded);
+                    if exceeded {
+                        out["error"] = json!(format!(
+                            "Evaluation exceeded the request budget: budget_ms = {limit_ms:.3}, measured \
+                             elapsed_ms = {elapsed_ms:.3}. The evaluation did complete, so its result is \
+                             returned as the partial answer instead of being discarded (R02); the \
+                             program itself is accepted in the workspace. Raise budget_ms to accept \
+                             this latency, or simplify the program."
+                        ));
+                        return (504, "application/json", serde_json::to_vec(&out).unwrap());
                     }
                 }
                 (200, "application/json", serde_json::to_vec(&out).unwrap())
@@ -707,6 +780,47 @@ const EVALUATE_RESPONSE_BUDGET_BYTES: usize = 5 * 1024 * 1024;
 /// multi-step scene is answered metadata-only.
 const EVALUATE_RESPONSE_HEADROOM_BYTES: usize = 1024 * 1024;
 
+/// WP-18.4 / register S09: the degradation facts of one evaluation, lifted to the response top level.
+///
+/// The snapshot of a partially feasible fillet already carries both faces of the truth
+/// (`healing_warning` for the skipped edges, `representation_honesty.degraded` + reason for the
+/// representation), but they sat inside one element of a `snapshots` array: a caller that checked
+/// the HTTP status and `evaluation.error` saw a clean success. Packing that as `ok` is exactly the
+/// lie S09 registers, so the summary is emitted unconditionally — `degraded: false` /
+/// `warning_count: 0` is stated positively, never implied by a missing field.
+struct SnapshotHonestySummary {
+    /// `true` iff any step is degraded or carries a feature warning.
+    degraded: bool,
+    /// One entry per degraded / warning-carrying step, with the values the snapshot measured.
+    warnings: Vec<Value>,
+}
+
+/// Collects [`SnapshotHonestySummary`] from the snapshots this request produced.
+fn snapshot_honesty_summary(snapshots: &[aether_contracts::ConstructiveStepSnapshot]) -> SnapshotHonestySummary {
+    let mut summary = SnapshotHonestySummary {
+        degraded: false,
+        warnings: Vec::new(),
+    };
+    for snapshot in snapshots {
+        let honesty = snapshot.representation_honesty.as_ref();
+        let honesty_degraded = honesty.is_some_and(|honesty| honesty.degraded);
+        let warning = snapshot.healing_warning.as_ref();
+        if warning.is_none() && !honesty_degraded {
+            continue;
+        }
+        summary.degraded = true;
+        summary.warnings.push(json!({
+            "step_index": snapshot.step_index,
+            "feature_name": snapshot.feature_name,
+            "degraded": honesty_degraded,
+            "representation": honesty.map(|honesty| json!(honesty.representation)),
+            "reason": honesty.and_then(|honesty| honesty.degraded_reason.clone()),
+            "healing_warning": warning.map(|warning| json!(warning)),
+        }));
+    }
+    summary
+}
+
 /// Conservative JSON size of every tessellation array in `snapshots`.
 ///
 /// Deliberately an over-estimate (16 bytes per f32, 12 bytes per u32, both above the widest
@@ -1157,6 +1271,152 @@ mod tests {
             }
         }
         serde_json::to_vec(&request).unwrap()
+    }
+
+    /// WP-18.4 / R02+R03: `budget_ms` is a *measured* control, not a decoration.
+    ///
+    /// Three cases, all of them observable from the response alone:
+    ///
+    /// * a budget the caller can honour → 200 with `budget_ms`, `elapsed_ms` and
+    ///   `budget_exceeded: false`;
+    /// * a budget that is already gone when the request starts → the kernel refuses at its first
+    ///   feature boundary, so the answer is a failure carrying the budget marker (never a clean
+    ///   `ok` with a "did it" unknown);
+    /// * a budget that is crossed during the evaluation → if the program still completed, the
+    ///   geometry is returned as the partial result but the status is 504 with an explicit error.
+    #[test]
+    fn test_evaluate_budget_ms_is_measured_and_enforced() {
+        let backend = LiveAppBackend::new();
+
+        // (1) generous budget: the measurement is reported and the answer stays a success.
+        let (ok_status, _, ok_body) =
+            backend.dispatch_http("POST", "/api/evaluate", &evaluate_body(json!({ "budget_ms": 600000 })));
+        assert_eq!(ok_status, 200, "a generous budget must not change the answer");
+        let ok: Value = serde_json::from_slice(&ok_body).expect("evaluate must answer JSON");
+        assert_eq!(ok["budget_ms"].as_f64(), Some(600000.0));
+        assert!(
+            ok["elapsed_ms"].as_f64().is_some(),
+            "the wall clock must be measured: {ok}"
+        );
+        assert_eq!(ok["budget_exceeded"].as_bool(), Some(false));
+        println!(
+            "WP-18.4 budget: 200, budget_ms=600000, elapsed_ms={:.3}, budget_exceeded=false",
+            ok["elapsed_ms"].as_f64().unwrap_or(-1.0)
+        );
+
+        // (2) a budget that is already spent when the request arrives.
+        let (spent_status, _, spent_body) = backend.dispatch_http(
+            "POST",
+            "/api/evaluate",
+            &evaluate_body(json!({ "budget_ms": 0.000001 })),
+        );
+        let spent: Value = serde_json::from_slice(&spent_body).expect("evaluate must answer JSON");
+        assert_eq!(spent["budget_exceeded"].as_bool(), Some(true), "{spent}");
+        assert_ne!(
+            spent_status, 200,
+            "an evaluation that could not honour the budget must not answer 200: {spent}"
+        );
+        let spent_text = spent.to_string();
+        assert!(
+            spent_text.contains("request budget exceeded") || spent_text.contains("budget"),
+            "the refusal must say the budget was the reason; got: {spent_text}"
+        );
+        println!(
+            "WP-18.4 budget: {spent_status} for a spent budget (elapsed_ms={:?})",
+            spent["elapsed_ms"].as_f64()
+        );
+
+        // (3) a budget crossed mid-flight, on a *cold* backend (a fresh DAG cache, so the pattern
+        // really has to be built) with a 32-hole pattern that takes far longer than 1 ms here.
+        // Either the pattern finished late (504 + the partial result) or a feature boundary refused
+        // it (4xx/5xx + the marker); neither may look like a clean success.
+        let cold = LiveAppBackend::new();
+        let heavy_source = "let plate = box(dx = 260.0mm, dy = 160.0mm, dz = 20.0mm)\n\
+             \x20   |> linear_pattern(count_x = 12, count_y = 4, spacing_x = 20.0mm, spacing_y = 30.0mm,\n\
+             \x20                     hole_diam = 5.0mm, origin = [20mm, 25mm, -1mm], depth = 22mm);";
+        let (tight_status, _, tight_body) = cold.dispatch_http(
+            "POST",
+            "/api/evaluate",
+            &serde_json::to_vec(&json!({ "source_code": heavy_source, "budget_ms": 1 })).unwrap(),
+        );
+        let tight: Value = serde_json::from_slice(&tight_body).expect("evaluate must answer JSON");
+        println!(
+            "WP-18.4 budget: {tight_status} for budget_ms=1 (elapsed_ms={:?}, exceeded={:?})",
+            tight["elapsed_ms"].as_f64(),
+            tight["budget_exceeded"].as_bool()
+        );
+        match tight_status {
+            200 => panic!("budget_ms=1 must not be answered as a clean success: {tight}"),
+            504 => {
+                assert_eq!(tight["budget_exceeded"].as_bool(), Some(true), "{tight}");
+                assert!(
+                    tight["error"].as_str().unwrap_or("").contains("budget"),
+                    "504 must carry the timeout error: {tight}"
+                );
+                assert!(
+                    tight.get("snapshots").is_some(),
+                    "R02: a completed-but-late evaluation ships its partial result, not nothing: {tight}"
+                );
+            }
+            _ => {
+                assert_eq!(tight["budget_exceeded"].as_bool(), Some(true), "{tight}");
+                assert_eq!(tight["stale_state_cleared"].as_bool(), Some(true), "{tight}");
+            }
+        }
+    }
+
+    /// WP-18.4 / S09: a degraded step must be visible without digging into the snapshot array.
+    #[test]
+    fn test_evaluate_reports_degradation_at_the_top_level() {
+        // A clean evaluation states "not degraded" positively.
+        let backend = LiveAppBackend::new();
+        let (status, _, body) = backend.dispatch_http("POST", "/api/evaluate", &evaluate_body(json!({})));
+        assert_eq!(status, 200, "{}", String::from_utf8_lossy(&body));
+        let clean: Value = serde_json::from_slice(&body).expect("evaluate must answer JSON");
+        assert_eq!(
+            clean["degraded"].as_bool(),
+            Some(false),
+            "a clean evaluation must say so positively: {clean}"
+        );
+        assert_eq!(clean["warning_count"].as_u64(), Some(0), "{clean}");
+        assert_eq!(clean["warnings"].as_array().map(|w| w.len()), Some(0), "{clean}");
+
+        // The summary itself: a partially feasible fillet's snapshot carries both faces of the
+        // truth, and both must reach the top level *with the measured values*.
+        let mut snapshot: aether_contracts::ConstructiveStepSnapshot = {
+            let server = backend.mcp.lock().unwrap();
+            server
+                .state
+                .snapshots
+                .last()
+                .expect("the seed evaluation must have snapshots")
+                .clone()
+        };
+        snapshot.feature_name = "fillet".to_string();
+        snapshot.healing_warning = Some(aether_contracts::SelfHealingWarningContract {
+            feature_name: "fillet".to_string(),
+            requested_value_mm: 20.0,
+            fallback_value_mm: 9.8,
+            reason: "degraded selection: 1 of 2 selected edges was skipped".to_string(),
+            offending_edge_ids: vec![7],
+            suggested_code_patch: "fillet(radius = 9.8mm)".to_string(),
+        });
+        let summary = snapshot_honesty_summary(&[snapshot]);
+        assert!(summary.degraded, "a warning-carrying step is a degraded evaluation");
+        assert_eq!(summary.warnings.len(), 1, "one degraded step -> one warning entry");
+        let entry = &summary.warnings[0];
+        assert_eq!(entry["feature_name"].as_str(), Some("fillet"));
+        assert_eq!(
+            entry["degraded"].as_bool(),
+            Some(false),
+            "the snapshot honesty field was absent"
+        );
+        assert_eq!(
+            entry["healing_warning"]["requested_value_mm"].as_f64(),
+            Some(20.0),
+            "the warning must travel verbatim: {entry}"
+        );
+        println!("WP-18.4 S09 summary: {entry}");
     }
 
     #[test]

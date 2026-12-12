@@ -752,6 +752,140 @@ pub(crate) fn shell_core(solid: &Solid, open_faces: &[&Face], thickness: f64) ->
     solid.shell(thickness, open_faces.iter().copied())
 }
 
+/// One single-pass `BOPAlgo` cut of **all** `tool_handles` out of `base_handle` (**WP-18.4**, R02/M20).
+///
+/// # Why a batch entry point
+///
+/// The product pattern features (`pattern_circular`, `linear_pattern`) cut N tools out of one base.
+/// `OcctKernel`'s only cut is the two-operand `boolean_op`, so a 32-hole OCCT-owned part paid for 32
+/// separate `BOPAlgo_CellsBuilder` runs — each one rebuilding the whole argument shape set, the
+/// dominant cost of the M20 disc family on the OCCT path (`WP-K11` §5.3 records this as the
+/// remaining not_covered item: "OCCT 侧 BOPAlgo 批量未实现").
+///
+/// This function submits the whole request to **one** `BOPAlgo_CellsBuilder::Perform()`: cadrum's
+/// `Solid::boolean(solids, clauses)` takes the operands and a DIMACS-flat DNF expression, so
+/// `base − t0 − t1 − … − tn` is the single clause `[+1, -2, -3, …]`, `0`. All pairwise
+/// intersections are solved once, `RemoveInternalBoundaries()` walks the result once, and the
+/// face-derivation history is relayed once — that is the parallelism this repository can use, since
+/// running OCCT from several Rust threads concurrently is a recorded access violation
+/// (`0xc0000005`, handover hard boundary #5) and cadrum's FFI surface does not expose
+/// `BOPAlgo_Options::SetRunParallel`. The honest statement is therefore: **one batched pass, not
+/// multiple threads**.
+///
+/// # Contract checks (an `Ok` from OCCT is still suspect)
+///
+/// The batch result must satisfy the same measured invariants
+/// [`ensure_feature_result_is_valid`] applies to the edge features:
+///
+/// 1. exactly one solid comes back — a cut that splits the body into pieces is not representable as
+///    one handle, and the caller must fall back to the sequential path;
+/// 2. no added material (`volume(result) <= volume(base)`);
+/// 3. no grown bounding box;
+/// 4. no watertight regression when the base is a single closed shell.
+///
+/// Any violation is an `Err` carrying the measured numbers, never a silently accepted body.
+///
+/// # Operands are deep-copied
+///
+/// `Solid::boolean` needs every operand borrowed at once, and `OcctKernel`'s table only hands out
+/// solids one (or two) at a time — `with_solid` / `with_two_solids` take the table lock for the
+/// closure's lifetime, so N of them cannot be held simultaneously. The operands are therefore
+/// `Solid::clone`d (an OCC `BRepBuilderAPI_Copy`, cheap next to a boolean) before the call. The base
+/// and every tool handle stay valid and unchanged; the result goes to a fresh handle, exactly like
+/// the two-operand entry point.
+pub fn boolean_subtract_many(
+    kernel: &OcctKernel,
+    base_handle: u64,
+    tool_handles: &[u64],
+    deadline: Option<Instant>,
+) -> Result<u64, String> {
+    if tool_handles.is_empty() {
+        // Nothing to cut is not an error: the request asks for the base unchanged. Mirrors
+        // `AutoKernel::boolean_subtract_many`, which returns the base handle for an empty list.
+        return Ok(base_handle);
+    }
+    check_deadline(deadline, "boolean_subtract_many", "the batched BOPAlgo cut")?;
+
+    let base = kernel.clone_solid(base_handle)?;
+    let mut tools: Vec<Solid> = Vec::with_capacity(tool_handles.len());
+    for &handle in tool_handles {
+        tools.push(kernel.clone_solid(handle)?);
+    }
+
+    let base_volume = base.volume();
+    let base_bbox = base.bounding_box();
+    let base_watertight = is_watertight(&base);
+
+    // `base - t0 - t1 - ... - tn` is one DIMACS clause: `+1` keeps the base, every tool is `avoid`.
+    let mut clauses: Vec<i64> = Vec::with_capacity(tools.len() + 2);
+    clauses.push(1);
+    for index in 0..tools.len() {
+        clauses.push(-((index as i64) + 2));
+    }
+    clauses.push(0);
+
+    let mut operands: Vec<&Solid> = Vec::with_capacity(tools.len() + 1);
+    operands.push(&base);
+    operands.extend(tools.iter());
+
+    let mut parts = match Solid::boolean(operands, clauses).build_vec() {
+        Ok(parts) => parts,
+        Err(error) => {
+            return Err(format!(
+                "boolean_subtract_many: the batched cut of {} tools failed in BOPAlgo (cadrum: {error})",
+                tools.len()
+            ));
+        }
+    };
+    if parts.len() != 1 {
+        return Err(format!(
+            "boolean_subtract_many: the batched cut of {} tools produced {} solids; one handle can only \
+             carry one body, so the caller has to take the sequential path",
+            tools.len(),
+            parts.len()
+        ));
+    }
+    let result = parts.pop().expect("length checked immediately above");
+
+    let result_volume = result.volume();
+    if !result_volume.is_finite()
+        || result_volume > base_volume * (1.0 + FEATURE_VOLUME_REL_TOL) + FEATURE_VOLUME_ABS_TOL_MM3
+    {
+        return Err(format!(
+            "boolean_subtract_many: invalid result: measured volume {result_volume:.6} mm^3 against the \
+             input volume {base_volume:.6} mm^3 (a cut may only remove material)"
+        ));
+    }
+    if result_volume <= 0.0 {
+        return Err(format!(
+            "boolean_subtract_many: the batched cut of {} tools removed the whole body (volume \
+             {result_volume:.6} mm^3); refusing an empty result",
+            tools.len()
+        ));
+    }
+    let result_bbox = result.bounding_box();
+    for axis in 0..3 {
+        if result_bbox[0][axis] < base_bbox[0][axis] - FEATURE_BBOX_TOL_MM
+            || result_bbox[1][axis] > base_bbox[1][axis] + FEATURE_BBOX_TOL_MM
+        {
+            return Err(format!(
+                "boolean_subtract_many: invalid result: the bounding box grew on axis {axis} \
+                 ([{:.7}, {:.7}] mm -> [{:.7}, {:.7}] mm); a cut may only remove material",
+                base_bbox[0][axis], base_bbox[1][axis], result_bbox[0][axis], result_bbox[1][axis]
+            ));
+        }
+    }
+    if base_watertight && !is_watertight(&result) {
+        return Err(format!(
+            "boolean_subtract_many: invalid result: the base is a single closed shell but the batched \
+             cut of {} tools is not; refusing to accept a broken body",
+            tools.len()
+        ));
+    }
+
+    Ok(kernel.insert_new(result))
+}
+
 /// Resolves a `Faces`-domain selector to the dense, 1-based face ids of `handle` (contract D7.3).
 ///
 /// **T4.5 addition, not delivered by T4.** T4 shipped the edge half of the resolver
@@ -830,6 +964,114 @@ mod tests {
 
     fn sealed_box() -> Solid {
         Solid::cube(DVec3::ZERO, DVec3::new(100.0, 80.0, 50.0))
+    }
+
+    /// One `Solid::cylinder` of radius `r` height `h` standing on `z = 0` at `(x, y)`, 2 mm longer
+    /// than the plate it cuts so it is a clean through bore.
+    fn bore_at(x: f64, y: f64, r: f64, height: f64) -> Solid {
+        Solid::cylinder(r, DVec3::new(0.0, 0.0, height + 4.0)).translate(DVec3::new(x, y, -2.0))
+    }
+
+    #[test]
+    fn batched_cut_of_three_bores_matches_the_sequential_cut() {
+        // WP-18.4 / M20: one BOPAlgo pass for all tools must equal three separate cuts.
+        let _occt = crate::OcctProcessGuard::acquire();
+        let kernel = OcctKernel::new();
+        let plate = Solid::cube(DVec3::ZERO, DVec3::new(100.0, 80.0, 20.0));
+        let base_volume = plate.volume();
+        let base_handle = kernel.insert_new(plate);
+        let tool_handles: Vec<u64> = [(20.0, 20.0), (50.0, 40.0), (80.0, 60.0)]
+            .iter()
+            .map(|&(x, y)| kernel.insert_new(bore_at(x, y, 5.0, 20.0)))
+            .collect();
+
+        let batched = boolean_subtract_many(&kernel, base_handle, &tool_handles, None)
+            .expect("the batched cut of three bores must succeed");
+
+        // Sequential reference: the same three cuts, one call each.
+        let mut sequential = base_handle;
+        for &tool in &tool_handles {
+            sequential = crate::boolean::boolean_op(
+                &kernel,
+                sequential,
+                tool,
+                aether_contracts::ConstructiveOpKind::BooleanSubtract,
+                None,
+            )
+            .expect("each sequential cut must succeed");
+        }
+
+        let batched_volume = kernel.with_solid(batched, |s| s.volume()).expect("batched volume");
+        let sequential_volume = kernel
+            .with_solid(sequential, |s| s.volume())
+            .expect("sequential volume");
+        // Closed form: plate minus three ⌀10 x 20 bores.
+        let expected = base_volume - 3.0 * std::f64::consts::PI * 5.0f64.powi(2) * 20.0;
+        let rel_batched = (batched_volume - expected).abs() / expected;
+        let rel_between = (batched_volume - sequential_volume).abs() / expected;
+        eprintln!(
+            "WP-18.4 batched cut: {batched_volume:.6} mm^3 vs sequential {sequential_volume:.6} mm^3 vs \
+             closed form {expected:.6} mm^3"
+        );
+        assert!(
+            rel_batched < 1e-6,
+            "the batched cut must remove exactly the three bores: {batched_volume:.6} mm^3 vs closed form \
+             {expected:.6} mm^3 (relative error {rel_batched:.3e})"
+        );
+        assert!(
+            rel_between < 1e-6,
+            "the batched cut and the sequential cuts must agree: {batched_volume:.6} vs \
+             {sequential_volume:.6} mm^3 (relative error {rel_between:.3e})"
+        );
+        assert!(
+            kernel
+                .with_solid(batched, super::is_watertight)
+                .expect("batched watertight probe"),
+            "the batched cut must stay watertight"
+        );
+    }
+
+    #[test]
+    fn batched_cut_with_an_empty_tool_list_returns_the_base_handle() {
+        // "Cut nothing" is not an error: the answer is the base, under its own handle.
+        let _occt = crate::OcctProcessGuard::acquire();
+        let kernel = OcctKernel::new();
+        let base = kernel.insert_new(Solid::cube(DVec3::ZERO, DVec3::new(10.0, 10.0, 10.0)));
+        assert_eq!(
+            boolean_subtract_many(&kernel, base, &[], None).expect("an empty tool list is not an error"),
+            base,
+            "an empty tool list must return the base handle unchanged"
+        );
+    }
+
+    #[test]
+    fn batched_cut_refuses_a_spent_request_budget() {
+        // R03: the deadline is checked *before* the batch takes the operands, so an over-budget
+        // request costs nothing.
+        let _occt = crate::OcctProcessGuard::acquire();
+        let kernel = OcctKernel::new();
+        let base = kernel.insert_new(Solid::cube(DVec3::ZERO, DVec3::new(10.0, 10.0, 10.0)));
+        let tool = kernel.insert_new(bore_at(5.0, 5.0, 1.0, 10.0));
+        let spent = Some(Instant::now() - std::time::Duration::from_millis(1));
+        let error = boolean_subtract_many(&kernel, base, &[tool], spent)
+            .expect_err("a request whose budget is gone must be refused");
+        assert!(
+            error.contains(crate::budget::BUDGET_EXCEEDED_PREFIX),
+            "the refusal must carry the budget marker; got: {error}"
+        );
+    }
+
+    #[test]
+    fn batched_cut_reports_an_unknown_handle() {
+        let _occt = crate::OcctProcessGuard::acquire();
+        let kernel = OcctKernel::new();
+        let base = kernel.insert_new(Solid::cube(DVec3::ZERO, DVec3::new(10.0, 10.0, 10.0)));
+        let error =
+            boolean_subtract_many(&kernel, base, &[999_999], None).expect_err("an unknown tool handle must be refused");
+        assert!(
+            error.contains("999999"),
+            "the refusal must name the offending handle; got: {error}"
+        );
     }
 
     #[test]
