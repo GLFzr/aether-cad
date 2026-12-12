@@ -4,6 +4,8 @@
 
 | 运行 | 结论 |
 |---|---|
+| [48986524811](https://github.com/GLFzr/aether-cad/actions/runs/48986524811) @ `25dbb38` | **五个 job 全绿**（当前 HEAD） |
+| 48985127670 @ `523d293` | 红：windows job 的渲染时间冒烟（<250 ms）在共享 runner 上偶发超时。**不是重跑变绿**——改为 `AETHER_RENDER_BUDGET_MS` 由 job 声明预算（CI 2000 ms，本地默认 250 ms），见 §4 |
 | [48981545191](https://github.com/GLFzr/aether-cad/actions/runs/48981545191) @ `b4a8f9c` | **五个 job 全绿**（首次通过） |
 | 48980182662 @ `bafda6f` | 红：4 个 job。根因见 §2，修正后转绿 |
 | 48977320011 @ `50b696c` | 红：首次运行，暴露 5 个真实问题（Node 版本、平台门、fmt） |
@@ -59,3 +61,4 @@ python tools/gate_s/run.py --full --builds analytic,default --json docs/evidence
 - **OCCT 并发 flake**：测试统一 `RUST_TEST_THREADS=1`，并已用 `OcctProcessGuard` 串行化；放宽线程数是**倒退**。
 - **STEP 字节不逐次可复现**：`FILE_NAME` 时间戳写真实导出时刻（审计 P2 清零的代价）。要钉字节请设 `AETHER_STEP_TIMESTAMP`；回归基线只锁结构与计数。
 - **测试数台账是平台相关的**：`test_counts.json` 记录 `platform`；不同平台的 job 只做提示、不做等值断言（解析构建与产品构建的数量本来就不同）。
+- **渲染时间冒烟是"机器速度"类断言**：`aether-render::headless_vlm` 的 4-quad PNG 用例默认预算 250 ms（本地产品口径），CI 用 `AETHER_RENDER_BUDGET_MS=2000`。它曾在一个共享 runner 上偶发超时；把预算降到"能过"或反复重跑都是错的，声明硬件能力才是。
