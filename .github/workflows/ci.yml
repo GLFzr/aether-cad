@@ -306,13 +306,16 @@ jobs:
         working-directory: apps/workbench-ui
     steps:
       - uses: actions/checkout@v4
+      # pnpm 11 requires Node >= 22.13; the first hosted run proved Node 20 fails with
+      # ERR_UNKNOWN_BUILTIN_MODULE (node:sqlite). Pin the Node line that matches the toolchain, not
+      # the oldest one that used to work.
       - uses: pnpm/action-setup@v4
         with:
           version: 11.28.5
           run_install: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: pnpm
           cache-dependency-path: apps/workbench-ui/pnpm-lock.yaml
       - name: Install dependencies (frozen lockfile)
