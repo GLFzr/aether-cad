@@ -4766,6 +4766,14 @@ fn write_dxf_curve(dxf: &mut String, curve: &HlrCurve2D, placed: &HlrPlacedView,
             // A native SPLINE: the model's own degree, knot vector, weights and projected poles.
             // Nothing here is approximated — an orthographic projection is affine and a rational
             // B-spline is invariant under affine maps.
+            //
+            // Group codes follow the DXF reference (**not** an internal convention): `70` = spline
+            // flags (bit 1 closed, 2 periodic, 4 rational, 8 planar, 16 linear), `71` = degree,
+            // `72` = **number of knots**, `73` = **number of control points**, `74` = number of fit
+            // points, `40` = one knot value per knot, `41` = one weight per control point (rational
+            // only), `42`/`43`/`44` = knot / control-point / fit tolerance, then the control points.
+            // An earlier revision wrote `70` = degree and shifted the rest by one group code, which
+            // a spec-compliant reader parses as "0 control points" (found by review B1).
             if poles.is_empty() {
                 return;
             }
@@ -4773,8 +4781,9 @@ fn write_dxf_curve(dxf: &mut String, curve: &HlrCurve2D, placed: &HlrPlacedView,
             let rational = weights.iter().any(|w| (w - 1.0).abs() > 1e-12);
             write!(
                 dxf,
-                "0\nSPLINE\n8\n{}\n70\n{}\n71\n{}\n72\n{}\n73\n0\n",
+                "0\nSPLINE\n8\n{}\n70\n{}\n71\n{}\n72\n{}\n73\n{}\n74\n0\n",
                 layer_name(*layer),
+                if rational { 4 } else { 0 },
                 degree,
                 knots.len(),
                 poles.len()
@@ -4788,7 +4797,7 @@ fn write_dxf_curve(dxf: &mut String, curve: &HlrCurve2D, placed: &HlrPlacedView,
                     write!(dxf, "41\n{:.12}\n", weight).unwrap();
                 }
             }
-            write!(dxf, "42\n0.000000001\n").unwrap();
+            write!(dxf, "42\n0.000000001\n43\n0.000001\n").unwrap();
             for pole in poles {
                 let sheet = placed.to_sheet(*pole);
                 write!(dxf, "10\n{:.6}\n20\n{:.6}\n30\n0.0\n", sheet.x, sheet.y).unwrap();
@@ -6656,20 +6665,19 @@ pub fn export_detail_view_dxf(projection: &HlrViewProjection, spec: &DetailViewS
     write_dxf_preamble(&mut dxf);
     let mut handles = 0x100;
     let origin = Point2::new(120.0, 120.0);
+    // The detail frame is anchored **on the detail centre**, so `to_sheet(p)` is
+    // `origin + (p - center) * scale`: the boundary circle drawn at `origin` and the clipped
+    // geometry then live in one coordinate system. Anchoring on the bounding-box corner (the
+    // historical `HlrPlacedView` convention) offset the geometry by `radius * scale` from the
+    // boundary circle — review B2 measured a radius-circle at (120,120) with its arcs at (124,124).
     let view = HlrPlacedView {
         view: detail.parent,
         label: detail.label.clone(),
         basis: ViewBasis::for_view(detail.parent),
         origin,
         scale: detail.scale,
-        bbox_min: Point2::new(
-            detail.center_parent.x - detail.radius_parent_mm,
-            detail.center_parent.y - detail.radius_parent_mm,
-        ),
-        bbox_max: Point2::new(
-            detail.center_parent.x + detail.radius_parent_mm,
-            detail.center_parent.y + detail.radius_parent_mm,
-        ),
+        bbox_min: detail.center_parent,
+        bbox_max: detail.center_parent,
         segments: Vec::new(),
         curves: Vec::new(),
     };

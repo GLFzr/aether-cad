@@ -1,5 +1,5 @@
    Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-21-1\crates\aether-kernel)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 23.68s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 36s
      Running unittests src\lib.rs (G:/newcad/target/wt/wp-21-1\debug\deps\aether_kernel-73ae6dc492e3b88c.exe)
 
 running 73 tests
@@ -119,7 +119,7 @@ test test_rigid_transform_planar_annular_exact_boolean_and_ybc_spring_upgrades .
 test test_thickened_sheet_ruled_side_wall_pcurves_are_parameter_consistent ... ok
 test test_zero_tnp_under_topology_mutation ... ok
 
-test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.87s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.91s
 
      Running tests\exact_boolean_multiaxis.rs (G:/newcad/target/wt/wp-21-1\debug\deps\exact_boolean_multiaxis-795f26ce7c0d35c0.exe)
 
@@ -152,7 +152,7 @@ test surface_nets_resolution_24_builds_in_reasonable_time ... ok
 test surface_nets_sphere_envelope_fit ... ok
 test surface_nets_vertex_attributes_are_geometric ... ok
 
-test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.63s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.62s
 
      Running tests\shell_export_honesty.rs (G:/newcad/target/wt/wp-21-1\debug\deps\shell_export_honesty-7f15a527a088ab67.exe)
 
@@ -179,7 +179,7 @@ test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 running 1 test
 test disc32_boolean_subtract_many_rebuilds_within_budget ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.46s
 
      Running tests\wp_18_4_shell_hardening.rs (G:/newcad/target/wt/wp-21-1\debug\deps\wp_18_4_shell_hardening-326deff093f82877.exe)
 
@@ -192,22 +192,24 @@ test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
      Running tests\wp_21_1_drawing.rs (G:/newcad/target/wt/wp-21-1\debug\deps\wp_21_1_drawing-923669bb9ebb577c.exe)
 
-running 2 tests
+running 3 tests
 test dedupe_merges_coincident_curves_of_every_kind ... ok
 test dxf_has_native_arc_ellipse_spline ... ok
+test spline_group_codes_follow_the_dxf_spec ... ok
 
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
      Running tests\wp_21_1_views.rs (G:/newcad/target/wt/wp-21-1\debug\deps\wp_21_1_views-7fad9b021901fd74.exe)
 
-running 5 tests
+running 6 tests
 test assembly_section_alternates_hatch_angles ... ok
 test center_marks_and_simplified_threads_are_geometric ... ok
+test detail_view_dxf_keeps_every_curve_inside_its_boundary_circle ... ok
 test half_section_shows_the_cut_on_one_side_only ... ok
 test projection_angle_places_the_views_on_opposite_sides ... ok
 test stepped_section_and_detail_view_valid ... ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
      Running tests\wp_d4_drawing.rs (G:/newcad/target/wt/wp-21-1\debug\deps\wp_d4_drawing-bf1bbe0e917b7b43.exe)
 

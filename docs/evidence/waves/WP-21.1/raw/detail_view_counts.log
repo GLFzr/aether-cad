@@ -1,0 +1,17 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-21-1\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 34.43s
+     Running tests\zz_wp211_counts.rs (G:/newcad/target/wt/wp-21-1\debug\deps\zz_wp211_counts-3257688d31443a22.exe)
+
+running 1 test
+test counts ... parent curves = 2
+  parent kind = Circle
+  parent kind = Spline
+parent segments = 8
+detail curves = 2, detail segments = 0
+  arc sweep = 36.336058 deg
+  arc sweep = 36.336058 deg
+parent non-spline curves = 1
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
