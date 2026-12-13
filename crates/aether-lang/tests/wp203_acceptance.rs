@@ -616,13 +616,34 @@ if wall > 5.0mm {\n\
 }\n";
     let error = parse_aether_module(source).expect_err("an `if` on a @param cannot be decided at parse time");
     let text = format!("{error}");
+    // 1) the parameter is named, 2) it is identified *as* a @param, 3) the reason is the override.
     assert!(
         text.contains("wall"),
         "the diagnostic must name the parameter that cannot be folded: {text}"
     );
     assert!(
-        text.contains("override") || text.contains("constant"),
-        "the diagnostic must explain why: {text}"
+        text.contains("@param"),
+        "the diagnostic must say the identifier is a @param, not just 'not constant': {text}"
+    );
+    assert!(
+        text.contains("override"),
+        "the diagnostic must explain that an override can change it: {text}"
+    );
+
+    // The same rule covers a `for` bound.
+    let looped = "\
+@param(group = \"Body\", min = 1, max = 10)\n\
+param count = 3.0;\n\
+for i in count {\n\
+    let pin = extrude(width = 4.0mm, depth = 4.0mm, distance = 1.0mm);\n\
+}\n";
+    let loop_error = format!(
+        "{}",
+        parse_aether_module(looped).expect_err("a `for` bound on a @param cannot be decided at parse time")
+    );
+    assert!(
+        loop_error.contains("count") && loop_error.contains("@param") && loop_error.contains("override"),
+        "the `for` bound must be refused with the same precise reason: {loop_error}"
     );
 
     // The same condition on a literal scalar folds and the branch really reaches the kernel.

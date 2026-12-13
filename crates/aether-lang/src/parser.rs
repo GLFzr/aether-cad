@@ -584,7 +584,7 @@ impl<'a> Parser<'a> {
         // A literal-only binding is also usable as an `if` condition / `for` bound. One that reads a
         // `@param` is *not*: the parameter can be overridden at evaluation time, so folding it here
         // would silently ignore the override.
-        if let Ok(constant) = self.const_scalar(&value, &sink.const_env) {
+        if let Ok(constant) = self.const_scalar(&value, &sink.const_env, &sink.param_env) {
             sink.const_env.insert(var.lexeme.clone(), constant);
         }
         sink.scalars.push(ScalarBinding {
@@ -762,7 +762,7 @@ impl<'a> Parser<'a> {
     /// after a branch is taken every later branch is skipped, and an `else if` chain keeps testing
     /// until one matches.
     fn parse_if_statement(&mut self, sink: &mut DeclSink) -> Result<(), CompilerDiagnostic> {
-        let mut taken = self.parse_condition(&sink.const_env)?;
+        let mut taken = self.parse_condition(&sink.const_env, &sink.param_env)?;
         if taken {
             self.parse_braced_block(sink)?;
         } else {
@@ -772,7 +772,7 @@ impl<'a> Parser<'a> {
             self.advance();
             if matches!(&self.peek().kind, TokenKind::Ident(kw) if kw == "if") {
                 self.advance();
-                let nested = self.parse_condition(&sink.const_env)?;
+                let nested = self.parse_condition(&sink.const_env, &sink.param_env)?;
                 if !taken && nested {
                     self.parse_braced_block(sink)?;
                     taken = true;
@@ -811,13 +811,15 @@ impl<'a> Parser<'a> {
         let var = self.expect_ident(None)?;
         self.expect_ident(Some("in"))?;
         let bound_expr = self.parse_expr()?;
-        let count = self.const_scalar(&bound_expr, &sink.const_env).map_err(|error| {
-            self.diag(
-                &error,
-                "A `for` bound must fold from literals (`for i in 4`), because a @param value can be \
+        let count = self
+            .const_scalar(&bound_expr, &sink.const_env, &sink.param_env)
+            .map_err(|error| {
+                self.diag(
+                    &error,
+                    "A `for` bound must fold from literals (`for i in 4`), because a @param value can be \
                  overridden at evaluation time.",
-            )
-        })?;
+                )
+            })?;
         if !(count.is_finite() && count >= 0.0 && count.fract() == 0.0 && count <= 1024.0) {
             return Err(self.diag(
                 &format!("the `for` bound must be a whole number of iterations in 0..=1024, got {count}"),
@@ -844,14 +846,23 @@ impl<'a> Parser<'a> {
     }
 
     /// Fold a parse-time constant expression: literals, already-declared literal scalars and the
-    /// built-in math functions. Anything that reads a `@param` is refused with the reason.
-    fn const_scalar(&self, expr: &Expr, env: &HashMap<String, f64>) -> Result<f64, String> {
+    /// built-in math functions.
+    ///
+    /// A name that is a declared `@param` is refused **by name and by kind**: the diagnostic says
+    /// which parameter it is, that a design table / the GUI can override it at evaluation time, and
+    /// therefore why the branch cannot be decided here (WP-20.3 tracking item `OPEN-DSL-01`).
+    fn const_scalar(
+        &self,
+        expr: &Expr,
+        env: &HashMap<String, f64>,
+        params: &HashMap<String, f64>,
+    ) -> Result<f64, String> {
         match expr {
             Expr::Number { value, unit, .. } => Ok(Quantity::from_contract_unit(*value, *unit).value),
-            Expr::UnaryNeg(inner, _) => Ok(-self.const_scalar(inner, env)?),
+            Expr::UnaryNeg(inner, _) => Ok(-self.const_scalar(inner, env, params)?),
             Expr::Binary { op, left, right, .. } => {
-                let l = self.const_scalar(left, env)?;
-                let r = self.const_scalar(right, env)?;
+                let l = self.const_scalar(left, env, params)?;
+                let r = self.const_scalar(right, env, params)?;
                 match op {
                     BinaryOp::Add => Ok(l + r),
                     BinaryOp::Sub => Ok(l - r),
@@ -865,16 +876,26 @@ impl<'a> Parser<'a> {
                     }
                 }
             }
-            Expr::Ident(name, _) => env.get(name).copied().ok_or_else(|| {
-                format!(
-                    "'{name}' is not a literal constant here: only a scalar `let` whose value folds \
-                     from literals can be read by `if` / `for`"
-                )
-            }),
+            Expr::Ident(name, _) => match env.get(name).copied() {
+                Some(value) => Ok(value),
+                None => Err(match params.get(name) {
+                    Some(_) => format!(
+                        "'{name}' is a @param, so it cannot decide an `if` / `for` at parse time: a design \
+                         table or the GUI can override it at evaluation time and the same script would then \
+                         need the other branch (folding it here would silently fix the declared default). \
+                         Drive the difference with an expression inside a feature argument, or bind a \
+                         literal scalar `let` and branch on that"
+                    ),
+                    None => format!(
+                        "'{name}' is not a literal constant here: only a scalar `let` whose value folds \
+                         from literals can be read by `if` / `for`"
+                    ),
+                }),
+            },
             Expr::Call { name, args, .. } => {
                 let values = args
                     .iter()
-                    .map(|arg| self.const_scalar(arg, env))
+                    .map(|arg| self.const_scalar(arg, env, params))
                     .collect::<Result<Vec<_>, _>>()?;
                 crate::evaluator::eval_math_function(name, &values)
             }
@@ -886,10 +907,14 @@ impl<'a> Parser<'a> {
 
     /// Parse `expr [<op> expr]` and fold it. Without a comparison operator the value is truthy when
     /// it is not zero, so `if flag { … }` works with `let flag = 1.0;`.
-    fn parse_condition(&mut self, env: &HashMap<String, f64>) -> Result<bool, CompilerDiagnostic> {
+    fn parse_condition(
+        &mut self,
+        env: &HashMap<String, f64>,
+        params: &HashMap<String, f64>,
+    ) -> Result<bool, CompilerDiagnostic> {
         let lhs_expr = self.parse_expr()?;
         let lhs = self
-            .const_scalar(&lhs_expr, env)
+            .const_scalar(&lhs_expr, env, params)
             .map_err(|error| self.diag(&error, "An `if` condition must be a compile-time constant."))?;
         let op = self.peek().kind.clone();
         let comparison = match op {
@@ -907,7 +932,7 @@ impl<'a> Parser<'a> {
         self.advance();
         let rhs_expr = self.parse_expr()?;
         let rhs = self
-            .const_scalar(&rhs_expr, env)
+            .const_scalar(&rhs_expr, env, params)
             .map_err(|error| self.diag(&error, "An `if` condition must be a compile-time constant."))?;
         // Comparing lengths is exact in millimetres; a tiny tolerance keeps `if 6.0mm > 0.2in`
         // (0.2in = 5.08mm) from being decided by float noise.
