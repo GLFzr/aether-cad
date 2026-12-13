@@ -10,7 +10,7 @@
 ![status](https://img.shields.io/badge/status-engineering--usable%20(manual%20review)-yellow)
 ![ci](https://github.com/GLFzr/aether-cad/actions/workflows/ci.yml/badge.svg)
 
-> <!-- AUTO:test-counts-inline -->默认构建 **977** / OCCT 构建 **586** Rust 测试（数据源 `docs/evidence/docs_gate/test_counts.json`，由 Lead 每波门禁更新）<!-- /AUTO:test-counts-inline -->
+> <!-- AUTO:test-counts-inline -->默认构建 **1014** / OCCT 构建 **601** Rust 测试（数据源 `docs/evidence/docs_gate/test_counts.json`，由 Lead 每波门禁更新）<!-- /AUTO:test-counts-inline -->
 >
 > 两个数字都来自 `test_counts.json`：默认构建是 2026-12-12 在 Windows 上 `cargo test --workspace` 的实测，OCCT 构建仍是 2026-12-07 的门禁快照。`CI` 徽章现在指向真实工作流：首次 hosted run（`b4a8f9c`）五个作业全绿；Linux 侧只证明能构建/链接，产品行为套件按其平台门在 Windows 构建上跑（见 §6）。
 
